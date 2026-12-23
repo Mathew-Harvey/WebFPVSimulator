@@ -83,7 +83,7 @@ export const TRACKS = Object.freeze({
       id: 'surf', map: 'surf', name: 'Ryujin Point', level: 'Medium', facts: ['Right hander'], line: 'Winter swell as tall as a temple, and a long wall to run along.',
     },
     {
-      id: 'surfcannon', map: 'surfcannon', name: 'Cannon Reef', level: 'Medium', facts: ['Left hander'], line: 'A stone\u2019s throw off a beach full of people: square, quick and hollow from end to end.',
+      id: 'surfcannon', map: 'surfcannon', name: 'Cannon Reef', level: 'Medium', facts: ['Left hander'], line: 'A stone\'s throw off a beach full of people: square, quick and hollow from end to end.',
     },
     {
       id: 'surfbank', map: 'surfbank', name: 'Hundred Mile Bank', level: 'Medium', facts: ['Right hander'], line: 'The top of a drowned mountain, far out of sight of land, and the longest ride of them all.',
@@ -98,7 +98,7 @@ export const TRACKS = Object.freeze({
       id: 'surfniho', map: 'surfniho', name: 'Niho Nui', level: 'Hard', facts: ['Right hander'], line: 'A fast steep wall with the wind up its face, and a bowl at the end that goes square.',
     },
     {
-      id: 'surfbanshee', map: 'surfbanshee', name: 'Banshee Head', level: 'Hard', facts: ['Left hander'], line: 'An Atlantic storm on a slab of rock, twice as thick as it is tall.',
+      id: 'surfbanshee', map: 'surfbanshee', name: 'Banshee Head', level: 'Hard', facts: ['Left hander'], line: 'A winter storm on a slab of rock, twice as thick as it is tall.',
     },
     {
       id: 'surfmotu', map: 'surfmotu', name: 'Motu Mana', level: 'Hard', facts: ['Left hander'], line: 'It does not break, it folds: one thick glass barrel over live coral.',

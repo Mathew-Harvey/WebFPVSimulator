@@ -32,6 +32,7 @@ import { sweep } from '../../downhill/shape.js';
 import { Pole } from '../../northpole/frame.js';
 import { SURF_SPOTS } from '../../registry.js';
 import { buildBreak } from '../build.js';
+import { WORN } from '../coast.js';
 import { KIND, sheet, wash } from '../ground.js';
 import real from '../real/forte.js';
 import { Shore, cellAt } from '../shore.js';
@@ -46,39 +47,42 @@ const ID = 'surfforte';
  * air over the sand is full of salt.
  */
 const SKY = {
-  sun: { color: 0xffe0b2, intensity: 3.1, at: [-30, 25, 54], soft: 1 },
-  fill: { color: 0xa2b8dc, intensity: 1.1, at: [30, 34, -40] },
-  bounce: { color: 0xd0ccb8, intensity: 0.4, at: [20, -16, 20] },
-  hemi: { sky: 0xd0def0, ground: 0xa8a090, intensity: 1.5 },
-  fog: { color: 0xd8e0e2, near: 2, far: 2.6 },
+  sun: { color: 0xffe2b4, intensity: 3.3, at: [-46, 27, 41], soft: 1 },
+  fill: { color: 0x9db8e6, intensity: 1.05, at: [30, 34, -40] },
+  bounce: { color: 0xc8ccc0, intensity: 0.35, at: [20, -16, 20] },
+  hemi: { sky: 0xc4d8f2, ground: 0x968f86, intensity: 1.35 },
+  fog: { color: 0xc6d6de, near: 2, far: 2.6 },
   sky: {
-    top: 0x5f93bc, mid: 0xa9c9d8, haze: 0xeeeadc, bands: 26,
-    cloud: 0xfffaf0, cloudOpacity: 0.95, cloudShade: 0xb2bccf, cloudShadeOpacity: 0.75,
+    top: 0x3570a6, mid: 0x8cb8d0, haze: 0xe8eae2, bands: 26,
+    cloud: 0xfdfaf4, cloudOpacity: 0.95, cloudShade: 0x94a6c6, cloudShadeOpacity: 0.85,
   },
-  hills: { far: 0xb4c0c8, near: 0x9cb0b4 },
-  grade: { shadowTint: 0xb8c4dc, lightTint: 0xfff8ea, saturation: 1.06, lift: 0.008, vignette: 0.16, warmth: 0.012 },
-  air: 0xfff0d6,
+  hills: { far: 0xa4b8c6, near: 0x88a2ae },
+  grade: { shadowTint: 0xb4c2e2, lightTint: 0xfffcf4, saturation: 1.14, lift: 0.001, vignette: 0.18, warmth: 0.004 },
+  air: 0xfff2dc,
 };
 
 const LOOK = {
   near: {
-    grassLit: 0xaeb06a, grass: 0x8a9a58, grassDeep: 0x678252, leafLit: 0x6c9450, leaf: 0x3e6a48, leafDeep: 0x274a40, sand: 0xeee8dc, sandDeep: 0xdcd3c2, rockLit: 0xe0b678, rock: 0xbf8c56, road: 0xb4b0aa, roadEdge: 0xb9ab84,
+    grassLit: 0xada266, grass: 0x848a52, grassDeep: 0x5a6e4a, leafLit: 0x64884c, leaf: 0x3a6246, leafDeep: 0x24443c, sand: 0xe8dcc4, sandDeep: 0xdccdb0, rockLit: 0xd2ae7a, rock: 0xb08a5c, road: 0x96959a, roadEdge: 0xb99a6c,
   },
   far: {
-    low: 0x93a25a, lowDeep: 0x6f8a4e, leafLit: 0x4f7a4a, leaf: 0x2f5a44, high: 0x7c8f56, highDeep: 0x567450, rockLit: 0xd0aa78, rock: 0xa88456,
+    low: 0x8a985a, lowDeep: 0x647f4c, leafLit: 0x4a7446, leaf: 0x2b5440, high: 0x748754, highDeep: 0x506c4c, rockLit: 0xc89e6a, rock: 0x9c7a50,
   },
   bare: 0.95,
   wet: 1.3,
   sandWet: 0.8,
-  strand: 7,
+  strand: 6,
   band: 6.4,
-  banded: 0.3,
-  shade: 0x54527a,
+  banded: 0,
+  beds: 3.1,
+  lanes: 1.5,
+  shade: 0x4a4a74,
   woods: [26, 260],
   tops: 900,
   crag: 0.9,
   patch: 620,
   farSand: 7,
+  town: [0xfff8ec, 0xc06a48],
 };
 
 /* The height the fort stands at, and its roof. */
@@ -92,7 +96,7 @@ const ROOF = FORT + 8;
  * down.
  */
 const EDGE = [
-  [500, 66, 7], [504, 73, 8], [511, 83, 10], [518, 89, 12], [527, 94, 14], [539, 98, 17], [542, 104, 18], [538, 112, 20], [537, 125, 22], [537, 136, 24], [529, 144, 25], [527, 152, 26], [530, 160, 27], [529, 178, 28.5], [528, 196, 29.5], [526, 205, 30], [520, 224, 31], [513, 241, 32], [506, 251, 32.5], [500, 275, 33], [490, 293, 32.5], [485, 305, 32], [486, 317, 32], [490, 327, 32], [491, 340, 31], [499, 345, 31], [504, 344, 31.5], [511, 338, 32.5], [524, 329, 33], [538, 318, 33], [549, 310, 33], [555, 303, 33.5], [565, 288, 34], [578, 272, 34.5], [584, 263, 35], [590, 248, 36], [600, 238, 38], [616, 220, 42], [631, 208, 45], [645, 198, 47], [660, 192, 49], [678, 189, 49], [703, 191, 48], [721, 188, 48], [737, 183, 48], [755, 171, 49], [771, 158, 51], [788, 149, 52], [810, 149, 52], [835, 147, 52],
+  [500, 66, 4], [504, 73, 5.5], [511, 83, 8], [518, 89, 11], [527, 94, 14], [539, 98, 17], [542, 104, 18], [538, 112, 20], [537, 125, 22], [537, 136, 24], [529, 144, 25], [527, 152, 26], [530, 160, 27], [529, 178, 28.5], [528, 196, 29.5], [526, 205, 30], [520, 224, 31], [513, 241, 32], [506, 251, 32.5], [500, 275, 33], [490, 293, 32.5], [485, 305, 32], [486, 317, 32], [490, 327, 32], [491, 340, 31], [499, 345, 31], [504, 344, 31.5], [511, 338, 32.5], [524, 329, 33], [538, 318, 33], [549, 310, 33], [555, 303, 33.5], [565, 288, 34], [578, 272, 34.5], [584, 263, 35], [590, 248, 36], [600, 238, 38], [616, 220, 42], [631, 208, 45], [645, 198, 47], [660, 192, 49], [678, 189, 49], [703, 191, 48], [721, 188, 48], [737, 183, 48], [755, 171, 49], [771, 158, 51], [788, 149, 52], [810, 149, 52], [835, 147, 52],
 ];
 /* The road down to it, and the track that leaves it for the sand. */
 const ROAD = [[763, 93, 66], [747, 93, 66], [735, 95, 65], [723, 97, 64], [710, 102, 62], [702, 106, 61], [691, 113, 59], [670, 128, 55], [649, 142, 51.5], [633, 152, 48.5], [622, 164, 46], [610, 181, 43], [600, 199, 40.5], [591, 219, 38], [583, 234, 36.6], [570, 253, 35.2], [555, 268, 34.2], [546, 273, 33.8], [534, 276, 33.5]];
@@ -157,11 +161,33 @@ const topOf = (x, z) => {
   return s / w;
 };
 
+/* Where the ropes run along the drop: the seaward one, where the map has a
+ * fence, and the one over the far side. */
+const FENCE = [[543, 80], [553, 101], [563, 105], [576, 111], [581, 120], [573, 128], [561, 146], [552, 164], [547, 178], [550, 192], [552, 210], [554, 227], [546, 233], [544, 243], [549, 251], [545, 261], [532, 267], [522, 270], [514, 275]];
+const SEASIDE = [[600, 236], [586, 256], [578, 268], [564, 284], [552, 302]];
+
+/*
+ * HOW FAR THE ROCK STANDS OUT from the line the map draws, in metres. Hard
+ * ribs with a gully cut sharp between each and the next, and smaller ones on
+ * those: a headland that has stood in this sea since there was one is all
+ * bones. Under the fort, and where people walk, it is not let back in.
+ */
+const crag = (x, z, all = false) => {
+  const u = x + 0.35 * z;
+  const v = z - 0.35 * x;
+  const out = 8.4 * (Math.abs(wash(u, v, 26, 5)) * 2 - 0.62) + 3.2 * (Math.abs(wash(u, v, 11, 11)) * 2 - 0.6);
+  if (all) {
+    return out;
+  }
+  const kept = Math.min(offFort(x, z) - 5, offLine(FENCE, x, z)[0] - 1.5, offLine(SEASIDE, x, z)[0] - 1.5, offLine(ROAD, x, z)[0] - 5);
+  const safe = 1 - smooth(kept, 0, 7);
+  return out + (Math.max(0.8, out) - out) * safe;
+};
+
 /*
  * THE HEADLAND RAISED. Inside the edge the ground runs between the heights of
  * the edge, the road and the track. Outside it falls to the rocks in ledges,
- * for it is laid down in beds and the soft ones have gone; and where it falls
- * is pushed in and out, for the sea goes into every crack.
+ * for it is laid down in beds and the soft ones have gone.
  */
 function headland(coast) {
   const g = coast.fine;
@@ -183,54 +209,64 @@ function headland(coast) {
       /* how much of this is ours: all of it by the sea and none of it where
        * the two meet, or by the edge of the fine ground */
       const ours = (inn ? smooth(land, 0, 46) : smooth(x - 0.47 * (z - 200), 330, 384) * smooth(z, 30, 66) * (1 - smooth(cliff - land, 0, 12))) * (1 - smooth(x, 770, 818));
-      let h = was;
-      if (inn) {
-        const road = offLine(ROAD, x, z);
-        const [rd, rh] = road;
-        const track = offLine(TRACK, x, z);
-        const flat = Math.max(1 - smooth(rd, 3.6, 9), 0);
-        const flat2 = 1 - smooth(track[0], 2.4, 6);
-        h = topOf(x, z) + 0.7 * wash(x, z, 17, 3) * smooth(cliff, 3, 10);
-        h += (track[1] - h) * flat2;
+      /* how far out past the lip of it, as the sea has left the lip */
+      const d = (inn ? -cliff : cliff) - (cliff < 16 ? crag(x, z) : 0);
+      const [rd, rh] = offLine(ROAD, x, z);
+      const [td, th] = offLine(TRACK, x, z);
+      const flat = 1 - smooth(rd, 3.6, 9);
+      let h;
+      if (d <= 0) {
+        const flat2 = 1 - smooth(td, 2.4, 6);
+        h = topOf(x, z) + (0.7 * wash(x, z, 17, 3) + 0.35 * wash(x, z, 7, 8)) * smooth(-d, 2, 9);
+        h += (th - h) * flat2;
         h += (rh - h) * flat;
+        /* the low end of it goes down into the sand in steps */
+        const low = (1 - smooth(z, 92, 124)) * (1 - smooth(-d, 5, 12)) * (1 - flat2) * (1 - flat);
+        const y = h / 1.9 + 0.7 * wash(x, z, 13, 27);
+        h += ((Math.floor(y) + smooth(y - Math.floor(y), 0.2, 0.55)) * 1.9 - h) * low;
         /* the lip of it is worn round */
-        h -= 1.1 * (1 - smooth(cliff, 0, 4.5)) * (1 - flat);
+        h -= 1.1 * (1 - smooth(-d, 0, 4.5)) * (1 - flat);
       } else {
         const north = z < 300 && x < 545;
         /* boulders and sand at the foot, falling to the sea: the satellite
          * smeared the cliff out over the beach, and the beach is flat */
-        const foot = Math.min(was, north ? Math.max(-1.6, 0.1 + 0.027 * (x - 302 - 0.47 * z)) + 1.2 * Math.exp(-cliff / 16) : 0.8 + 2.4 * Math.exp(-cliff / 14));
+        const foot = Math.min(was, north ? Math.max(-1.6, 0.1 + 0.03 * (x - 302 - 0.47 * z) + 1.1 * smooth(x - 0.47 * z, 330, 380)) + 1.2 * Math.exp(-d / 16) : 0.8 + 2.4 * Math.exp(-d / 14));
         const tall = Math.max(0, topOf(x, z) - foot);
-        const run = 3 + tall * 0.36;
-        const push = 4.6 * (Math.abs(wash(x + 0.3 * z, z - 0.3 * x, 27, 5)) * 2 - 0.7) + 1.8 * wash(x, z, 9, 11);
-        const t = Math.max(0, cliff - push) / run;
+        const run = 3.4 + tall * 0.42;
+        /* where the lip is kept in, the face under it is not */
+        const t = (cliff < 26 ? Math.max(0.01, d + (crag(x, z) - crag(x, z, true)) * smooth(d, 0, 9)) : d) / run;
         if (t < 1) {
-          const bed = 7.2 + 1.6 * wash(x, z, 60, 23);
-          const y = (tall * (1 - t)) / bed + 0.4 * wash(x, z, 30, 29);
+          const bed = 7.4 + 1.8 * wash(x, z, 60, 23);
+          const y = (tall * (1 - t)) / bed + 0.55 * wash(x, z, 24, 29);
           const k = Math.floor(y);
-          h = foot + Math.max(0, Math.min(tall, (k + smooth(y - k, 0.12, 0.7)) * bed)) - 0.6;
+          h = foot + Math.max(0, Math.min(tall, (k + smooth(y - k, 0.12, 0.66)) * bed)) - 0.6 + 1.1 * wash(x, z, 6, 13) * smooth(t, 0.1, 0.4);
         } else {
           h = foot;
         }
         /* and what has come off it, in a slope against it */
-        h = Math.max(h, foot + Math.min(4.5, tall * 0.2) * Math.exp(-Math.max(0, cliff - run * 0.8) / 5) - 0.3);
-        if (foot > 0.2) {
-          h += 0.7 * Math.max(0, wash(x, z, 6, 17)) * (1 - smooth(cliff, 40, 80));
-        }
+        h = Math.max(h, foot + Math.min(4.5, tall * 0.2) * Math.exp(-Math.max(0, d - run * 0.8) / 5) - 0.3);
+        /* the floor of the shore is the same rock, planed: ribs of it stand
+         * up through the wash with the sea in between */
+        const reef = smooth(d - run, 0, 6) * (1 - smooth(d - run, 14, 46));
+        h += reef * 2.3 * (Math.abs(wash(x + 0.6 * z, z - 0.6 * x, 13, 19)) * 1.9 - 0.62) * (z > 170 || !north ? 1 : 0.35);
       }
       g.H[o] = was + (h - was) * ours;
       /* and what the ground is, for its paint */
-      if (ours > (inn ? 0.4 : 0.05)) {
+      if (ours > (d > 0 ? 0.05 : 0.4)) {
         const a = Math.floor((x - K.x0) / K.step);
         const b = Math.floor((z - K.z0) / K.step);
         const q = b * K.nx + a;
-        if (!inn) {
+        if (d > 0) {
           /* stones against the cliff and off the point, and then the sand */
-          K.k[q] = cliff < 26 + 14 * wash(x, z, 24, 37) || z > 232 + 26 * wash(x, z, 40, 39) || x > 560 ? KIND.rock : KIND.sand;
+          K.k[q] = (d < 24 + 14 * wash(x, z, 24, 37) && d < (z - 92) * 0.7) || z > 232 + 26 * wash(x, z, 40, 39) || x > 560 ? KIND.rock : KIND.sand;
         } else if (offFort(x, z) < 5.5) {
           K.k[q] = KIND.paved;
         } else if (K.k[q] !== KIND.road) {
-          K.k[q] = cliff < 3 ? KIND.rock : KIND.pasture;
+          /* the wind off the sea keeps the front of it bare, feet the edge of
+           * it, and what is left is thin winter grass and scrub */
+          const w = 0.46 * wash(x, z, 27, 61) + 0.34 * wash(x, z, 10, 62) + 0.4 * wash(x, z, 5, 64) + 0.42 * smooth(z, 110, 280) - 0.3;
+          const feet = Math.min(offLine(FENCE, x, z)[0], offLine(SEASIDE, x, z)[0], rd - 2, td);
+          K.k[q] = d > -2 - 2 * wash(x, z, 8, 63) ? KIND.rock : (w > 0.05 || feet < 3.4 || d > -6 ? WORN : KIND.pasture);
         }
       }
     }
@@ -238,36 +274,132 @@ function headland(coast) {
 }
 
 /*
- * THE OVEN. In the low end of the cliff, where it meets the sand, the sea has
- * cut a cave clean through and its roof has fallen in behind: in at the mouth
- * from the beach, and up out of the hole in the grass. The ground is dug here
- * and the roof between the two is laid over it in place().
+ * THE GULLET. Halfway along the cliff the sea has cut in along a crack: a
+ * slot with sheer sides that runs from the beach up to the grass, and one
+ * span of the roof there used to be is still over it. The slot is dug here
+ * and the span is laid across it in place().
  */
-const OVEN = {
-  mouth: [517, 111], hole: [539, 75], r: 9.5, wide: 6.2, floor: 2.6, rise: 7.4,
+const GULLET = {
+  mouth: [521, 151], head: [551, 129], wide: 6.2, floor: 2.6, from: 6, to: 14.5,
 };
-function oven(coast) {
+const GULL = Math.hypot(GULLET.head[0] - GULLET.mouth[0], GULLET.head[1] - GULLET.mouth[1]);
+const GULL_U = [(GULLET.head[0] - GULLET.mouth[0]) / GULL, (GULLET.head[1] - GULLET.mouth[1]) / GULL];
+/* how far up it a place is, how far across, and how wide it is there */
+const inGullet = (x, z) => {
+  const [mx, mz] = GULLET.mouth;
+  const s = (x - mx) * GULL_U[0] + (z - mz) * GULL_U[1];
+  return [s, -(x - mx) * GULL_U[1] + (z - mz) * GULL_U[0] + 1.6 * Math.sin(s * 0.2), GULLET.wide * (1 - 0.5 * smooth(s, 14, GULL)) + 1.2 * wash(x, z, 9, 47)];
+};
+function gullet(coast) {
   const g = coast.fine;
   const K = coast.kinds;
-  const { mouth: [mx, mz], hole: [hx, hz], r, wide, floor } = OVEN;
-  const l = Math.hypot(hx - mx, hz - mz);
-  const u = [(hx - mx) / l, (hz - mz) / l];
-  for (let j = Math.ceil((hz - 26 - g.z0) / g.step); j < (mz + 26 - g.z0) / g.step; j += 1) {
-    for (let i = Math.ceil((mx - 26 - g.x0) / g.step); i < (hx + 26 - g.x0) / g.step; i += 1) {
+  const { mouth: [mx, mz], head: [hx, hz], floor } = GULLET;
+  for (let j = Math.ceil((hz - 20 - g.z0) / g.step); j < (mz + 26 - g.z0) / g.step; j += 1) {
+    for (let i = Math.ceil((mx - 26 - g.x0) / g.step); i < (hx + 20 - g.x0) / g.step; i += 1) {
       const x = g.x0 + i * g.step;
       const z = g.z0 + j * g.step;
-      const s = (x - mx) * u[0] + (z - mz) * u[1];
-      const v = Math.abs(-(x - mx) * u[1] + (z - mz) * u[0]);
-      const d = Math.min(Math.hypot(x - hx, z - hz) - r, s > -9 && s < l ? v - wide : 99);
+      const [s, v, w] = inGullet(x, z);
       const o = j * g.nx + i;
+      const d = Math.max(Math.abs(v) - w, s - GULL, -13 - s);
       if (d < 3) {
-        const h = floor + 0.05 * Math.max(0, s) + 0.5 * wash(x, z, 6, 51);
-        g.H[o] = Math.min(g.H[o], h + (g.H[o] - h) * smooth(d, 0, 3));
+        const was = g.H[o];
+        /* sand at the mouth, then stones, then up to the grass in steps */
+        const up = smooth(s, GULL * 0.42, GULL + 1);
+        const h = floor + 0.05 * Math.max(0, s) + 0.7 * wash(x, z, 6, 51) + (was - floor) * (up * 0.7 + 0.3 * Math.floor(up * 4) / 4);
+        g.H[o] = Math.min(was, h + (was - h) * smooth(d, 0, 3));
       }
-      if (d < 6) {
-        const q = Math.floor((z - K.z0) / K.step) * K.nx + Math.floor((x - K.x0) / K.step);
-        K.k[q] = KIND.rock;
+      if (d < 2.2) {
+        K.k[Math.floor((z - K.z0) / K.step) * K.nx + Math.floor((x - K.x0) / K.step)] = s < 4 && d < 0 ? KIND.sand : KIND.rock;
       }
+    }
+  }
+}
+
+/*
+ * WHERE THE SAND MEETS THE LAND, which the map has as a ruled line and the
+ * satellite as one long slope. It is a low cliff of the same gold rock in some
+ * places, eaten back, and in others a dune that has blown up over it with
+ * grass on it; and the paths down across the beach are gone with every tide.
+ */
+function dunes(coast) {
+  const g = coast.fine;
+  const K = coast.kinds;
+  const bluff = (x, z) => smooth(wash(x * 0.4, z, 95, 81) + 0.4 * wash(x, z, 40, 82), -0.45, 0.1) * smooth(-z, -70, -30) * (1 - smooth(-z, 372, 425));
+  for (let j = 1; j < g.nz - 1; j += 1) {
+    for (let i = 1; i < g.nx - 1; i += 1) {
+      const o = j * g.nx + i;
+      const h = g.H[o];
+      const x = g.x0 + i * g.step;
+      const z = g.z0 + j * g.step;
+      if (h > 6 && h < 36 && z < 76 && x > 280) {
+        const n = 2.6 * wash(x, z, 31, 83) + 1.6 * wash(x, z, 12, 84);
+        const y = h + n;
+        /* all of the climb in a few metres of the way, with a ledge in it */
+        const to = y < 13 ? 6.6 + (y - 6) * 0.35 : (y < 18.5 ? 9.05 + (y - 13) * 2.95 + 0.9 * Math.sin((y - 13) * 2.3) : 25.3 + (y - 18.5) * 0.62);
+        g.H[o] = h + (Math.max(h - 6, Math.min(h + 9, to)) - h) * bluff(x, z) * smooth(h, 6, 9) * (1 - smooth(h, 27, 36));
+      }
+    }
+  }
+  for (let j = 0; j < K.nz; j += 1) {
+    for (let i = 0; i < K.nx; i += 1) {
+      const q = j * K.nx + i;
+      const x = K.x0 + (i + 0.5) * K.step;
+      const z = K.z0 + (j + 0.5) * K.step;
+      const k = K.k[q];
+      if (z > 90 || x < 60 || (k !== KIND.sand && k !== KIND.road && k !== KIND.pasture)) {
+        continue;
+      }
+      const h = coast.floor(x, z);
+      const grass = smooth(h, 7, 24) * 1.5 + 0.75 * wash(x, z, 44, 71) + 0.5 * wash(x, z, 15, 72);
+      if (k === KIND.pasture) {
+        if (x < 720 && z < 66 && h < 13 && grass < 1.02) {
+          K.k[q] = KIND.sand;
+        }
+      } else if (k === KIND.sand && grass > 0.95) {
+        K.k[q] = KIND.pasture;
+      } else if (k === KIND.road && h < 9) {
+        K.k[q] = KIND.sand;
+      }
+    }
+  }
+}
+
+/*
+ * THE HIGH CLIFF UNDER THE TOWN. The satellite's squares are thirty metres
+ * wide and a cliff is not, so it has the drop as a hillside. What falls is
+ * brought together again: every place is asked how high it is between the
+ * highest and the lowest near it, and sent most of the way to one or the
+ * other.
+ */
+function sheer(coast) {
+  const g = coast.mid;
+  const was = g.H.slice();
+  const r = 3;
+  for (let j = r; j < g.nz - r; j += 1) {
+    for (let i = r; i < g.nx - r; i += 1) {
+      const x = g.x0 + i * g.step;
+      const z = g.z0 + j * g.step;
+      const ours = smooth(x, 836, 900) * smooth(z, -330, -270) * (1 - smooth(z, 190, 240));
+      if (ours <= 0) {
+        continue;
+      }
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let b = -r; b <= r; b += 1) {
+        for (let a = -r; a <= r; a += 1) {
+          if (a * a + b * b <= r * r + 1) {
+            const v = was[(j + b) * g.nx + i + a];
+            lo = Math.min(lo, v);
+            hi = Math.max(hi, v);
+          }
+        }
+      }
+      const o = j * g.nx + i;
+      const k = smooth(hi - lo, 26, 48) * ours;
+      const low = Math.max(-1, lo);
+      const u = (Math.max(low, was[o]) - low) / Math.max(1, hi - low);
+      const to = low + (hi - low) * (0.12 * u + 0.88 * smooth(u + 0.12 * wash(x, z, 70, 91), 0.36, 0.64));
+      g.H[o] = was[o] + (to - was[o]) * k * 0.9;
     }
   }
 }
@@ -285,11 +417,12 @@ function stacks(coast) {
       for (let i = Math.max(1, ci - n); i <= Math.min(g.nx - 2, ci + n); i += 1) {
         const px = g.x0 + i * g.step;
         const pz = g.z0 + j * g.step;
-        const d = Math.hypot((px - x) * 1.2, pz - z) / r + 0.22 * wash(px, pz, 7, 41);
+        const d = Math.hypot((px - x) * 1.2, pz - z) / r + 0.34 * (Math.abs(wash(px, pz, 9, 41)) * 2 - 0.6);
         if (d < 1.15) {
-          const k = 1 - smooth(d, 0.25, 1.1);
           const o = j * g.nx + i;
-          g.H[o] = Math.max(g.H[o], -3 + (y + 3) * k * (0.86 + 0.24 * wash(px, pz, 5, 43)));
+          /* what is left of the same beds, in the same steps */
+          const u = ((y + 3) * (1 - smooth(d, 0.12, 1.12))) / 3.4 + 0.3 * wash(px, pz, 8, 43);
+          g.H[o] = Math.max(g.H[o], -3 + (Math.floor(u) + smooth(u - Math.floor(u), 0.1, 0.6)) * 3.4);
         }
       }
     }
@@ -308,6 +441,8 @@ function cove(coast) {
       const o = j * g.nx + i;
       if (x > 1150 && z > -30 && z < 240 && g.H[o] > 0 && g.H[o] < 9) {
         g.H[o] *= 0.42;
+        /* and it ends where the far land's own beach takes it up */
+        g.H[o] -= 5 * smooth(x, 1340, 1410) * smooth(z, 112, 158);
         const a = Math.floor((x - K.x0) / K.step);
         const b = Math.floor((z - K.z0) / K.step);
         for (let q = -4; q <= 4; q += 1) {
@@ -325,9 +460,11 @@ function cove(coast) {
 }
 
 function place({ low, coast }) {
+  sheer(coast);
+  dunes(coast);
   headland(coast);
   stacks(coast);
-  oven(coast);
+  gullet(coast);
   cove(coast);
   const B = new Pole();
   B.people = [];
@@ -500,46 +637,45 @@ function place({ low, coast }) {
     q.dispose();
   };
 
-  /* ---- the roof of the oven: an arch of the cliff between mouth and hole ---- */
+  /* ---- what is left of the roof of the gullet: one span of the cliff ---- */
   {
-    const { mouth: [mx, mz], hole: [hx, hz], r, wide, floor, rise } = OVEN;
-    const l = Math.hypot(hx - mx, hz - mz);
-    const u = [(hx - mx) / l, (hz - mz) / l];
-    const yaw = Math.atan2(u[1], u[0]);
-    const from = 8.5;
-    const to = l - r + 2.2;
-    const rows = 7;
-    const cols = 10;
+    const { mouth: [mx, mz], wide, floor, from, to } = GULLET;
+    const yaw = Math.atan2(GULL_U[1], GULL_U[0]);
+    const rows = 5;
+    const cols = 12;
     const p = (i, j, up) => {
       const a = (j / cols) * 2 - 1;
-      const w = a * (wide + 3.4);
-      const s = from + ((to - from) * i) / rows + (i === 0 ? 1.5 * a * a - 0.8 + wash(a * 9, 3, 2, 61) : 0) + (i === rows ? 0.9 * wash(a * 9, 8, 2, 63) : 0);
-      const x = mx + u[0] * s - u[1] * w;
-      const z = mz + u[1] * s + u[0] * w;
-      /* as high as the cliff where it leaves it, and lower to its foot on the sand */
-      const low2 = floor + rise + 3.4 - 3 * smooth(-w, 1, 9.6);
-      const top = low2 + (Math.max(low2, topOf(x, z)) - low2) * smooth(w, -1, 8.5) * smooth(i / rows, 0, 0.7) - 0.9 * a * a * a * a;
-      const bend = 1 - (w / (wide + 1)) ** 2;
-      const arch = bend > 0 ? floor + 0.05 * s + rise * Math.sqrt(bend) + 0.5 * wash(x, z, 3, 67) : floor - 1.4;
-      return [x, up ? top + 0.35 * wash(x, z, 4, 69) : Math.min(arch, top - 1.5), z];
+      const w = a * (wide + 4.2);
+      /* thinner in the middle, as such a thing is the day before it goes */
+      const s = from + ((to - from) * i) / rows + (i === 0 ? 2.2 * (1 - a * a) - 1.4 : (i === rows ? -2.2 * (1 - a * a) + 1.4 : 0)) + (i === 0 || i === rows ? wash(a * 9, i, 2, 61) : 0);
+      const v = w - 1.6 * Math.sin(s * 0.2);
+      const x = mx + GULL_U[0] * s - GULL_U[1] * v;
+      const z = mz + GULL_U[1] * s + GULL_U[0] * v;
+      /* as high as the ground is on either hand, and a little sunk between */
+      const hand = (q) => {
+        const e = q * (wide + 5.4) - 1.6 * Math.sin(s * 0.2);
+        return coast.floor(mx + GULL_U[0] * (s + 2) - GULL_U[1] * e, mz + GULL_U[1] * (s + 2) + GULL_U[0] * e);
+      };
+      const top = hand(-1) + ((hand(1) - hand(-1)) * (a + 1)) / 2 - 1.3 * (1 - a * a) + 0.6 * wash(x, z, 4, 69) - (i === 0 || i === rows ? 0.7 : 0);
+      const bend = 1 - (w / (wide + 1.4)) ** 2;
+      const arch = bend > 0 ? Math.max(floor + 6, top - 4.6 - 1.2 * a * a) - (1 - bend ** 0.42) * 9 + 0.6 * wash(x, z, 3, 67) : floor - 1.4;
+      return [x, up ? top : Math.min(arch, top - 1.9), z];
     };
     for (let i = 0; i < rows; i += 1) {
       for (let j = 0; j < cols; j += 1) {
-        face('dhRockSand', [0, 1, 0], p(i, j, 1), p(i + 1, j, 1), p(i + 1, j + 1, 1));
-        face('dhRockSand', [0, 1, 0], p(i, j, 1), p(i + 1, j + 1, 1), p(i, j + 1, 1));
-        face('dhRockSand', [0, -1, 0], p(i, j, 0), p(i + 1, j, 0), p(i + 1, j + 1, 0));
-        face('dhRockSand', [0, -1, 0], p(i, j, 0), p(i + 1, j + 1, 0), p(i, j + 1, 0));
-      }
-      for (let j = 0; j < cols; j += 1) {
+        for (const up of [1, 0]) {
+          face('dhRockSand', [0, up ? 1 : -1, 0], p(i, j, up), p(i + 1, j, up), p(i + 1, j + 1, up));
+          face('dhRockSand', [0, up ? 1 : -1, 0], p(i, j, up), p(i + 1, j + 1, up), p(i, j + 1, up));
+        }
         const q = [p(i, j, 0), p(i + 1, j, 0), p(i, j + 1, 0), p(i + 1, j + 1, 0)];
         const t = [p(i, j, 1), p(i + 1, j, 1), p(i, j + 1, 1), p(i + 1, j + 1, 1)];
         const mid = (k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4;
-        S.solid(mid(0), mid(2), (to - from) / rows / 2, (wide + 3.4) / cols, yaw, Math.max(...q.map((e) => e[1])), Math.min(...t.map((e) => e[1])), 'arch');
+        S.solid(mid(0), mid(2), (to - from) / rows / 2, (wide + 4.2) / cols, yaw, Math.max(...q.map((e) => e[1])), Math.min(...t.map((e) => e[1])), 'arch');
       }
     }
     for (let j = 0; j < cols; j += 1) {
-      face('dhRockSand', [-u[0], 0, -u[1]], p(0, j, 0), p(0, j + 1, 0), p(0, j + 1, 1), p(0, j, 1));
-      face('dhRockSand', [u[0], 0, u[1]], p(rows, j, 0), p(rows, j + 1, 0), p(rows, j + 1, 1), p(rows, j, 1));
+      face('dhRockSand', [-GULL_U[0], 0, -GULL_U[1]], p(0, j, 0), p(0, j + 1, 0), p(0, j + 1, 1), p(0, j, 1));
+      face('dhRockSand', [GULL_U[0], 0, GULL_U[1]], p(rows, j, 0), p(rows, j + 1, 0), p(rows, j + 1, 1), p(rows, j, 1));
     }
   }
 
@@ -745,7 +881,6 @@ function place({ low, coast }) {
 
   /* ---- everybody else: down the fence, along the road and on the grass ---- */
   /* posts and a rope along the edge, where the map has a fence */
-  const FENCE = [[543, 80], [553, 101], [563, 105], [576, 111], [581, 120], [573, 128], [561, 146], [552, 164], [547, 178], [550, 192], [552, 210], [554, 227], [546, 233], [544, 243], [549, 251], [545, 261], [532, 267], [522, 270], [514, 275]];
   const post = (x, z) => B.post('dhTimber', x, z, coast.floor(x, z) - 0.4, coast.floor(x, z) + 1.05, 0.07);
   const rope = (pts, gap) => {
     let was = null;
@@ -768,7 +903,6 @@ function place({ low, coast }) {
     }
   };
   rope(FENCE, 3.2);
-  const SEASIDE = [[600, 236], [586, 256], [578, 268], [564, 284], [552, 302]];
   rope(SEASIDE, 3.4);
 
   const level = (x, z) => offSteps(x, z) && Math.abs(coast.floor(x + 0.45, z) - coast.floor(x - 0.45, z)) < 0.62 && Math.abs(coast.floor(x, z + 0.45) - coast.floor(x, z - 0.45)) < 0.62;
@@ -782,9 +916,10 @@ function place({ low, coast }) {
         n = [-n[0], -n[1]];
       }
       for (let r = 0; r < rows; r += 1) {
-        for (let s = 0.4; s < l; s += R.range(0.72, 1.05)) {
-          if (R.chance(full * (1 - r * 0.2))) {
-            const off = 0.75 + r * 0.85 + R.range(-0.12, 0.12);
+        for (let s = 0.4; s < l; s += R.range(0.6, 1.2)) {
+          /* they stand in knots, thick here and thin there, and never in ranks */
+          if (R.chance(full * (1 - r * 0.13) * (0.85 + 0.7 * wash(a[0] + ((b[0] - a[0]) * s) / l, a[1] + ((b[1] - a[1]) * s) / l + r * 2, 11, 97)))) {
+            const off = 0.75 + r * 0.9 + R.range(-0.2, 0.2) * (r ? 2.2 : 0.6);
             const x = a[0] + ((b[0] - a[0]) * s) / l + n[0] * off;
             const z = a[1] + ((b[1] - a[1]) * s) / l + n[1] * off;
             if (level(x, z)) {
@@ -795,17 +930,24 @@ function place({ low, coast }) {
       }
     }
   };
-  along(FENCE.slice(5, 17), 3, 0.62, [1, 0]);
-  along(FENCE.slice(0, 5), 1, 0.4, [1, 0.4]);
+  along(FENCE.slice(5, 17), low ? 3 : 5, 0.74, [1, 0]);
+  along(FENCE.slice(0, 5), 2, 0.5, [1, 0.4]);
+  /* and under the rope, out to where the grass stops, whatever the sign says */
+  for (const [x, z, y] of S.scatter(low ? 40 : 210, [498, 566, 120, 276], 1.05, (x, z, y) => {
+    const lip = offLine(EDGE, x, z)[0] + crag(x, z);
+    return y > 18 && lip > 2.6 && lip < 9 && wash(x, z, 17, 99) + 0.6 * smooth(z, 150, 250) > 0.12 && level(x, z);
+  })) {
+    stand(x, z, y, R.chance(0.3));
+  }
   along([[507, 268], [499, 282], [495, 296]], 2, 0.7, [1, 0.3]);
   along([[600, 204], [612, 184], [624, 167], [636, 156]], 1, 0.5, [-1, -0.4]);
   /* the bank between the track and the road is a grandstand */
-  const sat = S.scatter(low ? 60 : 150, [566, 640, 112, 262], 1.9, (x, z, y) => y > 30 && offLine(ROAD, x, z)[0] > 5 && offLine(TRACK, x, z)[0] > 2.4 && offLine(EDGE, x, z)[0] > 8 && level(x, z));
+  const sat = S.scatter(low ? 70 : 300, [566, 640, 112, 262], 1.9, (x, z, y) => y > 30 && offLine(ROAD, x, z)[0] > 5 && offLine(TRACK, x, z)[0] > 2.4 && offLine(EDGE, x, z)[0] > 8 && level(x, z));
   for (const [x, z, y] of sat) {
     stand(x, z, y, R.chance(0.2));
   }
   /* and those still coming down the road */
-  for (let i = 0; i < 46; i += 1) {
+  for (let i = 0; i < 90; i += 1) {
     const k = R.int(4, ROAD.length - 3);
     const t = R.range(0, 1);
     const x = ROAD[k][0] + (ROAD[k + 1][0] - ROAD[k][0]) * t + R.range(-2.6, 2.6);
@@ -815,12 +957,18 @@ function place({ low, coast }) {
     }
   }
   /* feather flags down the road, for the day it is */
-  const FLAGS = ['dhTeal', 'dhOrange', 'dhWhite', 'dhYellow', 'dhNavy'];
+  const FLAGS = ['dhTeal', 'dhOrange', 'dhWhite', 'dhYellow', 'dhRed'];
   [[641, 151], [626, 164], [614, 180], [604, 197], [595, 215], [587, 232], [576, 249], [562, 266]].forEach(([x, z], i) => {
     const y = coast.floor(x, z);
-    B.post('dhWhite', x, z, y - 0.3, y + 4.4, 0.035);
-    B.deco(FLAGS[i % 5], x + 0.03, y + 1.1, z - 0.02, x + 0.62, y + 3.7, z + 0.02);
-    B.deco(FLAGS[i % 5], x + 0.03, y + 3.7, z - 0.02, x + 0.4, y + 4.3, z + 0.02);
+    B.post('dhWhite', x, z, y - 0.3, y + 3.6, 0.035);
+    /* a sail on a bent pole: straight down the front and round at the top */
+    const T = S.turned(x, y, z, R.range(0.2, 0.9));
+    const sail = [[0.03, 1.0], [0.72, 1.25], [0.86, 2.6], [0.8, 3.7], [0.52, 4.3], [0.22, 4.42], [0.05, 4.1], [0.03, 3.2]];
+    for (let k = 1; k + 1 < sail.length; k += 1) {
+      const p = [sail[0], sail[k], sail[k + 1]].map(([u, v]) => [u, v, 0]);
+      T.face(k === 1 ? 'dhWhite' : FLAGS[i % 5], ...p);
+      T.face(k === 1 ? 'dhWhite' : FLAGS[i % 5], p[0], p[2], p[1]);
+    }
   });
   S.car(541, 281.5, 0.9, 'dhWhite', true);
   S.car(545.5, 284.5, 0.9, 'dhNavy', true);
@@ -1017,7 +1165,7 @@ function place({ low, coast }) {
   };
   const foot = (x, z) => {
     const d = offLine(EDGE, x, z)[0];
-    return !within([...EDGE, ...INLAND], x, z) && d > 8 && d < 26 + 22 * wash(x, z, 19, 53) && Math.hypot(x - OVEN.mouth[0], z - OVEN.mouth[1]) > 14;
+    return !within([...EDGE, ...INLAND], x, z) && d > 8 && d < 26 + 22 * wash(x, z, 19, 53) && Math.hypot(x - GULLET.mouth[0], z - GULLET.mouth[1]) > 14;
   };
   for (const [x, z] of S.scatter(low ? 34 : 96, [410, 660, 116, 372], 3.4, (x, z, y) => y > -1.2 && y < 5 && foot(x, z))) {
     const r = 0.8 + 2.6 * R.range(0, 1) ** 2;
@@ -1033,10 +1181,17 @@ function place({ low, coast }) {
   for (const [x, z] of S.scatter(low ? 40 : 130, [560, 1300, -900, 60], 22, (x, z, y) => y > 20 && coast.kind(x, z) === KIND.pasture && clear(x, z, 6))) {
     S.tree(x, z, R.range(5, 10), PINE, false);
   }
+  /* the scrub: low, dark and round, in drifts where the wind lets it be, so
+   * that a hill has a grain to it from the water */
+  const SCRUB = { leaf: ['dhGumDeep', 'dhGum'], trunk: 'dhGumDeep', spread: 0.66, bare: 0, clumps: 1 };
+  for (const [x, z] of S.scatter(low ? 170 : 900, [430, 1290, -420, 250], 3.1, (x, z, y) => y > 9 && coast.kind(x, z) === KIND.pasture && wash(x, z, 52, 95) + 0.7 * wash(x, z, 14, 96) > 0.3 && clear(x, z, 3) && offLine(ROAD, x, z)[0] > 7 && offLine(FENCE, x, z)[0] > 6 && offLine(TRACK, x, z)[0] > 5 && offSteps(x, z) && coast.down(x, z, 4)[2] < 0.9)) {
+    const h = 1.2 + 2 * R.range(0, 1) ** 2;
+    S.tree(x, z, h, SCRUB, false, coast.floor(x, z) - h * 0.24);
+  }
 
   /* ---- who is in the water ---- */
   const fleet = [
-    { kind: 'folk', people: B.people, at: [120, 100] },
+    { kind: 'folk', people: B.people, at: [120, 100], lean: true },
     { kind: 'ski', x: 232, z: 214, roam: { r: 26, speed: 6 } },
     { kind: 'ski', x: 286, z: 252, roam: { r: 18, speed: 4 } },
     { kind: 'ski', x: 176, z: 246, roam: { r: 34, speed: 8 } },
@@ -1047,6 +1202,10 @@ function place({ low, coast }) {
     { kind: 'ski', x: 40, z: 290, roam: { r: 44, speed: 9 } },
     { kind: 'cruiser', x: -60, z: 372, yaw: 0.4, paint: 1 },
     { kind: 'launch', x: 24, z: 398, yaw: 0.9, paint: 0 },
+    { kind: 'rib', x: 118, z: 336, yaw: 3.4, paint: 1 },
+    ...[[470, 250, 30, 38], [440, 210, 22, 26], [505, 330, 40, 52], [540, 180, 34, 48], [400, 300, 26, 18], [560, 120, 28, 44]].map(([x, z, r, fly], i) => ({
+      kind: 'gull', x, z, fly, paint: i % 2, roam: { r, speed: 7 },
+    })),
   ];
   const watch = [];
   for (let z = -140; z < 200; z += 20) {
@@ -1068,18 +1227,18 @@ const FORTE = {
   look: LOOK,
   ribs: 0.5,
   rough: { face: 1.2, rib: 11, roll: 0.45 },
-  rim: [0xa8b8c0, 0xb8c6cc, 0xc8d2d4],
-  air: { near: 170, far: 4600 },
+  rim: [0x8ea6b4, 0xa4b8c4, 0xbccad2],
+  air: { near: 300, far: 8000 },
   cull: 1400,
   sea: {
-    sky: { sunColor: 0xffe6b4, low: 0xd8e0dc, high: 0x7fa8b8, mist: 0.12, near: 320, far: 6000 },
-    ink: { deep: 0x163c40, navy: 0x1f5054, blue: 0x2c686a, teal: 0x3f8580, green: 0x6fae98, glow: 0xc4dcb4, foam: 0xfbf4e4, foamShade: 0xc3bba6 },
-    bed: { dye: 0.13, surge: 2.2, edge: 3, foam: 0.35, shoal: 0x5c9488, shoalLit: 0x9cbca0, coral: 0xa09a78, floor: 0xd8cca4 },
+    sky: { sunColor: 0xfff4dc, low: 0xc4d6da, high: 0x5f94b4, mist: 0.08, near: 380, far: 8000 },
+    ink: { deep: 0x0e3340, navy: 0x174a56, blue: 0x24646c, teal: 0x37827f, green: 0x6cb49c, glow: 0xc8e6b8, foam: 0xfcfcf8, foamShade: 0xa4bcc6 },
+    bed: { dye: 0.2, surge: 2.2, edge: 3, foam: 0.42, shoal: 0x3f7c7a, shoalLit: 0x6fa596, coral: 0x74845f, floor: 0xb0a888 },
   },
   light: {
-    points: [[514, 40, 300], [560, 34, 220], [360, 2, 0], [640, 50, 140]].map(([x, y, z]) => ({ x, y, z })), low: -4, high: 46, mist: 0.3,
+    points: [[514, 40, 300], [560, 34, 220], [360, 2, 0], [640, 50, 140]].map(([x, y, z]) => ({ x, y, z })), low: -4, high: 13, mist: 0.5,
   },
-  cardLens: { eye: [512, 47, 336], at: [430, 26, 250] },
+  cardLens: { eye: [508, 41, 202], at: [446, 31, 268] },
   attract: { at: [430, 60, 250], wide: 150, deep: 120 },
 };
 

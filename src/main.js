@@ -5098,6 +5098,7 @@ export async function boot({ loading, bootStart, mapId }) {
       ? fightView.roomPilot(fightGame, id, pilot) : pilot;
     /* On a bike (src/game/ride.js), and this map has them: the bike is the
      * map's to draw. Off one, and this page riding: another lens on it. */
+    let undrawn = false;
     if (pose.ride) {
       if (view && view.downhill) {
         /* A surfer is sent as a place on a wave: back in the sea first. */
@@ -5105,7 +5106,7 @@ export async function boot({ loading, bootStart, mapId }) {
           view.downhill.unwire(pose);
         }
         const mate = together.surfMark(id);
-        view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1);
+        undrawn = view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1) === false;
       }
       mpRiders.add(id);
     } else {
@@ -5118,10 +5119,14 @@ export async function boot({ loading, bootStart, mapId }) {
     const dy = pose.py - mpHy;
     const dz = pose.pz - mpHz;
     const d2 = dx * dx + dy * dy + dz * dz;
-    /* The host's tag stays up however far: in a streamer room, the one the
-     * viewers came to find. So does the tag of the pilot being watched. */
-    mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
-      ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, ovOn && ovKeep && ovPick && id !== ovPick);
+    /* A sea draws the nearest surfers of a full room, and one it does not
+     * draw has no tag over the place either. */
+    if (!undrawn || id === watchId) {
+      /* The host's tag stays up however far: in a streamer room, the one the
+       * viewers came to find. So does the tag of the pilot being watched. */
+      mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
+        ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, ovOn && ovKeep && ovPick && id !== ovPick);
+    }
     if (ovField) {
       ovField.note(id, pose.px, pose.py, pose.pz, pose.cut, ovNow);
     }
@@ -12814,14 +12819,18 @@ export async function boot({ loading, bootStart, mapId }) {
   };
   /* A room's rounds, for a rider: back to the top when one is counted in,
    * and the gate drops at GO. And, once a room, how to get on a bike. */
-  const roomSea = () => ((performance.now() - together.boardToLocal(0)) / 1000) % 5400;
+  const roomSea = () => {
+    const b = view && view.downhill && view.downhill.brk;
+    return ((performance.now() - together.boardToLocal(0)) / 1000) % (b && b.set ? 60 * b.period * b.set.length : 5400);
+  };
   let rideRoundN = -1;
   let rideToldRoom = '';
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
     /* A sea is the same sea for everybody in the room: seconds on the board's
-     * clock, going round every hour and a half, a whole number of sets. */
+     * clock, going round every sixty sets of the spot, about an hour and a
+     * half: a whole number of them, or the wave under everybody is another. */
     if (view && view.downhill && view.downhill.clock) {
       view.downhill.clock.share = room ? roomSea : null;
     }

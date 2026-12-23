@@ -137,8 +137,14 @@ export const MATERIALS = {
   dhShaleDeep: { c: 0x474549, tint: 0x232136 },
   dhShaleTan: { c: 0x9d8a6c, tint: 0x4e4052 },
   dhShalePale: { c: 0xb3aa9a, tint: 0x5e5870 },
-  dhKelp: { c: 0x7a6426, tint: 0x3a2c38 },
+  dhKelp: { c: 0x5f4e24, tint: 0x2e2430 },
   dhPool: { c: 0x7f9ba6, tint: 0x3c4c66, noCast: true },
+  /* a soft tan cliff that is coming down a handful at a time: its face, where
+   * it is fresh, the soil on top of it and what is always damp */
+  dhCliffTan: { c: 0xbb9d75, tint: 0x64485a },
+  dhCliffPale: { c: 0xd6c4a2, tint: 0x7a6070 },
+  dhCliffSoil: { c: 0x98704c, tint: 0x54364a },
+  dhCliffDeep: { c: 0x86705a, tint: 0x40324a },
   /* THE RACE: tape, flags, banners, nets, kit */
   dhTape: { c: 0xf0e8d8, tint: 0x8a83a8, noCast: true },
   dhTapeRed: { c: 0xe0383a, tint: 0x6a3456, noCast: true },

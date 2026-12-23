@@ -85,15 +85,15 @@ const CSS = `
    is never under the fold */
 @media (max-height: 480px) {
   .gs { left: 18px; max-height: 95vh; padding: 10px 16px 12px; }
-  .gs.is-setup { width: min(600px, calc(100vw - 130px)); }
+  .gs.is-setup { width: min(640px, calc(100vw - 130px)); }
   .gs-title, .gs-title.is-big { font-size: 27px; margin: 4px 0 1px; }
   .gs-line { margin: 0 0 4px; font-size: 13px; }
   .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
-  .gs-row { grid-template-columns: 52px 44px minmax(0, 1fr) 44px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
+  .gs-row { grid-template-columns: 59px 44px minmax(0, 1fr) 44px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
   .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-acts button { min-height: 40px; }
-  .gs.is-two { width: min(600px, calc(100vw - 130px)); padding-block: 7px 9px; } .gs.is-two .gs-row { min-height: 42px; } .gs.is-two .gs-line { display: none; }
+  .gs.is-two { width: min(640px, calc(100vw - 130px)); padding-block: 7px 9px; } .gs.is-two .gs-row { min-height: 42px; } .gs.is-two .gs-line:not(.is-said) { display: none; }
   .gs.is-two .gs-acts { display: inline-grid; vertical-align: top; width: calc(38% - 6px); margin-top: 5px; } .gs.is-two .gs-acts + .gs-acts { width: calc(62% - 6px); margin-left: 12px; }
   .gs.is-two .gs-acts button { min-height: 44px; padding: 4px; font-size: 14px; } .gs.is-two .gs-acts button.gs-go { font-size: 20px; }
   .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 39px; }
@@ -144,6 +144,7 @@ export function press(text, act, cls = '') {
  *   line   one line about it, or nothing
  *   bars   [[name, 0 to 1, colour]], or nothing
  *   best   the player's best here, in words, or nothing
+ *   say    what has to be known before it starts, there on every window
  *   rows   [{ name, value, small, paints: [css], paint: index, turn(d) }]
  *   go     { label, act }: the yellow button
  *   more   [{ label, act }]: the white ones under it
@@ -202,6 +203,9 @@ export class SetupSheet {
     if (s.best) {
       out.push(make('p', 'gs-line', s.best));
     }
+    if (s.say) {
+      out.push(make('p', 'gs-line is-said', s.say));
+    }
     const rows = make('div', 'gs-rows');
     s.rows.forEach((r, i) => {
       const row = make('div', `gs-row${i === this.at ? ' is-on' : ''}`);
@@ -240,6 +244,9 @@ export class SetupSheet {
     }
     this.el.replaceChildren(...out);
     this.fit();
+    /* and once more when the page's watcher has put it in the player's own
+     * language, which is longer than English more often than not */
+    requestAnimationFrame(this.fitted);
     this.el.scrollTop = top;
     const on = this.el.querySelector('.gs-row.is-on');
     if (on && this.el.classList.contains('is-low')) {

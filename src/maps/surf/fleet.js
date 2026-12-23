@@ -9,10 +9,13 @@
  * `list` is [{ kind, x, z, yaw, paint, roam }]: `kind` one of KINDS, `yaw` the
  * way its bow points (radians from +x toward +z), `paint` which of its colours,
  * `roam` { r, speed } for one that goes round and round about its place, `fly`
- * how high up it does it, for a gull.
+ * how high up it does it, for a gull. `still` with `fly` is one that hangs in
+ * the air where it is, and `spin` how fast that turns (a rotor), radians a
+ * second.
  *
  * And one that is not a boat: { kind: 'folk', people, at: [x, z] } is a crowd
- * seen from across the water (folkOf, below), `people` the place's own list.
+ * seen from across the water (folkOf, below), `people` the place's own list,
+ * `lean` for a crowd of so many that each is cut from less.
  *
  * FOR THE LATENCY RULE: one draw a kind and colour, however many there are,
  * and two looks at the sea for every fourth boat a frame.
@@ -319,6 +322,46 @@ const KINDS = {
       return P.bake();
     },
   },
+  /* A helicopter, filming: it flies, so give it `fly` and `still` (below). Its
+   * blades are a kind of their own, for they are all of it that turns: put a
+   * `rotor` at the same place with a `spin`. */
+  heli: {
+    size: [9.6, 2.2, 2.9],
+    make(paint, low) {
+      const P = new Parts(low ? 0.6 : 1);
+      const hex = [C.red, C.yellow, C.navy, C.white][paint % 4];
+      const o = { round: low ? 8 : 14, along: low ? 5 : 9, caps: 2 };
+      P.tube(hex, [[-1.7, 1.5, 0], [-0.9, 1.45, 0], [0.4, 1.35, 0], [1.6, 1.15, 0], [2.3, 1, 0]], [0.42, 0.86, 1, 0.78, 0.2], o);
+      P.tube(C.glass, [[0.5, 1.56, 0], [1.3, 1.42, 0], [1.95, 1.2, 0]], [0.93, 0.8, 0.42], o);
+      P.tube(hex, [[-1.2, 1.72, 0], [-3.4, 1.86, 0], [-5.8, 2.06, 0]], [0.36, 0.2, 0.11], { ...o, along: 3 });
+      P.add(block(0.75, 1.5, 0.08, 0.03, C.white), [-5.7, 2.35, 0], [0, 0, 0.35]);
+      P.add(block(0.5, 0.07, 1.6, 0.03, C.white), [-5, 2.02, 0]);
+      P.add(block(0.1, 1.3, 0.1, 0.03, C.dark), [-5.8, 2.1, 0.16], [0.5, 0, 0.6]);
+      P.add(block(1.5, 0.4, 0.7, 0.12, hex), [-0.4, 2.36, 0]);
+      P.tube(C.steel, [[-0.3, 2.4, 0], [-0.3, 2.86, 0]], 0.08, { round: 6, along: 1 });
+      for (const s of [-1, 1]) {
+        P.tube(C.steel, [[-1.7, 0.06, s * 1], [1.5, 0.06, s * 1], [1.95, 0.22, s * 1]], 0.055, { round: 6, along: 3 });
+        for (const u of [-0.8, 0.8]) {
+          P.tube(C.steel, [[u, 0.06, s * 1], [u, 0.7, s * 0.55]], 0.045, { round: 5, along: 1 });
+        }
+      }
+      /* the lens, in a ball under its chin */
+      P.tube(C.dark, [[1.75, 0.62, 0], [1.75, 0.36, 0], [1.75, 0.14, 0]], [0.16, 0.27, 0.14], { round: 8, along: 3, caps: 1 });
+      return P.bake();
+    },
+  },
+  rotor: {
+    size: [0.1, 0.1, 0.1],
+    make(paint, low) {
+      const P = new Parts(low ? 0.6 : 1);
+      for (let i = 0; i < 3; i += 1) {
+        const a = (i / 3) * Math.PI * 2;
+        P.add(block(4.5, 0.05, 0.24, 0.02, C.dark), [Math.cos(a) * 2.35, 2.86, -Math.sin(a) * 2.35], [0, a, 0]);
+        P.add(block(0.5, 0.06, 0.25, 0.02, C.yellow), [Math.cos(a) * 4.5, 2.86, -Math.sin(a) * 4.5], [0, a, 0]);
+      }
+      return P.bake();
+    },
+  },
   /* Somebody sat up on their board, waiting for one. */
   sitter: {
     size: [2.2, 0.8, 1.2],
@@ -334,6 +377,83 @@ const KINDS = {
       P.tube(paint % 2 ? C.dark : hex, [[-0.22, 0.06, 0], [-0.24, 0.4, 0], [-0.2, 0.68, 0]], [0.15, 0.17, 0.1], o);
       P.tube(paint % 3 ? C.skin : C.skin2, [[-0.18, 0.72, 0], [-0.16, 0.9, 0]], [0.07, 0.09], { ...o, along: 2 });
       P.tube(C.hair, [[-0.2, 0.9, 0], [-0.2, 0.98, 0]], [0.1, 0.075], { ...o, along: 1 });
+      return P.bake();
+    },
+  },
+  /* The one thing on a chart of nothing: a steel mark as tall as a house, a
+   * bell in the cage of it and a lamp on top, and whoever has hauled out on
+   * the float, because there is nowhere else to. */
+  bell: {
+    size: [4.6, 4.6, 8.4],
+    make(paint, low) {
+      const P = new Parts(low ? 0.6 : 1);
+      /* a drum with a flat top: a tube's ends are round */
+      const drum = (hex, y0, r0, y1, r1) => {
+        const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, low ? 12 : 22);
+        const c = new THREE.Color(hex);
+        g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3));
+        P.add(g, [0, (y0 + y1) / 2, 0]);
+      };
+      drum(C.dark, -1.6, 1.5, 0.3, 2.15);
+      drum(C.red, 0.3, 2.3, 0.92, 2.3);
+      drum(C.grey, 0.92, 2.12, 1.02, 2.12);
+      const leg = (i, y0, r0, y1, r1, w, hex) => {
+        const a = (i / 4) * Math.PI * 2 + 0.6;
+        P.tube(hex, [[Math.cos(a) * r0, y0, Math.sin(a) * r0], [Math.cos(a) * r1, y1, Math.sin(a) * r1]], w, { round: 5, along: 1 });
+      };
+      for (let i = 0; i < 4; i += 1) {
+        leg(i, 1, 1.5, 6.2, 0.62, 0.09, C.steel);
+        /* the hammers, hung outside the bell so any sea at all rings it */
+        leg(i + 0.5, 3.5, 0.62, 2.9, 0.72, 0.075, C.dark);
+      }
+      for (const [y, r] of [[2.4, 1.24], [4.2, 0.95], [6.1, 0.64]]) {
+        const n = low ? 6 : 10;
+        P.tube(C.steel, Array.from({ length: n + 1 }, (_, k) => [Math.cos((k / n) * Math.PI * 2) * r, y, Math.sin((k / n) * Math.PI * 2) * r]), 0.05, { round: 4, along: n });
+      }
+      P.tube(C.wood, [[0, 2.55, 0], [0, 2.75, 0], [0, 3.3, 0], [0, 3.6, 0]], [0.58, 0.48, 0.36, 0.12], { round: low ? 8 : 14, along: 4, caps: 2 });
+      for (let i = 0; i < 4; i += 1) {
+        const a = (i / 4) * Math.PI * 2 + 0.6 + Math.PI / 4;
+        P.add(block(0.06, 1.3, 1.15, 0.02, i % 2 ? C.red : C.navy), [Math.cos(a) * 0.74, 5.2, Math.sin(a) * 0.74], [0, -a, 0.14]);
+      }
+      P.tube(C.steel, [[0, 6.1, 0], [0, 7.1, 0]], 0.1, { round: 6, along: 1 });
+      P.tube(C.yellow, [[0, 7.05, 0], [0, 7.6, 0]], [0.24, 0.2], { round: 8, along: 1, caps: 2 });
+      /* the lodgers */
+      const lion = (a, r, turn, hex, k) => {
+        const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+        const [c, q] = [Math.cos(turn) * k, Math.sin(turn) * k];
+        const at = (u, y, v) => [x + u * c - v * q, 1.02 + y * k, z + u * q + v * c];
+        P.tube(hex, [at(-1.25, 0.08, 0), at(-0.7, 0.22, 0), at(0.05, 0.34, 0), at(0.5, 0.62, 0), at(0.68, 1.02, 0), at(0.86, 1.22, 0), at(1.12, 1.3, 0)], [0.05, 0.22, 0.34, 0.27, 0.17, 0.15, 0.06], { round: low ? 6 : 10, along: low ? 6 : 12, caps: 2 });
+        for (const s of [-1, 1]) {
+          P.tube(hex, [at(0.38, 0.4, s * 0.2), at(0.42, 0.06, s * 0.5), at(0.3, 0.03, s * 0.78)], [0.13, 0.1, 0.03], { round: 5, along: 3, flat: 0.4 });
+          P.tube(hex, [at(-1.15, 0.08, 0), at(-1.5, 0.05, s * 0.2)], [0.07, 0.03], { round: 4, along: 1, flat: 0.4 });
+        }
+      };
+      lion(0.2, 1.5, 1.4, 0x6b452f, 1);
+      lion(2.3, 1.45, 3.7, 0x4c3226, 1.12);
+      lion(4.2, 1.55, 5.4, 0x845a3c, 0.86);
+      return P.bake();
+    },
+  },
+  /* A raft of kelp: a forest's worth of stalk off the rock under it, laid
+   * over on the top of the water the way the swell goes. */
+  kelp: {
+    size: [11, 7, 0.2],
+    make(paint, low) {
+      const P = new Parts(low ? 0.6 : 1);
+      const n = low ? 14 : 34;
+      const hue = [0x6d5a22, 0x8a7430, 0x54491f, 0xa08a3c];
+      const r = (i, k) => Math.abs(Math.sin(i * 12.9898 + k * 78.233 + paint * 5.1) * 43758.5453) % 1;
+      for (let i = 0; i < n; i += 1) {
+        const x = (r(i, 1) - 0.5) * 9;
+        const z = (r(i, 2) - 0.5) * 6 * Math.sqrt(Math.max(0.05, 1 - (x / 5.2) ** 2));
+        const l = 1.3 + 2.2 * r(i, 3);
+        const b = (r(i, 4) - 0.5) * 1.5;
+        const y = 0.02 + 0.05 * r(i, 5);
+        P.tube(hue[i % 4], [[x, y, z], [x + l * 0.35, y + 0.05, z + b * 0.3], [x + l * 0.7, y + 0.03, z + b * 0.4], [x + l, y - 0.06, z + b]], [0.05, 0.2, 0.26, 0.03], { round: 4, along: low ? 3 : 5, flat: 0.18 });
+        if (i % 2 === 0) {
+          P.tube(hue[3], [[x - 0.1, y + 0.02, z], [x + 0.12, y + 0.08, z]], [0.07, 0.1], { round: 5, along: 1, caps: 2 });
+        }
+      }
       return P.bake();
     },
   },
@@ -364,9 +484,9 @@ const KINDS = {
  * whoever is near enough for the other to have them. They thicken a little
  * with the distance, or a person across the bay is thinner than a pixel.
  */
-function folkOf(people, at, low) {
+function folkOf(people, at, low, lean = false) {
   const P = new Parts(low ? 0.5 : 0.7);
-  const o = { round: low ? 4 : 6, along: 1, caps: 1 };
+  const o = { round: low || lean ? 4 : 6, along: 1, caps: 1 };
   P.tube(0x2b3350, [[0, 0, 0], [0, 0.86, 0]], [0.13, 0.16], o);
   P.tube(0xffffff, [[0, 0.8, 0], [0.01, 1.15, 0], [0, 1.44, 0]], [0.19, 0.21, 0.12], { ...o, along: 2 });
   P.tube(C.skin, [[0.01, 1.46, 0], [0.01, 1.66, 0]], [0.08, 0.1], o);
@@ -417,7 +537,7 @@ function folkOf(people, at, low) {
 
 export function buildFleet(all0, low = false) {
   const list = all0.filter((b) => b.kind !== 'folk');
-  const folk = all0.filter((b) => b.kind === 'folk' && b.people.length).map((b) => folkOf(b.people, b.at || [0, 0], low));
+  const folk = all0.filter((b) => b.kind === 'folk' && b.people.length).map((b) => folkOf(b.people, b.at || [0, 0], low, b.lean));
   const group = new THREE.Group();
   group.name = 'fleet';
   for (const f of folk) {
@@ -474,6 +594,9 @@ export function buildFleet(all0, low = false) {
           px += Math.sin(a) * b.roam.r;
           pz += Math.sin(a * 2) * b.roam.r * 0.45;
           yaw = Math.atan2(Math.cos(a * 2) * 0.9, Math.cos(a));
+        } else if (b.still) {
+          /* what hangs in the air over one place: only its blades go round */
+          yaw += t * (b.spin || 0);
         } else {
           yaw += 0.1 * Math.sin(t * 0.21 + b.i * 2.1);
         }
@@ -493,15 +616,15 @@ export function buildFleet(all0, low = false) {
         }
         b.h0 += (b.w0 - b.h0) * 0.2;
         b.h1 += (b.w1 - b.h1) * 0.2;
-        const { h0, h1 } = b;
-        const roll = 0.05 * Math.sin(t * 0.9 + b.i * 1.3);
+        const [h0, h1] = b.still ? [0, 0] : [b.h0, b.h1];
+        const roll = b.still ? 0 : 0.05 * Math.sin(t * 0.9 + b.i * 1.3);
         x.set(c * 2 * l, h0 - h1, s * 2 * l).normalize();
         z.set(-s, roll, c).normalize();
         y.crossVectors(z, x).normalize();
         z.crossVectors(x, y);
         basis.makeBasis(x, y, z);
         q.setFromRotationMatrix(basis);
-        pos.set(px, b.fly ? b.fly + Math.sin(t * 0.4 + b.i) : (h0 + h1) / 2, pz);
+        pos.set(px, b.fly ? b.fly + (b.still ? 0.6 * Math.sin(t * 0.5) : Math.sin(t * 0.4 + b.i)) : (h0 + h1) / 2, pz);
         b.m.compose(pos, q, one);
         b.at[0] = pos.x;
         b.at[1] = pos.y;

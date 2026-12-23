@@ -80,9 +80,67 @@ export const LOOK = {
   /* how high the sand goes out there, in metres, for a beach that runs on
    * past where a quad can reach */
   farSand: 0,
+  /* rock laid down in beds: how thick one is, in metres. Nought is rock with
+   * no beds in it, which is drawn with the pen's own cracks */
+  beds: 0,
+  /* half the width of a road, in metres, for a map with paths across a slope:
+   * they are drawn as lines through the cells the map has, and not as the
+   * cells. Nought leaves them as they are. */
+  lanes: 0,
+  /* turned earth laid out in plots: how wide one is, in metres, across its
+   * rows. Some are bare, some stand in rows of `crop` (lit, deep) and some
+   * have gone back to grass, with a track between each and the next; and the
+   * far land has them as well, where it is flat enough to plough. Nought is
+   * one field, all of it bare. */
+  crops: 0,
+  crop: [0x9db28a, 0x5f8468],
+  /* how much steeper than `bare` a slope of worn earth (WORN) may be before
+   * the rock comes through it, for a cliff with soil on top and slips down it;
+   * and half as much again for what is green, where it hangs on */
+  scars: 0,
 };
 
-const HILL = (I, low) => `
+/* The plots of a farmed coast: what is grown where, how far a place is from
+ * the track round its plot, in metres, and which one it is. */
+const PLOTS = (k) => `
+    vec2 plotAt = vec2( dot( vDhP.xz, uRow ), dot( vDhP.xz, vec2( -uRow.y, uRow.x ) ) ) * 3.4 / ( vec2( 1.0, 1.7 ) * ${f(k)} );
+    plotAt.x += 0.5 * floor( plotAt.y );
+    vec2 plotN = floor( plotAt );
+    vec2 plotIn = min( fract( plotAt ), 1.0 - fract( plotAt ) ) * vec2( 1.0, 1.7 ) * ${f(k)};
+    float plotEdge = min( plotIn.x, plotIn.y );
+    float plotH = fract( sin( dot( plotN, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+    float plotT = fract( plotH * 17.31 );`;
+
+/*
+ * ROCK IN BEDS. A cliff that was sand on the floor of a sea has its story in
+ * courses: every bed its own thickness and its own paint, hard ones out over
+ * soft, so there is a line of shade under each and a joint down it here and
+ * there. All of it is off how high a place is, so it runs true round every
+ * corner of the coast.
+ */
+const BEDS = `
+    float lay = vDhAt.y * uBand.z + ( n1.r - 0.5 ) * 2.2 + ( n2.r - 0.5 ) * 0.36;
+    lay += 0.25 * sin( lay * 1.7 ) + 0.1 * sin( lay * 4.1 + 1.0 );
+    float bedN = floor( lay );
+    float bedAt = lay - bedN;
+    float bedH = fract( sin( bedN * 12.9898 + 4.1 ) * 43758.5453 );
+    float rate = mix( 0.1, 0.27, bedH );
+    float run = uv.x * rate + bedH * 31.0 + ( n2.g - 0.5 ) * 0.5;
+    float runAt = fract( run );
+    float slab = fract( sin( dot( vec2( floor( run ), bedN ), vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+    float steep = dhE( vDhAt.x - 0.62, 0.05 );
+    rock *= mix( 1.0, 0.8 + 0.16 * step( 0.3, bedH ) + 0.14 * step( 0.66, bedH ), steep );
+    rock *= mix( 1.0, 0.9 + 0.1 * step( 0.34, slab ) + 0.1 * step( 0.76, slab ), steep );
+    /* the shade under the bed above, deeper under a thick one */
+    rock *= 1.0 - steep * 0.3 * dhE( bedAt - 0.88 + 0.22 * bedH - 0.12 * n2.g, 0.03 );
+    float seam = min( bedAt, 1.0 - bedAt ) / uBand.z;
+    float joint = min( runAt, 1.0 - runAt ) / rate;
+    float pen = max( 1.0 - dhE( seam - 0.07 - 0.16 * n2.g, 0.03 ), ( 1.0 - dhE( joint - 0.02 - 0.12 * n2.r, 0.03 ) ) * step( 0.42, slab ) );
+    rock = mix( rock, rock * vec3( 0.34, 0.3, 0.36 ), pen * steep * 0.8 * ( 1.0 - 0.7 * smoothstep( 200.0, 900.0, dist ) ) );`;
+
+const HILL = (I, low, {
+  beds, lanes, crops, scars,
+}) => `
     float st = vDhAt.x + ( n1.r - 0.5 ) * 0.4 + ( n2.g - 0.5 ) * 0.2;
     float dist = distance( vDhP, cameraPosition );
     float hand = 1.0 - smoothstep( 40.0, 170.0, dist );
@@ -99,6 +157,17 @@ const HILL = (I, low) => `
     vec3 earth = dhTones( mix( uInk[ 7 ], uInk[ 6 ], dhE( n1.r - 0.48, 0.03 ) ), fine * 0.6 + n1.g * 0.4 );
     ${low ? '' : `float row = abs( fract( dot( vDhP.xz, uRow ) ) - 0.5 );
     earth *= 1.0 - 0.2 * dhE( row - 0.27, 0.03 ) * ( 1.0 - smoothstep( 90.0, 260.0, dist ) );`}
+    ${crops ? `${PLOTS(crops)}
+    {
+      /* rows of it with the red ground between, run together far off */
+      float off = 1.0 - smoothstep( 60.0, 240.0, dist );
+      float line = abs( fract( dot( vDhP.xz, uRow ) * 2.0 ) - 0.5 );
+      float grown = mix( 0.72, dhE( 0.34 + 0.12 * ( n2.r - 0.5 ) - line, 0.03 ), off );
+      vec3 crop = mix( uCrop[ 1 ], uCrop[ 0 ], dhE( n2.g * 0.6 + n1.g * 0.4 - 0.5 + 0.16 * ( plotT - 0.5 ), 0.03 ) );
+      vec3 plot = mix( earth * ( 0.9 + 0.2 * plotT ), crop, grown * step( 0.44, plotH ) );
+      plot = mix( plot, c * ( 0.92 + 0.16 * plotT ), step( 0.84, plotH ) );
+      earth = mix( uInk[ 12 ] * ( 0.94 + 0.12 * fine ), plot, dhE( plotEdge - 1.5 - 0.7 * n2.r, 0.12 ) );
+    }` : ''}
     c = mix( c, earth, till );
     /* the sand, its foot dark where the last wave was */
     float dry = dhE( cv.a - 0.74 + wob * 0.16, 0.02 );
@@ -110,8 +179,8 @@ const HILL = (I, low) => `
     c = mix( c, sand, strand * ( 1.0 - dry ) );
     /* a road, and the worn ground along it */
     float way = dhE( cv.b - 0.52 + wob * 0.08, 0.02 );
-    float edge = dhE( cv.b - 0.3 + wob * 0.3, 0.02 );
-    c = mix( c, uInk[ 13 ], edge * ( 1.0 - dry ) * ( 1.0 - till ) );
+    float edge = dhE( cv.b - ${crops ? '0.17' : '0.3'} + wob * ${crops ? '0.2' : '0.3'}, 0.02 );
+    c = mix( c, ${lanes ? 'dhTones( uInk[ 13 ], fine * 0.45 + n1.g * 0.55 )' : 'uInk[ 13 ]'}, edge * ( 1.0 - dry ) * ( 1.0 - till ) );
     c = mix( c, uInk[ 12 ] * ( 0.94 + 0.12 * fine ), way );
     /* the woods: a dark mass with a scalloped edge, its crowns lit */
     float crowns = abs( n2.r - 0.5 ) * 2.0;
@@ -123,32 +192,41 @@ const HILL = (I, low) => `
     c *= 1.0 - 0.3 * ( 1.0 - trees ) * smoothstep( -0.1, 0.0, wood );
     c = mix( c, leaf, trees );
     /* rock, where it is too steep to hold anything and where it is bare */
-    float up = max( st - uCoast.x - 0.5 * trees, ( 0.3 - cv.a ) * 3.0 + wob * 0.5 );
+    float up = max( st - uCoast.x - ${scars ? f(0.5 + scars * 0.5) : '0.5'} * trees${scars ? ` - ${f(scars)} * edge * ( 1.0 - trees )` : ''}, ( 0.3 - cv.a ) * 3.0 + wob * 0.5 );
     float scree = dhE( up, 0.015 );
     float wall = dhE( st - uCoast.x - 0.35, 0.02 );
     vec3 rock = mix( dhTones( uInk[ 10 ], n2.g ), dhTones( uInk[ 11 ], n1.g * 0.5 + n2.r * 0.5 ), wall );
     float bed = fract( vDhAt.y * uBand.x + n1.r * 1.3 + n1.g * 0.6 );
     rock *= 1.0 - uBand.y * wall * dhE( bed - 0.58, 0.03 );
     rock *= 1.0 + 0.5 * uBand.y * wall * ( 1.0 - dhE( bed - 0.16, 0.03 ) );
+    ${beds ? BEDS : ''}
     float wet = 1.0 - dhE( vDhAt.y - uCoast.y - n1.r * uCoast.y, 0.05 );
     rock *= mix( vec3( 1.0 ), vec3( 0.4, 0.46, 0.54 ), wet );
     c = mix( c, rock, scree );
     c *= 1.0 - 0.36 * scree * ( 1.0 - smoothstep( 0.0, 0.07, up ) );
     bool hard = up > 0.0;
     bool soft = dry > 0.5 || till > 0.5 || edge > 0.5;
-    c = dhMark( c, uv, hard ? ${I.rock.at} : ( soft ? ${I.dirt.at} : ${I.grass.at} ), hard ? ${I.rock.k} : ${I.grass.k}, hard ? 0.95 * scree : ( soft ? 0.12 : ${I.grass.ink} * ( 1.0 - trees ) ) * hand, hard ? ${I.rock.far} : 0.0 );`;
+    c = dhMark( c, ${beds ? 'hard ? uv * 0.42 : uv' : 'uv'}, hard ? ${I.rock.at} : ( soft ? ${I.dirt.at} : ${I.grass.at} ), hard ? ${I.rock.k} : ${I.grass.k}, hard ? ${beds ? '0.4' : '0.95'} * scree : ( soft ? 0.12 : ${I.grass.ink} * ( 1.0 - trees ) ) * hand, hard ? ${I.rock.far} : 0.0 );`;
 
 /* The mountains read their own relief: which way each face looks, how deep in
  * a gully it is and whether a ridge has it in shade. */
 const RELIEF = 'vec4 rel = texture( uRelief, ( vDhP.xz - uReliefAt.xy ) * uReliefAt.zw );';
-const AWAY = () => `
+const AWAY = ({ crops }) => `
     ${RELIEF}
     float gully = rel.b - 0.5;
     float st = vDhAt.x + ( n2.r - 0.5 ) * 0.5;
     float h = vDhAt.y + ( n1.g - 0.5 ) * 0.5 * uFarAt.y + ( n2.g - 0.5 ) * 0.2 * uFarAt.y;
-    c = mix( uFar[ 1 ], uFar[ 0 ], dhE( n1.r * 0.6 + n2.g * 0.4 - 0.48, 0.03 ) );
+    c = mix( uFar[ 1 ], uFar[ 0 ], dhE( n1.r * 0.6 + n2.g * 0.4 - 0.48, 0.03 ) );${crops ? `
+    ${PLOTS(crops * 2.4)}
+    {
+      vec3 plot = mix( mix( uInk[ 7 ], uInk[ 6 ], step( 0.5, plotT ) ), mix( uCrop[ 1 ], uCrop[ 0 ], plotT ), step( 0.4, plotH ) );
+      plot = mix( plot, c, step( 0.7, plotH ) );
+      c = mix( c, plot, dhE( plotEdge - 5.0, 0.5 ) * dhE( n1.g - 0.42, 0.02 ) * ( 1.0 - dhE( st - 0.3, 0.04 ) ) );
+    }` : ''}
     vec3 leaf = mix( uFar[ 3 ], uFar[ 2 ], dhE( n2.g * 0.6 + n1.g * 0.4 - 0.5 - 0.16 * clamp( vDhAt.x - 0.4, 0.0, 1.0 ), 0.03 ) );
-    c = mix( c, leaf, dhE( max( h - uFarAt.x, ( vDhAt.x - 0.34 ) * 200.0 ), 3.0 ) );
+    c = mix( c, leaf, dhE( max( h - uFarAt.x, ( vDhAt.x - 0.34 ) * 200.0 ), 3.0 ) );${crops ? `
+    /* and what cannot be ploughed is a gulch, full of trees */
+    c = mix( c, leaf, dhE( -0.035 - gully + ( n2.r - 0.5 ) * 0.05, 0.01 ) );` : ''}
     vec3 top = mix( uFar[ 5 ], uFar[ 4 ], dhE( n2.r - 0.48, 0.03 ) );
     c = mix( c, top, dhE( h - uFarAt.z, 6.0 ) );
     /* the spines catch the light and the gullies hold the dark, each with an
@@ -162,7 +240,7 @@ const AWAY = () => `
     vec3 shore = mix( uInk[ 9 ], uInk[ 8 ], dhE( n2.g * 0.7 + n1.r * 0.3 - 0.42, 0.03 ) );
     c = mix( c, shore, dhE( uFarAt2.y * ( 0.75 + 0.5 * n1.g ) - vDhAt.y, 0.3 ) * step( 0.01, uFarAt2.y ) );
     /* a wall or a roof of the far town is its own paint and none of that */
-    c = mix( c, vDhAt.z > 1.5 ? uTown[ 1 ] : uTown[ 0 ] * ( vDhAt.z > 0.75 ? 1.0 : 0.36 ), step( 0.25, vDhAt.z ) );`;
+    c = mix( c, vDhAt.z > 1.5 ? uTown[ 1 ] : uTown[ 0 ] * ( vDhAt.z > 0.9 ? 1.0 : ( vDhAt.z > 0.75 ? 0.6 : 0.36 ) ), step( 0.25, vDhAt.z ) );`;
 const FACES = `  if ( vDhAt.z < 0.25 ) {
     ${RELIEF}
     vec3 way = vec3( rel.r * 2.0 - 1.0, 0.0, rel.g * 2.0 - 1.0 );
@@ -182,6 +260,15 @@ const FACES = `  if ( vDhAt.z < 0.25 ) {
  */
 export function reliefOf(d, sun, { low = false, ribs = 1 } = {}) {
   const H = sheet(d.h, d.nx, d.nz, d.unit);
+  if (d.tall) {
+    /* a mountain is photographed with a long lens and flown past with a wide
+     * one: past `from` metres up it stands `by` times as high, and what is
+     * under it is where it was */
+    const [from, by] = d.tall;
+    for (let i = 0; i < H.length; i += 1) {
+      H[i] = H[i] > from ? from + (H[i] - from) * by : H[i];
+    }
+  }
   const n = low ? 256 : 512;
   const w = (d.nx - 1) * d.step;
   const st = w / n;
@@ -297,12 +384,71 @@ export function reliefOf(d, sun, { low = false, ribs = 1 } = {}) {
 
 /* The class map as four soft masks: woods, turned earth, roads, and sand
  * above the half with bare rock below it. */
-function coverTexture(C, anisotropy) {
+/* What a place may call its ground beside ./ground.js's KIND: earth worn bare
+ * by feet, in the colour of a road's edge. */
+export const WORN = 8;
+
+/* The roads as lines: a cell of road and the ones it touches are joined,
+ * middle to middle, and what is written is how far off that line a place is,
+ * so a path three metres wide is a clean curve off a map of three metre
+ * squares. `half(x, z)` is how wide one is there. */
+function lanesOf({
+  x0, z0, step, nx, nz, k,
+}, half) {
+  const out = new Uint8Array(nx * nz);
+  const road = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && k[j * nx + i] === 4;
+  const near = [[1, 0], [0, 1], [1, 1], [-1, 1], [-1, 0], [0, -1], [-1, -1], [1, -1]];
+  const mid = (i, j) => {
+    let [a, b, n] = [i, j, 1];
+    for (const [p, q] of near) {
+      if (road(i + p, j + q)) {
+        a += i + p;
+        b += j + q;
+        n += 1;
+      }
+    }
+    return [a / n, b / n];
+  };
+  for (let j = 0; j < nz; j += 1) {
+    for (let i = 0; i < nx; i += 1) {
+      if (!road(i, j)) {
+        continue;
+      }
+      const a = mid(i, j);
+      const w = half(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step);
+      for (let t = 0; t < 4; t += 1) {
+        const [p, q] = near[t];
+        if (!road(i + p, j + q)) {
+          continue;
+        }
+        const b = mid(i + p, j + q);
+        const [ux, uz] = [b[0] - a[0], b[1] - a[1]];
+        const l = ux * ux + uz * uz || 1;
+        const r = 3;
+        for (let v = Math.max(0, j - r); v <= Math.min(nz - 1, j + r); v += 1) {
+          for (let u = Math.max(0, i - r); u <= Math.min(nx - 1, i + r); u += 1) {
+            const s = Math.max(0, Math.min(1, ((u - a[0]) * ux + (v - a[1]) * uz) / l));
+            const off = Math.hypot(u - a[0] - ux * s, v - a[1] - uz * s) * step;
+            const o = v * nx + u;
+            out[o] = Math.max(out[o], Math.min(255, 133 + (w - off) * 28));
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function coverTexture(C, anisotropy, half) {
   const { nx, nz, k } = C;
   const d = new Uint8Array(nx * nz * 4);
   const one = [
-    [0, 0, 0, 128], [255, 0, 0, 128], [0, 255, 0, 128], [0, 0, 0, 128], [0, 0, 255, 128], [0, 0, 0, 255], [0, 0, 0, 0], [0, 0, 255, 128],
+    [0, 0, 0, 128], [255, 0, 0, 128], [0, 255, 0, 128], [0, 0, 0, 128], [0, 0, 255, 128], [0, 0, 0, 255], [0, 0, 0, 0], [0, 0, 255, 128], [0, 0, 104, 128],
   ];
+  const lanes = half ? lanesOf(C, half) : null;
+  if (lanes) {
+    one[4] = [0, 0, 0, 128];
+  }
   for (let j = 0; j < nz; j += 1) {
     for (let i = 0; i < nx; i += 1) {
       const o = (j * nx + i) * 4;
@@ -314,7 +460,7 @@ function coverTexture(C, anisotropy) {
           for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             near += one[k[Math.max(0, Math.min(nz - 1, j + b)) * nx + Math.max(0, Math.min(nx - 1, i + a))]][c];
           }
-          d[o + c] = q * 0.8 + near * 0.05;
+          d[o + c] = lanes ? Math.max(lanes[j * nx + i], q * 0.8 + near * 0.05) : q * 0.8 + near * 0.05;
           continue;
         }
         let s = 0;
@@ -348,17 +494,17 @@ export function coastPaint(ground, look, {
 }) {
   const L = { ...LOOK, ...look };
   const C = ground.kinds;
-  const cover = coverTexture(C, anisotropy);
+  const cover = coverTexture(C, anisotropy, L.lanes && (ground.lane || (() => L.lanes)));
   const row = (L.row || 0.4);
   const paint = landPaint({
-    id: 'coast',
+    id: `coast${L.beds ? 'beds' : ''}${L.lanes ? 'lanes' : ''}${L.crops ? `crops${L.crops}` : ''}${L.scars ? `scars${L.scars}` : ''}`,
     low,
     sun,
     anisotropy,
     own: {
-      hill: { body: HILL, tint: L.shade || 0x5c5878, reads: VIEW_READS },
+      hill: { body: (I, l) => HILL(I, l, L), tint: L.shade || 0x5c5878, reads: VIEW_READS },
       away: {
-        body: AWAY,
+        body: () => AWAY(L),
         faces: FACES,
         tint: L.shade || 0x5c5878,
         reads: (l) => `vec2 far = vDhP.xz + uFarAt2.x * 0.14 * sin( vDhP.zx / ( uFarAt2.x * 0.41 ) );
@@ -377,6 +523,7 @@ uniform vec4 uBand;
 uniform vec4 uFarAt;
 uniform vec4 uFarAt2;
 uniform vec2 uRow;
+uniform vec3 uCrop[ 2 ];
 uniform sampler2D uRelief;
 uniform vec4 uReliefAt;
 uniform vec3 uReliefSun;
@@ -388,8 +535,9 @@ uniform vec3 uReliefSun;
       uInk: { value: list(INKS, L.near, LOOK.near) },
       uFar: { value: list(FARS, L.far, LOOK.far) },
       uTown: { value: L.town.map((hex) => new THREE.Color(hex)) },
+      uCrop: { value: L.crop.map((hex) => new THREE.Color(hex)) },
       uCoast: { value: new THREE.Vector4(L.bare, L.wet, L.strand || 0, L.sandWet === undefined ? 0.9 : L.sandWet) },
-      uBand: { value: new THREE.Vector4(1 / L.band, L.banded, 0, 0) },
+      uBand: { value: new THREE.Vector4(1 / L.band, L.banded, L.beds ? 1 / L.beds : 0, 0) },
       uFarAt: { value: new THREE.Vector4(L.woods[0], L.woods[1] - L.woods[0], L.tops, L.crag) },
       uFarAt2: { value: new THREE.Vector4(L.patch, L.farSand, 0, 0) },
       uRelief: { value: relief && relief.texture },
@@ -572,6 +720,10 @@ export function landMeshes(ground, mat, { low = false, cast = true } = {}) {
  * triangles of the far land's own mesh and its paint knows them by the third
  * number of a corner: a half for a window, one for a wall, two for a roof. `town` is [{ x, z, w, d,
  * yaw, h }]: where, half its sides, how it is turned, how high its walls are.
+ * A column of rock is one too: `bare` has no windows, `sunk` is how far down
+ * the hill in front of it its foot is, and with `sea` it stands in the water.
+ * And for a castle: `stone`, walls of a darker kind; `on`, how far up it
+ * starts; `spire`, how high its roof goes to a point, or 0 for a flat one.
  */
 function farTown(town, high, low) {
   const pos = [];
@@ -588,9 +740,10 @@ function farTown(town, high, low) {
   for (const o of town) {
     const c = Math.cos(o.yaw);
     const s = Math.sin(o.yaw);
-    const y = high(o.x, o.z);
+    const y = (o.sea ? 0 : high(o.x, o.z)) + (o.on || 0);
+    const wall = o.stone ? 0.8 : 1;
     const p = (u, h, v) => [o.x + u * c - v * s, h, o.z + u * s + v * c];
-    const foot = y - 4;
+    const foot = y - (o.sunk || 4);
     const top = y + o.h;
     const ridge = top + o.d * 0.5;
     const { w, d } = o;
@@ -600,13 +753,20 @@ function farTown(town, high, low) {
       const b = p(w * q, foot, d * q);
       const g = p(w * q, top, d * q);
       const f = p(-w * q, top, d * q);
-      tri(1, a, b, g);
-      tri(1, a, g, f);
+      tri(wall, a, b, g);
+      tri(wall, a, g, f);
       const i = p(w * q, foot, -d * q);
       const j = p(w * q, top, -d * q);
-      tri(1, b, i, j);
-      tri(1, b, j, g);
-      tri(1, g, j, p(w * q, ridge, 0));
+      tri(wall, b, i, j);
+      tri(wall, b, j, g);
+      if (o.spire !== undefined) {
+        const m = p(0, top + o.spire, 0);
+        const l = o.spire ? 2 : wall;
+        tri(l, p(-(w + e) * q, top - 0.2, (d + e) * q), p((w + e) * q, top - 0.2, (d + e) * q), m);
+        tri(l, p((w + e) * q, top - 0.2, (d + e) * q), p((w + e) * q, top - 0.2, -(d + e) * q), m);
+        continue;
+      }
+      tri(wall, g, j, p(w * q, ridge, 0));
       const r0 = p(-(w + e) * q, top - 0.2, (d + e) * q);
       const r1 = p((w + e) * q, top - 0.2, (d + e) * q);
       const r2 = p((w + e) * q, ridge, 0);
@@ -614,7 +774,7 @@ function farTown(town, high, low) {
       tri(2, r0, r1, r2);
       tri(2, r0, r2, r3);
       /* a row of windows a floor, run together as they are from there */
-      for (let h = 1; !low && h < o.h - 1; h += 3) {
+      for (let h = 1; !low && !o.bare && h < o.h - 1; h += 3) {
         const v = d + 0.06;
         const m = [p(-w * 0.72 * q, y + h, v * q), p(w * 0.72 * q, y + h, v * q), p(w * 0.72 * q, y + h + 1.1, v * q), p(-w * 0.72 * q, y + h + 1.1, v * q)];
         tri(0.5, m[0], m[1], m[2]);
@@ -627,7 +787,10 @@ function farTown(town, high, low) {
 
 /* The land out to the hills behind. Its corners under the near grids are
  * dropped below them, so the two meet and never cross. `ground.town` is a
- * town of it, where a coast has one. */
+ * town of it, where a coast has one. `data.far.deep` is how far down its corners
+ * in the water by the break go, where the trough of a wave would show them, and
+ * `data.far.meet` how far under the near ground the ones at its edge do: 24, and
+ * less where that ditch would be seen. */
 export function farMesh(data, ground, mat, low, relief) {
   const d = data.far;
   if (!d) {
@@ -654,7 +817,7 @@ export function farMesh(data, ground, mat, low, relief) {
       const l = Math.sqrt(gx * gx + gz * gz + 1);
       const under = ground.mid.has(x, z);
       dry[o] = y > 0 ? 1 : 0;
-      pos.set([x, under ? ground.mid.at(x, z) - 24 : y > 6 ? relief.high(x, z) : Math.max(-1, y), z], o * 3);
+      pos.set([x, under ? ground.mid.at(x, z) - (d.meet || 24) : y > 6 ? relief.high(x, z) : Math.max(d.deep && Math.hypot(x, z) < 700 ? -d.deep : -1, y), z], o * 3);
       nor.set([-gx / l, 1 / l, -gz / l], o * 3);
       at.set([Math.sqrt(gx * gx + gz * gz), Math.max(0, y), 0, 0], o * 4);
     }
@@ -717,7 +880,14 @@ export function farMesh(data, ground, mat, low, relief) {
 /*
  * WHAT STANDS PAST THAT, in three rows of flat shapes: how high the land is
  * on every bearing, nearest first. They ride with the lens. `colours` is one
- * for each row; `lit` how much paler the side toward the sun is.
+ * for each row; `lit` how much paler the side toward the sun is. A long level
+ * range changes its mind every half degree and comes out as a curtain: give
+ * `colours.calm` and its sides are told that many steps either way.
+ *
+ * `colours.hang` is weather as far off: a shower, or fog lying on the sea.
+ * Sheets of [{ line: [[bearing, foot, head, lean], ...], colour, out }], the
+ * heights as the land's are (a rise over a run), `colour` one or [its foot,
+ * its head], `out` how much further than the first row it stands.
  */
 export function rimMesh(data, colours, sun) {
   const rows = (data.rim || []).map((t) => {
@@ -731,6 +901,7 @@ export function rimMesh(data, colours, sun) {
   const col = [];
   const c = new THREE.Color();
   const way = Math.atan2(sun[2], sun[0]);
+  const far = colours.calm || 0;
   for (let k = rows.length - 1; k >= 0; k -= 1) {
     const r = RIM + k * 8;
     const a = rows[k];
@@ -746,12 +917,24 @@ export function rimMesh(data, colours, sun) {
       const at = (p, t) => [Math.cos(p) * r, t * r, Math.sin(p) * r];
       const foot = -0.03;
       /* a slope that faces the sun is a step paler, as a print has it */
-      const face = (v - u) * Math.sin(way - p0);
+      const fall = far ? (a[(i + 1 + far) % n] - a[(i - far + n) % n]) / 3 : v - u;
+      const face = fall * Math.sin(way - p0);
       c.set(colours[k]);
       c.multiplyScalar(face > 0.0004 ? 1.07 : (face < -0.0004 ? 0.93 : 1));
       for (const q of [at(p0, foot), at(p0, u), at(p1, v), at(p0, foot), at(p1, v), at(p1, foot)]) {
         pos.push(...q);
         col.push(c.r, c.g, c.b);
+      }
+    }
+  }
+  for (const { line, colour, out = 0 } of colours.hang || []) {
+    const [lo, hi] = [].concat(colour, colour).map((v) => new THREE.Color(v));
+    const at = ([p, foot, head, lean = 0], up) => [Math.cos(p + (up ? lean : 0)) * (RIM + out), (up ? head : foot) * (RIM + out), Math.sin(p + (up ? lean : 0)) * (RIM + out)];
+    for (let i = 0; i + 1 < line.length; i += 1) {
+      for (const [k, up] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
+        pos.push(...at(line[i + k], up));
+        const q = up ? hi : lo;
+        col.push(q.r, q.g, q.b);
       }
     }
   }

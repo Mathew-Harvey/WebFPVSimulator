@@ -930,6 +930,45 @@ export function strata(S, line, o) {
 }
 
 /*
+ * A CUSHION, `r` across and `h` high: what a heath is made of near to, and the
+ * crown of a tree from across the bay. A few flat faces and one round light, so
+ * a hill can have a thousand.
+ */
+export function cushion(S, x, y, z, r, h, m, n = 6) {
+  const { R } = S;
+  const b = S.bins.of(x, z, m);
+  const spin = R.range(0, 6.28);
+  const lump = Array.from({ length: n }, () => R.range(0.82, 1.16));
+  const at = (i0, k, v) => {
+    const i = i0 % n;
+    const a = spin + (i / n) * Math.PI * 2;
+    const q = r * k * lump[i];
+    return [x + Math.cos(a) * q, y + h * v * (0.9 + 0.1 * lump[(i + 2) % n]), z + Math.sin(a) * q];
+  };
+  const put = (p) => {
+    b.pos.push(p[0], p[1], p[2]);
+    const v = [(p[0] - x) / r, (p[1] - y) / h + 0.15, (p[2] - z) / r];
+    const l = Math.hypot(...v) || 1;
+    b.nor.push(v[0] / l, v[1] / l, v[2] / l);
+  };
+  /* round where it is seen from beside it, and a hat where it is not */
+  const rings = n > 6 ? [[0.94, -0.15], [1, 0.36], [0.66, 0.84]] : [[0.9, -0.15], [0.92, 0.55]];
+  const top = [x, y + h, z];
+  for (let i = 0; i < n; i += 1) {
+    for (let k = 0; k + 1 < rings.length; k += 1) {
+      const [a, c, d, e] = [at(i, ...rings[k]), at(i + 1, ...rings[k]), at(i, ...rings[k + 1]), at(i + 1, ...rings[k + 1])];
+      for (const p of [a, d, c, c, d, e]) {
+        put(p);
+      }
+    }
+    const last = rings[rings.length - 1];
+    for (const p of [at(i, ...last), top, at(i + 1, ...last)]) {
+      put(p);
+    }
+  }
+}
+
+/*
  * A BLOCK THAT CAME DOWN, half `w` by half `d` and `h` high, its foot at y:
  * as many flat faces as it has corners, squarer the nearer `square` is to one.
  */

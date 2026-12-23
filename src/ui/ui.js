@@ -288,7 +288,7 @@ import { PRACTICE_LAPS } from '../game/race.js';
 import { JOKE_MS, quotedJoke } from './loading.js';
 import { fillCredits } from './credits.js';
 import { FREE } from '../maps/tracks.js';
-import { lockedPlace, offer, offerOpen } from '../share/steamlock.js';
+import { locked, lockedPlace, offer, offerOpen } from '../share/steamlock.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
 import { mountPidsPanel } from './pidspanel.js';
@@ -3258,10 +3258,11 @@ function gameBestOf(key) {
   if (key.startsWith('webfpv.drift.best.dhridge:')) {
     return 'mg-dhridge';
   }
-  if (key.startsWith('webfpv.drift.best.surf:')) {
+  const place = (/^webfpv\.drift\.best\.([a-z]+):/.exec(key) || [])[1];
+  if (onWave(place)) {
     return 'mg-surf';
   }
-  if (onRing((/^webfpv\.drift\.best\.(gt[a-z]+):/.exec(key) || [])[1])) {
+  if (onRing(place)) {
     return 'mg-gtring';
   }
   return '';
@@ -3275,6 +3276,17 @@ function lastRing() {
     return onRing(track) ? track : 'gtring';
   } catch (e) {
     return 'gtring';
+  }
+}
+
+/* The spot last surfed, the same way (src/game/surf.js, PREF_KEY), and the
+ * one that is here where this copy has not got it. */
+function lastWave() {
+  try {
+    const { spot } = JSON.parse(globalThis.localStorage.getItem('webfpv.surf.v1') || '{}');
+    return onWave(spot) && !locked('surf', spot) ? spot : FREE.surf;
+  } catch (e) {
+    return FREE.surf;
   }
 }
 
@@ -3297,11 +3309,11 @@ export function readGameBests() {
   for (const [id, n] of Object.entries(out)) {
     words[id] = `Best ${GAME_BEST_WORDS[id](n)}`;
   }
-  /* Ryujin Point is surfed too (src/game/surf.js, BEST_KEY): the best heat
-   * there has been, whatever the waves were. */
+  /* The waves are surfed too (src/game/surf.js, BEST_KEY): the best heat there
+   * has been at any spot, on the waves that count. */
   try {
-    const heats = Object.values(JSON.parse(globalThis.localStorage.getItem('webfpv.surf.best.v1') || '{}'));
-    const best = Math.max(0, ...heats.filter((v) => Number.isFinite(v)));
+    const heats = Object.entries(JSON.parse(globalThis.localStorage.getItem('webfpv.surf.best.v1') || '{}'));
+    const best = Math.max(0, ...heats.filter(([k, v]) => k.includes('heavy.') && Number.isFinite(v)).map(([, v]) => v));
     if (best > 0) {
       const heat = `heat ${best.toFixed(1)}`;
       words['mg-surf'] = words['mg-surf'] ? `${words['mg-surf']}, ${heat}` : `Best ${heat}`;
@@ -5413,8 +5425,9 @@ const GROUND = {
     camRoom: 'The bot quad, your own eyes, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted holds your line along the wave when you let go. Manual leaves it all to you. M does the same.'],
     more: [],
-    solo: [['Waves', 'ride-size', 'Clean, Heavy or Giant. A new heat starts.']],
-    setUp: 'The waves, the help and the camera.',
+    solo: [['Waves', 'ride-size', 'Clean, Heavy or Giant. A new heat starts. Only Heavy goes on the list.']],
+    setUp: 'Another spot, other waves, your colours and the help.',
+    setUpRoom: 'Your colours, the help and the camera.',
     stop: 'Off the board and back on your quad. B does the same.',
     ends: 'Ends the heat.',
   },
@@ -5468,7 +5481,7 @@ function groundItems(kind, room = false, now = null) {
   });
   return [
     row(room && G.againRoom ? 'Back on the road' : 'Start again', 'ride-restart', (room && G.againRoom) || G.again),
-    row('Set up', 'ride-garage', G.setUp),
+    row('Set up', 'ride-garage', (room && G.setUpRoom) || G.setUp),
     row('Camera', 'ride-cam', room ? G.camRoom : G.cam),
     row(G.mode[0], 'ride-mode', G.mode[1]),
     ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
@@ -5495,7 +5508,7 @@ function driftRoomItems(info, map = '', riding = false, cars = false, now = null
   const films = surf ? 'the surfers' : hill ? 'the riders' : (ring ? 'the race' : 'the battles');
   if (!info.host) {
     return [...bike, {
-      label: surf ? 'Ryujin Point' : hill ? 'Downhill' : (ring ? 'Ryusei Ring' : 'Drift Matsuri'),
+      label: surf || ring ? mapById(map).name : hill ? 'Downhill' : 'Drift Matsuri',
       value: between ? 'Waiting' : 'Take on',
       action: 'noop',
       note: `The host starts each round. Everybody ${hill || ring ? 'on a quad ' : ''}films one minute of ${films}, and the best reel wins.`,
@@ -15699,6 +15712,9 @@ export class Ui {
       this.act(c.action);
       return;
     }
+    /* the waves' one card goes to the spot last surfed, and says which */
+    const map = ride === 'surf' ? lastWave() : id.slice(3);
+    const game = map === FREE.surf || ride !== 'surf' ? c.label : mapById(map).name;
     this.gameDooring = true;
     let how = null;
     try {
@@ -15707,13 +15723,13 @@ export class Ui {
         this.onUiSound('select');
       }
       how = await pages.askPlayHow(this, { letterHeading }, {
-        game: c.label,
+        game,
         quick: id === 'mg-ball',
         ride,
         rooms,
         art: c.art,
-        thumb: ride ? `assets/thumbs/${id.slice(3)}.jpg` : '',
-        label: `${c.label}: how do you want to play?`,
+        thumb: ride ? `assets/thumbs/${map}.jpg` : '',
+        label: `${game}: how do you want to play?`,
         bots: id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
       });
     } catch (e) {
@@ -15809,7 +15825,7 @@ export class Ui {
   }
 
   playMapGameOn(id, room) {
-    /* Ridgeline MX, the two downhill courses and Ryujin Point are Drift Matsuri's game
+    /* Ridgeline MX, the two downhill courses, the waves and the circuits are Drift Matsuri's game
      * on other maps: the same round, the same room, the board's 'drift'. Midori Gakuen is Infected's. */
     const game = id === 'moto' || id === 'dhsteps' || id === 'dhridge' || onWave(id) || onRing(id) ? 'drift' : (id === 'school' ? 'infected' : id);
     const entry = this.pickerEntries().find((e) => e.item && e.item.action === `map:${id}`);
@@ -25944,11 +25960,11 @@ export class Ui {
     }
     if (action === 'gate-surf-ride') {
       this.rideAsk = true;
-      this.playMapGame('surf', false);
+      this.playMapGame(lastWave(), false);
       return;
     }
     if (action === 'gate-surf' || action === 'gate-surf-room') {
-      this.playMapGame('surf', action.endsWith('-room'));
+      this.playMapGame(lastWave(), action.endsWith('-room'));
       return;
     }
     if (action.startsWith('gate-gtring')) {

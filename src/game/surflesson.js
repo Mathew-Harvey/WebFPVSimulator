@@ -5,6 +5,10 @@
  * wave: the barrel is asked for when there is one coming, the jump when there
  * is a lip to go off. A move once made is never asked for again.
  *
+ * Manual has its own words for the moves the rail makes (`hand`): with nobody
+ * trimming the board, the key Assisted has held down is a tap there, and
+ * held it is a ride of three seconds.
+ *
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -24,14 +28,23 @@
 const clamp = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
 
 /* `key` is what does it: go, back, left, right or crouch, which the page
- * writes as the pilot's own keys, stick or buttons. `then` is a second one. */
+ * writes as the pilot's own keys, stick or buttons. `then` is a second one,
+ * and `hand` what is said of it in Manual. */
 export const MOVES = [
   { id: 'rope', key: 'go', says: 'Let go of the rope' },
-  { id: 'down', key: 'left', says: 'Drop down the face' },
-  { id: 'up', key: 'right', says: 'Turn hard, back up to the lip' },
-  { id: 'turn', key: 'left', says: 'Throw it round at the top' },
+  {
+    id: 'down', key: 'left', says: 'Drop down the face', hand: 'Tap it to drop down the face, then level out',
+  },
+  {
+    id: 'up', key: 'right', says: 'Turn hard, back up to the lip', hand: 'Hold it to turn up, and let go before the top',
+  },
+  {
+    id: 'turn', key: 'left', says: 'Throw it round at the top', hand: 'Throw it round at the top, then level out',
+  },
   { id: 'pump', key: 'crouch', says: 'Hold it down the face, let go at the bottom: a pump' },
-  { id: 'tube', key: 'back', says: 'Slow down, and let the barrel cover you' },
+  {
+    id: 'tube', key: 'back', says: 'Slow down, and let the barrel cover you', hand: 'Slow down, and let go once you are covered',
+  },
   { id: 'air', key: 'crouch', then: 'right', says: 'Hold it on the way up, let go at the lip' },
   /* Asked for on the water it is a jump that is wanted first: the key for the
    * flip alone, held down there, only slowed them until the lip shut. */

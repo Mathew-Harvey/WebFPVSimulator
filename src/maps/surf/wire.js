@@ -26,6 +26,9 @@
 import { SET } from './wave.js';
 
 const LANE = 180;
+/* How far down whoever is not in the water is sent from, m: a page that has
+ * its film or its set up on is a surfer nobody should see standing there. */
+export const OFF_SEA = -60;
 const N = SET.length;   /* every spot's set is as long */
 
 /* `w` { px } from x in the world, on wave k at sea time t. */

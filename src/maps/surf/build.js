@@ -256,7 +256,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   };
   /* What the surfers read of the sea, whichever day it is. */
   const water = {
-    get brk() { return brk; }, spray: null, now: () => clock.t,
+    get brk() { return brk; }, spray: null, now: () => clock.t, eye: () => shell.camera.position,
   };
   water.spray = buildSpray(brk, sea, { low, fine });
   map.scene.add(water.spray.group);
@@ -460,12 +460,14 @@ export async function buildBreak(def, shell, onProgress, options) {
     flyTip: (touch) => (touch ? 'Chase the surfers, or pause and pick Surf it.' : 'Chase the surfers, or press B to surf.'),
     /* what the wire says of a surfer is a place on a wave */
     unwire: (pose) => unwire(pose, brk, clock.t),
+    /* true when they are drawn, which the nearest are */
     guest(id, pose, handle, now, kit) {
-      surfers.guestPut(id, pose, handle, now, kit);
+      const drawn = surfers.guestPut(id, pose, handle, now, kit);
       const i = surfers.guests.findIndex((g) => g.id === id);
       if (i >= 0) {
         film.groups[RIDERS + 1 + i].name = handle || 'Surfer';
       }
+      return drawn;
     },
     sweep: surfers.guestSweep,
     course: { id: def.id, name: def.name },

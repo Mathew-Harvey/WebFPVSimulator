@@ -59,7 +59,7 @@ const SKY = {
 
 const LOOK = {
   near: {
-    grassLit: 0x9cbc58, grass: 0x74aa4a, grassDeep: 0x50904a, leafLit: 0x66a850, leaf: 0x37794a, leafDeep: 0x205640, sand: 0xf2deb2, sandDeep: 0xe6c993, rockLit: 0x5c5450, rock: 0x3e3a40, road: 0x6e6a72, roadEdge: 0xb8a886,
+    grassLit: 0x9cbc58, grass: 0x74aa4a, grassDeep: 0x50904a, leafLit: 0x66a850, leaf: 0x37794a, leafDeep: 0x205640, sand: 0xf4e8d0, sandDeep: 0xdcc7a0, rockLit: 0x5c5450, rock: 0x3e3a40, road: 0x6e6a72, roadEdge: 0xb8a886,
   },
   far: {
     low: 0x7ab04c, lowDeep: 0x549044, leafLit: 0x5a9a48, leaf: 0x2f6c44, high: 0x4a8a4c, highDeep: 0x2c6248, rockLit: 0x8a7258, rock: 0x64524c,
@@ -215,7 +215,7 @@ function beachHouse(S, x, z, a, b, turn, o) {
       const v1 = -a + 0.1 + ((i + 1) * (a * 2 - 0.2)) / n;
       T.box(trim, b - 0.18, at + 0.92, v0, b - 0.08, at + 1.02, v1, true);
       T.box(trim, b - 0.16, at + 0.12, v0, b - 0.1, at + 0.2, v1, true);
-      for (let q = 1; q < (low ? 1 : 6); q += 1) {
+      for (let q = 1; q < (low || o.plain ? 1 : 6); q += 1) {
         const v = v0 + ((v1 - v0) * q) / 6;
         T.pane(trim, '+u', b - 0.13, v - 0.03, at + 0.2, v + 0.03, at + 0.92, 0);
         T.face(trim, [b - 0.14, at + 0.2, v - 0.03], [b - 0.14, at + 0.2, v + 0.03], [b - 0.14, at + 0.92, v + 0.03], [b - 0.14, at + 0.92, v - 0.03]);
@@ -536,7 +536,7 @@ function place({ low, coast }) {
       const turn = Math.PI + Math.atan(Math.tan(lean));
       const floors = [2, 2, 3, 2, 1, 2, 3][row % 7];
       const at = beachHouse(S, h.x, h.z, Math.max(4.4, a - 0.5), Math.max(5, b), turn, {
-        floors, wall: WALLS[(row * 3) % 8], trim: row % 5 === 2 ? 'dhTimber' : 'dhWhite', roof: ROOFS[row % 7], hip: row % 3 === 1, rise: 0.42,
+        floors, wall: WALLS[(row * 3) % 8], trim: row % 5 === 2 ? 'dhTimber' : 'dhWhite', roof: ROOFS[row % 7], hip: row % 3 === 1, rise: 0.42, plain: Math.abs(h.z + 40) > 180,
       });
       row += 1;
       take(h.x - b - 2, h.z, 2);
@@ -565,7 +565,8 @@ function place({ low, coast }) {
    * lean out over it, coconuts over the roofs, and woods to the ridge ---- */
   const housed = (x, z, r) => coast.houses.some((h) => Math.abs(h.x - x) < (Math.abs(Math.sin(h.yaw)) > 0.7 ? h.d : h.w) + r && Math.abs(h.z - z) < (Math.abs(Math.sin(h.yaw)) > 0.7 ? h.w : h.d) + r);
   const HEDGE = { leaf: ['dhJungleLit', 'dhJungle'], spread: 0.95, bare: 0.02, clumps: 3, flat: 0.9, lump: 0.42, out: 0.62 };
-  const ALMOND = { leaf: ['dhJungle', 'dhJungleLit'], spread: 0.6, bare: 0.32, clumps: 17, flat: 0.72, lump: 0.22, out: 0.84 };
+  const ROUND = { ...HEDGE, spread: 1.15, clumps: 1 };
+  const ALMOND = { leaf: ['dhJungle', 'dhJungleLit'], spread: 0.6, bare: 0.32, clumps: 9, flat: 0.72, lump: 0.36, out: 0.8 };
   for (let z = -600; z < 700; z += low ? 3.4 : 2.2) {
     const x = 206 + 1.6 * Math.sin(z / 7) + R.range(-0.8, 0.8) - (z < -560 ? 30 : 0);
     const y = coast.floor(x, z);
@@ -573,7 +574,8 @@ function place({ low, coast }) {
     if (y < 4 || Math.abs(((z + 1000) % 17) - 8) < 1.6 || Math.abs(z + 61) < 4 || !free(x, z, 1) || Math.abs(z) > 330) {
       continue;
     }
-    S.tree(x, z, R.range(1.2, 2), HEDGE, Math.abs(z) < 120);
+    const near = Math.abs(z + 100) < 34;
+    S.tree(x, z, R.range(1.2, 2), near || Math.abs(z + 60) < 70 ? HEDGE : ROUND, near);
   }
   const lean = (x, z, h, near) => {
     const p = { x, y: coast.floor(x, z) - 0.3, z, h, a: Math.PI + R.range(-0.7, 0.7), k: R.range(0.16, 0.36) * h, near, spin: R.range(0, 6.28), deep: R.chance(0.4) };
@@ -583,20 +585,22 @@ function place({ low, coast }) {
     B.cap('dhPalmTrunk', [x, p.y, z], [x + c * 0.36, p.y + h * 0.6, z + s * 0.36], 0.24, { draw: false });
     B.cap('dhPalmTrunk', [x + c * 0.36, p.y + h * 0.6, z + s * 0.36], [x + c, p.y + h, z + s], 0.24, { draw: false });
   };
-  for (const [x, z] of S.scatter(low ? 40 : 84, [203, 214, -330, 340], 6.4, (x, z, y) => y > 4.6 && !housed(x, z, 0.7) && free(x, z, 1.5))) {
-    lean(x, z, R.range(9, 17), Math.abs(z) < 130);
+  for (const [x, z] of S.scatter(low ? 40 : 74, [203, 214, -330, 340], 6.4, (x, z, y) => y > 4.6 && !housed(x, z, 0.7) && free(x, z, 1.5))) {
+    lean(x, z, R.range(9, 17), Math.abs(z + 70) < 80);
     take(x, z, 1.5);
   }
-  for (const [x, z] of S.scatter(low ? 40 : 110, [214, 262, -900, 900], 8, (x, z, y) => y > 3 && coast.kind(x, z) !== KIND.road && !housed(x, z, 1))) {
-    S.palm(x, z, R.range(10, 19), Math.abs(z) < 90);
+  for (const [x, z] of S.scatter(low ? 36 : 84, [214, 262, -900, 900], 8, (x, z, y) => y > 3 && coast.kind(x, z) !== KIND.road && !housed(x, z, 1))) {
+    S.palm(x, z, R.range(10, 19), Math.abs(z + 100) < 40);
   }
   for (const [x, z] of S.scatter(low ? 12 : 26, [200, 208, -320, 330], 15, (x, z, y) => y > 3.6 && !housed(x, z, 4) && free(x, z, 3.4))) {
-    S.tree(x, z, R.range(5.5, 8.5), ALMOND, Math.abs(z) < 130);
+    S.tree(x, z, R.range(5.5, 8.5), ALMOND, Math.abs(z + 50) < 110);
   }
   const GREEN = { leaf: ['dhJungle', 'dhJungleLit'], spread: 0.42, bare: 0.18, clumps: 6 };
   const DARK = { leaf: ['dhJungle', 'dhJungleDeep'], spread: 0.4, bare: 0.2, clumps: 6 };
-  for (const [x, z] of S.scatter(low ? 150 : 400, [238, 640, -1000, 1000], 9, (x, z, y) => y > 2 && coast.kind(x, z) === KIND.wood && !housed(x, z, 3))) {
-    S.tree(x, z, R.range(7, 14), R.chance(0.6) ? DARK : GREEN, x < 262 && Math.abs(z) < 160);
+  const BACK = [DARK, GREEN].map((k) => ({ ...k, clumps: 2, out: 0.4 }));
+  for (const [x, z] of S.scatter(low ? 110 : 250, [238, 560, -1000, 1000], 9, (x, z, y) => y > 2 && coast.kind(x, z) === KIND.wood && !housed(x, z, 3))) {
+    const k = R.chance(0.6) ? 0 : 1;
+    S.tree(x, z, R.range(7, 14), x > 300 ? BACK[k] : [DARK, GREEN][k], x < 262 && Math.abs(z + 60) < 90);
   }
 
   /* ---- the lava, where the winter has not covered it ---- */
@@ -613,9 +617,12 @@ function place({ low, coast }) {
   const facing = (x, z) => Math.atan2(LOOKS[1] - z, LOOKS[0] - x);
   const TOWELS = ['dhTentRed', 'dhYellow', 'dhTeal', 'dhWhite', 'dhOrange', 'dhLaundryBlue', 'dhLaundryPink', 'dhNavy', 'dhPurple'];
   const heart = (z) => Math.exp(-(((z + 46) / 84) ** 2));
-  const spots = S.scatter(low ? 60 : 190, [124, 198, -190, 190], 1.9, (x, z) => {
+  /* who is drawn with half the cuts: whoever is off where the quads go */
+  const plain = (x, z) => z < -106 || z > -42 || x < shore(z) + 24;
+  /* packed where the barrel ends and thin a hundred paces either side of it */
+  const spots = S.scatter(low ? 90 : 300, [124, 198, -190, 190], 1.75, (x, z) => {
     const d = x - shore(z);
-    return d > 20 && d < 84 && R.chance(heart(z) * (d < 58 ? 1 : 0.5) + 0.04) && free(x, z, 1.4);
+    return d > 19 && d < 84 && R.chance((heart(z) ** 1.6) * (d < 52 ? 1 : 0.5) + 0.03) && free(x, z, 1.3);
   });
   spots.forEach(([x, z], i) => {
     const yaw = facing(x, z) + R.range(-0.35, 0.35);
@@ -628,7 +635,7 @@ function place({ low, coast }) {
       T.face(TOWELS[(i * 5) % 9], at(-0.9, -0.55), at(-0.9, 0.85), at(1.05, 0.85), at(1.05, -0.55));
     }
     const pair = R.chance(0.6);
-    const far = z > 30 || z < -128;
+    const far = plain(x, z);
     S.folk(x, z, yaw, R.chance(0.35) ? 'lean' : 'sit', { far });
     if (pair) {
       const v = 0.72;
@@ -652,7 +659,7 @@ function place({ low, coast }) {
     const d = x - shore(z);
     return ((d > 13 && d < 21) || (x > 197 && x < 203)) && R.chance(heart(z) + 0.06) && free(x, z, 0.6);
   })) {
-    S.folk(x, z, facing(x, z) + R.range(-0.4, 0.4), R.pick(['stand', 'look', 'stand', 'look', 'cheer']), { far: z > 30 || z < -128 });
+    S.folk(x, z, facing(x, z) + R.range(-0.4, 0.4), R.pick(['stand', 'look', 'stand', 'look', 'cheer']), { far: plain(x, z) });
   }
   /* the ones who are at work: a long lens each, in a row at the edge */
   for (let i = 0; i < 13; i += 1) {
@@ -674,7 +681,7 @@ function place({ low, coast }) {
   }
   /* and the crowd that moves, close round the scaffold and the hut */
   B.dress(() => {
-    for (const [x, z] of S.scatter(70, [160, 200, -200, 20], 1.4, (x, z) => x - shore(z) > 24 && free(x, z, 0.7))) {
+    for (const [x, z] of S.scatter(42, [160, 200, -170, 20], 1.4, (x, z) => x - shore(z) > 24 && free(x, z, 0.7))) {
       B.people.push({ x, y: coast.floor(x, z), z, cheer: R.chance(0.4) });
     }
   });
@@ -706,12 +713,23 @@ function place({ low, coast }) {
       kind: 'sitter', x: -118 + (i % 5) * 8 + R.range(-3, 3), z: -4 + Math.floor(i / 5) * 13 + (i % 5) * -5 + R.range(-3, 3), yaw: 3.14 + R.range(-0.7, 0.7), paint: i % 6,
     });
   }
+  /* trade wind clouds, and not in the places the other islands have them */
+  let blown = false;
+  const frame = (map) => {
+    if (!blown) {
+      blown = true;
+      const c = map.scene.getObjectByName('comicCumulus');
+      if (c) {
+        c.parent.rotation.y = 3.2;
+      }
+    }
+  };
   const watch = [];
   for (let z = -60; z < 80; z += 14) {
     watch.push({ x: 20 - z * 0.6, z, hx: 0, hz: 0 });
   }
   return {
-    B, parts: B.P.list || B.P.parts || [], ground: coast, spawn: B.spawn, watch, people: B.people, fleet, draw: (kit) => S.draw(kit, low),
+    B, parts: B.P.list || B.P.parts || [], ground: coast, spawn: B.spawn, watch, people: B.people, fleet, frame, draw: (kit) => S.draw(kit, low),
   };
 }
 
@@ -726,7 +744,7 @@ const CANNON = {
   look: LOOK,
   ribs: 1.5,
   rough: { face: 0.8, roll: 0.35 },
-  rim: [0xb4b4b0, 0xc8c4b8, 0xdcd2bc],
+  rim: Object.assign([0xb4b4b0, 0xc8c4b8, 0xdcd2bc], { calm: 9 }),
   air: { near: 420, far: 9000 },
   cull: 1300,
   sea: {
@@ -737,7 +755,7 @@ const CANNON = {
   light: {
     points: [[184, 10, -112], [205, 8, 0], [212, 8, 120], [212, 8, -240]].map(([x, y, z]) => ({ x, y, z })), low: -4, high: 34, mist: 0.1,
   },
-  cardLens: { eye: [22, 11, -98], at: [98, 4, -28] },
+  cardLens: { eye: [92, 17, -138], at: [116, 1, 30] },
   attract: { at: [70, 22, -60], wide: 110, deep: 100 },
 };
 

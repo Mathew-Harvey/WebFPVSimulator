@@ -34,6 +34,7 @@ import {
   DOING, NAMES, startOf, takeAt, takeSteps,
 } from './takes.js';
 import { C_CREST, C_TIP } from './wave.js';
+import { OFF_SEA } from './wire.js';
 
 /* The riders out there at once, and how many of a room's. */
 export const RIDERS = 3;
@@ -85,7 +86,7 @@ function inMirror(g) {
   }
 }
 
-/* `at` is { get brk(), spray, sea }. */
+/* `at` is { get brk(), spray, now(), eye() }, the last where the lens is. */
 export function buildSurfers(at, low = false) {
   const group = new THREE.Group();
   group.name = 'surfers';
@@ -477,15 +478,37 @@ export function buildSurfers(at, low = false) {
   const guests = [];
   const GQ = new THREE.Quaternion();
   const gp = {};
+  /* The furthest of those drawn, for somebody nearer to have the place of. */
+  const furthest = () => guests.reduce((a, g) => (!a || g.far > a.far ? g : a), null);
+  /* A room holds more than there are figures for, so the nearest are drawn:
+   * a new one has the furthest one's figure once they are a good deal nearer
+   * than it, and never by a step, which had two of them turn and turn about.
+   * True when they are drawn, for the tag over them: a name in the air with
+   * nobody under it is worse than nobody. */
   function guestPut(id, p, name, when, kit = -1) {
     if (filming) {
-      return;
+      return false;
     }
-    let g = guests.find((q) => q.id === id) || guests.find((q) => q.id < 0);
-    if (!g) {
-      if (guests.length >= GUESTS) {
-        return;
+    let g = guests.find((q) => q.id === id);
+    if (p.py < OFF_SEA / 2) {
+      /* not in the water: at their results or their set up page */
+      if (g) {
+        g.on = false;
+        g.id = -1;
+        hide(g.i);
       }
+      return false;
+    }
+    const eye = at.eye ? at.eye() : self;
+    const far = (p.px - eye.x) ** 2 + (p.py - eye.y) ** 2 + (p.pz - eye.z) ** 2;
+    g = g || guests.find((q) => q.id < 0);
+    if (!g && guests.length >= GUESTS) {
+      g = furthest();
+      if (!(far * 1.6 < g.far)) {
+        return false;
+      }
+    }
+    if (!g) {
       g = {
         id: -1, i: all.length, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hx: 0, hz: 1, yaw: 0, name: '',
       };
@@ -496,6 +519,7 @@ export function buildSurfers(at, low = false) {
     const t = at.now();
     const dt = (when - g.at) / 1000;
     const fresh = g.id !== id || !g.on || !(dt > 0) || dt > 0.5;
+    g.far = far;
     g.id = id;
     g.name = name;
     f.name = name;
@@ -535,6 +559,7 @@ export function buildSurfers(at, low = false) {
     if (p.wave !== undefined) {
       wet(g.i, gp, t);
     }
+    return true;
   }
   function guestSweep(when) {
     if (filming) {

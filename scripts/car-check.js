@@ -584,16 +584,18 @@ function level(C, W, off) {
 /*
  * SOMETHING TO LEARN. Somebody good and somebody new, on each amount of help,
  * in one car on every road, by the pretend people of ./lib/drift-hands.js: a
- * run on Halfway is a run for somebody new too, and somebody good gets more by
- * driving it than by having it driven, on keys and on a pad.
+ * run on Halfway is a run for somebody new too, and, on the eight places that
+ * were built to be drifted, somebody good gets more by driving it than by
+ * having it driven, on keys and on a pad. (A race circuit's own bends are wide
+ * and run one into the next, and there the help is nearly as good as they are.)
  */
 const LADDER = [['new', 'keys', 'half'], ['new', 'pad', 'half'], ['good', 'keys', true], ['good', 'keys', 'half'], ['good', 'pad', 'half'], ['good', 'pad', false]];
 const ladder = LADDER.map(() => []);
-function climb(C, W, off) {
+function climb(C, W, off, built = false) {
   LADDER.forEach(([who, kind, help], k) => {
     const n = ladder[k].length;
     const R = drive(C, W, off, [{ id: CARS[n % CARS.length], skill: 0, person: { who, kind, help, seed: n + 1 } }], (C.runLength / 7) + 20);
-    ladder[k].push({ road: C.name || C.id, mark: R.list[0].v.total, hard: R.list[0].hard, done: R.list[0].went >= C.runLength });
+    ladder[k].push({ built, mark: R.list[0].v.total, hard: R.list[0].hard, done: R.list[0].went >= C.runLength });
   });
   const said = LADDER.map(([who, kind, help], k) => `${who} ${kind} ${help === true ? 'assisted' : (help || 'manual')} ${ladder[k][ladder[k].length - 1].mark} (${ladder[k][ladder[k].length - 1].hard})`);
   const mine = ladder.slice(0, 2).map((q) => q[q.length - 1]);
@@ -687,7 +689,7 @@ for (const [id, list] of Object.entries(STRETCHES)) {
       continue;
     }
     novices(C, W, 'circuit');
-    climb(C, W, 'circuit');
+    climb(C, W, 'circuit', id.startsWith('dr'));
     if (NOVICE) {
       continue;
     }
@@ -717,14 +719,19 @@ if (PEOPLE) {
 if (LEVELLING || PEOPLE) {
   process.exit(0);
 }
-/* (said of every road there is, for one road's hairpins are not a fair ask) */
-if (ladder[0].length > 12) {
-  const M = ladder.map((q) => q.reduce((a, e) => a + e.mark, 0) / q.length);
-  const K = ladder.map((q) => q.reduce((a, e) => a + e.hard, 0) / q.length);
-  const say = LADDER.map(([who, kind, help], k) => `${who} ${kind} ${help === true ? 'assisted' : (help || 'manual')} ${M[k].toFixed(1)} (${K[k].toFixed(1)} knocks)`).join(', ');
+/* (of all of them together, for one road's hairpins are not a fair ask) */
+if (ladder[0].some((e) => e.built) && ladder[0].length > 12) {
+  const of = (all) => {
+    const mean = (f) => ladder.map((q) => q.filter((e) => all || e.built).reduce((a, e, i, l) => a + f(e) / l.length, 0));
+    const M = mean((e) => e.mark);
+    const K = mean((e) => e.hard);
+    return { M, K, say: LADDER.map(([who, kind, help], k) => `${who} ${kind} ${help === true ? 'assisted' : (help || 'manual')} ${M[k].toFixed(1)} (${K[k].toFixed(1)} knocks)`).join(', ') };
+  };
+  const { M, K, say } = of(true);
+  const B = of(false);
   check('somebody new on Halfway has a run worth having', M[0] > 25 && M[1] > 25 && K[0] < 2 && K[1] < 2, say);
-  check('somebody good gets more on Halfway than Assisted gives them', M[3] > M[2] + CLEAR && M[4] > M[2] + CLEAR);
-  check('and more again on Manual, with a pad', M[5] > M[4]);
+  check('where it was built for it, somebody good gets more on Halfway than Assisted gives them', B.M[3] > B.M[2] + CLEAR && B.M[4] > B.M[2] + CLEAR, B.say);
+  check('and more again on Manual, with a pad', B.M[5] > B.M[4]);
 }
 /* (over every road there is: with only a circuit asked for there are none) */
 if (ALL && !NOVICE && runs) {

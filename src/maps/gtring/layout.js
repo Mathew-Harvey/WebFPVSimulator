@@ -324,11 +324,11 @@ function walls(B, C, set, known) {
  * ONLY THE OUTSIDE OF IT. Where the run off is deep on the inside of a bend
  * the wall of one stretch runs out across the run off of the next, and comes
  * back: a loop of rail in the middle of the tarmac. What lies on ground a
- * car may be on is left out, up to where the two cross. A point that is
+ * car may well be on is left out, up to where the two cross. A point that is
  * `gone` has no wall from it to the next.
  */
 function outerOf(C, side, pts) {
-  const own = (x, z) => nearest(x, z, -1, at) && Math.abs(at.d) < C.edge[at.d < 0 ? 0 : 1][at.i] - 0.1;
+  const own = (x, z) => nearest(x, z, -1, at) && Math.abs(at.d) < C.edge[at.d < 0 ? 0 : 1][at.i] - 3;
   const inside = pts.map((p) => own(p.x, p.z));
   const out = [];
   for (let k = 0; k < pts.length; k += 1) {

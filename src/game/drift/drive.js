@@ -1458,7 +1458,7 @@ export class Drive {
       right.append(list);
       if (this.mode === 'run' && this.env.board && !BOARDS[this.C.id]) {
         const at = listFor(this.C.id);
-        right.append(make('p', 'gs-line', at ? trf('The world list here is for {0}. Your best on this one is kept on this machine.', tr(at.part)) : 'There is no world list for this road. Your best is kept on this machine.'));
+        right.append(make('p', 'gs-line', at ? trf('The world list here is for {0}. Your best on this one is kept on this machine.', tr(at.part)) : 'There is no world list here. Your best is kept on this machine.'));
       }
       go = ['Drive again', () => this.restart()];
     } else {

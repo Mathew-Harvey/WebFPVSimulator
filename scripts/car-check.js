@@ -54,11 +54,17 @@ import { STRETCHES, circuitCourse, circuitWalls } from '../src/game/drift/stretc
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
 import { pick } from '../src/maps/gtring/course.js';
 import { tyreGround } from '../src/maps/gtring/ground.js';
+import { Levels } from '../src/game/drift/levels.js';
+import { Person } from './lib/drift-hands.js';
+import { newRoad } from './lib/new-road.js';
 
 /* `--circuits` is the classic circuits and nothing else. */
 const ALL = !process.argv.includes('--circuits');
 /* `--novice` is somebody new on every road, with the help and without it. */
 const NOVICE = process.argv.includes('--novice');
+/* `--people` is the pretend people of ./lib/drift-hands.js: every hand there
+ * is, on every amount of help, on every road, as a table. */
+const PEOPLE = process.argv.includes('--people');
 /* `--levels` finds what each rival should drive by on a road that has no line
  * of its own in LEVELS, or on all of them with `--levels=all`, and prints the
  * line: minutes, not seconds. */
@@ -243,6 +249,7 @@ class Novice {
 
   drive(dt, car, lead = null) {
     const { C, on, p, input: I } = this;
+    car.aids.abs = 1;
     this.t += dt;
     find(C, car.x, car.z, on);
     const see = 9 + car.speed * 0.75;
@@ -268,8 +275,12 @@ class Novice {
     if (this.help && !this.half) {
       Object.assign(I, this.help.step(dt, car, ask, lead));
     } else {
-      ask.steer = this.hold.step(dt, car, ask, true);
-      Object.assign(I, this.half ? this.help.half(dt, car, ask) : ask);
+      if (this.half) {
+        Object.assign(I, this.help.half(dt, car, ask, this.hold, true));
+      } else {
+        ask.steer = this.hold.step(dt, car, ask, true);
+        Object.assign(I, ask);
+      }
     }
     this.stuck = car.speed < 1.2 && this.t > 2 ? this.stuck + dt : 0;
     this.lost = this.stuck > 1.6 || car.hx * p.hx + car.hz * p.hz < -0.2 && car.speed < 4;
@@ -289,13 +300,14 @@ function drive(C, W, off, cars, seconds = 130) {
   /* two of them drive by their own numbers, the one ahead being whoever a
    * player is and not a rival who has been told how good to be (chaseOf) */
   const list = cars.map(({
-    id, skill, novice, level: told = cars.length < 2,
+    id, skill, novice, person, level: told = cars.length < 2,
   }, k) => {
+    const own = person ? new Person(C, person) : (novice && new Novice(C, novice.help, novice.kind));
     const car = new CarModel(DRIFT_CARS[id], world(C, off));
     car.auto = true;
     seat(car, { ...at(C, C.startS - k * 9, 0, {}) });
     return {
-      car, bot: novice ? new Novice(C, novice.help, novice.kind) : new DriftBot(C, told ? planOf(C, skill) : chaseOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
+      car, bot: own || new DriftBot(C, told ? planOf(C, skill) : chaseOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
     };
   });
   const sum = {
@@ -453,6 +465,48 @@ function battle(C, W, off, id, skill) {
   return [...sum, gaps / looks];
 }
 
+/*
+ * EVERY PRETEND PERSON on this road, on every amount of help: the mean mark of
+ * the three cars, and what went wrong beside it.
+ */
+const HANDS = [['keys', true], ['keys', 'half'], ['keys', false], ['pad', true], ['pad', 'half'], ['pad', false], ['wheel', false]];
+const table = {};
+function people(C, W, off) {
+  for (const who of ['new', 'improver', 'good']) {
+    const row = [];
+    for (const [kind, help] of HANDS) {
+      const q = {
+        mark: 0, knocks: 0, spins: 0, back: 0, done: 0, n: 0, t: 0,
+      };
+      for (const id of CARS) {
+        for (const seed of [1, 2]) {
+          const R = drive(C, W, off, [{ id, skill: 0, person: { who, kind, help, seed } }], (C.runLength / 9) + 15);
+          const [e] = R.list;
+          q.mark += e.v.total;
+          q.knocks += e.hard;
+          q.spins += e.judge.spins;
+          q.back += e.lost;
+          q.done += e.went >= C.runLength ? 1 : 0;
+          q.t += R.t;
+          q.n += 1;
+        }
+      }
+      const key = `${who} ${kind} ${help}`;
+      const T = table[key] || (table[key] = []);
+      T.push({ name: C.name || C.id, ...q });
+      row.push(`${(q.mark / q.n).toFixed(0).padStart(3)} ${(q.knocks / q.n).toFixed(1)}k ${(q.spins / q.n).toFixed(1)}s ${(q.back / q.n).toFixed(1)}b${q.done < q.n ? '!' : ' '}`);
+    }
+    console.log(`  ${who.padEnd(9)}${row.join(' | ')}`);
+  }
+}
+function peopleSay() {
+  console.log(`mean over ${Object.values(table)[0].length} roads: mark, hard knocks, spins, put back, finished`);
+  for (const [key, T] of Object.entries(table)) {
+    const sum = (f) => T.reduce((a, q) => a + f(q) / q.n, 0) / T.length;
+    console.log(`  ${key.padEnd(22)}${sum((q) => q.mark).toFixed(1).padStart(5)}  ${sum((q) => q.knocks).toFixed(2)}  ${sum((q) => q.spins).toFixed(2)}  ${sum((q) => q.back).toFixed(2)}  ${(100 * sum((q) => q.done)).toFixed(0)}%`);
+  }
+}
+
 function novices(C, W, off) {
   for (const id of CARS) {
     const say = (R) => `${R.t.toFixed(0)} s, ${R.list[0].v.total} points (${R.list[0].v.line} ${R.list[0].v.angle} ${R.list[0].v.style}), spins ${R.list[0].judge.spins}, hard knocks ${R.list[0].hard}, put back ${R.list[0].lost}, widest ${R.list[0].wide.toFixed(1)} m`;
@@ -557,6 +611,10 @@ for (const [name, [doc, parts, grass, id1]] of Object.entries(ALL ? ROADS : {}))
     level(C, W, grass || PAVED);
     continue;
   }
+  if (PEOPLE) {
+    people(C, W, grass || PAVED);
+    continue;
+  }
   novices(C, W, grass || PAVED);
   if (NOVICE) {
     continue;
@@ -604,6 +662,10 @@ for (const [id, list] of Object.entries(STRETCHES)) {
       level(C, W, 'circuit');
       continue;
     }
+    if (PEOPLE) {
+      people(C, W, 'circuit');
+      continue;
+    }
     novices(C, W, 'circuit');
     if (NOVICE) {
       continue;
@@ -628,12 +690,54 @@ for (const [id, list] of Object.entries(STRETCHES)) {
   check(`the whole ${real && real.open ? 'road' : 'lap'} of ${S.name}`, L.closed !== Boolean(real && real.open) && L.corners.length > 4, `${L.length.toFixed(0)} m, ${L.corners.length} bends`);
 }
 
-if (LEVELLING) {
+if (PEOPLE) {
+  peopleSay();
+}
+if (LEVELLING || PEOPLE) {
   process.exit(0);
 }
 /* (over every road there is: with only a circuit asked for there are none) */
 if (ALL && !NOVICE && runs) {
   check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
+}
+
+/*
+ * ROADS NOBODY HAS DRIVEN, a dozen of them laid by dice: the rivals are made a
+ * step apart on each while it is looked at (src/game/drift/levels.js), and no
+ * piece of that is long enough to be seen in a frame.
+ */
+if (wanted('new roads') && ALL) {
+  console.log('new roads');
+  for (const n of [1, 4, 8, 9, 14, 15, 22, 32]) {
+    const C = newRoad(n);
+    const W = new Walls();
+    room(C, W);
+    seatMarks(C, at);
+    const off = { grip: 0.62, rough: 1.6, drag: 1.6, kind: 'grass' };
+    const L = new Levels(C, (id) => {
+      const car = new CarModel(DRIFT_CARS[id], world(C, off));
+      return {
+        car, contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0,
+        seat(s, d) {
+          seat(car, at(C, s, d, {}));
+          find(C, car.x, car.z, this.on, true);
+          this.went = 0;
+        },
+        place() {
+          const was = this.on.s;
+          find(C, car.x, car.z, this.on);
+          let d = this.on.s - was;
+          d -= C.closed ? Math.round(d / C.length) * C.length : 0;
+          this.went += Math.abs(d) < 5 ? d : 0;
+        },
+      };
+    });
+    let slices = 1;
+    while (!L.run(3) && slices < 1e5) {
+      slices += 1;
+    }
+    check(`the three are a step apart on ${C.name}`, L.gaps.length === 2 && Math.min(...L.gaps) >= CLEAR, `${C.length.toFixed(0)} m, ${L.gaps.map((g) => g.toFixed(1)).join(' and ')} apart after ${L.tried} tries, ${slices} frames, ${L.found.length ? JSON.stringify(L.found) : 'as they stand'}`);
+  }
 }
 
 /* ---- walls and cars ---- */

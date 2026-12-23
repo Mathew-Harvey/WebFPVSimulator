@@ -107,10 +107,10 @@ function lengthen(moments) {
 
 /* Smaller until it is a good size, and not so small that it looks it. */
 function encode(frames, to) {
-  for (let crf = 20; ; crf += 2) {
+  for (let crf = 20; ;) {
     execFileSync('ffmpeg', [
       '-y', '-v', 'error', '-framerate', String(FPS), '-i', join(frames, '%04d.jpg'),
-      '-an', '-c:v', 'libx264', '-preset', 'veryslow', '-tune', 'animation', '-profile:v', 'high', '-crf', String(crf),
+      '-an', '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-profile:v', 'high', '-crf', String(crf),
       '-vf', 'scale=out_range=tv:out_color_matrix=bt709,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
       '-g', '60', '-movflags', '+faststart', to,
     ]);
@@ -118,6 +118,10 @@ function encode(frames, to) {
     if (size <= GOOD || (crf >= 30 && size <= MOST) || crf >= 38) {
       return { crf, size };
     }
+    /* six of these halve a film, near enough to go straight there; 30 is
+     * where it still looks like the game, so it is tried before past it */
+    const want = crf + Math.max(1, Math.round(6 * Math.log2(size / GOOD)));
+    crf = Math.min(crf < 30 ? 30 : 38, want);
   }
 }
 

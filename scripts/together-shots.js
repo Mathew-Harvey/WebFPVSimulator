@@ -86,6 +86,8 @@
  *           sees and is filmed, then the page surfs and the friend films it
  *
  *   gt       a grid of friends and bots on Ryusei Ring, one set of lights
+ *   groundpad  each of those games in a room by a pad alone: Start, B, and
+ *            Leave out of the room (groundpad-surf is one)
  *   cards    each game on the ground with friends from its own card, to the
  *            host out in it and a friend seeing them (cards-surf is one)
  *
@@ -4662,6 +4664,73 @@ async function sceneDownhill() {
 }
 
 /*
+ * A PAD ALONE, IN A ROOM, in each of the four games on the ground: Start
+ * pauses and carries on, B goes back, and Leave is out of the room and on
+ * the Mini games page. Alone it is minigames-check.js --only=hands.
+ */
+async function sceneGroundPad(map, mapName) {
+  console.log(`\ngroundpad: ${map} in a room, by a pad alone`);
+  const kite = bot('Kite Runner', 371);
+  const room = await hostRoom(kite, {
+    name: 'Pads', way: 'freestyle', map, mapName, scale: 50, game: 'drift',
+  });
+  const page = await open(`/index.html?mp=1&unlock=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Pad Pilot', map }));
+  const shot = shooter(page, `groundpad-${map}`);
+  const U = 'window.__ui';
+  const SHEET = "Boolean([...document.querySelectorAll('.gs.is-setup')].find((e) => e.offsetParent))";
+  const FLYING = `${U}.screen === 'flight'`;
+  const PAUSED = `${U}.screen === 'paused'`;
+  const row = () => page.evaluate(`(() => { const i = ${U}.items()[${U}.cursor]; return i ? i.label : ''; })()`);
+  const is = (what) => page.evaluate(`Boolean(${what})`);
+  const heeds = () => page.until(`!${U}.padGate.hot || !${U}.padGate.settling`, 8000).catch(() => {});
+  try {
+    await joinByCode(page, room.code);
+    await page.until(`${T} && window.__together().inRoom`, 15000);
+    await page.until(`window.__mode === 'flight' && ${FLYING}`, 90000);
+    await page.evaluate(PAD_ON);
+    await wait(500);
+    await page.tap('KeyB');
+    check('B on the keys puts the page in the game', await page.until('Boolean(window.__ride && window.__ride())', 60000).then(() => true, () => false));
+    await wait(1500);
+    if (await is(SHEET)) {
+      await padPress(page, 1, PAUSED);
+      check('B on its set up page is the pause, and the room is kept', await is(`${PAUSED} && window.__together().inRoom`));
+      await heeds();
+      await padPress(page, 9, FLYING);
+      check('Start is back on the set up page', await is(`${FLYING} && ${SHEET}`));
+      await padPress(page, 0, `!${SHEET}`);
+      check('and A begins', await is(`${FLYING} && !${SHEET}`));
+    }
+    await padPress(page, 9, PAUSED);
+    check('Start pauses it, on Resume', await is(PAUSED) && await row() === 'Resume', await row());
+    await padPress(page, 9, FLYING);
+    check('and Start carries it on', await is(`${FLYING} && window.__ride()`));
+    await padPress(page, 9, PAUSED);
+    await heeds();
+    await padPress(page, 1, FLYING);
+    check('and so does B', await is(`${FLYING} && window.__ride() && window.__together().inRoom`));
+    await padPress(page, 9, PAUSED);
+    await heeds();
+    for (let i = 0; i < 12 && await row() !== 'Leave'; i += 1) {
+      const from = await page.evaluate(`${U}.cursor`);
+      await padPress(page, 13, `${U}.cursor !== ${from}`);
+    }
+    check('the D-pad walks to Leave', await row() === 'Leave', await row());
+    await shot('leave');
+    await padPress(page, 0, '!window.__together().inRoom');
+    check('which is out of the room and on the Mini games page', await page.until(`!window.__together().inRoom && ${U}.onGate() && ${U}.gatePageNow() === 'games' && !window.__ride()`, 20000).then(() => true, () => false), JSON.stringify(await page.evaluate(`({ room: window.__together().inRoom, screen: ${U}.screen, page: ${U}.gatePageNow() })`)));
+    endChecks(page, /thumbs\/drift\.jpg/);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  ${e.message}`);
+    await shot('failed').catch(() => {});
+  } finally {
+    kite.s.leave();
+    await page.close();
+  }
+}
+
+/*
  * THE SAME SEA, AND YOUR FRIEND FILMS. A room's sea is a function of the
  * board's clock, so the friend here is only a pilot in Node who knows that
  * clock and the same wave: they surf it with the surfer's own model, and if
@@ -5530,6 +5599,9 @@ try {
   if (wanted('downhill')) { await freshBoard(); await sceneDownhill(); }
   if (wanted('surf')) { await freshBoard(); await sceneSurf(); }
   if (wanted('gt')) { await freshBoard(); await sceneGt(); }
+  for (const [map, name] of [['dhsteps', 'Sakamichi Steps'], ['surf', 'Ryujin Point'], ['drift', 'Drift Matsuri'], ['gtring', 'Ryusei Ring']]) {
+    if (wanted('groundpad') || only.has(`groundpad-${map}`)) { await freshBoard(); await sceneGroundPad(map, name); }
+  }
   if (wanted('drive')) { await freshBoard(); await sceneDrive(); }
   if (wanted('drivecircuit')) { await freshBoard(); await sceneDriveCircuit(); }
   for (const [id, map] of [['mg-dhridge', 'dhridge'], ['mg-surf', 'surf'], ['mg-drive', 'drift'], ['mg-gtring', 'gtring']]) {

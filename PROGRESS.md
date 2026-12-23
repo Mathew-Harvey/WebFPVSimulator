@@ -80504,3 +80504,10 @@ Latency: the flight path of a quad is not touched. Start is read where it was. N
 - Run on this tree: `check:drive` 1087, `check:venues` 80, `check:steamlock`, `lint:boot`; `together-shots` live, lobby, gt, drive; `minigames-check` drivecircuit (red this morning, green with the new rivals), gt, gtcup, tracks, drive, pattern, menu, fit: all pass. `check:gt` 227 and 2 red: at State and Elite no rival passes another after the first twenty seconds, which the GT thread is on.
 - `check:lists` posted hill times the board stopped believing when the tracks grew to two minutes. Its times are twenty seconds longer, nothing it asks is changed, and it passes.
 - Not run: `npm run verify`. Not driven by a person, no graphics card timing.
+
+## 2026-12-23: GT's review work joined
+
+- The owner, 10:08Z, on putting the cars on test early: "Leave it for now we will send all mini games at once to test".
+- Joined the GT branch at 28 commits past the last join: rivals that pass one another at every level, places, targets and a five race cup, each circuit's own hour, tails with tyres, a set up page that folds its rows behind More settings (`first` in gamesheet.js, only GT turns it on).
+- Three page tests were red on the join and none of it was the game: gttrack read the second track's name where it had picked Eifelwald, gthours looked for the drift cars' button on the web where that circuit has a lock on it, gtwheel left the Controls row in hand so the paddle opened it. Each asks the same thing as before.
+- Run on this tree: `check:gt` 231; `minigames-check` gt, gtcup, gthours, gttouch, gttrack, gtwheel, gtfilm, gtsound, fit, drivecircuit; `together-shots` gt: all pass.

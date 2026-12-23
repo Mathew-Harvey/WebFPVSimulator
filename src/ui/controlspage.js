@@ -80,6 +80,7 @@ const CSS = `
 .ct-kind.is-live::before { content: ''; position: absolute; left: 7px; top: 7px; width: 13px; height: 13px; border: 3px solid var(--i); border-radius: 50%; background: var(--mint); }
 .ct-body { display: grid; grid-template-columns: minmax(0, 432px) minmax(0, 1fr); min-height: 0; border-top: 4px solid var(--i); border-bottom: 4px solid var(--i); }
 .ct-live { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 16px 18px; background: #fff; border-right: 4px solid var(--i); overflow: auto; }
+.ct-live > * { flex: none; }
 .ct-live h3, .ct-side h3 { margin: 0; font: 900 italic 22px/1.1 var(--ui-font); overflow-wrap: anywhere; }
 .ct-live small, .ct-side small { font: 800 12px/1.35 var(--ui-font); }
 .ct-show { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; }
@@ -488,6 +489,9 @@ export function openControls(root, {
         const id = s.id.toLowerCase();
         /* the browser's own word for a base that is open already is the same
          * wheel told of twice */
+        if (!mine.has(s.id) && kindOf(s.pad, rigPad) === 'pad') {
+          return false;
+        }
         const twice = hid.some(([v, p]) => id.includes(v) && id.includes(p));
         return mine.has(s.id) || (!twice && kindOf(s.pad, rigPad) === 'wheel') || (!wheel || !wheel.ready ? !twice : false);
       });
@@ -631,7 +635,7 @@ export function openControls(root, {
     }
     const lastBox = el('div', 'ct-last');
     if (L.length) {
-      live.append(boards, lastBox);
+      live.append(lastBox, boards);
     }
     live.classList.toggle('is-bare', !L.length && !flat && kind !== 'mouse');
     const lights = kind === 'pad' ? [...art.querySelectorAll('[data-b],[data-t]')].map((n) => [Number(n.dataset.b || n.dataset.t), n, n.getAttribute('fill')]) : [];
@@ -1636,10 +1640,7 @@ export function openControls(root, {
           learn(list, i + 1, then);
         }),
         i ? button('The one before', () => learn(list, i - 1, then)) : null,
-        button('Stop', () => {
-          tick = null;
-          draw();
-        }),
+        button('Stop', () => go(kind)),
       ),
     );
     tick = (dt) => {
@@ -1950,7 +1951,7 @@ export function openControls(root, {
   const poses = new Map();
   const found = () => {
     const L = pads();
-    const now = L.map((s) => s.id).join('|') + Boolean(wheel && wheel.device) + (wheel ? wheel.more.length : 0);
+    const now = L.map((s) => s.id).join('|') + Boolean(wheel && wheel.device) + (wheel ? wheel.more.length + Math.min(1, wheel.S.buttons.length) : 0);
     const other = now !== had;
     had = now;
     let moved = '';

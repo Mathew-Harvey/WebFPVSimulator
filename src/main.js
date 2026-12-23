@@ -15876,7 +15876,10 @@ export async function boot({ loading, bootStart, mapId }) {
         ? { text: `Auto reset switch: ${padSum.autoReset}.\nA switch sets it on or off; a button toggles it.`, untilMs: nowWall + 3600 }
         : { text: `Auto reset switch: ${padSum.autoReset}, until you reload.\nThis browser would not keep it.`, untilMs: nowWall + 4800 };
     }
-    const queuedPick = input.takePadPickQueue();
+    /* Not over a car: which of the things plugged in is the quad's is nothing
+     * to a driver, whose own Controls page has them all. It is asked once they
+     * are out of it. */
+    const queuedPick = rideGame && rideGame.rig ? null : input.takePadPickQueue();
     if (queuedPick) {
       openPadPick(queuedPick);
     }

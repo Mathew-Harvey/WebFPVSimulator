@@ -2252,6 +2252,8 @@ async function sceneControls(game, only = RIGS) {
       says('and Done puts the camera back', await until(`${R} return !r.peek && !document.querySelector('.ct') && !document.body.classList.contains('is-ctpeek');`, 3000));
       await ev("window.__ui.act('resume'); await window.__wait(200); window.__ui.onRide('garage'); return 1;");
     }
+    await ev("window.__clear(); window.__pads.length = 0; window.__pad('A stick (Vendor: 044f Product: b10a)', 6, 16); window.__pad('Another stick (Vendor: 044f Product: b10b)', 6, 16); await window.__wait(1500); return 1;");
+    check('two things plugged in do not bring the quad\'s joystick page up over the car', await ev("return window.__ui.screen;") === 'flight');
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

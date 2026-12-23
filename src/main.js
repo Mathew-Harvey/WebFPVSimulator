@@ -16821,6 +16821,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (ui.settings.sound) {
         audio.wake();
       }
+      audio.hush(false);
       /* The experimental timer loop was stopped below when the page hid;
        * back on screen it resumes, and its first frame reads the same
        * capped dt an rAF return does, because prevWall was left alone. */
@@ -16846,6 +16847,7 @@ export async function boot({ loading, bootStart, mapId }) {
     audioRpm[2] = 0;
     audioRpm[3] = 0;
     audio.update(audioRpm, 0);
+    audio.hush(true);
     /*
      * A HIDDEN TAB PAUSES, THE WAY EVERY OTHER GAME DOES.
      *

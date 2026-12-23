@@ -342,7 +342,7 @@ export class SetupSheet {
           this.at = i;
           r.open();
         }, 'gs-open');
-        o.setAttribute('aria-label', `${r.name}: ${r.value}`);
+        o.setAttribute('aria-label', `${tr(r.name)}: ${tr(r.value)}`);
         v.append(o);
       }
       if (r.small) {

@@ -1418,7 +1418,7 @@ export class Drive {
       const {
         v, was, pb, help, late, up, top: best,
       } = this.result;
-      tag(`${this.C.name}, ${helpOf(help)[1]}`);
+      tag(`${this.C.name} · ${helpOf(help)[1]}`);
       const top = make('h2', 'gs-title is-big', mark(v.total));
       top.append(el('i', `dr-grade is-${v.grade[0].toLowerCase()}`, v.grade));
       if (pb) {

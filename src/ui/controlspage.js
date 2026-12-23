@@ -1079,7 +1079,7 @@ export function openControls(root, {
       for (let i = 0; i < (two && a.id !== 'steer' ? 2 : 1); i += 1) {
         const b = have[i];
         const s = button(b ? (keyed ? keyName(b) : bindName(b, { pad: kind === 'pad', sony: isSony(p && p.id) })) : (i ? '+' : 'Nothing'), () => listen(a, i, s, row), b ? '' : 'is-none');
-        s.setAttribute('aria-label', `${nameOf(a, game)}: ${s.textContent}`);
+        s.setAttribute('aria-label', `${tr(nameOf(a, game))}: ${tr(s.textContent)}`);
         slots.append(s);
       }
       row.append(el('s'), el('span', '', nameOf(a, game)), slots);

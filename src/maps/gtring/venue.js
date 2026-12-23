@@ -21,7 +21,7 @@
 
 import * as THREE from 'three';
 import { buildSliders, slidersOf } from './sliders.js';
-import { kerbsideMeshes, paintedLines, treeLine, venueLand, venueRoad } from './venuemesh.js';
+import { kerbsideMeshes, paintedLines, treeLine, venueLand, venueRoad, tideMesh } from './venuemesh.js';
 import { venuePaint, venuePen } from './venuepaint.js';
 import { circuit } from './course.js';
 import { nightMeshes, peaksMesh } from './venuenight.js';
@@ -70,7 +70,7 @@ export function venueWorks(set, L, {
     },
     paint: venuePaint,
     pen: venuePen,
-    earth: (paint) => [...venueLand(paint.land), ...venueRoad(paint.road, low)],
+    earth: (paint) => [...venueLand(paint.land), ...venueRoad(paint.road, low), ...(circuit().data.tide ? [tideMesh(paint.sea)] : [])],
     stand(cel, coat) {
       const along = kerbsideMeshes(B, coat, low);
       const lines = paintedLines(dress.lines || [], () => cel({

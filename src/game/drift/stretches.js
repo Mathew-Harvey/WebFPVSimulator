@@ -39,6 +39,7 @@ export const STRETCHES = {
   drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],
   drtoge: [['The Five Hairpins', 2620, 3440], ['The Long Hairpin', 1840, 2360], ['The Top Hairpin', 1000, 1236]],
   drbowl: [['The Full Run', 0, 650], ['The Small Bank', 296, 592], ['The Island', 480, 720]],
+  drharbor: [['The Arena Run', 2440, 2960], ['Round the Fountain', 690, 1010], ['Pier Street', 1560, 1790], ['Arcade Corner', 1040, 1330]],
 };
 const LAP = 'The whole lap';
 const RIM = 0.14;

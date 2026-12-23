@@ -142,4 +142,29 @@ export const VENUES = {
     slide: { pairs: 3, from: 30 },
     lens: { eye: [-34, 34, 74], at: [58, 2, -52] },
   },
+  /* Three kilometres of city streets by the sea, a wall and a fence on both
+   * sides of nearly all of it, the way round it is raced. */
+  drharbor: {
+    id: 'drharbor',
+    name: 'Port Calista',
+    venue: true,
+    sky: 'gtring',
+    real: surveyed(() => import('./real/drharbor.js'), () => import('./venues/drharbor.js')),
+    room: 1,
+    yard: [-20, 120],
+    laps: 1,
+    pads: [],
+    woods: { tall: [5, 8], apart: 8, kinds: [['round', 1]] },
+    tones: {
+      tar: 0x6a6e76, grass: [0x7a9c46, 0x96ae58], dry: [0xb9a878, 0xa8905f], bare: 0xb39a70, dust: 0xe6d6ac, yard: 0x8f939a, fresh: 0x53575f, leaf: [0xb8aa9c, 0xc9bba6, 0x94899a],
+    },
+    words: {
+      ring: 'PORT CALISTA', short: 'CALISTA', straight: 'PORT CALISTA', one: 'STREETS BY THE SEA', two: 'PORT CALISTA',
+    },
+    names: [
+      [745, 'Ferry Left'], [945, 'The Fountain'], [1105, 'Palm Bend'], [1245, 'Arcade Corner'], [1670, 'Pier Street'], [1965, 'Hotel Corner'], [2590, 'Arena Right'], [2765, 'The Gate'], [2868, 'Beach Hairpin'],
+    ],
+    slide: { pairs: 3, from: 2440 },
+    lens: { eye: [560, 26, 214], at: [470, 0, 100] },
+  },
 };

@@ -82,6 +82,9 @@ export const TRACKS = Object.freeze({
       id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',
     },
     {
+      id: 'drharbor', map: 'drharbor', name: 'Port Calista', level: 'Hard', facts: ['3.2 km', 'City streets'], line: 'A wall on both sides, palms over your head, and a hairpin by the beach to finish.',
+    },
+    {
       id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
     },
     {

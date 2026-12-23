@@ -51,6 +51,7 @@ const COVERS = {
   gtnuit: { name: 'Grande Nuit', line: 'Lights on, flat through the pines, and the sun nearly gone', tag: 'GT racing', car: 'gt' },
   drkiri: { name: 'Kirigaoka Circuit', line: 'One long left, then throw it the other way', tag: 'Sideways', car: 'drift' },
   drtoge: { name: 'Yamagiri Pass', line: 'Five hairpins in the dark, one after the other', tag: 'Sideways', car: 'drift' },
+  drharbor: { name: 'Port Calista', line: 'City streets by the sea, and a wall on both sides of them', tag: 'Sideways', car: 'drift' },
   drbowl: { name: 'Palmera Speedway', line: 'Back bumper on the wall, all the way round the bank', tag: 'Sideways', car: 'drift' },
   drift: { name: 'Drift Matsuri', line: 'Flat out under the cherry trees', tag: 'Sideways', car: 'drift' },
   dock: { name: 'Kamome Wharf', line: 'Sideways between the containers at sundown', tag: 'Sideways', car: 'drift' },

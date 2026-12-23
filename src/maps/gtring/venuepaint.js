@@ -31,6 +31,7 @@
 import * as THREE from 'three';
 import { landPaint } from '../downhill/land.js';
 import { circuit, ring } from './course.js';
+import { SEA } from './paint.js';
 import { coverOf } from './cover.js';
 import { ACROSS, rubberOf } from './rubber.js';
 
@@ -308,6 +309,7 @@ export function venuePaint({ low, anisotropy, sun }) {
     uGvAt: { value: new THREE.Vector4(over.x0, over.z0, 1 / over.wide, 1 / over.deep) },
     uGvRubber: { value: rubber },
     uGvLap: { value: 1 / ring().length },
+    ...(C.data.tide ? { uGtT: { value: 0 } } : {}),
   };
   const paint = landPaint({
     id: C.id,
@@ -316,10 +318,11 @@ export function venuePaint({ low, anisotropy, sun }) {
     sun,
     uniforms,
     vert: ['\nattribute vec4 dhRd;\nvarying vec4 vDhRd;\n', '\n  vDhRd = dhRd;\n'],
-    head: (I) => `\nuniform vec2 uGtStart;\nuniform sampler2D uGvRubber;\nuniform float uGvLap;\nvarying vec4 vDhRd;\nfloat gvOpen = 0.0;\n${GROUND(T, I, low)}`,
+    head: (I) => `\nuniform vec2 uGtStart;\nuniform sampler2D uGvRubber;\nuniform float uGvLap;\nvarying vec4 vDhRd;\nfloat gvOpen = 0.0;\n${C.data.tide ? 'uniform float uGtT;\n' : ''}${GROUND(T, I, low)}`,
     own: {
       road: { body: ROAD(T, C), tint: 0x565270 },
       land: { body: LAND(T), tint: 0x4e4c6c },
+      ...(C.data.tide ? { sea: { body: SEA, tint: 0x5a6a94 } } : {}),
     },
   });
   for (const k of ['road', 'land']) {
@@ -328,7 +331,7 @@ export function venuePaint({ low, anisotropy, sun }) {
   const was = paint.dispose;
   return {
     ...paint,
-    time: { value: 0 },
+    time: uniforms.uGtT || { value: 0 },
     dispose() {
       cover.dispose();
       rubber.dispose();

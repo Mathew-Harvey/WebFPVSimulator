@@ -455,6 +455,15 @@ export const MAPS = [
     buildMs: MAP_BUILD_MS.drbowl,
     load: () => import('./gtring/drbowl.js'),
   },
+  {
+    id: 'drharbor',
+    name: 'Port Calista',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'City streets by the sea with a wall on both sides: three kilometres past the marina, round the fountain, under the bridges and back to the hairpin by the beach. Film the pairs with their bumpers on the concrete, or drive it yourself.',
+    buildMs: MAP_BUILD_MS.drharbor,
+    load: () => import('./gtring/drharbor.js'),
+  },
   /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
@@ -1015,6 +1024,7 @@ export const WORLD_ADDED = {
   drhoshi: '2026-12-23T06:00:00Z',
   drtoge: '2026-12-23T06:00:00Z',
   drbowl: '2026-12-23T06:00:00Z',
+  drharbor: '2026-12-23T09:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -1109,6 +1119,7 @@ export const VENUE_DOCS = {
   drhoshi: 'trk-d41f7e02',
   drtoge: 'trk-d41f7e03',
   drbowl: 'trk-d41f7e04',
+  drharbor: 'trk-d41f7e07',
 };
 export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */

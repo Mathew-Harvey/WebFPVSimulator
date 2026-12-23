@@ -332,7 +332,8 @@ export function treeLine(coat, low) {
   const g = G.grid;
   const inside = (x, z) => x > g.x0 + 4 && x < g.x0 + (g.nx - 1) * g.step - 4 && z > g.z0 + 4 && z < g.z0 + (g.nz - 1) * g.step - 4;
   const high = (x, z) => (inside(x, z) ? G.land(x, z) : G.beyond(x, z));
-  const wooded = (x, z) => !inside(x, z) || over.wood(x, z) > EDGE + 3;
+  const sea = C.data.tide || -1e9;
+  const wooded = (x, z) => (!inside(x, z) ? C.data.dress.tops !== false && high(x, z) > sea + 6 : over.wood(x, z) > EDGE + 3);
   const q = { pos: [], nor: [], color: [], idx: [], n: 0 };
   const round = C.woods.kinds.some(([k]) => k === 'round');
   const T = C.woods.tops || [0x2f5c44, 0x3f7a4a, 0x5f8f4c];
@@ -836,6 +837,51 @@ export function kerbsideMeshes(B, coat, low) {
       ink.dispose();
     },
   };
+}
+
+/*
+ * THE SEA round a place that has one: a flat at the height of the tide under
+ * all of it, seen where the survey says there is no land (scripts/
+ * drift-venues.py `sea`). It is painted as the big circuits' is (./paint.js
+ * SEA), and how far out from the shore it is, which that paint asks for, is
+ * kept to its middle: the stones along the edge are the dress's.
+ */
+export function tideMesh(material) {
+  const C = circuit();
+  const [ox, oz] = C.yard || [0, 0];
+  const AT = [-2600, -1300, -760, -420, -200, 0, 200, 420, 760, 1300, 2600];
+  const n = AT.length;
+  const pos = [];
+  const nor = [];
+  const at = [];
+  const idx = [];
+  for (const z of AT) {
+    for (const x of AT) {
+      pos.push(ox + x, C.data.tide, oz + z);
+      nor.push(0, 1, 0);
+      at.push(Math.min(90, 14 + Math.max(0, Math.hypot(x, z) - 300) * 0.16), 0, 0, 0);
+    }
+  }
+  for (let j = 0; j + 1 < n; j += 1) {
+    for (let i = 0; i + 1 < n; i += 1) {
+      const a = j * n + i;
+      idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('dhAt', new THREE.Float32BufferAttribute(at, 4));
+  g.setAttribute('dhRd', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 4), 4));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, material);
+  m.name = 'sea';
+  m.receiveShadow = true;
+  m.castShadow = false;
+  m.renderOrder = 2;
+  m.matrixAutoUpdate = false;
+  return m;
 }
 
 /* ------------------------------------------------------------------ */

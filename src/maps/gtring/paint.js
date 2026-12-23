@@ -397,7 +397,7 @@ const LAND = (T, C) => (I) => `
     c = dhMark( c, uv, m.x, m.y, m.z, far );`;
 
 /* THE SEA. vDhAt.x is how far out from the quay. */
-const SEA = (I, low) => `
+export const SEA = (I, low) => `
     vec2 q = vDhP.xz;
     vec4 w1 = texture( uDhLand, q / 71.0 + uGtT * vec2( 0.0052, 0.0034 ) );
     vec4 w2 = ${low ? 'w1.grba' : 'texture( uDhLand, q / 19.0 + uGtT * vec2( -0.011, 0.013 ) )'};

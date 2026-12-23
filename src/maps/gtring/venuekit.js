@@ -459,7 +459,7 @@ export class VenueKit {
       const a = pts[k];
       const b = pts[k + 1];
       const low = kind === 'armco' ? 0.55 : (kind === 'boards' ? 0.42 : thick);
-      const step = kind === 'fence' || kind === 'sheet' ? 0.34 : thick * 2;
+      const step = w.step || (kind === 'fence' || kind === 'sheet' ? 0.34 : thick * 2);
       const n = Math.max(1, Math.ceil((high - low - thick) / step) + 1);
       for (let q = 0; q < n; q += 1) {
         const y = n > 1 ? low + ((high - thick - low) * q) / (n - 1) : high - thick;
@@ -767,6 +767,32 @@ export class VenueKit {
     for (let k = 0; k < 8; k += 1) {
       const [a, b] = [P[k], P[(k + 1) % 8]];
       F.sheet('dhIron', [[a[0], a[1], v - g * 0.12], [b[0], b[1], v - g * 0.12], [b[0], b[1], v + g * 0.14], [a[0], a[1], v + g * 0.14]]);
+    }
+  }
+
+  /* A palm: a trunk with a lean to it, a skirt of dead leaves, and eleven
+   * that go out and over. */
+  palm(x, z, { tall = [9.5, 15] } = {}) {
+    const { R } = this;
+    const H = R.range(tall[0], tall[1]);
+    const a = R.range(0, 6.283);
+    const F = this.at(x, z, x + Math.cos(a), z + Math.sin(a));
+    const lean = R.range(0.2, 0.9);
+    F.bar('dhTimberDark', [0, -0.3, 0], [lean * 0.35, H * 0.55, 0], 0.2, { solid: true, name: 'palm' });
+    F.bar('dhTimberDark', [lean * 0.35, H * 0.55, 0], [lean, H, 0], 0.15, { solid: true, name: 'palm' });
+    F.box('dhGrassDry', lean - 0.34, H - 1.3, -0.34, lean + 0.34, H - 0.1, 0.34, { solid: false });
+    const n = 11;
+    for (let k = 0; k < n; k += 1) {
+      const t = (k / n) * 6.283 + R.range(-0.2, 0.2);
+      const c = Math.cos(t);
+      const s = Math.sin(t);
+      const long = R.range(2.5, 3.3);
+      const up = k % 2 ? 0.95 : 0.25;
+      const at = (r, y, w) => [lean + c * r - s * w, H + y, s * r + c * w];
+      const m = k % 3 ? 'dhPine' : 'dhPlantDark';
+      F.sheet(m, [at(0, 0, 0), at(long * 0.5, up, -0.46), at(long * 0.56, up + 0.12, 0), at(long * 0.5, up, 0.46)]);
+      F.sheet(m, [at(long * 0.5, up, -0.46), at(long, up - 1.25, 0), at(long * 0.56, up + 0.12, 0)]);
+      F.sheet(m, [at(long * 0.56, up + 0.12, 0), at(long, up - 1.25, 0), at(long * 0.5, up, 0.46)]);
     }
   }
 

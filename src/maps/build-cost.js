@@ -140,6 +140,7 @@ export const MAP_BUILD_MS = {
   drhoshi: 2200,
   drtoge: 4200,
   drbowl: 2600,
+  drharbor: 3800,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate
    * until it is measured. */

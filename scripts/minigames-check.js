@@ -3037,7 +3037,9 @@ async function sceneGtTrack() {
   try {
     await ev(`${GR} r.sheet.turn(0, 1); return 1;`);
     const said = await ev("return document.querySelector('.gt-plan').textContent + ' / ' + document.querySelector('.gs.is-setup').textContent;");
-    check('the Track row turns, and shows the circuit from above', /Eifelwald.*20\.8 km/.test(said) && await ev("return document.querySelectorAll('.gt-plan path').length === 3"), said.slice(0, 120));
+    const { TRACKS } = await import('../src/maps/tracks.js');
+    const next = TRACKS.car[1];
+    check('the Track row turns, and shows the circuit from above', said.startsWith(`${next.name}${next.facts[0]}`) && await ev("return document.querySelectorAll('.gt-plan path').length === 3"), said.slice(0, 120));
     check('and nothing is loaded for looking', await ev("return window.__map().id === 'gtring'"));
     await ev(`${GR} while (r.prefs.track !== 'gtparco') r.sheet.turn(0, 1); r.prefs.lapsOn.gtparco = 1; r.prefs.rivals = 0; r.prefs.help = 0; document.querySelector('.gs.is-setup .gs-go').click(); return 1;`);
     check('Race is the race on it, with no garage between', await on('gtparco', 'race'));

@@ -28,7 +28,16 @@ import * as THREE from 'three';
  *
  * It is pushed a hair away from the eye, because two shaders may round the
  * same corner differently and the paint must always win.
+ *
+ * ONLY WHAT HIDES SOMETHING. A sill, a tile or a pot costs its corners here
+ * as well as when it is painted and stands in front of next to nothing. What
+ * is left out is painted as it always was: no pixel is any different.
  */
+/* the least of a triangle that goes in, square metres. At one, a third of the
+ * town's go in and hide all but as much: 1.19 coats of paint a pixel against
+ * 1.16 with all of them, and 1.93 with no pass at all. */
+const HIDES = 1;
+
 export function depthFirst(scene, roots, wanted) {
   const list = [];
   const all = new THREE.Box3();
@@ -57,32 +66,42 @@ export function depthFirst(scene, roots, wanted) {
   group.name = 'depthFirst';
   const v = new THREE.Vector3();
   for (const [key, meshes] of quarters) {
-    let nv = 0;
-    let ni = 0;
-    for (const o of meshes) {
-      nv += o.geometry.attributes.position.count;
-      ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
-    }
-    const pos = new Float32Array(nv * 3);
-    const idx = new Uint32Array(ni);
-    let a = 0;
-    let b = 0;
+    const pos = [];
+    const idx = [];
     for (const o of meshes) {
       const p = o.geometry.attributes.position;
       const x = o.geometry.index;
       const n = x ? x.count : p.count;
-      for (let k = 0; k < n; k += 1) {
-        idx[b + k] = a + (x ? x.getX(k) : k);
-      }
-      b += n;
+      const w = new Float32Array(p.count * 3);
       for (let k = 0; k < p.count; k += 1) {
-        v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld).toArray(pos, (a + k) * 3);
+        v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld).toArray(w, k * 3);
       }
-      a += p.count;
+      /* a corner goes in once, and only for a triangle that does */
+      const put = new Int32Array(p.count).fill(-1);
+      for (let k = 0; k < n; k += 3) {
+        const c = [0, 1, 2].map((q) => (x ? x.getX(k + q) : k + q));
+        const [e, f, h] = c.map((q) => q * 3);
+        const ax = w[f] - w[e];
+        const ay = w[f + 1] - w[e + 1];
+        const az = w[f + 2] - w[e + 2];
+        const bx = w[h] - w[e];
+        const by = w[h + 1] - w[e + 1];
+        const bz = w[h + 2] - w[e + 2];
+        if (Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) < 2 * HIDES) {
+          continue;
+        }
+        for (const q of c) {
+          if (put[q] < 0) {
+            put[q] = pos.length / 3;
+            pos.push(w[q * 3], w[q * 3 + 1], w[q * 3 + 2]);
+          }
+          idx.push(put[q]);
+        }
+      }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
       name: 'depthFirst',

@@ -184,7 +184,7 @@ SITES = {
     # Four kilometres of road in the red hills, the way round it is raced.
     'drclay': dict(
         says='four kilometres over the red hills, down into a dip and up under a bridge', origin=(34.1460, -83.8150), reach=1600, fine=True,
-        ways=[-9292566, -1360423185, -1360423184], start=(75, -470), lead=40, trace=False, width=11, sharp=False, half=(4.2, 8.6), verge=5, lam=1.5, bumps=9, margin=150, apart=7, beyond=2600, osmwood=False,
+        ways=[-9292566, -1360423185, -1360423184], start=(75, -470), lead=40, sharp='line', half=(4.2, 7.4), verge=5, lam=1.5, bumps=9, margin=150, apart=7, beyond=2600, osmwood=False,
         tones=dict(dark=100, pale=196, dry=14),
     ),
     # The race lap, the way round it is raced, traced on the photograph along
@@ -417,9 +417,10 @@ class Place:
             out = out * t + (1 - t) * self.level + up
         return out
 
-    def seen(self, x, z):
-        """The photograph there, 0 to 255, red green blue."""
-        if self.sharp:
+    def seen(self, x, z, line=False):
+        """The photograph there, 0 to 255, red green blue; for the `line`, the
+        fine one, which is not there for all of every site."""
+        if self.sharp and (line or self.o.get('sharp') != 'line'):
             return self.sharp.at(*self.earth(x, z))
         whole, px, py = self.photo.field(*self.earth(x, z))
         return between(whole.astype(float), px, py)
@@ -518,7 +519,7 @@ def edges(place, line, o, closed):
         reach = np.arange(0, hi + 3, 0.25)
         x = line[:, None, 0] + side * r[:, None, 0] * reach
         z = line[:, None, 1] + side * r[:, None, 1] * reach
-        c = place.seen(x, z)
+        c = place.seen(x, z, True)
         grey = c.mean(-1)
         grey = smooth(grey, 1.2, closed)
         at = np.round(ds / 0.25).astype(int)

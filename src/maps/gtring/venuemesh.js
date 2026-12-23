@@ -483,14 +483,16 @@ function stake(q, x, y0, y1, z, r, hex) {
 const RAILS = [[0, 0.42], [0.045, 0.47], [0.045, 0.53], [0.005, 0.58], [0.005, 0.6], [0.045, 0.65], [0.045, 0.71], [0, 0.76]];
 
 const DRAW = {
-  armco(q, w) {
+  armco(q, w, few) {
     const { pts } = w;
+    /* on Low its middle and its two edges, no groove */
+    const shape = few ? [RAILS[0], RAILS[RAILS.length >> 1], RAILS[RAILS.length - 1]] : RAILS;
     for (let r = 0; r < (w.rails || 1); r += 1) {
       along(pts, (a, b, n) => {
         for (const g of w.both ? [1, -1] : [w.face || 1]) {
-          for (let k = 0; k + 1 < RAILS.length; k += 1) {
+          for (let k = 0; k + 1 < shape.length; k += 1) {
             const p = (P, [o, y]) => [P.x + n[0] * g * o, P.y + y + r * 0.42, P.z + n[1] * g * o];
-            const v = [p(a, RAILS[k]), p(b, RAILS[k]), p(b, RAILS[k + 1]), p(a, RAILS[k + 1])];
+            const v = [p(a, shape[k]), p(b, shape[k]), p(b, shape[k + 1]), p(a, shape[k + 1])];
             quad(q, ...(g > 0 ? v : [v[1], v[0], v[3], v[2]]), w.colour || 0xbfc4cd, k % 3 === 1 ? 1.08 : 0.92, !w.both);
           }
         }

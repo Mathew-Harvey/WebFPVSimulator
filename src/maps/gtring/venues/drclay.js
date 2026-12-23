@@ -28,9 +28,9 @@ import { coverOf } from '../cover.js';
 
 /* The pit straight is straight, so a place by it is so far along and so far
  * to the right of it. */
-const by = (s, d) => [Math.round(48 + 0.843 * s - 0.538 * d), Math.round(-503 + 0.538 * s + 0.843 * d)];
+const by = (s, d) => [48 + 0.843 * s - 0.538 * d, -503 + 0.538 * s + 0.843 * d];
 /* The loop of tar beside the way up out of the dip, where cars turn round. */
-const LOOP = [[-290, -347], [-272, -346], [-254, -348], [-241, -355], [-236, -365], [-238, -376], [-246, -386], [-257, -393], [-267, -400]];
+const LOOP = [[-284, -352], [-266, -350], [-249, -350], [-238, -355], [-234, -364], [-238, -375], [-248, -384], [-258, -389], [-269, -393]];
 const ribbon = (P, w) => {
   const L = [];
   const R = [];
@@ -58,9 +58,9 @@ const RAILS = [
   [1, 372, 560, 12], [1, 560, 800, 9], [1, 800, 940, 13], [1, 940, 1040, 16], [1, 1040, 1230, 11], [1, 1230, 1420, 13], [1, 1420, 1540, 20], [1, 1540, 1960, 9], [1, 1960, 2260, 13], [1, 2260, 3500, 8.5], [1, 3500, 3600, 19], [1, 3790, 3920, 9],
 ];
 /* piles of tyres in front of the rail where a car comes at it straight */
-const TYRES = [[0, 470, 520, 22.6], [0, 1160, 1200, 18.6], [1, 1452, 1500, 18.6], [0, 2040, 2086, 22.6], [0, 2190, 2240, 20.6], [1, 3540, 3576, 17.4], [0, 3600, 3650, 24.4]];
+const TYRES = [[0, 476, 500, 22.6], [1, 1462, 1482, 18.6], [0, 2046, 2070, 22.6], [1, 3544, 3570, 17.4], [0, 3606, 3636, 24.4]];
 /* THE BANKS PEOPLE SIT ON: [side, from, to, past the tar from, to, how many] */
-const BANKS = [[0, 3560, 3690, 30, 52, 120], [0, 3692, 3742, 19, 40, 60], [1, 3500, 3580, 23, 46, 60], [0, 3792, 3900, 12, 30, 50], [1, 3800, 3900, 13, 34, 50], [0, 400, 600, 28, 46, 60], [1, 1060, 1210, 15, 44, 70], [1, 1300, 1420, 17, 50, 50], [1, 2110, 2240, 18, 40, 30]];
+const BANKS = [[0, 3560, 3690, 30, 52, 120], [0, 3692, 3742, 25, 42, 40], [1, 3500, 3580, 23, 46, 60], [0, 3792, 3900, 12, 30, 50], [1, 3800, 3900, 13, 34, 50], [0, 400, 600, 28, 46, 60], [1, 1060, 1210, 15, 44, 70], [1, 1300, 1420, 17, 50, 50], [1, 2110, 2240, 18, 40, 30]];
 
 const D = {
   kerbs: [
@@ -86,14 +86,14 @@ const D = {
     /* the field cars are left in, and the round pad in the far loop */
     ['tar', -50, -205, -20, -210, 120, -85, 95, -38, -45, -150],
     ['tar', ...circle(-222, 920, 27)],
-    ['new', ...ribbon(LOOP, 5.4)],
-    /* red clay: what a car digs up where it leaves the road */
-    ['dust', 405, -277, 425, -290, 462, -232, 459, -160, 432, -98, 412, -106, 437, -163, 440, -226],
-    ['dust', 100, 235, 112, 280, 92, 326, 52, 356, 10, 366, 30, 330, 70, 290, 85, 240],
-    ['dust', -170, 452, -128, 474, -138, 500, -146, 556, -172, 540, -182, 500],
-    ['dust', -306, -292, -304, -352, -296, -378, -324, -392, -344, -346, -330, -296],
-    ['dust', -282, -336, -240, -338, -226, -352, -222, -300, -250, -284, -278, -296],
-    ['dust', -130, 1040, -160, 1096, -222, 1112, -290, 1112, -330, 1080, -322, 1118, -230, 1130, -140, 1118, -112, 1050],
+    ['new', ...ribbon(LOOP, 5)],
+    /* the traps, stones and red clay, as the photograph has them */
+    ['dust', 432, -261, 456, -251, 464, -226, 461, -193, 448, -130, 439, -130, 448, -171, 444, -215],
+    ['dust', 100, 235, 108, 268, 88, 318, 48, 350, 12, 362, 34, 330, 70, 290, 85, 240],
+    ['dust', -183, 487, -129, 488, -139, 508, -142, 560, -146, 575, -165, 540, -191, 512],
+    ['dust', -283, -405, -330, -372, -344, -322, -315, -298, -296, -270, -309, -300, -314, -318, -308, -342, -298, -366],
+    ['dust', -284, -297, -262, -302, -254, -339, -222, -336, -236, -262, -250, -267],
+    ['dust', -129, 1061, -123, 1077, -132, 1096, -161, 1114, -181, 1112, -176, 1098, -154, 1089, -135, 1071],
     ['dirty', -232, -470, -270, -410, -250, -396, -206, -448],
   ],
   lines: [],
@@ -109,7 +109,7 @@ function build(K) {
   const L = C.length;
   const wrap = (s) => ((s % L) + L) % L;
   const half = (s) => C.half[Math.round(wrap(s) / C.step) % C.n];
-  /* a line along the road: a point every eight metres, and every four in a bend */
+  /* a line along the road: a point every twelve metres, and every five in a bend */
   const way = (side, a, b, past) => {
     const at = [];
     for (let s = a; ;) {
@@ -118,14 +118,14 @@ function build(K) {
       if (s >= b) {
         return at;
       }
-      s = Math.min(b, s + (Math.abs(C.k[Math.round(wrap(s) / C.step) % C.n]) > 0.006 ? 4 : 8));
+      s = Math.min(b, s + (Math.abs(C.k[Math.round(wrap(s) / C.step) % C.n]) > 0.006 ? 5 : 12));
     }
   };
   D.lines = [];
   D.trees = [];
 
   for (const [side, a, b, past] of RAILS) {
-    K.line({ kind: 'armco', at: way(side, a, b, past), face: side ? -1 : 1, every: 8, rails: past > 18 ? 2 : 1, name: 'guard rail' });
+    K.line({ kind: 'armco', at: way(side, a, b, past), face: side ? -1 : 1, every: 12, name: 'guard rail' });
   }
   for (const [side, a, b, past] of TYRES) {
     K.line({ kind: 'tyres', at: way(side, a, b, past), every: 8, name: 'tyres' });
@@ -245,10 +245,10 @@ function pits(K, way, half) {
     const [cx, cz] = by(107 + k * 22, 57);
     K.car(cx, cz, -0.538, 0.843, 'coupe', [0xd23c3a, 0x2a6fd0, 0x2aa49a, 0xf2a03a, 0x26242e][k % 5]);
   }
-  for (const [s, d, e, full] of [[80, -36, 320, 0.5], [90, -48, 320, 0.6], [110, -60, 300, 0.4]]) {
+  for (const [s, d, e, full] of [[90, -40, 310, 0.45], [120, -54, 290, 0.35]]) {
     K.row(...by(s, d), ...by(e, d), -0.538, 0.843, 2.9, full);
   }
-  for (let k = 0; k < 3; k += 1) {
+  for (let k = 0; k < 2; k += 1) {
     K.row(-38 + k * 6 + 14, -196 + k * 16, 76 + k * 6, -98 + k * 16, 0.63, -0.77, 2.9, 0.5);
   }
 }
@@ -265,13 +265,27 @@ function dip(K, half) {
   J.box('dhWindow', 1.18, 5.5, -2.5, 1.26, 6.8, 2.5, { solid: false });
   J.box('dhRed', -2.8, 7.1, -3.2, 2.9, 7.4, 3.2, { name: 'judges tower', foot: true });
   J.print('u+', 1.3, 0, 4.72, 5.2, 0.7, 'ringS');
-  const stand = (a, b, side, past, o) => {
-    const d = (s) => side * (half(s) + past);
-    const [p, q] = (side > 0 ? [a, b] : [b, a]).map((s) => K.pointAt(s, d(s), {}));
-    K.stand(p.x, p.z, q.x, q.z, { rows: 7, deep: 0.86, rise: 0.5, back: 'dhNavy', ...o });
+  /* a stand on a hill goes up it in steps, each as long as the hill lets it,
+   * with a wall under it where the ground falls away */
+  const stand = (a, b, n, side, past, o) => {
+    for (let k = 0; k < n; k += 1) {
+      const [f, t] = [a + ((b - a) * k) / n + 0.4, a + ((b - a) * (k + 1)) / n - 0.4];
+      const [p, q] = (side > 0 ? [f, t] : [t, f]).map((s) => K.pointAt(s, side * (half(s) + past), {}));
+      const deep = 0.86 * o.rows;
+      const l = Math.sqrt((q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z));
+      const E = K.at(p.x, p.z, q.x, q.z, 0);
+      const floors = [[0, 0], [l, 0], [0, deep], [l, deep]].map(([u, v]) => {
+        const c = E.p(u, 0, v);
+        return K.G.floor(c[0], c[2]);
+      });
+      const y = Math.max(floors[0], floors[1]);
+      const low = Math.min(...floors);
+      E.box('dhConcreteDark', 0, low - 0.6, 0.05, l, y + 0.2, deep, { name: 'stand' });
+      K.stand(p.x, p.z, q.x, q.z, { deep: 0.86, rise: 0.5, back: 'dhNavy', y, ...o });
+    }
   };
-  stand(3600, 3640, -1, 29, { rows: 8 });
-  stand(3500, 3532, 1, 22, {});
+  stand(3694, 3742, 4, -1, 16.5, { rows: 7 });
+  stand(3492, 3532, 3, 1, 21, { rows: 7 });
   for (const [x, z, tx, tz, m, trim] of [[-214, -352, -224, -356, 'dhTent', 'dhRed'], [-214, -362, -224, -366, 'dhWhite', 'dhShutterBlue'], [-216, -374, -226, -376, 'dhTent', 'dhTeal'], [-222, -388, -230, -384, 'dhWhite', 'dhOrange']]) {
     if (K.room(x, z, 3, 6)) {
       K.tent(x, z, tx, tz, { l: 4, w: 4, m, trim, high: 2.4 });

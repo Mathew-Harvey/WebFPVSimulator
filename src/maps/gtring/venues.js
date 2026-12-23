@@ -183,12 +183,14 @@ export const VENUES = {
     pads: [],
     woods: { tall: [15, 24], apart: 7.4, kinds: [['sugi', 0.66], ['round', 1]], reach: { high: { close: 10, near: 80 }, medium: { close: 4, near: 60 }, low: { near: 44 } } },
     tones: {
-      grass: [0x6f9640, 0x8fae4c], dry: [0xb79a58, 0xa8864a], bare: 0xb4623a, dust: 0xcf9468, rock: [0xa9512e, 0xc9774c], yard: 0x9b958f, under: [0x7a6a3c, 0x8a5a38],
+      grass: [0x66904a, 0x86a854], dry: [0x9aa05a, 0xaf9a5c], bare: 0xb4623a, dust: 0xd2a07c, rock: [0xa9512e, 0xc9774c], yard: 0x9b958f, under: [0x5c6c3c, 0x80603c], leaf: [0x3a6c4c, 0x739a4c, 0x1f4640],
     },
     words: {
       ring: 'COPPER HOLLOW', short: 'COPPER', straight: 'COPPER HOLLOW', one: 'RED HILLS', two: 'COPPER HOLLOW RACEWAY',
     },
-    names: [],
+    names: [
+      [476, 'Paddock Bend'], [810, 'Top Left'], [862, 'Top Right'], [994, 'Clay Bank'], [1204, 'Creek Right'], [1266, 'Creek Left'], [1444, 'Pine Corner'], [2050, 'Far Turn'], [2196, 'Last Pine'], [3554, 'The Dip'], [3610, 'The Climb'], [3774, 'Bridge Turn'], [3978, 'The Drop'],
+    ],
     slide: { pairs: 3, from: 3380 },
     lens: { eye: [-330, 34, -250], at: [-255, 0, -400] },
   },

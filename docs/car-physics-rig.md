@@ -93,7 +93,7 @@ Before is the Six on the morning of 2026-12-23.
 | the foot brake from 100, the pedal flat: stopped in | 30.5 (out) | 34.6 | 34.5 | 34.5 | 33 to 42 m | estimate |
 | at its hardest | 1.32 | 1.16 | 1.16 | 1.16 | 0.9 to 1.35 g | estimate |
 | without help the front pair stops turning first (1) and not the back | 1 | 1 | 1 | 1 | 1 to 1  | estimate |
-| with the pedal this far down | 86 | 90 | 86 | 89 | 60 to 95 % | estimate |
+| with the pedal, pressed in a second and a half, this far down | 86 | 90 | 86 | 89 | 60 to 95 % | estimate |
 | the front pair gains, of what the arithmetic says it must | 96 | 96 | 96 | 98 | 90 to 112 % | arithmetic |
 | a bend held at 0.7 g: weight across, of what the arithmetic says | 100 | 100 | 100 | 100 | 94 to 106 % | arithmetic |
 | the lever alone, straight on at 60, slows it at | 0.43 | 0.39 | 0.40 | 0.39 | 0.3 to 0.6 g | estimate |

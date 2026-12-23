@@ -12,6 +12,8 @@
  *   the glass    the round buttons it draws on a phone, by their word,
  *   the rows     what its pause page calls them.
  *
+ * and what is said over the place before anybody gets in, for its rows.
+ *
  * No browser, no page, a second: npm run check:tips. With --selftest it also
  * hands itself a tip of each kind that is wrong and wants every one caught.
  *
@@ -41,6 +43,13 @@ const GAMES = {
   gt: ['src/game/gt/gt.js', 'src/game/gt/hands.js'],
   drift: ['src/game/drift/drive.js'],
 };
+/* Where a pilot over the place is told how to get in. */
+const PLACES = {
+  bike: ['src/maps/downhill/index.js', 'src/game/ridegoals.js'],
+  surf: ['src/maps/surf/index.js', 'src/game/surfgoals.js'],
+  gt: ['src/maps/gtring/index.js'],
+  drift: ['src/game/drift/attach.js'],
+};
 let failed = 0;
 const check = (name, ok, detail = '') => {
   failed += ok ? 0 : 1;
@@ -58,6 +67,7 @@ function game(id) {
   const mine = pause.slice(at, pause.indexOf('\n  },', at));
   return {
     keys: (k) => code.includes(k === 'Space' ? "'Space'" : `'Key${k}'`),
+    turns: (word) => code.includes(`'${word}'`),
     glass: new Set([...code.matchAll(/hold\('[^']+', '([^']+)'/g)].map((m) => m[1])),
     rows: new Set([
       ...[...mine.matchAll(/start: \['([^']+)'/g)].map((m) => m[1]),
@@ -94,8 +104,9 @@ export function wrongWith(tip, g, glass) {
       bad.push(`${k} does nothing`);
     }
   }
-  for (const m of tip.matchAll(/\b[Pp]ick ([A-Z][^.,]*?)(?= and |[.,]|$)/g)) {
-    if (!g.rows.has(m[1])) {
+  for (const m of tip.matchAll(/\b[Pp]ick ([A-Z][^.,]*?)(?= and | in |[.,]|$)/g)) {
+    /* a row of the pause, or what one on the set up page can be turned to */
+    if (!g.rows.has(m[1]) && !(/ in Set up\b/.test(tip) && g.turns(m[1]))) {
       bad.push(`there is no "${m[1]}" to pick`);
     }
   }
@@ -119,6 +130,11 @@ for (const id of Object.keys(GAMES)) {
   /* the note says "V does the same". B is the shell's: on and off again */
   const notes = g.notes.flatMap((t) => keysIn(t).filter((k) => k !== 'B' && !g.keys(k)).map((k) => `${k} does nothing: "${t}"`));
   check(`${id}: every key its pause names is there`, g.notes.length > 5 && notes.length === 0, notes.join('\n        '));
+  /* and what is said over the place itself, before and after: rows only, for
+   * the sentences there are built from pieces */
+  const place = PLACES[id].flatMap((f) => [...src(f).matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]))
+    .flatMap((t) => wrongWith(t, { ...g, keys: () => true }, false).map((w) => `${w}: "${t}"`));
+  check(`${id}: nor is a row that has gone named over the place`, place.length === 0, place.join('\n        '));
   /* a filmer is not told how to drive, and has a line on how to start */
   check(`${id}: a pilot on the way to film is told how to film, and how to play`,
     film.length > 1 && film.every((t) => keysIn(t).length === 0) && film.some((t) => /pick /.test(t)));
@@ -128,6 +144,7 @@ if (process.argv.includes('--selftest')) {
   const g = game('gt');
   for (const [tip, glass, why] of [
     ['Pick Play with bots and you are the camera.', false, 'a row that is gone'],
+    ['Chase them, or pause and pick Surf it.', false, 'a row by half its name'],
     ['Z changes the camera.', false, 'a key nobody listens for'],
     ['V changes the camera.', true, 'a key on a phone'],
     ['Drag on the left to steer. Hold Pedal.', true, 'another game\'s button'],

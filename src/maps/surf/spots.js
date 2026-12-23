@@ -259,9 +259,9 @@ const STAIR = {
     sudden: 0.24, dip: 0.12, reach: 0.06, lean: 0.07, lip: 0.055, back: 0.15,
   },
   step: {
-    out: 0.16, deep: 0.13, at: 0.52, gap: -0.27, n: 2, fall: 0.05, from: -4.2, to: 0,
+    out: 0.16, deep: 0.16, at: 0.6, gap: -0.27, n: 2, fall: 0.05, from: -4.2, to: 0,
   },
-  panel: { drop: 0.78, tube: 1.2, most: 0.75, clean: { tube: 1.35 }, giant: { tube: 1.8, drop: 0.78 } },
+  panel: { drop: 0.72, tube: 1.2, most: 0.75, clean: { tube: 1.35 }, giant: { tube: 1.8, drop: 0.78 } },
   lift: 6.5,
   bots: { look: 26, end: 26, last: 42, jump: 0.2, deep: 0.1, slow: 0.66, lead: 0.55, clear: -0.35, late: 1.1, drop: 1.8, run: 0.2 },
   waves: [

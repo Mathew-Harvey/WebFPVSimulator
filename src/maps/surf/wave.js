@@ -267,6 +267,19 @@ function stepped(out, ph, step) {
       out[i][0] += big * s;
     }
   }
+  /* The edges of it are a third of a column across, so every line up the face
+   * turned at each in a hard corner, like folded paper. Water has no such
+   * corner: each point is let down between its neighbours, by as much as there
+   * is a stair, and what is drawn and what is ridden stay the one shape. */
+  const soft = big / step.out;
+  let was = out[C_FOOT];
+  for (let i = C_FOOT + 1; i < C_ROOF; i += 1) {
+    const now = [out[i][0], out[i][1]];
+    for (const c of [0, 1]) {
+      out[i][c] += soft * ((was[c] + out[i + 1][c]) / 4 - now[c] / 2);
+    }
+    was = now;
+  }
 }
 
 /* One slice at phase `ph`: COLS points. */

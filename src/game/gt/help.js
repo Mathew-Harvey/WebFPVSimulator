@@ -44,7 +44,7 @@ export const HELP_WERE = [0, 2, 3];
  * their hands in their lap. Without it the go key held down and nothing else
  * won a first race on the long circuits, since the help is never late on the
  * brakes and never off the line: steering has to be worth something. */
-const CARE = 0.14;
+const CARE = 0.17;
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 

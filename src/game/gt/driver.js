@@ -89,7 +89,7 @@ const BEHIND_IN = 9;
  * two abreast have no bend left between them. */
 const NARROW = 3.4;
 /* How tight, metres, a bend is that two do not go round nose to tail. */
-const TIGHT = 18;
+const TIGHT = 14.5;
 /* Of the bends taken with somebody right behind, how many go wrong for the
  * driver with no head at all. */
 const SLIPS = 0.6;
@@ -335,11 +335,11 @@ export class Driver {
           limit = Math.min(limit, c.speed + (room < NARROW ? -2 : (g > 3.4 ? -1 : 0.2)));
         }
       }
-      if (tight && g > 1.5 && g < 12 && Math.abs(across) < 4) {
+      if (tight && g > 1.5 && g < 12 && Math.abs(across) < 4 && c.speed > 5) {
         /* round a hairpin a car is as good as sideways on the road, and the
          * tail of the one in front swings over where this one's nose is: who
          * is behind stays behind till it is out of it */
-        limit = Math.min(limit, Math.max(3, c.speed - 1));
+        limit = Math.min(limit, c.speed - 1);
       }
       if (g > 0.5 && g < 24 && dv > 1 && !(this.away > 0) && !stopped(c)) {
         limit = Math.min(limit, this.clear(me, c, v));
@@ -370,6 +370,10 @@ export class Driver {
         if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1) {
           /* round a car that has stopped, at a walk until it is clear */
           limit = Math.min(limit, 7 + c.speed);
+        } else if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 11.5) {
+          /* turning out from behind it, at a walk: creeping, it comes out by
+           * a hand's breadth at a time with ten more waiting behind */
+          limit = Math.min(limit, 4);
         } else if (mine && stopped(c) && g > 3.6) {
           /* and behind one, back far enough to turn out from */
           limit = Math.min(limit, g > 13.5 ? Math.sqrt(16 * (g - 13.5)) + 0.5 : c.speed);
@@ -460,9 +464,12 @@ export class Driver {
         const roomOut = inside > 0 ? room + front.d : room - front.d;
         const need = 2.9 - 0.5 * who.nerve;
         let side = 0;
-        if (roomIn > need) {
+        if (parked && Math.max(roomIn, roomOut) > need) {
+          /* round one that has stopped it is the side with the more road */
+          side = roomIn >= roomOut ? inside : -inside;
+        } else if (roomIn > need) {
           side = inside;
-        } else if (roomOut > need && (parked || toCorner > v * 1.8)) {
+        } else if (roomOut > need && toCorner > v * 1.8) {
           side = -inside;
         }
         if (side) {

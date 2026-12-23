@@ -3083,6 +3083,9 @@ async function sceneGt() {
     if (!up) {
       return;
     }
+    /* what the card refuses to draw it says in the console and nowhere else:
+     * a shadow map read before there was one was two hundred shapes unsent */
+    check('and nothing the card was asked to draw on the way was refused', page.errors.filter((e) => /GL_INVALID/.test(e)).length === 0, page.errors.filter((e) => /GL_INVALID/.test(e)).slice(0, 1).join(''));
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const labels = "return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')";
     const short = await ev(labels);

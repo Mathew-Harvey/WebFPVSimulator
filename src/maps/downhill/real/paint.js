@@ -156,7 +156,7 @@ const TRAIL = (T) => (I, low) => `
       c *= 1.0 - 0.3 * ( 1.0 - smoothstep( 0.0, 0.1, abs( vDhAt.y + 0.35 - abs( d ) ) ) );
       m.z = 0.0;
     } else {
-      vec2 w1 = texture( uDhLand, vec2( s / 47.0, 0.37 ) ).rg;
+      vec2 w1 = vDhRut;
       float turfy = vDhKind.x;
       /* what is thrown out of a corner lies in clods along the outside */
       float thrown = dhE( vDhRel.y * 1.5 + ( n2.r - 0.5 ) * 0.9 + ( n1.g - 0.5 ) * 0.5 - 0.62, 0.02 );

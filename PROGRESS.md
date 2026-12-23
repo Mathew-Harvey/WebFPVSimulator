@@ -81052,3 +81052,11 @@ THE LIGHT KEPT THE PAINT OF EVERY CAR THAT LEFT (light.js, found by the release 
 thrown away. A new check in the rideedges scene, which fails on the light before.
 
 LATENCY: no change. The same number of texture reads a pixel, draws and triangles unchanged; counted, not timed.
+
+SHADOW EDGES AT THE RIDER'S OWN WHEEL RAN IN STEPS a hand high: the near shadow map is read in four places counted alike, and
+the hard edge a comic wants, cut out of that, follows the squares. The bikes' tracks set and weigh the same four reads to one
+smooth hump (`dhSoft` in light.js, `soft` in the options; the car games and surf are as they were). It is some twenty more
+sums a lit pixel, so a read was taken out of the trail to pay for them: where the ruts wander is read at the corners of the
+trail and not at every pixel of it (`vDhRut` in land.js). Drawn by the processor in pairs, old then new, three times over five
+places on Steinbock on High: 1390, 1261 and 1318 ms before against 1281, 1246 and 1253 after, so no dearer. A ratio and not a
+graphics card's time.

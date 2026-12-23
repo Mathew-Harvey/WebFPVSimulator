@@ -112,6 +112,8 @@ low one first; the ground between them is level, at the middle of what the
 survey has there. `photo` is the zoom of the photograph.
 `sunk` is how far the ground under water is laid below what the survey has
 there, m, for water to lie in it: `a` pieces of `cover` are water then too.
+`soft` is how many times the page eases the line, 4 left out: fewer where a
+corner is under ten metres, which every pass draws in.
 `cover` are pieces of ground named by hand, drawn over what the photograph
 was taken for: [what, x, z, x, z, ...].
 """
@@ -176,7 +178,9 @@ SITES = {
         says='a kilometre and three quarters up and down a valley of maples', origin=(34.8056, 136.4960), reach=470, japan=True,
         # the straight first and downhill to the hairpin: against the way's nodes
         ways=[-1577092559, -1577092558, -384282896], start=(96, -52), lead=44, half=(3.8, 9.5), verge=6.5, lam=1.4,
-        margin=170, beyond=1600, sunk=1.2,
+        # the shade of the wood lies over the outside of the second hairpin
+        hands=[(-1, -238, 124.5), (-1, -244, 119), (-1, -248.6, 111), (-1, -250.2, 101), (-1, -249, 94), (-1, -244, 88.6), (-1, -234, 85.4), (-1, -224, 86.6)],
+        margin=170, beyond=1600, sunk=1.2, soft=2,
         cover=[
             # the pits and the paddock, half of them in the shade of the hill
             ('t', 118, -58, 112, -46, 60, 0, 0, 50, -60, 104, -84, 124, -60, 138, -36, 130, -4, 100, 22, 84, 38, 70, 66, 44, 100, 38, 140, 2, 166, -26, 200, -72, 250, -140, 232, -150, 180, -100, 140, -66),
@@ -842,6 +846,7 @@ def survey(sources, name, o, look):
     body = [
         'export default {',
         f'  venue: true, open: {"true" if not closed else "false"}, lead: {o.get("lead", 40 if closed else 0)}, low: {low:.1f}, sea: {base:.1f},',
+        *([f'  soft: {o["soft"]},'] if o.get('soft') else []),
         f'  way: [{flat(joined(place, o["ways"], closed, o.get("part")))}],',
         *([f'  astray: [{flat2(o["astray"])}],'] if o.get('astray') else []),
         f"  x: '{steps(p[:, 0], 100)}',", f"  z: '{steps(p[:, 1], 100)}',", f"  y: '{steps(y - base, 100)}',", f"  w: '{steps(2 * half, 10)}',",

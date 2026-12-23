@@ -140,8 +140,8 @@ export default {
     K.line({ kind: 'boards', at: [-210.6, 201, -207.6, 216, -203, 235, -197.4, 252], prints: ['fly', 'tengu', 'wave', 'okami', 'raiko'], each: 5 });
     K.line({ kind: 'tyres', at: [-208.6, 201, -205.8, 216, -201.2, 234.6, -195.8, 251] });
     /* the strip between the straight and the way back up */
-    K.line({ kind: 'tyres', at: [96.4, -75.2, 112, -89.4, 127, -103] });
-    wall([133, -109.4, 146, -120.6, 160, -132.6, 174, -144.6, 184, -152.6], { high: 0.7 });
+    K.line({ kind: 'tyres', at: [95, -70.5, 114, -85, 129, -98.5] });
+    wall([136, -105, 150.7, -119, 168.7, -136, 184, -152], { high: 0.7 });
     wall([-97, 105.6, -84, 94, -73, 84.6], { high: 0.7 });
     /* a bank held up by stone where the way back turns about on itself */
     K.line({ kind: 'concrete', at: [148, -213.6, 162, -207.6, 175, -202, 188, -195.4, 198, -188.6, 206, -180], high: 1.2, plain: true, colour: 0xb7a88e, name: 'stone wall' });

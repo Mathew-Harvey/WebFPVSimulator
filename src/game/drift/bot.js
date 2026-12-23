@@ -409,7 +409,7 @@ export const HANDS = {
 const WAIT = 0.3;
 
 /* and what it adds to them behind another car */
-export const CH = { see: 0.45, hard: 0.8, near: 1, mid: 0.06, far: 0.16 };
+export const CH = { see: 0.65, hard: 0.8, near: 1, mid: 0.06, far: 0.16 };
 
 export class DriftBot {
   constructor(course, plan, seed = 1) {

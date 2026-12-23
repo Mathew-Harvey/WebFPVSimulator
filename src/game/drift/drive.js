@@ -50,6 +50,9 @@ import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
 import { tr, trf } from '../../i18n/i18n.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
+import {
+  seatView, seatRow, seatKey, dress,
+} from '../../car/seatview.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
 import { SetupSheet, make, press } from '../../ui/gamesheet.js';
@@ -139,11 +142,9 @@ function prefs() {
     ghost: p.ghost !== false,
     part: p.part && typeof p.part === 'object' ? p.part : {},
     ring: typeof p.ring === 'string' ? p.ring : '',
-    /* the driver's seat: how wide it sees, up and down, in degrees; how much
-     * the head turns into a slide; whether the wheel is drawn */
-    wide: Number.isFinite(p.wide) ? clamp(p.wide, 28, 90) : 64,
+    /* how much the driver's head turns into a slide. The rest of the seat is
+     * both car games' (src/car/seatview.js) */
     glance: Number.isFinite(p.glance) ? clamp(p.glance, 0, 1) : 0.5,
-    bare: p.bare === true,
     sat: p.sat === true,
   };
 }
@@ -751,6 +752,9 @@ export class Drive {
     if (!this.hasTouch || (w && w.ready) || this.pad()) {
       rows.push(controlsRow(this.rig, w, () => this.controls()));
     }
+    if (!this.hasTouch) {
+      rows.push(seatRow(() => this.controls(null, 'view')));
+    }
     return rows;
   }
 
@@ -784,7 +788,7 @@ export class Drive {
   }
 
   /* The Controls page, over the garage or over the pause. */
-  async controls(then = null) {
+  async controls(then = null, tab = '') {
     if (this.paging) {
       return;
     }
@@ -812,6 +816,7 @@ export class Drive {
         wheel: () => this.wake(),
         set: this.wheel,
         seat: this.prefs,
+        tab,
         done: () => {
           this.paging = null;
           this.hands.src = '';
@@ -1611,8 +1616,14 @@ export class Drive {
       case 'KeyE':
         this.shiftAsk = 1;
         return true;
-      default:
-        return false;
+      default: {
+        /* the seat, set while driving it */
+        const said = this.prefs.cam === 'seat' ? seatKey(code, 64) : '';
+        if (said) {
+          this.say(said, '', 'good', 1100);
+        }
+        return Boolean(said);
+      }
     }
   }
 
@@ -2318,9 +2329,9 @@ export class Drive {
     }
     this.seated();
     this.cabin.show(true);
-    this.cabin.bare(this.prefs.bare);
-    this.cams.wide = this.prefs.wide;
-    this.cams.glance = this.prefs.glance;
+    dress(this.cabin);
+    this.cams.wide = seatView().fov || 64;
+    this.cams.glance = this.prefs.glance * seatView().head;
     let K = null;
     if (who) {
       K = this.does || (this.does = { rim: null, hand: 0, boost: 0 });

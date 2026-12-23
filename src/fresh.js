@@ -126,6 +126,7 @@
     'src/car/fx.js',
     'src/car/paint.js',
     'src/car/passing.js',
+    'src/car/seatview.js',
     'src/car/specs-drift.js',
     'src/car/specs-gt3.js',
     'src/car/veil.js',

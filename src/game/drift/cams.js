@@ -32,6 +32,7 @@
  */
 
 import * as THREE from 'three';
+import { seatView, eyeAt } from '../../car/seatview.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
@@ -235,7 +236,8 @@ export class Cams {
       W[2] = true;
     }
     const C = this.cam;
-    const E = this.v3.copy(this.cabin.eye);
+    const S = seatView();
+    const E = eyeAt(this.v3, this.cabin.eye);
     const n = this.t * 47;
     const s = this.shake * this.shake;
     E.x -= clamp(this.fore, -1.2, 1.2) * 0.022;
@@ -251,7 +253,7 @@ export class Cams {
     /* the lean of the car as it is seen along the way the head is turned */
     const nod = lean.z * Math.cos(this.turn) - lean.x * Math.sin(this.turn);
     const tip = lean.x * Math.cos(this.turn) + lean.z * Math.sin(this.turn);
-    this.e.set(-0.06 + nod * 0.5 + this.fore * 0.008, -a - Math.PI / 2, -tip * 0.5 + this.side * 0.01 + Math.cos(n * 0.8) * 0.01 * s, 'YXZ');
+    this.e.set(-0.06 + (S.tilt * Math.PI) / 180 + nod * 0.5 + this.fore * 0.008, -a - Math.PI / 2, -tip * 0.5 + this.side * 0.01 + Math.cos(n * 0.8) * 0.01 * s, 'YXZ');
     this.quat.setFromEuler(this.e);
     this.useQuat = true;
     this.roll = 0;

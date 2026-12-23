@@ -340,7 +340,7 @@ surveys themselves.
     drhoshi.js      The same: aerial photographs, and the 1 m and 5 m elevation
     drkiri.js       tiles. Made by scripts/drift-venues.py by editing GSI Tiles,
     drtoge.js       as docs/drift-venues.md says
-    drfuta.js
+    drfuta.js, drmomi.js
     mount.js        (c) State of New South Wales (Spatial Services, a business
                     unit of the Department of Customer Service NSW): NSW
                     Imagery, Creative Commons Attribution

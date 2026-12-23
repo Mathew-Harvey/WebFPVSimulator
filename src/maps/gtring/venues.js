@@ -180,4 +180,42 @@ export const VENUES = {
     slide: { pairs: 3, from: 60 },
     lens: { eye: [-74, 26, -36], at: [10, 4, -76] },
   },
+  /* The floor of a narrow valley in the week its maples turn: the straight down
+   * one side of it, the way back up the other, and the woods on both. */
+  drmomi: {
+    id: 'drmomi',
+    name: 'Momijisawa Circuit',
+    venue: true,
+    sky: {
+      sun: { color: 0xffd9a0, intensity: 3.5, at: [50, 40, 40], soft: 1 },
+      fill: { color: 0xa8b4ec, intensity: 0.95, at: [-46, 36, -34] },
+      bounce: { color: 0xf0b888, intensity: 0.4, at: [-8, -18, 30] },
+      hemi: { sky: 0xd2dcf6, ground: 0xcaa07c, intensity: 1.55 },
+      fog: { color: 0xd8cfe0, near: 1, far: 1.9 },
+      sky: {
+        top: 0x3a74c4, mid: 0x9cc4ea, haze: 0xffe4c4, bands: 26,
+        cloud: 0xfff6ea, cloudOpacity: 0.9, cloudShade: 0xc4b4dc, cloudShadeOpacity: 0.5,
+      },
+      hills: { far: 0xb4b2dc, near: 0x9a8ebc },
+      grade: { shadowTint: 0xc8bce4, lightTint: 0xfff2de, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.05 },
+      air: 0xffdca8,
+    },
+    real: surveyed(() => import('./real/drmomi.js'), () => import('./venues/drmomi.js')),
+    room: 0.9,
+    yard: [0, 0],
+    laps: 3,
+    pads: [],
+    woods: { tall: [11, 18], apart: 6.8, kinds: [['momiji', 0.4], ['sugi', 0.68], ['straw', 0.84], ['round', 1]], reach: { high: { close: 4, near: 92 }, medium: { close: 3, near: 70 }, low: { near: 60 } } },
+    tones: {
+      grass: [0x9c9a50, 0xb4a85c], dry: [0xc8a05c, 0xb08648], bare: 0xa8805c, dust: 0xe0c498, kerb: [0xf6f0e2, 0x2c5c9c],
+    },
+    words: {
+      ring: 'MOMIJISAWA CIRCUIT', short: 'MOMIJISAWA', straight: 'MOMIJISAWA', one: 'MOMIJISAWA', two: 'MOMIJISAWA CIRCUIT',
+    },
+    names: [
+      [420, 'The Flick'], [508, 'Tail Hairpin'], [650, 'Leaf Bend'], [716, 'Root Hairpin'], [872, 'The Bowl'], [1104, 'Pond Bend'], [1296, 'Stone Bend'], [1412, 'Maple Hairpin'], [1590, 'Last Right'],
+    ],
+    slide: { pairs: 3, from: 200 },
+    lens: { eye: [-150, 34, 300], at: [-196, 0, 200] },
+  },
 };

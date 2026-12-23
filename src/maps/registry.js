@@ -464,6 +464,15 @@ export const MAPS = [
     buildMs: MAP_BUILD_MS.drfuta,
     load: () => import('./gtring/drfuta.js'),
   },
+  {
+    id: 'drmomi',
+    name: 'Momijisawa Circuit',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A circuit laid along the floor of a narrow valley in the week its maples turn. Flat out down half a kilometre of straight, a flick left and right round the hairpin, then in and out of the trees and back up the hill. A dirt track, a pond and the pits to look into. Chase the pairs, or take a car out yourself.',
+    buildMs: MAP_BUILD_MS.drmomi,
+    load: () => import('./gtring/drmomi.js'),
+  },
   /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
@@ -1025,6 +1034,7 @@ export const WORLD_ADDED = {
   drtoge: '2026-12-23T06:00:00Z',
   drbowl: '2026-12-23T06:00:00Z',
   drfuta: '2026-12-23T08:00:00Z',
+  drmomi: '2026-12-23T08:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -1120,6 +1130,7 @@ export const VENUE_DOCS = {
   drtoge: 'trk-d41f7e03',
   drbowl: 'trk-d41f7e04',
   drfuta: 'trk-d41f7e05',
+  drmomi: 'trk-d41f7e06',
 };
 export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */

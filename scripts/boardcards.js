@@ -447,6 +447,7 @@ const WORLDS = [
   { id: 'drtoge', file: 'drtoge.jpg', name: 'Yamagiri Pass' },
   { id: 'drbowl', file: 'drbowl.jpg', name: 'Palmera Speedway' },
   { id: 'drfuta', file: 'drfuta.jpg', name: 'Futamine Circuit' },
+  { id: 'drmomi', file: 'drmomi.jpg', name: 'Momijisawa Circuit' },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */

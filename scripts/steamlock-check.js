@@ -166,7 +166,7 @@ if (!only || only === 'web') {
     await page.tap('Escape');
     await ev("const u = window.__ui; u.closeNameDialog?.(null); u.mapGamePick = false; u.mode = 'freestyle'; u.show('freestyle'); return 1;");
     await until("return window.__ui.screen === 'freestyle'", 8000);
-    check('Freestyle lists none of them', await ev("const n = window.__ui.items().map((i) => i.action || ''); return n.includes('map:city') && !n.some((a) => /gteifel|gtparco|gtardennes|dhridge/.test(a))"), await ev("return window.__ui.screen + ' ' + window.__ui.items().map((i) => i.action || i.label).join(' ').slice(0, 300)"));
+    check('Freestyle lists none of them', await ev("const n = window.__ui.items().map((i) => i.action || ''); return n.includes('map:city') && !n.some((a) => /gteifel|gtparco|gtardennes|gtreiho|gtmount|gtridge|gtnuit|dhridge/.test(a))"), await ev("return window.__ui.screen + ' ' + window.__ui.items().map((i) => i.action || i.label).join(' ').slice(0, 300)"));
     check('and not one file of a locked track was fetched all the while', await ev(`return ${FILES}.every((n) => /teasers\\/(gtparco|dhridge)\\.mp4$/.test(n))`), await ev(`return ${FILES}.join(' ')`));
   });
 }

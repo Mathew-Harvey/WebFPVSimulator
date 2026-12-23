@@ -90,7 +90,7 @@ export async function planOf(id) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const licence = readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(10, 26).join('\n');
   const out = [];
-  for (const id of ['gteifel', 'gtardennes', 'gtparco', 'gteifelgp', 'gtring']) {
+  for (const id of ['gteifel', 'gtmount', 'gtnuit', 'gtardennes', 'gtridge', 'gteifelgp', 'gtparco', 'gtreiho', 'gtring'].filter((k) => CIRCUITS[k])) {
     const p = await planOf(id);
     out.push(`  ${id}: {\n    name: '${p.name}', km: ${p.km}, turns: ${p.turns}, w: ${p.w}, h: ${p.h},\n    d: 'M${p.d}Z',\n  },`);
   }

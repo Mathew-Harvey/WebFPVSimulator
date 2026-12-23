@@ -62,6 +62,7 @@ export const LEVELS = [
  * the Club, less for National and none from Pro on. */
 const LIFT = {
   gteifelgp: 0.07, gtparco: 0.07, gtardennes: 0.045, gteifel: 0.025,
+  gtreiho: 0.07, gtmount: 0.045, gtridge: 0.05, gtnuit: 0.06,
 };
 export const SECTORS = [0.3, 0.655];
 

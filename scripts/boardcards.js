@@ -435,6 +435,10 @@ const WORLDS = [
   { id: 'gtparco', file: 'gtparco.jpg', name: 'Parco Veloce' },
   { id: 'gtardennes', file: 'gtardennes.jpg', name: 'Ardennes' },
   { id: 'gteifelgp', file: 'gteifelgp.jpg', name: 'Eifelwald Short' },
+  { id: 'gtreiho', file: 'gtreiho.jpg', name: 'Reiho Speedway' },
+  { id: 'gtmount', file: 'gtmount.jpg', name: 'Mount Banksia' },
+  { id: 'gtridge', file: 'gtridge.jpg', name: 'Golden Ridge' },
+  { id: 'gtnuit', file: 'gtnuit.jpg', name: 'Grande Nuit' },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */

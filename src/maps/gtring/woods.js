@@ -29,7 +29,7 @@ import { treeMeshes } from './trees.js';
 const SQUARE = 96;
 /* Inside this the ones with every leaf on, outside it the same trees with
  * fewer: a square at a time, so it is one to four squares of them. */
-const CLOSE = { low: 0, medium: 26, high: 44 };
+const CLOSE = { low: 0, medium: 26, high: 36 };
 const NEAR = { low: 84, medium: 128, high: 190 };
 const FAR = { low: 620, medium: 900, high: 1300 };
 /* The height the near ones are modelled at. */

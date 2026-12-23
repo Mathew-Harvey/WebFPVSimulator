@@ -1184,6 +1184,9 @@ function marquee(Y, F, L, v0, v1, c, h = 3) {
   const e = (2 * L) / n;
   const m = Math.max(1, Math.round((v1 - v0) / 8));
   const g = (v1 - v0) / m;
+  let lo = Infinity;
+  let hi = -Infinity;
+  const feet = [];
   for (let i = 0; i < n; i += 1) {
     for (let j = 0; j < m; j += 1) {
       const a = -L + i * e;
@@ -1197,7 +1200,17 @@ function marquee(Y, F, L, v0, v1, c, h = 3) {
         F.quad(k % 2 ? shade(c, 0.93) : c, [u, y + h, v], [u2, y + h, v2], M, M);
       });
       F.box(c, a + 0.1, a + e - 0.1, b + 0.1, b + g - 0.1, y - 0.3, y + h, { bare: j ? 'tf' : 't', k: 'awning' });
-      F.solid(a, a + e, b, b + g, y, y + h + 0.6, 'tent');
+      feet.push([a, a + e, b, b + g, y]);
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+    }
+  }
+  /* one solid for all of them where the ground lets it */
+  if (hi - lo < 0.7) {
+    F.solid(-L, L, v0, v1, lo, (lo + hi) / 2 + h + 0.6, 'tent');
+  } else {
+    for (const [a, a1, b, b1, y] of feet) {
+      F.solid(a, a1, b, b1, y, y + h + 0.6, 'tent');
     }
   }
 }

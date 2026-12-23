@@ -511,6 +511,7 @@
     'src/maps/gtring/mount.js',
     'src/maps/gtring/movers.js',
     'src/maps/gtring/nuit.js',
+    'src/maps/gtring/outfit.js',
     'src/maps/gtring/paint.js',
     'src/maps/gtring/parco.js',
     'src/maps/gtring/places.js',

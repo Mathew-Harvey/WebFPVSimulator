@@ -6,7 +6,7 @@
  * race, and go round again. What only shows then is one game's light written
  * into another's paint, a listener or a sound left running, a class left on
  * the page, and memory that is never given back. So this goes from card to
- * set up page to playing to Back to Mini games for all four, --rounds times,
+ * set up page to playing to Leave for all four, --rounds times,
  * and asks at each stop that nothing went wrong and that the second round
  * holds no more than the first.
  *
@@ -139,8 +139,8 @@ try {
       check('no shader is made while it is played', seen.links === 0, `${seen.links} linked late, ${seen.warm} ahead, ${seen.sent} in all, ${at} to ${seen.state}`);
       await ev("u.act('pause'); u.show('paused'); return 1;");
       await until("return u.screen === 'paused' && u.items().length > 4;", 15000);
-      const rows = await ev("window.__rows = u.items().filter(Boolean).map((q) => q.label + ' ' + q.action).join(); const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); if (i) u.act(i.action); return window.__rows;");
-      check('and the last row on the pause is the page it was picked on', await until("return u.onGate() && !window.__ride() && (!u.roomsOn || u.gatePageNow() === 'games');", 60000));
+      const rows = await ev("window.__rows = u.items().filter(Boolean).map((q) => q.label + ' ' + q.action).join(); const i = u.items().find((q) => q && /^Leave$/.test(q.label)); if (i) u.act(i.action); return window.__rows;");
+      check('and Leave on the pause is the page it was picked on', await until("return u.onGate() && !window.__ride() && (!u.roomsOn || u.gatePageNow() === 'games');", 60000));
       const left = await ev("return [...document.body.classList].filter((c) => /^is-(riding|setup|film|bike)$/.test(c)).concat([...document.querySelectorAll('.ride-hud, .gs, .fs, .surf-hud, .gt')].map((e) => e.className)).join();");
       check('with nothing of the game left on it', left === '', left);
       const errs = page.errors.splice(0).filter((e) => !/api\/|ERR_CONNECTION_REFUSED|Failed to load resource/.test(e));

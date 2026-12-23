@@ -146,7 +146,7 @@ export function revsFor(car, much) {
 }
 
 /* Standing on the road, and not only slow to get off the grid. */
-const stopped = (c) => c.speed < 1.2 && (c.still || 0) > 1.5;
+const stopped = (c) => (c.speed < 1.2 && (c.still || 0) > 1.5) || (c.speed < 2.5 && (c.still || 0) > 4);
 
 export class Driver {
   constructor(spec, who, pace, seed) {
@@ -314,13 +314,13 @@ export class Driver {
           limit = Math.min(limit, c.speed + (g > 3.4 ? -1 : 0.2));
         }
       }
-      if (g > 0.5 && g < 24 && dv > 1 && !(this.away > 0)) {
+      if (g > 0.5 && g < 24 && dv > 1 && !(this.away > 0) && !stopped(c)) {
         limit = Math.min(limit, this.clear(me, c, v));
       }
       if (g > 0) {
         /* (coming up on one fast, half beside it is behind it, unless this one
          * is on its way by) */
-        let mine = Math.abs(across) < (dv > 4 && g > 6 && !(this.pass > 0 && c === this.target) ? 3.1 : 2.15) || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
+        let mine = Math.abs(across) < (dv > 4 && g > 6 && c.speed > 12 && !(this.pass > 0 && c === this.target) ? 3.1 : 2.15) || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
         if (!mine && g > 8 && dv > 1) {
           /* not in the way now, and it may be where the two of them meet:
            * the line crosses the road and so does everybody on it */

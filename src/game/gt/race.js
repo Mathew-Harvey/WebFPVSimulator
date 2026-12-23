@@ -53,23 +53,27 @@ import { Tyres } from './tyres.js';
 export const SIZE = { long: 4.62, wide: 1.98 };
 export const GRID_GAP = 8.4;
 /*
- * HOW QUICK THE OTHERS ARE, in nine steps, each as far from the last as every
- * other. What a step is measured in is a lap: `mid` is what the middle of its
- * field does, in laps of the best there is in the car, `spread` how much
- * further round the last of them would be than the first in that time, and
- * `lap` the best of them. Below, a circuit says what pace that takes on it.
+ * HOW QUICK THE OTHERS ARE, in nine steps, each as many parts in a hundred
+ * quicker than the last as every other. What a step is measured in is a lap,
+ * in laps of the best there is in the car: `mid` is what the middle of its
+ * field does, `lap` the best of it and `last` the last of it. The first two
+ * have a long tail, for whoever holds the gas down and lets the help do the
+ * rest is a quarter of a lap slower than the best, and is to have somebody to
+ * race. Below, a circuit says what pace a lap takes on it.
  */
-const TOP = 1.014;
-const STEP = 0.0165;
+const TOP = 1.02;
+const STEP = 1.017;
 export const LEVELS = [
-  ['beginner', 'Beginner', 0.13], ['club', 'Club', 0.09], ['regional', 'Regional', 0.07], ['state', 'State', 0.055], ['national', 'National', 0.045],
-  ['international', 'International', 0.036], ['pro', 'Pro', 0.03], ['elite', 'Elite', 0.025], ['alien', 'Alien', 0.02],
-].map(([id, name, spread], i, l) => {
-  const mid = TOP + STEP * (l.length - 1 - i);
+  ['beginner', 'Beginner', 0.07, 0.155], ['club', 'Club', 0.05, 0.07], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
+  ['international', 'International', 0.018, 0.018], ['pro', 'Pro', 0.015, 0.015], ['elite', 'Elite', 0.0125, 0.0125], ['alien', 'Alien', 0.01, 0.01],
+].map(([id, name, first, last], i, l) => {
+  const mid = TOP * STEP ** (l.length - 1 - i);
   return {
-    id, name, mid, spread, lap: mid - spread / 2,
+    id, name, mid, lap: mid - first, last: mid + last,
   };
 });
+/* The lap of whoever is `u` of the way down a field, 0 the best of it. */
+const lapAt = (l, u) => (u < 0.5 ? l.lap + (l.mid - l.lap) * u * 2 : l.mid + (l.last - l.mid) * (u * 2 - 1));
 /* Where the four there used to be are now: by the laps they did, and not by
  * what they were called. */
 export const LEVELS_WERE = [1, 4, 6, 7];
@@ -110,7 +114,7 @@ export function stepFor(was, mine, best) {
   let to = was;
   let least = 9;
   for (let i = Math.max(0, was - 2); i <= Math.min(LEVELS.length - 1, was + 2); i += 1) {
-    const e = Math.abs(LEVELS[i].lap + LEVELS[i].spread * 0.33 - lap);
+    const e = Math.abs(lapAt(LEVELS[i], 0.33) - lap);
     if (e < least - 1e-9) {
       least = e;
       to = i;
@@ -290,7 +294,7 @@ export class Race {
       /* and nobody's qualifying is exactly what they are worth, which is what
        * gives them each other to pass */
       const worth = share * (1 - LUCK) + this.rand() * LUCK;
-      const pace = Math.min(1, paceFor(this.R.id, level.lap + level.spread * worth));
+      const pace = Math.min(1, paceFor(this.R.id, lapAt(level, worth)));
       const [a, b] = WORTH[this.R.id] || WORTH.gtring;
       const slot = slots.shift();
       const c = this.add({
@@ -482,6 +486,9 @@ export class Race {
           }
         }
       }
+      if (held && c.model) {
+        this.stand(c);
+      }
       if (c.model) {
         const hard = c.walls ? hitWalls(c.model, SIZE, c.walls) : circuit().touch(c.model);
         if (hard > 0) {
@@ -563,6 +570,18 @@ export class Race {
     c.free = FREE;
     c.freeT = 0;
     c.backs += 1;
+  }
+
+  /* A tyre holds by slipping a little, so on a grid that is on a hill a car
+   * with its brakes on goes down it by the centimetre. It stands where it was
+   * put until the lights are out. */
+  stand(c) {
+    const m = c.model;
+    m.x = c.x;
+    m.z = c.z;
+    m.vx = 0;
+    m.vz = 0;
+    m.yawRate = 0;
   }
 
   /* On the grid the brake is held for the player: what the right foot does
@@ -889,7 +908,12 @@ export class Race {
         return b.finLap - a.finLap || (Math.abs(t) < TICK / 2 && this.you !== undefined ? this.no(a) - this.no(b) : t);
       }
       if (home !== Boolean(b.done || b.est)) {
-        return home ? -1 : 1;
+        /* (one still out who is on a later lap than the one home did will
+         * have done more of them: home a lap down is not in front of them) */
+        const h = home ? a : b;
+        const o = home ? b : a;
+        const more = o.on && !o.late && Math.min(this.laps, o.lap) > h.finLap;
+        return home !== more ? -1 : 1;
       }
       const x = !a.on || Boolean(a.late);
       if (x !== (!b.on || Boolean(b.late))) {

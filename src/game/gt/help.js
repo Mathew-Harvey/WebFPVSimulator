@@ -250,7 +250,13 @@ export class Nowhere {
 
   /* True once it has been that long, and then it starts again. */
   step(I, m, dt) {
-    this.t = m.gear > 0 && I.throttle > 0.5 && m.speed < 1.5 ? this.t + dt : 0;
+    if (!(m.gear > 0 && I.throttle > 0.5) || m.speed > 4) {
+      this.t = 0;
+    } else {
+      /* (a nose that shakes against a fence is at two metres a second for a
+       * moment, and is no less stuck for it) */
+      this.t = Math.max(0, this.t + (m.speed < 1.5 ? dt : -dt));
+    }
     if (this.t < STUCK) {
       return false;
     }

@@ -156,7 +156,13 @@ async function road() {
       }
     }
   }
-  check('it is a hill a car can climb', steep > 0.05 && steep < (MAP.real ? 0.24 : 0.2), `${(steep * 100).toFixed(0)} in a hundred at the steepest`);
+  /* what the hill is, off the road's own middle: a surveyed one may be as
+   * flat as a park, and then the wheels have to say so too */
+  let hill = 0;
+  for (let i = 0; i < R.n; i += 1) {
+    hill = Math.max(hill, Math.abs(R.y[(i + 1) % R.n] - R.y[i]) / R.step);
+  }
+  check('it is a hill a car can climb', (MAP.real ? steep > hill * 0.9 && steep < hill + 0.06 : steep > 0.05) && steep < (MAP.real ? 0.24 : 0.2), `${(steep * 100).toFixed(1)} in a hundred at the steepest under a wheel, ${(hill * 100).toFixed(1)} along the middle of the road`);
   check('no step in the road a tyre could feel', jump < 0.003, `${(jump * 1000).toFixed(1)} mm at worst, at ${where}`);
   check('a place on it is found again where it was put', lost < 0.15, `${lost.toFixed(3)} m at worst`);
 
@@ -1012,7 +1018,7 @@ function start() {
  * as many still means what it did, and a race says which to try next. */
 function steps() {
   check('eight to ten steps of rival, by names of their own', LEVELS.length >= 8 && LEVELS.length <= 10 && new Set(LEVELS.map((l) => l.id)).size === LEVELS.length && new Set(LEVELS.map((l) => l.name)).size === LEVELS.length, LEVELS.map((l) => l.name).join(', '));
-  const by = LEVELS.slice(1).map((l, i) => LEVELS[i].lap - l.lap);
+  const by = LEVELS.slice(1).map((l, i) => LEVELS[i].mid / l.mid - 1);
   check('as far apart as one another', Math.max(...by) - Math.min(...by) < 1e-9, `${(by[0] * 100).toFixed(1)} in a hundred of a lap`);
   check('and the four there were are four of them, in order', LEVELS_WERE.length === 4 && LEVELS_WERE.every((l, i) => LEVELS[l] && (!i || l > LEVELS_WERE[i - 1])));
   check('and the three helps are three of the four', HELP_WERE.join() === `0,2,${MANUAL}` && AIDS.length === MANUAL + 1 && FEET.length === AIDS.length && Object.values(LEAD).every((l) => l.length === AIDS.length && l.every((k, i) => !i || k <= l[i - 1])));
@@ -1251,9 +1257,20 @@ async function counts() {
     laps.length = 0;
     race.outLap(c);
     const out = c.lap === 0 && !c.lapOk;
-    run(8);
+    /* when it goes over the line, by its own distance */
+    let line = 0;
+    let ok = false;
+    for (let k = 0; k < 480; k += 1) {
+      const was = c.dist;
+      const then = race.clock;
+      run(1 / 60);
+      if (was < 0 && c.dist >= 0) {
+        line = then + ((race.clock - then) * -was) / (c.dist - was);
+        ok = c.lapOk;
+      }
+    }
     check('R in practice is an out lap, and the line it crosses is no lap', begun && out && laps.length === 0 && c.lap === 1, `${laps.map((e) => e.time.toFixed(2)).join() || 'none'}, on lap ${c.lap}`);
-    check('and the clock of the lap starts at the line', c.lapOk && race.clock - c.lapStart < 6 && Math.abs(race.clock - c.lapStart - (c.dist / c.speed)) < 1.5, `${(race.clock - c.lapStart).toFixed(2)} s for ${c.dist.toFixed(0)} m`);
+    check('and the clock of the lap starts at the line', ok && line > 0 && Math.abs(c.lapStart - line) < 0.02, `over it at ${line.toFixed(3)} s, and the lap's clock from ${c.lapStart.toFixed(3)}`);
   }
   /* the laps there are to beat, and the ones no car could have done */
   {
@@ -1910,16 +1927,42 @@ function tyres() {
 function gravel() {
   const R = ring();
   const spots = [];
-  const deep = (i, side) => R.trap[side][i % R.n] > 0 && R.edge[side][i % R.n] > R.half[i % R.n] + R.trap[side][i % R.n] + 5;
+  const g = tyreGround();
+  const p = {};
+  const o = {};
+  /* how far across the road a car is that has gone `far` straight on */
+  const ahead = (i, d, far) => {
+    pointAt(i * R.step, d, p);
+    return nearest(p.x + R.hx[i] * far, p.z + R.hz[i] * far, -1, o) ? o.d : 0;
+  };
+  /* gravel under all four wheels of a car there: a trap may have a road of
+   * tarmac laid through it, and that is no trap */
+  const deep = (i, side, d) => {
+    const u = i % R.n;
+    if (!(R.trap[side][u] > 0 && R.edge[side][u] > d + 2)) {
+      return false;
+    }
+    return [-1, 1].every((w) => {
+      pointAt(u * R.step, (side ? 1 : -1) * d + w, p);
+      g.forget();
+      g(p.x, p.z, o);
+      return o.kind === 'gravel';
+    });
+  };
   for (let i = 0; i < R.n; i += 1) {
     for (const side of [0, 1]) {
       const from = R.half[i] + R.trap[side][i];
+      if (!(R.trap[side][i] > 0)) {
+        continue;
+      }
+      /* straight on from there, which is how a car goes that nobody steers */
+      const d = from + 2.5;
       let long = 0;
-      while (long < 44 / R.step && deep(i + long, side)) {
+      while (long < 44 / R.step && deep(i + long, side, Math.abs(ahead(i, (side ? 1 : -1) * d, long * R.step)))) {
         long += 1;
       }
       if (long >= 44 / R.step) {
-        spots.push({ i, side, d: (side ? 1 : -1) * (from + 2.5), up: R.y[(i + 6) % R.n] - R.y[i] });
+        spots.push({ i, side, d: (side ? 1 : -1) * d, up: R.y[(i + 6) % R.n] - R.y[i] });
       }
     }
   }

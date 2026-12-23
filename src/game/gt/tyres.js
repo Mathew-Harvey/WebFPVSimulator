@@ -38,7 +38,7 @@
 /* What a set starts at, and the day's air. Nobody has an oven: a first lap is
  * a lap on cold tyres, for everybody in the race, and costs about what it
  * does a real one. */
-const START = 50;
+const START = 44;
 const AIR = 22;
 /* Joules for a degree, of the tread and of what it is on. */
 const TREAD = 5200;
@@ -57,7 +57,7 @@ const WIND = 2.1;
 const THROUGH = 260;
 
 /* The window, and what is left of the grip outside it. */
-const COLD = 68;
+const COLD = 65;
 const HOT = 106;
 export function warmOf(t) {
   if (t < COLD) {

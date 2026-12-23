@@ -3488,6 +3488,9 @@ async function sceneAnywhere() {
     await ev(`${D} d.sweep(performance.now()); ${DRIVE} ${R} r.start(false); return 1;`);
     const raced = JSON.parse(await ev(`${R} await window.__lapAt(45); const c = r.player; return JSON.stringify({ cars: r.race.cars.length, went: c.lap * r.R.length + c.s, off: Math.abs(c.d), phase: r.race.phase, speed: c.speed, others: r.race.cars.filter((q) => q !== c).map((q) => Math.round(q.lap * r.R.length + q.s)) });`));
     check('a race goes round it, the others too', raced.cars > 1 && raced.went > 200 && raced.others.every((w) => w > 150), JSON.stringify(raced));
+    /* to the flag: it once threw there and the race never ended */
+    await ev(`${R} r.laps = r.race.laps = r.player.lap + 1; await window.__lapAt(150); return 1;`);
+    check('and it ends, with who came where', await until(`${R} return r.state === 'done' && /You (came|win|won)/.test((document.querySelector('.gt-res') || {}).textContent || '');`, 6000), await ev(`${R} return r.state + ' ' + r.race.phase;`));
     const sent = await ev("return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /api\\/rides/.test(n)).length");
     check('and nothing of it is asked of the board', sent === 0, String(sent));
     await b();

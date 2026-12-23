@@ -60,7 +60,7 @@ export async function raceHere(kit) {
         warm: env.warm,
       }, root, env);
       this.laid = laid;
-      this.over = 0;
+      this.tipped = 0;
       this.dh.low = made.low || null;
     }
 
@@ -69,9 +69,9 @@ export async function raceHere(kit) {
       const m = this.state === 'race' && !paused && this.player && this.player.model;
       if (m) {
         /* off the map, or on its side and going nowhere: put back unasked */
-        this.over = (Math.abs(m.roll) > 0.49 || Math.abs(m.pitch) > 0.59) && m.speed < 1.5 ? this.over + dtMs : 0;
-        if (this.over > 1500 || site.gone(m.x, m.y, m.z) || ground.within(m.x, m.z, m.y)) {
-          this.over = 0;
+        this.tipped = (Math.abs(m.roll) > 0.49 || Math.abs(m.pitch) > 0.59) && m.speed < 1.5 ? this.tipped + dtMs : 0;
+        if (this.tipped > 1500 || site.gone(m.x, m.y, m.z) || ground.within(m.x, m.z, m.y)) {
+          this.tipped = 0;
           this.rescue();
         }
       }

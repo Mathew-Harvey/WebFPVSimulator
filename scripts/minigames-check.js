@@ -54,9 +54,13 @@ function check(name, cond, detail = '') {
   }
 }
 
+/* `unlock=1` on every address: a track of the mini games that is Steam's only is
+ * no map at all on the web (src/maps/tracks.js), and what these scenes hold is
+ * the game on it. What the web shows instead is scripts/steamlock-check.js. */
+
 /* A page on `map`, flying, past the quad picker. */
 async function flying(map, craft = '5inch') {
-  const page = await openPage({ root: ROOT, width: 800, height: 450, url: `/index.html?map=${map}&craft=${craft}&fly=1` });
+  const page = await openPage({ root: ROOT, width: 800, height: 450, url: `/index.html?map=${map}&craft=${craft}&fly=1&unlock=1` });
   const ev = async (body) => {
     const r = await page.cdp.send('Runtime.evaluate', {
       expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true,
@@ -341,7 +345,7 @@ async function sceneQuadSwap() {
   }
   /* Joining a mini game asks Whoop or 5 inch first: goat herding from
    * the Mini games page opens the quad picker. */
-  const join = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const join = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1' });
   const jev = async (body) => {
     const r = await join.cdp.send('Runtime.evaluate', { expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true }, join.sessionId);
     if (r.exceptionDetails) {
@@ -402,7 +406,7 @@ async function sceneQuadSwap() {
  */
 async function sceneFrontDoor() {
   console.log('frontdoor: quit to title, the picker, multiplayer first');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1' });
   const ev = async (body) => {
     const r = await page.cdp.send('Runtime.evaluate', {
       expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true,
@@ -475,7 +479,7 @@ async function sceneFrontDoor() {
 
 async function sceneMenu() {
   console.log('menu: the Mini games page');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1' });
   const ev = async (body) => {
     const r = await page.cdp.send('Runtime.evaluate', {
       expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true,
@@ -823,7 +827,7 @@ async function sceneTouch() {
  */
 async function sceneLoadKeys() {
   console.log('load: keys while the world builds act on nothing');
-  const page = await openPage({ root: ROOT, width: 844, height: 390, touch: true, url: '/index.html' });
+  const page = await openPage({ root: ROOT, width: 844, height: 390, touch: true, url: '/index.html?unlock=1' });
   const ev = async (body) => {
     const r = await page.cdp.send('Runtime.evaluate', { expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true }, page.sessionId);
     if (r.exceptionDetails) {
@@ -962,7 +966,7 @@ async function sceneRide() {
     root: ROOT,
     width: 1280,
     height: 720,
-    url: '/index.html',
+    url: '/index.html?unlock=1',
     seed: ["localStorage.setItem('webfpv.settings.v3', JSON.stringify({ hasFlown: true, mode3d: true }));"],
   });
   const { ev, until } = asks(page);
@@ -1161,7 +1165,7 @@ async function sceneRideEdges() {
     root: ROOT,
     width: 1280,
     height: 720,
-    url: '/index.html?map=dhridge&fly=1',
+    url: '/index.html?map=dhridge&fly=1&unlock=1',
     seed: ["localStorage.setItem('webfpv.downhill.ride', '{\"mode\":7,\"cam\":[]}'); localStorage.setItem('webfpv.downhill.best2.dhridge.assist', '{\"ms\":50000,\"splits\":[\"x\",null]}'); localStorage.setItem('webfpv.downhill.best2.dhridge.manual', '{nonsense'); localStorage.setItem('webfpv.ride.ghost.v1.dhridge.assist', '{\"ms\":50000,\"at\":[1,2]}');"],
   });
   const { ev, until } = asks(page);
@@ -1339,7 +1343,7 @@ async function sceneRideLoads() {
       root: ROOT,
       width: 320,
       height: 180,
-      url: `/index.html?map=${map}&fly=1`,
+      url: `/index.html?map=${map}&fly=1&unlock=1`,
       seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false }));
         window.__made = [];
         for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D', 'bufferData']) {
@@ -1391,7 +1395,7 @@ async function sceneRideLoads() {
 async function sceneRideTouch() {
   for (const [w, h] of [[844, 390], [1024, 768], [390, 844], [740, 360], [360, 640]]) {
     console.log(`ridetouch: the bike on the glass at ${w} by ${h}`);
-    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=dhridge&fly=1' });
+    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=dhridge&fly=1&unlock=1' });
     const { ev, until } = asks(page);
     const R = 'const r = window.__ride();';
     try {
@@ -1476,7 +1480,7 @@ async function sceneRideTouch() {
  */
 async function sceneDriveSound() {
   console.log('drivesound: the drift cars, rendered offline');
-  const page = await openPage({ root: ROOT, width: 640, height: 400, url: '/index.html' });
+  const page = await openPage({ root: ROOT, width: 640, height: 400, url: '/index.html?unlock=1' });
   const { ev } = asks(page);
   try {
     const said = JSON.parse(await ev(`
@@ -1631,7 +1635,7 @@ function outBy(on) {
 
 async function sceneGtSound() {
   console.log('gtsound: the race cars\' engines, against recordings of real ones');
-  const page = await openPage({ root: ROOT, width: 640, height: 400, url: '/index.html' });
+  const page = await openPage({ root: ROOT, width: 640, height: 400, url: '/index.html?unlock=1' });
   const { ev } = asks(page);
   try {
     /* heard at the level the voices were fitted at. How loud the game plays
@@ -1664,7 +1668,7 @@ async function sceneGtSound() {
  */
 async function sceneDriveRing() {
   console.log('drivering: the circuits from the drift card');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1' });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
   const on = (id, state) => until(`${R} return Boolean(r && r.parts && r.dh.id === '${id}' && r.state === '${state}');`, 150000);
@@ -1715,7 +1719,7 @@ async function sceneDriveRing() {
  */
 async function sceneDrive() {
   console.log('drive: from the card to the verdict');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1' });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
@@ -1902,7 +1906,7 @@ async function sceneDrive() {
  */
 async function sceneDriveWheel() {
   console.log('drivewheel: a force feedback wheel, from the box to the road');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?map=drift&fly=1' });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?map=drift&fly=1&unlock=1' });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
   const head = () => ev("const h = document.querySelector('.wh h2'); return h ? h.textContent : '';");
@@ -1992,7 +1996,7 @@ async function sceneDriveWheel() {
  */
 async function sceneDriveCircuit() {
   console.log('drivecircuit: a drift car on a classic circuit');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?map=gteifelgp&fly=1' });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?map=gteifelgp&fly=1&unlock=1' });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
   const press = (text) => ev(`const b = [...document.querySelectorAll('.gs button')].find((x) => x.textContent === '${text}'); if (b) b.click(); return Boolean(b);`);
@@ -2067,7 +2071,7 @@ async function sceneDriveCircuit() {
 async function sceneDriveTouch() {
   for (const [w, h] of [[844, 390], [1024, 768]]) {
     console.log(`drivetouch: a drift car on the glass at ${w} by ${h}`);
-    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=drift&fly=1' });
+    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=drift&fly=1&unlock=1' });
     const { ev, until } = asks(page);
     const R = 'const r = window.__ride();';
     try {
@@ -2116,7 +2120,7 @@ async function sceneDriveTouch() {
  */
 async function sceneSurf() {
   console.log('surf: from the card to the end of a heat');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html', seed: [PAD_SEED] });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1', seed: [PAD_SEED] });
   const { ev, until } = asks(page);
   const hit = async (i) => {
     const set = (on) => ev(`const b = window.__pad.buttons[${i}]; b.pressed = ${on}; b.value = ${on ? 1 : 0}; window.__pad.timestamp += 1; return new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => k(1)))));`);
@@ -2243,7 +2247,7 @@ async function sceneSurf() {
 async function sceneSurfTouch() {
   for (const [w, h] of [[844, 390], [1024, 768], [740, 360], [360, 640]]) {
     console.log(`surftouch: surfing on the glass at ${w} by ${h}`);
-    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=surf&fly=1' });
+    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=surf&fly=1&unlock=1' });
     const { ev, until } = asks(page);
     const R = 'const r = window.__ride();';
     try {
@@ -2294,7 +2298,7 @@ async function sceneSurfTouch() {
 async function sceneSurfSave() {
   console.log('surfsave: a heat kept on Steam');
   const page = await openPage({
-    root: ROOT, width: 960, height: 540, url: '/index.html?map=surf&fly=1', seed: [PAD_SEED, DESK_SEED],
+    root: ROOT, width: 960, height: 540, url: '/index.html?map=surf&fly=1&unlock=1', seed: [PAD_SEED, DESK_SEED],
   });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
@@ -2358,7 +2362,7 @@ async function sceneFilm() {
   for (const steam of [false, true]) {
     console.log(`film: a run watched back, ${steam ? 'in the Steam edition' : 'on the web'}`);
     const page = await openPage({
-      root: ROOT, width: 960, height: 540, url: '/index.html?map=dhridge&fly=1', seed: steam ? [PAD_SEED, DESK_SEED] : [PAD_SEED],
+      root: ROOT, width: 960, height: 540, url: '/index.html?map=dhridge&fly=1&unlock=1', seed: steam ? [PAD_SEED, DESK_SEED] : [PAD_SEED],
     });
     const { ev, until } = asks(page);
     const hit = async (i) => {
@@ -2502,7 +2506,7 @@ async function press(page, code, key, vk, ms = 60) {
 
 /* Straight to the garage, by the map's own address. */
 async function garaged(opts) {
-  const page = await openPage({ root: ROOT, url: '/index.html?map=gtring&fly=1', ...opts });
+  const page = await openPage({ root: ROOT, url: '/index.html?map=gtring&fly=1&unlock=1', ...opts });
   const { ev, until } = asks(page);
   await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'gtring');", 150000);
   await answerQuadPicker(page, 60000).catch(() => {});
@@ -2515,7 +2519,7 @@ async function garaged(opts) {
 
 async function sceneGt() {
   console.log('gt: from the card to the flag');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1' });
   const { ev, until } = asks(page);
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
   try {
@@ -2899,7 +2903,7 @@ const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Camera, (Help|Gears), ((Ste
 async function scenePattern() {
   for (const [id, first] of [['dhridge', 'Ride'], ['surf', 'Surf'], ['drift', 'Drive'], ['gtring', 'Race']]) {
     console.log(`pattern: the set up page on ${id}`);
-    const page = await openPage({ root: ROOT, width: 1280, height: 800, url: `/index.html?map=${id}&craft=5inch&fly=1` });
+    const page = await openPage({ root: ROOT, width: 1280, height: 800, url: `/index.html?map=${id}&craft=5inch&fly=1&unlock=1` });
     const { ev, until } = asks(page);
     try {
       await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${id}');`, 150000);

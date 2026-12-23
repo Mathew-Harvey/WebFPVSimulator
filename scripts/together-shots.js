@@ -4565,7 +4565,7 @@ async function sceneDownhill() {
   const room = await hostRoom(kite, {
     name: 'Downhill', way: 'freestyle', map, mapName: 'Raijin Ridge', scale: 50, game: 'drift',
   });
-  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Trail Pilot', map }));
+  const page = await open(`/index.html?mp=1&unlock=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Trail Pilot', map }));
   const shot = shooter(page, 'downhill');
   const R = 'window.__ride && window.__ride()';
   const DH = 'window.__downhill()';
@@ -5110,7 +5110,7 @@ async function sceneDriveCircuit() {
   const room = await hostRoom(kite, {
     name: 'Both', way: 'freestyle', map, mapName: 'Ryusei Ring', scale: 50, game: 'drift',
   });
-  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Side Pilot', map }));
+  const page = await open(`/index.html?mp=1&unlock=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Side Pilot', map }));
   const shot = shooter(page, 'drivecircuit');
   const R = '(window.__ride && window.__ride())';
   const DH = 'window.__downhill()';
@@ -5316,7 +5316,7 @@ async function sceneMapGameHost(game) {
  */
 async function sceneCards(id, map) {
   console.log(`\ncards: ${map} with friends from the Mini games page`);
-  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=city`, seedFor({ met: true, name: 'Card Host', map: 'city' }));
+  const page = await open(`/index.html?mp=1&unlock=1&board=${encodeURIComponent(boardOrigin)}&map=city`, seedFor({ met: true, name: 'Card Host', map: 'city' }));
   const shot = shooter(page, `cards-${map}`);
   const kite = bot('Kite Runner', 379);
   const seen = new Map();

@@ -112,7 +112,7 @@ function check(name, cond, detail = '') {
   console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
 }
 
-const page = await openPage({ root: ROOT, width: 480, height: 270, url: '/index.html', seed: [TAP] });
+const page = await openPage({ root: ROOT, width: 480, height: 270, url: '/index.html?unlock=1', seed: [TAP] });
 const ev = async (body) => {
   const r = await page.cdp.send('Runtime.evaluate', {
     expression: `(async()=>{const u = window.__ui; const r = window.__ride && window.__ride(); ${body}})()`, awaitPromise: true, returnByValue: true,

@@ -74,7 +74,7 @@ const page = await openPage({
   root: ROOT,
   width: 480,
   height: 270,
-  url: '/index.html',
+  url: '/index.html?unlock=1',
   seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false, airframeAsked: true, newArt: ${newArt} }));
     /* What a game links ahead of itself, on the grid before its clock
      * (src/render/warm.js), is asked for where nobody can feel it and is not

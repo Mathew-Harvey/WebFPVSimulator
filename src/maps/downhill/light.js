@@ -71,9 +71,12 @@ const FAR_ROUND = 70;
  * `air` is the light in the haze on the sun's side.
  */
 export const SKIES = {
+  /* Where the sun stands is where it reaches the most of the track, 97 in a
+   * hundred of its metres, and all of the last one: from the other side of
+   * the summit the finish was at the bottom of the gorge's own shadow. */
   dhridge: {
-    sun: { color: 0xffd596, intensity: 3.3, at: [56, 50, -28], soft: 1 },
-    fill: { color: 0x7f9cf4, intensity: 0.74, at: [-48, 34, -30] },
+    sun: { color: 0xffd596, intensity: 3.3, at: [-52, 50, -34], soft: 1 },
+    fill: { color: 0x7f9cf4, intensity: 0.74, at: [48, 34, 30] },
     bounce: { color: 0xf0b88a, intensity: 0.36, at: [-10, -18, -30] },
     hemi: { sky: 0xb2ccff, ground: 0xbc9880, intensity: 1.3 },
     fog: { color: 0xa9c4e6, near: 1, far: 1.1 },

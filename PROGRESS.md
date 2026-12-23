@@ -80655,3 +80655,48 @@ these hills yet.
 
 - Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
 - Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.
+
+## 2026-12-23: drift cars, second part: every controller, one track page, players' roads, and eight tracks copied from real ones (draft, not on main)
+
+- Asks (the owner, 2026-12-23): 00:30Z, the controller set up complete, "select the contoller i want and deletect and calibrate it, in a perfect ui, much like all other race sims, accept pedals, wheel , hand brank and all he wheel buttons, or a joy sick, or a controller or keyboard and mouse" and "ensure track selection is perfect"; 00:50Z, review everything, fan out agents, at least eight famous tracks a car game with all but one locked behind Steam; 00:54Z, driving and drifting on maps and tracks players made; 00:56Z, "all our own tracks need to be amazing" and "make them perfect copies of existing famous tracks"; 02:19Z "keep going". Nothing goes to test or main until all the mini games are complete (09:15Z, 10:08Z).
+- No change to the quad's physics, the module ABI or the build.
+- CONTROLS PAGE (src/ui/controlspage.js, src/input/rig.js, learn.js, wheel.js). One page for both car games: pick a device, press what each control should be, calibrate, dead zone and curve, two devices at once (a wheel and somebody else's pedals or hand brake), wheel buttons, a joystick, a pad, keys and mouse. Kept in `fpv.drive.v1`.
+- TRACK PAGE (src/ui/trackpage.js, src/maps/tracks.js). One page for all four games: a picture, length, climb, the player's best, what is locked on the web, and Change track on the results. A best on a stretch was looked up under a name no run was kept by; it is found now, with a check.
+- PLAYERS' ROADS (src/game/anywhere/). A lap is found on a player's own map or track and both kinds of car drive it. Never locked. There is no world list for one, and the results say so.
+- THE EIGHT. Centre lines from OpenStreetMap, ground from open terrain tiles (scripts/drift-venues.py), names our own. How close each centre line is to its trace:
+
+  | ours | copy of | length | off its trace |
+  |---|---|---|---|
+  | drhoshi, Hoshizaka Drift Park (free) | Ebisu, Minami | 540 m | within 0.9 m |
+  | drkiri, Kirigaoka Circuit | Nikko | 1019 m | mean 0.8, worst 2.3 m |
+  | drtoge, Yamagiri Pass | Mount Haruna, lower half | 3.8 km | mean 1.0, worst 3.2 m |
+  | drbowl, Palmera Speedway | Irwindale | 710 m | mean 1.6, worst 4.6 m |
+  | drfuta, Futamine Circuit | Tsukuba, course 2000 | 2121 m | mean 0.7, worst 1.9 m |
+  | drmomi, Momijisawa Circuit | Suzuka Twin | 1757 m | mean 1.0, worst 4.2 m |
+  | drharbor, Port Calista | Long Beach, street course | 3211 m | mean 0.7, worst 6.3 m, 8.0 where the map cuts a corner |
+  | drclay, Copper Hollow | Road Atlanta | 4087 m | mean 0.5, worst 2.5 m |
+
+  Guessed, not measured: road widths where the map has none, kerbs, walls, Palmera's banking (published figures), and most of what stands beside the road. Yamagiri's upper half and its lake are not built. docs/drift-venues.md and docs/venues-*.md say which is which, place by place.
+- RIVALS rewritten (src/game/drift/bot.js). The cause of the 141 red lines and of nothing scored on The Hollow was one: the bot steered at a line made for a wide road and gave the slide away whenever the road came back under it. It plans the slide from the road ahead now. A chaser gives up 0.65 of what a leader has, so a battle can be won. LEVELS are set per place.
+- HELP. Halfway and Manual were measured with pretend people who are late, over correct and look away (`scripts/car-check.js --people`): a beginner on Halfway gets 23 to 35 points of 100, one who has learned a little 45 to 54, and Manual gives a beginner next to nothing, as it should.
+- LOOK. Smoke streams off the tyres; rear tyres are seen from behind; the chase view shows more of the angle and its lens turns no faster; marks on the tarmac are no longer inked as dashes (a second ink material that exists only while a ground game is on, no texture read added, the quad's own ink untouched); every place its own hour, sky, far hills and paddock; far trees are two triangles; covers and thumbnails with cars sliding in them; teaser moments in scripts/teasers/.
+- WORDS. 619 strings in nine languages, machine drafts, read by no native speaker.
+
+What went wrong:
+
+- A join left `tyres is not defined` in src/car/drawncar.js and every page with a drift car broke. No node check saw it, `node --check` least of all. `tsc --allowJs --checkJs --noEmit` filtered to TS2304 finds that fault in ten seconds, and a page is opened after every join now.
+- The shared grade's curve (src/maps/downhill/light.js) falls below nought past one and a half. Main's new art style has a sun brighter than that, so with it on the sun stood over Hoshizaka mint green. What is over white is left as it came: one `step`, the same picture in the old style. The hills and the circuits had it too.
+- Marshals' flags were yellow at two posts in three. On a hut's roof one read as a blank board, and to anybody who has driven a track day it means danger. Green now, with a white band by the pole, no triangle more.
+- Two of `minigames-check anywhere`'s lines asked for the pause and garage as they were before Leave moved up and Leaderboard came in. They read today's.
+- `check:drive` printed NaN for a single circuit; it skips the made up roads' summary when none was run.
+- The helpers were cut off twice by a usage limit. Only what they had committed was kept, and the last of them reported nothing, so its work was read and checked here.
+
+LATENCY: nothing is added to the quad's flight loop or its input path. Driving, the first lap sends no late buffers to the graphics card (it sent 1.41 MB in two frames), and the grade has one more `step` on the ground games' maps. By counting draws, triangles and buffers and by reading: no graphics card here, so nothing was timed.
+
+Run on the joined tree: `check:drive` over all 22 roads 3,238 of 3,238; `check:venues` 80; `check:anywhere` 202; `check:rig` 146; `check:wheel` 64; `check:driverview`; `check:drift` 29; `check:dock`; `bench:drift` 78 of 78; `check:gt` gtring 232; `check:downhill` dhkaiser 34; `check:rides` and `check:lists` against the board's release branch; `check:steamlock` web; `check:newart` gtring and drhoshi; `check:loud` drift; `rounds-check` drift; `together-shots` drive and drivecircuit; `lint:i18n`, `lint:boot`, `lint:preload`. `minigames-check` tracks, drive, drivecircuit, pattern, drivering, drivetouch, drivewheel, menu, controls-drift, controls-gt, gtwheel, gttrack, gttouch and gt just before the last join, and anywhere after it. All pass. `tracks` was cut off by its time limit on a crowded machine after its last line had passed.
+
+Red, and not from this branch: `check:gt --map=gteifelgp`, "the wall that stops a car stops a quad", 35 places of 1026 open. The release branch without this one says the same. The GT thread is told.
+
+Seen: a judged run and a whole tandem battle, both halves, on all eight, driven by a bot in a browser drawing in software. Every one plays to its end with no page error.
+
+NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, pedals or hand brake was plugged in (the direction and strength of the pull want a real one), nobody has heard it, and nothing was timed on a graphics card.

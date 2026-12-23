@@ -113,14 +113,7 @@ function blob(key, feet) {
         const u = Math.max(0, Math.abs((x + 0.5) / n * 2 - 1) - 0.62) / 0.38;
         const v = Math.max(0, Math.abs((y + 0.5) / n * 2 - 1) - 0.5) / 0.5;
         const k = Math.max(0, 1 - Math.sqrt(u * u + v * v));
-        let dark = 0.6 * k * k * (3 - 2 * k);
-        for (const [ax, z, wide] of tyres) {
-          const p = Math.max(0, Math.abs(a * SHADE_L * 0.5 - ax) - 0.1) / 0.34;
-          const q = Math.max(0, Math.abs(Math.abs(b) * SHADE_W * 0.5 - z) - B.wheel.width * 0.5 * wide) / 0.17;
-          const t = Math.max(0, 1 - Math.sqrt(p * p + q * q));
-          dark = Math.max(dark, 0.6 * k * k * (3 - 2 * k) + (0.9 - 0.6 * k * k * (3 - 2 * k)) * t * t * (3 - 2 * t));
-        }
-        const i = (y * w + x) * 4;
+        const i = (y * n + x) * 4;
         d[i] = 22;
         d[i + 1] = 16;
         d[i + 2] = 40;

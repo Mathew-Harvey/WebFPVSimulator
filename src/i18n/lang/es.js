@@ -3694,7 +3694,7 @@ export default {
 "u9030y": "Bajada del Molinero",
 "azb2ri": "Bosque del Búho",
 "v8lorc": "Curva del Castaño",
-"qtrlvm": "Segunda chicane",
+"1oce4x6": "Chicane de la Fuente",
 "yjqmee": "De Leñadores a Guardabosques",
 "v9x63k": "Horquilla del Farol",
 "rouymo": "Curva de la Cantera",

@@ -3694,7 +3694,7 @@ export default {
 "u9030y": "Müllersturz",
 "azb2ri": "Eulenwald",
 "v8lorc": "Kastanienkurve",
-"qtrlvm": "Zweite Schikane",
+"1oce4x6": "Brunnenschikane",
 "yjqmee": "Holzfäller bis Förster",
 "v9x63k": "Laternen-Haarnadel",
 "rouymo": "Steinbruchkurve",

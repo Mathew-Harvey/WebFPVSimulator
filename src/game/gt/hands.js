@@ -129,7 +129,7 @@ export class Hands {
       const y = ch.yaw;
       shift = y > 0.6 ? 1 : (y < -0.6 ? -1 : 0);
     } else if (who === 'touch') {
-      this.steer += clamp(T.steer - this.steer, -dt * 9, dt * 9);
+      this.steer += clamp(T.steer - this.steer, -dt * 14, dt * 14);
       I.steer = this.steer;
       this.pedals(dt, T.gas, T.brake, 7, 8, 12);
       I.hand = 0;

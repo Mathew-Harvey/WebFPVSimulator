@@ -3694,7 +3694,7 @@ export default {
 "u9030y": "Descida do Moleiro",
 "azb2ri": "Bosque da Coruja",
 "v8lorc": "Curva da Castanheira",
-"qtrlvm": "Segunda chicane",
+"1oce4x6": "Chicane da Fonte",
 "yjqmee": "De Lenhadores a Guardas-florestais",
 "v9x63k": "Grampo da Lanterna",
 "rouymo": "Curva da Pedreira",

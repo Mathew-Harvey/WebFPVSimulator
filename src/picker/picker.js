@@ -665,7 +665,7 @@ function stampOf(entry) {
  *                laid out canvas, for an entry with no picture; without it
  *                such an entry shows its initial
  *
- * Returns a controller: setEntries, setShelf, setLoading, setRooms, select,
+ * Returns a controller: setEntries, setShelf, setLoading, setRooms, setNames, select,
  * move, moveShelf, activate, current, handleKey, nav, setZone, zone, refresh
  * and destroy.
  */
@@ -850,13 +850,17 @@ export function createPicker(host, opts = {}) {
     return shown.find((e) => e.key === state.selected) || shown[0] || null;
   }
 
+  /* What a shelf is called today: the host's word for it where the quad it is
+   * named after is not what the player came with (setNames). */
+  const called = (s) => ({ ...s, ...((state.names && state.names[s.id]) || null) });
+
   function paintTitle_() {
-    const s = shelfOf(state.shelf);
+    const s = called(shelfOf(state.shelf));
     const count = state.entries.filter((e) => e.shelf === s.id).length;
-    const n = PICKER_SHELVES.indexOf(s) + 1;
+    const n = PICKER_SHELVES.findIndex((q) => q.id === s.id) + 1;
     kick.textContent = count ? `Chapter 0${n} · ${count} ${s.word}` : `Chapter 0${n}`;
     const w = root.clientWidth || 1000;
-    const sig = `${s.id}|${w > 760}`;
+    const sig = `${s.id}|${w > 760}|${s.label}`;
     if (sig === titleSig) {
       return;
     }
@@ -894,13 +898,13 @@ export function createPicker(host, opts = {}) {
       const e = tabEntry(s.id);
       return e ? e.key : '';
     });
-    const sig = `${state.shelf}|${counts.join(',')}|${pics.join(',')}|${opts.counts !== false}|${state.rooms}|${zone === 'rail' && onRoomsTab}`;
+    const sig = `${state.shelf}|${counts.join(',')}|${pics.join(',')}|${opts.counts !== false}|${state.rooms}|${zone === 'rail' && onRoomsTab}|${PICKER_SHELVES.map((s) => called(s).label)}`;
     if (sig === railSig) {
       return;
     }
     railSig = sig;
     rail.replaceChildren();
-    PICKER_SHELVES.forEach((s, k) => {
+    PICKER_SHELVES.map(called).forEach((s, k) => {
       const b = make(doc, 'button', 'wp-shelf');
       b.type = 'button';
       b.setAttribute('role', 'tab');
@@ -997,7 +1001,7 @@ export function createPicker(host, opts = {}) {
     who.append(name);
     const line = make(doc, 'div', 'wp-line');
     const kind = entry.kind === 'track'
-      ? (entry.shelf === 'whoop' ? 'Whoop track' : '5 inch track')
+      ? (entry.shelf === 'whoop' ? 'Whoop track' : ((state.names && state.names.five && state.names.five.one) || '5 inch track'))
       : 'Freestyle map';
     const bits = [];
     const add = (text, strong) => {
@@ -1460,6 +1464,13 @@ export function createPicker(host, opts = {}) {
     },
     setShelf: (id) => setShelf(id, false),
     setPilots: (on) => setPilots(on, false),
+    /* { shelf id: { label, note, title, tab, one } } over the shelf's own words
+     * (`one`: what one thing on it is), or null for those */
+    setNames(names) {
+      state.names = names;
+      paintTitle_();
+      paintRail();
+    },
     pilots: () => state.pilots,
     setRooms(text) {
       const t = text ? String(text) : '';

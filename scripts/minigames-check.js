@@ -3211,6 +3211,7 @@ async function scenePattern() {
 async function sceneTracks() {
   const { readFileSync } = await import('node:fs');
   const { playerMaps } = await import('./player-maps.js');
+  const { TRACKS } = await import('../src/maps/tracks.js');
   const doc = playerMaps().find((q) => q.id === 'levels').doc;
   const saved = { ...JSON.parse(JSON.stringify(doc)), id: 'trk-aaaa1111', name: 'My other town' };
   const open = async (url = '/index.html', opts = {}) => {
@@ -3241,7 +3242,7 @@ async function sceneTracks() {
       check('nothing of the page is fetched before it is asked for', early === '', early);
       const names = await ev("return window.__ui.items().map((i) => i.label).slice(0, 5).join(', ');");
       check('the race cars\' card is not one circuit\'s name', /^GT racing,/.test(names), names);
-      for (const [id, game, go, first] of [['mg-gtring', 'car', 'Race it yourself', 'Ryusei Ring'], ['mg-drive', 'drift', 'Drive it yourself', 'Drift Matsuri'], ['mg-dhsteps', 'bike', 'Ride it yourself', 'Sakamichi Steps'], ['mg-surf', 'surf', 'Surf it yourself', 'Ryujin Point']]) {
+      for (const [id, game, go, first] of [['mg-gtring', 'car', 'Race it yourself', 'Ryusei Ring'], ['mg-drive', 'drift', 'Drive it yourself', 'Hoshizaka Drift Park'], ['mg-dhsteps', 'bike', 'Ride it yourself', 'Sakamichi Steps'], ['mg-surf', 'surf', 'Surf it yourself', 'Ryujin Point']]) {
         await press(ev, id);
         check(`${game}: its card opens the page`, await up(at));
         const has = JSON.parse(await ev(`const ways = [...document.querySelectorAll('.tp-page .qp-caption .qp-btn')].map((b) => b.textContent); return JSON.stringify({ ways, name: document.querySelector('.tp-pic h3').textContent, focus: ${on}, code: Boolean(document.querySelector('.tp-code')) });`));
@@ -3266,7 +3267,7 @@ async function sceneTracks() {
       await page.tap('ArrowRight');
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
-      const got = await ev(`const id = '${shut.name === 'Parco Veloce' ? 'gtparco' : 'none'}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);
+      const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);
       check('and nothing of it is fetched but its picture', got === '', got);
       await page.tap('Enter');
       check('Enter on it is the offer', await until("return Boolean(document.querySelector('.sl'));", 5000));
@@ -3283,7 +3284,7 @@ async function sceneTracks() {
       await ev(`const m = await import('/src/trackbuilder/storage.js'); m.saveTrack(${JSON.stringify(saved)}); return 1;`);
       await press(ev, 'mg-gtring');
       await up(at);
-      for (let i = 0; i < 8; i += 1) {
+      for (let i = await ev("return document.querySelectorAll('.tp-card').length;"); i > 1; i -= 1) {
         await page.tap('ArrowRight');
       }
       check('the last card is what players made, never locked', await ev(card) === 'Your maps and tracks' && await ev("return document.querySelector('.tp-page .qp-fly').textContent;") === 'Choose a map');
@@ -3332,10 +3333,13 @@ async function sceneTracks() {
         await pad(what, v);
         seen.push(await ev(card));
       }
-      check('its arrows and both its sticks walk the tracks', new Set(seen.slice(0, 3)).size === 3 && seen[5] === 'Drift Matsuri' && seen[3] === seen[1], seen.join(', '));
-      await pad(13);
+      check('its arrows and both its sticks walk the tracks', new Set(seen.slice(0, 3)).size === 3 && seen[5] === 'Hoshizaka Drift Park' && seen[3] === seen[1], seen.join(', '));
+      const rows = await ev("return new Set([...document.querySelectorAll('.tp-card')].map((c) => Math.round(c.getBoundingClientRect().top))).size;");
+      for (let i = 0; i < rows; i += 1) {
+        await pad(13);
+      }
       const down = await ev(`return ${on};`);
-      check('down is the yellow button', /qp-fly/.test(down), down);
+      check('down past the cards is the yellow button', /qp-fly/.test(down), `${rows} rows, ${down}`);
       await pad(12);
       await pad(1);
       check('B is Back', await until(`return !${P};`, 5000));
@@ -3344,7 +3348,7 @@ async function sceneTracks() {
       await up(at);
       await sleep(400);
       await pad(0);
-      check('and A gets in the car', await garage(until) && await ev("return window.__map().id === 'drift';"));
+      check('and A gets in the car', await garage(until) && await ev("return window.__map().id === 'drhoshi';"));
       /* the garage's own row */
       await ev("const r = window.__ride(); r.sheet.at = r.rows().findIndex((q) => q.name === 'Track'); r.sheet.draw(); return 1;");
       await sleep(300);
@@ -3356,7 +3360,7 @@ async function sceneTracks() {
       const to = await ev(card);
       await pad(0);
       check('and A picks it, back in the garage', await until(`return !${P} && Boolean(window.__ride().sheet);`, 5000) && await ev("return document.querySelector('.gs.is-setup .gs-open').textContent;") === to, to);
-      check('with nothing loaded for it yet', await ev("return window.__map().id === 'drift' && window.__ride().state === 'garage';"));
+      check('with nothing loaded for it yet', await ev("return window.__map().id === 'drhoshi' && window.__ride().state === 'garage';"));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {

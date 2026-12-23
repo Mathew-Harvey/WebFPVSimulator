@@ -80359,7 +80359,6 @@ Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a
 - Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.
 
 **The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.
->>>>>>> origin/claude/project-thread-e02isz
 
 ## 2026-12-23 The driver's view, set up as a racing sim has it (thread "Set up the driver view")
 

@@ -80,9 +80,9 @@ export const STAND = {
 const LAPS = [1, 2, 3, 5, 8, 12];
 const FAR = 50;
 const RIVALS = [3, 5, 7, 9, 11];
-/* The circuits, as the garage turns through them: the longest name first in
- * nobody's list but the players'. */
-const TRACKS = ['gtring', 'gteifel', 'gtardennes', 'gtparco', 'gteifelgp'].filter((id) => GT_RINGS[id] && mapById(id).id === id);
+/* The circuits, as the garage turns through them: every one there is, in the
+ * registry's own order. */
+const TRACKS = Object.keys(GT_RINGS).filter((id) => mapById(id).id === id);
 /* What was asked for on a circuit that was not up yet: 'race' or 'practice',
  * kept here while its map is built (toTrack in src/main.js). */
 let then = '';
@@ -153,6 +153,7 @@ const HOUR_NAMES = {
 };
 const OWN_HOUR = {
   gtring: 'Golden hour', gtparco: 'Golden hour', gteifel: 'Morning', gteifelgp: 'Morning', gtardennes: 'After the rain',
+  gtreiho: 'Winter morning', gtmount: 'Midday', gtridge: 'Late afternoon', gtnuit: 'Sundown',
 };
 /* A lap with the brakes done for you, or the car kept tidy, is not a lap in
  * the race car only: each has a best and a ghost of its own. And so has each

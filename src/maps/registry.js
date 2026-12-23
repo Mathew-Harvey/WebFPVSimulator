@@ -337,9 +337,10 @@ export const MAPS = [
   },
   /*
    * THE REAL CIRCUITS, the owner's "ensure this works on some classic gt3
-   * tracks" of 22 December 2026: the same game on the ground, the widths and
-   * the hills of four of them, under names of our own (src/maps/gtring/
-   * circuits.js says which and where each comes from).
+   * tracks" of 22 December 2026, and "make them perfect copies of existing
+   * famous tracks" of the day after: the same game on the ground, the widths,
+   * the kerbs and the hills of eight of them, under names of our own
+   * (scripts/gt-circuits.py measures them, NOTICE says off what).
    */
   {
     id: 'gteifel',
@@ -376,6 +377,42 @@ export const MAPS = [
     note: 'The modern circuit beside the old one: a tight first corner in front of the stands, a long climb, a fast last chicane, and room to race wheel to wheel all the way round.',
     buildMs: MAP_BUILD_MS.gteifelgp,
     load: () => import('./gtring/eifelgp.js'),
+  },
+  {
+    id: 'gtreiho',
+    name: 'Reiho Speedway',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The circuit under the white mountain: a mile flat out past one long folded roof, a sweep that goes on for ever, and a staircase of slow corners back up the hill. Wide enough to run three cars side by side.',
+    buildMs: MAP_BUILD_MS.gtreiho,
+    load: () => import('./gtring/reiho.js'),
+  },
+  {
+    id: 'gtmount',
+    name: 'Mount Banksia',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A road over a mountain, and a race on it. Up through the cutting between white walls, along the skyline, down through the gum trees and flat out for home, with nowhere at all to run wide.',
+    buildMs: MAP_BUILD_MS.gtmount,
+    load: () => import('./gtring/mount.js'),
+  },
+  {
+    id: 'gtridge',
+    name: 'Golden Ridge',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Dry golden hills by the sea. Uphill to a crest you cannot see over, then a drop of five storeys in two corners, and a long fast run back to the lake. Short, steep and hard to get right.',
+    buildMs: MAP_BUILD_MS.gtridge,
+    load: () => import('./gtring/ridge.js'),
+  },
+  {
+    id: 'gtnuit',
+    name: 'Grande Nuit',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The long lap through the pines at the end of the day: public road, headlights on, two chicanes on a straight that has no end, and fast curves between the walls while the big wheel turns.',
+    buildMs: MAP_BUILD_MS.gtnuit,
+    load: () => import('./gtring/nuit.js'),
   },
   /*
    * THE DRIFT PLACES, on the owner's word of 23 December 2026: "make them
@@ -970,6 +1007,10 @@ export const WORLD_ADDED = {
   gtparco: '2026-12-22T21:00:00Z',
   gtardennes: '2026-12-22T21:00:00Z',
   gteifelgp: '2026-12-22T21:00:00Z',
+  gtreiho: '2026-12-23T03:00:00Z',
+  gtmount: '2026-12-23T03:00:00Z',
+  gtridge: '2026-12-23T03:00:00Z',
+  gtnuit: '2026-12-23T03:00:00Z',
   drkiri: '2026-12-23T06:00:00Z',
   drhoshi: '2026-12-23T06:00:00Z',
   drtoge: '2026-12-23T06:00:00Z',
@@ -1050,10 +1091,15 @@ export const GTEIFEL_DOC_ID = 'trk-61e3a1f8';
 export const GTPARCO_DOC_ID = 'trk-61e3a1f9';
 export const GTARDENNES_DOC_ID = 'trk-61e3a1fa';
 export const GTEIFELGP_DOC_ID = 'trk-61e3a1fb';
+export const GTREIHO_DOC_ID = 'trk-61e3a1fc';
+export const GTMOUNT_DOC_ID = 'trk-61e3a1fd';
+export const GTRIDGE_DOC_ID = 'trk-61e3a1fe';
+export const GTNUIT_DOC_ID = 'trk-61e3a1ff';
 /* Every circuit the GT cars race on, in the order the garage offers them,
- * each by its document. One mini game (src/game/gt/), five places. */
+ * each by its document. One mini game (src/game/gt/), nine places. */
 export const GT_RINGS = {
-  gtring: GTRING_DOC_ID, gtparco: GTPARCO_DOC_ID, gtardennes: GTARDENNES_DOC_ID, gteifelgp: GTEIFELGP_DOC_ID, gteifel: GTEIFEL_DOC_ID,
+  gtring: GTRING_DOC_ID, gtreiho: GTREIHO_DOC_ID, gtparco: GTPARCO_DOC_ID, gteifelgp: GTEIFELGP_DOC_ID, gtridge: GTRIDGE_DOC_ID,
+  gtardennes: GTARDENNES_DOC_ID, gtnuit: GTNUIT_DOC_ID, gtmount: GTMOUNT_DOC_ID, gteifel: GTEIFEL_DOC_ID,
 };
 export const onRing = (id) => Boolean(GT_RINGS[id]);
 /* The drift places (src/maps/gtring/venues.js), each by its document: the same

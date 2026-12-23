@@ -4,22 +4,34 @@
  * everything else in this directory reads it there.
  *
  * Ryusei Ring is drawn by hand: corners on a map (`nodes`) and heights
- * (`heights`). The classic ones are roads that are there, on the owner's
- * word of 22 December 2026 ("Ensure this works on some classic gt3
- * tracks"): the line, the widths and the hills of the real place out of
- * ./real/, turned so the start straight runs down the page as Ryusei's
- * does, because the pits and the stands are built square to it. They go by
- * names of our own: a circuit's name is its owner's mark, its shape is a
- * road on a map.
+ * (`heights`). The others are roads that are there, on the owner's word of 22
+ * and 23 December 2026 ("Ensure this works on some classic gt3 tracks", "make
+ * them perfect copies of existing famous tracks"): each one's two edges, its
+ * hills, its camber, its kerbs, run offs, walls and what stands by it are
+ * measured off the public air photographs and laser surveys of its country
+ * and lie in ./real/, turned so the start straight runs down the page as
+ * Ryusei's does, or up it where the lap goes the other way about. They go by
+ * names of our own: a circuit's name is its owner's mark, its shape is a road
+ * on a map. So what is said of them here is only what no survey says.
  *
- *   lead     metres from the first point to the line, on a real one
  *   room     how near the road's edge the middle of a car goes, the line
+ *   swap     how quickly a car is thrown from one lock to the other, m/s3
+ *   laps     what a race is when nobody has said
+ *   seat     what is over the driver's head: 'forest', 'park'
+ *   stand    how far round the lap the car in the garage is shown
+ *   walls    what most of its walls are, 'steel' or 'concrete'
+ *   pair     how long a red and a white of its kerbs are together, metres
+ *   woods    how much of the land is wood where no map says, how tall it is,
+ *            how far apart the trees stand by the road, and which trees
+ *   cork     lengths of a hairpin with a trough of concrete round the inside
+ *            { a, b, bank, name }
+ *   castle   where one stands, when one does
+ *   words    what is lettered on the boards
+ *   lens     the picture on the map's card { eye, at }
+ * and Ryusei's own, since nobody has measured it:
  *   run      how much grass there is before the wall { base, from, gain,
  *            most }: `base` everywhere, and more outside a bend sharper than
  *            `from` by `gain`, `most` at most
- *   cork     lengths laid steeper than their bend asks { a, b, bank }
- *   names    corners [metres, name]
- *   laps     what a race is when nobody has said
  *   land     the grid of heights { x0, z0, nx, nz, step, block }: metres to a
  *            square, and how many squares lie flat together far from the lap
  *   sea      whether there is one
@@ -27,13 +39,6 @@
  *   flat     from which x to which the walls stand square, for the pits
  *   pit      from which x to which the garages run; `trucks` { x, n } behind
  *   stands   [from x, to x] of each, with the word on its roof
- *   woods    on a real one: how much of the land is wood, how tall, which
- *            trees, and how thick by the road
- *   over     bridges across the road { at, wide, print, m }
- *   banks    corners people sit at: how many of them
- *   castle   where one stands, when one does
- *   words    what is lettered on the boards
- *   lens     the picture on the map's card { eye, at }
  *
  * This file is part of WebFPVSimulator.
  *
@@ -98,109 +103,70 @@ export const CIRCUITS = {
     words: { ring: 'RYUSEI RING', short: 'RYUSEI', straight: 'HARBOUR STRAIGHT', one: 'TOBARI', two: 'MINE GALLERY' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
+  /* A mile of straight as wide as a runway under one long folded roof, a
+   * sweep that is one corner for half a kilometre, and a staircase of slow
+   * ones back up. */
+  gtreiho: {
+    id: 'gtreiho', name: 'Reiho Speedway', sky: 'gtreiho', real: () => import('./real/reiho.js'), room: 0.95, laps: 4, seat: 'park', stand: 2620,
+    walls: 'steel', pair: 4.8,
+    woods: { share: 0.3, tall: [11, 19], apart: 8.2, kinds: [['round', 0.52], ['sugi', 0.86], ['matsu', 1]] },
+    words: { ring: 'REIHO SPEEDWAY', short: 'REIHO', straight: 'HOME STRAIGHT', one: 'ICHIBAN', two: 'WHITE MOUNTAIN' },
+    lens: { eye: [-60, 20, 200], at: [140, 16, 326] },
+  },
+  /* A public road over a mountain, shut for the weekend: up through a
+   * cutting between white walls, along the top, and straight down again. */
+  gtmount: {
+    id: 'gtmount', name: 'Mount Banksia', sky: 'gtmount', real: () => import('./real/mount.js'), room: 1.3, laps: 3, seat: 'forest', stand: 5200,
+    walls: 'concrete', pair: 4,
+    woods: { share: 0.34, tall: [9, 17], apart: 8.6, kinds: [['round', 0.8], ['matsu', 1]] },
+    words: { ring: 'MOUNT BANKSIA', short: 'BANKSIA', straight: 'BACK STRAIGHT', one: 'OVER THE TOP', two: 'KEEP OFF THE WALL' },
+    lens: { eye: [96, 30, 170], at: [-40, 40, -300] },
+  },
+  /* Dry hills by the sea: a climb to a crest nobody sees over and a fall of
+   * five storeys in two corners. */
+  gtridge: {
+    id: 'gtridge', name: 'Golden Ridge', sky: 'gtridge', real: () => import('./real/ridge.js'), room: 0.95, laps: 5, seat: 'park', stand: 900,
+    walls: 'steel', pair: 4,
+    woods: { share: 0.2, tall: [7, 13], apart: 10, kinds: [['round', 0.92], ['matsu', 1]] },
+    words: { ring: 'GOLDEN RIDGE', short: 'RIDGE', straight: 'LAKE STRAIGHT', one: 'OVER THE CREST', two: 'DRY HILLS' },
+    lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
+  },
+  /* Half of it public road through the pines, a straight that had to be cut
+   * in three, and the old walls at the end. Raced into the night. */
+  gtnuit: {
+    id: 'gtnuit', name: 'Grande Nuit', sky: 'gtnuit', real: () => import('./real/nuit.js'), room: 1, laps: 2, seat: 'forest', stand: 640,
+    walls: 'steel', pair: 3.4,
+    woods: { share: 0.6, tall: [13, 22], apart: 8.4, kinds: [['matsu', 0.62], ['round', 1]] },
+    words: { ring: 'GRANDE NUIT', short: 'NUIT', straight: 'LA LONGUE', one: 'LE GRAND PIN', two: 'PHARES ALLUMES' },
+    lens: { eye: [-150, 26, 210], at: [40, 12, 262] },
+  },
   gteifel: {
-    id: 'gteifel', name: 'Eifelwald', sky: 'gteifel', real: () => import('./real/eifel.js'), room: 1.1, laps: 1, seat: 'forest', stand: 1520,
-    run: { base: 2.7, from: 0.004, gain: 420, most: 4.6 },
-    land: {
-      x0: -3688, z0: -4208, nx: 901, nz: 657, step: 8, block: 4,
-    },
-    pads: [
-      { name: 'paddock', x0: -190, x1: 190, z0: 128, z1: 226, h: 6.0, soft: 30 },
-      { name: 'stands', x0: -190, x1: 190, z0: 246, z1: 300, h: 6.0, soft: 24 },
-    ],
-    flat: [-70, 118],
-    pit: { x0: -64, x1: 104 },
-    trucks: { x: -52, n: 5 },
-    stands: [[-66, 106, 'ring'],
-    ],
+    id: 'gteifel', name: 'Eifelwald', sky: 'gteifel', real: () => import('./real/eifel.js'), room: 1.2, laps: 1, seat: 'forest', stand: 1520,
+    walls: 'steel', pair: 4,
     woods: { share: 0.8, tall: [15, 25], apart: 8.4, kinds: [['sugi', 0.66], ['round', 1]] },
-    over: [
-      { at: 1500, print: 'two' }, { at: 2060, print: 'webfpv' }, { at: 6060, print: 'one' }, { at: 9000, print: 'webfpv' }, { at: 13300, print: 'two' }, { at: 17450, print: 'webfpv' }, { at: 19200, print: 'one' },
-    ],
-    banks: 26, castle: { x: -1560, z: -240 },
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'FOREST STRAIGHT', one: 'KEEP LEFT', two: 'THE LONG LAP' },
     lens: { eye: [-96, 22, 262], at: [40, 8, 226] },
-    /* the two hairpins with a trough of concrete laid round the inside */
-    cork: [{ a: 14915, b: 15045, bank: 0.3, name: 'The Carousel' }, { a: 19835, b: 19920, bank: 0.2, name: 'Little Carousel' }],
-    names: [
-      [2160, 'Deer Park'], [2560, 'High Meadow'], [3110, 'First Bend'], [3420, 'Hunters Arc'], [3900, 'Hunters Brook'], [4500, 'High Oaks'], [5000, 'Quince Brook'], [5420, 'The Airfield'],
-      [6480, 'Old Cross'], [6800, 'Eagle Hill'], [7500, 'Foxhole'], [8080, 'Dark Forest'], [8800, 'Butchers Field'], [9250, 'Bald Hill'], [9690, 'Mirror Bend'],
-      [9950, 'Three Rights'], [10280, 'Weir Drop'], [10760, 'The Bridge'], [11150, 'Old Mill'], [11600, 'The Kink'], [12010, 'The Mine'], [12560, 'Left on Trust'], [13200, 'Little Kettle'], [13760, 'Courage'],
-      [14180, 'Abbey Valley'], [14600, 'Steep Quarter'], [14960, 'The Carousel'], [15600, 'High Eight'], [16230, 'Chapel Rise'], [16500, 'The Seesaw'], [16840, 'Ash Brook'], [17280, 'Little Well'],
-      [17620, 'Ice Bend'], [18050, 'Plant Garden'], [18620, 'Jump Hill'], [18960, 'The S'], [19420, 'Swallow Tail'], [19620, 'The Dip'], [19877, 'Little Carousel'], [20300, 'Gallows Head'],
-    ],
   },
   gtparco: {
     id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, swap: 15, laps: 3, seat: 'park', stand: 4460,
-    run: { base: 5.4, from: 0.003, gain: 1500, most: 17 },
-    land: {
-      x0: -2076, z0: -1296, nx: 517, nz: 337, step: 6, block: 4,
-    },
-    pads: [
-      { name: 'paddock', x0: -270, x1: 300, z0: 128, z1: 226, h: 6.0, soft: 30 },
-      { name: 'stands', x0: -270, x1: 300, z0: 246, z1: 300, h: 6.0, soft: 24 },
-    ],
-    flat: [-250, 215],
-    pit: { x0: -196, x1: 204 },
-    trucks: { x: -174, n: 10 },
-    stands: [[-204, -84, 'ring'], [-66, 66, 'webfpv'], [84, 204, 'grid'],
-    ],
+    walls: 'steel', pair: 4,
     woods: { share: 0.74, tall: [12, 20], apart: 8.2, kinds: [['round', 0.86], ['matsu', 1]] },
-    over: [{ at: 900, print: 'two' }, { at: 1960, print: 'one' }, { at: 3440, print: 'old', wide: 13 }, { at: 4760, print: 'webfpv' }],
-    banks: 9,
     words: { ring: 'PARCO VELOCE', short: 'VELOCE', straight: 'RETTIFILO', one: 'NEL PARCO', two: 'PRIMA CURVA' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
-    names: [
-      [1122, 'First Chicane'], [1560, 'The Long Right'], [2340, 'Second Chicane'], [2778, 'Oak Bend'], [3063, 'Chestnut Bend'], [4129, 'Triple Kink'], [4290, 'Triple Kink'], [5409, 'The Last Sweep'],
-    ],
   },
   gtardennes: {
     id: 'gtardennes', name: 'Ardennes', sky: 'gtardennes', real: () => import('./real/ardennes.js'), room: 0.95, laps: 2, seat: 'forest', stand: 5750,
-    run: { base: 5.0, from: 0.003, gain: 1400, most: 16 },
-    land: {
-      x0: -768, z0: -456, nx: 497, nz: 369, step: 6, block: 4,
-    },
-    pads: [
-      { name: 'paddock', x0: -150, x1: 170, z0: 128, z1: 226, h: 6.0, soft: 30 },
-      { name: 'stands', x0: -150, x1: 170, z0: 246, z1: 300, h: 6.0, soft: 24 },
-    ],
-    flat: [-210, 170],
-    pit: { x0: -146, x1: 154 },
-    trucks: { x: -96, n: 6 },
-    stands: [[-196, -76, 'ring'], [-58, 58, 'grid'],
-    ],
+    walls: 'steel', pair: 4,
     woods: { share: 0.76, tall: [15, 24], apart: 8, kinds: [['sugi', 0.72], ['round', 1]] },
-    over: [{ at: 860, print: 'one' }, { at: 2300, print: 'webfpv' }, { at: 4500, print: 'two' }, { at: 6200, print: 'webfpv' }],
-    banks: 12,
     words: { ring: 'ARDENNES', short: 'ARDENNES', straight: 'THE OLD PITS', one: 'RED WATER', two: 'FOREST ROAD' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
-    names: [
-      [572, 'Spring Hairpin'], [1222, 'Red Water'], [1302, 'The Climb'], [1460, 'The Crest'], [2598, 'Woodcutters'], [2694, 'Woodcutters'], [2850, 'Malt Mill'], [3178, 'Foresters'], [3454, 'Foresters'], [4062, 'The Long Left'], [4215, 'The Long Left'], [4722, 'Fir Chicane'], [4836, 'Fir Chicane'], [5126, 'Quarry Bend'], [5312, 'Quarry Bend'], [6345, 'White Stone'], [6923, 'Bus Halt'], [6969, 'Bus Halt'],
-    ],
   },
   gteifelgp: {
     id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, swap: 15, laps: 3, seat: 'forest', stand: 1025,
-    run: { base: 5.4, from: 0.003, gain: 1500, most: 17 },
-    land: {
-      x0: -1896, z0: -576, nx: 449, nz: 249, step: 6, block: 4,
-    },
-    pads: [
-      { name: 'paddock', x0: -270, x1: 270, z0: 128, z1: 226, h: 6.0, soft: 30 },
-      { name: 'stands', x0: -270, x1: 270, z0: 246, z1: 300, h: 6.0, soft: 24 },
-    ],
-    flat: [-240, 215],
-    pit: { x0: -196, x1: 204 },
-    trucks: { x: -174, n: 10 },
-    stands: [[-204, -84, 'ring'], [-66, 66, 'webfpv'], [84, 204, 'grid'],
-    ],
+    walls: 'steel', pair: 4,
     woods: { share: 0.42, tall: [13, 22], apart: 8.6, kinds: [['sugi', 0.55], ['round', 1]] },
-    over: [{ at: 1760, print: 'one' }, { at: 3420, print: 'webfpv' }, { at: 4560, print: 'two' }],
-    banks: 10,
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE ARENA', two: 'LAST CHANCE' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
-    names: [
-      [856, 'First Hook'], [1084, 'The Arena'], [1344, 'The Arena'], [1410, 'The Arena'], [1874, 'Meadow Bend'], [2060, 'Millpond Bend'], [2652, 'The Hollow'], [3048, 'Hill S'], [3224, 'Hill S'], [3654, 'Castle Left'], [3814, 'Castle Right'], [4286, 'Flat Right'], [4767, 'Valley Chicane'], [4815, 'Valley Chicane'], [5029, 'Chapel Bend'],
-    ],
   },
   ...VENUES,
 };

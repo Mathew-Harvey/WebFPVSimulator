@@ -51,6 +51,8 @@ const TIMES = [
   ['gtring', 'assist', 101000], ['gtring', 'manual', 98000],
   ['gtparco', 'assist', 118000], ['gtardennes', 'manual', 149000],
   ['gteifelgp', 'assist', 128000], ['gteifel', 'manual', 421000],
+  ['gtreiho', 'assist', 109000], ['gtmount', 'manual', 131000],
+  ['gtridge', 'assist', 94000], ['gtnuit', 'manual', 246000],
 ];
 const MARKS = [
   ...['drift', 'ekimae', 'dock', 'built'].flatMap((s) => [[s, 'assist', 62], [s, 'manual', 88]]),

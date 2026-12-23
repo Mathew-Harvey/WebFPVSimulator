@@ -27,6 +27,8 @@
 
 import { nearest, pointAt } from './course.js';
 import { circuitGround } from './ground.js';
+import { Frame } from './kit.js';
+import { camper, TEAM, tent } from './places.js';
 
 /* An oblong turned to a heading: its middle, half its length along hx hz,
  * half its width across, its foot and its top, and its colour. */
@@ -184,17 +186,13 @@ function bank(B, C, G, R, c, n, tools) {
     if (!offRoad(C, p.x, p.z, 4.2) || !free(p.x, p.z, 3) || Math.abs(G.floor(p.x + 2, p.z) - y) > 0.9 || Math.abs(G.floor(p.x, p.z + 2) - y) > 0.9) {
       continue;
     }
-    const m = ['dhRed', 'dhTeal', 'dhYellow', 'dhOrange', 'dhNavy'][Math.floor(R.next() * 5)];
+    /* side on to the road, as whoever put it there could see out of it */
+    const F = new Frame(B, p.x, p.z, p.hx * sg, p.hz * sg, y);
+    const hue = TEAM[Math.floor(R.next() * TEAM.length)];
     if (R.chance(0.62)) {
-      B.prism(m, 'z', [[p.x - 1.7, y - 0.5], [p.x - 1.55, y + 0.5], [p.x, y + 1.75], [p.x + 1.55, y + 0.5], [p.x + 1.7, y - 0.5]], p.z - 2, p.z + 2);
-      B.hidden(p.x - 1, y - 0.4, p.z - 1.9, p.x + 1, y + 1.2, p.z + 1.9, 'wall', 'tent');
+      tent(F, hue, R.chance(0.5));
     } else {
-      /* a camper van */
-      B.box('dhWhite', p.x - 1.1, y + 0.4, p.z - 2.9, p.x + 1.1, y + 2.7, p.z + 2.3, { name: 'camper' });
-      B.box(m, p.x - 1.12, y + 1.0, p.z - 2.92, p.x + 1.12, y + 1.3, p.z + 2.32, { solid: false });
-      B.box(m, p.x - 1.05, y + 0.4, p.z + 2.3, p.x + 1.05, y + 1.5, p.z + 3.2, { name: 'camper' });
-      B.box('dhWindow', p.x - 0.95, y + 1.5, p.z + 2.3, p.x + 0.95, y + 2.3, p.z + 2.36, { solid: false });
-      B.box('dhIron', p.x - 1.0, y - 0.3, p.z - 2.2, p.x + 1.0, y + 0.42, p.z + 2.6, { solid: false });
+      camper(F, hue, R.chance(0.6));
     }
     take(p.x - 3, p.z - 3.4, p.x + 3, p.z + 3.4);
   }
@@ -202,7 +200,7 @@ function bank(B, C, G, R, c, n, tools) {
 
 /* The marshals' hut before a corner, the corner's name on a board past it,
  * and 150 100 50 where the brakes are used in earnest. */
-function manned(B, C, G, take, free) {
+function manned(B, C, G, take, free, known) {
   const p = {};
   const at = (s) => Math.floor((((s % C.length) + C.length) % C.length) / C.step) % C.n;
   let last = '';
@@ -211,7 +209,7 @@ function manned(B, C, G, take, free) {
     const sg = side ? 1 : -1;
     const before = C.corners[(k + C.corners.length - 1) % C.corners.length];
     const run = (c.s0 - before.s1 + C.length) % C.length;
-    if (c.radius < 100 && run > 24) {
+    if (!known && c.radius < 100 && run > 24) {
       pointAt(c.s0 - 22, sg * (C.edge[side][at(c.s0 - 22)] + 2.6), p);
       if (free(p.x, p.z, 2)) {
         const y = G.floor(p.x, p.z);
@@ -307,17 +305,24 @@ export function dressReal(B, C, set, R, G, tools) {
   B.names = [];
   B.chalk = [];
   B.clear = [];
-  for (const o of set.over) {
-    bridge(B, C, tools.gaps, tools.take, o);
+  /* one that has been surveyed has its own of all this (./places.js) */
+  const known = C.things.length > 0;
+  if (!known) {
+    for (const o of set.over) {
+      bridge(B, C, tools.gaps, tools.take, o);
+    }
+    if (set.castle) {
+      castle(B, G, tools.gaps, tools.take, set.castle.x, set.castle.z);
+    }
   }
-  if (set.castle) {
-    castle(B, G, tools.gaps, tools.take, set.castle.x, set.castle.z);
-  }
-  const list = watched(C, set.banks);
+  const list = watched(C, set.banks || (C.length > 9000 ? 22 : 9));
   const each = Math.floor(1900 / list.length);
-  manned(B, C, G, tools.take, tools.free);
+  manned(B, C, G, tools.take, tools.free, known);
   for (const c of list) {
     bank(B, C, G, R, c, Math.min(110, each), tools);
   }
-  chalk(B, C, R, list);
+  /* nobody paints the road but on the long lap, where they have all night */
+  if (!known || set.id === 'gteifel') {
+    chalk(B, C, R, list);
+  }
 }

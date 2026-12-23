@@ -69,7 +69,7 @@ check('nothing that was free to fly before the mini games is locked whole', ['ci
 check('the web has none of the locked maps', alone.length > 0 && alone.every((id) => !MAPS.some((m) => m.id === id) && lockedMap(id)));
 check('`locked` is true for every track but the free one', every.every((t) => locked(t.g, t.id) === (t.id !== FREE[t.g])), every.filter((t) => locked(t.g, t.id) !== (t.id !== FREE[t.g])).map((t) => t.id).join());
 check('and never for what a player made, or a map that is no game\'s', games.every((g) => !locked(g, 'built') && !locked(g, 'custom') && !locked(g, 'trk-1234') && !locked(g, '')));
-check('a circuit is the drift cars\' to unlock too, a stretch of one as well', locked('drift', 'gtring') && locked('drift', 'gtparco:1') && !locked('drift', 'drift'));
+check('a circuit is the drift cars\' to unlock too, a stretch of one as well', locked('drift', 'gtring') && locked('drift', 'gtparco:1') && !locked('drift', 'drhoshi'));
 check('every track is still shown', games.every((g) => tracksOf(g).length === TRACKS[g].length));
 check('a link to a locked map knows its game', alone.every((id) => (lockedPlace(id) || {}).game) && !lockedPlace('city') && !lockedPlace(''));
 check('the store\'s button is counted from here', STEAM_PLACES.includes('track'));
@@ -168,7 +168,7 @@ if (!only || only === 'web') {
     await page.tap('Escape');
     await ev("const u = window.__ui; u.closeNameDialog?.(null); u.mapGamePick = false; u.mode = 'freestyle'; u.show('freestyle'); return 1;");
     await until("return window.__ui.screen === 'freestyle'", 8000);
-    check('Freestyle lists none of them', await ev("const n = window.__ui.items().map((i) => i.action || ''); return n.includes('map:city') && !n.some((a) => /gteifel|gtparco|gtardennes|dhridge/.test(a))"), await ev("return window.__ui.screen + ' ' + window.__ui.items().map((i) => i.action || i.label).join(' ').slice(0, 300)"));
+    check('Freestyle lists none of them', await ev("const n = window.__ui.items().map((i) => i.action || ''); return n.includes('map:city') && !n.some((a) => /gteifel|gtparco|gtardennes|gtreiho|gtmount|gtridge|gtnuit|dhridge/.test(a))"), await ev("return window.__ui.screen + ' ' + window.__ui.items().map((i) => i.action || i.label).join(' ').slice(0, 300)"));
     check('and not one file of a locked track was fetched all the while', await ev(`return ${FILES}.every((n) => /teasers\\/(gtparco|dhridge)\\.mp4$/.test(n))`), await ev(`return ${FILES}.join(' ')`));
   });
 }

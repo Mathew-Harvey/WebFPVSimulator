@@ -435,6 +435,10 @@ const WORLDS = [
   { id: 'gtparco', file: 'gtparco.jpg', name: 'Parco Veloce' },
   { id: 'gtardennes', file: 'gtardennes.jpg', name: 'Ardennes' },
   { id: 'gteifelgp', file: 'gteifelgp.jpg', name: 'Eifelwald Short' },
+  { id: 'gtreiho', file: 'gtreiho.jpg', name: 'Reiho Speedway' },
+  { id: 'gtmount', file: 'gtmount.jpg', name: 'Mount Banksia' },
+  { id: 'gtridge', file: 'gtridge.jpg', name: 'Golden Ridge' },
+  { id: 'gtnuit', file: 'gtnuit.jpg', name: 'Grande Nuit' },
   /* The drift places: each one's lens is in src/maps/gtring/venues.js. */
   { id: 'drhoshi', file: 'drhoshi.jpg', name: 'Hoshizaka Drift Park' },
   { id: 'drkiri', file: 'drkiri.jpg', name: 'Kirigaoka Circuit' },

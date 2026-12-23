@@ -41,12 +41,15 @@ const hue = (hex) => {
   const c = new THREE.Color(hex);
   return [c.r, c.g, c.b];
 };
-/* The far ones: rings of [height, reach] from the hem up, with a colour.
- * What stands on a bare trunk has two rings of that first. */
+/* The far ones: rings of [height, reach] from the hem up, with a colour. What
+ * stands on a bare trunk has two rings of that first. A kind of tree that has
+ * no line here stops the whole map, so scripts/venue-check.js reads them, a
+ * line each. */
 const PLAIN = {
   sugi: { n: 5, rings: [[0.1, 0.17, 0x1d4440], [0.42, 0.115, 0x38704a], [0.44, 0.145, 0x29594a], [0.98, 0.004, 0x7ea652]] },
   round: { n: 6, rings: [[0.26, 0.12, 0x2a5545], [0.46, 0.35, 0x4a8547], [0.72, 0.31, 0x82b24c], [0.98, 0.08, 0xc0d45c]] },
   matsu: { n: 6, rings: [[0.4, 0.1, 0x1d3c40], [0.62, 0.3, 0x2d6146], [0.84, 0.24, 0x568f47], [0.98, 0.05, 0x9fbb52]] },
+  sakura: { n: 7, rings: [[0.3, 0.14, 0xb0648f], [0.48, 0.4, 0xe487ad], [0.72, 0.36, 0xffbfd3], [0.97, 0.1, 0xffe9ee]] },
   straw: { n: 6, rings: [[0.26, 0.12, 0x50503f], [0.46, 0.35, 0x7d6a4c], [0.72, 0.31, 0xb0905a], [0.98, 0.08, 0xd9bd72]] },
   oak: { n: 6, rings: [[0.16, 0.2, 0x243f38], [0.4, 0.55, 0x3a5836], [0.66, 0.46, 0x65803c], [0.94, 0.12, 0xa3a850]] },
   /* a gum is not one crown but three or four heads at the ends of its arms,
@@ -162,7 +165,7 @@ function plainInto(q, t, low) {
  * one: a material on one drawn thing and on many at once is two programs, and
  * the renderer works out which from nothing twice a frame.
  */
-export function woodMeshes(list, material, plain, { low, tier, square = SQUARE }) {
+export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, close: closest = CLOSE[tier], near: nearer = NEAR[tier] }) {
   const group = new THREE.Group();
   group.name = 'woods';
   const shapes = {};
@@ -283,8 +286,8 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE }
     f.far = f.parts.length > 1 ? lie(0, f.b.idx.length, new THREE.Sphere(new THREE.Vector3((f.x0 + f.x1) / 2, (f.lo + f.hi) / 2, (f.z0 + f.z1) / 2), Math.hypot(f.x1 - f.x0 + 12, f.hi - f.lo, f.z1 - f.z0 + 12) / 2)) : null;
     f.b = null;
   }
-  const c2 = CLOSE[tier] * CLOSE[tier];
-  const n2 = NEAR[tier] * NEAR[tier];
+  const c2 = closest * closest;
+  const n2 = nearer * nearer;
   const f2 = FAR[tier] * FAR[tier];
   let lx = Infinity;
   let lz = Infinity;

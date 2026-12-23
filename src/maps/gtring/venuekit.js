@@ -30,6 +30,10 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { nearest } from './course.js';
+
+const near = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
+
 /* What stands in a paddock, and in what colours. */
 const BODY = ['coupe', 'coupe', 'sedan', 'sedan', 'hatch', 'hatch', 'kei', 'van', 'truck', 'coupe'];
 const PAINT = [0xf2f0ea, 0xf2f0ea, 0xf2f0ea, 0xc9ccd4, 0xc9ccd4, 0x34343e, 0x34343e, 0x2f4f8e, 0xb8322e, 0xe0a72c, 0x3f8f86, 0x7b858f, 0x5b3f78, 0xe7dcc4];
@@ -557,6 +561,212 @@ export class VenueKit {
         ends.forEach((e, q) => this.string(was[q], e, sag));
       }
       was = ends;
+    }
+  }
+
+  /* ------------ what stands round every track ------------ */
+
+  /* The line itself, for who needs its lengths. */
+  get ring() {
+    return this.C;
+  }
+
+  /* s round, `past` metres outside the tar on `side` (1 right, -1 left): a
+   * frame looking at the road, with the road's own way to its right. */
+  beside(s, side, past) {
+    const { C } = this;
+    const at = ((s % C.length) + C.length) % C.length;
+    const i = Math.min(C.n - 1, Math.floor(at / C.step));
+    const d = side * (C.half[i] + past);
+    const p = this.pointAt(at, d, {});
+    const q = this.pointAt(at, 0, {});
+    return this.at(p.x, p.z, q.x, q.z);
+  }
+
+  /* Whether a thing `r` round can stand at x, z: clear of what is there, and
+   * of every length of road by `past`. */
+  room(x, z, r, past = 3.5) {
+    const { C } = this;
+    return this.free(x, z, r) && (!nearest(x, z, -1, near) || (Math.abs(near.d) - C.half[near.i] > past));
+  }
+
+  /* A MARSHAL'S POST: a low deck, an orange hut open on the road's side, a
+   * rail before it, a flag, and whoever is on duty. False where it will not
+   * fit. */
+  marshal(s, side, past = 6) {
+    const F = this.beside(s, side, past);
+    if (!this.room(F.x, F.z, 1.9, 3.8)) {
+      return false;
+    }
+    F.box('dhConcrete', -1.5, -0.7, -1.5, 1.3, 0.28, 1.5, { name: 'marshal post' });
+    F.box('dhOrange', -1.4, 0.28, -1.15, -1.25, 2.3, 1.15, { name: 'marshal post' });
+    F.box('dhOrange', -1.4, 0.28, -1.15, 0.1, 2.3, -1.02, { name: 'marshal post' });
+    F.box('dhOrange', -1.4, 0.28, 1.02, 0.1, 2.3, 1.15, { name: 'marshal post' });
+    F.box('dhWhite', -1.6, 2.3, -1.35, 0.5, 2.46, 1.35, { name: 'marshal post', foot: true });
+    for (const h of [0.72, 1.15]) {
+      F.bar('dhWhite', [1.2, h, -1.4], [1.2, h, 1.4], 0.035);
+    }
+    for (const v of [-1.4, 0, 1.4]) {
+      F.bar('dhWhite', [1.2, 0.2, v], [1.2, 1.18, v], 0.035, { solid: true, name: 'rail' });
+    }
+    const [fx, , fz] = F.p(-1.3, 0, 1.5);
+    this.flag(fx, fz, 4.3, this.R.chance(0.7) ? 'dhBannerYellow' : 'dhTeal');
+    this.person(...F.p(0.4, 0.28, this.R.range(-0.4, 0.4)), false);
+    this.take(F.x - 2, F.z - 2, F.x + 2, F.z + 2);
+    return true;
+  }
+
+  /* a flag that flies, on a pole */
+  flag(x, z, high = 5, m = 'dhRed') {
+    const y = this.G.floor(x, z);
+    this.B.post('dhMetal', x, z, y - 0.5, y + high, 0.045, { name: 'flag pole' });
+    this.B.pennants.push({ x, y: y + high, z, m });
+  }
+
+  /* A board that counts down to a corner: 100, 50. */
+  count(s, side, m) {
+    const F = this.beside(s, side, 2.2);
+    if (!this.room(F.x, F.z, 0.6, 1.6)) {
+      return;
+    }
+    const p = this.pointAt(((s % this.C.length) + this.C.length) % this.C.length, 0, {});
+    this.B.prints.push({ x: F.x, y: F.y + 1.55, z: F.z, w: 0.9, h: 1.3, print: `b${m}`, hx: -p.hx, hz: -p.hz, post: true });
+    this.B.post('dhMetal', F.x + p.hx * 0.07, F.z + p.hz * 0.07, F.y - 0.4, F.y + 2.1, 0.05, { name: 'brake board' });
+  }
+
+  /* Cones at [s, past the tar, minus for the left], or [x, z] when `flat`.
+   * A car sends one flying: nothing is solid about them. */
+  cones(list, flat = false) {
+    for (const [a, b] of list) {
+      const F = flat ? this.at(a, b, a + 1, b) : this.beside(a, b < 0 ? -1 : 1, Math.abs(b));
+      if (!flat && !this.free(F.x, F.z, 0.2)) {
+        continue;
+      }
+      F.box('dhOrange', -0.19, 0, -0.19, 0.19, 0.05, 0.19, { solid: false });
+      const ring = (r, y) => [[r, y, r], [r, y, -r], [-r, y, -r], [-r, y, r]];
+      const at = [[0.14, 0.05], [0.095, 0.27], [0.06, 0.43], [0.025, 0.6]];
+      for (let k = 0; k < 3; k += 1) {
+        const P = ring(...at[k]);
+        const Q = ring(...at[k + 1]);
+        for (let q = 0; q < 4; q += 1) {
+          const n = (q + 1) % 4;
+          F.face(k === 1 ? 'dhWhite' : 'dhOrange', [P[q], P[n], Q[n], Q[q]].reverse());
+        }
+      }
+    }
+  }
+
+  /*
+   * A LOW STAND: `rows` steps up and back from its front, which runs from
+   * x, z to tx, tz with the road on its LEFT hand, a rail before it, and people
+   * on it, `full` of its places taken. `m` is what its steps are of.
+   */
+  stand(x, z, tx, tz, { rows = 4, full = 0.62, m = 'dhConcrete', back = 'dhNavy', roof = false, deep = 0.82, rise = 0.42, cheer = 0.35, y = null } = {}) {
+    const F = this.at(x, z, tx, tz, y);
+    const L = Math.sqrt((tx - x) * (tx - x) + (tz - z) * (tz - z));
+    const lift = 0.35;
+    for (let r = 0; r < rows; r += 1) {
+      const h = lift + r * rise;
+      F.box(m, 0, r ? h - rise : -0.8, r * deep, L, h, (r + 1) * deep, { name: 'stand' });
+      F.box(r % 2 ? 'dhWhite' : 'dhYellow', 0, h - 0.07, r * deep - 0.02, L, h, r * deep, { solid: false, fine: true });
+      /* the front row are people; behind it they are drawn on strips
+       * (./fans.js), a few seats long with gaps between, or only the nearest
+       * two hundred seats of a full stand would have anybody in them */
+      if (r === 0) {
+        for (let u = 0.45; u < L - 0.3; u += 0.62) {
+          if (this.R.chance(full)) {
+            this.person(...F.p(u + this.R.range(-0.12, 0.12), h, 0.55 * deep), this.R.chance(cheer));
+          }
+        }
+        continue;
+      }
+      for (let u = this.R.range(0.1, 0.9); u < L - 0.8;) {
+        const seats = Math.min(Math.floor((L - 0.1 - u) / 0.66), 2 + Math.floor(this.R.range(0, 7)));
+        const [x0, , z0] = F.p(u, 0, (r + 0.5) * deep);
+        const [x1, , z1] = F.p(u + seats * 0.66, 0, (r + 0.5) * deep);
+        this.B.fans.push({ x0, z: z0, x1, z1, y: F.y + h + 0.02 });
+        u += seats * 0.66 + this.R.range(0, 5) * (1 - full);
+      }
+    }
+    const D = rows * deep;
+    const top = lift + (rows - 1) * rise;
+    F.box(back, 0, -0.8, D, L, top + 1.05, D + 0.12, { name: 'stand' });
+    for (const u of [0, L - 0.1]) {
+      F.box(back, u, -0.8, 0.02, u + 0.1, lift + 0.55, D, { name: 'stand' });
+    }
+    for (const h of [0.55, 1.0]) {
+      F.bar('dhWhite', [0, h + lift, -0.35], [L, h + lift, -0.35], 0.03);
+    }
+    for (let u = 0; u <= L + 0.01; u += L / Math.max(1, Math.round(L / 2.4))) {
+      F.bar('dhWhite', [u, -0.3, -0.35], [u, 1.03 + lift, -0.35], 0.03, { solid: true, name: 'rail' });
+      if (roof) {
+        F.bar('dhWhite', [u, top, D - 0.2], [u, top + 2.9, D - 0.2], 0.06, { solid: true, name: 'stand post' });
+      }
+    }
+    if (roof) {
+      F.roof('shed', 'dhMetal', 0, -0.2, L, D, top + 2.5, 0.4, { side: back, over: 0.35 });
+    }
+    const [ax, , az] = F.p(L / 2, 0, D / 2);
+    const w = Math.max(L, D) / 2 + 1;
+    this.take(ax - w * Math.abs(F.hx) - D * Math.abs(F.hz) / 2 - 1, az - w * Math.abs(F.hz) - D * Math.abs(F.hx) / 2 - 1, ax + w * Math.abs(F.hx) + D * Math.abs(F.hz) / 2 + 1, az + w * Math.abs(F.hz) + D * Math.abs(F.hx) / 2 + 1);
+    return F;
+  }
+
+  /* A tent on four legs, three metres to a side or what is asked, its eaves
+   * hung with a flap. Rows of them are a paddock. */
+  tent(x, z, tx, tz, { l = 3, w = 3, m = 'dhTent', trim = 'dhRed', high = 2.25 } = {}) {
+    const F = this.at(x, z, tx, tz);
+    for (const [a, b] of [[0, 0], [l, 0], [0, w], [l, w]]) {
+      F.bar('dhMetal', [a, -0.2, b], [a, high, b], 0.035, { solid: true, name: 'tent pole' });
+    }
+    const T = [l / 2, high + 0.95, w / 2];
+    const P = [[0, high, 0], [l, high, 0], [l, high, w], [0, high, w]];
+    P.forEach((p, k) => {
+      const q = P[(k + 1) % 4];
+      F.sheet(m, [p, q, T]);
+      F.sheet(trim, [[p[0], high - 0.28, p[2]], [q[0], high - 0.28, q[2]], q, p]);
+    });
+    F.solid(0, high, 0, l, high + 0.3, w, 'tent');
+    this.take(...[F.p(-0.3, 0, -0.3), F.p(l + 0.3, 0, w + 0.3)].flatMap((p) => [p[0], p[2]]));
+    return F;
+  }
+
+  /* A box lorry that brought a team, its name on its sides: x, z its tail,
+   * nose toward tx, tz. */
+  lorry(x, z, tx, tz, { m = 'dhWhite', cab = 'dhRed', print = 'tengu', l = 7.6 } = {}) {
+    const F = this.at(x, z, tx, tz);
+    const W = 1.2;
+    F.box(m, 0, 0.95, -W, l - 2.2, 3.45, W, { name: 'lorry', foot: true });
+    F.box(cab, l - 2.05, 0.55, -W * 0.94, l, 2.0, W * 0.94, { name: 'lorry', foot: true });
+    F.box(cab, l - 2.05, 2.0, -W * 0.9, l - 0.35, 2.85, W * 0.9, { name: 'lorry' });
+    F.face('dhWindow', [[l - 0.33, 2.02, W * 0.8], [l - 0.33, 2.02, -W * 0.8], [l - 0.33, 2.7, -W * 0.8], [l - 0.33, 2.7, W * 0.8]].reverse());
+    F.inset('v+', W * 0.9, l - 1.15, 2.05, 1.1, 0.62, 'dhWindow', { sill: false, deep: 0.02 });
+    F.inset('v-', -W * 0.9, l - 1.15, 2.05, 1.1, 0.62, 'dhWindow', { sill: false, deep: 0.02 });
+    F.box('dhIron', 0.1, 0.55, -W * 0.8, l - 0.2, 0.95, W * 0.8, { solid: false });
+    F.box('dhFrame', l - 0.02, 0.6, -W * 0.8, l + 0.05, 0.85, W * 0.8, { solid: false });
+    for (const u of [1.1, 2.0, l - 1.1]) {
+      for (const g of [1, -1]) {
+        this.wheel(F, u, 0.46, g * (W - 0.12), 0.46, g);
+      }
+    }
+    F.print('v+', W, (l - 2.2) / 2, 1.5, l - 3, (l - 3) / 4, print);
+    F.print('v-', -W, (l - 2.2) / 2, 1.5, l - 3, (l - 3) / 4, print);
+    this.take(...[F.p(-0.4, 0, -W - 0.4), F.p(l + 0.4, 0, W + 0.4)].flatMap((p) => [p[0], p[2]]));
+    return F;
+  }
+
+  /* a wheel: eight flats and a pale hub, its outside on the side g is of */
+  wheel(F, u, y, v, r, g) {
+    const P = [];
+    for (const [a, b] of [[1, 0.41], [0.41, 1], [-0.41, 1], [-1, 0.41], [-1, -0.41], [-0.41, -1], [0.41, -1], [1, -0.41]]) {
+      P.push([u + a * r * 0.92, y + b * r * 0.92]);
+    }
+    const disc = (k, o, m) => F.face(m, (g > 0 ? P : [...P].reverse()).map(([a, b]) => [u + (a - u) * k, y + (b - y) * k, v + g * o]).reverse());
+    disc(1, 0.14, 'dhIron');
+    disc(0.55, 0.15, 'dhMetal');
+    for (let k = 0; k < 8; k += 1) {
+      const [a, b] = [P[k], P[(k + 1) % 8]];
+      F.sheet('dhIron', [[a[0], a[1], v - g * 0.12], [b[0], b[1], v - g * 0.12], [b[0], b[1], v + g * 0.14], [a[0], a[1], v + g * 0.14]]);
     }
   }
 

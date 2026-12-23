@@ -96,6 +96,26 @@ const MADE = {
     night: 0.8,
     beam: 0.9,
   },
+  /* A stadium at dusk with its own lights on, which no circuit is picked in
+   * and one drift place always is (./venues.js). The key is the light poles',
+   * so it stands high and is nearly white: a sun at thirteen degrees skims a
+   * flat acre of tar, and leaves it dark in patches. */
+  floodlit: {
+    rise: 40,
+    sun: { color: 0xffe0bc, intensity: 2.7 },
+    fill: { color: 0x8f9ce0, intensity: 0.8 },
+    bounce: { color: 0xa88aa8, intensity: 0.25 },
+    hemi: { sky: 0x98a2dc, ground: 0x6c6488, intensity: 1.25 },
+    fog: 0xb596b4,
+    sky: {
+      top: 0x233a86, mid: 0x7d78c0, haze: 0xffb176, bands: 52, cloud: 0xffb494, cloudOpacity: 0.85, cloudShade: 0x7d6cac, cloudShadeOpacity: 0.7,
+    },
+    hills: { far: 0x8a7cb0, near: 0x5f5790 },
+    grade: { shadowTint: 0xb0aedc, lightTint: 0xfff2e2, saturation: 1.1, vignette: 0.2, warmth: 0.02 },
+    air: 0xffa878,
+    night: 0.55,
+    beam: 0.7,
+  },
   night: {
     rise: 34,
     sun: { color: 0x9db4ff, intensity: 1.25 },
@@ -183,7 +203,7 @@ const lines = (n) => `
  * { map, light: ../downhill/light.js's, cars: ./cars.js's, tier, base: the
  * circuit's own sky, roots: what stands still and casts, windows:
  * the mesh ../downhill/windows.js made }. Returns
- *   set(hour)       one of HOURS, now; whether it was another
+ *   set(hour)       one of HOURS, or a place's own, now; whether it was another
  *   hour, sky       which it is, and what that is
  *   stand(...)      a lamp on the car in the garage
  *   frame(camera)   where the lamps are this frame
@@ -281,7 +301,7 @@ export function hoursOf({
       return T;
     },
     set(hour) {
-      const to = HOURS.includes(hour) ? hour : 'own';
+      const to = MADE[hour] ? hour : 'own';
       if (to === now) {
         return false;
       }

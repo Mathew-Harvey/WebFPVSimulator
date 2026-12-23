@@ -38,7 +38,7 @@
  */
 
 export const FREE = Object.freeze({
-  car: 'gtring', drift: 'drift', bike: 'dhsteps', surf: 'surf',
+  car: 'gtring', drift: 'drhoshi', bike: 'dhsteps', surf: 'surf',
 });
 
 export const TRACKS = Object.freeze({
@@ -73,7 +73,19 @@ export const TRACKS = Object.freeze({
   ],
   drift: [
     {
-      id: 'drift', map: 'drift', name: 'Drift Matsuri', level: 'Easy', facts: [], art: 'assets/gate/road-drift.jpg', line: 'Wide and fast, under the cherry trees. Start here.',
+      id: 'drhoshi', map: 'drhoshi', name: 'Hoshizaka Drift Park', level: 'Easy', facts: ['540 m', '6 corners'], line: 'Drop off the hill, throw it in past the wall and climb back up for another go. Start here.',
+    },
+    {
+      id: 'drkiri', map: 'drkiri', name: 'Kirigaoka Circuit', level: 'Medium', facts: ['1.0 km', '9 corners'], line: 'One long left at the end of the straight, then throw it the other way. The place to learn to link bends.',
+    },
+    {
+      id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',
+    },
+    {
+      id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
+    },
+    {
+      id: 'drift', map: 'drift', name: 'Drift Matsuri', level: 'Easy', facts: [], art: 'assets/gate/road-drift.jpg', line: 'Wide and fast, under the cherry trees.',
     },
     {
       id: 'dock', map: 'dock', name: 'Kamome Wharf', level: 'Medium', facts: [], art: 'assets/gate/road-dock.jpg', line: 'Long slides between the containers, right by the water.',

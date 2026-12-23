@@ -1298,7 +1298,7 @@ function bow(Y, t) {
  * about; over it two decks of rooms with glass fronts and people out on the
  * rail; a white roof far out over all of it with its name along the edge.
  */
-function pavilion(Y, t, o = {}) {
+function hospitality(Y, t, o = {}) {
   const cut = cutBack(Y.C, t);
   if (!cut) {
     return false;
@@ -1452,7 +1452,7 @@ function parco(Y) {
         return true;
       }
       if (has(t, /big hospitality hall/)) {
-        return pavilion(Y, t, { hues: [0x2f7f68, 0xf2eee6, 0xd9372f] });
+        return hospitality(Y, t, { hues: [0x2f7f68, 0xf2eee6, 0xd9372f] });
       }
       return false;
     },

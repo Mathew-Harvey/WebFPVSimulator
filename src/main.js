@@ -143,7 +143,7 @@ import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import { MAPS, mapById, onRing, onVenue } from './maps/registry.js';
-import { lockedPlace, offer } from './share/steamlock.js';
+import { lockedPlace, offer, offerOpen } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
 import { airframeById, simIdFor, worldScaleFor } from '../configs/airframes.js';
@@ -156,7 +156,7 @@ import { YardRace, inAskZone } from './game/yardrace.js';
 import { setLifeScale } from './ui/scorehud.js';
 import { drawn } from './render/whendrawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
-import { pollPadRow, setPadSource } from './ui/padkeys.js';
+import { padArrows, pollPadRow, setPadSource } from './ui/padkeys.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
 
 /*
@@ -551,7 +551,7 @@ MAP_MODULE_COUNT.dhridge = 23;
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
 MAP_MODULE_COUNT.gtring = 16;
-for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri']) {
+for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl']) {
   MAP_MODULE_COUNT[id] = 18;
 }
 /* Where a map's modules live, so the loading bar can count them. Data, not a
@@ -608,6 +608,9 @@ const MAP_MODULE_PREFIX = {
   gtridge: '/src/maps/gtring/',
   gtnuit: '/src/maps/gtring/',
   drkiri: '/src/maps/gtring/',
+  drhoshi: '/src/maps/gtring/',
+  drtoge: '/src/maps/gtring/',
+  drbowl: '/src/maps/gtring/',
   school: '/src/maps/school/',
 };
 
@@ -656,7 +659,7 @@ function raceTimeOf(settings) {
 
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
-const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'surf', 'drift', 'dock', 'ekimae']);
+const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'surf', 'drift', 'dock', 'ekimae']);
 async function coverFor(loading, id) {
   if (COVERED.has(id) && !loading.undress) {
     try {
@@ -12036,13 +12039,17 @@ export async function boot({ loading, bootStart, mapId }) {
      * main c714b14 the cursor went down from 3D mode on a push up, and in
      * the question a push up and A turned 3D on.
      */
+    /* A game pad's own four arrows are arrows on every page, as they are on
+     * the pages over a game (src/ui/padkeys.js): nothing here read them, so
+     * a player who came to drive pressed them and nothing moved. */
+    const four = padArrows();
     if (input.mapUsable()) {
       const c = input.channels;
       return {
-        up: c.pitch < -NAV_DEFLECT,
-        down: c.pitch > NAV_DEFLECT,
-        right: c.roll > NAV_DEFLECT,
-        left: c.roll < -NAV_DEFLECT,
+        up: c.pitch < -NAV_DEFLECT || four.up,
+        down: c.pitch > NAV_DEFLECT || four.down,
+        right: c.roll > NAV_DEFLECT || four.right,
+        left: c.roll < -NAV_DEFLECT || four.left,
         select: btn.select,
         back: btn.back,
         calm: Math.abs(c.roll) < PAD_CALM && Math.abs(c.pitch) < PAD_CALM,
@@ -12050,7 +12057,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     const raw = input.navRaw();
     return {
-      up: raw.up, down: raw.down, right: false, left: false, select: btn.select, back: btn.back, calm: raw.dev < PAD_CALM,
+      up: raw.up || four.up, down: raw.down || four.down, right: four.right, left: four.left, select: btn.select, back: btn.back, calm: raw.dev < PAD_CALM,
     };
   }
 
@@ -12701,6 +12708,12 @@ export async function boot({ loading, bootStart, mapId }) {
             ui.show('paused');
           }
         },
+        /* a rim's or a joystick's own buttons on the pause */
+        menu: (code) => {
+          if (ui.screen !== 'flight' && !ui.overPage) {
+            ui.handleKey(code, false);
+          }
+        },
         onFilm: () => rideStop(),
         /* another kind of car on the same road: this one is got out of and
          * the other is there to be set up */
@@ -12709,6 +12722,7 @@ export async function boot({ loading, bootStart, mapId }) {
           rideStart(rideGame);
         },
         toTrack,
+        pickTrack: (game, ask) => ui.trackOver(game, ask),
         room: () => Boolean(together && together.room && together.room()),
         /* who this page is in it, which are bots, and the host's Start */
         seat: () => {
@@ -13607,6 +13621,12 @@ export async function boot({ loading, bootStart, mapId }) {
        * the first poll after it learns where the pad is, acting on nothing,
        * so a button held through the load is not a press when it ends. */
       ui.padRearm = true;
+    } else if (offerOpen()) {
+      /* The Steam edition's page is over whatever is up, and its row is its
+       * own (src/share/steamlock.js). The press that shuts it is not one on
+       * the page under it. */
+      ui.padRearm = true;
+      pollPadRow(nowWall);
     } else if (ui.isModal()) {
       ui.pollPad(padNav());
     } else {
@@ -15888,7 +15908,14 @@ export async function boot({ loading, bootStart, mapId }) {
         ? { text: `Auto reset switch: ${padSum.autoReset}.\nA switch sets it on or off; a button toggles it.`, untilMs: nowWall + 3600 }
         : { text: `Auto reset switch: ${padSum.autoReset}, until you reload.\nThis browser would not keep it.`, untilMs: nowWall + 4800 };
     }
-    const queuedPick = input.takePadPickQueue();
+    /* Not over a car: which of the things plugged in is the quad's is nothing
+     * to a driver, whose own Controls page has them all. It is asked once they
+     * are out of it. Nor on the way into one, which waits for the flight
+     * screen and would have waited behind the question. Only the question the
+     * page asks by itself waits: one asked for by hand always opens. */
+    const pickWaits = /^(boot|hotplug|missing)$/.test(input.padPickQueued || '')
+      && (rideGame ? rideGame.rig : ui.rideAsk || rideLoading);
+    const queuedPick = pickWaits ? null : input.takePadPickQueue();
     if (queuedPick) {
       openPadPick(queuedPick);
     }

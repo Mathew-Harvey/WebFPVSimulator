@@ -11,10 +11,16 @@
  * same way.
  *
  * THE SMOKE IS DRAWN, as a comic draws it: a cauliflower of a cloud with a
- * lit side, a shaded side and an ink edge, that opens, lifts, and is eaten
- * from its edge inward. The light side takes the colour of the map's sun and
- * the shaded one of its sky. A puff the lens is about to go through is gone
- * before it gets there: driving the chase car is hard enough.
+ * lit side, a shaded side and an ink edge, that opens, lifts and shrinks away.
+ * It is solid from its first moment to its last: smoke that was seen through
+ * was the car with its bones showing. The light side takes the colour of the
+ * map's sun and the shaded one of its sky. A puff the lens is about to go
+ * through is gone before it gets there: driving the chase car is hard enough.
+ *
+ * IT IS NEVER DRAWN OVER THE CAR THAT IS DRIVEN. A chase lens is in the car's
+ * own smoke, so whatever is between the two is put aside of the car, to the
+ * side it was on: a slide has its cloud behind it and beside it, and the car
+ * and the bend ahead of it are clear.
  *
  *   new CarFx({ light, shade, ink, most })
  *     group               add to the scene
@@ -25,8 +31,9 @@
  *     lift(key)                               and stops
  *     from(slot, pose, body, dt, base)        all of the above, from a pose; slot 0 is
  *                                             the driver's own car
- *     see = m                                 set before each frame by a lens behind a car
- *                                             somebody drives: how far off that car is
+ *     clearOf(x, y, z, hx, hz, eye)           said before each frame by a lens behind a car
+ *                                             somebody drives: where that car is, which way
+ *                                             it points, and the lens, [x, y, z]
  *     frame(now)                              ms, the clock it is drawn at
  *     clear()
  *
@@ -56,6 +63,8 @@ const VERT = /* glsl */ `
   attribute vec3 aTint;
   uniform float uNow;
   uniform float uSee;     /* how far the driver's own car is from their lens, m, or 0 */
+  uniform vec3 uCar;      /* and where its middle is, and the way it points */
+  uniform vec2 uWay;
   uniform vec3 uFill;
   uniform vec3 uShade;
   varying vec2 vUv;
@@ -63,7 +72,6 @@ const VERT = /* glsl */ `
   varying float vInk;
   varying float vAlpha;
   varying float vKind;
-  varying float vLow;
   varying float vPen;
   varying vec3 vFill;
   varying vec3 vDark;
@@ -73,7 +81,6 @@ const VERT = /* glsl */ `
     float u = age / aGo.w;
     vec2 corner = position.xy;
     vKind = aLook.w;
-    vLow = 1.0;
     vPen = 1.0;
     if ( u < 0.0 || u >= 1.0 ) {
       gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
@@ -97,37 +104,49 @@ const VERT = /* glsl */ `
     } else {
       /* it leaves with its share of the car's speed and slows to a stop */
       float carried = aGo.w * ( u - 0.5 * u * u );
-      float r = aLook.x * ( 1.0 + aLook.y * open );
+      /* it opens, and goes by getting small */
+      float r = aLook.x * ( 1.0 + aLook.y * open ) * ( 1.0 - smoothstep( 0.5, 1.0, u ) );
       at += vec3( aGo.x, 0.0, aGo.z ) * carried;
-      at.y += aGo.y * open + r * 0.62;
+      at.y += aGo.y * open + r * ( aLook.w > 1.5 ? 0.62 : 0.84 );
+      mvPosition = modelViewMatrix * vec4( at, 1.0 );
+      if ( uSee > 0.0 && aLook.w < 0.5 ) {
+        vec3 own = ( modelViewMatrix * vec4( uCar, 1.0 ) ).xyz;
+        vec3 nose = ( modelViewMatrix * vec4( uWay.x, 0.0, uWay.y, 0.0 ) ).xyz * 2.3;
+        vec3 door = ( modelViewMatrix * vec4( -uWay.y, 0.0, uWay.x, 0.0 ) ).xyz * 1.0;
+        float far = -mvPosition.z;
+        float see = max( 1.0, -own.z );
+        /* another car's smoke comes back over the bend and the car that is being
+         * chased: small there, and out of the middle for longer */
+        float reach = aLook.w < -0.5 ? 9.0 : 2.2;
+        r *= aLook.w < -0.5 ? 0.62 : 1.0;
+        /* out of the way of the car: the wedge from the lens that its four
+         * corners fill */
+        vec2 A = own.xz + nose.xz + door.xz;
+        vec2 B = own.xz + nose.xz - door.xz;
+        vec2 C = own.xz - nose.xz + door.xz;
+        vec2 D = own.xz - nose.xz - door.xz;
+        vec4 k = vec4( A.x, B.x, C.x, D.x ) / max( vec4( 0.6 ), -vec4( A.y, B.y, C.y, D.y ) );
+        float lo = min( min( k.x, k.y ), min( k.z, k.w ) ) * far - r * 0.94;
+        float hi = max( max( k.x, k.y ), max( k.z, k.w ) ) * far + r * 0.94;
+        /* to the side it is on, and to the tail's the further round the tail is:
+         * that is where the smoke of a slide comes from */
+        float tail = clamp( nose.x * 1.4, -1.0, 1.0 );
+        float mid = mix( 0.5 * ( lo + hi ), tail > 0.0 ? hi : lo, abs( tail ) );
+        float clear = mvPosition.x < mid ? min( mvPosition.x, lo ) : max( mvPosition.x, hi );
+        mvPosition.x = mix( mvPosition.x, clear, 1.0 - smoothstep( see + reach * 0.5, see + reach, far ) );
+      }
+      /* and small on its way to the lens, or the driver's camera is in it */
+      r *= smoothstep( 0.4, 2.6, -mvPosition.z - r );
       float a = aLook.z * ( 0.6 + 0.6 * u );
       float c = cos( a );
       float s = sin( a );
-      mvPosition = modelViewMatrix * vec4( at, 1.0 );
-      /* it thins on its way to the lens, or the driver's camera is in it */
-      float near = 1.0 - smoothstep( 1.0, 4.0, -mvPosition.z - r );
-      /* and what is between them and their own car is seen through, thick as
-       * it may be: it hides the bend, and the car they are chasing */
-      if ( uSee > 0.0 ) {
-        near = max( near, aLook.w < -0.5
-          ? 0.9 * ( 1.0 - smoothstep( uSee + 0.6, uSee + 3.4, -mvPosition.z ) )
-          : 0.76 * ( 1.0 - smoothstep( uSee - 2.6, uSee - 0.6, -mvPosition.z ) ) );
-      }
-      vec2 q = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * r;
-      mvPosition.xy += q;
-      /* thin where it meets the road, or the road cuts it with a ruler */
-      vLow = ( at.y + q.y - aBorn.y + 0.05 ) / ( 0.15 + 0.35 * r );
-      /* it thins as one thing: eaten to pieces, a cloud is a handful of worms */
-      vCut = 0.07 + 0.16 * u;
-      vInk = 0.055 * ( 1.0 - u );
-      /* the pen goes first: a thin cloud with its lines on is soap */
-      vPen = 1.0 - smoothstep( 0.1, 0.5, u );
-      /* and most are never gone round with it: every one drawn, a thick
-       * cloud is the scales of a fish and not smoke */
-      vPen *= mix( 0.16, 1.0, step( 0.68, fract( aLook.z * 3.17 ) ) );
-      /* thin with its lines on is a soap bubble */
-      vPen *= ( 1.0 - near ) * ( 1.0 - near );
-      vAlpha = ( aLook.w > 1.5 ? 1.0 : 0.88 * ( 1.0 - smoothstep( 0.35, 1.0, u ) ) ) * ( 1.0 - near );
+      mvPosition.xy += vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * r;
+      vCut = 0.1;
+      vInk = 0.075;
+      /* most are gone round lightly: every one drawn heavy, a thick cloud is the
+       * scales of a fish and not smoke */
+      vPen = mix( 0.4, 1.0, step( 0.6, fract( aLook.z * 3.17 ) ) );
+      vAlpha = r > 0.03 ? 1.0 : 0.0;
       /* one of the four clouds, by its turn */
       float pick = floor( fract( aLook.z * 7.31 ) * 4.0 );
       vUv = ( vUv * 0.94 + 0.03 + vec2( mod( pick, 2.0 ), floor( pick * 0.5 ) ) ) * 0.5;
@@ -147,7 +166,6 @@ const FRAG = /* glsl */ `
   varying float vInk;
   varying float vAlpha;
   varying float vKind;
-  varying float vLow;
   varying float vPen;
   varying vec3 vFill;
   varying vec3 vDark;
@@ -161,14 +179,14 @@ const FRAG = /* glsl */ `
     } else {
       /* how deep in the cloud, how lit, and the pen */
       vec3 m = texture2D( uMap, vUv ).rgb;
-      if ( m.r < vCut || a < 0.004 ) discard;
+      if ( m.r < vCut || a < 0.5 ) discard;
       col = mix( vDark, vFill, smoothstep( 0.42, 0.5, m.g ) );
       if ( vKind < 0.5 ) {
-        float pen = max( 1.0 - smoothstep( vCut + vInk * 0.6, vCut + vInk, m.r ), m.b * vInk * 6.0 );
-        col = mix( col, uInk, pen * 0.7 * vPen );
+        float pen = max( 1.0 - smoothstep( vCut + vInk * 0.6, vCut + vInk, m.r ), m.b * 0.07 );
+        col = mix( col, uInk, pen * 0.85 * vPen );
       }
     }
-    gl_FragColor = vec4( col, a * clamp( vLow, 0.0, 1.0 ) );
+    gl_FragColor = vec4( col, a );
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -241,22 +259,6 @@ function cloud() {
   return t;
 }
 
-/* The same clouds once more, for their depth alone and only where they are
- * thick enough to hide a line: the pen reads depth (the map's ink), and
- * without this it draws the fence behind straight over the smoke. */
-const VEIL = /* glsl */ `
-  uniform sampler2D uMap;
-  varying vec2 vUv;
-  varying float vCut;
-  varying float vAlpha;
-  varying float vKind;
-  void main() {
-    if ( vKind > 0.5 ) discard;
-    if ( texture2D( uMap, vUv ).r < vCut || vAlpha < 0.3 ) discard;
-    gl_FragColor = vec4( 1.0 );
-  }
-`;
-
 const SKID_VERT = /* glsl */ `
   attribute float dark;
   varying float vDark;
@@ -290,6 +292,16 @@ const rand = (() => {
   };
 })();
 
+/* What tyre smoke is coloured, by day and by how much of the night it is in:
+ * white in the sun, and after dark no brighter than what is round it. */
+export function smokeIn(night = 0) {
+  if (night > 0.4 && night <= 0.6) {
+    /* under a stadium's lights at dusk: pale still, and mauve in its shade */
+    return { light: 0xdccfe0, shade: 0x8a7eb2, ink: 0x2a2438 };
+  }
+  return night > 0.6 ? { light: 0x565d86, shade: 0x2f3560, ink: 0x10132a } : { light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438 };
+}
+
 export class CarFx {
   constructor({
     light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true,
@@ -322,6 +334,8 @@ export class CarFx {
         uMap: { value: this.map },
         uNow: { value: 0 },
         uSee: { value: 0 },
+        uCar: { value: new THREE.Vector3() },
+        uWay: { value: new THREE.Vector2(1, 0) },
         uFill: { value: new THREE.Color(light) },
         uShade: { value: new THREE.Color(shade) },
         uInk: { value: new THREE.Color(ink) },
@@ -330,7 +344,10 @@ export class CarFx {
       fragmentShader: FRAG,
       fog: true,
       transparent: true,
-      depthWrite: false,
+      /* solid, so it stands in front of what it stands in front of, its own
+       * puffs among them, and the ink that is drawn from depth goes round it
+       * and not through it */
+      depthWrite: true,
     });
     this.material.name = 'carFx';
     this.mesh = new THREE.Mesh(g, this.material);
@@ -598,30 +615,18 @@ export class CarFx {
     }
   }
 
-  /* Hide the lines behind the smoke: one more draw while there is any, so
-   * it is asked for by the drive and not by every map with a car on it. */
-  veil() {
-    if (this.vMesh) {
-      return;
-    }
-    this.vMat = new THREE.ShaderMaterial({
-      uniforms: this.material.uniforms,
-      vertexShader: VERT.replace(/#include <fog[a-z_]*>/g, ''),
-      fragmentShader: VEIL,
-      transparent: true,
-      colorWrite: false,
-    });
-    this.vMesh = new THREE.Mesh(this.mesh.geometry, this.vMat);
-    this.vMesh.name = 'carFxVeil';
-    this.vMesh.frustumCulled = false;
-    this.vMesh.renderOrder = 7;
-    this.mesh.add(this.vMesh);
+  /* The car that is driven, seen from `eye`: nothing is drawn over it. */
+  clearOf(x, y, z, hx, hz, eye) {
+    const dx = x - eye[0];
+    const dy = y + 0.6 - eye[1];
+    const dz = z - eye[2];
+    this.see = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const U = this.material.uniforms;
+    U.uCar.value.set(x, y + 0.6, z);
+    U.uWay.value.set(hx, hz);
   }
 
   dispose() {
-    if (this.vMat) {
-      this.vMat.dispose();
-    }
     this.group.removeFromParent();
     this.mesh.geometry.dispose();
     this.material.dispose();

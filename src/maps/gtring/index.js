@@ -62,7 +62,7 @@ import {
 } from './fabric.js';
 import { wheelParts } from './sights.js';
 import { sightOf } from '../downhill/sight.js';
-import { hoursOf } from './hours.js';
+import { hourOf, hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
 import { pick, pointAt } from './course.js';
 import { CIRCUITS } from './circuits.js';
@@ -77,6 +77,7 @@ import { woodMeshes } from './woods.js';
 import { moversOf } from './movers.js';
 import { drivenOf } from './driven.js';
 import { venueWorks } from './venue.js';
+import { litCars } from './venuenight.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
 import { LapWire } from '../../net/lapwire.js';
 import { GUESTS, buildCars } from './cars.js';
@@ -195,7 +196,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const L = buildLayout();
   const { B, parts, G, C } = L;
   /* and what a small drift place has that a circuit has not */
-  const V = set.venue ? venueWorks(set, L, { low, tier, sky }) : null;
+  const dark = set.venue && set.hour ? hourOf(sky, set.hour) : null;
+  const V = set.venue ? venueWorks(set, L, {
+    low, tier, sky, dark,
+  }) : null;
   const file = V ? V.file : fileUnder;
   await step(0.08, 'Raising the grandstands');
   const extra = {
@@ -218,6 +222,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   });
   houseInk(map.post);
   gradeOf(map.post, sky);
+  if (V) {
+    V.pen(map.post);
+  }
   map.id = ID;
   map.source = ID;
   for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads']) {
@@ -295,7 +302,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   });
   const leaves = leafy();
   const leavesFar = leafy();
-  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, square: V ? V.square : undefined }) : null;
+  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, ...(V ? { square: V.square, ...set.woods.reach?.[tier] } : {}) }) : null;
   const woods = wood ? wood.group : new THREE.Group();
   woods.name = 'woods';
   if (!wood) {
@@ -528,7 +535,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     ride: cars.rideOf,
   };
   /* what the drift cars need of the map */
-  const road = { name: set.name, sky: sky.sky, scene: map.scene, colliders: map.colliders };
+  const road = {
+    name: set.name, sky: sky.sky, scene: map.scene, colliders: map.colliders, light: V && dark ? V.light : null,
+  };
   let asked = false;
   let gone = false;
   map.downhill = {
@@ -622,6 +631,13 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       map, light, cars, tier, base: sky, roots: still, windows: glass.mesh,
     });
     map.downhill.hours = hours;
+  } else if (dark) {
+    /* a drift place that is only ever driven after dark: turned to it once,
+     * under the loading screen */
+    hours = hoursOf({
+      map, light, cars: litCars(cars, () => map.downhill.wheel && map.downhill.wheel.drawn), tier, base: sky, roots: still, windows: glass.mesh,
+    });
+    hours.set(set.hour);
   }
   await step(0.9, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);

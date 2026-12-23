@@ -40,12 +40,30 @@ export function venueGround(R, C) {
   const { x0, z0, nx, nz, step } = dem;
   const over = coverOf();
   const rim = R.out;
-  const H = Float64Array.from(measured(dem).H);
+  const H0 = measured(dem).H;
+  const H = Float64Array.from(H0);
   const past = new Float64Array(nx * nz).fill(99);
   /* and which row of the road each of them is nearest */
   const whose = new Int32Array(nx * nz).fill(-1);
   const crown = new Float64Array(nx * nz);
   const near = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
+  /* A road with two ends is cut out of the land square across them: how far
+   * past the end a place is, where that is further than it is past the side,
+   * less what the road is laid over the land by at its sides. */
+  const last = R.gone ? R.gone.indexOf(1) - 1 : 0;
+  const ends = (x, z, was) => {
+    for (const [i, way] of [[0, -1], [last, 1]]) {
+      const dx = x - R.x[i];
+      const dz = z - R.z[i];
+      const on = way * (dx * R.hx[i] + dz * R.hz[i]);
+      const d = dz * R.hx[i] - dx * R.hz[i];
+      const side = Math.abs(d) - rim[d < 0 ? 0 : 1][i];
+      if (on > -8 && on < 40 && side < 24) {
+        return on > 0 ? Math.max(on, side) - 0.49 : Math.max(was, on - 0.49);
+      }
+    }
+    return was;
+  };
   for (let j = 0; j < nz; j += 1) {
     for (let i = 0; i < nx; i += 1) {
       const x = x0 + i * step;
@@ -55,10 +73,17 @@ export function venueGround(R, C) {
         past[k] = Math.abs(near.d) - rim[near.d < 0 ? 0 : 1][near.i];
         whose[k] = near.i;
       }
+      if (R.gone) {
+        past[k] = ends(x, z, past[k]);
+      }
       const deep = smooth((over.wood(x, z) - EDGE + 3) / 6) * (past[k] > 16 ? 1 : 0);
-      if (deep > 0) {
+      /* a cut face has no wood on it, whatever the picture from over it said */
+      const di = i > 0 && i < nx - 1 ? H0[k + 1] - H0[k - 1] : 0;
+      const dj = j > 0 && j < nz - 1 ? H0[k + nx] - H0[k - nx] : 0;
+      const face = 1 - smooth((Math.sqrt(di * di + dj * dj) / (2 * step) - 0.72) / 0.3);
+      if (deep * face > 0) {
         const [lo, hi] = C.woods.tall;
-        crown[k] = deep * (lo + (hi - lo) * noise(x, z, 90, 47)) * (0.62 + 0.24 * hash2(i, j, 49));
+        crown[k] = face * deep * (lo + (hi - lo) * noise(x, z, 90, 47)) * (0.62 + 0.24 * hash2(i, j, 49));
         H[k] += crown[k];
       }
     }
@@ -176,7 +201,7 @@ export function venueTyres(G) {
       o.grip = 1.01;
       return;
     }
-    if (on && R.kerb[side][at.i] > 0.3 && a < R.half[at.i] + R.kerb[side][at.i]) {
+    if (on && R.cut[side][at.i] > 0 && R.kerb[side][at.i] > 0.3 && a < R.half[at.i] + R.kerb[side][at.i]) {
       o.grip = 0.96;
       o.rough = 0.34;
       o.kind = 'kerb';

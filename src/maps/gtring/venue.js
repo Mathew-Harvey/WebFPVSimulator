@@ -21,9 +21,10 @@
 
 import * as THREE from 'three';
 import { buildSliders, slidersOf } from './sliders.js';
-import { kerbsideMeshes, paintedLines, venueLand, venueRoad } from './venuemesh.js';
-import { venuePaint } from './venuepaint.js';
+import { kerbsideMeshes, paintedLines, treeLine, venueLand, venueRoad } from './venuemesh.js';
+import { venuePaint, venuePen } from './venuepaint.js';
 import { circuit } from './course.js';
+import { nightMeshes, peaksMesh } from './venuenight.js';
 
 /* The squares what is built is filed under, from `yard`, the middle of where
  * most of it stands: bigger than a big circuit's, for there are few of them
@@ -35,16 +36,24 @@ const WORDS = {
   find: 'Find a pair', smoke: 'Big smoke!', inShot: 'Car in shot', tandem: 'Both in frame', smokeLabel: 'Sideways', lost: 'Find a pair', tip: '\nYou are the camera. Chase the drift cars round the track for a minute.',
 };
 
-export function venueWorks(set, L, { low, tier, sky }) {
+export function venueWorks(set, L, {
+  low, tier, sky, dark = null,
+}) {
   const { B } = L;
   const { dress } = circuit().data;
   const [yx, yz] = set.yard || [0, 0];
+  /* what a car's paint sees over it, by day and after dark. `lamps`: its beam
+   * is ./hours.js's, on everything in front of it, and not a patch of its own */
+  const light = dark ? {
+    sky: dark.fog.color, low: 0x3a3c5c, sun: 0xc4cef4, night: dark.night, lamps: true,
+  } : { sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf };
   const square = (x, z, size) => `${Math.floor((x - yx) / size + 0.5)}_${Math.floor((z - yz) / size + 0.5)}`;
   return {
     /* the woods' */
     square: 118,
     file: (p, x, z) => (p && p.chunk) || (p && p.near ? `nn${square(x, z, FILE[1])}` : `gt${square(x, z, FILE[0])}`),
     words: WORDS,
+    light,
     told: 'Fly and film the drift cars, or press B to drive one\nand let your friends film you.',
     /* the kit's own faces (./venuekit.js), by paint and by square */
     draw(kit, file) {
@@ -60,23 +69,35 @@ export function venueWorks(set, L, { low, tier, sky }) {
       }
     },
     paint: venuePaint,
+    pen: venuePen,
     earth: (paint) => [...venueLand(paint.land), ...venueRoad(paint.road, low)],
     stand(cel, coat) {
       const along = kerbsideMeshes(B, coat, low);
       const lines = paintedLines(dress.lines || [], () => cel({
         color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5876, cache: false,
       }));
+      const tops = treeLine(() => cel({
+        color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
+      }), low);
+      const peaks = B.peaks ? peaksMesh(B.peaks) : null;
+      const night = dark ? nightMeshes(B.glow || [], B.town || [], low) : null;
       return {
-        meshes: [...along.meshes, ...along.lines, lines.mesh],
+        meshes: [...along.meshes, ...along.lines, lines.mesh, tops.mesh, ...(night ? night.meshes : []), ...(peaks ? peaks.meshes : [])],
         dispose() {
+          for (const q of [night, peaks]) {
+            if (q) {
+              q.dispose();
+            }
+          }
           along.dispose();
+          tops.dispose();
           lines.dispose();
         },
       };
     },
     movers: slidersOf,
     cars: (movers, veil, guests) => buildSliders({
-      movers, low, tier, veil, guests, light: { sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf },
+      movers, low, tier, veil, guests, light,
     }),
   };
 }

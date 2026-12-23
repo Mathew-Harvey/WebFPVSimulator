@@ -42,24 +42,28 @@ import {
   Walls, at, driftCourse, find, room, wrapS,
 } from './course.js';
 import { Contact, carToCar, newHit } from './contact.js';
-import { DriftBot, SKILLS, planOf } from './bot.js';
-import { Help } from './help.js';
-import { Judge, seatMarks, SLIDE } from './judge.js';
+import {
+  DriftBot, SKILLS, chaseOf, planOf,
+} from './bot.js';
+import { Help, eased } from './help.js';
+import { Hold, MOST } from './hold.js';
+import { Judge, seatMarks, SLIDE, tenth } from './judge.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
 import { tr, trf } from '../../i18n/i18n.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import {
-  seatView, seatRow, seatKey, dress,
+  seatView, seatRow, seatKey, dress, through, whole,
 } from '../../car/seatview.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
 import { SetupSheet, make, press } from '../../ui/gamesheet.js';
 import {
-  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, theRig,
+  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress, theRig,
 } from '../../input/rig.js';
 import { closePadRow, openPadRow } from '../../ui/padkeys.js';
+import { locked, tracksOf } from '../../share/steamlock.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const PREFS = 'webfpv.drive.prefs.v1';
@@ -68,11 +72,33 @@ const GHOST = 'webfpv.drive.ghost.v1.';
 /* A run asked for on a circuit that was not up yet: kept here while its map
  * is built (toTrack in src/main.js). */
 let then = false;
+/* And a car that was on the road when its map was built again under it, for a
+ * graphics setting changed on the pause: { map, id, mode }. It carries on from
+ * the start line, not from the set up page. */
+let again = null;
 const JUDGE_EVERY = 8;
 /* How far back the chasing car starts, m, and how near two totals are when
  * nobody has won: they run it again. */
 const GRID_GAP = 9;
 const AGAIN = 2;
+/* A room lines up two abreast, this far each side of the middle and this far
+ * apart down the road, m, for as many as a room holds. */
+const ABREAST = 1.7;
+const ROW = 6;
+const PLACES = 16;
+/* A run has a clock: this many times what the road is driven in by somebody in
+ * no hurry. With this much of it left it is said, s. And how long a chase goes
+ * on for once the car ahead is home, ms. */
+const PAR = 3;
+const LEFT = 10;
+const HOME_MS = 5000;
+/* The steering damper a rim is given, N m for a radian a second: less than a race
+ * car's 1.4, because a rim has to run round by itself into a slide. */
+const OIL = 0.5;
+/* The brake held at a stop is reverse after this long, s. */
+const BACK_S = 0.22;
+/* Stood still on the gas for this long, ms, it is said how to back out. */
+const STUCK_MS = 1300;
 /* How loud the cars are: over a quad by enough to be the star and not by so
  * much that a pilot reaches for the volume, with the music under it still
  * heard. All four games on the ground are held to that beside each other by
@@ -115,6 +141,35 @@ const MODES = [
   ['free', 'Free drive', 'No clock, no judges'],
 ];
 
+/* The three amounts of help, from the most to the none. */
+const HELPS = [
+  [true, 'Assisted', 'Hold the gas and steer into the bend. It holds the slide.', 'It holds the slide'],
+  ['half', 'Halfway', 'The slide is yours. It brakes for the bends and catches a spin.', 'It only catches you'],
+  [false, 'Manual', 'The slide is yours to hold, and to lose.', 'The slide is yours'],
+];
+const helpOf = (h) => HELPS.find((q) => q[0] === h) || HELPS[0];
+/* A mark out of a hundred, as it is shown. */
+const mark = (n) => (Number(n) || 0).toFixed(1);
+
+/* What a new driver is told on the line, by what is in their hands and how much
+ * help they have. A tip that says "the gas" to somebody at a keyboard has told
+ * them nothing. */
+const TIPS = {
+  keys: ['Hold W all the way round.\nSteer into each bend with A and D and the car slides through it.', 'Hold W to go. Going into a bend, steer and tap Space to throw the tail out,\nthen hold A or D for more angle and let it go for less.'],
+  pad: ['Hold the right trigger all the way round.\nSteer into each bend with the left stick and the car slides through it.', 'Right trigger to go. Going into a bend, steer and press A to throw the tail out,\nthen the further over the stick, the more angle.'],
+  touch: ['Hold Gas all the way round.\nSteer into each bend and the car slides through it.', 'Hold Gas to go. Going into a bend, steer and tap Hand to throw the tail out,\nthen the further you drag, the more angle.'],
+  wheel: ['', 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'],
+  other: ['Hold the gas all the way round.\nSteer into each bend and the car slides through it.', 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen the further over the stick, the more angle.'],
+};
+/* and how to get a car off a wall it has its nose in */
+const BACKS = {
+  keys: 'Hold S to back up, or press R to start again.',
+  pad: 'Hold the left trigger to back up, or hold Y to start again.',
+  touch: 'Hold Brake to back up.',
+  wheel: 'Hold the brake to back up.',
+  other: 'Hold the brake to back up.',
+};
+
 const read = (k, d) => {
   try {
     return JSON.parse(localStorage.getItem(k) || 'null') ?? d;
@@ -137,7 +192,8 @@ function prefs() {
     mode: MODES.some((m) => m[0] === p.mode) ? p.mode : 'run',
     skill: clamp(Math.round(p.skill) || 0, 0, SKILLS.length - 1),
     auto: p.auto !== false,
-    help: p.help !== false,
+    /* all of it, true, half of it, or none, false */
+    help: p.help === 'half' ? 'half' : p.help !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
     part: p.part && typeof p.part === 'object' ? p.part : {},
@@ -170,7 +226,7 @@ class Entry {
     this.contact = new Contact(D.walls);
     this.pose = new Float32Array(POSE);
     this.input = {
-      throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+      throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, most: 0,
     };
     this.judge = new Judge(C);
     this.went = 0;
@@ -178,8 +234,11 @@ class Entry {
     this.C = C;
   }
 
-  seat(s, d, speed = 0) {
-    const p = at(this.C, s, d, {});
+  /* At s along and d across, or at `where`, a place of its own off the end of
+   * the road's line. How far it has come is from the start line, so a car set
+   * down behind it has that to drive as well, and everybody finishes at one. */
+  seat(s, d, speed = 0, where = null) {
+    const p = where || at(this.C, s, d, {});
     const { ground } = this.car.world;
     if (ground.forget) {
       /* it looks for the road from where it last was */
@@ -189,7 +248,10 @@ class Entry {
     this.on.i = -1;
     this.probe.i = -1;
     find(this.C, this.car.x, this.car.z, this.on, true);
-    this.went = 0;
+    this.went = this.on.s - this.C.startS;
+    if (this.C.closed) {
+      this.went -= Math.round(this.went / this.C.length) * this.C.length;
+    }
   }
 
   /* Where it is now, and how much further round that is. */
@@ -250,9 +312,6 @@ export class Drive {
     (env.scene || dh.map.scene).add(this.group);
     this.fx = dh.fxFor(this.lite ? 200 : 420);
     this.group.add(this.fx.group);
-    if (!this.lite) {
-      this.fx.veil();
-    }
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
     this.take = new Take(this);
@@ -313,6 +372,11 @@ export class Drive {
       });
     }
     this.toGarage();
+    const back = again;
+    again = null;
+    if (back && back.id === dh.id && back.map !== dh.map && performance.now() - back.at < 120000) {
+      this.begin(back.mode);
+    }
     const go = then;
     then = false;
     if (this.parts && !dh.own) {
@@ -326,8 +390,40 @@ export class Drive {
 
   /* The circuit that is picked, when it is not the one that is up. */
   away() {
-    const { tracks, id } = this.dh;
-    return (tracks && this.track && this.track !== id && !this.friends() && tracks.find((q) => q.id === this.track)) || null;
+    return (this.track && this.track !== this.dh.id && !this.friends() && this.tracks().find((q) => q.id === this.track)) || null;
+  }
+
+  /* Every track of ours this copy may drift on, for the Track row: the drift
+   * places, then the race circuits. Only a circuit that is up knows the
+   * stretches of the others (`parts`), and a map a player made has none. */
+  tracks() {
+    if (this.dh.own || !this.env.toTrack || !this.env.pickTrack) {
+      return [];
+    }
+    if (!this.trackList) {
+      const near = this.dh.tracks || [];
+      this.trackList = [...tracksOf('drift'), ...tracksOf('car')].filter((t) => !locked('drift', t.id))
+        .map((t) => near.find((q) => q.id === t.map) || { id: t.map, name: t.name, parts: null, best: [t.id] });
+    }
+    return this.trackList;
+  }
+
+  /* The page they are picked on, over the garage. */
+  async pickTrack() {
+    const to = await this.env.pickTrack('drift', { at: this.track || this.dh.id, sheet: this.sheet });
+    if (!to || !this.sheet) {
+      return;
+    }
+    const f = this.prefs;
+    this.track = to.map;
+    if (to.part >= 0) {
+      f.part = { ...f.part, [to.map]: to.part };
+      if (to.map === this.dh.id && this.parts) {
+        this.relay();
+      }
+    }
+    write(PREFS, f);
+    this.sheet.draw();
   }
 
   /* The road to be driven now: the map's own, or the stretch that is picked. */
@@ -355,6 +451,14 @@ export class Drive {
     room(C, this.walls);
     seatMarks(C, at);
     this.aid = new Help(C);
+    this.hold = new Hold();
+    /* what the road takes somebody in no hurry, s, and so what a run may */
+    const P1 = this.aid.plan;
+    let par = 0;
+    for (let i = 0; i < C.n; i += 1) {
+      par += C.ds / Math.max(5, P1.speed[i]);
+    }
+    this.limitMs = 1000 * PAR * (4 + (par * C.runLength) / C.length);
     if (this.posts) {
       this.posts.dispose();
     }
@@ -394,7 +498,7 @@ export class Drive {
   }
 
   willHelp() {
-    return this.prefs.help && this.hands.src !== 'wheel';
+    return Boolean(this.prefs.help) && this.hands.src !== 'wheel';
   }
 
   recall(aided = this.willHelp()) {
@@ -429,7 +533,7 @@ export class Drive {
       const {
         best, last, part, aided,
       } = this.tonight;
-      this.env.tellMarks(best >= 0 ? [best, last, part + (aided ? HELPED : 0)] : [], this.toldKit);
+      this.env.tellMarks(best >= 0 ? [Math.round(best), Math.round(last), part + (aided ? HELPED : 0)] : [], this.toldKit);
     }
   }
 
@@ -547,6 +651,8 @@ export class Drive {
       this.them.skill = this.prefs.skill;
       this.them.mine = this.prefs.car;
       this.bot = new DriftBot(this.C, planOf(this.C, this.prefs.skill), 3 + this.prefs.skill);
+      this.bot.ahead = this.bot.plan;
+      this.bot.behind = chaseOf(this.C, this.prefs.skill);
       this.lead = {};
       this.voice('sound2', id);
     }
@@ -614,8 +720,8 @@ export class Drive {
     const rows = this.rows();
     const power = Math.max(...s.torque.map(([n, q]) => (n * q) / 9549));
     const away = this.away();
-    const best = away ? read(BEST + this.list(undefined, away.best[this.part(away.id, away.parts.length)]), null) : this.best;
-    const said = f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${best.total}, ${best.grade}` : '');
+    const best = away ? read(BEST + this.list(undefined, away.best[away.parts ? this.part(away.id, away.parts.length) : 0]), null) : this.best;
+    const said = f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${mark(best.total)}, ${best.grade}` : '');
     return {
       tag: away ? away.name : this.C.name,
       title: s.name,
@@ -634,15 +740,16 @@ export class Drive {
 
   /* The best on the stretch that is picked, on a circuit that is not up. */
   bestThere(q, what) {
-    const b = read(BEST + this.list(undefined, q.best[this.part(q.id, q.parts.length)]), null);
+    const b = read(BEST + this.list(undefined, q.best[q.parts ? this.part(q.id, q.parts.length) : 0]), null);
     return b && Number.isFinite(b[what]) ? b[what] : null;
   }
 
   /* What the pause's rows are set to now, by what each does. */
   pauseValues() {
     return {
+      keys: ['', 'keys', 'mouse', 'touch', 'radio'].includes(this.hands.src),
       'ride-cam': this.camFriend ? 'A friend' : CAM_NAMES[this.prefs.cam],
-      'ride-mode': this.prefs.help ? 'Assisted' : 'Manual',
+      'ride-mode': helpOf(this.prefs.help)[1],
       'ride-steady': this.prefs.auto ? 'Automatic' : 'Manual',
       'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
     };
@@ -686,18 +793,19 @@ export class Drive {
       },
     ];
     const away = this.away();
-    if (this.dh.tracks && this.env.toTrack && this.dh.tracks.length > 1 && !this.friends()) {
-      const all = this.dh.tracks;
-      const i = all.findIndex((q) => q.id === (this.track || this.dh.id));
+    const roads = this.friends() ? [] : this.tracks();
+    if (roads.length) {
+      const i = Math.max(0, roads.findIndex((q) => q.id === (this.track || this.dh.id)));
       rows.unshift({
         name: 'Track',
-        value: all[i].name,
-        turn: (d) => {
-          this.track = all[(i + d + all.length) % all.length].id;
-        },
+        value: roads[i].name,
+        turn: roads.length > 1 ? (d) => {
+          this.track = roads[(i + d + roads.length) % roads.length].id;
+        } : null,
+        open: () => this.pickTrack(),
       });
     }
-    if (away) {
+    if (away && away.parts) {
       const n = away.parts.length;
       const i = this.part(away.id, n);
       rows.push({
@@ -707,7 +815,7 @@ export class Drive {
           f.part = { ...f.part, [away.id]: (i + d + n) % n };
         },
       });
-    } else if (this.parts) {
+    } else if (!away && this.parts) {
       const free = f.mode === 'free';
       const n = this.parts.length;
       const i = this.part();
@@ -731,18 +839,19 @@ export class Drive {
         },
       });
     }
+    const h = helpOf(f.help);
     rows.push({
       name: 'Help',
-      value: f.help ? 'Assisted' : 'Manual',
-      small: f.help ? 'Hold the gas and steer into the bend. It holds the slide.' : 'The slide is yours to hold, and to lose.',
-      turn: () => {
-        f.help = !f.help;
+      value: h[1],
+      small: h[2],
+      turn: (d) => {
+        f.help = HELPS[(HELPS.indexOf(h) + (d || 1) + HELPS.length) % HELPS.length][0];
         this.recall();
       },
     }, {
       name: 'Gears',
       value: f.auto ? 'Automatic' : 'Manual',
-      small: f.auto ? '' : 'Q and E, or the paddles',
+      small: f.auto ? '' : this.rig.hints(drivenWith(this.rig, this.wheel), 'down', 'up'),
       turn: () => {
         f.auto = !f.auto;
         this.me.car.auto = f.auto;
@@ -782,6 +891,7 @@ export class Drive {
     if (!this.wheel) {
       const m = await import('../../input/wheel.js');
       this.wheel = m.theWheel();
+      this.rig.wheel = this.wheel;
       await this.wheel.wake();
     }
     return this.wheel;
@@ -816,10 +926,12 @@ export class Drive {
         wheel: () => this.wake(),
         set: this.wheel,
         seat: this.prefs,
+        peek: (w) => this.peekAt(w),
         tab,
         done: () => {
           this.paging = null;
           this.hands.src = '';
+          this.wheelWas = null;
           if (then) {
             then();
           } else if (this.state === 'garage' && !this.over) {
@@ -835,35 +947,64 @@ export class Drive {
     }
   }
 
+  /* The eye in the driver's seat while the Controls page sets it up. */
+  peekAt(w) {
+    if (!w) {
+      whole();
+    }
+    if (Boolean(w) !== Boolean(this.peek)) {
+      this.cams.cut();
+    }
+    this.peek = w;
+  }
+
+  /* The car as it stands, or, while the slider for it is moved, as it would be
+   * in a slide: how far the head looks round is nothing to see at a stand. */
+  peekPose(p) {
+    if (this.peek.show !== 'glance' && this.peek.show !== 'head') {
+      return p;
+    }
+    const q = this.peekP || (this.peekP = []);
+    for (let i = 0; i < p.length; i += 1) {
+      q[i] = p[i];
+    }
+    const a = Math.atan2(p[4], p[3]) + 0.7;
+    q[P.speed] = 14;
+    q[P.vx] = Math.cos(a) * 14;
+    q[P.vz] = Math.sin(a) * 14;
+    return q;
+  }
+
   help() {
-    const kind = drivenWith(this.rig, this.wheel);
-    if (OWN[kind] && (kind === 'stick' || this.rig.changed(kind))) {
-      return OWN[kind];
+    const { rig } = this;
+    const kind = drivenWith(rig, this.wheel);
+    const on = rig.hints(kind, 'hand', 'clutch', 'view', 'restart', 'help', 'steady', 'ghost', 'pause');
+    if (kind === 'stick' || (OWN[kind] && rig.changed(kind))) {
+      return `${tr(OWN[kind])}\n${on}`;
     }
     if (kind === 'mouse') {
-      return `${MOUSE_SAYS}\nSpace hand brake, Shift clutch, V camera, R restart.`;
+      return `${tr(MOUSE_SAYS)}\n${on}`;
     }
     if (kind === 'wheel') {
-      return 'Wheel: turn in, pull the hand brake, let the wheel run round into the slide and catch it with the gas.\nThe gear up paddle starts a run. V camera, R restart.';
+      return `${tr('Turn in, pull the hand brake, let the wheel run round into the slide and catch it with the gas.')}\n${rig.hints(kind, 'up', 'view', 'restart', 'pause')}`;
     }
     if (this.hasTouch) {
       return 'Drag on the left to steer. Hold Gas on the right.\nHold Hand to throw the tail out, then steer the way you slide.';
     }
-    const more = 'R restart, V camera, M help, L gears, G ghost.';
     if (kind === 'pad') {
-      return `Triggers for gas and brake, left stick steers.\nA hand brake, X clutch.\nY camera, held it starts again.`;
+      return `${tr('Triggers for gas and brake, left stick steers.')}\n${on}`;
     }
-    if (this.rig.cfg.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
-      return `Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. ${more}`;
+    if (rig.cfg.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
+      return 'Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. R restart, V camera, M help, L gears, G ghost.';
     }
-    return `W gas, S brake, A and D steer, Space hand brake,\nShift clutch. ${more}`;
+    return 'W gas, S brake, A and D steer, Space hand brake,\nShift clutch. R restart, V camera, M help, L gears, G ghost.';
   }
 
   /* ---------------------------------------------------------------- */
   /* A run                                                             */
   /* ---------------------------------------------------------------- */
 
-  begin(mode = this.prefs.mode) {
+  begin(mode = this.prefs.mode, together = false) {
     if (this.state === 'garage' && this.away()) {
       then = true;
       write(PREFS, this.prefs);
@@ -873,22 +1014,98 @@ export class Drive {
     this.mode = mode;
     this.round = 0;
     this.score = [null, null];
-    this.grid();
+    this.grid(together);
   }
 
   /* Under the score: what there is to beat, or what this is. */
   underLine() {
     if (this.mode === 'run') {
-      return this.best && this.best.total ? `Best ${this.best.total}, ${this.best.grade}` : 'First run';
+      return this.best && this.best.total ? `Best ${mark(this.best.total)}, ${this.best.grade}` : 'First run';
     }
     if (this.mode === 'battle') {
       return this.leading ? 'You lead' : 'You chase';
     }
-    return this.hasTouch ? 'Free drive' : 'F: watch your film';
+    return this.hasTouch || !['', 'keys', 'mouse'].includes(this.hands.src) ? 'Free drive' : 'F: watch your film';
   }
 
-  /* Onto the line, for whichever run it is. */
-  grid() {
+  /*
+   * WHERE A ROOM'S CARS STAND. Everybody sat on the start line's one spot, and
+   * two cars on one spot do not come apart on full gas. So they line up two
+   * abreast behind it, in the order of who they are in the room, which every
+   * page knows the same without being told; coming back on their own, the first
+   * of those places nobody is standing in. On a stretch of a circuit the road
+   * behind the line is the circuit's (C.before); where there is none, the ones
+   * at the back share a place with somebody, and drive out of it.
+   */
+  place(n) {
+    const { C } = this;
+    let back = Math.floor(n / 2) * ROW;
+    const d = n % 2 ? ABREAST : -ABREAST;
+    const first = C.startS - 0.5;
+    if (!C.closed && back > first) {
+      if (C.before) {
+        return { ...C.before(back - C.startS, d), s: 0, d };
+      }
+      back = (Math.floor(n / 2) % (1 + Math.floor(first / ROW))) * ROW;
+    }
+    const s = wrapS(C, C.startS - back);
+    return { ...at(C, s, d, {}), s, d };
+  }
+
+  lineUp(together) {
+    const { me, C } = this;
+    const who = this.friends() && this.env.seat ? this.env.seat() : null;
+    if (!who) {
+      me.seat(C.startS, 0);
+      return;
+    }
+    const here = this.dh.guests.list.filter((g) => g.on && g.id >= 0);
+    const all = new Set([who.you, ...here.map((g) => g.id), ...(this.env.mates ? this.env.mates(true).map((m) => m.id) : [])]);
+    let n = [...all].sort((a, b) => a - b).indexOf(who.you) % PLACES;
+    if (!together) {
+      for (let k = 0; k < PLACES; k += 1) {
+        const p = this.place((n + k) % PLACES);
+        if (!here.some((g) => (g.x - p.x) ** 2 + (g.z - p.z) ** 2 < 14)) {
+          n = (n + k) % PLACES;
+          break;
+        }
+      }
+    }
+    const p = this.place(n);
+    me.seat(p.s, p.d, 0, p);
+  }
+
+  /* This car has been put somewhere: whoever it has been put in the middle of
+   * is not there to be hit until it has once been clear of them. */
+  putDown() {
+    for (const g of this.dh.guests.list) {
+      g.clear = false;
+    }
+  }
+
+  /* Whether a friend's car can be run into. */
+  solid(g) {
+    if (!g.on) {
+      return false;
+    }
+    if (!g.clear) {
+      const { car } = this.me;
+      const dx = car.x - g.x;
+      const dz = car.z - g.z;
+      const f = Math.abs(dx * g.hx + dz * g.hz);
+      const r = Math.abs(-dx * g.hz + dz * g.hx);
+      g.clear = f > 4.8 || r > 2.2;
+      /* and a car across another is longer sideways than it is wide */
+      if (g.clear && f <= 4.8 && r < 3.4 && Math.abs(car.hx * g.hx + car.hz * g.hz) < 0.9) {
+        g.clear = false;
+      }
+    }
+    /* somebody stood still in a judged run is reading their results */
+    return g.clear && !(this.mode === 'run' && g.still > 2);
+  }
+
+  /* Onto the line, for whichever run it is. `together` when a whole room is. */
+  grid(together = false) {
     this.take.close();
     const kit = kitOf(this.prefs.car, this.prefs.livery);
     if (kit !== this.toldKit) {
@@ -898,9 +1115,22 @@ export class Drive {
     const { C, me } = this;
     const duel = this.mode === 'battle';
     this.leading = !duel || this.round % 2 === 0;
-    me.seat(wrapS(C, C.startS - (duel && !this.leading ? GRID_GAP : 0)), 0);
+    if (duel) {
+      me.seat(wrapS(C, C.startS - (this.leading ? 0 : GRID_GAP)), 0);
+    } else {
+      this.lineUp(together);
+    }
+    this.putDown();
     me.judge.reset();
+    this.hold.reset();
     this.aid.reset();
+    this.helped = false;
+    this.passed = false;
+    this.passedMs = 0;
+    this.late = false;
+    this.toldLate = false;
+    this.homeMs = 0;
+    this.noseMs = 0;
     this.aided = false;
     this.recall();
     if (duel) {
@@ -908,10 +1138,15 @@ export class Drive {
       t.seat(wrapS(C, C.startS - (this.leading ? GRID_GAP : 0)), 0);
       t.judge.reset();
       this.bot.reset();
+      this.bot.plan = this.leading ? this.bot.behind : this.bot.ahead;
+      this.aid.chase(this.leading ? null : this.bot.plan);
       this.drawn.them.visible = true;
       this.drawn.them.put(t.draw(0));
-    } else if (this.them) {
-      this.drawn.them.visible = false;
+    } else {
+      this.aid.chase(null);
+      if (this.them) {
+        this.drawn.them.visible = false;
+      }
     }
     this.fx.clear(true);
     this.cams.cut();
@@ -957,9 +1192,23 @@ export class Drive {
     }
     H.tip.textContent = tr(duel
       ? (this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')
-      : (this.prefs.help && this.hands.src !== 'wheel' ? (this.hasTouch ? 'Hold Gas all the way round.\nSteer into each bend and the car slides through it.' : 'Hold the gas all the way round.\nSteer into each bend and the car slides through it.')
-        : this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'));
+      : TIPS[this.inHand()][this.prefs.help === true ? 0 : 1]);
     H.tip.hidden = false;
+  }
+
+  /* What is in the driver's hands, as the page's words have it. */
+  inHand() {
+    if (this.hands.src === 'wheel') {
+      return 'wheel';
+    }
+    const kind = drivenWith(this.rig, this.wheel);
+    if (kind === 'wheel' || kind === 'pad') {
+      return kind;
+    }
+    if (this.hasTouch) {
+      return 'touch';
+    }
+    return kind === 'keys' && (this.rig.cfg.use === 'keys' || !this.env.keyboard || this.env.keyboard()) ? 'keys' : 'other';
   }
 
   restart() {
@@ -974,12 +1223,16 @@ export class Drive {
       /* put back on the road where it is, pointing along it */
       const s = this.me.on.s;
       this.me.seat(s, 0, 0);
+      this.putDown();
+      this.hold.reset();
       this.me.judge.lose('back');
       this.me.judge.events.length = 0;
       this.cams.cut();
       return;
     }
-    if (this.mode === 'battle' && this.state === 'done') {
+    if (this.mode === 'battle') {
+      /* the pair of runs is the battle: half of one is not driven again until
+       * it comes out right */
       this.begin();
       return;
     }
@@ -999,6 +1252,8 @@ export class Drive {
     } else {
       me.seat(C.none ? 0 : me.on.s, 0, 0);
     }
+    this.putDown();
+    this.hold.reset();
     me.judge.lose('back');
     me.judge.events.length = 0;
     this.stuckMs = 0;
@@ -1025,35 +1280,59 @@ export class Drive {
     }
   }
 
-  /* The line, crossed as often as the run asks. */
+  /* How much of the run a car has driven, give or take where the other one of
+   * two was when the first of them was home. */
+  share(e) {
+    return clamp((e.went + 25) / this.C.runLength, 0, 1);
+  }
+
+  /* The line, crossed as often as the run asks, or the clock run out. */
   finish() {
     this.state = 'out';
+    this.nosing = false;
+    this.hideTip();
     this.outMs = OUT_MS;
     const { C, me } = this;
     me.judge.bank();
     const duel = this.mode === 'battle';
     if (!duel) {
-      const v = me.judge.verdict(C.laps);
+      const v = me.judge.verdict(C.laps, this.share(me));
       this.recall(this.aided);
-      const was = this.best && this.best.total ? this.best.total : 0;
+      const old = this.best || {};
+      const was = old.total || 0;
       const pb = v.total > was;
-      this.result = { v, was, pb, aided: this.aided };
+      /* each of the three has a best of its own, for a run whose faults took
+       * all of it: a driver new to doing it themselves has eight of those
+       * before the first that counts, and every one of them was nothing */
+      const top = {};
+      const up = [];
+      for (const k of ['line', 'angle', 'style']) {
+        const b = Number.isFinite(old[k]) ? old[k] : 0;
+        top[k] = Math.max(b, v[k]);
+        if (v[k] > b && b > 0) {
+          up.push(k);
+        }
+      }
+      this.result = {
+        v, was, pb, aided: this.aided, help: this.helped, late: this.late, top, up,
+      };
+      this.best = { ...old, ...top, beat: this.wins };
       if (pb) {
-        this.best = { total: v.total, grade: v.grade, points: Math.max(v.points, (this.best && this.best.points) || 0), beat: this.wins };
-        write(BEST + this.list(this.aided), this.best);
+        Object.assign(this.best, { total: v.total, grade: v.grade, points: Math.max(v.points, old.points || 0) });
         this.take.ghost(GHOST + this.list(this.aided), v.total);
       }
+      write(BEST + this.list(this.aided), this.best);
       const part = this.parts ? this.part() : 0;
       const T = this.tonight;
       this.tonight = { best: T.part === part ? Math.max(T.best, v.total) : v.total, last: v.total, part, aided: this.aided };
       this.tellRoom();
-      this.say(pb && was ? 'New best!' : 'Finish!', `${v.total} points`, 'good', 1600);
+      this.say(this.late ? 'Out of time' : (pb && was ? 'New best!' : 'Finish!'), `${mark(v.total)} points`, this.late ? 'bad' : 'good', 1600);
     } else {
       this.them.judge.bank();
-      const mine = this.leading ? me.judge.verdict(C.laps) : me.judge.chaseVerdict(C.laps);
-      const theirs = this.leading ? this.them.judge.chaseVerdict(C.laps) : this.them.judge.verdict(C.laps);
+      const mine = this.leading ? me.judge.verdict(C.laps, this.share(me)) : me.judge.chaseVerdict(C.laps, this.share(me));
+      const theirs = this.leading ? this.them.judge.chaseVerdict(C.laps, this.share(this.them)) : this.them.judge.verdict(C.laps, this.share(this.them));
       this.score[this.round % 2] = [mine, theirs];
-      this.say('Finish!', `${mine.total} to ${theirs.total}`, mine.total >= theirs.total ? 'good' : '', 1600);
+      this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
     }
     if (this.sound) {
       this.sound.cheer(true);
@@ -1108,15 +1387,21 @@ export class Drive {
     const right = make('div');
     two.append(left, right);
     const line = (text) => left.append(make('p', 'gs-line', text));
+    /* and where the best of each there has been stands on its bar */
     const bars = (rows) => {
       const B = el('div', 'dr-bars');
-      for (const [k, n, of] of rows) {
+      for (const [k, n, of, top] of rows) {
         const r = el('div');
         const u = el('u');
         const i = el('i');
         i.style.transform = `scaleX(${clamp(n / of, 0, 1)})`;
         u.append(i);
-        r.append(el('span', '', k), u, el('em', '', `${n} / ${of}`));
+        if (top > n + 0.05) {
+          const t = el('s');
+          t.style.left = `${clamp((100 * top) / of, 0, 100).toFixed(1)}%`;
+          u.append(t);
+        }
+        r.append(el('span', '', tr(k)), u, el('em', '', `${mark(n)} / ${of}`));
         B.append(r);
       }
       return B;
@@ -1125,28 +1410,35 @@ export class Drive {
       const F = make('div', 'gs-facts');
       for (const [k, v] of list) {
         const d = el('div');
-        d.append(el('b', '', v), k);
+        d.append(el('b', '', v), tr(k));
         F.append(d);
       }
       return F;
     };
     if (this.mode !== 'battle') {
-      const { v, was, pb, aided } = this.result;
-      tag(`${this.C.name}, ${aided ? 'Assisted' : 'Manual'}`);
-      const top = make('h2', 'gs-title is-big', String(v.total));
+      const {
+        v, was, pb, help, late, up, top: best,
+      } = this.result;
+      tag(`${this.C.name}, ${helpOf(help)[1]}`);
+      const top = make('h2', 'gs-title is-big', mark(v.total));
       top.append(el('i', `dr-grade is-${v.grade[0].toLowerCase()}`, v.grade));
       if (pb) {
-        top.append(make('span', 'gs-badge', was ? `New best, up ${v.total - was}` : 'Your first score here'));
+        top.append(make('span', 'gs-badge', was ? `New best, up ${mark(v.total - was)}` : 'Your first score here'));
+      } else if (up.length) {
+        top.append(make('span', 'gs-badge', { line: 'Best line yet', angle: 'Best angle yet', style: 'Best style yet' }[up[0]]));
       }
       left.append(top);
-      if (!pb) {
-        line(was ? `Best ${was}` : 'Get it sideways to score');
+      if (late) {
+        line('Out of time. A run is worth as much of the road as was driven.');
+      } else if (!pb) {
+        line(was ? `Best ${mark(was)}` : (v.line + v.angle + v.style > 8 ? 'The faults took all of it. What it was worth without them is below.' : 'Get it sideways to score'));
       }
-      const three = bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]);
+      /* not 'Angle' alone: that is a flight mode's name, and stays English */
+      const three = bars([['Line', v.line, 40, best.line], ['Drift angle', v.angle, 30, best.angle], ['Style', v.style, 30, best.style]]);
       const list = el('div', 'dr-board');
       left.append(facts([
         ['Points', big(v.points)], ['Best slide', big(v.best)], ['Most angle', `${Math.round(v.topAngle * 57.3)}\u00b0`],
-        ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.door > 0.5 ? [['On the door', `${v.door.toFixed(1)} s`]] : []), ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
+        ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.door > 0.5 ? [['On the door', `${v.door.toFixed(1)} s`]] : []), ...(v.fine ? [['Faults', `-${mark(v.fine)}`]] : []),
       ]));
       line(this.advice(v));
       right.append(three);
@@ -1156,13 +1448,16 @@ export class Drive {
         right.append(this.tonightAt);
       }
       right.append(list);
+      if (this.mode === 'run' && this.env.board && !BOARDS[this.C.id]) {
+        right.append(make('p', 'gs-line', 'There is no world list for this road. Your best is kept on this machine.'));
+      }
       act('Drive again', () => this.restart(), true);
     } else {
       const [a, b] = this.score;
       const name = SKILLS[this.prefs.skill].name;
       const last = this.round % 2 === 1;
-      const mine = a[0].total + (b ? b[0].total : 0);
-      const theirs = a[1].total + (b ? b[1].total : 0);
+      const mine = tenth(a[0].total + (b ? b[0].total : 0));
+      const theirs = tenth(a[1].total + (b ? b[1].total : 0));
       const tie = last && Math.abs(mine - theirs) <= AGAIN;
       const won = last && !tie && mine > theirs;
       if (won && this.prefs.skill > this.wins) {
@@ -1175,18 +1470,27 @@ export class Drive {
       left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
       const D = el('div', 'dr-duel');
       const pair = (x, y, z, kind = 'span') => D.append(el(kind, '', x), el('em', '', y), el(kind, '', z));
-      pair('You', '', name);
-      pair(String(a[0].total), 'you led', String(a[1].total), 'b');
+      pair(tr('You'), '', name);
+      pair(mark(a[0].total), tr('you led'), mark(a[1].total), 'b');
       if (b) {
-        pair(String(b[0].total), 'you chased', String(b[1].total), 'b');
-        pair(String(mine), 'together', String(theirs), 'b');
+        pair(mark(b[0].total), tr('you chased'), mark(b[1].total), 'b');
+        pair(mark(mine), tr('together'), mark(theirs), 'b');
       }
       left.append(D);
+      if (this.late) {
+        line('Out of time. A run is worth as much of the road as was driven.');
+      }
+      if (last && !tie) {
+        /* a win goes nowhere but here, so here is where all of them are */
+        const W = el('div', 'dr-wins');
+        SKILLS.forEach((q, k) => W.append(el('span', k <= this.wins ? 'is-beat' : '', q.name)));
+        left.append(W);
+      }
       const v = (b || a)[0];
       right.append(b
         ? bars([['Run', v.run, 50], ['Closeness', v.close, 30], ['Copying', v.copy, 20]])
-        : bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]));
-      line(b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v));
+        : bars([['Line', v.line, 40], ['Drift angle', v.angle, 30], ['Style', v.style, 30]]));
+      line(b && this.passedMs > 1500 ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)));
       if (!last || tie) {
         act(last ? 'One more time' : 'Now you chase', () => this.nextRound(), true);
       } else {
@@ -1226,15 +1530,21 @@ export class Drive {
     const course = BOARDS[this.C.id];
     if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
       this.env.board({
-        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: this.result.aided ? 'assist' : 'manual', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)), own: 'Verdict',
+        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: this.result.aided ? 'assist' : 'manual', best: { points: Math.round(this.best.total * 10), crashes: 0 }, fmt: (n) => mark(n / 10), own: 'Verdict',
       });
     }
   }
 
   /* One thing to do next time: whatever cost the most. */
   advice(v) {
-    if (this.prefs.help && v.total >= 40 && !v.spins && v.hits < 2 && this.mode !== 'battle') {
-      return 'That was a drift. Set Help to Manual when you want more angle, and the points that come with it.';
+    /* by the help this run HAD, not by what the row is turned to since, and to
+     * the next step down and never two */
+    const good = v.total >= 40 && !v.spins && v.hits < 2 && this.mode !== 'battle';
+    if (good && this.helped === true) {
+      return 'That was a drift. Set Help to Halfway when you want more angle, and the points that come with it.';
+    }
+    if (good && this.helped === 'half') {
+      return 'You held that yourself. Set Help to Manual, and it is all yours.';
     }
     const miss = [
       [40 - v.line, 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'],
@@ -1327,16 +1637,33 @@ export class Drive {
   }
 
   /*
-   * What a whole key, or a thumb on glass, means to a wheel. Less at speed,
-   * and less the further round the tail already is: a key held down winds
-   * the car out to about forty five degrees and keeps it there, where a
-   * wheel held on the stop would spin it. Let go and it straightens; the
-   * other key catches it, with nothing taken off.
+   * BACKWARDS. Stopped with the brake still down is reverse, and the gas is
+   * first again, as every road car's game has it: with a nose in a wall there
+   * was no way out of it but to start again, and nothing said so. A driver who
+   * has the gears finds reverse with them.
    */
-  eased(ask) {
+  backUp(I, dt) {
     const { car } = this.me;
-    const out = ask > 0 ? -car.slip : car.slip;
-    return ask * (1 - 0.3 * clamp((car.speed - 14) / 26, 0, 1)) * (1 - 0.6 * clamp((out - 0.5) / 0.4, 0, 1));
+    if (car.gear < 0) {
+      if (I.throttle > 0.12 && car.u > -1.5) {
+        car.gear = 1;
+        car.shiftT = 0;
+        this.hold.reset();
+        return;
+      }
+      const go = I.brake;
+      I.brake = I.throttle;
+      I.throttle = go * 0.6;
+    } else if (I.brake > 0.5 && I.throttle < 0.12 && car.u < 0.7 && car.speed < 1.2) {
+      this.backT = (this.backT || 0) + dt;
+      if (this.backT > BACK_S) {
+        this.backT = 0;
+        car.gear = -1;
+        car.shiftT = 0;
+      }
+    } else {
+      this.backT = 0;
+    }
   }
 
   readHands(ch, dt) {
@@ -1409,11 +1736,15 @@ export class Drive {
       } else {
         /* a key is all or nothing and a wheel is not: it is turned, quicker
          * back than out, and less far the faster the road goes by */
-        const to = this.eased(Q.x);
+        const to = this.prefs.help === true ? eased(this.me.car, Q.x) : Q.x;
         const rate = (to === 0 || to * h.steer < 0 ? 9 : 4.6) * rig.cfg.keys.speed;
+        h.whole = true;
         h.steer += clamp(to - h.steer, -rate * dt, rate * dt);
       }
       steer = h.steer;
+    }
+    if (h.src !== 'keys' && (h.src !== 'mouse' || !Q.turns)) {
+      h.whole = false;
     }
     for (const id of rig.takeHits()) {
       if (id === 'view' && h.src === 'pad') {
@@ -1438,7 +1769,8 @@ export class Drive {
     }
     const T = this.touch;
     if (T.used || T.steer) {
-      steer = T.steer ? this.eased(T.steer) : steer;
+      steer = T.steer ? (this.prefs.help === true ? eased(this.me.car, T.steer) : T.steer) : steer;
+      h.whole = T.steer ? false : h.whole;
       gas = T.gas ? 1 : gas;
       brake = T.brake ? 1 : brake;
       hand = T.hand ? 1 : hand;
@@ -1458,6 +1790,9 @@ export class Drive {
     I.clutch = clutch;
     I.shift = this.shiftAsk || 0;
     this.shiftAsk = 0;
+    if (this.prefs.auto && I.gear === null && (this.state === 'run' || this.state === 'out')) {
+      this.backUp(I, dt);
+    }
   }
 
   /* A button of a pad, a joystick, a rim or a mouse, by its name in the rig:
@@ -1498,13 +1833,25 @@ export class Drive {
   /* What the rim is given, once a frame after the car has been stepped: the
    * car's own torque, and a knock for a wall or another car. */
   feel(dt) {
+    this.buzz(dt);
     const w = this.wheel;
     if (!w || this.hands.src !== 'wheel') {
       return;
     }
     const { car } = this.me;
     w.setLock((car.rack() * car.spec.lock * 180) / Math.PI);
-    w.push(car.rim + this.jolt, car.rimK);
+    /* and what is under the front pair, as the race cars have it (push() in
+     * src/game/gt/gt.js): the ribs of a kerb, loose ground, a front wheel
+     * locked, each quicker than the rim's own torque says, and the oil in the
+     * rack that a tremble dies in */
+    this.buzzT = ((this.buzzT || 0) + dt / 1000) % 1000;
+    const [L, R] = car.wheels;
+    const of = (a, b) => (L.kind === a || L.kind === b ? 1 : 0) + (R.kind === a || R.kind === b ? 1 : 0);
+    const kerb = of('kerb', 'kerb');
+    const lock = Math.max(L.slide, R.slide) > 1.4 && this.me.input.brake > 0.3 ? 1 : 0;
+    const buzz = (kerb * 0.55 + of('gravel', 'grass') * 0.35 + lock * 0.5) * clamp(car.speed / 22, 0, 1);
+    w.push(car.rim + this.jolt + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), car.rimK, OIL * Math.min(1, car.speed / 30));
+    w.lights(car.rpm / car.spec.redline);
     this.jolt *= Math.exp(-dt / 45);
   }
 
@@ -1563,7 +1910,7 @@ export class Drive {
 
   sum() {
     const [a, b] = this.score;
-    return a[0].total + (b ? b[0].total : 0) - a[1].total - (b ? b[1].total : 0);
+    return tenth(a[0].total + (b ? b[0].total : 0) - a[1].total - (b ? b[1].total : 0));
   }
 
   busy() {
@@ -1628,8 +1975,10 @@ export class Drive {
   }
 
   toggleMode() {
-    this.prefs.help = !this.prefs.help;
+    const h = HELPS[(HELPS.indexOf(helpOf(this.prefs.help)) + 1) % HELPS.length];
+    [this.prefs.help] = h;
     this.aid.reset();
+    this.hold.reset();
     write(PREFS, this.prefs);
     /* not off the line yet: the other list's best, and its ghost */
     if (this.state === 'garage' || this.state === 'wait') {
@@ -1639,7 +1988,7 @@ export class Drive {
       }
       this.ghostRun = this.state === 'wait' && this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
     }
-    this.say(this.prefs.help ? 'Assisted' : 'Manual', this.prefs.help ? 'It holds the slide' : 'The slide is yours', 'good', 1000);
+    this.say(h[1], h[3], 'good', 1000);
   }
 
   /* The pause's second row that only changes a setting is the gearbox here. */
@@ -1762,9 +2111,11 @@ export class Drive {
     this.cams.quat.slerp(this.fl, bot ? 1 : (off < 1.25 ? 0.6 : 0));
   }
 
-  /* The car as the room is told of it: smoking, and braking. */
+  /* The car as the room is told of it: smoking, and braking. Null on the set up
+   * page: a car stood on the start line with nobody in it is one that nobody
+   * can start past. */
   wire() {
-    return this.sent;
+    return this.state === 'garage' ? null : this.sent;
   }
 
   tell(p) {
@@ -1783,7 +2134,7 @@ export class Drive {
     /* on a circuit, where a race car is the other thing it could be */
     w.grab = Boolean(this.parts);
     const q = this.dh.self;
-    q.on = true;
+    q.on = this.state !== 'garage';
     q.x = p[0];
     q.y = p[1];
     q.z = p[2];
@@ -1795,7 +2146,7 @@ export class Drive {
 
   /* A room's round is counted in: a judged run, off the line at `when`. */
   gate(when) {
-    this.begin('run');
+    this.begin('run', true);
     this.held = false;
     this.gateUntil = when;
     this.gateSaid = 0;
@@ -1807,7 +2158,18 @@ export class Drive {
 
   frame(dtMs, ch, paused) {
     const dt = Math.min(100, dtMs);
+    this.dh.guests.eye = this.cam;
+    this.dh.guests.busy = this.state === 'run' || this.state === 'out';
     this.roomFrame(dt);
+    /* the pause is the shell's, and a rim and a joystick walk it too */
+    if (paused && !this.paging && this.env.menu) {
+      const W = this.wheel && this.wheel.ready ? this.wheel.read() : null;
+      for (const k of pausePress(this.rig, W, this.pausedAs || (this.pausedAs = {}))) {
+        this.env.menu(k);
+      }
+    } else if (!paused) {
+      this.pausedAs = null;
+    }
     if (this.hud && this.hud.last.paused !== paused) {
       this.hud.last.paused = paused;
       this.hud.box.classList.toggle('is-paused', paused);
@@ -1837,6 +2199,13 @@ export class Drive {
   /* In the garage: the car on the line, looked at from all round. */
   sit(dt) {
     this.padMenu();
+    if (this.peek) {
+      const q = this.me.draw(0);
+      this.drawn.me.put(q);
+      this.inside(true, q, dt / 1000, this.me);
+      this.cams.drive('seat', this.peekPose(q), dt / 1000);
+      return;
+    }
     this.inside(false);
     this.spin += dt * 0.00016;
     const p = this.me.draw(0);
@@ -1893,6 +2262,8 @@ export class Drive {
   }
 
   go() {
+    /* whoever has the gas down as the count ends means to go */
+    this.held = false;
     this.say('Go!', '', 'good', 800);
     if (this.sound) {
       this.sound.event('go');
@@ -1931,26 +2302,47 @@ export class Drive {
         I.brake = Math.max(I.brake, 0.35);
       }
     }
-    /* Assisted: what the hands ask for, and what the car is given for it. A
-     * real wheel is never helped (./help.js). */
-    const helped = this.prefs.help && this.state === 'run' && I.rim === null;
-    if (helped) {
+    /* What the hands ask for, and what the car is given for it. A real wheel is
+     * the driver's own; anything else holds an angle (./hold.js), and what help
+     * there is stands behind that (./help.js). Backing up is only ever steered. */
+    const own = I.rim !== null || me.car.gear < 0;
+    const help = this.state === 'run' && !own ? this.prefs.help : false;
+    I.most = own || help === true ? 0 : MOST;
+    if (help) {
       this.aided = true;
-      const A = this.ask || (this.ask = { throttle: 0, brake: 0, steer: 0, hand: 0 });
-      A.throttle = I.throttle;
-      A.brake = I.brake;
-      A.steer = I.steer;
-      A.hand = I.hand;
+      this.helped = help === true || this.helped === true ? true : 'half';
     }
+    const A = this.ask || (this.ask = {
+      throttle: 0, brake: 0, steer: 0, hand: 0,
+    });
+    A.throttle = I.throttle;
+    A.brake = I.brake;
+    A.steer = I.steer;
+    A.hand = I.hand;
     while (this.acc >= CAR_STEP) {
       this.acc -= CAR_STEP;
       this.n += 1;
-      if (helped && this.n % 2 === 0) {
-        const o = this.aid.step(CAR_STEP * 2, me.car, this.ask);
-        I.throttle = o.throttle;
-        I.brake = o.brake;
-        I.steer = o.steer;
-        I.hand = o.hand;
+      if (!own && this.n % 2 === 0) {
+        if (help !== true) {
+          I.steer = this.hold.step(CAR_STEP * 2, me.car, A, this.hands.whole);
+        }
+        if (help) {
+          let o;
+          if (help === true) {
+            o = this.aid.step(CAR_STEP * 2, me.car, A, duel && !this.leading ? this.ahead() : null);
+          } else {
+            const H = this.askHalf || (this.askHalf = {});
+            H.throttle = A.throttle;
+            H.brake = A.brake;
+            H.steer = I.steer;
+            H.hand = A.hand;
+            o = this.aid.half(CAR_STEP * 2, me.car, H);
+          }
+          I.throttle = o.throttle;
+          I.brake = o.brake;
+          I.steer = o.steer;
+          I.hand = o.hand;
+        }
       }
       me.car.step(CAR_STEP, I);
       I.shift = 0;
@@ -1972,7 +2364,7 @@ export class Drive {
           this.bumped = carToCar(me.car, them.car, me.hit, them.hit) || this.bumped;
         }
         for (const g of this.dh.guests.list) {
-          if (g.on) {
+          if (this.solid(g)) {
             carToCar(me.car, g, me.hit);
           }
         }
@@ -1981,11 +2373,51 @@ export class Drive {
         this.look(CAR_STEP * JUDGE_EVERY, duel);
       }
     }
-    if (this.state === 'run' && this.mode !== 'free' && (me.went >= C.runLength || (duel && this.leading && them.went >= C.runLength + 30))) {
-      this.finish();
+    if (this.state === 'run' && this.mode !== 'free') {
+      const left = this.limitMs - this.runMs;
+      if (left < LEFT * 1000 && !this.toldLate && me.went < C.runLength) {
+        this.toldLate = true;
+        this.say(trf('{0} seconds left', LEFT), '', 'bad', 1600);
+      }
+      /* the car ahead is home: whoever is still behind has a few seconds */
+      this.homeMs = duel && !this.leading && them.went >= C.runLength ? this.homeMs + dt : 0;
+      this.nosed(dt, gas);
+      if (me.went >= C.runLength || (duel && this.leading && them.went >= C.runLength + 30) || this.homeMs > HOME_MS || left <= 0) {
+        this.late = left <= 0 && me.went < C.runLength;
+        this.finish();
+      }
     } else if (this.state === 'out' && this.outMs <= 0) {
       this.done();
     }
+  }
+
+  /* Nose against something with the gas down: how to get out of it, once. */
+  nosed(dt, gas) {
+    const { car } = this.me;
+    const back = this.prefs.auto && this.me.input.gear === null;
+    this.noseMs = back && gas > 0.5 && car.gear > 0 && car.speed < 1 && this.runMs > 2500 ? this.noseMs + dt : 0;
+    if (this.noseMs > STUCK_MS && this.hud) {
+      this.hud.tip.textContent = tr(BACKS[this.inHand()]);
+      this.hud.tip.hidden = false;
+      this.nosing = true;
+    } else if (this.nosing && (car.speed > 3 || this.state !== 'run')) {
+      this.nosing = false;
+      this.hideTip();
+    }
+  }
+
+  /* The car ahead, as a driver behind it is told of it (./bot.js). */
+  ahead() {
+    const { them } = this;
+    const L = this.chased || (this.chased = {});
+    L.x = them.car.x;
+    L.z = them.car.z;
+    L.vx = them.car.vx;
+    L.vz = them.car.vz;
+    L.s = them.on.s;
+    L.d = them.on.d;
+    L.slip = them.car.slip;
+    return L;
   }
 
   /* The bot's hands, and it put back on the road when it has lost it. */
@@ -2002,6 +2434,8 @@ export class Drive {
       L.d = me.on.d;
       L.slip = me.car.slip;
       lead = L;
+    } else if (this.state === 'run') {
+      bot.waitFor(this.passed ? 0 : this.apart || 0, this.prefs.skill);
     }
     const q = bot.drive(dt, them.car, lead);
     const I = them.input;
@@ -2066,6 +2500,7 @@ export class Drive {
     this.lead = this.lead || {};
     this.lead.slip = Math.atan2(-best.vx * best.hz + best.vz * best.hx, best.vx * best.hx + best.vz * best.hz);
     this.lead.gap = Math.max(0, near - 3.1);
+    this.lead.passed = false;
     return this.lead;
   }
 
@@ -2078,12 +2513,21 @@ export class Drive {
       const dx = them.car.x - me.car.x;
       const dz = them.car.z - me.car.z;
       this.apart = Math.max(0, Math.sqrt(dx * dx + dz * dz) - 3.1);
+      /* whoever chases is behind, or they are not chasing */
+      const front = this.leading ? them : me;
+      const other = this.leading ? me : them;
+      /* side by side it is which nose is ahead; further off than a bend it is
+       * how far each has come, or a hairpin turns it round */
+      this.passed = this.apart > 12 ? front.went > other.went
+        : (front.car.x - other.car.x) * other.on.hx + (front.car.z - other.car.z) * other.on.hz > 1.2;
       if (this.leading) {
         lead = null;
       } else {
         lead = this.lead;
         lead.slip = them.car.slip;
         lead.gap = this.apart;
+        lead.passed = this.passed;
+        this.passedMs += this.passed && this.state === 'run' ? dt * 1000 : 0;
       }
     } else {
       lead = this.mateAhead();
@@ -2108,12 +2552,13 @@ export class Drive {
       this.mind(dt);
     }
     const gap = Math.abs(me.car.slip) > SLIDE ? this.tail(me.car) : 9;
-    me.judge.step(dt, me.car, me.on, me.hit, gap, lead);
+    me.judge.step(dt, me.car, me.on, me.hit, gap, lead, me.went);
     if (duel) {
       const L = this.lead2 || (this.lead2 = {});
       L.slip = me.car.slip;
       L.gap = this.apart;
-      them.judge.step(dt, them.car, them.on, them.hit, 9, this.leading ? L : null);
+      L.passed = this.passed;
+      them.judge.step(dt, them.car, them.on, them.hit, 9, this.leading ? L : null, them.went);
       them.judge.events.length = 0;
     }
     me.hit.n = 0;
@@ -2210,6 +2655,35 @@ export class Drive {
     J.events.length = 0;
   }
 
+  /* A pad has no rim to say it with: the tyres sliding, rough ground and a
+   * gear going in are in the hands instead, a tenth of a second at a time. */
+  buzz(dt) {
+    if (this.hands.src !== 'pad') {
+      return;
+    }
+    const { car } = this.me;
+    const shift = car.gear !== this.wasGear;
+    this.wasGear = car.gear;
+    this.buzzMs = (this.buzzMs || 0) - dt;
+    if (shift && car.speed > 2) {
+      this.buzzMs = 110;
+      this.rumble(0.35, 0.2, 90);
+    } else if (this.buzzMs <= 0) {
+      this.buzzMs = 100;
+      let rough = 0;
+      let slide = 0;
+      for (const w of car.wheels) {
+        rough = Math.max(rough, w.rough);
+        slide = Math.max(slide, w.slide);
+      }
+      const a = car.speed > 3 ? clamp(rough * 0.6, 0, 0.6) : 0;
+      const b = car.speed > 3 ? clamp((slide - 1) * 0.22, 0, 0.4) : 0;
+      if (a > 0.05 || b > 0.05) {
+        this.rumble(a, b, 110);
+      }
+    }
+  }
+
   rumble(strong, weak, ms) {
     if (this.hands.src !== 'pad') {
       return;
@@ -2299,12 +2773,19 @@ export class Drive {
       this.cams.cut();
     }
     const chase = this.mode === 'battle' && !this.leading && this.them && this.drawn.them && this.drawn.them.visible;
+    if (this.peek) {
+      this.inside(true, p, dt, this.me);
+      this.cams.drive('seat', this.peekPose(p), 0.016);
+      return;
+    }
     this.inside(this.prefs.cam === 'seat', p, dt, this.me);
     this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
     const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
-    this.fx.see = from ? Math.hypot(from[0] - p[P.x], from[2] - p[P.z]) : 0;
-    if (this.dh.guests && this.dh.guests.fx) {
-      this.dh.guests.fx.see = this.fx.see;
+    if (from) {
+      this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from);
+      if (this.dh.guests && this.dh.guests.fx) {
+        this.dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from);
+      }
     }
   }
 
@@ -2334,7 +2815,7 @@ export class Drive {
     this.cams.glance = this.prefs.glance * seatView().head;
     let K = null;
     if (who) {
-      K = this.does || (this.does = { rim: null, hand: 0, boost: 0 });
+      K = this.rimNow || (this.rimNow = { rim: null, hand: 0, boost: 0 });
       K.rim = who.input.rim !== null && who.input.rim !== undefined ? who.input.rim : null;
       K.hand = who.input.hand;
       K.boost = who.car.boost || 0;
@@ -2466,7 +2947,7 @@ export class Drive {
       const lead = this.leading ? them : me;
       const near = lead.judge.near || 0;
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
-      H.text('vsLine', H.vsLine, this.apart === undefined ? '' : `${Math.round(this.apart)} m ${this.leading ? 'behind you' : 'ahead'}`);
+      H.text('vsLine', H.vsLine, this.apart === undefined ? '' : (this.passed && !this.leading ? 'Drop back behind them' : `${Math.round(this.apart)} m ${this.leading ? (this.passed ? 'ahead' : 'behind you') : 'ahead'}`));
     } else if (this.mate && this.state === 'run') {
       const near = clamp(1 - (this.lead.gap - 0.9) / 8, 0, 1);
       this.mateMs = 1200;
@@ -2489,7 +2970,7 @@ export class Drive {
     H.put(L);
     if (this.mode === 'run' && this.state === 'run' && this.C.laps > 1 && !(this.underMs > 0)) {
       const lap = Math.min(this.C.laps, 1 + Math.floor(me.went / this.C.length));
-      H.text('under', H.under, `Lap ${lap} of ${this.C.laps}${this.best && this.best.total ? `, best ${this.best.total}` : ''}`);
+      H.text('under', H.under, `Lap ${lap} of ${this.C.laps}${this.best && this.best.total ? `, best ${mark(this.best.total)}` : ''}`);
     }
   }
 
@@ -2566,6 +3047,7 @@ export class Drive {
 
   aim(camera) {
     this.cams.aim(camera);
+    through(camera, this.peek);
     if (this.state === 'done' && this.hud && !this.hud.panel.hidden && camera.aspect > 1.2) {
       /* the verdict is on the left: the car goes in the right of the frame */
       camera.rotateY(Math.atan(Math.tan((this.cams.fov * Math.PI) / 360) * camera.aspect * 0.42));
@@ -2578,6 +3060,11 @@ export class Drive {
 
   dispose() {
     this.over = true;
+    this.dh.guests.eye = null;
+    this.dh.guests.busy = false;
+    again = this.state === 'garage' || this.state === 'film' ? null : {
+      map: this.dh.map, id: this.dh.id, mode: this.mode, at: performance.now(),
+    };
     if (this.dh.low) {
       this.dh.low(false);
     }

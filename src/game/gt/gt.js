@@ -58,7 +58,7 @@ import {
 } from './hud.js';
 import { Cockpit } from './cockpit.js';
 import {
-  SEAT_KEY, seatView, setSeat, seatRow, seatKey, eyeAt, dress,
+  SEAT_KEY, seatView, setSeat, seatRow, seatKey, eyeAt, dress, through, whole,
 } from '../../car/seatview.js';
 import {
   Director, HEAD, Log, cutsOf, nearestS,
@@ -67,7 +67,7 @@ import { DriveLine } from './driveline.js';
 import { TrackFx, smoking } from './trackfx.js';
 import { PLANS } from './plans.js';
 import {
-  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress,
+  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
 } from '../../input/rig.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
@@ -404,9 +404,16 @@ export class GtGame {
         name: 'Track',
         value: plan.name,
         small: lapLong(plan),
-        turn: (d) => {
+        turn: TRACKS.length > 1 ? (d) => {
           p.track = TRACKS[turn(TRACKS, TRACKS.indexOf(p.track), d)];
-        },
+        } : null,
+        open: () => this.env.pickTrack('car', { at: p.track, sheet: this.sheet }).then((to) => {
+          if (to && this.sheet) {
+            p.track = to.map;
+            this.changed();
+            this.sheet.draw();
+          }
+        }),
       }]),
       {
         name: 'Car',
@@ -683,6 +690,7 @@ export class GtGame {
       const m = await import('../../input/wheel.js');
       this.device = m.theWheel();
       this.hands.device = this.device;
+      this.rig.wheel = this.device;
       await this.device.wake();
     }
     return this.device;
@@ -712,10 +720,12 @@ export class GtGame {
         game: 'gt',
         wheel: () => this.wake(),
         set: this.device,
+        peek: (w) => this.peekAt(w),
         tab,
         done: () => {
           this.paging = null;
           this.hands.first = true;
+          this.wheelWas = null;
           if (then) {
             then();
           } else if (this.state === 'garage' && !this.gone) {
@@ -729,6 +739,35 @@ export class GtGame {
         this.page();
       }
     }
+  }
+
+  /* The eye in the driver's seat while the Controls page sets it up. */
+  peekAt(w) {
+    if (!w) {
+      whole();
+      this.inside(false);
+    }
+    if (Boolean(w) !== Boolean(this.peek)) {
+      this.look.ready = false;
+      this.camPos = null;
+    }
+    this.peek = w;
+  }
+
+  /* The car stands, and while the slider for the head is moved it is in a
+   * bend and on its brakes, or there would be nothing of it to see. */
+  peekSeat(dt) {
+    const b = this.cars.bikes[this.me];
+    const bend = this.peek.show === 'head';
+    const m = this.peekCar || (this.peekCar = { rpm: 0, gear: 1, spec: { redline: 1 } });
+    m.speed = bend ? 14 : 0;
+    m.steerAt = bend ? 0.25 : 0;
+    m.yawRate = 0;
+    this.shift = 0;
+    this.inside(true);
+    this.seat(dt, false, true, m, b.pose, b);
+    this.look.over = bend ? 0.9 : 0;
+    this.look.fore = 0;
   }
 
   /* The set up page and the results from a radio's sticks and a wheel's
@@ -963,20 +1002,21 @@ export class GtGame {
     const more = 'V camera, C look back, R back on the track, M help, G ghost.';
     const c = this.rig.cfg;
     const kind = drivenWith(this.rig, this.device);
+    const on = this.rig.hints(kind, 'view', 'back', 'restart', 'help', 'ghost', 'pause');
     if (OWN[kind] && (kind === 'stick' || this.rig.changed(kind))) {
-      return OWN[kind];
+      return `${OWN[kind]}\n${on}`;
     }
     if (kind === 'mouse') {
-      return `${MOUSE_SAYS}\n${more}`;
+      return `${MOUSE_SAYS}\n${on}`;
     }
     if (kind === 'wheel') {
-      return 'Your wheel and pedals drive it, the paddles change gear.\nV camera, R back on the track, M help, G ghost.';
+      return `Your wheel and pedals drive it, the paddles change gear.\n${on}`;
     }
     if (this.hasTouch) {
       return 'Drag on the left to steer. Go and Brake are on the right.';
     }
     if (kind === 'pad') {
-      return 'Triggers for gas and brake, left stick steers.\nY camera, X look back, up on the pad: back on the track.';
+      return `Triggers for gas and brake, left stick steers.\n${on}`;
     }
     if (c.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
       return `Pitch is gas and brake, roll steers. ${more}`;
@@ -988,28 +1028,29 @@ export class GtGame {
   tips() {
     const h = this.prefs.help;
     const { who } = this.hands;
+    const on = (...ids) => this.rig.hints(who, ...ids);
+    const gears = this.prefs.manual ? ['down', 'up'] : [];
     if (who === 'touch' || (this.hasTouch && who === 'keys')) {
       return `Drag on the left to steer. Go${h === 0 ? ', and it brakes for the corners' : ' and Brake are on the right'}.`;
     }
     if (who === 'wheel') {
-      return `Pedals to go and stop, your wheel to steer. ${h === 0 ? 'It brakes for the corners if you do not.' : (h < MANUAL ? 'Red arrows are where to brake.' : '')}\n${this.prefs.manual ? 'Paddles change gear. ' : ''}V: camera. R: back on the track.`;
+      return `Pedals to go and stop, your wheel to steer. ${h === 0 ? 'It brakes for the corners if you do not.' : (h < MANUAL ? 'Red arrows are where to brake.' : '')}\n${this.prefs.manual ? 'Paddles change gear. ' : ''}${on('view', 'restart')}`;
     }
     const brakes = h === 0 ? 'It brakes for the corners, you pick the line.' : 'Follow the arrows on the road: red is where to brake.';
     if (OWN[who] && (who === 'stick' || this.rig.changed(who))) {
-      return `${OWN[who]}\n${h < MANUAL ? brakes : ''}`;
+      return `${OWN[who]} ${h < MANUAL ? brakes : ''}\n${on('view', 'back', 'restart', ...gears)}`;
     }
     if (who === 'mouse') {
-      return `${MOUSE_SAYS}\n${h < MANUAL ? brakes : ''}`;
+      return `${MOUSE_SAYS} ${h < MANUAL ? brakes : ''}\n${on('view', 'back', 'restart')}`;
     }
     if (who === 'pad') {
-      return `Right trigger to go, left to brake, stick to steer. ${h < MANUAL ? brakes : ''}\nY: camera. X: look back.${this.prefs.manual ? ' Bumpers: gears.' : ''} Hold A: handbrake.`;
+      return `Right trigger to go, left to brake, stick to steer. ${h < MANUAL ? brakes : ''}\n${on('view', 'back', 'hand', 'restart', ...gears)}`;
     }
-    const keys = `V: camera. C: look back. R: back on the track.${this.prefs.manual ? ' E and Q: gears.' : ''}`;
     /* a radio, by what it has touched or, before that, by what flies here */
     if (who === 'radio' || (this.hands.first && this.env.keyboard && !this.env.keyboard())) {
-      return `Stick forward to go, back to brake, left and right to steer.\n${h < MANUAL ? `${brakes}\n` : ''}V: camera. C: look back. R: back on the track.${this.prefs.manual ? ' The other stick, left and right: gears.' : ''}`;
+      return `Stick forward to go, back to brake, left and right to steer.\n${h < MANUAL ? `${brakes}\n` : ''}${on('view', 'back', 'restart')}${this.prefs.manual ? ' The other stick, left and right: gears.' : ''}`;
     }
-    return `W to go, S to brake, A and D to steer.\n${h < MANUAL ? `${brakes}\n` : ''}${keys}`;
+    return `W to go, S to brake, A and D to steer.\n${h < MANUAL ? `${brakes}\n` : ''}${on('view', 'back', 'restart', ...gears)}`;
   }
 
   /* What the row that picks the rivals says of the step picked: which it is,
@@ -1031,6 +1072,15 @@ export class GtGame {
     const dt = Math.min(0.1, dtMs / 1000);
     const now = performance.now();
     const H = this.hud;
+    /* the pause is the shell's, and a rim and a joystick walk it too */
+    if (paused && !this.paging && this.env.menu) {
+      const W = this.device && this.device.ready ? this.device.read() : null;
+      for (const k of pausePress(this.rig, W, this.pausedAs || (this.pausedAs = {}))) {
+        this.env.menu(k);
+      }
+    } else if (!paused) {
+      this.pausedAs = null;
+    }
     if (H) {
       H.flag('paused', H.box, 'is-paused', paused);
     }
@@ -1289,7 +1339,11 @@ export class GtGame {
       const lock = m.wheels.reduce((a, w) => Math.max(a, w.slide), 0);
       const a = this.kerb ? 0.45 : (this.loose ? 0.5 : 0);
       const b = clamp((lock - 1) * 0.35, 0, 0.6);
-      if ((a || b) && m.speed > 6) {
+      const shift = m.gear !== this.wasGear;
+      this.wasGear = m.gear;
+      if (shift && m.speed > 6 && !a) {
+        this.hands.rumble(0.35, 0.2, 90);
+      } else if ((a || b) && m.speed > 6) {
         this.hands.rumble(a, Math.max(a * 0.5, b), 110);
       }
     }
@@ -1323,6 +1377,7 @@ export class GtGame {
     const lock = Math.max(F[0].slide, F[1].slide) > 1.4 && this.hands.input.brake > 0.3 ? 1 : 0;
     const buzz = (kerb * 0.55 + loose * 0.35 + lock * 0.5) * v;
     w.push(m.rim + j + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), m.rimK, m.spec.oil * Math.min(1, m.speed / 40));
+    w.lights(m.rpm / m.spec.redline);
   }
 
   calm() {
@@ -2006,6 +2061,10 @@ export class GtGame {
   /* ---------------------------------------------------------------- */
 
   showroom(dt) {
+    if (this.peek) {
+      this.peekSeat(dt);
+      return;
+    }
     const p = this.cars.bikes[this.me].pose;
     const a = STAND.look + Math.sin(this.spinAt * 0.16) * 0.55;
     const fx = p[P.hx];
@@ -2059,7 +2118,7 @@ export class GtGame {
     this.camPos = null;
     this.look.ready = false;
     this.say(CAM_NAMES[mode]);
-    if ((mode === 'bonnet' || mode === 'cockpit') && !this.fovSaid && this.hud && this.hands.who !== 'touch' && !this.hasTouch) {
+    if ((mode === 'bonnet' || mode === 'cockpit') && !this.fovSaid && this.hud && ['keys', 'mouse'].includes(this.hands.who) && !this.hasTouch) {
       this.fovSaid = true;
       this.hud.tell('Minus and equals: field of view. Square brackets: height', 2800);
     }
@@ -2077,6 +2136,10 @@ export class GtGame {
     const b = this.cars.bikes[this.me];
     const p = b.pose;
     this.shift = 0;
+    if (this.peek) {
+      this.peekSeat(0.016);
+      return;
+    }
     if (this.camMode === 'friend') {
       const f = this.filmers.get(this.friend);
       if (f && performance.now() - f.at < FILMER_GONE_MS) {
@@ -2256,13 +2319,13 @@ export class GtGame {
     this.cam[5] = this.cam[2] + p[4] * 10;
     this.fov = fov || (inside ? 62 : 66) + 9 * clamp((v - 14) / 56, 0, 1);
     if (inside) {
-      const c = this.player;
+      const c = this.race ? this.player : null;
       const D = this.dial || (this.dial = {});
       D.revs = m.rpm / m.spec.redline;
       D.gear = m.gear;
       D.v = v;
-      D.place = this.race.practice ? '' : `P${c.place}`;
-      D.lap = this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
+      D.place = !c || this.race.practice ? '' : `P${c.place}`;
+      D.lap = !c || this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
       D.said = '';
       this.cockpit.set(m.steerAt, D, performance.now());
     }
@@ -2292,7 +2355,8 @@ export class GtGame {
       camera.quaternion.copy(this.quat);
     }
     /* a page is on the left: what it is about goes to the right of it */
-    if ((this.state === 'garage' || this.table || (this.reel && !this.screen)) && camera.aspect > 1.2) {
+    through(camera, this.peek);
+    if (!this.peek && (this.state === 'garage' || this.table || (this.reel && !this.screen)) && camera.aspect > 1.2) {
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * (this.shift || 0.36)));
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
@@ -2764,7 +2828,7 @@ export class GtGame {
     this.still = R.clock > 4 && !c.done && c.speed < 1.5 ? (this.still || now) : 0;
     if (this.still && now - this.still > 2500) {
       const { who } = this.hands;
-      H.tell(who === 'touch' ? 'Tap Reset to get back' : (who === 'pad' ? 'Up on the pad: back on the track' : 'R: back on the track'), 400, true);
+      H.tell(who === 'touch' ? 'Tap Reset to get back' : (this.rig.hints(who === 'radio' ? 'keys' : who, 'restart') || 'R: back on the track'), 400, true);
     }
     if (now - (this.towerAt || 0) < 260) {
       return;
@@ -2896,6 +2960,7 @@ export class GtGame {
   pauseValues() {
     const p = this.prefs;
     return {
+      keys: ['', 'keys', 'mouse', 'touch', 'radio'].includes(this.hands.who),
       'ride-cam': this.camMode === 'friend' ? 'A friend' : CAM_NAMES[p.cam],
       'ride-mode': HELP[p.help].name,
       'ride-steady': p.line ? 'On' : 'Off',

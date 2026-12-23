@@ -37,6 +37,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 /* As much of three.js as a mesh is made of: the page has it from a CDN, and
@@ -70,6 +71,7 @@ const { nearest, pick, ring } = await import('../src/maps/gtring/course.js');
 const { VENUES } = await import('../src/maps/gtring/venues.js');
 const { buildLayout } = await import('../src/maps/gtring/layout.js');
 const { circuitGround } = await import('../src/maps/gtring/ground.js');
+const KNOWN = [...readFileSync(new URL('../src/maps/gtring/woods.js', import.meta.url), 'utf8').matchAll(/^ {2}(\w+): \{ n: /gm)].map((m) => m[1]);
 const { venueLand, venueRoad } = await import('../src/maps/gtring/venuemesh.js');
 
 let failed = 0;
@@ -179,18 +181,27 @@ for (const [id, set] of Object.entries(VENUES)) {
   let worst = 0;
   let sum = 0;
   let n = 0;
-  const { way } = data;
+  const { way, astray = [] } = data;
+  /* where the map of the world itself is off the road, which the survey says
+   * by hand after a look at the heights: said here, and not counted */
+  let strayed = 0;
   for (let k = 0; k + 3 < way.length; k += 2) {
     const m = Math.max(1, Math.ceil(Math.hypot(way[k + 2] - way[k], way[k + 3] - way[k + 1])));
     for (let q = 0; q < m; q += 1) {
-      const d = off(way[k] + ((way[k + 2] - way[k]) * q) / m, way[k + 1] + ((way[k + 3] - way[k + 1]) * q) / m, line, !data.open);
+      const x = way[k] + ((way[k + 2] - way[k]) * q) / m;
+      const z = way[k + 1] + ((way[k + 3] - way[k + 1]) * q) / m;
+      const d = off(x, z, line, !data.open);
+      if (astray.some(([ax, az, r]) => Math.hypot(x - ax, z - az) < r)) {
+        strayed = Math.max(strayed, d);
+        continue;
+      }
       worst = Math.max(worst, d);
       sum += d;
       n += 1;
     }
   }
   const widest = Math.max(...R.half);
-  check('the road lies where the map of the world has it', worst < widest && sum / n < 2, `${(R.gone ? R.end : R.length).toFixed(0)} m; ${worst.toFixed(1)} m from it at worst, ${(sum / n).toFixed(1)} on the whole, and the road ${(Math.min(...R.half) * 2).toFixed(1)} to ${(widest * 2).toFixed(1)} m wide`);
+  check('the road lies where the map of the world has it', worst < widest && sum / n < 2, `${(R.gone ? R.end : R.length).toFixed(0)} m; ${worst.toFixed(1)} m from it at worst, ${(sum / n).toFixed(1)} on the whole, and the road ${(Math.min(...R.half) * 2).toFixed(1)} to ${(widest * 2).toFixed(1)} m wide${strayed ? `; and ${strayed.toFixed(1)} m where the map of the world goes another way (docs/venues-*.md says why)` : ''}`);
   const sx = undo(data.x, 100);
   const sz = undo(data.z, 100);
   worst = 0;
@@ -261,6 +272,8 @@ for (const [id, set] of Object.entries(VENUES)) {
   check('nobody does', walkers === 0, `${L.B.people.length} people`);
   check('a quad has room to take off', reach > 1.5, `the nearest thing is ${reach.toFixed(1)} m away`);
   check('its gaps are open', shut.size === 0, shut.size ? [...shut].join(', ') : `${L.gaps.length} of them: ${L.gaps.map((g) => g.name).join(', ')}`);
+  const odd = [...new Set(L.B.trees.map((t) => t.kind))].filter((k) => !KNOWN.includes(k));
+  check('its trees are kinds the woods can draw far off', !odd.length, odd.join(', ') || [...new Set(L.B.trees.map((t) => t.kind))].join(', '));
   console.log(`        ${L.parts.length} parts, ${L.B.trees.length} trees`);
 }
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -5062,8 +5062,10 @@ async function sceneDrive() {
     check('and there is no bot to battle in a room', !(await page.evaluate(`${R}.modes().some((m) => m[0] === 'battle')`)));
     await shot('garage');
     check('the friend is told which car this is', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.kit === 0 && x.data.marks.length === 0), 15000), JSON.stringify(kite.heard.filter((x) => x.name === 'drMark').map((x) => x.data)));
-    check('the friend hears a car', await until(() => hearing() && (me.ride & 0x20) === 0x20, 10000));
+    /* a car with nobody driving it yet is on nobody's road (drive.js wire) */
+    check('and not that it stands on the line while its driver is in the garage', await until(() => hearing() && (me.ride & 0x20) === 0, 10000));
     await page.evaluate(`(() => { ${R}.begin('free'); return 1; })()`);
+    check('the friend hears a car', await until(() => hearing() && (me.ride & 0x20) === 0x20, 10000));
     /* the page's car goes where the friend is going, a little behind */
     await page.evaluate(`(() => { const r = ${R}; const me = r.me; me.seat(${G}[0] ? r.C.startS : 0, 0, 0); return 1; })()`);
     s = C.startS + 14;
@@ -5360,7 +5362,7 @@ async function sceneCards(id, map) {
     await page.until("Boolean(document.querySelector('.df-page'))", 30000);
     await wait(600);
     await shot('door');
-    await page.evaluate("(() => { const b = [...document.querySelectorAll('.df-page button')].find((e) => /^(Make a game|Drive with friends)$/i.test(e.textContent.trim())); b.click(); return 1; })()");
+    await page.evaluate("(() => { const b = [...document.querySelectorAll('.df-page button')].find((e) => /^(Make a game|(Race|Drive|Ride|Surf) with friends)$/i.test(e.textContent.trim())); b.click(); return 1; })()");
     for (let i = 0; i < 8; i += 1) {
       if (await page.evaluate("[...document.querySelectorAll('#tg .sheet')].some((e) => e.getBoundingClientRect().width > 0)")) break;
       if (await page.evaluate("Boolean(document.querySelector('.df-page'))")) await page.tap('Enter');
@@ -5384,6 +5386,9 @@ async function sceneCards(id, map) {
     await page.evaluate("(() => { const b = document.querySelector('.gs.is-setup .gs-go'); if (b) b.click(); return 1; })()");
     check('and out in it at one press or none', await page.until("!document.querySelector('.gs.is-setup')", 20000).then(() => true, () => false));
     check('and a friend who joins by the code sees them in it', await until(() => [...seen.values()].some((r) => (r & 0x20) === 0x20), 20000), [...seen].join(' '));
+    /* The start a host presses has to reach the friend: for a day no room
+     * opened from a card had a game, so nobody's race began but the host's. */
+    check('the room is the game\'s, and not a free flight', Boolean(kite.s.room) && kite.s.room.game === 'drift', JSON.stringify(kite.s.room && kite.s.room.game));
     await wait(1500);
     check('with nothing laid over the whole of it', await page.evaluate("[...document.querySelectorAll('.surf-wipe')].every((e) => e.hidden || Number(e.style.getPropertyValue('--w')) < 0.9)"));
     await shot('out');

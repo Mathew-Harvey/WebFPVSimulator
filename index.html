@@ -2955,12 +2955,10 @@
       /* a set up page may be as tall as the window: nothing shows round it */
       .is-riding.is-setup .music-dock { visibility: hidden; }
       .is-riding .touch-fly .touch-pause { z-index: 7; pointer-events: auto; }
-      /* In a room the round's clock and best reel stay: the marks over the
-         other quads and the pilot's own reel are the camera's. */
-      .is-riding .df-hud > :is(.df-canvas, .df-me-panel, .df-call, .df-pop-call, .df-feed) { display: none !important; }
-      /* At the wheel of a drift car none of it is the driver's: the round is
-         the filmers', and the driver has a score of their own. */
-      .is-driving .df-hud { display: none !important; }
+      /* The room's round is the filmers': whoever is riding, surfing or at a
+         wheel has a clock and a score of their own, and the filmers' table
+         came down over the wave a minute into every one. */
+      .is-riding .df-hud { display: none !important; }
       .is-film #tg .roomchip { display: none; }
       .is-reeled .film-card { display: none !important; }
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
@@ -3478,6 +3476,10 @@
       html:has(#tg.has-modal) .screen-courses.is-gamepick > *,
       html:has(.name-dialog:not([hidden])):has(.screen-courses.is-gamepick) .frame-top,
       html:has(#tg.has-modal):has(.screen-courses.is-gamepick) .frame-top { visibility: hidden; }
+      /* Picking where to drive (src/ui/ui.js pickToDrive): the quad's rows
+         under the picker, the whoops' shelf and the rooms are not asked. */
+      .is-carpick :is(.screen-freestyle, .screen-courses) :is(.menu, .menu-scroll, .menu-foot, .menu-note),
+      .is-carpick .wp-rail > .wp-shelf:nth-child(n+3) { display: none; }
       .host-band > * { transform: skewX(4deg); }
       .host-band-words {
         flex: 1 1 auto; min-width: 0;

@@ -147,13 +147,16 @@ export class Person {
         k += C.k[C.wrap(Math.round((on.s + m + g) / C.ds))] / 3;
       }
       const a = Math.abs(k);
-      if (a > 1 / 70) {
-        const ok = Math.sqrt(w.lat / a);
+      /* a long sweep is no bend to slide, but it has a speed of its own */
+      if (a > 1 / 160) {
+        /* a wall that leans in is seen to, and it takes more speed */
+        const bank = C.lean ? Math.max(0, 9.81 * C.lean[C.wrap(Math.round((on.s + m) / C.ds))] * Math.sign(k)) * 0.8 : 0;
+        const ok = Math.sqrt((w.lat + bank) / a);
         const now = Math.sqrt(ok * ok + 2 * w.stop * Math.max(0, m - 3));
         if (now < ask) {
           ask = now;
         }
-        if (bendAt === 99) {
+        if (a > 1 / 70 && bendAt === 99) {
           bendAt = m;
           dir = Math.sign(k);
         }

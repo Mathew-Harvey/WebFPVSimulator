@@ -41,20 +41,20 @@ const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 export const SKILLS = [
   {
-    name: 'Rookie', angle: 0.5, pace: 0.96, top: 23, gap: 5.5, wander: 0.4,
+    name: 'Rookie', angle: 0.5, pace: 0.96, top: 27, gap: 5.5, wander: 0.4, line: 0.6,
   },
   {
-    name: 'Pro', angle: 0.66, pace: 0.99, top: 26, gap: 2.8, wander: 0.2,
+    name: 'Pro', angle: 0.66, pace: 0.99, top: 28.5, gap: 2.8, wander: 0.2, line: 0.8,
   },
   {
-    name: 'Legend', angle: 0.84, pace: 1.01, top: 30, gap: 1.4, wander: 0.05,
+    name: 'Legend', angle: 0.84, pace: 1.01, top: 30, gap: 1.4, wander: 0.05, line: 1,
   },
 ];
 
 /* The driver in the other seat (./help.js): nobody's rival, so what a rival is
  * given to be beaten by is never taken from the help. */
 export const HELPER = {
-  name: '', angle: 0.5, pace: 0.95, top: 21, gap: 5.5, wander: 0.3,
+  name: '', angle: 0.5, pace: 0.95, top: 24, gap: 5.5, wander: 0.3, line: 0.6,
 };
 
 /*
@@ -282,7 +282,7 @@ export function planOf(C, skill) {
     hi[i] = k > 0 ? Math.min(hi[i], crook) : hi[i];
     lo[i] = k < 0 ? Math.max(lo[i], -crook) : lo[i];
   }
-  const inside = Math.max(0.8, Math.min(C.roam || 99, edge)) * (S.line === undefined ? 1 : S.line);
+  const inside = Math.max(0.8, Math.min(C.roam || 99, H.reach, edge)) * (S.line === undefined ? 1 : S.line);
   const pulls = [];
   for (const c of C.corners) {
     const big = clamp(c.turn / 1.5, 0.3, 1);
@@ -336,7 +336,7 @@ export function planOf(C, skill) {
   const tight = new Float32Array(n);
   for (let i = 0; i < n; i += 1) {
     let k = 0;
-    for (let q = -3; q <= 3; q += 1) {
+    for (let q = -1; q <= 1; q += 1) {
       k = Math.max(k, Math.abs(line[wrap(i + q)]));
     }
     tight[i] = k;
@@ -398,9 +398,9 @@ export function planOf(C, skill) {
  * car goes, how hard the marks pull, what a bend is taken at and braked for.
  */
 export const HANDS = {
-  front: 0.016, yaw: 0.42, see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, drop: 1.8, low: 0.2, share: 0.3, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
-  mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, go: 1, lift: 0.14, push: 0.12,
-  crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002757, rest0: 0.000002, bound: 0.004, smooth: 4.335, lead: 0.5, end: 0.5, home: 0.7,
+  front: 0.016, yaw: 0.42, see: 3.341, seeV: 0.2, tau: 0.3058, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, drop: 1.8, low: 0.1906, share: 0.3235, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
+  mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, go: 0.9951, lift: 0.1602, push: 0.12,
+  reach: 4, crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002775, rest0: 0.000002, bound: 0.004, smooth: 6.5, lead: 0.5, end: 0.5, home: 0.7,
   lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,
 };
 

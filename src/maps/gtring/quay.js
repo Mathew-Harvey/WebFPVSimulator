@@ -28,8 +28,10 @@
 import { rng } from '../northpole/frame.js';
 import { beyond, PIT } from './layout.js';
 
-const TEAMS = ['dhRed', 'dhNavy', 'dhTeal', 'dhYellow', 'dhOrange', 'dhPurple', 'dhLime', 'dhWhite'];
-const CARS = ['dhRed', 'dhWhite', 'dhNavy', 'dhMetal', 'dhIron', 'dhTeal', 'dhYellow', 'dhWhite', 'dhOrange'];
+/* few colours, and the same few: each one more in a square of the map is one
+ * more thing to draw there */
+const TEAMS = ['dhRed', 'dhNavy', 'dhWhite', 'dhOrange', 'dhNavy', 'dhRed', 'dhOrange', 'dhWhite'];
+const CARS = ['dhRed', 'dhWhite', 'dhNavy', 'dhIron', 'dhWhite'];
 const Y0 = 6;
 
 /* A car parked, its nose along x or along z. */
@@ -44,7 +46,7 @@ function parked(B, x, y, z, m, alongX) {
 /* A shipping box, its ribs and its doors, `n` high. */
 function boxes(B, R, x, y, z, n) {
   for (let k = 0; k < n; k += 1) {
-    const m = ['dhRed', 'dhNavy', 'dhTeal', 'dhOrange', 'dhWhite', 'dhYellow'][Math.floor(R.next() * 6)];
+    const m = ['dhRed', 'dhNavy', 'dhWhite'][Math.floor(R.next() * 3)];
     const h = y + k * 2.62;
     B.box(m, x - 3.05, h, z - 1.22, x + 3.05, h + 2.58, z + 1.22, { name: 'container' });
     B.dress(() => {
@@ -86,9 +88,9 @@ function backs(B, set, R, person) {
       for (let q = 0; q < 4; q += 1) {
         const x = (k % 2 ? a + 0.8 : b - 3.2) + q * 0.78;
         B.cyl('dhIron', [x, Y0, z0 - 5.2], [x, Y0 + 1.1, z0 - 5.2], 0.35, 10);
-        B.cyl(q % 2 ? 'dhRed' : 'dhYellow', [x, Y0 + 1.1, z0 - 5.2], [x, Y0 + 1.13, z0 - 5.2], 0.2, 10);
+        B.cyl(q % 2 ? 'dhRed' : 'dhWhite', [x, Y0 + 1.1, z0 - 5.2], [x, Y0 + 1.13, z0 - 5.2], 0.2, 10);
       }
-      B.box('dhTimber', b - 2, Y0, z0 - 3.4, b - 0.7, Y0 + 0.9, z0 - 2.3, {});
+      B.box('dhWhite', b - 2, Y0, z0 - 3.4, b - 0.7, Y0 + 0.9, z0 - 2.3, {});
       B.box(m, b - 1.8, Y0 + 0.9, z0 - 3.2, b - 0.9, Y0 + 1.5, z0 - 2.5, {});
     });
     for (let q = 0; q < 3; q += 1) {
@@ -104,10 +106,10 @@ function backs(B, set, R, person) {
   B.box('dhNavy', x0 + 2, Y0 + 5.0, z0 - 0.05, x1 - 2, Y0 + 5.5, z0, { solid: false });
   /* on the roof: air plant, a strip of skylights, flags along the front */
   for (let x = x0 + 14; x < x1 - 8; x += 25) {
-    B.box('dhMetal', x - 2, Y0 + 9.7, z0 + 2, x + 2, Y0 + 11, z0 + 5, { name: 'roof plant' });
+    B.box('dhIron', x - 2, Y0 + 9.7, z0 + 2, x + 2, Y0 + 11, z0 + 5, { name: 'roof plant' });
     for (let q = 6; q < 20 && x + q + 3 < x1; q += 4.4) {
       B.box('dhWhite', x + q - 0.2, Y0 + 9.7, z0 + 2.8, x + q + 3.2, Y0 + 9.95, z0 + 6.2, { solid: false });
-      B.box('dhTileBlue', x + q, Y0 + 9.7, z0 + 3, x + q + 3, Y0 + 10.05, z0 + 6, { solid: false });
+      B.box('dhWindow', x + q, Y0 + 9.7, z0 + 3, x + q + 3, Y0 + 10.05, z0 + 6, { solid: false });
     }
   }
 }
@@ -126,7 +128,7 @@ function lounge(B, x, z, m, person, R) {
     B.panes.push({ x: u, y: Y0 + 5, z: z + 3.43, w: 5.4, h: 2.3, face: 'z+' });
   }
   for (const u of [-L + 3, 0, L - 0.4]) {
-    B.post('dhMetal', x + u, z + 2.8, Y0 + 6.8, Y0 + 9.4, 0.07, { name: 'team house' });
+    B.post('dhIron', x + u, z + 2.8, Y0 + 6.8, Y0 + 9.4, 0.07, { name: 'team house' });
   }
   B.box('dhWhite', x - L + 2, Y0 + 9.4, z - 1.4, x + L + 0.4, Y0 + 9.6, z + 3.8, { name: 'team house roof' });
   B.box('dhWindow', x - L + 2.4, Y0 + 6.8, z + 3.3, x + L, Y0 + 7.8, z + 3.36, { solid: false });
@@ -145,7 +147,7 @@ function paddock(B, set, R, person, take) {
       /* between them tables under parasols */
       const x = -238 + k * 62 + e;
       const m = TEAMS[(k + e) % 8];
-      B.post('dhMetal', x, z + 4, Y0, Y0 + 2.6, 0.05, { name: 'parasol' });
+      B.post('dhIron', x, z + 4, Y0, Y0 + 2.6, 0.05, { name: 'parasol' });
       B.cone(m, x, Y0 + 2.15, z + 4, 1.7, 0.65, 8);
       B.cyl('dhWhite', [x, Y0 + 0.7, z + 4], [x, Y0 + 0.76, z + 4], 0.7, 10);
       person(x + 1, Y0, z + 4.2, false);
@@ -165,29 +167,29 @@ function paddock(B, set, R, person, take) {
       B.post('dhWhite', x + u, v, Y0, Y0 + 3, 0.08, { name: 'tent post' });
     }
     B.box(m, x - 5.8, Y0, 158, x - 1.5, Y0 + 1.9, 158.5, { name: 'tool chest' });
-    B.box('dhTimber', x + 1.4, Y0, 157.4, x + 3.6, Y0 + 1.1, 158.8, { name: 'crate' });
-    B.box('dhNavy', x + 1.7, Y0 + 1.1, 157.6, x + 3, Y0 + 1.8, 158.6, { name: 'crate' });
+    B.box(m, x + 1.4, Y0, 157.4, x + 3.6, Y0 + 1.1, 158.8, { name: 'crate' });
+    B.box(m, x + 1.7, Y0 + 1.1, 157.6, x + 3, Y0 + 1.8, 158.6, { name: 'crate' });
     for (let q = 0; q < 4; q += 1) {
       person(x - 4 + q * 2.6 + R.range(-0.5, 0.5), Y0, 160 + R.range(-0.6, 4), false);
     }
     take(x - 7, 151, x + 7, 167);
   }
   /* whoever walks up and down it */
-  for (let k = 0; k < 110; k += 1) {
+  for (let k = 0; k < 46; k += 1) {
     person(R.range(-196, 220), Y0, R.range(171, 182), false);
   }
   /* cars left where there was room: two rows at the back, a field of them
    * at the end by the first corner, a few by the tyre store */
   for (let x = -214; x < 240; x += 3) {
     if (R.chance(0.62) && (x + 238) % 62 > 1) {
-      parked(B, x, Y0, 143.2, CARS[Math.floor(R.next() * 9)], false);
+      parked(B, x, Y0, 143.2, CARS[Math.floor(R.next() * CARS.length)], false);
     }
   }
   for (let r = 0; r < 6; r += 1) {
     for (let x = 226; x < 318; x += 3) {
       const v = 136 + r * 11 + (r % 2 ? 0 : 5.4);
       if (R.chance(0.72) && beyond(x, v) > 3) {
-        parked(B, x, Y0, v, CARS[Math.floor(R.next() * 9)], false);
+        parked(B, x, Y0, v, CARS[Math.floor(R.next() * CARS.length)], false);
       }
     }
   }
@@ -195,7 +197,7 @@ function paddock(B, set, R, person, take) {
   take(222, 126, 322, 206);
   /* the west end: the tyre store and the fuel */
   B.box('dhPlaster', -262, Y0 - 0.5, 168, -226, Y0 + 5.6, 184, { name: 'tyre store' });
-  B.prism('dhTileBlue', 'x', [[167, Y0 + 5.5], [176, Y0 + 8.4], [185, Y0 + 5.5], [185, Y0 + 5.2], [167, Y0 + 5.2]], -263, -225);
+  B.prism('dhWindow', 'x', [[167, Y0 + 5.5], [176, Y0 + 8.4], [185, Y0 + 5.5], [185, Y0 + 5.2], [167, Y0 + 5.2]], -263, -225);
   B.hidden(-262, Y0 + 5.6, 171, -226, Y0 + 7.4, 181, 'wall', 'tyre store roof');
   for (let k = 0; k < 4; k += 1) {
     const x = -257.5 + k * 9;
@@ -238,7 +240,7 @@ function stores(B, x, z, n, word) {
       put('dhWhite', -2.5, 2.5, 0, 4.5, 0.1);
       put('dhTeal', -2.1, 2.1, 0, 4.1, 0.14);
       put('dhWhite', -7.5, 7.5, 5.3, 5.6, 0.12);
-      put('dhStone', -7.5, 7.5, 0, 0.8, 0.12);
+      put('dhWhite', -7.5, 7.5, 0, 0.8, 0.12);
       for (const u of [-5, 5]) {
         put('dhWhite', u - 1.1, u + 1.1, 1.5, 4.2, 0.1);
         B.panes.push({ x: m + u, y: Y0 + 2.85, z: v + s * 0.12, w: 1.7, h: 2.2, face: f });
@@ -292,20 +294,20 @@ function crane(B, x, z, up) {
 function stalls(B, R, x0, x1, z, person) {
   let k = 0;
   for (let x = x0; x < x1; x += 9.4) {
-    const m = ['dhRed', 'dhTeal', 'dhYellow', 'dhNavy', 'dhOrange', 'dhPurple'][k % 6];
+    const m = ['dhRed', 'dhOrange', 'dhNavy'][k % 3];
     for (let q = 0; q < 4; q += 1) {
       B.prism(q % 2 ? 'dhWhite' : m, 'x', [[z - 2.6, Y0 + 3.5], [z + 2.4, Y0 + 2.7], [z + 2.4, Y0 + 2.3], [z + 2.46, Y0 + 2.3], [z + 2.46, Y0 + 2.8], [z - 2.6, Y0 + 3.62]], x - 3 + q * 1.5, x - 1.5 + q * 1.5);
     }
-    B.box('dhTimber', x - 2.9, Y0, z - 2.4, x + 2.9, Y0 + 3.3, z - 2.2, { name: 'stall' });
+    B.box('dhStoneDark', x - 2.9, Y0, z - 2.4, x + 2.9, Y0 + 3.3, z - 2.2, { name: 'stall' });
     B.box(m, x - 2.8, Y0, z + 1, x + 2.8, Y0 + 1.05, z + 1.5, { name: 'stall' });
     B.box('dhWhite', x - 2.9, Y0 + 1.05, z + 0.9, x + 2.9, Y0 + 1.12, z + 1.7, { solid: false });
     B.hidden(x - 3, Y0 + 2.7, z - 2.5, x + 3, Y0 + 3.4, z + 2.2, 'wall', 'stall roof');
     for (const u of [-2.9, 2.9]) {
-      B.post('dhTimber', x + u, z + 2.2, Y0, Y0 + 2.7, 0.06, { name: 'stall post' });
+      B.post('dhStoneDark', x + u, z + 2.2, Y0, Y0 + 2.7, 0.06, { name: 'stall post' });
       B.cyl('dhLantern', [x + u, Y0 + 2, z + 2.4], [x + u, Y0 + 2.5, z + 2.4], 0.2, 8);
     }
     person(x - 0.8, Y0, z + 0.3, false);
-    const n = Math.floor(R.range(1, 6));
+    const n = Math.floor(R.range(0, 4));
     for (let q = 0; q < n; q += 1) {
       person(x + R.range(-1, 1), Y0, z + 2.6 + q * 0.95, R.chance(0.1));
     }
@@ -339,7 +341,7 @@ export function quay(B, C, set, G, { person, take, free }) {
   backs(B, set, R, person);
   paddock(B, set, R, person, take);
   stalls(B, R, -196, 200, 291, person);
-  for (let k = 0; k < 90; k += 1) {
+  for (let k = 0; k < 40; k += 1) {
     person(R.range(-200, 206), Y0, R.range(297, 308), R.chance(0.08));
   }
   stores(B, 226, 268, 4, 'webfpv');

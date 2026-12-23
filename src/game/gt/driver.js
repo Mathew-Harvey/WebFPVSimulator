@@ -448,7 +448,7 @@ export class Driver {
         this.pass = 0;
         this.rest = 1.6 + 2.4 * this.rand();
       } else {
-        want = clamp(c.d + this.passSide * 2.7, -room, room) - lineD;
+        want = this.beside(c, this.passSide, room, lineD, me, cars);
       }
     } else if (front && (this.rest <= 0 || parked)) {
       const closing = v - front.speed;
@@ -480,7 +480,7 @@ export class Driver {
           this.dived = turn;
           this.passSide = side;
           this.target = front;
-          want = clamp(front.d + side * 2.7, -room, room) - lineD;
+          want = this.beside(front, side, room, lineD, me, cars);
         }
       }
     } else if (behind && gapB < 15 && !beside && toCorner < 200 && toCorner > 80 && behind.speed > v - 0.5 && who.nerve > 0.55 && this.moved <= 0) {
@@ -552,6 +552,27 @@ export class Driver {
     /* the tow: straight behind and close */
     const inTow = front && Math.abs(front.d - me.d) < 1.6 && v > 25;
     this.car.tow = inTow ? 1 - 0.3 * clamp(1 - gapF / TOW, 0, 1) : 1;
+  }
+
+  /* How far off the line is beside `c`. Off the line where IT is, for one that
+   * has stopped: the line crosses the whole road out of a bend, and a place
+   * that was beside it from forty metres back was on top of it. And beside
+   * all of them that stand there: beside the last of a queue is behind the
+   * one it is queueing for. */
+  beside(c, side, room, lineD, me, cars) {
+    const R = ring();
+    let to = stopped(c) ? -Infinity : side * (clamp(c.d + side * 2.7, -room, room) - lineD);
+    for (const o of cars) {
+      if (o === me || !o.on || !stopped(o)) {
+        continue;
+      }
+      const g = wrap(o.s - me.s, R.length);
+      if (g > 0 && (o === c || (g < 40 && wrap(o.s - c.s, R.length) > 0))) {
+        const most = R.half[o.at.i] - 1.05;
+        to = Math.max(to, side * (clamp(o.d + side * 2.7, -most, most) - R.lineD[o.at.i]));
+      }
+    }
+    return to > -Infinity ? side * to : this.want;
   }
 
   /*

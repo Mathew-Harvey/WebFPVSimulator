@@ -177,10 +177,10 @@ export class TrackFx {
       const side = (i % 2 ? 1 : -1) * (T + 0.1);
       const back = Math.min(dt, -t);
       this.fx.smoke(x0 - hz * side - p[P.vx] * back - hx * 0.4, p[P.y] + 0.02, z0 + hx * side - p[P.vz] * back - hz * 0.4,
-        p[P.vx] * 0.55, p[P.vz] * 0.55, stones ? (i % 3 ? 0.2 : 0.5 + 0.35 * Math.min(1, v / 30)) : 0.16, EARTH[kind], slot > 0);
+        p[P.vx] * 0.55, p[P.vz] * 0.55, stones ? (i % 3 ? 0.2 : 0.5 + 0.35 * Math.min(1, v / 30)) : 0.07, EARTH[kind], slot > 0);
       /* close enough to stand in one another: further apart it is a row of
        * balls, and not a cloud */
-      t += (stones ? 0.5 : 1.3) / Math.max(10, v) * this.thin;
+      t += (stones ? 0.5 : 0.42) / Math.max(10, v) * this.thin;
     }
     this.turn = (this.turn + 1) % 6;
     this.dust.set(slot, Math.max(t, 0));

@@ -2528,6 +2528,27 @@ async function garaged(opts) {
   return { page, ev, until };
 }
 
+/* Alone on a quad, B gets in: the pause's own row and the line under the
+ * takeoff said so in all four games and it worked only in a room. */
+async function sceneGetIn(map) {
+  console.log(`get in: B alone on ${map}`);
+  const { page, ev, until } = await flying(map);
+  try {
+    await sleep(600);
+    check('on a quad to begin with', await ev('return !window.__ride();'));
+    await press(page, 'KeyB', 'b', 66);
+    check('B gets in, on its first page', await until("return Boolean(window.__ride()) && document.body.classList.contains('is-riding');", 60000));
+    await ev('window.__ride().setDown && window.__ride().setDown(); return 1;');
+    await sleep(600);
+    await press(page, 'KeyB', 'b', 66);
+    const out = await until('return !window.__ride();', 8000);
+    check('and out again', out, await ev('const r = window.__ride(); return r ? r.state : "";'));
+    check('no page errors', pageErrors(page).length === 0, pageErrors(page).join(' | ').slice(0, 300));
+  } finally {
+    await page.close();
+  }
+}
+
 async function sceneGt() {
   console.log('gt: from the card to the flag');
   const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1' });
@@ -3174,6 +3195,9 @@ try {
   if (wanted('drivering')) await sceneDriveRing();
   if (wanted('drivesound')) await sceneDriveSound();
   if (wanted('film')) await sceneFilm();
+  for (const map of ['surf', 'gtring', 'dhsteps', 'drift']) {
+    if (wanted(`getin-${map}`)) await sceneGetIn(map);
+  }
   if (wanted('gt')) await sceneGt();
   if (wanted('gtsound')) await sceneGtSound();
   if (wanted('gtfilm')) await sceneGtFilm();

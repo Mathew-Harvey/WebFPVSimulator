@@ -164,5 +164,63 @@ check('a feed is cheap', us < 200, `${us.toFixed(1)} µs`);
 const perSecond = bytes / (t / 1000);
 check('the wire carries little', perSecond < 1000, `${Math.round(perSecond)} B/s from both pages, ${went} messages`);
 
+/*
+ * A RACE'S ROUND: one page in the race, the other filming it. The race is two
+ * minutes and ten seconds, so the films are cut under it and it goes on; the
+ * driver is done when they are home and not when the films are.
+ */
+console.log('a race of 130 s, one driving and one filming');
+const go = t + 5000;
+const HOME = go + 130000;
+const raced = new Map([1, 2, 201, 202].map((id) => [id, { score: 0, done: false }]));
+const race = (at) => ({
+  phase: at, n: 2, kind: 'race', goAt: go, endAt: go + 600000, winner: null, rows: [...raced].map(([id, r]) => ({ id, ...r })),
+});
+const both = (at) => { A.heard(race(at), (x) => x); B.heard(race(at), (x) => x); };
+B.wheel = 2;
+both('count');
+let cutAt = 0;
+let homeAt = 0;
+let shut = false;
+let tableAgain = false;
+let fromDriver = 0;
+while (t < HOME + 5000 && ![...raced.values()].every((r) => r.done)) {
+  t += DOGFIGHT_EVERY;
+  if (t >= go && t - DOGFIGHT_EVERY < go) {
+    both('live');
+  }
+  B.wheel = t > HOME ? 1 : 2;
+  A.step(me);
+  B.step(me);
+  for (const [P, you] of [[A, 1], [B, 2]]) {
+    for (const m of P.takeOutbox() || []) {
+      if (m.t !== 'drReel') {
+        continue;
+      }
+      const by = m.by === undefined ? you : m.by;
+      const r = raced.get(by);
+      r.score = Math.max(r.score, m.score);
+      r.done = r.done || m.done;
+      if (by === 2) {
+        fromDriver += 1;
+        homeAt = homeAt || t;
+      }
+      (P === A ? B : A).heardReel({ ...m, by });
+    }
+  }
+  if (!cutAt && A.over) {
+    cutAt = t;
+    A.dismissed = true;
+    /* the board says the state again, as it does when anybody is done */
+    both('live');
+    shut = A.over && A.dismissed && !A.running;
+  }
+  tableAgain = tableAgain || (cutAt > 0 && !A.dismissed);
+}
+check('the one filming has their table after their minute', cutAt > go + 60000 && cutAt < go + 64000, `${((cutAt - go) / 1000).toFixed(1)} s in`);
+check('and, put away, it stays away while the race goes on', shut && !tableAgain);
+check('the one driving says nothing of a film, and is done when they are home', fromDriver === 1 && homeAt > HOME && homeAt < HOME + 500, `${fromDriver} said, ${((homeAt - go) / 1000).toFixed(1)} s in`);
+check('and then the board has everybody', [...raced.values()].every((r) => r.done));
+
 console.log(failures ? `\n${failures} failed` : '\nall passed');
 process.exit(failures ? 1 : 0);

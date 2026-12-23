@@ -5514,6 +5514,20 @@ function driftRoomItems(info, map = '', riding = false, cars = false, now = null
     return bike;
   }
   const between = dr.phase === 'pit' || dr.phase === 'results';
+  /* A race, a run or a heat: the host may start another over one that is on,
+   * and is asked first while a friend is still out (together.js driftStart). */
+  if (riding || dr.race) {
+    return [...bike, info.host ? {
+      label: dr.race && dr.phase === 'live' ? 'Start again, everybody' : 'Start, everybody',
+      action: dr.phase === 'count' ? 'noop' : 'room-dr-start',
+      note: dr.racing ? 'Friends are still racing, so this asks you first.' : 'Everybody goes to the start, and whoever is on a quad films it. G does the same while you play.',
+    } : {
+      label: 'Next start',
+      value: dr.race && !between ? 'On now' : 'Waiting',
+      action: 'noop',
+      note: 'The host starts everybody together. Practise as much as you like until then.',
+    }, ...(info.host ? [driftRosterRow(dr)] : [])];
+  }
   const films = surf ? 'the surfers' : hill ? 'the riders' : (ring ? 'the race' : 'the battles');
   if (!info.host) {
     return [...bike, {
@@ -5530,13 +5544,17 @@ function driftRoomItems(info, map = '', riding = false, cars = false, now = null
       action: between ? 'room-dr-start' : 'noop',
       note: between ? `Everybody ${hill || ring ? 'on a quad ' : ''}films one minute of ${films}, the bots too. Or press G while flying.` : 'The next one can start when every take is cut.',
     },
-    {
-      label: 'Fill the roster',
-      value: `${dr.bots || 0} bots`,
-      action: 'room-roster',
-      note: 'Your friends and the empty seats, and bots to fill them. Bots fly from your computer and give a seat to a friend who joins.',
-    },
+    driftRosterRow(dr),
   ];
+}
+
+function driftRosterRow(dr) {
+  return {
+    label: 'Fill the roster',
+    value: `${dr.bots || 0} bots`,
+    action: 'room-roster',
+    note: 'Your friends and the empty seats, and bots to fill them. Bots fly from your computer and give a seat to a friend who joins.',
+  };
 }
 
 /*

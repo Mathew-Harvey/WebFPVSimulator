@@ -61,6 +61,11 @@ const POSE_SLACK_MS = 4;
  * them, and one minus the cosine of half a hundredth of a degree is about
  * 3.8e-9. */
 const SAME_TURN_DOT = 1 - 3.8e-9;
+/* A rider at rest is said again this often, where a quad at rest is said once
+ * and then not at all. A car nobody has heard from for QUIET_MS
+ * (src/game/rideround.js) is taken off the road, and one waiting on the grid
+ * has to stay on it. */
+const RIDER_REST_MS = 300;
 /* How often the links are looked at for a retry. */
 const PEER_TICK_MS = 1000;
 /*
@@ -311,7 +316,7 @@ export class RoomSession {
      * and that is all a stop costs: one pose.
      */
     const same = flags === L.flags && ix === L.ix && iy === L.iy && iz === L.iz && dot >= SAME_TURN_DOT;
-    if (same && L.still) {
+    if (same && L.still && !(ride && t - this.lastSentAt >= RIDER_REST_MS)) {
       return false;
     }
     encodePose(this.up, this.units, Math.round(t), flags, px, py, pz, qx, qy, qz, qw);
@@ -354,6 +359,9 @@ export class RoomSession {
     for (const r of this.remotes.values()) {
       const pilot = this.link.pilots.get(r.id) || this.link.bots.get(r.id);
       if (pilot && r.sample(t, this.scratch)) {
+        /* how long ago the last word from them was, for whoever draws a
+         * rider that must not stand on the road unheard of */
+        this.scratch.quiet = t - r.lastArrival;
         draw(r.id, this.scratch, pilot);
       }
     }

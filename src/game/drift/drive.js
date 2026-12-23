@@ -641,6 +641,7 @@ export class Drive {
   /* What the pause's rows are set to now, by what each does. */
   pauseValues() {
     return {
+      keys: ['', 'keys', 'mouse', 'touch', 'radio'].includes(this.hands.src),
       'ride-cam': this.camFriend ? 'A friend' : CAM_NAMES[this.prefs.cam],
       'ride-mode': this.prefs.help ? 'Assisted' : 'Manual',
       'ride-steady': this.prefs.auto ? 'Automatic' : 'Manual',
@@ -742,7 +743,7 @@ export class Drive {
     }, {
       name: 'Gears',
       value: f.auto ? 'Automatic' : 'Manual',
-      small: f.auto ? '' : 'Q and E, or the paddles',
+      small: f.auto ? '' : this.rig.hints(drivenWith(this.rig, this.wheel), 'down', 'up'),
       turn: () => {
         f.auto = !f.auto;
         this.me.car.auto = f.auto;
@@ -782,6 +783,7 @@ export class Drive {
     if (!this.wheel) {
       const m = await import('../../input/wheel.js');
       this.wheel = m.theWheel();
+      this.rig.wheel = this.wheel;
       await this.wheel.wake();
     }
     return this.wheel;
@@ -866,27 +868,28 @@ export class Drive {
   }
 
   help() {
-    const kind = drivenWith(this.rig, this.wheel);
-    if (OWN[kind] && (kind === 'stick' || this.rig.changed(kind))) {
-      return OWN[kind];
+    const { rig } = this;
+    const kind = drivenWith(rig, this.wheel);
+    const on = rig.hints(kind, 'hand', 'clutch', 'view', 'restart', 'help', 'steady', 'ghost', 'pause');
+    if (kind === 'stick' || (OWN[kind] && rig.changed(kind))) {
+      return `${tr(OWN[kind])}\n${on}`;
     }
     if (kind === 'mouse') {
-      return `${MOUSE_SAYS}\nSpace hand brake, Shift clutch, V camera, R restart.`;
+      return `${tr(MOUSE_SAYS)}\n${on}`;
     }
     if (kind === 'wheel') {
-      return 'Wheel: turn in, pull the hand brake, let the wheel run round into the slide and catch it with the gas.\nThe gear up paddle starts a run. V camera, R restart.';
+      return `${tr('Turn in, pull the hand brake, let the wheel run round into the slide and catch it with the gas.')}\n${rig.hints(kind, 'up', 'view', 'restart', 'pause')}`;
     }
     if (this.hasTouch) {
       return 'Drag on the left to steer. Hold Gas on the right.\nHold Hand to throw the tail out, then steer the way you slide.';
     }
-    const more = 'R restart, V camera, M help, L gears, G ghost.';
     if (kind === 'pad') {
-      return `Triggers for gas and brake, left stick steers.\nA hand brake, X clutch.\nY camera, held it starts again.`;
+      return `${tr('Triggers for gas and brake, left stick steers.')}\n${on}`;
     }
-    if (this.rig.cfg.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
-      return `Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. ${more}`;
+    if (rig.cfg.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
+      return 'Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. R restart, V camera, M help, L gears, G ghost.';
     }
-    return `W gas, S brake, A and D steer, Space hand brake,\nShift clutch. ${more}`;
+    return 'W gas, S brake, A and D steer, Space hand brake,\nShift clutch. R restart, V camera, M help, L gears, G ghost.';
   }
 
   /* ---------------------------------------------------------------- */
@@ -914,7 +917,7 @@ export class Drive {
     if (this.mode === 'battle') {
       return this.leading ? 'You lead' : 'You chase';
     }
-    return this.hasTouch ? 'Free drive' : 'F: watch your film';
+    return this.hasTouch || !['', 'keys', 'mouse'].includes(this.hands.src) ? 'Free drive' : 'F: watch your film';
   }
 
   /* Onto the line, for whichever run it is. */

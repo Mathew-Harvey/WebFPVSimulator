@@ -5471,8 +5471,9 @@ function groundStart(kind, room = false) {
 
 function groundItems(kind, room = false, now = null, own = false) {
   const G = GROUND[kind];
+  /* a car driven with something else has no use for the keys' own letters */
   const row = (label, action, note) => ({
-    label, action, note, ...(now && now[action] ? { value: now[action] } : {}),
+    label, action, note: now && now.keys === false ? note.replace(/ [A-Z] does the same\./, '') : note, ...(now && now[action] ? { value: now[action] } : {}),
   });
   return [
     row(room && G.againRoom ? 'Back on the road' : 'Start again', 'ride-restart', (room && G.againRoom) || G.again),

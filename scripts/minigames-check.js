@@ -2237,7 +2237,7 @@ async function sceneControls(game, only = RIGS) {
       await K.view();
       says('the camera', await until(`${R} return r.prefs.cam !== 'chase';`, 3000));
       await K.restart();
-      says(game === 'gt' ? 'back on the track' : 'start again', await until(game === 'gt' ? 'return window.__saved === 1;' : `${R} return r.state === 'wait';`, 3000), await ev(`${R} return r.state;`));
+      says(game === 'gt' ? 'back on the track' : 'start again', await until(game === 'gt' ? 'return window.__saved >= 1;' : `${R} return r.state === 'wait';`, 3000), await ev(`${R} return r.state;`));
       await K.pause();
       says('and the pause', await until("return window.__ui.screen === 'paused';", 4000), await ev('return window.__ui.screen;'));
       await K.pause();

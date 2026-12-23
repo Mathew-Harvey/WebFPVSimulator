@@ -38,6 +38,8 @@
  * touched is still the one the game would give it.
  */
 
+import { tr } from '../i18n/i18n.js';
+
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 export const KEPT_RIG = 'fpv.drive.v1';
@@ -520,6 +522,18 @@ export class Rig {
     }
     const B = kind === 'stick' ? this.cfg.stick.binds : (this.wheel && this.wheel.cfg.binds);
     return bindName(B && B[id]);
+  }
+
+  /* A line that says what these are on: 'Y: Camera, View: Start again', in the
+   * words printed on what is in the hands, wherever they have been put. What
+   * is on nothing is left out. */
+  hints(kind, ...ids) {
+    return ids.map((id) => {
+      const a = BY.get(id);
+      const mine = !a.only || a.only === this.kind || (a.wheel && kind === 'wheel');
+      const [w] = mine ? this.words(id, kind, { or: '|' }).split('|') : [''];
+      return w ? `${tr(w)}: ${tr(nameOf(a, this.kind))}` : '';
+    }).filter(Boolean).join(', ');
   }
 
   /* `at` which of the two an action may have. Whatever else was on it loses

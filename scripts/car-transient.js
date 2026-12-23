@@ -2,6 +2,7 @@
  * car-transient.js: what a car does on the way from one thing to another.
  *
  *   node scripts/car-transient.js [--car=r32,e82,v8,tengu...] [--trace=flick]
+ *                                 [--model: the measured cars too]
  *                                 [--set=peakR:0.12,diff.preload:300]
  *
  * scripts/car-bench.js asks what a car settles to. A driver does not feel
@@ -621,11 +622,11 @@ function pedal(spec, by) {
 const OTHERS = {
   marty: {
     ...DRIFT_CARS.r32, name: 'MARTY', mass: 1700, inertia: 2385, wheelbase: 2.4, frontShare: 1.008 / 2.4, trackF: 1.6, trackR: 1.6, cg: 0.45, tyreR: 0.33, wheelI: 3, lock: 38 / DEG,
-    gripF: 0.95, gripR: 0.85, peakF: (1.5 * 0.95 * 1700 * G * 0.42) / 75000, peakR: (1.5 * 0.85 * 1700 * G * 0.58) / 275000, peakX: 0.08, floor: 0.88, relax: undefined,
+    gripF: 0.95, gripR: 0.85, peakF: (1.5 * 0.95 * 1700 * G * 0.42) / 75000, peakR: (1.5 * 0.85 * 1700 * G * 0.58) / 275000, peakX: 0.08, floor: 0.88, relax: undefined, stopX: undefined,
   },
   escort: {
     ...DRIFT_CARS.r32, name: 'Escort', mass: 850, inertia: 1400, inertiaP: 1401, inertiaR: 199, wheelbase: 2.4, frontShare: 0.9 / 2.4, trackF: 1.48, trackR: 1.48, cg: 0.5, tyreR: 0.311, wheelI: 0.6, lock: 30 / DEG,
-    gripF: 0.6, gripR: 0.6, peakF: 0.45, peakR: 0.45, peakX: 0.45, floor: 0.95, sensitivity: 0, relax: undefined, springF: 30000, springR: 30000, dampF: 2400, dampR: 2400,
+    gripF: 0.6, gripR: 0.6, peakF: 0.45, peakR: 0.45, pumping: 60, peakX: 0.45, floor: 0.95, sensitivity: 0, relax: undefined, stopX: undefined, springF: 30000, springR: 30000, dampF: 2400, dampR: 2400,
   },
 };
 function holds(spec, R, angle) {
@@ -643,7 +644,7 @@ function holds(spec, R, angle) {
   I.rim = -b * 0.5 * c.rack();
   let trim = 0;
   const m = { n: 0, v: 0, r: 0, s: 0, b: 0 };
-  for (let i = 0; i < 480 * 24; i += 1) {
+  for (let i = 0; i < 480 * 40; i += 1) {
     const slip = -c.slip;
     if (c.speed < 1.5 || slip > 1.6 || slip < -0.3) {
       return null;
@@ -659,7 +660,7 @@ function holds(spec, R, angle) {
       to = clamp(to + (cv * R - 1) * 0.12, 2, 40);
     }
     c.step(CAR_STEP, I);
-    if (i > 480 * 14) {
+    if (i > 480 * 30) {
       m.n += 1;
       m.v += c.speed;
       m.r += c.yawRate;
@@ -671,7 +672,7 @@ function holds(spec, R, angle) {
     v: m.v / m.n, r: (m.r / m.n) * DEG, s: (-m.s / m.n) * DEG, b: (m.b / m.n) * DEG, R: m.v / m.r,
   };
 }
-if (!process.env.QUIET && !arg('car')) {
+if (!process.env.QUIET && (!arg('car') || process.argv.includes('--model'))) {
   console.log('\nour model with a measured car\'s numbers in it');
   for (const [R, kmh] of [[7, 25], [20, 45]]) {
     const q = holds(OTHERS.marty, R, 40) || {};

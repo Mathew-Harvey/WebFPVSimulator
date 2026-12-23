@@ -37,8 +37,8 @@ import { HOURS } from '../../maps/gtring/hours.js';
 import { blink } from '../../maps/gtring/cars.js';
 import { BOT_ID_FIRST } from '../../net/roombots.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
-import { SetupSheet, make, resultActs } from '../../ui/gamesheet.js';
-import { closePadRow, padRowKey } from '../../ui/padkeys.js';
+import { SetupSheet, make, press, resultActs } from '../../ui/gamesheet.js';
+import { closePadRow, openPadRow, padRowKey } from '../../ui/padkeys.js';
 import { GT_RINGS, mapById } from '../../maps/registry.js';
 import {
   Race, LEVELS, LEVELS_WERE, slotIn, stepFor,

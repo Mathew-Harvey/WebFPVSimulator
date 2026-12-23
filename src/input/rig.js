@@ -648,7 +648,12 @@ export class Rig {
       if (id === 'view') {
         o.view = on;
       }
-      this.edge('pad', id, on);
+      /* Start is the whole game's, which pauses and carries on every map and
+       * every game with it (padStartTick in main.js). Said here as well it
+       * was two presses, and a race paused and went on again in one frame. */
+      if (id !== 'pause' || !this.padBinds(id).some((b) => b.button === 9)) {
+        this.edge('pad', id, on);
+      }
       any = any || on;
     }
     o.moved = any;

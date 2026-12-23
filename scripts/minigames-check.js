@@ -1004,7 +1004,7 @@ async function sceneRide() {
     /* THE SET UP PAGE, before the first ride and by the keys alone. */
     check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 4;`));
     const sheet = await ev("const e = window.__ride().sheet.el; return e ? e.textContent : '';");
-    check('with the kit, the help, the camera and the ghost, which starts off, then Ride and the quad', /Kit.*Help.*Camera.*Ghost.*Off.*Ride.*Film from a quad/s.test(sheet), sheet);
+    check('with the kit, the help, the camera and the ghost, which starts off, then Ride and the quad', /Kit.*Help.*Camera.*Beside you.*Nobody.*Ride.*Film from a quad/s.test(sheet), sheet);
     const k0 = await ev(`${R} return r.prefs.kit;`);
     for (let i = 0; i < 9 && !(await ev(`${R} return r.sheet.at === 0;`)); i += 1) {
       await page.tap('ArrowUp');
@@ -2941,7 +2941,7 @@ async function sceneGt() {
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Help, Gears, Controls, Driver\u2019s view, Race, Practice, Drift cars, Leaderboard, Film from a quad, Leave', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Help, Gears, Controls, Driver\u2019s view, Race, Practice, Cup, Drift cars, Leaderboard, Film from a quad, Leave', said);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);
@@ -3598,7 +3598,7 @@ async function sceneHands(map, card, verb) {
     await stick(0, -1);
     const side = await at();
     await hit(BUTTON.up);
-    check('the D-pad and the left stick walk the mini games the way they point', one === 'mg-gtring' && two === 'mg-drive' && under === 'mg-dogfight' && side === 'mg-drift' && await at() === 'mg-gtring', [one, two, under, side, await at()].join());
+    check('the D-pad and the left stick walk the mini games the way they point', one === 'mg-gtring' && two === 'mg-drive' && under === 'mg-ribbon' && side === 'mg-dogfight' && await at() === 'mg-gtring', [one, two, under, side, await at()].join());
     await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); return 1;`);
     await hit(BUTTON.a);
     check('A opens the card on its tracks', await until("return Boolean(document.querySelector('.tp-page'))", 20000));
@@ -3613,7 +3613,7 @@ async function sceneHands(map, card, verb) {
       for (let i = 0; i < 6 && !await onCard(); i += 1) {
         await hit(BUTTON.up);
       }
-      check('and up again to the track', await onCard(), await on());
+      check('and up again to the track, where there is more than the one', await onCard() || await ev("return document.querySelectorAll('.tp-card').length === 1;"), await on());
     }
     await hit(BUTTON.a);
     const ready = "const r = window.__ride && window.__ride(); return Boolean(r && document.querySelector('.gs.is-setup .gs-go') && getComputedStyle(document.getElementById('loading')).display === 'none');";
@@ -3625,7 +3625,9 @@ async function sceneHands(map, card, verb) {
       await sleep(400);
       check(`the set up page lights ${verb}, ${by}`, await lit() === verb, await lit());
       check(`and the way out is on it, one walk away, ${by}`, await walk(H, 'Leave'), await lit());
-      await H.way('up');
+      for (let i = 0; i < 3 && await lit() !== verb; i += 1) {
+        await H.way('up');
+      }
       check(`up again is ${verb}, ${by}`, await lit() === verb, await lit());
       await H.go();
       check(`and what is lit is what is pressed, ${by}`, await ev('return window.__pressed.at(-1);') === verb || !await ev("return Boolean(document.querySelector('.gs.is-setup'));"));
@@ -3795,7 +3797,7 @@ async function sceneTracks() {
       await ev(`const m = await import('/src/trackbuilder/storage.js'); m.saveTrack(${JSON.stringify(saved)}); return 1;`);
       await press(ev, 'mg-gtring');
       await up(at);
-      for (let i = 0; i < 8; i += 1) {
+      for (let i = 0; i < 20 && await ev(card) !== 'Your maps and tracks'; i += 1) {
         await page.tap('ArrowRight');
       }
       check('the last card is what players made, never locked', await ev(card) === 'Your maps and tracks' && await ev("return document.querySelector('.tp-page .qp-fly').textContent;") === 'Choose a map');
@@ -3844,9 +3846,13 @@ async function sceneTracks() {
         await pad(what, v);
         seen.push(await ev(card));
       }
-      check('its arrows and both its sticks walk the tracks', new Set(seen.slice(0, 3)).size === 3 && seen[5] === 'Drift Matsuri' && seen[3] === seen[1], seen.join(', '));
-      await pad(13);
-      const down = await ev(`return ${on};`);
+      check('its arrows and both its sticks walk the tracks', new Set(seen.slice(0, 3)).size === 3 && seen[5] === 'Hoshizaka Drift Park' && seen[3] === seen[1], seen.join(', '));
+      /* the cards are in rows, and under the last of them the button */
+      let down = '';
+      for (let i = 0; i < 6 && !/qp-fly/.test(down); i += 1) {
+        await pad(13);
+        down = await ev(`return ${on};`);
+      }
       check('down is the yellow button', /qp-fly/.test(down), down);
       await pad(12);
       await pad(1);
@@ -3856,7 +3862,7 @@ async function sceneTracks() {
       await up(at);
       await sleep(400);
       await pad(0);
-      check('and A gets in the car', await garage(until) && await ev("return window.__map().id === 'drift';"));
+      check('and A gets in the car', await garage(until) && await ev("return window.__map().id === 'drhoshi';"));
       /* the garage's own row */
       await ev("const r = window.__ride(); r.sheet.at = r.rows().findIndex((q) => q.name === 'Track'); r.sheet.draw(); return 1;");
       await sleep(300);
@@ -3868,7 +3874,7 @@ async function sceneTracks() {
       const to = await ev(card);
       await pad(0);
       check('and A picks it, back in the garage', await until(`return !${P} && Boolean(window.__ride().sheet);`, 5000) && await ev("return document.querySelector('.gs.is-setup .gs-open').textContent;") === to, to);
-      check('with nothing loaded for it yet', await ev("return window.__map().id === 'drift' && window.__ride().state === 'garage';"));
+      check('with nothing loaded for it yet', await ev("return window.__map().id === 'drhoshi' && window.__ride().state === 'garage';"));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {

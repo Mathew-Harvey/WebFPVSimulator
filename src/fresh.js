@@ -264,6 +264,7 @@
     'src/input/learn.js',
     'src/input/link.js',
     'src/input/padgate.js',
+    'src/input/padread.js',
     'src/input/rig.js',
     'src/input/stickmode.js',
     'src/input/touchsticks.js',

@@ -30,7 +30,7 @@
  * THE STICKS, as the quad's on a radio:
  *   pitch forward  pedal          pitch back   brake, and a pop off a lip
  *   roll           steer          yaw          whip the bike in the air
- * and on a game pad as every game on wheels has it (./gt/hands.js reads it):
+ * and on a game pad as every game on wheels has it (../input/padread.js reads it):
  * the right trigger pedals and the left one brakes, the left stick steers,
  * A hops, the right stick whips, the right shoulder is the camera and Y held
  * is the top of the hill. On a keyboard, the way every bike game has them: W or up to pedal, S,
@@ -58,7 +58,7 @@ import { pointAt, legAt } from '../maps/downhill/course.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideBars, EYE } from './ridebars.js';
 import { RideSound } from './ridesound.js';
-import { Hands } from './gt/hands.js';
+import { PadRead } from '../input/padread.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make, resultActs, sheetLook } from '../ui/gamesheet.js';
 import { paceOf } from './ridepace.js';
@@ -337,7 +337,7 @@ export class Ride {
       }
     }
     this.dress(this.prefs.kit);
-    this.hands = new Hands();
+    this.hands = new PadRead();
     this.sheet = null;
     this.againMs = 0;
     this.sound = env.audio ? new RideSound(env.audio) : null;

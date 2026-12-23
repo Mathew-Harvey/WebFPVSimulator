@@ -43,7 +43,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import { CarModel } from '../../car/carmodel.js';
-import { ring, nearest } from '../../maps/gtring/course.js';
+import { circuit, ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { racePath, speedsFor } from './line.js';
 
@@ -126,7 +126,7 @@ export class Driver {
     const x = R.x[i] - R.hz[i] * d;
     const z = R.z[i] + R.hx[i] * d;
     void P;
-    this.ground.forget();
+    this.ground.forget(R.y[i]);
     this.car.reset({
       x, z, hx: R.hx[i], hz: R.hz[i], speed,
     });
@@ -447,6 +447,10 @@ export class Driver {
      * road again, forwards on full lock if it is facing that way at all and
      * backwards if it is not, and after a while a marshal does it */
     const face = car.hx * R.hx[i] + car.hz * R.hz[i];
+    if (circuit().touch && Math.abs(this.at.d) > R.half[i] + 16) {
+      /* no rail, and it has gone for a drive */
+      this.rescue = true;
+    }
     if (this.back > 0 || v < 1.5 || face < 0.35) {
       this.recover(dt, v, face, i);
     } else if (v > 6) {
@@ -494,7 +498,8 @@ export class Driver {
       }
     }
     /* bogged in the gravel it is not getting out of there: sooner */
-    if (this.stuck > (Math.abs(this.at.d) > R.half[i] + 3 ? 5 : 9) || this.tries > 2) {
+    /* (and sooner still where there is no rail to have kept it near) */
+    if (this.stuck > (Math.abs(this.at.d) > R.half[i] + 3 ? (circuit().touch ? 2.5 : 5) : 9) || this.tries > 2) {
       this.rescue = true;
       this.tries = 0;
       this.stuck = 0;

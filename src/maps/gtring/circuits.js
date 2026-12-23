@@ -56,6 +56,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { VENUES } from './venues.js';
+
 /* [x, z, radius, name]: x east, z south. Clockwise seen from above. */
 const RYUSEI_NODES = [
   [388, 232, 58, 'Minato'],
@@ -166,4 +168,5 @@ export const CIRCUITS = {
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE ARENA', two: 'LAST CHANCE' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
+  ...VENUES,
 };

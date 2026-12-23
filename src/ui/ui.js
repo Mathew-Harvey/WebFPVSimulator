@@ -42,7 +42,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { MAPS, WORLD_ADDED, inSeason, mapById, onRing, seasonFirst } from '../maps/registry.js';
+import { MAPS, WORLD_ADDED, inSeason, mapById, onRing, onVenue, seasonFirst } from '../maps/registry.js';
 import {
   createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
 } from '../share/flown.js';
@@ -1195,7 +1195,7 @@ const scoringBoardBuilt = (where) => 'Scored run: two minutes from the first thi
 function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
   const built = mapId === 'built' || mapId === 'house' || mapId === 'heads' || mapId === 'bardwell' || mapId === 'warehouse'
     || mapId === 'goats' || mapId === 'sunny' || mapId === 'drift' || mapId === 'ball' || mapId === 'moto' || mapId === 'dome' || mapId === 'cedar'
-    || mapId === 'dhsteps' || mapId === 'dhridge' || mapId === 'surf' || onRing(mapId)
+    || mapId === 'dhsteps' || mapId === 'dhridge' || mapId === 'surf' || onRing(mapId) || onVenue(mapId)
     || mapId === 'towers' || mapId === 'alps' || mapId === 'office' || mapId === 'kaza' || mapId === 'sana'
     || mapId === 'shiokaze' || mapId === 'factory' || mapId === 'rally' || mapId === 'fmx'
     || mapId === 'airfield' || mapId === 'touge'
@@ -1219,7 +1219,7 @@ function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
           : mapId === 'dock' ? 'Kamome Wharf'
           : mapId === 'factory' ? 'Hamakaze Works'
           : mapId === 'shiokaze' ? 'Shiokaze Point'
-            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'dhsteps' ? 'Sakamichi Steps' : mapId === 'dhridge' ? 'Raijin Ridge' : mapId === 'surf' ? 'Ryujin Point' : onRing(mapId) ? mapById(mapId).name : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
+            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'dhsteps' ? 'Sakamichi Steps' : mapId === 'dhridge' ? 'Raijin Ridge' : mapId === 'surf' ? 'Ryujin Point' : onRing(mapId) || onVenue(mapId) ? mapById(mapId).name : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
   if (mode === 'off') {
     return `${drawn ? '' : `${SCORING_UNDRAWN} `}${scoringOff(where)} ${built ? scoringMoreBuilt(where) : SCORING_MORE}`;
   }
@@ -5395,6 +5395,7 @@ function dogfightRoomItems(info) {
  * (`now`, the ride's own pauseValues). The owner, 2026-12-22: "the uiux is
  * consistent across all mini games".
  */
+const CONTROLS_ROW = ['Controls', 'ride-controls', 'Your wheel, pad, joystick or keys: try them, set them up, change the buttons.'];
 const GROUND = {
   bike: {
     start: ['Ride it yourself', 'Get on a bike and ride it, filmed by a bot quad. B does the same.', 'Get on a bike, and your friends and the bots film you. B does the same.'],
@@ -5427,11 +5428,15 @@ const GROUND = {
     cam: 'Chase, low, bonnet, the driver\'s seat or a bot quad. V does the same.',
     camRoom: 'Chase, low, bonnet, the driver\'s seat, a bot quad, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted holds the slide for you. Manual is you and the car. M does the same.'],
-    more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.']],
+    more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.'], CONTROLS_ROW],
     ghost: 'Your best run drives beside you.',
     setUp: 'Another car, another paint, another way to play.',
     stop: 'Out of the car and back on your quad. B does the same.',
     ends: 'Ends the drive.',
+  },
+  /* a map or a track somebody made, before a car is picked */
+  own: {
+    start: ['Drive it yourself', 'Get in a drift car or a race car and drive here. B does the same.', 'Get in a drift car or a race car. Friends drive with you, or film you. B does the same.'],
   },
   gt: {
     start: ['Race it yourself', 'Pick a car and race it. B does the same.', 'Get in a race car. Friends race you, or film you. B does the same.'],
@@ -5440,7 +5445,7 @@ const GROUND = {
     cam: 'Behind the car, on its bonnet or from the seat. V does the same.',
     camRoom: 'Behind the car, on its bonnet or from the seat, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Full brakes for the corners. Some leaves the brakes to you. Race car only is you and the car.'],
-    more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.']],
+    more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
     ghost: 'In practice your best lap drives round with you.',
     setUp: 'Another car, another paint, another race.',
     stop: 'Out of the car and back on your quad. B does the same.',
@@ -5449,14 +5454,14 @@ const GROUND = {
 };
 /* The rows of these that only change a setting: the page stays, so the
  * player sees what it is now and can press it again. */
-const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size']);
+const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls']);
 
 /* Which of them this map is, or nothing. */
-function groundGame(map, cars = false) {
+function groundGame(map, cars = '') {
   if (map === 'dhsteps' || map === 'dhridge') {
     return 'bike';
   }
-  return map === 'surf' ? 'surf' : (onRing(map) ? 'gt' : (cars ? 'drift' : ''));
+  return map === 'surf' ? 'surf' : (onRing(map) ? 'gt' : cars || '');
 }
 
 function groundStart(kind, room = false) {
@@ -5464,7 +5469,7 @@ function groundStart(kind, room = false) {
   return G ? [{ label: G.start[0], action: 'ride-start', note: G.start[room ? 2 : 1] }] : [];
 }
 
-function groundItems(kind, room = false, now = null) {
+function groundItems(kind, room = false, now = null, own = false) {
   const G = GROUND[kind];
   const row = (label, action, note) => ({
     label, action, note, ...(now && now[action] ? { value: now[action] } : {}),
@@ -5476,7 +5481,7 @@ function groundItems(kind, room = false, now = null) {
     row(G.mode[0], 'ride-mode', G.mode[1]),
     ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
-    row('Film from a quad', 'ride-stop', G.stop),
+    row(own ? 'Fly the quad' : 'Film from a quad', 'ride-stop', G.stop),
   ].filter((r) => r.action !== 'ride-garage' || !now || now['ride-garage'] !== false);
 }
 
@@ -5484,7 +5489,7 @@ function groundItems(kind, room = false, now = null) {
  * A Drift Matsuri room's pause rows: the host starts a round and seats
  * bots. Every take is one minute, so there is no length to set.
  */
-function driftRoomItems(info, map = '', riding = false, cars = false, now = null) {
+function driftRoomItems(info, map = '', riding = false, cars = '', now = null) {
   const dr = info.drift;
   const ring = onRing(map);
   const surf = map === 'surf';
@@ -7001,7 +7006,10 @@ export class Ui {
      * pilot is on a bike, whether they asked to be, and the shell's hand. */
     this.riding = false;
     /* There are drift cars here, so there is one to drive (src/main.js). */
-    this.driveCars = false;
+    this.driveCars = '';
+    /* and it is a map a pilot made, with no battles on it to film: out of
+     * the car is only back on the quad. */
+    this.driveOwn = false;
     this.rideAsk = false;
     this.onRide = null;
     /* What the ride's pause rows are set to now, by their action. */
@@ -13057,10 +13065,10 @@ export class Ui {
       const kind = groundGame(s.map, this.driveCars) || 'bike';
       return [
         { label: 'Resume', action: 'resume', primary: true },
-        ...groundItems(kind, false, this.onRideNow && this.onRideNow()),
+        ...groundItems(kind, false, this.onRideNow && this.onRideNow(), this.driveOwn),
         { label: 'Elsewhere', section: true },
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
-        { label: miniGameExitLabel(this.roomsOn), action: 'title', note: GROUND[kind].ends },
+        { label: miniGameExitLabel(this.roomsOn && !this.driveOwn), action: 'title', note: GROUND[kind].ends },
       ];
     }
     if (this.screen === 'paused' && this.dogfight) {
@@ -13219,7 +13227,7 @@ export class Ui {
         const built = this.settings.map === 'built' || this.settings.map === 'house' || this.settings.map === 'heads'
           || this.settings.map === 'bardwell' || this.settings.map === 'warehouse' || this.settings.map === 'goats'
           || this.settings.map === 'sunny' || this.settings.map === 'drift' || this.settings.map === 'ball' || this.settings.map === 'moto'
-          || this.settings.map === 'dhsteps' || this.settings.map === 'dhridge' || this.settings.map === 'surf' || onRing(this.settings.map)
+          || this.settings.map === 'dhsteps' || this.settings.map === 'dhridge' || this.settings.map === 'surf' || onRing(this.settings.map) || onVenue(this.settings.map)
           || this.settings.map === 'dome' || this.settings.map === 'cedar' || this.settings.map === 'touge' || this.settings.map === 'towers' || this.settings.map === 'alps'
           || this.settings.map === 'office' || this.settings.map === 'kaza' || this.settings.map === 'sana'
           || this.settings.map === 'shiokaze' || this.settings.map === 'factory'
@@ -13278,7 +13286,7 @@ export class Ui {
                           : this.settings.map === 'dhsteps' ? DHSTEPS_OFF_BOARD
                           : this.settings.map === 'dhridge' ? DHRIDGE_OFF_BOARD
                           : this.settings.map === 'surf' ? SURF_OFF_BOARD
-                          : onRing(this.settings.map) ? `The board keeps no runs for ${mapById(this.settings.map).name}, so a run flown there stays here.`
+                          : onRing(this.settings.map) || onVenue(this.settings.map) ? `The board keeps no runs for ${mapById(this.settings.map).name}, so a run flown there stays here.`
                           : this.settings.map === 'ekimae' ? EKIMAE_OFF_BOARD
                           : this.settings.map === 'dunes' ? DUNES_OFF_BOARD
                           : this.settings.map === 'alps' ? ALPS_OFF_BOARD
@@ -15812,10 +15820,50 @@ export class Ui {
     this.playMapGameOn(id, room);
   }
 
+  /*
+   * STRAIGHT INTO A CAR on a map or a track somebody made: whatever is in the
+   * seat of `map` ('built' for a map, 'custom' for a track). `wheels` is
+   * 'race' for the race cars and '' for the drift cars, and what can be done
+   * there is asked of src/share/driveoptions.js first. The set up page is up
+   * when the world is, as it is on the maps of the games.
+   */
+  driveHere(map, wheels = '') {
+    if (!this.onFlySeated) {
+      return false;
+    }
+    this.endFightPick();
+    this.endHostPick();
+    this.dogfight = null;
+    this.craftGate = false;
+    if (map === 'custom') {
+      this.act('map:custom');
+    } else {
+      this.mode = 'freestyle';
+      this.seatMap('built');
+    }
+    this.rideAsk = true;
+    this.rideWheels = wheels;
+    this.onFlySeated();
+    return true;
+  }
+
+  /* The same, for one of the pilot's own by its id in the library. */
+  driveLocal(id, wheels = '') {
+    const found = loadTrack(id);
+    if (!found || !found.doc || !this.seatLocal(id)) {
+      return false;
+    }
+    const map = found.doc.mode === 'freestyle' ? 'built' : 'custom';
+    if (map === 'built') {
+      this.useSharedMap(null);
+    }
+    return this.driveHere(map, wheels);
+  }
+
   playMapGameOn(id, room) {
     /* Ridgeline MX, the two downhill courses and Ryujin Point are Drift Matsuri's game
      * on other maps: the same round, the same room, the board's 'drift'. Midori Gakuen is Infected's. */
-    const game = id === 'moto' || id === 'dhsteps' || id === 'dhridge' || id === 'surf' || onRing(id) ? 'drift' : (id === 'school' ? 'infected' : id);
+    const game = id === 'moto' || id === 'dhsteps' || id === 'dhridge' || id === 'surf' || onRing(id) || onVenue(id) ? 'drift' : (id === 'school' ? 'infected' : id);
     const entry = this.pickerEntries().find((e) => e.item && e.item.action === `map:${id}`);
     if (!entry) {
       return;
@@ -18160,7 +18208,7 @@ export class Ui {
             ? [this.fightPick.map === 'dhsteps' ? 'Sakamichi Steps' : 'Raijin Ridge', 'The riders are out', 'Set the shoot, then fly.', 'Downhill']
             : this.fightPick.map === 'surf'
             ? ['Ryujin Point', 'The surf is up', 'Set the shoot, then fly.', 'Big wave']
-            : onRing(this.fightPick.map)
+            : onRing(this.fightPick.map) || onVenue(this.fightPick.map)
             ? [mapById(this.fightPick.map).name, 'The cars are out', 'Set the shoot, then fly.', mapById(this.fightPick.map).name]
             : ['Drift Matsuri', 'The cars are out', 'Set the shoot, then fly.', 'Drift Matsuri'])
           : ribbon
@@ -21690,6 +21738,7 @@ export class Ui {
       && this.settings.map !== 'dhridge'
       && this.settings.map !== 'surf'
       && !onRing(this.settings.map)
+      && !onVenue(this.settings.map)
       && this.settings.map !== 'ekimae'
       && this.settings.map !== 'fmx'
       && (this.screen === 'flight' || this.screen === 'paused'),
@@ -27285,7 +27334,8 @@ export class Ui {
      * bound keys and nothing else. Edges are still tracked, so the page does
      * not see the held switch as a press when it stops listening.
      */
-    if (this.padListening) {
+    /* nor from a page of a game's own over this menu (its Controls) */
+    if (this.padListening || this.overPage) {
       this.padPrev = now;
       return;
     }

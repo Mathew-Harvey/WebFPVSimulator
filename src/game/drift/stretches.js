@@ -19,7 +19,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ring } from '../../maps/gtring/course.js';
+import { perRing, ring } from '../../maps/gtring/course.js';
+import { circuitGround } from '../../maps/gtring/ground.js';
+import { buildLayout } from '../../maps/gtring/layout.js';
 import { Walls, courseOf } from './course.js';
 
 /* The stretches of each: [name, from, to], metres round the lap. `to` past the
@@ -30,6 +32,9 @@ export const STRETCHES = {
   gtparco: [['Chestnut Bend', 2920, 3200], ['Second Chicane', 2190, 2480]],
   gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Spring Hairpin', 440, 760], ['Quarry Bend', 4980, 5260], ['Bus Halt', 6780, 7090]],
   gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Millpond Bend', 1960, 2240], ['Castle', 3540, 3990]],
+  /* and the drift places (../../maps/gtring/venues.js): what is judged there
+   * first */
+  drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],
 };
 const LAP = 'The whole lap';
 const RIM = 0.14;
@@ -64,6 +69,15 @@ function piece(R, i0, m, opts) {
  * that is the last place to be handed a drift car. */
 export function circuitCourse(id, name, which, from = -1) {
   const R = ring();
+  if (which < 0 && R.gone) {
+    /* a road with two ends: the whole of it is from the one to the other */
+    const m = Math.floor(R.end / R.step) - 4;
+    const C = piece(R, 2, m, { id: `${id}:lap`, name, closed: false });
+    C.part = 'The whole road';
+    C.i0 = 2;
+    C.m = m;
+    return C;
+  }
   if (which < 0) {
     const C = piece(R, 0, R.n, { id: from < 0 ? `${id}:lap` : `${id}:lap:${from}`, name, closed: true, laps: 1, start: 0 });
     const s = from < 0 ? R.startS : STRETCHES[id][from % STRETCHES[id].length][1];
@@ -85,9 +99,36 @@ export function circuitCourse(id, name, which, from = -1) {
   return C;
 }
 
+/* What stands at a drift place, as ./course.js takes it: every solid of its
+ * layout, two ends and a radius, or the two corners of a box. */
+const solids = perRing(() => {
+  const { parts } = buildLayout();
+  const K = {
+    ax: [], ay: [], az: [], bx: [], by: [], bz: [], r: [], box: [],
+  };
+  for (const p of parts) {
+    if (p.solid === false) {
+      continue;
+    }
+    const [a, b, r] = p.t === 'box' ? [p.lo, p.hi, 0] : [p.a, p.b, p.r];
+    K.ax.push(a[0]);
+    K.ay.push(a[1]);
+    K.az.push(a[2]);
+    K.bx.push(b[0]);
+    K.by.push(b[1]);
+    K.bz.push(b[2]);
+    K.r.push(r);
+    K.box.push(p.t === 'box' ? 1 : 0);
+  }
+  return K;
+});
+
 /* What stands either side of it, and of what leads on from both its ends. */
 export function circuitWalls(C) {
   const R = ring();
+  if (R.venue) {
+    return Walls.of(solids(), C, circuitGround().floor, 34);
+  }
   const W = new Walls();
   const on = C.closed ? 0 : 30;
   for (let side = 0; side < 2; side += 1) {

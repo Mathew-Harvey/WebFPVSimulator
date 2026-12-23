@@ -37,6 +37,7 @@
 import {
   acrossAt, circuit, INKS, nearest, perRing, ring, roadHeight, unpack,
 } from './course.js';
+import { venueGround, venueTyres } from './venueground.js';
 
 export const SEA = 0;
 /* The circuit's own ground reaches this far past its walls. */
@@ -174,6 +175,9 @@ function standing(R, grid) {
 
 export const circuitGround = perRing((R) => {
   const C = circuit();
+  if (C.venue) {
+    return venueGround(R, C);
+  }
   const PADS = R.pads || C.pads;
   const { x0: X0, z0: Z0, nx: NX, nz: NZ, step: STEP, block: BLOCK } = C.land;
   const rim = [0, 1].map((side) => R.edge[side].map((e, i) => (R.open[side][i] ? e : e + PAST)));
@@ -445,8 +449,14 @@ function besideRoad(R, i, side, out, o) {
   o.kind = 'grass';
 }
 export function tyreGround() {
+  if (circuit().tyres) {
+    return circuit().tyres();
+  }
   const G = circuitGround();
   const { R } = G;
+  if (R.venue) {
+    return venueTyres(G);
+  }
   const at = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };
   let hint = -1;
   const ask = (x, z, o) => {

@@ -156,6 +156,7 @@ export const WORLDS = {
   gtmount: { name: 'Mount Banksia', thumb: 'gtmount' },
   gtridge: { name: 'Golden Ridge', thumb: 'gtridge' },
   gtnuit: { name: 'Grande Nuit', thumb: 'gtnuit' },
+  drkiri: { name: 'Kirigaoka Circuit', thumb: 'drkiri' },
   school: { name: 'Midori Gakuen', thumb: 'school' },
   built: { name: 'Hibari Yard', thumb: 'yard' },
 };

@@ -23,16 +23,23 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-const RADIO = /radiomaster|edgetx|opentx|jumper|frsky|taranis|betafpv|flysky|tbs|tango|joystick/i;
+import { theRig } from '../../input/rig.js';
+
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 const dead = (v, d) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d));
 
+/* Which of the help's tables a kind of hands is in (./help.js, gt.js). */
+export const KIN = { mouse: 'pad', stick: 'pad' };
+
 export class Hands {
-  constructor() {
+  constructor(rig = theRig()) {
     this.input = {
       throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, rim: null, gear: null,
     };
+    /* what each is on, and the pads and the joysticks: src/input/rig.js */
+    this.rig = rig;
     this.who = 'keys';
+    this.first = true;
     /* the steering wheel on the desk (src/input/wheel.js), if there is one,
      * and the car it is turning */
     this.device = null;
@@ -46,56 +53,17 @@ export class Hands {
     this.touch = {
       steer: 0, gas: false, brake: false, up: false, down: false,
     };
-    /* what has been pressed on a pad since it was last asked, by name */
     this.hits = [];
-    this.was = [];
-    this.trigger = [false, false];
-    this.wasYaw = 0;
   }
 
-  /* The first pad with triggers that is not a radio in a pad's clothes. */
   pad() {
-    if (typeof navigator === 'undefined' || !navigator.getGamepads) {
-      return null;
-    }
-    for (const p of navigator.getGamepads()) {
-      if (p && p.connected && p.mapping === 'standard' && p.buttons.length >= 12 && !RADIO.test(p.id)) {
-        return p;
-      }
-    }
-    return null;
+    return this.rig.padNow();
   }
 
-  readPad(p) {
-    const v = (i) => (p.buttons[i] ? p.buttons[i].value : 0);
-    /* a trigger is believed once it has been seen at rest */
-    this.trigger[0] = this.trigger[0] || v(6) < 0.05;
-    this.trigger[1] = this.trigger[1] || v(7) < 0.05;
-    const names = {
-      0: 'a', 1: 'b', 2: 'x', 3: 'y', 4: 'lb', 5: 'rb', 12: 'up', 13: 'down', 14: 'left', 15: 'right',
-    };
-    for (const i of Object.keys(names)) {
-      const on = v(i) > 0.5;
-      if (on && !this.was[i]) {
-        this.hits.push(names[i]);
-        this.who = 'pad';
-      }
-      this.was[i] = on;
-    }
-    const x = dead(p.axes[0] || 0, 0.07);
-    const gas = this.trigger[1] ? dead(v(7), 0.03) : 0;
-    const stop = this.trigger[0] ? dead(v(6), 0.03) : 0;
-    if (gas > 0.1 || stop > 0.1 || Math.abs(x) > 0.25) {
-      this.who = 'pad';
-    }
-    return {
-      x, gas, stop, hand: v(0) > 0.5 ? 1 : 0, back: v(2) > 0.5, up: v(5) > 0.5, down: v(4) > 0.5,
-    };
-  }
-
+  /* What has been pressed since it was last asked, by its name in the rig. */
   take() {
-    const h = this.hits;
-    this.hits = [];
+    const h = this.hits.concat(this.rig.takeHits());
+    this.hits.length = 0;
     return h;
   }
 
@@ -106,46 +74,32 @@ export class Hands {
    */
   read(dt, keys, ch, keyboard, speed = 0) {
     const I = this.input;
-    const has = (a, b) => Boolean(keys && (keys.has(a) || keys.has(b)));
-    const up = has('KeyW', 'ArrowUp');
-    const dn = has('KeyS', 'ArrowDown');
-    const lf = has('KeyA', 'ArrowLeft');
-    const rt = has('KeyD', 'ArrowRight');
-    const hb = has('Space', 'Space');
-    const more = has('KeyE', 'ShiftRight');
-    const less = has('KeyQ', 'ControlRight');
-    const lb = has('KeyC', 'KeyC');
-    if (up || dn || lf || rt || hb || more || less) {
-      this.who = 'keys';
-    }
-    const p = this.pad();
-    const P = p ? this.readPad(p) : null;
+    const { rig } = this;
+    rig.game = 'gt';
+    rig.read(keys);
+    const K = rig.keys;
+    const P = rig.pad;
     const T = this.touch;
-    if (T.steer || T.gas || T.brake) {
-      this.who = 'touch';
-    }
-    if (!P && this.who === 'pad') {
-      this.who = 'keys';
-    }
-    if (ch && !keyboard && !P && (Math.abs(ch.roll) > 0.2 || Math.abs(ch.pitch) > 0.2)) {
-      this.who = 'radio';
-    }
     /* and a wheel, once a pedal of it is pressed or it is really turned */
     const W = this.device && this.device.ready ? this.device.read() : null;
-    if (W && W.on && !(up || dn || lf || rt) && (W.gas > 0.1 || W.brake > 0.1 || W.clutch > 0.2 || (this.who !== 'wheel' && Math.abs(W.angle - this.rimAt) > 0.5))) {
-      this.who = 'wheel';
-    } else if (this.who === 'wheel' && !(W && W.on)) {
-      /* unplugged: the car is anybody's */
-      this.who = 'keys';
+    const grab = Boolean(W && W.on && (W.gas > 0.1 || W.brake > 0.1 || W.clutch > 0.2 || (this.who !== 'wheel' && Math.abs(W.angle - this.rimAt) > 0.5)));
+    let who = rig.whose(this.first ? '' : this.who, W, grab) || 'keys';
+    this.first = false;
+    if (T.steer || T.gas || T.brake) {
+      who = 'touch';
+    } else if (who !== 'wheel' && ch && !keyboard && !P.on && !rig.stick.on && (Math.abs(ch.roll) > 0.2 || Math.abs(ch.pitch) > 0.2)) {
+      who = 'radio';
     }
-    if (W && this.who !== 'wheel') {
+    this.who = who;
+    if (W && who !== 'wheel') {
       this.rimAt = W.angle;
     }
     I.rim = null;
     I.gear = null;
-    this.back = lb || Boolean(P && P.back);
+    I.clutch = 0;
+    this.back = K.back || (P.on && P.back) || (rig.stick.on && rig.stick.back) || Boolean(W && W.on && W.menu.back);
     let shift = 0;
-    if (this.who === 'wheel') {
+    if (who === 'wheel') {
       const c = this.car;
       I.steer = W.steer;
       this.steer = W.steer;
@@ -156,25 +110,16 @@ export class Hands {
       I.hand = W.hand;
       I.gear = W.gear;
       shift = (W.up ? 1 : 0) - (W.down ? 1 : 0);
-      const was = this.wasWheel;
-      if (W.menu.view && !was.view) {
-        this.hits.push('y');
-      }
-      if (W.menu.restart && !was.restart) {
-        this.hits.push('reset');
-      }
-      was.view = W.menu.view;
-      was.restart = W.menu.restart;
-    } else if (this.who === 'pad') {
-      /* finer round the middle, all of it at the end */
-      const x = P.x;
-      I.steer = x * (0.55 + 0.45 * Math.abs(x));
-      this.steer = I.steer;
-      I.throttle = P.gas;
-      I.brake = P.stop;
-      I.hand = P.hand;
-      shift = (P.up ? 1 : 0) - (P.down ? 1 : 0);
-    } else if (this.who === 'radio' && ch) {
+      this.presses(W.menu);
+    } else if (who === 'pad' || who === 'stick') {
+      const S = who === 'pad' ? P : rig.stick;
+      I.steer = S.x;
+      this.steer = S.x;
+      I.throttle = S.gas;
+      I.brake = S.brake;
+      I.hand = S.hand > 0.5 ? 1 : 0;
+      shift = (S.up ? 1 : 0) - (S.down ? 1 : 0);
+    } else if (who === 'radio' && ch) {
       const x = dead(ch.roll, 0.03);
       I.steer = clamp(x * (0.6 + 0.4 * Math.abs(x)), -1, 1);
       this.steer = I.steer;
@@ -183,44 +128,59 @@ export class Hands {
       I.hand = 0;
       const y = ch.yaw;
       shift = y > 0.6 ? 1 : (y < -0.6 ? -1 : 0);
-    } else if (this.who === 'touch') {
+    } else if (who === 'touch') {
       this.steer += clamp(T.steer - this.steer, -dt * 9, dt * 9);
       I.steer = this.steer;
-      this.gas += clamp((T.gas ? 1 : 0) - this.gas, -dt * 12, dt * 7);
-      this.stop += clamp((T.brake ? 1 : 0) - this.stop, -dt * 12, dt * 8);
-      I.throttle = this.gas;
-      I.brake = this.stop;
+      this.pedals(dt, T.gas, T.brake, 7, 8, 12);
       I.hand = 0;
       shift = (T.up ? 1 : 0) - (T.down ? 1 : 0);
     } else {
-      const to = (rt ? 1 : 0) - (lf ? 1 : 0);
-      /* back to the middle, or over to the other side, is quicker than out;
-       * and at speed a hand does not throw a wheel */
-      const calm = 1 - 0.45 * clamp((speed - 14) / 50, 0, 1);
-      const rate = (to === 0 || to * this.steer < 0 ? 8.5 : 4.6 * calm + 0.8) * dt;
-      this.steer += clamp(to - this.steer, -rate, rate);
+      if (who === 'mouse' && !K.turns) {
+        this.steer = rig.aim();
+      } else {
+        const to = K.x;
+        /* back to the middle, or over to the other side, is quicker than out;
+         * and at speed a hand does not throw a wheel */
+        const calm = 1 - 0.45 * clamp((speed - 14) / 50, 0, 1);
+        const rate = (to === 0 || to * this.steer < 0 ? 8.5 : 4.6 * calm + 0.8) * dt * rig.cfg.keys.speed;
+        this.steer += clamp(to - this.steer, -rate, rate);
+      }
       I.steer = this.steer;
-      this.gas += clamp((up ? 1 : 0) - this.gas, -dt * 14, dt * 6.5);
-      this.stop += clamp((dn ? 1 : 0) - this.stop, -dt * 14, dt * 7);
-      I.throttle = this.gas;
-      I.brake = this.stop;
-      I.hand = hb ? 1 : 0;
-      shift = (more ? 1 : 0) - (less ? 1 : 0);
-    }
-    if (this.who !== 'wheel') {
-      I.clutch = 0;
+      this.pedals(dt, K.gas, K.brake, 6.5, 7, 14);
+      I.hand = K.hand;
+      shift = (K.up ? 1 : 0) - (K.down ? 1 : 0);
     }
     I.shift = shift;
     return I;
+  }
+
+  /* A foot for a thing that is only on or off. */
+  pedals(dt, gas, stop, on, slow, off) {
+    this.gas += clamp((gas ? 1 : 0) - this.gas, -dt * off, dt * on);
+    this.stop += clamp((stop ? 1 : 0) - this.stop, -dt * off, dt * slow);
+    this.input.throttle = this.gas;
+    this.input.brake = this.stop;
+  }
+
+  /* The buttons of a rim that are pressed and not held. */
+  presses(menu) {
+    const was = this.wasWheel;
+    for (const k of Object.keys(menu)) {
+      if (menu[k] && !was[k]) {
+        this.hits.push(k);
+      }
+      was[k] = menu[k];
+    }
   }
 
   /* A pad that can shake, does. */
   rumble(strong, weak, ms) {
     const p = this.who === 'pad' ? this.pad() : null;
     const a = p && p.vibrationActuator;
-    if (a && a.playEffect) {
+    const k = this.rig.cfg.pad.shake;
+    if (a && a.playEffect && k > 0) {
       a.playEffect('dual-rumble', {
-        startDelay: 0, duration: ms, weakMagnitude: clamp(weak, 0, 1), strongMagnitude: clamp(strong, 0, 1),
+        startDelay: 0, duration: ms, weakMagnitude: clamp(weak * k, 0, 1), strongMagnitude: clamp(strong * k, 0, 1),
       }).catch(() => {});
     }
   }

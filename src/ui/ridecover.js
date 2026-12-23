@@ -48,6 +48,7 @@ const COVERS = {
   gtmount: { name: 'Mount Banksia', line: 'Up one side of the mountain, down the other, walls all the way', tag: 'GT racing', car: 'gt' },
   gtridge: { name: 'Golden Ridge', line: 'Over the blind crest and down the drop in the golden hills', tag: 'GT racing', car: 'gt' },
   gtnuit: { name: 'Grande Nuit', line: 'Lights on, flat through the pines, and the sun nearly gone', tag: 'GT racing', car: 'gt' },
+  drkiri: { name: 'Kirigaoka Circuit', line: 'One long left, then throw it the other way', tag: 'Sideways', car: 'drift' },
   drift: { name: 'Drift Matsuri', line: 'Flat out under the cherry trees', tag: 'Sideways', car: 'drift' },
   dock: { name: 'Kamome Wharf', line: 'Sideways between the containers at sundown', tag: 'Sideways', car: 'drift' },
   ekimae: { name: 'Ekimae Drift', line: 'City streets, walls both sides, no room to be shy', tag: 'Sideways', car: 'drift' },

@@ -142,6 +142,8 @@ export async function buildMap(shell, onProgress, options) {
    * at adopt time: a second pick during a swap must not claim the first
    * world's geometry is already the new course. */
   map.courseKey = courseSeatKey(share, doc);
+  /* for a car, if one is ever driven here (src/game/anywhere/attach.js) */
+  map.made = doc && course.trackClass !== 'micro' ? { doc, race: true } : null;
   return attachComposer(shell, map, q);
 }
 

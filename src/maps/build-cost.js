@@ -135,6 +135,8 @@ export const MAP_BUILD_MS = {
   gtmount: 3600,
   gtridge: 3200,
   gtnuit: 4000,
+  /* and the drift places of the same machine (src/maps/gtring/venues.js) */
+  drkiri: 2600,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate
    * until it is measured. */

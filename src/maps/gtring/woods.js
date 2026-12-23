@@ -95,7 +95,7 @@ function plainInto(q, t) {
  * one: a material on one drawn thing and on many at once is two programs, and
  * the renderer works out which from nothing twice a frame.
  */
-export function woodMeshes(list, material, plain, { low, tier }) {
+export function woodMeshes(list, material, plain, { low, tier, square = SQUARE }) {
   const group = new THREE.Group();
   group.name = 'woods';
   const shapes = {};
@@ -108,7 +108,7 @@ export function woodMeshes(list, material, plain, { low, tier }) {
   }
   const squares = new Map();
   for (const t of list) {
-    const key = Math.floor(t.x / SQUARE) * 65536 + Math.floor(t.z / SQUARE);
+    const key = Math.floor(t.x / square) * 65536 + Math.floor(t.z / square);
     let q = squares.get(key);
     if (!q) {
       q = { trees: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };

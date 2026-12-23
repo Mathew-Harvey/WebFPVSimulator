@@ -53,6 +53,9 @@ import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
 import { SetupSheet, make, press } from '../../ui/gamesheet.js';
+import {
+  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, theRig,
+} from '../../input/rig.js';
 import { closePadRow, openPadRow } from '../../ui/padkeys.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -256,6 +259,9 @@ export class Drive {
     this.n = 0;
     this.clock = 0;
     this.hands = { hand: 0, steer: 0, src: '' };
+    this.rig = theRig();
+    this.rig.game = 'drift';
+    this.rig.watchMouse(this.rig.cfg.use === 'mouse');
     this.touch = { steer: 0, gas: false, brake: false, hand: false };
     this.keysHeld = new Set();
     this.filmers = new Map();
@@ -308,7 +314,7 @@ export class Drive {
     this.toGarage();
     const go = then;
     then = false;
-    if (this.parts) {
+    if (this.parts && !dh.own) {
       this.prefs.ring = dh.id;
       write(PREFS, this.prefs);
       if (go && !this.friends()) {
@@ -358,7 +364,7 @@ export class Drive {
     if (this.tarmac) {
       this.tarmac.dispose();
     }
-    this.tarmac = this.lite || dh.tyres ? null : new Tarmac(C, planOf(C, 2));
+    this.tarmac = this.lite || (dh.paved ? !dh.paved(C) : dh.tyres) ? null : new Tarmac(C, planOf(C, 2));
     if (this.tarmac) {
       this.group.add(this.tarmac.mesh);
     }
@@ -618,8 +624,8 @@ export class Drive {
       rows,
       go: { label: 'Drive', act: () => this.begin() },
       more: [
-        ...(this.parts && this.env.swap ? [{ label: 'Race cars', act: () => this.env.swap('') }] : []),
-        ...(this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : []),
+        ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
+        ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : []),
       ],
       keys: this.help(),
     };
@@ -643,6 +649,9 @@ export class Drive {
 
   /* In a room the others are the rivals: there is no battle with a bot. */
   modes() {
+    if (this.dh.freeOnly) {
+      return [MODES[2]];
+    }
     return this.friends() ? [MODES[2], MODES[0]] : MODES;
   }
 
@@ -676,7 +685,7 @@ export class Drive {
       },
     ];
     const away = this.away();
-    if (this.parts && this.env.toTrack && this.dh.tracks.length > 1 && !this.friends()) {
+    if (this.dh.tracks && this.env.toTrack && this.dh.tracks.length > 1 && !this.friends()) {
       const all = this.dh.tracks;
       const i = all.findIndex((q) => q.id === (this.track || this.dh.id));
       rows.unshift({
@@ -701,7 +710,7 @@ export class Drive {
       const free = f.mode === 'free';
       const n = this.parts.length;
       const i = this.part();
-      rows.push({
+      rows.push(this.dh.own ? this.wayRow(free, n, i) : {
         name: 'Stretch',
         value: this.C.part,
         small: free ? `${(this.C.length / 1000).toFixed(1)} km, from ${this.parts[i]}` : `${this.C.corners.length} ${this.C.corners.length === 1 ? 'bend' : 'bends'}, ${Math.round(this.C.length / 10) * 10} m`,
@@ -739,16 +748,29 @@ export class Drive {
       },
     });
     const w = this.wheel;
-    const set = Boolean(w && w.ready);
-    if (!this.hasTouch || set) {
-      rows.push({
-        name: 'Steering wheel',
-        value: set ? (w.name || 'Set up') : 'Set up',
-        small: set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Pedals and force feedback',
-        turn: () => this.wheelPage(),
-      });
+    if (!this.hasTouch || (w && w.ready) || this.pad()) {
+      rows.push(controlsRow(this.rig, w, () => this.controls()));
     }
     return rows;
+  }
+
+  /* On a map a player made: which way round it, or where a free drive of all
+   * of it begins. */
+  wayRow(free, n, i) {
+    const { C, dh } = this;
+    const w = C.way;
+    const long = `${Math.round(C.length / 10) * 10} m`;
+    return {
+      name: free ? 'Start on' : 'Where',
+      value: C.part,
+      small: dh.freeOnly || dh.refused ? dh.why : (free ? 'Then go anywhere on the map' : (w && w.of ? `${w.by} of ${w.of} gates, ${long}` : `${C.corners.length} ${C.corners.length === 1 ? 'bend' : 'bends'}, ${long}`)),
+      ...(n > 1 ? {
+        turn: (d) => {
+          this.prefs.part = { ...this.prefs.part, [dh.id]: (i + d + n) % n };
+          this.relay();
+        },
+      } : {}),
+    };
   }
 
   /* The steering wheel, and the page that sets it up. */
@@ -761,27 +783,41 @@ export class Drive {
     return this.wheel;
   }
 
-  async wheelPage() {
+  /* The Controls page, over the garage or over the pause. */
+  async controls(then = null) {
     if (this.paging) {
       return;
     }
+    const garage = this.state === 'garage';
     this.paging = true;
     try {
-      const [m] = await Promise.all([import('../../ui/wheelpage.js'), this.wake()]);
-      if (this.over || this.state !== 'garage') {
+      const m = await import('../../ui/controlspage.js');
+      if (this.over || garage !== (this.state === 'garage')) {
         this.paging = null;
         return;
       }
       /* one page at a time: this one shuts, and is back on the same row */
-      const { at } = this.sheet;
-      this.sheet.close();
-      this.sheet = null;
+      const at = garage && this.sheet ? this.sheet.at : null;
+      if (garage && this.sheet) {
+        this.sheet.close();
+        this.sheet = null;
+      }
+      if (this.wheel) {
+        this.wheel.calm();
+      }
       this.prefs.keep = () => write(PREFS, this.prefs);
-      this.paging = m.openWheelPage(this.root, this.wheel, {
+      this.paging = m.openControls(this.root, {
+        rig: this.rig,
+        game: 'drift',
+        wheel: () => this.wake(),
+        set: this.wheel,
         seat: this.prefs,
         done: () => {
           this.paging = null;
-          if (this.state === 'garage' && !this.over) {
+          this.hands.src = '';
+          if (then) {
+            then();
+          } else if (this.state === 'garage' && !this.over) {
             this.sheets(at);
           }
         },
@@ -795,17 +831,24 @@ export class Drive {
   }
 
   help() {
-    if (this.wheel && this.wheel.ready) {
+    const kind = drivenWith(this.rig, this.wheel);
+    if (OWN[kind] && (kind === 'stick' || this.rig.changed(kind))) {
+      return OWN[kind];
+    }
+    if (kind === 'mouse') {
+      return `${MOUSE_SAYS}\nSpace hand brake, Shift clutch, V camera, R restart.`;
+    }
+    if (kind === 'wheel') {
       return 'Wheel: turn in, pull the hand brake, let the wheel run round into the slide and catch it with the gas.\nThe gear up paddle starts a run. V camera, R restart.';
     }
     if (this.hasTouch) {
       return 'Drag on the left to steer. Hold Gas on the right.\nHold Hand to throw the tail out, then steer the way you slide.';
     }
     const more = 'R restart, V camera, M help, L gears, G ghost.';
-    if (this.pad()) {
+    if (kind === 'pad') {
       return `Triggers for gas and brake, left stick steers.\nA hand brake, X clutch.\nY camera, held it starts again.`;
     }
-    if (this.env.keyboard && !this.env.keyboard()) {
+    if (this.rig.cfg.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
       return `Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. ${more}`;
     }
     return `W gas, S brake, A and D steer, Space hand brake,\nShift clutch. ${more}`;
@@ -868,6 +911,9 @@ export class Drive {
     this.fx.clear(true);
     this.cams.cut();
     this.take.clear();
+    if (this.dh.back) {
+      this.dh.back.clear();
+    }
     this.runMs = 0;
     this.outMs = 0;
     this.held = true;
@@ -915,6 +961,10 @@ export class Drive {
     if (this.state === 'garage') {
       return;
     }
+    if (this.mode === 'free' && this.state === 'run' && this.dh.back) {
+      this.putBack();
+      return;
+    }
     if (this.mode === 'free' && this.state === 'run') {
       /* put back on the road where it is, pointing along it */
       const s = this.me.on.s;
@@ -929,6 +979,45 @@ export class Drive {
       return;
     }
     this.grid();
+  }
+
+  /* On a map with no edge to it: back on the last place that was good to
+   * stand on, or on the way there is, or where it all began. */
+  putBack() {
+    const { me, C, dh } = this;
+    const p = dh.back.take(me.car, this.clock);
+    if (p) {
+      me.car.world.ground.forget(p.y);
+      me.car.reset(p);
+      me.on.i = -1;
+      find(C, me.car.x, me.car.z, me.on, true);
+    } else {
+      me.seat(C.none ? 0 : me.on.s, 0, 0);
+    }
+    me.judge.lose('back');
+    me.judge.events.length = 0;
+    this.stuckMs = 0;
+    this.cams.cut();
+  }
+
+  /* Watched while it is driven there: where it could be put back, and
+   * whether it is off the map, or on its side and going nowhere. */
+  mind(dt) {
+    const { me, dh } = this;
+    const { car } = me;
+    dh.back.see(dt, car, me.hit.n > 0);
+    const over = Math.abs(car.roll) > 0.49 || Math.abs(car.pitch) > 0.59;
+    this.stuckMs = over && car.speed < 1.5 ? (this.stuckMs || 0) + dt * 1000 : 0;
+    if (this.stuckMs > 1500 || dh.gone(car)) {
+      if (this.mode === 'free') {
+        this.putBack();
+      } else {
+        me.seat(me.on.s, 0, 0);
+        me.judge.lose('back');
+        this.stuckMs = 0;
+        this.cams.cut();
+      }
+    }
   }
 
   /* The line, crossed as often as the run asks. */
@@ -1122,7 +1211,7 @@ export class Drive {
     act('Watch your film', () => this.take.watch());
     act('Set up', () => this.toGarage());
     if (this.env.onFilm) {
-      act('Film from a quad', () => this.env.onFilm());
+      act(this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', () => this.env.onFilm());
     }
     right.append(first, acts);
     N.append(two);
@@ -1226,18 +1315,10 @@ export class Drive {
     this.hasTouch = true;
   }
 
-  /* A game pad with triggers, by the layout every browser gives one; null
-   * for a radio, which comes through the channels like a quad's. */
+  /* A game pad with triggers; null for a radio, which comes through the
+   * channels like a quad's. */
   pad() {
-    if (typeof navigator === 'undefined' || !navigator.getGamepads) {
-      return null;
-    }
-    for (const g of navigator.getGamepads()) {
-      if (g && g.connected && g.mapping === 'standard' && g.buttons.length >= 16 && g.axes.length >= 4) {
-        return g;
-      }
-    }
-    return null;
+    return this.rig.padNow();
   }
 
   /*
@@ -1257,33 +1338,26 @@ export class Drive {
     const I = this.me.input;
     const h = this.hands;
     const K = this.env.keys ? this.env.keys() : null;
-    const has = (a, b) => Boolean(K && (K.has(a) || (b && K.has(b))));
-    const g = this.pad();
-    const up = has('KeyW', 'ArrowUp');
-    const dn = has('KeyS', 'ArrowDown');
-    const lf = has('KeyA', 'ArrowLeft');
-    const rt = has('KeyD', 'ArrowRight');
-    const hb = has('Space');
-    const cl = has('ShiftLeft', 'ShiftRight');
-    const btn = (i) => (g && g.buttons[i] ? g.buttons[i].value : 0);
+    const { rig } = this;
+    rig.game = 'drift';
+    rig.read(K);
+    const Q = rig.keys;
     const W = this.wheel && this.wheel.ready ? this.wheel.read() : null;
-    if (W && W.on && (W.gas > 0.1 || W.brake > 0.1 || W.clutch > 0.2 || (h.src !== 'wheel' && Math.abs(W.angle - (h.rim || 0)) > 0.5))) {
-      h.src = 'wheel';
-      if (!this.prefs.sat) {
-        /* the first time a real wheel is turned, the seat is where to be */
-        this.prefs.sat = true;
-        if (this.prefs.cam !== 'seat') {
-          this.prefs.cam = 'seat';
-          this.cams.cut();
-        }
-        write(PREFS, this.prefs);
-      }
-    } else if (up || dn || lf || rt || hb || cl) {
-      h.src = 'keys';
-    } else if (g && (btn(6) > 0.1 || btn(7) > 0.1 || Math.abs(g.axes[0]) > 0.2 || btn(0) > 0.5)) {
-      h.src = 'pad';
-    } else if (h.src === 'keys' ? !(this.env.keyboard && this.env.keyboard()) && !g : !h.src) {
+    const grab = Boolean(W && W.on && (W.gas > 0.1 || W.brake > 0.1 || W.clutch > 0.2 || (h.src !== 'wheel' && Math.abs(W.angle - (h.rim || 0)) > 0.5)));
+    const was = h.src;
+    h.src = rig.whose(was, W, grab);
+    if (!h.src || (h.src === 'keys' && !Q.moved && rig.cfg.use !== 'keys' && !rig.pad.on && !rig.stick.on)) {
+      /* nobody in particular: the shell knows whether that is a radio */
       h.src = this.env.keyboard && this.env.keyboard() ? 'keys' : 'radio';
+    }
+    if (h.src === 'wheel' && !this.prefs.sat) {
+      /* the first time a real wheel is turned, the seat is where to be */
+      this.prefs.sat = true;
+      if (this.prefs.cam !== 'seat') {
+        this.prefs.cam = 'seat';
+        this.cams.cut();
+      }
+      write(PREFS, this.prefs);
     }
     let steer = 0;
     let gas = 0;
@@ -1292,10 +1366,6 @@ export class Drive {
     let clutch = 0;
     I.rim = null;
     I.gear = null;
-    if (h.src === 'wheel' && !(W && W.on)) {
-      /* unplugged: the car is anybody's */
-      h.src = '';
-    }
     if (h.src !== 'wheel' && W) {
       h.rim = W.angle;
     }
@@ -1309,16 +1379,12 @@ export class Drive {
       hand = W.hand;
       I.gear = W.gear;
       this.wheelPress(W);
-    } else if (h.src === 'pad' && g) {
-      const x = g.axes[0];
-      const a = Math.max(0, Math.abs(x) - 0.09) / 0.91;
-      /* finer round the middle, all of it at the end */
-      steer = Math.sign(x) * (0.55 * a + 0.45 * a * a * a);
-      gas = btn(7);
-      brake = btn(6);
-      hand = btn(0) > 0.5 ? 1 : 0;
-      clutch = btn(2) > 0.5 ? 1 : 0;
-      this.padPress(g);
+    } else if (h.src === 'pad' || h.src === 'stick') {
+      const S = rig[h.src];
+      steer = S.x;
+      ({ gas, brake } = S);
+      hand = S.hand > 0.5 ? 1 : 0;
+      clutch = S.clutch > 0.5 ? 1 : 0;
     } else if (h.src === 'radio') {
       if (ch.throttle < 0.4) {
         h.seen = true;
@@ -1329,16 +1395,38 @@ export class Drive {
       hand = ch.pitch < -0.45 ? 1 : 0;
       clutch = Math.abs(ch.yaw) > 0.7 ? 1 : 0;
     } else {
-      gas = up ? 1 : 0;
-      brake = dn ? 1 : 0;
-      hand = hb ? 1 : 0;
-      clutch = cl ? 1 : 0;
-      /* a key is all or nothing and a wheel is not: it is turned, quicker
-       * back than out, and less far the faster the road goes by */
-      const to = this.eased((rt ? 1 : 0) - (lf ? 1 : 0));
-      const rate = to === 0 || to * h.steer < 0 ? 9 : 4.6;
-      h.steer += clamp(to - h.steer, -rate * dt, rate * dt);
+      ({
+        gas, brake, hand, clutch,
+      } = Q);
+      if (h.src === 'mouse' && !Q.turns) {
+        /* a hand that is put where it is wanted, as a pad's thumb is */
+        h.steer = rig.aim();
+      } else {
+        /* a key is all or nothing and a wheel is not: it is turned, quicker
+         * back than out, and less far the faster the road goes by */
+        const to = this.eased(Q.x);
+        const rate = (to === 0 || to * h.steer < 0 ? 9 : 4.6) * rig.cfg.keys.speed;
+        h.steer += clamp(to - h.steer, -rate * dt, rate * dt);
+      }
       steer = h.steer;
+    }
+    for (const id of rig.takeHits()) {
+      if (id === 'view' && h.src === 'pad') {
+        /* the camera, and start again when it is held, as it is in the other
+         * games: the camera waits for it to be let go */
+        this.viewAt = performance.now();
+      } else {
+        this.act(id);
+      }
+    }
+    if (this.viewAt) {
+      if (!rig.pad.view) {
+        this.viewAt = 0;
+        this.toggleCam();
+      } else if (performance.now() - this.viewAt > 600) {
+        this.viewAt = 0;
+        this.restart();
+      }
     }
     if (h.src !== 'keys') {
       h.steer = steer;
@@ -1367,23 +1455,39 @@ export class Drive {
     this.shiftAsk = 0;
   }
 
-  /* The wheel's own: the paddles, back to the line and the camera. */
+  /* A button of a pad, a joystick, a rim or a mouse, by its name in the rig:
+   * the key that does the same. A rim's menu buttons have no menu here. */
+  act(id) {
+    if (id === 'pause') {
+      if (this.env.pause) {
+        this.env.pause();
+      }
+      return;
+    }
+    const a = actionOf(id);
+    if (a && a.code) {
+      this.does(a.code);
+    }
+  }
+
+  /* The buttons of a rim that are pressed and not held. */
   wheelPress(W) {
     const was = this.wheelWas || (this.wheelWas = {});
-    const on = (k, p, fn) => {
-      if (p && !was[k]) {
-        fn();
+    const M = W.menu;
+    if (W.up && !was.up) {
+      this.act('up');
+    }
+    if (W.down && !was.down) {
+      this.act('down');
+    }
+    was.up = W.up;
+    was.down = W.down;
+    for (const k of Object.keys(M)) {
+      if (M[k] && !was[k]) {
+        this.act(k);
       }
-      was[k] = p;
-    };
-    on('up', W.up, () => {
-      this.shiftAsk = 1;
-    });
-    on('down', W.down, () => {
-      this.shiftAsk = -1;
-    });
-    on('restart', W.menu.restart, () => this.restart());
-    on('view', W.menu.view, () => this.toggleCam());
+      was[k] = M[k];
+    }
   }
 
   /* What the rim is given, once a frame after the car has been stepped: the
@@ -1399,53 +1503,26 @@ export class Drive {
     this.jolt *= Math.exp(-dt / 45);
   }
 
-  /* The pad's buttons that are pressed and not held. */
-  padPress(g) {
-    const was = this.padWas || (this.padWas = {});
-    const on = (i, fn) => {
-      const p = Boolean(g.buttons[i] && g.buttons[i].pressed);
-      if (p && !was[i]) {
-        fn();
-      }
-      was[i] = p;
-    };
-    /* Y is the camera, and start again when it is held, as it is in the other
-     * games: the camera waits for it to be let go */
-    const y = Boolean(g.buttons[3] && g.buttons[3].pressed);
-    const now = performance.now();
-    if (y && !was[3]) {
-      this.yAt = now;
-    } else if (y && this.yAt && now - this.yAt > 600) {
-      this.yAt = 0;
-      this.restart();
-    } else if (!y && was[3] && this.yAt) {
-      this.yAt = 0;
-      this.toggleCam();
-    }
-    was[3] = y;
-    on(4, () => {
-      this.shiftAsk = -1;
-    });
-    on(5, () => {
-      this.shiftAsk = 1;
-    });
-    on(8, () => this.restart());
-  }
-
   /* The set up page and the results from the paddles: the one for a gear up
    * goes, and the other walks the rows. A pad is the pages' own. */
   padMenu() {
-    const W = this.wheel && this.wheel.ready && !this.paging ? this.wheel.read() : null;
+    if (this.paging) {
+      return;
+    }
+    const W = this.wheel && this.wheel.ready ? this.wheel.read() : null;
     if (W && W.on) {
-      const was = this.wheelWas || (this.wheelWas = {});
-      if ((W.up && !was.up) || (W.menu.restart && !was.restart)) {
-        this.menuKey('Enter');
-      } else if (W.down && !was.down && this.state === 'garage') {
-        this.menuKey('ArrowDown');
+      const k = menuPress(W, this.wheelWas || (this.wheelWas = {}), this.state === 'garage');
+      if (k) {
+        this.menuKey(k);
       }
-      was.up = W.up;
-      was.down = W.down;
-      was.restart = W.menu.restart;
+    }
+    if (this.rig.cfg.stick.binds) {
+      this.rig.readStick();
+      for (const h of this.rig.takeHits()) {
+        if (MENU[h]) {
+          this.menuKey(MENU[h]);
+        }
+      }
     }
   }
 
@@ -1496,6 +1573,11 @@ export class Drive {
     if (this.state === 'garage' || this.state === 'done') {
       return this.menuKey(code);
     }
+    return this.does(this.rig.canon(code));
+  }
+
+  /* On the road, by the key a thing came on. */
+  does(code) {
     switch (code) {
       case 'KeyR':
         this.restart();
@@ -2011,6 +2093,9 @@ export class Drive {
       return;
     }
     this.runMs += dt * 1000;
+    if (this.dh.back) {
+      this.mind(dt);
+    }
     const gap = Math.abs(me.car.slip) > SLIDE ? this.tail(me.car) : 9;
     me.judge.step(dt, me.car, me.on, me.hit, gap, lead);
     if (duel) {
@@ -2120,9 +2205,10 @@ export class Drive {
     }
     const g = this.pad();
     const a = g && g.vibrationActuator;
-    if (a && a.playEffect) {
+    const k = this.rig.cfg.pad.shake;
+    if (a && a.playEffect && k > 0) {
       a.playEffect('dual-rumble', {
-        startDelay: 0, duration: ms, weakMagnitude: Math.min(1, weak), strongMagnitude: Math.min(1, strong),
+        startDelay: 0, duration: ms, weakMagnitude: Math.min(1, weak * k), strongMagnitude: Math.min(1, strong * k),
       }).catch(() => {});
     }
   }
@@ -2496,6 +2582,7 @@ export class Drive {
     if (this.wheel) {
       this.wheel.calm();
     }
+    this.rig.watchMouse(false);
     this.take.dispose();
     this.dh.carSet.hide(false);
     if (typeof document !== 'undefined') {

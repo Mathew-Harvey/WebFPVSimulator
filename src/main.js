@@ -47,6 +47,7 @@
 import * as THREE from 'three';
 import { buildShell } from './render/shell.js';
 import { applyLook } from './render/look.js';
+import { attachAnywhere } from './game/anywhere/attach.js';
 import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
 import { readGpuInfo } from './render/gpuinfo.js';
 import { makeAttractCamera } from './render/attract.js';
@@ -141,7 +142,7 @@ import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
 import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
-import { MAPS, mapById, onRing } from './maps/registry.js';
+import { MAPS, mapById, onRing, onVenue } from './maps/registry.js';
 import { lockedPlace, offer } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
@@ -550,7 +551,7 @@ MAP_MODULE_COUNT.dhridge = 23;
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
 MAP_MODULE_COUNT.gtring = 16;
-for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit']) {
+for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri']) {
   MAP_MODULE_COUNT[id] = 18;
 }
 /* Where a map's modules live, so the loading bar can count them. Data, not a
@@ -606,6 +607,7 @@ const MAP_MODULE_PREFIX = {
   gtmount: '/src/maps/gtring/',
   gtridge: '/src/maps/gtring/',
   gtnuit: '/src/maps/gtring/',
+  drkiri: '/src/maps/gtring/',
   school: '/src/maps/school/',
 };
 
@@ -654,7 +656,7 @@ function raceTimeOf(settings) {
 
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
-const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'surf', 'drift', 'dock', 'ekimae']);
+const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'surf', 'drift', 'dock', 'ekimae']);
 async function coverFor(loading, id) {
   if (COVERED.has(id) && !loading.undress) {
     try {
@@ -723,6 +725,12 @@ async function loadMap(shell, id, loading, options) {
    * document, and the shell has to tell two of them apart: see
    * loadedCourseKey, and the fallback in syncWorld. */
   map.shared = (options && options.shared) || null;
+  /* A map or a track somebody made can be driven on, by whoever wants to:
+   * src/game/anywhere/. Never a career lesson's own world, which comes as a
+   * document nobody published. */
+  if (map.made && !(options && options.document && !options.shared)) {
+    map.downhill = attachAnywhere(map, map.made);
+  }
   loading.done('world');
   return map;
 }
@@ -10883,9 +10891,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || onRing(view.id) || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || onRing(view.id) || onVenue(view.id) || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
       notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : onRing(view.id) ? mapById(view.id).name : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : onRing(view.id) || onVenue(view.id) ? mapById(view.id).name : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -12104,9 +12112,10 @@ export async function boot({ loading, bootStart, mapId }) {
     /* On a bike in a room, the ride's own keys come first: V is its cameras
      * and Q its whip. And B is on or off the bike, for anybody in a room on
      * a downhill course. */
-    if (view && view.downhill && mode === 'flight' && ui.screen === 'flight' && together && together.room && together.room()
-      && !(together.sheetUp && together.sheetUp())) {
-      if (code === 'KeyB' && !repeat && !(rideGame && rideGame.busy())) {
+    const inRoom = Boolean(together && together.room && together.room());
+    if (view && view.downhill && mode === 'flight' && ui.screen === 'flight' && (inRoom || view.downhill.own)
+      && !(together && together.sheetUp && together.sheetUp())) {
+      if (code === 'KeyB' && !repeat && rideKey(inRoom)) {
         if (rideGame) {
           rideStop();
         } else {
@@ -12114,12 +12123,24 @@ export async function boot({ loading, bootStart, mapId }) {
         }
         return;
       }
-      if (rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space)$/.test(code)) {
+      if (inRoom && rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space|Minus|Equal)$/.test(code)) {
         if (!repeat) {
           rideGame.key(code);
         }
         return;
       }
+    }
+    /* A key a driver has put something of the car's on is the car's
+     * (src/input/rig.js), whatever the shell has it for. In a room only the
+     * ones put there by hand: the keys that came with it go by the list
+     * above, and G is the room's. */
+    if (rideGame && rideGame.rig && mode === 'flight' && ui.screen === 'flight' && code !== 'Escape'
+      && rideGame.rig.mine(code, Boolean(together && together.room && together.room()))
+      && !(together && together.sheetUp && together.sheetUp())) {
+      if (!repeat) {
+        rideGame.key(code);
+      }
+      return;
     }
     /* A room's sheets, while one is up, and its few keys in flight
      * (src/net/together.js): 1 to 7, Q, Tab, Enter and G. */
@@ -12645,6 +12666,11 @@ export async function boot({ loading, bootStart, mapId }) {
       if (view !== at || mode === 'title' || rideGame !== from) {
         return;
       }
+      if (!Ride) {
+        /* no car fits on this map: the line that says so, on the quad */
+        mpSay(at.downhill.why, 5000);
+        return;
+      }
       if (from) {
         rideStop();
       }
@@ -12663,6 +12689,12 @@ export async function boot({ loading, bootStart, mapId }) {
         },
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
+        pause: () => {
+          if (mode === 'flight' && ui.screen === 'flight') {
+            ui.act('pause');
+            ui.show('paused');
+          }
+        },
         onFilm: () => rideStop(),
         /* another kind of car on the same road: this one is got out of and
          * the other is there to be set up */
@@ -12779,6 +12811,13 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
+    } else if (rideGame && what === 'controls' && rideGame.controls) {
+      /* over the pause, which waits under it with the pad and the keys taken */
+      ui.overPage = true;
+      rideGame.controls(() => {
+        ui.overPage = false;
+        ui.renderMenu();
+      });
     } else if (rideGame && what === 'mode') {
       rideGame.toggleMode();
     } else if (rideGame && what === 'steady') {
@@ -12837,6 +12876,9 @@ export async function boot({ loading, bootStart, mapId }) {
       if (performance.now() > rideTellAt) {
         rideToldRoom = room.code;
         rideTellAt = 0;
+        if (view.downhill.quiet) {
+          return;
+        }
         mpSay(view.downhill.words || view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
       }
     }
@@ -12849,8 +12891,28 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.gate(together.boardToLocal(st.goAt), st.n);
     }
   }
+  /* What the pause calls getting in here, or in the car what the car is. */
+  function driveCarsHere() {
+    const dh = view && view.downhill;
+    if (!dh || (dh.kind !== 'drift' && !dh.own)) {
+      return '';
+    }
+    return dh.own && !rideGame ? 'own' : dh.kind;
+  }
+  /* Whether B gets in or out of the car now. In a room it always has. Flown
+   * alone it is for the maps a pilot made, never in a round, and on a track
+   * only from the ground: a lap is not lost to a wrong key. */
+  function rideKey(inRoom) {
+    const dh = view.downhill;
+    if (rideGame) {
+      return (inRoom || dh.own) && !rideGame.busy();
+    }
+    if (dh.quiet) {
+      return landed;
+    }
+    return inRoom || (Boolean(dh.own) && !fightGame);
+  }
   function rideTick(dt) {
-    ui.driveCars = Boolean(view && view.downhill && view.downhill.kind === 'drift');
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
       if (view.downhill.wheels !== undefined) {
@@ -15034,6 +15096,8 @@ export async function boot({ loading, bootStart, mapId }) {
         shell.quad.visible = true;
       }
     }
+    ui.driveCars = driveCarsHere();
+    ui.driveOwn = Boolean(view && view.downhill && view.downhill.own && !view.downhill.films);
     if (view && view.downhill) {
       rideRoom();
     }

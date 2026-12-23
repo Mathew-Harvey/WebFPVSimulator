@@ -122,6 +122,7 @@ const MAP_ROOTS = {
   gtmount: 'src/maps/gtring/mount.js',
   gtridge: 'src/maps/gtring/ridge.js',
   gtnuit: 'src/maps/gtring/nuit.js',
+  drkiri: 'src/maps/gtring/drkiri.js',
   dunes: 'src/maps/dunes/index.js',
   alps: 'src/maps/alps/index.js',
   towers: 'src/maps/towers/index.js',

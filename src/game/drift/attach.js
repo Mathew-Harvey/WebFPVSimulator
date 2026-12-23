@@ -51,7 +51,7 @@ export function lightFor(look, cheap = false) {
   };
 }
 
-function smokeFor(look, most, skids) {
+export function smokeFor(look, most, skids) {
   const T = look && look.time;
   const c = new THREE.Color(0xf4efe6);
   const s = new THREE.Color(0xaea4cc);
@@ -243,14 +243,16 @@ const FILM_STRIDE = POSE + 1;
  * THE FILM a pilot shot of the cars, in the shape src/game/reel.js asks
  * for: every drift car on the map and every friend's, as they were drawn.
  */
-class CarFilm {
+export class CarFilm {
   constructor(carSet, guests) {
     this.FILM_MOST = FILM_MOST;
     this.FILM_STRIDE = FILM_STRIDE;
     this.set = carSet;
     this.guests = guests;
     this.pose = new Float32Array(POSE);
-    this.near = { d: 0, v: 0, air: false };
+    this.near = {
+      d: 0, v: 0, air: false, k: -1, revs: 0, throttle: 0, side: 0,
+    };
     this.t = 0;
   }
 
@@ -337,6 +339,13 @@ class CarFilm {
         N.d = d;
         N.v = this.pose[P.speed];
         N.slide = Math.max(this.pose[P.smokeL], this.pose[P.smokeR]);
+        /* and what it sounds like, for ../../car/passing.js */
+        N.k = k;
+        N.revs = this.pose[P.revs];
+        N.throttle = this.pose[P.throttle];
+        const lx = eye[3] - eye[0];
+        const lz = eye[5] - eye[2];
+        N.side = ((this.pose[2] - eye[2]) * lx - (this.pose[0] - eye[0]) * lz) / ((Math.hypot(lx, lz) || 1) * (d || 1));
       }
     }
     return N;
@@ -400,7 +409,7 @@ export function driftersOf(dh, map) {
     const group = new THREE.Group();
     group.name = 'drifters';
     map.scene.add(group);
-    const guests = new Guests(group, {
+    const guests = new Guests(group, map.light || {
       sky: map.sky.mid, low: 0x5d5a74, sun: 0xfff0cf, cheap: dh.quality === 'low',
     });
     let fx = null;

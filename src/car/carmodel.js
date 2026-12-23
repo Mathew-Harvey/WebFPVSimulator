@@ -163,6 +163,10 @@ export class CarModel {
     /* what each corner carries at rest, and how far its spring is pressed */
     this.restF = (s.mass * G * s.frontShare) / 2;
     this.restR = (s.mass * G * (1 - s.frontShare)) / 2;
+    /* ground with more than one level has to know how high its car is */
+    if (this.world.ground && this.world.ground.of) {
+      this.world.ground.of(this);
+    }
     if (s.aids) {
       Object.assign(this.aids, s.aids);
     }

@@ -49,6 +49,7 @@
  */
 
 import { buildMap as buildBuilt } from '../built/index.js';
+import { repaint, SPRING } from './paint.js';
 import { warmPrograms } from '../../render/warm.js';
 import { Film } from '../../game/film.js';
 import {
@@ -535,7 +536,8 @@ export async function buildMap(shell, onProgress, options) {
   const markSpots = [{
     slug: 'konexdrone', key: 'drift#konexdrone~hidden', p: [-55, 1.8, 101.0], n: [0, 0, 1], up: [0, 1, 0], w: 1.2, chunk: 'extra',
   }];
-  const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: doc, extra, markSpots });
+  const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: doc, extra, markSpots, sky: SPRING });
+  repaint(map, 'lawn', 0x6d6e7c);
   /* Its own world: the shell keys the world, the results and the board's
    * refusal by this id (src/main.js, src/ui/ui.js). */
   map.id = 'drift';

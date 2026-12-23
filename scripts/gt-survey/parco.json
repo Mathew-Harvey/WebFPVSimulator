@@ -553,11 +553,11 @@
     ["tower", 5728, 5739, 32, 43, 15, "round silver stair drum between the pits and the hospitality hall"]
   ],
   "corner": [
-    [625, "First Chicane"],
-    [658, "First Chicane Exit"],
+    [625, "Gatehouse Chicane"],
+    [658, "Gatehouse Exit"],
     [1110, "The Long Right"],
-    [1842, "Second Chicane"],
-    [1886, "Second Chicane Exit"],
+    [1842, "Fountain Chicane"],
+    [1886, "Fountain Exit"],
     [2255, "Oak Bend"],
     [2581, "Chestnut Bend"],
     [2985, "Farmhouse Kink"],

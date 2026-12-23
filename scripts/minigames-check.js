@@ -1521,9 +1521,8 @@ async function sceneDriveSound() {
 /*
  * WHAT A RACE CAR SOUNDS LIKE, against race cars. The loudest eighth of five
  * recordings made beside GT3 races (freesound.org 802540, 802541, 275191,
- * 556039 and 350677: Brands Hatch twice, Silverstone, Moscow and the
- * Nordschleife), octave by octave from 63 Hz, each octave's share of the
- * whole in decibels: the least and the most of the five. Nothing of them is
+ * 556039 and 350677, at four circuits), octave by octave from 63 Hz, each
+ * octave's share of the whole in decibels: the least and the most of the five. Nothing of them is
  * in the game, only these numbers.
  */
 const GT3_HEARD = [[-30.4, -12.2], [-11.5, -2.9], [-10.5, -4.7], [-14.6, -4], [-17.4, -5.3], [-14.9, -7.5], [-18.4, -13.1], [-28.9, -18.5]];
@@ -2759,7 +2758,10 @@ async function sceneFilm() {
  * one of the game's own drivers at the player's wheel and run off the clock.
  */
 const GR = 'const r = window.__ride();';
-const DRIVE = `window.__lapAt = async (secs, pace) => { ${GR} const m = await import('/src/game/gt/driver.js'); const c = r.player; if (!c.bot) { const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, pace || 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d; } let n = 0; const top = Math.round(secs * 60); while (n < top && r.state === 'race') { r.frame(1000 / 60, null, false); n += 1; if (window.__stopAt && window.__stopAt(r)) break; } return n; };`;
+/* A driver of the game's own put in the player's seat. It has its own hands, so
+ * full help may not have the wheel as well: the two of them wove from side to
+ * side at walking pace off the line in one start of three. */
+const DRIVE = `window.__lapAt = async (secs, pace) => { ${GR} const m = await import('/src/game/gt/driver.js'); const c = r.player; if (!c.bot) { const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, pace || 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d; Object.defineProperty(d.car.aids, 'steer', { get: () => 0, set() {} }); } let n = 0; const top = Math.round(secs * 60); while (n < top && r.state === 'race') { r.frame(1000 / 60, null, false); n += 1; if (window.__stopAt && window.__stopAt(r)) break; } return n; };`;
 const RIDES = `window.__rideSent = []; window.__rideAsked = [];
   const real = window.fetch;
   const rows = [['Moss', 'GB', 63950], ['Kiri T', 'NZ', 64200], ['Cy Wren', 'AU', 99900]].map(([name, flag, ms], i) => ({ id: 'ride-0000000' + i, name, flag, ms, crashes: 0 }));
@@ -2822,8 +2824,15 @@ async function sceneGt() {
       return;
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
-    const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
+    const labels = "return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')";
+    const short = await ev(labels);
+    check('where, in what and with how much help, and no more than that to begin with', short === 'Track, Car, Paint, Help, Race, Practice, Best laps, Drift cars, Film from a quad', short);
+    check('with the rest behind one button, which says how the nearest of them stand', await ev("const b = document.querySelector('.gs.is-setup .is-more button'); return Boolean(b) && /^More settings ?Laps .+Rivals .+How quick /.test(b.textContent);"), await ev("return (document.querySelector('.gs.is-setup .is-more') || {}).textContent || 'no button'"));
+    await ev(`${GR} const at = r.sheet.at; document.querySelector('.gs.is-setup .is-more button').click(); r.sheet.at = at; r.sheet.draw(); return 1;`);
+    const said = await ev(labels);
     check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Help, Gears, Controls, Driver\u2019s view, Race, Practice, Best laps, Drift cars, Film from a quad', said);
+    await ev(`${GR} document.querySelector('.gs.is-setup .is-more button').click(); r.page(); return 1;`);
+    check('and Less puts them away again', await ev(labels) === short);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);
@@ -2891,7 +2900,8 @@ async function sceneGt() {
     const tips = await ev(`${GR} const was = r.hands.who; const first = r.hands.first; const o = {}; for (const k of ['keys', 'pad', 'radio', 'wheel', 'touch']) { r.hands.who = k; r.hands.first = false; o[k] = r.tips(); } r.hands.who = was; r.hands.first = first; return o;`);
     check('the tips are for the one thing in the hand', /^W to go/.test(tips.keys) && !/stick|trigger/i.test(tips.keys) && /^Right trigger/.test(tips.pad) && /^Stick forward/.test(tips.radio) && !/\bW\b/.test(tips.radio) && /^Pedals/.test(tips.wheel) && /^Drag/.test(tips.touch), JSON.stringify(tips));
     /* the help turned off is another list */
-    while (await ev(`${GR} return r.prefs.help;`) !== 2) {
+    const manual = await ev("return (await import('/src/game/gt/help.js')).MANUAL;");
+    while (await ev(`${GR} return r.prefs.help;`) !== manual) {
       await row('ride-mode');
       await ev("window.__ui.act('resume'); return 1;");
     }
@@ -3059,6 +3069,10 @@ async function sceneGtWheel() {
       const pedal = (axis) => ({ dev, axis, from: 0.97, to: -0.97 });
       localStorage.setItem('fpv.wheel.v1', JSON.stringify({ range: 900, flip: 1, strength: 1, dev, binds: { steer: { dev, axis: 0, way: 1 }, gas: pedal(1), brake: pedal(2), up: { dev, button: 4 }, down: { dev, button: 5 }, view: { dev, button: 6 }, restart: { dev, button: 7 } } }));
       b.live(); window.__ui.onRide('start'); return 1;`);
+    /* (its row is one of those behind More, and what a row says of itself is
+     * said while it is in hand) */
+    await until("return Boolean(document.querySelector('.gs.is-setup .is-more button'));", 30000);
+    await ev(`${GR} r.sheet.at = r.sheet.s.rows.findIndex((q) => q.name === 'Controls'); r.sheet.draw(); return 1;`);
     check('it is in the garage by its name', await until("const g = document.querySelector('.gs.is-setup'); return Boolean(g && /Simagic EVO/.test(g.textContent) && /Force feedback on/.test(g.textContent));", 20000));
     const button = async (i) => {
       await ev(`window.__base.buttons = ${1 << i}; return 1;`);
@@ -3572,7 +3586,8 @@ async function sceneAnywhere() {
     return { page, ev, until, b: () => press(page, 'KeyB', 'b', 66) };
   };
   const labels = (ev) => ev("return window.__ui.items().map((i) => i.label).join(', ')");
-  const rows = (ev) => ev("return [...document.querySelectorAll('.gs.is-setup .gs-row')].map((e) => e.firstElementChild.textContent + ': ' + [...e.children].slice(1).map((c) => c.textContent).join('').replace(/[\\u2039\\u203a]/g, '')).join(', ')");
+  /* (every row: the race cars' page keeps most of them behind More) */
+  const rows = (ev) => ev("const m = document.querySelector('.gs.is-setup .is-more button'); if (m && /^More/.test(m.textContent)) m.click(); return [...document.querySelectorAll('.gs.is-setup .gs-row')].map((e) => e.firstElementChild.textContent + ': ' + [...e.children].slice(1).map((c) => c.textContent).join('').replace(/[\\u2039\\u203a]/g, '')).join(', ')");
   const acts = (ev) => ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
   const setUp = (until) => until(`${R} return Boolean(r && r.state === 'garage' && document.querySelector('.gs.is-setup .gs-go'));`, 90000);
   const BOT = `const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); const bot = new DriftBot(r.C, planOf(r.C, 1), 3);

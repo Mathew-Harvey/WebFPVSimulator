@@ -600,8 +600,8 @@
   ["tree", 13602, 13618, -16, -5, 16, "broad tree that hangs over the rail to the edge of the road"]
  ],
  "corner": [
-  [7085, "Burrow Dip"],
-  [7281, "Foxtail"],
+  [7085, "Flume Dip"],
+  [7281, "Hazel Bend"],
   [7439, "The Snare"],
   [7561, "Owl Wood"],
   [7618, "Forest Gate"],
@@ -629,8 +629,8 @@
   [13013, "Tinkers Rim"],
   [13183, "Deep Breath"],
   [13264, "Breathe Out"],
-  [13622, "Hermit Valley"],
-  [13835, "Hermit Left"],
+  [13622, "Thistle Valley"],
+  [13835, "Thistle Left"],
   [13930, "The Ladder"]
  ],
  "bridged": [

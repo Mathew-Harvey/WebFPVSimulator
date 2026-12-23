@@ -496,7 +496,9 @@ export function fillCredits(host, { assetBase = 'assets/credits' } = {}) {
     /* the open database's own terms ask for this where a player can see it */
     document.createTextNode('. The roads of the GT circuits are drawn from data by '),
     link('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
-    document.createTextNode('.'),
+    document.createTextNode('. '),
+    /* and so do the surveys' (NOTICE has each one's own words) */
+    document.createTextNode('Their widths, hills and kerbs were measured off the public surveys of these, and changed: GSI Tiles (Geospatial Information Authority of Japan), State of New South Wales (CC BY 4.0), U.S. Geological Survey, IGN France (Licence Ouverte 2.0), Service public de Wallonie (CC BY 4.0), Regione Lombardia and AGEA, GeoBasis-DE / LVermGeoRP 2026 (dl-de/by-2-0).'),
   );
   host.append(legal);
 }

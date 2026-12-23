@@ -3,7 +3,7 @@
  * its width, its heights and its camber, its kerbs, run offs and walls, and
  * what stands by it. Made by scripts/gt-circuits.py and not by hand, from
  * the photographs and heights of the Service public de
- * Wallonie
+ * Wallonie, CC BY 4.0
  * and OpenStreetMap, (c) OpenStreetMap contributors, Open Database Licence:
  * NOTICE has all of it.
  *
@@ -389,7 +389,7 @@ export default {
   corner: [
     [473.4, "Lantern Hairpin"],
     [1136.2, "The Plunge"],
-    [1221.1, "The Climb"],
+    [1221.1, "Anvil Hill"],
     [1365.0, "The Crest"],
     [2498.1, "Woodcutters"],
     [2597.0, "Woodcutters"],

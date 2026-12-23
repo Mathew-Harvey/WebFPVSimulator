@@ -56,7 +56,7 @@ export const TRACKS = Object.freeze({
       id: 'gteifelgp', map: 'gteifelgp', name: 'Eifelwald Short', level: 'Medium', facts: ['5.1 km', '15 corners'], line: 'A tight first corner, a long climb and room to race wheel to wheel all the way round.',
     },
     {
-      id: 'gtridge', map: 'gtridge', name: 'Golden Ridge', level: 'Medium', facts: ['3.6 km', '15 corners'], line: 'Short and steep. Uphill to a crest you cannot see over, then a drop of five storeys in two corners.',
+      id: 'gtridge', map: 'gtridge', name: 'Golden Ridge', level: 'Medium', facts: ['3.6 km', '13 corners'], line: 'Short and steep. Uphill to a crest you cannot see over, then a drop of five storeys in two corners.',
     },
     {
       id: 'gtardennes', map: 'gtardennes', name: 'Ardennes', level: 'Hard', facts: ['7.0 km', '19 corners'], line: 'Down the hill, through the dip and flat out up the other side, blind over the top.',
@@ -68,7 +68,7 @@ export const TRACKS = Object.freeze({
       id: 'gtmount', map: 'gtmount', name: 'Mount Banksia', level: 'Hard', facts: ['6.2 km', '23 corners'], line: 'Up the mountain and down again between white walls, with no room at all to be wrong.',
     },
     {
-      id: 'gteifel', map: 'gteifel', name: 'Eifelwald', level: 'Hard', facts: ['20.8 km', '81 corners'], line: 'Old mountain road through the forest, and one long lap to remember it all.',
+      id: 'gteifel', map: 'gteifel', name: 'Eifelwald', level: 'Hard', facts: ['20.8 km', '88 corners'], line: 'Old mountain road through the forest, and one long lap to remember it all.',
     },
   ],
   drift: [

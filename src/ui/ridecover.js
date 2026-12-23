@@ -112,7 +112,7 @@ const SURF_TOUCH = [
   'Filming? Low and in front of them is the shot. Inside the barrel is the other one.',
 ];
 const TIPS_GT = [
-  'Race it or film it. Pick Race it and you are in the car. Pick Play with bots and you are the camera.',
+  'Race it or film it. Pick Race it yourself and you are in the car. Pick Film from a quad and you are the camera.',
   'W to go, S to brake, A and D to steer. On a pad it is the triggers and the stick, on a radio the right stick.',
   'The arrows on the road are the racing line. Green is go, amber is get ready, red is brake.',
   'Slow in, fast out. Brake while the car is straight and be back on the power early.',
@@ -125,7 +125,7 @@ const TIPS_GT = [
   'When the race is done, watch the film. The circuit has a camera at every corner.',
 ];
 const TIPS_GT_TOUCH = [
-  'Race it or film it. Pick Race it and you are in the car. Pick Play with bots and you are the camera.',
+  'Race it or film it. Pick Race it yourself and you are in the car. Pick Film from a quad and you are the camera.',
   'Drag on the left to steer. Hold Go, and with Full help it brakes for the corners.',
   'The arrows on the road are the racing line. Green is go, amber is get ready, red is brake.',
   'Tuck in behind the car in front on a straight. The air is thinner there and you will catch it.',

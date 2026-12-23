@@ -157,8 +157,8 @@ export const CIRCUITS = {
     /* where the survey has the concrete, and 8 m more at both ends for the
      * lean to come and go in, which is what the paint leaves bare */
     cork: [
-      { a: 14903.5, b: 15070.5, bank: 0.135, trough: 0.32, wide: 3.6, name: 'The Carousel' },
-      { a: 19863, b: 19933.5, bank: 0.11, trough: 0.285, wide: 3.3, name: 'Little Carousel' },
+      { a: 14903.5, b: 15070.5, bank: 0.135, trough: 0.32, wide: 3.6, name: 'The Teacup' },
+      { a: 19863, b: 19933.5, bank: 0.11, trough: 0.285, wide: 3.3, name: 'The Saucer' },
     ],
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'FOREST STRAIGHT', one: 'KEEP LEFT', two: 'THE LONG LAP' },
     lens: { eye: [-96, 22, 262], at: [40, 8, 226] },
@@ -167,14 +167,14 @@ export const CIRCUITS = {
     id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, laps: 3, seat: 'park', stand: 4460,
     walls: 'steel', pair: 4,
     woods: { share: 0.74, tall: [12, 20], apart: 8.2, kinds: [['round', 0.86], ['matsu', 1]] },
-    words: { ring: 'PARCO VELOCE', short: 'VELOCE', straight: 'RETTILINEO', one: 'NEL PARCO', two: 'PRIMA CURVA' },
+    words: { ring: 'PARCO VELOCE', short: 'VELOCE', straight: 'IL VIALE', one: 'NEL PARCO', two: 'PRIMA CURVA' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gtardennes: {
     id: 'gtardennes', name: 'Ardennes', sky: 'gtardennes', real: () => import('./real/ardennes.js'), room: 0.95, laps: 2, seat: 'forest', stand: 5750, wet: true,
     walls: 'steel', pair: 4,
     woods: { share: 0.76, tall: [15, 24], apart: 8, kinds: [['sugi', 0.72], ['round', 1]] },
-    words: { ring: 'ARDENNES', short: 'ARDENNES', straight: 'THE OLD PITS', one: 'THE PLUNGE', two: 'FOREST ROAD' },
+    words: { ring: 'ARDENNES', short: 'ARDENNES', straight: 'TIMBER ROAD', one: 'THE PLUNGE', two: 'FOREST ROAD' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gteifelgp: {

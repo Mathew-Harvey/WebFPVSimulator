@@ -29,12 +29,36 @@ const by = (x, z, u, v) => [x + E[0] * u - E[1] * v, z + E[1] * u + E[0] * v];
 /* n lines from x, z, each `step` further up the pits, `l` long across them */
 const bays = (n, x, z, step, l) => Array.from({ length: n }, (_, k) => ['white', 0.12, ...by(x, z, k * step, 0), ...by(x, z, k * step, l)]);
 
+/* a line bent through its points */
+function bent(at, fine = 5) {
+  const n = at.length / 2;
+  const P = (k, a) => at[2 * Math.max(0, Math.min(n - 1, k)) + a];
+  const out = [];
+  for (let k = 0; k + 1 < n; k += 1) {
+    for (let q = 0; q < fine; q += 1) {
+      const t = q / fine;
+      for (const a of [0, 1]) {
+        const [p0, p1, p2, p3] = [P(k - 1, a), P(k, a), P(k + 1, a), P(k + 2, a)];
+        out.push(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t));
+      }
+    }
+  }
+  out.push(P(n - 1, 0), P(n - 1, 1));
+  return out;
+}
+
 /* The left edge of the straight from the last corner to the hairpin, and the
  * outside of the pit lane that runs along it. */
 const EDGE = [226.8, -161, 189.2, -127.9, 152.4, -94.3, 114.5, -59.6, 58.9, -8.9, 3.4, 41.2, -52, 91.7, -89.2, 125, -126.3, 158.9, -145.1, 175.1, -163.3, 191.7, -173, 207, -170, 240];
 const LANE = [-166, 246, -162, 228, -160, 214, -153, 201, -137, 185, -118, 168, -80, 134, -44, 101, 12, 50, 67, 0, 123, -50, 160, -84, 196, -118, 233, -152];
 /* outside the hairpin, a long way back behind a slope of dust and dry grass */
 const FAR_WALL = [-140, 194, -150, 206, -154, 222, -155, 240, -151, 262, -153, 282, -165, 297, -180, 303, -200, 304, -222, 297, -235, 283, -240, 264];
+
+/* where the bikes go round on the dirt, in two loops */
+const DIRT = [
+  [-36, 176, -14, 173, -4, 181, -12, 199, -40, 223, -57, 246, -52, 260, -34, 260, -2, 237, 15, 213, 18, 184, 32, 178, 58, 192, 63, 208, 80, 203, 106, 172, 108, 158, 94, 164, 66, 188, 58, 192],
+  [-34, 188, -58, 216, -74, 244, -80, 270, -86, 292, -76, 296, -68, 276, -62, 262],
+];
 
 export default {
   kerbs: [
@@ -87,13 +111,15 @@ export default {
     ['yellow', 0.9, 156, -197.6, 172, -191.6],
     ['yellow', 0.9, 120, -254, 131, -243.4],
     ['yellow', 0.9, 233, -168.6, 221, -155.4],
+    ...DIRT.map((at) => [0xb98650, 6.6, ...bent(at)]),
+    ...DIRT.map((at) => [0xd8aa6c, 3.4, ...bent(at)]),
     /* where the front of a car must go, painted on the way in to the hairpin */
-    ['red', 0.24, -166.4, 262, -168.6, 270, -173, 277.4, -179.4, 282.4, -186, 284],
+    ['red', 0.24, ...bent([-166.2, 258, -167, 266, -170, 273, -174.6, 279, -180.6, 283, -187.4, 284.2])],
   ],
   trees: [
-    ['momiji', -184, 124, 7], ['momiji', -156, 150, 6.2], ['straw', -150, 132, 6], ['momiji', -13, 14, 5.4], ['momiji', 16, -14, 6.4], ['straw', 58, -46, 6.8], ['momiji', 72, -52, 6], ['momiji', 217, -190, 7.4], ['straw', 206, -194, 6],
-    ['straw', 142, 44, 14], ['momiji', 126, 52, 10], ['momiji', 156, 34, 9], ['momiji', 168, -4, 8.6], ['straw', 60, 82, 10], ['momiji', 44, 88, 9], ['momiji', -62, 156, 7], ['momiji', -72, 60, 6], ['momiji', -56, 44, 5.4],
-    ['momiji', -262, 78, 9], ['momiji', -258, 108, 10], ['straw', -252, 140, 9], ['momiji', -140, 250, 9], ['momiji', -138, 274, 10], ['straw', -132, 232, 8], ['momiji', -146, 306, 9], ['momiji', 8, -76, 8], ['momiji', -20, -54, 9], ['straw', -52, -26, 8], ['momiji', 70, -262, 10], ['momiji', 76, -226, 9],
+    ['momiji', -184, 124, 7], ['momiji', -156, 150, 6.2], ['icho', -150, 132, 6], ['momiji', -13, 14, 5.4], ['momiji', 16, -14, 6.4], ['icho', 58, -46, 6.8], ['momiji', 72, -52, 6], ['momiji', 217, -190, 7.4], ['icho', 206, -194, 6],
+    ['icho', 142, 44, 14], ['momiji', 126, 52, 10], ['momiji', 156, 34, 9], ['momiji', 168, -4, 8.6], ['icho', 60, 82, 10], ['momiji', 44, 88, 9], ['momiji', -62, 156, 7], ['momiji', -72, 60, 6], ['momiji', -56, 44, 5.4],
+    ['momiji', -262, 78, 9], ['momiji', -258, 108, 10], ['icho', -252, 140, 9], ['momiji', -140, 250, 9], ['momiji', -138, 274, 10], ['icho', -132, 232, 8], ['momiji', -146, 306, 9], ['momiji', 8, -76, 8], ['momiji', -20, -54, 9], ['icho', -52, -26, 8], ['momiji', 70, -262, 10], ['momiji', 76, -226, 9],
   ],
   clear: [[-176, 140, 26], [-196, 220, 20], [-62, 50, 26], [-14, 14, 16], [36, -34, 24], [72, -56, 20], [200, -196, 22], [150, -222, 16], [-126, 86, 24], [110, -60, 20], [-30, 80, 30]],
   build(K) {
@@ -121,7 +147,7 @@ export default {
     /* the end of the straight: the wall leaves the pit lane room to join */
     wall([...run(0, 326, 378, 11), ...FAR_WALL], { prints: ADS, each: 5, band: [0.14, 0.82], face: 1 });
     K.line({ kind: 'fence', at: [-155.6, 240, -151.6, 262, -153.6, 282.6, -165.4, 297.8, -180, 303.8, -200, 304.8, -222.4, 297.8, -235.8, 283.4], high: 2.8, name: 'catch fence' });
-    tyres(0, 486, 536, 9);
+    tyres(0, 488, 528, 9);
 
     /* ---------------- up the valley ---------------- */
     rail(0, 550, 640, 6.2);
@@ -131,16 +157,15 @@ export default {
     K.line({ kind: 'fence', at: run(0, 906, 1108, 6), high: 1.9 });
     rail(0, 1156, 1270, 5.6);
     rail(0, 1316, 1360, 4.6);
-    tyres(0, 1372, 1432, 5.2);
+    tyres(0, 1384, 1428, 5.2);
     rail(0, 1440, 1530, 4.2);
-    tyres(0, 1560, 1624, 6);
     wall(run(0, 1556, 1630, 7.4), { prints: ADS, each: 5, band: [0.14, 0.82], face: 1 });
-    /* a wall of boards down the middle of the hairpin, tyres at its foot: two
-     * roads run past it, one each way */
+    /* a wall of boards down the middle of the hairpin: two roads run past it,
+     * one each way */
     K.line({ kind: 'boards', at: [-210.6, 201, -207.6, 216, -203, 235, -197.4, 252], prints: ['fly', 'tengu', 'wave', 'okami', 'raiko'], each: 5 });
-    K.line({ kind: 'tyres', at: [-208.6, 201, -205.8, 216, -201.2, 234.6, -195.8, 251] });
     /* the strip between the straight and the way back up */
-    K.line({ kind: 'tyres', at: [95, -70.5, 114, -85, 129, -98.5] });
+    K.line({ kind: 'tyres', at: [95, -70.5, 104, -77.4] });
+    K.line({ kind: 'armco', at: [106, -79, 118, -88.4, 131, -100.4], face: 1 });
     wall([136, -105, 150.7, -119, 168.7, -136, 184, -152], { high: 0.7 });
     wall([-97, 105.6, -84, 94, -73, 84.6], { high: 0.7 });
     /* a bank held up by stone where the way back turns about on itself */
@@ -385,9 +410,8 @@ function dirt(K) {
   jump(-44, 236, -54, 246, 11, 3, 1.1);
   jump(58, 196, 68, 186, 12, 3.4, 1.4);
   jump(82, 172, 92, 162, 11, 3.2, 1.2);
-  for (const at of [[-4, 176, 4, 172, 12, 174, 16, 182], [44, 214, 54, 220, 64, 218], [-78, 262, -70, 268, -62, 262]]) {
-    K.line({ kind: 'tyres', at });
-  }
+  K.line({ kind: 'tyres', at: [-2, 172, 4, 176, 4, 184] });
+  K.line({ kind: 'tyres', at: [64, 220, 72, 214, 80, 212] });
   const F = K.at(26, 182, 36, 190);
   F.box('dhRed', -0.2, -0.4, 0, 0.2, 3.4, 0.4, { name: 'start gate' });
   F.box('dhRed', -0.2, -0.4, 9, 0.2, 3.4, 9.4, { name: 'start gate' });

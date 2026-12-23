@@ -95,7 +95,8 @@ export const SPEC = {
   woods: (t, roll) => (t.y > 330 && roll < 0.2 ? 'larch' : (t.h < 7 && roll < 0.2 ? 'birch' : (roll < 0.9 ? 'spruce' : 'fir'))),
   /* the afternoon of a September final: the sun over the valley */
   sky: { sun: { at: [-34, 48, 50] }, fill: { at: [40, 34, -44] } },
-  look: { line: 640, bare: 1000, snow: 1300 },
+  /* the shared soil, said here because the dust off the wheels reads it too */
+  look: { line: 640, bare: 1000, snow: 1300, dirt: 0xb08a5e, loose: 0xc9a678 },
   houses: { wall: 'dhCedar', base: 'dhPlaster', roof: 'dhTileGrey' },
   vinyl: [[14, 34, -1], [448, 474, 0], [672, 700, 0], [1106, 1119, 0], [1626, 1644, -1], [1646, 1684, 0], [1694, 1728, 0]],
   crowd: [

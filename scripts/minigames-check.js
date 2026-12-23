@@ -1352,8 +1352,9 @@ async function sceneRideEdges() {
     const off = await ev(`${R} ${steps} try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; go(4); const a = jointNow('pelvis')[0]; r.model.crash('Off the line'); go(40); return [r.model.down > 0, a, jointNow('pelvis')[0], jointNow('handR')[0]]; } finally { performance.now = pn; r.read = real; }`);
     check('a rider who crashes comes off the bike', off[0] && off[2] - off[1] > 0.9 && off[3] > 1, off.map((v) => (v === true ? 'down' : (+v).toFixed(2))).join(' '));
     /* THE SLEEVES, from the helmet at every lean: an arm that passes nearer
-     * the eye than this is cut open by the lens. */
-    const arm = await ev(`${R} ${steps} const was = r.camMode; const pose = r.model.pose; try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; r.camMode = 'helmet'; let worst = 9; let where = 0;
+     * the eye than this is cut open by the lens. A frame at the gate first,
+     * or the springs go on from the crash above, at the same spot. */
+    const arm = await ev(`${R} ${steps} const was = r.camMode; const pose = r.model.pose; try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; go(1); r.model.reset(60); r.model.v = 9; r.camMode = 'helmet'; let worst = 9; let where = 0;
       for (const lean of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { r.model.pose = function (o, l) { const q = pose.call(this, o, l); q.roll = lean; return q; }; r.model.reset(60); r.model.v = 9; r.look.ready = false; go(12);
         const m = r.bikes.bikes[r.k].mesh.matrix.clone().invert(); const e = r.v3.set(r.cam[0], r.cam[1], r.cam[2]).applyMatrix4(m).toArray();
         for (const side of ['R', 'L']) { const p = [...jointNow('upper' + side)]; const q = [...jointNow('fore' + side)]; const d = q.map((v, i) => v - p[i]); const u = Math.max(0, Math.min(1, d.reduce((t, v, i) => t + v * (e[i] - p[i]), 0) / d.reduce((t, v) => t + v * v, 0))); const n = Math.hypot(...p.map((v, i) => v + d[i] * u - e[i])); if (n < worst) { worst = n; where = lean; } } }

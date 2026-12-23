@@ -80983,3 +80983,19 @@ The check written for it found a second: springs started afresh at the edge of a
 metres, and climbed. Both are held by the film scene of minigames-check, which fails on the bike before, and the springs
 started at every metre of all ten tracks stay within 0.24. The film scene used to read only where the rider was, never
 whether they could be seen. A crash in a film throws the rider too, which it did not: the film told the bike nobody was down.
+
+Covers and cards of all ten bike tracks shot again with the new bike, no heavier than the ones they replace. Steinbock's dust
+was pure white: its file named no soil of its own, and a colour that is not there is white. It says its soil now, and
+check:ride asks that of every track.
+
+THE FREE TOWN TRACK COSTS LESS TO DRAW. It lays its walls down once as depth before it paints them, so that nothing hidden is
+painted, and that pass took every sill and tile: 184 thousand triangles of the 457 on Low. Only a triangle of a square metre
+or more goes in now, a third of them, and they hide all but as much: 1.19 coats of paint a pixel against 1.16, and 1.93 with
+no pass at all. Triangles in the middle frame of 24 places: Low 457 to 338 thousand, Medium 877 to 721, High 1205 to 1068,
+and 5 MB less in buffers. Still over the budget on all three, by less. Thirty places on both made up tracks drawn with the
+pass and without it are the same to the pixel. Counted, not timed: there is no graphics card here.
+
+The nine bike teasers are filmed again with the new bike, 1.4 to 1.6 MB each.
+
+WENT WRONG: the check on the sleeves failed on one run and passed on the next. It started from the crash of the check above
+it at the same spot, so it read a rider still getting up. It goes by the gate first now; its limit is as it was.

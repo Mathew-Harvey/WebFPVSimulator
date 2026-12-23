@@ -170,7 +170,7 @@ export class Posts {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     this.pMat = new THREE.MeshBasicMaterial({
-      map: this.tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, opacity: 0.9,
+      map: this.tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, opacity: 0.9,
     });
     const mesh = new THREE.Mesh(g, this.pMat);
     mesh.name = 'driftPaint';

@@ -41,7 +41,7 @@
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { uploadTraffic } from '../built/traffic.js';
-import { warmPrograms } from '../../render/warm.js';
+import { warmPrograms, sendAll } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { FAMILY_MATERIALS } from '../../props/catalog.js';
@@ -145,6 +145,9 @@ async function walk(map, shell, R, step) {
   const q = {};
   const t0 = performance.now();
   try {
+    /* seven looks do not grow with the track: what they miss of a long one
+     * would go to the card in the middle of a lap */
+    sendAll(shell.renderer, map.scene, cam, map.post.rtScene);
     for (let i = 0; i < WALK.length; i += 1) {
       if (i > 1 && performance.now() - t0 > WALK_MS) {
         break;

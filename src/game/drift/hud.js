@@ -133,6 +133,18 @@ export const el = (tag, cls, text) => {
 };
 export const big = (n) => Math.round(n).toLocaleString('en-US');
 
+/* Rewritten where it stands. Another text node in the place of the first has
+ * the browser work the whole page's style out again, for the page has rules
+ * that ask what a thing holds, and the score changes with every picture. */
+const write = (node, text) => {
+  const t = node.firstChild;
+  if (t && t.nodeType === 3 && !t.nextSibling) {
+    t.data = text;
+  } else {
+    node.textContent = text;
+  }
+};
+
 /* The dial: from a little past seven o'clock round to four. */
 const A0 = 140;
 const A1 = 395;
@@ -320,7 +332,7 @@ export class DriveHud {
       this.last[k] = text;
       /* the page's own translator does not hear a word that is changed while
        * somebody drives (src/i18n/i18n.js, flightText) */
-      node.textContent = tr(text);
+      write(node, tr(text));
     }
   }
 
@@ -384,7 +396,7 @@ export class DriveHud {
       if (L.x !== x) {
         const more = L.x && Number(x.slice(1)) > Number(L.x.slice(1));
         L.x = x;
-        this.x.textContent = x;
+        write(this.x, x);
         if (more) {
           this.x.classList.remove('is-pop');
           void this.x.offsetWidth;

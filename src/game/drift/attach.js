@@ -71,12 +71,16 @@ export function smokeFor(look, most, skids) {
   });
 }
 
-/* What src/maps/built/cars.js is given to draw a map's drift cars with. */
-export function drawnFor(look, quality) {
+/* What src/maps/built/cars.js is given to draw a map's drift cars with. `show`
+ * is a map made to film them on; on a yard of the builder's, the starter's
+ * among them, they go round with nobody in them, seen from across it, and have
+ * a picture of half the width: every quad pilot there holds it. */
+export function drawnFor(look, quality, show = true) {
   const low = quality === 'low';
   const light = lightFor(look, low);
+  const size = (low ? 512 : 1024) / (show ? 1 : 2);
   return {
-    drawn: (v) => (isDriftCar(v) ? new DrawnCar(v.style, Math.max(0, Math.round(v.variant || 1) - 1), { size: low ? 512 : 1024, light }) : null),
+    drawn: (v) => (isDriftCar(v) ? new DrawnCar(v.style, Math.max(0, Math.round(v.variant || 1) - 1), { size, light }) : null),
     drawnFx: () => smokeFor(look, low ? 170 : 320, false),
   };
 }

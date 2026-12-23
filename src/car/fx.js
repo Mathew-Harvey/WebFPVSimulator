@@ -443,6 +443,8 @@ export class CarFx {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
+        /* flat on the road, so one pass is both its sides */
+        forceSinglePass: true,
         polygonOffset: true,
         polygonOffsetFactor: -3,
         polygonOffsetUnits: -3,

@@ -1137,6 +1137,14 @@ export class RideModel {
     out.x = p.x + p.hz * d;
     out.z = p.z - p.hx * d;
     out.y = y + this.rise;
+    /* what ../maps/downhill/shocks.js moves the springs and the body by */
+    out.s = s;
+    out.d = d;
+    out.v = this.v;
+    out.down = this.down;
+    out.load = this.load;
+    out.brake = this.braking || 0;
+    out.pedal = this.pedalling > 0;
     out.flip = this.flip + (this.air ? this.flipV * lead * (this.flip > 0 && this.flip < TAU ? 1 : 0) : 0);
     out.tuck = this.air ? 0 : Math.max(this.load, this.push > 0 ? 0.45 : 0);
     out.steer = -this.bar * 0.32 * (this.v < 4 ? 1.4 : 1) + (this.air ? this.whip * 0.5 : 0) - (this.air ? 0 : Math.min(0.2, Math.max(-0.2, (this.bend || 0) * 0.9)));

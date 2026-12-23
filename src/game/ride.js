@@ -5,7 +5,7 @@
  *
  * This is the ride in the shell: the bike's model (./ridemodel.js), the
  * rider drawn on the map's sixth bike, the view from the helmet with the
- * bars and the gloves in it (./ridebars.js) or from the bot quad behind, the
+ * bike itself in it, from inside the helmet, or from the bot quad behind, the
  * sounds (./ridesound.js), the clock with its splits, the screen, and the
  * edit, the run played back as the bot quad filmed it.
  *
@@ -56,7 +56,6 @@
 import * as THREE from 'three';
 import { pointAt, legAt } from '../maps/downhill/course.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
-import { RideBars, EYE } from './ridebars.js';
 import { RideSound } from './ridesound.js';
 import { PadRead } from '../input/padread.js';
 import { FilmScreen } from '../ui/filmscreen.js';
@@ -182,8 +181,10 @@ const delta = (ms) => `${ms < 0 ? '-' : '+'}${(Math.abs(ms) / 1000).toFixed(2)}`
  * bike, and the two lenses, vertical degrees. */
 const HEAD_DOWN = 0.37;
 const FOV_HELMET = 88;
+/* where the rider's eye is on the bike, stood on it on the level */
+const EYE = [0.08, 1.5, 0];
 const FOV_FAST = 9;
-const FOV_CHASE = 72;
+const FOV_CHASE = 68;
 const FOV_FRIEND = 78;
 const LENS_AHEAD = 0.6;
 
@@ -345,13 +346,6 @@ export class Ride {
     this.bestGhost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
     this.armGhost();
     this.gp = {};
-    this.bars = new RideBars(dh.low ? 0.6 : 1);
-    if (env.scene) {
-      env.scene.add(this.bars.group);
-      if (env.wear) {
-        env.wear(this.bars.group, 0.7, 0.55);
-      }
-    }
     this.dress(this.prefs.kit);
     this.hands = new PadRead();
     this.sheet = null;
@@ -626,7 +620,7 @@ export class Ride {
     cam[0] += this.v3.x;
     cam[1] += this.v3.y;
     cam[2] += this.v3.z;
-    this.bars.group.visible = false;
+    this.bikes.inside(false);
   }
 
   /* The bike as the room is told of it: the last place the rider was, and
@@ -690,6 +684,8 @@ export class Ride {
     p.flip = Math.abs(D[b + 7] - D[a + 7]) > 200 ? D[a + 7] / 100 : at(7);
     p.air = D[a + 8];
     p.tuck = 0;
+    p.s = s;
+    p.d = d;
     this.bikes.ghostPut(p.x + p.hz * d, p.z - p.hx * d, p.hx, p.hz, p, s, 0);
   }
 
@@ -723,7 +719,6 @@ export class Ride {
 
   dress(kit) {
     this.prefs.kit = this.bikes.dress(kit);
-    this.bars.kit(...this.bikes.kitColours(this.prefs.kit));
   }
 
   /*
@@ -1306,7 +1301,7 @@ export class Ride {
     if (!last || this.runMs - last.t >= this.takeMs) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down > 0, on: m.air ? 0 : 1, f: this.filmers.size ? this.shot(p) : null,
+        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down > 0, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
       });
     }
   }
@@ -1589,8 +1584,6 @@ export class Ride {
       L.into = into;
       L.pitch = pitch;
       L.roll = roll;
-      L.sag = 0;
-      L.sagV = 0;
       L.dive = 0;
       L.ready = true;
     }
@@ -1598,9 +1591,6 @@ export class Ride {
     L.into += (into - L.into) * near(5);
     L.pitch += (pitch - L.pitch) * near(this.steady ? 5 : 9);
     L.roll += (roll - L.roll) * near(this.steady ? 6 : 12);
-    L.sagV += (-L.sag * 150 - L.sagV * 15) * dt;
-    L.sag += L.sagV * dt;
-    L.sag = Math.max(-0.08, Math.min(0.16, L.sag));
     /* the weight goes forward onto the bars under the brakes, and the fork
      * takes it */
     L.dive += ((m.air || down ? 0 : m.braking * Math.min(1, m.v / 5)) - L.dive) * near(9);
@@ -1614,9 +1604,11 @@ export class Ride {
     const sx = (Math.sin(t * 3.1) + 0.6 * Math.sin(t * 5.3 + 1)) * 0.0042 * amp;
     const sy = (Math.sin(t * 3.7 + 2) + 0.7 * Math.sin(t * 6.1)) * 0.0085 * amp;
     const sr = Math.sin(t * 2.3 + 1.3) * 0.009 * amp;
-    /* what a rider sees rattle is the bars, more than their own head */
-    const jolt = Math.sin(t * 4.9) * 0.0055 * amp;
-    this.v3.set(EYE[0] + L.sag * 0.35 + L.dive * 0.045, EYE[1] - L.sag * 0.8 + sy + (down ? -0.35 : 0), EYE[2] + sx);
+    /* THE EYE GOES WITH THE HEAD, which the legs and the arms hold up over
+     * all that the bike is doing under it (../maps/downhill/shocks.js) */
+    const body = this.bikes.bikes[this.k].head;
+    const much = this.steady ? 0.3 : 0.72;
+    this.v3.set(EYE[0] + body[0] * much, EYE[1] + body[1] * much + sy + (down ? -0.35 : 0), EYE[2] + body[2] * much * 0.5 + sx);
     this.v3.applyMatrix4(bike.matrix);
     /* The bike leans and the rider's head does not go all the way with it,
      * and it is never over the edge of the trail: with the inside of a
@@ -1638,7 +1630,7 @@ export class Ride {
     this.cam[0] = this.v3.x;
     this.cam[1] = this.v3.y;
     this.cam[2] = this.v3.z;
-    this.e.set(L.pitch + flip + sy * 1.4 - L.sag * 0.35 - L.dive * (this.steady ? 0.012 : 0.034), yaw + L.into - Math.PI / 2, L.roll + sr);
+    this.e.set(L.pitch + flip + sy * 1.4 - L.dive * (this.steady ? 0.012 : 0.034), yaw + L.into - Math.PI / 2, L.roll + sr);
     this.quat.setFromEuler(this.e);
     /* a look point too, for whatever in the shell reads one */
     this.cam[3] = this.cam[0] + p.hx * 8;
@@ -1647,13 +1639,7 @@ export class Ride {
     const fast = Math.max(0, Math.min(1, (m.v - 5) / 12));
     this.kick = (this.kick || 0) + ((m.push > 0 ? 4 : 0) - (this.kick || 0)) * near(5);
     this.fov = FOV_HELMET + FOV_FAST * fast + this.kick;
-    /* the rider's own body is behind the lens: only the rig is drawn */
-    bike.visible = false;
-    this.bikes.hideWheels(this.k);
-    this.bars.group.visible = true;
-    const fork = Math.max(0, L.sag) * 0.7 + Math.max(0, jolt) * 1.6 + 0.012 + L.dive * 0.035;
-    this.v3.set(0, jolt - L.sag * 0.25, 0);
-    this.bars.set(bike.matrix, p.steer || 0, -(m.distance % (0.38 * Math.PI * 2)) / 0.38, fork, this.v3.y);
+    this.bikes.inside(true);
   }
 
   /* THE RIDER AT THE GATE, beside the page before the ride: from in front and
@@ -1678,8 +1664,8 @@ export class Ride {
     cam[4] = p.y + 0.9;
     cam[5] = p.z;
     this.useQuat = false;
-    this.bars.group.visible = false;
-    this.fov = 40;
+    this.bikes.inside(false);
+    this.fov = 38;
     if (this.sound) {
       this.sound.frame(dtMs, this.heard(false), dtMs === 0);
     }
@@ -1690,7 +1676,7 @@ export class Ride {
   behind(g, dtMs, paused) {
     const cam = this.cam;
     this.useQuat = false;
-    this.bars.group.visible = false;
+    this.bikes.inside(false);
     this.fov = FOV_CHASE;
     const w = [g.x - g.hx * 5, g.y + 2.3, g.z - g.hz * 5];
     if (!this.camPos) {
@@ -1716,22 +1702,37 @@ export class Ride {
     const p = this.pose;
     const cam = this.cam;
     this.useQuat = false;
-    this.bars.group.visible = false;
+    this.bikes.inside(false);
     const v = this.edit ? this.editV || 0 : this.model.v;
-    this.fov = FOV_CHASE + 9 * Math.max(0, Math.min(1, (v - 6) / 12));
-    const back = 4.3;
+    const fast = Math.max(0, Math.min(1, (v - 5) / 11));
+    this.fov = FOV_CHASE + 9 * fast;
+    /* near enough to see the bike work, and level with the hill and not with
+     * the sky, so the trail past the rider is not the crown of their helmet */
+    const back = 2.5;
+    const dt = paused ? 0 : dtMs / 1000;
+    const L = this.look;
+    const fall = v > 2 && !p.air && !(this.model.down > 0) ? Math.max(-0.7, Math.min(0.45, Math.tan(p.pitch))) : (L.fall || 0);
+    L.fall = (L.fall || 0) + (fall - (L.fall || 0)) * (1 - Math.exp(-dt * 3.2));
     const wx = p.x - p.hx * back;
-    const wy = p.y + 2.05;
+    const wy = p.y + 1.72 - L.fall * back * 0.75;
     const wz = p.z - p.hz * back;
     if (!this.camPos) {
       this.camPos = [wx, wy, wz];
+      this.tip = 0;
     } else if (!paused) {
-      /* the faster, the nearer it keeps: a lag is a distance here */
-      const a = 1 - Math.exp(-dtMs / 1000 * (6 + 0.35 * (this.edit ? this.editV || 0 : this.model.v)));
+      /* the faster, the nearer it keeps: a lag is a distance here. Up and
+       * down it is slower, so a drop is the bike going away from the lens
+       * and a landing is the lens catching it up. */
+      const a = 1 - Math.exp(-dt * (8 + 0.6 * v));
       this.camPos[0] += (wx - this.camPos[0]) * a;
-      this.camPos[1] += (wy - this.camPos[1]) * a;
+      this.camPos[1] += (wy - this.camPos[1]) * (1 - Math.exp(-dt * (5.5 + 0.4 * v)));
       this.camPos[2] += (wz - this.camPos[2]) * a;
     }
+    /* it banks a little with the bike, and a landing goes through it */
+    this.tip += ((this.model.down > 0 ? 0 : p.roll * (this.steady ? 0.05 : 0.14)) - this.tip) * (1 - Math.exp(-dt * 4));
+    L.sagV += (-L.sag * 190 - L.sagV * 11) * dt;
+    L.sag = Math.max(-0.05, Math.min(0.12, L.sag + L.sagV * dt));
+    const jar = this.steady ? 0.2 : 0.6;
     const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1;
     if (this.camPos[1] < floor) {
       this.camPos[1] = floor;
@@ -1756,10 +1757,10 @@ export class Ride {
     }
     this.pull = u < this.pull ? u : this.pull + (u - this.pull) * (1 - Math.exp(-dtMs / 1000 * 2.5));
     cam[0] = p.x + (this.camPos[0] - p.x) * this.pull;
-    cam[1] = p.y + 1.35 + (this.camPos[1] - p.y - 1.35) * this.pull;
+    cam[1] = p.y + 1.35 + (this.camPos[1] - p.y - 1.35) * this.pull - L.sag * jar;
     cam[2] = p.z + (this.camPos[2] - p.z) * this.pull;
     cam[3] = p.x + p.hx * 2.5;
-    cam[4] = p.y + 0.95;
+    cam[4] = p.y + 1.05 + L.fall * 1.3 - L.sag * jar * 0.5;
     cam[5] = p.z + p.hz * 2.5;
   }
 
@@ -1779,6 +1780,8 @@ export class Ride {
   aim(camera) {
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
+    } else if (this.tip && this.camMode === 'chase' && !this.edit) {
+      camera.rotateZ(this.tip);
     }
     if (this.hud && (this.sheet || (this.edit && !this.hud.panel.hidden)) && camera.aspect > 1.2) {
       /* the results are on the left: the rider goes in the right of the
@@ -2099,7 +2102,7 @@ export class Ride {
       this.camPos[2] += (z - this.camPos[2]) * near;
     }
     this.useQuat = false;
-    this.bars.group.visible = false;
+    this.bikes.inside(false);
     this.fov = S.fov;
     const from = [p.x, p.y + 1, p.z];
     if (this.env.clear && !this.env.clear(this.camPos, from)) {
@@ -2201,6 +2204,13 @@ export class Ride {
     p.steer = mix('steer');
     p.air = a.air;
     p.tuck = mix('tuck');
+    p.s = s;
+    p.d = d;
+    p.v = mix('v');
+    p.down = a.down ? 1 : 0;
+    p.load = p.tuck;
+    p.brake = mix('brake');
+    p.pedal = a.pedal;
     /* landed, a whole turn is none: never unwound backwards */
     p.flip = Math.abs(b.flip - a.flip) > 2 ? a.flip : mix('flip');
     this.editS = s;
@@ -2246,7 +2256,7 @@ export class Ride {
         this.camPos = null;
       }
       this.useQuat = false;
-      this.bars.group.visible = false;
+      this.bikes.inside(false);
       this.fov = 46;
       cam[0] = e.fixed[0];
       cam[1] = e.fixed[1];
@@ -2413,7 +2423,6 @@ export class Ride {
     this.bikes.solo(-1);
     this.bikes.ghostHide();
     this.bikes.hide(this.k);
-    this.bars.dispose();
     if (this.sound) {
       this.sound.dispose();
     }

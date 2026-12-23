@@ -32,6 +32,8 @@
  *   bank         the road's fall across, positive falls to the right
  *   lineD        where the racing line runs, metres right of the middle
  *   edge[2]      how far out the barrier stands, left then right, metres
+ *   open[2]      1 where there is none: behind the apex of a tight bend, in
+ *                front of where the walls before and after it meet
  *   kerb[2]      how wide the kerb is on that side there, metres, 0 none
  *   trap[2]      how far from the road's edge the gravel begins, or 0
  *   corners      [{ name, no, s0, apex, s1, dir }]
@@ -648,6 +650,48 @@ function padsOf(R) {
   return out;
 }
 
+/*
+ * WHERE TWO PARTS OF THE LAP SHARE THE GROUND between them, each has it as
+ * far as where the two are equally near, and no further. Behind the apex of a
+ * tight bend that is where the walls before and after it meet, and from there
+ * in to the apex there is none; and there is none where two roads lie side by
+ * side on one run off. `open` says where. Where a wall was found within SHARED
+ * of half way it is the one wall between them, and each side has its own face.
+ */
+const SHARED = 1.6;
+function folded(R) {
+  const {
+    n, x, z, hx, hz,
+  } = R;
+  for (const side of [0, 1]) {
+    const sg = side ? 1 : -1;
+    const E = R.edge[side];
+    for (let i = 0; i < n; i += 1) {
+      const rx = -hz[i] * sg;
+      const rz = hx[i] * sg;
+      let most = Infinity;
+      for (const j of cells().get(cellKey(x[i] + rx * E[i], z[i] + rz * E[i])) || []) {
+        const gap = Math.abs(j - i);
+        if (gap < 3 || n - gap < 3) {
+          continue;
+        }
+        const dx = x[j] - x[i];
+        const dz = z[j] - z[i];
+        const to = dx * rx + dz * rz;
+        /* a place e out is e from here, and as far from there when this is e */
+        most = to > 0.02 ? Math.min(most, (dx * dx + dz * dz) / (2 * to)) : most;
+      }
+      const least = R.half[i] + 0.6;
+      if (E[i] > most + SHARED) {
+        E[i] = Math.max(least, most);
+        R.open[side][i] = 1;
+      } else if (E[i] > most - 0.7) {
+        E[i] = Math.max(least, most - 0.7);
+      }
+    }
+  }
+}
+
 /* The kerbs, the run off and the walls of a circuit nobody has measured. */
 function imagined(R, C) {
   const {
@@ -796,9 +840,13 @@ export function ring() {
     }
   }
 
+  R.open = pair(() => new Uint8Array(n));
+  if (M) {
+    folded(R);
+  }
   /* no two walls in one place: never past half way to another part of the
    * lap */
-  for (let side = 0; side < 2; side += 1) {
+  for (let side = 0; side < (M ? 0 : 2); side += 1) {
     const sg = side ? 1 : -1;
     for (let i = 0; i < n; i += 1) {
       let e = R.edge[side][i];
@@ -826,9 +874,9 @@ export function ring() {
       R.edge[side][i] = e;
     }
   }
-  /* And never past where the inside of a bend turns about, where a wall
-   * laid behind it doubles back on itself (a real circuit's hairpins). */
-  if (C.real) {
+  if (C.real && !M) {
+    /* And never past where the inside of a bend turns about, where a wall
+     * laid behind it doubles back on itself (a real circuit's hairpins). */
     for (const side of [0, 1]) {
       const sg = side ? 1 : -1;
       const most = new Float64Array(n).fill(99);
@@ -868,7 +916,9 @@ export function ring() {
         const rz = sg * R.hx[q];
         const over = rx * (bz - az) - rz * (bx - ax);
         const e = ((ax - x[q]) * (bz - az) - (az - z[q]) * (bx - ax)) / over - RAIL.back;
-        R.edge[side][q] = Math.max(was[q] - give, Math.min(was[q] + give, e));
+        if (!R.open[side][q]) {
+          R.edge[side][q] = Math.max(was[q] - give, Math.min(was[q] + give, e));
+        }
       }
     }
   }
@@ -878,7 +928,7 @@ export function ring() {
       R.tyre[side][i] = R.trap[side][i] > 0 && R.edge[side][i] > half[i] + 13 ? 1 : 0;
     }
   }
-  R.corners = M ? saidCorners(R, road) : findCorners(R, road);
+  R.corners = M && M.corner.length ? saidCorners(R, road) : findCorners(R, road);
   R.startS = road.startS;
   R.east = R.hx[Math.floor(R.startS / step) % n] > 0;
   R.pads = M ? padsOf(R) : null;

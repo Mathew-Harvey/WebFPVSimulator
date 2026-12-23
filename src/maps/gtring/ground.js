@@ -176,7 +176,7 @@ export const circuitGround = perRing((R) => {
   const C = circuit();
   const PADS = R.pads || C.pads;
   const { x0: X0, z0: Z0, nx: NX, nz: NZ, step: STEP, block: BLOCK } = C.land;
-  const rim = [0, 1].map((side) => R.edge[side].map((e) => e + PAST));
+  const rim = [0, 1].map((side) => R.edge[side].map((e, i) => (R.open[side][i] ? e : e + PAST)));
 
   const samples = [];
   for (let i = 0; i < R.n; i += 4) {

@@ -179,13 +179,13 @@ Before is the Six on the morning of 2026-12-23.
 | a step of the wheel at 80: the yaw is there in | 0.896 (out) | 0.171 | 0.158 | 0.162 | 0.08 to 0.28 s | ISO 7401 |
 | and the side force in | 1.123 (out) | 0.329 | 0.313 | 0.315 | 0.14 to 0.38 s | ISO 7401 |
 | after the yaw, by | 0.227 (out) | 0.158 | 0.154 | 0.152 | 0.03 to 0.2 s | ISO 7401 |
-| the weight on the back pair in | 1.106 (out) | 0.342 | 0.327 | 0.335 | 0.14 to 0.42 s | ISO 7401 |
+| the weight on the back pair in | 1.106 (out) | 0.340 | 0.325 | 0.333 | 0.14 to 0.42 s | ISO 7401 |
 | the yaw goes past what it settles to by | 1 | 3 | 3 | 3 | 0 to 25 % | ISO 7401 |
 | and the body leans, for each g | 1.62 | 1.94 | 1.82 | 2.01 | 1.2 to 3 deg | ISO 7401 |
 | a sine on the rim, one a second: the yaw is late by | 46 | 30 | 28 | 29 | 5 to 50 deg | ISO 7401 |
 | and the side force by | 57 | 39 | 37 | 36 | 15 to 75 deg | ISO 7401 |
 | two and a half a second: the yaw is late by | 62 | 72 | 68 | 70 | 30 to 100 deg | ISO 7401 |
-| and is this much of what a slow one gives | 39 | 67 | 72 | 71 | 25 to 130 % | ISO 7401 |
+| and is this much of what a slow one gives | 39 | 67 | 72 | 70 | 25 to 130 % | ISO 7401 |
 | the foot off in a bend near the limit: the nose comes in | -1 (out) | 13 | 6 | 8 | 3 to 60 % | ISO 7401 |
 | and the back steps out by | 6.2 | 0.6 | 0.8 | 0.7 | 0.5 to 35 deg | estimate |
 | a little brake in a bend: the nose comes in | 137 (out) | 44 | 33 | 34 | 3 to 80 % | estimate |
@@ -205,17 +205,17 @@ Before is the Six on the morning of 2026-12-23.
 | the back on its springs, times a second | 2.00 | 2.16 | 2.19 | 2.17 | 1.7 to 3  | estimate |
 | damped, of what would stop it dead | 0.53 | 0.58 | 0.58 | 0.59 | 0.4 to 0.95  | estimate |
 | the front wheels turn as far as | 60 | 60 | 60 | 60 | 52 to 68 deg | estimate |
-| the foot brake from 100, the pedal flat: stopped in | 30.5 (out) | 34.6 | 34.5 | 34.5 | 33 to 42 m | estimate |
-| at its hardest | 1.32 | 1.16 | 1.16 | 1.16 | 0.9 to 1.35 g | estimate |
+| the foot brake from 100, the pedal flat: stopped in | 30.5 (out) | 35.0 | 34.9 | 34.9 | 33 to 42 m | estimate |
+| at its hardest | 1.32 | 1.14 | 1.15 | 1.14 | 0.9 to 1.35 g | estimate |
 | without help the front pair stops turning first (1) and not the back | 1 | 1 | 1 | 1 | 1 to 1  | estimate |
-| with the pedal, pressed in a second and a half, this far down | 86 | 90 | 86 | 89 | 60 to 95 % | estimate |
+| with the pedal this far down | 86 | 90 | 86 | 89 | 60 to 95 % | estimate |
 | the front pair gains, of what the arithmetic says it must | 96 | 96 | 96 | 98 | 90 to 112 % | arithmetic |
 | a bend held at 0.7 g: weight across, of what the arithmetic says | 100 | 100 | 100 | 100 | 94 to 106 % | arithmetic |
 | the lever alone, straight on at 60, slows it at | 0.43 | 0.39 | 0.40 | 0.39 | 0.3 to 0.6 g | estimate |
 | thrown from side to side at 75, 35 degrees: times it did | 3 | 3 | 3 | 3 | 3 to 9  | estimate |
 | from one side to the other | 1.05 | 1.00 | 0.96 | 0.98 | 0.65 to 1.4 s | estimate |
-| the body turning at up to | 123 | 120 | 113 | 117 | 70 to 160 deg/s | estimate |
-| the rim running at up to | 1455 | 1483 | 1644 | 1505 | 500 to 1800 deg/s | estimate |
+| the body turning at up to | 123 | 120 | 113 | 118 | 70 to 160 deg/s | estimate |
+| the rim running at up to | 1455 | 1481 | 1643 | 1504 | 500 to 1800 deg/s | estimate |
 | past the angle asked for by | -2 | 2 | 2 | -0 | -2 to 18 deg | estimate |
 | and the body leaning up to | 1.9 | 2.8 | 2.6 | 3.0 | 1.5 to 5 deg | estimate |
 | a clutch kick in third at 70: ten degrees out in | 0.35 | 0.34 | 0.32 | 0.31 | 0.15 to 0.7 s | estimate |
@@ -223,11 +223,11 @@ Before is the Six on the morning of 2026-12-23.
 | the lever at 90, turning in: thirty degrees out in | 0.47 | 0.49 | 0.47 | 0.50 | 0.35 to 1.1 s | estimate |
 | the back pair stopped in | 0.15 | 0.15 | 0.15 | 0.15 | 0.04 to 0.3 s | estimate |
 | for this much speed | 11 | 11 | 11 | 11 | 4 to 25 km/h | estimate |
-| the body turning at up to | 126 | 128 | 132 | 127 | 45 to 160 deg/s | estimate |
+| the body turning at up to | 126 | 128 | 133 | 127 | 45 to 160 deg/s | estimate |
 | a fifth more gas in a slide, hands still: after half a second | 3.6 | 3.3 | 3.2 | 3.2 | 1 to 14 deg | estimate |
-| and after one | 26.7 | 24.9 | 24.9 | 23.7 | 3 to 40 deg | estimate |
+| and after one | 26.7 | 24.8 | 24.9 | 23.7 | 3 to 40 deg | estimate |
 | a quarter less: after half a second | -3.9 | -3.4 | -3.5 | -3.7 | -14 to -1 deg | estimate |
-| and after one | -30.3 | -28.4 | -30.3 | -30.2 | -45 to -3 deg | estimate |
+| and after one | -30.3 | -28.3 | -30.3 | -30.2 | -45 to -3 deg | estimate |
 
 ### Where the targets are from
 

@@ -2344,7 +2344,13 @@ async function sceneControls(game, only = RIGS) {
       window.__clear = () => { localStorage.removeItem('fpv.drive.v1'); Object.assign(theRig().cfg, new Rig(null, {}).cfg); theRig().save(); };
       return 1;`);
     const big = () => ev("return (document.querySelector('.ct-big') || {}).textContent || '';");
-    const at = (text) => until(`return (document.querySelector('.ct-big') || {}).textContent === ${JSON.stringify(text)};`, 9000);
+    /* and time to read it: a button down in the very picture a question comes
+     * up in is one that was down already, to the page, and is not the answer */
+    const at = async (text) => {
+      const up = await until(`return (document.querySelector('.ct-big') || {}).textContent === ${JSON.stringify(text)};`, 9000);
+      await ev('await window.__held(150); return 1;');
+      return up;
+    };
     const click = (text) => ev(`const b = [...document.querySelectorAll('.ct button')].find((x) => x.textContent === ${JSON.stringify(text)}); if (b) b.click(); return Boolean(b);`);
     const pull = (dev, i, to, from = 0) => ev(`const p = window.__pads[${dev}]; await window.__axis(p, ${i}, ${to}); await window.__wait(120); await window.__axis(p, ${i}, ${from}); await window.__wait(420); return 1;`);
     const tap = (dev, i, ms = 160) => ev(`const p = window.__pads[${dev}]; window.__push(p, ${i}); await window.__held(${ms}); window.__push(p, ${i}, 0); await window.__held(120); return 1;`);

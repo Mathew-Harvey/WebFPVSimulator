@@ -320,6 +320,84 @@ export const MAPS = [
     load: () => import('./surf/index.js'),
   },
   /*
+   * THE REAL BREAKS, the owner's "make them perfect copies of existing famous
+   * tracks" of 23 December 2026: the coast, the reef and the wave of eight
+   * places surfers know by sight, under names of our own (src/maps/surf/at/,
+   * their ground in src/maps/surf/real/).
+   */
+  {
+    id: 'surfcannon',
+    name: 'Cannon Reef',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The most famous barrel there is, breaking a stone\u2019s throw off a beach full of people. Fly in over the palms and the rooftops, or paddle out and get shot out of it.',
+    buildMs: MAP_BUILD_MS.surfcannon,
+    load: () => import('./surf/at/cannon.js'),
+  },
+  {
+    id: 'surfbank',
+    name: 'Hundred Mile Bank',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A drowned mountain a day\u2019s run from any shore. There is nothing out here but the swell, a ship, a buoy and the longest wave you will ever chase.',
+    buildMs: MAP_BUILD_MS.surfbank,
+    load: () => import('./surf/at/bank.js'),
+  },
+  {
+    id: 'surfforte',
+    name: 'Forte Grande',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The tallest wave of all, off a red lighthouse on an old fort with the whole town on the cliff. Chase the tow teams down the mountain, or drop in yourself.',
+    buildMs: MAP_BUILD_MS.surfforte,
+    load: () => import('./surf/at/forte.js'),
+  },
+  {
+    id: 'surffog',
+    name: 'Foghorn Ledge',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Cold grey water and a ledge half a mile off a foggy headland. The drop comes first and it comes fast. Watch for the rocks on the inside.',
+    buildMs: MAP_BUILD_MS.surffog,
+    load: () => import('./surf/at/fog.js'),
+  },
+  {
+    id: 'surfniho',
+    name: 'Niho Nui',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Below red cliffs and ploughed fields a ridge of old lava trips the winter swell. Fast, blue and blown up the face by the trade wind.',
+    buildMs: MAP_BUILD_MS.surfniho,
+    load: () => import('./surf/at/niho.js'),
+  },
+  {
+    id: 'surfbanshee',
+    name: 'Banshee Head',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A green headland with stone walls to the edge, a flat topped mountain behind, and an Atlantic storm folding over a slab at the foot of it.',
+    buildMs: MAP_BUILD_MS.surfbanshee,
+    load: () => import('./surf/at/banshee.js'),
+  },
+  {
+    id: 'surfmotu',
+    name: 'Motu Mana',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A wall of coral, green mountains behind it, and a swell that does not break so much as fold. Boats full of people watch from the channel, close enough to get wet.',
+    buildMs: MAP_BUILD_MS.surfmotu,
+    load: () => import('./surf/at/motu.js'),
+  },
+  {
+    id: 'surfstair',
+    name: 'Devil\u2019s Stair',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Black boulders under a black cliff at the bottom of the world. The wave has stairs in it. Land them, or do not land.',
+    buildMs: MAP_BUILD_MS.surfstair,
+    load: () => import('./surf/at/stair.js'),
+  },
+  /*
    * RYUSEI RING, the car racing mini game, on the owner's ask of 22 December
    * 2026 ("create a gt3 race track where i can race the cars vs bots or real
    * people or chase all the same as the bikes"): a circuit between a harbour
@@ -924,6 +1002,14 @@ export const WORLD_ADDED = {
   dhsteps: '2026-12-22T09:00:00Z',
   dhridge: '2026-12-22T09:00:00Z',
   surf: '2026-12-22T14:00:00Z',
+  surfcannon: '2026-12-23T03:00:00Z',
+  surfbank: '2026-12-23T03:00:00Z',
+  surfforte: '2026-12-23T03:00:00Z',
+  surffog: '2026-12-23T03:00:00Z',
+  surfniho: '2026-12-23T03:00:00Z',
+  surfbanshee: '2026-12-23T03:00:00Z',
+  surfmotu: '2026-12-23T03:00:00Z',
+  surfstair: '2026-12-23T03:00:00Z',
   gtring: '2026-12-22T21:00:00Z',
   gteifel: '2026-12-22T21:00:00Z',
   gtparco: '2026-12-22T21:00:00Z',
@@ -999,6 +1085,20 @@ export const DHSTEPS_DOC_ID = 'trk-d4115e9a';
 export const DHRIDGE_DOC_ID = 'trk-d41b1d9e';
 /* Ryujin Point's (src/maps/surf/yard.js), the same way. */
 export const SURF_DOC_ID = 'trk-5c4f9a7e';
+/* Every break there is to surf, in the order they are offered, each by its
+ * document. One mini game (src/game/surf.js), nine places. */
+export const SURF_SPOTS = {
+  surf: SURF_DOC_ID,
+  surfcannon: 'trk-5c4f9a80',
+  surfbank: 'trk-5c4f9a81',
+  surfforte: 'trk-5c4f9a82',
+  surffog: 'trk-5c4f9a83',
+  surfniho: 'trk-5c4f9a84',
+  surfbanshee: 'trk-5c4f9a85',
+  surfmotu: 'trk-5c4f9a86',
+  surfstair: 'trk-5c4f9a87',
+};
+export const onWave = (id) => Boolean(SURF_SPOTS[id]);
 /* Ryusei Ring's (src/maps/gtring/document.js), the same way. */
 export const GTRING_DOC_ID = 'trk-61e3a1f7';
 export const GTEIFEL_DOC_ID = 'trk-61e3a1f8';

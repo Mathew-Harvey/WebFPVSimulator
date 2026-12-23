@@ -32,7 +32,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { onRing } from '../maps/registry.js';
+import { onRing, onWave } from '../maps/registry.js';
 import { normaliseRules, MAX_BOTS } from '../game/dogfight.js';
 import { normaliseRibbonRules } from '../game/ribbons.js';
 import { normaliseGoatRules } from '../game/goatround.js';
@@ -717,7 +717,7 @@ export function askBall(ui, kit, mapName, action = '', how = 'bots') {
 export function askDrift(ui, kit, mapName, action = '') {
   const moto = action === 'map:moto';
   const downhill = action === 'map:dhsteps' || action === 'map:dhridge';
-  const surf = action === 'map:surf';
+  const surf = onWave(action.slice(4));
   const ring = onRing(action.slice(4));
   return askRules(ui, kit, mapName, {
     kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring ? mapName : 'Drift Matsuri')),

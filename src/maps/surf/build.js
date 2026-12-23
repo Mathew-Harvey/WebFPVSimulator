@@ -1,0 +1,516 @@
+/*
+ * build.js: a big wave break, any of them, from what says where it is.
+ *
+ * BUILT ON THE NORTH POLE'S PIPELINE, as the downhill courses are
+ * (../downhill/index.js): the built map does the sky, the ink, the shadows and
+ * the colliders, this file hands it the document (./yard.js) and the land and
+ * draws what parts cannot say. The water is ./sea.js, off the sums in
+ * ./wave.js; the light is the downhill's (../downhill/light.js) with a sky of
+ * the place's own.
+ *
+ * Ryujin Point (./index.js) hands it a place that was made up. The others
+ * hand it a real one: a coast, its reef and what stands on it, packed in
+ * ./real/ by scripts/surf-spots.py and drawn by ./coast.js.
+ *
+ * FOR THE LATENCY RULE: this file loads only when a break is chosen, and
+ * nothing here is in the flight loop. A frame costs the CPU a handful of
+ * numbers a wave and the surfers' poses; the sea is two draws.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { buildMap as buildBuilt } from '../built/index.js';
+import { warmPrograms } from '../../render/warm.js';
+import { qualityFor } from '../../render/quality.js';
+import { mergeProps } from '../sunny/palette.js';
+import { cellOf } from '../northpole/frame.js';
+import { drawIsle, houseInk } from '../sqbando/draw.js';
+import { drawBalls, drawPines, drawRocks } from '../downhill/nature.js';
+import { LandBins, landPaint } from '../downhill/land.js';
+import { skinOf } from '../downhill/skin.js';
+import { buildCrowd } from '../downhill/crowd.js';
+import { gradeOf, lightOf } from '../downhill/light.js';
+import { uploadTraffic } from '../built/traffic.js';
+import { Film } from '../../game/film.js';
+import { coastPaint, farMesh, landMeshes, rimMesh } from './coast.js';
+import { buildFleet } from './fleet.js';
+import { realGround } from './ground.js';
+import { unwire } from './wire.js';
+import { buildSpray } from './spray.js';
+import { GUESTS, RIDERS, buildSurfers } from './surfers.js';
+import { DOING, NAMES } from './takes.js';
+import { BED } from './place.js';
+import { surfDocument } from './yard.js';
+import { SIZES, makeBreak } from './wave.js';
+import { buildSea } from './sea.js';
+
+const WORDS = {
+  find: 'Find a surfer', smoke: 'What a turn!', inShot: 'Surfer in shot', tandem: 'Surfers in frame', smokeLabel: 'Throwing spray', lost: 'Find a surfer', tip: '\nYou are the camera. Chase the surfers down the wave for a minute.',
+};
+
+/* Where the crowd is heard from: its people counted in 12 m squares. */
+function crowdsOf(people) {
+  const cells = new Map();
+  for (const p of people) {
+    const k = `${Math.floor(p.x / 12)},${Math.floor(p.z / 12)}`;
+    const c = cells.get(k) || { x: 0, z: 0, n: 0 };
+    c.x += p.x;
+    c.z += p.z;
+    c.n += 1;
+    cells.set(k, c);
+  }
+  return [...cells.values()].map((c) => ({ x: c.x / c.n, z: c.z / c.n, n: c.n }));
+}
+
+/* Whether one place can be seen from another over the water between. */
+function clearOf(brk, a, b, t) {
+  for (let i = 1; i < 6; i += 1) {
+    const u = i / 6;
+    if (brk.depth(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, t).wet) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/*
+ * `def` is a break: { id, name, docId, spot (./wave.js's), sky, place(opts)
+ * (./place.js's), cardLens, attract { at, wide, deep, speed }, light { points,
+ * low, high, mist } }, and either `drawLand(ground, bins)` with a `horizon(r)`
+ * of its own, or `real`, the packed ground of a real coast, with `look`
+ * (./coast.js LOOK), `rim` its far colours, `rough` (./ground.js), `air` { near,
+ * far } in metres, `cull` how far off its buildings are drawn, `sea` what
+ * ./sea.js is told of its colour and its bottom.
+ */
+export async function buildBreak(def, shell, onProgress, options) {
+  const { sky: SKY } = def;
+  const qid = qualityFor(options && options.quality).id;
+  const low = qid === 'low';
+  const fine = qid === 'high' || qid === 'ultra';
+  const step = (f, doing) => new Promise((go) => {
+    if (onProgress) {
+      onProgress(f, doing);
+    }
+    const t = setTimeout(go, 120);
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      clearTimeout(t);
+      go();
+    }, 0)));
+  });
+  await step(0.02, def.real ? 'Raising the coast' : 'Raising the headland');
+  const coast = def.real && def.real.mid ? realGround(def.real, { rough: def.rough }) : null;
+  const place = def.place({ low, fine, coast });
+  const { B, ground } = place;
+  const landBins = new LandBins(170);
+  const extra = {
+    el: { id: 'surf', type: 'surf' },
+    parts: low ? place.parts.filter((p) => !(p.fine && !p.solid)) : place.parts,
+    draw: (kit) => {
+      if (def.drawLand) {
+        def.drawLand(ground, landBins);
+      }
+      drawIsle(kit, Object.assign(Object.create(B), { balls: [] }), low);
+      drawBalls(kit, B.balls, low, cellOf);
+      drawPines(kit, B.pines, low);
+      drawRocks(kit, B.rocks, low);
+      if (place.draw) {
+        place.draw(kit, low);
+      }
+    },
+    floor: ground.floor,
+    padBase: place.spawn.y,
+    chunkOf: (x, z) => `sf${Math.floor(x / 130)}_${Math.floor(z / 130)}`,
+  };
+  const map = await buildBuilt(shell, (f) => onProgress && onProgress(0.02 + f * 0.5), {
+    ...(options || {}), document: surfDocument(def.docId, def.name, place.spawn), extra, sponsorMarks: false, markSpots: [], inkFacets: false, sky: SKY,
+  });
+  houseInk(map.post);
+  gradeOf(map.post, SKY);
+  map.id = def.id;
+  map.source = def.id;
+  for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads', 'backdrop', 'groundPaint']) {
+    const m = map.scene.getObjectByName(nm);
+    if (m) {
+      m.visible = false;
+    }
+  }
+  await step(0.56, 'Painting the cliffs');
+  const props = map.scene.getObjectByName('props');
+  const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
+  const aniso = fine ? 4 : (low ? 1 : 2);
+  const skin = props ? skinOf(props, {
+    low,
+    anisotropy: aniso,
+    /* a boulder here is seen across the bay: a stone's own marks on it were
+     * courses of brick */
+    over: { rock: [21, 0.8] },
+  }) : null;
+  let land = null;
+  let earth = null;
+  let away = null;
+  if (coast) {
+    land = coastPaint(coast, def.look, { low, sun: SKY.sun.at, anisotropy: aniso });
+    earth = landMeshes(coast, land.hill, { low, cast: !low });
+    away = farMesh(def.real, coast, land.away, low);
+  } else {
+    earth = new THREE.Group();
+    earth.name = 'land';
+    if (def.drawLand) {
+      land = landPaint({ id: 'surf', low, sun: SKY.sun.at, anisotropy: aniso });
+      earth.add(...landBins.meshes(land.hill, 'hill', !low));
+    }
+  }
+  map.scene.add(earth);
+  if (away) {
+    map.scene.add(away);
+  }
+  const light = lightOf(map, shell.renderer, {
+    tier: low ? 'low' : (qid === 'medium' ? 'medium' : 'high'),
+    shadows: qualityFor(qid).shadows,
+    points: def.light.points,
+    low: def.light.low,
+    high: def.light.high,
+    mist: def.light.mist,
+    sunAir: SKY.air,
+  });
+
+  await step(0.64, 'Bringing the swell in');
+  let brk = makeBreak((options && options.surfSize) || 'heavy', def.spot);
+  const sun = new THREE.Vector3(...SKY.sun.at).normalize();
+  const fog = map.scene.fog;
+  /* a real coast is seen through as much air as there is, however near the
+   * dome behind it stands */
+  if (def.air) {
+    fog.near = def.air.near;
+    fog.far = def.air.far;
+  }
+  if (def.cull) {
+    map.setCullRadius(def.cull);
+  }
+  const water0 = def.sea || {};
+  const sky = {
+    sun, sunColor: 0xffd490, low: 0xffd9a8, high: 0x5f9fdc, fog: SKY.fog.color, air: SKY.air, near: fog.near * 0.8, far: fog.far, mist: 0.2, ...water0.sky,
+  };
+  const wet = {
+    low, anisotropy: aniso, ink: water0.ink || null, bed: def.real ? { ...def.real.bed, ...water0.bed } : null,
+  };
+  let sea = buildSea(brk, sky, wet);
+  map.scene.add(sea.group);
+  const far = def.horizon ? def.horizon(map.scene.getObjectByName('backdrop') ? 560 : 500) : rimMesh(def.real, def.rim, SKY.sun.at);
+  if (far) {
+    map.scene.add(far);
+  }
+  const fleet = place.fleet && place.fleet.length ? buildFleet(place.fleet, low) : null;
+  if (fleet) {
+    map.scene.add(fleet.group);
+  }
+
+  await step(0.74, 'Letting the crowd in');
+  const crowd = place.people.length ? buildCrowd(place.people, { points: place.watch }, low) : null;
+  if (crowd) {
+    map.scene.add(crowd.group);
+  }
+
+  /* THE SEA'S CLOCK, seconds: every wave, surfer and drop of spray is where
+   * it is because of this number. It stands still when `hold` says so. */
+  const clock = {
+    t: 60, last: -1, hold: false, from: null, share: null,
+  };
+  /* What the surfers read of the sea, whichever day it is. */
+  const water = {
+    get brk() { return brk; }, spray: null, now: () => clock.t,
+  };
+  water.spray = buildSpray(brk, sea, { low, fine });
+  map.scene.add(water.spray.group);
+  const surfers = buildSurfers(water, low);
+  map.scene.add(surfers.group);
+  await step(0.8, 'Sending the first surfers out');
+  surfers.learn();
+  const crowds = place.people.length ? crowdsOf(place.people) : [];
+
+  const focus = map.updateShadowFocus;
+  const seen = new THREE.Vector3();
+  const ahead = new THREE.Vector3();
+  map.updateShadowFocus = (target) => {
+    focus(light.aim(target, shell.camera, seen));
+    const now = performance.now();
+    if (surfers.filmAt !== null) {
+      clock.t = surfers.filmAt;
+    } else if (clock.from) {
+      clock.t = clock.from();
+    } else if (!clock.hold && clock.last >= 0) {
+      clock.t += Math.min(0.1, Math.max(0, (now - clock.last) / 1000));
+      if (clock.share) {
+        /* nudged to the room's sea and never jumped, unless it is far out */
+        const off = clock.share() - clock.t;
+        clock.t += Math.abs(off) > 0.5 ? off : off * 0.05;
+      }
+    }
+    clock.last = now;
+    light.drift(now);
+    sea.frame(clock.t);
+    surfers.frame(clock.t);
+    shell.camera.getWorldDirection(ahead);
+    /* the sun across the picture: its way along the lens's right */
+    const l = Math.hypot(ahead.x, ahead.z) || 1;
+    water.spray.frame(clock.t, (-ahead.z * sun.x + ahead.x * sun.z) / l);
+    for (let i = 0; i < 4; i += 1) {
+      const f = surfers.all[i];
+      sea.blob(i, f.x, f.y, f.z, f.on ? (f.air ? 0.9 : 1.25) : 0);
+    }
+    if (far) {
+      /* what is past the coast is a bearing and an angle: it goes up with
+       * the lens as well */
+      far.position.set(shell.camera.position.x, def.horizon ? 0 : shell.camera.position.y, shell.camera.position.z);
+    }
+    if (fleet) {
+      fleet.frame(brk, clock.t, shell.camera.position);
+    }
+    if (place.frame) {
+      place.frame(map, clock.t, shell.camera);
+    }
+    if (crowd) {
+      crowd.frame(shell.camera.position, surfers.all, now, ahead);
+    }
+  };
+  const baseDispose = map.dispose;
+  map.dispose = () => {
+    if (skin) {
+      skin.dispose();
+    }
+    light.dispose();
+    if (land) {
+      land.dispose();
+    }
+    surfers.dispose();
+    water.spray.dispose();
+    sea.dispose();
+    if (far) {
+      far.geometry.dispose();
+      far.material.dispose();
+    }
+    if (away) {
+      away.geometry.dispose();
+    }
+    if (fleet) {
+      fleet.dispose();
+    }
+    for (const m of earth.children) {
+      m.geometry.dispose();
+    }
+    if (crowd) {
+      crowd.dispose();
+    }
+    baseDispose();
+  };
+  const stats = map.stats;
+  map.stats = () => ({
+    ...(stats ? stats() : {}), palette, sea: sea.triangles, crowd: crowd ? crowd.stats() : null,
+  });
+  /* The day's swell: 'clean', 'heavy' or 'giant'. The tables are made again
+   * and nothing is compiled. */
+  const setSize = (size) => {
+    if (!SIZES[size] || size === brk.size.id) {
+      return;
+    }
+    brk = makeBreak(size, def.spot);
+    sea.dispose();
+    map.scene.remove(sea.group);
+    water.spray.dispose();
+    map.scene.remove(water.spray.group);
+    sea = buildSea(brk, sky, wet);
+    water.spray = buildSpray(brk, sea, { low, fine });
+    map.scene.add(sea.group, water.spray.group);
+    sea.frame(clock.t);
+  };
+
+  /* FILMING THEM: the judge of Drift Matsuri (src/game/film.js), the riders
+   * and a room's surfers its subjects. A barrel with somebody in it is worth
+   * the most, and so is a turn that throws spray. */
+  const film = new Film();
+  const MOST = RIDERS + 1 + GUESTS;
+  film.setCars(Array.from({ length: MOST }, (_, i) => ({
+    slot: i, group: i, height: 1.6, label: i < RIDERS ? NAMES[i].toUpperCase() : 'SURFER', friend: i >= RIDERS,
+  })));
+  film.setGroups(Array.from({ length: MOST }, () => ({ name: 'Surfer', size: 1 })));
+  film.setZones(Array.from({ length: RIDERS + 1 }, () => ({
+    name: 'IN THE BARREL', x: 0, z: 9999, r: 7,
+  })));
+  const people = Array.from({ length: MOST }, () => ({
+    on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, tx: 1, tz: 0, vx: 0, vy: 0, vz: 0, speed: 0, distance: 0, yawRate: 0, curvature: 0, slip: 0,
+  }));
+  const posed = () => {
+    for (let i = 0; i < MOST; i += 1) {
+      const f = surfers.all[i];
+      const p = people[i];
+      p.on = Boolean(f && f.on && f.state !== DOING.out);
+      const Z = film.zones[i];
+      if (Z) {
+        Z.z = 9999;
+      }
+      if (!p.on) {
+        continue;
+      }
+      p.x = f.x;
+      p.y = f.y;
+      p.z = f.z;
+      /* the bots film from in front of the wave, never from inside it */
+      p.side = f.hz >= 0 ? -1 : 1;
+      p.hx = f.hx;
+      p.hz = f.hz;
+      p.tx = f.hx;
+      p.tz = f.hz;
+      p.vx = f.vx;
+      p.vy = f.vy;
+      p.vz = f.vz;
+      p.speed = Math.hypot(f.vx, f.vz);
+      p.slip = f.air || Math.abs(f.vs) > 0.75 ? 0.7 : 0;
+      if (i < RIDERS && film.cars[i].label !== f.name) {
+        film.cars[i].label = f.name;
+        film.groups[i].name = f.name;
+      }
+      if (Z && i < RIDERS && surfers.now[i].tube) {
+        Z.x = f.x;
+        Z.z = f.z;
+      }
+    }
+    return people;
+  };
+  /* How low a bot's camera may be: over the water, or in the barrel. */
+  const floor = (x, y, z) => {
+    if (y > brk.size.h * 1.4) {
+      return 0.6;
+    }
+    const D = brk.depth(x, y, z, clock.t);
+    return (D.wet ? D.top : D.under) + 0.6;
+  };
+  map.filmGame = {
+    floor,
+    film, zones: film.zones, posed, kicker: def.name, words: WORDS, riders: NAMES.slice(0, RIDERS).map((name, slot) => ({ slot, name })), ride: null,
+  };
+  const wire = {};
+  /*
+   * THE SHELL'S CAMERA GAME IS THE CARS' (src/main.js trafficOn): the judge is
+   * fed where the module's vehicles are. A surfer is nobody's vehicle, the
+   * wave they are on is a sum the plant has never heard of, so the module
+   * is given the one it needs to have any, up and down a line sixty
+   * metres under the sea where nothing flies, and who is filmed is `posed` above.
+   */
+  const keel = [0, 40].map((x) => ({ x, y: -60, z: 0 }));
+  map.traffic = {
+    roads: [{
+      index: 0, points: keel, closed: false, element: 'surf-keel', lane: 0, reverse: false, length: 40, modulePoints: 2, line: null,
+    }],
+    vehicles: [{
+      slot: 0, road: 0, offset: 0, topSpeed: 1, lateral: 1, drift: 0, length: 1, width: 0.5, height: 0.5, clearance: 0, kind: 'train', style: 'dh', variant: 1, seed: 1, element: 'surf-keel-0', name: '',
+    }],
+    problems: [],
+    drawn: [],
+    field: null,
+  };
+  map.restKeepOut = null;
+  map.uploadTraffic = (sim) => uploadTraffic(sim, map.traffic);
+  map.chaseCars = () => [];
+  map.poseCars = () => {};
+  map.carTick = () => {};
+  map.downhill = {
+    id: def.id,
+    /* the game there is to get on: surfing, and not a bike */
+    play: () => import('../../game/surf.js').then((m) => m.Surf),
+    rideTip: 'Fly and film the surfers, or press B to surf\nand let your friends film you.',
+    /* flown alone, under the way to take off */
+    flyTip: (touch) => (touch ? 'Chase the surfers, or pause and pick Surf it.' : 'Chase the surfers, or press B to surf.'),
+    /* what the wire says of a surfer is a place on a wave */
+    unwire: (pose) => unwire(pose, brk, clock.t),
+    guest(id, pose, handle, now, kit) {
+      surfers.guestPut(id, pose, handle, now, kit);
+      const i = surfers.guests.findIndex((g) => g.id === id);
+      if (i >= 0) {
+        film.groups[RIDERS + 1 + i].name = handle || 'Surfer';
+      }
+    },
+    sweep: surfers.guestSweep,
+    course: { id: def.id, name: def.name },
+    ground,
+    bikes: surfers,
+    self: surfers.self,
+    crowds,
+    people: [],
+    clear: (a, b) => clearOf(brk, a, b, clock.t),
+    /* whether a place is under the water, for a quad */
+    wet: (x, y, z) => y < brk.size.h * 1.35 && brk.depth(x, y, z, clock.t).wet,
+    fleet,
+    /* who a quad has flown into, or null: a surfer is solid too */
+    hit(x, y, z) {
+      for (const f of surfers.all) {
+        if (f && f.on && f.state !== DOING.out && Math.abs(f.y - y) < 2.4) {
+          const u = Math.max(0, Math.min(1.7, (x - f.x) * f.nx + (y - f.y) * f.ny + (z - f.z) * f.nz));
+          if (Math.hypot(x - f.x - f.nx * u, y - f.y - f.ny * u, z - f.z - f.nz * u) < 0.5) {
+            return f;
+          }
+        }
+      }
+      return fleet ? fleet.hit(x, y, z) : null;
+    },
+    /* and what the sea does about one that is */
+    splash(x, y, z) {
+      const top = Math.max(y, brk.depth(x, y, z, clock.t).top);
+      for (let i = 0; i < 26; i += 1) {
+        const a = i * 2.4;
+        const r = 1 + (i % 5) * 0.9;
+        water.spray.put(clock.t, x + Math.cos(a) * 0.4, top, z + Math.sin(a) * 0.4, brk.speed * 0.4 + Math.cos(a) * r, 4 + (i % 7) * 1.5, Math.sin(a) * r, 0.22 + (i % 4) * 0.1, 0.9 + (i % 3) * 0.25, i % 2);
+      }
+    },
+    clock,
+    setSize,
+    get brk() { return brk; },
+    get spray() { return water.spray; },
+    bed: BED,
+  };
+  void wire;
+  /* for the harness, as window.__downhill is */
+  window.__surf = map.downhill;
+  const loop = def.attract || { at: [-30, 24, 150], wide: 120, deep: 90 };
+  map.attract = {
+    path: [], speed: loop.speed || 9, lookAhead: 20, aimDrop: 2,
+  };
+  for (let i = 0; i < 24; i += 1) {
+    const a = (i / 24) * Math.PI * 2;
+    map.attract.path.push({ x: loop.at[0] + loop.wide * Math.cos(a), y: loop.at[1] + 6 * Math.sin(a * 2), z: loop.at[2] + loop.deep * Math.sin(a) });
+  }
+  map.cardLens = def.cardLens;
+  if (crowd) {
+    light.wear(crowd.group, 0.6, 0, 0.9);
+  }
+  light.wear(surfers.group, 0.95, 0.35, 0.9);
+  surfers.lift();
+  if (fleet) {
+    light.wear(fleet.group, 0.6, 0.2, 0.6);
+  }
+  light.wear(earth, 0);
+  if (away) {
+    light.wear(away, 0);
+  }
+  light.wear(map.scene, 0.55);
+  /* what the game hangs in front of the lens is lit as the surfers are */
+  map.wearLight = (root, rim, gloss) => light.wear(root, rim, gloss, 0.9);
+  await step(0.86, 'Setting the sun');
+  light.bake([props, earth].filter(Boolean));
+  await step(0.9, 'Mixing the inks');
+  await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  return map;
+}

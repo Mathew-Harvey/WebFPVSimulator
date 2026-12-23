@@ -38,6 +38,8 @@
 
 import * as THREE from 'three';
 import { GRASS_CODE } from '../downhill/light.js';
+import { LONG_LENS, ROOM, WARP } from './coast.js';
+import { sheet } from './ground.js';
 import {
   COLS, C_CREST, C_TIP, FRONT, LINE_N, PH0, PH1, PH2, PH3, R1, R2, ROWS, STRIDE, Z_LINE,
 } from './wave.js';
@@ -302,22 +304,64 @@ void main() {
 }
 `;
 
-const FAR_VERT = `
+const FAR_VERT = (long) => `
 varying vec3 vW;
 varying vec3 vN;
 varying vec4 vF;
 varying vec4 vU;
+${long ? LONG_LENS : ''}
 void main() {
   vec3 p = position;
+  ${long ? `/* a wheel of it that goes with the lens, squeezed as the land past it
+   * is (./coast.js). What a pixel is told is a place on its line of sight,
+   * and it finds the water on that line itself */
+  p.xz += cameraPosition.xz;
   vW = p;
+  float d = distance( p, cameraPosition );
+  if ( d > ${f(WARP)} ) vW = cameraPosition + ( p - cameraPosition ) * ( ( ${f(WARP)} + ${f(ROOM)} * ( 1.0 - ${f(WARP)} / d ) ) / d );` : 'vW = p;'}
   vN = vec3( 0.0, 1.0, 0.0 );
   vF = vec4( 0.0 );
   vU = vec4( p.x, p.z, -9.0, 0.0 );
-  gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 );
+  gl_Position = ${long ? 'longLens( p )' : 'projectionMatrix * viewMatrix * vec4( p, 1.0 )'};
 }
 `;
 
-const frag = (tier, far) => `
+/*
+ * WHAT IS UNDER IT, where a coast says how deep it is: the water pales over a
+ * shoal in steps, coral and sand show through the last of it, and it goes
+ * white along the shore and on the edge of a reef.
+ */
+const BED_HEAD = `
+uniform sampler2D uBed;
+uniform vec4 uBedAt;    /* where it starts, one over its size, how deep the dye goes */
+uniform vec4 uSurge;    /* how deep the shore's foam goes, the reef's edge, its foam, and nothing */
+uniform vec3 uShoal, uShoalLit, uCoral, uFloor;
+float seaDeep( vec2 at ) {
+  vec2 q = ( at - uBedAt.xy ) * uBedAt.z;
+  vec2 e = abs( q - 0.5 );
+  float d = texture2D( uBed, q ).r;
+  return mix( d * d * 40.0, 40.0, smoothstep( 0.45, 0.5, max( e.x, e.y ) ) );
+}
+`;
+const BED_COLOUR = `
+  float deep = seaDeep( W.xz );
+  float clear = exp( -deep * uBedAt.w ) * ( 1.0 - 0.72 * smoothstep( 0.04, 0.5, hi ) ) + ( b.b - 0.5 ) * 0.07 + ( wide.g - 0.5 ) * 0.1;
+  col = mix( col, uShoal, 0.62 * cut( 0.1, clear ) );
+  col = mix( col, mix( uShoal, uShoalLit, 0.5 ), 0.8 * cut( 0.26, clear ) );
+  col = mix( col, uShoalLit, 0.8 * cut( 0.46, clear ) );
+  float coral = cut( 0.54, a.g * 0.4 + wide.g * 0.35 + wide.b * 0.25 );
+  col = mix( col, mix( uFloor, uCoral, coral ), 0.5 * cut( 0.56, clear ) );
+  /* light run together on the bottom by the waves over it */
+  col *= 1.0 + 0.3 * cut( 0.62, a.r ) * cut( 0.4, clear ) * near;
+`;
+const BED_FOAM = `
+  float tide = sin( uTime * 0.55 + wide.g * 14.0 + W.x * 0.02 ) * 0.5 + 0.5;
+  want = max( want, ( 1.0 - smoothstep( 0.1, uSurge.x, deep - 0.3 * uSurge.x * tide ) ) * 0.95 );
+  float reefEdge = smoothstep( uSurge.y * 0.6, uSurge.y, deep ) * ( 1.0 - smoothstep( uSurge.y * 1.3, uSurge.y * 3.2, deep ) );
+  want = max( want, reefEdge * uSurge.z * ( 0.4 + 0.6 * smoothstep( 0.3, 0.8, sin( uTime * 0.4 - W.z * 0.03 + wide.a * 5.0 ) * 0.5 + 0.5 ) ) );
+`;
+
+const frag = (tier, far, bed = false) => `
 precision highp float;
 varying vec3 vW;
 varying vec3 vN;
@@ -328,6 +372,7 @@ uniform vec3 uDeep, uNavy, uBlue, uTeal, uGreen, uGlow, uFoam, uFoamShade, uLine
 uniform vec3 uSkyLow, uSkyHigh, uSunC;
 uniform float uTime;
 ${far ? 'uniform vec4 uHole;' : ''}
+${bed ? BED_HEAD : ''}
 #define BLOBS 4
 uniform vec4 uBlob[ BLOBS ];
 ${SEA_AIR}
@@ -336,8 +381,11 @@ float cut( float at, float v ) {
   return smoothstep( at - w, at + w, v );
 }
 void main() {
-  ${far ? 'if ( vW.x > uHole.x && vW.x < uHole.y && abs( vW.z ) < uHole.z ) discard;' : ''}
-  vec3 to = vW - cameraPosition;
+  ${far && bed ? `vec3 to = vW - cameraPosition;
+  to *= cameraPosition.y / max( 1e-4, -to.y );
+  vec3 W = cameraPosition + to;` : `vec3 W = vW;
+  vec3 to = W - cameraPosition;`}
+  ${far ? 'if ( W.x > uHole.x && W.x < uHole.y && abs( W.z ) < uHole.z ) discard;' : ''}
   float dist = length( to );
   vec3 dir = to / dist;
   vec3 n = normalize( vN );
@@ -346,7 +394,7 @@ void main() {
   float shade = vF.z;
   float hi = vF.w;
   /* the water's own cloth: along the way it runs, and across it */
-  vec2 q = vec2( vU.x, vU.y );
+  vec2 q = ${far && bed ? 'W.xz' : 'vec2( vU.x, vU.y )'};
   vec4 a = texture2D( uPat, q * vec2( 0.021, 0.034 ) );
   ${tier === 'low' ? 'vec4 b = a.wzyx;' : `vec4 b = texture2D( uPat, q.yx * vec2( 0.13, 0.055 ) + a.gb * 0.06 );
   /* long and thin, because everything close to the lens is being pulled: the
@@ -382,6 +430,7 @@ void main() {
   col = mix( col, uGreen, cut( 0.67, t ) );
   col = mix( col, mix( uGreen, uGlow, 0.7 ), cut( 0.78, t ) );
   col = mix( col, uGlow, cut( 0.89, t ) );
+  ${bed ? BED_COLOUR : ''}
   /* glow runs over the paper's white where the sun is right behind it */
   col *= 1.0 + 0.7 * through * smoothstep( 0.5, 0.98, toSun );
 
@@ -420,6 +469,7 @@ void main() {
   float want = clamp( foam + ( wide.a + wide.g - 0.95 ) * 3.4 * foam * ( 1.0 - foam ), 0.0, 1.0 );
   /* caps, here and there on open water */
   want = max( want, smoothstep( 0.66, 0.9, a.g ) * 0.36 * ( 1.0 - hi ) );
+  ${bed ? BED_FOAM : ''}
   float fm = web + want * 1.22 - 1.0;
   float edge = cut( 0.0, fm + 0.075 );
   float white = cut( 0.0, fm );
@@ -447,22 +497,53 @@ void main() {
   /* under a board: a soft dark, and it is what puts a surfer on the water */
   for ( int i = 0; i < BLOBS; i ++ ) {
     if ( uBlob[ i ].w > 0.0 ) {
-      float d = length( ( vW - uBlob[ i ].xyz ) * vec3( 1.0, 0.8, 1.0 ) ) / uBlob[ i ].w;
+      float d = length( ( W - uBlob[ i ].xyz ) * vec3( 1.0, 0.8, 1.0 ) ) / uBlob[ i ].w;
       col *= 1.0 - 0.34 * ( 1.0 - smoothstep( 0.6, 1.0, d ) );
     }
   }
   /* the pen leaves the water alone: white water is a heap whose lines are
    * its own shading, a crest seen along itself came out as three edges, and
    * the paper's own steps are drawn harder than any line */
-  gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
+  gl_FragColor = vec4( seaAir( col, W ), ${GRASS_CODE.toFixed(2)} );
 }
 `;
 
+/* The sea as a wheel round the lens, out to where the eye loses it: rings
+ * close together where the squeeze is and far apart past it. */
+function wheel() {
+  const rings = [0, 300, 700, 1000, 1200, 1400, 1700, 2100, 2700, 3600, 5200, 8000, 14000, 30000];
+  const n = 48;
+  const pos = [0, 0, 0];
+  const idx = [];
+  for (let k = 1; k < rings.length; k += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2;
+      pos.push(Math.cos(a) * rings[k], 0, Math.sin(a) * rings[k]);
+      const b = 1 + (k - 1) * n + i;
+      const c = 1 + (k - 1) * n + ((i + 1) % n);
+      if (k === 1) {
+        idx.push(0, c, b);
+      } else {
+        idx.push(b - n, c - n, b, c - n, c, b);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
 /*
  * `sky` is { sun (unit, to it), sunColor, low, high, fog, air, near, far,
- * mist }. Returns { group, uniforms, frame(t), blob(i, x, y, z, r), dispose }.
+ * mist }, `ink` a place's own of INK, `bed` what is under it: { x0, z0, size, n,
+ * d (depths, packed as ./real/ has them), dye, surge, edge, foam, shoal,
+ * shoalLit, coral, floor }. Returns { group, uniforms, frame(t),
+ * blob(i, x, y, z, r), dispose }.
  */
-export function buildSea(brk, sky, { low = false, anisotropy = 2 } = {}) {
+export function buildSea(brk, sky, {
+  low = false, anisotropy = 2, ink = null, bed = null,
+} = {}) {
   const tier = low ? 'low' : 'high';
   const col2 = (hex) => ({ value: new THREE.Color(hex) });
   /* two texels a point: x y foam thin, tx ty label shade */
@@ -491,8 +572,21 @@ export function buildSea(brk, sky, { low = false, anisotropy = 2 } = {}) {
     uBlob: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
     uHole: { value: new THREE.Vector4() },
   };
-  for (const [k, hex] of Object.entries(INK)) {
+  for (const [k, hex] of Object.entries({ ...INK, ...ink })) {
     uniforms[`u${k[0].toUpperCase()}${k.slice(1)}`] = col2(hex);
+  }
+  if (bed) {
+    const depth = new THREE.DataTexture(Uint8Array.from(sheet(bed.d, bed.n, bed.n, 1)), bed.n, bed.n, THREE.RedFormat);
+    depth.magFilter = THREE.LinearFilter;
+    depth.minFilter = THREE.LinearFilter;
+    depth.needsUpdate = true;
+    uniforms.uBed = { value: depth };
+    uniforms.uBedAt = { value: new THREE.Vector4(bed.x0, bed.z0, 1 / bed.size, bed.dye || 0.16) };
+    uniforms.uSurge = { value: new THREE.Vector4(bed.surge || 1.2, bed.edge || 2, bed.foam || 0, 0) };
+    uniforms.uShoal = col2(bed.shoal || 0x1f8fb0);
+    uniforms.uShoalLit = col2(bed.shoalLit || 0x5fd0c8);
+    uniforms.uCoral = col2(bed.coral || 0x3f8a7c);
+    uniforms.uFloor = col2(bed.floor || 0xcfe6b8);
   }
 
   /* ONE WAVE'S CLOTH: columns by rows, laid by the shader */
@@ -541,15 +635,17 @@ export function buildSea(brk, sky, { low = false, anisotropy = 2 } = {}) {
   waves.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aWave', waves);
   geo.instanceCount = LIVE;
-  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: frag(tier, false) });
+  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: frag(tier, false, Boolean(bed)) });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'waves';
   mesh.frustumCulled = false;
 
   /* THE SEA BEYOND: a ring of flat water to the horizon */
-  const ring = new THREE.PlaneGeometry(6400, 6400, 24, 24);
-  ring.rotateX(-Math.PI / 2);
-  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: FAR_VERT, fragmentShader: frag('low', true) });
+  const ring = bed ? wheel() : new THREE.PlaneGeometry(6400, 6400, 24, 24);
+  if (!bed) {
+    ring.rotateX(-Math.PI / 2);
+  }
+  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: FAR_VERT(Boolean(bed)), fragmentShader: frag('low', true, Boolean(bed)) });
   const sea = new THREE.Mesh(ring, farMat);
   sea.name = 'far sea';
   sea.frustumCulled = false;
@@ -592,8 +688,10 @@ export function buildSea(brk, sky, { low = false, anisotropy = 2 } = {}) {
       ring.dispose();
       mat.dispose();
       farMat.dispose();
-      for (const k of ['uPitchT', 'uCrumbT', 'uLinesT', 'uPat']) {
-        uniforms[k].value.dispose();
+      for (const k of ['uPitchT', 'uCrumbT', 'uLinesT', 'uPat', 'uBed']) {
+        if (uniforms[k]) {
+          uniforms[k].value.dispose();
+        }
       }
     },
   };

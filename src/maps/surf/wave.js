@@ -426,6 +426,7 @@ export const SET = [
  *   period   seconds between them
  *   zIn zOut where it starts to peel, and where it is spent
  *   last     where its last section starts to die
+ *   towIn    how far down the line the rope is taken
  *   xIn      where a swell stands up; xDie, xEnd where it starts to go and is gone
  *   bow      how far the crest hangs back at a hundred metres, and from where
  *   pitch crumble   the handles of its two kinds of slice
@@ -756,7 +757,7 @@ export function makeBreak(sizeId = 'heavy', spot = RYUJIN) {
 
   const B = {
     spot: R, dir: 1, sizes: R.sizes, size: S, speed, wavelength, froude, fall, span, period: PERIOD, set: SET,
-    zIn: Z_IN, zOut: Z_OUT, towZ: Z_IN + TOW_IN, last: R.last, xIn: X_IN,
+    zIn: Z_IN, zOut: Z_OUT, towZ: Z_IN + (R.towIn || TOW_IN), last: R.last, xIn: X_IN,
     tables: { pitch, crumble }, lines, reach,
     timeOf, crestX, bow, phaseAt, peelZ, lineAt, point, nearest, depth, waveOver,
   };

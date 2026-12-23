@@ -123,6 +123,15 @@ export const MAP_BUILD_MS = {
   /* Ryujin Point (src/maps/surf/): a headland, a bay and the sea. An
    * estimate until it is measured. */
   surf: 2600,
+  /* and the real ones, on the same terms */
+  surfcannon: 3000,
+  surfbank: 2200,
+  surfforte: 3000,
+  surffog: 3000,
+  surfniho: 3000,
+  surfbanshee: 3000,
+  surfmotu: 3000,
+  surfstair: 3000,
   /* Ryusei Ring (src/maps/gtring/): a circuit of 2.6 km and its hill. An
    * estimate until it is measured. */
   gtring: 3200,

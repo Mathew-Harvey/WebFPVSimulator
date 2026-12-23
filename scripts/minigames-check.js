@@ -1010,7 +1010,7 @@ async function sceneRide() {
       await page.tap('ArrowUp');
     }
     /* the colours of the bike and rider, and of the sleeves in the helmet */
-    const wore = () => ev(`${R} const sum = (a) => a.reduce((n, v, i) => n + v * (1 + (i % 7)), 0).toFixed(2); return [sum(Array.from(r.bikes.bikes[r.k].mesh.geometry.attributes.color.array)), ...r.bars.geos.map((g) => sum(Array.from(g.attributes.color.array)))];`);
+    const wore = () => ev(`${R} const sum = (a) => a.reduce((n, v, i) => n + v * (1 + (i % 7)), 0).toFixed(2); const { aOne, aTwo } = r.bikes.bikes[r.k].mesh.geometry.attributes; return [aOne, aTwo].map((a) => sum(Array.from(a.array)));`);
     const w0 = await wore();
     await page.tap('ArrowRight');
     const w1 = await wore();
@@ -2922,7 +2922,7 @@ async function sceneFilm() {
       const off = await ev(`${R} let worst = 0; for (const q of window.__seen) { r.screen.seek(q[0]); r.playEdit(0); worst = Math.max(worst, Math.hypot(r.pose.x - q[1], r.pose.y - q[2], r.pose.z - q[3])); } return worst;`);
       check('it is the actual run: the rider is where they were', off < 0.35, `${off.toFixed(3)} m at worst`);
       await ev(press('The edit'));
-      check('and from the helmet too', await until(`${R} return r.edit.view === 1 && r.useQuat && r.bars.group.visible;`, 5000));
+      check('and from the helmet too', await until(`${R} return r.edit.view === 1 && r.useQuat && r.bikes.bikes[r.k].mesh.visible && r.bikes.bikes[r.k].mesh.inside === true;`, 5000));
       const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => /Save film$/.test(b.textContent)), menu: !document.querySelector('.fs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), rec: performance.getEntriesByType('resource').some((e) => /filmsave/.test(e.name)) };");
       check('no video and no link to one on the page, and no right click', !saves.video && !saves.link && saves.menu && !saves.rec, JSON.stringify(saves));
       check(steam ? 'Steam has Save film' : 'the web has no Save film', saves.save === steam);

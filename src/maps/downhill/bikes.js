@@ -581,8 +581,9 @@ export function buildRiders(look, R, low = false, light = {}) {
   const guests = [];
   const GE = new THREE.Euler();
   const GQ = new THREE.Quaternion();
+  const GN = {};
   const grd = {
-    y: 0, pitch: 0, roll: 0, yaw: 0, air: 0,
+    y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, s: -1, d: 0,
   };
   /* Whether somebody in the room is on a bike: the hill is theirs, and the
    * page's own rider stays off it. */
@@ -658,6 +659,10 @@ export function buildRiders(look, R, low = false, light = {}) {
     grd.pitch = GE.z;
     grd.roll = -GE.x;
     grd.air = g.air ? 0.5 : 0;
+    /* where on the trail that is, so their springs work on the same stones */
+    const on = !g.air && !g.down && light.near && light.near(pose.px, pose.pz, GN);
+    grd.s = on ? GN.s : -1;
+    grd.d = on ? GN.d : 0;
     poseBike(g.k, pose.px, pose.pz, hx, hz, grd, g.dist, g.steer);
   }
   /* Once a frame, after the puts: whoever was not put is off their bike. */
@@ -712,7 +717,6 @@ export function buildRiders(look, R, low = false, light = {}) {
       }
     }
   }
-  const SEEN = new THREE.Vector3();
   const AX = new THREE.Vector3();
   const AY = new THREE.Vector3();
   const AZ = new THREE.Vector3();
@@ -781,7 +785,6 @@ export function buildRiders(look, R, low = false, light = {}) {
         }
       }
     }
-    SEEN.set(eye[0], eye[1], eye[2]);
     dust.draw(t);
     return near;
   }
@@ -804,6 +807,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     },
     filmOn(on) {
       filming = on;
+      inside(false);
       dust.clear();
       dustAt = -1;
       lastStep = -1;

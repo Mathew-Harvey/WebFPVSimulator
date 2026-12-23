@@ -5,7 +5,7 @@
  *
  * This is the ride in the shell: the bike's model (./ridemodel.js), the
  * rider drawn on the map's sixth bike, the view from the helmet with the
- * bike itself in it, from inside the helmet, or from the bot quad behind, the
+ * bike itself in it or from the bot quad behind, the
  * sounds (./ridesound.js), the clock with its splits, the screen, and the
  * edit, the run played back as the bot quad filmed it.
  *

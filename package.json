@@ -40,6 +40,7 @@
     "check:surf": "node scripts/surf-check.js",
     "check:gt": "node scripts/gt-check.js",
     "check:steamlock": "node scripts/steamlock-check.js",
+    "check:tips": "node scripts/tips-check.js --selftest",
     "bench:drift": "node scripts/car-bench.js",
     "bench:gt": "node scripts/gt-bench.js",
     "teaser": "node scripts/teaser.js",

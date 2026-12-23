@@ -3020,11 +3020,18 @@ async function sceneHands(map, card, verb) {
     await sleep(700);
     if (map === 'drift') {
       const on = () => ev("return [document.activeElement.textContent, document.querySelector('.dp-road.is-at b').textContent].join();");
-      await hit(BUTTON.down);
+      const onRoad = () => ev("return document.activeElement.classList.contains('dp-road');");
+      for (let i = 0; i < 4 && (!i || await onRoad()); i += 1) {
+        await hit(BUTTON.down);
+      }
       await hit(BUTTON.right);
-      check('the D-pad goes down to the buttons under the roads and along them', /^Drive with friends,|^Film from a quad,/.test(await on()), await on());
+      check('the D-pad goes down the roads to the buttons under them and along those', /^(Drive with friends|Film from a quad),/.test(await on()), await on());
       await hit(BUTTON.up);
-      check('and up again to the road', await ev("return document.activeElement.classList.contains('dp-road');"), await on());
+      check('and up again to the road', await onRoad(), await on());
+      for (let i = 0; i < 3 && !/Drift Matsuri$/.test(await on()); i += 1) {
+        await hit(BUTTON.up);
+      }
+      check('and to the first of them', /Drift Matsuri$/.test(await on()), await on());
     }
     await hit(BUTTON.a);
     const ready = "const r = window.__ride && window.__ride(); return Boolean(r && document.querySelector('.gs.is-setup .gs-go') && getComputedStyle(document.getElementById('loading')).display === 'none');";

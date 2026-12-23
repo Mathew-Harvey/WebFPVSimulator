@@ -65,6 +65,14 @@ const HAND = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
  * ------------------------------------------------------------------ */
 
 /*
+ * What the Mini games door says, on the cover and on the solo page alike. A
+ * few of them and not a list of all eleven: the whole list was three lines on
+ * a phone and five on the solo page's small panel, and the box they stood in
+ * went over the panel's own name (2026-12-23).
+ */
+const MINI_LINE = 'Race cars, drift cars, bikes, big waves, dogfights and more. Alone or with friends.';
+
+/*
  * The cover's panels. Multiplayer is the wider one and wears the NEW
  * sticker, because it is the news; solo is first, because a pilot who has
  * never flown should not be asked to meet strangers before a hover.
@@ -97,7 +105,7 @@ export const GATE_SIDES = [
     label: 'Mini games',
     kicker: 'Play',
     art: 'assets/gate/dogfight.jpg',
-    caption: 'Race cars, drift cars, downhill, surfing, dogfights, ribbons, goats, Quad Ball and motocross. Alone or with friends.',
+    caption: MINI_LINE,
     action: 'gate-games',
   },
   /* The builder, on the cover as its fourth panel by the owner's ask of
@@ -192,7 +200,7 @@ export const GATE_MINI = {
   label: 'Mini games',
   kicker: 'Play',
   art: 'assets/gate/dogfight.jpg',
-  caption: 'Dogfights, ribbons, goats, drift, Quad Ball, motocross, downhill and surfing. Alone or with friends.',
+  caption: MINI_LINE,
   action: 'gate-games',
 };
 

@@ -5692,6 +5692,14 @@
         .gate-card-blurb { display: none; }
         .gate-page-cover .gate-card-blurb { display: block; font-size: 12.5px; }
         .gate-card-kicker { left: calc(var(--gc-bleed) + 8px); top: 8px; font-size: 10px; }
+        /* Four panels down a phone whose browser keeps its bars are a
+           hundred pixels each, and the words in them are half of that: they
+           stood over the panel's own name, and Mini games had no name on it
+           at all. There a panel is a tag, a name and a picture, like every
+           page behind it. */
+        @media (max-height: 760px) and (orientation: portrait) {
+          .gate-page-cover .gate-card-blurb { display: none; }
+        }
         /* Six rows of games on a short phone leave a card under 60 px, and
            the name's ink came up over the tag that says what the game is.
            Each keeps to its own edge there. */

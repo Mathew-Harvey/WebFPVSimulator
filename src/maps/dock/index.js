@@ -52,6 +52,7 @@ import { qualityFor } from '../../render/quality.js';
 import { paintMaterial } from '../../art/stf.js';
 import { dockLayout, dockFloor, dockMarkSpots, WATER_HOLE, W, D, worldAt, chunkOf } from './plan.js';
 import { dockDocument } from './doc.js';
+import { dockLamps } from './lamps.js';
 import { paintSigns, signMesh } from './signs.js';
 import { mergeProps } from '../sunny/palette.js';
 import { nearOf, WATER_H } from './frame.js';
@@ -462,6 +463,7 @@ export async function buildMap(shell, onProgress, options) {
   tex.anisotropy = 4;
   map.scene.add(signMesh(THREE, T.signs, atlas, paintMaterial(THREE, tex)));
   map.scene.add(wireLines(T));
+  map.scene.add(dockLamps());
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   return map;
 }

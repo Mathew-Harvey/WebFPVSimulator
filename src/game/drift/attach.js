@@ -49,10 +49,12 @@ export function lightFor(look, cheap = false) {
   }
   const night = Boolean(T.night);
   return {
-    sky: night ? 0x59649c : T.sky.mid,
+    /* after dark a car is given back more of the sky than there is: the ground
+     * it is on is as dark as it is, and then there is no car */
+    sky: night ? 0xb4b8f6 : T.sky.mid,
     low: T.hemi.ground,
     sun: night ? 0xffe3b0 : T.sun.color,
-    night: night ? 1 : (T.flats ? 0.45 : 0),
+    night: night ? 2.6 : (T.flats ? 0.45 : 0),
     cheap,
   };
 }

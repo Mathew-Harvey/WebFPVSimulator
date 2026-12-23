@@ -528,7 +528,9 @@ void main() {
 function wheel() {
   const rings = [0, 300, 700, 1000, 1200, 1400, 1700, 2100, 2700, 3600, 5200, 8000, 14000, 30000];
   const n = 48;
-  const pos = [0, 0, 0];
+  /* the hub is off to one side: straight under a level lens it is on the plane
+   * of the lens itself, and a whole slice of the sea went with it */
+  const pos = [0.37, 0, 0.21];
   const idx = [];
   for (let k = 1; k < rings.length; k += 1) {
     for (let i = 0; i < n; i += 1) {

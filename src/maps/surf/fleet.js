@@ -219,32 +219,6 @@ const KINDS = {
       return P.bake();
     },
   },
-  /* A rescue boat: a fat tube round a hard floor, a console and two aboard. */
-  rib: {
-    size: [6.6, 2.7, 2.3],
-    make(paint, low) {
-      const P = new Parts(low ? 0.6 : 1);
-      const [tube, trim] = [[C.orange, C.dark], [C.grey, C.red], [C.dark, C.yellow], [C.red, C.white]][paint % 4];
-      const side = (z) => [[-3.1, 0.42, z], [-1, 0.42, z], [1.2, 0.5, z], [2.5, 0.72, z * 0.62], [3.15, 0.92, 0]];
-      for (const z of [-1.02, 1.02]) {
-        P.tube(tube, side(z), [0.2, 0.33, 0.33, 0.3, 0.25], { round: 10, along: 12 });
-        P.tube(trim, side(z).map(([x, y, q]) => [x * 1.01, y + 0.02, q * 1.31]), 0.055, { round: 5, along: 12 });
-      }
-      P.add(block(5.2, 0.3, 1.9, 0.1, C.dark), [-0.5, 0.16, 0]);
-      P.add(block(1.5, 0.3, 1.1, 0.12, C.dark), [2.1, 0.34, 0]);
-      P.add(block(0.8, 1, 0.75, 0.08, C.white), [0.2, 0.8, 0]);
-      P.add(block(0.06, 0.5, 0.7, 0.02, C.glass), [0.5, 1.5, 0]);
-      P.add(block(1.1, 0.5, 0.5, 0.1, C.dark), [-0.9, 0.55, 0]);
-      P.tube(C.steel, [[-2.6, 0.5, -0.8], [-2.6, 2, -0.75], [-2.6, 2, 0.75], [-2.6, 0.5, 0.8]], 0.05, { round: 5, along: 9 });
-      P.add(block(0.55, 1, 0.5, 0.1, C.dark), [-3.2, 0.7, 0]);
-      hand(P, -0.3, 0.32, 0, 0, 1 + paint, low);
-      hand(P, -1.7, 0.32, 0.5, 1.2, 4 + paint, low);
-      if (!low) {
-        hand(P, 1.5, 0.45, -0.3, -0.8, 6 + paint, low, true);
-      }
-      return P.bake();
-    },
-  },
   /* A gull on the wind: `fly` in its list is how high. */
   gull: {
     size: [0.1, 0.1, 0.1],

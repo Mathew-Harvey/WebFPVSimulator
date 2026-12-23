@@ -35,8 +35,8 @@ import {
 } from '../../maps/gtring/course.js';
 import { HOURS } from '../../maps/gtring/hours.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
-import { SetupSheet, make, press } from '../../ui/gamesheet.js';
-import { closePadRow, openPadRow } from '../../ui/padkeys.js';
+import { SetupSheet, make, resultActs } from '../../ui/gamesheet.js';
+import { closePadRow, padRowKey } from '../../ui/padkeys.js';
 import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { Race, LEVELS } from './race.js';
 import { Driver, DRIVERS } from './driver.js';
@@ -610,20 +610,11 @@ export class GtGame {
     if (!ch || (this.env.keyboard && this.env.keyboard()) || this.hands.pad()) {
       return;
     }
-    const x = Math.abs(ch.roll) > 0.6 ? Math.sign(ch.roll) : 0;
-    const y = Math.abs(ch.pitch) > 0.6 ? Math.sign(ch.pitch) : 0;
+    /* the pages walk by its roll and pitch themselves; its yaw presses */
     const k = Math.abs(ch.yaw) > 0.7 ? 1 : 0;
-    const was = this.sticks || [0, 0, 0];
-    this.sticks = [x, y, k];
-    if (this.state === 'garage') {
-      if (x && x !== was[0]) {
-        this.menuKey(x < 0 ? 'ArrowLeft' : 'ArrowRight');
-      }
-      if (y && y !== was[1]) {
-        this.menuKey(y < 0 ? 'ArrowUp' : 'ArrowDown');
-      }
-    }
-    if (k && !was[2] && this.stuck) {
+    const was = this.sticks || 0;
+    this.sticks = k;
+    if (k && !was && this.stuck) {
       this.menuKey('Enter');
     }
     this.stuck = true;
@@ -633,19 +624,8 @@ export class GtGame {
     if (this.state === 'garage') {
       return Boolean(this.sheet && this.sheet.key(code));
     }
-    if (this.state !== 'done' && !this.table) {
-      return false;
-    }
-    if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyR') {
-      this.again();
-    } else if (code === 'KeyG') {
-      this.garage();
-    } else if (code === 'KeyF') {
-      this.showFilm();
-    } else {
-      return false;
-    }
-    return true;
+    /* the results answer as every game's do (src/ui/padkeys.js) */
+    return (this.state === 'done' || this.table) && padRowKey(code);
   }
 
   /* ---------------------------------------------------------------- */
@@ -1407,21 +1387,17 @@ export class GtGame {
     const right = N.appendChild(make('div', 'gt-list'));
     this.list = this.tableOf();
     right.append(this.list);
-    const acts = N.appendChild(make('div', 'gt-acts'));
     const seat = this.inRoom && this.env.seat ? this.env.seat() : null;
-    const first = make('div', 'gs-acts');
-    first.append(press(!seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again(), 'gs-go'));
-    const more = make('div', 'gs-acts');
-    more.append(press('Watch your film', () => this.showFilm()), press('Set up', () => this.garage()));
-    if (this.env.onFilm) {
-      more.append(press('Film from a quad', () => this.env.onFilm()));
-    }
-    acts.append(first, more);
+    const row = resultActs(N, {
+      go: [!seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again()], setUp: () => this.garage(), film: () => this.showFilm(),
+    });
+    row.foot.classList.add('gt-acts');
+    N.append(row.foot);
     H.race.hidden = true;
     H.hurry(0);
     H.showPage(N);
     this.panel = N;
-    openPadRow(N, { first: first.firstChild, sticks: false });
+    row.open();
     this.online(right);
   }
 

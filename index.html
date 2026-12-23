@@ -2668,6 +2668,18 @@
         .gate-tool { padding: 0 8px; font-size: 10.5px; }
         .screen-title.is-gate .brand-chips { gap: 6px 8px; }
       }
+      /* A phone held upright: Settings and Controls go under the row, where
+         they were a stack of two running off the side of it. */
+      @media (max-width: 560px) {
+        .screen-title.is-gate .brand-chips { flex-wrap: wrap; }
+      }
+      @media (pointer: coarse), (max-width: 480px), (max-height: 480px) { .screen-paused .menu .row { box-sizing: border-box; min-height: 44px; } }
+      /* A finger needs 44 px and this row has 28: the stamps answer that much
+         further out than they are drawn, so the cards keep their height. */
+      @media (pointer: coarse), (max-width: 560px), (max-height: 480px) {
+        .gate-tool { position: relative; }
+        .gate-tool::after { content: ""; position: absolute; inset: -11px -3px; }
+      }
       .beta-tag { cursor: help; }
       .beta-tag {
         flex: 0 0 auto;
@@ -3026,6 +3038,7 @@
       .ride-b-tabs { display: flex; gap: 6px; margin-top: 14px; border-bottom: 3px solid var(--ri); }
       .ride-b-tabs button { padding: 6px 12px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: transparent; border: 3px solid transparent; border-bottom: 0; cursor: pointer; }
       .ride-b-tabs button.is-on { background: var(--ri); color: var(--cream); }
+      @media (pointer: coarse), (max-width: 480px), (max-height: 480px) { .ride-b-tabs button { min-height: 44px; } }
       .ride-b-tabs + .ride-p-splits { border-top: 0; }
       .ride-b-rows { padding-top: 8px; font: 800 14px/1.7 var(--ui-font); }
       .ride-b-rows i { font-style: normal; min-width: 26px; } .ride-b-rows span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ride-b-rows em { font-style: normal; font-size: 11px; opacity: .75; }
@@ -3094,14 +3107,11 @@
       .surf-res { width: min(500px, calc(100vw - 36px)); padding-bottom: 0; }
       .surf-res .surf-rows { min-width: 0; margin: 6px 0 10px; border-top: 3px solid var(--ri); padding-top: 6px; }
       .surf-res .ride-b-tabs { margin-top: 6px; } .surf-res .surf-goals { margin-bottom: 0; }
-      /* the buttons are never under the fold, whatever the list above them */
-      .surf-res-foot { position: sticky; bottom: 0; margin: 0 -24px; padding: 2px 24px 20px; background: var(--cream); }
       /* a phone on its side: two and two, and the first thing on it is the mark */
       @media (max-height: 480px) {
         .surf-hud .surf-res { width: min(600px, calc(100vw - 130px)); padding-bottom: 0; }
         .surf-res .surf-rows { font-size: 13px; line-height: 1.45; margin: 3px 0 4px; padding-top: 3px; }
-        .surf-res .gs-facts { margin: 5px 0; } .surf-res-foot { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin: 0 -16px; padding: 4px 16px 11px; }
-        .surf-res-foot .gs-acts { margin-top: 0; } .surf-res-foot .gs-acts button.gs-go { min-height: 44px; font-size: 18px; } .surf-res-foot .gs-acts button { font-size: 13px; }
+        .surf-res .gs-facts { margin: 5px 0; }
       }
       .surf-wipe { position: absolute; inset: 0; --w: 0; }
       .surf-wipe i { position: absolute; left: -10%; right: -10%; height: 130%; top: calc(108% - var(--w) * 140%); background: var(--cream); clip-path: polygon(0 6%, 5% 2%, 11% 5%, 17% 1%, 24% 6%, 31% 2%, 38% 5%, 46% 0, 53% 5%, 60% 2%, 68% 6%, 75% 1%, 82% 5%, 89% 2%, 95% 6%, 100% 3%, 100% 100%, 0 100%); }
@@ -3116,17 +3126,17 @@
       /* the bike's: Restart, Camera and the shell's own Pause in a row at the
          top right, and on a phone held upright nothing over anything else */
       .is-bike .ride-t-again { left: auto; right: 194px; top: 8px; transform: none; } .is-bike .ride-t-cam { right: 98px; top: 8px; padding: 9px 12px; } .is-bike .ride-t-again, .is-bike .ride-t-cam { min-height: 44px; font-size: 15px; }
-      .ride-done { width: min(468px, calc(100vw - 40px)); } .ride-done .gs-acts + .gs-acts { margin-top: 10px; } .ride-done .gs-facts { margin-bottom: 6px; } .ride-done .ride-b-tabs { margin-top: 8px; }
+      .ride-done { width: min(468px, calc(100vw - 40px)); } .ride-done .gs-facts { margin-bottom: 6px; } .ride-done .ride-b-tabs { margin-top: 8px; }
       /* a phone on its side: the list goes beside the time and not under it,
          so the buttons are never below the fold */
       @media (max-height: 480px) {
         .ride-hud .ride-done { width: min(600px, calc(100vw - 130px)); column-gap: 22px; }
         .ride-done:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-content: start; align-items: start; }
         .ride-done > * { grid-column: 1; justify-self: stretch; } .ride-done > .gs-tag { justify-self: start; white-space: nowrap; }
-        .ride-done > .ride-done-list { grid-column: 2; grid-row: 1 / span 6; } .ride-done > .gs-acts { grid-column: 1 / -1; } .ride-done .ride-b-tabs { margin-top: 0; }
+        .ride-done > .ride-done-list { grid-column: 2; grid-row: 1 / span 6; } .ride-done > .gs-foot { grid-column: 1 / -1; justify-self: auto; } .ride-done .ride-b-tabs { margin-top: 0; }
         .ride-done .gs-facts { gap: 4px 12px; margin: 6px 0 4px; flex-wrap: nowrap; } .ride-done .gs-facts b { font-size: 17px; } .ride-done .gs-facts > div { font-size: 11px; white-space: nowrap; }
         .ride-done .gs-title { flex-wrap: nowrap; } .ride-done .gs-badge { font-size: 13px; padding: 5px 8px; white-space: nowrap; }
-        .ride-hud .ride-done .gs-line { font-size: 13px; line-height: 1.3; margin: 5px 0 4px; } .ride-hud .ride-done .gs-acts { margin-top: 7px; }
+        .ride-hud .ride-done .gs-line { font-size: 13px; line-height: 1.3; margin: 5px 0 4px; }
         .ride-medals { gap: 6px 9px; margin: 4px 0 0; font-size: 11px; } .ride-medals i { width: 20px; height: 20px; } .ride-medals b { font-size: 12px; }
       }
       @media (pointer: coarse) and (orientation: portrait) { .is-bike .ride-top { top: 74px; } .is-bike .ride-tip { left: 50%; top: 200px; max-width: 84vw; } .is-bike .ride-gauge { left: 24px; bottom: 132px; transform: rotate(-3deg); } }
@@ -3169,8 +3179,6 @@
       @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) {
         .is-bike .ride-tip { left: 14px; right: 52px; width: auto; max-width: none; padding: 9px 12px; transform: none; text-wrap: balance; }
         .ride-hud .ride-done .gs-title.is-big { font-size: 40px; } .ride-done .ride-p-splits { column-gap: 14px; font-size: 11px; line-height: 14px; }
-        .ride-hud .ride-done .gs-acts { position: sticky; bottom: 0; z-index: 2; background: var(--cream); } .ride-hud .ride-done .gs-acts:has(+ .gs-acts) { position: static; }
-        .ride-hud .ride-done .gs-acts button:not(.gs-go) { padding: 4px; font-size: 13px; line-height: 1.15; }
       }
       .gate-card-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
       .gate-chip {
@@ -3187,7 +3195,7 @@
       /* In a card a third of the page wide, the quad rides the right half,
          clear of the title and caption on the left. */
       .gate-card-mg-dogfight .gp-dog { left: auto; right: 4%; top: 6%; width: 46%; }
-      .gate-card-mg-dogfight .gp-dog-sfx { top: 12%; left: 52%; }
+      .gate-card-mg-dogfight .gp-dog-sfx { top: 31%; left: 60%; width: 28%; }
       /* The Mini games panel wears the NEW! sticker in its top right
          corner, so its POW! sits on the left, under the kicker, and the
          two never overprint (fun.md FUN-22). */
@@ -4972,6 +4980,11 @@
            thirty five pixels of list, and the shell check measures it. */
         padding: 2px 11px; line-height: 1.25;
       }
+      /* A phone held upright: four choices side by side lay over the words
+         that say what they choose, so they stand closer. */
+      @media (max-width: 480px) {
+        .sw-seg:nth-last-child(n+4), .sw-seg:nth-last-child(n+4) ~ .sw-seg { padding-inline: 6px; letter-spacing: 0; font-size: 0.68em; }
+      }
       .sw-seg:hover { color: var(--cream); background: rgba(232, 168, 184, 0.12); }
       .sw-seg.on {
         background: rgba(232, 168, 184, 0.9); color: #14180f;
@@ -5757,6 +5770,16 @@
           grid-auto-columns: minmax(0, 1fr);
           gap: 10px;
         }
+        /* The mini games are twelve, and twelve in one row were slivers sixty
+           pixels wide with half a name on each: four a row, as on a laptop. */
+        .gate-page-games .gate-grid {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-rows: none;
+          grid-auto-rows: minmax(0, 1fr);
+          grid-auto-flow: row;
+          gap: 7px 9px;
+        }
+        .gate-page-games .gate-card-kicker { display: none; }
         .gate-card, .gate-card-career { grid-area: auto; grid-column: auto; }
         .gate-head-title { font-size: 18px; }
         .gate-card-nm { left: calc(var(--gc-bleed) + 6px); right: calc(var(--gc-bleed) + 6px); bottom: 5px; }
@@ -6237,6 +6260,7 @@
         padding: 7px 16px; cursor: pointer;
       }
       .howto-tab:hover { color: var(--cream); }
+      @media (pointer: coarse), (max-width: 560px), (max-height: 480px) { .howto-tab { min-height: 44px; } }
       .howto-tab.on {
         background: rgba(232, 168, 184, 0.16);
         box-shadow: inset 0 0 0 1px var(--sakura);

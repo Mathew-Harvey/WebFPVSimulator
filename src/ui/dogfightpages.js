@@ -102,6 +102,11 @@ const CSS = `
 .df-doorcard:nth-child(3) .df-sfx { color: var(--bail, #ff7d96); }
 .df-code { box-sizing: border-box; width: 100%; padding: 9px 10px; font: 900 22px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .18em; text-transform: uppercase; border: 3px solid var(--ink-line); background: #fff; color: var(--ink-line); }
 .df-code.is-bad { background: #ffe4e0; }
+/* Three cards in a window about 1024 wide: the lettering lay over the label
+ * in the other corner, so it is drawn to the card and not to one size. */
+@media (max-width: 1180px) {
+  .df-doorcard .df-sfx { font-size: clamp(17px, 2.4vw, 28px); -webkit-text-stroke-width: 1.5px; text-shadow: 3px 3px 0 var(--ink-line); }
+}
 /* A phone upright: one card under another, each as tall as its words
  * (max-content, or the column squeezes them over each other). A phone on
  * its side: three short cards in a row, the words smaller. */
@@ -120,6 +125,11 @@ const CSS = `
   .df-doorcard p { padding: 5px 7px; font-size: 12px; line-height: 1.25; }
   .df-doorcard .df-chip { padding: 6px 8px; font-size: 12px; }
   .df-code { padding: 5px 8px; font-size: 16px; }
+}
+/* a finger's 44 px, on anything held in the hand */
+@media (pointer: coarse), (max-width: 600px), (max-height: 520px) {
+  .df-door .df-chip, .df-door .df-code { min-height: 44px; }
+  .df-page .qp-btn { min-height: 44px; }
 }
 .if-wait { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; padding: 12px 18px; min-height: 0; overflow: auto; }
 .if-seats { display: grid; gap: 6px; align-content: start; }

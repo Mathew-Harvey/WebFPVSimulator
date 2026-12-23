@@ -52,8 +52,8 @@ import { tr, trf } from '../../i18n/i18n.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
-import { SetupSheet, make, press } from '../../ui/gamesheet.js';
-import { closePadRow, openPadRow } from '../../ui/padkeys.js';
+import { SetupSheet, make, resultActs } from '../../ui/gamesheet.js';
+import { closePadRow, padRowKey } from '../../ui/padkeys.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const PREFS = 'webfpv.drive.prefs.v1';
@@ -979,7 +979,7 @@ export class Drive {
       }
     } else if (this.state === 'done' && this.hud) {
       this.hud.panel.hidden = false;
-      openPadRow(this.hud.panel, { first: this.hud.panel.querySelector('.gs-go'), sticks: false });
+      this.acts.open();
     }
   }
 
@@ -1004,9 +1004,7 @@ export class Drive {
     const N = H.panel;
     N.replaceChildren();
     this.tonightAt = null;
-    const first = make('div', 'gs-acts');
-    const acts = make('div', 'gs-acts');
-    const act = (text, fn, go) => (go ? first : acts).append(press(text, fn, go ? 'gs-go' : ''));
+    let go = null;
     const tag = (text) => N.append(make('span', 'gs-tag', text));
     /* what it came to, and what it was made of: side by side on a phone */
     const two = make('div', 'dr-two');
@@ -1062,7 +1060,7 @@ export class Drive {
         right.append(this.tonightAt);
       }
       right.append(list);
-      act('Drive again', () => this.restart(), true);
+      go = ['Drive again', () => this.restart()];
     } else {
       const [a, b] = this.score;
       const name = SKILLS[this.prefs.skill].name;
@@ -1094,20 +1092,15 @@ export class Drive {
         : bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]));
       line(b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v));
       if (!last || tie) {
-        act(last ? 'One more time' : 'Now you chase', () => this.nextRound(), true);
+        go = [last ? 'One more time' : 'Now you chase', () => this.nextRound()];
       } else {
         /* a win is the way to the next one up */
         const up = won && this.prefs.skill < SKILLS.length - 1;
-        if (up) {
-          act(`Take on ${SKILLS[this.prefs.skill + 1].name}`, () => {
-            this.prefs.skill += 1;
-            write(PREFS, this.prefs);
-            this.begin();
-          }, true);
-        }
-        if (!up) {
-          act('Drive again', () => this.begin(), true);
-        }
+        go = up ? [`Take on ${SKILLS[this.prefs.skill + 1].name}`, () => {
+          this.prefs.skill += 1;
+          write(PREFS, this.prefs);
+          this.begin();
+        }] : ['Drive again', () => this.begin()];
       }
       if (this.sound && last && !tie) {
         this.sound.event(won ? 'bank' : 'lose');
@@ -1119,16 +1112,11 @@ export class Drive {
     if (this.take.by.size) {
       line(`Filmed by ${[...this.take.by].join(', ')}`);
     }
-    act('Watch your film', () => this.take.watch());
-    act('Set up', () => this.toGarage());
-    if (this.env.onFilm) {
-      act('Film from a quad', () => this.env.onFilm());
-    }
-    right.append(first, acts);
-    N.append(two);
+    this.acts = resultActs(N, { go, setUp: () => this.toGarage(), film: () => this.take.watch() });
+    N.append(two, this.acts.foot);
     N.hidden = false;
     N.scrollTop = 0;
-    openPadRow(N, { first: first.firstChild, sticks: false });
+    this.acts.open();
     const course = BOARDS[this.C.id];
     if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
       this.env.board({
@@ -1453,35 +1441,8 @@ export class Drive {
     if (this.state === 'garage') {
       return Boolean(this.sheet && this.sheet.key(code));
     }
-    if (this.state === 'done' && !this.take.screen) {
-      const go = this.hud && code !== 'KeyR' ? this.hud.panel.querySelector('.gs-go') : null;
-      if (go && (code === 'Enter' || code === 'NumpadEnter')) {
-        go.click();
-        return true;
-      }
-      if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyR') {
-        if (this.mode === 'battle' && !(this.round % 2 === 1 && Math.abs(this.sum()) > AGAIN)) {
-          this.nextRound();
-        } else {
-          this.restart();
-        }
-        return true;
-      }
-      if (code === 'KeyF') {
-        this.take.watch();
-        return true;
-      }
-      if (code === 'KeyG') {
-        this.toGarage();
-        return true;
-      }
-    }
-    return false;
-  }
-
-  sum() {
-    const [a, b] = this.score;
-    return a[0].total + (b ? b[0].total : 0) - a[1].total - (b ? b[1].total : 0);
+    /* the results answer as every game's do (src/ui/padkeys.js) */
+    return this.state === 'done' && !this.take.screen && padRowKey(code);
   }
 
   busy() {

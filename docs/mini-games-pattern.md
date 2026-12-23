@@ -8,17 +8,19 @@ The owner, 2026-12-22: "the uiux is consistent across all mini games". What a pl
 | Loading screen | `src/ui/ridecover.js` | name, line, drawing, tips |
 | Set up page | `src/ui/gamesheet.js`, `SetupSheet` | the rows and what the buttons do |
 | Results | `gs` classes in `src/ui/gamesheet.js`, the list from `env.board` | the numbers and the words |
+| The buttons under the results | `resultActs` in `src/ui/gamesheet.js` | the words on the yellow one, and what each does |
 | Film | `src/ui/filmscreen.js` | the film |
-| Pause | `rideItems` in `src/ui/ui.js` | `pauseValues()` |
-| Pad on a page | `src/ui/padkeys.js` | nothing |
+| Pause | `groundItems` in `src/ui/ui.js` | `pauseValues()` |
+| Keys and pad on a page | `src/ui/padkeys.js` | nothing |
+| What a page asks of the shell | `pageShell` in `src/ui/padkeys.js` | nothing |
 
 ## The way through
 
 Card, first question, set up page, play, results, film. Every game, in that order.
 
 1. **First question.** Three choices, always in this order: play it yourself (the one picked when the page opens), play it with friends, film it from a quad.
-2. **Set up page.** Red tag with the place, a title, rows turned with left and right, one yellow button with the verb on it, white buttons under it, the controls at the foot for the hands this player has. The cursor starts on the yellow button, so Enter, A or a tap is away at once. It is shown on the way in and when the player asks for it, never between one go and the next.
-3. **Results.** Red tag (place, and how it was set), the number that matters large with a mint slip beside it for a best or a win, up to four facts, the list with its tabs, the flag and Post, then the buttons: the yellow one, then the white ones.
+2. **Set up page.** Red tag with the place, a title, rows turned with left and right, one yellow button with the verb on it, white buttons under it (Leave is the last, and `SetupSheet` puts it there), the controls at the foot for the hands this player has. The cursor starts on the yellow button, so Enter, A or a tap is away at once. It is shown on the way in and when the player asks for it, never between one go and the next.
+3. **Results.** Red tag (place, and how it was set), the number that matters large with a mint slip beside it for a best or a win, up to four facts, the list with its tabs, the flag and Post, then the buttons, which are `resultActs` and never a game's own: the yellow one, then the white ones.
 4. **Film.** The film page is the same page for every game.
 
 ## Words
@@ -28,7 +30,27 @@ Card, first question, set up page, play, results, film. Every game, in that orde
 | Yellow button, set up | Ride | Surf | Drive | Race |
 | Yellow button, results | Ride again | Surf again | Drive again | Race again |
 
-White buttons on the results, in this order: **Watch your film**, **Set up**, **Film from a quad**. On the set up page: any other way to play (Practice), then **Film from a quad**. The help row is **Help** with **Assisted** or **Manual** where there are two, and says what each does under it. Gears are **Gears**, **Automatic** or **Manual**.
+White buttons on the results, in this order: **Set up**, **Watch your film**, **Leaderboard**, **Leave**. Leaderboard is there when the game gives `resultActs` a `list`, or the shell gives `pageShell.list`. On the set up page: any other way to play (Practice), then **Film from a quad**, then **Leave**. The pause has **Resume**, **Start again**, **Set up** and **Leave** first, then what is set while playing, with **Film from a quad** and **Settings** last. The help row is **Help** with **Assisted** or **Manual** where there are two, and says what each does under it. Gears are **Gears**, **Automatic** or **Manual**.
+
+One word for one thing, on every page:
+
+| We say | For | And never |
+| --- | --- | --- |
+| Ride, Surf, Drive, Race | begin: the one word that is each game's own | Go, Start, Run it, Drop in |
+| Ride again, and the others | another go, from the results | Retry, Restart, Go again |
+| Start again | the run from its beginning, on the pause and in the keys | Restart, Reset, Top of the hill |
+| Resume | carry on from the pause | Continue, Back to the game |
+| Leave | out of the game, to the Mini games page, and out of its room | Quit, Exit, Back to title |
+| Back | one page back, and only that | Cancel, Return |
+| Close | put a film or a list away | Done, Exit |
+| Set up | the page of rows | Garage, Options, Change car |
+| track | the place, in all four games | course, hill, spot, circuit, road |
+| Watch your film | the film of the run just made | Replay, The edit |
+| Film from a quad | get off and fly the camera | Spectate, Fly it |
+| Leaderboard | the world's list and your own | Ranking, Board, Times |
+| Your best beside you | the ghost | Ghost |
+
+The places have their own names, and "the road" or "the wave" is right for the thing under the wheels or the board. A shout in the middle of a run is the game's own ("The drop!").
 
 ## On the screen while playing
 
@@ -50,10 +72,17 @@ White buttons on the results, in this order: **Watch your film**, **Set up**, **
 | Camera | V | right shoulder unless it is a gear |
 | Help or gears | M | |
 | Your best beside you | G | |
-| On the results: again, film, set up | Enter or R, F, G | A on the button |
-| Close a page | Escape | B |
+| Pause, and carry on | Escape | Start |
+| Move the light on a page | arrows, or W, A, S and D, or Tab | D-pad or left stick |
+| Press what is lit | Enter or Space | A |
+| On the results: again, set up, film, leaderboard | R, G, F, L | A on the button |
+| Back from a page | Escape | B |
 
-A game keeps the pad buttons it has if changing them would hurt the feel. The keys above are the same in all of them.
+**What is lit is what is pressed.** One button on a page is lit, in sakura, and Enter, Space and A press that one and no other. It moves the way the arrow points, and stays where it is when there is nothing that way. A key or a button still held from the run counts once it has been let go. Back from a set up page is the results it was opened from, or Leave; in a room it is the pause. Back from the results puts the light on Leave, and a second press leaves: the first is often the end of a run still being ridden, and the film goes with the page. In a room G is the host's Start, so there it is not Set up.
+
+A radio is not a game pad: `src/steam/pad.js` tells them apart, and everything that reads Start or the D-pad asks it.
+
+A game keeps the pad buttons it has if changing them would hurt the feel. The keys above are the same in all of them. `npm run check:minigames -- --only=hands` walks every page of all four by a pad alone and by the keys alone.
 
 ## The look
 

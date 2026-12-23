@@ -105,24 +105,30 @@ export function paceFor(id, lap) {
 
 /*
  * WHICH OF THEM TO RACE NEXT, from the race just done: the step whose field
- * has somebody of this pace a third of the way down it. `was` the step it was
+ * has this pace a little up from the middle of it. `was` the step it was
  * raced at, `mine` and `best` the driver's time and the winner's. No more
- * than two steps from it at once: one race is one race.
+ * than two steps from it at once: one race is one race. And nobody goes up
+ * from the back two thirds of a field: the first two have such tails that a
+ * middle of theirs is not far from anybody.
  */
 export function stepFor(was, mine, best) {
+  const most = LEVELS.length - 1;
   const lap = LEVELS[was].lap * (mine / best);
+  if (mine <= best) {
+    /* whoever has won it has done with it, and with the next one too who won
+     * by a mile */
+    return Math.min(most, was + (mine < best * 0.97 ? 2 : 1));
+  }
   let to = was;
   let least = 9;
-  for (let i = Math.max(0, was - 2); i <= Math.min(LEVELS.length - 1, was + 2); i += 1) {
-    const e = Math.abs(lapAt(LEVELS[i], 0.33) - lap);
+  for (let i = Math.max(0, was - 2); i <= (lap < lapAt(LEVELS[was], 0.33) ? Math.min(most, was + 2) : was); i += 1) {
+    const e = Math.abs(LEVELS[i].mid - 0.012 - lap);
     if (e < least - 1e-9) {
       least = e;
       to = i;
     }
   }
-  /* whoever has won it has done with it */
-  /* (and is only two steps too good for it who won by a mile) */
-  return mine <= best ? Math.min(LEVELS.length - 1, mine < best * 0.97 ? Math.max(to, was + 1) : was + 1) : to;
+  return to;
 }
 export const SECTORS = [0.3, 0.655];
 

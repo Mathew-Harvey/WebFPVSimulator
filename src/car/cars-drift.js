@@ -455,8 +455,9 @@ const SIX_BODY = {
   roof: [[-1.72, 0.9], [-1.62, 0.955], [-1.05, 1.235], [-0.9, 1.275], [-0.4, 1.298], [-0.06, 1.285], [0.06, 1.25], [0.6, 0.905], [0.66, 0.87]],
   roofFront: 0, roofBack: -0.98, tumble: 0.42, bow: 0.1, crease: 0.7, swell: 0.032, flare: 0.09, flareW: 0.105,
   mirror: [0.38, 0.945, 0.8],
-  pipe: [-2.466, 0.5],
-  wheel: { r: 0.318, width: 0.255, rim: 0.235, spokes: 6, dish: 0.075, spokeW: 0.036 },
+  open: { z: 0.45, y: 0.605 },
+  pipe: [-2.466, 0.33],
+  wheel: { r: 0.318, width: 0.255, rim: 0.235, spokes: 6, dish: 0.075, spokeW: 0.036, seg: 24, tread: 0.02 },
   liveries: SIX,
   art: {
     side(P, B, L, f, dir, o) {
@@ -553,10 +554,10 @@ const SIX_BODY = {
       P.rect(-1.1, 0.13, 1.1, 0.16, INK, 'matte');
     },
     rear(P, B, L, f, o) {
-      P.rect(-0.76, 0.63, 0.76, 0.82, INK, 'matte');
-      P.rect(-0.3, 0.645, 0.3, 0.805, o.dark);
-      P.text('WEBFPV', 0, 0.725, 0.09, '#f6f1e4', { skew: -0.12 });
+      /* black round the lamps, and the paint between them */
+      P.text('WEBFPV', 0, 0.725, 0.09, '#f6f1e4', { skew: -0.12, ink: 0.014 });
       for (const s of [1, -1]) {
+        P.rect(s * 0.33, 0.63, s * 0.735, 0.82, INK, 'matte');
         roundLamp(P, s * 0.62, 0.725, 0.072, '#d8302c', 'tail', '#5a1a22');
         roundLamp(P, s * 0.43, 0.725, 0.062, '#d8302c', 'tail', '#5a1a22');
       }
@@ -564,9 +565,9 @@ const SIX_BODY = {
       P.rect(-0.27, 0.45, 0.27, 0.57, INK, 'matte');
       P.rect(-0.255, 0.463, 0.255, 0.557, '#f6f1e4');
       P.text(String(L.num).padStart(2, '0'), 0, 0.508, 0.085, INK, { skew: 0 });
-      P.fill([[-0.62, 0.2], [0.62, 0.2], [0.54, 0.37], [-0.54, 0.37]], '#1c1826', 'matte');
+      P.fill([[-0.42, 0.2], [0.42, 0.2], [0.36, 0.37], [-0.36, 0.37]], '#1c1826', 'matte');
       for (let i = -3; i <= 3; i += 1) {
-        P.line([[i * 0.15, 0.22], [i * 0.14, 0.36]], 0.016, INK);
+        P.line([[i * 0.115, 0.22], [i * 0.105, 0.36]], 0.016, INK);
       }
     },
   },
@@ -584,8 +585,8 @@ const SIX_BODY = {
     }
     /* the pipe: it stands well out of the bumper, and its inside is soot and
      * not the bumper's own black, or its end is a white ring in the air */
-    S.tube('steel', [B.tail - 0.13, 0.285, 0.5], [B.tail + 0.2, 0.255, 0.5], 0.058, 12);
-    S.tube('soot', [B.tail - 0.132, 0.285, 0.5], [B.tail - 0.125, 0.285, 0.5], 0.043, 12);
+    S.tube('steel', [B.tail - 0.13, 0.285, 0.33], [B.tail + 0.2, 0.255, 0.33], 0.058, 12);
+    S.tube('soot', [B.tail - 0.132, 0.285, 0.33], [B.tail - 0.125, 0.285, 0.33], 0.043, 12);
     canards(S, B, f);
     /* the strap they drag it out of the gravel by */
     S.box('red', [B.nose + 0.05, 0.2, -0.3], [B.nose + 0.15, 0.225, -0.24]);
@@ -609,8 +610,9 @@ const COUPE_BODY = {
   roof: [[-1.78, 0.95], [-1.65, 1.02], [-1.15, 1.25], [-0.85, 1.335], [-0.45, 1.375], [-0.12, 1.36], [0.02, 1.315], [0.5, 0.985], [0.6, 0.915]],
   roofFront: -0.05, roofBack: -1.0, tumble: 0.42, bow: 0.2, bowR: 0.08, crease: 0.66, swell: 0.05, flare: 0.075, flareW: 0.11, tuck: 0.07,
   mirror: [0.3, 1, 0.8],
-  pipe: [-2.363, -0.37],
-  wheel: { r: 0.318, width: 0.26, rim: 0.24, spokes: 5, dish: 0.055, spokeW: 0.05 },
+  open: { z: 0.45, y: 0.63 },
+  pipe: [-2.363, -0.27],
+  wheel: { r: 0.318, width: 0.26, rim: 0.24, spokes: 5, dish: 0.055, spokeW: 0.05, seg: 24, tread: 0.02 },
   liveries: COUPE,
   art: {
     side(P, B, L, f, dir, o) {
@@ -720,9 +722,9 @@ const COUPE_BODY = {
       P.rect(-0.27, 0.5, 0.27, 0.62, INK, 'matte');
       P.rect(-0.255, 0.513, 0.255, 0.607, '#f6f1e4');
       P.text(String(L.num).padStart(2, '0'), 0, 0.558, 0.085, INK, { skew: 0 });
-      P.fill([[-0.6, 0.22], [0.6, 0.22], [0.5, 0.4], [-0.5, 0.4]], '#1c1826', 'matte');
+      P.fill([[-0.42, 0.22], [0.42, 0.22], [0.36, 0.4], [-0.36, 0.4]], '#1c1826', 'matte');
       for (let i = -3; i <= 3; i += 1) {
-        P.line([[i * 0.145, 0.24], [i * 0.13, 0.39]], 0.016, INK);
+        P.line([[i * 0.115, 0.24], [i * 0.1, 0.39]], 0.016, INK);
       }
     },
   },
@@ -739,7 +741,7 @@ const COUPE_BODY = {
       S.box('trim', [-0.03, 0, -0.012], [0.09, 1, 0.012], (q) => [a[0] + q[0] - 0.32 * q[1], a[1] + (1.41 - a[1]) * q[1], a[2] + q[2]]);
       plate(S, [[x - 0.2, 1.4], [x - 0.06, 1.33], [x + 0.14, 1.34], [x + 0.2, 1.42], [x + 0.14, 1.475], [x - 0.2, 1.515]], s * 0.85);
     }
-    for (const z of [-0.32, -0.42]) {
+    for (const z of [-0.22, -0.32]) {
       S.tube('steel', [B.tail - 0.12, 0.3, z], [B.tail + 0.2, 0.28, z], 0.045, 12);
       S.tube('soot', [B.tail - 0.122, 0.3, z], [B.tail - 0.115, 0.3, z], 0.033, 12);
     }
@@ -765,7 +767,8 @@ const EIGHT_BODY = {
   roof: [[-2.2, 0.985], [-2.0, 1.015], [-1.5, 1.135], [-1.0, 1.255], [-0.66, 1.302], [-0.38, 1.302], [-0.24, 1.27], [0.27, 0.945], [0.34, 0.9]],
   roofFront: -0.3, roofBack: -0.8, tumble: 0.42, bow: 0.05, bowR: 0.02, crease: 0.72, swell: 0.045, flare: 0.08, flareW: 0.105, chin: 0.02,
   mirror: [0.06, 0.955, 0.83],
-  wheel: { r: 0.323, width: 0.275, rim: 0.232, spokes: 5, dish: 0.095, spokeW: 0.062 },
+  open: { z: 0.46, y: 0.565 },
+  wheel: { r: 0.323, width: 0.275, rim: 0.232, spokes: 5, dish: 0.095, spokeW: 0.062, seg: 24, tread: 0.02 },
   /* where its fire comes out: pipes along the sills */
   pipe: [-0.98, 0.98],
   liveries: EIGHT,
@@ -863,8 +866,9 @@ const EIGHT_BODY = {
       }
     },
     rear(P, B, L, f, o) {
-      P.rect(-0.84, 0.66, 0.84, 0.875, INK, 'matte');
+      P.disc(0, 0.767, 0.105, INK, 'matte');
       for (const s of [1, -1]) {
+        P.rect(s * 0.175, 0.665, s * 0.82, 0.87, INK, 'matte');
         /* two long bars a side, one over the other, turning up at the end */
         for (const [y, w] of [[0.7, 0.8], [0.785, 0.8]]) {
           const q = [[s * 0.2, y], [s * w, y], [s * w, y + 0.062], [s * 0.24, y + 0.062]];
@@ -883,7 +887,7 @@ const EIGHT_BODY = {
       P.rect(-0.27, 0.43, 0.27, 0.55, INK, 'matte');
       P.rect(-0.255, 0.443, 0.255, 0.537, '#f6f1e4');
       P.text(String(L.num).padStart(2, '0'), 0, 0.488, 0.085, INK, { skew: 0 });
-      P.rect(-0.62, 0.3, 0.62, 0.39, '#1c1826', 'matte');
+      P.rect(-0.43, 0.3, 0.43, 0.39, '#1c1826', 'matte');
     },
   },
   extras(S, { f }) {

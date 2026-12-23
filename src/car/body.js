@@ -353,14 +353,19 @@ export function buildShell(B, { cabin = true } = {}) {
     }
     return s * (B.swell ?? 0.03);
   };
+  /* A tail whose bumper is cut away behind the back wheels, `open`: { z, y },
+   * outside of z and up to y: two fat tyres under its corners are what makes
+   * a car look planted, and from the chase lens a whole bumper hides both. */
+  const open = B.open;
   const low = (x) => {
     for (const w of wheels) {
       const d = Math.abs(x - w);
       if (d <= R) {
-        return B.wheelY + Math.sqrt(Math.max(0, R * R - d * d));
+        const y = B.wheelY + Math.sqrt(Math.max(0, R * R - d * d));
+        return open && x < B.axleR ? Math.max(open.y, y) : y;
       }
     }
-    return f.sill(x);
+    return open && x < B.axleR ? open.y : f.sill(x);
   };
   const sideAt = (x, v, side) => {
     const a = low(x);
@@ -384,8 +389,10 @@ export function buildShell(B, { cabin = true } = {}) {
       const deep = [];
       const flare = [];
       const out = [];
+      /* over an open tail the arch stops where the bumper does */
+      const from = open && w === B.axleR ? Math.asin(Math.min(1, (open.y - B.wheelY) / R)) : -0.12 * Math.PI;
       for (let i = 0; i <= 20; i += 1) {
-        const t = -0.12 * Math.PI + (i / 20) * 1.24 * Math.PI;
+        const t = from + (i / 20) * (1.12 * Math.PI - from);
         const c = Math.cos(t);
         const s = Math.sin(t);
         const at = (r, z) => [w - r * c, Math.max(f.sill(w) - 0.02, B.wheelY + r * s), side * z];
@@ -439,10 +446,12 @@ export function buildShell(B, { cabin = true } = {}) {
 
   /* the nose and the tail */
   const face = (x, view, flip) => {
-    const G = ROWS.map((v) => across.map((u) => {
+    const cut = open && view === 'rear' ? open.z / edge(x) : 0;
+    const over = cut ? [-1, -0.92, -cut - 0.002, -cut, -0.5, -0.22, 0, 0.22, 0.5, cut, cut + 0.002, 0.92, 1] : across;
+    const G = ROWS.map((v) => over.map((u) => {
       const s = sideAt(x, v, 1);
       const t = topAt(x, u);
-      const b = f.sill(x);
+      const b = cut && Math.abs(u) > cut + 0.001 ? open.y : f.sill(x);
       const y = b + (t[1] - b) * v;
       const chin = view === 'front' ? (1 - v) * (B.chin ?? 0.05) : -(1 - v) * 0.03;
       return [x + bow(x) * (1 - u * u) * (0.55 + 0.45 * v) + chin * (1 - u * u * u * u), y, u * s[2]];
@@ -452,7 +461,24 @@ export function buildShell(B, { cabin = true } = {}) {
   face(x1, 'front', true);
   face(x0, 'rear', false);
   /* the floor, so nothing is seen through from under */
-  S.quad('dark', [x0 + 0.02, B.floor, -0.72], [x1 - 0.05, B.floor, -0.72], [x1 - 0.05, B.floor, 0.72], [x0 + 0.02, B.floor, 0.72]);
+  const under = open ? B.axleR - R : x0 + 0.02;
+  S.quad('dark', [under, B.floor, -0.72], [x1 - 0.05, B.floor, -0.72], [x1 - 0.05, B.floor, 0.72], [under, B.floor, 0.72]);
+  if (open) {
+    const { z, y } = open;
+    const b = f.sill(x0);
+    S.quad('dark', [x0 + 0.02, b, -z], [under, B.floor, -z], [under, B.floor, z], [x0 + 0.02, b, z]);
+    for (const s of [1, -1]) {
+      /* beside the tyre: the diffuser's cheek, and the bumper's own underside */
+      const cheek = [[x0 + 0.01, b, s * z], [B.axleR, B.floor, s * z], [B.axleR, y, s * z], [x0 + 0.01, y, s * z]];
+      const roof = [[x0 + 0.004, y, s * z], [under + 0.05, y, s * z], [under + 0.05, y, s * (f.half(under) - 0.03)], [x0 + 0.004, y, s * (edge(x0) - 0.05)]];
+      if (s < 0) {
+        cheek.reverse();
+        roof.reverse();
+      }
+      S.quad('ink', ...cheek.reverse());
+      S.quad('ink', ...roof);
+    }
+  }
 
   if (cabin) {
     /* the glass house: a hump along the car, its sides leaning in */
@@ -517,7 +543,15 @@ export function buildWheel(W) {
     }
   };
   /* the tread, the shoulders and the walls */
-  ring(r, -w + 0.03, r, w - 0.03, 'rubber', true);
+  if (W.tread) {
+    /* a groove in it, so that it is seen to turn and to point */
+    const g = W.tread;
+    ring(r, -w + 0.03, r, -g, 'rubber', true);
+    ring(r, -g, r, g, 'ink', true);
+    ring(r, g, r, w - 0.03, 'rubber', true);
+  } else {
+    ring(r, -w + 0.03, r, w - 0.03, 'rubber', true);
+  }
   ring(r, w - 0.03, r - 0.022, w, 'rubber', true);
   ring(r - 0.022, w, rim + 0.012, w - 0.006, 'dark', true);
   ring(r, -w + 0.03, r - 0.022, -w, 'rubber');

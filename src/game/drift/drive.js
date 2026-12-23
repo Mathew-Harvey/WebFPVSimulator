@@ -300,7 +300,7 @@ export class Drive {
     this.parts = dh.parts || null;
     this.floor = dh.floor || (() => 0);
     /* a car's lean is drawn a little more than it is, but not the hill's */
-    this.sway = dh.floor ? 1 : 1.3;
+    this.sway = 1.3;
     this.verge = 1.2;
     const g = dh.look ? dh.look.groundId : 'concrete';
     this.off = g === 'grass' || g === 'dirt'

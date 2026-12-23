@@ -97,33 +97,62 @@ export function lerpPose(a, b, t, out) {
   return out;
 }
 
-let blobTex = null;
-let blobUse = 0;
-function blob() {
-  if (!blobTex) {
-    const n = 64;
-    const d = new Uint8Array(n * n * 4);
-    for (let y = 0; y < n; y += 1) {
-      for (let x = 0; x < n; x += 1) {
-        const u = Math.max(0, Math.abs((x + 0.5) / n * 2 - 1) - 0.62) / 0.38;
-        const v = Math.max(0, Math.abs((y + 0.5) / n * 2 - 1) - 0.5) / 0.5;
+/* The shade a car stands in: soft and wide under all of it, and near black
+ * under each tyre, which is what says that it stands and does not float. One
+ * picture for each body, whose wheels are where they are. */
+const SHADE_L = 5.6;
+const SHADE_W = 2.9;
+const BLOBS = new Map();
+function blob(B, track) {
+  let s = BLOBS.get(B.id);
+  if (!s) {
+    const w = 128;
+    const h = 64;
+    const d = new Uint8Array(w * h * 4);
+    const tyres = [[B.axleF, track[0], 1], [B.axleR, track[1], FAT]];
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const a = (x + 0.5) / w * 2 - 1;
+        const b = (y + 0.5) / h * 2 - 1;
+        const u = Math.max(0, Math.abs(a) - 0.62) / 0.38;
+        const v = Math.max(0, Math.abs(b) - 0.5) / 0.5;
         const k = Math.max(0, 1 - Math.sqrt(u * u + v * v));
-        const i = (y * n + x) * 4;
+        let dark = 0.6 * k * k * (3 - 2 * k);
+        for (const [ax, z, wide] of tyres) {
+          const p = Math.max(0, Math.abs(a * SHADE_L * 0.5 - ax) - 0.1) / 0.34;
+          const q = Math.max(0, Math.abs(Math.abs(b) * SHADE_W * 0.5 - z) - B.wheel.width * 0.5 * wide) / 0.17;
+          const t = Math.max(0, 1 - Math.sqrt(p * p + q * q));
+          dark = Math.max(dark, 0.6 * k * k * (3 - 2 * k) + (0.9 - 0.6 * k * k * (3 - 2 * k)) * t * t * (3 - 2 * t));
+        }
+        const i = (y * w + x) * 4;
         d[i] = 22;
         d[i + 1] = 16;
         d[i + 2] = 40;
-        d[i + 3] = Math.round(178 * k * k * (3 - 2 * k));
+        d[i + 3] = Math.round(255 * dark);
       }
     }
-    blobTex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
-    blobTex.colorSpace = THREE.SRGBColorSpace;
-    blobTex.minFilter = THREE.LinearFilter;
-    blobTex.magFilter = THREE.LinearFilter;
-    blobTex.needsUpdate = true;
+    const tex = new THREE.DataTexture(d, w, h, THREE.RGBAFormat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    s = { tex, use: 0 };
+    BLOBS.set(B.id, s);
   }
-  blobUse += 1;
-  return blobTex;
+  s.use += 1;
+  return s.tex;
 }
+
+/* How much wider the back tyres are than the front. */
+const FAT = 1.16;
+/* How much further the tail is shown to go down under power than it does, and
+ * the most of it, rad: the springs give half a degree, and a drift car is seen
+ * to squat. */
+const SQUAT = 4;
+const SQUAT_MOST = 0.036;
+/* It turns about a place this far behind its middle, m, so that the nose comes
+ * up more than the tail goes down over the tyres. */
+const SQUAT_AT = 0.6;
 
 /* One shell and one wheel a body, shared by every car that wears it. */
 const SHAPES = new Map();
@@ -234,8 +263,9 @@ export class DrawnCar {
     this.wheels.receiveShadow = true;
     this.wheels.matrixAutoUpdate = false;
     this.wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.3, 0), 2.6);
-    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.9), new THREE.MeshBasicMaterial({
-      map: blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    this.track = this.body.track ?? [0.78, 0.785];
+    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(SHADE_L, SHADE_W), new THREE.MeshBasicMaterial({
+      map: blob(this.body, this.track), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
     this.shade.rotation.x = -Math.PI / 2;
     this.shade.position.y = 0.025;
@@ -246,7 +276,6 @@ export class DrawnCar {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
       this.root.add(this.beam);
     }
-    this.track = this.body.track ?? [0.78, 0.785];
     this.pose = new Float32Array(POSE);
     this.pose[3] = 1;
     /* where its lamps are, for whoever lights the road after dark */
@@ -265,8 +294,15 @@ export class DrawnCar {
     const r = this.root;
     r.position.set(p[0], p[1], p[2]);
     r.rotation.set(0, Math.atan2(-p[4], p[3]), 0);
-    this.lean.rotation.set(p[6] * more, 0, p[5] * more);
     const B = this.body;
+    const T = this.track;
+    /* the road's own slope under it, and what the springs make of it: only the
+     * second is shown larger than it is */
+    const up = p[5] + (p[8] + p[9] - p[10] - p[11]) / (2 * (B.axleF - B.axleR));
+    const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
+    const sit = p[5] - up;
+    this.lean.rotation.set(over + (p[6] - over) * more, 0, up + (sit > 0 ? Math.min(Math.max(SQUAT_MOST, sit), sit * SQUAT) : sit * more));
+    this.lean.position.y = Math.max(0, this.lean.rotation.z - up) * SQUAT_AT;
     const R = B.wheel.r;
     for (let i = 0; i < 4; i += 1) {
       const front = i < 2;
@@ -280,14 +316,19 @@ export class DrawnCar {
       Q.setFromEuler(E);
       M.makeRotationZ(-side * p[12 + i]);
       M.premultiply(M2.makeRotationFromQuaternion(Q));
+      if (!front) {
+        /* the back ones are fatter: along their own axle, which is the third
+         * column */
+        const e = M.elements;
+        e[8] *= FAT;
+        e[9] *= FAT;
+        e[10] *= FAT;
+      }
       M.setPosition(x, y, z);
       this.wheels.setMatrixAt(i, M);
     }
     this.wheels.instanceMatrix.needsUpdate = true;
     /* its shade and its lamps' light lie on the road: up the hill with it */
-    const T = this.track;
-    const up = p[5] + (p[8] + p[9] - p[10] - p[11]) / (2 * (B.axleF - B.axleR));
-    const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
     const flat = up < 0.012 && up > -0.012 && over < 0.012 && over > -0.012;
     this.shade.rotation.set(flat ? -Math.PI / 2 : -Math.PI / 2 + over, flat ? 0 : -up, 0);
     if (this.beam) {
@@ -318,10 +359,13 @@ export class DrawnCar {
       this.beam.geometry.dispose();
       this.beam.material.dispose();
     }
-    blobUse -= 1;
-    if (blobUse <= 0 && blobTex) {
-      blobTex.dispose();
-      blobTex = null;
+    const s = BLOBS.get(this.body.id);
+    if (s) {
+      s.use -= 1;
+      if (s.use <= 0) {
+        s.tex.dispose();
+        BLOBS.delete(this.body.id);
+      }
     }
     this.shapes.use -= 1;
     if (this.shapes.use <= 0) {

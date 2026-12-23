@@ -2739,7 +2739,10 @@ async function sceneFilm() {
  * one of the game's own drivers at the player's wheel and run off the clock.
  */
 const GR = 'const r = window.__ride();';
-const DRIVE = `window.__lapAt = async (secs, pace) => { ${GR} const m = await import('/src/game/gt/driver.js'); const c = r.player; if (!c.bot) { const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, pace || 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d; } let n = 0; const top = Math.round(secs * 60); while (n < top && r.state === 'race') { r.frame(1000 / 60, null, false); n += 1; if (window.__stopAt && window.__stopAt(r)) break; } return n; };`;
+/* A driver of the game's own put in the player's seat. It has its own hands, so
+ * full help may not have the wheel as well: the two of them wove from side to
+ * side at walking pace off the line in one start of three. */
+const DRIVE = `window.__lapAt = async (secs, pace) => { ${GR} const m = await import('/src/game/gt/driver.js'); const c = r.player; if (!c.bot) { const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, pace || 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d; Object.defineProperty(d.car.aids, 'steer', { get: () => 0, set() {} }); } let n = 0; const top = Math.round(secs * 60); while (n < top && r.state === 'race') { r.frame(1000 / 60, null, false); n += 1; if (window.__stopAt && window.__stopAt(r)) break; } return n; };`;
 const RIDES = `window.__rideSent = []; window.__rideAsked = [];
   const real = window.fetch;
   const rows = [['Moss', 'GB', 63950], ['Kiri T', 'NZ', 64200], ['Cy Wren', 'AU', 99900]].map(([name, flag, ms], i) => ({ id: 'ride-0000000' + i, name, flag, ms, crashes: 0 }));

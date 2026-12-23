@@ -180,22 +180,18 @@ function injectShadow(shader, w) {
    * it can be with no gap between its reads: narrower, and a shadow's edge
    * that lay nearly along the texels was still a saw. Drawn tight again
    * after, so the edge stays a cel's and not a blur. */
-  const read = `
+  const turned = `
     vec3 a = vec3( ${f(1.28 * w.texel[0])}, ${f(0.52 * w.texel[1])}, 0.0 );
-    vec3 b = vec3( ${f(-0.52 * w.texel[0])}, ${f(1.28 * w.texel[1])}, 0.0 );
+    vec3 b = vec3( ${f(-0.52 * w.texel[0])}, ${f(1.28 * w.texel[1])}, 0.0 );`;
+  const read = `${turned}
     float lit = 0.25 * ( texture( uSunMap, vSunAt + a ) + texture( uSunMap, vSunAt - a )
       + texture( uSunMap, vSunAt + b ) + texture( uSunMap, vSunAt - b ) );
     lit = smoothstep( 0.18, 0.82, lit );`;
   /* Past the part shown there is nothing, in the town, whose streets shut
-   * the view before it. On an open map there is one read of a coarse map of
-   * all of it (`far` in sunWorld), or a tower's shadow would stop in a curve
-   * half way across the square. The two lie the same way to the light, so a
-   * place on one is a place on the other scaled and moved. */
+   * the view before it. */
   const reach = w.rolling ? `
     vec2 r = ( vSunAt.xy - uSunReach.xy ) * uSunReach.zw;
-    ${w.far
-      ? `lit = mix( lit, texture( uSunFar, vec3( vSunAt.xy * uSunFarAt.xy + uSunFarAt.zw, vSunAt.z - ${f(w.farBias)} ) ), smoothstep( 0.7, 1.0, dot( r, r ) ) );`
-      : 'lit = max( lit, smoothstep( 0.7, 1.0, dot( r, r ) ) );'}` : '';
+    lit = max( lit, smoothstep( 0.7, 1.0, dot( r, r ) ) );` : '';
   const moving = w.movers ? `
 #ifdef USE_SHADOWMAP
     vec3 m = vDirectionalShadowCoord[ 0 ].xyz;
@@ -203,6 +199,34 @@ function injectShadow(shader, w) {
     vec2 e = abs( m.xy - 0.5 );
     lit = min( lit, max( texture( uSunMove, m ), step( 0.498, max( e.x, e.y ) ) ) );
 #endif` : '';
+  /* On an open map there is one read of a coarse map of all of it past there
+   * (`far` in sunWorld), or a tower's shadow would stop in a curve half way
+   * across the square. The two lie the same way to the light, so a place on
+   * one is a place on the other scaled and moved.
+   *
+   * And there most of the screen can be out past the near one, where the
+   * shadows this takes the place of asked nothing. So a pixel reads the map
+   * it is on and no other: one read of the six on a mountain across the
+   * valley, five beside the pilot. */
+  const open = `
+    vec2 r = ( vSunAt.xy - uSunReach.xy ) * uSunReach.zw;
+    float past = smoothstep( 0.7, 1.0, dot( r, r ) );
+    float lit = 1.0;
+    if ( past < 1.0 ) {${turned}
+      lit = 0.25 * ( textureLod( uSunMap, vSunAt + a, 0.0 ) + textureLod( uSunMap, vSunAt - a, 0.0 )
+        + textureLod( uSunMap, vSunAt + b, 0.0 ) + textureLod( uSunMap, vSunAt - b, 0.0 ) );
+      lit = smoothstep( 0.18, 0.82, lit );
+    }
+    if ( past > 0.0 ) {
+      lit = mix( lit, textureLod( uSunFar, vec3( vSunAt.xy * uSunFarAt.xy + uSunFarAt.zw, vSunAt.z - ${f(w.farBias)} ), 0.0 ), past );
+    }${w.movers ? `
+#ifdef USE_SHADOWMAP
+    vec3 m = vDirectionalShadowCoord[ 0 ].xyz;
+    vec2 e = abs( m.xy - 0.5 );
+    if ( max( e.x, e.y ) < 0.498 ) {
+      lit = min( lit, textureLod( uSunMove, vec3( m.xy, m.z + directionalLightShadows[ 0 ].shadowBias ), 0.0 ) );
+    }
+#endif` : ''}`;
   shader.fragmentShader = fs
     .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
   uniform highp sampler2DShadow uSunMap;
@@ -211,7 +235,7 @@ function injectShadow(shader, w) {
   uniform highp sampler2DShadow uSunFar;
   uniform vec4 uSunFarAt;` : ''}
   varying vec3 vSunAt;
-  float sunLit() {${read}${reach}${moving}
+  float sunLit() {${w.far ? open : read + reach + moving}
     return lit;
   }`)
     .replace('#include <lights_fragment_begin>',

@@ -464,6 +464,15 @@ export const MAPS = [
     buildMs: MAP_BUILD_MS.drharbor,
     load: () => import('./gtring/drharbor.js'),
   },
+  {
+    id: 'drclay',
+    name: 'Copper Hollow',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Four kilometres of road over red hills and through tall pines. The drift cars come down the long back straight, throw it left and right in the dip and climb out under the bridge. Film them from the banks, or drive the whole lap yourself.',
+    buildMs: MAP_BUILD_MS.drclay,
+    load: () => import('./gtring/drclay.js'),
+  },
   /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
@@ -1025,6 +1034,7 @@ export const WORLD_ADDED = {
   drtoge: '2026-12-23T06:00:00Z',
   drbowl: '2026-12-23T06:00:00Z',
   drharbor: '2026-12-23T09:00:00Z',
+  drclay: '2026-12-23T09:05:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -1120,6 +1130,7 @@ export const VENUE_DOCS = {
   drtoge: 'trk-d41f7e03',
   drbowl: 'trk-d41f7e04',
   drharbor: 'trk-d41f7e07',
+  drclay: 'trk-d41f7e08',
 };
 export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */

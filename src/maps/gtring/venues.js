@@ -168,4 +168,28 @@ export const VENUES = {
     slide: { pairs: 3, from: 2440 },
     lens: { eye: [560, 26, 214], at: [470, 0, 100] },
   },
+  /* Four kilometres over the red hills, the way round it is raced: down the
+   * long back straight into a dip, left, right, and up under a bridge. */
+  drclay: {
+    id: 'drclay',
+    name: 'Copper Hollow',
+    venue: true,
+    sky: 'gtridge',
+    real: surveyed(() => import('./real/drclay.js'), () => import('./venues/drclay.js')),
+    room: 1,
+    yard: [-60, 60],
+    wide: 1.7,
+    laps: 1,
+    pads: [],
+    woods: { tall: [15, 24], apart: 7.4, kinds: [['sugi', 0.66], ['round', 1]], reach: { high: { close: 10, near: 80 }, medium: { close: 4, near: 60 }, low: { near: 44 } } },
+    tones: {
+      grass: [0x6f9640, 0x8fae4c], dry: [0xb79a58, 0xa8864a], bare: 0xb4623a, dust: 0xcf9468, rock: [0xa9512e, 0xc9774c], yard: 0x9b958f, under: [0x7a6a3c, 0x8a5a38],
+    },
+    words: {
+      ring: 'COPPER HOLLOW', short: 'COPPER', straight: 'COPPER HOLLOW', one: 'RED HILLS', two: 'COPPER HOLLOW RACEWAY',
+    },
+    names: [],
+    slide: { pairs: 3, from: 3380 },
+    lens: { eye: [-330, 34, -250], at: [-255, 0, -400] },
+  },
 };

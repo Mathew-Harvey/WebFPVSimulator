@@ -85,6 +85,9 @@ export const TRACKS = Object.freeze({
       id: 'drharbor', map: 'drharbor', name: 'Port Calista', level: 'Hard', facts: ['3.2 km', 'City streets'], line: 'A wall on both sides, palms over your head, and a hairpin by the beach to finish.',
     },
     {
+      id: 'drclay', map: 'drclay', name: 'Copper Hollow', level: 'Medium', facts: ['4.1 km', 'Red hills'], line: 'Down the long straight between the pines, left and right through the dip, and up under the bridge.',
+    },
+    {
       id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
     },
     {

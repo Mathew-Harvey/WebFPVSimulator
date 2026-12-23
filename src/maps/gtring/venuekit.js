@@ -30,6 +30,10 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+/* What stands in a paddock, and in what colours. */
+const BODY = ['coupe', 'coupe', 'sedan', 'sedan', 'hatch', 'hatch', 'kei', 'van', 'truck', 'coupe'];
+const PAINT = [0xf2f0ea, 0xf2f0ea, 0xf2f0ea, 0xc9ccd4, 0xc9ccd4, 0x34343e, 0x34343e, 0x2f4f8e, 0xb8322e, 0xe0a72c, 0x3f8f86, 0x7b858f, 0x5b3f78, 0xe7dcc4];
+
 /* How wide a strip of a turned solid is, m, at the most. */
 const STRIP = 0.7;
 
@@ -423,7 +427,7 @@ export class VenueKit {
 
   /*
    * WHAT STANDS ALONG A LINE: { kind, at: [x, z, ...], high, ... } of
-   * ./venues/, drawn by ./venuewalls.js. It is cut in lengths of four metres
+   * ./venues/, drawn by ./venuemesh.js. It is cut in lengths of four metres
    * at the most and stands on the ground; its solid is bars as thick as it is.
    *   armco     a steel rail on posts
    *   concrete  a low wall, white with a red and white top unless `plain`
@@ -488,7 +492,89 @@ export class VenueKit {
     this.B.kerbside.push({ ...w, high, pts });
   }
 
-  /* A car standing still: ./venuewalls.js draws it, this makes it solid. */
+  /* A place to fly through: `w` wide about u, v of a frame, from h0 to h1,
+   * the way across it the frame's own u. */
+  gap(F, u, v, w, h0, h1, name) {
+    const [x, , z] = F.p(u, 0, v);
+    this.gaps.push({ x, z, w, h0: F.y + h0, h1: F.y + h1, along: 'x', turn: Math.atan2(-F.hz, F.hx), name });
+  }
+
+  /* A flat of any outline at height y, looking up: [x, z, x, z, ...]. */
+  flat(m, at, y) {
+    const P = [];
+    let area = 0;
+    for (let k = 0; k < at.length; k += 2) {
+      P.push([at[k], at[k + 1]]);
+      area += at[k] * at[(k + 3) % at.length] - at[(k + 2) % at.length] * at[k + 1];
+    }
+    if (area < 0) {
+      P.reverse();
+    }
+    const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const out = this.raw(m, P[0][0], P[0][1], false);
+    /* an ear at a time: a corner no other corner lies inside */
+    for (let guard = 0; P.length > 2 && guard < 4000; guard += 1) {
+      const n = P.length;
+      const k = guard % n;
+      const [a, b, c] = [P[(k + n - 1) % n], P[k], P[(k + 1) % n]];
+      if (turn(a, b, c) <= 0 && n > 3) {
+        continue;
+      }
+      if (P.some((q) => q !== a && q !== b && q !== c && turn(a, b, q) >= 0 && turn(b, c, q) >= 0 && turn(c, a, q) >= 0)) {
+        continue;
+      }
+      out.push(a[0], y, a[1], c[0], y, c[1], b[0], y, b[1]);
+      P.splice(k, 1);
+    }
+  }
+
+  /* A pole and what it carries: wires go from one to the next of `at`. */
+  poles(at, { high = 8, r = 0.13, sag = 0.7, m = 'dhConcrete', arms = 1 } = {}) {
+    let was = null;
+    for (let k = 0; k + 1 < at.length; k += 2) {
+      const [x, z] = [at[k], at[k + 1]];
+      const y = this.G.floor(x, z);
+      const nx = at[k + 2] !== undefined ? at[k + 2] - x : x - at[k - 2];
+      const nz = at[k + 3] !== undefined ? at[k + 3] - z : z - at[k - 1];
+      const F = this.at(x, z, x + nx, z + nz);
+      this.B.post(m, x, z, y - 0.4, y + high, r, { name: 'pole' });
+      const ends = [];
+      for (let q = 0; q < arms; q += 1) {
+        const h = high - 0.35 - q * 0.7;
+        F.bar('dhMetal', [0, h, -0.7], [0, h, 0.7], 0.045);
+        for (const v of [-0.6, 0, 0.6]) {
+          F.bar('dhWhite', [0, h, v], [0, h + 0.2, v], 0.05, { fine: true });
+          ends.push(F.p(0, h + 0.2, v));
+        }
+      }
+      if (was) {
+        ends.forEach((e, q) => this.B.wire('dhWire', was[q], e, sag, 0.018));
+      }
+      was = ends;
+    }
+  }
+
+  /* A row of cars from x, z to x1, z1, each looking along hx, hz, some of
+   * the places empty. */
+  row(x, z, x1, z1, hx, hz, each = 2.7, full = 0.85) {
+    const dx = x1 - x;
+    const dz = z1 - z;
+    const l = Math.sqrt(dx * dx + dz * dz);
+    const h = Math.sqrt(hx * hx + hz * hz);
+    const n = Math.floor(l / each) + 1;
+    for (let k = 0; k < n; k += 1) {
+      const t = (k * each) / l;
+      const body = BODY[Math.floor(this.R.next() * BODY.length)];
+      const colour = PAINT[Math.floor(this.R.next() * PAINT.length)];
+      const back = this.R.chance(0.35) ? -1 : 1;
+      const j = this.R.range(-0.3, 0.3);
+      if (this.R.chance(full)) {
+        this.car(x + dx * t + (hx / h) * j, z + dz * t + (hz / h) * j, (back * hx) / h, (back * hz) / h, body, colour);
+      }
+    }
+  }
+
+  /* A car standing still: ./venuemesh.js draws it, this makes it solid. */
   car(x, z, hx, hz, body, colour) {
     const F = this.at(x, z, x + hx, z + hz);
     const [L, W, H] = { hatch: [3.7, 1.64, 1.46], sedan: [4.55, 1.72, 1.34], coupe: [4.3, 1.74, 1.24], van: [4.6, 1.72, 1.92], kei: [3.35, 1.46, 1.7], truck: [4.7, 1.7, 1.95] }[body];

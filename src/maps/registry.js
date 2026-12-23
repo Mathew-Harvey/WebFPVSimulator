@@ -372,6 +372,21 @@ export const MAPS = [
     load: () => import('./gtring/eifelgp.js'),
   },
   /*
+   * THE DRIFT PLACES, on the owner's word of 23 December 2026: "make them
+   * perfect copies of existing famous tracks". Each is the shape of a real
+   * one under a name of our own (src/maps/gtring/venues.js,
+   * docs/drift-venues.md); the drift cars run there and nobody races.
+   */
+  {
+    id: 'drkiri',
+    name: 'Kirigaoka Circuit',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A kilometre of old tar in a bowl of cedar hills: a long left that never lets go, a flick right, and drift pairs nose to tail all the way round. Chase them, or take a car and join in.',
+    buildMs: MAP_BUILD_MS.drkiri,
+    load: () => import('./gtring/drkiri.js'),
+  },
+  /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
    * event round the station district of a harbour town, under an elevated
@@ -898,6 +913,7 @@ export const WORLD_ADDED = {
   gtparco: '2026-12-22T21:00:00Z',
   gtardennes: '2026-12-22T21:00:00Z',
   gteifelgp: '2026-12-22T21:00:00Z',
+  drkiri: '2026-12-23T06:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -980,6 +996,12 @@ export const GT_RINGS = {
   gtring: GTRING_DOC_ID, gtparco: GTPARCO_DOC_ID, gtardennes: GTARDENNES_DOC_ID, gteifelgp: GTEIFELGP_DOC_ID, gteifel: GTEIFEL_DOC_ID,
 };
 export const onRing = (id) => Boolean(GT_RINGS[id]);
+/* The drift places (src/maps/gtring/venues.js), each by its document: the same
+ * machine, with drift cars on it and no race. */
+export const VENUE_DOCS = {
+  drkiri: 'trk-d41f7e01',
+};
+export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */
 export const RALLY_DOC_ID = 'trk-7a11c0b5';
 /* Hotaru Valley's (src/maps/hotaru/yard.js), the same way. */

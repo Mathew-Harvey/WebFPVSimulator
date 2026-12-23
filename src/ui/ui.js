@@ -42,7 +42,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { MAPS, WORLD_ADDED, inSeason, mapById, onRing, seasonFirst } from '../maps/registry.js';
+import { MAPS, WORLD_ADDED, inSeason, mapById, onRing, onVenue, seasonFirst } from '../maps/registry.js';
 import {
   createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
 } from '../share/flown.js';
@@ -1193,7 +1193,7 @@ const scoringBoardBuilt = (where) => 'Scored run: two minutes from the first thi
 function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
   const built = mapId === 'built' || mapId === 'house' || mapId === 'heads' || mapId === 'bardwell' || mapId === 'warehouse'
     || mapId === 'goats' || mapId === 'sunny' || mapId === 'drift' || mapId === 'ball' || mapId === 'moto' || mapId === 'dome' || mapId === 'cedar'
-    || mapId === 'dhsteps' || mapId === 'dhridge' || mapId === 'surf' || onRing(mapId)
+    || mapId === 'dhsteps' || mapId === 'dhridge' || mapId === 'surf' || onRing(mapId) || onVenue(mapId)
     || mapId === 'towers' || mapId === 'alps' || mapId === 'office' || mapId === 'kaza' || mapId === 'sana'
     || mapId === 'shiokaze' || mapId === 'factory' || mapId === 'rally' || mapId === 'fmx'
     || mapId === 'airfield' || mapId === 'touge'
@@ -1217,7 +1217,7 @@ function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
           : mapId === 'dock' ? 'Kamome Wharf'
           : mapId === 'factory' ? 'Hamakaze Works'
           : mapId === 'shiokaze' ? 'Shiokaze Point'
-            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'dhsteps' ? 'Sakamichi Steps' : mapId === 'dhridge' ? 'Raijin Ridge' : mapId === 'surf' ? 'Ryujin Point' : onRing(mapId) ? mapById(mapId).name : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
+            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'dhsteps' ? 'Sakamichi Steps' : mapId === 'dhridge' ? 'Raijin Ridge' : mapId === 'surf' ? 'Ryujin Point' : onRing(mapId) || onVenue(mapId) ? mapById(mapId).name : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
   if (mode === 'off') {
     return `${drawn ? '' : `${SCORING_UNDRAWN} `}${scoringOff(where)} ${built ? scoringMoreBuilt(where) : SCORING_MORE}`;
   }
@@ -13218,7 +13218,7 @@ export class Ui {
         const built = this.settings.map === 'built' || this.settings.map === 'house' || this.settings.map === 'heads'
           || this.settings.map === 'bardwell' || this.settings.map === 'warehouse' || this.settings.map === 'goats'
           || this.settings.map === 'sunny' || this.settings.map === 'drift' || this.settings.map === 'ball' || this.settings.map === 'moto'
-          || this.settings.map === 'dhsteps' || this.settings.map === 'dhridge' || this.settings.map === 'surf' || onRing(this.settings.map)
+          || this.settings.map === 'dhsteps' || this.settings.map === 'dhridge' || this.settings.map === 'surf' || onRing(this.settings.map) || onVenue(this.settings.map)
           || this.settings.map === 'dome' || this.settings.map === 'cedar' || this.settings.map === 'touge' || this.settings.map === 'towers' || this.settings.map === 'alps'
           || this.settings.map === 'office' || this.settings.map === 'kaza' || this.settings.map === 'sana'
           || this.settings.map === 'shiokaze' || this.settings.map === 'factory'
@@ -13277,7 +13277,7 @@ export class Ui {
                           : this.settings.map === 'dhsteps' ? DHSTEPS_OFF_BOARD
                           : this.settings.map === 'dhridge' ? DHRIDGE_OFF_BOARD
                           : this.settings.map === 'surf' ? SURF_OFF_BOARD
-                          : onRing(this.settings.map) ? `The board keeps no runs for ${mapById(this.settings.map).name}, so a run flown there stays here.`
+                          : onRing(this.settings.map) || onVenue(this.settings.map) ? `The board keeps no runs for ${mapById(this.settings.map).name}, so a run flown there stays here.`
                           : this.settings.map === 'ekimae' ? EKIMAE_OFF_BOARD
                           : this.settings.map === 'dunes' ? DUNES_OFF_BOARD
                           : this.settings.map === 'alps' ? ALPS_OFF_BOARD
@@ -15802,7 +15802,7 @@ export class Ui {
   playMapGameOn(id, room) {
     /* Ridgeline MX, the two downhill courses and Ryujin Point are Drift Matsuri's game
      * on other maps: the same round, the same room, the board's 'drift'. Midori Gakuen is Infected's. */
-    const game = id === 'moto' || id === 'dhsteps' || id === 'dhridge' || id === 'surf' || onRing(id) ? 'drift' : (id === 'school' ? 'infected' : id);
+    const game = id === 'moto' || id === 'dhsteps' || id === 'dhridge' || id === 'surf' || onRing(id) || onVenue(id) ? 'drift' : (id === 'school' ? 'infected' : id);
     const entry = this.pickerEntries().find((e) => e.item && e.item.action === `map:${id}`);
     if (!entry) {
       return;
@@ -18147,7 +18147,7 @@ export class Ui {
             ? [this.fightPick.map === 'dhsteps' ? 'Sakamichi Steps' : 'Raijin Ridge', 'The riders are out', 'Set the shoot, then fly.', 'Downhill']
             : this.fightPick.map === 'surf'
             ? ['Ryujin Point', 'The surf is up', 'Set the shoot, then fly.', 'Big wave']
-            : onRing(this.fightPick.map)
+            : onRing(this.fightPick.map) || onVenue(this.fightPick.map)
             ? [mapById(this.fightPick.map).name, 'The cars are out', 'Set the shoot, then fly.', mapById(this.fightPick.map).name]
             : ['Drift Matsuri', 'The cars are out', 'Set the shoot, then fly.', 'Drift Matsuri'])
           : ribbon
@@ -21677,6 +21677,7 @@ export class Ui {
       && this.settings.map !== 'dhridge'
       && this.settings.map !== 'surf'
       && !onRing(this.settings.map)
+      && !onVenue(this.settings.map)
       && this.settings.map !== 'ekimae'
       && this.settings.map !== 'fmx'
       && (this.screen === 'flight' || this.screen === 'paused'),

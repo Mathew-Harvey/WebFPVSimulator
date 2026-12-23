@@ -23,11 +23,95 @@
  */
 
 import * as THREE from 'three';
-import { circuit } from './course.js';
+import { circuit, ring, roadHeight } from './course.js';
 import { circuitGround } from './ground.js';
 import { coverOf } from './cover.js';
 import { EDGE } from './venueground.js';
 import { Bins, tyreMeshes } from './swept.js';
+
+/* ------------------------------------------------------------------ */
+/* The road                                                            */
+/* ------------------------------------------------------------------ */
+
+/*
+ * One ribbon as far as the ring's own ground goes on either hand (`out`), a
+ * row every two metres. Its columns stand where the ground bends: the middle,
+ * the edge of the tar, up the round of a kerb and down behind it, and out to
+ * where the land takes over. Nothing where the road has ended.
+ */
+export function venueRoad(material, low) {
+  const R = ring();
+  const { noline } = circuit().data.dress;
+  const bins = new Bins([['dhAt', 4], ['dhRd', 4]], 0.7);
+  const every = low ? 2 : 1;
+  const NC = 9;
+  const place = (side, i, c) => {
+    const half = R.half[i];
+    const w = R.kerb[side][i];
+    const out = R.out[side][i];
+    const k = w > 0.2 ? w : 0.4;
+    return [0, half * 0.5, half, half + k * 0.3, half + k * 0.62, half + k, Math.min(out - 0.1, half + k + 0.4), 0, out][c] || (half + k + 0.4 + out) / 2;
+  };
+  /* [side, from, to] where the edge of the tar has no line on it */
+  const bare = (noline === true ? [[0, 0, 1e9], [1, 0, 1e9]] : noline) || [];
+  const lined = (side, s) => !bare.some(([g, a, b]) => g === side && (a < b ? s >= a && s <= b : s >= a || s <= b));
+  const vert = (q, side, i, c, last) => {
+    const id = (last ? R.n : i) * 64 + side * 32 + c;
+    const had = q.ids.get(id);
+    if (had !== undefined) {
+      return had;
+    }
+    const sg = side ? 1 : -1;
+    const n = R.n;
+    const j = (i + 1) % n;
+    const h = (i + n - 1) % n;
+    const a = c ? place(side, i, c) : 0;
+    const d = sg * a;
+    const y = roadHeight(R, i, j, 0, d);
+    /* which way it faces: along, off the rows either side of it, and across,
+     * off the section itself */
+    const g = (roadHeight(R, j, (j + 1) % n, 0, d) - roadHeight(R, h, i, 0, d)) / (2 * R.step);
+    const e = c < 2 ? 1 : 0.14;
+    const b = (roadHeight(R, i, j, 0, d - e) - roadHeight(R, i, j, 0, d + e)) / (2 * e);
+    let nx = -g * R.hx[i] - b * R.hz[i];
+    let nz = -g * R.hz[i] + b * R.hx[i];
+    const l = 1 / Math.sqrt(1 + nx * nx + nz * nz);
+    nx *= l;
+    nz *= l;
+    const s = last ? R.length : i * R.step;
+    q.pos.push(R.x[i] - R.hz[i] * d, y, R.z[i] + R.hx[i] * d);
+    q.nor.push(nx, l, nz);
+    q.dhAt.push(d, s, R.kerb[side][i], lined(side, s) ? 1 : 0);
+    q.dhRd.push(R.lineD[i], KERB_CUT, R.out[side][i], R.half[i]);
+    q.ids.set(id, q.n);
+    q.n += 1;
+    return q.n - 1;
+  };
+  for (let i = 0; i < R.n; i += every) {
+    const last = i + every >= R.n;
+    const j = last ? 0 : i + every;
+    if (R.gone && (R.gone[i] || R.gone[j])) {
+      continue;
+    }
+    const q = bins.of((R.x[i] + R.x[j]) / 2, (R.z[i] + R.z[j]) / 2);
+    for (let side = 0; side < 2; side += 1) {
+      for (let c = 0; c + 1 < NC; c += 1) {
+        const a = vert(q, side, i, c, false);
+        const b = vert(q, side, i, c + 1, false);
+        const e = vert(q, side, j, c + 1, last);
+        const f = vert(q, side, j, c, last);
+        if (side) {
+          q.idx.push(a, b, e, a, e, f);
+        } else {
+          q.idx.push(a, e, b, a, f, e);
+        }
+      }
+    }
+  }
+  return bins.meshes(material, 'road', { order: 1 });
+}
+/* A red and a white of a kerb, m. */
+const KERB_CUT = 3.2;
 
 /* ------------------------------------------------------------------ */
 /* The land                                                            */

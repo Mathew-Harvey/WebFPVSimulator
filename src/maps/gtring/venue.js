@@ -1,0 +1,72 @@
+/*
+ * venue.js: what ./index.js does another way at a small drift place
+ * (./venues.js), in one answer: its ground and its paint, what stands along
+ * the road, and drift cars in place of the race's.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { buildSliders, slidersOf } from './sliders.js';
+import { kerbsideMeshes, paintedLines, venueLand, venueRoad } from './venuemesh.js';
+import { venuePaint } from './venuepaint.js';
+import { circuit } from './course.js';
+
+/* What the film HUD says here. */
+const WORDS = {
+  find: 'Find a pair', smoke: 'Big smoke!', inShot: 'Car in shot', tandem: 'Both in frame', smokeLabel: 'Sideways', lost: 'Find a pair', tip: '\nYou are the camera. Chase the drift cars round the track for a minute.',
+};
+
+export function venueWorks(set, L, { low, tier, sky }) {
+  const { B } = L;
+  const { dress } = circuit().data;
+  return {
+    words: WORDS,
+    told: 'Fly and film the drift cars, or press B to drive one\nand let your friends film you.',
+    /* the kit's own faces (./venuekit.js), by paint and by square */
+    draw(kit, fileUnder) {
+      for (const q of B.raws.values()) {
+        if (low && q.fine) {
+          continue;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
+        g.computeVertexNormals();
+        kit.begin(0, 0, 0, 0, fileUnder({ near: q.fine }, q.x, q.z));
+        kit.add(q.m, g);
+      }
+    },
+    paint: venuePaint,
+    earth: (paint) => [...venueLand(paint.land), ...venueRoad(paint.road, low)],
+    stand(cel, coat) {
+      const along = kerbsideMeshes(B, coat, low);
+      const lines = paintedLines(dress.lines || [], () => cel({
+        color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5876, cache: false,
+      }));
+      return {
+        meshes: [...along.meshes, along.lines, lines.mesh].filter(Boolean),
+        dispose() {
+          along.dispose();
+          lines.dispose();
+        },
+      };
+    },
+    movers: slidersOf,
+    cars: (movers, veil, guests) => buildSliders({
+      movers, low, tier, veil, guests, light: { sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf },
+    }),
+  };
+}

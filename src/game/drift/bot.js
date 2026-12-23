@@ -54,7 +54,7 @@ export const SKILLS = [
 /* The driver in the other seat (./help.js): nobody's rival, so what a rival is
  * given to be beaten by is never taken from the help. */
 export const HELPER = {
-  name: '', angle: 0.5, pace: 0.95, top: 24, gap: 5.5, wander: 0.3, line: 0.6,
+  name: '', angle: 0.5, pace: 0.95, top: 28, gap: 5.5, wander: 0.3, line: 0.6, tipped: 3,
 };
 
 /*
@@ -381,6 +381,9 @@ export function planOf(C, skill) {
       }
       /* with the gas flat out of it, it hangs on less than when it is slowing */
       need += (H.out * clamp(gain[i], 0, 3)) / 3;
+      /* the help hangs it out on a bank whatever: what it slides down it by is
+       * towards the inside, and somebody new has come to go sideways on it */
+      need += clamp(banked[i] / 1.5, 0, 1) * (S.tipped || 0);
       want[i] *= clamp((need - H.from) / (H.full - H.from), H.floor, 1);
     }
   }

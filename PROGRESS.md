@@ -80116,6 +80116,21 @@ downhill, surf, gttrack and drive, lint:i18n, lint:preload, lint:boot and one
 round of every game on Low and on High. `npm run verify` was run on 119f149b,
 before this, by another thread: 17 of 18, check 16 failing as on main.
 
+### The owner's three answers, 2026-12-23
+
+- 00:25:14Z, on "Put the new mini games on the test site so you can play
+  them?": "Yes, put them on test". Both `test` branches, the board first.
+  Every file `test` held was main's own at 76a1145f, so the merge keeps this
+  branch's files to the byte. Not a word for main or for Steam main.
+- 00:25:30Z, on "Ship GT circuits shaped closely on real ones in the paid
+  Steam game?": "Yes, with our own names". All five circuits, no real one named.
+- 00:25:43Z, on "Where should films live for players on Steam?": "Saved on
+  their PC, shared by them". As built.
+
+A page that is not on localhost talks to the live board, which has no lists
+or rooms for these games. On the test site they need `?board=` and the test
+board's address.
+
 ## 2026-12-22, Drift cars, through the night: a third car, help for a first run, friends side by side (draft, not on main)
 
 The owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". This is what came after the entry "Drift cars: drive them" above.

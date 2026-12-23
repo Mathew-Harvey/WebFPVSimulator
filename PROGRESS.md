@@ -81117,3 +81117,10 @@ the first time on the bikes and 208 the second. Three things held a world after 
 - `window.__surf`, a hook no check used, held surf's world. Gone.
 After: 120 then 142, 73 then 90, 91 then 96, 107 then 109 MB, where GT's first was 175. No limit was moved. LATENCY: less to
 collect in flight, and the lists are made again on a map's first frame, behind the loading screen.
+
+## 2026-12-23, night: `npm run verify` on the joined build, and the check that could not count (draft, not on main)
+
+- Run on bae1ff9a with every new game on it: 17 of 18, and check 1 not run, for there is no compiler or Betaflight in this container. `dist/sim.wasm`, `src/native` and `patches` are main's own. Determinism, hover, the golden worlds and the crash rows all pass.
+- The one was check 16, that the town is only fetched when it is chosen. It fails on main at 78e55753 the same way. Its two real questions, nothing of the town before it is chosen and the field costing the same after a visit, were answered right in all of these runs. What it could not do was count: the browser keeps 250 of its records of what was fetched and drops the rest, the front page takes over 200, and the town's 72 files came out as 45 on main and 34 here. The run asks for more room first now.
+- With that it counts 72 where the loading bar was told 70, in a town nobody has touched on this branch. `MAP_MODULE_COUNT` says 72. It is the bar's weight and nothing else. No threshold was changed.
+- LATENCY: no change. One number a loading bar is drawn from, and a test.

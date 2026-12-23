@@ -293,7 +293,7 @@ const CSS = `
   .tp { gap: 13px; padding: 12px 12px 15px; } .tp-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 1fr) auto; border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right: 0; border-bottom: 4px solid var(--i); }
   .tp-pic h3 { left: 12px; right: 12px; bottom: 10px; font-size: 30px; -webkit-text-stroke-width: 6px; } .tp-pic .tp-level { font-size: 14px; } .tp-pic .sl-slip { font-size: 13px; }
   .tp-info { padding: 9px 12px 10px; } .tp-info.is-plain p { font-size: 15px; } .tp-info:not(.is-plain) { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 6px 13px; padding: 9px 12px 10px; } .tp-plan { grid-row: 1 / 4; height: 88px; align-self: center; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
-  .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 19px; } .tp-info p { font-size: 13.5px; line-height: 1.28; } .tp-best { padding: 4px 8px; font-size: 14px; } .tp-best.is-none { padding: 0; border: 0; font-size: 13px; }
+  .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 19px; } .tp-info p { font-size: 13.5px; line-height: 1.28; } .tp-best { padding: 4px 8px; font-size: 14px; } .tp-best.is-none { margin-left: 0; padding: 0; border: 0; font-size: 13px; }
   .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: minmax(62px, max-content) 44px minmax(0, 1fr) 44px; min-height: 44px; } .tp-row > b { font-size: 15px; } .tp-row button { height: 40px; }
   .tp-info.is-two p { display: none; }
   .tp-cards { grid-template-columns: repeat(var(--up, 3), minmax(0, 1fr)); gap: 10px; } .tp-card, .tp-cards.is-few .tp-card { height: 58px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-card > b { left: 6px; right: 4px; bottom: 5px; font-size: 12.5px; } .tp-card .tp-level { display: none; } .tp-card .sl-slip { padding: 3px 5px; font-size: 9px; border-width: 2px; } .tp-card .tp-medal { padding: 3px 5px; font-size: 10px; border-width: 2px; }
@@ -301,7 +301,9 @@ const CSS = `
   .tp-page .qp-btn.is-off { display: none; }
 }
 @media (max-width: 640px) { .tp-cards.is-many .tp-card.is-made { grid-column: span 2; } }
-@media (max-width: 380px) { .tp-card > b { font-size: 11px; } }
+@media (max-width: 420px) { .tp-card > b { font-size: 11px; letter-spacing: -.02em; } }
+/* a tall phone has room for three across, which is room for a long name */
+@media (max-width: 640px) and (min-height: 780px) { .tp-cards.is-many:not(:has(.is-made)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tp-cards.is-many:not(:has(.is-made)) .tp-card > b { font-size: 13px; letter-spacing: 0; } }
 @media (max-width: 790px) and (min-width: 641px) and (max-height: 520px) { .tp-page .qp-btn { padding: 6px 7px; font-size: 12px; } .tp-page .qp-btn.qp-fly { flex-basis: 120px; font-size: 14px; } .tp-code { width: 92px; padding: 0 6px; font-size: 14px; } .tp-code::placeholder { font-size: 11px; } .tp-page .qp-caption { gap: 7px; } }
 @media (max-width: 640px) and (max-height: 700px) { .tp-card, .tp-cards.is-few .tp-card { height: 46px; } .tp-info p { display: none; } .tp-plan { height: 60px; } }
 `;

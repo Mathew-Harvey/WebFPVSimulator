@@ -1176,6 +1176,12 @@ export class GtGame {
     }
     this.chaseGhost(c);
     this.fx.eye = this.cam;
+    this.fx.own = this.me;
+    if (!this.useQuat && !this.hands.back && this.driving) {
+      /* nobody's smoke is drawn over the car that is driven */
+      const p = this.cars.bikes[this.me].pose;
+      this.fx.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], this.cam);
+    }
     this.fx.frame(this.cars.bikes, this.byK, paused ? 0 : dt);
     this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < MANUAL && !c.done, dt);
     this.lens(dt, paused);

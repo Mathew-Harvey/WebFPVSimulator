@@ -516,6 +516,14 @@ export function buildCars({ movers, parked, low, tier }) {
       const l = Math.sqrt(p[3] * p[3] + p[4] * p[4]) || 1;
       p[3] /= l;
       p[4] /= l;
+      /* the way it is going is not kept, it is read off where it went: what
+       * its smoke and its dust leave with, and how far round its tail is */
+      if (w > 0) {
+        p[P.vx] = dx * 20;
+        p[P.vz] = dz * 20;
+        const go = Math.sqrt(dx * dx + dz * dz) * 20;
+        p[P.slip] = go > 5 ? Math.max(-1, Math.min(1, ((p[4] * dx - p[3] * dz) * 20) / go)) : 0;
+      }
       show(b);
       const ex = p[0] - eye[0];
       const ey = p[1] - eye[1];

@@ -22,8 +22,11 @@
 import * as THREE from 'three';
 import { CarFx } from '../../car/fx.js';
 import { P } from '../../car/drawncar.js';
+import { nearest, ring } from '../../maps/gtring/course.js';
 
-const EARTH = { grass: new THREE.Color(0xb4a67a), gravel: new THREE.Color(0xd9bf94) };
+const EARTH = { grass: new THREE.Color(0xb4a67a), gravel: new THREE.Color(0xe6cda0) };
+/* The bits that are thrown: stones with the light on them, and turf. */
+const BITS = { grass: [new THREE.Color(0x4d6a2c), new THREE.Color(0x5b4632)], gravel: [new THREE.Color(0xf3e2bd), new THREE.Color(0x9a7f5c)] };
 const FAR = 150;
 
 /* A race tyre is always working a little and it does not smoke for that:
@@ -37,6 +40,7 @@ export function smoking(w) {
 }
 
 const TINT = new THREE.Color();
+const AT = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
 
 export class TrackFx {
   constructor(scene, quality) {
@@ -44,11 +48,18 @@ export class TrackFx {
       light: 0xfff6e6, shade: 0xa9a2c8, ink: 0x3a3450, most: quality === 'low' ? 160 : (quality === 'medium' ? 280 : 420),
     });
     this.root = this.fx.group;
+    /* bits a second off each back wheel, and which of the cars is one's own,
+     * whose cloud is kept off it (../../car/fx.js) */
+    this.bits = quality === 'low' ? 12 : 26;
+    this.thin = quality === 'low' ? 1.8 : 1;
+    this.own = -1;
     if (scene) {
       scene.add(this.root);
     }
     this.dust = new Map();
     this.eye = null;
+    this.turn = 0;
+    this.stood = [0, 1, 2, 3].map(() => ({ kind: 'tarmac' }));
     this.clock = 1;
   }
 
@@ -72,7 +83,8 @@ export class TrackFx {
         }
         const p = b.pose;
         const c = byK && byK.get(b.k);
-        const W = c && c.model && c.model.wheels;
+        const W = c ? c.model && c.model.wheels : (byK ? null : this.feet(p, b.car.body));
+        const slot = b.k === this.own ? 0 : b.k + 1;
         let off = 0;
         let kind = 'grass';
         if (W) {
@@ -84,22 +96,94 @@ export class TrackFx {
           }
         }
         if (!off) {
-          this.fx.from(b.k, p, b.car.body, dt);
-        }
-        if (off && p[P.speed] > 5) {
-          let t = (this.dust.get(b.k) || 0) - dt;
-          for (let i = 0; t <= 0 && i < 4; i += 1) {
-            const side = Math.sin(this.clock * 370 + i * 2.1) * 0.8;
-            const x = p[0] + p[3] * b.car.body.axleR - p[4] * side;
-            const z = p[2] + p[4] * b.car.body.axleR + p[3] * side;
-            this.fx.smoke(x, p[1] + 0.1, z, p[P.vx] * 0.7, p[P.vz] * 0.7, kind === 'gravel' ? 0.8 : 0.2, EARTH[kind]);
-            t += kind === 'gravel' ? 0.04 : 0.1;
-          }
-          this.dust.set(b.k, Math.max(t, 0));
+          this.fx.from(slot, p, b.car.body, dt);
+        } else {
+          this.dig(slot, p, b.car.body, W, kind, dt);
         }
       }
     }
     this.fx.frame(this.clock * 1000);
+  }
+
+  /* What a car's wheels are on in a film, which keeps where it was and not
+   * that: worked out from how far each is from the middle of the road. */
+  feet(p, body) {
+    const R = ring();
+    const F = this.stood;
+    for (let i = 0; i < 4; i += 1) {
+      const a = i < 2 ? body.axleF : body.axleR;
+      const s = (i % 2 ? 1 : -1) * body.track[i < 2 ? 0 : 1];
+      const x = p[0] + p[3] * a - p[4] * s;
+      const z = p[2] + p[4] * a + p[3] * s;
+      F[i].kind = 'tarmac';
+      if (nearest(x, z, -1, AT)) {
+        const side = AT.d > 0 ? 1 : 0;
+        const out = Math.abs(AT.d) - R.half[AT.at];
+        const trap = R.trap[side][AT.at];
+        const firm = Math.max(R.kerb[side][AT.at], R.pave ? R.pave[side][AT.at] : 0) + 0.3;
+        F[i].kind = out < firm ? 'tarmac' : (trap > 0 && out > trap ? 'gravel' : 'grass');
+      }
+    }
+    return F;
+  }
+
+  /* Off the road: a rut from each back wheel that is in it, what it throws
+   * up behind it, and a cloud that is thick where the stones are. */
+  dig(slot, p, body, W, kind, dt) {
+    const v = p[P.speed];
+    const hx = p[P.hx];
+    const hz = p[P.hz];
+    const x0 = p[P.x] + hx * body.axleR;
+    const z0 = p[P.z] + hz * body.axleR;
+    const T = body.track[1];
+    const stones = kind === 'gravel';
+    const wide = body.wheel.width;
+    let t = (this.dust.get(slot) || 0) - dt;
+    let puffs = 0;
+    for (let k = 0; k < 2; k += 1) {
+      const w = W[2 + k];
+      const key = slot * 8 + k;
+      const side = (k ? 1 : -1) * T;
+      const in1 = w.kind === 'grass' || w.kind === 'gravel';
+      const x = x0 - hz * side;
+      const z = z0 + hx * side;
+      const y = p[P.y] + p[P.pitch] * body.axleR - p[P.roll] * side + p[P.comp + 2 + k];
+      if (!in1 || v < 1) {
+        this.fx.lift(key);
+        continue;
+      }
+      this.fx.mark(key, x, y + 0.03, z, -hz, hx, wide * 1.2, w.kind === 'gravel' ? 0.55 : 0.36);
+      if (v < 4) {
+        continue;
+      }
+      /* thrown up and back, higher the faster, and more under power */
+      const much = Math.min(1, v / 28) * (0.55 + 0.45 * p[P.throttle]);
+      const n = this.bits * much * dt + Math.abs(Math.sin(this.clock * 913 + k * 2.3));
+      const C = BITS[kind];
+      for (let i = 1; i <= n; i += 1) {
+        const a = Math.sin(this.clock * 577 + i * 3.7 + k);
+        const b = Math.sin(this.clock * 811 + i * 1.9 + k * 5);
+        const c = C[a > 0 ? 0 : 1];
+        this.fx.add(x - hx * 0.3 + a * 0.12, y + 0.1, z - hz * 0.3 + b * 0.12, p[P.vx] * 0.42 - hz * a * 1.8, 2.2 + 3.6 * much * Math.abs(b), p[P.vz] * 0.42 + hx * a * 1.8,
+          0.42 + 0.3 * Math.abs(a), 0.022 + 0.018 * Math.abs(b), 0, 0, 1, c.r, c.g, c.b);
+      }
+      puffs += 1;
+    }
+    if (v < 4 || !puffs) {
+      this.dust.set(slot, Math.max(t, 0));
+      return;
+    }
+    for (let i = this.turn; t <= 0 && i < this.turn + 5; i += 1) {
+      const side = (i % 2 ? 1 : -1) * (T + 0.1);
+      const back = Math.min(dt, -t);
+      this.fx.smoke(x0 - hz * side - p[P.vx] * back - hx * 0.4, p[P.y] + 0.02, z0 + hx * side - p[P.vz] * back - hz * 0.4,
+        p[P.vx] * 0.55, p[P.vz] * 0.55, stones ? (i % 3 ? 0.2 : 0.5 + 0.35 * Math.min(1, v / 30)) : 0.16, EARTH[kind], slot > 0);
+      /* close enough to stand in one another: further apart it is a row of
+       * balls, and not a cloud */
+      t += (stones ? 0.5 : 1.3) / Math.max(10, v) * this.thin;
+    }
+    this.turn = (this.turn + 1) % 6;
+    this.dust.set(slot, Math.max(t, 0));
   }
 
   hit(e, b) {

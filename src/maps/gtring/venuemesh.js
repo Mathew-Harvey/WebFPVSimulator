@@ -141,7 +141,7 @@ export function venueRoad(material, low) {
 const LAP = 0.5;
 const LAP_TWO = 0.7;
 
-export function venueLand(material) {
+export function venueLand(material, low) {
   const G = circuitGround();
   const over = coverOf();
   const { H, nx, nz, x0, z0, step } = G.grid;
@@ -257,12 +257,16 @@ export function venueLand(material) {
       bins.map.delete(k);
     }
   }
-  return [...bins.meshes(material, 'land', { order: 1 }), farMesh(material, G)];
+  return [...bins.meshes(material, 'land', { order: 1 }), farMesh(material, G, low)];
 }
 
 /* THE HILLS BEYOND, as far as they are seen: the tops of their woods. */
-function farMesh(material, G) {
-  const { far } = circuit().data;
+function farMesh(material, G, low) {
+  let { far } = circuit().data;
+  if (low) {
+    /* every second corner of it is enough there */
+    far = { ...far, nx: ((far.nx - 1) >> 1) + 1, nz: ((far.nz - 1) >> 1) + 1, step: far.step * 2 };
+  }
   const g0 = G.grid;
   const x1 = g0.x0 + (g0.nx - 1) * g0.step;
   const z1 = g0.z0 + (g0.nz - 1) * g0.step;

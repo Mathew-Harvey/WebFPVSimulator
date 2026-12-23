@@ -101,7 +101,7 @@ export const VENUES = {
     yard: [-20, 0],
     laps: 1,
     pads: [],
-    woods: { tall: [13, 21], apart: 6.2, kinds: [['sugi', 0.62], ['round', 1]] },
+    woods: { tall: [13, 21], apart: 6.2, kinds: [['sugi', 0.62], ['round', 1]], reach: { high: { close: 14, near: 90 } } },
     tones: {
       grass: [0x5f7450, 0x77865a], dry: [0xa89a78, 0x948462], bare: 0x8a7a64, dust: 0xb0a896, kerb: [0x9a968c, 0x8c887e],
     },
@@ -178,10 +178,10 @@ export const VENUES = {
     real: surveyed(() => import('./real/drclay.js'), () => import('./venues/drclay.js')),
     room: 1,
     yard: [-60, 60],
-    wide: 1.7,
+    wide: 2.4,
     laps: 1,
     pads: [],
-    woods: { tall: [15, 24], apart: 9.4, kinds: [['sugi', 0.66], ['round', 1]], reach: { high: { square: 120, close: 5, near: 40 }, medium: { square: 130, close: 3, near: 30 }, low: { square: 200, near: 16 } } },
+    woods: { tall: [15, 24], apart: 9.4, kinds: [['sugi', 0.66], ['round', 1]], reach: { high: { square: 220, close: 3, near: 8, far: 780 }, medium: { square: 230, close: 2, near: 6, far: 560 }, low: { square: 180, near: 2, far: 300 } } },
     tones: {
       grass: [0x66904a, 0x86a854], dry: [0x9aa05a, 0xaf9a5c], bare: 0xb4623a, dust: 0xd2a07c, rock: [0xa9512e, 0xc9774c], yard: 0x9b958f, under: [0x5c6c3c, 0x80603c], leaf: [0x3a6c4c, 0x739a4c, 0x1f4640],
     },

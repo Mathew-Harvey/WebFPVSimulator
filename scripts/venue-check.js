@@ -217,7 +217,7 @@ for (const [id, set] of Object.entries(VENUES)) {
     F.w = Math.ceil((Math.max(...R.x) + 45 - F.x) / CELL);
     F.h = Math.ceil((Math.max(...R.z) + 45 - F.z) / CELL);
     /* the sea is what covers the land under it, where a place has one */
-    const land = seen([...venueLand({}), ...(data.tide === undefined ? [] : [tideMesh({})])], F);
+    const land = seen([...venueLand({}, low), ...(data.tide === undefined ? [] : [tideMesh({})])], F);
     const road = seen(venueRoad({}, low), F);
     let holes = 0;
     let over = 0;

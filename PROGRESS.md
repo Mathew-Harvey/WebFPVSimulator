@@ -80707,6 +80707,7 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - The join broke two things and both are mended: git put a second `sendAll` back in `src/maps/downhill/index.js`, so no hill loaded (found by `check:newart`), and a filming round set on a new hill was headed Drift Matsuri and talked about cars (`askDrift` knew two hills by name; it asks `onHill` now, and a drift place is headed by its own name). Every file under src and scripts is parsed after a join from now on.
 - Run on this tree: `check:downhill` 216, `check:ride` 333, `check:steamlock`; `minigames-check` ride, ridetouch, rideloads, downhill, menu, tracks, pattern, fit, and rideedges (red beside eight others, green alone). `check:newart` on Medium: 439 and the one red above, mended after.
 - Not run: `npm run verify`, `check:newart` again since. Not ridden by a person.
+
 ## 2026-12-23: the drift cars as pieces in the map builder
 
 - Ask (the owner, 10:33Z): "all the cars that where built for drifting should be available in the track and freestyle builder now to add to a player built track or map". Read as: the Six, the Coupe and the Eight of the driving game become a piece in the map builder's palette (Street), drawn by the model that is driven. On the joined mini games branch, because the cars are not on main.
@@ -80758,6 +80759,7 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 
 - `check:rounds` on this tree said a shader was made in the middle of a GT race. It was the picture on the dash screen, linked in `warmScene`'s second half (`src/render/sendall.js`), which `GtGame.start` runs on the grid before the lights: ahead, not late. The check only knew `warm.js` by name. It knows both now, and says what a late one was. No limit moved.
 - `check:newart` 440 on Low, Medium and High, `check:anywhere` 202, `check:loud`, and `minigames-check` ride, gttouch, downhill, frontdoor, menu pass.
+
 ## 2026-12-23: GT racing has eight circuits copied from real ones, and its review is worked through (draft, not on main)
 
 - The owner, 00:56Z: "make them perfect copies of existing famous tracks". 00:50Z: a full review of every new feature, and all but one locked behind Steam. 00:25Z, by card, on real shapes in the paid game: "Yes, with our own names". 10:08Z: "we will send all mini games at once to test".
@@ -80783,6 +80785,29 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - Latency: no change.
 
 - `npm run verify` on the tree at 4ae8d438 (bikes, drift, GT, live race films and builder cars joined; surf's spots not): 18 of 18 that can run here pass, check 1 needs the compiler this container lacks. World golden bit for bit, 36 of 36; no file of the plant, the patches or the build differs from main. `together-shots` live, lobby and drive pass.
+
+## 2026-12-23: the race cars measured part by part, and what that found (draft, not on main)
+
+- The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this, particularly the car SIM". 15:40Z: "you can ensure the road, and tyre physics and suspe Sion and breaks all compute correctly , you can build a monitoring and measurement rig and tune it against a known good physics and feel".
+- `npm run check:carrig` (`scripts/car-rig.js`): 53 readings of each race car's parts, each against a number that is not ours, with its source and whether it is measured or judged. `check:feel` is the drift thread's half. Before, now and target for all of it: `docs/car-physics-rig.md`.
+- The shared car model can now have, where a car's numbers ask: tyres that roll before they hold, wheels of their own weight on tyres that are springs, roll centres, anti dive, lift and squat, dampers that give over a kerb, a floor that follows the road, a differential of its own off the power. The drift cars' trace is to the last digit what it was until their numbers ask for any of it.
+- FOUND, and in every car since the first: the road's rise under a wheel was held to 3 m/s, so a fast car down a steep hill was pushed up off it by its own dampers. Down 17 in 100 at 216 it carried 1.118 of its weight with its wheels off the road for half a second between them. Held about the hill's own slope now: 1.007, and none. The mount went from 18 walls touched to a clean lap.
+- FOUND by the rig in this night's own work: each wheel weighed half as much again over a crest, because the body it hangs from was taken to stand still for the step. 0.966 of the weight by hand, now 1.000.
+- The four race cars have springs, dampers and bars of their own, set from published targets, and brakes of 11200 N m. TRIED AND TAKEN BACK: a braked tyre at 0.92 of a leaning one, which two theses would have higher still. The cars then slowed at 2.7 g from 250 where the owner's own brief says 2 to 2.5, and `check:gt` said so. It is 0.825 to 0.845.
+- The planned speed knows the lip of a banked trough, where a car is on two wheels for its own length, and the braking in it follows the tyre's number. Every circuit's worth of a pace measured again (`WORTH`, `src/game/gt/race.js`).
+- A rival turning out round a car stalled on the grid slows to a walk until its nose is past the other's side: no touch over 3 m/s in 24 starts on four circuits, where it was 5.4 to 11.8 every time.
+- Laps of the quickest car hardly move: the biggest change is a few tenths. A step of the wheel is answered 0.02 s sooner and the side force is there 0.05 s sooner.
+- TRIED AND TAKEN BACK: the tyres' window narrowed to the maker's 80 to 100 C. The tread sits at 82 to 86 there as it is, and the narrow window failed `check:gt` on tyres that stay where they hold. The window is as it was.
+- WENT WRONG: the new suspension let the body bounce on its tyres after a kerb in a bend, and the long lap had a spin in it for an hour. More of it was the planned speed than the springs.
+- STILL MISSES: two cars put weight on the back pair 0.02 s sooner than the sports car range. Not modelled: fuel, wear, pressure, brake fade, damage. Nobody has driven it.
+- Shiden stood on the edge of lighting its back tyres up off the line, and a hair less grip bogged it for a second. It leaves at 4100 rpm, not 4500. Its traction control is a step nearer.
+- A stick with Some help was given the car's own steering help, which took 0.47 s to build a turn. It has what keys have, with no say in where the car goes: 0.05 to 0.28 s. The drift thread found the same lag on its side.
+- Full help is asked for 0.94 of the line's pace and not 0.93: in 24 races each, the same hands came in 5.7th against the Club, and 5.0th before, one race in 24 lower than 7th in both.
+- A CAR LEANED ON RAN WIDE, and it was why one driver in six came in tenth. On keys, and the rivals too, the wheel has a part that settles the car: how far the way the tyres push is from the way it is turning. Another car against a back corner in a slow bend turns that round, so with the key held hard over the wheel came back to a twelfth of a lock and the two of them went off into the gravel together. That part is held now to what a car on its own can ask for (`settle` in driver.js). Golden Ridge, 16 races against the Club with all the help: 16 times off the road before and 2 after, worst place 11th and now 7th, 3.7 s a race quicker. `check:gt` asks the wheel itself (fails on the old code), and asks its question of where a new driver finishes of twice as many races, its limit unchanged.
+- THE CLUB'S FIELD is a longer one: its best half a hundredth slower and its last a hundredth and a half. Somebody with the hang of it laps at the middle of it to the tenth, so half their race was with cars of their own pace and one race in 32 on Ryusei Ring came to 8th. Same 32 now: 4.2 on average for 5.0, worst 7th. The middle of it, and so the steps between the levels, have not moved. Beginner has its last a hundredth nearer, for on Eifelwald Short the last was 51.6 s behind the first.
+- The stuck on a wall check watches a car that is slow at its last moment for nine seconds more: one was turning round in the gravel, and no wall.
+- LATENCY: no change to flying: nothing here is in the flight loop, the plant, the module or the quad's input. Twelve race cars for a sixtieth of a second cost 0.047 ms of script here against 0.058 before (a ratio, no GPU).
+
 ## 2026-12-23, Big wave surfing: how the eight new spots ride, and what a mark is made of (draft, not on main)
 
 `surfmodel.js`, `surfjudge.js`, `surfbot.js`, `spots.js`, small fixes in `surf.js` and `surflesson.js`, and
@@ -81040,6 +81065,27 @@ CHECKS on the joined tree: check:surf 114, check:ride, check:rides, check:lists,
 surfsave, menu, frontdoor, tracks, lint:preload, lint:i18n; the board's npm test and check:pages 490; in the Steam build npm test
 533, every spot and every hill loaded and played. LATENCY: nothing new per frame in flight. One gain node more in the audio graph.
 
+## 2026-12-23, night: the drift car measured beside real ones and put right
+
+- The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural ... race room or modded ac flight feel should be tur target physics". 15:40Z: "build a monitoring and measurement rig and tune it against a known good physics and feel". 15:35Z: "Push everything to test", which the release thread does. Nothing here is on main.
+- The rig is `scripts/car-transient.js` (`npm run check:feel`, a second to run, 164 rows): what the car does between one thing and the next. Tables, sources and what is only our estimate: `docs/car-physics-rig.md`. Two research cars run through our model hold the angle and circle they were measured at within about 7 in a hundred, so the model's own shape was right.
+- FOUND: the front tyres were stiffer for their load than the back. The car took 0.90 s to answer a step of the wheel, had a critical speed near 110 km/h, and ran wide when the foot came off. All of `bench:drift` passed on it, because that asks only what a car settles to. Now 0.17 s, and it runs a little wide by itself as a real one does.
+- FOUND: a stick was 0.6 s becoming a turn, the steering help following the wheels round. `lead()` in `hold.js` gives it at once what the help would have come to: 0.20 s. A key gets a third of that, being all of the stick whatever was meant.
+- FOUND: it stopped from 100 in 30 m. Now 34 m at 1.16 g. The pedal is matched to it, so the front wheels lock at three quarters of it as they did. The engine holds back half as hard again, so lifting off tucks the nose in.
+- FOUND: the rim's stiffness told to a real wheel between pictures was twice the truth, the tyres now having to roll first (`rimK`).
+- On screen: front wheels lean over as they turn, on their caster, and the chase lens gives a hand's breadth under gas and brakes.
+- Rivals set again on every road. The chasing rival no longer adds gas for its line's sake with a car close ahead, and does not pull the lever when it is slow already: 17 hard knocks in 82 chases became 7, and it sits 8.5 m behind and not 9.8. `--levels=all --fine` is a closer search for a road the short lists do not part them on.
+- WENT WRONG: with wheels of their own weight, a car off a ten storey roof was still bouncing 7.5 m high six seconds later. `check:anywhere` caught it. Stops and rims give back a tenth now.
+- WENT WRONG: the first go at `lead()` threw a half held stick into a slide at 140 km/h. It stops adding once the car is turning as fast as was asked.
+- CHANGED IN THE CHECKS, and why. `check:wheel` asks how the pull changes over a hundredth of a second, not over 4 ms, in which a tyre that has to roll has not answered yet; and a swing is the force crossing nought, not leaving it. In the new rig, before it was ever a gate: the lever is pulled as the car is turned in, not when it is half way round; the rim's own band is the bench's, 1,800. The brake band's near end is 33 m, not 34. No existing gate's number moved.
+- LATENCY: nothing on the quad's path. The car's model costs 0.62 microseconds a step and not 0.50, a thousandth of a millisecond a frame, timed here in Node. A stick is answered 0.4 s sooner by the car itself.
+- Not driven by a person. No real wheel, no sound heard, no graphics card.
+- Joined with the race cars' wheel hub that counts the body's own movement: it moved the drift cars a hair, enough to put 5 of 3,302 road checks out, so every rival's level and the chase were found again on the joined tree (`CH`: see 0.6, hard 1.6, near 1.1). A tune of rivals is a tune of one exact car.
+- WRONG IN A CHECK, not in the game: `controls-drift` drove on Drift Matsuri, which the web now sells as part of the Steam edition, so its car never left the garage. It opens with `unlock=1` as the others do. And it pressed a wheel's button in the very picture the question came up in, which the page rightly takes for a button already down: the check reads for 0.15 s first now. 105 pass.
+- On the joined tree, this turn: check:drive 3,302 over 22 roads, check:feel 164, bench:drift 78, check:wheel 65, check:anywhere 202, check:drift 29, check:rig 146, check:venues 80, check:driverview, lint:preload. `npm run verify` was not run: the quad's plant, the ABI and the build are untouched.
+- Looked at in play on all eight tracks, large, and two things put right. The dial's numbers stood past the edge of its dark band and were lost over white smoke: the band reaches in under them now. The painted run off inside the kerbs (Hoshizaka's greens, Futamine's) was straight slabs end to end with sawn ends: `strip()` in `venuemesh.js` lays one ribbon round a curve through the same points, inked at its edge and run out to a point. Same mesh, no draw more, about 2,400 triangles on Hoshizaka.
+- Looked for and not there: the term that straightens a race car's wheel when another leans on its back corner. The drift help has the same one, and with 2,500 N on a back corner at 45, 70 and 100 km/h it keeps the slide it is in; without it the car goes round.
+
 ## 2026-12-24, NIGHT: the bikes' soil, and the light lets go of a car that left
 
 THE WOODS' SOIL HAS SOIL IN IT. The dark earth of the real tracks was three near tones of one brown and read as a flat shape
@@ -81060,3 +81106,16 @@ sums a lit pixel, so a read was taken out of the trail to pay for them: where th
 trail and not at every pixel of it (`vDhRut` in land.js). Drawn by the processor in pairs, old then new, three times over five
 places on Steinbock on High: 1390, 1261 and 1318 ms before against 1281, 1246 and 1253 after, so no dearer. A ratio and not a
 graphics card's time.
+
+## 2026-12-23, NIGHT: A MAP THAT WAS LEFT STAYED IN MEMORY
+
+check:rounds, all four games and then again, failed on the bikes and on surf after the new spots were joined: 120 MB of script
+the first time on the bikes and 208 the second. Three things held a world after it was left, found by a heap snapshot:
+- three.js keeps its draw lists per scene and never empties the end of a list that got shorter, so the last map's meshes, their
+  materials and every picture on them stayed. The swap in src/main.js throws the lists away once the old map is disposed. This
+  was true of every map, a quad's as well, and is on the live site.
+- src/share/rides.js held the last results list so that a late post could be told to it, and with it the whole game it was of.
+  The list's own element holds it now and the file has a weak hold.
+- `window.__surf`, a hook no check used, held surf's world. Gone.
+After: 120 then 142, 73 then 90, 91 then 96, 107 then 109 MB, where GT's first was 175. No limit was moved. LATENCY: less to
+collect in flight, and the lists are made again on a map's first frame, behind the loading screen.

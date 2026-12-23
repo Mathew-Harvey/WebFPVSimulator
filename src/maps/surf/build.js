@@ -721,8 +721,6 @@ export async function buildBreak(def, shell, onProgress, options) {
     bed: BED,
   };
   void wire;
-  /* for the harness, as window.__downhill is */
-  window.__surf = map.downhill;
   const loop = def.attract || { at: [-30, 24, 150], wide: 120, deep: 90 };
   map.attract = {
     path: [], speed: loop.speed || 9, lookAhead: 20, aimDrop: 2,

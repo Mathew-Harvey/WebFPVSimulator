@@ -64,7 +64,7 @@ export const GRID_GAP = 8.4;
 const TOP = 1.026;
 const STEP = 1.0147;
 export const LEVELS = [
-  ['beginner', 'Beginner', 0.05, 0.16], ['club', 'Club', 0.06, 0.07], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
+  ['beginner', 'Beginner', 0.05, 0.15], ['club', 'Club', 0.055, 0.085], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
   ['international', 'International', 0.018, 0.018], ['pro', 'Pro', 0.015, 0.015], ['elite', 'Elite', 0.0125, 0.0125], ['alien', 'Alien', 0.012, 0.01],
 ].map(([id, name, first, last], i, l) => {
   const mid = TOP * STEP ** (l.length - 1 - i);
@@ -85,11 +85,11 @@ export const LEVELS_WERE = [1, 4, 6, 7];
  * quicker than them where it is mostly straights. So each circuit has its
  * own: a lap at pace p is 1 + a (1 - p) + b (1 - p)^2 of the best one. Off
  * laps driven alone at six paces from 1 to 0.71, in two of the cars; no lap
- * was further than half a part in a hundred from it.
+ * was further than 0.6 in a hundred from it.
  */
 const WORTH = {
-  gtring: [0.298, 0.966], gtreiho: [0.229, 1.11], gtparco: [0.178, 1.199], gteifelgp: [0.257, 1.023], gtardennes: [0.179, 1.186],
-  gtmount: [0.149, 1.252], gtnuit: [0.213, 1.16], gteifel: [0.233, 1.043], gtridge: [0.25, 0.955],
+  gtring: [0.315, 0.903], gtreiho: [0.247, 1.056], gtparco: [0.216, 1.142], gteifelgp: [0.324, 0.872], gtardennes: [0.229, 1.094],
+  gtmount: [0.212, 1.112], gtnuit: [0.267, 1.023], gteifel: [0.248, 0.968], gtridge: [0.301, 0.88],
 };
 /* And how far a lap swings either side of what a driver is worth with the
  * form they are in, in laps: enough that whoever is behind for one is not for

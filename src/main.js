@@ -9319,6 +9319,10 @@ export async function boot({ loading, bootStart, mapId }) {
     } catch (e) {
       /* Already gone, or the last swap never produced a world. */
     }
+    /* three.js keeps the lists it draws from, a scene's things in a row, and
+     * never empties the end of a row that got shorter: the map before this
+     * one stayed in memory with every picture on it. */
+    shell.renderer.renderLists.dispose();
     applyPixelRatio(shell, wantQ, renderScaleOf(ui.settings));
     try {
       view = await loadMap(shell, wantId, loading, {

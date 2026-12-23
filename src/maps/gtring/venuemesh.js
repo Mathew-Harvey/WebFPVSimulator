@@ -929,6 +929,64 @@ export function tideMesh(material) {
 
 const INKS = { white: 0xeeeae0, yellow: 0xe9b833, red: 0xcf3d33, blue: 0x3f6fb4 };
 
+/* Over this it is a painted strip and not a line, m; how far its ends take to
+ * come to a point, how wide the ink round it is, and how far apart the places
+ * are it is laid through. */
+const BROAD = 1;
+const POINTED = 7;
+const RIM = 0.07;
+const STRIDE = 0.6;
+const RIM_INK = 0x2a2740;
+
+/*
+ * A PAINTED STRIP, the run off inside a kerb. It was the lines' own straight
+ * pieces end to end, and at two metres across that is a slab with a step at
+ * every joint and its ends sawn off. It is one ribbon round a curve through
+ * the same points, inked at its edges like all else that is drawn here, run
+ * out to a point at both ends, and rolled on in two widths of the roller, one
+ * a little more worn than the other.
+ */
+function strip(q, at, w, ink, lie) {
+  const n = at.length / 2;
+  const P = (i) => {
+    const k = Math.max(0, Math.min(n - 1, i));
+    return [at[k * 2], at[k * 2 + 1]];
+  };
+  const mid = [];
+  for (let i = 0; i + 1 < n; i += 1) {
+    const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)];
+    const m = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / STRIDE));
+    for (let k = 0; k < m; k += 1) {
+      const t = k / m;
+      mid.push([0, 1].map((o) => 0.5 * (2 * b[o] + (c[o] - a[o]) * t + (2 * a[o] - 5 * b[o] + 4 * c[o] - d[o]) * t * t + (3 * b[o] - a[o] - 3 * c[o] + d[o]) * t * t * t)));
+    }
+  }
+  mid.push(P(n - 1));
+  const far = [0];
+  for (let i = 1; i < mid.length; i += 1) {
+    far.push(far[i - 1] + Math.hypot(mid[i][0] - mid[i - 1][0], mid[i][1] - mid[i - 1][1]));
+  }
+  const all = far[far.length - 1];
+  const rows = mid.map(([x, z], i) => {
+    const a = mid[Math.max(0, i - 1)];
+    const b = mid[Math.min(mid.length - 1, i + 1)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / l;
+    const nz = (b[0] - a[0]) / l;
+    const end = Math.min(1, Math.min(far[i], all - far[i]) / POINTED);
+    const h = Math.max(RIM, (w / 2) * end * (2 - end));
+    return [h, h - RIM, h * 0.08, RIM - h, -h].map((o) => lie(x + nx * o, z + nz * o));
+  });
+  for (let i = 0; i + 1 < rows.length; i += 1) {
+    const [a, b] = [rows[i], rows[i + 1]];
+    /* a stretch of it at a time is a little more worn than the next */
+    const worn = 0.03 * (Math.floor(far[i] / 7.3) % 2);
+    [[RIM_INK, 1], [ink, 0.96 - worn], [ink, 0.86 + worn], [RIM_INK, 1]].forEach(([c, k], j) => {
+      quad(q, a[j], b[j], b[j + 1], a[j + 1], c, k);
+    });
+  }
+}
+
 /* `lines` of ./venues/: [ink, width, x, z, x, z, ...], a negative width a
  * line of dashes. One mesh, laid a hair over what is under it as that is
  * DRAWN, which between two corners of the grid is not where the floor is; and
@@ -948,7 +1006,12 @@ export function paintedLines(list, coat) {
     return s > t ? a + (H[j * gx + i + 1] - a) * (s - t) + (d - a) * t : a + (H[(j + 1) * gx + i] - a) * (t - s) + (d - a) * s;
   };
   const q = { pos: [], nor: [], color: [], idx: [], n: 0 };
+  const lie = (x, z) => [x, Math.max(G.floor(x, z), drawn(x, z)) + 0.03, z];
   for (const [ink, w, ...at] of list) {
+    if (w >= BROAD && at.length >= 6) {
+      strip(q, at, w, INKS[ink] || ink, lie);
+      continue;
+    }
     const half = Math.abs(w) / 2;
     let went = 0;
     for (let k = 0; k + 3 < at.length; k += 2) {

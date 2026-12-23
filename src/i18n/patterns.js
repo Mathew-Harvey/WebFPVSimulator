@@ -20,6 +20,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 export default [
+"About {0} minutes to go. Watch, or practise until the next one.",
+"The world list here is for {0}. Your best on this one is kept on this machine.",
+"About {0} minutes to go. Film it from your quad until then.",
 "{0}, World",
 "{0} value",
 "Increase {0}",

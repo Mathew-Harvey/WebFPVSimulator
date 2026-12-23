@@ -589,7 +589,8 @@ export class Take {
       views: VIEWS,
       canvas: D.env.canvas,
       audio: D.env.audio,
-      file: `webFPV ${D.C.name.replace(' · ', ' ')} ${mmss(e.end).replace(':', '.')}`,
+      /* the mark, as the other games' films have their time or their place */
+      file: `webFPV ${D.C.name.replace(' · ', ' ')} ${D.mode === 'run' && D.result ? D.result.v.total : mmss(e.end).replace(':', '.')}`,
     }, {
       seek,
       play: (on) => {

@@ -2453,7 +2453,9 @@ export function createTogether(shell) {
     const about = left > 90000 ? `About ${Math.round(left / 60000)} minutes to go.`
       : left > 25000 ? 'About a minute to go.' : 'It is nearly over.';
     const h1 = hostPilot();
-    banner(h1 ? h1.avatar : null, 'wow', play.on, `${about} Watch, or practise until the next one.`, 'amber', { ms: 7000 });
+    /* there is no practising for somebody who came in on it: they film */
+    const films = !(st.rows || []).some((q) => q.id === session.you) && !(shell.ride && shell.ride());
+    banner(h1 ? h1.avatar : null, 'wow', play.on, `${about} ${films ? 'Film it from your quad until then.' : 'Watch, or practise until the next one.'}`, 'amber', { ms: 7000 });
   }
 
   /* Where a pilot who has just come in belongs: { code, as }, once. */

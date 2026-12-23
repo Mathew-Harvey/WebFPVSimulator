@@ -349,10 +349,19 @@ const TRAIL = {
     c = mix( c, sky, pool * mix( 0.88, 0.5, clamp( -look.y * 1.6, 0.0, 1.0 ) ) );`,
 };
 
+/* The noise as ground that is a view and not a trail reads it, in tiles a
+ * hundred metres and more across. */
+export const VIEW_READS = (low) => `/* bent as it goes, so no tile lies the way the last one did */
+    vec2 far = vDhP.xz + 13.0 * sin( vDhP.zx / 37.0 ) + 5.0 * sin( vDhP.zx / 13.0 + 1.0 );
+    vec4 n1 = texture( uDhLand, far / ${low ? '97.0' : '118.0'} );
+    vec4 n2 = ${low ? 'n1.grba' : 'texture( uDhLand, uv / 17.0 )'};`;
+
 /*
  * `opts` is { id, low, anisotropy }. Returns { hill, trail } materials and
  * dispose(). A map with ground of its own hands it over as `own`: { hill,
- * trail, and any more: { body(I, low), tint } }, with `head` for what they
+ * trail, and any more: { body(I, low), tint, reads(low), faces } }, `reads` being
+ * where it reads the noise if not where a trail does and `faces` what turns its
+ * `normal`, with `head` for what they
  * all read, `vert` for what its corners say beside dhAt and `uniforms` for
  * it (../gtring/paint.js).
  */
@@ -373,7 +382,7 @@ export function landPaint({
     };
   }
   const made = [];
-  const paint = (kind, body, tint, code = 0) => {
+  const paint = (kind, body, tint, reads = '', faces = '', code = 0) => {
     const m = cel({
       color: 0xffffff, bands: 2, tint, flat: false, cache: false,
     });
@@ -400,15 +409,15 @@ export function landPaint({
     /* read with the GPU's own slopes: they are wrong only on the line where
      * the drawing turns a corner, and bringing our own cost a third of the
      * whole frame */
-    ${id === 'surf' ? `/* bent as it goes, so no tile lies the way the last one did */
-    vec2 far = vDhP.xz + 13.0 * sin( vDhP.zx / 37.0 ) + 5.0 * sin( vDhP.zx / 13.0 + 1.0 );
-    vec4 n1 = texture( uDhLand, far / ${low ? '97.0' : '118.0'} );
-    vec4 n2 = ${low ? 'n1.grba' : 'texture( uDhLand, uv / 17.0 )'};` : `vec4 n2 = texture( uDhLand, uv / 6.3 );
-    vec4 n1 = ${low ? 'n2.grba' : 'texture( uDhLand, vDhP.xz / 31.0 )'};`}
+    ${reads || (id === 'surf' ? VIEW_READS(low) : `vec4 n2 = texture( uDhLand, uv / 6.3 );
+    vec4 n1 = ${low ? 'n2.grba' : 'texture( uDhLand, vDhP.xz / 31.0 )'};`)}
     vec3 c;
     ${body(I, low)}
     diffuseColor.rgb = c;
   }`);
+      if (faces) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${faces}`);
+      }
       if (code) {
         /* what the pen is told it is: ./light.js */
         shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n  gl_FragColor.a = ${code.toFixed(2)};`);
@@ -420,7 +429,7 @@ export function landPaint({
     return m;
   };
   const mats = own
-    ? Object.fromEntries(Object.entries(own).map(([k, o]) => [k, paint(k, o.body, o.tint, o.code)]))
+    ? Object.fromEntries(Object.entries(own).map(([k, o]) => [k, paint(k, o.body, o.tint, o.reads ? o.reads(low) : '', o.faces, o.code)]))
     : {
       hill: paint('hill', HILL[id], id === 'dhridge' ? 0x4c4a68 : 0x5c5878),
       trail: paint('trail', TRAIL[id] || TRAIL.dhridge, id === 'dhridge' ? 0x5c4458 : 0x565270),

@@ -227,7 +227,7 @@ const HORIZON = 0xf2e3cb;
  * mint for the start, and the target keeps its own green, which nothing
  * else on a night course is.
  */
-const NIGHT = {
+export const NIGHT = {
   horizon: 0x26305a,
   high: 0x060a1c,
   fogNear: 70,

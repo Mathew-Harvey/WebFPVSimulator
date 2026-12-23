@@ -80783,6 +80783,159 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - Latency: no change.
 
 - `npm run verify` on the tree at 4ae8d438 (bikes, drift, GT, live race films and builder cars joined; surf's spots not): 18 of 18 that can run here pass, check 1 needs the compiler this container lacks. World golden bit for bit, 36 of 36; no file of the plant, the patches or the build differs from main. `together-shots` live, lobby and drive pass.
+## 2026-12-23, Big wave surfing: how the eight new spots ride, and what a mark is made of (draft, not on main)
+
+`surfmodel.js`, `surfjudge.js`, `surfbot.js`, `spots.js`, small fixes in `surf.js` and `surflesson.js`, and
+`scripts/surf-check.js`. All of it worked out in node: nobody has surfed it in a browser yet.
+
+- **A beat with the eyes shut.** A search over clocks (keys on a fixed beat, never looking; 300 to 2,500 waves for each
+  of nine spots, three sizes, three amounts of help and Manual) found 9 a wave before this began and 5.6 at its best on
+  the way. It finds under 5 a wave everywhere now: 4.9 at most. What did it: a turn there is hardly any of is hardly
+  one, and counts as that much of a repeat; airs are one family (1, 0.5, 0.2) and want a turn or a barrel between them;
+  a foot stamped down the wrong way costs calm; a barrel in Manual pushes whoever is not in the middle of it; and one
+  the helping hand had to lead them out of is worth 0.4 of one. A clock's one lucky wave in Manual can still be a 9.
+- **The barrel** pays on past five seconds, slower: 3 s and out is 5.7, 10 s is 9.3 and out of it clean is 10. **The
+  drop** is armed on letting go and paid at the bottom turn. **Each part of a wave** pays fresh.
+- **Hands off in Manual** is over in 7.5 s on average and worth nothing. A held there lasts 11 s.
+- **Helped**, the end of a barrel is seen for them and they are led out of it; the same number (`due`) is now what the
+  page's own line and meter say "keep going" by. No new words.
+- **The eight** have their own waves, panels and bots. Two of Cannon Reef's waves, Two rooms and The ramp, have longer
+  barrels, so a picture posed on either has moved.
+- **A step in the stair** is under the board where it is in the picture. A wave with none is bit for bit what it was.
+
+Went wrong, and is worth knowing:
+
+- Every wave in `surf-check.js` began at the lip's time for -185 m while the board starts at -156, so three seconds
+  before the game starts one. It uses the page's start now (`atRope`). Its beginner also went on holding the last
+  wave's key into the next, because the next begins before the last is over: rides of 13 and 12 s that were not real.
+- The help led people away from a barrel about to open in front of them, because it could not see past the gap.
+- Three of the old asks were changed to the new rules, each with why beside it: a person in Manual who only turns on a
+  height is asked for their ride and a mark of 1.2 and not of 3; a held air has to be worth half as much again as a bare
+  one and not 0.4 more; and the one who is after the barrel now looks for it, and is asked for six of nine, not three.
+
+Still not right: on keys in Manual a hand as good as the bots makes 62 of 162 waves, the same as before; the bots make
+nearly every wave, which nobody does; and a beginner's marks are lower than they were (first wave at Ryujin Point 3.2
+from 4.5, elsewhere 1.7 from 1.9), for longer rides. No latency change expected: the only new work is one look down the
+line every tenth of a second. It was not timed.
+
+Checks: `npm run check:surf` 106 passed, none failed, 48 s. `npm run lint:i18n` ok. Not run: anything in a browser, and
+`npm run verify`, which cannot see any of this.
+
+## 2026-12-23, Big wave surfing: the eight new spots everywhere else (draft, not on main)
+
+The track page, the rooms, memory, the other ways in, what stops a quad, and who made the maps.
+
+- **The track page** has a small chart of each of the nine waves (`src/ui/trackplans.js`, 14.6 kB for 22 tracks) made
+  from the spots' own data by `scripts/track-plans.js`. It writes beside and moves over now: `>` had blanked the file
+  when it threw. `--check` says whether the charts are as the tracks are. The chart is wider on a phone, and the facts
+  under it are whole at 360 by 640.
+- **Rooms**: `scripts/together-shots.js` has the surf scene at any spot (`--only=surfbanshee`) and `--only=surfroom`:
+  a third who films, one who joins in the middle, a round, the table, the board gone ten seconds, a web guest, and the
+  room moved to another spot. A person who films is told a heat is on in a surfer's words, and after the room's
+  welcome and not under it.
+- **What stops a quad**: new, `npm run check:surfsolids`. It asks the page for what is drawn and flies the plant at it.
+  It found the ridges and chimneys of every town, the net round the ship's pad, the bluff and the stones at Foghorn
+  Ledge, its two lights, the castle's stacks and a water tank open to fly into. The fixes are written and tried on a
+  copy and are not in the tree at the time of writing: until they are, the check FAILS at forte (the ways
+  through), niho, fog, stair and banshee, and that is right.
+- **Memory**: there is no leak. The count of shapes on the card goes up because a square of the map is sent up the
+  first time it is looked at, and stops (101, 108, 110, 110, 111, 111, 111, 112 over eight rounds). `rounds-check.js`
+  counts what is on the card and on no map, which is two or three and stays there, goes from spot to spot, and says
+  with `--who=1` what is kept.
+- **Credits**: `NOTICE` and the credits name OpenStreetMap and its licence, Copernicus in the words it asks for, NOAA
+  and USGS.
+
+Went wrong, and is worth knowing: the script's own heap grew two megabytes a wave in that check, which looked like a
+leak in `ridesound.js` and was the check's: with nobody to press anything the audio clock never starts, and a stopped
+one keeps every sound that is told to end. The check starts it now. And a wave flown by a bot in a room reads up to a
+third of a second behind while this machine is busy: a page under ten frames a second counts a tenth of a second for
+each and loses the rest. Two lines for that are written and tried, and are not in the tree either. With them the two
+seas agree to 0.10 to 0.18 s on a quiet machine; on a busy one, at two to eight frames a second, `surfroom` still reads
+up to 0.6 s and FAILS, because the page's own idea of the board's clock is then a third to half a second behind: its
+six quick pings all wait behind slow frames, and the next is fifteen seconds off. That is not settled. It has not been
+seen at a playable frame rate, and has not been looked for on a real graphics card either.
+
+Also mended: `npm run net:selftest` stopped with an error at the host's bots, before this work, because its stand in for
+a session had no `encode`. It has one now and the whole of it passes.
+
+Limits set here, for whoever reads the check: a solid may stand 1.5 m inside what it stands for, and one in ten of
+the things and ways flown may be worse, which is the corner of a hipped roof or the edge of a wood.
+
+## 2026-12-23, Big wave surfing: played on the page, and made to be worth playing (draft, not on main)
+
+The first round of this game was worked out in node. This one was played: whole heats on the page's own clock with keys,
+looked at as strips of pictures, as a child who hits everything, a beginner who does what the card says, somebody who
+surfs and somebody after a place on the list. `surf*.js`, `spots.js`, `surf-check.js`, the surfing scenes of
+`minigames-check.js`, seven new lines in nine languages, and small pieces of files that are not surfing's own, named
+at the end.
+
+What changed for whoever plays it:
+
+- **Size.** The camera hung ten metres back whatever the wave, so a giant looked like a heavy. It hangs back and low by
+  the height of it, and the giants tower.
+- **Speed and length.** The seas were a quarter too fast against what is written down of the real ones. The tallest is
+  ridden at 78 km/h now and was at 95 to 123; the bank at 80. The rope is 2 to 5 seconds and was 8. A fall is 2.6 s.
+- **A beginner.** A card teaches running ahead of the white water, in two steps, on the two waves where that is what is
+  scored; told only to go, they went, and scored nothing. "Get out now: hold W." is its own line, red. A key held since
+  before the wave lets go of the rope after a second and a half.
+- **Manual on keys.** Somebody who can surf, a quarter of a second and more behind what they see, rides 6.2 of 10 on
+  Clean, 4.4 on Heavy and 4.8 on Giant; it was one in three. A faster hand, a fifth of a second, rides 8 of 10 anywhere.
+  What a wave does for a hand in Manual goes by its height as well as the day (`handFor`), and the key for the weight
+  back is a foot: half as it goes down, all of it if it is meant.
+- **Getting out when told is not a mistake.** Weight forward in the front of a barrel is the wrong foot, and calm is
+  what a barrel is paid for; but the page says to do exactly that when it is about to shut. Whoever obeyed was paid 0.1
+  for two and a half seconds of barrel, and 5.6 for three and a half. It is no mistake now once the line is up.
+- **The bots** pull straight in where the barrel is there at the take off, sit deeper by how good they are, and one of
+  the six on each sea stays in too long and falls. After waves two and three the page says "You need 7.2 to lead".
+- **The film** is a cut and not the whole of three waves: about a minute, the dull left out, some of it from the land by
+  a long lens, going into a barrel seen from in front, and the best of the best wave again at the end, slowly.
+- **The view from the board** has the front arm in it in a barrel, and the lines at the top.
+
+Rules changed in `check:surf`, with why beside each:
+
+- What the spots are like: Forte Grande's top speed was asked to be over 85 km/h and the bank's over 90, which were the
+  old speeds and faster than the figures quoted in the same comment. They are 70 to 85 and 74 to 90 now, with a most as
+  well as a least. Niho Nui's and Cannon Reef's went with the seas; Cannon Reef is asked to be the shortest of all.
+- The bots let go of the rope themselves in the size checks, and are asked for seven barrels of nine where it was three.
+- A tail slide is tried from the first time up the wave and not with the brake on down the drop.
+- The lesson is all the moves asked for on that wave; the ninth has its own check on the two waves it is taught on.
+- "A drop is worth more than 1.4" is measured before a spot's own panel, which at the tallest counts it for less.
+- The film was asked to be longer than the ride. It is asked to be shorter, to leave out only what is dull, never a
+  barrel, a jump or a fall, and to end on the best wave.
+- The one who looks pulls straight in where the barrel is there already.
+- New: Manual on keys by the day, seconds on the rope, one fall in six, getting out when told, 27 more blind clocks.
+
+Went wrong, and is worth knowing:
+
+- **Two holes only a search could see.** Letting go of every key for two seconds in three was worth 6.2 a wave in Manual
+  on the giants: the fins hold the line, and nobody was asked whose line it was. A run or a barrel stood in with no key
+  down past a second is paid little or nothing now. The first fix had been to turn the judges' panels up and down spot
+  by spot, which moved the hole and did not shut it.
+- **The panels hid the wrong foot.** Barrels on the biggest slabs were multiplied by up to 3.7 to make up for being paid
+  nothing for. They are 1 to 2.5 now.
+- My own test hands kept what they knew from one wave to the next, so waves two and three of every heat scored nothing
+  for half a day and I believed it.
+- Giving back the rail near the top (so a key does not throw them over it) also stopped anybody going over the back at
+  the end of a wave. It ends before the wave does now.
+- The bank is sixteen metres longer, because a point had become longer than it.
+
+Not right yet: Motu Mana, Cannon Reef and Banshee Head are hard on keys in Manual (about 2 to 5 of 10). The best
+blind clock is worth just under 5 at Ryujin Point on a clean day, in Manual, and the limit is 5: there is no room there. The quad's take off at Foghorn Ledge is over six hundred metres from
+the wave. Nobody has played it on a real graphics card or a real pad. No work was added to a frame that was not there;
+that was not timed.
+
+Files that are not surfing's own rules, touched: `takes.js` (the one who falls), `build.js` (one line, where the land
+stands), `surfer.js` and `surfers.js` (the arm), `gamesheet.js` and `index.html` (the set up page fits 360 by 640, and
+where the lines go).
+
+Checks, each alone on a quiet machine: `npm run check:surf` 114 passed. `node scripts/minigames-check.js
+--only=surf,surffilm,surfsave,surftouch,hands-surf` FAILED four the first time and passed whole the second. All four are
+one press of Start on a pad in the first third of a second of a game, which is sometimes not heard. Of eight walks of
+those pages here three lost it; of seven on the last commit, before this work, one lost one. So it is older than this,
+and may be commoner now: not settled. `npm run lint:i18n` ok, 6274 strings. `npm run check:rides` against the board all
+passed. The save check now skips what the film leaves out and compares 84 moments. Not run: `npm run verify`, which
+cannot see any of this.
+
 
 ## 2026-12-24: the bikes look and move like bikes (draft, not on main)
 

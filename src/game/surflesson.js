@@ -5,6 +5,10 @@
  * wave: the barrel is asked for when there is one coming, the jump when there
  * is a lip to go off. A move once made is never asked for again.
  *
+ * Manual has its own words for the moves the rail makes (`hand`): with nobody
+ * trimming the board, the key Assisted has held down is a tap there, and
+ * held it is a ride of three seconds.
+ *
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -24,24 +28,40 @@
 const clamp = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
 
 /* `key` is what does it: go, back, left, right or crouch, which the page
- * writes as the pilot's own keys, stick or buttons. `then` is a second one. */
+ * writes as the pilot's own keys, stick or buttons. `then` is a second one,
+ * and `hand` what is said of it in Manual. */
 export const MOVES = [
   { id: 'rope', key: 'go', says: 'Let go of the rope' },
-  { id: 'down', key: 'left', says: 'Drop down the face' },
-  { id: 'up', key: 'right', says: 'Turn hard, back up to the lip' },
-  { id: 'turn', key: 'left', says: 'Throw it round at the top' },
+  {
+    id: 'down', key: 'left', says: 'Drop down the face', hand: 'Tap it to drop down the face, then level out',
+  },
+  {
+    id: 'up', key: 'right', says: 'Turn hard, back up to the lip', hand: 'Hold it to turn up, and let go before the top',
+  },
+  {
+    id: 'turn', key: 'left', says: 'Throw it round at the top', hand: 'Throw it round at the top, then level out',
+  },
   { id: 'pump', key: 'crouch', says: 'Hold it down the face, let go at the bottom: a pump' },
-  { id: 'tube', key: 'back', says: 'Slow down, and let the barrel cover you' },
+  {
+    id: 'tube', key: 'back', says: 'Slow down, and let the barrel cover you', hand: 'Slow down, and let go once you are covered',
+  },
   { id: 'air', key: 'crouch', then: 'right', says: 'Hold it on the way up, let go at the lip' },
   /* Asked for on the water it is a jump that is wanted first: the key for the
    * flip alone, held down there, only slowed them until the lip shut. */
   {
     id: 'flip', key: 'back', says: 'In the air: lean back and flip it', first: { key: 'crouch', then: 'right', says: 'Jump off the lip again, then lean back in the air' },
   },
+  /* Only where the wave crumbles, and there it is what is scored: nobody finds
+   * out by themselves that being chased is what the marks are for. */
+  {
+    id: 'run', key: 'go', says: 'Now stay just ahead of it', runs: true, far: { key: 'back', says: 'Slow down, and let the white water chase you' },
+  },
 ];
 const FIRST = ['rope', 'down', 'up', 'turn'];
 /* How long a move stays up, ticked, before the next. */
 const SHOWN = 1.1;
+/* How long in front of the white water is having done it, s. */
+const RUN_S = 2;
 
 export class SurfLesson {
   constructor(done = []) {
@@ -49,10 +69,14 @@ export class SurfLesson {
     this.now = null;
     this.ring = 0;
     this.tick = 0;
+    /* whether these waves are ones to run ahead of, and whether the white water
+     * is still too far behind for that */
+    this.runs = false;
+    this.far = true;
   }
 
   get over() {
-    return this.done.size >= MOVES.length && this.tick <= 0;
+    return this.tick <= 0 && MOVES.every((m) => this.done.has(m.id) || (m.runs && !this.runs));
   }
 
   skip() {
@@ -75,6 +99,10 @@ export class SurfLesson {
     if (m.state !== 'ride') {
       return null;
     }
+    if (m.tube > 0 && FIRST.every((id) => !left(id))) {
+      /* in there is no place to be told about anything else */
+      return left('tube') ? 'tube' : null;
+    }
     const first = FIRST.find((id) => id !== 'rope' && left(id));
     if (first) {
       return first;
@@ -82,7 +110,14 @@ export class SurfLesson {
     if (left('tube') && (m.tube > 0 || (pit > 0.6 && m.ph > -3.5))) {
       return 'tube';
     }
-    return ['pump', 'air', 'flip', 'tube'].find((id) => left(id) && (id !== 'tube' || pit > 0.6)) || null;
+    if (this.runs && left('run') && !(pit > 0.6)) {
+      return 'run';
+    }
+    /* a jump is asked for where the lip throws anybody that far, and a flip
+     * where there is time for one: on a mountain neither, and somebody told to
+     * went over the back of it, wave after wave */
+    const lift = m.lift || 9;
+    return ['pump', 'air', 'flip', 'tube'].find((id) => left(id) && (id !== 'tube' || pit > 0.6) && (id !== 'air' || lift > 7) && (id !== 'flip' || lift >= 8)) || null;
   }
 
   /*
@@ -131,11 +166,16 @@ export class SurfLesson {
       r = m.tube > 0 ? 0.6 + 0.4 * clamp(m.tube) : 0.6 * clamp((m.ph + 3.2) / 3.6);
     } else if (id === 'air') {
       r = m.state === 'air' ? 0.8 : 0.7 * m.load;
+    } else if (id === 'run') {
+      /* let it come, and then go: told only to go they went, and for the whole
+       * of the wave there was nothing behind them */
+      this.far = this.far ? m.ph < 0.05 : m.ph < -0.6;
+      r = this.far ? 0.4 * clamp((m.ph + 3) / 3) : 0.4 + 0.6 * clamp(m.run / RUN_S);
     } else if (id === 'flip') {
       r = 0.9 * clamp(m.over / 6.28);
     }
     this.ring = r > this.ring ? r : this.ring + (r - this.ring) * Math.min(1, dt * 5);
-    if ((id === 'down' && m.high < 0.28) || (id === 'up' && m.high > 0.6) || (id === 'tube' && m.tube > 0.9)) {
+    if ((id === 'down' && m.high < 0.28) || (id === 'up' && m.high > 0.6) || (id === 'tube' && m.tube > 0.9) || (id === 'run' && m.run > RUN_S)) {
       this.done.add(id);
       this.tick = SHOWN;
       this.ring = 1;

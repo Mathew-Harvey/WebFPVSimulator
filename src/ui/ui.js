@@ -289,6 +289,7 @@ import { JOKE_MS, quotedJoke } from './loading.js';
 import { fillCredits } from './credits.js';
 import { driveOptions } from '../share/driveoptions.js';
 import { offerOpen } from '../share/steamlock.js';
+import { padArrows } from './padkeys.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
 import { mountPidsPanel } from './pidspanel.js';
@@ -15752,10 +15753,12 @@ export class Ui {
       if (this.onUiSound) {
         this.onUiSound('select');
       }
+      this.dialogSticks = true;
       to = await pages.askTrack(this, { letterHeading }, game, { at, rooms: Boolean(this.roomsOn && this.onFlyTogether) });
     } catch (e) {
       console.warn('mini games: the track page did not load', e);
     } finally {
+      this.dialogSticks = false;
       this.gameDooring = false;
     }
     if (!to || !this.onGate()) {
@@ -27428,6 +27431,13 @@ export class Ui {
       return;
     }
     if (this.nameDialog && !this.nameDialog.hidden) {
+      /* The track page is walked with either stick (src/ui/trackpage.js). */
+      if (this.quadDialog && this.dialogSticks) {
+        const both = padArrows(true);
+        for (const k of ['up', 'down', 'left', 'right']) {
+          now[k] = now[k] || both[k];
+        }
+      }
       /*
        * BACK CLOSES A DIALOG, once the sticks have been seen at rest since
        * it opened (MENUS-PLAN.md 2.9). A radio pilot could not answer the

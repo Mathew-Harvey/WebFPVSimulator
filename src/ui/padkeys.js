@@ -67,8 +67,10 @@ export function readPad(sticks = true) {
   const g = standardPad();
   if (g) {
     const on = (i) => Boolean(g.buttons[i] && g.buttons[i].pressed);
-    const x = sticks ? g.axes[0] || 0 : 0;
-    const y = sticks ? g.axes[1] || 0 : 0;
+    /* either stick: the one pushed further */
+    const far = (a, b) => (Math.abs(g.axes[a] || 0) >= Math.abs(g.axes[b] || 0) ? g.axes[a] : g.axes[b]) || 0;
+    const x = sticks ? far(0, 2) : 0;
+    const y = sticks ? far(1, 3) : 0;
     return {
       pad: g,
       a: on(STD.a),
@@ -88,6 +90,16 @@ export function readPad(sticks = true) {
   return {
     pad: null, a: n.select, b: n.back, x: false, y: false, up: n.up, down: n.down, left: n.left, right: n.right,
   };
+}
+
+/* The four arrows of a pad whose layout is known, and with `sticks` either of
+ * its sticks as well. For the shell's menus, which have the sticks their own
+ * way: a stick is only asked for on a page that wants both. */
+const NONE = Object.freeze({
+  up: false, down: false, left: false, right: false,
+});
+export function padArrows(sticks = false) {
+  return standardPad() ? readPad(sticks) : NONE;
 }
 
 const NAMES = ['a', 'b', 'x', 'y', 'up', 'down', 'left', 'right'];
@@ -179,19 +191,20 @@ export function closePadRow(panel) {
   }
 }
 
-/* A page over a page: the row under it is kept while `open` puts its own
+/* A page over a page, and one over that (the shop's over the track page over a
+ * garage): the row under it is kept while `open` puts its own
  * there, and holdPadRow(null) gives it back, reading from fresh so the press
  * that closed the one is not heard by the other. */
-let under = null;
+const under = [];
 export function holdPadRow(open) {
   if (open) {
-    under = row;
+    under.push(row);
     row = null;
     open();
     return;
   }
-  row = under && under.panel.isConnected ? under : null;
-  under = null;
+  const last = under.pop();
+  row = last && last.panel.isConnected ? last : null;
   if (row) {
     row.presses.was = null;
   }

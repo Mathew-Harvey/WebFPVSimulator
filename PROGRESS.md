@@ -79499,3 +79499,12 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 
 - No code changed, so nothing was pushed to main and the Steam game was not touched: no bug was reproduced here, so there is nothing to check there.
 - Run: the scratch copy of `input:selftest` above, 607 of 607. Not run: `npm run verify`, `node scripts/shots.js`, because nothing changed. Not flown by a person.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:15:51Z): 10 open, the 10 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id` with curl, status and resolution, 00:16:23Z to 00:16:29Z: 10 updates, 10 answered 200, all `wontfix`, because nothing was reproduced and nothing changed on main. bug-c545065a names Whole stick for the touchy throttle; bug-640497e9 says Weight 90 is lighter than real; bug-f79c04e2 says its long key to screen figure is menu clicks; bug-785b102e passes the obstacle note to the owner and asks for the object by name next time; bug-fab6ff06 names its hand set pitch P and 3D mode; the tunes say kept. Afterwards (00:16:32Z) the board lists 0 open and 0 in progress.
+
+### For the owner
+
+- Nothing to fix today and nothing waiting on main. One note for the contact model: bug-785b102e, a whoop pilot who feels the quad gets stuck on obstacles more than a real one, on the West Coast whoop track.
+- No verification scale was picked by the owner for this turn. Not flown by a person.

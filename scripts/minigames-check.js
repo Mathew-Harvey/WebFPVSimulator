@@ -4091,7 +4091,7 @@ async function sceneAnywhere() {
     await ev("window.__ui.act('ride-start'); return 1;");
     check('which is the set up page', await setUp(until));
     check('a car, its paint, how and where', /^Car: .+, Paint: .+, Mode: .+, Where: Round the map/.test(await rows(ev)), await rows(ev));
-    check('and both kinds of car, and the quad', await acts(ev) === 'Drive, Race cars, Fly the quad', await acts(ev));
+    check('and both kinds of car, and the quad', await acts(ev) === 'Drive, Race cars, Leaderboard, Fly the quad, Leave', await acts(ev));
 
     /* a judged run, by the game's own driver */
     await ev(`${R} r.begin('run'); return 1;`);
@@ -4117,7 +4117,7 @@ async function sceneAnywhere() {
     /* what the pause says in the car */
     await ev(`${R} r.act('pause'); return 1;`);
     const inside = await labels(ev);
-    check('its pause is the car\'s, with the quad and the title to go to', /Start again, Set up, Camera, .*Fly the quad.*Quit to title$/.test(inside) && !/Mini games|Film from/.test(inside), inside);
+    check('its pause is the car\'s, with the quad and the title to go to', /Start again, Set up, Leave, .*Camera, .*Fly the quad/.test(inside) && !/Mini games|Film from/.test(inside), inside);
     await page.tap('Escape');
     await until("return window.__ui.screen === 'flight'", 5000);
 

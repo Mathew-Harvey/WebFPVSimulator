@@ -3689,6 +3689,14 @@ function el(tag, cls, text) {
   }
   return n;
 }
+/* A pilot's name, kept from the translator (src/i18n/i18n.js): "Will Rush" on
+ * a list is not a sentence. */
+function asName(node, name) {
+  if (name) {
+    node.dataset.i18n = 'off';
+  }
+  return node;
+}
 
 function btn(cls, text) {
   const n = el('button', cls, text);
@@ -16545,7 +16553,7 @@ export class Ui {
       }
       line.append(
         el('span', 'sheet-podium-rank', String(i + 1)),
-        el('span', 'sheet-podium-name', row.name || 'Unnamed pilot'),
+        asName(el('span', 'sheet-podium-name', row.name || 'Unnamed pilot'), row.name),
         el('span', 'sheet-podium-time', formatTime(row.ms)),
       );
       box.append(line);
@@ -18547,7 +18555,8 @@ export class Ui {
         line.classList.add('is-record');
       }
       line.append(el('span', 'standings-rank', String(i + 1)));
-      const who = el('span', 'standings-pilot', row.name || 'Unnamed pilot');
+      const who = el('span', 'standings-pilot');
+      who.append(asName(el('span', '', row.name || 'Unnamed pilot'), row.name));
       /* A time flown off 100 says so, as the board's own table does. The
        * board ranks every weight on the clock, so the label is the only
        * thing that tells two rows apart. */

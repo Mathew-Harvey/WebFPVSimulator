@@ -316,7 +316,8 @@ const CSS = `
 .ride-b-foot { min-height: 38px; align-items: center; } .ride-b-foot p.is-line { flex: 1 1 0; }
 .ride-b-foot .ride-b-flag { flex: 0 1 auto; max-width: 42%; background: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ride-b-foot button.is-plain { background: #fff; }
-@media (max-height: 480px) { .ride-b-stage > .ride-b-rows { min-height: 0; } .ride-b-foot { min-height: 34px; } }
+@media (max-height: 660px) { .ride-b-stage > .ride-b-rows { min-height: 80px; font-size: 12px; line-height: 16px; } .ride-b-foot { min-height: 34px; } }
+@media (max-height: 480px) { .ride-b-stage > .ride-b-rows { min-height: 0; } }
 `;
 function css() {
   if (!document.getElementById('ride-b-css')) {

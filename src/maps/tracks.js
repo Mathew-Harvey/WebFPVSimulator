@@ -82,7 +82,7 @@ export const TRACKS = Object.freeze({
       id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',
     },
     {
-      id: 'drfuta', map: 'drfuta', name: 'Futamine Circuit', level: 'Hard', facts: ['2.1 km', '7 corners'], line: 'Fast in, sideways through two bends and round the hairpin by the moat. Then a last right that never seems to end.',
+      id: 'drfuta', map: 'drfuta', name: 'Futamine Circuit', level: 'Hard', facts: ['2.1 km', '7 corners'], line: 'Fast in, sideways round the hairpin by the moat, then a last right that never seems to end.',
     },
     {
       id: 'drmomi', map: 'drmomi', name: 'Momijisawa Circuit', level: 'Medium', facts: ['1.8 km', '13 corners'], line: 'Half a kilometre flat out, a flick left, then hold it right round the hairpin and on into the maples.',

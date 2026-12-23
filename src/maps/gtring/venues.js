@@ -142,4 +142,42 @@ export const VENUES = {
     slide: { pairs: 3, from: 30 },
     lens: { eye: [-34, 34, 74], at: [58, 2, -52] },
   },
+  /* A circuit on the plain in the week the rice is ripe: level ground, a wide
+   * sky washed clear, the sun behind whoever drives at the mountain. */
+  drfuta: {
+    id: 'drfuta',
+    name: 'Futamine Circuit',
+    venue: true,
+    sky: {
+      sun: { color: 0xffe0a6, intensity: 3.5, at: [-54, 44, 34], soft: 1 },
+      fill: { color: 0x9fb8f0, intensity: 0.95, at: [48, 34, -34] },
+      bounce: { color: 0xecc48c, intensity: 0.36, at: [-8, -18, 30] },
+      hemi: { sky: 0xc8daf8, ground: 0xc8b48c, intensity: 1.6 },
+      fog: { color: 0xb8d2ee, near: 1, far: 2.4 },
+      sky: {
+        top: 0x1f6cc8, mid: 0x72b8ee, haze: 0xf6ecd2, bands: 26,
+        cloud: 0xffffff, cloudOpacity: 0.92, cloudShade: 0xa8c0e4, cloudShadeOpacity: 0.55,
+      },
+      hills: { far: 0xa8c4e6, near: 0x86a6d2 },
+      grade: { shadowTint: 0xc0c8e6, lightTint: 0xfff8e4, saturation: 1.18, lift: 0.006, vignette: 0.15, warmth: 0.03 },
+      air: 0xffe0a8,
+    },
+    real: surveyed(() => import('./real/drfuta.js'), () => import('./venues/drfuta.js')),
+    room: 0.9,
+    yard: [-60, -40],
+    laps: 3,
+    pads: [],
+    woods: { tall: [9, 14], apart: 7, kinds: [['round', 0.72], ['sugi', 1]], reach: { high: { close: 6, near: 110 }, medium: { close: 4, near: 80 }, low: { near: 60 } } },
+    tones: {
+      grass: [0x7f9a4e, 0x9caa5c], dry: [0xe2b849, 0xd0a038], bare: 0xb59a6e, dust: 0xc9b48a,
+    },
+    words: {
+      ring: 'FUTAMINE CIRCUIT', short: 'FUTAMINE', straight: 'FUTAMINE', one: 'FUTAMINE', two: 'FUTAMINE CIRCUIT',
+    },
+    names: [
+      [282, 'First Right'], [520, 'The Snake'], [690, 'Moat Hairpin'], [866, 'Bridge Bend'], [1016, 'The Sweeper'], [1312, 'Far Hairpin'], [1930, 'The Long Last'],
+    ],
+    slide: { pairs: 3, from: 60 },
+    lens: { eye: [-74, 26, -36], at: [10, 4, -76] },
+  },
 };

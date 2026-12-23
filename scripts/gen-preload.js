@@ -126,6 +126,7 @@ const MAP_ROOTS = {
   drkiri: 'src/maps/gtring/drkiri.js',
   drtoge: 'src/maps/gtring/drtoge.js',
   drbowl: 'src/maps/gtring/drbowl.js',
+  drfuta: 'src/maps/gtring/drfuta.js',
   dunes: 'src/maps/dunes/index.js',
   alps: 'src/maps/alps/index.js',
   towers: 'src/maps/towers/index.js',

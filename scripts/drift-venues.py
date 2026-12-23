@@ -110,6 +110,8 @@ bends of such a place, whose heights no survey there is fine enough for: the
 wall round it, how wide the lane under it is and how steep its thirds are, the
 low one first; the ground between them is level, at the middle of what the
 survey has there. `photo` is the zoom of the photograph.
+`sunk` is how far the ground under water is laid below what the survey has
+there, m, for water to lie in it: `a` pieces of `cover` are water then too.
 `cover` are pieces of ground named by hand, drawn over what the photograph
 was taken for: [what, x, z, x, z, ...].
 """
@@ -147,7 +149,7 @@ SITES = {
         ways=[1577050071, 1577050075, 1577050074, 1577050082, 1577050081, (110390474, 1, 12), (110390472, 1, 8), (110390474, 30, 42), 1577050073, 1577050072, 1577050076], start=(-172, -40), lead=44, half=(3.8, 9.5), verge=6.5, lam=2.0,
         # the wood hides the left edge down the back straight
         hands=[(-1, 40, 57.5), (-1, 31, 70), (-1, 20.5, 82.5), (-1, 12, 96.5), (-1, 5, 105), (-1, -2, 115), (-1, -9, 124.5), (-1, -20, 140), (-1, -29, 151)],
-        margin=170, beyond=2600,
+        margin=170, beyond=2600, sunk=1.4,
         # the plain round it, in the week the rice is ripe: which field is
         # which is the photograph's, what grows in them is ours
         cover=[
@@ -773,6 +775,11 @@ def survey(sources, name, o, look):
     if np.isnan(land).any():
         land = np.where(np.isnan(land), np.nanmedian(land), land)
     cover = covered(place, o, x0, z0, (nx - 1) * 2 + 1, (nz - 1) * 2 + 1, apart / 2)
+    # a laser gives water the height of its banks, or none: where the site says
+    # `sunk` the ground under water is laid that much lower, for it to lie in
+    dug = o.get('sunk', 0)
+    if dug:
+        land = np.where(cover[::2, ::2] == 'a', land - dug, land)
     # and the hills beyond, as far as there is anything to see of them
     out, wide = o.get('beyond', 1400), 50
     fx = round((x0 + nx * apart / 2 - out) / wide) * wide
@@ -793,9 +800,14 @@ def survey(sources, name, o, look):
             houses.append((wid, kind, tall, thin(pts, 0.35)))
         elif tags.get('natural') == 'water':
             h = float(np.nanmin(place.high(pts[:, 0], pts[:, 1])))
-            water.append((h - base, thin(pts, 0.8)))
+            water.append((h - base - dug / 3, thin(pts, 0.8)))
         elif tags.get('highway') and tags['highway'] != 'raceway' and tags.get('tunnel') != 'yes':
             roads.append((tags['highway'], float(tags.get('width', '0').split()[0]), thin(pts, 0.4) if len(pts) > 5 else [tuple(q) for q in pts]))
+    for row in o.get('cover', []) if dug else []:
+        if row[0] == 'a':
+            pts = np.array(row[1:], float).reshape(-1, 2)
+            h = float(np.percentile(place.high(pts[:, 0], pts[:, 1]), 25))
+            water.append((h - base - dug / 3, thin(pts, 0.8)))
     flat = lambda pts: ', '.join(f'{a:.1f}, {b:.1f}' for a, b in pts)
     flat2 = lambda rows: ', '.join('[' + ', '.join(f'{v:g}' for v in r) + ']' for r in rows)
     low = min(np.nanmin(land), y.min()) - base

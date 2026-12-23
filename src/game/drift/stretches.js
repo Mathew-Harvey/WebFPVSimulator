@@ -38,6 +38,7 @@ export const STRETCHES = {
   drhoshi: [['The Wall and the Bowl', 48, 330], ['Hilltop to the Drop', 376, 600], ['The Wall to the Climb', 40, 420]],
   drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],
   drtoge: [['The Five Hairpins', 2620, 3440], ['The Long Hairpin', 1840, 2360], ['The Top Hairpin', 1000, 1236]],
+  drfuta: [['The Judged Run', 110, 760], ['The Bridge', 760, 1110], ['The Far Hairpin', 1150, 1450], ['The Long Last', 1700, 2110]],
   drbowl: [['The Full Run', 0, 650], ['The Small Bank', 296, 592], ['The Island', 480, 720]],
 };
 const LAP = 'The whole lap';

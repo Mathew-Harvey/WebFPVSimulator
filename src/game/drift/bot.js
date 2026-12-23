@@ -349,7 +349,7 @@ export function planOf(C, skill) {
     tight[i] = k;
     const bank = C.lean ? G * C.lean[i] * Math.sign(C.k[i]) * H.bank : 0;
     banked[i] = bank;
-    speed[i] = Math.min(S.top, Math.sqrt(Math.max(3, lat + bank) / Math.max(k, 0.001)));
+    speed[i] = Math.min(S.top + Math.max(0, bank) * 1.5, Math.sqrt(Math.max(3, lat + bank) / Math.max(k, 0.001)));
   }
   for (let pass = 0; pass < (C.closed ? 2 : 1); pass += 1) {
     for (let i = n - 1; i >= 0; i -= 1) {

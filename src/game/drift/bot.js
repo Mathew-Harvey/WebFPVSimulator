@@ -116,37 +116,111 @@ export function levelOf(C, skill) {
 export const chaseOf = (C, skill) => planOf(C, SKILLS[skill]);
 
 /*
- * What a road with hills in it takes from that, and only such a road: the maps
- * whose roads are flat are driven by the numbers those were tuned on. DOWN is
- * how much of a bend's grip a hill going down takes, a share a rise of 1. CARE
- * is what is kept back everywhere, and KINK in a bend too gentle to slide in,
- * where a drift car's tail is only waiting to be asked. EASE is how much of
- * the gas is left alone while the tyres are already busy sideways.
+ * WHAT THE CAR GIVES, SIDEWAYS. Measured (a car held at an angle on a flat
+ * field with the pedals still, for all three cars, which are within a few
+ * hundredths of each other): what turns it is about ten m/s2 with the gas half
+ * in or less, and falls to eight at thirty degrees and to five at none as the
+ * gas goes flat; and what the gas does to its speed depends on how far round
+ * it hangs, because a car hung out is its own brake. SHUT, HALF and FLAT are
+ * m/s2 with the pedal there, at no angle and what each radian of it takes off.
+ * So a bend has ONE speed it is slid at, near the root of nine times its
+ * radius, and a car that comes to it faster has to be slowed before it, which
+ * is what the plan below is for and what the pedals hold it to.
  */
-const DOWN = 2.2;
-const CARE = 0.94;
-const KINK = 0.8;
-const EASE = 0.8;
-/* A mountain road is narrower than any track, and a car hung across one has a
- * rail a metre from either end of it: from ROOMY down to a metre less, half
- * the road in metres, all of this comes in. It is driven at less angle and
- * less speed, with the brake sooner and the eye nearer, and it is slid in a
- * bend up to HAIRPIN round and no wider one, which leaves no room for it. The
- * numbers are the ones a search over the pass's three stretches came to, with
- * nobody put back on the road at any skill as the first thing asked of them. */
-const ROOMY = 3.8;
-const HAIRPIN = 45;
-export const NARROW = {
-  angle: 0.38, pace: 0.33, pin: 0.56, stop: 0.23, gas: 0.25, late: 0.8, look: 0.35, out: -0.28,
-};
+const SHUT = [-2.9, 2.9];
+const HALF = [2.5, 4.9];
+const FLAT = [5.4, 6.8];
+/* and what the foot brake does beside, m/s2 for all of it */
+const STOP = 12;
 
 /*
- * How the line that is DRIVEN bends, a metre at a time: out, in and out again
- * is a wider bend than the road's own, and a middle that weaves in a wide road
- * is not driven at all. Over a car's length each way, as C.k is.
+ * THE LINE, across the road, a metre at a time: the smoothest there is that
+ * goes by what is asked for. How it bends is the road's own bend and how the
+ * place across it changes on top, and the sum of the squares of that is made
+ * least, with a pull to each of `pulls` ([metre, place, how hard]) and none of
+ * it past `lo` and `hi`. That is out, in and out again by itself, as wide as
+ * the room there is, and never a step across that no car could make. One pass
+ * down five diagonals and one back, a few times over for the edges.
  */
-function bends(C, place, out) {
+function lineOf(C, pulls, lo, hi, rest) {
+  const { n, ds, wrap, closed } = C;
+  /* a lap has no ends: it is worked out with some of itself before and after */
+  const pad = closed ? Math.min(n, Math.round(140 / ds)) : 0;
+  const N = n + 2 * pad;
+  const w = new Float64Array(N).fill(rest);
+  const t = new Float64Array(N);
+  const d = new Float64Array(N);
+  const a = new Float64Array(N);
+  const b = new Float64Array(N);
+  const c = new Float64Array(N);
+  const h2 = 1 / (ds * ds);
+  for (const [s, to, hard] of pulls) {
+    const m = Math.round(s / ds);
+    for (let lap = -1; lap <= 1; lap += 1) {
+      for (let q = -3; q <= 3; q += 1) {
+        const i = m + q + pad + (closed ? lap * n : 0);
+        if (i >= 0 && i < N && (closed || lap === 0)) {
+          t[i] = (t[i] * w[i] + to * hard) / (w[i] + hard);
+          w[i] += hard;
+        }
+      }
+    }
+  }
+  const k = (i) => C.k[wrap(i - pad)];
+  for (let pass = 0; pass < 7; pass += 1) {
+    /* the sum's own slope is nought: five numbers a row, the same both ways */
+    for (let i = 0; i < N; i += 1) {
+      const A = i > 1 ? 1 : 0;
+      const B = i > 0 && i < N - 1 ? 1 : 0;
+      const D = i < N - 2 ? 1 : 0;
+      a[i] = (A + 4 * B + D) * h2 * h2 + w[i];
+      b[i] = (i < N - 1 ? (-2 * (B + (i < N - 2 ? 1 : 0))) : 0) * h2 * h2;
+      c[i] = (D ? 1 : 0) * h2 * h2;
+      d[i] = w[i] * t[i] - (A * k(i - 1) - 2 * B * k(i) + D * k(i + 1)) * h2;
+    }
+    for (let i = 0; i < N; i += 1) {
+      if (i + 1 < N) {
+        const f = b[i] / a[i];
+        a[i + 1] -= f * b[i];
+        if (i + 2 < N) {
+          b[i + 1] -= f * c[i];
+        }
+        d[i + 1] -= f * d[i];
+      }
+      if (i + 2 < N) {
+        const f = c[i] / a[i];
+        a[i + 2] -= f * c[i];
+        d[i + 2] -= f * d[i];
+      }
+    }
+    let over = 0;
+    for (let i = N - 1; i >= 0; i -= 1) {
+      d[i] = (d[i] - (i + 1 < N ? b[i] * d[i + 1] : 0) - (i + 2 < N ? c[i] * d[i + 2] : 0)) / a[i];
+    }
+    for (let i = 0; i < N; i += 1) {
+      const e = clamp(d[i], lo[wrap(i - pad)], hi[wrap(i - pad)]);
+      if (Math.abs(e - d[i]) > 0.05) {
+        over += 1;
+        t[i] = e;
+        w[i] = 0.02;
+      }
+    }
+    if (!over) {
+      break;
+    }
+  }
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i += 1) {
+    out[i] = clamp(d[i + pad], lo[i], hi[i]);
+  }
+  return out;
+}
+
+/* How the line that is DRIVEN bends, a metre at a time, over a car's length
+ * each way, as C.k is. */
+function bends(C, place) {
   const { n, ds, wrap } = C;
+  const out = new Float32Array(n);
   const w = Math.max(2, Math.round(4 / ds));
   const px = (i) => C.x[i] - C.tz[i] * place[i];
   const pz = (i) => C.z[i] + C.tx[i] * place[i];
@@ -160,153 +234,134 @@ function bends(C, place, out) {
     const span = (Math.sqrt(ax * ax + az * az) + Math.sqrt(bx * bx + bz * bz)) / 2;
     out[i] = Math.atan2(ax * bz - az * bx, ax * bx + az * bz) / Math.max(1, span);
   }
+  return out;
 }
 
 /*
  * What a course asks for at each metre: the angle, right turning positive,
- * the place across the road and the speed. Worked out once a course and a
- * skill, and shared by every bot on it.
+ * the place across the road, how the line there bends, the speed, and how fast
+ * that is changing. Worked out once a course and a skill, and shared by every
+ * bot on it.
  */
 export function planOf(C, skill) {
   const S = typeof skill === 'number' ? levelOf(C, skill) : skill;
   const { n, ds, wrap } = C;
+  const H = HANDS;
   const want = new Float32Array(n);
-  const place = new Float32Array(n);
   const speed = new Float32Array(n);
-  const bent = new Float32Array(n);
-  /* from one side of a lane as wide as an oval's to the other and back is more
-   * than there is time for between two bends, so there is a most to it */
-  const inside = Math.max(0.8, Math.min(C.roam || 99, C.half - 2.1)) * (S.line === undefined ? 1 : S.line);
-  const narrow = C.rise ? clamp(ROOMY - C.half, 0, 1) : 0;
-  const angle = S.angle * (1 - NARROW.angle * narrow);
-  const put = (A, s, v, how) => {
-    const i = wrap(Math.round(s / ds));
-    if (how === 'max' ? Math.abs(v) > Math.abs(A[i]) : true) {
-      A[i] = v;
-    }
-  };
-  /* knots for the place across the road, then straight between them */
-  const knots = [];
-  const N = C.corners.length;
-  /* the straight between two bends that go opposite ways, from the one's end to
-   * the other's start: 99 where they do not, or where there is no other */
-  const swap = (a, b) => (a && b && a !== b && a.dir !== b.dir ? (C.closed ? wrapS(C, b.s0 - a.s1) : b.s0 - a.s1) : 99);
-  for (let q0 = 0; q0 < N; q0 += 1) {
-    const c = C.corners[q0];
-    const size = clamp(c.turn / 1.3, 0.7, 1);
-    /* thrown in this far ahead of its bend, and not before the one before it,
-     * which goes the other way, is done with: that was a car let go straight on
-     * out of a hairpin with a third of it still to turn */
-    const lead = clamp(swap(C.corners[(q0 + N - 1) % N], c) * HANDS.over, 1, 9);
-    /* and there a bend that is not a hairpin is driven, not slid */
-    for (let s = narrow > 0.1 && c.radius > HAIRPIN ? 1e9 : -lead; s <= c.length + 3; s += ds) {
-      const ease = clamp((s + lead) / lead, 0, 1) * clamp((c.length + 3 - s) / 7, 0, 1);
-      put(want, wrapS(C, c.s0 + s), c.dir * angle * size * ease, 'max');
-    }
+  const gain = new Float32Array(n);
+  /* the room there is: to the edge of the road, and less where something
+   * stands nearer than the tail of a car hung across it needs */
+  const lo = new Float32Array(n);
+  const hi = new Float32Array(n);
+  const edge = Math.max(0.6, C.half - H.edge);
+  for (let i = 0; i < n; i += 1) {
+    hi[i] = C.roomR ? clamp(C.roomR[i] - H.wall, 0.2, edge) : edge;
+    lo[i] = C.roomL ? -clamp(C.roomL[i] - H.wall, 0.2, edge) : -edge;
+  }
+  const inside = Math.max(0.8, Math.min(C.roam || 99, edge)) * (S.line === undefined ? 1 : S.line);
+  const pulls = [];
+  for (const c of C.corners) {
     const big = clamp(c.turn / 1.5, 0.3, 1);
-    knots.push({ s: fromStart(C, wrapS(C, c.s0 - 6)), d: -c.dir * inside * 0.75 * big });
-    knots.push({ s: fromStart(C, c.apex), d: c.dir * inside * 0.95 * Math.max(big, 0.8) });
-    knots.push({ s: fromStart(C, wrapS(C, c.s1 + 5)), d: -c.dir * inside * (0.75 - NARROW.out * narrow) * big });
+    pulls.push([wrapS(C, c.s0 - 6), -c.dir * inside * 0.75 * big, H.wide]);
+    pulls.push([c.apex, c.dir * inside * Math.max(big, 0.8), H.clip]);
+    pulls.push([wrapS(C, c.s1 + 5), -c.dir * inside * 0.75 * big, H.wide]);
+  }
+  if (!C.closed) {
+    pulls.push([0, 0, H.clip], [C.length, 0, H.wide]);
+  }
+  const place = lineOf(C, pulls, lo, hi, H.rest0);
+  const line = bends(C, place);
+
+  /* where it is to be sideways, and how far round */
+  for (const c of C.corners) {
+    const size = clamp(c.turn / 1.3, 0.7, 1);
+    for (let s = -H.lead; s <= c.length + 3; s += ds) {
+      const ease = clamp((s + H.lead) / H.lead, 0, 1) * clamp((c.length + 3 - s) / 7, 0, 1);
+      const i = wrap(Math.round(wrapS(C, c.s0 + s) / ds));
+      const v = c.dir * S.angle * size * ease;
+      if (Math.abs(v) > Math.abs(want[i])) {
+        want[i] = v;
+      }
+    }
   }
   /* two bends the same way with a short straight between are one slide, held
    * shallower across the gap */
+  const N = C.corners.length;
   for (let q = 0; q < N; q += 1) {
     const a = C.corners[q];
     const b = C.corners[(q + 1) % N];
     const gap = C.closed ? wrapS(C, b.s0 - a.s1) : b.s0 - a.s1;
-    if (narrow < 0.1 && a !== b && a.dir === b.dir && gap > 0 && gap < 16) {
+    if (a !== b && a.dir === b.dir && gap > 0 && gap < 16) {
       for (let s = 0; s <= gap; s += ds) {
-        put(want, wrapS(C, a.s1 + s), a.dir * angle * 0.55, 'max');
+        const i = wrap(Math.round(wrapS(C, a.s1 + s) / ds));
+        if (Math.abs(want[i]) < S.angle * 0.55) {
+          want[i] = a.dir * S.angle * 0.55;
+        }
       }
     }
   }
-  knots.sort((a, b) => a.s - b.s);
-  /* two knots that ask for opposite things within a few metres meet midway */
-  for (let q = 0; q + 1 < knots.length; q += 1) {
-    if (knots[q + 1].s - knots[q].s < 9) {
-      const s = (knots[q].s + knots[q + 1].s) / 2;
-      const d = (knots[q].d + knots[q + 1].d) / 2;
-      knots.splice(q, 2, { s, d });
-      q -= 1;
-    }
-  }
-  if (knots.length) {
-    const L = C.length;
-    const K = C.closed
-      ? [{ s: knots[knots.length - 1].s - L, d: knots[knots.length - 1].d }, ...knots, { s: knots[0].s + L, d: knots[0].d }]
-      : [{ s: -1, d: 0 }, ...knots, { s: L + 1, d: 0 }];
-    let q = 0;
-    for (let f = 0; f < L; f += ds) {
-      while (q < K.length - 2 && K[q + 1].s < f) {
-        q += 1;
-      }
-      const u = clamp((f - K[q].s) / Math.max(0.1, K[q + 1].s - K[q].s), 0, 1);
-      const e = u * u * (3 - 2 * u);
-      place[wrap(Math.round(wrapS(C, C.startS + f) / ds))] = K[q].d + (K[q + 1].d - K[q].d) * e;
-    }
-  }
-  bends(C, place, bent);
-  const line = bent.slice();
-  /* what each bend is taken at, then what braking for the next one leaves */
-  const lat = HANDS.lat * S.pace;
-  const at1 = (i, q) => Math.abs(C.k[wrap(i + q)]) * (1 - HANDS.line) + Math.abs(bent[wrap(i + q)]) * HANDS.line;
+
+  /* what each bend is taken at, a bank giving to it, then what braking for the
+   * next one leaves: less of it where the car is already going round, less
+   * again where it is sideways, and a hill going down takes its share */
+  const lat = H.lat * S.pace;
+  const tight = new Float32Array(n);
   for (let i = 0; i < n; i += 1) {
     let k = 0;
     for (let q = -3; q <= 3; q += 1) {
-      k = Math.max(k, at1(i, q));
+      k = Math.max(k, Math.abs(line[wrap(i + q)]));
     }
-    let hold = lat;
-    if (C.rise) {
-      /* a bank gives, a hill going down takes */
-      hold *= CARE * (1 - (k > 1 / 17 ? NARROW.pin : NARROW.pace) * narrow) * (want[i] ? 1 : KINK) * (1 + clamp(C.rise[i], -0.2, 0.05) * DOWN);
-      hold += G * C.lean[i] * Math.sign(C.k[i]) * 0.7;
-    }
-    bent[i] = k;
-    speed[i] = Math.min(S.top, Math.sqrt(Math.max(2, hold) / Math.max(k, 0.001)));
+    tight[i] = k;
+    const bank = C.lean ? G * C.lean[i] * Math.sign(C.k[i]) * 0.7 : 0;
+    speed[i] = Math.min(S.top, Math.sqrt(Math.max(3, lat + bank) / Math.max(k, 0.001)));
   }
   for (let pass = 0; pass < (C.closed ? 2 : 1); pass += 1) {
     for (let i = n - 1; i >= 0; i -= 1) {
       const j = wrap(i + 1);
       if (j !== i) {
-        /* what the bend is already asking of the tyres is not there to stop
-         * with, and a hill going down takes its share as well */
-        const busy = speed[j] * speed[j] * bent[i];
-        const all = Math.sqrt(Math.max(HANDS.least * HANDS.least, HANDS.brake * HANDS.brake - HANDS.busy * busy * busy));
-        const slow = Math.max(1.5, (all + (C.rise ? G * Math.min(0.02, C.rise[i]) : 0)) * (1 - NARROW.stop * narrow));
+        const busy = (speed[j] * speed[j] * tight[i]) / 11;
+        const all = want[i] ? H.scrub : H.brake * Math.sqrt(Math.max(0.15, 1 - busy * busy));
+        const slow = Math.max(1.5, all + (C.rise ? G * C.rise[i] : 0));
         speed[i] = Math.min(speed[i], Math.sqrt(speed[j] * speed[j] + 2 * slow * ds));
       }
     }
   }
   /*
-   * AND WHERE IT CAN BE SLID AT ALL. A car hung out sideways goes round
-   * something: with the gas in it turns in as hard as five or six m/s2 and out
-   * of it as ten, and never as hard as nothing. So the opening of a bend that
-   * tightens, which is where the speed is lost for the tight of it, is driven
-   * and braked for like any other car, and the slide begins where there is
-   * enough of a bend at that speed to hang on.
+   * AND WHERE IT CAN BE SLID AT ALL. A car hung out goes round something: with
+   * the gas flat it still turns in at five to eight m/s2, more the further
+   * round it is. So the opening of a bend that tightens, where the speed is
+   * lost for the tight of it, is slid no further round than the bend at that
+   * speed will hold it, or it is over the inside before the bend has come.
    */
   for (let i = 0; i < n; i += 1) {
+    const j = wrap(i + 1);
+    gain[i] = clamp((speed[j] * speed[j] - speed[i] * speed[i]) / (2 * ds), -8, 3);
     if (want[i] !== 0) {
-      let k = 0;
-      for (let q = -3; q <= 3; q += 1) {
-        k += Math.max(0, Math.sign(want[i]) * C.k[wrap(i + q + 2)]) / 7;
+      let need = 0;
+      for (let q = -4; q <= 4; q += 1) {
+        const m = wrap(i + q + 3);
+        need += (Math.sign(want[i]) * line[m] * speed[m] * speed[m]) / 9;
       }
-      want[i] *= clamp((speed[i] * speed[i] * k / lat - HANDS.from) / Math.max(0.02, HANDS.full - HANDS.from), HANDS.floor, 1);
+      want[i] *= clamp((need - H.from) / (H.full - H.from), H.floor, 1);
     }
   }
   return {
-    want, place, speed, line, skill: S, narrow,
+    want, place, speed, line, gain, skill: S,
   };
 }
 
 /*
- * The hands, found by driving: some thousands of laps of five maps at small
- * changes to these, keeping what stayed on the line, at the angle, quickest.
+ * The hands. `hold`, `come`, `turn` and `near` keep the angle, `quick` and
+ * `damp` the line, `keep` the speed, and `lift` is what the line has of the
+ * gas. The rest is in the plan: how near the edge and a wall the middle of the
+ * car goes, how hard the marks pull, what a bend is taken at and braked for.
  */
 export const HANDS = {
-  see: 5.038, seeV: 0.149, look: 1.104, early: 0.053, pace: 0.929, angle: 1.224, come: 2.448, hold: 0.002, turn: 0.855, near: 0.451, catch: 0.3,
-  mix: 0.082, again: 0.29, rest: 0.067, gas: 1.156, feed: 0.323, slow: 0.116, lift: 1.362, late: 6.028, throw: 0.176, fast: 8.77, stop: 0.186, run: 0.955,
-  lat: 8.6, brake: 5.5, busy: 0, least: 3, line: 0, over: 0.5, swing: 0.15, from: -2, full: -1, floor: 0, track: 0, quick: 1.2, damp: 0.9, tau: 0.25,
+  see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 0.9, angle: 1.2, most: 0.14, more: 0.15, least: 0.05, come: 2.6, hold: 0.1, turn: 0.9, near: 0.5,
+  mix: 0.12, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.18, swing: 0.15, hot: 5, run: 0.6, keep: 1.6, lift: 0.12,
+  edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.003, rest0: 0.000002, lead: 8,
+  lat: 9.2, brake: 6.5, scrub: 4.2, from: 3.5, full: 7.5, floor: 0.25,
 };
 
 /* how much of its pace one that waits gives up (waitFor) */
@@ -381,22 +436,23 @@ export class DriftBot {
     this.t += dt;
     find(C, car.x, car.z, on);
     const v = car.speed;
+    const o = at(C, on.s, 0, this.p);
+    /* how fast it is getting along the road, and across it to the right */
+    const along = Math.max(0.5, car.vx * o.hx + car.vz * o.hz);
+    const across = -car.vx * o.hz + car.vz * o.hx;
     const i0 = C.wrap(Math.round(on.s / C.ds));
     const iA = C.wrap(i0 + Math.round((H.see + v * H.seeV) / C.ds));
-    let want = this.grip ? 0 : plan.want[iA];
-    const calm = Math.abs(want) < 0.05;
-    const iL = Math.round((3.2 + v * (calm ? 0.75 : H.look) * (1 - NARROW.look * plan.narrow)) / C.ds);
-    const ahead = on.s + iL * C.ds;
-    let d = plan.place[C.wrap(i0 + iL)] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander;
-    const d0 = plan.place[i0] + d - plan.place[C.wrap(i0 + iL)];
-    let pace = plan.speed[C.wrap(i0 + Math.round(v * H.early))] * H.pace;
+    const iT = C.wrap(i0 + Math.round((along * H.tau) / C.ds));
+    const want = this.grip ? 0 : plan.want[iA];
+    let pace = plan.speed[iT];
+    let gain = plan.gain[iT];
     /* a heavier car is asked for less by those who ask for the most */
     if (car.spec.poise) {
       pace *= 1 - (1 - car.spec.poise) * (S.pace > 0.9 ? 1 : (S.pace > 0.85 ? 0.5 : 0));
     }
     pace *= 1 - WAIT * this.wait;
+    let d = plan.place[i0] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander;
     /* how far too near the car ahead it is about to be, 0 to 1 */
-    let close = 0;
     if (lead) {
       /* the chase: the lead's own line a little inside it, its angle, and
        * its speed with what is left of the gap closed */
@@ -406,78 +462,71 @@ export class DriftBot {
       }
       const near = clamp((26 - gap) / 18, 0, 1);
       const turn = Math.sign(want);
-      d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * (C.rise ? 0.2 : 0.4);
+      d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * 0.3;
       const room = gap - car.spec.length - S.gap;
       const lv = Math.sqrt(lead.vx * lead.vx + lead.vz * lead.vz);
       /* what it is gaining eats the gap before the gas can answer, so the
        * room is what will be left of it, not what there is */
-      const gain = v - lv;
-      const left = room - Math.max(0, gain) * CH.see;
-      const follow = lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9);
-      pace = Math.min(pace * (1.02 + (C.rise ? 0.05 : 0.1) * clamp((gap - 9) / 12, 0, 1)), Math.max(4, follow));
+      const left = room - Math.max(0, v - lv) * CH.see;
+      const follow = Math.max(4, lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9));
+      pace *= 1.02 + 0.06 * clamp((gap - 9) / 12, 0, 1);
+      if (follow < pace) {
+        pace = follow;
+        gain = Math.min(gain, 0);
+      }
       this.chase = gap;
-      close = clamp(-left / 3, 0, 1);
     }
     const half = C.half - 1.2;
     d = clamp(d, -half, half);
-    const p = at(C, ahead, d, this.p);
-    /* the bend that takes the way it is GOING to that point: a slide looks
-     * one way and goes another */
-    const gx = v > 1.5 ? car.vx / v : car.hx;
-    const gz = v > 1.5 ? car.vz / v : car.hz;
-    const dx = p.x - car.x;
-    const dz = p.z - car.z;
-    const L2 = dx * dx + dz * dz;
-    let bend = (2 * (-dx * gz + dz * gx)) / Math.max(4, L2);
-    if (H.track > 0 && v > 3) {
-      const o = at(C, on.s, 0, this.w);
-      const along = Math.max(1, car.vx * o.hx + car.vz * o.hz);
-      const over = -car.vx * o.hz + car.vz * o.hx;
-      const at0 = Math.round((on.s + along * H.tau) / C.ds);
-      const p0 = plan.place[C.wrap(i0 + 3)] - plan.place[C.wrap(i0 - 3)];
-      const e = on.d - (d0 + p0 * 0);
-      const de = over - (along * p0) / (6 * C.ds);
-      const pull = clamp(2 * H.damp * H.quick * de + H.quick * H.quick * e, -7, 7);
-      bend += ((plan.line[C.wrap(at0)] * along * along * (1 / Math.max(0.4, 1 - o.k * on.d)) - pull) / (v * v) - bend) * H.track;
-    }
+
+    /*
+     * WHAT THE LINE NEEDS OF THE CAR, m/s2 to the right: what its bend is at
+     * this speed a moment from now, and what brings the car back on to it from
+     * where it is and where it is going.
+     */
+    const lean = (plan.place[C.wrap(i0 + 3)] - plan.place[C.wrap(i0 - 3)]) / (6 * C.ds);
+    const off = on.d - d;
+    const pull = clamp(2 * H.damp * H.quick * (across - along * lean) + H.quick * H.quick * off, -6, 6);
+    const need = clamp(plan.line[iT] * v * v - pull, -11, 11);
+    const bend = need / Math.max(9, v * v);
 
     /* slip is the way it goes seen from the car: sliding a right hander the
      * car points right of its way, and that is a slip to the left, negative */
     const angle = -car.slip;
-    const slide = Math.abs(want) > 0.12 && v > 6;
+    const slide = Math.abs(want) > 0.1 && v > 5.5;
     const dir = Math.sign(want);
     const out = dir * angle;
+    const have = dir * car.held;
+    /* tighter than it is going is asked for with more angle and less gas */
+    const miss = clamp((dir * need - have) / 10, -1, 1);
     /* the front tyres are at their best near a third of the stick: more of
      * it on a straight is a slide nobody asked for */
-    let steer = clamp(bend * 1.6 + (bend * v - car.yawRate) * 0.42 - angle * 0.7, -0.4, 0.4);
-    /* tighter than its bend is asked for with more angle and less speed */
-    const tight = dir * bend * v * v;
-    const have = dir * car.held;
-    const miss = clamp((tight - have) / 10, -1, 1);
+    const like = clamp(bend * 1.6 + (bend * v - car.yawRate) * 0.42 - angle * 0.7, -0.45, 0.45);
+    let steer = like;
     if (slide) {
-      const ask = Math.abs(want) * clamp(1 + miss * H.angle, 0.5, 1.45);
+      /* no further round than what is needed of it will hold it: a slide turns
+       * in whatever the hands say, less of it the less it hangs out */
+      const most = clamp(H.most + (dir * need - 5) * H.more, H.least, 1);
+      const ask = Math.min(most, Math.abs(want) * clamp(1 + miss * H.angle, 0.7, 1.4));
       /* what the car would have to be turning at to come to that angle */
       const rate = have / Math.max(v, 4) + clamp(ask - out, -0.5, 0.5) * H.come;
       const held = dir * clamp(H.hold + (rate - dir * car.yawRate) * H.turn + (ask - out) * H.near, -1, 1);
       /* hardly sideways yet, it is still steered like a car, and so it is
        * when the slide is taking it away over the inside of the bend */
-      const away = clamp(1 + (tight + 1) / 4, 0, 1);
+      const away = clamp(1 + (dir * need + 1) / 4, 0, 1);
       steer += (held - steer) * clamp(Math.abs(out) / H.mix, 0, 1) * away;
     }
-    input.steer = steer;
 
     /* the start of a slide: turned in and thrown on the lever, held until the
-     * tail has come round, where the weight of the car will not do it */
+     * tail has come round, where the weight of the car will not do it. Not in
+     * too fast: that is stopped like any car first. Nor while it is on its way
+     * to the outside of the bend, where a throw would only take it there
+     * sooner, nor before the last one, the other way, is done with. */
     this.rest -= dt;
-    /* and never thrown at a speed the bend has no use for: in too fast, it
-     * is stopped like any car first and thrown when there is time to */
+    const over = v - pace;
     const full = Math.abs(want);
-    /* nor while it is on its way to the outside of it, where a throw would
-     * only take it there sooner */
-    const w = at(C, on.s, 0, this.w);
-    const run = on.d + (-car.vx * w.hz + car.vz * w.hx) * H.run;
-    const hot = out < 0.3 && (v - pace > H.fast || (-dir * run > half + 0.5 && v > 9));
-    if (slide && !hot && out > -H.swing && Math.abs(on.d) < half + 0.4 && this.throwT <= 0 && this.rest <= 0 && v > 8 && out < full * H.again) {
+    const hot = out < 0.3 && (over > H.hot || (-dir * (on.d + across * H.run) > half + 0.5 && v > 9));
+    if (slide && full > 0.22 && dir * need > 4 && !hot && out > -H.swing && this.throwT <= 0 && this.rest <= 0 && v > 7 && out < full * H.again) {
       this.throwT = 0.8;
       this.rest = 0.8 + H.rest;
     }
@@ -488,42 +537,46 @@ export class DriftBot {
       }
     }
     const thrown = this.throwT > 0;
-    input.hand = thrown ? 1 : 0;
     input.clutch = 0;
+    input.most = 1;
 
-    const over = v - pace;
-    let gas = clamp(0.42 - over * 0.3, 0, 1);
-    let brake = clamp((over - 0.6) * 0.3, 0, 1);
-    if (C.rise) {
-      gas *= 1 - EASE * clamp((Math.max(Math.abs(car.held), Math.abs(bend) * v * v) - 5) / 3, 0, 1);
-    }
-    if (slide) {
-      const short = Math.abs(want) - out;
-      /* more gas for more angle, and off it when there is too much */
-      const near = plan.narrow;
-      gas = clamp(H.gas + short * H.feed - over * (H.slow + NARROW.gas * near) - miss * H.lift, 0, 1);
-      brake = clamp((over - H.late * (1 - close * CH.late) * (1 - NARROW.late * near)) * 0.2, 0, 0.6);
-      gas = Math.min(gas, 1 - 0.8 * clamp((over - H.fast) / 3, 0, 1));
-      if (brake > 0) {
-        gas = Math.min(gas, 0.3);
-      }
-    }
-    if (slide && hot && !thrown) {
-      gas = 0;
-      brake = clamp(0.3 + over * H.stop, 0, 1);
-      input.steer = clamp(bend * 1.6 + (bend * v - car.yawRate) * 0.42 - angle * 0.7, -0.45, 0.45);
+    /*
+     * THE PEDALS are what it takes to be gaining or losing speed as the plan
+     * is, and what is missing of the plan's: turned round out of what the car
+     * gives at the angle it is at (SHUT, HALF, FLAT).
+     */
+    const hill = C.rise ? G * C.rise[i0] : 0;
+    const ask = clamp(gain - over * H.keep, -9, 5) + hill;
+    let gas;
+    let brake = 0;
+    if (slide && Math.abs(angle) > 0.12) {
+      const a = Math.min(0.9, Math.abs(angle));
+      const shut = SHUT[0] - SHUT[1] * a;
+      const mid = HALF[0] - HALF[1] * a;
+      const flat = FLAT[0] - FLAT[1] * a;
+      gas = ask < mid ? 0.5 * clamp((ask - shut) / (mid - shut), 0, 1) : 0.5 + 0.5 * clamp((ask - mid) / Math.max(0.5, flat - mid), 0, 1);
+      brake = clamp((shut - ask) / STOP, 0, 0.4);
+      gas = clamp(gas - miss * 10 * H.lift, 0, brake > 0.03 ? 0.15 : 1);
+    } else {
+      gas = clamp(0.12 + ask * 0.25, 0, 1);
+      brake = clamp((-0.7 - ask) / STOP, 0, 0.8);
+      /* the tyres are already busy sideways */
+      gas *= 1 - 0.8 * clamp((Math.abs(need) - 5) / 4, 0, 1);
     }
     if (thrown) {
       brake = 0;
       gas = 0.8;
-      input.steer = dir * H.throw;
+      steer = dir * H.throw;
     }
     if (Math.abs(angle) > 1.15) {
       gas = 0;
     }
+    input.steer = steer;
+    input.hand = thrown ? 1 : 0;
     input.throttle = this.hold ? 0 : gas;
     input.brake = this.hold ? 1 : brake;
 
+    const p = o;
     /* against something, or facing the wrong way at a standstill */
     const facing = car.hx * p.hx + car.hz * p.hz;
     if (!this.hold && v < 1.2 && this.t > 2) {

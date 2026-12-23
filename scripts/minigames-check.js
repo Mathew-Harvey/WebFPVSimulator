@@ -1311,6 +1311,7 @@ async function sceneRideEdges() {
 
     /* THE SAME PLACE TWICE says what to try. */
     const crash = () => ev(`${R} r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; r.model.crash('Off the line'); r.happen('crash'); r.model.event = ''; const a = r.flash; r.model.down = 1; const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 0, brake: 0, steer: 0, hop: false, flip: 0 }); r.frame(20, null, false); r.read = real; return a + ' / ' + r.flash;`);
+    await ev(`${R} r.prefs.taught = 0; return 1;`);
     const early = await crash();
     check('the first times down, the first crash says what to try', /Brake sooner/.test(early), early);
     await ev(`${R} r.restart(); r.prefs.taught = 9; return 1;`);

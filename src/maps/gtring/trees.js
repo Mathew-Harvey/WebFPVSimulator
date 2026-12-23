@@ -35,6 +35,16 @@ const PAINT = {
   sakura: [0xffe9ee, 0xffbfd3, 0xf093b6, 0xb0648f],
 };
 const TRUNK = { matsu: 0x8a5a48, sugi: 0x7c5646, round: 0x6d5448, sakura: 0x5a4148 };
+/* Another place's trees: `form` is which of the ones above it is built as,
+ * then its paint and its bark, and for a tall one how far up its boughs
+ * start, how wide it is for its height and how thick its trunk
+ * (../downhill/real/forest.js). */
+const FORM = {};
+export function addKind(kind, { form, paint, bark, from, wide, stem }) {
+  PAINT[kind] = paint;
+  TRUNK[kind] = bark;
+  FORM[kind] = { form, from, wide, stem };
+}
 
 const hash = (a, b, c) => {
   let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647 - 58);
@@ -262,17 +272,20 @@ export function treeMeshes(list, material, low) {
     const by = t.near && low;
     const R = (k) => hash(seed, k, 11);
     const paint = PAINT[t.kind];
+    const own = FORM[t.kind] || {};
+    const form = own.form || t.kind;
     const k = 0.88 + 0.22 * R(1);
     const o = {
       paint, k, seed, spin: 0, hub: [x, y + h * 0.62, z], tall: h * 0.4, flat: 0.8, ball: near ? 1 : 0, blades: near ? 3 : 2, tufts: near ? 32 : (low ? (by ? 7 : 3) : 9), size: near ? 0.3 : 0.46, n: 0, core: near ? 8 : 5, up: 0,
     };
     const bark = TRUNK[t.kind];
     const S = low ? 4 : (near ? 7 : 5);
-    if (t.kind === 'sugi') {
-      const r = h * (0.15 + 0.045 * R(3));
-      limb(q, [x, y - 0.5, z], [x, y + h * 0.5, z], h * 0.022 + 0.08, h * 0.012, S, bark, k);
+    if (form === 'sugi') {
+      const r = h * ((own.wide || 0.15) + 0.045 * R(3));
+      const stem = own.stem || 0.022;
+      limb(q, [x, y - 0.5, z], [x, y + h * 0.5, z], h * stem + 0.08, h * stem * 0.55, S, bark, k);
       const tiers = low ? (by ? 7 : 5) : (near ? 11 : 7);
-      const from = 0.12 + 0.07 * R(4);
+      const from = (own.from || 0.12) + 0.07 * R(4);
       for (let i = 0; i < tiers; i += 1) {
         const u = i / tiers;
         const a = R(20 + i) * 6.28;
@@ -287,7 +300,7 @@ export function treeMeshes(list, material, low) {
       }
       continue;
     }
-    if (t.kind === 'matsu') {
+    if (form === 'matsu') {
       /* the trunk goes one way and comes back */
       const a = R(3) * 6.28;
       const e = h * (0.08 + 0.1 * R(4));
@@ -329,7 +342,7 @@ export function treeMeshes(list, material, low) {
     /* A crown is a big clump on top and smaller ones hung round it, two
      * rings of them, so there are gaps to see branches and sky through. */
     const pads = low ? 5 : (near ? 11 : 7);
-    const wide = h * (t.kind === 'sakura' ? 0.35 : 0.3);
+    const wide = h * (form === 'sakura' ? 0.35 : own.wide || 0.3);
     for (let i = 0; i < pads; i += 1) {
       const last = i === pads - 1;
       const ring = i % 2;

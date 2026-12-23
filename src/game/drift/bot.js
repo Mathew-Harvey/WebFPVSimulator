@@ -65,11 +65,15 @@ const KINK = 0.8;
 const EASE = 0.8;
 /* A mountain road is narrower than any track, and a car hung across one has a
  * rail a metre from either end of it: from ROOMY down to a metre less, half
- * the road in metres, up to so much less angle and less speed for it. */
+ * the road in metres, all of this comes in. It is driven at less angle and
+ * less speed, with the brake sooner and the eye nearer, and it is slid in a
+ * bend up to HAIRPIN round and no wider one, which leaves no room for it. The
+ * numbers are the ones a search over the pass's three stretches came to, with
+ * nobody put back on the road at any skill as the first thing asked of them. */
 const ROOMY = 3.8;
-const HAIRPIN = globalThis.__N ? globalThis.__N.hp || 17 : 17;
-const NARROW = globalThis.__N || {
-  angle: 0.3, pace: 0.4, stop: 0.5, gas: 0.3, late: 0.8, look: 0.5, out: 0, pin: 0.4,
+const HAIRPIN = 45;
+const NARROW = {
+  angle: 0.38, pace: 0.33, pin: 0.56, stop: 0.23, gas: 0.25, late: 0.8, look: 0.35, out: -0.28,
 };
 
 /*
@@ -83,7 +87,9 @@ export function planOf(C, skill) {
   const want = new Float32Array(n);
   const place = new Float32Array(n);
   const speed = new Float32Array(n);
-  const inside = Math.max(0.8, C.half - 2.1);
+  /* from one side of a lane as wide as an oval's to the other and back is more
+   * than there is time for between two bends, so there is a most to it */
+  const inside = Math.max(0.8, Math.min(C.roam || 99, C.half - 2.1));
   const narrow = C.rise ? clamp(ROOMY - C.half, 0, 1) : 0;
   const angle = S.angle * (1 - NARROW.angle * narrow);
   const put = (A, s, v, how) => {

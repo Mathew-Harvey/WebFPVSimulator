@@ -395,7 +395,8 @@ for (const [name, [doc, parts, grass]] of Object.entries(ALL ? ROADS : {})) {
 /* ---- the classic circuits, a stretch at a time ---- */
 for (const [id, list] of Object.entries(STRETCHES)) {
   const S = CIRCUITS[id];
-  pick(id, S.real ? (await S.real()).default : null);
+  const real = S.real ? (await S.real()).default : null;
+  pick(id, real);
   for (let w = 0; w < list.length; w += 1) {
     const C = circuitCourse(id, S.name, w);
     console.log(C.name);
@@ -419,7 +420,9 @@ for (const [id, list] of Object.entries(STRETCHES)) {
     check('and a pair of them does', R.list[0].went >= C.runLength && q.went > C.runLength * 0.85 && R.gap / R.n < 16 && R.over === 0 && q.lost === 0 && q.hard <= 1, `${(R.gap / R.n).toFixed(1)} m between their middles, put back ${q.lost}, hard knocks ${q.hard}`);
   }
   const L = circuitCourse(id, S.name, -1);
-  check(`the whole lap of ${S.name}`, L.closed && L.corners.length > 4, `${L.length.toFixed(0)} m, ${L.corners.length} bends`);
+  /* or the whole road, where it is one with two ends and has no lap: it has to
+   * be there from the one to the other and it does not close */
+  check(`the whole ${real && real.open ? 'road' : 'lap'} of ${S.name}`, L.closed !== Boolean(real && real.open) && L.corners.length > 4, `${L.length.toFixed(0)} m, ${L.corners.length} bends`);
 }
 
 if (ALL && !NOVICE) {

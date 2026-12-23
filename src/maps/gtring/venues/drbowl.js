@@ -380,7 +380,12 @@ function lots(K) {
 function peaks(B, R) {
   const range = (from, to, far, low, high, hue, shade, foot) => {
     const crest = [];
-    const n = Math.round((to - from) / 0.034);
+    /* no two tops as far from each other as the next two */
+    const ways = [from];
+    while (ways[ways.length - 1] < to) {
+      ways.push(ways[ways.length - 1] + R.range(0.018, 0.075));
+    }
+    const n = ways.length - 1;
     let h = 0.6;
     for (let k = 0; k <= n; k += 1) {
       /* the long rise and fall of the range, and a top or a saddle on it */
@@ -388,12 +393,12 @@ function peaks(B, R) {
       h = h < 0.25 ? 0.36 : (h > 0.9 ? 0.78 : h);
       const top = k % 2 ? R.range(0.02, 0.2) : -R.range(0.02, 0.16);
       const ends = Math.min(1, (3 * k) / n, (3 * (n - k)) / n);
-      crest.push([from + ((to - from) * k) / n, (low + (high - low) * (h + top)) * (0.3 + 0.7 * ends)]);
+      crest.push([ways[k], (low + (high - low) * (h + top)) * (0.3 + 0.7 * ends)]);
     }
     B.peaks.push({ crest, far, hue, shade, foot });
   };
   B.peaks = [];
   /* nought is east and a quarter turn less than that is north */
-  range(-3.05, -0.2, 880, 120, 236, 0x8a72b0, 0x5a50a0, 0xb48ab4);
-  range(-2.8, -0.42, 830, 48, 104, 0x6a5a9c, 0x443e84, 0x8c74a8);
+  range(-3.05, -0.2, 880, 84, 196, 0x8a72b0, 0x5a50a0, 0xb48ab4);
+  range(-2.8, -0.42, 830, 34, 78, 0x6a5a9c, 0x443e84, 0x8c74a8);
 }

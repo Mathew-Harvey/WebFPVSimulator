@@ -18,6 +18,8 @@
  *   slide    { pairs, from }: how many pairs of drift cars a pilot films, and
  *            where on the lap the first is when the map opens
  *   lens     the picture on the map's card { eye, at }
+ *   roam     the most a bot goes off the middle of its lane, metres, where the
+ *            lane is as wide as an oval's
  *   hour     one of ./hours.js's, where it is only ever that hour
  *
  * This file is part of WebFPVSimulator.
@@ -100,6 +102,7 @@ export const VENUES = {
     venue: true,
     sky: 'gtparco',
     hour: 'floodlit',
+    roam: 2,
     real: surveyed(() => import('./real/drbowl.js'), () => import('./venues/drbowl.js')),
     room: 0.8,
     yard: [20, 0],

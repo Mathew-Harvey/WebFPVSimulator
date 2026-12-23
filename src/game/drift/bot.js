@@ -187,9 +187,17 @@ export function planOf(C, skill) {
   };
   /* knots for the place across the road, then straight between them */
   const knots = [];
-  for (const c of C.corners) {
+  const N = C.corners.length;
+  /* the straight between two bends that go opposite ways, from the one's end to
+   * the other's start: 99 where they do not, or where there is no other */
+  const swap = (a, b) => (a && b && a !== b && a.dir !== b.dir ? (C.closed ? wrapS(C, b.s0 - a.s1) : b.s0 - a.s1) : 99);
+  for (let q0 = 0; q0 < N; q0 += 1) {
+    const c = C.corners[q0];
     const size = clamp(c.turn / 1.3, 0.7, 1);
-    const lead = 9;
+    /* thrown in this far ahead of its bend, and not before the one before it,
+     * which goes the other way, is done with: that was a car let go straight on
+     * out of a hairpin with a third of it still to turn */
+    const lead = clamp(swap(C.corners[(q0 + N - 1) % N], c) * HANDS.over, 1, 9);
     /* and there a bend that is not a hairpin is driven, not slid */
     for (let s = narrow > 0.1 && c.radius > HAIRPIN ? 1e9 : -lead; s <= c.length + 3; s += ds) {
       const ease = clamp((s + lead) / lead, 0, 1) * clamp((c.length + 3 - s) / 7, 0, 1);
@@ -202,7 +210,6 @@ export function planOf(C, skill) {
   }
   /* two bends the same way with a short straight between are one slide, held
    * shallower across the gap */
-  const N = C.corners.length;
   for (let q = 0; q < N; q += 1) {
     const a = C.corners[q];
     const b = C.corners[(q + 1) % N];
@@ -239,6 +246,7 @@ export function planOf(C, skill) {
     }
   }
   bends(C, place, bent);
+  const line = bent.slice();
   /* what each bend is taken at, then what braking for the next one leaves */
   const lat = HANDS.lat * S.pace;
   const at1 = (i, q) => Math.abs(C.k[wrap(i + q)]) * (1 - HANDS.line) + Math.abs(bent[wrap(i + q)]) * HANDS.line;
@@ -269,8 +277,25 @@ export function planOf(C, skill) {
       }
     }
   }
+  /*
+   * AND WHERE IT CAN BE SLID AT ALL. A car hung out sideways goes round
+   * something: with the gas in it turns in as hard as five or six m/s2 and out
+   * of it as ten, and never as hard as nothing. So the opening of a bend that
+   * tightens, which is where the speed is lost for the tight of it, is driven
+   * and braked for like any other car, and the slide begins where there is
+   * enough of a bend at that speed to hang on.
+   */
+  for (let i = 0; i < n; i += 1) {
+    if (want[i] !== 0) {
+      let k = 0;
+      for (let q = -3; q <= 3; q += 1) {
+        k += Math.max(0, Math.sign(want[i]) * C.k[wrap(i + q + 2)]) / 7;
+      }
+      want[i] *= clamp((speed[i] * speed[i] * k / lat - HANDS.from) / Math.max(0.02, HANDS.full - HANDS.from), HANDS.floor, 1);
+    }
+  }
   return {
-    want, place, speed, skill: S, narrow,
+    want, place, speed, line, skill: S, narrow,
   };
 }
 
@@ -281,7 +306,7 @@ export function planOf(C, skill) {
 export const HANDS = {
   see: 5.038, seeV: 0.149, look: 1.104, early: 0.053, pace: 0.929, angle: 1.224, come: 2.448, hold: 0.002, turn: 0.855, near: 0.451, catch: 0.3,
   mix: 0.082, again: 0.29, rest: 0.067, gas: 1.156, feed: 0.323, slow: 0.116, lift: 1.362, late: 6.028, throw: 0.176, fast: 8.77, stop: 0.186, run: 0.955,
-  lat: 8.6, brake: 5.5, busy: 0, least: 3, line: 0,
+  lat: 8.6, brake: 5.5, busy: 0, least: 3, line: 0, over: 0.5, swing: 0.15, from: -2, full: -1, floor: 0, track: 0, quick: 1.2, damp: 0.9, tau: 0.25,
 };
 
 /* how much of its pace one that waits gives up (waitFor) */
@@ -363,6 +388,7 @@ export class DriftBot {
     const iL = Math.round((3.2 + v * (calm ? 0.75 : H.look) * (1 - NARROW.look * plan.narrow)) / C.ds);
     const ahead = on.s + iL * C.ds;
     let d = plan.place[C.wrap(i0 + iL)] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander;
+    const d0 = plan.place[i0] + d - plan.place[C.wrap(i0 + iL)];
     let pace = plan.speed[C.wrap(i0 + Math.round(v * H.early))] * H.pace;
     /* a heavier car is asked for less by those who ask for the most */
     if (car.spec.poise) {
@@ -402,7 +428,18 @@ export class DriftBot {
     const dx = p.x - car.x;
     const dz = p.z - car.z;
     const L2 = dx * dx + dz * dz;
-    const bend = (2 * (-dx * gz + dz * gx)) / Math.max(4, L2);
+    let bend = (2 * (-dx * gz + dz * gx)) / Math.max(4, L2);
+    if (H.track > 0 && v > 3) {
+      const o = at(C, on.s, 0, this.w);
+      const along = Math.max(1, car.vx * o.hx + car.vz * o.hz);
+      const over = -car.vx * o.hz + car.vz * o.hx;
+      const at0 = Math.round((on.s + along * H.tau) / C.ds);
+      const p0 = plan.place[C.wrap(i0 + 3)] - plan.place[C.wrap(i0 - 3)];
+      const e = on.d - (d0 + p0 * 0);
+      const de = over - (along * p0) / (6 * C.ds);
+      const pull = clamp(2 * H.damp * H.quick * de + H.quick * H.quick * e, -7, 7);
+      bend += ((plan.line[C.wrap(at0)] * along * along * (1 / Math.max(0.4, 1 - o.k * on.d)) - pull) / (v * v) - bend) * H.track;
+    }
 
     /* slip is the way it goes seen from the car: sliding a right hander the
      * car points right of its way, and that is a slip to the left, negative */
@@ -440,7 +477,7 @@ export class DriftBot {
     const w = at(C, on.s, 0, this.w);
     const run = on.d + (-car.vx * w.hz + car.vz * w.hx) * H.run;
     const hot = out < 0.3 && (v - pace > H.fast || (-dir * run > half + 0.5 && v > 9));
-    if (slide && !hot && Math.abs(on.d) < half + 0.4 && this.throwT <= 0 && this.rest <= 0 && v > 8 && out < full * H.again) {
+    if (slide && !hot && out > -H.swing && Math.abs(on.d) < half + 0.4 && this.throwT <= 0 && this.rest <= 0 && v > 8 && out < full * H.again) {
       this.throwT = 0.8;
       this.rest = 0.8 + H.rest;
     }

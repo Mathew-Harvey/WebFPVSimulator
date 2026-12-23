@@ -47,7 +47,7 @@ import {
   LOCKED_GO, artOf, locked, offer, slip, tracksOf,
 } from '../share/steamlock.js';
 import {
-  btn, el, page, show,
+  btn, el, page, sayHands, show,
 } from './dogfightpages.js';
 import { closePadRow, holdPadRow, openPadKeys } from './padkeys.js';
 import { TRACK_PLANS } from './trackplans.js';
@@ -730,6 +730,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         done({ how: 'join', code: v, track: '', map: '', wheels: '', part: -1 });
         return;
       }
+      /* A pad has no keys to type a code with: none typed is the rooms' own
+       * page for one, which has a keyboard a pad can work. */
+      if (!v && ui.lastInput === 'pad') {
+        done({ how: 'join', code: '', track: '', map: '', wheels: '', part: -1 });
+        return;
+      }
       code.classList.toggle('is-bad', Boolean(v));
       code.focus();
     };
@@ -849,8 +855,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     }
     const close = show(ui, kit, p, body, key, resolve);
     if (riding) {
-      const told = (k) => key({ key: k === 'NumpadEnter' ? 'Enter' : k, code: k });
+      const told = (k) => {
+        sayHands(p.box, p.box.classList.contains('is-padded'));
+        return key({ key: k === 'NumpadEnter' ? 'Enter' : k, code: k });
+      };
       riding.over = told;
+      sayHands(p.box, Boolean(document.querySelector('.gs.is-padded')));
       holdPadRow(() => openPadKeys(p.box, told));
     }
     paint();

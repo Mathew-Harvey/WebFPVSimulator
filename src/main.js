@@ -5485,7 +5485,8 @@ export async function boot({ loading, bootStart, mapId }) {
       loadTogether().then((t) => t && t.quickBall(entry));
     };
     ui.onJoinCode = (code) => {
-      loadTogether().then((t) => t && t.joinCode(code));
+      /* No code: a pad's press on Join, asking for somewhere to type one. */
+      loadTogether().then((t) => t && (code ? t.joinCode(code) : t.fromGate('code')));
     };
     ui.onRooms = (way) => {
       loadTogether().then((t) => t && t.openLobby(way));

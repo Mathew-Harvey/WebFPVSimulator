@@ -323,7 +323,8 @@ export function openLists({ list = '', way = 'assist' } = {}) {
             name: 'Help', value: LIST_WAYS[at.way][1], turn: (d) => { at.way = round(at.way, d, LIST_WAYS.length); },
           },
           ...(scopes.length > 1 ? [{
-            name: 'Show', value: scopes[at.scope][1], turn: (d) => { at.scope = round(at.scope, d, scopes.length); },
+            /* not "Show", which in German ran under the arrow beside it */
+            name: 'List', value: scopes[at.scope][1], turn: (d) => { at.scope = round(at.scope, d, scopes.length); },
           }] : []),
         ],
         go: shut1 ? { label: LOCKED_GO, act: () => offer({ game, track: l.track, free: false }) } : back,

@@ -4215,6 +4215,19 @@ async function sceneTracks() {
         down = await ev(`return ${on};`);
       }
       check('down is the yellow button', /qp-fly/.test(down), down);
+      /* and along from it a friend's code, which a pad has nothing to type with */
+      await ev('window.__joined = []; window.__join = window.__ui.onJoinCode; window.__ui.onJoinCode = (c) => window.__joined.push(c); return 1;');
+      for (let i = 0; i < 6 && !/tp-code/.test(down); i += 1) {
+        await pad(15);
+        down = await ev(`return ${on};`);
+      }
+      await pad(0);
+      check('A on an empty code asks for somewhere to type one', /tp-code/.test(down) && await until(`return !${P} && JSON.stringify(window.__joined) === '[""]';`, 5000), await ev('return JSON.stringify(window.__joined);'));
+      await ev('window.__ui.onJoinCode = window.__join; return 1;');
+      await sleep(600);
+      await press(ev, 'mg-drive');
+      await up(at);
+      await sleep(400);
       await pad(12);
       await pad(1);
       check('B is Back', await until(`return !${P};`, 5000));

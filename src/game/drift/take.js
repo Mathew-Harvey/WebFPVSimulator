@@ -217,6 +217,9 @@ export class Take {
       if (this.crowded(S)) {
         S.kind = 'high';
       }
+      /* two from above in a row are one long one: the second is from ahead */
+      const last = shots[shots.length - 1];
+      S.ahead = S.kind === 'high' && Boolean(last) && last.kind === 'high' && !last.ahead;
       shots.push(S);
       i = j;
     }
@@ -390,10 +393,11 @@ export class Take {
     }
     this.friends(i, k, u, s);
     D.clock += dt;
-    D.fx.frame(D.clock);
     D.posts.frame(s);
     D.tell(p);
     const by = this.shoot(p, i, k, u, s);
+    /* after the lens: at a cut it is this lens's smoke and not the last's */
+    D.fx.frame(D.clock);
     this.hear(dtMs, p);
     if (this.screen) {
       this.screen.frame(e.t, by);
@@ -421,6 +425,7 @@ export class Take {
     D.inside(e.view === 2, p, dt);
     if (e.view === 1) {
       cams.drive('chase', p, dt);
+      this.thin(p);
       return VIEWS[1];
     }
     if (e.view === 2) {
@@ -438,6 +443,7 @@ export class Take {
       if (a) {
         const q = D.fq.copy(a.q).slerp(b.q, u);
         D.through(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u, q, a.bot, p);
+        this.thin(p);
       }
       return `Filmed by ${S.name}`;
     }
@@ -446,13 +452,28 @@ export class Take {
     } else if (S.kind === 'low' || S.kind === 'chase') {
       cams.drive(S.kind, p, dt);
     } else {
-      this.move(S.kind, p, dt);
+      this.move(S, p, dt);
     }
+    this.thin(p);
     return 'Filmed by the bot quad';
   }
 
+  /* A lens behind the car looks at it through its smoke, and one beside the
+   * road through the other car's: what is between them is thinned, as it is
+   * for the driver, or half a corner is a picture of a cloud and no car. What
+   * is past the car is as thick as it was. */
+  thin(p) {
+    const { fx, dh, cams } = this.D;
+    const c = cams.cam;
+    fx.see = Math.hypot(c[0] - p[P.x], c[1] - p[P.y] - 0.6, c[2] - p[P.z]);
+    if (dh.guests && dh.guests.fx) {
+      dh.guests.fx.see = fx.see;
+    }
+  }
+
   /* The lenses that move with the car and are not behind it. */
-  move(kind, p, dt) {
+  move(S, p, dt) {
+    const { kind } = S;
     const { cams, dh, C } = this.D;
     const go = p[P.speed] > 3 ? Math.atan2(p[P.vz], p[P.vx]) : Math.atan2(p[P.hz], p[P.hx]);
     const out = p[P.slip] < 0 ? 1 : -1;
@@ -470,6 +491,11 @@ export class Take {
       r = 7.5;
       y = 7.8;
       fov = 50;
+      if (S.ahead) {
+        a = go + out * 0.65;
+        r = 8.6;
+        y = 5.4;
+      }
     }
     const x = p[0] + Math.cos(a) * r;
     const z = p[2] + Math.sin(a) * r;

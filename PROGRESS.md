@@ -80098,6 +80098,39 @@ at ten sizes now, down to 640 by 320 and 360 by 640.
 Flight again on this version, paired against main 42b5798c in software: the
 town whole frame +0.2% on Low and -0.8% on High, inside the noise.
 
+### One paint, one program
+
+The drift cars' thread found it: a material on a mesh and on an instanced mesh
+is two programs, so three.js works out which from nothing, twice a frame. The
+same was in the bikes (their wheels, and the ghost of a best run), the
+surfers' skis and the woods of the real circuits, near and far. Each has a
+second material of the same paint now, and `onePaint` in `minigames-check`
+asks it of the whole scene in ride, surf, gttrack and drive. It failed on the
+bikes' ghost, which reading the code had missed. The motocross map on main has
+it too (`src/maps/moto/bikes.js`, wheels) and is left for a change of its own.
+
+Latency: script time off every frame that has one of these in view, nothing
+added. Not timed for the three small ones. Run on it: check:ride,
+check:downhill, check:surf, check:gt, check:drive, minigames-check ride,
+downhill, surf, gttrack and drive, lint:i18n, lint:preload, lint:boot and one
+round of every game on Low and on High. `npm run verify` was run on 119f149b,
+before this, by another thread: 17 of 18, check 16 failing as on main.
+
+### The owner's three answers, 2026-12-23
+
+- 00:25:14Z, on "Put the new mini games on the test site so you can play
+  them?": "Yes, put them on test". Both `test` branches, the board first.
+  Every file `test` held was main's own at 76a1145f, so the merge keeps this
+  branch's files to the byte. Not a word for main or for Steam main.
+- 00:25:30Z, on "Ship GT circuits shaped closely on real ones in the paid
+  Steam game?": "Yes, with our own names". All five circuits, no real one named.
+- 00:25:43Z, on "Where should films live for players on Steam?": "Saved on
+  their PC, shared by them". As built.
+
+A page that is not on localhost talks to the live board, which has no lists
+or rooms for these games. On the test site they need `?board=` and the test
+board's address.
+
 ## 2026-12-22, Drift cars, through the night: a third car, help for a first run, friends side by side (draft, not on main)
 
 The owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". This is what came after the entry "Drift cars: drive them" above.
@@ -80127,7 +80160,35 @@ The owner, 15:31Z: "All your agents and you are on your own till morning now, ma
 - The first ceiling given to the release thread for Assisted, about 60, was from memory and wrong. It was measured and corrected.
 - A policy for a practised player on four keys without help was tried in the novice table and taken out: it was tuning a bot, and said nothing about people. Manual on keys is hard, and this is still so.
 - The smoke close up was the scales of a fish: every puff had a pen line right round it. A third of them have one now, and they come in different sizes. It also hid the driver's own car and the bend in a tandem, which no check had an eye for and large pictures showed at once. What stands between the lens behind a car and that car is seen through now (`uSee` in `src/car/fx.js`), another car's smoke more than one's own; in a film it is as thick as ever. The two things together are a few more sums at each corner of a puff and about 7% less area drawn.
+- Flying past the drift cars on Low was 0.1 to 0.3 ms of script a frame slower than on main, in either order of the pages, which the first timings had put down to the rig. A profile said where: a car's body and its four wheels were one material on a mesh and on an instanced mesh, which is two programs, so the renderer worked out which from nothing twice a frame for every car. The wheels have their own now. `minigames-check` `drive` fails on any material drawn both ways, and was seen to fail with the fix out. The race cars had it too.
 - With the lists split, the set up page still showed the best of the list just left, when Help was changed over a verdict. The new check found it on its first run.
+
+### For the latency rule
+
+- FLYING, frames paired against main (42b5798) on Drift Matsuri, drawn in software, so proxies. High: whole frame 1.4% down. Low, after the fix above: whole frame 0.7% up and script level (2.4 to 2.5 ms), inside what main against itself moves. GL calls on Low 605 to 585, draws 187 to 173. No new work in sampling, polling, the step or the hand off.
+- DRIVING: the smoke is a few more sums at each corner of a puff and less area; nothing is compiled or sent for the first time during a run.
+- Input to screen on a real machine has not been read.
+
+### Checks
+
+- `check:drive` 394, `check:wheel` 60, `bench:drift` 78 of 78, `check:loud`, `check:padnav`: passed.
+- `minigames-check` drive, drivetouch, drivewheel, drivecircuit, drivering, drivesound, gt, gttrack, pattern, menu, film: all passed; drive, drivecircuit, gt and gttrack again after the last change.
+- `together-shots` drive and drivecircuit against the release branch's board: passed, and again after the last change.
+- `lint:i18n`, `lint:boot`, `lint:preload`, `lint:3d`: clean. `lint:nouns` fails as it does on main.
+- Not run: `npm run verify`. Not driven by a person, and no real wheel has been on it.
+
+**The last look at the film, 20:45Z.** Taking new pictures for the loading screens showed what no check did: a tandem's
+film could be a wall of cloud with no car in it for a second at a time, from above and from beside the road. The smoke
+between the lens and the car was thinned for the driver and not for the film. Every lens of the film thins it now
+(`thin` in `src/game/drift/take.js`), and what is past the car is as thick as it was. The first go was a frame behind:
+the smoke was drawn before the lens was placed, so each cut opened on one frame of the last lens's smoke; the check
+found that, and the smoke is drawn after the lens now. The film's check, "its smoke as thick as it was", said the
+opposite of what was wanted and is replaced by one that asks every kind of lens. New pictures, with the smoke as it is
+drawn now, for the three loading screens, the four road cards and the Mini games card, 700 KB against 729 KB before.
+The film also ran the same shot from above twice in a row on a straight with two cars on it; the second is from ahead
+now, with both cars in it. Latency: none, the film is watched after the run and the flight and the drive are as they
+were. Checked: `minigames-check --only=drive,drivecircuit` and `together-shots --only=drive`, all passed. Not run:
+`npm run verify`.
 
 ## 2026-12-22, GT racing, through the night: tyres, gravel, sound, nine languages, room clocks and the light (draft, not on main)
 
@@ -80223,6 +80284,7 @@ Ten races in a row on two circuits, through every light and car, with the film w
 
 **The full verify, on the joined release branch** (gmg7wi at 119f149, in a clean worktree), asked for by the coordinator on the owner's "run full performance tests, bug checks": 17 of 18. Check 1 SKIP (no emcc, and vendor/betaflight is not checked out). Check 16 map-isolation FAIL ("MAP_MODULE_COUNT says 70 city modules, the browser fetched 46"). Run again on main 42b5798 the same way: the same check fails on the same line, with 50. It is the open question of 2026-11-20 (the harness's resource timing buffer is full before the town has come, and the count is typed), the owner's call, and not changed here. The isolation itself holds: no city module is asked for with the field up. Every flight number, the determinism hash (cbcf8c24bde7, Node and Chrome), `world-golden` 36 of 36, `crash-pacing` 48 and `crash-bounce` 20 are main's, and so is `dist/sim.wasm`, byte for byte.
 
+
 ## 2026-12-23, Downhill on the smallest phones
 
 The release thread asked the ride's touch check at 740 by 360 and 360 by 640, and two lines failed: the tip lay over the clock and the Hop pad with the phone on its side, and upright the results ran 42 px past their panel with the last buttons cut through. Both sizes are in `minigames-check` ridetouch for good, beside the three that were there. All of it is style in `index.html`:
@@ -80236,3 +80298,65 @@ Looked at in pictures at both small sizes, before and after. Checks on this tree
 For the latency rule: no change. Style rules on pages and a tip, nothing in a frame, the input path or the step.
 
 **The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.
+
+## 2026-12-22, Ryujin Point: small phones
+
+The surfing's touch page was asked about at 844 by 390 and up, and nowhere
+smaller. The release thread asked at 740 by 360 and 360 by 640 and things lay
+on each other: the lesson on the wave's card and the buttons, the speed on
+Stall, and the heat's marks under the pads between waves. Two sets of rules
+in `index.html`, for a phone on its side up to 800 wide and one stood up to
+520, put one thing under another. Between waves on those the pads that do
+nothing are clear, and still there: a thumb is often on Stall at the fall and
+its letting go has to be heard. Bigger screens match neither rule.
+
+Both sizes are in `surftouch` for good, which now also asks that nothing
+between waves is off the glass. Looked at too at 700 by 320 and 360 by 560,
+for a browser with its bars up. There the barrel's tip touches Pop at 700 by
+320 and the wave's name crosses the meter for its second and a half. The
+results scroll on a phone, as they did.
+The first run of the new question failed on three sizes, and it was the
+question: the marks spring up from under the edge and were measured on their
+way. It waits half a second now, and all four sizes pass.
+### GT racing: last pass of the night
+
+Ten races in a row on two circuits, through every light and car, with the film watched after: buffers, textures, programs and vertex arrays made less those deleted go up and down with which car is out and do not climb. Read off WebGL itself, since the page's own heap reading is rounded.
+
+`together-shots --only=gt` failed once with a 404 for the board's times. Not the code: it picks a port at random and got one where an old board of my own, left by a check cut off at 17:00, was still answering. The three of those were stopped and it passed on the newest board of the release branch. Run again tonight after the pace of the Club changed, all passed: `rounds-check` on Low, `check:loud`, `check:drive` 394, minigames-check gt, gtfilm, gtsound, gtwheel, gttrack, gthours, gtquad, gttouch, pattern and drivecircuit. `check:gt` and `bench:gt` as above.
+
+## 2026-12-22, the Mini games page on a laptop
+
+A last walk from the title page to the drift cars, looked at in pictures: at 1366 by 768 and 1280 by 720 the chosen
+card's words pushed its name up over its own tag, and at 1024 by 600 the name left the card. The words came the same
+day with the page of twelve. At 701 to 800 px of height the tag stands aside while a card is chosen and the words are a
+size smaller; under that a card has its tag and its name and no more. Taller windows and phones match neither rule.
+`minigames-check --only=menu` asks it at three sizes now: it failed at all three without the rules and passes with
+them. Latency: none, style rules on a menu page. Not run: `npm run verify`.
+
+## 2026-12-22, full checks on the joined mini games
+
+Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a8e2cd8 and the Mini games page's fix).
+
+- `npm run verify`: 17 pass, none fail, check 1 cannot run here (no emcc).
+- `check:drive` 394, `check:gt` 130, `check:wheel` 60, `check:ride` 81, `check:downhill` 34, `check:surf` 69, `check:driftroom`,
+  `check:loud`, `bench:drift` 78, `bench:gt` 67, `lint:i18n`, `lint:preload`, `lint:boot`, `lint:3d`, `lint:quality`,
+  `lint:responsive`, `lint:presets`, `lint:partners`, `lint:cursor`: pass.
+- `minigames-check`, all 39 parts: 38 passed. `gthours` failed on the headlamps, one time in three. The fault was the
+  check's: the lens is put behind the car by the page's own frame, and on a busy machine the picture was read before it
+  and was the garage's. It waits for the lens now: 8 of 8 with four at a time. No line of the game changed.
+- `together-shots` against the release branch's board (f18f29a): drive, drivecircuit, gt, downhill, surf, goats, dogfight,
+  ribbon, gamehost, gamehostmaps, gamehostdrift, lobby, race, quickball, overview, and `check:rides`: pass.
+- Fail, and the same way on main 42b5798c run beside it: `lint:shell`, `lint:input`, `lint:memory`, `lint:devices`,
+  `lint:nouns` (17 more than main, every one the French word "course", which is a race), together-shots `host` and
+  `keys`. `lint:catalog` cannot run here: it reads vendor/betaflight, which is not checked out.
+- Speed, frames taken in turns with main, drawn in software, so proxies. Low: Hibari Yard and the town level in script
+  and whole frame. Drift Matsuri read 0 to 7 percent more script in three short runs, so it was timed again with the
+  drawing made to do nothing, four runs with the pages changing places: the same medians (1.6 to 1.9 ms), 0.0 percent
+  with the new page second. High there: script level to 9 percent down. The yard and the town on High were not timed.
+
+## 2026-12-23 | graphics | The new art style's next step goes to main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 00:25:23Z on the card "Where do you want to fly tonight's art draft?" ("It goes live behind New art style. Players with it off see no change."). It covers PR 324, the two entries above, on the web's main. It is not a word for the setting to be on by default, for other maps, or for Steam.
+- Main was 42b5798c, where this branch began, so this is a fast forward and the tree pushed is the tree the entries above checked, with this entry added.
+- Run again on it before the push: `check:drawn`, `check:sunworld`, `npm run verify`, `lint:preload`, `lint:boot`, `lint:quality`.
+- Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.

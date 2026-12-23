@@ -519,6 +519,7 @@ export function buildCars({ movers, parked, low, tier }) {
     b.car.map.dispose();
     b.car.map = map;
     b.car.material.map = map;
+    b.car.rims.map = map;
     b.size = size;
   }
 

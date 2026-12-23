@@ -58,7 +58,7 @@ export const SKILLS = [
  * roads), and somebody who has learnt the game, who got 53 for holding a key
  * down, gets 43, and 50 and more for driving it themselves. */
 export const HELPER = {
-  name: '', angle: 0.44, pace: 0.95, top: 28, gap: 5.5, wander: 0.3, line: 0.4, tipped: 3,
+  name: '', angle: 0.46, pace: 0.95, top: 28, gap: 5.5, wander: 0.3, line: 0.4, tipped: 3,
 };
 
 /*

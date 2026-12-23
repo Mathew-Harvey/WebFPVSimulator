@@ -150,7 +150,7 @@ export class Help {
           k += C.k[C.wrap(i + q)] / (2 * w + 1);
         }
         const bank = C.lean ? Math.max(0, 9.81 * C.lean[i] * Math.sign(k)) * 0.8 : 0;
-        v[i] = Math.min(40, Math.sqrt((MIDDLE + bank) / Math.max(0.001, Math.abs(k))));
+        v[i] = Math.min(40, Math.sqrt((MIDDLE - clamp(4.5 - C.half, 0, 1) + bank) / Math.max(0.001, Math.abs(k))));
       }
       for (let q = (C.closed ? 2 : 1) * n - 2; q >= 0; q -= 1) {
         const i = q % n;
@@ -185,7 +185,11 @@ export class Help {
      * less of it and not the end of it (TRIM in ./hold.js) */
     const next = bot.plan.want[C.wrap(Math.round((on.s + 4 + v * 0.5) / C.ds))];
     const stays = bend !== 0 && next * bend > 0.1 && to * bend < C.half * 0.2;
-    const steer = hold.step(dt, car, ask, whole, stays ? bend : 0, lane);
+    /* running wide, the other way would only send it wider: not listened to
+     * until it is back on the road, for a nose that looks too far round is what
+     * somebody new steers away from, and here it is what is saving them */
+    const hands = wide && past > 0.3 && ask.steer * bend < 0 ? { ...ask, steer: 0 } : ask;
+    const steer = hold.step(dt, car, hands, whole, stays ? bend : 0, lane);
     out.steer = steer;
     out.hand = ask.hand;
     /* HELD INTO A BEND AND NOT COMING ROUND, it is thrown in for them: a car

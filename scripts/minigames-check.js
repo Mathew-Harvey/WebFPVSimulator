@@ -1808,7 +1808,11 @@ const BARE = 'r.hold.step = (dt, car, ask) => { r.me.input.most = 0; return ask.
  */
 async function sceneDrive() {
   console.log('drive: from the card to the verdict');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1' });
+  /* on Drift Matsuri, a whole lap of it: what is asked of a run here is by
+   * its length, and the free road is a short one */
+  const page = await openPage({
+    root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1', seed: ["localStorage.setItem('webfpv.tracks.last.v1', JSON.stringify({ drift: 'drift' }));"],
+  });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
@@ -2304,7 +2308,7 @@ async function sceneControls(game, only = RIGS) {
       }
       says('the garage is back', await until(`${R} return r.state === 'garage' && Boolean(r.sheet) && !document.querySelector('.ct');`, 5000));
       await ev(game === 'gt'
-        ? `${R} r.prefs.help = 2; r.prefs.manual = true; r.prefs.cam = 'chase'; r.sheet && r.shut(); r.start(true); window.__saved = 0; const f = r.rescue.bind(r); r.rescue = (...a) => { window.__saved += 1; return f(...a); }; return 1;`
+        ? `${R} r.prefs.help = 3; r.prefs.manual = true; r.prefs.cam = 'chase'; r.sheet && r.shut(); r.start(true); window.__saved = 0; const f = r.rescue.bind(r); r.rescue = (...a) => { window.__saved += 1; return f(...a); }; return 1;`
         : `${R} r.prefs.help = false; r.prefs.auto = false; r.prefs.sat = true; r.prefs.cam = 'chase'; r.begin('run'); r.me.car.auto = false; return 1;`);
       await ev('await window.__wait(700); return 1;');
       await K.gas(1);
@@ -3009,7 +3013,7 @@ async function sceneGt() {
     const tips = await ev(`${GR} const was = r.hands.who; const first = r.hands.first; const o = {}; for (const k of ['keys', 'pad', 'radio', 'wheel', 'touch']) { r.hands.who = k; r.hands.first = false; o[k] = r.tips(); } r.hands.who = was; r.hands.first = first; return o;`);
     check('the tips are for the one thing in the hand', /^W to go/.test(tips.keys) && !/stick|trigger/i.test(tips.keys) && /^Right trigger/.test(tips.pad) && /^Stick forward/.test(tips.radio) && !/\bW\b/.test(tips.radio) && /^Pedals/.test(tips.wheel) && /^Drag/.test(tips.touch), JSON.stringify(tips));
     /* the help turned off is another list */
-    while (await ev(`${GR} return r.prefs.help;`) !== 2) {
+    while (await ev(`${GR} return r.prefs.help;`) !== 3) {
       await row('ride-mode');
       await ev("window.__ui.act('resume'); return 1;");
     }
@@ -3180,7 +3184,7 @@ async function sceneGtWheel() {
       await ev('window.__base.buttons = 0; return 1;');
       await sleep(200);
     };
-    await ev(`${GR} r.prefs.help = 2; r.prefs.manual = true; r.prefs.rivals = 0; return 1;`);
+    await ev(`${GR} r.prefs.help = 3; r.prefs.manual = true; r.prefs.rivals = 0; return 1;`);
     await button(4);
     check('the gear up paddle starts the race', await until(`${GR} return r.state === 'race';`, 5000));
     await ev(`${GR} r.start(true); return 1;`);

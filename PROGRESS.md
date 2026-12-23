@@ -81351,19 +81351,19 @@ To the end, of 24, and seconds in the barrel (clean, heavy, giant), before and a
 
 | | before | after |
 |---|---|---|
-| Motu Mana | 2, 4, 9; 1.6, 3.9, 4.7 s | 6, 5, 13; 6.0, 8.3, 6.6 s |
+| Motu Mana | 2, 4, 9; 1.6, 3.9, 4.7 s | 6, 6, 13; 6.0, 8.3, 6.6 s |
 | Devil's Stair | 0, 0, 0; 0.5, 0.3, 0.7 s | 9, 12, 9; 6.3, 5.7, 6.1 s |
 | Cannon Reef | 1, 2, 12; 1.6, 3.6, 2.9 s | 4, 9, 14; 3.9, 3.1, 2.9 s |
 | Banshee Head | 12, 13, 5; 6.4, 5.4, 4.9 s | 14, 15, 15; 7.8, 6.2, 6.1 s |
 
 (Devil's Stair's "before" is with its new face. With the old one it was 2, 1, 0.) The bots, who are the good surfers
-here, ride as they did: 12 of 12, and 9 of 12 on the Stair's giant.
+here, ride nearly as they did: 12 of 12, 11 on Cannon Reef's giant and 9 on the Stair's, which was 11.
 
 **A hole that was there before.** Searching for keys on a blind beat again, which has to be done after any change to
 Manual, found one at Cannon Reef's Heavy, which has a list: the front foot down and a seventh of a second of rail now
 and then was over 7 on half the waves. It was 5.3 a wave at Motu Mana, and both are the same on the tree before this.
 Now a barrel in Manual pays only somebody who has had a rail in hand for a fifth of the last few seconds, and Cannon
-Reef's barrel pushes harder. The nine worst new beats are in the check.
+Reef's barrel pushes harder. A new search of every spot's Heavy in Manual found nothing over 4.6 a wave. The nine worst new beats are in the check.
 
 What went wrong on the way: letting the foot up everywhere on the wall had keys riding 19 of 24 and the good surfers in
 no barrel at all, because a foot on the tail is how anybody gets in to one. `check:surf` said so.

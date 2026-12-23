@@ -116,6 +116,29 @@ const MADE = {
     night: 0.55,
     beam: 0.7,
   },
+  /* A mountain road on the night of a full moon, which one drift place always
+   * is (./venues.js) and no circuit is picked in. A race goes round under its
+   * own lamps with nine others; here there is one car to follow and a road
+   * nobody has lit, so the moon does it: the tar is a dark blue and not a
+   * black, the lines and the rails are nearly white, and the wood behind is a
+   * tone paler than what stands before it. */
+  moonlit: {
+    rise: 47,
+    sun: { color: 0xb4c8ff, intensity: 2.7 },
+    fill: { color: 0x5a6cc0, intensity: 0.55 },
+    bounce: { color: 0x565c8c, intensity: 0.2 },
+    hemi: { sky: 0x6f84cc, ground: 0x3c4274, intensity: 1.5 },
+    fog: 0x3a4c86,
+    sky: {
+      top: 0x0a1230, mid: 0x1c2f66, haze: 0x4f68ac, bands: 52, cloud: 0x5f76b4, cloudOpacity: 0.82, cloudShade: 0x243566, cloudShadeOpacity: 0.8,
+    },
+    hills: { far: 0x33478a, near: 0x1f2f62 },
+    grade: { shadowTint: 0xb0b8ec, lightTint: 0xf2f5ff, saturation: 1.12, vignette: 0.2, warmth: 0 },
+    air: 0x6c86cc,
+    coat: 0xa6bcf4,
+    night: 1,
+    beam: 2.6,
+  },
   night: {
     rise: 34,
     sun: { color: 0x9db4ff, intensity: 1.25 },
@@ -156,6 +179,7 @@ export function hourOf(base, hour) {
     hills: w.hills,
     grade: { ...base.grade, ...day.grade, ...w.grade },
     air: w.air,
+    coat: w.coat,
     night: w.night,
     beam: w.beam,
   };

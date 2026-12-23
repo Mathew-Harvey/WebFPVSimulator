@@ -46,9 +46,12 @@ export function venueWorks(set, L, {
   const { wide = 1 } = set;
   const [yx, yz] = set.yard || [0, 0];
   /* what a car's paint sees over it, by day and after dark. `lamps`: its beam
-   * is ./hours.js's, on everything in front of it, and not a patch of its own */
+   * is ./hours.js's, on everything in front of it, and not a patch of its own.
+   * `coat` is what an hour says a car is to have over it in place of its own
+   * dark air, and more of it: there is no light on the back of a car but what
+   * is given to it here, and it is what the one behind has to follow. */
   const light = dark ? {
-    sky: dark.fog.color, low: 0x3a3c5c, sun: 0xc4cef4, night: dark.night, lamps: true,
+    sky: dark.coat || dark.fog.color, low: 0x3a3c5c, sun: 0xc4cef4, night: dark.night * (dark.coat ? 2.2 : 1), lamps: true,
   } : { sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf };
   const square = (x, z, size) => `${Math.floor((x - yx) / size + 0.5)}_${Math.floor((z - yz) / size + 0.5)}`;
   return {
@@ -81,11 +84,11 @@ export function venueWorks(set, L, {
       }));
       const tops = treeLine(() => cel({
         color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
-      }), low);
+      }), low, low ? null : (B.tops = []));
       const peaks = B.peaks ? peaksMesh(B.peaks) : null;
       const night = dark ? nightMeshes(B.glow || [], B.town || [], low) : null;
       return {
-        meshes: [...along.meshes, ...along.lines, lines.mesh, tops.mesh, ...(night ? night.meshes : []), ...(peaks ? peaks.meshes : [])],
+        meshes: [...along.meshes, ...along.lines, lines.mesh, ...(tops ? [tops.mesh] : []), ...(night ? night.meshes : []), ...(peaks ? peaks.meshes : [])],
         dispose() {
           for (const q of [night, peaks]) {
             if (q) {
@@ -93,7 +96,9 @@ export function venueWorks(set, L, {
             }
           }
           along.dispose();
-          tops.dispose();
+          if (tops) {
+            tops.dispose();
+          }
           lines.dispose();
         },
       };

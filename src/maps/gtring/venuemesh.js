@@ -332,7 +332,9 @@ function farMesh(material, G, low) {
  * the edges are, so they are right from the road too.
  */
 const LINES = [[110, 230, 5.2, 11], [230, 520, 9, 14], [520, 1300, 17, 21]];
-export function treeLine(coat, low) {
+/* `spots`: a list to put them in as { kind, x, y, z, h }, for ./woods.js to
+ * draw as it draws the rest of the far trees, and nothing is made here. */
+export function treeLine(coat, low, spots = null) {
   const C = circuit();
   const G = circuitGround();
   const [ox, oz] = C.yard || [0, 0];
@@ -355,6 +357,12 @@ export function treeLine(coat, low) {
     /* square to the middle of the place, so it is a silhouette from there */
     const l = Math.hypot(x - ox, z - oz) || 1;
     const [ux, uz] = [-(z - oz) / l, (x - ox) / l];
+    if (spots) {
+      spots.push({
+        kind: (C.woods.kinds.find(([, up]) => k <= up) || C.woods.kinds[0])[0], x, y: high(x, z) - h * 0.2, z, h: h * (k > 0.8 ? 0.9 : 1.05),
+      });
+      return;
+    }
     const y = high(x, z) - h * 0.34;
     const v = hue(T[k > 0.8 ? 2 : (k > 0.4 ? 1 : 0)]);
     const s = 0.84 + 0.3 * k;
@@ -414,6 +422,9 @@ export function treeLine(coat, low) {
       }
     }
   });
+  if (spots) {
+    return null;
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(q.nor, 3));

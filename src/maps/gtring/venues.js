@@ -101,7 +101,7 @@ export const VENUES = {
     name: 'Yamagiri Pass',
     venue: true,
     sky: 'gteifel',
-    hour: 'night',
+    hour: 'moonlit',
     real: surveyed(() => import('./real/drtoge.js'), () => import('./venues/drtoge.js')),
     room: 0.7,
     yard: [-20, 0],

@@ -109,6 +109,21 @@ export default {
     for (const [side, a, b] of RAILS) {
       K.line({ kind: 'armco', at: run(side, a, b, RAIL(a)), face: side ? -1 : 1, every: 4.4, colour: 0xe8e6de, name: 'guard rail' });
     }
+    /* THE GLASS EYES: in the hollow of every rail, on every post and along the
+     * foot of every wall, so the road can be read as far on as it is seen.
+     * They are points in the one mesh the town is (../venuenight.js). */
+    const eye = (F, y, v, hex, k = 1) => {
+      const p = F.p(0, y, v);
+      B.town.push({ x: p[0], y: p[1], z: p[2], hex, k, wide: -0.2 });
+    };
+    for (const [list, off, high, hex] of [[RAILS, RAIL, 0.62, 0xffd9a0], [WALLS, () => 1.42, 0.7, 0xdfe8ff]]) {
+      for (const [side, a, b] of list) {
+        for (let s = a + 3; s < b; s += 8.8) {
+          const F = K.lap(s, (side ? 1 : -1) * (half(s) + off(a) - 0.12));
+          eye(F, G.floor(F.x, F.z) - F.y + high, 0, hex);
+        }
+      }
+    }
     for (const [side, a, b] of WALLS) {
       K.line({ kind: 'concrete', at: run(side, a, b, 1.5), high: 1.7, plain: true, colour: 0xaaa697, name: 'retaining wall' });
     }
@@ -134,6 +149,7 @@ export default {
           const y = G.floor(F.x, F.z) - F.y;
           F.box('dhWhite', -0.045, y - 0.2, -0.045, 0.045, y + 0.86, 0.045, { solid: false, fine: true });
           F.box('dhOrange', -0.05, y + 0.66, -0.05, 0.05, y + 0.78, 0.05, { solid: false, fine: true });
+          eye(F, y + 0.72, 0, 0xffa040);
         }
       }
     }

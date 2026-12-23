@@ -76,11 +76,14 @@ const CSS = `
    and two (fit() below) */
 .gs.is-tight { padding-block: 12px; } .gs.is-tight > :is(.gs-keys, .gs-bars) { display: none; }
 .gs.is-tight .gs-title { margin: 5px 0 2px; } .gs.is-tight .gs-line { margin-bottom: 5px; } .gs.is-tight .gs-acts { margin-top: 10px; }
-.gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row button.gs-open { min-height: 32px; padding-block: 2px; font-size: 17px; } .gs.is-tight .gs-row small { margin-top: 0; }
+.gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row button.gs-open, .gs.is-tight .gs-row.is-more button { height: auto; } .gs.is-tight .gs-row button.gs-open { min-height: 32px; padding-block: 2px; font-size: 17px; } .gs.is-tight .gs-row small { margin-top: 0; }
 .gs.is-tight .gs-paints { margin-top: 2px; } .gs.is-tight .gs-paints i { height: 12px; }
 .gs.is-two { width: min(720px, calc(100vw - 36px)); } .gs.is-two .gs-row small { display: none; }
 .gs-note { min-height: 40px; margin: 6px 0 0; } .gs-note > :is(p, .gs-bars) { margin: 0; } .gs-note .gs-bars { grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; }
 .gs-row.is-more { grid-template-columns: 1fr !important; min-height: 0; } .gs-row.is-more button { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; height: auto; min-height: 36px; padding: 5px 8px; font: 800 12.5px/1.25 var(--ui-font); box-shadow: none; background: none; border-style: dashed; }
+/* (a word is never broken: five buttons in German or Japanese are two rows) */
+.gs.is-short:not(.is-two) .gs-acts + .gs-acts { display: flex; flex-wrap: wrap; } .gs.is-short:not(.is-two) .gs-acts + .gs-acts button { flex: 1 1 64px; min-width: min-content; word-break: keep-all; }
+.gs.is-short:not(.is-two) .gs-acts + .gs-acts button:last-child { flex-basis: 92px; }
 .gs-row.is-more b { font: 900 italic 15px/1.1 var(--ui-font); } .gs-row.is-more em { font-style: normal; opacity: .78; }
 .gs.is-tight .gs-note { min-height: 34px; margin-top: 3px; } .gs.is-tight .gs-note .gs-bars { display: grid; }
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
@@ -98,11 +101,14 @@ const CSS = `
   .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs .gs-row button.gs-open { min-height: 34px; font-size: 14px; padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-acts button { min-height: 40px; }
-  .gs .gs-row.is-more button { min-height: 34px; padding: 2px 6px; font-size: 12px; } .gs-row.is-more span { display: none; }
+  .gs .gs-row.is-more button { min-height: 34px; padding: 2px 6px; font-size: 12px; } .gs-row.is-more:has(span) { grid-column: 1 / -1; }
   .gs .gs-note { min-height: 17px; margin-top: 2px; } .gs .gs-note .gs-bars { grid-template-columns: repeat(4, auto 1fr); gap: 6px; }
   .gs.is-two { width: min(600px, calc(100vw - 130px)); padding-block: 7px 9px; } .gs.is-two .gs-row { min-height: 42px; } .gs.is-two .gs-line { display: none; }
   .gs.is-two .gs-acts { display: inline-grid; vertical-align: top; width: calc(38% - 6px); margin-top: 5px; } .gs.is-two .gs-acts + .gs-acts { width: calc(62% - 6px); margin-left: 12px; }
   .gs.is-two .gs-acts button { min-height: 44px; padding: 4px; font-size: 14px; } .gs.is-two .gs-acts button.gs-go { font-size: 20px; }
+  /* (five of them, in any language: a second row before a word is broken) */
+  .gs.is-short.is-two .gs-acts + .gs-acts { display: inline-flex; flex-wrap: wrap; gap: 7px; } .gs.is-short.is-two .gs-acts + .gs-acts button { flex: 1 1 52px; min-width: min-content; min-height: 38px; font-size: 13px; word-break: keep-all; }
+  .gs.is-short .gs-row > span { font-size: 12px; }
   .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 39px; }
 }
 /* and where that is still too much, a phone smaller again or one held
@@ -178,7 +184,7 @@ export class SetupSheet {
     this.back = back;
     this.turned = turned;
     this.first = first;
-    this.el = make('div', 'gs is-setup');
+    this.el = make('div', `gs is-setup${this.first ? ' is-short' : ''}`);
     host.append(this.el);
     this.at = null;
     this.fitted = () => this.fit();
@@ -206,7 +212,7 @@ export class SetupSheet {
         this.at = unfolded ? s.rows.indexOf(rest[0]) : s.rows.length - 1;
         this.draw();
       };
-      s.rows = [...s.rows, { name: unfolded ? 'Less' : 'More', rest: unfolded ? [] : rest.slice(0, 3), turn: act, open: act }];
+      s.rows = [...s.rows, { name: unfolded ? 'Fewer settings' : 'More settings', rest: unfolded ? [] : rest.slice(0, 3), turn: act, open: act }];
     }
     return s;
   }
@@ -326,6 +332,11 @@ export class SetupSheet {
     }
     this.el.replaceChildren(...out);
     this.fit();
+    /* in another language the words are put in after this has measured the
+     * English ones, and German is longer */
+    if (document.documentElement.lang !== 'en') {
+      window.requestAnimationFrame(this.fitted);
+    }
     this.el.scrollTop = top;
     const on = this.el.querySelector('.gs-row.is-on');
     if (on && this.el.classList.contains('is-low')) {
@@ -351,10 +362,12 @@ export class SetupSheet {
         e.classList.add('is-two');
       }
       if (over()) {
-        e.classList.add('is-low');
-        /* one bar of buttons over the other, or both on the one line */
+        /* one bar of buttons over the other, or both on the one line: asked
+         * before they are stuck to the foot, where the taller hides the other */
         const [a, b] = e.querySelectorAll('.gs-acts');
-        e.style.setProperty('--more', b && b.offsetTop > a.offsetTop + 4 ? `${b.offsetHeight + 10}px` : '0px');
+        const under = b && b.offsetTop > a.offsetTop + 4;
+        e.classList.add('is-low');
+        e.style.setProperty('--more', under ? `${b.offsetHeight + 10}px` : '0px');
       }
     }
   }

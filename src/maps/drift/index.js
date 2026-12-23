@@ -48,6 +48,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { repaint, SPRING } from './paint.js';
 import { warmPrograms } from '../../render/warm.js';

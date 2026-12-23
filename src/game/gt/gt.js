@@ -940,7 +940,7 @@ export class GtGame {
      * of smoke or the first look from the seat, where it is a late frame */
     this.seated();
     if (this.dh.warm) {
-      this.dh.warm();
+      this.dh.warm(this.cars.bikes[this.me].car.root);
     }
     this.t = 0;
     this.heatSaid = 0;
@@ -3070,9 +3070,20 @@ export class GtGame {
       wheel.setPointerCapture(id);
       e.preventDefault();
     });
-    wheel.addEventListener('pointermove', (e) => {
+    /* A browser holds a move back to the next picture. Where it will say so
+     * as it happens (../../input/touchsticks.js) the wheels have it a picture
+     * sooner; what is drawn under the thumb can wait for the picture. */
+    const turn = (e) => {
       if (e.pointerId === id) {
         T.steer = clamp((e.clientX - x0) / 78, -1, 1);
+      }
+    };
+    if ('onpointerrawupdate' in window) {
+      wheel.addEventListener('pointerrawupdate', turn);
+    }
+    wheel.addEventListener('pointermove', (e) => {
+      if (e.pointerId === id) {
+        turn(e);
         nub.style.transform = `translateX(${T.steer * 52}px)`;
       }
     });

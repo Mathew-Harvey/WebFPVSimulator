@@ -42,6 +42,7 @@ import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { uploadTraffic } from '../built/traffic.js';
 import { warmPrograms } from '../../render/warm.js';
+import { sendAll } from '../../render/sendall.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { FAMILY_MATERIALS } from '../../props/catalog.js';
@@ -146,6 +147,9 @@ async function walk(map, shell, R, step) {
   const q = {};
   const t0 = performance.now();
   try {
+    /* seven looks at a lap of twenty kilometres leave most of it unsent: all
+     * of its shapes go first, and the walk is for what a look makes */
+    sendAll(shell.renderer, map.scene, cam, map.post.rtScene);
     for (let i = 0; i < WALK.length; i += 1) {
       if (i > 1 && performance.now() - t0 > WALK_MS) {
         break;
@@ -669,7 +673,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   /* and again for what a game has hung in the world since, with its pictures:
    * asked for on the grid, so none of it is made in a corner */
-  map.downhill.warm = () => {
+  map.downhill.warm = (mine = null) => {
+    if (mine) {
+      sendAll(shell.renderer, map.scene, shell.camera, map.post.rtScene, mine);
+    }
     const send = (t) => {
       if (t && t.isTexture && t.image && !t.isRenderTargetTexture) {
         shell.renderer.initTexture(t);

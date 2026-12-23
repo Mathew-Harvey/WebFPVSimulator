@@ -408,7 +408,9 @@ export const HANDS = {
 /* how much of its pace one that waits gives up (waitFor) */
 const WAIT = 0.3;
 
-/* and what it adds to them behind another car */
+/* Behind another car: how far ahead it looks at what it is gaining, seconds,
+ * how hard it gives way, and how much faster than on its own it drives, near
+ * it, some way back, and a long way back. */
 export const CH = { see: 0.65, hard: 0.8, near: 1, mid: 0.06, far: 0.16 };
 
 export class DriftBot {

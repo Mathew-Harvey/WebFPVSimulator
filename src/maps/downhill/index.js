@@ -44,7 +44,8 @@
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { uploadTraffic } from '../built/traffic.js';
-import { warmPrograms, sendAll } from '../../render/warm.js';
+import { sendAll } from '../../render/sendall.js';
+import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { chunkOf, cellOf } from '../northpole/frame.js';
@@ -368,9 +369,6 @@ async function walk(map, shell, course, step) {
   cam.quaternion.copy(turned);
   cam.updateMatrixWorld(true);
 }
-
-/* Everything sent at once: ../../render/warm.js. Every built game asks it. */
-export { sendAll };
 
 export async function buildDownhill(id, name, docId, cardLens, shell, onProgress, options) {
   const qid = qualityFor(options && options.quality).id;

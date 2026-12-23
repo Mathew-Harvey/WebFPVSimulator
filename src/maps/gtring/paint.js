@@ -74,7 +74,7 @@ const TONES = {
     tar: 0x706f6e, pave: 0x8c877c, turf: [0xb0a062, 0x9b9154], dry: 0xcfb670, meadow: [0xa09e58, 0xcdb46e], under: [0x7f7c44, 0xa38f52], sand: 0xdcc79c, leaf: [0x5c7a4a, 0x93a25a, 0x3a5444],
   },
   gtridge: {
-    tar: 0x868c90, pave: 0x9c9a94, turf: [0xd0b266, 0xc0a258], dry: 0xe2c67e, meadow: [0xd2b266, 0xe0c67c], under: [0xb4985a, 0xa88a50], sand: 0xd6bf94, leaf: [0x54703e, 0x8a9a4c, 0x36503a], inks: { y: 0xf2c02e },
+    tar: 0x868c90, pave: 0x9c9a94, turf: [0xd3be84, 0xc4ae72], dry: 0xe0cd98, meadow: [0xcdb67c, 0xdccb96], under: [0xb09a66, 0xa48c5c], sand: 0xd6bf94, leaf: [0x54703e, 0x8a9a4c, 0x36503a], inks: { y: 0xf2c02e },
   },
   gtnuit: {
     tar: 0x5f6670, pave: 0x737981, turf: [0x7c9a4e, 0x6a8a46], dry: 0xb4a660, meadow: [0x849e50, 0xb2aa5e], under: [0x5e6e40, 0x7e6c44], sand: 0xdac49c, leaf: [0x3c6a4a, 0x7c9c50, 0x244a42], inks: { y: 0xf3e29a, b: 0x3578bc, s: 0x5aa2de },
@@ -171,20 +171,35 @@ const ROAD = (T, C, EXIT) => (I, low) => `
       c = mix( c, ${col(0xb6aca0)}, 0.12 * smoothstep( 2.8, 5.4, abs( x ) ) * ( 0.4 + n2.g ) );
       c = mix( c, ${col(T.sand)} * 0.86, 0.5 * step( kw, 0.1 ) * dhE( out1 + 0.3 * n2.r + 0.16 * n2.g + 0.02, 0.03 ) );
       mkI = ${I.asphalt.ink} * 0.4 * smoothstep( 0.5, 0.62, n1.r );
-      ${C.cork ? `/* the trough round the inside of a hairpin: slabs, laid square, a
-       * joint every five metres and one along it, black where they meet */
+      ${C.cork ? `/* THE TROUGH round the inside of a hairpin: slabs of concrete laid
+       * square, no two the same grey, a joint filled with tar every four and
+       * a half metres and one along the middle, stained where the wet runs
+       * down them and polished where the wheels go; and at the lip a black
+       * seam, with the tar broken away over it */
       for ( int q = 0; q < 2; q ++ ) {
         vec3 ck = uGtCork[ q ];
         float in2 = min( s - ck.x, ck.y - s );
-        float side = d * ck.z;
-        if ( in2 > 0.0 && side > -0.6 ) {
-          vec3 slab = dhTones( ${col(0xb4aea6)}, n1.r * 0.4 + n2.g * 0.6 );
-          float jt = min( abs( fract( s / 4.6 ) - 0.5 ) * 4.6, 9.0 );
-          slab *= 1.0 - 0.42 * ( 1.0 - smoothstep( 0.03, 0.05 + px, jt ) );
-          slab *= 1.0 - 0.4 * ( 1.0 - smoothstep( 0.03, 0.05 + px, abs( side - 1.9 ) ) );
-          slab *= 1.0 - 0.34 * rub;
-          slab *= 1.0 - 0.5 * ( 1.0 - smoothstep( 0.05, 0.16, side + 0.6 ) );
-          c = mix( c, slab, step( 0.0, in2 ) );
+        float side = d * sign( ck.z ) - vDhRd.w + abs( ck.z );
+        if ( in2 > 0.0 && side > -0.16 ) {
+          float bay = s / 4.6 + 0.5;
+          float row1 = step( 1.75, side );
+          float hb = gtHash( floor( bay ) + row1 * 17.0 );
+          vec3 slab = dhTones( mix( ${col(0xbcbab4)}, ${col(0xd4d2cb)}, hb ), n1.r * 0.4 + n2.g * 0.6 );
+          slab *= 0.94 + 0.1 * dhE( n2.r - 0.4 - 0.2 * hb, 0.03 );
+          slab = mix( slab, ${col(0x8b8883)}, 0.34 * dhE( st.g * 0.3 + n1.g * 0.7 - 0.56, 0.03 ) );
+          slab *= 1.0 - 0.3 * rub * ( 0.5 + 0.5 * dhE( st.r - 0.42, 0.05 ) );
+          slab *= 1.0 - 0.26 * lane * on;
+          float jt = abs( fract( bay ) - 0.5 ) * 4.6;
+          jt = 2.3 - jt;
+          float seam = max( 1.0 - smoothstep( 0.035, 0.06 + px * 0.6, jt + ( n2.g - 0.5 ) * 0.03 ), 1.0 - smoothstep( 0.03, 0.05 + px * 0.6, abs( side - 1.75 ) ) );
+          slab *= 1.0 - 0.62 * seam * ( 1.0 - 0.6 * smoothstep( 0.1, 0.6, px ) );
+          /* a corner gone here and there, filled with whatever there was */
+          slab = mix( slab, ${col(T.tar)} * 0.8, step( 0.7, hb ) * dhE( 0.5 - length( vec2( jt, abs( side - 1.75 ) ) ) + ( n2.r - 0.5 ) * 0.5, 0.02 ) );
+          /* and the lip */
+          float edge1 = side + ( n2.r - 0.5 ) * 0.16;
+          slab = mix( ${col(0x24232b)}, slab, dhE( edge1 - 0.13 - px * 0.3, 0.02 ) );
+          slab *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.1, 0.6, side ) );
+          c = slab;
         }
       }` : ''}
       ${low ? '' : C.wet ? `/* AFTER RAIN: dark, dry where the cars have gone round and wet to
@@ -471,7 +486,7 @@ export function circuitPaint({ low, anisotropy, sun }) {
           return new THREE.Vector3(1, 0, 1);
         }
         const R = ring();
-        return new THREE.Vector3(b.a + 8, b.b - 8, Math.sign(R.k[Math.floor((b.a + b.b) / 2 / R.step)]));
+        return new THREE.Vector3(b.a + 8, b.b - 8, Math.sign(R.k[Math.floor((b.a + b.b) / 2 / R.step)]) * b.wide);
       }),
     },
     uGtT: { value: 0 },

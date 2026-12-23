@@ -54,9 +54,16 @@ const PLAIN = {
   matsu: { n: 6, rings: [[0.4, 0.1, 0x1d3c40], [0.62, 0.3, 0x2d6146], [0.84, 0.24, 0x568f47], [0.98, 0.05, 0x9fbb52]] },
   sakura: { n: 7, rings: [[0.3, 0.14, 0xb0648f], [0.48, 0.4, 0xe487ad], [0.72, 0.36, 0xffbfd3], [0.97, 0.1, 0xffe9ee]] },
   straw: { n: 6, rings: [[0.26, 0.12, 0x50503f], [0.46, 0.35, 0x7d6a4c], [0.72, 0.31, 0xb0905a], [0.98, 0.08, 0xd9bd72]] },
+  /* an oak of the dry hills is wider than it is tall, and no two sides of it
+   * are alike: three crowns run together, flat over the top */
+  oak: {
+    n: 5,
+    heads: [[0.13, 0.06, 0.3, 0.9, 0.39], [-0.27, 0.1, 0.34, 0.8, 0.31], [0.03, -0.28, 0.24, 0.7, 0.3]],
+    paint: [0x243f38, 0x4f6d3a, 0x93a04c],
+    stem: [0.3, 0.035, 0x5e4c44],
+  },
   momiji: { n: 6, rings: [[0, 0.022, 0x5c464a], [0.26, 0.018, 0x5c464a], [0.26, 0.13, 0x6a2a3a], [0.46, 0.36, 0xb83a30], [0.72, 0.32, 0xe8622e], [0.98, 0.08, 0xffa84a]] },
   icho: { n: 6, rings: [[0, 0.022, 0x6e5a4c], [0.26, 0.018, 0x6e5a4c], [0.26, 0.12, 0x74503a], [0.44, 0.33, 0xcf942e], [0.7, 0.31, 0xf8c83c], [0.98, 0.09, 0xffee8c]] },
-  oak: { n: 6, rings: [[0.16, 0.2, 0x243f38], [0.4, 0.55, 0x3a5836], [0.66, 0.46, 0x65803c], [0.94, 0.12, 0xa3a850]] },
   /* a gum is not one crown but three or four heads at the ends of its arms,
    * and is told from all other trees by the sky between them */
   gum: {
@@ -342,14 +349,21 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
   const f2 = furthest * furthest;
   let lx = Infinity;
   let lz = Infinity;
+  let lens = 1;
   return {
     group,
     squares: out,
-    /* which of the two each square is: asked again every few metres */
-    frame(at) {
-      if ((at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < 36) {
+    /* which of the two each square is: asked again every few metres. `reach`
+     * is how much nearer the lens brings a thing: what is as large on the
+     * screen as a tree by the road has its leaves, as far as twice that on
+     * Low, and what is off the side of a long lens is not drawn at all. */
+    frame(at, reach = 1) {
+      const z = Math.min(low ? 2 : 2.5, reach);
+      if (Math.abs(z - lens) < 0.2 && z !== 1 === (lens !== 1) && (at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < 36) {
         return;
       }
+      lens = z;
+      const near2 = n2 * z * z;
       lx = at.x;
       lz = at.z;
       for (let i = 0; i < out.length; i += 1) {
@@ -357,7 +371,7 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
         const dx = Math.max(q.x0 - lx, lx - q.x1, 0);
         const dz = Math.max(q.z0 - lz, lz - q.z1, 0);
         const d = dx * dx + dz * dz;
-        const is = d < n2 * q.few ? 1 : (d < f2 ? 2 : 0);
+        const is = d < near2 * q.few ? 1 : (d < f2 ? 2 : 0);
         const close = d < c2;
         if (close !== q.close) {
           q.close = close;

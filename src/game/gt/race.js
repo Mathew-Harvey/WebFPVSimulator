@@ -44,7 +44,7 @@ import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
 import { circuit, ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import {
-  Driver, DRIVERS, mulberry, revsFor,
+  Driver, DRIVERS, mulberry, revsFor, TOW,
 } from './driver.js';
 import { speedsFor } from './line.js';
 import { Tyres } from './tyres.js';
@@ -53,19 +53,27 @@ import { Tyres } from './tyres.js';
 export const SIZE = { long: 4.62, wide: 1.98 };
 export const GRID_GAP = 8.4;
 /*
- * HOW QUICK THE OTHERS ARE, in nine steps, each as far from the last as every
- * other. What a step is measured in is a lap: `lap` is the best driver's, in
- * laps of the best there is in the car, and `spread` how much more the last
- * one's is. Below, a circuit says what pace that takes on it.
+ * HOW QUICK THE OTHERS ARE, in nine steps, each as many parts in a hundred
+ * quicker than the last as every other. What a step is measured in is a lap,
+ * in laps of the best there is in the car: `mid` is what the middle of its
+ * field does, `lap` the best of it and `last` the last of it. The first two
+ * have a long tail, for whoever holds the gas down and lets the help do the
+ * rest is a quarter of a lap slower than the best, and is to have somebody to
+ * race. Below, a circuit says what pace a lap takes on it.
  */
-const QUICKEST = 1.002;
-const STEP = 0.016;
+const TOP = 1.026;
+const STEP = 1.0147;
 export const LEVELS = [
-  ['beginner', 'Beginner'], ['club', 'Club'], ['regional', 'Regional'], ['state', 'State'], ['national', 'National'],
-  ['international', 'International'], ['pro', 'Pro'], ['elite', 'Elite'], ['alien', 'Alien'],
-].map(([id, name], i, l) => ({
-  id, name, lap: QUICKEST + STEP * (l.length - 1 - i), spread: [0.1, 0.075, 0.06, 0.05, 0.042, 0.036, 0.03, 0.025, 0.02][i],
-}));
+  ['beginner', 'Beginner', 0.05, 0.16], ['club', 'Club', 0.06, 0.07], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
+  ['international', 'International', 0.018, 0.018], ['pro', 'Pro', 0.015, 0.015], ['elite', 'Elite', 0.0125, 0.0125], ['alien', 'Alien', 0.012, 0.01],
+].map(([id, name, first, last], i, l) => {
+  const mid = TOP * STEP ** (l.length - 1 - i);
+  return {
+    id, name, mid, lap: mid - first, last: mid + last,
+  };
+});
+/* The lap of whoever is `u` of the way down a field, 0 the best of it. */
+const lapAt = (l, u) => (u < 0.5 ? l.lap + (l.mid - l.lap) * u * 2 : l.mid + (l.last - l.mid) * (u * 2 - 1));
 /* Where the four there used to be are now: by the laps they did, and not by
  * what they were called. */
 export const LEVELS_WERE = [1, 4, 6, 7];
@@ -76,13 +84,19 @@ export const LEVELS_WERE = [1, 4, 6, 7];
  * the drivers who were a race for somebody new on Ryusei Ring were seconds
  * quicker than them where it is mostly straights. So each circuit has its
  * own: a lap at pace p is 1 + a (1 - p) + b (1 - p)^2 of the best one. Off
- * laps driven alone at six paces from 1 to 0.65, in two of the cars; no lap
+ * laps driven alone at six paces from 1 to 0.71, in two of the cars; no lap
  * was further than half a part in a hundred from it.
  */
 const WORTH = {
-  gtring: [0.332, 0.805], gtreiho: [0.235, 1.02], gtparco: [0.209, 1.066], gteifelgp: [0.292, 0.906], gtardennes: [0.205, 1.069],
-  gtmount: [0.137, 1.204], gtnuit: [0.228, 1.041], gteifel: [0.238, 0.978], gtridge: [0.25, 1],
+  gtring: [0.298, 0.966], gtreiho: [0.229, 1.11], gtparco: [0.178, 1.199], gteifelgp: [0.257, 1.023], gtardennes: [0.179, 1.186],
+  gtmount: [0.149, 1.252], gtnuit: [0.213, 1.16], gteifel: [0.233, 1.043], gtridge: [0.25, 0.955],
 };
+/* And how far a lap swings either side of what a driver is worth with the
+ * form they are in, in laps: enough that whoever is behind for one is not for
+ * the whole race. */
+const FORM = 0.018;
+/* Of where a driver stands on the grid, how much is luck. */
+const LUCK = 0.6;
 /* The pace of a lap `lap` of the best one, on the circuit `id`. */
 export function paceFor(id, lap) {
   const [a, b] = WORTH[id] || WORTH.gtring;
@@ -91,23 +105,30 @@ export function paceFor(id, lap) {
 
 /*
  * WHICH OF THEM TO RACE NEXT, from the race just done: the step whose field
- * has somebody of this pace a third of the way down it. `was` the step it was
+ * has this pace a little up from the middle of it. `was` the step it was
  * raced at, `mine` and `best` the driver's time and the winner's. No more
- * than two steps from it at once: one race is one race.
+ * than two steps from it at once: one race is one race. And nobody goes up
+ * from the back two thirds of a field: the first two have such tails that a
+ * middle of theirs is not far from anybody.
  */
 export function stepFor(was, mine, best) {
+  const most = LEVELS.length - 1;
   const lap = LEVELS[was].lap * (mine / best);
+  if (mine <= best) {
+    /* whoever has won it has done with it, and with the next one too who won
+     * by a mile */
+    return Math.min(most, was + (mine < best * 0.97 ? 2 : 1));
+  }
   let to = was;
   let least = 9;
-  for (let i = Math.max(0, was - 2); i <= Math.min(LEVELS.length - 1, was + 2); i += 1) {
-    const e = Math.abs(LEVELS[i].lap + LEVELS[i].spread * 0.33 - lap);
+  for (let i = Math.max(0, was - 2); i <= (lap < lapAt(LEVELS[was], 0.33) ? Math.min(most, was + 2) : was); i += 1) {
+    const e = Math.abs(LEVELS[i].mid - 0.012 - lap);
     if (e < least - 1e-9) {
       least = e;
       to = i;
     }
   }
-  /* whoever has won it has done with it */
-  return mine <= best ? Math.min(LEVELS.length - 1, Math.max(to, was + 1)) : to;
+  return to;
 }
 export const SECTORS = [0.3, 0.655];
 
@@ -268,23 +289,36 @@ export class Race {
     }
     const level = LEVELS[o.level === undefined ? 4 : o.level] || LEVELS[4];
     this.level = level;
+    /* who is the quicker of them, by where each stands: the quickest at the
+     * front, near enough, for a grid is a qualifying */
+    const order = [];
     for (let i = 0; i < (o.bots || 0); i += 1) {
-      const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
-      const own = o.field && o.field[i];
-      const spec = GT3_CARS[own ? own.car : GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
-      /* the quickest at the front, near enough: a grid is a qualifying */
       const tidy = o.bots > 1 ? i / (o.bots - 1) : 0;
       /* and where a lap is a race, not so near: with the quickest gone from
        * the front there would be twenty kilometres and nobody to pass */
       const share = this.L > 9000 ? Math.max(0, Math.min(1, tidy + ((i * 5) % 11) / 11 - 0.5)) : tidy;
       /* and nobody's qualifying is exactly what they are worth, which is what
        * gives them each other to pass */
-      const worth = Math.max(0, Math.min(1, share + (this.rand() - 0.5) * 0.4));
-      const pace = Math.min(1, paceFor(this.R.id, level.lap + level.spread * worth));
+      order.push({ i, luck: share * (1 - LUCK) + this.rand() * LUCK });
+    }
+    order.sort((a, b) => a.luck - b.luck || a.i - b.i);
+    /* the field itself is the same field every time, from its best to its
+     * last: who has nobody slower than them has nobody to race */
+    const worth = [];
+    order.forEach((e, k) => {
+      worth[e.i] = (k + 0.5) / order.length;
+    });
+    for (let i = 0; i < (o.bots || 0); i += 1) {
+      const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
+      const own = o.field && o.field[i];
+      const spec = GT3_CARS[own ? own.car : GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
+      const pace = Math.min(1, paceFor(this.R.id, lapAt(level, worth[i])));
+      const [a, b] = WORTH[this.R.id] || WORTH.gtring;
       const slot = slots.shift();
       const c = this.add({
         id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,
       });
+      c.bot.swing = FORM / (a + 2 * b * (1 - pace));
       c.model = c.bot.car;
       c.tyres = new Tyres(c.model);
     }
@@ -310,6 +344,13 @@ export class Race {
 
   add(c) {
     const e = {
+      /* (all there will ever be of it, from the start and in the one order: a
+       * car that grew its fields one by one was a different thing to the
+       * engine from the next, and everything read off twelve sorts of car
+       * is slow and made anew) */
+      id: '', name: '', spec: null, slot: 0, bot: null, player: false, guest: false, livery: 0, k: undefined, late: false,
+      tyres: null, ground: null, stand: null, heatT: 0, still: 0, start: 0, finLap: 0, revs: 0, knockT: -9, inTow: false, isOff: false,
+      offPlace: 0, offSpeed: 0, moved: false, seenBack: undefined, est: false, easy: false,
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
@@ -470,6 +511,9 @@ export class Race {
           }
         }
       }
+      if (held && c.model) {
+        this.stand(c);
+      }
       if (c.model) {
         const hard = c.walls ? hitWalls(c.model, SIZE, c.walls) : circuit().touch(c.model);
         if (hard > 0) {
@@ -551,6 +595,18 @@ export class Race {
     c.free = FREE;
     c.freeT = 0;
     c.backs += 1;
+  }
+
+  /* A tyre holds by slipping a little, so on a grid that is on a hill a car
+   * with its brakes on goes down it by the centimetre. It stands where it was
+   * put until the lights are out. */
+  stand(c) {
+    const m = c.model;
+    m.x = c.x;
+    m.z = c.z;
+    m.vx = 0;
+    m.vz = 0;
+    m.yawRate = 0;
   }
 
   /* On the grid the brake is held for the player: what the right foot does
@@ -658,8 +714,8 @@ export class Race {
         continue;
       }
       const g = wrap(o.s - c.s, this.L);
-      if (g > 3 && g < 34 && Math.abs(o.d - c.d) < 1.7 && c.speed > 25) {
-        t = Math.min(t, 1 - 0.3 * (1 - g / 34));
+      if (g > 3 && g < TOW && Math.abs(o.d - c.d) < 1.7 && c.speed > 25) {
+        t = Math.min(t, 1 - 0.3 * (1 - g / TOW));
       }
     }
     c.inTow = t < 1;
@@ -877,7 +933,12 @@ export class Race {
         return b.finLap - a.finLap || (Math.abs(t) < TICK / 2 && this.you !== undefined ? this.no(a) - this.no(b) : t);
       }
       if (home !== Boolean(b.done || b.est)) {
-        return home ? -1 : 1;
+        /* (one still out who is on a later lap than the one home did will
+         * have done more of them: home a lap down is not in front of them) */
+        const h = home ? a : b;
+        const o = home ? b : a;
+        const more = o.on && !o.late && Math.min(this.laps, o.lap) > h.finLap;
+        return home !== more ? -1 : 1;
       }
       const x = !a.on || Boolean(a.late);
       if (x !== (!b.on || Boolean(b.late))) {

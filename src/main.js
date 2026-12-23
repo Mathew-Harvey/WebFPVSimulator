@@ -559,9 +559,11 @@ MAP_MODULE_COUNT.dhridge = 23;
 /* Ryujin Point (src/maps/surf/): every file under it. */
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
-MAP_MODULE_COUNT.gtring = 16;
+MAP_MODULE_COUNT.gtring = 38;
+/* and a circuit off a map has its own entry and its survey too, a drift place
+ * its place as well */
 for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay']) {
-  MAP_MODULE_COUNT[id] = 18;
+  MAP_MODULE_COUNT[id] = id.startsWith('gt') ? 40 : 41;
 }
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
@@ -12928,6 +12930,12 @@ export async function boot({ loading, bootStart, mapId }) {
     if (rideGame !== from || rideLoading || !view || !view.downhill) {
       return;
     }
+    /* A race is on and this page came in after the lights: it films from its
+     * quad, and the car waits for the round to end. */
+    if (!from && together && together.roundWatch && together.roundWatch()) {
+      mpSay(RIDE_FILM_ONLY, 4500);
+      return;
+    }
     rideLoading = true;
     const at = view;
     const wheels = at.downhill.wheels || '';
@@ -13245,6 +13253,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
   }
   let rideToldRoom = '';
+  /* Said once a round to a page that came in after the lights. */
+  let rideToldFilm = false;
+  const RIDE_FILM_ONLY = 'A race is on.\nFilm it from your quad: B gets you a car when it is over.';
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
@@ -13261,7 +13272,15 @@ export async function boot({ loading, bootStart, mapId }) {
     if (rideGame && rideToldRoom !== room.code) {
       rideToldRoom = room.code;
     }
-    if (rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
+    const watch = Boolean(together.roundWatch && together.roundWatch());
+    if (!watch) {
+      rideToldFilm = false;
+    } else if (!rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
+      rideToldFilm = true;
+      rideToldRoom = room.code;
+      mpSay(RIDE_FILM_ONLY, 6000);
+    }
+    if (!watch && rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
       /* After the room's own welcome, which lies over this line. */
       rideTellAt = rideTellAt || performance.now() + 9000;
       if (performance.now() > rideTellAt) {
@@ -16593,7 +16612,11 @@ export async function boot({ loading, bootStart, mapId }) {
     if (firstFrameMs < 0) {
       firstFrameMs = performance.now() - BOOT_START;
     }
-    if (finishLoadingOnFrame && !rideHolds()) {
+    /* A frame the cap or the guard held back drew nothing, and the canvas
+     * still has what was there before: a race came out from under its cover
+     * with the parked quad in the middle of it. */
+    const undrawn = worldLive && !drawThis && !harnessNoDraw;
+    if (finishLoadingOnFrame && !rideHolds() && !undrawn) {
       /* The last stage is the first frame, and this IS the first frame: the
        * world is on screen behind the loading screen at the moment it goes.
        * Marking it done anywhere earlier would be a bar that reaches the end
@@ -16611,7 +16634,7 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.adoptLinkedTune();
       linkedOffer();
       rideCoverAt = riding ? performance.now() : 0;
-    } else if (rideCoverAt > 0 && (rideGame || !(ui.rideAsk || rideLoading)
+    } else if (rideCoverAt > 0 && !(rideGame && undrawn) && (rideGame || !(ui.rideAsk || rideLoading)
       || (ui.screen !== 'flight' && !linkFlying)
       || performance.now() - rideCoverAt > RIDE_COVER_MS)) {
       /* the title is passed through on the way (flyIfLinked), and a pilot who

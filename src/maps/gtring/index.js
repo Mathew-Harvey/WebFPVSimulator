@@ -41,7 +41,9 @@
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { uploadTraffic } from '../built/traffic.js';
-import { warmPrograms, sendAll } from '../../render/warm.js';
+import { warmPrograms } from '../../render/warm.js';
+import { sendAll } from '../../render/sendall.js';
+import { applyLook } from '../../render/look.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { FAMILY_MATERIALS } from '../../props/catalog.js';
@@ -62,6 +64,7 @@ import {
 } from './fabric.js';
 import { wheelParts } from './sights.js';
 import { sightOf } from '../downhill/sight.js';
+import { lensOf } from './lensline.js';
 import { hourOf, hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
 import { pick, pointAt } from './course.js';
@@ -145,8 +148,29 @@ async function walk(map, shell, R, step) {
   const q = {};
   const t0 = performance.now();
   try {
-    /* seven looks do not grow with the track: what they miss of a long one
-     * would go to the card in the middle of a lap */
+    /* seven looks at a lap of twenty kilometres leave most of it unsent: all
+     * of its shapes go first, and the walk is for what a look makes. The tone
+     * the shell lays over every world (../../main.js) is laid now, once as
+     * ever: laid after, every shape that has colours would be sent again */
+    applyLook(map.scene, shell.quad);
+    /* a tree has two shapes, for near and for nearer, and is wearing one */
+    const trees = [];
+    map.scene.traverse((o) => {
+      const l = o.userData.looks;
+      if (l && l[0] && l[1] && l[0] !== l[1]) {
+        trees.push(o);
+      }
+    });
+    const other = () => {
+      for (const o of trees) {
+        o.geometry = o.userData.looks[o.geometry === o.userData.looks[0] ? 1 : 0];
+      }
+    };
+    if (trees.length) {
+      other();
+      sendAll(shell.renderer, map.scene, cam, map.post.rtScene, trees[0].parent);
+      other();
+    }
     sendAll(shell.renderer, map.scene, cam, map.post.rtScene);
     for (let i = 0; i < WALK.length; i += 1) {
       if (i > 1 && performance.now() - t0 > WALK_MS) {
@@ -373,7 +397,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
    * bigger than its sky */
   const horizon = set.real ? map.scene.children.filter((o) => o.name === 'backdrop' || (o.material && o.material.isShaderMaterial && o.material.uniforms.uTop)) : [];
   const rings = map.scene.getObjectByName('backdrop');
-  const peak = B.far.length && rings ? peakMesh(B.far[0], rings.children[0].geometry.attributes.position.getX(0) + 36, sky.sun.at) : null;
+  const peak = B.far.length && rings ? peakMesh(B.far[0], rings.children[0].geometry.attributes.position.getX(0) + 14, sky.sun.at) : null;
   if (peak) {
     map.scene.add(peak.mesh);
     horizon.push(peak.mesh);
@@ -405,8 +429,32 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const ahead = new THREE.Vector3();
   const seen = new THREE.Vector3();
   const focus = map.updateShadowFocus;
+  /*
+   * A LONG LENS BRINGS THE AIR NEAR. The haze goes by how far a place is, and
+   * a camera on a pole a hundred and fifty metres off with a lens of ten
+   * degrees shows it as if it were twenty: so the car, the pines and the road
+   * were all laid over with cream. Seen through a long lens the air is as much
+   * clearer as the lens is longer, and a tree has its leaves by how large it is
+   * on the screen.
+   */
+  const fog = map.scene.fog;
+  const plain = { near: fog ? fog.near : 0, far: fog ? fog.far : 0, valley: light.uniforms.uDhAir.value.z, most: light.uniforms.uDhAir.value.w };
+  let reach = 1;
+  const lens = (fov) => {
+    const z = fov < 46 ? Math.min(5, 50 / fov) : 1;
+    if (z === reach || !fog || (z > 1 && Math.abs(z - reach) < 0.02)) {
+      return;
+    }
+    reach = z;
+    fog.near = plain.near * z;
+    fog.far = plain.far * z;
+    const air = light.uniforms.uDhAir.value;
+    air.z = plain.valley / z;
+    air.w = plain.most / Math.sqrt(z);
+  };
   const frame = () => {
     const now = performance.now();
+    lens(shell.camera.fov);
     light.drift(now);
     thin(shell.camera.position);
     if (keep) {
@@ -414,7 +462,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     }
     if (wood) {
       const eye = shell.camera.position;
-      wood.frame(eye);
+      wood.frame(eye, reach);
       for (const o of horizon) {
         o.position.x = eye.x;
         o.position.z = eye.z;
@@ -426,7 +474,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     paint.time.value = (now / 1000) % 3600;
     flags.time.value = (now / 1000) % 3600;
     shell.camera.getWorldDirection(ahead);
-    cars.frame(shell.camera.position);
+    cars.frame(shell.camera.position, reach);
     if (hours) {
       hours.frame(shell.camera);
       if (hours.sky !== lit) {
@@ -545,6 +593,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   };
   let asked = false;
   let gone = false;
+  const clear = sightOf(parts, G);
   map.downhill = {
     /* which cars are driven here: the race's, or the drift cars
      * (../../game/drift/circuit.js) when the set up page is asked for them */
@@ -613,7 +662,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   map.attract = {
     path: lapTour(C), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,
@@ -651,7 +700,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   /* and again for what a game has hung in the world since, with its pictures:
    * asked for on the grid, so none of it is made in a corner */
-  map.downhill.warm = () => {
+  map.downhill.warm = (mine = null) => {
+    if (mine) {
+      sendAll(shell.renderer, map.scene, shell.camera, map.post.rtScene, mine);
+    }
     const send = (t) => {
       if (t && t.isTexture && t.image && !t.isRenderTargetTexture) {
         shell.renderer.initTexture(t);

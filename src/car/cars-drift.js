@@ -33,6 +33,8 @@ import { shade } from './paint.js';
 import { DRIFT_CARS } from './specs-drift.js';
 
 const INK = '#17131f';
+/* How much wider their back tyres are than their front ones. */
+const FAT = 1.16;
 const GLASS = '#1f2b49';
 const GLASS_LIT = '#5f86b8';
 const GLASS_SKY = '#a8cbe0';
@@ -456,8 +458,9 @@ const SIX_BODY = {
   roofFront: 0, roofBack: -0.98, tumble: 0.42, bow: 0.1, crease: 0.7, swell: 0.032, flare: 0.09, flareW: 0.105,
   mirror: [0.38, 0.945, 0.8],
   open: { z: 0.45, y: 0.605 },
+  fat: FAT,
   pipe: [-2.466, 0.33],
-  wheel: { r: 0.318, width: 0.255, rim: 0.235, spokes: 6, dish: 0.075, spokeW: 0.036, seg: 24, tread: 0.02 },
+  wheel: { r: 0.318, width: 0.255, rim: 0.235, spokes: 6, dish: 0.075, spokeW: 0.036, seg: 24, groove: 0.02 },
   liveries: SIX,
   art: {
     side(P, B, L, f, dir, o) {
@@ -611,8 +614,9 @@ const COUPE_BODY = {
   roofFront: -0.05, roofBack: -1.0, tumble: 0.42, bow: 0.2, bowR: 0.08, crease: 0.66, swell: 0.05, flare: 0.075, flareW: 0.11, tuck: 0.07,
   mirror: [0.3, 1, 0.8],
   open: { z: 0.45, y: 0.63 },
+  fat: FAT,
   pipe: [-2.363, -0.27],
-  wheel: { r: 0.318, width: 0.26, rim: 0.24, spokes: 5, dish: 0.055, spokeW: 0.05, seg: 24, tread: 0.02 },
+  wheel: { r: 0.318, width: 0.26, rim: 0.24, spokes: 5, dish: 0.055, spokeW: 0.05, seg: 24, groove: 0.02 },
   liveries: COUPE,
   art: {
     side(P, B, L, f, dir, o) {
@@ -768,7 +772,8 @@ const EIGHT_BODY = {
   roofFront: -0.3, roofBack: -0.8, tumble: 0.42, bow: 0.05, bowR: 0.02, crease: 0.72, swell: 0.045, flare: 0.08, flareW: 0.105, chin: 0.02,
   mirror: [0.06, 0.955, 0.83],
   open: { z: 0.46, y: 0.565 },
-  wheel: { r: 0.323, width: 0.275, rim: 0.232, spokes: 5, dish: 0.095, spokeW: 0.062, seg: 24, tread: 0.02 },
+  fat: FAT,
+  wheel: { r: 0.323, width: 0.275, rim: 0.232, spokes: 5, dish: 0.095, spokeW: 0.062, seg: 24, groove: 0.02 },
   /* where its fire comes out: pipes along the sills */
   pipe: [-0.98, 0.98],
   liveries: EIGHT,

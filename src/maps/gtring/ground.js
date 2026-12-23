@@ -35,7 +35,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import {
-  acrossAt, circuit, INKS, nearest, perRing, pointAt, ring, roadHeight, unpack,
+  acrossAt, circuit, INKS, nearest, perRing, pointAt, pressed, ring, roadHeight, unpack,
 } from './course.js';
 import { venueGround, venueTyres } from './venueground.js';
 
@@ -486,7 +486,17 @@ export function tyreGround() {
     return venueTyres(G);
   }
   const at = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };
+  const look = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };
   let hint = -1;
+  /* the bend a few metres either side of here, the tightest of it */
+  const tight = (i) => {
+    let k = 0;
+    for (let q = -16; q <= 16; q += 4) {
+      const v = R.k[(i + q + R.n) % R.n];
+      k = v * v > k * k ? v : k;
+    }
+    return k;
+  };
   const ask = (x, z, o) => {
     if (!nearest(x, z, hint, at)) {
       hint = -1;
@@ -496,6 +506,22 @@ export function tyreGround() {
       o.drag = 3;
       o.kind = 'grass';
       return;
+    }
+    if (hint >= 0 && (at.d < 0 ? -at.d : at.d) > R.half[at.i] + 1 && tight(at.at) * (at.d < 0 ? -1 : 1) > 0.03) {
+      /* off the road by where it was a moment ago. Over the point a hairpin
+       * turns about, both legs of it are as near, and a wheel that went on
+       * down the one was still being asked after on the other, further from
+       * it by the metre: so it is looked for afresh, and that is believed
+       * where it is plainly nearer. */
+      const was = at.d < 0 ? -at.d : at.d;
+      if (nearest(x, z, -1, look) && (look.d < 0 ? -look.d : look.d) < was - 3) {
+        at.s = look.s;
+        at.d = look.d;
+        at.i = look.i;
+        at.j = look.j;
+        at.t = look.t;
+        at.at = look.at;
+      }
     }
     hint = at.at;
     const { i, j, t, d } = at;
@@ -520,6 +546,9 @@ export function tyreGround() {
       const off = d - R.lineD[i];
       const o1 = (off < 0 ? -off : off) - 2;
       o.grip = o1 > 0 ? 1.01 - 0.035 * (o1 > 3 ? 1 : o1 / 3) : 1.01;
+      if (R.dip) {
+        o.grip *= pressed(R, i, d);
+      }
       return;
     }
     if (R.measured) {

@@ -101,14 +101,19 @@ const CSS = `
 .gs.is-padded .gs-foot button[data-pad]::after { content: attr(data-pad); border-radius: 1em; padding: 2px 6px; }
 .gs-keys { margin: 12px 0 0; font: 800 12.5px/1.5 var(--ui-font); white-space: pre-line; }
 @media (max-height: 760px) { .gs { --px: 22px; padding-block: 14px; } .gs-title { font-size: 36px; margin: 6px 0 2px; } .gs-title.is-big { font-size: 50px; } .gs-row { min-height: 42px; } .gs-row button { height: 34px; } .gs-acts { margin-top: 10px; } }
-@media (max-height: 640px) { .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }
+@media (max-height: 640px) { .gs > .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }
 /* a page with more rows than the window has room for: closer first, then two
    and two (fit() below) */
-.gs.is-tight { padding-top: 12px; } .gs.is-tight :is(.gs-keys, .gs-bars) { display: none; }
+.gs.is-tight { padding-top: 12px; } .gs.is-tight > :is(.gs-keys, .gs-bars) { display: none; }
 .gs.is-tight .gs-title { margin: 5px 0 2px; } .gs.is-tight .gs-line { margin-bottom: 5px; } .gs.is-tight .gs-acts { margin-top: 10px; }
 .gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row button.gs-open { height: auto; min-height: 32px; padding-block: 2px; font-size: 17px; } .gs.is-tight .gs-row small { margin-top: 0; }
 .gs.is-tight .gs-paints { margin-top: 2px; } .gs.is-tight .gs-paints i { height: 12px; }
 .gs.is-two { width: min(720px, calc(var(--vw) - 36px)); } .gs.is-two .gs-row small { display: none; }
+/* the rows a page folds away, and what the row in hand has to say */
+.gs-note { min-height: 40px; margin: 6px 0 0; } .gs-note > :is(p, .gs-bars) { margin: 0; } .gs-note .gs-bars { grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; }
+.gs .gs-row.is-more { grid-template-columns: 1fr; min-height: 0; } .gs .gs-row.is-more button { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; height: auto; min-height: 36px; padding: 5px 8px; font: 800 12.5px/1.25 var(--ui-font); box-shadow: none; background: none; border-style: dashed; }
+.gs-row.is-more b { font: 900 italic 15px/1.1 var(--ui-font); } .gs-row.is-more em { font-style: normal; opacity: .78; }
+.gs.is-tight .gs-note { min-height: 34px; margin-top: 3px; } .gs.is-two .gs-row.is-more:has(span) { grid-column: 1 / -1; }
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
 /* a finger is no smaller for the page being tight */
 @media (pointer: coarse) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-acts button { min-height: 44px; } }
@@ -132,6 +137,8 @@ const CSS = `
   .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: 15px; } .gs .gs-row button.gs-open { height: auto; min-height: 34px; font-size: 14px; padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-row button, .gs.is-tight .gs-row button { height: 44px; }
+  .gs .gs-row.is-more button { min-height: 44px; padding: 2px 6px; font-size: 12px; } .gs.is-short .gs-row > span { font-size: 12px; }
+  .gs .gs-note { min-height: 17px; margin-top: 2px; } .gs .gs-note .gs-bars { grid-template-columns: repeat(4, auto 1fr); gap: 6px; }
   .gs-foot, .gs.is-wide .gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 9px; margin-top: 6px; padding-block: 4px 10px; }
   .gs-foot:not(:has(.gs-more > :nth-child(3))) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
   .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 4px; font-size: 13px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
@@ -248,6 +255,10 @@ export function resultActs(panel, {
   };
 }
 
+/* Whether the rest of the rows are out, on a page that folds them: kept as
+ * long as the page is, so whoever wants them all has them after every race. */
+let unfolded = false;
+
 /*
  * `read` answers what the page says now, and is asked again after every
  * press, so a row that changes another row needs nothing said about it:
@@ -272,6 +283,12 @@ export function resultActs(panel, {
  *
  * Leave is the last white button of every one of them, put there here.
  *
+ * `first` folds the page: the names of the rows that are always there. The
+ * others are behind one button, More, with what the nearest of them are set
+ * to on it, and what a row has to say (its `small`, the car's bars) is said in
+ * one place under the rows, for the row in hand. A game with eleven rows had a
+ * page as tall as the window and the car behind it.
+ *
  * `back` is what Escape and B do: true if it went somewhere, back to the
  * results the page was opened from. With nothing behind it they are Leave, for
  * a player on their own; in a room they are the pause, which has Leave on it,
@@ -279,12 +296,13 @@ export function resultActs(panel, {
  * row is turned, after it has: the click, the saving, the car changed.
  */
 export class SetupSheet {
-  constructor(host, read, { back = null, turned = null } = {}) {
+  constructor(host, read, { back = null, turned = null, first = null } = {}) {
     sheetLook();
     this.read = read;
     this.back = back;
     this.turned = turned;
-    this.el = make('div', 'gs is-setup');
+    this.first = first;
+    this.el = make('div', `gs is-setup${this.first ? ' is-short' : ''}`);
     host.append(this.el);
     this.at = null;
     this.fitted = () => this.fit();
@@ -298,11 +316,36 @@ export class SetupSheet {
     return Boolean(this.el);
   }
 
+  /* What the page says now, and with some of its rows folded the button that
+   * has the others, which is a row like any other to a key or a pad. */
+  said() {
+    const s = this.read();
+    if (!this.first) {
+      return s;
+    }
+    const rest = s.rows.filter((r) => !this.first.includes(r.name));
+    if (rest.length > 1) {
+      const act = () => {
+        unfolded = !unfolded;
+        this.at = unfolded ? s.rows.indexOf(rest[0]) : s.rows.length - 1;
+        this.draw();
+      };
+      s.rows = [...s.rows, { name: unfolded ? 'Fewer settings' : 'More settings', rest: unfolded ? [] : rest.slice(0, 3), turn: act, open: act }];
+    }
+    return s;
+  }
+
+  /* Whether a row is on the page as it stands. */
+  shown(i) {
+    const r = this.s.rows[i];
+    return !this.first || unfolded || !r || Boolean(r.rest) || this.first.includes(r.name) || !this.s.rows.some((q) => q.rest);
+  }
+
   draw() {
     if (!this.el) {
       return;
     }
-    const s = this.read();
+    const s = this.said();
     const more = [...(s.more || [])];
     if (s.lists && hasLists(STEAM_EDITION)) {
       /* before the last of them: filming is last in every game */
@@ -317,27 +360,49 @@ export class SetupSheet {
     if (this.at === null || this.at >= this.n) {
       this.at = s.rows.length;
     }
+    /* a row nobody can see is in hand: somebody has come back to it */
+    if (!this.shown(this.at)) {
+      unfolded = true;
+      this.draw();
+      return;
+    }
     const top = this.el.scrollTop;
     const out = [make('span', 'gs-tag', s.tag), make('h2', 'gs-title', s.title)];
     if (s.line) {
       out.push(make('p', 'gs-line', s.line));
     }
-    if (s.bars) {
-      const bars = make('div', 'gs-bars');
-      for (const [name, v, c] of s.bars) {
-        const i = make('i');
-        i.style.setProperty('--w', `${Math.round(v * 100)}%`);
-        i.style.setProperty('--c', c);
-        bars.append(make('span', '', name), i);
-      }
+    const bars = make('div', 'gs-bars');
+    for (const [name, v, c] of s.bars || []) {
+      const i = make('i');
+      i.style.setProperty('--w', `${Math.round(v * 100)}%`);
+      i.style.setProperty('--c', c);
+      bars.append(make('span', '', name), i);
+    }
+    if (s.bars && !this.first) {
       out.push(bars);
     }
-    if (s.best) {
+    if (s.best && !this.first) {
       out.push(make('p', 'gs-line', s.best));
     }
     const rows = make('div', 'gs-rows');
     s.rows.forEach((r, i) => {
       const row = make('div', `gs-row${i === this.at ? ' is-on' : ''}`);
+      if (!this.shown(i)) {
+        return;
+      }
+      if (r.rest) {
+        const b = press('', r.open);
+        b.append(make('b', '', r.name));
+        for (const e of r.rest) {
+          const w = make('span');
+          w.append(make('em', '', e.name), ' ', make('i', '', e.value));
+          b.append(w);
+        }
+        row.classList.add('is-more');
+        row.append(b);
+        rows.append(row);
+        return;
+      }
       const v = make('b', '', r.open ? '' : r.value);
       const page = Boolean(r.open) && !r.turn;
       if (r.open) {
@@ -348,7 +413,7 @@ export class SetupSheet {
         o.setAttribute('aria-label', `${tr(r.name)}: ${tr(r.value)}`);
         v.append(o);
       }
-      if (r.small) {
+      if (r.small && !this.first) {
         (page ? v.firstElementChild : v).append(make('small', '', r.small));
       }
       if (r.paints) {
@@ -379,6 +444,15 @@ export class SetupSheet {
       rows.append(row);
     });
     out.push(rows);
+    if (this.first) {
+      const note = make('div', 'gs-note');
+      const r = s.rows[this.at];
+      /* with nothing to say of that one, the best there is, or what the top
+       * row has: that a lap is too tight for a field is why there is no race */
+      const up = s.rows.find((e) => e.small && this.first.includes(e.name));
+      note.append(r && r.name === 'Car' && s.bars ? bars : make('p', 'gs-line', (r && r.small) || s.best || (up ? up.small : '')));
+      out.push(note);
+    }
     const g = s.rows.length;
     const go = make('div', 'gs-acts');
     go.append(press(s.go.label, s.go.act, `gs-go${this.at === g ? ' is-on' : ''}`));
@@ -450,6 +524,9 @@ export class SetupSheet {
       return;
     }
     this.s.rows[i].turn(d);
+    if (this.s.rows[i].rest) {
+      return;
+    }
     if (this.turned) {
       this.turned();
     }
@@ -479,7 +556,9 @@ export class SetupSheet {
         const to = nextThatWay(all, all[this.at - g - 1], down ? 'down' : 'up');
         this.at = to ? g + 1 + all.indexOf(to) : (down ? 0 : g);
       } else {
-        this.at = (this.at + (down ? 1 : this.n - 1)) % this.n;
+        do {
+          this.at = (this.at + (down ? 1 : this.n - 1)) % this.n;
+        } while (!this.shown(this.at));
       }
       this.draw();
       const on = this.el.querySelector('.gs-row.is-on, button.is-on');

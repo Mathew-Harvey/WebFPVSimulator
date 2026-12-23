@@ -333,10 +333,11 @@ surveys themselves.
     Lines, woods    OpenStreetMap, (c) OpenStreetMap contributors, Open
     and houses      Database Licence 1.0
                     (https://opendatacommons.org/licenses/odbl/)
-    reiho.js        Source: Geospatial Information Authority of Japan, GSI
-                    Tiles (seamless aerial photographs, and the 1 m elevation
-                    tiles), under its terms, Public Data License 1.0. Made by
-                    editing GSI Tiles
+    reiho.js        Source: Geospatial Information Authority of Japan (GSI),
+                    GSI Tiles (seamless aerial photographs, and the 1 m
+                    elevation tiles DEM1A), Public Data License (Version 1.0).
+                    Created by the WebFPV project by editing GSI Tiles; it is
+                    not GSI's own work
                     (https://www.gsi.go.jp/ENGLISH/page_e30286.html)
     drhoshi.js      The same Authority's: aerial photographs, and laser
     drkiri.js       heights as 1 m and 5 m elevation tiles. Made by
@@ -351,26 +352,35 @@ surveys themselves.
                     which are 3DEP's, SRTM's and GMTED2010's, courtesy of the
                     U.S. Geological Survey, and ETOPO1's of the U.S. National
                     Oceanic and Atmospheric Administration
-    mount.js        (c) State of New South Wales (Spatial Services, a business
-                    unit of the Department of Customer Service NSW): NSW
-                    Imagery, Creative Commons Attribution
-                    (https://data.nsw.gov.au/data/dataset/nsw-imagery), and
-                    the 5 metre elevation service, Creative Commons
+    mount.js        (c) State of New South Wales. For current information go
+                    to www.nsw.gov.au. NSW Imagery ((c) Department of Customer
+                    Service 2020) and the NSW 5 metre elevation service (DFSI
+                    2019), both of Spatial Services, Creative Commons
+                    Attribution 4.0
+                    (https://creativecommons.org/licenses/by/4.0/), changed
+                    (https://data.nsw.gov.au/data/dataset/nsw-imagery)
     ridge.js        Map services and data available from U.S. Geological
-                    Survey, National Geospatial Program: NAIP photographs and
-                    3DEP heights, in the public domain
-    nuit.js         IGN France, BD ORTHO and RGE ALTI, Licence Ouverte 2.0
+                    Survey, National Geospatial Program: NAIP Plus photographs
+                    and 3DEP heights, free and in the public domain
+    nuit.js         IGN France, BD ORTHO and RGE ALTI as they were served in
+                    December 2026 (https://geoservices.ign.fr), Licence Ouverte
+                    / Open Licence 2.0
                     (https://www.etalab.gouv.fr/licence-ouverte-open-licence)
-    ardennes.js     Sources des données : Service public de Wallonie (SPW),
-                    orthophotographs and the terrain model of 2021 and 2022
-                    (https://geoportail.wallonie.be)
-    parco.js        Regione Lombardia, the 5 metre terrain model
-                    (https://www.geoportale.regione.lombardia.it). Looked at
-                    for the measuring: Ortofoto 2021, Fonte/Proprietà: Agenzia
-                    per le erogazioni in agricoltura (AGEA)
-    eifel.js        (c) GeoBasis-DE / LVermGeoRP 2025, dl-de/by-2-0,
-    eifelgp.js      www.lvermgeo.rlp.de, digital orthophotographs (DOP20) and
-                    terrain model (DGM1), changed
+    ardennes.js     Source : Service public de Wallonie (SPW), Orthophotos -
+                    Vues aériennes les plus récentes (2025-09-20)
+                    (https://geodata.wallonie.be/id/5cdf9d21-918b-4c9b-9141-dd0d09a2ec31)
+                    and Relief de la Wallonie - Modèle Numérique de Terrain
+                    (MNT) 2021-2022 (2024-01-23)
+                    (https://geodata.wallonie.be/id/a004e570-99d6-4fe5-b83d-49b774409278),
+                    Creative Commons Attribution 4.0, changed
+    parco.js        Regione Lombardia, DTM 5x5 - Modello digitale del terreno,
+                    edition of 2015 (https://www.geoportale.regione.lombardia.it),
+                    Creative Commons Attribution 4.0, changed. Looked at for the measuring: Ortofoto AGEA 2021 -
+                    Regione Lombardia, Fonte/Proprietà: Agenzia per le
+                    Erogazioni in Agricoltura (AGEA)
+    eifel.js        (c) GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0,
+    eifelgp.js      www.lvermgeo.rlp.de [Daten bearbeitet]: digital
+                    orthophotographs (DOP20) and terrain model (DGM1)
                     (https://www.govdata.de/dl-de/by-2-0)
 
 As data drawn from an open database, the files stay under that database's own

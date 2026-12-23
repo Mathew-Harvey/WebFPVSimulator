@@ -49,7 +49,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import { CarModel } from '../../car/carmodel.js';
-import { circuit, ring, nearest } from '../../maps/gtring/course.js';
+import {
+  circuit, leanAt, nearest, pressed, ring,
+} from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { racePath, speedsFor } from './line.js';
 
@@ -76,11 +78,21 @@ const SHED = 9.6;
  * first lap, when there are ten of them in one corner. */
 const GAP = 0.025;
 const GAP_FIRST = 0.12;
+/* How far into a race, metres, before they get on with it. */
+const SETTLED = 3000;
 /* How far behind a car beside it, metres, is far enough to be the one that
  * gives the bend up: going round the outside of it, and on the inside, where
  * it takes most of two car lengths because the other one can see it there. */
 const BEHIND_OUT = 3;
 const BEHIND_IN = 9;
+/* The middle of the road to the furthest across it a car can be, metres, where
+ * two abreast have no bend left between them. */
+const NARROW = 3.4;
+/* Of the bends taken with somebody right behind, how many go wrong for the
+ * driver with no head at all. */
+const SLIPS = 0.6;
+/* What more of the car the one with no fear at all uses to get by. */
+const DARE = 0.07;
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
@@ -112,6 +124,8 @@ export const DRIVERS = [
   { name: 'Tombo', craft: 0.82, nerve: 0.85, head: 0.55, start: 0.7 },
 ];
 
+/* How far behind a car the hole it leaves in the air can be felt, metres. */
+export const TOW = 55;
 const SOFT = 1.6;
 /* A place across the road kept between two others, coming up to either of
  * them along a curve: a car that ran along the edge and then turned off it at
@@ -139,7 +153,7 @@ export function revsFor(car, much) {
 }
 
 /* Standing on the road, and not only slow to get off the grid. */
-const stopped = (c) => c.speed < 1.2 && (c.still || 0) > 1.5;
+const stopped = (c) => (c.speed < 1.2 && (c.still || 0) > 1.5) || (c.speed < 2.5 && (c.still || 0) > 4);
 
 export class Driver {
   constructor(spec, who, pace, seed) {
@@ -165,12 +179,27 @@ export class Driver {
     this.off = 0;
     this.phase = this.rand() * 6.28;
     this.clock = 0;
+    /* a good few corners and a bad few: where its form is, where it is going,
+     * how long till it goes somewhere else, and what of its pace the best of
+     * it is worth, which the race says for the circuit (./race.js) */
+    this.form = this.rand() * 2 - 1;
+    this.formTo = this.rand() * 2 - 1;
+    this.formT = 12 + this.rand() * 24;
+    this.swing = 0.01;
+    this.turn = -1;
+    this.dived = -1;
     this.pass = 0;
     this.passSide = 0;
     this.rest = 0;
     this.moved = 0;
     this.slip = 0;
     this.lost = 0;
+    this.lostTo = 0;
+    this.target = null;
+    this.cover = 0;
+    this.boxed = false;
+    this.rescue = false;
+    this.tries = 0;
     this.back = 0;
     this.stuck = 0;
     this.edge = 1;
@@ -226,19 +255,23 @@ export class Driver {
     const v = this.car.speed;
     const room = R.half[i] - 1.05;
     /* round a tight bend a car stands across its lane */
-    const wide = WIDE + Math.min(0.7, 10 * Math.max(Math.abs(R.k[i]), Math.abs(R.k[(i + 6) % n])));
+    const wide = WIDE + Math.min(1.2, 16 * Math.max(Math.abs(R.k[i]), Math.abs(R.k[(i + 6) % n])));
 
-    /* on the first lap there are ten others on cold tyres, and they know it */
-    const calm = me.lap !== undefined && me.lap <= 1 && cars.length > 3;
+    /* at first there are ten others on cold tyres, and they know it. Not for
+     * all of a first lap: where a race is one lap that was all of the race */
+    const calm = me.lap !== undefined && me.lap <= 1 && me.dist < SETTLED && cars.length > 3;
 
     /* how far it is to the next real corner, and which way it goes */
     let toCorner = 400;
     let dir = 0;
-    for (const c of R.corners) {
+    let turn = -1;
+    for (let q = 0; q < R.corners.length; q += 1) {
+      const c = R.corners[q];
       const g = ((c.s0 - me.s + L) % L);
       if (g < toCorner && c.radius < 100) {
         toCorner = g;
         dir = c.dir;
+        turn = q;
       }
     }
 
@@ -290,13 +323,23 @@ export class Driver {
         }
         /* and into a bend it is the one behind that gives the road up, and
          * who is behind is who has less to show for it: on the inside a nose
-         * by the other's back wheel is enough, round the outside it is not */
-        if (g > ((me.d - c.d) * dir > 0 ? BEHIND_IN : BEHIND_OUT) && toCorner < 30 + v * 1.2 && Math.abs(across) < 3.2) {
-          limit = Math.min(limit, c.speed + (g > 3.4 ? -1 : 0.2));
+         * by the other's back wheel is enough, round the outside it is not.
+         * Where the road is two cars wide and no more, nobody goes round a
+         * bend with anybody */
+        if (g > (room < NARROW ? 0 : ((me.d - c.d) * dir > 0 ? BEHIND_IN : BEHIND_OUT)) && toCorner < 30 + v * 1.2 && Math.abs(across) < 3.2) {
+          limit = Math.min(limit, c.speed + (room < NARROW ? -2 : (g > 3.4 ? -1 : 0.2)));
         }
       }
+      if (g > 0.5 && g < 24 && dv > 1 && !(this.away > 0) && !stopped(c)) {
+        limit = Math.min(limit, this.clear(me, c, v));
+      }
       if (g > 0) {
-        let mine = Math.abs(across) < 2.15 || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
+        /* (coming up on one fast, half beside it is behind it, unless this one
+         * is on its way by) */
+        let mine = Math.abs(across) < (dv > 4 && g > 6 && c.speed > 12 && !(this.pass > 0 && c === this.target) ? 3.1 : 2.15) || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
+        /* a lot slower, on a road with no more than room for the two: it has
+         * been in trouble, and wherever it is now it may be anywhere by then */
+        mine = mine || (room < 3.8 && dv > 8 && g > 8 && !(this.pass > 0 && c === this.target));
         if (!mine && g > 8 && dv > 1) {
           /* not in the way now, and it may be where the two of them meet:
            * the line crosses the road and so does everybody on it */
@@ -318,7 +361,7 @@ export class Driver {
           limit = Math.min(limit, 7 + c.speed);
         } else if (mine && stopped(c) && g > 3.6) {
           /* and behind one, back far enough to turn out from */
-          limit = Math.min(limit, g > 10.5 ? Math.sqrt(16 * (g - 10.5)) + 0.5 : c.speed);
+          limit = Math.min(limit, g > 13.5 ? Math.sqrt(16 * (g - 13.5)) + 0.5 : c.speed);
         } else if (mine && g > 3.6) {
           /* not into the back of it: a car's length and a bit, and the
            * room it takes to lose what is being gained */
@@ -341,17 +384,27 @@ export class Driver {
       }
     }
 
-    /* HOW MUCH OF THE CAR is used just now: the swing of a race, and, with
-     * somebody close behind, the odd corner that goes wrong */
-    const swing = Math.sin(this.clock * 0.062 + this.phase) * 0.006 + Math.sin(this.clock * 0.171 + this.phase * 2.3) * 0.004;
+    /* HOW MUCH OF THE CAR is used just now: the form it is in, and, with
+     * somebody close behind into a bend, the odd one that goes wrong: in too
+     * deep, two metres wide of the line and late on the gas */
+    this.formT -= dt;
+    if (this.formT <= 0) {
+      this.formT = 14 + this.rand() * 26;
+      this.formTo = this.rand() * 2 - 1;
+    }
+    this.form += (this.formTo - this.form) * dt * 0.25;
     if (this.lost > 0) {
       this.lost -= dt;
-    } else if (behind && gapB < 11 && v > 25 && this.rand() < dt * 0.03 * (1 - who.head)) {
-      this.lost = 0.9 + this.rand() * 0.9;
+    } else if (turn >= 0 && turn !== this.turn && toCorner < 6 + v * 0.5) {
+      this.turn = turn;
+      if (behind && gapB < 13 && v > 14 && !calm && !beside && this.rand() < SLIPS * (1 - who.head)) {
+        this.lost = 3;
+        this.lostTo = -dir * 2.2;
+      }
     }
     const W = this.car.wheels;
     const warm = Math.min(1, (W[0].warm + W[1].warm + W[2].warm + W[3].warm) / 4 + 0.004);
-    this.edge = Math.min(1, this.pace + swing + (this.lost > 0 ? 0.03 : 0)) * warm * (calm ? 0.985 : 1);
+    this.edge = Math.min(1, this.pace + this.form * this.swing - (this.lost > 0 ? 0.07 : 0) + (this.pass > 0 ? DARE * who.nerve : 0)) * warm * (calm ? 0.985 : 1);
 
     const bend = Math.abs(R.k[(i + 5) % R.n]);
     let want = 0;
@@ -364,14 +417,15 @@ export class Driver {
       this.away -= v * dt;
       want = this.row - lineD;
     } else if (this.pass > 0) {
-      this.pass -= parked && v < 8 ? 0 : dt;
       const c = this.target;
       const g = c && c.on ? wrap(c.s - me.s, L) : -99;
+      /* (nobody gives it up half way by) */
+      this.pass -= (parked && v < 8) || (g < 4 && this.pass < 1) ? 0 : dt;
       const left = c ? (this.passSide > 0 ? room - c.d : room + c.d) : 0;
       if (g < -6.5) {
         this.pass = 0;
         this.rest = 0.6;
-      } else if (this.pass <= 0 || g > 45 || (g > 5 && left < 2) || (g > 5.2 && !parked && (bend > 0.012 || racePath().grade[(i + 12) % R.n] < -0.12))) {
+      } else if (this.pass <= 0 || g > 45 || (g > 5 && left < 2) || (g > (this.passSide * dir > 0 ? 7 : 5.2) && !parked && (bend > 0.012 || racePath().grade[(i + 12) % R.n] < -0.12))) {
         /* the door was shut, or the corner came first */
         this.pass = 0;
         this.rest = 1.6 + 2.4 * this.rand();
@@ -380,11 +434,15 @@ export class Driver {
       }
     } else if (front && (this.rest <= 0 || parked)) {
       const closing = v - front.speed;
-      const time = gapF / Math.max(6, v);
-      const better = this.pace - (front.pace || 0);
-      const run = parked || closing > 0.5 || (time < 0.5 && better > 0.003) || front.speed < 20;
       const steep = racePath().grade[(i + 12) % R.n] < -0.1;
-      if (parked || (run && !steep && !(calm && me.dist < 420) && gapF < 8 + 4 * who.nerve + Math.max(0, closing) * 2.5 && gapF > 4 && bend < 0.0075 && (toCorner > 25 + v * 0.5 || closing > 6))) {
+      const braking = front.model ? front.model.accX < -4 : false;
+      /* A RUN AT IT: out of the tow with enough road left to be beside it
+       * before the bend. Behind one that is only braking for the corner
+       * first, everybody is closing, and that is no run. */
+      const run = !braking && closing > 0.7 && gapF < 7 + 4 * who.nerve + closing * 3 && toCorner > v * 0.9 && (toCorner / v) * closing > gapF - 4;
+      /* OR A DIVE: close enough at the brakes to be there with them */
+      const dive = toCorner > v * 0.5 && toCorner < v * 2.6 && gapF < 5 + 5 * who.nerve && closing > -0.6 && turn !== this.dived;
+      if (parked || (!steep && !(calm && me.dist < 420) && gapF > 4 && ((run && bend < 0.0075) || (dive && bend < 0.01) || (front.speed < 12 && v > 22 && bend < 0.0075)))) {
         /* the inside of what comes next, unless they are already there */
         const inside = dir || 1;
         const roomIn = inside > 0 ? room - front.d : room + front.d;
@@ -393,11 +451,12 @@ export class Driver {
         let side = 0;
         if (roomIn > need) {
           side = inside;
-        } else if (roomOut > need && (parked || toCorner > 110)) {
+        } else if (roomOut > need && (parked || toCorner > v * 1.8)) {
           side = -inside;
         }
         if (side) {
-          this.pass = 5;
+          this.pass = 7;
+          this.dived = turn;
           this.passSide = side;
           this.target = front;
           want = clamp(front.d + side * 2.7, -room, room) - lineD;
@@ -407,6 +466,9 @@ export class Driver {
       /* one move, to the inside, early, and then it is kept to */
       this.cover = dir * 2.4 * who.nerve;
       this.moved = 9;
+    }
+    if (this.lost > 0 && this.pass <= 0) {
+      want = this.lostTo;
     }
     if (this.moved > 5.5 && this.pass <= 0 && toCorner > 20) {
       want = this.cover;
@@ -438,7 +500,7 @@ export class Driver {
     if (Math.abs(this.off) > 0.5 || Math.abs(this.want) > 0.5 || beside) {
       const s = this.spec;
       const mu = s.gripF * 0.88 * this.edge;
-      const q = 6;
+      const q = 4;
       const { grade } = racePath();
       for (let m = 2; m < 12 + v * 0.75; m += 4) {
         const j = (i + m) % n;
@@ -468,7 +530,42 @@ export class Driver {
     this.limit = limit;
     /* the tow: straight behind and close */
     const inTow = front && Math.abs(front.d - me.d) < 1.6 && v > 25;
-    this.car.tow = inTow ? 1 - 0.3 * clamp(1 - gapF / 34, 0, 1) : 1;
+    this.car.tow = inTow ? 1 - 0.3 * clamp(1 - gapF / TOW, 0, 1) : 1;
+  }
+
+  /*
+   * WHERE THE TWO OF THEM WILL BE, on the ground and not on the lap: in a
+   * hairpin the inside of the road is half as long as its middle, and two
+   * cars with a length of road between them by the lap are nose to door.
+   * Each goes on round the bend it is in. How fast this one may go for not
+   * being where the other is, as it gets there: it is the one behind.
+   */
+  clear(me, c, v) {
+    const m = this.car;
+    const o = c.model;
+    const dx = c.x - me.x;
+    const dz = c.z - me.z;
+    const ahead = dx * me.hx + dz * me.hz;
+    if (ahead < 1 || v < 4) {
+      return 999;
+    }
+    const mine = m.held * 0.5;
+    const his = o ? o.held * 0.5 : 0;
+    /* what one sheds the other will have to */
+    const ax = -c.hz * his + mine * me.hz + (o ? Math.min(0, o.accX) * c.hx * 0.5 : 0);
+    const az = c.hx * his - mine * me.hx + (o ? Math.min(0, o.accX) * c.hz * 0.5 : 0);
+    const ux = c.vx - me.vx;
+    const uz = c.vz - me.vz;
+    for (let t = 0.12; t < 1.1; t += 0.16) {
+      const x = dx + (ux + ax * t) * t;
+      const z = dz + (uz + az * t) * t;
+      const along = x * c.hx + z * c.hz;
+      const over = z * c.hx - x * c.hz;
+      if (Math.abs(along) < 5 && Math.abs(over) < 2.15) {
+        return Math.max(2, c.vx * me.hx + c.vz * me.hz - 0.6 + t * 3);
+      }
+    }
+    return 999;
   }
 
   /* One step of the car, with the hands and feet for it. `held` keeps the
@@ -513,9 +610,11 @@ export class Driver {
     const k = (2 * side) / Math.max(9, L2);
     const s = this.spec;
     const go = mv ? Math.atan2(car.v + car.yawRate * car.a, Math.max(2, car.u)) : 0;
-    const need = k * v * v;
+    /* what a trough round the inside of a bend does for it */
+    const lean = R.dip && R.dip.on[i] > 0 ? leanAt(R, i, this.at.d) : 0;
+    const need = k * v * v - lean * 9.81;
     /* the slip that much side force takes, most of the peak at the most */
-    const stick = Math.min(1, (car.wheels[0].grip + car.wheels[1].grip) / 2 + 0.02);
+    const stick = Math.min(pressed(R, i, this.at.d), (car.wheels[0].grip + car.wheels[1].grip) / 2 + 0.02);
     const hold = stick * s.gripF * (9.81 + (0.61 * (s.downF + s.downR) * v * v) / s.mass);
     const f = clamp(need / hold, -0.98, 0.98);
     const slip = s.peakF * (0.795 * f + 0.25 * f * f * f);
@@ -533,6 +632,11 @@ export class Driver {
     const lead = Math.max(1, Math.round((v * EARLY) / R.step));
     let target = V[(i + lead) % n] * e;
     target = Math.min(target, this.limit);
+    if (R.dip) {
+      /* round the outside of a trough, not in it, where the line is quick */
+      const f1 = (i + lead) % n;
+      target *= Math.sqrt(pressed(R, f1, R.lineD[f1] + this.off) / pressed(R, f1, R.lineD[f1]));
+    }
     const wide = Math.abs(this.at.d) > R.half[i] + 0.6;
     if (wide) {
       /* on the grass: no quicker than it can be turned back at */
@@ -572,6 +676,9 @@ export class Driver {
     if (wide) {
       thr = Math.min(thr, 0.6);
     }
+    if (this.lost > 0) {
+      thr = Math.min(thr, 0.8);
+    }
     input.throttle += clamp(thr - input.throttle, -14 * dt, 7 * dt);
     input.brake += clamp(brk - input.brake, -7.4 * dt, 7.4 * dt);
     /* going nowhere, or round the wrong way: it gets itself pointed down the
@@ -584,6 +691,15 @@ export class Driver {
     }
     if (this.back > 0 || v < 1.5 || face < 0.35) {
       this.recover(dt, v, face, i);
+    } else if (car.u < -0.5) {
+      /* still rolling back from having backed up: it is stopped first. It
+       * used to be steered like a car going forwards, out of gear, till it
+       * had rolled over the road and off the far side of it */
+      input.brake = 1;
+      input.throttle = 0;
+      if (car.gear < 1 && car.shiftT <= 0) {
+        car.shift(1);
+      }
     } else if (v > 6) {
       this.stuck = 0;
       this.lost = Math.max(0, this.lost);

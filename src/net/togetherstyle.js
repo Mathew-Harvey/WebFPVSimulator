@@ -224,6 +224,11 @@ export const TOGETHER_CSS = `
 #tg .room .count { position: absolute; right: 8px; bottom: 8px; z-index: 1; padding: 3px 9px; background: var(--ink); color: var(--cream); font-weight: 900; font-size: 13px; }
 #tg .room .count.full { background: var(--bail); color: var(--ink); }
 #tg .room .tg-lock { position: absolute; left: 8px; top: 8px; z-index: 1; padding: 2px 8px; background: var(--amber); border: 3px solid var(--ink); font-weight: 900; font-size: 11px; text-transform: uppercase; }
+#tg .room .tg-live { position: absolute; right: 8px; top: 8px; z-index: 1; padding: 2px 9px; background: var(--bail); border: 3px solid var(--ink); font-weight: 900; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+#tg .room .tg-live.soon { background: var(--amber); }
+#tg .room .film { display: block; margin-top: 2px; font-weight: 900; font-size: 12px; color: var(--ink); }
+#tg .live-band { margin: 0 0 18px; padding: 10px 12px 14px; background: var(--paper-2); border: 4px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+#tg .live-band .say { margin: 2px 0 10px; font-size: 14px; }
 #tg .room .faces { position: absolute; left: 8px; bottom: 6px; z-index: 1; display: flex; }
 #tg .room .faces .tg-face { margin-right: -9px; }
 #tg .room .body { padding: 10px 12px 12px; display: grid; gap: 6px; }

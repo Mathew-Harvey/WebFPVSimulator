@@ -135,6 +135,11 @@ export class CarModel {
          * peaks of it; and the speed the rubber slides over the road, m/s */
         slipR: 0, slipA: 0, slide: 0, speed: 0, push: 0,
         fx: 0, fy: 0,
+        /* and what step() works out for itself on the way. Every one of them
+         * is here from the start, and a number from the start: a field that
+         * comes later, or was once nothing at all, has every number written to
+         * it made a new thing for the collector to pick up */
+        gy: NaN, rise: 0, nx: 0, nz: 0, cos: 1, sin: 0, along: 0, fxNow: 0, stiff: 0, most: 0, brake: 0, hot: 0,
       });
     }
     this.out = {
@@ -145,6 +150,8 @@ export class CarModel {
     };
     this.auto = true;
     this.tow = 1;
+    this.shifts = 0;
+    this.driveT = 0;
     this.setSpec(spec);
     this.reset({});
   }
@@ -227,7 +234,7 @@ export class CarModel {
       w.spin = 0;
       w.load = w.front ? this.restF : this.restR;
       w.comp = 0;
-      w.gy = null;
+      w.gy = NaN;
       w.rise = 0;
       w.push = 0;
       w.fx = 0;
@@ -497,7 +504,8 @@ export class CarModel {
     const face = speed > 0.1 ? (u * u) / (speed * speed) : 1;
     /* sideways a wing is a board: it drags more and holds down less */
     const cosA = Math.max(0, u) / Math.max(speed, 0.1);
-    const downF = q * s.downF * this.tow * cosA * cosA;
+    /* (a wing in somebody's wake holds less, by a share a car can say) */
+    const downF = q * s.downF * (s.wake === undefined ? this.tow : 1 - (1 - this.tow) * s.wake) * cosA * cosA;
     const downR = q * s.downR * cosA * cosA;
     const drag = q * s.cda * this.tow * (1 + 0.9 * (1 - face));
     let sumN = 0;
@@ -521,7 +529,7 @@ export class CarModel {
       under += gy * 0.25;
       const corner = this.y + this.pitch * w.ax - this.roll * w.ay;
       const comp = gy - corner;
-      let rise = w.gy === null ? 0 : (gy - w.gy) / dt;
+      let rise = Number.isNaN(w.gy) ? 0 : (gy - w.gy) / dt;
       w.gy = gy;
       rise = clamp(rise, -3, 3);
       w.rise = rise;

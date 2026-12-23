@@ -29,9 +29,10 @@
  */
 
 import { nearest, pointAt } from './course.js';
+import { ridge } from './drygold.js';
 import { Frame, spell, SURFACE } from './kit.js';
 import {
-  camp, clear, cutBack, fence, footbridge, has, mast, parkedCar, pits, shade, terrace, walkway,
+  building, camp, clear, cutBack, fence, footbridge, has, mast, parkedCar, pits, shade, terrace, walkway,
 } from './places.js';
 import {
   chalet, dice, encamp, lodge, parasol, plot, sunPanels, wallOf, works,
@@ -1155,6 +1156,17 @@ function nuit(Y) {
   let museum = false;
   return {
     take(t) {
+      if (has(t, /big modern square block.*true size/)) {
+        /* seven slices of it, fanned round the bend it stands inside of:
+         * one block, square to the first of them */
+        if (!Y.count.square) {
+          Y.note('square');
+          building(Y, {
+            ...t, x: 526, z: 195, hx: -0.957, hz: 0.29, along: 34, across: 21, s: 13470, d: -78,
+          });
+        }
+        return true;
+      }
       if (has(t, /tyre bridge: half a giant/)) {
         tyreBridge(Y, t);
         return true;
@@ -1682,6 +1694,13 @@ function ardennes(Y) {
       if (t.kind === 'tower' && has(t, /racing helmet/)) {
         return helmet(Y, t);
       }
+      if (t.kind === 'pits' && has(t, /long plain white roof/)) {
+        /* white from end to end, and glass nearly out to the edge of it */
+        pits(Y, t, {
+          body: 0xe6e8ec, roof: 0xf4f2ee, lip: 0x2a3a52, setback: 1.5,
+        });
+        return true;
+      }
       if (t.kind === 'pits' && has(t, /old pits/)) {
         const barrel = has(t, /barrel/);
         const P = pits(Y, t, {
@@ -2116,7 +2135,7 @@ function eifel(Y) {
 /* ------------------------------------------------------------------ */
 
 const OF = {
-  gtreiho: reiho, gtmount: mount, gtnuit: nuit, gtparco: parco, gtardennes: ardennes, gteifelgp: eifel, gteifel: eifel,
+  gtreiho: reiho, gtmount: mount, gtnuit: nuit, gtparco: parco, gtardennes: ardennes, gteifelgp: eifel, gteifel: eifel, gtridge: ridge,
 };
 
 export function sightsOf(Y) {

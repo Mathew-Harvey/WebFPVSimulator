@@ -114,60 +114,86 @@ export const SKIES = {
     hemi: { sky: 0xd0d6ee, ground: 0xd0b49c, intensity: 1.78 },
     fog: { color: 0xb4c8ea, near: 1, far: 1.7 },
     sky: {
-      top: 0x2a68c2, mid: 0x7ab2e8, haze: 0xffd2a0, bands: 26,
-      cloud: 0xfff0da, cloudOpacity: 0.88, cloudShade: 0xb6aede, cloudShadeOpacity: 0.55,
+      top: 0x2a68c2, mid: 0x86b4ea, haze: 0xffc0ae, bands: 26,
+      cloud: 0xffe6dc, cloudOpacity: 0.88, cloudShade: 0xb6aede, cloudShadeOpacity: 0.55,
     },
     hills: { far: 0xa6bce4, near: 0x8299cc },
     grade: { shadowTint: 0xcac8e0, lightTint: 0xfff4de, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.05 },
-    air: 0xffc682,
+    air: 0xffb890,
   },
   /* THE REAL CIRCUITS (../gtring/circuits.js), each at the hour it is
-   * photographed. EIFELWALD, both of them: an hour after sunrise in high
-   * hills, mist still in the valleys, the sun low through the firs and the
-   * sky washed clear. */
+   * photographed. EIFELWALD, the long lap: an hour after sunrise in high
+   * hills, the mist still down in the valleys and the sun coming through
+   * the firs as pale as a lemon. */
   gteifel: {
-    sun: { color: 0xffe2b4, intensity: 3.85, at: [50, 44, 40], soft: 1 },
-    fill: { color: 0x9db4ee, intensity: 0.94, at: [-46, 34, -34] },
+    sun: { color: 0xfff0c6, intensity: 3.5, at: [50, 44, 40], soft: 1 },
+    fill: { color: 0xa0bfd8, intensity: 0.94, at: [-46, 34, -34] },
     bounce: { color: 0xd8c39a, intensity: 0.32, at: [8, -18, 30] },
-    hemi: { sky: 0xcad8f2, ground: 0xb0ae92, intensity: 1.5 },
-    fog: { color: 0xccd8e6, near: 1, far: 1.9 },
+    hemi: { sky: 0xcadce8, ground: 0xa8b098, intensity: 1.58 },
+    fog: { color: 0xd3dfdc, near: 1, far: 1.6 },
     /* how thick it lies in the low ground */
-    mist: 0.52,
+    mist: 0.68,
     sky: {
-      top: 0x4a84c8, mid: 0xa6c8e8, haze: 0xffecd2, bands: 26,
-      cloud: 0xfff6e8, cloudOpacity: 0.9, cloudShade: 0xa9b8dc, cloudShadeOpacity: 0.6,
+      top: 0x6f9dba, mid: 0xb6cfda, haze: 0xfbf1d6, bands: 26,
+      cloud: 0xfff6e8, cloudOpacity: 0.9, cloudShade: 0xa6bcc4, cloudShadeOpacity: 0.6,
     },
     hills: {
-      far: 0xa4bfde, near: 0x7396ba, rides: true,
+      far: 0xa9c4c8, near: 0x6f9698, rides: true,
       shape: {
         far: { h: 40, y: -6, bumps: [2, 3, 5, 8, 13, 19], phase: 0.7 },
         near: { h: 34, y: -6, bumps: [2, 4, 7, 11, 23, 41, 67], phase: 0 },
       },
     },
-    grade: { shadowTint: 0xb8c6ea, lightTint: 0xfff5e0, saturation: 1.15, lift: 0.006, vignette: 0.16, warmth: 0.04 },
-    air: 0xffdca4,
+    grade: { shadowTint: 0xb2c8dc, lightTint: 0xfff8e0, saturation: 1.08, lift: 0.006, vignette: 0.16, warmth: 0.04 },
+    air: 0xfff0be,
+  },
+  /* THE SHORT LAP up there is raced at one in the afternoon, under the thin
+   * high cloud there nearly always is: white light from overhead, short grey
+   * shade, a sky with more milk in it than blue. */
+  gteifelgp: {
+    sun: { color: 0xfffaf0, intensity: 3.7, at: [38, 62, 30], soft: 1 },
+    fill: { color: 0xb4c2e2, intensity: 0.96, at: [-46, 34, -34] },
+    bounce: { color: 0xd8c39a, intensity: 0.32, at: [8, -18, 30] },
+    hemi: { sky: 0xdde4f0, ground: 0xb4b2a4, intensity: 1.72 },
+    fog: { color: 0xd6dde6, near: 1, far: 2.8 },
+    /* how thick it lies in the low ground */
+    mist: 0.2,
+    sky: {
+      top: 0x7ba4d2, mid: 0xbcd3ea, haze: 0xf1f4f6, bands: 26,
+      cloud: 0xffffff, cloudOpacity: 0.98, cloudShade: 0xb2bccd, cloudShadeOpacity: 0.7, streak: 0.7,
+    },
+    hills: {
+      far: 0xb4c4d8, near: 0x7f98ae, rides: true,
+      shape: {
+        far: { h: 40, y: -6, bumps: [2, 3, 5, 8, 13, 19], phase: 0.7 },
+        near: { h: 34, y: -6, bumps: [2, 4, 7, 11, 23, 41, 67], phase: 0 },
+      },
+    },
+    grade: { shadowTint: 0xc0c4d6, lightTint: 0xfffdf8, saturation: 1.12, lift: 0.006, vignette: 0.16, warmth: 0.0 },
+    air: 0xf6f6f2,
   },
   /* PARCO VELOCE: the end of a September afternoon in a royal park, gold on
-   * the chestnuts and haze off the plain. */
+   * the chestnuts and the dust of the plain in the air, so that even the sky
+   * is more gold than blue. */
   gtparco: {
-    sun: { color: 0xffd9a0, intensity: 3.85, at: [-54, 38, 38], soft: 1 },
+    sun: { color: 0xffcc84, intensity: 3.85, at: [-54, 38, 38], soft: 1 },
     fill: { color: 0xb0b6e6, intensity: 1.0, at: [46, 34, -34] },
     bounce: { color: 0xf0b880, intensity: 0.4, at: [-8, -18, 30] },
     hemi: { sky: 0xcad6f4, ground: 0xcab894, intensity: 1.52 },
-    fog: { color: 0xc4cde2, near: 1, far: 2.5 },
+    fog: { color: 0xe6d3ae, near: 1, far: 2.5 },
     sky: {
-      top: 0x2c6cc6, mid: 0x86b8ea, haze: 0xffd49a, bands: 26,
-      cloud: 0xfff0d6, cloudOpacity: 0.82, cloudShade: 0xc6b2d2, cloudShadeOpacity: 0.5,
+      top: 0x5a90b8, mid: 0xc8cdb8, haze: 0xffd08a, bands: 26,
+      cloud: 0xfff0c8, cloudOpacity: 0.82, cloudShade: 0xd6b4a4, cloudShadeOpacity: 0.5,
     },
     hills: {
-      far: 0xbcc6e2, near: 0x8f9fbe, rides: true,
+      far: 0xc6bcc0, near: 0xa8a48e, rides: true,
       /* mountains to the north, far off, over a plain with woods on it */
       shape: {
         far: { h: 46, y: -14, bumps: [5, 9, 14, 21, 29, 37], phase: 1.3, to: [-0.99, 0.11], lean: 0.9 },
         near: { h: 11, y: -3, bumps: [3, 11, 23, 37, 53, 71], phase: 0.4 },
       },
     },
-    grade: { shadowTint: 0xbec2ea, lightTint: 0xfff5e0, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.045 },
+    grade: { shadowTint: 0xc8b8d8, lightTint: 0xfff5e0, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.06 },
     air: 0xffc67c,
   },
   /* ARDENNES: the rain has just gone through. Dark blue cloud over the
@@ -180,8 +206,8 @@ export const SKIES = {
     fog: { color: 0xabbdd2, near: 1, far: 2.3 },
     mist: 0.36,
     sky: {
-      top: 0x2f5486, mid: 0x7f9fc0, haze: 0xffeec4, bands: 26,
-      cloud: 0xf6f1e6, cloudOpacity: 0.98, cloudShade: 0x5d6f94, cloudShadeOpacity: 0.92, streak: 0.85, heapShade: 0x6d7fa4,
+      top: 0x2b415e, mid: 0x5d7892, haze: 0xffeca8, bands: 26,
+      cloud: 0xf6f1e6, cloudOpacity: 0.98, cloudShade: 0x4a5a78, cloudShadeOpacity: 0.92, streak: 0.85, heapShade: 0x56678a,
     },
     hills: {
       far: 0x8fa9c8, near: 0x5f7fa2, rides: true,
@@ -198,13 +224,13 @@ export const SKIES = {
    * is straw, and the air is so clean that the mountain at the end of the
    * straight has an edge. */
   gtreiho: {
-    sun: { color: 0xffecd0, intensity: 3.9, at: [-20, 29, -49], soft: 1 },
+    sun: { color: 0xfff4e2, intensity: 3.9, at: [-20, 29, -49], soft: 1 },
     fill: { color: 0x8caef2, intensity: 0.92, at: [20, 34, 44] },
     bounce: { color: 0xead0a0, intensity: 0.36, at: [6, -18, 30] },
     hemi: { sky: 0xbcd4fa, ground: 0xc6b48e, intensity: 1.46 },
     fog: { color: 0xcfd5d0, near: 1, far: 3.4 },
     sky: {
-      top: 0x2a68c0, mid: 0x82b8ea, haze: 0xfff0d6, bands: 26,
+      top: 0x3a86dc, mid: 0xa6d6fa, haze: 0xeef2ff, bands: 26,
       cloud: 0xfffaf0, cloudOpacity: 0.86, cloudShade: 0xa6bce6, cloudShadeOpacity: 0.55,
     },
     hills: {
@@ -214,8 +240,8 @@ export const SKIES = {
         near: { h: 30, y: -6, bumps: [2, 5, 9, 13, 19, 27, 38], phase: 1.1 },
       },
     },
-    grade: { shadowTint: 0xb4c4ec, lightTint: 0xfff9ea, saturation: 1.16, lift: 0.004, vignette: 0.16, warmth: 0.03 },
-    air: 0xffe6b8,
+    grade: { shadowTint: 0xa8c0f6, lightTint: 0xfff9ea, saturation: 1.16, lift: 0.004, vignette: 0.16, warmth: 0.0 },
+    air: 0xfff4da,
   },
   /* MOUNT BANKSIA: the middle of a hot afternoon with nothing in the sky.
    * The sun is high and hard, the shade under the gums is blue, and so is
@@ -669,6 +695,10 @@ function followed(half, tier, toSun, u) {
     depth.magFilter = THREE.LinearFilter;
     return { depth, rt: new THREE.WebGLRenderTarget(n, n, { depthTexture: depth, format: THREE.RedFormat }), m: new THREE.Matrix4() };
   });
+  /* what is drawn into beside the depth is never read: one for the two, which
+   * is four megabytes a phone keeps */
+  maps[1].rt.texture.dispose();
+  maps[1].rt.texture = maps[0].rt.texture;
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 10);
   const inv = cam.matrixWorldInverse;
   const look = () => {

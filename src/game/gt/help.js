@@ -181,7 +181,9 @@ export class Wheel {
       if (soon * ask > 0) {
         ask *= 1 - Math.min(1, lead * 1.2) * clamp((Math.abs(soon) - room + 1.1) / 1.6, 0, 1);
       }
-      wide = Math.abs(soon) - room - 2.6;
+      /* (and where a wall stands nearer than the run off that allows, off the
+       * road is the wall) */
+      wide = Math.abs(soon) - Math.min(room + 2.6, R.edge[soon < 0 ? 0 : 1][j] - 0.9);
     }
     let k = ask * Math.min(most, 0.09) * (1 - 0.42 * lead);
     if (lead > 0) {
@@ -250,7 +252,13 @@ export class Nowhere {
 
   /* True once it has been that long, and then it starts again. */
   step(I, m, dt) {
-    this.t = m.gear > 0 && I.throttle > 0.5 && m.speed < 1.5 ? this.t + dt : 0;
+    if (!(m.gear > 0 && I.throttle > 0.5) || m.speed > 4) {
+      this.t = 0;
+    } else {
+      /* (a nose that shakes against a fence is at two metres a second for a
+       * moment, and is no less stuck for it) */
+      this.t = Math.max(0, this.t + (m.speed < 1.5 ? dt : -dt));
+    }
     if (this.t < STUCK) {
       return false;
     }

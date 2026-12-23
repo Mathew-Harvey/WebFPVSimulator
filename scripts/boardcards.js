@@ -432,15 +432,18 @@ const WORLDS = [
   { id: 'dhridge', file: 'dhridge.jpg', name: 'Raijin Ridge' },
   /* Ryujin Point, the same day: CARD_LENS in src/maps/surf/index.js. */
   { id: 'surf', file: 'surf.jpg', name: 'Ryujin Point' },
-  { id: 'gtring', file: 'gtring.jpg', name: 'Ryusei Ring' },
-  { id: 'gteifel', file: 'gteifel.jpg', name: 'Eifelwald' },
-  { id: 'gtparco', file: 'gtparco.jpg', name: 'Parco Veloce' },
-  { id: 'gtardennes', file: 'gtardennes.jpg', name: 'Ardennes' },
-  { id: 'gteifelgp', file: 'gteifelgp.jpg', name: 'Eifelwald Short' },
-  { id: 'gtreiho', file: 'gtreiho.jpg', name: 'Reiho Speedway' },
-  { id: 'gtmount', file: 'gtmount.jpg', name: 'Mount Banksia' },
-  { id: 'gtridge', file: 'gtridge.jpg', name: 'Golden Ridge' },
-  { id: 'gtnuit', file: 'gtnuit.jpg', name: 'Grande Nuit' },
+  /* The race circuits' pictures have the field on the road, which this page
+   * cannot stand there: scripts/gt-cards.js takes them. So a full run leaves
+   * them be, and --only ID is a plain one while there is no other. */
+  { id: 'gtring', file: 'gtring.jpg', name: 'Ryusei Ring', posed: true },
+  { id: 'gteifel', file: 'gteifel.jpg', name: 'Eifelwald', posed: true },
+  { id: 'gtparco', file: 'gtparco.jpg', name: 'Parco Veloce', posed: true },
+  { id: 'gtardennes', file: 'gtardennes.jpg', name: 'Ardennes', posed: true },
+  { id: 'gteifelgp', file: 'gteifelgp.jpg', name: 'Eifelwald Short', posed: true },
+  { id: 'gtreiho', file: 'gtreiho.jpg', name: 'Reiho Speedway', posed: true },
+  { id: 'gtmount', file: 'gtmount.jpg', name: 'Mount Banksia', posed: true },
+  { id: 'gtridge', file: 'gtridge.jpg', name: 'Golden Ridge', posed: true },
+  { id: 'gtnuit', file: 'gtnuit.jpg', name: 'Grande Nuit', posed: true },
   /* The drift places: each one's lens is in src/maps/gtring/venues.js. */
   { id: 'drhoshi', file: 'drhoshi.jpg', name: 'Hoshizaka Drift Park' },
   { id: 'drkiri', file: 'drkiri.jpg', name: 'Kirigaoka Circuit' },
@@ -472,7 +475,7 @@ async function drawWorlds(opts) {
     for (let n = 0; n < WORLDS.length; n += 1) {
       /* eslint-disable no-await-in-loop */
       const w = WORLDS[n];
-      if (opts.only && opts.only !== w.id) {
+      if (opts.only ? opts.only !== w.id : w.posed) {
         continue;
       }
       await page.cdp.send('Page.navigate', {

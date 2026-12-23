@@ -67,11 +67,12 @@ export function buildCars({ movers, parked, low, tier }) {
     const car = new DrawnCar(own, 0, { size: SIZE, light });
     car.root.name = `car:${k}`;
     car.shell.castShadow = tier !== 'low';
+    car.farReady();
     car.visible = false;
     group.add(car.root);
     const m = seatOf.indexOf(k);
     return {
-      k, entry: e, livery: own.livery, slot: m < 0 ? -1 : movers.riders[m].slot, name: m < 0 ? '' : movers.riders[m].name, number: own.livery.num, car, mesh: car.root, size: SIZE, on: false, still: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, at: 0, pose: new Float32Array(POSE), guest: -1, wears: k,
+      k, entry: e, livery: own.livery, slot: m < 0 ? -1 : movers.riders[m].slot, name: m < 0 ? '' : movers.riders[m].name, number: own.livery.num, car, mesh: car.root, size: SIZE, on: false, still: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, at: 0, pose: new Float32Array(POSE), guest: -1, wears: k, hid: false,
     };
   });
 
@@ -79,6 +80,7 @@ export function buildCars({ movers, parked, low, tier }) {
     const p = b.pose;
     b.on = true;
     b.still = false;
+    b.hid = false;
     b.x = p[0];
     b.y = p[1];
     b.z = p[2];
@@ -411,7 +413,7 @@ export function buildCars({ movers, parked, low, tier }) {
     revsOf(p, g.v);
     show(b);
     if (g.free > now) {
-      b.car.visible = blink(now);
+      b.hid = !blink(now);
     }
     return i;
   }
@@ -514,6 +516,14 @@ export function buildCars({ movers, parked, low, tier }) {
       const l = Math.sqrt(p[3] * p[3] + p[4] * p[4]) || 1;
       p[3] /= l;
       p[4] /= l;
+      /* the way it is going is not kept, it is read off where it went: what
+       * its smoke and its dust leave with, and how far round its tail is */
+      if (w > 0) {
+        p[P.vx] = dx * 20;
+        p[P.vz] = dz * 20;
+        const go = Math.sqrt(dx * dx + dz * dz) * 20;
+        p[P.slip] = go > 5 ? Math.max(-1, Math.min(1, ((p[4] * dx - p[3] * dz) * 20) / go)) : 0;
+      }
       show(b);
       const ex = p[0] - eye[0];
       const ey = p[1] - eye[1];
@@ -554,7 +564,7 @@ export function buildCars({ movers, parked, low, tier }) {
   diffuseColor.rgb *= vGhost > 0.45 ? 1.0 : 0.55;`);
       };
       flat.customProgramCacheKey = () => 'gtGhost';
-      const mesh = new THREE.Mesh(bikes[k].car.shell.geometry, flat);
+      const mesh = new THREE.Mesh(bikes[k].car.shapes.shell, flat);
       mesh.frustumCulled = false;
       group.add(mesh);
       ghost = { k, mesh, flat };
@@ -578,8 +588,18 @@ export function buildCars({ movers, parked, low, tier }) {
   }
 
   /* The one that is looked at closest gets a picture twice as fine. */
+  let penned = null;
   function hero(k, size) {
     const b = bikes[k];
+    /* Low has no pen, and the one car that is always near is where it is
+     * missed: that one has its line drawn round it as a shape */
+    if (low && penned !== b.car) {
+      if (penned) {
+        penned.outline(false);
+      }
+      penned = b.car;
+      penned.outline(true);
+    }
     if (b.size >= size) {
       return;
     }
@@ -596,9 +616,13 @@ export function buildCars({ movers, parked, low, tier }) {
   }
 
   const FAR = low ? 260 : 520;
-  /* Once a frame, by the eye: a car past where it can be told apart loses
-   * its wheels' and its shadow's own draws. */
-  function frame(eye) {
+  const LIGHT = { low: 32, medium: 55, high: 70 }[tier];
+  /* Once a frame, by the eye: a car past where it can be told apart is one
+   * light shape with its wheels and its shade in it. `reach` is how much
+   * nearer a long lens brings it: a film's pole is a hundred metres off and
+   * the car fills its picture. */
+  function frame(eye, reach = 1) {
+    const light2 = LIGHT * LIGHT * reach * reach;
     for (const b of bikes) {
       if (!b.on && !b.still) {
         continue;
@@ -607,9 +631,9 @@ export function buildCars({ movers, parked, low, tier }) {
       const dz = b.z - eye.z;
       const d2 = dx * dx + dz * dz;
       const car = b.car;
-      car.root.visible = d2 < FAR * FAR;
-      car.wheels.visible = d2 < 190 * 190;
-      car.shade.visible = d2 < 150 * 150;
+      /* `hid` is one that can be driven through, on the off beat of it */
+      car.root.visible = d2 < FAR * FAR * reach * reach && !b.hid;
+      car.from(d2 > light2);
       car.shell.castShadow = tier !== 'low' && d2 < 80 * 80;
     }
   }

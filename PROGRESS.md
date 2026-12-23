@@ -81313,3 +81313,18 @@ surffog and surfniho passed. Not run: `npm run verify`.
 - The pause menu hung 49 px under the command bar at 1280 by 720, one row more than live. Its rows are 4 px shorter there: 1 px now, where live is 10.
 - The eight surf spots' pictures are on `scripts/boardcards.js`'s list, as posed ones.
 - Quad flying timed against live main, paired, drawn in software, noise about 5 percent: the town on Low +1.3 then -3.5 percent with the sides swapped, the yard on Low -0.5, Bardwell's house on Low +1.1, the town on Medium +1.2, the yard on Medium +1.9. Script a frame the same or lower. Draw calls and triangles a frame the same as live's on Low in the town and the yard.
+
+## 2026-12-23, evening: surf, the stair in Devil's Stair is water and not folded paper
+
+Seen on its own cover: every stroke up the face turned in a hard corner at the two steps, like a folded page. The
+edges of a step were 0.03 of a face high and the slice's points are 0.045 apart, so an edge always fell between two of
+them. `stepped()` in `src/maps/surf/wave.js` now lets each point down between its neighbours, by as much as there is a
+stair. It is done once at load in the one table that is both drawn and ridden, so nothing is added to a picture.
+
+What went wrong on the way. Widening the edge alone left the corners. Smoothing only the card's copy of the table
+looked best and stood the surfer up to half a metre deep in the wave, so that was taken out: one shape for both.
+Smoothing both made the bots miss the second step (1.1 thrown a wave, 1.4 asked), so the first step stands a little
+higher (0.6 of the face, was 0.52) and is a little taller (0.16, was 0.13), found by riding 28 settings by twelve bots
+each. A drop there then paid more than Foghorn Ledge's, which is the one known for its drop: its worth is 0.72, was
+0.78. No threshold was changed. `npm run check:surf`: 125 passed. Its cover, small pictures, small map and teaser are
+made again. Latency: no change, the same points and the same shader.

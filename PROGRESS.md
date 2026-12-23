@@ -80783,3 +80783,20 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - Latency: no change.
 
 - `npm run verify` on the tree at 4ae8d438 (bikes, drift, GT, live race films and builder cars joined; surf's spots not): 18 of 18 that can run here pass, check 1 needs the compiler this container lacks. World golden bit for bit, 36 of 36; no file of the plant, the patches or the build differs from main. `together-shots` live, lobby and drive pass.
+
+## 2026-12-24: the bikes look and move like bikes (draft, not on main)
+
+The owner, 2026-12-23 14:39Z, on the four mini games: "this one is the weakest on graphics and suspestion movement etc etc, please really work hard to make it looks real". And 15:37Z: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this".
+
+- THE SPRINGS (`src/maps/downhill/shocks.js`). Four weights on springs, 480 times a second of the bike's own way: frame, hips, back, and each wheel by itself on the ground a wheel that size can touch. Fork and shock have their real travel, sag, dampers that let go past a speed, and stops. A landing, a compression, a roller and a stair are all the one thing, the ground turning up under it. For the eye only: nothing timed or judged reads it. Time is taken from the way gone over the ground, so slow motion and a pause are right without being told.
+- THE SKELETON (`rig.js`): 29 bones. The lowers slide on the fork's own axis, the swing arm turns on its pivot, the shock is as short as that leaves it, and arms and legs are two lengths and a bend, so no limb changes length.
+- THE BIKE AND THE RIDER (`mesh.js`, `rider.js`, `kitart.js`): modelled again from nothing as one skinned mesh, one draw. 39k triangles on High, 25k on Medium, 11k on Low.
+- THE TRAIL (`real/relief.js`): stones, roots and ruts stand up out of it, and the wheels ride on the same ones that are drawn.
+- THE DIRT (`roost.js`): dust that is soft, lies on the ground and thins, and clods and drops that fly and fall, by surface and by how hard the tyre is working. The old puffs read as stones.
+- THE HELMET VIEW is the same bike and the same arms seen from inside it, so the fork, the bars and the hands are doing what they are doing. `ridebars.js`, a second bike made only for that view, is gone.
+- THE CHASE is nearer, level with the hill, banks a little, and a landing goes through it. Steady takes most of that out.
+- HOW IT RIDES. The tyres hold by what is on them: up to a quarter more in a hollow taken fast, a little less over a crest. The bars flick the other way as it is leaned. The eight real tracks' medals were worked out again for it: all within a second and a half of what they were.
+- WENT WRONG: the first springs blew the frame 28 m up, from legs that had a stiff end to them: a stop is a place and not a force now. The first try at the grip let a crest take a sixth of it and stopped the brakes at what the ground holds, and two of the real tracks threw a rider who is a fifth of a second late: both were taken back until everybody a check pretends to be gets down again. The new check of the limbs found hands up to 7 cm off the grips with the back turned: a shoulder comes forward for it now. And two page checks were looking in the old bars for the kit's colour.
+- Checked: `check:ride` has five new questions a track (travel used, wheels never in the ground, nothing through its stops, limbs' lengths, the head's pace) and three more, on all ten.
+- Latency: nothing in the quad's flight, plant or input path. On the bike, script a frame 0.05 to 0.06 ms before and 0.06 after (headless, `r.frame` alone); draws, triangles and buffers are under what they were: Mont Boreal on Low 350k to 323k triangles, on Medium 192 to 178 draws and 58 to 40 MB of buffers. Proxies: there is no GPU here. The stick reaches the bars and the line in the same frame it did.
+

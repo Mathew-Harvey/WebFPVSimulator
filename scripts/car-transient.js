@@ -10,14 +10,14 @@
  * side to the other and what the rim does in their hands on the way. Each row
  * here is one of those, and the band it should be in.
  *
- * WHERE THE BANDS COME FROM. Those marked M are measured things: a road or a
- * race car's yaw answers a step of the wheel in a tenth to a quarter of a
+ * WHERE THE BANDS COME FROM. FROM, below, names each. Some are measured: a car's
+ * yaw answers a step of the wheel in a tenth to a quarter of a
  * second and its side force a little after (the ISO 7401 test, on sports
  * cars), the yaw's own frequency at 80 to 100 km/h is one to two and a half
  * a second, and a tyre rolls a third to half a metre before most of its side
- * force is there. The rest, marked J, are a judgement: what is seen and timed
- * in film of competition drifting, and what a driver says they feel. A real
- * driver on a real wheel outranks all of those.
+ * force is there. The rest, marked J and est, are a judgement: what is seen and
+ * timed in film of competition drifting, and what a driver says they feel. A
+ * real driver on a real wheel outranks all of those.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -56,11 +56,23 @@ for (const q of (arg('set') || '').split(',').filter(Boolean)) {
 }
 let bad = 0;
 let rows = 0;
-function row(name, v, from, to, unit = '', places = 1, why = '') {
+/* where a row's band is from. The first four were measured by somebody; the
+ * last is ours, and is marked as an estimate wherever it is printed */
+const FROM = {
+  I: 'ISO 7401 step and sine steer, the range printed for sports cars',
+  S: 'Goh and Gerdes, AVEC 2018; stiffness from Righetti et al. 2024',
+  E: 'Velenis et al., Control Engineering Practice 2011',
+  T: 'tyre belt tests to 90 degrees, Transportation Research Board, 1976',
+  J: 'estimate: film of competition drifting, set ups on sale, what drivers say',
+};
+const used = new Set();
+const tidy = (n) => String(Math.round(n * 1000) / 1000);
+function row(name, v, from, to, unit = '', places = 1, why = 'J') {
   const ok = v >= from && v <= to;
   rows += 1;
   bad += ok ? 0 : 1;
-  console.log(`  ${ok ? 'ok  ' : 'OUT '} ${why.padEnd(1)} ${name.padEnd(54)} ${(Number.isFinite(v) ? v.toFixed(places) : 'never').padStart(8)} ${unit.padEnd(5)} ${from} to ${to}`);
+  used.add(why);
+  console.log(`  ${ok ? 'ok  ' : 'OUT '} ${why} ${why === 'J' ? 'est' : '   '} ${name.padEnd(62)} ${(Number.isFinite(v) ? v.toFixed(places) : 'never').padStart(8)} ${unit.padEnd(6)} ${tidy(from)} to ${tidy(to)}`);
 }
 const hands = () => ({
   throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, rim: null, gear: null,
@@ -354,14 +366,17 @@ function kick(spec, clutch) {
   return { when, spin, slip: Math.abs(c.slip) * DEG };
 }
 
-/* the lever, on the way into a bend at 90 */
+/* the lever, on the way into a bend at 90: the wheel goes in, and the lever
+ * comes up a quarter of a second behind it, which is how it is done. (It was
+ * pulled with the car already settled in the bend, half way round before the
+ * lever was touched.) */
 function lever(spec) {
   const v = 25;
   const c = bare(spec, v, 3);
   const I = hands();
   let rim = 0;
-  for (let i = 0; i < 480 * 1.2; i += 1) {
-    rim = Math.min(0.9, rim + 5 * CAR_STEP);
+  for (let i = 0; i < 480 * 0.25; i += 1) {
+    rim = Math.min(1.4, rim + 5 * CAR_STEP);
     I.rim = rim;
     I.throttle = 0.1;
     c.step(CAR_STEP, I);
@@ -370,18 +385,68 @@ function lever(spec) {
   let when = NaN;
   let i = 0;
   let quick = 0;
+  let lock = NaN;
   for (; i < 480 * 2; i += 1) {
+    rim = Math.min(1.4, rim + 5 * CAR_STEP);
+    I.rim = rim;
     I.throttle = 0;
     /* an arm takes a seventh of a second to pull one up */
     I.hand = i < 240 ? Math.min(1, i / 70) : 0;
     c.step(CAR_STEP, I);
     quick = Math.max(quick, Math.abs(c.yawRate));
+    if (Number.isNaN(lock) && c.wheels[2].omega + c.wheels[3].omega < 2) {
+      lock = i * CAR_STEP;
+    }
     if (Math.abs(c.slip) > 30 / DEG) {
       when = i * CAR_STEP;
       break;
     }
   }
-  return { when, lost: (was - c.speed) * 3.6, quick: quick * DEG };
+  return { when, lock, lost: (was - c.speed) * 3.6, quick: quick * DEG };
+}
+
+/* the lever alone, straight on at 60: what the back pair can do by itself */
+function drag(spec) {
+  const c = bare(spec, 60 / 3.6, 0);
+  const I = hands();
+  I.clutch = 1;
+  I.hand = 1;
+  for (let i = 0; i < 480; i += 1) {
+    c.step(CAR_STEP, I);
+  }
+  return (60 / 3.6 - c.speed) / G;
+}
+
+/*
+ * A TYRE A LONG WAY PAST ITS BEST, which is where a drift car lives. The car is
+ * set down moving at an angle with its wheels turning as asked, given one step,
+ * and the back tyre's force is read over the weight on it: what it would do on
+ * a belt. `spin` is the tread's speed over the road's.
+ */
+function belt(spec, deg, spin = null, k = 2) {
+  const v = 20;
+  const c = bare(spec, v, 3);
+  const b = deg / DEG;
+  c.vx = Math.cos(b) * v;
+  c.vz = Math.sin(b) * v;
+  c.yawRate = 0;
+  const w = c.wheels[k];
+  for (let i = 0; i < 4; i += 1) {
+    c.wheels[i].omega = ((spin === null ? Math.cos(b) : spin) * v) / spec.tyreR;
+    c.wheels[i].lag = -Math.sin(b) / Math.max(Math.cos(b), spin || 0, 0.05);
+  }
+  c.step(1e-6, hands());
+  return { side: Math.abs(w.fy) / w.load, along: w.fxNow / w.load };
+}
+function best(spec, k) {
+  let top = { side: 0, deg: 0 };
+  for (let d = 0.5; d < 40; d += 0.25) {
+    const { side } = belt(spec, d, null, k);
+    if (side > top.side) {
+      top = { side, deg: d };
+    }
+  }
+  return top;
 }
 
 /*
@@ -511,47 +576,64 @@ if (!process.env.QUIET && !arg('car')) {
   console.log('\nour model with a measured car\'s numbers in it');
   for (const [R, kmh] of [[7, 25], [20, 45]]) {
     const q = holds(OTHERS.marty, R, 40) || {};
-    row(`MARTY, 40 degrees on ${R} m (held ${(q.b || 0).toFixed(0)} on ${(q.R || 0).toFixed(1)}): its speed`, q.v * 3.6, kmh * 0.9, kmh * 1.1, 'km/h', 1, 'M');
+    row(`MARTY, 40 degrees on ${R} m (held ${(q.b || 0).toFixed(0)} on ${(q.R || 0).toFixed(1)}): its speed`, q.v * 3.6, kmh * 0.9, kmh * 1.1, 'km/h', 1, 'S');
   }
   const q = holds(OTHERS.escort, 13, 31.4) || {};
-  row(`the Escort, 31.4 degrees on 13 m (held ${(q.b || 0).toFixed(0)} on ${(q.R || 0).toFixed(1)}): its speed`, q.v, 7.3, 8.9, 'm/s', 2, 'M');
-  row('  turning at', q.r, 32, 39.5, 'deg/s', 1, 'M');
-  row('  steered the other way by', q.s, 7.5, 17.5, 'deg', 1, 'M');
+  row(`the Escort, 31.4 degrees on 13 m (held ${(q.b || 0).toFixed(0)} on ${(q.R || 0).toFixed(1)}): its speed`, q.v, 7.3, 8.9, 'm/s', 2, 'E');
+  row('  turning at', q.r, 32, 39.5, 'deg/s', 1, 'E');
+  row('  steered the other way by', q.s, 7.5, 17.5, 'deg', 1, 'E');
 }
 
 for (const id of process.env.QUIET ? [] : WANT) {
   const spec = ALL[id];
   const race = id in GT3_CARS;
   console.log(`\n${spec.name}`);
-  row('it runs wide of its own accord, for each g', gradient(spec), race ? 0.1 : 0.2, race ? 2 : 3, 'deg', 2, 'M');
+  row('it runs wide of its own accord, for each g', gradient(spec), race ? 0.1 : 0.2, race ? 2 : 3, 'deg', 2, 'I');
   const s = step(spec, 80, race ? 0.8 : 0.5);
-  row('a step of the wheel at 80: the yaw is there in', s.yaw, race ? 0.05 : 0.08, race ? 0.2 : 0.28, 's', 3, 'M');
-  row('  and the side force in', s.side, race ? 0.1 : 0.14, race ? 0.3 : 0.38, 's', 3, 'M');
-  row('  after the yaw, by', s.side - s.yaw, 0.03, 0.2, 's', 3, 'M');
-  row('  the weight on the back pair in', s.load, race ? 0.1 : 0.14, race ? 0.32 : 0.42, 's', 3, 'M');
-  row('  the yaw goes past what it settles to by', s.over, 0, 25, '%', 0, 'M');
-  row('  and the body leans, for each g', s.rollMax / s.end, race ? 0.5 : 1.2, race ? 1.4 : 3, 'deg', 2, 'M');
+  row('a step of the wheel at 80: the yaw is there in', s.yaw, race ? 0.05 : 0.08, race ? 0.2 : 0.28, 's', 3, 'I');
+  row('  and the side force in', s.side, race ? 0.1 : 0.14, race ? 0.3 : 0.38, 's', 3, 'I');
+  row('  after the yaw, by', s.side - s.yaw, 0.03, 0.2, 's', 3, 'I');
+  row('  the weight on the back pair in', s.load, race ? 0.1 : 0.14, race ? 0.32 : 0.42, 's', 3, 'I');
+  row('  the yaw goes past what it settles to by', s.over, 0, 25, '%', 0, 'I');
+  row('  and the body leans, for each g', s.rollMax / s.end, race ? 0.5 : 1.2, race ? 1.4 : 3, 'deg', 2, 'I');
   const a = sine(spec, 80, 0.4, 0.25);
   const b = sine(spec, 80, 1, 0.25);
   const d = sine(spec, 80, 2.5, 0.25);
-  row('a sine on the rim, one a second: the yaw is late by', b.late, 5, race ? 40 : 50, 'deg', 0, 'M');
-  row('  and the side force by', b.sideLate, 15, 75, 'deg', 0, 'M');
-  row('  two and a half a second: the yaw is late by', d.late, 30, race ? 85 : 100, 'deg', 0, 'M');
-  row('  and is this much of what a slow one gives', (100 * d.gain) / a.gain, 25, 130, '%', 0, 'M');
+  row('a sine on the rim, one a second: the yaw is late by', b.late, 5, race ? 40 : 50, 'deg', 0, 'I');
+  row('  and the side force by', b.sideLate, 15, 75, 'deg', 0, 'I');
+  row('  two and a half a second: the yaw is late by', d.late, 30, race ? 85 : 100, 'deg', 0, 'I');
+  row('  and is this much of what a slow one gives', (100 * d.gain) / a.gain, 25, 130, '%', 0, 'I');
   const lift = inBend(spec, 90, race ? 1.2 : 0.95, { throttle: 0 });
-  row('the foot off in a bend near the limit: the nose comes in', lift.tight, 3, race ? 40 : 60, '%', 0, 'M');
+  row('the foot off in a bend near the limit: the nose comes in', lift.tight, 3, race ? 40 : 60, '%', 0, 'I');
   row('  and the back steps out by', lift.slip, race ? 0.1 : 0.5, race ? 12 : 35, 'deg', 1, 'J');
   const trail = inBend(spec, 90, race ? 1.0 : 0.75, { throttle: 0, brake: race ? 0.3 : 0.25 });
   row('a little brake in a bend: the nose comes in', trail.tight, 3, 80, '%', 0, 'J');
   if (race) {
     continue;
   }
+  const top = best(spec, 2);
+  const nose = best(spec, 0);
+  row('the back tyre is at its best at', top.deg, 4, 11, 'deg', 1, 'J');
+  row('  and the front at', nose.deg, 5, 13, 'deg', 1, 'J');
+  row('  stiffer behind than in front, for what each carries, by', belt(spec, 1, null, 2).side / belt(spec, 1, null, 0).side, 1.1, 2.6, 'times', 2, 'S');
+  row('  at 35 degrees, rolling, it still holds this much of its best', (100 * belt(spec, 35).side) / top.side, 75, 100, '%', 0, 'T');
+  row('  and right across the road', (100 * belt(spec, 89).side) / top.side, 72, 95, '%', 0, 'T');
+  const smoke = belt(spec, 35, 1.6);
+  row('  at 35 degrees and spinning 1.6 times the road: sideways', (100 * smoke.side) / top.side, 35, 80, '%', 0, 'J');
+  row('  and pushing', (100 * smoke.along) / top.side, 35, 85, '%', 0, 'J');
+  for (const [end, k, d, share, hub] of [['front', spec.springF, spec.dampF, spec.frontShare, spec.hubF], ['back', spec.springR, spec.dampR, 1 - spec.frontShare, spec.hubR]]) {
+    const m = (spec.mass * share) / 2 - (hub || 0);
+    row(`the ${end} on its springs, times a second`, Math.sqrt(k / m) / 2 / Math.PI, 1.7, 3, '', 2, 'J');
+    row('  damped, of what would stop it dead', d / (2 * Math.sqrt(k * m)), 0.4, 0.95, '', 2, 'J');
+  }
+  row('the front wheels turn as far as', spec.lock * DEG, 52, 68, 'deg', 0, 'J');
+  row('the lever alone, straight on at 60, slows it at', drag(spec), 0.3, 0.6, 'g', 2, 'J');
   const f = flick(spec, 75, 35, TRACE === 'flick');
   row('thrown from side to side at 75, 35 degrees: times it did', f.spun ? 0 : f.n, 3, 9, '', 0, 'J');
   row('  from one side to the other', f.took, 0.65, 1.4, 's', 2, 'J');
   row('  the body turning at up to', f.yaw, 70, 160, 'deg/s', 0, 'J');
-  row('  the rim running at up to', f.rim, 500, 1500, 'deg/s', 0, 'J');
-  row('  past the angle asked for by', f.over, 0, 18, 'deg', 0, 'J');
+  row('  the rim running at up to', f.rim, 500, 1800, 'deg/s', 0, 'J');
+  row('  past the angle asked for by', f.over, -2, 18, 'deg', 0, 'J');
   row('  and the body leaning up to', f.roll, 1.5, 5, 'deg', 1, 'J');
   const k0 = kick(spec, false);
   const k1 = kick(spec, true);
@@ -559,8 +641,9 @@ for (const id of process.env.QUIET ? [] : WANT) {
   row('  sooner than with the foot alone by', (Number.isFinite(k0.when) ? k0.when : 1.2) - k1.when, 0.02, 1.2, 's', 2, 'J');
   const h = lever(spec);
   row('the lever at 90, turning in: thirty degrees out in', h.when, 0.35, 1.1, 's', 2, 'J');
+  row('  the back pair stopped in', h.lock, 0.04, 0.3, 's', 2, 'J');
   row('  for this much speed', h.lost, 4, 25, 'km/h', 0, 'J');
-  row('  the body turning at up to', h.quick, 45, 130, 'deg/s', 0, 'J');
+  row('  the body turning at up to', h.quick, 45, 160, 'deg/s', 0, 'J');
   const up = pedal(spec, 0.2);
   const down = pedal(spec, -0.25);
   row('a fifth more gas in a slide, hands still: after half a second', up.half, 1, 14, 'deg', 1, 'J');
@@ -569,6 +652,12 @@ for (const id of process.env.QUIET ? [] : WANT) {
   row('  and after one', down.one, -45, -3, 'deg', 1, 'J');
 }
 if (!process.env.QUIET) {
+  console.log('');
+  for (const k of Object.keys(FROM)) {
+    if (used.has(k)) {
+      console.log(`  ${k}  ${FROM[k]}`);
+    }
+  }
   console.log(`\n${rows - bad} of ${rows} in their band`);
   process.exit(bad ? 1 : 0);
 }

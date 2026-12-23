@@ -50,7 +50,7 @@ const BASE = {
    *   hub, tyre      each wheel's own weight on its own rubber
    *   damp...        a damper that gives to a kerb and not to the body */
   relax: 0.38, rcF: 0.05, rcR: 0.1, antiSquat: 0.3, antiDive: 0.15, antiLift: 0.2,
-  hubF: 38, hubR: 42, tyreK: 240000, tyreC: 500, dampKnee: 0.15, dampFast: 0.5,
+  hubF: 38, hubR: 42, tyreK: 240000, tyreC: 1500, dampKnee: 0.15, dampFast: 0.5,
   springF: 62000, springR: 46000, dampF: 4700, dampR: 3900, barF: 21000, barR: 7000, travel: 0.085,
   lock: 1.05, ackermann: 0.05, steerRate: 9, caster: 0.92, steerDamp: 0.42, steerSlow: 0.52, steerFast: 0.3, steerMost: 0.72,
   /* what a real wheel feels: the rim's turn from straight to full lock, a

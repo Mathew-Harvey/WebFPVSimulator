@@ -158,7 +158,7 @@ export function nearMeshes(list, cel, { low, tier }) {
   const colour = new THREE.Color();
   const span = Math.ceil(reach / CELL);
   for (const kind of new Set(list.map((q) => q.kind))) {
-    const shapes = SHAPES[kind](low);
+    const shapes = SHAPES[kind](low || (kind === 'stone' && tier === 'medium'));
     shapes.forEach((g, shape) => {
       const mine = list.filter((q, i) => q.kind === kind && i % shapes.length === shape);
       const count = new Map();

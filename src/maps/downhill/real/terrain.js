@@ -31,10 +31,13 @@ import * as THREE from 'three';
 import { TILE } from './ground.js';
 
 const NN = TILE + 1;
-/* How many squares of the plot a mesh is, each way, near the line and past
- * it. */
-const GROUP = 5;
-const WIDE = 48;
+/* How many squares of the plot a mesh is, each way: beside the line, in the
+ * fields round it, and past them. */
+const GROUP = [5, 9, 24];
+/* What each is drawn at further off, in steps of its own corners, and how
+ * far off, in shares of `near`. */
+const RUNGS = [[2, 4], [2], [2]];
+const REACH = [[1, 2.4], [1.6], [5]];
 
 class Sheet {
   constructor(size) {
@@ -80,10 +83,11 @@ const square = (idx, a, b, c, d) => idx.push(a, d, b, a, c, d);
 
 /*
  * THE HILL IN SQUARES: { meshes, frame(eye) }. The ones beside the track have
- * a corner a metre, and past `fine` metres from the lens they are drawn from
- * every other one of the same corners: no more to hold but a list of them.
+ * a corner a metre, and past `near` metres from the lens they are drawn from
+ * every other one of the same corners, and then every fourth: no more to
+ * hold but a list of them.
  */
-export function hillMeshes(ground, material, fine1 = Infinity) {
+export function hillMeshes(ground, material, near = Infinity) {
   const { plot, hill, land } = ground;
   const { TW, TH, x0, z0, fine } = plot;
   const bins = new Map();
@@ -91,8 +95,8 @@ export function hillMeshes(ground, material, fine1 = Infinity) {
   for (let j = 0; j < TH; j += 1) {
     for (let i = 0; i < TW; i += 1) {
       const level = fine[j * TW + i];
-      const g = level === 2 ? WIDE : GROUP;
-      const key = `${level === 2 ? 'w' : 'n'}${Math.floor(i / g)},${Math.floor(j / g)}`;
+      const g = GROUP[level];
+      const key = `${'nmw'[level]}${Math.floor(i / g)},${Math.floor(j / g)}`;
       let q = bins.get(key);
       if (!q) {
         q = new Sheet();
@@ -116,16 +120,17 @@ export function hillMeshes(ground, material, fine1 = Infinity) {
           }
         }
       }
-      if (level < 2) {
-        q.half = q.half || [];
-        const e2 = level === 0 ? 2 : 1;
-        for (let b = 0; b < m; b += e2) {
-          for (let a = 0; a < m; a += e2) {
+      /* the same corners, every other one and every fourth */
+      q.level = level;
+      q.far = q.far || RUNGS[level].map(() => []);
+      RUNGS[level].forEach((by, r) => {
+        for (let b = 0; b < m; b += by) {
+          for (let a = 0; a < m; a += by) {
             const k = at + b * (m + 1) + a;
-            square(q.half, k, k + e2, k + e2 * (m + 1), k + e2 * (m + 1) + e2);
+            square(q.far[r], k, k + by, k + by * (m + 1), k + by * (m + 1) + by);
           }
         }
-      }
+      });
       for (let b = 0; b < m; b += 1) {
         for (let a = 0; a < m; a += 1) {
           const k = b * (m + 1) + a;
@@ -142,35 +147,44 @@ export function hillMeshes(ground, material, fine1 = Infinity) {
     }
   }
   const meshes = [];
-  const pairs = [];
+  const ladders = [];
   for (const q of bins.values()) {
     const m = q.mesh(material, 'hill');
     meshes.push(m);
-    if (!q.half || q.half.length > q.idx.length * 0.7) {
-      continue;
+    const rungs = [m];
+    for (const idx of q.far) {
+      if (idx.length > q.idx.length * 0.7) {
+        continue;
+      }
+      const g = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(m.geometry.attributes)) {
+        g.setAttribute(k, a);
+      }
+      g.setIndex(q.n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+      g.boundingSphere = m.geometry.boundingSphere;
+      const far = m.clone();
+      far.geometry = g;
+      far.visible = false;
+      meshes.push(far);
+      rungs.push(far);
     }
-    const g = new THREE.BufferGeometry();
-    for (const [k, a] of Object.entries(m.geometry.attributes)) {
-      g.setAttribute(k, a);
-    }
-    g.setIndex(q.n > 65535 ? new THREE.Uint32BufferAttribute(q.half, 1) : new THREE.Uint16BufferAttribute(q.half, 1));
-    g.boundingSphere = m.geometry.boundingSphere;
-    const far = m.clone();
-    far.geometry = g;
-    far.visible = false;
-    meshes.push(far);
-    pairs.push({ m, far, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius * 0.7 });
+    const c = m.geometry.boundingSphere;
+    ladders.push({ rungs, on: 0, x: c.center.x, z: c.center.z, r: c.radius * 0.7, d: [0, 1, 2].map((k) => near * REACH[q.level][k]) });
   }
   return {
     meshes,
     frame(eye) {
-      for (let i = 0; i < pairs.length; i += 1) {
-        const p = pairs[i];
-        const d = fine1 + p.r;
-        const close = (p.x - eye.x) * (p.x - eye.x) + (p.z - eye.z) * (p.z - eye.z) < d * d;
-        if (p.m.visible !== close) {
-          p.m.visible = close;
-          p.far.visible = !close;
+      for (let i = 0; i < ladders.length; i += 1) {
+        const p = ladders[i];
+        const d = Math.sqrt((p.x - eye.x) * (p.x - eye.x) + (p.z - eye.z) * (p.z - eye.z)) - p.r;
+        let on = 0;
+        while (on + 1 < p.rungs.length && d > p.d[on]) {
+          on += 1;
+        }
+        if (on !== p.on) {
+          p.rungs[p.on].visible = false;
+          p.rungs[on].visible = true;
+          p.on = on;
         }
       }
     },

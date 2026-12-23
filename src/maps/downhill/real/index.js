@@ -155,14 +155,20 @@ function tapeMeshes(tape, stripes, low) {
 
 /* What ./build.js lists that no other map has: boxes at an angle and
  * triangles as they come. */
-function drawOwn(kit, I) {
+function drawOwn(kit, I, low) {
   for (const p of I.turned) {
+    if (low && p.fine) {
+      continue;
+    }
     const [ax, az] = p.way;
     /* the kit turns the way three.js does: its own x along `way` */
     kit.begin(p.x, p.y + p.h / 2, p.z, Math.atan2(-az, ax), p.chunk);
     kit.add(p.m, new THREE.BoxGeometry(p.w, p.h, p.d));
   }
   for (const p of I.raws) {
+    if (low && p.fine) {
+      continue;
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
     g.computeVertexNormals();
@@ -189,7 +195,7 @@ function handOver(course, spec) {
     seen: SEEN,
     doing: spec.doing || ['Raising the mountain', 'Digging the trail', 'Growing the wood'],
     chunkOf: (x, z, p) => fileAt(p, x, z),
-    draw: (kit) => drawOwn(kit, C.I),
+    draw: (kit, low) => drawOwn(kit, C.I, low),
     bare: () => false,
     greens: (share) => greensOf({
       course, ground: C.ground, spots: C.spots, kept: (x, z) => C.I.kept(x, z, 0.1), look,
@@ -208,7 +214,7 @@ function handOver(course, spec) {
     },
     /* and what stands on it: a group each */
     stands({ low, tier }) {
-      woods = forestMeshes(C.trees, cel, { low, tier });
+      woods = forestMeshes(C.trees, cel, { low, tier, leaves: spec.leaves });
       litter = nearMeshes(C.I.litter, cel, { low, tier });
       tape = tapeMeshes(C.I.tape, spec.stripes || [0xe8453c, 0xf6f2ea], low);
       own.push(woods, litter, tape);

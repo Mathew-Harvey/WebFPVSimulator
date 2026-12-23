@@ -71,9 +71,9 @@ export class Hill extends Pole {
   }
 
   /* Triangles in the world, [x, y, z, ...], the outside the side they run
-   * round to the left from. */
-  raw(m, pos) {
-    this.raws.push({ m, pos, ...this.flags(false) });
+   * round to the left from. `fine` is left out on Low. */
+  raw(m, pos, fine = false) {
+    this.raws.push({ m, pos, ...this.flags(fine) });
   }
 
   /*

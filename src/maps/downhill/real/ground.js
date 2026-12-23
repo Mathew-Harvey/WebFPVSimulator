@@ -293,15 +293,20 @@ export function realGround(course) {
       return false;
     }
     let best = Infinity;
+    /* past the last of it nothing is trail, whichever piece is nearest */
+    const past = (x - P[n - 1].x) * P[n - 1].hx + (z - P[n - 1].z) * P[n - 1].hz > 0;
     for (let q = 0; q < c.length; q += 1) {
       const k = c[q];
+      if (past && k > n - 12) {
+        continue;
+      }
       const a = P[k];
       const b = P[k + 1];
       const ex = b.x - a.x;
       const ez = b.z - a.z;
       const L2 = ex * ex + ez * ez;
       let t = ((x - a.x) * ex + (z - a.z) * ez) / L2;
-      if ((k === 0 && t < -0.5) || (k + 2 === n && t > 1)) {
+      if (k === 0 && t < -0.5) {
         continue;
       }
       t = t < 0 ? 0 : (t > 1 ? 1 : t);

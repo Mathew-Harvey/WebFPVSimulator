@@ -35,7 +35,9 @@ import * as THREE from 'three';
 import { addKind, treeMeshes } from '../../gtring/trees.js';
 import { added, unpack } from './course.js';
 
+/* A square of plain trees to a mesh: a plot is cut in no more than so many. */
 const SQUARE = 160;
+const SQUARES = 26;
 const CLOSE = { low: 16, medium: 26, high: 40 };
 const NEAR = { low: 55, medium: 85, high: 130 };
 const STEP = 5;
@@ -195,7 +197,7 @@ function folding(m, u) {
  * Returns { group, near (what throws a near shadow), frame(camera position),
  * stats(), dispose }. `cel` paints them; `tier` low, medium or high.
  */
-export function forestMeshes(list, cel, { low, tier }) {
+export function forestMeshes(list, cel, { low, tier, leaves }) {
   const paint = () => cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x40586e, cache: false,
   });
@@ -206,14 +208,22 @@ export function forestMeshes(list, cel, { low, tier }) {
   flat.name = 'dhLeafFar';
   const group = new THREE.Group();
   group.name = 'woods';
-  for (const k of Object.values(KINDS)) {
-    k.rgb = k.paint.map(hue);
+  /* the season is the place's own: `leaves` is { oak: [four paints], ... } */
+  for (const [kind, k] of Object.entries(KINDS)) {
+    const own = (leaves && leaves[kind]) || k.paint;
+    k.rgb = own.map(hue);
+    addKind(kind, { ...k, paint: own });
   }
 
   /* THE PLAIN ONES */
   const squares = new Map();
+  let wide = SQUARE;
+  const cut = (w) => new Set(list.map((t) => `${Math.floor(t.x / w)},${Math.floor(t.z / w)}`)).size;
+  while (cut(wide) > SQUARES * (low ? 1 : 1.6)) {
+    wide *= 1.2;
+  }
   for (const t of list) {
-    const key = `${Math.floor(t.x / SQUARE)},${Math.floor(t.z / SQUARE)}`;
+    const key = `${Math.floor(t.x / wide)},${Math.floor(t.z / wide)}`;
     let q = squares.get(key);
     if (!q) {
       q = { pos: [], nor: [], col: [], foot: [], idx: [], n: 0 };

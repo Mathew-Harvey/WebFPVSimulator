@@ -179,7 +179,7 @@ function leaves(B, K, s0, s1, many) {
       lots.get(key).pos.push(...q[0], ...q[2], ...q[1], ...q[0], ...q[3], ...q[2]);
     }
   }
-  B.dress(() => lots.forEach(({ m, pos }) => B.raw(m, pos)));
+  B.dress(() => lots.forEach(({ m, pos }) => B.raw(m, pos, true)));
 }
 
 /* A RAIL FENCE of split logs laid in a zigzag, no nail in it, as they are

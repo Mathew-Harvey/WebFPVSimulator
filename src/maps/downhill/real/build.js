@@ -208,6 +208,8 @@ function house(B, K, q, i) {
     const uz = (bz - az) / l;
     const face = turn > 0 ? [uz, -ux] : [-uz, ux];
     const n = Math.max(1, Math.floor(l / 2.9));
+    /* the upper walls stand out by a share of how far they are out */
+    const proud = Math.max(0, ((ax + bx) / 2 - b.c[0]) * face[0] + ((az + bz) / 2 - b.c[1]) * face[1]) * 0.012;
     for (let f = 0; f < floors; f += 1) {
       const y = hi + 0.95 + f * 2.7;
       if (y + 1.3 > top - 0.15) {
@@ -221,7 +223,7 @@ function house(B, K, q, i) {
           continue;
         }
         B.panes.push({
-          m: 'dhWindow', f: { face, c: [x, z] }, d: f ? 0.09 : 0.05, u0: -0.5, u1: 0.5, y0: y, y1: y + 1.15, bare: { trim: H.trim, shutter: H.shutter, built: false },
+          m: 'dhWindow', f: { face, c: [x, z] }, d: y + 0.2 > mid ? 0.05 + proud : 0.05, u0: -0.5, u1: 0.5, y0: y, y1: y + 1.15, bare: { trim: H.trim, shutter: H.shutter, built: false },
         });
       }
       /* and a balcony along the long side that looks down the hill */

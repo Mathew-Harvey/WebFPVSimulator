@@ -277,10 +277,15 @@ export function drawPines(kit, list, low) {
 /* ------------------------------------------------------------------ */
 
 /* `list` is B.rocks: { x, y, z, r, h, m, spin }, y the ground there. */
-export function drawRocks(kit, list, low) {
-  const ball = new THREE.IcosahedronGeometry(1, low ? 1 : 3);
-  const src = ball.attributes.position;
+export function drawRocks(kit, list, low, sized = null) {
+  const balls = new Map();
   for (const k of list) {
+    /* `sized` is how fine one of its size is cut, where there are hundreds */
+    const fine = sized ? sized(k.r) : (low ? 1 : 3);
+    if (!balls.has(fine)) {
+      balls.set(fine, new THREE.IcosahedronGeometry(1, fine));
+    }
+    const src = balls.get(fine).attributes.position;
     const g = new THREE.BufferGeometry();
     const pos = new Float32Array(src.count * 3);
     const salt = Math.round(k.spin * 1000);
@@ -337,7 +342,7 @@ export function drawRocks(kit, list, low) {
     kit.begin(0, 0, 0, 0, k.chunk || chunkOf(k.x, k.z));
     kit.add(k.m, g);
   }
-  ball.dispose();
+  balls.forEach((g) => g.dispose());
 }
 
 /* ------------------------------------------------------------------ */

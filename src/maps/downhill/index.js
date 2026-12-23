@@ -469,7 +469,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       const from = pointAt(course, 0, {});
       const to = pointAt(course, course.length, {});
       if (real) {
-        real.draw(kit);
+        real.draw(kit, low);
       } else {
         drawHill(kit, ground, paint.hill, [{ x: from.x, z: from.z, hx: -from.hx, hz: -from.hz }, to], hillBins);
         drawSlab(kit, course, ground, paint, trailBins);
@@ -477,7 +477,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       drawIsle(kit, Object.assign(Object.create(I), { balls: [] }), low);
       drawBalls(kit, I.balls, low, cellOf);
       drawPines(kit, I.pines, low);
-      drawRocks(kit, I.rocks, low);
+      drawRocks(kit, I.rocks, low, real && ((r) => Math.max(low ? 0 : 1, (r > 1.4 ? 3 : (r > 0.7 ? 2 : 1)) - (low ? 2 : (qid === 'medium' ? 1 : 0)))));
     },
     floor: ground.floor,
     padBase: C.spawn.y,
@@ -563,7 +563,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   /* the ridge on Low has little in front of anything, and is as well without */
   const first = real || (low && !town) ? null : depthFirst(map.scene, props ? [props, earth] : [earth],
     (o) => o.material.isMeshToonMaterial && !o.material.transparent && !o.parent.name.startsWith('props:nn'));
-  const near = props && !low ? nearCull(props, NEAR_R[qid] || NEAR_R.high) : null;
+  const near = props && (real || !low) ? nearCull(props, NEAR_R[qid] || (low ? 45 : NEAR_R.high)) : null;
   const focus = map.updateShadowFocus;
   const seen = new THREE.Vector3();
   map.updateShadowFocus = (target) => {

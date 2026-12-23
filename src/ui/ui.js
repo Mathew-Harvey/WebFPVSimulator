@@ -6993,7 +6993,7 @@ export class Ui {
     this.airHintDone = false;
     /* The same for flight feel tuning's card: see setAirSlider. */
     this.tuneHintDone = false;
-    /* The smoother picture offer and its answer: see items(). */
+    /* The smoother picture offer and what takes it: see items(). */
     this.perfOffer = null;
     this.onPerfOffer = null;
     /*
@@ -10952,24 +10952,19 @@ export class Ui {
   items() {
     const rows = this.buildItems();
     /*
-     * THE SMOOTHER PICTURE OFFER (src/render/perfwatch.js), on the pause page
-     * only, the calm moment, and never mid flight. Not the results page: a
-     * preset change rebuilds the world, which the pause page survives and the
-     * results page would not (syncWorld's STAY_SCREENS).
-     * Two rows under the first, so a pilot who stopped because it stuttered
-     * sees it at once: take it, or Not now (asked at most twice).
-     * main.js builds `perfOffer` once, when the evidence is firm.
+     * THE SMOOTHER PICTURE OFFER (src/render/perfwatch.js), on the pause and
+     * results pages, the calm moments, and never mid flight. Under the first
+     * row, so the cursor still lands on Resume or Fly again. One row, and on
+     * the solo pause it takes the Flight feel form's place while it is up:
+     * that list has no height to spare at 1280 by 720, and a row more pushed
+     * Quit to title under the command bar.
      */
-    if (this.perfOffer && this.screen === 'paused') {
-      const o = this.perfOffer;
-      /* Under the first row, which is Resume or the run's own primary, so
-       * the cursor still lands where it always did. */
-      rows.splice(
-        Math.min(1, rows.length),
-        0,
-        { label: o.title, action: 'perf-take', note: o.note },
-        { label: 'Not now', action: 'perf-skip', note: 'Keeps the graphics as they are. Asked at most twice, then left alone.' },
-      );
+    if (this.perfOffer && (this.screen === 'paused' || this.screen === 'results')) {
+      const feel = this.screen === 'paused' ? rows.findIndex((r) => r.action === 'feel') : -1;
+      if (feel > 0) {
+        rows.splice(feel, 1);
+      }
+      rows.splice(1, 0, { label: this.perfOffer.title, action: 'perf-take', note: this.perfOffer.note });
     }
     return stampIds(rows, this.screen);
   }
@@ -25438,10 +25433,11 @@ export class Ui {
     if (this.steamPage && this.steamPage.steamPageOpen()) {
       return;
     }
-    /* The smoother picture offer's two rows: see items(). */
-    if (action === 'perf-take' || action === 'perf-skip') {
-      if (this.onPerfOffer) {
-        this.onPerfOffer(action);
+    /* The smoother picture offer's row: see items(). */
+    if (action === 'perf-take') {
+      if (this.onPerfOffer && this.perfOffer) {
+        this.cursor = 0;
+        this.onPerfOffer();
       }
       return;
     }

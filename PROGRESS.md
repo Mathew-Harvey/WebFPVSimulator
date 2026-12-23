@@ -79595,6 +79595,25 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - Run on this tree: `check:perfwatch`, `check:perfoffer` (three runs), `lint:frame`, `lint:boot`, `lint:quality`, `npm run verify` 17 of 18 with check 1 skipped (no emcc here, same as every turn). Not run: `shots`, `lint:shell`, `lint:input` (container font baseline). Not flown, not timed on a graphics card.
 - Declined: a sweep of the whole repository beyond this change. The last one was 2026-12-09 (PRs 307, 308), and fanning out agents is not asked for.
 
+## 2026-12-23 | performance | The slow picture offer, hunted again: it missed the case it was built for
+
+- Asked: the owner, 02:32Z, "one more bug hunt". Draft; main has the version below with these faults. No physics, ABI or build change.
+- Faults in what went to main at 5dbc2556, each fixed:
+  1. It timed frame callbacks, not drawn frames. On an overloaded card the GPU guard holds every other draw while callbacks still come at 60, so the pilot sees 30 and the watch read a perfect 60. It times the gap between draws now.
+  2. On Low it offered Render scale 75, which is not on that row (100, 85, 70, 55), so loadSettings threw it away on the next visit. It offers the row's next step.
+  3. `src/fresh.js` was stale: the new module was not in the preload list or given the deploy's address, so after a later deploy a browser could pair a cached old copy with a new main.js. `lint:preload` says so and was not run before that push. Regenerated.
+  4. An offer made on one map stayed up on the next. A swap or rebuild forgets it.
+  5. Two more rows on the pause page pushed Quit to title 78 px further down at 1280 by 720. It is one row now, in the Flight feel form's place while it is up.
+  6. A gap over half a second was read as a pause and wiped the evidence, so the worst freezes hid themselves, and a pilot pausing every half minute was never offered anything. The loop says when it is not flying, and closed windows are kept across a pause.
+  7. Races and scored runs end on the results page, which had no offer. The reason given above, that taking it there loses the results, was wrong: it was read off a comment and never tried. A rebuild of the same map keeps the page, and the check holds it to that.
+  8. The film exception did nothing: that flag is the title's thumbnail reel. Filming in flight is on Auto's watch like any flight. Removed.
+- And two it would have got wrong: a pilot's own frame cap (30 at 30 is not late) and frames held up by the page's own script, which no graphics setting fixes.
+- Changed with 5: there is no Not now row. Passing it over on two pages puts it away for the visit, two such visits for good.
+- LATENCY: the same few adds a frame, one clock read fewer, nothing mid flight. By reading; not timed on a graphics card.
+- Run on this tree: `check:perfwatch` (rewritten), `check:perfoffer` (rewritten: the verdict comes by the loop's own path; on 5dbc2556 it fails), `lint:preload`, `lint:frame`, `lint:boot`, `lint:quality`, `check:autolow`, `check:fresh`, `npm run verify` 17 of 18 with check 1 skipped (no emcc). `check:features` 189 of 190: the "4 stars" line in its quad scene fails the same way on 5dbc2556, so it is not this change's, and it is not looked into. Pause and results pages looked at in pictures at 1280 by 720.
+- Not run: `lint:shell`, `lint:input`. Not flown. Not seen: the row inside a room, a career lesson or a mini game's pause, whose lists are shorter.
+- To main: the owner tapped "Push to main" at 03:04Z on the card "Push the eight fixes to main now, or fly them first?". A fast forward from 5dbc2556, so the tree is the one checked above with this line added.
+
 ## 2026-12-23 | graphics | The new art style on every map, behind the same switch. A draft
 
 - Ask: the owner, 00:46:20Z: "ok now ensure all maps, including existing maps get the new arts style behind the switch". It is not a word for main, nor for the switch to be on by default, so this is a draft.

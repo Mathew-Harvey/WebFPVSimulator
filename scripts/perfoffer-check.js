@@ -1,11 +1,14 @@
 /*
  * perfoffer-check.js: the smoother picture offer, in the real shell.
  *
- * Boots on High with Graphics set by hand, flies, forces the watch's verdict
- * (the unit check, check:perfwatch, covers how it is reached), and holds the
- * page to: nothing offered mid flight, the offer on the pause page under
- * Resume, taking it lowers the preset and ends Auto's say, and Not now twice
- * is final. Run as `npm run check:perfoffer`.
+ * Flies on Medium set by hand and feeds the loop's own watch what an
+ * overloaded card gives it (sixty callbacks a second, every other draw held),
+ * so the verdict and the offer come by the path a pilot's do. Then holds the
+ * page to: nothing mid flight, one row under Resume that pushes nothing off
+ * the pause page, the offer gone when the map changes, taken from the results
+ * page without losing the results, a Render scale that is still there on the
+ * next visit, nothing on Auto, and silence once it has been passed over.
+ * Run as `npm run check:perfoffer`.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -37,78 +40,117 @@ function check(name, ok, detail = '') {
   console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
 }
 
+/* The first load only: the reload below has to find what the page saved. */
 const seed = `try {
-  const k = ${JSON.stringify(SETTINGS_KEY)};
-  const s = JSON.parse(localStorage.getItem(k) || '{}');
-  Object.assign(s, { graphics: 'high', graphicsAuto: false, airframe: '5inch', map: 'office', hasFlown: true });
-  localStorage.setItem(k, JSON.stringify(s));
-  localStorage.setItem('webfpv.airhint.v2', '1');
-  localStorage.removeItem('webfpv.perfsuggest.v1');
+  if (!localStorage.getItem('perfoffer.seeded')) {
+    localStorage.setItem('perfoffer.seeded', '1');
+    localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({
+      graphics: 'medium', graphicsAuto: false, airframe: '5inch', map: 'office', hasFlown: true, fpsCap: 60,
+    }));
+    localStorage.setItem('webfpv.airhint.v2', '1');
+  }
 } catch (e) { /* the check then fails on what it finds */ }`;
 
 const page = await openPage({
   root: ROOT, width: 1280, height: 720, url: '/index.html', seed: [seed],
 });
-const rows = () => page.evaluate('JSON.stringify(window.__ui.items().map((i) => ({ a: i.action || "", l: i.label })))').then(JSON.parse);
-const verdict = () => page.evaluate('window.__perfWatch.state.verdict = "slow", 1');
-try {
-  await page.until('window.__shellReady === true && !!window.__ui', 120000);
-  await page.until('(() => { const m = window.__map && window.__map(); return m && m.ready && m.id === "office"; })()', 120000);
-  await page.evaluate("(() => { const ui = window.__ui; ui.firstRun = false; ui.craftGate = false; ui.mode = 'freestyle'; ui.show('title'); ui.act('fly'); return 1; })()");
-  await page.until("window.__mode === 'flight' && window.__screen === 'flight'", 60000);
-
-  /* Headless frames can be slow enough to read as a pause and clear a verdict
-   * set from outside before the next frame sees it, so set it until it takes.
-   * In the page the verdict is reached inside the same frame that reads it. */
-  for (let i = 0; i < 20 && !(await page.evaluate('!!window.__ui.perfOffer')); i += 1) {
-    await verdict();
-    await new Promise((x) => { setTimeout(x, 300); });
-  }
-  const offer = JSON.parse(await page.evaluate('JSON.stringify(window.__ui.perfOffer)'));
-  check('a late picture makes an offer, one step down', offer && offer.offer.to === 'medium', offer && offer.title);
-  check('and nothing is drawn mid flight', await page.evaluate("window.__screen === 'flight' && !document.querySelector('.screen-paused.is-on')"));
-
-  await page.evaluate("window.__ui.act('pause'), window.__ui.show('paused'), 1");
-  await page.until("window.__screen === 'paused'", 10000);
-  const r = await rows();
-  check('the pause page carries it under Resume', r[0].a === 'resume' && r[1].a === 'perf-take' && r[2].a === 'perf-skip', JSON.stringify(r.slice(0, 3)));
-
-  /* Not on the results page, whose world a preset change would rebuild. */
-  await page.evaluate("window.__ui.show('results'), 1");
-  check('the results page carries no offer', !(await rows()).some((x) => x.a.startsWith('perf-')));
-  await page.evaluate("window.__ui.show('paused'), 1");
-  /* Resume with nothing changed keeps the offer; a changed preset drops it. */
-  await page.evaluate("window.__ui.act('resume'), 1");
-  await page.until("window.__mode === 'flight'", 20000);
-  check('resuming with the same picture keeps the offer', await page.evaluate('!!window.__ui.perfOffer'));
-  await page.evaluate("window.__ui.act('pause'), window.__ui.show('paused'), 1");
+const ev = (s) => page.evaluate(s);
+const ready = (id) => page.until(`window.__shellReady === true && !!window.__ui && (() => { const m = window.__map && window.__map(); return m && m.ready && m.id === '${id}'; })()`, 60000);
+const fly = async () => {
+  await ev("(() => { const ui = window.__ui; ui.firstRun = false; ui.craftGate = false; ui.mode = 'freestyle'; ui.show('title'); ui.act('fly'); return 1; })()");
+  await page.until("window.__mode === 'flight' && window.__screen === 'flight'", 30000);
+};
+const pause = async () => {
+  await ev("window.__ui.act('pause'), window.__ui.show('paused'), 1");
   await page.until("window.__mode === 'paused'", 10000);
-  await page.evaluate("window.__ui.act('perf-take'), 1");
-  await new Promise((x) => { setTimeout(x, 800); });
-  const s = JSON.parse(await page.evaluate('JSON.stringify(window.__ui.settings)'));
-  check('taking it sets Medium by hand', s.graphics === 'medium' && s.graphicsAuto === false, `${s.graphics} auto ${s.graphicsAuto}`);
-  check('and the offer is gone', await page.evaluate('window.__ui.perfOffer === null'));
+};
+const resume = async () => {
+  await ev("window.__ui.act('resume'), 1");
+  await page.until("window.__mode === 'flight'", 10000);
+};
+/* The next real call from the loop is answered with a minute of an overloaded
+ * card's frames. The loop's own arguments are kept to be looked at. */
+const overload = async () => {
+  await ev(`(() => {
+    const w = window.__perfWatch;
+    const real = w.__real || w.note;
+    w.__real = real;
+    window.__fed = null;
+    w.note = (...args) => {
+      window.__fed = args;
+      w.note = real;
+      for (let i = 0; i < 3600; i += 1) { real(1000 / 60, 1000 / 60, 0, i % 2 === 0, 1); }
+    };
+    return 1;
+  })()`);
+  await page.until('!!window.__fed', 10000);
+  return ev('!!window.__ui.perfOffer');
+};
+const rows = async () => JSON.parse(await ev('JSON.stringify(window.__ui.items().map((i) => i.action || i.label))'));
+const bottom = () => ev('window.__ui.pausedMenu.lastElementChild.getBoundingClientRect().bottom');
 
-  /* Not now, twice: each time back into the air, the watch starts over and
-   * is given a verdict, and the pause page is asked again. */
-  const again = async () => {
-    await page.evaluate("window.__ui.act('resume'), 1");
-    await page.until("window.__mode === 'flight'", 20000);
-    for (let k = 0; k < 8 && !(await page.evaluate('!!window.__ui.perfOffer')); k += 1) {
-      await page.evaluate("window.__perfWatch.state.verdict = 'slow', 1");
-      await new Promise((x) => { setTimeout(x, 300); });
-    }
-    return page.evaluate('!!window.__ui.perfOffer');
-  };
-  const pause = () => page.evaluate("window.__ui.act('pause'), window.__ui.show('paused'), 1");
-  for (let i = 0; i < 2; i += 1) {
-    check(`offer ${i + 1} comes back after a change`, await again());
-    await pause();
-    await page.until("window.__mode === 'paused'", 10000);
-    await page.evaluate("window.__ui.act('perf-skip'), 1");
-  }
-  check('after two Not nows it is not offered a third time', !(await again()));
-  check('the answers are kept', await page.evaluate("JSON.parse(localStorage.getItem('webfpv.perfsuggest.v1')).declined === 2"));
+try {
+  await ready('office');
+  await fly();
+  await pause();
+  const before = await bottom();
+  await resume();
+
+  check('an overloaded card makes an offer', await overload());
+  const fed = JSON.parse(await ev('JSON.stringify(window.__fed)'));
+  check('the loop tells the watch the cap, the draw and its script time',
+    fed.length === 5 && fed[2] === 60 && typeof fed[3] === 'boolean' && fed[4] >= 0, JSON.stringify(fed));
+  check('and says nothing mid flight', await ev("window.__screen === 'flight' && !/Smoother picture/.test(document.body.innerText)"));
+
+  await pause();
+  let r = await rows();
+  check('the pause page has it once, under Resume', r[0] === 'resume' && r[1] === 'perf-take' && r.filter((a) => a === 'perf-take').length === 1);
+  const after = await bottom();
+  check('and Quit to title is where it was', Math.abs(after - before) < 1, `${before} to ${after}`);
+
+  /* Another map: the offer was about this one. */
+  await ev("window.__ui.settings.map = 'park', window.__ui.act('title'), 1");
+  await ready('park');
+  check('a new map drops the offer', await ev('window.__ui.perfOffer === null'));
+
+  /* The results page, by the path a run ends. */
+  await fly();
+  check('the new map can make its own', await overload());
+  await ev('window.__scoreFinish(), 1');
+  await page.until("window.__screen === 'results'", 10000);
+  const words = await ev('window.__ui.resultsHead.textContent + window.__ui.resultsBody.textContent');
+  r = await rows();
+  check('the results page has it under Fly again', r[0] === 'restart' && r[1] === 'perf-take', r.slice(0, 3).join());
+  await ev("window.__ui.act('perf-take'), 1");
+  await page.until("window.__map().ready && window.__ui.settings.graphics === 'low' && window.__map().graphics === 'low'", 30000).catch(() => {});
+  check('taking it is Low, still off Auto', await ev("window.__ui.settings.graphics === 'low' && window.__ui.settings.graphicsAuto === false"));
+  check('and the results are still there', await ev("window.__screen === 'results' && window.__mode === 'results'")
+    && words === await ev('window.__ui.resultsHead.textContent + window.__ui.resultsBody.textContent'));
+  check('with the row gone', !(await rows()).includes('perf-take'));
+
+  /* On Low, a Render scale the next visit keeps. */
+  await fly();
+  check('Low offers a smaller picture', await overload() && await ev("window.__ui.perfOffer.offer.kind === 'scale'"));
+  await pause();
+  await ev("window.__ui.act('perf-take'), 1");
+  const scale = await ev('window.__ui.settings.renderScale');
+  await ev('setTimeout(() => location.reload(), 0), 1');
+  await page.until('window.__fed === undefined', 30000);
+  await ready('park');
+  check('and the next visit still has it', scale < 100 && await ev('window.__ui.settings.renderScale') === scale, `${scale}`);
+
+  /* Passed over on two pages. */
+  await fly();
+  check('still late: the next step is offered', await overload());
+  await pause();
+  await resume();
+  check('Resume once leaves it up', await ev('!!window.__ui.perfOffer'));
+  await pause();
+  await resume();
+  check('Resume twice puts it away', await ev('window.__ui.perfOffer === null'));
+  await ev('window.__perfWatch.reset(), 1');
+  check('for the visit', !(await overload()));
+  check('and the visit is counted', await ev("JSON.parse(localStorage.getItem('webfpv.perfsuggest.v1')).declined === 1"));
 
   const errors = page.errors.filter((e) => !/Failed to load resource|net::ERR_/.test(e));
   check('the page threw nothing', !errors.length, errors.join(' | ').slice(0, 400));

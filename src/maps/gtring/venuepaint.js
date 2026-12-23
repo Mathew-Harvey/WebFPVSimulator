@@ -42,7 +42,7 @@ const col = (hex) => {
 /* What a place is painted with where it says nothing of its own (`tones` in
  * ./venues.js). */
 const TONES = {
-  tar: 0x74777f, yard: 0x96979d, fresh: 0x66676f, dust: 0xd9c7a4, grass: [0x86a84c, 0xa8b45a], dry: [0xcfb26c, 0xb8954f], bare: 0xb39063,
+  tar: 0x616a78, yard: 0x7f8691, fresh: 0x66676f, dust: 0xd9c7a4, grass: [0x86a84c, 0xa8b45a], dry: [0xcfb26c, 0xb8954f], bare: 0xb39063,
   kerb: [0xf5f0e6, 0xd2382e], rock: [0xb9a88e, 0xd2c2a2], leaf: [0x35684a, 0x6f9c49, 0x1c4240], under: [0x5c6c3c, 0x76683e],
 };
 
@@ -60,13 +60,13 @@ const GROUND = (T, I, low) => `
     float dust = k.g - 0.46 + ragged * 1.1;
     float dry = k.b - 0.5 + ragged * 1.5;
     /* GRASS: green in drifts, gone to straw, and worn through to earth */
-    vec3 green = mix( ${col(T.grass[0])}, ${col(T.grass[1])}, dhE( n1.r - 0.52, 0.02 ) );
+    vec3 green = mix( ${col(T.grass[0])}, ${col(T.grass[1])}, dhE( n1.r - 0.52, 0.06 ) );
     green = dhTones( green, n2.g * 0.65 + n1.g * 0.35 );
-    vec3 straw = mix( ${col(T.dry[0])}, ${col(T.dry[1])}, dhE( n1.g * 0.6 + n2.r * 0.4 - 0.52, 0.015 ) );
+    vec3 straw = mix( ${col(T.dry[0])}, ${col(T.dry[1])}, dhE( n1.g * 0.6 + n2.r * 0.4 - 0.52, 0.05 ) );
     straw = dhTones( straw, n2.g * 0.7 + n1.r * 0.3 );
     /* tufts still green in it */
-    straw = mix( straw, green * 0.96, dhE( n1.r * 0.62 + n2.g * 0.38 - 0.63, 0.015 ) );
-    vec3 c = mix( green, straw, dhE( dry, 0.02 ) );
+    straw = mix( straw, mix( straw, green, 0.6 ), dhE( n1.r * 0.62 + n2.g * 0.38 - 0.66, 0.05 ) );
+    vec3 c = mix( green, straw, dhE( dry, 0.09 ) );
     float bare = dhE( n1.g * 0.55 + n2.g * 0.45 - 0.66 + 0.3 * max( dust + 0.3, 0.0 ), 0.02 );
     c = mix( c, dhTones( ${col(T.bare)}, n2.r * 0.6 + n1.r * 0.4 ), bare );
     m = vec3( ${I.grass.at}, ${I.grass.k}, ${I.grass.ink} );
@@ -83,14 +83,14 @@ const GROUND = (T, I, low) => `
       y *= 1.0 - 0.06 * dhE( n1.g * 0.7 + n2.r * 0.3 - 0.58, 0.012 );
       /* sealed cracks, wandering */
       float cr = abs( n1.g + n2.r * 0.18 - 0.6 );
-      y *= 1.0 - 0.34 * ( 1.0 - dhE( cr - 0.0035, 0.002 ) ) * ${low ? '0.7' : '1.0'};
+      y *= 1.0 - 0.26 * ( 1.0 - dhE( cr - 0.002, 0.002 ) ) * step( 0.53, n2.b * 0.4 + n1.r * 0.6 ) * ${low ? '0.7' : '1.0'};
       float blown = dhE( n2.g * 0.5 + n1.r * 0.5 - 0.72 + 0.62 * k.g, 0.05 );
-      y = mix( y, ${col(T.dust)} * 0.96, blown * 0.62 );
+      y = mix( y, ${col(T.dust)} * 0.92, blown * 0.3 );
       float isTar = dhE( tar, 0.02 );
       /* its broken edge stands a finger over the ground */
       c *= 1.0 - 0.34 * ( 1.0 - isTar ) * smoothstep( -0.09, 0.0, tar );
       c = mix( c, y, isTar );
-      if ( tar > 0.0 ) m = vec3( ${I.asphalt.at}, ${I.asphalt.k}, ${I.asphalt.ink} * 0.3 );
+      if ( tar > 0.0 ) m = vec3( ${I.asphalt.at}, ${I.asphalt.k}, ${I.asphalt.ink} * 0.2 );
     }
     return c;
   }
@@ -110,7 +110,7 @@ const ROAD = (T, C) => (I, low) => `
     vec4 st = texture( uDhLand, vec2( d / 5.3, s / 83.0 ) );
     float mk = ${I.asphalt.at};
     float mkS = ${I.asphalt.k};
-    float mkI = ${I.asphalt.ink} * 0.26;
+    float mkI = ${I.asphalt.ink} * 0.15;
     if ( out1 < 0.0 ) {
       vec2 on = texture( uGvRubber, vec2( d / ${ACROSS.toFixed(1)} + 0.5, s * uGvLap ) ).rg;
       vec3 tar = mix( ${col(T.tar)}, ${col(T.fresh)}, dhE( on.g - 0.5, 0.02 ) * 0.8 );
@@ -121,15 +121,15 @@ const ROAD = (T, C) => (I, low) => `
       c *= 1.0 + 0.1 * dhE( n2.g * 0.6 + st.g * 0.4 - 0.58, 0.02 ) * ( 1.0 - on.r );
       /* THE SEAMS of the paver, and cracks sealed with a brush */
       float seam = abs( d - 0.2 + ( st.g - 0.5 ) * 0.14 );
-      c *= 1.0 - 0.3 * ( 1.0 - smoothstep( 0.014, 0.03 + px, seam ) ) * ( 1.0 - smoothstep( 0.02, 0.09, px ) );
+      c *= 1.0 - 0.2 * ( 1.0 - smoothstep( 0.01, 0.024 + px, seam ) ) * ( 1.0 - smoothstep( 0.02, 0.09, px ) );
       float cr = abs( n1.g + n2.r * 0.2 - 0.63 );
-      c *= 1.0 - 0.4 * ( 1.0 - dhE( cr - 0.0045, 0.002 ) );
+      c *= 1.0 - 0.3 * ( 1.0 - dhE( cr - 0.0022, 0.002 ) ) * step( 0.53, n2.b * 0.4 + n1.r * 0.6 );
       /* THE RUBBER */
-      float rub = clamp( on.r * 1.12 + ( n2.r - 0.5 ) * 0.12 * on.r, 0.0, 1.0 );
+      float rub = clamp( on.r * 1.08 + ( n2.r - 0.5 ) * 0.14 * on.r, 0.0, 1.0 );
       /* half of it as it lies, half in two flats, so it is drawn and not
        * photographed */
-      float flat2 = 0.36 * dhE( rub - 0.3, 0.05 ) + 0.44 * dhE( rub - 0.6, 0.05 );
-      c *= mix( vec3( 1.0 ), vec3( 0.24, 0.24, 0.29 ), 0.5 * rub + 0.5 * flat2 );
+      float flat2 = 0.4 * dhE( rub - 0.4, 0.07 ) + 0.5 * dhE( rub - 0.68, 0.07 );
+      c *= mix( vec3( 1.0 ), vec3( 0.25, 0.25, 0.3 ), 0.62 * rub + 0.38 * flat2 );
       ${low ? '' : `/* a low sun on it: ./paint.js's, stronger where tyres have
        * polished it */
       vec3 look = normalize( vDhP - cameraPosition );
@@ -140,7 +140,7 @@ const ROAD = (T, C) => (I, low) => `
       c += ${col(0xffe2b8)} * sh * ( 0.26 + 0.5 * on.r ) * ( 0.6 + 0.8 * n2.g );`}
       /* dust drawn in from the sides, where nobody drives */
       float blown = dhE( n2.g * 0.45 + st.r * 0.55 - 0.86 + 0.34 * smoothstep( -1.9, 0.0, out1 ), 0.04 );
-      c = mix( c, ${col(T.dust)} * 0.94, blown * 0.5 * ( 1.0 - on.r ) );
+      c = mix( c, ${col(T.dust)} * 0.9, blown * 0.26 * ( 1.0 - on.r ) );
       /* the edge line, and what tyres have taken off it */
       float wh = ( 1.0 - dhE( abs( out1 + 0.2 ) - 0.075, 0.004 ) ) * step( 0.5, vDhAt.w );
       wh *= 1.0 - 0.8 * dhE( n2.g + ( st.r - 0.5 ) * 0.5 - 0.62, 0.03 );

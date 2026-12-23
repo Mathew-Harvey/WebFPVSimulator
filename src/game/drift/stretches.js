@@ -34,7 +34,7 @@ export const STRETCHES = {
   gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Millpond Bend', 1960, 2240], ['Castle', 3540, 3990]],
   /* and the drift places (../../maps/gtring/venues.js): what is judged there
    * first */
-  drkiri: [['The Judged Run', 770, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 268, 470], ['Quarry Bend and the Hook', 770, 1018], ['The Long Right', 452, 700]],
+  drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],
 };
 const LAP = 'The whole lap';
 const RIM = 0.14;

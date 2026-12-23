@@ -220,6 +220,13 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       m.visible = false;
     }
   }
+  if (V) {
+    /* the builder's own paint between its gates, which here lies out in the
+     * open and not under a road */
+    map.scene.getObjectsByProperty('name', 'groundPaint').forEach((m) => {
+      m.visible = false;
+    });
+  }
 
   await step(0.6, 'Laying the tarmac');
   const props = map.scene.getObjectByName('props');

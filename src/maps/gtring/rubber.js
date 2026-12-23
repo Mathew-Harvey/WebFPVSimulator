@@ -31,7 +31,7 @@ import { rng } from '../northpole/frame.js';
 
 /* How wide a road the picture holds, m, and how many places it has across. */
 export const ACROSS = 20;
-const W = 256;
+const W = 512;
 
 export const rubberOf = perRing((R) => {
   const { slides = [], patches = [], tracks = 1 } = circuit().data.dress;
@@ -63,23 +63,32 @@ export const rubberOf = perRing((R) => {
   const slide = ({
     from, to, dir, clip, angle = 0.62, deep = 1, wide: spread = 1.1,
   }) => {
-    const off = (rand.next() + rand.next() + rand.next() - 1.5) * 1.5 * spread;
-    const a = angle * rand.range(0.72, 1.12);
-    const s0 = from + rand.range(-9, 7);
-    const s1 = to + rand.range(-8, 12);
-    const mid = clip + rand.range(-5, 5);
-    /* most of them leave a little, and one in ten a black line */
-    const k = (rand.next() < 0.12 ? rand.range(0.3, 0.6) : rand.range(0.025, 0.11)) * deep;
-    const tyre = rand.range(0.11, 0.15) * wide;
+    /* where this one goes in, how near it comes, and where it lets go: no two
+     * the same, and the middle of the corner the place most of them agree on */
+    const into = -(0.36 + 0.3 * rand.range(-1, 1) * spread);
+    const near = 0.7 + 0.24 * (rand.next() + rand.next() - 1) * spread;
+    const away = -(0.4 + 0.42 * rand.range(-1, 1) * spread);
+    const a = angle * rand.range(0.66, 1.16);
+    const s0 = from + rand.range(-12, 12);
+    const s1 = to + rand.range(-14, 14);
+    const mid = clip + rand.range(-7, 7) * spread;
+    /* most of them leave a little, and one in six a black line */
+    const black = rand.next() < 0.17;
+    const k = (black ? rand.range(0.24, 0.62) : rand.range(0.02, 0.075)) * deep;
+    const tyre = (black ? rand.range(0.07, 0.11) : rand.range(0.1, 0.16)) * wide;
+    /* and where on its way it was on the power, which is where it is black */
+    const hard = rand.range(0.15, 0.8);
+    const long = rand.range(0.2, 0.6);
     const y0 = Math.floor(s0 * per);
     const y1 = Math.ceil(s1 * per);
     let gone = 0;
     for (let y = y0; y <= y1; y += 1) {
       const s = y / per;
-      const room = at(R.half, s) - 1.5;
+      const room = at(R.half, s) - 1.3;
       const t = s < mid ? (s - s0) / (mid - s0) : 1 - (s - mid) / (s1 - mid);
       const e = t * t * (3 - 2 * t);
-      const d = dir * (-0.62 + 1.42 * e) * room + off * (1 - 0.6 * e);
+      const end = s < mid ? into : away;
+      const d = dir * (end + (near - end) * e) * room;
       /* how far sideways: thrown quickly, let go slowly */
       const on = Math.min(1, (s - s0) / 7, (s1 - s) / 13);
       const b = a * Math.max(0, on) * dir;
@@ -91,7 +100,12 @@ export const rubberOf = perRing((R) => {
         gone = Math.floor(rand.range(2, 9));
       }
       gone -= 1;
-      const dark = k * Math.min(1, Math.max(0, on) * 1.6) * (gone > 0 ? 0.25 : 1);
+      const way = Math.abs((s - s0) / (s1 - s0) - hard) / long;
+      const power = black ? Math.max(0, 1 - way * way) : 1;
+      const dark = k * power * Math.min(1, Math.max(0, on) * 1.6) * (gone > 0 ? 0.25 : 1);
+      if (dark < 0.004) {
+        continue;
+      }
       touch(y, d + back - 0.76 * cb, tyre * (1 + 0.5 * Math.abs(sb)), dark);
       touch(y, d + back + 0.76 * cb, tyre * (1 + 0.5 * Math.abs(sb)), dark);
     }

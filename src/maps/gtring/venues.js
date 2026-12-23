@@ -52,7 +52,7 @@ export const VENUES = {
     pads: [],
     woods: { tall: [12, 19], apart: 6.6, kinds: [['sugi', 0.82], ['round', 1]] },
     tones: {
-      grass: [0x84924f, 0x9c9c5c], dry: [0xcdb688, 0xb59a6c], bare: 0xa88c68, dust: 0xd3c4a6,
+      grass: [0x687a50, 0x828c60], dry: [0xbfae88, 0xa8946e], bare: 0x9a8468, dust: 0xbdb3a0,
     },
     words: {
       ring: 'KIRIGAOKA CIRCUIT', short: 'KIRIGAOKA', straight: 'KIRIGAOKA', one: 'FIRST CORNER', two: 'KIRIGAOKA CIRCUIT',

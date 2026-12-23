@@ -42,6 +42,8 @@ export function venueGround(R, C) {
   const rim = R.out;
   const H = Float64Array.from(measured(dem).H);
   const past = new Float64Array(nx * nz).fill(99);
+  /* and which row of the road each of them is nearest */
+  const whose = new Int32Array(nx * nz).fill(-1);
   const crown = new Float64Array(nx * nz);
   const near = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
   for (let j = 0; j < nz; j += 1) {
@@ -51,6 +53,7 @@ export function venueGround(R, C) {
       const k = j * nx + i;
       if (nearest(x, z, -1, near)) {
         past[k] = Math.abs(near.d) - rim[near.d < 0 ? 0 : 1][near.i];
+        whose[k] = near.i;
       }
       const deep = smooth((over.wood(x, z) - EDGE + 3) / 6) * (past[k] > 16 ? 1 : 0);
       if (deep > 0) {
@@ -129,7 +132,7 @@ export function venueGround(R, C) {
   }
 
   return {
-    R, rim, land, inside, floor, past, coarse, crown, bx, bz, beyond, grid: { x0, z0, step, nx, nz, H }, name: R.name,
+    R, rim, land, inside, floor, past, whose, coarse, crown, bx, bz, beyond, grid: { x0, z0, step, nx, nz, H }, name: R.name,
   };
 }
 

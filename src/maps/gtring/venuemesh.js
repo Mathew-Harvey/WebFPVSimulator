@@ -23,7 +23,7 @@
  */
 
 import * as THREE from 'three';
-import { circuit, ring, roadHeight } from './course.js';
+import { circuit, nearest, ring, roadHeight } from './course.js';
 import { circuitGround } from './ground.js';
 import { coverOf } from './cover.js';
 import { EDGE } from './venueground.js';
@@ -117,8 +117,10 @@ const KERB_CUT = 3.2;
 /* The land                                                            */
 /* ------------------------------------------------------------------ */
 
-/* The road's ribbon is laid this far over the land's cut edge, m. */
-const LAP = 0.12;
+/* The road's ribbon is laid this far over the land's cut edge, m, and further
+ * where two lengths of road back on to one another. */
+const LAP = 0.5;
+const LAP_TWO = 0.7;
 
 export function venueLand(material) {
   const G = circuitGround();
@@ -151,7 +153,7 @@ export function venueLand(material) {
     q.n += 1;
     return q.n - 1;
   };
-  const tri = (q, T) => {
+  const tri = (q, T, LAP) => {
     const P = [];
     for (let k = 0; k < 3; k += 1) {
       const a = T[k];
@@ -171,12 +173,48 @@ export function venueLand(material) {
       q.idx.push(I[0], I[k], I[k + 1]);
     }
   };
+  /* A square whose corners lie by two lengths of road, one on either hand: a
+   * strip of land between them that no corner of it knows of. */
+  const n = ring().n;
+  const seen = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
+  const between = (...C4) => {
+    const W = C4.map((c) => G.whose[c.id]);
+    if (W.some((k) => k < 0) || C4.every((c) => c.v[8] > 1)) {
+      return false;
+    }
+    return W.some((k) => {
+      const far = Math.abs(k - W[0]);
+      return Math.min(far, n - far) > 12;
+    });
+  };
   const B = (nx - 1) / G.bx;
   const cell = (i, j, w) => {
     const q = bins.of(x0 + (i + w / 2) * step, z0 + (j + w / 2) * step);
     const [a, b, c, d] = [corner(i, j), corner(i + w, j), corner(i, j + w), corner(i + w, j + w)];
-    tri(q, [a, d, b]);
-    tri(q, [a, c, d]);
+    if (w === 1 && between(a, b, c, d)) {
+      const N = 4;
+      const fine = (u, v) => {
+        const x = x0 + (i + u / N) * step;
+        const z = z0 + (j + v / N) * step;
+        const near = nearest(x, z, -1, seen);
+        const past = near ? Math.abs(seen.d) - G.rim[seen.d < 0 ? 0 : 1][seen.i] : 60;
+        const s = u / N;
+        const t = v / N;
+        const n = [3, 4, 5, 6, 7].map((m) => (a.v[m] * (1 - s) + b.v[m] * s) * (1 - t) + (c.v[m] * (1 - s) + d.v[m] * s) * t);
+        const y = G.land(x, z);
+        return { id: -1, v: [x, y, z, ...n, Math.min(60, past), y] };
+      };
+      for (let v = 0; v < N; v += 1) {
+        for (let u = 0; u < N; u += 1) {
+          const [e, f, g, h] = [fine(u, v), fine(u + 1, v), fine(u, v + 1), fine(u + 1, v + 1)];
+          tri(q, [e, h, f], LAP_TWO);
+          tri(q, [e, g, h], LAP_TWO);
+        }
+      }
+      return;
+    }
+    tri(q, [a, d, b], LAP);
+    tri(q, [a, c, d], LAP);
   };
   for (let b = 0; b < G.bz; b += 1) {
     for (let a = 0; a < G.bx; a += 1) {
@@ -596,9 +634,23 @@ export function kerbsideMeshes(B, coat, low) {
 const INKS = { white: 0xeeeae0, yellow: 0xe9b833, red: 0xcf3d33, blue: 0x3f6fb4 };
 
 /* `lines` of ./venues/: [ink, width, x, z, x, z, ...], a negative width a
- * line of dashes. One mesh, laid a hair over what is under it. */
+ * line of dashes. One mesh, laid a hair over what is under it as that is
+ * DRAWN, which between two corners of the grid is not where the floor is; and
+ * out of the pen's sight (../../render/marks.js), or it inks the paint. */
 export function paintedLines(list, coat) {
   const G = circuitGround();
+  const { H, nx: gx, nz: gz, x0, z0, step } = G.grid;
+  const drawn = (x, z) => {
+    const u = Math.max(0, Math.min(gx - 1.001, (x - x0) / step));
+    const v = Math.max(0, Math.min(gz - 1.001, (z - z0) / step));
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const a = H[j * gx + i];
+    const d = H[(j + 1) * gx + i + 1];
+    const s = u - i;
+    const t = v - j;
+    return s > t ? a + (H[j * gx + i + 1] - a) * (s - t) + (d - a) * t : a + (H[(j + 1) * gx + i] - a) * (t - s) + (d - a) * s;
+  };
   const q = { pos: [], nor: [], color: [], idx: [], n: 0 };
   for (const [ink, w, ...at] of list) {
     const half = Math.abs(w) / 2;
@@ -613,7 +665,7 @@ export function paintedLines(list, coat) {
         const p = (t, o) => {
           const x = ax + (bx - ax) * t + nx * o;
           const z = az + (bz - az) * t + nz * o;
-          return [x, G.floor(x, z) + 0.022, z];
+          return [x, Math.max(G.floor(x, z), drawn(x, z)) + 0.03, z];
         };
         went += l / n;
         if (w < 0 && Math.floor(went / 1.8) % 2) {
@@ -633,14 +685,17 @@ export function paintedLines(list, coat) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(q.color, 3));
   g.setIndex(q.idx);
   const mat = coat();
+  mat.transparent = true;
+  mat.depthWrite = false;
   mat.polygonOffset = true;
-  mat.polygonOffsetFactor = -2;
+  mat.polygonOffsetFactor = -4;
   mat.polygonOffsetUnits = -4;
   const m = new THREE.Mesh(g, mat);
   m.name = 'lines';
   m.receiveShadow = true;
   m.castShadow = false;
   m.renderOrder = 2;
+  m.layers.set(1);
   m.matrixAutoUpdate = false;
   return {
     mesh: m,

@@ -156,7 +156,8 @@ function surfBest(t) {
  *   last()    the track last played, if the game keeps that itself
  *   plan(t)   its outline: { d, w, h, km or m, turns, drop, from }, or null
  *   best(t, i) { text, medal } of this player's, or null; `i` the stretch
- *   stretches(t)  a promise of [{ name, from, to }], metres round the lap, or
+ *   stretches(t)  a promise of [{ id, name, from, to }], `id` what its best is
+ *             kept by and the rest metres round the lap, or
  *             null where a road is driven whole
  *   wheels(t) which cars, where a map has two kinds
  */
@@ -179,10 +180,10 @@ export const GAMES = {
     rings: { name: 'Race circuits', level: 'Hard', line: 'Take their best bends sideways, or slide the whole lap.', art: 'assets/gate/road-ring.jpg' },
     plan: (t) => PLANS[t.id] || TRACK_PLANS[t.id] || null,
     best: (t, i, parts) => (onRing(t.map) || onVenue(t.map)
-      ? driftBest(...(parts ? [`${t.id}:${parts[i].from}`] : keysWith(`${DRIFT_BEST}${t.id}:`).map((k) => k.slice(DRIFT_BEST.length).replace(/\.assist$/, ''))))
+      ? driftBest(...(parts ? [parts[i].id] : keysWith(`${DRIFT_BEST}${t.id}:`).map((k) => k.slice(DRIFT_BEST.length).replace(/\.assist$/, ''))))
       : driftBest(t.id)),
     stretches: (t) => (onRing(t.map) || onVenue(t.map)
-      ? import('../game/drift/stretches.js').then((m) => (m.STRETCHES[t.id] || []).map(([name, from, to]) => ({ name, from, to })))
+      ? import('../game/drift/stretches.js').then((m) => (m.STRETCHES[t.id] || []).map((S) => ({ id: m.stretchId(t.id, S), name: S[0], from: S[1], to: S[2] })))
       : null),
     wheels: (t) => (onRing(t.map) ? 'drift' : ''),
   },
@@ -222,6 +223,7 @@ const CSS = `
 .tp-page .qp-kicker, .tp-page .qp-title { grid-column: 1; }
 .tp-tips { grid-column: 2; grid-row: 1 / 3; font: 800 12px/1.5 var(--ui-font); color: var(--cream); text-align: right; }
 .tp-tips kbd { padding: 0 5px; font: 800 11px var(--ui-font); color: var(--i); background: #fff; border: 2px solid var(--i); }
+:lang(ja) .tp-page { word-break: auto-phrase; } :lang(ko) .tp-page { word-break: keep-all; overflow-wrap: break-word; }
 .tp { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 18px; padding: 18px 20px 20px; min-height: 0; }
 .tp-stage { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(300px, 1fr); min-height: 0; background: #fff; border: 5px solid var(--i); box-shadow: 7px 7px 0 var(--i); }
 .tp-pic { position: relative; min-height: 0; overflow: hidden; background: #2b2740; border-right: 5px solid var(--i); }
@@ -244,7 +246,7 @@ const CSS = `
 .tp-best { justify-self: start; padding: 7px 11px; font: 900 italic 16px/1.1 var(--ui-font); background: var(--mint, #7fd3b4); border: 3px solid var(--i); transform: rotate(-1deg); }
 .tp-best.is-none { margin-left: -3px; padding-left: 0; font-style: normal; font-weight: 800; font-size: 14px; background: none; border-color: transparent; transform: none; }
 .tp-rows { display: grid; gap: 7px; }
-.tp-row { display: grid; grid-template-columns: 74px 44px minmax(0, 1fr) 44px; align-items: center; gap: 7px; min-height: 46px; padding: 2px 4px; background: var(--qp-paper); border: 3px solid var(--i); font: 900 14px/1.1 var(--ui-font); }
+.tp-row { display: grid; grid-template-columns: minmax(74px, max-content) 44px minmax(0, 1fr) 44px; align-items: center; gap: 7px; min-height: 46px; padding: 2px 4px; background: var(--qp-paper); border: 3px solid var(--i); font: 900 14px/1.1 var(--ui-font); }
 .tp-row > span { padding-left: 7px; } .tp-row > b { font: 900 italic 17px/1.1 var(--ui-font); text-align: center; }
 .tp-row button { height: 36px; padding: 0; font: 900 20px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); border-radius: 0; cursor: pointer; }
 .tp-cards { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 12px; }
@@ -268,8 +270,11 @@ const CSS = `
 .tp-code { box-sizing: border-box; width: 142px; padding: 0 10px; font: 900 17px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--i); background: #fff; border: 3px solid var(--i); border-right: 0; border-radius: 0; }
 .tp-code::placeholder { font: 800 13px/1 var(--ui-font); letter-spacing: 0; text-transform: none; color: var(--qp-quiet); opacity: 1; }
 .tp-code.is-bad { background: #ffe4e0; } .tp-page .tp-join .qp-btn { padding: 12px 14px; }
+@media (min-width: 641px) { .tp-cards.is-odd .tp-card:last-child { grid-column: span 2; } }
 @media (max-width: 1180px) { .tp-tips, .tp-ask { display: none; } .tp-page .qp-btn.qp-fly { min-width: 200px; } }
 @media (max-height: 760px) { .tp { gap: 14px; padding: 13px 16px 16px; } .tp-info { gap: 7px; padding: 10px 14px 12px; } .tp-facts b { font-size: 21px; } .tp-info p { font-size: 14px; } .tp-page .qp-caption { padding-block: 9px; } }
+/* a short window: the plan goes beside the words, where over them it was a smudge */
+@media (max-height: 760px) and (min-width: 641px) { .tp-info:not(.is-plain) { grid-template-columns: minmax(84px, 34%) minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 6px 14px; } .tp-plan { grid-row: 1 / 4; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; } .tp-info:not(.is-plain) > .tp-rows { grid-column: 1 / -1; } }
 @media (max-width: 1000px) { .tp-stage { grid-template-columns: minmax(0, 1.3fr) minmax(270px, 1fr); } .tp-card > b { font-size: 15px; } .tp-page .qp-btn { padding: 12px 12px; font-size: 14px; } .tp-page .qp-btn.qp-fly { min-width: 170px; font-size: 18px; padding: 13px 14px; } .tp-code { width: 116px; } }
 @media (max-height: 800px) { .tp-info.is-two p { display: none; } }
 /* a phone on its side: small cards, and the words that matter */
@@ -280,7 +285,7 @@ const CSS = `
   .tp-pic h3 { left: 11px; right: 11px; bottom: 9px; font-size: 24px; -webkit-text-stroke-width: 5px; text-shadow: 3px 3px 0 var(--i); } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 13px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .tp-medal { right: 9px; bottom: 9px; font-size: 18px; padding: 5px 9px; }
   .tp-info.is-plain p { font-size: 13px; } .tp-info:not(.is-plain) { grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 4px 12px; padding: 7px 10px; } .tp-plan { grid-row: 1 / 4; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 17px; } .tp-info p { font-size: 12.5px; line-height: 1.25; } .tp-best { padding: 3px 8px; font-size: 13px; border-width: 2px; } .tp-best.is-none { font-size: 12px; }
-  .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: 58px 44px minmax(0, 1fr) 44px; min-height: 40px; padding: 0 3px; border-width: 2px; font-size: 12px; } .tp-row > b { font-size: 14px; } .tp-row button { height: 34px; }
+  .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: minmax(58px, max-content) 44px minmax(0, 1fr) 44px; min-height: 40px; padding: 0 3px; border-width: 2px; font-size: 12px; } .tp-row > b { font-size: 14px; } .tp-row button { height: 34px; }
   .tp-info.is-two .tp-rows { grid-template-columns: 1fr 1fr; } .tp-info.is-two .tp-row { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 4px; } .tp-info.is-two .tp-row > span { display: none; } .tp-info.is-two .tp-row > b { font-size: 12.5px; }
   .tp-cards { gap: 9px; } .tp-card, .tp-cards.is-few .tp-card { height: 44px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-card > b { left: 6px; right: 4px; bottom: 4px; font-size: 13px; } .tp-card .tp-level { display: none; } .tp-card .sl-slip { top: -6px; right: -4px; padding: 2px 5px; font-size: 9px; border-width: 2px; } .tp-card .tp-medal { top: -6px; right: -4px; padding: 2px 5px; font-size: 10px; border-width: 2px; }
   .tp-page .qp-caption { flex-wrap: nowrap; gap: 9px; padding: 6px 12px; } .tp-page .qp-btn { min-height: 40px; padding: 6px 10px; font-size: 13px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-page .qp-btn.qp-fly { min-width: 0; flex: 1 1 150px; padding: 6px 10px; font-size: 16px; } .tp-code { width: 118px; } .tp-page .tp-join .qp-btn { padding: 6px 9px; }
@@ -291,15 +296,17 @@ const CSS = `
   .tp { gap: 13px; padding: 12px 12px 15px; } .tp-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 1fr) auto; border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right: 0; border-bottom: 4px solid var(--i); }
   .tp-pic h3 { left: 12px; right: 12px; bottom: 10px; font-size: 30px; -webkit-text-stroke-width: 6px; } .tp-pic .tp-level { font-size: 14px; } .tp-pic .sl-slip { font-size: 13px; }
   .tp-info { padding: 9px 12px 10px; } .tp-info.is-plain p { font-size: 15px; } .tp-info:not(.is-plain) { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 6px 13px; padding: 9px 12px 10px; } .tp-plan { grid-row: 1 / 4; height: 88px; align-self: center; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
-  .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 19px; } .tp-info p { font-size: 13.5px; line-height: 1.28; } .tp-best { padding: 4px 8px; font-size: 14px; } .tp-best.is-none { padding: 0; border: 0; font-size: 13px; }
-  .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: 62px 44px minmax(0, 1fr) 44px; min-height: 44px; } .tp-row > b { font-size: 15px; } .tp-row button { height: 40px; }
+  .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 19px; } .tp-info p { font-size: 13.5px; line-height: 1.28; } .tp-best { padding: 4px 8px; font-size: 14px; } .tp-best.is-none { margin-left: 0; padding: 0; border: 0; font-size: 13px; }
+  .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: minmax(62px, max-content) 44px minmax(0, 1fr) 44px; min-height: 44px; } .tp-row > b { font-size: 15px; } .tp-row button { height: 40px; }
   .tp-info.is-two p { display: none; }
   .tp-cards { grid-template-columns: repeat(var(--up, 3), minmax(0, 1fr)); gap: 10px; } .tp-card, .tp-cards.is-few .tp-card { height: 58px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-card > b { left: 6px; right: 4px; bottom: 5px; font-size: 12.5px; } .tp-card .tp-level { display: none; } .tp-card .sl-slip { padding: 3px 5px; font-size: 9px; border-width: 2px; } .tp-card .tp-medal { padding: 3px 5px; font-size: 10px; border-width: 2px; }
   .tp-page .qp-caption { gap: 9px; padding: 10px 12px; } .tp-page .qp-btn { flex: 1 1 40%; min-height: 44px; padding: 8px 6px; text-align: center; } .tp-page .qp-btn.qp-fly { flex: 1 1 100%; min-height: 52px; font-size: 21px; } .tp-join { flex: 1 1 55%; margin: 0; } .tp-page .tp-join .qp-btn { flex: 0 0 auto; padding: 8px 12px; } .tp-code { flex: 1; width: 40px; } .tp-page .qp-btn.tp-back { flex: 1 1 20%; }
   .tp-page .qp-btn.is-off { display: none; }
 }
 @media (max-width: 640px) { .tp-cards.is-many .tp-card.is-made { grid-column: span 2; } }
-@media (max-width: 380px) { .tp-card > b { font-size: 11px; } }
+@media (max-width: 420px) { .tp-card > b { font-size: 11px; letter-spacing: -.02em; } }
+/* a tall phone has room for three across, which is room for a long name */
+@media (max-width: 640px) and (min-height: 780px) { .tp-cards.is-many:not(:has(.is-made)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tp-cards.is-many:not(:has(.is-made)) .tp-card > b { font-size: 13px; letter-spacing: 0; } }
 @media (max-width: 790px) and (min-width: 641px) and (max-height: 520px) { .tp-page .qp-btn { padding: 6px 7px; font-size: 12px; } .tp-page .qp-btn.qp-fly { flex-basis: 120px; font-size: 14px; } .tp-code { width: 92px; padding: 0 6px; font-size: 14px; } .tp-code::placeholder { font-size: 11px; } .tp-page .qp-caption { gap: 7px; } }
 @media (max-width: 640px) and (max-height: 700px) { .tp-card, .tp-cards.is-few .tp-card { height: 46px; } .tp-info p { display: none; } .tp-plan { height: 60px; } }
 `;
@@ -459,6 +466,8 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     cards.style.setProperty('--up', n <= 4 ? '2' : (n <= 6 ? '3' : '4'));
     cards.classList.toggle('is-few', n <= 5);
     cards.classList.toggle('is-many', n > 6);
+    /* two rows of an odd number leave a hole at the end: the last one fills it */
+    cards.classList.toggle('is-odd', n > 6 && n % 2 === 1);
     /* one track is its own large picture, with nothing to compare it to */
     cards.hidden = n === 1;
     const tiles = all.map(({ t, kind }, i) => {

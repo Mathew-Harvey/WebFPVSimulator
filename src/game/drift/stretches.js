@@ -112,7 +112,7 @@ export function circuitCourse(id, name, which, from = -1) {
   const [part, a, b] = S[which % S.length];
   const i0 = Math.round(a / R.step);
   const m = Math.round((b - a) / R.step) + 1;
-  const C = piece(R, i0, m, { id: stretchId(id, S[which % S.length]), name: `${name}, ${part}`, closed: false });
+  const C = piece(R, i0, m, { id: stretchId(id, S[which % S.length]), name: `${name} · ${part}`, closed: false });
   /* the road goes on behind it: where a room's cars line up */
   C.before = (back, d) => pointAt(a - back, d, {});
   C.part = part;

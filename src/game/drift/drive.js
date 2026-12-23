@@ -1424,7 +1424,7 @@ export class Drive {
       const {
         v, was, pb, help, late, up, top: best,
       } = this.result;
-      tag(`${this.C.name}, ${helpOf(help)[1]}`);
+      tag(`${this.C.name} · ${helpOf(help)[1]}`);
       const top = make('h2', 'gs-title is-big', mark(v.total));
       top.append(el('i', `dr-grade is-${v.grade[0].toLowerCase()}`, v.grade));
       if (pb) {
@@ -1522,10 +1522,22 @@ export class Drive {
     if (this.take.by.size) {
       line(`Filmed by ${[...this.take.by].join(', ')}`);
     }
-    this.acts = resultActs(N, { go, setUp: () => this.toGarage(), film: () => this.take.watch() });
+    /* another road is one press from here, where Set up and its first row are two */
+    const other = !this.friends() && this.tracks().length > 1;
+    this.acts = resultActs(N, {
+      go,
+      setUp: () => this.toGarage(),
+      film: () => this.take.watch(),
+      extra: other ? ['Change track', () => {
+        this.toGarage();
+        this.pickTrack();
+      }] : null,
+    });
     N.append(two, this.acts.foot);
     N.hidden = false;
     N.scrollTop = 0;
+    /* a paddle still held from the last bend is not a press on this page */
+    this.wheelWas = null;
     this.acts.open();
     const course = BOARDS[this.C.id];
     if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
@@ -1868,7 +1880,7 @@ export class Drive {
     }
     const W = this.wheel && this.wheel.ready ? this.wheel.read() : null;
     if (W && W.on) {
-      const k = menuPress(W, this.wheelWas || (this.wheelWas = {}), this.state === 'garage');
+      const k = menuPress(W, this.wheelWas || (this.wheelWas = {}), this.state === 'garage' || 'Tab');
       if (k) {
         this.menuKey(k);
       }
@@ -1887,8 +1899,12 @@ export class Drive {
     if (this.state === 'garage') {
       return Boolean(this.sheet && this.sheet.key(code));
     }
+    if (this.take.screen) {
+      this.take.screen.press(code);
+      return true;
+    }
     /* the results answer as every game's do (src/ui/padkeys.js) */
-    return this.state === 'done' && !this.take.screen && padRowKey(code);
+    return this.state === 'done' && padRowKey(code);
   }
 
   sum() {

@@ -9136,7 +9136,10 @@ export class Ui {
       box.setAttribute('aria-label', `Pick your quad for ${mapName}`);
       const head = el('div', 'qp-head');
       const title = el('h2', 'qp-title');
-      const words = String(mapName || 'This map').trim().split(/\s+/);
+      /* a name is translated whole or not at all: its last word is set apart
+       * below, and "Ring" on its own is a hoop */
+      title.dataset.i18n = 'off';
+      const words = tr(String(mapName || 'This map')).trim().split(/\s+/);
       const last = words.length > 1 ? words.pop() : null;
       title.append(document.createTextNode(words.join(' ')));
       if (last) {

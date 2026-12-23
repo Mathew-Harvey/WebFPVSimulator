@@ -42,7 +42,7 @@ const col = (hex) => {
 /* What a place is painted with where it says nothing of its own (`tones` in
  * ./venues.js). */
 const TONES = {
-  tar: 0x565d68, yard: 0x9d9c9b, fresh: 0x4a4f5a, dust: 0xd9c7a4, grass: [0x86a84c, 0xa8b45a], dry: [0xcfb26c, 0xb8954f], bare: 0xb39063,
+  tar: 0x565d68, yard: 0x8a909a, fresh: 0x4a4f5a, dust: 0xd9c7a4, grass: [0x86a84c, 0xa8b45a], dry: [0xcfb26c, 0xb8954f], bare: 0xb39063,
   kerb: [0xf5f0e6, 0xd2382e], rock: [0xb9a88e, 0xd2c2a2], leaf: [0x35684a, 0x6f9c49, 0x1c4240], under: [0x5c6c3c, 0x76683e],
 };
 
@@ -80,11 +80,11 @@ const GROUND = (T, I, low) => `
     /* TAR off the road: paler, blown over with what lies beside it */
     if ( tar > -0.14 ) {
       vec3 y = mix( ${col(T.yard)}, ${col(T.fresh)}, dhE( k.a - 0.5, 0.02 ) );
-      y *= 0.94 + 0.09 * dhE( n1.r * 0.6 + n2.g * 0.4 - 0.5, 0.02 );
+      y *= 0.96 + 0.06 * dhE( n1.r * 0.6 + n2.g * 0.4 - 0.5, 0.02 );
       ${low ? '' : `/* coarse: the stones in it stand proud and catch the light */
       float px = fwidth( q.x ) + fwidth( q.y );
       float grit = texture( uDhLand, q / 1.37 ).g;
-      y *= 1.0 + ( 0.2 * dhE( grit - 0.56, 0.05 ) - 0.1 ) * ( 1.0 - smoothstep( 0.02, 0.12, px ) );`}
+      y *= 1.0 + ( 0.1 * dhE( grit - 0.56, 0.05 ) - 0.05 ) * ( 1.0 - smoothstep( 0.02, 0.12, px ) );`}
       /* laid in bays, with a joint between */
       vec2 bay = abs( fract( vec2( q.x * 0.94 + q.y * 0.34, q.y * 0.94 - q.x * 0.34 ) / vec2( 9.0, 14.0 ) ) - 0.5 ) * vec2( 9.0, 14.0 );
       float joint = max( bay.x - 4.5, bay.y - 7.0 ) + 0.02 + 0.03 * n2.r;

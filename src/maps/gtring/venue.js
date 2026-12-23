@@ -21,7 +21,7 @@
 
 import * as THREE from 'three';
 import { buildSliders, slidersOf } from './sliders.js';
-import { kerbsideMeshes, paintedLines, venueLand, venueRoad } from './venuemesh.js';
+import { kerbsideMeshes, paintedLines, treeLine, venueLand, venueRoad } from './venuemesh.js';
 import { venuePaint, venuePen } from './venuepaint.js';
 import { circuit } from './course.js';
 
@@ -67,10 +67,14 @@ export function venueWorks(set, L, { low, tier, sky }) {
       const lines = paintedLines(dress.lines || [], () => cel({
         color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5876, cache: false,
       }));
+      const tops = treeLine(() => cel({
+        color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
+      }), low);
       return {
-        meshes: [...along.meshes, ...along.lines, lines.mesh],
+        meshes: [...along.meshes, ...along.lines, lines.mesh, tops.mesh],
         dispose() {
           along.dispose();
+          tops.dispose();
           lines.dispose();
         },
       };

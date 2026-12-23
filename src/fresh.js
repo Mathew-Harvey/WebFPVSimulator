@@ -506,6 +506,7 @@
     'src/maps/gtring/driven.js',
     'src/maps/gtring/drkiri.js',
     'src/maps/gtring/drtoge.js',
+    'src/maps/gtring/drygold.js',
     'src/maps/gtring/eifel.js',
     'src/maps/gtring/eifelgp.js',
     'src/maps/gtring/fabric.js',

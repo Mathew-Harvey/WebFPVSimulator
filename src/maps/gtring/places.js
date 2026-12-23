@@ -31,7 +31,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { circuit, nearest, offEdge, pointAt } from './course.js';
+import {
+  circuit, nearest, offEdge, pointAt, squarely,
+} from './course.js';
 import { circuitGround } from './ground.js';
 import { Frame } from './kit.js';
 import { works } from './sheds.js';
@@ -61,7 +63,8 @@ export function clear(C, x, z) {
   if (!nearest(x, z, -1, NEAR)) {
     return 99;
   }
-  return Math.abs(NEAR.d) - C.edge[NEAR.d < 0 ? 0 : 1][NEAR.at];
+  const past = Math.abs(NEAR.d) - C.edge[NEAR.d < 0 ? 0 : 1][NEAR.at];
+  return past > 0 && !squarely(C, x, z) ? -1 : past;
 }
 
 /* The ground without the crown of a wood on it. */
@@ -822,7 +825,7 @@ const SPANS = ['one', 'two', 'webfpv', 'ring'];
 
 /* The frame of something across the road: u along the way the cars go, v
  * from the left hand to the right, y the road's own there. */
-function across(Y, t) {
+export function across(Y, t) {
   const p = pointAt(t.s, 0, {});
   const F = new Frame(Y.B, p.x, p.z, p.hx, p.hz, p.y);
   const i = Math.floor(t.s / Y.C.step) % Y.C.n;
@@ -844,7 +847,7 @@ function across(Y, t) {
   };
 }
 
-const footAt = (Y, F, u, v) => {
+export const footAt = (Y, F, u, v) => {
   const p = F.at(u, 0, v);
   return Math.min(Y.foot(p[0], p[2]) - F.y, 1) - 0.8;
 };
@@ -1035,7 +1038,15 @@ export function footbridge(Y, t, o = {}) {
     F.solid(-wide - 0.5, wide + 0.5, at - 1.6, at + 1.6, f, h, 'bridge tower');
     F.box(0xd9372f, -wide - 0.6, wide + 0.6, at - 1.7, at + 1.7, h, h + 0.3, {});
     if (Math.abs(v) > Math.abs(e) + 9) {
-      const w = e + out * 2.2;
+      let w = e + out * 2.2;
+      /* the wall may open out within the width of the bridge */
+      const inWay = () => [-wide + 0.3, 0, wide - 0.3].some((u) => {
+        const [x, , z] = F.at(u, 0, w - out * 0.5);
+        return clear(Y.C, x, z) < 0.4;
+      });
+      while (Math.abs(w) < Math.abs(v) - 2 && inWay()) {
+        w += out * 0.5;
+      }
       const g = footAt(Y, F, 0, w);
       F.box(shade(c, 0.9), -wide + 0.3, wide - 0.3, w - 0.5, w + 0.5, g, y, { k: 'panel', bare: 't' });
       F.solid(-wide + 0.3, wide - 0.3, w - 0.5, w + 0.5, g, y, 'bridge pier');
@@ -1240,7 +1251,7 @@ function marquee(Y, F, L, v0, v1, c, h = 3) {
   }
 }
 
-function building(Y, t) {
+export function building(Y, t) {
   const cut = cutBack(Y.C, t);
   if (!cut) {
     Y.lost.push(t);

@@ -24,7 +24,7 @@
  */
 
 import * as THREE from 'three';
-import { pointAt, ring } from '../../maps/gtring/course.js';
+import { leanAt, pointAt, ring } from '../../maps/gtring/course.js';
 
 const COUNT = 34;
 const APART = 2;
@@ -105,7 +105,7 @@ export class DriveLine {
         dz /= l;
         /* across is level enough: the road's own lean is under two degrees */
         const q = Math.sqrt(dx * dx + dz * dz) || 1;
-        const lean = R.bank[j];
+        const lean = leanAt(R, j, R.lineD[j]);
         const o = k * 16;
         M[o] = dx;
         M[o + 1] = dy;

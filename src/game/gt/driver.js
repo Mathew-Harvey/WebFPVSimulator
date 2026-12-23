@@ -49,7 +49,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import { CarModel } from '../../car/carmodel.js';
-import { circuit, ring, nearest } from '../../maps/gtring/course.js';
+import {
+  circuit, leanAt, nearest, pressed, ring,
+} from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { racePath, speedsFor } from './line.js';
 
@@ -608,9 +610,11 @@ export class Driver {
     const k = (2 * side) / Math.max(9, L2);
     const s = this.spec;
     const go = mv ? Math.atan2(car.v + car.yawRate * car.a, Math.max(2, car.u)) : 0;
-    const need = k * v * v;
+    /* what a trough round the inside of a bend does for it */
+    const lean = R.dip && R.dip.on[i] > 0 ? leanAt(R, i, this.at.d) : 0;
+    const need = k * v * v - lean * 9.81;
     /* the slip that much side force takes, most of the peak at the most */
-    const stick = Math.min(1, (car.wheels[0].grip + car.wheels[1].grip) / 2 + 0.02);
+    const stick = Math.min(pressed(R, i, this.at.d), (car.wheels[0].grip + car.wheels[1].grip) / 2 + 0.02);
     const hold = stick * s.gripF * (9.81 + (0.61 * (s.downF + s.downR) * v * v) / s.mass);
     const f = clamp(need / hold, -0.98, 0.98);
     const slip = s.peakF * (0.795 * f + 0.25 * f * f * f);
@@ -628,6 +632,11 @@ export class Driver {
     const lead = Math.max(1, Math.round((v * EARLY) / R.step));
     let target = V[(i + lead) % n] * e;
     target = Math.min(target, this.limit);
+    if (R.dip) {
+      /* round the outside of a trough, not in it, where the line is quick */
+      const f1 = (i + lead) % n;
+      target *= Math.sqrt(pressed(R, f1, R.lineD[f1] + this.off) / pressed(R, f1, R.lineD[f1]));
+    }
     const wide = Math.abs(this.at.d) > R.half[i] + 0.6;
     if (wide) {
       /* on the grass: no quicker than it can be turned back at */

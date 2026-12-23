@@ -30,7 +30,8 @@
  *            that no map names; `loose`: trees in knots in the open, how
  *            many, how far out, how many to a knot
  *   cork     lengths of a hairpin with a trough of concrete round the inside
- *            { a, b, bank, name }
+ *            { a, b, bank, trough, wide, name }: the lean of the tar
+ *            outside it, of the concrete, and how wide the concrete is
  *   castle   where one stands, when one does
  *   words    what is lettered on the boards
  *   lens     the picture on the map's card { eye, at }
@@ -134,7 +135,7 @@ export const CIRCUITS = {
   gtridge: {
     id: 'gtridge', name: 'Golden Ridge', sky: 'gtridge', real: () => import('./real/ridge.js'), room: 0.95, laps: 5, seat: 'park', stand: 900,
     walls: 'steel', pair: 4,
-    woods: { share: 0.2, tall: [7, 13], apart: 10, kinds: [['round', 0.92], ['matsu', 1]] },
+    woods: { share: 0.2, tall: [7, 13], apart: 10, kinds: [['round', 0.92], ['matsu', 1]], loose: { n: 260, reach: 520, knot: 7 } },
     words: { ring: 'GOLDEN RIDGE', short: 'RIDGE', straight: 'LAKE STRAIGHT', one: 'OVER THE CREST', two: 'DRY HILLS' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
@@ -154,10 +155,11 @@ export const CIRCUITS = {
     walls: 'steel', pair: 4,
     woods: { share: 0.8, tall: [15, 25], apart: 8.4, kinds: [['sugi', 0.66], ['round', 1]] },
     /* where the survey has the concrete, and 8 m more at both ends for the
-     * lean to come and go in, which is what the paint leaves bare. The lean
-     * is between the trough's own and the tar's outside of it, since the road
-     * has one lean from edge to edge here */
-    cork: [{ a: 14903.5, b: 15070.5, bank: 0.27, name: 'The Carousel' }, { a: 19863, b: 19933.5, bank: 0.22, name: 'Little Carousel' }],
+     * lean to come and go in, which is what the paint leaves bare */
+    cork: [
+      { a: 14903.5, b: 15070.5, bank: 0.135, trough: 0.32, wide: 3.6, name: 'The Carousel' },
+      { a: 19863, b: 19933.5, bank: 0.11, trough: 0.285, wide: 3.3, name: 'Little Carousel' },
+    ],
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'FOREST STRAIGHT', one: 'KEEP LEFT', two: 'THE LONG LAP' },
     lens: { eye: [-96, 22, 262], at: [40, 8, 226] },
   },
@@ -176,7 +178,7 @@ export const CIRCUITS = {
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gteifelgp: {
-    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, laps: 3, seat: 'forest', stand: 1025,
+    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifelgp', real: () => import('./real/eifelgp.js'), room: 0.95, laps: 3, seat: 'forest', stand: 1025,
     walls: 'steel', pair: 4,
     woods: { share: 0.42, tall: [13, 22], apart: 8.6, kinds: [['sugi', 0.55], ['round', 1]] },
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE BOWL', two: 'LAST CHANCE' },

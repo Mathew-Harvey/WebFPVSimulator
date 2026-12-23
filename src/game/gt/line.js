@@ -27,7 +27,9 @@
  * You should have received a copy of the GNU General Public License
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
-import { circuit, perRing, ring } from '../../maps/gtring/course.js';
+import {
+  circuit, leanAt, perRing, pressed, ring, roadHeight,
+} from '../../maps/gtring/course.js';
 
 const G = 9.81;
 const SWAP = 24;
@@ -44,7 +46,7 @@ export const racePath = perRing((R) => {
     const d = R.lineD[i];
     P.x[i] = R.x[i] - R.hz[i] * d;
     P.z[i] = R.z[i] + R.hx[i] * d;
-    P.y[i] = R.y[i] - R.bank[i] * d;
+    P.y[i] = R.dip ? roadHeight(R, i, i, 0, d) : R.y[i] - R.bank[i] * d;
   }
   for (let i = 0; i < n; i += 1) {
     const j = (i + 1) % n;
@@ -115,10 +117,10 @@ export function speedsFor(spec, grip = 1) {
    * side of it to the other is still going the first way */
   const swap = circuit().swap || SWAP;
   const v = new Float64Array(n);
-  const hold = (i, s) => mu * Math.max(2, G + (down * s * s) / m + P.crest[i] * s * s);
+  const hold = (i, s) => mu * pressed(R, i, R.lineD[i]) * Math.max(2, G + (down * s * s) / m + P.crest[i] * s * s);
   for (let i = 0; i < n; i += 1) {
     const k = Math.abs(P.k[i]);
-    const help = Math.sign(P.k[i]) * R.bank[i] * G;
+    const help = Math.sign(P.k[i]) * leanAt(R, i, R.lineD[i]) * G;
     let s = top;
     for (let q = 0; q < 30 && k > 1e-5; q += 1) {
       s = Math.min(top, Math.sqrt((hold(i, s) + help) / k)) * 0.5 + s * 0.5;

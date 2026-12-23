@@ -28,7 +28,7 @@
 
 import * as THREE from 'three';
 import {
-  circuit, pointAt, ring, roadHeight,
+  acrossAt, circuit, pointAt, ring, roadHeight,
 } from './course.js';
 import { circuitGround, hash2, quayZ, SEA } from './ground.js';
 import { cellOf, drawPrints, MAKERS } from './prints.js';
@@ -171,7 +171,8 @@ export function roadMeshes(material, low) {
 
   /* metres right of the middle of column c on a side, rising with c:
    * 0 the middle, 1 the white line's edge, 2 to 4 the kerb, 5 to 10 the
-   * verge out to the wall, 11 behind it */
+   * verge out to the wall, 11 behind it; 12 and 13 the two sides of the lip
+   * of a trough (./course.js troughs) */
   const place = (side, i, c) => {
     if (c === 0) {
       return 0;
@@ -179,6 +180,9 @@ export function roadMeshes(material, low) {
     const half = R.half[i];
     if (c === 1) {
       return half;
+    }
+    if (c > 11) {
+      return R.dip.lip[i] + (c === 13 ? 0.22 : 0);
     }
     const e = R.edge[side][i];
     const w = R.kerb[side][i];
@@ -226,7 +230,7 @@ export function roadMeshes(material, low) {
     const g = (R.y[(i + 1) % n] - R.y[(i + n - 1) % n]) / (2 * R.step);
     const o = 0.35;
     const j = (i + 1) % n;
-    const lo = Math.abs(d) < R.half[i] - o ? -R.bank[i] : (roadHeight(R, i, j, 0, d + o) - roadHeight(R, i, j, 0, d - o)) / (2 * o);
+    const lo = R.dip && R.dip.sg[i] && Math.abs(d) < R.half[i] + 0.1 ? acrossAt(R, i, j, 0, d) : Math.abs(d) < R.half[i] - o ? -R.bank[i] : (roadHeight(R, i, j, 0, d + o) - roadHeight(R, i, j, 0, d - o)) / (2 * o);
     let nx = -g * R.hx[i] + lo * R.hz[i];
     let nz = -g * R.hz[i] - lo * R.hx[i];
     const l = 1 / Math.sqrt(1 + nx * nx + nz * nz);
@@ -262,7 +266,8 @@ export function roadMeshes(material, low) {
     for (let side = 0; side < 2; side += 1) {
       const deep = Math.max(R.edge[side][i] - R.half[i], R.edge[side][jj] - R.half[jj]) > NARROW;
       const kerbed = R.kerb[side][i] > 0.05 || R.kerb[side][jj] > 0.05;
-      const cols = [0, 1, ...(kerbed ? KERBED : []), ...(deep ? WIDE : NEAR)];
+      const lipped = R.dip && (R.dip.on[i] > 0 || R.dip.on[jj] > 0) && (R.dip.sg[i] || R.dip.sg[jj]) === (side ? 1 : -1);
+      const cols = [0, ...(lipped ? [12, 13] : []), 1, ...(kerbed ? KERBED : []), ...(deep ? WIDE : NEAR)];
       for (let c = 0; c + 1 < cols.length; c += 1) {
         quad(q, side, vert(q, side, i, cols[c]), vert(q, side, i, cols[c + 1]), vert(q, side, j, cols[c + 1]), vert(q, side, j, cols[c]));
       }

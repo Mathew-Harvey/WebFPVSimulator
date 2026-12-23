@@ -58,7 +58,7 @@ const BASE = {
    * long, for a wheel that finds the slide by itself; the tyre's own; the
    * scrub; and what the pump leaves for the hands. See feel(). */
   rim: 7.85, trail: 0.034, tyreTrail: 0.045, scrub: 0.03, boostRack: 0.25,
-  brake: 7600, bias: 0.76, handbrake: 5200,
+  brake: 6000, bias: 0.76, handbrake: 5200,
   idle: 950, launch: 5200, redline: 7800, engineI: 0.17, friction: 24, pumping: 95,
   clutch: 1150, shiftTime: 0.13,
   diff: { preload: 700, lock: 1.4 },
@@ -90,7 +90,7 @@ export const DRIFT_CARS = {
     wheelbase: 2.74, frontShare: 0.54, trackF: 1.6, trackR: 1.61, cg: 0.48,
     gripR: 1.18, springF: 66000, springR: 50000, dampF: 5100, dampR: 4300,
     torque: [[800, 430], [1800, 560], [3200, 660], [4600, 690], [5600, 650], [6500, 540], [7000, 300]],
-    idle: 820, launch: 4200, redline: 6600, engineI: 0.23, final: 3.5, brake: 8200,
+    idle: 820, launch: 4200, redline: 6600, engineI: 0.23, final: 3.5, brake: 6600,
     /* what a bot leaves in hand for the weight of it */
     poise: 0.96,
   },

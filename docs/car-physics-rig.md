@@ -73,7 +73,7 @@ Before is the Six on the morning of 2026-12-23.
 | and is this much of what a slow one gives | 39 | 67 | 72 | 71 | 25 to 130 % | ISO 7401 |
 | the foot off in a bend near the limit: the nose comes in | -1 (out) | 13 | 6 | 8 | 3 to 60 % | ISO 7401 |
 | and the back steps out by | 6.2 | 0.6 | 0.8 | 0.7 | 0.5 to 35 deg | estimate |
-| a little brake in a bend: the nose comes in | 137 (out) | 71 | 39 | 42 | 3 to 80 % | estimate |
+| a little brake in a bend: the nose comes in | 137 (out) | 44 | 33 | 34 | 3 to 80 % | estimate |
 | a quarter of a stick at 80: the yaw is there in | 0.66 (out) | 0.20 | 0.18 | 0.19 | 0.08 to 0.32 s | estimate |
 | let go of: still turning half a second later at | 7.4 (out) | 0.4 | 0.3 | 0.3 | 0 to 2 deg/s | estimate |
 | a quarter of a stick at 110: the yaw is there in | 0.64 (out) | 0.30 | 0.29 | 0.26 | 0.08 to 0.32 s | estimate |
@@ -90,9 +90,10 @@ Before is the Six on the morning of 2026-12-23.
 | the back on its springs, times a second | 2.00 | 2.16 | 2.19 | 2.17 | 1.7 to 3  | estimate |
 | damped, of what would stop it dead | 0.53 | 0.58 | 0.58 | 0.59 | 0.4 to 0.95  | estimate |
 | the front wheels turn as far as | 60 | 60 | 60 | 60 | 52 to 68 deg | estimate |
-| the foot brake from 100, the pedal flat: stopped in | 30.5 (out) | 34.5 | 34.4 | 34.5 | 33 to 42 m | estimate |
+| the foot brake from 100, the pedal flat: stopped in | 30.5 (out) | 34.6 | 34.5 | 34.5 | 33 to 42 m | estimate |
 | at its hardest | 1.32 | 1.16 | 1.16 | 1.16 | 0.9 to 1.35 g | estimate |
 | without help the front pair stops turning first (1) and not the back | 1 | 1 | 1 | 1 | 1 to 1  | estimate |
+| with the pedal this far down | 86 | 90 | 86 | 89 | 60 to 95 % | estimate |
 | the front pair gains, of what the arithmetic says it must | 96 | 96 | 96 | 98 | 90 to 112 % | arithmetic |
 | a bend held at 0.7 g: weight across, of what the arithmetic says | 100 | 100 | 100 | 100 | 94 to 106 % | arithmetic |
 | the lever alone, straight on at 60, slows it at | 0.43 | 0.39 | 0.40 | 0.39 | 0.3 to 0.6 g | estimate |

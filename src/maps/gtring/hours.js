@@ -196,12 +196,13 @@ const lines = (n) => `
     uniform vec3 uGtLampD[ ${n} ];
     uniform vec3 uGtLampS[ ${n} ];
     uniform vec3 uGtBeam;
+    uniform float uGtNear;
     vec3 gtLit( vec3 c, vec2 uv ) {
       float gtD = texture2D( tGtDepth, uv ).x;
       float gtZ = uGtView.z * uGtView.w / ( uGtView.w - ( uGtView.w - uGtView.z ) * gtD );
-      /* past the last of it there is nothing to ask, and nearer than this is
+      /* past the last of it there is nothing to ask, and nearer than uGtNear is
        * the inside of the car one sits in */
-      if ( gtZ > 180.0 || gtZ < 1.9 ) return c;
+      if ( gtZ > 180.0 || gtZ < uGtNear ) return c;
       vec3 gtP = vec3( ( uv * 2.0 - 1.0 ) * uGtView.xy * gtZ, -gtZ );
       float gtL = 0.0;
       for ( int i = 0; i < ${n}; i ++ ) {
@@ -250,6 +251,7 @@ export function hoursOf({
     uGtLampD: { value: Array.from({ length: n }, () => new THREE.Vector3(0, 0, -1)) },
     uGtLampS: { value: Array.from({ length: n }, () => new THREE.Vector3(1, 0, 0)) },
     uGtBeam: { value: new THREE.Vector3() },
+    uGtNear: { value: 0 },
   };
   let day = null;
   const halo = post.glow ? post.glow.bright.uLamp.value : 0;
@@ -370,6 +372,10 @@ export function hoursOf({
         }
       }
       near.sort(NEARER);
+      /* only from inside a car is what is near the lens the car: for a lens low
+       * over the road it is road, and unlit it was a straight dark band across
+       * the foot of the picture */
+      u.uGtNear.value = near.length && near[0].far2 < 2.9 ? 1.9 : 0;
       const view = camera.matrixWorldInverse;
       for (let i = 0; i < n; i += 1) {
         const b = near[i];

@@ -321,6 +321,11 @@ export function smokeIn(night = 0) {
     /* under a stadium's lights at dusk: pale still, and mauve in its shade */
     return { light: 0xdccfe0, shade: 0x8a7eb2, ink: 0x2a2438 };
   }
+  if (night > 1.5) {
+    /* under a full moon, on a road with nothing else to light it: a cloud is
+     * the brightest thing there is but the lamps */
+    return { light: 0xb0bdec, shade: 0x6270b4, ink: 0x10132a };
+  }
   return night > 0.6 ? { light: 0x565d86, shade: 0x2f3560, ink: 0x10132a } : { light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438 };
 }
 

@@ -73,6 +73,6 @@ for (const [id, of] of Object.entries(DRAWN)) {
 /* and the drift places, which are surveyed as the circuits are */
 for (const id of Object.keys(VENUES)) {
   const p = await planOf(id);
-  out.push(`  ${id}: {\n    m: ${Math.round(p.km * 1000)}, turns: ${p.turns}, from: ${p.from}, w: ${p.w}, h: ${p.h},\n    d: 'M${p.d}Z',\n  },`);
+  out.push(`  ${id}: {\n    m: ${Math.round(p.km * 1000)}, turns: ${p.turns}, from: ${p.from}, w: ${p.w}, h: ${p.h},\n    d: '${p.d}',\n  },`);
 }
 console.log(`/*\n * The tracks from above, for the page they are picked on: written by\n * scripts/track-plans.js from the roads themselves. Run it again and do not\n * edit it. \`m\` is how long one is, \`drop\` how far down it goes, metres.\n *\n${licence}\n\nexport const TRACK_PLANS = {\n${out.join('\n')}\n};`);

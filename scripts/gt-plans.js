@@ -67,7 +67,9 @@ export async function planOf(id) {
   let x1 = -Infinity;
   let z0 = Infinity;
   let z1 = -Infinity;
-  for (let i = 0; i < R.n; i += 1) {
+  /* an open road is a ring in the sums only: what is `gone` is not drawn */
+  const n = R.gone ? R.gone.indexOf(1) : R.n;
+  for (let i = 0; i < n; i += 1) {
     x0 = Math.min(x0, R.x[i]);
     x1 = Math.max(x1, R.x[i]);
     z0 = Math.min(z0, R.z[i]);
@@ -75,18 +77,18 @@ export async function planOf(id) {
   }
   const k = Math.min(200 / (x1 - x0), 130 / (z1 - z0));
   const at = (i) => [(R.x[i % R.n] - x0) * k, (R.z[i % R.n] - z0) * k];
-  const s = Math.round(R.startS / R.step) % R.n;
-  const P = thin(Array.from({ length: R.n + 1 }, (q, i) => at(s + i)), 0.35);
+  const s = R.gone ? 0 : Math.round(R.startS / R.step) % R.n;
+  const P = thin(Array.from({ length: R.gone ? n : n + 1 }, (q, i) => at(s + i)), 0.35);
   return {
     name: C.name,
-    km: Math.round(R.length / 10) / 100,
+    km: Math.round((n * R.step) / 10) / 100,
     turns: R.corners.length,
     /* where on the lap the line is drawn from, metres: a stretch of it is
      * found by this (src/ui/trackpage.js) */
-    from: Math.round(R.startS),
+    from: R.gone ? 0 : Math.round(R.startS),
     w: Math.round((x1 - x0) * k),
     h: Math.round((z1 - z0) * k),
-    d: P.slice(0, -1).map((q) => q.map((v) => v.toFixed(1)).join(' ')).join('L'),
+    d: `M${(R.gone ? P : P.slice(0, -1)).map((q) => q.map((v) => v.toFixed(1)).join(' ')).join('L')}${R.gone ? '' : 'Z'}`,
   };
 }
 
@@ -95,7 +97,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const out = [];
   for (const id of ['gteifel', 'gtmount', 'gtnuit', 'gtardennes', 'gtridge', 'gteifelgp', 'gtparco', 'gtreiho', 'gtring'].filter((k) => CIRCUITS[k])) {
     const p = await planOf(id);
-    out.push(`  ${id}: {\n    name: '${p.name}', km: ${p.km}, turns: ${p.turns}, from: ${p.from}, w: ${p.w}, h: ${p.h},\n    d: 'M${p.d}Z',\n  },`);
+    out.push(`  ${id}: {\n    name: '${p.name}', km: ${p.km}, turns: ${p.turns}, from: ${p.from}, w: ${p.w}, h: ${p.h},\n    d: '${p.d}',\n  },`);
   }
   console.log(`/*\n * The circuits from above, for the garage: scripts/gt-plans.js writes this,\n * from the roads themselves. Run it again and do not edit it. The survey the\n * real ones are drawn from is OpenStreetMap's: see NOTICE.\n *\n${licence}\n\nexport const PLANS = {\n${out.join('\n')}\n};`);
 }

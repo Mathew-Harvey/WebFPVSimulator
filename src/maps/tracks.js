@@ -73,10 +73,10 @@ export const TRACKS = Object.freeze({
   ],
   drift: [
     {
-      id: 'drhoshi', map: 'drhoshi', name: 'Hoshizaka Drift Park', level: 'Easy', facts: ['540 m', '7 corners'], line: 'Drop off the hill, throw it in past the wall and climb back up for another go. Start here.',
+      id: 'drhoshi', map: 'drhoshi', name: 'Hoshizaka Drift Park', level: 'Easy', facts: ['540 m', '6 corners'], line: 'Drop off the hill, throw it in past the wall and climb back up for another go. Start here.',
     },
     {
-      id: 'drkiri', map: 'drkiri', name: 'Kirigaoka Circuit', level: 'Medium', facts: ['1.0 km', '10 corners'], line: 'One long left at the end of the straight, then throw it the other way. The place to learn to link bends.',
+      id: 'drkiri', map: 'drkiri', name: 'Kirigaoka Circuit', level: 'Medium', facts: ['1.0 km', '9 corners'], line: 'One long left at the end of the straight, then throw it the other way. The place to learn to link bends.',
     },
     {
       id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',

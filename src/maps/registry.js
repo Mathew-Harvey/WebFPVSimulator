@@ -400,6 +400,24 @@ export const MAPS = [
     buildMs: MAP_BUILD_MS.drkiri,
     load: () => import('./gtring/drkiri.js'),
   },
+  {
+    id: 'drtoge',
+    name: 'Yamagiri Pass',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A mountain road after dark: nearly four kilometres downhill through the cedars, from the lookout over the valley to the lodge, with five hairpins in a row on the way. Chase the pairs down it by their headlights, or drive it yourself.',
+    buildMs: MAP_BUILD_MS.drtoge,
+    load: () => import('./gtring/drtoge.js'),
+  },
+  {
+    id: 'drbowl',
+    name: 'Palmera Speedway',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A banked speedway under lights at the end of the day, palms down one side and mountains behind. The lap runs along the big wall, over the straight in front of the stand, along the small wall and round the island. Film the pairs with their bumpers on the concrete, or have a go.',
+    buildMs: MAP_BUILD_MS.drbowl,
+    load: () => import('./gtring/drbowl.js'),
+  },
   /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
@@ -954,6 +972,8 @@ export const WORLD_ADDED = {
   gteifelgp: '2026-12-22T21:00:00Z',
   drkiri: '2026-12-23T06:00:00Z',
   drhoshi: '2026-12-23T06:00:00Z',
+  drtoge: '2026-12-23T06:00:00Z',
+  drbowl: '2026-12-23T06:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -1041,6 +1061,8 @@ export const onRing = (id) => Boolean(GT_RINGS[id]);
 export const VENUE_DOCS = {
   drkiri: 'trk-d41f7e01',
   drhoshi: 'trk-d41f7e02',
+  drtoge: 'trk-d41f7e03',
+  drbowl: 'trk-d41f7e04',
 };
 export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */

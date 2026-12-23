@@ -19,6 +19,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { CIRCUITS } from '../../maps/gtring/circuits.js';
 import { perRing, pointAt, ring } from '../../maps/gtring/course.js';
 import { circuitGround } from '../../maps/gtring/ground.js';
 import { buildLayout } from '../../maps/gtring/layout.js';
@@ -36,6 +37,8 @@ export const STRETCHES = {
    * first */
   drhoshi: [['The Wall and the Bowl', 48, 330], ['Hilltop to the Drop', 376, 600], ['The Wall to the Climb', 40, 420]],
   drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],
+  drtoge: [['The Five Hairpins', 2620, 3440], ['The Long Hairpin', 1840, 2360], ['The Top Hairpin', 1000, 1236]],
+  drbowl: [['The Full Run', 0, 650], ['The Small Bank', 296, 592], ['The Island', 480, 720]],
 };
 const LAP = 'The whole lap';
 const RIM = 0.14;
@@ -54,6 +57,8 @@ function piece(R, i0, m, opts) {
    * side low: the bots drive by both */
   C.rise = new Float32Array(C.n);
   C.lean = new Float32Array(C.n);
+  /* and how far off the middle they go to clip, where the lane is very wide */
+  C.roam = CIRCUITS[R.id] ? CIRCUITS[R.id].roam || 0 : 0;
   const per = C.length / (opts.closed ? m : m - 1);
   for (let i = 0; i < C.n; i += 1) {
     const at = i0 + Math.round((i * C.ds) / per);

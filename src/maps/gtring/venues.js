@@ -18,6 +18,9 @@
  *   slide    { pairs, from }: how many pairs of drift cars a pilot films, and
  *            where on the lap the first is when the map opens
  *   lens     the picture on the map's card { eye, at }
+ *   roam     the most a bot goes off the middle of its lane, metres, where the
+ *            lane is as wide as an oval's
+ *   hour     one of ./hours.js's, where it is only ever that hour
  *
  * This file is part of WebFPVSimulator.
  *
@@ -84,5 +87,59 @@ export const VENUES = {
     ],
     slide: { pairs: 3, from: 60 },
     lens: { eye: [-34, 20, 62], at: [6, 0, 104] },
+  },
+  /* A road and not a lap: down the hill at night, from the lookout to the
+   * lodge. The metres are from its top. */
+  drtoge: {
+    id: 'drtoge',
+    name: 'Yamagiri Pass',
+    venue: true,
+    sky: 'gteifel',
+    hour: 'night',
+    real: surveyed(() => import('./real/drtoge.js'), () => import('./venues/drtoge.js')),
+    room: 0.7,
+    yard: [-20, 0],
+    laps: 1,
+    pads: [],
+    woods: { tall: [13, 21], apart: 6.2, kinds: [['sugi', 0.62], ['round', 1]] },
+    tones: {
+      grass: [0x5f7450, 0x77865a], dry: [0xa89a78, 0x948462], bare: 0x8a7a64, dust: 0xb0a896, kerb: [0x9a968c, 0x8c887e],
+    },
+    words: {
+      ring: 'YAMAGIRI PASS', short: 'YAMAGIRI', straight: 'YAMAGIRI', one: 'LOOKOUT', two: 'YUNOSAWA  3 km',
+    },
+    names: [
+      [333, 'The Lookout'], [471, 'Lookout Two'], [805, 'Cedar Bend'], [901, 'Fox Bend'], [1068, 'The Top Hairpin'], [1961, 'The Long Hairpin'], [2320, 'Bus Stop'], [2722, 'Hairpin One'], [2824, 'Hairpin Two'], [2945, 'Hairpin Three'], [3041, 'Hairpin Four'], [3315, 'Hairpin Five'], [3415, 'The Lodge'], [3644, 'Last Left'],
+    ],
+    slide: { pairs: 3, from: 200 },
+    lens: { eye: [44, 104, -250], at: [-46, 52, -178] },
+  },
+  /* Two banked ovals and a lap over both of them: along the wall of the big
+   * one, over the straight, along the wall of the small one, round the island
+   * and back. */
+  drbowl: {
+    id: 'drbowl',
+    name: 'Palmera Speedway',
+    venue: true,
+    sky: 'gtparco',
+    hour: 'floodlit',
+    roam: 2,
+    real: surveyed(() => import('./real/drbowl.js'), () => import('./venues/drbowl.js')),
+    room: 0.8,
+    yard: [20, 0],
+    laps: 3,
+    pads: [],
+    woods: { tall: [4, 7], apart: 7, kinds: [['round', 1]] },
+    tones: {
+      grass: [0x6f9446, 0x8aa65a], dry: [0xc9b083, 0xb89a6a], bare: 0xb09268, dust: 0xa39d98,
+    },
+    words: {
+      ring: 'PALMERA SPEEDWAY', short: 'PALMERA', straight: 'PALMERA', one: 'DRIFT FINALS', two: 'PALMERA SPEEDWAY',
+    },
+    names: [
+      [120, 'The Big Bank'], [220, 'The Wall'], [320, 'The Switch'], [460, 'The Small Bank'], [625, 'The Island'], [685, 'The Button Hook'],
+    ],
+    slide: { pairs: 3, from: 30 },
+    lens: { eye: [-34, 34, 74], at: [58, 2, -52] },
   },
 };

@@ -127,6 +127,18 @@ const DOWN = 2.2;
 const CARE = 0.94;
 const KINK = 0.8;
 const EASE = 0.8;
+/* A mountain road is narrower than any track, and a car hung across one has a
+ * rail a metre from either end of it: from ROOMY down to a metre less, half
+ * the road in metres, all of this comes in. It is driven at less angle and
+ * less speed, with the brake sooner and the eye nearer, and it is slid in a
+ * bend up to HAIRPIN round and no wider one, which leaves no room for it. The
+ * numbers are the ones a search over the pass's three stretches came to, with
+ * nobody put back on the road at any skill as the first thing asked of them. */
+const ROOMY = 3.8;
+const HAIRPIN = 45;
+const NARROW = {
+  angle: 0.38, pace: 0.33, pin: 0.56, stop: 0.23, gas: 0.25, late: 0.8, look: 0.35, out: -0.28,
+};
 
 /*
  * What a course asks for at each metre: the angle, right turning positive,
@@ -139,7 +151,11 @@ export function planOf(C, skill) {
   const want = new Float32Array(n);
   const place = new Float32Array(n);
   const speed = new Float32Array(n);
-  const inside = Math.max(0.8, C.half - 2.1) * (S.line === undefined ? 1 : S.line);
+  /* from one side of a lane as wide as an oval's to the other and back is more
+   * than there is time for between two bends, so there is a most to it */
+  const inside = Math.max(0.8, Math.min(C.roam || 99, C.half - 2.1)) * (S.line === undefined ? 1 : S.line);
+  const narrow = C.rise ? clamp(ROOMY - C.half, 0, 1) : 0;
+  const angle = S.angle * (1 - NARROW.angle * narrow);
   const put = (A, s, v, how) => {
     const i = wrap(Math.round(s / ds));
     if (how === 'max' ? Math.abs(v) > Math.abs(A[i]) : true) {
@@ -151,14 +167,15 @@ export function planOf(C, skill) {
   for (const c of C.corners) {
     const size = clamp(c.turn / 1.3, 0.7, 1);
     const lead = 9;
-    for (let s = -lead; s <= c.length + 3; s += ds) {
+    /* and there a bend that is not a hairpin is driven, not slid */
+    for (let s = narrow > 0.1 && c.radius > HAIRPIN ? 1e9 : -lead; s <= c.length + 3; s += ds) {
       const ease = clamp((s + lead) / lead, 0, 1) * clamp((c.length + 3 - s) / 7, 0, 1);
-      put(want, wrapS(C, c.s0 + s), c.dir * S.angle * size * ease, 'max');
+      put(want, wrapS(C, c.s0 + s), c.dir * angle * size * ease, 'max');
     }
     const big = clamp(c.turn / 1.5, 0.3, 1);
     knots.push({ s: fromStart(C, wrapS(C, c.s0 - 6)), d: -c.dir * inside * 0.75 * big });
     knots.push({ s: fromStart(C, c.apex), d: c.dir * inside * 0.95 * Math.max(big, 0.8) });
-    knots.push({ s: fromStart(C, wrapS(C, c.s1 + 5)), d: -c.dir * inside * 0.75 * big });
+    knots.push({ s: fromStart(C, wrapS(C, c.s1 + 5)), d: -c.dir * inside * (0.75 - NARROW.out * narrow) * big });
   }
   /* two bends the same way with a short straight between are one slide, held
    * shallower across the gap */
@@ -167,9 +184,9 @@ export function planOf(C, skill) {
     const a = C.corners[q];
     const b = C.corners[(q + 1) % N];
     const gap = C.closed ? wrapS(C, b.s0 - a.s1) : b.s0 - a.s1;
-    if (a !== b && a.dir === b.dir && gap > 0 && gap < 16) {
+    if (narrow < 0.1 && a !== b && a.dir === b.dir && gap > 0 && gap < 16) {
       for (let s = 0; s <= gap; s += ds) {
-        put(want, wrapS(C, a.s1 + s), a.dir * S.angle * 0.55, 'max');
+        put(want, wrapS(C, a.s1 + s), a.dir * angle * 0.55, 'max');
       }
     }
   }
@@ -208,7 +225,7 @@ export function planOf(C, skill) {
     let hold = lat;
     if (C.rise) {
       /* a bank gives, a hill going down takes */
-      hold *= CARE * (want[i] ? 1 : KINK) * (1 + clamp(C.rise[i], -0.2, 0.05) * DOWN);
+      hold *= CARE * (1 - (k > 1 / 17 ? NARROW.pin : NARROW.pace) * narrow) * (want[i] ? 1 : KINK) * (1 + clamp(C.rise[i], -0.2, 0.05) * DOWN);
       hold += G * C.lean[i] * Math.sign(C.k[i]) * 0.7;
     }
     speed[i] = Math.min(S.top, Math.sqrt(hold / Math.max(k, 0.001)));
@@ -217,12 +234,14 @@ export function planOf(C, skill) {
     for (let i = n - 1; i >= 0; i -= 1) {
       const j = wrap(i + 1);
       if (j !== i) {
-        const slow = 5.5 + (C.rise ? G * Math.min(0.02, C.rise[i]) : 0);
+        const slow = (5.5 + (C.rise ? G * Math.min(0.02, C.rise[i]) : 0)) * (1 - NARROW.stop * narrow);
         speed[i] = Math.min(speed[i], Math.sqrt(speed[j] * speed[j] + 2 * slow * ds));
       }
     }
   }
-  return { want, place, speed, skill: S };
+  return {
+    want, place, speed, skill: S, narrow,
+  };
 }
 
 /*
@@ -310,7 +329,7 @@ export class DriftBot {
     const iA = C.wrap(i0 + Math.round((H.see + v * H.seeV) / C.ds));
     let want = this.grip ? 0 : plan.want[iA];
     const calm = Math.abs(want) < 0.05;
-    const iL = Math.round((3.2 + v * (calm ? 0.75 : H.look)) / C.ds);
+    const iL = Math.round((3.2 + v * (calm ? 0.75 : H.look) * (1 - NARROW.look * plan.narrow)) / C.ds);
     const ahead = on.s + iL * C.ds;
     let d = plan.place[C.wrap(i0 + iL)] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander;
     let pace = plan.speed[C.wrap(i0 + Math.round(v * H.early))] * H.pace;
@@ -413,8 +432,9 @@ export class DriftBot {
     if (slide) {
       const short = Math.abs(want) - out;
       /* more gas for more angle, and off it when there is too much */
-      gas = clamp(H.gas + short * H.feed - over * H.slow - miss * H.lift, 0, 1);
-      brake = clamp((over - H.late * (1 - close * CH.late)) * 0.2, 0, 0.6);
+      const near = plan.narrow;
+      gas = clamp(H.gas + short * H.feed - over * (H.slow + NARROW.gas * near) - miss * H.lift, 0, 1);
+      brake = clamp((over - H.late * (1 - close * CH.late) * (1 - NARROW.late * near)) * 0.2, 0, 0.6);
       gas = Math.min(gas, 1 - 0.8 * clamp((over - H.fast) / 3, 0, 1));
       if (brake > 0) {
         gas = Math.min(gas, 0.3);

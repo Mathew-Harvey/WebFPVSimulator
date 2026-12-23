@@ -154,6 +154,8 @@ export const WORLDS = {
   gteifelgp: { name: 'Eifelwald Short', thumb: 'gteifelgp' },
   drhoshi: { name: 'Hoshizaka Drift Park', thumb: 'drhoshi' },
   drkiri: { name: 'Kirigaoka Circuit', thumb: 'drkiri' },
+  drtoge: { name: 'Yamagiri Pass', thumb: 'drtoge' },
+  drbowl: { name: 'Palmera Speedway', thumb: 'drbowl' },
   school: { name: 'Midori Gakuen', thumb: 'school' },
   built: { name: 'Hibari Yard', thumb: 'yard' },
 };

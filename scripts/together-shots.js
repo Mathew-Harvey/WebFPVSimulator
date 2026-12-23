@@ -4655,7 +4655,7 @@ async function sceneDownhill() {
     check('and says so', /Filmed by Kite Runner/.test(await page.evaluate("document.querySelector('.ride-done').textContent")));
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('the pause menu is a rider\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad', 'Downhill'].every((x) => rows.includes(x)), rows.join(', '));
+    check('the pause menu is a rider\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad', 'Next start'].every((x) => rows.includes(x)), rows.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
     check('off the bike, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
@@ -4955,6 +4955,10 @@ async function sceneGt() {
     console.log(`        page ${await page.evaluate(`(${times})((${R}).result.list)`)}\n        friend ${times(race.rank())}`);
     check('everybody comes home in the same order on both sides', order(there.map(String)) === order(here.map(String)), `${order(there)} / ${order(here)}`);
     await shot('table');
+    /* The friend is home, and says so as a page does (DriftRoom.tell), or the
+     * host would be asked whether to start over the top of them. */
+    kite.s.link.raceSend({ t: 'drReel', n: await page.evaluate('window.__dogfight().state.n'), score: 0, done: true });
+    await wait(600);
     await page.evaluate(`(() => { (${R}).again(); return 1; })()`);
     check('the host\'s Race again is everybody\'s, or the road to themselves till it can be', await page.until(`(${R}).state === 'race' && !(${R}).table`, 20000).then(() => true, () => false));
     on = false;

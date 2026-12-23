@@ -43,6 +43,7 @@ import { buildMap as buildBuilt } from '../built/index.js';
 import { uploadTraffic } from '../built/traffic.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sendAll } from '../../render/sendall.js';
+import { applyLook } from '../../render/look.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { FAMILY_MATERIALS } from '../../props/catalog.js';
@@ -148,7 +149,27 @@ async function walk(map, shell, R, step) {
   const t0 = performance.now();
   try {
     /* seven looks at a lap of twenty kilometres leave most of it unsent: all
-     * of its shapes go first, and the walk is for what a look makes */
+     * of its shapes go first, and the walk is for what a look makes. The tone
+     * the shell lays over every world (../../main.js) is laid now, once as
+     * ever: laid after, every shape that has colours would be sent again */
+    applyLook(map.scene, shell.quad);
+    /* a tree has two shapes, for near and for nearer, and is wearing one */
+    const trees = [];
+    map.scene.traverse((o) => {
+      if (o.userData.looks) {
+        trees.push(o);
+      }
+    });
+    const other = () => {
+      for (const o of trees) {
+        o.geometry = o.userData.looks[o.geometry === o.userData.looks[0] ? 1 : 0];
+      }
+    };
+    if (trees.length) {
+      other();
+      sendAll(shell.renderer, map.scene, cam, map.post.rtScene, trees[0].parent);
+      other();
+    }
     sendAll(shell.renderer, map.scene, cam, map.post.rtScene);
     for (let i = 0; i < WALK.length; i += 1) {
       if (i > 1 && performance.now() - t0 > WALK_MS) {

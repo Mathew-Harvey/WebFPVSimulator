@@ -932,9 +932,10 @@ const NAVY = '#223a70';
  * drawn here. The boards are paper on navy and the paint is rolled on by
  * hand: broken up, no two letters square. Returns { meshes, dispose }.
  *
- * The page is drawn at half the size on Low, less when there are more than
- * sixty four names, and four across once there are more than two dozen: a long
- * circuit has a hundred, and a page taller than 4096 is one some phones cannot
+ * The page is drawn at half the size on Low, and smaller at every setting the
+ * more names there are, or the words of a long circuit are a fifth of all its
+ * pictures. It is four across once there are more than two dozen: a long
+ * circuit has eighty, and a page taller than 4096 is one some phones cannot
  * hold.
  */
 export function wordMeshes(B, cel, low) {
@@ -943,7 +944,7 @@ export function wordMeshes(B, cel, low) {
   const cw = 512;
   const ch = 128;
   const rows = Math.ceil(names.length / cols) + CHALK.length / cols;
-  const fine = low ? (names.length > 64 ? 0.4 : 0.5) : 1;
+  const fine = low ? (names.length > 64 ? 0.4 : 0.5) : (names.length > 30 ? 0.6 : 1);
   const tall = ch * rows;
   const c = document.createElement('canvas');
   c.width = cw * cols * fine;

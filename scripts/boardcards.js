@@ -143,6 +143,8 @@ function cardPath(item, board, n) {
   const q = new URLSearchParams();
   if (item.kind === 'world') {
     q.set('map', item.id);
+    /* a track that is the Steam edition's own is a green field without it */
+    q.set('unlock', '1');
     for (const [k, v] of Object.entries(item.shot || {})) {
       q.set(k, String(v));
     }

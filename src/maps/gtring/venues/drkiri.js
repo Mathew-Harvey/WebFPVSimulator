@@ -59,6 +59,7 @@ export default {
     { from: 904, to: 962, dir: 1, clip: 938, angle: 0.74, deep: 0.9, wide: 1, n: 60 },
     { from: 956, to: 1019, dir: -1, clip: 984, angle: 0.62, deep: 0.9, wide: 1, n: 60 },
   ],
+  start: 'white',
   patches: [[52, 71, -7, 7], [742, 752, -7, 7]],
   areas: [
     /* the wide apron outside the first corners is one sheet of tar */
@@ -120,7 +121,7 @@ export default {
     K.line({ kind: 'tyres', at: [16.6, 137, 25, 132.6, 33, 126.6] });
     K.line({ kind: 'tyres', at: [48.4, 84.2, 42, 86, 42.8, 93, 45.8, 99.4] });
     K.line({ kind: 'tyres', at: [6, 148.6, 0, 145.6, -5, 146.4] });
-    K.line({ kind: 'tyres', at: [-49.2, 54.4, -47.4, 53] });
+    K.line({ kind: 'tyres', at: [-47.6, 55, -45.8, 53.6] });
     K.line({ kind: 'tyres', at: [66.6, -48.4, 69.2, -50] });
     /* the blue sheet on the outside of the long right */
     K.line({ kind: 'sheet', at: [-72, 103, -68, 120.4, -64.2, 140.6, -58, 148.4, -50.4, 156.2], high: 1.9, colour: 0x4a8ed0 });
@@ -467,8 +468,8 @@ function pylon(K, x, z, high, hx, hz, foot) {
  * small ones in the paddock. */
 function lines(K) {
   const [a, b] = K.big;
-  a.forEach((p, k) => K.B.wire('dhWire', p, b[k], 9, 0.045));
-  a.forEach((p) => K.B.wire('dhWire', p, [p[0] + 330, p[1] + 14, p[2] + 17], 7, 0.045));
+  a.forEach((p, k) => K.string(p, b[k], 9));
+  a.forEach((p) => K.string(p, [p[0] + 330, p[1] + 14, p[2] + 17], 7));
   K.poles([47.4, 30.8, 74, 31.6, 101, 33.4, 122, 34], { high: 8.4 });
   K.poles([122, 34, 133, 12, 134.4, -4], { high: 8, arms: 1 });
   K.poles([47.4, 30.8, 25.6, 46.4, 4, 62], { high: 8.4 });

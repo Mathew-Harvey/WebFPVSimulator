@@ -57,7 +57,7 @@ export function venueWorks(set, L, { low, tier, sky }) {
         color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5876, cache: false,
       }));
       return {
-        meshes: [...along.meshes, along.lines, lines.mesh].filter(Boolean),
+        meshes: [...along.meshes, ...along.lines, lines.mesh],
         dispose() {
           along.dispose();
           lines.dispose();

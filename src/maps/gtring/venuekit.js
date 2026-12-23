@@ -528,6 +528,12 @@ export class VenueKit {
     }
   }
 
+  /* A wire, which is a pixel wide from any range: from a to b in the world,
+   * hanging `sag` at its middle. Nothing hits it. */
+  string(a, b, sag) {
+    this.B.kerbside.push({ kind: 'string', a, b, sag, pts: [] });
+  }
+
   /* A pole and what it carries: wires go from one to the next of `at`. */
   poles(at, { high = 8, r = 0.13, sag = 0.7, m = 'dhConcrete', arms = 1 } = {}) {
     let was = null;
@@ -548,7 +554,7 @@ export class VenueKit {
         }
       }
       if (was) {
-        ends.forEach((e, q) => this.B.wire('dhWire', was[q], e, sag, 0.018));
+        ends.forEach((e, q) => this.string(was[q], e, sag));
       }
       was = ends;
     }
@@ -578,8 +584,8 @@ export class VenueKit {
   car(x, z, hx, hz, body, colour) {
     const F = this.at(x, z, x + hx, z + hz);
     const [L, W, H] = { hatch: [3.7, 1.64, 1.46], sedan: [4.55, 1.72, 1.34], coupe: [4.3, 1.74, 1.24], van: [4.6, 1.72, 1.92], kei: [3.35, 1.46, 1.7], truck: [4.7, 1.7, 1.95] }[body];
-    F.solid(-L / 2, 0.15, -W / 2, L / 2, H * 0.62, W / 2, 'parked car', 'vehicle');
-    F.solid(-L * 0.36, H * 0.6, -W * 0.44, L * 0.2, H, W * 0.44, 'parked car', 'vehicle');
+    F.solid(-L / 2, 0.15, -W / 2, L / 2, H * 0.62, W / 2, 'parked car', 'wall');
+    F.solid(-L * 0.36, H * 0.6, -W * 0.44, L * 0.2, H, W * 0.44, 'parked car', 'wall');
     this.B.kerbside.push({ kind: 'car', body, colour, x, y: F.y, z, hx: F.hx, hz: F.hz, L, W, H, pts: [] });
     this.take(x - 2.4, z - 2.4, x + 2.4, z + 2.4);
   }

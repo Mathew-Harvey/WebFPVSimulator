@@ -63,12 +63,13 @@ export const rubberOf = perRing((R) => {
   const slide = ({
     from, to, dir, clip, angle = 0.62, deep = 1, wide: spread = 1.1,
   }) => {
-    const off = (rand.next() + rand.next() + rand.next() - 1.5) * spread;
+    const off = (rand.next() + rand.next() + rand.next() - 1.5) * 1.5 * spread;
     const a = angle * rand.range(0.72, 1.12);
     const s0 = from + rand.range(-9, 7);
     const s1 = to + rand.range(-8, 12);
     const mid = clip + rand.range(-5, 5);
-    const k = rand.range(0.1, 0.34) * deep;
+    /* most of them leave a little, and one in ten a black line */
+    const k = (rand.next() < 0.12 ? rand.range(0.3, 0.6) : rand.range(0.025, 0.11)) * deep;
     const tyre = rand.range(0.11, 0.15) * wide;
     const y0 = Math.floor(s0 * per);
     const y1 = Math.ceil(s1 * per);
@@ -109,7 +110,7 @@ export const rubberOf = perRing((R) => {
     for (let x = 0; x < W; x += 1) {
       const d = (x + 0.5) / wide - ACROSS / 2 - c;
       const o = (y * W + x) * 2;
-      D[o] += (255 - D[o]) * 0.13 * Math.max(0, 1 - (d * d) / 9);
+      D[o] += (255 - D[o]) * 0.12 * Math.max(0, 1 - (d * d) / 14);
     }
   }
   /* [from, to, left edge, right edge], new tar let into the old */

@@ -524,9 +524,16 @@ export function kerbsideMeshes(B, coat, low) {
   const bins = new Bins([['color', 3]]);
   const cars = new Bins([['color', 3]], 0.5);
   const wire = [];
+  const strung = [];
   const runs = [];
   for (const w of B.kerbside) {
-    if (w.kind === 'car') {
+    if (w.kind === 'string') {
+      const n = 14;
+      const p = (t) => [w.a[0] + (w.b[0] - w.a[0]) * t, w.a[1] + (w.b[1] - w.a[1]) * t - 4 * w.sag * t * (1 - t), w.a[2] + (w.b[2] - w.a[2]) * t];
+      for (let k = 0; k < n; k += 1) {
+        strung.push(...p(k / n), ...p((k + 1) / n));
+      }
+    } else if (w.kind === 'car') {
       parkedCar(cars.of(w.x, w.z), w);
     } else if (w.kind === 'tyres') {
       /* rows are drawn from the side they are seen from: these from both */
@@ -561,15 +568,23 @@ export function kerbsideMeshes(B, coat, low) {
   const lines = new THREE.LineSegments(g, mat);
   lines.name = 'wire';
   lines.matrixAutoUpdate = false;
+  const h = new THREE.BufferGeometry();
+  h.setAttribute('position', new THREE.Float32BufferAttribute(strung, 3));
+  const ink = new THREE.LineBasicMaterial({ color: 0x2a2836 });
+  const strings = new THREE.LineSegments(h, ink);
+  strings.name = 'strings';
+  strings.matrixAutoUpdate = false;
   return {
     meshes,
-    lines,
+    lines: [lines, strings].filter((o) => o.geometry.attributes.position.count > 0),
     dispose() {
       for (const m of meshes) {
         m.geometry.dispose();
       }
       g.dispose();
       mat.dispose();
+      h.dispose();
+      ink.dispose();
     },
   };
 }

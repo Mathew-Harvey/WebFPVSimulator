@@ -42,7 +42,7 @@ const col = (hex) => {
 /* What a place is painted with where it says nothing of its own (`tones` in
  * ./venues.js). */
 const TONES = {
-  tar: 0x8b8d92, yard: 0x9a9aa0, fresh: 0x66676f, dust: 0xd9c7a4, grass: [0x86a84c, 0xa8b45a], dry: [0xcfb26c, 0xb8954f], bare: 0xb39063,
+  tar: 0x74777f, yard: 0x96979d, fresh: 0x66676f, dust: 0xd9c7a4, grass: [0x86a84c, 0xa8b45a], dry: [0xcfb26c, 0xb8954f], bare: 0xb39063,
   kerb: [0xf5f0e6, 0xd2382e], rock: [0xb9a88e, 0xd2c2a2], leaf: [0x35684a, 0x6f9c49, 0x1c4240], under: [0x5c6c3c, 0x76683e],
 };
 
@@ -80,7 +80,7 @@ const GROUND = (T, I, low) => `
     /* TAR off the road: paler, blown over with what lies beside it */
     if ( tar > -0.14 ) {
       vec3 y = dhTones( mix( ${col(T.yard)}, ${col(T.fresh)}, dhE( k.a - 0.5, 0.02 ) ), n1.r * 0.6 + n2.g * 0.4 );
-      y *= 1.0 - 0.1 * dhE( n1.g * 0.7 + n2.r * 0.3 - 0.58, 0.012 );
+      y *= 1.0 - 0.06 * dhE( n1.g * 0.7 + n2.r * 0.3 - 0.58, 0.012 );
       /* sealed cracks, wandering */
       float cr = abs( n1.g + n2.r * 0.18 - 0.6 );
       y *= 1.0 - 0.34 * ( 1.0 - dhE( cr - 0.0035, 0.002 ) ) * ${low ? '0.7' : '1.0'};
@@ -125,9 +125,11 @@ const ROAD = (T, C) => (I, low) => `
       float cr = abs( n1.g + n2.r * 0.2 - 0.63 );
       c *= 1.0 - 0.4 * ( 1.0 - dhE( cr - 0.0045, 0.002 ) );
       /* THE RUBBER */
-      float rub = on.r + ( n2.r - 0.5 ) * 0.1;
-      vec3 laid = c * mix( vec3( 0.66, 0.65, 0.69 ), vec3( 0.27, 0.26, 0.3 ), dhE( rub - 0.52, 0.05 ) );
-      c = mix( c, laid, clamp( dhE( rub - 0.2, 0.07 ) * 0.42 + dhE( rub - 0.4, 0.05 ) * 0.58, 0.0, 1.0 ) );
+      float rub = clamp( on.r * 1.12 + ( n2.r - 0.5 ) * 0.12 * on.r, 0.0, 1.0 );
+      /* half of it as it lies, half in two flats, so it is drawn and not
+       * photographed */
+      float flat2 = 0.36 * dhE( rub - 0.3, 0.05 ) + 0.44 * dhE( rub - 0.6, 0.05 );
+      c *= mix( vec3( 1.0 ), vec3( 0.24, 0.24, 0.29 ), 0.5 * rub + 0.5 * flat2 );
       ${low ? '' : `/* a low sun on it: ./paint.js's, stronger where tyres have
        * polished it */
       vec3 look = normalize( vDhP - cameraPosition );
@@ -143,11 +145,11 @@ const ROAD = (T, C) => (I, low) => `
       float wh = ( 1.0 - dhE( abs( out1 + 0.2 ) - 0.075, 0.004 ) ) * step( 0.5, vDhAt.w );
       wh *= 1.0 - 0.8 * dhE( n2.g + ( st.r - 0.5 ) * 0.5 - 0.62, 0.03 );
       c = mix( c, ${col(0xf3efe6)} * ( 0.86 + 0.16 * n2.r ), wh );
-      ${C.data.dress.noline ? '' : `if ( abs( s - uGtStart.x ) < 1.2 ) {
+      ${C.data.dress.start === 'white' ? `if ( abs( s - uGtStart.x ) < 0.5 ) c = mix( c, ${col(0xf3efe6)}, ( 1.0 - dhE( abs( s - uGtStart.x ) - 0.15, 0.01 ) ) * ( 0.94 - 0.5 * dhE( n2.g - 0.6, 0.04 ) ) );` : (C.data.dress.start === false ? '' : `if ( abs( s - uGtStart.x ) < 1.2 ) {
         float al = s - uGtStart.x;
         float sq = mod( floor( d / 0.5 ) + floor( al / 0.5 ), 2.0 );
         c = mix( c, mix( ${col(0x26232c)}, ${col(0xf6f2ea)}, sq ), ( 1.0 - dhE( abs( al ) - 0.5, 0.01 ) ) * ( 0.94 - 0.4 * dhE( n2.g - 0.6, 0.04 ) ) );
-      }`}
+      }`)}
     } else if ( out1 < kw ) {
       /* THE KERB, a round of concrete in lengths of a stride */
       float q = fract( s / vDhRd.y );

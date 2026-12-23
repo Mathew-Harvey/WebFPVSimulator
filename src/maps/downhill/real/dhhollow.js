@@ -449,7 +449,7 @@ const GAPS = [
   /* two mounds of clay, one after the other, dug since it was measured */
   { s0: 96, s1: 107.6, lip: 0.1, ramp: 4, deep: 2.2, up: 0.5, land: 6, name: 'Twin mounds' },
   /* off the bank, over the whole of the road and on to the far bank */
-  { s0: 203, s1: 220.2, lip: 0.5, ramp: 9, deep: 2.4, name: 'Over the lane' },
+  { s0: 203, s1: 220.2, lip: 0.8, ramp: 9, deep: 2.4, name: 'Over the lane' },
   { s0: 350, s1: 360.6, lip: 0.1, ramp: 4, deep: 1.3, up: 0.2, land: 5, name: 'Meadow leap' },
   /* the two ledges, each a step straight down */
   { s0: 995.6, s1: 998.9, deep: 1.5, name: 'Upper ledge' },

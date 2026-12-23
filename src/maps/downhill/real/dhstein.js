@@ -68,7 +68,7 @@ export const SPEC = {
   ],
   /* the ramp of the road gap went up after the survey: eight metres of
    * timber, and three metres down to the far bank */
-  gaps: [{ s0: 1120, s1: 1127.5, lip: 0.6, ramp: 8, deep: 3, name: 'Road gap' }],
+  gaps: [{ s0: 1120, s1: 1126.6, lip: 1.2, ramp: 8, deep: 3, name: 'Road gap' }],
   decks: [
     { s0: 0, s1: 8, flat: 0 },
     { s0: 455, s1: 468, flat: 0.2 },

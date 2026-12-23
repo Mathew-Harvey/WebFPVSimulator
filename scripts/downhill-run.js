@@ -126,10 +126,36 @@ ${flights.map((f) => `  [${f.map((v) => v.toFixed(2).replace(/\.?0+$/, '')).join
     }
   }
   console.log(`  flights ${mid.flights.map((f) => `${f.a.toFixed(0)}: ${(f.b - f.a).toFixed(0)} m ${f.air.toFixed(1)} s ${f.high.toFixed(1)} up`).join(', ')}`);
-  const tall = mid.flights.filter((f) => f.high > 5 || f.air > 2.2);
+  /* a long gap is as high as it is, and no more than its size asks */
+  const tall = mid.flights.filter((f) => f.high > (course.gaps.some((g) => g.s1 - g.s0 > 15 && f.a < g.s0 + 1 && f.b > g.s1) ? 6 : 5) || f.air > 2.2);
   if (tall.length) {
     bad += 1;
     console.log(`  TOO MUCH AIR at ${tall.map((f) => f.a.toFixed(0)).join(', ')}`);
+  }
+  /* a gap has room in it: an eighth slower than the pedal alone brings, and
+   * it still clears */
+  for (const g of course.gaps) {
+    const m = new RideModel(course, 'assist');
+    const st = { pedal: 1, brake: 0, steer: 0, whip: 0, pop: false, hop: false, flip: 0, keys: true };
+    let came = 0;
+    for (let t = 0; m.s < g.s0 - 0.5 && t < 420; t += 1 / HZ) {
+      m.step(st);
+      came = m.v;
+    }
+    const room = [0.7, 0.75, 0.8, 0.85, 0.875, 0.9, 0.95, 1].find((k) => {
+      const q = new RideModel(course, 'assist');
+      q.reset(g.s0 - 0.5);
+      q.v = came * k;
+      while (!q.down && q.s < g.s1 + 8) {
+        q.step(st);
+      }
+      return !q.down;
+    });
+    console.log(`  gap at ${g.s0}, ${(g.s1 - g.s0).toFixed(1)} m: comes at ${(came * 3.6).toFixed(0)} km/h, clears with ${room ? `${room * 100}% of it` : 'NOT ALL of it'}`);
+    if (!room || room > 0.875) {
+      bad += 1;
+      console.log('  NO ROOM in it');
+    }
   }
   const round = (v) => Math.round(v / 100) * 100;
   const won = plain.ms - lines.ms;

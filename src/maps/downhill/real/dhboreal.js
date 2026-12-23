@@ -187,10 +187,8 @@ export const SPEC = {
     { s0: 2432, s1: 2458, kind: 'rock', hold: 0.96, rough: 0.55 },
     { s0: 2458, s1: 2620, kind: 'hard', rough: 0.12 },
   ],
-  /* the two leaps the survey is too coarse for: a fin of earth before the
-   * long trench, and the double in the last wood */
+  /* the leap the survey is too coarse for: the double in the last wood */
   gaps: [
-    { s0: 461, s1: 464.5, lip: 0.45, ramp: 5, deep: 0.45, name: 'Shelf hop' },
     { s0: 2172, s1: 2177, lip: 0.45, ramp: 5, deep: 1.4, name: 'Forest double' },
   ],
   /* and the water bar across the ski run, a dip the whole width of it */

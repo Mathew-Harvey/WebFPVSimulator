@@ -249,7 +249,9 @@ export class RideModel {
     this.sent = new Set();
     this.ground = wheelGround(course);
     this.style = 0;
-    this.holes = course.flights.filter((f) => f.kind === 'gap').map((f) => {
+    /* a real hill says where its gaps are itself: read off the flights
+     * ridden over them, a hole would move each time it was ridden */
+    this.holes = course.open ? course.gaps.map((g) => ({ a: g.s0, b: g.s1, name: g.name })) : course.flights.filter((f) => f.kind === 'gap').map((f) => {
       /* the hole runs from the lip to the landing's sheer face */
       const land = course.faces.filter((fc) => fc.kind === 'landing' && fc.s > f.a).sort((a, b) => a.s - b.s)[0];
       return { a: f.a, b: land ? land.s : f.b, name: f.name };

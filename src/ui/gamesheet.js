@@ -71,6 +71,7 @@ const CSS = `
 .gs-acts button { min-height: 44px; padding: 8px 6px; font: 900 15px/1.1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); cursor: pointer; }
 .gs-acts button.gs-go { grid-column: 1 / -1; min-height: 56px; font: 900 italic 24px/1 var(--ui-font); background: var(--amber); border-width: 4px; }
 .gs-acts + .gs-acts { margin-top: 10px; }
+.gs-acts button { position: relative; } .gs-acts .sl-slip { position: absolute; right: -8px; top: -13px; padding: 3px 6px; border-width: 2px; font-size: 11px; transform: rotate(4deg); }
 .gs button:hover { background: var(--sakura); }
 .gs button:focus { outline: none; }
 .gs-acts button.is-on, .gs button:is(.is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
@@ -161,7 +162,8 @@ export function press(text, act, cls = '') {
  *          them to look at: the arrows still turn the row, and a row with
  *          `open` and no `turn` has none and is the button alone
  *   go     { label, act }: the yellow button
- *   more   [{ label, act }]: the white ones under it
+ *   more   [{ label, act, mark }]: the white ones under it, `mark` an element
+ *          laid on the button's corner (the "On Steam" slip)
  *   keys   the controls, for the hands this player has
  *
  * `back` is what Escape and B do, or nothing. `turned` is told each time a
@@ -267,7 +269,13 @@ export class SetupSheet {
     out.push(go);
     if (more.length) {
       const m = make('div', 'gs-acts');
-      more.forEach((b, i) => m.append(press(b.label, b.act, this.at === g + 1 + i ? 'is-on' : '')));
+      more.forEach((b, i) => {
+        const w = press(b.label, b.act, this.at === g + 1 + i ? 'is-on' : '');
+        if (b.mark) {
+          w.append(b.mark);
+        }
+        m.append(w);
+      });
       out.push(m);
     }
     if (s.keys) {

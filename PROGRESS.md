@@ -80276,6 +80276,15 @@ For somebody in front of a wheel. A real screen on a desk covers so many degrees
 - The rest of the entry above's list was not run again: with the setting off, which is how those run, no line of this is reached.
 - Not flown by a person, and not timed on a graphics card. Steam not touched.
 
+### GT racing: last pass of the night
+
+Ten races in a row on two circuits, through every light and car, with the film watched after: buffers, textures, programs and vertex arrays made less those deleted go up and down with which car is out and do not climb. Read off WebGL itself, since the page's own heap reading is rounded.
+
+`together-shots --only=gt` failed once with a 404 for the board's times. Not the code: it picks a port at random and got one where an old board of my own, left by a check cut off at 17:00, was still answering. The three of those were stopped and it passed on the newest board of the release branch. Run again tonight after the pace of the Club changed, all passed: `rounds-check` on Low, `check:loud`, `check:drive` 394, minigames-check gt, gtfilm, gtsound, gtwheel, gttrack, gthours, gtquad, gttouch, pattern and drivecircuit. `check:gt` and `bench:gt` as above.
+
+**The full verify, on the joined release branch** (gmg7wi at 119f149, in a clean worktree), asked for by the coordinator on the owner's "run full performance tests, bug checks": 17 of 18. Check 1 SKIP (no emcc, and vendor/betaflight is not checked out). Check 16 map-isolation FAIL ("MAP_MODULE_COUNT says 70 city modules, the browser fetched 46"). Run again on main 42b5798 the same way: the same check fails on the same line, with 50. It is the open question of 2026-11-20 (the harness's resource timing buffer is full before the town has come, and the count is typed), the owner's call, and not changed here. The isolation itself holds: no city module is asked for with the field up. Every flight number, the determinism hash (cbcf8c24bde7, Node and Chrome), `world-golden` 36 of 36, `crash-pacing` 48 and `crash-bounce` 20 are main's, and so is `dist/sim.wasm`, byte for byte.
+
+
 ## 2026-12-23, Downhill on the smallest phones
 
 The release thread asked the ride's touch check at 740 by 360 and 360 by 640, and two lines failed: the tip lay over the clock and the Hop pad with the phone on its side, and upright the results ran 42 px past their panel with the last buttons cut through. Both sizes are in `minigames-check` ridetouch for good, beside the three that were there. All of it is style in `index.html`:
@@ -80287,6 +80296,7 @@ The release thread asked the ride's touch check at 740 by 360 and 360 by 640, an
 Looked at in pictures at both small sizes, before and after. Checks on this tree: ridetouch at five sizes (90), `minigames-check --only=ride`, `--only=surftouch` (it shares the results' styles), `lint:responsive`, `lint:boot`. `verify` was not run: nothing but style and a check moved here. No held phone has been tried.
 
 For the latency rule: no change. Style rules on pages and a tip, nothing in a frame, the input path or the step.
+<<<<<<< HEAD
 ## 2026-12-22, Ryujin Point: small phones
 
 The surfing's touch page was asked about at 844 by 390 and up, and nowhere
@@ -80341,3 +80351,14 @@ Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a
   and whole frame. Drift Matsuri read 0 to 7 percent more script in three short runs, so it was timed again with the
   drawing made to do nothing, four runs with the pages changing places: the same medians (1.6 to 1.9 ms), 0.0 percent
   with the new page second. High there: script level to 9 percent down. The yard and the town on High were not timed.
+
+## 2026-12-23 | graphics | The new art style's next step goes to main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 00:25:23Z on the card "Where do you want to fly tonight's art draft?" ("It goes live behind New art style. Players with it off see no change."). It covers PR 324, the two entries above, on the web's main. It is not a word for the setting to be on by default, for other maps, or for Steam.
+- Main was 42b5798c, where this branch began, so this is a fast forward and the tree pushed is the tree the entries above checked, with this entry added.
+- Run again on it before the push: `check:drawn`, `check:sunworld`, `npm run verify`, `lint:preload`, `lint:boot`, `lint:quality`.
+- Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.
+=======
+
+**The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.
+>>>>>>> origin/claude/project-thread-e02isz

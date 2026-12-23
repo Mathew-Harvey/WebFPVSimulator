@@ -287,6 +287,8 @@ import { formatScore } from '../game/score.js';
 import { PRACTICE_LAPS } from '../game/race.js';
 import { JOKE_MS, quotedJoke } from './loading.js';
 import { fillCredits } from './credits.js';
+import { FREE } from '../maps/tracks.js';
+import { lockedPlace, offer, offerOpen } from '../share/steamlock.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
 import { mountPidsPanel } from './pidspanel.js';
@@ -15681,6 +15683,18 @@ export class Ui {
       this.driveDoor();
       return;
     }
+    /* A game of a track the web leaves to the Steam edition: its teaser, and
+     * the way to the one that is here (src/share/steamlock.js). */
+    const place = lockedPlace(id.slice(3));
+    if (place) {
+      if (this.onUiSound) {
+        this.onUiSound('select');
+      }
+      if (await offer({ game: place.game, track: place.track.id }) === 'free') {
+        this.gameDoor(`mg-${FREE[place.game]}`);
+      }
+      return;
+    }
     const ride = id === 'mg-surf' ? 'surf' : (id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'bike' : (id === 'mg-gtring' ? 'car' : ''));
     const rooms = Boolean(this.roomsOn && this.onFlyTogether);
     /* A game on the ground is still asked about with no rooms: riding it and
@@ -25715,7 +25729,7 @@ export class Ui {
   act(action) {
     /* While the Browser or Steam page is up, a pad's press belongs to it
      * and not to the row behind it. */
-    if (this.steamPage && this.steamPage.steamPageOpen()) {
+    if ((this.steamPage && this.steamPage.steamPageOpen()) || offerOpen()) {
       return;
     }
     /* A dogfight's pause rows. */
@@ -27272,6 +27286,12 @@ export class Ui {
      * not see the held switch as a press when it stops listening.
      */
     if (this.padListening) {
+      this.padPrev = now;
+      return;
+    }
+    /* The Steam edition's track, offered over whatever is up, reads the pad
+     * itself (src/share/steamlock.js). */
+    if (offerOpen()) {
       this.padPrev = now;
       return;
     }

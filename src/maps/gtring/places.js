@@ -627,7 +627,8 @@ function roofed(Y, t) {
  * GARAGES in bays, open to the lane, cars in most of them, some open at the
  * back too; a storey of glass over them behind a deck people stand on; and
  * the roof, with its edge in a colour. The floor of each bay is the ground's
- * own there, so a lane on a slope is one.
+ * own there, so a lane on a slope is one. `o.over(F, { a, b, y ... })` makes
+ * what stands on the deck of each length instead of that storey of glass.
  */
 export function pits(Y, t, o = {}) {
   const { B, R, C } = Y;
@@ -717,7 +718,13 @@ export function pits(Y, t, o = {}) {
     F.solid(a, b, v0 - 2.6, v1, y - 0.1, y + 0.5, 'pit deck');
     F.box(shade(c, 0.94), a, b, v0 + D, v1, y - 6, y, { k: 'panel', bare: 'ft' });
     F.solid(a, b, v0 + D + 1, v1, y - 5, y, 'pit back');
-    if (e > 1.6) {
+    if (o.over) {
+      /* what is over the garages is what tells one circuit's pits from
+       * another's (./sights.js) */
+      o.over(F, {
+        a, b, y, y0: k ? (y + Math.max(...ys.slice(Math.round(((k - 1) * n) / m), i0 + 1)) + 4.2) / 2 : y, y1: k + 1 < m ? (y + Math.max(...ys.slice(i1, Math.round(((k + 2) * n) / m) + 1)) + 4.2) / 2 : y, v0, v1, e, w, first: k === 0, last: k + 1 === m, k,
+      });
+    } else if (e > 1.6) {
       const set = o.setback ?? 3;
       F.box(WHITE, a, b, v0 - 2.6, v0 - 2.46, y + 0.5, y + 1.5, { k: 'plain' });
       const f = o.glass === false ? 'office' : 'glass';

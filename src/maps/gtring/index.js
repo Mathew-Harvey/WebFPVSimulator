@@ -325,8 +325,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       q.m.visible = dx * dx + dz * dz < q.d * q.d;
     }
   };
+  /* a wood that is wet through is darker and bluer than one that is not */
   const leafy = () => cel({
-    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
+    color: set.woods.wet || 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
   });
   const leaves = leafy();
   const leavesFar = leafy();

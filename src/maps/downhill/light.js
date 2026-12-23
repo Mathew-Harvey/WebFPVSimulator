@@ -206,7 +206,7 @@ export const SKIES = {
     fog: { color: 0xabbdd2, near: 1, far: 2.3 },
     mist: 0.36,
     sky: {
-      top: 0x2b415e, mid: 0x5d7892, haze: 0xffeca8, bands: 26,
+      top: 0x2b415e, mid: 0x5d7892, haze: 0xf4ecc6, bands: 26,
       cloud: 0xf6f1e6, cloudOpacity: 0.98, cloudShade: 0x4a5a78, cloudShadeOpacity: 0.92, streak: 0.85, heapShade: 0x56678a,
     },
     hills: {

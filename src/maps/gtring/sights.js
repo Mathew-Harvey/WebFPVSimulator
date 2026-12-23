@@ -1662,6 +1662,75 @@ function seen(Y, F, wide, from, s) {
   }
 }
 
+/* THE PITS UNDER A WING: over the garages a floor of white and one of glass
+ * set back behind a terrace, and over both one long white roof with the
+ * section of a wing, thick at its front edge, which stands out over the lane
+ * high up on leaning struts, and thin and low behind. Boards of larch under
+ * it. It goes down the hill with the straight and not in steps. */
+function wingOver(Y) {
+  const { R } = Y;
+  const LARCH = 0xb98452;
+  const GREEN = 0x1f5f4c;
+  return (F, q) => {
+    const { a, b, y, v0, v1, w } = q;
+    const one = y + 0.5;
+    const two = one + 3.5;
+    const top = two + 3.3;
+    F.box(0xf4f2ee, a, b, v0 + 0.4, v1 - 0.4, one, two, { k: 'office', bare: 't', shift: a });
+    F.solid(a, b, v0 + 0.4, v1 - 0.4, one, two, 'pit club');
+    F.box(0xf4f2ee, a, b, v0 - 1.5, v1, two, two + 0.35, { under: true, low: 0xc4c8cc, solid: 'pit terrace' });
+    F.box(0xe9e5de, a + (q.first ? 1.5 : 0), b - (q.last ? 1.5 : 0), v0 + 3, v1 - 2, two + 0.35, top - 0.2, { k: 'glass', bare: 't', shift: a });
+    F.quad(0xf4f2ee, [b, top - 0.2, v0 + 3], [a, top - 0.2, v0 + 3], [a, top + 0.7, v0 + 3], [b, top + 0.7, v0 + 3]);
+    F.solid(a, b, v0 + 3, v1 - 2, two, top, 'pit club');
+    /* rails of glass to both decks */
+    for (const [v, h] of [[v0 - 2.5, one], [v0 - 1.45, two + 0.35]]) {
+      F.box(0xa8cfe0, a, b, v - 0.05, v + 0.05, h, h + 0.95, { bare: 't' });
+      F.box(0xf4f2ee, a, b, v - 0.09, v + 0.09, h + 0.95, h + 1.05, {});
+      F.solid(a, b, v - 0.1, v + 0.1, h, h + 1.05, 'pit rail');
+    }
+    /* THE WING: [v, over the terrace, how thick] from the front edge back */
+    const W = [[v0 - 8.6, 3.5, 0.1], [v0 - 8.1, 3.75, 0.75], [v0 - 5.2, 3.7, 0.95], [v0, 3.35, 0.85], [(v0 + v1) / 2, 2.75, 0.6], [v1 - 1, 2.0, 0.35], [v1 + 2.4, 1.5, 0.12]];
+    const e0 = q.y0 - y + top - 1.8;
+    const e1 = q.y1 - y + top - 1.8;
+    const u0 = a - (q.first ? 2.4 : 0);
+    const u1 = b + (q.last ? 2.4 : 0);
+    for (let k = 0; k + 1 < W.length; k += 1) {
+      const [va, ha, ta] = W[k];
+      const [vb, hb, tb] = W[k + 1];
+      const run = Math.hypot(vb - va, hb - ha);
+      F.quad(0xf8f6f1, [u0, e0 + hb, vb], [u1, e1 + hb, vb], [u1, e1 + ha, va], [u0, e0 + ha, va], k > 1 ? 'sheet' : 'plain', [u0, run, u1, run, u1, 0, u0, 0]);
+      F.quad(k < 3 ? LARCH : shade(LARCH, 0.8), [u0, e0 + ha - ta, va], [u1, e1 + ha - ta, va], [u1, e1 + hb - tb, vb], [u0, e0 + hb - tb, vb], k ? 'boards' : 'plain', [u0, 0, u1, 0, u1, run, u0, run]);
+      for (const [end, u, e] of [[q.first, u0, e0], [q.last, u1, e1]]) {
+        if (end) {
+          const P = [[u, e + ha - ta, va], [u, e + hb - tb, vb], [u, e + hb, vb], [u, e + ha, va]];
+          F.quad(0xe4e6e8, ...(u < 0 ? P : [P[1], P[0], P[3], P[2]]));
+        }
+      }
+      const h = (e0 + e1) / 2 + Math.min(ha, hb) - Math.max(ta, tb);
+      F.solid(u0, u1, va, vb, h, (e0 + e1) / 2 + Math.max(ha, hb), 'pit wing');
+    }
+    /* its front edge, in the green of the place */
+    F.quad(GREEN, [u1, e1 + 3.05, v0 - 8.63], [u0, e0 + 3.05, v0 - 8.63], [u0, e0 + 3.6, v0 - 8.63], [u1, e1 + 3.6, v0 - 8.63]);
+    /* the struts it leans on, a V to each second garage */
+    for (let u = a + w; u < b - 1; u += w * 2) {
+      const e = e0 + ((e1 - e0) * (u - a)) / (b - a);
+      for (const s of [-1, 1]) {
+        F.bar(0xf4f2ee, [u, one, v0 - 2.2], [u + s * w * 0.5, e + 2.7, v0 - 5.6], 0.3);
+        F.rod('pit strut', [u, one + 0.3, v0 - 2.35], [u + s * w * 0.45, e + 2.5, v0 - 5.3], 0.17);
+      }
+    }
+    for (let u = a + 1; u < b - 1; u += 1.3) {
+      if (R.chance(0.3)) {
+        Y.person(F, u, two + 0.35, v0 - 0.9 + R.range(-0.2, 1.6), R.chance(0.3));
+      }
+    }
+    if (q.k % 2 === 0) {
+      F.box(GREEN, (a + b) / 2 - 7, (a + b) / 2 + 7, v0 - 2.72, v0 - 2.62, y - 0.42, y + 0.92, {});
+      Y.board(F, (a + b) / 2, y + 0.25, v0 - 2.75, 13.6, 1.05, q.k % 4 ? 'grid' : 'ring');
+    }
+  };
+}
+
 function ardennes(Y) {
   return {
     take(t) {
@@ -1695,10 +1764,8 @@ function ardennes(Y) {
         return helmet(Y, t);
       }
       if (t.kind === 'pits' && has(t, /long plain white roof/)) {
-        /* white from end to end, and glass nearly out to the edge of it */
-        pits(Y, t, {
-          body: 0xe6e8ec, roof: 0xf4f2ee, lip: 0x2a3a52, setback: 1.5,
-        });
+        /* white from end to end, under a wing */
+        pits(Y, { ...t, body: 0xdfe1e4 }, { over: wingOver(Y) });
         return true;
       }
       if (t.kind === 'pits' && has(t, /old pits/)) {
@@ -1726,6 +1793,15 @@ function ardennes(Y) {
       return false;
     },
     rest() {
+      /* fir on every hill there is, dark with the rain */
+      Y.B.far.push({
+        kind: 'ridges',
+        seed: 4.1,
+        wood: 0x24503f,
+        field: 0x7c9a5c,
+        tops: [{ a: 0.5, h: 7, w: 0.6 }, { a: 2.7, h: 6.4, w: 0.5 }, { a: 4.6, h: 6.8, w: 0.45 }],
+        marks: [{ kind: 'mast', on: 1, a: 3.36, k: 1.05 }, { kind: 'church', on: 2, a: 0.62, k: 1.15 }, { kind: 'church', on: 2, a: 4.2, k: 1.05 }],
+      });
       /* chalets among the trees, where they look down on the road: [s, side,
        * how far behind the wall] */
       for (const [s, sg, d, k] of [
@@ -2131,12 +2207,128 @@ export function painted(Y, t) {
   });
 }
 
+/* THE PITS BEHIND ONE LONG WINDOW: glass out as far as the deck goes from
+ * one end to the other, a fin at every garage, a grey band under it and one
+ * over it with the name on, and up on the flat roof a terrace where people
+ * stand all day behind a white rail. */
+function windowOver(Y) {
+  const { R } = Y;
+  const BAND = 0xd8dade;
+  return (F, q) => {
+    const { a, b, y, v0, v1, w } = q;
+    const f = v0 - 2.3;
+    const lo = y + 0.5;
+    const hi = lo + 4.6;
+    const top = hi + 1.5;
+    F.box(0xe9e5de, a, b, f, v1 - 0.3, lo, hi, { k: 'glass', bare: 't', backK: 'office', shift: a });
+    F.box(BAND, a - 0.15, b + 0.15, f - 0.35, v1, hi, top, { topK: 'panel', under: true, low: 0x8b909c });
+    F.box(0x3a4356, a - 0.16, b + 0.16, f - 0.37, v1 + 0.02, hi + 0.12, hi + 0.34, { bare: 't' });
+    F.box(0x3a4356, a, b, v0 - 2.66, v0 - 2.6, y - 0.05, y + 0.2, {});
+    F.solid(a, b, f, v1, lo, top, 'pit club');
+    for (let u = a; u <= b + 0.1; u += w) {
+      F.box(0xf4f3f0, u - 0.11, u + 0.11, f - 0.55, f, lo, hi, { bare: 'bt' });
+    }
+    /* the terrace on the roof */
+    F.box(0xf4f3f0, a, b, f - 0.12, f - 0.04, top + 0.95, top + 1.05, {});
+    F.solid(a, b, f - 0.15, f, top, top + 1.05, 'pit rail');
+    F.dress(() => {
+      for (let u = a + 0.4; u < b; u += 1.9) {
+        F.box(0xf4f3f0, u - 0.05, u + 0.05, f - 0.12, f - 0.04, top, top + 0.95, { bare: 't' });
+      }
+    });
+    for (let u = a + 0.6; u < b - 0.6; u += 0.9) {
+      if (R.chance(0.42)) {
+        Y.person(F, u, top, f + 0.5 + R.range(0, 1.5), R.chance(0.35));
+      }
+    }
+    const m = (a + b) / 2;
+    F.box(q.k % 2 ? 0xf4f3f0 : 0x2f3f63, m - 9, m + 9, v1 - 8, v1 - 2.4, top, top + 2.8, { k: 'office', solid: 'roof pavilion' });
+    F.box(0xf4f3f0, m - 9.6, m + 9.6, v1 - 9.4, v1 - 1.8, top + 2.8, top + 3.05, { under: true, low: 0xb9bec6, solid: 'roof pavilion' });
+    if (q.k % 2) {
+      F.box(NAVY, m - 10.6, m + 10.6, f - 0.46, f - 0.36, hi + 0.36, top - 0.02, {});
+      Y.board(F, m, (hi + top) / 2 + 0.17, f - 0.5, 14.4, 1.1, 'ring');
+    }
+  };
+}
+
+/* RACE CONTROL, a tower with its corners rounded off, each floor a band of
+ * glass on a white sill, the top one wider than the rest and leaning out
+ * under a dark rim: whoever is up there sees the start, the pits and the
+ * first corner. */
+function control(Y, t) {
+  const cut = cutBack(Y.C, t);
+  if (!cut) {
+    return;
+  }
+  const F = Y.frame(t, 'low', cut);
+  const vm = (cut[0] + cut[1]) / 2;
+  const a = t.along * 0.78;
+  const b = (cut[1] - cut[0]) / 2;
+  const r = Math.min(a, b) * 0.72;
+  const n = 6;
+  const edge = [];
+  for (const [cu, cv, from] of [[a - r, b - r, 0], [r - a, b - r, 1], [r - a, r - b, 2], [a - r, r - b, 3]]) {
+    for (let k = 0; k <= n; k += 1) {
+      const e = ((from + k / n) * Math.PI) / 2;
+      edge.push([cu + Math.cos(e) * r, cv + Math.sin(e) * r]);
+    }
+  }
+  const N = edge.length;
+  const ring = (m0, y0, m1, y1, hue, k) => {
+    let l = 0;
+    for (let q = N; q > 0; q -= 1) {
+      const [p, s] = [edge[q % N], edge[q - 1]];
+      const w = Math.hypot(s[0] - p[0], s[1] - p[1]);
+      const at = (e, m, y) => [e[0] + (m * e[0]) / a, y, vm + e[1] + (m * e[1]) / b];
+      F.quad(hue, at(p, m0, y0), at(s, m0, y0), at(s, m1, y1), at(p, m1, y1), k, [l, y0, l + w, y0, l + w, y1, l, y1]);
+      l += w;
+    }
+  };
+  const S = 0xf1efea;
+  ring(-0.5, F.lo - 1, -0.5, 4, 0x8d93a0, 'panel');
+  let y = 4;
+  for (let k = 0; k < 4; k += 1) {
+    ring(-0.5, y, 0.15, y, 0xb9bec6, 'plain');
+    ring(0.15, y, 0.15, y + 0.95, S, 'plain');
+    ring(0.15, y + 0.95, -0.25, y + 0.95, S, 'plain');
+    ring(-0.25, y + 0.95, -0.25, y + 3.6, 0xe9e5de, 'glass');
+    y += 3.6;
+  }
+  ring(-0.25, y, 1.3, y + 0.5, 0xb9bec6, 'plain');
+  ring(1.3, y + 0.5, 1.3, y + 1.3, S, 'plain');
+  ring(1.3, y + 1.3, 2.3, y + 4.4, 0xe9e5de, 'glass');
+  ring(2.3, y + 4.4, 3, y + 4.4, 0x5b6170, 'plain');
+  ring(3, y + 4.4, 3, y + 5.2, 0x2a3148, 'plain');
+  ring(3, y + 5.2, -a, y + 5.5, 0xd4d6da, 'sheet');
+  for (const [u, v] of [[1, 0.7], [0.82, 1]]) {
+    F.solid(-a * u, a * u, vm - b * v, vm + b * v, F.lo - 1, y, 'tower');
+    F.solid(-(a + 2) * u, (a + 2) * u, vm - (b + 2) * v, vm + (b + 2) * v, y, y + 5.4, 'tower');
+  }
+  /* the name on the sill of the top floor, the masts on the roof */
+  F.box(NAVY, -7.4, 7.4, vm - b - 1.5, vm - b - 1.32, y + 0.05, y + 1.4, {});
+  Y.board(F, 0, y + 0.72, vm - b - 1.54, 14, 1.1, 'ring');
+  mast(Y, F.to(a * 0.45, vm, y + 5.4), 9, { dishes: false, bands: true });
+  for (const u of [-a * 0.7, -a * 0.45, -a * 0.2]) {
+    Y.flag(F, u, y + 5.4, vm, 6, Y.tools.teams[Math.abs(Math.round(u)) % Y.tools.teams.length]);
+  }
+  Y.claim(t);
+  Y.note('tower');
+}
+
 function eifel(Y) {
   const { C } = Y;
   return {
     take(t) {
       if (t.kind === 'tower' && has(t, /roller coaster/)) {
         coaster(Y, t);
+        return true;
+      }
+      if (t.kind === 'pits') {
+        pits(Y, { ...t, roof: null }, { over: windowOver(Y) });
+        return true;
+      }
+      if (t.kind === 'tower' && has(t, /race control: an oval/)) {
+        control(Y, t);
         return true;
       }
       if (t.kind === 'gantry' && has(t, /gate lane|toll gate|way out/)) {

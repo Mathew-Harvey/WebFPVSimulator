@@ -36,6 +36,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { translating } from '../i18n/i18n.js';
 import { closePadRow, openPadKeys } from './padkeys.js';
 
 const CSS = `
@@ -59,6 +60,10 @@ const CSS = `
 .gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; }
 .gs-row button { height: 38px; padding: 0; font: 900 19px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 3px 3px 0 var(--i); cursor: pointer; }
 .gs-row button.gs-open { width: 100%; height: auto; min-height: 38px; padding: 5px 8px; font: 900 italic 19px/1.1 var(--ui-font); }
+/* a row with a page behind it and nothing to turn is one wide button, its
+   small words on it: two arrows would promise a next one */
+.gs-row > b.is-page { grid-column: 2 / -1; margin: 3px 3px 5px 0; }
+.gs-row > b.is-page small { margin-top: 3px; }
 .gs-paints { display: flex; justify-content: center; gap: 7px; margin-top: 5px; }
 .gs-paints i { flex: 0 1 34px; box-sizing: border-box; min-width: 0; height: 23px; border: 3px solid var(--i); transform: skewX(-14deg); }
 .gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }
@@ -76,12 +81,18 @@ const CSS = `
    and two (fit() below) */
 .gs.is-tight { padding-block: 12px; } .gs.is-tight :is(.gs-keys, .gs-bars) { display: none; }
 .gs.is-tight .gs-title { margin: 5px 0 2px; } .gs.is-tight .gs-line { margin-bottom: 5px; } .gs.is-tight .gs-acts { margin-top: 10px; }
-.gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row button.gs-open { min-height: 32px; padding-block: 2px; font-size: 17px; } .gs.is-tight .gs-row small { margin-top: 0; }
+.gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row button.gs-open { height: auto; min-height: 32px; padding-block: 2px; font-size: 17px; } .gs.is-tight .gs-row small { margin-top: 0; }
 .gs.is-tight .gs-paints { margin-top: 2px; } .gs.is-tight .gs-paints i { height: 12px; }
 .gs.is-two { width: min(720px, calc(100vw - 36px)); } .gs.is-two .gs-row small { display: none; }
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
 @media (max-width: 480px) { .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
-@media (max-width: 400px) { .gs-row { grid-template-columns: 70px 44px minmax(0, 1fr) 44px; } .gs-row > b { font-size: 16px; } }
+@media (max-width: 400px) { .gs-row { grid-template-columns: 76px 42px minmax(0, 1fr) 42px; gap: 5px; } .gs-row > b { font-size: 16px; } }
+/* a phone held upright: under the two buttons the shell keeps in the corner,
+   which lay over the name of the place */
+@media (max-width: 640px) and (min-height: 481px) {
+  .gs.is-setup { top: 90px; max-height: calc(100vh - 108px); transform: rotate(-.6deg); }
+  .gs.is-setup.is-low .gs-title { font-size: 30px; } .gs.is-setup.is-low .gs-line { display: none; }
+}
 /* a phone on its side: the rows go two and two, so the button that starts it
    is never under the fold */
 @media (max-height: 480px) {
@@ -90,8 +101,8 @@ const CSS = `
   .gs-title, .gs-title.is-big { font-size: 27px; margin: 4px 0 1px; }
   .gs-line { margin: 0 0 4px; font-size: 13px; }
   .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
-  .gs-row { grid-template-columns: 52px 44px minmax(0, 1fr) 44px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
-  .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs .gs-row button.gs-open { min-height: 34px; font-size: 14px; padding: 2px 3px; } .gs-row small { display: none; }
+  .gs-row { grid-template-columns: 68px 40px minmax(0, 1fr) 40px; gap: 5px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
+  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: 15px; } .gs .gs-row button.gs-open { height: auto; min-height: 34px; font-size: 14px; padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-acts button { min-height: 40px; }
   .gs.is-two { width: min(600px, calc(100vw - 130px)); padding-block: 7px 9px; } .gs.is-two .gs-row { min-height: 42px; } .gs.is-two .gs-line { display: none; }
@@ -147,7 +158,8 @@ export function press(text, act, cls = '') {
  *   best   the player's best here, in words, or nothing
  *   rows   [{ name, value, small, paints: [css], paint: index, turn(d), open }]
  *          `open` is what pressing the value does, where there is a page of
- *          them to look at: the arrows still turn the row
+ *          them to look at: the arrows still turn the row, and a row with
+ *          `open` and no `turn` has none and is the button alone
  *   go     { label, act }: the yellow button
  *   more   [{ label, act }]: the white ones under it
  *   keys   the controls, for the hands this player has
@@ -209,6 +221,7 @@ export class SetupSheet {
     s.rows.forEach((r, i) => {
       const row = make('div', `gs-row${i === this.at ? ' is-on' : ''}`);
       const v = make('b', '', r.open ? '' : r.value);
+      const page = Boolean(r.open) && !r.turn;
       if (r.open) {
         const o = press(r.value, () => {
           this.at = i;
@@ -218,7 +231,7 @@ export class SetupSheet {
         v.append(o);
       }
       if (r.small) {
-        v.append(make('small', '', r.small));
+        (page ? v.firstElementChild : v).append(make('small', '', r.small));
       }
       if (r.paints) {
         const p = make('div', 'gs-paints');
@@ -228,6 +241,12 @@ export class SetupSheet {
           p.append(c);
         });
         v.append(p);
+      }
+      if (page) {
+        v.classList.add('is-page');
+        row.append(make('span', '', r.name), v);
+        rows.append(row);
+        return;
       }
       const l = press('\u2039', () => this.turn(i, -1));
       const n = press('\u203a', () => this.turn(i, 1));
@@ -255,6 +274,15 @@ export class SetupSheet {
       out.push(make('p', 'gs-keys', s.keys));
     }
     this.el.replaceChildren(...out);
+    this.settle(top);
+    if (translating()) {
+      /* the page's own translator goes over it once this is done, and other
+       * words are other lengths: measured again when it has */
+      queueMicrotask(() => this.el && this.settle(top));
+    }
+  }
+
+  settle(top) {
     this.fit();
     this.el.scrollTop = top;
     const on = this.el.querySelector('.gs-row.is-on');

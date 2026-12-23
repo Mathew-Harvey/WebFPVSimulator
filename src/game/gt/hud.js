@@ -108,7 +108,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-flag.is-blue { background: #2f6fe0; color: var(--p); }
 /* A page over the pause, which hides everything else of the game's. */
 .gt.gt-over { z-index: 62; pointer-events: auto; background: #17131fb8; overflow: auto; }
-.gt-which { margin: 0 0 6px; font: 800 13px/1.3 var(--ui-font); } .gt-which b { margin-right: 8px; padding: 1px 7px; background: var(--mint); }
+.gt-which { margin: 7px 0 6px; font: 800 13px/1.3 var(--ui-font); } .gt-which b { margin-right: 8px; padding: 1px 7px; background: var(--mint); }
 .gt-list:has(> .ride-b-tabs button:first-child.is-on) > .gt-which { display: none; } .gt-laps .gt-list > .gt-which { display: block; }
 @media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 21px; } }
 @media (max-height: 640px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' auto 'acts list' 1fr / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 20px; }
@@ -120,7 +120,7 @@ body.is-gt .df-hud { display: none !important; }
 @media (max-width: 900px) { .gt-side.is-l { left: 208px; } }
 /* A phone held upright: the pedals have the bottom to themselves, and the
  * speed is over them. */
-@media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip, .gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: auto; bottom: 262px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; } }
+@media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-slip { top: 68px; } .gt.has-touch .gt-tower { top: 172px; } .gt.has-touch .gt-lights { top: 324px; } .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip, .gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: auto; bottom: 262px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; } }
 @media (max-height: 480px) { .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .gt-rush { display: none; } }
 `;
@@ -326,7 +326,8 @@ export class Hud {
   /* How many rows of the order there is the height for. */
   fit() {
     const h = window.innerHeight;
-    const most = h < 480 ? (this.box.classList.contains('has-touch') ? 5 : 4) : (h < 640 ? 7 : 99);
+    /* (a phone held upright has the lamps under the first five) */
+    const most = this.box.classList.contains('has-touch') && window.innerWidth < Math.min(701, h) ? 5 : h < 480 ? (this.box.classList.contains('has-touch') ? 5 : 4) : (h < 640 ? 7 : 99);
     this.shown = Math.min(this.rows.length, most);
     this.rows.forEach((r, i) => {
       r.r.hidden = i >= this.shown;

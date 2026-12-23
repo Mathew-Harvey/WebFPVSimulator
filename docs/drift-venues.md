@@ -55,6 +55,7 @@ that, in the order it is easiest done.
    | `tones` | `dark`, `pale`, `dry`: where the photograph's brightness is wood, dust, straw |
    | `margin`, `apart` | how far past the road the fine heights go (190 m) and how far apart they are (4 m) |
    | `bumps` | how long a bump may be and still be smoothed out of the road, m |
+   | `soft` | how many times the page eases the line; 4 left out, 2 for a lap with a hairpin under 12 m |
 
    LOOK at `/tmp/look/dr<short>-road.png`: red and green are the edges found,
    over the photograph, numbered in metres round. They must lie on the painted
@@ -66,7 +67,8 @@ that, in the order it is easiest done.
    each word is. `room` is how near the edge the middle of a car goes, `yard`
    the middle of where most things stand (the squares meshes are filed under
    are counted from it), `sky` one of `../downhill/light.js` SKIES, `woods.kinds`
-   a list of [kind, share up to] from `./trees.js`.
+   a list of [kind, share up to] from `./trees.js`: `sugi`, `round`, `sakura`,
+   `momiji` (red), `icho` (yellow).
 
 5. **`src/maps/gtring/venues/dr<short>.js`**: its dress, part 2 below.
 
@@ -254,6 +256,12 @@ the upper island, the start gantry, the cone circle and every board are ours. Th
 line of sea on the horizon is the sky's: the real place is inland.
 
 **Open.** The drift bots do not get round it cleanly: see `check:drive`.
+
+### The others
+
+Each has a file of its own: `docs/venues-drfuta.md` (Futamine Circuit),
+`docs/venues-drmomi.md` (Momijisawa Circuit), `docs/venues-drtoge.md` (Yamagiri
+Pass) and `docs/venues-drbowl.md` (Palmera Speedway).
 
 ## 5. What the machine takes besides
 

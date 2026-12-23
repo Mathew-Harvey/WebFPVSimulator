@@ -42,7 +42,7 @@
     "check:rides": "node scripts/rides-selftest.js",
     "check:surf": "node scripts/surf-check.js",
     "check:gt": "node scripts/gt-check.js",
-    "check:seat": "node scripts/seatview-check.js",
+    "check:driverview": "node scripts/seatview-check.js",
     "check:steamlock": "node scripts/steamlock-check.js",
     "bench:drift": "node scripts/car-bench.js",
     "bench:gt": "node scripts/gt-bench.js",

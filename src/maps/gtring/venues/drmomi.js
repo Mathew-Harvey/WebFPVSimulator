@@ -151,13 +151,13 @@ export default {
 
     /* ---------------- up the valley ---------------- */
     rail(0, 550, 640, 6.2);
-    tyres(0, 684, 744, 5.6);
+    tyres(0, 686, 742, 7);
     rail(0, 750, 838, 7);
     rail(0, 906, 1108, 5.4);
     K.line({ kind: 'fence', at: run(0, 906, 1108, 6), high: 1.9 });
     rail(0, 1156, 1270, 5.6);
-    rail(0, 1316, 1360, 4.6);
-    tyres(0, 1384, 1428, 5.2);
+    rail(0, 1316, 1356, 5.4);
+    tyres(0, 1380, 1432, 8);
     rail(0, 1440, 1530, 4.2);
     wall(run(0, 1556, 1630, 7.4), { prints: ADS, each: 5, band: [0.14, 0.82], face: 1 });
     /* a wall of boards down the middle of the hairpin: two roads run past it,

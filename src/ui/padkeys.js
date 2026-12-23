@@ -45,8 +45,7 @@ import { padExtras } from '../steam/pad.js';
  *   leave()  the way out: the page the game was picked on, and out of its
  *            room if it is in one
  *   pause()  the pause, as Escape and Start have it
- *   room()   whether friends are in it too
- *   list(g)  the leaderboard, opened over the results, where there is one. */
+ *   room()   whether friends are in it too. */
 export const pageShell = {
   leave: null, pause: null, room: () => false,
 };

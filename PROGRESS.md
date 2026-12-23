@@ -80748,3 +80748,17 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - Left alone: the paint on the drift roads already draws in one pass (`forceSinglePass`), it was only asked about.
 - LATENCY: none on the quad's path. Driving by touch answers about 40 ms sooner to full lock. By arithmetic, not timed.
 - Run: `check:wheel` 65, `check:rig` 146, `lint:i18n`, `minigames-check` drivewheel, drivetouch, gttouch, drivering: all pass. Not driven by a person, no real wheel.
+
+## 2026-12-23: GT racing has eight circuits copied from real ones, and its review is worked through (draft, not on main)
+
+- The owner, 00:56Z: "make them perfect copies of existing famous tracks". 00:50Z: a full review of every new feature, and all but one locked behind Steam. 00:25Z, by card, on real shapes in the paid game: "Yes, with our own names". 10:08Z: "we will send all mini games at once to test".
+- Ryusei Ring is the free one and is made up. The eight: `gteifel`, `gteifelgp`, `gtparco`, `gtardennes`, `gtreiho`, `gtmount`, `gtridge`, `gtnuit`. What each copies, its sources and their licences are in NOTICE. No name of a real place, corner or maker is in anything a player reads.
+- How: both edges, kerbs, walls and what stands beside the road from surveys and aerial photographs, ground from the finest open height model there is, laid as rings (`src/maps/gtring/real/`). `scripts/gt-truth.py` asks the finished road against the survey: 95 in 100 of every edge within 0.19 to 0.32 m, laps within 0.05 to 0.40% of the published length, heights within 0.06 m. The camber of `gtmount` and `gtparco` is estimated, their height models are too coarse for it.
+- Laps of the quickest car against real GT3 poles: from 0.4% quicker (`gteifelgp`) and 0.9% (`gtreiho`) to 2.4% slower (`gtparco`). The long lap has only an estimate to be held to.
+- Rivals: nine even steps, form, mistakes, passes. In a bend tighter than 14.5 m the one behind drops back; round a stopped car the aim is off the line where that car is, and beside the whole queue. `gtardennes` was at six knocks a race in its first hairpin and is at two.
+- Full help keeps its place across the road relative to the line: it was kept in metres from the middle, and drove a beginner into ten walls a lap at `gteifel`. Now none.
+- The shadow maps are cleared when they are made. A map drawn from before anything was drawn to it is refused by the card (228 draws, GL_INVALID_OPERATION, while a circuit loaded).
+- The kerb goes by at the speed of the car in the wheel's own loop, on the rate drift gave `push`.
+- WENT WRONG: the wet woods of `gtardennes` were given a colour through `set.woods.wet`, and the made up ring has no `woods`: the FREE circuit no longer loaded, for about three hours, on this branch only. `check:gt` passed all of it, because it never draws. `minigames-check --only=gtload` now brings all nine up in a page and asks for no error and nothing refused.
+- WENT WRONG: the wall check read the wall two metres before the car, and called a quad into a wall 35 times in 1026 at `gteifelgp`. It reads it where the car is now; the threshold is as it was.
+- LATENCY: nothing here is in the flight loop, the plant, the module or the quad's input path, and none of it is fetched before the game is opened. Proxies only, there is no GPU here.

@@ -72,7 +72,7 @@ import {
 } from './industrial.js';
 import {
   bridgeLayout, bridgeDraw, billboardLayout, billboardDraw, poleLayout, poleDraw, lampLayout, lampDraw,
-  vendingLayout, vendingDraw, carLayout, carDraw, treeLayout, treeDraw,
+  vendingLayout, vendingDraw, carLayout, carDraw, driftCarLayout, driftCarDraw, treeLayout, treeDraw,
 } from './street.js';
 import { windmillLayout, windmillDraw } from './windmill.js';
 import {
@@ -102,6 +102,7 @@ const CODE = {
   lamp: [lampLayout, lampDraw],
   vending: [vendingLayout, vendingDraw],
   car: [carLayout, carDraw],
+  driftCar: [driftCarLayout, driftCarDraw],
   rail: [railLayout, railDraw],
   ledge: [ledgeLayout, ledgeDraw],
   stairs: [stairsLayout, stairsDraw],

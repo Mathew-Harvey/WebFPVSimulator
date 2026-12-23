@@ -733,6 +733,7 @@ different wreck, advert or colour.
 | `lamp` | W | Street | any |  | `height` 7 m [3, 12] |
 | `vending` | none | Street | quarter |  | `count` 2 [1, 4] count, `variant` 1 [1, 99] count |
 | `car` | none | Street | quarter | `kei` `keivan` `hatch` `sedan` `wagon` `minivan` `van` `boxtruck` `minibus` `r32` `e82` | `variant` 1 [1, 99] count |
+| `driftCar` | none | Street | quarter | `six` `coupe` `eight` | `variant` 1 [1, 99] count |
 | `rail` | N | Skate | any |  | `length` 6 m [1.5, 30], `height` 0.7 m [0.3, 3] |
 | `ledge` | M | Skate | quarter |  | `length` 6 m [1, 30], `height` 0.5 m [0.2, 2], `depth` 0.9 m [0.3, 4] |
 | `stairs` | H | Skate | quarter |  | `steps` 7 [2, 24] count, `width` 4 m [1.2, 12], `landing` 3 m [0.8, 12] |

@@ -80504,3 +80504,14 @@ Latency: the flight path of a quad is not touched. Start is read where it was. N
 - Run on this tree: `check:drive` 1087, `check:venues` 80, `check:steamlock`, `lint:boot`; `together-shots` live, lobby, gt, drive; `minigames-check` drivecircuit (red this morning, green with the new rivals), gt, gtcup, tracks, drive, pattern, menu, fit: all pass. `check:gt` 227 and 2 red: at State and Elite no rival passes another after the first twenty seconds, which the GT thread is on.
 - `check:lists` posted hill times the board stopped believing when the tracks grew to two minutes. Its times are twenty seconds longer, nothing it asks is changed, and it passes.
 - Not run: `npm run verify`. Not driven by a person, no graphics card timing.
+
+## 2026-12-23: the drift cars as pieces in the map builder
+
+- Ask (the owner, 10:33Z): "all the cars that where built for drifting should be available in the track and freestyle builder now to add to a player built track or map". Read as: the Six, the Coupe and the Eight of the driving game become a piece in the map builder's palette (Street), drawn by the model that is driven. On the joined mini games branch, because the cars are not on main.
+- New piece `driftCar` (`src/props/types.js`, `street.js`, `catalog.js`): styles `six`, `coupe`, `eight`, Livery = the variant, round the car's own list. Parked and solid (boxes in the car's proportions, like the town's parked cars), quarter turns, schema row added.
+- Drawn by `DrawnCar` (`src/car/drawncar.js`) through `kit.town('driftcar')`, so a piece is folded into the map's batches: no per frame work, no extra draw calls per car beyond the batches of its materials.
+- The model is about 100 KB of code and a painted livery, so it is NOT imported by the kit. `src/props/driftcarhook.js` (a few lines) is; `ensureDriftCars()` fetches `driftcars.js` only for a map that holds a drift car (`buildMap`), the builder's 3D view when one is shown, and the gallery. A map with none downloads nothing. Until the model has arrived a piece is its solids.
+- Not done, by design: the race track builder offers no scenery of any kind (a track's document drops every asset), so no car piece there; asked the owner. The older `vehicle` piece (traffic on a road, `drift` switch) is untouched.
+- Checks run: `check:clip` 2710 passed (new suite, drift cars), `lint:preload`, `fresh-check --static`; the props gallery looked at in headless Chromium for the Six and the Eight (the car shows, shadowed, on the ground). `lint:catalog` cannot run here (no Betaflight sources in the container).
+- Latency: no change to the flight loop or input path. A map with a drift car pays its livery painting once at load (1024 px a car and livery, shared by every copy) and the car's batches in the draw; a map with none pays nothing. Proxy only: no GPU in this container, so it is draw counts, not milliseconds.
+- Not run: `npm run verify`. Not placed by a person in the real builder.

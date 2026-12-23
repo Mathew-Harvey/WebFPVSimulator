@@ -793,6 +793,8 @@
     'src/props/course.js',
     'src/props/dock.js',
     'src/props/downhill.js',
+    'src/props/driftcarhook.js',
+    'src/props/driftcars.js',
     'src/props/factory.js',
     'src/props/fest.js',
     'src/props/gallery.js',

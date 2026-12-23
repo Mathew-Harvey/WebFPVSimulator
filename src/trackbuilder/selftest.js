@@ -14853,6 +14853,34 @@ function suiteEveryTopIsFinite() {
   check('and rises with it when it is laid on a raised floor', topOf(logo) === 0.25, String(topOf(logo)));
 }
 
+/*
+ * THE DRIFT CARS AS PIECES (the owner's ask of 2026-12-23, "all the cars that were built for
+ * drifting should be available in the ... builder"): the Six, the Coupe and the Eight of the driving
+ * game, parked on a map. One piece, three styles, the livery from the variant; solid like a parked
+ * car; and a map's document keeps them through a round trip.
+ */
+function suiteDriftCarPiece() {
+  console.log('\ndrift cars: the driving game\u2019s cars, placed on a map');
+  const def = ELEMENTS.driftCar;
+  check('the piece is in the palette with the three cars as its styles',
+    def && def.propGroup === 'street' && ['six', 'coupe', 'eight'].every((s) => def.styles.includes(s)) && def.styles.length === 3);
+  const map = createTrack('cars', 'full', 'freestyle');
+  for (const style of def.styles) {
+    const el = createElement(map, 'driftCar', { x: 20, y: 20, z: 0 }, 0);
+    el.style = style;
+    map.elements.push(el);
+    const parts = partsOf(el);
+    const hi = parts.reduce((m, p) => Math.max(m, p.t === 'box' ? p.hi[1] : 0), 0);
+    check(`the ${style} is solid, as long as a car and under 1.6 m tall`,
+      parts.length >= 3 && parts.every((p) => p.t === 'box' && p.solid !== false) && hi > 1.2 && hi < 1.6, String(hi));
+    check(`and its top is finite (${style})`, Number.isFinite(topOf(el)) && topOf(el) > 1.2);
+  }
+  const back = deserialize(serialize(map)).doc;
+  check('a map keeps its drift cars through a round trip, style and livery',
+    back.elements.filter((e) => e.type === 'driftCar').length === 3
+    && back.elements.filter((e) => e.type === 'driftCar').every((e) => def.styles.includes(e.style) && e.dims.variant === 1));
+}
+
 async function main() {
   if (process.argv.includes('--emit')) {
     process.stdout.write(serialize(demoTrack()));
@@ -14936,6 +14964,7 @@ async function main() {
   suiteHurdles();
   suiteLaunchGate();
   suiteEveryTopIsFinite();
+  suiteDriftCarPiece();
   suiteFiveInchRoom();
   await suiteMenus();
   await suiteOfficial();

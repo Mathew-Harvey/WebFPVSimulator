@@ -341,6 +341,7 @@ const STYLE_LABELS = {
   road: 'Road', footbridge: 'Footbridge',
   kei: 'Kei car', keivan: 'Kei van', hatch: 'Hatch', sedan: 'Sedan', wagon: 'Wagon',
   minivan: 'Minivan', van: 'Van', boxtruck: 'Box truck', minibus: 'Minibus', r32: 'R32', e82: 'E82',
+  six: 'The Six', coupe: 'The Coupe', eight: 'The Eight',
   sakura: 'Sakura', street: 'Street', pine: 'Pine',
 };
 

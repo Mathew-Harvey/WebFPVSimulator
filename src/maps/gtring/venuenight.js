@@ -1,0 +1,182 @@
+/*
+ * venuenight.js: what a drift place has after dark that a circuit has not
+ * (./venues.js `hour`): the light its street lamps throw, the towns down in
+ * the valley, and the lamps of whoever is driving, handed to ./hours.js with
+ * those of the cars that run there.
+ *
+ * No lights: a pool is a patch of the ground it lies on, laid over it a
+ * finger high and added, with the cone it comes down in standing over it, all
+ * of a place's in one mesh; and a town is as many points as it has windows.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { circuitGround } from './ground.js';
+
+const VERT = `
+  attribute vec3 aAt;
+  attribute vec3 aHue;
+  varying vec3 vAt;
+  varying vec3 vHue;
+  void main() {
+    vAt = aAt;
+    vHue = aHue;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+  }`;
+/* aAt is where in the pool, a unit round, and how much of the light is the
+ * cone's: a pool in two flats with a drawn edge, as ../../car/drawncar.js has
+ * a car's; a cone that is gone by the time it is down. */
+const FRAG = `
+  varying vec3 vAt;
+  varying vec3 vHue;
+  void main() {
+    float r = length( vAt.xy );
+    float pool = 0.5 * ( 1.0 - smoothstep( 0.8, 0.98, r ) ) + 0.5 * ( 1.0 - smoothstep( 0.42, 0.54, r ) );
+    pool *= 1.0 - 0.45 * r;
+    float cone = ( 1.0 - smoothstep( 0.55, 1.0, abs( vAt.x ) ) ) * vAt.y * vAt.y;
+    gl_FragColor = vec4( vHue * mix( pool * 0.42, cone * 0.3, vAt.z ), 1.0 );
+    #include <colorspace_fragment>
+  }`;
+
+/*
+ * `lamps` is { x, y, z: the lamp itself, r: how wide its pool is, hex, k: how
+ * bright }, `town` { x, y, z, hex }. `drawn(x, z)` is how high the ground is
+ * drawn there. Returns { meshes, dispose }.
+ */
+export function nightMeshes(lamps, town, low) {
+  const G = circuitGround();
+  const meshes = [];
+  const mine = [];
+  const c = new THREE.Color();
+  if (lamps.length) {
+    const pos = [];
+    const at = [];
+    const hue = [];
+    const idx = [];
+    const N = low ? 6 : 10;
+    for (const L of lamps) {
+      c.set(L.hex || 0xffcf8a).multiplyScalar(L.k || 1);
+      const put = (x, y, z, a, b, w) => {
+        pos.push(x, y, z);
+        at.push(a, b, w);
+        hue.push(c.r, c.g, c.b);
+        return pos.length / 3 - 1;
+      };
+      const base = pos.length / 3;
+      for (let j = 0; j <= N; j += 1) {
+        for (let i = 0; i <= N; i += 1) {
+          const a = (i / N) * 2 - 1;
+          const b = (j / N) * 2 - 1;
+          const x = L.x + a * L.r;
+          const z = L.z + b * L.r;
+          put(x, G.floor(x, z) + 0.05, z, a, b, 0);
+        }
+      }
+      for (let j = 0; j < N; j += 1) {
+        for (let i = 0; i < N; i += 1) {
+          const k = base + j * (N + 1) + i;
+          idx.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2);
+        }
+      }
+      if (L.cone !== false) {
+        const foot = G.floor(L.x, L.z);
+        const deep = Math.min(L.y - foot, 6.5);
+        for (const [ux, uz] of [[1, 0], [0, 1]]) {
+          const w = L.r * 0.42;
+          const q = [
+            put(L.x - ux * 0.22, L.y, L.z - uz * 0.22, -1, 1, 1), put(L.x + ux * 0.22, L.y, L.z + uz * 0.22, 1, 1, 1),
+            put(L.x + ux * w, L.y - deep, L.z + uz * w, 1, 0, 1), put(L.x - ux * w, L.y - deep, L.z - uz * w, -1, 0, 1),
+          ];
+          idx.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 3));
+    g.setAttribute('aHue', new THREE.Float32BufferAttribute(hue, 3));
+    g.setIndex(idx);
+    const m = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    });
+    const o = new THREE.Mesh(g, m);
+    o.name = 'lampPools';
+    o.renderOrder = 3;
+    /* out of the pen's sight, or it inks the light */
+    o.layers.set(1);
+    o.matrixAutoUpdate = false;
+    meshes.push(o);
+    mine.push(g, m);
+  }
+  if (town.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(town.flatMap((p) => [p.x, p.y, p.z]), 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(town.flatMap((p) => {
+      c.set(p.hex);
+      return [c.r, c.g, c.b];
+    }), 3));
+    const m = new THREE.PointsMaterial({
+      size: low ? 1.6 : 2.4, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const o = new THREE.Points(g, m);
+    o.name = 'town';
+    o.renderOrder = 4;
+    o.layers.set(1);
+    o.matrixAutoUpdate = false;
+    meshes.push(o);
+    mine.push(g, m);
+  }
+  return {
+    meshes,
+    dispose() {
+      mine.forEach((q) => q.dispose());
+    },
+  };
+}
+
+/*
+ * ./hours.js reads its lamps off `cars.bikes`: the ones that run here, and
+ * whoever is driving, who are drawn by ../../game/drift/drive.js and not by
+ * ./sliders.js. `driven()` is what that has drawn, { me, them }, or null.
+ */
+export function litCars(cars, driven) {
+  const more = ['me', 'them'].map((who) => ({
+    who, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, far2: 0, pose: null, car: null,
+  }));
+  const all = [...cars.bikes, ...more];
+  return {
+    relight: (T) => cars.relight(T),
+    get bikes() {
+      const D = driven();
+      for (const q of more) {
+        const c = D && D[q.who];
+        q.on = Boolean(c && c.root.visible);
+        if (q.on) {
+          q.car = c;
+          q.pose = c.pose;
+          const p = c.pose;
+          q.x = p[0];
+          q.y = p[1];
+          q.z = p[2];
+          q.hx = p[3];
+          q.hz = p[4];
+        }
+      }
+      return all;
+    },
+  };
+}

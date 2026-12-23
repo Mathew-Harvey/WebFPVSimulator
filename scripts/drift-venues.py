@@ -95,7 +95,12 @@ where the lap is counted from, x and z in metres from the origin, and
 road that ends somewhere else than where it began. `half` is the least and the
 most the road's edge may be from its middle. `verge` is how far past its edge
 the ground is the road's. `hands` are edges read off the photograph by eye
-where the search lost them: [side -1 left or 1 right, x, z] of points on it.
+where the search lost them: [side -1 left or 1 right, x, z] of points on it;
+for a bench wider than its road, [x, z] of points on the road's middle.
+`trace` 'bench' finds the road in the heights and not in the photograph,
+which is how one under trees is found. `part` is the metres of the way to keep,
+where the road is longer than the place. `lake` is [way, how high] of a water
+past the survey, for the hills beyond.
 `cover` are pieces of ground named by hand, drawn over what the photograph
 was taken for: [what, x, z, x, z, ...].
 """
@@ -104,6 +109,11 @@ SITES = {
         says='a kilometre of short corners under a cut cliff', origin=(36.6625, 139.8622), reach=330, japan=True,
         ways=[187447521], start=(31, 11), lead=44, half=(4.2, 9.5), verge=6.5, lam=1.0,
         tones=dict(dark=112, pale=183, dry=1),
+    ),
+    'drtoge': dict(
+        says='the lower half of a mountain road, down to a hot spring town', origin=(36.49626, 138.90506), reach=900, japan=True, open=True,
+        ways=[-691869703, -1574747382, -1576969851, -1576969852, -1574747381], part=(2430, 6260), start=(0, 0), lead=14, half=(3.1, 4.7), verge=3.2, lam=1.0,
+        trace='bench', hands=[(-302.5, 354.8), (-296, 356.2)], margin=130, beyond=3000, bumps=4, osmwood=False, tones=dict(dark=118, pale=196, dry=24),
     ),
 }
 
@@ -356,6 +366,73 @@ def edges(place, line, o, closed):
     return out[0], out[1]
 
 
+def bench(place, line, o, closed):
+    """How far to the left and to the right of `line` its road ends where the
+    trees hide it from the photograph and the laser went between them: a road
+    on a hillside is a bench cut in it, and its edges are where the ground
+    stops being a plane. A pair a metre, as edges() gives them."""
+    n = len(line)
+    r = rights(line, closed)
+    reach = 13
+    ds = np.arange(-reach, reach + 0.01, 0.5)
+    x = line[:, None, 0] + r[:, None, 0] * ds
+    z = line[:, None, 1] + r[:, None, 1] * ds
+    h = smooth(place.high(x, z), 1.5, closed)
+    lo, hi = o['half']
+    k = int(round(lo / 0.5))
+    mids = np.arange(k, len(ds) - k)
+    u = ds[:2 * k + 1] - ds[k]
+    cost = np.full((n, len(ds)), 1e6)
+    for m in mids:
+        w = h[:, m - k:m + k + 1]
+        b = (w * u).sum(1) / (u * u).sum()
+        a = w.mean(1)
+        left = w - a[:, None] - b[:, None] * u
+        # rough is not road, nor is what leans like a bank
+        cost[:, m] = 60 * np.sqrt((left ** 2).mean(1)) + 30 * np.maximum(np.abs(b) - 0.09, 0) + o.get('pull', 0.15) * np.abs(ds[m])
+    for px, pz in o.get('hands', []):
+        d = np.hypot(line[:, 0] - px, line[:, 1] - pz)
+        i = int(d.argmin())
+        off = (px - line[i, 0]) * r[i, 0] + (pz - line[i, 1]) * r[i, 1]
+        for q in range(-9, 10):
+            cost[min(max(i + q, 0), n - 1)] += 3 * np.abs(ds - off)
+    # the smoothest way along the middle of the bench
+    best = np.zeros(len(ds))
+    back = np.zeros((n, len(ds)), int)
+    step = np.array([-1, 0, 1])
+    pay = np.array([1.2, 0, 1.2])
+    for i in range(n):
+        grid = np.full((3, len(ds)), 1e9)
+        for q, s in enumerate(step):
+            a, b = max(0, s), min(len(ds), len(ds) + s)
+            grid[q, a:b] = best[a - s:b - s] + pay[q]
+        back[i] = grid.argmin(0)
+        best = grid.min(0) + np.minimum(cost[i], 40)
+    mid = np.zeros(n, int)
+    j = int(best.argmin())
+    for i in range(n - 1, -1, -1):
+        mid[i] = j
+        j -= step[back[i, j]]
+    ends = []
+    for side in (-1, 1):
+        e = np.zeros(n)
+        for i in range(n):
+            m = mid[i]
+            w = h[i, m - k:m + k + 1]
+            b = (w * u).sum() / (u * u).sum()
+            a = w.mean()
+            q = k
+            while 0 <= m + side * (q + 1) < len(ds) and q * 0.5 < hi + 1.5:
+                if abs(h[i, m + side * (q + 1)] - a - b * side * (q + 1) * 0.5) > 0.16:
+                    break
+                q += 1
+            e[i] = q * 0.5
+        # what is flat past its edge is a gutter and half a metre of gravel
+        e = np.clip(smooth(np.minimum(e, hi + 1.5), 6, closed) - o.get('shoulder', 0.9), lo, hi)
+        ends.append(side * ds[mid] + e)
+    return ends[0], ends[1]
+
+
 def turned(p, closed):
     """The bend at each point, 1/m, right hand positive."""
     r = rights(p, closed)
@@ -370,13 +447,16 @@ def turned(p, closed):
 def laid(place, o, closed):
     """The middle of the road and half its width, a place every STEP metres."""
     line = curved(joined(place, o['ways'], closed), 1, closed)
+    if o.get('part'):
+        line = line[o['part'][0]:o['part'][1]]
     was = line.copy()
     if o.get('trace', True):
+        find = bench if o.get('trace') == 'bench' else edges
         for _ in range(3):
-            left, right = edges(place, line, o, closed)
+            left, right = find(place, line, o, closed)
             line = line + rights(line, closed) * smooth((right - left) / 2, 5, closed)[:, None]
             line = even(smooth(line, 2 + o['lam'], closed), 1, closed)
-        left, right = edges(place, line, o, closed)
+        left, right = find(place, line, o, closed)
         half = (left + right) / 2
     else:
         line = even(smooth(line, 2 + o['lam'], closed), 1, closed)

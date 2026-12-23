@@ -87,7 +87,7 @@ export function keepPlace(track, level, place) {
   w[track] = { ...(w[track] || {}), [level]: place };
   write(WINS_KEY, w);
 }
-export const ordinal = (n) => ['', '1st', '2nd', '3rd'][n] || `${n}th`;
+export const ordinal = (n) => `${n}${(n % 100 > 10 && n % 100 < 14 ? '' : ['', 'st', 'nd', 'rd'][n % 10]) || 'th'}`;
 
 /* ------------------------------------------------------------------ */
 /* The cup                                                             */

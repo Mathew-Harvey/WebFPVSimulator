@@ -6130,5 +6130,14 @@ export default {
 "17yqo6m": "Gas, im 3D-Modus: Es bleibt, wo du es lässt, die Mitte ist kein Schub und ganz unten ist voller Rückwärtsschub. Damit er beim Loslassen die Höhe hält, schalte ihn unter Einstellungen, Pilot, 3D-Modus aus.",
 "xkhy8u": "Lande einen Powerloop und einen Split-S",
 "un999q": "Reihenfolge egal. Powerloop: erst darunter, dann hoch und darüber. Split-S: darüber, halbe Rolle, durchziehen.",
-"8qnaq8": "Ein Split-S über der Plakatwand oder der Fußgängerbrücke. Die beiden Tricks dürfen in beliebiger Reihenfolge kommen."
+"8qnaq8": "Ein Split-S über der Plakatwand oder der Fußgängerbrücke. Die beiden Tricks dürfen in beliebiger Reihenfolge kommen.",
+"1vaapm9": "Donner",
+"1nxizma": "Gletscher",
+"1mhhl2c": "Glut",
+"1ik7xw6": "Zinnober",
+"ad949f": "Schiefersturm",
+"srlo6m": "Porzellan",
+"8cnq6f": "Eisvogel",
+"1xz40td": "Mitternacht",
+"5e7ww8": "Wasabi"
 };

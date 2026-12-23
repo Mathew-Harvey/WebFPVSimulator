@@ -100,7 +100,16 @@ body.is-gt .df-hud { display: none !important; }
 .gt-touch button { font: 900 italic 15px/1 var(--ui-font); color: var(--k); background: rgba(255,250,235,.8); border: 4px solid var(--k); border-radius: 50%; box-shadow: 3px 3px 0 var(--k); user-select: none; -webkit-user-select: none; }
 .gt-t-gas { right: 20px; bottom: 26px; width: 108px; height: 108px; } .gt-t-brake { right: 140px; bottom: 20px; width: 78px; height: 78px; }
 .gt-touch :is(.gt-t-cam, .gt-t-back) { top: 12px; right: 104px; height: 44px; border-radius: 0; border-width: 3px; font-style: normal; padding: 0 13px; background: var(--cream, #fbf3e2); } .gt-touch .gt-t-back { right: 206px; }
-.gt.has-touch .gt-map, .gt.has-touch .gt-where { display: none; } .gt.has-touch .gt-dash { right: 50%; margin-right: -100px; bottom: 6px; transform: scale(.66); transform-origin: 50% 100%; } .gt.has-touch .gt-tip { bottom: auto; top: 90px; }
+.gt.has-touch .gt-map, .gt.has-touch .gt-where { display: none; } .gt.has-touch .gt-dash { right: 50%; margin-right: -100px; bottom: 6px; transform: scale(.66); transform-origin: 50% 100%; } .gt.has-touch .gt-tip { bottom: auto; top: 90px; box-sizing: border-box; max-width: min(62vw, 520px); }
+/* (under the lamps while they are up: it covered them) */
+.gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: calc(15% + clamp(34px, 4.4vw, 60px) + 54px); }
+/* The marshals' flag, under where the gap comes up. */
+.gt-flag { position: absolute; left: 50%; top: 76px; transform: translateX(-50%) skewX(-8deg); padding: 8px 16px; background: #ffd21f; color: var(--k); border: 4px solid var(--k); font: 900 italic 17px/1.1 var(--ui-font); white-space: nowrap; }
+.gt-flag.is-blue { background: #2f6fe0; color: var(--p); }
+/* A page over the pause, which hides everything else of the game's. */
+.gt.gt-over { z-index: 62; pointer-events: auto; background: #17131fb8; overflow: auto; }
+.gt-which { margin: 0 0 6px; font: 800 13px/1.3 var(--ui-font); } .gt-which b { margin-right: 8px; padding: 1px 7px; background: var(--mint); }
+.gt-list:has(> .ride-b-tabs button:first-child.is-on) > .gt-which { display: none; } .gt-laps .gt-list > .gt-which { display: block; }
 @media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 21px; } }
 @media (max-height: 640px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' auto 'acts list' 1fr / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 20px; }
   .gt-map { width: 150px; height: 106px; } .gt-where { bottom: 138px; } .gt-plan { display: none; } }
@@ -109,6 +118,10 @@ body.is-gt .df-hud { display: none !important; }
   .gt-slip { left: 16px; top: 52px; border-width: 3px; box-shadow: 4px 4px 0 var(--k); } .gt-pos { min-width: 46px; font-size: 27px; } .gt-time { padding: 5px 12px 5px 9px; min-width: 96px; } .gt-time b { font-size: 25px; } .gt-time span { font-size: 11px; line-height: 1.35; } .gt-tower { left: 16px; top: 128px; width: 160px; } .gt-map { width: 128px; height: 90px; bottom: 12px; } .gt-where { bottom: 108px; font-size: 18px; } }
 @media (max-width: 1100px) { .gt-plan { display: none; } .gt:not(.has-touch) .gt-tip { left: auto; right: 312px; bottom: 26px; transform: none; max-width: calc(100vw - 500px); padding: 6px 12px; font-size: 12px; line-height: 1.42; border-width: 3px; } }
 @media (max-width: 900px) { .gt-side.is-l { left: 208px; } }
+/* A phone held upright: the pedals have the bottom to themselves, and the
+ * speed is over them. */
+@media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip, .gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: auto; bottom: 262px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; } }
+@media (max-height: 480px) { .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .gt-rush { display: none; } }
 `;
 
@@ -215,8 +228,11 @@ export class Hud {
     this.sideR = el('div', 'gt-side is-r');
     this.note = el('div', 'gt-note');
     this.note.hidden = true;
+    this.flagAt = el('div', 'gt-flag');
+    this.flagAt.hidden = true;
+    this.waved = '';
     this.map = this.drawMap();
-    this.race.append(this.slip, this.tower, this.delta, this.dash, this.map, this.corner, this.sideL, this.sideR, this.note);
+    this.race.append(this.slip, this.tower, this.delta, this.flagAt, this.dash, this.map, this.corner, this.sideL, this.sideR, this.note);
     this.lights = el('div', 'gt-lights');
     this.lamps = Array.from({ length: 5 }, () => this.lights.appendChild(el('i')));
     this.lights.hidden = true;
@@ -351,6 +367,20 @@ export class Hud {
     this.note.classList.toggle('is-bad', bad);
     this.note.hidden = false;
     this.noteMs = ms;
+  }
+
+  /* 'blue' for one coming by who is a lap up, 'yellow' for somebody stopped
+   * in the road ahead, or '' and it is put away. */
+  wave(kind) {
+    if (this.waved === kind) {
+      return;
+    }
+    this.waved = kind;
+    this.flagAt.hidden = !kind;
+    if (kind) {
+      write(this.flagAt, kind === 'blue' ? 'Blue flag: a lap ahead, let them by' : 'Yellow flag: car stopped ahead');
+      this.flagAt.classList.toggle('is-blue', kind === 'blue');
+    }
   }
 
   gapTo(v, ms = 3000) {

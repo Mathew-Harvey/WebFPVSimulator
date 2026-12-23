@@ -6130,5 +6130,14 @@ export default {
 "17yqo6m": "Acelerador, no modo 3D: fica onde você deixa, o meio é empuxo zero e a parte de baixo é reverso total. Para manter a altura ao soltar, desligue em Configurações, Piloto, Modo 3D.",
 "xkhy8u": "Acerte um Powerloop e um Split-S",
 "un999q": "Em qualquer ordem. Powerloop: por baixo primeiro, depois para cima e por cima. Split-S: por cima, meio roll, puxe até o fim.",
-"8qnaq8": "Um Split-S sobre o outdoor ou a passarela. As duas manobras podem vir em qualquer ordem."
+"8qnaq8": "Um Split-S sobre o outdoor ou a passarela. As duas manobras podem vir em qualquer ordem.",
+"1vaapm9": "Trovão",
+"1nxizma": "Geleira",
+"1mhhl2c": "Brasa",
+"1ik7xw6": "Vermelhão",
+"ad949f": "Tempestade cinza",
+"srlo6m": "Porcelana",
+"8cnq6f": "Martim-pescador",
+"1xz40td": "Meia-noite",
+"5e7ww8": "Wasabi"
 };

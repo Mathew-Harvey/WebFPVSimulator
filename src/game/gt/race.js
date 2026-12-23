@@ -354,6 +354,7 @@ export class Race {
         this.phase = 'race';
         this.lights = 0;
         this.say('go');
+        this.apart();
       }
     } else {
       this.clock = this.practice ? this.t : this.t - this.goAt;
@@ -442,6 +443,19 @@ export class Race {
     if (this.rankT <= 0) {
       this.rankT = 0.1;
       this.rank();
+    }
+  }
+
+  /* Away, and two of them stood in the one place: nobody is thrown out of it,
+   * they drive out through one another. */
+  apart() {
+    for (const a of this.cars) {
+      for (const b of this.cars) {
+        if (a !== b && a.on && b.on && Math.abs(a.x - b.x) < 4 && Math.abs(a.z - b.z) < 4 && Math.hypot(a.x - b.x, a.z - b.z) < 4) {
+          a.free = 0.3;
+          a.freeT = 0;
+        }
+      }
     }
   }
 
@@ -854,10 +868,5 @@ export class Race {
       }
     }
     return blue ? 'blue' : '';
-  }
-
-  /* What a perfect lap in this car would be, for the target times. */
-  target(spec) {
-    return speedsFor(spec, 1).time;
   }
 }

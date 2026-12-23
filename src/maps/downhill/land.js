@@ -402,7 +402,7 @@ export function landPaint({
         .replace('#include <common>', `#include <common>${VERT_HEAD}${vert[0]}`)
         .replace('#include <project_vertex>', `#include <project_vertex>${VERT_BODY}${vert[1]}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>${head(low, cliff)}${ownHead}`)
+        .replace('#include <common>', `#include <common>${head(low, cliff)}${typeof ownHead === 'function' ? ownHead(I) : ownHead}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
   {
     vec2 uv = dhFlat();

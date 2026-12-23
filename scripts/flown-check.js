@@ -37,8 +37,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { MAPS, WORLD_ADDED } from '../src/maps/registry.js';
+import { ALL_MAPS, MAPS, WORLD_ADDED } from '../src/maps/registry.js';
 import { PICKER_ORDERS, entriesFrom, sortShelf } from '../src/picker/picker.js';
+import { TRACKS } from '../src/maps/tracks.js';
 import {
   ASK_AFTER_S, POST_MAX_S, createFlightClock, flownPost, noteAsked, shouldAsk, subjectOf,
 } from '../src/share/flown.js';
@@ -86,6 +87,19 @@ check(`Most flown on maps orders by hours (${ids(flown.official)} / ${ids(flown.
   ids(flown.official) === 'northpole,city,sqbando,map-off,alps' && ids(flown.pilots) === 'map-new,map-old');
 const rated = sortShelf(entries, 'maps', 'rated');
 check(`Top rated sorts a world by its stars (${ids(rated.official)})`, rated.official[1].id === 'alps' && rated.official[2].id === 'city');
+/* No stars yet, which is how a new player's Freestyle opens: the mini games'
+ * tracks are the newest worlds there are, and led it with nine circuits. */
+{
+  const games = new Set(Object.values(TRACKS).flat().map((t) => t.map));
+  const worlds = ALL_MAPS.filter((m) => m.mode === 'freestyle')
+    .map((m) => ({ id: m.id, name: m.name, added: WORLD_ADDED[m.id], ground: games.has(m.id) }));
+  const bare = sortShelf(entriesFrom({ worlds }), 'maps', 'rated').official;
+  const first = bare.findIndex((e) => e.ground);
+  check(`with no stars the places made to fly in come before the games' tracks (${bare.slice(0, 3).map((e) => e.id).join(',')} first, ${bare.length - first} tracks last)`,
+    first > 20 && bare.slice(first).every((e) => e.ground));
+  const starred = sortShelf(entriesFrom({ worlds: worlds.map((w) => (w.id === 'gtring' ? { ...w, rating: { count: 9, avg: 5, score: 4.8 } } : w)) }), 'maps', 'rated').official;
+  check('and a track pilots gave stars to is placed by its stars', starred[0].id === 'gtring');
+}
 check('Most flown on tracks is hours first, times posted as the tie', ids(sortShelf(entries, 'five', 'flown').pilots) === 'trk-b,trk-a,trk-c');
 check('an entry over an hour says how many hours, under an hour says nothing',
   entries.find((e) => e.id === 'city').facts.includes('25 hours flown') && !entries.find((e) => e.id === 'map-off').facts.some((f) => /flown/.test(f)));

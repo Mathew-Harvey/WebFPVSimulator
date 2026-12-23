@@ -34,7 +34,7 @@ const PULL = 4;
 const BRAKE = 8;
 
 /* One line: how far, how fast and when at each of its points. */
-function table(points, top, lateral) {
+function table(points, top, lateral, gone) {
   const n = points.length;
   const s = new Float64Array(n + 1);
   const v = new Float64Array(n + 1);
@@ -69,6 +69,10 @@ function table(points, top, lateral) {
     const i = (slow + n - q) % n;
     v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % n] * v[(i + 1) % n] + 2 * BRAKE * (s[i + 1] - s[i])));
   }
+  /* where there is no road nobody sees them, and they are soon back */
+  for (let i = 0; gone && i < n; i += 1) {
+    v[i] = gone[i] ? 90 : v[i];
+  }
   v[n] = v[0];
   for (let i = 0; i < n; i += 1) {
     t[i + 1] = t[i] + (2 * (s[i + 1] - s[i])) / (v[i] + v[i + 1]);
@@ -85,7 +89,7 @@ function table(points, top, lateral) {
 export function drivenOf(traffic, slots) {
   const lines = traffic.roads.map((r) => {
     const { topSpeed, lateral } = traffic.vehicles.find((v) => v.road === r.index) || traffic.vehicles[0];
-    return table(r.points, topSpeed, lateral);
+    return Object.assign(table(r.points, topSpeed, lateral, r.gone), { slide: r.slide || null, gone: r.gone || null });
   });
   /* one lap time for them all, so a pack is a pack at midnight too */
   const lap = lines.reduce((a, l) => a + l.lap, 0) / lines.length;
@@ -143,7 +147,7 @@ export function drivenOf(traffic, slots) {
     hx *= m;
     hz *= m;
     const speed = v * c.rate * 1000;
-    o.on = true;
+    o.on = !(l.gone && l.gone[i]);
     o.x = a.x + (b.x - a.x) * u;
     o.y = a.y + (b.y - a.y) * u;
     o.z = a.z + (b.z - a.z) * u;
@@ -172,6 +176,20 @@ export function drivenOf(traffic, slots) {
     o.curvature = -k;
     o.yawRate = -k * speed;
     o.slip = 0;
+    if (l.slide) {
+      /* a drift car: it looks as far round from the way it goes as ./sliders.js
+       * says, and the tangent of half of that is how a pose carries it */
+      const w = l.slide[i] + (l.slide[(i + 1) % l.n] - l.slide[i]) * u;
+      const w2 = w * w;
+      const sn = w * (1 - w2 / 6 + (w2 * w2) / 120);
+      const cn = 1 - w2 / 2 + (w2 * w2) / 24;
+      o.slip = sn / (1 + cn);
+      o.hx = hx * cn + hz * sn;
+      o.hz = hz * cn - hx * sn;
+      const f = Math.sqrt(Math.max(0, (1 + o.hz) / 2));
+      o.qy = o.hx > 0 ? -f : f;
+      o.qw = Math.sqrt(Math.max(0, (1 - o.hz) / 2));
+    }
     return o;
   }
   const at = {};
@@ -198,6 +216,9 @@ export function drivenOf(traffic, slots) {
       for (let q = 0; q < cars.length && n < 2 * PER; q += 1) {
         const c = cars[q];
         pose(c, clock, at);
+        if (!at.on) {
+          continue;
+        }
         const dx = at.x - x;
         const dz = at.z - z;
         const dy = at.y - y;

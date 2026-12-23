@@ -6,7 +6,7 @@
  * race, and go round again. What only shows then is one game's light written
  * into another's paint, a listener or a sound left running, a class left on
  * the page, and memory that is never given back. So this goes from card to
- * set up page to playing to Back to Mini games for all four, --rounds times,
+ * set up page to playing to Leave for all four, --rounds times,
  * and asks at each stop that nothing went wrong and that the second round
  * holds no more than the first.
  *
@@ -43,7 +43,7 @@ const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--$
 const gfx = arg('gfx', 'low');
 const rounds = Number(arg('rounds', '2'));
 const newArt = arg('newart', '0') === '1';
-const games = arg('games', 'dhridge,surf,drift,gtring').split(',');
+const games = arg('games', 'dhsteps,surf,drift,gtring').split(',');
 
 /* From the card, and what drives it: the game's own bot, or a held pedal. */
 const CARDS = {
@@ -51,13 +51,13 @@ const CARDS = {
   dhsteps: "u.act('gate-dhsteps-ride')",
   surf: "u.act('gate-surf-ride')",
   gtring: "u.act('gate-gtring-ride')",
-  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.dp-road'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive').click()",
+  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.tp-page'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive it yourself').click()",
 };
 const HANDS = {
   dhridge: 'r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });',
   surf: "const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); r.read = () => b.think(r.model, 1 / 60, r.t);",
   gtring: "const m = await import('/src/game/gt/driver.js'); const c = r.player; const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d;",
-  drift: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.begin('run'); r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
+  drift: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.begin('run'); r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.hold.step = (dt, car, ask) => { r.me.input.most = 0; return ask.steer; }; r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
 };
 HANDS.dhsteps = HANDS.dhridge;
 
@@ -74,7 +74,7 @@ const page = await openPage({
   root: ROOT,
   width: 480,
   height: 270,
-  url: '/index.html',
+  url: '/index.html?unlock=1',
   seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false, airframeAsked: true, newArt: ${newArt} }));
     /* What a game links ahead of itself, on the grid before its clock
      * (src/render/warm.js), is asked for where nobody can feel it and is not
@@ -139,8 +139,8 @@ try {
       check('no shader is made while it is played', seen.links === 0, `${seen.links} linked late, ${seen.warm} ahead, ${seen.sent} in all, ${at} to ${seen.state}`);
       await ev("u.act('pause'); u.show('paused'); return 1;");
       await until("return u.screen === 'paused' && u.items().length > 4;", 15000);
-      const rows = await ev("window.__rows = u.items().filter(Boolean).map((q) => q.label + ' ' + q.action).join(); const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); if (i) u.act(i.action); return window.__rows;");
-      check('and the last row on the pause is the page it was picked on', await until("return u.onGate() && !window.__ride() && (!u.roomsOn || u.gatePageNow() === 'games');", 60000));
+      const rows = await ev("window.__rows = u.items().filter(Boolean).map((q) => q.label + ' ' + q.action).join(); const i = u.items().find((q) => q && /^Leave$/.test(q.label)); if (i) u.act(i.action); return window.__rows;");
+      check('and Leave on the pause is the page it was picked on', await until("return u.onGate() && !window.__ride() && (!u.roomsOn || u.gatePageNow() === 'games');", 60000));
       const left = await ev("return [...document.body.classList].filter((c) => /^is-(riding|setup|film|bike)$/.test(c)).concat([...document.querySelectorAll('.ride-hud, .gs, .fs, .surf-hud, .gt')].map((e) => e.className)).join();");
       check('with nothing of the game left on it', left === '', left);
       const errs = page.errors.splice(0).filter((e) => !/api\/|ERR_CONNECTION_REFUSED|Failed to load resource/.test(e));

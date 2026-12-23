@@ -153,11 +153,13 @@ function ratingOf(raw) {
  *   tracks   the board's /api/tracks list, as it sends it
  *   maps     the board's /api/maps list
  *   worlds   [{ id, name, note, thumb, added, rating, flownSeconds,
- *            lead }], the shipped worlds, each with its thumbnail's address
- *            as the host can reach it, the day it shipped (WORLD_ADDED in
- *            src/maps/registry.js) so Newest can place it, and `lead` for
- *            one the host wants first whatever the order (a map in its
- *            season)
+ *            lead, ground }], the shipped worlds, each with its thumbnail's
+ *            address as the host can reach it, the day it shipped
+ *            (WORLD_ADDED in src/maps/registry.js) so Newest can place it,
+ *            `lead` for one the host wants first whatever the order (a map
+ *            in its season), and `ground` for a mini game's track, a circuit
+ *            or a surf spot, which Top rated puts after the places made to
+ *            fly in until pilots have rated it
  *   board    the board's origin, which the pictures are fetched from
  *
  * Every entry carries the item it came from as `item`, so a host's button
@@ -178,6 +180,7 @@ export function entriesFrom({
       note: w.note || '',
       official: true,
       lead: Boolean(w.lead),
+      ground: Boolean(w.ground),
       rating: ratingOf(w.rating),
       hours: secondsOf(w.flownSeconds),
       best: null,
@@ -280,7 +283,9 @@ function byNewest(a, b) {
  * day it shipped, its stars and its hours like any map, and is ordered by
  * them. Only a host's `lead` stays first (the North Pole over Christmas),
  * and the sort is stable, so worlds nobody has rated or flown yet keep the
- * host's order among themselves.
+ * host's order among themselves. The mini games' tracks are the newest worlds
+ * there are, so with no stars given Top rated opened Freestyle on nine
+ * circuits and a surf spot: `ground` settles that tie before the days do.
  */
 export function sortShelf(entries, shelf, order = 'rated', needle = '') {
   const want = String(needle || '').trim().toLowerCase();
@@ -292,7 +297,7 @@ export function sortShelf(entries, shelf, order = 'rated', needle = '') {
     ? (a, b) => byNewest(a, b) || byScore(a, b)
     : order === 'flown'
       ? (a, b) => (b.hours || 0) - (a.hours || 0) || b.times - a.times || byScore(a, b)
-      : (a, b) => byScore(a, b) || (b.hours || 0) - (a.hours || 0) || byNewest(a, b);
+      : (a, b) => byScore(a, b) || Number(a.ground || 0) - Number(b.ground || 0) || (b.hours || 0) - (a.hours || 0) || byNewest(a, b);
   const lead = on.filter((e) => e.official && e.lead);
   const official = on.filter((e) => e.official && !e.lead).sort(cmp);
   /* A host's pinned entries, the simulator's own tracks in this browser,
@@ -665,7 +670,7 @@ function stampOf(entry) {
  *                laid out canvas, for an entry with no picture; without it
  *                such an entry shows its initial
  *
- * Returns a controller: setEntries, setShelf, setLoading, setRooms, select,
+ * Returns a controller: setEntries, setShelf, setLoading, setRooms, setNames, select,
  * move, moveShelf, activate, current, handleKey, nav, setZone, zone, refresh
  * and destroy.
  */
@@ -850,13 +855,17 @@ export function createPicker(host, opts = {}) {
     return shown.find((e) => e.key === state.selected) || shown[0] || null;
   }
 
+  /* What a shelf is called today: the host's word for it where the quad it is
+   * named after is not what the player came with (setNames). */
+  const called = (s) => ({ ...s, ...((state.names && state.names[s.id]) || null) });
+
   function paintTitle_() {
-    const s = shelfOf(state.shelf);
+    const s = called(shelfOf(state.shelf));
     const count = state.entries.filter((e) => e.shelf === s.id).length;
-    const n = PICKER_SHELVES.indexOf(s) + 1;
+    const n = PICKER_SHELVES.findIndex((q) => q.id === s.id) + 1;
     kick.textContent = count ? `Chapter 0${n} · ${count} ${s.word}` : `Chapter 0${n}`;
     const w = root.clientWidth || 1000;
-    const sig = `${s.id}|${w > 760}`;
+    const sig = `${s.id}|${w > 760}|${s.label}`;
     if (sig === titleSig) {
       return;
     }
@@ -894,13 +903,13 @@ export function createPicker(host, opts = {}) {
       const e = tabEntry(s.id);
       return e ? e.key : '';
     });
-    const sig = `${state.shelf}|${counts.join(',')}|${pics.join(',')}|${opts.counts !== false}|${state.rooms}|${zone === 'rail' && onRoomsTab}`;
+    const sig = `${state.shelf}|${counts.join(',')}|${pics.join(',')}|${opts.counts !== false}|${state.rooms}|${zone === 'rail' && onRoomsTab}|${PICKER_SHELVES.map((s) => called(s).label)}`;
     if (sig === railSig) {
       return;
     }
     railSig = sig;
     rail.replaceChildren();
-    PICKER_SHELVES.forEach((s, k) => {
+    PICKER_SHELVES.map(called).forEach((s, k) => {
       const b = make(doc, 'button', 'wp-shelf');
       b.type = 'button';
       b.setAttribute('role', 'tab');
@@ -997,7 +1006,7 @@ export function createPicker(host, opts = {}) {
     who.append(name);
     const line = make(doc, 'div', 'wp-line');
     const kind = entry.kind === 'track'
-      ? (entry.shelf === 'whoop' ? 'Whoop track' : '5 inch track')
+      ? (entry.shelf === 'whoop' ? 'Whoop track' : ((state.names && state.names.five && state.names.five.one) || '5 inch track'))
       : 'Freestyle map';
     const bits = [];
     const add = (text, strong) => {
@@ -1460,6 +1469,13 @@ export function createPicker(host, opts = {}) {
     },
     setShelf: (id) => setShelf(id, false),
     setPilots: (on) => setPilots(on, false),
+    /* { shelf id: { label, note, title, tab, one } } over the shelf's own words
+     * (`one`: what one thing on it is), or null for those */
+    setNames(names) {
+      state.names = names;
+      paintTitle_();
+      paintRail();
+    },
     pilots: () => state.pilots,
     setRooms(text) {
       const t = text ? String(text) : '';

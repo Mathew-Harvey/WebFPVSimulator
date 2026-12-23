@@ -62,6 +62,7 @@ import {
 import { RoomSession } from './room.js';
 import { ROOM_MAX, STREAM_MAX, roomsUrl } from './link.js';
 import { lockedMap } from '../maps/registry.js';
+import { TRACKS } from '../maps/tracks.js';
 import { lockedPlace, offer, offerOpen } from '../share/steamlock.js';
 import { RoomRace, RACE_LAPS_MAX } from './roomrace.js';
 import { TOGETHER_CSS } from './togetherstyle.js';
@@ -103,6 +104,23 @@ const HELLOS_PER_MINUTE = 4;
 /* Near within this long ago still counts as near, for a queued hello. */
 const HELLO_FRESH_MS = 1000;
 const BANNER_MS = 4200;
+/* What a room says to people who are not flying, by the game its map is
+ * (src/maps/tracks.js): what they are doing, the way back to it, and a round
+ * somebody has come in on. */
+const PLAY = Object.freeze({
+  car: {
+    doing: 'Driving', back: 'Back to the race', who: 'driver', watch: 'Watch a driver', on: 'A race is on',
+  },
+  drift: {
+    doing: 'Driving', back: 'Back to the car', who: 'driver', watch: 'Watch a driver', on: 'A round is on',
+  },
+  bike: {
+    doing: 'Riding', back: 'Back to the hill', who: 'rider', watch: 'Watch a rider', on: 'A race is on',
+  },
+  surf: {
+    doing: 'Surfing', back: 'Back to the waves', who: 'surfer', watch: 'Watch a surfer', on: 'A heat is on',
+  },
+});
 /* How long a pilot being watched may sit in the menus before the camera
  * goes to somebody who is flying, when anybody is. */
 const WATCH_AWAY_MS = 3000;
@@ -1213,6 +1231,8 @@ export function createTogether(shell) {
       drift: r.game === 'drift' ? {
         phase: driftNow ? driftNow.state.phase : 'pit',
         bots: session.link.bots.size,
+        racing: stillRacing(),
+        race: Boolean(driftNow && driftNow.state.kind === 'race'),
       } : null,
       ball: r.game === 'ball' ? {
         phase: ballNow ? ballNow.state.phase : 'pit',
@@ -1352,14 +1372,14 @@ export function createTogether(shell) {
    * a number (flowSeq), so one the pilot cancelled, or left for another,
    * is not finished for them when the board's answer lands.
    */
-  async function joinFlow(code, invite = '', { pressed = false, own = null } = {}) {
+  async function joinFlow(code, invite = '', { pressed = false, own = null, been = '' } = {}) {
     const c = normaliseCode(code);
     if (!c) {
       sheetCant('notFound', { code });
       return;
     }
     if (!online) {
-      gate(() => joinFlow(c, invite, { pressed, own }));
+      gate(() => joinFlow(c, invite, { pressed, own, been }));
       return;
     }
     sheetConnecting({ code: c, step: 0 });
@@ -1400,11 +1420,16 @@ export function createTogether(shell) {
       sheetJoin(r, invite);
       return;
     }
-    joinNow(r, invite);
+    joinNow(r, invite, been);
   }
 
-  /* After the pilot has said yes to this room. */
-  function joinNow(r, invite) {
+  /* After the pilot has said yes to this room. `been`: the map this page
+   * was loaded for on the way in, if it was. Still on another one, the map
+   * is not in this copy (a newer page's, a Steam one, a track taken off the
+   * board), and sent there again it loaded, found the same and was sent
+   * again, twice a second for as long as the tab was open. So that is said,
+   * once. A room that moved in the meantime is a new map and is gone to. */
+  function joinNow(r, invite, been = '') {
     const here = heldRoom();
     if (here && here.code === r.code) {
       /* Their own room, pressed in Open rooms or reached by its link. It
@@ -1414,7 +1439,11 @@ export function createTogether(shell) {
       return;
     }
     leaveFirst(`Joining ${r.name} takes you out of this room. The others carry on without you.`, () => gate(() => {
-      if (!sameWorld(r) || !sameCraft(r)) {
+      if (been === r.map && !sameWorld(r)) {
+        sheetCant('noWorld', { code: r.code, room: r });
+        return;
+      }
+      if (!sameWorld(r) || (!sameCraft(r) && been !== r.map)) {
         travel(r, invite);
         return;
       }
@@ -1496,10 +1525,12 @@ export function createTogether(shell) {
 
   /* Into the room's world: the page reloads on its address, carrying the
    * press for a minute so the card does not ask again. */
-  function travel(r, invite, own = false) {
+  function travel(r, invite, own = false, as = '') {
     sheetConnecting({ code: r.code, room: r, step: 2 });
     try {
-      writeJoinToken(window.sessionStorage, { code: r.code, invite, own: own ? r : null }, Date.now());
+      writeJoinToken(window.sessionStorage, {
+        code: r.code, invite, own: own ? r : null, map: r.map, as,
+      }, Date.now());
     } catch (e) {
       /* No session storage: the card asks once more after the reload. */
     }
@@ -2063,8 +2094,15 @@ export function createTogether(shell) {
         break;
       case 'drMark':
         surfMarks.set(data.by, { marks: data.marks, kit: data.kit });
+        /* and every one of them in turn, for a game that says more than fits
+         * in one (src/game/gt/tell.js) */
+        marksIn.push(data);
+        if (marksIn.length > 64) {
+          marksIn.shift();
+        }
         break;
       case 'drReel':
+        reelHeard(data);
         driftIn.push(data);
         if (driftIn.length > 256) {
           driftIn.shift();
@@ -2340,7 +2378,11 @@ export function createTogether(shell) {
   /* The marks and the suits of friends on the big wave (src/game/surf.js),
    * by who they are, as last said. */
   const surfMarks = new Map();
+  let marksIn = [];
   let driftCan = false;
+  /* How long a take of the map here is, for the board's clock: a whole ride
+   * down a hill runs over two minutes, the drift map's take is one. */
+  let driftTakeMs = 0;
   function driftHeard(dr) {
     if (!dr || !race) {
       driftNow = null;
@@ -2350,18 +2392,104 @@ export function createTogether(shell) {
     infoForShell();
   }
 
+  /* A row's own news, kept on the board's round as well: who is still out is
+   * asked of it (stillRacing), and the board says the whole round again only
+   * when its phase changes. */
+  function reelHeard(data) {
+    const st = driftNow && driftNow.state;
+    const row = st && st.n === data.n && Array.isArray(st.rows) ? st.rows.find((q) => q.id === data.by) : null;
+    if (row && data.done === true && !row.done) {
+      row.done = true;
+      infoForShell();
+    }
+  }
+
+  /* What a room's game on the ground is called while it is being played, by
+   * the map the room is on; null where everybody flies. The drift cars' maps
+   * are flown as often as they are driven, so there it is what this page is
+   * doing that says. */
+  function playOf(r) {
+    const at = r && r.game === 'drift' ? Object.keys(TRACKS).find((k) => TRACKS[k].some((t) => t.map === r.map)) : '';
+    if (!at || (at === 'drift' && !(shell.ride && shell.ride()))) {
+      return null;
+    }
+    return PLAY[at];
+  }
+
+  /* The same before anybody is in it, for a room that is only being looked
+   * at: null for the drift cars' maps, which may be a film shoot. */
+  function playFor(r) {
+    const at = r && r.game === 'drift' ? Object.keys(TRACKS).find((k) => k !== 'drift' && TRACKS[k].some((t) => t.map === r.map)) : '';
+    return at ? PLAY[at] : null;
+  }
+
+  /* Whether a friend is still in the round that is on. A board from before
+   * races had their own length calls them all over after a minute, so with
+   * one of those it is this page's own race that says. */
+  function stillRacing() {
+    const st = driftNow && driftNow.state;
+    if (!st || !session) {
+      return false;
+    }
+    if (!st.kind) {
+      return (st.phase === 'live' || st.phase === 'results') && session.link.pilots.size > 1 && Boolean(shell.stillOut && shell.stillOut());
+    }
+    return st.kind === 'race' && st.phase === 'live'
+      && st.rows.some((q) => q.id !== session.you && !q.done && session.link.pilots.has(q.id));
+  }
+
+  /* A race that began without this pilot: they came in late, or were on a
+   * quad and have just got in. Said once a round, by the shell, when they are
+   * looking at it. */
+  function raceOn() {
+    const st = driftNow && driftNow.state;
+    const r = room();
+    const play = r && (playOf(r) || PLAY.drift);
+    if (!st || !r) {
+      return;
+    }
+    const round = shell.round ? shell.round() : null;
+    const left = round && race ? race.clock.toLocal(st.goAt) + round.about - performance.now() : 0;
+    const about = left > 90000 ? `About ${Math.round(left / 60000)} minutes to go.`
+      : left > 25000 ? 'About a minute to go.' : 'It is nearly over.';
+    const h1 = hostPilot();
+    banner(h1 ? h1.avatar : null, 'wow', play.on, `${about} Watch, or practise until the next one.`, 'amber', { ms: 7000 });
+  }
+
+  /* Where a pilot who has just come in belongs: { code, as }, once. */
+  let landing = null;
+
   function driftRoom() {
     const r = room();
     return Boolean(r && r.game === 'drift');
   }
 
-  /* The host's start: everybody here and every bot films one take. */
-  function driftStart() {
+  /*
+   * The host's start: everybody here and every bot films one take, or races,
+   * with whoever is on a quad filming that. Every way of starting comes
+   * through here (G, the pause's row, the game's own yellow button, the
+   * filmers' table), so this is where friends still out are asked about: one
+   * press put everybody back on the grid in the middle of a race. By key, in
+   * the middle of the host's own, the asking is a second press and not a
+   * sheet, which would have stopped their car to ask.
+   *
+   * False when there was nothing here to start, true when it has been dealt
+   * with, 'asked' while the answer is still to come, and 'alone' for a driver
+   * with nobody to race yet, whose button puts them on the road to practise.
+   */
+  const ASK_MS = 5000;
+  let askedAt = -1e9;
+  function driftStart(byKey = false) {
     if (!driftRoom() || !isHost()) {
       return false;
     }
-    const ph = driftNow ? driftNow.state.phase : 'pit';
-    if (ph !== 'pit' && ph !== 'results') {
+    const st = driftNow ? driftNow.state : null;
+    const ph = st ? st.phase : 'pit';
+    const out = stillRacing();
+    if (ph === 'count') {
+      return st.kind === 'race';
+    }
+    if (ph === 'live' && st.kind !== 'race' && !out) {
       return false;
     }
     if (!driftCan) {
@@ -2369,11 +2497,48 @@ export function createTogether(shell) {
       return true;
     }
     if (session.link.pilots.size + session.link.bots.size < 2) {
+      if (shell.ride && shell.ride()) {
+        toast('Nobody else is here yet. Practise, and send your friends the link.');
+        return 'alone';
+      }
       toast('A round needs two. Add a bot or send the link.', 'warn');
       return true;
     }
-    sendStart({ t: 'drStart' });
+    if (out && byKey && shell.flying()) {
+      const now = performance.now();
+      if (now - askedAt > ASK_MS) {
+        askedAt = now;
+        banner(me().avatar, 'wow', 'Friends are still racing. Start again?', 'Press G again and everybody goes back to the start.', 'amber', { ms: ASK_MS });
+        return 'asked';
+      }
+      bannerBox.replaceChildren();
+    } else if (out) {
+      sheetConfirm('again');
+      return 'asked';
+    }
+    askedAt = -1e9;
+    driftGo();
     return true;
+  }
+
+  /* `kind` and `ms`: a race, and the longest it is worth waiting for, which
+   * the board holds inside limits of its own. A board from before that takes
+   * no notice, and its round is a minute long as it was. Over the top of a
+   * round that is on it goes by way of the pit, which every board knows. */
+  function driftGo() {
+    if (!driftRoom() || !isHost()) {
+      return;
+    }
+    const ph = driftNow ? driftNow.state.phase : 'pit';
+    if (ph === 'live') {
+      session.link.raceSend({ t: 'drPit' });
+    }
+    const round = shell.round ? shell.round() : null;
+    sendStart({
+      t: 'drStart',
+      ...(driftTakeMs ? { takeMs: driftTakeMs } : {}),
+      ...(round ? { kind: 'race', ms: round.most } : {}),
+    });
   }
 
   /*
@@ -2660,6 +2825,7 @@ export function createTogether(shell) {
     infectedHeard(data.infected);
     driftIn = [];
     surfMarks.clear();
+    marksIn = [];
     driftHeard(data.drift);
     ballIn = [];
     ballHeard(data.ball);
@@ -2748,6 +2914,7 @@ export function createTogether(shell) {
       return;
     }
     closeAll();
+    landing = { code: r.code, as: landing && landing.code === r.code ? landing.as : '', due: true };
     taughtFirst(r, () => {
       if (!shell.flying()) {
         shell.fly();
@@ -2946,6 +3113,7 @@ export function createTogether(shell) {
      * across its list. */
     clearTimeout(toastTimer);
     toastBox.replaceChildren();
+    const play = playFor(r);
     open('inroom', () => {
       const by = hands();
       let rows;
@@ -2955,7 +3123,8 @@ export function createTogether(shell) {
           [k('#7'), 'Wave'],
           [k('#Q'), 'Show the lines and their keys'],
           [k('#Tab'), 'See who is here'],
-          [k('#V'), 'Watch another pilot fly, from behind their quad'],
+          /* V is the camera of whoever is driving */
+          play ? null : [k('#V'), 'Watch another pilot fly, from behind their quad'],
           [k('#Enter'), typed ? 'Talk, or type your own line' : 'Talk'],
           racing ? [k('#G'), 'Ready up for the next race'] : null,
           [k('#Esc', ' then Room'), 'Invite friends, change your look, or leave'],
@@ -2963,7 +3132,7 @@ export function createTogether(shell) {
       } else {
         const way = by === 'touch' ? 'Tap the room card, top right' : 'Pause, then Room';
         rows = [
-          [k(way), 'Talk, see who is here, watch a pilot fly, invite friends, or leave'],
+          [k(way), play ? 'Talk, see who is here, invite friends, or leave' : 'Talk, see who is here, watch a pilot fly, invite friends, or leave'],
           racing ? [k(by === 'touch' ? 'Tap Ready in the pit' : 'Pause, then Room, then Race'), 'Ready up for the next race'] : null,
           by === 'pad' ? [k('#1', ' to ', '#6'), 'Say a line, from a keyboard'] : null,
         ];
@@ -2974,7 +3143,7 @@ export function createTogether(shell) {
         /* A smaller face than a door card's, so the list and Got it fit a
          * 600 high window without a scroll. */
         h('div.state-row', { style: { gridTemplateColumns: '120px 1fr' } }, h('div.who', null, bust(store.avatar, 'hello', 160)),
-          h('div.say', { text: 'Everybody here sees your quad, and you see theirs. This is how you talk to them.' })),
+          h('div.say', { text: play ? 'Everybody here sees you, and you see them. This is how you talk to them.' : 'Everybody here sees your quad, and you see theirs. This is how you talk to them.' })),
         h('div.teach', null, rows.filter(Boolean).map(([keys, what]) => h('div.tline', null, h('span.k', null, ...keys), h('span', { text: what })))),
         h('div.btnrow', null, btn('Got it', '', done, { 'data-k': 'taught', 'data-autofocus': true }))));
     }, { back: done });
@@ -3427,7 +3596,7 @@ export function createTogether(shell) {
   /* ---- the Rooms shelf ---- */
 
   let lobbyWay = 'freestyle';
-  let lobby = { state: 'loading', rooms: [], counts: null };
+  let lobby = { state: 'loading', rooms: [], counts: null, live: [] };
   let lobbyTimer = null;
   /* What is typed in the code box, kept across the shelf's refreshes. */
   let lobbyCode = '';
@@ -3441,15 +3610,19 @@ export function createTogether(shell) {
 
   async function loadLobby() {
     const way = lobbyWay;
-    const [got] = await Promise.all([fetchJson(`/api/rooms?way=${encodeURIComponent(way)}`), hasWorld(null)]);
+    const [got, liveGot] = await Promise.all([
+      fetchJson(`/api/rooms?way=${encodeURIComponent(way)}`), fetchJson('/api/rooms/live'), hasWorld(null)]);
+    /* The Live now band is a nicety: a board that has not got it yet (the
+     * simulator is deployed after the board) just shows no band. */
+    const live = liveGot.ok && liveGot.body && Array.isArray(liveGot.body.rooms) ? liveGot.body.rooms.slice(0, 6) : [];
     /* A tab changed while this was in the air: its own fetch answers it. */
     if (way !== lobbyWay) {
       return;
     }
     if (got.ok && got.body && Array.isArray(got.body.rooms)) {
-      lobby = { state: 'ok', rooms: got.body.rooms, counts: got.body.counts || null };
+      lobby = { state: 'ok', rooms: got.body.rooms, counts: got.body.counts || null, live };
     } else {
-      lobby = { state: 'offline', rooms: [], counts: null };
+      lobby = { state: 'offline', rooms: [], counts: null, live: [] };
     }
     refresh('lobby');
   }
@@ -3469,14 +3642,27 @@ export function createTogether(shell) {
     });
   }
 
-  function roomCard(r) {
+  /* What a round on is called on a card. */
+  const LIVE_WORDS = {
+    race: 'Race', ribbon: 'Ribbon cutting', dogfight: 'Dogfight', goats: 'Goat herding', drift: 'Round', ball: 'Quad Ball', infected: 'Infected',
+  };
+
+  /* A card in the Live now band: the same room, with what is going on in it
+   * and one button, Film it. Joining a round after the lights puts the pilot
+   * in a quad and never in a car (the board gives a late page no seat, and
+   * the simulator takes B from it until the round is over), so the button
+   * is the whole offer. */
+  const liveCard = (r) => roomCard(r, true);
+
+  function roomCard(r, band = false) {
     const full = r.n >= r.max;
     const missing = !hasWorldNow(r);
     /* A map this copy lacks has no picture in it either. */
     const pic = missing && !lockedMap(r.map) ? '' : thumbOf(r);
-    return h(`button.room${full || missing ? '.is-full' : ''}`, {
+    const live = r.live ? (r.live.phase === 'count' ? 'Starting' : 'Live') : '';
+    return h(`button.room${full || missing ? '.is-full' : ''}${band ? '.is-live' : ''}`, {
       type: 'button',
-      'data-k': `room-${r.code}`,
+      'data-k': `${band ? 'live' : 'room'}-${r.code}`,
       on: {
         click: () => {
           if (missing && lockedMap(r.map)) {
@@ -3498,10 +3684,12 @@ export function createTogether(shell) {
     h('div.pic', { style: { backgroundImage: pic ? `url("${pic}")` : '' } },
       r.lock ? h('span.tg-lock', { text: 'Password' }) : null,
       h('span.faces', null, (r.faces || []).slice(0, 3).map((a) => face(a, 'calm', 32))),
+      live ? h(`span.tg-live${r.live.phase === 'count' ? '.soon' : ''}`, { text: live }) : null,
       h(`span.count${full ? '.full' : ''}`, { text: full ? 'Full' : `${r.n}/${r.max}` })),
     h('div.body', null,
       h('h4', { text: r.name }),
       h('span.map', { text: `${r.mapName}${r.host ? ` · ${r.host} hosting` : ''}` }),
+      band ? h('span.film', { text: `${LIVE_WORDS[r.live.kind] || 'Round'} ${r.live.phase === 'count' ? 'starting' : 'on'} · Film it from a quad` }) : null,
       h('div.tags', null,
         missing ? tag(lockedMap(r.map) ? 'On Steam' : 'Not in your copy', 'slate') : null,
         r.streamer ? tag('Streamer room', 'amber') : null,
@@ -3629,8 +3817,15 @@ export function createTogether(shell) {
           h('p', { text: `No listed ${WAY_NAMES[lobbyWay].toLowerCase()} rooms right now. Host one: pick a map, open the room, and send the code to a friend.` }),
           h('div.btnrow', { style: { justifyContent: 'center' } }, btn('Pick a map', 'sakura', hostFromShelf, { 'data-k': 'pick' }))));
       } else {
-        body = h('div.rooms', null, lobby.rooms.map(roomCard));
+        body = h('div.rooms', null, lobby.rooms.map((r) => roomCard(r)));
       }
+      /* Rounds on right now, any card, over whichever tab is up. */
+      const liveNow = lobby.state === 'ok' && lobby.live && lobby.live.length
+        ? h('div.live-band', { 'data-k': 'live-band' },
+          h('span.kicker', { text: 'Live now' }),
+          h('p.say', { text: 'Races and rounds on right now. Jump in as a quad and film them. Once the lights have gone, the cars stay with the drivers who were in at the start.' }),
+          h('div.rooms', null, lobby.live.map(liveCard)))
+        : null;
       return scrimmed(h('div.page.sheet.halftone', null,
         h('div.page-head', null,
           h('div.grow', null, h('span.kicker', { text: kicker }), lettered('OPEN ROOMS', [INKS.cream, INKS.sakura], 50, 520)),
@@ -3653,7 +3848,7 @@ export function createTogether(shell) {
           h('button.mapcard.me-chip', { type: 'button', 'data-k': 'me', on: { click: () => sheetEditor(() => refresh('lobby')) } },
             face(store.avatar, 'hello', 38), h('span', null, h('b', { text: readPilotName() || 'You' }), h('small', { text: 'Change look' }))),
           h('button.link', { type: 'button', 'data-k': 'privacy', on: { click: () => sheetPrivacy() } }, 'How rooms keep you safe')),
-        h('div.page-body', null, body),
+        h('div.page-body', null, liveNow, body),
         h('div.footer-row', null, h('span.note', { text: 'Only rooms whose host listed them appear here. Private rooms are joined by link or code.' }),
           STEAM_EDITION ? h('button.link', { type: 'button', 'data-k': 'offline', on: { click: () => goOffline() } }, 'Turn online off') : null)));
     });
@@ -3979,7 +4174,7 @@ export function createTogether(shell) {
             f.listed && !f.streamer ? tagPicker(f, again) : null))),
         /* A streamer's next page is the invite, for the stream's link;
          * everybody else is in the air from this button. */
-        h('div.footer-row', null, btn(only ? 'Save' : (f.streamer ? 'Open room' : 'Open room and fly'), '', openRoom, { 'data-k': only ? 'save' : 'open', 'data-autofocus': true }),
+        h('div.footer-row', null, btn(only ? 'Save' : (f.streamer || playFor(entry) ? 'Open room' : 'Open room and fly'), '', openRoom, { 'data-k': only ? 'save' : 'open', 'data-autofocus': true }),
           h('span.note', { text: only ? 'Kept on this computer for the rooms you open from now on.' : `${after}${next}` }))));
     }, {
       replace: opts.replace,
@@ -4063,7 +4258,7 @@ export function createTogether(shell) {
                 pilots.map((p) => pilotRow(p, { actions: false })),
                 pilots.length < 2 ? h('p.help', { style: { margin: '6px 0' }, text: 'Just you so far. Pilots appear here as they arrive.' }) : null)),
             h('p.help', { style: { color: 'var(--ink)', fontWeight: '700' }, text: 'A link never pulls anybody in: it shows them the room and asks first.' })))),
-        h('div.footer-row', null, first ? btn('Start flying', 'amber', () => taughtFirst(room(), flyNow), { 'data-k': 'fly', 'data-autofocus': true }) : btn('Back to the room', '', () => back(), { 'data-k': 'back', 'data-autofocus': true }),
+        h('div.footer-row', null, first ? btn(playFor(r) ? 'Go in' : 'Start flying', 'amber', () => taughtFirst(room(), flyNow), { 'data-k': 'fly', 'data-autofocus': true }) : btn('Back to the room', '', () => back(), { 'data-k': 'back', 'data-autofocus': true }),
           first ? h('span.note', { text: 'You can come back to this any time: pause, then Room.' }) : null)));
     }, { back: first ? flyNow : null });
   }
@@ -4293,7 +4488,7 @@ export function createTogether(shell) {
     tooMany: ['TAKE A BREAK', 'smug', () => 'Too many tries from here. Wait ten minutes, or ask the host for an invite link, which skips the password.', 'lobby'],
     busy: ['ROOMS ARE FULL', 'wow', () => 'Every room the board can hold is open right now. Try again soon.', 'solo'],
     offline: ["CAN'T REACH THE BOARD", 'oops', () => `Rooms need the internet. Your flight is fine: fly solo, and try again when you are back online.${steamLine('No internet at the field? The Steam edition runs race nights on a LAN.')}`, 'retry'],
-    noWorld: ['NOT IN YOUR GAME', 'wow', (c) => `${c.room ? c.room.name : 'That room'} flies ${c.room && c.room.mapName ? c.room.mapName : 'a map'} that this copy of WebFPV does not have. Rooms on the maps and tracks in your game will work.`, 'lobby'],
+    noWorld: ['NOT IN YOUR GAME', 'wow', (c) => `${c.room ? c.room.name : 'That room'} is on ${c.room && c.room.mapName ? c.room.mapName : 'a map'}, which this copy of WebFPV does not have. Rooms on the maps and tracks in your game will work.`, 'lobby'],
     steamWorld: ['THAT ONE IS ON STEAM', 'wow', (c) => `${c.room.name} is on ${c.room.mapName}, which is in webFPV on Steam. Ask the host for a track you both have, or go and get it.`, 'steam'],
     steamMove: ['THAT ONE IS ON STEAM', 'wow', (c) => `${c.who} is taking the room to ${c.room.mapName}, which is in webFPV on Steam. This room stays open here for you and whoever else stays.`, 'steam'],
     noOnline: ['ROOMS ARE OFF', 'calm', () => 'This copy of WebFPV cannot go online, so rooms are off. Everything else works as it did.', 'solo'],
@@ -4364,7 +4559,7 @@ export function createTogether(shell) {
     const status = [];
     if (mine) status.push('You');
     else if (p.away) status.push('In the menus');
-    else status.push('Flying');
+    else status.push(shell.rides && shell.rides(p.id) ? (playOf(room()) || PLAY.drift).doing : 'Flying');
     /* The career's title, one of its six words (src/career/titles.js). */
     const title = titleWords(p.avatar ? p.avatar.title : 0);
     if (title) status.push(title);
@@ -4447,6 +4642,7 @@ export function createTogether(shell) {
       const racing = RoomRace.racing(r.way);
       const rc = race && race.race;
       const phase = rc ? rc.phase : 'pit';
+      const play = playOf(r);
       const raceNote = { pit: 'Pit', count: 'Starting', live: 'Racing', results: 'Results' }[phase] || '';
       const pilots = pilotsList().sort((a, b) => (b.id === session.you) - (a.id === session.you) || a.id - b.id);
       return scrimmed(h('div.page.fit.sheet.halftone', null,
@@ -4464,7 +4660,7 @@ export function createTogether(shell) {
             btn('Talk', 'ghost', () => sheetScene(), { 'data-k': 'talk', 'data-autofocus': racing ? null : true }),
             watchList().length && !racingNow() && canPauseToWatch() ? h('button.btn.ghost', {
               type: 'button', 'data-k': 'watch', on: { click: () => startWatch(firstToWatch()) },
-            }, h('span', { text: 'Watch a pilot' }), h('small', { text: `${watchList().length} flying` })) : null,
+            }, h('span', { text: play ? play.watch : 'Watch a pilot' }), h('small', { text: play ? `${watchList().length} here` : `${watchList().length} flying` })) : null,
             canOverview() ? h('button.btn.ghost', {
               type: 'button', 'data-k': 'overview', on: { click: () => startOverview() },
             }, h('span', { text: 'Overview' }), h('small', { text: 'Whole field' })) : null,
@@ -4478,8 +4674,8 @@ export function createTogether(shell) {
           h('div.pane', null, h('span.lab-h', { text: 'Pilots' }),
             pilots.map((p) => pilotRow(p)),
             h('p.help', { text: pilots.length < 2 ? 'Nobody else is here yet. Invite pilots sends them the link.'
-              : isHost() ? 'Pick a pilot to watch them fly, mute, report, kick or ban them, or hand them the room. Mute is only for you, and the board never knows.'
-                : 'Pick a pilot to watch them fly, mute or report them. Mute is only for you, and the board never knows.' })))));
+              : isHost() ? `Pick a pilot to watch ${play ? 'them' : 'them fly'}, mute, report, kick or ban them, or hand them the room. Mute is only for you, and the board never knows.`
+                : `Pick a pilot to watch ${play ? 'them' : 'them fly'}, mute or report them. Mute is only for you, and the board never knows.` })))));
     });
   }
 
@@ -4490,12 +4686,13 @@ export function createTogether(shell) {
       makeHost: [`MAKE ${p ? p.handle.toUpperCase() : ''} HOST?`, 'They get the host tools and you become a pilot. They can hand it back.', 'Make host', 'amber'],
       unname: [`GIVE ${p ? p.handle.toUpperCase() : ''} A MADE UP NAME?`, p && !p.via ? 'Their quad shows a made up name instead, for the rest of this room, whatever they type.' : 'Their quad shows the room\'s made up name instead, and that account cannot use its name in this room again.', 'Made up name', 'danger'],
       leave: ['LEAVE THE ROOM?', `${leaveLands()} The room carries on without you.`, 'Leave', 'danger'],
+      again: ['START AGAIN?', 'Friends are still racing. Start again, and everybody goes back to the start.', 'Start again', 'amber'],
     }[what];
     aboutId = p ? p.id : 0;
-    aboutHostTool = what !== 'leave';
+    aboutHostTool = what !== 'leave' && what !== 'again';
     const under = stack.length ? stack[stack.length - 1].render : null;
     open('confirm', () => h('div', null, under ? under() : null, h('div.modal-back', null, h('div.modal.sheet.sakura.halftone', null,
-      lettered(words[0], [INKS.cream, what === 'makeHost' ? INKS.amber : INKS.bail], 38, 500),
+      lettered(words[0], [INKS.cream, what === 'makeHost' || what === 'again' ? INKS.amber : INKS.bail], 38, 500),
       h('div', { style: { display: 'flex', gap: '14px', alignItems: 'center', color: 'var(--ink)', fontWeight: '700', fontSize: '16px' } },
         face(p ? p.avatar : store.avatar, 'wow', 70), h('span', { text: words[1] })),
       h('div.btnrow', null,
@@ -4504,13 +4701,18 @@ export function createTogether(shell) {
             leave();
             return;
           }
+          if (what === 'again') {
+            closeAll();
+            driftGo();
+            return;
+          }
           session.link.hostAction(what, p.id);
           openRow = 0;
           pop();
         }, { 'data-k': 'yes' }),
         /* Cancel has the focus, so a stray roll right from a radio cannot
          * kick anybody. */
-        btn('Cancel', 'ghost', () => back(), { 'data-k': 'no', 'data-autofocus': true }))))));
+        btn(what === 'again' ? 'Let them finish' : 'Cancel', 'ghost', () => back(), { 'data-k': 'no', 'data-autofocus': true }))))));
   }
 
   let reportBusy = false;
@@ -4874,8 +5076,10 @@ export function createTogether(shell) {
       dropSession();
       return;
     }
+    /* Whoever was driving drives there, and whoever was filming films. */
+    const as = shell.rideAs ? shell.rideAs() : '';
     dropSession();
-    travel(r, invite);
+    travel(r, invite, false, as);
   }
 
   /* ---- the room's quad, swapped by the host ---- */
@@ -4919,7 +5123,7 @@ export function createTogether(shell) {
   }
 
   function swapRow(r) {
-    return isHost() && r.way === 'freestyle' && r.game !== 'infected' && !racingNow() && !currentVote() ? h('button.btn.ghost', {
+    return isHost() && r.way === 'freestyle' && r.game !== 'infected' && !playOf(r) && !racingNow() && !currentVote() ? h('button.btn.ghost', {
       type: 'button', 'data-k': 'swap-quad', on: { click: () => sheetSwapQuad() },
     }, h('span', { text: 'Swap quads' }), h('small', { text: 'Everyone swaps' })) : null;
   }
@@ -5372,7 +5576,7 @@ export function createTogether(shell) {
      * it instead. Read once a banner, never a frame. */
     const score = document.querySelector('#ui.df-on .df-score');
     const scoreBottom = score && score.offsetParent ? score.getBoundingClientRect().bottom : 0;
-    if (!b || (!lineBottom && !scoreBottom)) {
+    if (!b || rideShown || (!lineBottom && !scoreBottom)) {
       return;
     }
     const top = Math.round(Math.max(lineBottom, scoreBottom) + 14);
@@ -6640,7 +6844,29 @@ export function createTogether(shell) {
   let falseStartAt = 0;
   let heldShown = false;
 
+  /*
+   * WHERE THE ROOM'S WORDS GO WHILE A GAME ON THE GROUND IS PLAYED. Its own
+   * are across the upper middle (3, 2, 1, the drop, what a run was worth) and
+   * the results are the whole of it, so a room's banner stands on the room's
+   * own card at the right, no wider, and is gone again in a few seconds; over
+   * the results it is its headline alone. Classes on the layer and nothing on
+   * the page: two reads a frame, and a write when one of them has changed.
+   */
+  let rideShown = 0;
+  function placeForRide() {
+    const ride = shell.ride ? shell.ride() : 0;
+    const is = ride === 2 && document.body.classList.contains('is-setup') ? 4 : ride;
+    if (is === rideShown) {
+      return;
+    }
+    rideShown = is;
+    layer.classList.toggle('riding', is > 0);
+    layer.classList.toggle('ridepage', is === 2);
+    layer.classList.toggle('ridefilm', is === 3);
+  }
+
   function frame(now) {
+    placeForRide();
     if (boot && shell.ready()) {
       const b = boot;
       boot = null;
@@ -6812,8 +7038,11 @@ export function createTogether(shell) {
         return true;
       }
     }
-    if (code === 'KeyG' && driftRoom() && isHost() && (shell.flying() || shell.paused())) {
-      if (driftStart()) {
+    /* With one of the game's own pages up G is that page's (Set up, on the
+     * results), and the yellow button there is what starts a round. */
+    const ride = shell.ride ? shell.ride() : 0;
+    if (code === 'KeyG' && driftRoom() && isHost() && ride !== 2 && (shell.flying() || shell.paused())) {
+      if (driftStart(true)) {
         return true;
       }
     }
@@ -6837,6 +7066,15 @@ export function createTogether(shell) {
         joinCount();
         return true;
       }
+    }
+    /* And never the best run beside you, which in a room nobody rides with:
+     * a friend's G here is the host's to press. */
+    if (code === 'KeyG' && ride === 1) {
+      if (driftRoom() && !isHost() && shell.flying()) {
+        const hp = hostPilot();
+        toast(`${hp ? hp.handle : 'The host'} starts the next one.`);
+      }
+      return true;
     }
     if ((code === 'KeyY' || code === 'KeyN') && currentVote() && !isHost() && (shell.flying() || shell.paused())) {
       answerVote(code === 'KeyY');
@@ -7072,7 +7310,8 @@ export function createTogether(shell) {
     } catch (e) {
       token = null;
     }
-    joinFlow(a.code, a.invite || (token ? token.invite : ''), { pressed: Boolean(token), own: token ? token.own : null });
+    joinFlow(a.code, a.invite || (token ? token.invite : ''), { pressed: Boolean(token), own: token ? token.own : null, been: (token && token.map) || '' });
+    landing = { code: a.code, as: (token && token.as) || '' };
   }
 
   /* ---------------------------------------------------------------- */
@@ -7122,7 +7361,8 @@ export function createTogether(shell) {
     } else if (action === 'room-bl-round') {
       ballRound();
     } else if (action === 'room-dr-start') {
-      if (driftStart()) {
+      const did = driftStart();
+      if (did && did !== 'asked') {
         shell.resume();
       }
     } else if (action === 'room-if-start') {
@@ -7399,6 +7639,14 @@ export function createTogether(shell) {
     surfMark(id) {
       return surfMarks.get(id) || null;
     },
+    takeMarks() {
+      if (!marksIn.length) {
+        return null;
+      }
+      const out = marksIn;
+      marksIn = [];
+      return out;
+    },
     /* Everybody in the room who has said, whatever they are in now. */
     markedPilots() {
       return [...surfMarks.keys()].filter((id) => session && id !== session.you);
@@ -7408,11 +7656,35 @@ export function createTogether(shell) {
         session.link.raceSend(msg);
       }
     },
-    /* Whether this page has the drift map's judge, so a round can start. */
-    driftReady(on) {
+    /* True while the room's round is counting or running and this page has
+     * no seat in it: it came in after the lights. Such a page is a quad that
+     * films (the Live now band's Film it) and takes no car until the round
+     * is over; the board never gave it a row, so nothing it did would count. */
+    roundWatch() {
+      const st = driftNow && driftNow.state;
+      if (!session || !session.inRoom || !driftRoom() || !st || (st.phase !== 'count' && st.phase !== 'live')) {
+        return false;
+      }
+      return !(st.rows || []).some((row) => row.id === session.you);
+    },
+    /* Whether this page has the drift map's judge, so a round can start, and
+     * how long the take it judges is. */
+    driftReady(on, takeMs = 0) {
       driftCan = Boolean(on);
+      driftTakeMs = on && takeMs > 0 ? Math.round(takeMs) : 0;
     },
     driftStart,
+    raceOn,
+    /* Where the pilot who has just come into this room belongs, once: the
+     * shell puts them in the game the others are in (main.js rideLanding). */
+    takeLanding() {
+      const l = landing;
+      if (!l || !l.due) {
+        return null;
+      }
+      landing = null;
+      return l;
+    },
     /* The room's bot seats and their poses, for the games and the roster
      * page; null out of a room. */
     roomBots() {

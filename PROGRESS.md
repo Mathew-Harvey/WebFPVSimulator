@@ -80360,6 +80360,150 @@ Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a
 
 **The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.
 
+## 2026-12-23, Downhill: one rider at a time, and tracks of two minutes
+
+The owner, 00:27Z: "one rider at a time only, its a time trial, tracks shoul dbe 1.5 - 3.5 mins long".
+
+- Both tracks laid out again: Sakamichi Steps 1,486 m, Raijin Ridge 1,798 m, a good run about two minutes on each.
+- Filming, one rider is on the hill. The module still has two on its road, half a lap of time apart, the other always
+  under the hill or standing at the gate. A take is a run, gate to line, however long the track is, on this game only.
+- Riding, nobody is beside you. Your own best run is a ghost you turn on in Set up. A medal's splits are still shown.
+- In a room the riders take turns: the gate is held while somebody is on their way down, and whoever waits watches them.
+- Medals, splits, tips, words in nine languages, and the checks brought to all that.
+- Went wrong: the module refused the road at first, a bend of the weave that slows a rider in turned over 30 degrees a
+  point. The speed table here was 5 percent off the module's until a long segment was cut into metres as it does.
+- A merge's marks were left in this file by the circuits' record; taken out.
+
+Checks, on this tree: `check:downhill` 46, `check:ride` 85, `minigames-check` downhill, ride, film, menu, ridetouch and
+rideloads pass; rideedges failed once on the pad's camera button beside two other jobs and passed alone. Not run:
+`npm run verify`, and nobody has ridden it. Latency: the ride's own path is the same one frame; one mover fewer and one
+drawn rider fewer a frame than before.
+## 2026-12-23 The driver's view, set up as a racing sim has it (thread "Set up the driver view")
+
+The owner's ask: set up the driver view, with the height of the camera, the closeness to the wheel, hiding the wheel, and the rest of what a real racing sim has. Built on the release branch (claude/project-thread-gmg7wi), because the car games are not on main.
+
+What changed. One new shared store, `src/car/seatview.js`, key `webfpv.car.seat.v1`, read by both car games: field of view (20 to 90, or the game's own), eye height (-10 to +10 cm), seat distance to the wheel (-16 to +20 cm), look up or down (+-8 degrees), head movement (fixed to full), wheel and hands shown or hidden, dash and pillars shown or hidden. Garage rows in both games (`seatRows`), and keys while driving from the seat: minus and equals (field of view, as before), square brackets (height), comma and full stop (distance), H (wheel). GT's own `prefs.fov` and its FOVS list are gone; its old number is carried into the store once. Drift's `wide` and `bare` prefs are now accessors onto the store, so the wheel page's slider and its "Wheel on the screen" button still work and now agree with the rows. Drift's `glance` stays its own, scaled by head movement. No physics, ABI or build change.
+
+Checks run: `node scripts/seatview-check.js` (new, `npm run check:seat`), `npm run lint:preload` after `node scripts/gen-preload.js` (the new file has to be tracked first), `minigames-check --only=gt,gtwheel,gttouch,drift,drive,drivewheel` all green; gtwheel got three new checks (eye height lifts the eye by what it says, wheel and dash put away and brought back) and its field of view check now reads the store. `drivecircuit` fails 5 checks, the same 5 on the unmodified release branch (checked in a worktree), so not this change; not looked into.
+
+What went wrong. `git stash -u` refused (a file added with -N was not up to date), so my first "base" run was really my tree; I redid it in a worktree. The old gtwheel expectation (55 degrees after a garage turn) was the old list's step; the row now steps 5 degrees wider, so it reads 63.
+
+Not checked: nobody has flown it. The drift seat rows and keys have no browser check of their own beyond `drive` and `drivewheel` passing; a real wheel and a real screen are the test.
+
+Latency: no change expected. The offsets are two additions on the existing per frame eye placement, and hiding a part is a draw call fewer. No new geometry, material, listener or per frame allocation. Checked by reading the diff and the checks above; no GPU here, so this is by construction and not by timing.
+
+## 2026-12-23: the four ground games with friends
+
+A review found the rooms of the race cars, drift cars, surf and bikes broken past their first race. What was wrong and what is so now:
+
+- The first race of a second room was never joined: the page remembered a race by its number, and every room's first is 1. It is the room, the number and the start time now.
+- The board ended every race after a film take's minute, so the next start put everybody back on the grid. The page says it is a race and how long at most, the board ends it when every driver is home, out or gone, and a start over a live race asks. The board goes out first: old page on new board and new page on old board were both run.
+- A friend in a menu or another tab stood on the road as a solid car. A rider not heard from for 1.2 s is off it. What went wrong on the way: a page says nothing while its pose does not change, so a car waiting on the grid would have vanished as well. The new two page scene caught it, and a rider at rest is said again every 300 ms.
+- A friend who joins lands in the game, with Film from a quad on its first page, and keeps their seat when the room changes track. A late one is told the race is on and for about how long.
+- B is offered only where there is something to get into, and works alone. The room's banners stand on its own card, and its words are the game's.
+- A room on a map this copy lacks is said once. It reloaded the page for ever.
+
+New: src/game/rideround.js; scenes rounds and ridemove in scripts/together-shots.js; getin-<map> in scripts/minigames-check.js; a race in scripts/driftroom-check.js. Not done: a rider who goes quiet vanishes rather than fades, and surf friends still skip the set up page.
+
+## 2026-12-23: the four games answer to a pad, and one row of buttons
+A game pad could not pause or leave Downhill, Sideways, Surf or GT on the web, and its D-pad did nothing on the menus that lead to them. Start now pauses and carries on, B goes back, A presses what is lit, and the D-pad and left stick walk every page, alone and in a room. `src/steam/pad.js` is the Steam edition's file unchanged, so a radio plugged in as a joystick is not taken for a pad.
+The results of all four are one row from `resultActs` in `src/ui/gamesheet.js`: again, Set up, Watch your film, Leaderboard (when something gives it a page), Leave. Set up pages end in Leave too. The pause opens on Resume, with Leave above the fold. The film's last card presses the button it lights and says its keys.
+Phones: set up, pause, results and film fit 844x390, 667x375, 390x844 and 360x800, with buttons a finger can hit. The word list is in `docs/mini-games-pattern.md`.
+What went wrong: a key held from the run skipped the results, so Enter, Space and Escape wait 300 ms there; that first swallowed keys after the film closed, and now does not. Under a set up page on an upright phone the white buttons hid Race, so both share one foot. One tap of the D-pad was two steps on a slow machine, so a repeat needs time and frames.
+Checks: `check:minigames -- --only=hands` drives set up, pause, results and film of each game by a pad alone and by keys alone, and `together-shots.js --only=groundpad` does the pad's part in a room. Every scene of `check:minigames`, `check:loud`, `check:rounds`, `check:steamlock --only=web` and `check:padnav` passed. `lint:shell` has the 12 problems it had before. gtwheel and two room runs failed once or twice on a busy machine and passed when run again. Verify was not run, and no real pad, radio or phone was used.
+Left: Settings rows are 40 px on a phone, a surf result scrolls when the phone is sideways, and GT's set up page has no room for its controls line on a desktop.
+
+## 2026-12-23: the leaderboards of the four games
+
+A list could only be read on the results of a run just finished, for that track alone. Each game's set up page and results have a Leaderboard button now (`src/ui/listpage.js`): every track, Assisted and Manual, ten rows and the player's own. The board's site has a Games tab with the same lists. Both take their tracks from `src/maps/tracks.js` (`ALL_LISTS`), so a new track is one line there and, if it is timed, one in the board's `LEAST`.
+
+What was wrong on the results: a refused name lost its reason; a namesake was shown as the player; the list arriving moved the buttons; a post could be of another number with no word said; a flag could not be changed once posted, nor picked with a pad; a result an admin removed came back with the next automatic post; with the board down nothing said the best was safe. All fixed in `src/share/rides.js` and the board's `src/rides.js`. The cards, the results and the list now read bests through one file, `src/share/ridelists.js`: a card had said 1:60.0 for 1:59.97.
+
+The least time the board believes is one line per track: 54, 106, 100, 127 and 355 s for the five circuits. A removed result leaves a hash in `rides_off`, never the row. Nothing already stored was deleted.
+
+What went wrong: the first list page had a Try again button 30 pixels wide, seen only in a picture. The Leaderboard button first went after Film from a quad, which is last in every game: the pattern check was not weakened, the button moved. The `pattern` scene had been asking the web for a locked hill and could not pass; it uses the local unlock now. The surf scene failed once on a loaded machine and passed alone.
+
+Left for the owner: the `RACE_BOARD` achievement comes with the first automatic upload, and a name on a list belongs to whoever posts the better result under it.
+
+## 2026-12-23: the fixes, the new tracks and the newest game work joined
+
+The owner, 00:50Z: "give all new features a full review on all aspects", "ensure the car racing games have at least 8 famouse tracks to try, with all but one locked behind steam same for bikes and surf spots", and 00:56Z: "make them perfect copies of existing famous tracks". The four review branches above, the rebuilt hills, the track and Controls pages, four drift places, the driver's view (PR 328) and the GT game's eight measured circuits, nine rivals, cup and flags are one branch.
+
+- One card a game on the Mini games page: eleven cards, the four big games first. The Downhill card opens its tracks.
+- `onHill(id)` in the registry is asked everywhere the two hills were named, so a new one needs no other line.
+- Drift marks are kept and sent in tenths, 1 to 1000. The board's least times: 100 and 111 s for the hills, 92, 110, 79 and 206 s for the four newer circuits, each under the 0.97 of its cars' ideal lap that the game itself refuses.
+- GT's Best laps page stays in its pause in practice. In the garage it was a second leaderboard beside the shared one, and is not there now. The cup has one more button in the shared results row.
+- A picture for each of the eight new driving tracks, stand ins until each is posed. `scripts/boardcards.js` drew a green field for a locked track: it asks for the local unlock now.
+
+What the join broke, and what found it. `press` and `openPadRow` were used and not imported in gt.js, so Best laps and the cup's results threw: minigames-check gt and gtcup. The bikes read a pad through the cars' hands, which the Controls page had rewritten without it, so with a pad plugged in a bike never started: minigames-check film and hands-dhsteps; the bikes have their own reader now (`src/input/padread.js`). Start on a pad paused a car twice in one frame, which is not at all: hands-gtring and hands-drhoshi; Start is the shell's. A room's race never got its take's length (`TAKE_MS`): driftroom-check. None of these is a thing `node --check` sees. The TypeScript compiler run over src/main.js with checkJs, read for names and methods that exist nowhere, finds all but the last kind in a minute and is worth running after any merge.
+
+Checks on the joined tree: minigames-check menu, tracks, pattern, fit, frontdoor, yard, hands on all four, gt, gtcup, gthours, gtfilm, gtsound, gttouch, gttrack, gtwheel, drive, drivetouch, drivewheel, drivecircuit, drivering, ride, rideedges, ridebreaks, ridetouch, surf, film; together-shots downhill, surf, gt, drive, drivecircuit, rounds, ridemove, the four cards, gamehostmaps, groundpad (downhill and surf failed beside others and passed alone); check:downhill 56, check:surf 69, check:venues 36, check:rig 146, check:wheel 64, check:driftroom, check:steamlock, check:rides against the new board, net-selftest, tips, padnav.
+Known and open: `check:drive` 533 passed and 141 failed (539 and 135 before the join), rivals and helped newcomers on the measured roads, with the drift thread; `check:gt` 227 and 2, rivals who do not pass each other, with the GT thread; `check:ride` 84 and 1, new words not yet in the nine languages. Not run: `npm run verify`. Not driven by a person.
+Latency: the flight path of a quad is not touched. Start is read where it was. No draw, pass or material added by the join.
+## 2026-12-23 | performance | A late or stuttering picture is noticed in any game mode and one step down is offered
+
+- Asked: the owner, "for performance, can we detect dropped frames, hitches, and low fps in any game mode and suggest an appropiote graphics setting to ensure performance is adequat?" Draft, for the owner's word. No physics, ABI or build change.
+- What exists already: Auto graphics watches flight and the title and moves the resolution and the preset by itself. What had nobody watching: a pilot on a preset picked by hand, and a film. Hitches were counted nowhere.
+- New `src/render/perfwatch.js`, called once a frame from the loop's flying condition (`mode === 'flight' && ui.screen === 'flight'`, not a replay, world live, no swap), which every game shares: solo, rooms and each mini game. A late frame is over 1.5 display periods, a hitch over 3 periods and 50 ms. A window is 10 s; bad at a tenth late or five hitches. The offer needs 3 bad windows of the last 4, so a load, a shader compile or one freeze (one window) never makes it. Nothing counts for 4 s after a start, a pause, a menu, a hidden tab, a map swap or any change of preset or scale.
+- What is offered: one preset down; on Low the Render scale at 75 percent; nothing on Auto (Auto acts on the same evidence) except in a film, which Auto does not watch. Shown only as two rows under Resume on the pause page and under the first row on the results page, never mid flight. Taking it sets the preset by hand and ends Auto's say, as picking one in Settings does. Not now twice and it is left alone for good (own storage key `webfpv.perfsuggest.v1`).
+- LATENCY: a few compares and adds per frame on numbers the loop already has, no allocation, no DOM, no storage in the loop. The offer is built once and read when a menu is built. Not timed on a graphics card (none here).
+- Declined: a toast or card mid flight (the owner's rule, and attention costs frames); offering Medium to a pilot on Auto (Auto already moves it).
+- Checks run on this tree: `check:perfwatch` (new, 23 checks, Node), `check:perfoffer` (new, headless Chromium: no offer mid flight, rows under Resume, take sets Medium by hand, Not now twice is final), `lint:frame`, `lint:boot`.
+- Not run: `npm run verify`, `node scripts/shots.js`. The pause page's look was not seen. Not flown by a person. Steam not touched. The four new mini games live on branch claude/project-thread-gmg7wi, which this does not touch; the hook names no game, so they are watched once that branch lands.
+
+### 2026-12-23 | the owner's "do a full bug sweep, ensure we have test coverage and then push to main"
+
+- Approval: the owner, 02:24Z, "do a full bug sweep, ensure we have test coverage and then push to main". Latency effect unchanged from the entry above: a few adds a frame, nothing shown mid flight.
+- Found in my own change on reading it back, both fixed: (1) the offer was also on the results page, where taking it rebuilds the world and leaves for the title (syncWorld's STAY_SCREENS has no results), so it is on the pause page only now; (2) the watch and the offer were cleared on every menu press, and an offer made for High stayed up after the pilot changed to Medium, so both now follow the preset, Auto flag and Render scale and nothing else.
+- Coverage added: `check:perfoffer` now holds no offer on results, the offer kept across a plain Resume, and the offer dropped when the preset changes. `check:perfwatch` follows the key guarded reset.
+- A flake in the new browser check was my own: headless frames slow enough to read as a pause clear a verdict set from outside. The check sets it until it takes; in the page the verdict is reached in the frame that reads it.
+- Run on this tree: `check:perfwatch`, `check:perfoffer` (three runs), `lint:frame`, `lint:boot`, `lint:quality`, `npm run verify` 17 of 18 with check 1 skipped (no emcc here, same as every turn). Not run: `shots`, `lint:shell`, `lint:input` (container font baseline). Not flown, not timed on a graphics card.
+- Declined: a sweep of the whole repository beyond this change. The last one was 2026-12-09 (PRs 307, 308), and fanning out agents is not asked for.
+
+## 2026-12-23 | performance | The slow picture offer, hunted again: it missed the case it was built for
+
+- Asked: the owner, 02:32Z, "one more bug hunt". Draft; main has the version below with these faults. No physics, ABI or build change.
+- Faults in what went to main at 5dbc2556, each fixed:
+  1. It timed frame callbacks, not drawn frames. On an overloaded card the GPU guard holds every other draw while callbacks still come at 60, so the pilot sees 30 and the watch read a perfect 60. It times the gap between draws now.
+  2. On Low it offered Render scale 75, which is not on that row (100, 85, 70, 55), so loadSettings threw it away on the next visit. It offers the row's next step.
+  3. `src/fresh.js` was stale: the new module was not in the preload list or given the deploy's address, so after a later deploy a browser could pair a cached old copy with a new main.js. `lint:preload` says so and was not run before that push. Regenerated.
+  4. An offer made on one map stayed up on the next. A swap or rebuild forgets it.
+  5. Two more rows on the pause page pushed Quit to title 78 px further down at 1280 by 720. It is one row now, in the Flight feel form's place while it is up.
+  6. A gap over half a second was read as a pause and wiped the evidence, so the worst freezes hid themselves, and a pilot pausing every half minute was never offered anything. The loop says when it is not flying, and closed windows are kept across a pause.
+  7. Races and scored runs end on the results page, which had no offer. The reason given above, that taking it there loses the results, was wrong: it was read off a comment and never tried. A rebuild of the same map keeps the page, and the check holds it to that.
+  8. The film exception did nothing: that flag is the title's thumbnail reel. Filming in flight is on Auto's watch like any flight. Removed.
+- And two it would have got wrong: a pilot's own frame cap (30 at 30 is not late) and frames held up by the page's own script, which no graphics setting fixes.
+- Changed with 5: there is no Not now row. Passing it over on two pages puts it away for the visit, two such visits for good.
+- LATENCY: the same few adds a frame, one clock read fewer, nothing mid flight. By reading; not timed on a graphics card.
+- Run on this tree: `check:perfwatch` (rewritten), `check:perfoffer` (rewritten: the verdict comes by the loop's own path; on 5dbc2556 it fails), `lint:preload`, `lint:frame`, `lint:boot`, `lint:quality`, `check:autolow`, `check:fresh`, `npm run verify` 17 of 18 with check 1 skipped (no emcc). `check:features` 189 of 190: the "4 stars" line in its quad scene fails the same way on 5dbc2556, so it is not this change's, and it is not looked into. Pause and results pages looked at in pictures at 1280 by 720.
+- Not run: `lint:shell`, `lint:input`. Not flown. Not seen: the row inside a room, a career lesson or a mini game's pause, whose lists are shorter.
+- To main: the owner tapped "Push to main" at 03:04Z on the card "Push the eight fixes to main now, or fly them first?". A fast forward from 5dbc2556, so the tree is the one checked above with this line added.
+
+## 2026-12-23: main joined into the four games, and what the smoother picture offer does on a ride
+
+- The review of the new games, still a draft, no word yet for test, main or Steam. No physics, ABI or build change.
+- Main's smoother picture offer (862576f1) merged. On a ride, a drive or a wave it offered the next preset down, and another preset builds the map again, so pressing it ended the run and left the pause page of a race over a parked quad. There it is only ever the Render scale now, which changes nothing but the size drawn. Getting on or off the bike or the car drops the evidence and the offer: what was late in the air says nothing about the road. `check:perfoffer` has a bike for it.
+- The quad's instruments (the OSD, the sticks, the air slider, the target lock) are no longer worked out or drawn while a game on the ground is up.
+- LATENCY: a little less script a frame on a ride, nothing added in flight. By reading, not timed on a graphics card.
+- Known: `minigames-check drivecircuit` fails its judged run on The Hollow with no points, and `check:drive` 141 lines, both the drift rivals' driving on tight roads, which the drift thread is on.
+- Seen in the desktop build's own pictures, on a machine drawing in software: a race on a newly picked circuit came out from under its loading screen with the parked quad in the picture and the race's instruments over it. The loading screen went on the first pass of the loop, and that pass's draw had been held back by the GPU guard (or a frame cap), so the canvas still had the picture from before. It waits for a pass that drew. The same for the first frame of any map. LATENCY: one boolean a frame, no draw added.
+
+## 2026-12-23 | rooms | Film live races from the lobby
+
+- Ask (the owner, 2026-12-23 01:37Z): "i should be able to see current live races in the lobby and jump into any of them as a fpv quad pilot to film, (but not race the car, if there is a race underway)".
+- The board lists the round going on in every room (`live: { kind, phase }`) and `/api/rooms/live` lists the listed rooms with one on, from any card (board draft PR, first to deploy). The Open rooms page shows them in a Live now band over the tab, each card with Live or Starting on it and "Film it from a quad". Boards without the route show no band.
+- A page that comes in after the lights has no row in the round (the board never gave one), so `together.roundWatch()` is true for it and `rideStart` refuses a car with "A race is on. Film it from your quad". It is said once a round on arrival. B works as before once the round is over. A pilot who had a row and got out to film keeps the right to get back in.
+- Check: `node scripts/together-shots.js --only=live` (new), `--only=lobby`: pass against the board branch. Not flown by a person, no GPU timing.
+- Latency: no change to the flight loop or the input path. One extra fetch every 15 s while the lobby page is up, and a boolean read when B is pressed in a room.
+- Found, not mine: this file holds merge conflict markers at the 2026-12-22 GT entry (lines 80299 to 80364), from the joined branch.
+
+## 2026-12-23: drift's last four places and the live race films joined
+
+- The owner, 09:15Z: "We will hold off going to main till all the mini games are complete". Everything here stays on the draft.
+- Joined: the drift branch at fbf767b4 (eight real places, rewritten rivals) and PR 327 (live races in the lobby, filmed from a quad). Two clashes, both in the words said on joining a room with cars: a pilot who came in after the lights is told to film, and one who can have a car is told of B.
+- Run on this tree: `check:drive` 1087, `check:venues` 80, `check:steamlock`, `lint:boot`; `together-shots` live, lobby, gt, drive; `minigames-check` drivecircuit (red this morning, green with the new rivals), gt, gtcup, tracks, drive, pattern, menu, fit: all pass. `check:gt` 227 and 2 red: at State and Elite no rival passes another after the first twenty seconds, which the GT thread is on.
+- `check:lists` posted hill times the board stopped believing when the tracks grew to two minutes. Its times are twenty seconds longer, nothing it asks is changed, and it passes.
+- Not run: `npm run verify`. Not driven by a person, no graphics card timing.
 ## 2026-12-23, Big wave surfing: how the eight new spots ride, and what a mark is made of (draft, not on main)
 
 `surfmodel.js`, `surfjudge.js`, `surfbot.js`, `spots.js`, small fixes in `surf.js` and `surflesson.js`, and

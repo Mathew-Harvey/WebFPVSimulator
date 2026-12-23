@@ -14,8 +14,9 @@
  * so the rider goes by the bar's own transition (Loading.follow), and the
  * wheels, the picture's drift and the speed lines are transform animations.
  *
- * Fetched only when one of the two maps is, with one picture each, so nobody
- * else pays for it.
+ * Fetched only for somebody on the way into one of the games, with one
+ * picture each, so nobody else pays for it: a pilot who picked the same place
+ * to fly a quad in has the page's own screen (coverSide in src/main.js).
  *
  * This file is part of WebFPVSimulator.
  *
@@ -52,14 +53,32 @@ const COVERS = {
   gtparco: { name: 'Parco Veloce', line: 'Flat out under the old trees, then brake later than that', tag: 'GT racing', car: 'gt' },
   gtardennes: { name: 'Ardennes', line: 'Down the hill, through the dip and up over the blind crest', tag: 'GT racing', car: 'gt' },
   gteifelgp: { name: 'Eifelwald Short', line: 'Wheel to wheel from the hairpin to the last chicane', tag: 'GT racing', car: 'gt' },
+  drhoshi: { name: 'Hoshizaka Drift Park', line: 'Off the drop sideways, and do not look at the wall', tag: 'Sideways', car: 'drift' },
+  gtreiho: { name: 'Reiho Speedway', line: 'A mile flat out under the white mountain, and then the brakes', tag: 'GT racing', car: 'gt' },
+  gtmount: { name: 'Mount Banksia', line: 'Up one side of the mountain, down the other, walls all the way', tag: 'GT racing', car: 'gt' },
+  gtridge: { name: 'Golden Ridge', line: 'Over the blind crest and down the drop in the golden hills', tag: 'GT racing', car: 'gt' },
+  gtnuit: { name: 'Grande Nuit', line: 'Lights on, flat through the pines, and the sun nearly gone', tag: 'GT racing', car: 'gt' },
+  drkiri: { name: 'Kirigaoka Circuit', line: 'One long left, then throw it the other way', tag: 'Sideways', car: 'drift' },
+  drtoge: { name: 'Yamagiri Pass', line: 'Five hairpins in the dark, one after the other', tag: 'Sideways', car: 'drift' },
+  drfuta: { name: 'Futamine Circuit', line: 'Flat out across the plain, then hold the slide all the way round', tag: 'Sideways', car: 'drift' },
+  drmomi: { name: 'Momijisawa Circuit', line: 'Down the straight, flick it in and dance back up the valley', tag: 'Sideways', car: 'drift' },
+  drharbor: { name: 'Port Calista', line: 'City streets by the sea, and a wall on both sides of them', tag: 'Sideways', car: 'drift' },
+  drclay: { name: 'Copper Hollow', line: 'Red hills and tall pines, down into the dip and up under the bridge', tag: 'Sideways', car: 'drift' },
+  drbowl: { name: 'Palmera Speedway', line: 'Back bumper on the wall, all the way round the bank', tag: 'Sideways', car: 'drift' },
   drift: { name: 'Drift Matsuri', line: 'Flat out under the cherry trees', tag: 'Sideways', car: 'drift' },
   dock: { name: 'Kamome Wharf', line: 'Sideways between the containers at sundown', tag: 'Sideways', car: 'drift' },
   ekimae: { name: 'Ekimae Drift', line: 'City streets, walls both sides, no room to be shy', tag: 'Sideways', car: 'drift' },
 };
 export const hasCover = (id) => Boolean(COVERS[id]);
 
+/*
+ * THE TIPS. Whoever reads one has answered the first question already, so a
+ * list is for a player on the way to the bars, the board or the wheel, and
+ * FILM has the ones for a pilot on the way to film it. What a tip calls a key,
+ * a button or a row has to be there: npm run check:tips reads every one of
+ * them against the game's own keys and the words on its pages.
+ */
 const TIPS_KEYS = [
-  'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
   'W pedals, S brakes, A and D steer. On a pad the triggers pedal and brake. On a radio it is all on the right stick.',
   'Hold Space on the way up a ramp and let go at the lip. A good pop buys you more air.',
   'The inside of a corner is shorter, and holding it throws you out faster.',
@@ -67,26 +86,27 @@ const TIPS_KEYS = [
   'Pull back with S on a big jump for a backflip. Q and E whip the bike. Land straight.',
   'Tap the brake with the bars over and the back wheel comes round. Drifts, flips and whips all pay.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
-  'The rider beside you is on the next medal\'s time. Stay with them and it is yours.',
+  'One rider, one hill, one clock. Every split is against the next medal, green when you are up on it.',
   'Brake before the corner and not in it. Look where you want to go and let it run.',
   'Land on the slope and not on the flat. The bike keeps its speed and so do you.',
-  'V changes the camera. Try the bot quad behind you, then race your own best.',
-  'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
-  'Filming? Two riders in one picture score half as much again, and two over a gap is the money shot.',
+  'V changes the camera. G puts your own best run on the track beside you.',
+  'Rather film it? Pause and pick Film from a quad.',
 ];
 const TIPS_TOUCH = [
-  'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
   'Drag on the left to steer. Hold Pedal to go and Brake before the corners.',
   'Hold Hop on the way up a ramp and let go at the lip. Brake in the air is a backflip.',
   'The inside of a corner is shorter, and holding it throws you out faster.',
   'Tricks, drifts and tight corners in a row build flow. Each one is worth more than the last.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
-  'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
-  'Filming? Two riders in one picture score half as much again, and two over a gap is the money shot.',
+  'Rather film it? Pause and pick Film from a quad.',
+];
+const FILM_BIKE = [
+  'Stay close, stay low, and hold the rider in the frame through the jump.',
+  'One rider comes down at a time. Be at the gate before they drop in, and hold them in frame over a gap for the money shot.',
+  'Want a go on the bike? Pause and pick Ride it yourself.',
 ];
 
 const SURF_KEYS = [
-  'Surf it or film it. Pick Surf and you are on the board. Pick Film and you are the camera.',
   'Let go of the rope with W when the wave stands up. Early and you miss it, late and it takes you with it.',
   'Turn hard at the bottom and harder at the top. The closer to the lip, the more the judges give.',
   'The bar at the bottom is how near the curl is. The green part is where the power is.',
@@ -99,20 +119,23 @@ const SURF_KEYS = [
   'Go from one move straight into the next. While the flow bar is up, everything is worth more.',
   'Three waves a heat and your best two count, so the third one is for showing off.',
   'V changes the camera. See the barrel from your own eyes at least once.',
-  'Filming? Low and in front of them is the shot. Inside the barrel is the other one.',
+  'Rather film it? Pause and pick Film from a quad.',
 ];
 const SURF_TOUCH = [
-  'Surf it or film it. Pick Surf and you are on the board. Pick Film and you are the camera.',
   'Drag on the left to turn. Let go of the rope when the wave stands up.',
   'Turn hard at the bottom and harder at the top. The closer to the lip, the more the judges give.',
   'Slow down on the shoulder and the barrel comes to you.',
   'Hold Pop down the face and let go at the bottom to pump up some speed. Stall in the air is a backflip.',
   'Hold Pop on the way up and let go at the lip to fly. Hold it again up there for a hand on the board.',
   'Go from one move straight into the next. While the flow bar is up, everything is worth more.',
-  'Filming? Low and in front of them is the shot. Inside the barrel is the other one.',
+  'Rather film it? Pause and pick Film from a quad.',
+];
+const FILM_SURF = [
+  'Low and in front of them is the shot. Inside the barrel is the other one.',
+  'Stay close and stay smooth, and keep the surfer in the middle of the picture.',
+  'Want a go on the board? Pause and pick Surf it yourself.',
 ];
 const TIPS_GT = [
-  'Race it or film it. Pick Race it and you are in the car. Pick Play with bots and you are the camera.',
   'W to go, S to brake, A and D to steer. On a pad it is the triggers and the stick, on a radio the right stick.',
   'The arrows on the road are the racing line. Green is go, amber is get ready, red is brake.',
   'Slow in, fast out. Brake while the car is straight and be back on the power early.',
@@ -123,18 +146,22 @@ const TIPS_GT = [
   'Spun it? Press R and a marshal puts you back on the road.',
   'Practice on your own first. Your best lap drives round with you as a ghost.',
   'When the race is done, watch the film. The circuit has a camera at every corner.',
+  'Rather film it? Pause and pick Film from a quad.',
 ];
 const TIPS_GT_TOUCH = [
-  'Race it or film it. Pick Race it and you are in the car. Pick Play with bots and you are the camera.',
   'Drag on the left to steer. Hold Go, and with Full help it brakes for the corners.',
   'The arrows on the road are the racing line. Green is go, amber is get ready, red is brake.',
   'Tuck in behind the car in front on a straight. The air is thinner there and you will catch it.',
   'When the race is done, watch the film. The circuit has a camera at every corner.',
 ];
+const FILM_GT = [
+  'Stay close and stay smooth, and keep the car in the middle of the picture.',
+  'Cut across the inside of a corner and be waiting for them at the way out.',
+  'Want a go in the car? Pause and pick Race it yourself.',
+];
 
 /* The roads with drift cars on them (src/game/drift/drive.js). */
 const TIPS_CAR = [
-  'Drive it or film it. Pause and pick Drive a drift car, or fly your quad after the ones already out there.',
   'Going in: off the gas, turn, and pull the hand brake. When the tail comes round, get back on the gas.',
   'Then steer the way you are sliding. The gas holds the slide, not the wheel.',
   'Too far round? Ease off the gas. Straightening up? Give it more.',
@@ -144,11 +171,26 @@ const TIPS_CAR = [
   'Chasing in a battle? Match their angle and stay on their door.',
   'V changes the camera. The film of your run is cut from all of them.',
   'The dark rubber on the road is where the good line goes. Follow it.',
+  'Rather film it? Pause and pick Film from a quad.',
 ];
 const TIPS_CAR_TOUCH = [
   'Drag on the left to steer. Hold Gas on the right, and Hand to throw the tail out.',
-  ...TIPS_CAR.slice(1, 8),
+  ...TIPS_CAR.slice(0, 7),
 ];
+const FILM_CAR = [
+  'Stay close and stay smooth, and keep the car in the middle of the picture.',
+  'Both cars of a battle in one picture is the shot, door to door and full of smoke.',
+  'Want a go in the car? Pause and pick Drive it yourself.',
+];
+
+/* Every list by game, for the screen and for the check: the player's with
+ * keys, the player's on glass, and the filmer's. */
+export const TIPS = {
+  bike: [TIPS_KEYS, TIPS_TOUCH, FILM_BIKE],
+  surf: [SURF_KEYS, SURF_TOUCH, FILM_SURF],
+  gt: [TIPS_GT, TIPS_GT_TOUCH, FILM_GT],
+  drift: [TIPS_CAR, TIPS_CAR_TOUCH, FILM_CAR],
+};
 
 const CSS = `
 #loading.is-ride:not([hidden]) { display: block; }
@@ -244,10 +286,11 @@ const CAR = `<svg viewBox="0 0 150 62" fill="none" stroke-linecap="round" stroke
 <path d="M9 47 141 47" stroke="#0b1116" stroke-width="5"/></svg>`;
 
 /*
- * Dress `loading` for map `id`, until its next run or a failure. `base` is
- * where assets/ is.
+ * Dress `loading` for map `id`, until its next run or a failure. `film` is a
+ * pilot on the way to film the game and not to play it. `base` is where
+ * assets/ is.
  */
-export function dressLoading(loading, id, base = '') {
+export function dressLoading(loading, id, film = false, base = '') {
   const c = COVERS[id];
   const { root } = loading;
   if (!c || !root || root.classList.contains('is-ride')) {
@@ -292,8 +335,7 @@ export function dressLoading(loading, id, base = '') {
   const go = make('div', 'rc-go', `<div class="rc-bike${c.car ? ` is-car is-${c.car}` : ''}"><div class="rc-dust"><u></u><u></u><u></u></div>${c.look ? '' : '<div class="rc-w a"></div><div class="rc-w b"></div>'}<div class="rc-bob">${drawn}</div></div>`);
   hill.append(track, go);
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  const tips = c.look === 'is-surf' ? [SURF_KEYS, SURF_TOUCH] : c.car === 'gt' ? [TIPS_GT, TIPS_GT_TOUCH] : (c.car ? [TIPS_CAR, TIPS_CAR_TOUCH] : [TIPS_KEYS, TIPS_TOUCH]);
-  loading.lines = tips[coarse ? 1 : 0];
+  loading.lines = TIPS[c.look ? 'surf' : c.car || 'bike'][film ? 2 : (coarse ? 1 : 0)];
   loading.follow(go);
   root.classList.add('is-ride');
   if (c.look) {

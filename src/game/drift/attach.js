@@ -28,10 +28,16 @@
 import * as THREE from 'three';
 import { DrawnCar, POSE, P, lerpPose } from '../../car/drawncar.js';
 import { DRIFT_KITS, kitCar } from '../../car/cars-drift.js';
-import { CarFx } from '../../car/fx.js';
+import { CarFx, smokeIn } from '../../car/fx.js';
 import { isDriftCar, driftRoadOf } from './course.js';
 
 const FRIENDS = 7;
+/* A room holds more than there are bodies for, so the bodies are the nearest
+ * ones': one is handed over when somebody without one is this share of the
+ * distance off of whoever is furthest, and not again for this long, ms, or two
+ * cars at one distance would flicker. */
+const NEARER = 0.7;
+const HAND_MS = 1500;
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 
@@ -51,7 +57,7 @@ export function lightFor(look, cheap = false) {
   };
 }
 
-function smokeFor(look, most, skids) {
+export function smokeFor(look, most, skids) {
   const T = look && look.time;
   const c = new THREE.Color(0xf4efe6);
   const s = new THREE.Color(0xaea4cc);
@@ -86,28 +92,61 @@ class Guests {
     this.list = [];
     this.fx = null;
     this.held = false;
+    /* where they are looked at from, [x, y, z], once somebody drives here; and
+     * whether that somebody is in the middle of a run, when a body that has
+     * been handed over keeps the paint it has: another car's is painted when
+     * there is time to */
+    this.eye = null;
+    this.busy = false;
+    this.handed = 0;
+  }
+
+  /* Whose body goes to somebody at (x, z) who has none, or null. */
+  spare(x, z, now) {
+    const E = this.eye;
+    if (!E || now - this.handed < HAND_MS) {
+      return null;
+    }
+    let far = null;
+    let most = ((x - E[0]) ** 2 + (z - E[2]) ** 2) / (NEARER * NEARER);
+    for (const g of this.list) {
+      const d = (g.x - E[0]) ** 2 + (g.z - E[2]) ** 2;
+      if (d > most) {
+        most = d;
+        far = g;
+      }
+    }
+    if (far) {
+      this.handed = now;
+      far.on = false;
+    }
+    return far;
   }
 
   /* `kit` is the car and the paint they said they are in (kitOf), or -1 for
-   * nobody has said: one is made up for them until they do. */
+   * nobody has said: one is made up for them until they do. Says whether they
+   * have a body here: a name over nothing is a name in the way. */
   put(id, pose, name, now, fxOf, kit = -1) {
     if (this.held) {
-      return;
+      return true;
     }
     let g = this.list.find((q) => q.id === id) || this.list.find((q) => q.id < 0);
-    if (!g) {
-      if (this.list.length >= FRIENDS) {
-        return;
+    if (!g && this.list.length >= FRIENDS) {
+      g = this.spare(pose.px, pose.pz, now);
+      if (!g) {
+        return false;
       }
+    }
+    if (!g) {
       const n = this.list.length;
       const mine = kit >= 0 ? kit : (n * 5 + 5) % DRIFT_KITS;
       const car = this.build(mine);
       g = {
-        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 },
+        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, still: 0, clear: false, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 },
       };
       this.list.push(g);
     }
-    if (kit >= 0 && kit !== g.kit) {
+    if (kit >= 0 && kit !== g.kit && !this.busy) {
       /* they have changed cars, or somebody else has this place now */
       g.car.dispose();
       g.car = this.build(kit);
@@ -130,11 +169,17 @@ class Guests {
       g.vx = 0;
       g.vz = 0;
       g.yawRate = 0;
+      g.still = 0;
+      /* put down here, and not driven here: ./drive.js lets nobody be hit
+       * until they have once been clear of the driver */
+      g.clear = false;
     } else {
       const dx = pose.px - g.x;
       const dz = pose.pz - g.z;
       const went = Math.sqrt(dx * dx + dz * dz);
-      if (went < 6) {
+      if (went >= 6) {
+        g.clear = false;
+      } else {
         const a = 1 - Math.exp(-dt * 12);
         g.dist += went;
         g.vx += (dx / dt - g.vx) * a;
@@ -155,6 +200,7 @@ class Guests {
     const u = g.vx * hx + g.vz * hz;
     const v = -g.vx * hz + g.vz * hx;
     const speed = Math.sqrt(u * u + v * v);
+    g.still = speed < 0.6 && dt < 0.5 ? g.still + Math.max(0, dt) : 0;
     const slip = speed > 2 ? Math.atan2(v, Math.max(u, 0.5)) : 0;
     const lit = Boolean(pose.ride & 0x40);
     const p = g.car.pose;
@@ -185,6 +231,7 @@ class Guests {
       this.fx = fxOf();
     }
     this.fx.from(20 + this.list.indexOf(g), p, g.body, dt > 0 && dt < 0.2 ? dt : 0);
+    return true;
   }
 
   build(kit) {
@@ -243,14 +290,16 @@ const FILM_STRIDE = POSE + 1;
  * THE FILM a pilot shot of the cars, in the shape src/game/reel.js asks
  * for: every drift car on the map and every friend's, as they were drawn.
  */
-class CarFilm {
+export class CarFilm {
   constructor(carSet, guests) {
     this.FILM_MOST = FILM_MOST;
     this.FILM_STRIDE = FILM_STRIDE;
     this.set = carSet;
     this.guests = guests;
     this.pose = new Float32Array(POSE);
-    this.near = { d: 0, v: 0, air: false };
+    this.near = {
+      d: 0, v: 0, air: false, k: -1, revs: 0, throttle: 0, side: 0,
+    };
     this.t = 0;
   }
 
@@ -337,6 +386,13 @@ class CarFilm {
         N.d = d;
         N.v = this.pose[P.speed];
         N.slide = Math.max(this.pose[P.smokeL], this.pose[P.smokeR]);
+        /* and what it sounds like, for ../../car/passing.js */
+        N.k = k;
+        N.revs = this.pose[P.revs];
+        N.throttle = this.pose[P.throttle];
+        const lx = eye[3] - eye[0];
+        const lz = eye[5] - eye[2];
+        N.side = ((this.pose[2] - eye[2]) * lx - (this.pose[0] - eye[0]) * lz) / ((Math.hypot(lx, lz) || 1) * (d || 1));
       }
     }
     return N;
@@ -384,7 +440,7 @@ export function attachDrive(map, { traffic, look, carSet, doc, quality, low = nu
     clear: (a, b) => !K || !K.segmentCrossesAny(a[0], a[1], a[2], b[0], b[1], b[2]),
     guest: (id, pose, handle, now, kit) => guests.put(id, pose, handle, now, fxOf, kit),
     sweep: (now) => guests.sweep(now),
-    play: () => import('./drive.js').then((m) => m.Drive),
+    play: () => Promise.all([import('./drive.js'), import('./trim.js')]).then(([m, t]) => t.dressed(m.Drive, map.id)),
     dispose: () => guests.dispose(),
   };
 }
@@ -400,14 +456,14 @@ export function driftersOf(dh, map) {
     const group = new THREE.Group();
     group.name = 'drifters';
     map.scene.add(group);
-    const guests = new Guests(group, {
+    const guests = new Guests(group, map.light || {
       sky: map.sky.mid, low: 0x5d5a74, sun: 0xfff0cf, cheap: dh.quality === 'low',
     });
     let fx = null;
     const fxOf = () => {
       if (!fx) {
         fx = new CarFx({
-          light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438, most: dh.quality === 'low' ? 130 : 240, skids: false,
+          ...smokeIn(map.light && map.light.night), most: dh.quality === 'low' ? 130 : 240, skids: false,
         });
         if (dh.veil) {
           dh.veil(fx);

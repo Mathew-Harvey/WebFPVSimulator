@@ -19,18 +19,41 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ring } from '../../maps/gtring/course.js';
+import { CIRCUITS } from '../../maps/gtring/circuits.js';
+import { perRing, pointAt, ring } from '../../maps/gtring/course.js';
+import { circuitGround } from '../../maps/gtring/ground.js';
+import { buildLayout } from '../../maps/gtring/layout.js';
 import { Walls, courseOf } from './course.js';
 
 /* The stretches of each: [name, from, to], metres round the lap. `to` past the
- * lap's length goes on over the line. The first is the one to begin on. */
+ * lap's length goes on over the line. The first is the one to begin on. Each
+ * has a run up on a straight and is laid over the corners as they were
+ * surveyed (`corner` in ../../maps/gtring/real/): a circuit that is measured
+ * again has its stretches looked at again. */
 export const STRETCHES = {
   gtring: [['Suzume and Kabuto', 1690, 2612], ['Torii', 1110, 1420], ['Tobari', 640, 960]],
-  gteifel: [['The Carousel', 14370, 15110], ['Hunters Brook', 3800, 4560], ['Weir Drop', 10130, 10990], ['Dark Forest', 8010, 8330]],
-  gtparco: [['Chestnut Bend', 2920, 3200], ['Second Chicane', 2190, 2480]],
-  gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Spring Hairpin', 440, 760], ['Quarry Bend', 4980, 5260], ['Bus Halt', 6780, 7090]],
-  gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Millpond Bend', 1960, 2240], ['Castle', 3540, 3990]],
+  gteifel: [['The Teacup', 14370, 15110], ['Otter Brook', 3800, 4560], ['Millers Drop', 10130, 10990], ['Owl Wood', 8010, 8330]],
+  gtparco: [['Chestnut Bend', 2745, 3000], ['Second Chicane', 2010, 2290]],
+  gtardennes: [['Woodcutters to Foresters', 2390, 3470], ['Lantern Hairpin', 350, 600], ['Quarry Bend', 4890, 5160], ['Tollgate', 6690, 6975]],
+  gteifelgp: [['The Bowl', 595, 1400], ['The Hollow', 2355, 2700], ['Chapel Bend', 4735, 5060], ['Duckpond Bend', 1640, 2060], ['Castle', 3355, 3830]],
+  gtreiho: [['Kasumi to Yuhi', 3010, 3840], ['Kappa Hairpin', 1880, 2140], ['Ishidan', 2715, 3260]],
+  gtridge: [['The Laundry Chute', 2540, 3080], ['Dry Lake', 520, 860], ['Last Fence', 3370, 3610]],
+  gtmount: [['Snakebite and Boomerang', 3850, 4160], ['Magpie Corner', 400, 650]],
+  gtnuit: [['La Cuvette and Le Hameau', 9960, 10530], ['Porte du Ciel', 970, 1270], ['Rond-Point', 7880, 8110]],
+  /* and the drift places (../../maps/gtring/venues.js): what is judged there
+   * first */
+  drhoshi: [['The Wall and the Bowl', 48, 330], ['Hilltop to the Drop', 376, 600], ['The Wall to the Climb', 40, 420]],
+  drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],
+  drtoge: [['The Five Hairpins', 2620, 3440], ['The Long Hairpin', 1840, 2360], ['The Top Hairpin', 1000, 1236], ['Fox Bend', 740, 1236], ['The Lookout', 220, 710]],
+  drbowl: [['The Full Run', 640, 1358], ['The Small Bank', 296, 592], ['The Island', 480, 720], ['The Big Bank', 640, 1008]],
+  drfuta: [['The Judged Run', 110, 760], ['The Bridge', 760, 1110], ['The Far Hairpin', 1150, 1450]],
+  drmomi: [['The Judged Run', 270, 700], ['The Snake', 560, 960], ['The Way Home', 1440, 1700], ['Stone Bend', 1140, 1376]],
+  drharbor: [['The Arena Run', 2440, 2960], ['The Gate', 2440, 2836], ['Pier Street', 1560, 1790], ['Arcade Corner', 1120, 1350]],
+  drclay: [['Down to the Bridge', 3440, 4070], ['The Far End', 1920, 2340]],
 };
+/* What a stretch is known by, in a pilot's bests and in a room: both its ends,
+ * because two of them may begin at the same metre. */
+export const stretchId = (id, [, from, to]) => `${id}:${from}-${to}`;
 const LAP = 'The whole lap';
 const RIM = 0.14;
 
@@ -48,6 +71,8 @@ function piece(R, i0, m, opts) {
    * side low: the bots drive by both */
   C.rise = new Float32Array(C.n);
   C.lean = new Float32Array(C.n);
+  /* and how far off the middle they go to clip, where the lane is very wide */
+  C.roam = CIRCUITS[R.id] ? CIRCUITS[R.id].roam || 0 : 0;
   const per = C.length / (opts.closed ? m : m - 1);
   for (let i = 0; i < C.n; i += 1) {
     const at = i0 + Math.round((i * C.ds) / per);
@@ -64,6 +89,15 @@ function piece(R, i0, m, opts) {
  * that is the last place to be handed a drift car. */
 export function circuitCourse(id, name, which, from = -1) {
   const R = ring();
+  if (which < 0 && R.gone) {
+    /* a road with two ends: the whole of it is from the one to the other */
+    const m = Math.floor(R.end / R.step) - 4;
+    const C = piece(R, 2, m, { id: `${id}:lap`, name, closed: false });
+    C.part = 'The whole road';
+    C.i0 = 2;
+    C.m = m;
+    return C;
+  }
   if (which < 0) {
     const C = piece(R, 0, R.n, { id: from < 0 ? `${id}:lap` : `${id}:lap:${from}`, name, closed: true, laps: 1, start: 0 });
     const s = from < 0 ? R.startS : STRETCHES[id][from % STRETCHES[id].length][1];
@@ -78,16 +112,45 @@ export function circuitCourse(id, name, which, from = -1) {
   const [part, a, b] = S[which % S.length];
   const i0 = Math.round(a / R.step);
   const m = Math.round((b - a) / R.step) + 1;
-  const C = piece(R, i0, m, { id: `${id}:${a}`, name: `${name}, ${part}`, closed: false });
+  const C = piece(R, i0, m, { id: stretchId(id, S[which % S.length]), name: `${name}, ${part}`, closed: false });
+  /* the road goes on behind it: where a room's cars line up */
+  C.before = (back, d) => pointAt(a - back, d, {});
   C.part = part;
   C.i0 = i0;
   C.m = m;
   return C;
 }
 
+/* What stands at a drift place, as ./course.js takes it: every solid of its
+ * layout, two ends and a radius, or the two corners of a box. */
+const solids = perRing(() => {
+  const { parts } = buildLayout();
+  const K = {
+    ax: [], ay: [], az: [], bx: [], by: [], bz: [], r: [], box: [],
+  };
+  for (const p of parts) {
+    if (p.solid === false) {
+      continue;
+    }
+    const [a, b, r] = p.t === 'box' ? [p.lo, p.hi, 0] : [p.a, p.b, p.r];
+    K.ax.push(a[0]);
+    K.ay.push(a[1]);
+    K.az.push(a[2]);
+    K.bx.push(b[0]);
+    K.by.push(b[1]);
+    K.bz.push(b[2]);
+    K.r.push(r);
+    K.box.push(p.t === 'box' ? 1 : 0);
+  }
+  return K;
+});
+
 /* What stands either side of it, and of what leads on from both its ends. */
 export function circuitWalls(C) {
   const R = ring();
+  if (R.venue) {
+    return Walls.of(solids(), C, circuitGround().floor, 34);
+  }
   const W = new Walls();
   const on = C.closed ? 0 : 30;
   for (let side = 0; side < 2; side += 1) {

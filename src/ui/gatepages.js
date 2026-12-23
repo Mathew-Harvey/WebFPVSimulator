@@ -204,33 +204,40 @@ export const GATE_MINI = {
  * says which: `action` is the panel's way alone, `room` its way with
  * friends. `chips` are the three words under the line, as the mockup set
  * them. A new mini game is one more entry here and its two actions.
+ *
+ * A game on the ground has `tracks` instead, which of the four it is: its
+ * panel opens the page its track is picked on (src/ui/trackpage.js), and that
+ * page asks the rest.
  */
 export const GATE_GAMES = [
   /* The ones a player rides, drives or surfs, first: they are the newest. */
   {
     id: 'mg-gtring',
-    label: 'Ryusei Ring',
-    kicker: 'New! GT racing',
+    tracks: 'car',
+    label: 'GT racing',
+    kicker: 'New! Race it',
     art: 'assets/gate/gtring.jpg',
     caption: 'Race a GT car against bots or friends, or chase the pack with your quad and film it.',
-    chips: ['Race cars'],
+    chips: ['Race circuits'],
     action: 'gate-gtring',
     room: 'gate-gtring-room',
   },
   {
     id: 'mg-drive',
+    tracks: 'drift',
     label: 'Sideways',
     kicker: 'New! Drive it',
     art: 'assets/gate/drive.jpg',
     caption: 'Get in a drift car. Throw it in, hold it on the gas, and battle a bot door to door.',
-    chips: ['Three roads', 'Race circuits'],
+    chips: ['Drift cars'],
     action: 'gate-drive',
     room: 'gate-drive-room',
   },
   {
     id: 'mg-surf',
-    label: 'Ryujin Point',
-    kicker: 'New! Big wave',
+    tracks: 'surf',
+    label: 'Big wave',
+    kicker: 'New! Surf it',
     art: 'assets/gate/surf.jpg',
     caption: 'Get towed into a giant and surf it to the barrel, or chase the surfers through it with your quad.',
     chips: ['Surfing'],
@@ -239,23 +246,14 @@ export const GATE_GAMES = [
   },
   {
     id: 'mg-dhsteps',
-    label: 'Sakamichi Steps',
-    kicker: 'New!',
+    tracks: 'bike',
+    label: 'Downhill',
+    kicker: 'New! Ride it',
     art: 'assets/gate/dhsteps.jpg',
-    caption: 'Ride down a harbour town, or chase the riders with your quad: stairs, rooftops and a canal gap.',
-    chips: ['Downhill'],
+    caption: 'One rider, one hill, one clock. Ride a mountain bike to the bottom, or chase it down with your quad.',
+    chips: ['Mountain bikes'],
     action: 'gate-dhsteps',
     room: 'gate-dhsteps-room',
-  },
-  {
-    id: 'mg-dhridge',
-    label: 'Raijin Ridge',
-    kicker: 'New!',
-    art: 'assets/gate/dhridge.jpg',
-    caption: 'Ride a big mountain line, or chase the riders with your quad: a canyon gap, a cliff drop and the pines.',
-    chips: ['Downhill'],
-    action: 'gate-dhridge',
-    room: 'gate-dhridge-room',
   },
   /* And the ones flown from start to finish. */
   {

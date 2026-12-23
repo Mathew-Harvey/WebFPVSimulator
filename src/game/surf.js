@@ -65,9 +65,9 @@ import { SIZES, C_TIP } from '../maps/surf/wave.js';
 import { LOCKED_GO, locked, offer, tracksOf } from '../share/steamlock.js';
 import { tr, translating, trf } from '../i18n/i18n.js';
 import { FilmScreen } from '../ui/filmscreen.js';
-import { SetupSheet, make, press, sheetLook } from '../ui/gamesheet.js';
+import { SetupSheet, make, resultActs, sheetLook } from '../ui/gamesheet.js';
 import {
-  closePadRow, openPadRow, padFaces, setPadRow, standardPad, walkRow,
+  closePadRow, padFaces, padRowKey, standardPad,
 } from '../ui/padkeys.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
@@ -1039,39 +1039,23 @@ export class Surf {
     for (const g of this.goals.up().slice(0, 3 - Math.min(1, did.length))) {
       goals.append(el('div', 'surf-goal', g.says));
     }
-    const go = make('div', 'gs-acts');
-    go.append(press('Surf again', () => this.restart(), 'gs-go'));
-    const more = make('div', 'gs-acts');
-    if (this.edit) {
-      more.append(press('Watch your film', () => this.watch()));
-    }
-    more.append(press('Set up', () => this.setUp()));
-    if (this.env.onFilm) {
-      more.append(press('Film from a quad', () => this.env.onFilm()));
-    }
-    const foot = make('div', 'surf-res-foot');
-    foot.append(go, more);
     /* the other sizes are practice, and it is said where the list would be */
     if (this.env.board && r.sizeId !== COUNTS) {
       board.append(el('p', 'surf-practice', 'Practice waves, so this mark stays with you. Surf Heavy for a place on the list.'));
     }
-    P.replaceChildren(make('span', 'gs-tag', listOf(this.course.name, r.size, MODE_NAMES[r.mode])), big, rows, board, facts, goals, foot);
+    const acts = resultActs(P, {
+      go: ['Surf again', () => this.restart()], setUp: () => this.setUp(), film: this.edit ? () => this.watch() : null,
+    });
+    P.replaceChildren(make('span', 'gs-tag', listOf(this.course.name, r.size, MODE_NAMES[r.mode])), big, rows, board, facts, goals, acts.foot);
     P.hidden = false;
     P.scrollTop = 0;
-    this.pick = walkRow(P, go.firstChild, 0, 'is-pick');
+    acts.open();
     P.scrollTop = 0;
-    openPadRow(P, {
-      cls: 'is-pick',
-      first: this.pick,
-      onto: (b) => {
-        this.pick = b;
-      },
-    });
     /* The panel's best heats, kept where the bikes' times are: in points, a
      * tenth of a mark each, and more of them is better. */
     if (this.env.board && r.best > 0 && r.sizeId === COUNTS) {
       this.env.board({
-        host: board, splits: rows, course: listFor(this.course.id), mode: r.mode, own: 'Heat', best: { points: Math.round(r.best * 10), crashes: 0 }, fmt: (p) => mark(p / 10),
+        host: board, splits: rows, course: listFor(this.course.id), mode: r.mode, own: 'Heat', best: { points: Math.round(r.best * 10), crashes: 0 }, run: Math.round(r.total * 10), fmt: (p) => mark(p / 10),
       });
     }
   }
@@ -1112,12 +1096,16 @@ export class Surf {
     this.setup = new SetupSheet(this.hud.box, () => this.page(), {
       /* back to the results, while there are any, or to the room's sea */
       back: () => {
-        if (this.edit) {
-          this.shutPages();
-          this.showPanel();
-        } else if (this.shared) {
-          this.backIn();
+        if (!this.edit) {
+          if (this.shared) {
+            this.backIn();
+            return true;
+          }
+          return false;
         }
+        this.shutPages();
+        this.showPanel();
+        return true;
       },
       turned: () => {
         this.savePrefs();
@@ -1208,6 +1196,7 @@ export class Surf {
       line: spot ? spot.line : '',
       best: best ? `Your best heat here is ${mark(best)}` : '',
       say: id === COUNTS || this.shared ? '' : 'These waves are for practice. A place on the list is won on Heavy.',
+      lists: { list: listFor(this.spot), way: this.mode },
       rows: [
         ...(spots.length > 1 ? [{
           name: 'Spot',
@@ -1216,6 +1205,13 @@ export class Surf {
           turn: (d) => {
             this.spot = round(spots.map((t) => t.id), this.spot, d);
           },
+          /* and all of them to look at, with their pictures */
+          open: this.env.pickTrack ? () => this.env.pickTrack('surf', { at: this.spot, sheet: this.setup }).then((to) => {
+            if (to && this.setup) {
+              this.spot = to.map;
+              this.setup.draw();
+            }
+          }) : null,
         }] : []),
         ...(this.shared ? [] : [{
           name: 'Waves', value: this.at.brk.sizes[id].name, small: SIZE_SAYS[id], turn: (d) => this.swell(round(SIZE_IDS, id, d)),
@@ -1491,11 +1487,8 @@ export class Surf {
     if (this.setup) {
       return this.setup.key(code);
     }
-    const P = this.hud && !this.hud.panel.hidden ? this.hud.panel : null;
-    const way = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[code];
-    if (P && way) {
-      this.pick = walkRow(P, this.pick, way, 'is-pick');
-      setPadRow(this.pick);
+    /* the results answer as every game's do (src/ui/padkeys.js) */
+    if (this.hud && !this.hud.panel.hidden && padRowKey(code)) {
       return true;
     }
     switch (code) {
@@ -1504,20 +1497,8 @@ export class Surf {
         return true;
       case 'Enter':
       case 'NumpadEnter':
-        if (P && this.pick && this.pick.isConnected) {
-          this.pick.click();
-        } else if (this.state === 'rival') {
+        if (this.state === 'rival') {
           this.nextWave();
-        }
-        return true;
-      case 'KeyF':
-        if (P) {
-          this.watch();
-        }
-        return true;
-      case 'KeyG':
-        if (P) {
-          this.setUp();
         }
         return true;
       case 'KeyV':

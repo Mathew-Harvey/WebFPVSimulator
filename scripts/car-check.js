@@ -44,8 +44,11 @@ import {
   Walls, at, driftCourse, find, room,
 } from '../src/game/drift/course.js';
 import { Contact, carToCar, newHit } from '../src/game/drift/contact.js';
-import { DriftBot, SKILLS, planOf } from '../src/game/drift/bot.js';
-import { Help } from '../src/game/drift/help.js';
+import {
+  DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
+} from '../src/game/drift/bot.js';
+import { Help, eased } from '../src/game/drift/help.js';
+import { Hold, MOST } from '../src/game/drift/hold.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
 import { STRETCHES, circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
@@ -56,6 +59,15 @@ import { tyreGround } from '../src/maps/gtring/ground.js';
 const ALL = !process.argv.includes('--circuits');
 /* `--novice` is somebody new on every road, with the help and without it. */
 const NOVICE = process.argv.includes('--novice');
+/* `--levels` finds what each rival should drive by on a road that has no line
+ * of its own in LEVELS, or on all of them with `--levels=all`, and prints the
+ * line: minutes, not seconds. */
+const LEVELLING = process.argv.find((a) => a.startsWith('--levels'));
+/* `--road=words` is the roads whose name has them. */
+const ROAD = (process.argv.find((a) => a.startsWith('--road=')) || '').slice(7).toLowerCase();
+const wanted = (name) => name.toLowerCase().includes(ROAD);
+/* How many marks a level has to have over the one below it. */
+const CLEAR = 5;
 
 let failed = 0;
 let passed = 0;
@@ -104,42 +116,58 @@ for (const id of CARS) {
   check(`${id} stops from it on good tyres`, car.x - x > 30 && car.x - x < 52, `${(car.x - x).toFixed(0)} m`);
 }
 
-/* A key held down, as src/game/drift/drive.js eases it: the tail comes out,
- * settles, and stays; let go and the car is straight again. */
-console.log('a slide on whole keys');
-const eased = (car, ask) => {
-  const out = ask > 0 ? -car.slip : car.slip;
-  return ask * (1 - 0.3 * clamp((car.speed - 14) / 26, 0, 1)) * (1 - 0.6 * clamp((out - 0.5) / 0.4, 0, 1));
-};
+/* A key, a stick and a thumb hold an angle (src/game/drift/hold.js): thrown in
+ * and held, the tail comes out, settles and stays; how far the stick is over is
+ * how far round it hangs; let go of everything and it is straight in a second
+ * or two; and the other way swings it over. */
+console.log('a slide held by hand');
+function slid(id, v, hands1, { whole = true, secs = 7 } = {}) {
+  const car = new CarModel(DRIFT_CARS[id]);
+  const H = new Hold();
+  const I = { ...hands(), most: MOST };
+  const A = {
+    steer: 0, throttle: 0, brake: 0, hand: 0,
+  };
+  const out = [];
+  car.auto = true;
+  car.reset({
+    x: 0, z: 0, hx: 1, hz: 0, speed: v,
+  });
+  for (let n = 0; n < 480 * secs; n += 1) {
+    if (n % 2 === 0) {
+      const [steer, throttle, hand] = hands1(n * CAR_STEP);
+      A.steer = steer;
+      A.throttle = throttle;
+      A.hand = hand;
+      I.throttle = throttle;
+      I.hand = hand;
+      I.steer = H.step(CAR_STEP * 2, car, A, whole);
+    }
+    car.step(CAR_STEP, I);
+    if (n % 48 === 0) {
+      out.push(deg(-car.slip));
+    }
+  }
+  return out;
+}
+const mean = (A, a, b) => A.slice(a * 10, b * 10).reduce((x, y) => x + y, 0) / ((b - a) * 10);
 for (const id of CARS) {
   for (const v of [13, 18, 24]) {
-    const car = new CarModel(DRIFT_CARS[id]);
-    const I = hands();
-    car.auto = true;
-    car.reset({
-      x: 0, z: 0, hx: 1, hz: 0, speed: v,
-    });
-    let st = 0;
-    let least = 9;
-    let most = 0;
-    let end = 0;
-    for (let n = 0; n < 480 * 8; n += 1) {
-      const t = n * CAR_STEP;
-      const to = t < 4 ? eased(car, 1) : 0;
-      st += clamp(to - st, -(to === 0 ? 9 : 4.6) * CAR_STEP, (to === 0 ? 9 : 4.6) * CAR_STEP);
-      I.steer = st;
-      I.throttle = t < 4 ? 1 : 0;
-      I.hand = t < 0.35 ? 1 : 0;
-      car.step(CAR_STEP, I);
-      const a = -car.slip;
-      if (t > 1 && t < 4) {
-        least = Math.min(least, a);
-        most = Math.max(most, a);
-      }
-      end = Math.abs(a);
-    }
-    check(`${id} at ${Math.round(v * 3.6)} km/h: thrown in and held, it holds`, least > 0.45 && most < 1.25, `${deg(least).toFixed(0)} to ${deg(most).toFixed(0)} degrees`);
-    check(`${id} at ${Math.round(v * 3.6)} km/h: let go of all of it, it straightens`, end < 0.2, `${deg(end).toFixed(0)} degrees`);
+    const at1 = (t) => (t < 0.35 ? 1 : 0);
+    const held = slid(id, v, (t) => [t < 4 ? 1 : 0, t < 4 ? 1 : 0, at1(t)]);
+    const mid = held.slice(12, 40);
+    const least = Math.min(...mid);
+    const most = Math.max(...mid);
+    check(`${id} at ${Math.round(v * 3.6)} km/h: thrown in and held, it holds`, least > 30 && most < 62, `${least.toFixed(0)} to ${most.toFixed(0)} degrees`);
+    check(`${id} at ${Math.round(v * 3.6)} km/h: let go of all of it, it is straight in a second and a half`, Math.abs(held[55]) < 6, `${held[55].toFixed(0)} degrees`);
+    const by = [0.2, 0.4, 0.6, 0.8, 1].map((x) => mean(slid(id, v, (t) => [x, 0.85, at1(t)], { whole: false, secs: 6 }), 3, 6));
+    check(`${id} at ${Math.round(v * 3.6)} km/h: the further over the stick, the further round, in steps`, by.every((a, i) => !i || (a > by[i - 1] + 5 && a < by[i - 1] + 20)) && by[4] > 50, by.map((a) => a.toFixed(0)).join(', '));
+    const [soft, hard] = [0.6, 1].map((g) => mean(slid(id, v, (t) => [0.5, g, at1(t)], { whole: false, secs: 6 }), 3, 6));
+    check(`${id} at ${Math.round(v * 3.6)} km/h: more gas is a little more angle`, hard > soft + 2 && hard < soft + 14, `${soft.toFixed(0)} and ${hard.toFixed(0)}`);
+    const tap = mean(slid(id, v, (t) => [t % 0.4 < 0.2 ? 1 : 0, 1, at1(t)], { secs: 6 }), 3, 6);
+    check(`${id} at ${Math.round(v * 3.6)} km/h: a key tapped is about half of one held`, tap > 20 && tap < 42, `${tap.toFixed(0)} degrees`);
+    const over = slid(id, v, (t) => [t < 2.5 ? 1 : -1, 1, at1(t)]);
+    check(`${id} at ${Math.round(v * 3.6)} km/h: the other key swings it over`, over[24] > 30 && over[48] < -25 && Math.min(...over) > -65, `${over[24].toFixed(0)} to ${over[48].toFixed(0)}`);
   }
 }
 
@@ -165,8 +193,8 @@ const ROADS = {
   drift: [driftDocument, () => circuitLayout().parts, { grip: 0.62, rough: 1.6, drag: 1.6, kind: 'grass' }],
   ekimae: [ekimaeDocument, null, null],
   dock: [dockDocument, null, null],
-  'the starter yard': [starterMap, null, null],
-  'the showpiece': [showpieceMap, null, null],
+  'the starter yard': [starterMap, null, null, 'm:trk-1b4a7d00'],
+  'the showpiece': [showpieceMap, null, null, 'm:trk-1b4a7d7a'],
 };
 const PAVED = {
   grip: 0.94, rough: 0.2, drag: 0, kind: 'tarmac',
@@ -200,8 +228,10 @@ class Novice {
   constructor(C, help, kind = 'keys') {
     this.C = C;
     this.kind = kind;
+    this.half = help === 'half';
     this.help = help ? new Help(C) : null;
-    this.input = hands();
+    this.hold = new Hold();
+    this.input = { ...hands(), most: this.help && !this.half ? 0 : MOST };
     this.on = { i: -1, s: 0, d: 0 };
     this.p = {};
     this.st = 0;
@@ -211,7 +241,7 @@ class Novice {
     this.stuck = 0;
   }
 
-  drive(dt, car) {
+  drive(dt, car, lead = null) {
     const { C, on, p, input: I } = this;
     this.t += dt;
     find(C, car.x, car.z, on);
@@ -230,11 +260,17 @@ class Novice {
     const ask = {
       throttle: 1, brake: 0, steer: 0, hand: 0,
     };
-    const to = eased(car, key);
+    /* the key as src/game/drift/drive.js has it: a wheel turned out and back */
+    const to = this.help && !this.half ? eased(car, key) : key;
     const rate = to === 0 || to * this.st < 0 ? 9 : 4.6;
     this.st += clamp(to - this.st, -rate * dt, rate * dt);
     ask.steer = this.st;
-    Object.assign(I, this.help ? this.help.step(dt, car, ask) : ask);
+    if (this.help && !this.half) {
+      Object.assign(I, this.help.step(dt, car, ask, lead));
+    } else {
+      ask.steer = this.hold.step(dt, car, ask, true);
+      Object.assign(I, this.half ? this.help.half(dt, car, ask) : ask);
+    }
     this.stuck = car.speed < 1.2 && this.t > 2 ? this.stuck + dt : 0;
     this.lost = this.stuck > 1.6 || car.hx * p.hx + car.hz * p.hz < -0.2 && car.speed < 4;
     return I;
@@ -250,12 +286,16 @@ function seat(car, p) {
 
 /* One car and its bot round a road, or two of them, one behind the other. */
 function drive(C, W, off, cars, seconds = 130) {
-  const list = cars.map(({ id, skill, novice }, k) => {
+  /* two of them drive by their own numbers, the one ahead being whoever a
+   * player is and not a rival who has been told how good to be (chaseOf) */
+  const list = cars.map(({
+    id, skill, novice, level: told = cars.length < 2,
+  }, k) => {
     const car = new CarModel(DRIFT_CARS[id], world(C, off));
     car.auto = true;
     seat(car, { ...at(C, C.startS - k * 9, 0, {}) });
     return {
-      car, bot: novice ? new Novice(C, novice.help, novice.kind) : new DriftBot(C, planOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
+      car, bot: novice ? new Novice(C, novice.help, novice.kind) : new DriftBot(C, told ? planOf(C, skill) : chaseOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
     };
   });
   const sum = {
@@ -300,7 +340,7 @@ function drive(C, W, off, cars, seconds = 130) {
       if (e.hit.v > 2.5) {
         e.hard += 1;
       }
-      e.judge.step(CAR_STEP * 8, e.car, e.on, e.hit, 9, null);
+      e.judge.step(CAR_STEP * 8, e.car, e.on, e.hit, 9, null, e.went);
       e.judge.events.length = 0;
       e.hit.v = 0;
       e.hit.n = 0;
@@ -322,10 +362,95 @@ function drive(C, W, off, cars, seconds = 130) {
   }
   for (const e of list) {
     e.judge.bank();
-    e.v = e.judge.verdict(C.laps);
+    e.v = e.judge.verdict(C.laps, e.went / C.runLength);
     e.angle = deg(e.judge.angleT / Math.max(0.1, e.judge.cornerT));
   }
   return { ...sum, list };
+}
+
+/*
+ * A WHOLE BATTLE of somebody new, on Assisted, against a rival: they lead, then
+ * they chase, scored as src/game/drift/drive.js scores it. The reviewer's
+ * newcomer had nought for closeness: the help drove as if nobody was there.
+ */
+function battle(C, W, off, id, skill) {
+  const sum = [0, 0];
+  let gaps = 0;
+  let looks = 0;
+  for (const leading of [true, false]) {
+    const make = (car1, back) => {
+      const car = new CarModel(DRIFT_CARS[car1], world(C, off));
+      seat(car, { ...at(C, C.startS - back, 0, {}) });
+      return {
+        car, contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: -back, last: null, said: {},
+      };
+    };
+    const me = make(id, leading ? 0 : 9);
+    const them = make(CARS[(CARS.indexOf(id) + 1) % CARS.length], leading ? 9 : 0);
+    me.bot = new Novice(C, true);
+    them.bot = new DriftBot(C, leading ? chaseOf(C, skill) : planOf(C, skill), 3 + skill);
+    me.bot.help.chase(leading ? null : them.bot.plan);
+    const told = (e) => Object.assign(e.said, {
+      x: e.car.x, z: e.car.z, vx: e.car.vx, vz: e.car.vz, s: e.on.s, d: e.on.d, slip: e.car.slip,
+    });
+    for (let n = 0; n < 480 * 110 && me.went < C.runLength; n += 1) {
+      const apart = Math.max(0, Math.hypot(them.car.x - me.car.x, them.car.z - me.car.z) - 3.1);
+      if (n % 2 === 0) {
+        told(me);
+        told(them);
+        if (!leading) {
+          them.bot.waitFor(apart, skill);
+        }
+        me.bot.drive(CAR_STEP * 2, me.car, leading ? null : them.said);
+        them.bot.drive(CAR_STEP * 2, them.car, leading ? me.said : null);
+      }
+      for (const e of [me, them]) {
+        e.car.step(CAR_STEP, e.bot.input);
+        if (n % 2 === 0) {
+          e.contact.car1(e.car, e.hit);
+        }
+      }
+      if (n % 2 === 0) {
+        carToCar(me.car, them.car, me.hit, them.hit);
+      }
+      if (n % 8) {
+        continue;
+      }
+      if (!leading) {
+        gaps += apart;
+        looks += 1;
+      }
+      for (const e of [me, them]) {
+        find(C, e.car.x, e.car.z, e.on);
+        if (e.last !== null) {
+          let d = e.on.s - e.last;
+          d -= C.closed ? Math.round(d / C.length) * C.length : 0;
+          e.went += Math.abs(d) < 5 ? d : 0;
+        }
+        e.last = e.on.s;
+        const other = e === me ? them : me;
+        const chasing = (e === me) !== leading;
+        const passed = (e.car.x - other.car.x) * e.on.hx + (e.car.z - other.car.z) * e.on.hz > 1.2;
+        e.judge.step(CAR_STEP * 8, e.car, e.on, e.hit, 9, chasing ? { slip: other.car.slip, gap: apart, passed } : null, e.went);
+        e.judge.events.length = 0;
+        e.hit.v = 0;
+        e.hit.n = 0;
+        e.hit.rub = 0;
+        if (e.bot.lost) {
+          seat(e.car, { ...at(C, e.on.s + 2, 0, {}), speed: 6 });
+          e.bot.stuck = 0;
+          e.bot.t = 0;
+          e.judge.lose('back');
+        }
+      }
+    }
+    [me, them].forEach((e, k) => {
+      e.judge.bank();
+      const share = Math.min(1, (e.went + 25) / C.runLength);
+      sum[k] += ((e === me) === leading ? e.judge.verdict(C.laps, share) : e.judge.chaseVerdict(C.laps, share)).total;
+    });
+  }
+  return [...sum, gaps / looks];
 }
 
 function novices(C, W, off) {
@@ -334,6 +459,7 @@ function novices(C, W, off) {
     const go = (help, kind) => drive(C, W, off, [{ id, skill: 0, novice: { help, kind } }]);
     if (NOVICE) {
       console.log(`        ${id} on their own: ${say(go(false, 'keys'))}`);
+      console.log(`        ${id} halfway: ${say(go('half', 'keys'))}`);
       for (const kind of ['gas', 'tap', 'slow']) {
         console.log(`        ${id} ${kind}: ${say(go(true, kind))}`);
       }
@@ -344,12 +470,72 @@ function novices(C, W, off) {
   }
 }
 
+/*
+ * EACH RIVAL BEATS THE LAST, by CLEAR marks over the three cars, on every road
+ * there is: the owner's reviewer had the Rookie beating the Legend on six.
+ */
+function levels(sums) {
+  const M = sums.map((q) => q / CARS.length);
+  check('each rival is a clear step over the last', M[1] >= M[0] + CLEAR && M[2] >= M[1] + CLEAR, M.map((q) => q.toFixed(1)).join(', '));
+}
+
+/* What the three should drive by on a road their own numbers do not part them
+ * on: the Legend the best clean way round there is, and the others the ones
+ * nearest to nine under and nine under that. */
+function level(C, W, off) {
+  const key = levelKey(C);
+  if (LEVELS[key] && LEVELLING !== '--levels=all') {
+    return;
+  }
+  const was = LEVELS[key];
+  const go = (T, skill) => {
+    LEVELS[key] = [T, T, T];
+    let s = 0;
+    let least = 99;
+    for (const id of CARS) {
+      const R = drive(C, W, off, [{ id, skill }]);
+      const [e] = R.list;
+      if (e.lost || e.hard || e.judge.spins || e.went < C.runLength) {
+        return null;
+      }
+      s += e.v.total / CARS.length;
+      least = Math.min(least, e.v.total);
+    }
+    return { T, s, least };
+  };
+  const all = (skill, list) => list.map((T) => go(T, skill)).filter((q) => q && q.least >= 34);
+  const [top] = all(2, [[0.84, 1.01, 1], [0.84, 0.94, 1], [0.78, 1.01, 1], [0.78, 0.96, 1], [0.84, 0.98, 0.8], [0.9, 0.98, 1], [0.8, 1.2, 0.8], [0.84, 1.1, 0.9], [0.9, 1.13, 0.7], [0.7, 1.16, 1.3], [0.78, 1.08, 1]]).sort((a, b) => b.s - a.s);
+  const mids = top ? all(1, [[0.7, 0.98, 0.8], [0.66, 0.98, 0.6], [0.62, 0.98, 0.8], [0.6, 0.96, 0.5], [0.66, 0.9, 0.7], [0.6, 0.88, 0.6], [0.56, 0.94, 0.5], [0.54, 0.86, 0.4], [0.56, 1.05, 0.8], [0.6, 1.07, 0.2]]) : [];
+  const lows = mids.length ? all(0, [[0.54, 0.95, 0.6], [0.5, 0.95, 0.4], [0.54, 0.88, 0.3], [0.48, 0.9, 0.2], [0.46, 0.82, 0.5], [0.42, 0.88, 0.1], [0.5, 0.8, 0.1], [0.58, 0.9, 0.3], [0.47, 1.05, 0.5], [0.42, 0.98, 0.3]]) : [];
+  /* the two that leave each other and the Legend the most room, up to nine */
+  let mid = null;
+  let low = null;
+  let best = -Infinity;
+  for (const m of mids) {
+    for (const l of lows) {
+      const up = top.s - m.s;
+      const down = m.s - l.s;
+      const v = Math.min(up, down, 8.5) * 10 - Math.abs(up - 9) - Math.abs(down - 9) + Math.min(l.least, 42) * 0.5;
+      if (v > best) {
+        best = v;
+        mid = m;
+        low = l;
+      }
+    }
+  }
+  LEVELS[key] = was;
+  console.log(low ? `  '${key}': [${[low, mid, top].map((q) => `[${q.T.join(', ')}]`).join(', ')}],   ${[low, mid, top].map((q) => q.s.toFixed(1)).join(', ')}` : `  ${key}: nothing found`);
+}
+
 const angles = [0, 0, 0];
 let runs = 0;
-for (const [name, [doc, parts, grass]] of Object.entries(ALL ? ROADS : {})) {
+for (const [name, [doc, parts, grass, id1]] of Object.entries(ALL ? ROADS : {})) {
+  if (!wanted(name)) {
+    continue;
+  }
   console.log(name);
   const d = doc();
-  const C = driftCourse(trafficOf(d), { id: name });
+  const C = driftCourse(trafficOf(d), { id: id1 || name });
   check('it has a course', Boolean(C) && C.closed && C.corners.length >= 2, C && `${C.length.toFixed(0)} m, ${C.corners.length} bends, ${C.marks.length} marks, ${C.laps} laps`);
   const { placed } = seatDocument(normalize(d).doc);
   const K = new Colliders();
@@ -367,19 +553,26 @@ for (const [name, [doc, parts, grass]] of Object.entries(ALL ? ROADS : {})) {
   }
   check('nothing solid stands in the road', tight > C.half - 1.4, `the nearest wall is ${tight.toFixed(1)} m from the middle, the road ${C.half.toFixed(1)} m wide each side`);
   check('its marks are on the road', C.marks.length > 0 && C.marks.every((m) => Math.abs(m.d) < C.half + 0.6));
+  if (LEVELLING) {
+    level(C, W, grass || PAVED);
+    continue;
+  }
   novices(C, W, grass || PAVED);
   if (NOVICE) {
     continue;
   }
+  const sums = [0, 0, 0];
   for (let skill = 0; skill < 3; skill += 1) {
     for (const id of CARS) {
       const R = drive(C, W, grass || PAVED, [{ id, skill }]);
       const e = R.list[0];
       runs += 1;
       angles[skill] += e.angle;
+      sums[skill] += e.v.total;
       check(`${SKILLS[skill].name} in ${id} drifts it to the line`, e.went >= C.runLength && e.lost === 0 && e.hard === 0 && e.v.total >= 34, `${R.t.toFixed(0)} s, ${e.v.total} points (${e.v.line} ${e.v.angle} ${e.v.style}), ${e.angle.toFixed(0)}% of full angle, widest ${e.wide.toFixed(1)} m, put back ${e.lost}, hard knocks ${e.hard}`);
     }
   }
+  levels(sums);
   /* tandem: near enough to be one, and not by leaning on the car ahead */
   for (const [lead, chase] of [
     [{ id: 'r32', skill: 1 }, { id: 'e82', skill: 2 }],
@@ -395,34 +588,51 @@ for (const [name, [doc, parts, grass]] of Object.entries(ALL ? ROADS : {})) {
 /* ---- the classic circuits, a stretch at a time ---- */
 for (const [id, list] of Object.entries(STRETCHES)) {
   const S = CIRCUITS[id];
-  pick(id, S.real ? (await S.real()).default : null);
+  const real = S.real ? (await S.real()).default : null;
+  pick(id, real);
   for (let w = 0; w < list.length; w += 1) {
     const C = circuitCourse(id, S.name, w);
+    if (!wanted(C.name)) {
+      continue;
+    }
     console.log(C.name);
     const W = circuitWalls(C);
     room(C, W);
     seatMarks(C, at);
     check('it is a run', C.corners.length >= 1 && C.marks.length >= 1 && C.runLength > 200, `${C.length.toFixed(0)} m, bends ${C.corners.map((c) => `${c.apex.toFixed(0)}:${c.radius.toFixed(0)} m`).join(' ')}, ${C.marks.length} marks`);
+    if (LEVELLING) {
+      level(C, W, 'circuit');
+      continue;
+    }
     novices(C, W, 'circuit');
     if (NOVICE) {
       continue;
     }
+    const sums = [0, 0, 0];
     for (let skill = 0; skill < 3; skill += 1) {
       for (const car of CARS) {
         const R = drive(C, W, 'circuit', [{ id: car, skill }]);
         const e = R.list[0];
+        sums[skill] += e.v.total;
         check(`${SKILLS[skill].name} in ${car} drifts it to the line`, e.went >= C.runLength && e.lost === 0 && e.hard === 0 && e.v.total >= 34, `${R.t.toFixed(0)} s, ${e.v.total} points (${e.v.line} ${e.v.angle} ${e.v.style}), ${e.angle.toFixed(0)}% of full angle, widest ${e.wide.toFixed(1)} m, put back ${e.lost}, hard knocks ${e.hard}`);
       }
     }
+    levels(sums);
     const R = drive(C, W, 'circuit', [{ id: 'r32', skill: 1 }, { id: 'e82', skill: 2 }]);
     const q = R.list[1];
     check('and a pair of them does', R.list[0].went >= C.runLength && q.went > C.runLength * 0.85 && R.gap / R.n < 16 && R.over === 0 && q.lost === 0 && q.hard <= 1, `${(R.gap / R.n).toFixed(1)} m between their middles, put back ${q.lost}, hard knocks ${q.hard}`);
   }
   const L = circuitCourse(id, S.name, -1);
-  check(`the whole lap of ${S.name}`, L.closed && L.corners.length > 4, `${L.length.toFixed(0)} m, ${L.corners.length} bends`);
+  /* or the whole road, where it is one with two ends and has no lap: it has to
+   * be there from the one to the other and it does not close */
+  check(`the whole ${real && real.open ? 'road' : 'lap'} of ${S.name}`, L.closed !== Boolean(real && real.open) && L.corners.length > 4, `${L.length.toFixed(0)} m, ${L.corners.length} bends`);
 }
 
-if (ALL && !NOVICE) {
+if (LEVELLING) {
+  process.exit(0);
+}
+/* (over every road there is: with only a circuit asked for there are none) */
+if (ALL && !NOVICE && runs) {
   check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
 }
 
@@ -481,8 +691,8 @@ console.log('the judging');
   const J = new Judge(C);
   const on = { i: -1, s: 0, d: 0 };
   const hit = newHit();
-  const put = (slip, v, s) => {
-    const p = at(C, s, 0, {});
+  const put = (slip, v, s, d = 0) => {
+    const p = at(C, s, d, {});
     const a = Math.atan2(p.hz, p.hx) + slip;
     car.reset({ x: p.x, z: p.z, hx: Math.cos(a), hz: Math.sin(a) });
     car.vx = p.hx * v;
@@ -527,6 +737,80 @@ console.log('the judging');
     J.step(1 / 60, car, on, hit, 9, null);
   }
   check('all the way round is a spin, once', J.spins === 1);
+
+  /* the same car the wrong way round in reverse is a car backing up */
+  J.reset();
+  for (let s = 0; s < 30; s += 0.1) {
+    put(Math.PI, 4, C.startS + s);
+    car.gear = -1;
+    car.u = -4;
+    J.step(1 / 60, car, on, hit, 9, null, s);
+  }
+  check('backing up is not a spin, and pays nothing', J.spins === 0 && J.points === 0 && J.sum.every((v) => v === 0), `${J.spins} spins`);
+  car.gear = 1;
+  car.u = 18;
+
+  /* a mark is paid once a lap: turned round in front of three times over, it is
+   * worth what it was the first time, and the next lap pays again */
+  const m = C.marks.findIndex((q) => q.kind === 'clip');
+  const post = find(C, C.marks[m].x, C.marks[m].z, { i: -1, s: 0, d: 0 }).d;
+  const pass = (went) => {
+    for (let s = -10; s < 10; s += 0.3) {
+      put(0.7, 18, C.marks[m].s + s, Math.sign(post) * (Math.abs(post) - 2));
+      J.step(1 / 60, car, on, hit, 9, null, went + s);
+    }
+    return J.sum[m];
+  };
+  J.reset();
+  const once = pass(100);
+  const thrice = [pass(100), pass(100)][1];
+  const lap2 = pass(100 + C.length);
+  check('a mark pays once a lap', once > 0.1 && thrice === once && lap2 > once * 1.5, `${once.toFixed(2)}, ${thrice.toFixed(2)}, and with the next lap ${lap2.toFixed(2)}`);
+  J.reset();
+  check('and not before the line', pass(-40) === 0);
+
+  /* a run is worth the share of it that was driven */
+  J.reset();
+  for (let s = 0; s < C.length * 0.3; s += 0.3) {
+    put(0.75, 18, C.startS + s);
+    J.step(1 / 60, car, on, hit, 9, null, s);
+  }
+  J.bank();
+  const all1 = J.verdict(1, 1);
+  const part = J.verdict(1, 0.3);
+  check('a third of a run driven well is worth a third of the angle and the style', Math.abs(part.angle - all1.angle * 0.3) < 0.2 && Math.abs(part.style - all1.style * 0.3) < 0.2 && part.total < 40, `${all1.total} and ${part.total}`);
+  check('marks are kept in tenths', [all1.total, all1.line, all1.angle, all1.style, part.total].every((v) => Math.abs(v * 10 - Math.round(v * 10)) < 1e-6));
+
+  /* a chaser who has gone by is not close */
+  const by = run(0.75, 0, { slip: -0.75, gap: 0.5, passed: true });
+  check('past the car ahead is not close to it', by.door === 0 && J.closeT === 0 && J.leadT > 1);
+}
+
+/* ---- a battle, for somebody new with the help on ---- */
+if (ALL && !NOVICE && !ROAD) {
+  console.log('a battle on Assisted');
+  let won = 0;
+  const said = [];
+  const D = driftDocument();
+  for (const [name, doc, parts, off] of [['drift', D, () => circuitLayout().parts, ROADS.drift[2]], ['ekimae', ekimaeDocument(), null, PAVED], ['dock', dockDocument(), null, PAVED]]) {
+    const C = driftCourse(trafficOf(doc), { id: name });
+    const { placed } = seatDocument(normalize(doc).doc);
+    const K = new Colliders();
+    if (parts) {
+      placeSolids(parts(), 0, 0, 0, 0, 'quarter', placed.solids, placed.stats);
+    }
+    addSolids(K, placed.solids);
+    K.build();
+    const W = Walls.of(K, C);
+    room(C, W);
+    seatMarks(C, at);
+    for (const id of CARS) {
+      const [mine, theirs, gap] = battle(C, W, off, id, 0);
+      won += mine > theirs ? 1 : 0;
+      said.push(`${mine.toFixed(0)} to ${theirs.toFixed(0)}, ${gap.toFixed(1)} m back`);
+    }
+  }
+  check('they beat the Rookie more often than not, and are near enough to chase', won >= 5, `${won} of 9: ${said.join('; ')}`);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

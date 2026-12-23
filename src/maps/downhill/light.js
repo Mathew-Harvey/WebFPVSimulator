@@ -71,9 +71,12 @@ const FAR_ROUND = 70;
  * `air` is the light in the haze on the sun's side.
  */
 export const SKIES = {
+  /* Where the sun stands is where it reaches the most of the track, 97 in a
+   * hundred of its metres, and all of the last one: from the other side of
+   * the summit the finish was at the bottom of the gorge's own shadow. */
   dhridge: {
-    sun: { color: 0xffd596, intensity: 3.3, at: [56, 50, -28], soft: 1 },
-    fill: { color: 0x7f9cf4, intensity: 0.74, at: [-48, 34, -30] },
+    sun: { color: 0xffd596, intensity: 3.3, at: [-52, 50, -34], soft: 1 },
+    fill: { color: 0x7f9cf4, intensity: 0.74, at: [48, 34, 30] },
     bounce: { color: 0xf0b88a, intensity: 0.36, at: [-10, -18, -30] },
     hemi: { sky: 0xb2ccff, ground: 0xbc9880, intensity: 1.3 },
     fog: { color: 0xa9c4e6, near: 1, far: 1.1 },
@@ -123,50 +126,174 @@ export const SKIES = {
    * hills, mist still in the valleys, the sun low through the firs and the
    * sky washed clear. */
   gteifel: {
-    sun: { color: 0xffd8a0, intensity: 3.5, at: [50, 44, 40], soft: 1 },
-    fill: { color: 0x9db4ee, intensity: 0.98, at: [-46, 34, -34] },
+    sun: { color: 0xffe2b4, intensity: 3.85, at: [50, 44, 40], soft: 1 },
+    fill: { color: 0x9db4ee, intensity: 0.94, at: [-46, 34, -34] },
     bounce: { color: 0xd8c39a, intensity: 0.32, at: [8, -18, 30] },
-    hemi: { sky: 0xc4d4f4, ground: 0xa8a888, intensity: 1.56 },
-    fog: { color: 0xb8cce6, near: 1, far: 3.1 },
+    hemi: { sky: 0xcad8f2, ground: 0xb0ae92, intensity: 1.5 },
+    fog: { color: 0xccd8e6, near: 1, far: 1.9 },
+    /* how thick it lies in the low ground */
+    mist: 0.52,
     sky: {
-      top: 0x2f70c4, mid: 0x86b9e8, haze: 0xffe6c4, bands: 26,
+      top: 0x4a84c8, mid: 0xa6c8e8, haze: 0xffecd2, bands: 26,
       cloud: 0xfff6e8, cloudOpacity: 0.9, cloudShade: 0xa9b8dc, cloudShadeOpacity: 0.6,
     },
-    hills: { far: 0xa4bfde, near: 0x7f9fc4 },
-    grade: { shadowTint: 0xc0cae6, lightTint: 0xfff5e0, saturation: 1.14, lift: 0.006, vignette: 0.16, warmth: 0.04 },
+    hills: {
+      far: 0xa4bfde, near: 0x7396ba, rides: true,
+      shape: {
+        far: { h: 40, y: -6, bumps: [2, 3, 5, 8, 13, 19], phase: 0.7 },
+        near: { h: 34, y: -6, bumps: [2, 4, 7, 11, 23, 41, 67], phase: 0 },
+      },
+    },
+    grade: { shadowTint: 0xb8c6ea, lightTint: 0xfff5e0, saturation: 1.15, lift: 0.006, vignette: 0.16, warmth: 0.04 },
     air: 0xffdca4,
   },
   /* PARCO VELOCE: the end of a September afternoon in a royal park, gold on
    * the chestnuts and haze off the plain. */
   gtparco: {
-    sun: { color: 0xffc97c, intensity: 3.5, at: [-54, 38, 38], soft: 1 },
+    sun: { color: 0xffd9a0, intensity: 3.85, at: [-54, 38, 38], soft: 1 },
     fill: { color: 0xb0b6e6, intensity: 1.0, at: [46, 34, -34] },
     bounce: { color: 0xf0b880, intensity: 0.4, at: [-8, -18, 30] },
-    hemi: { sky: 0xd2d6ec, ground: 0xd0b890, intensity: 1.7 },
-    fog: { color: 0xcfcfdc, near: 1, far: 2.5 },
+    hemi: { sky: 0xcad6f4, ground: 0xcab894, intensity: 1.52 },
+    fog: { color: 0xc4cde2, near: 1, far: 2.5 },
     sky: {
-      top: 0x3a74c4, mid: 0x93bde4, haze: 0xffd49a, bands: 26,
+      top: 0x2c6cc6, mid: 0x86b8ea, haze: 0xffd49a, bands: 26,
       cloud: 0xfff0d6, cloudOpacity: 0.82, cloudShade: 0xc6b2d2, cloudShadeOpacity: 0.5,
     },
-    hills: { far: 0xbcc2dc, near: 0x9aa8ca },
-    grade: { shadowTint: 0xccc6e0, lightTint: 0xfff2d6, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.06 },
+    hills: {
+      far: 0xbcc6e2, near: 0x8f9fbe, rides: true,
+      /* mountains to the north, far off, over a plain with woods on it */
+      shape: {
+        far: { h: 46, y: -14, bumps: [5, 9, 14, 21, 29, 37], phase: 1.3, to: [-0.99, 0.11], lean: 0.9 },
+        near: { h: 11, y: -3, bumps: [3, 11, 23, 37, 53, 71], phase: 0.4 },
+      },
+    },
+    grade: { shadowTint: 0xbec2ea, lightTint: 0xfff5e0, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.045 },
     air: 0xffc67c,
   },
   /* ARDENNES: the rain has just gone through. Dark blue cloud over the
    * firs, white sun under it, and everything very green. */
   gtardennes: {
-    sun: { color: 0xfff0cc, intensity: 3.7, at: [44, 46, 48], soft: 1 },
+    sun: { color: 0xfff4da, intensity: 4.05, at: [44, 46, 48], soft: 1 },
     fill: { color: 0x8fa6e4, intensity: 1.0, at: [-46, 34, -34] },
     bounce: { color: 0xb8c49c, intensity: 0.3, at: [8, -18, 30] },
-    hemi: { sky: 0xb2c4e8, ground: 0x94a488, intensity: 1.5 },
-    fog: { color: 0xa9bcd8, near: 1, far: 2.6 },
+    hemi: { sky: 0xb2c4e8, ground: 0x94a488, intensity: 1.38 },
+    fog: { color: 0xabbdd2, near: 1, far: 2.3 },
+    mist: 0.36,
     sky: {
-      top: 0x2c558f, mid: 0x6f9ac8, haze: 0xf2ead2, bands: 26,
-      cloud: 0xf0f2f4, cloudOpacity: 0.96, cloudShade: 0x7d90b8, cloudShadeOpacity: 0.8,
+      top: 0x2f5486, mid: 0x7f9fc0, haze: 0xffeec4, bands: 26,
+      cloud: 0xf6f1e6, cloudOpacity: 0.98, cloudShade: 0x5d6f94, cloudShadeOpacity: 0.92, streak: 0.85, heapShade: 0x6d7fa4,
     },
-    hills: { far: 0x8fa9c8, near: 0x6a88ac },
-    grade: { shadowTint: 0xb8c6e4, lightTint: 0xfffaea, saturation: 1.15, lift: 0.004, vignette: 0.18, warmth: 0.02 },
+    hills: {
+      far: 0x8fa9c8, near: 0x5f7fa2, rides: true,
+      shape: {
+        far: { h: 44, y: -6, bumps: [2, 3, 5, 8, 12, 18], phase: 2.9 },
+        near: { h: 36, y: -6, bumps: [2, 4, 7, 12, 25, 43, 69], phase: 1.4 },
+      },
+    },
+    grade: { shadowTint: 0xb0c2e8, lightTint: 0xfffaea, saturation: 1.15, lift: 0.004, vignette: 0.18, warmth: 0.02 },
     air: 0xfff0ca,
+  },
+  /* REIHO SPEEDWAY: a clear cold morning in winter. The sun is not long up
+   * in the east, down the length of the straight at one's back, the grass
+   * is straw, and the air is so clean that the mountain at the end of the
+   * straight has an edge. */
+  gtreiho: {
+    sun: { color: 0xffecd0, intensity: 3.9, at: [-20, 29, -49], soft: 1 },
+    fill: { color: 0x8caef2, intensity: 0.92, at: [20, 34, 44] },
+    bounce: { color: 0xead0a0, intensity: 0.36, at: [6, -18, 30] },
+    hemi: { sky: 0xbcd4fa, ground: 0xc6b48e, intensity: 1.46 },
+    fog: { color: 0xcfd5d0, near: 1, far: 3.4 },
+    sky: {
+      top: 0x2a68c0, mid: 0x82b8ea, haze: 0xfff0d6, bands: 26,
+      cloud: 0xfffaf0, cloudOpacity: 0.86, cloudShade: 0xa6bce6, cloudShadeOpacity: 0.55,
+    },
+    hills: {
+      far: 0x93b3dc, near: 0x7590ae, rides: true,
+      shape: {
+        far: { h: 74, y: -6, bumps: [3, 5, 8, 11, 17, 23, 31], phase: 2.2 },
+        near: { h: 30, y: -6, bumps: [2, 5, 9, 13, 19, 27, 38], phase: 1.1 },
+      },
+    },
+    grade: { shadowTint: 0xb4c4ec, lightTint: 0xfff9ea, saturation: 1.16, lift: 0.004, vignette: 0.16, warmth: 0.03 },
+    air: 0xffe6b8,
+  },
+  /* MOUNT BANKSIA: the middle of a hot afternoon with nothing in the sky.
+   * The sun is high and hard, the shade under the gums is blue, and so is
+   * everything on the far side of the valley. */
+  gtmount: {
+    sun: { color: 0xfff5e0, intensity: 4.1, at: [34, 40, 29], soft: 1 },
+    fill: { color: 0x84aef6, intensity: 0.9, at: [-38, 34, -32] },
+    bounce: { color: 0xe2b88c, intensity: 0.38, at: [-8, -18, -28] },
+    hemi: { sky: 0xbcd8ff, ground: 0xbaaa88, intensity: 1.42 },
+    /* the haze over dry paddocks is dust and grass seed: a blue one laid a
+     * lake in the valley */
+    fog: { color: 0xc8cfb4, near: 1, far: 4.6 },
+    sky: {
+      top: 0x1658c0, mid: 0x5ea8f0, haze: 0xe0eef4, bands: 26,
+      cloud: 0xffffff, cloudOpacity: 0.84, cloudShade: 0xaec6ea, cloudShadeOpacity: 0.5,
+    },
+    hills: {
+      /* blue ranges, and in front of them the near side of the valley, which
+       * is paddocks and not water */
+      far: 0x86a8d6, near: 0x9db08c, rides: true,
+      shape: {
+        far: { h: 46, y: -4, bumps: [2, 3, 5, 8, 12, 17, 23], phase: 0.4 },
+        near: { h: 26, y: -8, bumps: [2, 3, 6, 9, 14, 21, 29], phase: 2.6 },
+      },
+    },
+    grade: { shadowTint: 0xaec2ee, lightTint: 0xfffbee, saturation: 1.18, lift: 0.004, vignette: 0.16, warmth: 0.03 },
+    air: 0xffefca,
+  },
+  /* GOLDEN RIDGE: the hour the hills are named for. Dry grass gone to gold
+   * from one side, the oaks black green against it, and a haze come in off
+   * the sea to the west, which is where the sun is. */
+  gtridge: {
+    sun: { color: 0xffdca6, intensity: 3.9, at: [43, 23, 36], soft: 1 },
+    fill: { color: 0x9cb0ee, intensity: 0.96, at: [-44, 34, -36] },
+    bounce: { color: 0xf4be7e, intensity: 0.46, at: [-8, -18, -28] },
+    hemi: { sky: 0xc4d2f8, ground: 0xceb68e, intensity: 1.46 },
+    fog: { color: 0xc2cce6, near: 1, far: 2.7 },
+    sky: {
+      top: 0x2868c6, mid: 0x84b8ec, haze: 0xffdaa6, bands: 26,
+      cloud: 0xfff0d2, cloudOpacity: 0.84, cloudShade: 0xc4aed2, cloudShadeOpacity: 0.5,
+    },
+    hills: {
+      far: 0xa6b2d6, near: 0x9c7d58, rides: true,
+      shape: {
+        far: { h: 34, y: -6, bumps: [2, 3, 5, 7, 11, 16], phase: 1.7 },
+        near: { h: 40, y: -10, bumps: [3, 5, 7, 10, 13], phase: 0.6 },
+      },
+    },
+    grade: { shadowTint: 0xb6bcee, lightTint: 0xfff5e0, saturation: 1.17, lift: 0.005, vignette: 0.16, warmth: 0.04 },
+    air: 0xffcc88,
+  },
+  /* GRANDE NUIT: the last of the light. The sun is on the edge of the
+   * plain, the sky over it is orange and the rest has gone to violet, and
+   * every car has its lamps on: `night` and `beam` are what ../gtring/hours.js
+   * asks of its own dusk. `day` is what its other hours need put back, which
+   * take the rest of a sky from here. */
+  gtnuit: {
+    sun: { color: 0xffb478, intensity: 3.5, at: [-27, 12, 52], soft: 1 },
+    fill: { color: 0x7082da, intensity: 0.88, at: [28, 34, -46] },
+    bounce: { color: 0xa67c98, intensity: 0.28, at: [6, -18, -30] },
+    hemi: { sky: 0x98a4dc, ground: 0x7c6a72, intensity: 1.36 },
+    fog: { color: 0xa08cb8, near: 1, far: 2.8 },
+    sky: {
+      top: 0x2c3c8e, mid: 0xa07ab8, haze: 0xffb068, bands: 52,
+      cloud: 0xffa88a, cloudOpacity: 0.86, cloudShade: 0x665a9e, cloudShadeOpacity: 0.7,
+    },
+    hills: {
+      far: 0x8c78a8, near: 0x4a4270, rides: true,
+      shape: {
+        far: { h: 15, y: -4, bumps: [2, 5, 9, 14, 22, 31], phase: 0.9 },
+        near: { h: 9, y: -3, bumps: [3, 11, 23, 37, 53, 71], phase: 2.0 },
+      },
+    },
+    grade: { shadowTint: 0xa4a4dc, lightTint: 0xffecd6, saturation: 1.12, lift: 0.006, vignette: 0.2, warmth: 0.05 },
+    air: 0xff9858,
+    night: 0.75,
+    beam: 2.1,
+    day: { hemi: { ground: 0xa8a88c }, sky: { bands: 26 }, grade: { vignette: 0.16, lift: 0.004 } },
   },
 };
 
@@ -496,10 +623,14 @@ function shaftsOf(post, dir, warm) {
       pass.mat.uniforms.uWide.value = post.size.x / post.size.y;
     }
     amount.value = k;
-    if (k > 0) {
-      const w = Math.max(2, post.size.x >> 2);
-      const h = Math.max(2, post.size.y >> 2);
-      if (rt.width !== w || rt.height !== h) {
+    /* A picture of a new size is drawn once whatever is in view, the first
+     * of all behind the loading page: its program and its texture were made
+     * the first time the sun came into frame, half way down the town. */
+    const w = Math.max(2, post.size.x >> 2);
+    const h = Math.max(2, post.size.y >> 2);
+    const fresh = rt.width !== w || rt.height !== h;
+    if (k > 0 || fresh) {
+      if (fresh) {
         rt.setSize(w, h);
       }
       const target = r.getRenderTarget();

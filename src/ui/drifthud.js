@@ -297,7 +297,7 @@ export class DriftHud extends DogfightHud {
       }
       /* Somebody on a bike is filmed, and has no reel to show for it. */
       const rides = !r.reel && extra.riding && extra.riding(r.slot);
-      tr.append(el('td', 'n', String(n + 1)), name, el('td', 'n', rides ? 'RIDER' : String(r.reel)), el('td', 'n', rides ? '' : r.grade || gradeOf(r.reel)));
+      tr.append(el('td', 'n', String(n + 1)), name, el('td', 'n', rides ? 'RIDER' : String(r.reel)), el('td', 'n', rides ? '' : r.grade || gradeOf(r.reel, g.takeMs)));
       table.append(tr);
     });
     const medals = el('div');
@@ -310,7 +310,7 @@ export class DriftHud extends DogfightHud {
     if (!mine && extra.riding && extra.riding(ME)) {
       medal('You', 'On the bike, in everybody\'s reel');
     } else {
-      medal('Your reel', trf('{0} points, grade {1}', mine, gradeOf(mine)));
+      medal('Your reel', trf('{0} points, grade {1}', mine, gradeOf(mine, g.takeMs)));
     }
     const place = rows.findIndex((r) => r.slot === ME);
     if (place >= 0) {

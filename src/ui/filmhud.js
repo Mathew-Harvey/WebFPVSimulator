@@ -95,6 +95,16 @@ export function filmCallText(e, words = null) {
 const SHOT = { Frame: 'Frame, of a shot', Close: 'Close, in a shot' };
 const shotWord = (w) => (translating() && SHOT[w] ? tr(SHOT[w]) : w);
 
+/* How much was filmed: a whole take of a minute in words, a longer one as a
+ * clock reads it, and what a take that was cut short came to in seconds. */
+function footage(s) {
+  if (s.seconds < 60) {
+    return `${s.seconds} s`;
+  }
+  const t = Math.round(s.seconds);
+  return t > 61 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : tr('A full minute');
+}
+
 function bar(label) {
   const row = el('div', 'film-bar');
   row.append(el('span', 'film-bar-label', label));
@@ -207,7 +217,7 @@ export class FilmHud {
     if (frames !== L.frames) {
       L.frames = frames;
       this.tc.textContent = timecode(v.timeMs);
-      this.tc.classList.toggle('is-late', v.running && TAKE_MS - v.timeMs <= 10000);
+      this.tc.classList.toggle('is-late', v.running && (v.takeMs || TAKE_MS) - v.timeMs <= 10000);
     }
     const pts = Math.round(v.score);
     if (pts !== L.pts) {
@@ -331,12 +341,12 @@ export class FilmHud {
     this.card.replaceChildren(
       head,
       el('div', 'film-card-points', `${s.score}`),
-      el('div', 'film-card-why', s.reason === 'crash' ? `Camera down at ${s.seconds} s, the footage is kept` : trf('{0} of footage', s.seconds >= 60 ? tr('A full minute') : `${s.seconds} s`)),
+      el('div', 'film-card-why', s.reason === 'crash' ? `Camera down at ${s.seconds} s, the footage is kept` : trf('{0} of footage', footage(s))),
       line(shotWord('Frame'), pct(s.frame)),
       line(shotWord('Close'), pct(s.close)),
       line('Steady', pct(s.smooth)),
       line(this.words && this.words.inShot ? this.words.inShot : 'Cars in shot', `${pct(s.inShot)}%`),
-      line(this.words && this.words.tandem ? this.words.tandem : 'Battle in frame', `${s.tandemS} s`),
+      ...(this.words && !this.words.tandem ? [] : [line(this.words ? this.words.tandem : 'Battle in frame', `${s.tandemS} s`)]),
       line('Money shots', String(s.money)),
       line(this.words && this.words.smokeLabel ? this.words.smokeLabel : 'In the smoke', String(s.smoke)),
       el('div', 'film-card-best', newBest ? 'Best take yet!' : (this.bestScore > 0 ? `Best take ${this.bestScore}` : '')),

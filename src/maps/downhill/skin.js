@@ -956,7 +956,7 @@ const SURFACE_OF = {
   dhCedar: 'board', dhCedarDark: 'board', dhTimber: 'board', dhTimberDark: 'board', dhShutter: 'board', dhShutterBlue: 'board',
   dhTileBlue: 'tile', dhTileTerra: 'tile', dhTileGrey: 'tile',
   dhConcrete: 'paving', dhConcreteDark: 'paving', dhStone: 'paving', dhStoneDark: 'rubble', dhWallStone: 'rubble', dhCobble: 'cobble', dhCobbleLine: 'cobble', dhCobbleEdge: 'cobble', dhAsphalt: 'asphalt',
-  dhWater: 'water', dhPlant: 'leaf', dhPlantDark: 'leaf', dhSakura: 'leaf', dhBougain: 'leaf',
+  dhWater: 'water', dhPlant: 'leaf', dhPlantDark: 'leaf', dhSakura: 'leaf', dhBougain: 'leaf', dhWisteria: 'leaf', dhWisteriaPale: 'leaf', dhBambooLeaf: 'leaf',
   dhRock: 'rock', dhRockDark: 'rock', dhRockGrey: 'rock', dhDirt: 'dirt', dhDirtDark: 'dirt', dhDirtLine: 'dirt', dhDirtLoose: 'dirt', dhGrass: 'grass', dhGrassDry: 'grass', dhNeedles: 'grass',
   dhPalm: 'leaf', dhPalmDeep: 'leaf', dhPalmTrunk: 'bark', dhJungle: 'leaf', dhJungleLit: 'leaf', dhJungleDeep: 'leaf', dhGum: 'leaf', dhGumDeep: 'leaf', dhGumTrunk: 'plaster', dhSlate: 'tile', dhRoofRed: 'tile', dhRoofTin: 'board', dhRoofGreen: 'board', dhSiding: 'board', dhSidingBlue: 'board', dhBasalt: 'rock', dhSandstone: 'rubble', dhRockSand: 'rock',
   dhPine: 'needle', dhPineLight: 'needle', dhPineDeep: 'needle', dhLarch: 'needle', dhLarchDeep: 'needle', dhBark: 'bark',

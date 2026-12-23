@@ -640,6 +640,7 @@ export class GtGame {
     }
     this.sheet = new SetupSheet(this.hud.box, () => this.setting(), {
       turned: () => this.changed(),
+      first: ['Lap', 'Track', 'Car', 'Paint', 'Help'],
     });
     if (at !== null) {
       this.sheet.at = at;
@@ -1057,7 +1058,7 @@ export class GtGame {
    * and what the last race made of the driver. */
   levelSaid(level) {
     const { next } = this.prefs;
-    return `${level + 1} of ${LEVELS.length}${next < 0 ? '' : (next === level ? '. About right for you' : `. Your last race says ${LEVELS[next].name}`)}`;
+    return `Level ${level + 1} of ${LEVELS.length}${next < 0 ? '' : (next === level ? '. About right for you' : `. Your last race says ${LEVELS[next].name}`)}`;
   }
 
   helpWith(m) {

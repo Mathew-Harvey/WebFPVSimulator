@@ -80487,3 +80487,12 @@ Latency: the flight path of a quad is not touched. Start is read where it was. N
 - LATENCY: a little less script a frame on a ride, nothing added in flight. By reading, not timed on a graphics card.
 - Known: `minigames-check drivecircuit` fails its judged run on The Hollow with no points, and `check:drive` 141 lines, both the drift rivals' driving on tight roads, which the drift thread is on.
 - Seen in the desktop build's own pictures, on a machine drawing in software: a race on a newly picked circuit came out from under its loading screen with the parked quad in the picture and the race's instruments over it. The loading screen went on the first pass of the loop, and that pass's draw had been held back by the GPU guard (or a frame cap), so the canvas still had the picture from before. It waits for a pass that drew. The same for the first frame of any map. LATENCY: one boolean a frame, no draw added.
+
+## 2026-12-23 | rooms | Film live races from the lobby
+
+- Ask (the owner, 2026-12-23 01:37Z): "i should be able to see current live races in the lobby and jump into any of them as a fpv quad pilot to film, (but not race the car, if there is a race underway)".
+- The board lists the round going on in every room (`live: { kind, phase }`) and `/api/rooms/live` lists the listed rooms with one on, from any card (board draft PR, first to deploy). The Open rooms page shows them in a Live now band over the tab, each card with Live or Starting on it and "Film it from a quad". Boards without the route show no band.
+- A page that comes in after the lights has no row in the round (the board never gave one), so `together.roundWatch()` is true for it and `rideStart` refuses a car with "A race is on. Film it from your quad". It is said once a round on arrival. B works as before once the round is over. A pilot who had a row and got out to film keeps the right to get back in.
+- Check: `node scripts/together-shots.js --only=live` (new), `--only=lobby`: pass against the board branch. Not flown by a person, no GPU timing.
+- Latency: no change to the flight loop or the input path. One extra fetch every 15 s while the lobby page is up, and a boolean read when B is pressed in a room.
+- Found, not mine: this file holds merge conflict markers at the 2026-12-22 GT entry (lines 80299 to 80364), from the joined branch.

@@ -12925,6 +12925,12 @@ export async function boot({ loading, bootStart, mapId }) {
     if (rideGame !== from || rideLoading || !view || !view.downhill) {
       return;
     }
+    /* A race is on and this page came in after the lights: it films from its
+     * quad, and the car waits for the round to end. */
+    if (!from && together && together.roundWatch && together.roundWatch()) {
+      mpSay(RIDE_FILM_ONLY, 4500);
+      return;
+    }
     rideLoading = true;
     const at = view;
     const wheels = at.downhill.wheels || '';
@@ -13238,6 +13244,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
   }
   let rideToldRoom = '';
+  /* Said once a round to a page that came in after the lights. */
+  let rideToldFilm = false;
+  const RIDE_FILM_ONLY = 'A race is on.\nFilm it from your quad: B gets you a car when it is over.';
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
@@ -13254,7 +13263,15 @@ export async function boot({ loading, bootStart, mapId }) {
     if (rideGame && rideToldRoom !== room.code) {
       rideToldRoom = room.code;
     }
-    if (rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
+    const watch = Boolean(together.roundWatch && together.roundWatch());
+    if (!watch) {
+      rideToldFilm = false;
+    } else if (!rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
+      rideToldFilm = true;
+      rideToldRoom = room.code;
+      mpSay(RIDE_FILM_ONLY, 6000);
+    }
+    if (!watch && rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
       /* After the room's own welcome, which lies over this line. */
       rideTellAt = rideTellAt || performance.now() + 9000;
       if (performance.now() > rideTellAt) {

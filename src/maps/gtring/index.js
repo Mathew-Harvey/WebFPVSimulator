@@ -156,7 +156,8 @@ async function walk(map, shell, R, step) {
     /* a tree has two shapes, for near and for nearer, and is wearing one */
     const trees = [];
     map.scene.traverse((o) => {
-      if (o.userData.looks) {
+      const l = o.userData.looks;
+      if (l && l[0] && l[1] && l[0] !== l[1]) {
         trees.push(o);
       }
     });

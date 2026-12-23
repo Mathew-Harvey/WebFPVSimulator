@@ -37,6 +37,7 @@ import {
 } from './course.js';
 import { circuitGround, quayZ, SEA } from './ground.js';
 import { plant } from './plant.js';
+import { quay } from './quay.js';
 import { dressReal } from './trackside.js';
 import { furnish, Yard } from './places.js';
 import { sightsOf } from './sights.js';
@@ -156,6 +157,7 @@ export const buildLayout = perRing((C) => {
     gallery(B, C, R, gaps, take);
     shrine(B, C, R, G, gaps, person, take);
     harbour(B, C, R, G, gaps, take);
+    quay(B, C, set, G, { person, take, free });
     banks(B, C, R, G, person, take, free);
     forest(B, C, R, G, free);
   }
@@ -769,10 +771,10 @@ function banks(B, C, R, G, person, take, free) {
     B.box('dhWhite', p.x - 1.1, y + 2.3, p.z - 1.1, p.x + 1.1, y + 2.5, p.z + 1.1, { name: 'marshal post' });
     take(p.x - 1.4, p.z - 1.4, p.x + 1.4, p.z + 1.4);
   }
-  /* the braking boards, 150 100 50, before the three big stops */
+  /* the braking boards, 200 150 100, before the three big stops */
   for (const c of C.corners.filter((k) => [1, 5, 8, 10, 12].includes(k.no))) {
     const side = c.dir > 0 ? 0 : 1;
-    [150, 100, 50].forEach((m, k) => {
+    [200, 150, 100].forEach((m, k) => {
       const s = c.s0 - m + 18;
       const i = Math.floor((((s % C.length) + C.length) % C.length) / C.step) % C.n;
       const d = (side ? 1 : -1) * (C.edge[side][i] + 1.1);

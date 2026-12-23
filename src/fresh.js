@@ -516,6 +516,7 @@
     'src/maps/gtring/places.js',
     'src/maps/gtring/plant.js',
     'src/maps/gtring/prints.js',
+    'src/maps/gtring/quay.js',
     'src/maps/gtring/real/ardennes.js',
     'src/maps/gtring/real/drkiri.js',
     'src/maps/gtring/real/eifel.js',

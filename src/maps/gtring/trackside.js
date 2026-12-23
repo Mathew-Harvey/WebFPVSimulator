@@ -209,7 +209,7 @@ function bank(B, C, G, R, c, n, tools) {
 }
 
 /* The marshals' hut before a corner, the corner's name on a board past it,
- * and 150 100 50 where the brakes are used in earnest. */
+ * and 200 150 100 where the brakes are used in earnest. */
 function manned(B, C, G, take, free, known) {
   const p = {};
   const at = (s) => Math.floor((((s % C.length) + C.length) % C.length) / C.step) % C.n;
@@ -240,7 +240,7 @@ function manned(B, C, G, take, free, known) {
       }
     }
     if (c.radius < 62 && run > 190) {
-      [150, 100, 50].forEach((m) => {
+      [200, 150, 100].forEach((m) => {
         const s = c.s0 - m + 14;
         pointAt(s, sg * (C.edge[side][at(s)] + 1.1), p);
         B.prints.push({ x: p.x, y: p.y + 1.75, z: p.z, w: 0.9, h: 1.3, print: `b${m}`, hx: -p.hx, hz: -p.hz, post: true });

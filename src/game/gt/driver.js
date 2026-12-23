@@ -325,7 +325,7 @@ export class Driver {
          * Where the road is two cars wide and no more, nobody goes round a
          * bend with anybody */
         if (g > (room < NARROW ? 0 : ((me.d - c.d) * dir > 0 ? BEHIND_IN : BEHIND_OUT)) && toCorner < 30 + v * 1.2 && Math.abs(across) < 3.2) {
-          limit = Math.min(limit, c.speed + (g > 3.4 ? -1 : 0.2));
+          limit = Math.min(limit, c.speed + (room < NARROW ? -2 : (g > 3.4 ? -1 : 0.2)));
         }
       }
       if (g > 0.5 && g < 24 && dv > 1 && !(this.away > 0) && !stopped(c)) {
@@ -335,6 +335,9 @@ export class Driver {
         /* (coming up on one fast, half beside it is behind it, unless this one
          * is on its way by) */
         let mine = Math.abs(across) < (dv > 4 && g > 6 && c.speed > 12 && !(this.pass > 0 && c === this.target) ? 3.1 : 2.15) || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
+        /* a lot slower, on a road with no more than room for the two: it has
+         * been in trouble, and wherever it is now it may be anywhere by then */
+        mine = mine || (room < 3.8 && dv > 8 && g > 8 && !(this.pass > 0 && c === this.target));
         if (!mine && g > 8 && dv > 1) {
           /* not in the way now, and it may be where the two of them meet:
            * the line crosses the road and so does everybody on it */

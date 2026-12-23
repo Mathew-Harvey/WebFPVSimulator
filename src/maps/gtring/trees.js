@@ -427,7 +427,7 @@ export function treeMeshes(list, material, low) {
        * that has hardly left the ground when it parts */
       const w = h * 0.045 + 0.08;
       const fork = y + h * 0.24;
-      limb(q, [x, y - 0.5, z], [x, fork, z], w, w * 0.8, S, bark, k);
+      limb(q, [x, y - 0.5, z], [x, low ? y + h * 0.6 : fork, z], w, w * (low ? 0.45 : 0.8), S, bark, k);
       const pads = low ? 5 : (near ? 11 : 8);
       const wide = h * 0.5;
       for (let i = 0; i < pads; i += 1) {
@@ -450,7 +450,9 @@ export function treeMeshes(list, material, low) {
     /* the round heads: cherry and green, and the straw ones */
     const fork = y + h * 0.36;
     const w = h * 0.03 + 0.06;
-    limb(q, [x, y - 0.5, z], [x, fork, z], w, w * 0.72, S, bark, k);
+    /* on Low there are no boughs, and the trunk goes up into the crown, or
+     * the crown hangs over it on nothing */
+    limb(q, [x, y - 0.5, z], [x, low ? y + h * 0.68 : fork, z], w, w * (low ? 0.4 : 0.72), S, bark, k);
     /* A crown is a big clump on top and smaller ones hung round it, two
      * rings of them, so there are gaps to see branches and sky through. */
     const pads = low ? 5 : (near ? 11 : 7);

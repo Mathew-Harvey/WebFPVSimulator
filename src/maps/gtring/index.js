@@ -368,7 +368,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
    * bigger than its sky */
   const horizon = set.real ? map.scene.children.filter((o) => o.name === 'backdrop' || (o.material && o.material.isShaderMaterial && o.material.uniforms.uTop)) : [];
   const rings = map.scene.getObjectByName('backdrop');
-  const peak = B.far.length && rings ? peakMesh(B.far[0], rings.children[0].geometry.attributes.position.getX(0) + 36, sky.sun.at) : null;
+  const peak = B.far.length && rings ? peakMesh(B.far[0], rings.children[0].geometry.attributes.position.getX(0) + 14, sky.sun.at) : null;
   if (peak) {
     map.scene.add(peak.mesh);
     horizon.push(peak.mesh);

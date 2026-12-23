@@ -637,8 +637,13 @@ export function peakMesh(m, r, sun) {
   const DEEP = [0.5, 0.3, 0.42, 0.24, 0.36, 0.2, 0.34, 0.23, 0.38, 0.22, 0.34, 0.28, 0.44, 0.3, 0.5];
   const BACK = [0.62, 0.52, 0.6, 0.47, 0.56, 0.44, 0.52, 0.5, 0.42, 0.57, 0.46, 0.6, 0.5, 0.64];
   const at = (t, y) => {
+    /* on a ball round the eye and not on a board stood across it, which looks
+     * the same and leaned out through the sky: Low, whose sky is a coarser
+     * ball, had a scrap of snow for a mountain */
     const u = t * wide;
-    pos.push(cx * r - cz * u, y * high - 4, cz * r + cx * u);
+    const v = y * high - 4;
+    const k = r / Math.sqrt(r * r + u * u + v * v);
+    pos.push((cx * r - cz * u) * k, v * k, (cz * r + cx * u) * k);
   };
   const tri = (a, b, c, k) => {
     at(...a);

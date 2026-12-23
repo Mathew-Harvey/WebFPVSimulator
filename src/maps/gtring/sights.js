@@ -1694,6 +1694,13 @@ function ardennes(Y) {
       if (t.kind === 'tower' && has(t, /racing helmet/)) {
         return helmet(Y, t);
       }
+      if (t.kind === 'pits' && has(t, /long plain white roof/)) {
+        /* white from end to end, and glass nearly out to the edge of it */
+        pits(Y, t, {
+          body: 0xe6e8ec, roof: 0xf4f2ee, lip: 0x2a3a52, setback: 1.5,
+        });
+        return true;
+      }
       if (t.kind === 'pits' && has(t, /old pits/)) {
         const barrel = has(t, /barrel/);
         const P = pits(Y, t, {

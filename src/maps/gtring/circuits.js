@@ -178,7 +178,7 @@ export const CIRCUITS = {
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gteifelgp: {
-    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, laps: 3, seat: 'forest', stand: 1025,
+    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifelgp', real: () => import('./real/eifelgp.js'), room: 0.95, laps: 3, seat: 'forest', stand: 1025,
     walls: 'steel', pair: 4,
     woods: { share: 0.42, tall: [13, 22], apart: 8.6, kinds: [['sugi', 0.55], ['round', 1]] },
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE BOWL', two: 'LAST CHANCE' },

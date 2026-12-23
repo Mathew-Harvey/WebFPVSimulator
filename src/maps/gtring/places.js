@@ -31,9 +31,10 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { circuit, nearest, pointAt } from './course.js';
+import { circuit, nearest, offEdge, pointAt } from './course.js';
 import { circuitGround } from './ground.js';
 import { Frame } from './kit.js';
+import { works } from './sheds.js';
 
 export const TEAM = [0xd9372f, 0x24407e, 0x1f8f86, 0xf4b92f, 0xf08a3c, 0x6d4bb0, 0x9cc43c, 0xf3efe6];
 const WHITE = 0xf0ece4;
@@ -556,25 +557,46 @@ export function fence(Y, s0, s1, side) {
   const sg = side ? 1 : -1;
   const p = {};
   const q = {};
+  const off = { d: 0, r: 0 };
   const at = (s, o) => {
-    const i = Math.floor((((s % C.length) + C.length) % C.length) / C.step) % C.n;
-    pointAt(s, sg * (C.edge[side][i] + 0.95), o);
+    const u = (((s % C.length) + C.length) % C.length) / C.step;
+    const i = Math.floor(u) % C.n;
+    const j = (i + 1) % C.n;
+    const t = u - Math.floor(u);
+    const e = C.edge[side][i] * (1 - t) + C.edge[side][j] * t;
+    pointAt(s, sg * (e + Math.max(offEdge(C, side, j, off).d, offEdge(C, side, i, off).d) + 0.63), o);
     o.y = Math.min(Y.foot(o.x, o.z), o.y + 0.4);
     o.i = i;
+    o.r = off.r < 0.2 ? 0.06 : Math.min(0.26, off.r);
     return i;
   };
   at(s0, p);
-  for (let s = s0; s < s1; s += 8) {
-    at(Math.min(s1, s + 8), q);
-    const key = `${side}:${Math.floor(p.i / 4)}`;
-    if (!B.fenced.has(key)) {
+  /* eight metres a length, and two where the run off opens out at once: a
+   * long one there would cut the corner of it */
+  const m = {};
+  for (let s = s0; s < s1;) {
+    let to = Math.min(s1, s + 8);
+    at(to, q);
+    for (let u = s + 2; u < to; u += 2) {
+      at(u, m);
+      const l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+      if (Math.abs((m.x - p.x) * (q.z - p.z) - (m.z - p.z) * (q.x - p.x)) > 0.12 * l) {
+        to = s + 2;
+        at(to, q);
+        break;
+      }
+    }
+    const key = `${side}:${to - s > 2.1 ? Math.floor(p.i / 4) : `${p.i}s`}`;
+    /* none down the middle of a run off two parts of the lap share */
+    if (!B.fenced.has(key) && [p.i, q.i].every((i) => [0, 2, 4, C.n - 2].every((o) => !C.open[side][(i + o) % C.n]))) {
       B.fenced.add(key);
       B.wire.push([p.x, p.y, p.z, q.x, q.y, q.z, 3.9]);
       for (const h of [1.35, 2.1, 2.85, 3.6]) {
-        B.cap('dhMetal', [p.x, p.y + h, p.z], [q.x, q.y + h, q.z], 0.26, { draw: false, name: 'catch fence', kind: 'wall' });
+        B.cap('dhMetal', [p.x, p.y + h, p.z], [q.x, q.y + h, q.z], Math.min(p.r, q.r), { draw: false, name: 'catch fence', kind: 'wall' });
       }
     }
     Object.assign(p, q);
+    s = to;
   }
 }
 
@@ -1125,15 +1147,9 @@ export function hall(Y, t, F, cut) {
   } else {
     F.gable(roof, wall, -L, L, v0, v1, H, Math.max(1, t.high - H), { k: 'sheet', across: v1 - v0 > 2 * L, solid: 'hall roof' });
   }
-  const n = Math.max(1, Math.round(L / 7));
-  for (let i = 0; i < n; i += 1) {
-    const u = -L + ((i + 0.5) * 2 * L) / n;
-    if (i % 3 === 1) {
-      F.box(TEAM[i % 8], u - 2, u + 2, v0 - 0.06, v0, Math.max(f, -0.1), Math.min(H - 0.6, 3.8), { k: 'shutter', bare: 'b' });
-    } else {
-      Y.pane(F, u, Math.min(H - 1.9, 2.1), v0 - 0.02, 2.6, 1.2, 'f', false);
-    }
-  }
+  works(Y, F, {
+    L, v0, v1, f, H, wall, near: Math.abs(t.d), flat: gables < 2 && (has(t, /flat/) || v1 - v0 > 40) ? H + 0.8 : 0, glass: has(t, /glass/) ? Math.min(4.2, H * 0.45) : 0, solar: has(t, /solar/),
+  });
   Y.note('hall');
 }
 
@@ -1189,6 +1205,9 @@ function marquee(Y, F, L, v0, v1, c, h = 3) {
   const e = (2 * L) / n;
   const m = Math.max(1, Math.round((v1 - v0) / 8));
   const g = (v1 - v0) / m;
+  let lo = Infinity;
+  let hi = -Infinity;
+  const feet = [];
   for (let i = 0; i < n; i += 1) {
     for (let j = 0; j < m; j += 1) {
       const a = -L + i * e;
@@ -1202,7 +1221,17 @@ function marquee(Y, F, L, v0, v1, c, h = 3) {
         F.quad(k % 2 ? shade(c, 0.93) : c, [u, y + h, v], [u2, y + h, v2], M, M);
       });
       F.box(c, a + 0.1, a + e - 0.1, b + 0.1, b + g - 0.1, y - 0.3, y + h, { bare: j ? 'tf' : 't', k: 'awning' });
-      F.solid(a, a + e, b, b + g, y, y + h + 0.6, 'tent');
+      feet.push([a, a + e, b, b + g, y]);
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+    }
+  }
+  /* one solid for all of them where the ground lets it */
+  if (hi - lo < 0.7) {
+    F.solid(-L, L, v0, v1, lo, (lo + hi) / 2 + h + 0.6, 'tent');
+  } else {
+    for (const [a, a1, b, b1, y] of feet) {
+      F.solid(a, a1, b, b1, y, y + h + 0.6, 'tent');
     }
   }
 }

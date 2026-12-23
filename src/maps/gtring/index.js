@@ -58,7 +58,7 @@ import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
 import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
 import {
-  fabricMeshes, paneOf, peakMesh, turnPanes, turning, wireMesh,
+  fabricMeshes, keepMesh, paneOf, peakMesh, turnPanes, turning, wireMesh,
 } from './fabric.js';
 import { wheelParts } from './sights.js';
 import { sightOf } from '../downhill/sight.js';
@@ -336,7 +336,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     points: down,
     low: lowest - 8,
     high: lowest + (highest - lowest) * 0.7 + 10,
-    mist: set.real ? 0.2 : 0.14,
+    mist: sky.mist ?? (set.real ? 0.2 : 0.14),
     follow: set.real ? 520 : 0,
     sunAir: sky.air,
     nearHalf: 38,
@@ -366,6 +366,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     map.scene.add(peak.mesh);
     horizon.push(peak.mesh);
   }
+  const keep = B.keep ? keepMesh(B.keep, sky) : null;
+  if (keep) {
+    map.scene.add(keep.mesh);
+  }
   const cars = V ? V.cars(M, (fx) => veilInk(map.post, fx), () => (map.downhill && map.downhill.drifters ? map.downhill.drifters.guests.list : [])) : buildCars({ look: map.look || null, movers: M, parked: B.parked, low, tier });
   map.scene.add(cars.group);
   map.traffic = M.traffic;
@@ -393,6 +397,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     const now = performance.now();
     light.drift(now);
     thin(shell.camera.position);
+    if (keep) {
+      keep.from(shell.camera.position.x, shell.camera.position.z);
+    }
     if (wood) {
       const eye = shell.camera.position;
       wood.frame(eye);
@@ -414,6 +421,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         /* who has a light on in a window, and how the mountain stands */
         lit = hours.sky;
         fabric.night.value = lit.beam > 0 ? lit.night || 1 : 0;
+        if (keep && lit.hills) {
+          keep.tone(sky.hills.near, lit.hills.near);
+        }
         if (peak && lit.hills) {
           peak.tone(sky.hills.far, lit.hills.far);
         }
@@ -468,6 +478,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     wire.dispose();
     fabric.dispose();
     wheel.dispose();
+    if (keep) {
+      keep.dispose();
+    }
     if (peak) {
       peak.dispose();
     }

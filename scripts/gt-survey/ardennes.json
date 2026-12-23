@@ -1286,13 +1286,13 @@
   ["building", 6803, 6806.5, -29.5, -25.5, 3.5, "marshal post, small red hut with a white disc on its roof"]
  ],
  "corner": [
-  [275, "Spring Hairpin"],
-  [940, "Red Water"],
+  [275, "Lantern Hairpin"],
+  [940, "The Plunge"],
   [1025, "The Climb"],
   [1169, "The Crest"],
   [2303, "Woodcutters"],
   [2402, "Woodcutters"],
-  [2531, "Malt Mill"],
+  [2531, "Sawmill Bend"],
   [2891, "Foresters"],
   [3175, "Beech Left"],
   [3767, "The Long Left"],
@@ -1301,10 +1301,10 @@
   [4518, "Fir Chicane"],
   [4866, "Quarry Bend"],
   [5067, "Quarry Exit"],
-  [5810, "Little Stone"],
-  [6107, "White Stone"],
-  [6631, "Bus Halt"],
-  [6690, "Bus Halt"]
+  [5810, "Pebble Bend"],
+  [6107, "Slate Bend"],
+  [6631, "Tollgate"],
+  [6690, "Tollgate"]
  ],
  "bridged": [
   [195, 198],

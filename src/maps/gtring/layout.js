@@ -33,14 +33,16 @@
  */
 import { Pole, rng } from '../northpole/frame.js';
 import {
-  circuit, nearest, perRing, pointAt, RAIL,
+  circuit, nearest, perRing, pointAt, offEdge, RAIL,
 } from './course.js';
 import { circuitGround, quayZ, SEA } from './ground.js';
 import { plant } from './plant.js';
+import { quay } from './quay.js';
 import { dressReal } from './trackside.js';
 import { furnish, Yard } from './places.js';
 import { sightsOf } from './sights.js';
 import { venueLayout } from './venuelayout.js';
+import { openGaps } from './clear.js';
 
 /* The squares things are filed under: big for what is seen from afar, small
  * for dressing drawn only near the camera. */
@@ -99,6 +101,7 @@ export const buildLayout = perRing((C) => {
   B.wire = [];
   B.fenced = new Set();
   B.plots = [];
+  B.clear = [];
   B.moving = [];
   B.far = [];
   const gaps = [];
@@ -155,8 +158,13 @@ export const buildLayout = perRing((C) => {
     gallery(B, C, R, gaps, take);
     shrine(B, C, R, G, gaps, person, take);
     harbour(B, C, R, G, gaps, take);
+    quay(B, C, set, G, { person, take, free });
     banks(B, C, R, G, person, take, free);
     forest(B, C, R, G, free);
+  }
+
+  if (known) {
+    openGaps(gaps, B.P.list);
   }
 
   /* filed by where they are */
@@ -234,13 +242,53 @@ function spawnOf(C, G) {
 function walls(B, C, set, known) {
   const n = C.n;
   const { every, back } = RAIL;
+  /* the last places a car can be, all the way round, by the eight metre
+   * square they are in */
+  const rims = new Map();
+  const near = {};
+  for (let i = 0; known && i < n * 2; i += 1) {
+    const j = i >> 1;
+    for (let side = 0; side < 2; side += 1) {
+      const e = C.edge[side];
+      pointAt((i / 2) * C.step, (side ? 1 : -1) * ((i & 1 ? (e[j] + e[(j + 1) % n]) / 2 : e[j]) - 0.7), near);
+      const key = Math.floor(near.x / 8) * 10007 + Math.floor(near.z / 8);
+      if (!rims.has(key)) {
+        rims.set(key, []);
+      }
+      rims.get(key).push(near.x, near.z);
+    }
+  }
   for (let side = 0; side < 2; side += 1) {
     const sg = side ? 1 : -1;
     const pts = [];
-    for (let i = 0; i < n; i += every) {
-      const d = sg * (C.edge[side][i] + back);
-      const x = C.x[i] - C.hz[i] * d;
-      const z = C.z[i] + C.hx[i] * d;
+    const at = { d: 0, r: 0 };
+    const foot = (i) => {
+      const d = sg * (C.edge[side][i] + (known ? offEdge(C, side, i, at).d : back));
+      return [C.x[i] - C.hz[i] * d, C.z[i] + C.hx[i] * d];
+    };
+    /* a length that would lie off the edge, where the run off opens out all
+     * at once, is cut in short ones that do not */
+    const short = (i) => {
+      const j = i + every < n ? i + every : 0;
+      const [ax, az] = foot(i);
+      const [bx, bz] = foot(j);
+      const l = Math.hypot(bx - ax, bz - az) || 1;
+      for (let q = i + 1; q < Math.min(n, i + every); q += 1) {
+        const [x, z] = foot(q);
+        if (Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) > 0.12 * l) {
+          return true;
+        }
+      }
+      return false;
+    };
+    let cut = false;
+    for (let i = 0; i < n; i += 1) {
+      if (i % every === 0) {
+        cut = known && short(i);
+      } else if (!cut) {
+        continue;
+      }
+      const [x, z] = foot(i);
       const p = pointAt(i * C.step, sg * C.edge[side][i], {});
       pts.push({
         x,
@@ -252,11 +300,57 @@ function walls(B, C, set, known) {
         city: known ? set.walls === 'concrete' || C.edge[side][i] < C.half[i] + 2.6 : z > 205 && z < 260 && x > set.flat[0] - 60 && x < set.flat[1] + 60,
       });
     }
-    for (let k = 0; k < pts.length; k += 1) {
+    /* where the wall runs straight, one length does for several */
+    const straight = (k, m) => {
       const a = pts[k];
-      const b = pts[(k + 1) % pts.length];
-      B.cap('dhMetal', [a.x, a.y + 0.28, a.z], [b.x, b.y + 0.28, b.z], 0.3, { name: 'barrier', kind: 'wall', draw: false });
-      B.cap('dhMetal', [a.x, a.y + 0.78, a.z], [b.x, b.y + 0.78, b.z], 0.3, { name: 'barrier', kind: 'wall', draw: false });
+      const b = pts[(k + m) % pts.length];
+      for (let q = 1; q < m; q += 1) {
+        const p = pts[(k + q) % pts.length];
+        const t = q / m;
+        const [ex, ey, ez] = [a.x + (b.x - a.x) * t - p.x, a.y + (b.y - a.y) * t - p.y, a.z + (b.z - a.z) * t - p.z];
+        if (ex * ex + ez * ez > 0.0016 || ey * ey > 0.0036) {
+          return false;
+        }
+      }
+      return true;
+    };
+    /* and it is no fatter than leaves a car at the edge of the run off
+     * beside it, there or on another part of the lap that comes by */
+    const thin = (a, b) => {
+      let r = Math.min(offEdge(C, side, a.i, at).r, offEdge(C, side, b.i, at).r);
+      const [lx, lz] = [b.x - a.x, b.z - a.z];
+      const l2 = lx * lx + lz * lz || 1;
+      for (let u = Math.floor((Math.min(a.x, b.x) - 1) / 8); u <= Math.floor((Math.max(a.x, b.x) + 1) / 8); u += 1) {
+        for (let v = Math.floor((Math.min(a.z, b.z) - 1) / 8); v <= Math.floor((Math.max(a.z, b.z) + 1) / 8); v += 1) {
+          const list = rims.get(u * 10007 + v) || [];
+          for (let q = 0; q < list.length; q += 2) {
+            const t = Math.max(0, Math.min(1, ((list[q] - a.x) * lx + (list[q + 1] - a.z) * lz) / l2));
+            r = Math.min(r, Math.hypot(list[q] - a.x - lx * t, list[q + 1] - a.z - lz * t) - 0.27);
+          }
+        }
+      }
+      return r;
+    };
+    for (let k = 0, m = 1; k < pts.length; k += m) {
+      m = 1;
+      while (known && m < 5 && k + m < pts.length && straight(k, m + 1)) {
+        m += 1;
+      }
+      const a = pts[k];
+      const b = pts[(k + m) % pts.length];
+      const thick = known ? thin(a, b) : 0.3;
+      /* the inside of a hairpin tighter than half its own road is wide is a
+       * place and not a line: the road goes round a post, and no wall */
+      const tiny = Math.hypot(b.x - a.x, b.z - a.z) < 0.35 * ((b.i - a.i + n) % n) * C.step;
+      if ((thick < 0.03 || tiny) && [a, b].some((q) => C.open[side][q.i]) && [a, b].every((q) => C.edge[side][q.i] < C.half[q.i] + 1.6)) {
+        a.gone = true;
+        a.tyre = false;
+        continue;
+      }
+      const r = Math.max(0.02, thick);
+      for (const h of r < 0.22 ? [0.16, 0.42, 0.68, 0.94] : [0.28, 0.78]) {
+        B.cap('dhMetal', [a.x, a.y + h, a.z], [b.x, b.y + h, b.z], r, { name: 'barrier', kind: 'wall', draw: false });
+      }
     }
     B.barriers.push({ side: sg, pts });
   }
@@ -768,10 +862,10 @@ function banks(B, C, R, G, person, take, free) {
     B.box('dhWhite', p.x - 1.1, y + 2.3, p.z - 1.1, p.x + 1.1, y + 2.5, p.z + 1.1, { name: 'marshal post' });
     take(p.x - 1.4, p.z - 1.4, p.x + 1.4, p.z + 1.4);
   }
-  /* the braking boards, 150 100 50, before the three big stops */
+  /* the braking boards, 200 150 100, before the three big stops */
   for (const c of C.corners.filter((k) => [1, 5, 8, 10, 12].includes(k.no))) {
     const side = c.dir > 0 ? 0 : 1;
-    [150, 100, 50].forEach((m, k) => {
+    [200, 150, 100].forEach((m, k) => {
       const s = c.s0 - m + 18;
       const i = Math.floor((((s % C.length) + C.length) % C.length) / C.step) % C.n;
       const d = (side ? 1 : -1) * (C.edge[side][i] + 1.1);

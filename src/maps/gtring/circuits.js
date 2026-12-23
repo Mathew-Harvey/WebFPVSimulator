@@ -142,6 +142,8 @@ export const CIRCUITS = {
   },
   gteifel: {
     id: 'gteifel', name: 'Eifelwald', sky: 'gteifel', real: () => import('./real/eifel.js'), room: 1.2, laps: 1, seat: 'forest', stand: 1520,
+    /* where people have always gone to watch, metres round the lap */
+    spots: [2700, 3870, 4235, 5251, 6779, 8043, 8927, 9447, 9779, 10375, 10853, 11885, 13776, 14510, 15006, 15954, 16706, 17150, 17348, 17670, 18242, 18646, 19476, 19886],
     walls: 'steel', pair: 4,
     woods: { share: 0.8, tall: [15, 25], apart: 8.4, kinds: [['sugi', 0.66], ['round', 1]] },
     /* where the survey has the concrete, and 8 m more at both ends for the
@@ -156,21 +158,21 @@ export const CIRCUITS = {
     id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, laps: 3, seat: 'park', stand: 4460,
     walls: 'steel', pair: 4,
     woods: { share: 0.74, tall: [12, 20], apart: 8.2, kinds: [['round', 0.86], ['matsu', 1]] },
-    words: { ring: 'PARCO VELOCE', short: 'VELOCE', straight: 'RETTIFILO', one: 'NEL PARCO', two: 'PRIMA CURVA' },
+    words: { ring: 'PARCO VELOCE', short: 'VELOCE', straight: 'RETTILINEO', one: 'NEL PARCO', two: 'PRIMA CURVA' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gtardennes: {
-    id: 'gtardennes', name: 'Ardennes', sky: 'gtardennes', real: () => import('./real/ardennes.js'), room: 0.95, laps: 2, seat: 'forest', stand: 5750,
+    id: 'gtardennes', name: 'Ardennes', sky: 'gtardennes', real: () => import('./real/ardennes.js'), room: 0.95, laps: 2, seat: 'forest', stand: 5750, wet: true,
     walls: 'steel', pair: 4,
     woods: { share: 0.76, tall: [15, 24], apart: 8, kinds: [['sugi', 0.72], ['round', 1]] },
-    words: { ring: 'ARDENNES', short: 'ARDENNES', straight: 'THE OLD PITS', one: 'RED WATER', two: 'FOREST ROAD' },
+    words: { ring: 'ARDENNES', short: 'ARDENNES', straight: 'THE OLD PITS', one: 'THE PLUNGE', two: 'FOREST ROAD' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gteifelgp: {
     id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, laps: 3, seat: 'forest', stand: 1025,
     walls: 'steel', pair: 4,
     woods: { share: 0.42, tall: [13, 22], apart: 8.6, kinds: [['sugi', 0.55], ['round', 1]] },
-    words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE ARENA', two: 'LAST CHANCE' },
+    words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE BOWL', two: 'LAST CHANCE' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   ...VENUES,

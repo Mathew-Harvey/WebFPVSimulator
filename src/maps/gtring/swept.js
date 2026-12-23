@@ -565,6 +565,9 @@ export function wallMeshes(B, C, cel, worn, low, sharp) {
     for (let k = 0; k < n; k += 1) {
       const a = P[k];
       const b = P[(k + 1) % n];
+      if (a.gone) {
+        continue;
+      }
       const fa = face[k];
       const fb = face[(k + 1) % n];
       const q = bins.of((a.x + b.x) / 2, (a.z + b.z) / 2);
@@ -1007,7 +1010,7 @@ export function wordMeshes(B, cel, low) {
       const sn = Math.sin(k.turn);
       const W2 = k.w / 2;
       /* drawn long down the road, as it is read from a seat a metre up */
-      const H2 = k.w * 0.34;
+      const H2 = k.w * 0.72;
       /* cut in four along the road, so it lies on a crest */
       let q = null;
       let was = -1;

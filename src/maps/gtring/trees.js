@@ -275,7 +275,7 @@ export function treeMeshes(list, material, low) {
     const paint = PAINT[t.kind];
     const k = 0.88 + 0.22 * R(1);
     const o = {
-      paint, k, seed, spin: 0, hub: [x, y + h * 0.62, z], tall: h * 0.4, flat: 0.8, ball: near ? 1 : 0, blades: near ? 3 : 2, tufts: near ? 32 : (low ? (by ? 7 : 3) : 9), size: near ? 0.3 : 0.46, n: 0, core: near ? 8 : 5, up: 0,
+      paint, k, seed, spin: 0, hub: [x, y + h * 0.62, z], tall: h * 0.4, flat: 0.8, ball: near ? 1 : 0, blades: near ? 3 : 2, tufts: near ? 21 : (low ? (by ? 7 : 3) : 9), size: near ? 0.36 : 0.46, n: 0, core: near ? 8 : 5, up: 0,
     };
     const bark = TRUNK[t.kind];
     const S = low ? 4 : (near ? 7 : 5);

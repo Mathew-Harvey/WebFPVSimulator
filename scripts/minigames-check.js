@@ -1002,11 +1002,11 @@ async function sceneRide() {
       return 1;`);
     check('no question about a quad on the way', await ev("return !document.querySelector('.name-dialog-box') && !window.__ui.settings.realPhysicsTold && !window.__ui.settings.mode3dSure;"));
     /* THE SET UP PAGE, before the first ride and by the keys alone. */
-    check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 4;`));
+    check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 5;`));
     const sheet = await ev("const e = window.__ride().sheet.el; return e ? e.textContent : '';");
-    check('with the kit, the help, the camera and the ghost, which starts off, then Ride and the quad', /Kit.*Help.*Camera.*Beside you.*Nobody.*Ride.*Film from a quad/s.test(sheet), sheet);
+    check('with the track, the kit, the help, the camera and the ghost, which starts off, then Ride and the quad', /Track.*Kit.*Help.*Camera.*Beside you.*Nobody.*Ride.*Film from a quad/s.test(sheet), sheet);
     const k0 = await ev(`${R} return r.prefs.kit;`);
-    for (let i = 0; i < 9 && !(await ev(`${R} return r.sheet.at === 0;`)); i += 1) {
+    for (let i = 0; i < 9 && !(await ev(`${R} return r.sheet.at === 1;`)); i += 1) {
       await page.tap('ArrowUp');
     }
     /* the colours of the bike and rider, and of the sleeves in the helmet */
@@ -1285,7 +1285,7 @@ async function sceneRideEdges() {
     await ev(`${R} r.setUp(); return 1;`);
     await sleep(400);
     const padKit = await ev(`${R} return r.prefs.kit;`);
-    for (let i = 0; i < 9 && !(await ev(`${R} return r.sheet.at === 0;`)); i += 1) {
+    for (let i = 0; i < 9 && !(await ev(`${R} return r.sheet.at === 1;`)); i += 1) {
       await press1(12);
     }
     await press1(15);
@@ -2421,6 +2421,49 @@ async function sceneControls(game, only = RIGS) {
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
     await page.close();
+  }
+}
+
+/*
+ * ANOTHER HILL, FROM THE BIKE: the Track row of its set up page, as both cars
+ * have one. On the web it opens the page with every hill on it and turns
+ * nothing, there being one to ride; on Steam it turns, and Ride goes there and
+ * is at that hill's gate, with no page to go through again.
+ */
+async function sceneRideTrack() {
+  console.log('ridetrack: another hill, from the set up page');
+  const R = 'const r = window.__ride();';
+  for (const steam of [false, true]) {
+    const page = await openPage({
+      root: ROOT, width: 844, height: 390, url: `/index.html?map=dhsteps&fly=1${steam ? '&unlock=1' : ''}`, seed: steam ? [STEAM_SEED] : [],
+    });
+    const { ev, until } = asks(page);
+    const at = steam ? 'on Steam' : 'on the web';
+    try {
+      await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhsteps');", 150000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      check(`${at} the page has a Track row, on this hill`, await until(`${R} return Boolean(r && r.sheet && r.sheet.s.rows[0].name === 'Track' && r.sheet.s.rows[0].value === 'Sakamichi Steps');`, 40000));
+      const out = await ev("return [...document.querySelectorAll('.gs.is-setup button')].filter((e) => { const b = e.getBoundingClientRect(); return b.top < 0 || b.bottom > innerHeight; }).map((e) => e.textContent).join();");
+      check(`${at} every button is on it at 844 by 390`, out === '', out);
+      check(`${at} it ${steam ? 'turns' : 'does not turn'}`, await ev(`${R} return Boolean(r.sheet.s.rows[0].turn);`) === steam);
+      await ev("document.querySelector('.gs.is-setup .gs-row .gs-open').click(); return 1;");
+      check(`${at} it opens the page of every hill`, await until("return document.querySelectorAll('.tp-page').length === 1 && document.querySelector('.tp-page').textContent.includes('Kaiserhang');", 15000));
+      await new Promise((r) => { setTimeout(r, 800); });
+      await page.tap('Escape');
+      check(`${at} and Escape is back on the set up page`, await until(`${R} return !document.querySelector('.tp-page') && Boolean(r.sheet);`, 5000));
+      if (steam) {
+        await ev(`${R} for (let i = 0; i < 12 && r.track !== 'dhridge'; i += 1) r.sheet.turn(0, 1); return 1;`);
+        check('turned to another, its times are the ones asked for', await ev(`${R} return r.sheet.s.lists.list === 'dhridge' && r.course.id === 'dhsteps';`));
+        await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+        check('Ride goes there, to its gate', await until(`${R} return Boolean(r && r.course.id === 'dhridge' && !r.sheet && r.state === 'wait' && window.__map().id === 'dhridge');`, 150000));
+      }
+      const errs = pageErrors(page);
+      check(`${at} no errors on the page`, errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
   }
 }
 
@@ -4187,6 +4230,7 @@ try {
   if (wanted('ridebreaks')) await sceneRideBreaks();
   if (wanted('fit')) await sceneFit();
   if (wanted('ridetouch')) await sceneRideTouch();
+  if (wanted('ridetrack')) await sceneRideTrack();
   if (wanted('drive')) await sceneDrive();
   if (wanted('drivetouch')) await sceneDriveTouch();
   if (wanted('drivewheel')) await sceneDriveWheel();

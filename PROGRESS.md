@@ -80680,3 +80680,10 @@ these hills yet.
 - Board (draft, own PR): `PLAN_FURNITURE` in `src/validate.js` and `public/plan.js`, so a car is a quarter turned footprint on a card's plan; the document is stored as sent. Ships before the sim.
 - Looked at, in headless Chromium: placed in the real builder with real clicks, saved to the autosave, reloaded through Fly this track/map, and flown to the start: the Six stands beside the first gate on a track, and on a map. Not flown past takeoff, no real wheel, no GPU timing.
 - Latency: no flight loop or input change. A track with a car pays one livery painting at load and two draw calls (shell and wheels) per car; none for a track without.
+
+## 2026-12-23: the drift cars as builder pieces joined, and the bikes' set up page picks its track
+
+- PR 331 (and board PR 101) merged into the release branch, no conflict in code. `check:clip` 2716, `lint:preload` and the board's tests pass on the join.
+- Found while writing the Steam smoke for the hills: both car games have a Track row on their set up page and the bikes had none, so changing hill meant leaving to the menu. `src/game/ride.js` has the same row now: turned a hill at a time where there is more than one to ride (Steam), and opened onto the page of every hill, locked ones with their film and offer (web). Ride goes to the picked hill and stands at its gate, with no second set up page. The Leaderboard button asks for the picked hill's times. None in a room, whose hill is the host's.
+- Checks: `minigames-check --only=ridetrack` is new (web and Steam, 844 by 390), and ride, rideedges, ridetouch, rideloads, fit and pattern pass, with `check:ride` 333. An Escape in the first moment after the page opens can be missed; one a moment later is not.
+- Latency: no change. The row is drawn only while the set up page is up.

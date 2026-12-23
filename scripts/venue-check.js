@@ -199,7 +199,7 @@ for (const [id, set] of Object.entries(VENUES)) {
     }
   }
   const widest = Math.max(...R.half);
-  check('the road lies where the map of the world has it', worst < widest && sum / n < 2, `${(R.gone ? R.end : R.length).toFixed(0)} m; ${worst.toFixed(1)} m from it at worst, ${(sum / n).toFixed(1)} on the whole, and the road ${(Math.min(...R.half) * 2).toFixed(1)} to ${(widest * 2).toFixed(1)} m wide${strayed ? `; and ${strayed.toFixed(1)} m where the map of the world is off the road's own bench in the hill` : ''}`);
+  check('the road lies where the map of the world has it', worst < widest && sum / n < 2, `${(R.gone ? R.end : R.length).toFixed(0)} m; ${worst.toFixed(1)} m from it at worst, ${(sum / n).toFixed(1)} on the whole, and the road ${(Math.min(...R.half) * 2).toFixed(1)} to ${(widest * 2).toFixed(1)} m wide${strayed ? `; and ${strayed.toFixed(1)} m where the map of the world goes another way (docs/venues-*.md says why)` : ''}`);
   const sx = undo(data.x, 100);
   const sz = undo(data.z, 100);
   worst = 0;

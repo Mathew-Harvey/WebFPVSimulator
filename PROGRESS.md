@@ -80359,3 +80359,17 @@ Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a
 - Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.
 
 **The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.
+
+## 2026-12-23 The driver's view, set up as a racing sim has it (thread "Set up the driver view")
+
+The owner's ask: set up the driver view, with the height of the camera, the closeness to the wheel, hiding the wheel, and the rest of what a real racing sim has. Built on the release branch (claude/project-thread-gmg7wi), because the car games are not on main.
+
+What changed. One new shared store, `src/car/seatview.js`, key `webfpv.car.seat.v1`, read by both car games: field of view (20 to 90, or the game's own), eye height (-10 to +10 cm), seat distance to the wheel (-16 to +20 cm), look up or down (+-8 degrees), head movement (fixed to full), wheel and hands shown or hidden, dash and pillars shown or hidden. Garage rows in both games (`seatRows`), and keys while driving from the seat: minus and equals (field of view, as before), square brackets (height), comma and full stop (distance), H (wheel). GT's own `prefs.fov` and its FOVS list are gone; its old number is carried into the store once. Drift's `wide` and `bare` prefs are now accessors onto the store, so the wheel page's slider and its "Wheel on the screen" button still work and now agree with the rows. Drift's `glance` stays its own, scaled by head movement. No physics, ABI or build change.
+
+Checks run: `node scripts/seatview-check.js` (new, `npm run check:seat`), `npm run lint:preload` after `node scripts/gen-preload.js` (the new file has to be tracked first), `minigames-check --only=gt,gtwheel,gttouch,drift,drive,drivewheel` all green; gtwheel got three new checks (eye height lifts the eye by what it says, wheel and dash put away and brought back) and its field of view check now reads the store. `drivecircuit` fails 5 checks, the same 5 on the unmodified release branch (checked in a worktree), so not this change; not looked into.
+
+What went wrong. `git stash -u` refused (a file added with -N was not up to date), so my first "base" run was really my tree; I redid it in a worktree. The old gtwheel expectation (55 degrees after a garage turn) was the old list's step; the row now steps 5 degrees wider, so it reads 63.
+
+Not checked: nobody has flown it. The drift seat rows and keys have no browser check of their own beyond `drive` and `drivewheel` passing; a real wheel and a real screen are the test.
+
+Latency: no change expected. The offsets are two additions on the existing per frame eye placement, and hiding a part is a draw call fewer. No new geometry, material, listener or per frame allocation. Checked by reading the diff and the checks above; no GPU here, so this is by construction and not by timing.

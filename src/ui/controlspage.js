@@ -32,12 +32,11 @@
  * is src/input/rig.js. It is opened over a game's garage or its pause and
  * closes back onto it.
  *
- *   openControls(root, { rig, game, wheel, set, seat, done })
+ *   openControls(root, { rig, game, wheel, set, seat, tab, done })
  *
  * `wheel` brings the wheel (a promise), `set` is it where it is here already,
- * and `seat` the drift cars' { wide, glance, bare, keep() }: how much of the
- * road the driver's seat sees, how far the head turns into a slide, and
- * whether the wheel on the screen is put away. Answers { close }.
+ * and `seat` the drift cars' { glance, keep() }: how far the head turns into a
+ * slide. `tab` is the one to open on. Answers { close }.
  */
 
 import { rigPad } from '../input/input.js';
@@ -46,6 +45,9 @@ import {
   KINDS, actionsFor, bindName, drivenWith, isSony, keyName, kindOf, nameOf, padSources, plainName, usualStick, valueOf,
 } from '../input/rig.js';
 import { tr } from '../i18n/i18n.js';
+import {
+  resetSeat, seatSet, seatSlides, seatView, setSeat,
+} from '../car/seatview.js';
 import { closePadRow, openPadKeys } from './padkeys.js';
 
 const CSS = `
@@ -231,7 +233,7 @@ const drawn = (html) => {
 };
 
 export function openControls(root, {
-  rig, game = 'drift', wheel: bring = null, set = null, seat = null, done = null,
+  rig, game = 'drift', wheel: bring = null, set = null, seat = null, tab: first = '', done = null,
 } = {}) {
   if (!document.getElementById('ct-css')) {
     const st = el('style');
@@ -242,7 +244,7 @@ export function openControls(root, {
   rig.game = game;
   let wheel = set;
   let kind = drivenWith(rig, wheel);
-  let tab = '';
+  let tab = first;
   let chosen = Boolean(rig.cfg.use);
   let closed = false;
   let raf = 0;
@@ -758,11 +760,11 @@ export function openControls(root, {
   /* ------------------------------------------------------- the right side */
 
   const TABS = {
-    wheel: [['buttons', 'Buttons'], ['pedals', 'Calibrate'], ['force', 'Force feedback'], ...(seat ? [['view', 'View']] : [])],
-    pad: [['buttons', 'Buttons'], ['feel', 'Sticks and triggers']],
-    stick: [['buttons', 'Buttons'], ['pedals', 'Calibrate']],
-    keys: [['buttons', 'Keys'], ['feel', 'Steering']],
-    mouse: [['buttons', 'Buttons and keys'], ['feel', 'Steering']],
+    wheel: [['buttons', 'Buttons'], ['pedals', 'Calibrate'], ['force', 'Force feedback'], ['view', 'View']],
+    pad: [['buttons', 'Buttons'], ['feel', 'Sticks and triggers'], ['view', 'View']],
+    stick: [['buttons', 'Buttons'], ['pedals', 'Calibrate'], ['view', 'View']],
+    keys: [['buttons', 'Keys'], ['feel', 'Steering'], ['view', 'View']],
+    mouse: [['buttons', 'Buttons and keys'], ['feel', 'Steering'], ['view', 'View']],
   };
   let page = el('div', 'ct-page');
   const ready = () => (kind === 'wheel' ? Boolean(wheel && wheel.ready) : (kind === 'stick' ? Boolean(rig.cfg.stick.binds) : (kind === 'pad' ? Boolean(rig.padNow()) : true)));
@@ -1267,20 +1269,35 @@ export function openControls(root, {
     page.append(el('small', '', 'Keep your thumbs outside the rim. The force stops when you pause, leave the page or let go of the game.'));
   }
 
+  /* The driver's seat, one for every car (src/car/seatview.js). */
   function drawView() {
-    slide(page, 'View, up and down', 28, 90, 1, () => seat.wide, (v) => {
-      seat.wide = v;
-    }, (v) => `${Math.round(v)}\u00b0`, 'How much of the road the driver\u2019s seat sees. Less, the nearer your screen is.');
-    if (seat.glance !== undefined) {
+    const keep = () => {
+      if (seat) {
+        seat.keep();
+      }
+    };
+    for (const o of seatSlides(game === 'gt' ? 60 : 64)) {
+      slide(page, o.name, o.a, o.b, o.step, o.at, o.to, o.says, o.small);
+    }
+    if (seat && seat.glance !== undefined) {
       slide(page, 'Look into the slide', 0, 1, 0.05, () => seat.glance, (v) => {
         seat.glance = v;
+        keep();
       }, pc, 'How far the driver\u2019s head turns to where the car is going.');
     }
-    page.append(acts(button(seat.bare ? 'Show the wheel on the screen' : 'Hide the wheel on the screen', () => {
-      seat.bare = !seat.bare;
-      seat.keep();
+    const S = seatView();
+    const flip = (k, on, off) => button(S[k] ? off : on, () => {
+      setSeat({ [k]: !S[k] });
       redraw();
-    })), el('p', '', ''), el('small', '', seat.bare ? 'Yours is in your hands.' : 'Hide it if yours stands where the one on the screen is.'));
+    });
+    page.append(acts(
+      flip('wheel', 'Show the wheel on the screen', 'Hide the wheel on the screen'),
+      flip('dash', 'Show the dash and pillars', 'Hide the dash and pillars'),
+      ...(seatSet() ? [button('Back to as built', () => {
+        resetSeat();
+        redraw();
+      })] : []),
+    ));
   }
 
   /* ---------------------------------------------------------- finding one */

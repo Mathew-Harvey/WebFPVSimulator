@@ -68,6 +68,7 @@ export const MATERIALS = {
   dhLine: { c: 0xf4f0e6, tint: 0x8a83a8, noCast: true },
   dhRail: { c: 0x8a8c96, tint: 0x4a4a60 },
   dhWater: { c: 0x3e8a86, tint: 0x24485a, noCast: true },
+  dhPuddle: { c: 0x72868c, tint: 0x3a4652, noCast: true },
   dhWindow: { c: 0x2c3444, tint: 0x1a1e2c },
   dhWindowLit: { f: 0xffd88a, noCast: true, light: true },
   dhFrame: { c: 0xeee8da, tint: 0x8a83a8 },
@@ -85,6 +86,11 @@ export const MATERIALS = {
   dhPlant: { c: 0x4e9a5a, tint: 0x2c4a5a },
   dhPlantDark: { c: 0x2f6e48, tint: 0x203a48 },
   dhSakura: { c: 0xf6b8c8, tint: 0x8a5a7a },
+  dhWisteria: { c: 0x9a78d8, tint: 0x4a3a86 },
+  dhWisteriaPale: { c: 0xc8b0f0, tint: 0x6a5a9a },
+  dhBamboo: { c: 0x8ab24e, tint: 0x3e5a4a },
+  dhBambooPale: { c: 0xc2c46a, tint: 0x5c6050 },
+  dhBambooLeaf: { c: 0x7cb84a, tint: 0x34564a },
   dhTorii: { c: 0xd8452e, tint: 0x6a2c44 },
   dhVending: { c: 0xe8e4dc, tint: 0x8a83a8 },
   dhRed: { c: 0xd23c3a, tint: 0x6a3456 },
@@ -92,6 +98,8 @@ export const MATERIALS = {
   dhRock: { c: 0xb4604a, tint: 0x5a3048 },
   dhRockDark: { c: 0x84443a, tint: 0x40263c },
   dhRockGrey: { c: 0x9a8e86, tint: 0x524a62 },
+  /* limestone and granite cut white, for the blocks set along a berm */
+  dhRockWhite: { c: 0xe2ddd0, tint: 0x8c86a4 },
   dhDirt: { c: 0xc89a62, tint: 0x6a4a4e, noCast: true },
   dhDirtDark: { c: 0x9a6c44, tint: 0x4e3444 },
   /* where the tyres run and where the loose stuff they throw has landed */
@@ -108,6 +116,43 @@ export const MATERIALS = {
   dhBark: { c: 0x5a3e34, tint: 0x342640 },
   dhTimber: { c: 0xc89a64, tint: WARM },
   dhTimberDark: { c: 0x8a6440, tint: 0x4a3444 },
+  /* THE REAL COASTS (../maps/surf/): palms, jungle, gum and hedge */
+  dhPalm: { c: 0x6fae4c, tint: 0x2e5a58 },
+  dhPalmDeep: { c: 0x3f8250, tint: 0x20444e },
+  dhPalmTrunk: { c: 0xb09a7c, tint: 0x5c4c60 },
+  dhJungle: { c: 0x3f8a54, tint: 0x20484e },
+  dhJungleLit: { c: 0x74b058, tint: 0x34605a },
+  dhJungleDeep: { c: 0x2b6648, tint: 0x183a46 },
+  dhGum: { c: 0x6d8a5c, tint: 0x36505a },
+  dhGumDeep: { c: 0x4a6a52, tint: 0x283e4e },
+  dhGumTrunk: { c: 0xd8cdb8, tint: 0x7a7290 },
+  dhSlate: { c: 0x5a6070, tint: 0x343650 },
+  dhRoofRed: { c: 0xb8483a, tint: 0x5a2a44 },
+  dhRoofTin: { c: 0xb4bcc4, tint: 0x5e6480 },
+  dhRoofGreen: { c: 0x4f7f6a, tint: 0x2a4454 },
+  dhSiding: { c: 0xdcd2bc, tint: 0x746c88 },
+  dhSidingBlue: { c: 0x8fb0c4, tint: 0x465a7c },
+  dhBasalt: { c: 0x4c4850, tint: 0x2a2638 },
+  /* the golden rock under an old fort, and what has fallen off it */
+  dhRockSand: { c: 0xd2a56c, tint: 0x6a4c5e },
+  dhSandstone: { c: 0xc4a87e, tint: 0x5c4a5e },
+  /* and who is on them, who are not all the one colour */
+  dhSkinTan: { c: 0xc88a5c, tint: 0x6e4258 },
+  dhSkinDark: { c: 0x8a5638, tint: 0x44283c },
+  /* beds of mudstone, wet at the foot and iron stained above, and the weed
+   * that hangs off the edge of it */
+  dhShale: { c: 0x6b6764, tint: 0x33304a },
+  dhShaleDeep: { c: 0x474549, tint: 0x232136 },
+  dhShaleTan: { c: 0x9d8a6c, tint: 0x4e4052 },
+  dhShalePale: { c: 0xb3aa9a, tint: 0x5e5870 },
+  dhKelp: { c: 0x5f4e24, tint: 0x2e2430 },
+  dhPool: { c: 0x7f9ba6, tint: 0x3c4c66, noCast: true },
+  /* a soft tan cliff that is coming down a handful at a time: its face, where
+   * it is fresh, the soil on top of it and what is always damp */
+  dhCliffTan: { c: 0xbb9d75, tint: 0x64485a },
+  dhCliffPale: { c: 0xd6c4a2, tint: 0x7a6070 },
+  dhCliffSoil: { c: 0x98704c, tint: 0x54364a },
+  dhCliffDeep: { c: 0x86705a, tint: 0x40324a },
   /* THE RACE: tape, flags, banners, nets, kit */
   dhTape: { c: 0xf0e8d8, tint: 0x8a83a8, noCast: true },
   dhTapeRed: { c: 0xe0383a, tint: 0x6a3456, noCast: true },

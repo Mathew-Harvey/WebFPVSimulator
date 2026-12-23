@@ -148,7 +148,7 @@ export const VOICES = {
    * the flat six's hollow rasp, and the turbo six with its top let out */
   /* Their numbers are fitted, not guessed: the sound at three rates of revs
    * on full power against the loudest moments of five recordings of GT3
-   * races (Brands Hatch twice, Silverstone, Moscow, the Nordschleife), octave
+   * races (at four circuits), octave
    * by octave from 63 Hz to 8 kHz, and how much of it is notes and how much
    * is rush, with the firing note kept the loudest one under itself so that
    * each still sings at its own pitch. scripts/minigames-check.js holds them
@@ -463,18 +463,28 @@ export class CarSound {
     }
   }
 
+  /* Down first and then off, or an engine that is cut dead is a click. */
   dispose() {
-    for (const n of this.nodes) {
-      try {
-        if (n.stop) {
-          n.stop();
+    const nodes = this.nodes.splice(0);
+    const off = () => {
+      for (const n of nodes) {
+        try {
+          if (n.stop) {
+            n.stop();
+          }
+          n.disconnect();
+        } catch (e) {
+          /* already stopped */
         }
-        n.disconnect();
-      } catch (e) {
-        /* already stopped */
       }
-    }
-    this.nodes.length = 0;
+    };
+    const heard = this.on && this.ctx.state === 'running';
     this.on = false;
+    if (!heard) {
+      off();
+      return;
+    }
+    this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.025);
+    setTimeout(off, 170);
   }
 }

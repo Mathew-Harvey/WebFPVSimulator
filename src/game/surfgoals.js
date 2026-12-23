@@ -27,8 +27,10 @@ export const UP = 3;
 
 /*
  * `on` is asked once a wave ends, of { list, mark, tube, fell, made, full,
- * size, mode }, or with `heat` once a heat does, of { total, place, marks,
- * size, mode, alone }.
+ * size, mode, steered }, or with `heat` once a heat does, of { total, place,
+ * marks, size, mode, alone, steered }. `steered` false is hands that never
+ * touched a rail: a board left to itself has done nothing, and is given
+ * nothing for it.
  */
 const has = (w, f) => w.list.some(f);
 const count = (w, f) => w.list.filter(f).length;
@@ -60,11 +62,12 @@ export const GOALS = [
 ];
 
 export class SurfGoals {
-  constructor(store = globalThis.localStorage) {
-    this.store = store;
+  constructor(store = null) {
     this.done = new Set();
     try {
-      const v = JSON.parse(store.getItem(KEY) || '[]');
+      /* a browser told to keep nothing throws at the very name of the store */
+      this.store = store || globalThis.localStorage;
+      const v = JSON.parse(this.store.getItem(KEY) || '[]');
       for (const id of Array.isArray(v) ? v : []) {
         if (GOALS.some((g) => g.id === id)) {
           this.done.add(id);
@@ -83,6 +86,9 @@ export class SurfGoals {
   /* Told how a wave went (`kind` 'on') or a heat ('heat'): the ones it did.
    * Any of them counts, and not only the three that are up. */
   tell(kind, what) {
+    if (what.steered === false) {
+      return [];
+    }
     const got = GOALS.filter((g) => g[kind] && !this.done.has(g.id) && g[kind](what));
     if (got.length) {
       for (const g of got) {

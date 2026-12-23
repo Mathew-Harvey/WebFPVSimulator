@@ -166,8 +166,35 @@ function plant(id, course, ground, spots, share, bare) {
       x, y, z, s, spin: hash2(salt, 3, 83) * 6.283, c: cs[Math.floor(hash2(salt, 4, 83) * cs.length) % cs.length],
     });
   };
+  /* the footprints by the 8 m square, because a town of them is sixty
+   * thousand and every tuft asks */
+  const NET = 8;
+  const at = (x, z) => (Math.floor(x / NET) + 512) * 1024 + Math.floor(z / NET) + 512;
+  const net = new Map();
+  for (const q of town ? spots : []) {
+    for (let a = Math.floor((q.x - q.hx - 0.3) / NET); a <= Math.floor((q.x + q.hx + 0.3) / NET); a += 1) {
+      for (let b = Math.floor((q.z - q.hz - 0.3) / NET); b <= Math.floor((q.z + q.hz + 0.3) / NET); b += 1) {
+        const key = (a + 512) * 1024 + b + 512;
+        const l = net.get(key);
+        if (l) {
+          l.push(q);
+        } else {
+          net.set(key, [q]);
+        }
+      }
+    }
+  }
+  /* no tuft stands in a canal or a stream, nor in the wheel tracks of a road
+   * under a gap */
+  const cut = (x, z) => ground.trenches.some((t) => {
+    if (x < t.x0 || x > t.x1 || z < t.z0 || z > t.z1 || ground.hill(x, z) > t.floor + 0.7) {
+      return false;
+    }
+    const v = t.along === 'x' ? Math.min(z - t.z0, t.z1 - z) : Math.min(x - t.x0, t.x1 - x);
+    return t.water || v > 2.6;
+  });
   const free = (x, z, r) => {
-    for (const q of spots) {
+    for (const q of net.get(at(x, z)) || []) {
       if (Math.abs(q.x - x) < q.hx + r && Math.abs(q.z - z) < q.hz + r) {
         return false;
       }
@@ -213,7 +240,7 @@ function plant(id, course, ground, spots, share, bare) {
           continue;
         }
         const y = on ? course.surf(nr.s) : ground.hill(x, z);
-        if (town && !free(x, z, 0.25)) {
+        if ((town && !free(x, z, 0.25)) || (!on && cut(x, z))) {
           continue;
         }
         const r = hash2(salt, 5, 83);
@@ -238,15 +265,36 @@ function plant(id, course, ground, spots, share, bare) {
     z0 = Math.min(z0, P.z - reach);
     z1 = Math.max(z1, P.z + reach);
   }
+  /* the line's points by the square as wide as the reach: the nearest within
+   * it is in this one or the eight round it */
+  const by = new Map();
+  for (const q of line) {
+    const key = (Math.floor(q[0] / reach) + 64) * 128 + Math.floor(q[1] / reach) + 64;
+    by.set(key, by.get(key) || []);
+    by.get(key).push(q);
+  }
+  const nearest = (x, z) => {
+    const i = Math.floor(x / reach) + 64;
+    const j = Math.floor(z / reach) + 64;
+    let d2 = Infinity;
+    for (let a = i - 1; a <= i + 1; a += 1) {
+      for (let b = j - 1; b <= j + 1; b += 1) {
+        const l = by.get(a * 128 + b);
+        for (let k = 0; l && k < l.length; k += 1) {
+          const dx = l[k][0] - x;
+          const dz = l[k][1] - z;
+          d2 = Math.min(d2, dx * dx + dz * dz);
+        }
+      }
+    }
+    return d2;
+  };
   for (let gx = x0; gx < x1; gx += step) {
     for (let gz = z0; gz < z1; gz += step) {
       salt += 1;
       const x = gx + (hash2(salt, 7, 83) - 0.5) * step * 1.4;
       const z = gz + (hash2(salt, 8, 83) - 0.5) * step * 1.4;
-      let d2 = Infinity;
-      for (const [a, b] of line) {
-        d2 = Math.min(d2, (a - x) * (a - x) + (b - z) * (b - z));
-      }
+      const d2 = nearest(x, z);
       if (d2 > reach * reach || hash2(salt, 9, 83) > 1.25 - Math.sqrt(d2) / reach || ground.near(x, z, nr)) {
         continue;
       }
@@ -254,7 +302,7 @@ function plant(id, course, ground, spots, share, bare) {
       if (town ? (g < 0.45 || g > 1.2) : g > 0.8) {
         continue;
       }
-      if (town && !free(x, z, 0.25)) {
+      if ((town && !free(x, z, 0.25)) || cut(x, z)) {
         continue;
       }
       const drift = Math.sin(x * 0.21) + Math.sin(z * 0.17 + x * 0.05);
@@ -272,16 +320,17 @@ function plant(id, course, ground, spots, share, bare) {
 
 /*
  * `spots` are the footprints nothing grows through, { x, z, hx, hz }, and
- * `bare(s)` is whether the course is boards or rock at s.
+ * `bare(s)` is whether the course is boards or rock at s. `greens(share)` is
+ * the plants themselves, where somebody else knows where they grow.
  * Returns { group, frame(eye, now, ahead), stats(), dispose() }; `ahead` the way the
  * camera looks, because what is behind it need not be sent to the card.
  */
 export function buildGrowth({
-  id, course, ground, spots, quality, bare = () => false,
+  id, course, ground, spots, quality, bare = () => false, greens = null,
 }) {
   const low = quality === 'low';
   const reach = REACH[quality] || REACH.high;
-  const plants = plant(id, course, ground, spots, SHARE[quality] || 1, bare);
+  const plants = greens ? greens(SHARE[quality] || 1) : plant(id, course, ground, spots, SHARE[quality] || 1, bare);
   const group = new THREE.Group();
   group.name = 'growth';
   const was = new THREE.Vector3();
@@ -340,7 +389,7 @@ export function buildGrowth({
     g.setAttribute('dhHue', new THREE.InterleavedBufferAttribute(buf, 4, 4));
     g.instanceCount = 0;
     const m = cel({
-      color: 0xffffff, bands: 2, tint: id === 'dhridge' ? 0x4c5a68 : 0x545a78, flat: false, cache: false, side: THREE.DoubleSide,
+      color: 0xffffff, bands: 2, tint: id === 'dhsteps' ? 0x545a78 : 0x4c5a68, flat: false, cache: false, side: THREE.DoubleSide,
     });
     const was = m.onBeforeCompile;
     const user = was && 'comicUser' in was ? was.comicUser : was;

@@ -113,10 +113,16 @@ export const moversOf = perRing((R) => {
 
   /* The road's own height and tilt under a mover: { y, s, d } and which
    * way up is, kept by slot so the next look starts where the last ended. */
-  const hints = riders.map(() => ({ s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 }));
+  const hints = riders.map(() => ({ s: 0, d: 0, i: 0, j: 0, t: 0, at: -1, x: 0, z: 0 }));
   function under(slot, x, z, out) {
     const h = hints[slot];
-    if (!nearest(x, z, h.at, h) && !nearest(x, z, -1, h)) {
+    /* one that has jumped (put away while somebody raced, then back) is looked
+     * for afresh, as ./sliders.js does: from where it was the search finds the
+     * nearest of the road it knew, and the car stands at that road's height */
+    const far = Math.abs(x - h.x) + Math.abs(z - h.z) > 30;
+    h.x = x;
+    h.z = z;
+    if ((far || !nearest(x, z, h.at, h)) && !nearest(x, z, -1, h)) {
       out.y = 0;
       out.nx = 0;
       out.ny = 1;

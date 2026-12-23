@@ -32,7 +32,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { onRing } from '../maps/registry.js';
+import { onHill, onRing, onVenue, onWave } from '../maps/registry.js';
+import { padFaces, standardPad } from './padkeys.js';
 import { normaliseRules, MAX_BOTS } from '../game/dogfight.js';
 import { normaliseRibbonRules } from '../game/ribbons.js';
 import { normaliseGoatRules } from '../game/goatround.js';
@@ -102,6 +103,11 @@ const CSS = `
 .df-doorcard:nth-child(3) .df-sfx { color: var(--bail, #ff7d96); }
 .df-code { box-sizing: border-box; width: 100%; padding: 9px 10px; font: 900 22px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .18em; text-transform: uppercase; border: 3px solid var(--ink-line); background: #fff; color: var(--ink-line); }
 .df-code.is-bad { background: #ffe4e0; }
+/* Three cards in a window about 1024 wide: the lettering lay over the label
+ * in the other corner, so it is drawn to the card and not to one size. */
+@media (max-width: 1180px) {
+  .df-doorcard .df-sfx { font-size: clamp(17px, 2.4vw, 28px); -webkit-text-stroke-width: 1.5px; text-shadow: 3px 3px 0 var(--ink-line); }
+}
 /* A phone upright: one card under another, each as tall as its words
  * (max-content, or the column squeezes them over each other). A phone on
  * its side: three short cards in a row, the words smaller. */
@@ -120,6 +126,11 @@ const CSS = `
   .df-doorcard p { padding: 5px 7px; font-size: 12px; line-height: 1.25; }
   .df-doorcard .df-chip { padding: 6px 8px; font-size: 12px; }
   .df-code { padding: 5px 8px; font-size: 16px; }
+}
+/* a finger's 44 px, on anything held in the hand */
+@media (pointer: coarse), (max-width: 600px), (max-height: 520px) {
+  .df-door .df-chip, .df-door .df-code { min-height: 44px; }
+  .df-page .qp-btn { min-height: 44px; }
 }
 .if-wait { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; padding: 12px 18px; min-height: 0; overflow: auto; }
 .if-seats { display: grid; gap: 6px; align-content: start; }
@@ -229,6 +240,25 @@ export function page(ui, kicker, titleWords, alt, label) {
   return { box, head, title, caption };
 }
 
+/* The keys a page names, in the hands it is read with. A player holding a pad,
+ * on a Steam Deck above all, was told to press Enter and Esc. The arrows stay
+ * as they are: a D-pad has the same four on it. */
+const PAD_SAYS = { Enter: 'a', Esc: 'b' };
+export function sayHands(box, pad) {
+  const g = pad ? standardPad() : null;
+  const f = g && padFaces(g);
+  for (const k of box.querySelectorAll('kbd')) {
+    const key = k.dataset.key || k.textContent;
+    if (PAD_SAYS[key]) {
+      k.dataset.key = key;
+      const says = f ? f[PAD_SAYS[key]] : key;
+      if (k.textContent !== says) {
+        k.textContent = says;
+      }
+    }
+  }
+}
+
 /* Show a page on the overlay and wire the keys, the resize lettering and
  * the quiet start. `keys(e)` returns true when it took the key. */
 export function show(ui, kit, p, body, keys, resolve) {
@@ -247,15 +277,26 @@ export function show(ui, kit, p, body, keys, resolve) {
   };
   letter();
   window.addEventListener('resize', letter);
+  sayHands(p.box, ui.lastInput === 'pad');
   const openedAt = performance.now();
   const onKey = (e) => {
     if (!p.box.isConnected) {
       document.removeEventListener('keydown', onKey, true);
       return;
     }
+    /* a pad's press comes here as a key the page made up */
+    sayHands(p.box, !e.isTrusted);
     if (keys(e)) {
       e.preventDefault();
       e.stopPropagation();
+    } else if (e.key === 'Enter' && !e.isTrusted) {
+      /* a pad's A comes here as Enter, and no browser presses the button that
+       * has the focus for that one */
+      const b = document.activeElement;
+      if (b && b.tagName === 'BUTTON' && p.box.contains(b)) {
+        e.stopPropagation();
+        b.click();
+      }
     }
   };
   document.addEventListener('keydown', onKey, true);
@@ -716,11 +757,12 @@ export function askBall(ui, kit, mapName, action = '', how = 'bots') {
  */
 export function askDrift(ui, kit, mapName, action = '') {
   const moto = action === 'map:moto';
-  const downhill = action === 'map:dhsteps' || action === 'map:dhridge';
-  const surf = action === 'map:surf';
-  const ring = onRing(action.slice(4));
+  const at = action.slice(4);
+  const downhill = onHill(at);
+  const surf = onWave(at);
+  const ring = onRing(at);
   return askRules(ui, kit, mapName, {
-    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring ? mapName : 'Drift Matsuri')),
+    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring || onVenue(at) ? mapName : 'Drift Matsuri')),
     words: moto ? ['Set the', 'chase'] : ['Set the', 'shoot'],
     label: moto ? `Set the chase on ${mapName}` : `Set the shoot on ${mapName}`,
     rows: DRIFT_ROWS,

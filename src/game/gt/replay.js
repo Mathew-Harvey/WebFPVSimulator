@@ -105,12 +105,27 @@ export function overWalls(eye, to) {
 
 /* The lap cut into who is watching it: at each corner a camera stood on the
  * outside, and what is left between them. */
-/* where the car is asked to be in sight, from the start of the shot to its end */
-const SEEN = [-86, -68, -50, -32, -14, 4, 22, 40, 52];
-const RIGS = perRing(() => ({ all: null }));
-function rigs(clear) {
+/* where the car is asked to be in sight, from before the apex to after it, a
+ * car's length at a time: the shot is as much of that as is all in sight, and
+ * less than LEAST of it is no shot */
+const FROM = -88;
+const TO = 52;
+const BY = 5;
+const LEAST = 75;
+/* Where one could stand, the best first: which side (1 the outside of the
+ * corner), how far past the wall, how high, how far along from the apex. */
+const STANDS = [
+  [1, 2.4, 4.2, 26], [1, 3, 7.5, 34], [-1, 2, 3.4, 30], [-1, 2.6, 7.5, 20], [1, 2.4, 11, 0], [-1, 2.4, 11, 0],
+  [1, 2.4, 4.2, 14], [1, 2.4, 5, 40], [-1, 2, 5, 12], [1, 1.6, 8.5, 18], [-1, 1.6, 9, 36], [1, 1.2, 13, 24], [-1, 1.2, 13, 24], [1, 1.2, 15, 46], [-1, 1.2, 15, 46],
+];
+const RIGS = perRing(() => ({ all: null, by: null }));
+/* The lens on a pole follows the car's own middle; what is asked is whether
+ * that is in sight, its roof and its sill. */
+const HIGH = [0.6, 1.15];
+function rigs(clear, lens) {
   const kept = RIGS();
-  if (kept.all) {
+  const by = lens || clear;
+  if (kept.all && kept.by === by) {
     return kept.all;
   }
   const R = ring();
@@ -119,34 +134,53 @@ function rigs(clear) {
   const q = {};
   const out = [];
   const C = R.corners;
+  const sees = lens ? lens.open : clear;
+  const car = [0, 0, 0];
   for (let k = 0; k < C.length; k += 1) {
     const c = C[k];
     const i = Math.round(c.apex / R.step) % R.n;
     /* outside of the corner first, past the wall and up a pole */
     const outside = c.dir > 0 ? -1 : 1;
     let best = null;
-    for (const [side, over, up, along] of [[outside, 2.4, 4.2, 26], [outside, 3, 7.5, 34], [-outside, 2, 3.4, 30], [-outside, 2.6, 7.5, 20], [outside, 2.4, 11, 0], [-outside, 2.4, 11, 0]]) {
+    for (const [way, over, up, along] of STANDS) {
+      const side = way * outside;
       const s = c.apex + along;
       const e = R.edge[side > 0 ? 1 : 0][Math.round((((s % L) + L) % L) / R.step) % R.n];
       pointAt(s, side * (e + over), p);
       pointAt(s, 0, q);
       const eye = [p.x, Math.max(p.y, q.y) + up, p.z];
-      let seen = 0;
-      for (const b of SEEN) {
-        pointAt(c.apex + b, 0, q);
-        const car = [q.x, q.y + 1, q.z];
-        seen += overWalls(eye, car) && (!clear || clear(eye, car)) ? 1 : 0;
+      if (lens && !lens.room(eye)) {
+        continue;
       }
-      if (!best || seen > best.seen) {
-        best = { eye, seen };
+      let run = -1;
+      for (let b = FROM; b <= TO + BY; b += BY) {
+        let all = b <= TO;
+        if (all) {
+          pointAt(c.apex + b, 0, q);
+          car[0] = q.x;
+          car[2] = q.z;
+          for (const h of HIGH) {
+            car[1] = q.y + h;
+            all = all && overWalls(eye, car) && (!sees || sees(eye, car));
+          }
+        }
+        if (all && run < 0) {
+          run = b - FROM;
+        } else if (!all && run >= 0) {
+          const long = b - BY - FROM - run;
+          if (!best || long > best.long) {
+            best = { eye, from: FROM + run, to: b - BY, long };
+          }
+          run = -1;
+        }
       }
-      if (seen === SEEN.length) {
+      if (best && best.long === TO - FROM) {
         break;
       }
     }
-    if (best.seen >= SEEN.length - 1) {
+    if (best && best.long >= LEAST) {
       out.push({
-        from: c.apex - 88, to: c.apex + 52, kind: 'pole', eye: best.eye, name: c.name, i,
+        from: c.apex + best.from, to: c.apex + best.to, kind: 'pole', eye: best.eye, name: c.name, i,
       });
     }
   }
@@ -169,14 +203,23 @@ function rigs(clear) {
     }
   }
   kept.all = out;
+  kept.by = by;
   return out;
 }
 
 const MOVING = ['quad', 'back', 'sky', 'nose', 'low'];
+/* The one in the air: how far behind the car, over it and to its right. */
+const SKY = [17, 15, 11];
 
 export class Director {
-  constructor(clear, floor) {
+  /* `clear` the map's sight of what is solid, `floor` its ground, `lens` a
+   * function that makes its sight of what is drawn (../../maps/gtring/
+   * lensline.js), asked for with the first film. */
+  constructor(clear, floor, lens = null) {
     this.clear = clear;
+    this.makeLens = lens;
+    this.lens = null;
+    this.ways = new Map();
     this.floor = floor;
     this.cam = [0, 0, 0, 0, 0, 1];
     this.fov = 50;
@@ -187,7 +230,29 @@ export class Director {
 
   /* Stood when the first film asks: a garage has no use for them. */
   get rigs() {
-    return rigs(this.clear);
+    if (this.makeLens) {
+      this.lens = this.makeLens();
+      this.makeLens = null;
+    }
+    return rigs(this.clear, this.lens);
+  }
+
+  /* The one from the air is over one side of the road, and in a wood that is
+   * in the trees: it is only asked for where it has the car in sight all the
+   * way along. */
+  aloft(a, b) {
+    const L = ring().length;
+    const p = {};
+    const long = (((b - a) % L) + L) % L;
+    for (let s = 0; s <= long; s += 12) {
+      pointAt(a + s, 0, p);
+      const eye = [p.x - p.hx * SKY[0] - p.hz * SKY[2], p.y + SKY[1], p.z - p.hz * SKY[0] + p.hx * SKY[2]];
+      const sees = this.lens ? this.lens.open : this.clear;
+      if (sees && !sees(eye, [p.x, p.y + 1, p.z])) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /* Which shot has `s` on lap `lap`: { kind, key, ... }. */
@@ -206,7 +271,17 @@ export class Director {
     while (k < this.rigs.length && this.rigs[k].from < s) {
       k += 1;
     }
-    return { kind: MOVING[(k + lap * 2) % MOVING.length], key: `m${k}:${lap}` };
+    let kind = MOVING[(k + lap * 2) % MOVING.length];
+    if (kind === 'sky') {
+      let open = this.ways.get(k);
+      if (open === undefined) {
+        const n = this.rigs.length;
+        open = !n || this.aloft(this.rigs[(k + n - 1) % n].to, this.rigs[k % n].from);
+        this.ways.set(k, open);
+      }
+      kind = open ? kind : 'quad';
+    }
+    return { kind, key: `m${k}:${lap}` };
   }
 
   /* p: the car's pose, by drawncar.js's places. */
@@ -232,7 +307,7 @@ export class Director {
       look[0] += hx * 1.2;
       look[2] += hz * 1.2;
     } else if (S.kind === 'sky') {
-      to = [x - hx * 17 + rx * 11, y + 15, z - hz * 17 + rz * 11];
+      to = [x - hx * SKY[0] + rx * SKY[2], y + SKY[1], z - hz * SKY[0] + rz * SKY[2]];
       fov = 34;
       rate = 3 + v * 0.09;
       look[0] += hx * 4;

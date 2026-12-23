@@ -14,6 +14,15 @@
  * IN A TANDEM the lead is judged as a run is, and the chase half on the run
  * and half on how close they sat and how well they copied the lead's angle.
  *
+ * EVERY MARK PAYS ONCE A LAP, and only a car on its way round is paid: a mark
+ * met again by turning about in front of it is the mark that was met. And a
+ * run is worth the share of it that was driven, so doughnuts on the first
+ * bend until the clock is out are worth next to nothing.
+ *
+ * OUT OF A HUNDRED, IN TENTHS. A hundred places are too few for a list
+ * everybody is on: whole marks were a pile of ties, in the order of their
+ * dates.
+ *
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -46,6 +55,9 @@ const MOST_X = 8;
 const HARD = 2.6;
 /* How near a wall, m, a tail is for it to be called. */
 const BRUSH = 0.75;
+
+/* A mark as it is kept, sent and shown. */
+export const tenth = (n) => Math.round(n * 10) / 10;
 
 export const GRADES = [[90, 'S'], [80, 'A'], [68, 'B'], [54, 'C'], [38, 'D'], [0, 'E']];
 export const gradeOf = (n) => GRADES.find((g) => n >= g[0])[1];
@@ -85,6 +97,11 @@ export class Judge {
     this.sum = new Float32Array(n);
     this.met = new Uint8Array(n);
     this.now = new Float32Array(n);
+    /* the lap each was last paid for, and the lap the car is on now */
+    this.paid = new Int16Array(n).fill(-1);
+    this.lap = 0;
+    /* backing up: from reverse being taken until it rolls forwards again */
+    this.backing = false;
     this.open = -1;
     /* sums over the corners only, where a slide is wanted */
     this.cornerT = 0;
@@ -110,11 +127,14 @@ export class Judge {
   /*
    * One look, of dt seconds. `on` is where the car is on the course (find),
    * `hit` what it touched, `gap` how far its tail is from the nearest wall,
-   * and `lead`, when it chases, { slip, gap } of the car ahead, gap being
-   * bumper to bumper.
+   * and `lead`, when it chases, { slip, gap, passed } of the car ahead, gap
+   * being bumper to bumper and passed that it is no longer ahead. `went` is
+   * how far along the run the car has come, m.
    */
-  step(dt, car, on, hit, gap = 9, lead = null) {
+  step(dt, car, on, hit, gap = 9, lead = null, went = 0) {
     const { C } = this;
+    this.lap = went < 0 ? -1 : Math.floor(went / C.length);
+    this.backing = car.gear < 0 || (this.backing && car.u < 0.5);
     const a = car.slip < 0 ? -car.slip : car.slip;
     const v = car.speed;
     const ms = dt * 1000;
@@ -125,13 +145,13 @@ export class Judge {
     }
 
     /* round, or stopped facing back up the road */
-    if (a > SPUN && v > 2) {
+    if (a > SPUN && v > 2 && !this.backing) {
       if (!this.spun) {
         this.spun = true;
         this.spins += 1;
         this.lose('spin');
       }
-    } else if (a < 1.2) {
+    } else if (a < 1.2 || this.backing) {
       this.spun = false;
     }
     if (hit && hit.v > HARD) {
@@ -148,7 +168,7 @@ export class Judge {
       hit.car = false;
     }
 
-    const good = a > SLIDE && a < SPUN && v > SLIDE_V && !off;
+    const good = a > SLIDE && a < SPUN && v > SLIDE_V && !off && !this.backing;
     this.linkMs += ms;
     if (good) {
       const side = car.slip < 0 ? 1 : -1;
@@ -182,7 +202,12 @@ export class Judge {
     } else if (this.sliding) {
       this.under += ms;
       if (this.under > OVER_MS || off) {
+        /* why it is over, where it is not that they straightened up */
+        const why = off ? 'off' : (v < SLIDE_V && a > SLIDE ? 'slow' : '');
         this.bank();
+        if (why) {
+          this.say(why);
+        }
       }
     }
     this.marks(dt, car, on, a);
@@ -202,7 +227,8 @@ export class Judge {
     if (lead) {
       if (c || Math.abs(lead.slip) > SLIDE) {
         this.leadT += dt;
-        const close = clamp(1 - (lead.gap - 0.9) / 8, 0, 1);
+        /* past them is not near them: a chase that goes by is over */
+        const close = lead.passed ? 0 : clamp(1 - (lead.gap - 0.9) / 8, 0, 1);
         this.near = close;
         this.closeT += dt * close;
         this.matchT += dt * close * clamp(1 - Math.abs(Math.abs(lead.slip) - a) / 0.6, 0, 1) * (lead.slip * car.slip >= 0 ? 1 : 0.4);
@@ -270,6 +296,8 @@ export class Judge {
   /* The mark that is being passed. */
   marks(dt, car, on, a) {
     const { C } = this;
+    /* on its way round, and not back up the road */
+    const along = !this.backing && car.vx * on.hx + car.vz * on.hz > -0.5;
     const hl = car.spec.length / 2;
     const hw = car.spec.width / 2;
     for (let i = 0; i < C.marks.length; i += 1) {
@@ -278,6 +306,9 @@ export class Judge {
         let t = on.s - m.s;
         if (C.closed) {
           t = t > C.length / 2 ? t - C.length : (t < -C.length / 2 ? t + C.length : t);
+        }
+        if (t > -7 && t < 7 && !along) {
+          continue;
         }
         if (t > -7 && t < 7) {
           /* how near the car's side comes to the post */
@@ -304,6 +335,9 @@ export class Judge {
         } else if (C.closed && t > C.length / 2) {
           t -= C.length;
         }
+        if (t >= 0 && t <= m.len && !along) {
+          continue;
+        }
         if (t >= 0 && t <= m.len) {
           if (this.met[i] !== 1) {
             this.met[i] = 1;
@@ -324,6 +358,12 @@ export class Judge {
   close(i, q) {
     const m = this.C.marks[i];
     this.met[i] = 2;
+    /* once a lap: counted by how far round it is, so the ones before the
+     * line, and the same one again, are for looking at */
+    if (this.paid[i] >= this.lap) {
+      return;
+    }
+    this.paid[i] = this.lap;
     this.sum[i] += q;
     this.got[i] = Math.max(this.got[i], q);
     if (q > 0.55) {
@@ -335,8 +375,8 @@ export class Judge {
     this.say(m.kind, { q, i, name: m.name });
   }
 
-  /* The hundred, after `laps` of the marks. */
-  verdict(laps = 1) {
+  /* The hundred, after `laps` of the marks, of which `share` was driven. */
+  verdict(laps = 1, share = 1) {
     const n = this.C.marks.length;
     let line = 0;
     for (let i = 0; i < n; i += 1) {
@@ -350,25 +390,29 @@ export class Judge {
     const saw = this.steerT / T;
     const smooth = clamp(1 - (saw - 0.9) / 2.6, 0, 1) * linked;
     const fine = this.spins * 14 + Math.min(18, this.hits * 4) + Math.min(14, this.offMs / 450);
-    const L = Math.round(40 * line);
-    const A = Math.round(30 * angle);
-    const S = Math.round(12 * speed * linked + 9 * linked + 9 * smooth);
-    const total = clamp(L + A + S - Math.round(fine), 0, 100);
+    /* the line is over all of the marks as it is: what was not driven is not
+     * in it. The other two are of the bends that were met */
+    const k = clamp(share, 0, 1);
+    const L = tenth(40 * line);
+    const A = tenth(30 * angle * k);
+    const S = tenth((12 * speed * linked + 9 * linked + 9 * smooth) * k);
+    const F = tenth(fine);
+    const total = tenth(clamp(L + A + S - F, 0, 100));
     return {
-      total, line: L, angle: A, style: S, fine: Math.round(fine), grade: gradeOf(total), points: this.points, best: this.best, topAngle: this.topAngle, topSpeed: this.topSpeed, longest: this.longest, links: this.links, door: this.doorT, spins: this.spins, hits: Math.floor(this.hits),
+      total, line: L, angle: A, style: S, fine: F, share: k, grade: gradeOf(total), points: this.points, best: this.best, topAngle: this.topAngle, topSpeed: this.topSpeed, longest: this.longest, links: this.links, door: this.doorT, spins: this.spins, hits: Math.floor(this.hits),
     };
   }
 
   /* A chase: half the run, half how close it was sat and copied. */
-  chaseVerdict(laps = 1) {
-    const v = this.verdict(laps);
+  chaseVerdict(laps = 1, share = 1) {
+    const v = this.verdict(laps, share);
     const T = Math.max(1, this.leadT);
     const close = clamp((this.closeT / T) * 1.25, 0, 1);
     const copy = clamp((this.matchT / T) * 1.35, 0, 1);
-    v.close = Math.round(30 * close);
-    v.copy = Math.round(20 * copy);
-    v.run = Math.round(v.total / 2);
-    v.total = clamp(v.run + v.close + v.copy, 0, 100);
+    v.close = tenth(30 * close * v.share);
+    v.copy = tenth(20 * copy * v.share);
+    v.run = tenth(v.total / 2);
+    v.total = tenth(clamp(v.run + v.close + v.copy, 0, 100));
     v.grade = gradeOf(v.total);
     return v;
   }

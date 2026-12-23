@@ -42,7 +42,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { MAPS, WORLD_ADDED, inSeason, mapById, onRing, seasonFirst } from '../maps/registry.js';
+import { MAPS, WORLD_ADDED, inSeason, mapById, onHill, onRing, onVenue, onWave, seasonFirst } from '../maps/registry.js';
 import {
   createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
 } from '../share/flown.js';
@@ -287,6 +287,11 @@ import { formatScore } from '../game/score.js';
 import { PRACTICE_LAPS } from '../game/race.js';
 import { JOKE_MS, quotedJoke } from './loading.js';
 import { fillCredits } from './credits.js';
+import { FREE, TRACKS } from '../maps/tracks.js';
+import { cardBests } from '../share/ridelists.js';
+import { driveOptions } from '../share/driveoptions.js';
+import { locked, offerOpen } from '../share/steamlock.js';
+import { nextThatWay, padArrows } from './padkeys.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
 import { mountPidsPanel } from './pidspanel.js';
@@ -295,7 +300,7 @@ import {
   closePadGate, newPadGate, openPadGate, padDtMs, stepPadGate,
 } from '../input/padgate.js';
 import {
-  capital, channelList, platformHelp, radioBlind, stickBrowser, stickPlatform, stickSay, unflyableNote,
+  capital, channelList, platformHelp, radioBlind, rigNote, stickBrowser, stickPlatform, stickSay, unflyableNote,
 } from './stickhelp.js';
 import {
   downloadCli, drawAttitude, FcSession, paintPageStrip, paintTabStrip,
@@ -1193,7 +1198,7 @@ const scoringBoardBuilt = (where) => 'Scored run: two minutes from the first thi
 function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
   const built = mapId === 'built' || mapId === 'house' || mapId === 'heads' || mapId === 'bardwell' || mapId === 'warehouse'
     || mapId === 'goats' || mapId === 'sunny' || mapId === 'drift' || mapId === 'ball' || mapId === 'moto' || mapId === 'dome' || mapId === 'cedar'
-    || mapId === 'dhsteps' || mapId === 'dhridge' || mapId === 'surf' || onRing(mapId)
+    || onHill(mapId) || onWave(mapId) || onRing(mapId) || onVenue(mapId)
     || mapId === 'towers' || mapId === 'alps' || mapId === 'office' || mapId === 'kaza' || mapId === 'sana'
     || mapId === 'shiokaze' || mapId === 'factory' || mapId === 'rally' || mapId === 'fmx'
     || mapId === 'airfield' || mapId === 'touge'
@@ -1217,7 +1222,7 @@ function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
           : mapId === 'dock' ? 'Kamome Wharf'
           : mapId === 'factory' ? 'Hamakaze Works'
           : mapId === 'shiokaze' ? 'Shiokaze Point'
-            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'dhsteps' ? 'Sakamichi Steps' : mapId === 'dhridge' ? 'Raijin Ridge' : mapId === 'surf' ? 'Ryujin Point' : onRing(mapId) ? mapById(mapId).name : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
+            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : onHill(mapId) || onWave(mapId) || onRing(mapId) || onVenue(mapId) ? mapById(mapId).name : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
   if (mode === 'off') {
     return `${drawn ? '' : `${SCORING_UNDRAWN} `}${scoringOff(where)} ${built ? scoringMoreBuilt(where) : SCORING_MORE}`;
   }
@@ -1313,17 +1318,10 @@ const SCHOOL_OFF_BOARD = 'The board keeps no runs for Midori Gakuen, so a run fl
 
 const MOTO_OFF_BOARD = 'The board keeps no runs for Ridgeline MX, so a run flown there stays here.';
 
-/* The two downhill courses, the same way. */
-const DHSTEPS_OFF_BOARD = 'The board keeps no runs for Sakamichi Steps, so a run flown there stays here.';
-const DHRIDGE_OFF_BOARD = 'The board keeps no runs for Raijin Ridge, so a run flown there stays here.';
-
-/* Ryujin Point, the same way. */
-const SURF_OFF_BOARD = 'The board keeps no runs for Ryujin Point, so a run flown there stays here.';
-
 /* Which Mini games card a filming map's game is: Drift Matsuri's round
  * is played on four other maps under their own cards. */
 function filmCard(map) {
-  return map === 'moto' ? 'mg-moto' : map === 'dhsteps' ? 'mg-dhsteps' : map === 'dhridge' ? 'mg-dhridge' : map === 'surf' ? 'mg-surf' : onRing(map) ? 'mg-gtring' : 'mg-drift';
+  return map === 'moto' ? 'mg-moto' : onHill(map) ? 'mg-dhsteps' : onWave(map) ? 'mg-surf' : onRing(map) ? 'mg-gtring' : onVenue(map) ? 'mg-drive' : 'mg-drift';
 }
 
 /* Kamome Wharf, the same way. */
@@ -3226,7 +3224,6 @@ const GAME_BEST_WORDS = {
   'mg-drift': (n) => `reel ${formatScore(n)}`,
   'mg-moto': (n) => `reel ${formatScore(n)}`,
   'mg-dhsteps': (n) => `reel ${formatScore(n)}`,
-  'mg-dhridge': (n) => `reel ${formatScore(n)}`,
   'mg-surf': (n) => `reel ${formatScore(n)}`,
   'mg-gtring': (n) => `reel ${formatScore(n)}`,
 };
@@ -3253,13 +3250,10 @@ function gameBestOf(key) {
   if (key === 'webfpv.moto.best.v1' || key.startsWith('webfpv.drift.best.moto:')) {
     return 'mg-moto';
   }
-  if (key.startsWith('webfpv.drift.best.dhsteps:')) {
+  if (onHill((/^webfpv\.drift\.best\.(dh[a-z]+):/.exec(key) || [])[1])) {
     return 'mg-dhsteps';
   }
-  if (key.startsWith('webfpv.drift.best.dhridge:')) {
-    return 'mg-dhridge';
-  }
-  if (key.startsWith('webfpv.drift.best.surf:')) {
+  if (onWave((/^webfpv\.drift\.best\.(surf[a-z]*):/.exec(key) || [])[1])) {
     return 'mg-surf';
   }
   if (onRing((/^webfpv\.drift\.best\.(gt[a-z]+):/.exec(key) || [])[1])) {
@@ -3276,6 +3270,17 @@ function lastRing() {
     return onRing(track) ? track : 'gtring';
   } catch (e) {
     return 'gtring';
+  }
+}
+
+/* The spot last surfed, the same way (src/game/surf.js, PREF_KEY), and the
+ * one that is here where this copy has not got it. */
+function lastWave() {
+  try {
+    const { spot } = JSON.parse(globalThis.localStorage.getItem('webfpv.surf.v1') || '{}');
+    return onWave(spot) && !locked('surf', spot) ? spot : FREE.surf;
+  } catch (e) {
+    return FREE.surf;
   }
 }
 
@@ -3298,75 +3303,10 @@ export function readGameBests() {
   for (const [id, n] of Object.entries(out)) {
     words[id] = `Best ${GAME_BEST_WORDS[id](n)}`;
   }
-  /* Ryujin Point is surfed too (src/game/surf.js, BEST_KEY): the best heat
-   * there has been, whatever the waves were. */
-  try {
-    const heats = Object.values(JSON.parse(globalThis.localStorage.getItem('webfpv.surf.best.v1') || '{}'));
-    const best = Math.max(0, ...heats.filter((v) => Number.isFinite(v)));
-    if (best > 0) {
-      const heat = `heat ${best.toFixed(1)}`;
-      words['mg-surf'] = words['mg-surf'] ? `${words['mg-surf']}, ${heat}` : `Best ${heat}`;
-    }
-  } catch (e) {
-    /* No storage, or not a best: nothing to show. */
-  }
-  /* The drift game's: the best judged run on any road, a stretch of a circuit
-   * among them. */
-  let run = null;
-  try {
-    const st = globalThis.localStorage;
-    for (let i = 0; i < st.length; i += 1) {
-      if (st.key(i).startsWith('webfpv.drive.best.v1.')) {
-        const v = JSON.parse(st.getItem(st.key(i)) || 'null');
-        if (v && v.total > 0 && (!run || v.total > run.total)) {
-          run = v;
-        }
-      }
-    }
-  } catch (e) {
-    /* No storage, or not a best: nothing to show. */
-  }
-  if (run) {
-    words['mg-drive'] = `Best run ${Math.round(run.total)}`;
-  }
-  /* The downhill courses are ridden too (src/game/ride.js, BEST_KEY): the
-   * quicker of Assisted and Manual, beside the reel. */
-  for (const id of ['dhsteps', 'dhridge']) {
-    let ms = 0;
-    for (const mode of ['assist', 'manual']) {
-      try {
-        const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.downhill.best2.${id}.${mode}`) || 'null');
-        if (v && v.ms > 0 && (!ms || v.ms < ms)) {
-          ms = v.ms;
-        }
-      } catch (e) {
-        /* No storage, or not a best: nothing to show. */
-      }
-    }
-    if (ms) {
-      const card = `mg-${id}`;
-      const ride = `ride ${(ms / 1000).toFixed(1)} s`;
-      words[card] = words[card] ? `${words[card]}, ${ride}` : `Best ${ride}`;
-    }
-  }
-  /* And the race cars: the quickest lap in any of them (src/game/gt/gt.js,
-   * BEST_KEY). */
-  let lap = 0;
-  for (const car of ['shiden', 'tengu', 'raiko', 'okami']) {
-    for (const list of ['', '.raw']) {
-      try {
-        const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.gt.best.v1.${car}${list}`) || 'null');
-        if (v && v.t > 0 && (!lap || v.t < lap)) {
-          lap = v.t;
-        }
-      } catch (e) {
-        /* No storage, or not a best: nothing to show. */
-      }
-    }
-  }
-  if (lap) {
-    const quick = `lap ${Math.floor(lap / 60)}:${(lap % 60).toFixed(1).padStart(4, '0')}`;
-    words['mg-gtring'] = words['mg-gtring'] ? `${words['mg-gtring']}, ${quick}` : `Best ${quick}`;
+  /* The games on the ground are played too, and what was done in them is read
+   * where their results and the Leaderboard page read it. */
+  for (const [card, text] of Object.entries(cardBests(lastRing()))) {
+    words[card] = words[card] ? `${words[card]}, ${text}` : `Best ${text}`;
   }
   return words;
 }
@@ -3750,6 +3690,15 @@ function el(tag, cls, text) {
     n.textContent = tr(text);
   }
   return n;
+}
+/* The name `node` starts with, kept from the translator (src/i18n/i18n.js):
+ * "Will Rush" on a list is not a sentence. */
+function asName(node, name) {
+  if (name && node.firstChild) {
+    const own = el('span', '', name);
+    own.dataset.i18n = 'off';
+    node.replaceChild(own, node.firstChild);
+  }
 }
 
 function btn(cls, text) {
@@ -5393,9 +5342,10 @@ function dogfightRoomItems(info) {
  * (`now`, the ride's own pauseValues). The owner, 2026-12-22: "the uiux is
  * consistent across all mini games".
  */
+const CONTROLS_ROW = ['Controls', 'ride-controls', 'Your wheel, pad, joystick or keys: try them, set them up, change the buttons.'];
 const GROUND = {
   bike: {
-    start: ['Ride it yourself', 'Get on a bike and ride it, filmed by a bot quad. B does the same.', 'Get on a bike, and your friends and the bots film you. B does the same.'],
+    start: ['Ride it yourself', 'Get on a bike and ride it, filmed by a bot quad.', 'Get on a bike, and your friends and the bots film you. B does the same.'],
     again: 'A fresh run from the start gate. R does the same.',
     cam: 'The bot quad filming you, or your own helmet. V does the same.',
     camRoom: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.',
@@ -5404,57 +5354,76 @@ const GROUND = {
     ghost: 'Who rides beside you: your best run, or a rider on a medal\'s time.',
     ghostWord: 'Beside you',
     setUp: 'Your bike, the help and the camera.',
-    stop: 'Off the bike and back on your quad. B does the same.',
+    stop: 'Off the bike and back on your quad.',
     ends: 'Ends the ride.',
   },
   surf: {
-    start: ['Surf it yourself', 'Get towed in and surf a heat of three waves, filmed by a bot quad. B does the same.', 'Get on a board, and your friends and the bots film you. B does the same.'],
+    start: ['Surf it yourself', 'Get towed in and surf a heat of three waves, filmed by a bot quad.', 'Get on a board, and your friends and the bots film you. B does the same.'],
     again: 'Three fresh waves, from the next one in. R does the same.',
     cam: 'The bot quad, or your own eyes. V does the same.',
     camRoom: 'The bot quad, your own eyes, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted holds your line along the wave when you let go. Manual leaves it all to you. M does the same.'],
     more: [],
-    solo: [['Waves', 'ride-size', 'Clean, Heavy or Giant. A new heat starts.']],
-    setUp: 'The waves, the help and the camera.',
-    stop: 'Off the board and back on your quad. B does the same.',
+    solo: [['Waves', 'ride-size', 'Clean, Heavy or Giant. A new heat starts. Only Heavy goes on the list.']],
+    setUp: 'Another spot, other waves, your colours and the help.',
+    setUpRoom: 'Your colours, the help and the camera.',
+    stop: 'Off the board and back on your quad.',
     ends: 'Ends the heat.',
   },
   drift: {
-    start: ['Drive it yourself', 'Get in and drift this road: judged runs, tandem battles, and a film of it after. B does the same.', 'Get in, and your friends film you or drive with you. B does the same.'],
+    start: ['Drive it yourself', 'Get in and drift this road: judged runs, tandem battles, and a film of it after.', 'Get in, and your friends film you or drive with you. B does the same.'],
     again: 'The run again from the line. R does the same.',
     cam: 'Chase, low, bonnet, the driver\'s seat or a bot quad. V does the same.',
     camRoom: 'Chase, low, bonnet, the driver\'s seat, a bot quad, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted holds the slide for you. Manual is you and the car. M does the same.'],
-    more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.']],
+    more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.'], CONTROLS_ROW],
     ghost: 'Your best run drives beside you.',
     setUp: 'Another car, another paint, another way to play.',
-    stop: 'Out of the car and back on your quad. B does the same.',
+    stop: 'Out of the car and back on your quad.',
     ends: 'Ends the drive.',
   },
+  /* a map or a track somebody made, before a car is picked */
+  own: {
+    start: ['Drive it yourself', 'Get in a drift car or a race car and drive here. B does the same.', 'Get in a drift car or a race car. Friends drive with you, or film you. B does the same.'],
+  },
   gt: {
-    start: ['Race it yourself', 'Pick a car and race it. B does the same.', 'Get in a race car. Friends race you, or film you. B does the same.'],
+    start: ['Race it yourself', 'Pick a car and race it.', 'Get in a race car. Friends race you, or film you. B does the same.'],
     again: 'The same race, or the same practice, from the beginning. R puts you back on the road.',
     againRoom: 'Put back on the road where you left it. R does the same.',
     cam: 'Behind the car, on its bonnet or from the seat. V does the same.',
     camRoom: 'Behind the car, on its bonnet or from the seat, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Full brakes for the corners. Some leaves the brakes to you. Race car only is you and the car.'],
-    more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.']],
+    more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
     ghost: 'In practice your best lap drives round with you.',
+    laps: 'Yours in every car, the times to beat, and everybody\'s. Post a lap from here.',
     setUp: 'Another car, another paint, another race.',
-    stop: 'Out of the car and back on your quad. B does the same.',
+    stop: 'Out of the car and back on your quad.',
     ends: 'Ends the race.',
   },
 };
 /* The rows of these that only change a setting: the page stays, so the
  * player sees what it is now and can press it again. */
-const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size']);
+const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls', 'ride-laps']);
+
+/* Every map that is one of their tracks: Freestyle lists them after the
+ * places made to fly in (src/picker/picker.js). */
+const GROUND_GAME = new Map(Object.entries(TRACKS).flatMap(([game, list]) => list.map((t) => [t.map, game])));
+const GROUND_MAPS = new Set(GROUND_GAME.keys());
+/* What each is stamped there, as its card has it (src/ui/trackpage.js), and
+ * what else a player might type to find it. */
+const GROUND_NAMES = {
+  car: 'GT racing', drift: 'Sideways', bike: 'Downhill', surf: 'Big wave',
+};
+const GROUND_WORDS = {
+  car: 'gt racing race car cars circuit', drift: 'sideways drift drifting car cars', bike: 'downhill bike bikes mountain', surf: 'big wave surf surfing',
+};
 
 /* Which of them this map is, or nothing. */
-function groundGame(map, cars = false) {
-  if (map === 'dhsteps' || map === 'dhridge') {
+function groundGame(map, cars = '') {
+  if (onHill(map)) {
     return 'bike';
   }
-  return map === 'surf' ? 'surf' : (onRing(map) ? 'gt' : (cars ? 'drift' : ''));
+  return onWave(map) ? 'surf' : (onRing(map) ? 'gt' : cars || '');
 }
 
 function groundStart(kind, room = false) {
@@ -5462,41 +5431,75 @@ function groundStart(kind, room = false) {
   return G ? [{ label: G.start[0], action: 'ride-start', note: G.start[room ? 2 : 1] }] : [];
 }
 
-function groundItems(kind, room = false, now = null) {
+/* The way out of a game on the ground, called what its set up page and its
+ * results call it. */
+function groundExit(kind, room, roomsOn) {
+  return {
+    label: 'Leave',
+    ...(roomsOn ? { value: 'Mini games' } : {}),
+    action: room ? 'room-title' : 'title',
+    note: room ? `${GROUND[kind].ends} Leaves the room too.` : GROUND[kind].ends,
+  };
+}
+
+function groundItems(kind, room = false, now = null, exit = null, own = false) {
   const G = GROUND[kind];
+  /* a car driven with something else has no use for the keys' own letters */
   const row = (label, action, note) => ({
-    label, action, note, ...(now && now[action] ? { value: now[action] } : {}),
+    label, action, note: now && now.keys === false ? note.replace(/ [A-Z] does the same\./, '') : note, ...(now && now[action] ? { value: now[action] } : {}),
   });
+  /* What a player pauses for comes first and the way out is with it, over the
+   * fold on a phone held sideways; what the rest of the rows set is said by a
+   * heading. It was the last of eleven rows, under Elsewhere, and called Back
+   * to Mini games, and players went looking for it. */
   return [
     row(room && G.againRoom ? 'Back on the road' : 'Start again', 'ride-restart', (room && G.againRoom) || G.again),
-    row('Set up', 'ride-garage', G.setUp),
+    row('Set up', 'ride-garage', (room && G.setUpRoom) || G.setUp),
+    exit,
+    { label: 'While you play', section: true },
     row('Camera', 'ride-cam', room ? G.camRoom : G.cam),
     row(G.mode[0], 'ride-mode', G.mode[1]),
     ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
-    row('Film from a quad', 'ride-stop', G.stop),
-  ].filter((r) => r.action !== 'ride-garage' || !now || now['ride-garage'] !== false);
+    ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
+    /* B is a room's key: alone it is no key at all, and the row said it was */
+    row(own ? 'Fly the quad' : 'Film from a quad', 'ride-stop', room ? `${G.stop} B does the same.` : G.stop),
+  ].filter((r) => r && (r.action !== 'ride-garage' || !now || now['ride-garage'] !== false));
 }
 
 /*
  * A Drift Matsuri room's pause rows: the host starts a round and seats
  * bots. Every take is one minute, so there is no length to set.
  */
-function driftRoomItems(info, map = '', riding = false, cars = false, now = null) {
+function driftRoomItems(info, map = '', riding = false, cars = '', now = null) {
   const dr = info.drift;
   const ring = onRing(map);
-  const surf = map === 'surf';
-  const hill = map === 'dhsteps' || map === 'dhridge' || surf;
+  const surf = onWave(map);
+  const hill = onHill(map) || surf;
   const kind = groundGame(map, cars);
-  const bike = riding ? groundItems(kind, true, now) : groundStart(kind, true);
+  const bike = riding ? groundItems(kind, true, now, groundExit(kind, true, Boolean(dr))) : groundStart(kind, true);
   if (!dr) {
     return bike;
   }
   const between = dr.phase === 'pit' || dr.phase === 'results';
+  /* A race, a run or a heat: the host may start another over one that is on,
+   * and is asked first while a friend is still out (together.js driftStart). */
+  if (riding || dr.race) {
+    return [...bike, info.host ? {
+      label: dr.race && dr.phase === 'live' ? 'Start again, everybody' : 'Start, everybody',
+      action: dr.phase === 'count' ? 'noop' : 'room-dr-start',
+      note: dr.racing ? 'Friends are still racing, so this asks you first.' : 'Everybody goes to the start, and whoever is on a quad films it. G does the same while you play.',
+    } : {
+      label: 'Next start',
+      value: dr.race && !between ? 'On now' : 'Waiting',
+      action: 'noop',
+      note: 'The host starts everybody together. Practise as much as you like until then.',
+    }, ...(info.host ? [driftRosterRow(dr)] : [])];
+  }
   const films = surf ? 'the surfers' : hill ? 'the riders' : (ring ? 'the race' : 'the battles');
   if (!info.host) {
     return [...bike, {
-      label: surf ? 'Ryujin Point' : hill ? 'Downhill' : (ring ? 'Ryusei Ring' : 'Drift Matsuri'),
+      label: surf || ring ? mapById(map).name : hill ? 'Downhill' : 'Drift Matsuri',
       value: between ? 'Waiting' : 'Take on',
       action: 'noop',
       note: `The host starts each round. Everybody ${hill || ring ? 'on a quad ' : ''}films one minute of ${films}, and the best reel wins.`,
@@ -5509,13 +5512,17 @@ function driftRoomItems(info, map = '', riding = false, cars = false, now = null
       action: between ? 'room-dr-start' : 'noop',
       note: between ? `Everybody ${hill || ring ? 'on a quad ' : ''}films one minute of ${films}, the bots too. Or press G while flying.` : 'The next one can start when every take is cut.',
     },
-    {
-      label: 'Fill the roster',
-      value: `${dr.bots || 0} bots`,
-      action: 'room-roster',
-      note: 'Your friends and the empty seats, and bots to fill them. Bots fly from your computer and give a seat to a friend who joins.',
-    },
+    driftRosterRow(dr),
   ];
+}
+
+function driftRosterRow(dr) {
+  return {
+    label: 'Fill the roster',
+    value: `${dr.bots || 0} bots`,
+    action: 'room-roster',
+    note: 'Your friends and the empty seats, and bots to fill them. Bots fly from your computer and give a seat to a friend who joins.',
+  };
 }
 
 /*
@@ -6175,6 +6182,11 @@ function gpuItem(info) {
 }
 
 function padChooseNote(info, blind = null) {
+  const rig = rigNote(info && info.rigs);
+  return rig ? `${rig} ${padCountNote(info, blind)}` : padCountNote(info, blind);
+}
+
+function padCountNote(info, blind) {
   const n = info && typeof info.count === 'number' ? info.count : 0;
   if (n <= 0) {
     /* A pilot looking at this row has a radio in mind. Where the browser
@@ -6293,6 +6305,14 @@ function linkedFly() {
   }
   const wanted = params.get('map');
   return wanted && MAPS.some((x) => x.id === wanted) ? wanted : null;
+}
+
+function linkedRide() {
+  try {
+    return new URLSearchParams(window.location.search).get('ride') || '';
+  } catch (e) {
+    return '';
+  }
 }
 
 /*
@@ -6816,6 +6836,16 @@ export class Ui {
     /* The map a ?fly=1 link's flight asks the quad picker about first, or
      * null. See askQuadOnFly. */
     this.quadAskOnFly = this.flyOnLoad ? quadAskKey : null;
+    /* ?ride=1 beside it: into the game on that map and not onto a quad over
+     * it, or with the other cars there are (`drift`). It is what Try again
+     * asks for where a game did not load (rideMissed in src/main.js). */
+    const ride = this.flyOnLoad ? linkedRide() : '';
+    if (ride) {
+      dropLinkParam('ride');
+      this.rideAsk = true;
+      this.rideWheels = ride === 'drift' ? 'drift' : '';
+      this.quadAskOnFly = null;
+    }
     /* ?guide=1: the first flight guides, once more. See linkedGuide. */
     if (linkedGuide()) {
       for (const kind of GUIDE_KINDS) {
@@ -6998,9 +7028,15 @@ export class Ui {
     /* The downhill courses' ride mode (src/game/ride.js): whether the
      * pilot is on a bike, whether they asked to be, and the shell's hand. */
     this.riding = false;
+    /* and the panel of what they are riding (src/main.js) */
+    this.ridingCard = '';
     /* There are drift cars here, so there is one to drive (src/main.js). */
-    this.driveCars = false;
-    this.rideAsk = false;
+    this.driveCars = '';
+    /* and it is a map a pilot made, with no battles on it to film: out of
+     * the car is only back on the quad. */
+    this.driveOwn = false;
+    /* (a link may have asked already: linkedRide, above) */
+    this.rideAsk = Boolean(this.rideAsk);
     this.onRide = null;
     /* What the ride's pause rows are set to now, by their action. */
     this.onRideNow = null;
@@ -7212,6 +7248,9 @@ export class Ui {
     this.airHintDone = false;
     /* The same for flight feel tuning's card: see setAirSlider. */
     this.tuneHintDone = false;
+    /* The smoother picture offer and what takes it: see items(). */
+    this.perfOffer = null;
+    this.onPerfOffer = null;
     /*
      * THE INVITATION TO HELP TUNE FLIGHT FEEL (src/ui/tuneinvite.js). What
      * the page has stored is read here, once, and kept: the frame loop never
@@ -9117,7 +9156,10 @@ export class Ui {
       box.setAttribute('aria-label', `Pick your quad for ${mapName}`);
       const head = el('div', 'qp-head');
       const title = el('h2', 'qp-title');
-      const words = String(mapName || 'This map').trim().split(/\s+/);
+      /* a name is translated whole or not at all: its last word is set apart
+       * below, and "Ring" on its own is a hoop */
+      title.dataset.i18n = 'off';
+      const words = tr(String(mapName || 'This map')).trim().split(/\s+/);
       const last = words.length > 1 ? words.pop() : null;
       title.append(document.createTextNode(words.join(' ')));
       if (last) {
@@ -11166,7 +11208,23 @@ export class Ui {
    * repeated section headings and Back, which do.
    */
   items() {
-    return stampIds(this.buildItems(), this.screen);
+    const rows = this.buildItems();
+    /*
+     * THE SMOOTHER PICTURE OFFER (src/render/perfwatch.js), on the pause and
+     * results pages, the calm moments, and never mid flight. Under the first
+     * row, so the cursor still lands on Resume or Fly again. One row, and on
+     * the solo pause it takes the Flight feel form's place while it is up:
+     * that list has no height to spare at 1280 by 720, and a row more pushed
+     * Quit to title under the command bar.
+     */
+    if (this.perfOffer && (this.screen === 'paused' || this.screen === 'results')) {
+      const feel = this.screen === 'paused' ? rows.findIndex((r) => r.action === 'feel') : -1;
+      if (feel > 0) {
+        rows.splice(feel, 1);
+      }
+      rows.splice(1, 0, { label: this.perfOffer.title, action: 'perf-take', note: this.perfOffer.note });
+    }
+    return stampIds(rows, this.screen);
   }
 
   buildItems() {
@@ -12525,8 +12583,8 @@ export class Ui {
         toggle(
           'New art style',
           s.newArt
-            ? 'On: The town and Hibari Yard in the new look, with one low warm sun and long shadows. An early look, and the other maps are as they were. Changing this rebuilds the world.'
-            : 'Off: every map as you know it. On is an early look at a new style, with one low warm sun and long shadows, on The town and Hibari Yard for now. Changing this rebuilds the world.',
+            ? 'On: every map in the new look, with one low warm sun, long shadows, leaves on the trees and wear on the walls and roads. A night race and a whoop room keep their own light. An early look. Changing this rebuilds the world.'
+            : 'Off: every map as you know it. On is an early look at a new style for all of them, with one low warm sun, long shadows, leaves on the trees and wear on the walls and roads. Changing this rebuilds the world.',
           Boolean(s.newArt),
           (v) => { s.newArt = Boolean(v); },
         ),
@@ -12665,10 +12723,10 @@ export class Ui {
         { label: 'Sound', section: true },
         toggle('Sound', 'All sound: motors, wind, music, cues and every lap time called out loud.', s.sound, (v) => { s.sound = v; }),
         soundRow('Volume', 'Overall level, the lap call included. Zero to ten.', s, 'volume'),
-        soundRow('Motors', 'The blade pass tone. You fly on its pitch, so keep some of it.', s, 'motorLevel'),
+        soundRow('Motors', 'Your quad\'s props. You fly on their pitch, so keep some of it. The engine of a car you drive is under Effects.', s, 'motorLevel'),
         soundRow('Wind', 'Air over the airframe. Rises with speed.', s, 'windLevel'),
         soundRow('Music', 'Recorded tracks in flight, and a quieter bed in the menus. One level for both. The skip buttons on screen jump a track.', s, 'musicLevel'),
-        soundRow('Effects', 'Crashes, gate clicks, grazes, landings and the menu taps. Zero silences them.', s, 'effectsLevel'),
+        soundRow('Effects', 'Crashes, gate clicks, grazes, landings and the menu taps, and in the mini games the engines, the tyres, the sea and the crowd. Zero silences them.', s, 'effectsLevel'),
         soundRow('Callouts', 'Every voice: the lap time said aloud, and the recorded lines on the maps. Zero silences them.', s, 'calloutLevel'),
         choice(
           'Music track',
@@ -13046,19 +13104,18 @@ export class Ui {
             note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
           },
         ]),
-        { label: 'Elsewhere', section: true },
+        ...(this.riding ? [] : [{ label: 'Elsewhere', section: true }]),
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
-        ...roomExitRows(r),
+        /* a rider's way out is with their own rows, as it is on their own */
+        ...(this.riding ? [] : roomExitRows(r)),
       ];
     }
     if (this.screen === 'paused' && this.riding) {
       const kind = groundGame(s.map, this.driveCars) || 'bike';
       return [
         { label: 'Resume', action: 'resume', primary: true },
-        ...groundItems(kind, false, this.onRideNow && this.onRideNow()),
-        { label: 'Elsewhere', section: true },
+        ...groundItems(kind, false, this.onRideNow && this.onRideNow(), groundExit(kind, false, this.roomsOn && !this.driveOwn), this.driveOwn),
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
-        { label: miniGameExitLabel(this.roomsOn), action: 'title', note: GROUND[kind].ends },
       ];
     }
     if (this.screen === 'paused' && this.dogfight) {
@@ -13217,7 +13274,7 @@ export class Ui {
         const built = this.settings.map === 'built' || this.settings.map === 'house' || this.settings.map === 'heads'
           || this.settings.map === 'bardwell' || this.settings.map === 'warehouse' || this.settings.map === 'goats'
           || this.settings.map === 'sunny' || this.settings.map === 'drift' || this.settings.map === 'ball' || this.settings.map === 'moto'
-          || this.settings.map === 'dhsteps' || this.settings.map === 'dhridge' || this.settings.map === 'surf' || onRing(this.settings.map)
+          || onHill(this.settings.map) || onWave(this.settings.map) || onRing(this.settings.map) || onVenue(this.settings.map)
           || this.settings.map === 'dome' || this.settings.map === 'cedar' || this.settings.map === 'touge' || this.settings.map === 'towers' || this.settings.map === 'alps'
           || this.settings.map === 'office' || this.settings.map === 'kaza' || this.settings.map === 'sana'
           || this.settings.map === 'shiokaze' || this.settings.map === 'factory'
@@ -13273,10 +13330,7 @@ export class Ui {
                             : this.settings.map === 'ball' ? BALL_OFF_BOARD
                             : this.settings.map === 'school' ? SCHOOL_OFF_BOARD
                           : this.settings.map === 'moto' ? MOTO_OFF_BOARD
-                          : this.settings.map === 'dhsteps' ? DHSTEPS_OFF_BOARD
-                          : this.settings.map === 'dhridge' ? DHRIDGE_OFF_BOARD
-                          : this.settings.map === 'surf' ? SURF_OFF_BOARD
-                          : onRing(this.settings.map) ? `The board keeps no runs for ${mapById(this.settings.map).name}, so a run flown there stays here.`
+                          : onHill(this.settings.map) || onWave(this.settings.map) || onRing(this.settings.map) || onVenue(this.settings.map) ? `The board keeps no runs for ${mapById(this.settings.map).name}, so a run flown there stays here.`
                           : this.settings.map === 'ekimae' ? EKIMAE_OFF_BOARD
                           : this.settings.map === 'dunes' ? DUNES_OFF_BOARD
                           : this.settings.map === 'alps' ? ALPS_OFF_BOARD
@@ -15677,15 +15731,12 @@ export class Ui {
     if (!c || this.gameDooring) {
       return;
     }
-    if (id === 'mg-drive') {
-      this.driveDoor();
+    if (c.tracks) {
+      this.trackDoor(c.tracks, { card: id });
       return;
     }
-    const ride = id === 'mg-surf' ? 'surf' : (id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'bike' : (id === 'mg-gtring' ? 'car' : ''));
     const rooms = Boolean(this.roomsOn && this.onFlyTogether);
-    /* A game on the ground is still asked about with no rooms: riding it and
-     * filming it are two games, and the panel's own way is the filming. */
-    if (!rooms && !ride) {
+    if (!rooms) {
       this.act(c.action);
       return;
     }
@@ -15699,10 +15750,7 @@ export class Ui {
       how = await pages.askPlayHow(this, { letterHeading }, {
         game: c.label,
         quick: id === 'mg-ball',
-        ride,
         rooms,
-        art: c.art,
-        thumb: ride ? `assets/thumbs/${id.slice(3)}.jpg` : '',
         label: `${c.label}: how do you want to play?`,
         bots: id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
       });
@@ -15724,45 +15772,99 @@ export class Ui {
       /* Quad Ball's room way is its door's: the door has been answered. */
       this.ballHow = how.how;
     }
-    if (how.how === 'ride') {
-      this.act(`${c.action}-ride`);
-      return;
-    }
-    /* with friends is on the bike too, as the drift cars' is at the wheel */
-    this.rideAsk = Boolean(ride) && how.how !== 'bots';
+    this.rideAsk = false;
     this.act(how.how === 'bots' ? c.action : c.room);
   }
 
   /*
-   * THE DRIFT GAME'S DOOR (drivepages.js): which road, and alone, with
-   * friends or behind the camera. Alone and with friends both end at the
-   * wheel (rideAsk, which src/main.js reads once the map is up).
+   * THE DOOR OF A GAME ON THE GROUND (src/ui/trackpage.js): which track, and
+   * alone, with friends or behind the camera, on one page. `game` is 'car',
+   * 'drift', 'bike' or 'surf'; `at` the track to open on, the last one played
+   * unless told; `card` the panel to come back to. Alone and with friends
+   * both end at the wheel (rideAsk, which src/main.js reads once the map is
+   * up). Maps and tracks players made are the map picker's own shelf, told
+   * that a car is going there (pickToDrive).
    */
-  async driveDoor() {
+  async trackDoor(game, { at = '', card = '' } = {}) {
+    if (this.gameDooring) {
+      return;
+    }
     this.gameDooring = true;
     let to = null;
     try {
-      const pages = await import('./drivepages.js');
+      const pages = await import('./trackpage.js');
       if (this.onUiSound) {
         this.onUiSound('select');
       }
-      to = await pages.askDrive(this, { letterHeading }, { rooms: Boolean(this.roomsOn && this.onFlyTogether) });
+      this.dialogSticks = true;
+      to = await pages.askTrack(this, { letterHeading }, game, { at, rooms: Boolean(this.roomsOn && this.onFlyTogether) });
     } catch (e) {
-      console.warn('mini games: the drift page did not load', e);
+      console.warn('mini games: the track page did not load', e);
     } finally {
+      this.dialogSticks = false;
       this.gameDooring = false;
     }
     if (!to || !this.onGate()) {
       return;
     }
+    if (to.how === 'join') {
+      if (this.onJoinCode) {
+        this.onJoinCode(to.code);
+      }
+      return;
+    }
+    /* The way back is this panel: the other games' doors say so by act(),
+     * and this one goes past it, so Back to Mini games was the cover. */
+    this.gameReturn = true;
+    const own = card || (GATE_GAMES.find((g) => g.tracks === game) || {}).id || '';
+    this.gameLast = own;
+    if (to.how === 'made') {
+      this.pickToDrive(game, to.wheels, own);
+      return;
+    }
     this.rideAsk = to.how !== 'film';
     /* a circuit has two kinds of car on it, and gives the race's unless told */
     this.rideWheels = to.wheels;
-    /* the way back is this panel: the other games' doors say so by act(),
-     * and this one goes past it, so Back to Mini games was the cover */
-    this.gameReturn = true;
-    this.gameLast = 'mg-drive';
     this.playMapGame(to.map, to.how === 'friends');
+  }
+
+  /* The same page over a garage, which wants a track and nothing else. Null
+   * for the one it had. */
+  async trackOver(game, { at = '', sheet }) {
+    if (this.gameDooring || !this.nameDialog.hidden) {
+      return null;
+    }
+    this.gameDooring = true;
+    try {
+      const pages = await import('./trackpage.js');
+      return await pages.askTrack(this, { letterHeading }, game, { at, riding: sheet });
+    } catch (e) {
+      console.warn('garage: the track page did not load', e);
+      return null;
+    } finally {
+      this.gameDooring = false;
+    }
+  }
+
+  /*
+   * A CAR ON A MAP SOMEBODY MADE: the picker's shelves with the pilots' half
+   * showing, as Maps and Tracks opens them, and a pick goes straight into the
+   * car. Back is the track page it was opened from. What a car could do on
+   * one of the player's own is known before it loads (driveoptions.js); a
+   * map off the board says so itself when it is up, where there is no room.
+   */
+  pickToDrive(game, wheels, card) {
+    this.endHostPick();
+    this.mapGamePick = false;
+    this.fightPick = { from: 'gate', game: 'cars', of: game, wheels, card };
+    this.fightArmed = true;
+    this.pilotsView = true;
+    if (this.onGate()) {
+      this.craftGate = false;
+      this.settings.airframeAsked = true;
+    }
+    this.pickerShelfChosen('maps');
+    this.paintHostPick();
   }
 
   /*
@@ -15798,10 +15900,50 @@ export class Ui {
     this.playMapGameOn(id, room);
   }
 
+  /*
+   * STRAIGHT INTO A CAR on a map or a track somebody made: whatever is in the
+   * seat of `map` ('built' for a map, 'custom' for a track). `wheels` is
+   * 'race' for the race cars and '' for the drift cars, and what can be done
+   * there is asked of src/share/driveoptions.js first. The set up page is up
+   * when the world is, as it is on the maps of the games.
+   */
+  driveHere(map, wheels = '') {
+    if (!this.onFlySeated) {
+      return false;
+    }
+    this.endFightPick();
+    this.endHostPick();
+    this.dogfight = null;
+    this.craftGate = false;
+    if (map === 'custom') {
+      this.act('map:custom');
+    } else {
+      this.mode = 'freestyle';
+      this.seatMap('built');
+    }
+    this.rideAsk = true;
+    this.rideWheels = wheels;
+    this.onFlySeated();
+    return true;
+  }
+
+  /* The same, for one of the pilot's own by its id in the library. */
+  driveLocal(id, wheels = '') {
+    const found = loadTrack(id);
+    if (!found || !found.doc || !this.seatLocal(id)) {
+      return false;
+    }
+    const map = found.doc.mode === 'freestyle' ? 'built' : 'custom';
+    if (map === 'built') {
+      this.useSharedMap(null);
+    }
+    return this.driveHere(map, wheels);
+  }
+
   playMapGameOn(id, room) {
-    /* Ridgeline MX, the two downhill courses and Ryujin Point are Drift Matsuri's game
+    /* Ridgeline MX, the two downhill courses, the waves and the circuits are Drift Matsuri's game
      * on other maps: the same round, the same room, the board's 'drift'. Midori Gakuen is Infected's. */
-    const game = id === 'moto' || id === 'dhsteps' || id === 'dhridge' || id === 'surf' || onRing(id) ? 'drift' : (id === 'school' ? 'infected' : id);
+    const game = id === 'moto' || onHill(id) || onWave(id) || onRing(id) || onVenue(id) ? 'drift' : (id === 'school' ? 'infected' : id);
     const entry = this.pickerEntries().find((e) => e.item && e.item.action === `map:${id}`);
     if (!entry) {
       return;
@@ -15832,7 +15974,10 @@ export class Ui {
         } else if (!this.rideAsk && (game === 'goats' || game === 'drift' || game === 'infected')) {
           this.armRoomGame(world, entry, game, false);
         } else {
-          this.onFlyTogether(world);
+          /* A room to race, drive, surf or ride in plays the same round as
+           * the filmers' (`drift` on the board): without its name the host
+           * pressed start and nobody else's page heard it. */
+          this.onFlyTogether(game === 'drift' ? { ...world, game } : world);
         }
         return;
       }
@@ -15957,7 +16102,8 @@ export class Ui {
         return false;
       }
       const stops = this.arrowStops(this.items());
-      if (!stops.length || this.cursor !== stops[0]) {
+      /* the first card, or on the mini games' grid any of its top row */
+      if (!stops.length || (this.cursor !== stops[0] && this.gamesNext('up') !== null)) {
         return false;
       }
       this.markGateTool(0);
@@ -16595,6 +16741,7 @@ export class Ui {
         el('span', 'sheet-podium-name', row.name || 'Unnamed pilot'),
         el('span', 'sheet-podium-time', formatTime(row.ms)),
       );
+      asName(line.children[1], row.name);
       box.append(line);
     });
   }
@@ -17210,8 +17357,20 @@ export class Ui {
    * the pilot's own tracks, which the board has never seen, are made in
    * the same shape and pinned at the head of the pilots' half.
    */
+  /* The maps this player has saved in the builder, beside the one on its
+   * canvas, which is Your map's own card. */
+  savedMaps() {
+    const shelf = this.pickerShelf();
+    const seated = ownMapId();
+    return listTracks('full', 'freestyle').filter((t) => !t.preset && t.id !== seated).flatMap((t) => {
+      const [e] = this.pickerLib.entriesFrom({ worlds: [{ id: t.id, name: t.name, note: 'Yours, saved in this browser.', thumb: '' }] });
+      return e ? [{ ...e, key: `saved:${t.id}`, shelf, official: false, pin: true, stamp: 'Yours', item: { action: `saved:${t.id}`, label: t.name } }] : [];
+    });
+  }
+
   pickerEntries() {
     const board = boardOrigin();
+    const cars = Boolean(this.fightPick && this.fightPick.game === 'cars');
     const shelf = this.pickerShelf();
     const out = [];
     const cls = airframeById(this.settings.airframe).trackClass;
@@ -17271,12 +17430,28 @@ export class Ui {
             flownSeconds: pop && pop.world[id],
             added: WORLD_ADDED[id] || '',
             lead: inSeason(it.map),
+            ground: GROUND_MAPS.has(id),
+            words: GROUND_WORDS[GROUND_GAME.get(id)] || '',
           }],
         });
         /* A dogfight's or a ribbon cutting's arena picker stamps the two
          * recommended arenas (ARENA_PICKS). */
         const rec = this.arenaPicking() && ARENA_IDS.includes(id);
-        out.push({ ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
+        if (cars) {
+          /* a car goes where players built, and theirs come first */
+          if (id === 'built') {
+            out.push({ ...e, key: it.action, official: false, pin: true, stamp: own ? 'Yours' : '', item: it });
+            out.push(...this.savedMaps());
+          }
+          continue;
+        }
+        /* A mini game's track says which game it is from, by the name on that
+         * game's card: a shelf of sixty four places all stamped World said
+         * nothing of the race circuits, the hills and the wave among them. */
+        const game = GROUND_NAMES[GROUND_GAME.get(id)] || '';
+        out.push({
+          ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : game, stampCls: rec ? 'is-official' : game ? 'is-world' : '', item: it,
+        });
       } else if (it.boardMap) {
         const m = it.boardMap;
         const flown = this.popular && this.popular.map[m.id];
@@ -17436,7 +17611,39 @@ export class Ui {
     return null;
   }
 
+  /*
+   * Why no car goes where a card points, in the words its button has for it,
+   * or '' where one does (pickToDrive). A map off the board is taken at its
+   * word: nothing here has its document yet, and the map says so itself.
+   */
+  driveCant(entry) {
+    const it = entry && entry.item;
+    if (!it) {
+      return 'No car here';
+    }
+    let doc = null;
+    if (this.screen === 'courses') {
+      if (this.pickerShelf() === 'whoop') {
+        return 'Too small for a car';
+      }
+      doc = it.course && it.course.kind === 'local' ? (loadTrack(it.course.track.id) || {}).doc : null;
+    } else if (String(it.action).startsWith('saved:')) {
+      doc = (loadTrack(it.action.slice(6)) || {}).doc;
+    } else if (it.action === 'map:built') {
+      doc = (readAutosave('full', 'freestyle') || {}).doc;
+    } else if (!String(it.action).startsWith('boardmap:')) {
+      return 'No car here';
+    }
+    const can = doc ? driveOptions(doc) : null;
+    return can && !(this.fightPick.wheels === 'race' ? can.race : can.drift) ? 'No room for a car' : '';
+  }
+
   pickerActions(entry) {
+    if (this.fightPick && this.fightPick.game === 'cars') {
+      const cant = this.driveCant(entry);
+      return cant ? [{ id: 'host-cant', label: cant, primary: true, disabled: true }]
+        : [{ id: this.screen === 'courses' ? 'card-fly' : 'fly', label: this.fightPick.wheels === 'race' ? 'Race here' : 'Drive here', primary: true }];
+    }
     /* Picking a dogfight's arena: the one button fights there. */
     if (this.fightPick) {
       return [
@@ -17593,7 +17800,11 @@ export class Ui {
          * for a room and the map is the last press (together.js openHost).
          * A card's own Fly together, on a page that is not hosting, still
          * shows the room's options first. */
-        this.onFlyTogether(hp && hp.move ? { ...world, move: true } : hp && hp.game ? { ...world, game: hp.game, direct: true } : { ...world, direct: Boolean(hp) });
+        /* And a room on a map with a game of its own on the ground is that
+         * game's, however it was opened (playMapGameOn). Not the drift cars'
+         * three maps, which a room has always been able to just fly. */
+        const own = entry.item && /^map:(gt|dh|surf)/.test(entry.item.action || '') ? { game: 'drift' } : null;
+        this.onFlyTogether(hp && hp.move ? { ...world, move: true } : hp && hp.game ? { ...world, game: hp.game, direct: true } : { ...world, ...own, direct: Boolean(hp) });
       }
       return;
     }
@@ -17616,6 +17827,19 @@ export class Ui {
     }
     if (!this.fightPick && !this.quadPicking) {
       this.dogfight = null;
+    }
+    /* straight into a car when it is up, which main.js reads once */
+    if (this.fightPick && this.fightPick.game === 'cars' && (id === 'fly' || id === 'card-fly')) {
+      if (this.driveCant(entry)) {
+        return;
+      }
+      this.dogfight = null;
+      if (String(entry.item.action).startsWith('saved:')) {
+        this.driveLocal(entry.item.action.slice(6), this.fightPick.wheels);
+        return;
+      }
+      this.rideAsk = true;
+      this.rideWheels = this.fightPick.wheels;
     }
     if (this.screen === 'courses') {
       this.cardSubject = entry.key;
@@ -18096,6 +18320,13 @@ export class Ui {
    * is for now, and the way out of it. Built once, shown and hidden.
    */
   paintHostPick() {
+    /* a car wants none of the quad's own rows, tabs or rooms: index.html */
+    const forCar = Boolean(this.fightPick && this.fightPick.game === 'cars');
+    document.body.classList.toggle('is-carpick', forCar);
+    /* nor is a track the size of a quad to somebody looking for a road */
+    if (this.picker && this.picker.setNames) {
+      this.picker.setNames(forCar ? { five: { label: 'Tracks', note: 'Race tracks players made', title: [['Tracks', 'mint']], tab: [['Tracks', 'mint']], one: 'Race track' } } : null);
+    }
     const on = Boolean(this.hostPick || this.fightPick) && isCardScreen(this.screen) && Boolean(this.pickerHost && this.pickerHost.isConnected);
     if (!this.hostBand) {
       this.hostBand = el('div', 'host-band');
@@ -18132,8 +18363,12 @@ export class Ui {
       const drift = Boolean(this.fightPick && this.fightPick.game === 'drift');
       const ball = Boolean(this.fightPick && this.fightPick.game === 'ball');
       const infected = Boolean(this.fightPick && this.fightPick.game === 'infected');
+      const cars = Boolean(this.fightPick && this.fightPick.game === 'cars');
+      const race = cars && this.fightPick.wheels === 'race';
       const [kick, title, line, tab] = !this.hostPick
-        ? (infected
+        ? (cars
+          ? [race ? 'GT racing' : 'Sideways', race ? 'Pick where to race' : 'Pick where to drive', 'What players have made. Double click one, or choose it and press the yellow button.', race ? 'GT racing' : 'Sideways']
+          : infected
           ? ['Infected', 'After school', 'Seat the bots, then fly.', 'Infected']
           : ball
           ? ['Quad Ball', 'The ball is out', 'Set the match, then fly.', 'Quad Ball']
@@ -18142,11 +18377,11 @@ export class Ui {
           : drift
           ? (this.fightPick.map === 'moto'
             ? ['Ridgeline MX', 'The riders are out', 'Set the chase, then fly.', 'Ridgeline MX']
-            : this.fightPick.map === 'dhsteps' || this.fightPick.map === 'dhridge'
-            ? [this.fightPick.map === 'dhsteps' ? 'Sakamichi Steps' : 'Raijin Ridge', 'The riders are out', 'Set the shoot, then fly.', 'Downhill']
-            : this.fightPick.map === 'surf'
-            ? ['Ryujin Point', 'The surf is up', 'Set the shoot, then fly.', 'Big wave']
-            : onRing(this.fightPick.map)
+            : onHill(this.fightPick.map)
+            ? [mapById(this.fightPick.map).name, 'The riders are out', 'Set the shoot, then fly.', 'Downhill']
+            : onWave(this.fightPick.map)
+            ? [mapById(this.fightPick.map).name, 'The surf is up', 'Set the shoot, then fly.', 'Big wave']
+            : onRing(this.fightPick.map) || onVenue(this.fightPick.map)
             ? [mapById(this.fightPick.map).name, 'The cars are out', 'Set the shoot, then fly.', mapById(this.fightPick.map).name]
             : ['Drift Matsuri', 'The cars are out', 'Set the shoot, then fly.', 'Drift Matsuri'])
           : ribbon
@@ -18174,6 +18409,7 @@ export class Ui {
       const lineEl = this.hostBand.querySelector('.host-band-line');
       lineEl.textContent = touch
         ? line.replace('Double click a map, or choose it and press', 'Tap a map, then press')
+          .replace('Double click one, or choose it and press', 'Tap one, then press')
         : line;
       if (kind) {
         /* In full where there is room for it, and in a few words on a
@@ -18602,6 +18838,7 @@ export class Ui {
          * so the rows that carry one say so. */
         who.append(el('span', 'standings-ghost', 'ghost'));
       }
+      asName(who, row.name);
       line.append(who);
       line.append(el('span', 'standings-lap', formatTime(room ? row.threeMs : row.lapMs)));
       table.append(line);
@@ -19816,6 +20053,13 @@ export class Ui {
     if (this.screen && leaving && leaving.id) {
       this.cursorMemory[this.screen] = leaving.id;
     }
+    /* A pause opens on Resume, every time. The row a last pause was left by
+     * was remembered too, so after one Start again the next pause opened on
+     * Start again, and Enter, the press that carries on, threw the run away.
+     * Back from Settings is still the row it was. */
+    if (this.screen === 'flight' && screen === 'paused') {
+      delete this.cursorMemory.paused;
+    }
     /* Entering a different screen drops the remembered row: its id belongs
      * to the screen being left. Ids are screen prefixed so a stale one
      * could not match anyway, and clearing it says that on purpose rather
@@ -19925,9 +20169,37 @@ export class Ui {
       window.location.replace(wikiPageUrl(h));
       return;
     }
+    if (h.startsWith('game=')) {
+      this.openGameAt(h.slice(5));
+      return;
+    }
     if (this.screen === 'credits') {
       this.back();
     }
+  }
+
+  /*
+   * A GAME'S OWN ADDRESS, #game=mg-gtring: the board's Games tab sends a
+   * player here to play what they were reading about (its public/games.js).
+   * The Mini games page, with that game chosen, as a press on its card is,
+   * once the cover is up. The address is dropped, so a reload is a plain one.
+   */
+  openGameAt(id) {
+    if (!GATE_GAMES.some((g) => g.id === id)) {
+      return;
+    }
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    let left = 480;
+    const look = () => {
+      if (this.screen === 'title' && this.onGate()) {
+        this.act('gate-games');
+        this.gameDoor(id);
+      } else if (this.screen !== 'flight' && (left -= 1) > 0) {
+        setTimeout(look, 250);
+      }
+    };
+    /* never from inside the constructor, which reads the address too */
+    setTimeout(look, 0);
   }
 
   /*
@@ -21672,10 +21944,10 @@ export class Ui {
       /* Infected's points are its own strip's (src/ui/infectedhud.js). */
       && this.settings.map !== 'school'
       && this.settings.map !== 'moto'
-      && this.settings.map !== 'dhsteps'
-      && this.settings.map !== 'dhridge'
-      && this.settings.map !== 'surf'
+      && !onHill(this.settings.map)
+      && !onWave(this.settings.map)
       && !onRing(this.settings.map)
+      && !onVenue(this.settings.map)
       && this.settings.map !== 'ekimae'
       && this.settings.map !== 'fmx'
       && (this.screen === 'flight' || this.screen === 'paused'),
@@ -23767,7 +24039,7 @@ export class Ui {
         : ` The sticks drawn are how this page reads it now, which is a guess until you calibrate. If they do not follow your hands, choose it anyway and run Calibrate sticks in ${SCREEN_TITLES.pilot}.`);
     this.padHint.textContent = unflyable && !view.pads.length
       ? unflyable
-      : `${view.hint}${read}${unflyable ? ` ${unflyable}` : ''}`;
+      : `${view.hint}${read}${unflyable ? ` ${unflyable}` : ''}${view.rigs.length ? ` ${rigNote(view.rigs)}` : ''}`;
     if (this.padYesBtn) {
       this.padYesBtn.disabled = !view.canAccept;
     }
@@ -24399,6 +24671,9 @@ export class Ui {
    * legend that cost vertical space for nothing. */
   legendFor() {
     const pad = this.lastInput === 'pad';
+    /* Pitch and Roll are a radio's words. A game pad has a D-pad, which has
+     * the same four arrows on it as the keyboard. */
+    const radio = pad && !this.navPad;
     /*
      * A THIRD VOICE, FOR THE PHONE.
      *
@@ -24434,13 +24709,14 @@ export class Ui {
        * treats roll right as choose and roll left as back, which is what the
        * Race room's own hint line has always said; this legend claimed Roll
        * and was simply wrong. */
-      out.push({ keys: pad ? ['Pitch'] : ['\u2190', '\u2192'], text: 'Move' });
+      const grid = this.gamesWalk && this.onGate() && this.gatePageNow() === 'games' ? ['\u2191', '\u2193'] : [];
+      out.push({ keys: radio ? ['Pitch'] : ['\u2190', '\u2192', ...grid], text: 'Move' });
     } else {
-      out.push({ keys: pad ? ['Pitch'] : ['\u2191', '\u2193'], text: 'Move' });
+      out.push({ keys: radio ? ['Pitch'] : ['\u2191', '\u2193'], text: 'Move' });
       const it = this.items()[this.cursor];
       /* Not on the two screens whose roll poses the quad: see posesQuad. */
       if (this.rowKind(it) === 'value' && !(pad && posesQuad(this))) {
-        out.push({ keys: pad ? ['Roll'] : ['\u2190', '\u2192'], text: 'Adjust' });
+        out.push({ keys: radio ? ['Roll'] : ['\u2190', '\u2192'], text: 'Adjust' });
       }
     }
     out.push({ keys: [pad ? 'A' : 'Enter'], text: 'Choose' });
@@ -24449,7 +24725,7 @@ export class Ui {
      * in the radio's voice, which has no pointer to double click with, nor
      * the phone's, where a double tap is the browser's to interpret. */
     if (this.fightPick && isCardScreen(this.screen) && !pad) {
-      out.push({ keys: ['Double click'], text: this.fightPick.game === 'dogfight' ? 'Fight here' : 'Fly here' });
+      out.push({ keys: ['Double click'], text: this.fightPick.game === 'dogfight' ? 'Fight here' : (this.fightPick.game === 'cars' ? 'Drive here' : 'Fly here') });
     } else if (this.hostPick && isCardScreen(this.screen) && !pad) {
       out.push({ keys: ['Double click'], text: this.hostPick.move ? 'Move here' : 'Host here' });
     } else if (this.screen === 'courses' && !pad) {
@@ -24567,6 +24843,36 @@ export class Ui {
       return seated;
     }
     return this.firstStop(items);
+  }
+
+  /*
+   * THE MINI GAMES ARE A GRID, so up and down go to the panel above and the
+   * panel below and not to the one before and the one after, which on four a
+   * row is a step sideways. Read off the page as it is drawn, because how many
+   * a row there are is the window's. At the top or the foot of it the light
+   * stays where it is. True when it was the grid's to answer.
+   */
+  gamesWalk(way) {
+    const next = this.gamesNext(way);
+    if (Number.isInteger(next)) {
+      this.setCursor(next);
+    }
+    return next !== undefined;
+  }
+
+  /* The panel that way: which it is, null for none, undefined off the grid. */
+  gamesNext(way) {
+    if (!this.onGate() || this.gatePageNow() !== 'games' || !this.titleCards) {
+      return undefined;
+    }
+    const items = this.items();
+    const all = this.titleCards.map((c) => c.card);
+    const from = all[this.cursor];
+    if (!from || !from.offsetParent) {
+      return undefined;
+    }
+    const next = nextThatWay(all.filter((e, i) => e.offsetParent && this.isStop(items[i])), from, way);
+    return next ? all.indexOf(next) : null;
   }
 
   move(dir) {
@@ -25021,7 +25327,7 @@ export class Ui {
     }
     const game = was && was.game ? String(was.game) : '';
     if (game) {
-      this.gameLast = game === 'drift' ? filmCard(this.settings.map) : `mg-${game}`;
+      this.gameLast = game === 'drift' ? (this.riding && this.ridingCard) || filmCard(this.settings.map) : `mg-${game}`;
       this.quitToGames = true;
       this.act('title');
       this.quitToGames = false;
@@ -25155,6 +25461,9 @@ export class Ui {
   }
 
   pickerQuadOf(entry) {
+    if (this.fightPick && this.fightPick.game === 'cars') {
+      return null;
+    }
     const key = this.pickerQuadKey(entry);
     if (!key || this.roomInfo) {
       return null;
@@ -25446,6 +25755,7 @@ export class Ui {
      * is for flying, which is where the pilot was. */
     if (this.fightPick && isCardScreen(this.screen)) {
       const fromGate = this.fightPick.from === 'gate';
+      const cars = this.fightPick.game === 'cars' ? this.fightPick : null;
       this.endFightPick();
       if (this.onUiSound) {
         this.onUiSound('back');
@@ -25453,11 +25763,15 @@ export class Ui {
       if (fromGate) {
         this.mode = null;
         this.craftGate = true;
-        this.gatePage = this.backToGames() || (this.roomsOn ? 'cover' : 'solo');
+        this.gatePage = this.backToGames() || (cars ? 'games' : (this.roomsOn ? 'cover' : 'solo'));
         this.gateTurn = 'back';
         this.show('title');
         this.setCursor(this.titleStop());
         this.renderMenu();
+        if (cars) {
+          /* the page it was opened from, on the same card */
+          this.trackDoor(cars.of, { at: 'made', card: cars.card });
+        }
       }
       return;
     }
@@ -25715,7 +26029,15 @@ export class Ui {
   act(action) {
     /* While the Browser or Steam page is up, a pad's press belongs to it
      * and not to the row behind it. */
-    if (this.steamPage && this.steamPage.steamPageOpen()) {
+    if ((this.steamPage && this.steamPage.steamPageOpen()) || offerOpen()) {
+      return;
+    }
+    /* The smoother picture offer's row: see items(). */
+    if (action === 'perf-take') {
+      if (this.onPerfOffer && this.perfOffer) {
+        this.cursor = 0;
+        this.onPerfOffer();
+      }
       return;
     }
     /* A dogfight's pause rows. */
@@ -25766,7 +26088,7 @@ export class Ui {
         const game = Boolean(r && (r.ball || r.goats || r.drift || r.dogfight || r.ribbon || r.infected));
         if (game) {
           /* On the panel of the game just left. */
-          this.gameLast = r.ball ? 'mg-ball' : r.goats ? 'mg-goats' : r.infected ? 'mg-infected' : r.drift ? filmCard(this.settings.map)
+          this.gameLast = r.ball ? 'mg-ball' : r.goats ? 'mg-goats' : r.infected ? 'mg-infected' : r.drift ? (this.riding && this.ridingCard) || filmCard(this.settings.map)
             : r.ribbon ? 'mg-ribbon' : 'mg-dogfight';
         }
         if (this.onRoom) {
@@ -25913,7 +26235,7 @@ export class Ui {
       return;
     }
     if (action === 'gate-drive' || action === 'gate-drive-room') {
-      this.driveDoor();
+      this.trackDoor('drift');
       return;
     }
     if (action === 'gate-moto' || action === 'gate-moto-room') {
@@ -25934,11 +26256,11 @@ export class Ui {
     }
     if (action === 'gate-surf-ride') {
       this.rideAsk = true;
-      this.playMapGame('surf', false);
+      this.playMapGame(lastWave(), false);
       return;
     }
     if (action === 'gate-surf' || action === 'gate-surf-room') {
-      this.playMapGame('surf', action.endsWith('-room'));
+      this.playMapGame(lastWave(), action.endsWith('-room'));
       return;
     }
     if (action.startsWith('gate-gtring')) {
@@ -25947,13 +26269,11 @@ export class Ui {
       this.playMapGame(lastRing(), action.endsWith('-room'));
       return;
     }
-    if (action === 'gate-dhsteps-ride' || action === 'gate-dhridge-ride') {
-      this.rideAsk = true;
-      this.playMapGame(action === 'gate-dhsteps-ride' ? 'dhsteps' : 'dhridge', false);
-      return;
-    }
-    if (action === 'gate-dhsteps' || action === 'gate-dhsteps-room' || action === 'gate-dhridge' || action === 'gate-dhridge-room') {
-      this.playMapGame(action.startsWith('gate-dhsteps') ? 'dhsteps' : 'dhridge', action.endsWith('-room'));
+    /* gate-<hill>, and with -ride or -room */
+    const hill = (/^gate-(dh[a-z]+)/.exec(action) || [])[1];
+    if (onHill(hill)) {
+      this.rideAsk = action.endsWith('-ride') || this.rideAsk;
+      this.playMapGame(hill, action.endsWith('-room'));
       return;
     }
     if (action === 'gate-infected' || action === 'gate-infected-room') {
@@ -26885,8 +27205,11 @@ export class Ui {
      * to land on the menu of the way the game seated, a list with a Fly on
      * it that flew the empty stadium, unless the game had happened to
      * start from the Mini games page. */
+    /* (and out of a car, off a bike or a board: a friend's link, Try again and
+     * the pause of a map all put a rider on one without that page) */
+    const ridden = Boolean(this.riding && this.ridingCard);
     const fromGame = action === 'title' && (from === 'paused' || from === 'flight' || from === 'results')
-      && this.roomsOn && (Boolean(this.dogfight) || Boolean(this.quitToGames)
+      && this.roomsOn && (Boolean(this.dogfight) || Boolean(this.quitToGames) || ridden
         || (this.gatePage === 'games' && Boolean(this.gameLast)));
     if (action === 'title' && this.dogfight && (from === 'paused' || from === 'flight' || from === 'results')) {
       this.dogfight = null;
@@ -26902,6 +27225,9 @@ export class Ui {
       this.mode = null;
       this.craftGate = true;
       this.gatePage = 'games';
+      if (ridden) {
+        this.gameLast = this.ridingCard;
+      }
       this.gateTurn = 'back';
       this.setCursor(this.titleStop());
       this.renderMenu();
@@ -27108,11 +27434,15 @@ export class Ui {
       return true;
     }
     if (code === 'ArrowUp' || code === 'KeyW') {
-      this.move(-1);
+      if (!this.gamesWalk('up')) {
+        this.move(-1);
+      }
       return true;
     }
     if (code === 'ArrowDown' || code === 'KeyS') {
-      this.move(1);
+      if (!this.gamesWalk('down')) {
+        this.move(1);
+      }
       return true;
     }
     if (code === 'ArrowLeft' || code === 'KeyA') {
@@ -27212,6 +27542,7 @@ export class Ui {
     }
     if (nav.up || nav.down || nav.left || nav.right || nav.select || nav.back) {
       this.lastInput = 'pad';
+      this.navPad = Boolean(nav.gamepad);
     }
     const now = {
       up: Boolean(nav.up),
@@ -27271,11 +27602,25 @@ export class Ui {
      * bound keys and nothing else. Edges are still tracked, so the page does
      * not see the held switch as a press when it stops listening.
      */
-    if (this.padListening) {
+    /* nor from a page of a game's own over this menu (its Controls) */
+    if (this.padListening || this.overPage) {
+      this.padPrev = now;
+      return;
+    }
+    /* The Steam edition's track, offered over whatever is up, reads the pad
+     * itself (src/share/steamlock.js). */
+    if (offerOpen()) {
       this.padPrev = now;
       return;
     }
     if (this.nameDialog && !this.nameDialog.hidden) {
+      /* The track page is walked with either stick (src/ui/trackpage.js). */
+      if (this.quadDialog && this.dialogSticks) {
+        const both = padArrows(true);
+        for (const k of ['up', 'down', 'left', 'right']) {
+          now[k] = now[k] || both[k];
+        }
+      }
       /*
        * BACK CLOSES A DIALOG, once the sticks have been seen at rest since
        * it opened (MENUS-PLAN.md 2.9). A radio pilot could not answer the
@@ -27410,6 +27755,27 @@ export class Ui {
       return;
     }
     /*
+     * ON A GAME PAD, LEFT AND RIGHT ARE THE ARROW KEYS, from its D-pad and its
+     * left stick. The menus were made for a radio, where roll right chooses
+     * and roll left goes back, so on a pad the D-pad did nothing at all on the
+     * page the mini games are picked from. A player with a pad expects what the
+     * arrow keys do: move along a row of cards, step a value row. A chooses and
+     * B goes back. The stick a quad is tilted with keeps its radio rule, and
+     * so does every radio. The Steam edition had this for its D-pad first.
+     */
+    if (nav.gamepad && nav.dpad && !(this.gateToolAt >= 0)) {
+      const d = posesQuad(this) || STICKS_BUSY[this.screen] ? nav.dpad : nav.arrows;
+      const arrow = (d.left && now.left && !this.padPrev.left && 'ArrowLeft')
+        || (d.right && now.right && !this.padPrev.right && 'ArrowRight');
+      if (arrow) {
+        this.dpadPrev = { ...nav.dpad };
+        this.handleKey(arrow);
+        this.lastInput = 'pad';
+        this.padPrev = now;
+        return;
+      }
+    }
+    /*
      * PITCH MOVES THE CURSOR ON THE TITLE AND IN QUAD (MENUS-PLAN.md 2.9),
      * the rule every other menu already has. They pose the quad, and the
      * pose is roll and yaw as much as pitch, so roll stays out: roll right
@@ -27424,6 +27790,24 @@ export class Ui {
       if (now.down && !this.padPrev.down) {
         this.move(1);
       }
+    }
+    /*
+     * THE D-PAD IS NOT A STICK. On Rates, PIDs, the configurator and Stick
+     * help the sticks are held out of the menu (STICKS_BUSY), which left a
+     * game pad with A and B only. The D-pad moves nothing on those screens,
+     * so on a standard pad it walks the rows there and on the two that pose
+     * the quad.
+     */
+    if (nav.dpad && STICKS_BUSY[this.screen]) {
+      const was = this.dpadPrev || {};
+      const d = nav.dpad;
+      if (d.up && !was.up) {
+        this.move(-1);
+      }
+      if (d.down && !was.down) {
+        this.move(1);
+      }
+      this.dpadPrev = { ...d };
     }
     if (posesQuad(this) || STICKS_BUSY[this.screen]) {
       /*
@@ -27514,10 +27898,10 @@ export class Ui {
       return;
     }
     const rollAdjusts = Boolean(it && it.adjust) && !this.cardScreen();
-    if (now.up && !this.padPrev.up) {
+    if (now.up && !this.padPrev.up && !this.gamesWalk('up')) {
       this.move(-1);
     }
-    if (now.down && !this.padPrev.down) {
+    if (now.down && !this.padPrev.down && !this.gamesWalk('down')) {
       this.move(1);
     }
     if (now.right && !this.padPrev.right) {

@@ -42,6 +42,8 @@ import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { uploadTraffic } from '../built/traffic.js';
 import { warmPrograms } from '../../render/warm.js';
+import { sendAll } from '../../render/sendall.js';
+import { applyLook } from '../../render/look.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { FAMILY_MATERIALS } from '../../props/catalog.js';
@@ -57,8 +59,14 @@ import { PassingCar } from '../../car/passing.js';
 import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
 import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
-import { sightOf } from '../downhill/sight.js';
-import { hoursOf } from './hours.js';
+import {
+  fabricMeshes, keepMesh, paneOf, peakMesh, turnPanes, turning, wireMesh,
+} from './fabric.js';
+import { HORIZONS, horizonMesh } from './horizon.js';
+import { wheelParts } from './sights.js';
+import { liftOver, sightOf } from '../downhill/sight.js';
+import { lensOf } from './lensline.js';
+import { hourOf, hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
 import { pick, pointAt } from './course.js';
 import { CIRCUITS } from './circuits.js';
@@ -72,12 +80,15 @@ import { treeMeshes } from './trees.js';
 import { woodMeshes } from './woods.js';
 import { moversOf } from './movers.js';
 import { drivenOf } from './driven.js';
+import { venueWorks } from './venue.js';
+import { litCars } from './venuenight.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
+import { LapWire } from '../../net/lapwire.js';
 import { GUESTS, buildCars } from './cars.js';
 
 /* The judge's slot for this page's own car; the guests' follow it. */
 const SELF = 32;
-const NEAR_R = { medium: 90, high: 130 };
+const NEAR_R = { low: 230, medium: 90, high: 130 };
 export const CARD_LENS = CIRCUITS.gtring.lens;
 
 /* The words the film HUD uses here. */
@@ -138,6 +149,30 @@ async function walk(map, shell, R, step) {
   const q = {};
   const t0 = performance.now();
   try {
+    /* seven looks at a lap of twenty kilometres leave most of it unsent: all
+     * of its shapes go first, and the walk is for what a look makes. The tone
+     * the shell lays over every world (../../main.js) is laid now, once as
+     * ever: laid after, every shape that has colours would be sent again */
+    applyLook(map.scene, shell.quad);
+    /* a tree has two shapes, for near and for nearer, and is wearing one */
+    const trees = [];
+    map.scene.traverse((o) => {
+      const l = o.userData.looks;
+      if (l && l[0] && l[1] && l[0] !== l[1]) {
+        trees.push(o);
+      }
+    });
+    const other = () => {
+      for (const o of trees) {
+        o.geometry = o.userData.looks[o.geometry === o.userData.looks[0] ? 1 : 0];
+      }
+    };
+    if (trees.length) {
+      other();
+      sendAll(shell.renderer, map.scene, cam, map.post.rtScene, trees[0].parent);
+      other();
+    }
+    sendAll(shell.renderer, map.scene, cam, map.post.rtScene);
     for (let i = 0; i < WALK.length; i += 1) {
       if (i > 1 && performance.now() - t0 > WALK_MS) {
         break;
@@ -171,7 +206,8 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const low = qid === 'low';
   const tier = low ? 'low' : (qid === 'medium' ? 'medium' : 'high');
   const set = CIRCUITS[ID];
-  const sky = SKIES[set.sky];
+  /* a place may bring a sky of its own */
+  const sky = typeof set.sky === 'string' ? SKIES[set.sky] : set.sky;
   /* What is being done, in words, and a moment for it to be drawn. */
   const step = (f, doing) => new Promise((go) => {
     if (onProgress) {
@@ -187,24 +223,36 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   pick(ID, set.real ? (await set.real()).default : null);
   const L = buildLayout();
   const { B, parts, G, C } = L;
+  /* and what a small drift place has that a circuit has not */
+  const dark = set.venue && set.hour ? hourOf(sky, set.hour) : null;
+  const V = set.venue ? venueWorks(set, L, {
+    low, tier, sky, dark,
+  }) : null;
+  const file = V ? V.file : fileUnder;
   await step(0.08, 'Raising the grandstands');
   const extra = {
     el: { id: ID, type: ID },
     parts: low ? parts.filter((p) => !(p.fine && !p.solid)) : parts,
     draw: (kit) => {
       drawIsle(kit, Object.assign(Object.create(B), { balls: [] }), low);
-      drawBalls(kit, B.balls, low, fileUnder);
+      drawBalls(kit, B.balls, low, file);
       drawRocks(kit, B.rocks, low);
+      if (V) {
+        V.draw(kit, file);
+      }
     },
     floor: G.floor,
     padBase: L.spawn.y,
-    chunkOf: (x, z, p) => fileUnder(p, x, z),
+    chunkOf: (x, z, p) => file(p, x, z),
   };
   const map = await buildBuilt(shell, (f) => onProgress && onProgress(0.08 + f * 0.5), {
     ...(options || {}), document: circuitDocument(docId, set.name, L.spawn, L.gaps), extra, sponsorMarks: false, markSpots: [], inkFacets: false, sky,
   });
   houseInk(map.post);
   gradeOf(map.post, sky);
+  if (V) {
+    V.pen(map.post);
+  }
   map.id = ID;
   map.source = ID;
   for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads']) {
@@ -213,16 +261,23 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       m.visible = false;
     }
   }
+  if (V) {
+    /* the builder's own paint between its gates, which here lies out in the
+     * open and not under a road */
+    map.scene.getObjectsByProperty('name', 'groundPaint').forEach((m) => {
+      m.visible = false;
+    });
+  }
 
   await step(0.6, 'Laying the tarmac');
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
   const anisotropy = tier === 'high' ? 8 : (low ? 2 : 4);
   const skin = props ? skinOf(props, { low, anisotropy: tier === 'high' ? 4 : (low ? 1 : 2) }) : null;
-  const paint = circuitPaint({ low, anisotropy, sun: sky.sun.at });
+  const paint = V ? V.paint({ low, anisotropy, sun: sky.sun.at }) : circuitPaint({ low, anisotropy, sun: sky.sun.at });
   const earth = new THREE.Group();
   earth.name = 'land';
-  earth.add(...landMeshes(paint.land), ...roadMeshes(paint.road, low));
+  earth.add(...(V ? V.earth(paint) : [...landMeshes(paint.land), ...roadMeshes(paint.road, low)]));
   if (set.sea) {
     earth.add(seaMesh(paint.sea));
   }
@@ -236,17 +291,22 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const tyres = tyreMeshes(B, coat, low);
   const arch = B.tyreArch ? [tyreArch(B.tyreArch, coat)] : spanMeshes(B.spans, coat, low);
   const words = set.real ? wordMeshes(B, cel, low) : null;
+  const own = V ? V.stand(cel, coat) : null;
+  const fabric = fabricMeshes(B.fab, cel, { low, anisotropy });
   const dressed = new THREE.Group();
   dressed.name = 'trackside';
-  dressed.add(...walls.meshes, ...tyres, ...arch, ...(words ? words.meshes : []));
+  dressed.add(...walls.meshes, ...tyres, ...arch, ...(words ? words.meshes : []), ...fabric.meshes, ...(own ? own.meshes : []));
+  const wheel = turning(B.moving, fabric.material, wheelParts, low);
   /* What is too small to see from far off is not drawn there: a stack of
    * tyres a metre high, the lettering on a wall. By the square, asked again
    * every few metres; past the haze of a long straight nobody sees it go. */
   const small = [];
   const far = { low: 420, medium: 650, high: 900 }[tier];
   for (const m of dressed.children) {
-    const k = { tyres: 1, chalk: 0.8, boards: 0.9, walls: 2.2 }[m.name];
-    if (k && m.geometry.boundingSphere) {
+    const k = { tyres: 1, chalk: 0.8, boards: 0.9, walls: 2.2, fabric: 3, parked: 0.6 }[m.name];
+    if (m.name === 'fabric near') {
+      small.push({ m, c: m.geometry.boundingSphere.center, d: NEAR_R[tier] + 30 + m.geometry.boundingSphere.radius });
+    } else if (k && m.geometry.boundingSphere) {
       small.push({ m, c: m.geometry.boundingSphere.center, d: far * k + m.geometry.boundingSphere.radius });
     }
   }
@@ -265,12 +325,13 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       q.m.visible = dx * dx + dz * dz < q.d * q.d;
     }
   };
+  /* a wood that is wet through is darker and bluer than one that is not */
   const leafy = () => cel({
-    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
+    color: set.woods?.wet || 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
   });
   const leaves = leafy();
   const leavesFar = leafy();
-  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier }) : null;
+  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, ...(V ? { square: V.square, ...set.woods.reach?.[tier], pictures: shell.renderer, tops: B.tops } : {}) }) : null;
   const woods = wood ? wood.group : new THREE.Group();
   woods.name = 'woods';
   if (!wood) {
@@ -281,10 +342,16 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const flags = flagMesh(B.pennants, cel, (m) => FAMILY_MATERIALS[m].c, low);
   const fence = fenceLines(B.fences);
   const lamps = startLights(B.lamps);
-  map.scene.add(flags.mesh, fence.mesh, lamps.mesh);
-  const glass = drawWindows(B.panes.map((p) => ({
+  if (C.east) {
+    /* they look back at the cars on the grid, whichever way it faces */
+    lamps.mesh.geometry.rotateY(Math.PI);
+  }
+  const wire = wireMesh(B.wire);
+  map.scene.add(flags.mesh, fence.mesh, lamps.mesh, wire.mesh, ...wheel.meshes);
+  const glass = drawWindows([...B.panes.map((p) => ({
     m: 'dhWindow', f: { n: p.face[0], sign: p.face[1] === '+' ? 1 : -1, at: p.face[0] === 'z' ? p.z : p.x }, d: 0, u0: (p.face[0] === 'z' ? p.x : p.z) - p.w / 2, u1: (p.face[0] === 'z' ? p.x : p.z) + p.w / 2, y0: p.y - p.h / 2, y1: p.y + p.h / 2,
-  })));
+  })), ...B.lights.map(paneOf)]);
+  turnPanes(glass.mesh, B.panes.length, B.lights);
   map.scene.add(glass.mesh);
 
   /* THE LIGHT (../downhill/light.js), its near shadow box wide enough for a
@@ -305,13 +372,15 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     points: down,
     low: lowest - 8,
     high: lowest + (highest - lowest) * 0.7 + 10,
-    mist: set.real ? 0.2 : 0.14,
+    mist: sky.mist ?? (set.real ? 0.2 : 0.14),
     follow: set.real ? 520 : 0,
     sunAir: sky.air,
     nearHalf: 38,
     nearAhead: 30,
   });
-  const near = props && !low ? nearCull(props, NEAR_R[tier]) : null;
+  /* at a place kilometres long (./venues.js `wide`) Low has a few squares like
+   * that too, further out: ./venue.js draw */
+  const near = props && (!low || set.wide) ? nearCull(props, NEAR_R[tier]) : null;
 
   await step(0.76, 'Opening the gates');
   const people = low ? B.people.filter((p, i) => i % 2 === 0) : B.people;
@@ -325,11 +394,29 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.scene.add(crowd.group, fans.mesh);
 
   await step(0.82, 'Rolling out the cars');
-  const M = moversOf();
+  const M = V ? V.movers() : moversOf();
   /* what is drawn at the horizon goes with the eye where the place is
    * bigger than its sky */
   const horizon = set.real ? map.scene.children.filter((o) => o.name === 'backdrop' || (o.material && o.material.isShaderMaterial && o.material.uniforms.uTop)) : [];
-  const cars = buildCars({ look: map.look || null, movers: M, parked: B.parked, low, tier });
+  const rings = map.scene.getObjectByName('backdrop');
+  const ringAt = (k) => rings.children[k].geometry.attributes.position.getX(0);
+  let peak = null;
+  if (rings && HORIZONS[ID]) {
+    /* its own ridges stand where the two plain ones did */
+    peak = horizonMesh(HORIZONS[ID], [ringAt(0), ringAt(1)], sky, low);
+    rings.visible = false;
+  } else if (rings && B.far.length) {
+    peak = peakMesh(B.far[0], ringAt(0) + 14, sky.sun.at);
+  }
+  if (peak) {
+    map.scene.add(peak.mesh);
+    horizon.push(peak.mesh);
+  }
+  const keep = B.keep ? keepMesh(B.keep, sky) : null;
+  if (keep) {
+    map.scene.add(keep.mesh);
+  }
+  const cars = V ? V.cars(M, (fx) => veilInk(map.post, fx), () => (map.downhill && map.downhill.drifters ? map.downhill.drifters.guests.list : [])) : buildCars({ look: map.look || null, movers: M, parked: B.parked, low, tier });
   map.scene.add(cars.group);
   map.traffic = M.traffic;
   map.restKeepOut = null;
@@ -348,16 +435,44 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.carGap = (x, y, z, reach) => cars.gapAt(x, y, z, reach);
 
   let hours = null;
+  let lit = null;
   const ahead = new THREE.Vector3();
   const seen = new THREE.Vector3();
   const focus = map.updateShadowFocus;
+  /*
+   * A LONG LENS BRINGS THE AIR NEAR. The haze goes by how far a place is, and
+   * a camera on a pole a hundred and fifty metres off with a lens of ten
+   * degrees shows it as if it were twenty: so the car, the pines and the road
+   * were all laid over with cream. Seen through a long lens the air is as much
+   * clearer as the lens is longer, and a tree has its leaves by how large it is
+   * on the screen.
+   */
+  const fog = map.scene.fog;
+  const plain = { near: fog ? fog.near : 0, far: fog ? fog.far : 0, valley: light.uniforms.uDhAir.value.z, most: light.uniforms.uDhAir.value.w };
+  let reach = 1;
+  const lens = (fov) => {
+    const z = fov < 46 ? Math.min(5, 50 / fov) : 1;
+    if (z === reach || !fog || (z > 1 && Math.abs(z - reach) < 0.02)) {
+      return;
+    }
+    reach = z;
+    fog.near = plain.near * z;
+    fog.far = plain.far * z;
+    const air = light.uniforms.uDhAir.value;
+    air.z = plain.valley / z;
+    air.w = plain.most / Math.sqrt(z);
+  };
   const frame = () => {
     const now = performance.now();
+    lens(shell.camera.fov);
     light.drift(now);
     thin(shell.camera.position);
+    if (keep) {
+      keep.from(shell.camera.position.x, shell.camera.position.y, shell.camera.position.z);
+    }
     if (wood) {
       const eye = shell.camera.position;
-      wood.frame(eye);
+      wood.frame(eye, reach);
       for (const o of horizon) {
         o.position.x = eye.x;
         o.position.z = eye.z;
@@ -369,11 +484,23 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     paint.time.value = (now / 1000) % 3600;
     flags.time.value = (now / 1000) % 3600;
     shell.camera.getWorldDirection(ahead);
-    cars.frame(shell.camera.position);
+    cars.frame(shell.camera.position, reach);
     if (hours) {
       hours.frame(shell.camera);
+      if (hours.sky !== lit) {
+        /* who has a light on in a window, and how the mountain stands */
+        lit = hours.sky;
+        fabric.night.value = lit.beam > 0 ? lit.night || 1 : 0;
+        if (keep && lit.hills) {
+          keep.tone(sky.hills.near, lit.hills.near);
+        }
+        if (peak && lit.hills) {
+          peak.tone(sky.hills.far, lit.hills.far);
+        }
+      }
     }
     fans.time.value = (now / 1000) % 3600;
+    wheel.frame(now);
     crowd.frame(shell.camera.position, cars.bikes, now, ahead);
     if (map.downhill && map.downhill.drifters) {
       map.downhill.drifters.frame(now);
@@ -401,6 +528,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       skin.dispose();
     }
     walls.dispose();
+    if (own) {
+      own.dispose();
+    }
     for (const m of [...tyres, ...arch, ...earth.children]) {
       m.geometry.dispose();
     }
@@ -415,6 +545,15 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     }
     flags.dispose();
     fence.dispose();
+    wire.dispose();
+    fabric.dispose();
+    wheel.dispose();
+    if (keep) {
+      keep.dispose();
+    }
+    if (peak) {
+      peak.dispose();
+    }
     lamps.dispose();
     glass.dispose();
     light.dispose();
@@ -430,13 +569,14 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
 
   /* THE FILMING GAME, for the shell (filmFeed in src/main.js). */
   const film = new Film();
+  const ours = V ? M.groups.length : 3;
   film.setCars([...M.riders.map((r) => ({
     slot: r.slot, group: r.group, height: 1.25, label: r.name.toUpperCase(),
   })), ...Array.from({ length: GUESTS + 1 }, (_, i) => ({
-    slot: SELF + i, group: 3 + i, height: 1.25, label: 'RACER', friend: true,
+    slot: SELF + i, group: ours + i, height: 1.25, label: 'RACER', friend: true,
   }))]);
   film.setGroups([
-    { name: 'The leaders', size: 4 }, { name: 'The chasers', size: 3 }, { name: 'The back markers', size: 3 },
+    ...(V ? M.groups : [{ name: 'The leaders', size: 4 }, { name: 'The chasers', size: 3 }, { name: 'The back markers', size: 3 }]),
     ...Array.from({ length: GUESTS + 1 }, () => ({ name: 'Racer', size: 1 })),
   ]);
   const zones = zonesOf(C, set.real).map((c) => {
@@ -453,20 +593,24 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     zones,
     posed: (poses) => cars.posed(poses, self, SELF),
     kicker: set.name,
-    words: WORDS,
+    words: V ? V.words : WORDS,
     riders: M.riders,
     ride: cars.rideOf,
   };
   /* what the drift cars need of the map */
-  const road = { name: set.name, sky: sky.sky, scene: map.scene, colliders: map.colliders };
+  const road = {
+    name: set.name, sky: sky.sky, scene: map.scene, colliders: map.colliders, light: V && dark ? V.light : null,
+  };
   let asked = false;
   let gone = false;
+  const clear = sightOf(parts, G);
   map.downhill = {
     /* which cars are driven here: the race's, or the drift cars
      * (../../game/drift/circuit.js) when the set up page is asked for them */
-    wheels: '',
+    wheels: V ? undefined : '',
+    only: Boolean(V),
     get kind() {
-      return this.wheels === 'drift' ? 'drift' : undefined;
+      return V || this.wheels === 'drift' ? 'drift' : undefined;
     },
     play() {
       /* the drift cars have no lamps out here: they have the circuit's own
@@ -474,17 +618,20 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       if (this.wheels === 'drift' && this.hours) {
         this.hours.set('own');
       }
-      return this.wheels === 'drift'
+      return V || this.wheels === 'drift'
         ? import('../../game/drift/circuit.js').then((m) => m.circuitDrive(road))
         : import('../../game/gt/gt.js').then((m) => m.GtGame);
     },
-    /* A friend in a car. The bit that is a surfer's hand is a drift car's
+    /* A friend in a car, and whether they are drawn: a room may hold more
+     * drivers than there are cars, and a name with no car under it is a name
+     * in the air. The bit that is a surfer's hand is a drift car's
      * here (src/net/pose.js), and theirs is fetched when the first one comes. */
     guest(id, pose, handle, now, kit) {
-      if (pose.spinning) {
+      if (pose.spinning || V) {
         if (this.drifters) {
-          this.drifters.put(id, pose, handle, now, kit);
-        } else if (!asked) {
+          return this.drifters.put(id, pose, handle, now, kit);
+        }
+        if (!asked) {
           asked = true;
           import('../../game/drift/attach.js').then((m) => {
             if (!gone) {
@@ -494,13 +641,18 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
             asked = false;
           });
         }
-        return;
+        return false;
       }
-      const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
-      if (i >= 0) {
+      const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2), kit, shell.camera.position);
+      if (i >= 0 && i < GUESTS) {
         film.groups[3 + 1 + i].name = handle || 'Racer';
       }
+      /* false for one there is no car left to draw as */
+      return i < 0 || cars.guests[i].k >= 0;
     },
+    /* where somebody is, for a room, on a circuit longer than a pose is
+     * wide: src/net/lapwire.js */
+    wire: set.real ? new LapWire(C) : null,
     sweep(now) {
       cars.guestSweep(now);
       if (this.drifters) {
@@ -510,17 +662,20 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     drifters: null,
     /* a film of them is heard as well as seen (../../game/reel.js) */
     passing: (audio) => new PassingCar(audio, (k) => {
+      if (V) {
+        return cars.voiceOf(k);
+      }
       const spec = GT3_CARS[cars.entries[k].car];
       return { voice: GT3_VOICE[spec.engine], redline: spec.redline };
     }),
     /* whoever else in the room is at the wheel, for the race */
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
-    words: 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
+    words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   map.attract = {
-    path: lapTour(C), speed: 24, lookAhead: 42, aimDrop: 2.5,
+    path: liftOver(lapTour(C), clear), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,
   };
   map.cardLens = set.lens;
   cars.wear(light);
@@ -538,15 +693,24 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const still = [props, dressed, woods, earth].filter(Boolean);
   light.bake(still);
   /* and the other hours it can be raced at, for the garage (./hours.js) */
-  hours = hoursOf({
-    map, light, cars, tier, base: sky, roots: still, windows: glass.mesh,
-  });
-  map.downhill.hours = hours;
+  if (!V) {
+    hours = hoursOf({
+      map, light, cars, tier, base: sky, roots: still, windows: glass.mesh,
+    });
+    map.downhill.hours = hours;
+  } else if (dark) {
+    /* a drift place that is only ever driven after dark: turned to it once,
+     * under the loading screen */
+    hours = hoursOf({
+      map, light, cars: litCars(cars, () => map.downhill.wheel && map.downhill.wheel.drawn), tier, base: sky, roots: still, windows: glass.mesh,
+    });
+    hours.set(set.hour);
+  }
   await step(0.9, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   /* and again for what a game has hung in the world since, with its pictures:
    * asked for on the grid, so none of it is made in a corner */
-  map.downhill.warm = () => {
+  map.downhill.warm = (mine = null) => {
     const send = (t) => {
       if (t && t.isTexture && t.image && !t.isRenderTargetTexture) {
         shell.renderer.initTexture(t);
@@ -561,7 +725,13 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         }
       }
     });
-    return warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+    /* the programs asked for first, all of them side by side, and then the
+     * shapes: drawn first, each is made alone and waited for */
+    const made = warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+    if (mine) {
+      sendAll(shell.renderer, map.scene, shell.camera, map.post.rtScene, mine);
+    }
+    return made;
   };
   await walk(map, shell, C, step);
   return map;

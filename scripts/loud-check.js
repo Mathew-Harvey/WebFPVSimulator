@@ -51,13 +51,13 @@ const CARDS = {
   dhsteps: "u.act('gate-dhsteps-ride')",
   surf: "u.act('gate-surf-ride')",
   gtring: "u.act('gate-gtring-ride')",
-  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.dp-road'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive').click()",
+  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.tp-page'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive it yourself').click()",
 };
 const HANDS = {
   dhridge: 'r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });',
   surf: "const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); r.read = () => b.think(r.model, 1 / 60, r.t);",
   gtring: "const m = await import('/src/game/gt/driver.js'); const c = r.player; const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d;",
-  drift: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.begin('run'); r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
+  drift: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.begin('run'); r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.hold.step = (dt, car, ask) => { r.me.input.most = 0; return ask.steer; }; r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
 };
 HANDS.dhsteps = HANDS.dhridge;
 
@@ -112,7 +112,9 @@ function check(name, cond, detail = '') {
   console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
 }
 
-const page = await openPage({ root: ROOT, width: 480, height: 270, url: '/index.html', seed: [TAP] });
+/* `unlock`: one of the tracks it listens to is the Steam game's, and it is
+ * opened here as it is there */
+const page = await openPage({ root: ROOT, width: 480, height: 270, url: '/index.html?unlock=1', seed: [TAP] });
 const ev = async (body) => {
   const r = await page.cdp.send('Runtime.evaluate', {
     expression: `(async()=>{const u = window.__ui; const r = window.__ride && window.__ride(); ${body}})()`, awaitPromise: true, returnByValue: true,
@@ -156,7 +158,7 @@ try {
     check(`${game} is a little over it`, over >= LEAST && over <= MOST, `${over.toFixed(1)} dB`);
     await ev("u.act('pause'); u.show('paused'); return 1;");
     await until("return u.screen === 'paused' && u.items().length > 4;", 15000);
-    await ev("const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); u.act(i.action); return 1;");
+    await ev("const i = u.items().find((q) => q && /^Leave$/.test(q.label)); u.act(i.action); return 1;");
     await until("return u.onGate() && !window.__ride();", 60000);
   }
 } catch (e) {

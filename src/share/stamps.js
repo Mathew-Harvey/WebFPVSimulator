@@ -51,7 +51,7 @@ import { DUNES_DOC_ID } from '../maps/registry.js';
 import { TOUGE_DOC_ID } from '../maps/registry.js';
 import { ARCTIC_DOC_ID } from '../maps/registry.js';
 import {
-  NORTHPOLE_DOC_ID, DHSTEPS_DOC_ID, DHRIDGE_DOC_ID, SURF_DOC_ID, GT_RINGS,
+  NORTHPOLE_DOC_ID, HILLS, SURF_SPOTS, GT_RINGS,
 } from '../maps/registry.js';
 import { HAYATE_DOC_ID } from '../maps/registry.js';
 import { PARK_DOC_ID, YUME_DOC_ID } from '../maps/registry.js';
@@ -256,14 +256,11 @@ export function stampKeyForMap(mapId) {
   if (mapId === 'northpole') {
     return `built:${NORTHPOLE_DOC_ID}`;
   }
-  if (mapId === 'dhsteps') {
-    return `built:${DHSTEPS_DOC_ID}`;
+  if (HILLS[mapId]) {
+    return `built:${HILLS[mapId]}`;
   }
-  if (mapId === 'dhridge') {
-    return `built:${DHRIDGE_DOC_ID}`;
-  }
-  if (mapId === 'surf') {
-    return `built:${SURF_DOC_ID}`;
+  if (SURF_SPOTS[mapId]) {
+    return `built:${SURF_SPOTS[mapId]}`;
   }
   if (GT_RINGS[mapId]) {
     return `built:${GT_RINGS[mapId]}`;

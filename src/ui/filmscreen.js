@@ -17,7 +17,11 @@
  *
  * A PAD WORKS IT TOO: A plays and pauses, B closes, left and right wind, X
  * saves on Steam and Y changes the camera, each printed on its button while a
- * pad is in hand; at the end left and right walk the page's buttons.
+ * pad is in hand. The keys are said in a line at the top, as every page's are.
+ *
+ * AT THE END ONE BUTTON IS LIT and it is the one that Enter, Space and A
+ * press: the arrows, Tab and the D-pad move it. The card used to light the
+ * Steam button and play the film again.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -37,20 +41,24 @@
 
 import { STEAM_EDITION, wishlistAllowed } from '../steam/edition.js';
 import { openWishlist, STEAM_LABEL } from '../share/patreon.js';
-import { PadPresses, padFaces, walkRow } from './padkeys.js';
+import {
+  PadPresses, padFaces, pageLeft, walkRow, walkWay,
+} from './padkeys.js';
+import { tr } from '../i18n/i18n.js';
 
 const CSS = `
-.fs { --i: #14121f; position: fixed; pointer-events: auto; inset: 0; z-index: 40; overflow: hidden; color: #fff6e0; font-family: var(--ui-font); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
-.fs-bar { position: absolute; left: 0; right: 0; height: 10.5vh; background: #0b0a12; transition: transform .5s cubic-bezier(.2,.9,.2,1); }
+.fs { --i: #14121f; --bar: max(10.5vh, 58px); position: fixed; pointer-events: auto; inset: 0; z-index: 40; overflow: hidden; color: #fff6e0; font-family: var(--ui-font); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+.fs-bar { position: absolute; left: 0; right: 0; height: var(--bar); background: #0b0a12; transition: transform .5s cubic-bezier(.2,.9,.2,1); }
 .fs-bar.is-top { top: 0; transform: translateY(-100%); } .fs-bar.is-low { bottom: 0; transform: translateY(100%); }
 .fs.is-in .fs-bar { transform: none; }
-.fs-head { position: absolute; left: 3.4vw; right: 3.4vw; top: 0; height: 10.5vh; display: flex; align-items: center; gap: 16px; }
+.fs-head { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); right: max(3.4vw, env(safe-area-inset-right)); top: 0; height: var(--bar); display: flex; align-items: center; gap: 16px; }
 .fs-kick { font: 900 italic 15px/1 var(--ui-font); letter-spacing: .05em; padding: 7px 11px; color: #fff6e0; background: #e8433f; transform: skewX(-8deg); white-space: nowrap; }
 .fs-name { font: 900 italic 20px/1.1 var(--ui-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fs-x { margin-left: auto; }
-.fs button { font: 900 14px/1 var(--ui-font); color: var(--i); background: #fff6e0; border: 3px solid var(--i); padding: 10px 14px; cursor: pointer; }
+.fs-x { margin-left: auto; flex: none; }
+.fs-keys { margin-left: auto; font: 800 13px/1.2 var(--ui-font); white-space: nowrap; opacity: .82; } .fs-keys:not(:empty) + .fs-x { margin-left: 0; }
+.fs button { min-height: 44px; font: 900 14px/1 var(--ui-font); color: var(--i); background: #fff6e0; border: 3px solid var(--i); padding: 10px 14px; cursor: pointer; }
 .fs button:hover, .fs button:focus-visible { background: var(--sakura); outline: none; }
-.fs-foot { position: absolute; left: 3.4vw; right: 3.4vw; bottom: 0; height: 10.5vh; display: flex; align-items: center; gap: 14px; transition: opacity .25s; }
+.fs-foot { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); right: max(3.4vw, env(safe-area-inset-right)); bottom: 0; height: var(--bar); display: flex; align-items: center; gap: 14px; transition: opacity .25s; }
 .fs-foot .fs-play { min-width: 84px; }
 .fs-time { font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fs-strip { position: relative; flex: 1; height: 34px; cursor: pointer; touch-action: none; }
@@ -58,12 +66,14 @@ const CSS = `
 .fs-strip i { position: absolute; left: 0; top: 13px; height: 8px; width: 100%; background: var(--amber); transform-origin: 0 50%; transform: scaleX(0); }
 .fs-strip u { position: absolute; top: 9px; width: 3px; height: 16px; background: #fff6e0; }
 .fs-strip b { position: absolute; left: 0; top: 7px; width: 14px; height: 20px; margin-left: -7px; background: #fff6e0; border: 3px solid var(--i); }
-.fs-by { position: absolute; right: 3.4vw; bottom: calc(10.5vh + 18px); font: 900 italic 20px/1.2 var(--ui-font); -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
-.fs-mark { position: absolute; left: 3.4vw; bottom: calc(10.5vh + 18px); font: 900 italic 17px/1 var(--ui-font); opacity: .8; -webkit-text-stroke: 5px var(--i); paint-order: stroke fill; }
+.fs-by { position: absolute; right: max(3.4vw, env(safe-area-inset-right)); bottom: calc(var(--bar) + 18px); font: 900 italic 20px/1.2 var(--ui-font); -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
+.fs-mark { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); bottom: calc(var(--bar) + 18px); font: 900 italic 17px/1 var(--ui-font); opacity: .8; -webkit-text-stroke: 5px var(--i); paint-order: stroke fill; }
 .fs-mark span { display: block; margin-top: 7px; font-size: 13px; }
-.fs button.is-pad { background: var(--sakura); }
+/* the last card says it, and on a phone lay across it */
+.fs-end:not([hidden]) ~ .fs-mark { visibility: hidden; }
+.fs button.is-pad { background: var(--sakura); outline: 4px solid var(--sakura); } .fs-row button.is-go.is-pad { background: var(--amber); }
 .fs button kbd { display: inline-block; min-width: 1.5em; margin-right: 8px; padding: 2px 0; font: 900 12px/1.2 var(--ui-font); text-align: center; color: #fff6e0; background: var(--i); border-radius: 1em; }
-.fs-saving { position: absolute; left: 50%; bottom: calc(10.5vh + 18px); width: min(420px, 80vw); margin-left: calc(max(-210px, -40vw)); font: 900 italic 18px/1.2 var(--ui-font); text-align: center; -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
+.fs-saving { position: absolute; left: 50%; bottom: calc(var(--bar) + 18px); width: min(420px, 80vw); margin-left: calc(max(-210px, -40vw)); font: 900 italic 18px/1.2 var(--ui-font); text-align: center; -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
 .fs-saving i { display: block; height: 10px; margin-top: 10px; background: #14121fcc; border: 3px solid var(--i); }
 .fs-saving i::before { content: ''; display: block; height: 100%; width: 100%; background: var(--amber); transform-origin: 0 50%; transform: scaleX(var(--u, 0)); }
 .fs-where { overflow-wrap: anywhere; font-size: 14px !important; opacity: .8; }
@@ -71,18 +81,36 @@ const CSS = `
 .fs-title.is-on { opacity: 1; transform: translateY(-50%) rotate(-3deg); }
 .fs-title b { display: block; font: 900 italic clamp(44px, 8vw, 124px)/.95 var(--ui-font); -webkit-text-stroke: 16px var(--i); paint-order: stroke fill; text-shadow: 8px 8px 0 var(--i); }
 .fs-title span { display: inline-block; margin-top: 14px; padding: 8px 14px; background: var(--i); font: 900 italic 18px/1.1 var(--ui-font); }
-.fs-end { position: absolute; left: 50%; top: 50%; width: min(560px, 90vw); max-height: 86vh; overflow: auto; transform: translate(-50%, -50%) rotate(-1deg); padding: 24px 28px; color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); }
+.fs-end { box-sizing: border-box; position: absolute; left: 50%; top: 50%; width: min(620px, calc(100vw - 36px)); max-height: 86vh; overflow: auto; transform: translate(-50%, -50%) rotate(-1deg); padding: 24px 28px; color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); }
 .fs-end[hidden], .fs [hidden] { display: none; }
 .fs-end h2 { margin: 0 0 4px; font: 900 italic 42px/1 var(--ui-font); }
 .fs-end p { margin: 8px 0 0; font: 800 16px/1.45 var(--ui-font); }
 .fs-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .fs-row button { padding: 13px 18px; font-size: 16px; box-shadow: 4px 4px 0 var(--i); }
 .fs-row .is-go { background: var(--amber); }
-.fs-steam { margin-top: 18px; padding: 14px 16px 16px; background: #fff; border: 4px solid var(--i); }
+.fs-steam { margin-top: 18px; order: 2; padding: 14px 16px 16px; background: #fff; border: 4px solid var(--i); }
 .fs-steam b { display: block; font: 900 italic 23px/1.1 var(--ui-font); }
 .fs-rec :is(.fs-foot, .fs-by, .fs-x) { opacity: 0; pointer-events: none; }
 .is-film :is(.osd, .banner, .film-hud, .touch-fly, .df-hud, .mp-chip, .mp-box, .bug-chip, .music-dock) { display: none !important; }
-@media (max-width: 760px), (max-height: 480px) { .fs-name, .fs-time { display: none; } .fs button { padding: 9px 9px; font-size: 13px; } .fs-foot { gap: 7px; } .fs-end h2 { font-size: 30px; } .fs-end { padding: 14px 18px; } }
+@media (max-width: 1180px) { .fs-keys { white-space: normal; max-width: 350px; text-align: right; } }
+@media (max-width: 760px), (max-height: 480px), (pointer: coarse) { .fs-keys { display: none; } .fs-x { margin-left: auto !important; } }
+@media (max-width: 760px), (max-height: 480px) {
+  .fs { --bar: 58px; } .fs-name, .fs-time { display: none; } .fs button { padding: 6px 10px; font-size: 13px; } .fs-foot { gap: 9px; } .fs-foot .fs-play { min-width: 68px; }
+  .fs-by { font-size: 16px; } .fs-mark { font-size: 15px; } .fs-title b { -webkit-text-stroke-width: 10px; }
+  .fs-end h2 { font-size: 30px; } .fs-end { padding: 14px 18px; } .fs-end p { font-size: 14px; } .fs-row { margin-top: 12px; }
+  .fs-steam { margin-top: 14px; padding: 10px 12px 12px; } .fs-steam b { font-size: 19px; } .fs-steam p { margin-top: 4px; }
+}
+/* a phone held upright: who filmed it stands over the address, not on it */
+@media (max-width: 480px) { .fs-by { bottom: calc(var(--bar) + 62px); } }
+/* a phone on its side: the offer beside the buttons, so neither is under the fold */
+@media (max-height: 480px) and (min-width: 600px) {
+  .fs-end { width: min(720px, 92vw); max-height: 92vh; }
+  .fs-end:has(.fs-steam) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 18px; align-content: start; }
+  .fs-end:has(.fs-steam) > .fs-steam { grid-column: 2; grid-row: 1 / span 6; margin: 0; } .fs-end > .fs-row { flex-direction: column; align-items: stretch; }
+}
+/* and a big screen is a big page */
+@media (min-width: 1700px) and (min-height: 950px) { .fs-end { zoom: 1.3; } .fs :is(.fs-head, .fs-foot) { zoom: 1.2; height: calc(var(--bar) / 1.2); } }
+@media (min-width: 2300px) and (min-height: 1250px) { .fs-end { zoom: 1.7; } .fs :is(.fs-head, .fs-foot) { zoom: 1.5; height: calc(var(--bar) / 1.5); } }
 @media (prefers-reduced-motion: reduce) { .fs-bar, .fs-title { transition: none; } }
 `;
 
@@ -101,6 +129,10 @@ const mmss = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+/* On the last card these move the light, and wind nothing. */
+const END_KEYS = {
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+};
 /* The name over the picture stands this long. */
 const TITLE_MS = 2300;
 
@@ -131,7 +163,8 @@ export class FilmScreen {
     const head = el('div', 'fs-head');
     head.append(el('span', 'fs-kick', film.kicker), el('span', 'fs-name', film.title));
     this.x = this.button('Close', () => this.close(), 'fs-x');
-    head.append(this.x);
+    this.tells = el('span', 'fs-keys', '');
+    head.append(this.tells, this.x);
     const foot = el('div', 'fs-foot');
     this.play = this.button('Pause', () => this.toggle(), 'fs-play');
     this.strip = el('div', 'fs-strip');
@@ -170,6 +203,7 @@ export class FilmScreen {
     }
     this.presses = new PadPresses();
     this.faces = null;
+    this.tellKeys();
     box.addEventListener('contextmenu', (e) => e.preventDefault());
     box.addEventListener('dragstart', (e) => e.preventDefault());
     for (const type of ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'wheel']) {
@@ -214,6 +248,15 @@ export class FilmScreen {
         }
       }
     }
+    this.tellKeys();
+  }
+
+  /* What works it, for the hands there are: a pad's letters are on the
+   * buttons, so only what has no button is left to say. */
+  tellKeys() {
+    const lines = this.faces ? [tr('Left and right wind it.')]
+      : [tr('Space plays and pauses.'), tr('Left and right wind it.'), ...(this.viewBtn ? [tr('V is the camera.')] : []), tr('R starts it again.'), tr('Escape closes.')];
+    this.tells.textContent = lines.join(' ');
   }
 
   /* New words on a button that may have a letter on it. */
@@ -236,20 +279,17 @@ export class FilmScreen {
         this.saving.abort();
       }
     } else if (!this.end.hidden) {
-      if (p.left || p.up) {
-        this.at = walkRow(this.end, this.at, -1);
-      } else if (p.right || p.down) {
-        this.at = walkRow(this.end, this.at, 1);
-      } else if (p.a && this.at && this.at.isConnected) {
-        this.at.click();
+      const way = ['left', 'right', 'up', 'down'].find((k) => p[k]);
+      if (way) {
+        this.at = walkWay(this.end, this.at, way);
       } else if (p.a) {
-        this.at = walkRow(this.end, null, 0);
+        this.pressLit();
       } else if (p.b) {
         this.close();
       } else if (p.x && this.saveBtn && !this.kept) {
         this.save();
       }
-    } else if (p.a) {
+    } else if (p.a || p.start) {
       this.toggle();
     } else if (p.b) {
       this.close();
@@ -261,6 +301,15 @@ export class FilmScreen {
       this.save();
     } else if (p.y) {
       this.nextView();
+    }
+  }
+
+  /* The one that is lit, and no other. */
+  pressLit() {
+    if (this.at && this.at.isConnected) {
+      this.at.click();
+    } else {
+      this.at = walkRow(this.end, null, 0);
     }
   }
 
@@ -291,7 +340,21 @@ export class FilmScreen {
       }
       return;
     }
-    if (e.code === 'Tab' || /^F\d+$/.test(e.code)) {
+    const ended = !this.end.hidden && !this.saving;
+    if (/^F\d+$/.test(e.code) || (e.code === 'Tab' && !ended)) {
+      return;
+    }
+    if (ended && (END_KEYS[e.code] || e.code === 'Tab' || /^(Enter|NumpadEnter|Space)$/.test(e.code))) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (END_KEYS[e.code]) {
+        this.at = walkWay(this.end, this.at, END_KEYS[e.code]);
+      } else if (e.code === 'Tab') {
+        const all = [...this.end.querySelectorAll('button')];
+        this.at = walkRow(this.end, all[(all.indexOf(this.at) + (e.shiftKey ? -1 : 1) + all.length) % all.length], 0);
+      } else if (!e.repeat) {
+        this.pressLit();
+      }
       return;
     }
     const inBtn = document.activeElement && document.activeElement.tagName === 'BUTTON' && this.box.contains(document.activeElement);
@@ -334,6 +397,17 @@ export class FilmScreen {
         break;
       default:
     }
+  }
+
+  /* A press on a rim or a joystick, by the key it stands for. A pad is read
+   * here (pad(), below), but those two are the game's to read, and it sends
+   * them on: with nobody listening, a player with only a wheel had no way out
+   * of their own film. */
+  press(code) {
+    if (this.box.contains(document.activeElement)) {
+      this.box.focus({ preventScroll: true });
+    }
+    this.key({ code, preventDefault() {}, stopImmediatePropagation() {} });
   }
 
   nextView() {
@@ -425,22 +499,24 @@ export class FilmScreen {
     if (saved && saved.path && app && app.showFile) {
       row.append(this.button('Show in folder', () => app.showFile(saved.path), 'is-go'));
     }
-    row.append(this.button('Watch it again', () => this.again(), offer || this.saveBtn ? '' : 'is-go'));
+    /* one yellow button on the card, and it is the lit one to begin with */
+    const yellow = () => (row.querySelector('.is-go') ? '' : 'is-go');
     if (this.saveBtn && !this.kept) {
-      row.append(this.button(saved ? 'Try again' : 'Save film', () => this.save(), 'is-go'));
+      row.append(this.button(saved ? 'Try again' : 'Save film', () => this.save(), yellow()));
     }
-    row.append(this.button('Close', () => this.close()));
+    row.append(this.button('Watch it again', () => this.again(), yellow()), this.button('Close', () => this.close()));
+    P.append(row);
     if (offer) {
       const s = el('div', 'fs-steam');
       s.append(el('b', '', 'Keep this film'), el('p', '', 'Get webFPV on Steam to save your films and export them as videos to share.'));
       const r = el('div', 'fs-row');
-      r.append(this.button(STEAM_LABEL, () => openWishlist('film'), 'is-go'));
+      r.append(this.button(STEAM_LABEL, () => openWishlist('film')));
       s.append(r);
       P.append(s);
     }
-    P.append(row);
     P.hidden = false;
-    this.at = this.presses.was ? walkRow(P, P.querySelector('.is-go'), 0) : null;
+    this.at = walkRow(P, row.querySelector('.is-go'), 0);
+    P.scrollTop = 0;
     this.box.focus({ preventScroll: true });
   }
 
@@ -517,5 +593,6 @@ export class FilmScreen {
     window.removeEventListener('keydown', this.keys, true);
     document.body.classList.remove('is-film');
     this.box.remove();
+    pageLeft();
   }
 }

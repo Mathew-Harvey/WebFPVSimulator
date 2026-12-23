@@ -45,6 +45,7 @@ import {
 } from '../src/net/link.js';
 import { Peers } from '../src/net/peers.js';
 import { RoomSession } from '../src/net/room.js';
+import { QUIET_MS } from '../src/game/rideround.js';
 import {
   CODE_RE, JOIN_TOKEN_MS, addressInRoom, addressOutOfRoom, craftForRoom, isBuiltInWorld, normaliseCode,
   readRoomAddress, roomUrl, takeJoinToken, worldParamsOf, writeJoinToken,
@@ -512,6 +513,12 @@ console.log('room links');
   check('and never from the future', takeJoinToken(store, 'K7QX2M', 4000) === null);
   writeJoinToken(store, { code: 'K7QX2M', invite: '<script>' }, 1000);
   check('a stored invite that is not one is dropped', same(takeJoinToken(store, 'K7QX2M', 1200), { code: 'K7QX2M', invite: '', own: null }));
+  /* The map a reload was for: a page that comes up on another one has been
+   * sent already, and says so instead of going round again (joinNow). */
+  writeJoinToken(store, { code: 'K7QX2M', invite, map: 'gtparco', as: 'quad' }, 1000);
+  check('a press says which map it was carried to, and that its pilot films', same(takeJoinToken(store, 'K7QX2M', 1200), {
+    code: 'K7QX2M', invite, own: null, map: 'gtparco', as: 'quad',
+  }));
   /* The way back into the pilot's own room from another world (backToRoom
    * in together.js): the press says whose room it is, with what the
    * connecting page reads and nothing else of the room's. */
@@ -575,13 +582,40 @@ console.log('the board clock');
   check('nor one that took more than five seconds', c.heard(3000, 92000, 8001) === false);
   check('nor one with no time in it', c.heard(3000, NaN, 3010) === false);
   /* Slower answers, with the board's clock half way through each, do not
-   * beat the quick one; once the quick one is eight answers old, the best
-   * of the eight since is used. */
-  for (let i = 0; i < 7; i += 1) c.heard(4000 + i * 100, 4000 + i * 100 + 20 + 89010, 4000 + i * 100 + 40);
-  check('the quickest of the last eight answers is the one believed', c.offset === 89000 && c.rtt === 6);
-  c.heard(5000, 5000 + 20 + 89010, 5040);
+   * beat the quick one; once the quick one is sixteen answers old, the
+   * sixteen since are what is used. */
+  for (let i = 0; i < 15; i += 1) c.heard(4000 + i * 100, 4000 + i * 100 + 20 + 89010, 4000 + i * 100 + 40);
+  check('the quickest of the last sixteen answers is the one believed', c.offset === 89000 && c.rtt === 6);
+  c.heard(6000, 6000 + 20 + 89010, 6040);
   check('and an old quick answer gives way to the newer ones', c.offset === 89010 && c.rtt === 40);
   check('toLocal and toBoard undo each other', c.toLocal(c.toBoard(123456.5)) === 123456.5);
+  check('one that comes back in 40 ms is known well enough', c.sure);
+  /* a clock that was moved: a laptop that slept */
+  c.heard(9000, 9000 + 5 + 95000, 9010);
+  check('and answers that cannot all be true leave the newest', c.offset === 95000 && c.samples.length === 1);
+
+  /* A page that takes 130 to 330 ms over a picture reads its answers only
+   * between two of them, so each comes home up to a picture late: the walls of
+   * all of them together have it, where the quickest alone was well out. */
+  const slow = new BoardClock();
+  let quickest = Infinity;
+  let by = 0;
+  let at = 0;
+  let k = 7;
+  for (let i = 0; i < 16; i += 1) {
+    const asked = 1000 + i * 1000 + ((i * 37) % 90);
+    while (at < asked + 24) {
+      k = (k * 73 + 41) % 200;
+      at += 130 + k;
+    }
+    const there = asked + 12 + ((i * 29) % 17);
+    slow.heard(asked, there + 70000, at);
+    if (at - asked < quickest) {
+      quickest = at - asked;
+      by = there + 70000 - (asked + quickest / 2);
+    }
+  }
+  check('a page that draws four pictures a second knows the time to a twentieth of one', Math.abs(slow.offset - 70000) < 25, `${(slow.offset - 70000).toFixed(1)} ms out, and by the quickest alone ${(by - 70000).toFixed(1)}`);
 }
 
 console.log('a race on one page');
@@ -595,12 +629,19 @@ console.log('a race on one page');
   };
   rr.welcome({ now: t + B, race: pit }, t);
   check('a room\'s race, in the pit, asks nothing of the page', rr.frame() === '' && !rr.racing() && rr.goAt() === 0 && rr.phase === 'pit');
+  const pings = () => sent.filter((m) => m.t === 'ping').length;
   for (; t < 4000; t += 50) rr.frame();
-  const burst = sent.filter((m) => m.t === 'ping').length;
+  const burst = pings();
   for (; t < 14000; t += 50) rr.frame();
-  check(`six quick pings after a welcome (${burst}), then one every fifteen seconds`, burst === 6 && sent.filter((m) => m.t === 'ping').length === 6);
+  check(`six quick pings after a welcome, then one a second while no answer says much (${burst}, ${pings()})`, burst >= 6 && burst <= 8 && pings() >= 15 && pings() <= 17);
   rr.pong({ c: 14000, s: 14000 + 5 + B + 7 }, 14010);
   check('a pong sets the clock', rr.clock.offset === B + 7 && rr.clock.rtt === 10);
+  {
+    const had = pings();
+    const from = t;
+    for (; t < from + 14000; t += 50) rr.ping(t);
+    check('and a quick one is enough: one every fifteen seconds from there', pings() - had <= 2, `${pings() - had} in fourteen`);
+  }
 
   const goLocal = t + 5000;
   const rows = [{
@@ -1284,6 +1325,20 @@ console.log('when things go wrong');
     check('a pilot who stops dead is drawn where they stopped, not carried on past it',
       Math.abs(drawn.px - 1.8) < 0.02, `drawn at ${drawn.px && drawn.px.toFixed(3)}, stopped at 1.800`);
     check('and that costs one pose at rest, no more', afterStop <= 1, `${afterStop} poses after the stop`);
+    /* A car waiting on the grid is not one that has gone: it is said again
+     * well inside the time a page takes an unheard one off the road in. */
+    let last = clock;
+    let longest = 0;
+    const before = sent.length;
+    for (let f = 0; f < 300; f += 1) {
+      clock += 1000 / 60;
+      if (parked.uplink(1.8, 0.1, 2, 0, 0, 0, 1, true, 0, 0x20)) {
+        longest = Math.max(longest, clock - last);
+        last = clock;
+      }
+    }
+    check('a rider at rest is said over and over, three times before they could be missed', longest > 0 && longest * 3 < QUIET_MS, `${Math.round(longest)} ms apart at most`);
+    check('at a few poses a second and no more', sent.length - before <= 20, `${sent.length - before} in 5 s`);
     parked.link.leave();
   }
 
@@ -1535,6 +1590,8 @@ console.log('the host\'s bots');
     you: 1,
     units: SCALES[0],
     now: () => clock,
+    /* As the session does it with no lap wire on (src/net/room.js). */
+    encode: (out, ...pose) => encodePose(out, SCALES[0], ...pose),
     link: {
       hostId: 1,
       sendJson: (m) => { json.push(m); return true; },

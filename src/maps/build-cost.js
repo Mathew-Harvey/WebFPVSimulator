@@ -120,17 +120,48 @@ export const MAP_BUILD_MS = {
    * they are measured. */
   dhsteps: 2600,
   dhridge: 2600,
+  /* and the ones copied from real ones: a kilometre of mountain each */
+  dhstein: 4200,
+  dhboreal: 5300,
+  dhkaiser: 5000,
+  dhedel: 5000,
+  dhloup: 4800,
+  dhours: 4900,
+  dhrenard: 5100,
+  dhhollow: 4900,
   /* Ryujin Point (src/maps/surf/): a headland, a bay and the sea. An
    * estimate until it is measured. */
   surf: 2600,
+  /* and the real ones, on the same terms */
+  surfcannon: 3000,
+  surfbank: 2200,
+  surfforte: 3000,
+  surffog: 3000,
+  surfniho: 3000,
+  surfbanshee: 3000,
+  surfmotu: 3000,
+  surfstair: 3000,
   /* Ryusei Ring (src/maps/gtring/): a circuit of 2.6 km and its hill. An
    * estimate until it is measured. */
   gtring: 3200,
-  /* and the four real ones, on the same terms */
+  /* and the eight real ones, on the same terms */
   gteifel: 4200,
   gtparco: 3400,
   gtardennes: 3600,
   gteifelgp: 3200,
+  gtreiho: 3400,
+  gtmount: 3600,
+  gtridge: 3200,
+  gtnuit: 4000,
+  /* and the drift places of the same machine (src/maps/gtring/venues.js) */
+  drkiri: 2600,
+  drhoshi: 2200,
+  drtoge: 4200,
+  drbowl: 2600,
+  drfuta: 3400,
+  drmomi: 3600,
+  drharbor: 3800,
+  drclay: 3800,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate
    * until it is measured. */

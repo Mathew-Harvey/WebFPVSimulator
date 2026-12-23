@@ -36,11 +36,21 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { closePadRow, openPadKeys } from './padkeys.js';
+import {
+  closePadRow, lightNow, litNow, nextThatWay, openPadKeys, openPadRow, padFaces, pageShell, standardPad,
+} from './padkeys.js';
+import { tr, translating } from '../i18n/i18n.js';
+import { hasLists } from '../share/ridelists.js';
+import { STEAM_EDITION } from '../steam/edition.js';
 
 const CSS = `
-.gs { --i: var(--ri, #1d1a2b); position: absolute; left: clamp(18px, 4.6vw, 68px); top: 50%; transform: translateY(-50%) rotate(-1deg); box-sizing: border-box; width: min(480px, calc(100vw - 36px)); max-height: 92vh; overflow: auto; scrollbar-width: none; padding: 20px 24px; color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); pointer-events: auto; }
-.gs.is-wide { width: min(620px, calc(100vw - 36px)); }
+/* --z: a sheet is as big a part of a big screen as it is of a laptop's */
+/* a line breaks between words where the writing has no spaces to show it */
+:lang(ja) .gs { word-break: auto-phrase; } :lang(ko) .gs { word-break: keep-all; overflow-wrap: break-word; }
+.gs { --z: 1; --vh: calc(100vh / var(--z)); --vw: calc(100vw / var(--z)); zoom: var(--z); --i: var(--ri, #1d1a2b); position: absolute; left: clamp(18px, 4.6vw, 68px); top: 50%; transform: translateY(-50%) rotate(-1deg); box-sizing: border-box; width: min(480px, calc(var(--vw) - 36px)); max-height: calc(var(--vh) * .92); overflow: auto; scrollbar-width: none; --px: 24px; padding: 20px var(--px); color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); pointer-events: auto; }
+.gs.is-wide { width: min(620px, calc(var(--vw) - 36px)); }
+@media (min-width: 1700px) and (min-height: 950px) { .gs { --z: 1.3; } }
+@media (min-width: 2300px) and (min-height: 1250px) { .gs { --z: 1.75; } }
 .gs::-webkit-scrollbar { display: none; }
 .gs[hidden], .gs [hidden] { display: none; }
 .gs-tag { display: inline-block; padding: 6px 11px; font: 900 italic 14px/1 var(--ui-font); letter-spacing: .03em; color: var(--cream); background: #d9302c; transform: skewX(-8deg); }
@@ -55,9 +65,15 @@ const CSS = `
 .gs-row { display: grid; grid-template-columns: 82px 44px minmax(0, 1fr) 44px; align-items: center; gap: 6px; min-height: 48px; margin: 0 -10px; padding: 2px 7px; border: 3px solid transparent; }
 .gs-row.is-on { background: #fff; border-color: var(--i); }
 .gs-row > span { font: 900 14px/1.1 var(--ui-font); }
+:is(:lang(fr), :lang(ru)) .gs-row > span { font-size: 12.5px; }
 .gs-row > b { text-align: center; font: 900 italic 19px/1.1 var(--ui-font); }
 .gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; }
 .gs-row button { height: 38px; padding: 0; font: 900 19px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 3px 3px 0 var(--i); cursor: pointer; }
+.gs-row button.gs-open { width: 100%; height: auto; min-height: 38px; padding: 5px 8px; font: 900 italic 19px/1.1 var(--ui-font); }
+/* a row with a page behind it and nothing to turn is one wide button, its
+   small words on it: two arrows would promise a next one */
+.gs-row > b.is-page { grid-column: 2 / -1; margin: 3px 3px 5px 0; }
+.gs-row > b.is-page small { margin-top: 3px; }
 .gs-paints { display: flex; justify-content: center; gap: 7px; margin-top: 5px; }
 .gs-paints i { flex: 0 1 34px; box-sizing: border-box; min-width: 0; height: 23px; border: 3px solid var(--i); transform: skewX(-14deg); }
 .gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }
@@ -65,44 +81,80 @@ const CSS = `
 .gs-acts button { min-height: 44px; padding: 8px 6px; font: 900 15px/1.1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); cursor: pointer; }
 .gs-acts button.gs-go { grid-column: 1 / -1; min-height: 56px; font: 900 italic 24px/1 var(--ui-font); background: var(--amber); border-width: 4px; }
 .gs-acts + .gs-acts { margin-top: 10px; }
+.gs-acts button { position: relative; } .gs-acts .sl-slip { position: absolute; right: -8px; top: -13px; padding: 3px 6px; border-width: 2px; font-size: 11px; transform: rotate(4deg); }
 .gs button:hover { background: var(--sakura); }
 .gs button:focus { outline: none; }
 .gs-acts button.is-on, .gs button:is(.is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
+.gs-acts button:is(.is-on, .is-pick):not(.gs-go) { background: var(--sakura); }
+/* the buttons of a set up page and of the results: always in sight, at the
+   foot of whatever scrolls. On the results each has the letter that presses it
+   on it, while it is a keyboard that is used */
+.gs:has(.gs-foot) { padding-bottom: 0; }
+.gs-foot { position: sticky; bottom: 0; z-index: 2; margin: 10px calc(-1 * var(--px)) 0; padding: 4px var(--px) 18px; background: var(--cream); }
+.gs-foot .gs-acts { margin-top: 0; } .gs-foot .gs-acts + .gs-acts { margin-top: 10px; }
+.gs-more { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+.gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gs:is(.is-wide, .is-two) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gs-foot:has(+ .gs-keys) { padding-bottom: 12px; } .gs-foot + .gs-keys { margin: 0 0 18px; }
+.gs-foot button::after { display: inline-block; margin-left: 8px; padding: 2px 5px; font: 900 11px/1.1 var(--ui-font); font-style: normal; vertical-align: 1px; color: var(--cream); background: var(--i); }
+@media (hover: hover) { .gs:not(.is-padded) .gs-foot button[data-key]::after { content: attr(data-key); } }
+.gs.is-padded .gs-foot button[data-pad]::after { content: attr(data-pad); border-radius: 1em; padding: 2px 6px; }
 .gs-keys { margin: 12px 0 0; font: 800 12.5px/1.5 var(--ui-font); white-space: pre-line; }
-@media (max-height: 760px) { .gs { padding: 14px 22px; } .gs-title { font-size: 36px; margin: 6px 0 2px; } .gs-title.is-big { font-size: 50px; } .gs-row { min-height: 42px; } .gs-row button { height: 34px; } .gs-acts { margin-top: 10px; } }
-@media (max-height: 640px) { .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }
+@media (max-height: 760px) { .gs { --px: 22px; padding-block: 14px; } .gs-title { font-size: 36px; margin: 6px 0 2px; } .gs-title.is-big { font-size: 50px; } .gs-row { min-height: 42px; } .gs-row button { height: 34px; } .gs-acts { margin-top: 10px; } }
+@media (max-height: 640px) { .gs > .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }
 /* a page with more rows than the window has room for: closer first, then two
    and two (fit() below) */
-.gs.is-tight { padding-block: 12px; } .gs.is-tight :is(.gs-keys, .gs-bars) { display: none; }
+.gs.is-tight { padding-top: 12px; } .gs.is-tight > :is(.gs-keys, .gs-bars) { display: none; }
 .gs.is-tight .gs-title { margin: 5px 0 2px; } .gs.is-tight .gs-line { margin-bottom: 5px; } .gs.is-tight .gs-acts { margin-top: 10px; }
-.gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row small { margin-top: 0; }
+.gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row button.gs-open { height: auto; min-height: 32px; padding-block: 2px; font-size: 17px; } .gs.is-tight .gs-row small { margin-top: 0; }
 .gs.is-tight .gs-paints { margin-top: 2px; } .gs.is-tight .gs-paints i { height: 12px; }
-.gs.is-two { width: min(720px, calc(100vw - 36px)); } .gs.is-two .gs-row small { display: none; }
+.gs.is-two { width: min(720px, calc(var(--vw) - 36px)); } .gs.is-two .gs-row small { display: none; }
+/* the rows a page folds away, and what the row in hand has to say */
+.gs-note { min-height: 40px; margin: 6px 0 0; } .gs-note > :is(p, .gs-bars) { margin: 0; } .gs-note .gs-bars { grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; }
+.gs .gs-row.is-more.is-more { grid-template-columns: minmax(0, 1fr); min-height: 0; } .gs .gs-row.is-more.is-more button { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px 12px; height: auto; min-height: 36px; padding: 5px 8px; font: 800 12.5px/1.25 var(--ui-font); box-shadow: none; background: none; border-style: dashed; }
+.gs-row.is-more b { font: 900 italic 15px/1.1 var(--ui-font); } .gs-row.is-more em { font-style: normal; opacity: .78; }
+.gs.is-tight .gs-note { min-height: 34px; margin-top: 3px; } .gs .gs-row.is-more:has(span) { grid-column: 1 / -1; }
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
-@media (max-width: 480px) { .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
-@media (max-width: 400px) { .gs-row { grid-template-columns: 70px 44px minmax(0, 1fr) 44px; } .gs-row > b { font-size: 16px; } }
+/* a finger is no smaller for the page being tight */
+@media (pointer: coarse) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-row.is-more.is-more button { min-height: 44px; } .gs .gs-acts button { min-height: 44px; } }
+@media (max-width: 480px) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-row button.gs-open { height: auto; min-height: 44px; } .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
+/* three white buttons across it: the longest word ran out over the edge of its own */
+@media (max-width: 480px) { .gs .gs-more button { padding-inline: 2px; font-size: clamp(11.5px, 3.3vw, 15px); } }
+/* four white buttons across a phone cut the word on the third */
+@media (max-width: 480px) { .gs.is-wide:not(.is-setup) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; } }
+@media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } }
+/* a phone held upright: under the two buttons the shell keeps in the corner,
+   which lay over the name of the place */
+@media (max-width: 640px) and (min-height: 481px) {
+  .gs.is-setup, .is-riding .gs { top: 90px; max-height: calc(var(--vh) - 108px); transform: rotate(-.6deg); }
+  .is-riding .gs.ride-done { max-height: calc(var(--vh) - 96px); }
+  .gs.is-setup .gs-row > b > button.gs-open { min-height: 44px; }
+  .gs.is-setup.is-low .gs-title { font-size: 30px; } .gs.is-setup.is-low .gs-line { display: none; }
+}
 /* a phone on its side: the rows go two and two, so the button that starts it
    is never under the fold */
 @media (max-height: 480px) {
-  .gs { left: 18px; max-height: 95vh; padding: 10px 16px 12px; }
-  .gs.is-setup { width: min(600px, calc(100vw - 130px)); }
+  .gs { left: max(18px, env(safe-area-inset-left)); max-height: 95vh; --px: 16px; padding-block: 10px 12px; }
+  .gs.is-setup, .gs.is-wide { width: min(600px, calc(var(--vw) - 130px)); }
   .gs-title, .gs-title.is-big { font-size: 27px; margin: 4px 0 1px; }
   .gs-line { margin: 0 0 4px; font-size: 13px; }
   .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
-  .gs-row { grid-template-columns: 52px 44px minmax(0, 1fr) 44px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
-  .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs-row small { display: none; }
+  .gs-row { grid-template-columns: 68px 40px minmax(0, 1fr) 40px; gap: 5px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
+  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: 15px; } .gs .gs-row button.gs-open { height: auto; min-height: 34px; font-size: 14px; padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
-  .gs-acts { margin-top: 8px; } .gs-acts button { min-height: 40px; }
-  .gs.is-two { width: min(600px, calc(100vw - 130px)); padding-block: 7px 9px; } .gs.is-two .gs-row { min-height: 42px; } .gs.is-two .gs-line { display: none; }
-  .gs.is-two .gs-acts { display: inline-grid; vertical-align: top; width: calc(38% - 6px); margin-top: 5px; } .gs.is-two .gs-acts + .gs-acts { width: calc(62% - 6px); margin-left: 12px; }
-  .gs.is-two .gs-acts button { min-height: 44px; padding: 4px; font-size: 14px; } .gs.is-two .gs-acts button.gs-go { font-size: 20px; }
-  .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 39px; }
+  .gs-acts { margin-top: 8px; } .gs-row button, .gs.is-tight .gs-row button { height: 44px; }
+  .gs .gs-row.is-more.is-more button { min-height: 44px; padding: 2px 6px; font-size: 12px; } .gs.is-short .gs-row > span { font-size: 12px; }
+  .gs .gs-note { min-height: 17px; margin-top: 2px; } .gs .gs-note .gs-bars { grid-template-columns: repeat(4, auto 1fr); gap: 6px; }
+  .gs-foot, .gs.is-wide .gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 9px; margin-top: 6px; padding-block: 4px 10px; }
+  .gs-foot:not(:has(.gs-more > :nth-child(3))) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 2px; font-size: 12.5px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
+  .gs-more:has(> button:nth-child(4)), .gs.is-wide .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .gs.is-two { width: min(600px, calc(var(--vw) - 130px)); padding-top: 7px; } .gs.is-two .gs-row { min-height: 44px; } .gs.is-two .gs-line { display: none; }
+  .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 44px; }
 }
 /* and where that is still too much, a phone smaller again or one held
-   upright, the rows scroll and the buttons do not: they lie over the foot */
-.gs.is-low { scroll-padding: 8px 0 calc(var(--more, 0px) + 66px); }
-.gs.is-low .gs-acts { position: sticky; bottom: 0; z-index: 2; background: var(--cream); box-shadow: 0 0 0 7px var(--cream), 0 14px 0 4px var(--cream); }
-.gs.is-low .gs-acts:has(+ .gs-acts) { bottom: var(--more, 0px); z-index: 1; }
+   upright, the rows scroll and the buttons do not */
+.gs.is-low { scroll-padding: 8px 0 calc(var(--foot, 120px) + 8px); }
 `;
 
 /* The look, once a page. */
@@ -135,6 +187,84 @@ export function press(text, act, cls = '') {
   return b;
 }
 
+/* The same words in every game (docs/mini-games-pattern.md). */
+export const WORDS = Object.freeze({
+  setUp: 'Set up', film: 'Watch your film', list: 'Leaderboard', leave: 'Leave', quad: 'Film from a quad',
+});
+
+/*
+ * THE BUTTONS UNDER THE RESULTS, one row for all four games. They had four:
+ * one that answered the arrows, one the stick, one only Enter, and none with
+ * a way out on it, so what a player learned in one was no use in the next.
+ *
+ *   go    [the words, what it does]: the yellow one, another go
+ *   setUp, film   what those two do; without a film there is no button
+ *   extra [the words, what it does]: a button only one of them has, or none
+ *   pedal true where a radio's pitch is the pedal, as padkeys.js has it
+ *
+ * The order, the words and the keys are here and nowhere else: R, G, F,
+ * and Escape or B for Leave. Those two put the light on Leave and the second
+ * press goes, because the first is as often the end of a run still being
+ * ridden, and the film of it is gone with the page. In a room G is the host's
+ * Start, so there it is not Set up.
+ *
+ * It answers the foot to put on the page, and open() to give the page to the
+ * keys and the pad once it is up.
+ */
+export function resultActs(panel, {
+  go, setUp, film = null, extra = null, pedal = false,
+}) {
+  const first = make('div', 'gs-acts');
+  const more = make('div', 'gs-acts gs-more');
+  const again = press(tr(go[0]), go[1], 'gs-go');
+  again.dataset.key = 'R';
+  first.append(again);
+  const room = Boolean(pageShell.room());
+  const keys = { KeyR: again };
+  const put = (text, code, letter, act) => {
+    const b = press(tr(text), act);
+    if (letter) {
+      b.dataset.key = letter;
+      keys[code] = b;
+    }
+    more.append(b);
+    return b;
+  };
+  put(WORDS.setUp, 'KeyG', room ? '' : 'G', setUp);
+  if (film) {
+    put(WORDS.film, 'KeyF', 'F', film);
+  }
+  if (extra) {
+    put(extra[0], '', '', extra[1]);
+  }
+  const leave = put(WORDS.leave, '', '', () => pageShell.leave());
+  leave.dataset.key = 'Esc';
+  leave.dataset.pad = padFaces(standardPad()).b;
+  leave.hidden = !pageShell.leave;
+  const foot = make('div', 'gs-foot');
+  foot.append(first, more);
+  return {
+    foot,
+    open: () => openPadRow(panel, {
+      cls: 'is-pick',
+      pedal,
+      first: again,
+      keys,
+      back: () => {
+        if (litNow() === leave) {
+          leave.click();
+        } else {
+          lightNow(leave);
+        }
+      },
+    }),
+  };
+}
+
+/* Whether the rest of the rows are out, on a page that folds them: kept as
+ * long as the page is, so whoever wants them all has them after every race. */
+let unfolded = false;
+
 /*
  * `read` answers what the page says now, and is asked again after every
  * press, so a row that changes another row needs nothing said about it:
@@ -144,21 +274,42 @@ export function press(text, act, cls = '') {
  *   line   one line about it, or nothing
  *   bars   [[name, 0 to 1, colour]], or nothing
  *   best   the player's best here, in words, or nothing
- *   rows   [{ name, value, small, paints: [css], paint: index, turn(d) }]
+ *   say    what has to be known before it starts, there on every window
+ *   rows   [{ name, value, small, paints: [css], paint: index, turn(d), open }]
+ *          `open` is what pressing the value does, where there is a page of
+ *          them to look at: the arrows still turn the row, and a row with
+ *          `open` and no `turn` has none and is the button alone
  *   go     { label, act }: the yellow button
- *   more   [{ label, act }]: the white ones under it
+ *   more   [{ label, act, mark }]: the white ones under it, `mark` an element
+ *          laid on the button's corner (the "On Steam" slip)
+ *   lists  { list, way }: the world list this page is about, by the track
+ *          picked and the help it is set to. The Leaderboard button is put
+ *          before the last by this file, for every game alike, where there
+ *          are lists.
  *   keys   the controls, for the hands this player has
  *
- * `back` is what Escape and B do, or nothing. `turned` is told each time a
+ * Leave is the last white button of every one of them, put there here.
+ *
+ * `first` folds the page: the names of the rows that are always there. The
+ * others are behind one button, More, with what the nearest of them are set
+ * to on it, and what a row has to say (its `small`, the car's bars) is said in
+ * one place under the rows, for the row in hand. A game with eleven rows had a
+ * page as tall as the window and the car behind it.
+ *
+ * `back` is what Escape and B do: true if it went somewhere, back to the
+ * results the page was opened from. With nothing behind it they are Leave, for
+ * a player on their own; in a room they are the pause, which has Leave on it,
+ * so that one press never takes anybody away from their friends. `turned` is told each time a
  * row is turned, after it has: the click, the saving, the car changed.
  */
 export class SetupSheet {
-  constructor(host, read, { back = null, turned = null } = {}) {
+  constructor(host, read, { back = null, turned = null, first = null } = {}) {
     sheetLook();
     this.read = read;
     this.back = back;
     this.turned = turned;
-    this.el = make('div', 'gs is-setup');
+    this.first = first;
+    this.el = make('div', `gs is-setup${this.first ? ' is-short' : ''}`);
     host.append(this.el);
     this.at = null;
     this.fitted = () => this.fit();
@@ -172,42 +323,108 @@ export class SetupSheet {
     return Boolean(this.el);
   }
 
+  /* What the page says now, and with some of its rows folded the button that
+   * has the others, which is a row like any other to a key or a pad. */
+  said() {
+    const s = this.read();
+    if (!this.first) {
+      return s;
+    }
+    const rest = s.rows.filter((r) => !this.first.includes(r.name));
+    if (rest.length > 1) {
+      const act = () => {
+        unfolded = !unfolded;
+        this.at = unfolded ? s.rows.indexOf(rest[0]) : s.rows.length - 1;
+        this.draw();
+      };
+      s.rows = [...s.rows, { name: unfolded ? 'Fewer settings' : 'More settings', rest: unfolded ? [] : rest.slice(0, 3), turn: act, open: act }];
+    }
+    return s;
+  }
+
+  /* Whether a row is on the page as it stands. */
+  shown(i) {
+    const r = this.s.rows[i];
+    return !this.first || unfolded || !r || Boolean(r.rest) || this.first.includes(r.name) || !this.s.rows.some((q) => q.rest);
+  }
+
   draw() {
     if (!this.el) {
       return;
     }
-    const s = this.read();
-    const more = s.more || [];
-    this.s = s;
+    const s = this.said();
+    const more = [...(s.more || [])];
+    if (s.lists && hasLists(STEAM_EDITION)) {
+      /* before the last of them: filming is last in every game */
+      more.splice(-1, 0, { label: tr(WORDS.list), act: () => import('./listpage.js').then((m) => m.openLists(s.lists)).catch((e) => console.warn('lists: the page did not load', e)) });
+    }
+    if (pageShell.leave) {
+      more.push({ label: tr(WORDS.leave), act: pageShell.leave });
+    }
+    this.s = { ...s, more };
     /* the rows, then the yellow button, then the white ones */
     this.n = s.rows.length + 1 + more.length;
     if (this.at === null || this.at >= this.n) {
       this.at = s.rows.length;
+    }
+    /* a row nobody can see is in hand: somebody has come back to it */
+    if (!this.shown(this.at)) {
+      unfolded = true;
+      this.draw();
+      return;
     }
     const top = this.el.scrollTop;
     const out = [make('span', 'gs-tag', s.tag), make('h2', 'gs-title', s.title)];
     if (s.line) {
       out.push(make('p', 'gs-line', s.line));
     }
-    if (s.bars) {
-      const bars = make('div', 'gs-bars');
-      for (const [name, v, c] of s.bars) {
-        const i = make('i');
-        i.style.setProperty('--w', `${Math.round(v * 100)}%`);
-        i.style.setProperty('--c', c);
-        bars.append(make('span', '', name), i);
-      }
+    const bars = make('div', 'gs-bars');
+    for (const [name, v, c] of s.bars || []) {
+      const i = make('i');
+      i.style.setProperty('--w', `${Math.round(v * 100)}%`);
+      i.style.setProperty('--c', c);
+      bars.append(make('span', '', name), i);
+    }
+    if (s.bars && !this.first) {
       out.push(bars);
     }
-    if (s.best) {
+    if (s.best && !this.first) {
       out.push(make('p', 'gs-line', s.best));
+    }
+    if (s.say) {
+      out.push(make('p', 'gs-line is-said', s.say));
     }
     const rows = make('div', 'gs-rows');
     s.rows.forEach((r, i) => {
       const row = make('div', `gs-row${i === this.at ? ' is-on' : ''}`);
-      const v = make('b', '', r.value);
-      if (r.small) {
-        v.append(make('small', '', r.small));
+      if (!this.shown(i)) {
+        return;
+      }
+      if (r.rest) {
+        const b = press('', r.open);
+        b.append(make('b', '', r.name));
+        for (const e of r.rest) {
+          const w = make('span');
+          w.append(make('em', '', e.name), ' ', make('i', '', e.value));
+          b.append(w);
+        }
+        row.classList.add('is-more');
+        row.append(b);
+        rows.append(row);
+        return;
+      }
+      const v = make('b', '', r.open ? '' : r.value);
+      const page = Boolean(r.open) && !r.turn;
+      if (r.open) {
+        const o = press(r.value, () => {
+          this.at = i;
+          r.open();
+        }, 'gs-open');
+        o.setAttribute('aria-label', `${tr(r.name)}: ${tr(r.value)}`);
+        v.append(o);
+      }
+      if (r.small && !this.first) {
+        (page ? v.firstElementChild : v).append(make('small', '', r.small));
       }
       if (r.paints) {
         const p = make('div', 'gs-paints');
@@ -218,28 +435,68 @@ export class SetupSheet {
         });
         v.append(p);
       }
+      if (page) {
+        v.classList.add('is-page');
+        row.append(make('span', '', r.name), v);
+        rows.append(row);
+        return;
+      }
       const l = press('\u2039', () => this.turn(i, -1));
       const n = press('\u203a', () => this.turn(i, 1));
       l.setAttribute('aria-label', `${r.name}, the one before`);
       n.setAttribute('aria-label', `${r.name}, the next`);
+      if (!r.turn) {
+        /* the only one there is */
+        l.style.visibility = 'hidden';
+        n.style.visibility = 'hidden';
+      }
       row.append(make('span', '', r.name), l, v, n);
       rows.append(row);
     });
     out.push(rows);
+    if (this.first) {
+      const note = make('div', 'gs-note');
+      const r = s.rows[this.at];
+      /* with nothing to say of that one, the best there is, or what the top
+       * row has: that a lap is too tight for a field is why there is no race */
+      const up = s.rows.find((e) => e.small && this.first.includes(e.name));
+      note.append(r && r.name === 'Car' && s.bars ? bars : make('p', 'gs-line', (r && r.small) || s.best || (up ? up.small : '')));
+      out.push(note);
+    }
     const g = s.rows.length;
     const go = make('div', 'gs-acts');
     go.append(press(s.go.label, s.go.act, `gs-go${this.at === g ? ' is-on' : ''}`));
-    out.push(go);
+    const foot = make('div', 'gs-foot');
+    foot.append(go);
+    out.push(foot);
     if (more.length) {
-      const m = make('div', 'gs-acts');
-      more.forEach((b, i) => m.append(press(b.label, b.act, this.at === g + 1 + i ? 'is-on' : '')));
-      out.push(m);
+      const m = make('div', 'gs-acts gs-more');
+      more.forEach((b, i) => {
+        const w = press(b.label, b.act, this.at === g + 1 + i ? 'is-on' : '');
+        if (b.mark) {
+          w.append(b.mark);
+        }
+        m.append(w);
+      });
+      foot.append(m);
     }
     if (s.keys) {
       out.push(make('p', 'gs-keys', s.keys));
     }
     this.el.replaceChildren(...out);
+    this.settle(top);
+    if (translating()) {
+      /* the page's own translator goes over it once this is done, and other
+       * words are other lengths: measured again when it has */
+      queueMicrotask(() => this.el && this.settle(top));
+    }
+  }
+
+  settle(top) {
     this.fit();
+    /* and once more when the page's watcher has put it in the player's own
+     * language, which is longer than English more often than not */
+    requestAnimationFrame(this.fitted);
     this.el.scrollTop = top;
     const on = this.el.querySelector('.gs-row.is-on');
     if (on && this.el.classList.contains('is-low')) {
@@ -266,16 +523,23 @@ export class SetupSheet {
       }
       if (over()) {
         e.classList.add('is-low');
-        /* one bar of buttons over the other, or both on the one line */
-        const [a, b] = e.querySelectorAll('.gs-acts');
-        e.style.setProperty('--more', b && b.offsetTop > a.offsetTop + 4 ? `${b.offsetHeight + 10}px` : '0px');
+        /* a row walked to is not left behind them */
+        const foot = e.querySelector('.gs-foot');
+        e.style.setProperty('--foot', `${foot ? foot.offsetHeight : 0}px`);
       }
     }
   }
 
   turn(i, d) {
     this.at = i;
+    if (!this.s.rows[i].turn) {
+      this.draw();
+      return;
+    }
     this.s.rows[i].turn(d);
+    if (this.s.rows[i].rest) {
+      return;
+    }
     if (this.turned) {
       this.turned();
     }
@@ -283,32 +547,59 @@ export class SetupSheet {
   }
 
   /* A key, or a pad's press by the key it stands for. True if it was one of
-   * the page's. Enter on a row starts too: a row is turned, not chosen. */
+   * the page's. Enter on a row starts too: a row is turned, not chosen,
+   * but for one with a page of its own, which it opens. */
   key(code) {
     if (!this.el) {
       return false;
+    }
+    /* a page over this one has the keys: a wheel's and a stick's come here */
+    if (this.over) {
+      this.over(code);
+      return true;
     }
     const g = this.s.rows.length;
     const down = code === 'ArrowDown' || code === 'KeyS';
     const right = code === 'ArrowRight' || code === 'KeyD';
     if (down || code === 'ArrowUp' || code === 'KeyW') {
-      this.at = (this.at + (down ? 1 : this.n - 1)) % this.n;
+      if (this.at > g) {
+        /* the white buttons stand side by side: up and down are off them, to
+         * the yellow one and round to the first row, not along them */
+        const all = [...this.el.querySelectorAll('.gs-acts button:not(.gs-go)')];
+        const to = nextThatWay(all, all[this.at - g - 1], down ? 'down' : 'up');
+        this.at = to ? g + 1 + all.indexOf(to) : (down ? 0 : g);
+      } else {
+        do {
+          this.at = (this.at + (down ? 1 : this.n - 1)) % this.n;
+        } while (!this.shown(this.at));
+      }
       this.draw();
-      const on = this.el.querySelector('.is-on');
+      const on = this.el.querySelector('.gs-row.is-on, button.is-on');
       if (on) {
         on.scrollIntoView({ block: 'nearest' });
       }
     } else if (right || code === 'ArrowLeft' || code === 'KeyA') {
       if (this.at < g) {
         this.turn(this.at, right ? 1 : -1);
-      } else if (this.at > g) {
-        this.at = Math.max(g + 1, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
+      } else {
+        this.at = Math.max(g, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
         this.draw();
       }
     } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {
-      (this.at > g ? this.s.more[this.at - g - 1] : this.s.go).act();
-    } else if (code === 'Escape' && this.back) {
-      this.back();
+      const row = this.s.rows[this.at];
+      if (row && row.open) {
+        row.open();
+      } else {
+        (this.at > g ? this.s.more[this.at - g - 1] : this.s.go).act();
+      }
+    } else if (code === 'Escape') {
+      if (this.back && this.back() !== false) {
+        return true;
+      }
+      if (!pageShell.leave || pageShell.room()) {
+        return false;
+      }
+      pageShell.leave();
     } else {
       return false;
     }
@@ -319,8 +610,9 @@ export class SetupSheet {
     if (this.el) {
       closePadRow(this.el);
       window.removeEventListener('resize', this.fitted);
-      document.body.classList.remove('is-setup');
       this.el.remove();
+      /* the lists lie over a set up page that is still there */
+      document.body.classList.toggle('is-setup', Boolean(document.querySelector('.gs.is-setup')));
       this.el = null;
     }
   }

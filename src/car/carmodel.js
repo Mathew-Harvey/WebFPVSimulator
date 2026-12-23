@@ -46,7 +46,8 @@
  *     real steering wheel, how far it is turned in radians, right positive,
  *     which the front wheels then follow and `steer` is not read. gear, for
  *     a real gate of a gearbox: the gear the lever is in, 0 out of all of
- *     them, null for none
+ *     them, null for none; most, for hands that hold an angle themselves, the
+ *     slip past which the help winds the wheels on against it (steerMost)
  *   push(jx, jz, px, pz)  an impulse, N s, at a point of the world: a wall
  *     or another car
  *
@@ -57,6 +58,17 @@
  * SETTABLE at any time: aids { abs, tc, esc, steer } each 0 to 1, `auto`
  * (the gearbox changes for itself), `tow` (what is left of the air ahead,
  * 1 in the clear).
+ *
+ * WHAT A SPEC MAY SAY AND NEED NOT. Each is off where the spec is silent, and
+ * such a car drives to the last digit as it did before there was any of it:
+ *   relax            m a tyre rolls before it holds sideways, at rest's weight
+ *   rcF, rcR         how high each axle's roll centre is, m
+ *   antiDive, antiLift, antiSquat   shares of the weight the arms take
+ *   tyreK, tyreC, hubF, hubR        a tyre's spring N/m and damper, and what
+ *                    a wheel weighs, kg: all four or none
+ *   dampKnee, dampFast   m/s past which a damper gives, and to what share
+ *   aeroF, aeroR     share more downforce for each m an axle sits lower
+ *   diff.coast       the differential's lock with the engine holding back
  *
  * This file is part of WebFPVSimulator.
  *
@@ -84,6 +96,8 @@ const RAD_RPM = 60 / (2 * Math.PI);
 const V_SLIP = 2.2;
 /* Under this, rad/s, a brake holds a wheel as treacle would. */
 const W_HOLD = 1.2;
+/* how far a tyre is pressed before its rim is on the road, m */
+const RIM = 0.09;
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
@@ -132,8 +146,17 @@ export class CarModel {
         steer: 0, omega: 0, spin: 0, load: 0, comp: 0,
         /* the slip, along and across, in shares of the road speed; how many
          * peaks of it; and the speed the rubber slides over the road, m/s */
-        slipR: 0, slipA: 0, slide: 0, speed: 0,
+        slipR: 0, slipA: 0, slide: 0, speed: 0, push: 0,
         fx: 0, fy: 0,
+        /* and what step() works out for itself on the way. Every one of them
+         * is here from the start, and a number from the start: a field that
+         * comes later, or was once nothing at all, has every number written to
+         * it made a new thing for the collector to pick up */
+        gy: NaN, rise: 0, nx: 0, nz: 0, cos: 1, sin: 0, along: 0, fxNow: 0, stiff: 0, most: 0, brake: 0, hot: 0,
+        /* what the car leans on it with, N; how high the wheel is and how fast
+         * it moves, for a car whose wheels are things of their own; and the
+         * slip its carcass has taken up, for a tyre that has to roll for it */
+        sus: 0, hub: NaN, vHub: 0, vb: NaN, lag: 0,
       });
     }
     this.out = {
@@ -144,6 +167,8 @@ export class CarModel {
     };
     this.auto = true;
     this.tow = 1;
+    this.shifts = 0;
+    this.driveT = 0;
     this.setSpec(spec);
     this.reset({});
   }
@@ -163,6 +188,10 @@ export class CarModel {
     /* what each corner carries at rest, and how far its spring is pressed */
     this.restF = (s.mass * G * s.frontShare) / 2;
     this.restR = (s.mass * G * (1 - s.frontShare)) / 2;
+    /* ground with more than one level has to know how high its car is */
+    if (this.world.ground && this.world.ground.of) {
+      this.world.ground.of(this);
+    }
     if (s.aids) {
       Object.assign(this.aids, s.aids);
     }
@@ -193,6 +222,8 @@ export class CarModel {
     /* on the slope it stands on */
     this.pitch = -(o.nx * this.hx + o.nz * this.hz) / o.ny;
     this.roll = (-o.nx * this.hz + o.nz * this.hx) / o.ny;
+    /* and going along it, not off the end of it */
+    this.vHeave = this.pitch * speed;
     this.steerAt = 0;
     this.rim = 0;
     this.rimK = 0;
@@ -206,6 +237,7 @@ export class CarModel {
     this.limitT = 0;
     this.clutchAt = 1;
     this.throttleAt = 0;
+    this.tcCut = 0;
     this.holdT = 0;
     this.u = speed;
     this.v = 0;
@@ -215,14 +247,23 @@ export class CarModel {
     this.accY = 0;
     /* the side force a balance on the back tyres means, over the mass */
     this.held = 0;
+    /* the side force of each axle and the push along, a step ago */
+    this.sideF = 0;
+    this.sideR = 0;
+    this.shove = 0;
     this.air = false;
     for (const w of this.wheels) {
       w.omega = speed / s.tyreR;
       w.spin = 0;
       w.load = w.front ? this.restF : this.restR;
       w.comp = 0;
-      w.gy = null;
+      w.gy = NaN;
       w.rise = 0;
+      w.sus = w.load;
+      w.hub = NaN;
+      w.vHub = 0;
+      w.vb = NaN;
+      w.lag = 0;
       w.push = 0;
       w.fx = 0;
       w.fy = 0;
@@ -340,7 +381,8 @@ export class CarModel {
       const free = steer * reach + go * s.caster + (path - r) * s.steerDamp * more * (1 - 0.8 * hand);
       /* past the angle a slide can be held at, the help stops asking for
        * more of it and winds the wheels on against it */
-      const past = this.slip > s.steerMost ? this.slip - s.steerMost : (this.slip < -s.steerMost ? this.slip + s.steerMost : 0);
+      const most = input.most || s.steerMost;
+      const past = this.slip > most ? this.slip - most : (this.slip < -most ? this.slip + most : 0);
       const helped = steer * reach * (1 - on) + (free + past * 2.5) * on;
       want += (helped - want) * k;
     }
@@ -405,7 +447,24 @@ export class CarModel {
     const n = this.rack();
     const left = s.boostRack === undefined ? 0.25 : s.boostRack;
     this.rim = (k / n) * left;
-    this.rimK = (-stiff / (n * n)) * left;
+    /* how the pull changes with the rim, for a wheel to go by until the next
+     * picture. A tyre that has to roll before it holds has given only a part
+     * of its answer in the hundredth of a second that is */
+    const rolled = this.speed * 0.012;
+    this.rimK = (-stiff / (n * n)) * left * (s.relax ? rolled / (rolled + s.relax) : 1);
+  }
+
+  /* A damper, N, at `v` m/s of its wheel up to the car. A racing one is
+   * stiff while the body moves, which is slow, and gives past `dampKnee`,
+   * which only a kerb or a bump can ask of it. */
+  damp(v, c) {
+    const s = this.spec;
+    if (s.dampKnee === undefined) {
+      return c * v;
+    }
+    const a = Math.abs(v);
+    const f = a < s.dampKnee ? c * a : c * (s.dampKnee + (a - s.dampKnee) * s.dampFast);
+    return v < 0 ? -f : f;
   }
 
   /* THE GEARBOX: a change takes shiftTime with the drive cut, and on its own
@@ -467,6 +526,59 @@ export class CarModel {
     }
   }
 
+  /*
+   * THE ARMS. A wheel is not held to the car by its spring alone: what it
+   * pushes sideways or along goes through the arms, and where those point
+   * says how much of the weight moves over them at once, before the body has
+   * begun to lean. `rcF` and `rcR` are how high over the road each axle leans
+   * about, m; `antiDive`, `antiLift` and `antiSquat` the shares of the weight
+   * a brake or the engine throws that the arms take. With none of it a car is
+   * a moment late into every bend, and dips and rolls like a boat.
+   */
+  arms(own) {
+    const s = this.spec;
+    const W = this.wheels;
+    const t = (-this.shove * s.cg) / s.wheelbase / 2;
+    const front = t > 0 ? t * (s.antiDive || 0) : 0;
+    const back = t > 0 ? -t * (s.antiLift || 0) : -t * (s.antiSquat || 0);
+    for (let i = 0; i < 4; i += 1) {
+      const w = W[i];
+      const over = w.front ? (this.sideF * s.rcF) / s.trackF : (this.sideR * s.rcR) / s.trackR;
+      const f = (w.right ? -over : over) + (w.front ? front : back);
+      if (own) {
+        w.sus += f;
+      } else {
+        w.load = Math.max(0, w.load + f);
+      }
+    }
+  }
+
+  /* THE WHEELS on their tyres, each solved for where its own two springs and
+   * dampers will have it at the end of the step, or one this light would ring
+   * at these step lengths. */
+  hubs(dt) {
+    const s = this.spec;
+    const W = this.wheels;
+    for (let i = 0; i < 4; i += 1) {
+      const w = W[i];
+      const m = w.front ? s.hubF : s.hubR;
+      const on = w.load > 0 ? 1 : 0;
+      const kt = on * s.tyreK;
+      const k = w.front ? s.springF : s.springR;
+      const d = w.front ? s.dampF : s.dampR;
+      const c = d + on * s.tyreC;
+      const vb = this.vHeave + this.vPitch * w.ax - this.vRoll * w.ay;
+      /* (the body does not stand still while the wheel is solved for: what it
+       * gained in the step before it is gaining in this one, or a wheel on
+       * its way over a crest would weigh half as much again as it does) */
+      const gain = Number.isNaN(w.vb) ? 0 : vb - w.vb;
+      w.vb = vb;
+      const pull = w.load - w.sus - dt * (kt * (w.vHub - w.rise) + k * (w.vHub - vb)) + gain * (d + dt * k);
+      w.vHub += (dt * pull) / (m + dt * c + dt * dt * (kt + k));
+      w.hub += w.vHub * dt;
+    }
+  }
+
   step(dt, input) {
     const s = this.spec;
     const W = this.wheels;
@@ -490,8 +602,17 @@ export class CarModel {
     const face = speed > 0.1 ? (u * u) / (speed * speed) : 1;
     /* sideways a wing is a board: it drags more and holds down less */
     const cosA = Math.max(0, u) / Math.max(speed, 0.1);
-    const downF = q * s.downF * this.tow * cosA * cosA;
-    const downR = q * s.downR * cosA * cosA;
+    /* (a wing in somebody's wake holds less, by a share a car can say) */
+    let downF = q * s.downF * (s.wake === undefined ? this.tow : 1 - (1 - this.tow) * s.wake) * cosA * cosA;
+    let downR = q * s.downR * cosA * cosA;
+    if (s.aeroF !== undefined) {
+      /* and a floor that runs nearer the road pulls harder at it: the nose
+       * goes down on the brakes and takes the balance forward with it, and
+       * gives it back as the pedal comes up */
+      downF *= clamp(1 + s.aeroF * (W[0].comp + W[1].comp) * 0.5, 0.7, 1.35);
+      downR *= clamp(1 + s.aeroR * (W[2].comp + W[3].comp) * 0.5, 0.7, 1.35);
+    }
+    const own = s.tyreK > 0;
     const drag = q * s.cda * this.tow * (1 + 0.9 * (1 - face));
     let sumN = 0;
     let mPitch = 0;
@@ -513,21 +634,45 @@ export class CarModel {
       const gy = o.y + chat;
       under += gy * 0.25;
       const corner = this.y + this.pitch * w.ax - this.roll * w.ay;
-      const comp = gy - corner;
-      let rise = w.gy === null ? 0 : (gy - w.gy) / dt;
+      let comp = gy - corner;
+      let rise = Number.isNaN(w.gy) ? 0 : (gy - w.gy) / dt;
       w.gy = gy;
-      rise = clamp(rise, -3, 3);
+      /* a step in the ground is not a wall, so what it can throw a wheel at is
+       * held: past the hill's own slope, which is no step. Held on its own,
+       * the dampers of a car going fast down a steep one pushed it up off
+       * the road. */
+      const hill = -(o.nx * this.vx + o.nz * this.vz) / o.ny;
+      rise = clamp(rise, hill - 3, hill + 3);
       w.rise = rise;
-      const vc = rise - (this.vHeave + this.vPitch * w.ax - this.vRoll * w.ay);
+      const vb = this.vHeave + this.vPitch * w.ax - this.vRoll * w.ay;
+      let vc = rise - vb;
       const k = w.front ? s.springF : s.springR;
       const c = w.front ? s.dampF : s.dampR;
       const rest = w.front ? this.restF : this.restR;
-      let load = rest + k * comp + c * vc;
+      if (own) {
+        /* the wheel is a weight of its own between two springs: the tyre's
+         * under it and the car's over it */
+        if (Number.isNaN(w.hub)) {
+          w.hub = gy;
+        }
+        comp = w.hub - corner;
+        vc = w.vHub - vb;
+      }
+      let load = rest + k * comp + this.damp(vc, c);
       /* the bump stop, and the wheel hanging */
       if (comp > s.travel) {
-        load += k * 6 * (comp - s.travel);
+        /* (a car with wheels of their own comes off its stops with a tenth of
+         * what went into them, as rubber does: all of it back, off a roof, and
+         * it was still bouncing metres high six seconds later) */
+        load += k * 6 * (comp - s.travel) * (own && vc < 0 ? 0.1 : (own ? 1.4 : 1));
       }
       w.comp = comp;
+      if (own) {
+        w.sus = load;
+        /* and past the tyre's own height it is the rim that takes it */
+        const flat = Math.max(0, gy - w.hub - RIM);
+        load = rest + s.tyreK * (gy - w.hub + flat * (w.vHub > rise ? -0.9 : 2)) + s.tyreC * (rise - w.vHub);
+      }
       if (load < 0) {
         load = 0;
       }
@@ -544,7 +689,13 @@ export class CarModel {
     for (let i = 0; i < 4; i += 2) {
       const L = W[i];
       const R = W[i + 1];
-      const f = clamp((i === 0 ? s.barF : s.barR) * (R.comp - L.comp), -R.load, L.load);
+      const bar = (i === 0 ? s.barF : s.barR) * (R.comp - L.comp);
+      if (own) {
+        R.sus += bar;
+        L.sus -= bar;
+        continue;
+      }
+      const f = clamp(bar, -R.load, L.load);
       R.load += f;
       L.load -= f;
       if (R.load < 0) {
@@ -554,11 +705,18 @@ export class CarModel {
         L.load = 0;
       }
     }
+    if (s.rcF !== undefined) {
+      this.arms(own);
+    }
+    if (own) {
+      this.hubs(dt);
+    }
     for (let i = 0; i < 4; i += 1) {
       const w = W[i];
-      sumN += w.load;
-      mPitch += w.load * w.ax;
-      mRoll -= w.load * w.ay;
+      const on = own ? w.sus : w.load;
+      sumN += on;
+      mPitch += on * w.ax;
+      mRoll -= on * w.ay;
       fX += w.load * w.nx;
       fZ += w.load * w.nz;
     }
@@ -577,6 +735,23 @@ export class CarModel {
         const tc = this.aids.tc * clamp(over / 0.12, 0, 1);
         throttle *= 1 - tc - (1 - tc) * clamp((over - 0.3) / 0.7, 0, 1);
       }
+    }
+    if (s.tcSide && this.aids.tc > 0 && u > 1) {
+      /* And where the car's own numbers ask for it (a race car's do), on
+       * what the back tyres are asked for in all: one leaning on a bend is
+       * at its best long before it spins, and the power that puts it past
+       * is the power that turns the car round. The more the car leans the
+       * sooner it is cut, quickly in and slowly out, and the less aid the
+       * more of a slide is let by first. */
+      const A = W[2];
+      const B = W[3];
+      const push = (A.push * A.load + B.push * B.load) / (A.load + B.load + 1);
+      const lean = Math.min(1, Math.abs(this.accY) / (G * 1.2));
+      const let0 = 1.12 + s.tcSide * (1 - this.aids.tc) - 0.22 * lean;
+      /* (straight on, and out of the gravel, the one above is all there is) */
+      const cut = clamp((push - let0) / 0.3, 0, 1) * Math.min(1, lean * 2.4);
+      this.tcCut += (cut - this.tcCut) * Math.min(1, dt * (cut > this.tcCut ? 40 : 5));
+      throttle *= 1 - this.tcCut;
     }
     let yawBrake = 0;
     if (this.aids.esc > 0 && speed > 6) {
@@ -648,8 +823,25 @@ export class CarModel {
       const roll = w.omega * Rw;
       const ref = Math.max(Math.abs(along), Math.abs(roll), V_SLIP);
       const sx = (roll - along) / ref;
-      const sy = -across / ref;
+      let sy = -across / ref;
       const peakA = w.front ? s.peakF : s.peakR;
+      w.slipA = sy;
+      if (s.relax !== undefined) {
+        /*
+         * A tyre holds sideways by being bent sideways, and it has to roll a
+         * part of a turn before it is: `relax` metres at the weight of a car
+         * at rest, more under more, and next to nothing once it slides, when
+         * there is nothing left to bend. Along the road it is as good as at
+         * once. At a crawl it goes, or a parked car would sway on its tyres.
+         */
+        const va = Math.max(Math.abs(along), Math.abs(roll));
+        const p = w.push;
+        const left = p > 0.02 ? gripOf(p, s.floor, s.fade) / (1.5 * p) : 1;
+        const len = s.relax * left * clamp(w.load / (s.mass * G * 0.25), 0.2, 2.2);
+        const slow = va < 5 ? (va * va) / 25 : 1;
+        w.lag += ((sy - w.lag) * dt) / ((len * slow) / Math.max(va, 0.5) + dt);
+        sy = w.lag;
+      }
       const qx = sx / s.peakX;
       const qy = sy / peakA;
       const m = Math.sqrt(qx * qx + qy * qy);
@@ -678,6 +870,13 @@ export class CarModel {
         dx = 0;
         dy = 0;
       }
+      if (sx < 0 && s.stopX !== undefined) {
+        /* a tyre being braked gives less along the road than the same one
+         * does across it: the pads and the aid work it either side of its
+         * best and not on it. Only a car whose own numbers say so (../car/
+         * specs-gt3.js); a drift car's are as they were. */
+        dx *= s.stopX;
+      }
       w.cos = c;
       w.sin = n;
       w.along = along;
@@ -692,7 +891,6 @@ export class CarModel {
         w.stiff = 0;
       }
       w.slipR = sx;
-      w.slipA = sy;
       w.slide = slide;
       w.push = m;
       w.most = most;
@@ -799,7 +997,8 @@ export class CarModel {
         backC = true;
         ok = false;
       }
-      const can = s.diff.preload + s.diff.lock * Math.abs(tc * gg);
+      /* (ramps of their own for off the power, where a car has them) */
+      const can = s.diff.preload + (tc * gg < 0 && s.diff.coast !== undefined ? s.diff.coast : s.diff.lock) * Math.abs(tc * gg);
       if (diffHeld && !backD) {
         /* what holding them together took, over an even split */
         const t = (bA + (clutchHeld ? dt * tc * gg : drive) / 2 - aA * oA) / dt;
@@ -831,16 +1030,26 @@ export class CarModel {
       const w = W[i];
       /* the force along at the spin the step ended with */
       let fx = w.stiff * (w.omega * Rw - w.along);
-      const cap = (w.front ? s.gripF : s.gripR) * w.grip * w.load * 1.15;
+      let cap = (w.front ? s.gripF : s.gripR) * w.grip * w.load * 1.15;
+      if (fx < 0 && s.stopX !== undefined) {
+        /* (a car slowing hard has slowed by the end of the step, and what it
+         * slid by at the start of it would say a part more than there is) */
+        cap = w.most * s.stopX;
+      }
       fx = clamp(fx, -cap, cap);
       w.fx = fx;
       const px = fx * w.cos - w.fy * w.sin;
       const py = fx * w.sin + w.fy * w.cos;
       bx += px;
       by += py;
+      if (i === 1) {
+        this.sideF = by;
+      }
       mz += w.ax * py - w.ay * px;
       w.spin += w.omega * dt;
     }
+    this.sideR = by - this.sideF;
+    this.shove = bx;
     this.feel();
     /* the air, rolling, and loose ground */
     if (speed > 0.01) {
@@ -868,7 +1077,7 @@ export class CarModel {
 
     /* ---------------- the body: rise, pitch and roll ------------------ */
     const lift = sumN - s.mass * G - downF - downR;
-    this.vHeave += (lift / s.mass) * dt;
+    this.vHeave += (lift / (own ? s.mass - 2 * (s.hubF + s.hubR) : s.mass)) * dt;
     /* the tyres push at the road and the car is over it: nose up under
      * power, over to the outside in a corner */
     const P = mPitch + bx * s.cg - downF * this.a + downR * this.b;

@@ -224,6 +224,11 @@ export const TOGETHER_CSS = `
 #tg .room .count { position: absolute; right: 8px; bottom: 8px; z-index: 1; padding: 3px 9px; background: var(--ink); color: var(--cream); font-weight: 900; font-size: 13px; }
 #tg .room .count.full { background: var(--bail); color: var(--ink); }
 #tg .room .tg-lock { position: absolute; left: 8px; top: 8px; z-index: 1; padding: 2px 8px; background: var(--amber); border: 3px solid var(--ink); font-weight: 900; font-size: 11px; text-transform: uppercase; }
+#tg .room .tg-live { position: absolute; right: 8px; top: 8px; z-index: 1; padding: 2px 9px; background: var(--bail); border: 3px solid var(--ink); font-weight: 900; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+#tg .room .tg-live.soon { background: var(--amber); }
+#tg .room .film { display: block; margin-top: 2px; font-weight: 900; font-size: 12px; color: var(--ink); }
+#tg .live-band { margin: 0 0 18px; padding: 10px 12px 14px; background: var(--paper-2); border: 4px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+#tg .live-band .say { margin: 2px 0 10px; font-size: 14px; }
 #tg .room .faces { position: absolute; left: 8px; bottom: 6px; z-index: 1; display: flex; }
 #tg .room .faces .tg-face { margin-right: -9px; }
 #tg .room .body { padding: 10px 12px 12px; display: grid; gap: 6px; }
@@ -747,15 +752,29 @@ export const TOGETHER_CSS = `
 @media (min-width: 761px) and (max-width: 1279px) {
   #tg .tg-banner { left: calc((100% - min(360px, 40vw) - 12px) / 2); max-width: min(760px, calc(100% - min(360px, 40vw) - 54px)); }
 }
-/* over a game's own set up page it would lie on the rows: the foot of the
- * page, on the side the sheet is not */
-body.is-setup #tg .tg-banner { left: auto; right: 28px; top: auto !important; bottom: 28px; transform: none; animation: none; max-width: min(560px, calc(100% - 620px)); }
-@media (max-width: 960px) { body.is-setup #tg .tg-banner { max-width: 46%; } }
 #tg .tg-banner > div { min-width: 0; }
 #tg .tg-banner.mint { background: var(--mint); }
 #tg .tg-banner b { font: 900 italic 18px var(--ui); display: block; }
 #tg .tg-banner small { font-size: 14px; font-weight: 700; color: var(--quiet); }
 @keyframes tg-drop { from { transform: translate(-50%, -30px); opacity: 0; } }
+/* While this page drives, surfs or rides (placeForRide in together.js) the
+ * upper middle is the game's: its countdown, its calls and its results. The
+ * room's banner stands on the room's own card, and its toast under that. */
+#tg .tg-layer.riding .tg-banner {
+  left: auto; right: 14px; top: 92px !important; transform: none; animation: none; gap: 8px; flex-wrap: wrap; z-index: 2;
+  padding: 6px 12px 6px 6px; border-width: 3px; box-shadow: 4px 4px 0 var(--ink); width: min(300px, 40vw); max-width: none;
+}
+#tg .tg-layer.riding .tg-banner > div { flex: 1 1 0; }
+#tg .tg-layer.riding .tg-banner canvas { width: 34px; height: 34px; }
+#tg .tg-layer.riding .tg-banner b { font-size: 15px; line-height: 1.15; }
+#tg .tg-layer.riding .tg-banner small { display: block; font-size: 12px; line-height: 1.25; }
+#tg .tg-layer.riding.ridepage .tg-banner small, #tg .tg-layer.riding.ridepage .tg-banner .btn { display: none; }
+#tg .tg-layer.ridefilm .roomchip, #tg .tg-layer.ridefilm .tg-banner { display: none; }
+#tg:not(.has-modal) .tg-layer.riding .toast {
+  left: auto; right: 14px; top: 156px; bottom: auto; transform: none; animation: none; max-width: min(300px, 40vw); padding: 7px 12px; font-size: 13px;
+}
+/* The room's lines stand over the game's map, clear of the order above. */
+#tg .tg-layer.riding .log { bottom: clamp(150px, 30vh, 220px); }
 /* A banner that offers something takes a press: the callout's Watch. */
 #tg .tg-banner.offers { pointer-events: auto; }
 #tg .tg-banner.offers .btn { flex: none; }

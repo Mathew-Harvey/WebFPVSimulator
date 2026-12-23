@@ -26,7 +26,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { trf } from '../../i18n/i18n.js';
+import { tr, trf } from '../../i18n/i18n.js';
 import {
   P, POSE, lerpPose, poseOf,
 } from '../../car/drawncar.js';
@@ -459,15 +459,15 @@ export class Take {
   }
 
   /* A lens behind the car looks at it through its smoke, and one beside the
-   * road through the other car's: what is between them is thinned, as it is
-   * for the driver, or half a corner is a picture of a cloud and no car. What
-   * is past the car is as thick as it was. */
+   * road through the other car's: what is between them is put aside, as it
+   * is for the driver, or half a corner is a picture of a cloud and no car.
+   * What is past the car is where it was. */
   thin(p) {
     const { fx, dh, cams } = this.D;
     const c = cams.cam;
-    fx.see = Math.hypot(c[0] - p[P.x], c[1] - p[P.y] - 0.6, c[2] - p[P.z]);
+    fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], c);
     if (dh.guests && dh.guests.fx) {
-      dh.guests.fx.see = fx.see;
+      dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], c);
     }
   }
 
@@ -582,14 +582,15 @@ export class Take {
     const names = by.length > 1 ? trf('{0} and {1}', by.slice(0, -1).join(', '), by[by.length - 1]) : by[0];
     this.screen = new FilmScreen(D.env.root || D.root, {
       kicker: 'Your run',
-      title: D.C.name,
+      title: tr(D.C.name).replace(' · ', ', '),
       line: by.length ? `Filmed by ${names}` : this.line(),
       ms: e.end,
       cuts: this.shots.slice(1).map((s) => this.t[s.i0] - e.t0),
       views: VIEWS,
       canvas: D.env.canvas,
       audio: D.env.audio,
-      file: `webFPV ${D.C.name} ${mmss(e.end).replace(':', '.')}`,
+      /* the mark, as the other games' films have their time or their place */
+      file: `webFPV ${D.C.name.replace(' · ', ' ')} ${D.mode === 'run' && D.result ? D.result.v.total : mmss(e.end).replace(':', '.')}`,
     }, {
       seek,
       play: (on) => {

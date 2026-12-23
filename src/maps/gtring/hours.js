@@ -96,6 +96,49 @@ const MADE = {
     night: 0.8,
     beam: 0.9,
   },
+  /* A stadium at dusk with its own lights on, which no circuit is picked in
+   * and one drift place always is (./venues.js). The key is the light poles',
+   * so it stands high and is nearly white: a sun at thirteen degrees skims a
+   * flat acre of tar, and leaves it dark in patches. */
+  floodlit: {
+    rise: 40,
+    sun: { color: 0xffe0bc, intensity: 2.7 },
+    fill: { color: 0x8f9ce0, intensity: 0.8 },
+    bounce: { color: 0xa88aa8, intensity: 0.25 },
+    hemi: { sky: 0x98a2dc, ground: 0x6c6488, intensity: 1.25 },
+    fog: 0xb596b4,
+    sky: {
+      top: 0x233a86, mid: 0x7d78c0, haze: 0xffb176, bands: 52, cloud: 0xffb494, cloudOpacity: 0.85, cloudShade: 0x7d6cac, cloudShadeOpacity: 0.7,
+    },
+    hills: { far: 0x8a7cb0, near: 0x5f5790 },
+    grade: { shadowTint: 0xb0aedc, lightTint: 0xfff2e2, saturation: 1.1, vignette: 0.2, warmth: 0.02 },
+    air: 0xffa878,
+    night: 0.55,
+    beam: 0.7,
+  },
+  /* A mountain road on the night of a full moon, which one drift place always
+   * is (./venues.js) and no circuit is picked in. A race goes round under its
+   * own lamps with nine others; here there is one car to follow and a road
+   * nobody has lit, so the moon does it: the tar is a dark blue and not a
+   * black, the lines and the rails are nearly white, and the wood behind is a
+   * tone paler than what stands before it. */
+  moonlit: {
+    rise: 47,
+    sun: { color: 0xb4c8ff, intensity: 2.7 },
+    fill: { color: 0x5a6cc0, intensity: 0.55 },
+    bounce: { color: 0x565c8c, intensity: 0.2 },
+    hemi: { sky: 0x6f84cc, ground: 0x3c4274, intensity: 1.5 },
+    fog: 0x3a4c86,
+    sky: {
+      top: 0x0a1230, mid: 0x1c2f66, haze: 0x4f68ac, bands: 52, cloud: 0x5f76b4, cloudOpacity: 0.82, cloudShade: 0x243566, cloudShadeOpacity: 0.8,
+    },
+    hills: { far: 0x33478a, near: 0x1f2f62 },
+    grade: { shadowTint: 0xb0b8ec, lightTint: 0xf2f5ff, saturation: 1.12, vignette: 0.2, warmth: 0 },
+    air: 0x6c86cc,
+    coat: 0xa6bcf4,
+    night: 1,
+    beam: 2.6,
+  },
   night: {
     rise: 34,
     sun: { color: 0x9db4ff, intensity: 1.25 },
@@ -114,12 +157,14 @@ const MADE = {
   },
 };
 
-/* The circuit's own sky, at `hour`. */
+/* The circuit's own sky, at `hour`. One whose own is late says `night` and
+ * `beam` itself, and in `day` what the others are to have instead of its. */
 export function hourOf(base, hour) {
   const w = MADE[hour];
   if (!w) {
-    return { ...base, night: 0, beam: 0 };
+    return { ...base, night: base.night || 0, beam: base.beam || 0 };
   }
+  const day = base.day || {};
   const [x, , z] = base.sun.at;
   const flat = Math.sqrt(x * x + z * z) || 1;
   const up = Math.tan((w.rise * Math.PI) / 180);
@@ -128,12 +173,13 @@ export function hourOf(base, hour) {
     sun: { ...base.sun, ...w.sun, at: [(x / flat) * 60, up * 60, (z / flat) * 60] },
     fill: { ...base.fill, ...w.fill },
     bounce: { ...base.bounce, ...w.bounce },
-    hemi: { ...base.hemi, ...w.hemi },
+    hemi: { ...base.hemi, ...day.hemi, ...w.hemi },
     fog: { ...base.fog, color: w.fog },
-    sky: { ...base.sky, ...w.sky },
+    sky: { ...base.sky, ...day.sky, ...w.sky },
     hills: w.hills,
-    grade: { ...base.grade, ...w.grade },
+    grade: { ...base.grade, ...day.grade, ...w.grade },
     air: w.air,
+    coat: w.coat,
     night: w.night,
     beam: w.beam,
   };
@@ -150,12 +196,13 @@ const lines = (n) => `
     uniform vec3 uGtLampD[ ${n} ];
     uniform vec3 uGtLampS[ ${n} ];
     uniform vec3 uGtBeam;
+    uniform float uGtNear;
     vec3 gtLit( vec3 c, vec2 uv ) {
       float gtD = texture2D( tGtDepth, uv ).x;
       float gtZ = uGtView.z * uGtView.w / ( uGtView.w - ( uGtView.w - uGtView.z ) * gtD );
-      /* past the last of it there is nothing to ask, and nearer than this is
+      /* past the last of it there is nothing to ask, and nearer than uGtNear is
        * the inside of the car one sits in */
-      if ( gtZ > 180.0 || gtZ < 1.9 ) return c;
+      if ( gtZ > 180.0 || gtZ < uGtNear ) return c;
       vec3 gtP = vec3( ( uv * 2.0 - 1.0 ) * uGtView.xy * gtZ, -gtZ );
       float gtL = 0.0;
       for ( int i = 0; i < ${n}; i ++ ) {
@@ -167,7 +214,10 @@ const lines = (n) => `
           /* wide and flat, with a top to it, and a long hot middle */
           vec2 e = vec2( s / ( 1.8 + 0.72 * d ), h / ( h > 0.0 ? 0.35 + 0.085 * d : 0.9 + 0.2 * d ) );
           vec2 q = vec2( s / ( 0.9 + 0.17 * d ), h / ( h > 0.0 ? 0.3 + 0.045 * d : 0.8 + 0.12 * d ) );
-          float a = 0.4 * ( 1.0 - smoothstep( 0.7, 1.0, dot( e, e ) ) ) + 0.6 * ( 1.0 - smoothstep( 0.66, 1.0, dot( q, q ) ) );
+          /* an edge on the road, and none to the top of it: smoke drawn through
+           * a hard one was cut in two along a ruler */
+          vec2 soft = h > 0.0 ? vec2( 0.0 ) : vec2( 0.7, 0.66 );
+          float a = 0.4 * ( 1.0 - smoothstep( soft.x, 1.0, dot( e, e ) ) ) + 0.6 * ( 1.0 - smoothstep( soft.y, 1.0, dot( q, q ) ) );
           float g = d / 60.0;
           gtL = max( gtL, a * smoothstep( 0.0, 1.4, d ) / ( 1.0 + g * g ) * uGtLampP[ i ].w );
         }
@@ -181,7 +231,7 @@ const lines = (n) => `
  * { map, light: ../downhill/light.js's, cars: ./cars.js's, tier, base: the
  * circuit's own sky, roots: what stands still and casts, windows:
  * the mesh ../downhill/windows.js made }. Returns
- *   set(hour)       one of HOURS, now; whether it was another
+ *   set(hour)       one of HOURS, or a place's own, now; whether it was another
  *   hour, sky       which it is, and what that is
  *   stand(...)      a lamp on the car in the garage
  *   frame(camera)   where the lamps are this frame
@@ -204,6 +254,7 @@ export function hoursOf({
     uGtLampD: { value: Array.from({ length: n }, () => new THREE.Vector3(0, 0, -1)) },
     uGtLampS: { value: Array.from({ length: n }, () => new THREE.Vector3(1, 0, 0)) },
     uGtBeam: { value: new THREE.Vector3() },
+    uGtNear: { value: 0 },
   };
   let day = null;
   const halo = post.glow ? post.glow.bright.uLamp.value : 0;
@@ -242,10 +293,33 @@ export function hoursOf({
     }
     panes.needsUpdate = true;
   };
+  /* what is lit by itself, for the hour there is */
+  const shine = () => {
+    cars.relight(T);
+    lamps(T.beam > 0);
+    /* somebody is home, and on High what shines has a halo */
+    home(T.beam > 0);
+    if (post.glow) {
+      post.glow.bright.uLamp.value = T.beam > 0 ? 0.7 * T.night : halo;
+      post.glow.bright.uKnee.value = T.beam > 0 ? 0.62 : knee;
+    }
+    /* what is in a beam is as bright as this and that colour, whatever the
+     * dark it is laid over: so over a blue night it is mostly red that has
+     * to be added */
+    const h = new THREE.Color(T.hemi.sky);
+    const w = new THREE.Color(0xffeac4);
+    const over = (a, b) => Math.min(60, (T.beam * a) / (b * T.hemi.intensity));
+    u.uGtBeam.value.set(over(w.r, h.r), over(w.g, h.g), over(w.b, h.b));
+  };
   const near = [];
   const stage = [0, 0, 0, 0, 0, 0];
   let stood = false;
   const v = new THREE.Vector3();
+  /* a circuit whose own hour is a dark one opens with its lamps on, and
+   * before the shaders are made, so none is made twice */
+  if (T.beam > 0) {
+    shine();
+  }
   return {
     /* for a check, which draws a frame of it and reads it back */
     map,
@@ -256,7 +330,7 @@ export function hoursOf({
       return T;
     },
     set(hour) {
-      const to = HOURS.includes(hour) ? hour : 'own';
+      const to = MADE[hour] ? hour : 'own';
       if (to === now) {
         return false;
       }
@@ -264,21 +338,7 @@ export function hoursOf({
       T = hourOf(base, now);
       map.relight(now === 'own' ? null : T);
       light.turn(T, roots);
-      cars.relight(T);
-      lamps(T.beam > 0);
-      /* somebody is home, and on High what shines has a halo */
-      home(T.beam > 0);
-      if (post.glow) {
-        post.glow.bright.uLamp.value = T.beam > 0 ? 0.7 * T.night : halo;
-        post.glow.bright.uKnee.value = T.beam > 0 ? 0.62 : knee;
-      }
-      /* what is in a beam is as bright as this and that colour, whatever the
-       * dark it is laid over: so over a blue night it is mostly red that has
-       * to be added */
-      const h = new THREE.Color(T.hemi.sky);
-      const w = new THREE.Color(0xffeac4);
-      const over = (a, b) => Math.min(60, (T.beam * a) / (b * T.hemi.intensity));
-      u.uGtBeam.value.set(over(w.r, h.r), over(w.g, h.g), over(w.b, h.b));
+      shine();
       return true;
     },
     /* a lamp stood at x, y, z this frame, on what is at tx, ty, tz: the
@@ -315,6 +375,10 @@ export function hoursOf({
         }
       }
       near.sort(NEARER);
+      /* only from inside a car is what is near the lens the car: for a lens low
+       * over the road it is road, and unlit it was a straight dark band across
+       * the foot of the picture */
+      u.uGtNear.value = near.length && near[0].far2 < 2.9 ? 1.9 : 0;
       const view = camera.matrixWorldInverse;
       for (let i = 0; i < n; i += 1) {
         const b = near[i];

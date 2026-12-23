@@ -9,7 +9,8 @@
  * difference is one list a person can read.
  *
  * HOW THE EDITION IS DECIDED, first match wins:
- *   ?edition=web or ?edition=steam    for a check that needs the other one
+ *   ?edition=web or ?edition=steam    for a check that needs the other one:
+ *                                     steam only on this machine
  *   window.webfpvDesktop              the Electron preload: always Steam
  *   <html data-edition="steam">       this repository's index.html, so the
  *                                     game served from a checkout behaves
@@ -71,15 +72,23 @@ export const STEAM_CONTENT_DEFAULTS = Object.freeze({
 
 function detect() {
   if (typeof window === 'undefined') {
-    return { steam: false, desktop: null, content: null };
+    return {
+      steam: false, desktop: null, content: null, unlocked: false,
+    };
   }
   const desktop = window.webfpvDesktop || null;
   let steam = Boolean(desktop);
+  let unlocked = false;
   try {
-    const asked = new URLSearchParams(window.location.search).get('edition');
+    /* ?edition=steam and ?unlock=1 are for a checkout on this machine. On a
+     * public address they would hand anybody what the Steam edition sells. */
+    const here = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+    const q = new URLSearchParams(window.location.search);
+    const asked = q.get('edition');
+    unlocked = here && q.get('unlock') === '1';
     if (asked === 'web') {
       steam = false;
-    } else if (asked === 'steam') {
+    } else if (asked === 'steam' && (here || desktop)) {
       steam = true;
     } else if (!desktop && document.documentElement.dataset.edition === 'steam') {
       steam = true;
@@ -89,13 +98,18 @@ function detect() {
   }
   const given = desktop && desktop.content && typeof desktop.content === 'object' ? desktop.content : {};
   const content = steam ? Object.freeze({ ...STEAM_CONTENT_DEFAULTS, ...given }) : null;
-  return { steam, desktop, content };
+  return {
+    steam, desktop, content, unlocked: steam || unlocked,
+  };
 }
 
 const D = detect();
 
 /* True in the Steam edition, in Electron or served from this checkout. */
 export const STEAM_EDITION = D.steam;
+/* Does this copy have every track of the mini games? The web has one of each
+ * (steamOnly in src/maps/registry.js, src/share/steamlock.js). */
+export const TRACKS_UNLOCKED = D.unlocked;
 /* The preload's bridge, or null outside Electron. */
 export const DESKTOP = D.desktop;
 /* The content profile, or null in the browser edition. */

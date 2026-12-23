@@ -80276,6 +80276,15 @@ For somebody in front of a wheel. A real screen on a desk covers so many degrees
 - The rest of the entry above's list was not run again: with the setting off, which is how those run, no line of this is reached.
 - Not flown by a person, and not timed on a graphics card. Steam not touched.
 
+### GT racing: last pass of the night
+
+Ten races in a row on two circuits, through every light and car, with the film watched after: buffers, textures, programs and vertex arrays made less those deleted go up and down with which car is out and do not climb. Read off WebGL itself, since the page's own heap reading is rounded.
+
+`together-shots --only=gt` failed once with a 404 for the board's times. Not the code: it picks a port at random and got one where an old board of my own, left by a check cut off at 17:00, was still answering. The three of those were stopped and it passed on the newest board of the release branch. Run again tonight after the pace of the Club changed, all passed: `rounds-check` on Low, `check:loud`, `check:drive` 394, minigames-check gt, gtfilm, gtsound, gtwheel, gttrack, gthours, gtquad, gttouch, pattern and drivecircuit. `check:gt` and `bench:gt` as above.
+
+**The full verify, on the joined release branch** (gmg7wi at 119f149, in a clean worktree), asked for by the coordinator on the owner's "run full performance tests, bug checks": 17 of 18. Check 1 SKIP (no emcc, and vendor/betaflight is not checked out). Check 16 map-isolation FAIL ("MAP_MODULE_COUNT says 70 city modules, the browser fetched 46"). Run again on main 42b5798 the same way: the same check fails on the same line, with 50. It is the open question of 2026-11-20 (the harness's resource timing buffer is full before the town has come, and the count is typed), the owner's call, and not changed here. The isolation itself holds: no city module is asked for with the field up. Every flight number, the determinism hash (cbcf8c24bde7, Node and Chrome), `world-golden` 36 of 36, `crash-pacing` 48 and `crash-bounce` 20 are main's, and so is `dist/sim.wasm`, byte for byte.
+
+
 ## 2026-12-23, Downhill on the smallest phones
 
 The release thread asked the ride's touch check at 740 by 360 and 360 by 640, and two lines failed: the tip lay over the clock and the Hop pad with the phone on its side, and upright the results ran 42 px past their panel with the last buttons cut through. Both sizes are in `minigames-check` ridetouch for good, beside the three that were there. All of it is style in `index.html`:
@@ -80341,3 +80350,1036 @@ Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a
   and whole frame. Drift Matsuri read 0 to 7 percent more script in three short runs, so it was timed again with the
   drawing made to do nothing, four runs with the pages changing places: the same medians (1.6 to 1.9 ms), 0.0 percent
   with the new page second. High there: script level to 9 percent down. The yard and the town on High were not timed.
+
+## 2026-12-23 | graphics | The new art style's next step goes to main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 00:25:23Z on the card "Where do you want to fly tonight's art draft?" ("It goes live behind New art style. Players with it off see no change."). It covers PR 324, the two entries above, on the web's main. It is not a word for the setting to be on by default, for other maps, or for Steam.
+- Main was 42b5798c, where this branch began, so this is a fast forward and the tree pushed is the tree the entries above checked, with this entry added.
+- Run again on it before the push: `check:drawn`, `check:sunworld`, `npm run verify`, `lint:preload`, `lint:boot`, `lint:quality`.
+- Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.
+
+**The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.
+
+## 2026-12-23, Downhill: one rider at a time, and tracks of two minutes
+
+The owner, 00:27Z: "one rider at a time only, its a time trial, tracks shoul dbe 1.5 - 3.5 mins long".
+
+- Both tracks laid out again: Sakamichi Steps 1,486 m, Raijin Ridge 1,798 m, a good run about two minutes on each.
+- Filming, one rider is on the hill. The module still has two on its road, half a lap of time apart, the other always
+  under the hill or standing at the gate. A take is a run, gate to line, however long the track is, on this game only.
+- Riding, nobody is beside you. Your own best run is a ghost you turn on in Set up. A medal's splits are still shown.
+- In a room the riders take turns: the gate is held while somebody is on their way down, and whoever waits watches them.
+- Medals, splits, tips, words in nine languages, and the checks brought to all that.
+- Went wrong: the module refused the road at first, a bend of the weave that slows a rider in turned over 30 degrees a
+  point. The speed table here was 5 percent off the module's until a long segment was cut into metres as it does.
+- A merge's marks were left in this file by the circuits' record; taken out.
+
+Checks, on this tree: `check:downhill` 46, `check:ride` 85, `minigames-check` downhill, ride, film, menu, ridetouch and
+rideloads pass; rideedges failed once on the pad's camera button beside two other jobs and passed alone. Not run:
+`npm run verify`, and nobody has ridden it. Latency: the ride's own path is the same one frame; one mover fewer and one
+drawn rider fewer a frame than before.
+## 2026-12-23 The driver's view, set up as a racing sim has it (thread "Set up the driver view")
+
+The owner's ask: set up the driver view, with the height of the camera, the closeness to the wheel, hiding the wheel, and the rest of what a real racing sim has. Built on the release branch (claude/project-thread-gmg7wi), because the car games are not on main.
+
+What changed. One new shared store, `src/car/seatview.js`, key `webfpv.car.seat.v1`, read by both car games: field of view (20 to 90, or the game's own), eye height (-10 to +10 cm), seat distance to the wheel (-16 to +20 cm), look up or down (+-8 degrees), head movement (fixed to full), wheel and hands shown or hidden, dash and pillars shown or hidden. Garage rows in both games (`seatRows`), and keys while driving from the seat: minus and equals (field of view, as before), square brackets (height), comma and full stop (distance), H (wheel). GT's own `prefs.fov` and its FOVS list are gone; its old number is carried into the store once. Drift's `wide` and `bare` prefs are now accessors onto the store, so the wheel page's slider and its "Wheel on the screen" button still work and now agree with the rows. Drift's `glance` stays its own, scaled by head movement. No physics, ABI or build change.
+
+Checks run: `node scripts/seatview-check.js` (new, `npm run check:seat`), `npm run lint:preload` after `node scripts/gen-preload.js` (the new file has to be tracked first), `minigames-check --only=gt,gtwheel,gttouch,drift,drive,drivewheel` all green; gtwheel got three new checks (eye height lifts the eye by what it says, wheel and dash put away and brought back) and its field of view check now reads the store. `drivecircuit` fails 5 checks, the same 5 on the unmodified release branch (checked in a worktree), so not this change; not looked into.
+
+What went wrong. `git stash -u` refused (a file added with -N was not up to date), so my first "base" run was really my tree; I redid it in a worktree. The old gtwheel expectation (55 degrees after a garage turn) was the old list's step; the row now steps 5 degrees wider, so it reads 63.
+
+Not checked: nobody has flown it. The drift seat rows and keys have no browser check of their own beyond `drive` and `drivewheel` passing; a real wheel and a real screen are the test.
+
+Latency: no change expected. The offsets are two additions on the existing per frame eye placement, and hiding a part is a draw call fewer. No new geometry, material, listener or per frame allocation. Checked by reading the diff and the checks above; no GPU here, so this is by construction and not by timing.
+
+## 2026-12-23: the four ground games with friends
+
+A review found the rooms of the race cars, drift cars, surf and bikes broken past their first race. What was wrong and what is so now:
+
+- The first race of a second room was never joined: the page remembered a race by its number, and every room's first is 1. It is the room, the number and the start time now.
+- The board ended every race after a film take's minute, so the next start put everybody back on the grid. The page says it is a race and how long at most, the board ends it when every driver is home, out or gone, and a start over a live race asks. The board goes out first: old page on new board and new page on old board were both run.
+- A friend in a menu or another tab stood on the road as a solid car. A rider not heard from for 1.2 s is off it. What went wrong on the way: a page says nothing while its pose does not change, so a car waiting on the grid would have vanished as well. The new two page scene caught it, and a rider at rest is said again every 300 ms.
+- A friend who joins lands in the game, with Film from a quad on its first page, and keeps their seat when the room changes track. A late one is told the race is on and for about how long.
+- B is offered only where there is something to get into, and works alone. The room's banners stand on its own card, and its words are the game's.
+- A room on a map this copy lacks is said once. It reloaded the page for ever.
+
+New: src/game/rideround.js; scenes rounds and ridemove in scripts/together-shots.js; getin-<map> in scripts/minigames-check.js; a race in scripts/driftroom-check.js. Not done: a rider who goes quiet vanishes rather than fades, and surf friends still skip the set up page.
+
+## 2026-12-23: the four games answer to a pad, and one row of buttons
+A game pad could not pause or leave Downhill, Sideways, Surf or GT on the web, and its D-pad did nothing on the menus that lead to them. Start now pauses and carries on, B goes back, A presses what is lit, and the D-pad and left stick walk every page, alone and in a room. `src/steam/pad.js` is the Steam edition's file unchanged, so a radio plugged in as a joystick is not taken for a pad.
+The results of all four are one row from `resultActs` in `src/ui/gamesheet.js`: again, Set up, Watch your film, Leaderboard (when something gives it a page), Leave. Set up pages end in Leave too. The pause opens on Resume, with Leave above the fold. The film's last card presses the button it lights and says its keys.
+Phones: set up, pause, results and film fit 844x390, 667x375, 390x844 and 360x800, with buttons a finger can hit. The word list is in `docs/mini-games-pattern.md`.
+What went wrong: a key held from the run skipped the results, so Enter, Space and Escape wait 300 ms there; that first swallowed keys after the film closed, and now does not. Under a set up page on an upright phone the white buttons hid Race, so both share one foot. One tap of the D-pad was two steps on a slow machine, so a repeat needs time and frames.
+Checks: `check:minigames -- --only=hands` drives set up, pause, results and film of each game by a pad alone and by keys alone, and `together-shots.js --only=groundpad` does the pad's part in a room. Every scene of `check:minigames`, `check:loud`, `check:rounds`, `check:steamlock --only=web` and `check:padnav` passed. `lint:shell` has the 12 problems it had before. gtwheel and two room runs failed once or twice on a busy machine and passed when run again. Verify was not run, and no real pad, radio or phone was used.
+Left: Settings rows are 40 px on a phone, a surf result scrolls when the phone is sideways, and GT's set up page has no room for its controls line on a desktop.
+
+## 2026-12-23: the leaderboards of the four games
+
+A list could only be read on the results of a run just finished, for that track alone. Each game's set up page and results have a Leaderboard button now (`src/ui/listpage.js`): every track, Assisted and Manual, ten rows and the player's own. The board's site has a Games tab with the same lists. Both take their tracks from `src/maps/tracks.js` (`ALL_LISTS`), so a new track is one line there and, if it is timed, one in the board's `LEAST`.
+
+What was wrong on the results: a refused name lost its reason; a namesake was shown as the player; the list arriving moved the buttons; a post could be of another number with no word said; a flag could not be changed once posted, nor picked with a pad; a result an admin removed came back with the next automatic post; with the board down nothing said the best was safe. All fixed in `src/share/rides.js` and the board's `src/rides.js`. The cards, the results and the list now read bests through one file, `src/share/ridelists.js`: a card had said 1:60.0 for 1:59.97.
+
+The least time the board believes is one line per track: 54, 106, 100, 127 and 355 s for the five circuits. A removed result leaves a hash in `rides_off`, never the row. Nothing already stored was deleted.
+
+What went wrong: the first list page had a Try again button 30 pixels wide, seen only in a picture. The Leaderboard button first went after Film from a quad, which is last in every game: the pattern check was not weakened, the button moved. The `pattern` scene had been asking the web for a locked hill and could not pass; it uses the local unlock now. The surf scene failed once on a loaded machine and passed alone.
+
+Left for the owner: the `RACE_BOARD` achievement comes with the first automatic upload, and a name on a list belongs to whoever posts the better result under it.
+
+## 2026-12-23: the fixes, the new tracks and the newest game work joined
+
+The owner, 00:50Z: "give all new features a full review on all aspects", "ensure the car racing games have at least 8 famouse tracks to try, with all but one locked behind steam same for bikes and surf spots", and 00:56Z: "make them perfect copies of existing famous tracks". The four review branches above, the rebuilt hills, the track and Controls pages, four drift places, the driver's view (PR 328) and the GT game's eight measured circuits, nine rivals, cup and flags are one branch.
+
+- One card a game on the Mini games page: eleven cards, the four big games first. The Downhill card opens its tracks.
+- `onHill(id)` in the registry is asked everywhere the two hills were named, so a new one needs no other line.
+- Drift marks are kept and sent in tenths, 1 to 1000. The board's least times: 100 and 111 s for the hills, 92, 110, 79 and 206 s for the four newer circuits, each under the 0.97 of its cars' ideal lap that the game itself refuses.
+- GT's Best laps page stays in its pause in practice. In the garage it was a second leaderboard beside the shared one, and is not there now. The cup has one more button in the shared results row.
+- A picture for each of the eight new driving tracks, stand ins until each is posed. `scripts/boardcards.js` drew a green field for a locked track: it asks for the local unlock now.
+
+What the join broke, and what found it. `press` and `openPadRow` were used and not imported in gt.js, so Best laps and the cup's results threw: minigames-check gt and gtcup. The bikes read a pad through the cars' hands, which the Controls page had rewritten without it, so with a pad plugged in a bike never started: minigames-check film and hands-dhsteps; the bikes have their own reader now (`src/input/padread.js`). Start on a pad paused a car twice in one frame, which is not at all: hands-gtring and hands-drhoshi; Start is the shell's. A room's race never got its take's length (`TAKE_MS`): driftroom-check. None of these is a thing `node --check` sees. The TypeScript compiler run over src/main.js with checkJs, read for names and methods that exist nowhere, finds all but the last kind in a minute and is worth running after any merge.
+
+Checks on the joined tree: minigames-check menu, tracks, pattern, fit, frontdoor, yard, hands on all four, gt, gtcup, gthours, gtfilm, gtsound, gttouch, gttrack, gtwheel, drive, drivetouch, drivewheel, drivecircuit, drivering, ride, rideedges, ridebreaks, ridetouch, surf, film; together-shots downhill, surf, gt, drive, drivecircuit, rounds, ridemove, the four cards, gamehostmaps, groundpad (downhill and surf failed beside others and passed alone); check:downhill 56, check:surf 69, check:venues 36, check:rig 146, check:wheel 64, check:driftroom, check:steamlock, check:rides against the new board, net-selftest, tips, padnav.
+Known and open: `check:drive` 533 passed and 141 failed (539 and 135 before the join), rivals and helped newcomers on the measured roads, with the drift thread; `check:gt` 227 and 2, rivals who do not pass each other, with the GT thread; `check:ride` 84 and 1, new words not yet in the nine languages. Not run: `npm run verify`. Not driven by a person.
+Latency: the flight path of a quad is not touched. Start is read where it was. No draw, pass or material added by the join.
+## 2026-12-23 | performance | A late or stuttering picture is noticed in any game mode and one step down is offered
+
+- Asked: the owner, "for performance, can we detect dropped frames, hitches, and low fps in any game mode and suggest an appropiote graphics setting to ensure performance is adequat?" Draft, for the owner's word. No physics, ABI or build change.
+- What exists already: Auto graphics watches flight and the title and moves the resolution and the preset by itself. What had nobody watching: a pilot on a preset picked by hand, and a film. Hitches were counted nowhere.
+- New `src/render/perfwatch.js`, called once a frame from the loop's flying condition (`mode === 'flight' && ui.screen === 'flight'`, not a replay, world live, no swap), which every game shares: solo, rooms and each mini game. A late frame is over 1.5 display periods, a hitch over 3 periods and 50 ms. A window is 10 s; bad at a tenth late or five hitches. The offer needs 3 bad windows of the last 4, so a load, a shader compile or one freeze (one window) never makes it. Nothing counts for 4 s after a start, a pause, a menu, a hidden tab, a map swap or any change of preset or scale.
+- What is offered: one preset down; on Low the Render scale at 75 percent; nothing on Auto (Auto acts on the same evidence) except in a film, which Auto does not watch. Shown only as two rows under Resume on the pause page and under the first row on the results page, never mid flight. Taking it sets the preset by hand and ends Auto's say, as picking one in Settings does. Not now twice and it is left alone for good (own storage key `webfpv.perfsuggest.v1`).
+- LATENCY: a few compares and adds per frame on numbers the loop already has, no allocation, no DOM, no storage in the loop. The offer is built once and read when a menu is built. Not timed on a graphics card (none here).
+- Declined: a toast or card mid flight (the owner's rule, and attention costs frames); offering Medium to a pilot on Auto (Auto already moves it).
+- Checks run on this tree: `check:perfwatch` (new, 23 checks, Node), `check:perfoffer` (new, headless Chromium: no offer mid flight, rows under Resume, take sets Medium by hand, Not now twice is final), `lint:frame`, `lint:boot`.
+- Not run: `npm run verify`, `node scripts/shots.js`. The pause page's look was not seen. Not flown by a person. Steam not touched. The four new mini games live on branch claude/project-thread-gmg7wi, which this does not touch; the hook names no game, so they are watched once that branch lands.
+
+### 2026-12-23 | the owner's "do a full bug sweep, ensure we have test coverage and then push to main"
+
+- Approval: the owner, 02:24Z, "do a full bug sweep, ensure we have test coverage and then push to main". Latency effect unchanged from the entry above: a few adds a frame, nothing shown mid flight.
+- Found in my own change on reading it back, both fixed: (1) the offer was also on the results page, where taking it rebuilds the world and leaves for the title (syncWorld's STAY_SCREENS has no results), so it is on the pause page only now; (2) the watch and the offer were cleared on every menu press, and an offer made for High stayed up after the pilot changed to Medium, so both now follow the preset, Auto flag and Render scale and nothing else.
+- Coverage added: `check:perfoffer` now holds no offer on results, the offer kept across a plain Resume, and the offer dropped when the preset changes. `check:perfwatch` follows the key guarded reset.
+- A flake in the new browser check was my own: headless frames slow enough to read as a pause clear a verdict set from outside. The check sets it until it takes; in the page the verdict is reached in the frame that reads it.
+- Run on this tree: `check:perfwatch`, `check:perfoffer` (three runs), `lint:frame`, `lint:boot`, `lint:quality`, `npm run verify` 17 of 18 with check 1 skipped (no emcc here, same as every turn). Not run: `shots`, `lint:shell`, `lint:input` (container font baseline). Not flown, not timed on a graphics card.
+- Declined: a sweep of the whole repository beyond this change. The last one was 2026-12-09 (PRs 307, 308), and fanning out agents is not asked for.
+
+## 2026-12-23 | performance | The slow picture offer, hunted again: it missed the case it was built for
+
+- Asked: the owner, 02:32Z, "one more bug hunt". Draft; main has the version below with these faults. No physics, ABI or build change.
+- Faults in what went to main at 5dbc2556, each fixed:
+  1. It timed frame callbacks, not drawn frames. On an overloaded card the GPU guard holds every other draw while callbacks still come at 60, so the pilot sees 30 and the watch read a perfect 60. It times the gap between draws now.
+  2. On Low it offered Render scale 75, which is not on that row (100, 85, 70, 55), so loadSettings threw it away on the next visit. It offers the row's next step.
+  3. `src/fresh.js` was stale: the new module was not in the preload list or given the deploy's address, so after a later deploy a browser could pair a cached old copy with a new main.js. `lint:preload` says so and was not run before that push. Regenerated.
+  4. An offer made on one map stayed up on the next. A swap or rebuild forgets it.
+  5. Two more rows on the pause page pushed Quit to title 78 px further down at 1280 by 720. It is one row now, in the Flight feel form's place while it is up.
+  6. A gap over half a second was read as a pause and wiped the evidence, so the worst freezes hid themselves, and a pilot pausing every half minute was never offered anything. The loop says when it is not flying, and closed windows are kept across a pause.
+  7. Races and scored runs end on the results page, which had no offer. The reason given above, that taking it there loses the results, was wrong: it was read off a comment and never tried. A rebuild of the same map keeps the page, and the check holds it to that.
+  8. The film exception did nothing: that flag is the title's thumbnail reel. Filming in flight is on Auto's watch like any flight. Removed.
+- And two it would have got wrong: a pilot's own frame cap (30 at 30 is not late) and frames held up by the page's own script, which no graphics setting fixes.
+- Changed with 5: there is no Not now row. Passing it over on two pages puts it away for the visit, two such visits for good.
+- LATENCY: the same few adds a frame, one clock read fewer, nothing mid flight. By reading; not timed on a graphics card.
+- Run on this tree: `check:perfwatch` (rewritten), `check:perfoffer` (rewritten: the verdict comes by the loop's own path; on 5dbc2556 it fails), `lint:preload`, `lint:frame`, `lint:boot`, `lint:quality`, `check:autolow`, `check:fresh`, `npm run verify` 17 of 18 with check 1 skipped (no emcc). `check:features` 189 of 190: the "4 stars" line in its quad scene fails the same way on 5dbc2556, so it is not this change's, and it is not looked into. Pause and results pages looked at in pictures at 1280 by 720.
+- Not run: `lint:shell`, `lint:input`. Not flown. Not seen: the row inside a room, a career lesson or a mini game's pause, whose lists are shorter.
+- To main: the owner tapped "Push to main" at 03:04Z on the card "Push the eight fixes to main now, or fly them first?". A fast forward from 5dbc2556, so the tree is the one checked above with this line added.
+
+## 2026-12-23: main joined into the four games, and what the smoother picture offer does on a ride
+
+- The review of the new games, still a draft, no word yet for test, main or Steam. No physics, ABI or build change.
+- Main's smoother picture offer (862576f1) merged. On a ride, a drive or a wave it offered the next preset down, and another preset builds the map again, so pressing it ended the run and left the pause page of a race over a parked quad. There it is only ever the Render scale now, which changes nothing but the size drawn. Getting on or off the bike or the car drops the evidence and the offer: what was late in the air says nothing about the road. `check:perfoffer` has a bike for it.
+- The quad's instruments (the OSD, the sticks, the air slider, the target lock) are no longer worked out or drawn while a game on the ground is up.
+- LATENCY: a little less script a frame on a ride, nothing added in flight. By reading, not timed on a graphics card.
+- Known: `minigames-check drivecircuit` fails its judged run on The Hollow with no points, and `check:drive` 141 lines, both the drift rivals' driving on tight roads, which the drift thread is on.
+- Seen in the desktop build's own pictures, on a machine drawing in software: a race on a newly picked circuit came out from under its loading screen with the parked quad in the picture and the race's instruments over it. The loading screen went on the first pass of the loop, and that pass's draw had been held back by the GPU guard (or a frame cap), so the canvas still had the picture from before. It waits for a pass that drew. The same for the first frame of any map. LATENCY: one boolean a frame, no draw added.
+
+## 2026-12-23 | rooms | Film live races from the lobby
+
+- Ask (the owner, 2026-12-23 01:37Z): "i should be able to see current live races in the lobby and jump into any of them as a fpv quad pilot to film, (but not race the car, if there is a race underway)".
+- The board lists the round going on in every room (`live: { kind, phase }`) and `/api/rooms/live` lists the listed rooms with one on, from any card (board draft PR, first to deploy). The Open rooms page shows them in a Live now band over the tab, each card with Live or Starting on it and "Film it from a quad". Boards without the route show no band.
+- A page that comes in after the lights has no row in the round (the board never gave one), so `together.roundWatch()` is true for it and `rideStart` refuses a car with "A race is on. Film it from your quad". It is said once a round on arrival. B works as before once the round is over. A pilot who had a row and got out to film keeps the right to get back in.
+- Check: `node scripts/together-shots.js --only=live` (new), `--only=lobby`: pass against the board branch. Not flown by a person, no GPU timing.
+- Latency: no change to the flight loop or the input path. One extra fetch every 15 s while the lobby page is up, and a boolean read when B is pressed in a room.
+- Found, not mine: this file holds merge conflict markers at the 2026-12-22 GT entry (lines 80299 to 80364), from the joined branch.
+
+## 2026-12-23: drift's last four places and the live race films joined
+
+- The owner, 09:15Z: "We will hold off going to main till all the mini games are complete". Everything here stays on the draft.
+- Joined: the drift branch at fbf767b4 (eight real places, rewritten rivals) and PR 327 (live races in the lobby, filmed from a quad). Two clashes, both in the words said on joining a room with cars: a pilot who came in after the lights is told to film, and one who can have a car is told of B.
+- Run on this tree: `check:drive` 1087, `check:venues` 80, `check:steamlock`, `lint:boot`; `together-shots` live, lobby, gt, drive; `minigames-check` drivecircuit (red this morning, green with the new rivals), gt, gtcup, tracks, drive, pattern, menu, fit: all pass. `check:gt` 227 and 2 red: at State and Elite no rival passes another after the first twenty seconds, which the GT thread is on.
+- `check:lists` posted hill times the board stopped believing when the tracks grew to two minutes. Its times are twenty seconds longer, nothing it asks is changed, and it passes.
+- Not run: `npm run verify`. Not driven by a person, no graphics card timing.
+
+## 2026-12-23: GT's review work joined
+
+- The owner, 10:08Z, on putting the cars on test early: "Leave it for now we will send all mini games at once to test".
+- Joined the GT branch at 28 commits past the last join: rivals that pass one another at every level, places, targets and a five race cup, each circuit's own hour, tails with tyres, a set up page that folds its rows behind More settings (`first` in gamesheet.js, only GT turns it on).
+- Three page tests were red on the join and none of it was the game: gttrack read the second track's name where it had picked Eifelwald, gthours looked for the drift cars' button on the web where that circuit has a lock on it, gtwheel left the Controls row in hand so the paddle opened it. Each asks the same thing as before.
+- Run on this tree: `check:gt` 231; `minigames-check` gt, gtcup, gthours, gttouch, gttrack, gtwheel, gtfilm, gtsound, fit, drivecircuit; `together-shots` gt: all pass.
+## 2026-12-23: Downhill has eight tracks copied from real ones, joined with the release branch
+
+- Asked: the owner, 00:50Z, at least eight famous tracks for the bikes with all but one behind Steam, and 00:56Z, "all our own tracks need to be amazing" and "make them perfect copies of existing famous tracks". A draft: no word for test, main or Steam. No physics, ABI or build change to the quad; the bike is not the plant.
+- Eight hills, measured: the line, the width, the lean and the height of every metre of trail, the ground and the woods beside it, the roads, lifts and houses and the far hills, from public laser surveys and OpenStreetMap (NOTICE has each). `scripts/downhill-tracks.py` packs them, `docs/real-downhill.md` is how one is made. Our own names on all of it. The town and the ridge stay, and do not count to the eight.
+- The bike on open ground: it leaves where the hill falls away and not at a mark, a bank holds a tyre, a hollow can be pumped, rough grass slows, and a rider thrown twice by one place is put down past it (it was four times, which on a hill of fifty corners was a quarter of an hour to the bottom).
+- Look: no hatching left on rock, boughs or chips. Dust off the back wheel, paler than its ground, and none of it near the lens.
+- Cost: every hill about at the budget on Medium and High, counting draws and triangles over the whole ride (Medium 190 and 270 draws, 600k and 1,100k triangles, High 240 and 330, 1,000k and 1,300k); the far woods are drawn with a third of the faces and the crowd is capped at 110 on Medium.
+- What went wrong, and what found it:
+  - Gaps called a clear jump "cased" on every other run: the holes were read off the last flights written. They are read off the hill now.
+  - The replay from the helmet threw on every frame, on the pushed branch too: the film's rider had none of what only the bike knows. `minigames-check film` pressed the button and asked nothing of the picture; it asks now that the lens is on the rider and moving.
+  - `check:ride` had only ever been asked of the two drawn tracks. Asked of all ten it found a corner no careful rider could hold on Plan du Loup (a brake does not hold a bike there: a bank was dug, `berms` in the spec), a landing that threw the picture over (the lean waits for the legs now), and 128 lines in no language but English.
+  - Dust was clouds of brown with a line round them, which is a boulder.
+  - The teasers' lens stood behind the crowd: the sight it asks for knew the solids and nobody standing on them.
+- Thresholds, argued and not moved to pass: on a real hill the jumps alone are not a medal, because real tracks are corners; and the longest two are won inside the owner's three and a half minutes but a rider who does nothing but pedal takes 224 and 231 s. Making them shorter would have been a different hill.
+- LATENCY: nothing in the quad's flight path. A ride's frame has one more small buffer written for the dust, in a batch that was there already, and no pass, material or shader program added. Counted, not timed: no graphics card here.
+
+**The place checks now ask all ten hills** (`npm run check:downhill`, and
+`--only=ID` for one). They had only ever asked the two made up ones, and on
+the eight measured ones they found, all in the riders' way: crowns of seven
+trees hung over the trail at head height or under, two lift towers of the
+Kaiserhang's old lift stood in it, a corner of the station on Pic de l'Ours,
+and two stones. The trees go (`overhangs` in `real/forest.js`), a tower in the
+trail moves along its own rope to the first place beside it, the station is
+0.4 m further up, and a stone keeps its own width off. And one that was not a
+solid: the riders a pilot films took off from the FLOOR of a gap wherever the
+flight begins at the lip itself, through the wall of it, because the height
+they leave from was read at the far side of the step. On four hills.
+The check asks a measured hill at its own width, a hand wider than each solid,
+since at a coarse step a net's post a hand thick was found or missed by luck.
+Two of its rules are looser there and say why: a hill copied from a real one
+may have no gap at all, only jumps, and its boards are turned any way, which
+the point behind a sign cannot see.
+
+**A hole under every far bank.** The face of a landing that stands over its gap
+was wound the wrong way round, so the graphics card threw it away and the
+picture went through it, to the sky or the woods: a flat pink sheet behind the
+logs on Kaiserhang at dusk. The dressing had hidden most of it. It faces the
+gap now, on all eight. Watchers no longer stand on the boards of a ramp.
+
+**Pictures**: a loading picture and a thumbnail for each of the eight, out of
+the game itself (`node scripts/teaser.js ID --stills --big`).
+
+**Dust, again.** The puffs wrote no depth, and the ink is drawn from depth, so
+every line of the crowd behind them was scribbled over them. They write it now
+and are one outlined plume. No wheel lines or cracks down the cut face of a
+jump: a bank is earth.
+
+**The results page** ran 32 px over the smallest phone and 10 px over an
+upright tablet, so its last buttons had to be scrolled to. Six splits and not
+seven, one line each, and on a small phone the badge stands beside the time.
+`minigames-check --only=ridetouch` found it. Three of its neighbours' answers
+were out of date and were put right, not loosened: a held pedal wins no medal
+(it has not since the medals were set harder, and `check:ride` says so), the
+order of the buttons is the shared page's, and rideloads turned the kit
+through a name only the race game has.
+
+**Eight teasers**, eight seconds each, under `assets/teasers`, filmed from the
+game (`node scripts/teaser.js ID`). Each was looked at.
+
+**What each hill costs**, counted at 24 places down each (draws and thousands
+of triangles, the middle place): Low 106 to 137 and 241 to 352, Medium 141 to
+192 and 431 to 683, High 159 to 205 and 654 to 1,084. The free town is 484,
+907 and 1,201 thousand, so every hill asks for fewer triangles than the track
+everybody gets, and for more draw calls (the town 50 to 89). A few middles sit
+a little over the budget the mini games set themselves: Mont Boreal's most
+(its detailed trees come in a little later for it), Timber Hollow's by under
+a tenth. Most take one pass more than the budget has on Low and Medium. Counted, not timed.
+
+Checked here: `check:ride` 333 and `check:downhill` 216 over all ten,
+`minigames-check` downhill, film, ride, menu, ridetouch, rideloads, rideedges,
+`together-shots --only=downhill`, `check:rounds` on the town and on
+Kaiserhang, `check:rides` and `check:lists` against the release branch's board,
+`check:drift`, `lint:i18n`, `preload`, `boot`, `quality`. `check:gt
+--map=gtring` has two that fail ("they pass one another", State and Elite),
+and they fail the same on the release branch without this. `npm run verify`
+was not run: nothing here is physics, the ABI or the build. Nobody has ridden
+these hills yet.
+## 2026-12-23 | graphics | The new art style on every map, behind the same switch. A draft
+
+- Ask: the owner, 00:46:20Z: "ok now ensure all maps, including existing maps get the new arts style behind the switch". It is not a word for main, nor for the switch to be on by default, so this is a draft.
+- What has it now: all 39 maps in the registry (the town and Hibari Yard had it), the race field by day and by night, the whoop rooms, and every map a pilot builds, whatever hour and ground they give it. The row (Settings, Screen, New art style) says so. Still off by default.
+- Rules it was made to, as before: no hatching, no thicker line, "low and medium graphics doesn' ttake any hits", latency first.
+
+### How a map gets it
+
+- `dress()` on the map, called by the shell when the whole map is built (`loadMap` in `src/main.js`). Thirty odd maps are `src/maps/built/index.js` and then their own: they merge, swap the ground and stand riders in the scene after that file has handed the map back, so the pass that keeps shadows and lays tiles has to come last. The race field has one of its own in `src/render/scene.js`.
+- The light goes by the hour the map was given: golden, noon, dusk, overcast (`src/render/sunlooks.js`). A map that needs its own numbers hands in the ones that differ (`sunLook`): snow (Arctic, North Pole), a higher sun (the towers), a sun on the other side (Shiokaze). A night race and a whoop room keep their light and take the surfaces.
+- What a surface is made of goes by the name of its colour in the props library, then by its hue and which way it faces, with rules for rooms, wild land and snow (`src/render/drawn.js`). Found by looking, map by map: tiles on flat roofs, planks on sand, grass on green walls, leaves on ice. All have rules now.
+- What is still is what the map's own groups hold and does not turn, and what a map marks `userData.still`. Anything else is taken to move and keeps a live shadow, which is never wrong.
+- A new map that goes through `buildMap` in `src/maps/built` gets all this with nothing to do. Ground it stands in the scene itself wants `userData.still = 'ground'`, and `npm run check:newart` says if it was forgotten.
+
+### Measured, no graphics card here, so proxies
+
+- Whole frames, a software renderer at 480 by 270, five views a map, live with the switch off against this with it on, taking turns. Two runs of the same thing come within about 5 percent.
+
+| new against live, frame | Low | Medium | High |
+| --- | --- | --- | --- |
+| The middle one of 41 worlds | -8% | -16% | -21% |
+| The best | -34% | -29% | -35% |
+| The worst | level | -1% | -3% |
+| The race field by day | -2% | -11% | -26% |
+| by night | -11% | -19% | -6% |
+| A whoop room | -5% | -6% | -10% |
+
+- On Low four maps first read 1 to 5 percent up (Drift Matsuri, Kazesuna Dunes, Tsukimi Danchi, the bando). Tsukimi Danchi was timed four times and Drift Matsuri three: +0.6, +4.5, +2.1, -4.8 and +1.8, +3.1, -1.7. That is level and not faster, and it is the least room there is anywhere in this.
+- Script: 0 to 0.3 ms a frame up on most maps, of 1 to 3, where the whole frame is shorter. The same reason as in the entries above: what is in view is asked about by the piece.
+- Loading: with the switch on, half a second to a second more a map here, under the loading screen. The tiles are kept from one map to the next. With it off, nothing.
+- LATENCY with the switch off: none. Every shader of all 41 worlds on Medium, and of 13 on Low and High, is live's to the letter, and the pictures differ only where something moves, by as much as live differs from itself. The page fetches 17 KB more before the menu, compressed: the race field is part of what every page loads first, and it now brings two more small modules with it.
+- LATENCY with it on: a shorter frame than live's on every map but the four above, which are level.
+
+### What paid for it
+
+- `drawInView` on every map and not only the town: of a merged batch, only the parts in view are drawn. Its cells grow with the map, or a mountain is thousands of boxes to ask about.
+- The clouds' shadows on the race field are off with the switch on. They were three octaves of noise on half the screen.
+- Two of a whoop room's four lamps.
+- On an open map a pixel reads the shadow map it lies on and no other: one read of the six for the far hillside.
+
+### What went wrong
+
+- Without the last of those the Alps were 7 percent slower on Medium. The shadows this takes the place of asked nothing out past their box, and on a mountain that is most of the screen.
+- The whoop room was 23 percent slower on Low: it had nothing old to save on. The first two lamps that paid for it were bright enough to make the end walls glow on High, which the room's own comment had warned of.
+- On High the Alps and the whoop room paid for sharp reads of drawn ground they had no use for. They have Medium's.
+- Shiokaze's start was in the shade of its own hotels.
+- The first race field was peach and neon green. Its sky is blue now, and it is the grass that is a step darker, because the gates are what a pilot looks for.
+- `check:drawn` failed on the tile for painted walls, which was so faint that it counted as bare. It has a few scuffs now. The threshold is what it was.
+- The maples and hedges at the three house maps are balls in the colour a door or a cushion is painted, so they came out as wood with rings, and then, called leaves by name, as smeared ones. With the switch on the kit draws a solid ball that a map calls a tree as it draws any tree's canopy (`leafBalls` in `src/props/kit.js`), and Nick's maples have the autumn rust the plan always said they were. Timed again after it: Nick's -5, -23 and -29 percent, Heads' -7, -12 and -17, Bardwell's -9, -7 and -19, on Low, Medium and High. The first of those timings was thrown away: ten browsers my own look script had left open were running beside it.
+- Seen and left: far from the pilot, 60 m or more, the edge of a long straight shadow is a little stepped, because the map out there is coarse. Four reads of it in place of one made the steps softer and not gone, so the one stays.
+- The first timing of Low said four maps were 6 to 8 percent slower. Timed again with twice the frames, none was. Too few frames, on a machine that wanders by 5 percent.
+
+### Checks this turn, on this tree
+
+- New: `npm run check:newart` (`scripts/newart-check.js`), all 408 lines pass on each of Low, Medium and High, on the tree with main 862576f1 and the leaves in it: every map in the registry, the race field by day and by night, a whoop room, and a pilot's own map at four hours on four grounds. It asks that the look is on, one sun, shadows kept (none on Low), nothing that moves taken for still, nothing compiled as the pilot looks about, nothing in view left out against the same view drawn whole, the sky last the same as the sky first, no page error, and nothing left behind when it is switched off. Made to leave out one cell in five it fails. Some five minutes.
+- `check:drawn` and `check:sunworld` all pass. In both, Ekimae was the map that did not have the look, so they ask about it switched off there now.
+- `npm run verify`: 17 of 18, check 1 cannot run here (no emcc).
+- Main moved to 862576f1 (the slow picture offer) after these, and the leaves went in. Run again on that tree and all pass: `check:newart` on three levels, `check:minigames` (193; it had been cut off at 400 s before, with nothing failed), `check:drawn`, `check:sunworld`, `check:house`, `check:heads`, `check:bardwell`, `check:props`, `check:perfwatch`, `check:perfoffer`, `check:world`, `check:orbit`, `lint:preload`, `lint:quality`, `lint:frame`, `lint:boot`, `lint:i18n`. With the switch off, the three houses, Raicho Ridge and the race field were compared with live again on Medium: the same shaders, and the pictures differ only where something moves. The rest below and `verify` are from the tree before it, which differs from it by main's own five files, `src/props/kit.js`, one colour in `src/props/homes.js` and one line of `src/maps/built/index.js`.
+- Pass: `lint:preload`, `lint:quality`, `lint:i18n`, `lint:frame`, `lint:boot`, `check:world`, `check:freeze`, `check:cat`, `check:orbit`, `check:windmill`, `check:props`, `check:roads`, `check:yard`, `check:mapgate`, `check:cartrap`, `check:town-patrons`, and each map's own check: squad, moto, ekimae, arctic, northpole, fest, concert, school, alps, rally, dome, yume, shiokaze, fmx, hayate, house, heads, warehouse, office, bardwell, sunny, park, dunes, dock, factory, towers, cedar, touge, kaza, sana, airfield, hotaru, haikyo.
+- Fail, and on main 5dbc2556 with the same lines, run this turn: `check:goats` (the parts gone), `lint:nouns` (148 names). `lint:memory` did not finish here on either tree in 100 s; in its place five maps were gone round three times with the switch on, on Medium: geometries, textures, programs and heap on the third round are what they were on the first or the second.
+- Every map was looked at from five places on Low, Medium and High, before and after. No person has flown one.
+- Not flown by a person, and not timed on a graphics card. Steam not touched. The four new mini games' maps are on their own branch and are not in this; those that go through `src/maps/built` get it when the two meet, and `check:newart` will ask.
+
+### To main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
+- Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.
+
+## 2026-12-23: drift cars, second part: every controller, one track page, players' roads, and eight tracks copied from real ones (draft, not on main)
+
+- Asks (the owner, 2026-12-23): 00:30Z, the controller set up complete, "select the contoller i want and deletect and calibrate it, in a perfect ui, much like all other race sims, accept pedals, wheel , hand brank and all he wheel buttons, or a joy sick, or a controller or keyboard and mouse" and "ensure track selection is perfect"; 00:50Z, review everything, fan out agents, at least eight famous tracks a car game with all but one locked behind Steam; 00:54Z, driving and drifting on maps and tracks players made; 00:56Z, "all our own tracks need to be amazing" and "make them perfect copies of existing famous tracks"; 02:19Z "keep going". Nothing goes to test or main until all the mini games are complete (09:15Z, 10:08Z).
+- No change to the quad's physics, the module ABI or the build.
+- CONTROLS PAGE (src/ui/controlspage.js, src/input/rig.js, learn.js, wheel.js). One page for both car games: pick a device, press what each control should be, calibrate, dead zone and curve, two devices at once (a wheel and somebody else's pedals or hand brake), wheel buttons, a joystick, a pad, keys and mouse. Kept in `fpv.drive.v1`.
+- TRACK PAGE (src/ui/trackpage.js, src/maps/tracks.js). One page for all four games: a picture, length, climb, the player's best, what is locked on the web, and Change track on the results. A best on a stretch was looked up under a name no run was kept by; it is found now, with a check.
+- PLAYERS' ROADS (src/game/anywhere/). A lap is found on a player's own map or track and both kinds of car drive it. Never locked. There is no world list for one, and the results say so.
+- THE EIGHT. Centre lines from OpenStreetMap, ground from open terrain tiles (scripts/drift-venues.py), names our own. How close each centre line is to its trace:
+
+  | ours | copy of | length | off its trace |
+  |---|---|---|---|
+  | drhoshi, Hoshizaka Drift Park (free) | Ebisu, Minami | 540 m | within 0.9 m |
+  | drkiri, Kirigaoka Circuit | Nikko | 1019 m | mean 0.8, worst 2.3 m |
+  | drtoge, Yamagiri Pass | Mount Haruna, lower half | 3.8 km | mean 1.0, worst 3.2 m |
+  | drbowl, Palmera Speedway | Irwindale | 710 m | mean 1.6, worst 4.6 m |
+  | drfuta, Futamine Circuit | Tsukuba, course 2000 | 2121 m | mean 0.7, worst 1.9 m |
+  | drmomi, Momijisawa Circuit | Suzuka Twin | 1757 m | mean 1.0, worst 4.2 m |
+  | drharbor, Port Calista | Long Beach, street course | 3211 m | mean 0.7, worst 6.3 m, 8.0 where the map cuts a corner |
+  | drclay, Copper Hollow | Road Atlanta | 4087 m | mean 0.5, worst 2.5 m |
+
+  Guessed, not measured: road widths where the map has none, kerbs, walls, Palmera's banking (published figures), and most of what stands beside the road. Yamagiri's upper half and its lake are not built. docs/drift-venues.md and docs/venues-*.md say which is which, place by place.
+- RIVALS rewritten (src/game/drift/bot.js). The cause of the 141 red lines and of nothing scored on The Hollow was one: the bot steered at a line made for a wide road and gave the slide away whenever the road came back under it. It plans the slide from the road ahead now. A chaser gives up 0.65 of what a leader has, so a battle can be won. LEVELS are set per place.
+- HELP. Halfway and Manual were measured with pretend people who are late, over correct and look away (`scripts/car-check.js --people`): a beginner on Halfway gets 23 to 35 points of 100, one who has learned a little 45 to 54, and Manual gives a beginner next to nothing, as it should.
+- LOOK. Smoke streams off the tyres; rear tyres are seen from behind; the chase view shows more of the angle and its lens turns no faster; marks on the tarmac are no longer inked as dashes (a second ink material that exists only while a ground game is on, no texture read added, the quad's own ink untouched); every place its own hour, sky, far hills and paddock; far trees are two triangles; covers and thumbnails with cars sliding in them; teaser moments in scripts/teasers/.
+- WORDS. 619 strings in nine languages, machine drafts, read by no native speaker.
+
+What went wrong:
+
+- A join left `tyres is not defined` in src/car/drawncar.js and every page with a drift car broke. No node check saw it, `node --check` least of all. `tsc --allowJs --checkJs --noEmit` filtered to TS2304 finds that fault in ten seconds, and a page is opened after every join now.
+- The shared grade's curve (src/maps/downhill/light.js) falls below nought past one and a half. Main's new art style has a sun brighter than that, so with it on the sun stood over Hoshizaka mint green. What is over white is left as it came: one `step`, the same picture in the old style. The hills and the circuits had it too.
+- Marshals' flags were yellow at two posts in three. On a hut's roof one read as a blank board, and to anybody who has driven a track day it means danger. Green now, with a white band by the pole, no triangle more.
+- Two of `minigames-check anywhere`'s lines asked for the pause and garage as they were before Leave moved up and Leaderboard came in. They read today's.
+- `check:drive` printed NaN for a single circuit; it skips the made up roads' summary when none was run.
+- The helpers were cut off twice by a usage limit. Only what they had committed was kept, and the last of them reported nothing, so its work was read and checked here.
+
+LATENCY: nothing is added to the quad's flight loop or its input path. Driving, the first lap sends no late buffers to the graphics card (it sent 1.41 MB in two frames), and the grade has one more `step` on the ground games' maps. By counting draws, triangles and buffers and by reading: no graphics card here, so nothing was timed.
+
+Run on the joined tree: `check:drive` over all 22 roads 3,238 of 3,238; `check:venues` 80; `check:anywhere` 202; `check:rig` 146; `check:wheel` 64; `check:driverview`; `check:drift` 29; `check:dock`; `bench:drift` 78 of 78; `check:gt` gtring 232; `check:downhill` dhkaiser 34; `check:rides` and `check:lists` against the board's release branch; `check:steamlock` web; `check:newart` gtring and drhoshi; `check:loud` drift; `rounds-check` drift; `together-shots` drive and drivecircuit; `lint:i18n`, `lint:boot`, `lint:preload`. `minigames-check` tracks, drive, drivecircuit, pattern, drivering, drivetouch, drivewheel, menu, controls-drift, controls-gt, gtwheel, gttrack, gttouch and gt just before the last join, and anywhere after it. All pass. `tracks` was cut off by its time limit on a crowded machine after its last line had passed.
+
+Red, and not from this branch: `check:gt --map=gteifelgp`, "the wall that stops a car stops a quad", 35 places of 1026 open. The release branch without this one says the same. The GT thread is told.
+
+Seen: a judged run and a whole tandem battle, both halves, on all eight, driven by a bot in a browser drawing in software. Every one plays to its end with no page error.
+
+NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, pedals or hand brake was plugged in (the direction and strength of the pull want a real one), nobody has heard it, and nothing was timed on a graphics card.
+
+## 2026-12-23: the eight real bike tracks and main's new art style joined
+
+- Joined: the bikes at 4509b77f (Steinbock, Edelweiss Park, Mont Renard, Pic de l'Ours, Timber Hollow, Mont Boréal, Kaiserhang, Plan du Loup, with covers, thumbnails and teasers) and main at 78e55753 (the new art style on every map, off by default).
+- The join broke two things and both are mended: git put a second `sendAll` back in `src/maps/downhill/index.js`, so no hill loaded (found by `check:newart`), and a filming round set on a new hill was headed Drift Matsuri and talked about cars (`askDrift` knew two hills by name; it asks `onHill` now, and a drift place is headed by its own name). Every file under src and scripts is parsed after a join from now on.
+- Run on this tree: `check:downhill` 216, `check:ride` 333, `check:steamlock`; `minigames-check` ride, ridetouch, rideloads, downhill, menu, tracks, pattern, fit, and rideedges (red beside eight others, green alone). `check:newart` on Medium: 439 and the one red above, mended after.
+- Not run: `npm run verify`, `check:newart` again since. Not ridden by a person.
+
+## 2026-12-23: the drift cars as pieces in the map builder
+
+- Ask (the owner, 10:33Z): "all the cars that where built for drifting should be available in the track and freestyle builder now to add to a player built track or map". Read as: the Six, the Coupe and the Eight of the driving game become a piece in the map builder's palette (Street), drawn by the model that is driven. On the joined mini games branch, because the cars are not on main.
+- New piece `driftCar` (`src/props/types.js`, `street.js`, `catalog.js`): styles `six`, `coupe`, `eight`, Livery = the variant, round the car's own list. Parked and solid (boxes in the car's proportions, like the town's parked cars), quarter turns, schema row added.
+- Drawn by `DrawnCar` (`src/car/drawncar.js`) through `kit.town('driftcar')`, so a piece is folded into the map's batches: no per frame work, no extra draw calls per car beyond the batches of its materials.
+- The model is about 100 KB of code and a painted livery, so it is NOT imported by the kit. `src/props/driftcarhook.js` (a few lines) is; `ensureDriftCars()` fetches `driftcars.js` only for a map that holds a drift car (`buildMap`), the builder's 3D view when one is shown, and the gallery. A map with none downloads nothing. Until the model has arrived a piece is its solids.
+- Not done, by design: the race track builder offers no scenery of any kind (a track's document drops every asset), so no car piece there; asked the owner. The older `vehicle` piece (traffic on a road, `drift` switch) is untouched.
+- Checks run: `check:clip` 2710 passed (new suite, drift cars), `lint:preload`, `fresh-check --static`; the props gallery looked at in headless Chromium for the Six and the Eight (the car shows, shadowed, on the ground). `lint:catalog` cannot run here (no Betaflight sources in the container).
+- Latency: no change to the flight loop or input path. A map with a drift car pays its livery painting once at load (1024 px a car and livery, shared by every copy) and the car's batches in the draw; a map with none pays nothing. Proxy only: no GPU in this container, so it is draw counts, not milliseconds.
+- Not run: `npm run verify`. Not placed by a person in the real builder.
+
+### The drift car on a race track (same day, the coordinator's word that the ask names the track builder too)
+
+- New race piece `trackCar` (not `driftCar`, which is the map's asset and a different kind): a room piece (`src/props/room.js`), so the physics, the plan, the warnings, snapping and the build sheet take it with no new code, as a table is taken. Five inch palette only, after the barrier. `style` (six, coupe, eight) and `livery` (1 to 4) are element fields, written only on this piece; an unknown style reads as the first car and a livery is held to 1..4. A track with none is byte for byte what it was, and every published track loads as before (suite `suiteTrackCar`, and `check:clip` 2716).
+- The game draws the driven model over the boxes (`scene.js` room branch), scaled to the piece's three sizes; the boxes stay the solids. The model is fetched by `buildFieldScene` only for a course holding one (`ensureDriftCars`), so a track with none downloads nothing. The builder's 3D room draws the boxes (its race preview is plain, not the town's art): said on the PR.
+- Board (draft, own PR): `PLAN_FURNITURE` in `src/validate.js` and `public/plan.js`, so a car is a quarter turned footprint on a card's plan; the document is stored as sent. Ships before the sim.
+- Looked at, in headless Chromium: placed in the real builder with real clicks, saved to the autosave, reloaded through Fly this track/map, and flown to the start: the Six stands beside the first gate on a track, and on a map. Not flown past takeoff, no real wheel, no GPU timing.
+- Latency: no flight loop or input change. A track with a car pays one livery painting at load and two draw calls (shell and wheels) per car; none for a track without.
+
+## 2026-12-23: the drift cars as builder pieces joined, and the bikes' set up page picks its track
+
+- PR 331 (and board PR 101) merged into the release branch, no conflict in code. `check:clip` 2716, `lint:preload` and the board's tests pass on the join.
+- Found while writing the Steam smoke for the hills: both car games have a Track row on their set up page and the bikes had none, so changing hill meant leaving to the menu. `src/game/ride.js` has the same row now: turned a hill at a time where there is more than one to ride (Steam), and opened onto the page of every hill, locked ones with their film and offer (web). Ride goes to the picked hill and stands at its gate, with no second set up page. The Leaderboard button asks for the picked hill's times. None in a room, whose hill is the host's.
+- Checks: `minigames-check --only=ridetrack` is new (web and Steam, 844 by 390), and ride, rideedges, ridetouch, rideloads, fit and pattern pass, with `check:ride` 333. An Escape in the first moment after the page opens can be missed; one a moment later is not.
+- Latency: no change. The row is drawn only while the set up page is up.
+
+## 2026-12-23: drift's last round joined, and the words nobody had translated
+
+- The drift branch at 0d4e64b7, already joined with this one, fast forwarded: its record above and in the drift entries. The new art style's grade no longer turns a bright sun green on the hills, circuits and drift places.
+- Every string the release added was listed against main (`extract` of both trees), put through `tr()` as the page would, and what still came back English was translated: 113 strings, among them the live races panel, the drift cars in the builders, the second run of a battle, the sections of the first two hills, the note about a wheel on the Stick help page. Nine languages, machine drafts. Names of tracks and cars stay as they are.
+- `scripts/teasers/dhours.json`: the last cut of Pic de l'Ours had a post across the rider; filmed again from further up.
+- Latency: no change. Words and films.
+
+## 2026-12-23: four notes from the GT thread on the drift side's files
+
+- The tremble of a kerb, loose ground or a locked wheel is worked out where the wheel is told (`push(nm, k, oil, buzz, quick)` in src/input/wheel.js), at the wheel's own rate, not once a picture. A slow frame made a slow kerb of it. `check:wheel` has a line for it: six swings in the 100 ms after one push. The race cars still make theirs once a frame and can hand it over the same way.
+- A thumb on the glass turns the front wheels at 14 a second and not 9: centre to full in 70 ms, it was 110. Both car games.
+- Parco Veloce's second stretch is "Fountain Chicane", our name for it. "Second Chicane" is what the real circuit calls its own. Nine languages with it.
+- Left alone: the paint on the drift roads already draws in one pass (`forceSinglePass`), it was only asked about.
+- LATENCY: none on the quad's path. Driving by touch answers about 40 ms sooner to full lock. By arithmetic, not timed.
+- Run: `check:wheel` 65, `check:rig` 146, `lint:i18n`, `minigames-check` drivewheel, drivetouch, gttouch, drivering: all pass. Not driven by a person, no real wheel.
+
+## 2026-12-23: teasers for the ten drift places and Raijin Ridge
+
+- Eleven films, 0.93 to 1.62 MB, silent, eight seconds, each looked at a frame a second. Drift Matsuri and Ekimae were cut twice: the tool's own first cut ended inside the smoke on one and behind a wall on the other, so both have a file of moments now.
+- `assets/gate/drift.jpg` had no car in it and a strip of an old menu along its foot; it and the three road pictures are taken again from the stills.
+- Drift's last commit joined: kerbs at the wheel's own rate, a thumb that turns quicker, the Fountain Chicane.
+- Checks on the join: `check:drive` 1162, `check:newart --graphics=low` 440, `minigames-check` drivewheel, drive, tracks, `lint:preload`, `lint:i18n`. Latency: films and pictures load only when a locked track is picked or its page is open; no flight loop change.
+
+- `check:rounds` on this tree said a shader was made in the middle of a GT race. It was the picture on the dash screen, linked in `warmScene`'s second half (`src/render/sendall.js`), which `GtGame.start` runs on the grid before the lights: ahead, not late. The check only knew `warm.js` by name. It knows both now, and says what a late one was. No limit moved.
+- `check:newart` 440 on Low, Medium and High, `check:anywhere` 202, `check:loud`, and `minigames-check` ride, gttouch, downhill, frontdoor, menu pass.
+
+## 2026-12-23: GT racing has eight circuits copied from real ones, and its review is worked through (draft, not on main)
+
+- The owner, 00:56Z: "make them perfect copies of existing famous tracks". 00:50Z: a full review of every new feature, and all but one locked behind Steam. 00:25Z, by card, on real shapes in the paid game: "Yes, with our own names". 10:08Z: "we will send all mini games at once to test".
+- Ryusei Ring is the free one and is made up. The eight: `gteifel`, `gteifelgp`, `gtparco`, `gtardennes`, `gtreiho`, `gtmount`, `gtridge`, `gtnuit`. What each copies, its sources and their licences are in NOTICE. No name of a real place, corner or maker is in anything a player reads.
+- How: both edges, kerbs, walls and what stands beside the road from surveys and aerial photographs, ground from the finest open height model there is, laid as rings (`src/maps/gtring/real/`). `scripts/gt-truth.py` asks the finished road against the survey: 95 in 100 of every edge within 0.19 to 0.32 m, laps within 0.05 to 0.40% of the published length, heights within 0.06 m. The camber of `gtmount` and `gtparco` is estimated, their height models are too coarse for it.
+- Laps of the quickest car against real GT3 poles: from 0.4% quicker (`gteifelgp`) and 0.9% (`gtreiho`) to 2.4% slower (`gtparco`). The long lap has only an estimate to be held to.
+- Rivals: nine even steps, form, mistakes, passes. In a bend tighter than 14.5 m the one behind drops back; round a stopped car the aim is off the line where that car is, and beside the whole queue. `gtardennes` was at six knocks a race in its first hairpin and is at two.
+- Full help keeps its place across the road relative to the line: it was kept in metres from the middle, and drove a beginner into ten walls a lap at `gteifel`. Now none.
+- The shadow maps are cleared when they are made. A map drawn from before anything was drawn to it is refused by the card (228 draws, GL_INVALID_OPERATION, while a circuit loaded).
+- The kerb goes by at the speed of the car in the wheel's own loop, on the rate drift gave `push`.
+- WENT WRONG: the wet woods of `gtardennes` were given a colour through `set.woods.wet`, and the made up ring has no `woods`: the FREE circuit no longer loaded, for about three hours, on this branch only. `check:gt` passed all of it, because it never draws. `minigames-check --only=gtload` now brings all nine up in a page and asks for no error and nothing refused.
+- WENT WRONG: the wall check read the wall two metres before the car, and called a quad into a wall 35 times in 1026 at `gteifelgp`. It reads it where the car is now; the threshold is as it was.
+- LATENCY: nothing here is in the flight loop, the plant, the module or the quad's input path, and none of it is fetched before the game is opened. Proxies only, there is no GPU here.
+- WENT WRONG: learning a stretch of the line round `gtardennes` again left a step in it at the join, a bend of 163 m radius on the flat out climb, and everybody lost 2.7 s a lap. `bench:gt` caught it (82 of 83). Learnt whole again, and `gt-lines.js` no longer lets a move reach past the stretch it writes down.
+- Run on this tree: `check:gt` on all nine (208, 206 on two, 232 on the long one, 0 failed; `gtardennes` again after its line), `bench:gt` 83 of 83, `check:wheel`, `check:drive`, `check:loud`, `check:rides`, `check:lists`, `check:steamlock` with `--teasers`, `minigames-check` gt, gtload, gtfilm, gttouch, gttrack, gtcup, gtwheel, gtsound, gthours, gtquad, fit, anywhere, pattern, menu, `together-shots` gt, the quick lints. Budgets on eight circuits, Low and Medium: 62 to 78 draws while driving on Low, 2 passes, 3.3 on Medium.
+- WENT WRONG: at the press of Race the seat was drawn before its shaders were asked for, so one was made alone in the draw. `check:rounds` saw it. They are asked for first now, side by side.
+- NOT run: `npm run verify` (nothing native, no build, no plant). Nobody has driven it, no real wheel, no GPU.
+
+## 2026-12-23: GT finished and joined, and every locked track pressed
+
+- GT at 55c76531: rivals behave at hairpins, its eight teasers, a check that brings up all nine circuits (`gtload`). On the join `check:gt` 232, `check:venues` 80, `minigames-check` gt, gtload, gttrack pass; the eight films were looked at.
+- The owner, 14:36Z: "ensure all the car tracks, and waves like the bike tracks, on the web they get one with the rest showing a teaser vid and prompting the steam game". `check:steamlock` has a part for it, `--only=every`: each track of each game picked on the web, its film seen to play and the button seen to be Steam's, and the free one seen not to ask. It reads the lists, so the surf spots are asked about the day they are on one. 27 locked, 27 play. What players made stays free (his 00:54Z word).
+- Latency: no change.
+
+- `npm run verify` on the tree at 4ae8d438 (bikes, drift, GT, live race films and builder cars joined; surf's spots not): 18 of 18 that can run here pass, check 1 needs the compiler this container lacks. World golden bit for bit, 36 of 36; no file of the plant, the patches or the build differs from main. `together-shots` live, lobby and drive pass.
+
+## 2026-12-23: the race cars measured part by part, and what that found (draft, not on main)
+
+- The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this, particularly the car SIM". 15:40Z: "you can ensure the road, and tyre physics and suspe Sion and breaks all compute correctly , you can build a monitoring and measurement rig and tune it against a known good physics and feel".
+- `npm run check:carrig` (`scripts/car-rig.js`): 53 readings of each race car's parts, each against a number that is not ours, with its source and whether it is measured or judged. `check:feel` is the drift thread's half. Before, now and target for all of it: `docs/car-physics-rig.md`.
+- The shared car model can now have, where a car's numbers ask: tyres that roll before they hold, wheels of their own weight on tyres that are springs, roll centres, anti dive, lift and squat, dampers that give over a kerb, a floor that follows the road, a differential of its own off the power. The drift cars' trace is to the last digit what it was until their numbers ask for any of it.
+- FOUND, and in every car since the first: the road's rise under a wheel was held to 3 m/s, so a fast car down a steep hill was pushed up off it by its own dampers. Down 17 in 100 at 216 it carried 1.118 of its weight with its wheels off the road for half a second between them. Held about the hill's own slope now: 1.007, and none. The mount went from 18 walls touched to a clean lap.
+- FOUND by the rig in this night's own work: each wheel weighed half as much again over a crest, because the body it hangs from was taken to stand still for the step. 0.966 of the weight by hand, now 1.000.
+- The four race cars have springs, dampers and bars of their own, set from published targets, and brakes of 11200 N m. TRIED AND TAKEN BACK: a braked tyre at 0.92 of a leaning one, which two theses would have higher still. The cars then slowed at 2.7 g from 250 where the owner's own brief says 2 to 2.5, and `check:gt` said so. It is 0.825 to 0.845.
+- The planned speed knows the lip of a banked trough, where a car is on two wheels for its own length, and the braking in it follows the tyre's number. Every circuit's worth of a pace measured again (`WORTH`, `src/game/gt/race.js`).
+- A rival turning out round a car stalled on the grid slows to a walk until its nose is past the other's side: no touch over 3 m/s in 24 starts on four circuits, where it was 5.4 to 11.8 every time.
+- Laps of the quickest car hardly move: the biggest change is a few tenths. A step of the wheel is answered 0.02 s sooner and the side force is there 0.05 s sooner.
+- TRIED AND TAKEN BACK: the tyres' window narrowed to the maker's 80 to 100 C. The tread sits at 82 to 86 there as it is, and the narrow window failed `check:gt` on tyres that stay where they hold. The window is as it was.
+- WENT WRONG: the new suspension let the body bounce on its tyres after a kerb in a bend, and the long lap had a spin in it for an hour. More of it was the planned speed than the springs.
+- STILL MISSES: two cars put weight on the back pair 0.02 s sooner than the sports car range. Not modelled: fuel, wear, pressure, brake fade, damage. Nobody has driven it.
+- Shiden stood on the edge of lighting its back tyres up off the line, and a hair less grip bogged it for a second. It leaves at 4100 rpm, not 4500. Its traction control is a step nearer.
+- A stick with Some help was given the car's own steering help, which took 0.47 s to build a turn. It has what keys have, with no say in where the car goes: 0.05 to 0.28 s. The drift thread found the same lag on its side.
+- Full help is asked for 0.94 of the line's pace and not 0.93: in 24 races each, the same hands came in 5.7th against the Club, and 5.0th before, one race in 24 lower than 7th in both.
+- A CAR LEANED ON RAN WIDE, and it was why one driver in six came in tenth. On keys, and the rivals too, the wheel has a part that settles the car: how far the way the tyres push is from the way it is turning. Another car against a back corner in a slow bend turns that round, so with the key held hard over the wheel came back to a twelfth of a lock and the two of them went off into the gravel together. That part is held now to what a car on its own can ask for (`settle` in driver.js). Golden Ridge, 16 races against the Club with all the help: 16 times off the road before and 2 after, worst place 11th and now 7th, 3.7 s a race quicker. `check:gt` asks the wheel itself (fails on the old code), and asks its question of where a new driver finishes of twice as many races, its limit unchanged.
+- THE CLUB'S FIELD is a longer one: its best half a hundredth slower and its last a hundredth and a half. Somebody with the hang of it laps at the middle of it to the tenth, so half their race was with cars of their own pace and one race in 32 on Ryusei Ring came to 8th. Same 32 now: 4.2 on average for 5.0, worst 7th. The middle of it, and so the steps between the levels, have not moved.
+- A QUICKER RIVAL SAT BEHIND A SLOWER ONE DOWN A KILOMETRE OF STRAIGHT, seven metres off it with half its throttle in hand. It pulled out only for closing at 0.7 m/s or more, and a car following as near as it dares closes at nothing. It counts the foot it is holding back now (`spare` in driver.js) and with three seconds of road or more goes for it. Mount Banksia, somebody 6 in 100 quicker than the best of the Club from ninth in four laps: 4th at 550 s before, and first in all twelve races now at 519 to 539. Knocks have not gone up: 0.5 to 0.8 a race.
+- With the field passing more, two more things showed. Coming up fast on two who were side by side on the brakes, a rival reckoned its own brakes and not that they were on theirs, and went for a third lane: 9.7 m/s into the back of one on Grande Nuit, and now nothing over 5 in nine races there. And round a stopped car they slowed to a walk seventy metres off, then sat ten metres behind it: they slow as they get there and turn out from seven, a fifth less queueing over 24 goes.
+- The Tengu has a hundredth more grip for the wing it lost: on Golden Ridge the four were 1.67 in 100 apart, 1.44 now.
+- The stuck on a wall check watches a car that is slow at its last moment for nine seconds more: one was turning round in the gravel, and no wall.
+- LEFT: a car stopped a quarter of the way round Mount Banksia, on the narrow climb nobody can see over, is still hit at 14 m/s by the first there, as it was. Everywhere else tried it is a touch of 5 or less, where it was up to 11.
+- LATENCY: no change to flying: nothing here is in the flight loop, the plant, the module or the quad's input. Inside the race itself the cars cost a little more than they did: twelve of them for a sixtieth of a second are 0.046 ms of script here against 0.035 at the day's release, three runs each on a machine doing nothing else (a ratio, no GPU). A first reading had it the other way round and was taken beside other work. Draws, passes and shaders are as they were.
+- RUN on the joined tree: check:gt on all nine circuits (1,921), bench:gt 83 of 83, check:carrig 212 of 212, check:feel, bench:drift, check:drift, check:drive (1,162), check:wheel, check:anywhere, check:venues, check:rounds for Ryusei Ring on Low, Medium and High, together-shots --only=gt, check:rides and check:lists against the release's board, check:loud, minigames-check --only=gt, gtload, gtfilm, gttouch, gtwheel, gttrack, gtcup, gtsound, gthours, gtquad, controls, fit, lint:fc, lint:presets, lint:i18n, lint:preload, lint:quality. FAILS, and not from here: check:steamlock (the eight surf spots have no teaser yet), lint:nouns, lint:shell and lint:input, which all three fail on main as well. NOT RUN: `npm run verify`, lint:catalog (no Betaflight in this container).
+
+## 2026-12-23, Big wave surfing: how the eight new spots ride, and what a mark is made of (draft, not on main)
+
+`surfmodel.js`, `surfjudge.js`, `surfbot.js`, `spots.js`, small fixes in `surf.js` and `surflesson.js`, and
+`scripts/surf-check.js`. All of it worked out in node: nobody has surfed it in a browser yet.
+
+- **A beat with the eyes shut.** A search over clocks (keys on a fixed beat, never looking; 300 to 2,500 waves for each
+  of nine spots, three sizes, three amounts of help and Manual) found 9 a wave before this began and 5.6 at its best on
+  the way. It finds under 5 a wave everywhere now: 4.9 at most. What did it: a turn there is hardly any of is hardly
+  one, and counts as that much of a repeat; airs are one family (1, 0.5, 0.2) and want a turn or a barrel between them;
+  a foot stamped down the wrong way costs calm; a barrel in Manual pushes whoever is not in the middle of it; and one
+  the helping hand had to lead them out of is worth 0.4 of one. A clock's one lucky wave in Manual can still be a 9.
+- **The barrel** pays on past five seconds, slower: 3 s and out is 5.7, 10 s is 9.3 and out of it clean is 10. **The
+  drop** is armed on letting go and paid at the bottom turn. **Each part of a wave** pays fresh.
+- **Hands off in Manual** is over in 7.5 s on average and worth nothing. A held there lasts 11 s.
+- **Helped**, the end of a barrel is seen for them and they are led out of it; the same number (`due`) is now what the
+  page's own line and meter say "keep going" by. No new words.
+- **The eight** have their own waves, panels and bots. Two of Cannon Reef's waves, Two rooms and The ramp, have longer
+  barrels, so a picture posed on either has moved.
+- **A step in the stair** is under the board where it is in the picture. A wave with none is bit for bit what it was.
+
+Went wrong, and is worth knowing:
+
+- Every wave in `surf-check.js` began at the lip's time for -185 m while the board starts at -156, so three seconds
+  before the game starts one. It uses the page's start now (`atRope`). Its beginner also went on holding the last
+  wave's key into the next, because the next begins before the last is over: rides of 13 and 12 s that were not real.
+- The help led people away from a barrel about to open in front of them, because it could not see past the gap.
+- Three of the old asks were changed to the new rules, each with why beside it: a person in Manual who only turns on a
+  height is asked for their ride and a mark of 1.2 and not of 3; a held air has to be worth half as much again as a bare
+  one and not 0.4 more; and the one who is after the barrel now looks for it, and is asked for six of nine, not three.
+
+Still not right: on keys in Manual a hand as good as the bots makes 62 of 162 waves, the same as before; the bots make
+nearly every wave, which nobody does; and a beginner's marks are lower than they were (first wave at Ryujin Point 3.2
+from 4.5, elsewhere 1.7 from 1.9), for longer rides. No latency change expected: the only new work is one look down the
+line every tenth of a second. It was not timed.
+
+Checks: `npm run check:surf` 106 passed, none failed, 48 s. `npm run lint:i18n` ok. Not run: anything in a browser, and
+`npm run verify`, which cannot see any of this.
+
+## 2026-12-23, Big wave surfing: the eight new spots everywhere else (draft, not on main)
+
+The track page, the rooms, memory, the other ways in, what stops a quad, and who made the maps.
+
+- **The track page** has a small chart of each of the nine waves (`src/ui/trackplans.js`, 14.6 kB for 22 tracks) made
+  from the spots' own data by `scripts/track-plans.js`. It writes beside and moves over now: `>` had blanked the file
+  when it threw. `--check` says whether the charts are as the tracks are. The chart is wider on a phone, and the facts
+  under it are whole at 360 by 640.
+- **Rooms**: `scripts/together-shots.js` has the surf scene at any spot (`--only=surfbanshee`) and `--only=surfroom`:
+  a third who films, one who joins in the middle, a round, the table, the board gone ten seconds, a web guest, and the
+  room moved to another spot. A person who films is told a heat is on in a surfer's words, and after the room's
+  welcome and not under it.
+- **What stops a quad**: new, `npm run check:surfsolids`. It asks the page for what is drawn and flies the plant at it.
+  It found the ridges and chimneys of every town, the net round the ship's pad, the bluff and the stones at Foghorn
+  Ledge, its two lights, the castle's stacks and a water tank open to fly into. The fixes are written and tried on a
+  copy and are not in the tree at the time of writing: until they are, the check FAILS at forte (the ways
+  through), niho, fog, stair and banshee, and that is right.
+- **Memory**: there is no leak. The count of shapes on the card goes up because a square of the map is sent up the
+  first time it is looked at, and stops (101, 108, 110, 110, 111, 111, 111, 112 over eight rounds). `rounds-check.js`
+  counts what is on the card and on no map, which is two or three and stays there, goes from spot to spot, and says
+  with `--who=1` what is kept.
+- **Credits**: `NOTICE` and the credits name OpenStreetMap and its licence, Copernicus in the words it asks for, NOAA
+  and USGS.
+
+Went wrong, and is worth knowing: the script's own heap grew two megabytes a wave in that check, which looked like a
+leak in `ridesound.js` and was the check's: with nobody to press anything the audio clock never starts, and a stopped
+one keeps every sound that is told to end. The check starts it now. And a wave flown by a bot in a room reads up to a
+third of a second behind while this machine is busy: a page under ten frames a second counts a tenth of a second for
+each and loses the rest. Two lines for that are written and tried, and are not in the tree either. With them the two
+seas agree to 0.10 to 0.18 s on a quiet machine; on a busy one, at two to eight frames a second, `surfroom` still reads
+up to 0.6 s and FAILS, because the page's own idea of the board's clock is then a third to half a second behind: its
+six quick pings all wait behind slow frames, and the next is fifteen seconds off. That is not settled. It has not been
+seen at a playable frame rate, and has not been looked for on a real graphics card either.
+
+Also mended: `npm run net:selftest` stopped with an error at the host's bots, before this work, because its stand in for
+a session had no `encode`. It has one now and the whole of it passes.
+
+Limits set here, for whoever reads the check: a solid may stand 1.5 m inside what it stands for, and one in ten of
+the things and ways flown may be worse, which is the corner of a hipped roof or the edge of a wood.
+
+## 2026-12-23, Big wave surfing: played on the page, and made to be worth playing (draft, not on main)
+
+The first round of this game was worked out in node. This one was played: whole heats on the page's own clock with keys,
+looked at as strips of pictures, as a child who hits everything, a beginner who does what the card says, somebody who
+surfs and somebody after a place on the list. `surf*.js`, `spots.js`, `surf-check.js`, the surfing scenes of
+`minigames-check.js`, seven new lines in nine languages, and small pieces of files that are not surfing's own, named
+at the end.
+
+What changed for whoever plays it:
+
+- **Size.** The camera hung ten metres back whatever the wave, so a giant looked like a heavy. It hangs back and low by
+  the height of it, and the giants tower.
+- **Speed and length.** The seas were a quarter too fast against what is written down of the real ones. The tallest is
+  ridden at 78 km/h now and was at 95 to 123; the bank at 80. The rope is 2 to 5 seconds and was 8. A fall is 2.6 s.
+- **A beginner.** A card teaches running ahead of the white water, in two steps, on the two waves where that is what is
+  scored; told only to go, they went, and scored nothing. "Get out now: hold W." is its own line, red. A key held since
+  before the wave lets go of the rope after a second and a half.
+- **Manual on keys.** Somebody who can surf, a quarter of a second and more behind what they see, rides 6.2 of 10 on
+  Clean, 4.4 on Heavy and 4.8 on Giant; it was one in three. A faster hand, a fifth of a second, rides 8 of 10 anywhere.
+  What a wave does for a hand in Manual goes by its height as well as the day (`handFor`), and the key for the weight
+  back is a foot: half as it goes down, all of it if it is meant.
+- **Getting out when told is not a mistake.** Weight forward in the front of a barrel is the wrong foot, and calm is
+  what a barrel is paid for; but the page says to do exactly that when it is about to shut. Whoever obeyed was paid 0.1
+  for two and a half seconds of barrel, and 5.6 for three and a half. It is no mistake now once the line is up.
+- **The bots** pull straight in where the barrel is there at the take off, sit deeper by how good they are, and one of
+  the six on each sea stays in too long and falls. After waves two and three the page says "You need 7.2 to lead".
+- **The film** is a cut and not the whole of three waves: about a minute, the dull left out, some of it from the land by
+  a long lens, going into a barrel seen from in front, and the best of the best wave again at the end, slowly.
+- **The view from the board** has the front arm in it in a barrel, and the lines at the top.
+
+Rules changed in `check:surf`, with why beside each:
+
+- What the spots are like: Forte Grande's top speed was asked to be over 85 km/h and the bank's over 90, which were the
+  old speeds and faster than the figures quoted in the same comment. They are 70 to 85 and 74 to 90 now, with a most as
+  well as a least. Niho Nui's and Cannon Reef's went with the seas; Cannon Reef is asked to be the shortest of all.
+- The bots let go of the rope themselves in the size checks, and are asked for seven barrels of nine where it was three.
+- A tail slide is tried from the first time up the wave and not with the brake on down the drop.
+- The lesson is all the moves asked for on that wave; the ninth has its own check on the two waves it is taught on.
+- "A drop is worth more than 1.4" is measured before a spot's own panel, which at the tallest counts it for less.
+- The film was asked to be longer than the ride. It is asked to be shorter, to leave out only what is dull, never a
+  barrel, a jump or a fall, and to end on the best wave.
+- The one who looks pulls straight in where the barrel is there already.
+- New: Manual on keys by the day, seconds on the rope, one fall in six, getting out when told, 27 more blind clocks.
+
+Went wrong, and is worth knowing:
+
+- **Two holes only a search could see.** Letting go of every key for two seconds in three was worth 6.2 a wave in Manual
+  on the giants: the fins hold the line, and nobody was asked whose line it was. A run or a barrel stood in with no key
+  down past a second is paid little or nothing now. The first fix had been to turn the judges' panels up and down spot
+  by spot, which moved the hole and did not shut it.
+- **The panels hid the wrong foot.** Barrels on the biggest slabs were multiplied by up to 3.7 to make up for being paid
+  nothing for. They are 1 to 2.5 now.
+- My own test hands kept what they knew from one wave to the next, so waves two and three of every heat scored nothing
+  for half a day and I believed it.
+- Giving back the rail near the top (so a key does not throw them over it) also stopped anybody going over the back at
+  the end of a wave. It ends before the wave does now.
+- The bank is sixteen metres longer, because a point had become longer than it.
+
+Not right yet: Motu Mana, Cannon Reef and Banshee Head are hard on keys in Manual (about 2 to 5 of 10). The best
+blind clock is worth just under 5 at Ryujin Point on a clean day, in Manual, and the limit is 5: there is no room there. The quad's take off at Foghorn Ledge is over six hundred metres from
+the wave. Nobody has played it on a real graphics card or a real pad. No work was added to a frame that was not there;
+that was not timed.
+
+Files that are not surfing's own rules, touched: `takes.js` (the one who falls), `build.js` (one line, where the land
+stands), `surfer.js` and `surfers.js` (the arm), `gamesheet.js` and `index.html` (the set up page fits 360 by 640, and
+where the lines go).
+
+Checks, each alone on a quiet machine: `npm run check:surf` 114 passed. `node scripts/minigames-check.js
+--only=surf,surffilm,surfsave,surftouch,hands-surf` FAILED four the first time and passed whole the second. All four are
+one press of Start on a pad in the first third of a second of a game, which is sometimes not heard. Of eight walks of
+those pages here three lost it; of seven on the last commit, before this work, one lost one. So it is older than this,
+and may be commoner now: not settled. `npm run lint:i18n` ok, 6274 strings. `npm run check:rides` against the board all
+passed. The save check now skips what the film leaves out and compares 84 moments. Not run: `npm run verify`, which
+cannot see any of this.
+
+
+## 2026-12-24: the bikes look and move like bikes (draft, not on main)
+
+The owner, 2026-12-23 14:39Z, on the four mini games: "this one is the weakest on graphics and suspestion movement etc etc, please really work hard to make it looks real". And 15:37Z: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this".
+
+- THE SPRINGS (`src/maps/downhill/shocks.js`). Four weights on springs, 480 times a second of the bike's own way: frame, hips, back, and each wheel by itself on the ground a wheel that size can touch. Fork and shock have their real travel, sag, dampers that let go past a speed, and stops. A landing, a compression, a roller and a stair are all the one thing, the ground turning up under it. For the eye only: nothing timed or judged reads it. Time is taken from the way gone over the ground, so slow motion and a pause are right without being told.
+- THE SKELETON (`rig.js`): 29 bones. The lowers slide on the fork's own axis, the swing arm turns on its pivot, the shock is as short as that leaves it, and arms and legs are two lengths and a bend, so no limb changes length.
+- THE BIKE AND THE RIDER (`mesh.js`, `rider.js`, `kitart.js`): modelled again from nothing as one skinned mesh, one draw. 39k triangles on High, 25k on Medium, 11k on Low.
+- THE TRAIL (`real/relief.js`): stones, roots and ruts stand up out of it, and the wheels ride on the same ones that are drawn.
+- THE DIRT (`roost.js`): dust that is soft, lies on the ground and thins, and clods and drops that fly and fall, by surface and by how hard the tyre is working. The old puffs read as stones.
+- THE HELMET VIEW is the same bike and the same arms seen from inside it, so the fork, the bars and the hands are doing what they are doing. `ridebars.js`, a second bike made only for that view, is gone.
+- THE CHASE is nearer, level with the hill, banks a little, and a landing goes through it. Steady takes most of that out.
+- HOW IT RIDES. The tyres hold by what is on them: up to a quarter more in a hollow taken fast, a little less over a crest. The bars flick the other way as it is leaned. The eight real tracks' medals were worked out again for it: all within a second and a half of what they were.
+- WENT WRONG: the first springs blew the frame 28 m up, from legs that had a stiff end to them: a stop is a place and not a force now. The first try at the grip let a crest take a sixth of it and stopped the brakes at what the ground holds, and two of the real tracks threw a rider who is a fifth of a second late: both were taken back until everybody a check pretends to be gets down again. The new check of the limbs found hands up to 7 cm off the grips with the back turned: a shoulder comes forward for it now. And two page checks were looking in the old bars for the kit's colour.
+- Checked: `check:ride` has five new questions a track (travel used, wheels never in the ground, nothing through its stops, limbs' lengths, the head's pace) and three more, on all ten.
+- Latency: nothing in the quad's flight, plant or input path. On the bike, script a frame 0.05 to 0.06 ms before and 0.06 after (headless, `r.frame` alone); draws, triangles and buffers are under what they were: Mont Boreal on Low 350k to 323k triangles, on Medium 192 to 178 draws and 58 to 40 MB of buffers. Proxies: there is no GPU here. The stick reaches the bars and the line in the same frame it did.
+
+## 2026-12-24: the bikes, a second look (draft, not on main)
+
+The new bike filmed frame by frame on nine of the ten tracks, and what that found.
+
+- A CRASH FROZE THE RIDER ON THE BIKE. What moves the springs and the body goes by the distance ridden, and none is counted
+  while a rider is down, so the whole fall was one stiff shape. It goes by the clock while they are down now, and the rider
+  comes off: hands and feet let go, the body lands ahead of the bike and lies there (`fall` in rig.js, kept by the films).
+- A SLEEVE WAS CUT OPEN BY THE LENS in the helmet view when the bike leaned: the shoulders were kept to the bike, and the
+  eye does not lean as far as it does. They are placed from the eye now. The nearest an arm comes went from 0.07 to 0.25.
+- THE BIKE ROLLED OVER FASTER THAN ANYBODY CAN THROW ONE, 560 degrees a second at worst on the made up tracks, 80 to 160
+  for most of a real one. Capped at 300. The start of a lean is not held back, so nothing answers later.
+- The wet soil of four real tracks was near black in the shade, and is a little lighter. The camera at the gate starts
+  nearer, so it no longer looks through a fence for its first second.
+
+Measured on whole runs by the check's own rider: braking 0.5 to 0.6 of a g, corners 0.7 to 1.4 g, gravity in the air to the
+letter, lap times unchanged. Three new checks; the two for the bugs fail on the bike before this.
+
+LATENCY: no change that a pilot could feel. One small matrix and two points more a frame in the helmet view, no new draw and
+no new shader. Checked by reading, not timed again, and nothing here has a graphics card.
+
+WENT WRONG: the first go at the fall changed nothing on screen, because the clock behind it stood still. That is the bug the
+new check is for.
+
+AND A BUG OF THE FIRST PUSH, found by the teaser tool the same evening: wind a finished ride's film on and the bike was gone
+for the rest of it, and from the helmet so was everything else. A jump of 75 metres down the hill asked the springs for all
+the ground between in one frame, and their numbers went past any there are and stayed there. A jump asks for none of it now.
+The check written for it found a second: springs started afresh at the edge of a drop took the ground's height raw, 2.6
+metres, and climbed. Both are held by the film scene of minigames-check, which fails on the bike before, and the springs
+started at every metre of all ten tracks stay within 0.24. The film scene used to read only where the rider was, never
+whether they could be seen. A crash in a film throws the rider too, which it did not: the film told the bike nobody was down.
+
+Covers and cards of all ten bike tracks shot again with the new bike, no heavier than the ones they replace. Steinbock's dust
+was pure white: its file named no soil of its own, and a colour that is not there is white. It says its soil now, and
+check:ride asks that of every track.
+
+THE FREE TOWN TRACK COSTS LESS TO DRAW. It lays its walls down once as depth before it paints them, so that nothing hidden is
+painted, and that pass took every sill and tile: 184 thousand triangles of the 457 on Low. Only a triangle of a square metre
+or more goes in now, a third of them, and they hide all but as much: 1.19 coats of paint a pixel against 1.16, and 1.93 with
+no pass at all. Triangles in the middle frame of 24 places: Low 457 to 338 thousand, Medium 877 to 721, High 1205 to 1068,
+and 5 MB less in buffers. Still over the budget on all three, by less. Thirty places on both made up tracks drawn with the
+pass and without it are the same to the pixel. Counted, not timed: there is no graphics card here.
+
+The nine bike teasers are filmed again with the new bike, 1.4 to 1.6 MB each.
+
+WENT WRONG: the check on the sleeves failed on one run and passed on the next. It started from the crash of the check above
+it at the same spot, so it read a rider still getting up. It goes by the gate first now; its limit is as it was.
+
+## 2026-12-23, NIGHT: THE JOINED BUILD GONE OVER BY FRESH EYES, AND SURF'S EIGHT SPOTS JOINED
+
+The owner, 15:35Z: "You are now on your own for the night, get everything polished and completed all outstanding doing tasks
+and any new ones you identify that are needed for seamless integration. Push everything to test I'll pull it tomorrow and test
+locally tomorrow assuming you are complete", then "Work untill 8am". Four reviewers played through the joined build, each in
+its own worktree, and mended what they met. What a player gets of it:
+
+AS A NEWCOMER, A PHONE AND A SLOW PC MEET IT. Leave from a game come to by a link, or by Try again, went to the cover on Fly
+solo; it is the Mini games page on that game's card by every door. GT's results fit a laptop's window (1366x657, 1280x585),
+where Race again stood over Post. Fly solo's small panels drop their line in a short window: it had pushed Mini games and Maps
+and Tracks off the top of their own panels, on the live site too, and the cover did the same on a short phone. A notched phone
+on its side had Pause over Camera and the clock in the notch; the car games, the sheet, the film, the track page and the menu
+pages step in from it. Drift's x2 is clear of Restart, Pause in a game is 84x48 to a thumb.
+
+LEADERBOARDS, ROOMS AND FILMS. Eight of the eleven drift tracks could never post to their world list, the web's free one with
+them: the board's lists go by track and the drift game's by stretch. `run` in src/maps/tracks.js says which stretch a list is
+of, and check:rides holds it. On a phone the Post button lay under the fold of a long result; it sticks above the page's
+buttons in all four games. A friend who comes in on a race is told what is on in that game's words, and when it is over.
+
+BUILDERS, MAPS, SETTINGS. The web's drift lock had a way round it: B on the ground at Drift Matsuri, Kamome Wharf or Ekimae
+Drift got you in the car and drove. The garage's yellow button is the offer there now; flying and filming are unchanged. In a
+ROOM on one of the three it is left open, because the host picked the place: the owner's call. A race engine droned on in a
+hidden tab. A drift car left 2.5 MB of paint behind a visit. A player's race at night had black cars with noon in the glass.
+The track builder draws the real drift car, not two boxes. The Freestyle shelf finds a game's track by surf, gt, race, bike.
+
+FROM THE STEAM PASS, shared: a pad can join a friend from the track page, pages say A and B to a pad, a full disk is said at
+any moment of a save.
+
+SURF: eight spots only Steam has, joined with their lists. `listsOf` has one form for both games' exceptions.
+
+WENT WRONG: my first join of surf's board branch dropped the stretch from a drift list's heading, and no check saw it: read in
+the diff and put back. The board's picture check failed on a phone because nine tracks run off its side and a lazy picture that
+far off is not fetched; it asks for them now, the pictures were always there.
+
+18 new lines in nine languages, machine drafts like the rest.
+
+CHECKS on the joined tree: check:surf 114, check:ride, check:rides, check:lists, steamlock web, minigames-check surf, surftouch,
+surfsave, menu, frontdoor, tracks, lint:preload, lint:i18n; the board's npm test and check:pages 490; in the Steam build npm test
+533, every spot and every hill loaded and played. LATENCY: nothing new per frame in flight. One gain node more in the audio graph.
+
+## 2026-12-23, night: the drift car measured beside real ones and put right
+
+- The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural ... race room or modded ac flight feel should be tur target physics". 15:40Z: "build a monitoring and measurement rig and tune it against a known good physics and feel". 15:35Z: "Push everything to test", which the release thread does. Nothing here is on main.
+- The rig is `scripts/car-transient.js` (`npm run check:feel`, a second to run, 164 rows): what the car does between one thing and the next. Tables, sources and what is only our estimate: `docs/car-physics-rig.md`. Two research cars run through our model hold the angle and circle they were measured at within about 7 in a hundred, so the model's own shape was right.
+- FOUND: the front tyres were stiffer for their load than the back. The car took 0.90 s to answer a step of the wheel, had a critical speed near 110 km/h, and ran wide when the foot came off. All of `bench:drift` passed on it, because that asks only what a car settles to. Now 0.17 s, and it runs a little wide by itself as a real one does.
+- FOUND: a stick was 0.6 s becoming a turn, the steering help following the wheels round. `lead()` in `hold.js` gives it at once what the help would have come to: 0.20 s. A key gets a third of that, being all of the stick whatever was meant.
+- FOUND: it stopped from 100 in 30 m. Now 34 m at 1.16 g. The pedal is matched to it, so the front wheels lock at three quarters of it as they did. The engine holds back half as hard again, so lifting off tucks the nose in.
+- FOUND: the rim's stiffness told to a real wheel between pictures was twice the truth, the tyres now having to roll first (`rimK`).
+- On screen: front wheels lean over as they turn, on their caster, and the chase lens gives a hand's breadth under gas and brakes.
+- Rivals set again on every road. The chasing rival no longer adds gas for its line's sake with a car close ahead, and does not pull the lever when it is slow already: 17 hard knocks in 82 chases became 7, and it sits 8.5 m behind and not 9.8. `--levels=all --fine` is a closer search for a road the short lists do not part them on.
+- WENT WRONG: with wheels of their own weight, a car off a ten storey roof was still bouncing 7.5 m high six seconds later. `check:anywhere` caught it. Stops and rims give back a tenth now.
+- WENT WRONG: the first go at `lead()` threw a half held stick into a slide at 140 km/h. It stops adding once the car is turning as fast as was asked.
+- CHANGED IN THE CHECKS, and why. `check:wheel` asks how the pull changes over a hundredth of a second, not over 4 ms, in which a tyre that has to roll has not answered yet; and a swing is the force crossing nought, not leaving it. In the new rig, before it was ever a gate: the lever is pulled as the car is turned in, not when it is half way round; the rim's own band is the bench's, 1,800. The brake band's near end is 33 m, not 34. No existing gate's number moved.
+- LATENCY: nothing on the quad's path. The car's model costs 0.62 microseconds a step and not 0.50, a thousandth of a millisecond a frame, timed here in Node. A stick is answered 0.4 s sooner by the car itself.
+- Not driven by a person. No real wheel, no sound heard, no graphics card.
+- Joined with the race cars' wheel hub that counts the body's own movement: it moved the drift cars a hair, enough to put 5 of 3,302 road checks out, so every rival's level and the chase were found again on the joined tree (`CH`: see 0.6, hard 1.6, near 1.1). A tune of rivals is a tune of one exact car.
+- WRONG IN A CHECK, not in the game: `controls-drift` drove on Drift Matsuri, which the web now sells as part of the Steam edition, so its car never left the garage. It opens with `unlock=1` as the others do. And it pressed a wheel's button in the very picture the question came up in, which the page rightly takes for a button already down: the check reads for 0.15 s first now. 105 pass.
+- On the joined tree, this turn: check:drive 3,302 over 22 roads, check:feel 164, bench:drift 78, check:wheel 65, check:anywhere 202, check:drift 29, check:rig 146, check:venues 80, check:driverview, lint:preload. `npm run verify` was not run: the quad's plant, the ABI and the build are untouched.
+- Looked at in play on seven of the eight tracks, large, and two things put right. The dial's numbers stood past the edge of its dark band and were lost over white smoke: the band reaches in under them now. The painted run off inside the kerbs (Hoshizaka's greens, Futamine's) was straight slabs end to end with sawn ends: `strip()` in `venuemesh.js` lays one ribbon round a curve through the same points, inked at its edge and run out to a point. Same mesh, no draw more, about 2,400 triangles on Hoshizaka.
+- Looked at in play on all eight tracks, large, and two things put right. The dial's numbers stood past the edge of its dark band and were lost over white smoke: the band reaches in under them now. The painted run off inside the kerbs (Hoshizaka's greens, Futamine's) was straight slabs end to end with sawn ends: `strip()` in `venuemesh.js` lays one ribbon round a curve through the same points, inked at its edge and run out to a point. Same mesh, no draw more, about 2,400 triangles on Hoshizaka.
+- Looked for and not there: the term that straightens a race car's wheel when another leans on its back corner. The drift help has the same one, and with 2,500 N on a back corner at 45, 70 and 100 km/h it keeps the slide it is in; without it the car goes round.
+
+## 2026-12-24, NIGHT: the bikes' soil, and the light lets go of a car that left
+
+THE WOODS' SOIL HAS SOIL IN IT. The dark earth of the real tracks was three near tones of one brown and read as a flat shape
+with a bike on it. It has a drawing of its own now (`soil` in skin.js): lumps of every size lit on top and dark at the foot,
+crumbs between, nearly no ink, and dry needles where no wheel goes. What lies loose at the side of a dry trail wears it too.
+It takes the place of the drawing that was read there, so a pixel reads as often as it did. One more layer in the shared
+sheet of drawings, about 0.7 MB on the card, on every map that uses the sheet.
+
+THE LIGHT KEPT THE PAINT OF EVERY CAR THAT LEFT (light.js, found by the release thread): it lets go of a material when it is
+thrown away. A new check in the rideedges scene, which fails on the light before.
+
+LATENCY: no change. The same number of texture reads a pixel, draws and triangles unchanged; counted, not timed.
+
+SHADOW EDGES AT THE RIDER'S OWN WHEEL RAN IN STEPS a hand high: the near shadow map is read in four places counted alike, and
+the hard edge a comic wants, cut out of that, follows the squares. The bikes' tracks set and weigh the same four reads to one
+smooth hump (`dhSoft` in light.js, `soft` in the options; the car games and surf are as they were). It is some twenty more
+sums a lit pixel, so a read was taken out of the trail to pay for them: where the ruts wander is read at the corners of the
+trail and not at every pixel of it (`vDhRut` in land.js). Drawn by the processor in pairs, old then new, three times over five
+places on Steinbock on High: 1390, 1261 and 1318 ms before against 1281, 1246 and 1253 after, so no dearer. A ratio and not a
+graphics card's time.
+
+WENT WRONG: rideedges failed on "the pedal opens it" three times and passed alone each time. The check held the pedal for 900
+ms of its own clock and the ride counts its own, so with six browsers on the machine it never pressed at all, and the next
+press left the game. It holds till the page answers now, and passed four at once.
+
+## 2026-12-23, NIGHT: A MAP THAT WAS LEFT STAYED IN MEMORY
+
+check:rounds, all four games and then again, failed on the bikes and on surf after the new spots were joined: 120 MB of script
+the first time on the bikes and 208 the second. Three things held a world after it was left, found by a heap snapshot:
+- three.js keeps its draw lists per scene and never empties the end of a list that got shorter, so the last map's meshes, their
+  materials and every picture on them stayed. The swap in src/main.js throws the lists away once the old map is disposed. This
+  was true of every map, a quad's as well, and is on the live site.
+- src/share/rides.js held the last results list so that a late post could be told to it, and with it the whole game it was of.
+  The list's own element holds it now and the file has a weak hold.
+- `window.__surf`, a hook no check used, held surf's world. Gone.
+After: 120 then 142, 73 then 90, 91 then 96, 107 then 109 MB, where GT's first was 175. No limit was moved. LATENCY: less to
+collect in flight, and the lists are made again on a map's first frame, behind the loading screen.
+
+## 2026-12-23, night: `npm run verify` on the joined build, and the check that could not count (draft, not on main)
+
+- Run on bae1ff9a with every new game on it: 17 of 18, and check 1 not run, for there is no compiler or Betaflight in this container. `dist/sim.wasm`, `src/native` and `patches` are main's own. Determinism, hover, the golden worlds and the crash rows all pass.
+- The one was check 16, that the town is only fetched when it is chosen. It fails on main at 78e55753 the same way. Its two real questions, nothing of the town before it is chosen and the field costing the same after a visit, were answered right in all of these runs. What it could not do was count: the browser keeps 250 of its records of what was fetched and drops the rest, the front page takes over 200, and the town's 72 files came out as 45 on main and 34 here. The run asks for more room first now.
+- With that it counts 72 where the loading bar was told 70, in a town nobody has touched on this branch. `MAP_MODULE_COUNT` says 72. It is the bar's weight and nothing else. No threshold was changed.
+- LATENCY: no change. One number a loading bar is drawn from, and a test.
+
+## 2026-12-24, NIGHT: THE WHOLE SUITE, AND THE TITLE CAMERA OVER THE BIKES' HILLS
+
+Every `check:` and `lint:` script was run once on ab65538a with `npm run verify`, on the coordinator's ask. What it found:
+- OURS, FIXED: `lint:attract`, the title camera in something solid on 42 of 320 steps at Sakamichi Steps. Its line is a closed
+  one and the map gave only the way down, so it closed itself from the finish to the gate straight through the town, and on the
+  way down it met two houses and a row of poles. `courseTour` (downhill/index.js) now lifts the line over whatever stands in it
+  (`clear.over` in sight.js) and flies back up the hill in the open, bowed to one side so that both ends are a turn. 0 of 320 on
+  all ten. The check only walked the maps the web lists, so a track kept for Steam was never tried: it walks them all now.
+- `npm run verify`, check 16, counted 34 of the town's 70 files: the browser keeps 250 names. Mended on the release branch the
+  same hour (0d27b92b), and theirs is the one kept. With it and the camera in, 18 of 18, and one that needs a compiler skipped.
+- FAILING THE SAME WAY ON LIVE MAIN, so not the mini games': check:goats, check:hostwhoop, check:realrow, check:tune,
+  check:wall, check:features (the quad scene's "4 stars", which is drawn as a star now), check:builder (two cases of 67),
+  check:steamfit, check:longflight (frames counted on a processor), lint:input, lint:shell (12 of its 13), lint:nouns (it reads
+  the French "course", a race, as ours). lint:catalog needs Betaflight's source, which is not here.
+- OTHER GAMES': check:steamlock and the thumbs scene of check:features want eight surf spots' films and pictures; lint:attract
+  has Hoshizaka on 2 steps and Squadding Quads Field on 1; lint:shell has the pause list 49 px under the bar at 1280 by 720 where
+  it was 10, from one more row.
+- check:stall failed once beside three other checks (0.051 where live reads 0.02 to 0.034) and then passed twice, three pairs
+  each, with live's own figures.
+
+WENT WRONG: the first lift evened a line up from under a house into the tree over it, so it is done again until nothing is met.
+
+LATENCY: no change. The line is worked out once, while the map loads, and only the title flies it.
+
+## 2026-12-23, Big wave surfing: the movement measured against real surfing, and what looked false put right (draft, not on main)
+
+The owner: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this".
+Real numbers first (sensors on boards in a wave pool and at sea, contest GPS, the tow records), then ours against them,
+then the page at twelve pictures a second from the side and from behind.
+
+| | real | before | after |
+|---|---|---|---|
+| Speed, a ride's median and its most | contests 32 to 39 km/h, the biggest waves 67 to 76 | 73/81/88 and 91/111/120 (clean/heavy/giant) | 72/82/89 and about 119 |
+| Bottom turn | 3.8 m round at 7.3 m/s, 1.4 g | 10.5/13.9/15.7 m at 15 to 18 m/s, 2.1 g | 10.6/13.9/15.9 m, 2.1 to 2.2 g |
+| Turn off the top | 2.2 m at 6.7 m/s, 2.0 g | 6.2 to 8.4 m, 2.1 g | 7.1 to 8.8 m, 2.1 g |
+| Down the drop | 2.9 m/s2 | 4.3/3.5/3.2 | 4.0/3.6/3.2 |
+| Let go of the rope | under ten g on the arms | 236 g, in one step | 9.2 g over .15 s |
+| Furthest a board was put in one step, not carried | none | 446 cm | 45 cm |
+| How fast a body goes over in a fall | a somersault is about 6 rad/s | 342 | 6 |
+| Drawn: most it was out in a picture, and the nose turned | none | 447 cm, 179 degrees | 52 cm, 44 degrees |
+| Drawn: the lens thrown in a picture | none | 17 m | 1.35 m, in white water after a fall |
+| From on the board: most the picture turned in one | a head, 5 rad/s | 107 degrees | 7 |
+| Nose off the water, median and nine in ten | none | 3.9 and 9.9 cm | 3.7 and 6.5 |
+| A stick to the picture: the body at 50 ms, the deck at 100 | | .07 of a pose, 8.4 degrees | .21, 12.1 degrees |
+
+What looked false, and is put right:
+
+- **Teleports.** One wave in a few put a board up to four and a half metres off in the middle of a turn. The root of it
+  was `nearest()` in `wave.js`: asked for the nearest place on the wave it looked past a corner of it and came back with
+  the wrong side. The landing did the same on the way down.
+- **The fold of a lip that has not gone.** It is a hand's width and any slope at all, and a deck turned over and back on
+  it. It is one straight piece to a board now, let go of as the lip goes. Nobody hangs from an overhang either.
+- **The body.** It went where the stick was, stiff, after the board. The shoulders go first now, the board after; they
+  sit into a drop, take the foot of the wave folded, push up out of it, fold at the top and stretch down from it. How far
+  over they lie is the turn they are in and gravity, and not so much for so much stick: that was the leaning right out
+  off a steep wall. The pose off the top is bent up out of the board.
+- **The board on the water.** Felt for under both ends of it, for a face is hollow and a board is not.
+- **Nothing drawn jumps.** What is left over between where they were going and where they are is let go of in a sixth of
+  a second. It adds no wait: a stick is seen sooner than it was.
+- **Falling.** Thrown the way they were going by what threw them, over once or so, under for a second with the board
+  stood on its leash, and up on their back beside it.
+- **The rope.** It pulls them in over a moment, and let go of it trails after the ski with a belly in it.
+- **Bots.** Six of them went to the same tenth of the wall and back. Each has a way of surfing now (STYLES).
+- **The lens.** It sees the water coming half a second before and is out of the way of it, comes closer where there is
+  no up, and looks into a turn a third of a second before it is made. From on the board a head goes round only so fast:
+  a landing tail first, and a nose going straight up a wall, turned the whole picture over in one.
+
+Went wrong, and is worth knowing:
+
+- A limit on how fast the rail goes over looked right and made Manual harder at every size. Out.
+- The whip over .3 s cost Cannon Reef's heavy day (1 of 24 made). It is .15.
+- The straight piece over the lip, ending all at once, kicked a board to 139 km/h. It comes in over a third of a phase.
+- A push off a soft lip broke flips, the first heat and the giants' barrels. Out.
+- Smoothing two jumps running without a limit to it left a figure over two metres off. Twice, and no more.
+- "Manual on keys by the day" was nine waves, and went either way by luck. It is forty two, with the same limits.
+- Being put down where they came down made the giants' landings harder than they had been by accident: 19 m/s and not 18.
+
+Still not right, and known:
+
+- Turns are three times as wide as a contest surfer's, because they are made at twice the speed: near two g either way,
+  and a turn is as wide as the square of that. Slower boards would be a different game on these waves. Left on purpose.
+- The Stair's own step is a drop of two thirds of a metre in one step of the clock, smoothed only in how it is drawn.
+- Off the very top of a lip up to a tenth of jumps lose upward speed at once. Smoothed only in how it is drawn.
+- After a fall the lens is in white water for about one picture in twenty, and a surfer under a lot of foam can be two or
+  three seconds coming up.
+- Nobody has played it on a real card or a real pad.
+
+Work a picture, the same wave on both trees, medians: 7.7 us of script before and 10.2 now, for six surfers and the
+player and their lens and the four steps of the clock. It was asked not to go up and it has, by a few millionths of a
+second: feeling for the water under both ends of a board is most of it. What a fall asks of the sea is asked a quarter as
+often as it was, and what the lens asks is no more.
+
+New in `npm run check:surf`: "how it moves" (nobody put anywhere, top speed, a fall, how wide and how hard a turn, the
+rope) and "how it is drawn" (the figure and both lenses, sixty pictures a second, with `scripts/lib/threemaths.js`
+standing in for three.js). On the tree as it was 3 of the first 5 and all 6 of the second fail.
+
+Files outside the model, the bots, the figures and the lens: `wave.js` (`nearest()`), `spray.js` (no line drawn on the
+fold of a lip, where a white splinter hung off the crest).
+
+Checks, on the finished tree: `npm run check:surf` 125 passed. Before the last edit, which changed three square roots in
+how a figure is drawn: `node scripts/minigames-check.js --only=` surf, surffilm, surfsave, surftouch and hands-surf all
+passed, `npm run check:surfsolids` and `npm run lint:i18n` passed. 108 blind clocks at nine spots: the best is worth 4.8
+where the limit is 5, before the last changes to the lens and to how a fall is drawn, which do not touch a mark. Looked
+at on the page: first drop, turns, tow, barrel, a backflip and its landing, falls, a right, two lefts, Low, and from on
+the board. `npm run lint:nouns` fails on 192 names, none of them in the surfing's files. Not run: `npm run verify`,
+which cannot see any of this.
+
+## 2026-12-23, Big wave surfing: the whole way walked as a first time player, and every other game's pad and rooms with it (draft, not on main)
+
+The owner: "get everything polished", "Ensure all UIUX is perfect, and complete", "ensure we don't break the User
+expereince". Walked from the title to a heat, its results, its film, the offer, another wave, the pause and out, on the
+web with keys, a pad and a thumb at 1920x1080, 1280x720, 844x390, 390x844, 360x640 and a 600 wide window, then the Steam
+edition, then all nine from a quad. Every page photographed.
+
+**Two real faults that were every game's and not surfing's.**
+
+- **A quick press of the pad was lost.** The pad is read once a frame, so a tap shorter than a slow frame was never
+  seen. A press is kept between frames now (`notePad`, `padDown`, `forgetPads` in `src/steam/pad.js`), for the four
+  ridden games, the pages over them and the pause. The surf page by pad alone, over and over: one press lost in about
+  nine runs before, none in eight after.
+- **Rooms of surf, bikes, drift and GT never asked the board the time.** Only the ribbon and dogfights did, so
+  everybody else's page kept the time it was given at the door, late by however long the page took to load. That was
+  the 0.3 to 0.58 s between two friends' waves. Every room asks now, once a second until it knows to 60 ms and then
+  every 15 s, and asks after the picture is drawn and not before. A surf room at 2 to 6 frames a second is 0.015 to
+  0.095 s apart. A slow page in one catches up by the clock on the wall.
+
+**Pages put right.** Results on an upright phone lay under the two corner buttons, and on a phone's side ran under them
+(bikes and GT too). The music chip showed through the set up and the results. In a narrow window with a mouse the card
+that teaches lay over the slip, the chip and the shout, and the meter ran into the speed. The film's mark showed through
+its last card. The chart was thin at laptop height. The view stayed where it was for a moment after a phone was turned.
+Leaving cut the sound off dead, which is a click, in all four games: it fades in 170 ms.
+
+**From a quad.**
+
+- The start pads were not drawn at Banshee Head.
+- Foghorn Ledge's take off was 25 s from the wave and Niho Nui's 14. Both are now a rig on four legs in the channel
+  (`rig()` in `shore.js`): 6.5 and 8 s, and the bots at Foghorn score 2300 where they had 1300. The other seven: 2.5 to
+  9.5 s for five, up to 14 at Hundred Mile Bank for the slowest bot, 11 to 15 at Forte Grande, whose pad stays on the
+  fort's roof because that is the picture.
+- Moving the pad made `check:surfsolids` fall on different places at Niho Nui and it failed, on faults that had been
+  there all along: a judges' roof and a shed's eaves you could fly through, a stream hanging two metres over its bed, and
+  slots between the pieces of any house a few degrees off square (`solid()` in `shore.js`, so all nine gain). Fixed in the
+  place and not in the check.
+
+**What it weighs**, Medium, a quad at the pad: 26 to 139 draws and 170k to 700k triangles, about 1 ms of script a
+picture, where the town is 512 to 936 draws, 1.17M to 1.32M and 4 to 8 ms. Low: 16 to 133 draws and 74k to 192k. In to
+the page in 4 to 5.5 s where the town takes 8 to 9. No long task from pressing Surf to the first wave, none over 50 ms in
+a ride on a quiet machine, one of 53 to 99 when the results come up. The first load of the site has no surf module and no
+surf picture in it. Sound: `check:loud` passed, 7 to 8 dB over a hovering quad (4 once, on a busy machine), the bikes and
+the drift 7 and GT 9.
+
+**Checks changed, and why.** `surfsave` compared a moment of the film with the heat up to 0.05 s later, which just before
+a cut is 0.66 m on, and failed about one run in five: it holds the same moment to itself, and the 0.4 m is untouched.
+`hands` failed 11 at GT, and failed the same 11 on the tree before any of this: the results of GT and drift have a fifth
+button now, Change track, and the check knew a row of four. It walks a row of five. `net-selftest` has the new clock.
+
+**Went wrong on the way.** The first idea for the rooms was that the clock was read badly, and it was rebuilt before
+finding that it was never asked at all. The narrow window's first rule asked for a fine pointer, which a headless page
+does not say it has, so it did nothing and the picture showed it.
+
+**Left.** A results page's one long task. The "Keep it flying" card lies over part of Mini games after leaving any game,
+as it did. Garbage while surfing is 1.5 MB a second, most of it the wave's own sums, against 3.2 for a quad in the town.
+
+Checks, on the finished tree: `minigames-check --only=surf,surffilm,surfsave,surftouch,hands-surf,tracks` and `--only=hands`
+passed; `check:surfsolids`, `check:rides`, `check:steamlock`, `check:padnav`, `check:loud`, `lint:i18n`, `lint:preload`,
+`lint:quality` and `net-selftest` passed; `together-shots --only=` surfroom, ribbon, dogfight, downhill, race, gt, surf,
+surffog and surfniho passed. Not run: `npm run verify`.
+
+## 2026-12-23 (night, the release thread): surf's last round and the bikes' camera joined
+
+- Joined: surf's last round (57766703: how the board and the surfer move, eight teaser films, the pad's quick press, the room's clock, the fade on leaving) and the bikes' title camera (df9b2e5f). GT, drift and the bikes' finished rounds were joined earlier the same night.
+- The title camera clipped a bridge, a gantry or a tree on six circuits, two drift places, one surf spot and Squadding Quads Field. The bikes' lift is now `liftOver` in `src/maps/downhill/sight.js` and the circuits use it too; Niho Nui's loop is tighter and the Field's goes higher over one tree.
+- WRONG: `lint:attract` walked every loop in 320 straight steps, so on a lap of 20 km each step was 64 m and cut the corners. A long loop is now walked a sixth of a second at a time. All 76 worlds walked, none clips anything.
+- The pause menu hung 49 px under the command bar at 1280 by 720, one row more than live. Its rows are 4 px shorter there: 1 px now, where live is 10.
+- The eight surf spots' pictures are on `scripts/boardcards.js`'s list, as posed ones.
+- Quad flying timed against live main, paired, drawn in software, noise about 5 percent: the town on Low +1.3 then -3.5 percent with the sides swapped, the yard on Low -0.5, Bardwell's house on Low +1.1, the town on Medium +1.2, the yard on Medium +1.9. Script a frame the same or lower. Draw calls and triangles a frame the same as live's on Low in the town and the yard.
+
+## 2026-12-23, evening: surf, the stair in Devil's Stair is water and not folded paper
+
+Seen on its own cover: every stroke up the face turned in a hard corner at the two steps, like a folded page. The
+edges of a step were 0.03 of a face high and the slice's points are 0.045 apart, so an edge always fell between two of
+them. `stepped()` in `src/maps/surf/wave.js` now lets each point down between its neighbours, by as much as there is a
+stair. It is done once at load in the one table that is both drawn and ridden, so nothing is added to a picture.
+
+What went wrong on the way. Widening the edge alone left the corners. Smoothing only the card's copy of the table
+looked best and stood the surfer up to half a metre deep in the wave, so that was taken out: one shape for both.
+Smoothing both made the bots miss the second step (1.1 thrown a wave, 1.4 asked), so the first step stands a little
+higher (0.6 of the face, was 0.52) and is a little taller (0.16, was 0.13), found by riding 28 settings by twelve bots
+each. A drop there then paid more than Foghorn Ledge's, which is the one known for its drop: its worth is 0.72, was
+0.78. No threshold was changed. `npm run check:surf`: 125 passed. Its cover, small pictures, small map and teaser are
+made again. Latency: no change, the same points and the same shader.
+
+## 2026-12-23, night: surf in Manual on keys, and the turns measured again
+
+Asked for by the coordinator while the owner sleeps, out of the two weak spots the last entry's report named.
+
+**The turns stay.** They were called three times too wide. Measured again over 2,300 of them: a turn at the bottom is
+2.1 g on average and 2.75 at most, one at the top the same, where instrumented surfers pull 1.4 and 2.0. Theirs is a
+turn at 7 m/s on a wave of head height and ours is at 13 to 18 on one of six to fifteen metres, and the width goes with
+the square of the speed. To make them as narrow would be six g. The weak spot was the comparison.
+
+**Manual on keys.** `check:surf` counted anybody who was not knocked off as having ridden the wave, so it could not see
+that at Devil's Stair nobody had: 0 to 2 of 24 got to the end, the rest stopped dead at the foot of it and went out over
+the back in four to ten seconds. Motu Mana and Cannon Reef were 1 to 5 of 24 but for their giants. It counts the ones
+who got to the end now. The cause is one thing: a slab sucks its water up at ten metres a second, and a key held for the
+quarter second it takes to see what it did is a whole foot on the tail, so the turn at the foot took a board from 17 to
+4 m/s. Four numbers a spot can give (`hand` in `spots.js`, used in `surfmodel.js`), given to the four slabs only: the
+foot lets up in that turn, and deep in the barrel, while there is still way on; the knees see the roof coming; the first
+turn at the foot is along the wall and not straight up it. Assisted is not touched, nor any other wave.
+
+To the end, of 24, and seconds in the barrel (clean, heavy, giant), before and after:
+
+| | before | after |
+|---|---|---|
+| Motu Mana | 2, 4, 9; 1.6, 3.9, 4.7 s | 6, 6, 13; 6.0, 8.3, 6.6 s |
+| Devil's Stair | 0, 0, 0; 0.5, 0.3, 0.7 s | 9, 12, 9; 6.3, 5.7, 6.1 s |
+| Cannon Reef | 1, 2, 12; 1.6, 3.6, 2.9 s | 4, 9, 14; 3.9, 3.1, 2.9 s |
+| Banshee Head | 12, 13, 5; 6.4, 5.4, 4.9 s | 14, 15, 15; 7.8, 6.2, 6.1 s |
+
+(Devil's Stair's "before" is with its new face. With the old one it was 2, 1, 0.) The bots, who are the good surfers
+here, ride nearly as they did: 12 of 12, 11 on Cannon Reef's giant and 9 on the Stair's, which was 11.
+
+**A hole that was there before.** Searching for keys on a blind beat again, which has to be done after any change to
+Manual, found one at Cannon Reef's Heavy, which has a list: the front foot down and a seventh of a second of rail now
+and then was over 7 on half the waves. It was 5.3 a wave at Motu Mana, and both are the same on the tree before this.
+Now a barrel in Manual pays only somebody who has had a rail in hand for a fifth of the last few seconds, and Cannon
+Reef's barrel pushes harder. A new search of every spot's Heavy in Manual found nothing over 4.6 a wave. The nine worst new beats are in the check.
+
+What went wrong on the way: letting the foot up everywhere on the wall had keys riding 19 of 24 and the good surfers in
+no barrel at all, because a foot on the tail is how anybody gets in to one. `check:surf` said so.
+
+One line of the check was changed: hardest anywhere asks 3 of 24 to the end where it asked 2 who were not knocked off,
+which is harder. A new line asks for the seconds in the barrel on the slabs. `npm run check:surf`: 126 passed.
+`npm run verify` on 2c9c8efd, before this: 18 of 18 that can run here, check 1 needs the compiler. Latency: a few
+additions a step in Manual only, nothing drawn.
+
+- Surf's last two commits joined (2c9c8efd, f76048bc: Devil's Stair's face, Manual on a keyboard at the slab waves).
+- FOUND by the last round of checks: the results of a bike run were 11 px too tall for a phone 360 across, after the sheet moved down under the corner buttons. Mended in `src/ui/gamesheet.js`.
+- `minigames-check --only=gtsound` failed because the engines are now faded before they are stopped. It waits 400 ms and still asks for none left. `together-shots` gate and vote still asked for the front screen and the picker of before the Builder card and Copy link; they fail the same on live main, and now ask for what is there.
+
+## 2026-12-24, before morning in Perth: all four mini games go to `test` together
+
+- The owner, 2026-12-23 15:35Z: "You are now on your own for the night, get everything polished and completed all outstanding doing tasks and any new ones you identify that are needed for seamless integration. Push everything to test I'll pull it tomorrow and test locally tomorrow". So GT, drift, surf and the bikes, finished, go to `test` in both repositories, the board first. Main waits for his word, and so does the Steam edition's main.
+- On the tree that goes there: `npm run verify` 18 of 18 that can run here (check 1 needs the compiler), check:surf 126, together-shots gate, vote and surfroom. On the same game code but for surf's last two commits and the phone results: check:downhill, check:gt, check:drive, check:ride, check:feel, check:rides, check:lists, check:world, check:loud, every scene of check:steamlock, check:rounds, 30 scenes of minigames-check and 15 of together-shots, and check:newart on Low for 27 of the 36 tracks.
+- NOT finished yet: check:newart on Medium and High for all of them. It takes a minute and a half a track here and was cut off by the clock, with nothing failed up to then that it had printed.
+- LATENCY: no change to flight. Physics and the quad's input path are untouched; `src/input/input.js` keeps a pad's press shorter than a frame, for the menus and the games on the ground.

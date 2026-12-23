@@ -20,6 +20,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 export default [
+"About {0} minutes to go. Watch, or practise until the next one.",
+"The world list here is for {0}. Your best on this one is kept on this machine.",
+"About {0} minutes to go. Film it from your quad until then.",
 "{0}, World",
 "{0} value",
 "Increase {0}",
@@ -323,6 +326,20 @@ export default [
 "A flight feel tune, {0}.",
 "Fastest lap: {0}, {1}",
 "{0}, the winner",
+"{0} is on Steam",
+"{0} did not load",
+"Your last race says {0}",
+"{0} is the host now",
+"{0} is on {1}, which this copy of WebFPV does not have. Rooms on the maps and tracks in your game will work.",
+"{0} is on {1}, which is in webFPV on Steam. Ask the host for a track you both have, or go and get it.",
+"{0} is taking the room to {1}, which is in webFPV on Steam. This room stays open here for you and whoever else stays.",
+"{0} IS OFF",
+"{0} starts the next one.",
+"The board keeps no runs for {0}, so its runs stay here.",
+"You are {0} of {1} in the world and {2} of {3} for {4}.",
+"To beat in the {0}",
+"Eye height {0}",
+"Seat {0}",
 "{0}, {1} lap",
 "{0}, {1} laps",
 "{0}, {1} lap, {2}",
@@ -644,5 +661,11 @@ export default [
 "{0} is still open.",
 "Code {0}.",
 "Loading {0}",
-"{0}, Seated"
+"{0}, Seated",
+"You are {0} ahead. Stay close and it is yours.",
+"You are {0} behind. Sit on their door to win it back.",
+"Your flag: {0}",
+"The board keeps no runs for {0}, so a run flown there stays here.",
+"{0} is for driving. The cars use it and the quad does not, unless you choose it here.",
+"{0} are for driving. The cars use them and the quad does not, unless you choose one here."
 ];

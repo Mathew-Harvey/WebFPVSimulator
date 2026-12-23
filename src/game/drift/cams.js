@@ -32,6 +32,7 @@
  */
 
 import * as THREE from 'three';
+import { seatView, eyeAt } from '../../car/seatview.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
@@ -40,9 +41,9 @@ export const CAMS = ['chase', 'low', 'bonnet', 'seat', 'quad'];
 export const CAM_NAMES = {
   chase: 'Chase camera', low: 'Low camera', bonnet: 'Bonnet camera', seat: 'Driver\u2019s seat', quad: 'Bot quad camera',
 };
-const RIG = {
-  chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.52, ease: 7.5 },
-  low: { back: 4.5, up: 0.72, look: 0.78, ahead: 1.6, fov: 64, wide: 15, share: 0.62, ease: 8.5 },
+export const RIG = {
+  chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.72, ease: 7.5 },
+  low: { back: 4.5, up: 0.72, look: 0.78, ahead: 1.6, fov: 64, wide: 15, share: 0.76, ease: 8.5 },
 };
 
 export class Cams {
@@ -137,6 +138,24 @@ export class Cams {
     return head + off * share * clamp((v - 2.5) / 4, 0, 1);
   }
 
+  /* What the seat pushes with, in g, from how the speed changes. */
+  pushed(p, dt) {
+    const W = this.was;
+    if (dt <= 0) {
+      return;
+    }
+    if (W[2]) {
+      const ax = clamp((p[27] - W[0]) / dt, -20, 20) / 9.81;
+      const az = clamp((p[28] - W[1]) / dt, -20, 20) / 9.81;
+      const k = 1 - Math.exp(-dt * 6);
+      this.fore += (ax * p[3] + az * p[4] - this.fore) * k;
+      this.side += (-ax * p[4] + az * p[3] - this.side) * k;
+    }
+    W[0] = p[27];
+    W[1] = p[28];
+    W[2] = true;
+  }
+
   chase(R, p, dt, v) {
     const to = this.way(p, R.share) + this.over;
     if (this.yaw === null) {
@@ -146,7 +165,10 @@ export class Cams {
     const cx = Math.cos(this.yaw);
     const cz = Math.sin(this.yaw);
     const fast = clamp(v / 34, 0, 1);
-    const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise;
+    /* the car pulls away from the lens as the gas goes down and comes back to
+     * it on the brakes, a hand's breadth or two */
+    this.pushed(p, dt);
+    const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise + clamp(this.fore, -1, 0.7) * 0.4;
     if (this.hills) {
       this.hill += (clamp(p[5], -0.25, 0.25) - this.hill) * (this.pull === 1 && this.t < 0.1 ? 1 : 1 - Math.exp(-dt * 5));
     }
@@ -220,22 +242,10 @@ export class Cams {
     const head = Math.atan2(p[4], p[3]);
     const to = clamp(wrap(this.way(p, 1) - head) * this.glance, -0.72, 0.72);
     this.turn += (to - this.turn) * (1 - Math.exp(-dt * 7));
-    /* what the seat pushes with, in g, from how the speed changes */
-    const W = this.was;
-    if (dt > 0) {
-      if (W[2]) {
-        const ax = clamp((p[27] - W[0]) / dt, -20, 20) / 9.81;
-        const az = clamp((p[28] - W[1]) / dt, -20, 20) / 9.81;
-        const k = 1 - Math.exp(-dt * 6);
-        this.fore += (ax * p[3] + az * p[4] - this.fore) * k;
-        this.side += (-ax * p[4] + az * p[3] - this.side) * k;
-      }
-      W[0] = p[27];
-      W[1] = p[28];
-      W[2] = true;
-    }
+    this.pushed(p, dt);
     const C = this.cam;
-    const E = this.v3.copy(this.cabin.eye);
+    const S = seatView();
+    const E = eyeAt(this.v3, this.cabin.eye);
     const n = this.t * 47;
     const s = this.shake * this.shake;
     E.x -= clamp(this.fore, -1.2, 1.2) * 0.022;
@@ -245,13 +255,13 @@ export class Cams {
     this.e.set(lean.x, -head, lean.z, 'YXZ');
     E.applyEuler(this.e);
     C[0] = p[0] + E.x;
-    C[1] = p[1] + E.y;
+    C[1] = p[1] + this.cabin.car.lean.position.y + E.y;
     C[2] = p[2] + E.z;
     const a = head + this.turn;
     /* the lean of the car as it is seen along the way the head is turned */
     const nod = lean.z * Math.cos(this.turn) - lean.x * Math.sin(this.turn);
     const tip = lean.x * Math.cos(this.turn) + lean.z * Math.sin(this.turn);
-    this.e.set(-0.06 + nod * 0.5 + this.fore * 0.008, -a - Math.PI / 2, -tip * 0.5 + this.side * 0.01 + Math.cos(n * 0.8) * 0.01 * s, 'YXZ');
+    this.e.set(-0.06 + (S.tilt * Math.PI) / 180 + nod * 0.5 + this.fore * 0.008, -a - Math.PI / 2, -tip * 0.5 + this.side * 0.01 + Math.cos(n * 0.8) * 0.01 * s, 'YXZ');
     this.quat.setFromEuler(this.e);
     this.useQuat = true;
     this.roll = 0;

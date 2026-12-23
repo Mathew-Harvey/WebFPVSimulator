@@ -18,7 +18,10 @@
  *               place by it, or cut a corner, and there is a warning, and
  *               every third warning is five seconds
  *   the finish  when the winner has done the laps, everybody else finishes
- *               the lap they are on
+ *               the lap they are on, and more laps are always in front of
+ *               fewer
+ *   put back    a car put back on the road is driven through for three
+ *               seconds, by everybody
  *
  * This file is part of WebFPVSimulator.
  *
@@ -38,32 +41,109 @@
 import { CarModel, CAR_STEP } from '../../car/carmodel.js';
 import { hitWalls, hitCars, HIT } from '../../car/carcontact.js';
 import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
-import { ring, nearest } from '../../maps/gtring/course.js';
+import { circuit, ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
-import { Driver, DRIVERS, mulberry } from './driver.js';
+import {
+  Driver, DRIVERS, mulberry, revsFor, TOW,
+} from './driver.js';
 import { speedsFor } from './line.js';
 import { Tyres } from './tyres.js';
 
 /* A GT3 car from above, metres. */
 export const SIZE = { long: 4.62, wide: 1.98 };
 export const GRID_GAP = 8.4;
-/* How good the bots are, by level: the pace of the best of them, and how
- * far it is to the slowest. */
+/*
+ * HOW QUICK THE OTHERS ARE, in nine steps, each as many parts in a hundred
+ * quicker than the last as every other. What a step is measured in is a lap,
+ * in laps of the best there is in the car: `mid` is what the middle of its
+ * field does, `lap` the best of it and `last` the last of it. The first two
+ * have a long tail, for whoever holds the gas down and lets the help do the
+ * rest is a quarter of a lap slower than the best, and is to have somebody to
+ * race. Below, a circuit says what pace a lap takes on it.
+ */
+const TOP = 1.026;
+const STEP = 1.0147;
 export const LEVELS = [
-  { id: 'club', name: 'Club', best: 0.755, spread: 0.07 },
-  { id: 'national', name: 'National', best: 0.875, spread: 0.05 },
-  { id: 'pro', name: 'Pro', best: 0.945, spread: 0.035 },
-  { id: 'alien', name: 'Alien', best: 0.985, spread: 0.025 },
-];
-/* And how much better the Club is on the circuits that are mostly straights.
- * A pace is how much of the car is used in the bends, so where there are few
- * of them in a lap it costs less, and the same people who are a race for
- * somebody new on Ryusei Ring were behind them everywhere else. All of it for
- * the Club, less for National and none from Pro on. */
-const LIFT = {
-  gteifelgp: 0.07, gtparco: 0.07, gtardennes: 0.045, gteifel: 0.025,
+  ['beginner', 'Beginner', 0.044, 0.156], ['club', 'Club', 0.055, 0.085], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
+  ['international', 'International', 0.018, 0.018], ['pro', 'Pro', 0.015, 0.015], ['elite', 'Elite', 0.0125, 0.0125], ['alien', 'Alien', 0.012, 0.01],
+].map(([id, name, first, last], i, l) => {
+  const mid = TOP * STEP ** (l.length - 1 - i);
+  return {
+    id, name, mid, lap: mid - first, last: mid + last,
+  };
+});
+/* The lap of whoever is `u` of the way down a field, 0 the best of it. */
+const lapAt = (l, u) => (u < 0.5 ? l.lap + (l.mid - l.lap) * u * 2 : l.mid + (l.last - l.mid) * (u * 2 - 1));
+/* Where the four there used to be are now: by the laps they did, and not by
+ * what they were called. */
+export const LEVELS_WERE = [1, 4, 6, 7];
+
+/*
+ * WHAT A PACE IS WORTH. A pace is how much of the car's grip is used, and the
+ * lap it makes depends on how much of the lap is bends: at the same pace
+ * the drivers who were a race for somebody new on Ryusei Ring were seconds
+ * quicker than them where it is mostly straights. So each circuit has its
+ * own: a lap at pace p is 1 + a (1 - p) + b (1 - p)^2 of the best one. Off
+ * laps driven alone at six paces from 1 to 0.71, in two of the cars; no lap
+ * was further than 0.6 in a hundred from it.
+ */
+const WORTH = {
+  gtring: [0.315, 0.903], gtreiho: [0.247, 1.056], gtparco: [0.216, 1.142], gteifelgp: [0.324, 0.872], gtardennes: [0.229, 1.094],
+  gtmount: [0.212, 1.112], gtnuit: [0.267, 1.023], gteifel: [0.248, 0.968], gtridge: [0.301, 0.88],
 };
+/* And how far a lap swings either side of what a driver is worth with the
+ * form they are in, in laps: enough that whoever is behind for one is not for
+ * the whole race. */
+const FORM = 0.018;
+/* Of where a driver stands on the grid, how much is luck. */
+const LUCK = 0.6;
+/* The pace of a lap `lap` of the best one, on the circuit `id`. */
+export function paceFor(id, lap) {
+  const [a, b] = WORTH[id] || WORTH.gtring;
+  return 1 - (Math.sqrt(a * a + 4 * b * Math.max(0, lap - 1)) - a) / (2 * b);
+}
+
+/*
+ * WHICH OF THEM TO RACE NEXT, from the race just done: the step whose field
+ * has this pace a little up from the middle of it. `was` the step it was
+ * raced at, `mine` and `best` the driver's time and the winner's. No more
+ * than two steps from it at once: one race is one race. And nobody goes up
+ * from the back two thirds of a field: the first two have such tails that a
+ * middle of theirs is not far from anybody.
+ */
+export function stepFor(was, mine, best) {
+  const most = LEVELS.length - 1;
+  const lap = LEVELS[was].lap * (mine / best);
+  if (mine <= best) {
+    /* whoever has won it has done with it, and with the next one too who won
+     * by a mile */
+    return Math.min(most, was + (mine < best * 0.97 ? 2 : 1));
+  }
+  let to = was;
+  let least = 9;
+  for (let i = Math.max(0, was - 2); i <= (lap < lapAt(LEVELS[was], 0.33) ? Math.min(most, was + 2) : was); i += 1) {
+    const e = Math.abs(LEVELS[i].mid - 0.012 - lap);
+    if (e < least - 1e-9) {
+      least = e;
+      to = i;
+    }
+  }
+  return to;
+}
 export const SECTORS = [0.3, 0.655];
+
+/*
+ * WHOSE PLACE IS WHOSE on a room's grid: `ids` everybody the board has in the
+ * race, `you` who is asking, `n` which race of the room's it is. Bots, who are
+ * numbered from 201 (src/net/roombots.js), have the front of it; the people
+ * take turns at the places behind. One who is not on the list came too late to
+ * be, and stands behind it.
+ */
+export function slotIn(ids, you, n) {
+  const people = ids.filter((id) => id < 201).sort((a, b) => a - b);
+  const i = people.indexOf(you);
+  return i < 0 ? ids.length + (you % 6) : ids.length - people.length + ((i + n) % people.length);
+}
 
 /* How far inside the wall a place is, for the contact. */
 export function wallsOf() {
@@ -116,6 +196,23 @@ export function bog(v) {
   return 0.15 + 0.85 * Math.min(1, v / 14);
 }
 
+/*
+ * THE START. With the clutch in, an engine goes to its stop on any gas at all,
+ * so what holds the car on the grid holds the revs too, where the clutch wants
+ * them: half a pedal is that, and so is no pedal while all five are lit, for
+ * whoever has a key and means to press it when they go out. The rivals get
+ * away the same way (./driver.js).
+ *
+ * A foot flat on the floor is not a start. The revs are at the stop, the
+ * clutch comes in on all of them and the back tyres light up, with the
+ * traction control no help: for SPIN seconds they hold SMOKE of what they do.
+ * FLAT is how much gas is too much, and EAGER how many seconds of it before
+ * the lights go out, so a key pressed a blink early is let off.
+ */
+const SPIN = 1.4;
+const SMOKE = 0.72;
+const FLAT = 0.85;
+const EAGER = 0.35;
 /* The most a page's race clock may be behind its room's, seconds: more than
  * the frame in hand, less than anybody's place. */
 const SLIP = 0.15;
@@ -123,6 +220,13 @@ const SLIP = 0.15;
  * seen beyond, seconds. */
 const LATE = 4;
 const MARK = 50;
+/* How long a car put back on the road can be driven through, seconds, and the
+ * most it is ever left so while somebody is in the same place. */
+export const FREE = 3;
+const FREE_MOST = 9;
+/* What a finish time is said to in a room, seconds: ./tell.js has this much
+ * of it to send, so it is what everybody's are put in order by. */
+export const TICK = 0.005;
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 
 export class Race {
@@ -130,7 +234,8 @@ export class Race {
    * { laps, level, player: { car, slot }, bots, seed, guests: [{ id, name,
    *   car }], field: [{ car, k }] the bots' cars, practice }: `player` null for a race nobody here drives in,
    * `practice` for one car and no race: laps until it is left. `goIn`, in
-   * seconds, when the lights are somebody else's to put out: a room's.
+   * seconds, when the lights are somebody else's to put out: a room's, and
+   * then `you` is what this page's driver is called in it.
    */
   constructor(o) {
     this.o = o;
@@ -139,6 +244,7 @@ export class Race {
     this.rand = mulberry(o.seed || 1);
     this.laps = o.laps || 3;
     this.practice = Boolean(o.practice);
+    this.you = o.you;
     this.t = 0;
     /* seconds since the lights went out; negative before it */
     this.lights = 0;
@@ -181,37 +287,53 @@ export class Race {
         }
       }
     }
-    const level = LEVELS[o.level === undefined ? 1 : o.level] || LEVELS[1];
+    const level = LEVELS[o.level === undefined ? 4 : o.level] || LEVELS[4];
     this.level = level;
-    const lift = (LIFT[this.R.id] || 0) * Math.max(0, (0.945 - level.best) / 0.19);
+    /* who is the quicker of them, by where each stands: the quickest at the
+     * front, near enough, for a grid is a qualifying */
+    const order = [];
     for (let i = 0; i < (o.bots || 0); i += 1) {
-      const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
-      const own = o.field && o.field[i];
-      const spec = GT3_CARS[own ? own.car : GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
-      /* the quickest at the front, near enough: a grid is a qualifying */
       const tidy = o.bots > 1 ? i / (o.bots - 1) : 0;
       /* and where a lap is a race, not so near: with the quickest gone from
        * the front there would be twenty kilometres and nobody to pass */
       const share = this.L > 9000 ? Math.max(0, Math.min(1, tidy + ((i * 5) % 11) / 11 - 0.5)) : tidy;
-      const pace = level.best + lift - level.spread * share + (this.rand() - 0.5) * 0.008;
+      /* and nobody's qualifying is exactly what they are worth, which is what
+       * gives them each other to pass */
+      order.push({ i, luck: share * (1 - LUCK) + this.rand() * LUCK });
+    }
+    order.sort((a, b) => a.luck - b.luck || a.i - b.i);
+    /* the field itself is the same field every time, from its best to its
+     * last: who has nobody slower than them has nobody to race */
+    const worth = [];
+    order.forEach((e, k) => {
+      worth[e.i] = (k + 0.5) / order.length;
+    });
+    for (let i = 0; i < (o.bots || 0); i += 1) {
+      const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
+      const own = o.field && o.field[i];
+      const spec = GT3_CARS[own ? own.car : GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
+      const pace = Math.min(1, paceFor(this.R.id, lapAt(level, worth[i])));
+      const [a, b] = WORTH[this.R.id] || WORTH.gtring;
       const slot = slots.shift();
       const c = this.add({
         id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,
       });
+      c.bot.swing = FORM / (a + 2 * b * (1 - pace));
       c.model = c.bot.car;
+      c.tyres = new Tyres(c.model);
     }
     for (const c of this.cars) {
       if (!c.model && !c.guest) {
         const under = tyreGround();
         c.ground = under;
-        c.model = new CarModel(c.spec, {
-          ground: (x, z, out) => {
-            under(x, z, out);
-            if (out.drag > 0) {
-              out.drag *= bog(c.model ? c.model.speed : 0);
-            }
-          },
-        });
+        const ground = (x, z, out) => {
+          under(x, z, out);
+          if (out.drag > 0) {
+            out.drag *= bog(c.model ? c.model.speed : 0);
+          }
+        };
+        ground.of = under.of;
+        c.model = new CarModel(c.spec, { ground });
         c.tyres = new Tyres(c.model);
         c.heatT = 0;
       }
@@ -222,10 +344,17 @@ export class Race {
 
   add(c) {
     const e = {
+      /* (all there will ever be of it, from the start and in the one order: a
+       * car that grew its fields one by one was a different thing to the
+       * engine from the next, and everything read off twelve sorts of car
+       * is slow and made anew) */
+      id: '', name: '', spec: null, slot: 0, bot: null, player: false, guest: false, livery: 0, k: undefined, late: false,
+      tyres: null, ground: null, stand: null, heatT: 0, still: 0, start: 0, finLap: 0, revs: 0, knockT: -9, inTow: false, isOff: false,
+      offPlace: 0, offSpeed: 0, moved: false, seenBack: undefined, est: false, easy: false,
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
-      off: 0, hits: 0, wall: 0, walls: wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0,
+      off: 0, hits: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0, free: 0, freeT: 0, backs: 0, told: false,
       ...c,
     };
     /* when it went by each fifty metres of the race, the last 256 of them */
@@ -241,12 +370,14 @@ export class Race {
   gridAt(slot) {
     const R = this.R;
     const s = R.startS - 6 - slot * GRID_GAP;
-    return { s, d: slot % 2 ? -2.7 : 2.7 };
+    /* on a narrow road, each as far over as it goes */
+    const w = Math.min(2.7, R.half[Math.floor((((s % R.length) + R.length) % R.length) / R.step) % R.n] - 1.25);
+    return { s, d: slot % 2 ? -w : w };
   }
 
   toGrid(c) {
-    const g = this.practice ? { s: this.R.startS - 160, d: 0 } : this.gridAt(c.slot);
-    this.placeCar(c, g.s, g.d, this.practice ? 38 : 0);
+    const g = this.practice ? { s: this.R.startS - Math.min(160, this.L * 0.3), d: 0 } : this.gridAt(c.slot);
+    this.placeCar(c, g.s, g.d, this.practice ? circuit().rolling || 38 : 0);
     if (c.bot) {
       c.bot.away = 60 + (c.slot % 4) * 25;
       c.bot.row = g.d;
@@ -262,7 +393,7 @@ export class Race {
       c.bot.put(s, d, speed);
     } else if (c.model) {
       const i = Math.floor((((s % R.length) + R.length) % R.length) / R.step) % R.n;
-      c.ground.forget();
+      c.ground.forget(R.y[i]);
       c.model.reset({
         x: R.x[i] - R.hz[i] * d, z: R.z[i] + R.hx[i] * d, hx: R.hx[i], hz: R.hz[i], speed,
       });
@@ -326,6 +457,7 @@ export class Race {
         this.phase = 'race';
         this.lights = 0;
         this.say('go');
+        this.apart();
       }
     } else {
       this.clock = this.practice ? this.t : this.t - this.goAt;
@@ -345,6 +477,10 @@ export class Race {
       if (c.bot) {
         if (think) {
           c.bot.think(1 / 30, c, this.cars);
+          if (!held) {
+            /* the rivals' tyres are the same tyres */
+            c.tyres.step(1 / 30);
+          }
         }
         /* nobody has the same hands: a moment after the lights */
         const late = 0.16 + (1 - c.bot.who.start) * 0.32;
@@ -358,10 +494,16 @@ export class Race {
         if (held) {
           this.holdGrid(c, input, h);
         } else {
+          const { aids } = c.model;
+          const { tc } = aids;
+          if (this.clock < SPIN && c.revs > EAGER && !this.practice) {
+            aids.tc = 0;
+            c.model.wheels[2].warm = SMOKE;
+            c.model.wheels[3].warm = SMOKE;
+          }
           c.model.step(h * 0.5, input);
           c.model.step(h * 0.5, input);
-          /* a driver's own tyres have a temperature. The rivals drive to
-           * what theirs hold and never leave the window */
+          aids.tc = tc;
           c.heatT -= h;
           if (c.heatT <= 0) {
             c.heatT += 1 / 60;
@@ -369,15 +511,21 @@ export class Race {
           }
         }
       }
+      if (held && c.model) {
+        this.stand(c);
+      }
       if (c.model) {
-        const hard = hitWalls(c.model, SIZE, c.walls);
+        const hard = c.walls ? hitWalls(c.model, SIZE, c.walls) : circuit().touch(c.model);
         if (hard > 0) {
           c.wall = this.clock;
           this.knock(c, null, hard);
         }
       }
     }
-    for (let i = 0; i < this.cars.length; i += 1) {
+    /* nobody leans on anybody before the lights are out: a friend who gets in
+     * late, or whose page has not put them on their place yet, is no reason
+     * to start facing the wrong way */
+    for (let i = held ? this.cars.length : 0; i < this.cars.length; i += 1) {
       const a = this.cars[i];
       if (!a.on) {
         continue;
@@ -385,6 +533,10 @@ export class Race {
       for (let j = i + 1; j < this.cars.length; j += 1) {
         const b = this.cars[j];
         if (!b.on || Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6) {
+          continue;
+        }
+        if (a.free > 0 || b.free > 0) {
+          this.inside(a, b);
           continue;
         }
         const hard = hitCars(this.bodyOf(a), this.bodyOf(b), SIZE);
@@ -395,6 +547,10 @@ export class Race {
     }
     for (let i = 0; i < this.cars.length; i += 1) {
       const c = this.cars[i];
+      if (c.free > 0) {
+        c.free -= h;
+        c.freeT += h;
+      }
       if (c.model || (c.moved && c.on)) {
         this.lapOf(c, h);
       }
@@ -406,13 +562,63 @@ export class Race {
     }
   }
 
+  /* Away, and two of them stood in the one place: nobody is thrown out of it,
+   * they drive out through one another. */
+  apart() {
+    for (const a of this.cars) {
+      for (const b of this.cars) {
+        if (a !== b && a.on && b.on && Math.abs(a.x - b.x) < 4 && Math.abs(a.z - b.z) < 4 && Math.hypot(a.x - b.x, a.z - b.z) < 4) {
+          a.free = 0.3;
+          a.freeT = 0;
+        }
+      }
+    }
+  }
+
+  /* Two in the same place, one of them just put back: it stays a car that can
+   * be driven through till the other is out of it. */
+  inside(a, b) {
+    if (Math.abs(a.x - b.x) > 5 || Math.abs(a.z - b.z) > 5) {
+      return;
+    }
+    if (a.free > 0 && a.freeT < FREE_MOST) {
+      a.free = Math.max(a.free, 0.1);
+    }
+    if (b.free > 0 && b.freeT < FREE_MOST) {
+      b.free = Math.max(b.free, 0.1);
+    }
+  }
+
+  /* A car that has just been put down where cars are coming: for a moment
+   * they go through it, on this page and, by the count of it, on others'. */
+  letGo(c) {
+    c.free = FREE;
+    c.freeT = 0;
+    c.backs += 1;
+  }
+
+  /* A tyre holds by slipping a little, so on a grid that is on a hill a car
+   * with its brakes on goes down it by the centimetre. It stands where it was
+   * put until the lights are out. */
+  stand(c) {
+    const m = c.model;
+    m.x = c.x;
+    m.z = c.z;
+    m.vx = 0;
+    m.vz = 0;
+    m.yawRate = 0;
+  }
+
   /* On the grid the brake is held for the player: what the right foot does
    * is rev it, and letting the clutch out early is not on offer. */
   holdGrid(c, input, h) {
     const hold = this.hold || (this.hold = {
       throttle: 0, brake: 1, steer: 0, hand: 0, clutch: 1, shift: 0,
     });
-    hold.throttle = input.throttle;
+    const flat = input.throttle > FLAT && !c.easy;
+    hold.throttle = flat ? input.throttle : revsFor(c.model, this.lights === 5 ? 1 : input.throttle * 2);
+    /* how long the foot has been flat. Not for whoever has all the help */
+    c.revs = flat ? (c.revs || 0) + h : 0;
     hold.steer = input.steer;
     c.model.step(h * 0.5, hold);
     c.model.step(h * 0.5, hold);
@@ -456,7 +662,8 @@ export class Race {
   }
 
   /* Another page's car this frame: `p` { x, y, z, hx, hz, vx, vz, k, car,
-   * name }. The first time, it is let in; one that arrives well after the
+   * name, back }, `back` a count that moves when it is put somewhere it did
+   * not drive to. The first time, it is let in; one that arrives well after the
    * lights is on the road and not in the race. */
   guest(id, p) {
     let c = this.cars.find((e) => e.id === id && e.guest);
@@ -467,6 +674,10 @@ export class Race {
       });
       this.order = null;
     }
+    if (p.back !== undefined && c.seenBack !== undefined && p.back !== c.seenBack && this.phase === 'race') {
+      this.letGo(c);
+    }
+    c.seenBack = p.back;
     c.k = p.k;
     c.x = p.x;
     c.y = p.y;
@@ -503,8 +714,8 @@ export class Race {
         continue;
       }
       const g = wrap(o.s - c.s, this.L);
-      if (g > 3 && g < 34 && Math.abs(o.d - c.d) < 1.7 && c.speed > 25) {
-        t = Math.min(t, 1 - 0.3 * (1 - g / 34));
+      if (g > 3 && g < TOW && Math.abs(o.d - c.d) < 1.7 && c.speed > 25) {
+        t = Math.min(t, 1 - 0.3 * (1 - g / TOW));
       }
     }
     c.inTow = t < 1;
@@ -526,10 +737,27 @@ export class Race {
     });
   }
 
-  /* Back on the road where it left it, when nobody is coming. */
+  /* Back on the road where it left it. Whoever is coming goes through it for
+   * three seconds: a pack twenty metres behind has no way round. */
   bringBack(c) {
     const i = c.at.i;
     this.placeCar(c, c.s, this.R.lineD[i] * 0.6, 14);
+    this.letGo(c);
+    this.say('back', c);
+  }
+
+  /* Practice, from the run up to the line again: an out lap, so nothing of
+   * the lap that was left counts, and the clock starts at the line. */
+  outLap(c) {
+    this.placeCar(c, this.R.startS - 160, 0, 38);
+    c.lap = 0;
+    c.dist = -160;
+    c.mark = Math.floor(c.dist / MARK);
+    c.sector = 0;
+    c.lapOk = false;
+    c.isOff = false;
+    c.offT = 0;
+    c.lapStart = this.clock;
     this.say('back', c);
   }
 
@@ -565,17 +793,19 @@ export class Race {
     /* off the road with all four wheels */
     const half = Math.abs(c.d);
     const kerb = R.kerb[c.d < 0 ? 0 : 1][c.at.i];
-    const out = half - 0.84 > R.half[c.at.i] + kerb + 0.1;
+    const came = R.came ? R.came[c.d < 0 ? 0 : 1][c.at.i] : 0;
+    const out = half - 0.84 > R.half[c.at.i] + came + kerb + 0.1;
     if (out) {
       c.offT += h;
       if (c.offT > 0.12 && !c.isOff) {
         c.isOff = true;
-        if (c.lapOk && c.lap > 0) {
+        const lost = c.lapOk && c.lap > 0;
+        if (lost) {
           c.lapOk = false;
         }
         c.offPlace = c.place;
         c.offSpeed = c.speed;
-        this.say('off', c);
+        this.say('off', c, { lost });
       }
     } else if (c.isOff) {
       c.isOff = false;
@@ -638,7 +868,7 @@ export class Race {
       c.lapOk = true;
       if (!this.practice && !c.late && (c.lap > this.laps || (this.winner && c.lap > 1))) {
         c.done = true;
-        c.time = at;
+        c.time = this.you === undefined ? at : Math.round(at / TICK) * TICK;
         c.finLap = c.lap - 1;
         if (!this.winner) {
           this.winner = c;
@@ -648,16 +878,68 @@ export class Race {
     }
   }
 
-  /* Who is where: the finished in the order they finished, their penalties
-   * on their times, then the rest by how far they have come. */
+  /*
+   * WHAT ANOTHER PAGE SAYS of a finish it has timed itself: `n` laps in
+   * `time` seconds with `penalty` on it. This page saw the car over the line
+   * by a tenth of a second or a quarter, off where the wire had it; the page
+   * that drove it knows. So everybody's table has everybody's own time in it,
+   * and there is one order and one winner.
+   */
+  told(id, n, time, penalty) {
+    const c = this.cars.find((e) => e.guest && e.id === id);
+    if (!c || c.late || this.practice || this.phase === 'grid') {
+      return;
+    }
+    const first = !c.done;
+    c.told = true;
+    c.done = true;
+    c.finLap = n;
+    c.time = time;
+    c.penalty = penalty;
+    if (!this.winner) {
+      this.winner = c;
+    }
+    if (first) {
+      this.say('finish', c, { time });
+    }
+    this.rank();
+  }
+
+  /* The ones still out, run home in their absence: the lap each is on, at the
+   * pace it has, and not the laps the winner did. */
+  runHome() {
+    const { L } = this;
+    for (const c of this.cars) {
+      if (c.done || c.late || !c.on) {
+        continue;
+      }
+      const n = this.winner ? Math.max(1, Math.min(this.laps, c.lap)) : this.laps;
+      const v = c.bot && !c.player ? L / (speedsFor(c.spec, 1).time / Math.max(0.6, c.pace)) : 40;
+      c.time = this.clock + Math.max(0, n * L - c.dist) / v;
+      c.est = true;
+      c.finLap = n;
+    }
+    return this.rank();
+  }
+
+  /* Who is where: the finished by the laps they did and the time they did
+   * them in, their penalties on it, then the rest by how far they have come.
+   * Level to the last figure, it is the lower number in the room. */
   rank() {
     const list = this.order || (this.order = this.cars.slice());
     list.sort((a, b) => {
-      if (a.done && b.done) {
-        return b.finLap - a.finLap || (a.time + a.penalty) - (b.time + b.penalty);
+      const home = Boolean(a.done || a.est);
+      if (home && (b.done || b.est)) {
+        const t = (a.time + a.penalty) - (b.time + b.penalty);
+        return b.finLap - a.finLap || (Math.abs(t) < TICK / 2 && this.you !== undefined ? this.no(a) - this.no(b) : t);
       }
-      if (a.done !== b.done) {
-        return a.done ? -1 : 1;
+      if (home !== Boolean(b.done || b.est)) {
+        /* (one still out who is on a later lap than the one home did will
+         * have done more of them: home a lap down is not in front of them) */
+        const h = home ? a : b;
+        const o = home ? b : a;
+        const more = o.on && !o.late && Math.min(this.laps, o.lap) > h.finLap;
+        return home !== more ? -1 : 1;
       }
       const x = !a.on || Boolean(a.late);
       if (x !== (!b.on || Boolean(b.late))) {
@@ -686,12 +968,42 @@ export class Race {
     return b.marks[m & 255] - a.marks[m & 255];
   }
 
+  /* What a car is called in a room: this page's own by who this page is. */
+  no(c) {
+    return c.player ? this.you : c.id;
+  }
+
   finished() {
     return !this.practice && this.cars.every((c) => c.done || !c.on || c.late);
   }
 
-  /* What a perfect lap in this car would be, for the target times. */
-  target(spec) {
-    return speedsFor(spec, 1).time;
+  /*
+   * THE FLAGS, for whoever is at the wheel: 'blue' when somebody a lap ahead
+   * is close behind and wants by, 'yellow' when a car is stopped or facing the
+   * wrong way on the road ahead, or nothing. Asked ten times a second.
+   */
+  flagFor(c) {
+    if (this.practice || this.phase !== 'race' || c.done || !(this.clock > 8)) {
+      return '';
+    }
+    const { R, L } = this;
+    let blue = false;
+    for (let i = 0; i < this.cars.length; i += 1) {
+      const o = this.cars[i];
+      if (o === c || !o.on || o.late || o.free > 0) {
+        continue;
+      }
+      const g = wrap(o.s - c.s, L);
+      if (g > 4 && g < 60 + c.speed * 3) {
+        const e = o.at.i;
+        const along = o.hx * R.hx[e] + o.hz * R.hz[e];
+        if ((o.speed < 7 || along < 0.2) && Math.abs(o.d) < R.half[e] + 2.5) {
+          return 'yellow';
+        }
+      } else if (g < 0 && g > -55 && o.dist - c.dist > L * 0.5 && o.speed > c.speed - 6) {
+        blue = true;
+      }
+    }
+    return blue ? 'blue' : '';
   }
 }

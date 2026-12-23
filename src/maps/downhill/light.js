@@ -71,9 +71,12 @@ const FAR_ROUND = 70;
  * `air` is the light in the haze on the sun's side.
  */
 export const SKIES = {
+  /* Where the sun stands is where it reaches the most of the track, 97 in a
+   * hundred of its metres, and all of the last one: from the other side of
+   * the summit the finish was at the bottom of the gorge's own shadow. */
   dhridge: {
-    sun: { color: 0xffd596, intensity: 3.3, at: [56, 50, -28], soft: 1 },
-    fill: { color: 0x7f9cf4, intensity: 0.74, at: [-48, 34, -30] },
+    sun: { color: 0xffd596, intensity: 3.3, at: [-52, 50, -34], soft: 1 },
+    fill: { color: 0x7f9cf4, intensity: 0.74, at: [48, 34, 30] },
     bounce: { color: 0xf0b88a, intensity: 0.36, at: [-10, -18, -30] },
     hemi: { sky: 0xb2ccff, ground: 0xbc9880, intensity: 1.3 },
     fog: { color: 0xa9c4e6, near: 1, far: 1.1 },
@@ -111,62 +114,212 @@ export const SKIES = {
     hemi: { sky: 0xd0d6ee, ground: 0xd0b49c, intensity: 1.78 },
     fog: { color: 0xb4c8ea, near: 1, far: 1.7 },
     sky: {
-      top: 0x2a68c2, mid: 0x7ab2e8, haze: 0xffd2a0, bands: 26,
-      cloud: 0xfff0da, cloudOpacity: 0.88, cloudShade: 0xb6aede, cloudShadeOpacity: 0.55,
+      top: 0x2a68c2, mid: 0x86b4ea, haze: 0xffc0ae, bands: 26,
+      cloud: 0xffe6dc, cloudOpacity: 0.88, cloudShade: 0xb6aede, cloudShadeOpacity: 0.55,
     },
     hills: { far: 0xa6bce4, near: 0x8299cc },
     grade: { shadowTint: 0xcac8e0, lightTint: 0xfff4de, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.05 },
-    air: 0xffc682,
+    air: 0xffb890,
   },
   /* THE REAL CIRCUITS (../gtring/circuits.js), each at the hour it is
-   * photographed. EIFELWALD, both of them: an hour after sunrise in high
-   * hills, mist still in the valleys, the sun low through the firs and the
-   * sky washed clear. */
+   * photographed. EIFELWALD, the long lap: an hour after sunrise in high
+   * hills, the mist still down in the valleys and the sun coming through
+   * the firs as pale as a lemon. */
   gteifel: {
-    sun: { color: 0xffd8a0, intensity: 3.5, at: [50, 44, 40], soft: 1 },
-    fill: { color: 0x9db4ee, intensity: 0.98, at: [-46, 34, -34] },
+    sun: { color: 0xfff0c6, intensity: 3.5, at: [50, 44, 40], soft: 1 },
+    fill: { color: 0xa0bfd8, intensity: 0.94, at: [-46, 34, -34] },
     bounce: { color: 0xd8c39a, intensity: 0.32, at: [8, -18, 30] },
-    hemi: { sky: 0xc4d4f4, ground: 0xa8a888, intensity: 1.56 },
-    fog: { color: 0xb8cce6, near: 1, far: 3.1 },
+    hemi: { sky: 0xcadce8, ground: 0xa8b098, intensity: 1.58 },
+    fog: { color: 0xd3dfdc, near: 1, far: 1.6 },
+    /* how thick it lies in the low ground */
+    mist: 0.68,
     sky: {
-      top: 0x2f70c4, mid: 0x86b9e8, haze: 0xffe6c4, bands: 26,
-      cloud: 0xfff6e8, cloudOpacity: 0.9, cloudShade: 0xa9b8dc, cloudShadeOpacity: 0.6,
+      top: 0x6f9dba, mid: 0xb6cfda, haze: 0xfbf1d6, bands: 26,
+      cloud: 0xfff6e8, cloudOpacity: 0.9, cloudShade: 0xa6bcc4, cloudShadeOpacity: 0.6,
     },
-    hills: { far: 0xa4bfde, near: 0x7f9fc4 },
-    grade: { shadowTint: 0xc0cae6, lightTint: 0xfff5e0, saturation: 1.14, lift: 0.006, vignette: 0.16, warmth: 0.04 },
-    air: 0xffdca4,
+    hills: {
+      far: 0xa9c4c8, near: 0x6f9698, rides: true,
+      shape: {
+        far: { h: 40, y: -6, bumps: [2, 3, 5, 8, 13, 19], phase: 0.7 },
+        near: { h: 34, y: -6, bumps: [2, 4, 7, 11, 23, 41, 67], phase: 0 },
+      },
+    },
+    grade: { shadowTint: 0xb2c8dc, lightTint: 0xfff8e0, saturation: 1.08, lift: 0.006, vignette: 0.16, warmth: 0.04 },
+    air: 0xfff0be,
+  },
+  /* THE SHORT LAP up there is raced at one in the afternoon, under the thin
+   * high cloud there nearly always is: white light from overhead, short grey
+   * shade, a sky with more milk in it than blue. */
+  gteifelgp: {
+    sun: { color: 0xfffaf0, intensity: 3.7, at: [38, 62, 30], soft: 1 },
+    fill: { color: 0xb4c2e2, intensity: 0.96, at: [-46, 34, -34] },
+    bounce: { color: 0xd8c39a, intensity: 0.32, at: [8, -18, 30] },
+    hemi: { sky: 0xdde4f0, ground: 0xb4b2a4, intensity: 1.72 },
+    fog: { color: 0xd6dde6, near: 1, far: 2.8 },
+    /* how thick it lies in the low ground */
+    mist: 0.2,
+    sky: {
+      top: 0x7ba4d2, mid: 0xbcd3ea, haze: 0xf1f4f6, bands: 26,
+      cloud: 0xffffff, cloudOpacity: 0.98, cloudShade: 0xb2bccd, cloudShadeOpacity: 0.7, streak: 0.7,
+    },
+    hills: {
+      far: 0xb4c4d8, near: 0x7f98ae, rides: true,
+      shape: {
+        far: { h: 40, y: -6, bumps: [2, 3, 5, 8, 13, 19], phase: 0.7 },
+        near: { h: 34, y: -6, bumps: [2, 4, 7, 11, 23, 41, 67], phase: 0 },
+      },
+    },
+    grade: { shadowTint: 0xc0c4d6, lightTint: 0xfffdf8, saturation: 1.12, lift: 0.006, vignette: 0.16, warmth: 0.0 },
+    air: 0xf6f6f2,
   },
   /* PARCO VELOCE: the end of a September afternoon in a royal park, gold on
-   * the chestnuts and haze off the plain. */
+   * the chestnuts and the dust of the plain in the air, so that even the sky
+   * is more gold than blue. */
   gtparco: {
-    sun: { color: 0xffc97c, intensity: 3.5, at: [-54, 38, 38], soft: 1 },
+    sun: { color: 0xffcc84, intensity: 3.85, at: [-54, 38, 38], soft: 1 },
     fill: { color: 0xb0b6e6, intensity: 1.0, at: [46, 34, -34] },
     bounce: { color: 0xf0b880, intensity: 0.4, at: [-8, -18, 30] },
-    hemi: { sky: 0xd2d6ec, ground: 0xd0b890, intensity: 1.7 },
-    fog: { color: 0xcfcfdc, near: 1, far: 2.5 },
+    hemi: { sky: 0xcad6f4, ground: 0xcab894, intensity: 1.52 },
+    fog: { color: 0xe6d3ae, near: 1, far: 2.5 },
     sky: {
-      top: 0x3a74c4, mid: 0x93bde4, haze: 0xffd49a, bands: 26,
-      cloud: 0xfff0d6, cloudOpacity: 0.82, cloudShade: 0xc6b2d2, cloudShadeOpacity: 0.5,
+      top: 0x5a90b8, mid: 0xc8cdb8, haze: 0xffd08a, bands: 26,
+      cloud: 0xfff0c8, cloudOpacity: 0.82, cloudShade: 0xd6b4a4, cloudShadeOpacity: 0.5,
     },
-    hills: { far: 0xbcc2dc, near: 0x9aa8ca },
-    grade: { shadowTint: 0xccc6e0, lightTint: 0xfff2d6, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.06 },
+    hills: {
+      far: 0xc6bcc0, near: 0xa8a48e, rides: true,
+      /* mountains to the north, far off, over a plain with woods on it */
+      shape: {
+        far: { h: 46, y: -14, bumps: [5, 9, 14, 21, 29, 37], phase: 1.3, to: [-0.99, 0.11], lean: 0.9 },
+        near: { h: 11, y: -3, bumps: [3, 11, 23, 37, 53, 71], phase: 0.4 },
+      },
+    },
+    grade: { shadowTint: 0xc8b8d8, lightTint: 0xfff5e0, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.06 },
     air: 0xffc67c,
   },
   /* ARDENNES: the rain has just gone through. Dark blue cloud over the
    * firs, white sun under it, and everything very green. */
   gtardennes: {
-    sun: { color: 0xfff0cc, intensity: 3.7, at: [44, 46, 48], soft: 1 },
+    sun: { color: 0xfff4da, intensity: 4.05, at: [44, 46, 48], soft: 1 },
     fill: { color: 0x8fa6e4, intensity: 1.0, at: [-46, 34, -34] },
     bounce: { color: 0xb8c49c, intensity: 0.3, at: [8, -18, 30] },
-    hemi: { sky: 0xb2c4e8, ground: 0x94a488, intensity: 1.5 },
-    fog: { color: 0xa9bcd8, near: 1, far: 2.6 },
+    hemi: { sky: 0xb2c4e8, ground: 0x94a488, intensity: 1.38 },
+    fog: { color: 0xabbdd2, near: 1, far: 2.3 },
+    mist: 0.36,
     sky: {
-      top: 0x2c558f, mid: 0x6f9ac8, haze: 0xf2ead2, bands: 26,
-      cloud: 0xf0f2f4, cloudOpacity: 0.96, cloudShade: 0x7d90b8, cloudShadeOpacity: 0.8,
+      top: 0x2b415e, mid: 0x5d7892, haze: 0xf4ecc6, bands: 26,
+      cloud: 0xf6f1e6, cloudOpacity: 0.98, cloudShade: 0x4a5a78, cloudShadeOpacity: 0.92, streak: 0.85, heapShade: 0x56678a,
     },
-    hills: { far: 0x8fa9c8, near: 0x6a88ac },
-    grade: { shadowTint: 0xb8c6e4, lightTint: 0xfffaea, saturation: 1.15, lift: 0.004, vignette: 0.18, warmth: 0.02 },
+    hills: {
+      far: 0x8fa9c8, near: 0x5f7fa2, rides: true,
+      shape: {
+        far: { h: 44, y: -6, bumps: [2, 3, 5, 8, 12, 18], phase: 2.9 },
+        near: { h: 36, y: -6, bumps: [2, 4, 7, 12, 25, 43, 69], phase: 1.4 },
+      },
+    },
+    grade: { shadowTint: 0xb0c2e8, lightTint: 0xfffaea, saturation: 1.15, lift: 0.004, vignette: 0.18, warmth: 0.02 },
     air: 0xfff0ca,
+  },
+  /* REIHO SPEEDWAY: a clear cold morning in winter. The sun is not long up
+   * in the east, down the length of the straight at one's back, the grass
+   * is straw, and the air is so clean that the mountain at the end of the
+   * straight has an edge. */
+  gtreiho: {
+    sun: { color: 0xfff4e2, intensity: 3.9, at: [-20, 29, -49], soft: 1 },
+    fill: { color: 0x8caef2, intensity: 0.92, at: [20, 34, 44] },
+    bounce: { color: 0xead0a0, intensity: 0.36, at: [6, -18, 30] },
+    hemi: { sky: 0xbcd4fa, ground: 0xc6b48e, intensity: 1.46 },
+    fog: { color: 0xcfd5d0, near: 1, far: 3.4 },
+    sky: {
+      top: 0x3a86dc, mid: 0xa6d6fa, haze: 0xeef2ff, bands: 26,
+      cloud: 0xfffaf0, cloudOpacity: 0.86, cloudShade: 0xa6bce6, cloudShadeOpacity: 0.55,
+    },
+    hills: {
+      far: 0x93b3dc, near: 0x7590ae, rides: true,
+      shape: {
+        far: { h: 74, y: -6, bumps: [3, 5, 8, 11, 17, 23, 31], phase: 2.2 },
+        near: { h: 30, y: -6, bumps: [2, 5, 9, 13, 19, 27, 38], phase: 1.1 },
+      },
+    },
+    grade: { shadowTint: 0xa8c0f6, lightTint: 0xfff9ea, saturation: 1.16, lift: 0.004, vignette: 0.16, warmth: 0.0 },
+    air: 0xfff4da,
+  },
+  /* MOUNT BANKSIA: the middle of a hot afternoon with nothing in the sky.
+   * The sun is high and hard, the shade under the gums is blue, and so is
+   * everything on the far side of the valley. */
+  gtmount: {
+    sun: { color: 0xfff5e0, intensity: 4.1, at: [34, 40, 29], soft: 1 },
+    fill: { color: 0x84aef6, intensity: 0.9, at: [-38, 34, -32] },
+    bounce: { color: 0xe2b88c, intensity: 0.38, at: [-8, -18, -28] },
+    hemi: { sky: 0xbcd8ff, ground: 0xbaaa88, intensity: 1.42 },
+    /* the haze over dry paddocks is dust and grass seed: a blue one laid a
+     * lake in the valley */
+    fog: { color: 0xc8cfb4, near: 1, far: 4.6 },
+    sky: {
+      top: 0x1658c0, mid: 0x5ea8f0, haze: 0xe0eef4, bands: 26,
+      cloud: 0xffffff, cloudOpacity: 0.84, cloudShade: 0xaec6ea, cloudShadeOpacity: 0.5,
+    },
+    hills: {
+      /* blue ranges, and in front of them the near side of the valley, which
+       * is paddocks and not water */
+      far: 0x86a8d6, near: 0x9db08c, rides: true,
+      shape: {
+        far: { h: 46, y: -4, bumps: [2, 3, 5, 8, 12, 17, 23], phase: 0.4 },
+        near: { h: 26, y: -8, bumps: [2, 3, 6, 9, 14, 21, 29], phase: 2.6 },
+      },
+    },
+    grade: { shadowTint: 0xaec2ee, lightTint: 0xfffbee, saturation: 1.18, lift: 0.004, vignette: 0.16, warmth: 0.03 },
+    air: 0xffefca,
+  },
+  /* GOLDEN RIDGE: the hour the hills are named for. Dry grass gone to gold
+   * from one side, the oaks black green against it, and a haze come in off
+   * the sea to the west, which is where the sun is. */
+  gtridge: {
+    sun: { color: 0xffdca6, intensity: 3.9, at: [43, 23, 36], soft: 1 },
+    fill: { color: 0x9cb0ee, intensity: 0.96, at: [-44, 34, -36] },
+    bounce: { color: 0xf4be7e, intensity: 0.46, at: [-8, -18, -28] },
+    hemi: { sky: 0xc4d2f8, ground: 0xceb68e, intensity: 1.46 },
+    fog: { color: 0xc2cce6, near: 1, far: 2.7 },
+    sky: {
+      top: 0x2868c6, mid: 0x84b8ec, haze: 0xffdaa6, bands: 26,
+      cloud: 0xfff0d2, cloudOpacity: 0.84, cloudShade: 0xc4aed2, cloudShadeOpacity: 0.5,
+    },
+    hills: {
+      far: 0xa6b2d6, near: 0x9c7d58, rides: true,
+      shape: {
+        far: { h: 34, y: -6, bumps: [2, 3, 5, 7, 11, 16], phase: 1.7 },
+        near: { h: 40, y: -10, bumps: [3, 5, 7, 10, 13], phase: 0.6 },
+      },
+    },
+    grade: { shadowTint: 0xb6bcee, lightTint: 0xfff5e0, saturation: 1.17, lift: 0.005, vignette: 0.16, warmth: 0.04 },
+    air: 0xffcc88,
+  },
+  /* GRANDE NUIT: the last of the light. The sun is on the edge of the
+   * plain, the sky over it is orange and the rest has gone to violet, and
+   * every car has its lamps on: `night` and `beam` are what ../gtring/hours.js
+   * asks of its own dusk. `day` is what its other hours need put back, which
+   * take the rest of a sky from here. */
+  gtnuit: {
+    sun: { color: 0xffb478, intensity: 3.5, at: [-27, 12, 52], soft: 1 },
+    fill: { color: 0x7082da, intensity: 0.88, at: [28, 34, -46] },
+    bounce: { color: 0xa67c98, intensity: 0.28, at: [6, -18, -30] },
+    hemi: { sky: 0x98a4dc, ground: 0x7c6a72, intensity: 1.36 },
+    fog: { color: 0xa08cb8, near: 1, far: 2.8 },
+    sky: {
+      top: 0x2c3c8e, mid: 0xa07ab8, haze: 0xffb068, bands: 52,
+      cloud: 0xffa88a, cloudOpacity: 0.86, cloudShade: 0x665a9e, cloudShadeOpacity: 0.7,
+    },
+    hills: {
+      far: 0x8c78a8, near: 0x4a4270, rides: true,
+      shape: {
+        far: { h: 15, y: -4, bumps: [2, 5, 9, 14, 22, 31], phase: 0.9 },
+        near: { h: 9, y: -3, bumps: [3, 11, 23, 37, 53, 71], phase: 2.0 },
+      },
+    },
+    grade: { shadowTint: 0xa4a4dc, lightTint: 0xffecd6, saturation: 1.12, lift: 0.006, vignette: 0.2, warmth: 0.05 },
+    air: 0xff9858,
+    night: 0.75,
+    beam: 2.1,
+    day: { hemi: { ground: 0xa8a88c }, sky: { bands: 26 }, grade: { vignette: 0.16, lift: 0.004 } },
   },
 };
 
@@ -211,7 +364,7 @@ const vertBody = (tier) => `
   }
 `;
 
-const fragHead = (tier, near, far) => `
+const fragHead = (tier, near, far, soft) => `
 varying ${tier === 'low' ? 'vec2 vDhAir' : 'vec3 vDhW'};
 varying vec4 vDhFar;
 uniform vec3 uDhSun;
@@ -246,6 +399,24 @@ float dhNearAt( vec3 c ) {
   return 0.25 * ( texture( uDhNear, c + vec3( o.xx, 0.0 ) ) + texture( uDhNear, c + vec3( o.xy, 0.0 ) )
     + texture( uDhNear, c + vec3( o.yx, 0.0 ) ) + texture( uDhNear, c + vec3( o.yy, 0.0 ) ) );
 }` : ''}
+${soft ? `
+/* Four reads as those are, but set and weighed so that together they are one
+ * smooth hump four texels wide. Read alike, the hard edge cut out of them ran
+ * in steps, and on the ground at a rider's own lens each was a hand high. */
+float dhSoft( highp sampler2DShadow m, vec3 c, float px ) {
+  vec2 p = c.xy / px - 0.5;
+  vec2 f = fract( p );
+  p -= f;
+  vec2 g = 1.0 - f;
+  vec2 w0 = g * g * g;
+  vec2 w1 = 4.0 - 3.0 * f * f * ( 1.0 + g );
+  vec2 w3 = f * f * f;
+  vec2 a = ( w0 + w1 ) / 6.0;
+  vec4 at = vec4( p - 0.5 + w1 / ( w0 + w1 ), p + 1.5 + w3 / ( 6.0 - w0 - w1 ) ) * px;
+  return mix(
+    mix( texture( m, vec3( at.zw, c.z ) ), texture( m, vec3( at.xw, c.z ) ), a.x ),
+    mix( texture( m, vec3( at.zy, c.z ) ), texture( m, vec3( at.xy, c.z ) ), a.x ), a.y );
+}` : ''}
 /* facing is how square a face is to the sun: one turned away is in shade
  * already, and the map is not read to be told so. */
 float dhShade( vec4 sc, float bias, float facing ) {
@@ -257,7 +428,7 @@ float dhShade( vec4 sc, float bias, float facing ) {
   c.z += bias;
   vec2 e = abs( c.xy - 0.5 );
   float out1 = c.z > 1.0 ? 1.0 : smoothstep( 0.45, 0.49, max( e.x, e.y ) );
-  ${far ? `if ( out1 < 1.0 ) s = dhNearAt( c );
+  ${far ? `if ( out1 < 1.0 ) s = ${soft ? 'dhSoft( uDhNear, c, uDhNearPx )' : 'dhNearAt( c )'};
   if ( out1 > 0.0 ) s = mix( s, dhFarAt( vDhFar.xyz ), out1 );` : 's = mix( dhNearAt( c ), 1.0, out1 );'}` : (far ? 's = dhFarAt( vDhFar.xyz );' : '')}
   }
   return dhCut( s ) * mix( 0.3, 1.0, smoothstep( -0.95, -0.62, vDhFar.w ) );
@@ -331,10 +502,16 @@ const fog = (tier) => `
  * darks down and lights up round the middle, which is most of what "washed
  * out" was; and on High the smoothing pass, which already holds each pixel's
  * four corners, gives back the edge its smoothing takes, for four adds.
+ *
+ * The curve turns over and falls below nought past one and a half, so what is
+ * brighter than white is left as it came: the new art style's sun is, and it
+ * lost its red to the curve and stood over Hoshizaka the green of mint.
  */
 const SATURATE = 'c = mix( vec3( l ), c, uSaturation );';
 const INKED = 'gl_FragColor = vec4( mix( col, line, clamp( edge, 0.0, 1.0 ) ), 1.0 );';
 export const GRASS_CODE = 0.1;
+/* And a dug trail's own (real/paint.js): under the comic layer's codes. */
+export const DIRT_CODE = 0.18;
 const SMOOTHED = 'gl_FragColor = vec4( ( lB < lMin || lB > lMax ) ? rgbA : rgbB, 1.0 );';
 export function gradeOf(post, sky) {
   const g = post && post.grade && post.grade.mat;
@@ -343,7 +520,7 @@ export function gradeOf(post, sky) {
     g.uniforms.uLift.value = sky.grade.lift;
     if (g.fragmentShader.includes(SATURATE)) {
       g.fragmentShader = g.fragmentShader.replace(SATURATE, `c = max( c, vec3( 0.0 ) );
-      { vec3 dhC = sqrt( c ); c = mix( dhC, dhC * dhC * ( 3.0 - 2.0 * dhC ), 0.24 ); c *= c; }
+      { vec3 dhC = sqrt( c ); c = mix( dhC, dhC * dhC * ( 3.0 - 2.0 * dhC ), 0.24 * step( dhC, vec3( 1.0 ) ) ); c *= c; }
       ${SATURATE}`);
       g.needsUpdate = true;
     }
@@ -365,9 +542,19 @@ export function gradeOf(post, sky) {
   if (pen && pen.fragmentShader.includes(INKED)) {
     pen.fragmentShader = pen.fragmentShader.replace(INKED, `if ( edge > 0.02 ) {
         ivec2 dhQ = ivec2( vUv * vec2( textureSize( tDiffuse, 0 ) ) );
-        float dhG = texelFetch( tDiffuse, dhQ, 0 ).a;
-        dhG = min( dhG, min( texelFetch( tDiffuse, dhQ + ivec2( 2, 0 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 2, 0 ), 0 ).a ) );
-        dhG = min( dhG, min( texelFetch( tDiffuse, dhQ + ivec2( 0, 2 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 0, 2 ), 0 ).a ) );
+        vec4 dhR = vec4( texelFetch( tDiffuse, dhQ + ivec2( 2, 0 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 2, 0 ), 0 ).a,
+          texelFetch( tDiffuse, dhQ + ivec2( 0, 2 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 0, 2 ), 0 ).a );
+        float dhC = texelFetch( tDiffuse, dhQ, 0 ).a;
+        float dhG = min( dhC, min( min( dhR.x, dhR.y ), min( dhR.z, dhR.w ) ) );
+        /* NOR IS A BUMP IN A TRAIL. Each stands a hand over the one behind
+         * it, and from low down that is a line a bump, all the way to the
+         * corner: a hill of them was a page of hatching. A crest with a drop
+         * past it is still drawn. */
+        vec4 dhD = abs( dhR - ${DIRT_CODE.toFixed(2)} );
+        if ( abs( dhC - ${DIRT_CODE.toFixed(2)} ) + dhD.x + dhD.y + dhD.z + dhD.w < 0.02 ) {
+          float gap = max( max( abs( dl - dc ), abs( dr - dc ) ), max( abs( du - dc ), abs( dd - dc ) ) ) / dc;
+          edge *= mix( 0.0, 1.0, smoothstep( 0.16, 0.5, gap ) );
+        }
         if ( dhG < ${(GRASS_CODE + 0.04).toFixed(2)} ) edge *= 0.14;
       }
       ${INKED}`);
@@ -496,10 +683,14 @@ function shaftsOf(post, dir, warm) {
       pass.mat.uniforms.uWide.value = post.size.x / post.size.y;
     }
     amount.value = k;
-    if (k > 0) {
-      const w = Math.max(2, post.size.x >> 2);
-      const h = Math.max(2, post.size.y >> 2);
-      if (rt.width !== w || rt.height !== h) {
+    /* A picture of a new size is drawn once whatever is in view, the first
+     * of all behind the loading page: its program and its texture were made
+     * the first time the sun came into frame, half way down the town. */
+    const w = Math.max(2, post.size.x >> 2);
+    const h = Math.max(2, post.size.y >> 2);
+    const fresh = rt.width !== w || rt.height !== h;
+    if (k > 0 || fresh) {
+      if (fresh) {
         rt.setSize(w, h);
       }
       const target = r.getRenderTarget();
@@ -529,7 +720,16 @@ function shaftsOf(post, dir, warm) {
  * Windows move by whole texels, so an edge falls where it fell before.
  */
 const SLICE = 45000;
-function followed(half, tier, toSun, u) {
+/* A map with nothing in it yet, made on the card: one that has only been
+ * named is not a map a shader may compare against, and whatever is drawn
+ * reading it is refused, the pass that sends the whole place first of all. */
+function blank(renderer, rt) {
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(rt);
+  renderer.clear(true, true, false);
+  renderer.setRenderTarget(was);
+}
+function followed(renderer, half, tier, toSun, u) {
   const n = 2048;
   const maps = [0, 1].map(() => {
     const depth = new THREE.DepthTexture(n, n, THREE.UnsignedShortType);
@@ -538,6 +738,10 @@ function followed(half, tier, toSun, u) {
     depth.magFilter = THREE.LinearFilter;
     return { depth, rt: new THREE.WebGLRenderTarget(n, n, { depthTexture: depth, format: THREE.RedFormat }), m: new THREE.Matrix4() };
   });
+  /* what is drawn into beside the depth is never read: one for the two, which
+   * is four megabytes a phone keeps */
+  maps[1].rt.texture.dispose();
+  maps[1].rt.texture = maps[0].rt.texture;
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 10);
   const inv = cam.matrixWorldInverse;
   const look = () => {
@@ -609,6 +813,7 @@ function followed(half, tier, toSun, u) {
   };
   u.uDhFarPx.value = 1 / n;
   u.uDhFarMap.value = maps[0].depth;
+  blank(renderer, maps[0].rt);
   return {
     take(roots) {
       const s = new THREE.Sphere();
@@ -700,7 +905,9 @@ function unlit(m) {
 /*
  * `opts` is { tier: 'low' | 'medium' | 'high', shadows, points (the
  * course's), low and high of its ground, `follow` how far to each side a far
- * map that goes with the lens reaches, when the place is too big for one }.
+ * map that goes with the lens reaches, when the place is too big for one,
+ * `soft` for the near map read smooth: a rider's lens is a stride off the
+ * ground, where a racing car's or a wave's is not }.
  * Returns
  *   wear(root, rim, gloss, line)   light every toon material under root this
  *                              way, `line` how heavy its own outline is
@@ -718,6 +925,7 @@ export function lightOf(map, renderer, opts) {
   });
   const gl2 = renderer.capabilities.isWebGL2 !== false;
   const near = Boolean(gl2 && shadows && sun.castShadow);
+  const soft = Boolean(near && opts.soft);
   const far = Boolean(gl2 && (shadows || (tier === 'low' && !opts.shadowsOff)));
   const toSun = sun.position.clone().sub(sun.target.position).normalize();
   const u = {
@@ -757,11 +965,12 @@ export function lightOf(map, renderer, opts) {
     sun.shadow.map = rt;
     sun.shadow.normalBias = 0.03;
     sun.shadow.bias = -0.0002;
+    blank(renderer, rt);
     u.uDhNear.value = depth;
     u.uDhNearPx.value = 1 / n;
   }
 
-  const walks = far && opts.follow ? followed(opts.follow, tier, toSun, u) : null;
+  const walks = far && opts.follow ? followed(renderer, opts.follow, tier, toSun, u) : null;
   let farRt = null;
   let boxed = null;
   if (far && !walks) {
@@ -771,6 +980,7 @@ export function lightOf(map, renderer, opts) {
     depth.minFilter = THREE.LinearFilter;
     depth.magFilter = THREE.LinearFilter;
     farRt = new THREE.WebGLRenderTarget(n, n, { depthTexture: depth, format: THREE.RedFormat });
+    blank(renderer, farRt);
     u.uDhFarMap.value = depth;
     u.uDhFarPx.value = 1 / n;
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10);
@@ -802,8 +1012,19 @@ export function lightOf(map, renderer, opts) {
   }
 
   const done = new WeakSet();
-  const own = [];
-  const rims = [];
+  const own = new Set();
+  const rims = new Map();
+  /* A CAR COMES AND GOES while its map stays, and its paint with it: what is
+   * thrown away is let go of here too, or it is all kept until the map goes. */
+  const gone = ({ target: m }) => {
+    m.removeEventListener('dispose', gone);
+    if (PLAIN.has(m) && PLAIN.get(m).by === own) {
+      unlit(m);
+    }
+    own.delete(m);
+    rims.delete(m);
+    done.delete(m);
+  };
   const lit = (m, rim, gloss, line) => {
     unlit(m);
     const was = m.onBeforeCompile;
@@ -817,7 +1038,7 @@ export function lightOf(map, renderer, opts) {
     }
     const on = { line: line > 0, rim: rim > 0 && tier !== 'low', gloss: gloss > 0 && tier !== 'low' };
     const my = { uDhRim: { value: rim }, uDhGloss: { value: gloss }, uDhLine: { value: line } };
-    rims.push({ my, rim, gloss });
+    rims.set(m, { my, rim, gloss });
     m.onBeforeCompile = function dhLight(shader, r) {
       if (user) {
         user.call(this, shader, r);
@@ -840,12 +1061,12 @@ export function lightOf(map, renderer, opts) {
           ${near ? '' : 'dhSunlit = dhShade( vec4( 0.0 ), 0.0, dot( geometryNormal, directLight.direction ) );'}`)
           .replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/, near
             ? 'dhSunlit = ( directLight.visible && receiveShadow ) ? dhShade( vDirectionalShadowCoord[ i ], directionalLightShadow.shadowBias, dot( geometryNormal, directLight.direction ) ) : 1.0;' : ''))
-        .replace('#include <common>', `#include <common>${fragHead(tier, near, far)}`)
+        .replace('#include <common>', `#include <common>${fragHead(tier, near, far, soft)}`)
         .replace('#include <opaque_fragment>', `${after(on)}\n#include <opaque_fragment>`)
         .replace('#include <fog_fragment>', fog(tier));
       shader.fragmentShader = fs;
     };
-    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}`;
+    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${soft ? 's' : ''}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}`;
     m.needsUpdate = true;
   };
   sunInSky(map.scene, toSun, u.uDhSunAir.value);
@@ -859,7 +1080,7 @@ export function lightOf(map, renderer, opts) {
     u.uDhSunAir.value.set(T.air);
     u.uDhLean.value.set(toSun.x / toSun.y, toSun.z / toSun.y);
     const k = Math.min(1, T.sun.intensity / strong);
-    for (const q of rims) {
+    for (const q of rims.values()) {
       q.my.uDhRim.value = q.rim * k;
       q.my.uDhGloss.value = q.gloss * k;
     }
@@ -885,7 +1106,8 @@ export function lightOf(map, renderer, opts) {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (m && m.isMeshToonMaterial && !m.transparent && !done.has(m)) {
             done.add(m);
-            own.push(m);
+            own.add(m);
+            m.addEventListener('dispose', gone);
             lit(m, rim, gloss, line);
           }
         }
@@ -951,6 +1173,7 @@ export function lightOf(map, renderer, opts) {
     },
     dispose() {
       for (const m of own) {
+        m.removeEventListener('dispose', gone);
         if (PLAIN.has(m) && PLAIN.get(m).by === own) {
           unlit(m);
         }

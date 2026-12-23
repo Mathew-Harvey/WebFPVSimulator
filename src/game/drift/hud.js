@@ -54,8 +54,10 @@ const CSS = `
 .dr-kmh { position: absolute; right: 6px; bottom: 2px; text-align: right; font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 9px; }
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }
 .dr-map { position: absolute; left: 22px; bottom: 20px; }
+/* from the seat the corner it was in is the car's own dash, and its name */
+@media not all and (pointer: coarse) { .dr.is-seat .dr-map { bottom: auto; top: 164px; transform-origin: 0 0; } }
 .dr-map canvas { display: block; }
-.dr-map i { position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
+.dr-map i { position: absolute; will-change: transform; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }
 .dr-vs { position: absolute; right: 26px; top: 104px; padding: 9px 14px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(1.2deg); font: 800 14px/1.5 var(--ui-font); min-width: 168px; }
 .dr.is-room .dr-vs { top: 164px; } .dr-vs b { display: block; font: 900 italic 22px/1.05 var(--ui-font); }
@@ -73,10 +75,12 @@ const CSS = `
 .gs.dr-panel .is-won, .gs.dr-panel .is-lost { width: max-content; margin: 10px 0 8px -10px; padding: 7px 16px 8px 12px; background: var(--mint); border: 4px solid var(--i); transform: rotate(-1.5deg); } .gs.dr-panel .is-lost { background: var(--sakura); }
 .dr-grade { display: grid; place-items: center; width: 66px; height: 66px; font: 900 italic 44px/1 var(--ui-font); background: var(--mint); border: 5px solid var(--i); transform: rotate(5deg); }
 .dr-grade:is(.is-b, .is-c) { background: var(--amber); } .dr-grade:is(.is-d, .is-e) { background: var(--sakura); }
-.gs.dr-panel .ride-b-tabs button.is-on:not(.is-pad) { outline: none; }
+.gs.dr-panel .ride-b-tabs button.is-on:not(.is-pick) { outline: none; }
 .dr-bars[hidden] { display: none; }
-.dr-bars div { display: grid; grid-template-columns: 78px 1fr 58px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
+.dr-bars div { display: grid; grid-template-columns: 88px 1fr 72px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }
+.dr-bars s { position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px; background: var(--i); }
+.dr-wins { display: flex; gap: 8px; margin: 8px 0 2px; } .dr-wins span { padding: 4px 10px; border: 3px solid var(--i); background: #fff; font: 900 13px/1.3 var(--ui-font); opacity: .55; } .dr-wins .is-beat { background: var(--mint); opacity: 1; }
 .dr-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
 .dr-duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 12px; align-items: center; font: 900 15px/1.5 var(--ui-font); margin: 6px 0 4px; } .dr-duel > :nth-child(3n) { text-align: right; } .dr-duel b { font: 900 italic 40px/1 var(--ui-font); } .dr-duel em { font-style: normal; font-size: 12px; opacity: .75; }
 .dr-room { margin: 10px 0 2px; font: 900 14px/1.3 var(--ui-font); } .dr-room-t { margin: 0 0 3px; font-size: 12px; text-transform: uppercase; }
@@ -96,7 +100,6 @@ const CSS = `
   .dr-panel .ride-b-tabs { margin-top: 0; } .dr-panel .ride-b-rows > div:nth-child(n + 4):not(.is-me) { display: none; }
   .dr-grade { width: 40px; height: 40px; font-size: 27px; border-width: 4px; }
   .dr-duel b { font-size: 32px; }
-  .dr-panel .gs-acts button:not(.gs-go) { font-size: 12.5px; }
   .dr-slide { transform: scale(.7); transform-origin: 50% 0; top: 4%; }
   .dr-vs { min-width: 0; padding: 5px 10px; top: 76px; font-size: 12px; }
   .dr-vs b { font-size: 16px; }
@@ -104,7 +107,21 @@ const CSS = `
   .dr-map { transform: scale(.7); transform-origin: 0 100%; }
   .dr-dial { transform: scale(.66); transform-origin: 100% 100%; }
 }
-@media (max-height: 480px) and (pointer: coarse) { .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } .dr-vs { top: 62px; } .dr-score { top: 52px; } }
+/* (what the slide is worth goes on the left of it here: on the right it stood
+   under Restart) */
+@media (max-height: 480px) and (pointer: coarse) { .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } .dr-vs { top: 62px; } .dr-score { top: 52px; }
+  /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
+  .dr-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .dr-score { left: max(24px, env(safe-area-inset-left)); } .dr-map { left: max(22px, env(safe-area-inset-left)); } .dr-vs { right: max(26px, env(safe-area-inset-right)); } }
+/* and upright: three round buttons and a dial do not go side by side in the width
+ * of a phone, so the dial is up in the right corner, and what is read once is
+ * under what is read all the time */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 560px) {
+  .dr-dial { left: auto; right: 14px; bottom: auto; top: 64px; margin-left: 0; transform: scale(.52); transform-origin: 100% 0; }
+  .dr-tip { top: 268px; max-width: calc(100vw - 44px); box-sizing: border-box; }
+  .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; }
+  .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr-x { left: 50%; margin-left: 74px; }
+  .dr-flash { top: 44%; }
+}
 @media (prefers-reduced-motion: reduce) { .dr-x.is-pop { animation: none; } .dr-flash.is-on { transition: none; } }
 `;
 
@@ -119,6 +136,18 @@ export const el = (tag, cls, text) => {
   return e;
 };
 export const big = (n) => Math.round(n).toLocaleString('en-US');
+
+/* Rewritten where it stands. Another text node in the place of the first has
+ * the browser work the whole page's style out again, for the page has rules
+ * that ask what a thing holds, and the score changes with every picture. */
+const write = (node, text) => {
+  const t = node.firstChild;
+  if (t && t.nodeType === 3 && !t.nextSibling) {
+    t.data = text;
+  } else {
+    node.textContent = text;
+  }
+};
 
 /* The dial: from a little past seven o'clock round to four. */
 const A0 = 140;
@@ -204,7 +233,7 @@ export class DriveHud {
       }
     }
     const red = A0 + ((A1 - A0) * redline) / TOP;
-    return `<svg viewBox="0 0 208 208"><path d="${arc(A0 - 6, A1 + 6, 84)}" fill="none" stroke="#1d1a2b" stroke-width="42" stroke-linecap="round" opacity=".86"/><path d="${arc(A0, A1, 96)}" fill="none" stroke="#fff6e0" stroke-width="5"/><path d="${arc(red, A1, 93)}" fill="none" stroke="#ff5a4d" stroke-width="11"/>${ticks}</svg>`;
+    return `<svg viewBox="0 0 208 208"><path d="${arc(A0 - 3, A1 + 3, 75)}" fill="none" stroke="#1d1a2b" stroke-width="57" stroke-linecap="round" opacity=".86"/><path d="${arc(A0, A1, 96)}" fill="none" stroke="#fff6e0" stroke-width="5"/><path d="${arc(red, A1, 93)}" fill="none" stroke="#ff5a4d" stroke-width="11"/>${ticks}</svg>`;
   }
 
   /* The car that is in the seat, by where its engine is cut. */
@@ -307,7 +336,7 @@ export class DriveHud {
       this.last[k] = text;
       /* the page's own translator does not hear a word that is changed while
        * somebody drives (src/i18n/i18n.js, flightText) */
-      node.textContent = tr(text);
+      write(node, tr(text));
     }
   }
 
@@ -371,7 +400,7 @@ export class DriveHud {
       if (L.x !== x) {
         const more = L.x && Number(x.slice(1)) > Number(L.x.slice(1));
         L.x = x;
-        this.x.textContent = x;
+        write(this.x, x);
         if (more) {
           this.x.classList.remove('is-pop');
           void this.x.offsetWidth;

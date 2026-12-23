@@ -1,15 +1,12 @@
 /*
- * bikes.js: the downhill riders, drawn. One mesh a rider and bike, the
- * wheels of every bike in one instanced batch, and the dust off the rear
- * tyres in one batch of cel dust clouds: Ridgeline MX's way
- * (../moto/bikes.js), with a downhill bike and a rider stood up on it.
+ * bikes.js: the downhill riders, drawn: one mesh a rider with their bike and
+ * its wheels, and what comes off the back tyres.
  *
- * THE BODY IS ONE VERTEX COLOURED MESH a rider, bike and all (./rider.js),
- * in six poses blended by five numbers this file works out each frame: low
- * after a landing and through a berm, long in the air, stood up out of the
- * lean, the cranks going round. Drawn in the town's cel material, so the
- * post pass inks every silhouette as it inks a car's. The wheels are
- * instances of one tyre, rim and spokes.
+ * THE SHAPE IS ./rider.js, THE SPRINGS ./shocks.js, THE BONES ./rig.js. A
+ * bike is put where its ride has it (poseOn), the ground under each of its
+ * wheels is looked up there, and the fork, the shock, the legs and the arms
+ * do what that ground makes of them. So a wheel is drawn on what is drawn
+ * under it, a stair or a stone or a rut, and the rider is what moves last.
  *
  * RENDER READS THE POSE THE PHYSICS USED. place() is handed two
  * readVehicles arrays (src/game/plantworld.js) and draws each rider between
@@ -18,9 +15,9 @@
  * wheel thrown out in a whip. A rider on the way back under the hill is
  * not drawn.
  *
- * For the latency rule: one draw call a rider, one for the wheels, one for
- * the dust. Per frame on the CPU: the riders' matrices and five numbers
- * each, nothing allocated.
+ * For the latency rule: one draw call a rider and one for the dust. Per
+ * frame on the CPU: the springs' few steps and twenty nine bones a rider that
+ * is drawn, nothing allocated, and nothing here is read by a ride.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -40,18 +37,20 @@
 
 import { GRASS_CODE } from './light.js';
 import * as THREE from 'three';
-import { cel } from '../city/vendored/core/toon.js';
-import { Smoke } from '../built/cars.js';
-import { hash01 } from './riders.js';
-import { wornOf } from './skin.js';
-import {
-  FRONT_X, REAR_X, WHEEL_R, colourOf, riderColours, riderGeometry, wheelGeometry,
-} from './rider.js';
+import { legAt } from './course.js';
+import { ROLL, WHO, hash01 } from './riders.js';
+import { Roost } from './roost.js';
+import { KEEPS, Shocks, beneath } from './shocks.js';
+import { RiderKit, WHEEL_R, colourOf } from './rider.js';
+import { REST, jointNow, pose } from './rig.js';
 
 export { WHEEL_R };
 
 /* What a flip turns about, over the wheels, as src/game/ridemodel.js has it. */
 const FLIP_AXIS = 0.85;
+/* The head of a rider stood still. */
+pose(new Float32Array(1024), { ...REST }, 0, 0);
+const HEAD_AT = jointNow('head');
 
 /* The pilot's own kits, [name, bike, jersey]: the first is in none of the
  * pack's colours, and the rest are there to be picked before a ride. */
@@ -62,7 +61,16 @@ export const KITS = [
 export const kitColours = (k) => [colourOf(KITS[k][1]), colourOf(KITS[k][2])];
 const PLAYER_LIVERY = KITS[0].slice(1);
 
-const DUST_EVERY = 64;
+const DUST_EVERY = 32;
+/*
+ * WHAT COMES OFF THE BACK TYRE (./roost.js). How much each kind of ground has
+ * to give, 0 to 1: boards, steps and wet roots give none. A little every
+ * DUST_EVERY at a run, more when the tyre is digging, and a lot off a
+ * landing. In the wet it is mud and water and there is no dust.
+ */
+const LOOSE = {
+  dirt: 1, hard: 0.7, loam: 0.35, grass: 0.3, rock: 0.18, cobble: 0.06,
+};
 
 /* A room's riders: how many of the others are drawn on bikes at once, and
  * their kits, in the order they come. */
@@ -76,73 +84,50 @@ const GUEST_LIVERIES = [
  * place(prev, curr, alpha, now), emit(step, poses), clear(), gapAt(x, y,
  * z, reach), stats(), dispose(), mats }.
  */
-export function buildRiders(look, R, low = false) {
+export function buildRiders(look, R, low = false, light = {}) {
   const group = new THREE.Group();
   group.name = 'riders';
-  const owned = { geometries: [], materials: [] };
-  const paint = () => {
-    const m = cel({
-      color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5680, cache: false,
-    });
-    owned.materials.push(m);
-    return [m, wornOf(m)];
-  };
-  const [mat, unworn] = paint();
-  /* The wheels' own, though it is the same paint: a material on one drawn
-   * thing and on many at once is two programs, and the renderer works out
-   * which from nothing twice a frame. */
-  const [wheelMat, unwornWheels] = paint();
+  const owned = { materials: [] };
+  const earth = R.course.spec && R.course.spec.look;
+  const wet = Boolean(earth && earth.wet);
+  const kit = new RiderKit({
+    low, wet, dust: earth ? earth.loose : 0xb8956e, ...light,
+  });
 
   /* One bike more than the movers: the pilot's own, for the ride mode
    * (src/game/ride.js), drawn only while somebody is on it. */
   const build = (b) => {
-    const geo = riderGeometry(b.livery, low);
-    owned.geometries.push(geo);
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = kit.skin(b.livery);
     mesh.name = `rider:${b.element}`;
-    mesh.matrixAutoUpdate = false;
-    mesh.frustumCulled = false;
     mesh.castShadow = true;
-    mesh.receiveShadow = false;
+    mesh.receiveShadow = !low;
     mesh.visible = false;
     group.add(mesh);
     return {
-      slot: b.slot, element: b.element, number: b.number, label: b.name, mesh, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, air: 0, wasAir: 0, crouch: 0, stretch: 0, lean: 0, spin: 0, flew: false, at: 0, went: 0,
+      slot: b.slot, element: b.element, number: b.number, label: b.name, mesh, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, air: 0, wasAir: 0, steer: 0, roll: 0, head: [0, 0, 0], springs: new Shocks(), at: 0, went: 0, v: 0, vy: 0, ax: 0, bend: 0, py: 0, phx: 1, phz: 0,
     };
   };
   const bikes = [...R.riders, { slot: -1, element: 'you', number: 0, name: 'You', livery: PLAYER_LIVERY }].map(build);
   const own = bikes.length;
-
-  const wheelGeo = wheelGeometry(low);
-  owned.geometries.push(wheelGeo);
-  const wheels = new THREE.InstancedMesh(wheelGeo, wheelMat, (own + GUESTS) * 2);
-  wheels.count = own * 2;
-  wheels.name = 'riderWheels';
-  wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  wheels.frustumCulled = false;
-  wheels.castShadow = true;
-  const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
-  for (let i = 0; i < (own + GUESTS) * 2; i += 1) {
-    wheels.setMatrixAt(i, HIDDEN);
-  }
-  group.add(wheels);
+  kit.within(bikes[own - 1].mesh);
 
   const town = R.course.id === 'dhsteps';
-  const dust = new Smoke(THREE, look, {
-    max: 200, life: 0.8, fill: town ? 0xd8d0c4 : 0xd6b48c, shade: town ? 0xa8a094 : 0xa88562, name: 'dust',
+  /* a hill's dust is its own earth's colour, and in the rain it is clods */
+  const pale = (hex, k) => new THREE.Color(hex).lerp(new THREE.Color(0xfff2dc), k).getHex();
+  const soil = town ? 0xb9b0a6 : (earth ? new THREE.Color(earth.dirt).lerp(new THREE.Color(earth.loose), 0.3).getHex() : 0xb8956e);
+  const dust = new Roost({
+    max: low ? 220 : 640, fill: pale(new THREE.Color(soil).multiplyScalar(0.8).getHex(), 0.08), shade: new THREE.Color(soil).multiplyScalar(0.52).getHex(), clod: new THREE.Color(soil).multiplyScalar(wet ? 0.5 : 0.62).getHex(), thick: low ? 0.6 : 0.72, fine: !low,
   });
   group.add(dust.mesh);
 
   const ride = {
-    on: false, lap: 0, s: 0, y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, style: 0,
+    on: false, lap: 0, s: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, pitch: 0, roll: 0, yaw: 0, air: 0, style: 0, still: false, pedal: undefined,
   };
   const E = new THREE.Euler();
   const Q = new THREE.Quaternion();
   const ONE = new THREE.Vector3(1, 1, 1);
   const POS = new THREE.Vector3();
   const BODY = new THREE.Matrix4();
-  const LOCAL = new THREE.Matrix4();
-  const WM = new THREE.Matrix4();
   const TAU = Math.PI * 2;
 
   /* Which one bike is ridden alone, -1 for the pack. */
@@ -152,59 +137,118 @@ export function buildRiders(look, R, low = false) {
     if (bike.on) {
       bike.on = false;
       bike.mesh.visible = false;
-      wheels.setMatrixAt(k * 2, HIDDEN);
-      wheels.setMatrixAt(k * 2 + 1, HIDDEN);
-      wheels.instanceMatrix.needsUpdate = true;
     }
   };
 
   /*
-   * HOW THE BODY RIDES IT, for the eye only: springs on the page's own
-   * clock, so nothing here is read by anything that is judged or timed. A
-   * landing drives the rider down and they come up again; in the air they
-   * reach; in a corner they are low and stand up out of the bike's lean; and
-   * under fourteen metres a second on the level they pedal.
+   * HOW IT ALL RIDES IT, for the eye only: nothing here is read by anything
+   * that is judged or timed. Everything is off the bike's own way over the
+   * ground and not off the clock, so a slow frame is no bump, a film run at
+   * half speed has its springs at half speed, and a pause stops them.
    */
-  function limber(bike, rd, distance) {
+  const G = { front: 0, rear: 0 };
+  const OF = {
+    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, brake: 0, pedal: 0, load: 0, flip: 0,
+  };
+  const course = R.course;
+  function springs(bike, rd, distance, steer) {
+    const S = bike.springs;
     const now = performance.now();
-    const dt = Math.min(0.1, Math.max(0, (now - bike.at) / 1000));
+    const clock = Math.min(0.1, Math.max(0, (now - bike.at) / 1000));
     bike.at = now;
+    let went = distance - bike.went;
+    const cut = went > 4 || went < -0.5 || rd.cut;
+    if (cut || clock === 0.1) {
+      S.reset();
+      bike.vy = 0;
+      bike.ax = 0;
+      bike.bend = 0;
+      bike.v = rd.v || 0;
+      bike.went = distance;
+      bike.py = rd.y;
+      bike.phx = bike.hx;
+      bike.phz = bike.hz;
+      /* somewhere else on the hill, a film wound on or a rider put back: none
+       * of the ground between was ridden, and asking the springs for it at once
+       * threw them past any number there is, for good */
+      went = cut ? 0 : went;
+    }
+    const v = rd.v === undefined ? (clock > 0.001 ? went / clock : bike.v) : rd.v;
+    /* a rider who is down slides on with no distance counted: the clock's */
+    const dt = v > 2 && !(rd.down > 0) ? Math.min(0.1, Math.max(0, went) / v) : clock;
+    if (went > 0.004) {
+      const turn = bike.phx * bike.hz - bike.phz * bike.hx;
+      const k = 1 - Math.exp(-went * 1.4);
+      bike.bend += (turn / went - bike.bend) * k;
+      bike.vy = (v * (rd.y - bike.py)) / went;
+      bike.phx = bike.hx;
+      bike.phz = bike.hz;
+      bike.py = rd.y;
+    } else if (v < 0.5) {
+      bike.vy = 0;
+    }
+    if (dt > 0) {
+      bike.ax += (Math.max(-12, Math.min(12, (v - bike.v) / dt)) - bike.ax) * (1 - Math.exp(-dt * 14));
+      bike.v = v;
+    }
+    bike.went = distance;
     const air = rd.air > 0;
     const rolled = rd.roll < 0 ? -rd.roll : rd.roll;
-    if (bike.flew && !air) {
-      bike.crouch = 1.15;
+    const brake = rd.brake === undefined ? Math.max(0, Math.min(1, (-bike.ax - 1.5) / 6)) : rd.brake;
+    const pedal = !air && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal);
+    OF.v = v;
+    OF.vy = bike.vy;
+    OF.ax = bike.ax;
+    OF.air = air;
+    OF.roll = -rd.roll;
+    OF.yaw = rd.yaw;
+    OF.pitch = rd.pitch;
+    OF.steer = steer;
+    OF.bend = bike.bend;
+    OF.brake = brake;
+    OF.pedal = pedal ? 1 : 0;
+    OF.load = rd.load === undefined ? (rd.tuck || 0) : rd.load;
+    OF.flip = rd.flip || 0;
+    /* the ground under it, at every hand's breadth between the last picture
+     * and this one, so that no stone is stepped over */
+    const s = rd.s;
+    const known = s >= 0 && !(rd.down > 0);
+    const n = known && went > 0 ? Math.min(low ? 2 : 4, 1 + Math.floor(went / 0.1)) : 1;
+    for (let i = 1; i <= n; i += 1) {
+      if (known) {
+        const b = went * (1 - i / n);
+        beneath(course, s - b, rd.d || 0, rd.y - (bike.vy / Math.max(1, v)) * b, rd.pitch, G);
+        OF.down = Math.max(0, -Math.max(G.front, G.rear));
+      } else {
+        G.front = 0;
+        G.rear = 0;
+        OF.down = air ? 1 : 0;
+      }
+      OF.front = G.front;
+      OF.rear = G.rear;
+      S.go(dt / n, OF);
     }
-    bike.flew = air;
-    const ease = (v, to, rate) => v + (to - v) * (1 - Math.exp(-rate * dt));
-    bike.crouch = ease(bike.crouch, air ? 0.1 : Math.min(0.8, rolled * 0.9 + (rd.tuck || 0)), 5);
-    bike.stretch = ease(bike.stretch, air ? 0.85 : 0, air ? 6 : 14);
-    bike.lean = ease(bike.lean, Math.max(-1, Math.min(1, rd.roll * 1.25)), 9);
-    const went = distance - bike.went;
-    bike.went = distance;
-    const v = dt > 0.001 ? went / dt : 0;
-    const pedals = !air && rolled < 0.22 && (rd.pedal === undefined ? v > 0.5 && v < 11 : rd.pedal);
-    if (pedals && went > 0 && went < 3) {
-      bike.spin += went * 1.35;
-    } else {
-      /* level feet, by the short way round */
-      const k = Math.round(bike.spin / TAU) * TAU;
-      bike.spin = ease(bike.spin, k, 9);
-    }
-    const m = bike.mesh.morphTargetInfluences;
-    m[0] = bike.crouch;
-    m[1] = bike.stretch;
-    m[2] = bike.lean;
-    m[3] = (1 - Math.cos(bike.spin)) / 2;
-    m[4] = -Math.sin(bike.spin);
+    S.turn(dt, went, pedal);
+    /* off it while they are down */
+    S.fall = rd.down > 0 ? S.fall + (1 - S.fall) * (1 - Math.exp(-dt * 7)) : 0;
+    drape(S, v, now);
+  }
+
+  /* The tail of the jersey in the wind of it. */
+  function drape(p, v, now) {
+    const w = Math.min(1, v / 14);
+    const t = now * 0.001;
+    p.flap = w * (0.05 + 0.055 * Math.sin(t * 31) + 0.03 * Math.sin(t * 47.3 + 1)) - (p.hipY - p.chestY) * 0.3;
+    p.flapZ = w * 0.05 * Math.sin(t * 23.7 + 2);
   }
 
   /* Pose rider k's body and wheels from a ride and its place. Exported
    * through the returned object for the ride mode and the edit, which pose
    * a bike that is not a mover. */
   function poseBike(k, x, z, hx, hz, rd, distance, steer) {
-    poseOn(bikes[k], wheels, k * 2, x, z, hx, hz, rd, distance, steer);
+    poseOn(bikes[k], x, z, hx, hz, rd, distance, steer);
   }
-  function poseOn(bike, set, at, x, z, hx, hz, rd, distance, steer) {
+  function poseOn(bike, x, z, hx, hz, rd, distance, steer) {
     bike.on = true;
     bike.x = x;
     bike.z = z;
@@ -224,37 +268,49 @@ export function buildRiders(look, R, low = false) {
     bike.mesh.matrix.copy(BODY);
     bike.mesh.matrixWorldNeedsUpdate = true;
     bike.mesh.visible = true;
-    limber(bike, rd, distance);
+    springs(bike, rd, distance, steer);
     const turn = WHEEL_R * TAU;
-    const roll = -((distance - Math.floor(distance / turn) * turn) / WHEEL_R);
     bike.steer = steer;
-    bike.roll = roll;
-    wheel(set, at, steer, roll);
+    bike.roll = -((distance - Math.floor(distance / turn) * turn) / WHEEL_R);
+    bike.mesh.skeleton.set(bike.springs, steer, bike.roll);
+    /* how far the head is from where it is on a bike stood still */
+    const j = jointNow('head');
+    for (let i = 0; i < 3; i += 1) {
+      bike.head[i] = j[i] - HEAD_AT[i];
+    }
+  }
+  /* The pilot's own seen from inside its rider's helmet, or from outside. */
+  function inside(on) {
+    bikes[own - 1].springs.inside = on;
+    bikes[own - 1].mesh.inside = on;
   }
 
-  /* A bike's two wheels, at `at` in their set, where BODY has it. */
-  function wheel(set, at, steer, roll) {
-    for (let w = 0; w < 2; w += 1) {
-      E.set(0, w === 0 ? steer : 0, roll, 'YXZ');
-      Q.setFromEuler(E);
-      POS.set(w === 0 ? FRONT_X : REAR_X, WHEEL_R, 0);
-      LOCAL.compose(POS, Q, ONE);
-      WM.multiplyMatrices(BODY, LOCAL);
-      set.setMatrixAt(at + w, WM);
+  /*
+   * ONE RIDER AT A TIME, and the next is somebody else: WHO by turns, in two
+   * bikes' worth of mesh. The colours of all of them are made with the bikes,
+   * so a change of rider is one small buffer, while that bike is hidden.
+   */
+  for (const w of WHO) {
+    kit.of(w.slice(1));
+  }
+  let shift = 0;
+  function wearWho(bike, lap) {
+    const n = (R.who(bike.slot, lap) + shift) % WHO.length;
+    if (bike.who !== n) {
+      bike.who = n;
+      bike.label = WHO[n][0];
+      kit.dress(bike.mesh, WHO[n].slice(1));
     }
-    set.instanceMatrix.needsUpdate = true;
   }
 
   /* The pilot's own bike in another of KITS, before a ride and never in one:
    * the same shape with other colours in it. */
   let kitNow = 0;
-  function dress(kit) {
-    const n = KITS[kit] ? kit : 0;
+  function dress(pick) {
+    const n = KITS[pick] ? pick : 0;
     if (n !== kitNow) {
       kitNow = n;
-      const c = bikes[own - 1].mesh.geometry.attributes.color;
-      c.array.set(riderColours(KITS[n].slice(1), low).array);
-      c.needsUpdate = true;
+      kit.dress(bikes[own - 1].mesh, KITS[n].slice(1));
     }
     return n;
   }
@@ -264,7 +320,7 @@ export function buildRiders(look, R, low = false) {
    * in one flat mint cut full of holes, so it is seen through without
    * anything being blended, and never inked. Made under the
    * loading screen, because a program linked in the first second of a run is
-   * a hitch in it, and two draw calls while it is raced.
+   * a hitch in it, and one draw call while it is raced.
    */
   let ghost = null;
   function ghostReady() {
@@ -273,7 +329,7 @@ export function buildRiders(look, R, low = false) {
         const flat = new THREE.MeshBasicMaterial({ color: 0x5cf0b4 });
         flat.onBeforeCompile = (sh) => {
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
-            .replace('#include <project_vertex>', '#include <project_vertex>\n  vGhost = 0.5 + 0.5 * normalize( normalMatrix * normal ).y;');
+            .replace('#include <project_vertex>', '#include <project_vertex>\n  vGhost = 0.5 + 0.5 * normalize( transformedNormal ).y;');
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
             .replace('#include <color_fragment>', `#include <color_fragment>
   vec2 gd = mod( vec2( gl_FragCoord.x + gl_FragCoord.y, gl_FragCoord.x - gl_FragCoord.y ), 6.0 ) - 3.0;
@@ -285,21 +341,10 @@ export function buildRiders(look, R, low = false) {
         owned.materials.push(flat);
         return flat;
       };
-      /* one for the bike and one for its wheels, of a single colour: see
-       * wheelMat above */
-      const flat = holed();
-      const flatRims = holed();
-      flatRims.color = flat.color;
-      const mesh = new THREE.Mesh(bikes[own - 1].mesh.geometry, flat);
-      mesh.matrixAutoUpdate = false;
-      mesh.frustumCulled = false;
-      const rims = new THREE.InstancedMesh(wheelGeo, flatRims, 2);
-      rims.frustumCulled = false;
-      rims.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      group.add(mesh, rims);
-      ghost = { mesh, rims, bike: { ...bikes[own - 1], mesh } };
+      const mesh = kit.hang(bikes[own - 1].mesh.geometry, holed());
+      group.add(mesh);
+      ghost = { mesh, bike: { ...bikes[own - 1], mesh, head: [0, 0, 0], springs: new Shocks() } };
       mesh.visible = false;
-      rims.visible = false;
     }
   }
   /* Its one colour: mint for the player's own best, a medal's for a rider
@@ -310,22 +355,22 @@ export function buildRiders(look, R, low = false) {
   }
   function ghostPut(x, z, hx, hz, rd, distance, steer) {
     ghostReady();
-    poseOn(ghost.bike, ghost.rims, 0, x, z, hx, hz, rd, distance, steer);
-    ghost.rims.visible = true;
+    poseOn(ghost.bike, x, z, hx, hz, rd, distance, steer);
   }
   function ghostHide() {
     if (ghost && ghost.mesh.visible) {
       ghost.mesh.visible = false;
-      ghost.rims.visible = false;
     }
   }
 
-  function place(prev, curr, alpha, now) {
+  function place(prev, curr, alpha, now, eye = null) {
+    clock = now;
     if (filming) {
       return;
     }
     const a = alpha > 0 ? (alpha < 1 ? alpha : 1) : 0;
     const b = 1 - a;
+    const away = friendOut();
     for (let k = 0; k < bikes.length; k += 1) {
       const bike = bikes[k];
       if (bike.slot < 0) {
@@ -342,11 +387,21 @@ export function buildRiders(look, R, low = false) {
         continue;
       }
       const dist = p.distance * b + q.distance * a;
-      R.rideAt(bike.slot, dist, p.speed * b + q.speed * a, (p.curvature || 0) * b + (q.curvature || 0) * a, ride);
-      if (!ride.on) {
+      const v = p.speed * b + q.speed * a;
+      R.rideAt(bike.slot, dist, v, (p.curvature || 0) * b + (q.curvature || 0) * a, ride);
+      ride.v = ride.still ? 0 : v;
+      if (!ride.on || away) {
         hide(k);
         continue;
       }
+      wearWho(bike, ride.lap);
+      if (ride.still || ride.s < ROLL) {
+        /* on the line itself, off a stand (riders.js) */
+        ride.pedal = ride.still ? false : undefined;
+        poseBike(k, ride.x, ride.z, ride.hx, ride.hz, ride, ride.s, 0);
+        continue;
+      }
+      ride.pedal = undefined;
       const x = p.x * b + q.x * a;
       const z = p.z * b + q.z * a;
       let hx = p.hx * b + q.hx * a;
@@ -366,6 +421,106 @@ export function buildRiders(look, R, low = false) {
     dust.draw(now);
   }
 
+  /* How far down the course a bike is, looked for from where it last was,
+   * and what it is on there. */
+  const P = R.course.points;
+  function kindUnder(bike) {
+    const off = (i) => (P[i].x - bike.x) * (P[i].x - bike.x) + (P[i].z - bike.z) * (P[i].z - bike.z);
+    let i = bike.under || 0;
+    let best = off(i);
+    if (best > 400) {
+      for (let j = 0; j < P.length; j += 4) {
+        const d = off(j);
+        if (d < best) {
+          best = d;
+          i = j;
+        }
+      }
+    }
+    for (let step = 1; step <= 40; step += 1) {
+      const j = i + 1 < P.length && off(i + 1) < off(i) ? i + 1 : (i > 0 && off(i - 1) < off(i) ? i - 1 : i);
+      if (j === i) {
+        break;
+      }
+      i = j;
+    }
+    bike.under = i;
+    if (R.course.open) {
+      return R.course.groundAt(i);
+    }
+    const leg = legAt(R.course, P[i].s === undefined ? i : P[i].s);
+    return town ? 'cobble' : (leg.rocks || leg.slab ? 'rock' : 'dirt');
+  }
+
+  /*
+   * WHAT A BACK WHEEL THROWS at clock t, by where the bike is drawn: v how
+   * fast, dig 0 to 1 how hard the tyre is working (over in a corner, sliding,
+   * braking), landed when it has just come down. All of it goes back off the
+   * wheel and to the outside of the corner, so it hides nothing the rider is
+   * about to need.
+   */
+  function kick(t, k, v, dig, landed, side, kind) {
+    const bike = bikes[k];
+    const loose = LOOSE[kind] || 0;
+    if (!loose || v < 3) {
+      return;
+    }
+    let seed = k * 31;
+    const h = () => {
+      seed += 7;
+      return hash01(t, k, seed);
+    };
+    const at = -0.5;
+    const x = bike.x + bike.hx * at;
+    const y = bike.y + (bike.springs.rear || 0) + 0.03;
+    const z = bike.z + bike.hz * at;
+    const fast = Math.min(1, v / 14);
+    const up = Math.max(-6, Math.min(4, bike.vy || 0));
+    const work = Math.min(1, dig * 1.1 + fast * 0.25);
+    /* THE CLODS, half of what it takes on Low */
+    const lumps = (landed ? 16 : 1 + 7 * dig) * (0.3 + 0.7 * loose) * (wet ? 1.7 : 1) * (low ? 0.4 : 1);
+    for (let i = 0; i < lumps; i += 1) {
+      if (i > lumps - 1 && h() > lumps - i) {
+        break;
+      }
+      const drop = wet && h() < 0.6;
+      const on = v * (0.3 + 0.5 * h());
+      const wide = (h() - 0.5) * (landed ? 6 : 1.6 + 2 * dig) + side * dig * (1 + 4 * h());
+      dust.put(t - h() * DUST_EVERY, x, y, z, bike.hx * on - bike.hz * wide, up * 0.7 + (0.8 + 3.4 * h() * (0.4 + 0.6 * work)) * (landed ? 0.8 : 1), bike.hz * on + bike.hx * wide, 0.35 + 0.45 * h(), (drop ? 0.006 : 0.007) + (drop ? 0.008 : 0.02) * h() * h(), 0, h() * 6.28, drop ? 2 : 1);
+    }
+    if (wet) {
+      return;
+    }
+    /* THE DUST */
+    const n = landed ? (low ? 3 : 6) : 1;
+    for (let i = 0; i < n; i += 1) {
+      const wide = landed ? (i - (n - 1) / 2) * 1.5 + (h() - 0.5) : (h() - 0.5) * 0.9 + side * dig * 2.4;
+      const on = v * (0.2 + 0.15 * h());
+      const much = (0.35 + 0.65 * work) * (0.35 + 0.65 * loose);
+      dust.put(t, x + (h() - 0.5) * 0.1, y - 0.04, z + (h() - 0.5) * 0.1, bike.hx * on - bike.hz * wide, up * 0.18 + 0.25 + 0.5 * h(), bike.hz * on + bike.hx * wide, (0.7 + 1.1 * h()) * (0.6 + 0.6 * much), 0.1 + 0.16 * much, 1.8 + 3 * much + (landed ? 1.2 : 0), h() * 6.28, 0.42 * (1 - Math.min(1, much * (landed ? 1.6 : 1.15))));
+    }
+  }
+
+  /* The pilot's own, by the frame: src/game/ride.js says how it is ridden. */
+  let clock = 0;
+  let mineAt = -1;
+  let mineAir = false;
+  function kickMine(k, v, air, dig, side, kind) {
+    const landed = mineAir && !air;
+    mineAir = air;
+    const at = Math.floor(clock / DUST_EVERY);
+    if (landed) {
+      kick(clock, k, v, 0.5, true, side, kind);
+    }
+    if (air || at === mineAt) {
+      return;
+    }
+    mineAt = at;
+    if (dig > 0.25 || at % 2 === 0) {
+      kick(clock, k, v, dig, false, side, kind);
+    }
+  }
+
   /* The dust's feed, at every multiple of 8 steps; only DUST_EVERY's put
    * a puff down. */
   let lastStep = -1;
@@ -377,7 +532,7 @@ export function buildRiders(look, R, low = false) {
       dust.clear();
     }
     lastStep = step;
-    if (step % DUST_EVERY !== 0) {
+    if (step % DUST_EVERY !== 0 || friendOut()) {
       return;
     }
     for (let k = 0; k < bikes.length; k += 1) {
@@ -387,7 +542,7 @@ export function buildRiders(look, R, low = false) {
         continue;
       }
       R.rideOf(bike.slot, pose, ride);
-      if (!ride.on) {
+      if (!ride.on || ride.still) {
         continue;
       }
       const landed = bike.wasAir > 0 && ride.air === 0;
@@ -395,19 +550,9 @@ export function buildRiders(look, R, low = false) {
       if (ride.air > 0) {
         continue;
       }
-      const lean = ride.roll < 0 ? -ride.roll : ride.roll;
-      const dig = (lean > 0.3 ? 0.5 : 0) + (landed ? 1 : 0);
-      if (dig === 0 && ((step / DUST_EVERY) | 0) % 3 !== k % 3) {
-        continue;
-      }
-      const h1 = hash01(step, bike.slot, 3);
-      const h2 = hash01(step + 7, bike.slot, 11);
-      const h3 = hash01(step + 13, bike.slot, 17);
-      const back = 0.62;
-      dust.put(step, pose.x - pose.hx * back, ride.y + 0.2, pose.z - pose.hz * back,
-        -pose.vx * 0.3, -pose.vz * 0.3, 0.08 + 0.14 * (dig > 1 ? 1 : dig), h1, h2, h3);
-      if (landed) {
-        dust.put(step, pose.x, ride.y + 0.25, pose.z, -pose.vx * 0.4, -pose.vz * 0.4, 0.28, h2, h3, h1);
+      const lean = Math.min(1, Math.abs(ride.roll) * 1.4);
+      if (landed || lean > 0.35 || ((step / DUST_EVERY) | 0) % 2 === k % 2) {
+        kick(step, k, pose.speed, lean, landed, ride.roll < 0 ? 1 : -1, kindUnder(bike));
       }
     }
   }
@@ -444,9 +589,20 @@ export function buildRiders(look, R, low = false) {
   const guests = [];
   const GE = new THREE.Euler();
   const GQ = new THREE.Quaternion();
+  const GN = {};
   const grd = {
-    y: 0, pitch: 0, roll: 0, yaw: 0, air: 0,
+    y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, s: -1, d: 0,
   };
+  /* Whether somebody in the room is on a bike: the hill is theirs, and the
+   * page's own rider stays off it. */
+  function friendOut() {
+    for (let i = 0; i < guests.length; i += 1) {
+      if (guests[i].on) {
+        return true;
+      }
+    }
+    return false;
+  }
   function guestPut(id, pose, name, now) {
     if (filming) {
       return;
@@ -463,7 +619,6 @@ export function buildRiders(look, R, low = false) {
       bikes.push(build({
         slot: -1, element: `guest-${n}`, number: 0, name: '', livery: GUEST_LIVERIES[n % GUEST_LIVERIES.length],
       }));
-      wheels.count = bikes.length * 2;
       guests.push(g);
     }
     const fresh = g.id !== id || !g.on;
@@ -512,6 +667,11 @@ export function buildRiders(look, R, low = false) {
     grd.pitch = GE.z;
     grd.roll = -GE.x;
     grd.air = g.air ? 0.5 : 0;
+    grd.down = g.down ? 1 : 0;
+    /* where on the trail that is, so their springs work on the same stones */
+    const on = !g.air && !g.down && light.near && light.near(pose.px, pose.pz, GN);
+    grd.s = on ? GN.s : -1;
+    grd.d = on ? GN.d : 0;
     poseBike(g.k, pose.px, pose.pz, hx, hz, grd, g.dist, g.steer);
   }
   /* Once a frame, after the puts: whoever was not put is off their bike. */
@@ -531,11 +691,11 @@ export function buildRiders(look, R, low = false) {
   /*
    * A FILM OF THEM (src/game/reel.js): every bike as it is drawn, into a row
    * of numbers and back. FILM_STRIDE to a bike: 1 on the ground, 2 in the
-   * air or 0 for not there, where it is, two of its three axes, the body's
-   * five shapes, the bars and the wheels' roll. While one plays, the pack's
+   * air or 0 for not there, where it is, two of its three axes, the bars, the
+   * wheels' roll and what its springs and its rider were at. While one plays, the pack's
    * own bikes are left where the film puts them, and the dust is the film's.
    */
-  const FILM_STRIDE = 17;
+  const FILM_STRIDE = 12 + KEEPS.length;
   const FILM_MOST = own + GUESTS;
   let filming = false;
   let dustAt = -1;
@@ -559,12 +719,11 @@ export function buildRiders(look, R, low = false) {
       out[o + 7] = m[4];
       out[o + 8] = m[5];
       out[o + 9] = m[6];
-      const f = bike.mesh.morphTargetInfluences;
-      for (let j = 0; j < 5; j += 1) {
-        out[o + 10 + j] = f[j];
+      out[o + 10] = bike.steer;
+      out[o + 11] = bike.roll;
+      for (let j = 0; j < KEEPS.length; j += 1) {
+        out[o + 12 + j] = bike.springs[KEEPS[j]];
       }
-      out[o + 15] = bike.steer;
-      out[o + 16] = bike.roll;
     }
   }
   const AX = new THREE.Vector3();
@@ -608,14 +767,15 @@ export function buildRiders(look, R, low = false) {
       bike.mesh.matrix.copy(BODY);
       bike.mesh.matrixWorldNeedsUpdate = true;
       bike.mesh.visible = true;
-      const f = bike.mesh.morphTargetInfluences;
-      for (let j = 0; j < 5; j += 1) {
-        f[j] = at(10 + j);
+      const p = bike.springs;
+      for (let j = 0; j < KEEPS.length; j += 1) {
+        p[KEEPS[j]] = at(12 + j);
       }
-      let turn = D[e + 16] - D[o + 16];
+      let turn = D[e + 11] - D[o + 11];
       turn -= Math.round(turn / TAU) * TAU;
-      wheel(wheels, k * 2, at(15), D[o + 16] + turn * w);
       const v = went < 2 ? went / Math.max(0.004, filmGap / 1000) : 0;
+      drape(p, v, t);
+      bike.mesh.skeleton.set(p, at(10), D[o + 11] + turn * w);
       const ex = bike.x - eye[0];
       const ey = bike.y - eye[1];
       const ez = bike.z - eye[2];
@@ -625,11 +785,12 @@ export function buildRiders(look, R, low = false) {
         near.v = v;
         near.air = bike.air > 0;
       }
-      if (puffs && v > 3 && bike.air === 0) {
-        const lean = AZ.y < 0 ? -AZ.y : AZ.y;
-        if (lean > 0.3 || puff % 3 === k % 3) {
-          dust.put(puff * DUST_EVERY, bike.x - bike.hx * 0.62, bike.y + 0.2, bike.z - bike.hz * 0.62,
-            -bike.hx * v * 0.3, -bike.hz * v * 0.3, lean > 0.3 ? 0.16 : 0.08, hash01(puff, k, 3), hash01(puff + 7, k, 11), hash01(puff + 13, k, 17));
+      const landed = bike.wasAir > 0 && bike.air === 0 && went < 2;
+      bike.wasAir = bike.air;
+      if ((puffs || landed) && v > 3 && bike.air === 0) {
+        const lean = Math.min(1, Math.abs(AZ.y) * 1.4);
+        if (landed || lean > 0.35 || puff % 2 === k % 2) {
+          kick(landed ? t : puff * DUST_EVERY, k, v, lean, landed, AZ.y < 0 ? 1 : -1, kindUnder(bike));
         }
       }
     }
@@ -655,6 +816,7 @@ export function buildRiders(look, R, low = false) {
     },
     filmOn(on) {
       filming = on;
+      inside(false);
       dust.clear();
       dustAt = -1;
       lastStep = -1;
@@ -669,6 +831,7 @@ export function buildRiders(look, R, low = false) {
     guestSweep,
     place,
     emit,
+    kickMine,
     poseBike,
     ghostReady,
     dress,
@@ -678,13 +841,13 @@ export function buildRiders(look, R, low = false) {
     ghostTint,
     ghostHide,
     hide,
-    /* the helmet view draws its own front wheel (src/game/ridebars.js) */
-    hideWheels(k) {
-      wheels.setMatrixAt(k * 2, HIDDEN);
-      wheels.setMatrixAt(k * 2 + 1, HIDDEN);
-      wheels.instanceMatrix.needsUpdate = true;
-    },
+    inside,
     playerBike: own - 1,
+    friendOut,
+    /* the next take is somebody else's: who, by the take */
+    turn(n) {
+      shift = n;
+    },
     solo(k) {
       soloK = k;
     },
@@ -694,21 +857,13 @@ export function buildRiders(look, R, low = false) {
     },
     gapAt,
     stats() {
-      let tris = 0;
-      for (const g of owned.geometries) {
-        tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
-      }
-      return { riders: bikes.length, meshes: bikes.length + 2, triangles: Math.round(tris) };
+      return { riders: bikes.length, meshes: bikes.length + 1, triangles: kit.triangles * bikes.length };
     },
     dispose() {
-      for (const g of owned.geometries) {
-        g.dispose();
-      }
+      kit.dispose();
       for (const m of owned.materials) {
         m.dispose();
       }
-      unworn();
-      unwornWheels();
       dust.dispose();
       group.clear();
     },

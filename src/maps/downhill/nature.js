@@ -34,7 +34,7 @@
 
 import * as THREE from 'three';
 import { chunkOf } from '../northpole/frame.js';
-import { hash2 } from './ground.js';
+import { hash2, outOf } from './ground.js';
 
 /* Bins of triangles, one a chunk a material, handed to the kit at the end. */
 class Bins {
@@ -102,7 +102,7 @@ export function drawHill(kit, ground, paint, ends, into) {
   const nr = { s: 0, d: 0, half: 0, leg: 0 };
   const trenchOf = (x, z, h) => {
     /* a cut ends at the foot of the wall round the plot (./ground.js) */
-    if (ground.style.rim > 0 && x * x + z * z > 206 * 206) {
+    if (ground.style.rim > 0 && outOf(ground.style, x, z) > ground.style.plot - 4) {
       return null;
     }
     for (const t of ground.trenches) {
@@ -277,10 +277,15 @@ export function drawPines(kit, list, low) {
 /* ------------------------------------------------------------------ */
 
 /* `list` is B.rocks: { x, y, z, r, h, m, spin }, y the ground there. */
-export function drawRocks(kit, list, low) {
-  const ball = new THREE.IcosahedronGeometry(1, low ? 1 : 3);
-  const src = ball.attributes.position;
+export function drawRocks(kit, list, low, sized = null) {
+  const balls = new Map();
   for (const k of list) {
+    /* `sized` is how fine one of its size is cut, where there are hundreds */
+    const fine = sized ? sized(k.r) : (low ? 1 : 3);
+    if (!balls.has(fine)) {
+      balls.set(fine, new THREE.IcosahedronGeometry(1, fine));
+    }
+    const src = balls.get(fine).attributes.position;
     const g = new THREE.BufferGeometry();
     const pos = new Float32Array(src.count * 3);
     const salt = Math.round(k.spin * 1000);
@@ -337,12 +342,48 @@ export function drawRocks(kit, list, low) {
     kit.begin(0, 0, 0, 0, k.chunk || chunkOf(k.x, k.z));
     kit.add(k.m, g);
   }
-  ball.dispose();
+  balls.forEach((g) => g.dispose());
 }
 
 /* ------------------------------------------------------------------ */
 /* Lanterns, flowers and blossom                                       */
 /* ------------------------------------------------------------------ */
+
+/* The leaves of one crown: folded diamonds stood off it in a spiral, each
+ * turned its own way and lit as the crown is where it stands. */
+function leavesOf(b, n, salt) {
+  const pos = [];
+  const nor = [];
+  for (let k = 0; k < n; k += 1) {
+    const v = 1 - (1.86 * (k + 0.5)) / n;
+    const q = Math.sqrt(1 - v * v);
+    const a = k * 2.399963 + salt;
+    const o = [q * Math.cos(a), v, q * Math.sin(a)];
+    const r1 = hash2(k, salt, 1);
+    const r2 = hash2(k, salt, 2);
+    const at = 0.9 + 0.12 * r1;
+    const c = [b.x + o[0] * at * b.r, b.y + o[1] * at * b.r * b.sy, b.z + o[2] * at * b.r];
+    const size = Math.min(0.5, 0.17 * b.r) * (0.8 + 0.6 * r2);
+    /* two ways across it, turned by its own roll */
+    const t = r2 * 6.283;
+    const e1 = [-Math.sin(a), 0, Math.cos(a)];
+    const e2 = [-o[1] * Math.cos(a), q, -o[1] * Math.sin(a)];
+    const u = [0, 1, 2].map((i) => e1[i] * Math.cos(t) + e2[i] * Math.sin(t));
+    const w = [0, 1, 2].map((i) => e2[i] * Math.cos(t) - e1[i] * Math.sin(t));
+    const P = (x, y, z) => [0, 1, 2].map((i) => c[i] + (u[i] * x + w[i] * y + o[i] * z) * size);
+    const four = [P(-1, 0, 0.32), P(0, -0.62, -0.12), P(1, 0, 0.42), P(0, 0.62, -0.12)];
+    for (const i of [0, 2, 1, 0, 3, 2]) {
+      pos.push(...four[i]);
+      nor.push(...o);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setIndex([...Array(pos.length / 3).keys()]);
+  return g;
+}
 
 /*
  * `list` is B.balls: { m, x, y, z, r, sy, fine, near }. A small one is a
@@ -354,7 +395,10 @@ export function drawBalls(kit, list, low, cellOf) {
   const small = [new THREE.SphereGeometry(1, 8, 6), new THREE.SphereGeometry(1, 14, 10), new THREE.SphereGeometry(1, 9, 7)];
   /* a pot's leaves and flowers are lumps in a heap: nobody sees one whole */
   const heaped = new Set(['dhPlant', 'dhPlantDark', 'dhBougain', 'dhRed', 'dhYellow']);
-  const big = new THREE.SphereGeometry(1, low ? 10 : 26, low ? 7 : 18);
+  const big = new THREE.SphereGeometry(1, low ? 10 : 16, low ? 7 : 11);
+  /* A TREE'S CROWN HAS AN EDGE OF LEAVES: a round lump with a line round it is
+   * a balloon on a stick. So many stand off each one, a hand of petals each. */
+  const LEAVES = low ? 26 : 92;
   const m4 = new THREE.Matrix4();
   for (const b of list) {
     if (low && b.fine) {
@@ -388,6 +432,9 @@ export function drawBalls(kit, list, low, cellOf) {
       p.setXYZ(i, b.x + x * s * b.r, b.y + y * s * b.r * b.sy, b.z + z * s * b.r);
     }
     kit.add(b.m, g);
+    if (b.m === 'dhSakura') {
+      kit.add(b.m, leavesOf(b, LEAVES, salt));
+    }
   }
   small[0].dispose();
   small[1].dispose();

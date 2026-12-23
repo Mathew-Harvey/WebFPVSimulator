@@ -58,8 +58,8 @@ const TILT = -0.36;
 const HOOD = 0.095;
 /* How far each hand goes round with the wheel before it takes it again,
  * clockwise positive: the right one goes down further than it goes up. */
-const FAR = [[-1.75, 1.25], [-1.25, 1.75]];
-const AGAIN = 0.55;
+const FAR = [[-1.3, 0.8], [-0.8, 1.3]];
+const AGAIN = 0.5;
 
 const V = new THREE.Vector3();
 const X = new THREE.Vector3();
@@ -108,6 +108,70 @@ function dial(g, [x, y, r], n, big, red, word, accent) {
   g.fillStyle = accent;
   g.font = `900 italic ${Math.round(r * 0.2)}px Arial Black, Arial, sans-serif`;
   g.fillText(word, x, y + r * 0.5);
+}
+
+/* A round thing along a line of points [x, y, z, r], smooth from one to the
+ * next and closed with a dome at its far end: a finger, a sleeve. `paint` is
+ * one, or one for each length between two points; `flat` presses it, by how
+ * much of its width it has across the way `press` points. */
+function limb(S, line, paint, seg = 8, press = null, flat = 1, dome = true) {
+  const rows = [];
+  /* each ring is turned as the one before it was, or the skin is wrung */
+  const over = new THREE.Vector3();
+  const put = (o, d, r) => {
+    if (!rows.length) {
+      over.set(0, 1, 0);
+      if (Math.abs(d.y) > 0.7) {
+        over.set(1, 0, 0);
+      }
+    }
+    over.addScaledVector(d, -over.dot(d)).normalize();
+    Y.copy(over);
+    Z.crossVectors(d, Y);
+    const row = [];
+    for (let k = 0; k <= seg; k += 1) {
+      const a = (k / seg) * Math.PI * 2;
+      const q = Y.clone().multiplyScalar(Math.cos(a) * r).addScaledVector(Z, Math.sin(a) * r);
+      if (press) {
+        q.addScaledVector(press, q.dot(press) * (flat - 1));
+      }
+      row.push([o[0] + q.x, o[1] + q.y, o[2] + q.z]);
+    }
+    rows.push(row);
+  };
+  const D = new THREE.Vector3();
+  const n = line.length;
+  for (let i = 0; i < n; i += 1) {
+    const a = line[Math.max(0, i - 1)];
+    const b = line[Math.min(n - 1, i + 1)];
+    D.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+    put(line[i], D, line[i][3]);
+  }
+  if (dome) {
+    const e = line[n - 1];
+    put([e[0] + D.x * e[3] * 0.6, e[1] + D.y * e[3] * 0.6, e[2] + D.z * e[3] * 0.6], D, e[3] * 0.72);
+    put([e[0] + D.x * e[3], e[1] + D.y * e[3], e[2] + D.z * e[3]], D, 1e-4);
+  }
+  for (let i = 0; i + 1 < rows.length; i += 1) {
+    S.sheet(typeof paint === 'string' ? paint : paint[Math.min(i, paint.length - 1)], [rows[i], rows[i + 1]], false);
+  }
+}
+
+/* A bar of the cage or a pillar: its paint is on the side the world sees, and
+ * the side the driver sees is padded dark, or a third of the view is pink. */
+function bar(S, eye, a, b, r, out, seg = 14, r2 = r) {
+  const T = new Skin();
+  T.tube(out, a, b, r, seg, r2, false);
+  const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  for (let i = 0; i < T.p.length; i += 9) {
+    const c = [0, 1, 2].map((k) => (T.p[i + k] + T.p[i + 3 + k] + T.p[i + 6 + k]) / 3);
+    const q = [0, 3, 6].map((o) => [T.p[i + o], T.p[i + o + 1], T.p[i + o + 2]]);
+    /* how far round from the middle line it is, against where the eye is */
+    const u = ((c[0] - a[0]) * (b[0] - a[0]) + (c[1] - a[1]) * (b[1] - a[1]) + (c[2] - a[2]) * (b[2] - a[2])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2);
+    const m = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u);
+    const seen = (c[0] - m[0]) * (eye.x - mid[0]) + (c[1] - m[1]) * (eye.y - mid[1]) + (c[2] - m[2]) * (eye.z - mid[2]) > 0;
+    S.tri(seen ? 'flock' : out, q[0], q[1], q[2]);
+  }
 }
 
 /* The car's outside with the deck the cabin stands on cut out of it: what is
@@ -197,9 +261,11 @@ export class Cabin {
 
     /* ---- the pillars, the roof's lip and the cage ---- */
     for (const s of [1, -1]) {
-      S.tube('ink', [K.foot + 0.03, foot, s * K.z0], [K.top, top - 0.02, s * K.z1], 0.03, 6, 0.027, false);
-      S.tube('accent', [K.foot - 0.12, foot - 0.02, s * (K.z0 - 0.035)], [K.top - 0.05, top - 0.03, s * (K.z1 - 0.03)], 0.014, 10, 0.014, false);
-      S.tube('accent', [K.top - 0.05, top - 0.03, s * (K.z1 - 0.03)], [hx - 0.55, roof - 0.05, s * (K.z1 - 0.02)], 0.014, 10, 0.014, false);
+      /* the pillar and the cage's leg lie one behind the other from the
+       * driver's eye, so the two of them hide what one would */
+      S.tube('ink', [K.foot + 0.03, foot, s * K.z0], [K.top, top - 0.02, s * K.z1], 0.017, 12, 0.015, false);
+      bar(S, this.eye, [K.foot - 0.02, foot - 0.02, s * (K.z0 - 0.02)], [K.top - 0.04, top - 0.025, s * (K.z1 - 0.018)], 0.008, 'accent');
+      bar(S, this.eye, [K.top - 0.04, top - 0.025, s * (K.z1 - 0.018)], [hx - 0.55, roof - 0.045, s * (K.z1 - 0.012)], 0.009, 'accent');
       const belt = f.belt(hx + 0.2) + 0.01;
       const w = f.cabin(hx + 0.2) - 0.01;
       const door = [
@@ -479,18 +545,21 @@ export class Cabin {
     this.hold = [];
     for (const s of [-1, 1]) {
       const G = new Skin();
-      G.tube('accent', [0.012, -0.046, 0], [0.012, 0.044, 0], 0.031, 11, 0.029);
+      /* As a driver sees his own: the back of the hand on the outside of the
+       * rim, the fingers going over the far side of it and their ends coming
+       * round to the inside, the thumb along the near face. Cream, with a dark
+       * grip and a pad over the knuckles, so that it is read on a dark wheel. */
+      const P3 = new THREE.Vector3(0, 0, 1);
+      limb(G, [[-0.03, -0.056, s * 0.026, 0.02], [-0.012, -0.04, s * 0.029, 0.031], [0.002, -0.004, s * 0.031, 0.036], [0.006, 0.026, s * 0.028, 0.032]], ['trim', 'white', 'white', 'white', 'white'], 11, P3, 0.62);
       for (let i = 0; i < 4; i += 1) {
-        const y = 0.036 - i * 0.0235;
-        G.tube('trim', [0.012, y, -s * 0.026], [-0.024, y - 0.001, -s * 0.012], 0.0132, 8, 0.0125);
-        G.tube('trim', [-0.024, y - 0.001, -s * 0.012], [-0.022, y - 0.002, s * 0.012], 0.0125, 8, 0.0115);
+        const y = 0.036 - i * 0.0225;
+        const k = [0.94, 1, 0.97, 0.84][i];
+        limb(G, [[0.012, y, s * 0.036, 0.0118 * k], [0.03, y + 0.001, s * 0.017, 0.0125 * k], [0.029, y, -s * 0.01, 0.0115 * k], [0.006, y - 0.002, -s * 0.0235, 0.0105 * k]], ['ink', 'white', 'trim', 'trim'], 7);
       }
-      G.tube('accent', [-0.004, 0.036, s * 0.024], [-0.03, 0.055, s * 0.004], 0.0145, 8, 0.012);
+      limb(G, [[-0.016, 0.006, s * 0.03, 0.0155], [-0.026, 0.03, s * 0.012, 0.0142], [-0.0235, 0.054, s * 0.002, 0.0118]], ['white', 'white', 'trim'], 8);
       const glove = mesh(G, s < 0 ? 'left' : 'right');
       const A = new Skin();
-      A.tube('trim', [0, 0, 0], [-0.09, 0, 0], 0.034, 12, 0.037);
-      A.tube('white', [-0.09, 0, 0], [-0.11, 0, 0], 0.039, 12, 0.039);
-      A.tube('body', [-0.11, 0, 0], [-1, 0, 0], 0.038, 12, 0.075);
+      limb(A, [[0.03, 0.004, 0, 0.022], [-0.05, 0, 0, 0.028], [-0.052, 0, 0, 0.032], [-0.085, 0, 0, 0.033], [-0.087, 0, 0, 0.03], [-0.3, 0, 0, 0.038], [-0.62, 0, 0, 0.046], [-1, 0, 0, 0.05]], ['white', 'accent', 'accent', 'accent', 'body'], 12, null, 1, false);
       const sleeve = mesh(A, s < 0 ? 'sleeve left' : 'sleeve right');
       this.group.add(glove, sleeve);
       this.hold.push({
@@ -623,6 +692,17 @@ export class Cabin {
       h.sleeve.position.set(wx, wy, wz);
       h.sleeve.scale.set(l, 1, 1);
     }
+  }
+
+  /* The dash and its dials put away, or back: the seat's own setting
+   * (src/car/seatview.js). */
+  dashOn(on) {
+    this.inside.visible = on;
+    this.panel.visible = on;
+  }
+
+  wheelOn(on) {
+    this.bare(!on);
   }
 
   /* The wheel and the hands put away, for somebody who has real ones in front

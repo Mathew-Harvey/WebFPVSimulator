@@ -4,8 +4,8 @@
  * read off the run that was just ridden and never a stock tip.
  *
  * The times are off the model itself (scripts/ride-check.js holds them to
- * it). Assisted with the pedal held down and nothing else is bronze and no
- * more. Silver needs the corners or the jumps, gold needs both. By hand the
+ * it). Assisted with the pedal held down and nothing else gets a rider down and
+ * wins nothing. The corners or the jumps are a medal, gold needs both. By hand the
  * same three are a rider who gets down, one who is quick, and one who takes
  * the inside line with the brakes late.
  *
@@ -29,8 +29,16 @@ import { tr, trf } from '../i18n/i18n.js';
 
 export const MEDALS = ['Bronze', 'Silver', 'Gold'];
 const TIMES = {
-  dhsteps: { assist: [58500, 55700, 52600], manual: [61500, 56500, 53000] },
-  dhridge: { assist: [52500, 49600, 48000], manual: [55000, 51300, 48700] },
+  dhsteps: { assist: [121000, 117000, 112000], manual: [126500, 119300, 116000] },
+  dhridge: { assist: [137000, 130000, 124500], manual: [141000, 134000, 131000] },
+  dhstein: { assist: [169200, 163200, 157000], manual: [163700, 155400, 151300] },
+  dhedel: { assist: [182200, 177300, 170500], manual: [178000, 171200, 166600] },
+  dhrenard: { assist: [194800, 191100, 185000], manual: [190200, 181900, 177100] },
+  dhours: { assist: [175400, 170900, 165300], manual: [170000, 160000, 155700] },
+  dhhollow: { assist: [167000, 162900, 158300], manual: [162500, 155100, 151000] },
+  dhboreal: { assist: [218800, 213100, 206000], manual: [214700, 205300, 199800] },
+  dhkaiser: { assist: [223600, 214500, 205300], manual: [213300, 201300, 196000] },
+  dhloup: { assist: [198100, 191900, 185500], manual: [188600, 172500, 167900] },
 };
 const NONE = [0, 0, 0];
 

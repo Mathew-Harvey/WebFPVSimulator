@@ -210,20 +210,22 @@ class Pen {
     this.stroke(pts, w, 0.95, 1.2);
   }
 
-  /* A few short heavy ticks side by side, each a wedge: how a pen says
-   * that an edge is chipped or a face is rough. */
+  /* Chips: a short heavy wedge, and now and then a smaller one across the
+   * foot of it. Never a row side by side: that is hatching, and a hill of
+   * it reads as hatched. */
   ticks(n, len, w, a = 0.95) {
     for (let i = 0; i < n; i += 1) {
       const x = this.r(S);
       const y = this.r(S);
       const t = this.r(-0.5, 0.5) + (this.r() < 0.5 ? 0.9 : 2.2);
-      const m = 2 + Math.floor(this.r(4));
+      const m = this.r() < 0.35 ? 2 : 1;
       for (let k = 0; k < m; k += 1) {
-        const l = len * this.r(0.5, 1.1);
-        const ox = x + k * w * 2.6 * Math.sin(t) + this.r(-2, 2);
-        const oy = y - k * w * 2.6 * Math.cos(t) + this.r(-2, 2);
-        const c = Math.cos(t);
-        const q = Math.sin(t);
+        const l = len * (k ? 0.45 : this.r(0.6, 1.2));
+        const u = t + k * this.r(1.1, 1.9);
+        const ox = x + k * this.r(-3, 3);
+        const oy = y + k * this.r(-3, 3);
+        const c = Math.cos(u);
+        const q = Math.sin(u);
         this.ink(a);
         const st = this.g.fillStyle;
         this.wrap(ox - l, oy - l, ox + l, oy + l, (g) => {
@@ -292,8 +294,8 @@ class Pen {
    * BROKEN ROCK, worked out a pixel at a time: `cx` by `cy` blocks to the
    * tile, each with a lit face, a face and a dark face cut by hard edges,
    * black in the joints between them, wide in some and closed in others (more
-   * of them closed as `shut` goes up). The
-   * dark faces are ticked.
+   * of them closed as `shut` goes up). A dark face is
+   * a darker tone and nothing else: lines across it are hatching.
    */
   blocks(cx, cy, o = {}) {
     const { line = 0.05, amp = 26, step = 34, tilt = 0.6, warp = 0.35, lay = 0, shut = 0.72 } = o;
@@ -358,14 +360,13 @@ class Pen {
         const dark = Math.max(0, Math.min(1, (f - 0.16) / (px * 1.6) + 0.5));
         const bed = lay ? (((y / S) * lay + (n1[q] - 0.5) * 0.7 + bc.v * 0.01) % 1 + 1) % 1 : 1;
         const bedded = lay ? Math.max(0, 1 - bed / 0.12) * (n2[q] > 0.45 ? 1 : 0) : 0;
-        d[q * 4 + 1] = Math.max(0, Math.min(255, 128 + bc.v - lit * -step - dark * step + (n2[q] - 0.5) * 22 - bedded * 26));
+        d[q * 4 + 1] = Math.max(0, Math.min(255, 128 + bc.v - lit * -step - dark * step * 1.2 + (n2[q] - 0.5) * 22 - bedded * 26));
         const w = line * Math.max(0, n1[q] * 2.6 - shut);
         let ink = Math.max(0, Math.min(1, (w - edge) / (px * 1.4) + 0.5));
         if (w <= 0) {
           ink = 0;
         }
-        const lines = dark > 0.5 ? Math.max(0, 1 - Math.abs((((x + y * 0.6) / 13 + n1[q] * 2) % 1) - 0.5) * 5) * (n3[q] > 0.42 ? 0.75 : 0) : 0;
-        d[q * 4] = Math.max(d[q * 4], 255 * Math.max(ink, lines));
+        d[q * 4] = Math.max(d[q * 4], 255 * ink);
       }
     }
     this.g.putImageData(img, 0, 0);
@@ -736,6 +737,56 @@ const SURFACES = {
       p.ticks(13, 12, 3.2, 0.75);
     },
   },
+  /* the soil of a wood, turned over by wheels: lumps of every size, each lit
+   * on top and dark at its foot, crumbs between them, and a twig or two. All
+   * of it in tone and next to none in ink: a pen's line round every lump
+   * would be a net over the trail. */
+  soil: {
+    m: 2.6,
+    ink: 0.5,
+    draw: (p) => {
+      p.wash(36, 24, 90, 60);
+      const lump = (r, dark, lit) => {
+        const x = p.r(S);
+        const y = p.r(S);
+        const a = p.r(-0.5, 0.5);
+        const n = 6 + Math.floor(p.r(3));
+        const at = Array.from({ length: n }, (_, i) => [(i + p.r(-0.25, 0.25)) / n * TAU, p.r(0.78, 1.12)]);
+        const face = (v, alpha, k, ox, oy) => {
+          p.tone(v, alpha);
+          const st = p.g.fillStyle;
+          p.wrap(x - r * 1.5, y - r * 1.5, x + r * 1.5, y + r * 1.5, (g) => {
+            g.fillStyle = st;
+            g.beginPath();
+            for (const [t, q] of at) {
+              g.lineTo(x + ox + Math.cos(t + a) * r * q * k, y + oy + Math.sin(t + a) * r * q * k * 0.74);
+            }
+            g.closePath();
+            g.fill();
+          });
+        };
+        face(dark, 0.9, 1.06, r * 0.1, r * 0.24);
+        face((dark + lit) / 2, 1, 1, 0, 0);
+        face(lit, 1, 0.68, -r * 0.1, -r * 0.14);
+      };
+      for (let i = 0; i < 520; i += 1) {
+        lump(p.r(1.6, 4), p.r(10, 60), p.r(150, 225));
+      }
+      for (let i = 0; i < 170; i += 1) {
+        lump(p.r(4, 9), p.r(5, 45), p.r(165, 245));
+      }
+      for (let i = 0; i < 34; i += 1) {
+        lump(p.r(10, 17), p.r(5, 35), p.r(170, 235));
+      }
+      for (let i = 0; i < 9; i += 1) {
+        const x = p.r(S);
+        const y = p.r(S);
+        const l = p.r(14, 40);
+        const t = p.r(TAU);
+        p.stroke([[x, y], [x + Math.cos(t) * l * 0.5, y + Math.sin(t) * l * 0.5 + p.r(-3, 3)], [x + Math.cos(t) * l, y + Math.sin(t) * l]], 2.6, 0.8, 1);
+      }
+    },
+  },
   /* a boulder, or a cliff an arm's length off: broken blocks */
   rock: {
     m: 4.4,
@@ -806,7 +857,7 @@ const SURFACES = {
       }
     },
   },
-  /* needles: a pine's boughs, short falling strokes in tufts */
+  /* needles: a pine's boughs, clumps of them, each with a lit edge */
   needle: {
     m: 2.2,
     ink: 0.86,
@@ -830,10 +881,20 @@ const SURFACES = {
           }
           g.fill();
         });
-        for (let k = 0; k < 4; k += 1) {
-          const u = -0.75 + k * 0.5;
-          p.stroke([[x + u * w * 0.8, y + w * 0.05], [x + u * w, y + w * 0.46]], 3.6, 0.9, 1);
-        }
+        /* the clump's lit edge along the top of it, and nothing drawn on it:
+         * a row of strokes to a clump and the tree is hatched */
+        p.tone(196, 0.8);
+        const lit = p.g.fillStyle;
+        p.wrap(x - w, y - w, x + w, y + w, (g) => {
+          g.fillStyle = lit;
+          g.beginPath();
+          g.moveTo(x - w, y + w * 0.36);
+          g.quadraticCurveTo(x - w * 0.4, y - w * 0.4, x, y - w * 0.42);
+          g.quadraticCurveTo(x + w * 0.4, y - w * 0.4, x + w, y + w * 0.36);
+          g.quadraticCurveTo(x + w * 0.35, y - w * 0.22, x, y - w * 0.27);
+          g.quadraticCurveTo(x - w * 0.35, y - w * 0.22, x - w, y + w * 0.36);
+          g.fill();
+        });
       }
     },
   },
@@ -956,8 +1017,9 @@ const SURFACE_OF = {
   dhCedar: 'board', dhCedarDark: 'board', dhTimber: 'board', dhTimberDark: 'board', dhShutter: 'board', dhShutterBlue: 'board',
   dhTileBlue: 'tile', dhTileTerra: 'tile', dhTileGrey: 'tile',
   dhConcrete: 'paving', dhConcreteDark: 'paving', dhStone: 'paving', dhStoneDark: 'rubble', dhWallStone: 'rubble', dhCobble: 'cobble', dhCobbleLine: 'cobble', dhCobbleEdge: 'cobble', dhAsphalt: 'asphalt',
-  dhWater: 'water', dhPlant: 'leaf', dhPlantDark: 'leaf', dhSakura: 'leaf', dhBougain: 'leaf',
+  dhWater: 'water', dhPlant: 'leaf', dhPlantDark: 'leaf', dhSakura: 'leaf', dhBougain: 'leaf', dhWisteria: 'leaf', dhWisteriaPale: 'leaf', dhBambooLeaf: 'leaf',
   dhRock: 'rock', dhRockDark: 'rock', dhRockGrey: 'rock', dhDirt: 'dirt', dhDirtDark: 'dirt', dhDirtLine: 'dirt', dhDirtLoose: 'dirt', dhGrass: 'grass', dhGrassDry: 'grass', dhNeedles: 'grass',
+  dhPalm: 'leaf', dhPalmDeep: 'leaf', dhPalmTrunk: 'bark', dhJungle: 'leaf', dhJungleLit: 'leaf', dhJungleDeep: 'leaf', dhGum: 'leaf', dhGumDeep: 'leaf', dhGumTrunk: 'plaster', dhSlate: 'tile', dhRoofRed: 'tile', dhRoofTin: 'board', dhRoofGreen: 'board', dhSiding: 'board', dhSidingBlue: 'board', dhBasalt: 'rock', dhSandstone: 'rubble', dhRockSand: 'rock',
   dhPine: 'needle', dhPineLight: 'needle', dhPineDeep: 'needle', dhLarch: 'needle', dhLarchDeep: 'needle', dhBark: 'bark',
   dhTent: 'cloth', dhTentRed: 'cloth', dhBanner: 'cloth', dhBannerYellow: 'cloth', dhLaundry: 'cloth', dhLaundryBlue: 'cloth', dhLaundryPink: 'cloth', dhAwning: 'cloth', dhAwningStripe: 'cloth',
 };

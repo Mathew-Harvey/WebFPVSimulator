@@ -70,6 +70,8 @@
  *   w.close()
  */
 
+import { cleanBinds, padSources, valueOf } from './rig.js';
+
 const DEG = 180 / Math.PI;
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
@@ -154,6 +156,7 @@ export function layout(device) {
   for (const [id, r] of reports(device, 'inputReports')) {
     const at = [];
     let bit = 0;
+    let hats = 0;
     for (const it of r.items || []) {
       for (let i = 0; i < it.reportCount; i += 1) {
         const u = usageAt(it, i);
@@ -164,6 +167,13 @@ export function layout(device) {
             at.push({
               axis: use - 0x30, bit, size: it.reportSize, lo: it.logicalMinimum, hi: it.logicalMaximum,
             });
+          } else if (page === DESKTOP && use === 0x39) {
+            /* a direction pad, told as browsers tell one: an axis with eight
+             * places on it, and past its end when nobody is pressing */
+            at.push({
+              axis: 9 + hats, bit, size: it.reportSize, hat: it.logicalMinimum,
+            });
+            hats += 1;
           } else if (page === BUTTON && it.reportSize === 1) {
             at.push({ button: use - 1, bit });
           }
@@ -193,10 +203,30 @@ function bitsAt(view, bit, size) {
   return v;
 }
 
-export function take(view, at, S) {
+/* A click of a dial on a rim is down for a few thousandths of a second, which
+ * is between two frames: a button stays down at least this long. `t` ms. */
+const CLICK_MS = 40;
+
+export function take(view, at, S, t = 0) {
   for (const f of at) {
     if (f.button !== undefined) {
-      S.buttons[f.button] = bitsAt(view, f.bit, 1);
+      const on = bitsAt(view, f.bit, 1);
+      if (t && S.until) {
+        if (on) {
+          if (!S.buttons[f.button]) {
+            S.until[f.button] = t + CLICK_MS;
+          }
+          S.up[f.button] = false;
+        } else if (S.buttons[f.button] && t < S.until[f.button]) {
+          S.up[f.button] = true;
+          S.late = true;
+          continue;
+        }
+      }
+      S.buttons[f.button] = on;
+    } else if (f.hat !== undefined) {
+      const v = bitsAt(view, f.bit, f.size) - f.hat;
+      S.axes[f.axis] = v >= 0 && v < 8 ? -1 + (v * 2) / 7 : 9 / 7;
     } else {
       let v = bitsAt(view, f.bit, f.size);
       let { lo, hi } = f;
@@ -272,6 +302,12 @@ class Simagic {
 class Logitech {
   constructor(d) {
     this.d = d;
+    /* the five pairs of lamps over the rim, on those that have them */
+    this.lamps = [0xc24f, 0xc29b, 0xc267].includes(d.productId);
+  }
+
+  lights(n) {
+    return this.out(0xf8, 0x12, (1 << n) - 1);
   }
 
   out(...b) {
@@ -296,6 +332,9 @@ class Logitech {
   }
 
   async stop() {
+    if (this.lamps) {
+      await this.lights(0);
+    }
     await this.out(0x13);
   }
 }
@@ -464,10 +503,21 @@ export function speaker(d) {
 
 /* What a set up is before anybody has touched it. `binds` says where each
  * control is: { dev, axis, from, to } or { dev, button }, and { dev, axis,
- * way } for the wheel, way -1 where it counts to the left. */
+ * way, mid } for the wheel, way -1 where it counts to the left and mid
+ * where straight ahead is. `lo` and `hi` on a pedal are the shares of its
+ * travel that are nothing yet and all of it already. `lock` is how many
+ * degrees from end to end are the car's whole lock, 0 for its own. `more` is
+ * whatever else on USB is read beside the base: pedals, a hand brake, a
+ * shifter, a box of buttons. */
 export const FRESH = {
-  range: 900, peak: 0, strength: 0.7, flip: 1, brakeCurve: 1.6, damp: 0.12, binds: {},
+  range: 900, peak: 0, strength: 0.7, flip: 1, brakeCurve: 1.6, damp: 0.12, lock: 0, more: [], binds: {},
 };
+
+/* Everything a wheel can be asked for that is a press and not a pedal, by the
+ * names of src/input/rig.js. */
+export const PRESSES = ['restart', 'view', 'back', 'help', 'steady', 'ghost', 'wide', 'near', 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack'];
+
+const LEVER = ['gr', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7'];
 
 const SEND_MS = 2;
 const OIL_MOST = 2.5;
@@ -477,7 +527,50 @@ const QUIET_MS = 150;
 const BACK_MS = 180;
 const STUTTER_MS = 1500;
 
+const fresh = () => ({
+  axes: [], buttons: [], until: [], up: [], late: false,
+});
+
+/* A button let go of inside its click, let go of now. */
+function settle(S, t) {
+  if (!S.late) {
+    return;
+  }
+  S.late = false;
+  for (let i = 0; i < S.until.length; i += 1) {
+    if (S.up[i]) {
+      if (t < S.until[i]) {
+        S.late = true;
+      } else {
+        S.buttons[i] = 0;
+        S.up[i] = false;
+      }
+    }
+  }
+}
+
 const keyOf = (d) => `hid:${d.vendorId.toString(16)}:${d.productId.toString(16)}`;
+
+/* What was kept, with anything in it that is not what it should be as it
+ * came: an older version's, or half of one. */
+const LIMIT = {
+  range: [90, 2880], peak: [0, 60], strength: [0, 2], brakeCurve: [1, 4], damp: [0, 1], lock: [0, 1440],
+};
+function cleanWheel(k) {
+  const from = k && typeof k === 'object' ? k : {};
+  const c = { ...FRESH, more: [], binds: cleanBinds(from.binds) };
+  for (const [f, [lo, hi]] of Object.entries(LIMIT)) {
+    if (Number.isFinite(from[f])) {
+      c[f] = clamp(from[f], lo, hi);
+    }
+  }
+  c.flip = from.flip === -1 ? -1 : 1;
+  c.more = Array.isArray(from.more) ? from.more.filter((x) => typeof x === 'string') : [];
+  c.twins = Array.isArray(from.twins) ? from.twins.filter((x) => x && typeof x === 'object') : [];
+  c.dev = typeof from.dev === 'string' ? from.dev : '';
+  c.name = typeof from.name === 'string' ? from.name : '';
+  return c;
+}
 
 export class Wheel {
   constructor(store, env = {}) {
@@ -485,11 +578,12 @@ export class Wheel {
     this.nav = env.navigator || (typeof navigator === 'undefined' ? {} : navigator);
     this.now = env.now || (() => performance.now());
     this.page = env.page || (typeof window === 'undefined' ? null : window);
-    const kept = (store && store.get()) || {};
-    this.cfg = { ...FRESH, ...kept, binds: { ...(kept.binds || {}) } };
+    this.cfg = cleanWheel(store && store.get());
     this.device = null;
     this.speak = null;
-    this.S = { axes: [], buttons: [] };
+    this.S = fresh();
+    /* the others: { d, key, name, map, S, report } */
+    this.more = [];
     this.lock = 450;
     this.out = {
       on: false, steer: 0, angle: 0, gas: 0, brake: 0, clutch: 0, hand: 0, up: false, down: false, gear: null, menu: {},
@@ -521,6 +615,14 @@ export class Wheel {
         this.device = null;
         this.speak = null;
         this.live = false;
+        this.S = fresh();
+      }
+      this.more = this.more.filter((m) => m.d !== e.device);
+    };
+    /* plugged back in: taken up again with nothing to press */
+    this.came = () => {
+      if (this.ready || this.cfg.more.length) {
+        this.wake();
       }
     };
     this.line = Promise.resolve();
@@ -544,6 +646,7 @@ export class Wheel {
     }
     if (this.hid && this.hid.addEventListener) {
       this.hid.addEventListener('disconnect', this.gone);
+      this.hid.addEventListener('connect', this.came);
     }
   }
 
@@ -575,18 +678,108 @@ export class Wheel {
   }
 
   async wake() {
-    if (!this.hid || this.device) {
+    if (!this.hid) {
+      return false;
+    }
+    let all = [];
+    try {
+      all = await this.hid.getDevices();
+    } catch (e) {
       return Boolean(this.device);
+    }
+    let ok = Boolean(this.device);
+    if (!ok) {
+      /* the wheel it had last time, or a base known by number: the desktop
+       * game lists a radio here too, and a radio is not a wheel */
+      ok = await this.pick(all.filter((d) => (baseOf(d) && !this.cfg.more.includes(keyOf(d))) || keyOf(d) === this.cfg.dev));
+    }
+    for (const d of all) {
+      if (this.cfg.more.includes(keyOf(d))) {
+        await this.read1(d);
+      }
+    }
+    return ok;
+  }
+
+  /* Pedals, a hand brake, a shifter or a box of buttons on a cable of its
+   * own, read as often as it speaks. The browser asks which. Answers its name,
+   * or '' when there is nothing in it to read. In a press, as connect(). */
+  async add() {
+    if (!this.hid) {
+      return '';
     }
     let list = [];
     try {
-      /* the wheel it had last time, or a base known by number: the desktop
-       * game lists a radio here too, and a radio is not a wheel */
-      list = (await this.hid.getDevices()).filter((d) => baseOf(d) || keyOf(d) === this.cfg.dev);
+      list = await this.hid.requestDevice({ filters: [{ usagePage: 1, usage: 4 }, { usagePage: 1, usage: 5 }, { usagePage: 1, usage: 8 }, { usagePage: 1, usage: 0 }] });
     } catch (e) {
+      this.why = 'refused';
+      return '';
+    }
+    let name = '';
+    for (const d of list || []) {
+      if (d !== this.device && await this.read1(d)) {
+        name = name || d.productName || 'USB device';
+      }
+    }
+    this.why = name ? '' : ((list && list.length) ? 'unknown' : 'none');
+    return name;
+  }
+
+  async read1(d) {
+    if (this.more.some((m) => m.d === d)) {
+      return true;
+    }
+    const map = layout(d);
+    if (!map.size || d === this.device) {
       return false;
     }
-    return this.pick(list);
+    try {
+      if (!d.opened) {
+        await d.open();
+      }
+    } catch (e) {
+      this.why = 'busy';
+      return false;
+    }
+    /* two of the same are told apart by a number, the first there is free */
+    const base = keyOf(d);
+    let key = base;
+    for (let n = 2; this.more.some((m) => m.key === key); n += 1) {
+      key = `${base}#${n}`;
+    }
+    const m = {
+      d, key, base, name: d.productName || '', map, S: fresh(),
+    };
+    m.report = (e) => {
+      const at = map.get(e.reportId);
+      if (at) {
+        take(e.data, at, m.S, this.now());
+      }
+    };
+    d.addEventListener('inputreport', m.report);
+    this.more.push(m);
+    if (!this.cfg.more.includes(base)) {
+      this.cfg.more = [...this.cfg.more, base];
+      this.save();
+    }
+    return true;
+  }
+
+  /* No longer read: its binds stay, for when it is back. */
+  forget(key) {
+    const [base] = key.split('#');
+    if (!this.more.some((m) => m.base === base && m.key !== key)) {
+      this.cfg.more = this.cfg.more.filter((k) => k !== base);
+    }
+    this.more = this.more.filter((m) => {
+      if (m.key !== key) {
+        return true;
+      }
+      m.d.removeEventListener('inputreport', m.report);
+      m.d.close().catch(() => {});
+      return false;
+    });
+    this.save();
   }
 
   async connect() {
@@ -635,6 +828,12 @@ export class Wheel {
       this.why = 'busy';
       return false;
     }
+    if (this.device && this.device !== d) {
+      /* another base picked: the first is let go of */
+      await this.calm();
+      this.device.removeEventListener('inputreport', this.report);
+      this.S = fresh();
+    }
     this.device = d;
     this.key = keyOf(d);
     this.map = layout(d);
@@ -654,10 +853,10 @@ export class Wheel {
     if (!at) {
       return;
     }
-    take(e.data, at, this.S);
+    take(e.data, at, this.S, this.now());
     const b = this.cfg.binds.steer;
     if (b && b.dev === this.key) {
-      this.turned((this.S.axes[b.axis] || 0) * (b.way || 1));
+      this.turned(((this.S.axes[b.axis] || 0) - (b.mid || 0)) * (b.way || 1));
     }
     this.drive();
   }
@@ -680,37 +879,20 @@ export class Wheel {
   sources() {
     const L = this.list || (this.list = []);
     L.length = 0;
+    const t = this.now();
     if (this.device) {
-      L.push({ id: this.key, axes: this.S.axes, buttons: this.S.buttons });
+      settle(this.S, t);
+      L.push({ id: this.key, name: this.name, axes: this.S.axes, buttons: this.S.buttons });
     }
-    const pads = this.nav.getGamepads ? this.nav.getGamepads() : [];
-    const seen = {};
-    for (const p of pads || []) {
-      if (p && p.connected !== false) {
-        /* two of the same are told apart by their order */
-        const n = (seen[p.id] || 0) + 1;
-        seen[p.id] = n;
-        L.push({ id: n > 1 ? `${p.id}#${n}` : p.id, axes: p.axes, buttons: p.buttons });
-      }
+    for (const m of this.more) {
+      settle(m.S, t);
+      L.push({ id: m.key, name: m.name, axes: m.S.axes, buttons: m.S.buttons });
     }
-    return L;
+    return padSources(this.nav, L);
   }
 
   value(b, L) {
-    if (!b) {
-      return 0;
-    }
-    for (const s of L) {
-      if (s.id === b.dev) {
-        if (b.button !== undefined) {
-          const v = s.buttons[b.button];
-          return v === undefined ? 0 : (typeof v === 'number' ? v : Math.max(v.value, v.pressed ? 1 : 0));
-        }
-        const v = s.axes[b.axis];
-        return v === undefined ? 0 : clamp((v - b.from) / (b.to - b.from), 0, 1);
-      }
-    }
-    return 0;
+    return valueOf(b, L);
   }
 
   read() {
@@ -726,13 +908,11 @@ export class Wheel {
       if (!s) {
         return o;
       }
-      this.turned((s.axes[B.steer.axis] || 0) * (B.steer.way || 1));
+      this.turned(((s.axes[B.steer.axis] || 0) - (B.steer.mid || 0)) * (B.steer.way || 1));
     }
     o.on = true;
     o.angle = this.angle;
-    /* a wheel that turns less far than the car's gives all of its lock in
-     * what it has */
-    const full = Math.min(this.lock, this.cfg.range / 2) / DEG;
+    const full = this.full();
     o.full = full;
     o.steer = clamp(this.angle / full, -1, 1);
     const dead = (v) => (v < 0.02 ? 0 : (v > 0.98 ? 1 : v));
@@ -744,21 +924,29 @@ export class Wheel {
     o.up = press('up');
     o.down = press('down');
     o.gear = null;
-    if (B.g1) {
-      o.gear = 0;
-      for (let g = 1; g <= 7; g += 1) {
-        if (B[`g${g}`] && press(`g${g}`)) {
-          o.gear = g;
+    for (let g = 0; g <= 7; g += 1) {
+      const b = B[LEVER[g]];
+      /* a lever that has been pulled out is not in neutral: there is none */
+      if (b && L.some((s) => s.id === b.dev)) {
+        if (press(LEVER[g])) {
+          o.gear = g || -1;
+        } else if (o.gear === null) {
+          o.gear = 0;
         }
       }
-      if (B.gr && press('gr')) {
-        o.gear = -1;
-      }
     }
-    for (const k of ['restart', 'view']) {
-      o.menu[k] = press(k);
+    for (const k of PRESSES) {
+      o.menu[k] = B[k] ? press(k) : false;
     }
     return o;
+  }
+
+  /* Straight ahead to the car's whole lock, radians of the rim: the car's own,
+   * or what the driver would rather. A wheel that turns less far than that
+   * gives all of it in what it has. */
+  full() {
+    const c = this.cfg;
+    return Math.min(c.lock ? c.lock / 2 : this.lock, c.range / 2) / DEG;
   }
 
   setLock(degrees) {
@@ -767,7 +955,10 @@ export class Wheel {
 
   /* ---------------------------------------------------- pushing it */
 
-  push(nm, k = 0, oil = 0) {
+  /* `buzz` is a tremble on top, N m, and `quick` how fast, radians a second.
+   * It is worked out where the wheel is told and not where the picture is
+   * drawn, so a slow frame does not make a slow kerb of it. */
+  push(nm, k = 0, oil = 0, buzz = 0, quick = 0) {
     if (!Number.isFinite(nm)) {
       this.calm();
       return;
@@ -775,6 +966,8 @@ export class Wheel {
     this.nm = nm;
     this.k = Number.isFinite(k) ? Math.min(0, k) : 0;
     this.oil = oil;
+    this.tremble = Number.isFinite(buzz) ? buzz : 0;
+    this.quick = quick;
     this.at = this.angle;
     const t = this.now();
     const gap = t - this.toldAt;
@@ -802,11 +995,32 @@ export class Wheel {
     this.drive();
   }
 
+  /* The rev lamps on a rim that has them and says how: `share` of the way to
+   * the red. Sent when one more or one less is lit, and never in the way of
+   * the force. */
+  lights(share) {
+    const s = this.speak;
+    if (!s || !s.lamps || !this.live || this.busy) {
+      return;
+    }
+    const n = clamp(Math.ceil((share - 0.6) / 0.075), 0, 5);
+    if (n !== this.lit) {
+      this.lit = n;
+      this.busy = true;
+      s.lights(n).then(() => {
+        this.busy = false;
+      }, () => this.lost());
+    }
+  }
+
   /* The torque for where the rim is now. */
   want() {
     const c = this.cfg;
     const g = c.strength * this.fade;
     let t = (this.nm + this.k * clamp(this.angle - this.at, -0.35, 0.35)) * g;
+    if (this.tremble) {
+      t += this.tremble * Math.sin((this.now() / 1000) * this.quick) * g;
+    }
     t -= this.rate * c.damp * this.fade;
     if (this.oil > 0) {
       /* the car's own steering damper: all of it on a tremble, and never so
@@ -814,8 +1028,7 @@ export class Wheel {
       t -= OIL_MOST * Math.tanh((this.rate * this.oil) / OIL_MOST) * this.fade;
     }
     /* the end of the car's lock is a stop, not a thought */
-    const full = Math.min(this.lock, c.range / 2) / DEG;
-    const past = Math.abs(this.angle) - full;
+    const past = Math.abs(this.angle) - this.full();
     if (past > 0) {
       t -= Math.sign(this.angle) * Math.min(past * 40, this.peak * 0.8) * this.fade;
     }
@@ -901,6 +1114,7 @@ export class Wheel {
       });
     }
     this.live = false;
+    this.lit = 0;
     return this.line;
   }
 
@@ -916,6 +1130,11 @@ export class Wheel {
     }
     if (this.hid && this.hid.removeEventListener) {
       this.hid.removeEventListener('disconnect', this.gone);
+      this.hid.removeEventListener('connect', this.came);
+    }
+    for (const m of this.more.splice(0)) {
+      m.d.removeEventListener('inputreport', m.report);
+      m.d.close().catch(() => {});
     }
     const d = this.device;
     this.device = null;

@@ -20,7 +20,7 @@
  * carried, with a limit on how hard it can pull, so it lags a car that
  * flicks and catches up on the straights, as a real one does.
  *
- * THE ROUND is one take: TAKE_MS from the pilot's take off. The bots start
+ * THE ROUND is one take: the map's, from the pilot's take off. The bots start
  * theirs then too, so every take is the same length, and the round ends
  * when the last of them is cut. A pilot who crashes keeps what they filmed.
  *
@@ -121,6 +121,8 @@ export function filming(g, pen) {
   };
   g.takeFrom = 0;
   g.taking = false;
+  /* how long this map's take is (film.js setTake) */
+  g.takeMs = g.film && g.film.takeMs ? g.film.takeMs : TAKE_MS;
 }
 
 /* A judge for bot i, set to the map's cars, groups, zones and lens. */
@@ -131,6 +133,8 @@ function botFilm(g, i) {
     f.groups = g.film.groups;
     f.seen = new Int32Array(Math.max(1, g.film.groups.length));
     f.zones = g.film.zones;
+    f.setTake(g.film.takeMs);
+    f.setAlone(g.film.alone);
     g.films[i] = f;
   }
   const f = g.films[i];
@@ -166,7 +170,7 @@ export class DriftRound extends Dogfight {
     if (!this.dCar) {
       return;
     }
-    this.roundMs = TAKE_MS;
+    this.roundMs = this.takeMs;
     this.popsToWin = 0;
     this.winner = -1;
     this.takeFrom = 0;
@@ -200,7 +204,7 @@ export class DriftRound extends Dogfight {
 
   /* The take's grade for slot i. */
   gradeOf(i) {
-    return gradeOf(this.scoreOf(i));
+    return gradeOf(this.scoreOf(i), this.takeMs);
   }
 
   /* The car bot i films: a car on the course, one another bot is on
@@ -413,7 +417,7 @@ export class DriftRound extends Dogfight {
     if (!this.taking) {
       return false;
     }
-    const late = now - this.takeFrom >= TAKE_MS + 3000;
+    const late = now - this.takeFrom >= this.takeMs + 3000;
     for (let i = 1; i < this.cap; i += 1) {
       if (this.inFight[i] && this.isBot[i] && this.films[i] && !this.films[i].done && !late) {
         return false;
@@ -462,9 +466,9 @@ export class DriftRound extends Dogfight {
   /* The take's clock, for the HUD: what is left of it. */
   leftMs() {
     if (!this.taking) {
-      return TAKE_MS;
+      return this.takeMs;
     }
-    return Math.max(0, TAKE_MS - (this.clockMs - this.takeFrom));
+    return Math.max(0, this.takeMs - (this.clockMs - this.takeFrom));
   }
 
   standings() {
@@ -478,7 +482,7 @@ export class DriftRound extends Dogfight {
         bot: Boolean(this.isBot[i]),
         alive: true,
         reel: this.pops[i],
-        grade: gradeOf(this.pops[i]),
+        grade: gradeOf(this.pops[i], this.takeMs),
         pops: this.pops[i],
         popped: 0,
       });

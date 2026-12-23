@@ -3,8 +3,7 @@
  * with its ends rounded shut and its normals smooth, a block with its edges
  * taken off, and a list of such parts baked into one vertex coloured mesh.
  * What reads as low polygon in a cel world is a flat facet the light and the
- * pen both find, so the bars and hands of the ride (../../game/ridebars.js),
- * the riders (./bikes.js) and the crowd (./crowd.js) are made of these.
+ * pen both find, so the crowd (./crowd.js) and the surfers are made of these.
  *
  * This file is part of WebFPVSimulator.
  *

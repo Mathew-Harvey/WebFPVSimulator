@@ -94,21 +94,43 @@ body.is-gt .df-hud { display: none !important; }
 .gt-plan { position: absolute; right: 24px; top: 104px; padding: 12px 18px 14px; color: var(--k); background: var(--cream, #fbf3e2); border: 5px solid var(--k); box-shadow: 8px 8px 0 var(--k); transform: rotate(1deg); }
 .gt-plan svg { display: block; width: 264px; height: 172px; overflow: visible; } .gt-plan path { fill: none; stroke-linejoin: round; }
 .gt-plan b { display: block; margin-top: 10px; font: 900 italic 24px/1 var(--ui-font); } .gt-plan span { display: block; margin-top: 5px; font: 800 13px/1.35 var(--ui-font); }
-.gt .gs.is-setup .gs-row { grid-template-columns: 74px 42px 1fr 42px; }
 .gt-touch { position: absolute; inset: 0; } .gt-touch > * { position: absolute; pointer-events: auto; touch-action: none; }
 .gt-wheel { left: 0; bottom: 0; width: 46%; height: 66%; } .gt-wheel i { position: absolute; left: 34%; bottom: 46px; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--k); }
 .gt-touch button { font: 900 italic 15px/1 var(--ui-font); color: var(--k); background: rgba(255,250,235,.8); border: 4px solid var(--k); border-radius: 50%; box-shadow: 3px 3px 0 var(--k); user-select: none; -webkit-user-select: none; }
 .gt-t-gas { right: 20px; bottom: 26px; width: 108px; height: 108px; } .gt-t-brake { right: 140px; bottom: 20px; width: 78px; height: 78px; }
 .gt-touch :is(.gt-t-cam, .gt-t-back) { top: 12px; right: 104px; height: 44px; border-radius: 0; border-width: 3px; font-style: normal; padding: 0 13px; background: var(--cream, #fbf3e2); } .gt-touch .gt-t-back { right: 206px; }
-.gt.has-touch .gt-map, .gt.has-touch .gt-where { display: none; } .gt.has-touch .gt-dash { right: 50%; margin-right: -100px; bottom: 6px; transform: scale(.66); transform-origin: 50% 100%; } .gt.has-touch .gt-tip { bottom: auto; top: 90px; }
-@media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 21px; } }
-@media (max-height: 640px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' auto 'acts list' 1fr / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 20px; }
+.gt.has-touch .gt-map, .gt.has-touch .gt-where { display: none; } .gt.has-touch .gt-dash { right: 50%; margin-right: -100px; bottom: 6px; transform: scale(.66); transform-origin: 50% 100%; } .gt.has-touch .gt-tip { bottom: auto; top: 90px; box-sizing: border-box; max-width: min(62vw, 520px); }
+/* (under the lamps while they are up: it covered them) */
+.gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: calc(15% + clamp(34px, 4.4vw, 60px) + 54px); }
+/* The marshals' flag, under where the gap comes up. */
+.gt-flag { position: absolute; left: 50%; top: 76px; transform: translateX(-50%) skewX(-8deg); padding: 8px 16px; background: #ffd21f; color: var(--k); border: 4px solid var(--k); font: 900 italic 17px/1.1 var(--ui-font); white-space: nowrap; }
+.gt-flag.is-blue { background: #2f6fe0; color: var(--p); }
+/* A page over the pause, which hides everything else of the game's. */
+.gt.gt-over { z-index: 62; pointer-events: auto; background: #17131fb8; overflow: auto; }
+.gt-which { margin: 7px 0 6px; font: 800 13px/1.3 var(--ui-font); } .gt-which b { margin-right: 8px; padding: 1px 7px; background: var(--mint); }
+.gt-list:has(> .ride-b-tabs button:first-child.is-on) > .gt-which { display: none; } .gt-laps .gt-list > .gt-which { display: block; }
+/* twelve cars and the Post button under them, all in sight in the window a
+   laptop's browser leaves: Post stood under the yellow button, half of it at
+   768 high and the whole of it at 657 (2026-12-23). Closer first, then the
+   table beside the numbers. */
+@media (max-height: 800px) { .gt-table div { height: 22px; } }
+@media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 20px; } }
+@media (max-height: 715px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' 1fr 'acts acts' auto / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } }
+@media (max-height: 640px) and (min-width: 521px) {
   .gt-map { width: 150px; height: 106px; } .gt-where { bottom: 138px; } .gt-plan { display: none; } }
 @media (max-width: 520px) { .gt-table div { grid-template-columns: 20px 7px minmax(0, 1fr) 54px 66px; gap: 6px; font-size: 12.5px; } }
-@media (max-height: 480px) { .gt .gs.is-setup .gs-row { grid-template-columns: 52px 44px 1fr 44px; } .gt-res { width: min(740px, 86vw); } .gt-res .gs-facts { gap: 4px 14px; } .gt-res .gs-facts b { font-size: 17px; } .gt-table div { height: 19px; font-size: 13px; grid-template-columns: 22px 7px 1fr 62px 72px; gap: 7px; }
+@media (max-height: 480px) { .gt .gs.is-setup .gs-row { grid-template-columns: 60px 44px minmax(0, 1fr) 44px; } .gt-res { width: min(740px, 86vw); } .gt-res .gs-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 2px 12px; margin: 4px 0 5px; font-size: 10.5px; line-height: 1.15; } .gt-res .gs-facts b { font-size: 17px; white-space: nowrap; } .gt-res .gs-title { font-size: 24px; margin: 2px 0 0; } .gt-res .gs-acts { margin-top: 6px; } .gt-res .gs-acts button { padding: 3px; min-height: 38px; font-size: 12.5px; word-break: keep-all; } .gt-res .gs-acts button.gs-go { min-height: 42px; font-size: 19px; } .gt-acts { position: sticky; bottom: 0; background: var(--cream); } .gt-table div { height: 19px; font-size: 13px; grid-template-columns: 22px 7px 1fr 62px 72px; gap: 7px; }
   .gt-slip { left: 16px; top: 52px; border-width: 3px; box-shadow: 4px 4px 0 var(--k); } .gt-pos { min-width: 46px; font-size: 27px; } .gt-time { padding: 5px 12px 5px 9px; min-width: 96px; } .gt-time b { font-size: 25px; } .gt-time span { font-size: 11px; line-height: 1.35; } .gt-tower { left: 16px; top: 128px; width: 160px; } .gt-map { width: 128px; height: 90px; bottom: 12px; } .gt-where { bottom: 108px; font-size: 18px; } }
 @media (max-width: 1100px) { .gt-plan { display: none; } .gt:not(.has-touch) .gt-tip { left: auto; right: 312px; bottom: 26px; transform: none; max-width: calc(100vw - 500px); padding: 6px 12px; font-size: 12px; line-height: 1.42; border-width: 3px; } }
 @media (max-width: 900px) { .gt-side.is-l { left: 208px; } }
+/* (upright, clear of the table: past it is the middle of the road) */
+@media (max-width: 520px) { .gt-side { top: 40%; height: 24%; width: 11px; border-width: 3px; } .gt-side.is-l { left: 7px; } .gt-side.is-r { right: 7px; } }
+/* A phone held upright: the pedals have the bottom to themselves, and the
+ * speed is over them. */
+@media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-slip { top: 68px; } .gt.has-touch .gt-tower { top: 172px; } .gt.has-touch .gt-lights { top: 324px; } .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip, .gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: auto; bottom: 262px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; } }
+@media (max-height: 480px) { .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; }
+  /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
+  .gt-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .gt-slip, .gt-tower { left: max(16px, env(safe-area-inset-left)); } .gt-side.is-l { left: calc(192px + max(16px, env(safe-area-inset-left))); } .gt-side.is-r { right: max(60px, env(safe-area-inset-right)); } }
 @media (prefers-reduced-motion: reduce) { .gt-rush { display: none; } }
 `;
 
@@ -215,8 +237,11 @@ export class Hud {
     this.sideR = el('div', 'gt-side is-r');
     this.note = el('div', 'gt-note');
     this.note.hidden = true;
+    this.flagAt = el('div', 'gt-flag');
+    this.flagAt.hidden = true;
+    this.waved = '';
     this.map = this.drawMap();
-    this.race.append(this.slip, this.tower, this.delta, this.dash, this.map, this.corner, this.sideL, this.sideR, this.note);
+    this.race.append(this.slip, this.tower, this.delta, this.flagAt, this.dash, this.map, this.corner, this.sideL, this.sideR, this.note);
     this.lights = el('div', 'gt-lights');
     this.lamps = Array.from({ length: 5 }, () => this.lights.appendChild(el('i')));
     this.lights.hidden = true;
@@ -264,16 +289,17 @@ export class Hud {
     this.mx = (x) => 10 + (x - x0) * k;
     this.mz = (z) => h - 10 - (z1 - z) * k;
     let d = '';
-    for (let i = 0; i < R.n; i += 6) {
+    for (let i = 0; i < R.n; i += R.n > 360 ? 6 : 3) {
       d += `${d ? 'L' : 'M'}${this.mx(R.x[i]).toFixed(1)} ${this.mz(R.z[i]).toFixed(1)}`;
     }
     d += 'Z';
     const s = svg('svg', { class: 'gt-map', viewBox: `0 0 ${w} ${h}` });
     s.append(svg('path', { d, stroke: '#17131f', 'stroke-width': 11 }), svg('path', { d, stroke: '#fbf3e2', 'stroke-width': 5 }));
     const i = Math.round(R.startS / R.step);
-    const ax = this.mx(R.x[i] - R.hz[i] * 26);
-    const az = this.mz(R.z[i] + R.hx[i] * 26);
-    s.append(svg('path', { d: `M${ax} ${az}L${this.mx(R.x[i] + R.hz[i] * 26)} ${this.mz(R.z[i] - R.hx[i] * 26)}`, stroke: '#e8433f', 'stroke-width': 4 }));
+    const out = Math.min(26, 8 / k);
+    const ax = this.mx(R.x[i] - R.hz[i] * out);
+    const az = this.mz(R.z[i] + R.hx[i] * out);
+    s.append(svg('path', { d: `M${ax} ${az}L${this.mx(R.x[i] + R.hz[i] * out)} ${this.mz(R.z[i] - R.hx[i] * out)}`, stroke: '#e8433f', 'stroke-width': 4 }));
     this.spots = [];
     this.spotsOf = s;
     return s;
@@ -309,7 +335,8 @@ export class Hud {
   /* How many rows of the order there is the height for. */
   fit() {
     const h = window.innerHeight;
-    const most = h < 480 ? (this.box.classList.contains('has-touch') ? 5 : 4) : (h < 640 ? 7 : 99);
+    /* (a phone held upright has the lamps under the first five) */
+    const most = this.box.classList.contains('has-touch') && window.innerWidth < Math.min(701, h) ? 5 : h < 480 ? (this.box.classList.contains('has-touch') ? 5 : 4) : (h < 640 ? 7 : 99);
     this.shown = Math.min(this.rows.length, most);
     this.rows.forEach((r, i) => {
       r.r.hidden = i >= this.shown;
@@ -350,6 +377,20 @@ export class Hud {
     this.note.classList.toggle('is-bad', bad);
     this.note.hidden = false;
     this.noteMs = ms;
+  }
+
+  /* 'blue' for one coming by who is a lap up, 'yellow' for somebody stopped
+   * in the road ahead, or '' and it is put away. */
+  wave(kind) {
+    if (this.waved === kind) {
+      return;
+    }
+    this.waved = kind;
+    this.flagAt.hidden = !kind;
+    if (kind) {
+      write(this.flagAt, kind === 'blue' ? 'Blue flag: a lap ahead, let them by' : 'Yellow flag: car stopped ahead');
+      this.flagAt.classList.toggle('is-blue', kind === 'blue');
+    }
   }
 
   gapTo(v, ms = 3000) {
@@ -456,6 +497,9 @@ export class Hud {
   }
 }
 
+/* How long a lap is, and how many corners there are in it. */
+export const lapLong = (p) => `${p.km < 1 ? `${Math.round(p.km * 100) * 10} m` : `${p.km.toFixed(1)} km`}, ${p.turns} ${p.turns === 1 ? 'corner' : 'corners'}`;
+
 /* The circuit that is picked, from above, beside the car in the garage. */
 export class Plan {
   constructor(host) {
@@ -467,7 +511,8 @@ export class Plan {
   }
 
   show(id, best) {
-    const p = PLANS[id];
+    /* a lap of a map somebody made comes with a plan of its own */
+    const p = typeof id === 'string' ? PLANS[id] : id;
     this.box.hidden = false;
     if (this.id !== id) {
       this.id = id;
@@ -481,7 +526,7 @@ export class Plan {
       this.box.replaceChildren(s, this.name, this.line);
       this.name.textContent = p.name;
     }
-    this.line.textContent = `${p.km.toFixed(1)} km, ${p.turns} corners${best ? `. Your best ${fmt(best)}` : ''}`;
+    this.line.textContent = `${lapLong(p)}${best ? `. Your best ${fmt(best)}` : ''}`;
   }
 
   hide() {

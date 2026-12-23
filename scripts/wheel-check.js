@@ -29,7 +29,7 @@
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { Wheel, speaker, layout } from '../src/input/wheel.js';
-import { Learn, LearnTurn } from '../src/ui/wheelpage.js';
+import { Learn, LearnTurn } from '../src/input/learn.js';
 import { rigPad } from '../src/input/input.js';
 import { FakeBase, fakeNavigator } from './fakewheel.js';
 
@@ -157,6 +157,20 @@ console.log('the bytes');
   await g.wheel.speak.send(1);
   ok('a Logitech G29 in its own seven bytes', g.base.log.at(-1).join(' ') === '0 17 8 255 128 0 0 0', g.base.log.at(-1).join(' '));
 
+  g.wheel.live = true;
+  g.wheel.lights(0.86);
+  await rest();
+  ok('and its rev lamps: four pairs of five near the red', g.base.log.at(-1).join(' ') === '0 248 18 15 0 0 0 0', g.base.log.at(-1).join(' '));
+  const n = g.base.log.length;
+  g.wheel.lights(0.86);
+  await rest();
+  ok('said once, and out when it is let go of', g.base.log.length === n);
+  await g.wheel.calm();
+  ok('with the force', g.base.log.at(-2)[3] === 0 && g.base.log.at(-1)[1] === 19);
+  s.wheel.live = true;
+  s.wheel.lights(0.9);
+  ok('a base whose lamps are not known is told nothing', s.base.log.at(-1)[1] === 5);
+
   const m = new FakeBase('mute');
   ok('one nobody can push is still read', speaker(m) === null && layout(m).size === 1);
 
@@ -261,8 +275,11 @@ for (const fps of [30, 60, 144]) {
   }
   ok('straight on, there is nothing in it', Math.abs(car.rim) < 0.05, car.rim.toFixed(3));
   const a = car.rim;
-  car.step(CAR_STEP, { rim: 0.02 });
-  car.step(CAR_STEP, { rim: 0.02 });
+  /* over a hundredth of a second and a bit, which is what it is told for: the
+   * tyres roll that long before they have answered */
+  for (let i = 0; i < 6; i += 1) {
+    car.step(CAR_STEP, { rim: 0.02 });
+  }
   const k = (car.rim - a) / 0.02;
   ok('how it changes with the angle is told right', k < 0 && Math.abs(k / car.rimK - 1) < 0.35, `${k.toFixed(0)} against ${car.rimK.toFixed(0)}`);
 }
@@ -279,6 +296,27 @@ console.log('letting go');
     return R;
   };
   const quiet = (R) => R.base.force === 0 && !R.base.playing;
+  {
+    /* a kerb between two pictures: one push, and 100 ms of the wheel's own
+     * reports, at a rate no picture comes at */
+    const R = await started();
+    const swings = async (buzz) => {
+      R.wheel.push(0, 0, 0, buzz, 170);
+      const seen = [];
+      for (let t = 0; t < 100; t += 1) {
+        R.time.t += 1;
+        R.base.tick();
+        await null;
+        await null;
+        seen.push(R.base.force);
+      }
+      return seen.filter((f, k) => k && f * seen[k - 1] < 0).length;
+    };
+    const still = await swings(0);
+    const kerb = await swings(1);
+    ok('a kerb trembles in the rim between one picture and the next', kerb >= 4 && still <= 1, `${kerb} swings, ${still} without`);
+    await R.wheel.close();
+  }
   for (const k of ['blur', 'pagehide']) {
     const R = await started();
     const before = R.base.force;

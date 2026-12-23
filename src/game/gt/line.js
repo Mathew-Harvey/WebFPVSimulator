@@ -27,7 +27,9 @@
  * You should have received a copy of the GNU General Public License
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
-import { circuit, perRing, ring } from '../../maps/gtring/course.js';
+import {
+  circuit, leanAt, perRing, pressed, ring, roadHeight,
+} from '../../maps/gtring/course.js';
 
 const G = 9.81;
 const SWAP = 24;
@@ -44,7 +46,7 @@ export const racePath = perRing((R) => {
     const d = R.lineD[i];
     P.x[i] = R.x[i] - R.hz[i] * d;
     P.z[i] = R.z[i] + R.hx[i] * d;
-    P.y[i] = R.y[i] - R.bank[i] * d;
+    P.y[i] = R.dip ? roadHeight(R, i, i, 0, d) : R.y[i] - R.bank[i] * d;
   }
   for (let i = 0; i < n; i += 1) {
     const j = (i + 1) % n;
@@ -68,6 +70,22 @@ export const racePath = perRing((R) => {
     const l = Math.hypot(P.x[b] - P.x[a], P.z[b] - P.z[a]);
     P.k[i] = (P.hx[a] * P.hz[b] - P.hz[a] * P.hx[b]) / l;
     P.crest[i] = (P.grade[b] - P.grade[a]) / l;
+  }
+  /* where the line climbs in or out of a trough over its lip the road tips
+   * under the car faster than its springs can follow, and for a car's length
+   * or two it is on two wheels: what is left of the grip there */
+  P.firm = new Float64Array(n).fill(1);
+  if (R.dip) {
+    for (let i = 0; i < n; i += 1) {
+      const a = (i + n - 1) % n;
+      const tip = Math.abs(leanAt(R, i, R.lineD[i]) - leanAt(R, a, R.lineD[a]));
+      if (tip > 0.05) {
+        for (let q = -4; q <= 8; q += 1) {
+          const j = (i + n + q) % n;
+          P.firm[j] = Math.min(P.firm[j], 1 - Math.min(0.3, tip * 1.6));
+        }
+      }
+    }
   }
   return P;
 });
@@ -107,7 +125,7 @@ export function speedsFor(spec, grip = 1) {
   const R = ring();
   const { n } = P;
   const m = spec.mass;
-  const mu = Math.min(spec.gripF, spec.gripR) * 0.9 * grip;
+  const mu = Math.min(spec.gripF, spec.gripR) * 0.87 * grip * (circuit().care || 1);
   const down = 0.5 * RHO * (spec.downF + spec.downR);
   const drag = 0.5 * RHO * spec.cda;
   const top = 92;
@@ -115,10 +133,10 @@ export function speedsFor(spec, grip = 1) {
    * side of it to the other is still going the first way */
   const swap = circuit().swap || SWAP;
   const v = new Float64Array(n);
-  const hold = (i, s) => mu * Math.max(2, G + (down * s * s) / m + P.crest[i] * s * s);
+  const hold = (i, s) => mu * P.firm[i] * pressed(R, i, R.lineD[i]) * Math.max(2, G + (down * s * s) / m + P.crest[i] * s * s);
   for (let i = 0; i < n; i += 1) {
     const k = Math.abs(P.k[i]);
-    const help = Math.sign(P.k[i]) * R.bank[i] * G;
+    const help = Math.sign(P.k[i]) * leanAt(R, i, R.lineD[i]) * G;
     let s = top;
     for (let q = 0; q < 30 && k > 1e-5; q += 1) {
       s = Math.min(top, Math.sqrt((hold(i, s) + help) / k)) * 0.5 + s * 0.5;
@@ -146,7 +164,10 @@ export function speedsFor(spec, grip = 1) {
     const j = q % n;
     const i = (j + n - 1) % n;
     const s = v[j];
-    const a = Math.min(spare(i, s) * 0.86, (spec.brake / spec.tyreR / m)) + (drag * s * s) / m + G * P.grade[i];
+    /* (the feet are not as good at it with the car leaning as they are in a
+     * straight line, and a bend that tightens is met too fast for them) */
+    const lean = Math.min(1, (s * s * Math.abs(P.k[i])) / hold(i, s));
+    const a = Math.min(spare(i, s) * (spec.stopX * (0.965 - 0.18 * lean * lean)), (spec.brake / spec.tyreR / m)) + (drag * s * s) / m + G * P.grade[i];
     v[i] = Math.min(v[i], Math.sqrt(s * s + 2 * a * P.ds[i]));
   }
   let time = 0;

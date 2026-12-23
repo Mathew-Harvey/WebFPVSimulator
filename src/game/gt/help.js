@@ -24,6 +24,9 @@ export const AIDS = [
     abs: 1, tc: 1, esc: 0.75, steer: 1,
   },
   {
+    abs: 1, tc: 1, esc: 0.55, steer: 1,
+  },
+  {
     abs: 1, tc: 0.85, esc: 0.3, steer: 1,
   },
   {
@@ -31,11 +34,19 @@ export const AIDS = [
   },
 ];
 
+/* The first of HELP that is nobody's help: a lap from here on is on the
+ * Manual list, and one before it on the Assisted. And where the three there
+ * used to be are now. */
+export const MANUAL = 3;
+export const HELP_WERE = [0, 2, 3];
+
 /* How much slower all the help goes through a bend for a driver who has
  * their hands in their lap. Without it the go key held down and nothing else
  * won a first race on the long circuits, since the help is never late on the
  * brakes and never off the line: steering has to be worth something. */
-const CARE = 0.09;
+const CARE = 0.17;
+
+import { settle } from './driver.js';
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
@@ -103,13 +114,17 @@ export function mind(I, c, cars, L) {
 
 /* How much of the way round is steered for whoever is on keys, or on a stick
  * or a screen, by HELP's places. */
-export const LEAD = { keys: [0.85, 0.45, 0], stick: [0.4, 0, 0], touch: [0.75, 0.35, 0] };
+export const LEAD = { keys: [0.85, 0.66, 0.45, 0], stick: [0.4, 0.3, 0, 0], touch: [0.75, 0.62, 0.35, 0] };
+/* From how much of it hands off the wheel is back to the line, and from how
+ * much it brakes for whoever has come to a bend badly. */
+const LINE = 0.6;
+const STOP = 0.7;
 
 /* How soon a car nobody is steering is back on the line, 1/s. */
 const HOME = 0.9;
 
 /* And how much of a key's pedal is eased for the bend. */
-export const FEET = [1, 1, 0.8];
+export const FEET = [1, 1, 1, 0.8];
 
 /*
  * THE WHEEL FOR A KEYBOARD. A key is all or nothing and a race car at its
@@ -123,6 +138,8 @@ export const FEET = [1, 1, 0.8];
 export class Wheel {
   constructor() {
     this.keep = null;
+    /* where the arrows were across the road when it was last asked, metres */
+    this.line = 0;
     this.on = false;
     /* how long it has been left alone, 0 to 1 */
     this.idle = 0;
@@ -168,7 +185,9 @@ export class Wheel {
       if (soon * ask > 0) {
         ask *= 1 - Math.min(1, lead * 1.2) * clamp((Math.abs(soon) - room + 1.1) / 1.6, 0, 1);
       }
-      wide = Math.abs(soon) - room - 2.6;
+      /* (and where a wall stands nearer than the run off that allows, off the
+       * road is the wall) */
+      wide = Math.abs(soon) - Math.min(room + 2.6, R.edge[soon < 0 ? 0 : 1][j] - 0.9);
     }
     let k = ask * Math.min(most, 0.09) * (1 - 0.42 * lead);
     if (lead > 0) {
@@ -176,12 +195,16 @@ export class Wheel {
       if (Math.abs(ask) > 0.12 || this.keep === null) {
         this.keep = c.d + over * v * 0.3;
         this.idle = 0;
-      } else if (lead > 0.6) {
-        /* with all the help, hands off the wheel is back to the arrows,
+      } else if (lead > LINE) {
+        /* with most of the help, hands off the wheel is back to the arrows,
          * a little at a time: the way round and not only along the road */
+        /* (the place it keeps moves across with the arrows as they cross the
+         * road, or it is into every quick bend early and out of it wide) */
+        this.keep += (R.lineD[i] - this.line) * this.idle;
         this.keep += (R.lineD[i] - this.keep) * Math.min(1, dt * HOME);
         this.idle = Math.min(1, this.idle + dt * 2);
       }
+      this.line = R.lineD[i];
       const a = (i + Math.round((6 + v * 0.42) / R.step)) % R.n;
       const to = Math.max(-room, Math.min(room, this.keep + (R.lineD[a] - R.lineD[i]) * this.idle));
       const tx = R.x[a] - R.hz[a] * to - m.x;
@@ -192,11 +215,11 @@ export class Wheel {
       /* and where the road ahead asks for more than the tyres have, because
        * the car has come to it badly, all the help slows for it */
       const short = Math.abs(need) / most - 1.05;
-      if (lead > 0.6 && short > 0) {
+      if (lead > STOP && short > 0) {
         I.throttle = 0;
         I.brake = Math.max(I.brake, Math.min(0.75, short * 1.6));
       }
-      if (lead > 0.6 && wide > 0 && v > 18) {
+      if (lead > STOP && wide > 0 && v > 18) {
         /* or where it is going off the road for any other reason */
         I.throttle = 0;
         I.brake = Math.max(I.brake, Math.min(0.8, wide * 0.5));
@@ -208,7 +231,7 @@ export class Wheel {
     const slip = s.peakF * (0.72 * f + 0.27 * f * f * f);
     const go = Math.atan2(m.v + m.yawRate * m.a, Math.max(2, m.u));
     const path = m.held / v;
-    const x = (go + slip + (path - m.yawRate) * 0.12) / s.lock;
+    const x = (go + slip + settle((path - m.yawRate) * 0.12, m.slip)) / s.lock;
     I.steer = Math.max(-1, Math.min(1, x));
     if (feet > 0) {
       /* a key for a pedal is all of it too: no more of either than leaves
@@ -237,7 +260,13 @@ export class Nowhere {
 
   /* True once it has been that long, and then it starts again. */
   step(I, m, dt) {
-    this.t = m.gear > 0 && I.throttle > 0.5 && m.speed < 1.5 ? this.t + dt : 0;
+    if (!(m.gear > 0 && I.throttle > 0.5) || m.speed > 4) {
+      this.t = 0;
+    } else {
+      /* (a nose that shakes against a fence is at two metres a second for a
+       * moment, and is no less stuck for it) */
+      this.t = Math.max(0, this.t + (m.speed < 1.5 ? dt : -dt));
+    }
     if (this.t < STUCK) {
       return false;
     }

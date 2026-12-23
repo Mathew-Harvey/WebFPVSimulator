@@ -52,6 +52,7 @@
  */
 
 import { MAP_BUILD_MS } from './build-cost.js';
+import { TRACKS_UNLOCKED } from '../steam/edition.js';
 
 export const MAPS = [
   {
@@ -298,9 +299,88 @@ export const MAPS = [
     id: 'dhridge',
     name: 'Raijin Ridge',
     mode: 'freestyle',
+    steamOnly: true,
     note: 'A big mountain downhill line down a red rock ridge. Riders drop off the summit, down the slab, off the timber step down, over the fire road and the canyon, off the cliff and into the arena. Follow them down and film the big hits.',
     buildMs: MAP_BUILD_MS.dhridge,
     load: () => import('./downhill/ridge.js'),
+  },
+  /*
+   * THE EIGHT DOWNHILL TRACKS COPIED FROM REAL ONES (src/maps/downhill/real/),
+   * the owner, 2026-12-23: "at least 8 famous tracks" and "make them perfect
+   * copies of existing famous tracks". Each is that place's own ground, from
+   * open surveys (NOTICE), under a name of ours.
+   */
+  {
+    id: 'dhstein',
+    name: 'Steinbock',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A Swiss mountain from the pasture to the gondola station. Stones, four hairpins, a timber step up, a wood full of roots, the big table, a road gap and two bridges.',
+    buildMs: MAP_BUILD_MS.dhstein,
+    load: () => import('./downhill/dhstein.js'),
+  },
+  {
+    id: 'dhboreal',
+    name: 'Mont Boréal',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A French Canadian mountain above a wide river, all of it: summit slabs, a sunken straight, forest turns, the open ski run, a rock garden and a last drop to the lifts.',
+    buildMs: MAP_BUILD_MS.dhboreal,
+    load: () => import('./downhill/dhboreal.js'),
+  },
+  {
+    id: 'dhkaiser',
+    name: 'Kaiserhang',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'An Austrian ski mountain from the hut to the stadium. Steep dug turns, a drop on to the road, a wood that is all roots and switchbacks, and the piste flat out into the finish.',
+    buildMs: MAP_BUILD_MS.dhkaiser,
+    load: () => import('./downhill/dhkaiser.js'),
+  },
+  {
+    id: 'dhedel',
+    name: 'Edelweiss Park',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'An Austrian bike park: four tunnels, a motorway of jumps, a wooden wall ride, a steep black wood and a jump over the stream to finish.',
+    buildMs: MAP_BUILD_MS.dhedel,
+    load: () => import('./downhill/dhedel.js'),
+  },
+  {
+    id: 'dhloup',
+    name: 'Plan du Loup',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The steepest there is. A Swiss forest that falls away under the front wheel, two staircases of roots, the scar of a landslide and a gap over the stream at the bottom.',
+    buildMs: MAP_BUILD_MS.dhloup,
+    load: () => import('./downhill/dhloup.js'),
+  },
+  {
+    id: 'dhours',
+    name: "Pic de l'Ours",
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A bare French peak with a funicular up the side. Rock from the first turn, a stone railway to ride under, two blind leaps, dark woods and a roof to jump off into the finish.',
+    buildMs: MAP_BUILD_MS.dhours,
+    load: () => import('./downhill/dhours.js'),
+  },
+  {
+    id: 'dhrenard',
+    name: 'Mont Renard',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'High pasture in the French Alps: a chute out of the start, a hop over the road, a sprint by the lake, off camber grass, steep woods and three jumps to the line.',
+    buildMs: MAP_BUILD_MS.dhrenard,
+    load: () => import('./downhill/dhrenard.js'),
+  },
+  {
+    id: 'dhhollow',
+    name: 'Timber Hollow',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'An Appalachian mountain with the resort on top and the lifts at the bottom. Big doubles, the longest road gap of the lot, a fan of bermed turns and the longest rock garden of them all.',
+    buildMs: MAP_BUILD_MS.dhhollow,
+    load: () => import('./downhill/dhhollow.js'),
   },
   /*
    * RYUJIN POINT, the big wave mini game, on the owner's ask of 22 December
@@ -316,6 +396,84 @@ export const MAPS = [
     note: 'A headland where the winter swell comes in as tall as a temple. Surfers are towed in behind jet skis, drop down the face and disappear behind the lip. Chase them along the wave and through the barrel, or let go of the rope and surf it yourself.',
     buildMs: MAP_BUILD_MS.surf,
     load: () => import('./surf/index.js'),
+  },
+  /*
+   * THE REAL BREAKS, the owner's "make them perfect copies of existing famous
+   * tracks" of 23 December 2026: the coast, the reef and the wave of eight
+   * places surfers know by sight, under names of our own (src/maps/surf/at/,
+   * their ground in src/maps/surf/real/).
+   */
+  {
+    id: 'surfcannon',
+    name: 'Cannon Reef',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The most famous barrel there is, breaking a stone\'s throw off a beach full of people. Fly in over the palms and the rooftops, or paddle out and get shot out of it.',
+    buildMs: MAP_BUILD_MS.surfcannon,
+    load: () => import('./surf/at/cannon.js'),
+  },
+  {
+    id: 'surfbank',
+    name: 'Hundred Mile Bank',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A drowned mountain a day\'s run from any shore. There is nothing out here but the swell, a ship, a buoy and the longest wave you will ever chase.',
+    buildMs: MAP_BUILD_MS.surfbank,
+    load: () => import('./surf/at/bank.js'),
+  },
+  {
+    id: 'surfforte',
+    name: 'Forte Grande',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The tallest wave of all, off a red lighthouse on an old fort with the whole town on the cliff. Chase the tow teams down the mountain, or drop in yourself.',
+    buildMs: MAP_BUILD_MS.surfforte,
+    load: () => import('./surf/at/forte.js'),
+  },
+  {
+    id: 'surffog',
+    name: 'Foghorn Ledge',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Cold grey water and a ledge half a mile off a foggy headland. The drop comes first and it comes fast. Watch for the rocks on the inside.',
+    buildMs: MAP_BUILD_MS.surffog,
+    load: () => import('./surf/at/fog.js'),
+  },
+  {
+    id: 'surfniho',
+    name: 'Niho Nui',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Below red cliffs and ploughed fields a ridge of old lava trips the winter swell. Fast, blue and blown up the face by the trade wind.',
+    buildMs: MAP_BUILD_MS.surfniho,
+    load: () => import('./surf/at/niho.js'),
+  },
+  {
+    id: 'surfbanshee',
+    name: 'Banshee Head',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A green headland with stone walls to the edge, a flat topped mountain behind, and a winter storm folding over a slab at the foot of it.',
+    buildMs: MAP_BUILD_MS.surfbanshee,
+    load: () => import('./surf/at/banshee.js'),
+  },
+  {
+    id: 'surfmotu',
+    name: 'Motu Mana',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A wall of coral, green mountains behind it, and a swell that does not break so much as fold. Boats full of people watch from the channel, close enough to get wet.',
+    buildMs: MAP_BUILD_MS.surfmotu,
+    load: () => import('./surf/at/motu.js'),
+  },
+  {
+    id: 'surfstair',
+    name: 'Devil\u2019s Stair',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Black boulders under a black cliff at the bottom of the world. The wave has stairs in it. Land them, or do not land.',
+    buildMs: MAP_BUILD_MS.surfstair,
+    load: () => import('./surf/at/stair.js'),
   },
   /*
    * RYUSEI RING, the car racing mini game, on the owner's ask of 22 December
@@ -335,15 +493,17 @@ export const MAPS = [
   },
   /*
    * THE REAL CIRCUITS, the owner's "ensure this works on some classic gt3
-   * tracks" of 22 December 2026: the same game on the ground, the widths and
-   * the hills of four of them, under names of our own (src/maps/gtring/
-   * circuits.js says which and where each comes from).
+   * tracks" of 22 December 2026, and "make them perfect copies of existing
+   * famous tracks" of the day after: the same game on the ground, the widths,
+   * the kerbs and the hills of eight of them, under names of our own
+   * (scripts/gt-circuits.py measures them, NOTICE says off what).
    */
   {
     id: 'gteifel',
     name: 'Eifelwald',
     mode: 'freestyle',
-    note: 'The long one: twenty kilometres of old mountain road through the forest, over a hundred corners, two banked hairpins and one lap to remember it all. Race it, or fly the bridges and chase the cars down the hill.',
+    steamOnly: true,
+    note: 'The long one: twenty kilometres of old mountain road through the forest, eighty eight corners, two banked hairpins and one lap to remember it all. Race it, or fly the bridges and chase the cars down the hill.',
     buildMs: MAP_BUILD_MS.gteifel,
     load: () => import('./gtring/eifel.js'),
   },
@@ -351,6 +511,7 @@ export const MAPS = [
     id: 'gtparco',
     name: 'Parco Veloce',
     mode: 'freestyle',
+    steamOnly: true,
     note: 'A royal park, long straights under the trees, three chicanes and the last corner that never ends. The fastest lap in GT racing, with the old banking still crumbling in the woods.',
     buildMs: MAP_BUILD_MS.gtparco,
     load: () => import('./gtring/parco.js'),
@@ -359,6 +520,7 @@ export const MAPS = [
     id: 'gtardennes',
     name: 'Ardennes',
     mode: 'freestyle',
+    steamOnly: true,
     note: 'Down the hill, through the dip and flat out up the other side, blind over the top. Seven kilometres of forest, valley and quick corners that the best drivers love most.',
     buildMs: MAP_BUILD_MS.gtardennes,
     load: () => import('./gtring/ardennes.js'),
@@ -367,9 +529,123 @@ export const MAPS = [
     id: 'gteifelgp',
     name: 'Eifelwald Short',
     mode: 'freestyle',
+    steamOnly: true,
     note: 'The modern circuit beside the old one: a tight first corner in front of the stands, a long climb, a fast last chicane, and room to race wheel to wheel all the way round.',
     buildMs: MAP_BUILD_MS.gteifelgp,
     load: () => import('./gtring/eifelgp.js'),
+  },
+  {
+    id: 'gtreiho',
+    name: 'Reiho Speedway',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The circuit under the white mountain: a mile flat out past one long folded roof, a sweep that goes on for ever, and a staircase of slow corners back up the hill. Wide enough to run three cars side by side.',
+    buildMs: MAP_BUILD_MS.gtreiho,
+    load: () => import('./gtring/reiho.js'),
+  },
+  {
+    id: 'gtmount',
+    name: 'Mount Banksia',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A road over a mountain, and a race on it. Up the hill between white walls, along the skyline, down through the gum trees and flat out for home, with nowhere at all to run wide.',
+    buildMs: MAP_BUILD_MS.gtmount,
+    load: () => import('./gtring/mount.js'),
+  },
+  {
+    id: 'gtridge',
+    name: 'Golden Ridge',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Dry golden hills by the sea. Uphill to a crest you cannot see over, then a drop of five storeys in two corners, and a long fast run back to the lake. Short, steep and hard to get right.',
+    buildMs: MAP_BUILD_MS.gtridge,
+    load: () => import('./gtring/ridge.js'),
+  },
+  {
+    id: 'gtnuit',
+    name: 'Grande Nuit',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The long lap through the pines at the end of the day: public road, headlights on, two chicanes on a straight that has no end, and fast curves between the walls while the big wheel turns.',
+    buildMs: MAP_BUILD_MS.gtnuit,
+    load: () => import('./gtring/nuit.js'),
+  },
+  /*
+   * THE DRIFT PLACES, on the owner's word of 23 December 2026: "make them
+   * perfect copies of existing famous tracks". Each is the shape of a real
+   * one under a name of our own (src/maps/gtring/venues.js,
+   * docs/drift-venues.md); the drift cars run there and nobody races.
+   */
+  {
+    id: 'drhoshi',
+    name: 'Hoshizaka Drift Park',
+    mode: 'freestyle',
+    note: 'A tiny track on a shelf in the hills, cherry trees over it and stands all round: drop off the hill, throw it in past the wall, and climb back up for another go. Chase the drift cars, or take one and join in.',
+    buildMs: MAP_BUILD_MS.drhoshi,
+    load: () => import('./gtring/drhoshi.js'),
+  },
+  {
+    id: 'drkiri',
+    name: 'Kirigaoka Circuit',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A kilometre of old tar in a bowl of cedar hills: a long left that never lets go, a flick right, and drift pairs nose to tail all the way round. Chase them, or take a car and join in.',
+    buildMs: MAP_BUILD_MS.drkiri,
+    load: () => import('./gtring/drkiri.js'),
+  },
+  {
+    id: 'drtoge',
+    name: 'Yamagiri Pass',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A mountain road after dark: nearly four kilometres downhill through the cedars, from the lookout over the valley to the lodge, with five hairpins in a row on the way. Chase the pairs down it by their headlights, or drive it yourself.',
+    buildMs: MAP_BUILD_MS.drtoge,
+    load: () => import('./gtring/drtoge.js'),
+  },
+  {
+    id: 'drbowl',
+    name: 'Palmera Speedway',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A banked speedway under lights at the end of the day, palms down one side and mountains behind. The lap runs along the big wall, over the straight in front of the stand, along the small wall and round the island. Film the pairs with their bumpers on the concrete, or have a go.',
+    buildMs: MAP_BUILD_MS.drbowl,
+    load: () => import('./gtring/drbowl.js'),
+  },
+  {
+    id: 'drfuta',
+    name: 'Futamine Circuit',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A short, fast circuit on a wide plain in the week the rice is ripe, with a twin peaked mountain at the end of the straight. Two kilometres round: two hairpins, a yellow bridge to dive under, a moat full of carp and a last right hander that goes on and on. Chase the pairs, or take a car out yourself.',
+    buildMs: MAP_BUILD_MS.drfuta,
+    load: () => import('./gtring/drfuta.js'),
+  },
+  {
+    id: 'drmomi',
+    name: 'Momijisawa Circuit',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A circuit laid along the floor of a narrow valley in the week its maples turn. Flat out down half a kilometre of straight, a flick left and right round the hairpin, then in and out of the trees and back up the hill. A dirt track, a pond and the pits to look into. Chase the pairs, or take a car out yourself.',
+    buildMs: MAP_BUILD_MS.drmomi,
+    load: () => import('./gtring/drmomi.js'),
+  },
+  {
+    id: 'drharbor',
+    name: 'Port Calista',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'City streets by the sea with a wall on both sides: three kilometres past the marina, round the fountain, under the bridges and back to the hairpin by the beach. Film the pairs with their bumpers on the concrete, or drive it yourself.',
+    buildMs: MAP_BUILD_MS.drharbor,
+    load: () => import('./gtring/drharbor.js'),
+  },
+  {
+    id: 'drclay',
+    name: 'Copper Hollow',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Four kilometres of road over red hills and through tall pines. The drift cars come down the long back straight, throw it left and right in the dip and climb out under the bridge. Film them from the banks, or drive the whole lap yourself.',
+    buildMs: MAP_BUILD_MS.drclay,
+    load: () => import('./gtring/drclay.js'),
   },
   /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
@@ -820,6 +1096,31 @@ export const MAPS = [
   },
 ];
 
+/*
+ * THE TRACKS ONLY THE STEAM EDITION HAS. The owner, 2026-12-23: "ensure the
+ * car racing games have at least 8 famouse tracks to try, with all but one
+ * locked behind steam same for bikes and surf spots". One word on an entry,
+ * `steamOnly`, says so, and on the web the entry is taken out of the list
+ * here, before anything has read it: a card, a link, a room or a saved
+ * setting that names one meets a map this copy does not have, which every
+ * one of them has always had an answer to, and nothing of it is ever
+ * fetched. ALL_MAPS keeps the lot, for a name to show and for the checks.
+ * What a player is told about one is src/share/steamlock.js.
+ */
+export const ALL_MAPS = Object.freeze([...MAPS]);
+if (!TRACKS_UNLOCKED) {
+  for (let i = MAPS.length - 1; i >= 0; i -= 1) {
+    if (MAPS[i].steamOnly) {
+      MAPS.splice(i, 1);
+    }
+  }
+}
+
+/* The entry of a map this copy leaves to the Steam edition, or null. */
+export function lockedMap(id) {
+  return (!TRACKS_UNLOCKED && ALL_MAPS.find((m) => m.id === id && m.steamOnly)) || null;
+}
+
 /* The house's document id (src/maps/house/yard.js), here so the stamps can
  * key the map without loading the house to find it (src/share/stamps.js). */
 /*
@@ -892,12 +1193,40 @@ export const WORLD_ADDED = {
   sqtrees: '2026-12-15T09:44:00Z',
   dhsteps: '2026-12-22T09:00:00Z',
   dhridge: '2026-12-22T09:00:00Z',
+  dhstein: '2026-12-23T04:00:00Z',
+  dhboreal: '2026-12-23T04:00:00Z',
+  dhkaiser: '2026-12-23T04:00:00Z',
+  dhedel: '2026-12-23T04:00:00Z',
+  dhloup: '2026-12-23T04:00:00Z',
+  dhours: '2026-12-23T04:00:00Z',
+  dhrenard: '2026-12-23T04:00:00Z',
+  dhhollow: '2026-12-23T04:00:00Z',
   surf: '2026-12-22T14:00:00Z',
+  surfcannon: '2026-12-23T03:00:00Z',
+  surfbank: '2026-12-23T03:00:00Z',
+  surfforte: '2026-12-23T03:00:00Z',
+  surffog: '2026-12-23T03:00:00Z',
+  surfniho: '2026-12-23T03:00:00Z',
+  surfbanshee: '2026-12-23T03:00:00Z',
+  surfmotu: '2026-12-23T03:00:00Z',
+  surfstair: '2026-12-23T03:00:00Z',
   gtring: '2026-12-22T21:00:00Z',
   gteifel: '2026-12-22T21:00:00Z',
   gtparco: '2026-12-22T21:00:00Z',
   gtardennes: '2026-12-22T21:00:00Z',
   gteifelgp: '2026-12-22T21:00:00Z',
+  gtreiho: '2026-12-23T03:00:00Z',
+  gtmount: '2026-12-23T03:00:00Z',
+  gtridge: '2026-12-23T03:00:00Z',
+  gtnuit: '2026-12-23T03:00:00Z',
+  drkiri: '2026-12-23T06:00:00Z',
+  drhoshi: '2026-12-23T06:00:00Z',
+  drtoge: '2026-12-23T06:00:00Z',
+  drbowl: '2026-12-23T06:00:00Z',
+  drfuta: '2026-12-23T08:00:00Z',
+  drmomi: '2026-12-23T08:00:00Z',
+  drharbor: '2026-12-23T09:00:00Z',
+  drclay: '2026-12-23T09:05:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -968,18 +1297,67 @@ export const DHSTEPS_DOC_ID = 'trk-d4115e9a';
 export const DHRIDGE_DOC_ID = 'trk-d41b1d9e';
 /* Ryujin Point's (src/maps/surf/yard.js), the same way. */
 export const SURF_DOC_ID = 'trk-5c4f9a7e';
+/* Every break there is to surf, in the order they are offered, each by its
+ * document. One mini game (src/game/surf.js), nine places. */
+export const SURF_SPOTS = {
+  surf: SURF_DOC_ID,
+  surfcannon: 'trk-5c4f9a80',
+  surfbank: 'trk-5c4f9a81',
+  surfforte: 'trk-5c4f9a82',
+  surffog: 'trk-5c4f9a83',
+  surfniho: 'trk-5c4f9a84',
+  surfbanshee: 'trk-5c4f9a85',
+  surfmotu: 'trk-5c4f9a86',
+  surfstair: 'trk-5c4f9a87',
+};
+export const onWave = (id) => Boolean(SURF_SPOTS[id]);
 /* Ryusei Ring's (src/maps/gtring/document.js), the same way. */
 export const GTRING_DOC_ID = 'trk-61e3a1f7';
 export const GTEIFEL_DOC_ID = 'trk-61e3a1f8';
 export const GTPARCO_DOC_ID = 'trk-61e3a1f9';
 export const GTARDENNES_DOC_ID = 'trk-61e3a1fa';
 export const GTEIFELGP_DOC_ID = 'trk-61e3a1fb';
+export const GTREIHO_DOC_ID = 'trk-61e3a1fc';
+export const GTMOUNT_DOC_ID = 'trk-61e3a1fd';
+export const GTRIDGE_DOC_ID = 'trk-61e3a1fe';
+export const GTNUIT_DOC_ID = 'trk-61e3a1ff';
 /* Every circuit the GT cars race on, in the order the garage offers them,
- * each by its document. One mini game (src/game/gt/), five places. */
+ * each by its document. One mini game (src/game/gt/), nine places. */
 export const GT_RINGS = {
-  gtring: GTRING_DOC_ID, gtparco: GTPARCO_DOC_ID, gtardennes: GTARDENNES_DOC_ID, gteifelgp: GTEIFELGP_DOC_ID, gteifel: GTEIFEL_DOC_ID,
+  gtring: GTRING_DOC_ID, gtreiho: GTREIHO_DOC_ID, gtparco: GTPARCO_DOC_ID, gteifelgp: GTEIFELGP_DOC_ID, gtridge: GTRIDGE_DOC_ID,
+  gtardennes: GTARDENNES_DOC_ID, gtnuit: GTNUIT_DOC_ID, gtmount: GTMOUNT_DOC_ID, gteifel: GTEIFEL_DOC_ID,
 };
 export const onRing = (id) => Boolean(GT_RINGS[id]);
+/* Every track the bikes come down, each by its document. One mini game
+ * (src/game/ride.js), and the last eight are real ones measured
+ * (src/maps/downhill/real/). */
+export const HILLS = {
+  dhsteps: DHSTEPS_DOC_ID,
+  dhridge: DHRIDGE_DOC_ID,
+  dhstein: 'trk-0bb8a6a0',
+  dhboreal: 'trk-4c02ff11',
+  dhkaiser: 'trk-0b92fbe8',
+  dhedel: 'trk-944e4bc1',
+  dhloup: 'trk-3d655f04',
+  dhours: 'trk-2981659f',
+  dhrenard: 'trk-7769f98d',
+  dhhollow: 'trk-945cc9c1',
+};
+export const HILL_IDS = Object.keys(HILLS);
+export const onHill = (id) => Boolean(HILLS[id]);
+/* The drift places (src/maps/gtring/venues.js), each by its document: the same
+ * machine, with drift cars on it and no race. */
+export const VENUE_DOCS = {
+  drkiri: 'trk-d41f7e01',
+  drhoshi: 'trk-d41f7e02',
+  drtoge: 'trk-d41f7e03',
+  drbowl: 'trk-d41f7e04',
+  drfuta: 'trk-d41f7e05',
+  drmomi: 'trk-d41f7e06',
+  drharbor: 'trk-d41f7e07',
+  drclay: 'trk-d41f7e08',
+};
+export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */
 export const RALLY_DOC_ID = 'trk-7a11c0b5';
 /* Hotaru Valley's (src/maps/hotaru/yard.js), the same way. */

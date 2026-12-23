@@ -153,9 +153,21 @@ export default {
     K.row(141, 24.6, 147, 19.6, 0.97, -0.2, 2.6, 1);
     K.car(41.6, 34, 0.3, 0.95, 'coupe', 0xe8c02c);
     K.car(48.6, 32.2, 0.3, 0.95, 'hatch', 0xf2f0ea);
-    K.car(107, 1.6, 0.1, -1, 'truck', 0x58b8b4);
     for (const [x, z] of [[182, 20], [182.6, 27], [183, 33], [183.4, 40]]) {
       K.car(x, z, 1, 0.1, R.chance(0.5) ? 'sedan' : 'van', R.chance(0.5) ? 0xb8322e : 0xc9ccd4);
+    }
+
+    /* Two low stands over the first corner, where the real place has a bank of
+     * people, and the teams' tents and lorry in the paddock. */
+    K.stand(1.4, 61, 17.4, 48.6, { rows: 5, back: 'dhNavy' });
+    K.stand(0.4, 86, -1.6, 66.4, { rows: 4, back: 'dhShutterBlue', full: 0.7 });
+    for (let k = 0; k < 5; k += 1) {
+      K.tent(63 + k * 7.6, 31.4 - k * 2.05, 73 + k * 7.6, 28.6 - k * 2.05, { l: 3.4, m: ['dhTent', 'dhTentRed', 'dhTent', 'dhBannerYellow', 'dhTent'][k], trim: ['dhRed', 'dhWhite', 'dhNavy', 'dhWhite', 'dhTeal'][k] });
+    }
+    K.lorry(99.6, 3.6, 107, 1.5, { print: 'okami', cab: 'dhNavy' });
+    K.lorry(137.6, 38, 146, 37, { print: 'tengu', cab: 'dhRed' });
+    for (const [x, z, m] of [[-24.6, 178, 'dhRed'], [-10, 180.6, 'dhWhite'], [6, 179.4, 'dhNavy'], [22, 174.6, 'dhRed'], [40, 169, 'dhWhite']]) {
+      K.flag(x, z + 1.6, 5.6, m);
     }
 
     /* ---------------- who has come ---------------- */
@@ -173,14 +185,12 @@ export default {
     /* at the pit wall, at the rail over the first corner, on the gravel inside
      * it, and at the rail over the fourth */
     along(48, 14, 84, -21, 22, 0.7, 0.4);
-    along(-1, 57, 15, 45, 26, 0.7, 0.5);
-    along(2, 62, 18, 50, 18, 1.6, 0.4);
-    along(-3, 60, 1, 82, 14, 1.0, 0.4);
+    along(-1, 56.4, 15, 44.4, 12, 0.5, 0.5);
     along(78, 43.4, 122, 44.4, 34, 0.5, 0.4);
     along(34, 53, 68, 45, 24, 0.5, 0.4);
-    along(60, 30, 100, 18, 12, 1.4, 0.1);
-    along(104, -4, 112, 26, 10, 2, 0.1);
-    along(58, 9, 100, -3, 12, 1.4, 0.1);
+    along(60, 30, 100, 18, 9, 1.2, 0.1);
+    along(104, -4, 112, 26, 6, 1.6, 0.1);
+    along(58, 9, 100, -3, 7, 1.2, 0.1);
 
     return { x: 60.4, z: 1.4, deg: -138 };
   },

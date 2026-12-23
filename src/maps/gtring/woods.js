@@ -39,11 +39,14 @@ const hue = (hex) => {
   const c = new THREE.Color(hex);
   return [c.r, c.g, c.b];
 };
-/* The far ones: rings of [height, reach] from the hem up, with a colour. */
+/* The far ones: rings of [height, reach] from the hem up, with a colour. A
+ * kind of tree that has no line here stops the whole map, so
+ * scripts/venue-check.js reads them, a line each. */
 const PLAIN = {
   sugi: { n: 5, rings: [[0.1, 0.17, 0x1d4440], [0.42, 0.115, 0x38704a], [0.44, 0.145, 0x29594a], [0.98, 0.004, 0x7ea652]] },
   round: { n: 6, rings: [[0.26, 0.12, 0x2a5545], [0.46, 0.35, 0x4a8547], [0.72, 0.31, 0x82b24c], [0.98, 0.08, 0xc0d45c]] },
   matsu: { n: 6, rings: [[0.4, 0.1, 0x1d3c40], [0.62, 0.3, 0x2d6146], [0.84, 0.24, 0x568f47], [0.98, 0.05, 0x9fbb52]] },
+  sakura: { n: 7, rings: [[0.3, 0.14, 0xb0648f], [0.48, 0.4, 0xe487ad], [0.72, 0.36, 0xffbfd3], [0.97, 0.1, 0xffe9ee]] },
 };
 
 function plainInto(q, t) {
@@ -81,7 +84,7 @@ function plainInto(q, t) {
  * one: a material on one drawn thing and on many at once is two programs, and
  * the renderer works out which from nothing twice a frame.
  */
-export function woodMeshes(list, material, plain, { low, tier, square = SQUARE }) {
+export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, close: closest = CLOSE[tier], near: nearer = NEAR[tier] }) {
   const group = new THREE.Group();
   group.name = 'woods';
   const shapes = {};
@@ -158,8 +161,8 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE }
     group.add(m);
     out.push({ x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, near, far: m, is: -1, close: false });
   }
-  const c2 = CLOSE[tier] * CLOSE[tier];
-  const n2 = NEAR[tier] * NEAR[tier];
+  const c2 = closest * closest;
+  const n2 = nearer * nearer;
   const f2 = FAR[tier] * FAR[tier];
   let lx = Infinity;
   let lz = Infinity;

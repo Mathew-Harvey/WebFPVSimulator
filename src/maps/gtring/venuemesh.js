@@ -27,7 +27,7 @@ import { circuit, nearest, ring, roadHeight } from './course.js';
 import { circuitGround } from './ground.js';
 import { coverOf } from './cover.js';
 import { EDGE } from './venueground.js';
-import { Bins, tyreMeshes } from './swept.js';
+import { Bins } from './swept.js';
 
 /* ------------------------------------------------------------------ */
 /* The road                                                            */
@@ -44,18 +44,22 @@ export function venueRoad(material, low) {
   const { noline } = circuit().data.dress;
   const bins = new Bins([['dhAt', 4], ['dhRd', 4]], 0.7);
   const NC = 9;
-  const place = (side, i, c) => {
-    const half = R.half[i];
-    const w = R.kerb[side][i];
-    const out = R.out[side][i];
+  const mix = (V, i, j, t) => V[i] + (V[j] - V[i]) * t;
+  const place = (side, i, j, t, c) => {
+    const half = mix(R.half, i, j, t);
+    const w = mix(R.kerb[side], i, j, t);
+    const out = mix(R.out[side], i, j, t);
     const k = w > 0.2 ? w : 0.4;
     return [0, half * 0.5, half, half + k * 0.3, half + k * 0.62, half + k, Math.min(out - 0.1, half + k + 0.4), 0, out][c] || (half + k + 0.4 + out) / 2;
   };
   /* [side, from, to] where the edge of the tar has no line on it */
   const bare = (noline === true ? [[0, 0, 1e9], [1, 0, 1e9]] : noline) || [];
   const lined = (side, s) => !bare.some(([g, a, b]) => g === side && (a < b ? s >= a && s <= b : s >= a || s <= b));
-  const vert = (q, side, i, c, last) => {
-    const id = (last ? R.n : i) * 64 + side * 32 + c;
+  /* A row is `t` of the way from i to the next of the line's own. Between two
+   * of those the line is a curve and not a chord, or the paint at the edge of
+   * a hairpin goes round it by corners. */
+  const vert = (q, side, i, t, c, last) => {
+    const id = ((last ? R.n : i) + t) * 768 + side * 32 + c;
     const had = q.ids.get(id);
     if (had !== undefined) {
       return had;
@@ -64,24 +68,32 @@ export function venueRoad(material, low) {
     const n = R.n;
     const j = (i + 1) % n;
     const h = (i + n - 1) % n;
-    const a = c ? place(side, i, c) : 0;
+    const a = c ? place(side, i, j, t, c) : 0;
     const d = sg * a;
-    const y = roadHeight(R, i, j, 0, d);
+    const y = roadHeight(R, i, j, t, d);
     /* which way it faces: along, off the rows either side of it, and across,
      * off the section itself */
-    const g = (roadHeight(R, j, (j + 1) % n, 0, d) - roadHeight(R, h, i, 0, d)) / (2 * R.step);
+    const g = (roadHeight(R, j, (j + 1) % n, t, d) - roadHeight(R, h, i, t, d)) / (2 * R.step);
     const e = c < 2 ? 1 : 0.14;
-    const b = (roadHeight(R, i, j, 0, d - e) - roadHeight(R, i, j, 0, d + e)) / (2 * e);
-    let nx = -g * R.hx[i] - b * R.hz[i];
-    let nz = -g * R.hz[i] + b * R.hx[i];
+    const b = (roadHeight(R, i, j, t, d - e) - roadHeight(R, i, j, t, d + e)) / (2 * e);
+    let hx = mix(R.hx, i, j, t);
+    let hz = mix(R.hz, i, j, t);
+    const hl = Math.sqrt(hx * hx + hz * hz);
+    hx /= hl;
+    hz /= hl;
+    const bow = t ? t * (1 - t) * R.step : 0;
+    const px = mix(R.x, i, j, t) + bow * ((1 - t) * (R.hx[i] - (R.x[j] - R.x[i]) / R.step) + t * ((R.x[j] - R.x[i]) / R.step - R.hx[j]));
+    const pz = mix(R.z, i, j, t) + bow * ((1 - t) * (R.hz[i] - (R.z[j] - R.z[i]) / R.step) + t * ((R.z[j] - R.z[i]) / R.step - R.hz[j]));
+    let nx = -g * hx - b * hz;
+    let nz = -g * hz + b * hx;
     const l = 1 / Math.sqrt(1 + nx * nx + nz * nz);
     nx *= l;
     nz *= l;
-    const s = last ? R.length : i * R.step;
-    q.pos.push(R.x[i] - R.hz[i] * d, y, R.z[i] + R.hx[i] * d);
+    const s = last ? R.length : (i + t) * R.step;
+    q.pos.push(px - hz * d, y, pz + hx * d);
     q.nor.push(nx, l, nz);
-    q.dhAt.push(d, s, R.kerb[side][i], lined(side, s) ? 1 : 0);
-    q.dhRd.push(R.lineD[i], KERB_CUT, R.out[side][i], R.half[i]);
+    q.dhAt.push(d, s, mix(R.kerb[side], i, j, t), lined(side, s) ? 1 : 0);
+    q.dhRd.push(mix(R.lineD, i, j, t), mix(R.cut[side], i, j, t), mix(R.out[side], i, j, t), mix(R.half, i, j, t));
     q.ids.set(id, q.n);
     q.n += 1;
     return q.n - 1;
@@ -98,24 +110,27 @@ export function venueRoad(material, low) {
       continue;
     }
     const q = bins.of((R.x[i] + R.x[j]) / 2, (R.z[i] + R.z[j]) / 2);
-    for (let side = 0; side < 2; side += 1) {
-      for (let c = 0; c + 1 < NC; c += 1) {
-        const a = vert(q, side, i, c, false);
-        const b = vert(q, side, i, c + 1, false);
-        const e = vert(q, side, j, c + 1, last);
-        const f = vert(q, side, j, c, last);
-        if (side) {
-          q.idx.push(a, b, e, a, e, f);
-        } else {
-          q.idx.push(a, e, b, a, f, e);
+    const bend = Math.max(Math.abs(R.k[i]), Math.abs(R.k[j]));
+    const cuts = every > 1 || bend < 0.022 ? 1 : (low ? (bend > 0.06 ? 2 : 1) : (bend > 0.05 ? 4 : 2));
+    for (let m = 0; m < cuts; m += 1) {
+      const end = m + 1 === cuts;
+      for (let side = 0; side < 2; side += 1) {
+        for (let c = 0; c + 1 < NC; c += 1) {
+          const a = vert(q, side, i, m / cuts, c, false);
+          const b = vert(q, side, i, m / cuts, c + 1, false);
+          const e = end ? vert(q, side, j, 0, c + 1, last) : vert(q, side, i, (m + 1) / cuts, c + 1, false);
+          const f = end ? vert(q, side, j, 0, c, last) : vert(q, side, i, (m + 1) / cuts, c, false);
+          if (side) {
+            q.idx.push(a, b, e, a, e, f);
+          } else {
+            q.idx.push(a, e, b, a, f, e);
+          }
         }
       }
     }
   }
   return bins.meshes(material, 'road', { order: 1 });
 }
-/* A red and a white of a kerb, m. */
-const KERB_CUT = 3.2;
 
 /* ------------------------------------------------------------------ */
 /* The land                                                            */
@@ -291,6 +306,119 @@ function farMesh(material, G) {
   m.renderOrder = 1;
   m.matrixAutoUpdate = false;
   return m;
+}
+
+/*
+ * THE TOPS OF THE HILLS' WOODS. A hill past where a tree is drawn is its
+ * wood's top painted, and its edge against the sky was a clean curve, which
+ * no wood's is. So looked at from the middle of the place, all round, the edge
+ * of each hill in front of the next is found, as many as three deep, and a row
+ * of tree tops stood along it: three triangles a tree, all of them in one
+ * draw, bigger and further apart the further off they are. They stand where
+ * the edges are, so they are right from the road too.
+ */
+const LINES = [[110, 230, 5.2, 11], [230, 520, 9, 14], [520, 1300, 17, 21]];
+export function treeLine(coat, low) {
+  const C = circuit();
+  const G = circuitGround();
+  const [ox, oz] = C.yard || [0, 0];
+  const R = ring();
+  let eye = 0;
+  for (let i = 0; i < R.n; i += 1) {
+    eye += R.y[i] / R.n;
+  }
+  eye += 2;
+  const over = coverOf();
+  const g = G.grid;
+  const inside = (x, z) => x > g.x0 + 4 && x < g.x0 + (g.nx - 1) * g.step - 4 && z > g.z0 + 4 && z < g.z0 + (g.nz - 1) * g.step - 4;
+  const high = (x, z) => (inside(x, z) ? G.land(x, z) : G.beyond(x, z));
+  const wooded = (x, z) => !inside(x, z) || over.wood(x, z) > EDGE + 3;
+  const q = { pos: [], nor: [], color: [], idx: [], n: 0 };
+  const round = C.woods.kinds.some(([k]) => k === 'round');
+  const T = C.woods.tops || [0x2f5c44, 0x3f7a4a, 0x5f8f4c];
+  const top = (x, z, h, k) => {
+    /* square to the middle of the place, so it is a silhouette from there */
+    const l = Math.hypot(x - ox, z - oz) || 1;
+    const [ux, uz] = [-(z - oz) / l, (x - ox) / l];
+    const y = high(x, z) - h * 0.34;
+    const v = hue(T[k > 0.8 ? 2 : (k > 0.4 ? 1 : 0)]);
+    const s = 0.84 + 0.3 * k;
+    const at = (o, u, shade) => {
+      q.pos.push(x + ux * o * h, y + u * h, z + uz * o * h);
+      q.nor.push((-(x - ox) / l) * 0.6, 0.75, (-(z - oz) / l) * 0.6);
+      q.color.push(v[0] * s * shade, v[1] * s * shade, v[2] * s * shade);
+      q.n += 1;
+      return q.n - 1;
+    };
+    if (round && k > 0.8) {
+      const P = [at(-0.2, 0.1, 0.6), at(-0.27, 0.5, 0.74), at(-0.13, 0.8, 0.86), at(0.12, 0.82, 0.9), at(0.27, 0.52, 0.78), at(0.2, 0.1, 0.6)];
+      for (let i = 1; i + 1 < P.length; i += 1) {
+        q.idx.push(P[0], P[i], P[i + 1]);
+      }
+      return;
+    }
+    for (const [y0, y1, w] of [[0, 0.62, 0.23], [0.36, 0.86, 0.165], [0.64, 1.1, 0.1]]) {
+      q.idx.push(at(-w, y0, 0.66 + y0 * 0.3), at(0, y1, 1.04), at(w, y0, 0.66 + y0 * 0.3));
+    }
+  };
+  const N = low ? 160 : 260;
+  const rows = LINES.map(() => []);
+  for (let a = 0; a < N; a += 1) {
+    const c = Math.cos((a / N) * 6.283185);
+    const s = Math.sin((a / N) * 6.283185);
+    let best = -1;
+    LINES.forEach(([r0, r1], k) => {
+      let at = null;
+      for (let r = r0; r < r1; r *= 1.03) {
+        const x = ox + c * r;
+        const z = oz + s * r;
+        const e = (high(x, z) - eye) / r;
+        if (e > best + 0.004) {
+          best = e;
+          at = [r, x, z];
+        }
+      }
+      /* an edge and not a slope still going up */
+      rows[k].push(at && at[0] < r1 / 1.04 && wooded(at[1], at[2]) ? at : null);
+    });
+  }
+  let turn = 0;
+  LINES.forEach(([, , apart, h], k) => {
+    for (let a = 0; a < N; a += 1) {
+      const [p, n] = [rows[k][a], rows[k][(a + 1) % N]];
+      if (!p || !n || Math.abs(p[0] - n[0]) > 0.3 * p[0]) {
+        continue;
+      }
+      const l = Math.hypot(n[1] - p[1], n[2] - p[2]);
+      const m = Math.max(1, Math.round(l / apart));
+      for (let i = 0; i < m; i += 1) {
+        turn += 0.618034;
+        const j = turn % 1;
+        const t = (i + 0.2 + 0.6 * ((j * 5.3) % 1)) / m;
+        top(p[1] + (n[1] - p[1]) * t, p[2] + (n[2] - p[2]) * t, h * (0.72 + 0.5 * j), (j * 3.7) % 1);
+      }
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(q.nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(q.color, 3));
+  geo.setIndex(q.idx);
+  geo.computeBoundingSphere();
+  const mat = coat();
+  mat.side = THREE.DoubleSide;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'tops';
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.matrixAutoUpdate = false;
+  return {
+    mesh,
+    dispose() {
+      geo.dispose();
+      mat.dispose();
+    },
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -560,6 +688,79 @@ function parkedCar(q, w) {
 }
 
 /*
+ * TYRES, three to a stack and a stack every two thirds of a metre, each round
+ * the whole of the way, for these stand in the open and are seen from both
+ * sides and from over: a tread, a shoulder in the dark, a hole in the top.
+ * No two of a stack lie quite one on the other. Every third is painted.
+ */
+const RUBBER = 0x35343e;
+function tyreStacks(bins, w, low) {
+  const N = low ? 6 : 8;
+  const C1 = Array.from({ length: N }, (_, k) => [Math.cos(((k + 0.5) / N) * 6.283185), Math.sin(((k + 0.5) / N) * 6.283185)]);
+  const T = 0.3;
+  let col = 0;
+  const put = (q, x, y, z, nx, ny, nz, h, k) => {
+    q.pos.push(x, y, z);
+    q.nor.push(nx, ny, nz);
+    q.color.push(h[0] * k, h[1] * k, h[2] * k);
+    q.n += 1;
+  };
+  along(w.pts, (a, b) => {
+    const L = Math.hypot(b.x - a.x, b.z - a.z);
+    const m = Math.max(1, Math.round(L / 0.66));
+    for (let s = 0; s < m; s += 1) {
+      const t = (s + 0.5) / m;
+      const r = Math.min(0.335, (L / m) * 0.52);
+      const x0 = a.x + (b.x - a.x) * t;
+      const z0 = a.z + (b.z - a.z) * t;
+      const y0 = a.y + (b.y - a.y) * t - 0.03;
+      const paint = col % 6 === 0 ? 0xd9372f : (col % 6 === 3 ? 0xf0ebe0 : RUBBER);
+      col += 1;
+      const q = bins.of(x0, z0);
+      for (let h = 0; h < 3; h += 1) {
+        const j = ((x0 * 7.7 + z0 * 3.1 + h * 1.7) % 1 + 1) % 1;
+        const x = x0 + (j - 0.5) * 0.06;
+        const z = z0 + (((j * 7.3) % 1) - 0.5) * 0.06;
+        const y = y0 + h * (T + 0.005);
+        const rings = low ? [[0.03, 0.88, 0.5], [T * 0.5, 1, 1], [T, 0.88, 0.62]] : [[0.02, 0.86, 0.42], [T * 0.26, 1, 0.94], [T * 0.76, 1, 1.03], [T, 0.86, 0.7]];
+        const base = q.n;
+        rings.forEach(([ry, rr, k]) => {
+          for (const [c, e] of C1) {
+            put(q, x + c * r * rr, y + ry, z + e * r * rr, c, ry > T * 0.5 ? 0.3 : -0.2, e, hue(paint), k);
+          }
+        });
+        for (let i = 0; i + 1 < rings.length; i += 1) {
+          for (let k = 0; k < N; k += 1) {
+            const n = (k + 1) % N;
+            const [p0, p1, p2, p3] = [base + i * N + k, base + i * N + n, base + (i + 1) * N + n, base + (i + 1) * N + k];
+            q.idx.push(p0, p2, p1, p0, p3, p2);
+          }
+        }
+        if (h === 2) {
+          /* its upper side, and down the hole */
+          const lid = q.n;
+          for (const [rr, dy, k] of [[0.86, 0, 0.95], [0.5, 0, 0.8], [0.44, -0.09, 0.3]]) {
+            for (const [c, e] of C1) {
+              put(q, x + c * r * rr, y + T + dy, z + e * r * rr, 0, 1, 0, hue(paint), k);
+            }
+          }
+          for (let i = 0; i < 2; i += 1) {
+            for (let k = 0; k < N; k += 1) {
+              const n = (k + 1) % N;
+              const [p0, p1, p2, p3] = [lid + i * N + k, lid + i * N + n, lid + (i + 1) * N + n, lid + (i + 1) * N + k];
+              q.idx.push(p0, p2, p1, p0, p3, p2);
+            }
+          }
+          for (let k = 1; k + 1 < N; k += 1) {
+            q.idx.push(lid + 2 * N, lid + 2 * N + k + 1, lid + 2 * N + k);
+          }
+        }
+      }
+    }
+  });
+}
+
+/*
  * `B` is ./layout.js's, `coat` the paint of every vertex. Returns { meshes,
  * cars, lines, dispose }: lines are the fences' wire, a pixel wide.
  */
@@ -568,7 +769,7 @@ export function kerbsideMeshes(B, coat, low) {
   const cars = new Bins([['color', 3]], 0.8);
   const wire = [];
   const strung = [];
-  const runs = [];
+  const tyres = new Bins([['color', 3]]);
   for (const w of B.kerbside) {
     if (w.kind === 'string') {
       const n = 14;
@@ -579,10 +780,7 @@ export function kerbsideMeshes(B, coat, low) {
     } else if (w.kind === 'car') {
       parkedCar(cars.of(w.x, w.z), w);
     } else if (w.kind === 'tyres') {
-      /* rows are drawn from the side they are seen from: these from both */
-      for (const side of [1, -1]) {
-        runs.push({ side, pts: w.pts.map((p, k) => ({ ...p, tyre: k + 1 < w.pts.length || w.pts.length < 2 })).concat([{ ...w.pts[w.pts.length - 1], tyre: false }]) });
-      }
+      tyreStacks(tyres, w, low);
     } else {
       const mid = w.pts[Math.floor(w.pts.length / 2)];
       DRAW[w.kind](bins.of(mid.x, mid.z), w);
@@ -601,19 +799,27 @@ export function kerbsideMeshes(B, coat, low) {
       }
     }
   }
-  for (const r of runs) {
-    r.pts[r.pts.length - 2].tyre = true;
-  }
-  const meshes = [...bins.meshes(coat, 'kerbside', { cast: !low }), ...cars.meshes(coat, 'parked', { cast: !low }), ...tyreMeshes({ barriers: runs }, coat, low)];
+  const meshes = [...bins.meshes(coat, 'kerbside', { cast: !low }), ...cars.meshes(coat, 'parked', { cast: !low }), ...tyres.meshes(coat, 'tyres', { cast: !low })];
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
-  const mat = new THREE.LineBasicMaterial({ color: 0x5c6470, transparent: true, opacity: 0.55 });
+  /* Neither writes its depth, or the pen draws a line round every line. A
+   * fence thins out with distance, as one does: its wires stay a pixel wide
+   * and the holes between them do not, and at sixty metres it was a wall. */
+  const mat = new THREE.LineBasicMaterial({
+    color: 0x5c6470, transparent: true, opacity: 0.6, depthWrite: false,
+  });
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= mix( 1.0, 0.1, smoothstep( 9.0, 58.0, 1.0 / gl_FragCoord.w ) );');
+  };
+  mat.customProgramCacheKey = () => 'gvWire';
   const lines = new THREE.LineSegments(g, mat);
   lines.name = 'wire';
   lines.matrixAutoUpdate = false;
   const h = new THREE.BufferGeometry();
   h.setAttribute('position', new THREE.Float32BufferAttribute(strung, 3));
-  const ink = new THREE.LineBasicMaterial({ color: 0x2a2836 });
+  const ink = new THREE.LineBasicMaterial({
+    color: 0x2a2836, transparent: true, opacity: 0.85, depthWrite: false,
+  });
   const strings = new THREE.LineSegments(h, ink);
   strings.name = 'strings';
   strings.matrixAutoUpdate = false;

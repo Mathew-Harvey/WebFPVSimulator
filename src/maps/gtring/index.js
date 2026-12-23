@@ -213,6 +213,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   });
   houseInk(map.post);
   gradeOf(map.post, sky);
+  if (V) {
+    V.pen(map.post);
+  }
   map.id = ID;
   map.source = ID;
   for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads']) {
@@ -286,7 +289,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   });
   const leaves = leafy();
   const leavesFar = leafy();
-  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, square: V ? V.square : undefined }) : null;
+  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, ...(V ? { square: V.square, ...set.woods.reach?.[tier] } : {}) }) : null;
   const woods = wood ? wood.group : new THREE.Group();
   woods.name = 'woods';
   if (!wood) {
@@ -541,7 +544,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z + (((f.z1 ?? f.z) - f.z) * (i + 0.5)) / 6 })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   map.attract = {
     path: lapTour(C), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,

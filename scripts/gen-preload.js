@@ -118,6 +118,7 @@ const MAP_ROOTS = {
   gtparco: 'src/maps/gtring/parco.js',
   gtardennes: 'src/maps/gtring/ardennes.js',
   gteifelgp: 'src/maps/gtring/eifelgp.js',
+  drhoshi: 'src/maps/gtring/drhoshi.js',
   drkiri: 'src/maps/gtring/drkiri.js',
   dunes: 'src/maps/dunes/index.js',
   alps: 'src/maps/alps/index.js',

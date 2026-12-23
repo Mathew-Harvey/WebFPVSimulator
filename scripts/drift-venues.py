@@ -105,6 +105,29 @@ SITES = {
         ways=[187447521], start=(31, 11), lead=44, half=(4.2, 9.5), verge=6.5, lam=1.0,
         tones=dict(dark=112, pale=183, dry=1),
     ),
+    # As it lay in the photograph of 2015: it was dug up for gravel in 2021.
+    # OpenStreetMap's way there crosses itself, so the middle and the width
+    # are read off that photograph by eye, a place every ten metres or so.
+    'drhoshi': dict(
+        says='half a kilometre of drops and short corners in the hills', origin=(37.6424, 140.3711), reach=330, japan=True,
+        photo='nendophoto2015/png', trace=False, start=(2, 36), lead=44, verge=5.5, lam=1.0, bumps=3.2, margin=150, beyond=1300,
+        ways=[
+            (-2.5, 34, 9.4), (17.5, 45, 9.4), (37.5, 56.3, 9.8), (53.5, 64.6, 11), (64, 68, 12), (75, 69.3, 12), (88, 68.3, 12), (102, 65, 13), (115, 59, 13.4), (126, 50, 13.4), (133, 40, 13), (134.4, 31, 12), (131, 23.5, 10.6),
+            (123, 18.2, 9.6), (114, 16.7, 10.6), (106, 20.4, 11), (100.6, 28.5, 10.4), (94.5, 37, 10.8), (87.5, 44.3, 11), (79, 48.2, 11), (68, 48.5, 11), (57, 46.2, 11), (45, 41.3, 10.8), (34, 34.6, 10.6), (25.5, 25, 10.4),
+            (20.6, 15, 10.6), (18.5, 5, 10.8), (15.6, -5, 11), (9, -16, 11.4), (-3, -26.6, 11.4), (-14, -36, 11), (-25, -45.6, 11), (-34, -53, 11), (-43, -57.4, 11), (-52, -56.8, 11), (-59.6, -50.8, 11), (-62, -42, 11),
+            (-57.8, -34.8, 9.4), (-49.5, -30.6, 8.8), (-38, -26.3, 10), (-29, -20, 11), (-22.6, -10.5, 11.6), (-20.6, -1, 11), (-21, 8, 9.2), (-19.4, 16.4, 9.2), (-13.6, 26, 9.2),
+        ],
+        tones=dict(dark=112, pale=190, dry=6),
+        cover=[
+            # the shelf it is all laid on, the paddock, the two islands, the lane behind the stands
+            ('t', -175, -90, -165, -107, -158, -117, -140, -121, -115, -121, -100, -117, -80, -107, -65, -96, -50, -80, -38, -67, -25, -53, -15, -44, 7, -29, 26, -21, 50, -14, 60, -10, 80, -3, 100, 8, 110, 9.5, 127, 14, 139, 21, 145, 29, 144, 43, 136, 53, 127, 61, 113, 69, 100, 75, 89, 79, 75, 78, 58, 75, 52, 72,
+             -19, 32, -27, 20, -27, 5, -31, -6, -42, -21, -55, -27, -68, -33, -76, -45, -80, -56, -88, -70, -97, -83, -103, -86, -112, -89, -124, -87, -126, -82, -122, -78, -112, -80, -106, -70, -100, -58, -98, -50, -104, -40, -118, -21, -125, -24, -135, -36, -150, -51, -170, -68),
+            ('t', -118, -20, -98, -46, -88, -48, -76, -32, -64, -20, -52, -16, -50, -8, -58, 8, -72, 6, -60, 28, -44, 47, -30, 60, -10, 70, 20, 85, 52, 92, 52, 80, -22, 38, -28, 24, -40, 22, -57, 10, -62, -10, -85, -1, -105, -2),
+            ('.', -53, -44, -50, -49, -43, -51, -36, -47, -16, -29, 1, -14.5, -5, 0, -10, 8, -16, 4, -14, -4, -15, -10, -20, -19, -28, -27, -40, -32, -50, -36),
+            ('.', 99, 43, 108, 25, 113, 23, 119, 24.5, 126, 28, 127, 33, 125, 39, 116, 50, 100, 59.5, 90, 61, 94, 50),
+            ('d', 56, 91, 90, 94, 118, 86, 140, 72, 155, 55, 160, 45, 152, 42, 146, 55, 130, 74, 110, 83, 90, 88, 58, 88),
+        ],
+    ),
 }
 
 
@@ -184,7 +207,8 @@ class Place:
         t = os.path.join(sources, 'tiles')
         if o.get('japan'):
             self.heights = [Tiles(t, 'dem1a', GSI + '/dem1a_png/{z}/{x}/{y}.png', 17), Tiles(t, 'dem5a', GSI + '/dem5a_png/{z}/{x}/{y}.png', 15), Tiles(t, 'dem', GSI + '/dem_png/{z}/{x}/{y}.png', 14)]
-            self.photo = Tiles(t, 'photo', GSI + '/seamlessphoto/{z}/{x}/{y}.jpg', 18)
+            kind, _, ext = o.get('photo', 'seamlessphoto/jpg').partition('/')
+            self.photo = Tiles(t, 'photo' if kind == 'seamlessphoto' else kind, GSI + '/' + kind + '/{z}/{x}/{y}.' + ext, 18)
         else:
             self.heights = [Tiles(t, 'aws', AWS + '/{z}/{x}/{y}.png', 15)]
             self.photo = Tiles(t, 'usgs', USGS + '/{z}/{y}/{x}', 16)
@@ -291,6 +315,8 @@ def rights(p, closed=True):
 
 
 def joined(place, ways, closed):
+    if ways and not np.isscalar(ways[0]):
+        return np.array(ways, float)[:, :2]
     out = []
     for w in ways:
         p = place.ways[abs(w)][1]
@@ -380,7 +406,12 @@ def laid(place, o, closed):
         half = (left + right) / 2
     else:
         line = even(smooth(line, 2 + o['lam'], closed), 1, closed)
-        half = np.full(len(line), o['width'] / 2)
+        half = np.full(len(line), o.get('width', 0) / 2)
+        if not np.isscalar(o['ways'][0]):
+            # its width goes with each point of a hand's trace
+            w = np.array(o['ways'], float)
+            near = np.hypot(line[:, None, 0] - w[None, :, 0], line[:, None, 1] - w[None, :, 1]).argmin(0)
+            half = np.interp(np.arange(len(line)), near[np.argsort(near)], w[np.argsort(near), 2] / 2, period=len(line) if closed else None)
     s = np.arange(len(line))
     if closed:
         i = int(np.hypot(line[:, 0] - o['start'][0], line[:, 1] - o['start'][1]).argmin()) - o.get('lead', 40)

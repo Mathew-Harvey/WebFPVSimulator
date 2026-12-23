@@ -162,9 +162,10 @@ const VERT = /* glsl */ `
           float most = max( room * 0.56 + 0.07, past * 1.06 );
           float full = r;
           r = mix( min( r, max( 0.0, most ) ), r, free );
-          /* what it may not have in height it has in width: a low bank of it */
-          flat2.x = 1.0 + 1.1 * ( 1.0 - r / max( full, 0.02 ) );
-          float beside = max( free, clamp( past / max( 0.05, r * 0.94 ), 0.0, 1.0 ) );
+          float beside = max( free, smoothstep( 0.55, 1.0, past / max( 0.05, r * 0.94 ) ) );
+          /* what it may not have in height it has in width, a low bank of it;
+           * but not where it stands high beside the car, or it leans over it */
+          flat2.x = 1.0 + 1.1 * ( 1.0 - r / max( full, 0.02 ) ) * ( 1.0 - beside );
           high = min( high, mix( max( 0.04, room - r + 0.05 ), high, beside ) );
           mvPosition.xyz = road + up * high;
         }

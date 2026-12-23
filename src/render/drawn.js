@@ -205,6 +205,20 @@ const NAMED = [
 /* And what those have no word for in the props of all the other maps
  * (../props/). Apart, so the town and the yard are drawn as they were. */
 const NAMED_MORE = [
+  /* The words above read wrong in a longer name: the ice in arIce is not
+   * rice, nor the pink in ymWallPink ink, a shrine's wood is planed and a
+   * cedar's trunk is not leaves. */
+  [/Ice(?![a-z])/, 'none'],
+  [/^wall|Wall|House|Tower$|Mint$|^(ym|cx|sk)Pink/, 'plaster'],
+  [/trunk$/i, 'bark'],
+  [/^(home|sc|sf|tg)\w*Wood$|ShrineWood$/, 'board'],
+  [/Oak|Olive$|Fir(Dark)?$|Forest$|pine(?!\w*bark)/i, 'leaf'],
+  [/path$|trail|riverBed|Field$|^sqTrack|basalt/i, 'dirt'],
+  [/^sqStraw/, 'grass'],
+  [/^ymPave/, 'paving'],
+  [/Stand$|Cut$|Pod$/, 'concrete'],
+  [/Walk$|^fkFloor/, 'slab'],
+  [/^dkBox|Hull|Hatch$|Sphere$|Tin(?![a-z])|vermilion/, 'metal'],
   ...NAMED,
   [/cloth|futon|canvas|carpet|rug$|sofa|cushion|tatami|banner|nobori|tyre|wheel|seat|chair|sail|inflate|balloon|book|binder|leather|mattress|tent|skin|paper|vinyl|wrap|tarp|wicker|soot|snow|tonbo|carp$|fox|camel(?!Dark)/i, 'none'],
   [/thatch|straw|hay$|reed|hedge/i, 'bark'],
@@ -212,7 +226,7 @@ const NAMED_MORE = [
   [/maple|ivy|fern|weed|bush|pine\d|larch|wisteria|cabbage|seedling|rice/i, 'leaf'],
   [/pasture|mown|lawn|turf|bund|forestFloor|pitchB?$|stubble|paddy/i, 'grass'],
   [/rock|soil|Ore$|coal|mxTrack|tetra/i, 'dirt'],
-  [/tarmac|pitLane/i, 'asphalt'],
+  [/tarmac|pitLane|cinder/i, 'asphalt'],
 ];
 
 /* `surfaceOf` for a table of names and colours: the town's palette is one,
@@ -264,11 +278,15 @@ function guess(hex, ny) {
 }
 
 /* The guess by name, for a prop and not the ground: a brown top is a table
- * or a deck there and not earth, and a dark flat one is tarmac. */
+ * or a deck there and not earth, and a pale one a slab, a dark flat one is
+ * tarmac, and a green wall is painted green. */
 export function propOf(hex, ny) {
   const t = SURFACES[guess(hex, ny)].name;
   if (t === 'dirt') {
-    return 'board';
+    return hsl.l > 0.5 ? 'slab' : 'board';
+  }
+  if (t === 'grass' && ny < 0.25) {
+    return 'plaster';
   }
   return t === 'slab' && hsl.l < 0.42 ? 'asphalt' : t;
 }
@@ -300,7 +318,7 @@ export function snowOn(hex, ny) {
  * is boards and not earth, and a ceiling is left alone. In a `home`, as
  * against a workshop or a ruin, the walls are whole.
  */
-const HOME = { plaster: 'painted', concrete: 'painted', slab: 'painted', dirt: 'board' };
+const HOME = { plaster: 'painted', concrete: 'painted', slab: 'painted' };
 export function indoorsOf(named, hex, ny, home) {
   if (ny < -0.9) {
     return 'none';
@@ -311,6 +329,8 @@ export function indoorsOf(named, hex, ny, home) {
     if (t === 'grass') {
       t = 'plaster';
     }
+  } else if (t === 'dirt' && ny < 0.9) {
+    t = 'board';
   }
   return home ? HOME[t] ?? t : t;
 }
@@ -457,6 +477,9 @@ function mark(o, surfaceOf) {
       u = ax > az ? at.z + at.x * 0.37 : at.x + at.z * 0.37;
       v = at.y;
     }
+    /* Past the end of a short, 1.2 km out on grass, the number comes round
+     * again a whole number of tiles off, and the one row of triangles it
+     * comes round in is seen from so far that the tile is plain there. */
     out[i * 4] = Math.round(u * k);
     out[i * 4 + 1] = Math.round(v * k);
   }
@@ -499,7 +522,7 @@ export function drawWorld(renderer, roots, { size, sharp = 1, surfaceOf = () => 
       roundCrown(g);
       return;
     }
-    if (!o.isMesh || !m || Array.isArray(m) || !m.isMeshToonMaterial || !wants(m) || m.transparent || m.userData.comicFoliage
+    if (!o.isMesh || !m || Array.isArray(m) || !m.isMeshToonMaterial || !wants(m) || (m.transparent && !m.userData.drawnOver) || m.userData.comicFoliage
       || !g || !g.attributes.normal || !g.attributes.position) {
       return;
     }

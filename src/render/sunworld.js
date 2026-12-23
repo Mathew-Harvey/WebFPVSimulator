@@ -497,6 +497,8 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }, to = { map
       triangles: trianglesOf(o),
     });
     o.castShadow = false;
+    /* For the checks: whatever says this may never move again. */
+    o.userData.keptShadow = true;
   }
   if (!items.length) {
     all.set(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
@@ -716,7 +718,8 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }, to = { map
       );
     },
     stats: () => ({
-      size: [w, h], maps: span ? 2 : 1, texel, range, casters: items.length, ...tally,
+      size: [w, h], maps: span ? 2 : 1, texel, range, casters: items.length,
+      largest: items.reduce((m, it) => Math.max(m, it.triangles), 0), ...tally,
     }),
     dispose() {
       renderer.domElement.removeEventListener('webglcontextrestored', onRestore);

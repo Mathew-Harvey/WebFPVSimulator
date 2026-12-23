@@ -1958,12 +1958,16 @@ export async function buildMap(shell, onProgress, options) {
         if (sunLook.snow && snowOn(hex, ny)) {
           return 'none';
         }
-        const t = laid[name] ?? colours(hex);
+        let t = laid[name] ?? colours(hex);
         if (starter || o.parent === ground.group) {
           return t;
         }
         if (wild(o)) {
-          return t ?? landOf(hex);
+          return t ?? (/paving/.test(name) ? 'slab' : landOf(hex));
+        }
+        /* A roof with no slope to it is a deck, and has no courses. */
+        if (t === 'tile' && ny > 0.97) {
+          t = 'slab';
         }
         return opts.indoor ? indoorsOf(t, hex, ny, opts.indoor === 'home') : t ?? propOf(hex, ny);
       },

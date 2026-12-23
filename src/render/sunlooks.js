@@ -72,11 +72,11 @@ export const SUN_FIELD = Object.freeze({
   warm: 0xffcf94,
   cool: 0xa8cdf0,
   dir: [0.60, 0.40, 0.62],
-  sun: { color: 0xffe6c4, intensity: 2.9 },
-  hemi: { sky: 0x86b2f0, ground: 0x9a8a5c, intensity: 1.05 },
+  sun: { color: 0xffe2b8, intensity: 2.5 },
+  hemi: { sky: 0x7ea8f0, ground: 0x8a7a58, intensity: 0.95 },
   airDensity: 0.0022,
   airMax: 0.4,
-  sky: { horizon: 0xf6dfc0, high: 0x4b93e2 },
+  sky: { horizon: 0xdfe9ee, high: 0x2f7fdc },
 });
 
 /*
@@ -99,8 +99,11 @@ const SUN_BY_TIME = {
     hemi: { sky: 0x8fb4ee, ground: 0xc99a72, intensity: 1.85 },
     airDensity: 0.005,
     airMax: 0.36,
+    airHorizon: 0.42,
     rays: { color: 0xffc07c, gain: 0.7 },
-    grade: GRADE,
+    /* Nearer white than the yard's: these maps are more sky than ground, and
+     * a yellow light over the lot turned its blue to a grey green. */
+    grade: { shadowTint: 0xaeb4ea, lightTint: 0xfff6ec, saturation: 1.15, lift: 0.93 },
   },
   noon: {
     warm: 0xffedcc,
@@ -120,7 +123,7 @@ const SUN_BY_TIME = {
     airHorizon: 0.5,
     dir: [-86, 24, 38],
     sun: { color: 0xff9c4a, intensity: 3.4 },
-    hemi: { sky: 0x6f7cd0, ground: 0x6a4e6c, intensity: 1.5 },
+    hemi: { sky: 0x6f7cd0, ground: 0x6a4e6c, intensity: 1.7 },
     airDensity: 0.005,
     airMax: 0.42,
     rays: { color: 0xff9a52, gain: 0.7 },

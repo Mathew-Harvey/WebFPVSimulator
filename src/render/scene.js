@@ -93,7 +93,7 @@ import { warmPrograms } from './warm.js';
 import { makeShadowRate } from './shadowrate.js';
 import { SUN_FIELD, paintSun } from './sunlooks.js';
 import { sunWorld } from './sunworld.js';
-import { coloursOf, drawWorld, indoorsOf, landOf, propOf } from './drawn.js';
+import { drawWorld, indoorsOf, landOf, propOf } from './drawn.js';
 /* The shape of the built in circuit, shared with the map screen's thumbnail
  * so the picture of the course and the course cannot drift apart. */
 import { circuitPoint, CIRCUIT_POINTS, CIRCUIT_STATIONS } from '../game/circuit.js';
@@ -7583,16 +7583,22 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
         } : null,
       });
     }
-    const colours = coloursOf([]);
+    /* The mown pitch is a painted picture, stripes and lines, and the grass
+     * goes over the top of it. */
+    for (const o of marked) {
+      if (o.isMesh && o.material.map && o.material.userData.comicGround) {
+        o.material.userData.drawnOver = true;
+      }
+    }
     drawnOn = drawWorld(renderer, marked, {
       size: q.city.drawn,
       sharp: q.id === 'high' ? 4 : 1,
       crowns: true,
       surfaceOf: (hex, ny, name, o) => {
         if (o.material.userData.comicGround) {
-          return landOf(hex);
+          return o.material.map ? 'grass' : landOf(hex);
         }
-        return indoor ? indoorsOf(colours(hex), hex, ny, true) : propOf(hex, ny);
+        return indoor ? indoorsOf(undefined, hex, ny, true) : propOf(hex, ny);
       },
     });
     await warmPrograms(renderer, scene, camera, post.composer.renderTarget1);

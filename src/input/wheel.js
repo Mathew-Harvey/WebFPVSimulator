@@ -302,6 +302,12 @@ class Simagic {
 class Logitech {
   constructor(d) {
     this.d = d;
+    /* the five pairs of lamps over the rim, on those that have them */
+    this.lamps = [0xc24f, 0xc29b, 0xc267].includes(d.productId);
+  }
+
+  lights(n) {
+    return this.out(0xf8, 0x12, (1 << n) - 1);
   }
 
   out(...b) {
@@ -326,6 +332,9 @@ class Logitech {
   }
 
   async stop() {
+    if (this.lamps) {
+      await this.lights(0);
+    }
     await this.out(0x13);
   }
 }
@@ -981,6 +990,24 @@ export class Wheel {
     this.drive();
   }
 
+  /* The rev lamps on a rim that has them and says how: `share` of the way to
+   * the red. Sent when one more or one less is lit, and never in the way of
+   * the force. */
+  lights(share) {
+    const s = this.speak;
+    if (!s || !s.lamps || !this.live || this.busy) {
+      return;
+    }
+    const n = clamp(Math.ceil((share - 0.6) / 0.075), 0, 5);
+    if (n !== this.lit) {
+      this.lit = n;
+      this.busy = true;
+      s.lights(n).then(() => {
+        this.busy = false;
+      }, () => this.lost());
+    }
+  }
+
   /* The torque for where the rim is now. */
   want() {
     const c = this.cfg;
@@ -1079,6 +1106,7 @@ export class Wheel {
       });
     }
     this.live = false;
+    this.lit = 0;
     return this.line;
   }
 

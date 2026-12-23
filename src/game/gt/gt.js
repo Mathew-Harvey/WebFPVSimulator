@@ -1157,7 +1157,11 @@ export class GtGame {
       const lock = m.wheels.reduce((a, w) => Math.max(a, w.slide), 0);
       const a = this.kerb ? 0.45 : (this.loose ? 0.5 : 0);
       const b = clamp((lock - 1) * 0.35, 0, 0.6);
-      if ((a || b) && m.speed > 6) {
+      const shift = m.gear !== this.wasGear;
+      this.wasGear = m.gear;
+      if (shift && m.speed > 6 && !a) {
+        this.hands.rumble(0.35, 0.2, 90);
+      } else if ((a || b) && m.speed > 6) {
         this.hands.rumble(a, Math.max(a * 0.5, b), 110);
       }
     }
@@ -1191,6 +1195,7 @@ export class GtGame {
     const lock = Math.max(F[0].slide, F[1].slide) > 1.4 && this.hands.input.brake > 0.3 ? 1 : 0;
     const buzz = (kerb * 0.55 + loose * 0.35 + lock * 0.5) * v;
     w.push(m.rim + j + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), m.rimK, m.spec.oil * Math.min(1, m.speed / 40));
+    w.lights(m.rpm / m.spec.redline);
   }
 
   calm() {

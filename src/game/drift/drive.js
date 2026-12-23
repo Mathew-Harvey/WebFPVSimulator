@@ -1531,6 +1531,7 @@ export class Drive {
   /* What the rim is given, once a frame after the car has been stepped: the
    * car's own torque, and a knock for a wall or another car. */
   feel(dt) {
+    this.buzz(dt);
     const w = this.wheel;
     if (!w || this.hands.src !== 'wheel') {
       return;
@@ -1538,6 +1539,7 @@ export class Drive {
     const { car } = this.me;
     w.setLock((car.rack() * car.spec.lock * 180) / Math.PI);
     w.push(car.rim + this.jolt, car.rimK);
+    w.lights(car.rpm / car.spec.redline);
     this.jolt *= Math.exp(-dt / 45);
   }
 
@@ -2257,6 +2259,35 @@ export class Drive {
       }
     }
     J.events.length = 0;
+  }
+
+  /* A pad has no rim to say it with: the tyres sliding, rough ground and a
+   * gear going in are in the hands instead, a tenth of a second at a time. */
+  buzz(dt) {
+    if (this.hands.src !== 'pad') {
+      return;
+    }
+    const { car } = this.me;
+    const shift = car.gear !== this.wasGear;
+    this.wasGear = car.gear;
+    this.buzzMs = (this.buzzMs || 0) - dt;
+    if (shift && car.speed > 2) {
+      this.buzzMs = 110;
+      this.rumble(0.35, 0.2, 90);
+    } else if (this.buzzMs <= 0) {
+      this.buzzMs = 100;
+      let rough = 0;
+      let slide = 0;
+      for (const w of car.wheels) {
+        rough = Math.max(rough, w.rough);
+        slide = Math.max(slide, w.slide);
+      }
+      const a = car.speed > 3 ? clamp(rough * 0.6, 0, 0.6) : 0;
+      const b = car.speed > 3 ? clamp((slide - 1) * 0.22, 0, 0.4) : 0;
+      if (a > 0.05 || b > 0.05) {
+        this.rumble(a, b, 110);
+      }
+    }
   }
 
   rumble(strong, weak, ms) {

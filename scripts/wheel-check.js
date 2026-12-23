@@ -157,6 +157,20 @@ console.log('the bytes');
   await g.wheel.speak.send(1);
   ok('a Logitech G29 in its own seven bytes', g.base.log.at(-1).join(' ') === '0 17 8 255 128 0 0 0', g.base.log.at(-1).join(' '));
 
+  g.wheel.live = true;
+  g.wheel.lights(0.86);
+  await rest();
+  ok('and its rev lamps: four pairs of five near the red', g.base.log.at(-1).join(' ') === '0 248 18 15 0 0 0 0', g.base.log.at(-1).join(' '));
+  const n = g.base.log.length;
+  g.wheel.lights(0.86);
+  await rest();
+  ok('said once, and out when it is let go of', g.base.log.length === n);
+  await g.wheel.calm();
+  ok('with the force', g.base.log.at(-2)[3] === 0 && g.base.log.at(-1)[1] === 19);
+  s.wheel.live = true;
+  s.wheel.lights(0.9);
+  ok('a base whose lamps are not known is told nothing', s.base.log.at(-1)[1] === 5);
+
   const m = new FakeBase('mute');
   ok('one nobody can push is still read', speaker(m) === null && layout(m).size === 1);
 

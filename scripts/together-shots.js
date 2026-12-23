@@ -4927,7 +4927,14 @@ function onTheSea(b, map, { skill = 0.8, seed = 3, size = 'heavy' } = {}) {
  * down as it is set, with the time it was, and held to what the sea should have
  * been then: how long a page with no graphics card takes to draw a frame, or to
  * answer, is not in it. The closest of a dozen, for the readings the machine
- * held up between the two. */
+ * held up between the two. Whose clock is out is said beside it (whose()): the
+ * board is on this machine too, so its time is known to all three. */
+const whose = async (page, it) => {
+  const R = 60 * it.brk.period * it.brk.set.length;
+  const out = (sea, at) => ((sea - at / 1000 + R * 1.5) % R + R) % R - R / 2;
+  const [its, at, c] = await page.evaluate('[window.__downhill().clock.share ? window.__downhill().clock.share() : -1, Date.now(), window.__together().clock]');
+  return `the page has the board's time ${out(its, at).toFixed(3)} s out and knows it to ${c[0]} ms, its quickest answer ${c[1]} ms of ${c[2]}, the friend ${out(it.sea(), Date.now()).toFixed(3)}`;
+};
 async function seasApart(page, it) {
   let off = 9;
   for (let i = 0; i < 12; i += 1) {
@@ -4973,7 +4980,7 @@ async function sceneSurf(map = 'surf') {
     await landsIn(page);
     check('the friend on a board is drawn on one, and not as a quad', await page.until(`Boolean(${guest})`, 60000).then(() => true, () => false));
     const off = await seasApart(page, them);
-    check('and the two seas are one sea', off < 0.3, `${off.toFixed(3)} s apart`);
+    check('and the two seas are one sea', off < 0.3, `${off.toFixed(3)} s apart; ${await whose(page, them)}`);
     /* A rider is on the wave for half of its time and is out between. */
     const seen = await page.until(`(() => { const g = ${guest}; if (!g) return false; const w = ${DH}.wet; return g.z * ${D} > -120 && g.z * ${D} < 60 && w(g.x, g.y - 0.9, g.z) && !w(g.x, g.y + 1.6, g.z); })()`, 60000).then(() => true, () => false);
     check('they stand on its water, not in it and not over it', seen, JSON.stringify(await page.evaluate(`(() => { const g = ${guest}; return g ? { x: g.x, y: g.y, z: g.z } : null; })()`)));
@@ -5078,7 +5085,7 @@ async function sceneSurfRoom() {
     await wait(900);
     check('and B puts nobody on a board in the middle of it', !(await page.evaluate(`Boolean(${R})`)));
     let off = await seasApart(page, surfer);
-    check('one sea', off < 0.3, `${off.toFixed(3)} s apart`);
+    check('one sea', off < 0.3, `${off.toFixed(3)} s apart; ${await whose(page, surfer)}`);
     check('the other surfer is on it, on a wave they can both see', await yes(`Boolean(${guest})`, 60000));
     kite.s.link.raceSend({ t: 'drPit' });
     await page.until('window.__dogfight && window.__dogfight().state && window.__dogfight().state.phase === \'pit\'', 15000).catch(() => {});
@@ -5114,7 +5121,7 @@ async function sceneSurfRoom() {
     check('still surfing', await page.evaluate(`Boolean(${R}) && document.body.classList.contains('is-riding')`));
     await wait(5000);
     off = await seasApart(page, surfer);
-    check('and it is one sea again', off < 0.3, `${off.toFixed(3)} s apart`);
+    check('and it is one sea again', off < 0.3, `${off.toFixed(3)} s apart; ${await whose(page, surfer)}`);
     check('with the friend on it', await yes(`Boolean(${guest})`, 60000));
 
     /* A FRIEND ON THE WEB, who has neither of these waves. */
@@ -5143,7 +5150,7 @@ async function sceneSurfRoom() {
     await page.evaluate("(() => { const b = document.querySelector('.gs.is-setup .gs-go'); if (b) b.click(); return 1; })()");
     check('with the friend', await yes(`Boolean(${guest})`, 60000));
     off = await seasApart(page, surfer);
-    check('on one sea', off < 0.3, `${off.toFixed(3)} s apart`);
+    check('on one sea', off < 0.3, `${off.toFixed(3)} s apart; ${await whose(page, surfer)}`);
     check('that they stand on', await yes(`(() => { const g = ${guest}; if (!g) return false; const w = ${DH}.wet; return Math.abs(g.z) < 120 && w(g.x, g.y - 0.9, g.z) && !w(g.x, g.y + 1.6, g.z); })()`, 60000));
     await wait(1500);
     await shot('moved');

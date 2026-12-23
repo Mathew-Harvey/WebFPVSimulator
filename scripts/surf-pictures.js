@@ -1,6 +1,6 @@
 /*
- * surf-pictures.js: take every picture the menus have of the real surf spots
- * again, with one command:
+ * surf-pictures.js: take every picture the menus have of the surf spots again,
+ * Ryujin Point's and the eight real ones', with one command:
  *
  *   node scripts/surf-pictures.js              all of them
  *   node scripts/surf-pictures.js surfmotu     one spot, or a few
@@ -8,10 +8,10 @@
  *                                              1920 by 1080, into DIR
  *   node scripts/surf-pictures.js --only DIR   those alone, nothing in assets
  *
- * Three files a spot, as Ryujin Point has: assets/thumbs/<spot>.jpg, 960 by
- * 540, on the track page, the way in and the Steam slip; assets/cover, 1600
- * by 900, behind the loading screen; and assets/gate, 720 by 448, the panel
- * on the Mini games page. The first two are one picture, `wide`, with what
+ * Three files a spot: assets/thumbs/<spot>.jpg, 960 by 540, on the track
+ * page, the way in and the Steam slip; assets/cover, 1600 by 900, behind the
+ * loading screen; and assets/gate, 720 by 448, the panel on the Mini games
+ * page. The first two are one picture, `wide`, with what
  * the place is known by in it (`cover`, where that would be under the loading
  * screen's own words). The panel is another, `panel`: it is small,
  * cut to its middle band, and has its name and its stickers down the left and
@@ -30,9 +30,9 @@
  * What a pose can do is what the game does: the figure, its shapes, the fan
  * off the rail and the trail are src/maps/surf/surfers.js's.
  *
- * The lens is in the world's metres. `fov` is degrees from top to bottom,
- * and where a place is known by a photograph taken from a long way off, it
- * is as long as that one was.
+ * Where a place is known by a photograph taken from a long way off, the lens
+ * is as long as that one was (scripts/lib/surflens.js, which the films of the
+ * same places are taken through).
  *
  * This file is part of WebFPVSimulator.
  *
@@ -59,11 +59,22 @@ import { openPage } from '../tests/lib/page.js';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /*
- * A picture: { t, k, lens: { eye, at, fov }, surfer }.
- *   t   the sea's clock, seconds; k the wave the surfer is on
+ * A picture: { peel, k, day, air, lens, surfer }.
+ *   peel     how far down the line the lip is going over, metres: the curl is
+ *            the one thing in a picture that has to be somewhere, and the
+ *            second it is there is worked out. `t`, the sea's clock in
+ *            seconds, instead of it where the second is what matters
+ *   k        the wave the surfer is on
  *   day      which swell, 'clean', 'heavy' or 'giant'; heavy if it says none
  *   air      how many times clearer than it is the air may be: a photograph
  *            from a mile off waits for the day it is
+ *   lens     { eye, at, fov, on, atOn } or { past, off, up, by, at, fov }
+ *     `on` is what the metres are from: the world, 'wave' (the curl, y over
+ *     the sea) or 'surfer' (their board), x on from the crest and z down the
+ *     line, turned over on a left. `atOn` is the same for `at` alone.
+ *     `past` puts the lens the far side of something in the world, `off`
+ *     metres behind it and `up` over the sea, in line with the surfer but for
+ *     `by` metres. `fov` is degrees from top to bottom
  *   surfer   { kit, dz, u, aim, lean, yaw, crouch, tube, state, lift,
  *     level, trail }
  *     dz and u are [where, how fast, how fast that changes], now and per
@@ -73,26 +84,50 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
  *     board there are: inside a barrel the water takes all of it up over the
  *     roof, and a long one reads as a rope.
  */
+
+/* somebody in the barrel, or in the mouth of it: `dz` from the curl */
+const barrel = (dz, more = {}) => ({
+  dz: [dz, 2], u: [37.5, 0.6], tube: true, crouch: 0.7, trail: 0.5, ...more,
+});
+/* over their shoulder and out of it at what is outside: the picture a camera
+ * on a board behind them takes. As far back as the water has them, the lip is
+ * all the way over and there is a frame round the place */
+const out = (dz, peel, k, at, fov) => ({
+  peel, k, lens: { on: 'surfer', eye: [1.7, 0.9, -4.8], at, fov }, surfer: barrel(dz),
+});
+/* from in front of them with all of it behind */
+const front = (dz, peel, k, eye, at, fov) => ({
+  peel, k, lens: { on: 'surfer', eye, at, fov }, surfer: barrel(dz),
+});
+/* from the channel, in at the mouth, with the land past the end of it */
+const mouth = (dz, peel, k, eye, at, fov, u = 37.5) => ({
+  peel, k, lens: { on: 'wave', eye, at, fov }, surfer: barrel(dz, { dz: [dz, 3], u: [u, 0.6] }),
+});
+/* down a giant's face with the brake off */
+const down = (dz, u) => ({
+  dz: [dz, 8], u: [u, -4], aim: -25, crouch: 0.75, trail: 1.2,
+});
+const FORT = [494, 40, 286];
+const BELL = [266, 4, 370];
+
 export const SHOTS = {
-  /* a left over a reef: from the boats' side, in through the mouth of it to
-   * the green mountain and the judges' tower on its legs */
+  /* the one on the web, and the snow on its mountain is the first thing in
+   * the game anybody knows: from inside it, with the lip round the lot */
+  surf: {
+    file: 'ryujin-point',
+    wide: out(-14, 30, 5, [3, 1.9, 9], 68),
+    near: mouth(3, 20, 5, [11, 1.9, 13], [8.6, 3.8, -5], 56),
+    panel: out(-9, 20, 5, [3.4, 1.7, 9], 58),
+  },
+  /* a left over a reef: out of it at the boats and the end of the island, and
+   * from the boats at it, with the green ridges it is under */
   surfmotu: {
     file: 'motu-mana',
-    wide: {
-      t: 145, k: 9,
-      lens: { eye: [14, 2.4, -1.3], at: [19.4, 3.2, -24.3], fov: 60 },
-      surfer: { dz: [1.5, 1], u: [38, 0], tube: true, aim: 2, crouch: 0.7, trail: 0.4 },
-    },
+    wide: out(-13, -10, 5, [2.4, 1.7, 9], 68),
     near: {
-      t: 145, k: 9,
-      lens: { eye: [19.5, 2, -22.3], at: [14.8, 3.6, -6.3], fov: 46 },
-      surfer: { dz: [-7, 2], u: [37, 1], tube: true, crouch: 0.7, trail: 0.4 },
+      peel: -20, k: 5, lens: { on: 'surfer', eye: [5, 1.8, 24], at: [8.6, 2.9, 0], fov: 36 }, surfer: barrel(1),
     },
-    panel: {
-      t: 145, k: 9,
-      lens: { eye: [18.5, 2, -20], at: [13.3, 2.8, -6.3], fov: 44 },
-      surfer: { dz: [-7, 2], u: [37.5, 1], tube: true, crouch: 0.7, trail: 0.3 },
-    },
+    panel: front(0, -20, 5, [3.6, 0.5, 5], [1.7, 1.2, -1], 54),
   },
   /* the photograph everybody has seen, and it is taken from a mile inland
    * down the longest lens there is: the fort, the red light and the crowd
@@ -100,140 +135,75 @@ export const SHOTS = {
   surfforte: {
     file: 'forte-grande',
     wide: {
-      t: 64.2, k: 3, day: 'giant', air: 8,
-      lens: { eye: [1250, 100, 705], at: [494.5, 37, 286], fov: 2.7 },
-      surfer: { dz: [24, 9], u: [42, -6], aim: -35, crouch: 0.7, yaw: 0.9, lean: 0.5 },
+      peel: 40, k: 3, day: 'giant', air: 8,
+      lens: { past: FORT, off: 870, up: 104, by: -14, at: [494, 42, 286], fov: 2.8 },
+      surfer: down(14, 42),
     },
     /* the loading screen has its name where the light would be */
     cover: {
-      t: 64.2, k: 3, day: 'giant', air: 8,
-      lens: { eye: [1250, 100, 705], at: [479, 40.8, 314], fov: 3.6 },
-      surfer: { dz: [24, 9], u: [42, -6], aim: -35, crouch: 0.7, yaw: 0.9, lean: 0.5 },
+      peel: 60, k: 3, day: 'giant', air: 8,
+      lens: { past: FORT, off: 870, up: 104, by: -14, at: [480, 42, 310], fov: 3.3 },
+      surfer: down(14, 42),
     },
     near: {
-      t: 102, k: 5, day: 'giant',
-      lens: { eye: [146, 3, 74], at: [118.1, 13, 91], fov: 48 },
-      surfer: { dz: [9, 7, 3], u: [36.5, -6, 2], aim: -35, crouch: 0.8, yaw: 1.2, lean: 0.7, trail: 0.5 },
+      peel: 60, k: 3, day: 'giant',
+      lens: { on: 'surfer', eye: [20, -2, 16], at: [0, 5, -3], fov: 56 },
+      surfer: down(16, 38),
     },
     panel: {
-      t: 102, k: 5, day: 'giant',
-      lens: { eye: [143, 3, 74], at: [127, 10.6, 105], fov: 42 },
-      surfer: { dz: [9, 7, 3], u: [36.5, -6, 2], aim: -35, crouch: 0.8, yaw: 1.2, lean: 0.7, trail: 0.3 },
+      peel: 60, k: 3, day: 'giant',
+      lens: { on: 'surfer', eye: [5.6, 0.2, -5.4], at: [1.2, 1.9, 2], fov: 60 },
+      surfer: down(16, 36),
     },
   },
   /* the red cliffs, seen from inside it */
   surfniho: {
     file: 'niho-nui',
-    wide: {
-      t: 97, k: 5,
-      lens: { eye: [79.9, 4, 35.9], at: [89.9, 7, 73.9], fov: 60 },
-      surfer: { dz: [-7, 2], u: [37, 1], tube: true, crouch: 0.7, trail: 0.4 },
-    },
-    near: {
-      t: 99, k: 5,
-      lens: { eye: [123.9, 2.6, 105.7], at: [113.4, 6.4, 85.7], fov: 46 },
-      surfer: { dz: [-6, 3], u: [36, 0.5], tube: true, crouch: 0.7, trail: 0.4 },
-    },
-    panel: {
-      t: 97, k: 5,
-      lens: { eye: [78.9, 2.4, 46.9], at: [79.9, 3.4, 73.9], fov: 48 },
-      surfer: { dz: [-0.5, 3], u: [37.5, -1], aim: -10, crouch: 0.7, yaw: -0.9, lean: 0.4, trail: 0.3 },
-    },
+    wide: out(-18, 50, 5, [3, 1.8, 9], 70),
+    near: mouth(3, 40, 5, [12, 2.2, 12], [9, 4.4, -5], 60),
+    panel: out(-10, 40, 5, [3.4, 1.6, 9], 60),
   },
-  /* the white ball on its bluff, over the end of the white water */
+  /* the white ball on its bluff, over the end of the white water: half a mile
+   * off, so from a long way down the line with the lens that brings it in */
   surffog: {
     file: 'foghorn-ledge',
     wide: {
-      t: 104, k: 5,
-      lens: { eye: [172, 3, 146], at: [161.5, 8, 106], fov: 38 },
-      surfer: { dz: [3, 4], u: [37, -3], aim: -25, crouch: 0.7, yaw: 1, lean: 0.6, trail: 0.8 },
+      peel: 75, k: 5, lens: { on: 'surfer', eye: [16, 2.8, 40], at: [15, 3.8, 0], fov: 28 }, surfer: barrel(3),
     },
-    near: {
-      t: 104, k: 5,
-      lens: { eye: [160, 2.4, 122.6], at: [152.5, 5.8, 104.6], fov: 42 },
-      surfer: { dz: [2, 4], u: [36, -4], aim: -35, crouch: 0.8, yaw: 1.1, lean: 0.7, trail: 0.9 },
-    },
-    panel: {
-      t: 104, k: 5,
-      lens: { eye: [149, 2.4, 88.6], at: [150, 3.4, 115.6], fov: 48 },
-      surfer: { dz: [-0.5, 3], u: [37.5, -1], aim: -10, crouch: 0.7, yaw: -0.9, lean: 0.4, trail: 0.3 },
-    },
+    near: mouth(3, 70, 5, [11, 2, 12], [11.4, 4, -5], 58),
+    panel: out(-9, 40, 5, [2.6, 1.7, 9], 62),
   },
-  /* off the step in the face of it, under the cliff */
+  /* on the edge of the step in the face of it, under the cliff */
   surfstair: {
     file: 'devils-stair',
-    wide: {
-      t: 84, k: 5,
-      lens: { eye: [-12.7, 2.6, -7.6], at: [-19.7, 5, -29.6], fov: 48 },
-      surfer: { dz: [2, 3], u: [36, -6], state: 'air', lift: [1.5, 1], aim: -20, crouch: 0.4, level: 0.6 },
-    },
-    near: {
-      t: 84, k: 5,
-      lens: { eye: [-14.7, 2.2, -5.6], at: [-21.7, 4.6, -18.6], fov: 44 },
-      surfer: { dz: [5, 3], u: [36, -6], state: 'air', lift: [1.2, 1], aim: -15, crouch: 0.5, level: 0.7 },
-    },
-    panel: {
-      t: 84, k: 5,
-      lens: { eye: [-21.2, 2.4, -38.6], at: [-21.7, 3.4, -11.6], fov: 48 },
-      surfer: { dz: [-2, 3], u: [37.5, 0.5], tube: true, crouch: 0.7, trail: 0.3 },
-    },
+    wide: mouth(2, -20, 5, [8, 1.8, 12], [7, 3.2, -3], 54, 39),
+    near: out(-10, -20, 5, [3, 1.7, 9], 66),
+    panel: out(-9, 0, 5, [3.2, 1.6, 9], 60),
   },
   /* no land for a hundred miles, so what says where it is is the bell */
   surfbank: {
     file: 'hundred-mile-bank',
     wide: {
-      t: 118.6, k: 5,
-      lens: { eye: [302, 6, 485], at: [261, 7.6, 370], fov: 9.6 },
-      surfer: { dz: [27, 8], u: [39, -4], aim: -25, crouch: 0.7, yaw: 1, lean: 0.7, trail: 1.5 },
+      peel: 60, k: 5, lens: { past: BELL, off: 80, up: 6, by: 4, at: [0, -1.4, 0], atOn: 'surfer', fov: 7.6 }, surfer: barrel(4, { dz: [4, 3], u: [38, -1] }),
     },
-    near: {
-      t: 116, k: 5,
-      lens: { eye: [159.6, 3.4, 84.5], at: [142.6, 9.6, 61.5], fov: 46 },
-      surfer: { dz: [11, 6], u: [34, -3], aim: -15, crouch: 0.8, yaw: 1.2, lean: 0.9 },
-    },
-    panel: {
-      t: 116, k: 5,
-      lens: { eye: [159.6, 2.4, 34.5], at: [150.6, 6, 66.5], fov: 40 },
-      surfer: { dz: [0, 3], u: [37.5, -1], aim: -10, crouch: 0.7, yaw: -0.9, lean: 0.4, trail: 0.3 },
-    },
+    near: mouth(3, -40, 5, [13, 2, 14], [10, 5, -5], 60),
+    panel: out(-10, -40, 2, [2.6, 1.8, 9], 62),
   },
   /* it breaks a stone's throw from the sand, and the sand is the best seat */
   surfcannon: {
     file: 'cannon-reef',
-    wide: {
-      t: 84, k: 5,
-      lens: { eye: [175, 8, -62], at: [70, 1.6, -63.5], fov: 11.5 },
-      surfer: { dz: [-1, 1], u: [37, 0.5], tube: true, aim: -3, crouch: 0.7, trail: 0.6 },
-    },
+    wide: mouth(1, -20, 5, [7, 1.6, 7.5], [5.2, 2.4, -4], 56),
     near: {
-      t: 81, k: 5,
-      lens: { eye: [24.9, 2.2, -31.6], at: [29.7, 3, -52.6], fov: 60 },
-      surfer: { dz: [0, 1], u: [37, 0.5], tube: true, aim: -3, crouch: 0.7, trail: 0.4 },
+      peel: -35, k: 5, lens: { eye: [175, 8, -62], at: [1, 0.9, 1], atOn: 'surfer', fov: 8.5 }, surfer: barrel(-1),
     },
-    panel: {
-      t: 78.7, k: 5,
-      lens: { eye: [7.9, 2.2, -27.7], at: [4.2, 2.8, -10.7], fov: 40 },
-      surfer: { dz: [-6, 3], u: [37, 0.5], tube: true, crouch: 0.7, trail: 0.3 },
-    },
+    panel: front(-1, -25, 5, [3.4, 0.4, 4.4], [1.5, 1.1, -1], 54),
   },
   /* the castle and the flat mountain, and the low sun through the lip */
   surfbanshee: {
     file: 'banshee-head',
-    wide: {
-      t: 87.7, k: 5,
-      lens: { eye: [14.8, 3, -54], at: [14.8, 6.8, -28], fov: 46 },
-      surfer: { dz: [-9, 1.5], u: [40, 0.7], tube: true, crouch: 0.7, trail: 0.4 },
-    },
-    near: {
-      t: 87.7, k: 5,
-      lens: { eye: [11.3, 2.4, -36], at: [8.4, 4.2, -19], fov: 40 },
-      surfer: { dz: [-9, 3], u: [37, 0.7], tube: true, crouch: 0.7, trail: 0.4 },
-    },
-    panel: {
-      t: 87.7, k: 5,
-      lens: { eye: [11.3, 2.4, -36], at: [7, 3.1, -19], fov: 40 },
-      surfer: { dz: [-9, 3], u: [37.5, 0.7], tube: true, crouch: 0.7, trail: 0.3 },
-    },
+    wide: mouth(-1, -40, 5, [11, 1.9, 12], [9.4, 3.7, -5], 56),
+    near: out(-15, -30, 5, [2.6, 1.6, 9], 70),
+    panel: front(-2, -40, 5, [3.6, 0.4, 5], [2, 1.2, -1], 54),
   },
 };
 
@@ -254,78 +224,50 @@ export function pose(shot) {
   if (G.brk.size.id !== day) {
     G.setSize(day);
   }
-  /*
-   * A LONG LENS BRINGS A THING NEAR, and the pen has to know. What is drawn
-   * round in ink, and what is taken for the sky and glows as it does, is
-   * told by how far off it is, for the lens a pilot has: a fort through a
-   * long one is as big in the picture as one across the road and had no
-   * line on it.
-   */
-  const near = Math.max(1, Math.tan((60 * Math.PI) / 360) / Math.tan(((shot.lens.fov || 85) * Math.PI) / 360));
-  const pen = S.view.post.ink.mat.uniforms;
-  S.pen = S.pen || { start: pen.uFadeStart.value, end: pen.uFadeEnd.value, sky: pen.uSkyDepth.value };
-  pen.uFadeStart.value = S.pen.start * near;
-  pen.uFadeEnd.value = S.pen.end * near;
-  pen.uSkyDepth.value = Math.min(S.pen.sky * near, pen.uFar.value * 0.9);
-  /*
-   * AND THE PLACE HAS TO KNOW TOO. A boat, a crowd and a tree far off are drawn
-   * plainer (src/maps/surf/build.js, as the scene is drawn), told by how far the
-   * camera is: the bell buoy, filling a quarter of the picture, was drawn with
-   * no legs. So while that is asked, and only then, the camera is as near as
-   * its lens makes it.
-   */
-  const { scene } = S.view;
-  if (!S.asked) {
-    S.asked = scene.onBeforeRender;
-    scene.onBeforeRender = (...all) => {
-      const eye = S.shell.camera.position;
-      const was = eye.clone();
-      eye.set(...S.close);
-      S.asked.apply(scene, all);
-      eye.copy(was);
-    };
-  }
-  S.close = shot.lens.at.map((v, i) => v + (shot.lens.eye[i] - v) / near);
-  /*
-   * The water as well: its paint is plainer the further off it is, and a swell
-   * well out is let go flat (src/maps/surf/sea.js, `dist`), which
-   * through the longest lens was the wave the picture is of. It has no number
-   * of its own for a lens, so it is given one here.
-   */
-  if (!S.reach) {
-    S.reach = { value: 1 };
-    const line = 'vec3 dir = to / dist;';
-    let found = 0;
-    scene.traverse((o) => {
-      const m = o.material;
-      if (m && m.fragmentShader && m.fragmentShader.includes(line) && !m.uniforms.uReach) {
-        m.uniforms = { ...m.uniforms, uReach: S.reach };
-        m.fragmentShader = `uniform highp float uReach;\n${m.fragmentShader.replace(line, `${line}\n  dist /= uReach;`)}`;
-        m.needsUpdate = true;
-        found += 1;
+  const { k, surfer: s } = shot;
+  const B = G.brk;
+  /* the second the curl is where the picture has it */
+  let { t } = shot;
+  if (t === undefined) {
+    let a = k * B.period - 60;
+    let b = k * B.period + 200;
+    for (let i = 0; i < 50; i += 1) {
+      const m = (a + b) / 2;
+      if ((B.peelZ(k, m) - shot.peel) * B.dir < 0) {
+        a = m;
+      } else {
+        b = m;
       }
-    });
-    if (!found) {
-      throw new Error('surf-pictures: the sea no longer says how far off it is in the words this looks for (src/maps/surf/sea.js, dist)');
     }
+    t = (a + b) / 2;
   }
-  S.reach.value = near;
-  /* how far the eye goes through the air of the place, for a lens that long */
-  const thin = shot.air || 1;
-  const { fog } = S.view.scene;
-  S.air = S.air || { near: fog.near, far: fog.far, seas: new Map() };
-  fog.near = S.air.near * thin;
-  fog.far = S.air.far * thin;
-  S.view.scene.traverse((o) => {
-    const u = o.material && o.material.uniforms && o.material.uniforms.uAir;
-    if (u) {
-      const was = S.air.seas.get(u) || u.value.clone();
-      S.air.seas.set(u, was);
-      u.value.set(was.x * thin, was.y * thin, was.z / thin, was.w);
-    }
-  });
-  const { t, k, surfer: s } = shot;
-  S.lens(shot.lens);
+  const curl = [B.crestX(k, t) - B.bow(B.peelZ(k, t)), 0, B.peelZ(k, t)];
+  const first = (v) => (Array.isArray(v) ? v[0] : v);
+  const him = {};
+  if (s) {
+    B.raw.point(him, k, first(s.u), B.raw.peelZ(k, t) + first(s.dz), t);
+  }
+  const from = { wave: curl, surfer: [him.x, him.y, him.z * B.dir] };
+  const world = (v, on) => (from[on] ? [from[on][0] + v[0], from[on][1] + v[1], from[on][2] + v[2] * B.dir] : v);
+  const { lens: L0 } = shot;
+  const lens = { at: world(L0.at, L0.atOn || L0.on), fov: L0.fov || 85 };
+  if (L0.past) {
+    /* the far side of something in the world from the surfer, looking over it
+     * at them: `off` metres behind it, `up` metres over the sea */
+    const [x, y, z] = L0.past;
+    const [dx, dz] = [x - from.surfer[0], z - from.surfer[2]];
+    const l = Math.hypot(dx, dz) || 1;
+    const by = L0.by || 0;
+    lens.eye = [x + (dx * L0.off + dz * by) / l, L0.up, z + (dz * L0.off - dx * by) / l];
+    lens.about = [x, y, z];
+  } else {
+    lens.eye = world(L0.eye, L0.on);
+  }
+  S.lens(lens);
+  /* what else has to know how long the lens is, and how clear the air is */
+  S.long = S.long || new S.SurfLens(S.view.scene, S.view.post.ink.mat.uniforms);
+  S.long.set({ ...lens, air: shot.air || 1 });
+
   const at = (v, d) => (Array.isArray(v) ? v[0] + (v[1] || 0) * d + 0.5 * (v[2] || 0) * d * d : v);
   const P = {};
   const Q = {};
@@ -402,6 +344,8 @@ export async function openSpot(map) {
     await page.close();
     throw new Error(`${map}: ${error}`);
   }
+  await page.evaluate("import('/scripts/lib/surflens.js').then((m) => { window.__stills.SurfLens = m.SurfLens; })");
+  await page.until('Boolean(window.__stills.SurfLens)', 20000);
   return page;
 }
 

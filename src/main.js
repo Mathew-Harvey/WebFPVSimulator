@@ -162,7 +162,7 @@ import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
 import {
   padRowKey, pageShell, pollPadRow, setPadSource,
 } from './ui/padkeys.js';
-import { padExtras } from './steam/pad.js';
+import { forgetPads, padExtras } from './steam/pad.js';
 import {
   Parked, QUIET_MS, reading, roundOf, stillOut,
 } from './game/rideround.js';
@@ -13850,6 +13850,8 @@ export async function boot({ loading, bootStart, mapId }) {
        * by however long the pilot spent reading the banner. */
       prevWall = nowWall;
     }
+    /* what was pressed since the frame before has had its look */
+    forgetPads();
   }
 
   function frameBody(nowWall) {

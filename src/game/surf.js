@@ -205,6 +205,24 @@ const OVER = 1.7;
 
 /* How long the look of it takes to come round, s. */
 const LOOK_S = 0.3;
+/* and how far it goes ahead of a turn, m, on to where the nose will be in
+ * LEAD_S: whoever films a turn looks into it before it is made. */
+const LEAD = 1.5;
+const LEAD_S = 0.3;
+/* How fast a head goes round, on the board, rad/s. */
+const HEAD_ROUND = 5;
+/* and how far up or down it looks, rad. */
+const LOOKS_UP = 0.85;
+/* How far ahead it sees the water coming at it, s, how long it takes to be out
+ * of the way of it, out from in it, and to come back, s, and how much room it
+ * wants, m. */
+const SEES_IT = 0.45;
+const RISE_S = 0.38;
+const OUT_S = 0.2;
+const SINK_S = 1.1;
+const DRY = 0.9;
+/* and how far it goes up for that before it comes in closer instead, m. */
+const CLOSER = 1.4;
 
 /* A friend's lens, as src/game/ride.js has it. */
 const FILM_TILT = (25 * Math.PI) / 180;
@@ -225,6 +243,11 @@ const TELL_MS = 6000;
  */
 const LATE_MOST = 3;
 const CATCH_UP = 0.5;
+/* And a page whose every picture is a hitch: past this many seconds each, all
+ * of one counts. A frame is a tenth of a second at the most to the rest of the
+ * game, and at four a second a surfer was left behind for good, half a second
+ * out from everybody else on that wave. */
+const SLOW_PAGE = 0.07;
 /* A rival's best wave, between two of the player's: how long, s. */
 const RIVAL_S = 5;
 /* What the panel gives a run ahead of the white water for it to be a move worth
@@ -367,6 +390,10 @@ export class Surf {
     this.fm = new THREE.Matrix4();
     this.acc = 0;
     this.t = this.shared ? this.shared() : at.clock.t;
+    /* when the last frame was, ms, and how long they are lately, s */
+    this.wallAt = 0;
+    this.wall = 0;
+    this.pace = 0;
     this.flash = '';
     this.flashMs = 0;
     this.note = '';
@@ -785,7 +812,7 @@ export class Surf {
     this.model.on(B);
     this.model.reset(this.k, this.startAt);
     this.lesson.runs = (this.model.panel.run || 1) >= RUNS_PAY;
-    this.wants = this.wanted();
+    this.lead = this.wanted();
     this.dot();
     this.model.mode = this.mode;
     this.model.net = this.net;
@@ -1284,7 +1311,7 @@ export class Surf {
       lists: { list: listFor(this.spot), way: this.mode },
       rows: [
         ...(spots.length > 1 ? [{
-          name: 'Spot',
+          name: 'Track',
           value: spot.name,
           small: shut ? 'On Steam' : spot.facts[0],
           turn: (d) => {
@@ -1434,8 +1461,7 @@ export class Surf {
     cam[0] = x + 30 + B.size.h * 1.6;
     cam[1] = 3.5 + B.size.h * 0.2;
     cam[2] = (z + 52) * B.dir;
-    this.give = 0;
-    this.dry(cam, this.people.self, false);
+    this.dry(cam, this.people.self, false, -1);
     cam[3] = x;
     cam[4] = B.size.h * 0.5;
     cam[5] = (z + 6) * B.dir;
@@ -1471,6 +1497,8 @@ export class Surf {
     this.eyes = false;
     /* out in front of them and off the wave, with the lip coming after */
     const cam = this.cam;
+    const cut = !this.off || this.of !== take;
+    this.of = take;
     if (!this.off) {
       this.off = [S.x, S.y, S.z];
     }
@@ -1490,8 +1518,7 @@ export class Surf {
     cam[0] += 5 * this.sunk;
     cam[1] += (3 + 0.45 * this.at.brk.size.h) * this.sunk;
     cam[2] += 4 * this.sunk * this.at.brk.dir;
-    this.give = 0;
-    this.dry(cam, S, false);
+    this.dry(cam, S, false, cut ? -1 : dt);
     cam[3] = S.x;
     /* above the card that says who it is, where there is one */
     cam[4] = S.y * 0.7 + this.off[1] * 0.3 + (this.state === 'rival' ? -1.8 : 1.4);
@@ -1852,6 +1879,8 @@ export class Surf {
     q.vz = m.vz * d;
     q.crouch = m.crouch;
     q.lean = m.lean * d;
+    /* what is asked of them, which the body does before the board can */
+    q.want = (m.want || 0) * d;
     q.yaw = (m.yaw || 0) * d;
     q.rel = m.rel;
     q.u = m.u;
@@ -1913,6 +1942,12 @@ export class Surf {
     if (this.hud) {
       this.hud.box.classList.toggle('is-paused', paused);
     }
+    if (this.shared) {
+      const now = performance.now();
+      this.wall = this.wallAt ? Math.min(2, (now - this.wallAt) / 1000) : 0;
+      this.wallAt = now;
+      this.pace += (Math.min(1, this.wall) - this.pace) * 0.15;
+    }
     this.water(dtMs);
     this.padPress(dtMs, paused || Boolean(this.edit || this.setup) || this.busy());
     if (this.edit) {
@@ -1971,6 +2006,9 @@ export class Surf {
       /* on the room's clock: nudged, or after a hitch caught up with, and
        * jumped only where it is too far off for that or there is no wave to
        * lose by it */
+      if (this.pace > SLOW_PAGE) {
+        dt = Math.max(dt, this.wall);
+      }
       const off = this.shared() - (this.t + dt);
       const idle = this.state === 'over' || this.state === 'done' || (this.state === 'sit' && this.t + off < this.startAt);
       if (Math.abs(off) > (idle ? 0.5 : LATE_MOST)) {
@@ -2145,7 +2183,7 @@ export class Surf {
     S.z += S.vz * a;
     if (m.state === 'ride' || m.state === 'tow') {
       /* on the face as it is now, and not where a straight line has it */
-      const P = this.at.brk.point(this.P || (this.P = {}), m.k, m.u, S.z, this.t);
+      const P = m.under(this.P || (this.P = {}), m.u, S.z * m.dir, this.t);
       S.x = P.x;
       S.y = P.y;
     }
@@ -2155,6 +2193,7 @@ export class Surf {
     S.claim = m.state === 'out' && this.card.score > 5.5;
     S.since = this.goAt ? this.t - this.goAt : -1;
     S.z0 = this.goZ;
+    this.people.steady(S, this.t);
     if (this.camMode === 'board' && !this.edit) {
       this.nearly = true;
     }
@@ -2373,7 +2412,8 @@ export class Surf {
     const roof = kind === 'tube' ? Math.max(0, m.high - 0.3) * h * 0.55 : 0;
     const ty = H[1] * big - (kind === 'tow' ? LOW_ROPE : LOW) * tall - roof + (kind === 'ride' ? 1.6 * clamp(0.45 - m.high, -0.5, 0.45) : 0) + n * LIP[1] - duck * Math.max(0, m.high - 0.3) * h * 0.42;
     const tz = H[2] * big + w * 2.8 + n * LIP[2];
-    if (!this.off) {
+    const cut = !this.off;
+    if (cut) {
       this.off = [tx, ty, tz];
       this.offV = [0, 0, 0];
       this.look = [0, 1, 3.2];
@@ -2387,12 +2427,15 @@ export class Surf {
     cam[0] = S.x + this.off[0];
     cam[1] = S.y + this.off[1];
     cam[2] = S.z + this.off[2] * B.dir;
-    this.dry(cam, S, kind === 'tube', dt);
+    this.dry(cam, S, kind === 'tube', cut ? -1 : dt);
     /* looking past them down the line: at the shoulder in the open, at the
      * way out in a barrel */
-    const lx = kind === 'tube' ? -0.2 : -0.5 - 0.6 * w;
-    const ly = kind === 'tube' ? 0.95 : 1.15 + OVER * tall;
-    const lz = kind === 'tube' ? 5 : (kind === 'down' ? 0 : 3.4 + n * LIP[3]);
+    /* and where the nose is about to be, which is right of it by the turn */
+    const far = kind === 'ride' ? LEAD : 0;
+    const by = clamp(m.yaw * LEAD_S, -0.8, 0.8) * B.dir;
+    const lx = kind === 'tube' ? -0.2 : -0.5 - 0.6 * w + far * (S.fx + (S.fy * S.nz - S.fz * S.ny) * by);
+    const ly = kind === 'tube' ? 0.95 : 1.15 + OVER * tall + far * (S.fy + (S.fz * S.nx - S.fx * S.nz) * by);
+    const lz = kind === 'tube' ? 5 : (kind === 'down' ? 0 : 3.4 + n * LIP[3] - 0.7 * far + far * B.dir * (S.fz + (S.fx * S.ny - S.fy * S.nx) * by));
     spring(this.look, this.lookV, 0, lx, LOOK_S, dt);
     spring(this.look, this.lookV, 1, ly, LOOK_S, dt);
     spring(this.look, this.lookV, 2, lz, LOOK_S, dt);
@@ -2423,16 +2466,30 @@ export class Surf {
    * from the wall of it, where there is room, and only with none there in
    * toward the surfer. The wall comes at a lens hung behind somebody going in
    * faster than the lens would ease away from it, so it gives at once and
-   * takes its time coming back. */
-  dry(cam, S, inside, dt = 0) {
+   * takes its time coming back. `dt` under nought is a cut: there is no last
+   * picture for it to come on from, and it is put where it would end up. */
+  dry(cam, S, inside, dt) {
     const B = this.at.brk;
+    const cut = dt < 0;
+    if (cut) {
+      this.give = 0;
+      this.pull = 1;
+      this.up = [0];
+      this.upV = [0];
+      this.nearV = [0];
+    }
     const back = 1 - Math.exp(-Math.max(0, dt) * 1.6);
+    const L = this.up || (this.up = [0]);
+    const V = this.upV || (this.upV = [0]);
     if (inside) {
+      /* no going up and over in there: whatever it was up by is let down */
+      spring(L, V, 0, 0, RISE_S, dt);
+      cam[1] += L[0];
       /*
        * Room is looked for a step out from the wall, and where there is none,
        * for the barrel is shut back there, nearer to the surfer. It is walked
-       * to and not jumped to, unless the lens is in the water already: all of
-       * it at once turned the whole picture in one frame.
+       * to and not jumped to, and quicker if the lens is in the water already:
+       * all of it at once turned the whole picture in one frame.
        */
       const x = cam[0];
       const y = cam[1];
@@ -2449,12 +2506,10 @@ export class Surf {
         }
       }
       out = Math.min(out, 1.8);
-      let give = out > this.give ? Math.min(out, this.give + 6 * dt) : this.give + (out - this.give) * back;
-      let pull = u < this.pull ? Math.max(u, this.pull - 2.4 * dt) : this.pull + (u - this.pull) * back;
-      if (this.walled(S, pull, give - 0.25)) {
-        give = out;
-        pull = u;
-      }
+      const wet = cut ? 1e3 : (this.walled(S, this.pull, this.give - 0.25) ? 3 : 1);
+      const step = wet * Math.abs(dt);
+      const give = out > this.give ? Math.min(out, this.give + 6 * step) : this.give + (out - this.give) * back;
+      const pull = u < this.pull ? Math.max(u, this.pull - 2.4 * step) : this.pull + (u - this.pull) * back;
       this.give = give;
       this.pull = pull;
       const y0 = Math.min(S.y + 0.9, y);
@@ -2463,14 +2518,75 @@ export class Surf {
       cam[2] = S.z + (z - S.z) * pull;
       return;
     }
-    this.pull = 1;
     this.give -= this.give * back;
     cam[0] += this.give;
-    const D = B.depth(cam[0], cam[1], cam[2], this.t);
-    const under = D.wet ? D.top : D.under;
-    if (cam[1] < under + 0.9) {
-      cam[1] = under + 0.9;
+    /*
+     * OVER THE WATER, and before it gets there. The lens hangs back along the
+     * line, and the line is what is falling down: it was let alone till the
+     * white water had it, and then it was on top of it, up to nineteen metres
+     * in one picture. The sea says what it is about to be. So with the lip on
+     * its way the quad is closer in to whoever it is filming, where the wave has
+     * not broken yet; and where there is no closer to go it is on its way up
+     * over it, as whoever flew one would be.
+     */
+    const x = cam[0];
+    const y = cam[1];
+    const z = cam[2];
+    const y0 = Math.min(S.y + 1.2, y);
+    let to = 1;
+    /* (what is coming is looked at in one picture and what is there in the
+     * next: it is a hundred sums, and neither is ever a surprise) */
+    this.odd = !this.odd;
+    if (cut || this.odd) {
+      this.soon = this.wants(x + S.vx * SEES_IT, y, z + S.vz * SEES_IT, this.t + SEES_IT);
     }
+    let { soon } = this;
+    if (soon > CLOSER && S.state !== DOING.down) {
+      for (to = 0.85; to > 0.36; to -= 0.12) {
+        const cx = S.x + (x - S.x) * to + S.vx * SEES_IT;
+        const cz = S.z + (z - S.z) * to + S.vz * SEES_IT;
+        if (this.wants(cx, y0 + (y - y0) * to, cz, this.t + SEES_IT) < CLOSER) {
+          break;
+        }
+      }
+    }
+    const W = this.near2 || (this.near2 = [0]);
+    W[0] = this.pull;
+    this.nearV = this.nearV || [0];
+    if (cut) {
+      W[0] = to;
+    } else {
+      spring(W, this.nearV, 0, to, to < W[0] ? RISE_S : SINK_S, dt);
+    }
+    this.pull = clamp(W[0], 0.3, 1);
+    if (this.pull < 0.999) {
+      cam[0] = S.x + (x - S.x) * this.pull;
+      cam[1] = y0 + (y - y0) * this.pull;
+      cam[2] = S.z + (z - S.z) * this.pull;
+      soon = this.wants(cam[0] + S.vx * SEES_IT, cam[1], cam[2] + S.vz * SEES_IT, this.t + SEES_IT);
+    }
+    if (cut || !this.odd || this.here > 0 || L[0] > 0.05) {
+      this.here = this.wants(cam[0], cam[1], cam[2], this.t);
+    }
+    const now = this.here;
+    /* and not up into the roof of it, where there is a roof */
+    const roof = now === 0 && L[0] > 0.3 && B.depth(cam[0], cam[1] + L[0] + 0.4, cam[2], this.t).wet;
+    const want = roof ? 0 : Math.max(now, soon);
+    /* in it, it is out as quickly as there is to be out and no quicker: a burst
+     * through white water, where it was a cut to another place */
+    if (cut) {
+      L[0] = want;
+    } else {
+      spring(L, V, 0, want, roof || L[0] < now - DRY ? OUT_S : (want > L[0] ? RISE_S : SINK_S), dt);
+    }
+    cam[1] += L[0];
+  }
+
+  /* How far up the lens would have to go from there to be well clear of the
+   * water at t. */
+  wants(x, y, z, t) {
+    const D = this.at.brk.depth(x, y, z, t);
+    return Math.max(0, (D.wet ? D.top : D.under) + DRY - y);
   }
 
   /* Is the lens in the water, `u` of its way out from the surfer and `out`
@@ -2491,8 +2607,26 @@ export class Surf {
     L.ready = true;
     /* the eyes go down the line, where the wave is going, more than the board
      * does: in the barrel that is the way out of it */
-    this.v3.set(S.fx + (S.tube ? 0.25 : 0), S.fy * (S.tube ? 0.15 : 0.5), S.fz + (S.tube ? 1 : 0.35) * this.at.brk.dir).normalize();
-    L.f.lerp(this.v3, k).normalize();
+    const fx = S.fx + (S.tube ? 0.25 : 0);
+    const fz = S.fz + (S.tube ? 1 : 0.35) * this.at.brk.dir;
+    /*
+     * Round and up are two things, and a head does the one at a time: never
+     * straight up a wall or down one, for there is no way up in that and the
+     * picture went right over on its way past it, and never round faster than a
+     * head goes. A board landed tail first turned the lot about in one picture.
+     */
+    const steep = Math.sqrt(fx * fx + fz * fz);
+    const way = Math.atan2(fx, fz);
+    const high = clamp(Math.atan2(S.fy * (S.tube ? 0.15 : 0.5), steep), -LOOKS_UP, LOOKS_UP);
+    if (k === 1 || L.way === undefined) {
+      L.way = way;
+      L.high = high;
+    }
+    let by = way - L.way;
+    by -= 2 * Math.PI * Math.round(by / (2 * Math.PI));
+    L.way += clamp(by * k, -HEAD_ROUND * dt, HEAD_ROUND * dt);
+    L.high += clamp((high - L.high) * k, -HEAD_ROUND * dt, HEAD_ROUND * dt);
+    L.f.set(Math.sin(L.way) * Math.cos(L.high), Math.sin(L.high), Math.cos(L.way) * Math.cos(L.high));
     /* A head stays nearly upright over a board that does not, and the more so
      * in a barrel, where the board is on a wall: leant over with it there, the
      * roof and the way out were off the top of the picture. */
@@ -2535,9 +2669,14 @@ export class Surf {
   beside() {
     const page = this.setup ? this.setup.el : this.hud.panel;
     const w = window.innerWidth;
+    const now = performance.now();
     if (this.sideOf !== page || this.sideW !== w) {
       this.sideOf = page;
       this.sideW = w;
+      /* and again for a moment: a phone that is turned lays its page out late */
+      this.sideTill = now + 600;
+    }
+    if (now < this.sideTill) {
       this.side = clamp((page.offsetLeft + page.offsetWidth) / w, 0.3, 0.8);
     }
     return this.side;
@@ -2653,6 +2792,7 @@ export class Surf {
     S.claim = a.claim;
     S.since = a.since;
     S.z0 = a.z0;
+    this.people.steady(S, this.t);
     Object.assign(e.q, {
       rel: S.rel, h: a.h, ph: a.ph, lean: S.lean,
     });
@@ -2734,10 +2874,11 @@ export class Surf {
     this.useQuat = false;
     this.eyes = false;
     this.fov = W.fov;
+    let cut = false;
     if (e.set !== a.set) {
       e.set = a.set;
       e.from = a.at;
-      this.give = 0;
+      cut = true;
     }
     if (W.land) {
       /* from the land: a wave and a half high is the picture, and it is
@@ -2772,7 +2913,7 @@ export class Surf {
       cam[1] = my + W.at[1] * o;
       cam[2] = S.z + W.at[2] * o * B.dir;
     }
-    this.dry(cam, S, W === SHOTS.tube, dt);
+    this.dry(cam, S, W === SHOTS.tube, cut ? -1 : dt);
     /* the lens is most of the way with them, and never quite */
     cam[3] = S.x + mx * 0.35 + W.look[0];
     /* and off the ski not so far over their head that a small wave leaves them
@@ -2897,8 +3038,8 @@ export class Surf {
     const now = this.card.running(m);
     put('time', H.time, mark(this.state === 'over' ? this.marks[this.marks.length - 1] : now));
     const h = heatOf(this.marks);
-    if (this.wants && (this.state === 'tow' || this.state === 'ride')) {
-      put('split', H.split, this.wants);
+    if (this.lead && (this.state === 'tow' || this.state === 'ride')) {
+      put('split', H.split, this.lead);
     } else {
       word('split', H.split, this.marks.length ? `Best ${COUNT} so far: ${mark(h.total)}` : `${this.at.brk.size.name}, ${MODE_NAMES[this.mode]}`);
     }

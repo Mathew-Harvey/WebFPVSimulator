@@ -11,7 +11,9 @@
  * out of the wire where they were. And, at all nine spots and every size
  * ('the spots'), that each is the wave it is meant to be and that surfing it is
  * worth more than a key held, a key mashed or a beat kept with the eyes shut;
- * and ('what a mark is made of') what each thing done on a wave pays.
+ * and ('what a mark is made of') what each thing done on a wave pays. And that
+ * nobody is ever put anywhere ('how it moves'), nor drawn anywhere ('how it is
+ * drawn'), but where they were going.
  *
  * Run: npm run check:surf
  *
@@ -175,7 +177,7 @@ const atRope = (brk, k) => k * brk.period + brk.raw.lineAt(k, brk.towZ)[0] + TOW
 /* One wave, start to end, by whoever `think` is. `own` is hands that let go of
  * the rope themselves, which the bots do: let go for them, a bot had not begun
  * its ride as far as it knew, and stood there for the length of the wave. */
-function surf(brk, mode, k, think, trail = null, own = false) {
+function surf(brk, mode, k, think, trail = null, own = false, go = -1.9) {
   const m = new SurfModel(brk, mode);
   const card = new WaveCard();
   let t = atRope(brk, k);
@@ -184,7 +186,7 @@ function surf(brk, mode, k, think, trail = null, own = false) {
   let flow = 0;
   let bad = 0;
   for (let i = 0; i < 240 * 70 && m.state !== 'down' && m.state !== 'out'; i += 1) {
-    const s = m.state === 'tow' && !own ? (m.ph > -1.9 ? LET_GO : ROPE) : think(m, t);
+    const s = m.state === 'tow' && !own ? (m.ph > go ? LET_GO : ROPE) : think(m, t);
     m.step(SURF_STEP, s, t);
     t += SURF_STEP;
     if (m.tube > 0) tube += SURF_STEP;
@@ -278,15 +280,23 @@ for (const size of Object.keys(SIZES)) {
     ['manual', 'keys', 'on keys, has a ride and not a fall', (r) => r.mean > 9 && r.mark > 1.2],
   ]) {
     const runs = [];
-    for (let k = 0; k < 9; k += 1) runs.push(surf(B, mode, k, person(kind, mode)));
+    /* Somebody on keys in Manual is a coin that is thrown: nine waves of it on a
+     * giant are a mark of anything from under one to nearly two. So they have
+     * every wave of the set seven times over, let go of the rope a little later
+     * each time, and it is what they are asked for that is the same. */
+    const throws = kind === 'keys' && mode === 'manual' ? [-2.5, -2.3, -2.1, -1.9, -1.7, -1.5, -1.3] : [-1.9];
+    const waves = throws.length > 1 ? 6 : 9;
+    for (const let1 of throws) {
+      for (let k = 0; k < waves; k += 1) runs.push(surf(B, mode, k, person(kind, mode), null, false, let1));
+    }
     const n = {
       made: runs.filter((r) => r.made).length,
       long: runs.filter((r) => r.ride > 20).length,
       tubes: runs.filter((r) => r.tube > 1).length,
-      mean: runs.reduce((a, r) => a + r.ride, 0) / 9,
-      mark: runs.reduce((a, r) => a + r.mark, 0) / 9,
+      mean: runs.reduce((a, r) => a + r.ride, 0) / runs.length,
+      mark: runs.reduce((a, r) => a + r.mark, 0) / runs.length,
     };
-    check(`${size}, ${mode === 'assist' ? 'Assisted' : 'Manual'}: a person ${says}`, ok(n) && runs.every((r) => !r.bad), `${n.made} of 9 made, ${n.tubes} with a barrel, ${n.mean.toFixed(0)} s and ${n.mark.toFixed(1)} a wave`);
+    check(`${size}, ${mode === 'assist' ? 'Assisted' : 'Manual'}: a person ${says}`, ok(n) && runs.every((r) => !r.bad), `${n.made} of ${runs.length} made, ${n.tubes} with a barrel, ${n.mean.toFixed(0)} s and ${n.mark.toFixed(1)} a wave`);
   }
   /* Hands off: Assisted holds a line, and nothing throws them at once. */
   const idle = [];
@@ -901,6 +911,120 @@ function anyClock(r) {
   return says.join(' ');
 }
 
+console.log('how it moves');
+{
+  /*
+   * NOBODY IS EVER SOMEWHERE ELSE. Whole rides at every spot, good hands and
+   * bad, and in every step of the clock, falls and all, a board goes no further
+   * than the way it is going takes it. Till 2026-12-23 one in every few waves
+   * was put up to four metres off in the middle of a turn: whoever asks the
+   * wave for the nearest place on it looked past a corner of it.
+   */
+  const spot = (id) => (id === 'surf' ? RYUJIN : SPOTS[id]);
+  let far = 0;
+  let where = '';
+  let quick = 0;
+  let falls = 0;
+  let deep = 0;
+  let up = 0;
+  let spun = 0;
+  const turns = { foot: [], top: [] };
+  for (const id of ['surf', ...Object.keys(SPOTS)]) {
+    for (const size of ['clean', 'heavy', 'giant']) {
+      const B = makeBreak(size, spot(id));
+      for (let k = 0; k < 6; k += 1) {
+        const good = new SurfBot([0.7, 0.55, 0.95, 0.8, 0.6, 0.9][k], k + 1);
+        const poor = person('keys', 'manual');
+        for (const [who, think, own] of [['a bot', (m, t) => good.think(m, SURF_STEP, t), true], ['on keys', poor, false]]) {
+          const m = new SurfModel(B, 'manual');
+          let t = atRope(B, k);
+          m.reset(k, t);
+          let turn = null;
+          let left = 4 * 240;
+          let low = 0;
+          let seen = false;
+          for (let i = 0; i < 240 * 70 && left > 0; i += 1) {
+            const { x, y, z, vx, vy, vz, fx, fy, fz, state } = m;
+            m.step(SURF_STEP, m.state === 'tow' && !own ? (m.ph > -1.9 ? LET_GO : ROPE) : think(m, t), t);
+            t += SURF_STEP;
+            if (state === 'tow') continue;
+            const off = Math.hypot(m.x - x - ((vx + m.vx) / 2) * SURF_STEP, m.y - y - ((vy + m.vy) / 2) * SURF_STEP, m.z - z - ((vz + m.vz) / 2) * SURF_STEP);
+            /* (off the foot of one step of the stair and on to the next is a
+             * drop of the best part of a metre, and it is there to be seen) */
+            if (off * (B.spot.step ? 0.6 : 1) > far) {
+              far = off * (B.spot.step ? 0.6 : 1);
+              where = `${spot(id).name}, ${size}, ${who}, ${m.ride.toFixed(0)} s in`;
+            }
+            if (m.state === 'ride') quick = Math.max(quick, m.speed);
+            if (m.state === 'down' || m.state === 'out') left -= 1;
+            if (m.state === 'down') {
+              if (state !== 'down') {
+                falls += 1;
+              } else {
+                /* a fall: over, under, and up again, and no quicker over than
+                 * a body goes */
+                spun = Math.max(spun, Math.acos(Math.min(1, m.fx * fx + m.fy * fy + m.fz * fz)) / SURF_STEP);
+              }
+              if (m.wet) {
+                low = Math.max(low, m.sea - m.y);
+                seen = seen || (low > 0.8 && m.sea - m.y < 0.4);
+              }
+            }
+            /* THE TURNS: how tight, and how hard they lean on it */
+            const side = Math.sign(m.yaw);
+            if (turn && (m.state !== 'ride' || side !== turn.side || Math.abs(m.yaw) < 0.25)) {
+              if (turn.sum > 0.7 && turn.tube === 0 && (side > 0 ? turn.high < 0.45 : turn.high > 0.45)) {
+                turns[turn.side > 0 ? 'foot' : 'top'].push([turn.v / turn.sum, (turn.g / turn.n) / 9.81, turn.v / turn.n / SURF_STEP]);
+              }
+              turn = null;
+            }
+            if (!turn && m.state === 'ride' && Math.abs(m.yaw) > 0.25) {
+              turn = { side, high: m.high, sum: 0, v: 0, g: 0, n: 0, tube: 0 };
+            }
+            if (turn) {
+              turn.sum += Math.abs(m.yaw) * SURF_STEP;
+              turn.v += m.rel * SURF_STEP;
+              turn.g += Math.abs(m.yaw) * m.rel;
+              turn.n += 1;
+              turn.tube += m.tube > 0 ? 1 : 0;
+            }
+          }
+          if (m.state === 'down') {
+            deep = deep === 0 ? low : Math.min(deep, low);
+            up += seen ? 1 : 0;
+          }
+        }
+      }
+    }
+  }
+  check('nobody is ever put anywhere: in one step of the clock a board is where it was going', far < 0.6, `${(100 * far).toFixed(0)} cm at the most, at ${where}`);
+  check('and nobody on the water goes faster than the biggest waves have been ridden', quick * 3.6 < 125, `${(quick * 3.6).toFixed(0)} km/h`);
+  check('a fall is over, under and up again, and no quicker over than a body is thrown', falls > 40 && deep > 0.8 && up > 0.75 * falls && spun < 9, `${falls} of them, ${deep.toFixed(1)} m under at the least, ${up} up again in four seconds, ${spun.toFixed(1)} rad/s`);
+  /* Measured on real boards: 1.4 g round the foot and 2 off the top at half
+   * these speeds, and a turn is as wide as the square of that. A board on rails
+   * is what a turn of any size at any speed is. */
+  const mid2 = (l, j) => l.map((q) => q[j]).sort((a, b) => a - b)[l.length >> 1];
+  const [rf, gf] = [mid2(turns.foot, 0), mid2(turns.foot, 1)];
+  const [rt, gt] = [mid2(turns.top, 0), mid2(turns.top, 1)];
+  check('a turn is as wide as its speed makes it: wider round the foot of a wave than off the top, and near two g either way', rf > 9 && rf < 19 && rt > 4 && rt < 11 && rf > 1.15 * rt && gf > 1.5 && gf < 2.5 && gt > 1.5 && gt < 2.5, `${rf.toFixed(1)} m and ${gf.toFixed(1)} g, ${rt.toFixed(1)} m and ${gt.toFixed(1)} g, of ${turns.foot.length} and ${turns.top.length}`);
+  /* THE ROPE. Under ten g on the arms, and not two hundred. */
+  const m = new SurfModel(makeBreak('giant', SPOTS.surfforte), 'manual');
+  let t = atRope(m.brk, 2);
+  m.reset(2, t);
+  let hard = 0;
+  let from = 0;
+  let to = 0;
+  for (let i = 0; i < 240 * 30 && m.ride < 0.5 && m.state !== 'down'; i += 1) {
+    const { vx, vy, vz, state } = m;
+    m.step(SURF_STEP, m.ph > -1.9 ? LET_GO : ROPE, t);
+    t += SURF_STEP;
+    if (state === 'tow') from = m.speed;
+    if (state !== 'tow' || m.state !== 'tow') hard = Math.max(hard, Math.hypot(m.vx - vx, m.vy - vy, m.vz - vz) / SURF_STEP / 9.81);
+    to = Math.max(to, m.speed);
+  }
+  check('the ski whips them in, and it takes it a moment', hard < 12 && to > from + 4, `${hard.toFixed(1)} g at the most, ${(from * 3.6).toFixed(0)} to ${(to * 3.6).toFixed(0)} km/h`);
+}
+
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const mid = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 /* The best two of three, over a whole list of waves. */
@@ -1416,6 +1540,182 @@ console.log('the words');
   ].filter((w) => /[A-Z][a-z]|^[A-Z]+$|\{\d\} [a-z]/.test(w)));
   const bare = [...words].filter((w) => !has(w));
   check('every word of the surfing is written in the Steam languages', words.size > 90 && tables.every((t) => t.length > 1) && !bare.length, bare.length ? bare.join(' | ') : `${words.size} of them`);
+}
+
+console.log('how it is drawn');
+{
+  /*
+   * WHAT IS SEEN OF ALL THAT, sixty pictures a second of it: the figure as
+   * src/maps/surf/surfers.js puts it and the lens as src/game/surf.js does,
+   * over whole rides. A figure that was somewhere else in the next picture, a
+   * nose that came right round in one, a lens that was thrown twenty metres by
+   * the white water: each of them was one picture long, and a whole wave is
+   * spoiled by one.
+   */
+  const { register } = await import('node:module');
+  register(`data:text/javascript,${encodeURIComponent(`export async function resolve(name, context, next) {
+    return name === 'three' || name.startsWith('three/') ? { url: ${JSON.stringify(new URL('./lib/threemaths.js', import.meta.url).href)}, shortCircuit: true } : next(name, context);
+  }`)}`);
+  const still = () => ({ style: {}, classList: { add() {}, toggle() {} }, append() {}, setAttribute() {}, getContext: () => null });
+  globalThis.window = globalThis.window || { innerWidth: 1280, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  globalThis.document = globalThis.document || { createElement: still, addEventListener() {}, documentElement: { style: {} }, head: still() };
+  const { buildSurfers } = await import('../src/maps/surf/surfers.js');
+  const { Surf } = await import('../src/game/surf.js');
+  const { Matrix4, Quaternion, Vector3 } = await import('./lib/threemaths.js');
+
+  /* A wave of B's, k, drawn: `hands(m, t)` on the sticks and `see(e, s, cam, m,
+   * t, game)` every picture of it, till `see` says so or it is over. */
+  const drawn = (B, k, hands, see, camMode = 'chase') => {
+    let t = atRope(B, k);
+    const at = { brk: B, spray: null, now: () => t, eye: null };
+    const people = buildSurfers(at, true);
+    people.alone(true);
+    at.bikes = people;
+    const m = new SurfModel(B, 'manual');
+    m.reset(k, t);
+    const G = Object.assign(Object.create(Surf.prototype), {
+      at, people, model: m, cam: [0, 0, 0, 0, 0, 0], W: {}, state: 'tow', camMode, acc: 0, t, off: null, give: 0, pull: 1, shake: 0, fov: 70, still: true, card: { score: 0 }, goAt: 0, goZ: 0, sent: {}, v3: new Vector3(), fv: new Vector3(), fm: new Matrix4(), quat: new Quaternion(), fq: new Quaternion(),
+    });
+    const me = people.all[people.SELF].mesh;
+    let left = 2.5 * 60;
+    for (let i = 0; i < 60 * 70 && left > 0; i += 1) {
+      for (let j = 0; j < 4; j += 1) {
+        m.step(SURF_STEP, hands(m, t), t);
+        t += SURF_STEP;
+        if (m.event === 'go') {
+          G.goAt = t;
+          G.goZ = m.z * m.dir;
+        }
+        m.tricks.length = 0;
+      }
+      G.t = t;
+      left -= m.state === 'down' || m.state === 'out' ? 1 : 0;
+      G.show();
+      G.lens(i ? 1 / 60 : 0, false);
+      people.frame(t);
+      if (see(me.matrix.elements, me.morphTargetInfluences, G.cam, m, t, G)) break;
+    }
+    people.dispose();
+  };
+  const BIG = Math.hypot(...(() => {
+    let e = null;
+    drawn(makeBreak('clean'), 0, () => ROPE, (q) => {
+      e = [q[0], q[1], q[2]];
+      return true;
+    });
+    return e;
+  })());
+  const turned = (a, b, i) => Math.acos(Math.min(1, Math.max(-1, (a[i] * b[i] + a[i + 1] * b[i + 1] + a[i + 2] * b[i + 2]) / (BIG * BIG)))) * (180 / Math.PI);
+  const at = (l, q) => l.sort((a, b) => a - b)[Math.floor((l.length - 1) * q)];
+
+  let put = 0;
+  let nose = 0;
+  let kick = 0;
+  let where = '';
+  let wet = 0;
+  let seen = 0;
+  const gaps = [[], [], []];
+  for (const id of ['surf', ...Object.keys(SPOTS)]) {
+    const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+    for (let k = 0; k < 6; k += 1) {
+      const good = new SurfBot([0.7, 0.55, 0.95, 0.8, 0.6, 0.9][k], k + 1);
+      const poor = person('keys', 'manual');
+      const none = (m) => ({ steer: 0, drive: 0, stall: 0, pop: false, ...(m.state === 'tow' && m.ph > -1.9 ? LET_GO : {}) });
+      const hands = [(m, t) => good.think(m, SURF_STEP, t), (m, t) => (m.state === 'tow' ? (m.ph > -1.9 ? LET_GO : ROPE) : poor(m, t)), none][k % 3];
+      let a = null;
+      let b = null;
+      drawn(B, k, hands, (e, s, cam, m, t) => {
+        const c = [...e.slice(0, 7), 0, 0, 0, 0, 0, e[12], e[13], e[14], cam[0], cam[1], cam[2]];
+        /* (what it is now against how it was going) */
+        const off = (i) => Math.hypot(...[0, 1, 2].map((j) => c[i + j] - 2 * b[i + j] + a[i + j]));
+        if (a) {
+          if (off(12) > put) {
+            put = off(12);
+            where = `${id}, wave ${k + 1}, ${m.ride.toFixed(1)} s in`;
+          }
+          kick = Math.max(kick, off(15));
+          nose = Math.max(nose, turned(b, c, 0));
+        }
+        a = b;
+        b = c;
+        if (m.state === 'ride') {
+          seen += 1;
+          wet += B.depth(cam[0], cam[1], cam[2], t).wet ? 1 : 0;
+          /* the bottom of the board under the nose, the feet and the tail, and
+           * the water that is nearest to each */
+          [0.82, 0, -0.82].forEach((l, i) => {
+            const up = (l > 0 ? 0.18 * l ** 3 : 0.05 * l * l) - 0.068;
+            const [x, y, z] = [0, 1, 2].map((j) => e[12 + j] + e[j] * l * 1.16 + e[4 + j] * up);
+            const S = B.point({}, k, B.nearest(k, x, y, z, t, m.u, 1, 92), z, t);
+            gaps[i].push(Math.abs((x - S.x) * S.nx + (y - S.y) * S.ny) * 100);
+          });
+        }
+        return false;
+      });
+    }
+  }
+  check('nobody is drawn anywhere but where they were going', put < 0.75, `${(100 * put).toFixed(0)} cm in a picture at the most, at ${where}`);
+  check('nor turned further in one than anybody can see', nose < 60, `${nose.toFixed(0)} degrees`);
+  check('and the lens is never thrown, and is as good as never in the water', kick < 2 && wet < 0.01 * seen, `${kick.toFixed(1)} m, and ${wet} of ${seen} pictures`);
+  check('the board is on the water, the whole length of it', at(gaps[1], 0.5) < 5 && at(gaps[0], 0.5) < 5 && at(gaps[2], 0.5) < 5.5 && Math.max(at(gaps[0], 0.9), at(gaps[2], 0.9)) < 9, `${gaps.map((g) => `${at(g, 0.5).toFixed(1)} (${at(g, 0.9).toFixed(1)})`).join(', ')} cm of nose, feet and tail, and nine pictures in ten`);
+
+  /* AND FROM ON THE BOARD, where the picture is a head and heads go round only
+   * so fast: a board coming down tail first turned the lot about in one, and so
+   * did a nose that went straight up a wall. */
+  let round = 0;
+  let from = '';
+  for (const id of ['surf', ...Object.keys(SPOTS)]) {
+    const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+    for (let k = 0; k < 6; k += 1) {
+      const good = new SurfBot([0.7, 0.55, 0.95, 0.8, 0.6, 0.9][k], k + 1);
+      const poor = person('keys', 'manual');
+      const hands = k % 2 ? (m, t) => (m.state === 'tow' ? (m.ph > -1.9 ? LET_GO : ROPE) : poor(m, t)) : (m, t) => good.think(m, SURF_STEP, t);
+      let a = null;
+      drawn(B, k, hands, (e, s, cam, m, t, G) => {
+        const { x, y, z, w } = G.quat;
+        const by = a && G.useQuat ? 2 * Math.acos(Math.min(1, Math.abs(a[0] * x + a[1] * y + a[2] * z + a[3] * w))) * (180 / Math.PI) : 0;
+        if (by > round) {
+          round = by;
+          from = `${id}, wave ${k + 1}, ${m.ride.toFixed(1)} s in`;
+        }
+        a = G.useQuat ? [x, y, z, w] : null;
+        return m.state === 'down' || m.state === 'out';
+      }, 'board');
+    }
+  }
+  check('and from on the board the picture goes round no faster than a head does', round > 1 && round < 12, `${round.toFixed(1)} degrees in a picture at the most, at ${from}`);
+
+  /* FROM A STICK TO A PICTURE. The body is asked first and shows it first. */
+  let n = 0;
+  const after = { 3: [0, 0], 6: [0, 0] };
+  for (const size of ['heavy', 'giant']) {
+    const B = makeBreak(size);
+    for (const k of [0, 2, 4]) {
+      for (const from of [1.5, 2.5, 3.5]) {
+        const [none, left, right] = [0, -1, 1].map((steer) => {
+          const bot = new SurfBot(0.9, 3);
+          const out = [];
+          drawn(B, k, (m, t) => {
+            const own = bot.think(m, SURF_STEP, t);
+            return m.state === 'ride' && m.ride > from ? { steer, drive: 0, stall: 0, pop: false } : own;
+          }, (e, s, cam, m) => {
+            if (m.ride > from) out.push([e.slice(0, 7), [...s]]);
+            return out.length > 6;
+          });
+          return out;
+        });
+        for (const l of [left, right]) {
+          if (l.length < 7 || none.length < 7) continue;
+          n += 1;
+          for (const f of [3, 6]) {
+            after[f][0] += turned(none[f - 1][0], l[f - 1][0], 4);
+            after[f][1] += Math.max(...l[f - 1][1].map((v, i) => Math.abs(v - none[f - 1][1][i])));
+          }
+        }
+      }
+    }
+  }
+  check('and a stick is seen in it at once: in the shoulders in a twentieth of a second, and in the board in a tenth', n > 20 && after[3][1] / n > 0.14 && after[6][0] / n > 8.5, `${((100 * after[3][1]) / n).toFixed(0)} hundredths of a pose, and ${(after[6][0] / n).toFixed(0)} degrees of deck`);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

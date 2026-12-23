@@ -39,7 +39,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { padExtras } from '../steam/pad.js';
+import { padDown, padExtras } from '../steam/pad.js';
 
 /* What the pages over a game ask of the shell, which hands it over once:
  *   leave()  the way out: the page the game was picked on, and out of its
@@ -89,7 +89,7 @@ export function standardPad() {
 export function readPad(sticks = true) {
   const g = standardPad();
   if (g) {
-    const on = (i) => Boolean(g.buttons[i] && g.buttons[i].pressed);
+    const on = (i) => padDown(g, i);
     /* either stick: the one pushed further */
     const far = (a, b) => (Math.abs(g.axes[a] || 0) >= Math.abs(g.axes[b] || 0) ? g.axes[a] : g.axes[b]) || 0;
     const x = sticks ? far(0, 2) : 0;
@@ -228,6 +228,7 @@ export function openPadRow(panel, {
     });
   }
   panel.classList.toggle('is-padded', padded);
+  document.body.classList.toggle('is-results', panel.classList.contains('gs'));
 }
 
 /* A page that knows its own keys, as the set up sheet does: a press is told
@@ -269,6 +270,7 @@ export function closePadRow(panel) {
     row.panel.querySelectorAll(`.${row.cls}`).forEach((b) => b.classList.remove(row.cls));
     row = null;
     leftAt = performance.now();
+    document.body.classList.remove('is-results');
   }
 }
 

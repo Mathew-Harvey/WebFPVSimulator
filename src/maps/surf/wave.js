@@ -787,16 +787,19 @@ export function makeBreak(sizeId = 'heavy', spot = RYUJIN) {
   function nearest(k, x, y, z, t, u0, from = 0, to = COLS - 1) {
     let i = Math.floor(Math.max(from, Math.min(to - 1, u0)));
     let way = 0;
+    /* the corner gone past, and how far from here somewhere better may be */
+    let corner = -1;
+    let most = 0;
     slice2(k, z, t);
     for (let n = 0; n < 24; n += 1) {
       const d = off(i, x, y);
       const along = OFF[0];
       if (along >= 0 && along <= 1) {
-        return i + along;
+        return corner >= 0 && d > most ? corner : i + along;
       }
       const go = along < 0 ? -1 : 1;
       if (go < 0 ? i <= from : i + 1 >= to) {
-        return go < 0 ? i : i + 1;
+        return corner >= 0 && d > most ? corner : (go < 0 ? i : i + 1);
       }
       if (way !== 0 && way !== go) {
         /* Past this end of it and past the other end of the last: a corner.
@@ -809,7 +812,15 @@ export function makeBreak(sizeId = 'heavy', spot = RYUJIN) {
           return go < 0 ? i : i + 1;
         }
         if (off(j, x, y) >= d && gap > 0.3) {
-          return go < 0 ? i : i + 1;
+          return corner >= 0 && d > most ? corner : (go < 0 ? i : i + 1);
+        }
+        /* A fold is a hand's width and no more: where what is beyond it is
+         * further than that, it was a corner of a wall with its columns close
+         * together, and the way on was three metres down it. A board crossing
+         * one was put there, in the middle of a ride. */
+        if (corner < 0) {
+          corner = go < 0 ? i : i + 1;
+          most = (Math.sqrt(d) + 0.6) ** 2;
         }
         i = j;
       } else {
@@ -817,7 +828,7 @@ export function makeBreak(sizeId = 'heavy', spot = RYUJIN) {
         i += go;
       }
     }
-    return i;
+    return corner >= 0 ? corner : i;
   }
 
   /*

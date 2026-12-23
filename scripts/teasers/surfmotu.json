@@ -1,0 +1,9 @@
+{
+ "set": {"wave": 5, "seed": 1},
+ "moments": [
+  {"at": 0.035, "cam": "lens", "seconds": 1.9, "on": "surfer", "eye": [6.6, -0.6, 6], "to": [5.4, -0.5, 5], "look": [0.3, 1, -1], "fov": 52},
+  {"at": 0.64, "after": "out", "wait": -2.9, "cam": "lens", "seconds": 2.0, "on": "surfer", "eye": [6, 2, 36], "to": [6, 2, 32], "look": [12.5, 2.8, 0], "lookTo": [11.5, 2.8, 0], "fov": 30},
+  {"at": 0.58, "after": "out", "wait": -3.3, "cam": "lens", "seconds": 1.8, "on": "surfer", "eye": [1.6, 0.9, -5], "to": [1.4, 0.85, -4.3], "look": [2.2, 1, 9], "fov": 72, "speed": 0.6},
+  {"at": 0.904, "after": "off", "cam": "lens", "seconds": 2.3, "on": "surfer", "eye": [-16, 1.8, 16], "to": [-15, 1.7, 15], "look": [0.6, 2.3, 0], "fov": 18}
+ ]
+}

@@ -135,6 +135,15 @@ const TOW_V = 8;
 const TOW_DOWN = -1.0;
 const TOW_HIGH = 48;
 export const TOW_FROM = -3;
+/* How long the ski takes to whip them in, s: six g of it on the arms and nine
+ * at the worst, and not twelve metres a second in no time at all. */
+const WHIP_S = 0.15;
+/* A FALL. How long they are under, s, how deep, m, and how quickly they come
+ * up, m/s: long enough to be missed and no longer, for the real ones are ten
+ * and twenty seconds. */
+const UNDER_S = 1.15;
+const UNDER = 2;
+const RISE = 3.2;
 /* Head height, stood and crouched. */
 const TALL = 1.55;
 const LOW = 1.0;
@@ -152,6 +161,12 @@ const HELD = 8;
  * m. */
 const C_OVER = 70;
 const FOLD = 0.6;
+/* and before which phase of the wave there is no lip to speak of, and over how
+ * much of one before that it comes to be one. */
+const WHOLE = -0.3;
+const WHOLE_IN = 0.35;
+/* How far under itself the water may lean before a board comes away from it. */
+const HANGS = -0.4;
 const DAYS = ['clean', 'heavy', 'giant'];
 /*
  * MANUAL, BY THE DAY. What a wave does for whoever is riding it with no help,
@@ -167,14 +182,16 @@ const DAYS = ['clean', 'heavy', 'giant'];
  *   push    how hard a barrel pushes whoever is not in the middle of it, m/s2
  *           for a phase of the lip out
  *   land    how hard a landing the legs take, m/s: off a giant everybody comes
- *           down from higher, and on to a longer hill
+ *           down from higher, and on to a longer hill. (Eighteen till they were
+ *           put down where they came down, and not up to four metres off it,
+ *           which was as often the softer of the two)
  *   under   how long a key held down the face near the lip is down and not
  *           round, s
  */
 const HAND = {
   clean: { hold: 0.75, knees: 0.12, turn: 1.1, push: 6, land: 15, under: 0.9 },
   heavy: { hold: 0.28, knees: 0.13, turn: 0.5, push: 8, land: 16, under: 0.35 },
-  giant: { hold: 0.2, knees: 0.12, turn: 0.55, push: 11, land: 18, under: 0.35 },
+  giant: { hold: 0.2, knees: 0.12, turn: 0.55, push: 11, land: 19, under: 0.35 },
 };
 /* How high a wave each of those was set on, m: a slab of six metres on its
  * heavy day goes from the foot of it to the lip in the time a small one does,
@@ -289,6 +306,8 @@ export class SurfModel {
     this.tricks = [];
     this.S = {};
     this.S2 = {};
+    this.S3 = {};
+    this.pool = { wet: false, top: 0, under: 0 };
     this.tip = {};
     this.reset(0, 0);
   }
@@ -368,6 +387,7 @@ export class SurfModel {
     this.flip = 0;
     this.over = 0;
     this.overs = 0;
+    this.whip = 0;
     this.slide = 0;
     this.slid = 0;
     this.pumped = 0;
@@ -398,6 +418,8 @@ export class SurfModel {
     this.moves = 0;
     this.made = false;
     this.downMs = 0;
+    this.wet = false;
+    this.wetS = 0;
     this.seatTow(t, 0);
   }
 
@@ -414,7 +436,6 @@ export class SurfModel {
     this.nx = S.nx;
     this.ny = S.ny;
     this.nz = S.nz;
-    this.vx = B.speed + S.q * S.tx * 0.2;
     this.point(0.5, 0, 0.86);
     this.ph = S.ph;
     if (this.rope) {
@@ -424,8 +445,84 @@ export class SurfModel {
     }
     this.h = S.h;
     this.high = S.y / S.h;
-    this.speed = Math.hypot(this.vx, this.vz);
+    /* over the ground they go with the wave; over the water, which is what the
+     * panel says, they are pulled up it as well */
+    this.speed = Math.hypot(B.speed + S.q * S.tx * 0.2, this.vz);
     this.rel = Math.hypot(S.q, this.vz);
+  }
+
+  /*
+   * THE WATER UNDER THE BOARD, at column u: the sea's own, but for the top of a
+   * wall whose lip has not gone. The lip is there already, folded in a hand's
+   * width, and two metres of board go over a hand's width as they go over a
+   * kerb: from the wall to the crest is one straight piece to them. On the fold
+   * itself the deck turned right over and back in a twentieth of a second.
+   */
+  under(out, u, z, t) {
+    const B = this.brk;
+    const S = B.point(out, this.k, u, z, t);
+    if (u > C_ROOF && u < C_OVER && S.ph < WHOLE) {
+      const a = B.point(this.S3, this.k, C_ROOF, z, t);
+      const {
+        x, y, nx, ny, nz,
+      } = a;
+      const b = B.point(this.S3, this.k, C_OVER, z, t);
+      const f = (u - C_ROOF) / (C_OVER - C_ROOF);
+      const dx = b.x - x;
+      const dy = b.y - y;
+      const l = Math.sqrt(dx * dx + dy * dy) || 1;
+      /* As the lip goes it is let be what it is: all at once it was a hand's
+       * width from where it had been, and a hand's width in one step of the
+       * clock was a board leaving at a hundred and thirty */
+      const g = clamp((WHOLE - S.ph) / WHOLE_IN, 0, 1);
+      const real = [S.nx, S.ny, S.nz];
+      S.x += (x + dx * f - S.x) * g;
+      S.y += (y + dy * f - S.y) * g;
+      S.tx += (dx / l - S.tx) * g;
+      S.ty += (dy / l - S.ty) * g;
+      const tl = Math.sqrt(S.tx * S.tx + S.ty * S.ty) || 1;
+      S.tx /= tl;
+      S.ty /= tl;
+      /* along the crest it is as steep as it is at the two ends of it, and
+       * across it as the piece between them is */
+      const across = Math.sqrt(1 - ((nz + b.nz) / 2) ** 2);
+      S.nz = (nz + b.nz) / 2;
+      S.nx = (dy / l) * across;
+      S.ny = (-dx / l) * across;
+      /* and it comes in over a hand's width of either end */
+      const w = Math.min(1, 6 * Math.min(f, 1 - f));
+      const e = f < 0.5 ? [nx, ny] : [b.nx, b.ny];
+      S.nx = e[0] + (S.nx - e[0]) * w;
+      S.ny = e[1] + (S.ny - e[1]) * w;
+      S.nx = real[0] + (S.nx - real[0]) * g;
+      S.ny = real[1] + (S.ny - real[1]) * g;
+      S.nz = real[2] + (S.nz - real[2]) * g;
+      const n = Math.sqrt(S.nx * S.nx + S.ny * S.ny + S.nz * S.nz);
+      S.nx /= n;
+      S.ny /= n;
+      S.nz /= n;
+    }
+    return S;
+  }
+
+  /* The column of it a place is nearest, from the last one. */
+  place(x, y, z, t) {
+    const B = this.brk;
+    const over = this.u > C_ROOF - 1 && this.u < C_OVER + 1 && this.ph < WHOLE;
+    if (over) {
+      const a = B.point(this.S3, this.k, C_ROOF, z, t);
+      const ax = a.x;
+      const ay = a.y;
+      const b = B.point(this.S3, this.k, C_OVER, z, t);
+      const dx = b.x - ax;
+      const dy = b.y - ay;
+      const f = ((x - ax) * dx + (y - ay) * dy) / Math.max(1e-6, dx * dx + dy * dy);
+      if (f > 0 && f < 1) {
+        return C_ROOF + (C_OVER - C_ROOF) * f;
+      }
+      return f <= 0 ? Math.min(C_ROOF, B.nearest(this.k, x, y, z, t, C_ROOF - 0.5, 1, C_ROOF)) : Math.max(C_OVER, B.nearest(this.k, x, y, z, t, C_OVER + 0.5, C_OVER, C_BACK + 6));
+    }
+    return B.nearest(this.k, x, y, z, t, this.u, 1, C_BACK + 6);
   }
 
   /* The nose along (x, y, z), laid in the deck's plane. */
@@ -479,12 +576,16 @@ export class SurfModel {
        * at all: so it is let go at the speed the ski had it over the water.
        */
       const { S } = this;
-      this.vx = this.brk.speed + S.q * S.tx + this.fx * this.rope;
-      this.vy = S.q * S.ty + this.fy * this.rope;
-      this.vz = this.fz * this.rope;
+      this.vx = this.brk.speed;
+      this.wx = S.q * S.tx + this.fx * this.rope;
+      this.wy = S.q * S.ty + this.fy * this.rope;
+      this.wz = this.fz * this.rope - this.vz;
     } else {
-      this.vz = Math.max(this.vz, TOW_V);
+      this.wx = 0;
+      this.wy = 0;
+      this.wz = Math.max(0, TOW_V - this.vz);
     }
+    this.whip = WHIP_S;
     this.drop = {
       ph: this.ph, y0: this.y, h: this.h, v0: this.speed, low: this.y, steep: 0, rail: 0, round: 0, steps: 0, for: 0, done: false,
     };
@@ -672,7 +773,14 @@ export class SurfModel {
 
   onWater(dt, st, t, spring) {
     const B = this.brk;
-    let S = B.point(this.S, this.k, this.u, this.z, t);
+    if (this.whip > 0) {
+      const a = Math.min(dt, this.whip) / WHIP_S;
+      this.vx += this.wx * a;
+      this.vy += this.wy * a;
+      this.vz += this.wz * a;
+      this.whip -= dt;
+    }
+    let S = this.under(this.S, this.u, this.z, t);
     const {
       nx, ny, nz,
     } = S;
@@ -751,8 +859,8 @@ export class SurfModel {
     this.y += this.vy * dt;
     this.z += this.vz * dt;
     /* back onto the hill, wherever it has got to */
-    this.u = B.nearest(this.k, this.x, this.y, this.z, t + dt, this.u, 1, C_BACK + 6);
-    if (this.u > C_ROOF && this.u < C_OVER && S.ph < 0.2) {
+    this.u = this.place(this.x, this.y, this.z, t + dt);
+    if (this.u > C_ROOF && this.u < C_OVER && S.ph < 0.2 && S.ph >= WHOLE) {
       /* The lip before it goes is the top of the wall, folded in a hand's
        * width, and the slope of a fold is any slope at all: a board coming
        * back down over it stood there on nothing until it went over with it.
@@ -763,16 +871,36 @@ export class SurfModel {
       const b = B.point(this.S2, this.k, C_OVER, this.z, t + dt);
       if ((b.x - ax) ** 2 + (b.y - ay) ** 2 < FOLD * FOLD) {
         this.u = this.climb > 0 && !(this.legs > 0.3) ? C_OVER : C_ROOF;
+        if (this.u === C_OVER && this.vy > 2.5) {
+          /* going up that fast they are off the top of it from where they are,
+           * and are not set down on the far side of it first */
+          this.takeOff(this.S);
+          return;
+        }
       }
     }
-    S = B.point(this.S, this.k, this.u, this.z, t + dt);
-    const was = B.point(this.S2, this.k, this.u, this.z, t);
+    S = this.under(this.S, this.u, this.z, t + dt);
+    const was = this.under(this.S2, this.u, this.z, t);
     const sx = (S.x - was.x) / dt;
     const sy = (S.y - was.y) / dt;
     const off = (this.x - S.x) * S.nx + (this.y - S.y) * S.ny;
     const away = (this.vx - sx) * S.nx + (this.vy - sy) * S.ny + this.vz * S.nz;
     this.away = away;
     const lipward = this.u > C_ROOF - 1 && S.ph > -1.2;
+    if (S.ny < HANGS && this.tube === 0 && S.ph < 0.1 && this.u < C_OVER) {
+      /* Nobody hangs from the ceiling. Under the edge of a lip that has not gone
+       * yet, or of a stair, there is nothing to hold a board up and it comes
+       * away: it used to ride along underneath, upside down, and turn right
+       * over in one picture when the water let go of it */
+      this.x = S.x + S.nx * 0.04;
+      this.y = S.y + S.ny * 0.04;
+      const out = Math.max(0, 0.8 - away);
+      this.vx += S.nx * out;
+      this.vy += S.ny * out;
+      this.takeOff(S);
+      this.thrown = Boolean(B.spot.step) && this.high < 0.6;
+      return;
+    }
     /* assist: knees that keep it on the water through a turn off the top */
     const legs = spring === 0 ? this.legs : 0;
     if (legs > 0 && S.ph < 1 && this.climb > 0) {
@@ -999,7 +1127,14 @@ export class SurfModel {
       }
     }
     this.u = B.nearest(this.k, this.x, this.y, this.z, t, at, 1, C_BACK + 6);
-    const S = B.point(this.S, this.k, this.u, this.z, t);
+    let S = B.point(this.S, this.k, this.u, this.z, t);
+    if ((S.x - this.x) ** 2 + (S.y - this.y) ** 2 > best + 0.01) {
+      /* It looks along the wave from where it is told to begin, and from inside
+       * the top of a wall the way it looked was down the back of it: they were
+       * put four metres from where they came down. */
+      this.u = at;
+      S = B.point(this.S, this.k, at, this.z, t);
+    }
     const wx = B.speed + S.q * S.tx;
     const wy = S.q * S.ty;
     const into = -((this.vx - B.speed) * S.nx + this.vy * S.ny + this.vz * S.nz);
@@ -1398,6 +1533,7 @@ export class SurfModel {
   }
 
   wipe(why) {
+    const was = this.state;
     this.state = 'down';
     this.why = why;
     this.event = 'wipe';
@@ -1406,7 +1542,44 @@ export class SurfModel {
     this.tube = 0;
     this.deepS = 0;
     this.led = 0;
-    this.spin = 6 + this.speed * 0.2;
+    this.wet = false;
+    this.wetS = 0;
+    this.sea = this.y;
+    /*
+     * THROWN. Whoever comes off goes on the way they were going, and the board
+     * does not. The lip knocks them down and in, and takes them over with it;
+     * a rail that digs in throws them on over it; and the white water pushes
+     * whoever it has caught out in front of it.
+     */
+    const { nx, ny } = this;
+    if (why === 'lip') {
+      this.vx += 3;
+      this.vy = Math.min(this.vy, 0) - 3.5;
+      this.vz *= 0.75;
+    } else if (why === 'falls' || why === 'curtain') {
+      this.vx = Math.max(this.vx, 1.15 * this.brk.speed);
+      this.vy = Math.min(this.vy, 1);
+      this.vz *= 0.7;
+    } else if (why === 'foam' || why === 'shut') {
+      this.vx = Math.max(this.vx, this.brk.speed) + 1.5;
+      this.vy = Math.max(this.vy, 0) + 2.2;
+      this.vz *= 0.8;
+    } else {
+      /* landed badly: up off the water they hit, and over the front of it */
+      const up = 2 + 0.12 * Math.min(14, this.hit);
+      this.vx = 0.8 * this.vx + nx * up;
+      this.vy = Math.max(-1, 0.3 * this.vy) + Math.max(0.3, ny) * up;
+      this.vz *= 0.85;
+    }
+    if (was === 'ride' && why !== 'lip') {
+      this.vx += 1.2 * nx;
+    }
+    /* and over and over: head first the way they are going, and a little of a
+     * twist, rad/s */
+    const v = Math.hypot(this.vx, this.vz) || 1;
+    this.turnX = (6.2 * this.vz) / v;
+    this.turnY = 1.6;
+    this.turnZ = (-6.2 * this.vx) / v;
   }
 
   /* A wave ridden to its end. `clean` says it was ridden out and not lost. */
@@ -1428,48 +1601,132 @@ export class SurfModel {
     this.downMs = 0;
   }
 
+  /* Turned a little, `a` in all about (x, y, z), nose and deck together. */
+  roll(x, y, z, a) {
+    const l = Math.sqrt(x * x + y * y + z * z);
+    if (l < 1e-6 || a === 0) {
+      return;
+    }
+    x /= l;
+    y /= l;
+    z /= l;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const {
+      fx, fy, fz, nx, ny, nz,
+    } = this;
+    const f = (x * fx + y * fy + z * fz) * (1 - c);
+    this.fx = fx * c + (y * fz - z * fy) * s + x * f;
+    this.fy = fy * c + (z * fx - x * fz) * s + y * f;
+    this.fz = fz * c + (x * fy - y * fx) * s + z * f;
+    const n = (x * nx + y * ny + z * nz) * (1 - c);
+    this.nx = nx * c + (y * nz - z * ny) * s + x * n;
+    this.ny = ny * c + (z * nx - x * nz) * s + y * n;
+    this.nz = nz * c + (x * ny - y * nx) * s + z * n;
+  }
+
+  /* Drawn round till (a, b, c), which is part of them, points at the sky. */
+  toSky(a, b, c, rate, dt) {
+    const off = Math.acos(clamp(b, -1, 1));
+    this.roll(-c, 0, a, off * (1 - Math.exp(-rate * dt)));
+  }
+
+  /* The water where they are, `up` over them, asked for one step in four: it
+   * is as many sums as all the rest of a fall and it is no further on in one. */
+  sea2(up, t) {
+    const n = Math.round(this.downMs / (1000 * SURF_STEP));
+    if (n % 4 === 1) {
+      const d = this.brk.depth(this.x, this.y + up, this.z, t);
+      this.pool.wet = d.wet;
+      this.pool.top = d.top;
+      this.pool.under = d.under;
+    }
+    return this.pool;
+  }
+
   /* After it: into the water and up again, or a glide to a stop. */
   tumble(dt, t) {
-    const B = this.brk;
     this.downMs += dt * 1000;
-    const down = this.state === 'down';
-    if (down) {
-      /* rolled in with the white water, under it and then out of it */
-      const S = B.point(this.S, this.k, C_TIP + 5, this.z, t);
-      const k = 1 - Math.exp(-2.4 * dt);
-      const under = this.downMs < 1300 ? -0.9 : 0.25;
-      this.vx += (B.speed * (this.downMs < 1300 ? 0.8 : 0.15) - this.vx) * k;
-      this.vz += (0 - this.vz) * k;
-      this.x += this.vx * dt;
-      this.z += this.vz * dt;
-      const d = B.depth(this.x, 60, this.z, t);
-      const y = d.top + under;
-      this.y += (y - this.y) * (1 - Math.exp(-6 * dt));
-      void S;
-      this.yawBy(this.spin * dt * Math.exp(-this.downMs / 700));
-      this.nx = Math.sin(this.downMs * 0.006) * Math.exp(-this.downMs / 900);
-      this.ny = 1;
-      this.nz = Math.cos(this.downMs * 0.005) * Math.exp(-this.downMs / 900) * 0.8;
-      const l = Math.sqrt(this.nx * this.nx + 1 + this.nz * this.nz);
-      this.nx /= l;
-      this.ny /= l;
-      this.nz /= l;
-      this.point(this.fx, this.fy, this.fz);
+    if (this.state === 'down') {
+      this.fallen(dt, t);
     } else {
-      const k = 1 - Math.exp(-0.9 * dt);
-      this.vx -= this.vx * k;
-      this.vz -= this.vz * k;
-      this.x += this.vx * dt;
-      this.z += this.vz * dt;
-      const d = B.depth(this.x, 60, this.z, t);
-      this.y += (d.top - this.y) * (1 - Math.exp(-9 * dt));
-      const q = 1 - Math.exp(-4 * dt);
-      this.nx -= this.nx * q;
-      this.nz -= this.nz * q;
-      this.ny += (1 - this.ny) * q;
-      this.point(this.fx, this.fy, this.fz);
+      this.glide1(dt, t);
     }
     this.speed = Math.sqrt(this.vx * this.vx + this.vz * this.vz);
+  }
+
+  /*
+   * A FALL: thrown, head over heels, as anything is that is thrown; into the
+   * water and gone, with the board held up by its own float over the top of
+   * them, on its tail; and up, on their back, with the board lying beside them
+   * (the shape for it is `gone` in ../maps/surf/surfer.js, in which the board
+   * is over their head and a body's width to the side). Every one of those runs
+   * into the next: nothing here is put anywhere.
+   */
+  fallen(dt, t) {
+    const B = this.brk;
+    const d = this.sea2(0, t);
+    if (!this.wet) {
+      this.vy -= G * dt;
+      const a = Math.exp(-dt * (this.downMs > 900 ? 2 : 0.4));
+      this.turnX *= a;
+      this.turnY *= a;
+      this.turnZ *= a;
+      if (d.wet && (this.downMs > 120 || this.vy < -2)) {
+        this.wet = true;
+        this.sea = this.y;
+        this.turnX *= 0.6;
+        this.turnZ *= 0.6;
+      }
+    } else {
+      this.wetS += dt;
+      /* the water over them: they go in where it is, and what comes down on top
+       * of it after is a second or so getting to them */
+      this.sea += clamp((d.wet ? d.top : d.under) - this.sea, -9 * dt, 7 * dt);
+      const up = this.wetS > UNDER_S;
+      const want = up ? this.sea - 0.12 : this.sea - UNDER;
+      /* (and quicker the more white water has come down over them since, where
+       * nobody sees it: they are wanted on top of it, waving) */
+      const go = clamp((want - this.y) * 4, -7, Math.max(RISE, up ? 1.3 * (want - this.y) : 0));
+      this.vy += (go - this.vy) * (1 - Math.exp(-7 * dt));
+      /* dragged in with it, and then left behind by it */
+      const k = 1 - Math.exp(-2.2 * dt);
+      this.vx += (B.speed * (up ? 0.2 : 0.72) - this.vx) * k;
+      this.vz -= this.vz * k;
+      const a = Math.exp(-dt * 2.6);
+      this.turnX *= a;
+      this.turnY *= a;
+      this.turnZ *= a;
+      if (up) {
+        this.toSky(this.fx, this.fy, this.fz, 3.4, dt);
+      } else {
+        this.toSky(this.nx, this.ny, this.nz, 4 * clamp(this.wetS * 2, 0, 1), dt);
+      }
+    }
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.z += this.vz * dt;
+    this.roll(this.turnX, this.turnY, this.turnZ, dt * Math.sqrt(this.turnX * this.turnX + this.turnY * this.turnY + this.turnZ * this.turnZ));
+  }
+
+  /* Off the back of it, or off the end: down on to whatever water is under
+   * them, and to a stop on it. White water that has got over them is come up
+   * through, and not sprung to the top of. */
+  glide1(dt, t) {
+    const k = 1 - Math.exp(-0.9 * dt);
+    this.vx -= this.vx * k;
+    this.vz -= this.vz * k;
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    const d = this.sea2(0.5, t);
+    const off = (d.wet ? d.top : d.under) - this.y;
+    if (off < -0.06) {
+      this.vy = Math.max(this.vy - G * dt, off / dt);
+    } else {
+      this.vy += (Math.min(5, off * 9) - this.vy) * (1 - Math.exp(-14 * dt));
+    }
+    this.y += this.vy * dt;
+    this.toSky(this.nx, this.ny, this.nz, 3.5, dt);
   }
 
   /* ---- what is worth something ---- */

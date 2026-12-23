@@ -163,8 +163,8 @@ if (!only || only === 'web') {
     check('a locked game opens the track page on it', await until("return document.querySelector('.tp-pic h3')?.textContent === 'Raijin Ridge'", 20000));
     await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
     check('whose yellow button is the offer', await until("return document.querySelector('.sl h2')?.textContent === 'Raijin Ridge'", 5000));
-    await ev("[...document.querySelectorAll('.sl button')][1].click(); return 1;");
-    check('and the free one is a press away', await until("return !document.querySelector('.sl') && document.querySelector('.tp-pic h3')?.textContent === 'Sakamichi Steps' && document.querySelector('.tp-page .qp-fly').textContent === 'Ride it yourself'", 8000));
+    await ev("const u = window.__ui; u.playMapGame = (map) => { window.__went = map; delete u.playMapGame; }; [...document.querySelectorAll('.sl button')][1].click(); return 1;");
+    check('and the free one is a press away', await until("return !document.querySelector('.sl') && !document.querySelector('.tp-page') && window.__went === 'dhsteps'", 8000), await ev("return String(window.__went);"));
     await page.tap('Escape');
     await ev("const u = window.__ui; u.closeNameDialog?.(null); u.mapGamePick = false; u.mode = 'freestyle'; u.show('freestyle'); return 1;");
     await until("return window.__ui.screen === 'freestyle'", 8000);

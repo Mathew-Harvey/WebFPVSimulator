@@ -44,18 +44,22 @@ export function venueRoad(material, low) {
   const { noline } = circuit().data.dress;
   const bins = new Bins([['dhAt', 4], ['dhRd', 4]], 0.7);
   const NC = 9;
-  const place = (side, i, c) => {
-    const half = R.half[i];
-    const w = R.kerb[side][i];
-    const out = R.out[side][i];
+  const mix = (V, i, j, t) => V[i] + (V[j] - V[i]) * t;
+  const place = (side, i, j, t, c) => {
+    const half = mix(R.half, i, j, t);
+    const w = mix(R.kerb[side], i, j, t);
+    const out = mix(R.out[side], i, j, t);
     const k = w > 0.2 ? w : 0.4;
     return [0, half * 0.5, half, half + k * 0.3, half + k * 0.62, half + k, Math.min(out - 0.1, half + k + 0.4), 0, out][c] || (half + k + 0.4 + out) / 2;
   };
   /* [side, from, to] where the edge of the tar has no line on it */
   const bare = (noline === true ? [[0, 0, 1e9], [1, 0, 1e9]] : noline) || [];
   const lined = (side, s) => !bare.some(([g, a, b]) => g === side && (a < b ? s >= a && s <= b : s >= a || s <= b));
-  const vert = (q, side, i, c, last) => {
-    const id = (last ? R.n : i) * 64 + side * 32 + c;
+  /* A row is `t` of the way from i to the next of the line's own. Between two
+   * of those the line is a curve and not a chord, or the paint at the edge of
+   * a hairpin goes round it by corners. */
+  const vert = (q, side, i, t, c, last) => {
+    const id = ((last ? R.n : i) + t) * 768 + side * 32 + c;
     const had = q.ids.get(id);
     if (had !== undefined) {
       return had;
@@ -64,24 +68,32 @@ export function venueRoad(material, low) {
     const n = R.n;
     const j = (i + 1) % n;
     const h = (i + n - 1) % n;
-    const a = c ? place(side, i, c) : 0;
+    const a = c ? place(side, i, j, t, c) : 0;
     const d = sg * a;
-    const y = roadHeight(R, i, j, 0, d);
+    const y = roadHeight(R, i, j, t, d);
     /* which way it faces: along, off the rows either side of it, and across,
      * off the section itself */
-    const g = (roadHeight(R, j, (j + 1) % n, 0, d) - roadHeight(R, h, i, 0, d)) / (2 * R.step);
+    const g = (roadHeight(R, j, (j + 1) % n, t, d) - roadHeight(R, h, i, t, d)) / (2 * R.step);
     const e = c < 2 ? 1 : 0.14;
-    const b = (roadHeight(R, i, j, 0, d - e) - roadHeight(R, i, j, 0, d + e)) / (2 * e);
-    let nx = -g * R.hx[i] - b * R.hz[i];
-    let nz = -g * R.hz[i] + b * R.hx[i];
+    const b = (roadHeight(R, i, j, t, d - e) - roadHeight(R, i, j, t, d + e)) / (2 * e);
+    let hx = mix(R.hx, i, j, t);
+    let hz = mix(R.hz, i, j, t);
+    const hl = Math.sqrt(hx * hx + hz * hz);
+    hx /= hl;
+    hz /= hl;
+    const bow = t ? t * (1 - t) * R.step : 0;
+    const px = mix(R.x, i, j, t) + bow * ((1 - t) * (R.hx[i] - (R.x[j] - R.x[i]) / R.step) + t * ((R.x[j] - R.x[i]) / R.step - R.hx[j]));
+    const pz = mix(R.z, i, j, t) + bow * ((1 - t) * (R.hz[i] - (R.z[j] - R.z[i]) / R.step) + t * ((R.z[j] - R.z[i]) / R.step - R.hz[j]));
+    let nx = -g * hx - b * hz;
+    let nz = -g * hz + b * hx;
     const l = 1 / Math.sqrt(1 + nx * nx + nz * nz);
     nx *= l;
     nz *= l;
-    const s = last ? R.length : i * R.step;
-    q.pos.push(R.x[i] - R.hz[i] * d, y, R.z[i] + R.hx[i] * d);
+    const s = last ? R.length : (i + t) * R.step;
+    q.pos.push(px - hz * d, y, pz + hx * d);
     q.nor.push(nx, l, nz);
-    q.dhAt.push(d, s, R.kerb[side][i], lined(side, s) ? 1 : 0);
-    q.dhRd.push(R.lineD[i], KERB_CUT, R.out[side][i], R.half[i]);
+    q.dhAt.push(d, s, mix(R.kerb[side], i, j, t), lined(side, s) ? 1 : 0);
+    q.dhRd.push(mix(R.lineD, i, j, t), mix(R.cut[side], i, j, t), mix(R.out[side], i, j, t), mix(R.half, i, j, t));
     q.ids.set(id, q.n);
     q.n += 1;
     return q.n - 1;
@@ -98,24 +110,27 @@ export function venueRoad(material, low) {
       continue;
     }
     const q = bins.of((R.x[i] + R.x[j]) / 2, (R.z[i] + R.z[j]) / 2);
-    for (let side = 0; side < 2; side += 1) {
-      for (let c = 0; c + 1 < NC; c += 1) {
-        const a = vert(q, side, i, c, false);
-        const b = vert(q, side, i, c + 1, false);
-        const e = vert(q, side, j, c + 1, last);
-        const f = vert(q, side, j, c, last);
-        if (side) {
-          q.idx.push(a, b, e, a, e, f);
-        } else {
-          q.idx.push(a, e, b, a, f, e);
+    const bend = Math.max(Math.abs(R.k[i]), Math.abs(R.k[j]));
+    const cuts = every > 1 || bend < 0.022 ? 1 : (low ? (bend > 0.06 ? 2 : 1) : (bend > 0.05 ? 4 : 2));
+    for (let m = 0; m < cuts; m += 1) {
+      const end = m + 1 === cuts;
+      for (let side = 0; side < 2; side += 1) {
+        for (let c = 0; c + 1 < NC; c += 1) {
+          const a = vert(q, side, i, m / cuts, c, false);
+          const b = vert(q, side, i, m / cuts, c + 1, false);
+          const e = end ? vert(q, side, j, 0, c + 1, last) : vert(q, side, i, (m + 1) / cuts, c + 1, false);
+          const f = end ? vert(q, side, j, 0, c, last) : vert(q, side, i, (m + 1) / cuts, c, false);
+          if (side) {
+            q.idx.push(a, b, e, a, e, f);
+          } else {
+            q.idx.push(a, e, b, a, f, e);
+          }
         }
       }
     }
   }
   return bins.meshes(material, 'road', { order: 1 });
 }
-/* A red and a white of a kerb, m. */
-const KERB_CUT = 3.2;
 
 /* ------------------------------------------------------------------ */
 /* The land                                                            */
@@ -607,13 +622,24 @@ export function kerbsideMeshes(B, coat, low) {
   const meshes = [...bins.meshes(coat, 'kerbside', { cast: !low }), ...cars.meshes(coat, 'parked', { cast: !low }), ...tyreMeshes({ barriers: runs }, coat, low)];
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
-  const mat = new THREE.LineBasicMaterial({ color: 0x5c6470, transparent: true, opacity: 0.55 });
+  /* Neither writes its depth, or the pen draws a line round every line. A
+   * fence thins out with distance, as one does: its wires stay a pixel wide
+   * and the holes between them do not, and at sixty metres it was a wall. */
+  const mat = new THREE.LineBasicMaterial({
+    color: 0x5c6470, transparent: true, opacity: 0.6, depthWrite: false,
+  });
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= mix( 1.0, 0.1, smoothstep( 9.0, 58.0, 1.0 / gl_FragCoord.w ) );');
+  };
+  mat.customProgramCacheKey = () => 'gvWire';
   const lines = new THREE.LineSegments(g, mat);
   lines.name = 'wire';
   lines.matrixAutoUpdate = false;
   const h = new THREE.BufferGeometry();
   h.setAttribute('position', new THREE.Float32BufferAttribute(strung, 3));
-  const ink = new THREE.LineBasicMaterial({ color: 0x2a2836 });
+  const ink = new THREE.LineBasicMaterial({
+    color: 0x2a2836, transparent: true, opacity: 0.85, depthWrite: false,
+  });
   const strings = new THREE.LineSegments(h, ink);
   strings.name = 'strings';
   strings.matrixAutoUpdate = false;

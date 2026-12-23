@@ -176,7 +176,7 @@ export function venueTyres(G) {
       o.grip = 1.01;
       return;
     }
-    if (on && R.kerb[side][at.i] > 0.3 && a < R.half[at.i] + R.kerb[side][at.i]) {
+    if (on && R.cut[side][at.i] > 0 && R.kerb[side][at.i] > 0.3 && a < R.half[at.i] + R.kerb[side][at.i]) {
       o.grip = 0.96;
       o.rough = 0.34;
       o.kind = 'kerb';

@@ -213,6 +213,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   });
   houseInk(map.post);
   gradeOf(map.post, sky);
+  if (V) {
+    V.pen(map.post);
+  }
   map.id = ID;
   map.source = ID;
   for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads']) {

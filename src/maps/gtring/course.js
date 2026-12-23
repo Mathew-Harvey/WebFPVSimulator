@@ -515,15 +515,28 @@ function venueRing(R, road, C) {
   R.trap = [new Float64Array(n), new Float64Array(n)];
   R.brim = [new Float64Array(n), new Float64Array(n)];
   R.edge = R.out.map((o) => o.map((e) => e - 1.6));
+  /* how far inside a kerb's ends a row is, in rows, less than nought outside
+   * them: nought falls just where it is cut */
+  R.cut = [new Float64Array(n).fill(-1), new Float64Array(n).fill(-1)];
   for (const [side, from, to, wide = 0.9, high = 0.07] of kerbs) {
     for (let i = 0; i < n; i += 1) {
       const s = i * step;
       const on = from < to ? Math.min(s - from, to - s) : Math.max(s - from, to - s);
-      const u = Math.max(0, Math.min(1, on / 3));
-      if (u * wide > R.kerb[side][i]) {
-        R.kerb[side][i] = u * wide;
-        R.rise[side][i] = u * high;
+      if (on <= -step) {
+        continue;
       }
+      /* As wide at its ends as in its middle, and cut square there: one that
+       * was drawn in to nothing between two rows came out as an arrowhead. It
+       * is its height that eases. And no wider than the inside of the bend
+       * has room for, or it folds over itself. */
+      const inward = (side ? 1 : -1) * R.k[i];
+      const room = Math.min(R.out[side][i] - R.half[i] - 0.3, inward > 0.01 ? 0.86 / inward - R.half[i] : 9);
+      const w = Math.min(wide, Math.max(0, room));
+      if (w > R.kerb[side][i]) {
+        R.kerb[side][i] = w;
+      }
+      R.rise[side][i] = Math.max(R.rise[side][i], Math.max(0, Math.min(1, on / 3)) * high);
+      R.cut[side][i] = Math.max(R.cut[side][i], Math.min(1, on / step));
     }
   }
   const h = measured(C.data.dem);

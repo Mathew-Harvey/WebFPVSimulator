@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { buildSliders, slidersOf } from './sliders.js';
 import { kerbsideMeshes, paintedLines, venueLand, venueRoad } from './venuemesh.js';
-import { venuePaint } from './venuepaint.js';
+import { venuePaint, venuePen } from './venuepaint.js';
 import { circuit } from './course.js';
 
 /* The squares what is built is filed under, from `yard`, the middle of where
@@ -60,6 +60,7 @@ export function venueWorks(set, L, { low, tier, sky }) {
       }
     },
     paint: venuePaint,
+    pen: venuePen,
     earth: (paint) => [...venueLand(paint.land), ...venueRoad(paint.road, low)],
     stand(cel, coat) {
       const along = kerbsideMeshes(B, coat, low);

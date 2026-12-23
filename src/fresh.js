@@ -498,6 +498,7 @@
     'src/maps/downhill/real/index.js',
     'src/maps/downhill/real/near.js',
     'src/maps/downhill/real/paint.js',
+    'src/maps/downhill/real/relief.js',
     'src/maps/downhill/real/spot.js',
     'src/maps/downhill/real/terrain.js',
     'src/maps/downhill/rider.js',

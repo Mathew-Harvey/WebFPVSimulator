@@ -455,6 +455,8 @@ export function realCourse(spec) {
     halfAt,
     riseAt,
     bankAt,
+    /* ./relief.js puts its own here once the ground is built */
+    reliefAt: () => 0,
     holdAt: (s) => read(holds, s),
     roughAt: (s) => read(roughs, s),
     groundAt: (s) => stretch(spec.ground, s, 'kind', 'dirt'),

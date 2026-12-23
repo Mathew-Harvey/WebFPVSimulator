@@ -118,7 +118,7 @@ const CSS = `
 /* a finger is no smaller for the page being tight */
 @media (pointer: coarse) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-row.is-more.is-more button { min-height: 44px; } .gs .gs-acts button { min-height: 44px; } }
 @media (max-width: 480px) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
-/* three white buttons across it: Leaderboard ran out over the edge of its own */
+/* three white buttons across it: the longest word ran out over the edge of its own */
 @media (max-width: 480px) { .gs .gs-more button { padding-inline: 2px; font-size: clamp(11.5px, 3.3vw, 15px); } }
 @media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } }
 /* a phone held upright: under the two buttons the shell keeps in the corner,

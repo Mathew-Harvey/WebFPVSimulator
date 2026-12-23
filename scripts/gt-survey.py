@@ -12,6 +12,9 @@ hand on a machine with a network, never by the build or the simulator.
   python3 scripts/gt-survey.py SOURCES NAME measure
       finds the two edges of the road and its height and camber, metre by
       metre, into SOURCES/NAME/auto.npz.
+  python3 scripts/gt-survey.py SOURCES NAME ground
+      the second half of that again, once somebody has said where the edges
+      are that it got wrong.
 
 WHERE THINGS ARE SAID. Everything is by `s`, metres round the lap from the
 start line along OpenStreetMap's line, and `d`, metres right of that line.
@@ -49,6 +52,8 @@ scripts/gt-survey/NAME.json:
   bank          [[s0, s1, slope], ...] where the survey cannot see the camber
   height        [[s, metres], ...] the road's height where the ground survey
                 is plainly wrong, a line between two of them
+  old           [[east, south], ...] a piece of an older road that is seen and
+                lies past the pictures, in metres of the line's own (Line.P)
   bridged       [[s0, s1], ...] where the road is on a bridge, and the ground
                 survey sees what is under it
 
@@ -425,19 +430,21 @@ def edges(L, photo, half):
     return out
 
 
-def measure(sources, name):
+def measure(sources, name, again=False):
     L = Line(sources, name)
-    photo = source(sources, L.o['photo'])
-    left, right = edges(L, photo, L.o.get('width', 10) / 2)
     folder = os.path.join(sources, name)
     os.makedirs(folder, exist_ok=True)
+    if again:
+        kept = np.load(os.path.join(folder, 'auto.npz'))
+        left, right = kept['left'], kept['right']
+    else:
+        left, right = edges(L, source(sources, L.o['photo']), L.o.get('width', 10) / 2)
     ground = source(sources, L.o['ground'])
     S = survey_of(name)
     lo, hi = laid(L, left, S, 0), laid(L, right, S, 1)
     # the road's own surface: a plane through what lies between its edges
     k = np.linspace(-0.42, 0.42, 7)
     mid, half = (lo + hi) / 2, (hi - lo) / 2
-    i = np.arange(L.n)
     across = np.stack([-L.H[:, 1], L.H[:, 0]], 1)
     p = L.P[:, None, :] + across[:, None, :] * (mid[:, None] + 2 * half[:, None] * k[None, :])[..., None]
     h = ground.at(*L.earth(p))
@@ -454,7 +461,6 @@ def measure(sources, name):
     np.savez(os.path.join(folder, 'auto.npz'), left=left, right=right, y=y, slope=slope)
     w = right - left
     print(name, f'{L.length:.1f} m, width {np.percentile(w, 5):.1f} {np.median(w):.1f} {np.percentile(w, 95):.1f}, heights {np.nanmin(y):.1f} to {np.nanmax(y):.1f}, missing {np.isnan(y).sum()}, camber {np.nanpercentile(slope, 2):.3f} to {np.nanpercentile(slope, 98):.3f}')
-    del i
 
 
 # ----------------------------------------------------------------------------
@@ -545,7 +551,7 @@ def look(sources, name, a=0, b=None, wide=0):
 
 if __name__ == '__main__':
     src, who, what = sys.argv[1:4]
-    if what == 'measure':
-        measure(src, who)
+    if what in ('measure', 'ground'):
+        measure(src, who, what == 'ground')
     else:
         look(src, who, *map(int, sys.argv[4:7]))

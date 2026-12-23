@@ -47,7 +47,10 @@
  *   hump[2]      { from, wide, ink }: a sausage or a row of blocks behind
  *                that, from the road's edge, metres, wide 0 where none
  *   pave[2]      metres of tarmac past the edge
- *   band[2]      { from, to, ink }: the run off painted, past the edge
+ *   band[2]      { from, to, ink }: the run off painted, past the edge, and
+ *   band2[2]     a second stripe further out than that
+ *   marks        what is seen from it and stands further off { castle,
+ *                peak: [x, z], old: [[x, z], ...] }
  *   tree[2]      metres past the edge where the trees begin, 200 none
  *   tyre[2]      1 where the wall has tyres in front of it
  *   things       [kind, x, z, hx, hz, along, across, high, s, d, body,
@@ -110,9 +113,23 @@ export function pick(id, data = null) {
     return NOW;
   }
   NOW = data ? { ...to, data } : to;
+  if (data && data.e0) {
+    NOW.land = landOf(data.dem, data.length);
+  }
   RING = null;
   CELLS = null;
   return NOW;
+}
+/* A surveyed circuit's grid of heights lies over the map its hills came on,
+ * in whole blocks, and is a little coarser on a lap of more than nine
+ * kilometres. */
+function landOf(dem, length) {
+  const step = length > 9000 ? 8 : 6;
+  const block = 4;
+  const nodes = (count) => Math.floor(((count - 1) * dem.step) / (step * block)) * block + 1;
+  return {
+    x0: dem.x0, z0: dem.z0, nx: nodes(dem.nx), nz: nodes(dem.nz), step, block,
+  };
 }
 export function perRing(make) {
   const kept = new WeakMap();
@@ -579,10 +596,10 @@ function beside(R, C, road) {
     });
   }
   R.kerb = wide;
-  for (const [side, a, b, from, till, ink] of data.paint) {
+  for (const [side, a, b, from, till, ink, second] of data.paint) {
     span(R, to(a), to(b), (i, share) => {
       if (share >= 0.5) {
-        const Q = R.band[side];
+        const Q = (second ? R.band2 : R.band)[side];
         const e = R.edge[side][i] - R.half[i];
         Q.from[i] = from;
         Q.to[i] = Math.min(till, e);
@@ -761,8 +778,10 @@ export function ring() {
   R.kerbInk = pair(() => new Uint16Array(n));
   R.hump = pair(() => ({ from: new Float64Array(n), wide: new Float64Array(n), ink: new Uint16Array(n) }));
   R.band = pair(() => ({ from: new Float64Array(n), to: new Float64Array(n), ink: new Uint16Array(n) }));
+  R.band2 = pair(() => ({ from: new Float64Array(n), to: new Float64Array(n), ink: new Uint16Array(n) }));
   R.tyre = pair(() => new Uint8Array(n));
   R.measured = Boolean(M);
+  R.marks = (M && M.marks) || {};
   if (M) {
     beside(R, C, road);
   } else {
@@ -863,6 +882,10 @@ export function ring() {
   R.startS = road.startS;
   R.east = R.hx[Math.floor(R.startS / step) % n] > 0;
   R.pads = M ? padsOf(R) : null;
+  if (M) {
+    /* whoever asks the circuit for its pads is told the same */
+    C.pads = R.pads;
+  }
   return R;
 }
 

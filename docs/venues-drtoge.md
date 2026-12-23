@@ -61,6 +61,6 @@ the metres of the way that are kept.
 land (`venueground.js`, `course.js nearest`). `hour` in `venues.js` turns a place
 to another hour for good, with `hours.js`. `venuenight.js` is what shines: `B.glow`
 the street lamps `{ x, y, z, r, hex, k, cone }`, `B.town` everything from further
-off than the sky is drawn `{ x, y, z, hex, k, wide }`, each in one draw. The bots have numbers of their
-own for a road this narrow (`NARROW` in `src/game/drift/bot.js`): less angle, less
-speed, and no slide in a bend that is not a hairpin.
+off than the sky is drawn `{ x, y, z, hex, k, wide }`, each in one draw. The bots drive it
+by what every road is driven by: they had numbers of their own for a road this
+narrow until they were taught what a slide gives sideways.

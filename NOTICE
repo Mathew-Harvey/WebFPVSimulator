@@ -318,7 +318,8 @@ this repository's own, under its licence.
 
     Files       src/maps/gtring/real/ (one for each surveyed circuit) and the
                 surveys they are made from, scripts/gt-survey/
-    Made by     scripts/gt-circuits.py and scripts/gt-survey.py, by measuring
+    Made by     scripts/gt-circuits.py and scripts/gt-survey.py, and the drift
+                places (dr*.js) scripts/drift-venues.py, by measuring
 
 Where a real road runs, how wide it is, how high it lies and how it leans,
 where its kerbs, its gravel, its walls and the trees beside it begin, and what
@@ -337,6 +338,19 @@ surveys themselves.
                     tiles), under its terms, Public Data License 1.0. Made by
                     editing GSI Tiles
                     (https://www.gsi.go.jp/ENGLISH/page_e30286.html)
+    drhoshi.js      The same Authority's: aerial photographs, and laser
+    drkiri.js       heights as 1 m and 5 m elevation tiles. Made by
+    drtoge.js       scripts/drift-venues.py by editing GSI Tiles, as
+    drfuta.js       docs/drift-venues.md says
+    drmomi.js
+    drbowl.js       Map services and data available from U.S. Geological
+    drclay.js       Survey, National Geospatial Program: photographs from the
+    drharbor.js     air and 3DEP laser heights, in the public domain. The
+                    hills far off, and the ground of drbowl.js: Terrain Tiles
+                    (https://registry.opendata.aws/terrain-tiles/), Mapzen,
+                    which are 3DEP's, SRTM's and GMTED2010's, courtesy of the
+                    U.S. Geological Survey, and ETOPO1's of the U.S. National
+                    Oceanic and Atmospheric Administration
     mount.js        (c) State of New South Wales (Spatial Services, a business
                     unit of the Department of Customer Service NSW): NSW
                     Imagery, Creative Commons Attribution

@@ -254,9 +254,23 @@ function tower(K) {
   F.bar('dhMetal', [L + 1.22, 0, W - 0.2], [L + 1.22, 0.9, W - 0.2], 0.03);
   /* a store that came on a lorry, and the poles its wires come by */
   const S = F.sub(-3.1, 0.2);
-  S.box('dhWhite', 0, 0.15, 0, 2.4, 2.65, 5.8, { name: 'container' });
+  /* blue, with its frame and the bars of its doors: in white, from the grid,
+   * it was a blank board somebody forgot to paint */
+  S.box('dhShutterBlue', 0, 0.15, 0, 2.4, 2.65, 5.8, { name: 'container' });
+  for (const z of [-0.05, 5.75]) {
+    for (const [x0, y0, x1, y1] of [[-0.05, 0.15, 0.1, 2.7], [2.3, 0.15, 2.45, 2.7], [-0.05, 2.55, 2.45, 2.7], [1.17, 0.2, 1.23, 2.6]]) {
+      S.box('dhNavy', x0, y0, z, x1, y1, z + 0.1, { solid: false });
+    }
+    for (const x of [0.45, 0.9, 1.5, 1.95]) {
+      S.box('dhMetal', x - 0.025, 0.25, z - 0.03, x + 0.025, 2.55, z + 0.13, { solid: false, fine: true });
+    }
+  }
+  for (const x of [-0.04, 2.36]) {
+    S.box('dhNavy', x, 2.55, 0, x + 0.08, 2.7, 5.8, { solid: false });
+    S.box('dhNavy', x, 0.15, 0, x + 0.08, 0.3, 5.8, { solid: false });
+  }
   for (let k = 0; k < 14; k += 1) {
-    S.box('dhFrame', -0.03, 0.25, 0.25 + k * 0.4, 2.43, 2.55, 0.33 + k * 0.4, { solid: false, fine: true });
+    S.box('dhNavy', -0.03, 0.25, 0.25 + k * 0.4, 2.43, 2.55, 0.33 + k * 0.4, { solid: false, fine: true });
   }
 }
 

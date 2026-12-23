@@ -564,7 +564,7 @@ for (const id of HILL_IDS.slice(2)) {
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
 MAP_MODULE_COUNT.gtring = 16;
-for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl']) {
+for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay']) {
   MAP_MODULE_COUNT[id] = 18;
 }
 /* Where a map's modules live, so the loading bar can count them. Data, not a
@@ -623,6 +623,10 @@ const MAP_MODULE_PREFIX = {
   drhoshi: '/src/maps/gtring/',
   drtoge: '/src/maps/gtring/',
   drbowl: '/src/maps/gtring/',
+  drfuta: '/src/maps/gtring/',
+  drmomi: '/src/maps/gtring/',
+  drharbor: '/src/maps/gtring/',
+  drclay: '/src/maps/gtring/',
   school: '/src/maps/school/',
 };
 
@@ -671,7 +675,7 @@ function raceTimeOf(settings) {
 
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
-const COVERED = new Set(['gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'surf', 'drift', 'dock', 'ekimae']);
+const COVERED = new Set(['gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay', 'surf', 'drift', 'dock', 'ekimae']);
 /* `side` is who is on the way: 'play', 'film', or nothing for a pilot who
  * only picked the place to fly in, who gets the page's own screen and none
  * of the driving tips (coverSide). */
@@ -12924,6 +12928,12 @@ export async function boot({ loading, bootStart, mapId }) {
     if (rideGame !== from || rideLoading || !view || !view.downhill) {
       return;
     }
+    /* A race is on and this page came in after the lights: it films from its
+     * quad, and the car waits for the round to end. */
+    if (!from && together && together.roundWatch && together.roundWatch()) {
+      mpSay(RIDE_FILM_ONLY, 4500);
+      return;
+    }
     rideLoading = true;
     const at = view;
     const wheels = at.downhill.wheels || '';
@@ -13237,6 +13247,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
   }
   let rideToldRoom = '';
+  /* Said once a round to a page that came in after the lights. */
+  let rideToldFilm = false;
+  const RIDE_FILM_ONLY = 'A race is on.\nFilm it from your quad: B gets you a car when it is over.';
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
@@ -13253,7 +13266,15 @@ export async function boot({ loading, bootStart, mapId }) {
     if (rideGame && rideToldRoom !== room.code) {
       rideToldRoom = room.code;
     }
-    if (rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
+    const watch = Boolean(together.roundWatch && together.roundWatch());
+    if (!watch) {
+      rideToldFilm = false;
+    } else if (!rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
+      rideToldFilm = true;
+      rideToldRoom = room.code;
+      mpSay(RIDE_FILM_ONLY, 6000);
+    }
+    if (!watch && rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
       /* After the room's own welcome, which lies over this line. */
       rideTellAt = rideTellAt || performance.now() + 9000;
       if (performance.now() > rideTellAt) {

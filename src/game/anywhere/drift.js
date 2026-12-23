@@ -36,12 +36,14 @@ export function driftHere(kit) {
     constructor(dh, root, env) {
       super(adapter(kit), root, env);
       at.driving = this;
+      kit.seated(true);
     }
 
     dispose() {
       super.dispose();
       at.driving = null;
       this.dh.unlay();
+      kit.seated(false);
     }
   });
 }
@@ -75,7 +77,9 @@ function adapter(kit) {
     }
     laidFor = -1;
   };
-  const smoke = new THREE.Color(0xf4efe6);
+  /* A track's picture has bloom on it, from 0.78 up (src/render/post.js): the
+   * town's white smoke glowed there like a lamp. */
+  const smoke = new THREE.Color(made.race ? 0xdcd6cc : 0xf4efe6);
   const shade = new THREE.Color(0xaea4cc);
   return {
     own: true,

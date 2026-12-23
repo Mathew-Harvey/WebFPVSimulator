@@ -978,6 +978,6 @@ export function controlsRow(rig, wheel, open) {
     name: 'Controls',
     value: set ? (wheel.name || 'Steering wheel') : KINDS.find((k) => k.id === kind).name,
     small: set ? (wheel.speak ? 'Force feedback on' : 'No force feedback') : 'Wheel, pad, joystick or keys. Set it up here',
-    turn: open,
+    open,
   };
 }

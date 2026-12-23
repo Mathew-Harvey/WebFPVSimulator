@@ -36,15 +36,18 @@ const PAINT = {
   /* and what grows by the surveyed ones: a gum's leaves hang and are more
    * grey than green, an oak of the dry hills is nearly black under, a pine of
    * the sands is all crown and no branch, a plane is clipped every winter,
-   * and a wood at the foot of a white mountain is straw and rust in autumn */
+   * and a wood at the foot of a white mountain is straw and rust in autumn,
+   * and a valley of maples is on fire */
   gum: [0xd2d693, 0x9db074, 0x66855c, 0x3a5650],
   oak: [0xa3a850, 0x65803c, 0x3f5e38, 0x243f38],
   pine: [0xa9b455, 0x648f45, 0x376741, 0x1f463c],
   plane: [0xcdd66a, 0x93b64c, 0x5a8c48, 0x33604c],
   straw: [0xd9bd72, 0xb0905a, 0x7d6a4c, 0x50503f],
+  momiji: [0xffa84a, 0xe8622e, 0xb83a30, 0x6a2a3a],
+  icho: [0xffee8c, 0xf8c83c, 0xcf942e, 0x74503a],
 };
 const TRUNK = {
-  matsu: 0x8a5a48, sugi: 0x7c5646, round: 0x6d5448, sakura: 0x5a4148, gum: 0xe2d8c8, oak: 0x5e4c44, pine: 0xa86c50, plane: 0xcfc6ae, straw: 0x6f5c50,
+  matsu: 0x8a5a48, sugi: 0x7c5646, round: 0x6d5448, sakura: 0x5a4148, gum: 0xe2d8c8, oak: 0x5e4c44, pine: 0xa86c50, plane: 0xcfc6ae, straw: 0x6f5c50, momiji: 0x5c464a, icho: 0x6e5a4c,
 };
 /* Another place's trees: `form` is which of the ones above it is built as,
  * then its paint and its bark, and for a tall one how far up its boughs
@@ -463,7 +466,9 @@ export function treeMeshes(list, material, low) {
     /* the round heads: cherry and green, and the straw ones */
     const fork = y + h * 0.36;
     const w = h * 0.03 + 0.06;
-    limb(q, [x, y - 0.5, z], [x, fork, z], w, w * 0.72, S, bark, k);
+    /* no limbs on Low: there the trunk goes on up to the top clump, or the
+     * crown hangs in the air over a post */
+    limb(q, [x, y - 0.5, z], [x, low ? y + h * 0.72 : fork, z], w, w * (low ? 0.4 : 0.72), S, bark, k);
     /* A crown is a big clump on top and smaller ones hung round it, two
      * rings of them, so there are gaps to see branches and sky through. */
     const pads = low ? 5 : (near ? 11 : 7);

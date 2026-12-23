@@ -3539,6 +3539,12 @@
         .host-band-opens { display: none; }
         .host-band-opens-short { display: inline; }
       }
+      /* A phone held upright: beside Cancel and the kicker the title had
+         sixty pixels and was lettered to fit them. Each has its own line. */
+      @media (max-width: 560px) {
+        .host-band { flex-wrap: wrap; gap: 8px 10px; }
+        .host-band-words { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr); row-gap: 5px; }
+      }
       /* The same words as a tab on the chosen map's panel, which is
          pinned to the bottom of the page and holds Host a room here. */
       .host-tab {

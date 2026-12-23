@@ -31,6 +31,7 @@
 import * as THREE from 'three';
 import { landPaint } from '../downhill/land.js';
 import { circuit, ring } from './course.js';
+import { SEA } from './paint.js';
 import { coverOf } from './cover.js';
 import { ACROSS, rubberOf } from './rubber.js';
 
@@ -203,7 +204,7 @@ const LAND = (T) => (I) => `
       vec3 wood = dhTones( mix( ${col(T.under[0])}, ${col(T.under[1])}, dhE( n1.r * 0.6 + n2.g * 0.4 - 0.55, 0.02 ) ), n2.g * 0.7 + n1.r * 0.3 );
       c = mix( c, wood, dhE( vDhAt.y - 0.5 + ( n2.r - 0.5 ) * 0.4, 0.03 ) );
     }
-    float scree = dhE( st - 0.66, 0.015 );
+    float scree = ${T.cut === false ? '0.0' : '1.0'} * ( dhE( st - 0.66, 0.015 ) );
     if ( scree > 0.0 ) {
       /* CUT ROCK: beds of it one over the other, a dark line under each */
       float bed = vDhP.y * 0.62 + ( n1.r - 0.5 ) * 1.5 + ( n1.g - 0.5 ) * 0.5;
@@ -242,6 +243,10 @@ const LAND = (T) => (I) => `
       if ( in1 > 0.5 ) { m = vec3( ${I.grass.at}, ${I.grass.k} * 0.4, 0.0 ); far = 0.0; gvOpen = 0.0; }
     }
     c = dhMark( c, uv, m.x, m.y, m.z, far );`;
+
+/* The sea of the big circuits, with less of its pale: that one is seen along
+ * from a road, and this one from over it. */
+const CALM = (I, low) => SEA(I, low).replace('dhE( h - 0.64, 0.01 ) * 0.7', 'dhE( h - 0.67, 0.01 ) * 0.34');
 
 /* A red and a white of a kerb, m. */
 const KERB_CUT = 3.2;
@@ -308,6 +313,7 @@ export function venuePaint({ low, anisotropy, sun }) {
     uGvAt: { value: new THREE.Vector4(over.x0, over.z0, 1 / over.wide, 1 / over.deep) },
     uGvRubber: { value: rubber },
     uGvLap: { value: 1 / ring().length },
+    ...(C.data.tide ? { uGtT: { value: 0 } } : {}),
   };
   const paint = landPaint({
     id: C.id,
@@ -316,10 +322,11 @@ export function venuePaint({ low, anisotropy, sun }) {
     sun,
     uniforms,
     vert: ['\nattribute vec4 dhRd;\nvarying vec4 vDhRd;\n', '\n  vDhRd = dhRd;\n'],
-    head: (I) => `\nuniform vec2 uGtStart;\nuniform sampler2D uGvRubber;\nuniform float uGvLap;\nvarying vec4 vDhRd;\nfloat gvOpen = 0.0;\n${GROUND(T, I, low)}`,
+    head: (I) => `\nuniform vec2 uGtStart;\nuniform sampler2D uGvRubber;\nuniform float uGvLap;\nvarying vec4 vDhRd;\nfloat gvOpen = 0.0;\n${C.data.tide ? 'uniform float uGtT;\n' : ''}${GROUND(T, I, low)}`,
     own: {
       road: { body: ROAD(T, C), tint: 0x565270 },
       land: { body: LAND(T), tint: 0x4e4c6c },
+      ...(C.data.tide ? { sea: { body: CALM, tint: 0x5a6a94 } } : {}),
     },
   });
   for (const k of ['road', 'land']) {
@@ -328,7 +335,7 @@ export function venuePaint({ low, anisotropy, sun }) {
   const was = paint.dispose;
   return {
     ...paint,
-    time: { value: 0 },
+    time: uniforms.uGtT || { value: 0 },
     dispose() {
       cover.dispose();
       rubber.dispose();

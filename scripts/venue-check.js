@@ -11,7 +11,8 @@
  *   the line     the road as built against the way as OpenStreetMap has it and
  *                against the survey, the worst of each in metres
  *   the ground   the land and the road's ribbon laid out from above, a point
- *                every twenty centimetres: no place that neither covers, which
+ *                every twenty centimetres: no place that neither covers, nor
+ *                the sea where there is one, which
  *                on the screen is a white crack in the grass, and nowhere the
  *                land standing over the tar
  *   the road     nothing solid on it or over it lower than a car's smoke, and
@@ -37,8 +38,11 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+
+/* The text of the files the paints are written down in. */
+const PAINTS = () => ['maps/downhill', 'maps/gtring', 'props'].flatMap((d) => readdirSync(new URL(`../src/${d}/`, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL(`../src/${d}/${f}`, import.meta.url), 'utf8'))).join('\n');
 
 /* As much of three.js as a mesh is made of: the page has it from a CDN, and
  * nothing here is drawn. */
@@ -72,7 +76,7 @@ const { VENUES } = await import('../src/maps/gtring/venues.js');
 const { buildLayout } = await import('../src/maps/gtring/layout.js');
 const { circuitGround } = await import('../src/maps/gtring/ground.js');
 const KNOWN = [...readFileSync(new URL('../src/maps/gtring/woods.js', import.meta.url), 'utf8').matchAll(/^ {2}(\w+): \{ n: /gm)].map((m) => m[1]);
-const { venueLand, venueRoad } = await import('../src/maps/gtring/venuemesh.js');
+const { tideMesh, venueLand, venueRoad } = await import('../src/maps/gtring/venuemesh.js');
 
 let failed = 0;
 let passed = 0;
@@ -215,7 +219,8 @@ for (const [id, set] of Object.entries(VENUES)) {
     const F = { x: Math.min(...R.x) - 45, z: Math.min(...R.z) - 45 };
     F.w = Math.ceil((Math.max(...R.x) + 45 - F.x) / CELL);
     F.h = Math.ceil((Math.max(...R.z) + 45 - F.z) / CELL);
-    const land = seen(venueLand({}), F);
+    /* the sea is what covers the land under it, where a place has one */
+    const land = seen([...venueLand({}, low), ...(data.tide === undefined ? [] : [tideMesh({})])], F);
     const road = seen(venueRoad({}, low), F);
     let holes = 0;
     let over = 0;
@@ -272,6 +277,11 @@ for (const [id, set] of Object.entries(VENUES)) {
   check('nobody does', walkers === 0, `${L.B.people.length} people`);
   check('a quad has room to take off', reach > 1.5, `the nearest thing is ${reach.toFixed(1)} m away`);
   check('its gaps are open', shut.size === 0, shut.size ? [...shut].join(', ') : `${L.gaps.length} of them: ${L.gaps.map((g) => g.name).join(', ')}`);
+  /* a paint nobody has mixed stops the page and not this file, so its name is
+   * looked for where they are written down */
+  const mixed = PAINTS();
+  const bare = [...new Set([...(L.B.raws || new Map()).values()].map((q) => q.m))].filter((m) => !new RegExp(`\\b${m}\\s*:`).test(mixed));
+  check('every paint it asks for is one there is', !bare.length, bare.join(', '));
   const odd = [...new Set(L.B.trees.map((t) => t.kind))].filter((k) => !KNOWN.includes(k));
   check('its trees are kinds the woods can draw far off', !odd.length, odd.join(', ') || [...new Set(L.B.trees.map((t) => t.kind))].join(', '));
   console.log(`        ${L.parts.length} parts, ${L.B.trees.length} trees`);

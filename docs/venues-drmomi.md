@@ -2,8 +2,8 @@
 
 **What it copies.** Suzuka Twin Circuit in Mie, Japan, its long course: a mile and
 a bit along the floor of a narrow wooded valley, one straight of half a kilometre
-and then nothing but bends. The part of it by the first corner is one of the best
-known drift tracks of that country. OpenStreetMap ways 1577092559, 1577092558 and
+and then nothing but bends. Part of it is a drift course of its own,
+820 m, driven both ways. OpenStreetMap ways 1577092559, 1577092558 and
 384282896, driven against their nodes; origin 34.8056 N 136.4960 E.
 
 **Why this one and not Meihan.** Both were on the list. Suzuka Twin is in
@@ -17,7 +17,8 @@ west, clockwise. That is read from the pit lane: its hatched mouth is at the nor
 east end, and its road out runs on past the first corner at the south west one.
 
 **Measured.**
-- The line: 1757 m a lap (published as 1750). Built against the ways as
+- The line: 1757 m a lap (published as 1750 m with 15 corners; the game counts 13,
+  for it takes no notice of the slightest). Built against the ways as
   OpenStreetMap has them: 4.2 m out at worst and 1.0 m on the whole. The worst is
   on the straight, near metre 1693, where the way is drawn beside the middle of a
   wide road and not along it. Against the edges found in the photograph the built
@@ -32,10 +33,9 @@ east end, and its road out runs on past the first corner at the south west one.
   not one building in OpenStreetMap here.
 
 **Seen, in the photograph and in what people who drove it wrote.** The blue and
-white kerbs. The white wall of the pits. The paddock that runs the whole length of
+white kerbs. The white wall of the pits. The paddock along
 the straight. The two ponds. The dirt track inside the bends. Slopes of dust and
-dry grass outside the hairpin, a wall of trees on both sides. That it is flat and
-that everything in it is second or third gear but the straight.
+dry grass outside the hairpin, a wall of trees on both sides. That it is flat.
 
 **A guess, or ours.** Every building: what stands there is where the photograph has
 a roof, and how high it is and what it looks like is ours. That it is the week the
@@ -44,7 +44,7 @@ cedar and mixed wood. The lights over the straight, the gate on the dirt track, 
 tower, every board and name.
 
 **The drift.** The judged run is the flick at the end of the straight and the first
-hairpin, driven the way the drift course is. Then three more: the snake, stone bend
+hairpin; where it begins and ends is ours. Then three more: the snake, stone bend
 and the way home. The second hairpin is not a stretch of its own. At nine and a half
 metres it is tighter than any of the bots can drive without leaving the road; a
 person can, with help on, and it is in the whole lap, which can be finished.

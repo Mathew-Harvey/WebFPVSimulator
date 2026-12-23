@@ -4559,11 +4559,11 @@ async function sceneGoats() {
  */
 async function sceneDownhill() {
   console.log('\ndownhill: ride, film, and be filmed by a friend');
-  const map = 'dhridge';
+  const map = 'dhsteps';
   const course = courseOf(map);
   const kite = bot('Kite Runner', 371);
   const room = await hostRoom(kite, {
-    name: 'Downhill', way: 'freestyle', map, mapName: 'Raijin Ridge', scale: 50, game: 'drift',
+    name: 'Downhill', way: 'freestyle', map, mapName: 'Sakamichi Steps', scale: 50, game: 'drift',
   });
   const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Trail Pilot', map }));
   const shot = shooter(page, 'downhill');
@@ -4583,7 +4583,7 @@ async function sceneDownhill() {
   const timer = setInterval(() => {
     if (!kite.s.inRoom) return;
     if (hands === 'ride') {
-      s = s > course.finishS - 5 ? 20 : s + 0.35;
+      s = s > course.finishS + 4 ? course.finishS + 4.1 : s + 0.35;
       const p = pointAt(course, s, {});
       const yaw = Math.atan2(-p.hz, p.hx);
       kite.s.uplink(p.x, course.rideH(s), p.z, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), false, 0, 0x20);
@@ -4643,6 +4643,27 @@ async function sceneDownhill() {
     await page.until("document.querySelector('.ride-credit').textContent === 'Filmed by Kite Runner'", 30000).catch(() => {});
     await shot('edit');
     check('and says so', /Filmed by Kite Runner/.test(await page.evaluate("document.querySelector('.ride-done').textContent")));
+    /* One on the track at a time: the friend rides, and this gate waits. */
+    s = 90;
+    hands = 'ride';
+    await page.evaluate(`(() => { ${R}.restart(); return 1; })()`);
+    check('a friend on the way down holds this page at the gate, and says who', await page.until(`${R}.turns.held === 'Kite Runner' && /Kite Runner is on the track. Your turn is next./.test(document.querySelector('.ride-tip').textContent)`, 10000).then(() => true, () => false));
+    await page.evaluate("(() => { window.__input.keys.add('KeyW'); return 1; })()");
+    await wait(1500);
+    check('whatever the feet do about it', await page.evaluate(`${R}.state === 'wait' && ${R}.model.s < 2`));
+    await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
+    await page.tap('KeyV');
+    await wait(1800);
+    const from = await page.evaluate(`JSON.stringify((() => { const g = ${DH}.bikes.guests[0]; const r = window.__ride(); return { g: [g.x, g.y, g.z], c: [...r.cam].slice(0, 3), w: r.watching }; })())`);
+    const seen = JSON.parse(from);
+    check('V is behind the friend while they ride', seen.w === true && Math.hypot(seen.g[0] - seen.c[0], seen.g[1] - seen.c[1], seen.g[2] - seen.c[2]) < 14, from);
+    await shot('your-turn-next');
+    s = course.finishS - 6;
+    check('over the line, the track is this page\'s', await page.until(`(() => { const r = window.__ride(); return r.turns.held === '' && !r.watching && !/on the track/.test(document.querySelector('.ride-tip').textContent); })()`, 20000).then(() => true, () => false));
+    hands = 'film';
+    await page.evaluate("(() => { window.__input.keys.add('KeyW'); return 1; })()");
+    check('and the gate opens', await page.until(`${R}.state === 'run'`, 15000).then(() => true, () => false));
+    await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
     check('the pause menu is a rider\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad', 'Downhill'].every((x) => rows.includes(x)), rows.join(', '));

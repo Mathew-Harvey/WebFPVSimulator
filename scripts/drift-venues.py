@@ -142,6 +142,13 @@ SITES = {
             ('d', 56, 91, 90, 94, 118, 86, 140, 72, 155, 55, 160, 45, 152, 42, 146, 55, 130, 74, 110, 83, 90, 88, 58, 88),
         ],
     ),
+    'drfuta': dict(
+        says='two kilometres of the plain: two hairpins, a long straight and a longer last right', origin=(36.15, 139.9215), reach=620, japan=True,
+        ways=[1577050071, 1577050075, 1577050074, 1577050082, 1577050081, (110390474, 1, 12), (110390472, 1, 8), (110390474, 30, 42), 1577050073, 1577050072, 1577050076], start=(-172, -40), lead=44, half=(3.8, 9.5), verge=6.5, lam=2.0,
+        # the wood hides the left edge down the back straight
+        hands=[(-1, 40, 57.5), (-1, 31, 70), (-1, 20.5, 82.5), (-1, 12, 96.5), (-1, 5, 105), (-1, -2, 115), (-1, -9, 124.5), (-1, -20, 140), (-1, -29, 151)],
+        margin=170, beyond=2600,
+    ),
     'drtoge': dict(
         says='the lower half of a mountain road, down to a hot spring town', origin=(36.49626, 138.90506), reach=900, japan=True, open=True,
         ways=[-691869703, -1574747382, -1576969851, -1576969852, -1574747381], part=(2430, 6260), astray=[(-296, 360, 30)], start=(0, 0), lead=14, half=(3.1, 4.7), verge=3.2, lam=1.0,

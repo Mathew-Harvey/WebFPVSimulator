@@ -87,3 +87,54 @@ our own names; and maps and tracks players made are never locked.
   and last frames both good stills. It is fetched when its track is picked and
   never before. The Steam edition does not carry them.
 - `npm run check:steamlock` holds all of that, and `-- --teasers` the videos.
+
+### A teaser's file, and how it is made
+
+`npm run teaser -- <track id>` films it, with nobody at the controls, into
+`assets/teasers/<track id>.mp4`. `--game=surf` does every track of a game and
+`--all` every one there is. About four minutes a track on a machine with no
+graphics card. What it cuts between is `scripts/teasers/<track id>.json`, one
+file a track, so no two people edit the same one:
+
+```json
+{
+  "set": { "rivals": 4, "seed": 1 },
+  "moments": [
+    { "at": 0.012, "cam": "trackside", "seconds": 2 },
+    { "at": 0.31, "cam": "heli", "seconds": 2.2, "side": "left" },
+    { "at": 0.55, "cam": "seat", "seconds": 1.6 },
+    { "at": 0.86, "cam": "trackside", "seconds": 2.2, "high": 1.4 }
+  ]
+}
+```
+
+- `at` is where the cut opens, as a fraction of the lap, run or wave: 0 is the
+  start line, the gate or the rope let go. A race of two laps goes on to 2.
+- `cam` is one of four, the same in every game: `heli` (above, going with it),
+  `trackside` (stood beside the road ahead of it with a long lens; on a wave, out
+  in the channel), `chase` (the game's own, behind), `seat` (the driver's, the
+  helmet, the board). A wave has five more: `tube` and `mouth` (in the barrel, and
+  in front of the way out), `lip`, `ahead` and `side`.
+- `seconds` is how long. The cuts are stretched to 8 seconds together, so three or
+  four of about 2 each is right. None under 0.8.
+- What may be added to a moment, and none of it is needed: `side` ("left" or
+  "right" of the way it goes), `far` and `high` (1 is usual, 2 twice as far off or
+  as high), `fov` in degrees, and `speed` (0.5 is half speed: one a teaser at
+  most, on the jump or the barrel).
+- `set` is how it is played, and may be left out. All: `seed`, `pace` (0.6 to 1).
+  Cars: `car`, `livery` (0 to 2), `rivals` (0 to 4 for 3 to 11 cars), `level` (0 to
+  3), `laps`. Drift: `car`, `livery`, `level` (0 to 2), `seed`. Bikes: `flips`
+  (false for none). Surf: `size` ("clean", "heavy", "giant"), `kit`, `wave` and
+  `seed` (which wave and whose hands; left out, every one is tried and the best
+  barrel that is come out of is used, and its numbers are printed).
+- With no file it picks its own: the start and the tightest bends, the biggest
+  slides, the longest jumps, the drop and the barrel. Look at those first.
+
+To try moments out, `npm run teaser -- <track id> --stills --frames=/tmp/somewhere`
+takes three stills of each cut and makes no film: a minute and a half. Then film
+it, LOOK at the frames, and commit the json and the mp4 together. The first frame
+stands in the offer before it moves and the last before it comes round again, so
+both have to be good stills with the car, bike or surfer large in them. It asks
+for under 1 MB and makes the picture coarser until it is; over 1.6 MB it fails.
+`node scripts/steamlock-check.js --teasers --only=teasers` says which are missing
+and whether each is within its limits.

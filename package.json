@@ -42,6 +42,7 @@
     "check:steamlock": "node scripts/steamlock-check.js",
     "bench:drift": "node scripts/car-bench.js",
     "bench:gt": "node scripts/gt-bench.js",
+    "teaser": "node scripts/teaser.js",
     "capture:minigame": "node scripts/capture-minigame.mjs",
     "check:ekimae": "node scripts/ekimae-check.js",
     "check:arctic": "node scripts/arctic-check.js",

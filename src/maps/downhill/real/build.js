@@ -612,6 +612,10 @@ function watchers(B, K) {
     if (B.kept(p.x, p.z, 0.2) || K.wet(p.x, p.z)) {
       return;
     }
+    /* nor on the boards of a ramp, which run on past what is ridden */
+    if (course.groundAt(s) === 'wood' && Math.abs(side * (course.halfAt(s) + off)) < ground.wideAt(s, side) + 0.3) {
+      return;
+    }
     const y = ground.floor(p.x, p.z);
     for (const [i, j] of [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) {
       if (Math.abs(ground.floor(p.x + i, p.z + j) - y) > 0.4) {

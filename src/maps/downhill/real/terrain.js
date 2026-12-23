@@ -393,11 +393,9 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
           q.kind.push(0, 0, a.k[0][2] * 255, 255);
           return k;
         });
-        if (down) {
-          q.idx.push(v[0], v[2], v[1], v[1], v[2], v[3]);
-        } else {
-          q.idx.push(v[0], v[1], v[2], v[1], v[3], v[2]);
-        }
+        /* the far bank's is the same corners the other way up, so one order
+         * of them faces the gap from both sides */
+        q.idx.push(v[0], v[2], v[1], v[1], v[2], v[3]);
       }
       continue;
     }
@@ -423,7 +421,10 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
       const P = course.points[Math.min(course.length, Math.round(a.s))];
       const v = [[p0, p0.y], [p1, p1.y], [p0, Math.min(g0, p0.y) - 0.4], [p1, Math.min(g1, p1.y) - 0.4]].map(([p, y]) => {
         const k = q.put(p.x, y, p.z, P.hz * side, 0.15, -P.hx * side);
-        q.at.push(p.d, a.k[1], 0, a.s);
+        /* cut earth, not the pale rim of the trail: the ground's own drawing
+         * let down over the edge from inside it */
+        const w = a.k[1];
+        q.at.push(side * (0.7 * w - Math.min(1.4 * w, p.y - y)), w, 9, p === p0 ? a.s : b.s);
         q.kind.push(0, a.k[0][1] * 255, a.k[0][2] * 255, 200);
         return k;
       });

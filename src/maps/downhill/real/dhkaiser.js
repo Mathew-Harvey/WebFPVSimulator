@@ -584,8 +584,9 @@ export const SPEC = {
         B.bar(k % 2 ? 'dhTimberDark' : 'dhTimber', [l.x, up - 0.18 - k * 0.33, l.z], [r.x, up - 0.18 - k * 0.33, r.z], 0.16, { name: 'ramp' });
       }
       const far = course.surf(1021 + 1e-4);
-      const [a, b] = [K.at(1020.85, w), K.at(1020.85, -w)];
-      for (let k = 0; k < 8; k += 1) {
+      /* the whole of the bank, out past what is ridden */
+      const [a, b] = [K.at(1020.85, ground.wideAt(1021, 1) + 0.3), K.at(1020.85, -w)];
+      for (let k = 0; k < 10; k += 1) {
         B.bar(k % 2 ? 'dhBark' : 'dhTimberDark', [a.x, far - 0.2 - k * 0.33, a.z], [b.x, far - 0.2 - k * 0.33, b.z], 0.16, { name: 'log wall' });
       }
       F.fence(B, K, 1022, 1034, -1, 0.7, { net: true, h: 1.3, rails: 1 });

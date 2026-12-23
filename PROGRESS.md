@@ -80520,3 +80520,12 @@ since at a coarse step a net's post a hand thick was found or missed by luck.
 Two of its rules are looser there and say why: a hill copied from a real one
 may have no gap at all, only jumps, and its boards are turned any way, which
 the point behind a sign cannot see.
+
+**A hole under every far bank.** The face of a landing that stands over its gap
+was wound the wrong way round, so the graphics card threw it away and the
+picture went through it, to the sky or the woods: a flat pink sheet behind the
+logs on Kaiserhang at dusk. The dressing had hidden most of it. It faces the
+gap now, on all eight. Watchers no longer stand on the boards of a ramp.
+
+**Pictures**: a loading picture and a thumbnail for each of the eight, out of
+the game itself (`node scripts/teaser.js ID --stills --big`).

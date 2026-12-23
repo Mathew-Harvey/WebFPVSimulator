@@ -59,6 +59,10 @@ export async function raceHere(kit) {
         veil: made.race ? (fx) => veilInk(map.post, fx) : null,
         warm: env.warm,
       }, root, env);
+      if (T && T.night) {
+        /* a white cloud off a tyre is the brightest thing there is after dark */
+        this.fx.lit(0.4, T.fog.color);
+      }
       this.laid = laid;
       this.tipped = 0;
       this.dh.low = made.low || null;

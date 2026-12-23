@@ -43,10 +43,11 @@ import {
 } from './course.js';
 import { Contact, carToCar, newHit } from './contact.js';
 import {
-  DriftBot, SKILLS, chaseOf, planOf,
+  DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
 } from './bot.js';
 import { Help, eased } from './help.js';
-import { Hold, MOST } from './hold.js';
+import { Hold, MOST, foot } from './hold.js';
+import { Levels, roadKey } from './levels.js';
 import { Judge, seatMarks, SLIDE, tenth } from './judge.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
@@ -116,6 +117,11 @@ const OUT_MS = 1700;
 /* where a steering wheel's set up is kept: src/input/wheel.js */
 const WHEEL = 'fpv.wheel.v1';
 const FILMER_GONE_MS = 600;
+/* what the rivals of a pilot's own road drive by, how many roads of them are
+ * kept, and what of a frame in the garage goes on finding them, ms */
+const ROADS = 'webfpv.drive.roads.v1';
+const ROADS_KEPT = 60;
+const SETTLE_MS = 3;
 const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1489,6 +1495,11 @@ export class Drive {
       right.append(b
         ? bars([['Run', v.run, 50], ['Closeness', v.close, 30], ['Copying', v.copy, 20]])
         : bars([['Line', v.line, 40], ['Drift angle', v.angle, 30], ['Style', v.style, 30]]));
+      if (!last && !this.late) {
+        /* what the second run is for */
+        const by = mine - theirs;
+        line(Math.abs(by) <= AGAIN ? 'Nothing in it. The second run decides.' : trf(by > 0 ? 'You are {0} ahead. Stay close and it is yours.' : 'You are {0} behind. Sit on their door to win it back.', mark(Math.abs(by))));
+      }
       line(b && this.passedMs > 1500 ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)));
       if (!last || tie) {
         go = [last ? 'One more time' : 'Now you chase', () => this.nextRound()];
@@ -1763,6 +1774,11 @@ export class Drive {
       gas = T.gas ? 1 : gas;
       brake = T.brake ? 1 : brake;
       hand = T.hand ? 1 : hand;
+    }
+    if (h.src === 'keys' || h.src === 'mouse' || T.used) {
+      h.gas = foot(h.gas || 0, gas, dt, 'gas');
+      h.brake = foot(h.brake || 0, brake, dt, 'brake');
+      ({ gas, brake } = h);
     }
     if (this.held) {
       /* a pedal still down from the last run is let up first */
@@ -2143,6 +2159,9 @@ export class Drive {
     }
     if (this.state === 'done' || this.state === 'film') {
       this.take.play(paused ? 0 : dt);
+      if (this.state === 'done') {
+        this.settle();
+      }
       if (!paused) {
         this.padMenu();
       }
@@ -2150,6 +2169,7 @@ export class Drive {
     }
     if (this.state === 'garage') {
       this.sit(paused ? 0 : dt);
+      this.settle();
       return;
     }
     if (!paused) {
@@ -2161,6 +2181,52 @@ export class Drive {
       this.wheel.calm();
     }
     this.show(dt / 1000, paused);
+  }
+
+  /*
+   * RIVALS A STEP APART on a road a pilot made (./levels.js). They drive it
+   * unseen while somebody is in the garage, SETTLE_MS of a frame, and what was
+   * found is remembered for the next time. Whoever is quicker than that to the
+   * line has the three as they stand, once.
+   */
+  settle() {
+    const { C, dh } = this;
+    if (this.settled === C) {
+      return;
+    }
+    if (!this.levels || this.levels.C !== C) {
+      const kept = (read(ROADS, {}) || {})[roadKey(C)];
+      const own = dh.own || C.id.startsWith('m:');
+      if (!own || dh.freeOnly || LEVELS[levelKey(C)] || !C.corners.length || !C.marks.length || Array.isArray(kept)) {
+        this.levelled(kept);
+        return;
+      }
+      this.levels = new Levels(C, (id) => new Entry(id, this));
+    }
+    if (this.levels.run(SETTLE_MS)) {
+      const { found } = this.levels;
+      const all = read(ROADS, {}) || {};
+      all[roadKey(C)] = found;
+      /* the oldest go: a road is a tenth of a kilobyte, and a pilot who builds
+       * them makes a new one of it every time it is touched */
+      const names = Object.keys(all);
+      names.slice(0, Math.max(0, names.length - ROADS_KEPT)).forEach((k) => delete all[k]);
+      write(ROADS, all);
+      this.levelled(found);
+    }
+  }
+
+  levelled(found) {
+    const { C } = this;
+    this.settled = C;
+    this.levels = null;
+    if (Array.isArray(found) && found.length === 3 && found.every((T) => Array.isArray(T) && T.length === 3 && T.every(Number.isFinite))) {
+      LEVELS[levelKey(C)] = found;
+      if (this.them) {
+        /* made again the next time one is wanted */
+        this.them.skill = -1;
+      }
+    }
   }
 
   /* In the garage: the car on the line, looked at from all round. */
@@ -2275,6 +2341,10 @@ export class Drive {
     const own = I.rim !== null || me.car.gear < 0;
     const help = this.state === 'run' && !own ? this.prefs.help : false;
     I.most = own || help === true ? 0 : MOST;
+    /* A key, a trigger or a thumb cannot feel a wheel lock, and one that has
+     * locked does not steer: the brake into a bend took the car straight on.
+     * A real pedal is the driver's own. */
+    me.car.aids.abs = own ? 0 : 1;
     if (help) {
       this.aided = true;
       this.helped = help === true || this.helped === true ? true : 'half';
@@ -2290,21 +2360,12 @@ export class Drive {
       this.acc -= CAR_STEP;
       this.n += 1;
       if (!own && this.n % 2 === 0) {
-        if (help !== true) {
+        if (!help) {
           I.steer = this.hold.step(CAR_STEP * 2, me.car, A, this.hands.whole);
-        }
-        if (help) {
-          let o;
-          if (help === true) {
-            o = this.aid.step(CAR_STEP * 2, me.car, A, duel && !this.leading ? this.ahead() : null);
-          } else {
-            const H = this.askHalf || (this.askHalf = {});
-            H.throttle = A.throttle;
-            H.brake = A.brake;
-            H.steer = I.steer;
-            H.hand = A.hand;
-            o = this.aid.half(CAR_STEP * 2, me.car, H);
-          }
+        } else {
+          const o = help === true
+            ? this.aid.step(CAR_STEP * 2, me.car, A, duel && !this.leading ? this.ahead() : null)
+            : this.aid.half(CAR_STEP * 2, me.car, A, this.hold, this.hands.whole);
           I.throttle = o.throttle;
           I.brake = o.brake;
           I.steer = o.steer;
@@ -2609,8 +2670,14 @@ export class Drive {
           }
           break;
         case 'spin':
-          this.say('Spun!', '', 'bad', 1000);
+          this.say('Spun!', e.n > 200 ? `${big(e.n)} lost` : '', 'bad', 1000);
           S && S.event('lose');
+          break;
+        case 'off':
+          this.say('Off the road!', '', 'bad', 1000);
+          break;
+        case 'slow':
+          this.say('Too slow to slide', '', '', 1000);
           break;
         case 'hit':
         case 'bang':

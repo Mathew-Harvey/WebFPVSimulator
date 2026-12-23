@@ -32,10 +32,15 @@
  *
  *
  *   new Hold()
- *     step(dt, car, ask, whole)   the steering for this step, -1 to 1. `ask` is
+ *     step(dt, car, ask, whole, bend, lane)
+ *                                 the steering for this step, -1 to 1. `ask` is
  *                                 the hands' { steer, throttle, brake, hand },
  *                                 `whole` that steer is a key or a thumb that
- *                                 is only ever all of it
+ *                                 is only ever all of it. The last two are for
+ *                                 a driver with some help (Halfway in
+ *                                 ./help.js): `bend` which way the bend the car
+ *                                 is in goes, 1, -1 or 0, and `lane` how much
+ *                                 further round, rad, keeps it on the road
  *     reset()
  *     MOST                        for the car's input.most: how far out the
  *                                 car's own help lets this take it, rad
@@ -57,14 +62,35 @@ const OUT = 2;
 const EASE = 0.75;
 const BACK = 0.5;
 const MORE = 1.2;
-const SHUT = 2.6;
+const SHUT = 1.1;
 const OVER = 3.4;
+const LIFT = 1.4;
+/* how long the gas takes to be felt in the angle, s */
+const SETTLE = 0.2;
 const KEY_MOST = 0.9;
+/* With help, in a bend: the other way takes the angle off this fast, rad/s,
+ * and leaves this much of it. The nose of a car in a slide points at the
+ * inside of the bend, and what somebody new does about that is press the other
+ * way: it threw the car across the road, gripping, and off the outside. */
+const TRIM = 1.1;
+const KEEP = 0.3;
 /* from being steered like a car to being held in a slide, rad */
 const FROM = 0.1;
 const TO = 0.24;
 
 export const MOST = 1.0;
+
+/*
+ * A PEDAL UNDER A KEY, or a thumb on glass: down is all of it and up is none,
+ * and between the two a foot takes a moment. So a key that is tapped is a
+ * pedal half way down, for whoever wants that, and one that is held is flat
+ * before they have noticed. /s, on and off.
+ */
+const FOOT = { gas: [6, 8], brake: [4, 9] };
+export function foot(at, to, dt, pedal) {
+  const [on, off] = FOOT[pedal];
+  return at + clamp(to - at, -off * dt, on * dt);
+}
 
 export class Hold {
   constructor() {
@@ -73,9 +99,12 @@ export class Hold {
 
   reset() {
     this.want = 0;
+    /* the gas as the angle takes it: a key is down or up, and the front wheels
+     * went from side to side with every tap of it */
+    this.gas = 0;
   }
 
-  step(dt, car, ask, whole) {
+  step(dt, car, ask, whole, bend = 0, lane = 0) {
     const x = clamp(ask.steer, -1, 1);
     const size = Math.abs(x);
     const angle = -car.slip;
@@ -87,14 +116,19 @@ export class Hold {
       return grip;
     }
     const gas = clamp(ask.throttle, 0, 1);
+    this.gas += (gas - this.gas) * Math.min(1, dt / SETTLE);
     if (whole) {
-      const to = size > 0.05 ? Math.sign(x) * KEY_MOST : 0;
+      const trims = bend !== 0 && x * bend < -0.05 && angle * bend > 0.12;
+      const to = trims ? bend * KEEP : (size > 0.05 ? Math.sign(x) * KEY_MOST : 0);
       const against = to * this.want < 0;
       const far = Math.min(1, Math.abs(this.want) / KEY_MOST);
-      const rate = against ? OVER : (to !== 0 ? OUT * (1 - EASE * far) : BACK + MORE * far + SHUT * (1 - clamp(gas / 0.4, 0, 1)));
+      const rate = trims ? TRIM : against ? OVER : (to !== 0 ? OUT * (1 - EASE * far) : BACK + MORE * far + SHUT * (1 - clamp(gas / 0.4, 0, 1)));
       this.want += clamp(to - this.want, -rate * dt, rate * dt);
     } else {
       this.want = size > 0.04 ? Math.sign(x) * (LEAST + (FULL - LEAST) * size) : 0;
+      if (bend !== 0 && x * bend < -0.04 && angle * bend > 0.12) {
+        this.want = bend * KEEP * (1 - size * 0.5);
+      }
     }
     const sliding = clamp((Math.abs(angle) - FROM) / (TO - FROM), 0, 1);
     if (sliding === 0) {
@@ -104,10 +138,10 @@ export class Hold {
       }
       return grip;
     }
-    const want = this.want === 0 ? 0 : this.want + Math.sign(this.want) * GAS * (gas - 0.6);
+    const want = (this.want === 0 ? 0 : this.want + Math.sign(this.want) * GAS * (this.gas - 0.6)) + lane;
     /* straighter is asked for faster with the gas shut */
     const in1 = Math.abs(want) < Math.abs(angle) || want * angle < 0;
-    const come = in1 ? 2.6 + 2.6 * (1 - clamp(gas / 0.4, 0, 1)) : 2.6;
+    const come = in1 ? 2.6 + LIFT * (1 - clamp(gas / 0.4, 0, 1)) : 2.6;
     const miss = clamp(want - angle, -0.6, 0.6);
     const rate = car.held / Math.max(v, 4) + miss * come;
     const held = clamp((rate - car.yawRate) * 0.9 + (want - angle) * 0.45, -1, 1);

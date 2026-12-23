@@ -80811,7 +80811,7 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - The stuck on a wall check watches a car that is slow at its last moment for nine seconds more: one was turning round in the gravel, and no wall.
 - LEFT: a car stopped a quarter of the way round Mount Banksia, on the narrow climb nobody can see over, is still hit at 14 m/s by the first there, as it was. Everywhere else tried it is a touch of 5 or less, where it was up to 11.
 - LATENCY: no change to flying: nothing here is in the flight loop, the plant, the module or the quad's input. Inside the race itself the cars cost a little more than they did: twelve of them for a sixtieth of a second are 0.046 ms of script here against 0.035 at the day's release, three runs each on a machine doing nothing else (a ratio, no GPU). A first reading had it the other way round and was taken beside other work. Draws, passes and shaders are as they were.
-- RUN on the joined tree: check:gt on all nine circuits (1,921, before the last two joins, which touched none of its files), bench:gt 83 of 83, check:carrig 212 of 212, check:feel, bench:drift, check:drift, check:drive (1,162), check:wheel, check:anywhere, check:venues, check:rounds for Ryusei Ring on Low, Medium and High, together-shots --only=gt, check:rides and check:lists against the release's board, check:loud, minigames-check --only=gt, gtload, gtfilm, gttouch, gtwheel, gttrack, gtcup, gtsound, gthours, gtquad, controls, fit, lint:fc, lint:presets, lint:i18n, lint:preload, lint:quality. FAILS, and not from here: check:steamlock (the eight surf spots have no teaser yet), lint:nouns, lint:shell and lint:input. The first two fail the same way on the release branch. NOT RUN: `npm run verify`, lint:catalog (no Betaflight in this container).
+- RUN on the joined tree: check:gt on all nine circuits (1,921), bench:gt 83 of 83, check:carrig 212 of 212, check:feel, bench:drift, check:drift, check:drive (1,162), check:wheel, check:anywhere, check:venues, check:rounds for Ryusei Ring on Low, Medium and High, together-shots --only=gt, check:rides and check:lists against the release's board, check:loud, minigames-check --only=gt, gtload, gtfilm, gttouch, gtwheel, gttrack, gtcup, gtsound, gthours, gtquad, controls, fit, lint:fc, lint:presets, lint:i18n, lint:preload, lint:quality. FAILS, and not from here: check:steamlock (the eight surf spots have no teaser yet), lint:nouns, lint:shell and lint:input, which all three fail on main as well. NOT RUN: `npm run verify`, lint:catalog (no Betaflight in this container).
 
 ## 2026-12-23, Big wave surfing: how the eight new spots ride, and what a mark is made of (draft, not on main)
 
@@ -81089,6 +81089,7 @@ surfsave, menu, frontdoor, tracks, lint:preload, lint:i18n; the board's npm test
 - WRONG IN A CHECK, not in the game: `controls-drift` drove on Drift Matsuri, which the web now sells as part of the Steam edition, so its car never left the garage. It opens with `unlock=1` as the others do. And it pressed a wheel's button in the very picture the question came up in, which the page rightly takes for a button already down: the check reads for 0.15 s first now. 105 pass.
 - On the joined tree, this turn: check:drive 3,302 over 22 roads, check:feel 164, bench:drift 78, check:wheel 65, check:anywhere 202, check:drift 29, check:rig 146, check:venues 80, check:driverview, lint:preload. `npm run verify` was not run: the quad's plant, the ABI and the build are untouched.
 - Looked at in play on seven of the eight tracks, large, and two things put right. The dial's numbers stood past the edge of its dark band and were lost over white smoke: the band reaches in under them now. The painted run off inside the kerbs (Hoshizaka's greens, Futamine's) was straight slabs end to end with sawn ends: `strip()` in `venuemesh.js` lays one ribbon round a curve through the same points, inked at its edge and run out to a point. Same mesh, no draw more, about 2,400 triangles on Hoshizaka.
+- Looked at in play on all eight tracks, large, and two things put right. The dial's numbers stood past the edge of its dark band and were lost over white smoke: the band reaches in under them now. The painted run off inside the kerbs (Hoshizaka's greens, Futamine's) was straight slabs end to end with sawn ends: `strip()` in `venuemesh.js` lays one ribbon round a curve through the same points, inked at its edge and run out to a point. Same mesh, no draw more, about 2,400 triangles on Hoshizaka.
 - Looked for and not there: the term that straightens a race car's wheel when another leans on its back corner. The drift help has the same one, and with 2,500 N on a back corner at 45, 70 and 100 km/h it keeps the slide it is in; without it the car goes round.
 
 ## 2026-12-24, NIGHT: the bikes' soil, and the light lets go of a car that left
@@ -81103,3 +81104,16 @@ THE LIGHT KEPT THE PAINT OF EVERY CAR THAT LEFT (light.js, found by the release 
 thrown away. A new check in the rideedges scene, which fails on the light before.
 
 LATENCY: no change. The same number of texture reads a pixel, draws and triangles unchanged; counted, not timed.
+
+## 2026-12-23, NIGHT: A MAP THAT WAS LEFT STAYED IN MEMORY
+
+check:rounds, all four games and then again, failed on the bikes and on surf after the new spots were joined: 120 MB of script
+the first time on the bikes and 208 the second. Three things held a world after it was left, found by a heap snapshot:
+- three.js keeps its draw lists per scene and never empties the end of a list that got shorter, so the last map's meshes, their
+  materials and every picture on them stayed. The swap in src/main.js throws the lists away once the old map is disposed. This
+  was true of every map, a quad's as well, and is on the live site.
+- src/share/rides.js held the last results list so that a late post could be told to it, and with it the whole game it was of.
+  The list's own element holds it now and the file has a weak hold.
+- `window.__surf`, a hook no check used, held surf's world. Gone.
+After: 120 then 142, 73 then 90, 91 then 96, 107 then 109 MB, where GT's first was 175. No limit was moved. LATENCY: less to
+collect in flight, and the lists are made again on a map's first frame, behind the loading screen.

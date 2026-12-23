@@ -177,6 +177,13 @@ function road(B, R, K, ground, course, t) {
     box('dhWhite', -2.6, 1.0, 0.5, 1.5, 1.0, { name: 'truck' });
     box('dhWhite', 1.0, 2.6, 0.5, 2.3, 1.0, { name: 'truck cab' });
     box('dhWindow', 2.6, 2.64, 1.5, 2.1, 0.8, { solid: false });
+    /* a door's window each side, a stripe all round, its chassis, lamps and a
+     * load under a sheet: it was two white boxes */
+    box('dhWindow', 1.4, 2.25, 1.55, 2.08, 1.015, { solid: false });
+    box('dhTeal', -2.62, 2.62, 1.0, 1.2, 1.02, { solid: false });
+    box('dhIron', -2.66, 2.68, 0.38, 0.5, 0.94, { solid: false });
+    box('dhYellow', 2.6, 2.66, 0.72, 0.9, 0.86, { solid: false });
+    box('dhNavy', -2.4, 0.7, 1.5, 1.95, 0.86, { name: 'load' });
   }
   B.dress(() => {
     for (const k of log ? [-3.8, -2.8, 0.9, 2.8] : [-1.8, 1.6]) {

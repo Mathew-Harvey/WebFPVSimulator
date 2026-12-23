@@ -389,6 +389,47 @@ survey each is from. Every sign, every colour and every name in the game is the
 project's own. None of these bodies has anything to do with WebFPV or has said
 anything of it, and nor has any of the places.
 
+## The downhill hills' trails and ground
+
+    Files       src/maps/downhill/real/*.data.js, one for each measured hill
+    Made by     scripts/downhill-tracks.py, by measuring
+
+Where a trail runs, how wide it is, how high it lies and how it leans, the
+ground and the trees either side of it, the far hills, and where the roads,
+the lifts and the houses stand. Heights are read off these laser surveys at the
+places the game needs, thinned, packed and here and there made whole where a
+survey has a gap: they are changed, and are not the surveys themselves. Aerial
+photographs were looked at and measured, and none of them, nor any part of one,
+is copied into the game or into this repository.
+
+    Lines, roads    OpenStreetMap, (c) OpenStreetMap contributors, Open
+    and houses      Database Licence 1.0
+                    (https://opendatacommons.org/licenses/odbl/)
+    dhstein         Source: Federal Office of Topography swisstopo
+    dhloup          (swissALTI3D, swissSURFACE3D, swissALTIRegio), open
+                    government data (https://data.geo.admin.ch)
+    dhedel          (c) BEV, Bundesamt fuer Eich- und Vermessungswesen, terrain
+                    and surface models, Creative Commons Attribution 4.0,
+                    changed (https://data.bev.gv.at)
+    dhkaiser        Datenquelle: CC-BY-4.0: Land Steiermark,
+                    data.steiermark.gv.at, laser survey,
+                    Creative Commons Attribution 4.0, changed, and the far
+                    ground from BEV as above
+    dhours          IGN, LiDAR HD, 2021 and 2022, Licence Ouverte 2.0
+    dhrenard        (https://www.etalab.gouv.fr/licence-ouverte-open-licence)
+    dhboreal        Lidar terrain and canopy models: Ministere des Ressources
+                    naturelles et des Forets du Quebec, Creative Commons
+                    Attribution 4.0, changed (https://www.donneesquebec.ca)
+    dhhollow        U.S. Geological Survey, 3D Elevation Program, in the public
+                    domain
+    (the licence    https://creativecommons.org/licenses/by/4.0/)
+
+As data drawn from an open database, the files stay under that database's own
+licence, and anybody may take them on the same terms and on those of the
+survey each is from. Every sign, every colour and every name in the game is the
+project's own. None of these bodies has anything to do with WebFPV or has said
+anything of it, and nor has any of the places.
+
 ## three.js
 
     Upstream    https://github.com/mrdoob/three.js

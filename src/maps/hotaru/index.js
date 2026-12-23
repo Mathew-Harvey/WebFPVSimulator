@@ -531,6 +531,9 @@ export async function buildMap(shell, onProgress, options) {
   const land = landMesh();
   const water = waterMesh();
   markGround(land);
+  /* It never moves: the new art style draws on it and keeps its shadow
+   * (`dress` in ../built/index.js). */
+  land.userData.still = 'ground';
   map.scene.add(land);
   map.scene.add(water);
   map.scene.add(wireLines(T));

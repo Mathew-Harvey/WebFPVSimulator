@@ -268,7 +268,9 @@ export async function buildMap(shell, onProgress, options) {
     chunkOf: (x, z, p) => cellOf(p, x, z),
   };
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), inkFacets: false, document: towersDocument(), extra, sponsorMarks: false, markSpots: towersMarkSpots(),
+    /* Higher than the other golden maps' sun, or the towers would keep it
+     * off the plaza a pilot takes off from. */
+    ...(options || {}), sunLook: { dir: [-44, 74, 52] }, inkFacets: false, document: towersDocument(), extra, sponsorMarks: false, markSpots: towersMarkSpots(),
   });
   map.id = 'towers';
   map.source = 'towers';

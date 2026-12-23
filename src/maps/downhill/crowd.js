@@ -231,8 +231,8 @@ const LOOK = `
  * { group, frame(eye, riders, now, ahead), stats(), dispose() }: `riders` a list of
  * { on, x, z } the crowd warms to.
  */
-export function buildCrowd(people, course, low = false) {
-  const most = low ? MAX_LOW : MAX;
+export function buildCrowd(people, course, low = false, cap = MAX) {
+  const most = low ? MAX_LOW : cap;
   const reach = low ? 2 : 4;
   const group = new THREE.Group();
   group.name = 'crowd';

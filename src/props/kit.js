@@ -43,6 +43,7 @@ import { cel, flat } from '../maps/city/vendored/core/toon.js';
 import { bake } from '../maps/city/vendored/core/util.js';
 import * as TownTex from '../maps/city/vendored/core/textures.js';
 import { buildCar, CAR } from '../art/cars.js';
+import { driftCarObject } from './driftcarhook.js';
 import { makeVendingMachine } from '../maps/city/vendored/world/vending.js';
 import { paintGateHeader, paintGateSleeve, bannerCanvas, BANNER_SIZE } from '../art/banners.js';
 import { styleOf, tiltOf } from './types.js';
@@ -660,17 +661,18 @@ function codedLeaf(seq, clumps) {
  * codes. Only leaf() draws with it, so every geometry in its batches has
  * the attribute: bake() keeps only the attributes every part shares, and a
  * flower box's ball in the same tone would have dropped it for the batch.
- * A tone that is not a canopy's is handed back as it is.
+ * A tone that is not a canopy's is handed back as it is, unless the caller
+ * says that what it draws is one (`crown`, leafBalls in PropKit).
  */
-function leafMaterial(name, look) {
+function leafMaterial(name, look, crown = false) {
   const s = SPEC[name];
-  if (!s || !s.foliage) {
+  if (!s || (!s.foliage && !crown)) {
     return propMaterial(name, look);
   }
   const key = `${name}:leaf`;
   let m = MATS.get(key);
   if (!m) {
-    m = cel({ color: s.c, bands: s.bands ?? 3, tint: s.tint ?? T, cache: false });
+    m = cel({ color: s.crown ?? s.c, bands: s.bands ?? 3, tint: s.tint ?? T, cache: false });
     m.userData.comicFoliage = true;
     m.userData.comicBlob = true;
     m.userData.comicBlobBaked = true;
@@ -922,6 +924,9 @@ const FACE_ROT = {
   '+y': new THREE.Euler(-Math.PI / 2, 0, 0),
 };
 
+/* A ball smaller than this, in metres, is a pot plant and not a bush. */
+const LEAFY = 0.34;
+
 /*
  * THE KIT. One per world being built: the builder's preview makes one per
  * element, the map makes one for the whole map.
@@ -948,6 +953,11 @@ export class PropKit {
     this.clumps = clumps !== false;
     /* The parts that turn, when the caller turns them: see turning(). */
     this.turners = null;
+    /* True draws a tree or a shrub that a map builds from solid balls as a
+     * canopy's blobs and not as balls, for the new art style: the maples and
+     * hedges at the three house maps are painted in the brown and the green
+     * that a door and a cushion are, so nothing else says they are leaves. */
+    this.leafBalls = false;
   }
 
   /* Where the next element goes: world position and heading. */
@@ -1105,7 +1115,7 @@ export class PropKit {
 
   /* A blob of a tree's canopy, shaded round (roundBlob) or drawn as a
    * clump (clumpBlob), and coded so it inks as one shape (codedLeaf). */
-  leaf(mat, c, r, ry, spin) {
+  leaf(mat, c, r, ry, spin, crown = false) {
     _v.set(c[0], c[1], c[2]);
     _s.set(r, ry, r);
     _q.setFromEuler(new THREE.Euler(spin[0], spin[1], spin[2]));
@@ -1115,7 +1125,7 @@ export class PropKit {
       return;
     }
     const clump = this.clumps && ry <= r * CLUMP_SQUASH;
-    this.add(leafMaterial(mat, this.look), codedLeaf(this.leaves, clump), m);
+    this.add(leafMaterial(mat, this.look, crown), codedLeaf(this.leaves, clump), m);
     this.leaves += 1;
   }
 
@@ -1386,6 +1396,13 @@ export class PropKit {
       obj = buildCar({ kind: opts.kind, color: CAR[opts.colour] ?? CAR.white, variant: opts.variant });
     } else if (kind === 'vending') {
       obj = makeVendingMachine(opts.variant ?? 0, opts.seed ?? 1);
+    } else if (kind === 'driftcar') {
+      /* The driving game's own car (./driftcars.js), here once it has come:
+       * a map or the builder that holds one fetches it first. */
+      obj = driftCarObject(opts.style, opts.variant);
+      if (!obj) {
+        return;
+      }
     } else {
       return;
     }
@@ -1500,6 +1517,11 @@ export class PropKit {
         return;
       }
       this.box(p.m, p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2]);
+    } else if (this.leafBalls && p.look === 'capsule' && p.kind === 'tree' && p.solid && p.r >= LEAFY
+      && p.a.every((v, k) => v === p.b[k])) {
+      /* Turned by a step that never comes round, or every ball would be the
+       * same lumps the same way up. */
+      this.leaf(p.m, p.a, p.r, p.r, [0, this.leaves * 2.4, 0], true);
     } else if (p.look === 'capsule') {
       this.capsule(p.m, p.a, p.b, p.r, p.seg);
     } else if (this.onFloor && (p.rTop == null || Math.abs(p.rTop - p.r) < 1e-6) && this.onFloor(p)) {

@@ -296,7 +296,7 @@ async function bike(r, set) {
       r.useQuat = false;
       r.bars.group.visible = false;
     },
-    clear: (a, b) => (!r.env.clear || r.env.clear(a, b)),
+    clear: (a, b) => (!r.env.clear || r.env.clear(a, b)) && !crowded(r.dh.people || [], a, b),
     floor: (x, z) => r.dh.ground.floor(x, z),
     size: 3,
     aim: 0.95,
@@ -429,6 +429,30 @@ function fractionAt(path, t) {
     i += 1;
   }
   return path[i].u;
+}
+
+/* Whether somebody in the crowd stands between a lens at a and what it looks
+ * at, or so near the lens that they are half the picture. */
+function crowded(people, a, b) {
+  const vx = b[0] - a[0];
+  const vz = b[2] - a[2];
+  const l2 = vx * vx + vz * vz || 1;
+  const l = Math.sqrt(l2);
+  for (const q of people) {
+    const px = q.x - a[0];
+    const pz = q.z - a[2];
+    const u = (px * vx + pz * vz) / l2;
+    if (u < -1 / l || u > 1 - 1.5 / l) {
+      continue;
+    }
+    const off = Math.abs(px * vz - pz * vx) / l;
+    const y = a[1] + (b[1] - a[1]) * Math.max(0, u);
+    /* the nearer the lens, the more of the picture they are */
+    if (off < 0.6 + Math.max(0, 1 - (u * l) / 6) * 0.9 && y < q.y + 2.3 && y > q.y - 0.4) {
+      return true;
+    }
+  }
+  return false;
 }
 
 const G = { car, drift, bike, surf };

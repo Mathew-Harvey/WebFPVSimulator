@@ -151,7 +151,7 @@ function leafInject(shader) {
 const wants = (material) => on && !(material && material.map && !material.userData.drawnOver);
 
 export function drawnInject(shader, material) {
-  if (!wants(material) || !shader.vertexShader.includes('#include <project_vertex>')
+  if (!wants(material) || shader.vertexShader.includes('vDrawn') || !shader.vertexShader.includes('#include <project_vertex>')
     || !shader.fragmentShader.includes('#include <color_fragment>')) {
     return;
   }
@@ -202,12 +202,40 @@ const NAMED = [
   [/wall|plaster/i, 'plaster'],
 ];
 
+/* And what those have no word for in the props of all the other maps
+ * (../props/). Apart, so the town and the yard are drawn as they were. */
+const NAMED_MORE = [
+  /* The words above read wrong in a longer name: the ice in arIce is not
+   * rice, nor the pink in ymWallPink ink, a shrine's wood is planed and a
+   * cedar's trunk is not leaves. */
+  [/Ice(?![a-z])/, 'none'],
+  [/^wall|Wall|House|Tower$|Mint$|^(ym|cx|sk)Pink/, 'plaster'],
+  [/trunk$/i, 'bark'],
+  [/^(home|sc|sf|tg)\w*Wood$|ShrineWood$/, 'board'],
+  [/Oak|Olive$|Fir(Dark)?$|Forest$|pine(?!\w*bark)/i, 'leaf'],
+  [/path$|trail|riverBed|Field$|^sqTrack|basalt/i, 'dirt'],
+  [/^sqStraw/, 'grass'],
+  [/^ymPave/, 'paving'],
+  [/Stand$|Cut$|Pod$/, 'concrete'],
+  [/Walk$|^fkFloor/, 'slab'],
+  [/^dkBox|Hull|Hatch$|Sphere$|Tin(?![a-z])|vermilion/, 'metal'],
+  ...NAMED,
+  [/cloth|futon|canvas|carpet|rug$|sofa|cushion|tatami|banner|nobori|tyre|wheel|seat|chair|sail|inflate|balloon|book|binder|leather|mattress|tent|skin|paper|vinyl|wrap|tarp|wicker|soot|snow|tonbo|carp$|fox|camel(?!Dark)/i, 'none'],
+  [/thatch|straw|hay$|reed|hedge/i, 'bark'],
+  [/timber|firewood|logEnd|pallet|ply[A-C]|bench|fence/i, 'board'],
+  [/maple|ivy|fern|weed|bush|pine\d|larch|wisteria|cabbage|seedling|rice/i, 'leaf'],
+  [/pasture|mown|lawn|turf|bund|forestFloor|pitchB?$|stubble|paddy/i, 'grass'],
+  [/rock|soil|Ore$|coal|mxTrack|tetra/i, 'dirt'],
+  [/tarmac|pitLane|cinder/i, 'asphalt'],
+];
+
 /* `surfaceOf` for a table of names and colours: the town's palette is one,
  * the kit's materials another. The first name a colour goes by is its own. */
-export function coloursOf(table) {
+export function coloursOf(table, more = false) {
+  const rules = more ? NAMED_MORE : NAMED;
   const by = new Map();
   for (const [name, hex] of table) {
-    const rule = NAMED.find(([r]) => r.test(name));
+    const rule = rules.find(([r]) => r.test(name));
     if (rule && !by.has(hex)) {
       by.set(hex, rule[1]);
     }
@@ -247,6 +275,112 @@ function guess(hex, ny) {
     return LAYER.board;
   }
   return hsl.l < 0.7 ? LAYER.concrete : LAYER.plaster;
+}
+
+/* The guess by name, for a prop and not the ground: a brown top is a table
+ * or a deck there and not earth, and a pale one a slab, a dark flat one is
+ * tarmac, and a green wall is painted green. */
+export function propOf(hex, ny) {
+  const t = SURFACES[guess(hex, ny)].name;
+  if (t === 'dirt') {
+    return hsl.l > 0.5 ? 'slab' : 'board';
+  }
+  if (t === 'grass' && ny < 0.25) {
+    return 'plaster';
+  }
+  return t === 'slab' && hsl.l < 0.42 ? 'asphalt' : t;
+}
+
+/* The same for open land a map has made itself, the hills, the snow and the
+ * sand: never a slab or a tile, whatever it faces. Snow and pale sand stay
+ * clean, because the comic layer has marks of its own for ground. */
+export function landOf(hex) {
+  paint.setHex(hex).getHSL(hsl);
+  if (hsl.l < 0.16 || (hsl.l > 0.72 && hsl.s < 0.3) || hsl.l > 0.86) {
+    return 'none';
+  }
+  if (hsl.h > 0.19 && hsl.h < 0.47 && hsl.s > 0.09) {
+    return 'grass';
+  }
+  return 'dirt';
+}
+
+/* Whether a colour lying on top of something is snow or ice, on a map that
+ * has them: nothing is drawn on it, whatever else goes by that white. */
+export function snowOn(hex, ny) {
+  paint.setHex(hex).getHSL(hsl);
+  return ny > 0.25 && hsl.l > 0.74;
+}
+
+/*
+ * The same again for a map that is mostly rooms, given what the colour said
+ * it was, if anything did. Green there is paint and not a lawn, a brown floor
+ * is boards and not earth, and a ceiling is left alone. In a `home`, as
+ * against a workshop or a ruin, the walls are whole.
+ */
+const HOME = { plaster: 'painted', concrete: 'painted', slab: 'painted' };
+export function indoorsOf(named, hex, ny, home) {
+  if (ny < -0.9) {
+    return 'none';
+  }
+  let t = named;
+  if (t === undefined) {
+    t = propOf(hex, ny);
+    if (t === 'grass') {
+      t = 'plaster';
+    }
+  } else if (t === 'dirt' && ny < 0.9) {
+    t = 'board';
+  }
+  return home ? HOME[t] ?? t : t;
+}
+
+/*
+ * A crown cut from flat facets, every corner with a normal for each face it
+ * is on. The leaves are cut and shaded by which way the crown faces, so on
+ * one of these whole facets went at once and the rest stood apart in shards.
+ * Every corner in one place takes the one way they face between them, which
+ * is a round crown of the same few triangles. Nothing for one that is round
+ * already.
+ */
+function roundCrown(g) {
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  const at = new Map();
+  const group = new Int32Array(pos.count);
+  const sum = [];
+  for (let i = 0; i < pos.count; i += 1) {
+    const k = `${Math.round(pos.getX(i) * 500)},${Math.round(pos.getY(i) * 500)},${Math.round(pos.getZ(i) * 500)}`;
+    let n = at.get(k);
+    if (n === undefined) {
+      n = at.size;
+      at.set(k, n);
+      sum.push(0, 0, 0);
+    }
+    group[i] = n;
+    sum[n * 3] += nor.getX(i);
+    sum[n * 3 + 1] += nor.getY(i);
+    sum[n * 3 + 2] += nor.getZ(i);
+  }
+  let apart = 0;
+  const out = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 1) {
+    const n = group[i] * 3;
+    const l = Math.hypot(sum[n], sum[n + 1], sum[n + 2]);
+    const own = l < 1e-4;
+    const x = own ? nor.getX(i) : sum[n] / l;
+    const y = own ? nor.getY(i) : sum[n + 1] / l;
+    const z = own ? nor.getZ(i) : sum[n + 2] / l;
+    out[i * 3] = x;
+    out[i * 3 + 1] = y;
+    out[i * 3 + 2] = z;
+    if (x * nor.getX(i) + y * nor.getY(i) + z * nor.getZ(i) < 0.97) {
+      apart += 1;
+    }
+  }
+  if (apart > pos.count * 0.2) {
+    g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  }
 }
 
 /*
@@ -301,6 +435,9 @@ function mark(o, surfaceOf) {
   }
   nm.getNormalMatrix(o.matrixWorld);
   const base = m.color.getHex();
+  /* Some maps keep a merged batch's colours as they were picked and turn
+   * them linear in the shader (../maps/sunny/palette.js). */
+  const space = m.userData.srgbColors ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
   const c = new THREE.Color();
   const seen = new Map();
   const name = o.name;
@@ -308,12 +445,12 @@ function mark(o, surfaceOf) {
     vn.set(nor.getX(i), nor.getY(i), nor.getZ(i)).applyMatrix3(nm).normalize();
     const ax = Math.abs(vn.x);
     const az = Math.abs(vn.z);
-    const hex = col ? c.setRGB(col.getX(i), col.getY(i), col.getZ(i)).multiply(m.color).getHex() : base;
-    const up = vn.y > 0.9 ? 2 : (vn.y > 0.25 ? 1 : 0);
+    const hex = col ? c.setRGB(col.getX(i), col.getY(i), col.getZ(i), space).multiply(m.color).getHex() : base;
+    const up = vn.y > 0.9 ? 2 : (vn.y > 0.25 ? 1 : (vn.y < -0.9 ? 3 : 0));
     const key = hex * 4 + up;
     let layer = seen.get(key);
     if (layer === undefined) {
-      const named = surfaceOf(hex, vn.y, name);
+      const named = surfaceOf(hex, vn.y, name, o);
       layer = named === undefined ? guess(hex, vn.y) : LAYER[named];
       seen.set(key, layer);
     }
@@ -340,10 +477,25 @@ function mark(o, surfaceOf) {
       u = ax > az ? at.z + at.x * 0.37 : at.x + at.z * 0.37;
       v = at.y;
     }
+    /* Past the end of a short, 1.2 km out on grass, the number comes round
+     * again a whole number of tiles off, and the one row of triangles it
+     * comes round in is seen from so far that the tile is plain there. */
     out[i * 4] = Math.round(u * k);
     out[i * 4 + 1] = Math.round(v * k);
   }
   return out;
+}
+
+/* The tiles as they were last drawn, for the next map: they are the same on
+ * every one, and drawing them is a third to a half of a second of a load. The
+ * texture on show holds these bytes anyway, so while a map is up this is not
+ * a second copy. */
+let page = null;
+function pageOf(size) {
+  if (!page || page.size !== size) {
+    page = { size, data: drawSurfaces(size) };
+  }
+  return page.data;
 }
 
 /*
@@ -352,12 +504,12 @@ function mark(o, surfaceOf) {
  * a slanting floor: at 1 a pixel is one read of four texels and no more, for
  * a graphics card with nothing to spare. Call it after sunWorld and before the first draw.
  */
-export function drawWorld(renderer, roots, { size, sharp = 1, surfaceOf = () => undefined }) {
+export function drawWorld(renderer, roots, { size, sharp = 1, surfaceOf = () => undefined, crowns: crownsToo = false }) {
   if (!renderer.capabilities.isWebGL2 || !size) {
     return null;
   }
   const t0 = performance.now();
-  const tile = new THREE.DataArrayTexture(drawSurfaces(size), size, size, N);
+  const tile = new THREE.DataArrayTexture(pageOf(size), size, size, N);
   tile.format = THREE.RedFormat;
   tile.type = THREE.UnsignedByteType;
   tile.wrapS = THREE.RepeatWrapping;
@@ -373,10 +525,16 @@ export function drawWorld(renderer, roots, { size, sharp = 1, surfaceOf = () => 
   const t1 = performance.now();
   const done = new Map();
   let vertices = 0;
+  const crowns = new Set();
   const visit = (o) => {
     const m = o.material;
     const g = o.geometry;
-    if (!o.isMesh || !m || Array.isArray(m) || !m.isMeshToonMaterial || !wants(m) || m.transparent || m.userData.comicFoliage
+    if (o.isMesh && m && m.isMeshToonMaterial && m.userData.comicFoliage && crownsToo && !crowns.has(g)) {
+      crowns.add(g);
+      roundCrown(g);
+      return;
+    }
+    if (!o.isMesh || !m || Array.isArray(m) || !m.isMeshToonMaterial || !wants(m) || (m.transparent && !m.userData.drawnOver) || m.userData.comicFoliage
       || !g || !g.attributes.normal || !g.attributes.position) {
       return;
     }

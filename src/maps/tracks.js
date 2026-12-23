@@ -113,6 +113,30 @@ export const TRACKS = Object.freeze({
     {
       id: 'dhridge', map: 'dhridge', name: 'Raijin Ridge', level: 'Hard', facts: ['Mountain', '1.8 km'], line: 'Off the summit, over the canyon, off the cliff and into the arena.',
     },
+    {
+      id: 'dhstein', map: 'dhstein', name: 'Steinbock', level: 'Medium', facts: ['Mountain', '1.7 km'], line: 'Rock gardens, a gap over a road and a kicker into the finish field. Fast from the first turn.',
+    },
+    {
+      id: 'dhedel', map: 'dhedel', name: 'Edelweiss Park', level: 'Medium', facts: ['Mountain', '2.1 km'], line: 'Wide and quick at the top, a wall of planks to ride along, then the steepest wood on the hill.',
+    },
+    {
+      id: 'dhrenard', map: 'dhrenard', name: 'Mont Renard', level: 'Medium', facts: ['Mountain', '2.3 km'], line: 'Flat out through the flowers and round the lake, a leap over a gully, then three tables into the crowd.',
+    },
+    {
+      id: 'dhours', map: 'dhours', name: "Pic de l'Ours", level: 'Hard', facts: ['Mountain', '1.8 km'], line: 'Off a bare peak over a town, under a red railway twice, and off a wooden roof into the finish.',
+    },
+    {
+      id: 'dhhollow', map: 'dhhollow', name: 'Timber Hollow', level: 'Hard', facts: ['Mountain', '1.9 km'], line: 'Over a road, down twin ledges and through a very long field of stones, in October mist.',
+    },
+    {
+      id: 'dhboreal', map: 'dhboreal', name: 'Mont Boréal', level: 'Hard', facts: ['Mountain', '2.6 km'], line: 'The longest one. Bare granite at the top, a flat out ski run, and red maples all the way to the river.',
+    },
+    {
+      id: 'dhkaiser', map: 'dhkaiser', name: 'Kaiserhang', level: 'Hard', facts: ['Mountain', '2.1 km'], line: 'Black spruce, wet roots and a leap under the cables, then a golden slope down into the lights.',
+    },
+    {
+      id: 'dhloup', map: 'dhloup', name: 'Plan du Loup', level: 'Hard', facts: ['Mountain', '1.7 km'], line: 'The steepest there is, in the rain. Root stairs, a wall of clay and a leap over a stream at the end.',
+    },
   ],
   surf: [
     {

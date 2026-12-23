@@ -9660,7 +9660,7 @@ function suiteRoomParts() {
   /* WHAT THEY ARE ON THE PALETTE: solid, in the whoop's list after the barrier and before the
    * waypoint, and nowhere else. */
   {
-    check('room.js knows exactly these three', ROOM_TYPES.join() === TYPES.join() && TYPES.every(isRoomType)
+    check('room.js knows exactly these three, and the drift car after them', ROOM_TYPES.join() === [...TYPES, 'trackCar'].join() && TYPES.every(isRoomType)
       && !isRoomType('barrier') && !isRoomType('gate') && !isRoomType(undefined));
     for (const t of TYPES) {
       const def = ELEMENTS[t];
@@ -14853,6 +14853,69 @@ function suiteEveryTopIsFinite() {
   check('and rises with it when it is laid on a raised floor', topOf(logo) === 0.25, String(topOf(logo)));
 }
 
+/*
+ * THE DRIFT CARS AS PIECES (the owner's ask of 2026-12-23, "all the cars that were built for
+ * drifting should be available in the ... builder"): the Six, the Coupe and the Eight of the driving
+ * game, parked on a map. One piece, three styles, the livery from the variant; solid like a parked
+ * car; and a map's document keeps them through a round trip.
+ */
+function suiteDriftCarPiece() {
+  console.log('\ndrift cars: the driving game\u2019s cars, placed on a map');
+  const def = ELEMENTS.driftCar;
+  check('the piece is in the palette with the three cars as its styles',
+    def && def.propGroup === 'street' && ['six', 'coupe', 'eight'].every((s) => def.styles.includes(s)) && def.styles.length === 3);
+  const map = createTrack('cars', 'full', 'freestyle');
+  for (const style of def.styles) {
+    const el = createElement(map, 'driftCar', { x: 20, y: 20, z: 0 }, 0);
+    el.style = style;
+    map.elements.push(el);
+    const parts = partsOf(el);
+    const hi = parts.reduce((m, p) => Math.max(m, p.t === 'box' ? p.hi[1] : 0), 0);
+    check(`the ${style} is solid, as long as a car and under 1.6 m tall`,
+      parts.length >= 3 && parts.every((p) => p.t === 'box' && p.solid !== false) && hi > 1.2 && hi < 1.6, String(hi));
+    check(`and its top is finite (${style})`, Number.isFinite(topOf(el)) && topOf(el) > 1.2);
+  }
+  const back = deserialize(serialize(map)).doc;
+  check('a map keeps its drift cars through a round trip, style and livery',
+    back.elements.filter((e) => e.type === 'driftCar').length === 3
+    && back.elements.filter((e) => e.type === 'driftCar').every((e) => def.styles.includes(e.style) && e.dims.variant === 1));
+}
+
+/*
+ * THE DRIFT CAR ON A RACE TRACK (the owner's ask of 2026-12-23): `trackCar`, a room piece, solid boxes
+ * in a car's proportions, on the five inch palette only, carrying which car and which livery. A track
+ * published before it holds none and reads exactly as it did; one that holds a car this build does not
+ * know is the first car, said.
+ */
+function suiteTrackCar() {
+  console.log('\ndrift cars: the same cars, on a race track');
+  const def = ELEMENTS.trackCar;
+  check('the piece is a solid obstacle on the five inch palette, not the whoop\u2019s or a map\u2019s',
+    def && def.kind === KIND.OBSTACLE && def.turns === 'quarter' && isRoomType('trackCar')
+    && PALETTE_ORDER.includes('trackCar') && !MICRO_PALETTE_ORDER.includes('trackCar') && !FREESTYLE_PALETTE_ORDER.includes('trackCar'));
+  const track = createTrack('cars');
+  const car = createElement(track, 'trackCar', { x: 30, y: 20, z: 0 }, 0);
+  check('a new one is the first car in its first livery, a car long and under 1.6 m', car.style === 'six' && car.livery === 1
+    && car.dims.width > 4 && car.dims.height < 1.6);
+  const parts = placedPartsOf({ ...car });
+  check('its boxes are solid, a floor, a body and a cabin', roomBoxes('trackCar', car.dims).length === 3);
+  car.style = 'eight';
+  car.livery = 3;
+  track.elements.push(car);
+  const back = deserialize(serialize(track));
+  const got = back.doc.elements.find((e) => e.type === 'trackCar');
+  check('style and livery round trip, with nothing repaired', back.repairs.length === 0 && got && got.style === 'eight' && got.livery === 3,
+    JSON.stringify(back.repairs));
+  const odd = JSON.parse(serialize(track));
+  odd.elements.find((e) => e.type === 'trackCar').style = 'tank';
+  odd.elements.find((e) => e.type === 'trackCar').livery = 40;
+  const fixed = deserialize(JSON.stringify(odd)).doc.elements.find((e) => e.type === 'trackCar');
+  check('a car this build does not know is the first car, and a livery past the last is the last', fixed.style === 'six' && fixed.livery === 4);
+  const plain = createTrack('plain');
+  check('a track with no car writes no style or livery for anything', !/livery/.test(serialize(plain)));
+  void parts;
+}
+
 async function main() {
   if (process.argv.includes('--emit')) {
     process.stdout.write(serialize(demoTrack()));
@@ -14936,6 +14999,8 @@ async function main() {
   suiteHurdles();
   suiteLaunchGate();
   suiteEveryTopIsFinite();
+  suiteDriftCarPiece();
+  suiteTrackCar();
   suiteFiveInchRoom();
   await suiteMenus();
   await suiteOfficial();

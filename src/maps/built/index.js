@@ -106,6 +106,7 @@ import { rotorAngle, sailsOf } from '../../props/windmill.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
 import { bakeSpecial, callsEverySighting, NINETY_SHARE, ninetyOf } from '../specials.js';
 import { poleWireAnchors } from '../../props/street.js';
+import { ensureDriftCars } from '../../props/driftcarhook.js';
 import { sincos } from '../../props/trig.js';
 import { makeStfMark } from '../../art/stf.js';
 import { makePartnerMark, signAspect } from '../../art/partnermark.js';
@@ -129,9 +130,9 @@ import { buildCars } from './cars.js';
 import { buildGround } from './ground.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
-import { SUN_YARD, paintSun, paintSunPost } from '../../render/sunlooks.js';
-import { coloursOf, drawWorld } from '../../render/drawn.js';
-import { skyInView, skyLast } from '../../render/inview.js';
+import { SUN_YARD, sunLookOf, paintSun, paintSunPost } from '../../render/sunlooks.js';
+import { coloursOf, drawWorld, indoorsOf, landOf, propOf, snowOn } from '../../render/drawn.js';
+import { drawInView, skyInView, skyLast } from '../../render/inview.js';
 
 /* The town's far plane, for the town's reason: the sky dome and the ridge
  * lines live out past the fog. See CAMERA_FAR in src/maps/city/index.js.
@@ -169,6 +170,54 @@ const FOG_REACH = { high: 1, medium: 0.9, low: 0.8 };
 const FOG_DIAGONALS = 1.2;
 const FOG_FAR_MIN = 180;
 const FOG_FAR_MAX = 420;
+
+/* The new look's numbers for a map of any size (see `dress` in buildMap).
+ * The yard's own fall out of them: its air is thickest at 400 m, its dome is
+ * 500 m off and its clouds are drawn at 490.
+ *
+ *   AIR_REACH  haze a metre times the fog's end, at most: on a map a pilot
+ *              sees a long way across, the haze is spread over all of it
+ *   SKY_SHARE  how far out the clouds' depth is, as a share of the dome's
+ *   PLOT_TILE  what is drawn on the plot itself, by the ground it is laid in
+ */
+const AIR_REACH = 2.4;
+const SKY_SHARE = 0.98;
+const PLOT_TILE = { concrete: 'slab', tarmac: 'asphalt', grass: 'grass', dirt: 'dirt' };
+
+/*
+ * One kept map of a whole plot, when its texels come out no wider than
+ * WHOLE_TEXEL, and otherwise two that follow the pilot, sized to reach a bit
+ * past what the live shadow box did (SHADOW_HALF_MAX): see makeKeptShadow in
+ * ../../render/sunworld.js.
+ */
+const WHOLE_TEXEL = 0.11;
+function keptShadowOf(q, casters, dir) {
+  const d = new THREE.Vector3(...dir).normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(d).normalize();
+  const up = new THREE.Vector3().crossVectors(d, right);
+  const m = new THREE.Matrix4().makeBasis(right, up, d).transpose();
+  const all = new THREE.Box3();
+  const box = new THREE.Box3();
+  for (const o of casters) {
+    if (o.isInstancedMesh) {
+      o.computeBoundingBox();
+      box.copy(o.boundingBox);
+    } else {
+      if (!o.geometry.boundingBox) {
+        o.geometry.computeBoundingBox();
+      }
+      box.copy(o.geometry.boundingBox);
+    }
+    all.union(box.applyMatrix4(new THREE.Matrix4().multiplyMatrices(m, o.matrixWorld)));
+  }
+  const wide = casters.length ? Math.max(all.max.x - all.min.x, all.max.y - all.min.y) : 0;
+  if (wide / (q.city.sunYard - 8) <= WHOLE_TEXEL) {
+    return { size: q.city.sunYard, span: null, bias: 0.08, normalBias: 0.05 };
+  }
+  return q.id === 'high'
+    ? { size: q.city.sunTown, span: { half: [84, 66], reach: [62, 46], top: 30 }, far: 2048, bias: 0.08, normalBias: 0.06 }
+    : { size: q.city.sunTown, span: { half: [60, 48], reach: [44, 33], top: 24 }, far: 1024, bias: 0.1, normalBias: 0.08 };
+}
 
 /* The fog for a preset and a plot, { near, far } in metres. */
 function fogFor(qid, W, D) {
@@ -1323,6 +1372,11 @@ function trianglesOf(root) {
  *           document holds under it, and the structure is not in the
  *           document, so a pad on its roof arrives here on the paving.
  *
+ * Two more of a map's options are for the new art style alone. `indoor`,
+ * 'home' or 'works', says the map is mostly rooms, and whether anybody keeps
+ * them (`indoorsOf` in ../../render/drawn.js). `sunLook` is whatever of its
+ * hour's light it wants its own way (../../render/sunlooks.js).
+ *
  * It goes in as the last item and its solids as the last solids, in part
  * order, which is the pairing ./egg.js checks. The box tops are indexed
  * again so a floor upstairs is ground to the shell as it is to the plant,
@@ -1504,13 +1558,13 @@ export async function buildMap(shell, onProgress, options) {
    * in the colours and at the offsets the map's time of day gives them
    * (golden's are the town's). See src/maps/city/index.js for the shadow
    * box and its numbers. */
-  /* With the pilot's New art style row on, Hibari Yard is lit by one low sun
-   * instead (SUN_YARD in src/render/sunlooks.js), its two other directional
-   * lights never added.
-   * The starter alone, and only at the hour it was drawn for: every other
-   * document keeps the light its builder saw it in. */
+  /* With the pilot's New art style row on, every map built here is lit by
+   * one sun of its own hour instead (src/render/sunlooks.js), its two other
+   * directional lights never added. Hibari Yard has numbers picked for it
+   * alone, and a map that needs its own to look right hands in the ones
+   * that differ (`options.sunLook`). */
   const starter = chosen.source === 'starter' && look.timeId === 'golden' && !extra;
-  const sunLook = starter && q.newArt === true ? SUN_YARD : null;
+  const sunLook = q.newArt === true ? (starter ? SUN_YARD : sunLookOf(look.timeId, { indoor: opts.indoor, own: opts.sunLook })) : null;
   const sun = new THREE.DirectionalLight(PAL.sun, 2.25);
   sun.castShadow = q.shadows;
   const shadowMap = q.city.shadowMap || 2048;
@@ -1583,9 +1637,15 @@ export async function buildMap(shell, onProgress, options) {
    * hundred draw calls at most and a chunk switched off takes all of its
    * batches with it.
    */
+  /* A drift car is drawn by the driving game's model, fetched only for a
+   * map that holds one (../../props/driftcarhook.js). */
+  if (placed.items.some((it) => it.el && it.el.type === 'driftCar')) {
+    await ensureDriftCars();
+  }
   const kit = new PropKit(kitLook(look.timeId), { clumps: q.city.leafClumps !== false });
   /* The parts that turn are collected rather than baked in: mountTurning. */
   kit.turners = [];
+  kit.leafBalls = Boolean(sunLook);
   /* A structure as big as a town may cut the map into chunks of its own
    * (extra.chunkOf, world x and z to a chunk's name): the document's
    * assets and the structure's parts are then filed by it, so a map
@@ -1765,7 +1825,7 @@ export async function buildMap(shell, onProgress, options) {
   }
   paintPost(pipeline, T);
   if (sunLook) {
-    paintSunPost(pipeline, sunLook);
+    paintSunPost(pipeline, sunLook, skyRadius);
   }
   const dims = shell.resize();
   pipeline.setSize(dims.w, dims.h);
@@ -1800,8 +1860,8 @@ export async function buildMap(shell, onProgress, options) {
   }) : NO_CATS;
 
   /*
-   * The light, the air and the shadows of all that stands still, in one map
-   * of the whole plot drawn here and not again: src/render/sunworld.js. The
+   * The light, the air and the shadows of all that stands still, in maps
+   * that are drawn once and kept: src/render/sunworld.js. The
    * parts that turn (mountTurning), the cars, the cat and the craft go on
    * casting into three's own map every frame. Low has no shadows and gets
    * none here (sunYard in ../../render/quality.js says what they cost it),
@@ -1810,32 +1870,28 @@ export async function buildMap(shell, onProgress, options) {
   const keepShadows = q.city.sunYard > 0 && !q.shadowsOff;
   let sunlight = null;
   let drawnOn = null;
-  if (sunLook) {
-    const still = [];
-    if (keepShadows) {
-      props.updateMatrixWorld(true);
-      const walk = (o) => {
-        if (o.userData.turning) {
-          return;
-        }
-        if (o.isMesh && o.castShadow) {
-          still.push(o);
-        }
-        o.children.forEach(walk);
-      };
-      walk(props);
-      walk(ground.group);
+  let inView = null;
+  /*
+   * THE NEW LOOK'S OWN PASS OVER THE FINISHED MAP, and it has to be last.
+   * Thirty odd maps are this file's and then their own: they merge the
+   * batches, cut and swap the ground, thin the air and stand land, signs and
+   * riders in the scene once this function has handed the map back. A tile
+   * laid or a shadow drawn before any of that would be on a mesh that is
+   * gone. So the shell calls this once the map is whole (loadMap in
+   * ../../main.js), before its first frame.
+   *
+   * What is still is everything under this file's three groups that is not
+   * `userData.turning`, and whatever a map has stood in the scene itself and
+   * marked `userData.still`. Anything else is taken to move: unmarked, a
+   * thing keeps a live shadow and clean paint, which is never wrong, where a
+   * bike marked still would leave its shadow at the start line.
+   */
+  async function dress() {
+    if (!sunLook || sunlight) {
+      return;
     }
-    sunlight = sunWorld(renderer, {
-      look: sunLook,
-      sun,
-      dome: sky.dome,
-      fog: scene.fog.color,
-      casters: keepShadows ? still : null,
-      shadow: keepShadows ? {
-        size: q.city.sunYard, span: null, bias: 0.08, normalBias: 0.05,
-      } : null,
-    });
+    const own = scene.children.filter((o) => o.userData.still);
+    const roots = [props, ground.group, roads.group, ...own].filter((o) => o.parent === scene);
     const marked = [];
     const every = (o) => {
       if (!o.userData.turning) {
@@ -1843,13 +1899,42 @@ export async function buildMap(shell, onProgress, options) {
         o.children.forEach(every);
       }
     };
-    every(props);
-    every(ground.group);
-    every(roads.group);
-    const colours = coloursOf(kitColours());
-    const laid = { plot: q.id === 'low' ? 'bays' : 'slab' };
+    /* A map with ground of its own has hidden this file's, for good. A
+     * hidden batch of the props is only out of range just now. */
+    for (const r of roots) {
+      if (r === props) {
+        every(r);
+      } else {
+        r.traverseVisible((o) => marked.push(o));
+      }
+    }
+    scene.updateMatrixWorld(true);
+    const still = keepShadows ? marked.filter((o) => o.isMesh && o.castShadow) : null;
+    sunlight = sunWorld(renderer, {
+      look: { ...sunLook, airDensity: Math.min(sunLook.airDensity, AIR_REACH / scene.fog.far) },
+      sun,
+      dome: sky.dome,
+      fog: scene.fog.color,
+      casters: still,
+      shadow: still ? keptShadowOf(q, still, sunLook.dir) : null,
+    });
+    /* What stands still in this world, for whatever asks (./inview.js): and
+     * nothing in it casts into the pass every frame draws, whose job the kept
+     * map has, or on Low no one. */
     for (const o of marked) {
-      if (laid[o.name]) {
+      if (o.isMesh) {
+        o.userData.still = true;
+        o.castShadow = false;
+      }
+    }
+    inView = drawInView(renderer, scene, { most: 32 });
+    const colours = coloursOf(kitColours(), !starter);
+    /* Land a map shaped itself, as against this file's flat ground. */
+    const wild = (o) => Boolean(o.material.userData.comicGround) && o.parent !== ground.group;
+    const under = PLOT_TILE[look.groundId];
+    const laid = { plot: q.id === 'low' && under === 'slab' ? 'bays' : under };
+    for (const o of marked) {
+      if (laid[o.name] && o.material.map) {
         o.material.userData.drawnOver = true;
         /* On Low the drawn slab is instead of the ground's own concrete
          * and not over it: one read a pixel, where there was one before,
@@ -1858,10 +1943,10 @@ export async function buildMap(shell, onProgress, options) {
          * off the next. The plain it stands in keeps its map and loses the
          * eight taps along it, which a mottle 40 m across has no use for. */
         if (q.id === 'low') {
-          const own = o.material.map;
-          o.material.color.multiply(meanOf(own.image));
+          const was = o.material.map;
+          o.material.color.multiply(meanOf(was.image));
           o.material.map = null;
-          own.dispose();
+          was.dispose();
         }
       }
       /* The lane paint leans toward the eye as steeply as the tarmac under
@@ -1869,11 +1954,13 @@ export async function buildMap(shell, onProgress, options) {
        * own steeper lean stood it off the road at a grazing look, by
        * enough for the ink to draw round a centre dash and fill it in. */
       if (o.name === 'roadPaint') {
-        const under = roads.group.getObjectByName('roadAsphalt').material;
-        o.material.polygonOffsetFactor = under.polygonOffsetFactor;
-        o.material.polygonOffsetUnits = under.polygonOffsetUnits - 8;
+        const road = roads.group.getObjectByName('roadAsphalt');
+        if (road) {
+          o.material.polygonOffsetFactor = road.material.polygonOffsetFactor;
+          o.material.polygonOffsetUnits = road.material.polygonOffsetUnits - 8;
+        }
       }
-      if (o.name === 'terrain' && q.id === 'low') {
+      if (o.name === 'terrain' && q.id === 'low' && o.material.map) {
         o.material.map.anisotropy = 1;
         o.material.map.needsUpdate = true;
       }
@@ -1888,27 +1975,48 @@ export async function buildMap(shell, onProgress, options) {
       const m = o.isMesh && o.material;
       if (m && m.userData && m.userData.stencil) {
         if (!stencils.has(m)) {
-          const own = m.clone();
-          own.depthWrite = false;
-          stencils.set(m, own);
+          const copy = m.clone();
+          copy.depthWrite = false;
+          stencils.set(m, copy);
         }
         o.material = stencils.get(m);
         o.renderOrder += 1;
       }
     }
     skyInView(renderer, sky.clouds);
-    skyLast(sky, backdrop.group ?? backdrop, [ground.group, roads.group]);
+    skyLast(sky, backdrop.group ?? backdrop, roots.filter((o) => o !== props && (o === ground.group || o === roads.group || o.userData.still === 'ground')),
+      skyRadius * SKY_SHARE);
     drawnOn = drawWorld(renderer, marked, {
       size: q.city.drawn,
-      sharp: q.id === 'high' ? 4 : 1,
-      surfaceOf: (hex, ny, name) => laid[name] ?? colours(hex),
+      sharp: q.id === 'high' ? sunLook.sharp ?? 4 : 1,
+      crowns: !starter,
+      surfaceOf: (hex, ny, name, o) => {
+        if (sunLook.snow && snowOn(hex, ny)) {
+          return 'none';
+        }
+        let t = laid[name] ?? colours(hex);
+        if (starter || o.parent === ground.group) {
+          return t;
+        }
+        if (wild(o)) {
+          return t ?? (/paving/.test(name) ? 'slab' : landOf(hex));
+        }
+        /* A roof with no slope to it is a deck, and has no courses. */
+        if (t === 'tile' && ny > 0.97) {
+          t = 'slab';
+        }
+        return opts.indoor ? indoorsOf(t, hex, ny, opts.indoor === 'home') : t ?? propOf(hex, ny);
+      },
     });
+    await warmPrograms(renderer, scene, camera, pipeline.rtScene);
   }
   scene.add(shell.quad);
   /* Every program the yard draws, linked now and against the pipeline's
    * scene target instead of one at a time as the pilot first sees each: see
    * render/warm.js. */
-  await warmPrograms(renderer, scene, camera, pipeline.rtScene);
+  if (!sunLook) {
+    await warmPrograms(renderer, scene, camera, pipeline.rtScene);
+  }
   progress(1);
 
   const shadowTarget = new THREE.Vector3();
@@ -2023,8 +2131,9 @@ export async function buildMap(shell, onProgress, options) {
     name: doc.name,
     mode: 'freestyle',
     graphics: q.id,
-    /* Which of its two looks it wears; no other document has a second. */
-    newArt: starter ? Boolean(sunLook) : undefined,
+    /* Which of its two looks it wears, and the pass that finishes the new one. */
+    newArt: Boolean(sunLook),
+    dress,
     scene,
     post: pipeline,
     colliders,
@@ -2200,9 +2309,10 @@ export async function buildMap(shell, onProgress, options) {
     source: chosen.source,
     stats: () => ({
       source: chosen.source,
-      /* null on every map but the starter in the new art style: see src/render/sunworld.js. */
+      /* Null unless the new art style is on: see `dress`. */
       keptShadow: sunlight ? sunlight.stats() : null,
       drawn: drawnOn ? drawnOn.stats() : null,
+      inView: inView ? inView.stats() : null,
       documentId: doc.id,
       repairs: repairs.length,
       elements: doc.elements.length,

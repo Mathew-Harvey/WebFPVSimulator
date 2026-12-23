@@ -49,6 +49,7 @@ const games = arg('games', 'dhsteps,surf,drift,gtring').split(',');
 const CARDS = {
   dhridge: "u.act('gate-dhridge-ride')",
   dhsteps: "u.act('gate-dhsteps-ride')",
+  dhkaiser: "u.act('gate-dhkaiser-ride')",
   surf: "u.act('gate-surf-ride')",
   gtring: "u.act('gate-gtring-ride')",
   drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.tp-page'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive it yourself').click()",
@@ -60,6 +61,7 @@ const HANDS = {
   drift: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.begin('run'); r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.hold.step = (dt, car, ask) => { r.me.input.most = 0; return ask.steer; }; r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
 };
 HANDS.dhsteps = HANDS.dhridge;
+HANDS.dhkaiser = HANDS.dhridge;
 
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);

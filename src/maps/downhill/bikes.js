@@ -42,6 +42,7 @@ import { GRASS_CODE } from './light.js';
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { Smoke } from '../built/cars.js';
+import { legAt } from './course.js';
 import { ROLL, WHO, hash01 } from './riders.js';
 import { wornOf } from './skin.js';
 import {
@@ -62,7 +63,16 @@ export const KITS = [
 export const kitColours = (k) => [colourOf(KITS[k][1]), colourOf(KITS[k][2])];
 const PLAYER_LIVERY = KITS[0].slice(1);
 
-const DUST_EVERY = 64;
+const DUST_EVERY = 32;
+/*
+ * THE DUST. How much comes off each kind of ground, 0 to 1: boards, steps,
+ * stone and wet roots give none. A puff every DUST_EVERY at a run, two when
+ * the tyre is digging, and BURST of them off a landing.
+ */
+const LOOSE = {
+  dirt: 1, hard: 0.7, loam: 0.35, grass: 0.35, rock: 0.22, cobble: 0.16,
+};
+const BURST = 5;
 
 /* A room's riders: how many of the others are drawn on bikes at once, and
  * their kits, in the order they come. */
@@ -128,9 +138,22 @@ export function buildRiders(look, R, low = false) {
   group.add(wheels);
 
   const town = R.course.id === 'dhsteps';
+  /* a hill's dust is its own earth's colour, and in the rain it is clods */
+  const earth = R.course.spec && R.course.spec.look;
+  const wet = Boolean(earth && earth.wet);
+  /* paler than what it came off, with that for its shade: the same colour as
+   * the ground, a puff with a line round it is a stone */
+  const pale = (hex) => new THREE.Color(hex).lerp(new THREE.Color(0xf6ead6), 0.4).getHex();
   const dust = new Smoke(THREE, look, {
-    max: 200, life: 0.8, fill: town ? 0xd8d0c4 : 0xd6b48c, shade: town ? 0xa8a094 : 0xa88562, name: 'dust',
+    max: low ? 90 : 200, life: wet ? 0.45 : 1.1, fill: town ? 0xd8d0c4 : (earth ? pale(earth.loose) : 0xe2c8a6), shade: town ? 0xa8a094 : (earth ? earth.loose : 0xb8956e), name: 'dust',
   });
+  /* it stands in front of what is behind it for the pen too, which works from
+   * depth: without this every outline behind a cloud was drawn over it, and
+   * the grass and the crowd showed through as scribble. The pen draws its
+   * outline then, so it needs no rim of its own, and puffs close enough to
+   * run into each other are one cloud with one line round it. */
+  dust.mesh.material.depthWrite = true;
+  dust.mesh.material.uniforms.uInk.value.copy(dust.mesh.material.uniforms.uFill.value);
   group.add(dust.mesh);
 
   const ride = {
@@ -338,7 +361,8 @@ export function buildRiders(look, R, low = false) {
     }
   }
 
-  function place(prev, curr, alpha, now) {
+  function place(prev, curr, alpha, now, eye = null) {
+    clock = now;
     if (filming) {
       return;
     }
@@ -390,7 +414,87 @@ export function buildRiders(look, R, low = false) {
       steer = steer > 0.5 ? 0.5 : (steer < -0.5 ? -0.5 : steer);
       poseBike(k, x, z, hx, hz, ride, dist, steer);
     }
-    dust.draw(now);
+    dust.draw(now, eye);
+  }
+
+  /* How far down the course a bike is, looked for from where it last was,
+   * and what it is on there. */
+  const P = R.course.points;
+  function kindUnder(bike) {
+    const off = (i) => (P[i].x - bike.x) * (P[i].x - bike.x) + (P[i].z - bike.z) * (P[i].z - bike.z);
+    let i = bike.under || 0;
+    let best = off(i);
+    if (best > 400) {
+      for (let j = 0; j < P.length; j += 4) {
+        const d = off(j);
+        if (d < best) {
+          best = d;
+          i = j;
+        }
+      }
+    }
+    for (let step = 1; step <= 40; step += 1) {
+      const j = i + 1 < P.length && off(i + 1) < off(i) ? i + 1 : (i > 0 && off(i - 1) < off(i) ? i - 1 : i);
+      if (j === i) {
+        break;
+      }
+      i = j;
+    }
+    bike.under = i;
+    if (R.course.open) {
+      return R.course.groundAt(i);
+    }
+    const leg = legAt(R.course, P[i].s === undefined ? i : P[i].s);
+    return town ? 'cobble' : (leg.rocks || leg.slab ? 'rock' : 'dirt');
+  }
+
+  /*
+   * WHAT A BACK WHEEL THROWS at clock t, by where the bike is drawn: v how
+   * fast, dig 0 to 1 how hard the tyre is working (over in a corner, sliding,
+   * braking), landed when it has just come down. All of it goes low and
+   * behind, and to the outside of the corner, so it hides nothing the rider
+   * is about to need.
+   */
+  function kick(t, k, v, dig, landed, side, kind) {
+    const bike = bikes[k];
+    const loose = LOOSE[kind] || 0;
+    if (!loose || v < 3) {
+      return;
+    }
+    const n = landed ? (low ? 3 : BURST) : 1;
+    const size = 1.35 * (0.1 + 0.09 * Math.min(1, v / 14) + 0.17 * dig + (landed ? 0.02 : 0)) * (0.5 + 0.5 * loose) * (wet ? 0.45 : 1);
+    const back = -0.62;
+    for (let i = 0; i < n; i += 1) {
+      const h1 = hash01(t, k, 3 + i * 5);
+      const h2 = hash01(t + 7, k, 11 + i * 5);
+      const h3 = hash01(t + 13, k, 17 + i * 5);
+      const out = side * dig * 5;
+      /* a landing goes out flat to both sides: heaped up behind the wheel it
+       * was a boulder */
+      const wide = landed ? (i - (n - 1) / 2) * 3.4 + (h3 - 0.5) * 2 : 0;
+      dust.put(t, bike.x + bike.hx * back, bike.y + 0.08, bike.z + bike.hz * back,
+        bike.hx * v * 0.35 - bike.hz * (out + wide), bike.hz * v * 0.35 + bike.hx * (out + wide), size, h1, h2, h3);
+    }
+  }
+
+  /* The pilot's own, by the frame: src/game/ride.js says how it is ridden. */
+  let clock = 0;
+  let mineAt = -1;
+  let mineAir = false;
+  function kickMine(k, v, air, dig, side, kind) {
+    const landed = mineAir && !air;
+    mineAir = air;
+    const at = Math.floor(clock / DUST_EVERY);
+    if (landed) {
+      kick(clock, k, v, 0.5, true, side, kind);
+    }
+    if (air || at === mineAt) {
+      return;
+    }
+    mineAt = at;
+    if (dig > 0.25 || at % 2 === 0) {
+      kick(clock, k, v, dig, false, side, kind);
+    }
   }
 
   /* The dust's feed, at every multiple of 8 steps; only DUST_EVERY's put
@@ -422,19 +526,9 @@ export function buildRiders(look, R, low = false) {
       if (ride.air > 0) {
         continue;
       }
-      const lean = ride.roll < 0 ? -ride.roll : ride.roll;
-      const dig = (lean > 0.3 ? 0.5 : 0) + (landed ? 1 : 0);
-      if (dig === 0 && ((step / DUST_EVERY) | 0) % 3 !== k % 3) {
-        continue;
-      }
-      const h1 = hash01(step, bike.slot, 3);
-      const h2 = hash01(step + 7, bike.slot, 11);
-      const h3 = hash01(step + 13, bike.slot, 17);
-      const back = 0.62;
-      dust.put(step, pose.x - pose.hx * back, ride.y + 0.2, pose.z - pose.hz * back,
-        -pose.vx * 0.3, -pose.vz * 0.3, 0.08 + 0.14 * (dig > 1 ? 1 : dig), h1, h2, h3);
-      if (landed) {
-        dust.put(step, pose.x, ride.y + 0.25, pose.z, -pose.vx * 0.4, -pose.vz * 0.4, 0.28, h2, h3, h1);
+      const lean = Math.min(1, Math.abs(ride.roll) * 1.4);
+      if (landed || lean > 0.35 || ((step / DUST_EVERY) | 0) % 2 === k % 2) {
+        kick(step, k, pose.speed, lean, landed, ride.roll < 0 ? 1 : -1, kindUnder(bike));
       }
     }
   }
@@ -604,6 +698,7 @@ export function buildRiders(look, R, low = false) {
       out[o + 16] = bike.roll;
     }
   }
+  const SEEN = new THREE.Vector3();
   const AX = new THREE.Vector3();
   const AY = new THREE.Vector3();
   const AZ = new THREE.Vector3();
@@ -662,15 +757,17 @@ export function buildRiders(look, R, low = false) {
         near.v = v;
         near.air = bike.air > 0;
       }
-      if (puffs && v > 3 && bike.air === 0) {
-        const lean = AZ.y < 0 ? -AZ.y : AZ.y;
-        if (lean > 0.3 || puff % 3 === k % 3) {
-          dust.put(puff * DUST_EVERY, bike.x - bike.hx * 0.62, bike.y + 0.2, bike.z - bike.hz * 0.62,
-            -bike.hx * v * 0.3, -bike.hz * v * 0.3, lean > 0.3 ? 0.16 : 0.08, hash01(puff, k, 3), hash01(puff + 7, k, 11), hash01(puff + 13, k, 17));
+      const landed = bike.wasAir > 0 && bike.air === 0 && went < 2;
+      bike.wasAir = bike.air;
+      if ((puffs || landed) && v > 3 && bike.air === 0) {
+        const lean = Math.min(1, Math.abs(AZ.y) * 1.4);
+        if (landed || lean > 0.35 || puff % 2 === k % 2) {
+          kick(landed ? t : puff * DUST_EVERY, k, v, lean, landed, AZ.y < 0 ? 1 : -1, kindUnder(bike));
         }
       }
     }
-    dust.draw(t);
+    SEEN.set(eye[0], eye[1], eye[2]);
+    dust.draw(t, SEEN);
     return near;
   }
   let filmGap = 16;
@@ -706,6 +803,7 @@ export function buildRiders(look, R, low = false) {
     guestSweep,
     place,
     emit,
+    kickMine,
     poseBike,
     ghostReady,
     dress,

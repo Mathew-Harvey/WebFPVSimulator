@@ -3033,6 +3033,7 @@
       .ride-p-row span { font: 800 12px/1.2 var(--ui-font); }
       .ride-p-splits { border-top: 3px solid var(--ri); padding-top: 8px; font: 800 13px/1.55 var(--ui-font); }
       .ride-p-splits div, .ride-b-rows div { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+      .ride-p-splits span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ride-b-tabs { display: flex; gap: 6px; margin-top: 14px; border-bottom: 3px solid var(--ri); }
       .ride-b-tabs button { padding: 6px 12px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: transparent; border: 3px solid transparent; border-bottom: 0; cursor: pointer; }
       .ride-b-tabs button.is-on { background: var(--ri); color: var(--cream); }
@@ -3177,8 +3178,9 @@
       @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) {
         .is-bike .ride-tip { left: 14px; right: 52px; width: auto; max-width: none; padding: 9px 12px; transform: none; text-wrap: balance; }
         .ride-hud .ride-done .gs-title.is-big { font-size: 34px; margin: 2px 0; } .ride-done .ride-p-splits { column-gap: 14px; font-size: 11px; line-height: 14px; }
-        .ride-hud .ride-done { padding-top: 8px; padding-bottom: 6px; } .ride-done .gs-badge { font-size: 13px; padding: 4px 8px; }
+        .ride-hud .ride-done { padding-top: 8px; padding-bottom: 6px; } .ride-hud .ride-done .gs-title.is-big { display: flex; align-items: center; gap: 10px; } .ride-done .gs-badge { flex: 0 1 auto; min-width: 0; font-size: 11px; line-height: 1.1; padding: 4px 7px; margin: 0; white-space: normal; }
         .ride-hud .ride-done .gs-line { font-size: 13px; line-height: 1.25; margin: 2px 0; }
+        .ride-done .ride-b-rows { padding-top: 6px; font-size: 12px; line-height: 17px; } .ride-done .ride-b-foot { margin-top: 5px; } .ride-done .ride-b-tabs { margin-top: 5px; }
         .ride-done > .gs-foot { gap: 8px; } .ride-done .gs-foot button { padding: 9px 6px; min-height: 42px; } .ride-done .gs-more button { font-size: 12px; line-height: 1.15; }
       }
       .gate-card-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }

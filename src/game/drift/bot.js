@@ -341,6 +341,17 @@ export function planOf(C, skill) {
       }
     }
   }
+  /* and what the gas can put on out of it: next to nothing while the tyres are
+   * all taken with going round, and more as the bend opens */
+  for (let pass = 0; pass < (C.closed ? 2 : 1); pass += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const j = wrap(i + 1);
+      if (j !== i) {
+        const push = clamp((10.4 - speed[i] * speed[i] * tight[i]) * H.go, 0.1, 5) - (C.rise ? G * C.rise[i] : 0);
+        speed[j] = Math.min(speed[j], Math.sqrt(speed[i] * speed[i] + 2 * Math.max(0.1, push) * ds));
+      }
+    }
+  }
   /*
    * AND WHERE IT CAN BE SLID AT ALL. A car hung out goes round something: with
    * the gas flat it still turns in at five to eight m/s2, more the further
@@ -373,7 +384,7 @@ export function planOf(C, skill) {
  */
 export const HANDS = {
   front: 0.016, yaw: 0.42, see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, low: 0.2, share: 0.3, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
-  mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, lift: 0.12,
+  mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, go: 1, lift: 0.14, push: 0.12,
   edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002757, rest0: 0.000002, bound: 0.004, smooth: 4.335, lead: 8,
   lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, floor: 0.2,
 };
@@ -415,6 +426,7 @@ export class DriftBot {
     this.wait = 0;
     this.on.i = -1;
     this.throwT = 0;
+    this.lat = 0;
     this.rest = 0;
     this.stuck = 0;
     this.back = 0;
@@ -513,8 +525,10 @@ export class DriftBot {
     const dir = Math.sign(want);
     const out = dir * angle;
     const have = dir * car.held;
+    /* how hard it is really going round, over a tenth of a second or so */
+    this.lat += ((car.accY * car.u - car.accX * car.v) / Math.max(1, v) - this.lat) * Math.min(1, dt / 0.08);
     /* tighter than it is going is asked for with more angle and less gas */
-    const miss = clamp((dir * need - have) / 10, -1, 1);
+    const miss = clamp((dir * (need + tip - this.lat)) / 10, -1, 1);
     /* Gripping, it is the front tyres' own answer: what they are turned past
      * the way they go for each m/s2, over what a whole stick turns them. They
      * are at their best near a third of it: more is a slide nobody asked for */
@@ -576,7 +590,10 @@ export class DriftBot {
       const flat = FLAT[0] - FLAT[1] * a;
       gas = ask < mid ? 0.5 * clamp((ask - shut) / (mid - shut), 0, 1) : 0.5 + 0.5 * clamp((ask - mid) / Math.max(0.5, flat - mid), 0, 1);
       brake = clamp((shut - ask) / STOP, 0, 0.4);
-      gas = clamp(gas - miss * 10 * H.lift, 0, brake > 0.03 ? 0.15 : 1);
+      /* less gas is more in a low gear; and the line comes before the speed,
+       * more so when it is the outside of the bend that is running out */
+      gas *= clamp(0.3 + 0.035 * v, 0.55, 1.2);
+      gas = clamp(gas - miss * 10 * (miss > 0 ? H.lift : H.push), 0, brake > 0.03 ? 0.15 : 1);
     } else {
       gas = clamp(0.12 + ask * 0.25, 0, 1);
       brake = clamp((-0.7 - ask) / STOP, 0, 0.8);

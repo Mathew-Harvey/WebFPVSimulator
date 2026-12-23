@@ -854,7 +854,7 @@ async function bots(level) {
   check(`${name}: the field is a race and not a queue of one`, spans.every((s) => s > 3 && s < 50 * Math.max(1, LONG / 2)), `${spans.map((s) => s.toFixed(1)).join(', ')} s from first to last`);
   return { best, mid: laps[laps.length >> 1] };
 }
-const SEEDS = LONG > 5 ? [2, 3, 4, 5, 6] : [2, 3, 4, 5, 6, 7, 8, 9];
+const SEEDS = [2, 3, 4, 5, 6, 7, 8, 9];
 
 async function rivals() {
   const all = [];

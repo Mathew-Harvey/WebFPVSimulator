@@ -10,14 +10,14 @@
  * band the real one is in; a row out of its band fails the run. Where the
  * bands come from:
  *
- *   laps    the quickest of a GT3 field in qualifying on the road each
- *           circuit was surveyed from, out of the results its series printed
- *           between 2024 and 2026: pole laps of the sprint and endurance
- *           championships in Europe, Asia, Australia and America. The long
- *           forest circuit is raced with the short one joined on: its pole of
- *           8:11.1 is 186 km/h over 25.4 km, and the old circuit alone is
- *           the quicker part of it. No place is named here: REAL below has
- *           the seconds.
+ *   laps    the quickest of a GT3 field on the road each circuit was
+ *           surveyed from, as its series or its record book has printed it;
+ *           REAL below has the seconds and says which lap each is. The long
+ *           forest circuit is raced with the short one joined on, and nobody
+ *           prints a GT3's lap of the old circuit alone: the best of the two
+ *           together is 8:08.0 (2023), and less the 98 to 102 s that the
+ *           short one's part of it takes, that is about 6:28. No place is
+ *           named here.
  *   the rim 6 to 8 Nm at the wheel of a GT3 car, some drivers' 10 to 12
  *           (fanatec.com, "How realistic is Fanatec torque").
  *   the car a GT3's own rules: about 500 to 550 horsepower and 1300 kg with
@@ -265,8 +265,31 @@ if (!fast) {
 
 console.log('\na lap of each, against the quickest of a real field');
 const REAL = {
-  gtreiho: 98.8, gtparco: 105.4, gteifelgp: 113.7, gtridge: 80.6, gtardennes: 135.5, gtnuit: 232.4, gtmount: 121.1, gteifel: 398,
+  gtreiho: 97.85, /* pole, 2026: 1:37.850, and in 2024 1:38.147 */
+  gtparco: 105.09, /* pole, 2025: 1:45.086, and the tenth of them 1:45.502 */
+  gteifelgp: 114.28, /* the record in a race: 1:54.284 */
+  gtridge: 81.23, /* pole, 2026: 1:21.228 */
+  gtardennes: 135.11, /* pole of the day's race, 2025: 2:15.113 */
+  gtnuit: 232.79, /* pole of the class, 2025: 3:52.789 */
+  gtmount: 121.28, /* pole, 2025: 2:01.276, and the best ever 2:00.882 */
+  gteifel: 388, /* worked out, as above */
 };
+/* The lap the best driver there is does with the road to themselves, second
+ * time round: the car's own best is what a line says, and this is hands. */
+function driven(car, long) {
+  const race = new Race({
+    laps: 9, level: 0, bots: 1, seed: 5, field: [{ car, k: 0 }],
+  });
+  const c = race.cars[0];
+  c.bot.pace = 1;
+  c.bot.who = DRIVERS[0];
+  c.bot.swing = 0;
+  while (c.lap < (long ? 3 : 4) && race.t < 2000) {
+    race.step(1 / 60);
+    race.events.length = 0;
+  }
+  return c.best;
+}
 for (const id of Object.keys(REAL)) {
   const C = CIRCUITS[id];
   pick(id, (await C.real()).default);
@@ -274,6 +297,9 @@ for (const id of Object.keys(REAL)) {
   const real = REAL[id];
   console.log(` ${C.name}, ${(ring().length / 1000).toFixed(2)} km: ${all.map(mmss).join(', ')}. The real field: ${mmss(real)}`);
   row('the best of them over the real one', Math.min(...all) / real, 0.96, 1.05, 'x', 3);
+  const did = GT3_ORDER.map((k) => driven(k, ring().length > 9000));
+  console.log(`   driven by the best there is: ${did.map(mmss).join(', ')}`);
+  row('the best driven lap over the real one', Math.min(...did) / real, 0.96, 1.03, 'x', 3);
   row('and the four of them apart by', 100 * (Math.max(...all) / Math.min(...all) - 1), 0, 1.6, '%', 2);
 }
 

@@ -344,6 +344,13 @@ export class Race {
 
   add(c) {
     const e = {
+      /* (all there will ever be of it, from the start and in the one order: a
+       * car that grew its fields one by one was a different thing to the
+       * engine from the next, and everything read off twelve sorts of car
+       * is slow and made anew) */
+      id: '', name: '', spec: null, slot: 0, bot: null, player: false, guest: false, livery: 0, k: undefined, late: false,
+      tyres: null, ground: null, stand: null, heatT: 0, still: 0, start: 0, finLap: 0, revs: 0, knockT: -9, inTow: false, isOff: false,
+      offPlace: 0, offSpeed: 0, moved: false, seenBack: undefined, est: false, easy: false,
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,

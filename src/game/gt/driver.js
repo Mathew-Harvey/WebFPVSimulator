@@ -192,6 +192,12 @@ export class Driver {
     this.moved = 0;
     this.slip = 0;
     this.lost = 0;
+    this.lostTo = 0;
+    this.target = null;
+    this.cover = 0;
+    this.boxed = false;
+    this.rescue = false;
+    this.tries = 0;
     this.back = 0;
     this.stuck = 0;
     this.edge = 1;
@@ -350,7 +356,7 @@ export class Driver {
           limit = Math.min(limit, 7 + c.speed);
         } else if (mine && stopped(c) && g > 3.6) {
           /* and behind one, back far enough to turn out from */
-          limit = Math.min(limit, g > 10.5 ? Math.sqrt(16 * (g - 10.5)) + 0.5 : c.speed);
+          limit = Math.min(limit, g > 13.5 ? Math.sqrt(16 * (g - 13.5)) + 0.5 : c.speed);
         } else if (mine && g > 3.6) {
           /* not into the back of it: a car's length and a bit, and the
            * room it takes to lose what is being gained */

@@ -125,8 +125,13 @@ function plainInto(q, t, low) {
   }
   const { n } = P;
   const base = q.n;
-  const stem = P.rings.length - 4;
-  P.rings.forEach(([u, r, c], k) => {
+  /* one that stands in the open is seen to have a trunk */
+  if (t.open && P.rings.length === 4 && !P.stood) {
+    P.stood = [[0, 0.02, 0x5a463c], [P.rings[0][0], 0.018, 0x6d5448], ...P.rings];
+  }
+  const rings = (t.open && P.stood) || P.rings;
+  const stem = rings.length - 4;
+  rings.forEach(([u, r, c], k) => {
     const [cr, cg, cb] = shadeOf(c);
     for (let i = 0; i < n; i += 1) {
       const a = t.spin + ((i + (k % 2) * 0.5) / n) * 6.28318;
@@ -140,7 +145,7 @@ function plainInto(q, t, low) {
       q.col.push(cr * s, cg * s, cb * s);
     }
   });
-  for (let k = 0; k + 1 < P.rings.length; k += 1) {
+  for (let k = 0; k + 1 < rings.length; k += 1) {
     for (let i = 0; i < n; i += 1) {
       const j = (i + 1) % n;
       const a = base + k * n + i;
@@ -148,7 +153,7 @@ function plainInto(q, t, low) {
       q.idx.push(a, a + n, b, b, a + n, b + n);
     }
   }
-  q.n += P.rings.length * n;
+  q.n += rings.length * n;
 }
 
 /*

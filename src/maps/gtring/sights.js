@@ -220,6 +220,32 @@ function slabMast(Y, t) {
   Y.claim(t);
 }
 
+/* THE FRONT OF THE UPPER SEATS, over the heads of the lower: what would be
+ * forty storeys of blank wall lying down is a hall people buy noodles in, so
+ * it has glass all along it with lamps behind, doors out to the lower seats,
+ * a colour over it bay by bay, and the name of the place in the middle. */
+function concourse(Y, { F, v0, L }) {
+  const at = v0 - 0.05;
+  const n = Math.round((2 * L) / 12);
+  const w = (2 * L) / n;
+  for (let k = 0; k < n; k += 1) {
+    const a = -L + k * w;
+    const b = a + w;
+    const mid = Math.abs((a + b) / 2) < 21;
+    const c = [0x2f5fa8, WHITE, RED, WHITE][k % 4];
+    F.quad(0xffffff, [b - 0.5, 4.9, at], [a + 0.5, 4.9, at], [a + 0.5, 6.7, at], [b - 0.5, 6.7, at], 'office');
+    F.quad(c, [b, 3.6, at], [a, 3.6, at], [a, 4.5, at], [b, 4.5, at]);
+    F.box(WHITE, a - 0.25, a + 0.25, v0 - 0.35, v0, 2, 8.5, { bare: 't' });
+    if (!mid && k % 3 === 1) {
+      Y.board(F, (a + b) / 2, 7.6, at - 0.02, w - 1.4, 1.15, ['fly', 'tengu', 'okami', 'petal', 'shiden', 'raiko'][(k * 5) % 6]);
+    } else if (!mid) {
+      F.quad([0x2f5fa8, RED][k % 2], [b - 0.6, 7.1, at], [a + 0.6, 7.1, at], [a + 0.6, 8.1, at], [b - 0.6, 8.1, at], 'awning');
+    }
+  }
+  F.box(NAVY, -21, 21, v0 - 0.5, v0 - 0.1, 6.8, 9.5, { solid: 'stand board' });
+  Y.board(F, 0, 8.15, v0 - 0.54, 34, 2.3, 'ring');
+}
+
 function reiho(Y) {
   const { C, B } = Y;
   return {
@@ -229,11 +255,14 @@ function reiho(Y) {
         const d0 = 41.4;
         const d1 = Math.abs(t.d) + t.across;
         const q = (d1 + d0) / 2 - Math.abs(t.d);
-        terrace(Y, {
+        const r = terrace(Y, {
           ...t, x: t.x - t.hz * t.out * q, z: t.z + t.hx * t.out * q, across: (d1 - d0) / 2, high: 17, note: 'fold',
         }, {
           roof: 'fold', lift: 8.6, top: 13.4, rows: 14, fold: 10.6, tall: 3.8, cover: 0xdcdfe2, seat: [0xf0ece4, 0xb9bec6], body: 0xd2d0cc, full: 0.9, bare: false, name: 'Under the folded roof',
         });
+        if (r) {
+          concourse(Y, r);
+        }
         return true;
       }
       if (t.kind === 'stand' && has(t, /white terrace|white and pale grey/)) {

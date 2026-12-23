@@ -34,6 +34,7 @@
 import { circuit, nearest, pointAt } from './course.js';
 import { circuitGround } from './ground.js';
 import { Frame } from './kit.js';
+import { blockOutfit, paddock, shedOutfit } from './outfit.js';
 
 export const TEAM = [0xd9372f, 0x24407e, 0x1f8f86, 0xf4b92f, 0xf08a3c, 0x6d4bb0, 0x9cc43c, 0xf3efe6];
 const WHITE = 0xf0ece4;
@@ -1125,6 +1126,7 @@ export function hall(Y, t, F, cut) {
   } else {
     F.gable(roof, wall, -L, L, v0, v1, H, Math.max(1, t.high - H), { k: 'sheet', across: v1 - v0 > 2 * L, solid: 'hall roof' });
   }
+  shedOutfit(Y, t, F, cut, f, H, gables === 1 && (has(t, /flat/) || v1 - v0 > 40));
   const n = Math.max(1, Math.round(L / 7));
   for (let i = 0; i < n; i += 1) {
     const u = -L + ((i + 0.5) * 2 * L) / n;
@@ -1163,6 +1165,9 @@ export function blockOf(Y, t, F, cut, o = {}) {
       F.box(GREY, u - 1.3, u + 1.3, v - 1, v + 1, H + 0.5, H + 1.7, { k: 'sheet' });
     }
   });
+  if (t.kind === 'building') {
+    blockOutfit(Y, t, F, cut, f, H);
+  }
   Y.note('block');
 }
 
@@ -1449,7 +1454,7 @@ export function parkedCar(F, c) {
   F.box(0x1d1b26, -1.75, 1.75, -0.8, 0.8, 0.02, 0.32, { bare: 't' });
 }
 
-function lorry(F, c, box) {
+export function lorry(F, c, box) {
   F.box(box, -6.8, 4.6, -1.27, 1.27, 0.95, 4, {});
   F.rod('lorry', [-5.4, 2.55, 0], [6, 2.4, 0], 1.42);
   F.quad(c, [4.6, 1.5, -1.29], [-6.8, 1.5, -1.29], [-6.8, 2.4, -1.29], [4.6, 2.4, -1.29]);
@@ -1616,7 +1621,7 @@ function tree(Y, t) {
     if (clear(Y.C, x, z) < 1.1) {
       continue;
     }
-    Y.B.trees.push({ kind, x, y: Y.foot(x, z), z, h: h * Y.R.range(0.92, 1.06), spin: Y.R.range(0, 6.28), alone: true });
+    Y.B.trees.push({ kind, x, y: Y.foot(x, z), z, h: h * Y.R.range(0.92, 1.06), spin: Y.R.range(0, 6.28), alone: true, open: true });
   }
   Y.note('tree');
 }
@@ -1692,6 +1697,12 @@ export function furnish(Y, own) {
         MADE[kind](Y, t);
       }
     }
+  }
+  for (const [at, d, along, across] of Y.set.aprons || []) {
+    const p = pointAt(at, d, {});
+    paddock(Y, {
+      x: p.x, z: p.z, hx: p.hx, hz: p.hz, out: d < 0 ? -1 : 1, along, across, s: at, d,
+    }, { lorry, camper, parkedCar });
   }
   if (!first) {
     gantry(Y, {

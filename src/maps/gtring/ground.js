@@ -35,7 +35,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import {
-  acrossAt, circuit, INKS, nearest, perRing, ring, roadHeight, unpack,
+  acrossAt, circuit, INKS, nearest, perRing, pointAt, ring, roadHeight, unpack,
 } from './course.js';
 import { venueGround, venueTyres } from './venueground.js';
 
@@ -125,6 +125,12 @@ export function woodAt(C, x, z, past) {
   let open = 0;
   if (C.data && C.data.wood) {
     open = smooth((mapped(C.data.wood, x, z) - 0.5 + (noise(x, z, 19, 43) - 0.5) * 0.4) / 0.24 + 0.5);
+    if (C.woods.wild && past > 70) {
+      /* the map counts what is a wood by name; behind that the country round
+       * some circuits is trees all the same, with fields let into it */
+      const v = noise(x, z, 210, 41) * 0.62 + noise(x, z, 70, 43) * 0.38;
+      open = Math.max(open, smooth((v - (0.76 - 0.56 * C.woods.wild)) / 0.05 + 0.5) * smooth((past - 70) / 16));
+    }
   } else {
     const v = noise(x, z, 340, 41) * 0.62 + noise(x, z, 120, 43) * 0.38;
     open = smooth((v - (0.76 - 0.56 * C.woods.share)) / 0.05 + 0.5);
@@ -168,6 +174,28 @@ function standing(R, grid) {
           out[j * grid.nx + i] = 1;
         }
       }
+    }
+  }
+  /* and where there is tarmac no survey counts, or a road nobody drives now */
+  const open = (x, z, r) => {
+    const i1 = Math.min(grid.nx - 1, Math.floor((x + r - grid.x0) / grid.step));
+    const j1 = Math.min(grid.nz - 1, Math.floor((z + r - grid.z0) / grid.step));
+    for (let j = Math.max(0, Math.ceil((z - r - grid.z0) / grid.step)); j <= j1; j += 1) {
+      for (let i = Math.max(0, Math.ceil((x - r - grid.x0) / grid.step)); i <= i1; i += 1) {
+        out[j * grid.nx + i] = 1;
+      }
+    }
+  };
+  for (const [s, d, along, across] of circuit().aprons || []) {
+    for (let u = -along; u <= along; u += 16) {
+      const p = pointAt(s, d, {});
+      open(p.x + p.hx * u, p.z + p.hz * u, across + 14);
+    }
+  }
+  const { old } = R.marks || {};
+  for (let k = 0; old && k + 1 < old.length; k += 1) {
+    for (let q = 0; q < 1; q += 0.125) {
+      open(old[k][0] + (old[k + 1][0] - old[k][0]) * q, old[k][1] + (old[k + 1][1] - old[k][1]) * q, 17);
     }
   }
   return out;

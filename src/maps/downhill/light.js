@@ -196,7 +196,7 @@ export const SKIES = {
     fill: { color: 0x8caef2, intensity: 0.92, at: [20, 34, 44] },
     bounce: { color: 0xead0a0, intensity: 0.36, at: [6, -18, 30] },
     hemi: { sky: 0xbcd4fa, ground: 0xc6b48e, intensity: 1.46 },
-    fog: { color: 0xb6d0ee, near: 1, far: 3.1 },
+    fog: { color: 0xcfd5d0, near: 1, far: 3.4 },
     sky: {
       top: 0x2a68c0, mid: 0x82b8ea, haze: 0xfff0d6, bands: 26,
       cloud: 0xfffaf0, cloudOpacity: 0.86, cloudShade: 0xa6bce6, cloudShadeOpacity: 0.55,

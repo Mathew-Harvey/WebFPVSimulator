@@ -155,7 +155,9 @@ export function plant(B, C, set, R, G, { free, beyond }) {
       }
       const h = (tall[0] + (tall[1] - tall[0]) * big) * FORM[name][0];
       const y = G.floor(x, z);
-      B.trees.push({ kind: name, x, y, z, h, spin: turn });
+      B.trees.push({
+        kind: name, x, y, z, h, spin: turn, open: true,
+      });
       root(name, x, y, z, h);
       left -= 1;
     }

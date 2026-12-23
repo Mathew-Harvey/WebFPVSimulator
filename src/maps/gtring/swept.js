@@ -28,7 +28,7 @@
 
 import * as THREE from 'three';
 import {
-  circuit, ring, roadHeight,
+  circuit, pointAt, ring, roadHeight,
 } from './course.js';
 import { circuitGround, hash2, quayZ, SEA } from './ground.js';
 import { cellOf, drawPrints, MAKERS } from './prints.js';
@@ -325,6 +325,16 @@ export function landMeshes(material) {
   const G = circuitGround();
   const PADS = ring().pads || circuit().pads || [];
   const wet = circuit().sea;
+  const PAVED = [];
+  for (const [kind, x, z, hx, hz, a, c, , , , , , note] of ring().things) {
+    if (kind === 'carpark' && !/grass|field|gravel|meadow/.test(note || '')) {
+      PAVED.push({ x, z, hx, hz, a, c });
+    }
+  }
+  for (const [s, d, a, c] of circuit().aprons || []) {
+    const p = pointAt(s, d, {});
+    PAVED.push({ x: p.x, z: p.z, hx: p.hx, hz: p.hz, a, c });
+  }
   const { H, nx, nz, x0, z0, step } = G.grid;
   /* the land is a few hundred triangles to a square: it is cut coarser, a
    * quarter of the draw calls for a little more of it out of sight, and a
@@ -336,6 +346,12 @@ export function landMeshes(material) {
     for (const p of PADS) {
       const d = Math.max(p.x0 - x, x - p.x1, p.z0 - z, z - p.z1, 0);
       k = Math.max(k, 1 - d / 9);
+    }
+    /* and a car park is not a meadow with cars on it */
+    for (const p of PAVED) {
+      const u = Math.abs((x - p.x) * p.hx + (z - p.z) * p.hz) - p.a;
+      const v = Math.abs((z - p.z) * p.hx - (x - p.x) * p.hz) - p.c;
+      k = Math.max(k, 1.1 - Math.max(u, v, 0) / 7);
     }
     return k;
   };

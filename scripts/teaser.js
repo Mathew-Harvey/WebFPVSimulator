@@ -119,8 +119,9 @@ function encode(frames, to) {
       return { crf, size };
     }
     /* six of these halve a film, near enough to go straight there; 30 is
-     * where it still looks like the game, so it is tried before past it */
-    const want = crf + Math.max(1, Math.round(6 * Math.log2(size / GOOD)));
+     * where it still looks like the game, so it is tried before past it, and
+     * past it by no more than the limit asks */
+    const want = crf + Math.max(1, Math.ceil(6 * Math.log2(size / (crf < 30 ? GOOD : MOST))));
     crf = Math.min(crf < 30 ? 30 : 38, want);
   }
 }

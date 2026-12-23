@@ -146,7 +146,10 @@ export function speedsFor(spec, grip = 1) {
     const j = q % n;
     const i = (j + n - 1) % n;
     const s = v[j];
-    const a = Math.min(spare(i, s) * 0.8, (spec.brake / spec.tyreR / m)) + (drag * s * s) / m + G * P.grade[i];
+    /* (the feet are not as good at it with the car leaning as they are in a
+     * straight line, and a bend that tightens is met too fast for them) */
+    const lean = Math.min(1, (s * s * Math.abs(P.k[i])) / hold(i, s));
+    const a = Math.min(spare(i, s) * (0.8 - 0.15 * lean * lean), (spec.brake / spec.tyreR / m)) + (drag * s * s) / m + G * P.grade[i];
     v[i] = Math.min(v[i], Math.sqrt(s * s + 2 * a * P.ds[i]));
   }
   let time = 0;

@@ -71,7 +71,7 @@ export const GT3_CARS = {
     ...BASE, id: 'shiden', name: 'Shiden V10', engine: 'v10', about: 'Mid V10. Turns in now, wants a tidy right foot.',
     wheelbase: 2.65, frontShare: 0.445, inertia: 1800, peakR: 0.096, gripF: 1.66,
     torque: [[1000, 309], [3000, 433], [4500, 505], [6500, 551], [7800, 515], [8600, 433], [9000, 309]],
-    redline: 8650, final: 3.96,
+    redline: 8650, final: 3.96, launch: 4500,
   },
   /* Six flat behind the back axle: brakes late, drives out hard. */
   raiko: {

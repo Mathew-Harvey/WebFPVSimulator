@@ -49,7 +49,7 @@ const KEPT = 0.95;
  * and in the air, hot, and what is under it is no warmer for it. */
 const SMEAR = 24000;
 /* From the rolling, for each newton carried and metre rolled. */
-const FLEX = 0.016;
+const FLEX = 0.019;
 /* Watts for a degree over the air: standing, and for each m/s. */
 const STILL = 26;
 const WIND = 2.1;

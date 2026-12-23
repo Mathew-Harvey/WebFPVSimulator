@@ -61,11 +61,11 @@ export const GRID_GAP = 8.4;
  * rest is a quarter of a lap slower than the best, and is to have somebody to
  * race. Below, a circuit says what pace a lap takes on it.
  */
-const TOP = 1.02;
-const STEP = 1.017;
+const TOP = 1.026;
+const STEP = 1.0147;
 export const LEVELS = [
-  ['beginner', 'Beginner', 0.07, 0.155], ['club', 'Club', 0.05, 0.07], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
-  ['international', 'International', 0.018, 0.018], ['pro', 'Pro', 0.015, 0.015], ['elite', 'Elite', 0.0125, 0.0125], ['alien', 'Alien', 0.01, 0.01],
+  ['beginner', 'Beginner', 0.11, 0.14], ['club', 'Club', 0.06, 0.07], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
+  ['international', 'International', 0.018, 0.018], ['pro', 'Pro', 0.015, 0.015], ['elite', 'Elite', 0.0125, 0.0125], ['alien', 'Alien', 0.012, 0.01],
 ].map(([id, name, first, last], i, l) => {
   const mid = TOP * STEP ** (l.length - 1 - i);
   return {
@@ -84,17 +84,17 @@ export const LEVELS_WERE = [1, 4, 6, 7];
  * the drivers who were a race for somebody new on Ryusei Ring were seconds
  * quicker than them where it is mostly straights. So each circuit has its
  * own: a lap at pace p is 1 + a (1 - p) + b (1 - p)^2 of the best one. Off
- * laps driven alone at six paces from 1 to 0.65, in two of the cars; no lap
+ * laps driven alone at six paces from 1 to 0.71, in two of the cars; no lap
  * was further than half a part in a hundred from it.
  */
 const WORTH = {
-  gtring: [0.309, 0.903], gtreiho: [0.233, 1.035], gtparco: [0.215, 1.086], gteifelgp: [0.305, 0.883], gtardennes: [0.22, 1.045],
-  gtmount: [0.146, 1.188], gtnuit: [0.246, 1.015], gteifel: [0.25, 0.982], gtridge: [0.286, 0.912],
+  gtring: [0.298, 0.966], gtreiho: [0.229, 1.11], gtparco: [0.178, 1.199], gteifelgp: [0.257, 1.023], gtardennes: [0.179, 1.186],
+  gtmount: [0.149, 1.252], gtnuit: [0.213, 1.16], gteifel: [0.233, 1.043], gtridge: [0.25, 0.955],
 };
 /* And how far a lap swings either side of what a driver is worth with the
  * form they are in, in laps: enough that whoever is behind for one is not for
  * the whole race. */
-const FORM = 0.014;
+const FORM = 0.018;
 /* Of where a driver stands on the grid, how much is luck. */
 const LUCK = 0.6;
 /* The pace of a lap `lap` of the best one, on the circuit `id`. */
@@ -121,7 +121,8 @@ export function stepFor(was, mine, best) {
     }
   }
   /* whoever has won it has done with it */
-  return mine <= best ? Math.min(LEVELS.length - 1, Math.max(to, was + 1)) : to;
+  /* (and is only two steps too good for it who won by a mile) */
+  return mine <= best ? Math.min(LEVELS.length - 1, mine < best * 0.97 ? Math.max(to, was + 1) : was + 1) : to;
 }
 export const SECTORS = [0.3, 0.655];
 

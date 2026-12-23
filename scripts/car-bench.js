@@ -155,7 +155,7 @@ for (const spec of Object.values(DRIFT_CARS)) {
   let g = 0;
   let gAt = 0;
   let after = 0;
-  for (let deg = 0; deg <= 40; deg += 0.05) {
+  for (let deg = 0; deg <= 55 && g - c.accY / G < 0.05; deg += 0.05) {
     I.rim = deg / DEG;
     I.throttle = clamp((22 - c.speed) * 0.5, 0, 1);
     for (let k = 0; k < 4; k += 1) {

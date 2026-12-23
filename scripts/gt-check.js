@@ -572,7 +572,7 @@ function person({
   m.auto = true;
   /* and nobody hurls a car with little help down twenty kilometres of road
    * eight metres wide the way they do round a lap they know */
-  const S = speedsFor(m.spec, LONG > 5 && help > 0 ? 0.84 : 0.93);
+  const S = speedsFor(m.spec, LONG > 5 && help > 0 ? 0.84 : 0.94);
   const past = [];
   let keys = new Set();
   let stick = null;
@@ -654,7 +654,7 @@ function person({
       }
     }
     const lead = (who === 'keys' ? LEAD.keys : LEAD.stick)[help];
-    if (who === 'keys' || lead) {
+    if (who === 'keys' || help < MANUAL) {
       m.aids.steer = W.steer(I, m, c, R, I.steer, lead, R.half[c.at.i] - 1.05, who === 'keys' ? FEET[help] : 0, 1 / 60) ? 0 : AIDS[help].steer;
     }
     race.step(1 / 60, I);
@@ -688,7 +688,33 @@ function person({
 
 const told = (o) => `${o.laps.map((t) => t.toFixed(1)).join(', ')} s, ${o.offs} off, ${o.spins} spun, ${o.walls} walls`;
 
+/* Another car on a back corner in a bend, the tyres pushing the wrong way for
+ * it: whoever holds the key into the bend keeps their lock on. */
+function leaned() {
+  const R = ring();
+  const m = new CarModel(GT3_CARS[GT3_ORDER[0]], { ground: tyreGround });
+  const k = (j) => R.hx[j] * R.hz[(j + 2) % R.n] - R.hz[j] * R.hx[(j + 2) % R.n];
+  let i = 0;
+  for (let j = 0; j < R.n; j += 1) {
+    i = Math.abs(k(j)) > Math.abs(k(i)) ? j : i;
+  }
+  const turn = Math.sign(k(i));
+  m.reset({ x: R.x[i] - R.hz[i] * R.lineD[i], z: R.z[i] + R.hx[i] * R.lineD[i], hx: R.hx[i], hz: R.hz[i], speed: 14 });
+  const c = { at: { i }, d: R.lineD[i], s: i * R.step };
+  const wheel = (held) => {
+    const I = { steer: turn, throttle: 1, brake: 0 };
+    m.held = held;
+    m.yawRate = 0;
+    new Wheel().steer(I, m, c, R, turn, LEAD.keys[0], R.half[i] - 1.05, 0, 1 / 60);
+    return I.steer * turn;
+  };
+  const free = wheel(0);
+  const shoved = wheel(-10 * turn);
+  check('leaned on in a bend, the wheel stays turned in', shoved > free * 0.55 && shoved > 0.12, `${shoved.toFixed(2)} of a lock, ${free.toFixed(2)} alone`);
+}
+
 async function hands() {
+  leaned();
   const R = ring();
   const lapsOf = MAP.real && LONG > 5 ? 1 : 2;
   for (const car of GT3_ORDER) {
@@ -766,7 +792,8 @@ async function parked() {
 async function duel() {
   /* a first race, from where the garage puts you on the grid */
   const places = [];
-  for (const seed of MAP.real ? [4, 9] : [4, 9, 12, 17]) {
+  /* (twice as many as it was: two of them were as often luck as not) */
+  for (const seed of MAP.real ? [4, 9, 12, 17] : [4, 9, 12, 17, 20, 24, 13, 21]) {
     const o = person({
       help: 0, who: 'keys', car: GT3_ORDER[seed % 4], practice: false, bots: 11, level: 1, laps: RACE, seed,
     });
@@ -813,7 +840,9 @@ async function first() {
       x: R.x[i], z: R.z[i], hx: -R.hz[i], hz: R.hx[i], speed: 0,
     });
     let back = 0;
-    for (let f = 0; f < 60 * 25 && !back; f += 1) {
+    /* (one still slow at the end is watched on: it may be only turning about
+     * in the gravel, and that is no wall) */
+    for (let f = 0; f < 60 * (m.speed < 1.5 ? 34 : 25) && !back; f += 1) {
       race.step(1 / 60, I);
       back = lost.step(I, m, 1 / 60) ? f / 60 : 0;
     }

@@ -36,17 +36,30 @@ const BASE = {
   tyreR: 0.315, wheelI: 1.15,
   /* the tyres: what they hold of what presses on them, where along each way
    * that is, and how gently they let go past it */
-  gripF: 1.32, gripR: 1.16, peakF: 0.13, peakR: 0.16, peakX: 0.11,
-  floor: 0.8, fade: 5, sensitivity: 0.12, rolling: 0.014,
+  gripF: 1.32, gripR: 1.16, peakF: 0.135, peakR: 0.09, peakX: 0.11,
+  floor: 0.8, fade: 7, sensitivity: 0.12, rolling: 0.014, stopX: 0.88,
+  /* The back pair is much the stiffer for what it carries, as a wide tyre
+   * with no steering in it is: Stanford's drift car was measured at 28 a
+   * radian behind and 11 in front. It is what makes a car that will slide
+   * for as long as it is asked to answer the wheel at once and run straight
+   * by itself the rest of the time. It was the other way about here, and the
+   * car took most of a second to turn and would not hold a line at 110.
+   *   relax          how far a tyre rolls before it holds sideways
+   *   rcF, rcR       how high each axle leans about
+   *   anti...        the weight that goes through the arms and not the springs
+   *   hub, tyre      each wheel's own weight on its own rubber
+   *   damp...        a damper that gives to a kerb and not to the body */
+  relax: 0.38, rcF: 0.05, rcR: 0.1, antiSquat: 0.3, antiDive: 0.15, antiLift: 0.2,
+  hubF: 38, hubR: 42, tyreK: 240000, tyreC: 1500, dampKnee: 0.15, dampFast: 0.5,
   springF: 62000, springR: 46000, dampF: 4700, dampR: 3900, barF: 21000, barR: 7000, travel: 0.085,
   lock: 1.05, ackermann: 0.05, steerRate: 9, caster: 0.92, steerDamp: 0.42, steerSlow: 0.52, steerFast: 0.3, steerMost: 0.72,
   /* what a real wheel feels: the rim's turn from straight to full lock, a
    * turn and a quarter as a drift car's quick rack has it; the caster's arm,
    * long, for a wheel that finds the slide by itself; the tyre's own; the
    * scrub; and what the pump leaves for the hands. See feel(). */
-  rim: 7.85, trail: 0.042, tyreTrail: 0.032, scrub: 0.03, boostRack: 0.24,
-  brake: 7600, bias: 0.72, handbrake: 5200,
-  idle: 950, launch: 5200, redline: 7800, engineI: 0.17, friction: 24, pumping: 60,
+  rim: 7.85, trail: 0.034, tyreTrail: 0.045, scrub: 0.03, boostRack: 0.25,
+  brake: 6000, bias: 0.76, handbrake: 5200,
+  idle: 950, launch: 5200, redline: 7800, engineI: 0.17, friction: 24, pumping: 95,
   clutch: 1150, shiftTime: 0.13,
   diff: { preload: 700, lock: 1.4 },
   gears: [2.92, 1.98, 1.44, 1.12, 0.9], reverse: 2.9, final: 3.9,
@@ -77,7 +90,7 @@ export const DRIFT_CARS = {
     wheelbase: 2.74, frontShare: 0.54, trackF: 1.6, trackR: 1.61, cg: 0.48,
     gripR: 1.18, springF: 66000, springR: 50000, dampF: 5100, dampR: 4300,
     torque: [[800, 430], [1800, 560], [3200, 660], [4600, 690], [5600, 650], [6500, 540], [7000, 300]],
-    idle: 820, launch: 4200, redline: 6600, engineI: 0.23, final: 3.5, brake: 8200,
+    idle: 820, launch: 4200, redline: 6600, engineI: 0.23, final: 3.5, brake: 6600,
     /* what a bot leaves in hand for the weight of it */
     poise: 0.96,
   },

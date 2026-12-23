@@ -138,6 +138,24 @@ export class Cams {
     return head + off * share * clamp((v - 2.5) / 4, 0, 1);
   }
 
+  /* What the seat pushes with, in g, from how the speed changes. */
+  pushed(p, dt) {
+    const W = this.was;
+    if (dt <= 0) {
+      return;
+    }
+    if (W[2]) {
+      const ax = clamp((p[27] - W[0]) / dt, -20, 20) / 9.81;
+      const az = clamp((p[28] - W[1]) / dt, -20, 20) / 9.81;
+      const k = 1 - Math.exp(-dt * 6);
+      this.fore += (ax * p[3] + az * p[4] - this.fore) * k;
+      this.side += (-ax * p[4] + az * p[3] - this.side) * k;
+    }
+    W[0] = p[27];
+    W[1] = p[28];
+    W[2] = true;
+  }
+
   chase(R, p, dt, v) {
     const to = this.way(p, R.share) + this.over;
     if (this.yaw === null) {
@@ -147,7 +165,10 @@ export class Cams {
     const cx = Math.cos(this.yaw);
     const cz = Math.sin(this.yaw);
     const fast = clamp(v / 34, 0, 1);
-    const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise;
+    /* the car pulls away from the lens as the gas goes down and comes back to
+     * it on the brakes, a hand's breadth or two */
+    this.pushed(p, dt);
+    const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise + clamp(this.fore, -1, 0.7) * 0.4;
     if (this.hills) {
       this.hill += (clamp(p[5], -0.25, 0.25) - this.hill) * (this.pull === 1 && this.t < 0.1 ? 1 : 1 - Math.exp(-dt * 5));
     }
@@ -221,20 +242,7 @@ export class Cams {
     const head = Math.atan2(p[4], p[3]);
     const to = clamp(wrap(this.way(p, 1) - head) * this.glance, -0.72, 0.72);
     this.turn += (to - this.turn) * (1 - Math.exp(-dt * 7));
-    /* what the seat pushes with, in g, from how the speed changes */
-    const W = this.was;
-    if (dt > 0) {
-      if (W[2]) {
-        const ax = clamp((p[27] - W[0]) / dt, -20, 20) / 9.81;
-        const az = clamp((p[28] - W[1]) / dt, -20, 20) / 9.81;
-        const k = 1 - Math.exp(-dt * 6);
-        this.fore += (ax * p[3] + az * p[4] - this.fore) * k;
-        this.side += (-ax * p[4] + az * p[3] - this.side) * k;
-      }
-      W[0] = p[27];
-      W[1] = p[28];
-      W[2] = true;
-    }
+    this.pushed(p, dt);
     const C = this.cam;
     const S = seatView();
     const E = eyeAt(this.v3, this.cabin.eye);

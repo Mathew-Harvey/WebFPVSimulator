@@ -2062,7 +2062,7 @@ async function sceneDrive() {
     await onePaint(ev);
     const SEE = 'r.fx.material.uniforms.uSee.value';
     check('smoke is kept out of the way between the driver and their own car', await until(`${R} return r.prefs.cam === 'chase' && ${SEE} > 3 && ${SEE} < 9;`, 4000), await ev(`${R} return ${SEE};`));
-    check('W drives it off', await until(`${R} return r.state === 'run' && r.me.car.speed > 2;`, 30000));
+    check('W drives it off', await until(`${R} return r.state === 'run' && r.me.car.speed > 2;`, 30000), await ev(`${R} return [r.state, r.me.car.speed.toFixed(1), r.runMs, Object.values(r.me.input).join(' '), document.hasFocus(), (document.activeElement || {}).tagName].join(' '); `));
     check('and the quad has not taken off', await ev('return Boolean(window.__craftState().landed && !window.__craftState().flownThisRun);'));
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
@@ -2313,7 +2313,7 @@ async function sceneDriveWheel() {
 const RIGS = ['wheel', 'xbox', 'sony', 'stick', 'keys', 'mouse'];
 async function sceneControls(game, only = RIGS) {
   console.log(`controls: ${game === 'gt' ? 'the race car' : 'the drift car'} with everything there is to drive it with`);
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: `/index.html?map=${game === 'gt' ? 'gtring' : 'drift'}&fly=1` });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: `/index.html?map=${game === 'gt' ? 'gtring' : 'drift'}&fly=1&unlock=1` });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
   try {
@@ -2345,7 +2345,13 @@ async function sceneControls(game, only = RIGS) {
       window.__clear = () => { localStorage.removeItem('fpv.drive.v1'); Object.assign(theRig().cfg, new Rig(null, {}).cfg); theRig().save(); };
       return 1;`);
     const big = () => ev("return (document.querySelector('.ct-big') || {}).textContent || '';");
-    const at = (text) => until(`return (document.querySelector('.ct-big') || {}).textContent === ${JSON.stringify(text)};`, 9000);
+    /* and time to read it: a button down in the very picture a question comes
+     * up in is one that was down already, to the page, and is not the answer */
+    const at = async (text) => {
+      const up = await until(`return (document.querySelector('.ct-big') || {}).textContent === ${JSON.stringify(text)};`, 9000);
+      await ev('await window.__held(150); return 1;');
+      return up;
+    };
     const click = (text) => ev(`const b = [...document.querySelectorAll('.ct button')].find((x) => x.textContent === ${JSON.stringify(text)}); if (b) b.click(); return Boolean(b);`);
     const pull = (dev, i, to, from = 0) => ev(`const p = window.__pads[${dev}]; await window.__axis(p, ${i}, ${to}); await window.__wait(120); await window.__axis(p, ${i}, ${from}); await window.__wait(420); return 1;`);
     const tap = (dev, i, ms = 160) => ev(`const p = window.__pads[${dev}]; window.__push(p, ${i}); await window.__held(${ms}); window.__push(p, ${i}, 0); await window.__held(120); return 1;`);

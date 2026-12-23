@@ -71,6 +71,22 @@ export const racePath = perRing((R) => {
     P.k[i] = (P.hx[a] * P.hz[b] - P.hz[a] * P.hx[b]) / l;
     P.crest[i] = (P.grade[b] - P.grade[a]) / l;
   }
+  /* where the line climbs in or out of a trough over its lip the road tips
+   * under the car faster than its springs can follow, and for a car's length
+   * or two it is on two wheels: what is left of the grip there */
+  P.firm = new Float64Array(n).fill(1);
+  if (R.dip) {
+    for (let i = 0; i < n; i += 1) {
+      const a = (i + n - 1) % n;
+      const tip = Math.abs(leanAt(R, i, R.lineD[i]) - leanAt(R, a, R.lineD[a]));
+      if (tip > 0.05) {
+        for (let q = -4; q <= 8; q += 1) {
+          const j = (i + n + q) % n;
+          P.firm[j] = Math.min(P.firm[j], 1 - Math.min(0.3, tip * 1.6));
+        }
+      }
+    }
+  }
   return P;
 });
 
@@ -117,7 +133,7 @@ export function speedsFor(spec, grip = 1) {
    * side of it to the other is still going the first way */
   const swap = circuit().swap || SWAP;
   const v = new Float64Array(n);
-  const hold = (i, s) => mu * pressed(R, i, R.lineD[i]) * Math.max(2, G + (down * s * s) / m + P.crest[i] * s * s);
+  const hold = (i, s) => mu * P.firm[i] * pressed(R, i, R.lineD[i]) * Math.max(2, G + (down * s * s) / m + P.crest[i] * s * s);
   for (let i = 0; i < n; i += 1) {
     const k = Math.abs(P.k[i]);
     const help = Math.sign(P.k[i]) * leanAt(R, i, R.lineD[i]) * G;
@@ -151,7 +167,7 @@ export function speedsFor(spec, grip = 1) {
     /* (the feet are not as good at it with the car leaning as they are in a
      * straight line, and a bend that tightens is met too fast for them) */
     const lean = Math.min(1, (s * s * Math.abs(P.k[i])) / hold(i, s));
-    const a = Math.min(spare(i, s) * (0.8 - 0.15 * lean * lean), (spec.brake / spec.tyreR / m)) + (drag * s * s) / m + G * P.grade[i];
+    const a = Math.min(spare(i, s) * (spec.stopX * (0.965 - 0.18 * lean * lean)), (spec.brake / spec.tyreR / m)) + (drag * s * s) / m + G * P.grade[i];
     v[i] = Math.min(v[i], Math.sqrt(s * s + 2 * a * P.ds[i]));
   }
   let time = 0;

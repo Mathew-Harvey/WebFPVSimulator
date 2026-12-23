@@ -482,6 +482,8 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         }
       }
       c.addEventListener('focus', () => pick(i));
+      /* a click does not put the focus on a button in Safari */
+      c.addEventListener('click', () => c.focus());
       c.addEventListener('dblclick', () => go('self'));
       cards.append(c);
       return c;

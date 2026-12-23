@@ -870,10 +870,14 @@ export function gantry(Y, t, o = {}) {
   const size = has(t, /thin|slim/) ? 0.8 : 1.15;
   const y = H - size / 2;
   const legs = [];
-  if (over[0] || v0 < L) {
+  /* some stand over a road beside this one and not over this one at all: a
+   * leg at each end, and a board as long as their own beam. Measured by this
+   * road they had one of less than no length, upside down */
+  const beside = v1 < L + 1 || v0 > R - 1;
+  if (beside || over[0] || v0 < L) {
     legs.push(v0);
   }
-  if (over[1] || v1 > R) {
+  if (beside || over[1] || v1 > R) {
     legs.push(v1);
   }
   if (!legs.length) {
@@ -890,8 +894,10 @@ export function gantry(Y, t, o = {}) {
     F.solid(-size * 0.45, size * 0.45, v - size * 0.45, v + size * 0.45, f, H, 'gantry leg');
     F.box(0xcfc9c4, -0.9, 0.9, v - 0.9, v + 0.9, f, Math.max(f + 0.9, 0.35), { k: 'panel' });
   }
-  const mid = (Math.max(a, L) + Math.min(b, R)) / 2;
-  const wide = Math.min(b, R) - Math.max(a, L) - 1;
+  const from = beside ? a : Math.max(a, L);
+  const to = beside ? b : Math.min(b, R);
+  const mid = (from + to) / 2;
+  const wide = to - from - 1;
   const w = Math.min(o.wide || 15, wide * 0.86);
   const h = w > 11 ? w * 0.082 : 1.05;
   const print = o.print || SPANS[(Y.count.gantry || 0) % SPANS.length];

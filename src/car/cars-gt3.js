@@ -580,6 +580,18 @@ function rearWing(S, B, f, y, { half = 0.93, chord = 0.33, x = B.tail + 0.08, fo
   }
 }
 
+/* And from sixty metres: the blade, its lip, two ends and what holds it, and
+ * the floor's edge out at the front. */
+const farWing = (y, dx = 0.08) => (S, B, f) => {
+  const x = B.tail + dx;
+  S.box({ x: 'body', y: 'accent', z: 'ink' }, [x - 0.2, y + 0.03, -0.93], [x + 0.16, y + 0.1, 0.93]);
+  for (const s of [1, -1]) {
+    S.box('accent', [x - 0.24, y - 0.1, s * 0.935 - 0.012], [x + 0.2, y + 0.1, s * 0.935 + 0.012]);
+    S.box('ink', [x + 0.1, f.belt(B.tail), s * 0.36 - 0.02], [x + 0.2, y + 0.05, s * 0.36 + 0.02]);
+  }
+  S.box('accent', [B.nose - 0.3, 0.09, -0.82], [B.nose + 0.13, 0.12, 0.82]);
+};
+
 /* The floor at the back, its fins, and what comes out over it: between the
  * tyres, not across them. */
 function diffuser(S, B) {
@@ -723,6 +735,7 @@ function profile(id, S) {
     liveries: LIVERIES[id],
     art: S.art,
     extras: S.extras,
+    far: farWing(...S.high),
   };
 }
 
@@ -733,6 +746,7 @@ const BODIES = {};
 
 /* Low, all wedge, the cabin run forward and a tail with an engine in it. */
 BODIES.shiden = profile('shiden', {
+  high: [1.17],
   nose: 2.26, tail: -2.2, over: 1,
   deck: [[-2.2, 0.84], [-1.6, 0.9], [-0.8, 0.94], [0.2, 0.9], [0.95, 0.76], [1.33, 0.67], [1.8, 0.57], [2.1, 0.47], [2.26, 0.39]],
   wing: [[-2.2, 0.88], [-1.75, 0.94], [-1.33, 0.95], [-0.8, 0.88], [-0.2, 0.78], [0.5, 0.71], [1.0, 0.74], [1.33, 0.76], [1.75, 0.67], [2.05, 0.52], [2.26, 0.41]],
@@ -820,6 +834,7 @@ BODIES.shiden = profile('shiden', {
 
 /* A long bonnet, a mouth, and the driver over the back wheels. */
 BODIES.tengu = profile('tengu', {
+  high: [1.22],
   nose: 2.28, tail: -2.24, over: 1,
   deck: [[-2.24, 0.94], [-1.7, 0.97], [-1.0, 0.95], [0, 0.92], [0.5, 0.89], [1.0, 0.86], [1.5, 0.79], [1.95, 0.69], [2.18, 0.6], [2.28, 0.52]],
   wing: [[-2.24, 0.92], [-1.7, 0.96], [-1.33, 0.97], [-0.8, 0.9], [-0.2, 0.83], [0.5, 0.82], [1.0, 0.84], [1.33, 0.85], [1.75, 0.79], [2.1, 0.67], [2.28, 0.53]],
@@ -915,6 +930,7 @@ BODIES.tengu = profile('tengu', {
 /* Round at both ends, the round lamps stood up in the wings, and wide hips
  * with the engine between them. */
 BODIES.raiko = profile('raiko', {
+  high: [1.24, 0.1],
   nose: 2.18, tail: -2.32, over: 1,
   deck: [[-2.32, 0.7], [-1.95, 0.85], [-1.4, 0.95], [-0.6, 0.94], [0.3, 0.88], [0.8, 0.8], [1.2, 0.7], [1.6, 0.63], [1.92, 0.55], [2.1, 0.47], [2.18, 0.42]],
   wing: [[-2.32, 0.74], [-1.95, 0.89], [-1.5, 0.97], [-1.2, 0.965], [-0.7, 0.86], [-0.1, 0.76], [0.6, 0.76], [1.0, 0.82], [1.4, 0.835], [1.75, 0.775], [1.98, 0.65], [2.18, 0.45]],
@@ -996,6 +1012,7 @@ BODIES.raiko = profile('raiko', {
 
 /* A square shouldered thing with a jaw. */
 BODIES.okami = profile('okami', {
+  high: [1.27],
   nose: 2.18, tail: -2.24, over: 1,
   deck: [[-2.24, 0.97], [-1.8, 1.0], [-1.0, 0.98], [0, 0.95], [0.7, 0.91], [1.3, 0.87], [1.85, 0.8], [2.08, 0.73], [2.18, 0.63]],
   wing: [[-2.24, 0.96], [-1.8, 1.0], [-1.33, 1.01], [-0.8, 0.94], [-0.2, 0.87], [0.6, 0.87], [1.0, 0.88], [1.33, 0.89], [1.8, 0.84], [2.06, 0.76], [2.18, 0.65]],

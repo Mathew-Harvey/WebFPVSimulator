@@ -531,6 +531,87 @@ export function buildShell(B, { cabin = true } = {}) {
 }
 
 /*
+ * THE SAME CAR FROM FAR OFF: everything that is still seen of it at sixty
+ * metres, its wheels and its shade with it, in one shape on the same picture.
+ * A grid of twelve whole ones was half the triangles of a frame on Low, and
+ * three draws each.
+ */
+export function buildFar(B) {
+  const S = new Skin();
+  const f = linesOf(B);
+  const x0 = B.tail;
+  const x1 = B.nose;
+  const R = B.archR;
+  const { open } = B;
+  const cols = new Set([x0, x0 + 0.05, x1 - 0.05, x1, x1 - 0.3, 0, 0.42, -0.42]);
+  for (const w of [B.axleF, B.axleR]) {
+    for (const q of [-1, -0.75, 0, 0.75, 1]) {
+      cols.add(w + q * R);
+    }
+  }
+  const X = [...cols].filter((x) => x >= x0 && x <= x1).sort((a, b) => a - b);
+  const low = (x) => {
+    for (const w of [B.axleF, B.axleR]) {
+      const d = Math.abs(x - w);
+      if (d < R + 1e-6) {
+        const y = B.wheelY + Math.sqrt(Math.max(0, R * R - d * d));
+        return open && x < B.axleR ? Math.max(open.y, y) : y;
+      }
+    }
+    return open && x < B.axleR ? open.y : f.sill(x);
+  };
+  const at = (x, v, side) => {
+    const a = low(x);
+    const y = a + (f.belt(x) - a) * v;
+    const h = (y - f.sill(x)) / (f.belt(x) - f.sill(x));
+    return [x, y, side * (f.half(x) + flank(B, h) + 0.015)];
+  };
+  const rows = [0, 0.66, 1];
+  for (const side of [1, -1]) {
+    S.sheet(side > 0 ? 'right' : 'left', rows.map((v) => X.map((x) => at(x, v, side))), side < 0);
+  }
+  const across = [-1, -0.6, 0, 0.6, 1];
+  const top = (x, u) => [x, f.belt(x) + f.crown(x) * (1 - Math.abs(u) ** 2.6), u * at(x, 1, 1)[2]];
+  S.sheet('top', X.map((x) => across.map((u) => top(x, u))), false);
+  for (const [x, view] of [[x1, 'front'], [x0, 'rear']]) {
+    S.sheet(view, [0, 0.66, 1].map((v) => across.map((u) => {
+      const b = view === 'rear' && open ? open.y : f.sill(x);
+      return [x, b + (top(x, u)[1] - b) * v, u * at(x, v, 1)[2]];
+    })), view === 'front');
+  }
+  if (open) {
+    const { y, z } = open;
+    S.quad('rear', [x0, f.sill(x0), -z], [x0, f.sill(x0), z], [x0, y, z], [x0, y, -z]);
+    S.quad('dark', [x0, f.sill(x0), z], [B.axleR, f.sill(x0), z], [B.axleR, y, z], [x0, y, z]);
+    S.quad('dark', [x0, y, -z], [B.axleR, y, -z], [B.axleR, f.sill(x0), -z], [x0, f.sill(x0), -z]);
+  }
+  /* the glass house */
+  const c0 = B.cabin[0][0];
+  const c1 = B.cabin[B.cabin.length - 1][0];
+  const cx = [0, 0.14, 0.32, 0.5, 0.66, 0.82, 1].map((t) => c0 + (c1 - c0) * t);
+  const foot = (x) => Math.min(at(x, 1, 1)[2] - 0.035, f.cabin(x));
+  const head = (x) => Math.max(f.belt(x) - 0.002, f.roof(x) + 0.02);
+  const inAt = (x) => foot(x) - (head(x) - f.belt(x)) * B.tumble;
+  for (const side of [1, -1]) {
+    S.sheet(side > 0 ? 'right' : 'left', [0, 1].map((v) => cx.map((x) => [x, f.belt(x) - 0.004 + (head(x) - f.belt(x)) * v, side * (foot(x) + (inAt(x) - foot(x)) * v)])), side < 0);
+  }
+  S.sheet('top', cx.map((x) => [-1, 0, 1].map((u) => [x, head(x) + (u ? 0 : 0.02), u * inAt(x)])), false);
+  /* what it stands on, and the shade of it */
+  const T = B.track ?? [0.78, 0.785];
+  const { r, width } = B.wheel;
+  for (const [x, z] of [[B.axleF, T[0]], [B.axleR, T[1]]]) {
+    for (const s of [1, -1]) {
+      S.tube(B.wheel.tread ?? 'rubber', [x, r, s * (z - width / 2)], [x, r, s * (z + width / 2)], r, 10, r, false);
+      S.tube('dark', [x, r, s * (z + width / 2 - 0.02)], [x, r, s * (z + width / 2)], r * 0.98, 10);
+      S.tube(B.wheel.face ?? 'gold', [x, r, s * (z + width / 2 - 0.01)], [x, r, s * (z + width / 2 + 0.006)], r * 0.62, 5);
+    }
+  }
+  S.quad('ink', [x0 - 0.1, 0.03, -0.98], [x0 - 0.1, 0.03, 0.98], [x1 + 0.1, 0.03, 0.98], [x1 + 0.1, 0.03, -0.98]);
+  (B.far || (() => {}))(S, B, f);
+  return { shell: S.geometry(), triangles: S.triangles };
+}
+
+/*
  * A wheel, its hub at the middle and its face out along +z: tyre, dished rim,
  * spokes, nut, disc behind. Painted off the same picture, so a car's wheels
  * are its own material's.

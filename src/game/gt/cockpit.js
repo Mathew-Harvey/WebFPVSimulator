@@ -147,13 +147,11 @@ export class Cockpit {
     for (const [c, y, z] of spots) {
       W.tube(c, [-0.007, y, z], [0.005, y, z], 0.0105, 8);
     }
-    W.box('accent', [-0.02, 0.112, -0.012], [0.016, 0.128, 0.012]);
     for (const s of [1, -1]) {
       /* the paddles */
       W.box('ink', [0.034, -0.07, s * 0.1 - 0.02], [0.038, -0.01, s * 0.1 + 0.026]);
     }
-    /* the light of the screen along the top of the rim and down its spokes */
-    W.tube('glow', [-0.0145, 0.106, -0.07], [-0.0145, 0.106, 0.07], 0.004, 5);
+    /* the light of the screen down its spokes */
     for (const s of [1, -1]) {
       W.tube('glow', [-0.004, 0.02, s * 0.118], [-0.004, -0.084, s * 0.118], 0.0025, 4);
     }

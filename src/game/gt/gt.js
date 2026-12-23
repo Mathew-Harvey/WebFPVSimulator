@@ -1976,7 +1976,7 @@ export class GtGame {
       this.cars.show(b);
       if (c.free > 0) {
         /* put back, and nobody's to run into yet */
-        b.car.visible = blink(now);
+        b.hid = !blink(now);
       }
     }
     const b = this.cars.bikes[this.me];

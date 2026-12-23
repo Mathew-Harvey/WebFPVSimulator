@@ -38,19 +38,32 @@ const DUST = [new THREE.Color(0xb9a98c), new THREE.Color(0xa99a7c)];
 const RUB = new THREE.Color(0x3a3446);
 const INDIGO = new THREE.Color(0x3b4a86);
 
+const YELLOW = new THREE.Color(0xf0b43a);
+
 /*
- * What each road has. `kerb` where cars run wide and cut in, `dust` the ground
- * beside it when that is grass, `walls()` the map's barriers in its plan, and
- * `clear` where the ground beside it is paved already.
+ * What each road has. `line` is its edge line's paint, `dust` the ground
+ * beside it when that is grass, and `walls()` the map's barriers, in its plan:
+ * `out` and `band` are where the face of a plain one is and what of it is
+ * painted, m, and `coat` in what, block after block, null for bare concrete.
  */
 const ROADS = {
   drift: {
-    kerb: true,
+    line: LINE,
     dust: true,
     walls: () => import('../../maps/drift/circuit.js').then((m) => {
       const L = m.circuitLayout();
-      return { list: L.walls, kerbs: L.kerbs.map((k) => m.w(k.x, k.y)), w: m.w };
+      return {
+        list: L.walls, kerbs: L.kerbs.map((k) => m.w(k.x, k.y)), w: m.w, out: 0.43, band: [0.3, 0.78], coat: [INDIGO, LINE, RED, LINE],
+      };
     }),
+  },
+  /* on the open concrete of a port a road is what is painted on it */
+  dock: { line: YELLOW },
+  ekimae: {
+    line: LINE,
+    walls: () => Promise.all([import('../../maps/ekimae/plan.js'), import('../../maps/ekimae/frame.js')]).then(([m, f]) => ({
+      list: m.ekimaeLayout().walls, kerbs: [], w: f.w, out: 0.275, band: [0.36, 0.74], coat: [INDIGO, INDIGO, null, LINE, null, RED, RED, null, LINE, null],
+    })),
   },
 };
 
@@ -102,8 +115,8 @@ class Trim {
     const of = (s) => C.wrap(Math.round(s / C.ds));
     for (const side of [-1, 1]) {
       /* the map's own edge line, as wide as a circuit paints one */
-      strip(() => side * (h - 0.42), () => side * (h - 0.18), 0.028, 2, () => LINE);
-      if (road.kerb) {
+      strip(() => side * (h - 0.42), () => side * (h - 0.18), 0.028, 2, () => road.line);
+      {
         /* red and white inside every bend, and outside it from the middle to
          * where the road is straight again and a car has run out to */
         const stone = (s) => {
@@ -131,8 +144,8 @@ class Trim {
         strip(() => side * (h + 0.3), (s) => side * (h + 0.3 + Math.max(0.35, wide(s))), 0.012, 2, (s) => DUST[Math.sin(s * 0.19 + side) > 0.2 ? 0 : 1]);
       }
     }
-    /* THE WALLS: what bumpers have left low on every one, and the pit wall,
-     * which was bare concrete from end to end, in the festival's colours. */
+    /* THE WALLS: what bumpers have left low on every one, and colour on what
+     * was bare concrete from end to end. */
     (walls ? walls.list : []).forEach((q, i) => {
       if (q.look === 'tyres') {
         return;
@@ -162,8 +175,9 @@ class Trim {
         quad(e(u0, y0), e(u1, y0), e(u0, y1), e(u1, y1), k, n);
       };
       face(0, 1, 0, 0.2 + 0.07 * Math.sin(i * 2.3), RUB, 0.425);
-      if (q.look === 'wall') {
-        face(0.03, 0.97, 0.3, 0.78, [INDIGO, LINE, RED, LINE][i % 4], 0.43);
+      const paint = q.look === 'wall' && walls.coat[q.i % walls.coat.length];
+      if (paint) {
+        face(0.03, 0.97, walls.band[0], walls.band[1], paint, walls.out);
       }
     });
     const g = new THREE.BufferGeometry();

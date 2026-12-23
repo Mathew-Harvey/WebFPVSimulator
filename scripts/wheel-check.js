@@ -29,7 +29,7 @@
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { Wheel, speaker, layout } from '../src/input/wheel.js';
-import { Learn, LearnTurn } from '../src/ui/wheelpage.js';
+import { Learn, LearnTurn } from '../src/input/learn.js';
 import { rigPad } from '../src/input/input.js';
 import { FakeBase, fakeNavigator } from './fakewheel.js';
 

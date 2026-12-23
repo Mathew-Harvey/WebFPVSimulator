@@ -64,7 +64,7 @@ export const GRID_GAP = 8.4;
 const TOP = 1.026;
 const STEP = 1.0147;
 export const LEVELS = [
-  ['beginner', 'Beginner', 0.11, 0.14], ['club', 'Club', 0.06, 0.07], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
+  ['beginner', 'Beginner', 0.05, 0.16], ['club', 'Club', 0.06, 0.07], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
   ['international', 'International', 0.018, 0.018], ['pro', 'Pro', 0.015, 0.015], ['elite', 'Elite', 0.0125, 0.0125], ['alien', 'Alien', 0.012, 0.01],
 ].map(([id, name, first, last], i, l) => {
   const mid = TOP * STEP ** (l.length - 1 - i);
@@ -289,19 +289,30 @@ export class Race {
     }
     const level = LEVELS[o.level === undefined ? 4 : o.level] || LEVELS[4];
     this.level = level;
+    /* who is the quicker of them, by where each stands: the quickest at the
+     * front, near enough, for a grid is a qualifying */
+    const order = [];
     for (let i = 0; i < (o.bots || 0); i += 1) {
-      const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
-      const own = o.field && o.field[i];
-      const spec = GT3_CARS[own ? own.car : GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
-      /* the quickest at the front, near enough: a grid is a qualifying */
       const tidy = o.bots > 1 ? i / (o.bots - 1) : 0;
       /* and where a lap is a race, not so near: with the quickest gone from
        * the front there would be twenty kilometres and nobody to pass */
       const share = this.L > 9000 ? Math.max(0, Math.min(1, tidy + ((i * 5) % 11) / 11 - 0.5)) : tidy;
       /* and nobody's qualifying is exactly what they are worth, which is what
        * gives them each other to pass */
-      const worth = share * (1 - LUCK) + this.rand() * LUCK;
-      const pace = Math.min(1, paceFor(this.R.id, lapAt(level, worth)));
+      order.push({ i, luck: share * (1 - LUCK) + this.rand() * LUCK });
+    }
+    order.sort((a, b) => a.luck - b.luck || a.i - b.i);
+    /* the field itself is the same field every time, from its best to its
+     * last: who has nobody slower than them has nobody to race */
+    const worth = [];
+    order.forEach((e, k) => {
+      worth[e.i] = (k + 0.5) / order.length;
+    });
+    for (let i = 0; i < (o.bots || 0); i += 1) {
+      const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
+      const own = o.field && o.field[i];
+      const spec = GT3_CARS[own ? own.car : GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
+      const pace = Math.min(1, paceFor(this.R.id, lapAt(level, worth[i])));
       const [a, b] = WORTH[this.R.id] || WORTH.gtring;
       const slot = slots.shift();
       const c = this.add({

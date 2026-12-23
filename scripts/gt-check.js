@@ -528,6 +528,7 @@ async function cars() {
 /* A person's hands                                                    */
 /* ------------------------------------------------------------------ */
 
+const WARY = 0.98;
 /* Somebody who has the hang of it: sees the road ahead as it was a fifth of
  * a second ago, is never quite on the line, and has keys or a stick. */
 function person({
@@ -564,6 +565,7 @@ function person({
   };
   let spun = false;
   let over = false;
+  let wary = 1;
   for (let f = 0; f < 60 * 420 * LONG && !over; f += 1) {
     past.push([m.x, m.z, m.hx, m.hz, m.speed, c.at.i, m.yawRate]);
     const o = past[Math.max(0, past.length - 12)];
@@ -584,7 +586,8 @@ function person({
       const tz = R.z[j] + R.hx[j] * l - o[1];
       const a = Math.atan2(o[2] * tz - o[3] * tx, o[2] * tx + o[3] * tz) - o[6] * 0.16;
       const v = o[4];
-      const vw = S.v[(o[5] + Math.round((v * 0.33) / R.step)) % R.n];
+      /* (whoever has been in a wall goes a little slower after it) */
+      const vw = S.v[(o[5] + Math.round((v * 0.33) / R.step)) % R.n] * wary;
       const go = asleep || help === 0 || v < vw;
       if (who === 'keys') {
         keys = new Set(asleep ? ['KeyW'] : []);
@@ -648,7 +651,10 @@ function person({
         over = practice && out.laps.length >= laps;
       }
       out.offs += e.kind === 'off' ? 1 : 0;
-      out.walls += e.kind === 'hit' && !e.other && e.hard > 3 ? 1 : 0;
+      if (e.kind === 'hit' && !e.other && e.hard > 3) {
+        out.walls += 1;
+        wary = Math.max(0.8, wary * WARY);
+      }
       over = over || e.kind === 'finish';
     }
     race.events.length = 0;
@@ -848,7 +854,7 @@ async function bots(level) {
   check(`${name}: the field is a race and not a queue of one`, spans.every((s) => s > 3 && s < 50 * Math.max(1, LONG / 2)), `${spans.map((s) => s.toFixed(1)).join(', ')} s from first to last`);
   return { best, mid: laps[laps.length >> 1] };
 }
-const SEEDS = LONG > 5 ? [2, 3, 4, 5, 6] : [2, 3, 4, 5];
+const SEEDS = LONG > 5 ? [2, 3, 4, 5, 6] : [2, 3, 4, 5, 6, 7, 8, 9];
 
 async function rivals() {
   const all = [];

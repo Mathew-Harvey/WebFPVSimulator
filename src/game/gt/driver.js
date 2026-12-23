@@ -673,6 +673,15 @@ export class Driver {
     }
     if (this.back > 0 || v < 1.5 || face < 0.35) {
       this.recover(dt, v, face, i);
+    } else if (car.u < -0.5) {
+      /* still rolling back from having backed up: it is stopped first. It
+       * used to be steered like a car going forwards, out of gear, till it
+       * had rolled over the road and off the far side of it */
+      input.brake = 1;
+      input.throttle = 0;
+      if (car.gear < 1 && car.shiftT <= 0) {
+        car.shift(1);
+      }
     } else if (v > 6) {
       this.stuck = 0;
       this.lost = Math.max(0, this.lost);

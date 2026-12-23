@@ -70,6 +70,7 @@ const { nearest, pick, ring } = await import('../src/maps/gtring/course.js');
 const { VENUES } = await import('../src/maps/gtring/venues.js');
 const { buildLayout } = await import('../src/maps/gtring/layout.js');
 const { circuitGround } = await import('../src/maps/gtring/ground.js');
+const { KNOWN } = await import('../src/maps/gtring/woods.js');
 const { venueLand, venueRoad } = await import('../src/maps/gtring/venuemesh.js');
 
 let failed = 0;
@@ -261,6 +262,8 @@ for (const [id, set] of Object.entries(VENUES)) {
   check('nobody does', walkers === 0, `${L.B.people.length} people`);
   check('a quad has room to take off', reach > 1.5, `the nearest thing is ${reach.toFixed(1)} m away`);
   check('its gaps are open', shut.size === 0, shut.size ? [...shut].join(', ') : `${L.gaps.length} of them: ${L.gaps.map((g) => g.name).join(', ')}`);
+  const odd = [...new Set(L.B.trees.map((t) => t.kind))].filter((k) => !KNOWN.includes(k));
+  check('its trees are kinds the woods can draw far off', !odd.length, odd.join(', ') || [...new Set(L.B.trees.map((t) => t.kind))].join(', '));
   console.log(`        ${L.parts.length} parts, ${L.B.trees.length} trees`);
 }
 console.log(`\n${passed} passed, ${failed} failed`);

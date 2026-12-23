@@ -364,11 +364,11 @@ export function openControls(root, {
       L = [];
     } else if (p) {
       const f = padFaces(p);
-      L = [['Direction pad', 'Move'], ...(mark ? [[f.a, 'Pick'], [f.b, 'Back']] : [[f.b, 'Hold it to go back']])];
+      L = [['Direction pad', 'Move'], ...(mark ? [[f.a, 'Choose'], [f.b, 'Back']] : [[f.b, 'Hold it to go back']])];
     } else if (B) {
       L = [['', 'Your own menu buttons move, choose and go back.']];
     } else if (!coarse) {
-      L = [['Tab', 'Move'], ['Enter', 'Pick'], ['Esc', 'Back']];
+      L = [['Tab', 'Move'], ['Enter', 'Choose'], ['Esc', 'Back']];
     }
     const c = L.join();
     if (note.dataset.guide !== c || !note.firstElementChild) {

@@ -38,6 +38,7 @@ import {
 import { circuitGround, quayZ, SEA } from './ground.js';
 import { plant } from './plant.js';
 import { dressReal } from './trackside.js';
+import { venueLayout } from './venuelayout.js';
 
 /* The squares things are filed under: big for what is seen from afar, small
  * for dressing drawn only near the camera. */
@@ -102,11 +103,19 @@ export const buildLayout = perRing((C) => {
   };
   const person = (x, y, z, cheer) => B.people.push({ x, y, z, cheer: Boolean(cheer) });
 
-  walls(B, C, set);
-  pits(B, C, set, R, gaps, person, take);
-  stands(B, set, R, gaps, person, take);
-  gantry(B, C, gaps, take);
-  if (set.real) {
+  let spawn = null;
+  if (set.venue) {
+    /* a small place has none of a big one's furniture: ./venues.js */
+    spawn = venueLayout(B, C, set, R, G, { gaps, person, take, free, beyond });
+  } else {
+    walls(B, C, set);
+    pits(B, C, set, R, gaps, person, take);
+    stands(B, set, R, gaps, person, take);
+    gantry(B, C, gaps, take);
+  }
+  if (set.venue) {
+    /* and it has dressed itself */
+  } else if (set.real) {
     dressReal(B, C, set, R, G, {
       gaps, person, take, free, flag: (x, y, z, h, m) => flag(B, x, y, z, h, m), teams: TEAMS,
     });
@@ -154,7 +163,7 @@ export const buildLayout = perRing((C) => {
   }
 
   return {
-    B, parts: B.P.list, gaps, spawn: spawnOf(C), G, C,
+    B, parts: B.P.list, gaps, spawn: spawn || spawnOf(C), G, C,
   };
 });
 

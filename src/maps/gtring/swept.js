@@ -42,7 +42,7 @@ const squareOf = () => (ring().length > 9000 ? 300 : 175);
 /* Meshes by the square                                                */
 /* ------------------------------------------------------------------ */
 
-class Bins {
+export class Bins {
   constructor(names, by = 1) {
     this.names = names;
     this.map = new Map();

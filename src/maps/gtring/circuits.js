@@ -51,6 +51,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { VENUES } from './venues.js';
+
 /* [x, z, radius, name]: x east, z south. Clockwise seen from above. */
 const RYUSEI_NODES = [
   [388, 232, 58, 'Minato'],
@@ -200,4 +202,5 @@ export const CIRCUITS = {
       [856, 'First Hook'], [1084, 'The Arena'], [1344, 'The Arena'], [1410, 'The Arena'], [1874, 'Meadow Bend'], [2060, 'Millpond Bend'], [2652, 'The Hollow'], [3048, 'Hill S'], [3224, 'Hill S'], [3654, 'Castle Left'], [3814, 'Castle Right'], [4286, 'Flat Right'], [4767, 'Valley Chicane'], [4815, 'Valley Chicane'], [5029, 'Chapel Bend'],
     ],
   },
+  ...VENUES,
 };

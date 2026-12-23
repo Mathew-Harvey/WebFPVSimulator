@@ -435,6 +435,8 @@ const WORLDS = [
   { id: 'gtparco', file: 'gtparco.jpg', name: 'Parco Veloce' },
   { id: 'gtardennes', file: 'gtardennes.jpg', name: 'Ardennes' },
   { id: 'gteifelgp', file: 'gteifelgp.jpg', name: 'Eifelwald Short' },
+  /* The drift places: each one's lens is in src/maps/gtring/venues.js. */
+  { id: 'drkiri', file: 'drkiri.jpg', name: 'Kirigaoka Circuit' },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */

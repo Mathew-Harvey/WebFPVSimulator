@@ -152,6 +152,7 @@ export const WORLDS = {
   gtparco: { name: 'Parco Veloce', thumb: 'gtparco' },
   gtardennes: { name: 'Ardennes', thumb: 'gtardennes' },
   gteifelgp: { name: 'Eifelwald Short', thumb: 'gteifelgp' },
+  drkiri: { name: 'Kirigaoka Circuit', thumb: 'drkiri' },
   school: { name: 'Midori Gakuen', thumb: 'school' },
   built: { name: 'Hibari Yard', thumb: 'yard' },
 };

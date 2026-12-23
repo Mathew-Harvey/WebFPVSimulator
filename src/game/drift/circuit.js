@@ -98,6 +98,8 @@ export function driftOf(dh, map) {
       best: STRETCHES[id].map((s) => `${id}:${s[1]}`),
     })),
     parts: STRETCHES[dh.id].map((s) => s[0]),
+    /* a drift place has no race on it to go over to */
+    only: Boolean(dh.only),
     courseFor: (which, from) => circuitCourse(dh.id, name, which, from),
     wallsFor: (C) => {
       walls = circuitWalls(C);

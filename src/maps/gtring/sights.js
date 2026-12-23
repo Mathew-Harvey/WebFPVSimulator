@@ -2101,6 +2101,23 @@ function eifel(Y) {
           encamp(Y, s, sg, len);
         }
       }
+      /* THE HILLS ROUND THEM, the same for both, each turned the way its own
+       * map is: the highest there is with a stone tower on it, behind the
+       * castle from the short lap, and two masts on the ridges */
+      const turn = Y.set.id === 'gteifel' ? -0.55 : 0;
+      Y.B.far.push({
+        kind: 'ridges',
+        seed: 1.7,
+        wood: 0x3d6c55,
+        tops: [{ a: turn - 0.08, h: 8.4, w: 0.46 }, { a: turn + 2.2, h: 7, w: 0.4 }, { a: turn + 4.3, h: 6.6, w: 0.5 }],
+        marks: [
+          { kind: 'lookout', on: 0, a: turn - 0.08, k: 1.1 },
+          { kind: 'mast', on: 1, a: turn + 2.94, k: 1 },
+          { kind: 'mast', on: 0, a: turn + 4.36, k: 1.1 },
+          { kind: 'church', on: 2, a: turn + 1.35, k: 1.15 },
+          { kind: 'church', on: 2, a: turn + 5.2, k: 1.15 },
+        ],
+      });
       const c = C.marks.castle || (Y.set.castle ? [Y.set.castle.x, Y.set.castle.z] : null);
       if (!c) {
         return;
@@ -2127,7 +2144,7 @@ function eifel(Y) {
         x = at[0] + (x - at[0]) * k;
         z = at[1] + (z - at[1]) * k;
       }
-      castle(Y, x, z, inside ? 1.9 : 2.5, inside ? null : { foot: -22, top: 104 });
+      castle(Y, x, z, inside ? 1.9 : 3.1, inside ? null : { foot: -22, top: 122 });
     },
   };
 }

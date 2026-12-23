@@ -62,6 +62,7 @@ import { fansMesh } from './fans.js';
 import {
   fabricMeshes, keepMesh, paneOf, peakMesh, turnPanes, turning, wireMesh,
 } from './fabric.js';
+import { horizonMesh } from './horizon.js';
 import { wheelParts } from './sights.js';
 import { sightOf } from '../downhill/sight.js';
 import { lensOf } from './lensline.js';
@@ -397,7 +398,13 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
    * bigger than its sky */
   const horizon = set.real ? map.scene.children.filter((o) => o.name === 'backdrop' || (o.material && o.material.isShaderMaterial && o.material.uniforms.uTop)) : [];
   const rings = map.scene.getObjectByName('backdrop');
-  const peak = B.far.length && rings ? peakMesh(B.far[0], rings.children[0].geometry.attributes.position.getX(0) + 14, sky.sun.at) : null;
+  const ringAt = (k) => rings.children[k].geometry.attributes.position.getX(0);
+  let peak = null;
+  if (B.far.length && rings) {
+    peak = B.far[0].kind === 'ridges' ? horizonMesh(B.far[0], [ringAt(0), ringAt(1)], sky, low) : peakMesh(B.far[0], ringAt(0) + 14, sky.sun.at);
+    /* its own ridges stand where the two plain ones did */
+    rings.visible = B.far[0].kind !== 'ridges';
+  }
   if (peak) {
     map.scene.add(peak.mesh);
     horizon.push(peak.mesh);
@@ -458,7 +465,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     light.drift(now);
     thin(shell.camera.position);
     if (keep) {
-      keep.from(shell.camera.position.x, shell.camera.position.z);
+      keep.from(shell.camera.position.x, shell.camera.position.y, shell.camera.position.z);
     }
     if (wood) {
       const eye = shell.camera.position;

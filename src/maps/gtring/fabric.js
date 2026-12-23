@@ -833,10 +833,22 @@ export function keepMesh(list, day) {
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'keep';
   mesh.matrixAutoUpdate = false;
+  mesh.frustumCulled = false;
+  let drawn = 1;
   return {
     mesh,
-    from(x, z) {
-      mesh.visible = (x - mid[0]) * (x - mid[0]) + (z - mid[2]) * (z - mid[2]) > 520 * 520;
+    from(x, y, z) {
+      const d = Math.sqrt((x - mid[0]) * (x - mid[0]) + (z - mid[2]) * (z - mid[2]));
+      mesh.visible = d > 520;
+      /* the painted hills go with the eye and are never more than half a
+       * mile off, so from further than that it was behind them: it is drawn
+       * as much smaller as it is nearer, which is the same picture */
+      const k = d > 700 ? 700 / d : 1;
+      if (mesh.visible && k + drawn < 2) {
+        drawn = k;
+        mesh.matrix.makeScale(k, k, k).setPosition(x * (1 - k), y * (1 - k), z * (1 - k));
+        mesh.matrixWorldNeedsUpdate = true;
+      }
     },
     tone(was, now) {
       const a = hue(was);

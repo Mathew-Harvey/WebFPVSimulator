@@ -53,6 +53,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { padExtras } from '../steam/pad.js';
 import {
   stickChannels, stickCaption, stickSideOf, DEFAULT_STICK_MODE, normaliseStickMode, STICK_MODES,
 } from './stickmode.js';
@@ -2333,6 +2334,11 @@ export class InputManager {
         }
         return;
       }
+      /* A list picked from, on the results of a game (a flag): its arrows are
+       * the browser's, which this used to eat. Tab and Escape are the page's. */
+      if (t && t.tagName === 'SELECT' && e.code !== 'Tab' && e.code !== 'Escape') {
+        return;
+      }
       if (!e.repeat && this.weaponCapture && this.weaponCapture.keys) {
         if (this.takeWeaponKey(e.code)) {
           e.preventDefault();
@@ -2358,8 +2364,11 @@ export class InputManager {
        * last focused, so one press chose two things (2026-11-06,
        * scripts/career-ui-check.js). Only then, because a dialog's own
        * focused button still wants Enter natively. */
-      const used = this.onKey ? this.onKey(e.code, e.repeat) === true : false;
-      if (used && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
+      const took = this.onKey ? this.onKey(e.code, e.repeat, e.shiftKey) : false;
+      const used = took === true;
+      /* 'page': a page over a game took it, and nothing of it is the
+       * browser's, Tab least of all, which would move a second light. */
+      if (took === 'page' || (used && (e.code === 'Enter' || e.code === 'NumpadEnter'))) {
         e.preventDefault();
       }
       /* Repeats must preventDefault too. Skipping them used to let ArrowDown
@@ -4076,6 +4085,11 @@ export class InputManager {
         this.padArmed = true;
       }
       return { select: false, back: false };
+    }
+    /* On a game pad (the standard layout, src/steam/pad.js) A chooses and B
+     * goes back, as in every game played on one; X and Y are not a choice. */
+    if (padExtras(gp).gamepad) {
+      return { select: b[0], back: b[1] };
     }
     /* Button 1 goes back, the rest select. A radio's switches land
      * anywhere in this range, so more than one selects; the release guard

@@ -142,7 +142,7 @@ import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import { MAPS, mapById, onRing } from './maps/registry.js';
-import { lockedPlace, offer } from './share/steamlock.js';
+import { lockedPlace, offer, offerOpen } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
 import { airframeById, simIdFor, worldScaleFor } from '../configs/airframes.js';
@@ -155,7 +155,10 @@ import { YardRace, inAskZone } from './game/yardrace.js';
 import { setLifeScale } from './ui/scorehud.js';
 import { drawn } from './render/whendrawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
-import { pollPadRow, setPadSource } from './ui/padkeys.js';
+import {
+  padRowKey, pageShell, pollPadRow, setPadSource,
+} from './ui/padkeys.js';
+import { padExtras } from './steam/pad.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
 
 /*
@@ -11990,6 +11993,53 @@ export async function boot({ loading, bootStart, mapId }) {
    * Stick help use the sticks for what they show. See pollPad in ui.js.
    */
   function padNav() {
+    const nav = padNavRaw();
+    /* A game pad's D-pad walks every menu as the sticks do, and its left
+     * stick too: the menus read the stick a quad is tilted with, which on a
+     * pad is the right one, and nobody reaches for a menu with that. Only on a
+     * pad that reports the standard layout: a radio's switches land on button
+     * numbers that mean nothing here. See src/steam/pad.js, which the Steam
+     * edition had first; this is its way of doing it. */
+    const gp = input.firstGamepad();
+    const ex = padExtras(gp);
+    const lx = ex.gamepad ? gp.axes[0] || 0 : 0;
+    const ly = ex.gamepad ? gp.axes[1] || 0 : 0;
+    nav.up = nav.up || ex.up || ly < -NAV_DEFLECT;
+    nav.down = nav.down || ex.down || ly > NAV_DEFLECT;
+    nav.left = nav.left || ex.left || lx < -NAV_DEFLECT;
+    nav.right = nav.right || ex.right || lx > NAV_DEFLECT;
+    nav.calm = nav.calm && Math.abs(lx) < PAD_CALM && Math.abs(ly) < PAD_CALM;
+    nav.gamepad = Boolean(ex.gamepad);
+    /* The D-pad on its own, which walks the screens whose sticks are busy
+     * (STICKS_BUSY in src/ui/ui.js), and it or the left stick, which are the
+     * arrow keys on all the others. */
+    nav.dpad = { up: ex.up, down: ex.down, left: ex.left, right: ex.right };
+    nav.arrows = { left: ex.left || lx < -NAV_DEFLECT, right: ex.right || lx > NAV_DEFLECT };
+    return nav;
+  }
+
+  /* Start pauses a flight or a game and carries it on, the way it does in
+   * every game played on a pad. An edge, so a held button does one thing.
+   * Not under a page that has the pad: a room's sheet, a question, a film
+   * (which has Start for its own Pause), a loading screen. */
+  let padStartWas = false;
+  function padStartTick() {
+    const down = padExtras(input.firstGamepad()).start;
+    const edge = down && !padStartWas;
+    padStartWas = down;
+    if (!edge || (career && career.wantsPad()) || (together && together.wantsPad()) || offerOpen()
+      || !ui.nameDialog.hidden || swapInFlight || (loading.visible && !loading.failed)
+      || document.body.classList.contains('is-film')) {
+      return;
+    }
+    if (mode === 'flight' && ui.screen === 'flight') {
+      pauseGame();
+    } else if (mode === 'paused' && ui.screen === 'paused') {
+      ui.act('resume');
+    }
+  }
+
+  function padNavRaw() {
     const btn = input.padMenuButtons();
     /*
      * mapUsable rather than map.stored. A pilot who never opened the wizard
@@ -12037,6 +12087,24 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   setPadSource(padNav);
+
+  /* Whether what is up over the game is the game's own to answer: nothing of
+   * the shell's, a room's, or a question over it. */
+  const gamePageUp = () => mode === 'flight' && ui.screen === 'flight' && ui.nameDialog.hidden && !offerOpen()
+    && !(together && together.wantsPad()) && !(career && career.wantsPad()) && !swapInFlight && !(loading.visible && !loading.failed);
+  const pauseGame = () => {
+    ui.act('pause');
+    ui.show('paused');
+  };
+  /* What the set up page and the results of a game ask of the shell. Leave is
+   * the pause's own last row, by way of the pause, so there is one way out
+   * and it lands in one place. */
+  pageShell.pause = pauseGame;
+  pageShell.room = () => Boolean(together && together.room && together.room());
+  pageShell.leave = () => {
+    pauseGame();
+    ui.act(pageShell.room() ? 'room-title' : 'title');
+  };
 
   /* Any real key or pointer press is the user gesture browsers require
    * before audio can start. */
@@ -12092,11 +12160,17 @@ export async function boot({ loading, bootStart, mapId }) {
     applyMix(ui.settings);
   }
 
-  input.onKey = (code, repeat) => {
+  input.onKey = (code, repeat, shift) => {
     wakeAudio();
     /* Here and on pointerdown, never inside wakeAudio, which a link's
      * timer also calls: the voice is opened by a gesture or not at all. */
     lapVoice.prime();
+    /* A page that lies over a game, its set up or its results, has the keys
+     * while it is up, as it has the pad (pollPadRow): before the room's own
+     * keys, whose Enter and Tab are lit buttons here, and before the pause. */
+    if (gamePageUp() && padRowKey(code, repeat, shift)) {
+      return 'page';
+    }
     /* On a bike in a room, the ride's own keys come first: V is its cameras
      * and Q its whip. And B is on or off the bike, for anybody in a room on
      * a downhill course. */
@@ -13533,6 +13607,7 @@ export async function boot({ loading, bootStart, mapId }) {
       /* the results of a game on the ground, which are over the flight */
       pollPadRow(nowWall);
     }
+    padStartTick();
 
     /*
      * A replay has no pilot, so no stick takes its craft off. It never steps

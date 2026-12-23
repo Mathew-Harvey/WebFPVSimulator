@@ -289,6 +289,7 @@ import { JOKE_MS, quotedJoke } from './loading.js';
 import { fillCredits } from './credits.js';
 import { FREE } from '../maps/tracks.js';
 import { lockedPlace, offer, offerOpen } from '../share/steamlock.js';
+import { nextThatWay } from './padkeys.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
 import { mountPidsPanel } from './pidspanel.js';
@@ -5397,7 +5398,7 @@ function dogfightRoomItems(info) {
  */
 const GROUND = {
   bike: {
-    start: ['Ride it yourself', 'Get on a bike and ride it, filmed by a bot quad. B does the same.', 'Get on a bike, and your friends and the bots film you. B does the same.'],
+    start: ['Ride it yourself', 'Get on a bike and ride it, filmed by a bot quad.', 'Get on a bike, and your friends and the bots film you. B does the same.'],
     again: 'A fresh run from the start gate. R does the same.',
     cam: 'The bot quad filming you, or your own helmet. V does the same.',
     camRoom: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.',
@@ -5406,11 +5407,11 @@ const GROUND = {
     ghost: 'Who rides beside you: your best run, or a rider on a medal\'s time.',
     ghostWord: 'Beside you',
     setUp: 'Your bike, the help and the camera.',
-    stop: 'Off the bike and back on your quad. B does the same.',
+    stop: 'Off the bike and back on your quad.',
     ends: 'Ends the ride.',
   },
   surf: {
-    start: ['Surf it yourself', 'Get towed in and surf a heat of three waves, filmed by a bot quad. B does the same.', 'Get on a board, and your friends and the bots film you. B does the same.'],
+    start: ['Surf it yourself', 'Get towed in and surf a heat of three waves, filmed by a bot quad.', 'Get on a board, and your friends and the bots film you. B does the same.'],
     again: 'Three fresh waves, from the next one in. R does the same.',
     cam: 'The bot quad, or your own eyes. V does the same.',
     camRoom: 'The bot quad, your own eyes, or the camera of a friend who is filming you. V does the same.',
@@ -5418,11 +5419,11 @@ const GROUND = {
     more: [],
     solo: [['Waves', 'ride-size', 'Clean, Heavy or Giant. A new heat starts.']],
     setUp: 'The waves, the help and the camera.',
-    stop: 'Off the board and back on your quad. B does the same.',
+    stop: 'Off the board and back on your quad.',
     ends: 'Ends the heat.',
   },
   drift: {
-    start: ['Drive it yourself', 'Get in and drift this road: judged runs, tandem battles, and a film of it after. B does the same.', 'Get in, and your friends film you or drive with you. B does the same.'],
+    start: ['Drive it yourself', 'Get in and drift this road: judged runs, tandem battles, and a film of it after.', 'Get in, and your friends film you or drive with you. B does the same.'],
     again: 'The run again from the line. R does the same.',
     cam: 'Chase, low, bonnet, the driver\'s seat or a bot quad. V does the same.',
     camRoom: 'Chase, low, bonnet, the driver\'s seat, a bot quad, or the camera of a friend who is filming you. V does the same.',
@@ -5430,11 +5431,11 @@ const GROUND = {
     more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.']],
     ghost: 'Your best run drives beside you.',
     setUp: 'Another car, another paint, another way to play.',
-    stop: 'Out of the car and back on your quad. B does the same.',
+    stop: 'Out of the car and back on your quad.',
     ends: 'Ends the drive.',
   },
   gt: {
-    start: ['Race it yourself', 'Pick a car and race it. B does the same.', 'Get in a race car. Friends race you, or film you. B does the same.'],
+    start: ['Race it yourself', 'Pick a car and race it.', 'Get in a race car. Friends race you, or film you. B does the same.'],
     again: 'The same race, or the same practice, from the beginning. R puts you back on the road.',
     againRoom: 'Put back on the road where you left it. R does the same.',
     cam: 'Behind the car, on its bonnet or from the seat. V does the same.',
@@ -5443,7 +5444,7 @@ const GROUND = {
     more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.']],
     ghost: 'In practice your best lap drives round with you.',
     setUp: 'Another car, another paint, another race.',
-    stop: 'Out of the car and back on your quad. B does the same.',
+    stop: 'Out of the car and back on your quad.',
     ends: 'Ends the race.',
   },
 };
@@ -5464,20 +5465,38 @@ function groundStart(kind, room = false) {
   return G ? [{ label: G.start[0], action: 'ride-start', note: G.start[room ? 2 : 1] }] : [];
 }
 
-function groundItems(kind, room = false, now = null) {
+/* The way out of a game on the ground, called what its set up page and its
+ * results call it. */
+function groundExit(kind, room, roomsOn) {
+  return {
+    label: 'Leave',
+    ...(roomsOn ? { value: 'Mini games' } : {}),
+    action: room ? 'room-title' : 'title',
+    note: room ? `${GROUND[kind].ends} Leaves the room too.` : GROUND[kind].ends,
+  };
+}
+
+function groundItems(kind, room = false, now = null, exit = null) {
   const G = GROUND[kind];
   const row = (label, action, note) => ({
     label, action, note, ...(now && now[action] ? { value: now[action] } : {}),
   });
+  /* What a player pauses for comes first and the way out is with it, over the
+   * fold on a phone held sideways; what the rest of the rows set is said by a
+   * heading. It was the last of eleven rows, under Elsewhere, and called Back
+   * to Mini games, and players went looking for it. */
   return [
     row(room && G.againRoom ? 'Back on the road' : 'Start again', 'ride-restart', (room && G.againRoom) || G.again),
     row('Set up', 'ride-garage', G.setUp),
+    exit,
+    { label: 'While you play', section: true },
     row('Camera', 'ride-cam', room ? G.camRoom : G.cam),
     row(G.mode[0], 'ride-mode', G.mode[1]),
     ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
-    row('Film from a quad', 'ride-stop', G.stop),
-  ].filter((r) => r.action !== 'ride-garage' || !now || now['ride-garage'] !== false);
+    /* B is a room's key: alone it is no key at all, and the row said it was */
+    row('Film from a quad', 'ride-stop', room ? `${G.stop} B does the same.` : G.stop),
+  ].filter((r) => r && (r.action !== 'ride-garage' || !now || now['ride-garage'] !== false));
 }
 
 /*
@@ -5490,7 +5509,7 @@ function driftRoomItems(info, map = '', riding = false, cars = false, now = null
   const surf = map === 'surf';
   const hill = map === 'dhsteps' || map === 'dhridge' || surf;
   const kind = groundGame(map, cars);
-  const bike = riding ? groundItems(kind, true, now) : groundStart(kind, true);
+  const bike = riding ? groundItems(kind, true, now, groundExit(kind, true, Boolean(dr))) : groundStart(kind, true);
   if (!dr) {
     return bike;
   }
@@ -13048,19 +13067,18 @@ export class Ui {
             note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
           },
         ]),
-        { label: 'Elsewhere', section: true },
+        ...(this.riding ? [] : [{ label: 'Elsewhere', section: true }]),
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
-        ...roomExitRows(r),
+        /* a rider's way out is with their own rows, as it is on their own */
+        ...(this.riding ? [] : roomExitRows(r)),
       ];
     }
     if (this.screen === 'paused' && this.riding) {
       const kind = groundGame(s.map, this.driveCars) || 'bike';
       return [
         { label: 'Resume', action: 'resume', primary: true },
-        ...groundItems(kind, false, this.onRideNow && this.onRideNow()),
-        { label: 'Elsewhere', section: true },
+        ...groundItems(kind, false, this.onRideNow && this.onRideNow(), groundExit(kind, false, this.roomsOn)),
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
-        { label: miniGameExitLabel(this.roomsOn), action: 'title', note: GROUND[kind].ends },
       ];
     }
     if (this.screen === 'paused' && this.dogfight) {
@@ -15974,7 +15992,8 @@ export class Ui {
         return false;
       }
       const stops = this.arrowStops(this.items());
-      if (!stops.length || this.cursor !== stops[0]) {
+      /* the first card, or on the mini games' grid any of its top row */
+      if (!stops.length || (this.cursor !== stops[0] && this.gamesNext('up') !== null)) {
         return false;
       }
       this.markGateTool(0);
@@ -19836,6 +19855,13 @@ export class Ui {
      */
     if (this.screen && leaving && leaving.id) {
       this.cursorMemory[this.screen] = leaving.id;
+    }
+    /* A pause opens on Resume, every time. The row a last pause was left by
+     * was remembered too, so after one Start again the next pause opened on
+     * Start again, and Enter, the press that carries on, threw the run away.
+     * Back from Settings is still the row it was. */
+    if (this.screen === 'flight' && screen === 'paused') {
+      delete this.cursorMemory.paused;
     }
     /* Entering a different screen drops the remembered row: its id belongs
      * to the screen being left. Ids are screen prefixed so a stale one
@@ -24420,6 +24446,9 @@ export class Ui {
    * legend that cost vertical space for nothing. */
   legendFor() {
     const pad = this.lastInput === 'pad';
+    /* Pitch and Roll are a radio's words. A game pad has a D-pad, which has
+     * the same four arrows on it as the keyboard. */
+    const radio = pad && !this.navPad;
     /*
      * A THIRD VOICE, FOR THE PHONE.
      *
@@ -24455,13 +24484,14 @@ export class Ui {
        * treats roll right as choose and roll left as back, which is what the
        * Race room's own hint line has always said; this legend claimed Roll
        * and was simply wrong. */
-      out.push({ keys: pad ? ['Pitch'] : ['\u2190', '\u2192'], text: 'Move' });
+      const grid = this.gamesWalk && this.onGate() && this.gatePageNow() === 'games' ? ['\u2191', '\u2193'] : [];
+      out.push({ keys: radio ? ['Pitch'] : ['\u2190', '\u2192', ...grid], text: 'Move' });
     } else {
-      out.push({ keys: pad ? ['Pitch'] : ['\u2191', '\u2193'], text: 'Move' });
+      out.push({ keys: radio ? ['Pitch'] : ['\u2191', '\u2193'], text: 'Move' });
       const it = this.items()[this.cursor];
       /* Not on the two screens whose roll poses the quad: see posesQuad. */
       if (this.rowKind(it) === 'value' && !(pad && posesQuad(this))) {
-        out.push({ keys: pad ? ['Roll'] : ['\u2190', '\u2192'], text: 'Adjust' });
+        out.push({ keys: radio ? ['Roll'] : ['\u2190', '\u2192'], text: 'Adjust' });
       }
     }
     out.push({ keys: [pad ? 'A' : 'Enter'], text: 'Choose' });
@@ -24588,6 +24618,36 @@ export class Ui {
       return seated;
     }
     return this.firstStop(items);
+  }
+
+  /*
+   * THE MINI GAMES ARE A GRID, so up and down go to the panel above and the
+   * panel below and not to the one before and the one after, which on four a
+   * row is a step sideways. Read off the page as it is drawn, because how many
+   * a row there are is the window's. At the top or the foot of it the light
+   * stays where it is. True when it was the grid's to answer.
+   */
+  gamesWalk(way) {
+    const next = this.gamesNext(way);
+    if (Number.isInteger(next)) {
+      this.setCursor(next);
+    }
+    return next !== undefined;
+  }
+
+  /* The panel that way: which it is, null for none, undefined off the grid. */
+  gamesNext(way) {
+    if (!this.onGate() || this.gatePageNow() !== 'games' || !this.titleCards) {
+      return undefined;
+    }
+    const items = this.items();
+    const all = this.titleCards.map((c) => c.card);
+    const from = all[this.cursor];
+    if (!from || !from.offsetParent) {
+      return undefined;
+    }
+    const next = nextThatWay(all.filter((e, i) => e.offsetParent && this.isStop(items[i])), from, way);
+    return next ? all.indexOf(next) : null;
   }
 
   move(dir) {
@@ -27129,11 +27189,15 @@ export class Ui {
       return true;
     }
     if (code === 'ArrowUp' || code === 'KeyW') {
-      this.move(-1);
+      if (!this.gamesWalk('up')) {
+        this.move(-1);
+      }
       return true;
     }
     if (code === 'ArrowDown' || code === 'KeyS') {
-      this.move(1);
+      if (!this.gamesWalk('down')) {
+        this.move(1);
+      }
       return true;
     }
     if (code === 'ArrowLeft' || code === 'KeyA') {
@@ -27233,6 +27297,7 @@ export class Ui {
     }
     if (nav.up || nav.down || nav.left || nav.right || nav.select || nav.back) {
       this.lastInput = 'pad';
+      this.navPad = Boolean(nav.gamepad);
     }
     const now = {
       up: Boolean(nav.up),
@@ -27437,6 +27502,27 @@ export class Ui {
       return;
     }
     /*
+     * ON A GAME PAD, LEFT AND RIGHT ARE THE ARROW KEYS, from its D-pad and its
+     * left stick. The menus were made for a radio, where roll right chooses
+     * and roll left goes back, so on a pad the D-pad did nothing at all on the
+     * page the mini games are picked from. A player with a pad expects what the
+     * arrow keys do: move along a row of cards, step a value row. A chooses and
+     * B goes back. The stick a quad is tilted with keeps its radio rule, and
+     * so does every radio. The Steam edition had this for its D-pad first.
+     */
+    if (nav.gamepad && nav.dpad && !(this.gateToolAt >= 0)) {
+      const d = posesQuad(this) || STICKS_BUSY[this.screen] ? nav.dpad : nav.arrows;
+      const arrow = (d.left && now.left && !this.padPrev.left && 'ArrowLeft')
+        || (d.right && now.right && !this.padPrev.right && 'ArrowRight');
+      if (arrow) {
+        this.dpadPrev = { ...nav.dpad };
+        this.handleKey(arrow);
+        this.lastInput = 'pad';
+        this.padPrev = now;
+        return;
+      }
+    }
+    /*
      * PITCH MOVES THE CURSOR ON THE TITLE AND IN QUAD (MENUS-PLAN.md 2.9),
      * the rule every other menu already has. They pose the quad, and the
      * pose is roll and yaw as much as pitch, so roll stays out: roll right
@@ -27451,6 +27537,24 @@ export class Ui {
       if (now.down && !this.padPrev.down) {
         this.move(1);
       }
+    }
+    /*
+     * THE D-PAD IS NOT A STICK. On Rates, PIDs, the configurator and Stick
+     * help the sticks are held out of the menu (STICKS_BUSY), which left a
+     * game pad with A and B only. The D-pad moves nothing on those screens,
+     * so on a standard pad it walks the rows there and on the two that pose
+     * the quad.
+     */
+    if (nav.dpad && STICKS_BUSY[this.screen]) {
+      const was = this.dpadPrev || {};
+      const d = nav.dpad;
+      if (d.up && !was.up) {
+        this.move(-1);
+      }
+      if (d.down && !was.down) {
+        this.move(1);
+      }
+      this.dpadPrev = { ...d };
     }
     if (posesQuad(this) || STICKS_BUSY[this.screen]) {
       /*
@@ -27541,10 +27645,10 @@ export class Ui {
       return;
     }
     const rollAdjusts = Boolean(it && it.adjust) && !this.cardScreen();
-    if (now.up && !this.padPrev.up) {
+    if (now.up && !this.padPrev.up && !this.gamesWalk('up')) {
       this.move(-1);
     }
-    if (now.down && !this.padPrev.down) {
+    if (now.down && !this.padPrev.down && !this.gamesWalk('down')) {
       this.move(1);
     }
     if (now.right && !this.padPrev.right) {

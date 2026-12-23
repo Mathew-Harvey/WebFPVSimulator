@@ -260,7 +260,7 @@ function walls(B, C, set, known) {
   }
   for (let side = 0; side < 2; side += 1) {
     const sg = side ? 1 : -1;
-    const pts = [];
+    let pts = [];
     const at = { d: 0, r: 0 };
     const foot = (i) => {
       const d = sg * (C.edge[side][i] + (known ? offEdge(C, side, i, at).d : back));
@@ -300,6 +300,9 @@ function walls(B, C, set, known) {
         city: known ? set.walls === 'concrete' || C.edge[side][i] < C.half[i] + 2.6 : z > 205 && z < 260 && x > set.flat[0] - 60 && x < set.flat[1] + 60,
       });
     }
+    if (known) {
+      pts = outerOf(C, side, pts);
+    }
     /* where the wall runs straight, one length does for several */
     const straight = (k, m) => {
       const a = pts[k];
@@ -333,7 +336,10 @@ function walls(B, C, set, known) {
     };
     for (let k = 0, m = 1; k < pts.length; k += m) {
       m = 1;
-      while (known && m < 5 && k + m < pts.length && straight(k, m + 1)) {
+      if (pts[k].gone) {
+        continue;
+      }
+      while (known && m < 5 && k + m < pts.length && !pts[k + m].gone && straight(k, m + 1)) {
         m += 1;
       }
       const a = pts[k];
@@ -354,6 +360,41 @@ function walls(B, C, set, known) {
     }
     B.barriers.push({ side: sg, pts });
   }
+}
+
+/*
+ * ONLY THE OUTSIDE OF IT. Where the run off is deep on the inside of a bend
+ * the wall of one stretch runs out across the run off of the next, and comes
+ * back: a loop of rail in the middle of the tarmac. What lies on ground a
+ * car may well be on is left out, up to where the two cross. A point that is
+ * `gone` has no wall from it to the next.
+ */
+function outerOf(C, side, pts) {
+  const own = (x, z) => nearest(x, z, -1, at) && Math.abs(at.d) < C.edge[at.d < 0 ? 0 : 1][at.i] - 3;
+  const inside = pts.map((p) => own(p.x, p.z));
+  const out = [];
+  for (let k = 0; k < pts.length; k += 1) {
+    const j = (k + 1) % pts.length;
+    if (!inside[k]) {
+      out.push(pts[k]);
+    }
+    if (inside[k] === inside[j]) {
+      continue;
+    }
+    const [a, b] = inside[k] ? [pts[j], pts[k]] : [pts[k], pts[j]];
+    let [t0, t1] = [0, 1];
+    for (let q = 0; q < 7; q += 1) {
+      const t = (t0 + t1) / 2;
+      if (own(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) {
+        t1 = t;
+      } else {
+        t0 = t;
+      }
+    }
+    const e = (n) => a[n] + (b[n] - a[n]) * t0;
+    out.push({ ...a, x: e('x'), y: e('y'), z: e('z'), tyre: false, gone: !inside[k] });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */

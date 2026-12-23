@@ -35,6 +35,7 @@ import { circuit, nearest, offEdge, pointAt } from './course.js';
 import { circuitGround } from './ground.js';
 import { Frame } from './kit.js';
 import { works } from './sheds.js';
+import { blockOutfit, paddock } from './outfit.js';
 
 export const TEAM = [0xd9372f, 0x24407e, 0x1f8f86, 0xf4b92f, 0xf08a3c, 0x6d4bb0, 0x9cc43c, 0xf3efe6];
 const WHITE = 0xf0ece4;
@@ -1179,6 +1180,9 @@ export function blockOf(Y, t, F, cut, o = {}) {
       F.box(GREY, u - 1.3, u + 1.3, v - 1, v + 1, H + 0.5, H + 1.7, { k: 'sheet' });
     }
   });
+  if (t.kind === 'building') {
+    blockOutfit(Y, t, F, cut, f, H);
+  }
   Y.note('block');
 }
 
@@ -1478,7 +1482,7 @@ export function parkedCar(F, c) {
   F.box(0x1d1b26, -1.75, 1.75, -0.8, 0.8, 0.02, 0.32, { bare: 't' });
 }
 
-function lorry(F, c, box) {
+export function lorry(F, c, box) {
   F.box(box, -6.8, 4.6, -1.27, 1.27, 0.95, 4, {});
   F.rod('lorry', [-5.4, 2.55, 0], [6, 2.4, 0], 1.42);
   F.quad(c, [4.6, 1.5, -1.29], [-6.8, 1.5, -1.29], [-6.8, 2.4, -1.29], [4.6, 2.4, -1.29]);
@@ -1568,7 +1572,7 @@ function carpark(Y, t) {
   Y.note('carpark');
 }
 
-function camp(Y, t) {
+export function camp(Y, t) {
   const { R } = Y;
   if (has(t, /marquee|white square/)) {
     const cut = cutBack(Y.C, t);
@@ -1593,11 +1597,22 @@ function camp(Y, t) {
     if (R.chance(0.22)) {
       Y.flag(H, 2.4, 0, 1.8, 5, Y.tools.teams[Math.floor(R.next() * 8)]);
     }
-    if (R.chance(0.4)) {
+    if (t.fires && R.chance(0.34)) {
+      fire(Y, G.to(-3.4, -3, 0, R.range(0, 3)));
+    } else if (R.chance(0.4)) {
       Y.person(H, R.range(-2, 2), 0, -2.6, false);
     }
   });
   Y.note('camp');
+}
+
+/* A fire in a ring of stones, and whoever is round it. */
+function fire(Y, F) {
+  F.lathe([0x5d5862, 0x5d5862], 0, 0, [[0.75, -0.1], [0.7, 0.22], [0.5, 0.2]], 7);
+  F.lathe([0xffa23c, 0xffd070], 0, 0, [[0.46, 0.1], [0.3, 0.62], [0, 1.25]], 5, 'lamp');
+  for (const [u, v] of [[-1.7, 0.2], [0.5, 1.7], [1.5, -0.8]]) {
+    Y.person(F, u, 0, v, false);
+  }
 }
 
 /* A pond or a lake: a flat sheet at the height of the ground at its middle,
@@ -1645,7 +1660,7 @@ function tree(Y, t) {
     if (clear(Y.C, x, z) < 1.1) {
       continue;
     }
-    Y.B.trees.push({ kind, x, y: Y.foot(x, z), z, h: h * Y.R.range(0.92, 1.06), spin: Y.R.range(0, 6.28), alone: true });
+    Y.B.trees.push({ kind, x, y: Y.foot(x, z), z, h: h * Y.R.range(0.92, 1.06), spin: Y.R.range(0, 6.28), alone: true, open: true });
   }
   Y.note('tree');
 }
@@ -1721,6 +1736,12 @@ export function furnish(Y, own) {
         MADE[kind](Y, t);
       }
     }
+  }
+  for (const [at, d, along, across] of Y.set.aprons || []) {
+    const p = pointAt(at, d, {});
+    paddock(Y, {
+      x: p.x, z: p.z, hx: p.hx, hz: p.hz, out: d < 0 ? -1 : 1, along, across, s: at, d,
+    }, { lorry, camper, parkedCar });
   }
   if (!first) {
     gantry(Y, {

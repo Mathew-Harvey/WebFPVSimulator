@@ -31,7 +31,7 @@
 import { nearest, pointAt } from './course.js';
 import { Frame, spell, SURFACE } from './kit.js';
 import {
-  clear, cutBack, fence, footbridge, has, mast, pits, shade, terrace, walkway,
+  camp, clear, cutBack, fence, footbridge, has, mast, parkedCar, pits, shade, terrace, walkway,
 } from './places.js';
 import {
   chalet, dice, encamp, lodge, parasol, plot, sunPanels, wallOf, works,
@@ -288,6 +288,32 @@ function slabMast(Y, t) {
   Y.claim(t);
 }
 
+/* THE FRONT OF THE UPPER SEATS, over the heads of the lower: what would be
+ * forty storeys of blank wall lying down is a hall people buy noodles in, so
+ * it has glass all along it with lamps behind, doors out to the lower seats,
+ * a colour over it bay by bay, and the name of the place in the middle. */
+function concourse(Y, { F, v0, L }) {
+  const at = v0 - 0.05;
+  const n = Math.round((2 * L) / 12);
+  const w = (2 * L) / n;
+  for (let k = 0; k < n; k += 1) {
+    const a = -L + k * w;
+    const b = a + w;
+    const mid = Math.abs((a + b) / 2) < 21;
+    const c = [0x2f5fa8, WHITE, RED, WHITE][k % 4];
+    F.quad(0xffffff, [b - 0.5, 4.9, at], [a + 0.5, 4.9, at], [a + 0.5, 6.7, at], [b - 0.5, 6.7, at], 'office');
+    F.quad(c, [b, 3.6, at], [a, 3.6, at], [a, 4.5, at], [b, 4.5, at]);
+    F.box(WHITE, a - 0.25, a + 0.25, v0 - 0.35, v0, 2, 8.5, { bare: 't' });
+    if (!mid && k % 3 === 1) {
+      Y.board(F, (a + b) / 2, 7.6, at - 0.02, w - 1.4, 1.15, ['fly', 'tengu', 'okami', 'petal', 'shiden', 'raiko'][(k * 5) % 6]);
+    } else if (!mid) {
+      F.quad([0x2f5fa8, RED][k % 2], [b - 0.6, 7.1, at], [a + 0.6, 7.1, at], [a + 0.6, 8.1, at], [b - 0.6, 8.1, at], 'awning');
+    }
+  }
+  F.box(NAVY, -21, 21, v0 - 0.5, v0 - 0.1, 6.8, 9.5, { solid: 'stand board' });
+  Y.board(F, 0, 8.15, v0 - 0.54, 34, 2.3, 'ring');
+}
+
 function reiho(Y) {
   const { C, B } = Y;
   return {
@@ -297,11 +323,14 @@ function reiho(Y) {
         const d0 = 41.4;
         const d1 = Math.abs(t.d) + t.across;
         const q = (d1 + d0) / 2 - Math.abs(t.d);
-        terrace(Y, {
+        const r = terrace(Y, {
           ...t, x: t.x - t.hz * t.out * q, z: t.z + t.hx * t.out * q, across: (d1 - d0) / 2, high: 17, note: 'fold',
         }, {
           roof: 'fold', lift: 8.6, top: 13.4, rows: 14, fold: 10.6, tall: 3.8, cover: 0xdcdfe2, seat: [0xf0ece4, 0xb9bec6], body: 0xd2d0cc, full: 0.9, bare: false, name: 'Under the folded roof',
         });
+        if (r) {
+          concourse(Y, r);
+        }
         return true;
       }
       if (t.kind === 'stand' && has(t, /white terrace|white and pale grey/)) {
@@ -336,7 +365,9 @@ function reiho(Y) {
     rest() {
       const { peak, old } = C.marks;
       if (peak) {
-        B.far.push({ kind: 'mountain', a: Math.atan2(peak[1], peak[0]), up: 10.2 });
+        /* nine and a half degrees by the map; half as much again by everybody
+         * who has stood there and drawn it */
+        B.far.push({ kind: 'mountain', a: Math.atan2(peak[1], peak[0]), up: 15 });
       }
       if (old) {
         oldAsphalt(Y, old);
@@ -419,50 +450,66 @@ function oldAsphalt(Y, old) {
 /* Mount                                                               */
 /* ------------------------------------------------------------------ */
 
-/* A WORD ON A HILLSIDE in white stones, as high as the plot it is in and
- * laid on the slope there is, its head up the hill to be read from below. */
-function stones(Y, t, text) {
-  const F = new Frame(Y.B, t.x, t.z, t.hx * t.out, t.hz * t.out, 0);
-  const W = 2 * t.along;
-  const H = Math.min(2 * t.across, 21);
-  const thick = 2.5;
+/* A WORD ON A HILLSIDE in white stones, its head up the hill to be read from
+ * below, and larger than it was measured: from the valley, two kilometres
+ * off and through the haze, it has to be a word and not a smudge. Its head is
+ * built up a little, `LEAN` of its height, so it looks down at whoever looks
+ * up at it. `down` is how far down the hill of its plot it lies. */
+const LEAN = 0.13;
+function stones(Y, t, text, down) {
+  const F = new Frame(Y.B, t.x - t.hz * t.out * down, t.z + t.hx * t.out * down, t.hx * t.out, t.hz * t.out, 0);
+  const W = 2 * t.along * 1.45;
+  const H = 42;
+  const thick = 6.4;
   const y = (u, v) => {
     const p = F.at(u, 0, v);
     return Y.foot(p[0], p[2]);
   };
   spell(text, W, H, 0.7, (x0, y0, x1, y1) => {
     const l = Math.hypot(x1 - x0, y1 - y0);
-    const n = Math.max(1, Math.round(l / 3.6));
+    const n = Math.max(1, Math.round(l / 4.2));
     const ox = (-(y1 - y0) / l) * (thick / 2);
     const oy = ((x1 - x0) / l) * (thick / 2);
     const ex = ((x1 - x0) / l) * (thick / 2);
     const ey = ((y1 - y0) / l) * (thick / 2);
+    const rise = (q) => 0.7 + LEAN * Math.max(0, Math.min(H, q));
     for (let i = 0; i < n; i += 1) {
       const a = [x0 - ex + ((x1 - x0 + 2 * ex) * i) / n, y0 - ey + ((y1 - y0 + 2 * ey) * i) / n];
       const b = [x0 - ex + ((x1 - x0 + 2 * ex) * (i + 1)) / n, y0 - ey + ((y1 - y0 + 2 * ey) * (i + 1)) / n];
-      const at = (p, s, dy) => {
+      const at = (p, s, top) => {
         const u = -W / 2 + p[0] + ox * s;
         const v = H / 2 - (p[1] + oy * s);
-        return [u, y(u, v) + dy, v];
+        return [u, y(u, v) + (top ? rise(p[1] + oy * s) : -0.8), v];
       };
-      const h = 0.75;
-      F.quad(WHITE, at(a, -1, h), at(b, -1, h), at(b, 1, h), at(a, 1, h), 'stone');
-      F.quad(0xd8d2c8, at(b, 1, -0.6), at(a, 1, -0.6), at(a, 1, h), at(b, 1, h), 'stone');
-      F.quad(0xd8d2c8, at(a, -1, -0.6), at(b, -1, -0.6), at(b, -1, h), at(a, -1, h), 'stone');
+      F.quad(WHITE, at(a, -1, 1), at(b, -1, 1), at(b, 1, 1), at(a, 1, 1), 'plain');
+      F.quad(0xe6e2da, at(b, 1, 0), at(a, 1, 0), at(a, 1, 1), at(b, 1, 1), 'panel');
+      F.quad(0xe6e2da, at(a, -1, 0), at(b, -1, 0), at(b, -1, 1), at(a, -1, 1), 'panel');
+      if (i === 0) {
+        F.quad(0xe6e2da, at(a, 1, 0), at(a, -1, 0), at(a, -1, 1), at(a, 1, 1), 'panel');
+      }
+      if (i === n - 1) {
+        F.quad(0xe6e2da, at(b, -1, 0), at(b, 1, 0), at(b, 1, 1), at(b, -1, 1), 'panel');
+      }
     }
-    const p = F.at(-W / 2 + x0, 0, H / 2 - y0);
-    const q = F.at(-W / 2 + x1, 0, H / 2 - y1);
+    const p = [-W / 2 + x0, y0];
+    const q = [-W / 2 + x1, y1];
     const m = Math.max(1, Math.ceil(l / 9));
     for (let i = 0; i < m; i += 1) {
-      const e = (k) => {
-        const x = p[0] + ((q[0] - p[0]) * k) / m;
-        const z = p[2] + ((q[2] - p[2]) * k) / m;
-        return [x, Y.foot(x, z) - 0.35, z];
+      const e = (k, dy) => {
+        const u = p[0] + ((q[0] - p[0]) * k) / m;
+        const h = p[1] + ((q[1] - p[1]) * k) / m;
+        const o = F.at(u, 0, H / 2 - h);
+        return [o[0], Y.foot(o[0], o[2]) + Math.max(0, rise(h) - 1.7) * dy - 0.35, o[2]];
       };
-      Y.B.cap('dhStone', e(i), e(i + 1), 1.1, { draw: false, name: 'white stones', kind: 'wall' });
+      const tall = rise((p[1] + q[1]) / 2);
+      for (const dy of tall > 9 ? [1, 0.66, 0.33, 0] : (tall > 4.5 ? [1, 0.5, 0] : [1, 0])) {
+        Y.B.cap('dhStone', e(i, dy), e(i + 1, dy), 1.6, { draw: false, name: 'white stones', kind: 'wall' });
+      }
     }
   });
-  Y.claim(t, 6);
+  Y.B.plots.push({
+    x: F.x, z: F.z, hx: F.hx, hz: F.hz, a: W / 2 + 8, c: H / 2 + 12,
+  });
 }
 
 /* THE HOTEL on the way back down: four white storeys bent round the hill,
@@ -552,7 +599,15 @@ function town(Y, x, z, r, n) {
     const wall = [0xf3efe6, 0xe8dcc8, 0xd9b49a, 0xe2d6cc][Math.floor(R.next() * 4)];
     const roof = [0xb5543e, 0x7f8790, 0x9cb3a0, 0xb9bec6, 0x8a4a3c][Math.floor(R.next() * 5)];
     F.box(wall, -w, w, -d, d, -2, h, { bare: 't' });
-    F.hip(roof, -w, w, -d, d, h, 2.1, { k: 'plain' });
+    F.hip(roof, -w - 0.5, w + 0.5, -d - 0.5, d + 0.5, h, R.range(2.2, 3.4), { k: 'plain' });
+    /* a tree in the garden, taller than the roof */
+    if (made % 2) {
+      const q = R.chance(0.5) ? 1 : -1;
+      const tx = px + q * (w + 3.5);
+      B.trees.push({
+        kind: 'gum', x: tx, y: Y.foot(tx, pz + 4), z: pz + 4, h: R.range(7, 12), spin: R.range(0, 6.28), alone: true,
+      });
+    }
     F.solid(-w, w, -d, d, -2, h + 1.2, 'house');
     B.plots.push({ x: px, z: pz, hx: 1, hz: 0, a: w + 2, c: d + 2 });
     made += 1;
@@ -565,9 +620,12 @@ function mount(Y) {
   return {
     take(t) {
       if (t.kind === 'sign' && has(t, /white stone letters/)) {
-        const text = has(t, /first word/) ? 'MOUNT' : 'BANKSIA';
         word += 1;
-        stones(Y, t, text);
+        if (has(t, /first word/)) {
+          stones(Y, t, 'MOUNT', 12);
+        } else {
+          stones(Y, t, 'BANKSIA', 34);
+        }
         return true;
       }
       if (has(t, /lookout deck/)) {
@@ -622,7 +680,7 @@ function mount(Y) {
       const l = Math.hypot(a.x - top.x, a.z - top.z) || 1;
       const ux = (a.x - top.x) / l;
       const uz = (a.z - top.z) / l;
-      town(Y, a.x + ux * 420 + 120, a.z + uz * 420, 340, 190);
+      town(Y, a.x + ux * 265 + 60, a.z + uz * 265, 430, 300);
     },
   };
 }
@@ -984,9 +1042,117 @@ function bowl(Y, t, o = {}) {
   Y.claim(t);
 }
 
+/*
+ * A HOUSE WITH A LONG GLASS FRONT and its lamps on: the museum, the
+ * restaurant over the first corner, the row of shops. White walls, glass from
+ * the floor up between white piers, a fascia over it that comes out as a
+ * porch, and a roof in `folds` low ones side by side. `o` { roof, folds,
+ * glass how high, sign, out the terrace before it, awning }.
+ */
+function pavilion(Y, t, o) {
+  if (o.steps) {
+    /* down a hill it goes in lengths, each at its own height */
+    const w = t.along / o.steps;
+    for (let k = 0; k < o.steps; k += 1) {
+      const u = -t.along + (2 * k + 1) * w;
+      pavilion(Y, {
+        ...t, x: t.x + t.hx * u, z: t.z + t.hz * u, along: w,
+      }, { ...o, steps: 0 });
+    }
+    return;
+  }
+  const cut = cutBack(Y.C, t);
+  if (!cut) {
+    Y.lost.push(t);
+    return;
+  }
+  const F = Y.frame(t, 'mid', cut);
+  Y.claim(t);
+  const { R } = Y;
+  const [v0, v1] = cut;
+  const L = t.along;
+  const H = o.glass + 1.9;
+  /* its floor is a step over the ground in front of it, and what the hill
+   * does behind is dug into */
+  F.y = Math.max(...[-0.9, -0.3, 0.3, 0.9].map((q) => {
+    const p = F.at(q * L, 0, v0 - (o.out || 0) * 0.6);
+    return Y.foot(p[0], p[2]);
+  })) + 0.35;
+  let f = 0;
+  for (const u of [-L, -L / 2, 0, L / 2, L]) {
+    for (const v of [v0 - (o.out || 0), v1]) {
+      const p = F.at(u, 0, v);
+      f = Math.min(f, Y.foot(p[0], p[2]) - F.y);
+    }
+  }
+  F.box(WHITE, -L, L, v0, v1, f - 0.6, H, { k: 'panel', solid: 'pavilion' });
+  const n = Math.max(3, Math.round(L / 3.2));
+  const e = (2 * L) / n;
+  for (let k = 0; k < n; k += 1) {
+    const a = -L + k * e;
+    const b = a + e;
+    F.quad(0xffffff, [b - 0.25, 0.25, v0 - 0.06], [a + 0.25, 0.25, v0 - 0.06], [a + 0.25, o.glass, v0 - 0.06], [b - 0.25, o.glass, v0 - 0.06], 'office');
+    F.box(WHITE, a - 0.2, a + 0.2, v0 - 0.4, v0, -0.2, o.glass + 0.2, { bare: 't' });
+    if (o.awning) {
+      F.quad(k % 2 ? o.awning : WHITE, [b, 2.9, v0 - 2.6], [a, 2.9, v0 - 2.6], [a, 3.7, v0 - 0.1], [b, 3.7, v0 - 0.1], 'awning');
+    }
+  }
+  if (!o.awning) {
+    /* the porch, its own under side lit by the glass */
+    F.box(o.trim || NAVY, -L - 0.6, L + 0.6, v0 - 2.6, v0 + 0.1, o.glass + 0.2, o.glass + 0.75, { under: true, low: 0xffe2a8, solid: 'porch' });
+  }
+  /* the back and the ends, which a quad sees */
+  for (let k = 0; k < Math.floor(n / 2); k += 1) {
+    const u = -L + (k + 0.5) * 2 * e;
+    Y.pane(F, u, Math.min(2.4, H - 1.5), v1 + 0.02, 2.2, 1.3, 'b', k % 3 === 0);
+  }
+  const m = o.folds || 1;
+  const w = (2 * L) / m;
+  for (let k = 0; k < m; k += 1) {
+    F.gable(o.roof, WHITE, -L + k * w, -L + (k + 1) * w, v0, v1, H, o.rise || 2.6, { k: 'sheet', across: m > 1, lip: 0.5, solid: 'pavilion roof' });
+  }
+  if (o.sign) {
+    F.box(NAVY, -13, 13, v0 - 2.86, v0 - 2.6, o.glass + 0.1, o.glass + 2.3, {});
+    Y.board(F, 0, o.glass + 1.2, v0 - 2.9, 22, 1.7, o.sign);
+  }
+  const deep = o.out || 0;
+  if (deep) {
+    F.box(CONCRETE, -L, L, v0 - deep, v0, f - 0.6, 0.12, { solid: 'terrace', k: 'stone' });
+    for (let u = -L + 2.5; u < L - 1.5; u += 5) {
+      const v = v0 - deep * 0.55 - (o.awning ? 0.9 : 0.6);
+      if (o.cars && Math.round((u + L) / 5) % 3 === 1) {
+        o.cars(F.to(u, v, 0.12, 0.5), [RED, 0x2f66a8, GOLD, 0xe4e2de][Math.floor(R.next() * 4)]);
+        continue;
+      }
+      const c = R.chance(0.5) ? RED : GOLD;
+      F.box(STEEL, u - 0.05, u + 0.05, v - 0.05, v + 0.05, 0.1, 2.3, { bare: 't' });
+      F.lathe([c], u, v, [[1.5, 2.1], [0, 2.75]], 8);
+      F.lathe([WHITE], u, v, [[0.55, 0.85], [0, 0.88]], 7);
+      for (const [a, b] of [[-0.9, 0.2], [0.8, -0.3]]) {
+        if (R.chance(0.75)) {
+          Y.person(F, u + a, 0.12, v + b, false);
+        }
+      }
+    }
+    /* and a line of bulbs along the edge of it */
+    for (let u = -L; u <= L + 0.1; u += L / 3) {
+      F.box(STEEL, u - 0.06, u + 0.06, v0 - deep + 0.1, v0 - deep + 0.22, 0, 3.5, { bare: 't' });
+    }
+    for (let u = -L + 0.8; u < L; u += 1.6) {
+      F.box(0xffdf9a, u - 0.1, u + 0.1, v0 - deep + 0.06, v0 - deep + 0.26, 3.2, 3.42, { k: 'lamp' });
+    }
+  }
+  Y.note('pavilion');
+}
+
+/* Where the camp grounds are, round the lap and off it: people have come for
+ * the night. [metres of `long` round, right of the road, half along, deep] */
+const CAMPS = [[930, 118, 60, 26], [1560, 96, 40, 20], [2360, -74, 44, 20], [9760, 62, 34, 15], [11240, -92, 44, 20], [11980, 86, 40, 20], [12400, -84, 44, 22], [12850, -96, 40, 22]];
+
 function nuit(Y) {
   const { C } = Y;
   let wheel = false;
+  let museum = false;
   return {
     take(t) {
       if (has(t, /tyre bridge: half a giant/)) {
@@ -994,6 +1160,28 @@ function nuit(Y) {
         return true;
       }
       if (has(t, /covered walkway down from the tyre/)) {
+        return true;
+      }
+      if (has(t, /low wide museum/)) {
+        /* looked at from all round the bend and written down each time: one */
+        if (!museum) {
+          museum = true;
+          pavilion(Y, { ...t, x: -640, z: 143, hx: -0.545, hz: -0.838, along: 82, across: 29 }, {
+            roof: 0x9a4a36, folds: 7, rise: 3.4, glass: 5.2, sign: 'ring', out: 9, trim: 0x2f5fa8, cars: parkedCar,
+          });
+        }
+        return true;
+      }
+      if (has(t, /white restaurant with a terrace/)) {
+        pavilion(Y, { ...t, across: 7 }, {
+          roof: 0x4d5262, folds: 1, rise: 2.8, glass: 3.6, out: 5.4, awning: 0x2f66a8, steps: 2,
+        });
+        return true;
+      }
+      if (has(t, /row of shops/)) {
+        pavilion(Y, { ...t, across: 9 }, {
+          roof: 0xb9bec6, folds: 2, rise: 2, glass: 3.4, out: 5, awning: RED, steps: 3,
+        });
         return true;
       }
       if (t.kind === 'tents' && has(t, /fun fair/)) {
@@ -1039,6 +1227,12 @@ function nuit(Y) {
       fair(Y, {
         x: p.x, z: p.z, hx: p.hx, hz: p.hz, along: 60, across: 26, out: 1,
       }, { n: 9 });
+      for (const [at, d, along, across] of CAMPS) {
+        const q = pointAt(at, d, {});
+        camp(Y, {
+          kind: 'tents', note: '', x: q.x, z: q.z, hx: q.hx, hz: q.hz, along, across, s: at, d, out: d < 0 ? -1 : 1, fires: true,
+        });
+      }
     },
   };
 }

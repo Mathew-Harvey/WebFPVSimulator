@@ -18,11 +18,17 @@
  *   swap     how quickly a car is thrown from one lock to the other, m/s3
  *   laps     what a race is when nobody has said
  *   seat     what is over the driver's head: 'forest', 'park'
+ *   aprons   tarmac with a paddock on it that no survey of the road counts:
+ *            [how far round the lap, how far right of it, half its length
+ *            along, half its width across]
  *   stand    how far round the lap the car in the garage is shown
  *   walls    what most of its walls are, 'steel' or 'concrete'
  *   pair     how long a red and a white of its kerbs are together, metres
  *   woods    how much of the land is wood where no map says, how tall it is,
  *            how far apart the trees stand by the road, and which trees
+ *            `wild`: how much of the country past seventy metres is wood
+ *            that no map names; `loose`: trees in knots in the open, how
+ *            many, how far out, how many to a knot
  *   cork     lengths of a hairpin with a trough of concrete round the inside
  *            { a, b, bank, name }
  *   castle   where one stands, when one does
@@ -109,7 +115,8 @@ export const CIRCUITS = {
   gtreiho: {
     id: 'gtreiho', name: 'Reiho Speedway', sky: 'gtreiho', real: () => import('./real/reiho.js'), room: 0.95, laps: 4, seat: 'park', stand: 2620,
     walls: 'steel', pair: 4.8,
-    woods: { share: 0.3, tall: [11, 19], apart: 8.2, kinds: [['round', 0.52], ['sugi', 0.86], ['matsu', 1]] },
+    aprons: [[4700, 103, 150, 24]],
+    woods: { share: 0.3, tall: [11, 19], apart: 8.2, kinds: [['round', 0.52], ['sugi', 0.86], ['matsu', 1]], loose: { n: 420, reach: 420, knot: 9 }, wild: 0.66 },
     words: { ring: 'REIHO SPEEDWAY', short: 'REIHO', straight: 'HOME STRAIGHT', one: 'ICHIBAN', two: 'WHITE MOUNTAIN' },
     lens: { eye: [-60, 20, 200], at: [140, 16, 326] },
   },
@@ -118,7 +125,7 @@ export const CIRCUITS = {
   gtmount: {
     id: 'gtmount', name: 'Mount Banksia', sky: 'gtmount', real: () => import('./real/mount.js'), room: 1.3, laps: 3, seat: 'forest', stand: 5200,
     walls: 'concrete', pair: 4,
-    woods: { share: 0.34, tall: [9, 17], apart: 8.6, kinds: [['round', 0.8], ['matsu', 1]] },
+    woods: { share: 0.34, tall: [9, 17], apart: 8.6, kinds: [['round', 0.8], ['matsu', 1]], loose: { n: 1000, reach: 640, knot: 7 } },
     words: { ring: 'MOUNT BANKSIA', short: 'BANKSIA', straight: 'BACK STRAIGHT', one: 'OVER THE TOP', two: 'KEEP OFF THE WALL' },
     lens: { eye: [96, 30, 170], at: [-40, 40, -300] },
   },
@@ -136,7 +143,7 @@ export const CIRCUITS = {
   gtnuit: {
     id: 'gtnuit', name: 'Grande Nuit', sky: 'gtnuit', real: () => import('./real/nuit.js'), room: 1, laps: 2, seat: 'forest', stand: 640,
     walls: 'steel', pair: 3.4,
-    woods: { share: 0.6, tall: [13, 22], apart: 8.4, kinds: [['matsu', 0.62], ['round', 1]] },
+    woods: { share: 0.6, tall: [13, 22], apart: 8.4, kinds: [['matsu', 0.62], ['round', 1]], loose: { n: 760, reach: 330, knot: 6 } },
     words: { ring: 'GRANDE NUIT', short: 'NUIT', straight: 'LA LONGUE', one: 'LE GRAND PIN', two: 'PHARES ALLUMES' },
     lens: { eye: [-150, 26, 210], at: [40, 12, 262] },
   },

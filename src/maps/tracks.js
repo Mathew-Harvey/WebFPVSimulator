@@ -82,6 +82,18 @@ export const TRACKS = Object.freeze({
       id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',
     },
     {
+      id: 'drfuta', map: 'drfuta', name: 'Futamine Circuit', level: 'Hard', facts: ['2.1 km', '7 corners'], line: 'Fast in, sideways round the hairpin by the moat, then a last right that never seems to end.',
+    },
+    {
+      id: 'drmomi', map: 'drmomi', name: 'Momijisawa Circuit', level: 'Medium', facts: ['1.8 km', '13 corners'], line: 'Half a kilometre flat out, a flick left, then hold it right round the hairpin and on into the maples.',
+    },
+    {
+      id: 'drharbor', map: 'drharbor', name: 'Port Calista', level: 'Hard', facts: ['3.2 km', 'City streets'], line: 'A wall on both sides, palms over your head, and a hairpin by the beach to finish.',
+    },
+    {
+      id: 'drclay', map: 'drclay', name: 'Copper Hollow', level: 'Medium', facts: ['4.1 km', 'Red hills'], line: 'Down the long straight between the pines, left and right through the dip, and up under the bridge.',
+    },
+    {
       id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
     },
     {
@@ -96,10 +108,10 @@ export const TRACKS = Object.freeze({
   ],
   bike: [
     {
-      id: 'dhsteps', map: 'dhsteps', name: 'Sakamichi Steps', level: 'Easy', facts: ['Harbour town'], line: 'Down the shrine stairs, along the rooftops and over the canal. Start here.',
+      id: 'dhsteps', map: 'dhsteps', name: 'Sakamichi Steps', level: 'Easy', facts: ['Harbour town', '1.5 km'], line: 'Down the shrine stairs, along the rooftops and over the canal. Start here.',
     },
     {
-      id: 'dhridge', map: 'dhridge', name: 'Raijin Ridge', level: 'Hard', facts: ['Mountain'], line: 'Off the summit, over the canyon, off the cliff and into the arena.',
+      id: 'dhridge', map: 'dhridge', name: 'Raijin Ridge', level: 'Hard', facts: ['Mountain', '1.8 km'], line: 'Off the summit, over the canyon, off the cliff and into the arena.',
     },
   ],
   surf: [
@@ -108,3 +120,28 @@ export const TRACKS = Object.freeze({
     },
   ],
 });
+
+/*
+ * THE LISTS: which of the board's a game keeps (the board's src/rides.js and
+ * its Games tab, src/ui/listpage.js here, and Steam's), made from the tracks
+ * above, so a new track has its lists with its one line and nothing else is
+ * typed anywhere but the time nothing honest is under. A track has one list,
+ * under its own id, held twice: with help and without. The exceptions are the
+ * lists that were here before the rule: Ryujin Point's are its three sizes of
+ * wave, and a drift on the yard everybody has.
+ */
+export const LIST_WAYS = Object.freeze([['assist', 'Assisted'], ['manual', 'Manual']]);
+/* The two games judges mark: more is better. The other two are timed. */
+const JUDGED = ['drift', 'surf'];
+const SIZES = { surf: [['surf-clean', 'Clean'], ['surf-heavy', 'Heavy'], ['surf-giant', 'Giant']] };
+const YARD = { id: 'built', map: 'built', name: 'Hibari Yard', part: '' };
+
+export function listsOf(game) {
+  const out = (TRACKS[game] || []).flatMap((t) => (SIZES[t.id] || [[t.id, '']]).map(([id, part]) => ({
+    id, map: t.map, name: t.name, part, track: t.id,
+  })));
+  return (game === 'drift' ? [...out, { ...YARD, track: YARD.id }] : out).map((l) => ({
+    ...l, game, marks: JUDGED.includes(game), free: l.track === FREE[game] || l.track === YARD.id,
+  }));
+}
+export const ALL_LISTS = Object.freeze(Object.keys(TRACKS).flatMap(listsOf));

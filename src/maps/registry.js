@@ -455,6 +455,42 @@ export const MAPS = [
     buildMs: MAP_BUILD_MS.drbowl,
     load: () => import('./gtring/drbowl.js'),
   },
+  {
+    id: 'drfuta',
+    name: 'Futamine Circuit',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A short, fast circuit on a wide plain in the week the rice is ripe, with a twin peaked mountain at the end of the straight. Two kilometres round: two hairpins, a yellow bridge to dive under, a moat full of carp and a last right hander that goes on and on. Chase the pairs, or take a car out yourself.',
+    buildMs: MAP_BUILD_MS.drfuta,
+    load: () => import('./gtring/drfuta.js'),
+  },
+  {
+    id: 'drmomi',
+    name: 'Momijisawa Circuit',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A circuit laid along the floor of a narrow valley in the week its maples turn. Flat out down half a kilometre of straight, a flick left and right round the hairpin, then in and out of the trees and back up the hill. A dirt track, a pond and the pits to look into. Chase the pairs, or take a car out yourself.',
+    buildMs: MAP_BUILD_MS.drmomi,
+    load: () => import('./gtring/drmomi.js'),
+  },
+  {
+    id: 'drharbor',
+    name: 'Port Calista',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'City streets by the sea with a wall on both sides: three kilometres past the marina, round the fountain, under the bridges and back to the hairpin by the beach. Film the pairs with their bumpers on the concrete, or drive it yourself.',
+    buildMs: MAP_BUILD_MS.drharbor,
+    load: () => import('./gtring/drharbor.js'),
+  },
+  {
+    id: 'drclay',
+    name: 'Copper Hollow',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'Four kilometres of road over red hills and through tall pines. The drift cars come down the long back straight, throw it left and right in the dip and climb out under the bridge. Film them from the banks, or drive the whole lap yourself.',
+    buildMs: MAP_BUILD_MS.drclay,
+    load: () => import('./gtring/drclay.js'),
+  },
   /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
@@ -1015,6 +1051,10 @@ export const WORLD_ADDED = {
   drhoshi: '2026-12-23T06:00:00Z',
   drtoge: '2026-12-23T06:00:00Z',
   drbowl: '2026-12-23T06:00:00Z',
+  drfuta: '2026-12-23T08:00:00Z',
+  drmomi: '2026-12-23T08:00:00Z',
+  drharbor: '2026-12-23T09:00:00Z',
+  drclay: '2026-12-23T09:05:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -1102,6 +1142,8 @@ export const GT_RINGS = {
   gtardennes: GTARDENNES_DOC_ID, gtnuit: GTNUIT_DOC_ID, gtmount: GTMOUNT_DOC_ID, gteifel: GTEIFEL_DOC_ID,
 };
 export const onRing = (id) => Boolean(GT_RINGS[id]);
+export const HILL_IDS = ['dhsteps', 'dhridge', 'dhstein', 'dhboreal', 'dhkaiser', 'dhedel', 'dhloup', 'dhours', 'dhrenard', 'dhhollow'];
+export const onHill = (id) => HILL_IDS.includes(id);
 /* The drift places (src/maps/gtring/venues.js), each by its document: the same
  * machine, with drift cars on it and no race. */
 export const VENUE_DOCS = {
@@ -1109,6 +1151,10 @@ export const VENUE_DOCS = {
   drhoshi: 'trk-d41f7e02',
   drtoge: 'trk-d41f7e03',
   drbowl: 'trk-d41f7e04',
+  drfuta: 'trk-d41f7e05',
+  drmomi: 'trk-d41f7e06',
+  drharbor: 'trk-d41f7e07',
+  drclay: 'trk-d41f7e08',
 };
 export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */

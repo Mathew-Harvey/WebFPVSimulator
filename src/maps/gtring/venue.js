@@ -21,14 +21,16 @@
 
 import * as THREE from 'three';
 import { buildSliders, slidersOf } from './sliders.js';
-import { kerbsideMeshes, paintedLines, treeLine, venueLand, venueRoad } from './venuemesh.js';
+import { kerbsideMeshes, paintedLines, treeLine, venueLand, venueRoad, tideMesh } from './venuemesh.js';
 import { venuePaint, venuePen } from './venuepaint.js';
 import { circuit } from './course.js';
 import { nightMeshes, peaksMesh } from './venuenight.js';
 
 /* The squares what is built is filed under, from `yard`, the middle of where
  * most of it stands: bigger than a big circuit's, for there are few of them
- * and all of them are in sight. Far ones, and those drawn only near by. */
+ * and all of them are in sight. Far ones, and those drawn only near by. A
+ * place kilometres long says how many times that is right for it (its
+ * `wide` in ./venues.js), and so do its road, its land, its walls and its trees. */
 const FILE = [260, 130];
 
 /* What the film HUD says here. */
@@ -41,6 +43,7 @@ export function venueWorks(set, L, {
 }) {
   const { B } = L;
   const { dress } = circuit().data;
+  const { wide = 1 } = set;
   const [yx, yz] = set.yard || [0, 0];
   /* what a car's paint sees over it, by day and after dark. `lamps`: its beam
    * is ./hours.js's, on everything in front of it, and not a patch of its own */
@@ -49,28 +52,28 @@ export function venueWorks(set, L, {
   } : { sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf };
   const square = (x, z, size) => `${Math.floor((x - yx) / size + 0.5)}_${Math.floor((z - yz) / size + 0.5)}`;
   return {
-    /* the woods' */
-    square: 118,
-    file: (p, x, z) => (p && p.chunk) || (p && p.near ? `nn${square(x, z, FILE[1])}` : `gt${square(x, z, FILE[0])}`),
+    /* the woods', unless the place says for each preset (`woods.reach`) */
+    square: 118 * wide,
+    file: (p, x, z) => (p && p.chunk) || (p && p.near ? `nn${square(x, z, FILE[1] * wide)}` : `gt${square(x, z, FILE[0] * wide)}`),
     words: WORDS,
     light,
     told: 'Fly and film the drift cars, or press B to drive one\nand let your friends film you.',
     /* the kit's own faces (./venuekit.js), by paint and by square */
     draw(kit, file) {
       for (const q of B.raws.values()) {
-        if (low && q.fine) {
+        if (low && q.fine && q.fine !== 'mid') {
           continue;
         }
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
         g.computeVertexNormals();
-        kit.begin(0, 0, 0, 0, file({ near: q.fine }, q.x, q.z));
+        kit.begin(0, 0, 0, 0, file({ near: q.fine === true || (low && q.fine === 'mid') }, q.x, q.z));
         kit.add(q.m, g);
       }
     },
     paint: venuePaint,
     pen: venuePen,
-    earth: (paint) => [...venueLand(paint.land), ...venueRoad(paint.road, low)],
+    earth: (paint) => [...venueLand(paint.land, low), ...venueRoad(paint.road, low), ...(circuit().data.tide ? [tideMesh(paint.sea)] : [])],
     stand(cel, coat) {
       const along = kerbsideMeshes(B, coat, low);
       const lines = paintedLines(dress.lines || [], () => cel({

@@ -1,15 +1,17 @@
 /*
- * riderival.js: somebody to beat from the first run down. A rider on the
- * next medal's time, seen beside the player as the ghost of a best run is
- * (src/game/ride.js), so a medal is a bike two lengths ahead and not a
- * number on a card.
+ * ridepace.js: the splits of a medal. A time trial is read against somebody
+ * all the way down and not only at the line, so the time at every mark is
+ * said against a run that finishes on the next medal's own time.
  *
- * It is a real run and not a picture of one: the ride's own model, ridden
- * down the whole hill off the clock by hands that ride like that medal. The
+ * It is a real run and not a guess at one: the ride's own model, ridden down
+ * the whole hill off the clock by hands that ride like that medal. The
  * bronze holds the pedal and stays in the middle, the silver takes the
- * inside of the corners, the gold does that and flips the jumps. What it
- * rode is then stretched, by a few parts in a hundred, to finish on the
- * medal's own time to the millisecond.
+ * inside of the corners, the gold does that and flips the jumps. Its times
+ * are then stretched, by a few parts in a hundred, to finish on the medal's
+ * time to the millisecond.
+ *
+ * Nobody is drawn on it. There was a rider on that time beside the player
+ * once; the owner, 2026-12-23: "one rider at a time only, its a time trial".
  *
  * One is a few tens of milliseconds of work and it is kept, so it is made
  * under the loading screen and at the gate and never on a run.
@@ -34,7 +36,8 @@ import { RideModel, RIDE_STEP, riderSticks } from './ridemodel.js';
 import { medalTimes } from './ridegoals.js';
 import { legAt } from '../maps/downhill/course.js';
 
-const EVERY_MS = 100;
+/* Longer than anybody holding the pedal takes down the longest hill. */
+const MOST_S = 360;
 /* How a medal rides by hand: how late it brakes, and how far over to the
  * inside it goes, of the room there is. */
 const BY_HAND = [[0.3, 0], [0.7, 0.2], [0.7, 0.6]];
@@ -69,11 +72,11 @@ function hands(m, mode, n, st) {
 }
 
 /*
- * The rider of medal n (0 bronze to 2 gold) on `course`: { ms, at, splits },
- * `at` in the ghost's own rows (ride.js ghostOf) and `splits` the time at
- * each s of `marks`. Null where there is no such medal.
+ * The run of medal n (0 bronze to 2 gold) on `course`: { ms, rode, splits },
+ * `splits` the time at each s of `marks`, and `rode` what those hands took
+ * before it was stretched. Null where there is no such medal.
  */
-export function rivalOf(course, mode, n, marks) {
+export function paceOf(course, mode, n, marks) {
   const ms = medalTimes(course.id, mode)[n];
   if (!(ms > 0)) {
     return null;
@@ -84,13 +87,10 @@ export function rivalOf(course, mode, n, marks) {
   }
   const m = new RideModel(course, mode);
   const st = {};
-  const p = {};
-  const at = [];
   const splits = [];
   let t = 0;
-  let next = 0;
   let go = false;
-  for (let i = 0; i < 240 * 90 && m.s < course.finishS; i += 1) {
+  for (let i = 0; i < MOST_S / RIDE_STEP && m.s < course.finishS; i += 1) {
     hands(m, mode, n, st);
     m.step(st);
     m.tricks.length = 0;
@@ -98,20 +98,13 @@ export function rivalOf(course, mode, n, marks) {
     if (!go) {
       continue;
     }
-    if (t * 1000 >= next) {
-      next += EVERY_MS;
-      m.pose(p);
-      at.push(t * 1000, m.s * 100, m.d * 100, p.y * 100, p.pitch * 100, p.roll * 100, p.yaw * 100, p.flip * 100, p.air ? 1 : 0);
-    }
     t += RIDE_STEP;
     while (splits.length < marks.length && m.s >= marks[splits.length].s) {
       splits.push(t * 1000);
     }
   }
   const k = ms / (t * 1000);
-  const out = {
-    ms, k, at: at.map((v, i) => Math.round(i % 9 === 0 ? v * k : v)), splits: splits.map((v) => Math.round(v * k)),
-  };
+  const out = { ms, rode: Math.round(t * 1000), splits: splits.map((v) => Math.round(v * k)) };
   made.set(key, out);
   return out;
 }

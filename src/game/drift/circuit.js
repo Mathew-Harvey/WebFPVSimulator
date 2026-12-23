@@ -32,7 +32,9 @@ import { tyreGround } from '../../maps/gtring/ground.js';
 import { CarFx, smokeIn } from '../../car/fx.js';
 import { driftersOf } from './attach.js';
 import { Drive } from './drive.js';
-import { STRETCHES, circuitCourse, circuitWalls } from './stretches.js';
+import {
+  STRETCHES, circuitCourse, circuitWalls, stretchId,
+} from './stretches.js';
 
 /* How high what stands along the road is, with a hand's width over it. */
 const BOARD = 1.45;
@@ -95,7 +97,7 @@ export function driftOf(dh, map) {
       id,
       name: mapById(id).name,
       parts: STRETCHES[id].map((s) => s[0]),
-      best: STRETCHES[id].map((s) => `${id}:${s[1]}`),
+      best: STRETCHES[id].map((s) => stretchId(id, s)),
     })),
     parts: STRETCHES[dh.id].map((s) => s[0]),
     /* a drift place has no race on it to go over to */

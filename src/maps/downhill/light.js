@@ -71,9 +71,12 @@ const FAR_ROUND = 70;
  * `air` is the light in the haze on the sun's side.
  */
 export const SKIES = {
+  /* Where the sun stands is where it reaches the most of the track, 97 in a
+   * hundred of its metres, and all of the last one: from the other side of
+   * the summit the finish was at the bottom of the gorge's own shadow. */
   dhridge: {
-    sun: { color: 0xffd596, intensity: 3.3, at: [56, 50, -28], soft: 1 },
-    fill: { color: 0x7f9cf4, intensity: 0.74, at: [-48, 34, -30] },
+    sun: { color: 0xffd596, intensity: 3.3, at: [-52, 50, -34], soft: 1 },
+    fill: { color: 0x7f9cf4, intensity: 0.74, at: [48, 34, 30] },
     bounce: { color: 0xf0b88a, intensity: 0.36, at: [-10, -18, -30] },
     hemi: { sky: 0xb2ccff, ground: 0xbc9880, intensity: 1.3 },
     fog: { color: 0xa9c4e6, near: 1, far: 1.1 },
@@ -646,10 +649,14 @@ function shaftsOf(post, dir, warm) {
       pass.mat.uniforms.uWide.value = post.size.x / post.size.y;
     }
     amount.value = k;
-    if (k > 0) {
-      const w = Math.max(2, post.size.x >> 2);
-      const h = Math.max(2, post.size.y >> 2);
-      if (rt.width !== w || rt.height !== h) {
+    /* A picture of a new size is drawn once whatever is in view, the first
+     * of all behind the loading page: its program and its texture were made
+     * the first time the sun came into frame, half way down the town. */
+    const w = Math.max(2, post.size.x >> 2);
+    const h = Math.max(2, post.size.y >> 2);
+    const fresh = rt.width !== w || rt.height !== h;
+    if (k > 0 || fresh) {
+      if (fresh) {
         rt.setSize(w, h);
       }
       const target = r.getRenderTarget();

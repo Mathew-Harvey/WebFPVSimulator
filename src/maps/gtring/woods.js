@@ -59,6 +59,8 @@ const PLAIN = {
     paint: [0x243f38, 0x4f6d3a, 0x93a04c],
     stem: [0.3, 0.035, 0x5e4c44],
   },
+  momiji: { n: 6, rings: [[0, 0.022, 0x5c464a], [0.26, 0.018, 0x5c464a], [0.26, 0.13, 0x6a2a3a], [0.46, 0.36, 0xb83a30], [0.72, 0.32, 0xe8622e], [0.98, 0.08, 0xffa84a]] },
+  icho: { n: 6, rings: [[0, 0.022, 0x6e5a4c], [0.26, 0.018, 0x6e5a4c], [0.26, 0.12, 0x74503a], [0.44, 0.33, 0xcf942e], [0.7, 0.31, 0xf8c83c], [0.98, 0.09, 0xffee8c]] },
   /* a gum is not one crown but three or four heads at the ends of its arms,
    * and is told from all other trees by the sky between them */
   gum: {
@@ -127,22 +129,27 @@ function headsInto(q, t, P, low) {
     }
   }
 }
+/* On Low a crown has five sides at the most and a trunk three, and nothing is
+ * drawn between the two: a hillside of them is a third fewer. */
 function plainInto(q, t, low) {
   const P = PLAIN[t.kind];
   if (P.heads) {
     headsInto(q, t, P, low);
     return;
   }
-  const { n } = P;
-  const base = q.n;
   /* one that stands in the open is seen to have a trunk */
   if (t.open && P.rings.length === 4 && !P.stood) {
     P.stood = [[0, 0.02, 0x5a463c], [P.rings[0][0], 0.018, 0x6d5448], ...P.rings];
   }
   const rings = (t.open && P.stood) || P.rings;
   const stem = rings.length - 4;
+  const base = [];
+  const sides = rings.map((o, k) => (low ? (k < stem ? 3 : Math.min(5, P.n)) : P.n));
   rings.forEach(([u, r, c], k) => {
     const [cr, cg, cb] = shadeOf(c);
+    const n = sides[k];
+    base.push(q.n);
+    q.n += n;
     for (let i = 0; i < n; i += 1) {
       const a = t.spin + ((i + (k % 2) * 0.5) / n) * 6.28318;
       const x = Math.cos(a);
@@ -156,14 +163,14 @@ function plainInto(q, t, low) {
     }
   });
   for (let k = 0; k + 1 < rings.length; k += 1) {
-    for (let i = 0; i < n; i += 1) {
+    const n = sides[k];
+    for (let i = 0; i < n && sides[k + 1] === n; i += 1) {
       const j = (i + 1) % n;
-      const a = base + k * n + i;
-      const b = base + k * n + j;
+      const a = base[k] + i;
+      const b = base[k] + j;
       q.idx.push(a, a + n, b, b, a + n, b + n);
     }
   }
-  q.n += rings.length * n;
 }
 
 /*
@@ -172,7 +179,7 @@ function plainInto(q, t, low) {
  * one: a material on one drawn thing and on many at once is two programs, and
  * the renderer works out which from nothing twice a frame.
  */
-export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, close: closest = CLOSE[tier], near: nearer = NEAR[tier] }) {
+export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, close: closest = CLOSE[tier], near: nearer = NEAR[tier], far: furthest = FAR[tier] }) {
   const group = new THREE.Group();
   group.name = 'woods';
   const shapes = {};
@@ -295,7 +302,7 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
   }
   const c2 = closest * closest;
   const n2 = nearer * nearer;
-  const f2 = FAR[tier] * FAR[tier];
+  const f2 = furthest * furthest;
   let lx = Infinity;
   let lz = Infinity;
   let lens = 1;

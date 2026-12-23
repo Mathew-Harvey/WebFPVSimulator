@@ -87,7 +87,7 @@ import { GUESTS, buildCars } from './cars.js';
 
 /* The judge's slot for this page's own car; the guests' follow it. */
 const SELF = 32;
-const NEAR_R = { medium: 90, high: 130 };
+const NEAR_R = { low: 230, medium: 90, high: 130 };
 export const CARD_LENS = CIRCUITS.gtring.lens;
 
 /* The words the film HUD uses here. */
@@ -302,7 +302,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const small = [];
   const far = { low: 420, medium: 650, high: 900 }[tier];
   for (const m of dressed.children) {
-    const k = { tyres: 1, chalk: 0.8, boards: 0.9, walls: 2.2, fabric: 3 }[m.name];
+    const k = { tyres: 1, chalk: 0.8, boards: 0.9, walls: 2.2, fabric: 3, parked: 0.6 }[m.name];
     if (m.name === 'fabric near') {
       small.push({ m, c: m.geometry.boundingSphere.center, d: NEAR_R[tier] + 30 + m.geometry.boundingSphere.radius });
     } else if (k && m.geometry.boundingSphere) {
@@ -376,7 +376,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     nearHalf: 38,
     nearAhead: 30,
   });
-  const near = props && !low ? nearCull(props, NEAR_R[tier]) : null;
+  /* at a place kilometres long (./venues.js `wide`) Low has a few squares like
+   * that too, further out: ./venue.js draw */
+  const near = props && (!low || set.wide) ? nearCull(props, NEAR_R[tier]) : null;
 
   await step(0.76, 'Opening the gates');
   const people = low ? B.people.filter((p, i) => i % 2 === 0) : B.people;
@@ -610,13 +612,16 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         ? import('../../game/drift/circuit.js').then((m) => m.circuitDrive(road))
         : import('../../game/gt/gt.js').then((m) => m.GtGame);
     },
-    /* A friend in a car. The bit that is a surfer's hand is a drift car's
+    /* A friend in a car, and whether they are drawn: a room may hold more
+     * drivers than there are cars, and a name with no car under it is a name
+     * in the air. The bit that is a surfer's hand is a drift car's
      * here (src/net/pose.js), and theirs is fetched when the first one comes. */
     guest(id, pose, handle, now, kit) {
       if (pose.spinning || V) {
         if (this.drifters) {
-          this.drifters.put(id, pose, handle, now, kit);
-        } else if (!asked) {
+          return this.drifters.put(id, pose, handle, now, kit);
+        }
+        if (!asked) {
           asked = true;
           import('../../game/drift/attach.js').then((m) => {
             if (!gone) {
@@ -626,7 +631,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
             asked = false;
           });
         }
-        return true;
+        return false;
       }
       const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2), kit, shell.camera.position);
       if (i >= 0 && i < GUESTS) {
@@ -657,7 +662,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   map.attract = {
     path: lapTour(C), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,

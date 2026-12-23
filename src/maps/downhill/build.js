@@ -26,7 +26,7 @@
 
 import { Pole, rng } from '../northpole/frame.js';
 import { courseOf, pointAt, legAt } from './course.js';
-import { groundOf } from './ground.js';
+import { groundOf, outOf } from './ground.js';
 import { buildTown } from './town.js';
 import { buildMountain } from './mountain.js';
 import { planBarriers } from './barriers.js';
@@ -588,7 +588,7 @@ export function buildCourse(id, options = {}) {
         }
         /* where the peaks round the plot climb (ground.js, rim) a wall of
          * boxes is a stair of blocks up a mountain: the slope is the wall */
-        if (box.x0 * box.x0 + box.z0 * box.z0 > 200 * 200 || box.x1 * box.x1 + box.z1 * box.z1 > 200 * 200) {
+        if (outOf(ground.style, box.x0, box.z0) > ground.style.plot - 6 || outOf(ground.style, box.x1, box.z1) > ground.style.plot - 6) {
           continue;
         }
         let top = -Infinity;
@@ -600,6 +600,38 @@ export function buildCourse(id, options = {}) {
         if (top > t.floor + 0.5) {
           B.box(m, box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, { name: 'trench wall' });
         }
+      }
+    }
+  }
+
+  /* and across both its ends, where the hill stands over them. The waterfall
+   * comes over one of its gorge's, and makes its own. */
+  for (const t of ground.trenches) {
+    if (t.name === 'Waterfall gap') {
+      continue;
+    }
+    const m = id === 'dhsteps' ? 'dhStone' : 'dhRockDark';
+    const alongX = t.along === 'x';
+    const v0 = alongX ? t.z0 : t.x0;
+    const v1 = alongX ? t.z1 : t.x1;
+    t.ends = [];
+    for (const sd of [-1, 1]) {
+      const edge = alongX ? (sd < 0 ? t.x0 : t.x1) : (sd < 0 ? t.z0 : t.z1);
+      const lo = sd < 0 ? edge - 4.5 : edge - 0.3;
+      const hi = sd < 0 ? edge + 0.3 : edge + 4.5;
+      const box = alongX ? { x0: lo, x1: hi, z0: v0, z1: v1 } : { x0: v0, x1: v1, z0: lo, z1: hi };
+      if (outOf(ground.style, box.x0, box.z0) > ground.style.plot - 6 || !rectClear(clear, box.x0, box.z0, box.x1, box.z1, 0.25)) {
+        continue;
+      }
+      let top = -Infinity;
+      for (const w of [v0 + 0.5, (v0 + v1) / 2, v1 - 0.5]) {
+        const o = edge + sd * 5;
+        const h = alongX ? ground.floor(o, w) : ground.floor(w, o);
+        top = h > top ? h : top;
+      }
+      if (top > t.floor + 0.5) {
+        B.box(m, box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, { name: 'trench wall' });
+        t.ends.push({ sd, at: edge - sd * 0.3, top });
       }
     }
   }

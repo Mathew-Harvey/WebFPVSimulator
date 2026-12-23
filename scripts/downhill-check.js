@@ -3,8 +3,10 @@
  * riders, in Node. `npm run check:downhill`.
  *
  * Both courses walk out, the module takes each riders' road with no
- * problem and its length is the one the riders are posed by, every rider
- * is driven and gets to the finish, the riders' line is in the air at the
+ * problem and its length is the one the riders are posed by, one rider at a
+ * time comes down it off the module's own clock, dropping in when the take
+ * says and over the line before it ends, a quad that follows them is paid
+ * for one rider and not for two, the riders' line is in the air at the
  * gaps, the course's arithmetic (which reaches the plant through the
  * floor) uses no Math.sin, cos or pow, nothing solid stands where the
  * riders ride, the place is built the same twice, and the menu knows both
@@ -33,8 +35,10 @@ import { loadSim, SIM_OK } from '../tests/lib/simmod.js';
 import * as pw from '../src/game/plantworld.js';
 import { uploadTraffic } from '../src/maps/built/traffic.js';
 import { courseOf, pointAt, legAt } from '../src/maps/downhill/course.js';
-import { PACKS, ridersOf } from '../src/maps/downhill/riders.js';
-import { Film } from '../src/game/film.js';
+import { LEAD, REST, RIDERS, WHO, ridersOf } from '../src/maps/downhill/riders.js';
+import { Film, gradeOf } from '../src/game/film.js';
+import { HILL_IDS } from '../src/maps/registry.js';
+import { TRACKS } from '../src/maps/tracks.js';
 import { buildCourse } from '../src/maps/downhill/build.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,7 +86,9 @@ function inside(p, x, y, z) {
 for (const id of ['dhsteps', 'dhridge']) {
   console.log(id);
   const c = courseOf(id);
-  check('the course walks out', c.length > 600 && c.length < 800 && c.finishS < c.length, `${c.length.toFixed(0)} m`);
+  /* a minute and a half to three and a half at a rider's 12 to 14 m/s, the
+   * owner's word of 2026-12-23; scripts/ride-check.js holds the time itself */
+  check('the course walks out', c.length > 1150 && c.length < 2900 && c.finishS < c.length, `${c.length.toFixed(0)} m`);
   check('it falls all the way', c.surf(0) - c.surf(c.length - 0.1) > 40, `${(c.surf(0) - c.surf(c.length - 0.1)).toFixed(1)} m`);
   const gaps = c.flights.filter((f) => f.kind === 'gap');
   check('it has gaps, and the riders are in the air over each', gaps.length >= 2 && gaps.every((f) => c.rideH((f.a + f.b) / 2) > c.surf((f.a + f.b) / 2) + 1), `${gaps.length}`);
@@ -96,77 +102,84 @@ for (const id of ['dhsteps', 'dhridge']) {
   pw.setWorldFrame(sim, 0, 0, 0, 0, 0);
   const up = uploadTraffic(sim, R.traffic);
   check('the riders\' road raises no problem', up.problems.length === 0 && up.roads === 1, up.problems.map((p) => p.message || p).join('; '));
-  check('every rider is driven', up.vehicles === R.riders.length && R.riders.length === 5, `${up.vehicles}`);
+  check('two are driven, and only ever one of them is on the hill', up.vehicles === RIDERS && R.riders.length === RIDERS && RIDERS === 2, `${up.vehicles}`);
   const modLen = pw.roadInfo(sim, 0).length;
   check('the module\'s road is the length the riders are posed by', Math.abs(modLen - R.loop) < 0.01, `${modLen.toFixed(3)} and ${R.loop.toFixed(3)}`);
+
+  /* ONE RIDER AT A TIME (the owner, 2026-12-23), off the module's own clock
+   * for a lap and a half of it: who is where, when each drops in and is over
+   * the line, and that somebody is always to be seen at one end or between. */
   const poses = pw.makeVehiclePoses();
-  const ride = {};
-  let finished = false;
+  const ride = [{}, {}];
+  const was = ['', ''];
+  const drops = [];
+  const overs = [];
+  let two = 0;
+  let empty = 0;
   let maxOff = 0;
-  let prev = -1;
-  let wrapped = false;
-  for (let t = 0; t <= 240000; t += 250) {
+  let showing = '';
+  const said = [];
+  for (let t = 0; t <= R.lapMs * 1.6; t += 20) {
     pw.setVehicleClock(sim, t);
     pw.readVehicles(sim, poses);
-    R.rideOf(0, poses[0], ride);
-    if (ride.on) {
-      const q = pointAt(c, ride.s, {});
-      maxOff = Math.max(maxOff, Math.hypot(q.x - poses[0].x, q.z - poses[0].z) - legAt(c, ride.s).half);
-      if (prev >= 0 && ride.s < prev - 50) {
-        wrapped = true;
+    let on = 0;
+    let any = 0;
+    for (let k = 0; k < RIDERS; k += 1) {
+      const q = R.rideOf(k, poses[k], ride[k]);
+      const at = !q.on ? 'under' : (!q.still ? 'run' : (q.s > 0 ? 'arena' : 'gate'));
+      any += q.on ? 1 : 0;
+      if (at === 'run') {
+        on += 1;
+        if (q.s > 8) {
+          const p = pointAt(c, q.s, {});
+          maxOff = Math.max(maxOff, Math.hypot(p.x - poses[k].x, p.z - poses[k].z) - legAt(c, q.s).half);
+        }
+        if (was[k] !== 'run') {
+          drops.push(t);
+          said.push(R.who(k, q.lap));
+        }
+        if (q.s >= c.finishS && overs.length < drops.length) {
+          overs.push(t);
+        }
       }
-      if (wrapped && ride.s > c.finishS) {
-        finished = true;
+      if (was[k] && at !== was[k] && !['gate>run', 'run>arena', 'arena>under', 'under>gate'].includes(`${was[k]}>${at}`)) {
+        showing = `${was[k]} to ${at} at ${t}`;
       }
-      prev = ride.s;
+      was[k] = at;
     }
+    two += on > 1 ? 1 : 0;
+    empty += any ? 0 : 1;
   }
-  check('rider one gets down to the finish', finished);
+  check('never two of them on the track', two === 0, `${two} frames`);
+  check('and never nobody to find: one is at the gate, riding, or in the arena', empty === 0, `${empty} frames`);
+  check('each goes from the gate to the arena and is next seen at the gate', showing === '' && overs.length >= 2, showing);
+  check(`the first drops in ${LEAD} seconds into the take`, Math.abs(drops[0] - LEAD * 1000) <= 40, `${drops[0]} ms`);
+  check('the take is that rider\'s whole run and a moment after it, and ends before the next one', overs[0] < R.takeMs && R.takeMs - overs[0] < 6000 && R.takeMs < drops[1], `over the line at ${overs[0]} ms, the take ${R.takeMs} ms, the next in at ${drops[1]} ms`);
+  const gapMs = drops[1] - overs[0];
+  check('the hill is empty only as long as it takes to fly back up it', gapMs > REST * 1000 && gapMs < REST * 1000 + 6000, `${(gapMs / 1000).toFixed(1)} s`);
+  check('the next one down is somebody else', said[0] !== said[1] && said.every((n) => n >= 0 && n < WHO.length), said.map((n) => WHO[n][0]).join(', '));
   check('the rider stays on the course', maxOff < 0.5, `${maxOff.toFixed(2)} m outside at worst`);
 
-  /* THE PAIRS: near enough to film as one and never one in the other, the
-   * whole way down; and a quad that sits behind one for a minute gets both in
-   * the picture, and the money shots that need two. */
-  const near = PACKS.filter((p) => p.length > 1).map(([i, j]) => {
-    let lo = Infinity;
-    let hi = 0;
-    for (let t = 0; t <= 240000; t += 100) {
-      pw.setVehicleClock(sim, t);
-      pw.readVehicles(sim, poses);
-      const s0 = R.rideOf(i, poses[i], {}).s;
-      const s1 = R.rideOf(j, poses[j], {}).s;
-      if (s0 > 5 && s1 > 5 && s0 < c.finishS && s1 < c.finishS) {
-        const d = Math.hypot(poses[i].x - poses[j].x, poses[i].y - poses[j].y, poses[i].z - poses[j].z);
-        lo = Math.min(lo, d);
-        hi = Math.max(hi, d);
-      }
-    }
-    return [lo, hi];
-  });
-  check('two ride together all the way down', near.length === 2 && near.every(([lo, hi]) => lo > 3 && hi < 20), near.map(([lo, hi]) => `${lo.toFixed(1)} to ${hi.toFixed(1)} m`).join(', '));
-  const filmOf = (slot) => {
+  /* FILMED FROM BEHIND the whole way: one in the picture is all there ever
+   * is, so a money shot is one rider held over a feature. */
+  const filmOf = (alone) => {
     const film = new Film();
-    film.setCars(R.riders.map((r) => ({ slot: r.slot, group: r.pack, height: 1.7, label: r.name })));
-    film.setGroups(PACKS.map((p) => ({ name: 'Riders', size: p.length })));
+    film.setCars(R.riders.map((r, k) => ({ slot: r.slot, group: k, height: 1.7, label: 'Rider' })));
+    film.setGroups(R.riders.map(() => ({ name: 'Rider', size: 1 })));
     film.setZones(c.zones.map((z) => {
       const q = pointAt(c, (z.s0 + z.s1) / 2, {});
       return { name: z.name, x: q.x, z: q.z, r: Math.max(6, (z.s1 - z.s0) / 2 + 2) };
     }));
     film.setLens(Math.tan(0.6), 16 / 9);
-    /* from the moment they leave the gate */
-    let t0 = 0;
-    for (let t = 100; t <= 240000 && !t0; t += 100) {
-      pw.setVehicleClock(sim, t);
-      pw.readVehicles(sim, poses);
-      const s = R.rideOf(slot, poses[slot], {}).s;
-      t0 = s > 5 && s < 12 ? t : 0;
-    }
+    film.setAlone(alone);
+    film.setTake(R.takeMs);
     const cam = { p: 0, q: 0, r: 0 };
     let u = null;
-    for (let t = t0; t <= t0 + 45000; t += 20) {
+    for (let t = 0; t <= R.takeMs + 200 && !film.done; t += 20) {
       pw.setVehicleClock(sim, t);
       pw.readVehicles(sim, poses);
-      const p = poses[slot];
+      const seen = R.posed(poses);
+      const p = seen[0];
       u = u ? { x: u.x + (p.hx - u.x) * 0.06, z: u.z + (p.hz - u.z) * 0.06 } : { x: p.hx, z: p.hz };
       const m = Math.hypot(u.x, u.z);
       cam.x = p.x - (u.x / m) * 5;
@@ -181,14 +194,15 @@ for (const id of ['dhsteps', 'dhridge']) {
       cam.ux = 0;
       cam.uy = 1;
       cam.uz = 0;
-      film.step(t, cam, poses, false);
+      film.step(t, cam, seen, false);
     }
-    return { score: Math.round(film.score), tandemS: film.tandemMs / 1000, money: film.money };
+    return { score: Math.round(film.score), tandemS: film.tandemMs / 1000, money: film.money, done: film.done, sum: film.summary, flownS: film.flownMs / 1000 };
   };
-  const two = filmOf(PACKS[0][1]);
-  const one = filmOf(PACKS[2][0]);
-  check('and filmed from behind they are a pair in the picture', two.tandemS > 20 && one.tandemS === 0 && two.score > one.score * 1.25, `${two.tandemS} s of 45, ${two.score} to ${one.score} for one alone`);
-  check('with money shots over the features', two.money >= 3 && one.money === 0, `${two.money}`);
+  const one = filmOf(true);
+  const pair = filmOf(false);
+  check('followed all the way down it scores, and never as two', one.done && one.score > 2000 && one.tandemS === 0, `${one.score} points in ${(R.takeMs / 1000).toFixed(1)} s`);
+  check('with a money shot over the features, where a game of two asks for two', one.money >= 5 && pair.money === 0, `${one.money} and ${pair.money}`);
+  check('and the grade is a take as long as this one\'s', gradeOf(one.score, R.takeMs) !== 'D' && gradeOf(one.score * (60000 / R.takeMs), 60000) === gradeOf(one.score, R.takeMs), `${gradeOf(one.score, R.takeMs)}`);
 
   /* the place */
   const a = buildCourse(id);
@@ -228,9 +242,12 @@ for (const id of ['dhsteps', 'dhridge']) {
 /* the menu knows both maps */
 const ui = await readFile(join(root, 'src/ui/ui.js'), 'utf8');
 const gate = await readFile(join(root, 'src/ui/gatepages.js'), 'utf8');
-for (const id of ['dhsteps', 'dhridge']) {
-  check(`${id} has a Mini games card and its action`, gate.includes(`id: 'mg-${id}'`) && ui.includes(`'gate-${id}'`));
+check('the hills have one Mini games card between them', gate.includes("id: 'mg-dhsteps'") && !gate.includes("id: 'mg-dhridge'"));
+const ground = Object.values(TRACKS).flat();
+for (const id of HILL_IDS) {
+  check(`${id} is a bike track of the menus, on its own map`, !ground.some((t) => t.map === id) || TRACKS.bike.some((t) => t.id === id && t.map === id));
 }
+check('and every bike track is one of the hills', TRACKS.bike.every((t) => HILL_IDS.includes(t.map)));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

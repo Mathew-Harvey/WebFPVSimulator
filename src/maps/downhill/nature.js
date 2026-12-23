@@ -34,7 +34,7 @@
 
 import * as THREE from 'three';
 import { chunkOf } from '../northpole/frame.js';
-import { hash2 } from './ground.js';
+import { hash2, outOf } from './ground.js';
 
 /* Bins of triangles, one a chunk a material, handed to the kit at the end. */
 class Bins {
@@ -102,7 +102,7 @@ export function drawHill(kit, ground, paint, ends, into) {
   const nr = { s: 0, d: 0, half: 0, leg: 0 };
   const trenchOf = (x, z, h) => {
     /* a cut ends at the foot of the wall round the plot (./ground.js) */
-    if (ground.style.rim > 0 && x * x + z * z > 206 * 206) {
+    if (ground.style.rim > 0 && outOf(ground.style, x, z) > ground.style.plot - 4) {
       return null;
     }
     for (const t of ground.trenches) {

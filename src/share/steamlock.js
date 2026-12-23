@@ -201,9 +201,13 @@ export function offer({ game, track, free = true } = {}) {
     page.setAttribute('aria-label', `${t.name} is on Steam`);
     const box = el('div', 'sl-box');
     const pic = el('div', 'sl-pic');
-    pic.style.backgroundImage = `url("${artOf(t)}")`;
-    const film = teaser(t);
-    pic.append(film, el('span', 'sl-tag', 'On Steam'));
+    /* The drift cars asked for on a race circuit: the circuit may be one this
+     * player has just been round, so what is said to be on Steam is the car
+     * on it. The one that is free to race has no teaser to ask for. */
+    const lent = game === 'drift' && !rowOf('drift', id) && Boolean(rowOf('car', id));
+    pic.style.backgroundImage = `url("${artOf(lent ? { art: 'assets/gate/road-ring.jpg' } : t)}")`;
+    const film = lent && id === FREE.car ? null : teaser(t);
+    pic.append(...(film ? [film] : []), el('span', 'sl-tag', 'On Steam'));
     const say = el('div', 'sl-say');
     const tell = el('div');
     const row = el('div', 'sl-row');
@@ -219,9 +223,11 @@ export function offer({ game, track, free = true } = {}) {
       closePadRow(row);
       holdPadRow(null);
       /* let go of what is still on its way */
-      film.pause();
-      film.removeAttribute('src');
-      film.load();
+      if (film) {
+        film.pause();
+        film.removeAttribute('src');
+        film.load();
+      }
       page.remove();
       if (was && was.isConnected && typeof was.focus === 'function') {
         was.focus({ preventScroll: true });
@@ -240,7 +246,7 @@ export function offer({ game, track, free = true } = {}) {
       put('', `${words[2]} ${own.name}`, () => close('free'));
     }
     put('', 'Back', () => close(''));
-    tell.append(el('h2', '', t.name), el('p', '', t.line));
+    tell.append(el('h2', '', lent ? 'Drift the circuits' : t.name), el('p', '', lent ? 'Slide a drift car round the race circuits, bend by bend or the whole lap.' : t.line));
     if (all.length > 2) {
       tell.append(el('p', '', `Get webFPV on Steam and all ${all.length} ${words[1]} are yours.`));
     } else {

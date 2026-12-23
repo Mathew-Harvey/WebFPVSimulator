@@ -46,10 +46,9 @@
 
 import { courseOf, legAt } from './course.js';
 
-/* The grid: STEP metres, from -EXTENT to +EXTENT on both axes. */
+/* The grid: STEP metres, from -extent to +extent (the style's) on both
+ * axes. */
 export const STEP = 4;
-export const EXTENT = 300;
-const N = Math.round((2 * EXTENT) / STEP) + 1;
 
 /* A fixed integer hash of two integers to [0, 1). */
 export function hash2(i, j, salt = 0) {
@@ -87,16 +86,31 @@ function noise(x, z, cell, salt) {
  *   rough    how much the ground wanders, metres
  *   cross    each gap's trench reaches this far either side of the line
  *   rim      peaks rise round the plot's edge, to this height over the
- *            course's start
+ *            course's start, and to `wall` over the line where it passes
+ *            them: a hill that falls 245 m has a deep gorge for its last
+ *            half if its peaks all stand as high as its summit, and no sun
+ *   extent   how far the hill is drawn from the middle, metres
+ *   plot     the place's own edge, metres from the middle up and down the
+ *            map (z): houses and trees stop there, and the peaks start
+ *   narrow   how many times nearer that edge is across it (x). A track
+ *            that goes down the map in rows is longer than it is wide, and
+ *            a ring of peaks round it would stand off its sides
  */
 const STYLES = {
   dhsteps: {
-    fall: 0, shoulder: 0, valley: -2, rough: 0.4, cross: [70, 120], rim: 0,
+    fall: 0, shoulder: 0, valley: -2, rough: 0.4, cross: [70, 120], rim: 0, wall: 0, extent: 300, plot: 205, narrow: 1,
   },
   dhridge: {
-    fall: 0.42, shoulder: 3, valley: -8, rough: 2.2, cross: [130, 260], rim: 40,
+    fall: 0.42, shoulder: 3, valley: -8, rough: 2.2, cross: [130, 260], rim: 34, wall: 112, extent: 348, plot: 258, narrow: 1.36,
   },
 };
+
+/* How far out a point is, as the place's own edge counts it: at `plot` it is
+ * on the edge. */
+export function outOf(style, x, z) {
+  const u = x * style.narrow;
+  return Math.sqrt(u * u + z * z);
+}
 
 /* ------------------------------------------------------------------ */
 /* The nearest point of the line                                       */
@@ -159,6 +173,7 @@ export function groundOf(id) {
   }
   const course = courseOf(id);
   const style = STYLES[id];
+  const N = Math.round((2 * style.extent) / STEP) + 1;
   const P = course.points;
   const buckets = indexLine(course);
   const legHalf = course.legs.map((l) => l.half);
@@ -211,19 +226,24 @@ export function groundOf(id) {
   /* The line's heights for the hill: the surface with every hole filled
    * and every flight flown, every few metres. */
   const holes = course.flights.filter((f) => f.kind === 'gap');
-  const cribs = course.legs.filter((l) => l.f && l.f.crib);
+  /* the line carried up over the hill, on a roof or a deck of logs: from
+   * where it goes up to just past the drop it comes down by */
+  const raised = course.legs.filter((l) => l.f && l.f.kind === 'roof').map((l) => {
+    const down = course.legs.find((q) => q.index > l.index && q.f && q.f.kind === 'drop');
+    return [l.s0, down.s0 + 3];
+  });
   const hillLine = (s) => {
+    for (const [s0, s1] of raised) {
+      /* what holds it stands up off the hill, which goes on down under it */
+      if (s > s0 && s < s1) {
+        const a = course.surf(s0);
+        return a + (course.surf(s1) - a) * ((s - s0) / (s1 - s0));
+      }
+    }
     for (const f of holes) {
       if (s > f.a - 6 && s < f.b + 2) {
         const t = (s - (f.a - 6)) / (f.b + 2 - (f.a - 6));
         return course.surf(f.a - 6) + (course.surf(f.b + 2) - course.surf(f.a - 6)) * t;
-      }
-    }
-    for (const l of cribs) {
-      /* a deck of logs stands up off the hill, which goes on down under it */
-      if (s > l.s0 && s < l.s1 + 3) {
-        const a = course.surf(l.s0);
-        return a + (course.surf(l.s1 + 3) - a) * ((s - l.s0) / (l.s1 + 3 - l.s0));
       }
     }
     return course.rideLine(s);
@@ -271,6 +291,7 @@ export function groundOf(id) {
       hsum += w * p.h;
     }
     let h = hsum / wsum;
+    const beside = h;
     const dmin = Math.sqrt(dmin2);
     if (style.fall > 0) {
       const away = dmin - style.shoulder;
@@ -286,13 +307,13 @@ export function groundOf(id) {
       /* THE WALL ROUND THE PLOT is broken country and not a bowl: great
        * buttresses stand out of it with clefts between, it goes up in
        * steps with a ledge on each, and its top is crags. */
-      const r = Math.sqrt(x * x + z * z);
+      const r = outOf(style, x, z);
       const sharp = (n) => 1 - Math.abs(2 * n - 1);
       const cleft = sharp(noise(x, z, 46, 21)) * 0.7 + sharp(noise(x, z, 19, 23)) * 0.3;
-      const out = r - 210 - 34 * (1 - cleft);
+      const out = r - style.plot - 34 * (1 - cleft);
       if (out > 0) {
         const crag = sharp(noise(x, z, 58, 9));
-        const peak = (top + style.rim) * (0.5 + 0.42 * crag * crag + 0.14 * noise(x, z, 15, 25));
+        const peak = Math.min(top + style.rim, beside + style.wall) * (0.5 + 0.42 * crag * crag + 0.14 * noise(x, z, 15, 25));
         const u = out / 44 > 1 ? 1 : out / 44;
         const tier = u * 3;
         const step = Math.floor(tier);
@@ -305,7 +326,7 @@ export function groundOf(id) {
     for (let i = 0; i < trenches.length; i += 1) {
       const t = trenches[i];
       /* the cut stops at the foot of the peaks round the plot */
-      if (x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && h > t.floor && (style.rim === 0 || x * x + z * z < 210 * 210)) {
+      if (x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && h > t.floor && (style.rim === 0 || outOf(style, x, z) < style.plot)) {
         h = t.floor + (noise(x, z, 9, 11 + i) - 0.5) * 0.3;
       }
     }
@@ -321,7 +342,7 @@ export function groundOf(id) {
    */
   const SHY = STEP * 1.25;
   const H = new Float64Array(N * N);
-  const x0 = -EXTENT;
+  const x0 = -style.extent;
   const nr = { s: 0, d: 0, half: 0, leg: 0 };
   for (let j = 0; j < N; j += 1) {
     for (let i = 0; i < N; i += 1) {

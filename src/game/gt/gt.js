@@ -37,9 +37,11 @@ import { HOURS } from '../../maps/gtring/hours.js';
 import { blink } from '../../maps/gtring/cars.js';
 import { BOT_ID_FIRST } from '../../net/roombots.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
-import { SetupSheet, make, press } from '../../ui/gamesheet.js';
-import { closePadRow, openPadRow } from '../../ui/padkeys.js';
+import { SetupSheet, make, press, resultActs } from '../../ui/gamesheet.js';
+import { closePadRow, openPadRow, padRowKey } from '../../ui/padkeys.js';
 import { GT_RINGS, mapById } from '../../maps/registry.js';
+import { FREE } from '../../maps/tracks.js';
+import { locked, offer, slip } from '../../share/steamlock.js';
 import {
   Race, LEVELS, LEVELS_WERE, slotIn, stepFor,
 } from './race.js';
@@ -596,13 +598,31 @@ export class GtGame {
     const film = this.env.onFilm ? [{ label: this.here ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : [];
     /* the drift cars know these roads too (../drift/circuit.js) */
     if (this.env.swap) {
-      film.unshift({ label: 'Drift cars', act: () => this.env.swap('drift') });
+      /* but on the web only the drift game's own free place is theirs, so
+       * there this is what a locked track's button is (src/share/steamlock.js).
+       * A map a player made is never locked. */
+      const shut = !this.here && locked('drift', this.dh.id);
+      film.unshift({
+        label: 'Drift cars',
+        mark: shut ? slip() : null,
+        act: () => {
+          if (!shut) {
+            this.env.swap('drift');
+            return;
+          }
+          offer({ game: 'drift', track: this.dh.id, free: !seat }).then((v) => {
+            if (v === 'free' && this.sheet) {
+              this.env.toTrack(FREE.drift);
+            }
+          });
+        },
+      });
     }
     const guest = seat && !seat.host;
-    const laps = clock ? [] : [{ label: 'Best laps', act: () => this.bestLaps() }];
+    const cup = [];
     if (!seat && this.cups) {
       const c = readCup(TRACKS);
-      laps.unshift({ label: c ? `Cup, race ${c.at + 1} of ${CUP_RACES}` : 'Cup', act: () => this.startCup() });
+      cup.push({ label: c ? `Cup, race ${c.at + 1} of ${CUP_RACES}` : 'Cup', act: () => this.startCup() });
     }
     /* the room picked the circuit, and its own card is where the plan goes */
     if (this.plan && !seat) {
@@ -621,7 +641,8 @@ export class GtGame {
       best: this.bestSaid(best),
       rows: this.rowsOf(),
       go: guest || clock ? alone : race,
-      more: guest || clock ? [...laps, ...film] : [alone, ...laps, ...film],
+      more: guest || clock ? [...cup, ...film] : [alone, ...cup, ...film],
+      lists: { list: p.track, way: modeOf(p.help) },
       keys: says(this.keysText()),
     };
   }
@@ -794,20 +815,11 @@ export class GtGame {
     if (!ch || this.rig.stick.on || (this.env.keyboard && this.env.keyboard()) || this.hands.pad()) {
       return;
     }
-    const x = Math.abs(ch.roll) > 0.6 ? Math.sign(ch.roll) : 0;
-    const y = Math.abs(ch.pitch) > 0.6 ? Math.sign(ch.pitch) : 0;
+    /* the pages walk by its roll and pitch themselves; its yaw presses */
     const k = Math.abs(ch.yaw) > 0.7 ? 1 : 0;
-    const was = this.sticks || [0, 0, 0];
-    this.sticks = [x, y, k];
-    if (this.state === 'garage') {
-      if (x && x !== was[0]) {
-        this.menuKey(x < 0 ? 'ArrowLeft' : 'ArrowRight');
-      }
-      if (y && y !== was[1]) {
-        this.menuKey(y < 0 ? 'ArrowUp' : 'ArrowDown');
-      }
-    }
-    if (k && !was[2] && this.stuck) {
+    const was = this.sticks || 0;
+    this.sticks = k;
+    if (k && !was && this.stuck) {
       this.menuKey('Enter');
     }
     this.stuck = true;
@@ -817,19 +829,8 @@ export class GtGame {
     if (this.state === 'garage') {
       return Boolean(this.sheet && this.sheet.key(code));
     }
-    if (this.state !== 'done' && !this.table) {
-      return false;
-    }
-    if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyR') {
-      this.again();
-    } else if (code === 'KeyG') {
-      this.garage();
-    } else if (code === 'KeyF') {
-      this.showFilm();
-    } else {
-      return false;
-    }
-    return true;
+    /* the results answer as every game's do (src/ui/padkeys.js) */
+    return (this.state === 'done' || this.table) && padRowKey(code);
   }
 
   /* ---------------------------------------------------------------- */
@@ -1650,7 +1651,7 @@ export class GtGame {
     const host = el('div', 'gt-board');
     node.append(which, host);
     this.env.board({
-      host, splits: this.list, course: this.R.id, mode, best: laps.length ? { ms: Math.round(Math.min(...laps) * 1000), crashes: 0 } : null, fmt: (ms) => fmt(ms / 1000), own: this.race && !this.race.practice && this.result ? 'Race' : 'Yours',
+      host, splits: this.list, course: this.R.id, mode, best: laps.length ? { ms: Math.round(Math.min(...laps) * 1000), crashes: 0 } : null, run: this.player && this.player.best < 1e6 ? Math.round(this.player.best * 1000) : 0, fmt: (ms) => fmt(ms / 1000), own: this.race && !this.race.practice && this.result ? 'Race' : 'Yours',
     });
   }
 
@@ -1866,26 +1867,23 @@ export class GtGame {
     if (this.cup) {
       this.cupTabs(right);
     }
-    const acts = N.appendChild(make('div', 'gt-acts'));
     const seat = this.inRoom && this.env.seat ? this.env.seat() : null;
-    const first = make('div', 'gs-acts');
-    first.append(press(this.cup ? (this.cupOver ? 'Another cup' : 'Next race') : !seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again(), 'gs-go'));
-    const more = make('div', 'gs-acts');
-    more.append(press('Watch your film', () => this.showFilm()), press('Set up', () => this.garage()));
-    if (this.cup && !this.cupOver) {
-      more.append(press('End the cup', () => {
+    const row = resultActs(N, {
+      go: [this.cup ? (this.cupOver ? 'Another cup' : 'Next race') : !seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again()],
+      setUp: () => this.garage(),
+      film: () => this.showFilm(),
+      extra: this.cup && !this.cupOver ? ['End the cup', () => {
         saveCup(null);
         this.garage();
-      }));
-    } else if (this.env.onFilm) {
-      more.append(press(this.here ? 'Fly the quad' : 'Film from a quad', () => this.env.onFilm()));
-    }
-    acts.append(first, more);
+      }] : null,
+    });
+    row.foot.classList.add('gt-acts');
+    N.append(row.foot);
     H.race.hidden = true;
     H.hurry(0);
     H.showPage(N);
     this.panel = N;
-    openPadRow(N, { first: first.firstChild, sticks: false });
+    row.open();
     if (!this.cup) {
       this.online(right);
     }

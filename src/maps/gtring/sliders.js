@@ -134,11 +134,17 @@ export const slidersOf = perRing((R) => {
       });
     }
   }
-  const hints = riders.map(() => ({ s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 }));
+  const hints = riders.map(() => ({ s: 0, d: 0, i: 0, j: 0, t: 0, at: -1, x: Infinity, z: Infinity }));
   /* the road under one: how high, and how it falls along and across */
   function under(slot, x, z, out) {
     const h = hints[slot];
-    if (!nearest(x, z, h.at, h) && !nearest(x, z, -1, h)) {
+    /* one that has jumped (put away while somebody drove, then back) is looked
+     * for afresh: from where it was, a pass finds its other leg, and the car
+     * hangs in the air over this one */
+    const far = Math.abs(x - h.x) + Math.abs(z - h.z) > 30;
+    h.x = x;
+    h.z = z;
+    if ((far || !nearest(x, z, h.at, h)) && !nearest(x, z, -1, h)) {
       out.y = 0;
       out.nx = 0;
       out.ny = 1;

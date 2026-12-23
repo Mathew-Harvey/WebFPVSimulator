@@ -73,7 +73,7 @@ const CSS = `
 .gs.dr-panel .is-won, .gs.dr-panel .is-lost { width: max-content; margin: 10px 0 8px -10px; padding: 7px 16px 8px 12px; background: var(--mint); border: 4px solid var(--i); transform: rotate(-1.5deg); } .gs.dr-panel .is-lost { background: var(--sakura); }
 .dr-grade { display: grid; place-items: center; width: 66px; height: 66px; font: 900 italic 44px/1 var(--ui-font); background: var(--mint); border: 5px solid var(--i); transform: rotate(5deg); }
 .dr-grade:is(.is-b, .is-c) { background: var(--amber); } .dr-grade:is(.is-d, .is-e) { background: var(--sakura); }
-.gs.dr-panel .ride-b-tabs button.is-on:not(.is-pad) { outline: none; }
+.gs.dr-panel .ride-b-tabs button.is-on:not(.is-pick) { outline: none; }
 .dr-bars[hidden] { display: none; }
 .dr-bars div { display: grid; grid-template-columns: 88px 1fr 72px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }
@@ -98,7 +98,6 @@ const CSS = `
   .dr-panel .ride-b-tabs { margin-top: 0; } .dr-panel .ride-b-rows > div:nth-child(n + 4):not(.is-me) { display: none; }
   .dr-grade { width: 40px; height: 40px; font-size: 27px; border-width: 4px; }
   .dr-duel b { font-size: 32px; }
-  .dr-panel .gs-acts button:not(.gs-go) { font-size: 12.5px; }
   .dr-slide { transform: scale(.7); transform-origin: 50% 0; top: 4%; }
   .dr-vs { min-width: 0; padding: 5px 10px; top: 76px; font-size: 12px; }
   .dr-vs b { font-size: 16px; }

@@ -45,6 +45,7 @@ import {
 } from '../src/net/link.js';
 import { Peers } from '../src/net/peers.js';
 import { RoomSession } from '../src/net/room.js';
+import { QUIET_MS } from '../src/game/rideround.js';
 import {
   CODE_RE, JOIN_TOKEN_MS, addressInRoom, addressOutOfRoom, craftForRoom, isBuiltInWorld, normaliseCode,
   readRoomAddress, roomUrl, takeJoinToken, worldParamsOf, writeJoinToken,
@@ -512,6 +513,12 @@ console.log('room links');
   check('and never from the future', takeJoinToken(store, 'K7QX2M', 4000) === null);
   writeJoinToken(store, { code: 'K7QX2M', invite: '<script>' }, 1000);
   check('a stored invite that is not one is dropped', same(takeJoinToken(store, 'K7QX2M', 1200), { code: 'K7QX2M', invite: '', own: null }));
+  /* The map a reload was for: a page that comes up on another one has been
+   * sent already, and says so instead of going round again (joinNow). */
+  writeJoinToken(store, { code: 'K7QX2M', invite, map: 'gtparco', as: 'quad' }, 1000);
+  check('a press says which map it was carried to, and that its pilot films', same(takeJoinToken(store, 'K7QX2M', 1200), {
+    code: 'K7QX2M', invite, own: null, map: 'gtparco', as: 'quad',
+  }));
   /* The way back into the pilot's own room from another world (backToRoom
    * in together.js): the press says whose room it is, with what the
    * connecting page reads and nothing else of the room's. */
@@ -1284,6 +1291,20 @@ console.log('when things go wrong');
     check('a pilot who stops dead is drawn where they stopped, not carried on past it',
       Math.abs(drawn.px - 1.8) < 0.02, `drawn at ${drawn.px && drawn.px.toFixed(3)}, stopped at 1.800`);
     check('and that costs one pose at rest, no more', afterStop <= 1, `${afterStop} poses after the stop`);
+    /* A car waiting on the grid is not one that has gone: it is said again
+     * well inside the time a page takes an unheard one off the road in. */
+    let last = clock;
+    let longest = 0;
+    const before = sent.length;
+    for (let f = 0; f < 300; f += 1) {
+      clock += 1000 / 60;
+      if (parked.uplink(1.8, 0.1, 2, 0, 0, 0, 1, true, 0, 0x20)) {
+        longest = Math.max(longest, clock - last);
+        last = clock;
+      }
+    }
+    check('a rider at rest is said over and over, three times before they could be missed', longest > 0 && longest * 3 < QUIET_MS, `${Math.round(longest)} ms apart at most`);
+    check('at a few poses a second and no more', sent.length - before <= 20, `${sent.length - before} in 5 s`);
     parked.link.leave();
   }
 

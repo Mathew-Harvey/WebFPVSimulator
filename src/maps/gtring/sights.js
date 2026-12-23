@@ -1805,6 +1805,38 @@ function castle(Y, x, z, k, hill) {
     G.box(i % 2 ? S : shade(S, 0.95), -l, l, -0.9 * k, 0.9 * k, -9, high[i] * k * 0.8, { k: 'stone', solid: 'castle wall' });
     G.box(shade(S, 1.06), -l * 0.4, l * 0.5, -0.9 * k, 0.9 * k, high[i] * k * 0.8, (high[i] + 1.3) * k * 0.8, { k: 'stone' });
   }
+  /* THE GATE in it, two stumps and an arch between them, wide enough for a
+   * cart and for a quad */
+  {
+    const m = (9.5 / n) * 6.28318;
+    const G = F.to(Math.cos(m) * r * 0.97, Math.sin(m) * r * 0.97, 0, m + Math.PI / 2);
+    const l = r * Math.sin(3.14159 / n) + 0.3;
+    const g = Math.max(...[-3, 0, 3].flatMap((u) => [-1.6, 0, 1.6].map((v) => {
+      const p = G.at(u, 0, v);
+      return hill ? y - 1 : Y.foot(p[0], p[2]);
+    }))) - y;
+    const t = 1.5 * k;
+    for (const s of [-1, 1]) {
+      const [a, b] = s < 0 ? [-l, -3.8] : [3.8, l];
+      G.box(shade(S, 1.04), a, b, -t, t, -9, g + 9.6, { k: 'stone', solid: 'castle gate' });
+      for (let q = 0; q < 3; q += 1) {
+        const u = a + ((b - a) * (q + 0.5)) / 3;
+        G.box(S, u - 0.12 * (b - a), u + 0.12 * (b - a), -t, t, g + 9.6, g + 11, { k: 'stone' });
+      }
+    }
+    G.box(S, -3.8, 3.8, -t * 0.8, t * 0.8, g + 6.6, g + 9.2, { k: 'stone', under: true, low: shade(S, 0.55), solid: 'castle gate' });
+    for (const v of [-t * 0.8 - 0.02, t * 0.8 + 0.02]) {
+      /* the round of the arch, in its two corners */
+      for (const s of [-1, 1]) {
+        const P = [[s * 3.8, g + 4.4, v], [s * 3.8, g + 6.6, v], [s * 1.4, g + 6.6, v], [s * 2.9, g + 6, v]];
+        G.quad(shade(S, 0.9), ...(s * v > 0 ? P : [P[1], P[0], P[3], P[2]]));
+      }
+    }
+    const c = G.at(0, 0, 0);
+    Y.tools.gaps.push({
+      x: c[0], z: c[2], w: 5.4, h0: y + g + 0.4, h1: y + g + 5.6, along: Math.abs(G.hx) > Math.abs(G.hz) ? 'x' : 'z', name: 'Castle gate',
+    });
+  }
   for (const [a, h, q] of [[0.1, 11, 3.6], [2.55, 13, 4], [4.35, 6, 3.6]]) {
     F.lathe([S, shade(S, 1.08)], Math.cos(a) * r, Math.sin(a) * r, [[q * k, -9], [q * k * 0.94, h * k * 0.8], [0, h * k * 0.8]], 12, 'stone');
     F.solid(Math.cos(a) * r - q * 0.8 * k, Math.cos(a) * r + q * 0.8 * k, Math.sin(a) * r - q * 0.8 * k, Math.sin(a) * r + q * 0.8 * k, -9, h * k * 0.8, 'castle tower');
@@ -1983,6 +2015,76 @@ function crescent(Y, t) {
   Y.claim(t, 3);
 }
 
+/* A STEEL FRAME OVER A LANE by the road: the way in with its three booths,
+ * the way out. It spans whichever of its two sides is the longer. */
+function portal(Y, t, name, lanes) {
+  const cut = cutBack(Y.C, t, 0.6);
+  if (!cut) {
+    return;
+  }
+  const long = t.along > t.across;
+  const half = long ? t.along : (cut[1] - cut[0]) / 2;
+  const G = Y.frame(t, 'mid', cut).to(0, (cut[0] + cut[1]) / 2, 0, long ? 0 : Math.PI / 2);
+  const y = (u, v = 0) => {
+    const p = G.at(u, 0, v);
+    return Y.foot(p[0], p[2]) - G.y;
+  };
+  const H = Math.max(y(-half), y(0), y(half)) + 4.6;
+  const c = 0xe9e6df;
+  for (let k = 0; k <= lanes; k += 1) {
+    const u = -half + (2 * half * k) / lanes;
+    const f = y(u) - 0.6;
+    G.box(c, u - 0.16, u + 0.16, -0.16, 0.16, f, H, { bare: 't' });
+    G.solid(u - 0.18, u + 0.18, -0.18, 0.18, f, H, 'gate post');
+    if (lanes > 1 && k) {
+      /* somebody in each to take the money, and an arm that is up */
+      const e = y(u - 0.8, 1.6);
+      G.box([0x2d5fa8, RED, 0x2f7f68][k % 3], u - 1, u + 0.1, 0.5, 2.6, e - 0.4, e + 2.5, { k: 'plain', top: WHITE, solid: 'toll booth' });
+      G.box(0x9fc6dc, u - 1.03, u + 0.13, 0.7, 2.4, e + 1.1, e + 2, {});
+      G.bar(RED, [u - 0.5, e + 0.9, 0.3], [u - 1.1, e + 3.4, 0.3], 0.14);
+    }
+  }
+  G.box(c, -half - 0.3, half + 0.3, -0.9, lanes > 1 ? 3 : 0.9, H, H + 0.5, { topK: 'sheet', under: true, low: 0xb9b4b2, solid: 'gate roof' });
+  G.box(NAVY, -half * 0.7, half * 0.7, -0.98, -0.9, H - 0.1, H + 0.9, {});
+  Y.board(G, 0, H + 0.4, -1, Math.min(9, half * 1.3), 0.86, 'ringS');
+  const w = (2 * half) / lanes;
+  const m = lanes > 1 ? -half + w * 0.5 - 0.5 : 0;
+  const p = G.at(m, 0, 0);
+  const g = Math.max(y(m - w * 0.3), y(m), y(m + w * 0.3));
+  Y.tools.gaps.push({
+    x: p[0], z: p[2], w: Math.min(7, w - (lanes > 1 ? 1.6 : 1.2)), h0: G.y + g + 0.3, h1: G.y + H - 0.3, along: Math.abs(G.hx) > Math.abs(G.hz) ? 'x' : 'z', name,
+  });
+  Y.claim(t, 1);
+}
+
+/* THE FILLING STATION over the road from the straight, where everybody who
+ * drives here queues: a white roof on four posts, a stripe round it, pumps. */
+function station(Y, t) {
+  const F = Y.frame(t, 'mid');
+  const L = t.along;
+  const W = t.across;
+  const H = 5.4;
+  F.box(WHITE, -L, L, -W, W, H, H + 1, { topK: 'sheet', under: true, low: 0xe9e5de, solid: 'station roof' });
+  F.box(0x2d5fa8, -L - 0.05, L + 0.05, -W - 0.05, W + 0.05, H + 0.2, H + 0.55, { bare: 't' });
+  for (const u of [-L * 0.62, L * 0.62]) {
+    for (const v of [-W * 0.45, W * 0.45]) {
+      F.box(STEEL, u - 0.2, u + 0.2, v - 0.2, v + 0.2, F.lo - 0.6, H, { bare: 't' });
+      F.solid(u - 0.2, u + 0.2, v - 0.2, v + 0.2, F.lo - 0.6, H, 'station post');
+      F.box(0xd2ccc6, u - 2.4, u + 2.4, v - 0.5, v + 0.5, F.lo - 0.4, 0.2, {});
+      for (const e of [-1.4, 1.4]) {
+        F.box(RED, u + e - 0.4, u + e + 0.4, v - 0.3, v + 0.3, 0.2, 1.9, { top: WHITE, solid: 'pump' });
+        F.box(0xf3efe6, u + e - 0.3, u + e + 0.3, v - 0.33, v + 0.33, 1, 1.6, {});
+      }
+    }
+  }
+  [[-L * 0.2, 0, 1], [L * 0.62, 0, 2], [L * 0.2, -W * 0.8, 4]].forEach(([u, v, k]) => parkedCar(F.to(u, v), [0, WHITE, 0xd9372f, 0, 0x2d5fa8][k]));
+  const p = F.at(-L * 0.05, 0, 0);
+  Y.tools.gaps.push({
+    x: p[0], z: p[2], w: L * 0.7, h0: F.y + Math.max(1.8, F.hi + 1.8), h1: F.y + H - 0.2, along: Math.abs(F.hx) > Math.abs(F.hz) ? 'x' : 'z', name: 'Filling station',
+  });
+  Y.claim(t);
+}
+
 /* A picture for a block of a terrace: what colour the step is at u and v,
  * nought to one across and up. Flags of ours. */
 const FLAGS = [
@@ -2035,6 +2137,18 @@ function eifel(Y) {
     take(t) {
       if (t.kind === 'tower' && has(t, /roller coaster/)) {
         coaster(Y, t);
+        return true;
+      }
+      if (t.kind === 'gantry' && has(t, /gate lane|toll gate|way out/)) {
+        if (has(t, /toll/)) {
+          portal(Y, t, 'Toll gate', 3);
+        } else {
+          portal(Y, t, has(t, /way out/) ? 'Way out' : 'Way in', 1);
+        }
+        return true;
+      }
+      if (t.kind === 'roofed' && has(t, /fuel pumps/)) {
+        station(Y, t);
         return true;
       }
       if (t.kind === 'sign' && has(t, /coaster rails|rails of a roller coaster/)) {

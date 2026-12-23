@@ -815,7 +815,7 @@ export function keepMesh(list, day) {
     const e = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
     const f = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
     const lit = (e[1] * f[2] - e[2] * f[1]) * sx + (e[2] * f[0] - e[0] * f[2]) * sy + (e[0] * f[1] - e[1] * f[0]) * sz > 0;
-    const c = hue(q.c).map((v, i) => v * (lit ? 0.55 : 0.2) + air[i] * (lit ? 0.3 : 0.36));
+    const c = hue(q.c).map((v, i) => v * (lit ? 0.6 : 0.3) + air[i] * (lit ? 0.28 : 0.32));
     for (const P of [A, B, C, A, C, D]) {
       const k = Math.max(0, Math.min(1, 1.15 - (P[1] - low) / 78));
       pos.push(...P);

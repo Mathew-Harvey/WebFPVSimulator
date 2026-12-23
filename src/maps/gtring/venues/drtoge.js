@@ -46,6 +46,10 @@ const PINS = [[0, 1046, 1094, 1], [1, 1938, 1990, -1], [0, 2700, 2744, 1], [1, 2
 const LAMPS = [
   [1, 292, 1.1], [1, 420, 1], [1, 474, 1], [0, 1070, 1.1], [1, 1964, 1.1], [0, 2596, 0.9], [0, 2722, 1.15], [1, 2822, 1.15], [0, 2946, 1.15], [1, 3040, 1.15], [0, 3128, 1], [0, 3216, 0.9], [0, 3318, 1.1], [1, 3420, 1.1], [0, 3500, 1], [0, 3556, 1], [1, 3642, 1.1], [0, 640, 0.9], [1, 812, 0.9], [1, 1430, 0.9], [0, 2204, 0.9], [1, 2480, 0.9], [0, 60, 0.9],
 ];
+/* How far past the edge of the tar the rail is, m, and more round the five
+ * hairpins, where the bench was cut wider: it is what a tail needs. What else
+ * stands there stands behind it. */
+const RAIL = (s) => (s > 2690 ? 2.2 : 1.5);
 const AMBER = 0xffc877;
 
 export default {
@@ -103,19 +107,19 @@ export default {
 
     /* ---------------- the road's own furniture ---------------- */
     for (const [side, a, b] of RAILS) {
-      K.line({ kind: 'armco', at: run(side, a, b, 0.86), face: side ? -1 : 1, every: 4.4, colour: 0xe8e6de, name: 'guard rail' });
+      K.line({ kind: 'armco', at: run(side, a, b, RAIL(a)), face: side ? -1 : 1, every: 4.4, colour: 0xe8e6de, name: 'guard rail' });
     }
     for (const [side, a, b] of WALLS) {
       K.line({ kind: 'concrete', at: run(side, a, b, 1.5), high: 1.7, plain: true, colour: 0xaaa697, name: 'retaining wall' });
     }
     for (const [side, a, b, way] of PINS) {
       /* which way it goes, in arrows, behind the rail where a car looks */
-      K.line({ kind: 'boards', at: run(side, a, b, 1.5, 3.6), high: 1.62, band: [0.98, 1.54], prints: [way > 0 ? 'chevR' : 'chevL'], each: 3.6, face: side ? -1 : 1, name: 'arrow boards' });
+      K.line({ kind: 'boards', at: run(side, a, b, RAIL(a) + 0.6, 3.6), high: 1.62, band: [0.98, 1.54], prints: [way > 0 ? 'chevR' : 'chevL'], each: 3.6, face: side ? -1 : 1, name: 'arrow boards' });
     }
     /* the line down the middle: yellow, for nobody passes here */
     for (const [a, b] of [[4, 282], [282, 1040], [1040, 1932], [1932, 2690], [2690, 3280], [3280, 3798]]) {
       const at = [];
-      for (let s = a; s <= b; s += 3) {
+      for (let s = a; s <= b; s += 1.5) {
         const p = K.pointAt(s, 0, {});
         at.push(p.x, p.z);
       }
@@ -160,7 +164,7 @@ export default {
     /* on the outside behind the rail, and on the grass in the crook of it */
     for (const [side, a, b] of PINS.slice(0, 8)) {
       for (let s = a - 8; s < b + 8; s += R.range(1.3, 3.4)) {
-        const p = spot(s, side, R.range(2.0, 3.0));
+        const p = spot(s, side, RAIL(s) + R.range(1.1, 1.9));
         stand(p.x, p.z, 0.45);
       }
       const m = spot((a + b) / 2, 1 - side, R.range(4.6, 5));
@@ -183,21 +187,21 @@ export default {
  * the light it throws (../venuenight.js). */
 function lamp(K, s, side, k, half) {
   const g = side ? 1 : -1;
-  const F = K.lap(s, g * (half(s) + 1.7));
+  const F = K.lap(s, g * (half(s) + RAIL(s) + 0.5));
   const y = K.G.floor(F.x, F.z) - F.y;
   const H = y + 7.4;
   F.post('dhMetal', 0, 0, y - 0.5, H, 0.085, { name: 'lamp post' });
-  F.bar('dhMetal', [0, H - 0.05, 0], [0, H + 0.35, -g * 2.0], 0.05, { solid: true, name: 'lamp arm' });
-  F.box('dhMetal', -0.17, H + 0.3, -g * 2.0 - 0.34, 0.17, H + 0.46, -g * 2.0 + 0.34, { solid: false, foot: false });
-  F.box('dhWindowLit', -0.14, H + 0.24, -g * 2.0 - 0.3, 0.14, H + 0.31, -g * 2.0 + 0.3, { solid: false, foot: true });
-  const p = F.p(0, H + 0.24, -g * 2.0);
+  F.bar('dhMetal', [0, H - 0.05, 0], [0, H + 0.35, -g * 2.6], 0.05, { solid: true, name: 'lamp arm' });
+  F.box('dhMetal', -0.17, H + 0.3, -g * 2.6 - 0.34, 0.17, H + 0.46, -g * 2.6 + 0.34, { solid: false, foot: false });
+  F.box('dhWindowLit', -0.14, H + 0.24, -g * 2.6 - 0.3, 0.14, H + 0.31, -g * 2.6 + 0.3, { solid: false, foot: true });
+  const p = F.p(0, H + 0.24, -g * 2.6);
   K.B.glow.push({ x: p[0], y: p[1], z: p[2], r: 9.5, hex: AMBER, k });
 }
 
 /* The round mirror on an orange post that says who is coming up. */
 function mirror(K, s, side, half) {
   const g = side ? 1 : -1;
-  const F = K.lap(s, g * (half(s) + 1.35));
+  const F = K.lap(s, g * (half(s) + RAIL(s) + 0.45));
   const y = K.G.floor(F.x, F.z) - F.y;
   F.post('dhOrange', 0, 0, y - 0.5, y + 2.9, 0.045, { name: 'mirror post' });
   const disc = (m, r, v) => {
@@ -215,7 +219,7 @@ function mirror(K, s, side, half) {
 /* A square stood on its corner, yellow, for what is coming. */
 function sign(K, s, side, m, half) {
   const g = side ? 1 : -1;
-  const F = K.lap(s, g * (half(s) + 1.4));
+  const F = K.lap(s, g * (half(s) + 1.8));
   const y = K.G.floor(F.x, F.z) - F.y;
   F.post('dhMetal', 0, 0, y - 0.5, y + 2.7, 0.04, { name: 'sign post' });
   F.sheet(m, [[-0.05, y + 1.7, 0], [-0.05, y + 2.2, 0.5], [-0.05, y + 2.7, 0], [-0.05, y + 2.2, -0.5]]);
@@ -224,13 +228,13 @@ function sign(K, s, side, m, half) {
 
 /* The blue board over the road that says which way the town is. */
 function overhead(K, half) {
-  const F = K.lap(2578, -(half(2578) + 1.6));
+  const F = K.lap(2578, -(half(2578) + 1.9));
   const y = K.G.floor(F.x, F.z) - F.y;
   F.post('dhMetal', 0, 0, y - 0.6, 7.2, 0.13, { name: 'sign post' });
-  F.bar('dhMetal', [0, 6.9, 0], [0, 6.9, 5.0], 0.07, { solid: true, name: 'sign arm' });
-  F.bar('dhMetal', [0, 5.7, 0], [0, 5.7, 5.0], 0.07, { solid: true, name: 'sign arm' });
-  F.box('dhShutterBlue', -0.14, 5.3, 1.6, -0.06, 7.2, 5.0, { name: 'road sign', foot: true });
-  F.print('u-', -0.14, 3.3, 5.5, 3.1, 1.5, 'two');
+  F.bar('dhMetal', [0, 6.9, 0], [0, 6.9, 5.3], 0.07, { solid: true, name: 'sign arm' });
+  F.bar('dhMetal', [0, 5.7, 0], [0, 5.7, 5.3], 0.07, { solid: true, name: 'sign arm' });
+  F.box('dhShutterBlue', -0.14, 5.3, 1.9, -0.06, 7.2, 5.3, { name: 'road sign', foot: true });
+  F.print('u-', -0.14, 3.6, 5.5, 3.1, 1.5, 'two');
   K.gap(F.sub(0, 0, 1), 3.3, 0, 3.2, 0.4, 5.2, 'Under the road sign');
 }
 
@@ -355,7 +359,6 @@ function pad(K, dress) {
   const [x, z] = [-58.6, -322];
   const o = (a, b) => [x + a * 0.83 + b * 0.56, z - a * 0.56 + b * 0.83];
   const L = (...p) => dress.lines.push(['yellow', 0.3, ...p.flatMap(([a, b]) => o(a, b))]);
-  dress.areas.length = Math.max(dress.areas.length, 0);
   L([-7, -8.5], [-7, 8.5]);
   L([7, -8.5], [7, 8.5]);
   const ring = [];

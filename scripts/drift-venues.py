@@ -114,7 +114,9 @@ SITES = {
     'drtoge': dict(
         says='the lower half of a mountain road, down to a hot spring town', origin=(36.49626, 138.90506), reach=900, japan=True, open=True,
         ways=[-691869703, -1574747382, -1576969851, -1576969852, -1574747381], part=(2430, 6260), astray=[(-296, 360, 30)], start=(0, 0), lead=14, half=(3.1, 4.7), verge=3.2, lam=1.0,
-        trace='bench', hands=[(-302.5, 354.8), (-296, 356.2)], margin=130, beyond=3000, bumps=4, osmwood=False, tones=dict(dark=118, pale=196, dry=24),
+        trace='bench', hands=[(-302.5, 354.8), (-296, 356.2)], margin=130, beyond=3000, bumps=4, osmwood=False,
+        # what is kept cut below the lookout, or there is nothing to look at
+        cover=[('.', 84, 398, 96, 396, 116, 404, 124, 420, 116, 440, 96, 446, 86, 436, 93, 424, 92, 412)], tones=dict(dark=118, pale=196, dry=24),
     ),
 }
 

@@ -35,7 +35,7 @@ export const STRETCHES = {
   /* and the drift places (../../maps/gtring/venues.js): what is judged there
    * first */
   drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],
-  drtoge: [['The Five Hairpins', 2600, 3480], ['The Long Hairpin', 1840, 2360], ['Fox Bend', 840, 1290], ['The Lookout', 200, 760]],
+  drtoge: [['The Five Hairpins', 2600, 3480], ['The Long Hairpin', 1840, 2360], ['The Top Hairpin', 930, 1330]],
 };
 const LAP = 'The whole lap';
 const RIM = 0.14;

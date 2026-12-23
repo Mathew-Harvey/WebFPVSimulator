@@ -80234,3 +80234,5 @@ The release thread asked the ride's touch check at 740 by 360 and 360 by 640, an
 Looked at in pictures at both small sizes, before and after. Checks on this tree: ridetouch at five sizes (90), `minigames-check --only=ride`, `--only=surftouch` (it shares the results' styles), `lint:responsive`, `lint:boot`. `verify` was not run: nothing but style and a check moved here. No held phone has been tried.
 
 For the latency rule: no change. Style rules on pages and a tip, nothing in a frame, the input path or the step.
+
+**The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.

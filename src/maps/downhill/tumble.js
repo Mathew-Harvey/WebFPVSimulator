@@ -168,7 +168,8 @@ export class Tumble {
    * joints in the world, both as last drawn; `f` the fall: v how fast it went
    * the way (hx, hz), vy how fast up, `spin` how fast it was turning in the
    * world, rad/s, and `dug` if it was off the trail; `floor(x, z)` the ground
-   * and `boxes` what stands near, [x0, y0, z0, x1, y1, z1] each.
+   * and `boxes` what stands near, [x0, y0, z0, x1, y1, z1] each, with a
+   * `rod` { a, b, r } on one that is round.
    */
   start(M, at, f, hx, hz, floor, boxes) {
     const { p, q, v } = this;
@@ -628,12 +629,32 @@ export class Tumble {
       if (p[o] < B[0] - r || p[o] > B[3] + r || p[o + 1] < B[1] - r || p[o + 1] > B[4] + r || p[o + 2] < B[2] - r || p[o + 2] > B[5] + r) {
         continue;
       }
-      const dx = p[o] - clamp(p[o], B[0], B[3]);
-      const dy = p[o + 1] - clamp(p[o + 1], B[1], B[4]);
-      const dz = p[o + 2] - clamp(p[o + 2], B[2], B[5]);
+      let dx = p[o] - clamp(p[o], B[0], B[3]);
+      let dy = p[o + 1] - clamp(p[o + 1], B[1], B[4]);
+      let dz = p[o + 2] - clamp(p[o + 2], B[2], B[5]);
+      const R = B.rod;
+      if (R) {
+        /* a rail, a post or a trunk: the nearest of its middle, and round */
+        const ex = R.b[0] - R.a[0];
+        const ey = R.b[1] - R.a[1];
+        const ez = R.b[2] - R.a[2];
+        const e = ex * ex + ey * ey + ez * ez;
+        const u = e > 1e-9 ? clamp(((p[o] - R.a[0]) * ex + (p[o + 1] - R.a[1]) * ey + (p[o + 2] - R.a[2]) * ez) / e, 0, 1) : 0;
+        dx = p[o] - R.a[0] - ex * u;
+        dy = p[o + 1] - R.a[1] - ey * u;
+        dz = p[o + 2] - R.a[2] - ez * u;
+      }
       const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
       let c;
-      if (l > 1e-6) {
+      if (R) {
+        if (l > r + R.r || l < 1e-6) {
+          continue;
+        }
+        n[0] = dx / l;
+        n[1] = dy / l;
+        n[2] = dz / l;
+        c = r + R.r - l;
+      } else if (l > 1e-6) {
         if (l > r) {
           continue;
         }

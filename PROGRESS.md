@@ -82317,3 +82317,23 @@ node that is there now. Drift and GT already did this; surf did not and its thre
 Measured here over 14 s of riding, a frame: styles 1.07 ms before and 0.12 after, script and layout the same. LATENCY: about 0.9 ms
 of main thread a frame LESS, on every bike track and preset, more on a slower processor. Whether Plan du Loup is freed by it is for a second
 reading on that PC. `minigames-check --only=rideloads` holds it: the clock runs and no node is put in for it.
+
+## 2026-12-24: the bikes, a third watch: the camera in the hairpins, and a line in the grass
+
+Found by riding all of Plan du Loup and Kaiserhang frame by frame and asking where the lens moved more than a third of a metre from the rider in
+one picture. Not a thing the owner had named; his 06:41Z note asks for these.
+
+- In the hairpins the camera went from 3.6 m to 0.8 m behind the rider in one frame and crept back, four times on Plan du Loup and
+  five on Kaiserhang. What stood "in the way" was a fence rail four centimetres thick: `sight.js` filed everything round by the
+  box it fits in, and a rail that runs down a hillside fits in one three metres a side. A rail, a trunk and a crown are asked
+  as what they are now, and nothing under twelve centimetres is taken to hide a rider. None on any of the ten now (Mont Boreal and Mont Renard had none before either).
+- The crash read the same boxes, so a rider who came off beside a sloping fence hit a block that was not there. It meets the
+  rail (`rod` in `tumble.js`).
+- What still does stand in the way brings the camera in over a few frames, and at once only where the lens would be in the
+  wall itself.
+- On Mont Boreal's seven grass stretches the trail was all grass: the bare line was worked out from the trail's width and a narrow
+  trail had none, so there was nothing to follow. It is there at any width now.
+
+CHECKS: three more in `check:downhill` (a lens past a rail, not through a trunk, a wall or a crown, and a fall that meets the rail and not
+its box). LATENCY: no change. The camera asks for a clear view as often as it did, twice more only while something is in the
+way, and the shader has one `max` more on the trail.

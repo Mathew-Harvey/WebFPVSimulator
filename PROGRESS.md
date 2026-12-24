@@ -81477,6 +81477,13 @@ it.
 - LATENCY: no change to flight. The keeper judges at the end of a run, lap, wave or take and writes its record after a zero timeout; the toast module loads on the first unlock. The page is fetched by its button.
 - Page check, `minigames-check --only=achievements` (new `sceneAchievements`), run for all four games, one at a time: the track page has an Achievements button before Back; a real mouse press, the arrows plus Enter, and a pad's A each open the page on the game's own tab; Escape and a pad's B shut it with the track page still up and the button under the finger; B on the track page still leaves it afterwards; nothing of the page is fetched before the button is pressed. Then an achievement earned by playing each game the way its own scene does (a GT practice lap with the bot driver, a drift run finished, the bike's line crossed, a surf heat by the bot): the keeper holds it in `webfpv.mini.v1` and the toast shows. No page error. What was not done: a person at a wheel or a pad; the Steam build's window.
 
+
+
+## 2026-12-24: self verification of the joined release tree (Mat: "we good, do a self verfication run")
+
+Run on cff92679 plus 0675f052. Found: `src/fresh.js` as joined was missing achievement modules, so `lint:preload` and `check:fresh` (25 passed, 2 failed) failed there and passed on the tree before the achievements. Those modules would load at their bare address and a browser could keep an old copy across a deploy. Regenerated with `node scripts/gen-preload.js`: `lint:preload` passes and `check:fresh` is 27 of 27.
+Second find, serious: with the Achievements page open, only Escape stayed on it. Every other key went to the track page under it, so Enter on the page's own Back button, or a pad's A, started a game behind the page, and a pad could not change tab or scroll at all. The first page check passed because it only asked how the page closes. `minipage.js` now keeps every key: left and right walk Back and the tabs, up and down scroll, Enter and Space press what has the focus. Six new checks in `sceneAchievements` (five failed on the old code for the car's page) and the four games pass. The per game names `--only=achievements-<game>` are also registered, which the joined script's scene list needed. Latency: no change, the handler exists only while the page is open.
+
 ## 2026-12-24: the partners in all four mini games, a first lesson in every one, and every button yours to move
 
 The owner asked, 2026-12-23 23:43Z: "before i do, check: 1. is there full controller super 2. is there full steam deck
@@ -81555,3 +81562,4 @@ Checks that had gone stale, and so could not catch anything:
   `check:hostwhoop` counted Copy link as a second way to fly. `lint:memory` did not know Sunnyfield's inked water.
 
 LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
+

@@ -82984,3 +82984,34 @@ Latency: no draw, pass or texture fetch is added. Smoke coloured in, behind the 
 
 Checked: check:venues 80, check:filmed 35, minigames-check drive 61, drivesound 17, drivetouch 18, drivecircuit 17, gt 61, gtfilm 27,
 tracks 67, lint:preload, lint:i18n. verify was not run: nothing in the plant, the module or the build is touched.
+
+## 2026-12-24: GT, night round B: the sky, the seat, the back of the car
+
+The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting". All nine
+tracks were looked at from behind the car, from the seat, from the quad and on Low, and the weakest things put right, worst first.
+
+THE SKY. Every map of the race and the drift places has had heaped clouds in it all along and nobody has seen one: `sunInSky`
+(`src/maps/downhill/light.js`) paints the dome after everything in front of it, and the clouds write no depth, so it went over them. The
+surf had found that for itself. `skyOver` in `src/maps/gtring/horizon.js` draws them after it, at its distance, swells their round puffs
+into billows once as the map is made, and turns the ring of them a different way for every map. The high streak cloud ends in points
+(`CIRRUS_TAPER` in `src/render/comicsky.js`) where it stopped at a straight line; no other map's shader changes.
+
+THE SEAT. The strip across the windscreen is half as deep and the mirror hangs higher, so neither is over the road ahead: about a
+tenth more of the glass is glass, and the mirror's foot is clear of where the road goes to. The names on it moved to where the mirror is not.
+
+ALSO: the Okami has a tail with something on it, slicks are the colour of rubber, Reiho's grass is straw and not custard, the camera
+behind looks lower and wider when a car on one's tail pushes it in, the covers of all nine are taken again.
+
+LOUDNESS. The release thread had `check:loud` read 10.2 dB over a quad once and 5.5 the next time. Both were right: the seven seconds
+it hears fall on the launch, flat out in the middle of the field, which is 5 dB over the quietest seven of the lap (rendered: -18.7
+against -24.1). `LOUD` is 0.32 where it was 0.36, one dB; three runs read 5.3, 8.2 and 6.1. The limit was not touched.
+
+LATENCY, no GPU here so proxies, this tree and the one before in turn at six places on Ryusei Ring: the same draws and the same
+triangles; a picture drawn by the processor 201 ms and 201 on High, 23.5 and 24.4 on Low, inside what two runs of one tree differ by. No
+pass, no texture, no script a frame more. The billows are made once, as the map loads.
+
+CHECKS on this tree: `minigames-check` gt, gtload (new: the clouds are drawn after the sky, on all nine), gtfilm, gtsound, gthours,
+gtcrash and fit; `loud-check` for the race three times; `lint:preload`. `npm run verify` was not run. Nobody has driven it.
+
+LEFT: dust off the grass dies as a string of small balls (the smoke is being redrawn in `src/car/fx.js` by the drift thread). The teasers
+of the eight show the sky without its clouds.

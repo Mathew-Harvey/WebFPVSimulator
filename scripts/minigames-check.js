@@ -4188,6 +4188,12 @@ async function sceneGtLoad() {
       const up = await asks(page).until(`return Boolean(window.__map && window.__map() && window.__map().ready && window.__map().id === '${id}');`, 120000);
       const bad = [...pageErrors(page), ...page.warnings.filter((e) => /GL_INVALID/.test(e))];
       check(`${id} comes up, with no error and nothing refused by the card`, up && bad.length === 0, bad.slice(0, 1).join('').slice(0, 240));
+      /* The sky is painted after all that stands in front of it, and for a week
+       * it went over the clouds too, which leave no depth: no track had one. */
+      const sky = up ? await asks(page).ev(`let dome = null; let heaps = null;
+        window.__mapScene().traverse((o) => { if (o.name === 'comicCumulus') heaps = o; else if (o.material && o.material.uniforms && o.material.uniforms.uTop) dome = o; });
+        return Boolean(dome && heaps && heaps.visible && heaps.parent.visible) && [dome.renderOrder, heaps.renderOrder];`) : null;
+      check('its clouds are drawn after its sky', Boolean(sky) && sky[1] > sky[0], JSON.stringify(sky));
     } finally {
       await page.close();
     }

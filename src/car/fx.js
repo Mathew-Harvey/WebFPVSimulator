@@ -252,7 +252,7 @@ const VERT = /* glsl */ `
          * is seen through one as through the next: it thins toward the lens by
          * there being fewer of them. Thinned by letting more through, the
          * near ones were a flat grey with no drawing in it. */
-        thick = ( 0.76 - 0.3 * over ) * ( 1.0 - smoothstep( 0.72, 1.0, u ) );
+        thick = ( 0.62 + 0.14 * uPall - 0.3 * over ) * ( 1.0 - smoothstep( 0.72, 1.0, u ) );
         lift = 1.17;
         vSoft = 0.07;
         vHaze = 0.2;
@@ -300,6 +300,17 @@ const VERT = /* glsl */ `
         float fast = length( way );
         way /= max( fast, 0.01 );
         out2 += way * dot( out2, way ) * 0.5 * smoothstep( 0.0, 0.6, u ) * min( 1.0, fast * 0.3 );
+        /* A SHORT SLIDE IS A TRAIL. The driver's own run from the tyres to the
+         * lens a metre apart, and before there are enough of them to close in
+         * that was a row of balls: each is drawn out along that line by as
+         * much as lies between it and the next */
+        if ( vOwn > 0.5 ) {
+          float off = max( 0.01, length( mvPosition.xy ) );
+          vec2 run = mvPosition.xy / off;
+          float drawn = ( 1.0 - 0.4 * uPall ) * min( 1.0, 0.8 * off / ( max( 0.8, near - 1.2 ) * max( 0.12, r ) ) );
+          /* longer, and as much narrower: it is no more of the screen */
+          out2 = out2 * ( 1.0 - 0.36 * drawn ) + run * dot( out2, run ) * drawn;
+        }
         /* a heap is one thing with one line round it: the pen is for what is
          * a top, more the higher in the cloud it is, and what is under or
          * inside runs into what is behind it */

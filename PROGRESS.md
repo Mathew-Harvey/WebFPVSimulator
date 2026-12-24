@@ -83958,3 +83958,17 @@ From a look at the last push on a real PC, by the thread that has one.
 - **What went wrong.** rideedges had not been run on the joined tree, and failed
   there: the results page now has the quiet moment it always said it had
   (5670f986), and the check pressed Enter inside it. The check waits 400 ms.
+
+### 2026-12-24 (18:20Z), drifting, round 18: a short slide leaves a trail
+
+- **A short slide left a row of cotton balls.** The driver's own puffs lie about a metre apart from the tyre to the
+  lens, and until there are enough of them to close in, each stood alone: solid, round, with road between. In the
+  chase each is now drawn out along that line by as much as lies between it and the next, narrower by as much, and
+  lets more of the road through until the slide has gone on a while (`src/car/fx.js`, A SHORT SLIDE IS A TRAIL).
+- What went wrong: only drawn out, and not narrower, it was a third more smoke on Low and three quarters more on High.
+- Five browsers of my own picture tools had been left running since the afternoon, one of them because of an
+  environment variable of mine that broke its timeout. Stopped. Any timing taken here since 16:13Z had them beside it.
+
+Latency, by count and not by a clock (no GPU here): smoke coloured pixels as a share of the screen, twelve moments of
+one bend at Hoshizaka in turn with the build before. Low 0.145 to 0.132, most 0.365 to 0.298. High 0.108 to 0.126, most
+0.272 to 0.277. No draw, pass or texture added.

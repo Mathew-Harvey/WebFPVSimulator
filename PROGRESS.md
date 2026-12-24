@@ -82784,3 +82784,10 @@ is a rise: ten times a second the sea is asked where it is, about 0.0005 ms a ti
 CHECKS on this tree: `check:surf` 130, `check:surfsolids` nine spots, `check:water` 27, `check:loud` for surf, `minigames-check` surf,
 surffilm, surfsave, surftouch, hands-surf and tracks, `together-shots --only=surfroom`, the preload, boot, quality, frame, reset, scale
 and i18n lints. `npm run verify` and `check:downhill` were not run.
+
+## 2026-12-24: the eighth version on `test`: the surf's second round
+
+Joined ca98eed4 (surf). Run on adee2e1c: verify 18 of 18 (check 1 cannot run here), check:surf, surfsolids, water, loud, downhill, logos;
+minigames-check surf, surffilm, surfsave, surftouch, hands-surf, tracks, film, ride; together-shots surfroom; lint:preload, lint:i18n. All
+passed. Latency: a quad at a surf spot asks the sea where it is ten times a second, about 0.0005 ms each (the surf thread's own measure),
+which is a rise in flight and waits for the owner's yes before main, with the filmed cars' sound. Not yet timed on a real card.

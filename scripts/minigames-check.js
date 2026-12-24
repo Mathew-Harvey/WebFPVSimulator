@@ -2756,11 +2756,12 @@ async function sceneKeys(game) {
     const mine = await words();
     check('which says the new buttons and not the old', mine.includes(`Right bumper: ${g.said}`) && mine.includes(`X: ${g.legSaid}`) && mine.includes('Right trigger: Camera') && !/A hops|A is the pop/.test(mine), mine.slice(-300));
     await snap(page, `setup-${game}-pad`);
-    for (let i = 0; i < 9 && await ev("const e = document.querySelector('.gs.is-setup .is-on, .gs.is-setup .is-pick'); return !e || !e.classList.contains('gs-go');"); i += 1) {
+    for (let i = 0; i < 9 && await ev("const e = document.querySelector('.gs.is-setup .gs-row.is-on, .gs.is-setup button.is-on, .gs.is-setup .is-pick'); return !e || !e.classList.contains('gs-go');"); i += 1) {
       await hit(13);
     }
+    await snap(page, `setup-${game}-go`);
     await hit(0);
-    await until(`${R} return !(${g.sheet});`, 8000);
+    check('and A on it is away', await until(`${R} return !(${g.sheet});`, 8000));
     const is = [await withPad(5), await withPad(2), await withPad(0), await withPad(7)];
     check('RB goes and X is the legs, and neither A nor RT is either of them', JSON.stringify(is) === '[[1,false],[0,true],[0,false],[0,false]]', JSON.stringify(is));
     const cam = await ev(`${R} return r.camMode;`);
@@ -3177,6 +3178,7 @@ async function sceneSurf() {
     check('the set up page is first, with somebody on those waves behind it', await until(`${R} return Boolean(r.setup) && r.state === 'page' && r.people.self.on;`, 10000));
     const sheet = await ev("return document.querySelector('.gs.is-setup').textContent;");
     check('with the waves, the colours, the help and the camera on it', ['Ryujin Point', 'Set up', 'Waves', 'Heavy', 'Colours', 'Help', 'Assisted', 'Camera', 'Bot quad', 'Film from a quad', 'lets go of the rope'].every((w) => sheet.includes(w)), sheet);
+    await hit(12);
     await hit(12);
     await hit(12);
     await hit(12);
@@ -4937,8 +4939,8 @@ const LESSONS = {
       set('Space', (w === 'jump' && !m.air && m.load < 0.9) || (w === 'pump' && !m.air && !(m.load > 0.4 && m.hollow(m.s) > 0.05)));`,
     order: ['go', 'steer', 'brake', 'jump', 'pump', 'view'],
     pad: ['Right trigger', 'gas'],
-    remap: false,
-    keys: ['Pedal', 'Brake', 'Steering', 'Jump, and pump the dips', 'Backflip, in the air', 'Whip, in the air', 'Camera', 'Start again', 'Assisted or Manual', 'Your best beside you', 'Steady cam', 'Pause'],
+    remap: true,
+    keys: ['Pedal', 'Brake', 'Steer left', 'Steer right', 'Jump, and pump the dips', 'Backflip, in the air', 'Whip left', 'Whip right', 'Camera', 'Start again', 'Help on and off', 'Your best beside you', 'Steady cam', 'Pause'],
     glass: ['Pedal', 'Brake', 'Steering', 'Jump, and pump the dips', 'Backflip, in the air', 'Camera', 'Start again', 'Pause'],
     hud: ['.ride-top', '.ride-strip', '.ride-gauge', '.ride-t-pedal', '.ride-t-brake', '.ride-t-hop', '.ride-t-again', '.ride-t-cam', '.touch-pause'],
   },

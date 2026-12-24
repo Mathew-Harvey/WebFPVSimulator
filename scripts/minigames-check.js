@@ -3855,6 +3855,10 @@ async function sceneGt() {
     const grid = await ev(`${GR} return { phase: r.race.phase, cars: r.race.cars.length, place: r.player.place, laps: r.laps };`);
     check('on the grid, behind the lights', grid.phase === 'grid' && grid.cars >= 6 && grid.place > 1, JSON.stringify(grid));
     await ev("window.__stopAt = null; await window.__lapAt(30, 0.97); return 1;");
+    const cut = JSON.parse(await ev(`${GR} const c = r.player; const was = c.dist; const said = [];
+      const shows = (far) => { c.dist = far; r.race.rank(); r.slowAt = 0; r.towerAt = 0; r.hud.last = {}; r.paint(16, performance.now(), false); said.push([...document.querySelectorAll('.gt-row')].filter((q) => !q.hidden).map((q) => q.querySelector('i').textContent + (q.classList.contains('is-me') ? 'me' : '')).join(' ') + (document.querySelector('.gt-tower').classList.contains('is-cut') ? ' cut' : '')); };
+      shows(9e5); shows(-9e5); c.dist = was; r.race.rank(); r.towerAt = 0; return JSON.stringify([said, r.race.cars.length, r.hud.shown]);`));
+    check('whoever leads is always the first row, and you are always one of them', /^1me /.test(cut[0][0]) && !/cut/.test(cut[0][0]) && /^1 /.test(cut[0][1]) && cut[0][1].includes(`${cut[1]}me`) && /cut/.test(cut[0][1]) === (cut[1] > cut[2]), JSON.stringify(cut));
     const mid = await ev(`${GR} return { phase: r.race.phase, tower: document.querySelectorAll('.gt-tower .gt-row').length, p: document.querySelector('.gt-pos').textContent, v: r.player.speed };`);
     /* off in a race: the lap is gone, and the page says so */
     await ev(`${GR} r.race.events.push({ kind: 'off', car: r.player, t: r.race.clock, lost: true }); r.frame(16, null, false); return 1;`);
@@ -4201,6 +4205,7 @@ async function sceneGtWheel() {
     const small = await dash();
     const rows = JSON.parse(await ev(`${GR} const H = r.hud; const was = [H.rows, H.shown]; const n = (on) => { H.seated(on); return H.shown; }; H.rows = Array.from({ length: 12 }, () => ({ r: { hidden: false } })); const o = [n(false), n(true)]; [H.rows] = was; H.fit(); return JSON.stringify([...o, innerHeight]);`));
     check('the running order ends over the mirror from the seat', rows[1] >= 4 && 180 + rows[1] * 26 <= Math.max(284, rows[2] * 0.52) && rows[1] <= rows[0], rows.join(', '));
+    check('and is the leader and those round you, never a wall of names', rows[0] === 6 && rows[1] <= 6, rows.join(', '));
     check('the gear and the speed are on its screen, and not a second time on the glass', small > 100 && small < 200 && await ev("return [...document.querySelectorAll('.gt-dash :is(.gt-gear, .gt-speed, .gt-revs)')].every((o) => o.getBoundingClientRect().width === 0);"), String(small));
     await ev(`${GR} r.seatNow.wheel = false; r.seatNow.dash = false; return 1;`);
     check('the wheel, the hands and the dash are put away', await until(`${GR} return r.cockpit && !r.cockpit.tilt.visible && !r.cockpit.inside.visible && r.cockpit.group.visible;`, 4000));
@@ -5402,7 +5407,7 @@ const LESSONS = {
     order: ['go', 'brake', 'steer', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Look back', 'Back on the track', 'How much help', 'Racing line', 'Ghost', 'Pause'],
+    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Look back', 'Back on the track', 'More assists', 'Fewer assists', 'Racing line', 'Ghost', 'Pause'],
     glass: ['Steering', 'Gas', 'Brake', 'Camera', 'Back on the track', 'Pause'],
     hud: ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-dash', '.gt-map', '.gt-t-gas', '.gt-t-brake', '.gt-t-cam', '.gt-t-back', '.touch-pause'],
   },
@@ -5516,6 +5521,17 @@ async function sceneLesson(name) {
       const moved = await ev(`${CARD} return card();`);
       check('and on a key of their own it says that one', moved.cap === 'I', JSON.stringify(moved));
       await ev(`${R} r.rig.cfg.keys.binds = {}; r.rig.save(); r.card.clear(); return 1;`);
+    }
+    if (name === 'gt') {
+      /* whoever never makes the move is not left with a card over the road */
+      const let0 = JSON.parse(await ev(`${R} const { Lesson } = await import('/src/game/lesson.js'); const L = new Lesson(r.lesson.moves, {}); L.stay = r.lesson.stay; const N = 60;
+        const g = { R: { k: new Float32Array(N), step: 20, n: N }, player: { at: { i: 0 }, speed: 30, isOff: false, wrong: 0, model: { yawRate: 0, gear: 3 } }, prefs: { manual: false }, race: { phase: 'race', clock: 1 } };
+        for (let i = 25; i < 32; i += 1) g.R.k[i] = 0.02;
+        const up = {}; let late = 0; let end = ''; L.waiting = true; for (let q = 0; q < 900; q += 1) L.look(g, 1 / 60); const waits = Boolean(L.now) && !L.hush; L.waiting = false;
+        for (let q = 0; q < 60 * 80; q += 1) { g.player.at.i = Math.floor((q / 60) * 1.5) % N; L.look(g, 1 / 60); const id = L.now && !(L.hush && L.tick <= 0) ? L.now.id : ''; if (id) up[id] = (up[id] || 0) + 1 / 60; end = id; if (id === 'brake' && g.player.at.i < 13) late += 1; }
+        const over = L.over; L.ran(); L.look(g, 1 / 60); return JSON.stringify({ stay: L.stay, waits, up, late, over, end, again: L.now && L.now.id });`));
+      check('a move that is not made is let be, and a bend spoken of only as it comes', let0.waits && let0.stay <= 8 && let0.late === 0 && let0.end === '' && !let0.over && Math.max(let0.up.go, let0.up.brake, let0.up.steer) < let0.stay + 0.1 && let0.up.brake > 1, JSON.stringify(let0));
+      check('and asked for again the next race', let0.again === 'go', JSON.stringify(let0));
     }
     /* the whole of it, a frame at a time */
     const ran = await ev(`${R} ${CARD} const K = window.__input.keys; const set = (k, on) => (on ? K.add(k) : K.delete(k));

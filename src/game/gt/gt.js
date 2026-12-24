@@ -184,6 +184,15 @@ function drove() {
     return false;
   }
 }
+/* The lesson, if there is one for them. What is not done in this long is let be
+ * till the next race, and a bend is only spoken of as it comes. */
+function lessonOf(prefs, drives) {
+  const L = lessonFor(GT_MOVES, prefs, drives);
+  if (L) {
+    L.stay = 6;
+  }
+  return L;
+}
 /* The light a circuit is raced in (../../maps/gtring/hours.js), and what its
  * own is called: each has the hour it is photographed at. */
 const HOUR_NAMES = {
@@ -249,7 +258,7 @@ export class GtGame {
     this.cars = dh.bikes;
     this.here = dh.here || null;
     this.prefs = readPrefs(ring().id);
-    this.lesson = lessonFor(GT_MOVES, this.prefs, drove);
+    this.lesson = lessonOf(this.prefs, drove);
     this.card = null;
     this.migrate();
     this.save();
@@ -279,7 +288,7 @@ export class GtGame {
      * the seat is come to, is a picture of nothing) */
     this.neck = new Neck();
     this.look = {
-      yaw: 0, dip: 0, dipV: 0, lean: 0, into: 0, fore: 0, pull: 0, up: 0, t: 0, ready: false,
+      yaw: 0, dip: 0, dipV: 0, lean: 0, into: 0, fore: 0, pull: 0, up: 0, near: -1, t: 0, ready: false,
     };
     this.sent = {
       x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false, backs: 0,
@@ -706,7 +715,7 @@ export class GtGame {
       learn: seat ? null : () => {
         teachAgain(this.prefs);
         this.dropCard();
-        this.lesson = lessonFor(GT_MOVES, this.prefs, drove);
+        this.lesson = lessonOf(this.prefs, drove);
         this.save();
         this.begin(true);
       },
@@ -1223,6 +1232,10 @@ export class GtGame {
   }
 
   helpWith(m) {
+    if (this.player.bot) {
+      /* past the line, and driven home for them: that hand has aids of its own */
+      return;
+    }
     Object.assign(m.aids, AIDS[this.prefs.help]);
     /* with all of it on the tyres hold as they do at their best, and a foot
      * that is flat before the lights go out is as good a start as any */
@@ -2453,6 +2466,7 @@ export class GtGame {
       L.yaw = yaw;
       L.pull = 0;
       L.up = p[1];
+      L.near = -1;
       L.ready = true;
     }
     let d = yaw - L.yaw;
@@ -2461,8 +2475,24 @@ export class GtGame {
     L.yaw += d * near(6.5 + v * 0.07);
     L.pull += (clamp((L.fore || 0) * 0.34, -0.55, 0.42) - L.pull) * near(4);
     L.up += (p[1] - L.up) * near(14);
-    const back = (far ? 7.6 : 5.35) + L.pull;
-    const high = far ? 2.55 : 1.82;
+    /* whoever is on your tail, or behind you on the grid, is where the lens
+     * would be, and the foot of the picture is their bonnet: it comes in over
+     * your own car, and up, as far as it takes */
+    const hung = (far ? 7.6 : 5.35) + L.pull;
+    let room = hung;
+    for (const b of this.cars.bikes) {
+      if (b.on && b.k !== this.me) {
+        const x = b.x - p[0];
+        const z = b.z - p[2];
+        const tail = -(x * p[3] + z * p[4]);
+        if (tail > 2 && tail < hung + 2.6 && Math.abs(z * p[3] - x * p[4]) < 1.7) {
+          room = Math.min(room, Math.max(4, tail - 2.7));
+        }
+      }
+    }
+    L.near = L.near < 0 ? hung - room : L.near + (hung - room - L.near) * near(5);
+    const back = hung - L.near;
+    const high = (far ? 2.55 : 1.82) + Math.min(0.42, L.near * 0.32);
     const hx = Math.cos(L.yaw);
     const hz = Math.sin(L.yaw);
     const fast = clamp((v - 12) / 58, 0, 1);
@@ -3107,8 +3137,10 @@ export class GtGame {
     const list = R.order || R.cars;
     /* where there is not the height for everybody, the ones round the player */
     const from = clamp(list.indexOf(c) - (H.shown >> 1), 0, list.length - H.shown);
+    H.flag('cut', H.tower, 'is-cut', from > 0);
     for (let i = 0; i < H.shown; i += 1) {
-      const q = list[from + i];
+      const n = i ? from + i : 0;
+      const q = list[n];
       let gap = '';
       if (q !== c && q.done && c.done) {
         gap = signed(q.time + q.penalty - c.time - c.penalty, 1);
@@ -3116,7 +3148,7 @@ export class GtGame {
         const laps = Math.trunc((q.dist - c.dist) / L);
         gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(R.gapOf(c, q), 1);
       }
-      H.row(i, from + i + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
+      H.row(i, n + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
     }
   }
 

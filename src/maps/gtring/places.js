@@ -690,6 +690,31 @@ export function pits(Y, t, o = {}) {
       for (let q = 0; q < 2; q += 1) {
         F.lathe([0x2c2a33, 0x3a3842, 0x2c2a33, 0x55525e], b - 0.8, v0 + 3 + q * 1.0, [[0.36, y], [0.38, y + 0.5], [0.38, y + 1.1], [0.3, y + 1.32], [0, y + 1.32]], 8);
       }
+      /* its own: the team's colour round the walls with a white line over it,
+       * the car's place painted on the floor, two lengths of lamp overhead,
+       * whose car it is on the wall behind, and somebody there */
+      const f = v0 + 0.5;
+      for (const [y0, y1, c0] of [[0, 1.12, team], [1.12, 1.24, WHITE]]) {
+        F.quad(c0, [a + 0.02, y + y0, back], [a + 0.02, y + y0, f], [a + 0.02, y + y1, f], [a + 0.02, y + y1, back]);
+        F.quad(c0, [b - 0.02, y + y0, f], [b - 0.02, y + y0, back], [b - 0.02, y + y1, back], [b - 0.02, y + y1, f]);
+        if (!open) {
+          F.quad(c0, [b, y + y0, back - 0.27], [a, y + y0, back - 0.27], [a, y + y1, back - 0.27], [b, y + y1, back - 0.27]);
+        }
+      }
+      const mid = (a + b) / 2;
+      const mat = (c0, u, v2, v3, h) => F.quad(c0, [mid - u, y + h, v3], [mid + u, y + h, v3], [mid + u, y + h, v2], [mid - u, y + h, v2]);
+      mat(WHITE, 1.72, v0 + 1.1, v0 + 7.3, 0.036);
+      mat(shade(team, 0.8), 1.6, v0 + 1.22, v0 + 7.18, 0.042);
+      for (const u of [-1.9, 1.9]) {
+        F.quad(0xfff6dc, [mid + u - 0.13, y + 4.14, v0 + 1.2], [mid + u + 0.13, y + 4.14, v0 + 1.2], [mid + u + 0.13, y + 4.14, back - 1.6], [mid + u - 0.13, y + 4.14, back - 1.6], 'lamp');
+      }
+      if (!open) {
+        Y.board(F, mid, y + 2.86, back - 0.3, 5, 0.74, ['tengu', 'shiden', 'raiko', 'okami'][k % 4]);
+      }
+      if (k % 3 !== 1) {
+        Y.person(F, mid - 2.3, y, v0 + 3.2, false);
+        Y.person(F, mid + 2.1, y, v0 + 6.4, false);
+      }
     });
     if (k % 4 !== 2 && B.parked.length < 40) {
       const p = F.at((a + b) / 2, y, v0 + 4.2 + R.range(-0.4, 0.5));

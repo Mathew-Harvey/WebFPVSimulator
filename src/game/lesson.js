@@ -95,7 +95,8 @@ function bendAhead(g, reach) {
  * THE MOVES. `key` is what does it, which capOf writes as the player's own
  * key, button or stick. `says` is given the lesson, for the two or three that
  * are another thing with less help. `skip` where there is no such move with
- * what is picked, and `when` for one that is only asked for in need.
+ * what is picked, `when` for one that is only asked for in need, and `cue` for
+ * when it is worth asking, in a lesson that does not stay up (`stay`).
  */
 export const GT_MOVES = [
   {
@@ -111,6 +112,7 @@ export const GT_MOVES = [
     id: 'brake',
     key: 'brake',
     says: (L) => (L.easy ? 'Brake before the bend. The car helps if you are late' : 'Brake before the bend, while you are still straight'),
+    cue: (g) => bendAhead(g, 220),
     made: (g, L) => {
       const r = slowed(L, L.brake, g.player.speed, 4, 0.14);
       return r > 0 && !g.player.isOff && bendAhead(g, 140) ? r : 0;
@@ -120,6 +122,7 @@ export const GT_MOVES = [
     id: 'steer',
     key: 'steer',
     says: () => 'Turn through the bend, and stay on the road',
+    cue: (g) => bendAhead(g, 90),
     made: (g, L, dt) => turned(L, dt, L.steer, g.player.model.yawRate, !g.player.isOff && g.player.speed > 8) / 0.6,
   },
   {
@@ -250,6 +253,13 @@ export class Lesson {
    * no more of it. */
   constructor(moves, P) {
     this.moves = moves;
+    /* How long a move not made yet is asked for, s, when a game would have it
+     * so. A race is three laps of looking at the road, and the card for a bend
+     * that was never braked for hung over the whole of the first of them. Then
+     * it is let be, with the next one asked for, and is back the next race. */
+    this.stay = Infinity;
+    this.let = new Set();
+    this.hush = false;
     this.P = P;
     this.done = new Set((Array.isArray(P.learnt) ? P.learnt : []).filter((id) => moves.some((m) => m.id === id)));
     this.now = null;
@@ -318,7 +328,7 @@ export class Lesson {
     let first = null;
     for (let i = 0; i < M.length; i += 1) {
       const m = M[i];
-      if (this.done.has(m.id) || (m.skip && m.skip(g))) {
+      if (this.done.has(m.id) || this.let.has(m.id) || (m.skip && m.skip(g))) {
         continue;
       }
       if (m.when) {
@@ -351,6 +361,10 @@ export class Lesson {
       }
     }
     const m = this.next(g, dt);
+    if (!m && this.let.size) {
+      this.now = null;
+      return learnt;
+    }
     if (!m) {
       const last = this.moves[this.moves.length - 1];
       if (this.done.has(last.id)) {
@@ -370,7 +384,8 @@ export class Lesson {
     }
     /* a thing that is only told, and not done with the car, has been read by
      * now: a run is a minute and a half and the card was over all of it */
-    this.told += dt;
+    this.hush = Boolean(this.stay < Infinity && m.cue && !m.cue(g));
+    this.told += this.hush || (this.waiting && m.made) ? 0 : dt;
     if (!m.made && this.told > TOLD) {
       this.did(m.id);
       this.heard = false;
@@ -383,12 +398,15 @@ export class Lesson {
       this.did(m.id);
       this.heard = false;
       learnt = true;
+    } else if (m.made && !m.when && this.told > this.stay && this.ring < 0.05) {
+      this.let.add(m.id);
     }
     return learnt;
   }
 
   /* The end of a run with some of it still to learn. */
   ran() {
+    this.let.clear();
     this.P.lesson = (this.P.lesson || 0) + 1;
     if (this.P.lesson >= RUNS) {
       this.finish();
@@ -641,7 +659,7 @@ export class LessonCard {
 
   /* `cap(key)` names a key as it is on what they are holding. */
   show(L, g, cap, on = true) {
-    const m = on ? L.now : null;
+    const m = on && !(L.hush && L.tick <= 0) ? L.now : null;
     const up = Boolean(m);
     if (this.up !== up) {
       this.up = up;

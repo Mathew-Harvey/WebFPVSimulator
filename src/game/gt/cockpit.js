@@ -79,7 +79,7 @@ const OVER = 1;
 const WIDE = 0.41;
 const BESIDE = 0.17;
 const SLOT = [0.24, 0.76];
-const LONG = 2.3;
+const LONG = 1.8;
 const NEARER = (a, b) => a.back - b.back;
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();

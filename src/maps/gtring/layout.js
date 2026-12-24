@@ -444,6 +444,22 @@ function pits(B, C, set, R, gaps, person, take) {
         B.cyl('dhIron', [a + 4.4 + q * 0.1, y + 0.1 + q * 0.34, z0 + 1.2], [a + 4.4 + q * 0.1, y + 0.42 + q * 0.34, z0 + 1.2], 0.35, 12);
         B.cyl('dhIron', [b - 4.4, y + 0.1 + q * 0.34, z0 + 1.2], [b - 4.4, y + 0.42 + q * 0.34, z0 + 1.2], 0.35, 12);
       }
+      /* the team's colour round the walls with a white line over it, the car's
+       * place painted on the floor, and two lengths of lamp overhead */
+      for (const [y0, y1, c] of [[0, 1.2, team], [1.2, 1.34, 'dhWhite']]) {
+        B.box(c, a, y + y0, z0 + 0.3, a + 0.03, y + y1, z1 - 0.3, { solid: false });
+        B.box(c, b - 0.03, y + y0, z0 + 0.3, b, y + y1, z1 - 0.3, { solid: false });
+      }
+      const mid = (a + b) / 2;
+      B.box('dhWhite', mid - 1.75, y + 0.02, z1 - 9, mid + 1.75, y + 0.03, z1 - 2.8, { solid: false });
+      B.box(team, mid - 1.62, y + 0.03, z1 - 8.87, mid + 1.62, y + 0.04, z1 - 2.93, { solid: false });
+      for (const u of [-3, 3]) {
+        B.box('dhWhite', mid + u - 0.14, y + 4.3, z0 + 1.5, mid + u + 0.14, y + 4.38, z1 - 1.5, { solid: false });
+      }
+      if (k % 3 !== 1) {
+        person(mid - 2.4, y, z1 - 4.4, false);
+        person(mid + 2.2, y, z1 - 7.6, false);
+      }
     });
     if (k % 3 !== 1) {
       B.parked.push({ x: (a + b) / 2, y, z: z1 - 6 + R.range(-0.6, 0.4), hx: 0, hz: 1, livery: k });

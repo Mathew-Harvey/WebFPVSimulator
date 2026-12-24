@@ -82033,6 +82033,20 @@ wheel and pedals set up , i can't see it there like in the drift game. / fix all
 
 Five threads have them: surf, bikes, menus, GT and drift. They join here and go to `test` in one push.
 
+And at 06:34Z, for the same push: "in the surfing and all games, when the filming is over the window should not pop up in the middle
+of the view when i'm flying, cause i migh twant to just keep flying and having fun and ignore the filming / also the people on
+the beach and all the graphics and need to be better fidelity, less roblox more manga, the white water needs to look better also".
+The menus thread has the first and the surf thread the second.
+
+And at 06:37Z: "whem filming the bike game, the rider leans the wrong way into corners and there is no flow feeling, there should be a
+way to whip a jump but turning hard just before the lip like iRL. Also like the surfing the riders body and bike is not moving
+naturally , really put a lot of owork into this." The bikes' thread has it. The bikes and the surf may now follow the menus, the
+drift and the GT in a push of their own.
+
+And at 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the issues i pointed
+out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing, you can
+use this computer if that tmakes it better".
+
 ## 2026-12-24, drift and both car games: the owner's notes after a drive, and a critical round of our own
 
 The owner, 06:30Z: "in both car games i should be more obviouse how to turn assits up or down", "in the gt racing game there should be a wheel and pedals set up , i can't see it there like in the drift game", "the driftt game seems to end early". 06:38Z: "when filming the gt race cars they are cliping through each other" (the GT thread's; the drift pairs are here). 06:40Z: "when i started the drifting game as a driver , hit escape and click film it there there is no smoke from the drift cars tyres". 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the issues i pointed out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing".

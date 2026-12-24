@@ -132,6 +132,10 @@ async function noteThenTable(ev, until) {
   check('the end of the round is a note at the edge', seen.up, seen.up ? '' : JSON.stringify(seen));
   const clear = await ev("const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return document.querySelector('.df-result').classList.contains('is-off') && !(t && t.closest('.df-note, .df-result, .film-card'));");
   check('and nothing is in the middle of the view', clear);
+  /* the first film earns an achievement as it ends, in the same corner */
+  await ev("const M = await import('/src/ui/minitoast.js'); const L = await import('/src/game/minilist.js'); M.showMiniToast(L.miniById('FILM_FIRST')); return 1;");
+  const apart = await until("const t = document.querySelector('.mini-toast.show'); const n = document.querySelector('.df-note'); return Boolean(t && n) && t.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 2;", 12000);
+  check('nor an achievement over the note', apart);
   await ev("[...document.querySelectorAll('.df-note .df-btn')].find((b) => b.textContent.startsWith('Results')).click(); return 1;");
   check('and the table is up when it is asked for', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
 }

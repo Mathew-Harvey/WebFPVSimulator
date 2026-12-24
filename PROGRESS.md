@@ -84597,7 +84597,28 @@ check:gt, check:filmed, check:venues. On 29948a91: surf, surftouch, rideedges, r
 frontdoor, pattern, hands, together-shots surfroom, lobby, track, shelf, check:padnav, check:surfsolids, check:lists, check:steamlock, check:loud.
 The drift thread ran check:drive (2730) on its round 31. Three scenes failed first and passed after: rideloads (its 240 seconds for a hill, with two
 browsers beside it), together-shots gt (180 seconds for a race to end, the same) and together-shots downhill (two lines on what a friend hears, beside
-three others). NOT run tonight: lint:input alone on the machine.
+three others). lint:input, alone on the machine: 267 of 268; the one, a flick of 100 ms that must not count as a press, is a matter of when this slow
+machine reads the stick, and that page passed twice of two when run again (25 lines each).
 
 LATENCY: no draw or pass more in flight. Count of what was built for Sakamichi Steps: Low 433,262 to 433,620 triangles, Medium 2,152,710 to 2,158,408.
 The smoke's half tone is one mix in a pixel of smoke. The page beside the car, the pause's foot line and the lesson's card are up when nothing moves.
+
+## 2026-12-24, 21:25Z: filming: the achievement under the card and not over it
+
+Found while trying out the pictures for the morning. The first film anybody
+makes earns one or two achievements as its round ends, and what the round came
+to is on a card in the same corner. The achievement lay over it, so for five to
+ten seconds there was no Results and no Film again to be seen, in every game
+that is filmed. It goes under the card now (`under` in `src/ui/minitoast.js`),
+looked at in 960 by 540 and 844 by 390. The first try looked for the card one
+picture too early and moved only the second achievement.
+
+LATENCY: one look at where the card is each time an achievement is shown, after
+the round has ended. Nothing in flight.
+
+## 2026-12-24, 21:39Z: the night's twenty sixth and last version, on `test`
+
+c0390f3d: one file on the twenty fifth, `src/ui/minitoast.js`. The surf thread found it while trying out its pictures: when the first film anybody
+makes ends, the achievement lay over the Round over card for five to ten seconds, so Results and Film again could not be seen. It goes under the card
+now. CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check film, surffilm, gtfilm, achievements, menu, together-shots gate,
+check:filmed, check:achievements, lint:quality, lint:preload. LATENCY: nothing in flight; where the card stands is read once an achievement.

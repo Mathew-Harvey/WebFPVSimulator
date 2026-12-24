@@ -121,6 +121,17 @@ function pageErrors(page) {
 
 const G = 'const g = window.__dogfight();';
 
+/* A filming round that is over puts a note at the edge and nothing in the
+ * middle (the owner, 2026-12-24). This holds it to that and then opens the
+ * table as a pilot does, from the note. */
+async function noteThenTable(ev, until) {
+  check('the end of the round is a note at the edge', await until("const n = document.querySelector('.df-note'); return Boolean(n && !n.classList.contains('is-off') && /Round over/.test(n.textContent))", 3000));
+  const clear = await ev("const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return document.querySelector('.df-result').classList.contains('is-off') && !(t && t.closest('.df-note, .df-result, .film-card'));");
+  check('and nothing is in the middle of the view', clear);
+  await ev("[...document.querySelectorAll('.df-note .df-btn')].find((b) => b.textContent.startsWith('Results')).click(); return 1;");
+  check('and the table is up when it is asked for', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
+}
+
 async function sceneDogfight() {
   console.log('dogfight: solo on the town');
   const { page, ev, until } = await flying('city');
@@ -946,11 +957,31 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     await ev(`${G} g.takeFrom -= g.takeMs + 1000; window.__filmCut(); return 1;`);
     const ended = await until(`${G} return g.over;`, 10000);
     check('the end of every take ends the round', ended, ended ? '' : JSON.stringify(await ev(`${G} return { screen: window.__ui.screen, mode: window.__mode, now: g.clockMs, over: g.over, started: g.startedMs, from: g.takeFrom, clock: g.clockMs, film: g.film.done, films: g.films.map((f) => (f ? f.done : null)), fight: [...g.inFight], bots: [...g.isBot] };`)));
-    check('and the table is up', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
+    await noteThenTable(ev, until);
     const table = await ev("return document.querySelector('.df-result').textContent");
     check('with every take\'s reel and grade', /REEL/.test(table) && /GRADE/.test(table), table.slice(0, 160));
     const top = await ev(`${G} const r = g.standings(); return r.length === 4 && r[0].reel >= r[1].reel && (g.winner < 0 || g.winner === r[0].slot);`);
     check('the best reel is first, and the winner', top);
+    /* The other tracks of this game, from the table, and Back is the table. */
+    await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Change track').click(); return 1;");
+    check('the table offers this game\'s other tracks, the quad paused under them', await until("return document.querySelectorAll('.tp-card').length > 1 && window.__ui.screen === 'paused'", 8000));
+    /* the page is deaf for a moment, so the press that opened it cannot close it */
+    await sleep(800);
+    await page.tap('Escape');
+    check('and Back is the flying again, the table up', await until("return !document.querySelector('.tp-card') && window.__ui.screen === 'flight' && !document.querySelector('.df-result').classList.contains('is-off')", 8000));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    const over = await ev("return window.__ui.items().map((i) => i.label).join(',')");
+    check('the pause has the round\'s results', over.split(',').includes('Results'), over);
+    await ev("window.__ui.act('resume'); return 1;");
+    check('and resuming leaves the view clear', await until("return window.__ui.screen === 'flight' && document.querySelector('.df-result').classList.contains('is-off') && !document.querySelector('.df-note').classList.contains('is-off')", 3000));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('fight-results'); return 1;");
+    check('and the pause\'s Results opens the table', await until("return window.__ui.screen === 'flight' && !document.querySelector('.df-result').classList.contains('is-off')", 3000));
+    await page.tap('KeyF');
+    check('F puts it away', await until("return document.querySelector('.df-result').classList.contains('is-off')", 3000));
+    await sleep(Math.max(0, 9500 - await ev(`${G} return g.sinceOverMs();`)));
+    check('and no new round starts on its own', await ev(`${G} return g.over;`));
+    await page.tap('KeyF');
+    check('F opens it again', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
     await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Again').click(); return 1;");
     check('Again starts a fresh take', await until(`${G} return !g.over && g.pops[1] === 0 && !g.film.done;`, 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
@@ -1105,7 +1136,7 @@ async function sceneRide() {
     const medals = await ev("return [document.querySelectorAll('.ride-done .ride-medals span').length, document.querySelectorAll('.ride-done .ride-medals .is-won').length, document.querySelector('.ride-done .ride-medals + .gs-line').textContent];");
     check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
-    check('and the ways on, the ride first', ways === 'Ride again, Set up, Watch your film, Leave', ways);
+    check('and the ways on, the ride first', ways === 'Ride again, Set up, Watch your film, Change track, Leave', ways);
     /* Ten splits down a short window pushed the last buttons off the panel's
      * foot (2026-12-23, the longer tracks). */
     await page.cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -1488,6 +1519,10 @@ async function sceneRideLoads() {
       check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);
       await ev(`${R} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
       await until(`${R} return r.state === 'run' && r.model.s > 60;`, 60000);
+      /* THE CLOCK IS WRITTEN OVER, not taken out and put in: a node put in
+       * works out the styles of the whole HUD again, a millisecond a frame */
+      const clock = await ev(`const t = document.querySelector('.ride-time'); let put = 0; const o = new MutationObserver((l) => { put += l.filter((x) => x.type === 'childList').length; }); o.observe(t, { childList: true, subtree: true }); const was = t.textContent; const n = t.firstChild; await new Promise((q) => setTimeout(q, 1200)); o.disconnect(); return { put, ran: t.textContent !== was, same: t.firstChild === n };`);
+      check('the clock runs and no node is put into the page for it', clock.ran && clock.same && clock.put === 0, JSON.stringify(clock));
       const two = await ev('return window.__made;');
       check('nor for the ghost in the next run', two.length === 0 && await ev(`${R} return Boolean(r.ghost);`), `${two.length} ${two.slice(0, 6).join(', ')}`);
       const errs = pageErrors(page);
@@ -3312,7 +3347,7 @@ async function sceneSurf() {
     const panel = await ev(`${R} return r.hud.panel.textContent;`);
     check('with the heat on them, and the way to the film', /Watch your film/.test(panel) && /Surf again/.test(panel), panel.slice(0, 200));
     const acts = await ev("return [...document.querySelectorAll('.surf-res .gs-acts button')].map((b) => b.textContent).join();");
-    check('and the buttons every game has, in their order', acts === 'Surf again,Set up,Watch your film,Leave', acts);
+    check('and the buttons every game has, in their order', acts === 'Surf again,Set up,Watch your film,Change track,Leave', acts);
     const lit = () => ev("const b = document.querySelector('.surf-res .is-pick'); return b ? b.textContent : '';");
     check('a pad is on Surf again first', await lit() === 'Surf again', await lit());
     await hit(15);
@@ -3609,6 +3644,8 @@ async function sceneFilm() {
     await ev("window.__saw = []; const go = () => { const c = window.__camGround(); window.__saw.push([c.x, c.y, c.z]); if (window.__saw.length < 6000) requestAnimationFrame(go); }; requestAnimationFrame(go); return 1;");
     await until(`${G} return g.clockMs - g.startedMs > 7000;`, 200000);
     await ev(`${G} g.takeFrom -= g.takeMs + 1000; window.__filmCut(); return 1;`);
+    await until(`${G} return g.over;`, 20000);
+    await noteThenTable(ev, until);
     check('the table offers the film', await until("return [...document.querySelectorAll('.df-result .df-btn')].some((b) => b.textContent === 'Watch your film')", 20000));
     await ev(press('Watch your film'));
     check('and it is up', await until(`${R} return Boolean(r && r.film && document.querySelector('.fs'));`, 5000));
@@ -4387,7 +4424,7 @@ async function sceneGtTouch() {
  * THE PAUSE IS ONE LIST FOR EVERY GAME ON THE GROUND (GROUND in
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
-const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Leave, While you play, Camera, ((Help|Assists)|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?(Best laps, )?Film from a quad, Settings$/;
+const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Change track, Leave, While you play, Camera, (Help|Assists|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?(Best laps, )?Film from a quad, Settings$/;
 
 /*
  * THE REST OF THE SIMULATOR BESIDE THE GAMES: what a pilot who came to fly

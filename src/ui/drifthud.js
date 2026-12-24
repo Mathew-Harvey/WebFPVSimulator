@@ -35,6 +35,47 @@ const INK = '#0b1116';
 const AMBER = '#ffd45c';
 const MINT = '#7dffb4';
 
+/*
+ * THE ROUND IS OVER AND THE PILOT IS STILL FLYING, so nothing is put in the
+ * middle of their picture. The owner, 2026-12-24: "when the filming is over
+ * the window should not pop up in the middle of the view when i'm flying,
+ * cause i migh twant to just keep flying and having fun and ignore the
+ * filming". A note at the edge says how it went and opens the table (F) when
+ * the pilot chooses; after NOTE_BIG_MS it folds to its title, out of the
+ * way. On a phone it is folded from the start: open, it lay over the right
+ * thumb's stick. The pause menu has the table and the film too
+ * (ui.onFilmNow).
+ */
+const NOTE_BIG_MS = 12000;
+const NOTE_CSS = `
+.df-note { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 96px; max-width: min(330px, 62vw); background: #f7f0dc; color: ${INK}; border: 3px solid ${INK}; box-shadow: 4px 4px 0 ${INK}; pointer-events: auto; }
+.df-note h3 { margin: 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; background: ${INK}; color: ${MINT}; padding: 5px 6px 5px 10px; font: 900 italic 15px/1.2 var(--ui-font); letter-spacing: .03em; }
+.df-note p { margin: 0; padding: 7px 10px 0; font: 800 13px/1.35 var(--ui-font); }
+.df-note .df-note-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 10px 10px; }
+.df-note .df-btn { font-size: 12px; padding: 7px 10px; box-shadow: 3px 3px 0 ${INK}; }
+.df-note .df-note-x { min-width: 28px; padding: 3px 6px; font: 900 14px/1 var(--ui-font); background: #f7f0dc; color: ${INK}; border: 2px solid ${INK}; cursor: pointer; }
+.df-note kbd { display: inline-block; min-width: 1.5em; margin-left: 6px; padding: 1px 0; text-align: center; font: 900 11px/1.4 var(--ui-font); color: #f7f0dc; background: ${INK}; border-radius: .7em; }
+.df-note.is-small p, .df-note.is-small .df-note-acts { display: none; }
+.df-note.is-small h3 { cursor: pointer; }
+.df-note .df-note-go { margin-left: auto; font: 900 12px/1.2 var(--ui-font); padding: 4px 10px; background: ${AMBER}; color: ${INK}; border: 2px solid ${INK}; cursor: pointer; }
+.df-note:not(.is-small) .df-note-go { display: none; }
+.df-medal span + span { display: block; }
+/* a phone on its side: the callouts and the right thumb are lower down */
+@media (max-height: 560px) { .df-note { top: 70px; max-width: min(300px, 46vw); } }
+/* and on a phone, between Pause and the round's score */
+@media (pointer: coarse) and (max-height: 560px) { .df-note { top: 46px; } }
+/* six buttons on the table want one row, so the card is wider and they closer */
+.df-result:has(.df-row.is-many) { width: min(880px, 94vw); }
+.df-result .df-row.is-many { gap: 10px; }
+.df-result .df-row.is-many .df-btn { font-size: 14px; letter-spacing: .05em; padding: 11px 12px; }
+@media (max-width: 900px) { .df-result .df-row.is-many .df-btn { font-size: 12px; letter-spacing: .02em; padding: 9px 9px; } }
+`;
+
+
+/* A screen a thumb flies on, and a short one. */
+function phone() {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse) and (max-height: 560px)').matches;
+}
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -55,10 +96,66 @@ export class DriftHud extends DogfightHud {
      * score is the viewfinder's, so the panel here says where they stand. */
     this.touch.remove();
     this.onWatch = opts.onWatch || null;
+    this.onChangeTrack = opts.onChangeTrack || null;
     const gl = el('div', 'df-lbl');
     this.placeText = el('em', null, '-');
     gl.append(el('span', null, 'YOUR PLACE'), this.placeText);
     this.me.replaceChildren(gl);
+    if (!document.getElementById('df-note-css')) {
+      const st = el('style', null, NOTE_CSS);
+      st.id = 'df-note-css';
+      document.head.append(st);
+    }
+    this.note = el('div', 'df-note is-off');
+    this.root.append(this.note);
+    /* Open only when the pilot asked: see NOTE_BIG_MS. */
+    this.tableOpen = false;
+    this.noteShut = false;
+    this.noteAt = 0;
+    this.lastG = null;
+    this.lastExtra = null;
+  }
+
+  /* Over, with a table to show: the pilot is on the quad, not at a wheel. */
+  isOver(g = this.lastG) {
+    return Boolean(g && g.over && !(g.wheel > 0));
+  }
+
+  openResults() {
+    if (this.isOver()) {
+      this.tableOpen = true;
+      this.note.classList.add('is-off');
+    }
+  }
+
+  closeResults() {
+    this.tableOpen = false;
+  }
+
+  toggleResults() {
+    if (this.tableOpen) {
+      this.closeResults();
+    } else {
+      this.openResults();
+    }
+  }
+
+  /* How the round went for this pilot, for the note and the pause menu. */
+  summary(g = this.lastG) {
+    if (!g || !g.over) {
+      return null;
+    }
+    const rows = g.standings();
+    const place = rows.findIndex((r) => r.slot === ME);
+    const mine = g.pops[ME];
+    const out = [];
+    if (place >= 0) {
+      out.push(translating() ? trf('{0} of {1}, a place', place + 1, rows.length) : `${place + 1} of ${rows.length}`);
+    }
+    if (mine) {
+      out.push(trf('{0} points, grade {1}', mine, gradeOf(mine, g.takeMs)));
+    }
+    return { line: out.join(' \u00b7 '), mine };
   }
 
   setVisible(on) {
@@ -67,7 +164,11 @@ export class DriftHud extends DogfightHud {
     }
     this.visible = on;
     this.root.classList.toggle('is-off', !on);
-    document.body.classList.toggle('is-reeled', on && Boolean(this.last.over));
+    /* The pause menu has its own way to the table, and it does not come back
+     * over the flying when the menu goes. */
+    if (!on) {
+      this.tableOpen = false;
+    }
     if (this.root.parentNode) {
       this.root.parentNode.classList.toggle('df-on', on);
     }
@@ -253,24 +354,96 @@ export class DriftHud extends DogfightHud {
       this.banner.classList.toggle('is-off', !banner);
     }
 
-    /* A room's table is put away by Fly on while the round stays over. */
-    const showing = g.over && !g.dismissed;
-    if (L.over !== showing) {
-      L.over = showing;
+    this.lastG = g;
+    this.lastExtra = extra;
+    const over = this.isOver();
+    if (L.over !== over) {
+      L.over = over;
+      this.tableOpen = false;
+      this.noteShut = false;
+      this.noteAt = nowMs;
+      L.noted = null;
+      L.small = null;
+    }
+    const showing = over && this.tableOpen;
+    if (L.showing !== showing) {
+      L.showing = showing;
       this.result.classList.toggle('is-off', !showing);
-      /* the viewfinder's own card for the take would stand behind the table */
-      document.body.classList.toggle('is-reeled', showing);
       if (showing) {
         this.showResult(g, extra);
       }
     }
-    const nextRound = showing ? Math.max(1, Math.ceil((extra.nextMs || 0) / 1000)) : 0;
-    if (showing && this.resultKeys && L.nextRound !== nextRound) {
-      L.nextRound = nextRound;
-      this.resultKeys.textContent = tr(g.room
-        ? (g.host ? 'Press G for another round' : 'The host starts the next round')
-        : `Next round in ${nextRound} s`);
+    const noted = over && !this.tableOpen && !this.noteShut;
+    if (L.noted !== noted) {
+      L.noted = noted;
+      this.note.classList.toggle('is-off', !noted);
+      if (noted) {
+        this.showNote(g, extra);
+      }
     }
+    if (noted) {
+      const small = nowMs - this.noteAt > NOTE_BIG_MS || phone();
+      if (L.small !== small) {
+        L.small = small;
+        this.note.classList.toggle('is-small', small);
+      }
+    }
+    const keys = showing && this.resultKeys && g.room;
+    if (keys && L.keys !== (g.host ? 'host' : 'guest')) {
+      L.keys = g.host ? 'host' : 'guest';
+      this.resultKeys.textContent = tr(g.host ? 'Press G for another round' : 'The host starts the next round');
+    }
+    if (!showing) {
+      L.keys = null;
+    }
+  }
+
+  showNote(g, extra) {
+    const head = el('h3');
+    head.append(el('span', null, tr('Round over')));
+    head.addEventListener('click', (e) => {
+      if (this.note.classList.contains('is-small') && e.target.tagName !== 'BUTTON') {
+        this.openResults();
+      }
+    });
+    const go = el('button', 'df-note-go', tr('Results'));
+    go.type = 'button';
+    go.addEventListener('click', () => {
+      go.blur();
+      this.openResults();
+    });
+    head.append(go);
+    const x = el('button', 'df-note-x', '\u00d7');
+    x.type = 'button';
+    x.setAttribute('aria-label', tr('Close'));
+    x.addEventListener('click', () => {
+      this.noteShut = true;
+    });
+    head.append(x);
+    const sum = this.summary(g);
+    const acts = el('div', 'df-note-acts');
+    const act = (words, run, key = '') => {
+      const b = el('button', 'df-btn', tr(words));
+      b.type = 'button';
+      if (key) {
+        b.append(el('kbd', null, key));
+      }
+      /* A click must not leave the button holding the keys the pilot flies with. */
+      b.addEventListener('click', () => {
+        b.blur();
+        run();
+      });
+      acts.append(b);
+      return b;
+    };
+    act('Results', () => this.openResults(), 'F').classList.add('is-go');
+    if (extra.film && extra.film()) {
+      act('Watch your film', () => this.onWatch && this.onWatch());
+    }
+    if (!g.room || g.host) {
+      act('Again', () => this.onAgain && this.onAgain());
+    }
+    this.note.replaceChildren(head, el('p', null, sum ? sum.line : ''), acts);
   }
 
   showResult(g, extra) {
@@ -311,6 +484,13 @@ export class DriftHud extends DogfightHud {
       medal('You', 'On the bike, in everybody\'s reel');
     } else {
       medal('Your reel', trf('{0} points, grade {1}', mine, gradeOf(mine, g.takeMs)));
+      /* What the take's card said, before it was a card over the flying. */
+      const s = g.film && g.film.summary;
+      if (s) {
+        const pct = (v) => Math.round(v * 100);
+        const shot = (w) => (translating() ? tr(w === 'Frame' ? 'Frame, of a shot' : 'Close, in a shot') : w);
+        medals.lastChild.append(el('span', null, `${shot('Frame')} ${pct(s.frame)} \u00b7 ${shot('Close')} ${pct(s.close)} \u00b7 ${tr('Steady')} ${pct(s.smooth)}`));
+      }
     }
     const place = rows.findIndex((r) => r.slot === ME);
     if (place >= 0) {
@@ -339,15 +519,30 @@ export class DriftHud extends DogfightHud {
       watch.addEventListener('click', () => this.onWatch && this.onWatch());
       row.append(watch);
     }
+    /* Fly on puts the table away, and the note with it: they asked to fly. */
+    const fly = el('button', 'df-btn', 'Fly on');
+    fly.type = 'button';
+    fly.addEventListener('click', () => {
+      this.closeResults();
+      this.noteShut = true;
+      if (this.onFlyOn) {
+        this.onFlyOn();
+      }
+    });
     if (g.room) {
       /* The room's next round is the host's, its rules are on the host's
        * pause menu, and leaving is leaving the room. */
-      const fly = el('button', 'df-btn', 'Fly on');
-      fly.type = 'button';
-      fly.addEventListener('click', () => this.onFlyOn && this.onFlyOn());
       row.append(...(g.host ? [again, fly] : [fly]), keys);
     } else {
-      row.append(again, change, leave, keys);
+      /* On a ground game's track the results offer its other tracks, as the
+       * other three games' results do. */
+      const other = extra.tracks && extra.tracks() ? el('button', 'df-btn', 'Change track') : null;
+      if (other) {
+        other.type = 'button';
+        other.addEventListener('click', () => this.onChangeTrack && this.onChangeTrack());
+      }
+      row.classList.toggle('is-many', Boolean(other));
+      row.append(...[again, change, other, leave, fly, keys].filter(Boolean));
     }
     this.result.replaceChildren(h, cols, row);
   }

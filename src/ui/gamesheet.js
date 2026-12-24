@@ -137,6 +137,13 @@ const CSS = `
 /* four white buttons across a phone cut the word on the third */
 @media (max-width: 480px) { .gs.is-wide:not(.is-setup) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; } }
 @media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } .gs .gs-more button { font-size: 12px; padding-inline: 1px; } }
+/* The results of all four games are one row of four under the go button: a
+   second row of two pushed what the run had to say off the bottom of a short
+   window, and off a phone */
+.gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gs .gs-foot.is-results .gs-more button { font-size: 13.5px; padding-inline: 3px; }
+@media (max-width: 480px) { .gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { gap: 6px; } .gs .gs-foot.is-results .gs-more button { font-size: 12px; padding-inline: 1px; } }
+@media (max-height: 480px) { .gs .gs-foot.is-results .gs-more button { font-size: 12px; } }
 /* a phone held upright: under the two buttons the shell keeps in the corner,
    which lay over the name of the place */
 @media (max-width: 640px) and (min-height: 481px) {
@@ -258,7 +265,7 @@ export function resultActs(panel, {
   leave.dataset.key = 'Esc';
   leave.dataset.pad = padFaces(standardPad()).b;
   leave.hidden = !pageShell.leave;
-  const foot = make('div', 'gs-foot');
+  const foot = make('div', 'gs-foot is-results');
   foot.append(first, more);
   return {
     foot,

@@ -6247,6 +6247,14 @@ function linkedGuide() {
  * for: a reload of a ?fly=1 page is a pilot reloading, not a pilot asking
  * to be put in the air again.
  */
+function linkParam(name) {
+  try {
+    return new URLSearchParams(window.location.search).get(name);
+  } catch (e) {
+    return null;
+  }
+}
+
 function dropLinkParam(name) {
   try {
     const url = new URL(window.location.href);
@@ -6733,7 +6741,15 @@ export class Ui {
      * skip straight past this, and it is what the choice screen writes so
      * the seated aircraft is a real answer rather than a default.
      */
-    this.craftGate = !linkedAf;
+    /* Back to the simulator from the builder (src/trackbuilder/words.js
+     * simulatorLink) seats the canvas's world and aircraft and lands on the
+     * front page, the door the builder was opened from, and not on the menu
+     * behind the gate, which no other way in reaches any more. */
+    const fromBuilder = linkParam('from') === 'builder';
+    if (fromBuilder) {
+      dropLinkParam('from');
+    }
+    this.craftGate = !linkedAf || fromBuilder;
     /* The map a ?fly=1 link asked to be flown once it has loaded, read
      * once and taken out of the address at once. main.js acts on it after
      * the first frame. See linkedFly. */

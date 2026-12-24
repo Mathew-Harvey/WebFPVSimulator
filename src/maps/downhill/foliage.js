@@ -590,7 +590,8 @@ varying vec3 vDhPlain;
 void main() {
   ${READ}
   #ifdef DH_PLAIN
-    /* A far one on Low: its corners know the light and the air, all of it. */
+    /* On Low the corners know the light and the air, all of it: a tree at hand
+     * is leaves in front of leaves, and each of them is painted. */
     gl_FragColor = vec4( mix( vDhHue * vDhLf.z * ( 0.1 + dhK.r * 1.7 ) * vDhFills, vDhPlain, vDhAirA ), dhLy > ${(LAYER.bark - 0.5).toFixed(1)} ? 1.0 : ${GRASS_CODE.toFixed(2)} );
     #include <colorspace_fragment>
     return;
@@ -660,7 +661,15 @@ attribute vec4 dhHue;
 attribute vec4 dhCut;
 uniform vec3 uRlEye;
 void main() {
-  if ( distance( dhPut.xz, uRlEye.xy ) < uRlEye.z ) {
+  float dhOff = distance( dhPut.xz, uRlEye.xy );
+  float dhBig = 1.0;
+  #ifdef DH_PLAIN
+    /* On Low the wood thins out with distance: every other tree or so is
+     * smaller from here on, and then not there. They stand in front of each
+     * other, and each is painted. */
+    if ( dhHue.a > 0.5 ) dhBig = 1.0 - smoothstep( 70.0, 120.0, dhOff );
+  #endif
+  if ( dhOff < uRlEye.z || dhBig <= 0.0 ) {
     gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
     return;
   }
@@ -685,7 +694,7 @@ void main() {
     vDhHue = mix( vec3( 0.09, 0.055, 0.045 ), vec3( 0.7, 0.65, 0.57 ), fract( dhCut.w ) ) * mix( 0.5, 1.0, p.y * 2.0 );
   }
   vec3 n = normalize( x * p.x * 2.1 + vec3( f.x, 0.0, f.y ) * 0.6 + vec3( 0.0, 0.18 + 0.5 * p.y, 0.0 ) );
-  vec3 at = dhPut.xyz + x * p.x * wide + vec3( 0.0, p.y * dhPut.w, 0.0 );
+  vec3 at = dhPut.xyz + dhBig * ( x * p.x * wide + vec3( 0.0, p.y * dhPut.w, 0.0 ) );
   at.xz -= f * stem * dhPut.w * 0.012;
   vec4 mv = viewMatrix * vec4( at, 1.0 );
   gl_Position = projectionMatrix * mv;
@@ -759,7 +768,7 @@ void main() {
         if (u.uDhNear.value && m === near) {
           m.defines.DH_NEAR = '';
         }
-        if (low && m === far) {
+        if (low) {
           m.defines.DH_PLAIN = '';
         }
         m.needsUpdate = true;

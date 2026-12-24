@@ -51,7 +51,7 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1];
-const ONLY = arg('only') ? arg('only').split(',') : Object.keys(SPOTS);
+const ONLY = arg('only') ? arg('only').split(',') : ['surf', ...Object.keys(SPOTS).filter((k) => k !== 'surf')];
 const ALL = process.argv.includes('--all');
 const VERBOSE = process.argv.includes('--verbose');
 const THINGS = 40;
@@ -99,6 +99,11 @@ async function survey(want) {
   const P = [];
   /* 0 a thing, 1 the land, 2 leaves: green, or dry grass */
   const kinds = [];
+  /* and what it is painted with, to say which it was */
+  const paint = [];
+  /* the leaves that are not green: a larch that has turned, and a cherry */
+  const { MATERIALS } = await import('/src/props/downhill.js');
+  const LEAVES = new Set(['dhLarch', 'dhLarchDeep', 'dhSakura'].map((k) => `#${[16, 8, 0].map((c) => Math.round(255 * (((MATERIALS[k].c >> c) & 255) / 255) ** (1 / 2.2)).toString(16).padStart(2, '0')).join('')}`));
   const v = new T.Vector3();
   scene.traverse((m) => {
     if (!m.isMesh || m.isInstancedMesh || m.userData.shadowProxy || m.material.name === 'shadowProxy') {
@@ -125,11 +130,14 @@ async function survey(want) {
         P.push(v.x, v.y, v.z);
       }
       const [r, g, b] = K ? [0, 1, 2].map((c) => 255 * (K.array[q(0) * K.itemSize + c] / top) ** (1 / 2.2)) : [0, 255, 0];
-      kinds.push(land ? 1 : ((g > r + 6 && g > b + 6) || (Math.abs(r - g) < 8 && g > b + 30) ? 2 : 0));
+      const hex = `#${[r, g, b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
+      kinds.push(land ? 1 : ((g > r + 6 && g > b + 6) || (Math.abs(r - g) < 8 && g > b + 30) || LEAVES.has(hex) ? 2 : 0));
+      paint.push(K ? hex : m.material.name || m.name);
       const e = [P[o + 3] - P[o], P[o + 4] - P[o + 1], P[o + 5] - P[o + 2], P[o + 6] - P[o], P[o + 7] - P[o + 1], P[o + 8] - P[o + 2]];
       if (Math.hypot(e[1] * e[5] - e[2] * e[4], e[2] * e[3] - e[0] * e[5], e[0] * e[4] - e[1] * e[3]) < 2e-5) {
         P.length = o;
         kinds.pop();
+        paint.pop();
       }
     }
   });
@@ -275,7 +283,7 @@ async function survey(want) {
       /* and a stream is water: it sends a quad home, and stops nothing */
       if (thick && !window.__downhill().wet(q[0], q[1] - 1, q[2])) {
         const g = stop(from, d, FAR + 5);
-        things.push({ from, d, land: kinds[i] === 1, over: g ? g[0] - FAR : 99, by: g ? g[1] : 'nothing', at: q, foot: floor(q[0], q[2]) });
+        things.push({ from, d, land: kinds[i] === 1, over: g ? g[0] - FAR : 99, by: g ? g[1] : 'nothing', at: q, foot: floor(q[0], q[2]), paint: paint[i] });
         break;
       }
     }
@@ -408,8 +416,8 @@ for (const spot of ONLY) {
   if (ALL) {
     const deep = props.filter((t) => t.over > DEEP);
     console.log(`  of ${props.length} rays at things, ${deep.length} go deeper than ${DEEP} m; of ${m.ways.length} ways that look open, ${m.ways.filter((w) => w.shut !== null).length} are not; ${m.fields.fr.length} solids`);
-    for (const t of deep.slice(0, 30)) {
-      console.log(`     ${say(t.at)}  ${t.over > 90 ? 'through' : t.over.toFixed(1)}`);
+    for (const t of deep.slice(0, VERBOSE ? undefined : 30)) {
+      console.log(`     ${say(t.at)}  ${t.over > 90 ? 'through' : t.over.toFixed(1)}  ${t.paint}, ${(t.at[1] - t.foot).toFixed(1)} m up`);
     }
   }
   const land = m.things.filter((t) => t.land);

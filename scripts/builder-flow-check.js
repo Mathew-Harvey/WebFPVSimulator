@@ -3980,7 +3980,7 @@ kase('canvas words', async () => {
       f.canvases.length === 3 && /^Five inch=A five inch race track/.test(f.canvases[0]) && /^Whoop=A whoop track/.test(f.canvases[1]) && /^Freestyle=A freestyle map/.test(f.canvases[2]),
       f.canvases.join(' | '));
     check('a five inch canvas calls its ground the Field', f.heading === 'Field', f.heading);
-    check('Back to the simulator goes to the custom track on the five inch, and not into the air', f.back === '../../index.html?map=custom&craft=5inch', f.back);
+    check('Back to the simulator goes to the custom track on the five inch, and not into the air', f.back === '../../index.html?map=custom&craft=5inch&from=builder', f.back);
     check('Show line is on the bar, and the palette has no Path', f.showLine && !f.path);
     check('and with nothing armed nothing on the palette is lit', f.lit === 0, String(f.lit));
     check('a browser that has saved nothing is told, on the strip, that tracks stay in it', /Tracks you build stay here/.test(f.keep) && f.kept.length === 0, f.keep);
@@ -3998,7 +3998,7 @@ kase('canvas words', async () => {
     f = await facts();
     const said = (await toasts(page)).slice(-1)[0] || '';
     check('switching canvas says undo starts again, and which aircraft the simulator will fly', /Undo starts again here, and the simulator will fly the whoop/.test(said), said);
-    check('a whoop canvas calls its ground the Room, and its way back is the whoop', f.heading === 'Room' && f.back === '../../index.html?map=custom&craft=whoop65', `${f.heading} ${f.back}`);
+    check('a whoop canvas calls its ground the Room, and its way back is the whoop', f.heading === 'Room' && f.back === '../../index.html?map=custom&craft=whoop65&from=builder', `${f.heading} ${f.back}`);
     check('no part is marked on the palette as missing from the board, because the board knows them all',
       f.notes.length === 0, f.notes.join(', '));
 
@@ -4008,7 +4008,7 @@ kase('canvas words', async () => {
     await page.sleep(300);
     f = await facts();
     check('a map calls its ground the Plot, has no Flying order panel, and its way back is the built map',
-      f.heading === 'Plot' && !f.sequence && f.back === '../../index.html?map=built&craft=5inch', `${f.heading} ${f.sequence} ${f.back}`);
+      f.heading === 'Plot' && !f.sequence && f.back === '../../index.html?map=built&craft=5inch&from=builder', `${f.heading} ${f.sequence} ${f.back}`);
     check('and the folded notice there talks about maps', /Maps you build stay here/.test(f.keptTitle), f.keptTitle);
     check('the page reported no error of its own', ownErrors(page).length === 0, ownErrors(page).join(' | '));
   } finally {

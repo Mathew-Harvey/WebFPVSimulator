@@ -167,7 +167,7 @@ varying vec3 vDhN;
 /* an edge a pixel wide, or as wide as soft where that is wider */
 float dhE( float v, float soft ) {
   float w = max( fwidth( v ), soft );
-  return smoothstep( -w, w, v );
+  ${low ? '/* asked thirty times a pixel, and an edge a pixel wide has no curve to see */\n  return clamp( v / w * 0.5 + 0.5, 0.0, 1.0 );' : 'return smoothstep( -w, w, v );'}
 }
 /* three tones of one paint, with an edge between */
 vec3 dhTones( vec3 c, float n ) {

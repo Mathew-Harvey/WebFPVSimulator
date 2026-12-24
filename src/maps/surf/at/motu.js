@@ -29,7 +29,7 @@ import { SURF_SPOTS } from '../../registry.js';
 import { buildBreak } from '../build.js';
 import { KIND } from '../ground.js';
 import real from '../real/motu.js';
-import { Shore } from '../shore.js';
+import { Shore, roofSolid } from '../shore.js';
 import { SPOTS } from '../spots.js';
 
 const ID = 'surfmotu';
@@ -116,6 +116,7 @@ function place({ low, coast }) {
       B.post('dhWhite', a, b, y, y + 3, 0.08);
     }
     B.prism('dhTentRed', 'x', [[z - d - 0.7, y + 2.9], [z, y + 4.5], [z + d + 0.7, y + 2.9], [z, y + 4.32]], x - w - 0.6, x1 + 0.6);
+    roofSolid(B, 'x', z, d + 0.7, y + 2.9, y + 4.5, x - w - 0.6, x1 + 0.6);
     B.box('dhTimber', x - w + 0.5, y + 0.95, z - d + 0.4, x - w + 1, y + 1.03, z + d - 0.4);
     B.dress(() => {
       for (let i = 0; i < 5; i += 1) {
@@ -136,7 +137,7 @@ function place({ low, coast }) {
     for (const b of [-0.4, 0.4]) {
       B.cyl('dhTimber', [x + w + 0.75, -1, z + b], [x + w + 0.75, y + 0.9, z + b], 0.05, 5);
     }
-    B.spawn = { x: x + 2.7, y, z, deg: 246 };
+    B.spawn = { x: x + 2.9, y, z, deg: 246 };
   }
 
   /* ---- the village: tin roofs in a row under the palms ---- */

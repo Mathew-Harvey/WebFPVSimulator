@@ -31,7 +31,7 @@ import { SURF_SPOTS } from '../../registry.js';
 import { buildBreak } from '../build.js';
 import { KIND, hash, sheet } from '../ground.js';
 import real from '../real/cannon.js';
-import { Shore, cellAt } from '../shore.js';
+import { Shore, boulderSolid, cellAt } from '../shore.js';
 import { SPOTS } from '../spots.js';
 
 const ID = 'surfcannon';
@@ -285,6 +285,9 @@ function beachHouse(S, x, z, a, b, turn, o) {
   S.solid(x + m * c, z + m * s, (f + b) / 2, a, turn, y + foot, y + h + rise * 0.5, 'house');
   S.solid(x + ((f + b) / 2) * c, z + ((f + b) / 2) * s, p / 2, a, turn, y + foot, y, 'veranda');
   S.solid(x + ((f + b) / 2 + e / 2) * c, z + ((f + b) / 2 + e / 2) * s, (p + e) / 2, a, turn, y + h - 0.2, y + h + rise * 0.4, 'roof');
+  /* the ridge of its roof, and the eaves of it all round */
+  S.solid(x, z, o.hip ? Math.max(0.8, b - a * 0.55) : b + e * 0.85, a * 0.45, turn, y + h + rise * 0.45, y + h + rise * 0.9, 'roof');
+  S.solid(x, z, b + e * 0.85, a + e * 0.85, turn, y + h - drop, y + h + 0.05, 'eave');
   for (let k = 1; k < o.floors; k += 1) {
     S.solid(x + ((f + b) / 2) * c, z + ((f + b) / 2) * s, p / 2, a, turn, y + k * storey - 0.24, y + k * storey + 1, 'veranda');
   }
@@ -609,8 +612,7 @@ function place({ low, coast }) {
     const h = r * R.range(0.35, 0.7);
     const y = Math.max(-0.7, coast.floor(x, z) - 0.4);
     B.rocks.push({ x, y, z, r, h, m: 'dhBasalt', spin: R.range(0, 6.28), chunk: cellAt(x, z) });
-    B.hidden(x - r * 0.66, y - 1, z - r * 0.6, x + r * 0.66, y + h * 0.62, z + r * 0.6, 'wall', 'rock');
-    B.hidden(x - r * 0.44, y + h * 0.6, z - r * 0.42, x + r * 0.44, y + h * 0.92, z + r * 0.42, 'wall', 'rock');
+    boulderSolid(B, B.rocks[B.rocks.length - 1]);
   }
 
   /* ---- the beach: everybody sat up the slope of it, looking one way ---- */

@@ -39,12 +39,11 @@ import { added, unpack } from './course.js';
 const SQUARE = 160;
 const SQUARES = 26;
 const CLOSE = { low: 16, medium: 20, high: 25 };
-const NEAR = { low: 30, medium: 55, high: 72 };
+const NEAR = { low: 20, medium: 55, high: 72 };
 const STEP = 5;
-/* On Low, a square further off than this is little over half its trees, and
- * those without a stem: they stand in front of each other there, and each is
- * painted. */
-const THIN = 90;
+/* On Low, the trees of a square further off than this have no stems: they
+ * stand in front of each other there, and each is painted. */
+const BARE = 90;
 /* How far off one still throws a shadow into the near map (../light.js). */
 const SHADE = 54;
 /* The height the near ones are modelled at. */
@@ -212,7 +211,7 @@ export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
   const squares = new Map();
   let wide = SQUARE;
   const cut = (w) => new Set(list.map((t) => `${Math.floor(t.x / w)},${Math.floor(t.z / w)}`)).size;
-  while (cut(wide) > SQUARES * 1.6) {
+  while (cut(wide) > SQUARES * (low ? 1 : 1.6)) {
     wide *= 1.2;
   }
   for (const t of list) {
@@ -230,8 +229,6 @@ export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
     const put = new Float32Array(some.length * 12);
     const box = new THREE.Box3();
     const at = new THREE.Vector3();
-    /* in no order, so that the first so many are a thinner wood (THIN) */
-    some.sort((a, b) => hash(Math.round(a.x * 9), Math.round(a.z * 7)) - hash(Math.round(b.x * 9), Math.round(b.z * 7)));
     some.forEach((t, i) => {
       const k = look[t.kind];
       const roll = hash(Math.round(t.x * 9), Math.round(t.z * 9));
@@ -259,7 +256,7 @@ export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
     m.castShadow = false;
     m.matrixAutoUpdate = false;
     group.add(m);
-    far.push({ m, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, all: some.length, d: 0 });
+    far.push({ m, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, d: 0 });
     const q = { pos: [], idx: [], n: 0 };
     some.forEach((t) => plainInto(q, t));
     const f = new THREE.BufferGeometry();
@@ -452,10 +449,8 @@ export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
       far.sort(byD);
       for (let i = 0; low && i < far.length; i += 1) {
         const q = far[i];
-        const thin = Math.sqrt(q.d) - q.r > THIN;
-        q.m.geometry.instanceCount = thin ? Math.ceil(q.all * 0.55) : q.all;
-        /* and no stems: the first six corners of a card's list */
-        q.m.geometry.setDrawRange(thin ? 6 : 0, Infinity);
+        /* the stems are the first six corners of a card's list */
+        q.m.geometry.setDrawRange(Math.sqrt(q.d) - q.r > BARE ? 6 : 0, Infinity);
       }
       for (let i = 0; i < far.length; i += 1) {
         far[i].m.renderOrder = 0.3 + i * 0.001;

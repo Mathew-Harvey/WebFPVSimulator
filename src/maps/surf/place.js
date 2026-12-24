@@ -27,7 +27,7 @@
 
 import { Pole, rng } from '../northpole/frame.js';
 import { crowd, tent } from '../downhill/build.js';
-import { Shore } from './shore.js';
+import { Shore, boulderSolid, roofSolid } from './shore.js';
 
 export const BED = -14;
 
@@ -293,6 +293,9 @@ export function buildPlace({ low = false } = {}) {
     B.cone('dhRed', x, top + 3.1, z, 2.2, 1.9, low ? 10 : 20);
     B.ball('dhIron', x, top + 5.2, z, 0.28);
     B.hidden(x - 2.4, y, z - 2.4, x + 2.4, top + 0.7, z + 2.4);
+    for (const [a, b] of [[4.7, 1.9], [3.5, 3.5], [1.9, 4.7]]) {
+      B.hidden(x - a, y - 1, z - b, x + a, y + 1.6, z + b);
+    }
     B.hidden(x - 3.2, top, z - 3.2, x + 3.2, top + 0.7, z + 3.2);
     B.hidden(x - 1.5, top + 0.7, z - 1.5, x + 1.5, top + 4.6, z + 1.5);
     /* the keeper's house */
@@ -301,6 +304,7 @@ export function buildPlace({ low = false } = {}) {
     const hy = ground.floor(hx, hz);
     B.box('dhPlaster', hx - 4, hy - 1.5, hz - 3, hx + 4, hy + 3, hz + 3);
     B.prism('dhTileBlue', 'x', [[hz - 3.7, hy + 2.8], [hz, hy + 5], [hz + 3.7, hy + 2.8]], hx - 4.6, hx + 4.6);
+    roofSolid(B, 'x', hz, 3.7, hy + 2.8, hy + 5, hx - 4.6, hx + 4.6);
     B.box('dhCedarDark', hx - 0.6, hy, hz - 3.08, hx + 0.6, hy + 2.1, hz - 3);
     B.box('dhWindow', hx - 3, hy + 1, hz - 3.06, hx - 1.6, hy + 2.1, hz - 3);
     B.box('dhWindow', hx + 1.6, hy + 1, hz - 3.06, hx + 3, hy + 2.1, hz - 3);
@@ -357,12 +361,14 @@ export function buildPlace({ low = false } = {}) {
       const r = 0.55 - i * 0.07;
       B.cyl('dhLantern', [x, y0 + y + 0.7 + i * 0.62, z], [x, y0 + y + 0.86 + i * 0.62, z], r, low ? 6 : 12, r);
     }
-    B.hidden(x - 3.6, y0 - 2, z - 3.6, x + 3.6, y0 + 9, z + 3.6, 'wall', 'pagoda');
+    S.solid(x, z, 5.2, 5.2, 0.32, y0 - 2, y0 + 0.9, 'pagoda');
+    S.solid(x, z, 3.3, 3.3, 0.32, y0 + 0.9, y0 + 9, 'pagoda');
     B.hidden(x - 2.6, y0 + 9, z - 2.6, x + 2.6, y0 + y - 1, z + 2.6, 'wall', 'pagoda');
     for (let k = 0; k < floors; k += 1) {
-      const r = (5.7 - k * 0.52) * 0.92;
+      const r = 5.7 - k * 0.52;
       const at = y0 + 0.9 + (k ? 2.7 + 0.86 + (k - 1) * 2.86 + 2 : 2.7);
-      B.hidden(x - r, at - 0.3, z - r, x + r, at + 0.3, z + r, 'wall', 'pagoda');
+      S.solid(x, z, r * 0.94, r * 0.94, 0.32, at - 0.35, at + 0.25, 'pagoda');
+      S.solid(x, z, r * 0.6, r * 0.6, 0.32, at + 0.25, at + 1, 'pagoda');
     }
     B.hidden(x - 0.3, y0 + y - 1, z - 0.3, x + 0.3, y0 + y + 5, z + 0.3, 'wall', 'pagoda');
     const CHERRY = { leaf: ['dhSakura', 'dhSakura'], spread: 0.62, bare: 0.3, clumps: 7, flat: 0.62, lump: 0.42, out: 0.74 };
@@ -399,8 +405,7 @@ export function buildPlace({ low = false } = {}) {
   /* ---- rocks: the foot of the cliff, the gate's reef, the far stacks ---- */
   const rock = (x, z, r, h, y = -1.4) => {
     B.rocks.push({ x, y, z, r, h, m: 'dhRockGrey', spin: R.range(0, 6.28) });
-    B.hidden(x - r * 0.68, y - 3, z - r * 0.62, x + r * 0.68, y + h * 0.62, z + r * 0.62);
-    B.hidden(x - r * 0.44, y + h * 0.6, z - r * 0.42, x + r * 0.44, y + h * 0.92, z + r * 0.42);
+    boulderSolid(B, B.rocks[B.rocks.length - 1]);
   };
   for (let i = 0; i < (low ? 26 : 54); i += 1) {
     const x = -190 + R.range(0, 1) * 330;
@@ -449,6 +454,7 @@ export function buildPlace({ low = false } = {}) {
       const eave = y + h;
       B.box(m, x0, y - 3, z - w / 2, x + d / 2, eave, z + w / 2);
       B.prism(tiles, 'z', [[x0 - 0.9, eave - 0.25], [x, eave + d * 0.3], [x + d / 2 + 0.9, eave - 0.25]], z - w / 2 - 0.7, z + w / 2 + 0.7);
+      roofSolid(B, 'z', x, d / 2 + 0.9, eave - 0.25, eave + d * 0.3, z - w / 2 - 0.7, z + w / 2 + 0.7);
       /* a second, lower house against the first: a street of plain blocks
        * is a street of toys */
       if (R.chance(0.45)) {
@@ -458,6 +464,7 @@ export function buildPlace({ low = false } = {}) {
         const wh = Math.min(h * 0.62, 3.2);
         B.box(m, x0 + 1.4, y - 3, za, x0 + 1.4 + d * 0.6, y + wh, za + ww);
         B.prism(tiles, 'x', [[za - 0.5, y + wh - 0.2], [za + ww / 2, y + wh + ww * 0.3], [za + ww + 0.5, y + wh - 0.2]], x0 + 0.8, x0 + 1.9 + d * 0.6);
+        roofSolid(B, 'x', za + ww / 2, ww / 2 + 0.5, y + wh - 0.2, y + wh + ww * 0.3, x0 + 0.8, x0 + 1.9 + d * 0.6);
       }
       if (R.chance(0.55)) {
         const cz = z + R.range(-0.3, 0.3) * w;
@@ -479,6 +486,7 @@ export function buildPlace({ low = false } = {}) {
             front('dhWhite', wz - 0.72, y - 0.2, wz + 0.72, y + 2.35, 0.06, true);
             front(shut === 'dhWhite' ? 'dhCedar' : shut, wz - 0.55, y - 0.2, wz + 0.55, y + 2.2, 0.1);
             B.prism(tiles, 'z', [[x0 - 1.4, y + 2.45], [x0 - 1.4, y + 2.6], [x0, y + 3.05], [x0, y + 2.45]], wz - 1.2, wz + 1.2, { solid: false });
+            B.hidden(x0 - 1.3, y + 2.45, wz - 1.2, x0, y + 2.8, wz + 1.2, 'wall', 'porch');
             continue;
           }
           front('dhWhite', wz - 0.8, wy - 0.13, wz + 0.8, wy + 1.4, 0.06, true);
@@ -520,6 +528,8 @@ export function buildPlace({ low = false } = {}) {
     const hull = R.pick(['dhTeal', 'dhWhite', 'dhTentRed', 'dhNavy', 'dhOrange']);
     B.prism(hull, 'z', [[x - 0.5, y - 0.1], [x - 1.15, y + 1], [x + 1.15, y + 1], [x + 0.5, y - 0.1]], z - 2.6, z + 2.2);
     B.prism(hull, 'z', [[x - 0.35, y + 0.15], [x - 0.75, y + 1.15], [x + 0.75, y + 1.15], [x + 0.35, y + 0.15]], z - 3.4, z - 2.6);
+    B.hidden(x - 1, y - 0.1, z - 2.7, x + 1, y + 1.1, z + 2.2, 'wall', 'boat');
+    B.hidden(x - 0.5, y + 0.1, z - 3.4, x + 0.5, y + 1.15, z - 2.7, 'wall', 'boat');
     B.deco('dhTimber', x - 1.0, y + 0.92, z - 2.4, x + 1.0, y + 1.04, z + 2.0);
     B.deco('dhWhite', x - 1.2, y + 0.9, z - 2.7, x - 1.06, y + 1.12, z + 2.25);
     B.deco('dhWhite', x + 1.06, y + 0.9, z - 2.7, x + 1.2, y + 1.12, z + 2.25);

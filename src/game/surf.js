@@ -1997,6 +1997,9 @@ export class Surf {
     q.lean = m.lean * d;
     /* what is asked of them, which the body does before the board can */
     q.want = (m.want || 0) * d;
+    q.sent = (m.sent || 0) * d;
+    q.stall = m.quit || 0;
+    q.drive = m.gas || 0;
     q.yaw = (m.yaw || 0) * d;
     q.rel = m.rel;
     q.u = m.u;
@@ -2931,7 +2934,7 @@ export class Surf {
     L.n.lerp(this.v3, S.tube ? k * 0.4 : k).normalize();
     /* and in there they look out over their hands, and not at their feet */
     L.d = L.d === undefined ? -2.9 : L.d + ((S.tube ? -1.2 : -2.9) - L.d) * k * 0.4;
-    const tall = 1.72 - 0.5 * this.people.all[this.people.SELF].s[0];
+    const tall = 1.72 - 0.5 * this.people.all[this.people.SELF].moves.low;
     const cam = this.cam;
     /* over the board, wherever the wall has it: whoever is on a wall leans in
      * over their feet, and straight out from it the board was off in the
@@ -3079,7 +3082,7 @@ export class Surf {
     for (const k of ['fx', 'fy', 'fz']) {
       S[k] = flip ? a[k] : mix(k);
     }
-    for (const k of ['y', 'z', 'nx', 'ny', 'nz', 'vx', 'vy', 'vz', 'crouch', 'lean', 'yaw', 'rel', 'u']) {
+    for (const k of ['y', 'z', 'nx', 'ny', 'nz', 'vx', 'vy', 'vz', 'crouch', 'lean', 'want', 'sent', 'stall', 'drive', 'yaw', 'rel', 'u']) {
       S[k] = mix(k);
     }
     S.state = a.state;

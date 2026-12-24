@@ -66,6 +66,16 @@ export const KINDS = {
   canepale: { form: 'clump', paint: [0xd2dc78, 0x9cbc56, 0x5e8c4a, 0x32584a], bark: 0x6a8a4a, wide: 0.5 },
   vine: { form: 'clump', paint: [0xa8c45e, 0x5e944c, 0x3c6c48, 0x264a44], bark: 0x64544a, wide: 1.2 },
   oak: { form: 'round', paint: [0xa8b852, 0x6e8c44, 0x466640, 0x2c483e], bark: 0x64544a, wide: 0.36 },
+  /* and what grows by the sea, where the surfers are (../../surf/shore.js) */
+  jungle: { form: 'round', paint: [0xa6d05c, 0x549e54, 0x2e704a, 0x18443e], bark: 0x7c6a58, wide: 0.36 },
+  junglelit: { form: 'round', paint: [0xcce46c, 0x86bc58, 0x4a8a4c, 0x265646], bark: 0x8a745c, wide: 0.38 },
+  jungledeep: { form: 'round', paint: [0x7cb254, 0x3a824e, 0x225846, 0x13383a], bark: 0x64544a, wide: 0.34 },
+  ironwood: { form: 'sugi', paint: [0x86aa5a, 0x44744e, 0x2c5644, 0x1a3a3c], bark: 0x7a5c4c, from: 0.08, wide: 0.13, stem: 0.013 },
+  stonepine: { form: 'round', paint: [0x90b45a, 0x4a7e4e, 0x2e5c48, 0x1c3e40], bark: 0x84543c, wide: 0.38 },
+  gum: { form: 'round', paint: [0xb6c67c, 0x7a9660, 0x4e7052, 0x2e4a46], bark: 0xd8cdb8, wide: 0.3 },
+  thorn: { form: 'round', paint: [0x88a45a, 0x54744a, 0x385642, 0x24403c], bark: 0x5c4c46, wide: 0.44 },
+  bushjungle: { form: 'clump', paint: [0xb0d862, 0x5ea654, 0x32764a, 0x1c4a40], bark: 0x64544a, wide: 0.9 },
+  bushgum: { form: 'clump', paint: [0xa8bc6c, 0x6a8a58, 0x44664c, 0x2a4642], bark: 0x64544a, wide: 0.9 },
 };
 
 const hue = (hex) => {

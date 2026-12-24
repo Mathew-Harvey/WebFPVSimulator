@@ -689,6 +689,8 @@ export class SurfModel {
        * go over, they do not */
       this.legs = st.pop || this.loaded || st.stall > 0.5 ? 0 : this.hand.knees * clamp((this.high - 0.7 + (this.climb * 0.22) / Math.max(SMALL, this.h)) / 0.12, 0, 1);
     }
+    /* (where the rail is being sent, for the body over it: nothing here reads it) */
+    this.sent = steer;
     const over = steer * this.lean < 0 || steer * steer > this.lean * this.lean;
     this.lean += (steer - this.lean) * (1 - Math.exp(-(over ? LEAN_IN : LEAN_OUT) * dt));
     this.quit = clamp(st.stall, 0, 1);

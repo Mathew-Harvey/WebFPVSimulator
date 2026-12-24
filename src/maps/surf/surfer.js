@@ -4,15 +4,12 @@
  *
  * THE BOARD is the figure's ground: nose +x, up +y, the right rail +z, the
  * deck at nought. The surfer stands left foot forward, so on this wave they
- * face it, and everything they do is one of eight whole poses blended out of
- * the standing one: down a drop, round at the foot with a hand to the water,
- * wound up off the top, both arms to the sky, on the rope, gone, holding the
- * board in the air, and in a barrel with a hand in the wall. A pose is a
- * person in it and not a sum of leans, so each has an outline of its own.
+ * face it.
  *
- * Every part is rings laid along a line whose way round is said and never
- * worked out, so a corner is the same place on the body in every pose, and
- * half way from one to the next is a body too.
+ * They are made once, half bent, with every corner hung on the one or two bones
+ * it goes with (./body.js); how they stand is the bones' and is worked out as
+ * they surf (./moves.js). Every part is rings laid along a line whose way round
+ * is said and never worked out.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -32,6 +29,9 @@
 
 import * as THREE from 'three';
 import { Parts } from '../downhill/shape.js';
+import {
+  ARCH, BELLY, BOARD as DECK_BONE, FEET, FINGERS, FOOT, FORES, frameOf, HANDS, HEAD as SKULL, HIPS, LOCKS, MADE, NECK, PELVIS, REST as FRAMES, RIBS, SHINS, SHUT, STAND, THIGHS, TIPS, TOES, TURN, UPPERS, WRISTS,
+} from './body.js';
 
 const C = {
   suit: 0x23242f, skin: 0xf0b98c, dark: 0x17161d, ski: 0xfff3dc, seat: 0x2a2a34,
@@ -62,24 +62,19 @@ const paintsOf = (kit) => [
   kit.suit, kit.vest, kit.board, kit.stripe, kit.hair, kit.skin, 0x1b1a24, 0xfff6e2, 0x2b2d3f, 0x9c3b34,
 ].map((h) => new THREE.Color(h));
 
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a) => {
+export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unit = (a) => {
   const l = Math.sqrt(dot(a, a)) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 /* `a` with whatever of it lies along `n` taken out */
-const square = (a, n) => unit(add(a, n, -dot(a, n)));
+export const square = (a, n) => unit(add(a, n, -dot(a, n)));
 
-const THIGH = 0.46;
-const SHIN = 0.45;
-const UPPER = 0.3;
-const FORE = 0.27;
-
-function joint(a, b, la, lb, pole) {
+export function joint(a, b, la, lb, pole) {
   const d = sub(b, a);
   const L = Math.sqrt(dot(d, d)) || 1e-4;
   const u = [d[0] / L, d[1] / L, d[2] / L];
@@ -106,22 +101,33 @@ const REST = 3;
  * colour each patch is is asked of `ink`, and a colour ends where it ends:
  * its edge is the edge of a patch and not a smear between two corners.
  */
-class Body {
+export class Body {
   constructor() {
     this.p = [];
     this.tris = [[], [], [], []];
+    /* what each corner hangs on: a bone, another, and how much on that one */
+    this.on = [];
+    /* the same of a whole ring, for whatever is being laid */
+    this.hang = () => [DECK_BONE, DECK_BONE, 0];
+  }
+
+  /* All of what is laid next on the one bone. */
+  hold(bone) {
+    this.hang = () => [bone, bone, 0];
   }
 
   loft(rings, round, ink, part = REST, ends = 0) {
     const { p } = this;
     const base = p.length / 3;
-    for (const r of rings) {
+    for (const [i, r] of rings.entries()) {
+      const on = this.hang(i);
       for (let j = 0; j < round; j += 1) {
         const t = (j / round) * Math.PI * 2;
         const x = Math.cos(t) * r.w;
         const s = Math.sin(t);
         const y = s * (s > 0 ? r.f : r.k);
         p.push(r.c[0] + r.a[0] * x + r.b[0] * y, r.c[1] + r.a[1] * x + r.b[1] * y, r.c[2] + r.a[2] * x + r.b[2] * y);
+        this.on.push(...on);
       }
     }
     const hue = typeof ink === 'number' ? () => ink : ink;
@@ -143,6 +149,7 @@ class Body {
         const h = hue(end === 1 ? 0 : i - 1, 0.25, 0);
         const m = p.length / 3;
         p.push(...rings[i].c);
+        this.on.push(...this.hang(i));
         for (let j = 0; j < round; j += 1) {
           const a = base + i * round + j;
           const b = base + i * round + ((j + 1) % round);
@@ -191,14 +198,14 @@ class Body {
   }
 }
 
-/* A limb bent once: from `A` to `E` with its joint out toward `pole`. `prof` is
- * [how far along, half its width, its depth in front, its depth behind], one
- * at the joint and two at the far end. Returns the joint. */
-function limb(B, A, E, la, lb, pole, prof, round, ink, part, ends) {
-  const J = joint(A, E, la, lb, pole);
+/* A limb bent once: from `A` by `J` to `E`, `a` the way its hinge lies. `prof`
+ * is [how far along, half its width, its depth in front, its depth behind], one
+ * at the joint and two at the far end. */
+export function limb(B, A, J, E, a, prof, round, ink, part, ends) {
   const u = unit(sub(J, A));
   const v = unit(sub(E, J));
-  const a = unit(cross(pole, unit(sub(E, A))));
+  const la = Math.sqrt(dot(sub(J, A), sub(J, A)));
+  const lb = Math.sqrt(dot(sub(E, J), sub(E, J)));
   const R = 0.2;
   const rings = prof.map(([s, w, f, k]) => {
     let c;
@@ -222,12 +229,16 @@ function limb(B, A, E, la, lb, pole, prof, round, ink, part, ends) {
     };
   });
   B.loft(rings, round, ink, part, ends);
-  return { J, u, v, a };
 }
+
+const soft = (v, a, b) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 /* A strand, a finger or a strap: rings along a bent line, `b` the way its
  * flat side faces. */
-function strand(B, pts, b, rad, round, ink, part, ends = 0, flat = 1) {
+export function strand(B, pts, b, rad, round, ink, part, ends = 0, flat = 1) {
   const n = pts.length;
   B.loft(pts.map((c, i) => {
     const t = unit(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]));
@@ -281,186 +292,6 @@ function boardOf(B, low) {
 }
 
 /* ---------------------------------------------------------------- */
-/* The poses                                                         */
-/* ---------------------------------------------------------------- */
-
-/*
- * A pose, on the board: where the hips and the chest are, the way each faces
- * (nought is at the right rail, a quarter turn is at the nose), the way the
- * chest is up, where the knees go, where each hand is, the way its fingers
- * and the back of it point, how far they are shut, where each elbow goes, and
- * the way they look. The front foot and hand are the first of each pair.
- */
-const rad = (d) => (d * Math.PI) / 180;
-const STAND = {
-  hip: [-0.07, 0.62, -0.13],
-  chest: [0.12, 0.95, 0.05],
-  hips: 28,
-  turn: 46,
-  up: [0.3, 1, 0.2],
-  arch: 0.05,
-  knee: [[0.75, 0.1, 0.8], [-0.12, 0.1, 1]],
-  hand: [[0.62, 0.78, 0.3], [-0.42, 0.93, 0.2]],
-  point: [[0.95, 0.0, 0.2], [-0.85, 0.05, 0.4]],
-  back: [[0, 1, 0.2], [0.1, 1, 0.1]],
-  shut: [0.25, 0.3],
-  elbow: [[-0.2, -1, -0.3], [-0.2, -0.8, -0.8]],
-  look: [1, -0.06, 0.32],
-  crown: [0, 1, 0.05],
-  foot: [[0.37, 0.0, -0.02], [-0.43, 0.0, 0.0]],
-  toes: [42, 8],
-};
-const POSES = {
-  /* DOWN THE DROP: sat right down over the back foot with the chest over the
-   * front knee, one arm down the line it is on and one up behind for a wing */
-  low: {
-    hip: [-0.16, 0.44, -0.14],
-    chest: [0.12, 0.71, 0.05],
-    hips: 40,
-    turn: 62,
-    up: [0.5, 0.85, 0.1],
-    arch: 0.06,
-    knee: [[0.7, 0.35, 0.75], [-0.5, 0.25, 0.9]],
-    hand: [[0.68, 0.6, 0.24], [-0.42, 1.12, -0.18]],
-    point: [[0.95, -0.1, 0.1], [-0.7, 0.6, -0.1]],
-    back: [[0, 1, 0], [-0.3, 0.6, -0.5]],
-    shut: [0.1, 0.1],
-    elbow: [[-0.1, -1, 0.1], [-0.6, -0.1, -0.7]],
-    look: [1, -0.12, 0.2],
-  },
-  /* ROUND AT THE FOOT: the whole body inside the turn, the back hand flat on
-   * the water it goes round, the front one up at where it is going */
-  bottom: {
-    hip: [-0.13, 0.51, 0.06],
-    chest: [0.0, 0.75, 0.38],
-    hips: 12,
-    turn: 22,
-    up: [0.25, 0.62, 0.72],
-    arch: 0.05,
-    knee: [[0.55, 0.3, 0.9], [-0.55, 0.1, 0.9]],
-    hand: [[0.56, 0.95, 0.63], [-0.37, 0.41, 0.73]],
-    point: [[0.75, 0.6, 0.2], [-0.8, -0.3, 0.35]],
-    back: [[-0.4, 0.6, -0.2], [-0.1, 0.9, -0.3]],
-    shut: [0.05, 0.0],
-    elbow: [[0.2, -1, 0.2], [-0.7, 0.2, -0.3]],
-    look: [0.85, 0.32, 0.5],
-    crown: [0, 0.82, 0.5],
-  },
-  /* OFF THE TOP: the back leg shoving the tail round, the chest gone on ahead
-   * of the board to where it is going next, and both arms flung with it. It is
-   * the board that is laid over and not them: they are bent up out of it at the
-   * waist, or on a steep wall the head was the lowest there was of them */
-  top: {
-    hip: [-0.02, 0.62, -0.17],
-    chest: [0.13, 0.99, -0.07],
-    hips: 62,
-    turn: 122,
-    up: [0.18, 1, 0.12],
-    arch: -0.02,
-    knee: [[0.95, 0.35, 0.35], [0.1, 0.1, 1]],
-    hand: [[0.03, 1.0, -0.66], [0.3, 1.5, 0.32]],
-    point: [[-0.4, 0.15, -0.85], [0.1, 0.9, 0.42]],
-    back: [[0.1, 1, 0.1], [-0.6, 0.3, 0.6]],
-    shut: [0.05, 0.05],
-    elbow: [[0.3, -0.7, -0.5], [0.3, -0.3, 0.9]],
-    look: [0.35, -0.15, -0.95],
-    crown: [0, 1, 0.1],
-  },
-  /* BOTH ARMS UP: at the sky, or at everybody on the boats */
-  up: {
-    hip: [-0.05, 0.84, -0.08],
-    chest: [0.02, 1.24, -0.02],
-    hips: 40,
-    turn: 62,
-    up: [0, 1, -0.12],
-    arch: -0.04,
-    hand: [[0.36, 1.79, -0.24], [-0.32, 1.8, 0.24]],
-    point: [[0.3, 1, -0.1], [-0.3, 1, 0.1]],
-    back: [[-0.4, 0.2, -0.9], [-0.4, 0.2, -0.9]],
-    shut: [0.0, 0.0],
-    elbow: [[0.9, -0.2, -0.7], [-0.9, -0.2, 0.7]],
-    look: [0.95, 0.22, 0.3],
-  },
-  /* ON THE ROPE: sat back against it with both arms out straight */
-  rope: {
-    hip: [-0.34, 0.6, -0.08],
-    chest: [-0.3, 1.02, 0.0],
-    hips: 58,
-    turn: 84,
-    up: [-0.22, 1, 0.0],
-    arch: 0.02,
-    knee: [[0.9, 0.5, 0.45], [0.35, 0.4, 0.9]],
-    hand: [[0.2, 0.99, -0.045], [0.2, 0.99, 0.085]],
-    point: [[1, 0.05, 0], [1, 0.05, 0]],
-    back: [[0, 1, 0], [0, 1, 0]],
-    shut: [1, 1],
-    elbow: [[0, -1, -0.3], [0, -1, 0.3]],
-    look: [1, 0.02, 0.06],
-  },
-  /* GONE: off it, and gone limp: arms and legs where the water leaves them.
-   * The board is not theirs any more and is drawn by itself: both go where
-   * ../../game/surffall.js has them. */
-  gone: {
-    hip: [0.05, 0.79, 0.02],
-    chest: [0.09, 1.13, 0.0],
-    hips: 80,
-    turn: 92,
-    up: [-0.1, 1, 0.05],
-    arch: -0.07,
-    knee: [[1, 0.2, -0.35], [1, 0.3, 0.4]],
-    hand: [[0.17, 1.1, -0.64], [0.0, 1.62, 0.56]],
-    point: [[0.05, 0.25, -1], [0.1, 0.75, 0.65]],
-    back: [[1, 0.1, 0], [1, -0.1, 0.1]],
-    shut: [0.1, 0.0],
-    elbow: [[-0.5, -0.8, -0.1], [-0.5, -0.5, 0.6]],
-    look: [0.95, -0.12, 0.22],
-    crown: [0.1, 1, 0.06],
-    foot: [[-0.04, 0.03, -0.24], [0.2, 0.13, 0.22]],
-    toes: [104, 76],
-  },
-  /* A HAND ON THE BOARD: folded up tight round it, the back hand on the
-   * rail between the feet, the front one flung at the sky */
-  grab: {
-    hip: [-0.2, 0.4, -0.2],
-    chest: [-0.04, 0.63, 0.1],
-    hips: 24,
-    turn: 40,
-    up: [0.3, 0.75, 0.55],
-    arch: 0.09,
-    knee: [[0.8, 0.6, 0.5], [-0.75, 0.5, 0.6]],
-    hand: [[0.36, 1.22, -0.1], [-0.05, 0.07, 0.27]],
-    point: [[0.35, 0.95, -0.2], [0.15, -0.95, -0.25]],
-    back: [[-0.8, 0.3, -0.5], [0.0, 0.25, 1]],
-    shut: [0.0, 0.85],
-    elbow: [[0.6, -0.3, -0.8], [-0.5, 0.2, 0.9]],
-    look: [0.92, -0.18, 0.4],
-  },
-  /* IN THE BARREL: as small as they go, one hand out at the way out and the
-   * other trailing in the wall behind them */
-  tube: {
-    hip: [-0.13, 0.41, 0.0],
-    chest: [0.15, 0.65, 0.2],
-    hips: 40,
-    turn: 50,
-    up: [0.45, 0.8, 0.4],
-    arch: 0.08,
-    knee: [[0.75, 0.5, 0.55], [-0.35, 0.5, 0.8]],
-    hand: [[0.7, 0.74, 0.22], [-0.32, 0.52, 0.62]],
-    point: [[0.95, 0.24, 0.06], [-0.85, 0.3, 0.35]],
-    back: [[0, 1, 0.1], [0.2, 0.5, -0.8]],
-    shut: [0.12, 0.0],
-    elbow: [[0, -1, 0.1], [-0.4, -0.1, -0.9]],
-    look: [1, 0.06, 0.12],
-    crown: [0, 0.9, 0.35],
-  },
-};
-/* The shapes, in the order morphTargetInfluences has them. */
-export const SHAPES = ['low', 'bottom', 'top', 'up', 'rope', 'gone', 'grab', 'tube'];
-/* These two are what is different from being low, and are worn over it: so how
- * low somebody is stays one number, and the eyes on the board go by it. */
-const OVER_LOW = ['bottom', 'tube'];
-
-/* ---------------------------------------------------------------- */
 /* The figure                                                        */
 /* ---------------------------------------------------------------- */
 
@@ -495,37 +326,44 @@ const HEAD = [
 ];
 const LOW_HEAD = [0, 2, 4, 6, 8, 10];
 
-function build(pose, low) {
+function build(low) {
   const B = new Body();
-  const q = pose === null ? STAND : { ...STAND, ...POSES[pose] };
   const pick = (list, some) => (low ? some.map((i) => list[i]) : list);
   boardOf(B, low);
+  const at = (i) => frameOf(FRAMES, i);
+  const rad = (d) => (d * Math.PI) / 180;
 
   /* the trunk: up from the hips to the chest along a back that bends */
-  const facing = (d) => [Math.sin(rad(d)), 0, Math.cos(rad(d))];
-  const up = unit(q.up);
-  const lean = unit(sub(q.chest, q.hip));
-  const long = Math.sqrt(dot(sub(q.chest, q.hip), sub(q.chest, q.hip)));
-  const low0 = unit(mix(lean, [0, 1, 0], 0.35));
+  const facing = (d) => [Math.sin(d), 0, Math.cos(d)];
+  const { o: hip, t: low0 } = at(PELVIS);
+  const { o: chest, t: up } = at(RIBS);
+  const long = Math.sqrt(dot(sub(chest, hip), sub(chest, hip)));
   const spine = (s) => {
     if (s < 0) {
-      return [add(q.hip, low0, s * 0.38), low0];
+      return [add(hip, low0, s * 0.38), low0];
     }
     if (s > 1) {
-      return [add(q.chest, up, (s - 1) * 0.38), up];
+      return [add(chest, up, (s - 1) * 0.38), up];
     }
     const s2 = s * s;
     const s3 = s2 * s;
-    const c = add(add(add([0, 0, 0], q.hip, 2 * s3 - 3 * s2 + 1), q.chest, 3 * s2 - 2 * s3), add([0, 0, 0], low0, (s3 - 2 * s2 + s) * long), 1);
-    const d = add(add(add([0, 0, 0], sub(q.chest, q.hip), 6 * s - 6 * s2), low0, (3 * s2 - 4 * s + 1) * long), up, (3 * s2 - 2 * s) * long);
+    const c = add(add(add([0, 0, 0], hip, 2 * s3 - 3 * s2 + 1), chest, 3 * s2 - 2 * s3), add([0, 0, 0], low0, (s3 - 2 * s2 + s) * long), 1);
+    const d = add(add(add([0, 0, 0], sub(chest, hip), 6 * s - 6 * s2), low0, (3 * s2 - 4 * s + 1) * long), up, (3 * s2 - 2 * s) * long);
     return [add(c, up, (s3 - s2) * long), unit(d)];
   };
-  const front = (s) => facing(q.hips + (q.turn - q.hips) * Math.max(0, Math.min(1, s)));
+  const front = (s) => facing(MADE[HIPS] + (MADE[TURN] - MADE[HIPS]) * Math.max(0, Math.min(1, s)));
   const trunk = pick(TRUNK, LOW_TRUNK);
+  B.hang = (i) => {
+    const s = trunk[i][0];
+    if (s < 0.5) {
+      return [PELVIS, BELLY, soft(s, 0, 0.5)];
+    }
+    return s < 1.2 ? [BELLY, RIBS, soft(s, 0.5, 1)] : [RIBS, NECK, soft(s, 1.28, 1.62)];
+  };
   B.loft(trunk.map(([s, w, f, k]) => {
     const [c, t] = spine(s);
     const b = square(front(s), t);
-    const arch = q.arch * Math.max(0, 1 - (2 * s - 1) * (2 * s - 1));
+    const arch = MADE[ARCH] * Math.max(0, 1 - (2 * s - 1) * (2 * s - 1));
     return {
       c: add(c, b, -arch), a: cross(b, t), b, w, f, k,
     };
@@ -556,22 +394,19 @@ function build(pose, low) {
     return s > 0.69 && s < 0.86 ? STRIPE : VEST;
   });
 
-  const across = cross(up, square(facing(q.turn), up));
-  const chestF = square(facing(q.turn), up);
-  const pelvis = cross(low0, square(facing(q.hips), low0));
-
   /* the legs, from the hip to a bare foot across the board */
   for (let i = 0; i < 2; i += 1) {
     const s = i === 0 ? 1 : -1;
-    const f = q.foot[i];
-    const t = rad(q.toes[i]);
+    const f = [MADE[FOOT + 3 * i], MADE[FOOT + 3 * i + 1], MADE[FOOT + 3 * i + 2]];
+    const t = MADE[TOES + i];
     const toe = [Math.sin(t), 0, Math.cos(t)];
     const heel = add(f, toe, -0.05);
-    const ankle = add(heel, [0, 0.085, 0]);
-    const h = add(add(q.hip, pelvis, 0.088 * s), low0, -0.05);
-    limb(B, h, ankle, THIGH, SHIN, q.knee[i], pick(LEG, LOW_LEG), low ? 8 : 14, (k, u) => {
-      const prof = pick(LEG, LOW_LEG);
-      const at = (prof[k][0] + prof[k + 1][0]) / 2;
+    const thigh = at(THIGHS + i);
+    const shin = at(SHINS + i);
+    const leg = pick(LEG, LOW_LEG);
+    B.hang = (k) => (leg[k][0] < 1.5 ? [THIGHS + i, SHINS + i, soft(leg[k][0], 0.8, 1.2)] : [SHINS + i, FEET + i, soft(leg[k][0], 1.8, 2.04) * 0.7]);
+    limb(B, thigh.o, shin.o, add(heel, [0, 0.085, 0]), thigh.a, leg, low ? 8 : 14, (k, u) => {
+      const at = (leg[k][0] + leg[k + 1][0]) / 2;
       if (at > 1.95) {
         return SKIN;
       }
@@ -590,30 +425,33 @@ function build(pose, low) {
     const sole = (z, w, high, y = 0.012) => ({
       c: [heel[0] + toe[0] * z, heel[1] + y, heel[2] + toe[2] * z], a: side, b: [0, 1, 0], w, f: high, k: 0.012,
     });
+    B.hold(FEET + i);
     B.loft((low ? [[-0.045, 0.02, 0.03], [0, 0.036, 0.085], [0.09, 0.043, 0.05], [0.17, 0.045, 0.022], [0.205, 0.024, 0.008]]
       : [[-0.052, 0.012, 0.018], [-0.044, 0.026, 0.044], [-0.02, 0.034, 0.078], [0.02, 0.036, 0.092], [0.06, 0.039, 0.068], [0.1, 0.044, 0.045], [0.14, 0.048, 0.03], [0.175, 0.047, 0.022], [0.198, 0.038, 0.018], [0.21, 0.018, 0.008]]).map((r) => sole(...r)), low ? 8 : 12, SKIN, OWN, 3);
     /* and the strap it is under, over the instep, which is the board's: it
      * stays where a foot stands on it, whether there is one there or not */
-    const t2 = rad(STAND.toes[i]);
-    const toe2 = [Math.sin(t2), 0, Math.cos(t2)];
-    const side2 = [toe2[2], 0, -toe2[0]];
-    const across2 = pose === 'gone' ? (k) => add(add(STAND.foot[i], toe2, 0.05), side2, k) : (k) => add(add(heel, toe, 0.1), side, k);
-    strand(B, [[-0.085, -0.002], [-0.06, 0.05], [0, 0.074], [0.06, 0.05], [0.085, -0.002]].map(([k, y]) => add(across2(k), [0, y, 0])), toe, [0.022, 0.03, 0.032, 0.03, 0.022], 6, DARK, DECK, 0, 0.8);
+    B.hold(DECK_BONE);
+    strand(B, [[-0.085, -0.002], [-0.06, 0.05], [0, 0.074], [0.06, 0.05], [0.085, -0.002]].map(([k, y]) => add(add(add(heel, toe, 0.1), side, k), [0, y, 0])), toe, [0.022, 0.03, 0.032, 0.03, 0.022], 6, DARK, DECK, 0, 0.8);
   }
   /* the arms, and the hands open or shut on what they hold */
   const e = elbowAt(low);
   for (let i = 0; i < 2; i += 1) {
     const s = i === 0 ? 1 : -1;
     const part = i === 0 ? (k) => (k >= e ? ARM : REST) : REST;
-    const hand = q.hand[i];
-    let sh = add(add(q.chest, up, 0.062), across, 0.178 * s);
-    /* a shoulder goes with its arm */
-    const to = unit(sub(hand, sh));
-    sh = add(add(sh, up, 0.05 * Math.max(0, dot(to, up))), chestF, 0.04 * dot(to, chestF));
-    const point = unit(q.point[i]);
-    const wrist = add(hand, point, -0.03);
+    const upper = at(UPPERS + i);
+    const fore = at(FORES + i);
+    const {
+      o: wrist, t: point, b: bk, a,
+    } = at(HANDS + i);
     const sleeve = pick(SLEEVE, LOW_SLEEVE);
-    const got = limb(B, sh, wrist, UPPER, FORE, q.elbow[i], sleeve, low ? 8 : 12, (k) => {
+    B.hang = (k) => {
+      const z = sleeve[k][0];
+      if (z < 1.2) {
+        return [UPPERS + i, FORES + i, soft(z, 0.8, 1.2)];
+      }
+      return z < 1.85 ? [FORES + i, WRISTS + i, soft(z, 1.2, 1.8)] : [WRISTS + i, HANDS + i, soft(z, 1.8, 2) * 0.8];
+    };
+    limb(B, upper.o, fore.o, wrist, upper.a, sleeve, low ? 8 : 12, (k) => {
       const at = (sleeve[k][0] + sleeve[k + 1][0]) / 2;
       if (at > 1.861) {
         return SKIN;
@@ -625,14 +463,14 @@ function build(pose, low) {
     }, part, 1);
     if (i === 0) {
       /* the end of it, for when there is no more of it to see */
+      B.hold(FORES);
       B.loft([0.9, 0.05].map((k) => ({
-        c: got.J, a: got.a, b: cross(got.v, got.a), w: 0.044 * k, f: 0.042 * k, k: 0.05 * k,
+        c: fore.o, a: fore.a, b: cross(fore.t, fore.a), w: 0.044 * k, f: 0.042 * k, k: 0.05 * k,
       })), low ? 8 : 12, SUIT, ARM);
     }
-    const bk = square(q.back[i], point);
-    const a = cross(bk, point);
     const palm = i === 0 ? ARM : REST;
-    const shut = q.shut[i];
+    const shut = MADE[SHUT + i];
+    B.hang = (k) => (low && k > 1 ? [HANDS + i, k > 2 ? TIPS + i : FINGERS + i, 1] : [HANDS + i, HANDS + i, 0]);
     B.loft((low ? [[-0.012, 0.024, 0.016], [0.04, 0.042, 0.02], [0.095, 0.042, 0.018], [0.165, 0.026, 0.01]]
       : [[-0.012, 0.024, 0.018], [0.015, 0.032, 0.021], [0.05, 0.043, 0.021], [0.082, 0.044, 0.017], [0.098, 0.038, 0.01]]).map(([z, w, f], j) => {
       const curl = low && j > 1 ? shut * 0.05 * (j - 1) : 0;
@@ -651,9 +489,11 @@ function build(pose, low) {
         const p1 = add(p0, lay(turned(0.12 + shut * 0.95)), 0.042 * size);
         const p2 = add(p1, lay(turned(0.3 + shut * 2.1)), 0.034 * size);
         const p3 = add(p2, lay(turned(0.42 + shut * 3.1)), 0.024 * size);
+        B.hang = (n) => [[HANDS + i, FINGERS + i, 0.5], [FINGERS + i, TIPS + i, 0.5], [TIPS + i, TIPS + i, 0], [TIPS + i, TIPS + i, 0]][n];
         strand(B, [p0, p1, p2, p3], bk, [0.0132, 0.0132, 0.012, 0.007], 6, SKIN, palm, 2);
       }
     }
+    B.hold(HANDS + i);
     const th = -s;
     const t0 = add(add(wrist, point, 0.012), a, 0.02 * th);
     const t1 = add(add(t0, point, 0.034), a, 0.032 * th * (1 - 0.4 * shut));
@@ -662,11 +502,10 @@ function build(pose, low) {
   }
 
   /* THE HEAD, looking where the board is going next */
-  const face = unit(q.look);
-  const crown = square(mix(q.crown, up, 0.25), face);
-  const right = cross(face, crown);
-  const nape = add(q.chest, up, 0.185);
-  const hc = add(add(add(nape, unit(add(up, crown)), 0.128), face, 0.028), [0, 0, 0]);
+  const {
+    o: hc, b: face, t: crown, a: right,
+  } = at(SKULL);
+  B.hold(SKULL);
   const on = (f, r, u) => add(add(add(hc, face, f), right, r), crown, u);
   B.loft(pick(HEAD, LOW_HEAD).map(([y, o, w, f, k]) => ({
     c: on(o, 0, y), a: right, b: face, w, f, k,
@@ -702,6 +541,7 @@ function build(pose, low) {
       c: on(o, 0, y), a: right, b: face, w, f: (0.036 + 0.046 * h) * k, k: (0.04 + 0.066 * h) * k,
     };
   }), low ? 8 : 14, HAIR, REST, 3);
+  B.hang = (k) => [SKULL, LOCKS, [0, 0.35, 0.8, 1][k]];
   const rows = low
     ? [[4, 0.07, 0.112, 0.19, 0.04]]
     : [[5, 0.078, 0.108, 0.2, 0.041], [4, 0.015, 0.136, 0.21, 0.047], [3, -0.05, 0.05, 0.15, 0.048]];
@@ -719,7 +559,7 @@ function build(pose, low) {
 }
 
 /*
- * THE FIGURE, once: every kit's is the same corners and the same shapes, and
+ * THE FIGURE, once: every kit's is the same corners on the same bones, and
  * only its paints are its own. `turned` is the other foot forward, for a
  * left: the same body in a mirror, about its board's own line.
  */
@@ -730,7 +570,7 @@ function bodyOf(low, turned) {
   if (one) {
     return one;
   }
-  const still = build(null, low);
+  const still = build(low);
   /* a corner two paints meet at is two corners */
   const known = new Map();
   const from = [];
@@ -756,40 +596,31 @@ function bodyOf(low, turned) {
     }
     ends.push(index.length);
   }
-  const lay = (src, k = 1) => {
+  const lay = (src) => {
     const out = new Float32Array(from.length * 3);
     for (let i = 0; i < from.length; i += 1) {
       const v = from[i] * 3;
-      out[i * 3] = src[v] * k;
-      out[i * 3 + 1] = src[v + 1] * k;
-      out[i * 3 + 2] = src[v + 2] * (turned ? -k : k);
+      out[i * 3] = src[v];
+      out[i * 3 + 1] = src[v + 1];
+      out[i * 3 + 2] = src[v + 2] * (turned ? -1 : 1);
     }
-    return out;
+    return new THREE.BufferAttribute(out, 3);
   };
-  const p0 = lay(still.p);
-  const n0 = lay(still.facing());
-  const less = (a, b) => {
-    for (let i = 0; i < a.length; i += 1) {
-      a[i] -= b[i];
-    }
-    return new THREE.BufferAttribute(a, 3);
-  };
-  const pos = [];
-  const nor = [];
-  const down = build('low', low);
-  const p1 = lay(down.p);
-  const n1 = lay(down.facing());
-  for (const name of SHAPES) {
-    const b = name === 'low' ? down : build(name, low);
-    const over = OVER_LOW.includes(name);
-    pos.push(less(lay(b.p), over ? p1 : p0));
-    nor.push(less(lay(b.facing()), over ? n1 : n0));
+  const bone = new Uint8Array(from.length * 4);
+  const much = new Uint8Array(from.length * 4);
+  for (let i = 0; i < from.length; i += 1) {
+    const v = from[i] * 3;
+    bone[i * 4] = still.on[v];
+    bone[i * 4 + 1] = still.on[v + 1];
+    much[i * 4 + 1] = Math.round(still.on[v + 2] * 255);
+    much[i * 4] = 255 - much[i * 4 + 1];
   }
   one = {
-    position: new THREE.BufferAttribute(p0, 3),
-    normal: new THREE.BufferAttribute(n0, 3),
+    position: lay(still.p),
+    normal: lay(still.facing()),
+    skinIndex: new THREE.BufferAttribute(bone, 4),
+    skinWeight: new THREE.BufferAttribute(much, 4, true),
     index: new THREE.BufferAttribute(from.length < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1),
-    morph: { position: pos, normal: nor },
     hue,
     /* how far down the list a surfer's own eyes go, and with a hand out */
     eyes: { board: ends[0], feet: ends[1], all: ends[2] },
@@ -807,10 +638,9 @@ export function surferGeometry(kit, low, turned = false) {
   g.setAttribute('position', b.position);
   g.setAttribute('normal', b.normal);
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('skinIndex', b.skinIndex);
+  g.setAttribute('skinWeight', b.skinWeight);
   g.setIndex(b.index);
-  g.morphAttributes.position = b.morph.position;
-  g.morphAttributes.normal = b.morph.normal;
-  g.morphTargetsRelative = true;
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 2.2);
   g.userData.eyes = b.eyes;
   return g;

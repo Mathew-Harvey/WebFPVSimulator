@@ -28,7 +28,6 @@
  */
 
 import * as THREE from 'three';
-import { tent } from '../../downhill/build.js';
 import { Pole } from '../../northpole/frame.js';
 import { SURF_SPOTS } from '../../registry.js';
 import { buildBreak } from '../build.js';
@@ -39,6 +38,7 @@ import {
 import packed from '../real/banshee.js';
 import { Shore, contour, fallen, strata } from '../shore.js';
 import { SPOTS } from '../spots.js';
+import { topOf } from '../who.js';
 
 const ID = 'surfbanshee';
 
@@ -389,7 +389,6 @@ function sheep(S, x, z, yaw) {
 function place({ low, coast }) {
   const B = new Pole();
   B.people = [];
-  B.pines = [];
   B.rocks = [];
   const S = new Shore(coast, B, { low, seed: 1874 });
   const { R } = S;
@@ -608,7 +607,10 @@ function place({ low, coast }) {
     S.solid(x, z, 2.3, 1, 1.62, y, y + 2.5, 'van');
     take(x, z, 4);
     for (const [a, b] of [[238, 66], [232, 76]]) {
-      tent(B, a, b, coast.floor(a, b), 4.4, 4, a > 235 ? 'dhTent' : 'dhTentRed', a > 235 ? { table: 'z0' } : {});
+      S.tent(a, b, 4.4, 4, a > 235 ? 'tentNavy' : 'tentRed');
+      if (a > 235) {
+        S.stall(a, b, 4.4, 4);
+      }
       take(a, b, 4.4);
     }
   }
@@ -683,7 +685,7 @@ function place({ low, coast }) {
     }
   });
   for (const p of B.people) {
-    B.cap('dhNavy', [p.x, p.y + 0.24, p.z], [p.x, p.y + 1.5, p.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
+    B.cap('dhNavy', [p.x, p.y + 0.24, p.z], [p.x, p.y + topOf(p), p.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
   }
 
   /* ---- and who was here already ---- */

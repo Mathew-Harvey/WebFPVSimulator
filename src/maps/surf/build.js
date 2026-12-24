@@ -40,10 +40,10 @@ import { shadowOnly } from '../../render/shadowrate.js';
 import { mergeProps } from '../sunny/palette.js';
 import { cellOf } from '../northpole/frame.js';
 import { drawIsle, houseInk } from '../sqbando/draw.js';
-import { drawBalls, drawPines, drawRocks } from '../downhill/nature.js';
+import { drawBalls, drawRocks } from '../downhill/nature.js';
+import { forestMeshes } from '../downhill/real/forest.js';
 import { LandBins, landPaint } from '../downhill/land.js';
 import { skinOf } from '../downhill/skin.js';
-import { buildCrowd } from '../downhill/crowd.js';
 import { GRASS_CODE, gradeOf, lightOf } from '../downhill/light.js';
 import { uploadTraffic } from '../built/traffic.js';
 import { Film } from '../../game/film.js';
@@ -52,7 +52,9 @@ import {
   RIM, coastPaint, farMesh, landMeshes, reliefOf, rimMesh,
 } from './coast.js';
 import { boardArt, boardPartners } from '../../art/partnerboard.js';
+import { buildCloth } from './cloth.js';
 import { buildFleet } from './fleet.js';
+import { buildFolk } from './folk.js';
 import { realGround } from './ground.js';
 import { cellAt } from './shore.js';
 import { unwire } from './wire.js';
@@ -208,6 +210,12 @@ function layered(props) {
           }
           continue;
         }
+        if (i === 0) {
+          /* the people here are drawn by ./folk.js, one by one: this was for
+           * their shadows */
+          m.geometry.dispose();
+          continue;
+        }
         const k = `${m.material.uuid}|${m.renderOrder}|${m.receiveShadow}`;
         if (!looks.has(k)) {
           looks.set(k, [null, null, null, null, null]);
@@ -247,7 +255,7 @@ function layered(props) {
       if (at[2] > at[0] || at[5] > at[3]) {
         geo.setDrawRange(at[0], at[3] - at[0]);
         out.push({
-          geo, at, box: geo.boundingBox, folk: true, trees: true,
+          key, geo, at, box: geo.boundingBox, folk: true, trees: true,
         });
       }
     }
@@ -338,7 +346,6 @@ export async function buildBreak(def, shell, onProgress, options) {
       }
       drawIsle(kit, Object.assign(Object.create(B), { balls: [] }), low);
       drawBalls(kit, B.balls, low, cellOf);
-      drawPines(kit, B.pines, low);
       drawRocks(kit, B.rocks, low);
       if (place.draw) {
         place.draw(kit, low);
@@ -396,8 +403,18 @@ export async function buildBreak(def, shell, onProgress, options) {
   if (away) {
     map.scene.add(away);
   }
+  /* WHAT GROWS: a list from the place, drawn as the bikes' woods are */
+  const tier = low ? 'low' : (qid === 'medium' ? 'medium' : 'high');
+  const woods = B.woods && B.woods.length ? forestMeshes(B.woods, { low, tier, near: 0.75 }) : null;
+  if (woods) {
+    map.scene.add(woods.group);
+  }
+  const cloth = B.cloth && B.cloth.idx.length ? buildCloth(B.cloth, def.name, low) : null;
+  if (cloth) {
+    map.scene.add(cloth.mesh);
+  }
   const light = lightOf(map, shell.renderer, {
-    tier: low ? 'low' : (qid === 'medium' ? 'medium' : 'high'),
+    tier,
     shadows: qualityFor(qid).shadows,
     points: def.light.points,
     low: def.light.low,
@@ -441,7 +458,17 @@ export async function buildBreak(def, shell, onProgress, options) {
   }
 
   await step(0.74, 'Letting the crowd in');
-  const crowd = place.people.length ? buildCrowd(place.people, { points: place.watch }, low) : null;
+  /* whoever the place stood about, near the lens and nowhere else, and whoever
+   * is of the shore, for as long as their square has its near picture up */
+  const state = new Map(squares.map((q) => [q.key, q]));
+  const about = [...place.people, ...(B.ashore || [])];
+  const crowd = about.length ? buildFolk(about, place.watch, (p, d) => {
+    if (!p.square) {
+      return d < (low ? 34 : 66);
+    }
+    const q = state.get(p.square);
+    return q ? q.folk : d < 90;
+  }, { low, cold: Boolean(B.cold) }) : null;
   if (crowd) {
     map.scene.add(crowd.group);
   }
@@ -548,6 +575,12 @@ export async function buildBreak(def, shell, onProgress, options) {
     if (place.frame) {
       place.frame(map, clock.t, shell.camera);
     }
+    if (cloth) {
+      cloth.frame(now / 1000);
+    }
+    if (woods) {
+      woods.frame(shell.camera.position, now);
+    }
     if (crowd) {
       crowd.frame(shell.camera.position, surfers.all, now, ahead);
     }
@@ -577,6 +610,12 @@ export async function buildBreak(def, shell, onProgress, options) {
     for (const m of earth.children) {
       m.geometry.dispose();
     }
+    if (cloth) {
+      cloth.dispose();
+    }
+    if (woods) {
+      woods.dispose();
+    }
     if (crowd) {
       crowd.dispose();
     }
@@ -584,7 +623,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   };
   const stats = map.stats;
   map.stats = () => ({
-    ...(stats ? stats() : {}), palette, sold: fleet && fleet.sold, sea: sea.triangles, crowd: crowd ? crowd.stats() : null,
+    ...(stats ? stats() : {}), palette, sold: fleet && fleet.sold, sea: sea.triangles, crowd: crowd ? crowd.stats() : null, woods: woods ? woods.stats() : null,
   });
   /* The day's swell: 'clean', 'heavy' or 'giant'. The tables are made again
    * and nothing is compiled. */
@@ -782,11 +821,14 @@ export async function buildBreak(def, shell, onProgress, options) {
   if (away) {
     light.wear(away, 0);
   }
+  if (woods) {
+    woods.wear(light, map.scene);
+  }
   light.wear(map.scene, 0.55);
   /* what the game hangs in front of the lens is lit as the surfers are */
   map.wearLight = (root, rim, gloss) => light.wear(root, rim, gloss, 0.9);
   await step(0.86, 'Setting the sun');
-  light.bake([props, earth].filter(Boolean));
+  light.bake([props, earth, woods && woods.group, cloth && cloth.mesh].filter(Boolean));
   await step(0.9, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   return map;

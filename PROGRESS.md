@@ -84584,3 +84584,20 @@ from four browsers at once and swung by more than the change; everything built w
 Latency: nothing in the input path or the flight loop. By count of all that is built: Low 433,262 triangles to 433,620, Medium
 2,152,710 to 2,158,408, the same number of meshes on both. Lids, straps, rods and the second cloth are left out on Low. A count is
 a proxy, not a time on a card.
+
+## 2026-12-24, 21:09Z: the night's twenty fifth and last version, on `test`
+
+7b262d37: the twenty fourth and everything joined after it, with GT rounds Q to S, drift rounds 31 to 33, the car beside the drift's set up page
+whole in a small window, and the market halls on the bikes' free track. The film clips and before and after pictures are of this version.
+
+CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check ride, rideloads, film, downhill, together-shots gt and downhill, check:downhill,
+check:logos, lint:quality, lint:preload, lint:i18n. On 7ad8f081, which differs by src/maps/downhill/town.js alone: drive, drivetouch, drivering,
+drivecircuit, gt, gtload, gtshots, gttouch, gtcrash, gtquad, gtfilm, gtwheel, tracks, surffilm, fit, lesson-gt, lesson-drift, together-shots drift,
+check:gt, check:filmed, check:venues. On 29948a91: surf, surftouch, rideedges, ridebreaks, ridetrack, ridetouch, gthours, gttrack, anywhere, menu,
+frontdoor, pattern, hands, together-shots surfroom, lobby, track, shelf, check:padnav, check:surfsolids, check:lists, check:steamlock, check:loud.
+The drift thread ran check:drive (2730) on its round 31. Three scenes failed first and passed after: rideloads (its 240 seconds for a hill, with two
+browsers beside it), together-shots gt (180 seconds for a race to end, the same) and together-shots downhill (two lines on what a friend hears, beside
+three others). NOT run tonight: lint:input alone on the machine.
+
+LATENCY: no draw or pass more in flight. Count of what was built for Sakamichi Steps: Low 433,262 to 433,620 triangles, Medium 2,152,710 to 2,158,408.
+The smoke's half tone is one mix in a pixel of smoke. The page beside the car, the pause's foot line and the lesson's card are up when nothing moves.

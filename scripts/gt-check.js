@@ -2122,6 +2122,24 @@ async function film() {
     before = { key: S.key, kind: S.kind };
   }
   check('and it never cuts from a shot to the same shot', same === 0, `${same}`);
+  /* a lens that rides beside the car lets a rival by from over them both, and
+   * not from inside of it: one is beside the back wheel from half a second in */
+  {
+    let there = 9;
+    const E = new Director(null, null, null, (x, y, z, reach) => Math.min(reach, there));
+    const P = new Float32Array(40);
+    P[3] = 1;
+    E.shot = () => ({ kind: 'flank', key: 'm1' });
+    const eye = () => E.frame(P, 0, 0, 1 / 60).slice(0, 3);
+    const beside = eye();
+    there = 0.2;
+    const over = eye();
+    there = 9;
+    const after = eye();
+    E.shot = () => ({ kind: 'flank', key: 'm2' });
+    const next = eye();
+    check('no lens of the film ends up inside a rival', beside[1] < 1.3 && over[1] > 2.4 && after[1] > 2.4 && next[1] < 1.3, [beside, over, after, next].map((v) => v[1].toFixed(2)).join(', '));
+  }
   const shut = [];
   for (const r of D.rigs) {
     let hid = 0;

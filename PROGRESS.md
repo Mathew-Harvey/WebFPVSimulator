@@ -83601,6 +83601,27 @@ Checked on the tree joined with the release branch: `check:downhill` 253, `ride-
 downhill, lesson-ride, lesson-ride-touch, `together-shots --only=downhill`; `check:ride` 567 over all ten just before the join, and 104 with
 its four new ones on Sakamichi Steps after. `npm run verify` was not run. Nobody has ridden it.
 
+## 2026-12-24, 16:55Z: GT racing, round E: the film watched at all nine circuits
+
+Every replay was watched from the flag on, on High, and what stood out was mended.
+
+- THE EDGE OF A SHADOW WENT DOWN THE STRAIGHT IN TEETH, half a metre long, wherever the sun is low (Grande Nuit most). The near shadow
+  map was a square sixty metres each way as the sun sees it, and at eleven degrees up sixty metres of road are twelve high: most of the map
+  was air, and each of its texels lay stretched along the tarmac. The box is only as tall now as the ground in it and seven metres round
+  that (`lowBox` in `src/maps/downhill/light.js`), about twice as fine at sundown and a third finer at noon. It is asked for by giving the
+  light a `floor`, which only the circuits do; the bikes' and the surf's light are as they were.
+- A CAMERA AT THE CAR'S SIDE in place of the one on its nose, which showed an empty road, and the low one behind has the whole car in it.
+  A lens that rides beside the car was sometimes inside the rival going by: that shot goes to the quad now, for as long as it lasts.
+- THE REEDS at Golden Ridge's lake were blocks standing on their points. They are blades now, and near by they have brown heads.
+- A MAKER'S NAME was printed on lengths of wall too short for it and cut off in the middle. Those lengths are plain.
+
+What went wrong: the teeth were taken first for the tread of the giant tyre at Grande Nuit, whose shadow they were on, and its tread was
+drawn again. They were there under a grandstand's roof as well. That change was thrown away.
+
+Latency: nothing in input or the frame's order, no draw and no pass more. The shadow map is the size it was with a smaller box to draw in
+it. One look at the ground's height a frame more. The same places at Grande Nuit on High draw the same calls to within a few, and the game's
+own script timed 0.58 ms a frame against 0.70 before, which is noise. The reeds are drawn near by and not on Low.
+
 ## 2026-12-24, 16:39Z: the night's seventeenth version on `test`: bikes, GT, drift and menus together
 
 Joined at 15e9128f: the menus' round 5 (8c8b62fc), the bikes' round C part one (ce2abd46), drift's rounds 9 and 10 (8653d089), GT's
@@ -83668,3 +83689,8 @@ worked: it asked whether a list was there and not whether it had anything in it,
 arrow tapped to steer as the page came up walked the light from "again" to "Film it", which the next Enter pressed. Now the quiet is real for
 the keys and for a pad's A and B, and arrows do nothing on a page of results until it has been up for 0.7 s.
 `npm run check:padnav` has the four checks; they fail on the base. LATENCY: none, no page is up in flight.
+
+Checked on the tree joined with the release branch: `check:gt` film and rivals parts on all nine, `check:venues` 80, `check:filmed`,
+`minigames-check` gt 61, gtfilm 27, gtload 39, gtshots 26, gthours 13, gtquad 31, gtwheel 33, `lint:preload`, `lint:i18n`. New in
+`check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
+changed). Nobody has watched it but by stills.

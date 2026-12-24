@@ -387,6 +387,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     soft: true,
     nearHalf: 30,
     nearAhead: 23,
+    floor: G.floor,
   });
   skyOver(map.scene, shell.camera, { turn: ([...ID].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 628, 7) / 100) });
   /* at a place kilometres long (./venues.js `wide`) Low has a few squares like

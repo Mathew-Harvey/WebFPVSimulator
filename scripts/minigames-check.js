@@ -4646,8 +4646,19 @@ async function sceneLesson(name) {
     await snap(page, `lesson-${name}-first-1280`);
     const under = await ev(`const p = document.querySelector('.surf-learn.is-lesson').getBoundingClientRect(); return ${JSON.stringify(G.hud)}.filter((q) => { const e = document.querySelector(q); const b = e && e.offsetParent && e.getBoundingClientRect(); return b && b.width && p.left < b.right && b.left < p.right && p.top < b.bottom && b.top < p.bottom; });`);
     check('and it is over nothing', under.length === 0, under.join(', '));
-    const idle = await ev(`${R} ${CARD} const K = window.__input.keys; let n = 0; for (const k of ${JSON.stringify(G.idle)}) K.add(k); while (n < 90 && ${G.waits}) { r.frame(1000 / 60, null, false); n += 1; } const o = { n, waits: ${G.waits}, done: [...r.lesson.done], ring: card().ring }; for (const k of ${JSON.stringify(G.idle)}) K.delete(k); return o;`);
-    check('the buttons alone tick nothing', idle.n > 30 && idle.done.length === 0 && idle.ring === 0, JSON.stringify(idle));
+    /* each move in turn the one that is asked for, for all its keys are down */
+    const idle = await ev(`${R} const K = window.__input.keys; const L = r.lesson; const out = {}; let n = 0;
+      for (const id of ${JSON.stringify(G.order.filter((q) => q !== 'view'))}) {
+        L.done = new Set(L.moves.map((m) => m.id).filter((q) => q !== id)); L.tick = 0;
+        for (const k of ${JSON.stringify(G.idle)}) K.add(k);
+        for (let q = 0; q < 30 && ${G.waits}; q += 1) { r.frame(1000 / 60, null, false); n += 1; }
+        for (const k of ${JSON.stringify(G.idle)}) K.delete(k);
+        r.frame(1000 / 60, null, false);
+        out[id] = L.done.has(id) ? 'ticked' : (L.now && L.now.id === id ? '' : 'not asked for');
+      }
+      L.done = new Set(); L.tick = 0; r.card.clear();
+      return { n, waits: ${G.waits}, out };`);
+    check('the buttons alone tick nothing', idle.n >= 30 * (G.order.length - 1) && idle.waits && Object.values(idle.out).every((q) => !q), JSON.stringify(idle));
     const onKeys = await ev(`${R} ${CARD} r.frame(16, null, false); return card();`);
     check('on the keys it says the keys', onKeys.cap === 'W', JSON.stringify(onKeys));
     if (G.remap) {

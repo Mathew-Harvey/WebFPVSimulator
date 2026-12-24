@@ -319,6 +319,10 @@ export class GtGame {
     this.line = new DriveLine(env.scene, dh.quality);
     this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z), dh.lens);
     this.cockpit = null;
+    this.olds = [];
+    this.linking = null;
+    /* a race asked for while they are on their way: practice, or not */
+    this.held = null;
     this.mountTouch();
     /* a wheel set up on this machine before is woken; without one, nothing
      * of it is fetched */
@@ -560,6 +564,12 @@ export class GtGame {
       then = practice ? 'practice' : 'race';
       this.save();
       this.env.toTrack(this.prefs.track);
+      return;
+    }
+    if (this.linking) {
+      /* the seat's programs are a tenth of a second from ready, and a race
+       * begun now would stand still for them */
+      this.held = practice;
       return;
     }
     this.start(practice);
@@ -1106,6 +1116,7 @@ export class GtGame {
       this.dh.warm(this.cars.bikes[this.me].car.root);
       this.warmed = this.cockpit;
     }
+    this.unseat();
     this.t = 0;
     this.heatSaid = 0;
     this.steerSaid = false;
@@ -2295,12 +2306,14 @@ export class GtGame {
       return;
     }
     /* its seat is drawn and built here, once a car has been looked at for a
-     * moment, and not when Race is pressed */
+     * moment, and not when Race is pressed. The first car's at once: some
+     * press Race as soon as there is one. */
     if (this.cockpitOf !== this.me || !this.cockpit) {
       this.eyed = this.eyedAt === this.me ? this.eyed + dt : 0;
       this.eyedAt = this.me;
-      if (this.eyed > 0.7) {
+      if (this.eyed > 0.7 || !this.cockpit) {
         this.seated();
+        this.link();
       }
     } else {
       this.make();
@@ -2353,6 +2366,7 @@ export class GtGame {
             this.dh.warm(this.cars.bikes[this.me].car.root);
           }
           this.warmed = this.cockpit;
+          this.unseat();
         },
       ];
     }
@@ -2552,13 +2566,49 @@ export class GtGame {
   /* The seat of the car being driven, out of sight until it is looked from. */
   seated() {
     if (this.cockpit && this.cockpitOf !== this.me) {
-      this.cockpit.dispose();
+      this.cockpit.show(false);
+      this.olds.push(this.cockpit);
       this.cockpit = null;
     }
     if (!this.cockpit) {
       this.cockpit = new Cockpit(this.cars.bikes[this.me].car, landOf());
       this.cockpitOf = this.me;
     }
+  }
+
+  /* Another car's seat, let go only when this one's has asked for the same
+   * programs: with nobody left to use them they were made all over again. */
+  unseat() {
+    for (const c of this.olds) {
+      c.dispose();
+    }
+    this.olds.length = 0;
+  }
+
+  /* What draws the seat, asked for the moment there is one and before the
+   * rest of make(): the card makes it beside the garage, all of it at once,
+   * and a race begun first stood still for a sixth of a second. Never waited
+   * for longer than a moment, whatever the card has to say. */
+  link() {
+    if (!this.dh.link) {
+      return;
+    }
+    const mine = {};
+    const done = () => {
+      if (this.linking !== mine) {
+        return;
+      }
+      this.linking = null;
+      const { held } = this;
+      this.held = null;
+      if (held !== null && this.state === 'garage') {
+        this.start(held);
+      }
+    };
+    this.linking = mine;
+    setTimeout(done, 700);
+    this.dh.link().then(done, done);
+    this.unseat();
   }
 
   inside(on) {
@@ -3625,6 +3675,8 @@ export class GtGame {
     }
     this.rig.watchMouse(false);
     this.leaveRace();
+    this.unseat();
+    this.linking = null;
     if (this.cockpit) {
       this.cockpit.dispose();
       this.cockpit = null;

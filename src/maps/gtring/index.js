@@ -198,6 +198,30 @@ async function walk(map, shell, R, step) {
   cam.updateMatrixWorld(true);
 }
 
+/*
+ * WHAT NEVER MOVES IS NOT ASKED WHERE IT IS. three works out where every
+ * thing in a scene stands again for every picture, and here two in three of
+ * them are walls, stands and trees. The same as freezeStill does for the town
+ * (../city/bake.js), whose note has the why and the traps: whatever is put
+ * under one of these later, or moved, asks for updateMatrixWorld itself. The
+ * scene goes first, because one that works out its own place makes all that
+ * is in it do so too. minigames-check gtload looks for one that moved.
+ */
+function stand(scene, still) {
+  scene.matrixAutoUpdate = false;
+  scene.updateMatrixWorld(true);
+  for (const o of still) {
+    if (o) {
+      o.traverse((q) => {
+        /* (one that never worked its place out has nothing to compare) */
+        q.userData.still = q.matrixAutoUpdate;
+        q.matrixAutoUpdate = false;
+      });
+      o.matrixWorldAutoUpdate = false;
+    }
+  }
+}
+
 export function buildMap(shell, onProgress, options) {
   return buildCircuit('gtring', GTRING_DOC_ID, shell, onProgress, options);
 }
@@ -527,6 +551,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   if (near) {
     near.to(shell.camera.position);
   }
+  stand(map.scene, [earth, woods, dressed, props, crowd.group, flags.mesh, fence.mesh, lamps.mesh, wire.mesh, glass.mesh, fans.mesh, map.scene.getObjectByName('ground')]);
 
   const baseDispose = map.dispose;
   map.dispose = () => {
@@ -733,6 +758,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   /* and again for what a game has hung in the world since, with its pictures:
    * asked for on the grid, so none of it is made in a corner */
+  map.downhill.link = () => warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   map.downhill.warm = (mine = null) => {
     const send = (t) => {
       if (t && t.isTexture && t.image && !t.isRenderTargetTexture) {

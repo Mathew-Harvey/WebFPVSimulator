@@ -4234,6 +4234,15 @@ async function sceneGtCrash() {
 /* Every circuit up in a page, at the setting with least in it. What is drawn
  * is made in a page and nowhere else: `check:gt` passed 208 of 208 on a ring
  * that no longer loaded, for a colour the made up one has not got. */
+/* What a track says never moves is not worked out again (stand in
+ * src/maps/gtring/index.js): this works it all out and names what is not where
+ * it is drawn. [how many, the first that moved]. */
+const STOOD = `const all = window.__mapScene(); let n = 0; let moved = '';
+  all.traverse((o) => { if (!o.userData.still) return; n += 1;
+    const was = o.matrixWorld.clone(); const own = o.matrix.clone(); o.updateMatrix(); own.copy(o.matrix); for (let p = o.parent; p; p = p.parent) own.premultiply(p.matrix);
+    if (was.elements.some((v, i) => Math.abs(v - own.elements[i]) > 1e-4)) moved = moved || o.name || o.type; });
+  return [n, moved, all.matrixAutoUpdate];`;
+
 async function sceneGtLoad() {
   console.log('gtload: every circuit comes up');
   for (const id of ['gtring', 'gteifel', 'gteifelgp', 'gtparco', 'gtardennes', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit']) {
@@ -4250,6 +4259,8 @@ async function sceneGtLoad() {
         window.__mapScene().traverse((o) => { if (o.name === 'comicCumulus') heaps = o; else if (o.material && o.material.uniforms && o.material.uniforms.uTop) dome = o; });
         return Boolean(dome && heaps && heaps.visible && heaps.parent.visible) && [dome.renderOrder, heaps.renderOrder];`) : null;
       check('its clouds are drawn after its sky', Boolean(sky) && sky[1] > sky[0], JSON.stringify(sky));
+      const stood = up ? await asks(page).ev(STOOD) : [0];
+      check('what never moves is not worked out again, and has not moved', stood[0] > 40 && stood[1] === '' && stood[2] === false, JSON.stringify(stood));
     } finally {
       await page.close();
     }
@@ -4266,6 +4277,20 @@ async function sceneGtLoad() {
       r.start(false); go(120); await new Promise((ok) => setTimeout(ok, 1500)); const b = window.__gpuMemory(); return { left, more, same: seat === r.cockpit, programs: [a.programs, b.programs], pictures: [a.textures, b.textures] };`);
     check('looked at for two seconds, a car is all made', made.left === 0 && !made.more, JSON.stringify(made));
     check('and Race then makes no program and no picture', made.same && made.programs[0] === made.programs[1] && made.pictures[0] === made.pictures[1]);
+    /* Race pressed before the card has made what draws the seat waits for it
+     * in the garage, and never for long; and another car's seat is drawn by
+     * the programs this one's was. */
+    const soon = await ev(`${GR} const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); const go = (n) => { for (let i = 0; i < n; i += 1) r.frame(1000 / 60, null, false); };
+      r.garage(); go(2); await wait(300); const link = r.dh.link; let open_ = null; let asks = 0; const out = [];
+      r.dh.link = () => { asks += 1; link(); return new Promise((ok) => { open_ = ok; }); };
+      r.me = (r.me + 1) % 4; go(50); await wait(400); const p0 = window.__gpuMemory().programs;
+      r.begin(false); out.push(r.state); open_(); await wait(20); out.push(r.state);
+      r.garage(); go(2); r.me = (r.me + 1) % 4; go(50); const p1 = window.__gpuMemory().programs; r.begin(true); out.push(r.state); await wait(900); out.push(r.state, r.race.practice);
+      r.dh.link = link; r.garage(); go(2); return { out: out.join(), asks, olds: r.olds.length, programs: [p0, window.__gpuMemory().programs, p1] };`);
+    check('Race pressed at once waits for the seat in the garage, and not for ever', soon.out === 'garage,race,garage,race,true' && soon.asks === 2, JSON.stringify(soon));
+    check('and the race of the next car makes none either', soon.olds === 0 && soon.programs[0] === soon.programs[1]);
+    const stood = await ev(STOOD);
+    check('and after a race of it nothing that never moves has', stood[0] > 40 && stood[1] === '', JSON.stringify(stood));
   } finally {
     await page.close();
   }

@@ -80656,6 +80656,7 @@ these hills yet.
 - Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
 - Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.
 
+<<<<<<< HEAD
 ## 2026-12-23: drift cars, second part: every controller, one track page, players' roads, and eight tracks copied from real ones (draft, not on main)
 
 - Asks (the owner, 2026-12-23): 00:30Z, the controller set up complete, "select the contoller i want and deletect and calibrate it, in a perfect ui, much like all other race sims, accept pedals, wheel , hand brank and all he wheel buttons, or a joy sick, or a controller or keyboard and mouse" and "ensure track selection is perfect"; 00:50Z, review everything, fan out agents, at least eight famous tracks a car game with all but one locked behind Steam; 00:54Z, driving and drifting on maps and tracks players made; 00:56Z, "all our own tracks need to be amazing" and "make them perfect copies of existing famous tracks"; 02:19Z "keep going". Nothing goes to test or main until all the mini games are complete (09:15Z, 10:08Z).
@@ -82218,11 +82219,18 @@ thirds of a second of each was looked at. The same size as before, 1.3 to 1.6 MB
 
 The bug sweep's last piece. The coordinator (its call, not the owner's) asked for the eight to be recorded again once
 the menus were final, after looking at each. Looking found two faults, both on main as well as here.
+=======
+## 2026-12-24: "Fly this" on a phone held sideways
+
+The owner tapped "Put it live now" at 09:27Z on the card "Put the phone "Fly this" fix on the live site now, or with
+the mini games?" ("Only this menu layout fix goes to web main. The mini games stay held"). It covers this entry only.
+>>>>>>> origin/main
 
 - FIXED: on a phone on its side, the freestyle maps page's "Fly this" ran out of the chosen card's panel, and on one
   667 or 740 wide off the edge of the screen, where nothing scrolls to it. The quad's badge joined a row that was
   written as one line without it (11 November). On its side the badge is now its drawing and Change, under 760 wide
   Change alone, and at 568 the row takes two lines. Upright, "Change to whoop" stood 17 px out of the panel: fixed.
+<<<<<<< HEAD
 - FIXED: the key hints lay over the firmware bench's last rows and its status line. Every screen clears the frame's
   bars with its own padding and this one had none at the foot.
 - THE CHECK: it measured freestyle by the menu under the cards, so it said 0 of 45 rows were in sight over a window
@@ -82437,3 +82445,12 @@ running order that ends above the cockpit's mirror, with gt, gtwheel and gttouch
 NOT passing: check:drive ends 2484 passed, 3 failed, all three about a robot beginner on the middle help over what is a whole
 lap now (Yamagiri Pass, The Lookout, and two averages of knocks a run). It is with the drift thread, and no threshold was
 touched. lint:input fails two lines on this machine at about nine frames a second and is being compared with the last version.
+=======
+- THE CHECK: lint:shell holds every button of the chosen card inside its panel at five phone windows, on both rooms.
+  Main as it stood fails eight of those lines and this tree none. It also measured the freestyle page by the menu
+  under the cards and not by the cards, so it said no map was in sight over a window full of them.
+- Run on this tree: `lint:preload`, `lint:boot`, and `lint:shell`, which is still red on 11 lines that main had
+  before this: seven recorded list lengths and four about the gate's cards. Not run: verify (no physics or build).
+
+Latency: no change. Page layout only, on a menu page; nothing in flight reads these rules.
+>>>>>>> origin/main

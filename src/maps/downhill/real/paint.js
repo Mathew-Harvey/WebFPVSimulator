@@ -136,7 +136,9 @@ vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m )
 }
 `;
 
-const MARKS = (I) => `vec4( ${I.grass.at}, ${I.grass.k}, ${I.grass.ink}, -1.0 ), vec4( ${I.rock.at}, ${I.rock.k}, ${I.rock.ink}, ${I.rock.far} ), vec4( ${I.dirt.at}, ${I.dirt.k}, ${I.dirt.ink}, 0.0 )`;
+/* A hill's rock is at a rider's elbow, where a drawing at a boulder's size was
+ * a few soft planes a yard across: nearly twice as fine, for nothing. */
+const MARKS = (I) => `vec4( ${I.grass.at}, ${I.grass.k}, ${I.grass.ink}, -1.0 ), vec4( ${I.rock.at}, ${(1.8 * Number(I.rock.k)).toFixed(5)}, ${I.rock.ink}, ${I.rock.far} ), vec4( ${I.dirt.at}, ${I.dirt.k}, ${I.dirt.ink}, 0.0 )`;
 
 const HILL = () => (I) => `
     float ny = max( 0.05, normalize( vDhN ).y );

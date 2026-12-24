@@ -245,7 +245,7 @@ for (const [name, order] of [['a driver\'s, made before the frame is asked for',
   for (const [name, where] of Object.entries(lenses)) {
     const fx = new CarFx({ most: 520, skids: true });
     const veil = { value: 0 };
-    fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil, uPall: { value: 0 } } };
+    fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil, uPall: { value: 0 }, uPace: { value: 0 } } };
     const lens = { matrixWorld: { elements: new Float32Array(16) } };
     const put = (...at) => lens.matrixWorld.elements.set(at, 12);
     let x = 0;
@@ -297,7 +297,7 @@ for (const [slot, whose, least, limit] of [[0, 'their own', 0, 0], [1, 'a rival\
   }
   const fx = new CarFx({ most: 520, skids: true });
   const veil = { value: 0 };
-  fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil, uPall: { value: 0 }, uCar: { value: { set() {} } }, uWay: { value: { set() {} } } } };
+  fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil, uPall: { value: 0 }, uPace: { value: 0 }, uCar: { value: { set() {} } }, uWay: { value: { set() {} } } } };
   const lens = { matrixWorld: { elements: new Float32Array(16) } };
   let most = 0;
   for (let n = 0; n < 480; n += 1) {

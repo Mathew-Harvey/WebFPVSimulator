@@ -116,7 +116,11 @@ void main() {
    * as a hole with a pale edge */
   vec3 sky = mix( mix( uTop, uMid, 0.55 + 0.45 * smoothstep( 0.1, 0.8, over ) ), uHaze, 0.3 + 0.7 * smoothstep( 0.72, 1.0, over ) );
   sky = mix( sky, uCloud, 0.75 * smoothstep( 0.45, 0.49, heap ) );
-  vec3 c = mix( uMud, sky, 0.62 + 0.3 * smoothstep( 0.12, 0.7, over ) );
+  /* water gives back less than it is given, and least from above. At the
+   * sky's own light a grey day's puddle was a white sheet lying on the track,
+   * and the bright line round it could not be told from it */
+  sky *= 0.62 + 0.2 * over;
+  vec3 c = mix( uMud, sky, 0.5 + 0.4 * smoothstep( 0.12, 0.7, over ) );
   /* its far bank standing in it, and the light along the near one */
   vec2 away = -normalize( v.xz + 1e-4 ) * ( 0.03 + 0.11 * over );
   vec2 h = vec2( cos( vOwn.w ), sin( vOwn.w ) );

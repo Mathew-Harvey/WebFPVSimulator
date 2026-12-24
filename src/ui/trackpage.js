@@ -304,16 +304,22 @@ const CSS = `
   /* the title wants the width of a phone held upright: a cup says it there */
   .tp-tops { gap: 6px; } .tp-page .tp-tops .qp-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 0; } .tp-tops .qp-btn::before { content: ''; display: block; width: 28px; height: 28px; margin: auto; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2319171e' stroke-width='2.6' stroke-linejoin='round'%3E%3Cpath d='M7 3h10v7a5 5 0 0 1-10 0z' fill='%23ffc53d'/%3E%3Cpath d='M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 15v4M7.5 21h9'/%3E%3C/svg%3E") center / contain no-repeat; } .tp-tops .tp-board::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2319171e' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M2.5 12.5h6V21h-6z' fill='%23fff'/%3E%3Cpath d='M15.5 15h6v6h-6z' fill='%23fff'/%3E%3Cpath d='M8.5 5h7v16h-7z' fill='%23ffc53d'/%3E%3C/svg%3E"); }
   .tp { gap: 13px; padding: 12px 12px 15px; } .tp-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 1fr) auto; border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right: 0; border-bottom: 4px solid var(--i); }
-  .tp-pic h3 { left: 12px; right: 12px; bottom: 10px; font-size: 30px; -webkit-text-stroke-width: 6px; } .tp-pic .tp-level { font-size: 14px; } .tp-pic .sl-slip { font-size: 13px; }
+  .tp-pic h3 { left: 12px; right: 12px; bottom: 10px; font-size: clamp(21px, 6.6vw, 30px); -webkit-text-stroke-width: 6px; } .tp-pic .tp-level { font-size: 14px; } .tp-pic .sl-slip { font-size: 13px; }
   .tp-info { padding: 9px 12px 10px; } .tp-info.is-plain p { font-size: 15px; } .tp-info:not(.is-plain) { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 6px 13px; padding: 9px 12px 10px; } .tp-plan { grid-row: 1 / 4; height: 88px; align-self: center; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 19px; } .tp-info p { font-size: 13.5px; line-height: 1.28; } .tp-best { padding: 4px 8px; font-size: 14px; } .tp-best.is-none { margin-left: 0; padding: 0; border: 0; font-size: 13px; }
   .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: minmax(62px, max-content) 44px minmax(0, 1fr) 44px; min-height: 44px; } .tp-row > b { font-size: 15px; } .tp-row button { height: 40px; }
   .tp-info.is-two p { display: none; }
+  /* a page with a row to turn gives the words' room to the picture, which
+   * was a strip with its badge under the name */
+  .tp-info:has(.tp-row) p { display: none; }
   .tp-cards { grid-template-columns: repeat(var(--up, 3), minmax(0, 1fr)); gap: 10px; } .tp-card, .tp-cards.is-few .tp-card { height: 58px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-card > b { left: 6px; right: 4px; bottom: 5px; font-size: 12.5px; } .tp-card .tp-level { display: none; } .tp-card .sl-slip { padding: 3px 5px; font-size: 9px; border-width: 2px; } .tp-card .tp-medal { padding: 3px 5px; font-size: 10px; border-width: 2px; }
   .tp-page .qp-caption { gap: 9px; padding: 10px 12px; } .tp-page .qp-btn { flex: 1 1 40%; min-height: 44px; padding: 8px 6px; text-align: center; } .tp-page .qp-btn.qp-fly { flex: 1 1 100%; min-height: 52px; font-size: 21px; } .tp-join { flex: 1 1 55%; margin: 0; } .tp-page .tp-join .qp-btn { flex: 0 0 auto; padding: 8px 12px; } .tp-code { flex: 1; width: 40px; } .tp-page .qp-btn.tp-back { flex: 1 1 20%; }
   .tp-page .qp-btn.is-off { display: none; }
 }
 @media (max-width: 640px) { .tp-cards.is-many .tp-card.is-made { grid-column: span 2; } }
+/* A window four times a phone's: the page grows with the set up sheet and
+ * the drive's own HUD, which were already bigger (2026-12-24). */
+@media (min-width: 3000px) and (min-height: 1700px) { .name-dialog-box.qp-page.df-page.tp-page { zoom: 1.5; } }
 /* a chart is wide, and is read by its words and its boats */
 @media (min-height: 521px) and (max-height: 760px) and (min-width: 1000px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: minmax(84px, 45%) minmax(0, 1fr); } }
 @media (max-height: 520px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: 138px minmax(0, 1fr); } }

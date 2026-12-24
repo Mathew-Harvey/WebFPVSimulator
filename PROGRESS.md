@@ -83513,3 +83513,66 @@ check:lists, loud, achievements. together-shots door fails two lines when three 
 30 s of the board coming back) and passes alone, as before. check:drive (2654) passed on 22af65bb, the version before.
 
 LATENCY: the drift's own entry: fewer shaded pixels in the thickest smoke.
+
+## 2026-12-24, 16:00Z: the menus looked at as a critic, the first seven of the ten worst
+
+The owner, 14:57Z: "Don't call it done yet and start collecting evidence, rather keep critically reviewing your work and improving". Every
+page of the four games beside each other at 4K, 1366x768, 1280x720 and a phone; the ten worst are in
+`/mnt/project-files/mini-games-evidence/menus-ten-worst.md`.
+
+- FILMING RESULTS had no way into the car or onto the bike, where the game's results have "Film it" the other way. The table is now laid
+  out as those results are: Film again and "Ride it yourself" (or Drive, Surf, Race) on a row of their own, then Change the round, Watch
+  your film, Change track, Leave, Fly on. It fits a phone on its side, where its head ran off the top.
+- FILMING PAUSE said the same things another way. On a ground game's track it is now in the game's own order, with "Leave" (Mini games)
+  where the game's pause has it, and "Fly on" at the foot in place of "Leave the round".
+- A 720 HIGH WINDOW: the chosen Mini games panel's words covered its whole picture. Words and chips now go at 760 and under.
+- 4K at 100 percent: the track page, Achievements and the flying tables grow as the set up sheet and HUDs do.
+- A PHONE's track page with a row to turn (Sideways' Stretch) gives the words' room to the picture, and the name takes one line.
+- THE BOARD DOWN: Try again is the big button on the Leaderboard, Back beside it.
+- "No flag" on the results said nothing about what it did: "Add your flag", in all nine languages.
+
+Left for the game threads, told: bikes and surf show Assists as arrows where the cars have a meter; GT's set up is crowded on a phone and
+its medal times are plain numbers.
+
+What went wrong: a smaller wordmark at 720 high was tried and dropped. The lettering is fitted to its column, so the words shrank and the
+art did not, and it then lay over the chips under it.
+
+Latency: none. Every change is menu style and words, or runs on a press; nothing is added while somebody rides or flies.
+
+## 2026-12-24, The bikes, round C of the night: ridden badly on purpose
+
+The owner, 11:53Z ("the game play ... the menu logic") and 14:57Z: "keep critically reviewing your work and improving". The list was mine
+from whole visits and falls made to happen, and the release thread's from riding it badly on the PC, worst first.
+
+- A FALL OFF THE TRAIL was watched from inside the tape: the lens stopped there and looked at a grassy brow while the rider slid away
+  behind it. It goes after them now, over the tape and as high as the heads it passes between, with a longer lens. Same camera otherwise.
+- THE SLEEVE IN A BEND, from the helmet, lay over a third of the picture. The eye went down with the bike as it leaned, and so looked
+  along the arm on the high side. It stays up over the tyres now, as a rider does, looks a little further up the trail, and the shoulders are
+  lower. `rideedges` measures it: the hands were 68 in a hundred of the way up the picture at the worst lean and are 33.
+- THE BOARDS WERE NOT FELT. On Assisted the line keeps a hand's width off them, so a key held over at them did nothing at all. Held where no
+  corner asks for it, it is a knock now (`brush`): 9 in a hundred of the speed, a scrape for as long as it is leant on, a thud, a shake
+  through the head and the pad, a word, and the flow gone. By hand a glancing touch is felt as well, at no new cost.
+- A SKID WAS PAID AS A DRIFT. Brake and bars held to a standstill paid +217 and more. A drift has to be ridden out of now.
+- THE FIRST VIEW is from behind and not from the helmet, for whoever has not picked: it shows the rider. A choice already kept stays.
+- THE START AND THE SPLITS: four beeps and a long one while somebody stands at the gate, none of which holds them; a split is a tag in
+  green or red that jumps up as it comes; the time, and how far off the best, under "Finish!".
+- ASSISTS on the set up page is the minus and plus the car games have (the menus thread's ask).
+- PIC DE L'OURS: two dark smudges on the far hills were a cloud's shade on one corner of ground whose corners are further apart than the
+  clouds are; clouds shade nothing past 260 m now. And its two nastiest bends, where 39 of 90 late riders on the keys came off, have the
+  trail as wide through them as before them: 16 of 90.
+- Plan du Loup's puddles hold the sky from above as well, trunks are round in the shade, the helmet's back is one plain stripe, and a
+  medal's distance says its unit.
+
+Asked for and found otherwise: the horizon does not tip by 25 to 35 degrees in a bend. Measured off the lens itself it is 8 at the most, and
+gone 0.4 s after the bars; it was the arm and the boards close by that leaned. No medal times moved: riders who only steer still miss
+Bronze on Assisted by 2 to 5 in a hundred, and holding the inside of the bends, which the lesson asks for, wins it.
+
+What went wrong: the knock was first given to the inside line as well, and took gold away from the rider who earns it.
+
+Latency: nothing in input or the frame's order. No draw more. The sum is a few multiplications a corner on trees, and a third of the corners
+in the sun flecks' shape (each corner once). By proxy the flecks are still 1 to 4 in a hundred of a Medium frame here: to be won back next.
+
+Checked on the tree joined with the release branch: `check:downhill` 253, `ride-fuzz --game=bike`, `check:tips`, `check:logos -- --all` 83,
+`check:crowd`, `lint:quality`, `lint:preload`, `minigames-check` ride, rideloads, ridebreaks, rideedges, ridetouch, ridetrack, film,
+downhill, lesson-ride, lesson-ride-touch, `together-shots --only=downhill`; `check:ride` 567 over all ten just before the join, and 104 with
+its four new ones on Sakamichi Steps after. `npm run verify` was not run. Nobody has ridden it.

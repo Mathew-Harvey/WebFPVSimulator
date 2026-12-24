@@ -81946,5 +81946,8 @@ and takes a picture, with a pretend gamepad where the pad matters.
   it. It is a button beside Back now.
 - On "How do you want to play?" a gamepad could not get down to Join and could not type a code into the box. Down from the
   friends card reaches Join, and Join with an empty box goes on to the Join page, which has the pad's letters.
+- In the picker for where to drive, the whoops' shelf and the Rooms tab were only hidden by CSS, so the arrows still went to
+  both: Right from Tracks showed whoop tracks to a car, and once more put the cursor on a tab nobody could see. The picker
+  is told which tabs to leave out now (`setOff`). A game being set up against bots has no Rooms tab either.
 
 LATENCY: no change. Menu pages only; nothing here runs in flight.

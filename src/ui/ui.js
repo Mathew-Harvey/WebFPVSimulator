@@ -18363,6 +18363,12 @@ export class Ui {
     const forCar = Boolean(this.fightPick && this.fightPick.game === 'cars');
     document.body.classList.toggle('is-carpick', forCar);
     /* nor is a track the size of a quad to somebody looking for a road */
+    /* No whoop's shelf for a car, and no rooms for a game being set up
+     * against bots: the rooms list is for flying together, and a room
+     * picked there is not this game. */
+    if (this.picker && this.picker.setOff) {
+      this.picker.setOff(forCar ? ['whoop', 'rooms'] : this.fightPick ? ['rooms'] : []);
+    }
     if (this.picker && this.picker.setNames) {
       this.picker.setNames(forCar ? { five: { label: 'Tracks', note: 'Race tracks players made', title: [['Tracks', 'mint']], tab: [['Tracks', 'mint']], one: 'Race track' } } : null);
     }

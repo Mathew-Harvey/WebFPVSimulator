@@ -673,7 +673,7 @@ function stampOf(entry) {
  *                laid out canvas, for an entry with no picture; without it
  *                such an entry shows its initial
  *
- * Returns a controller: setEntries, setShelf, setLoading, setRooms, setNames, select,
+ * Returns a controller: setEntries, setShelf, setLoading, setRooms, setOff, setNames, select,
  * move, moveShelf, activate, current, handleKey, nav, setZone, zone, refresh
  * and destroy.
  */
@@ -694,6 +694,9 @@ export function createPicker(host, opts = {}) {
      * passes pilotsChip offers the switch; the board's picker is as it was. */
     pilots: Boolean(opts.pilots),
     rooms: opts.rooms || '',
+    /* Tabs a host is not asking about just now, by shelf id and 'rooms'
+     * (setOff). They are not drawn and no key reaches them. */
+    off: [],
   };
   const root = make(doc, 'div', 'wp');
   const head = make(doc, 'div', 'wp-head');
@@ -858,6 +861,9 @@ export function createPicker(host, opts = {}) {
     return shown.find((e) => e.key === state.selected) || shown[0] || null;
   }
 
+  const on = () => PICKER_SHELVES.filter((s) => !state.off.includes(s.id));
+  const roomsOn = () => Boolean(opts.onRooms) && !state.off.includes('rooms');
+
   /* What a shelf is called today: the host's word for it where the quad it is
    * named after is not what the player came with (setNames). */
   const called = (s) => ({ ...s, ...((state.names && state.names[s.id]) || null) });
@@ -906,13 +912,16 @@ export function createPicker(host, opts = {}) {
       const e = tabEntry(s.id);
       return e ? e.key : '';
     });
-    const sig = `${state.shelf}|${counts.join(',')}|${pics.join(',')}|${opts.counts !== false}|${state.rooms}|${zone === 'rail' && onRoomsTab}|${PICKER_SHELVES.map((s) => called(s).label)}`;
+    const sig = `${state.shelf}|${counts.join(',')}|${pics.join(',')}|${opts.counts !== false}|${state.rooms}|${zone === 'rail' && onRoomsTab}|${PICKER_SHELVES.map((s) => called(s).label)}|${state.off}`;
     if (sig === railSig) {
       return;
     }
     railSig = sig;
     rail.replaceChildren();
     PICKER_SHELVES.map(called).forEach((s, k) => {
+      if (state.off.includes(s.id)) {
+        return;
+      }
       const b = make(doc, 'button', 'wp-shelf');
       b.type = 'button';
       b.setAttribute('role', 'tab');
@@ -933,7 +942,7 @@ export function createPicker(host, opts = {}) {
       rail.append(b);
       letter(doc, name, [s.tab.map(([t, ink]) => [t.toUpperCase(), ink])], 28, b.offsetWidth ? b.offsetWidth * 0.7 : 140);
     });
-    if (opts.onRooms) {
+    if (roomsOn()) {
       const b = make(doc, 'button', 'wp-shelf wp-rooms');
       b.type = 'button';
       b.setAttribute('aria-label', 'Rooms');
@@ -1309,8 +1318,9 @@ export function createPicker(host, opts = {}) {
   }
 
   function moveShelf(dir) {
-    const i = PICKER_SHELVES.findIndex((s) => s.id === state.shelf);
-    const next = PICKER_SHELVES[(i + dir + PICKER_SHELVES.length) % PICKER_SHELVES.length];
+    const shelves = on();
+    const i = shelves.findIndex((s) => s.id === state.shelf);
+    const next = shelves[(i + dir + shelves.length) % shelves.length];
     setShelf(next.id, true);
   }
 
@@ -1368,8 +1378,9 @@ export function createPicker(host, opts = {}) {
       /* Right off the last shelf is the Rooms tab, and Left off it is the
        * last shelf again: the tab is the end of the rail, not a shelf the
        * shelves wrap through. */
-      const last = PICKER_SHELVES.length - 1;
-      const at = PICKER_SHELVES.findIndex((s) => s.id === state.shelf);
+      const shelves = on();
+      const last = shelves.length - 1;
+      const at = shelves.findIndex((s) => s.id === state.shelf);
       if (onRoomsTab) {
         if (dir === 'left') {
           onRoomsTab = false;
@@ -1382,7 +1393,7 @@ export function createPicker(host, opts = {}) {
         }
         return true;
       }
-      if (dir === 'right' && opts.onRooms && at === last) {
+      if (dir === 'right' && roomsOn() && at === last) {
         onRoomsTab = true;
         paintRail();
       } else if (dir === 'left' || dir === 'right') {
@@ -1480,6 +1491,18 @@ export function createPicker(host, opts = {}) {
       paintRail();
     },
     pilots: () => state.pilots,
+    /* The tabs this page is not asking about, [] for all of them. A shelf
+     * that goes while it is showing gives way to the first that stays. */
+    setOff(ids) {
+      state.off = ids;
+      if (!roomsOn()) {
+        onRoomsTab = false;
+      }
+      if (ids.includes(state.shelf)) {
+        setShelf(on()[0].id, false);
+      }
+      paintRail();
+    },
     setRooms(text) {
       const t = text ? String(text) : '';
       if (t !== state.rooms) {

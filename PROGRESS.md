@@ -81440,3 +81440,9 @@ here.
 Checks on this tree: `check:surf` 127 of 127, `check:surfsolids` all, `minigames-check --only=surf,surffilm,surfsave` all,
 `together-shots --only=surfroom` all. `npm run verify` was not run: nothing of the quad's is touched. No person has surfed
 it.
+
+## 2026-12-24: the four games say what happened (for the Steam edition's achievements)
+
+- The owner, 2026-12-24 00:18Z, asked for achievements for driving, drifting, riding, surfing and filming them. The web has no achievements system, so this branch adds only the words: `src/game/minievents.js`, a bus with no listener on the web, and one `mini({...})` at the end of a downhill run, a GT lap and race, a drift run and battle, a surf wave and heat, and a filmed take (`filmFrame`, main.js). The Steam repack counts them.
+- LATENCY: no change. Nothing runs per frame: each call is at the end of a run, lap, wave or take, a loop over an empty set on the web.
+- Checked: `node --check` on the five files, a tsc undefined-name pass on four of them, gen-preload. Not run: a page check, because no game was played.

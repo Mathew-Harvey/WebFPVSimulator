@@ -27,6 +27,7 @@
 
 import * as THREE from 'three';
 import { P, poseOf } from '../../car/drawncar.js';
+import { mini } from '../minievents.js';
 import { CarSound } from '../../car/carsound.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
@@ -1530,6 +1531,9 @@ export class GtGame {
       }
       this.newBest = true;
     }
+    mini({
+      game: 'car', kind: 'lap', track: this.R.id, ok: Boolean(e.ok), time: e.time, better: Boolean(better), medal, practice: Boolean(this.race.practice),
+    });
     this.lapGhost = [];
     this.marks = [];
     this.gi = 0;
@@ -1611,6 +1615,9 @@ export class GtGame {
     /* the rest of them are run home in their absence */
     const list = R.runHome().slice();
     this.result = { list, place: this.player.place };
+    mini({
+      game: 'car', kind: 'race', track: this.R.id, place: this.player.place, cars: list.length, laps: this.laps, practice: Boolean(R.practice), level: this.inRoom ? '' : LEVELS[this.level].id, mode: modeOf(this.prefs.help), room: Boolean(this.inRoom),
+    });
     this.state = 'done';
     this.table = false;
     if (!this.inRoom) {

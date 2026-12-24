@@ -31,6 +31,7 @@
  */
 
 import * as THREE from 'three';
+import { mini } from '../minievents.js';
 import { CarModel, CAR_STEP } from '../../car/carmodel.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { DRIFT_BODIES, kitOf } from '../../car/cars-drift.js';
@@ -1363,6 +1364,9 @@ export class Drive {
       write(BEST + this.list(this.aided), this.best);
       const part = this.parts ? this.part() : 0;
       const T = this.tonight;
+      mini({
+        game: 'drift', kind: 'run', track: C.id, mode: this.aided ? 'assist' : 'manual', total: v.total, grade: v.grade, spins: v.spins, hits: v.hits, pb, late: Boolean(this.late),
+      });
       this.tonight = { best: T.part === part ? Math.max(T.best, v.total) : v.total, last: v.total, part, aided: this.aided };
       this.tellRoom();
       this.say(this.late ? 'Out of time' : (pb && was ? 'New best!' : 'Finish!'), `${mark(v.total)} points`, this.late ? 'bad' : 'good', 1600);
@@ -1371,6 +1375,9 @@ export class Drive {
       const mine = this.leading ? me.judge.verdict(C.laps, this.share(me)) : me.judge.chaseVerdict(C.laps, this.share(me));
       const theirs = this.leading ? this.them.judge.chaseVerdict(C.laps, this.share(this.them)) : this.them.judge.verdict(C.laps, this.share(this.them));
       this.score[this.round % 2] = [mine, theirs];
+      mini({
+        game: 'drift', kind: 'battle', track: C.id, win: mine.total >= theirs.total && !this.late,
+      });
       this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
     }
     if (this.sound) {

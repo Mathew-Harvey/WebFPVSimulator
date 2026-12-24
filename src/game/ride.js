@@ -65,6 +65,7 @@ import { Turns } from './rideturns.js';
 import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
 import { closePadRow, litNow, padRowKey } from '../ui/padkeys.js';
 import { tr, trf } from '../i18n/i18n.js';
+import { mini } from './minievents.js';
 import { locked, tracksOf } from '../share/steamlock.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
@@ -1851,6 +1852,9 @@ export class Ride {
       }
       this.sound.cheer(true);
     }
+    mini({
+      game: 'bike', kind: 'run', track: this.course.id, mode: this.mode, ms, pb, medals, crashes: this.crashes, style: this.model.style, stunts: this.model.stunts,
+    });
     if (this.env.onFinish) {
       this.env.onFinish(this.result);
     }

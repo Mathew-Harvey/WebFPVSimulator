@@ -3945,6 +3945,11 @@ async function sceneGtWheel() {
     await sleep(300);
     await page.tap('Minus');
     check('and from outside the car the key is nothing', await ev(`${GR} return r.seatNow.fov === 58 && r.fov !== 58;`));
+    /* with all the help, and nobody's hands on it: the front wheels go with
+     * the road, and the rim is turned after them */
+    check('the race car only has the rim to itself', await ev(`${GR} return r.wheel.pull === 1 && r.wheel.show === 0;`));
+    await ev(`${GR} r.prefs.help = 0; r.helpWith(r.player.model); r.start(true); window.__to = null; window.__with = 0; const look = () => { const q = window.__ride(); const m = q.player.model; if (m.speed > 14 && Math.abs(m.yawRate) > 0.12 && q.wheel.pull < 0.5 && q.wheel.show * m.yawRate > 0 && q.device.angle * m.yawRate > 0) window.__with += 1; if (window.__with < 5) requestAnimationFrame(look); }; look(); return 1;`);
+    check('with all the help the rim shows the way round', await until('return window.__with >= 5;', 40000), JSON.stringify(await ev(`${GR} const m = r.player.model; return { v: m.speed, yaw: m.yawRate, rim: r.device.angle, show: r.wheel.show, pull: r.wheel.pull };`)));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     check('the pause lets go of the wheel', await until('return !window.__base.playing && window.__base.force === 0;', 3000));
     await ev("window.__ui.act('resume'); return 1;");

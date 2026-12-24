@@ -83,6 +83,7 @@ const VERT = /* glsl */ `
   varying float vFoot;    /* and that by the puff's own size: it thins where it meets the road */
   varying vec3 vFill;
   varying vec3 vDark;
+  varying float vOwn;     /* 1 the driver's own, lit by its own height and not the cloud's: it is kept low */
   varying float vHaze;    /* 0 a cloud, drawn; 1 a haze, whose light and shade run together */
   varying float vSoft;    /* how wide its edge is, of the sheet's own depth */
   /* the core below is this again, and has to lie where this does to the bit */
@@ -95,6 +96,7 @@ const VERT = /* glsl */ `
     vKind = aLook.w;
     vHigh = 0.0;
     vFoot = 1.0;
+    vOwn = 0.0;
     #ifdef CORE
     /* what is nearly gone holds nothing back from being seen behind it */
     if ( aLook.w > 0.5 || u > THIN ) u = 1.0;
@@ -173,14 +175,14 @@ const VERT = /* glsl */ `
           float past = max( lo - road.x, road.x - hi );
           float free = smoothstep( see + 1.1, see + 2.4, far );
           /* a wisp at the tyre itself, or it begins in the middle of the road */
-          float most = max( room * 0.62 + 0.1, past * 1.06 );
+          float most = max( room * 0.5 + 0.09, past * 1.06 );
           float full = r;
           r = mix( min( r, max( 0.0, most ) ), r, free );
           float beside = max( free, smoothstep( 0.55, 1.0, past / max( 0.05, r * 0.94 ) ) );
           /* what it may not have in height it has in width, a low bank of it;
            * but not where it stands high beside the car, or it leans over it */
           flat2.x = 1.0 + 1.1 * ( 1.0 - r / max( full, 0.02 ) ) * ( 1.0 - beside );
-          high = min( high, mix( max( 0.04, room - r + 0.05 ), high, beside ) );
+          high = min( high, mix( max( 0.04, room - r + 0.12 ), high, beside ) );
           mvPosition.xyz = road + up * high;
         }
       }
@@ -191,23 +193,24 @@ const VERT = /* glsl */ `
       /* and thinnest where it is all that the lens is looking through */
       float near = -mvPosition.z;
       if ( uSee > 0.0 && aLook.w > -0.5 ) {
-        /* The driver's own is looked at along its length, a haze in front of
-         * a cloud: by its age each puff let another share of the road through
-         * and the heap of them was a heap of light and dark stones. So it is
-         * by the place: thick at the tyres and thinner all the way back. */
-        float dense = smoothstep( 1.8, max( 3.0, uSee - 1.0 ), near );
-        thick = mix( 0.2, 0.62, dense );
-        /* smoke in the sun gives more light than it takes: what it adds is
-         * near white, however much of the dark road is seen behind it */
-        lift = mix( 0.66, 1.0, dense ) / thick;
-        /* gone before the lens: the nearest are the largest by far, and a haze
-         * nobody sees is paid for at every pixel it is laid over */
-        thick *= ( 1.0 - smoothstep( 0.6, 1.0, u ) ) * smoothstep( GONE, GONE + 1.2, near );
+        /* The driver's own is looked at along its length. Every puff of it is
+         * drawn like any other, lit and with its rim, and as much of the road
+         * is seen through one as through the next: it thins toward the lens by
+         * there being fewer of them. Thinned by letting more through, the
+         * near ones were a flat grey with no drawing in it. */
+        thick = 0.42 * ( 1.0 - smoothstep( 0.6, 1.0, u ) );
+        lift = 1.25;
+        vSoft = 0.05;
+        vHaze = 0.2;
+        /* and the last of them are gone before the lens: the nearest are the
+         * largest by far, and are paid for at every pixel */
+        float few = smoothstep( GONE, uSee - 1.4, near );
+        float mine = 0.55 * fract( aLook.z * 5.13 );
+        /* half its size and gone: a small one alone on a large one is a crumb */
+        float left = smoothstep( mine, mine + 0.15, few );
+        r *= left > 0.5 ? left : 0.0;
         if ( thick < 0.05 ) r = 0.0;
-        /* and its edges narrow: a wide one in front of another puff is a halo
-         * round every one of them */
-        vSoft = mix( 0.03, 0.07, dense );
-        vHaze = mix( 1.0, 0.25, smoothstep( 1.8, uSee, near ) );
+        vOwn = 1.0;
       } else {
         thick *= mix( 0.5, 1.0, smoothstep( 1.4, 10.0, near ) );
       }
@@ -218,7 +221,7 @@ const VERT = /* glsl */ `
       float c = cos( a );
       float s = sin( a );
       vec2 out2 = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * flat2;
-      vHigh = ( at.y - aBorn.y + out2.y * r ) / 2.6;
+      vHigh = vOwn > 0.5 ? 0.3 + 0.5 * out2.y : ( at.y - aBorn.y + out2.y * r ) / 2.6;
       vFoot = ( at.y - aBorn.y + out2.y * r ) / max( 0.05, r * 0.4 );
       mvPosition.xy += out2 * r;
       vCut = aLook.w > 0.5 ? 0.1 : 0.06;
@@ -264,7 +267,7 @@ const FRAG = /* glsl */ `
       gl_FragColor = vec4( 0.0 );
       return;
       #else
-      if ( vKind < 0.5 ) a *= smoothstep( vCut, vCut + vSoft, m.r ) * smoothstep( -0.3, 1.4, vFoot );
+      if ( vKind < 0.5 ) a *= smoothstep( vCut, vCut + vSoft, m.r ) * smoothstep( -0.2, 0.7, vFoot );
       #endif
       /* the crest of the cloud is lit and its belly is not, with the lumps of
        * this puff in the line between them; a flame is its own light */

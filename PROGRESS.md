@@ -82593,3 +82593,13 @@ The first ride tips: the cars' own way of putting a card away (drift, the same d
 same field for another clock, which would have hidden the bikes' tips. The field has a name of its own here and that clock is told to
 keep off; `lesson-ride` passes on this file alone and on the two joined.
 The nine locked tracks' films are shot again on this round's riding, mountains and dust.
+
+## 2026-12-24, Drift: the smoke behind the car is drawn again
+
+The release thread looked at the see through smoke from the chase camera and read it as a grey blob: thinned toward the lens by letting more and more through, the near puffs had lost their rim, their light and their lit side, and were cut soft along the road. They were right. Now every puff of the driver's own is as see through as the next (0.42), lit by its own height, with its rim, and stands nearly whole on the road; the cloud thins toward the lens by there being fewer of them. A puff that is let go shrinks to half and is gone, because a small one alone on a large one was a crumb. The score pop up is smaller and higher, clear of the roof.
+
+LATENCY, by proxy, no GPU here, the same four moments: High 0.06 to 0.09 screens coloured and 0.11 to 0.20 depth only (this morning's solid smoke: 0.23 to 1.02 coloured); Low 0.02 to 0.05 and 0.03 to 0.09 (was 0.09 to 0.24). So both presets now shade less in all than before the round, which the entry above could not say of Low.
+
+Yamagiri was driven top to bottom with the pictures looked at: a survey tool of this thread's had shown places under the hill, and the tool was wrong, not the road.
+
+CHECKS on this tree: check:filmed 35, lint:preload, minigames-check drive 58, drivetouch 18, drivecircuit 17, fit 11, gt 60, gtfilm 27, all passed. The rest were not run again: only the smoke's shader and two sizes in the drift page changed since they passed. verify not run.

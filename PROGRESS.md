@@ -83742,6 +83742,16 @@ canvas is 356 by 264 where it was 178 by 132, drawn once a track.
 Checked: all pages of all four games at 1920x1080 against 3840x2160 halved, GT also at 2560x1440; minigames-check menu, fit, frontdoor,
 driftbots, ride, tracks, achievements, downhill, gtquad, surffilm, afterpause, overpause; lint:preload, lint:i18n.
 
+## 2026-12-24, 17:38Z: the night's nineteenth version on `test`
+
+ef2d0b61: GT round E, the drift's rounds 11 to 15, the menus' one size above 1080p (`--ui-k`), the results' quiet moment above, and the line under
+a set up page's button clear of the button's shadow. `light.js` clashed: the drift's `reach()` and the GT's low box are both kept, and the woods
+pick their trees by the box's own height too. CHECKS: verify 18 of 18 on 16c50506 (check 1 cannot run, no emcc) and running again on ef2d0b61;
+on ef2d0b61 minigames-check menu, frontdoor, fit, film, ride, tracks, gt, gtquad, surffilm, surf, achievements, drive, driftbots, ridetouch,
+surftouch, together-shots drift and gt, check:padnav, check:lists; on 16c50506 also check:gt, check:filmed, check:venues, check:water, drivetouch,
+drivering, drivecircuit, gtload, gtshots, gtfilm, rideedges, together-shots surfroom. `lint:input` failed nine lines beside eight browsers (a poll
+rate of 8 Hz) and is run alone next. LATENCY: GT and drift down on High and Medium (41 thousand triangles for the sun at Hoshizaka where it was
+235 thousand, a proxy), nothing on Low; the pages above 1080p paint more at 4K only, being timed on the real card.
 
 ## 2026-12-24, The bikes, the next round: the view from behind, the finish, the film, and what a frame costs
 

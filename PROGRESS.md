@@ -81477,6 +81477,17 @@ it.
 - LATENCY: no change to flight. The keeper judges at the end of a run, lap, wave or take and writes its record after a zero timeout; the toast module loads on the first unlock. The page is fetched by its button.
 - Page check, `minigames-check --only=achievements` (new `sceneAchievements`), run for all four games, one at a time: the track page has an Achievements button before Back; a real mouse press, the arrows plus Enter, and a pad's A each open the page on the game's own tab; Escape and a pad's B shut it with the track page still up and the button under the finger; B on the track page still leaves it afterwards; nothing of the page is fetched before the button is pressed. Then an achievement earned by playing each game the way its own scene does (a GT practice lap with the bot driver, a drift run finished, the bike's line crossed, a surf heat by the bot): the keeper holds it in `webfpv.mini.v1` and the toast shows. No page error. What was not done: a person at a wheel or a pad; the Steam build's window.
 
+## 2026-12-24: GT crashes, by the hit and not by a script
+
+- The owner, 01:01Z: "2, yes" to crash damage for looks (GT first, then shared with drift), and 01:12Z: "crashing should be true to phyiscs, not a canned animation - for all mini games". Split with the drift thread: they wrote the body that rolls (`src/car/tumble.js`), this side the dents, what comes off, and the race.
+- A HIT IS ANSWERED AT EVERY CORNER AT ONCE (`src/car/carcontact.js`, `Blows` in tumble.js): walls and cars both. Before, one corner was answered and then the next, and a square hit at 20 m/s gave 17.9 at one corner and 8.6 at the other, so the car spun off a wall it had met flat. Now it stops dead and stays straight.
+- CARS GO OVER: every car in a race, bots too, has a `Tumble`. 1,728 made up hits, 10 to 80 m/s at 18 angles and 12 ways round: 252 went over, none under 30 m/s, most of them steep and sideways. One that lies still 2.2 s, or has been over 9 s, is put back on the road like any other.
+- DENTS (`dents.js`), PARTS (`loose.js`), THE LOG OF THEM (`src/game/gt/knocks.js`): place, way and depth from the hit's own push, speed and normal, in the car's own frame whichever way up it is. A roof goes in as far as its cage lets it (0.13 m), the wing is the first to land. The film keeps the hits and plays them again, and turns an overturned car the short way between two samples. A friend's car in a room is judged from what it lost of its speed, down as well as along.
+- THE LENS: the chase keeps the way the car pointed when it went over, the seat goes over with the car, and a lens behind a wall is lifted over it, because a crash leaves the tail there.
+- WHAT WENT WRONG: the wall's top was first taken from the road's height. A run off that climbs is a metre up by the wall, so there was no wall there, and at Ardennes a car drove through it and off across the fields for 400 s. Found by "the go key held gets home", not by looking. The top is now the ground's where the wall stands, a car past a wall is put back after 1.6 s, and `check:gt` has a new part, `thrown`: 60 throws at the walls of each circuit.
+- TWO CHECKS NOW COUNT DIFFERENTLY, no threshold moved. (1) `check:gt`'s "walls" counted a nose and the car's side a tenth of a second later as two; they are one touch. Mount Banksia on keys with Some help went from 3 to 6 on one seed; over ten seeds it is 2.2 a run now and 2.4 before, so the cars do not hit more. (2) `bench:gt`'s rim with nobody's hands on it was read for 1 s, all of it while bouncing off a wall. A second after a hit is left out and the car is put back, so it is the bends that are read. That leaves few bends with Some help (6 readings), which is thin.
+- LATENCY: no change on the input path. Per physics step a car asks once where its walls are, as before, and `tips()` compares two numbers. A hit costs 0.4 ms at the 1024 paint and 1 ms at 2048, once, with one patch sent a frame. On Low nothing flies off and nothing more is drawn. The dents are the car's own copy of its shape, made on the grid.
+- NOT DONE: nobody has driven it, and the sound of a car on its roof is the sound of a hit. Drivers do not get out. Damage does not slow a car: he asked for looks only.
 
 
 ## 2026-12-24: self verification of the joined release tree (Mat: "we good, do a self verfication run")
@@ -81571,3 +81582,13 @@ Checks that had gone stale, and so could not catch anything:
 
 LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
 
+
+## 2026-12-24: the car crashes joined, and a race's results stay on the screen
+
+- The GT and drift threads' crashes (d92c4c8e) are in the release branch. `minigames-check` for gt, gttouch, gtcrash, gtload,
+  drive, drivetouch, drift, film and hands-gtring, and `check:carcrash`, 28 of 28.
+- hands-gtring failed now and then and had been put down to a busy machine. It was real: when the board does not answer, the
+  line that says so went under the Post button and pushed the page 20 to 29 pixels past the fold at 1366 by 768, 1280 by 720
+  and 1280 by 585. The line is beside the button now, or smaller under it, and the check waits for it before it measures.
+- LATENCY: none for a quad. A race step costs what it did within the noise (the GT thread's four paired runs); a hit is about
+  0.4 ms, once. On Low nothing more is drawn for what comes off a car.

@@ -33,6 +33,10 @@
 
 import * as THREE from 'three';
 import { seatView, eyeAt } from '../../car/seatview.js';
+import { POSE, isOver, standOf } from '../../car/drawncar.js';
+
+/* a car's middle, m over the road it stands on */
+const MIDDLE = 0.46;
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
@@ -78,6 +82,11 @@ export class Cams {
     this.side = 0;
     this.was = [0, 0, false];
     this.v3 = new THREE.Vector3();
+    this.held = new Float32Array(POSE);
+    this.stands = new THREE.Quaternion();
+    this.hx = 1;
+    this.hz = 0;
+    this.gone = false;
   }
 
   cut() {
@@ -95,7 +104,8 @@ export class Cams {
   }
 
   /* `p` a pose of src/car/drawncar.js; dt in s, 0 when paused. */
-  drive(kind, p, dt, rival = null) {
+  drive(kind, was, dt, rival = null) {
+    const p = this.steady(was);
     /* the car being chased, wherever it is ahead: the lens goes up to see
      * it over the roof, and turns a little its way */
     let near = 0;
@@ -121,6 +131,47 @@ export class Cams {
     } else {
       this.chase(RIG[kind] || RIG.chase, p, dt, v);
     }
+  }
+
+  /* A car that is over (../../car/tumble.js) points every way there is, and a
+   * lens that went by that would be thrown about with it: it goes by the way
+   * the car pointed when it went, and by the height it lies at. The lenses
+   * that are in the car go over with it. */
+  steady(p) {
+    if (!isOver(p)) {
+      this.hx = p[3];
+      this.hz = p[4];
+      this.gone = false;
+      return p;
+    }
+    this.gone = true;
+    const o = this.held;
+    o.set(p);
+    o[1] = p[1] + MIDDLE * (Math.cos(p[5]) * Math.cos(p[6]) - 1);
+    o[3] = this.hx;
+    o[4] = this.hz;
+    o[5] = 0;
+    o[6] = 0;
+    standOf(p, this.stands);
+    return o;
+  }
+
+  /* In the car as it goes over: the eye at (x, y, z) of the body. */
+  within(p, x, y, z, tilt) {
+    const C = this.cam;
+    /* (steady() put the height at the car's middle, which is where it turns) */
+    this.v3.set(x, y - MIDDLE, z).applyQuaternion(this.stands);
+    C[0] = p[0] + this.v3.x;
+    C[1] = p[1] + MIDDLE + this.v3.y;
+    C[2] = p[2] + this.v3.z;
+    this.e.set(tilt, -Math.PI / 2, 0, 'YXZ');
+    this.quat.setFromEuler(this.e).premultiply(this.stands);
+    this.useQuat = true;
+    this.roll = 0;
+    this.v3.set(8, 0, 0).applyQuaternion(this.stands);
+    C[3] = C[0] + this.v3.x;
+    C[4] = C[1] + this.v3.y;
+    C[5] = C[2] + this.v3.z;
   }
 
   /* The heading a lens goes by: the car's, turned `share` of the way to the
@@ -228,6 +279,9 @@ export class Cams {
     C[4] = C[1];
     C[5] = C[2] + Math.sin(this.yaw) * 8;
     this.fov = 66 + 12 * clamp(p[21] / 34, 0, 1);
+    if (this.gone) {
+      this.within(p, x, 1.12, 0, -0.045);
+    }
   }
 
   /*
@@ -269,6 +323,10 @@ export class Cams {
     C[4] = C[1];
     C[5] = C[2] + Math.sin(a) * 8;
     this.fov = this.wide + 5 * clamp(v / 34, 0, 1);
+    if (this.gone) {
+      eyeAt(this.v3, this.cabin.eye);
+      this.within(p, this.v3.x, this.v3.y, this.v3.z, -0.06 + (S.tilt * Math.PI) / 180);
+    }
   }
 
   /* A pilot chasing: behind and outside, higher the faster, and it does lag,

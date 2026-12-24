@@ -23,7 +23,9 @@
  */
 
 import * as THREE from 'three';
-import { DrawnCar, P, POSE } from '../../car/drawncar.js';
+import {
+  DrawnCar, P, POSE, isOver, lerpPose,
+} from '../../car/drawncar.js';
 import { paintCar } from '../../car/paint.js';
 import { GT3_ENTRIES, gt3Body } from '../../car/cars-gt3.js';
 import { GT3_ORDER } from '../../car/specs-gt3.js';
@@ -42,6 +44,25 @@ export const blink = (now) => now % 400 < 260;
 /* What a film keeps of a pose, by place: ../../car/drawncar.js P. */
 const KEPT = [P.x, P.y, P.z, P.hx, P.hz, P.pitch, P.roll, P.steer, P.comp, P.comp + 1, P.comp + 2, P.comp + 3, P.spin, P.spin + 2, P.brake, P.throttle, P.revs, P.gear, P.smokeL, P.smokeR, P.smokeF, P.flame, P.speed];
 const FILM_STRIDE = KEPT.length + 1;
+/* Two poses of a film, the attitude of each and what is between them. */
+const AT = [0, P.hx, P.hz, P.pitch, P.roll].map((i) => KEPT.indexOf(i));
+const FA = new Float32Array(POSE);
+const FB = new Float32Array(POSE);
+const FO = new Float32Array(POSE);
+function attitude(D, o, f) {
+  f[P.hx] = D[o + AT[1]];
+  f[P.hz] = D[o + AT[2]];
+  f[P.pitch] = D[o + AT[3]];
+  f[P.roll] = D[o + AT[4]];
+  return f;
+}
+const over = (D, o) => isOver(attitude(D, o, FA));
+function turnBetween(D, o, e, w, p) {
+  lerpPose(attitude(D, o, FA), attitude(D, e, FB), w, FO);
+  for (const i of [P.hx, P.hz, P.pitch, P.roll]) {
+    p[i] = FO[i];
+  }
+}
 const TAU = Math.PI * 2;
 /* The driver's top speed in each gear, for what a car on rails sounds like. */
 const GEARS = [0, 21, 29, 38, 47, 57, 70];
@@ -520,6 +541,10 @@ export function buildCars({
       const l = Math.sqrt(p[3] * p[3] + p[4] * p[4]) || 1;
       p[3] /= l;
       p[4] /= l;
+      /* one that is over turns every way at once: the short way round */
+      if (w > 0 && (over(D, o) || over(D, e))) {
+        turnBetween(D, o, e, w, p);
+      }
       /* the way it is going is not kept, it is read off where it went: what
        * its smoke and its dust leave with, and how far round its tail is */
       if (w > 0) {

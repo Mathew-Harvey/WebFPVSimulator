@@ -390,6 +390,8 @@ export class Walls {
   constructor() {
     /* six numbers a wall: the two ends, the radius, and how it gives */
     this.d = [];
+    /* and how high it stands, m in the world, where that is known */
+    this.tops = [];
     this.cells = new Map();
     this.stamp = [];
     this.asked = 0;
@@ -399,9 +401,14 @@ export class Walls {
     return this.d.length / 6;
   }
 
-  add(ax, az, bx, bz, r, soft = 0) {
+  top(i) {
+    return this.hi ? this.hi[i] : this.tops[i];
+  }
+
+  add(ax, az, bx, bz, r, soft = 0, top = Infinity) {
     const i = this.d.length / 6;
     this.d.push(ax, az, bx, bz, r, soft);
+    this.tops.push(top);
     this.stamp.push(0);
     const L = Math.max(1, Math.ceil(Math.sqrt((bx - ax) ** 2 + (bz - az) ** 2) / (CELL * 0.5)));
     const seen = new Set();
@@ -467,10 +474,11 @@ export class Walls {
         const x1 = Math.max(ax, bx);
         const z0 = Math.min(az, bz);
         const z1 = Math.max(az, bz);
-        W.add(x0, z0, x1, z0, 0.02);
-        W.add(x1, z0, x1, z1, 0.02);
-        W.add(x1, z1, x0, z1, 0.02);
-        W.add(x0, z1, x0, z0, 0.02);
+        const h = y1 + g;
+        W.add(x0, z0, x1, z0, 0.02, 0, h);
+        W.add(x1, z0, x1, z1, 0.02, 0, h);
+        W.add(x1, z1, x0, z1, 0.02, 0, h);
+        W.add(x0, z1, x0, z0, 0.02, 0, h);
       } else {
         const r = K.r[i];
         if (y1 + r < LOW || y0 - r > HIGH) {
@@ -489,7 +497,7 @@ export class Walls {
             continue;
           }
         }
-        W.add(ax + (bx - ax) * u0, az + (bz - az) * u0, ax + (bx - ax) * u1, az + (bz - az) * u1, r);
+        W.add(ax + (bx - ax) * u0, az + (bz - az) * u0, ax + (bx - ax) * u1, az + (bz - az) * u1, r, 0, y1 + g + r);
       }
     }
     return W;

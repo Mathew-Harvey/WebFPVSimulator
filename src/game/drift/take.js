@@ -544,12 +544,13 @@ export class Take {
     H.cut = 0;
     H.gear = Math.round(p[P.gear]);
     H.v = p[P.speed];
-    H.howl = 3.2 + 11 * Math.max(p[P.smokeL], p[P.smokeR]);
-    H.howl = Math.max(p[P.smokeL], p[P.smokeR]) > 0.02 ? H.howl : 0;
+    const smoke = Math.max(p[P.smokeL], p[P.smokeR]);
+    H.howl = smoke > 0.02 ? 2.2 + 8 * smoke : 0;
     H.loose = 0;
     H.scrape = 0;
     H.pop = false;
     H.crowd = 0.25;
+    H.inside = this.edit && this.edit.view === 2 ? 1 : 0;
     sound.frame(dtMs, H, !this.screen || this.edit.rate === 0);
   }
 

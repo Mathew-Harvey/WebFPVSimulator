@@ -39,7 +39,7 @@ import { DRIFT_BODIES, kitOf } from '../../car/cars-drift.js';
 import {
   DrawnCar, POSE, P, poseOf,
 } from '../../car/drawncar.js';
-import { CarSound } from '../../car/carsound.js';
+import { CarSound, heardOf } from '../../car/carsound.js';
 import {
   Walls, at, driftCourse, find, room, wrapS,
 } from './course.js';
@@ -119,7 +119,7 @@ const DOWN_MS = 9000;
  * much that a pilot reaches for the volume, with the music under it still
  * heard. All four games on the ground are held to that beside each other by
  * scripts/loud-check.js. */
-const LOUD = 0.33;
+const LOUD = 0.26;
 /* and how much of itself the record is under them: the car and its tyres come
  * first (../../render/music.js) */
 const UNDER = 0.5;
@@ -3047,16 +3047,11 @@ export class Drive {
     const H = e.hears || (e.hears = {});
     const c = e.car;
     const W = c.wheels;
-    H.rpm = idle ? c.spec.idle : c.rpm;
-    H.load = idle ? 0 : c.throttleAt;
-    H.boost = c.boost || 0;
-    H.blow = c.blow || 0;
-    /* on the limiter the spark goes and comes back a dozen times a second,
-     * and that is what is heard: not one long quiet */
-    H.cut = c.cut > 0 ? 1 : 0;
-    H.gear = c.gear;
-    H.v = c.speed;
-    H.howl = Math.max(W[2].load > 200 ? W[2].slide : 0, W[3].load > 200 ? W[3].slide : 0, (W[0].slide + W[1].slide) * 0.4);
+    heardOf(c, H);
+    if (idle) {
+      H.rpm = c.spec.idle;
+      H.load = 0;
+    }
     H.loose = W[2].kind === 'tarmac' ? 0 : 1;
     H.scrape = e.scrape || 0;
     H.pop = c.throttleAt < 0.1 && c.rpm > c.spec.redline * 0.55 && (c.boost > 0.25 || c.blow > 0.2);
@@ -3276,7 +3271,7 @@ export class Drive {
     H.cut = 0;
     H.gear = gear;
     H.v = v;
-    H.howl = smoke > 0.02 ? 4 + 9 * smoke : 0;
+    H.howl = smoke > 0.02 ? 2.2 + 8 * smoke : 0;
     H.loose = 0;
     H.scrape = 0;
     H.pop = false;
@@ -3290,7 +3285,9 @@ export class Drive {
 
   noise(ms, quiet) {
     if (this.sound) {
-      this.sound.frame(ms, this.heard(this.me), quiet);
+      const H = this.heard(this.me);
+      H.inside = this.prefs.cam === 'seat' ? 1 : (this.prefs.cam === 'bonnet' ? 0.4 : 0);
+      this.sound.frame(ms, H, quiet);
     }
     const mate = this.mode !== 'battle' && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
     if (mate) {

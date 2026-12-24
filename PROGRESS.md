@@ -82820,3 +82820,11 @@ Joined ca98eed4 (surf). Run on adee2e1c: verify 18 of 18 (check 1 cannot run her
 minigames-check surf, surffilm, surfsave, surftouch, hands-surf, tracks, film, ride; together-shots surfroom; lint:preload, lint:i18n. All
 passed. Latency: a quad at a surf spot asks the sea where it is ten times a second, about 0.0005 ms each (the surf thread's own measure),
 which is a rise in flight and waits for the owner's yes before main, with the filmed cars' sound. Not yet timed on a real card.
+
+## 2026-12-24: the freeze at the start of the car games, named and taken out
+
+A trace on a real card (another PC of the owner's, RTX 5080, Chrome's Graphite painter) named it: the first conic or radial gradient the
+page paints makes the browser build a pipeline, 130 to 180 ms in which nothing else is drawn. In drift and GT, 0.16 s after Enter, it was the
+lesson card's ring, .surf-ring; in GT also the first red start light. Hiding only that piece, or giving it a flat colour, took the
+slow frame away. Both are flat now: the ring fills from the left, the lights have a drawn shine. Surf and the bikes share the ring. Latency:
+one late frame fewer at the start of each game, nothing added. To be timed again on that card.

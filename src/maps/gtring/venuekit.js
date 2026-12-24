@@ -777,8 +777,8 @@ export class VenueKit {
     }
   }
 
-  /* A palm: a trunk with a lean to it, a skirt of dead leaves, and eleven
-   * that go out and over. */
+  /* A palm: a trunk with a lean to it, a skirt of dead leaves, and
+   * those that go out and over. */
   palm(x, z, { tall = [9.5, 15] } = {}) {
     const { R } = this;
     const H = R.range(tall[0], tall[1]);
@@ -788,20 +788,37 @@ export class VenueKit {
     F.bar('dhTimberDark', [0, -0.3, 0], [lean * 0.35, H * 0.55, 0], 0.2, { solid: true, name: 'palm', fine: 'mid' });
     F.bar('dhTimberDark', [lean * 0.35, H * 0.55, 0], [lean, H, 0], 0.15, { solid: true, name: 'palm', fine: 'mid' });
     F.box('dhGrassDry', lean - 0.34, H - 1.3, -0.34, lean + 0.34, H - 0.1, 0.34, { solid: false, fine: 'mid' });
-    const n = 11;
+    /* Six plain ones for everybody; and where there is the room for it, eight
+     * more over them that are drawn as fronds are, a spine that arches and
+     * hangs and a comb of leaves down each side of it. */
+    const n = 14;
     for (let k = 0; k < n; k += 1) {
-      const t = (k / n) * 6.283 + R.range(-0.2, 0.2);
+      const comb = k >= 6;
+      const t = (comb ? (k - 6) / 8 + 0.06 : k / 6) * 6.283 + R.range(-0.2, 0.2);
       const c = Math.cos(t);
       const s = Math.sin(t);
-      const long = R.range(2.5, 3.3);
-      const up = k % 2 ? 0.95 : 0.25;
+      const long = R.range(2.6, 3.4) * (comb ? 1 : 0.9);
+      const up = comb ? (k % 2 ? 1.15 : 0.7) : 0.3;
+      const down = comb ? (k % 2 ? 1.0 : 1.7) : 1.7;
       const at = (r, y, w) => [lean + c * r - s * w, H + y, s * r + c * w];
-      const m = k % 3 ? 'dhPine' : 'dhPlantDark';
-      /* one in two is left out on Low */
-      const fine = k % 2 ? 'far' : 'mid';
-      F.sheet(m, [at(0, 0, 0), at(long * 0.5, up, -0.46), at(long * 0.56, up + 0.12, 0), at(long * 0.5, up, 0.46)], fine);
-      F.sheet(m, [at(long * 0.5, up, -0.46), at(long, up - 1.25, 0), at(long * 0.56, up + 0.12, 0)], fine);
-      F.sheet(m, [at(long * 0.56, up + 0.12, 0), at(long, up - 1.25, 0), at(long * 0.5, up, 0.46)], fine);
+      const over = (q) => up * 4 * q * (1 - q) * (1 - 0.25 * q) - down * q * q;
+      if (!comb) {
+        const y = over(0.52);
+        F.sheet('dhPlantDark', [at(0, 0, 0), at(long * 0.5, y - 0.14, -0.4), at(long * 0.56, y, 0), at(long * 0.5, y - 0.14, 0.4)], 'mid');
+        F.sheet('dhPine', [at(long * 0.5, y - 0.14, -0.4), at(long, over(1), 0), at(long * 0.56, y, 0)], 'mid');
+        F.sheet('dhPine', [at(long * 0.56, y, 0), at(long, over(1), 0), at(long * 0.5, y - 0.14, 0.4)], 'mid');
+        continue;
+      }
+      const TEETH = 4;
+      for (let q = 0; q < TEETH; q += 1) {
+        const a0 = 0.05 + (q / TEETH) * 0.95;
+        const a1 = 0.05 + ((q + 1) / TEETH) * 0.95;
+        const tip = Math.min(1.06, a1 + 0.1);
+        const w = 0.62 * Math.sin(Math.PI * Math.min(0.94, 0.2 + a0 * 0.78));
+        for (const g of [-1, 1]) {
+          F.sheet(g > 0 ? 'dhPlant' : 'dhPine', [at(long * a0, over(a0), 0), at(long * tip, over(tip) - 0.24 - 0.2 * a0, g * w), at(long * a1, over(a1), 0)], 'far');
+        }
+      }
     }
   }
 

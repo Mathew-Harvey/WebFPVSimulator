@@ -171,10 +171,10 @@ function walls(K, half, L) {
         const [f, t] = [a + ((b - a) * k) / n, a + ((b - a) * (k + 1)) / n];
         const at = way(side, f, t, 0.62, true);
         const middle = side === 1 && MIDDLE.some(([p, r]) => f < r - 2 && t > p + 2);
-        const loud = !bend && !middle && (f < 420 || f > 2440) && side === 0;
+        const loud = !bend && !middle;
         K.line({
           kind: 'concrete', at, high: 1, every: 12, plain: !bend, colour: bend ? 0xf4f0e6 : 0xd9d4c8, face: side ? -1 : 1, name: 'street wall',
-          ...(loud ? { prints: TALK, each: 10, band: [0.2, 0.86] } : (bend && bend[2] === side ? { prints: side ? ['chevL', 'chevL', null] : ['chevR', 'chevR', null], each: 3, band: [0.2, 0.8] } : {})),
+          ...(loud ? { prints: TALK, each: side === 0 && (f < 420 || f > 2440) ? 10 : 18, band: [0.2, 0.86] } : (bend && bend[2] === side ? { prints: side ? ['chevL', 'chevL', null] : ['chevR', 'chevR', null], each: 3, band: [0.2, 0.8] } : {})),
         });
         if (!middle) {
           K.line({ kind: 'fence', at, up: 1, high: 2.5, every: 7, name: 'debris fence' });
@@ -475,7 +475,7 @@ function bridges(K) {
     const F = K.at(a, -56, a + 1, -56, y);
     const w = b - a;
     K.take(a - 3, -58, b + 3, -20);
-    F.box('dhPlaster', 0, 5.4, 0, w, 6.6, 34, { name: 'terrace', foot: true, top: 'dhStone' });
+    F.box('dhWhite', 0, 5.4, 0, w, 6.6, 34, { name: 'terrace', foot: true, top: 'dhStone' });
     for (const v of [-0.12, 33.8]) {
       F.box('dhWhite', 0, 6.6, v, w, 7.6, v + 0.3, { name: 'terrace' });
     }
@@ -792,7 +792,7 @@ function street(K, half, L, clear) {
     D.lines.push([0x3b3a42, r * 2, p.x - r * 0.1, p.z, p.x + r * 0.1, p.z]);
   }
   /* who stands at the fence, at the bends */
-  for (const [side, a, b, n] of [[0, 2660, 2716, 26], [0, 2520, 2566, 16], [1, 2690, 2740, 12], [0, 800, 860, 20], [0, 1000, 1050, 14], [0, 1740, 1900, 30], [1, 1740, 1900, 22], [0, 100, 210, 26], [1, 2900, 2960, 16], [0, 1300, 1420, 18]]) {
+  for (const [side, a, b, n] of [[0, 2660, 2716, 26], [0, 2520, 2566, 16], [1, 2690, 2740, 12], [0, 800, 860, 20], [0, 1000, 1050, 14], [0, 1740, 1900, 30], [1, 1740, 1900, 22], [0, 100, 210, 26], [1, 2900, 2960, 16], [0, 1300, 1420, 18], [0, 1480, 1600, 20], [1, 1520, 1620, 14], [0, 1980, 2060, 18], [1, 2080, 2190, 18], [0, 2280, 2400, 20], [0, 470, 560, 16], [1, 620, 700, 12]]) {
     for (let k = 0; k < n; k += 1) {
       const s = R.range(a, b);
       const p = K.pointAt(s, (side ? 1 : -1) * (half(s) + R.range(1.7, 2.9)), {});

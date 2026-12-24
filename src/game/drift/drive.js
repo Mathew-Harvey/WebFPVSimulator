@@ -773,7 +773,7 @@ export class Drive {
     }
     /* The lists the results have are fetched here, where nobody is driving, and
      * not as the verdict opens: its page came up without them and then grew. */
-    if (this.mode === 'run' && this.env.board && BOARDS[this.C.id]) {
+    if (this.env.board && BOARDS[this.C.id]) {
       import('../../share/rides.js').catch(() => {});
     }
   }

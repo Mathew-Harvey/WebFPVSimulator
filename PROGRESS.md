@@ -84602,3 +84602,16 @@ machine reads the stick, and that page passed twice of two when run again (25 li
 
 LATENCY: no draw or pass more in flight. Count of what was built for Sakamichi Steps: Low 433,262 to 433,620 triangles, Medium 2,152,710 to 2,158,408.
 The smoke's half tone is one mix in a pixel of smoke. The page beside the car, the pause's foot line and the lesson's card are up when nothing moves.
+
+## 2026-12-24, 21:25Z: filming: the achievement under the card and not over it
+
+Found while trying out the pictures for the morning. The first film anybody
+makes earns one or two achievements as its round ends, and what the round came
+to is on a card in the same corner. The achievement lay over it, so for five to
+ten seconds there was no Results and no Film again to be seen, in every game
+that is filmed. It goes under the card now (`under` in `src/ui/minitoast.js`),
+looked at in 960 by 540 and 844 by 390. The first try looked for the card one
+picture too early and moved only the second achievement.
+
+LATENCY: one look at where the card is each time an achievement is shown, after
+the round has ended. Nothing in flight.

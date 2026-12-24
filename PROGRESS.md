@@ -81972,3 +81972,50 @@ LATENCY: none added. All of it is on the results, in the menus, in an idle turn 
   come before it; it waits for the line it is asking about now, and the lines are the same.
 - Checks on this tree: `check:posts`, `check:turtle`, `minigames-check` for menu, surf, surftouch, downhill, tracks and gt,
   `lint:preload`, undefined names, and `npm run verify`, 18 of 18 that can run here.
+
+## 2026-12-24: the bug sweep, the last of it
+
+- Every scene of `together-shots` has passed. Three were red on a full machine: goat herding and Try again after the board was
+  away pass alone, and the Rooms tab by the keys was the check's own fault, which pressed Up four times where the maps now want
+  ten. It presses until it is there.
+- A check stopped by a time limit left its Chromium drawing the last page for ever. Three of them were found taking two cores
+  between them, which is part of why so much was red on a full machine. `tests/lib/page.js` takes the browser with it now.
+
+LATENCY: none. Checks only.
+
+## 2026-12-24: every option in every menu, played through
+
+The owner, 04:02Z: "i don' thtink you need to fly it, you need to play though every option in every menu and ensure all the
+uiux logic is perfect that is how you weilsl review this". The pages were driven by a throwaway script that presses every row
+and takes a picture, with a pretend gamepad where the pad matters.
+
+- The Leaderboard opened from a track door or a set up page carried a "Leave" button. From a track door it did nothing, and
+  from a set up page it quit the game. A page that lies over another has only Back now (`leave: false` on a SetupSheet).
+- "Try again" on a leaderboard that did not answer was drawn inside the list, where a stick or an arrow key could not reach
+  it. It is a button beside Back now.
+- On "How do you want to play?" a gamepad could not get down to Join and could not type a code into the box. Down from the
+  friends card reaches Join, and Join with an empty box goes on to the Join page, which has the pad's letters.
+- In the picker for where to drive, the whoops' shelf and the Rooms tab were only hidden by CSS, so the arrows still went to
+  both: Right from Tracks showed whoop tracks to a car, and once more put the cursor on a tab nobody could see. The picker
+  is told which tabs to leave out now (`setOff`). A game being set up against bots has no Rooms tab either.
+- With the board down, a shelf of other pilots' builds said "No pilot has shared one on this shelf yet" and the line under it
+  said only the town and your own map were listed, which on that page neither was. Both say the board is not answering now.
+- A results page said "Back to title" for the press every pause menu calls "Quit to title". It says "Quit to title".
+
+Played through on this tree and found sound: every mini game from its card to the game, its pause menu and back to Mini games
+on its own card; freestyle and racing pause, change map or track, and quit; a results page; a hosted room on a board on this
+machine, its pause menu and Leave room; Find a room, Join with a code, Your pilot; My times, Clubs, Maps and Tracks; the
+builder and its way back.
+
+LATENCY: no change. Menu pages only; nothing here runs in flight.
+
+## 2026-12-24: the last of the menus and of the bug sweep go to `test`
+
+- The owner, 04:37Z: "let me know once the menu and bugs stuff is done and on test". Joined: 065c34f2 (bug sweep, checks only) and
+  c562d61d (menus, above).
+- `check:lists` looked for Try again inside the list, where a mouse alone could reach it. It is one of the sheet's buttons now,
+  and the check presses it there.
+- Checks: with everything but the last commit, `minigames-check` for menu, tracks, frontdoor, dogfight, ribbon, drive, hands,
+  gttrack and afterpause, `check:pagemonkey`, `check:lists`, `check:mapboard`, `check:roompick` and `lint:board`. On the whole of
+  it, menu, frontdoor and afterpause again, `lint:preload`, `lint:i18n`, undefined names, and `npm run verify`, 18 of 18 that can run
+  here. LATENCY: none added, it is all menus.

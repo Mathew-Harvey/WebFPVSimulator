@@ -639,6 +639,13 @@ export function askPlayHow(ui, kit, {
     };
     const joinIt = () => {
       if (!/^[A-Za-z0-9-]{4,7}$/.test(code.value.trim())) {
+        /* A pad has no keys to type a code with: none typed is the rooms'
+         * own page for one, which has a keyboard a pad can work, as the
+         * track door does (trackpage.js joinIt). */
+        if (!code.value.trim() && ui.lastInput === 'pad') {
+          go('join');
+          return;
+        }
         code.classList.add('is-bad');
         pick(1);
         code.focus();
@@ -664,7 +671,7 @@ export function askPlayHow(ui, kit, {
     });
     join.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (code.value.trim()) {
+      if (code.value.trim() || ui.lastInput === 'pad') {
         joinIt();
       } else {
         pick(1);
@@ -693,6 +700,23 @@ export function askPlayHow(ui, kit, {
           return true;
         }
         return false;
+      }
+      /* A pad has no Tab: down from the friends' card is its Join, and up is
+       * back to the big button. Without this a pad could make a game here and
+       * never join one. The keyboard's arrows are as they were. */
+      if (friends && !e.isTrusted) {
+        if (e.key === 'ArrowDown' && at === 1 && document.activeElement !== join) {
+          join.focus();
+          return true;
+        }
+        if (document.activeElement === join && (e.key === 'ArrowUp' || e.key === 'Enter')) {
+          if (e.key === 'Enter') {
+            join.click();
+          } else {
+            goBtn.focus();
+          }
+          return true;
+        }
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         pick((at + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : n - 1)) % n);

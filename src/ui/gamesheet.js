@@ -300,6 +300,7 @@ let unfolded = false;
  *          before the last by this file, for every game alike, where there
  *          are lists.
  *   keys   the controls, for the hands this player has
+ *   leave  false for a page over another one, which has no Leave of its own
  *   howto  { kind, list(), learn, skip, change }: a row of its own, on the page
  *          however much of it is folded, for every button there is. It turns
  *          the page over to `list()`, [[what it does, what it is on]], for
@@ -416,7 +417,10 @@ export class SetupSheet {
       /* before the last of them: filming is last in every game */
       more.splice(-1, 0, { label: tr(WORDS.list), act: () => import('./listpage.js').then((m) => m.openLists(s.lists)).catch((e) => console.warn('lists: the page did not load', e)) });
     }
-    if (pageShell.leave && !s.list) {
+    /* `leave: false` is a page that lies over another one (the Leaderboard):
+     * its way out is Back, and a Leave on it quit the game from a list, or
+     * did nothing at all from a track door with no game under it. */
+    if (pageShell.leave && !s.list && s.leave !== false) {
       more.push({ label: tr(WORDS.leave), act: pageShell.leave });
     }
     this.s = { ...s, more };

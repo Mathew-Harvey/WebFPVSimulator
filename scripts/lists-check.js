@@ -342,11 +342,13 @@ try {
   check('and a better run in the meantime is the one that waits', waits && waits.ms === 111800 && waits.name === 'Nova', JSON.stringify(waits));
   await lists('dhsteps', 'assist');
   await loaded();
-  check('the Leaderboard page says so too, and can be asked again', /not answering/.test(await text('.gl-rows')) && /Try again/.test(await text('.gl-rows')), await text('.gl-rows'));
-  check('with its button whole', await ev("const b = document.querySelector('.gl-rows button'); return b.offsetWidth > 100 && b.scrollWidth <= b.clientWidth;"));
+  /* one of the sheet's own buttons, where the arrows and a pad reach it */
+  const AGAIN = "[...document.querySelectorAll('.gs-more button')].find((b) => b.textContent.trim() === 'Try again')";
+  check('the Leaderboard page says so too, and can be asked again', /not answering/.test(await text('.gl-rows')) && await ev(`return Boolean(${AGAIN});`), await text('.gl-rows'));
+  check('with its button whole', await ev(`const b = ${AGAIN}; return b.offsetWidth > 100 && b.scrollWidth <= b.clientWidth;`));
   await shots('list-away');
   await boardUp();
-  await ev("[...document.querySelectorAll('.gl-rows button')][0].click(); return 1;");
+  await ev(`${AGAIN}.click(); return 1;`);
   check('and is there when it is back', await until("return document.querySelectorAll('.gl-rows > div').length === 10;", 15000));
   check('and the post that waited has gone up, once', await until("return /Posted by itself/.test(document.querySelector('.ride-b-foot').textContent) && !localStorage.getItem('webfpv.ride.owed.v1');", 8000), await text('.ride-b-foot'));
   const nova = await fetch(`${AT}/api/rides?hill=dhsteps&name=Nova`).then((r) => r.json());

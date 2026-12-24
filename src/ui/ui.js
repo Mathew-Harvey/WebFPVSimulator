@@ -16901,6 +16901,7 @@ export class Ui {
          * first, so the tracks somebody has actually raced are at the top
          * and the long tail is underneath rather than shuffled through it.
          */
+        this.boardAway = false;
         this.boardCourses = pickFeaturedTracks(rest, rest.length);
         if (this.boardCourses.length) {
           this.boardNote.textContent = '';
@@ -16923,7 +16924,10 @@ export class Ui {
       .catch(() => {
         this.boardLoading = false;
         this.boardCourses = [];
-        this.boardNote.textContent = 'The board is not answering, so only your own tracks are listed.';
+        this.boardAway = true;
+        this.boardNote.textContent = this.pilotsView
+          ? 'The board is not answering. Try again in a minute.'
+          : 'The board is not answering, so only your own tracks are listed.';
         if (this.screen === 'courses') {
           this.renderMenu();
         }
@@ -17380,6 +17384,12 @@ export class Ui {
     const entries = this.pickerEntries();
     const fed = `${this.screen}|${entries.map((e) => `${e.key}:${e.rating.count}:${e.rating.avg}:${e.hours}:${e.times}:${e.thumb}:${e.stamp || ''}:${e.mine ? e.mine.ms : ''}`).join('|')}`;
     const loading = this.screen === 'courses' ? this.boardLoading : this.boardMapsLoading;
+    /* A shelf of other pilots' builds that is empty because the board did
+     * not answer is not one nobody has shared on. */
+    if (this.picker.setAway) {
+      this.picker.setAway((this.screen === 'courses' ? this.boardAway : this.boardMapsAway)
+        ? 'The board is not answering. Try again in a minute.' : '');
+    }
     if (fed !== this.pickerFed) {
       this.pickerFed = fed;
       if (!entries.length && loading) {
@@ -18199,6 +18209,12 @@ export class Ui {
     const forCar = Boolean(this.fightPick && this.fightPick.game === 'cars');
     document.body.classList.toggle('is-carpick', forCar);
     /* nor is a track the size of a quad to somebody looking for a road */
+    /* No whoop's shelf for a car, and no rooms for a game being set up
+     * against bots: the rooms list is for flying together, and a room
+     * picked there is not this game. */
+    if (this.picker && this.picker.setOff) {
+      this.picker.setOff(forCar ? ['whoop', 'rooms'] : this.fightPick ? ['rooms'] : []);
+    }
     if (this.picker && this.picker.setNames) {
       this.picker.setNames(forCar ? { five: { label: 'Tracks', note: 'Race tracks players made', title: [['Tracks', 'mint']], tab: [['Tracks', 'mint']], one: 'Race track' } } : null);
     }
@@ -18472,6 +18488,7 @@ export class Ui {
     fetchMapList()
       .then((list) => {
         this.boardMapsLoading = false;
+        this.boardMapsAway = false;
         const own = ownMapId();
         this.boardMapNote.textContent = list.length
           ? ''
@@ -18480,7 +18497,10 @@ export class Ui {
       })
       .catch(() => {
         this.boardMapsLoading = false;
-        this.boardMapNote.textContent = 'The board is not answering, so only the town and your own map are listed.';
+        this.boardMapsAway = true;
+        this.boardMapNote.textContent = this.pilotsView
+          ? 'The board is not answering. Try again in a minute.'
+          : 'The board is not answering, so only the town and your own map are listed.';
         this.relistBoardMaps([]);
       });
   }
@@ -25169,7 +25189,8 @@ export class Ui {
   }
 
   /*
-   * THE WAY OUT OF A RESULTS PAGE. Alone it is Back to title. In a room
+   * THE WAY OUT OF A RESULTS PAGE. Alone it is Quit to title, the pause
+   * menu's own words for the same press. In a room
    * that row was the trap the door above is for: it went to the title and
    * kept the room, where the pause menu's own Quit to title leaves it. So
    * in a room the results page has the pause menu's two rows, which say
@@ -25180,7 +25201,7 @@ export class Ui {
   resultsExitRows() {
     const r = this.roomInfo;
     if (!r) {
-      return [{ label: 'Back to title', action: 'title' }];
+      return [{ label: 'Quit to title', action: 'title' }];
     }
     return roomExitRows(r);
   }

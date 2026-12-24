@@ -44,8 +44,10 @@
  */
 
 const G = 9.81;
-/* Lean, rad, past which a car is not on its springs any more. */
+/* Lean over the ground it is on, rad, past which a car is not on its springs
+ * any more, and the lean of anything past which no road is that steep. */
 export const OVER = { roll: 0.5, pitch: 0.6 };
+const STEEP = 0.9;
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 /* How much of the speed into a thing comes back out. Bumpers give a third of
@@ -445,11 +447,30 @@ export class Tumble {
     this.hit.n = 0;
   }
 
-  /* The car as it is now is let go of by its springs. */
-  take() {
+  /* Whether it is on its way over: leant from the ground under it, for a car
+   * that stands across a steep bank is only stood across a steep bank. */
+  tips() {
+    const { car } = this;
+    const { roll, pitch } = car;
+    if (roll < OVER.roll && roll > -OVER.roll && pitch < OVER.pitch && pitch > -OVER.pitch) {
+      return false;
+    }
+    if (roll > STEEP || roll < -STEEP || pitch > STEEP || pitch < -STEEP) {
+      return true;
+    }
+    this.high = car.y + 0.3;
+    const o = car.ask(car.x, car.z);
+    const p = pitch + (o.nx * car.hx + o.nz * car.hz) / o.ny;
+    const q = roll - (-o.nx * car.hz + o.nz * car.hx) / o.ny;
+    return q > OVER.roll || q < -OVER.roll || p > OVER.pitch || p < -OVER.pitch;
+  }
+
+  /* The car as it is now is let go of by its springs, which say a lean as a
+   * slope and not as an angle. (`angles` when they are given as angles.) */
+  take(angles = false) {
     const { car, r, c, v, w } = this;
     const s = car.spec;
-    axes(r, car.hx, car.hz, car.pitch, car.roll);
+    axes(r, car.hx, car.hz, angles ? car.pitch : Math.atan(car.pitch), angles ? car.roll : Math.atan(car.roll));
     c[0] = car.x + r[3] * s.cg;
     c[1] = car.y + r[4] * s.cg;
     c[2] = car.z + r[5] * s.cg;
@@ -890,6 +911,8 @@ export class Tumble {
     this.on = false;
     this.still = 0;
     this.stood = 0;
+    car.pitch = clamp(Math.tan(car.pitch), -STEEP, STEEP);
+    car.roll = clamp(Math.tan(car.roll), -STEEP, STEEP);
     for (const W of car.wheels) {
       W.gy = NaN;
       W.hub = NaN;

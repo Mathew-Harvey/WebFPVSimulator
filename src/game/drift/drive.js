@@ -106,6 +106,8 @@ const BACK_S = 0.22;
 const STUCK_MS = 1300;
 /* How long a car that went over is left where it ended. */
 const LIES_MS = 2200;
+/* And the longest anybody has to watch one slide down a hill on its roof. */
+const DOWN_MS = 9000;
 /* How loud the cars are: over a quad by enough to be the star and not by so
  * much that a pilot reaches for the volume, with the music under it still
  * heard. All four games on the ground are held to that beside each other by
@@ -1313,7 +1315,8 @@ export class Drive {
      * on a wall. It is left there long enough to be seen, and then put on
      * the road again. */
     this.stuckMs = car.tumble.on && car.speed < 1.5 ? (this.stuckMs || 0) + dt * 1000 : 0;
-    if (this.stuckMs > LIES_MS || (dh.gone && dh.gone(car))) {
+    this.overMs = car.tumble.on ? (this.overMs || 0) + dt * 1000 : 0;
+    if (this.stuckMs > LIES_MS || this.overMs > DOWN_MS || (dh.gone && dh.gone(car))) {
       if (this.mode === 'free' && dh.back) {
         this.putBack();
       } else {
@@ -1322,6 +1325,7 @@ export class Drive {
         this.hold.reset();
         me.judge.lose('back');
         this.stuckMs = 0;
+        this.overMs = 0;
         this.cams.cut();
       }
     }

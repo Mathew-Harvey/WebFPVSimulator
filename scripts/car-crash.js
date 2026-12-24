@@ -251,7 +251,7 @@ console.log('over');
     c.tumble = new Tumble(c);
     c.reset({});
     Object.assign(c, o);
-    c.tumble.take();
+    c.tumble.take(true);
     let made = 0;
     const start = energy(c);
     let jump = 0;

@@ -1101,10 +1101,12 @@ export class CarModel {
     this.heave = this.y - under;
     this.pitch += this.vPitch * dt;
     this.roll += this.vRoll * dt;
-    if (this.tumble && (this.roll > 0.5 || this.roll < -0.5 || this.pitch > 0.6 || this.pitch < -0.6)) {
+    if (this.tumble) {
       /* on its way over (./tumble.js): the springs let go of it here, and
        * have it back when it is down on its wheels */
-      this.tumble.take();
+      if (this.tumble.tips()) {
+        this.tumble.take();
+      }
       return;
     }
     if (this.roll > 0.5 || this.roll < -0.5) {

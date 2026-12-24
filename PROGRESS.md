@@ -84178,3 +84178,12 @@ page's counters can tell.
 What went wrong: the first run of the measuring asked for four spots in one
 go and ran out of its time after one. Niho Nui and the rest were not measured,
 only held by the check, which ran on all nine.
+
+The same pages in short windows. In 1366 by 650, a small laptop's browser, the
+results had the goals under the buttons, and at 600 tall what the heat did as
+well: the page scrolls, but nothing says so. Under 720 px tall they stand
+beside the marks now, on a phone on its side too. Two rules of layout for a
+page that is only up between heats, so nothing for latency. A check in
+minigames-check surf holds it at three sizes. Left: a window of 640 by 360 with
+a mouse has the lesson over the corner of the score; phones that small have a
+layout of their own, and nobody was found to have such a window.

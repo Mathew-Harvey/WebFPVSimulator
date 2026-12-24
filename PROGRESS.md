@@ -83104,3 +83104,13 @@ loud, filmed, lists, rounds; 23 scenes of minigames-check; together-shots drive,
 All passed. On a real card at a true 3840x2160: the smoke beside a filmed car costs the card about 0.1 ms, which is inside the noise. GT from
 the seat costs Low what it costs High (2.9 ms at the card's idle clock), sent back for the last round. Latency: as the parts' entries say,
 no draw or pass more while a car, bike or board is the player's to steer.
+
+## 2026-12-24: overnight menu round 3, pad and keys, the avatar sheet, a host's track
+
+Walked every page of the four games by a pad alone and by the keys alone: all passed. Then the rooms on a phone and as a host. Fixed:
+- "This is you" (the first time online) had no Back: on a phone there was no way off it but Keep. It has the Back every other sheet has. From a mini game's "with friends", Back there (or "Not now" on the Steam edition's consent card) is the game's track page again; Escape used to leave you on the flight's map cards.
+- A room's host pausing a ride, a drive or a surf had no "Change track": it was on the room's page only. It is in the pause where a pilot alone has it, marked "Everyone votes".
+
+LATENCY: no change. A button on a menu sheet and one row on the pause list.
+
+RUN: minigames-check hands, pattern passed (before these two changes); after them menu, tracks, ride, drive, surf, film, afterpause, frontdoor all passed, lint:i18n and lint:preload passed, together-shots host, door, downhill, surfroom, gt, drive all passed but the same "Try again" one in door. A phone probe saw the Back, and a host probe changed a room's track from the pause. Not run: verify.

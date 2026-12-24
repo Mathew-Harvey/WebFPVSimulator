@@ -468,6 +468,7 @@
     'src/maps/downhill/kitart.js',
     'src/maps/downhill/land.js',
     'src/maps/downhill/light.js',
+    'src/maps/downhill/line.js',
     'src/maps/downhill/mesh.js',
     'src/maps/downhill/mountain.js',
     'src/maps/downhill/nature.js',

@@ -51,7 +51,7 @@ import { mergeProps } from '../sunny/palette.js';
 import { chunkOf, cellOf } from '../northpole/frame.js';
 import { drawIsle, wireLines, nearCull, houseInk } from '../sqbando/draw.js';
 import { Film } from '../../game/film.js';
-import { pointAt, legAt } from './course.js';
+import { pointAt, legAt, rampsOf } from './course.js';
 import { buildCourse } from './build.js';
 import { ridersOf } from './riders.js';
 import { GUESTS, buildRiders } from './bikes.js';
@@ -128,28 +128,6 @@ const PAINT = {
 /* ------------------------------------------------------------------ */
 /* The course's slab                                                   */
 /* ------------------------------------------------------------------ */
-
-/* Where the line is timber: the stretches [from, to] of its kickers and its
- * landings. */
-function rampsOf(course) {
-  const ramps = [];
-  for (const fl of course.flights) {
-    const leg = legAt(course, fl.a - 0.01);
-    if (leg.f && (leg.f.kind === 'gap' || leg.f.kind === 'step')) {
-      ramps.push([leg.s0 + leg.f.at, leg.s0 + leg.f.at + leg.f.ramp]);
-      if (leg.f.kind === 'gap') {
-        const g1 = leg.s0 + leg.f.at + leg.f.ramp + leg.f.gap;
-        ramps.push([g1, g1 + leg.f.land]);
-      }
-    }
-  }
-  for (const leg of course.legs) {
-    if (leg.f && leg.f.crib) {
-      ramps.push([leg.s0, leg.s1]);
-    }
-  }
-  return ramps;
-}
 
 /*
  * THE SLAB is the course's surface drawn as the riders ride it: across

@@ -81,21 +81,42 @@ const HEFT_MOST = 1.25;
 const HEFT_RATE = 14;
 /* THE LINE, on assist: how fast the bike goes across for a line, a second
  * and m/s, how sharply it sets off and settles, and how much of what the
- * corner leaves the tyres it may use on the way. */
+ * corner leaves the tyres it may use on the way with the bars right over. */
 const LINE_K = 3.4;
 const LINE_V = 3.4;
 const LINE_A = 9;
 const LINE_HOLD = 0.72;
+/* That much of it goes by how far the bars are over: a quarter of the stick is
+ * a quarter of the lean. It is brought upright again on the line with this
+ * share of what set it off, which is longer and softer, and let go it wanders
+ * back to the middle on no more than LINE_BACK of it. Before this, a tenth of a
+ * stick was already most of the lean there was, and letting go threw the bike
+ * just as far over the other way. */
+const LINE_EASE = 0.45;
+const LINE_BACK = 0.24;
 /* And how long before a bend it begins to lean for it, and after one it is
  * still coming up, s: from one corner over into the next is a movement. */
 const TURN_IN = 0.15;
 /* By hand on a straight, with the bars let go: how fast the bike runs out
  * true with the trail, a second. A wheel does this by itself. */
 const TRUE_K = 0.7;
-/* A KEY IS NOT A STICK, it is over or it is not, so by hand a keyboard gets
- * what a thumb would have given: held into a bend it holds the bend and a
- * bit more, it stops turning in once the bike is crossing the trail at
- * KEY_V, m/s, which is short of a crash, and let go it straightens sooner. */
+/* A stick's noise is taken off it at this rate, a second. It was half this
+ * while a tenth of a stick was already most of the lean, and every tremble of
+ * a thumb with it. */
+const STICK = 40;
+/* A KEY SAYS HOW FAR BY HOW LONG. Pressed, the bars go to KEY_FIRST as fast as
+ * a stick would take them, on the same step, and from there the longer it is
+ * held the further over they go, all the way in KEY_FULL, s, or on Manual, where
+ * nobody else is steering, in KEY_HAND. A tap is a nudge.
+ * Let go, or over to the other side, they come back at KEY_LET, a second. */
+const KEY_FIRST = 0.36;
+const KEY_FULL = 0.32;
+const KEY_HAND = 0.24;
+const KEY_LET = 16;
+/* And by hand a keyboard gets what a thumb would have given: held into a bend
+ * it holds the bend and a bit more, it stops turning in once the bike is
+ * crossing the trail at KEY_V, m/s, which is short of a crash, and let go it
+ * straightens sooner. */
 const KEY_BEND = 1.25;
 const KEY_V = 3;
 const KEY_TRUE_K = 2.4;
@@ -107,6 +128,9 @@ const SETTLE_S = 0.22;
 /* The quickest a rider throws a bike from one side to the other, rad/s: a
  * hard flick, 300 degrees a second. How soon it starts is not held back. */
 const TIP_MOST = 5.2;
+/* How far a rider tips the bike under them with the bars right over, rad: only
+ * drawn, for a body that stays over the tyres turns nothing. */
+const TIPPED = 0.13;
 /* How square a wall has to be met to stop the run, m/s into it. */
 const WALL_HARD = 3.4;
 /* How long a fall is, ms, and how much longer a fast one, which has further to
@@ -163,6 +187,15 @@ const HOP_LIP_M = 2.6;
 const DRIFT_TURN = 0.4;
 const DRIFT_HOLD = 0.2;
 const DRIFT_V = 5;
+/* THE WHIP: how much faster the bike comes round in the air than it was being
+ * turned off the lip, the fastest it does, rad/s, how far over the bars have to
+ * be for it to be meant, how hard they bring it back by hand, rad/s2, and the
+ * furthest round it goes, rad. */
+const WHIP_CARVE = 6;
+const WHIP_MOST = 4.6;
+const WHIP_BAR = 0.25;
+const WHIP_BACK = 15;
+const WHIP_FAR = 1.3;
 /* The flip by hand, rad/s, the least air assist will start one in, s, and
  * how far off level the wheels may come down. */
 const FLIP_RATE = 6.6;
@@ -318,6 +351,101 @@ export class RideModel {
   }
 
   /*
+   * OFF THE GROUND, and whatever turn was in it goes too. A bike carved hard up
+   * a lip leaves it still coming round. In the air the rider stops turning
+   * and looks where it lands, and the turn that was in the both of them is all
+   * the bike's, which is a third of it: so it comes round three times as fast,
+   * and the hips throw it on from there. That is a whip, and nothing in the air
+   * begins one so well. Only a turn that was asked for counts, over and above
+   * the trail's own, and a little of the bars is a rider keeping to the line.
+   */
+  wound() {
+    const side = this.carve < 0 ? -1 : 1;
+    const asked = Math.max(0, Math.min(1, (this.bar * side - WHIP_BAR) / 0.35));
+    this.whip = 0;
+    this.whipPeak = 0;
+    /* the same lean is less of a turn the faster it is ridden, and it is what
+     * is leaned on that throws it */
+    const w = asked * Math.min(WHIP_MOST, this.carve * side * WHIP_CARVE * Math.max(1, this.v / 11));
+    this.whipV = side * w;
+    this.flung = w;
+    this.arced(0);
+  }
+
+  /* How the whip is spread over the time there is until the ground. */
+  arced(gone) {
+    const w = this.flung;
+    /* how far round it goes and how long it takes about it: out on what it was
+     * thrown with, and back in time for the ground, or by hand most of the way */
+    this.arc = Math.max(0.35, gone + this.airLeft());
+    const arc = this.arc * 0.94;
+    const far = Math.min(WHIP_FAR, (w * arc) / Math.PI);
+    this.out = w > 0.01 ? w / far : 3;
+    const back = arc - Math.PI / (2 * this.out);
+    this.home = Math.PI / (2 * back * (this.mode === 'assist' ? 1 : 1.35));
+  }
+
+  /* The bike under the rider in the air, a step of it. */
+  sideways(st, h) {
+    const u = st.whip || 0;
+    let push;
+    const gone = this.airMs / 1000;
+    /* Off a lip with the ground still close behind it nobody can say yet how
+     * long it will be: a stone at the edge looked like the landing, and the
+     * whip was brought home from it before it had begun. */
+    if (gone < 0.2 && this.flung > 0 && gone + this.airLeft() > this.arc + 0.05) {
+      this.arced(gone);
+    }
+    if (this.mode === 'assist' && gone > 0.2 && this.airLeft() < 0.3) {
+      /* the assist has it straight again for the ground */
+      push = -this.whip * 260 - this.whipV * 32;
+    } else if (u > 0.08 || u < -0.08) {
+      /* thrown and held by hand, as far as the hand goes */
+      push = (u * 1.15 - this.whip) * 60 - this.whipV * 12;
+    } else {
+      /* the arms and the legs swing it out, and back under */
+      const w = this.whip * this.whipV > 0 || this.whip === 0 ? this.out : this.home;
+      push = -this.whip * w * w;
+      if (this.mode !== 'assist') {
+        /* the bars the other way bring it back, and the same way hold it out */
+        push += this.bar * WHIP_BACK * (this.bar * this.whip < 0 ? 1 : 0.35) * Math.min(1, Math.abs(this.whip) * 4);
+      }
+    }
+    const was = this.whip;
+    this.whipV += push * h;
+    this.whip += this.whipV * h;
+    if (was * this.whip < 0 && !u) {
+      /* straight again, and caught there */
+      this.whipV *= 0.15;
+    }
+    if (this.whip > WHIP_FAR || this.whip < -WHIP_FAR) {
+      /* as far as a rider's legs reach */
+      this.whip = this.whip > 0 ? WHIP_FAR : -WHIP_FAR;
+      this.whipV = 0;
+    }
+  }
+
+  /* The bars under a key: at once to a first part of the way, and on from
+   * there by how long it is held. */
+  keyed(st, h) {
+    const side = st.steer;
+    const top = !this.air && this.mode !== 'assist' && st.brake < 0.25 ? 0.86 : 1;
+    const on = this.bar * side;
+    if (side === 0) {
+      this.held = 0;
+      this.bar -= this.bar * Math.min(1, h * KEY_LET);
+    } else if (on < 0) {
+      /* from the one key to the other: through the middle first */
+      this.held = 0;
+      this.bar += (side * KEY_FIRST - this.bar) * Math.min(1, h * KEY_LET * 1.5);
+    } else {
+      this.held = Math.min(1, this.held + h / (this.mode === 'assist' ? KEY_FULL : KEY_HAND));
+      const to = top * (KEY_FIRST + (1 - KEY_FIRST) * this.held);
+      this.bar = side * (on < to ? to : on + (to - on) * Math.min(1, h * KEY_LET));
+    }
+  }
+
+  /*
    * OPEN GROUND, read once: how fast each metre can be cornered, squared and
    * before anybody's share of it, off the bend and the bank that are there.
    * And somewhere to be put back every forty metres or so: on a straight,
@@ -409,8 +537,15 @@ export class RideModel {
     this.air = false;
     this.airMs = 0;
     this.lean = 0;
+    this.tipped = 0;
     this.whip = 0;
     this.whipV = 0;
+    /* the turn there is in it, rad/s, and how quick a whip goes out and home */
+    this.carve = 0;
+    this.flung = 0;
+    this.arc = 0;
+    this.out = 3;
+    this.home = 3;
     this.turnRate = 0;
     this.whipPeak = 0;
     this.wobble = 0;
@@ -426,6 +561,8 @@ export class RideModel {
     this.slip = 0;
     this.heft = 1;
     this.counter = 0;
+    /* how much of KEY_FULL a key has been held over */
+    this.held = 0;
     this.grip = this.gripAt(s);
     this.scrape = 0;
     this.braking = 0;
@@ -508,7 +645,7 @@ export class RideModel {
     this.fell1 = {
       why, v: this.v, vy: this.air ? this.vy : this.v * (this.slope || 0), psi: this.psi, ms, at,
       /* how fast it was coming round and over, rad/s: to the left and nose up */
-      turn: this.air ? -this.whipV * 0.6 : -this.turnRate, over: this.air ? this.flipV : 0,
+      turn: this.air ? -this.whipV : -this.turnRate, over: this.air ? this.flipV : 0,
       dug: why === 'Off the line',
     };
     this.up1 = false;
@@ -593,11 +730,10 @@ export class RideModel {
     this.vy = this.v * k + HOP + HOP_FULL * this.load + (near ? 0.5 : 0);
     this.goodPop = near && this.load > 0.6;
     this.load = 0;
-    this.whip = 0;
-    this.whipPeak = 0;
     this.flipArm = false;
     this.flipAuto = false;
     this.y = this.ground(this.s) + 0.01;
+    this.wound();
     this.from = this.s;
     this.early = !near && this.lips.some((f) => f.s > this.s && f.s - this.s < this.v * 0.7);
     this.flat = !near;
@@ -758,12 +894,14 @@ export class RideModel {
     }
     this.bend = bend;
     /* A stick is already where the hand put it, and only needs its noise
-     * taken off. A key is all or nothing: it goes over at the pace a rider
-     * leans in and comes back faster, and short of what breaks the tyres
-     * loose unless the brake asks for that. */
-    const to = st.keys && !this.air && this.mode !== 'assist' && st.brake < 0.25 ? st.steer * 0.86 : st.steer;
-    const over1 = Math.abs(to) > Math.abs(this.bar) && to * this.bar >= 0;
-    this.bar += (to - this.bar) * Math.min(1, h * (st.keys ? (over1 ? 12 : 18) : 24));
+     * taken off. A key goes over by how long it is held, and short of what
+     * breaks the tyres loose unless the brake asks for that. */
+    if (st.keys) {
+      this.keyed(st, h);
+    } else {
+      this.held = 0;
+      this.bar += (st.steer - this.bar) * Math.min(1, h * STICK);
+    }
     let brake = st.brake;
     if (this.push > 0) {
       this.push = Math.max(0, this.push - h);
@@ -777,7 +915,8 @@ export class RideModel {
       if (assist) {
         /* leaned into it, now or for the one that is coming */
         const to0 = Math.sign(this.bendAbout(this.s + this.v * 0.35, 2));
-        this.trust += ((this.bar * to0 > 0.25 ? 1 : 0) - this.trust) * Math.min(1, h * 5);
+        const sure = (this.bar * to0 - 0.15) / (0.55 - 0.15);
+        this.trust += ((sure > 1 ? 1 : (sure > 0 ? sure : 0)) - this.trust) * Math.min(1, h * 5);
         const vc = this.cornerSpeed(this.s, 45, SHARE_PEDAL + (SHARE_LEAN - SHARE_PEDAL) * this.trust, 5);
         if (this.v > vc) {
           brake = Math.max(brake, Math.min(1, (this.v - vc) * 0.9));
@@ -825,14 +964,24 @@ export class RideModel {
       const hold = (all * Math.sqrt(Math.max(0.2, 1 - used * used))) / v2;
       let ask;
       if (assist) {
-        /* across at a rider's pace and settled there, whatever the speed:
-         * how fast to be crossing now, and the lean that gets it there */
-        const want = -this.bar * (open ? trail : half) * 0.92;
-        let vd = (want - this.d) * LINE_K;
-        vd = vd > LINE_V ? LINE_V : (vd < -LINE_V ? -LINE_V : vd);
-        let k1 = (-(vd + this.v * sinp) * LINE_A) / v2;
+        /* across and settled there, leaned as far as the bars are over and
+         * the same at any speed: how fast to be crossing now, and the lean
+         * that gets it there */
+        const wide = (open ? trail : half) * 0.92;
         const most = hold * LINE_HOLD;
-        k1 = k1 > most ? most : (k1 < -most ? -most : k1);
+        const crossing = -this.v * sinp;
+        const to = -this.bar * wide - this.d;
+        const far = to < 0 ? -to : to;
+        const asked = this.bar < 0 ? -this.bar : this.bar;
+        /* wider of the middle than the bars ask for: on the way back in */
+        const past = (this.d < 0 ? -this.d : this.d) / wide - asked;
+        let part = Math.max(asked, Math.min(LINE_BACK, past * 2));
+        /* and never too little to be straight again before the edge is there */
+        const room = Math.max(0.05, wide + 0.1 - (crossing > 0 ? this.d : -this.d));
+        part = Math.min(1, Math.max(part, (0.55 * crossing * crossing) / (room * most * v2)));
+        const fast = Math.min(LINE_V, far * LINE_K, Math.sqrt(2 * LINE_EASE * part * most * v2 * far));
+        let k1 = (((to < 0 ? -fast : fast) - crossing) * -LINE_A) / v2;
+        k1 = k1 > most * part ? most * part : (k1 < -most * part ? -most * part : k1);
         ask = this.bendAbout(this.s, this.v * TURN_IN) * along * cosp + k1;
         /* never asked for a slide: the line gives way before the corner */
         ask = ask > hold ? hold : (ask < -hold ? -hold : ask);
@@ -842,7 +991,9 @@ export class RideModel {
         if (st.keys) {
           const side = b < 0 ? -1 : 1;
           const bends = bend * side > 0 ? bend * side : 0;
-          const w = b * side;
+          /* the bend itself comes with the first of the key, or a tap in a
+           * corner would let the corner go: the rest is what is built up */
+          const w = Math.min(1, b * side * 2);
           if (bends > 0 && ask * side < bends * KEY_BEND * w) {
             ask = side * Math.min(bends * KEY_BEND * w, Math.max(hold, ask * side));
           }
@@ -862,6 +1013,14 @@ export class RideModel {
       this.slip += (slip - this.slip) * Math.min(1, h * 10);
       a -= this.slip * 3.2;
       this.turnRate = this.v * give;
+      /* how hard it is being turned, past what the trail turns, remembered for
+       * about as long as a lip is ridden up. On Assisted the bars are only
+       * ever over because the rider has put them there, so all of a turn that
+       * goes their way is meant; by hand they are over for the bend as well. */
+      const own = this.mode === 'assist' && give * bend > 0 && give * this.bar > 0;
+      const turning = this.v * (own ? give : give - bend * along);
+      const less = this.carve * (1 - h * 2.6);
+      this.carve = turning * this.bar > 0 && Math.abs(turning) > Math.abs(less) ? turning : less;
       this.v += a * h;
       /* STUCK: pedalling and going nowhere, at the foot of something too
        * steep to start on or against a wall. Put back, as after a fall. */
@@ -954,10 +1113,9 @@ export class RideModel {
         this.carry = 0;
         this.flipArm = false;
         this.flipAuto = false;
-        this.whip = 0;
-        this.whipPeak = 0;
         this.s = s1;
         this.y = this.ground(s1);
+        this.wound();
         this.from = s1;
         this.early = false;
         this.flat = false;
@@ -977,10 +1135,9 @@ export class RideModel {
         this.load = 0;
         this.flipArm = false;
         this.flipAuto = false;
-        this.whip = 0;
-        this.whipPeak = 0;
         this.s = s1;
         this.y = lip.top;
+        this.wound();
         this.event = 'lip';
       } else {
         this.s = s1;
@@ -1000,8 +1157,11 @@ export class RideModel {
       this.lean += tip;
       /* a bike is leaned by turning the bars the other way first */
       this.counter += ((this.lean - leant) / h - this.counter) * Math.min(1, h * 30);
-      this.whip += (0 - this.whip) * Math.min(1, h * 10);
-      this.flip += (0 - this.flip) * Math.min(1, h * 12);
+      this.whip += (0 - this.whip) * Math.min(1, h * 9);
+      /* and all the way back: a flip begins from nought, and what was left of
+       * one that came down short never quite got there, so on Assisted there
+       * was not another for the rest of the run */
+      this.flip = this.flip > 0.002 || this.flip < -0.002 ? this.flip + (0 - this.flip) * Math.min(1, h * 12) : 0;
     } else {
       this.airMs += h * 1000;
       this.braking = 0;
@@ -1014,21 +1174,11 @@ export class RideModel {
       const y1 = this.y + this.vy * h;
       this.d -= this.v * sinp * h;
       /* a rider leans the bike a little in the air, and no more */
-      this.psi += (this.bar * 0.1 - this.psi) * Math.min(1, h * 1.2);
+      this.psi += ((this.mode === 'assist' ? 0 : this.bar * 0.1) - this.psi) * Math.min(1, h * (this.mode === 'assist' ? 4 : 1.2));
       if (this.d > half) this.d = half;
       if (this.d < -half) this.d = -half;
       this.lean += (0 - this.lean) * Math.min(1, h * 3);
-      /* the whip: the yaw stick throws the bike sideways, and it comes
-       * back as the stick does */
-      let throwTo = st.whip * 1.1;
-      let quick = 6;
-      if (this.mode === 'assist' && (this.whip > 0.2 || this.whip < -0.2) && this.airLeft() < 0.34) {
-        /* the assist has it straight again for the ground */
-        throwTo = 0;
-        quick = 15;
-      }
-      this.whipV = (throwTo - this.whip) * quick;
-      this.whip += (throwTo - this.whip) * Math.min(1, h * quick);
+      this.sideways(st, h);
       const wa = this.whip < 0 ? -this.whip : this.whip;
       if (wa > this.whipPeak) {
         this.whipPeak = wa;
@@ -1121,6 +1271,7 @@ export class RideModel {
         this.v *= 1 - Math.min(0.25, this.hit * 0.015);
         this.landed = this.airMs;
         this.settle = this.airMs > 280 ? SETTLE_S : 0;
+        this.carve = this.airMs > 280 ? 0 : this.carve;
         this.event = this.wobble === WOBBLE_S ? 'wobble' : (this.airMs > 280 ? 'land' : 'touch');
         /* each jump of the track pays once a run, by the speed it was hit at,
          * and a hop off flat ground pays nothing */
@@ -1151,6 +1302,7 @@ export class RideModel {
         this.y = y1;
       }
     }
+    this.tipped += ((this.air ? 0 : this.bar * TIPPED * Math.min(1, this.v / 6)) - this.tipped) * Math.min(1, h * 14);
     /* The frame's own angle, up and down. The wheels meet a landing at once
      * and the bike takes it over the length of its forks. */
     const tilt = this.air ? Math.atan2(this.vy, Math.max(1, this.v)) * 0.6 : Math.atan(this.slope);
@@ -1208,8 +1360,14 @@ export class RideModel {
       return out;
     }
     out.pitch = this.pitch;
-    out.roll = -this.lean - this.whip * 0.45;
-    out.yaw = -this.whip * 0.6 - this.psi - (this.slip * 0.35 + this.drift * 0.5) * Math.sign(this.drift > 0.1 ? this.bar : (this.lean || 1));
+    /* the bike tipped under its rider toward where the bars are, on top of
+     * what the corner leans it: it goes with the hand and stays as long */
+    const upright = this.lean < 0 ? 1 + this.lean : 1 - this.lean;
+    out.roll = -this.lean - this.whip * 0.72 - this.tipped * Math.max(0, upright);
+    /* that much of it is the bike under a rider who goes straight on */
+    out.lay = this.air ? -this.whip * 0.72 : 0;
+    out.whip = this.whip;
+    out.yaw = -this.whip - this.psi - (this.slip * 0.35 + this.drift * 0.5) * Math.sign(this.drift > 0.1 ? this.bar : (this.lean || 1));
     out.air = this.air ? 1 : 0;
     return out;
   }
@@ -1229,6 +1387,12 @@ export function riderSticks(m, skill, out) {
   out.pop = true;
   if (m.mode === 'assist') {
     out.steer = 0;
+    return out;
+  }
+  if (m.air) {
+    /* the bars the other way, and it is straight for the ground */
+    const back = -m.whip * 2 - m.whipV * 0.4;
+    out.steer = back > 1 ? 1 : (back < -1 ? -1 : back);
     return out;
   }
   /* a point ahead on the line, and the arc that goes through it */

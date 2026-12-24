@@ -2491,6 +2491,8 @@ export default {
 "a6ylev": "Rauchshow",
 "1em1be2": "Hol in einem Drift-Lauf ein A oder besser.",
 "b56069": "Perfekter Drift",
+"39hfzh": "Lenk kurz vor der Kante hart ein für einen Whip.",
+"1ihxbbs": "Lenk kurz vor der Kante hart ein, und das Heck kommt in der Luft herum. Das ist ein Whip: Zur Landung muss das Rad wieder gerade sein.",
 "yh23ph": "Hol in einem Drift-Lauf ein S.",
 "67xafi": "Finger weg von der Hilfe",
 "1dlbxz6": "Hol ein A oder besser mit Hilfe auf Manuell.",

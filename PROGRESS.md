@@ -82032,3 +82032,68 @@ end early / in both car games i should be more obviouse how to turn assits up or
 wheel and pedals set up , i can't see it there like in the drift game. / fix all these push to test an di'll re try"
 
 Five threads have them: surf, bikes, menus, GT and drift. They join here and go to `test` in one push.
+
+## 2026-12-24: the bikes, after the owner rode them: steering, whips and riders that move
+
+His notes, word for word. 06:30Z: "in the bike, the steering is too binary, either leaning or not leaning, its should scale better
+with the stick movement ton the crottroller or key board length of time the key is held down". 06:37Z: "whem filming the bike
+game, the rider leans the wrong way into corners and there is no flow feeling, there should be a way to whip a jump but turning
+hard just before the lip like iRL. Also like the surfing the riders body and bike is not moving naturally , really put a lot of
+owork into this." 06:41Z: "keep iterating and self verifying on the issues i pointed out, but then when you test , also putt a
+critical eye on like i have and generate your own improvements that need fixing".
+
+STEERING. On Assisted the lean was at its most by about 15% of the stick, and a key had the bars most of the way over in a
+quarter of a second whatever the press. Now, once settled on the level at a normal speed: 10, 25, 50, 75 and 100% of the stick
+are 4, 9, 18, 26 and 32 degrees on Assisted and 4, 9, 21, 35 and 41 on Manual. A key let go after 50, 100 or 200 ms, or held,
+is 10, 15, 22 and 32 on Assisted, and 10, 16, 28 and 38 on Manual. The smoothing in front of the stick is QUICKER than it was,
+40 a second where it was 24, and a key starts at a third of the bars on the first step.
+
+WHICH WAY THEY LEAN. The filmed riders' lean had the wrong sign, and so did the side their dust came off. The two parts of the
+code say left and right differently (the model right, the drawing left) and the bots were written against the wrong one. They
+also rode the middle of the trail with the lean of the trail's own bend, which goes from nothing to everything at the end of a
+straight: that is the missing flow. They ride a line now (`line.js`): wide in, across the inside, wide out, eased, and lean for
+the bend a moment ahead at the speed they have.
+
+THE WHIP. Turning hard in the last half second before a lip winds the bike up, the lip lets it go, and the turn it leaves with
+carries the back round. How far goes by how hard and how fast. It is spread over the air there is, Assisted has it straight for
+the ground, and on Manual the pilot brings it back or lands across it, which is the crash it always was. 40 to 74 degrees at full
+turn on all ten hills. Q and E do what they did. The tips say so, in the ten languages.
+
+BODIES. The bike leans under the rider and the body stays over the tyres; the head turns first, then the shoulders, then the hips;
+the outside foot drops; elbows and knees go out by how hard it is working. In a whip the bike swings about a point at body height,
+so it goes out from under a rider who faces the landing. Read first: bikeradar.com on whips and on berms, mbr.co.uk with Danny
+Hart, singletracks.com on cornering.
+
+FOUND HERE, NOT BY HIM:
+- After one flip that came down short on Assisted, no flip was possible for the rest of the run. A leftover of thousandths of a
+  turn counted as a flip still going.
+- Filmed riders dived nose first into landings. The nose comes round to the landing now.
+- They threw dust off wooden kickers. The boards were drawn and the dust never asked about them (`rampsOf` in `course.js`).
+- On Mont Renard the bare line over the grass came and went and read as a ribbon dropped on a lawn. It is whole now, with the
+  grass laid flat and pale beside it. A few sums in the trail's own shader, on grass only.
+- The outside elbow stood up like a wave.
+
+THE CHECKS. `check:ride` holds a stick at five places and a key for four times on both modes, asks that the first answer is on the
+very next step, whips off a jump each way, and looks at where the body is. `check:downhill` asks which way every rider leans in
+every corner, that the line uses the trail's width, and that nothing jumps.
+- One pretend person was a coin toss: a change anywhere flips which stone they hit. There are a dozen now (four seeds, three
+  reaction times) with hands that do nothing until they see it, on both a stick and keys, and fewer than six may crash. On the six
+  hardest hills, twelve riders each way, the bike before this had 14 of 144 come off and this one has 17: the same, for a bike
+  whose bars now go as far as they are asked to. It no longer cases the gap on Timber Hollow and comes off less on Plan du Loup's
+  last bends, and more on Pic de l'Ours by keys, where the bend straight after the long landing wants a rider who looks ahead.
+- Three gold times moved on Assisted because the bike corners a little differently: Sakamichi Steps 0.1 s slower, Pic de l'Ours
+  1.1 s and Plan du Loup 1.2 s quicker. The rule that sets them did not change.
+
+WENT WRONG. The first whips worked on two hills and not the other eight: the air left was read at the lip, where a stone looked
+like the landing. It is asked again for a fifth of a second. A whip key called `thrown` shadowed the method of that name. A trail
+of thick dust that looked like a fault was the picture tool's own.
+
+CHECKS on this tree: `check:ride` 87 and `check:downhill` 37 or 38 on each of the ten tracks, none failed; `ride-fuzz --game=bike`;
+`check:logos -- --all` 83; `check:tips`; `lint:i18n`, `lint:preload`, `lint:quality`; `minigames-check` ride, ridetouch, rideedges,
+ridetrack, ridebreaks, rideloads, film, downhill, hands-dhsteps and keys-ride; `together-shots --only=downhill`. After the last
+change to the trail's shader (nothing on Low): the two lints, `check:downhill` on that track and film again. `npm run verify` was
+not run.
+
+LATENCY: the bars answer SOONER. The first answer to a stick or a key is on the same step it was, and the smoothing after it is 40
+a second instead of 24. No draw, triangle or texture is added. Against the bike he rode, timed in turn with no GPU here, so a proxy: Mont
+Renard at five places, Low 321 ms against 321, Medium 704 against 705. A frame of the player's own bike in script 0.05 ms, both.

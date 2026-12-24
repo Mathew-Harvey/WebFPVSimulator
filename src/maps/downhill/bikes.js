@@ -37,7 +37,7 @@
 
 import { GRASS_CODE } from './light.js';
 import * as THREE from 'three';
-import { legAt } from './course.js';
+import { legAt, pointAt, rampsOf } from './course.js';
 import { ROLL, WHO, hash01 } from './riders.js';
 import { Roost } from './roost.js';
 import { KEEPS, Shocks, beneath } from './shocks.js';
@@ -49,6 +49,7 @@ export { WHEEL_R };
 
 /* What a flip turns about, over the wheels, as src/game/ridemodel.js has it. */
 const FLIP_AXIS = 0.85;
+const LAY_AXIS = 0.8;
 /* The head of a rider stood still. */
 pose(new Float32Array(1024), { ...REST }, 0, 0);
 const HEAD_AT = jointNow('head');
@@ -122,7 +123,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   group.add(dust.mesh);
 
   const ride = {
-    on: false, lap: 0, s: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, pitch: 0, roll: 0, yaw: 0, air: 0, style: 0, still: false, pedal: undefined,
+    on: false, lap: 0, s: 0, d: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, pitch: 0, roll: 0, yaw: 0, air: 0, style: 0, still: false, pedal: undefined,
   };
   const E = new THREE.Euler();
   const Q = new THREE.Quaternion();
@@ -149,9 +150,11 @@ export function buildRiders(look, R, low = false, light = {}) {
    */
   const G = { front: 0, rear: 0 };
   const OF = {
-    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, brake: 0, pedal: 0, load: 0, flip: 0,
+    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0,
   };
   const course = R.course;
+  const FA = {};
+  const FB = {};
   function springs(bike, rd, distance, steer) {
     const S = bike.springs;
     const now = performance.now();
@@ -206,6 +209,16 @@ export function buildRiders(look, R, low = false, light = {}) {
     OF.pitch = rd.pitch;
     OF.steer = steer;
     OF.bend = bike.bend;
+    OF.ahead = bike.bend;
+    if (rd.s >= 0 && v > 1) {
+      /* where the trail goes in the half second to come, which is what a rider
+       * is looking at */
+      const w = 1.5 + v * 0.15;
+      const at = rd.s + v * 0.5;
+      pointAt(course, at - w, FA);
+      pointAt(course, at + w, FB);
+      OF.ahead = (FA.hx * FB.hz - FA.hz * FB.hx) / (2 * w);
+    }
     OF.brake = brake;
     OF.pedal = pedal ? 1 : 0;
     OF.load = rd.load === undefined ? (rd.tuck || 0) : rd.load;
@@ -229,7 +242,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       OF.rear = G.rear;
       S.go(dt / n, OF);
     }
-    S.turn(dt, went, pedal);
+    S.turn(dt, went, pedal, air ? 0 : OF.roll);
     drape(S, v, now);
   }
 
@@ -266,7 +279,10 @@ export function buildRiders(look, R, low = false, light = {}) {
     E.set(-rd.roll, yaw, rd.pitch + flip, 'YZX');
     Q.setFromEuler(E);
     const on = flip ? FLIP_AXIS * Math.sin(flip) : 0;
-    POS.set(x + hx * on, rd.y + (flip ? FLIP_AXIS * (1 - Math.cos(flip)) : 0), z + hz * on);
+    /* and laid over in the air it goes under the rider, who goes straight on */
+    const lay = rd.lay || 0;
+    const aside = lay ? LAY_AXIS * Math.sin(lay) : 0;
+    POS.set(x + hx * on - hz * aside, rd.y + (flip ? FLIP_AXIS * (1 - Math.cos(flip)) : 0) + (lay ? LAY_AXIS * (1 - Math.cos(lay)) : 0), z + hz * on + hx * aside);
     BODY.compose(POS, Q, ONE);
     bike.mesh.matrix.copy(BODY);
     bike.mesh.matrixWorldNeedsUpdate = true;
@@ -515,9 +531,7 @@ export function buildRiders(look, R, low = false, light = {}) {
         hx = q.hx;
         hz = q.hz;
       }
-      let steer = Math.atan(1.3 * ((p.curvature || 0) * b + (q.curvature || 0) * a));
-      steer = steer > 0.5 ? 0.5 : (steer < -0.5 ? -0.5 : steer);
-      poseBike(k, x, z, hx, hz, ride, dist, steer);
+      poseBike(k, x, z, hx, hz, ride, dist, ride.steer);
     }
     dust.draw(now);
   }
@@ -525,6 +539,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   /* How far down the course a bike is, looked for from where it last was,
    * and what it is on there. */
   const P = R.course.points;
+  const ramps = R.course.open ? [] : rampsOf(R.course);
   function kindUnder(bike) {
     const off = (i) => (P[i].x - bike.x) * (P[i].x - bike.x) + (P[i].z - bike.z) * (P[i].z - bike.z);
     let i = bike.under || 0;
@@ -549,7 +564,13 @@ export function buildRiders(look, R, low = false, light = {}) {
     if (R.course.open) {
       return R.course.groundAt(i);
     }
-    const leg = legAt(R.course, P[i].s === undefined ? i : P[i].s);
+    const s = P[i].s === undefined ? i : P[i].s;
+    for (let n = 0; n < ramps.length; n += 1) {
+      if (s >= ramps[n][0] && s <= ramps[n][1]) {
+        return 'boards';
+      }
+    }
+    const leg = legAt(R.course, s);
     return town ? 'cobble' : (leg.rocks || leg.slab ? 'rock' : 'dirt');
   }
 
@@ -653,7 +674,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       }
       const lean = Math.min(1, Math.abs(ride.roll) * 1.4);
       if (landed || lean > 0.35 || ((step / DUST_EVERY) | 0) % 2 === k % 2) {
-        kick(step, k, pose.speed, lean, landed, ride.roll < 0 ? 1 : -1, kindUnder(bike));
+        kick(step, k, pose.speed, lean, landed, ride.roll < 0 ? -1 : 1, kindUnder(bike));
       }
     }
   }
@@ -924,7 +945,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       if ((puffs || landed) && v > 3 && bike.air === 0) {
         const lean = Math.min(1, Math.abs(AZ.y) * 1.4);
         if (landed || lean > 0.35 || puff % 2 === k % 2) {
-          kick(landed ? t : puff * DUST_EVERY, k, v, lean, landed, AZ.y < 0 ? 1 : -1, kindUnder(bike));
+          kick(landed ? t : puff * DUST_EVERY, k, v, lean, landed, AZ.y < 0 ? -1 : 1, kindUnder(bike));
         }
       }
     }

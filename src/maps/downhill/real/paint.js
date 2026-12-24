@@ -227,8 +227,9 @@ const TRAIL = (T) => (I, low) => `
       c = mix( c, slab, rk );
       if ( rk > 0.5 ) m = vec4( ${I.rock.at}, ${I.rock.k}, 0.8, ${I.rock.far} );
       /* and the hill comes in from the sides, and over the whole of it where
-       * it is a line worn in grass */
-      float g = 0.05 + 0.95 * n1.r * n2.g + 0.35 * n2.r - 0.12 - e + turfy * 3.4 * ( 0.35 + 0.7 * abs( x ) / 1.4 + 0.36 * ( n1.g - 0.5 ) ) - rk * 1.4;
+       * it is a line worn in grass, and that line is there however narrow
+       * the trail is */
+      float g = 0.05 + 0.95 * n1.r * n2.g + 0.35 * n2.r - 0.12 - max( e, 2.1 * turfy ) + turfy * 3.4 * ( 0.35 + 0.7 * abs( x ) / 1.4 + 0.36 * ( n1.g - 0.5 ) ) - rk * 1.4;
       float grown = dhE( g, 0.012 );
       if ( g > -0.12 ) {
         vec4 mh;

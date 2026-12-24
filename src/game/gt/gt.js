@@ -38,6 +38,7 @@ import {
 } from '../../maps/gtring/course.js';
 import { HOURS } from '../../maps/gtring/hours.js';
 import { blink } from '../../maps/gtring/cars.js';
+import { landOf } from '../../maps/gtring/paint.js';
 import { BOT_ID_FIRST } from '../../net/roombots.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
 import { AssistChip } from '../../ui/assistchip.js';
@@ -273,8 +274,10 @@ export class GtGame {
     this.filmers = new Map();
     this.friend = 0;
     this.camPos = null;
+    /* (all of what any lens asks of it: one of them missing, by whatever way
+     * the seat is come to, is a picture of nothing) */
     this.look = {
-      yaw: 0, dip: 0, dipV: 0, lean: 0, t: 0, ready: false,
+      yaw: 0, dip: 0, dipV: 0, lean: 0, into: 0, nod: 0, fore: 0, over: 0, pull: 0, up: 0, t: 0, ready: false,
     };
     this.sent = {
       x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false, backs: 0,
@@ -640,7 +643,7 @@ export class GtGame {
     };
     const clock = this.here && !this.here.race;
     const alone = { label: seat ? 'Get on the road' : (clock ? 'Drive' : 'Practice'), act: () => this.begin(true) };
-    const film = this.env.onFilm ? [{ label: this.here ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : [];
+    const film = this.env.onFilm ? [{ label: this.here ? 'Fly the quad' : 'Film it', act: () => this.env.onFilm() }] : [];
     /* the drift cars know these roads too (../drift/circuit.js) */
     if (this.env.swap) {
       /* but on the web only the drift game's own free place is theirs, so
@@ -2049,6 +2052,7 @@ export class GtGame {
         saveCup(null);
         this.garage();
       }] : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
+      quad: this.env.onFilm ? [this.here ? 'Fly the quad' : 'Film it', () => this.env.onFilm()] : null,
     });
     row.foot.classList.add('gt-acts');
     N.append(row.foot);
@@ -2261,6 +2265,15 @@ export class GtGame {
       this.peekSeat(dt);
       return;
     }
+    /* its seat is drawn and built here, once a car has been looked at for a
+     * moment, and not when Race is pressed */
+    if (this.cockpitOf !== this.me || !this.cockpit) {
+      this.eyed = this.eyedAt === this.me ? this.eyed + dt : 0;
+      this.eyedAt = this.me;
+      if (this.eyed > 0.7) {
+        this.seated();
+      }
+    }
     const p = this.cars.bikes[this.me].pose;
     const a = STAND.look + Math.sin(this.spinAt * 0.16) * 0.55;
     const fx = p[P.hx];
@@ -2402,7 +2415,7 @@ export class GtGame {
       this.cockpit = null;
     }
     if (!this.cockpit) {
-      this.cockpit = new Cockpit(this.cars.bikes[this.me].car);
+      this.cockpit = new Cockpit(this.cars.bikes[this.me].car, landOf());
       this.cockpitOf = this.me;
     }
   }
@@ -2420,7 +2433,7 @@ export class GtGame {
     /* its own screen says the gear and the speed, till the wheel is turned over
      * it: on the glass they are small, and off the car's own name */
     if (this.hud) {
-      this.hud.flag('seat', this.hud.dash, 'is-seat', on && this.cockpit.screen.visible);
+      this.hud.seated(Boolean(on && this.cockpit.screen.visible));
     }
   }
 
@@ -2579,6 +2592,7 @@ export class GtGame {
       D.lap = !c || this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
       D.said = '';
       this.cockpit.set(m.steerAt, D, performance.now());
+      this.cockpit.behind(b, this.cars.bikes);
     }
   }
 

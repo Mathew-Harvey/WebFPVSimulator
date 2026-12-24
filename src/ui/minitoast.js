@@ -40,6 +40,19 @@ const CSS = `
 .mini-toast .mt-name { margin-top: 3px; font: 900 italic 19px/1.1 var(--ui-font, system-ui, sans-serif); }
 .mini-toast .mt-desc { margin-top: 2px; font: 700 13px/1.3 var(--ui-font, system-ui, sans-serif); color: #37414d; }
 @media (prefers-reduced-motion: reduce) { .mini-toast { transition: opacity .2s ease; transform: none; } .mini-toast.show { transform: none; } }
+/* A phone held upright: the results card starts 90 px down and the full panel
+   lay over its headline, so it is a slim strip in the room above the card,
+   left of Pause, with the name and no line under it. */
+@media (max-width: 640px) and (orientation: portrait) {
+  #mini-toasts { top: 46px; left: 8px; right: auto; }
+  .mini-toast { grid-template-columns: 34px minmax(0, 1fr); gap: 8px; width: min(288px, calc(100vw - 96px)); padding: 2px 8px 2px 3px; border-width: 3px; box-shadow: 3px 3px 0 #0b1116; }
+  .mini-toast .mt-icon { width: 30px; height: 30px; border-width: 2px; }
+  .mini-toast .mt-desc { display: none; }
+  .mini-toast .mt-kicker { font-size: 9px; }
+  .mini-toast .mt-name { margin-top: 1px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* and on the smallest, where the card starts higher, right at the top */
+@media (max-width: 385px) and (max-height: 700px) and (orientation: portrait) { #mini-toasts { top: 2px; } }
 `;
 
 let host = null;

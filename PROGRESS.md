@@ -82317,3 +82317,174 @@ node that is there now. Drift and GT already did this; surf did not and its thre
 Measured here over 14 s of riding, a frame: styles 1.07 ms before and 0.12 after, script and layout the same. LATENCY: about 0.9 ms
 of main thread a frame LESS, on every bike track and preset, more on a slower processor. Whether Plan du Loup is freed by it is for a second
 reading on that PC. `minigames-check --only=rideloads` holds it: the clock runs and no node is put in for it.
+
+## 2026-12-24: the bikes, a third watch: the camera in the hairpins, and a line in the grass
+
+Found by riding all of Plan du Loup and Kaiserhang frame by frame and asking where the lens moved more than a third of a metre from the rider in
+one picture. Not a thing the owner had named; his 06:41Z note asks for these.
+
+- In the hairpins the camera went from 3.6 m to 0.8 m behind the rider in one frame and crept back, four times on Plan du Loup and
+  five on Kaiserhang. What stood "in the way" was a fence rail four centimetres thick: `sight.js` filed everything round by the
+  box it fits in, and a rail that runs down a hillside fits in one three metres a side. A rail, a trunk and a crown are asked
+  as what they are now, and nothing under twelve centimetres is taken to hide a rider. None on any of the ten now (Mont Boreal and Mont Renard had none before either).
+- The crash read the same boxes, so a rider who came off beside a sloping fence hit a block that was not there. It meets the
+  rail (`rod` in `tumble.js`).
+- What still does stand in the way brings the camera in over a few frames, and at once only where the lens would be in the
+  wall itself.
+- On Mont Boreal's seven grass stretches the trail was all grass: the bare line was worked out from the trail's width and a narrow
+  trail had none, so there was nothing to follow. It is there at any width now.
+
+CHECKS: three more in `check:downhill` (a lens past a rail, not through a trunk, a wall or a crown, and a fall that meets the rail and not
+its box). LATENCY: no change. The camera asks for a clear view as often as it did, twice more only while something is in the
+way, and the shader has one `max` more on the trail.
+
+## 2026-12-24: the race car's mirrors, the take off card, and the seat made in the garage
+
+The release thread played the joined version on the owner's PC and named three things for a next round. This is on the owner's
+06:41Z ask, "keep iterating and self verifying".
+
+- **The mirrors have the cars behind you in them.** They were a painted road with nobody on it while cars were beside and behind.
+  A real one draws the world twice. This one stays a picture, of the grass, trees and tar of the circuit one is at, with up to
+  three cars in each glass laid on it where and as big as they would be, in their own paints. They are 24 triangles in the cabin's
+  own mesh, so there is no draw more. `behind()` in `src/game/gt/cockpit.js`.
+- **"Hold W to take off" is on the games' own card**, paper and ink, on the maps of all four games. It was the shell's amber line
+  over a drawn world. Every other map has the amber line as before (`setBanner(text, panelled, card)`).
+- **The seat is made in the garage**, once a car has been looked at for a moment, and not when Race is pressed. The new cockpit
+  takes 60 to 80 ms to draw and build here where the old one took 20 to 30, so the last entry had made that press longer.
+- **Kerbs: nothing changed.** They were said to have stepped edges on High. At 1920x1080 their edges come out smooth here from
+  the chase and bonnet cameras. That was seen in a 1280x720 window on the PC; if it is seen again it is worth a picture.
+
+What went wrong: the first go at the mirrors gave a name to two things in one file and stopped the game; caught by the first picture.
+
+CHECKS: minigames-check gt, gtwheel (a new check that who is behind is in the mirrors, nearer larger, on their own side, and
+nobody ahead is), gthours (a new one that the seat is made in the garage), gtfilm, gtload, gtcup, gtquad, gttouch, fit, getin-gtring,
+getin-surf, getin-dhsteps and getin-drift (each now asks for the card), all passed; lint:preload, lint:i18n. verify not run.
+
+LATENCY: no rise found, by proxies, no graphics card here. The mirrors: 0.7 us of script a frame with four cars behind, at most 180
+numbers sent, no draw more; script a frame from the seat 0.2 to 0.3 ms before and after on Low, Medium and High.
+Pressing Race on High took 171 and 205 ms on 9d233263 and 164 and 168 now. In quad flight nothing runs that did not.
+
+## 2026-12-24: the sixth push to `test`, the owner's notes after a first play (release thread)
+
+The owner played the four games on `test` at 06:30Z and wrote what was wrong ("fix all these push to test an di'll re try",
+recorded word for word further up). This is everything but the surf, joined on one tree, so there is something to retry while
+the surfer, the beach and the white water are finished.
+
+- GT (e02isz): the cockpit drawn again with cars in its mirrors, filmed cars that are recordings of real races, night lamps.
+- Drift (rkda2f): a run is whole laps, assists in the open on the set up page and on the road in both car games, smoke and
+  sound of the cars that are filmed, the wait at the press of Drive moved to the set up page.
+- Bikes (im7299): steering by the hold, leaning the right way, whips off a hard turn before the lip, a rider that moves, and a
+  camera that does not jump in the hairpins.
+- Menus (5rzwty): Change track and Leave in every mini game's pause, and the end of filming as a note at the edge.
+- The hands check asked for Leave among the first four rows of the pause. Change track sits above it now, so it asks that
+  Leave is right under Change track, in the first group and in sight.
+
+LATENCY. Two things differ. The filmed cars are heard, which is about 0.05 ms a frame of script on the car maps while a quad
+films them: that is a rise, and it needs the owner's word before main. The bikes' clock wrote a new text node each frame and
+now writes over the one it has: 1.07 to 0.12 ms of style work a frame. The mirrors are 24 triangles and no draw. Flight, the
+plant and the input path are untouched. Measured on the owner's PC (Ryzen 7 5800X, RTX 4080 SUPER, 164 Hz) on the version
+before this: all four games hold 164 Hz at 1080p and 4K on Low, Medium and High; Input to screen 16 ms for GT, the bikes and
+the town, 16 to 24 for drift, 24 to 32 for surf. With the processor slowed four times only Plan du Loup on Medium misses, and
+this version is no slower there than the last, the spread between repeats being as large as any gap.
+
+OPEN: one freeze of 160 to 200 ms in a drift run, about 12.5 s in at full gas, on the graphics side of the browser and not in
+our script. It is being traced on that PC.
+
+## 2026-12-24: "Film it" was there and could not be found
+
+The owner looked for Film it in the other games' menus on `test` and did not find it. Walked all four on `test` at
+0eb9e16c as they would (Mini games, driver or rider, play, Escape): every pause and set up page did have the button,
+called "Film from a quad", second to last, under "While you play" and below the settings rows. The words "Film it"
+were only on an older page. The results had no such button. So it was the name and the place, not the code.
+
+Done:
+- One name, "Film it", for all four: every pause (third row after Resume, with Start again and Set up above it and
+  Change track and Leave below), every results page (beside "again"), every set up page and the track page's third
+  door. A player's own map with nothing to film still says "Fly the quad". The six loading tips and the nine
+  languages say the same word (Spanish, French and Portuguese had a surf only verb).
+- A short landscape phone draws a game's pause in two columns, so the row is in sight without scrolling.
+- The OSD no longer says "RUN Free" while filming: the run clock is hidden in a film round and on a filming map.
+- An upright phone's achievement popup is a slim strip under the top buttons, clear of the results card.
+
+Latency: no change to the flight loop or the input path. Labels, CSS and one class toggle when the OSD's state
+changes.
+- A pad or keys on the results: right from "Film it", at the end of the first row, stopped there, where the full
+  width go button before it had walked on. At a row's end right and left now go on as the page reads
+  (`walkWay` in src/ui/padkeys.js). Found by `minigames-check --only=film`.
+
+Checks: `minigames-check --only=ride,drive,film,gt,gtfilm,gttouch,menu,afterpause,driftbots,downhill,gtquad,surffilm,surf,surfsave,surftouch`
+passed, and `overpause,fit,ridetouch,drivetouch` passed in the run before the pad fix.
+
+## 2026-12-24: the running order is off the mirror
+
+A third time round, a real race of twelve at six circuits, looked at from the seat and the bonnet with everything on the glass.
+
+- From the driver's seat on a laptop's window the running order hung over the left mirror, so the cars now drawn in it could not be
+  seen in a race. From the seat it is as many rows as end above the mirror, those round you: six at 720 high, all twelve on a tall
+  screen. From outside the car nothing is changed.
+- The lens has every number it reads from the start. Put in the seat by a way that skipped its reset, one was missing and the
+  picture was blank. Only this round's own test came that way: the camera key, the garage and the film all reset it.
+
+CHECKS: minigames-check gt, gtwheel (a new check on the rows), gttouch, fit, all passed; lint:preload. verify not run.
+LATENCY: none added. Six fewer rows are written from the seat, and nothing here runs in quad flight.
+
+Checks for the sixth push, on the joined tree: `npm run verify` 18 of 18 that can run here; every minigames-check scene the
+join touches (menu, afterpause, hands, fit, film, tracks, gt, gtfilm, gttouch, gtwheel, drive, drivetouch, drivewheel,
+drivecircuit, ride, ridetouch, ridetrack, rideedges, ridebreaks, rideloads, downhill, surf, surffilm); together-shots gt,
+drive, drivecircuit, rounds, downhill, ridemove; check:gt, drift, driftroom, filmed, lists, ride, rides, loud, downhill;
+lint:preload, lint:i18n and undefined names, all PASS. Later than the scenes that had passed by then came a last join of the
+running order that ends above the cockpit's mirror, with gt, gtwheel and gttouch run by its own thread and gt again here.
+NOT passing: check:drive ends 2484 passed, 3 failed, all three about a robot beginner on the middle help over what is a whole
+lap now (Yamagiri Pass, The Lookout, and two averages of knocks a run). It is with the drift thread, and no threshold was
+touched. lint:input: two lines came and went on this machine at about nine frames a second. Run four times on this tree it passed
+whole once; the version before fails the radio line too, and its trace shows the same late picture after a set down (the
+whoop landed, its drawn height one frame old) that the other line trips on when it is two frames old. Not a fault of the join.
+check:rounds, run after the push: PASS.
+
+## 2026-12-24: a mini game's pause is the games' own card
+
+Found by the release thread playing the four on the owner's PC: the pause was a flat dark list with a mint bar, where
+the set up page, the results and everything on the road are cream cards with black ink and offset shadows, so pausing
+looked like leaving the game.
+
+Done:
+- A game's pause (at the wheel, on the board or bike, and filming it) is the cream card of src/ui/gamesheet.js:
+  the same rows in the same order with the same keys, Resume as the yellow button, the cursor a white box painted
+  inside its row. CSS on `.menu.is-game` only; every other pause and menu is as it was.
+- A list longer than the window scrolls inside the card, which is now fitted above the command bar at every height,
+  with a fade and a small arrow while there is more below.
+
+Latency: none in flight. CSS on a menu that is up only while paused.
+
+Checks: `minigames-check --only=menu,afterpause,overpause,fit,ride,ridetouch,drive,drivetouch,gt,gttouch,surf,surftouch,film,driftbots,downhill,gtquad,surffilm`
+passed. `lint:shell` has 7 failures, all on rates, pids, fc, tricks and stickhelp screens this does not touch; its
+pause rows are clean, and the pause at 1280 by 720 no longer hangs under the bar. Pictures of the pause read at
+1366 by 768, 844 by 390, 667 by 375 and 390 by 844. Not run: `npm run verify`, the Steam repack. Not flown.
+
+The owner, 2026-12-24 09:29Z, after the sixth push: "its seems you are still working, please ask me to test once you are done,
+keep refining the animation and movement and graphics make it perfect". So they are asked once, after a version with the surf
+in it, the drift freeze gone, each game's own round of polish joined, the full checks passed and nothing worth sending back
+from a play and a film of all four on a real graphics card. Pushes to `test` go on without asking.
+
+touched. lint:input fails two lines on this machine at about nine frames a second and is being compared with the last version.
+
+## 2026-12-24: "Fly this" on a phone held sideways
+
+The owner tapped "Put it live now" at 09:27Z on the card "Put the phone "Fly this" fix on the live site now, or with
+the mini games?" ("Only this menu layout fix goes to web main. The mini games stay held"). It covers this entry only.
+
+- FIXED: on a phone on its side, the freestyle maps page's "Fly this" ran out of the chosen card's panel, and on one
+  667 or 740 wide off the edge of the screen, where nothing scrolls to it. The quad's badge joined a row that was
+  written as one line without it (11 November). On its side the badge is now its drawing and Change, under 760 wide
+  Change alone, and at 568 the row takes two lines. Upright, "Change to whoop" stood 17 px out of the panel: fixed.
+- THE CHECK: lint:shell holds every button of the chosen card inside its panel at five phone windows, on both rooms.
+  Main as it stood fails eight of those lines and this tree none. It also measured the freestyle page by the menu
+  under the cards and not by the cards, so it said no map was in sight over a window full of them.
+- Run on this tree: `lint:preload`, `lint:boot`, and `lint:shell`, which is still red on 11 lines that main had
+  before this: seven recorded list lengths and four about the gate's cards. Not run: verify (no physics or build).
+
+Latency: no change. Page layout only, on a menu page; nothing in flight reads these rules.
+
+Live on main bb4ba0fd: the site served it by 09:30Z and booted with no page error at 667 by 375, 390 by 844 and
+1440 by 900, with every button of the chosen card inside its panel. What went wrong: the merge of main back here was
+first pushed with its conflict marks still in this file, and the commit after it takes them out.

@@ -168,7 +168,7 @@ export const GAMES = {
   car: {
     name: 'GT racing',
     title: ['Pick your', 'track'],
-    doors: { self: 'Race it yourself', friends: 'Race with friends', film: 'Film from a quad' },
+    doors: { self: 'Race it yourself', friends: 'Race with friends', film: 'Film it' },
     made: { wheels: 'race', line: 'Race on any map or track a player made: yours, or one off the board. The cars find the way round it.' },
     last: () => (read('webfpv.gt.prefs.v1', {}) || {}).track,
     plan: (t) => PLANS[t.id] || null,
@@ -177,7 +177,7 @@ export const GAMES = {
   drift: {
     name: 'Sideways',
     title: ['Pick your', 'track'],
-    doors: { self: 'Drive it yourself', friends: 'Drive with friends', film: 'Film from a quad' },
+    doors: { self: 'Drive it yourself', friends: 'Drive with friends', film: 'Film it' },
     made: { wheels: '', line: 'Slide round any map or track a player made: yours, or one off the board. Drive all of it, there are no edges.' },
     /* the race circuits are driven sideways too: one card for the lot */
     rings: { name: 'Race circuits', level: 'Hard', line: 'Take their best bends sideways, or slide the whole lap.', art: 'assets/gate/road-ring.jpg' },
@@ -193,14 +193,14 @@ export const GAMES = {
   bike: {
     name: 'Downhill',
     title: ['Pick your', 'track'],
-    doors: { self: 'Ride it yourself', friends: 'Ride with friends', film: 'Film from a quad' },
+    doors: { self: 'Ride it yourself', friends: 'Ride with friends', film: 'Film it' },
     plan: (t) => TRACK_PLANS[t.id] || null,
     best: bikeBest,
   },
   surf: {
     name: 'Big wave',
     title: ['Pick your', 'wave'],
-    doors: { self: 'Surf it yourself', friends: 'Surf with friends', film: 'Film from a quad' },
+    doors: { self: 'Surf it yourself', friends: 'Surf with friends', film: 'Film it' },
     last: () => (read('webfpv.surf.v1', {}) || {}).spot,
     plan: (t) => TRACK_PLANS[t.id] || null,
     best: surfBest,

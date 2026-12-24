@@ -41,7 +41,7 @@ import {
 } from '../../car/drawncar.js';
 import { CarSound, heardOf } from '../../car/carsound.js';
 import {
-  Walls, at, driftCourse, find, room, wrapS,
+  Walls, at, driftCourse, find, lastBend, room, wrapS,
 } from './course.js';
 import { bodied, carToCar, newHit } from './contact.js';
 import { Crashes } from './crashes.js';
@@ -3471,12 +3471,10 @@ export class Drive {
     if ((this.mode === 'run' || this.mode === 'battle') && this.state === 'run' && this.C.corners.length > 1) {
       /* the end is said before it comes: a run that only stopped was one that
        * "seems to end early" (the owner, 2026-12-24) */
-      const { corners, laps, length, startS } = this.C;
-      const last = corners[corners.length - 1];
-      const at = this.C.closed ? (laps - 1) * length + ((last.s0 - startS + length) % length) : last.s0 - startS;
       if (me.went < 20) {
         this.warned = false;
-      } else if (!this.warned && me.went > at - 25) {
+        this.lastAt = lastBend(this.C);
+      } else if (!this.warned && me.went > this.lastAt - 25) {
         this.warned = true;
         this.say('Last bend!', '', 'good', 1300);
       }

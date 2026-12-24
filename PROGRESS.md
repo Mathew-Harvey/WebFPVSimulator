@@ -82913,3 +82913,14 @@ LATENCY: no change. Words, a key press on a menu, a ResizeObserver on a set up p
 NOTE FOR STEAM: `src/game/minilist.js` changed four descriptions, so the repack's achievements want generating again after its next subtree pull.
 
 RUN: minigames-check ride, drive, film, gt, gtfilm, gttouch, menu, afterpause, overpause, fit, ridetouch, drivetouch, surf, surfsave, surftouch, driftbots, downhill, gtquad, surffilm, tracks, ridetrack, rideedges, lesson-gt, lesson-drift, lesson-ride, achievements: one failure, a lesson row still asking the drift cars' Controls page for "Help on and off" (it has said More and Fewer assists since f046b75f), put right and rerun green. lint:i18n, lint:preload passed; lint:shell has the same 7 problems it had on the release head. Not run: verify (nothing near physics), together-shots (two words changed in it).
+
+## 2026-12-24: overnight menu round 2, with friends and the way back
+
+The rooms walked with a local board. Fixed:
+- "Back" on "Open your room" (and on Set the shoot, and on the quad page) went to the flight's map picker or to the Mini games page, not to the track page the choice was made on. It is the track page again, on the same track. The room sheet's button says "Back" there, not "Back to the maps".
+- A drift car's room said "Open room and fly". It says "Open room", as the other three games' do, and its first time page says "you see them", not "your quad".
+- In a room the drift and GT assist chip lay under the room chip. It sits below it.
+
+LATENCY: no change. A class on the body when the room chip comes or goes, and menu navigation.
+
+RUN: minigames-check menu, tracks, film, drive, frontdoor, afterpause, surf, gt all passed; together-shots host, door, downhill, surfroom, gt, drive against the release branch's board: all passed but "Try again opens the room once the board is back" in door, which fails the same way without these changes. (The board checkout on main gave 15 failures first: it has not the release's endpoints.) Not run: verify.

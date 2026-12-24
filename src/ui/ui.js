@@ -18986,7 +18986,9 @@ export class Ui {
     this.clubNote = '';
     this.clubBusy = true;
     Promise.resolve().then(work).then((club) => {
-      if (club && club.code) {
+      /* An answer for a club the pilot has since left for another is not
+       * drawn over the one that is open. */
+      if (club && club.code && club.code === this.clubCode) {
         this.clubData = club;
         this.paintClubHead();
       }
@@ -19003,10 +19005,10 @@ export class Ui {
     });
   }
 
-  async clubAskName(title) {
+  async clubAskName(title, confirmLabel) {
     const got = await this.askForm({
       title,
-      confirmLabel: 'Join',
+      confirmLabel,
       fields: [{
         key: 'name', label: '', value: readPilotName() || '', maxLength: 24, placeholder: 'Name', rules: nameRules(),
       }],
@@ -19074,7 +19076,7 @@ export class Ui {
         this.clubDo(() => joinClub(c.code, { pick: randomPick() }));
         return true;
       }
-      this.clubAskName(action === 'club-join' ? 'Your name in this club' : 'Change your name here').then((name) => {
+      (action === 'club-join' ? this.clubAskName('Your name in this club', 'Join') : this.clubAskName('Change your name here', 'Save')).then((name) => {
         if (name) {
           this.clubDo(() => joinClub(c.code, { name }));
         }

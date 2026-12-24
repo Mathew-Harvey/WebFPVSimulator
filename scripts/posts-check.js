@@ -17,12 +17,16 @@
  *   publish  a lap on a track of the pilot's own: the board is asked to take
  *            the track, and the lap goes up after it; a dialog shut changes
  *            nothing
+ *   club     a club started on a track, joined by its code in a second
+ *            browser, a lap in it from there, a new night, closed, left
+ *   tune     a tune shared, found by its code in a second browser, flown, put
+ *            back, and taken down by whoever shared it
  *   run      a scored run in the town, a worse one, and a score nobody can post
  *
  * It needs a checkout of the leaderboard beside this one, or NET_BOARD naming
  * one, and says it did not run without. Nothing here leaves the machine.
  *
- *   node scripts/posts-check.js [--only=maps,lap,publish,run]
+ *   node scripts/posts-check.js [--only=maps,lap,publish,club,tune,run]
  *
  * This file is part of WebFPVSimulator.
  *
@@ -151,7 +155,7 @@ const CROSS = `(async () => {
 })()`;
 
 /* Start to results: as many laps as the run asks, none under two seconds. */
-async function flyRun(page, going = false) {
+async function flyRun(page, going = false, gapMs = 750) {
   if (!going) {
     await page.evaluate("(() => { window.__ui.act('fly'); return 1; })()");
   }
@@ -164,7 +168,7 @@ async function flyRun(page, going = false) {
     if (!(await page.evaluate(CROSS))) {
       throw new Error('a gate would not be flown through');
     }
-    await wait(750);
+    await wait(gapMs);
   }
   await page.until("window.__ui.screen === 'results'", 10000);
 }
@@ -339,6 +343,132 @@ try {
       check('and a link to it has its own picture', art && art.status === 200 && /^image\//.test(art.type) && art.bytes > 5000, JSON.stringify(art));
     } finally {
       await page.close();
+    }
+  }
+
+  /* ---- a club ---- */
+  if (wanted('club')) {
+    console.log('\nclub: started, joined, raced and closed');
+    const NIGHT = 'trk-0dd5a004';
+    await api('tracks', { author: 'Mapper', document: track(NIGHT, 'Club night loop') });
+    const url = `/index.html?map=custom&share=${NIGHT}&board=${ORIGIN}&physics=real`;
+    const seed = { laps: 1, feelAsked: true, feelTuneAsk: false };
+    const [org, member] = await Promise.all([open(url, seed), open(url, seed)]);
+    const act = (page, action) => page.evaluate(`(() => { window.__ui.act('${action}'); return 1; })()`);
+    const club = (page) => page.evaluate('JSON.stringify(window.__ui.clubData)').then(JSON.parse);
+    const labels = (page) => page.evaluate("window.__ui.items().map((i) => i.label).join(' | ')");
+    const settled = (page) => page.until("window.__ui.screen === 'club' && !window.__ui.clubBusy && window.__ui.clubData", 15000);
+    try {
+      for (const page of [org, member]) {
+        await page.until('window.__map().ready && window.__race().gates.length === 3', 60000);
+      }
+      await act(org, 'clubs');
+      await press(org, 'club-start');
+      await answer(org, ['Thursday Flyers']);
+      await org.tap('Enter');
+      await settled(org);
+      let c = await club(org);
+      check('a club is started on the track that is up', c.name === 'Thursday Flyers' && c.tracks.length === 1 && c.tracks[0].id === NIGHT, JSON.stringify(c));
+      await press(org, 'club-join');
+      await answer(org, ['Ana']);
+      await org.tap('Enter');
+      await org.until('window.__ui.clubData.you', 10000);
+      check('and whoever started it can join it', (await club(org)).you.name === 'Ana');
+
+      await act(member, 'clubs');
+      await press(member, 'club-enter');
+      await answer(member, [`${c.code.slice(0, 4).toLowerCase()} ${c.code.slice(4)}`]);
+      await member.tap('Enter');
+      await settled(member);
+      check('its code, typed small and with a gap, opens it for somebody else', (await club(member)).name === 'Thursday Flyers');
+      await press(member, 'club-join');
+      await answer(member, ['Ben']);
+      await member.tap('Enter');
+      await member.until('window.__ui.clubData.you', 10000);
+      check('who joins under a name of their own, and does not get to run it', (await club(member)).members === 2 && !/Start a new night/.test(await labels(member)), await labels(member));
+
+      /* No club keeps a lap under two seconds. */
+      await flyRun(member, false, 1500);
+      const flown = await member.evaluate('Math.round(window.__ui.resultsBoard.lapMs)');
+      let row1 = null;
+      for (let i = 0; i < 80 && !row1; i += 1) {
+        await wait(100);
+        const now = (await api(`clubs/${c.code}`)).body;
+        row1 = now && now.club && now.club.tracks[0].standings[0];
+      }
+      check('a lap they fly on its track goes on the club\'s board by itself', row1 && row1.name === 'Ben' && row1.ms === flown, JSON.stringify({ row1, flown, why: await member.evaluate('window.__ui.clubLapNote || ""') }));
+
+      await act(org, `club-open:${c.code}`);
+      await settled(org);
+      const seen = await org.evaluate("JSON.stringify(window.__ui.items().find((i) => i.action === 'club-fly:0'))").then(JSON.parse);
+      check('and whoever runs it sees them in the lead', /Leader Ben/.test(seen.note) && /no time on it yet/.test(seen.note), JSON.stringify(seen));
+      const go = async (action, until) => {
+        await press(org, action);
+        await org.until(until, 10000).catch(() => {});
+        return club(org);
+      };
+      c = await go('club-name', "!window.__ui.nameDialog.hidden");
+      const said1 = await org.evaluate("window.__ui.nameDialog.querySelector('button').textContent");
+      await answer(org, ['Ana Again']);
+      await org.tap('Enter');
+      await org.until("window.__ui.clubData.you.name === 'Ana Again'", 10000).catch(() => {});
+      check('a name can be changed', (await club(org)).you.name === 'Ana Again' && said1 === 'Save', said1);
+      c = await go('club-newnight', 'window.__ui.clubData.night === 2');
+      check('a new night clears the times and keeps the pilots', c.night === 2 && c.members === 2 && !c.tracks[0].standings.length, JSON.stringify(c));
+      c = await go('club-close', 'window.__ui.clubData.closed');
+      check('it can be closed', c.closed === true);
+      await act(member, `club-open:${c.code}`);
+      await settled(member);
+      check('and the others see that it is', (await club(member)).closed === true);
+      await press(member, 'club-leave');
+      await wait(300);
+      check('leaving forgets it on that computer', await member.evaluate("window.__ui.screen === 'clubs' && !window.__ui.items().some((i) => (i.action || '').startsWith('club-open:'))"));
+    } finally {
+      await Promise.all([org.close(), member.close()]);
+    }
+  }
+
+  /* ---- a tune ---- */
+  if (wanted('tune')) {
+    console.log('\ntune: shared, found by its code, flown, put back, taken down');
+    const url = `/index.html?board=${ORIGIN}`;
+    const [from, to] = await Promise.all([open(url, { feelTuning: true, airGrip: 125, weight: 90 }), open(url, {})]);
+    const say = (page) => page.evaluate('window.__ui.nameDialog.textContent');
+    const push = (page, text) => page.evaluate(`(() => { const b = [...window.__ui.nameDialog.querySelectorAll('button')].find((n) => n.textContent === ${JSON.stringify(text)} && !n.hidden); if (!b) { return false; } b.click(); return true; })()`);
+    const boxes = (page, values) => page.evaluate(`(() => { const all = [...window.__ui.nameDialog.querySelectorAll('input, textarea')]; ${JSON.stringify(values)}.forEach((v, i) => { all[i].value = v; }); return all.length; })()`);
+    const held = (page) => page.evaluate('JSON.stringify([window.__ui.settings.feelTuning, window.__ui.settings.airGrip, window.__ui.settings.weight])');
+    const module = '/src/ui/tunesdialog.js';
+    try {
+      await from.evaluate(`import('${module}').then((m) => { m.openTuneShare(window.__ui); return 1; })`);
+      await boxes(from, ['ab', '', 'Tuner One']);
+      await push(from, 'Share');
+      check('a tune needs a name', /three characters/.test(await say(from)), await say(from));
+      await boxes(from, ['Grippy and light', 'For tight turns.', 'Tuner One']);
+      await push(from, 'Share');
+      await from.until("window.__ui.nameDialog.querySelector('.tune-code')", 10000);
+      const code = await from.evaluate("window.__ui.nameDialog.querySelector('.tune-code').textContent");
+      check('and is answered with a code', /^[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$/.test(code), code);
+      await push(from, 'Done');
+
+      const before = await held(to);
+      await to.evaluate(`import('${module}').then((m) => { m.openTuneLoad(window.__ui, { code: ${JSON.stringify(code)} }); return 1; })`);
+      await to.until("window.__ui.nameDialog.querySelector('.tune-preview-name')", 10000);
+      check('the code finds it in another browser, and says whose it is', /Grippy and light/.test(await say(to)) && /Tuner One/.test(await say(to)), await say(to));
+      check('and nothing has changed yet', (await held(to)) === before);
+      await push(to, 'Use this tune');
+      check('Use this tune flies it', (await held(to)) === '[true,125,90]', await held(to));
+      await push(to, 'Put mine back');
+      check('and Put mine back is what was there before', (await held(to)) === before, `${await held(to)} against ${before}`);
+
+      await from.evaluate(`import('${module}').then((m) => { m.openTuneLoad(window.__ui, { code: ${JSON.stringify(code)} }); return 1; })`);
+      await from.until("window.__ui.nameDialog.querySelector('.tune-preview-name')", 10000);
+      check('only the pilot who shared it is offered to take it down', await push(from, 'Take my tune down'));
+      await from.until("/Taken down/.test(window.__ui.nameDialog.textContent)", 10000).catch(() => {});
+      await to.evaluate(`import('${module}').then((m) => { m.openTuneLoad(window.__ui, { code: ${JSON.stringify(code)} }); return 1; })`);
+      await to.until("/No tune has that code/.test(window.__ui.nameDialog.textContent)", 10000).catch(() => {});
+      check('and then its code is nobody\'s', /No tune has that code/.test(await say(to)), await say(to));
+    } finally {
+      await Promise.all([from.close(), to.close()]);
     }
   }
 

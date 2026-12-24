@@ -83879,7 +83879,7 @@ Checked on the tree joined with the release branch: `check:surf` 134 (two new), 
 27, `check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`,
 `achievements-check` 11, lints preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it.
 
-## 2026-12-24, 18:15Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
+## 2026-12-24, 17:55Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
 
 Mat's "keep critically reviewing your work and improving". Races watched from behind, from the seat and on Low, on nine circuits between them.
 
@@ -83895,3 +83895,21 @@ Latency: no draw, pass or shader more. The shade is a uniform's value, the mirro
 the driver's own car leaves twice the puffs on Medium and High, out of the same fixed number of them; on Low as many as before.
 Checked on the tree joined with the release branch: `minigames-check` gt, gthours, gtfilm, gtwheel, gtcrash, gtload, gtshots (one new: dust off
 two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at in stills.
+
+## 2026-12-24, 18:40Z: GT, night round I: spray at Ardennes, a friend's true gap, and rubber on the walls
+
+- ARDENNES IS WET and no car lifted a drop. What a near rival's back tyres throw hangs low behind it now for the most of a second, paler than smoke.
+  Not the driver's own: from the chase camera that was a row of balls coming at the lens.
+- RACING WITH FRIENDS, looked at page by page. A friend who drove about while the others got in kept the marks they had gone by, so five seconds
+  into the race the order said "-14.9" beside a car two lengths off. And where word of their flag came before they were seen over the line, which is
+  most times, their last lap had no time in the results (`src/game/gt/race.js` guest and told).
+- THE WALLS had rubber on them as single black blots, which looked along were kites. It is a tyre's own ribs now, a few thin lines that run out one
+  after another (`src/maps/gtring/prints.js` smears). The drift's circuits have the same walls.
+
+What went wrong: the first spray was as white and as tall as a burnout, and hid the car that made it.
+
+Latency: the spray is on one circuit, on Medium and High, and none on Low: up to some 30 small see-through puffs for each car within 40 m (Medium) or
+70 m (High), out of the same fixed pool in the same draw. So no draw more, and some pixels more behind another car there: a proxy, no GPU here. Script
+for the whole race 0.226 ms a frame there on High. The rest is none: a sheet painted before the race, and two sums a friend.
+Checked: `check:gt --map=gtring` 280 (two new, both fail on the base), `minigames-check` gtshots (one new), gtload, `together-shots --only=gt`.
+Not run: `npm run verify`.

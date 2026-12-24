@@ -113,9 +113,12 @@ body.is-gt .df-hud { display: none !important; }
    laptop's browser leaves: Post stood under the yellow button, half of it at
    768 high and the whole of it at 657 (2026-12-23). Closer first, then the
    table beside the numbers. */
-@media (max-height: 800px) { .gt-table div { height: 22px; } }
+@media (max-height: 800px) { .gt-table div { height: 22px; }
+  /* a board that is not answering says so beside the button and not under it:
+     the line under it pushed the page past the fold (2026-12-24) */
+  .gt-list .ride-b-post ~ p { flex: 1 1 150px; margin: 0; font-size: 11.5px; line-height: 1.2; } }
 @media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 20px; } }
-@media (max-height: 715px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' 1fr 'acts acts' auto / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } }
+@media (max-height: 715px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' 1fr 'acts acts' auto / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 19px; } .gt-list .ride-b-post ~ p { flex-basis: 100%; font-size: 11px; } }
 @media (max-height: 640px) and (min-width: 521px) {
   .gt-map { width: 150px; height: 106px; } .gt-where { bottom: 138px; } .gt-plan { display: none; } }
 @media (max-width: 520px) { .gt-table div { grid-template-columns: 20px 7px minmax(0, 1fr) 54px 66px; gap: 6px; font-size: 12.5px; } }

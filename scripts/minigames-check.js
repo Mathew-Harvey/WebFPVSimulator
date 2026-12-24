@@ -3895,6 +3895,94 @@ async function sceneGtFilm() {
   }
 }
 
+/*
+ * A car that has been in the wall: dented, scraped and in pieces where it was
+ * hit and nowhere else, whole again for the next race, and again in the film.
+ * Looks only, so nothing the race goes by may move.
+ */
+async function sceneGtCrash() {
+  for (const gfx of ['high', 'low']) {
+    console.log(`gtcrash: race cars that hit things, on ${gfx}`);
+    const { page, ev } = await garaged({ width: 960, height: 540, seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ hasFlown: true, graphics: '${gfx}', graphicsAuto: false }));`] });
+    try {
+      await ev(`${GR} r.prefs.lapsOn.gtring = 1; r.prefs.rivals = 3; r.prefs.help = 0; r.start(false); r.race.laps = 1; r.laps = 1;
+        window.__sum = (a) => { let h = 7; const v = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < v.length; i += 1) h = (Math.imul(h, 31) + v[i]) | 0; return h; };
+        window.__car = () => r.cars.bikes[r.me].car;
+        window.__other = () => r.cars.bikes.find((b) => b.car !== window.__car() && b.car.shapes === window.__car().shapes).car;
+        window.__hit = (h) => window.__car().bump(h);
+        window.__was = [window.__sum(window.__car().map.image.data), window.__sum(window.__other().map.image.data)];
+        return 1;`);
+      const whole = await ev("const c = window.__car(); return c.shell.geometry === c.shapes.shell && Boolean(c.dents);");
+      check('a car nobody has hit wears the shape they all share', whole);
+      const front = await ev("const c = window.__car(); const o = window.__other(); const was = [o.shell.geometry, window.__sum(o.map.image.data)]; const gone = window.__hit({ x: 2.2, z: -0.8, nx: -0.95, nz: 0.3, hard: 9, scrape: 6 }); const a = c.shapes.shell.attributes.position.array; const b = c.shell.geometry.attributes.position.array; const parts = c.shapes.shell.userData.parts; const ix = c.shapes.shell.index.array; const off = new Set(); for (let i = parts.splitter[0]; i < parts.splitter[0] + parts.splitter[1]; i += 1) off.add(ix[i]); let far = 0; let near = 0; let back = 0; for (let i = 0; i < a.length; i += 3) { if (off.has(i / 3)) continue; const d = Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]); far = Math.max(far, d); if (a[i] < 0) back = Math.max(back, d); if (a[i] > 1.6 && a[i + 2] < -0.5 && a[i] - b[i] > 0.05) near += 1; } return { gone, own: c.shell.geometry !== c.shapes.shell, far, near, back, bad: b.some((v) => !Number.isFinite(v)), n: c.shell.geometry.attributes.normal.array.some((v) => !Number.isFinite(v)), other: o.shell.geometry === was[0] && window.__sum(o.map.image.data) === was[1] };");
+      check('a corner put into a wall at 9 m/s goes in there', front.own && front.near > 20 && front.far > 0.12 && front.far < 0.36, JSON.stringify(front));
+      check('and nowhere behind the doors, with every number a number', front.back < 0.001 && !front.bad && !front.n);
+      check('its splitter came off', front.gone.includes('splitter'));
+      check('the others of its make are as they were', front.other);
+      check('the paint is scraped off, a patch and not the whole picture', await ev("const p = window.__car().dents.patches; const m = window.__car().map.image; return p.length > 0 && p.every((q) => q.w * q.h < m.width * m.height * 0.05) && window.__sum(m.data) !== window.__was[0];"));
+      const side = await ev("return [window.__hit({ x: 0.3, z: 1, nx: 0, nz: -1, hard: 4, scrape: 30 }), window.__hit({ x: -2.2, z: 0.6, nx: 1, nz: 0, hard: 5, scrape: 0 }), window.__car().dents.parts.wing, window.__hit({ x: -2.2, z: -0.4, nx: 1, nz: 0, hard: 5, scrape: 0 })];");
+      check('a mirror goes with a knock on its own side', side[0].join() === 'mirrorR', JSON.stringify(side));
+      check('a wing hangs after one from behind, and is gone after another', side[1].length === 0 && side[2] === 1 && side[3].join() === 'wing');
+      const flies = await ev(`${GR} const c = window.__car(); const n = r.fx.loose.bits.length; r.fx.toss(c, 'wing', { vx: 30, vz: 0, w: 1, hard: 6, nx: 1, nz: 0 }); const b = r.fx.loose.bits[n]; if (!b) return { n: 0 }; const y = b.hold.position.y; let top = y; const x = b.hold.position.x; for (let i = 0; i < 480 && !b.still; i += 1) { r.fx.loose.frame(1 / 60); top = Math.max(top, b.hold.position.y); } const o = { n: 1, up: top - y, on: b.hold.position.x - x, still: b.still, share: b.hold.children[0].geometry.attributes.position === c.shapes.shell.attributes.position && b.hold.children[0].material === c.material }; for (let i = 0; i < 900; i += 1) r.fx.loose.frame(1 / 60); o.left = r.fx.loose.bits.length; return o;`);
+      check(gfx === 'low' ? 'on Low nothing more is drawn for it' : 'it goes on the way the car was going, comes to rest and is cleared away', gfx === 'low' ? flies.n === 0 : flies.on > 5 && flies.still && flies.share && flies.left === 0, JSON.stringify(flies));
+      const again = await ev("const c = window.__car(); const d = c.dents; const H = [{ x: 2, z: 1, nx: -0.7, nz: -0.7, hard: 8, scrape: 12 }, { x: 1.9, z: 0.8, nx: -1, nz: 0, hard: 6, scrape: 1 }, { x: 0, z: -1, nx: 0, nz: 1, hard: 1, scrape: 40 }]; const go = () => { c.mend(); for (const h of H) c.bump(h); return [window.__sum(c.shell.geometry.attributes.position.array), window.__sum(c.shell.geometry.attributes.normal.array), window.__sum(c.map.image.data)].join(); }; const one = go(); const two = go(); c.mend(); return { same: one === two, whole: c.shell.geometry === c.shapes.shell, paint: window.__sum(c.map.image.data) === window.__was[0], none: d.patches.length === 0 };");
+      check('the same knocks are the same dents, to the bit', again.same);
+      check('and mended it is as it was, paint and all', again.whole && again.paint && again.none, JSON.stringify(again));
+      check('a hundred knocks go no further in than there is room, and stop scraping', await ev("const c = window.__car(); for (let i = 0; i < 100; i += 1) c.bump({ x: 2.2, z: -0.7, nx: -1, nz: 0, hard: 12, scrape: 5 }); const a = c.shapes.shell.attributes.position.array; const m = c.dents.near.moved; let far = 0; for (let i = 0; i < a.length; i += 3) far = Math.max(far, Math.hypot(m[i], m[i + 1], m[i + 2])); const n = c.dents.patches.length; c.mend(); return far < 0.341 && n <= 41;"));
+      /* a real one, by the race's own hand, and then its film */
+      await ev(`${GR} const I = { steer: 0, throttle: 0, brake: 0, hand: 0 }; for (let i = 0; i < 900 && r.race.phase !== 'race'; i += 1) r.race.step(1 / 60, I); const c = r.player; for (let i = 0; i < 180; i += 1) { r.race.step(1 / 60, I); r.heed(); r.log.put((r.race.clock + 2.5) * 1000, null); } const m = c.model; const R = r.R; const i = (c.at.i + 14) % R.n; const h = Math.atan2(R.hz[i], R.hx[i]) + 0.8; m.reset({ x: R.x[i], z: R.z[i], hx: Math.cos(h), hz: Math.sin(h), speed: 30 }); for (let k = 0; k < 240; k += 1) { r.race.step(1 / 60, I); r.heed(); r.log.put((r.race.clock + 2.5) * 1000, null); } window.__mine = r.knocks.all.filter((q) => q.k === r.me); window.__end = window.__sum(window.__car().shell.geometry.attributes.position.array); return 1;`);
+      const real = await ev("return window.__mine.map((h) => [Math.round(h.ms), h.hard, h.x, h.z, h.nx, h.nz]);");
+      check('a car driven into a wall is written down: where, how hard and which way', real.length > 0 && real[0][1] > 4 && real[0][2] > 1 && real[0][4] < 0, JSON.stringify(real[0]));
+      const film = await ev(`${GR} r.startReel(); const c = window.__car(); const first = window.__mine[0].ms; r.knocks.play(first - 100); const before = c.shell.geometry === c.shapes.shell; r.knocks.play(1e9); const after = window.__sum(c.shell.geometry.attributes.position.array) === window.__end; r.knocks.play(first - 100); const back = c.shell.geometry === c.shapes.shell; return { before, after, back };`);
+      check('the film has it whole before that and as bent as it was after, wound back or on', film.before && film.after && film.back, JSON.stringify(film));
+      /* over: thrown on its side in the middle of the road, by the race's own
+       * hand, and seen from behind and from the seat */
+      await ev(`${GR} r.start(false); return 1;`);
+      const over = await ev(`${GR} const { isOver, standOf } = await import('/src/car/drawncar.js'); const I = { steer: 0, throttle: 0, brake: 0, hand: 0 };
+        const one = () => { r.race.step(1 / 60, I); r.heed(); r.log.put((r.race.clock + 2.5) * 1000, null); r.pose(0); r.lens(1 / 60, false); };
+        for (let i = 0; i < 900 && r.race.phase !== 'race'; i += 1) r.race.step(1 / 60, I);
+        for (let i = 0; i < 240; i += 1) one();
+        const c = r.player; const m = c.model; const R = r.R; const i = (c.at.i + 14) % R.n; const pose = r.cars.bikes[r.me].pose;
+        m.reset({ x: R.x[i], z: R.z[i], hx: R.hx[i], hz: R.hz[i], speed: 24 });
+        r.prefs.cam = 'chase'; r.look.ready = false; one();
+        m.y += 0.5; m.roll = 0.9; m.vRoll = 5; m.vHeave = 2.5; m.tumble.take(true);
+        const from = r.race.clock; let out = 0; let low = 9; let spun = 0; let bad = false; let last = null; let roof = 0; let mid = 0;
+        while (m.tumble.on && r.race.clock - from < 14) {
+          one();
+          const cam = r.cam; const a = Math.atan2(cam[5] - cam[2], cam[3] - cam[0]);
+          if (last !== null) { let d = a - last; d -= Math.round(d / 6.2832) * 6.2832; spun = Math.max(spun, Math.abs(d) * 60); }
+          last = a; bad = bad || !Array.from(cam).every(Number.isFinite) || !Array.from(pose).every(Number.isFinite);
+          low = Math.min(low, cam[1] - r.dh.ground.floor(cam[0], cam[2]));
+          if (isOver(pose)) { out += 1; }
+          if (Math.abs(pose[6]) > 2.5) roof += 1;
+          if (out === 20) { r.prefs.cam = 'cockpit'; r.look.ready = false; r.lens(1 / 60, false); const up = r.quat.toArray(); mid = 1 - 2 * (up[0] * up[0] + up[2] * up[2]); bad = bad || !up.every(Number.isFinite); r.prefs.cam = 'chase'; r.look.ready = false; }
+        }
+        const took = r.race.clock - from; const K = r.knocks.all.filter((q) => q.k === r.me);
+        const top = r.cars.bikes[r.me].car; const A = top.shapes.shell.attributes.position.array; const B = top.shell.geometry.attributes.position.array; let dent = 0;
+        if (B !== A) for (let q = 0; q < A.length; q += 3) if (A[q + 1] > 1.1 && Math.abs(A[q]) < 0.8) dent = Math.max(dent, Math.hypot(A[q] - B[q], A[q + 1] - B[q + 1], A[q + 2] - B[q + 2]));
+        window.__down = [(from + 2.5) * 1000, (from + 2.5 + took) * 1000];
+        return { took, out, roof, low, spun, bad, mid, dent, hits: K.map((q) => [q.hard, q.y, q.ny].map((v) => Math.round(v * 100) / 100)), free: c.free > 0, up: Math.abs(m.roll) < 0.4 && Number.isFinite(m.x), wing: top.dents.parts.wing || 0 };`);
+      check('a car thrown on its side goes over and lands on its roof', over.roof > 10 && over.hits.some((h) => h[0] > 1.6 && h[1] > 1.1 && h[2] < -0.6), JSON.stringify(over));
+      check('and its roof is dented, as far as its cage lets it', over.dent > 0.01 && over.dent < 0.2, String(over.dent));
+      check('from behind it is watched and not spun with, from over the road', !over.bad && over.spun < 3 && over.low > 0.5, `${over.spun.toFixed(2)} rad/s, ${over.low.toFixed(2)} m up`);
+      check('and the seat goes over with it', over.mid < 0.6, String(over.mid));
+      check('it lies there to be seen, and then it is put back on its wheels', over.took > 2 && over.took < 11 && over.free && over.up, `${over.took.toFixed(1)} s`);
+      const twice = await ev(`${GR} const { standOf } = await import('/src/car/drawncar.js'); const T = await import('three'); r.startReel(); const p = r.cars.bikes[r.me].pose; const q = new T.Quaternion(); const u = new T.Vector3(); let was = null; let most = 0; let over = 0; let bad = false; for (let ms = window.__down[0] + 120; ms < window.__down[1] - 120; ms += 4) { r.reel.t = ms; r.playReel(0); standOf(p, q); bad = bad || !Number.isFinite(q.x); if (was) most = Math.max(most, 2 * Math.acos(Math.min(1, Math.abs(was.dot(q)))) / 0.004); was = q.clone(); u.set(0, 1, 0).applyQuaternion(q); if (u.y < -0.5) over += 1; } return { most, over, bad };`);
+      check('its film has it over as well, and turning no faster than it turned', !twice.bad && twice.over > 20 && twice.most < 14, JSON.stringify(twice));
+      const friend = await ev(`${GR} r.start(false); const c = r.race.cars.find((q) => q.k !== r.me); const b = r.cars.bikes[c.k]; b.pose[5] = 0; b.pose[6] = Math.PI; const f = { k: c.k, hx: b.pose[3], hz: b.pose[4], vx: 20, vz: 0, speed: 20, seenBack: 0 }; const n = r.knocks.all.length; for (let i = 0; i < 90; i += 1) r.knocks.friend(f, 1 / 60, i * 1000 / 60, -4); for (let i = 90; i < 110; i += 1) r.knocks.friend(f, 1 / 60, i * 1000 / 60, i < 96 ? -4 + (i - 89) * 0.6 : 0); const h = r.knocks.all.slice(n); b.pose[6] = 0; return h.map((q) => [q.x, q.y, q.z, q.ny, q.hard]);`);
+      check("a friend's car that comes down on its roof is dented there", friend.length === 1 && friend[0][1] > 1.1 && friend[0][3] < -0.9 && Math.abs(friend[0][4] - 4) < 0.6, JSON.stringify(friend));
+      await ev(`${GR} r.start(false); return 1;`);
+      check('a new race has new cars', await ev(`${GR} return r.cars.bikes.every((b) => b.car.shell.geometry === b.car.shapes.shell || b.car.shell.geometry === b.car.shapes.far) && r.knocks.all.length === 0;`));
+      await sleep(600);
+      const errs = pageErrors(page);
+      const bad = page.warnings.filter((e) => /GL_INVALID/.test(e));
+      check('no errors on the page, and nothing refused by the card', errs.length === 0 && bad.length === 0, [...errs, ...bad].slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 /* On the glass: every page fits, every thumb has its pedal. */
 /* A steering wheel in the race car: set up before, so it is there with nothing
  * to press. The set up page itself is the drift cars' check (drivewheel). */
@@ -4452,6 +4540,10 @@ async function sceneHands(map, card, verb) {
       if (H === PAD && map === 'gtring') {
         /* the windows a laptop's browser leaves: twelve cars and the Post
          * button over the yellow one, which stood on top of it */
+        /* with all it can have to say: what an answer that comes late, or
+         * never, adds under the table was over the fold and only now and then
+         * seen here */
+        await until("return Boolean(document.querySelector('.gs:not(.is-setup) .ride-b-post ~ p'));", 4000);
         for (const [width, height] of [[1366, 768], [1366, 657], [1280, 720], [1280, 585]]) {
           await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
           await until(`return innerWidth === ${width} && innerHeight === ${height};`, 5000);
@@ -4561,7 +4653,16 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       check(`${game}: the track page is up`, await until(`return Boolean(${P});`, 30000));
       await sleep(500);
       const label = await ev("return [...document.querySelectorAll('.tp-page .qp-head .qp-btn')].map((b) => b.textContent).join(' / ');");
-      check(`${game}: it has an Achievements button beside its title`, label === 'Achievements', label);
+      check(`${game}: it has a Leaderboard and an Achievements button beside its title`, label === 'Leaderboard / Achievements', label);
+      /* the lists, from the same place and before a run: its own game's, on
+       * the track that is lit, and the track page still there after */
+      await ev("[...document.querySelectorAll('.tp-page .tp-board')][0].click(); return 1;");
+      check(`${game}: the Leaderboard opens from here`, await until("return Boolean(document.querySelector('.gl-body .gl-head span')) && document.querySelector('.gl-body .gl-head').textContent.length > 3;", 10000));
+      const lit = await ev("return document.querySelector('.tp-card.is-at > b').textContent;");
+      const head = await ev("return document.querySelector('.gl-body .gl-head').textContent;");
+      check(`${game}: on the track that is lit`, Boolean(lit) && (lit.includes(head) || head.includes(lit)), `${head} / ${lit}`);
+      await page.tap('Escape');
+      check(`${game}: and Escape shuts it onto the track page`, await until(`return !document.querySelector('.gl-body') && Boolean(${P}) && Boolean(${P}.offsetParent) && document.activeElement.textContent === 'Leaderboard';`, 5000), await ev("return document.activeElement ? document.activeElement.textContent : '';"));
       /* nothing of the page is fetched until the button is pressed */
       check(`${game}: nothing of the page is fetched before it is asked for`, await ev("return performance.getEntriesByType('resource').filter((e) => /minipage|miniart/.test(e.name)).length;") === 0);
       const btn = "[...document.querySelectorAll('.tp-page .qp-btn')].find((b) => b.textContent === 'Achievements')";
@@ -5419,6 +5520,7 @@ try {
   if (wanted('gtsound')) await sceneGtSound();
   if (wanted('away')) await sceneAway();
   if (wanted('gtfilm')) await sceneGtFilm();
+  if (wanted('gtcrash')) await sceneGtCrash();
   if (wanted('gttouch')) await sceneGtTouch();
   if (wanted('gtload')) await sceneGtLoad();
   if (wanted('gtwheel')) await sceneGtWheel();

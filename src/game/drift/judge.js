@@ -154,7 +154,14 @@ export class Judge {
     } else if (a < 1.2 || this.backing) {
       this.spun = false;
     }
-    if (hit && hit.v > HARD) {
+    if (hit && hit.road) {
+      /* its own roof on the road: whatever put it there has been counted */
+      hit.v = 0;
+      hit.road = false;
+      if (this.sliding) {
+        this.lose('spin');
+      }
+    } else if (hit && hit.v > HARD) {
       this.hits += 1;
       this.lose(hit.car ? 'bang' : 'hit');
       hit.v = 0;

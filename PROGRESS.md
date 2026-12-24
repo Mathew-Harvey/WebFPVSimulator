@@ -84548,3 +84548,12 @@ Checked: `minigames-check` fit, gttouch, lesson-gt, gtquad twice, `together-shot
   steps the game's own clock to there now.
 
 Latency: none, one number of a camera that is not up in a race.
+Checked on the tree joined with the release branch: `minigames-check` gt, gtshots (one new), gttouch, gtload, `lint:preload`; before it gthours. Not
+run: `npm run verify`.
+
+## 2026-12-24 20:31Z, the drift game, round 33: the flame stays on the pipe
+
+- At speed the flame out of the pipe was let go of like the smoke, and was a yellow ball on the road up to a metre behind the car. It is carried with the
+  car for the tenth of a second it lives (`src/car/fx.js`; only the drift game has flames).
+
+Latency: none added, the same quads with another number in them. Not run: `npm run verify`.

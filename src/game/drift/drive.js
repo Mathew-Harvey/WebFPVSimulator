@@ -3227,7 +3227,7 @@ export class Drive {
       e.popT = 0.06 + 0.1 * Math.random();
       const [x, z] = body.pipe;
       /* down a hill the end of the pipe is high, and up one it is low */
-      this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28 + p[P.pitch] * x - p[P.roll] * z, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
+      this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.3 + p[P.pitch] * x - p[P.roll] * z, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
     }
   }
 

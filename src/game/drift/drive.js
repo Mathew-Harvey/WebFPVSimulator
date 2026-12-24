@@ -3325,7 +3325,7 @@ export class Drive {
 
   seated() {
     if (!this.cabin) {
-      this.cabin = new Cabin(this.drawn.me, this.dh.leaf);
+      this.cabin = new Cabin(this.drawn.me, this.dh.land);
       this.cabin.show(false);
       this.cams.cabin = this.cabin;
     }

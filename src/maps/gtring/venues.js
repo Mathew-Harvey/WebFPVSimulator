@@ -26,6 +26,8 @@
  *   lens     the picture on the map's card { eye, at }
  *   roam     the most a bot goes off the middle of its lane, metres, where the
  *            lane is as wide as an oval's
+ *   behind   what a driver's mirrors have behind them, where it is no country
+ *            road: a 'town', or a 'bowl' with a wall round it
  *   hour     one of ./hours.js's, where it is only ever that hour
  *
  * This file is part of WebFPVSimulator.
@@ -127,6 +129,7 @@ export const VENUES = {
    * and back. */
   drbowl: {
     id: 'drbowl',
+    behind: 'bowl',
     name: 'Palmera Speedway',
     venue: true,
     sky: 'gtparco',
@@ -230,6 +233,7 @@ export const VENUES = {
    * sides of nearly all of it, the way round it is raced. */
   drharbor: {
     id: 'drharbor',
+    behind: 'town',
     name: 'Port Calista',
     venue: true,
     sky: 'gtmount',

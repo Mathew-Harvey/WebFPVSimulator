@@ -83991,3 +83991,20 @@ Latency: no draw, pass or shader more. The shade is a uniform's value, the mirro
 the driver's own car leaves twice the puffs on Medium and High, out of the same fixed number of them; on Low as many as before.
 Checked on the tree joined with the release branch: `minigames-check` gt, gthours, gtfilm, gtwheel, gtcrash, gtload, gtshots (one new: dust off
 two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at in stills.
+
+### 2026-12-24 (18:40Z), drifting, rounds 19 and 20: phones, and what a mirror has behind it
+
+- **A phone on its side**: while the lesson was up, what a slide is worth was pushed down onto the car. It is small, and
+  between the card and the roof (`src/game/lesson.js`).
+- **A phone held upright**: the chase was a telephoto there, the car three quarters of the width and the bend off the
+  side. The lens is as much wider as the screen is narrow, 1.42 times at most, and not from the seat
+  (`src/game/drift/cams.js`). The map is clear of the rival's card.
+- **The mirrors at Port Calista had green hills in them**, and so had the ones inside Palmera's wall. A venue says
+  `behind: 'town'` or `'bowl'` and the drawing has blocks, palms and a wall either side; elsewhere the grass is the
+  place's own (`src/game/drift/cabin.js`, `src/maps/gtring/venues.js`). It is the same one canvas, painted once.
+- The map's plate over the dash let the lettering through. It is solid.
+- Looked at and left: a lost battle's page, the film of a run at Momijisawa, the cars a quad films, a standing start.
+- Timed: a battle at Hoshizaka on High, script only: 3.06 ms a frame, of which drifting's own is 0.52 and nothing in it is
+  over 0.05. Left alone. (The machine's own drawing is not in that, and there is no GPU here.)
+
+Latency: nothing added on a desktop. On a phone held upright a wider lens has more of the place in it.

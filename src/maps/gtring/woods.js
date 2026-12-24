@@ -199,12 +199,13 @@ function castFew(m, trees) {
   m.onBeforeShadow = (r, o, camera, sun) => {
     const E = sun.matrixWorldInverse;
     const wide = sun.right;
+    const tall = sun.top;
     let need = 0;
     let of = 0;
     for (let i = 0; i < n; i += 1) {
       const t = trees[order[i]];
       V4.set(t.x, t.y + t.h * 0.5, t.z).applyMatrix4(E);
-      const far = Math.max(Math.abs(V4.x), Math.abs(V4.y)) - t.h * 0.68 - wide;
+      const far = Math.max(Math.abs(V4.x) - wide, Math.abs(V4.y) - tall) - t.h * 0.68;
       past[order[i]] = far;
       if (far < 0) {
         need = i + 1;

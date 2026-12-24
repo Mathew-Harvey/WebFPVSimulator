@@ -3283,7 +3283,7 @@ export class Drive {
       }
     }
     H.put(L);
-    if (this.mode === 'run' && this.state === 'run' && this.C.laps > 1 && !(this.underMs > 0)) {
+    if ((this.mode === 'run' || this.mode === 'battle') && this.state === 'run' && this.C.laps > 1 && !(this.underMs > 0)) {
       const lap = Math.min(this.C.laps, 1 + Math.floor(me.went / this.C.length));
       if (lap !== this.onLap) {
         /* over the line: they are told, or a lap is only a small number that
@@ -3293,7 +3293,7 @@ export class Drive {
         }
         this.onLap = lap;
       }
-      H.text('under', H.under, `Lap ${lap} of ${this.C.laps}${this.best && this.best.total ? `, best ${mark(this.best.total)}` : ''}`);
+      H.text('under', H.under, `Lap ${lap} of ${this.C.laps}${this.mode === 'run' && this.best && this.best.total ? `, best ${mark(this.best.total)}` : ''}`);
     }
   }
 

@@ -29,6 +29,7 @@
  */
 
 import * as THREE from 'three';
+import { buildBelly } from './belly.js';
 import { buildFar, buildShell, buildWheel } from './body.js';
 import { Dents, letGo, middleOf } from './dents.js';
 import { bodyFor } from './cars-drift.js';
@@ -315,6 +316,7 @@ export class DrawnCar {
     }
     /* over (put, below), and whether its shade was there before it was */
     this.over = false;
+    this.belly = null;
     this.shaded = true;
     this.pose = new Float32Array(POSE);
     this.pose[3] = 1;
@@ -346,6 +348,7 @@ export class DrawnCar {
       if (this.beam) {
         this.beam.visible = !over3;
       }
+      this.turned(over3);
     }
     if (over3) {
       this.thrown(p);
@@ -397,6 +400,25 @@ export class DrawnCar {
     const u = this.material.userData.car;
     u.uBrake.value = clamp(p[16] * 3, 0, 1);
     u.uHot.value = p[25];
+  }
+
+  /* Its underneath, which nobody sees until it is over: made for the first car
+   * of its kind that goes, and drawn while one is. */
+  turned(on) {
+    if (on && !this.belly) {
+      const s = this.shapes;
+      if (!s.belly) {
+        s.belly = buildBelly(this.body);
+      }
+      this.belly = new THREE.Mesh(s.belly, this.material);
+      this.belly.name = 'belly';
+      this.belly.receiveShadow = true;
+      this.belly.matrixAutoUpdate = false;
+      this.lean.add(this.belly);
+    }
+    if (this.belly) {
+      this.belly.visible = on;
+    }
   }
 
   /* Over: the body as it lies, no more than it does, and the wheels with it,
@@ -639,6 +661,9 @@ export class DrawnCar {
       }
       this.shapes.shell.dispose();
       this.shapes.wheel.dispose();
+      if (this.shapes.belly) {
+        this.shapes.belly.dispose();
+      }
       if (this.shapes.far) {
         this.shapes.far.dispose();
       }

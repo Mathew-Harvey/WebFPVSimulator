@@ -67,6 +67,8 @@ const MIRROR = 2.2;
  * give, along the flanks there are tyres and a door behind it. */
 const ENDS = 0.34;
 const FLANKS = 0.085;
+/* and the roof, over what the flanks can: there are heads under it */
+const ROOF = 0.08;
 /* and past this many patches a car is as scraped as it gets */
 export const PATCHES = 40;
 
@@ -111,14 +113,20 @@ export function blowOf(body, hit, n) {
    * angle goes in at that angle, and the metal with it */
   let ix = l > 0 ? (-Math.sign(a) * ka) / l : 0;
   let iz = l > 0 ? (-Math.sign(b) * kb) / l : 0;
-  if (hit.nx || hit.nz) {
+  if (hit.nx || hit.nz || hit.ny) {
     ix = hit.nx;
     iz = hit.nz;
   }
+  /* a car that is over is hit up on its glass and its roof, `y` over the road
+   * it stood on, and that goes in downward (`ny`) */
+  const top = hit.y > 0.95;
   return {
     n,
     x,
+    y: top ? hit.y : 0.48,
     z,
+    top,
+    iy: top ? hit.ny || 0 : 0,
     hard,
     scrape: hit.scrape || 0,
     ix,
@@ -131,7 +139,7 @@ export function blowOf(body, hit, n) {
 /* How far a blow moves the point (x, y, z) of a car, added to `out`. */
 export function give(blow, x, y, z, out) {
   const dx = x - blow.x;
-  const dy = (y - 0.48) * 0.75;
+  const dy = (y - blow.y) * 0.75;
   const dz = z - blow.z;
   const d = Math.sqrt(dx * dx + dy * dy + dz * dz) / blow.reach;
   if (d >= 1) {
@@ -139,7 +147,7 @@ export function give(blow, x, y, z, out) {
   }
   const w = 1 - d;
   /* a barrier is as high as a bonnet: the glass and the roof stay up */
-  const under = 1 - ease(0.84, 1.08, y);
+  const under = blow.top ? ease(0.5, 0.8, y) : 1 - ease(0.84, 1.08, y);
   if (under <= 0) {
     return false;
   }
@@ -148,14 +156,18 @@ export function give(blow, x, y, z, out) {
   const push = blow.deep * w * w * (3 - 2 * w) * under * (0.55 + 0.75 * fold);
   out[0] += blow.ix * push;
   out[2] += blow.iz * push;
+  if (blow.top) {
+    out[1] += blow.iy * push;
+    return true;
+  }
   /* and what is flat on top has nowhere to go but up */
   out[1] += y > 0.55 ? blow.deep * 0.42 * (1 - Math.abs(d - 0.45) / 0.55) * under * (fold - 0.3) * Math.abs(blow.ix) : 0;
   return true;
 }
 
 /* All the blows a place has had, no further in than there is room for. */
-function settle(out, x) {
-  const most = FLANKS + (ENDS - FLANKS) * ease(1.45, 2.15, Math.abs(x));
+function settle(out, x, y) {
+  const most = FLANKS + (ENDS - FLANKS) * ease(1.45, 2.15, Math.abs(x)) + ROOF * ease(1.08, 1.2, y);
   const l = Math.sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
   if (l > most) {
     out[0] *= most / l;
@@ -254,7 +266,7 @@ class Shape {
         o[1] = m[i + 1];
         o[2] = m[i + 2];
         if (give(blow, x, from[i + 1], from[i + 2], o)) {
-          settle(o, x);
+          settle(o, x, from[i + 1]);
           m[i] = o[0];
           m[i + 1] = o[1];
           m[i + 2] = o[2];
@@ -566,6 +578,10 @@ function halve({ data, width, height }) {
  * and the end it is at. */
 function facesOf(body, blow) {
   const out = [];
+  if (blow.top) {
+    /* slid along on its roof */
+    return [['top', blow.x, 1, blow.z]];
+  }
   const flank = Math.max(Math.abs(blow.iz), Math.abs(blow.z) - 0.4);
   const end = Math.max(Math.abs(blow.ix), blow.x > 0 ? blow.x - body.nose + 0.9 : body.tail + 0.9 - blow.x);
   if (flank > 0.3) {
@@ -686,12 +702,12 @@ export class Dents {
     }
     const k = clamp((blow.hard - 0.4) / 9, 0, 1);
     const slid = clamp(blow.scrape / 25, 0, 1);
-    for (const [view, a, along] of facesOf(car.body, blow)) {
+    for (const [view, a, along, b] of facesOf(car.body, blow)) {
       for (let i = 0; i < (k > 0.35 ? 2 : 1); i += 1) {
         const j = noise(blow.n * 3.7 + i * 11, i * 5.3, 9);
         const ra = along ? 0.2 + 0.5 * slid + 0.2 * k : 0.16 + 0.24 * k;
         const rb = 0.045 + 0.05 * k + 0.035 * j;
-        const p = scuff(img.data, img.width, img.height, view, a + (j - 0.5) * 0.3, 0.42 + i * 0.17 + j * 0.13, ra, rb, blow.n * 5 + i * 3);
+        const p = scuff(img.data, img.width, img.height, view, a + (j - 0.5) * 0.3, b === undefined ? 0.42 + i * 0.17 + j * 0.13 : b + i * 0.17 + (j - 0.5) * 0.2, ra, rb, blow.n * 5 + i * 3);
         if (p) {
           this.patches.push(p);
           this.post.push(p);

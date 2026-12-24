@@ -236,6 +236,7 @@ export class Blows {
     this.y = 0;
     this.z = 0;
     this.nx = 0;
+    this.ny = 0;
     this.nz = 0;
     this.push = 0;
   }
@@ -326,6 +327,7 @@ export class Blows {
       if (-vn > this.hard) {
         this.hard = -vn;
         this.nx = nx;
+        this.ny = ny;
         this.nz = nz;
       }
       this.rub = Math.max(this.rub, l);
@@ -421,6 +423,16 @@ const STOOD = 0.12;
 const STILL = 0.6;
 const SLEEPS = 1.5;
 const BANK = 0.68;
+
+/* A car's own three axes as it is now, ahead, up and right, into `r`. */
+export function axesOf(car, r) {
+  if (car.tumble && car.tumble.on) {
+    r.set(car.tumble.r);
+  } else {
+    axes(r, car.hx, car.hz, Math.atan(car.pitch || 0), Math.atan(car.roll || 0));
+  }
+  return r;
+}
 
 export class Tumble {
   /* `walls`, if there are any: near(x, z, visit, y) with visit(ax, az, bx, bz,
@@ -894,6 +906,7 @@ export class Tumble {
       H.y = B.y;
       H.z = B.z;
       H.nx = B.nx;
+      H.ny = B.ny;
       H.nz = B.nz;
       H.wall = wall;
     }

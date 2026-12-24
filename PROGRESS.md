@@ -84493,3 +84493,9 @@ It is asked once a stretch, in a film, so nothing is asked while riding. rideloa
 - Then the whole of `check:gt` on all nine, on one tree: gtring 281, Eifelwald and Grande Nuit 250, the other six 252, none failed.
 
 Latency: none, a word of `export`.
+
+Joined as well: the bikes' fourth piece (the view behind keeps with the bike in a bend, a film's fixed cameras are not behind a banner, wisteria as
+petals, the nine films shot again), GT round P (the film's side lens is checked at its own height; check:gt failed one line on rounds N and O for a
+height written in the check, and the camera was right), drift round 30 (dust and a rut of the ground a car is on, the flame at the pipe on a hill).
+On the real card, Medium, 1080p, against 5822dca7: GT 0.5 ms a frame both, bikes 0.6 ms both, so the shadow box moved ahead costs nothing, and no seam
+shows at three tracks on High.

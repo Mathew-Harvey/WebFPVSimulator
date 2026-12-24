@@ -56,6 +56,9 @@ import { quad } from '../../render/glow.js';
 /* Half the near map's box, and how far ahead of the lens its middle is. */
 const NEAR_HALF = 24;
 const NEAR_AHEAD = 15;
+/* And how far over and under the middle of a low sun's box things still show:
+ * a car, a rail, a man, a road that climbs away. */
+const NEAR_OVER = 7;
 /* How much of the ground round the course the far map holds, metres. */
 const FAR_ROUND = 70;
 
@@ -1079,11 +1082,13 @@ function unlit(m) {
  * course's), low and high of its ground, `follow` how far to each side a far
  * map that goes with the lens reaches, when the place is too big for one,
  * `soft` for the near map read smooth: a rider's lens is a stride off the
- * ground, where a racing car's or a wave's is not }.
+ * ground, where a racing car's or a wave's is not, `floor` (x, z) how high the
+ * ground is, for a near map no taller than what it looks at (lowBox) }.
  * Returns
  *   wear(root, rim, gloss, line)   light every toon material under root this
  *                              way, `line` how heavy its own outline is
  *   aim(position, camera)    where the near map looks this frame
+ *   reach(half, ahead)       how far it goes, m; as it was made, with nothing
  *   bake(root)               draw the far map, once, when all of root stands
  *   dispose()
  */
@@ -1113,15 +1118,41 @@ export function lightOf(map, renderer, opts) {
     uDhLean: { value: new THREE.Vector2(toSun.x / toSun.y, toSun.z / toSun.y) },
   };
 
-  const half = opts.nearHalf || NEAR_HALF;
-  const ahead = opts.nearAhead || NEAR_AHEAD;
-  if (near) {
+  let half = 0;
+  let ahead = 0;
+  /*
+   * A LOW SUN SEES THE GROUND FROM THE SIDE. Sixty metres of road are twelve
+   * high in a sun ten degrees up, and the square map spent the rest of itself
+   * on air: each of its texels lay a hand and a half long on the tarmac, and
+   * the edge of a stand's shadow went down the straight in teeth. So where the
+   * ground's height is known the box is only as tall as the ground in it and
+   * what stands on that, and the same map draws the same edge up to twice as
+   * fine, with less in it to draw. What sticks out over the top reads the far
+   * map, as it does past the sides.
+   */
+  const lowBox = () => {
+    const cam = sun.shadow.camera;
+    cam.top = opts.floor ? Math.min(half, half * toSun.y + NEAR_OVER) : half;
+    cam.bottom = -cam.top;
+    cam.updateProjectionMatrix();
+  };
+  /* How far the near map goes to all sides and how far ahead of what is
+   * followed its middle is, m. As many texels whatever it is, so a smaller
+   * one is a sharper one for nothing. */
+  const reach = (to = opts.nearHalf || NEAR_HALF, on = opts.nearAhead || NEAR_AHEAD) => {
+    ahead = on;
+    if (!near || half === to) {
+      return;
+    }
+    half = to;
     const cam = sun.shadow.camera;
     cam.left = -half;
     cam.right = half;
-    cam.top = half;
-    cam.bottom = -half;
-    cam.updateProjectionMatrix();
+    lowBox();
+    renderer.shadowMap.needsUpdate = true;
+  };
+  reach();
+  if (near) {
     /* the pass draws into three's own target, and its depth is kept where
      * the GPU can compare against it, which is what we read */
     const n = sun.shadow.mapSize.x;
@@ -1252,6 +1283,9 @@ export function lightOf(map, renderer, opts) {
     toSun.set(...T.sun.at).normalize();
     u.uDhSunAir.value.set(T.air);
     u.uDhLean.value.set(toSun.x / toSun.y, toSun.z / toSun.y);
+    if (near) {
+      lowBox();
+    }
     const k = Math.min(1, T.sun.intensity / strong);
     for (const q of rims.values()) {
       q.my.uDhRim.value = q.rim * k;
@@ -1286,6 +1320,7 @@ export function lightOf(map, renderer, opts) {
         }
       });
     },
+    reach,
     aim(target, camera, out) {
       if (walks) {
         walks.step(renderer, camera);
@@ -1293,7 +1328,11 @@ export function lightOf(map, renderer, opts) {
       const e = camera.matrixWorld.elements;
       const l = Math.sqrt(e[8] * e[8] + e[10] * e[10]);
       const k = l > 0.2 ? ahead / l : 0;
-      return out.set(target.x - e[8] * k, target.y, target.z - e[10] * k);
+      out.set(target.x - e[8] * k, target.y, target.z - e[10] * k);
+      if (opts.floor) {
+        out.y = opts.floor(out.x, out.z) + 2.5;
+      }
+      return out;
     },
     /* Every still thing under `roots`, once, whatever is culled now. */
     bake(roots) {

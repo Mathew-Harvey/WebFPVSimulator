@@ -387,6 +387,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     soft: true,
     nearHalf: 30,
     nearAhead: 23,
+    floor: G.floor,
   });
   skyOver(map.scene, shell.camera, { turn: ([...ID].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 628, 7) / 100) });
   /* at a place kilometres long (./venues.js `wide`) Low has a few squares like
@@ -622,6 +623,8 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
      * (../../game/drift/circuit.js) when the set up page is asked for them */
     wheels: V ? undefined : '',
     only: Boolean(V),
+    /* how far the sharp shadows go: ../downhill/light.js `reach` */
+    shadows: light.reach,
     get kind() {
       return V || this.wheels === 'drift' ? 'drift' : undefined;
     },

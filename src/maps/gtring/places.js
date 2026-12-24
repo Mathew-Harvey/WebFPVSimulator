@@ -1524,11 +1524,73 @@ export function hoarding(Y, t, o = {}) {
 
 const CARS = [0xd6342c, 0xf0ece4, 0x2d3f6e, 0x9aa0ac, 0x3a3842, 0x4a86c8, 0x2f7f68, 0xe8b23a, 0xc9c5c0, 0x7a2f3a];
 
-/* A car parked: a body, a cabin with glass all round it, its wheels dark. */
+/* The three bodies people came in, from the side: where the bonnet meets the
+ * screen, the roof's two ends and its height, where the back window ends and
+ * where the car does. A saloon, a hatchback, and an estate stood taller. */
+const BODIES = [
+  [1.02, 0.28, -0.78, 1.4, -1.5, -2.14],
+  [1.0, 0.3, -1.22, 1.46, -1.82, -1.92],
+  [1.12, 0.46, -1.7, 1.66, -2.02, -2.1],
+];
+const GLASS = 0x26304a;
+const GLEAM = 0x6f9cc0;
+const RUBBER = 0x1d1b26;
+
+/* A car parked, its nose along u: a bonnet that falls to the nose, a cabin
+ * that leans in, four wheels. Near the camera it has its rims, its lamps, a
+ * grille and a plate. Which of the three it is comes from where it stands,
+ * so nothing else in the car park moves for it. */
 export function parkedCar(F, c) {
-  F.box(c, -2.1, 2.1, -0.86, 0.86, 0.32, 0.95, { bare: '' });
-  F.box(0x26304a, -1.25, 1.0, -0.76, 0.76, 0.95, 1.42, { top: c });
-  F.box(0x1d1b26, -1.75, 1.75, -0.8, 0.8, 0.02, 0.32, { bare: 't' });
+  const [bon, ra, rb, h, foot, tail] = BODIES[Math.floor(Math.abs(F.x * 7.3 + F.z * 3.1)) % 3];
+  const nose = 2.1;
+  const w = 0.88;
+  const n = 0.8;
+  const r = 0.67;
+  const belt = 0.95;
+  const lip = 0.7;
+  const sill = 0.22;
+  /* the belt line falls a little to the tail, and the glass stands on it */
+  const fh = belt - (0.03 * (bon - foot)) / (bon - tail);
+  for (const k of [-1, 1]) {
+    /* its corners from the front, along the foot and back along the top */
+    const side = (hue, q) => F.quad(hue, ...(k < 0 ? q : [q[1], q[0], q[3], q[2]]));
+    side(c, [[bon, sill, k * w], [tail, sill + 0.06, k * w], [tail, 0.92, k * w], [bon, belt, k * w]]);
+    side(c, [[nose, sill, k * n], [bon, sill, k * w], [bon, belt, k * w], [nose, lip, k * n]]);
+    side(GLASS, [[bon, belt, k * w], [foot, fh, k * w], [rb, h, k * r], [ra, h, k * r]]);
+    for (const u of [1.32, -1.3]) {
+      side(RUBBER, [[u + 0.34, 0, k * (w + 0.03)], [u - 0.34, 0, k * (w + 0.03)], [u - 0.23, 0.64, k * (w + 0.03)], [u + 0.23, 0.64, k * (w + 0.03)]]);
+    }
+  }
+  F.quad(c, [nose, sill, n], [nose, sill, -n], [nose, lip, -n], [nose, lip, n]);
+  F.quad(c, [tail, sill + 0.06, -w], [tail, sill + 0.06, w], [tail, 0.92, w], [tail, 0.92, -w]);
+  F.quad(c, [bon, belt, w], [nose, lip, n], [nose, lip, -n], [bon, belt, -w]);
+  F.quad(c, [tail, 0.92, w], [foot, fh, w], [foot, fh, -w], [tail, 0.92, -w]);
+  F.quad(GLASS, [bon, belt, w], [bon, belt, -w], [ra, h, -r], [ra, h, r]);
+  F.quad(GLASS, [foot, fh, -w], [foot, fh, w], [rb, h, r], [rb, h, -r]);
+  F.quad(c, [rb, h, r], [ra, h, r], [ra, h, -r], [rb, h, -r]);
+  F.dress(() => {
+    for (const k of [-1, 1]) {
+      const side = (hue, q) => F.quad(hue, ...(k < 0 ? q : [q[1], q[0], q[3], q[2]]));
+      for (const u of [1.32, -1.3]) {
+        const v = k * (w + 0.045);
+        side(0xe4e0da, [[u + 0.21, 0.32, v], [u - 0.21, 0.32, v], [u - 0.11, 0.5, v], [u + 0.11, 0.5, v]]);
+        side(0xbdb8ba, [[u + 0.11, 0.14, v], [u - 0.11, 0.14, v], [u - 0.21, 0.32, v], [u + 0.21, 0.32, v]]);
+      }
+      /* the post between the doors, in the car's own paint */
+      const m = (ra + rb) / 2;
+      side(c, [[m + 0.07, belt + 0.02, k * (w + 0.012)], [m - 0.07, belt + 0.02, k * (w + 0.012)], [m - 0.05, h, k * (r + 0.012)], [m + 0.05, h, k * (r + 0.012)]]);
+      const a = Math.min(k * 0.42, k * 0.76);
+      const b = Math.max(k * 0.42, k * 0.76);
+      F.quad(0xf6f1e2, [nose + 0.015, 0.5, b], [nose + 0.015, 0.5, a], [nose + 0.015, 0.66, a], [nose + 0.015, 0.66, b]);
+      F.quad(0xa81f28, [tail - 0.015, 0.68, a], [tail - 0.015, 0.68, b], [tail - 0.015, 0.86, b], [tail - 0.015, 0.86, a]);
+    }
+    /* the sky in its screen, slantwise, and in its back window */
+    const up = (x0, y0, x1, y1, t, v) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + 0.015, v * (w + (r - w) * t)];
+    F.quad(GLEAM, up(bon, belt, ra, h, 0.12, 0.5), up(bon, belt, ra, h, 0.12, 0.12), up(bon, belt, ra, h, 0.9, -0.2), up(bon, belt, ra, h, 0.9, 0.3));
+    F.quad(GLEAM, up(foot, fh, rb, h, 0.15, -0.55), up(foot, fh, rb, h, 0.15, -0.25), up(foot, fh, rb, h, 0.88, 0.1), up(foot, fh, rb, h, 0.88, -0.3));
+    F.quad(RUBBER, [nose + 0.015, 0.26, 0.6], [nose + 0.015, 0.26, -0.6], [nose + 0.015, 0.44, -0.6], [nose + 0.015, 0.44, 0.6]);
+    F.quad(0xf0ece4, [tail - 0.015, 0.5, -0.26], [tail - 0.015, 0.5, 0.26], [tail - 0.015, 0.62, 0.26], [tail - 0.015, 0.62, -0.26]);
+  });
 }
 
 export function lorry(F, c, box) {

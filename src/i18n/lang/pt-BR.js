@@ -2506,6 +2506,7 @@ export default {
 "8ht25c": "O carro freia, você vira.",
 "inxzhg": "Rivais mais rápidos",
 "ci0qrk": "Rivais mais lentos",
+"6r77sg": "Marcha a ré",
 "177vyfg": "Volta de bronze",
 "18zwqf1": "Volta de prata",
 "1wpkmvy": "Volta de ouro",
@@ -7527,5 +7528,7 @@ export default {
 "5xl2so": "{0} acima do seu melhor",
 "1iwrmw3": "{0} abaixo do seu melhor",
 "1ppa1is": "Igual ao seu melhor",
-"167wpwa": "Curva a curva"
+"167wpwa": "Curva a curva",
+"1ismejn": "Filmar de novo",
+"1h6xxd3": "Adicione sua bandeira"
 };

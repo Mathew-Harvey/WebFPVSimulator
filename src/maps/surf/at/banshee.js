@@ -717,6 +717,9 @@ function place({ low, coast }) {
 
   /* ---- the channel ---- */
   const fleet = [
+    /* two on the way (../fleet.js CLOSE), lifted over the shoulder ahead of whoever is on it */
+    { kind: 'mark', x: -52, z: -4, yaw: 0.45, close: true },
+    { kind: 'mark', x: 72, z: -108, yaw: 0.45, close: true },
     { kind: 'mark', x: 46, z: -250, yaw: 0.4 },
     { kind: 'mark', x: -20, z: -240, yaw: 1.1 },
     { kind: 'rib', x: 74, z: -232, yaw: 2.4, paint: 1 },
@@ -768,7 +771,7 @@ const BANSHEE = {
   sea: {
     sky: { sunColor: 0xfff2cc, low: 0xaebabc, high: 0x54697a, mist: 0.06, near: 700, far: 14000 },
     ink: { deep: 0x0b2630, navy: 0x103d48, blue: 0x15545a, teal: 0x1f7064, green: 0x4c9c78, glow: 0xd4e8a4, foam: 0xf8f8ee, foamShade: 0x93a8b6, line: 0x08161e },
-    bed: { dye: 0.32, surge: 0.95, edge: 1.4, foam: 0.6, shoal: 0x1c5650, shoalLit: 0x2f7c6c, coral: 0x26362a, floor: 0x567664 },
+    bed: { dye: 0.32, surge: 0.95, edge: 1.4, foam: 0.6, bared: 1, shoal: 0x1c5650, shoalLit: 0x2f7c6c, coral: 0x26362a, floor: 0x567664 },
   },
   light: {
     points: [[178, 13, 22], [160, 9, 80], [240, 16, 60], [320, 23, 20]].map(([x, y, z]) => ({ x, y, z })), low: -4, high: 34, mist: 0.05,

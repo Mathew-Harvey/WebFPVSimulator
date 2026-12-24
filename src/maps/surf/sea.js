@@ -531,7 +531,7 @@ void main() {
 const BED_HEAD = `
 uniform sampler2D uBed;
 uniform vec4 uBedAt;    /* where it starts, one over its size, how deep the dye goes */
-uniform vec4 uSurge;    /* how deep the shore's foam goes, the reef's edge, its foam, and nothing */
+uniform vec4 uSurge;    /* how deep the shore's foam goes, the reef's edge, its foam, and 1 where a wave draws it dry */
 /* past its edge the bottom is deep, and it goes down to that over a long way and
  * by no line: a sixth of the map, less or more by the slow pattern */
 float seaDeep( vec2 at, float slow ) {
@@ -559,7 +559,9 @@ const BED_COLOUR = `
 `;
 const BED_FOAM = `
   float tide = sin( uTime * 0.55 + wide.g * 14.0 + W.x * 0.02 ) * 0.5 + 0.5;
-  want = max( want, ( 1.0 - smoothstep( 0.1, uSurge.x, deep - 0.3 * uSurge.x * tide ) ) * 0.95 );
+  /* by what water there is over it now: a wave that draws a slab dry leaves the
+   * rock with a rim of foam, and not with an edge like a hole in the sea */
+  want = max( want, ( 1.0 - smoothstep( 0.1, uSurge.x, deep + uSurge.w * min( W.y, 0.0 ) - 0.3 * uSurge.x * tide ) ) * 0.95 );
   float reefEdge = smoothstep( uSurge.y * 0.6, uSurge.y, deep ) * ( 1.0 - smoothstep( uSurge.y * 1.3, uSurge.y * 3.2, deep ) );
   want = max( want, reefEdge * uSurge.z * ( 0.4 + 0.6 * smoothstep( 0.3, 0.8, sin( uTime * 0.4 - W.z * 0.03 + wide.r * 5.0 ) * 0.5 + 0.5 ) ) );
 `;
@@ -971,7 +973,7 @@ export function buildSea(brk, sky, {
     depth.needsUpdate = true;
     uniforms.uBed = { value: depth };
     uniforms.uBedAt = { value: new THREE.Vector4(bed.x0, bed.z0, 1 / bed.size, bed.dye || 0.16) };
-    uniforms.uSurge = { value: new THREE.Vector4(bed.surge || 1.2, bed.edge || 2, bed.foam || 0, 0) };
+    uniforms.uSurge = { value: new THREE.Vector4(bed.surge || 1.2, bed.edge || 2, bed.foam || 0, bed.bared || 0) };
   }
 
   /* HALF A WAVE'S CLOTH, columns by rows, laid by the shader. The other half is

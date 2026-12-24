@@ -51,6 +51,8 @@ const PIECES = {
   drharbor: [['The Arena Run', 2440, 2960], ['The Gate', 2440, 2836], ['Pier Street', 1560, 1790], ['Arcade Corner', 1120, 1350]],
   drclay: [['Down to the Bridge', 3440, 4070], ['The Far End', 1920, 2340]],
 };
+/* Whose lap has a fast bend that is judged, and how far round it goes, rad (`FAST` in ./course.js). */
+const SWEEPS = { drfuta: 1.4, drclay: 0.8 };
 const LAP = 'The whole lap';
 const ROAD = 'The whole road';
 /* A road with two ends and no lap. */
@@ -119,7 +121,7 @@ export function circuitCourse(id, name, which, from = -1) {
   if (which < 0 || judged) {
     const s = !judged && from < 0 ? R.startS : S[(judged ? which : from) % S.length][1];
     const C = piece(R, 0, R.n, {
-      id: judged ? `${id}:lap` : `${id}:free:${from}`, name, closed: true, laps: judged ? 0 : 1, start: s,
+      id: judged ? `${id}:lap` : `${id}:free:${from}`, name, closed: true, laps: judged ? 0 : 1, start: s, fast: SWEEPS[id],
     });
     C.part = LAP;
     C.i0 = 0;

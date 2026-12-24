@@ -41,7 +41,7 @@ import {
 } from '../../car/drawncar.js';
 import { CarSound, heardOf } from '../../car/carsound.js';
 import {
-  Walls, at, driftCourse, find, room, wrapS,
+  Walls, at, driftCourse, find, lastBend, room, wrapS,
 } from './course.js';
 import { bodied, carToCar, newHit } from './contact.js';
 import { Crashes } from './crashes.js';
@@ -142,6 +142,10 @@ const FILMER_GONE_MS = 600;
 const ROADS = 'webfpv.drive.roads.v1';
 const ROADS_KEPT = 60;
 const SETTLE_MS = 3;
+/* the lens in the garage, degrees, and how long a car is seen from it with
+ * a little air at both ends, m */
+const SIT_FOV = 46;
+const SIT_LONG = 5.4;
 /* how long the set up page stands still before the next run is made ready, ms:
  * somebody going through the paints is not made to wait at each */
 const READY_MS = 350;
@@ -895,6 +899,9 @@ export class Drive {
     L.hand = A.hand;
     L.who = handsNow(L, this.hands.src, this.rig, this.hasTouch, !this.env.keyboard || this.env.keyboard());
     L.easy = this.prefs.help === true && L.who !== 'wheel';
+    /* rolling to a stop with nothing held: "keep it sliding" is not true of
+     * that, and what is wanted first is the gas */
+    L.waiting = this.state === 'run' && A.throttle < 0.1 && this.me.car.speed < (L.waiting ? 7 : 5.5);
     if (dt > 0 && L.look(this, dt)) {
       write(PREFS, this.prefs);
       if (this.sound) {
@@ -1369,7 +1376,8 @@ export class Drive {
       }
     }
     this.crashes.start(duel ? [0, 1] : [0]);
-    this.fx.clear(true);
+    /* the road keeps what was laid on it by the runs before */
+    this.fx.clear();
     this.cams.cut();
     this.take.clear();
     if (this.dh.back) {
@@ -1381,6 +1389,7 @@ export class Drive {
     this.countSaid = 0;
     this.count = duel ? COUNT_MS : 0;
     this.state = 'wait';
+    this.shadows(15, 9.5);
     this.ghostRun = this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
     if (!this.ghostRun) {
       this.hideGhost();
@@ -1594,9 +1603,14 @@ export class Drive {
       const mine = this.leading ? me.judge.verdict(C.laps, this.share(me)) : me.judge.chaseVerdict(C.laps, this.share(me));
       const theirs = this.leading ? this.them.judge.chaseVerdict(C.laps, this.share(this.them)) : this.them.judge.verdict(C.laps, this.share(this.them));
       this.score[this.round % 2] = [mine, theirs];
-      mini({
-        game: 'drift', kind: 'battle', track: C.id, win: mine.total >= theirs.total && !this.late,
-      });
+      /* both runs of it, and not the one just driven: ahead at half way was
+       * told as a battle won, and the trophy came up over the one then lost */
+      const D = this.tally();
+      if (D.last && !D.tie) {
+        mini({
+          game: 'drift', kind: 'battle', track: C.id, win: D.won && !this.late,
+        });
+      }
       this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
     }
     if (this.sound) {
@@ -1608,10 +1622,11 @@ export class Drive {
    * the next run is to be won. Not for a whole lap of a long circuit, which
    * has seventy. */
   bends(v) {
-    if (v.bends.length < 2 || v.bends.length > 16) {
+    if (v.bends.length < 2 || v.bends.length > 24) {
       return null;
     }
-    const B = el('div', 'dr-bends');
+    const n = v.bends.length;
+    const B = el('div', `dr-bends${n > 9 ? ' is-many' : ''}${n > 15 ? ' is-lots' : ''}`);
     B.append(el('span', '', tr('Bend by bend')));
     for (const { bend, q } of v.bends) {
       const b = el('b', q === null ? 'is-off' : (q > 0.7 ? 'is-good' : (q > 0.35 ? '' : 'is-bad')), String(bend));
@@ -1748,11 +1763,7 @@ export class Drive {
     } else {
       const [a, b] = this.score;
       const name = SKILLS[this.prefs.skill].name;
-      const last = this.round % 2 === 1;
-      const mine = tenth(a[0].total + (b ? b[0].total : 0));
-      const theirs = tenth(a[1].total + (b ? b[1].total : 0));
-      const tie = last && Math.abs(mine - theirs) <= AGAIN;
-      const won = last && !tie && mine > theirs;
+      const { last, mine, theirs, tie, won } = this.tally();
       if (won && this.prefs.skill > this.wins) {
         this.recall(this.aided);
         this.wins = this.prefs.skill;
@@ -2208,11 +2219,6 @@ export class Drive {
     return this.state === 'done' && padRowKey(code);
   }
 
-  sum() {
-    const [a, b] = this.score;
-    return tenth(a[0].total + (b ? b[0].total : 0) - a[1].total - (b ? b[1].total : 0));
-  }
-
   busy() {
     const a = typeof document === 'undefined' ? null : document.activeElement;
     return Boolean((a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) || (this.env.busy && this.env.busy()));
@@ -2547,7 +2553,8 @@ export class Drive {
    * road, gripping, and a first timer held it for three laps under a card that
    * asked for the other thing, finished, and had not drifted. Two bends let go
    * by with no slide yet, and each one after is called as it comes, in the
-   * middle of the screen: which way, and on what.
+   * middle of the screen: which way, and on what. Four in a row, and then
+   * every third: told 27 times in three laps, it was a nag.
    */
   urge(dt) {
     const U = this.urged;
@@ -2570,7 +2577,10 @@ export class Drive {
     }
     const came = bend && bend !== U.bend;
     U.bend = bend;
-    if (came && U.gone >= 2 && !J.sliding) {
+    if (came) {
+      U.came = (U.came || 0) + 1;
+    }
+    if (came && U.gone >= 2 && !J.sliding && (U.came <= 6 || U.came % 3 === 0)) {
       const who = handsNow(this.lesson || {}, this.hands.src, this.rig, this.hasTouch, !this.env.keyboard || this.env.keyboard());
       const key = who === 'keys' || who === 'radio' ? tr(this.rig.word(bend > 0 ? 'right' : 'left', 'keys')) : '';
       this.say(bend > 0 ? 'Steer right, now!' : 'Steer left, now!', key ? trf('Hold {0} and stay on the gas', key) : tr('Hold it over and stay on the gas'), 'good', 1500);
@@ -2623,6 +2633,34 @@ export class Drive {
     }
   }
 
+  /* THE CAR'S OWN SHADOW IS SHARP. The map it is in went thirty metres to
+   * every side, for a race: three centimetres to a texel, which under a low sun
+   * is an edge in scallops a hand long, beside the one thing that is always
+   * looked at. The same map over less ground costs nothing. What stands
+   * further off has the far map's, as it had past thirty. */
+  shadows(half, ahead) {
+    if (this.dh.shadows) {
+      this.dh.shadows(half, ahead);
+    }
+  }
+
+  /* How much of the window's width the page over the garage has, from the
+   * left. Read once for a page and a width of window: it asks for a layout. */
+  beside() {
+    const page = this.sheet && this.sheet.el;
+    if (!page) {
+      return 0;
+    }
+    if (this.besideOf !== page || this.besideW !== window.innerWidth) {
+      this.besideOf = page;
+      this.besideW = window.innerWidth;
+      const n = page.getBoundingClientRect().right / window.innerWidth;
+      /* a page that has it all leaves nothing to stand in */
+      this.besideIs = n > 0.86 ? 0 : clamp(n, 0, 0.76);
+    }
+    return this.besideIs;
+  }
+
   /* In the garage: the car on the line, looked at from all round. */
   sit(dt) {
     this.padMenu();
@@ -2634,24 +2672,31 @@ export class Drive {
       return;
     }
     this.inside(false);
+    this.shadows(9, 0);
     this.spin += dt * 0.00016;
     const p = this.me.draw(0);
     p[P.steer] = 0.42;
     this.drawn.me.put(p);
     const C = this.cam;
     const a = this.spin;
-    const r = 6.1;
+    /* IT STANDS IN WHAT THE PAGE LEAVES FREE, and as far off as it takes to be
+     * in there whole. It was moved aside by the same metre and a third whatever
+     * the page took, so half of it stood behind the paper, and on a phone,
+     * where the page takes three quarters, there was no car at all. */
+    const t = Math.tan((SIT_FOV / 360) * Math.PI);
+    const across = t * (window.innerWidth / Math.max(1, window.innerHeight));
+    const from = this.beside();
+    const r = clamp(SIT_LONG / ((1 - from) * 2 * across), 5.6, 11);
     C[0] = p[0] + Math.cos(a) * r;
-    C[1] = p[1] + 1.35;
+    C[1] = p[1] + 0.55 + r * 0.14;
     C[2] = p[2] + Math.sin(a) * r;
-    /* the car stands in the right of the frame: the sheet has the left */
-    const k = this.hud && window.innerWidth > 900 ? 1.35 : 0;
+    const k = r * across * from;
     C[3] = p[0] + Math.sin(a) * -k;
     C[4] = p[1] + 0.62;
     C[5] = p[2] + Math.cos(a) * k;
     this.cams.useQuat = false;
     this.cams.roll = 0;
-    this.cams.fov = 46;
+    this.cams.fov = SIT_FOV;
     this.clock += dt;
     this.fx.frame(this.clock);
     this.tell(p);
@@ -3206,6 +3251,16 @@ export class Drive {
     }
   }
 
+  /* How the battle stands, by both runs of it. */
+  tally() {
+    const [a, b] = this.score;
+    const last = this.round % 2 === 1;
+    const mine = tenth(a[0].total + (b ? b[0].total : 0));
+    const theirs = tenth(a[1].total + (b ? b[1].total : 0));
+    const tie = last && Math.abs(mine - theirs) <= AGAIN;
+    return { last, mine, theirs, tie, won: last && !tie && mine > theirs };
+  }
+
   lens(p, dt) {
     if (this.camFriend) {
       const f = this.filmers.get(this.friend);
@@ -3217,14 +3272,14 @@ export class Drive {
       this.camFriend = false;
       this.cams.cut();
     }
-    const chase = this.mode === 'battle' && !this.leading && this.them && this.drawn.them && this.drawn.them.visible;
+    const near = this.mode === 'battle' && this.them && this.drawn.them && this.drawn.them.visible ? this.rivalPose : null;
     if (this.peek) {
       this.inside(true, p, dt, this.me);
       this.cams.drive('seat', this.peekPose(p), 0.016);
       return;
     }
     this.inside(this.prefs.cam === 'seat', p, dt, this.me);
-    this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
+    this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
     const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
     if (from) {
       this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from);
@@ -3457,12 +3512,10 @@ export class Drive {
     if ((this.mode === 'run' || this.mode === 'battle') && this.state === 'run' && this.C.corners.length > 1) {
       /* the end is said before it comes: a run that only stopped was one that
        * "seems to end early" (the owner, 2026-12-24) */
-      const { corners, laps, length, startS } = this.C;
-      const last = corners[corners.length - 1];
-      const at = this.C.closed ? (laps - 1) * length + ((last.s0 - startS + length) % length) : last.s0 - startS;
       if (me.went < 20) {
         this.warned = false;
-      } else if (!this.warned && me.went > at - 25) {
+        this.lastAt = lastBend(this.C);
+      } else if (!this.warned && me.went > this.lastAt - 25) {
         this.warned = true;
         this.say('Last bend!', '', 'good', 1300);
       }
@@ -3592,6 +3645,7 @@ export class Drive {
 
   dispose() {
     this.over = true;
+    this.shadows();
     this.dh.guests.eye = null;
     this.dh.guests.busy = false;
     again = this.state === 'garage' || this.state === 'film' ? null : {

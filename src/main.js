@@ -3239,6 +3239,7 @@ export async function boot({ loading, bootStart, mapId }) {
         },
         onChange: () => ui.act('fight-change'),
         onChangeTrack: () => ui.changeTrack(ui.roomGround()),
+        onSelf: () => ui.act('ride-start'),
         onWatch: () => reelStart(),
         /* A room's Leave leaves the room, back on the Mini games page, as
          * its pause's Quit to title does. On a ground game's track Leave is
@@ -3261,6 +3262,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A room moves by its host's word, as its pause has it: a guest offered
      * the row picked a track and was then told they could not. */
     fightExtra.tracks = () => fightKind === 'drift' && Boolean(ui.roomGround()) && !(ui.roomInfo && !ui.roomInfo.host);
+    fightExtra.self = () => (fightKind === 'drift' ? ui.selfStartLabel() : '');
     fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
     fightFor = view;
     fightBest = readFightBest();

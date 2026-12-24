@@ -219,7 +219,7 @@ function openShell(B, f, s0, hx) {
  * road, the first of the smoke, and two of all the smoke there is, which take
  * turns while the tail is out (Cabin.set), as a cloud is drawn on paper. */
 const BEHIND = 4;
-function roadBehind({ uCarSky, uCarLow }, leaf) {
+function roadBehind({ uCarSky, uCarLow, uNight }, leaf) {
   const cv = document.createElement('canvas');
   const W = 768;
   const H = 192;
@@ -240,6 +240,18 @@ function roadBehind({ uCarSky, uCarLow }, leaf) {
     return seed / 2147483647;
   };
   const ink = mix(sky, 0x14121f, 0.92);
+  /* after dark it is a dark road that is behind, and the smoke on it is what
+   * the moon has: it was noon in the mirrors of a mountain at night */
+  const dark = Math.min(1, uNight ? uNight.value : 0);
+  const night = (hex, from, to) => {
+    if (dark > 0.05) {
+      c.save();
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = `#${new THREE.Color(0xffffff).lerp(new THREE.Color(hex), dark).getHexString()}`;
+      c.fillRect(0, from, W, to - from);
+      c.restore();
+    }
+  };
   /* hills, and trees before them */
   c.fillStyle = mix(sky, 0x3d5a52, 0.55);
   c.beginPath();
@@ -281,6 +293,8 @@ function roadBehind({ uCarSky, uCarLow }, leaf) {
   band(0.18, 0.4, 'rgba(20,18,31,.45)');
   c.fillStyle = ink;
   c.fillRect(0, hor - 1, W, 2);
+  night(0x2c3c7c, 0, hor);
+  night(0x6572b4, hor, H);
   for (let n = 1; n < BEHIND; n += 1) {
     c.save();
     c.beginPath();
@@ -309,8 +323,10 @@ function roadBehind({ uCarSky, uCarLow }, leaf) {
       }
     };
     lay(ink, 0.1, 0, 0);
-    lay(mix(sky, 0xaea4cc, 0.8), 0, 0, 0);
-    lay(mix(sky, 0xf4efe6, 0.9), -0.2, -0.12, -0.16);
+    const pale = new THREE.Color(0xf4efe6).lerp(new THREE.Color(0x8d9cdc), dark);
+    const deep = new THREE.Color(0xaea4cc).lerp(new THREE.Color(0x5868b4), dark);
+    lay(mix(sky, deep, 0.8), 0, 0, 0);
+    lay(mix(sky, pale, 0.9), -0.2, -0.12, -0.16);
     c.restore();
   }
   return cv;

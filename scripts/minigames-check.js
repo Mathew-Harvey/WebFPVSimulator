@@ -962,6 +962,12 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     check('with every take\'s reel and grade', /REEL/.test(table) && /GRADE/.test(table), table.slice(0, 160));
     const top = await ev(`${G} const r = g.standings(); return r.length === 4 && r[0].reel >= r[1].reel && (g.winner < 0 || g.winner === r[0].slot);`);
     check('the best reel is first, and the winner', top);
+    {
+      const names = await ev("return [...document.querySelectorAll('.df-result .df-btn')].map((b) => b.textContent)");
+      const at = (re) => names.findIndex((l) => re.test(l));
+      const order = [at(/^Film again$/), at(/ it yourself$/), at(/^Change the round$/), at(/^Change track$/), at(/^Leave$/), at(/^Fly on$/)];
+      check('the table is laid out as the game\'s results are', order.every((i, n) => i >= 0 && (!n || i > order[n - 1])), names.join(', '));
+    }
     /* The other tracks of this game, from the table, and Back is the table. */
     await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Change track').click(); return 1;");
     check('the table offers this game\'s other tracks, the quad paused under them', await until("return document.querySelectorAll('.tp-card').length > 1 && window.__ui.screen === 'paused'", 8000));
@@ -982,11 +988,19 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     check('and no new round starts on its own', await ev(`${G} return g.over;`));
     await page.tap('KeyF');
     check('F opens it again', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
-    await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Again').click(); return 1;");
-    check('Again starts a fresh take', await until(`${G} return !g.over && g.pops[1] === 0 && !g.film.done;`, 5000));
+    await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Film again').click(); return 1;");
+    check('Film again starts a fresh take', await until(`${G} return !g.over && g.pops[1] === 0 && !g.film.done;`, 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const rows = await ev("return window.__ui.items().map((i) => i.label).join(',')");
-    check('the pause has the round\'s rows', rows.includes('Change the round') && rows.includes('Leave the round'), rows);
+    check('the pause has the round\'s rows', rows.includes('Change the round') && rows.includes('Fly on'), rows);
+    {
+      /* the same order as the game's own pause: again, set up, get in,
+       * another track, leave */
+      const list = rows.split(',');
+      const at = (re) => list.findIndex((l) => re.test(l));
+      const order = [at(/^Restart the/), at(/^Change the/), at(/ it yourself$/), at(/^Change track$/), at(/^Leave$/)];
+      check('in the order of the game\'s pause', order.every((i, n) => i >= 0 && (!n || i > order[n - 1])), rows);
+    }
     if (map === 'drift') {
       await ev("window.__ui.act('fight-leave'); return 1;");
       check('leaving ends the round', await until('return window.__dogfight() === null', 5000));
@@ -1169,7 +1183,7 @@ async function sceneRide() {
      * the page: what is asked, what is sent, and what the panel says. */
     const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
     check('the world is on the results, fastest first', await until("return document.querySelectorAll('.ride-b-rows div').length === 3", 10000), await text('.ride-b-rows'));
-    check('with this time offered, and no flag guessed', /^Post 2:3/.test(await text('.ride-b-post')) && await ev("return document.querySelector('.ride-b-flag').textContent === 'No flag' && !window.__rideSent.length;"));
+    check('with this time offered, and no flag guessed', /^Post 2:3/.test(await text('.ride-b-post')) && await ev("return document.querySelector('.ride-b-flag').textContent === 'Add your flag' && !window.__rideSent.length;"));
     await ev("document.querySelector('.ride-b-flag').click(); return 1;");
     check('the flags are a page of their own', await until("return [...document.querySelectorAll('.gl-flags button')].some((b) => b.textContent === 'Australia');", 5000));
     await ev("[...document.querySelectorAll('.gl-flags button')].find((b) => b.textContent === 'Australia').click(); return 1;");
@@ -2109,12 +2123,18 @@ async function sceneGtSound() {
     check('and locked under the brakes they are over it', lock.tyres > lock.engine && lock.tyres > roll.tyres + 18, JSON.stringify(lock));
     /* A hard stop the way it is driven, with the brakes' own help: three
      * seconds of it changed what came out of the speakers by one decibel on
-     * the owner's machine, and that is where a race car's tyres are heard. */
+     * the owner's machine, and that is where a race car's tyres are heard. It
+     * is heard at the end of the game's own chain and from a foot that was
+     * flat, for a race car on the power is loud in that band itself: from
+     * seven tenths of the pedal and off the car's own wire this said five
+     * decibels where the page had one. */
     const stop = JSON.parse(await ev(`
       const { CarSound, heardOf } = await import('/src/car/carsound.js');
       const { CarModel, CAR_STEP } = await import('/src/car/carmodel.js');
       const { GT3_CARS, GT3_VOICE } = await import('/src/car/specs-gt3.js');
       const { AIDS } = await import('/src/game/gt/help.js');
+      const { MotorAudio } = await import('/src/render/audio.js');
+      const { LOUD } = await import('/src/game/gt/gt.js');
       const SR = 44100; const ground = (x, z, o) => { o.grip = 1; o.rough = 0; o.drag = 0; o.kind = 'tarmac'; }; const out = {};
       const band = async (buf, lo, hi) => { const c = new OfflineAudioContext(1, buf.length, SR); const s = c.createBufferSource(); s.buffer = buf; let n = s; for (const [t, f] of [['highpass', lo], ['highpass', lo], ['lowpass', hi], ['lowpass', hi]]) { const q = c.createBiquadFilter(); q.type = t; q.frequency.value = f; n.connect(q); n = q; } n.connect(c.destination); s.start(); return (await c.startRendering()).getChannelData(0); };
       const db = (d, a, b) => { let q = 0; for (let i = Math.round(a * SR); i < Math.round(b * SR); i += 1) q += d[i] * d[i]; return +(10 * Math.log10(q / ((b - a) * SR) + 1e-12)).toFixed(1); };
@@ -2122,9 +2142,10 @@ async function sceneGtSound() {
         const spec = GT3_CARS[car]; const m = new CarModel(spec, { ground }); Object.assign(m.aids, AIDS[1]); m.auto = true; m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed: 51 });
         const oc = new OfflineAudioContext(1, SR * 3, SR);
         const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
-        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0.5 } }, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: 0.36 });
+        const A = new MotorAudio(); A.attach(ctx, oc.destination); A.enabled = true; A.master.gain.value = 1;
+        const snd = new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: LOUD });
         const h = { loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false, inside: 0 };
-        for (let i = 0; i < 179; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { for (let t = 0; t < 1 / 60; t += CAR_STEP) m.step(CAR_STEP, { throttle: i < 60 ? 0.7 : 0, brake: i < 60 ? 0 : 1, steer: 0, hand: 0, clutch: 0, shift: 0 }); snd.frame(1000 / 60, heardOf(m, h), false); oc.resume(); });
+        for (let i = 0; i < 179; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { for (let t = 0; t < 1 / 60; t += CAR_STEP) m.step(CAR_STEP, { throttle: i < 60 ? 1 : 0, brake: i < 60 ? 0 : 1, steer: 0, hand: 0, clutch: 0, shift: 0 }); snd.frame(1000 / 60, heardOf(m, h), false); oc.resume(); });
         const buf = await oc.startRendering(); const d = buf.getChannelData(0); const b = await band(buf, 1000, 4000);
         let top = 0; for (const x of d) top = Math.max(top, Math.abs(x));
         /* the tyres' band a hundredth of a second at a time, and how much of
@@ -2461,8 +2482,14 @@ async function sceneDrive() {
     check('the film starts with a whole car and ends with the same bent one', crash.whole === 0 && crash.filmN === crash.n && crash.film === crash.live && crash.belly, JSON.stringify(crash));
     check('and the next run is in a whole one', crash.again);
     /* tandem: both halves and the verdict on the two of them */
+    await ev("const m = await import('/src/game/minievents.js'); window.__told = []; m.onMini((e) => { if (e.kind === 'battle') window.__told.push(e.win); }); return 1;");
     const one = JSON.parse(await ev(drive('battle')));
     check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));
+    /* ahead at half way was told as a battle won, and its trophy came up over
+     * the second run of one that was lost */
+    check('and half way is not a battle won', await ev(`${R} const was = r.score; const at = r.round; const say = (a, b) => { r.score = [[{ total: a[0] }, { total: a[1] }], b && [{ total: b[0] }, { total: b[1] }]]; r.round = b ? 1 : 0; return r.tally(); };
+      const half = say([42.3, 42]); const lost = say([42.3, 42], [9.8, 64.4]); const won = say([30, 40], [60, 41]); r.score = was; r.round = at;
+      return window.__told.length === 0 && !half.won && !half.last && !lost.won && lost.last && won.won;`));
     const led = await ev(`${R} return r.leading;`);
     /* a key in the first moments of a page is the end of the run's, not its answer */
     await sleep(400);
@@ -4167,8 +4194,12 @@ async function sceneGtShots() {
     await run(12);
     const grid = await see();
     check('a race begins with the car from the front', grid.ahead > 3 && grid.shell && grid.dash === 'hidden' && grid.phase === 'grid', JSON.stringify(grid));
+    const plate = "const v = (e) => !e.hidden && getComputedStyle(e).visibility === 'visible'; return [v(r.hud.plate), v(r.hud.tip), r.hud.plate.textContent].join('|');";
+    const named = [await ev(`${GR} ${plate}`)];
     await run(125);
     const seat = await see();
+    named.push(await ev(`${GR} ${plate}`));
+    check('the race is named over that, and what to press is said from the seat', /^true\|false\|Ryusei Ring\d laps?[A-Z]\w+Assisted$/.test(named[0]) && /^false\|true/.test(named[1]), named.join(' '));
     check('and the seat is the driver\'s well before the lights are out', seat.ahead < 1 && seat.far < 1.5 && seat.phase === 'grid' && seat.t < 2.4 && seat.dash === 'visible', JSON.stringify(seat));
     await run(260);
     /* a race that is over a hundred metres on */
@@ -4176,13 +4207,23 @@ async function sceneGtShots() {
     check('over the line', over.flag > 0 && over.end > over.flag + 3 && over.home === true, JSON.stringify(over));
     await run(20);
     const still = await see();
-    await run(210);
+    const word = "const h = r.hud; const d = r.player; return { word: h.call.textContent, band: Boolean(h.band && h.band.isConnected), off: h.band ? h.band.classList.contains('is-off') : null, under: h.band ? Boolean(h.band.compareDocumentPosition(h.race) & 4) : false, paper: Boolean(h.paper), place: d.place, first: d.place <= 3 && !d.penalty };";
+    const flags = [await ev(`${GR} ${word}`)];
+    await run(90);
+    /* (the words are looked at ten times a second, by the clock on the wall) */
+    await new Promise((ok) => setTimeout(ok, 150));
+    await run(1);
+    flags.push(await ev(`${GR} ${word}`));
+    await run(120);
+    flags.push(await ev(`${GR} ${word}`));
     const round = await see();
     check('the lens stays a moment and then goes round to the front of it', still.ahead < 1 && round.ahead > 3 && round.shell && round.state === 'race' && round.dash === 'hidden', `${JSON.stringify(still)} ${JSON.stringify(round)}`);
     await snap(page, 'gt-flag');
     await ev(`${GR} r.endAt = r.t + 60; r.prefs.next = -1; r.suggest = () => { r.prefs.next = 3; }; const w = r.race; const home = w.runHome.bind(w); w.runHome = () => { const l = home().filter((q) => q !== r.player); l.splice(1, 0, r.player); r.player.place = 2; return l; }; r.key('Enter'); return 1;`);
     await run(4);
+    check('and the band is not over the results', await ev(`${GR} return !r.hud.band && !document.querySelector('.gt-band, .gt-paper');`));
     const res = await ev(`${GR} const b = document.querySelector('.gt-res .gs-next'); return { state: r.state, said: b ? b.textContent : '', in: b ? b.getBoundingClientRect().right <= document.querySelector('.gt-res').getBoundingClientRect().right : false, lit: (document.querySelector('.gt-res .is-pick') || {}).textContent, call: document.querySelector('.gt-call').classList.contains('on') };`);
+    check('the flag is out over the road, with the place on it and paper in the air for one of the first three', flags[0].band && flags[0].under && !flags[0].off && /Finish!|You win!/.test(flags[0].word) && flags.every((q) => q.paper === q.first) && (flags[0].word === 'You win!' || flags[1].word === `P${flags[1].place}`) && flags[2].off, JSON.stringify(flags));
     check('a press is the results there and then, with nothing left on the road', res.state === 'done' && !res.call, JSON.stringify(res));
     check('and quicker rivals are offered, by name, with Race again still under the finger', res.said === 'Quicker rivalsState' && res.in && /^Race again/.test(res.lit), JSON.stringify(res));
     await snap(page, 'gt-next');
@@ -4197,6 +4238,51 @@ async function sceneGtShots() {
       const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; r.result = { place: ${place}, list: { length: 12 } }; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
       check(`${place} of 12 at ${level} that says ${next} is offered ${said || 'nobody else'}`, b === said, b);
     }
+    /* Lost: dug in along a fence at a walk, which is not standing still and was
+     * told nothing, and the wrong way round. With all of the help they are put
+     * back; the rest are told, by what is in their hands. */
+    const lost = await ev(`${GR} const read = r.hands.read.bind(r.hands); const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); const go = (n) => { for (let i = 0; i < n; i += 1) window.__go(1000 / 60, null, false); };
+      const said = async () => { await wait(130); go(1); return r.hud.box.textContent; }; const out = [];
+      r.hands.read = (...a) => Object.assign(read(...a), { throttle: 1, brake: 0, steer: 0, hand: 0 });
+      for (const help of [0, 3]) {
+        r.prefs.help = help; r.prefs.rivals = 0; r.lesson = null; r.start(true); r.laps = 9; for (let i = 0; i < 900 && r.race.phase === 'grid'; i += 1) go(1); go(300);
+        const c = r.player; const m = c.model; const R = r.R; let backs = 0; const back = r.rescue; r.rescue = (own) => { backs += own ? 1 : 0; };
+        /* on the road with the gas not touched it is told what to press */
+        const gas = r.hands.read; r.hands.read = (...a) => Object.assign(gas(...a), { throttle: 0 }); r.race.placeCar(c, c.s, R.lineD[c.at.i], 0); r.hud.tip.hidden = true; r.tipMs = 0; r.hud.hush(); go(200); await wait(130); go(1); const go1 = r.hud.tip.hidden ? 'no tip' : r.hud.tip.textContent; await said(); const none = !r.hud.note.hidden; r.hands.read = gas; go(120); const gone = r.hud.tip.hidden;
+        out.push(/to go/.test(go1) && !none && gone ? true : [go1, none, gone].join('~'));
+        const crawl = async (secs, at) => { const x = m.x; const z = m.z; for (let i = 0; i < secs * 60; i += 1) { at(i); go(1); } };
+        const [x, z] = [m.x, m.z]; const [hx, hz] = [m.hx, m.hz];
+        /* a walk: seven metres there in five seconds, and shaken as it goes */
+        await crawl(4, (i) => m.reset({ x: x + (hx * i * 1.3) / 60, z: z + (hz * i * 1.3) / 60, hx, hz, speed: i % 3 ? 1 : 2.4 }));
+        const dug = /Back on the track/.test(await said()); const early = backs;
+        await crawl(2, (i) => m.reset({ x: x + (hx * (240 + i) * 1.3) / 60, z: z + (hz * (240 + i) * 1.3) / 60, hx, hz, speed: 1 })); const dugBack = backs; backs = 0;
+        await crawl(0.2, () => m.reset({ x, z, hx, hz, speed: 20 }));
+        const k = c.at.i; const wrong = [];
+        for (let i = 0; i < 60 * 9.5; i += 1) { c.wrong = i / 60; m.reset({ x, z, hx: -R.hx[k], hz: -R.hz[k], speed: 12 }); go(1); if (i === 120) { wrong.push(/Wrong way/.test(await said())); } if (i === 60 * 8) { wrong.push(/Back on the track/.test(await said())); } }
+        out.push([help, dug, early, dugBack, ...wrong, backs].join()); r.rescue = back;
+      }
+      r.hands.read = read; return out;`);
+    check('dug in or the wrong way round, all of the help puts them back', /^0,true,0,1,true,true,[1-9]/.test(lost[1]), lost[1]);
+    check('and with less of it they are told how', /^3,true,0,0,true,true,0/.test(lost[3]), lost[3]);
+    const words = await ev(`${GR} const H = r.hud; const c = r.player; const m = c.model; const R = r.R; const out = {};
+      const go = (n) => { for (let i = 0; i < n; i += 1) window.__go(1000 / 60, null, false); };
+      r.rescued = -99; r.rescue(); go(2); out.back = !H.note.hidden && H.note.textContent;
+      H.tip.textContent = 'W to go'; H.tip.hidden = false; H.tell('Wrong way', 400, true); out.under = getComputedStyle(H.tip).visibility; H.tell('Ghost on', 1); go(4); out.over = getComputedStyle(H.tip).visibility; H.tip.hidden = true;
+      const read = r.hands.read; r.hands.read = (...a) => Object.assign(read.apply(r.hands, a), { throttle: 0, brake: 1, steer: 0, hand: 0, clutch: 0, shift: 0 });
+      const k = c.at.i; m.reset({ x: R.x[k], z: R.z[k], hx: R.hx[k], hz: R.hz[k], speed: 0 }); r.backing = 0; const { manual } = r.prefs; const was = r.driving; r.driving = true; r.prefs.manual = false; for (let i = 0; i < 240 && m.gear >= 0; i += 1) go(1); H.tick(5000); r.backing = 0; await new Promise((ok) => setTimeout(ok, 130)); go(2);
+      out.gear = m.gear; out.box = H.dash.classList.contains('is-back'); out.told = !H.note.hidden && H.note.textContent; r.hands.read = read; r.prefs.manual = manual; r.driving = was; return out;`);
+    /* a race car dives by half a degree: from behind it is shown as one that
+     * moves on its springs, and to its own driver as it is */
+    const sprung = await ev(`${GR} const { car } = r.cars.bikes[r.me]; const { POSE } = await import('/src/car/drawncar.js'); const was = car.sat; const p = new Float32Array(POSE); p[3] = 1;
+      const B = car.body;
+      /* (the road level under it, so that all of it is the springs') */
+      const at = (sat, dive, roll) => { car.sat = sat; p[5] = dive; p[6] = roll; const a = (-(B.axleF - B.axleR) * dive) / 2; const b = (roll * (car.track[0] + car.track[1])) / 2; p.set([a - b, a + b, -a - b, b - a], 8); car.put(p); return [car.lean.rotation.z, car.lean.rotation.x].map((v) => +((v * 180) / Math.PI).toFixed(2)); };
+      const out = { dive: at(false, -0.0105, 0), most: at(false, -0.2, 0.3), roll: at(false, 0, 0.013), seat: at(true, -0.0105, 0.013) }; car.sat = was; return out;`);
+    check('its springs are seen from outside, and are not a boat\'s', sprung.dive[0] < -1.1 && sprung.dive[0] > -1.9 && sprung.roll[1] > 1.2 && sprung.most[0] > -2.2 && sprung.most[1] < 2.8 && Math.abs(sprung.seat[0] + 0.78) < 0.03, JSON.stringify(sprung));
+    check('put back on the track, it says so', words.back === 'Back on the track', JSON.stringify(words));
+    check('what to press is put aside while something is the matter', words.under === 'hidden' && words.over === 'visible');
+    check('and reverse is a gear in a box of its own, and said', words.gear < 0 && words.box === true && words.told === 'Reverse gear');
+    check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -5255,7 +5341,9 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
         await ev(`${R} r.begin('run'); return 1;`);
         await until(`${R} return r.state === 'run' || r.state === 'count';`, 30000);
         await sleep(1500);
-        await ev(`${R} r.held = false; r.finish(); return 1;`);
+        /* the award asks for a run with a slide in it (minigoals.js), which
+         * nobody drives here, so the judge is told of one */
+        await ev(`${R} r.held = false; r.me.judge.best = 300; r.finish(); return 1;`);
       } else if (game === 'bike') {
         await page.tap('Enter');
         await until(`${R} return !r.sheet;`, 10000);

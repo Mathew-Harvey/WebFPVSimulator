@@ -54,9 +54,11 @@ const LAYERS = [2100, 4100, 6700];
 const SQ = 0.72;
 const SC = 0.8;
 /* A race car's: heard from the edge of its grip on, and all there not far
- * past it, over an engine that stands back for it by a third. Three
- * seconds of the brakes from 185 were one decibel in all that was heard. */
-const EDGE = { from: 0.8, all: 0.42, level: 1.45, under: 0.34 };
+ * past it, over an engine that stands back for it by half. Three seconds of
+ * the brakes from 185 were one decibel in all that was heard, and are five:
+ * scripts/minigames-check.js gtsound holds them to four, at the end of the
+ * game's own chain and with its own player's hands. */
+const EDGE = { from: 0.8, all: 0.42, level: 2.02, under: 0.55 };
 /* as many times a second as a race car's brakes are let go and taken again */
 const CHATTER = 13;
 const REVS = 36;
@@ -691,7 +693,7 @@ export class CarSound {
     let cry = 0;
     /* the brakes at the edge: the tyre bitten, let go, and bitten */
     this.bite = h.abs > 0 && this.slick ? (this.bite + (dtMs * CHATTER) / 1000) % 1 : 0;
-    const bit = this.bite > 0.55 ? 1 - 0.7 * h.abs : 1;
+    const bit = this.bite > 0.55 ? 1 - 0.55 * h.abs : 1;
     for (let i = 0; i < 3; i += 1) {
       const push = one ? (i ? gone : 0) : (i === 0 ? h.pushF : (i === 1 ? h.pushL : h.pushR));
       const skid = one ? slid : (i === 0 ? h.skidF : (i === 1 ? h.skidL : h.skidR));

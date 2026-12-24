@@ -30,7 +30,7 @@
 import { mapById } from '../../maps/registry.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { VENUES } from '../../maps/gtring/venues.js';
-import { CarFx, smokeIn } from '../../car/fx.js';
+import { CarFx, rubber, smokeIn } from '../../car/fx.js';
 import { driftersOf } from './attach.js';
 import { Drive } from './drive.js';
 import {
@@ -84,9 +84,10 @@ export function driftOf(dh, map) {
     guests: driftersOf(dh, map).guests,
     self: dh.self,
     clear: (a, b) => dh.clear(a, b) && overWalls(a, b),
+    shadows: dh.shadows,
     fxFor: (most) => {
       const fx = new CarFx({
-        ...smokeIn(map.light && map.light.night), most, skids: true,
+        ...smokeIn(map.light && map.light.night), most, skids: true, ribs: rubber(most),
       });
       if (dh.veil) {
         dh.veil(fx);

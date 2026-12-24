@@ -2506,6 +2506,7 @@ export default {
 "8ht25c": "Er bremst, du lenkst.",
 "inxzhg": "Schnellere Gegner",
 "ci0qrk": "Langsamere Gegner",
+"6r77sg": "Rückwärtsgang",
 "177vyfg": "Bronze-Runde",
 "18zwqf1": "Silber-Runde",
 "1wpkmvy": "Gold-Runde",
@@ -7527,5 +7528,7 @@ export default {
 "5xl2so": "{0} vor deinem Bestwert",
 "1iwrmw3": "{0} hinter deinem Bestwert",
 "1ppa1is": "Gleichauf mit deinem Bestwert",
-"167wpwa": "Kurve für Kurve"
+"167wpwa": "Kurve für Kurve",
+"1ismejn": "Noch mal filmen",
+"1h6xxd3": "Flagge hinzufügen"
 };

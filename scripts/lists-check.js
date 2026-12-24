@@ -342,8 +342,8 @@ try {
   check('and a better run in the meantime is the one that waits', waits && waits.ms === 111800 && waits.name === 'Nova', JSON.stringify(waits));
   await lists('dhsteps', 'assist');
   await loaded();
-  /* one of the sheet's own buttons, where the arrows and a pad reach it */
-  const AGAIN = "[...document.querySelectorAll('.gs-more button')].find((b) => b.textContent.trim() === 'Try again')";
+  /* the sheet's own big button, where the arrows and a pad reach it */
+  const AGAIN = "[...document.querySelectorAll('.gs-go, .gs-more button')].find((b) => b.textContent.trim() === 'Try again')";
   check('the Leaderboard page says so too, and can be asked again', /not answering/.test(await text('.gl-rows')) && await ev(`return Boolean(${AGAIN});`), await text('.gl-rows'));
   check('with its button whole', await ev(`const b = ${AGAIN}; return b.offsetWidth > 100 && b.scrollWidth <= b.clientWidth;`));
   await shots('list-away');

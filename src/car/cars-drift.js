@@ -913,7 +913,24 @@ const EIGHT_BODY = {
     S.tube('steel', [1.16, 0.985, 0], [1.235, 0.985, 0], 0.062, 14);
     S.box('rubber', [1.185, 0.86, -0.056], [1.22, 0.985, 0.056]);
     const hood = (q) => [q[0] - 0.1 * (q[1] - 1.03) / 0.13, q[1], q[2] * (1 - 0.18 * (q[1] - 1.03) / 0.13)];
-    S.box('accent', [0.66, 1.03, -0.2], [1.14, 1.135, 0.2], hood);
+    /* It is looked at from behind for a whole run in the driver's seat, so it
+     * falls away to the back and has something there: a plate with its bolts,
+     * the throttle's arm across it, and a stripe over the top. */
+    const back = (q) => {
+      const u = Math.max(0, Math.min(1, (1.14 - q[0]) / 0.48));
+      const [x, y, z] = hood([q[0], 1.03 + (q[1] - 1.03) * (1 - 0.34 * u * u), q[2]]);
+      return [x, y, z * (1 - 0.22 * u * u)];
+    };
+    for (let i = 0; i < 3; i += 1) {
+      const x = 0.66 + i * 0.16;
+      S.box('dark', [x, 1.03, -0.2], [x + 0.16, 1.135, 0.2], back);
+      S.box('accent', [x, 1.133, -0.062], [x + 0.16, 1.139, 0.062], back);
+    }
+    S.box('steel', [0.652, 1.044, -0.125], [0.662, 1.092, 0.125]);
+    for (const z of [-0.105, 0.105]) {
+      S.tube('ink', [0.654, 1.068, z], [0.646, 1.068, z], 0.011, 8);
+    }
+    S.tube('red', [0.648, 1.068, -0.07], [0.648, 1.068, 0.07], 0.009, 8);
     S.box('dark', [1.13, 1.042, -0.172], [1.142, 1.125, 0.172], hood);
     for (const z of [-0.1, 0, 0.1]) {
       S.tube('red', [1.13, 1.084, z * 0.95], [1.14, 1.084, z * 0.95], 0.032, 12);

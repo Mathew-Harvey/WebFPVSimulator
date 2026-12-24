@@ -360,7 +360,7 @@ export class Drive {
     this.group = new THREE.Group();
     this.group.name = 'drive';
     (env.scene || dh.map.scene).add(this.group);
-    this.fx = dh.fxFor(this.lite ? 200 : 420);
+    this.fx = dh.fxFor(this.lite ? 200 : 700);
     this.group.add(this.fx.group);
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
@@ -1791,10 +1791,10 @@ export class Drive {
      * the next step down and never two */
     const good = v.total >= 60 && !v.spins && v.hits < 2 && this.mode !== 'battle';
     if (good && this.helped === true) {
-      return 'That was a drift. Set Help to Halfway when you want more angle, and the points that come with it.';
+      return 'That was a drift. Set Assists to Halfway when you want more angle, and the points that come with it.';
     }
     if (good && this.helped === 'half') {
-      return 'You held that yourself. Set Help to Manual, and it is all yours.';
+      return 'You held that yourself. Set Assists to Manual, and it is all yours.';
     }
     const miss = [
       [40 - v.line, 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'],
@@ -3164,7 +3164,7 @@ export class Drive {
 
   seated() {
     if (!this.cabin) {
-      this.cabin = new Cabin(this.drawn.me);
+      this.cabin = new Cabin(this.drawn.me, this.dh.leaf);
       this.cabin.show(false);
       this.cams.cabin = this.cabin;
     }

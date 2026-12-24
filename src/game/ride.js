@@ -955,7 +955,7 @@ export class Ride {
     H.box.parentNode.append(host);
     setTimeout(() => host.remove(), 600);
     const card = this.card ? [this.card.el, this.card.el] : [];
-    return rehearse('ride', host, [H.flash, H.flash, H.flash, H.split.parentNode, H.split.parentNode, H.speed.parentNode, ...card], (c, n) => {
+    const now = rehearse('ride', host, [H.flash, H.flash, H.flash, H.split.parentNode, H.split.parentNode, H.speed.parentNode, ...card], (c, n) => {
       if (n < 3) {
         c.textContent = tr(n ? 'New best!' : 'Finish!');
         c.append(el('small', '', '+250'));
@@ -974,6 +974,11 @@ export class Ride {
         c.querySelector('.surf-learn-says').textContent = tr('Lean into the bend, and hold it');
       }
     });
+    /* done before: nothing was put in it, so it does not stay for the clock */
+    if (!now) {
+      host.remove();
+    }
+    return now;
   }
 
   /* The page is done with: to the gate, the pedal up first. */
@@ -1077,7 +1082,7 @@ export class Ride {
           },
         },
         {
-          name: 'Help',
+          name: 'Assists',
           value: MODE_NAMES[this.mode],
           small: this.mode === 'assist' ? 'It brakes for the corners. You pick the line.' : 'The brakes and the line are both yours.',
           turn: () => this.takeMode(this.mode === 'assist' ? 'manual' : 'assist'),

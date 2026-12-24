@@ -195,9 +195,9 @@ export function paintCockpit(B, L, size = 2048, land = LAND) {
     P.fill([[s * 0.4, 0], [s * 0.45, 0], [s * 0.49, 0.0882], [s * 0.44, 0.0882]], B3[0], null);
     P.fill([[s * 0.47, 0], [s * 0.6, 0], [s * 0.6, 0.0882], [s * 0.51, 0.0882]], B3[0], null);
   }
-  P.text('WEBFPV', 0, 0.036, 0.05, CREAM, { ink: 0.006, wide: 0.95, skew: -0.18 });
-  P.text(name, -0.28, 0.036, 0.042, B3[0], { wide: 0.85 });
-  P.text(name, 0.28, 0.036, 0.042, B3[0], { wide: 0.85 });
+  P.text('WEBFPV', 0, 0.031, 0.05, CREAM, { ink: 0.006, wide: 0.72, skew: -0.18 });
+  P.text(name, -0.35, 0.031, 0.044, B3[0], { wide: 0.68 });
+  P.text(name, 0.28, 0.031, 0.044, B3[0], { wide: 0.68 });
   P.rect(-0.6, 0, 0.6, 0.0055, INK, 'matte');
 
   /* THE DOOR, its foot at 0 and the car's nose to the right */

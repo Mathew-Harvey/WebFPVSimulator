@@ -5252,11 +5252,11 @@ const GROUND = {
     again: 'A fresh run from the start gate. R does the same.',
     cam: 'The bot quad filming you, or your own helmet. V does the same.',
     camRoom: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.',
-    mode: ['Help', 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. Each keeps its own best. M does the same.'],
+    mode: ['Assists', 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. Each keeps its own best. M does the same.'],
     more: [['Steady cam', 'ride-steady', 'Takes the shake out of the helmet view, or puts it back. C does the same.'], BODY_CONTROLS_ROW],
     ghost: 'Who rides beside you: your best run, or a rider on a medal\'s time.',
     ghostWord: 'Beside you',
-    setUp: 'Your bike, the help and the camera.',
+    setUp: 'Your bike, the assists and the camera.',
     stop: 'Off the bike and back on your quad.',
     ends: 'Ends the ride.',
   },
@@ -5265,11 +5265,11 @@ const GROUND = {
     again: 'Three fresh waves, from the next one in. R does the same.',
     cam: 'The bot quad, or your own eyes. V does the same.',
     camRoom: 'The bot quad, your own eyes, or the camera of a friend who is filming you. V does the same.',
-    mode: ['Help', 'Assisted holds your line along the wave when you let go. Manual leaves it all to you. M does the same.'],
+    mode: ['Assists', 'Assisted holds your line along the wave when you let go. Manual leaves it all to you. M does the same.'],
     more: [BODY_CONTROLS_ROW],
     solo: [['Waves', 'ride-size', 'Clean, Heavy or Giant. A new heat starts. Only Heavy goes on the list.']],
-    setUp: 'Another spot, other waves, your colours and the help.',
-    setUpRoom: 'Your colours, the help and the camera.',
+    setUp: 'Another spot, other waves, your colours and the assists.',
+    setUpRoom: 'Your colours, the assists and the camera.',
     stop: 'Off the board and back on your quad.',
     ends: 'Ends the heat.',
   },
@@ -15638,6 +15638,9 @@ export class Ui {
     }
     this.mapGamePick = false;
     this.endFightPick();
+    /* rules set on the game's own page go with it: a quad page backed out of
+     * left them behind for the next flight's pause */
+    this.dogfight = null;
     if (this.onUiSound) {
       this.onUiSound('back');
     }

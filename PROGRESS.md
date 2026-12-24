@@ -82251,3 +82251,15 @@ not run.
 LATENCY: the bars answer SOONER. The first answer to a stick or a key is on the same step it was, and the smoothing after it is 40
 a second instead of 24. No draw, triangle or texture is added. Against the bike he rode, timed in turn with no GPU here, so a proxy: Mont
 Renard at five places, Low 321 ms against 321, Medium 704 against 705. A frame of the player's own bike in script 0.05 ms, both.
+
+## 2026-12-24: the bikes' clock stopped restyling the page
+
+The release thread timed `test` on the owner's PC with the processor slowed four times: Plan du Loup was the one track of eight it held
+back, with only half of a frame in script. By counting, that track draws no more on Low than Steinbock beside it (55 to 140 calls).
+What the page did besides drawing was the clock: `textContent` takes a text node out and puts another in, the page has rules
+that ask what a thing holds, and so the browser worked out the styles of the whole HUD again on every frame. The words are written over in the
+node that is there now. Drift and GT already did this; surf did not and its thread is told.
+
+Measured here over 14 s of riding, a frame: styles 1.07 ms before and 0.12 after, script and layout the same. LATENCY: about 0.9 ms
+of main thread a frame LESS, on every bike track and preset, more on a slower processor. Whether Plan du Loup is freed by it is for a second
+reading on that PC. `minigames-check --only=rideloads` holds it: the clock runs and no node is put in for it.

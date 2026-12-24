@@ -2718,7 +2718,15 @@ export class Ride {
     const put = (k, node, text) => {
       if (H.last[k] !== text) {
         H.last[k] = text;
-        node.textContent = text;
+        /* the words are written over in the text that is there: textContent
+         * takes a node out and puts one in, and the page then works out the
+         * whole HUD's styles again, for the clock, every frame */
+        const was = node.firstChild;
+        if (text && was && was.nodeType === 3 && !was.nextSibling) {
+          was.data = text;
+        } else {
+          node.textContent = text;
+        }
       }
     };
     const replay = Boolean(this.edit);

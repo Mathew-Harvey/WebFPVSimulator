@@ -83899,8 +83899,6 @@ Checked on the tree joined with the release branch: `check:surf` 134 (two new), 
 27, `check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`,
 `achievements-check` 11, lints preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it.
 
-## 2026-12-24, 17:55Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
-
 ## 2026-12-24, The bikes, the next round: the view from behind, the finish, the film, and what a frame costs
 
 Still the owner's 14:57Z ("keep critically reviewing your work and improving") and 11:53Z ("then make the code faster").
@@ -83976,7 +83974,7 @@ Latency, by count and not by a clock (no GPU here): smoke coloured pixels as a s
 one bend at Hoshizaka in turn with the build before. Low 0.145 to 0.132, most 0.365 to 0.298. High 0.108 to 0.126, most
 0.272 to 0.277. No draw, pass or texture added.
 
-## 2026-12-24, 18:15Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
+## 2026-12-24, 17:55Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
 
 Mat's "keep critically reviewing your work and improving". Races watched from behind, from the seat and on Low, on nine circuits between them.
 
@@ -84014,3 +84012,14 @@ Not run: `npm run verify`.
 - ACHIEVEMENTS SAID "0 of 45" on a tab that shows one game's nine: each game's heading now has its own count.
 - AT 4K THE CONTROLS PAGE, THE STEAM OFFER, "SET THE SHOOT" AND THE NAME BOX OVER A RIDE were still their 1080p sizes: they grow with the
   window now. The quad picker that "Film it" passes through is the quad's own page and is left as it was.
+
+## 2026-12-24, 18:40Z: GT, night round J: a phone's results, and the car a little lower
+
+- On a phone the end of the results is behind the buttons, and whoever came home eighth or later was not in them. A second and a half after they come
+  up the page goes down as far as one's own line, unless it has been moved by hand, and at once with reduced motion.
+- `check:loud` on the release branch found the car at the limit, 11.0 and 9.5 dB over a hovering quad since its tyres were made louder. Everything of it
+  is 1.5 dB lower (LOUD, `src/game/gt/gt.js`), engine and tyres alike: 7.7 here. The limit is what it was.
+
+Latency: none, one timer on the results.
+Checked on the tree joined with the release branch: `minigames-check` gttouch (one new at three sizes; the first of it failed for asking at the row's
+tilted edge), gtsound, gt, gtfilm, gtshots, gtload, `check:loud --only=gt`, `lint:preload`. Not run: `npm run verify`.

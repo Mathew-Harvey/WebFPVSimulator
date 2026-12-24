@@ -79681,3 +79681,48 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 
 - Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
 - Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.
+
+## 2026-12-24 | bugs | Scheduled bug board run: nothing reproduced as a code defect
+
+- Ask: the scheduled bug board run, "pull all bug tickets from the webfpv bug board ... if you can reproduce, then find the root cause, and fix it, then write tests to ensure the bug never happens again". Read with the token the run carries, with curl: `GET /board/api/bugs?status=open&limit=200` and `status=in_progress`, then each open ticket's full report (`GET /board/api/bugs/:id`); and, as the control for the radio ticket below, the full report of the 635 closed tickets the `fixed` and `wontfix` lists hold for every kind but `tune` (the list stops at 200 a kind, so `wontfix` feel is its latest 200). Branch `claude/awesome-ramanujan-oksg4n`, at origin/main (78e5575) after `git fetch origin main` in the simulator and the board; in each the branch and its main were the same commit and the merge base was found.
+- Open at 2026-12-24 00:11Z: 19, filed 2026-12-23 00:53Z to 18:58Z: 10 `feel`, 6 `tune`, 2 `report` (room reports), 1 `wrong`. None in progress. Every flight report is module 7a2760f2bbe21aea, main's `dist/sim.wasm`. Production served main 78e5575 byte for byte (index.html, src/main.js, src/input/input.js, src/ui/ui.js; page Last-Modified 2026-12-23 09:15:37Z).
+- No bug board record of 2026-12-21 or 2026-12-23 is on main; not looked for elsewhere.
+
+### bug-aa5ce87a, "controller pitch not working": the radio did not send pitch. Not a code defect
+
+- A BETAFPV LiteRadio 2 SE on a Chromebook (Chrome 158, `CrOS x86_64 14541.0.0`), listed as `STMicroelectronics BETAFPV Joystick (Vendor: 0483 Product: 5750)`, no mapping, 8 axes, 16 buttons, on the AETR guess (roll 0, pitch 1, throttle 2, yaw 3), filed from the calibrate screen. In 43 s of flight and everything since the page saw the pad, axis 0 went from -1 to 1, axis 2 from -1 to 1, axis 3 from -0.36 to 1, and axis 1 and axes 4 to 7 read exactly 0 the whole time; only button 7 changed. The sim's own check had already called pitch dead (`check.dead: ["pitch"]`) and the pilot had been on Stick help for 30 s.
+- The control: bug-834514b4 (2026-12-21), the same id, the same eight axes, on the same Chromebook build, read pitch on axis 1 from -1 to 1. Across the 635 closed tickets, every other BETAFPV joystick that listed its axes moved axis 1. So the browser and this page take pitch from this radio where it sends it, and this one did not send it on any axis: the radio's pitch gimbal or its channel output, which no calibration can reach.
+- Read, not changed: the wizard's sweep step names an axis that never moved only on a radio with exactly four axes (the `need - 1` hint in `calHint`), so on this eight axis radio it would say "Full travel on 3 of 4 axes so far" and nothing more. The flight banner and Stick help do say it, and the pilot was there. A wording change for the sweep, not a defect, and not made in a run that has nothing to push.
+
+### bug-54844314, a GameSir pad on Android: "I can't finish the calibration ... it doesn't let me save". Not reproduced
+
+- A `GameSir-Tegenaria Lite (Vendor: 3537 Product: 1093)` on Chrome for Android, no mapping, 6 axes, 17 buttons, a saved calibration (yaw 0, throttle 1, roll 2, pitch 3), Pad throttle on Whole stick, so its sprung throttle rests at half. Axes 4 and 5 are the triggers, 0 to 1, swept in flight and read by nothing (`stray: [4, 5]`). The pilot's words: the triggers are axes 5 and 6 on the strip, they "only read halfway", yaw is reversed, and the calibration will not finish or save.
+- Driven in Node with the real `InputManager` on that pad (sticks on axes 0 to 3 with a gamepad's signs, the triggers resting at 0 and swept to 1 in the full range step, the throttle let go to the middle after its step as a gamepad's does): the wizard reaches the check step, the guided check takes all four, Save unlocks and the map is stored; the same with a trigger held down during the pitch ask. With the saved map's yaw reversed, Check sticks opened on its own takes yaw pushed right as asked, says "Yaw moved the wrong way, so it is reversed now", and after Save the yaw stick pushed right reads +1. A trigger reads 0 to 1, which is its whole range, drawn from the middle of a cell built for -1 to 1: that is the "halfway". Where the pilot stopped cannot be told from the report, which was filed from the pause menu with the saved map. Not reproduced.
+
+### Read, not fixed
+
+- Room reports, left to the admin view: bug-63bd4d26 (Cobalt Koi 69 reported crushed carbon for words in the listed room Sunnyfield, preset chat, and crushed carbon said nothing in the last 20 lines) and bug-7b89e9a8 (f1azh reported DEPEX for words in their own private room, typed chat off, nothing said).
+- 3D mode on, one more each for the owner's count: bug-c7a83621 (feel, floppy and throttle touchy, an Xbox 360 pad on a calibrated map, which is what 3D mode on a sprung stick does), bug-c496a9a1 (tune, an Xbox 360 pad on the whoop) and bug-bae907fb (tune, a Radiomaster Pocket on the Realistic five inch, "felt floppy").
+- bug-c46dcdd8 (feel, soft): a DJI remote Chrome lists as `HID Interface (STANDARD GAMEPAD Vendor: 2ca3 Product: 1020)`, flown on the standard map with a gamepad's dead centre on Auto, the case the 2026-12-22 run left for the owner because its name does not say radio. Nothing in the note points at the dead centre. Unchanged.
+- bug-294ca924 (feel, twitchy, with every box but two ticked and the word "hi"): an `Unknown Gamepad (Vendor: e502 Product: bbab)` on Windows, which bug-ee2d2ad9 shows is a BETAFPV LiteRadio 4, calibrated, no mapping, so the radio floor on Auto. No fault in its context.
+- The other feel notes, no fault in any context: bug-08a022d9 (twitchy, an EMAX radio, the whoop at Weight 140), bug-2210cd1a and bug-f87a729e (soft, floaty, a Radiomaster Pocket each), bug-9eebf406 (soft, the keyboard), bug-b86e1133 (about right, "luv u"), bug-caab98bc (stiff, bounces back, 670 deg/s rates).
+- The other tunes, kept: bug-29e47789, bug-416f006f, bug-d4755d61, bug-effca1d8 ("much more control over the drone in a tight space and i didn't crash into the ceiling as much", Motor power 80 on the whoop in Angle).
+
+### Checks this turn
+
+- Not run: `npm run verify`, `node scripts/shots.js` and every lint, because no code changed. The only things run were the two reproductions above, in a scratch script outside the tree against main's src/input/input.js. No dashes added.
+
+### The Steam game
+
+- Nothing was reproduced, so there is nothing to check in the repack's `game/` under the rule of 2026-12-03, and it was not attached.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:17:06Z): 19 open, the 19 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id` with curl, status and resolution, 00:17:41Z to 00:17:51Z: 19 updates, 19 answered 200, all `wontfix`, because nothing was fixed. bug-aa5ce87a says the radio sent no pitch on any axis while the same radio on the same Chromebook build did, and how to check the radio on Stick help; bug-54844314 says not reproduced, why a trigger reads "halfway", and how to reverse yaw on Check sticks alone; the room reports are left to the admin view; bug-c7a83621, bug-c496a9a1 and bug-bae907fb say 3D mode was on and where to turn it off; the feel notes and tunes say kept, no code defect. Afterwards (00:17:52Z) the board lists 0 open and 0 in progress.
+
+### For the owner
+
+- Nothing to push and nothing waiting on a word. This record is on `claude/awesome-ramanujan-oksg4n` only, because a push to main is a deploy and the standing rule covers a fix.
+- Still open from earlier runs: a DJI remote listed as a standard gamepad (`HID Interface`, vendor 2ca3) is flown on Auto with a gamepad's dead centre, one more today (bug-c46dcdd8); and three more with 3D mode on.
+- The sweep step's hint for an axis that never moved is only given on a four axis radio; on an eight axis radio with a stick it does not send (bug-aa5ce87a) the step says only "Full travel on 3 of 4 axes so far". A wording change if wanted.
+- No verification scale was picked by the owner for this turn; nothing changed in code, so none is needed.

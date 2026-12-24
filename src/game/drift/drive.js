@@ -3296,7 +3296,8 @@ export class Drive {
     const l = Math.hypot(hx, hz) || 1;
     p[3] = hx / l;
     p[4] = hz / l;
-    p[6] = mix(5) / 1000;
+    /* its height is not kept, so it leans and no more: it drives on */
+    p[6] = clamp(mix(5) / 1000, -0.4, 0.4);
     p[7] = mix(6) / 100;
     /* in the driver's own lap it is in the way */
     const near = Math.hypot(p[0] - this.me.car.x, p[2] - this.me.car.z) < 3.4;

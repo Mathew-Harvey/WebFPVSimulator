@@ -2156,6 +2156,26 @@ async function sceneDrive() {
     await page.tap('KeyR');
     check('R is the line again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden;`, 5000));
     check('with the best run beside it as a ghost', await ev(`${R} return Boolean(r.ghostRun && r.ghostRun.total === ${run.total});`));
+    /* A crash is what the hit makes of it (src/car/tumble.js), and the car is
+     * bent where it was hit, live and in the film alike. */
+    const crash = JSON.parse(await ev(`${R} const { at } = await import('/src/game/drift/course.js');
+      r.begin('run'); r.held = false; r.countSaid = 0; r.state = 'run'; const c = r.me.car; const hands = r.readHands;
+      r.readHands = () => Object.assign(r.me.input, { throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0 });
+      const go = (n) => { for (let i = 0; i < n; i += 1) r.frame(16.7, null, false); };
+      const p = at(r.C, r.me.on.s, 0, {}); let side = 1; const gap = (k) => r.walls.ray(p.x, p.z, -p.hz * k, p.hx * k, 40);
+      if (gap(-1) < gap(1)) side = -1;
+      const d = gap(side); c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx, hz: p.hz, speed: 3 }); go(50);
+      c.reset({ x: p.x, z: p.z, y: p.y, hx: -p.hz * side, hz: p.hx * side, speed: 22 }); go(50);
+      const D = r.drawn.me; const sum = () => { let q = 0; const A = D.shell.geometry.attributes.position.array; for (let i = 0; i < A.length; i += 1) q = (q * 31 + Math.round(A[i] * 1e5)) | 0; return q; };
+      const o = { d, hits: D.dents ? D.dents.blows.length : 0, hard: D.dents ? D.dents.blows[0] && D.dents.blows[0].hard : 0, v: c.speed, on: r.loose.bits.length, live: sum() };
+      c.reset({ x: p.x, z: p.z, y: (p.y || 0) + 1.6, hx: p.hx, hz: p.hz, speed: 4 }); c.roll = Math.PI; c.tumble.take(true); go(40);
+      o.over = c.tumble.on && D.over && D.belly.visible && !D.shade.visible; o.roof = D.dents.blows.some((b) => b.top); { const P = D.dents.near.base.attributes.position.array; const M = D.dents.near.moved; o.down = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > 1.15) o.down = Math.min(o.down, M[i + 1]); } o.live = sum(); o.n = D.dents.blows.length;
+      r.done(); go(2); o.whole = D.dents.blows.length; const e = r.take.edit; e.t = e.end - 60; go(5); o.film = sum(); o.filmN = D.dents.blows.length; o.belly = D.belly.visible;
+      r.readHands = hands; r.held = true; r.grid(); o.again = D.shell.geometry === D.shapes.shell; return JSON.stringify(o);`));
+    check('a wall met square at eighty stops the car and bends it', crash.hits > 0 && crash.hard > 12 && crash.v < 8, JSON.stringify(crash));
+    check('one on its roof is drawn on its roof, with an underneath and no shade', crash.over && crash.roof && crash.down < -0.01, JSON.stringify(crash));
+    check('the film starts with a whole car and ends with the same bent one', crash.whole === 0 && crash.filmN === crash.n && crash.film === crash.live && crash.belly, JSON.stringify(crash));
+    check('and the next run is in a whole one', crash.again);
     /* tandem: both halves and the verdict on the two of them */
     const one = JSON.parse(await ev(drive('battle')));
     check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));

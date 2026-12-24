@@ -29,7 +29,7 @@ const SHOW_MS = 4600;
 
 const CSS = `
 #mini-toasts { position: fixed; top: 92px; right: clamp(12px, 1.6vw, 28px); z-index: 70; pointer-events: none;
-  display: flex; flex-direction: column; gap: 10px; font-family: var(--ui-font, system-ui, sans-serif); }
+  display: flex; flex-direction: column; gap: 10px; font-family: var(--ui-font, system-ui, sans-serif); zoom: var(--ui-k, 1); }
 .mini-toast { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: center;
   width: min(360px, 80vw); padding: 10px 14px 10px 10px; background: #fffdf4; border: 4px solid #0b1116; box-shadow: 5px 5px 0 #0b1116;
   color: #0b1116; transform: translateX(26px) rotate(1.5deg); opacity: 0; transition: transform .28s cubic-bezier(.2,1.4,.4,1), opacity .2s ease; }

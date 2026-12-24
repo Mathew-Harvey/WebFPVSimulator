@@ -49,7 +49,7 @@ import { closePadRow, holdPadRow, openPadKeys } from './padkeys.js';
 
 const CSS = `
 .gl { position: fixed; inset: 0; z-index: 2147481000; display: grid; place-items: center; padding: 14px; background: rgba(20,18,31,.78); --ri: #1d1a2b; }
-.gl .gs { position: relative; left: auto; top: auto; transform: none; width: min(900px, 100%); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); padding: 20px 24px; }
+.gl .gs { position: relative; left: auto; top: auto; transform: none; width: min(900px, 100%); max-height: calc(var(--vh) - 28px); max-height: calc(100dvh / var(--z) - 28px); padding: 20px 24px; }
 .gl .gs.is-setup { display: grid; grid-template-columns: minmax(0, 350px) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); column-gap: 30px; }
 .gl .gs.is-setup > * { grid-column: 1; } .gl .gs > .gs-tag { justify-self: start; }
 .gl .gs-title { font-size: 38px; } .gl .gs-rows { display: block; }

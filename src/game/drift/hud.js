@@ -27,6 +27,7 @@
 
 import { tr } from '../../i18n/i18n.js';
 import { rehearse } from '../../ui/rehearse.js';
+import { uiScale } from '../../ui/uiscale.js';
 
 const CSS = `
 .dr { --i: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); color: var(--i); z-index: 6; overflow: hidden; }
@@ -135,10 +136,9 @@ const CSS = `
   .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr-x { left: 50%; margin-left: 74px; }
   .dr-flash { top: 44%; }
 }
-/* a big screen at its own size: what is read at a glance is as large as on
- * any other */
-@media (min-width: 2300px) and (min-height: 1250px) { .dr > :is(.surf-learn, .dr-score, .dr-slide, .dr-dial, .dr-map, .dr-vs, .dr-tip, .dr-credit), .dr > .is-rehearsal > :not(.dr-flash) { zoom: 1.33; } }
-@media (min-width: 3000px) and (min-height: 1700px) { .dr > :is(.surf-learn, .dr-score, .dr-slide, .dr-dial, .dr-map, .dr-vs, .dr-tip, .dr-credit), .dr > .is-rehearsal > :not(.dr-flash) { zoom: 1.9; } }
+/* taller than 1080 it grows with the window (src/ui/uiscale.js); the sheets
+ * grow by their own --z (src/ui/gamesheet.js) */
+.dr > :not(.gs, .is-rehearsal), .dr > .is-rehearsal > * { zoom: var(--ui-k, 1); }
 @media (prefers-reduced-motion: reduce) { .dr-x.is-pop { animation: none; } .dr-flash.is-on { transition: none; } }
 `;
 
@@ -274,7 +274,7 @@ export class DriveHud {
   }
 
   drawMap(C) {
-    const k = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    const k = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1) * uiScale();
     const c = document.createElement('canvas');
     c.width = MAP_W * k;
     c.height = MAP_H * k;

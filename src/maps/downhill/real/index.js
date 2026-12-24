@@ -28,7 +28,7 @@
 
 import * as THREE from 'three';
 import { cel } from '../../city/vendored/core/toon.js';
-import { takeCourse } from '../course.js';
+import { pointAt, takeCourse } from '../course.js';
 import { takeGround } from '../ground.js';
 import { buildDownhill } from '../index.js';
 import { DIRT_CODE } from '../light.js';
@@ -38,6 +38,7 @@ import { fileAt } from './hill.js';
 import { forestMeshes } from './forest.js';
 import { greensOf } from './greens.js';
 import { nearMeshes } from './near.js';
+import { buildPuddles } from './puddles.js';
 import { LOOK, realPaint } from './paint.js';
 import { paintRange } from './peaks.js';
 import { farMesh, hillMeshes, trailMeshes } from './terrain.js';
@@ -68,7 +69,7 @@ const SKY = {
     cloud: 0xfff6e8, cloudOpacity: 0.9, cloudShade: 0xa9b8dc, cloudShadeOpacity: 0.6,
   },
   hills: { far: 0xa4bfde, near: 0x7f9fc4 },
-  grade: { shadowTint: 0xb4bce6, lightTint: 0xfff5e2, saturation: 1.14, lift: 0.006, vignette: 0.16, warmth: 0.04 },
+  grade: { shadowTint: 0xb4bce6, lightTint: 0xfff5e2, saturation: 1.14, lift: 0.006, vignette: 0.16, warmth: 0.04, open: 0.75 },
   air: 0xffdcaa,
 };
 
@@ -287,11 +288,21 @@ function handOver(course, spec) {
       litter = nearMeshes(C.I.litter, cel, { low, tier });
       tape = tapeMeshes(C.I.tape, spec.stripes || [0xe8453c, 0xf6f2ea], low);
       own.push(woods, litter, tape);
+      const near = [litter.group];
+      if (C.I.pools.length) {
+        const pools = buildPuddles(C.I.pools, (s, d) => {
+          const q = pointAt(course, s, {});
+          const [x, z] = [q.x + q.hz * d, q.z - q.hx * d];
+          return { p: [x, C.ground.floor(x, z) + (C.ground.bridged(s) ? 0 : C.relief.drawn(s, d)) + 0.02, z], hx: q.hx, hz: q.hz };
+        }, skyOf(spec.sky), low);
+        near.push(pools.mesh);
+        own.push(pools);
+      }
       range = C.I.range ? rangeMesh(C.I.range, low, anisotropy) : null;
       if (range) {
         own.push(range);
       }
-      return { still: [woods.group, tape.group], near: range ? [litter.group, range.group] : [litter.group], wear: woods.wear };
+      return { still: [woods.group, tape.group], near: range ? [...near, range.group] : near, wear: woods.wear };
     },
     frame(eye, now) {
       hill.frame(eye);

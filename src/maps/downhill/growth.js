@@ -113,7 +113,7 @@ const KINDS = {
     for (let k = 0; k < n; k += 1) {
       const a = k * 2.4;
       const r = 0.03 + 0.05 * hash2(k, 1, 61);
-      p.leaf(a, 0.1 + 0.13 * hash2(k, 2, 61), 0.017 + 0.008 * hash2(k, 4, 61), 0.24 + 0.2 * hash2(k, 3, 61), 0.78, 1.25, r * Math.cos(a), r * Math.sin(a));
+      p.leaf(a, 0.1 + 0.13 * hash2(k, 2, 61), 0.012 + 0.008 * hash2(k, 4, 61), 0.24 + 0.2 * hash2(k, 3, 61), 0.78, 1.25, r * Math.cos(a), r * Math.sin(a));
     }
     return p.geometry();
   },
@@ -412,6 +412,8 @@ varying vec3 vDhC;`)
   float dhC = cos( dhHue.x );
   float dhS = sin( dhHue.x );
   float dhGrow = 1.0 - smoothstep( ${(reach * 0.72).toFixed(1)}, ${reach.toFixed(1)}, distance( dhPut.xz, uDhEye.xz ) );
+  /* a tuft at the lens is five huge flat blades: it lies down as one comes */
+  dhGrow *= mix( 0.34, 1.0, smoothstep( 0.8, 3.4, distance( dhPut.xyz, uDhEye ) ) );
   vec3 transformed = position * dhPut.w * dhGrow;
   transformed.xz = vec2( dhC * transformed.x - dhS * transformed.z, dhS * transformed.x + dhC * transformed.z );
   float dhGust = sin( uDhTime * 1.7 + dhPut.x * 0.31 + dhPut.z * 0.23 ) + 0.5 * sin( uDhTime * 4.1 + dhPut.x * 1.3 );

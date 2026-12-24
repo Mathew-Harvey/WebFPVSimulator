@@ -108,7 +108,8 @@ function bendAhead(g, reach) {
  * THE MOVES. `key` is what does it, which capOf writes as the player's own
  * key, button or stick. `says` is given the lesson, for the two or three that
  * are another thing with less help. `skip` where there is no such move with
- * what is picked, and `when` for one that is only asked for in need.
+ * what is picked, `after` while another has to come first, and `when` for one
+ * that is only asked for in need.
  */
 export const GT_MOVES = [
   {
@@ -123,6 +124,9 @@ export const GT_MOVES = [
   {
     id: 'brake',
     key: 'brake',
+    /* a car that brakes by itself is steered first: it came to every bend with
+     * this on the screen, had slowed for it, and nobody was shown how to turn */
+    after: (L) => L.easy && !L.done.has('steer') && !L.left.has('steer'),
     says: (L) => (L.easy ? 'Brake before the bend. The car helps if you are late' : 'Brake before the bend, while you are still straight'),
     made: (g, L) => {
       const r = slowed(L, L.brake, g.player.speed, 4, 0.14);
@@ -350,7 +354,7 @@ export class Lesson {
     let first = null;
     for (let i = 0; i < M.length; i += 1) {
       const m = M[i];
-      if (this.done.has(m.id) || this.left.has(m.id) || (m.skip && m.skip(g))) {
+      if (this.done.has(m.id) || this.left.has(m.id) || (m.skip && m.skip(g)) || (m.after && m.after(this))) {
         continue;
       }
       if (m.when) {

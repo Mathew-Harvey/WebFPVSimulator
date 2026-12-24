@@ -39,34 +39,14 @@ const under = (K, s, d, up = 0) => {
   return [p.x, K.ground.floor(p.x, p.z) + up, p.z];
 };
 
-/* WATER STANDING, a puddle len long and wide across about s, d, no two
- * alike, and the sky lying in it. */
-const ROUND = [];
-for (let i = 0; i < 28; i += 1) {
-  /* blunter than a round, or a long one ends in a point */
-  const [u, v] = [Math.cos(i * 0.224399), Math.sin(i * 0.224399)];
-  ROUND.push([Math.sign(u) * Math.abs(u) ** 0.86, Math.sign(v) * Math.abs(v) ** 0.86]);
-}
+/* WATER STANDING, a puddle len long and wide across about s, d, for
+ * ./puddles.js to draw. */
 function puddle(B, K, s, d, len, wide) {
   const { R } = K;
-  const [a, b] = [R.range(0.1, 0.2), R.range(0, 6)];
-  /* the wet earth round it, the water, and the sky in it as two strokes: each
-   * one shape, its edge in and out as water finds the low places. Long and
-   * smooth with a rim all round, one was a surfboard left on the trail */
-  for (const [m, k, kd, up, ds, dd] of [['dhPuddleEdge', 1.1, 1.1, 0.02, 0, 0], ['dhPuddle', 1, 1, 0.028, 0, 0], ['dhPuddleLit', 0.42, 0.11, 0.034, len * 0.16, wide * 0.3], ['dhPuddleLit', 0.2, 0.08, 0.034, -len * 0.2, wide * 0.06]]) {
-    const c = under(K, s + ds, d + dd, up);
-    const lit = kd < 0.5 ? 0 : 1;
-    const out = ROUND.map(([u, v], i) => {
-      const t = i * 0.224399;
-      const w = 1 + lit * (a * Math.sin(t * 2 + b) + 0.12 * Math.sin(t * 3 + b * 1.7) + 0.075 * Math.sin(t * 5 + b * 2.3) + (k === 1 ? 0 : 0.03 * Math.sin(t * 7 + b * 3)));
-      return under(K, s + ds + u * w * k * len, d + dd + v * w * kd * wide, up);
-    });
-    const pos = [];
-    for (let i = 0; i < out.length; i += 1) {
-      pos.push(...c, ...out[i], ...out[(i + 1) % out.length]);
-    }
-    B.raw(m, pos);
-  }
+  /* the first throw was its shape's when it was a flat one, and is kept so
+   * that everything placed after it stands where it did */
+  R.range(0.1, 0.2);
+  B.pools.push({ s, d, len, wide, seed: R.range(0, 6) });
 }
 
 /* WATER RUNNING down a rut from s0 to s1: threads of it, a finger wide, that
@@ -305,14 +285,20 @@ export const SPEC = {
             if (!R.chance(share)) {
               continue;
             }
-            const p = K.at(s + R.range(-0.3, 0.3), side * (course.halfAt(s) + 1.2 + row * 0.95 + R.range(-0.1, 0.2)));
+            const [w, off] = [s + R.range(-0.3, 0.3), 1.2 + row * 0.95 + R.range(-0.1, 0.2)];
+            const p = K.at(w, side * (course.halfAt(s) + off));
             const y = ground.floor(p.x, p.z);
-            const close = B.people.some((q) => (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z) < 0.6);
+            const close = B.people.some((q) => {
+              const [x, z] = q.asked || [q.x, q.z];
+              return (x - p.x) * (x - p.x) + (z - p.z) * (z - p.z) < 0.6;
+            });
             if (close || !flat(p.x, p.z, y) || (ground.find(p.x, p.z, nr) && nr.half - Math.abs(nr.d) > -0.95)) {
               continue;
             }
-            B.people.push({ x: p.x, y, z: p.z, cheer: false });
-            B.cap('dhNavy', [p.x, y + 0.24, p.z], [p.x, y + 1.5, p.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
+            const q = { x: p.x, y, z: p.z };
+            K.stepBack(w, side, off, q);
+            B.people.push({ ...q, cheer: false, asked: [p.x, p.z] });
+            B.cap('dhNavy', [q.x, q.y + 0.24, q.z], [q.x, q.y + 1.5, q.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
           }
         }
       }

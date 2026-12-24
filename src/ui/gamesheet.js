@@ -99,6 +99,8 @@ const CSS = `
 .gs-more { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
 .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gs:is(.is-wide, .is-two) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gs:is(.is-wide, .is-two) .gs-more:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.gs:is(.is-wide, .is-two) .gs-more:has(> button:nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .gs-foot:has(+ .gs-keys) { padding-bottom: 12px; } .gs-foot + .gs-keys { margin: 0 0 18px; }
 .gs-foot button::after { display: inline-block; margin-left: 8px; padding: 2px 5px; font: 900 11px/1.1 var(--ui-font); font-style: normal; vertical-align: 1px; color: var(--cream); background: var(--i); }
 @media (hover: hover) { .gs:not(.is-padded) .gs-foot button[data-key]::after { content: attr(data-key); } }
@@ -147,6 +149,8 @@ const CSS = `
 /* another go and Film it, side by side: two thirds and a third */
 .gs .gs-foot.is-results .gs-first { grid-auto-flow: row; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .gs .gs-foot.is-results .gs-first button.gs-go { grid-column: auto; }
+.gs .gs-foot.is-results .gs-first:has(.gs-next):has(> button:nth-child(3)) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, .8fr); }
+.gs-first .gs-next:not(.is-pick) { background: var(--mint); } .gs-next small { display: block; margin-top: 2px; font: 800 12px/1.1 var(--ui-font); }
 .gs .gs-foot.is-results .gs-first button:not(.gs-go) { font: 900 italic 18px/1.1 var(--ui-font); }
 @media (max-width: 480px) { .gs .gs-foot.is-results .gs-first button.gs-go { font-size: 19px; } .gs .gs-foot.is-results .gs-first button:not(.gs-go) { font-size: 15px; } }
 /* a phone held upright: under the two buttons the shell keeps in the corner,
@@ -176,6 +180,7 @@ const CSS = `
   .gs .gs-note { min-height: 17px; margin-top: 2px; } .gs .gs-note .gs-bars { grid-template-columns: repeat(4, auto 1fr); gap: 6px; }
   .gs-foot, .gs.is-wide .gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 9px; margin-top: 6px; padding-block: 4px 10px; }
   .gs-foot:not(:has(.gs-more > :nth-child(3))) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  .gs.is-wide .gs-foot.is-results:has(.gs-next) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .gs .is-results:has(.gs-next) .gs-acts button.gs-go, .gs .is-results:has(.gs-next) .gs-first button:not(.gs-go) { font-size: 13.5px; } .gs .is-results:has(.gs-next) .gs-more button { font-size: 11px; } .gs-next small { margin-top: 1px; font-size: 10.5px; }
   .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 2px; font-size: 12.5px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
   .gs-more:has(> button:nth-child(4)), .gs.is-wide .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .gs.is-two { width: min(600px, calc(var(--vw) - 130px)); padding-top: 7px; } .gs.is-two .gs-row { min-height: 44px; } .gs.is-two .gs-line { display: none; }
@@ -229,6 +234,8 @@ export const WORDS = Object.freeze({
  *   go    [the words, what it does]: the yellow one, another go
  *   quad  [the words, what it does]: Film it, beside the yellow one, off the
  *         wheel and onto the quad (the owner, 2026-12-24, who did not find it)
+ *   next  [the words, a small line under them, what it does]: the mint one
+ *         beside those, for a race against somebody nearer their own pace
  *   setUp, film   what those two do; without a film there is no button
  *   extra [the words, what it does]: a button only one of them has, or none
  *   pedal true where a radio's pitch is the pedal, as padkeys.js has it
@@ -243,16 +250,23 @@ export const WORDS = Object.freeze({
  * keys and the pad once it is up.
  */
 export function resultActs(panel, {
-  go, setUp, film = null, extra = null, quad = null, pedal = false,
+  go, next = null, setUp, film = null, extra = null, quad = null, pedal = false,
 }) {
   const first = make('div', 'gs-acts');
   const more = make('div', 'gs-acts gs-more');
   const again = press(tr(go[0]), go[1], 'gs-go');
   again.dataset.key = 'R';
   first.append(again);
+  if (next) {
+    const b = press(tr(next[0]), next[2], 'gs-next');
+    b.append(make('small', '', tr(next[1])));
+    first.append(b);
+  }
   if (quad) {
-    first.classList.add('gs-first');
     first.append(press(tr(quad[0]), quad[1]));
+  }
+  if (next || quad) {
+    first.classList.add('gs-first');
   }
   const room = Boolean(pageShell.room());
   const keys = { KeyR: again };

@@ -2024,6 +2024,34 @@ async function sceneGtSound() {
       check(`${car.id}: loud, and under full scale`, on.every((o) => o.peak < 0.95 && o.rms > -20 && o.rms < -11), on.map((o) => `${o.rms.toFixed(1)} dB, peak ${o.peak.toFixed(2)}`).join('; '));
       check(`${car.id}: and off the power it shuts up`, off.rms < on[1].rms - 5, `${(on[1].rms - off.rms).toFixed(1)} dB down`);
     }
+    /* The car and its tyres are what is heard, and the tyres say what they do:
+     * a real model driven, and what comes of it played with a part of it
+     * unplugged at a time. The tyres were fed the road's speed once, and
+     * howled down every straight. */
+    const mix = JSON.parse(await ev(`
+      const { CarSound, heardOf } = await import('/src/car/carsound.js');
+      const { CarModel, CAR_STEP } = await import('/src/car/carmodel.js');
+      const { GT3_CARS, GT3_VOICE } = await import('/src/car/specs-gt3.js');
+      const spec = GT3_CARS.tengu; const ground = (x, z, o) => { o.grip = 1; o.rough = 0; o.drag = 0; o.kind = 'tarmac'; };
+      const PARTS = { engine: (s) => [s.engine], tyres: (s) => [s.dull, s.scrub.g], air: (s) => [s.wash.g, s.wind.g] };
+      const run = async (speed, input, part, wait = 0.7) => {
+        const m = new CarModel(spec, { ground }); Object.assign(m.aids, { abs: 0, tc: 0, esc: 0, steer: 0 }); m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed });
+        const oc = new OfflineAudioContext(1, 44100 * 1.6, 44100);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0.5 } }, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: 0.36 });
+        for (const k of Object.keys(PARTS)) if (k !== part) PARTS[k](snd).forEach((n) => n.disconnect());
+        const h = { loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false, inside: 0 };
+        for (let i = 0; i < 95; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { for (let t = 0; t < 1 / 60; t += CAR_STEP) m.step(CAR_STEP, { throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, ...input }); snd.frame(1000 / 60, heardOf(m, h), false); oc.resume(); });
+        const d = (await oc.startRendering()).getChannelData(0); let q = 0; let n = 0; let top = 0; for (let i = Math.round(44100 * wait); i < d.length; i += 1) { q += d[i] * d[i]; n += 1; top = Math.max(top, Math.abs(d[i])); }
+        return +(10 * Math.log10(q / n + 1e-12)).toFixed(1);
+      };
+      const all = async (...a) => ({ engine: await run(...a, 'engine'), tyres: await run(...a, 'tyres'), air: await run(...a, 'air') });
+      return JSON.stringify({ flat: await all(58, { throttle: 1 }), roll: await all(45, { throttle: 0.25 }), wide: await all(38, { throttle: 0.3, steer: 1 }), lock: await all(40, { brake: 1 }) });`));
+    const { flat, roll, wide, lock } = mix;
+    check('flat out it is the engine that is heard, over the road and the wind', flat.engine > flat.air + 6, JSON.stringify(flat));
+    check('rolling straight its tyres have nothing to say', roll.tyres < roll.engine - 18, JSON.stringify(roll));
+    check('asked for too much of a bend they are as much to hear as the engine', wide.tyres > wide.engine - 5 && wide.tyres > wide.air + 5, JSON.stringify(wide));
+    check('and locked under the brakes they are over it', lock.tyres > lock.engine && lock.tyres > roll.tyres + 18, JSON.stringify(lock));
   } finally {
     await page.close();
   }
@@ -2039,6 +2067,8 @@ async function sceneGtSound() {
       const stop = S.stop; S.stop = function (...a) { window.__live.delete(this); return stop.apply(this, a); };`],
   });
   try {
+    const under = await g.ev(`${GR} const A = window.__audio; const { music } = A; r.start(false); const on = music.under; r.quiet(); const off = music.under; await new Promise((ok) => setTimeout(ok, 500)); return { on, off };`);
+    check('the pilot\'s music is under the race, and itself again after it', under.on > 0.2 && under.on < 0.6 && under.off === 1, JSON.stringify(under));
     const visits = await g.ev(`${GR} const out = []; const base = window.__live.size; let most = 0;
       for (let v = 0; v < 5; v += 1) { r.start(false); for (let i = 0; i < 40; i += 1) r.frame(1000 / 60, null, false); most = Math.max(most, window.__live.size - base); r.quiet(); await new Promise((ok) => setTimeout(ok, 400)); out.push(window.__live.size - base); }
       return JSON.stringify({ most, out });`);
@@ -2252,6 +2282,13 @@ async function sceneDrive() {
     check('and is kept as the best', run.best && run.best.total === run.total, JSON.stringify(run.best));
     const panel = await ev(`${R} return r.hud.panel.hidden ? '' : r.hud.panel.textContent;`);
     check('on the Manual list, with the Assisted one as it was', await lists() === JSON.stringify([first.v.total, first.v.total, run.total]) && /Manual/.test(panel), await lists());
+    /* a middling run is told what cost it the most, and is not told to turn the
+     * help down; a car rolling straight smokes from nothing, however fast */
+    const said = JSON.parse(await ev(`${R} const v = { total: 52, line: 17, angle: 20, style: 16, spins: 0, hits: 0 }; const low = r.advice(v);
+      const { smokeOf } = await import('/src/car/drawncar.js'); const w = (slide) => smokeOf({ slide, speed: 25, load: 4000, surface: 'tarmac', omega: 80, contact: true });
+      return JSON.stringify([low, r.advice({ ...v, total: 52, line: 38, angle: 3 }), w(1.6), w(11)]);`));
+    check('the advice is the weakest of the three', /^More line/.test(said[0]) && /^More angle/.test(said[1]), said.slice(0, 2).join(' | '));
+    check('a tyre smokes for its slide and not for its speed', said[2] === 0 && said[3] > 0.5, said.slice(2).join(' '));
     check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Drift angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
@@ -4130,6 +4167,21 @@ async function sceneGtLoad() {
     } finally {
       await page.close();
     }
+  }
+  /* Pressing Race made the seat, the pictures, what bends and the engines, all
+   * in one frame of a quarter of a second. It is made in the garage, a thing a
+   * frame, while the car is looked at. */
+  const { page, ev } = await garaged({ width: 480, height: 270 });
+  try {
+    const made = await ev(`${GR} const go = (n) => { for (let i = 0; i < n; i += 1) r.frame(1000 / 60, null, false); };
+      r.prefs.rivals = 11; go(150); await new Promise((ok) => setTimeout(ok, 1500));
+      const left = r.toMake ? r.toMake.length : -1; const seat = r.cockpit; const a = window.__gpuMemory(); const { ready } = await import('/src/car/carsound.js'); const A = window.__audio;
+      const more = A && A.ctx ? ready(A.ctx, 'gt8') : false;
+      r.start(false); go(120); await new Promise((ok) => setTimeout(ok, 1500)); const b = window.__gpuMemory(); return { left, more, same: seat === r.cockpit, programs: [a.programs, b.programs], pictures: [a.textures, b.textures] };`);
+    check('looked at for two seconds, a car is all made', made.left === 0 && !made.more, JSON.stringify(made));
+    check('and Race then makes no program and no picture', made.same && made.programs[0] === made.programs[1] && made.pictures[0] === made.pictures[1]);
+  } finally {
+    await page.close();
   }
 }
 

@@ -73,7 +73,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-side.on { opacity: .95; } .gt-side.is-l { left: 256px; transform: scaleX(-1); } .gt-side.is-r { right: 40px; }
 .gt-lights { position: absolute; left: 50%; top: 15%; transform: translateX(-50%) rotate(-1deg); display: flex; gap: 12px; padding: 14px 18px; background: var(--k); border: 5px solid var(--p); box-shadow: 0 0 0 5px var(--k); }
 .gt-lights i { width: clamp(34px, 4.4vw, 60px); aspect-ratio: 1; border-radius: 50%; background: #3a2030; border: 4px solid #000; }
-.gt-lights i.on { background: radial-gradient(circle at 38% 34%, #ffb9a0, #ff3a2c 42%, #c3121a); box-shadow: 0 0 26px #ff3a2caa; }
+.gt-lights i { position: relative; } .gt-lights i.on { background: #ff3a2c; box-shadow: 0 0 26px #ff3a2caa; } .gt-lights i.on::after { content: ''; position: absolute; left: 20%; top: 16%; width: 30%; height: 24%; border-radius: 50%; background: #ffd2c0; transform: rotate(-24deg); }
 .gt-tip { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: 62vw; width: max-content; padding: 11px 17px; background: var(--p); color: var(--k); border: 4px solid var(--k); box-shadow: 6px 6px 0 var(--k); font: 800 15px/1.5 var(--ui-font); text-align: center; white-space: pre-line; }
 .gt-rush { position: absolute; inset: 0; opacity: 0; }
 .gt-rush canvas { position: absolute; width: 100%; height: 100%; animation: gt-rush .16s steps(1) infinite; }

@@ -84435,3 +84435,13 @@ Checked on the tree joined with the release branch: `minigames-check` gt (one ne
 - Then the whole of `check:gt` on all nine, on one tree: gtring 281, Eifelwald and Grande Nuit 250, the other six 252, none failed.
 
 Latency: none, a word of `export`.
+
+## 2026-12-24, 20:18Z: GT, night round Q: one word about steering at a time
+
+- A newcomer with all of the help read "Turn through the bend, and stay on the road" on the lesson's card and "Steer into the bends yourself to go
+  faster" under it at once, the second over the mirror. The note waits for the card to go, and the card, which comes back after 26 s, counts them
+  from the note. Seen in stills of a first minute at Eifelwald, before and after. A new check in `minigames-check` gtshots fails on 00d6ba60. (I ran
+  the scene `gt` for it first, which does not hold the check, and its "all passed" said nothing.)
+
+Latency: none, one read of a flag in a branch that ends the first time it is taken.
+Checked: `minigames-check` gt, gtshots, gttouch, gtwheel, lesson-gt. Not run: `npm run verify`.

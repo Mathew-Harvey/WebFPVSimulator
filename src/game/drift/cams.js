@@ -513,8 +513,13 @@ export class Cams {
     } else if (this.roll) {
       camera.rotateZ(this.roll);
     }
-    if (Math.abs(camera.fov - this.fov) > 0.02) {
-      camera.fov = this.fov;
+    /* A phone held upright is half as wide as it is tall, and the same lens on
+     * it is a telephoto: the car was three quarters of the road's width, and
+     * the bend it was going into was off the side. As much wider as that. */
+    const tall = this.useQuat ? 1 : clamp(0.8 / camera.aspect, 1, 1.42);
+    const fov = tall > 1 ? (Math.atan(Math.tan((this.fov * Math.PI) / 360) * tall) * 360) / Math.PI : this.fov;
+    if (Math.abs(camera.fov - fov) > 0.02) {
+      camera.fov = fov;
       camera.updateProjectionMatrix();
     }
   }

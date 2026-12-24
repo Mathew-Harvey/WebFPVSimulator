@@ -219,7 +219,7 @@ function openShell(B, f, s0, hx) {
  * road, the first of the smoke, and two of all the smoke there is, which take
  * turns while the tail is out (Cabin.set), as a cloud is drawn on paper. */
 const BEHIND = 4;
-function roadBehind({ uCarSky, uCarLow, uNight }, leaf) {
+function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }) {
   const cv = document.createElement('canvas');
   const W = 768;
   const H = 192;
@@ -252,8 +252,11 @@ function roadBehind({ uCarSky, uCarLow, uNight }, leaf) {
       c.restore();
     }
   };
-  /* hills, and trees before them */
-  c.fillStyle = mix(sky, 0x3d5a52, 0.55);
+  /* hills, and trees before them; in a town its blocks and its palms, and a
+   * wall down either side: green hills stood behind the hotels of a harbour */
+  const town = kind === 'town';
+  const walled = town || kind === 'bowl';
+  c.fillStyle = mix(sky, town ? 0x8f93a8 : 0x3d5a52, 0.55);
   c.beginPath();
   c.moveTo(0, hor);
   for (let x = 0; x <= W; x += 24) {
@@ -261,8 +264,50 @@ function roadBehind({ uCarSky, uCarLow, uNight }, leaf) {
   }
   c.lineTo(W, hor);
   c.fill();
-  for (let x = -10; x < W + 20; x += 15 + rnd() * 13) {
+  if (town) {
+    /* the far ones first, and the nearest at the two ends */
+    for (let i = 17; i >= 0; i -= 1) {
+      const far = Math.floor(i / 2) / 9;
+      const wide = 88 - 62 * far;
+      const x = W / 2 + (i % 2 ? 1 : -1) * (40 + 350 * (1 - far)) - wide / 2;
+      const tall = (30 + 34 * rnd()) * (1.35 - 0.8 * far);
+      c.fillStyle = ink;
+      c.fillRect(x - 2, hor - tall - 2, wide + 4, tall + 2);
+      c.fillStyle = mix(sky, leaf[i % 3], 0.86);
+      c.fillRect(x, hor - tall, wide, tall);
+      c.fillStyle = mix(sky, 0x3c4668, 0.8);
+      for (let y = hor - tall + 5; y < hor - 6; y += 8) {
+        c.fillRect(x + 4, y, wide - 8, 3);
+      }
+    }
+  }
+  for (let x = -10; x < W + 20; x += (walled ? 46 : 15) + rnd() * (walled ? 40 : 13)) {
     const gap = Math.abs(x - W / 2) < 34;
+    if (walled) {
+      /* a palm: a trunk that leans, and a head of fronds */
+      const tall = gap ? 14 : 30 + rnd() * 26;
+      const lean = (rnd() - 0.5) * 9;
+      const crown = (wide, colour) => {
+        c.strokeStyle = colour;
+        c.lineWidth = wide;
+        c.beginPath();
+        for (let k = 0; k < 7; k += 1) {
+          const q = (k / 6 - 0.5) * 2;
+          c.moveTo(x + lean, hor - tall);
+          c.quadraticCurveTo(x + lean + q * tall * 0.2, hor - tall * (1.34 - 0.2 * Math.abs(q)), x + lean + q * tall * 0.4, hor - tall * (1.12 - 0.36 * Math.abs(q)));
+        }
+        c.stroke();
+      };
+      c.strokeStyle = ink;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(x, hor);
+      c.lineTo(x + lean, hor - tall);
+      c.stroke();
+      crown(6, ink);
+      crown(3, mix(sky, 0x3f7a45, 0.86));
+      continue;
+    }
     const r = gap ? 5 : 9 + rnd() * 13;
     const y = hor - r * 0.75;
     c.fillStyle = ink;
@@ -275,7 +320,7 @@ function roadBehind({ uCarSky, uCarLow, uNight }, leaf) {
     c.fill();
   }
   /* the ground, and the road down the middle of it to where it goes */
-  c.fillStyle = mix(uCarLow.value, 0x5f7a35, 0.75);
+  c.fillStyle = mix(uCarLow.value, town ? 0x8e929b : turf, 0.75);
   c.fillRect(0, hor, W, H - hor);
   const band = (a, b, fill) => {
     c.fillStyle = fill;
@@ -291,6 +336,22 @@ function roadBehind({ uCarSky, uCarLow, uNight }, leaf) {
   band(-0.98, 0.98, mix(uCarLow.value, 0x4b4658, 0.8));
   band(-0.5, -0.3, 'rgba(20,18,31,.45)');
   band(0.18, 0.4, 'rgba(20,18,31,.45)');
+  if (walled) {
+    for (const s of [-1, 1]) {
+      const near = W / 2 + s * 292;
+      c.fillStyle = mix(uCarLow.value, 0xe9dfcf, 0.85);
+      c.strokeStyle = ink;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(W / 2 + s * 8, hor);
+      c.lineTo(near, hor - 2);
+      c.lineTo(near, H);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillRect(Math.min(near, near + s * 200), hor - 2, 200, H);
+    }
+  }
   c.fillStyle = ink;
   c.fillRect(0, hor - 1, W, 2);
   night(0x2c3c7c, 0, hor);
@@ -333,10 +394,12 @@ function roadBehind({ uCarSky, uCarLow, uNight }, leaf) {
 }
 
 export class Cabin {
-  /* `leaf`: three colours of what grows round the place it is driven at */
-  constructor(car, leaf = null) {
+  /* `land`, of the place it is driven at: `leaf`, three colours of what grows
+   * or stands round it, `turf` and `kind`, a 'town' or a 'bowl' with walls */
+  constructor(car, land = null) {
     this.car = car;
-    this.leaf = leaf || [0x2f5a35, 0x3c6d34, 0x274b3a];
+    const { leaf, turf, kind } = land || {};
+    this.land = { leaf: leaf || [0x2f5a35, 0x3c6d34, 0x274b3a], turf: turf || 0x5f7a35, kind };
     const B = car.body;
     const spec = DRIFT_CARS[B.id] || DRIFT_CARS.r32;
     this.spec = spec;
@@ -671,7 +734,7 @@ export class Cabin {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(ix);
     this.mine.push(g);
-    this.behind = new THREE.CanvasTexture(roadBehind(car.material.userData.car, this.leaf));
+    this.behind = new THREE.CanvasTexture(roadBehind(car.material.userData.car, this.land));
     this.behind.repeat.y = 0.98 / BEHIND;
     this.haze = 0;
     this.hazeT = 0;

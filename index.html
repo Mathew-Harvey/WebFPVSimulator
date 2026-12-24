@@ -7869,8 +7869,8 @@
       .name-dialog-box.qp-page {
         --qp-paper: #f7f0dc; --qp-paper-2: #efe5c9; --qp-quiet: #5d6b78; --qp-red: #c8423a;
         position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
-        width: min(1180px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px));
-        padding: 0; overflow: hidden; color: var(--ink-line);
+        width: min(1180px, calc(100vw - 32px)); height: min(680px, calc(100vh / var(--ui-k, 1) - 32px));
+        zoom: var(--ui-k, 1); padding: 0; overflow: hidden; color: var(--ink-line);
         background: var(--qp-paper); border: 4px solid var(--ink-line); border-radius: 0;
         box-shadow: 10px 10px 0 var(--ink-line);
       }

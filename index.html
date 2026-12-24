@@ -1292,7 +1292,8 @@
          And filming is not a run, so RUN FREE goes too (osdFilm). */
       .osd.is-tag .osd-clock, .osd.is-filming .osd-clock { visibility: hidden; }
       .film-hud.is-off, .film-focus.is-off { display: none; }
-      .film-finder { position: absolute; inset: clamp(10px, 2.2vw, 28px); }
+      /* outside the instruments: it stood across the volts and the height */
+      .film-finder { position: absolute; inset: clamp(6px, .8vw, 10px); }
       .film-corner { position: absolute; width: clamp(22px, 3vw, 40px); height: clamp(22px, 3vw, 40px); border: 0 solid rgba(243, 234, 212, 0.85); filter: drop-shadow(0 0 1px rgba(8, 12, 9, 0.9)); }
       .film-corner.is-tl { left: 0; top: 0; border-left-width: 3px; border-top-width: 3px; }
       .film-corner.is-tr { right: 0; top: 0; border-right-width: 3px; border-top-width: 3px; }

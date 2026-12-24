@@ -812,6 +812,8 @@ export async function buildBreak(def, shell, onProgress, options) {
     clear: (a, b) => clearOf(brk, a, b, clock.t),
     /* whether a place is under the water, for a quad */
     wet: (x, y, z) => (y < brk.size.h * 1.35 && brk.depth(x, y, z, clock.t).wet) || Boolean(place.wet && place.wet(x, y, z)),
+    /* and how high it stands under one, for the height on its screen */
+    waterTop: (x, y, z) => brk.depth(x, y, z, clock.t).under,
     /* and how the water goes, for one that is in it: asked where, into `out`
      * (../../game/water.js, Dunk) */
     flow() {

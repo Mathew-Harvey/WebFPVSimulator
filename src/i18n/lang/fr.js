@@ -2511,6 +2511,7 @@ export default {
 "18zwqf1": "Tour d'argent",
 "1wpkmvy": "Tour d'or",
 "1hoydon": "Taille standard: l'image est dessinée avec environ 2 millions de pixels, quelle que soit la taille de l'écran, puis étirée pour s'ajuster. Le plus faible retard, et un peu floue sur un écran 4K. Plus nette et Pleine taille dessinent davantage, ce qui coûte du temps d'image et donc du retard. Le texte et les menus restent nets dans les deux cas.",
+"j4dpzi": "au-dessus de l’eau",
 "4l3nbx": "Mousse",
 "8gid2f": "Image plus fluide: Plus nette",
 "nlj6tm": "Image plus fluide: Taille standard",

@@ -425,6 +425,10 @@ const WHOOP_PROBE = `(async () => {
 const RESULTS_WINDOWS = [[1280, 720], [1600, 900]];
 
 const RESULTS_PROBE = `(async () => {
+  /* A freestyle map, which is where this page is drawn. The shell opens on a
+   * race track, and there the manga page is off and its four bests go in the
+   * list instead, so the probe was measuring eight rows of the wrong page. */
+  window.__ui.setBest(null, 'freestyle');
   const m = await window.__lettering.demo();
   window.__lettering.results(m.demoSummary('full'));
   await new Promise((r) => setTimeout(r, 600));

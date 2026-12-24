@@ -2452,6 +2452,12 @@
         #tb-palette .tb-tool { min-height: 44px; }
         .tb-card-actions .tb-btn, #tb-lapbar .tb-btn { min-height: 44px; }
         .tb-card-x { min-width: 44px; min-height: 44px; }
+        /* Its buttons are finger sized, so everything on it is taller, and it is
+         * over the track it is for: under half of the room, and the rest of it
+         * scrolls (lint:devices has always asked for that). */
+        #tb-card { max-height: max(220px, min(45%, calc(100% - var(--tb-bar-h, 90px) - 62px))); }
+        #tb-card > .tb-card-head { margin-bottom: var(--s2); }
+        #tb-card > .tb-card-actions { margin-top: var(--s2); }
         /* The card's choices (faces, flags, round the flag, a wall's weave and bay) are fingers too, and wrap where five words do
          * not fit on one line of a tablet's card. */
         .tb-seg.tb-seg-card { flex-wrap: wrap; }

@@ -81582,3 +81582,13 @@ Checks that had gone stale, and so could not catch anything:
 
 LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
 
+
+## 2026-12-24: the car crashes joined, and a race's results stay on the screen
+
+- The GT and drift threads' crashes (d92c4c8e) are in the release branch. `minigames-check` for gt, gttouch, gtcrash, gtload,
+  drive, drivetouch, drift, film and hands-gtring, and `check:carcrash`, 28 of 28.
+- hands-gtring failed now and then and had been put down to a busy machine. It was real: when the board does not answer, the
+  line that says so went under the Post button and pushed the page 20 to 29 pixels past the fold at 1366 by 768, 1280 by 720
+  and 1280 by 585. The line is beside the button now, or smaller under it, and the check waits for it before it measures.
+- LATENCY: none for a quad. A race step costs what it did within the noise (the GT thread's four paired runs); a hit is about
+  0.4 ms, once. On Low nothing more is drawn for what comes off a car.

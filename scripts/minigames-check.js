@@ -4540,6 +4540,10 @@ async function sceneHands(map, card, verb) {
       if (H === PAD && map === 'gtring') {
         /* the windows a laptop's browser leaves: twelve cars and the Post
          * button over the yellow one, which stood on top of it */
+        /* with all it can have to say: what an answer that comes late, or
+         * never, adds under the table was over the fold and only now and then
+         * seen here */
+        await until("return Boolean(document.querySelector('.gs:not(.is-setup) .ride-b-post ~ p'));", 4000);
         for (const [width, height] of [[1366, 768], [1366, 657], [1280, 720], [1280, 585]]) {
           await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
           await until(`return innerWidth === ${width} && innerHeight === ${height};`, 5000);

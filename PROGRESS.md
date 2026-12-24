@@ -83878,3 +83878,62 @@ a frame over the first wave of a lesson); nothing outside a lesson does. No GPU 
 Checked on the tree joined with the release branch: `check:surf` 134 (two new), `check:surfsolids` at all nine, `check:water --only=body,page`
 27, `check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`,
 `achievements-check` 11, lints preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it.
+
+## 2026-12-24, The bikes, the next round: the view from behind, the finish, the film, and what a frame costs
+
+Still the owner's 14:57Z ("keep critically reviewing your work and improving") and 11:53Z ("then make the code faster").
+
+- CHEAPER THAN BEFORE THE LIGHT WORK. The hill goes on beneath the trail that is dug into it, and was painted in full there first. The trail
+  is painted before it now, on the ten hills' own ground: one pixel in 24 pictures differs. And the near shadow kept four channels nobody read; it
+  keeps one. Whole frames in turn with the build of this morning (software drawing, a proxy, no GPU here): Low 8 to 11 in a hundred less,
+  Medium 4 less, High 2 less. That is with the sun flecks in, which had cost Medium 1 to 4.
+- THE VIEW FROM BEHIND, now the first one a player sees, was written down a frame at a time over ten whole runs. On a landing before a
+  bend it jumped four degrees in one picture: it looks partly at the trail ahead, and that place stood still while the bike was in the air. It is kept
+  up in the air as well now, and the lens comes round to it. Worst step 264 degrees a second to 45 on Kaiserhang; what is left is landings.
+- MEN MADE OF BOXES stood on the bank beside the line at Kaiserhang, flat red blocks as big as the page in the first picture of the finish, and posts with
+  hats at Mont Renard. All of them are the same people as at the tape now, in about a hundred triangles on Low and in the far stand and 250 elsewhere, painted by the same
+  shader, and a third of those with their arms up jump at a time while a rider is by (`throngOf`, crowd.js). The dice are thrown as often as
+  they were, so nothing else on the two hills moved. Drawing the finishes costs what it did, within one in a hundred.
+- THE FILM OF A RUN had the rider in it for 72 to 78 in a hundred of its length on the three real tracks measured: a feature there is a hundred metres and more, and
+  one lens in the middle of it, wide, saw them behind a trunk, among heads or a finger high. A stretch is 27 m now, every other one is
+  ridden with, the place beside it is the first with a clear view past solids and over people, and it has a long lens on them as at
+  any race. 99 to 100 on eight tracks measured. The Steam edition saves this same film.
+
+Looked for and not found: nothing of the bike's own is worth taking out of a frame's script (`three` is most of 3 ms cold), and keeping
+the scene's own matrix still, which stops 800 multiplies a frame, was no faster at all.
+
+What went wrong: the first throng was 250 triangles each on Low as well; Low has the light ones.
+
+Latency: less to draw on every level, by proxy; nothing in input or the frame's order. The place for the lens beside a stretch is found when the film
+cuts to it, never in a ride.
+
+Checked: `check:ride` all ten, `check:downhill` 253, `check:crowd`, `ride-fuzz --game=bike`, `lint:quality`, `lint:preload`, `minigames-check` ride,
+ridebreaks, rideedges, rideloads (with a new one: the film has the rider in it for 95 in a hundred), ridetouch, ridetrack, film, downhill. Not
+run: `npm run verify`. Nobody has ridden it.
+
+## 2026-12-24, the bikes: a fall that is seen, and a helmet with nothing in it (17:45Z)
+
+From a look at the last push on a real PC, by the thread that has one.
+
+- **The fall.** The lens followed the rider and by the end they were a sixtieth
+  of the picture across. It comes in as they come to rest now, to about 2.3 m
+  of hill from the top of the picture to the bottom (`FALL_TALL`, `thrown()` in
+  src/game/ride.js). And the return was a cut to 34 km/h: a sweep of ink crosses
+  the picture in the last 170 ms on the ground and is off it 160 ms after. The
+  model's own time on the ground is what it was, to the millisecond. It is an
+  element of the page moved by the compositor (`.ride-wipe`), hidden for the
+  rest of the run, and nobody who asked for less motion gets it.
+- **"The whip's words come 0.6 s after the landing": not found.** Over seven
+  landings on Kaiserhang the words are on the page in the very step the wheels
+  are down, with 17 to 50 ms between the drawn wheel being within 0.2 m of the
+  ground and that step. Nothing changed; a check holds it.
+- **The arm.** Three things were in the picture in a whip and only one of them
+  was the arm: a thigh beside the eye, and the top of the sleeve, stretched from
+  a chest that is not drawn to an arm that starts beside the eye. The sleeve's
+  top is no longer drawn from the helmet at all, the legs are not while the bike
+  lies over by a whip (`legless` in rider.js: the same buffers, a shorter draw),
+  and the arms are thinner the further the bike is over. The eyes look 9 degrees
+  further up in a whip, at the landing.
+- **What went wrong.** rideedges had not been run on the joined tree, and failed
+  there: the results page now has the quiet moment it always said it had
+  (5670f986), and the check pressed Enter inside it. The check waits 400 ms.

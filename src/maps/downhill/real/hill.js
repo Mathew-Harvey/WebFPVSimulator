@@ -41,6 +41,8 @@ export class Hill extends Pole {
   constructor() {
     super();
     this.people = [];
+    /* the hundreds behind them, a place each: [{ far, at: [{ x, y, z, face, up }] }] */
+    this.throng = [];
     this.trees = [];
     this.rocks = [];
     this.panes = [];

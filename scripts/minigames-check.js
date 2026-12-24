@@ -3566,6 +3566,8 @@ async function sceneSurf() {
     check('and the buttons every game has, in their order', acts === 'Surf again,Film it,Set up,Watch your film,Change track,Leave', acts);
     const lit = () => ev("const b = document.querySelector('.surf-res .is-pick'); return b ? b.textContent : '';");
     check('a pad is on Surf again first', await lit() === 'Surf again', await lit());
+    /* a page just up takes no arrow, from a hand still steering */
+    await sleep(800);
     await hit(15);
     check('and one along is Film it', await lit() === 'Film it', await lit());
     await hit(15);

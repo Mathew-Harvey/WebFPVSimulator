@@ -84159,6 +84159,33 @@ check looks for the advice where it is now. `npm run verify` was not run. Nobody
 - Checked: together-shots gate, lobby, shelf pass; keys failed once ("reading 'skin'" after the tattoo step) and passed on a re-run.
   minigames-check fit, menu, film pass; lint:preload, lint:i18n pass; lint:shell has the same 7 as before these changes.
 
+## 2026-12-24, 19:02Z: the night's twenty first version on `test`
+
+27b23dc5: GT rounds I to K, the drift's 19 and 20, the surf's round 7 with the last covers (board 435c4b1). CHECKS: verify 18 of 18 on 27b23dc5
+(check 1 cannot run) and on 3a629eee; on 27b23dc5 minigames-check surf, surffilm, surftouch, surfsave, rideloads, tracks, gtshots, gtfilm, gtcup, fit,
+driftbots, film, together-shots surfroom and drift, check:water, check:surf, check:surfsolids, check:lists, check:padnav; on 3a629eee also drive,
+drivetouch, drivecircuit, gt, gtsound, gtload, gttouch, together-shots gt, check:gt, check:filmed, check:venues, check:loud. LATENCY: a quad over
+a map with water asks how high the water is once every 60 ms, for the number on its screen. Ardennes with its spray is the same on the real card
+(GPU median within 0.02 ms on High and Medium), from the grid; behind rivals is still to be timed.
+
+## 2026-12-24, Every map: a digit on a quad's screen no longer restyles the page
+
+Found while the surf's seventh round was timed: flying a quad, the page spent five times as long on working out styles as on the game's own
+script. A trace named it. `html:has(...) .frame-top`, a rule for the pages of a mini game picked through the map cards, is asked of every page
+at all times, so the browser has to ask it again whenever anything arrives anywhere under html, and `textContent` makes a digit that changes
+an arrival. Each one, sixteen times a second, had the style of 118 things worked out again.
+
+- The rule stands behind a class that is on html only while such a game is picked (`is-gamepicking`, set where `is-gamepick` was).
+- `Ui.text` changes the text node there is, as it already did in the other languages, and does not put a new one in.
+- `lint:boot` reads the page and the modules for a rule that asks html, body or #ui ":has()" with no class before it, and fails on the old page.
+
+Latency: DOWN, on every map and every preset. On Low, 640 by 360, 400 frames, by the page's own counters: style 0.35 ms a frame to 0.02, the
+main thread's whole work 2.74 to 2.24 ms at Ryujin Point (three runs before, two after) and 2.36 to 2.09 in the town (one of each). The rule by itself is
+0.35 to 0.03, so the other games' screens have it too. No GPU here, but this is not the GPU's work: it is on the thread that reads the sticks.
+
+Checked: `minigames-check` menu, frontdoor, goats, ribbon, dogfight, touch, fit, surffilm (one line of surffilm, a wait of three seconds, ran
+out with two browsers up and passed alone), lints boot 11, preload, quality, frame, reset, i18n. `npm run verify` was not run.
+
 ## 2026-12-24, 18:58Z: GT, night round L: scrapes that never arrived, the mountain over the first bend, and half a sky not drawn
 
 - SCRAPES WENT MISSING. The paint of a car that is hit is sent up a patch at a time (`src/car/dents.js` send). When the renderer had that paint in

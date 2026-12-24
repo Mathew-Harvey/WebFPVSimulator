@@ -191,6 +191,7 @@ export class Music {
     this.gain = null;
     this.swap = null;
     this.duck = null;
+    this.under = 1;
     this.onChange = null;
     this.failStreak = 0;
     this.wantPlay = false;
@@ -308,6 +309,17 @@ export class Music {
     this.applyLevel();
   }
 
+  /*
+   * How much of itself the record is while something louder than a quad ought
+   * to lead, 0 to 1: a car being driven. At the default the record measures as
+   * loud as a car does, and motor sport is the car and its tyres (the owner,
+   * 2026-12-24). Whoever takes it down puts it back to 1.
+   */
+  setUnder(k) {
+    this.under = k;
+    this.applyLevel();
+  }
+
   setEnabled(on) {
     this.enabled = Boolean(on);
     this.applyLevel();
@@ -322,7 +334,7 @@ export class Music {
     if (!this.gain) {
       return;
     }
-    const bus = this.context === 'menu' ? MENU_BUS : MUSIC_BUS;
+    const bus = this.context === 'menu' ? MENU_BUS : MUSIC_BUS * this.under;
     this.gain.gain.value = this.enabled ? this.level * bus : 0;
   }
 

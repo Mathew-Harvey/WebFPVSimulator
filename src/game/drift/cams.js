@@ -42,6 +42,11 @@ const MIDDLE = 0.46;
 const ABOVE = 0.9;
 const OVER = 2.3;
 
+/* a driver's neck: how much of the car's change of speed the head is left
+ * behind by, its spring and what stops it, each by the head's own weight, and
+ * how far it goes, m: two centimetres to a g, twice a second */
+const NECK = { gives: 0.35, stiff: 170, damp: 11, most: 0.05 };
+
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
@@ -89,6 +94,8 @@ export class Cams {
     this.fore = 0;
     this.side = 0;
     this.was = [0, 0, false];
+    this.neck = [0, 0, 0, 0, 0, 0];
+    this.neckWas = [0, 0, 0, 0, false];
     this.v3 = new THREE.Vector3();
     this.held = new Float32Array(POSE);
     this.stands = new THREE.Quaternion();
@@ -106,6 +113,8 @@ export class Cams {
     this.fore = 0;
     this.side = 0;
     this.was[2] = false;
+    this.neck.fill(0);
+    this.neckWas[4] = false;
   }
 
   bump(k) {
@@ -214,6 +223,46 @@ export class Cams {
     W[0] = p[27];
     W[1] = p[28];
     W[2] = true;
+  }
+
+  /* THE DRIVER'S HEAD, on its neck: a weight on a spring, thrown by what the
+   * car really does and by nothing else. The change in the car's speed since
+   * the last frame, forward, up and to the side, is taken from the head's own,
+   * and the neck brings it back, a little late and a little too far: into the
+   * belts on the brakes, over to the door when the tail lets go and across to
+   * the other one as it changes sides, up over a kerb. In metres. */
+  nod(p, dt) {
+    const N = this.neck;
+    const W = this.neckWas;
+    if (dt <= 0) {
+      return N;
+    }
+    const vy = W[4] ? (p[1] - W[2]) / dt : 0;
+    if (W[4]) {
+      const dx = p[27] - W[0];
+      const dz = p[28] - W[1];
+      const dy = vy - W[3];
+      /* put back on the road, or knocked: a knock is felt, but not off it */
+      if (Math.abs(p[1] - W[2]) < 1 && dx * dx + dz * dz < 100) {
+        N[3] -= clamp(dx * p[3] + dz * p[4], -2, 2) * NECK.gives;
+        N[4] -= clamp(dy, -1, 1) * NECK.gives * 0.6;
+        N[5] -= clamp(-dx * p[4] + dz * p[3], -2, 2) * NECK.gives;
+      }
+    }
+    W[0] = p[27];
+    W[1] = p[28];
+    W[2] = p[1];
+    W[3] = W[4] ? vy : 0;
+    W[4] = true;
+    const n = Math.max(1, Math.min(6, Math.ceil(dt * 120)));
+    const h = Math.min(dt, 0.05) / n;
+    for (let i = 0; i < n; i += 1) {
+      for (let k = 0; k < 3; k += 1) {
+        N[k + 3] -= (N[k] * NECK.stiff + N[k + 3] * NECK.damp) * h;
+        N[k] = clamp(N[k] + N[k + 3] * h, -NECK.most, NECK.most);
+      }
+    }
+    return N;
   }
 
   chase(R, p, dt, v) {
@@ -339,15 +388,15 @@ export class Cams {
     const head = Math.atan2(p[4], p[3]);
     const to = clamp(wrap(this.way(p, 1) - head) * this.glance, -0.72, 0.72);
     this.turn += (to - this.turn) * (1 - Math.exp(-dt * 7));
-    this.pushed(p, dt);
+    const N = this.nod(p, dt);
     const C = this.cam;
     const S = seatView();
     const E = eyeAt(this.v3, this.cabin.eye);
     const n = this.t * 47;
     const s = this.shake * this.shake;
-    E.x -= clamp(this.fore, -1.2, 1.2) * 0.022;
-    E.y += Math.sin(n) * 0.014 * s - Math.abs(this.fore) * 0.004;
-    E.z -= clamp(this.side, -1.4, 1.4) * 0.018;
+    E.x += N[0];
+    E.y += N[1] + Math.sin(n) * 0.008 * s;
+    E.z += N[2];
     const lean = this.cabin.car.lean.rotation;
     this.e.set(lean.x, -head, lean.z, 'YXZ');
     E.applyEuler(this.e);
@@ -358,7 +407,7 @@ export class Cams {
     /* the lean of the car as it is seen along the way the head is turned */
     const nod = lean.z * Math.cos(this.turn) - lean.x * Math.sin(this.turn);
     const tip = lean.x * Math.cos(this.turn) + lean.z * Math.sin(this.turn);
-    this.e.set(-0.06 + (S.tilt * Math.PI) / 180 + nod * 0.5 + this.fore * 0.008, -a - Math.PI / 2, -tip * 0.5 + this.side * 0.01 + Math.cos(n * 0.8) * 0.01 * s, 'YXZ');
+    this.e.set(-0.06 + (S.tilt * Math.PI) / 180 + nod * 0.5 - N[0] * 0.5, -a - Math.PI / 2, -tip * 0.5 - N[2] * 0.7 + Math.cos(n * 0.8) * 0.01 * s, 'YXZ');
     this.quat.setFromEuler(this.e);
     this.useQuat = true;
     this.roll = 0;

@@ -10,9 +10,12 @@
  * kept, nothing is uploaded but a number a wave, and a film run backwards has
  * its spray go back into the sea.
  *
- * Puffs are drawn as a comic draws them: a round of lobes, lit one side and
- * blue the other, a dark line at the rim, and holes eaten through as it goes.
- * Cut out and never blended, so they cost what they cover and sort themselves.
+ * What is thrown is drawn once, on a small sheet (./splats.js): crowns with
+ * claws to them, and torn puffs. Along the lip's edge and off the crest it is
+ * no puff at all but one ragged strip, a card to each stretch of the wave with
+ * its ends on its neighbours' ends, so it is as long as the wave and has no
+ * card's shape to it. All of it is cut out and never blended, so it costs what
+ * it covers and sorts itself.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -33,6 +36,7 @@
 import * as THREE from 'three';
 import { GRASS_CODE } from '../downhill/light.js';
 import { SEA_AIR, SEA_AT } from './sea.js';
+import { REACH, splats } from './splats.js';
 import {
   C_CREST, C_ROOF, C_TIP, C_WALL, Z_LINE,
 } from './wave.js';
@@ -45,96 +49,58 @@ precision highp float;
 uniform vec3 uView;
 varying vec2 vP;
 varying vec4 vS;   /* seed, age 0 to 1, how much light comes through, kind:
-                    * 0 torn spray, 1 a heap thrown up, 2 a drop, 3 a sheet
-                    * of it with arms */
+                    * 0 a torn puff, 2 a drop, 3 a crown of it with claws; and
+                    * the strips, 4 off the lip's edge and 5 off the crest,
+                    * where vP is metres along the wave and how far out */
 varying vec3 vW;
 `;
 
-/* What a puff is made of, for both kinds of it. */
+/* What is thrown is made of, for all kinds of it. */
 const FRAG = `
 ${HEAD}
-uniform vec3 uFoam, uFoamShade, uSunC;
-uniform sampler2D uPat;
+uniform vec3 uFoam, uFoamShade, uSunC, uTeal, uGreen;
+uniform sampler2D uPat, uSplat;
 ${SEA_AIR}
-float ball( vec2 p, vec2 at, float r ) { return length( p - at ) - r; }
 void main() {
-  vec2 p = vP;
-  /* the same number to the last place at every pixel of it: what is worked
-   * out from it by the sine of a great many times it is not forgiving */
-  float s = floor( vS.x * 997.0 + 0.5 ) * 0.0063;
-  float drop = step( 1.5, vS.w ) * step( vS.w, 2.5 );
-  float gone = smoothstep( 0.12, 1.0, vS.y );
+  float s = vS.x;
   float d;
-  float knob = 0.0;
   vec2 n;
-  if ( drop > 0.5 ) {
+  float knob = 0.0;
+  if ( vS.w > 3.5 ) {
+    /* THE STRIPS. Off the edge of a thrown lip, fingers of it going on ahead;
+     * off the crest, what the wind in its face takes back over the top. The
+     * sea's own strokes, laid the way it is thrown, and less of them the
+     * further out. */
+    float crest = step( 4.5, vS.w );
+    float h = vP.y;
+    float z = vP.x + crest * h * 2.4;
+    vec4 a = texture2D( uPat, vec2( h * mix( 0.05, 0.12, crest ) - vS.y, z * mix( 0.11, 0.045, crest ) ) );
+    vec4 b = texture2D( uPat, vec2( h * 0.14 - vS.y * 1.7 + 0.3, z * mix( 0.29, 0.11, crest ) + 0.6 ) );
+    float loud = texture2D( uPat, vec2( 0.13 - vS.y * 0.2, vP.x * 0.017 + s ) ).g;
+    d = mix( a.b * 0.75 + b.b * 0.4 + 0.5 * loud - 0.3, a.a * 0.5 + b.a * 0.4 + b.b * 0.25 + 1.1 * loud - 0.78, crest ) - h - ( 1.0 - vS.z );
+    if ( d < 0.0 ) discard;
+    n = vec2( ( a.a - 0.5 ) * 1.4, b.a - 0.55 + 0.5 * h );
+    knob = 0.3 * crest + 0.14;
+  } else if ( vS.w > 1.5 && vS.w < 2.5 ) {
     /* a drop: thin at the back of the way it goes */
-    d = length( vec2( p.x, p.y * 0.92 ) ) - 0.55 - 0.38 * p.y;
-    n = p;
-    if ( d > -gone * 0.4 ) discard;
-  } else if ( vS.w > 2.5 ) {
-    /* WHAT A RAIL THROWS is a sheet of water: one body where it leaves the
-     * board, and four arms of it with a web between them, with a bead on the end
-     * and a drop gone on ahead. One arm is twice another and each falls away to
-     * its own side: four of a length on a round root were a glove. As it goes the root lets
-     * go first, and the beads are the last of it. Worked out and not read: the
-     * sea's own strokes have straight sides, and were a bundle of sticks. */
-    vec2 q = vec2( p.x, p.y + 0.78 );
-    q.x += 0.16 * sin( s * 5.0 ) * q.y * q.y;
-    d = length( ( q - vec2( 0.0, 0.1 ) ) * vec2( 1.0, 0.5 ) ) - 0.05 * ( 1.0 - gone * 1.6 );
-    float beads = 9.0;
-    n = vec2( q.x * 1.4, 0.0 );
-    for ( int i = 0; i < 4; i ++ ) {
-      float h = fract( sin( s * 91.7 + float( i ) * 37.3 ) * 4375.85 );
-      float a = ( float( i ) - 1.5 ) * 0.34 + 0.5 * ( h - 0.5 );
-      vec2 w = vec2( sin( a ), cos( a ) );
-      float L = fract( h * 7.3 );
-      L = 0.48 + 0.95 * L * L;
-      vec2 c = vec2( q.x - 0.5 * a * q.y * q.y, q.y );
-      float k = clamp( dot( c, w ) / L, min( 0.95, gone * 1.2 ), 1.0 );
-      vec2 o = c - w * L * k;
-      float r = ( 0.012 + 0.018 * h + ( 0.03 + 0.56 * k ) * ( 1.0 - k ) * ( 1.0 - k ) ) * ( 1.0 - 0.4 * gone );
-      float e = length( o ) - r;
-      if ( e < d ) n = o / max( r, 0.02 ) * 0.9;
-      float m = clamp( 0.5 + 0.5 * ( d - e ) / 0.2, 0.0, 1.0 );
-      d = mix( d, e, m ) - 0.2 * m * ( 1.0 - m );
-      o = c - w * L;
-      beads = min( beads, min( length( o ) - 0.026 - 0.03 * h, length( ( o - w * ( 0.17 + 0.16 * h ) ) * vec2( 1.0, 0.85 ) ) - 0.022 - 0.03 * h ) );
-    }
-    d = min( d, beads + 0.03 * gone );
-    if ( d > 0.0 ) discard;
-    knob = 0.12 * q.y - 0.08;
+    d = 0.55 + 0.38 * vP.y - length( vec2( vP.x, vP.y * 0.92 ) );
+    if ( d < 0.4 * smoothstep( 0.12, 1.0, vS.y ) ) discard;
+    n = vP;
   } else {
-    /* a puff is a heap of round ones, each on its own way out */
-    float w = 0.12 + 0.2 * vS.y;
-    d = 9.0;
-    n = vec2( 0.0 );
-    for ( int i = 0; i < 6; i ++ ) {
-      float a = s + float( i ) * 1.0472 + 0.5 * sin( s * 3.0 + float( i ) * 2.1 );
-      float f = 0.5 + 0.5 * sin( s * 7.0 + float( i ) * 4.7 );
-      vec2 at = vec2( cos( a ), sin( a ) ) * ( 0.34 + w * f ) * ( 1.0 - 0.45 * gone );
-      float r = ( 0.44 - 0.17 * f ) * ( 1.0 - gone * ( 0.62 + 0.38 * f ) );
-      float b = ball( p, at, r );
-      if ( b < d ) { d = b; n = ( p - at ) / max( r, 0.02 ); }
-    }
-    float b = ball( p, vec2( 0.0 ), 0.46 * ( 1.0 - gone ) );
-    if ( b < d ) { d = b; n = p / 0.46; }
-    /* The sea's own pattern (./sea.js): its lace, which spray is torn by and
-     * goes in holes by, and its heaps, which are lit from the way up the page
-     * their u runs down. A thrown heap is made of what the white water under it
-     * is made of: with a shade worked out here off a rough edge it was stones. */
-    vec4 rag = texture2D( uPat, vec2( -p.y, p.x ) * 0.15 + vS.x * vec2( 3.7, 9.1 ) );
-    float heap = step( 0.5, vS.w );
-    d += mix( ( 0.58 - rag.r ) * ( 0.26 + 0.7 * gone ), ( 0.46 - rag.a ) * 0.16 + ( 0.62 - rag.r ) * 0.75 * gone, heap );
-    if ( d > 0.0 ) discard;
-    knob = ( rag.a - 0.46 ) * ( 0.35 + 1.15 * heap );
+    float gone = smoothstep( 0.1, 1.0, vS.y );
+    /* which drawing, and which way round: off the seed */
+    vec2 at = vec2( step( 0.5, fract( s * 7.0 ) ), 1.0 - step( 2.5, vS.w ) );
+    float turned = fract( s * 13.0 ) > 0.5 ? -1.0 : 1.0;
+    vec4 k = texture2D( uSplat, ( clamp( vec2( vP.x * turned, vP.y ), -0.98, 0.98 ) * 0.5 + 0.5 + at ) * 0.5 );
+    d = ( k.r - 0.5 ) * ${(REACH * 2).toFixed(2)} - gone * ( 0.03 + 0.42 * k.a );
+    if ( d < 0.0 ) discard;
+    n = ( k.gb * 2.0 - 1.0 ) * vec2( turned, 1.0 );
+    knob = 0.45 * ( k.a - 0.5 );
   }
-  /* each ball is lit as a ball, so where its light stops is a curve: by its
-   * height alone every puff was cut straight across, like paper */
-  float lit = n.y * 0.42 + n.x * uView.x * 0.36 + p.y * 0.24 + 0.55 * sqrt( max( 0.0, 1.0 - dot( n, n ) * 0.8 ) ) - 0.36 + vS.z * 0.5 + knob;
-  vec3 col = mix( uFoamShade * vec3( 0.66, 0.76, 0.95 ), uFoamShade, step( -0.5, lit ) );
-  col = mix( col, mix( uFoamShade, uFoam, 0.62 ), step( -0.16, lit ) );
-  col = mix( col, uFoam * mix( vec3( 1.0 ), uSunC * 1.12, 0.3 ), step( 0.16, lit ) );
+  float lit = n.y * 0.46 + n.x * uView.x * 0.32 + 0.5 * sqrt( max( 0.0, 1.0 - dot( n, n ) * 0.8 ) ) - 0.3 + vS.z * 0.4 + knob;
+  vec3 col = mix( mix( uTeal, uFoamShade, 0.6 ), uFoamShade, step( -0.42, lit ) );
+  col = mix( col, mix( uFoamShade, uFoam, 0.62 ), step( -0.14, lit ) );
+  col = mix( col, uFoam * mix( vec3( 1.0 ), uSunC * 1.1, 0.12 ), step( 0.12, lit ) );
   gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
 }
 `;
@@ -165,8 +131,42 @@ void main() {
   float s2 = h1( s * 71.0 + 3.0 );
   float s3 = h1( s * 137.0 + 9.0 );
   z += ( s - 0.5 ) * uCell.y * 1.6;
-  vec4 L = seaLine( W.x, z );
   float kind = aPuff.y;
+  if ( kind > 3.5 ) {
+    /* THE STRIPS: a card from this stretch's one end to its other, standing on
+     * the wave where the wave is this moment */
+    vP = corner;
+    vS = vec4( 0.0, 0.0, 0.0, kind );
+    vW = vec3( 0.0 );
+    gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+    if ( W.w <= 0.0 ) return;
+    z = uBend.z + ( cell + 0.5 + corner.x * 0.5 ) * uCell.y;
+    vec4 L = seaLine( W.x, z );
+    float h = corner.y * 0.5 + 0.5;
+    vP = vec2( z + 91.0 * W.x, h );
+    if ( kind < 4.5 ) {
+      Sea q = seaWith( L, W.y, ${C_TIP.toFixed(1)}, z, 0.0 );
+      Sea in_ = seaWith( L, W.y, ${(C_TIP - 2.5).toFixed(1)}, z, 0.0 );
+      float much = q.pit * smoothstep( -0.25, 0.15, q.ph ) * ( 1.0 - smoothstep( 0.96, 1.12, q.ph ) );
+      if ( much <= 0.01 || q.h < 2.0 ) return;
+      vec3 way = normalize( q.p - in_.p + vec3( 0.0, -0.25, 0.0 ) );
+      vW = q.p + way * ( -0.35 + h * ( 0.7 + 1.1 * clamp( q.ph, 0.0, 1.0 ) ) * sqrt( q.h / 8.0 ) );
+      vS = vec4( 0.2, 0.0, much, 4.0 );
+    } else {
+      Sea q = seaWith( L, W.y, ${C_CREST.toFixed(1)}, z, 0.0 );
+      float broke = smoothstep( 0.4, 1.8, q.ph );
+      float much = smoothstep( -1.7, -0.3, q.ph ) * ( 1.0 - smoothstep( 6.0, 10.0, q.ph ) ) * smoothstep( 2.5, 5.0, q.h ) * ( 1.0 - smoothstep( ${(Z_LINE - 170).toFixed(1)}, ${(Z_LINE - 60).toFixed(1)}, abs( z ) ) );
+      if ( much <= 0.01 ) return;
+      /* before it goes it is smoke blown flat, and off a broken one it boils up */
+      vec3 way = mix( vec3( -1.0, 0.42, 0.0 ), vec3( -0.45, 0.9, 0.0 ), broke );
+      vW = q.p + vec3( mix( 0.25, 0.9, broke ), -0.3, 0.0 ) + way * h * mix( 3.4, 2.4, broke ) * sqrt( q.h / 9.0 );
+      vS = vec4( 0.7, uSea.w * mix( 0.12, 0.05, broke ), 0.55 + 0.45 * much, 5.0 );
+    }
+    if ( length( vW - cameraPosition ) < 1.6 ) return;
+    gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 );
+    return;
+  }
+  vec4 L = seaLine( W.x, z );
   float born;
   float life;
   float u;
@@ -193,16 +193,13 @@ void main() {
     /* off the lip, and the wind in its face takes it back over the top */
     v = vec3( uSea.x * ( 0.62 - 0.4 * s2 ), ( 3.4 + 3.4 * s ) * rt, 1.5 );
     size = ( 0.2 + 0.4 * s3 ) * rt * ( 0.6 + 1.3 * k );
-    /* and a torn piece of it a few metres from the lens is not spray, it is a
-     * bone: near to, there are the drops and nothing else */
-    if ( s2 <= 0.22 && length( q.p - cameraPosition ) < 22.0 ) return;
     g = 7.0;
   } else if ( kind < 1.5 ) {
     /* THE LIP LANDS, and what it lands on goes up: ahead of the curtain,
      * where it can be seen, and in bursts down the line, never one hedge */
     float loud = 0.45 + 0.95 * smoothstep( 0.2, 0.8, h1( floor( cell / 3.0 ) + W.x * 3.0 ) );
     q.p.x += 0.05 * q.h;
-    v = vec3( uSea.x + ( 1.0 + 9.0 * s ) * rt, ( 7.0 + 13.0 * s3 ) * rt * loud, 2.0 * s2 - 1.0 );
+    v = vec3( uSea.x + ( 1.0 + 9.0 * s ) * rt, ( 7.0 + 13.0 * s3 ) * rt * loud * ( s > 0.4 ? 1.0 : 0.6 ), 2.0 * s2 - 1.0 );
     size = ( 0.8 + 2.6 * s2 ) * rt * ( 0.4 + sqrt( k ) );
   } else if ( kind < 2.5 ) {
     q.p.x += 0.06 * q.h;
@@ -224,7 +221,7 @@ void main() {
   /* a drop is a streak along the way it goes */
   vec2 c = corner;
   vec3 off = ( cx * c.x + cy * c.y ) * size;
-  float drop = kind < 0.5 && s2 > 0.22 ? 1.0 : ( ( kind > 0.5 && kind < 1.5 && s3 > 0.66 ) || ( kind > 2.5 && s2 > 0.4 ) ? 1.0 : 0.0 );
+  float drop = kind < 0.5 ? 1.0 : ( ( kind > 0.5 && kind < 1.5 && s3 > 0.66 ) || ( kind > 2.5 && s2 > 0.4 ) ? 1.0 : 0.0 );
   if ( drop > 0.5 ) {
     vec3 way = v - vec3( 0.0, g * age, 0.0 );
     vec2 w = vec2( dot( way, cx ), dot( way, cy ) );
@@ -234,9 +231,8 @@ void main() {
     off = ( cx * w.x + cy * w.y ) * c.y * len + ( cx * w.y - cy * w.x ) * c.x * ( 0.05 + 0.07 * s ) * rt;
   }
   /* What the lip throws up where it lands is thrown, the same as what a rail
-   * throws: arms of it, and here and there a heap among them. All heaps, it was
-   * a pile of balls. */
-  float sheet = drop < 0.5 && ( ( kind > 0.5 && kind < 1.5 && s > 0.1 ) || ( kind > 1.5 && kind < 2.5 && s2 > 0.55 ) ) ? 1.0 : 0.0;
+   * throws: a crown of it, and here and there a torn puff among them. */
+  float sheet = drop < 0.5 && ( ( kind > 0.5 && kind < 1.5 && s > 0.4 ) || ( kind > 1.5 && kind < 2.5 && s2 > 0.7 ) ) ? 1.0 : 0.0;
   if ( sheet > 0.5 ) {
     vec3 way = v - vec3( uSea.x, g * age * 0.8, 0.0 );
     vec2 w = vec2( dot( way, cx ), dot( way, cy ) );
@@ -246,7 +242,7 @@ void main() {
   vW = at + off;
   float heap = kind > 0.5 && kind < 2.5 ? 1.0 : 0.0;
   vS.z = kind < 0.5 ? 0.8 : ( heap > 0.5 ? -0.1 - 0.4 * s2 * ( 1.0 - 0.6 * sheet ) : 0.25 * s2 );
-  vS.w = drop > 0.5 ? 2.0 : ( sheet > 0.5 ? 3.0 : heap );
+  vS.w = drop > 0.5 ? 2.0 : ( sheet > 0.5 ? 3.0 : 0.0 );
   vP = c;
   vS.x = fract( s + th * 0.01 );
   /* none of it in the lens's own face */
@@ -321,16 +317,17 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
     share[k] = U[k];
   }
   const view = { value: new THREE.Vector3() };
+  share.uSplat = { value: splats(low ? 64 : 128) };
 
   /* THE WAVES' OWN */
-  const per = low ? [30, 38, 18, 0] : (fine ? [170, 250, 130, 60] : [90, 120, 64, 30]);
   const cells = low ? 34 : 46;
+  const per = low ? [22, 26, 14, 0, cells, cells] : (fine ? [130, 150, 90, 60, cells, cells] : [70, 84, 50, 30, cells, cells]);
   const wide = 2.2;
   const rows = [];
   for (let w = 0; w < 3; w += 1) {
     per.forEach((n, kind) => {
       for (let i = 0; i < n; i += 1) {
-        rows.push(((i * 0.61803) % 1) * cells | 0, kind, ((i * 0.7548) % 1), w);
+        rows.push(kind > 3 ? i : ((i * 0.61803) % 1) * cells | 0, kind, ((i * 0.7548) % 1), w);
       }
     });
   }
@@ -339,6 +336,7 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
   geo.instanceCount = rows.length / 4;
   const uWaves = { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] };
   const mat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
     uniforms: { ...share, uView: view, uCell: { value: new THREE.Vector4(cells, wide, 0, 0) }, uWaves }, vertexShader: WAVE_VERT, fragmentShader: FRAG,
   });
   const wave = new THREE.Mesh(geo, mat);
@@ -846,7 +844,7 @@ void main() {
       }
     },
     dispose() {
-      for (const q of [geo, pool, rib, mat, pmat, rmat]) {
+      for (const q of [geo, pool, rib, mat, pmat, rmat, share.uSplat.value]) {
         q.dispose();
       }
     },

@@ -99,8 +99,9 @@ export class SurfLesson {
     if (m.state !== 'ride') {
       return null;
     }
-    if (m.tube > 0 && FIRST.every((id) => !left(id))) {
-      /* in there is no place to be told about anything else */
+    if (m.tube > 0) {
+      /* in there is no place to be told about anything else, a turn at the
+       * top least of all */
       return left('tube') ? 'tube' : null;
     }
     const first = FIRST.find((id) => id !== 'rope' && left(id));

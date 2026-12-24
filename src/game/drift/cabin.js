@@ -16,6 +16,11 @@
  * faster than anybody could feed it they open and let it, which is what a
  * drift driver's hands do. The one by the levers leaves the wheel for the
  * hand brake and for a gear.
+ *
+ * IT IS DRAWN, NOT ONLY MODELLED: what is here is the shapes, rounded and
+ * running into each other, and what is on them is one sheet inked for the car
+ * and its paint (./cabinart.js, with the pens of ../../car/inkkit.js).
+ *
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -33,9 +38,14 @@
  */
 
 import * as THREE from 'three';
-import { Skin, buildShell, linesOf } from '../../car/body.js';
+import { buildShell, linesOf } from '../../car/body.js';
 import { mirrorWide } from '../../car/cars-drift.js';
+import {
+  Sheet, round, square, through, under,
+} from '../../car/inkkit.js';
+import { carMaterial } from '../../car/paint.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
+import { ART, PLAIN, SWITCHES, paintCabin } from './cabinart.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const near = (k, dt) => 1 - Math.exp(-k * dt);
@@ -55,7 +65,18 @@ const REACH = 0.5;
 const DROP = 0.295;
 const TILT = -0.36;
 /* How far the hood over the dials stands up from the dash. */
-const HOOD = 0.095;
+const HOOD = 0.085;
+/* The wrist, from the middle of the grip a hand has, and the elbow, from the
+ * eye. */
+const WRIST = [-0.058, -0.03, 0.0225];
+const ELBOW = [0.1, -0.54, 0.27];
+const {
+  abs, cos, max, min, sin, PI,
+} = Math;
+const smooth = (t) => {
+  const u = max(0, min(1, t));
+  return u * u * (3 - 2 * u);
+};
 /* How far each hand goes round with the wheel before it takes it again,
  * clockwise positive: the right one goes down further than it goes up. */
 const FAR = [[-1.3, 0.8], [-0.8, 1.3]];
@@ -74,19 +95,28 @@ const FACES = {
 const SWEEP = [-2.25, 2.25];
 
 function dial(g, [x, y, r], n, big, red, word, accent) {
-  g.fillStyle = '#17131f';
+  const at = (u) => SWEEP[0] + (SWEEP[1] - SWEEP[0]) * u - PI / 2;
+  const disc = (q, fill, dx = 0, dy = 0) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.arc(x + dx, y + dy, q, 0, 7);
+    g.fill();
+  };
+  disc(r, '#17131f');
+  disc(r * 0.97, '#a79cb8');
+  disc(r * 0.935, '#17131f');
+  /* the face, with the frame's shade along its head */
+  disc(r * 0.9, '#cdbcc6');
+  g.save();
   g.beginPath();
-  g.arc(x, y, r, 0, 7);
-  g.fill();
-  g.fillStyle = '#fbf3e2';
-  g.beginPath();
-  g.arc(x, y, r * 0.93, 0, 7);
-  g.fill();
-  const at = (u) => SWEEP[0] + (SWEEP[1] - SWEEP[0]) * u - Math.PI / 2;
+  g.arc(x, y, r * 0.9, 0, 7);
+  g.clip();
+  disc(r * 0.92, '#fbf3e2', r * 0.03, r * 0.085);
+  g.restore();
   g.lineWidth = r * 0.13;
   g.strokeStyle = '#e0383b';
   g.beginPath();
-  g.arc(x, y, r * 0.84, at(red), at(1));
+  g.arc(x, y, r * 0.82, at(red), at(1));
   g.stroke();
   g.strokeStyle = '#17131f';
   g.fillStyle = '#17131f';
@@ -97,81 +127,66 @@ function dial(g, [x, y, r], n, big, red, word, accent) {
     const main = i % big === 0;
     g.lineWidth = main ? r * 0.05 : r * 0.028;
     g.beginPath();
-    g.moveTo(x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9);
-    g.lineTo(x + Math.cos(a) * r * (main ? 0.72 : 0.8), y + Math.sin(a) * r * (main ? 0.72 : 0.8));
+    g.moveTo(x + cos(a) * r * 0.88, y + sin(a) * r * 0.88);
+    g.lineTo(x + cos(a) * r * (main ? 0.7 : 0.78), y + sin(a) * r * (main ? 0.7 : 0.78));
     g.stroke();
     if (main && r > 100) {
       g.font = `900 italic ${Math.round(r * 0.23)}px Arial Black, Arial, sans-serif`;
-      g.fillText(String(i / big), x + Math.cos(a) * r * 0.54, y + Math.sin(a) * r * 0.54);
+      g.fillText(String(i / big), x + cos(a) * r * 0.53, y + sin(a) * r * 0.53);
     }
   }
   g.fillStyle = accent;
   g.font = `900 italic ${Math.round(r * 0.2)}px Arial Black, Arial, sans-serif`;
   g.fillText(word, x, y + r * 0.5);
+  /* the glass over it, in one stroke of light */
+  g.fillStyle = 'rgba(255,255,255,0.5)';
+  g.beginPath();
+  g.arc(x, y, r * 0.86, PI * 1.08, PI * 1.36);
+  g.arc(x + r * 0.09, y + r * 0.09, r * 0.8, PI * 1.36, PI * 1.08, true);
+  g.fill();
 }
 
-/* A round thing along a line of points [x, y, z, r], smooth from one to the
- * next and closed with a dome at its far end: a finger, a sleeve. `paint` is
- * one, or one for each length between two points; `flat` presses it, by how
- * much of its width it has across the way `press` points. */
-function limb(S, line, paint, seg = 8, press = null, flat = 1, dome = true) {
-  const rows = [];
-  /* each ring is turned as the one before it was, or the skin is wrung */
-  const over = new THREE.Vector3();
-  const put = (o, d, r) => {
-    if (!rows.length) {
-      over.set(0, 1, 0);
-      if (Math.abs(d.y) > 0.7) {
-        over.set(1, 0, 0);
-      }
-    }
-    over.addScaledVector(d, -over.dot(d)).normalize();
-    Y.copy(over);
-    Z.crossVectors(d, Y);
-    const row = [];
-    for (let k = 0; k <= seg; k += 1) {
-      const a = (k / seg) * Math.PI * 2;
-      const q = Y.clone().multiplyScalar(Math.cos(a) * r).addScaledVector(Z, Math.sin(a) * r);
-      if (press) {
-        q.addScaledVector(press, q.dot(press) * (flat - 1));
-      }
-      row.push([o[0] + q.x, o[1] + q.y, o[2] + q.z]);
-    }
-    rows.push(row);
-  };
-  const D = new THREE.Vector3();
-  const n = line.length;
-  for (let i = 0; i < n; i += 1) {
-    const a = line[Math.max(0, i - 1)];
-    const b = line[Math.min(n - 1, i + 1)];
-    D.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-    put(line[i], D, line[i][3]);
+/* A GLOVE closed round a bar that runs along its own y through the middle of
+ * it, the right one; the left is it in a mirror. The back of the hand is
+ * outside the rim, the fingers go behind it and their tips come back round the
+ * inside, and the thumb lies up the front of it. */
+function gloveOf(s, coarse) {
+  const H = new Sheet(ART, PLAIN, coarse);
+  const w = (P) => P.map(([x, y, z, a, b]) => [x, y, s * (z - 0.151), a, b]);
+  const flip = s < 0;
+  H.sweep('glove', w(through([
+    [-0.088, -0.036, 0.171, 0.021, 0.026], [-0.066, -0.027, 0.177, 0.0235, 0.031], [-0.036, -0.011, 0.1815, 0.023, 0.041],
+    [-0.008, 0, 0.1825, 0.02, 0.046], [0.013, 0.002, 0.178, 0.0165, 0.0455], [0.026, 0.002, 0.171, 0.011, 0.043], [0.032, 0.002, 0.167, 0.002, 0.03],
+  ], 2)), [-0.3, 0.2, s], { seg: 16, u1: 1.3, turn: 0.5, flip, square: 2.5 });
+  for (let i = 0; i < 4; i += 1) {
+    const y = 0.036 - i * 0.0232;
+    const r = [0.0118, 0.0124, 0.0119, 0.0106][i];
+    H.sweep('finger', w(through([
+      [0.006, y, 0.183, r * 0.8, r * 0.86], [0.026, y, 0.177, r * 1.12, r * 1.06], [0.038, y - 0.001, 0.159, r, r],
+      [0.037, y - 0.002, 0.139, r * 1.04, r * 1.02], [0.022, y - 0.003, 0.1255, r, r], [0.003, y - 0.0035, 0.1222, r, r],
+      [-0.0125, y - 0.004, 0.1275, r * 0.98, r * 0.96], [-0.0205, y - 0.0045, 0.1375, r * 0.86, r * 0.88], [-0.0222, y - 0.005, 0.1445, r * 0.55, r * 0.6],
+      [-0.0224, y - 0.005, 0.1478, 0.0002, 0.0002],
+    ], 2)), (q) => (q > 8 ? [-1, 0, -s * 0.5] : (q > 7 ? [-0.6, 0, -s] : (q > 4 ? [1, 0, -s * 0.8] : [0.6, 0, s]))), { seg: 10, u1: 5.6, flip });
   }
-  if (dome) {
-    const e = line[n - 1];
-    put([e[0] + D.x * e[3] * 0.6, e[1] + D.y * e[3] * 0.6, e[2] + D.z * e[3] * 0.6], D, e[3] * 0.72);
-    put([e[0] + D.x * e[3], e[1] + D.y * e[3], e[2] + D.z * e[3]], D, 1e-4);
-  }
-  for (let i = 0; i + 1 < rows.length; i += 1) {
-    S.sheet(typeof paint === 'string' ? paint : paint[Math.min(i, paint.length - 1)], [rows[i], rows[i + 1]], false);
-  }
+  H.sweep('finger', w(through([
+    [-0.062, -0.026, 0.166, 0.014, 0.017], [-0.049, -0.012, 0.161, 0.0185, 0.02], [-0.04, 0.012, 0.153, 0.0152, 0.0168],
+    [-0.034, 0.035, 0.1445, 0.0138, 0.0148], [-0.0315, 0.052, 0.134, 0.0134, 0.0142], [-0.031, 0.0625, 0.1245, 0.0112, 0.0122], [-0.031, 0.0675, 0.1192, 0.0072, 0.008], [-0.031, 0.0692, 0.1172, 0.0002, 0.0002],
+  ], 3)), [-1, 0.1, s * 0.25], { seg: 10, u0: 0.6, u1: 5.6, flip });
+  return H;
 }
 
-/* A bar of the cage or a pillar: its paint is on the side the world sees, and
- * the side the driver sees is padded dark, or a third of the view is pink. */
-function bar(S, eye, a, b, r, out, seg = 14, r2 = r) {
-  const T = new Skin();
-  T.tube(out, a, b, r, seg, r2, false);
-  const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-  for (let i = 0; i < T.p.length; i += 9) {
-    const c = [0, 1, 2].map((k) => (T.p[i + k] + T.p[i + 3 + k] + T.p[i + 6 + k]) / 3);
-    const q = [0, 3, 6].map((o) => [T.p[i + o], T.p[i + o + 1], T.p[i + o + 2]]);
-    /* how far round from the middle line it is, against where the eye is */
-    const u = ((c[0] - a[0]) * (b[0] - a[0]) + (c[1] - a[1]) * (b[1] - a[1]) + (c[2] - a[2]) * (b[2] - a[2])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2);
-    const m = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u);
-    const seen = (c[0] - m[0]) * (eye.x - mid[0]) + (c[1] - m[1]) * (eye.y - mid[1]) + (c[2] - m[2]) * (eye.z - mid[2]) > 0;
-    S.tri(seen ? 'flock' : out, q[0], q[1], q[2]);
-  }
+/* A forearm, its wrist at nothing and its elbow at one along x: the glove's
+ * cuff, the suit's, and the suit with its folds in it. */
+function sleeveOf(coarse) {
+  const A = new Sheet(ART, PLAIN, coarse);
+  const P = [
+    [-0.02, 0.018], [0.0, 0.029], [0.03, 0.0315], [0.055, 0.0322], [0.1, 0.0335], [0.143, 0.0362], [0.15, 0.0345], [0.2, 0.0365], [0.206, 0.0405],
+    [0.24, 0.0425], [0.275, 0.0405], [0.31, 0.0435], [0.36, 0.0465], [0.45, 0.048], [0.48, 0.0455], [0.54, 0.0495], [0.66, 0.0525], [0.7, 0.0495], [0.78, 0.055], [1, 0.06],
+  ];
+  A.sweep('sleeve', P.map(([x, r]) => [x, 0, 0, r, r]), [0, 1, 0], {
+    seg: 14, u0: -0.02, u1: 1, v: 0.5,
+  });
+  return A;
 }
 
 /* The car's outside with the deck the cabin stands on cut out of it: what is
@@ -282,8 +297,16 @@ export class Cabin {
     this.group.name = 'cabin';
     this.group.visible = false;
     this.mine = [];
+    /* The sheet, on the car's own material: the same program with another
+     * picture, so there is nothing new to make ready, and an hour that changes
+     * the car changes this. */
+    const { userData, name: made } = car.material;
+    const coarse = userData.cheap === true;
+    this.art = paintCabin(car.livery, coarse ? 1024 : 2048);
+    this.skin = carMaterial(this.art, { cheap: coarse, name: made }, userData.car);
+    this.coarse = coarse;
     const mesh = (S, name) => {
-      const m = new THREE.Mesh(S.geometry(), car.material);
+      const m = new THREE.Mesh(S.geometry(), this.skin);
       m.name = `cabin:${name}`;
       m.castShadow = false;
       m.receiveShadow = false;
@@ -293,100 +316,182 @@ export class Cabin {
     };
 
     /* ---- the dash ---- */
-    const S = new Skin();
+    const S = new Sheet(ART, PLAIN, coarse);
     const foot = f.belt(K.foot) + f.crown(K.foot) * 0.5;
     const top = f.roof(K.top);
     const dx = hx + 0.74;
-    const dy = Math.min(ey - 0.205, foot + 0.04);
+    const dy = min(ey - 0.205, foot + 0.04);
     const shelf = [];
     const face = [];
-    for (let i = 0; i <= 16; i += 1) {
-      const z = -0.78 + (i / 16) * 1.56;
-      const hood = Math.max(0, 1 - ((z - SIDE) / 0.23) ** 4);
+    /* from the glass back to a lip, with a hood in it over the dials, under the
+     * lip and down its face; closer together where the hood comes up */
+    const across = [-0.8, -0.74, -0.66, -0.54, -0.4, -0.26, -0.12, 0, 0.05];
+    for (let i = 0; i <= 26; i += 1) {
+      across.push(0.075 + (i / 26) * 0.55);
+    }
+    across.push(0.68, 0.74, 0.8);
+    for (const z of across) {
+      const hood = 1 - smooth((abs(z - SIDE) - 0.185) / 0.085);
+      const y = dy - smooth((abs(z) - 0.5) / 0.3) * 0.02 * (1 - hood);
+      const back = hood * 0.045;
       const up = hood * HOOD;
+      const x0 = K.foot - 0.02;
       shelf.push([
-        [K.foot - 0.02, foot + 0.015, z], [(K.foot + dx) / 2 + 0.04, Math.max(foot, dy) + 0.015 + hood * 0.055, z], [dx - 0.05 * hood, dy + up, z],
+        [x0, foot + 0.015, z, z, 0.235], [(x0 + dx) / 2 + 0.04, max(foot, y) + 0.015 + hood * 0.05, z, z, 0.12],
+        [dx + 0.03 - back, y + 0.008 + up * 0.96, z, z, 0.045], [dx + 0.004 - back, y + 0.002 + up, z, z, 0.014], [dx - 0.012 - back, y - 0.012 + up, z, z, 0],
       ]);
-      face.push([[dx - 0.05 * hood, dy + up, z], [dx - 0.075 * hood - 0.03, dy - 0.025 + up, z], [dx - 0.02, dy - 0.05, z], [dx - 0.02, dy - 0.36, z]]);
+      face.push([
+        [dx - 0.012 - back, y - 0.012 + up, z, z, 0], [dx - 0.008 - back, y - 0.028 + up * 0.98, z, z, -0.018], [dx + 0.012 + hood * 0.02, y - 0.046 + up * 0.8, z, z, -0.045],
+        [dx + 0.012 + hood * 0.02, y - 0.13, z, z, -0.13], [dx + 0.002, y - 0.24, z, z, -0.24], [dx - 0.02, y - 0.36, z, z, -0.36],
+      ]);
     }
-    S.sheet('flock', shelf, false);
-    S.sheet('cloth', face, false);
-    S.box({ x: 'body', y: 'ink', z: 'ink' }, [dx - 0.045, dy - 0.125, -0.76], [dx - 0.015, dy - 0.06, SIDE - 0.25]);
-    /* the middle: two vents, a row of switches under covers, a big button */
-    S.box({ x: 'carbon', y: 'ink', z: 'ink' }, [dx - 0.075, dy - 0.36, -0.17], [dx - 0.02, dy - 0.135, 0.09]);
-    for (let c = 0; c < 4; c += 1) {
-      const z = -0.125 + c * 0.055;
-      S.box({ x: ['red', 'accent', 'accent', 'lamp'][c], y: 'ink', z: 'ink' }, [dx - 0.1, dy - 0.185, z - 0.012], [dx - 0.07, dy - 0.15, z + 0.012]);
-    }
-    S.tube('steel', [dx - 0.082, dy - 0.245, -0.09], [dx - 0.07, dy - 0.245, -0.09], 0.03, 14);
-    S.tube('red', [dx - 0.095, dy - 0.245, -0.09], [dx - 0.08, dy - 0.245, -0.09], 0.021, 14);
-    /* what holds the dials */
-    S.box({ x: 'ink', y: 'ink', z: 'ink' }, [dx - 0.034, dy - 0.15, SIDE - 0.215], [dx - 0.02, dy + 0.045, SIDE + 0.215]);
-    /* the column */
-    S.tube('ink', [dx, ey - DROP - 0.1, SIDE], [hx + REACH + 0.06, ey - DROP - 0.015, SIDE], 0.045, 10, 0.04);
+    S.sheet('shelf', shelf, false);
+    S.sheet('face', face, false);
+    const onFace = (y, z) => [z, y - dy];
+    S.plate('face', square(dy - 0.202, -0.739, dy - 0.06, -0.196, 0.018), dx - 0.004, dx + 0.02, 0.005, onFace);
+    S.plate('face', round(dy - 0.115, 0.7, 0.045, 18), dx - 0.006, dx + 0.02, 0.006, onFace);
 
-    /* ---- the pillars, the roof's lip and the cage ---- */
+    /* THREE SMALL DIALS in cups on the dash, turned a little to the driver */
+    for (let i = 0; i < 3; i += 1) {
+      const z = -0.135 + i * 0.079;
+      const y = dy + 0.042;
+      const x = dx + 0.02;
+      S.sweep('low', [[x + 0.055, y - 0.012, z, 0.012, 0.012], [x + 0.045, y - 0.004, z, 0.026, 0.026], [x + 0.01, y, z, 0.0365, 0.0365], [x - 0.012, y, z, 0.038, 0.038], [x - 0.014, y, z, 0.034, 0.034]], [0, 1, 0], { seg: 16 });
+      S.plate('pods', round(y, z, 0.0325, 18), x - 0.0085, x + 0.004, 0.001, (b, c) => [(i - 1) * 0.08 + c - z, b - y]);
+      S.sweep('low', [[x + 0.02, y - 0.03, z, 0.009, 0.012], [x + 0.026, dy - 0.01, z, 0.009, 0.014]], [1, 0, 0], { seg: 8 });
+    }
+
+    /* WHAT THE DIALS ARE SET IN: a frame with its corners round, leant as they
+     * are, and dark behind them */
+    const lean = 0.14;
+    const tip = (y, x) => [dx - 0.057 + x + sin(lean) * y, dy - 0.052 + cos(lean) * y];
+    const rim = (k, x) => square(-0.1 - k, -0.2 - k, 0.1 + k, 0.2 + k, 0.03 + max(0, k)).map(([y, z]) => [...tip(y, x), SIDE + z]);
+    const rings = [rim(-0.012, 0.003), rim(-0.004, -0.005), rim(0.007, -0.005), rim(0.013, 0.003), rim(0.013, 0.06)];
+    rings.slice(1).forEach((R, k) => {
+      for (let i = 0; i < R.length; i += 1) {
+        const n = (i + 1) % R.length;
+        S.quad(['ink', 'mid', 'edge', 'low'][k], rings[k][i], R[i], R[n], rings[k][n]);
+      }
+    });
+    /* the column */
+    S.sweep('low', [[dx + 0.02, ey - DROP - 0.1, SIDE, 0.045, 0.045], [hx + REACH + 0.06, ey - DROP - 0.015, SIDE, 0.04, 0.04]], [0, 1, 0], { seg: 12 });
+
+    /* THE BOX OF SWITCHES between the seats, leaning to the driver */
+    const bz = -0.045;
+    const by = dy - 0.075;
+    const slope = (y) => dx - 0.075 - y * 0.3;
+    const onBox = (y, z) => [z - bz, y - by];
+    const slab = (P, out, deep, bevel, side) => {
+      const from = S.p.length;
+      S.plate('box', P, -out, deep, bevel, onBox, side);
+      for (let i = from; i < S.p.length; i += 3) {
+        S.p[i] += slope(S.p[i + 1] - by);
+      }
+    };
+    slab(square(by - 0.281, bz - 0.142, by + 0.002, bz + 0.142, 0.016), 0, 0.12, 0.007, 'mid');
+    for (const z of SWITCHES) {
+      slab(square(by - 0.0665, bz + z - 0.0145, by - 0.0255, bz + z + 0.0145, 0.005, 2), 0.013, 0.002, 0.004);
+    }
+    slab(round(by - 0.155, bz - 0.07, 0.0245, 16), 0.012, 0.002, 0.005);
+    slab(round(by - 0.152, bz + 0.055, 0.0245, 16), 0.018, 0.002, 0.004);
+
+    /* ---- the pillars, the roof and the cage ---- */
+    const [mx, my, mz] = B.mirror;
     for (const s of [1, -1]) {
+      const flip = s < 0;
       /* the pillar and the cage's leg lie one behind the other from the
        * driver's eye, so the two of them hide what one would */
-      S.tube('ink', [K.foot + 0.03, foot, s * K.z0], [K.top, top - 0.02, s * K.z1], 0.017, 12, 0.015, false);
-      bar(S, this.eye, [K.foot - 0.02, foot - 0.02, s * (K.z0 - 0.02)], [K.top - 0.04, top - 0.025, s * (K.z1 - 0.018)], 0.008, 'accent');
-      bar(S, this.eye, [K.top - 0.04, top - 0.025, s * (K.z1 - 0.018)], [hx - 0.55, roof - 0.045, s * (K.z1 - 0.012)], 0.009, 'accent');
-      const belt = f.belt(hx + 0.2) + 0.01;
-      const w = f.cabin(hx + 0.2) - 0.01;
-      const door = [
-        [K.foot - 0.05, belt, s * (K.z0 + 0.02)], [hx - 0.75, belt, s * w],
-        [hx - 0.75, belt - 0.42, s * (w - 0.04)], [K.foot - 0.05, belt - 0.42, s * (K.z0 - 0.02)],
-      ];
-      S.quad('dark', door[0], door[1], door[2], door[3]);
-      S.quad('dark', door[3], door[2], door[1], door[0]);
-      S.box({ x: 'body', y: 'body', z: 'body' }, [hx - 0.35, belt - 0.27, s > 0 ? w - 0.05 : -w - 0.0], [K.foot - 0.22, belt - 0.1, s > 0 ? w : -w + 0.05]);
-      S.tube('flock', [K.foot - 0.03, belt + 0.004, s * (K.z0 + 0.01)], [hx - 0.75, belt + 0.004, s * (w - 0.01)], 0.024, 8, 0.024, false);
-      /* the door's cross */
-      S.tube('accent', [K.foot - 0.25, belt - 0.4, s * (w - 0.1)], [hx - 0.5, belt - 0.03, s * (w - 0.1)], 0.02, 10, 0.02, false);
-      S.tube('accent', [K.foot - 0.2, belt - 0.08, s * (w - 0.1)], [hx - 0.5, belt - 0.36, s * (w - 0.1)], 0.02, 10, 0.02, false);
+      const P0 = [K.foot + 0.03, foot - 0.02, s * (K.z0 + 0.004)];
+      const P1 = [K.top, top - 0.014, s * (K.z1 + 0.004)];
+      const mid = (t) => P0.map((q, i) => q + (P1[i] - q) * t);
+      const eyeward = [-1, 0.35, -s * 0.75];
+      S.sweep('pillar', [0, 0.25, 0.5, 0.75, 1, 1.12].map((t) => [...mid(t), 0.013, 0.021 + 0.006 * abs(2 * t - 1)]), eyeward, {
+        seg: 10, u0: 0.4, u1: 11.4, turn: 0.5, flip, square: 2.6,
+      });
+      const c0 = [K.foot - 0.03, foot - 0.04, s * (K.z0 - 0.026)];
+      const c1 = [K.top - 0.05, top - 0.036, s * (K.z1 - 0.028)];
+      const c = (t) => c0.map((q, i) => q + (c1[i] - q) * t);
+      const tube = through([[c0[0] - 0.02, foot - 0.4, c0[2]], c(0), c(0.45), c(0.9), [c1[0] - 0.055, c1[1] + 0.01, c1[2]], [hx - 0.1, roof - 0.043, s * (K.z1 - 0.022)], [hx - 0.55, roof - 0.055, s * (K.z1 - 0.022)]].map((q) => [...q, 0.0125, 0.0125]), 3);
+      S.sweep('tube', tube, eyeward, {
+        seg: 10, u1: 12.4, turn: 0.5, flip,
+      });
+      /* THE DOOR: a card with a swell in it under a padded rail */
+      const x1 = hx - 0.75;
+      const x2 = K.foot - 0.04;
+      const w0 = f.cabin(hx + 0.2);
+      const card = [];
+      for (let i = 0; i <= 10; i += 1) {
+        const t = i / 10;
+        const x = x1 + (x2 - x1) * t;
+        const belt = f.belt(x) + 0.012;
+        const w = min(w0, K.z0 + 0.03 + (1 - t) * 0.2) - 0.03;
+        card.push([[belt, w], [belt - 0.03, w - 0.022], [belt - 0.09, w - 0.03], [belt - 0.2, w - 0.02], [belt - 0.3, w - 0.045], [belt - 0.42, w - 0.05]].map(([y, z]) => [x, y, s * z, t * 1.32, 0.4 - (belt - y) * 0.95]));
+      }
+      S.sheet('door', card, s > 0);
+      S.sweep('mid', card.map((r) => [r[0][0], r[0][1] + 0.006, r[0][2] + s * 0.012, 0.014, 0.034]), [0, 1, 0], { seg: 8 });
+      const w = abs(card[4][3][2]) - 0.05;
+      S.sweep('tube', through([[dx + 0.12, dy - 0.32, s * w, 0.0165, 0.0165], [dx - 0.18, dy - 0.24, s * w, 0.0165, 0.0165], [hx - 0.5, dy - 0.03, s * w, 0.0165, 0.0165]], 3), [0, 1, 0], {
+        seg: 10, u1: 17.2, turn: 0.4, flip,
+      });
+      /* what the mirror stands on, in the corner of the glass: its arm was in
+       * the air from in here */
+      const cx = K.foot - 0.05;
+      const cy = f.belt(cx) + 0.004;
+      const out = s * (K.z0 + 0.016);
+      const tri = [[cx + 0.075, cy, out], [cx - 0.12, cy + 0.002, out + s * 0.012], [cx - 0.105, cy + 0.045, out + s * 0.008], [cx - 0.02, cy + 0.105, out - s * 0.014]];
+      S.quad('mid', tri[0], tri[1], tri[2], tri[3]);
+      S.quad('mid', tri[3], tri[2], tri[1], tri[0]);
+      S.sweep('low', through([[cx - 0.06, cy + 0.025, out - s * 0.006, 0.011, 0.026], [(cx - 0.06 + mx) / 2, my - 0.006, s * (K.z0 + mz) / 2, 0.012, 0.024], [mx + 0.004, my - 0.007, s * (mz + 0.03), 0.0145, 0.03]], 3), [0, 1, 0], { seg: 8 });
       /* the hoop behind, and the frame of the window */
-      S.tube('accent', [hx - 0.55, belt - 0.45, s * (w - 0.08)], [hx - 0.55, roof - 0.065, s * (K.z1 - 0.03)], 0.021, 10, 0.021, false);
-      S.tube('ink', [hx - 0.62, belt, s * (w - 0.01)], [hx - 0.62, roof - 0.03, s * K.z1], 0.045, 8, 0.04, false);
-      S.tube('ink', [K.top, top - 0.02, s * K.z1], [hx - 0.62, roof - 0.03, s * K.z1], 0.028, 8, 0.028, false);
+      const belt = f.belt(hx + 0.2) + 0.01;
+      S.tube('accent', [hx - 0.55, belt - 0.45, s * (w0 - 0.09)], [hx - 0.55, roof - 0.065, s * (K.z1 - 0.03)], 0.021, 10, 0.021, false);
+      S.tube('low', [hx - 0.62, belt, s * (w0 - 0.02)], [hx - 0.62, roof - 0.03, s * K.z1], 0.045, 8, 0.04, false);
+      S.sweep('low', [[K.top + 0.01, top - 0.018, s * K.z1, 0.02, 0.026], [(K.top + hx) / 2, f.roof((K.top + hx) / 2) - 0.026, s * K.z1, 0.02, 0.028], [hx - 0.62, roof - 0.03, s * K.z1, 0.02, 0.028]], [0, 1, 0], { seg: 8 });
+      /* the two sun flaps, folded up */
+      S.sweep('mid', [-0.18, -0.165, 0.165, 0.18].map((z, i) => [K.top - 0.15, f.roof(K.top - 0.15) - 0.05, s * 0.29 + z, i % 3 ? 0.008 : 0.004, i % 3 ? 0.062 : 0.05]), [0, 1, 0], { seg: 12, square: 5 });
     }
-    S.tube('accent', [K.top - 0.06, top - 0.012, -K.z1 + 0.03], [K.top - 0.06, top - 0.012, K.z1 - 0.03], 0.016, 10, 0.016, false);
-    /* the two sun flaps, folded up */
-    for (const s of [1, -1]) {
-      S.box({ x: 'trim', y: 'trim', z: 'ink' }, [K.top - 0.2, top - 0.02, s * 0.3 - 0.17], [K.top - 0.07, top - 0.006, s * 0.3 + 0.17]);
-    }
+    S.sweep('tube', [-1, -0.6, -0.2, 0.2, 0.6, 1].map((t) => [K.top - 0.075, f.roof(K.top - 0.075) - 0.026, t * (K.z1 - 0.03), 0.0145, 0.0145]), [-1, -0.2, 0], { seg: 10, u1: 17.2, turn: 0.5 });
     S.tube('accent', [hx - 0.55, roof - 0.065, -K.z1 + 0.03], [hx - 0.55, roof - 0.065, K.z1 - 0.03], 0.021, 10, 0.021, false);
-    const up = (x, z) => [x, f.roof(x) - 0.014, z];
-    const lid = [[up(K.top + 0.03, -K.z1 - 0.01), up(K.top + 0.03, K.z1 + 0.01)], [up(K.top - 0.02, -K.z1), up(K.top - 0.02, K.z1)], [up(hx - 0.7, -K.z1), up(hx - 0.7, K.z1)]];
-    S.sheet('cloth', lid, false);
-    S.sheet('cloth', lid, true);
-    /* a mirror on the screen: glass that shows sky, not a second picture */
-    S.box('ink', [K.top - 0.0, top - 0.105, -0.1], [K.top + 0.03, top - 0.05, 0.1]);
-    S.tube('ink', [K.top + 0.02, top - 0.05, 0], [K.top + 0.02, top, 0], 0.008, 6);
+    /* THE STRIP across the head of the glass, with what the game is on it */
+    const down = (k, z) => [K.top + (K.foot - K.top) * k + 0.004, top + (foot - top) * k - 0.008, z];
+    const strip = [[0.02, 0.0882], [0.098, 0]].map(([k, v]) => [-1, -0.5, 0, 0.5, 1].map((t) => [...down(k, t * (K.z1 + (K.z0 - K.z1) * k)), t * 0.6, v]));
+    S.sheet('strip', strip, false);
+    S.sheet('strip', strip, true);
+    /* the roof, with ribs pressed in it */
+    const up = (x, z) => [x, f.roof(x) - 0.012 - 0.01 * (z / K.z1) ** 2, z];
+    const ribs = [-1.02, -0.6, -0.2, 0.2, 0.6, 1.02].map((t) => t * K.z1);
+    const lid = [K.top + 0.03, K.top - 0.03, hx - 0.05, hx - 0.7].map((x) => ribs.map((z) => up(x, z)));
+    S.sheet('mid', lid, false);
+    S.sheet('mid', lid, true);
+    for (const z of [-0.8, -0.28, 0.28, 0.8].map((t) => t * K.z1)) {
+      S.sweep('base', [K.top - 0.09, (K.top + hx) / 2, hx - 0.05, hx - 0.5].map((x) => [x, up(x, z)[1] - 0.002, z, 0.007, 0.022]), [0, -1, 0], { seg: 8, square: 3 });
+    }
+    /* a mirror on the screen: its glass is below */
+    S.plate('low', square(top - 0.112, -0.112, top - 0.043, 0.112, 0.026), K.top + 0.001, K.top + 0.03, 0.006, (y, z) => [z, y]);
+    S.sweep('low', [[K.top + 0.022, top - 0.05, 0, 0.007, 0.007], [K.top + 0.03, top + 0.005, 0, 0.007, 0.012]], [1, 0, 0], { seg: 8 });
 
     /* ---- the other seat, a bucket with its belts ---- */
     const o = -SIDE - 0.02;
-    S.box('trim', [hx - 0.2, dy - 0.62, o - 0.22], [hx + 0.32, dy - 0.5, o + 0.22]);
+    const back = [0, 0.3, 0.52, 0.708].map((v, i) => [-1, -0.62, 0, 0.62, 1].map((t) => [hx - 0.24 - v * 0.2 + (abs(t) === 1 ? [0.1, 0.09, 0.05, 0.03][i] : 0), dy - 0.56 + v, o + t * [0.24, 0.25, 0.21, 0.14][i], t * 0.25, v]));
+    S.sheet('seat', back, false);
+    S.sheet('bodylo', back, true);
+    S.sweep('mid', [[hx - 0.24, dy - 0.55, o, 0.05, 0.2], [hx, dy - 0.54, o, 0.055, 0.21], [hx + 0.26, dy - 0.5, o, 0.05, 0.2], [hx + 0.3, dy - 0.5, o, 0.02, 0.18]], [0, 1, 0], { seg: 12, square: 3.5 });
     for (const s of [1, -1]) {
-      S.box({ x: 'accent', y: 'accent', z: 'trim' }, [hx - 0.2, dy - 0.56, o + s * 0.225 - 0.025], [hx + 0.3, dy - 0.38, o + s * 0.225 + 0.025]);
-      S.box({ x: 'red', y: 'red', z: 'red' }, [hx - 0.31, dy - 0.45, o + s * 0.08 - 0.025], [hx - 0.29, dy + 0.02, o + s * 0.08 + 0.025]);
+      S.sweep('body', through([[hx - 0.22, dy - 0.44, o + s * 0.235, 0.1, 0.022], [hx + 0.05, dy - 0.49, o + s * 0.235, 0.075, 0.022], [hx + 0.3, dy - 0.51, o + s * 0.225, 0.05, 0.02]], 3), [0, 1, 0], { seg: 10, square: 2.6 });
     }
-    S.box({ x: 'trim', y: 'accent', z: 'accent' }, [-0.045, 0, -0.23], [0.045, 0.76, 0.23], (q) => [hx - 0.27 + q[0] - q[1] * 0.2, dy - 0.56 + q[1], o + q[2] * (q[1] > 0.5 ? 0.62 : 1)]);
     /* the tunnel and the floor */
-    S.box({ x: 'dark', y: 'dark', z: 'dark' }, [hx - 0.6, dy - 0.75, -0.11], [dx, dy - 0.42, 0.09]);
+    S.sweep('low', [[hx - 0.6, dy - 0.6, -0.01, 0.17, 0.11], [dx, dy - 0.58, -0.01, 0.17, 0.11]], [0, 1, 0], { seg: 12, square: 4 });
     S.quad('ink', [hx - 0.9, dy - 0.74, 0.8], [dx + 0.2, dy - 0.74, 0.8], [dx + 0.2, dy - 0.74, -0.8], [hx - 0.9, dy - 0.74, -0.8]);
     S.quad('ink', [hx - 0.9, dy - 0.74, 0.8], [hx - 0.9, dy + 0.1, 0.8], [hx - 0.9, dy + 0.1, -0.8], [hx - 0.9, dy - 0.74, -0.8]);
     S.quad('ink', [hx - 0.9, dy - 0.74, -0.8], [hx - 0.9, dy + 0.1, -0.8], [hx - 0.9, dy + 0.1, 0.8], [hx - 0.9, dy - 0.74, 0.8]);
     this.inside = mesh(S, 'inside');
     this.group.add(this.inside);
 
-    const [mx, my, mz] = B.mirror;
     this.glass(car, [
       [K.top - 0.002, top - 0.099, 0, 0.094, 0.043],
       [mx - 0.053, my + 0.05, mz + 0.1, 0.08, 0.05], [mx - 0.053, my + 0.05, -mz - 0.1, 0.08, 0.05],
     ]);
     this.dials(car, dx - 0.057, dy - 0.052);
-    this.plate(dx - 0.047, dy - 0.0925);
     this.rim(mesh, hx, ey);
     this.levers(mesh, hx, dy);
     this.hands(mesh);
@@ -407,39 +512,21 @@ export class Cabin {
   }
 
   dials(car, x, y) {
+    const k = this.coarse ? 1 : 2;
     const cv = document.createElement('canvas');
-    cv.width = 512;
-    cv.height = 320;
+    cv.width = 512 * k;
+    cv.height = 256 * k;
     const g = cv.getContext('2d');
+    g.scale(k, k);
     g.fillStyle = '#17131f';
-    g.fillRect(0, 0, 512, 320);
-    const accent = `#${new THREE.Color(car.livery.accent).getHexString()}`;
+    g.fillRect(0, 0, 512, 256);
+    const accent = under(car.livery.accent);
     const top = Math.ceil(this.spec.redline / 1000) + 1;
     this.most = { revs: top * 1000, speed: 240, boost: 1 };
     dial(g, FACES.speed, 12, 2, 1, 'km/h', accent);
     /* an engine with nothing blown into it has its oil there to be watched */
     dial(g, FACES.boost, 10, 5, 0.86, this.spec.boost ? 'boost' : 'oil', accent);
     dial(g, FACES.revs, top * 2, 2, this.spec.redline / 1000 / top, 'x1000', accent);
-    /* and under them the plate for the dash */
-    const body = `#${new THREE.Color(car.livery.body).getHexString()}`;
-    g.fillStyle = body;
-    g.fillRect(0, 260, 512, 60);
-    g.fillStyle = accent;
-    g.beginPath();
-    g.moveTo(330, 260);
-    g.lineTo(512, 260);
-    g.lineTo(512, 320);
-    g.lineTo(300, 320);
-    g.fill();
-    g.font = '900 italic 46px Arial Black, Arial, sans-serif';
-    g.lineWidth = 9;
-    g.lineJoin = 'round';
-    g.strokeStyle = '#17131f';
-    g.fillStyle = '#fbf3e2';
-    for (const [w, x] of [['WEBFPV', 160], [String(car.livery.num).padStart(2, '0'), 440]]) {
-      g.strokeText(w, x, 292);
-      g.fillText(w, x, 292);
-    }
     this.tex = new THREE.CanvasTexture(cv);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 4;
@@ -451,9 +538,6 @@ export class Cabin {
     this.panel.rotation.set(0, -Math.PI / 2, 0);
     this.panel.rotateX(-0.14);
     const plane = new THREE.PlaneGeometry(w, h);
-    for (let i = 0; i < 4; i += 1) {
-      plane.attributes.uv.setY(i, 0.2 + plane.attributes.uv.getY(i) * 0.8);
-    }
     this.mine.push(plane);
     this.panel.add(new THREE.Mesh(plane, this.face));
     this.red = new THREE.MeshBasicMaterial({ color: 0xe0383b, toneMapped: false });
@@ -462,8 +546,18 @@ export class Cabin {
       const l = (r / 512) * w * 0.86;
       const t = l * 0.055;
       const n = new THREE.BufferGeometry();
-      n.setAttribute('position', new THREE.Float32BufferAttribute([-t, -l * 0.2, 0, t, -l * 0.2, 0, t * 0.35, l, 0, -t * 0.35, l, 0], 3));
-      n.setIndex([0, 1, 2, 0, 2, 3]);
+      const P = [-t, -l * 0.24, 0, t, -l * 0.24, 0, t * 0.35, l, 0, -t * 0.35, l, 0];
+      const ix = [0, 1, 2, 0, 2, 3];
+      /* and the boss it turns on */
+      for (let i = 0; i < 12; i += 1) {
+        const a = (i / 12) * PI * 2;
+        P.push(cos(a) * l * 0.115, sin(a) * l * 0.115, 0.0005);
+        if (i > 1) {
+          ix.push(4, 3 + i, 4 + i);
+        }
+      }
+      n.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      n.setIndex(ix);
       this.mine.push(n);
       const m = new THREE.Mesh(n, this.red);
       m.position.set((px / 512 - 0.5) * w, (0.5 - py / 256) * h, 0.004);
@@ -525,50 +619,40 @@ export class Cabin {
     this.group.add(m);
   }
 
-  /* The name on the dash, from the bottom of the dials' picture. */
-  plate(x, y) {
-    const g = new THREE.PlaneGeometry(0.56, 0.065);
-    const uv = g.attributes.uv;
-    for (let i = 0; i < 4; i += 1) {
-      uv.setY(i, uv.getY(i) * 0.1875);
-    }
-    this.mine.push(g);
-    const m = new THREE.Mesh(g, this.face);
-    m.name = 'cabin:plate';
-    m.position.set(x, y, SIDE - 0.25 - 0.28);
-    m.rotation.set(0, -Math.PI / 2, 0);
-    m.frustumCulled = false;
-    this.group.add(m);
-  }
-
-  /* The wheel, about its own middle: round, dished, three spokes. */
+  /* The wheel, about its own middle: round, dished, three arms of plate with
+   * holes through them. */
   rim(mesh, hx, ey) {
-    const W = new Skin();
-    const n = 36;
-    for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * Math.PI * 2;
-      const b = ((i + 1) / n) * Math.PI * 2;
-      const p = [0, Math.cos(a) * RIM, Math.sin(a) * RIM];
-      const q = [0, Math.cos(b) * RIM, Math.sin(b) * RIM];
-      W.tube(i === 0 || i === n - 1 ? 'accent' : (i % 9 === 4 ? 'trim' : 'dark'), p, q, 0.0155, 9, 0.0155, false);
+    const W = new Sheet(ART, PLAIN, this.coarse);
+    const n = this.coarse ? 28 : 44;
+    const ring = [];
+    for (let i = 0; i <= n; i += 1) {
+      const a = (i / n) * PI * 2;
+      ring.push([0, cos(a) * RIM, sin(a) * RIM, 0.0155, 0.0155]);
     }
+    W.sweep('grip', ring, [-1, 0, 0], { seg: 12, u1: 11.85 });
     const D = 0.062;
-    for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) {
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const at = (r, w, x) => [x, c * r - s * w, s * r + c * w];
-      const r0 = 0.036;
-      const r1 = RIM - 0.008;
-      /* two bars and the gap between them */
-      for (const k of [1, -1]) {
-        const lo = k * 0.02 - 0.008;
-        const hi = k * 0.02 + 0.008;
-        W.quad('steel', at(r0, lo, D - 0.004), at(r1, lo, 0), at(r1, hi, 0), at(r0, hi, D - 0.004));
-        W.quad('steel', at(r0, hi, D - 0.004), at(r1, hi, 0), at(r1, lo, 0), at(r0, lo, D - 0.004));
+    const at = (y, z) => [z, y];
+    for (const a of [PI / 2, -PI / 2, PI]) {
+      const c = cos(a);
+      const s = sin(a);
+      const p = (r, w, x) => [x, c * r - s * w, s * r + c * w];
+      /* wide at the middle, narrow, and wide again where it meets the rim */
+      const rows = [[0.03, 0.027], [0.05, 0.022], [0.09, 0.0165], [0.13, 0.0165], [0.148, 0.02], [RIM - 0.006, 0.027]].map(([r, w]) => {
+        const x = (D - 0.004) * (1 - smooth((r - 0.03) / (RIM - 0.045))) + 0.001;
+        const l = p(r, -w, x);
+        const q = p(r, w, x);
+        return [l, q, p(r, -w, x + 0.005), p(r, w, x + 0.005)];
+      });
+      for (let i = 0; i + 1 < rows.length; i += 1) {
+        const [A, B] = [rows[i], rows[i + 1]];
+        W.quad('wheel', ...[A[0], A[1], B[1], B[0]].map((q) => [...q, ...at(q[1], q[2])]));
+        W.quad('steello', A[2], B[2], B[3], A[3]);
+        W.quad('ink', A[0], B[0], B[2], A[2]);
+        W.quad('ink', A[1], A[3], B[3], B[1]);
       }
     }
-    W.tube('ink', [D + 0.05, 0, 0], [D - 0.012, 0, 0], 0.05, 18, 0.046);
-    W.tube('accent', [D - 0.01, 0, 0], [D - 0.024, 0, 0], 0.028, 16, 0.025);
+    W.plate('wheel', round(0, 0, 0.054, 24), D - 0.012, D + 0.05, 0.004, at, 'low');
+    W.plate('wheel', round(0, 0, 0.0318, 20), D - 0.026, D - 0.01, 0.005, at, 'low');
     this.wheel = mesh(W, 'wheel');
     this.tilt = new THREE.Group();
     this.tilt.position.set(hx + REACH, ey - DROP, SIDE);
@@ -579,46 +663,31 @@ export class Cabin {
 
   /* The hand brake, tall and beside the wheel, and the gear lever by it. */
   levers(mesh, hx, dy) {
-    const H = new Skin();
-    H.box('metal', [-0.03, -0.02, -0.02], [0.03, 0.03, 0.02]);
-    H.tube('steel', [0, 0, 0], [-0.01, 0.2, 0], 0.011, 8);
-    H.tube('accent', [-0.01, 0.2, 0], [-0.016, 0.335, 0], 0.018, 10, 0.02);
-    H.tube('ink', [-0.016, 0.335, 0], [-0.017, 0.345, 0], 0.021, 10);
+    const H = new Sheet(ART, PLAIN, this.coarse);
+    H.sweep('low', [[0, -0.03, 0, 0.034, 0.026], [0, 0.02, 0, 0.03, 0.022], [0, 0.034, 0, 0.014, 0.014]], [-1, 0, 0], { seg: 10, square: 4 });
+    H.sweep('lever', [[0, 0.02, 0, 0.01, 0.012], [-0.009, 0.185, 0, 0.01, 0.012], [-0.0095, 0.19, 0, 0.0165, 0.0175], [-0.013, 0.26, 0, 0.0175, 0.0185], [-0.017, 0.345, 0, 0.0185, 0.0195], [-0.0175, 0.355, 0, 0.015, 0.016], [-0.0177, 0.359, 0, 0.0002, 0.0002]], [-1, 0, 0], {
+      seg: 12, u1: 4.978, turn: 0.5,
+    });
     this.brake = mesh(H, 'handbrake');
     this.brake.position.set(hx + 0.52, dy - 0.365, 0.055);
-    const G = new Skin();
-    G.tube('steel', [0, 0, 0], [0, 0.235, 0.0], 0.009, 8);
-    G.tube('body', [0, 0.23, 0], [0, 0.275, 0], 0.017, 12, 0.025);
-    G.tube('body', [0, 0.275, 0], [0, 0.295, 0], 0.025, 12, 0.015);
-    G.tube('ink', [0, -0.01, 0], [0, 0.05, 0], 0.045, 10, 0.014);
+    const G = new Sheet(ART, PLAIN, this.coarse);
+    G.sweep('low', [[0, -0.02, 0, 0.052, 0.052], [0, 0.012, 0, 0.044, 0.044], [0, 0.02, 0, 0.034, 0.034], [0, 0.045, 0, 0.026, 0.026], [0, 0.052, 0, 0.018, 0.018], [0, 0.075, 0, 0.012, 0.012]], [-1, 0, 0], { seg: 12 });
+    G.sweep('steel', [[0, 0.06, 0, 0.0085, 0.0085], [0, 0.235, 0, 0.0085, 0.0085]], [-1, 0, 0], { seg: 8 });
+    G.sweep('ink', [[0, 0.226, 0, 0.0125, 0.0125], [0, 0.236, 0, 0.0145, 0.0145]], [-1, 0, 0], { seg: 10 });
+    G.sweep('cream', [[0, 0.236, 0, 0.014, 0.014], [0, 0.246, 0, 0.0215, 0.0215], [0, 0.262, 0, 0.0265, 0.0265], [0, 0.276, 0, 0.0245, 0.0245], [0, 0.286, 0, 0.0165, 0.0165], [0, 0.289, 0, 0.0002, 0.0002]], [-1, 0, 0], { seg: 14 });
     this.stick = mesh(G, 'gears');
     this.stick.position.set(hx + 0.5, dy - 0.365, -0.05);
     this.group.add(this.brake, this.stick);
   }
 
-  /* Two gloves and two sleeves. A glove is made closed round a bar that runs
-   * along its own y, the back of the hand to +x; a sleeve runs from its
-   * middle back along -x, as long as one metre, and is drawn to length. */
+  /* Two gloves and two sleeves: a sleeve is as long as one metre, and is drawn
+   * to length. */
   hands(mesh) {
     this.hold = [];
+    const arm = sleeveOf(this.coarse);
     for (const s of [-1, 1]) {
-      const G = new Skin();
-      /* As a driver sees his own: the back of the hand on the outside of the
-       * rim, the fingers going over the far side of it and their ends coming
-       * round to the inside, the thumb along the near face. Cream, with a dark
-       * grip and a pad over the knuckles, so that it is read on a dark wheel. */
-      const P3 = new THREE.Vector3(0, 0, 1);
-      limb(G, [[-0.03, -0.056, s * 0.026, 0.02], [-0.012, -0.04, s * 0.029, 0.031], [0.002, -0.004, s * 0.031, 0.036], [0.006, 0.026, s * 0.028, 0.032]], ['trim', 'white', 'white', 'white', 'white'], 11, P3, 0.62);
-      for (let i = 0; i < 4; i += 1) {
-        const y = 0.036 - i * 0.0225;
-        const k = [0.94, 1, 0.97, 0.84][i];
-        limb(G, [[0.012, y, s * 0.036, 0.0118 * k], [0.03, y + 0.001, s * 0.017, 0.0125 * k], [0.029, y, -s * 0.01, 0.0115 * k], [0.006, y - 0.002, -s * 0.0235, 0.0105 * k]], ['ink', 'white', 'trim', 'trim'], 7);
-      }
-      limb(G, [[-0.016, 0.006, s * 0.03, 0.0155], [-0.026, 0.03, s * 0.012, 0.0142], [-0.0235, 0.054, s * 0.002, 0.0118]], ['white', 'white', 'trim'], 8);
-      const glove = mesh(G, s < 0 ? 'left' : 'right');
-      const A = new Skin();
-      limb(A, [[0.03, 0.004, 0, 0.022], [-0.05, 0, 0, 0.028], [-0.052, 0, 0, 0.032], [-0.085, 0, 0, 0.033], [-0.087, 0, 0, 0.03], [-0.3, 0, 0, 0.038], [-0.62, 0, 0, 0.046], [-1, 0, 0, 0.05]], ['white', 'accent', 'accent', 'accent', 'body'], 12, null, 1, false);
-      const sleeve = mesh(A, s < 0 ? 'sleeve left' : 'sleeve right');
+      const glove = mesh(gloveOf(s, this.coarse), s < 0 ? 'left' : 'right');
+      const sleeve = mesh(arm, s < 0 ? 'sleeve left' : 'sleeve right');
       this.group.add(glove, sleeve);
       this.hold.push({
         s, glove, sleeve, a: 0, go: null, off: 0, away: 0, p: new THREE.Vector3(), q: new THREE.Quaternion(),
@@ -638,8 +707,8 @@ export class Cabin {
    * it, in the group's own frame. */
   grip(h, out) {
     const a = h.s * (Math.PI / 2 - 0.12) + h.a;
-    const r = RIM + 0.004 + h.off * 0.012;
-    out.set(-0.006 - h.off * 0.024, Math.cos(a) * r, Math.sin(a) * r);
+    const r = RIM + h.off * 0.012;
+    out.set(-h.off * 0.024, Math.cos(a) * r, Math.sin(a) * r);
     this.tilt.updateMatrix();
     out.applyMatrix4(this.tilt.matrix);
     /* the bar under it runs along the rim: up, when the hand is at the side */
@@ -739,17 +808,15 @@ export class Cabin {
       h.glove.position.copy(V);
       h.glove.quaternion.copy(h.q);
       /* the sleeve goes from the wrist to the elbow */
-      const wx = V.x - 0.02;
-      const wy = V.y - 0.03;
-      const wz = V.z + h.s * 0.012;
-      X.set(wx - (this.eye.x + 0.06), wy - (this.eye.y - 0.56), wz - (SIDE + h.s * 0.27));
+      V.add(Y.set(WRIST[0], WRIST[1], h.s * WRIST[2]).applyQuaternion(h.q));
+      X.set(this.eye.x + ELBOW[0], this.eye.y + ELBOW[1], SIDE + h.s * ELBOW[2]).sub(V);
       const l = X.length();
       X.divideScalar(l);
-      Z.crossVectors(X, Y.set(0, 1, 0)).normalize();
-      Y.crossVectors(Z, X);
-      M.makeBasis(X, Y, Z);
+      Z.set(0, 0, 1).cross(X).normalize();
+      Y.crossVectors(X, Z);
+      M.makeBasis(X, Z, Y);
       h.sleeve.quaternion.setFromRotationMatrix(M);
-      h.sleeve.position.set(wx, wy, wz);
+      h.sleeve.position.copy(V);
       h.sleeve.scale.set(l, 1, 1);
     }
   }
@@ -783,6 +850,8 @@ export class Cabin {
     this.red.dispose();
     this.face.dispose();
     this.silver.dispose();
+    this.skin.dispose();
+    this.art.dispose();
     this.behind.dispose();
     this.tex.dispose();
   }

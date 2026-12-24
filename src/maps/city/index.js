@@ -80,7 +80,7 @@ import { buildPlaces } from './places/index.js';
 import { POOL_WATER } from './places/pool.js';
 import { drawnBoxes } from './drawn.js';
 import { yieldToPaint } from '../../ui/loading.js';
-import { effectiveBudget, qualityFor } from '../../render/quality.js';
+import { effectiveBudget, pictureSizeNow, qualityFor } from '../../render/quality.js';
 import { makeShadowRate } from '../../render/shadowrate.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
@@ -507,7 +507,7 @@ class CityPipeline extends Pipeline {
      * frame. High keeps minScale 1 so 1080p matches the measured budget. */
     const dpr = window.devicePixelRatio || 1;
     let scale = this.forceScale
-      || this.preferScale
+      || (pictureSizeNow() === 'full' ? 0 : this.preferScale)
       || (dpr < 1.5 ? 1.5 : Math.min(dpr, 2));
     const budget = effectiveBudget(this.pixelBudget, w, h);
     if (w * h * scale * scale > budget) {

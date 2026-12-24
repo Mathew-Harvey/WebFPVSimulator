@@ -21,6 +21,10 @@
 import { CarSound, ready } from './carsound.js';
 import { P } from './drawncar.js';
 
+/* Where it is half as loud as beside it, metres: a car is a clear thing to
+ * hear from sixty, its engine more than its tyres (./carsound.js). */
+const HALF = 22;
+
 export class PassingCar {
   /* `who(k)`: { voice, redline } of the kth car. */
   constructor(audio, who, level = 0.5) {
@@ -70,12 +74,12 @@ export class PassingCar {
     const H = this.h;
     const to = dtMs > 0 ? ((this.d - near.d) * 1000) / dtMs : 0;
     this.d = near.d;
-    H.closing += (Math.max(-60, Math.min(60, to)) - H.closing) * 0.2;
+    H.closing += (Math.max(-60, Math.min(60, to)) - H.closing) * (dtMs / (dtMs + 90));
     H.rpm = near.revs * sound.redline;
     H.load = near.throttle;
     H.v = near.v;
     H.howl = near.slide > 0 ? 2 + 8 * near.slide : 0;
-    H.near = 1 / (1 + (near.d / 16) ** 1.5);
+    H.near = 1 / (1 + (near.d / HALF) ** 1.5);
     H.side = near.side || 0;
     this.sound.frame(dtMs, H, quiet || near.d > 220);
   }
@@ -89,10 +93,12 @@ export class PassingCar {
   }
 }
 
-/* As far as one is heard, and how often it is asked where it is: thirty times
- * a second is all an ear wants, and a frame in flight has better to do. */
-const HEARD = 200;
-const EVERY = 33;
+/* As far as one is heard over the quad's own motors, and how often it is asked
+ * where it is: ten times a second, and every sound glides from one to the
+ * next (./carsound.js). It is the asking that costs, on a machine that
+ * is drawing: a function run so seldom is a slow one each time. */
+const HEARD = 140;
+const EVERY = 95;
 
 /*
  * The cars a map drives round, heard from the quad that films them. `dh` is the
@@ -108,9 +114,13 @@ export class Flypast {
     this.wait = 0;
     this.seen = 0;
     this.todo = null;
+    this.made = false;
     this.near = {
       k: -1, d: 0, v: 0, revs: 0, throttle: 0, side: 0, slide: 0,
     };
+    /* which way it pointed when it was last asked */
+    this.hx = 1;
+    this.hz = 0;
   }
 
   /* Everything on the road, as { on, pose }: friends' cars too, and there are
@@ -127,7 +137,7 @@ export class Flypast {
 
   hear(audio, dtMs, camera, quiet) {
     this.wait += dtMs;
-    if (this.wait < EVERY || !audio || !audio.ctx || !audio.preMaster) {
+    if (this.wait < (this.made ? EVERY : 33) || !audio || !audio.ctx || !audio.preMaster) {
       return;
     }
     const dt = this.wait;
@@ -142,6 +152,7 @@ export class Flypast {
        * once is a frame or two, and somebody may be flying by then */
       if (!ready(audio.ctx, this.car.who(this.todo[0]).voice)) {
         this.car.of(this.todo.shift());
+        this.made = !this.todo.length;
       }
       return;
     }
@@ -185,6 +196,7 @@ export class Flypast {
     const x = pose[P.x] - e[12];
     const y = pose[P.y] - e[13];
     const z = pose[P.z] - e[14];
+    const was = N.k;
     if (k !== N.k) {
       /* another car: how fast it comes is asked of it from here on */
       this.car.d = Math.sqrt(x * x + y * y + z * z);
@@ -194,9 +206,24 @@ export class Flypast {
     N.v = pose[P.speed];
     N.revs = pose[P.revs];
     N.throttle = pose[P.throttle];
-    N.slide = this.dh.kind === 'drift' ? Math.max(pose[P.smokeL], pose[P.smokeR]) : 0;
+    N.slide = this.dh.kind === 'drift' ? Math.max(pose[P.smokeL], pose[P.smokeR]) : this.lean(pose, k !== was, dt);
     N.side = (x * e[0] + y * e[1] + z * e[2]) / (N.d || 1);
     this.car.frame(dt, N, false);
+  }
+
+  /* What the tyres of a race car say in a bend, 0 to 1. A film has no tyres,
+   * only where the car was: how fast it comes round at the speed it does is
+   * how hard it leans on them, and past a little more than its own weight
+   * they are heard. */
+  lean(pose, fresh, dtMs) {
+    const turn = Math.abs(pose[P.hx] * this.hz - pose[P.hz] * this.hx);
+    this.hx = pose[P.hx];
+    this.hz = pose[P.hz];
+    if (fresh || !(dtMs > 0)) {
+      return 0;
+    }
+    const g = (pose[P.speed] * turn * 1000) / dtMs / 9.81;
+    return g > 1.15 ? Math.min(0.45, (g - 1.15) * 0.5) : 0;
   }
 
   dispose() {

@@ -44,6 +44,7 @@ import real from '../real/bank.js';
 import { SEA_AIR } from '../sea.js';
 import { Shore, cellAt } from '../shore.js';
 import { SPOTS } from '../spots.js';
+import { topOf } from '../who.js';
 
 const ID = 'surfbank';
 
@@ -710,7 +711,6 @@ function place({ low }) {
   plain = low;
   const B = new Pole();
   B.people = [];
-  B.pines = [];
   B.rocks = [];
   /* the bottom: it is all there is under anybody */
   const { bed } = real;
@@ -775,7 +775,7 @@ function place({ low }) {
     B.people.push({ x: X(u), y: y + (y === AFT ? 0.1 : 0), z: Z(v), cheer: R.chance(0.35) });
   }
   for (const p of B.people) {
-    B.cap('dhNavy', [p.x, p.y + 0.24, p.z], [p.x, p.y + 1.5, p.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
+    B.cap('dhNavy', [p.x, p.y + 0.24, p.z], [p.x, p.y + topOf(p), p.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
   }
 
   /* ---- on the water ---- */

@@ -1293,9 +1293,12 @@ async function sceneRideEdges() {
     await sleep(300);
     await hold({ brake: 1 });
     check('the brake is back out of it', await until(`${R} return !r.screen && !r.hud.panel.hidden;`, 5000));
-    await hold({ steer: 1 });
-    await hold({ pedal: 1 }, `${R} return Boolean(r.sheet);`);
-    check('and the one before it is the set up page', await until(`${R} return Boolean(r.sheet) && r.state === 'wait';`, 5000), await ev(`${R} return r.mode + ' ' + r.state;`));
+    for (let k = 0; k < 7 && await pick() !== 'Set up'; k += 1) {
+      await hold({ steer: k < 2 ? -1 : 1 });
+    }
+    check('and the bars come to Set up', await pick() === 'Set up', await pick());
+    await hold({ pedal: 1 }, 'const q = window.__ride(); return Boolean(q && q.sheet);');
+    check('which is the set up page', await until(`${R} return Boolean(r.sheet) && r.state === 'wait';`, 5000), await ev(`${R} return r.mode + ' ' + r.state;`));
     await ev(`${R} r.setDown(); r.read = window.__real; return 1;`);
 
     /* THE HELMET STAYS OVER THE TRAIL: the inside of every corner held, and
@@ -2026,6 +2029,34 @@ async function sceneGtSound() {
       check(`${car.id}: loud, and under full scale`, on.every((o) => o.peak < 0.95 && o.rms > -20 && o.rms < -11), on.map((o) => `${o.rms.toFixed(1)} dB, peak ${o.peak.toFixed(2)}`).join('; '));
       check(`${car.id}: and off the power it shuts up`, off.rms < on[1].rms - 5, `${(on[1].rms - off.rms).toFixed(1)} dB down`);
     }
+    /* The car and its tyres are what is heard, and the tyres say what they do:
+     * a real model driven, and what comes of it played with a part of it
+     * unplugged at a time. The tyres were fed the road's speed once, and
+     * howled down every straight. */
+    const mix = JSON.parse(await ev(`
+      const { CarSound, heardOf } = await import('/src/car/carsound.js');
+      const { CarModel, CAR_STEP } = await import('/src/car/carmodel.js');
+      const { GT3_CARS, GT3_VOICE } = await import('/src/car/specs-gt3.js');
+      const spec = GT3_CARS.tengu; const ground = (x, z, o) => { o.grip = 1; o.rough = 0; o.drag = 0; o.kind = 'tarmac'; };
+      const PARTS = { engine: (s) => [s.engine], tyres: (s) => [s.dull, s.scrub.g], air: (s) => [s.wash.g, s.wind.g] };
+      const run = async (speed, input, part, wait = 0.7) => {
+        const m = new CarModel(spec, { ground }); Object.assign(m.aids, { abs: 0, tc: 0, esc: 0, steer: 0 }); m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed });
+        const oc = new OfflineAudioContext(1, 44100 * 1.6, 44100);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0.5 } }, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: 0.36 });
+        for (const k of Object.keys(PARTS)) if (k !== part) PARTS[k](snd).forEach((n) => n.disconnect());
+        const h = { loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false, inside: 0 };
+        for (let i = 0; i < 95; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { for (let t = 0; t < 1 / 60; t += CAR_STEP) m.step(CAR_STEP, { throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, ...input }); snd.frame(1000 / 60, heardOf(m, h), false); oc.resume(); });
+        const d = (await oc.startRendering()).getChannelData(0); let q = 0; let n = 0; let top = 0; for (let i = Math.round(44100 * wait); i < d.length; i += 1) { q += d[i] * d[i]; n += 1; top = Math.max(top, Math.abs(d[i])); }
+        return +(10 * Math.log10(q / n + 1e-12)).toFixed(1);
+      };
+      const all = async (...a) => ({ engine: await run(...a, 'engine'), tyres: await run(...a, 'tyres'), air: await run(...a, 'air') });
+      return JSON.stringify({ flat: await all(58, { throttle: 1 }), roll: await all(45, { throttle: 0.25 }), wide: await all(38, { throttle: 0.3, steer: 1 }), lock: await all(40, { brake: 1 }) });`));
+    const { flat, roll, wide, lock } = mix;
+    check('flat out it is the engine that is heard, over the road and the wind', flat.engine > flat.air + 6, JSON.stringify(flat));
+    check('rolling straight its tyres have nothing to say', roll.tyres < roll.engine - 18, JSON.stringify(roll));
+    check('asked for too much of a bend they are as much to hear as the engine', wide.tyres > wide.engine - 5 && wide.tyres > wide.air + 5, JSON.stringify(wide));
+    check('and locked under the brakes they are over it', lock.tyres > lock.engine && lock.tyres > roll.tyres + 18, JSON.stringify(lock));
   } finally {
     await page.close();
   }
@@ -2041,6 +2072,8 @@ async function sceneGtSound() {
       const stop = S.stop; S.stop = function (...a) { window.__live.delete(this); return stop.apply(this, a); };`],
   });
   try {
+    const under = await g.ev(`${GR} const A = window.__audio; const { music } = A; r.start(false); const on = music.under; r.quiet(); const off = music.under; await new Promise((ok) => setTimeout(ok, 500)); return { on, off };`);
+    check('the pilot\'s music is under the race, and itself again after it', under.on > 0.2 && under.on < 0.6 && under.off === 1, JSON.stringify(under));
     const visits = await g.ev(`${GR} const out = []; const base = window.__live.size; let most = 0;
       for (let v = 0; v < 5; v += 1) { r.start(false); for (let i = 0; i < 40; i += 1) r.frame(1000 / 60, null, false); most = Math.max(most, window.__live.size - base); r.quiet(); await new Promise((ok) => setTimeout(ok, 400)); out.push(window.__live.size - base); }
       return JSON.stringify({ most, out });`);
@@ -2160,6 +2193,7 @@ async function sceneDrive() {
      * the press of Drive, it was a frame of a fifth of a second. */
     const wants = `${R} return r.isReady && Boolean(r.cabin && r.drawn.me.dents) && r.warmed.startsWith(r.me.id + ' ' + r.prefs.livery + ' ') ? r.warmed : '';`;
     check('the next run is made ready on this page', await until(wants, 10000), await ev(`${R} return [r.isReady, r.warmed, Boolean(r.cabin), Boolean(r.drawn.me.dents)].join(' ');`));
+    check('what comes up in the middle of a run has been painted once, and is gone', await until(`${R} return !r.hud.rehearse() && !document.querySelector('.is-rehearsal');`, 4000));
     const t0 = await ev(`${R} window.__late = []; const w = r.env.warm; const c = r.cabin; r.env.warm = (...a) => { window.__late.push('warm'); return w(...a); };
       r.menuKey('Enter'); r.env.warm = w; if (r.cabin !== c) window.__late.push('cabin'); return r.state;`);
     check('Enter is on the line', t0 === 'wait', t0);
@@ -2169,6 +2203,8 @@ async function sceneDrive() {
     await page.tap('F9');
     const after = await ev("const { handsNow } = await import('/src/game/lesson.js'); return handsNow({}, 'keys', { keys: { moved: false }, pad: { on: true } }, false, false);");
     check('whoever pressed Drive on a keyboard is told the keys, a pad plugged in or not', says.endsWith('keys pad') && after === 'keys', `${says}, ${after}`);
+    const named = await ev("const { AssistChip } = await import('/src/ui/assistchip.js'); const c = { desk: false, padAt: -Infinity }; const say = (who, moved) => AssistChip.prototype.hands.call(c, who, { pad: { moved } }); return [say('pad', false), say('pad', true), say('pad', false), say('keys', false), say('wheel', false)].join(' ');");
+    check('and the Assists panel names N and M to them, until the pad is touched', named === 'keys pad pad keys wheel', named);
     await sleep(700);
     check('where nothing runs until the gas is used', await ev(`${R} return r.state === 'wait' && r.runMs === 0;`));
     /* What the first slide and the first look from the seat are drawn with is
@@ -2251,6 +2287,13 @@ async function sceneDrive() {
     check('and is kept as the best', run.best && run.best.total === run.total, JSON.stringify(run.best));
     const panel = await ev(`${R} return r.hud.panel.hidden ? '' : r.hud.panel.textContent;`);
     check('on the Manual list, with the Assisted one as it was', await lists() === JSON.stringify([first.v.total, first.v.total, run.total]) && /Manual/.test(panel), await lists());
+    /* a middling run is told what cost it the most, and is not told to turn the
+     * help down; a car rolling straight smokes from nothing, however fast */
+    const said = JSON.parse(await ev(`${R} const v = { total: 52, line: 17, angle: 20, style: 16, spins: 0, hits: 0 }; const low = r.advice(v);
+      const { smokeOf } = await import('/src/car/drawncar.js'); const w = (slide) => smokeOf({ slide, speed: 25, load: 4000, surface: 'tarmac', omega: 80, contact: true });
+      return JSON.stringify([low, r.advice({ ...v, total: 52, line: 38, angle: 3 }), w(1.6), w(11)]);`));
+    check('the advice is the weakest of the three', /^More line/.test(said[0]) && /^More angle/.test(said[1]), said.slice(0, 2).join(' | '));
+    check('a tyre smokes for its slide and not for its speed', said[2] === 0 && said[3] > 0.5, said.slice(2).join(' '));
     check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Drift angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
@@ -3882,6 +3925,10 @@ async function sceneGt() {
     const grid = await ev(`${GR} return { phase: r.race.phase, cars: r.race.cars.length, place: r.player.place, laps: r.laps };`);
     check('on the grid, behind the lights', grid.phase === 'grid' && grid.cars >= 6 && grid.place > 1, JSON.stringify(grid));
     await ev("window.__stopAt = null; await window.__lapAt(30, 0.97); return 1;");
+    const cut = JSON.parse(await ev(`${GR} const c = r.player; const was = c.dist; const said = [];
+      const shows = (far) => { c.dist = far; r.race.rank(); r.slowAt = 0; r.towerAt = 0; r.hud.last = {}; r.paint(16, performance.now(), false); said.push([...document.querySelectorAll('.gt-row')].filter((q) => !q.hidden).map((q) => q.querySelector('i').textContent + (q.classList.contains('is-me') ? 'me' : '')).join(' ') + (document.querySelector('.gt-tower').classList.contains('is-cut') ? ' cut' : '')); };
+      shows(9e5); shows(-9e5); c.dist = was; r.race.rank(); r.towerAt = 0; return JSON.stringify([said, r.race.cars.length, r.hud.shown]);`));
+    check('whoever leads is always the first row, and you are always one of them', /^1me /.test(cut[0][0]) && !/cut/.test(cut[0][0]) && /^1 /.test(cut[0][1]) && cut[0][1].includes(`${cut[1]}me`) && /cut/.test(cut[0][1]) === (cut[1] > cut[2]), JSON.stringify(cut));
     const mid = await ev(`${GR} return { phase: r.race.phase, tower: document.querySelectorAll('.gt-tower .gt-row').length, p: document.querySelector('.gt-pos').textContent, v: r.player.speed };`);
     /* off in a race: the lap is gone, and the page says so */
     await ev(`${GR} r.race.events.push({ kind: 'off', car: r.player, t: r.race.clock, lost: true }); r.frame(16, null, false); return 1;`);
@@ -4024,6 +4071,23 @@ async function sceneGtCrash() {
       check('its splitter came off', front.gone.includes('splitter'));
       check('the others of its make are as they were', front.other);
       check('the paint is scraped off, a patch and not the whole picture', await ev("const p = window.__car().dents.patches; const m = window.__car().map.image; return p.length > 0 && p.every((q) => q.w * q.h < m.width * m.height * 0.05) && window.__sum(m.data) !== window.__was[0];"));
+      /* The scrape is sent from inside the picture, just before the car is
+       * drawn. What broke off it wears the same paint, and drawn just before
+       * the car it left the renderer thinking that paint was still on: the
+       * whole car went black for that one picture. */
+      const sent = await ev(`const T = await import('three'); const c = window.__car(); const w = new T.WebGLRenderer({ antialias: false }); w.setSize(320, 180, false);
+        const s = new T.Scene(); s.add(new T.HemisphereLight(0xffffff, 0xffffff, 3)); const cam = new T.PerspectiveCamera(50, 16 / 9, 0.1, 50); const home = c.root.parent; s.add(c.root); c.root.updateMatrixWorld(true);
+        const at = new T.Vector3().setFromMatrixPosition(c.lean.matrixWorld); cam.position.set(at.x - 6, at.y + 2, at.z - 1); cam.lookAt(at.x, at.y + 0.5, at.z);
+        const bit = new T.Mesh(c.partOf('mirrorL').geometry, c.material); bit.position.copy(cam.position).lerp(at, 0.3); bit.position.y -= 0.8; s.add(bit);
+        const order = []; bit.onBeforeRender = () => order.push('bit');
+        const draw = () => { w.render(s, cam); const g = w.getContext(); const p = new Uint8Array(320 * 180 * 4); g.readPixels(0, 0, 320, 180, g.RGBA, g.UNSIGNED_BYTE, p); return p; };
+        for (let i = 0; i < 20 && c.dents.post.length; i += 1) draw();
+        draw(); c.bump({ x: -2.2, z: 0.2, nx: 1, nz: 0, hard: 2, scrape: 12 }); const posts = c.dents.post.length; order.length = 0;
+        const hook = c.shell.onBeforeRender; c.shell.onBeforeRender = function go(...a) { order.push('car'); hook.apply(this, a); };
+        const one = draw(); const left = c.dents.post.length; for (let i = 0; i < 20 && c.dents.post.length; i += 1) draw(); const two = draw();
+        let lit = 0; let off = 0; for (let i = 0; i < one.length; i += 4) { const a = one[i] + one[i + 1] + one[i + 2]; const b = two[i] + two[i + 1] + two[i + 2]; if (b > 60) { lit += 1; if (Math.abs(a - b) > 90) off += 1; } }
+        home.add(c.root); w.dispose(); return { posts, left, order: order.slice(0, 2).join(), lit, off };`);
+      check('the picture a scrape is sent with has the car in its paint', sent.posts > 0 && sent.left === sent.posts - 1 && sent.order === 'bit,car' && sent.lit > 1500 && sent.off < sent.lit * 0.05, JSON.stringify(sent));
       const side = await ev("return [window.__hit({ x: 0.3, z: 1, nx: 0, nz: -1, hard: 4, scrape: 30 }), window.__hit({ x: -2.2, z: 0.6, nx: 1, nz: 0, hard: 5, scrape: 0 }), window.__car().dents.parts.wing, window.__hit({ x: -2.2, z: -0.4, nx: 1, nz: 0, hard: 5, scrape: 0 })];");
       check('a mirror goes with a knock on its own side', side[0].join() === 'mirrorR', JSON.stringify(side));
       check('a wing hangs after one from behind, and is gone after another', side[1].length === 0 && side[2] === 1 && side[3].join() === 'wing');
@@ -4176,11 +4240,11 @@ async function sceneGtWheel() {
     /* the driver's arms are the driver's, and not the wheel's: with the wheel
      * turned as far as it goes either way a cuff stands a hand over the edge
      * of the dash and no more, seven degrees under the way the road goes */
-    const arms = JSON.parse(await ev(`${GR} const { handAt } = await import('/src/game/gt/cockpit.js'); const c = r.cockpit; const A = c.sleeves; const at = A.geometry.attributes.position; const v = c.eye.clone(); const e = c.eye; const up = (q) => Math.atan2(q.y - e.y, Math.hypot(q.x - e.x, q.z - e.z));
-      const m = c.group.matrix.clone(); let most = -9; let where = 0; let elbow = 0; const was = c.wheel.rotation.x;
-      for (let k = -24; k <= 24; k += 1) { const a = (4.7 * k) / 24; c.arms(handAt(a)); for (let i = 0; i < 2; i += 1) { A.getMatrixAt(i, m); for (let q = 0; q < at.count; q += 1) { const h = up(v.fromBufferAttribute(at, q).applyMatrix4(m)); if (h > most) { most = h; where = a; } } elbow = Math.max(elbow, v.set(1, 0, 0).applyMatrix4(m).distanceTo(c.elbow[i])); } }
-      c.arms(handAt(was)); return JSON.stringify({ most, where, elbow });`));
-    check('no arm across the glass at any turn of the wheel, and each elbow stays by the seat', arms.most < -0.12 && arms.elbow < 0.001, JSON.stringify(arms));
+    const arms = JSON.parse(await ev(`${GR} const c = r.cockpit; const A = c.sleeves; const at = A.geometry.attributes.position; const v = c.eye.clone(); const e = c.eye; const up = (q) => Math.atan2(q.y - e.y, Math.hypot(q.x - e.x, q.z - e.z));
+      const m = c.group.matrix.clone(); let most = -9; let where = 0; let elbow = 0; let strays = 0; const was = c.wheel.rotation.x;
+      for (let k = -24; k <= 24; k += 1) { const a = (4.7 * k) / 24; c.arms(a, 1); c.arms(a, 1); c.arms(a, 1); for (let i = 0; i < 2; i += 1) { A.getMatrixAt(i, m); for (let q = 0; q < at.count; q += 1) { const h = up(v.fromBufferAttribute(at, q).applyMatrix4(m)); if (h > most) { most = h; where = a; } } elbow = Math.max(elbow, v.set(1, 0, 0).applyMatrix4(m).distanceTo(c.elbow[i])); strays = Math.max(strays, c.elbow[i].distanceTo(c.sits[i])); } }
+      c.arms(was, 1); c.arms(was, 1); return JSON.stringify({ most, where, elbow, strays });`));
+    check('no arm across the glass at any turn of the wheel, and each elbow stays by the seat', arms.most < -0.12 && arms.elbow < 0.001 && arms.strays < 0.1, JSON.stringify(arms));
     /* drawn, and for what it cost when it was boxes: six draws, and every
      * corner of it somewhere on its own sheet */
     const made = JSON.parse(await ev(`${GR} const c = r.cockpit; let draws = 0; let tri = 0; let bad = 0; let off = 0; const plain = [];
@@ -4193,18 +4257,43 @@ async function sceneGtWheel() {
     /* the mirrors: who is behind is in them, on its own side, and nobody else */
     const glass = JSON.parse(await ev(`${GR} const c = r.cockpit; const me = r.cars.bikes[r.me]; const P = c.inside.geometry.attributes.position; const g = c.glass;
       const at = (back, side) => ({ on: true, still: false, wears: 0, car: { visible: true }, x: me.x - me.hx * back - me.hz * side, z: me.z - me.hz * back + me.hx * side });
-      const see = (list) => { c.behind(me, list); const out = [[], []]; const half = (P.count - c.first) / 2; for (let i = c.first; i < P.count; i += 1) if (P.getX(i)) out[i < c.first + half ? 0 : 1].push((P.getZ(i) - g[i < c.first + half ? 0 : 1].z) / 0.148); return out; };
+      const see = (list) => { c.behind(me, list); const out = g.map(() => []); const each = (P.count - c.first) / g.length; for (let i = c.first; i < P.count; i += 1) { const k = Math.floor((i - c.first) / each); if (P.getX(i)) out[k].push((P.getZ(i) - g[k].z) / (g[k].u * 1.5)); } return out; };
       const mid = (a) => a.reduce((x, y) => x + y, 0) / a.length; const left = g[0].out < 0 ? 0 : 1;
       const none = see([]); const ahead = see([at(-12, 0)]); const one = see([at(14, 0)]); const near = see([at(9, -1)]); const wide = see([at(20, -3)])[left]; const many = see(Array.from({ length: 11 }, (_, i) => at(6 + i * 5, (i % 3) - 1)));
       const all = [...one, ...near, ...many].flat(); const size = (a) => Math.max(...a) - Math.min(...a);
       return JSON.stringify({ none: none.flat().length, ahead: ahead.flat().length, one: one.map((a) => a.length), grows: size(near[left]) > size(one[left]), side: mid(wide) < mid(one[left]), in: all.every((q) => q > 0 && q < 1), many: many.map((a) => a.length) });`));
-    check('the cars behind are in the mirrors, nearer larger and on their own side, and nobody ahead is', glass.none === 0 && glass.ahead === 0 && glass.one.join() === '6,6' && glass.grows && glass.side && glass.in && Math.max(...glass.many) <= 18, JSON.stringify(glass));
-    check('the hands go round with the wheel, as far as an arm does', await ev(`${GR} const { handAt } = await import('/src/game/gt/cockpit.js'); const c = r.cockpit; return Math.abs(c.gloves.rotation.x - handAt(c.wheel.rotation.x)) < 1e-9 && Math.abs(handAt(0.4) - 0.4) < 0.02;`));
+    check('the cars behind are in the mirrors, nearer larger and on their own side, and nobody ahead is', glass.none === 0 && glass.ahead === 0 && glass.one.join() === '6,6,6' && glass.grows && glass.side && glass.in && Math.max(...glass.many) <= 18, JSON.stringify(glass));
+/* A hand on the rim is on it: whatever it holds goes round with the wheel
+     * and it with that, and the two of them are never off it at once, nor on
+     * the one piece of it. Turned from lock to lock slow, quick and by a jerk. */
+    const hold = JSON.parse(await ev(`const { Hold } = await import('/src/car/wheelhands.js'); let slip = 0; let both = 0; let near = 9; let over = 0; let moves = 0; let same = 0;
+      for (const rate of [1.5, 5, 14]) { const h = new Hold(); let a = 0; let held = null; for (let i = 0; i < 4000; i += 1) { const b = 4.7 * Math.sin((i / 100) * (rate / 4.7)); h.turn(b, 0.01);
+        const at = [h.at[0], Math.PI + h.at[1]]; for (let k = 0; k < 2; k += 1) { if (held && !held.off[k] && !h.off[k] && h.hands[k].t >= 1 && held.t[k] >= 1) slip = Math.max(slip, Math.abs((h.at[k] - held.at[k]) - (b - a))); if (!h.off[k] && rate < 14) over = Math.max(over, Math.abs(h.at[k])); if (held && h.off[k] && !held.off[k]) moves += 1; }
+        if (h.off[0] && h.off[1]) both += 1; if (!h.off[0] && !h.off[1]) { let d = Math.abs(at[0] - at[1]) % (2 * Math.PI); d = Math.min(d, 2 * Math.PI - d); near = Math.min(near, d); }
+        held = { at: [...h.at], off: [...h.off], t: h.hands.map((q) => q.t) }; a = b; } }
+      const h = new Hold(); h.turn(0.8, 0.01); same = h.still && h.at[0] === 0.8 && h.at[1] === 0.8; h.pull(true); h.turn(0.8, 0.05); const tap = [h.tap[0] > 0.3, h.tap[1] === 0]; for (let i = 0; i < 30; i += 1) h.turn(0.8, 0.01);
+      return JSON.stringify({ slip, both, near, over, moves, same, tap, after: h.still });`));
+    check('a hand on the wheel never slips on it, and past half a turn one lets go and takes hold again', hold.slip < 1e-9 && hold.both === 0 && hold.near > 0.6 && hold.over < 3.2 && hold.moves > 12 && hold.same, JSON.stringify(hold));
+    check('a gear up is the right forefinger and nothing of the left hand', hold.tap[0] && hold.tap[1] && hold.after, JSON.stringify(hold));
+    /* the gloves drawn by hand come back to what they were, corner for corner */
+    const back = JSON.parse(await ev(`${GR} const c = r.cockpit; const P = c.gloves.geometry.attributes.position.array; const was = c.wheel.rotation.x; const far = () => { let d = 0; for (let i = 0; i < P.length; i += 1) d = Math.max(d, Math.abs(P[i] - c.as[0][i])); return d; };
+      for (let i = 0; i < 9; i += 1) c.arms(0.3, 1); const a = far(); c.arms(3.2, 0.1); c.arms(3.2, 0.1); const b = far(); for (let i = 0; i < 9; i += 1) c.arms(was, 1); return JSON.stringify({ a, b, c: far() });`));
+    check('the gloves are put back as they were made once both hands are home', back.a === 0 && back.b > 0.01 && back.c === 0, JSON.stringify(back));
+    /* THE HEAD: moved by what the car's own speed does, that way and no other,
+     * and still again soon after */
+    const neck = JSON.parse(await ev(`const { Neck } = await import('/src/car/neck.js'); const run = (f, dt = 1 / 60) => { const n = new Neck(); let v = [50, 0, 0]; const out = []; n.go(dt, ...v, 1, 0); for (let t = 0; t < 2; t += dt) { f(v, t, dt); n.go(dt, ...v, 1, 0); out.push([n.x, n.y, n.z]); } return out; };
+      const last = (o) => o[o.length - 1]; const most = (o, k) => o.reduce((m, q) => (Math.abs(q[k]) > Math.abs(m) ? q[k] : m), 0);
+      const brake = run((v, t, dt) => { v[0] -= 9.81 * dt; }); const right = run((v, t, dt) => { v[2] += 9.81 * dt; }); const even = run(() => {});
+      const hit = (dt) => run((v, t) => { if (t >= 0.5 && !v.done) { v.done = true; v[2] -= 5; } }, dt); const h60 = hit(1 / 60); const h144 = hit(1 / 144); const put = run((v, t) => { if (t >= 0.5 && !v.done) { v.done = true; v[0] = -40; } });
+      return JSON.stringify({ brake: last(brake), right: last(right), even: most(even, 0) + most(even, 2), hit: most(h60, 2), hit144: most(h144, 2), rest: Math.abs(last(h60)[2]), put: most(put, 0) });`));
+    check('the head goes on when the car brakes, and out of a bend, by a steady g and no more', Math.abs(neck.brake[0] - 0.0217) < 0.001 && Math.abs(neck.brake[2]) < 1e-9 && Math.abs(neck.right[2] + 0.0157) < 0.001 && neck.even === 0, JSON.stringify(neck));
+    check('a hit throws it to the side it came from, the same at any frame rate, inside its belts, and it is over soon', neck.hit > 0.04 && neck.hit < 0.07 && Math.abs(neck.hit - neck.hit144) < 0.006 && neck.rest < 0.002 && neck.put === 0, JSON.stringify(neck));
     const dash = () => ev("return document.querySelector('.gt-dash').getBoundingClientRect().width;");
     const small = await dash();
     const rows = JSON.parse(await ev(`${GR} const H = r.hud; const was = [H.rows, H.shown]; const n = (on) => { H.seated(on); return H.shown; }; H.rows = Array.from({ length: 12 }, () => ({ r: { hidden: false } })); const o = [n(false), n(true)]; [H.rows] = was; H.fit(); return JSON.stringify([...o, innerHeight]);`));
     check('the running order ends over the mirror from the seat', rows[1] >= 4 && 180 + rows[1] * 26 <= Math.max(284, rows[2] * 0.52) && rows[1] <= rows[0], rows.join(', '));
-    check('the gear and the speed are on its screen, and small on the glass', small > 100 && small < 200, String(small));
+    check('and is the leader and those round you, never a wall of names', rows[0] === 6 && rows[1] <= 6, rows.join(', '));
+    check('the gear and the speed are on its screen, and not a second time on the glass', small > 100 && small < 200 && await ev("return [...document.querySelectorAll('.gt-dash :is(.gt-gear, .gt-speed, .gt-revs, .gt-pedals)')].every((o) => o.getBoundingClientRect().width === 0);"), String(small));
     await ev(`${GR} r.seatNow.wheel = false; r.seatNow.dash = false; return 1;`);
     check('the wheel, the hands and the dash are put away', await until(`${GR} return r.cockpit && !r.cockpit.tilt.visible && !r.cockpit.inside.visible && r.cockpit.group.visible;`, 4000));
     check('and with the dash away they are as large as ever', await until("return document.querySelector('.gt-dash').getBoundingClientRect().width > 240;", 4000));
@@ -5250,7 +5339,7 @@ async function sceneAnywhere() {
     /* what the pause says in the car */
     await ev(`${R} r.act('pause'); return 1;`);
     const inside = await labels(ev);
-    check('its pause is the car\'s, with the quad and the title to go to', /Start again, Set up, Leave, .*Camera, .*Fly the quad/.test(inside) && !/Mini games|Film from/.test(inside), inside);
+    check('its pause is the car\'s, with the quad and the title to go to', /Start again, Set up, Fly the quad, Leave, .*Camera/.test(inside) && !/Mini games|Film from/.test(inside), inside);
     await page.tap('Escape');
     await until("return window.__ui.screen === 'flight'", 5000);
 
@@ -5407,7 +5496,7 @@ const LESSONS = {
     order: ['go', 'brake', 'steer', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Look back', 'Back on the track', 'How much help', 'Racing line', 'Ghost', 'Pause'],
+    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Look back', 'Back on the track', 'More assists', 'Fewer assists', 'Racing line', 'Ghost', 'Pause'],
     glass: ['Steering', 'Gas', 'Brake', 'Camera', 'Back on the track', 'Pause'],
     hud: ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-dash', '.gt-map', '.gt-t-gas', '.gt-t-brake', '.gt-t-cam', '.gt-t-back', '.touch-pause'],
   },

@@ -509,7 +509,10 @@ export function effectiveBudget(budget, w, h) {
 export function pixelRatioFor(id, scale = 1, viewport = null) {
   const q = qualityFor(id);
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-  let pr = Math.min(dpr, q.pixelRatioCap) * q.resolutionScale * scale;
+  /* Full means every pixel, so the preset's own softness (Low's 0.85) is not
+   * applied under it: Low is chosen for lighter drawing, not a smaller picture. */
+  const preset = pictureSize === 'full' ? 1 : q.resolutionScale;
+  let pr = Math.min(dpr, q.pixelRatioCap) * preset * scale;
   /*
    * A CAP ON THE RATIO IS NOT A CAP ON THE PIXELS, AND THE PIXELS ARE WHAT
    * THE GPU PAYS FOR.
@@ -624,7 +627,7 @@ export function autoMinPixels(id) {
 
 export function internalScale(w, h, mapQ, forceScale, userScale) {
   const area = Math.max(1, w * h);
-  const prefer = (mapQ.preferScale == null ? 1 : mapQ.preferScale)
+  const prefer = (mapQ.preferScale == null || pictureSize === 'full' ? 1 : mapQ.preferScale)
     * (userScale == null ? 1 : userScale);
   const budget = mapQ.pixelBudget > 0 ? effectiveBudget(mapQ.pixelBudget, w, h) : area;
   const cap = Math.sqrt(budget / area);

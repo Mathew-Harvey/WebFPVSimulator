@@ -365,7 +365,9 @@ for (const raw of NOT_INTEGRATED) {
   const city = internalScale(3840, 2160, qualityFor('high').city, null, 1);
   check('picture size: Full never supersamples the town past the glass', city <= 1.0001 && city >= 0.999, `scale ${city.toFixed(3)}`);
   const lowFull = mpx('low');
-  check('picture size: Full lifts Low too, which keeps its own 0.85 ratio', Math.abs(lowFull - 8.2944e6 * 0.85 * 0.85) < 2e3, `${(lowFull / 1e6).toFixed(2)} Mpx`);
+  const lowCity = internalScale(3840, 2160, qualityFor('low').city, null, 1);
+  check('picture size: Full on Low draws the town at scale 1, not its 0.85', Math.abs(lowCity - 1) < 1e-6, `scale ${lowCity.toFixed(3)}`);
+  check('picture size: Full on Low is every pixel too, not 0.85 of them', Math.abs(lowFull - 8.2944e6) < 2e3, `${(lowFull / 1e6).toFixed(2)} Mpx`);
   globalThis.window.innerWidth = 1920;
   globalThis.window.innerHeight = 1080;
   const vp2 = { w: 1920, h: 1080 };

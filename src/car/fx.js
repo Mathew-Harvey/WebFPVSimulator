@@ -580,6 +580,12 @@ const BRUSH = 2.4;
 /* how far over the road it lies, m */
 const LAID = 0.018;
 const ROAD = {};
+/* What a wheel raises that is off the road: a cloud of what the ground is, and
+ * bits of it. The GT cars have the like in ../game/gt/trackfx.js. */
+const EARTH = {
+  grass: { dust: new THREE.Color(0xcdbd94), bits: [new THREE.Color(0x5f6a34), new THREE.Color(0x6b5640)] },
+  gravel: { dust: new THREE.Color(0xe6cda0), bits: [new THREE.Color(0xd8bd8c), new THREE.Color(0x85714f)] },
+};
 /* how far a car goes between two of the small puffs at a tyre, m */
 const ROOT = 0.62;
 /* how a cloud comes over the lens and goes from it again, s, and the most of
@@ -623,6 +629,8 @@ export class CarFx {
      * together: they are seen from close behind, where a gap between two is a
      * row of balls */
     this.apart = most > 240 ? 0.026 : 0.05;
+    /* how light the day is, for what is drawn in its own colours */
+    this.day = new THREE.Color(light).g;
     this.group = new THREE.Group();
     this.group.name = 'carFx';
     const g = new THREE.InstancedBufferGeometry();
@@ -950,6 +958,17 @@ export class CarFx {
     this.add(x, y - size * 0.3, z, vx, 0, vz, 0.05, size * 0.55, 0.6, rand() * 6, 2, 1, 0.97, 0.8);
   }
 
+  /* Bits of the ground, thrown up and back off a wheel that is in it. */
+  turf(earth, x, y, z, vx, vz, much, dt) {
+    const n = Math.floor((this.apart > 0.04 ? 14 : 34) * much * dt + rand());
+    const day = this.day;
+    for (let i = 0; i < n; i += 1) {
+      const c = earth.bits[rand() < 0.5 ? 0 : 1];
+      this.add(x, y, z, vx * 0.42 + (rand() - 0.5) * 3, 1.8 + 3.4 * much * rand(), vz * 0.42 + (rand() - 0.5) * 3,
+        0.4 + 0.3 * rand(), 0.012 + 0.014 * rand(), 0, 0, 1, c.r * day, c.g * day, c.b * day);
+    }
+  }
+
   /* How high the road is at a place that a car `slot` drops something on, by
    * its own reckoning `y`. Laid on the plane of the car, a third of the lines
    * on a track with crests in it were under the road, and the rest cut off
@@ -957,6 +976,7 @@ export class CarFx {
    * what a car asks of its wheels, one for each because it remembers where it
    * was; without one the car's own word is taken. */
   onRoad(slot, x, y, z) {
+    ROAD.kind = 'tarmac';
     if (!this.roads) {
       return y;
     }
@@ -1070,18 +1090,30 @@ export class CarFx {
      * and a half apart, and a quick slide's smoke was a row of balls */
     const close = Math.max(0.038, Math.min(0.066, 0.9 / Math.max(1, Math.abs(p[P.speed]))));
     for (let k = 0; k < 2; k += 1) {
-      const much = p[k ? P.smokeR : P.smokeL] * (0.06 + 0.94 * show);
+      let much = p[k ? P.smokeR : P.smokeL] * (0.06 + 0.94 * show);
       const key = slot * 8 + k;
       const side = (k ? 1 : -1) * 0.785;
       const x = p[P.x] + hx * body.axleR - hz * side;
       const z = p[P.z] + hz * body.axleR + hx * side;
       /* the smoke stands on the road too: off the middle's it began under a
        * road that goes down, and was cut along a straight line */
-      const foot = much > 0.02 ? this.onRoad(slot, x, under(2 + k, body.axleR, side), z) : y;
+      const own = under(2 + k, body.axleR, side);
+      const fast = Math.abs(p[P.speed]);
+      const there = this.roads && (much > 0.02 || fast > 4) ? this.onRoad(slot, x, own, z) : own;
+      /* A WHEEL OFF THE ROAD raises what it is on, and a slide that goes wide
+       * is a wall of dust and not of white smoke. The more it slides the more
+       * of it, and one that only rolls there trails some too. */
+      const earth = this.roads && fast > 4 ? EARTH[ROAD.kind] : null;
+      if (earth) {
+        much = Math.min(1, fast / 20) * Math.min(1, 0.34 + 0.5 * side0 + 0.2 * p[P.throttle]);
+        this.turf(earth, x - hx * 0.3, there + 0.08, z - hz * 0.3, vx, vz, much, dt);
+      }
+      const dye = earth ? earth.dust : tint;
+      const foot = much > 0.02 ? there : y;
       if (!this.sMesh) {
         /* the cars that are filmed: no lines to draw or to lift */
       } else if (much > 0.02) {
-        this.mark(key, x, foot + LAID, z, -hz, hx, w * 0.92, Math.min(0.2, much * 2) + 0.42 * much);
+        this.mark(key, x, foot + LAID, z, -hz, hx, w * (earth ? 1.1 : 0.92), earth ? 0.34 : Math.min(0.2, much * 2) + 0.42 * much);
       } else {
         this.lift(key);
       }
@@ -1101,7 +1133,7 @@ export class CarFx {
          * has the same cloud as a fast one */
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
-          this.smoke(x - vx * back - hx * 0.25, foot + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0, on, slot ? 0 : this.pall);
+          this.smoke(x - vx * back - hx * 0.25, foot + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, dye, slot > 0, on, slot ? 0 : this.pall);
           t += (Math.max(slot ? 0.038 : (this.apart > 0.04 ? 0.115 : close), this.apart) + (slot ? 0.05 : 0.76 * close) * (1 - much)) * (0.45 + 0.55 * on);
         }
         t = Math.max(t, 0);
@@ -1126,7 +1158,7 @@ export class CarFx {
           const back = v > 1 ? (m - ROOT) / v : 0;
           const h = rand();
           this.add(x - vx * back - hx * 0.12, foot + 0.02, z - vz * back - hz * 0.12, vx * 0.42 - hx * 2, 0.1 + 0.25 * h, vz * 0.42 - hz * 2, 0.3 + 0.12 * h,
-            (0.2 + 0.16 * much) * (0.8 + 0.5 * h), 0.9 + 1.3 * much, (rand() - 0.5) * 3, 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
+            (0.2 + 0.16 * much) * (0.8 + 0.5 * h), 0.9 + 1.3 * much, (rand() - 0.5) * 3, 0, dye ? dye.r : 1, dye ? dye.g : 1, dye ? dye.b : 1);
         }
       } else {
         m = 0;

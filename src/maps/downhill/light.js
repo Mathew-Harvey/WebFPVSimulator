@@ -361,6 +361,9 @@ const vertBody = (tier) => `
     vec2 dhC = dhW4.xz - dhW4.y * uDhLean;
     vDhFar.w = sin( dhC.x * 0.026 + uDhDrift ) * sin( dhC.y * 0.021 - uDhDrift * 0.6 )
       + 0.5 * sin( dhC.x * 0.047 - dhC.y * 0.036 + uDhDrift * 1.7 );
+    /* and not on the far hills: their corners are further apart than the
+     * clouds are, so one corner in the shade was a smudge on a ridge */
+    vDhFar.w += 0.005 * max( 0.0, - mvPosition.z - 260.0 );
   }
 `;
 

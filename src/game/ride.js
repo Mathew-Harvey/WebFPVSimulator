@@ -206,7 +206,12 @@ const EYE = [0.08, 1.5, 0];
 /* where the shoulders are from it as it looks: right, down and behind */
 const SHOULDERS = [0.3, -0.33, 0.1];
 const FOV_FAST = 9;
+/* how far to the side of a rider who has come off the lens stays, m */
+const FALL_BESIDE = 2.8;
 const FOV_CHASE = 68;
+/* a little nearer to somebody who is down: they lie flat, and at the wide end
+ * they were a smudge in the grass */
+const FOV_FALL = 56;
 const FOV_FRIEND = 78;
 const LENS_AHEAD = 0.6;
 /* How long a move of the lesson that nobody makes stays up, s: the hill is
@@ -2229,13 +2234,17 @@ export class Ride {
     const left = (A[0] - c.x) * c.hz - (A[2] - c.z) * c.hx;
     const edge = this.model.halfAt(on, legAt(this.course, on)) - 0.35;
     const to = Math.max(-edge, Math.min(edge, left - this.fallSide * 1.5));
-    const s = left - to;
-    const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.15, A[2] - p.hz * 2.4 + p.hx * s];
+    /* but where they have gone on down the hill it goes after them, over the
+     * tape: from the trail there was nothing to see but the brow they went
+     * over, and the tape across it */
+    const s = Math.max(-FALL_BESIDE, Math.min(FALL_BESIDE, left - to));
+    const gone = Math.max(0, Math.abs(left - to) - FALL_BESIDE);
+    const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.75 + Math.min(1, gone) * 0.3, A[2] - p.hz * 2.4 + p.hx * s];
     const a = 1 - Math.exp(-dt * 9);
     for (let k = 0; k < 3; k += 1) {
       this.camPos[k] += (w[k] - this.camPos[k]) * a;
     }
-    const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 0.8;
+    const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1.2 + Math.min(1, gone) * 0.5;
     this.camPos[1] = Math.max(this.camPos[1], floor);
     let u = 1;
     if (this.env.clear && L.fallT > 0.2) {
@@ -2257,7 +2266,7 @@ export class Ride {
     this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
     this.quat.slerp(this.fallQ, 1 - e * e * (3 - 2 * e));
     this.useQuat = true;
-    this.fov = this.fallFov + (FOV_CHASE - this.fallFov) * e;
+    this.fov = this.fallFov + (FOV_FALL - this.fallFov) * e;
     /* not from inside their own head on the way out of it */
     const dx = cam[0] - x;
     const dy = cam[1] - y;

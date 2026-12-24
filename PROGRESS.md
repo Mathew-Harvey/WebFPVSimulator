@@ -82465,3 +82465,26 @@ The owner, 2026-12-24 09:29Z, after the sixth push: "its seems you are still wor
 keep refining the animation and movement and graphics make it perfect". So they are asked once, after a version with the surf
 in it, the drift freeze gone, each game's own round of polish joined, the full checks passed and nothing worth sending back
 from a play and a film of all four on a real graphics card. Pushes to `test` go on without asking.
+
+touched. lint:input fails two lines on this machine at about nine frames a second and is being compared with the last version.
+
+## 2026-12-24: "Fly this" on a phone held sideways
+
+The owner tapped "Put it live now" at 09:27Z on the card "Put the phone "Fly this" fix on the live site now, or with
+the mini games?" ("Only this menu layout fix goes to web main. The mini games stay held"). It covers this entry only.
+
+- FIXED: on a phone on its side, the freestyle maps page's "Fly this" ran out of the chosen card's panel, and on one
+  667 or 740 wide off the edge of the screen, where nothing scrolls to it. The quad's badge joined a row that was
+  written as one line without it (11 November). On its side the badge is now its drawing and Change, under 760 wide
+  Change alone, and at 568 the row takes two lines. Upright, "Change to whoop" stood 17 px out of the panel: fixed.
+- THE CHECK: lint:shell holds every button of the chosen card inside its panel at five phone windows, on both rooms.
+  Main as it stood fails eight of those lines and this tree none. It also measured the freestyle page by the menu
+  under the cards and not by the cards, so it said no map was in sight over a window full of them.
+- Run on this tree: `lint:preload`, `lint:boot`, and `lint:shell`, which is still red on 11 lines that main had
+  before this: seven recorded list lengths and four about the gate's cards. Not run: verify (no physics or build).
+
+Latency: no change. Page layout only, on a menu page; nothing in flight reads these rules.
+
+Live on main bb4ba0fd: the site served it by 09:30Z and booted with no page error at 667 by 375, 390 by 844 and
+1440 by 900, with every button of the chosen card inside its panel. What went wrong: the merge of main back here was
+first pushed with its conflict marks still in this file, and the commit after it takes them out.

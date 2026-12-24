@@ -82316,3 +82316,16 @@ getin-surf, getin-dhsteps and getin-drift (each now asks for the card), all pass
 LATENCY: no rise found, by proxies, no graphics card here. The mirrors: 0.7 us of script a frame with four cars behind, at most 180
 numbers sent, no draw more; script a frame from the seat 0.2 to 0.3 ms before and after on Low, Medium and High.
 Pressing Race on High took 171 and 205 ms on 9d233263 and 164 and 168 now. In quad flight nothing runs that did not.
+
+## 2026-12-24: the running order is off the mirror
+
+A third time round, a real race of twelve at six circuits, looked at from the seat and the bonnet with everything on the glass.
+
+- From the driver's seat on a laptop's window the running order hung over the left mirror, so the cars now drawn in it could not be
+  seen in a race. From the seat it is as many rows as end above the mirror, those round you: six at 720 high, all twelve on a tall
+  screen. From outside the car nothing is changed.
+- The lens has every number it reads from the start. Put in the seat by a way that skipped its reset, one was missing and the
+  picture was blank. Only this round's own test came that way: the camera key, the garage and the film all reset it.
+
+CHECKS: minigames-check gt, gtwheel (a new check on the rows), gttouch, fit, all passed; lint:preload. verify not run.
+LATENCY: none added. Six fewer rows are written from the seat, and nothing here runs in quad flight.

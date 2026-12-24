@@ -1002,12 +1002,17 @@ async function mousePage(page) {
     ui.nameDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     out.afterEsc = Boolean(input.weaponCapture);
     out.padFreed = ui.padListening === false;
+    /* The page takes no closing press in its first moment (DEAF_MS), and a
+     * page left up over the menu held the joystick picker shut further down
+     * this run, which stopped the run there. */
+    await new Promise((r) => setTimeout(r, 500));
     ui.nameDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     out.closed = await Promise.race([done.then(() => true), new Promise((r) => setTimeout(() => r(false), 1500))]);
     return JSON.stringify(out); })()`).then(JSON.parse);
   check('P starts the listening', arm.listening === true, JSON.stringify(arm));
   check('a Back and a roll left from the radio do not stop it', arm.stillListening === true && arm.padListening === true, JSON.stringify(arm));
   check('Escape on the keyboard still does, and gives the pad back', arm.afterEsc === false && arm.padFreed === true, JSON.stringify(arm));
+  check('and a second Escape shuts the page', arm.closed === true, JSON.stringify(arm));
 
   /* --------------------------------------------------------------------
    * 5d. A frozen picture has to be able to say why. bug-579a663f, "when I

@@ -53,6 +53,12 @@ const LAYERS = [2100, 4100, 6700];
 /* how loud a tyre is with all of its grip gone, its squeal and its grit */
 const SQ = 0.72;
 const SC = 0.8;
+/* A race car's: heard from the edge of its grip on, and all there not far
+ * past it, over an engine that stands back for it by a third. Three
+ * seconds of the brakes from 185 were one decibel in all that was heard. */
+const EDGE = { from: 0.8, all: 0.42, level: 1.45, under: 0.34 };
+/* as many times a second as a race car's brakes are let go and taken again */
+const CHATTER = 13;
 const REVS = 36;
 
 /* A loop of `revs` turns of an engine of `cyl` at `rpm`: firings, rung
@@ -377,6 +383,8 @@ export function heardOf(m, h) {
     }
   }
   h.spin = spin;
+  /* the brakes let go and taken again: how hard a front wheel is at it */
+  h.abs = f && m.speed > 3 ? m.aids.abs * clamp((-Math.min(W[0].slipR, W[1].slipR) - 0.085) / 0.03, 0, 1) : 0;
   return h;
 }
 
@@ -395,6 +403,10 @@ export class CarSound {
     this.popAt = 0;
     this.swell = 0;
     this.stut = 0;
+    /* how much of the grip is gone, for the engine to stand back for, and how
+     * far round one bite of the brakes is */
+    this.cry = 0;
+    this.bite = 0;
     /* how hard each voice of the tyres has been at it lately: what is over
      * that is new, and is the chirp */
     this.lately = [0, 0, 0];
@@ -662,7 +674,7 @@ export class CarSound {
     /* the limiter: the spark cut, heard as holes in the note, and the bark
      * of it coming back on what fuel went by */
     this.stut = h.cut > 0 ? 1 : this.stut * 0.5;
-    to(this.engine.gain, (0.24 + 0.22 * h.load + 0.12 * r) * (h.cut > 0 ? 0.22 : 1 + 0.35 * this.stut * h.load), 0.008);
+    to(this.engine.gain, (0.24 + 0.22 * h.load + 0.12 * r) * (h.cut > 0 ? 0.22 : 1 + 0.35 * this.stut * h.load) * (1 - EDGE.under * this.cry), 0.008);
 
     /* The tyres. Their own numbers, or the one for all of them made into
      * those: a slide of so many metres a second is a tyre so far gone. */
@@ -676,6 +688,10 @@ export class CarSound {
     let grit = 0;
     let fast = 0;
     const sq = this.squeals;
+    let cry = 0;
+    /* the brakes at the edge: the tyre bitten, let go, and bitten */
+    this.bite = h.abs > 0 && this.slick ? (this.bite + (dtMs * CHATTER) / 1000) % 1 : 0;
+    const bit = this.bite > 0.55 ? 1 - 0.7 * h.abs : 1;
     for (let i = 0; i < 3; i += 1) {
       const push = one ? (i ? gone : 0) : (i === 0 ? h.pushF : (i === 1 ? h.pushL : h.pushR));
       const skid = one ? slid : (i === 0 ? h.skidF : (i === 1 ? h.skidL : h.skidR));
@@ -683,7 +699,8 @@ export class CarSound {
       const real = clamp((skid - 0.35) / 1.3, 0, 1);
       grit = Math.max(grit, clamp((push - 0.5) / 0.8, 0, 1) * real * (0.45 + 0.55 * clamp(skid / 9, 0, 1)));
       fast = Math.max(fast, real * push > 0.8 ? skid : 0);
-      const much = clamp((push - 0.86) / 0.75, 0, 1) * real * (i ? 1 - 0.75 * burn : 1);
+      const much = clamp(this.slick ? (push - EDGE.from) / EDGE.all : (push - 0.86) / 0.75, 0, 1) * real * (i ? 1 - 0.75 * burn : 1);
+      cry = Math.max(cry, much);
       if (this.lite) {
         this.much = i ? Math.max(this.much, much) : much;
         if (i < 2) {
@@ -702,8 +719,9 @@ export class CarSound {
       const sway = 1 + 0.022 * Math.sin(t * (2.3 + v * 0.9) + v * 2) + 0.016 * Math.sin(t * (7.1 + v * 1.7));
       const down = clamp(this.lite ? fast / 16 : skid / 16, 0, 1);
       to(sq[v].src.playbackRate, (v ? 0.97 + 0.075 * (v - 1) : 1.14) * (1.1 - 0.36 * down) * (1 + 0.16 * fresh) * sway * bend, 0.03, 0.002);
-      to(sq[v].g.gain, SQ * (this.slick ? 0.8 : 1) * (0.35 + 0.65 * q) * Math.min(1, q * 5) * (1 + 0.8 * fresh) * firm * (1 - 0.25 * down) * (v ? 0.8 : 1), 0.022);
+      to(sq[v].g.gain, SQ * (this.slick ? EDGE.level * bit : 1) * (0.35 + 0.65 * q) * Math.min(1, q * 5) * (1 + 0.8 * fresh) * firm * (1 + (this.slick ? 0.05 : -0.25) * down) * (v ? 0.8 : 1), 0.022);
     }
+    this.cry = this.slick && !this.lite ? this.cry + (cry - this.cry) * (1 - Math.exp(-dtMs / 90)) : 0;
     to(this.dull.frequency, 5600 - 2900 * clamp(fast / 18, 0, 1), 0.06);
     grit = Math.max(grit, clamp((h.spin || 0) / 11, 0, 1)) * firm;
     sing(this.scrub.f.frequency, 460 + 46 * Math.min(fast, 16) + 6 * h.v, 0.05, this.scrub.g, SC * (this.slick ? 1.35 : 1) * grit, 0.035);

@@ -2073,6 +2073,37 @@ async function sceneGtSound() {
     check('rolling straight its tyres have nothing to say', roll.tyres < roll.engine - 18, JSON.stringify(roll));
     check('asked for too much of a bend they are as much to hear as the engine', wide.tyres > wide.engine - 5 && wide.tyres > wide.air + 5, JSON.stringify(wide));
     check('and locked under the brakes they are over it', lock.tyres > lock.engine && lock.tyres > roll.tyres + 18, JSON.stringify(lock));
+    /* A hard stop the way it is driven, with the brakes' own help: three
+     * seconds of it changed what came out of the speakers by one decibel on
+     * the owner's machine, and that is where a race car's tyres are heard. */
+    const stop = JSON.parse(await ev(`
+      const { CarSound, heardOf } = await import('/src/car/carsound.js');
+      const { CarModel, CAR_STEP } = await import('/src/car/carmodel.js');
+      const { GT3_CARS, GT3_VOICE } = await import('/src/car/specs-gt3.js');
+      const { AIDS } = await import('/src/game/gt/help.js');
+      const SR = 44100; const ground = (x, z, o) => { o.grip = 1; o.rough = 0; o.drag = 0; o.kind = 'tarmac'; }; const out = {};
+      const band = async (buf, lo, hi) => { const c = new OfflineAudioContext(1, buf.length, SR); const s = c.createBufferSource(); s.buffer = buf; let n = s; for (const [t, f] of [['highpass', lo], ['highpass', lo], ['lowpass', hi], ['lowpass', hi]]) { const q = c.createBiquadFilter(); q.type = t; q.frequency.value = f; n.connect(q); n = q; } n.connect(c.destination); s.start(); return (await c.startRendering()).getChannelData(0); };
+      const db = (d, a, b) => { let q = 0; for (let i = Math.round(a * SR); i < Math.round(b * SR); i += 1) q += d[i] * d[i]; return +(10 * Math.log10(q / ((b - a) * SR) + 1e-12)).toFixed(1); };
+      for (const car of Object.keys(GT3_CARS)) {
+        const spec = GT3_CARS[car]; const m = new CarModel(spec, { ground }); Object.assign(m.aids, AIDS[1]); m.auto = true; m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed: 51 });
+        const oc = new OfflineAudioContext(1, SR * 3, SR);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0.5 } }, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: 0.36 });
+        const h = { loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false, inside: 0 };
+        for (let i = 0; i < 179; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { for (let t = 0; t < 1 / 60; t += CAR_STEP) m.step(CAR_STEP, { throttle: i < 60 ? 0.7 : 0, brake: i < 60 ? 0 : 1, steer: 0, hand: 0, clutch: 0, shift: 0 }); snd.frame(1000 / 60, heardOf(m, h), false); oc.resume(); });
+        const buf = await oc.startRendering(); const d = buf.getChannelData(0); const b = await band(buf, 1000, 4000);
+        let top = 0; for (const x of d) top = Math.max(top, Math.abs(x));
+        /* the tyres' band a hundredth of a second at a time, and how much of
+         * its coming and going is at the brakes' own pace */
+        const e = []; for (let t = 1.4; t < 2.7; t += 0.01) e.push(10 ** (db(b, t, t + 0.01) / 20));
+        const mean = e.reduce((a, v) => a + v, 0) / e.length; const at = (hz) => { let x = 0; let y = 0; e.forEach((v, i) => { x += (v - mean) * Math.cos(2 * Math.PI * hz * i * 0.01); y += (v - mean) * Math.sin(2 * Math.PI * hz * i * 0.01); }); return (2 * Math.hypot(x, y)) / e.length / mean; };
+        out[car] = { all: db(d, 1.3, 2.9) - db(d, 0.4, 1), tyres: db(b, 1.3, 2.9) - db(b, 0.4, 1), top, bites: Math.max(...[12, 12.5, 13, 13.5, 14].map(at)) };
+      }
+      return JSON.stringify(out);`));
+    const say = (k) => Object.values(stop).map((q) => q[k].toFixed(2)).join(', ');
+    check('hard on the brakes its tyres come up over the engine, by four decibels and more where they are heard', Object.values(stop).every((q) => q.tyres > 4), say('tyres'));
+    check('in bites, as the brakes let go and take again', Object.values(stop).every((q) => q.bites > 0.12), say('bites'));
+    check('and the whole of it is no great deal louder, nor over full scale', Object.values(stop).every((q) => q.all < 4 && q.top < 0.95), `${say('all')}; peaks ${say('top')}`);
   } finally {
     await page.close();
   }

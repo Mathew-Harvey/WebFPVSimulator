@@ -83776,3 +83776,4 @@ well. Three small things were wrong:
 - A 720 HIGH WINDOW lost the chosen panel's tag ("New! Race it") though the words that once needed the room had gone.
 
 Latency: none. Words, one menu style and a choice made when a page shuts.
+- ACHIEVEMENTS SAID "0 of 45" on a tab that shows one game's nine: each game's heading now has its own count.

@@ -45,6 +45,7 @@ const CSS = `
 .mp-tab.is-on { background: var(--amber, #ffb03a); box-shadow: 3px 3px 0 var(--i); }
 .mp-list { overflow: auto; padding: 16px 20px 22px; display: grid; gap: 22px; align-content: start; }
 .mp-group h3 { margin: 0 0 10px; font: 900 italic 24px/1 var(--ui-font, system-ui, sans-serif); }
+.mp-group h3 small { margin-left: 10px; font: 800 14px/1 var(--ui-font, system-ui, sans-serif); color: #5a6470; }
 .mp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .mp-card { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; padding: 9px 12px 9px 9px; background: #fff; border: 3px solid var(--i); }
 .mp-card.is-got { background: #eafff3; box-shadow: 4px 4px 0 var(--i); }
@@ -127,7 +128,11 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
         continue;
       }
       const sec = el('section', 'mp-group');
-      sec.append(el('h3', '', tr(label)));
+      /* and how far through this game, beside its name: the count at the
+       * top is of all of them */
+      const h = el('h3', '', tr(label));
+      h.append(el('small', '', trf('{0} of {1}', rows.filter((a) => a.got).length, rows.length)));
+      sec.append(h);
       const grid = el('div', 'mp-grid');
       for (const a of rows) {
         /* only the Steam edition has the tracks these ask for */

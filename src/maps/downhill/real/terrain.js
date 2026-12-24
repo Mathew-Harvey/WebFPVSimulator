@@ -75,8 +75,9 @@ class Sheet {
     m.name = name;
     m.receiveShadow = true;
     m.castShadow = false;
-    /* after what stands on it: ../land.js */
-    m.renderOrder = 1;
+    /* after what stands on it: ../land.js. And the trail before the hill it
+     * is dug into, which goes on beneath it: that was painted in full first. */
+    m.renderOrder = name === 'trail' ? 0.9 : 1;
     m.matrixAutoUpdate = false;
     return m;
   }

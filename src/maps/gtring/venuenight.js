@@ -29,6 +29,18 @@ import * as THREE from 'three';
 import { circuitGround } from './ground.js';
 import { nearest, ring, roadHeight } from './course.js';
 
+/*
+ * LIGHT ON LIGHT, and the picture's alpha left as it was. What stands there
+ * is what the pen goes by (./venuepaint.js, openCode): as three.js adds, each
+ * lamp's pool put one on top of it, so under the floodlights the code of the
+ * road read as nobody's and every puff of smoke had a hard line round it.
+ */
+const LIGHT = {
+  blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+};
+
 const VERT = `
   attribute vec3 aAt;
   attribute vec3 aHue;
@@ -173,7 +185,7 @@ export function nightMeshes(lamps, town, low) {
     g.setAttribute('aHue', new THREE.Float32BufferAttribute(hue, 3));
     g.setIndex(idx);
     const m = new THREE.ShaderMaterial({
-      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...LIGHT, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     const o = new THREE.Mesh(g, m);
     o.name = 'lampPools';
@@ -194,7 +206,7 @@ export function nightMeshes(lamps, town, low) {
     g.setAttribute('aWide', new THREE.Float32BufferAttribute(town.map((p) => p.wide || 0), 1));
     const u = { uTall: { value: 720 }, uLeast: { value: low ? 1.5 : 2.1 } };
     const m = new THREE.ShaderMaterial({
-      uniforms: u, vertexShader: FAR_VERT, fragmentShader: FAR_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: u, vertexShader: FAR_VERT, fragmentShader: FAR_FRAG, transparent: true, depthWrite: false, ...LIGHT,
     });
     const o = new THREE.Points(g, m);
     o.name = 'town';

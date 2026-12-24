@@ -78,6 +78,19 @@ import {
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
+/* Whether somebody stood at q has their head, or the hands over it, between a
+ * lens and what it looks at, or is so near the lens as to fill it. */
+function inWay(lens, to, q) {
+  const dx = to[0] - lens[0];
+  const dz = to[2] - lens[2];
+  const l2 = dx * dx + dz * dz || 1;
+  const u = Math.max(0, Math.min(1, ((q.x - lens[0]) * dx + (q.z - lens[2]) * dz) / l2));
+  const [ex, ez] = [lens[0] + dx * u - q.x, lens[2] + dz * u - q.z];
+  const far = u * Math.sqrt(l2);
+  const y = lens[1] + (to[1] - lens[1]) * u;
+  return u < 0.97 && ex * ex + ez * ez < (far < 1.5 ? 1.2 : 0.2) && y < q.y + 2 && y > q.y - 0.3;
+}
+
 /* This browser's own bests, one a course a mode: { ms, splits }. A track laid
  * out again is another track: a best with another number of splits in it was
  * ridden on the old one, and nobody would ever beat it. */
@@ -212,6 +225,12 @@ const FOV_CHASE = 68;
 /* a little nearer to somebody who is down: they lie flat, and at the wide end
  * they were a smudge in the grass */
 const FOV_FALL = 56;
+/* and nearer still as they come to rest: so much of the picture's height is
+ * round them, m, which has somebody flat on the ground across a third of it */
+const FALL_TALL = 2.3;
+/* the sweep of ink between lying there and rolling again: this long before
+ * the bike is back, ms */
+const WIPE_MS = 170;
 const FOV_FRIEND = 78;
 const LENS_AHEAD = 0.6;
 /* How long a move of the lesson that nobody makes stays up, s: the hill is
@@ -234,9 +253,11 @@ const SHOTS = ['chase', 'lead', 'low', 'high'];
 const RIGS = {
   lead: { ds: 6.2, up: 1.35, fov: 48, look: 0.95 },
   low: { ds: -3.4, up: 0.62, fov: 62, look: 1.05 },
-  high: { ds: -9, up: 5.6, fov: 50, look: 0.6 },
+  high: { ds: -9, up: 5.6, fov: 40, look: 0.6 },
 };
 const SHOT_MS = 2700;
+/* how much trail a lens beside it holds, m */
+const SIDE_LONG = 27;
 const OPEN_S = 9;
 /* A shot shorter than this is a glitch and longer than that is dull. */
 const SHOT_MIN_MS = 1100;
@@ -338,6 +359,9 @@ export class Ride {
     this.lensAt = [0, 0, 0];
     this.pull = 1;
     this.camPos = null;
+    /* the trail a moment on, and the way from the rider to it */
+    this.onAt = { x: 0, y: 0, z: 0 };
+    this.way = [0, 0, 0];
     this.look = { yaw: 0, pitch: 0, roll: 0, sag: 0, sagV: 0, t: 0, ready: false };
     /* a room's: whoever is filming, by id, the one V has picked, and the
      * moment a round's gate drops, on performance.now()'s clock */
@@ -432,9 +456,10 @@ export class Ride {
     const panel = el('div', 'gs ride-done');
     panel.hidden = true;
     const credit = el('div', 'ride-credit', '');
-    box.append(rush, top, gauge, strip, flash, credit, tip, panel);
+    const wipe = el('div', 'ride-wipe', '');
+    box.append(rush, wipe, top, gauge, strip, flash, credit, tip, panel);
     const H = {
-      box, credit, rush, time, best, split, speed, style, dot, flash, tip, panel, last: {},
+      box, credit, rush, wipe, time, best, split, speed, style, dot, flash, tip, panel, last: {},
     };
     this.mountTouch(box);
     root.append(box);
@@ -1559,6 +1584,13 @@ export class Ride {
           this.record();
           this.split();
         }
+        if (m.down > 0) {
+          /* how long until they are up, which a foot on the pedal shortens */
+          const F = m.fell1;
+          if ((m.up1 && st.pedal > 0.5 ? m.down - F.ms + F.least : m.down) < WIPE_MS) {
+            this.wipe();
+          }
+        }
         if (m.event) {
           this.happen(m.event);
         }
@@ -1714,6 +1746,8 @@ export class Ride {
       }
       this.camPos = null;
       L.ready = false;
+      this.wipe(true);
+      this.wiped = false;
     }
   }
 
@@ -1736,6 +1770,28 @@ export class Ride {
 
   /* What was just landed, or slid: the biggest called across the screen,
    * and everything it was worth beside it. */
+  /* A sweep of ink across the picture from lying in the grass to rolling again:
+   * over it as the bike is put back, and off it in a sixth of a second. It was
+   * a cut in the middle of nothing. `at` is the moment itself, for a rider who
+   * was up before it had begun: that has only the going. */
+  wipe(at = false) {
+    const W = this.hud && this.hud.wipe;
+    if (!W || this.wiped) {
+      return;
+    }
+    this.wiped = true;
+    if (typeof W.animate !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const over = [{ transform: 'skewX(-14deg) translateX(-125%)', visibility: 'visible' }, { transform: 'skewX(-14deg)', visibility: 'visible' }];
+    const off = [{ transform: 'skewX(-14deg)', visibility: 'visible' }, { transform: 'skewX(-14deg) translateX(125%)', visibility: 'visible' }];
+    if (!at) {
+      W.animate(over, { duration: WIPE_MS - 20, easing: 'ease-out', fill: 'forwards' });
+    }
+    /* and off it quickly: the bike is rolling again under it */
+    W.animate(off, { duration: 160, delay: at ? 0 : WIPE_MS }).onfinish = () => W.getAnimations().forEach((a) => a.cancel());
+  }
+
   scored(list) {
     let top = null;
     let pts = 0;
@@ -1921,7 +1977,10 @@ export class Ride {
     /* and up from the front wheel to where the corner goes, the more of it the
      * further the bike is over: the bars tip up under a head that does not */
     const over = Math.min(1, Math.abs(p.roll - (p.lay || 0)) / 0.7);
-    const pitch = p.pitch * 0.72 - HEAD_DOWN + 0.16 * over;
+    /* and in a whip, for the same reason and one more: it is the landing that
+     * is looked for, and not the bike */
+    const flung = Math.min(1, Math.abs(lay) / 0.7);
+    const pitch = p.pitch * 0.72 - HEAD_DOWN + 0.16 * over + 0.15 * flung;
     /* A HEAD STAYS LEVEL while the bike goes over under it: a little of a lean,
      * and less of it the further that goes, so the hill never tips by more than
      * a head does. At a third of the lean it was twenty degrees in a corner,
@@ -1991,8 +2050,10 @@ export class Ride {
      * shoulders kept to the bike went through the lens in a corner */
     const eyed = this.bikes.bikes[this.k].springs.eyed || (this.bikes.bikes[this.k].springs.eyed = [[0, 0, 0], [0, 0, 0]]);
     this.fm.copy(bike.matrix).invert();
+    /* and further down and behind them when the bike is thrown, or the high arm
+     * lay across a third of the picture with its open end in it */
     for (let i = 0; i < 2; i += 1) {
-      this.v3.set(i ? -SHOULDERS[0] : SHOULDERS[0], SHOULDERS[1], SHOULDERS[2]).applyQuaternion(this.quat);
+      this.v3.set(i ? -SHOULDERS[0] : SHOULDERS[0], SHOULDERS[1] - 0.1 * flung, SHOULDERS[2] + 0.22 * flung).applyQuaternion(this.quat);
       this.v3.x += this.cam[0];
       this.v3.y += this.cam[1];
       this.v3.z += this.cam[2];
@@ -2005,7 +2066,7 @@ export class Ride {
     const fast = Math.max(0, Math.min(1, (m.v - 5) / 12));
     this.kick = (this.kick || 0) + ((m.push > 0 ? 4 : 0) - (this.kick || 0)) * near(5);
     this.fov = FOV_HELMET + FOV_FAST * fast + this.kick;
-    this.bikes.inside(true);
+    this.bikes.inside(true, Math.max(flung, over * 0.6), flung);
   }
 
   /* THE RIDER AT THE GATE, beside the page before the ride: from in front and
@@ -2136,7 +2197,8 @@ export class Ride {
     const wx = p.x - bx * back;
     const wy = p.y + 1.72 + 1.5 * tight - L.fall * back * 0.75;
     const wz = p.z - bz * back;
-    if (!this.camPos) {
+    const fresh = !this.camPos;
+    if (fresh) {
       this.camPos = [wx, wy, wz];
       this.tip = 0;
     } else if (!paused) {
@@ -2175,13 +2237,16 @@ export class Ride {
     cam[3] = p.x + bx * 2.5;
     cam[4] = p.y + 1.05 + L.fall * 1.3 - L.sag * jar * 0.5;
     cam[5] = p.z + bz * 2.5;
-    if (tight > 0.01 && this.onAt) {
-      /* and past them to the trail itself, which is lower than they are */
-      const to = this.onAt;
-      const k = 0.34 * tight;
-      cam[3] += (to.x - cam[3]) * k;
-      cam[4] += (Math.max(p.y - 3, Math.min(p.y + 1, to.y)) + 0.6 - cam[4]) * k;
-      cam[5] += (to.z - cam[5]) * k;
+    /* and past them to the trail itself, which is lower than they are. The
+     * lens comes round to it: a step in the trail there, or where the rider
+     * lands, was four degrees in one picture. */
+    const way = this.way;
+    const y = Math.max(p.y - 3, Math.min(p.y + 1, this.onAt.y)) + 0.6;
+    const k = 0.34 * tight;
+    for (let i = 0; i < 3; i += 1) {
+      const to = (i ? (i > 1 ? this.onAt.z : y) : this.onAt.x) - cam[3 + i];
+      way[i] = fresh ? to : way[i] + (to - way[i]) * (1 - Math.exp(-dt * 9));
+      cam[3 + i] += way[i] * k;
     }
   }
 
@@ -2189,12 +2254,12 @@ export class Ride {
    * from +x to +z: most of the way to where the trail is a second and a bit
    * on, and nothing for a bend too slight to hide its own way out. */
   swing(v, p) {
+    const at = (this.edit ? this.editS : this.model.s) || 0;
+    const q = pointAt(this.course, at + 4 + v * 0.75, this.onAt);
+    q.y = this.course.surf(at + 4 + v * 0.75);
     if (p.air || v < 1) {
       return this.look.swing || 0;
     }
-    const at = this.edit ? this.editS : this.model.s;
-    const q = pointAt(this.course, at + 4 + v * 0.75, this.onAt || (this.onAt = {}));
-    q.y = this.course.surf(at + 4 + v * 0.75);
     const dx = q.x - p.x;
     const dz = q.z - p.z;
     if (dx * dx + dz * dz < 9) {
@@ -2311,7 +2376,10 @@ export class Ride {
     this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
     this.quat.slerp(this.fallQ, 1 - e * e * (3 - 2 * e));
     this.useQuat = true;
-    this.fov = this.fallFov + (FOV_FALL - this.fallFov) * e;
+    const dist = Math.sqrt((cam[0] - x) ** 2 + (cam[1] - y) ** 2 + (cam[2] - z) ** 2);
+    const tight = Math.max(20, Math.min(FOV_FALL, (Math.atan(FALL_TALL / 2 / Math.max(1, dist)) * 360) / Math.PI));
+    const rest = Math.max(0, Math.min(1, (L.fallT - 0.45) / 0.65));
+    this.fov = this.fallFov + (FOV_FALL - this.fallFov) * e + (tight - FOV_FALL) * rest * rest * (3 - 2 * rest);
     /* not from inside their own head on the way out of it */
     const dx = cam[0] - x;
     const dy = cam[1] - y;
@@ -2595,7 +2663,7 @@ export class Ride {
     let left = 0;
     for (let i = 0; i < T.length; i += 1) {
       const q = T[i];
-      const z = q.cut < 0 ? this.zoneAt(q.s) : null;
+      const z = q.cut < 0 ? this.sideAt(q.s) : null;
       const what = q.cut >= 0 ? `f${q.cut}` : (z ? `z${z.s0}` : (q.s < OPEN_S ? 'open' : 'run'));
       if (what !== was) {
         set += 1;
@@ -2604,7 +2672,7 @@ export class Ride {
         if (what === 'run') {
           /* how long this stretch is, cut into even shots near SHOT_MS */
           let j = i;
-          while (j < T.length && T[j].cut < 0 && !this.zoneAt(T[j].s)) {
+          while (j < T.length && T[j].cut < 0 && !this.sideAt(T[j].s)) {
             j += 1;
           }
           const ms = T[j - 1].t - q.t;
@@ -2682,6 +2750,23 @@ export class Ride {
 
   zoneAt(s) {
     return this.course.zones.find((z) => s > z.s0 - 6 && s < z.s1 + 3);
+  }
+
+  /* The stretch a lens beside the trail has the rider for, from s0 to s1, or
+   * null where a moving shot has them. A feature on a real hill is a hundred
+   * metres of it, and one lens in the middle had a rider a finger high for
+   * most of that: so it is cut into stretches a lens can hold, and every
+   * other one is ridden with. */
+  sideAt(s) {
+    const z = this.zoneAt(s);
+    if (!z) {
+      return null;
+    }
+    const from = z.s0 - 6;
+    const long = z.s1 + 3 - from;
+    const n = Math.max(1, Math.round(long / SIDE_LONG));
+    const k = Math.min(n - 1, Math.floor(((s - from) / long) * n));
+    return k % 2 ? null : { s0: from + (long * k) / n, s1: from + (long * (k + 1)) / n };
   }
 
   /*
@@ -2776,8 +2861,8 @@ export class Ride {
     this.editV = mix('v');
     this.editAir = a.air > 0;
     this.place(mix('dist'));
-    /* the shot: a feature's zone gets the side angle, the rest the chase */
-    const zone = this.zoneAt(s);
+    /* the shot: a feature gets the lens beside it, the rest the moving ones */
+    const zone = this.sideAt(s);
     const cam = this.cam;
     const head = e.view === 1;
     const credit = a.cut >= 0 && !head ? trf('Filmed by {0}', tr(a.f.name)) : '';
@@ -2807,15 +2892,13 @@ export class Ride {
       this.fq.fromArray(g.q).slerp(this.fl.fromArray(h.q), h === g ? 0 : u);
       const uu = h === g ? 0 : u;
       this.through(g.x + (h.x - g.x) * uu, g.y + (h.y - g.y) * uu, g.z + (h.z - g.z) * uu, this.fq, g.bot, p.x, p.y + 0.9, p.z);
-    } else if (zone) {
-      if (e.shot !== zone.s0) {
-        e.shot = zone.s0;
-        e.fixed = this.sideShot(zone);
-        this.camPos = null;
-      }
+    } else if (zone && this.sideLens(zone)) {
       this.useQuat = false;
       this.bikes.inside(false);
-      this.fov = 46;
+      /* a long lens on somebody far off, as at any race: they are as tall in
+       * the picture wherever they are on the stretch, near enough */
+      const far = Math.sqrt((e.fixed[0] - p.x) ** 2 + (e.fixed[1] - p.y - 0.9) ** 2 + (e.fixed[2] - p.z) ** 2);
+      this.fov = Math.max(12, Math.min(46, (2 * Math.atan(3.1 / Math.max(1, far)) * 180) / Math.PI));
       cam[0] = e.fixed[0];
       cam[1] = e.fixed[1];
       cam[2] = e.fixed[2];
@@ -2845,30 +2928,63 @@ export class Ride {
     this.paint();
   }
 
-  /* A hover beside a feature with a clear view of it: the shell's own ray
-   * test where it is lent one, tried left then right, low then high. */
+  /* The lens for a stretch, set when the film comes to it. False where there
+   * is none worth having. */
+  sideLens(zone) {
+    const e = this.edit;
+    if (e.shot !== zone.s0) {
+      e.shot = zone.s0;
+      e.fixed = this.sideShot(zone);
+      this.camPos = null;
+      this.pull = 1;
+    }
+    return Boolean(e.fixed);
+  }
+
+  /*
+   * A hover beside a stretch: of the places either side of it, near and far
+   * and low and high, the first with a clear view of all of it past the
+   * shell's own solids and over the heads of whoever stands there. Failing
+   * that, the one that loses the least, and none if that is more than a
+   * little: set down behind a tree, or among a finish's crowd, it filmed bark
+   * and the backs of people's hair.
+   */
   sideShot(zone) {
-    const mid = (zone.s0 + zone.s1) / 2;
+    const long = zone.s1 - zone.s0;
+    const mid = zone.s0 + long / 2;
     const at = pointAt(this.course, mid, {});
     const half = legAt(this.course, mid).half;
     const y = this.course.rideH(mid);
+    const see = [0.5, 0.06, 0.94, 0.28, 0.72].map((u) => this.over(zone.s0 + long * u));
+    const by = (this.dh.heads || []).filter((q) => (q.x - at.x) ** 2 + (q.z - at.z) ** 2 < 900);
     let pick = null;
-    for (const up of [1.6, 3.4, 6]) {
+    let least = 1.5;
+    for (const up of [1.6, 3.4, 6, 9]) {
       for (const side of (Math.floor(zone.s0) % 2 ? [1, -1] : [-1, 1])) {
         for (const off of [half + 5, half + 2.2, half + 0.4]) {
           const x = at.x + at.hz * off * side;
           const z = at.z - at.hx * off * side;
           const c = [x, Math.max(this.dh.ground.floor(x, z) + 1.4, y + up), z];
-          pick = pick || c;
-          if (!this.env.clear || (this.env.clear(c, [at.x, y + 1, at.z], true) && this.env.clear(c, this.over(zone.s0 + 1), true) && this.env.clear(c, this.over(zone.s1 - 1), true))) {
+          let lost = 0;
+          for (let k = 0; k < see.length && lost < least; k += 1) {
+            if (this.env.clear && !this.env.clear(c, see[k], true)) {
+              /* the middle of it is what the shot is of */
+              lost += k ? 1 : 2;
+            } else if (by.some((q) => inWay(c, see[k], q))) {
+              lost += 0.4;
+            }
+          }
+          if (lost < least) {
+            least = lost;
+            pick = c;
+          }
+          if (!lost) {
             return c;
           }
         }
       }
     }
-    /* nothing beside it is clear: over the line behind it, looking down it */
-    const b = pointAt(this.course, Math.max(1, zone.s0 - 5), {});
-    return [b.x, this.course.rideH(Math.max(1, zone.s0 - 5)) + 3.2, b.z];
+    return pick;
   }
 
   over(s) {

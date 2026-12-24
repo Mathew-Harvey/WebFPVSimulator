@@ -85,7 +85,7 @@ const WORDS = {
 
 const CSS = `
 .sl { position: fixed; inset: 0; z-index: 2147482000; display: grid; place-items: center; padding: 16px; background: rgba(20,18,31,.78); --i: #1d1a2b; }
-.sl-box { box-sizing: border-box; width: min(780px, 100%, calc((100vh - 250px) * 1.78)); min-width: min(100%, 440px); max-height: 100%; overflow: auto; color: var(--i); background: var(--cream, #fff6e0); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); }
+.sl-box { box-sizing: border-box; width: min(780px, 100%, calc((100vh - 250px) * 1.78)); min-width: min(100%, 440px); max-height: 100%; overflow: auto; color: var(--i); background: var(--cream, #fff6e0); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); zoom: var(--ui-k, 1); }
 .sl-pic { position: relative; aspect-ratio: 16 / 9; background: #2b2740 center / cover; border-bottom: 5px solid var(--i); overflow: hidden; }
 .sl-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
 .sl-pic video.is-on { opacity: 1; }

@@ -461,7 +461,7 @@ const WAIT = 0.3;
  * it, some way back, and a long way back; how much less it hangs out a long way
  * back; and how much slower than it means to be it may be, m/s, and still pull
  * the lever, which would only cost it the car ahead. */
-export const CH = { see: 0.9, hard: 2.2, near: 1.1, mid: 0.06, far: 0.16, less: 0.75, slow: 0.8 };
+export const CH = { see: 0.9, hard: 2.5, near: 1.1, mid: 0.06, far: 0.16, less: 0.75, slow: 0.8 };
 
 export class DriftBot {
   constructor(course, plan, seed = 1) {

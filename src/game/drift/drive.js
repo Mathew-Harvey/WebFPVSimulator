@@ -64,6 +64,7 @@ import {
 } from '../../car/seatview.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
+import { AssistChip } from '../../ui/assistchip.js';
 import { SetupSheet, make, resultActs } from '../../ui/gamesheet.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress, theRig,
@@ -170,6 +171,14 @@ const HELPS = [
   [false, 'Manual', 'The slide is yours to hold, and to lose.', 'The slide is yours'],
 ];
 const helpOf = (h) => HELPS.find((q) => q[0] === h) || HELPS[0];
+/* One more of it or one fewer, as far as there is; and how many of how many. */
+const moreHelp = (h, d) => HELPS[clamp(HELPS.indexOf(h) - Math.sign(d), 0, HELPS.length - 1)];
+/* What a run is, on the page: a lap and how many of them, or a stretch. */
+const longOf = (C) => {
+  const n = C.corners.length;
+  return C.runLength >= 1000 ? `${C.laps > 1 ? `${C.laps} laps` : `${n} bends`}, ${(C.runLength / 1000).toFixed(1)} km` : `${n} ${n === 1 ? 'bend' : 'bends'}, ${Math.round(C.runLength / 10) * 10} m`;
+};
+const assistsOf = (h) => [HELPS.length - 1 - HELPS.indexOf(h), HELPS.length - 1];
 /* A mark out of a hundred, as it is shown. */
 const mark = (n) => (Number(n) || 0).toFixed(1);
 
@@ -390,6 +399,10 @@ export class Drive {
       document.body.classList.add('is-driving');
     }
     this.hud = root ? new DriveHud(root) : null;
+    if (this.hud) {
+      this.hud.assists = new AssistChip(this.hud.box, (d) => this.assist(d));
+      this.hud.play.push(this.hud.assists.box);
+    }
     if (this.hud) {
       this.mountTouch();
     }
@@ -966,7 +979,7 @@ export class Drive {
       rows.push(this.dh.own ? this.wayRow(free, n, i) : {
         name: 'Stretch',
         value: this.C.part,
-        small: free ? `${(this.C.length / 1000).toFixed(1)} km, from ${this.parts[i]}` : `${this.C.corners.length} ${this.C.corners.length === 1 ? 'bend' : 'bends'}, ${Math.round(this.C.length / 10) * 10} m`,
+        small: free ? `${(this.C.length / 1000).toFixed(1)} km, from ${this.parts[i]}` : longOf(this.C),
         turn: (d) => {
           f.part = { ...f.part, [this.dh.id]: (i + d + n) % n };
           this.relay();
@@ -985,11 +998,13 @@ export class Drive {
     }
     const h = helpOf(f.help);
     rows.push({
-      name: 'Help',
+      name: 'Assists',
       value: h[1],
+      level: assistsOf(h),
       small: h[2],
+      keep: true,
       turn: (d) => {
-        f.help = HELPS[(HELPS.indexOf(h) + (d || 1) + HELPS.length) % HELPS.length][0];
+        [f.help] = moreHelp(h, d);
         this.recall();
       },
     }, {
@@ -1130,7 +1145,7 @@ export class Drive {
   help() {
     const { rig } = this;
     const kind = drivenWith(rig, this.wheel);
-    const on = rig.hints(kind, 'hand', 'clutch', 'view', 'restart', 'help', 'steady', 'ghost', 'pause');
+    const on = rig.hints(kind, 'hand', 'clutch', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'pause');
     if (kind === 'stick' || (OWN[kind] && rig.changed(kind))) {
       return `${tr(OWN[kind])}\n${on}`;
     }
@@ -1147,9 +1162,9 @@ export class Drive {
       return `${tr('Triggers for gas and brake, left stick steers.')}\n${on}`;
     }
     if (rig.cfg.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
-      return 'Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. R restart, V camera, M help, L gears, G ghost.';
+      return 'Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. R restart, V camera, M and N assists, L gears, G ghost.';
     }
-    return 'W gas, S brake, A and D steer, Space hand brake,\nShift clutch. R restart, V camera, M help, L gears, G ghost.';
+    return 'W gas, S brake, A and D steer, Space hand brake,\nShift clutch. R restart, V camera, M and N assists, L gears, G ghost.';
   }
 
   /* ---------------------------------------------------------------- */
@@ -1339,6 +1354,7 @@ export class Drive {
     closePadRow(H.panel);
     H.credit.textContent = '';
     H.playing(true);
+    this.chipped();
     H.last.on = null;
     H.slide.classList.remove('is-on');
     H.vs.hidden = !duel;
@@ -2001,6 +2017,11 @@ export class Drive {
         this.held = false;
       }
     }
+    if (h.src !== this.chipFor) {
+      /* the chip has the buttons of what is in their hands now */
+      this.chipFor = h.src;
+      this.chipped();
+    }
     I.steer = steer;
     I.throttle = gas;
     I.brake = brake;
@@ -2146,7 +2167,10 @@ export class Drive {
         this.toggleGhost();
         return true;
       case 'KeyM':
-        this.toggleMode();
+        this.assist(1);
+        return true;
+      case 'KeyN':
+        this.assist(-1);
         return true;
       case 'KeyL':
         this.toggleSteady();
@@ -2179,8 +2203,23 @@ export class Drive {
     }
   }
 
+  /* The pause's row goes round them. */
   toggleMode() {
-    const h = HELPS[(HELPS.indexOf(helpOf(this.prefs.help)) + 1) % HELPS.length];
+    this.setHelp(HELPS[(HELPS.indexOf(helpOf(this.prefs.help)) + 1) % HELPS.length]);
+  }
+
+  /* One more assist or one fewer, on the road. */
+  assist(d) {
+    const was = helpOf(this.prefs.help);
+    const h = moreHelp(was, d);
+    if (h === was) {
+      this.say(h[1], d > 0 ? 'That is all the assists there are' : 'Every assist is off already', 'good', 1100);
+      return;
+    }
+    this.setHelp(h);
+  }
+
+  setHelp(h) {
     [this.prefs.help] = h;
     this.aid.reset();
     this.hold.reset();
@@ -2194,6 +2233,16 @@ export class Drive {
       this.ghostRun = this.state === 'wait' && this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
     }
     this.say(h[1], h[3], 'good', 1000);
+    this.chipped();
+  }
+
+  /* What the chip on the road says (src/ui/assistchip.js). */
+  chipped() {
+    if (this.hud) {
+      const h = helpOf(this.prefs.help);
+      const who = this.inHand();
+      this.hud.assists.set(...assistsOf(h), h[1], who === 'touch' ? ['', ''] : ['less', 'help'].map((id) => this.rig.word(id, who === 'other' ? 'keys' : who)));
+    }
   }
 
   /* The pause's second row that only changes a setting is the gearbox here. */

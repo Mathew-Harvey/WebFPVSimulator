@@ -83042,3 +83042,14 @@ which nobody says.
 Latency: none. One sentence is worked out when a run ends; the judge's step is as it was.
 
 Checked: check:drive 2492, minigames-check drive 63, drivetouch 18, drivecircuit 17, drivewheel 30, lint:i18n, lint:preload. verify was not run.
+
+## 2026-12-24: overnight menu round 2, with friends and the way back
+
+The rooms walked with a local board. Fixed:
+- "Back" on "Open your room" (and on Set the shoot, and on the quad page) went to the flight's map picker or to the Mini games page, not to the track page the choice was made on. It is the track page again, on the same track. The room sheet's button says "Back" there, not "Back to the maps".
+- A drift car's room said "Open room and fly". It says "Open room", as the other three games' do, and its first time page says "you see them", not "your quad".
+- In a room the drift and GT assist chip lay under the room chip. It sits below it.
+
+LATENCY: no change. A class on the body when the room chip comes or goes, and menu navigation.
+
+RUN: minigames-check menu, tracks, film, drive, frontdoor, afterpause, surf, gt all passed; together-shots host, door, downhill, surfroom, gt, drive against the release branch's board: all passed but "Try again opens the room once the board is back" in door, which fails the same way without these changes. (The board checkout on main gave 15 failures first: it has not the release's endpoints.) Not run: verify.

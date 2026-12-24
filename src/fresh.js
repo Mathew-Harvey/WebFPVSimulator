@@ -132,6 +132,7 @@
     'src/car/seatview.js',
     'src/car/specs-drift.js',
     'src/car/specs-gt3.js',
+    'src/car/tumble.js',
     'src/car/veil.js',
     'src/career/controller.js',
     'src/career/curriculum.js',

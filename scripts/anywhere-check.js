@@ -38,7 +38,7 @@ import { Colliders } from '../src/game/collide.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { at, find } from '../src/game/drift/course.js';
-import { Contact, newHit } from '../src/game/drift/contact.js';
+import { bodied, newHit } from '../src/game/drift/contact.js';
 import { DriftBot, planOf } from '../src/game/drift/bot.js';
 import { Ground, Sides } from '../src/game/anywhere/world.js';
 import { Back, Site } from '../src/game/anywhere/site.js';
@@ -108,7 +108,7 @@ class Rig {
     this.world = S.tyres();
     this.car = new CarModel(DRIFT_CARS[id], this.world);
     this.car.auto = true;
-    this.contact = new Contact(S.sides);
+    this.contact = bodied(this.car, S.sides);
     this.hit = newHit();
     this.n = 0;
     this.low = 9;
@@ -398,16 +398,19 @@ if (on('edges')) {
   check('off the end of it and on', r.car.x > 44 && Math.abs(r.car.y) < 0.2 && r.deep === 0 && r.low > -0.5, `at ${r.car.x.toFixed(1)}, ${r.car.y.toFixed(2)} up, lowest ${r.low.toFixed(2)}`);
   r = run(D, {
     x: 36, z: 0, hx: 1, hz: 0, y: 3,
-  }, 2, 4, { throttle: 0.15 });
-  check('and slowly over the edge', r.car.x > 41 && Math.abs(r.car.y) < 0.2 && r.deep === 0, `at ${r.car.x.toFixed(1)}, ${r.car.y.toFixed(2)} up, hit at ${r.hard.toFixed(1)}`);
+  }, 2, 9, { throttle: 0.15 });
+  /* three metres down at a walking pace is on to its nose, and there it stays
+   * until it is put back: a car could not go over at all once, and slid down
+   * the edge on to its wheels */
+  check('slowly over the edge it goes down on its nose and lies there', r.car.tumble.down && r.car.pitch < -0.5 && r.car.x > 38 && r.car.y < 2.5 && r.low > -0.5, `at ${r.car.x.toFixed(1)}, ${r.car.y.toFixed(2)} up, hit at ${r.hard.toFixed(1)}`);
   r = run(D, {
     x: 36, z: 0, hx: 0, hz: 1, y: 3,
   }, 6, 3, gas);
   check('and off the side', r.car.z > 5 && Math.abs(r.car.y) < 0.2 && r.deep === 0, `at ${r.car.z.toFixed(1)}`);
   r = run(box([[-50, 28, -50, 50, 30, 50]]), {
     x: 45, z: 0, hx: 1, hz: 0, y: 30,
-  }, 20, 6, gas);
-  check('off a roof ten floors up, it lands', Math.abs(r.car.y) < 0.3 && r.low > -0.8 && !r.bad, `lowest ${r.low.toFixed(2)}`);
+  }, 20, 14, gas);
+  check('off a roof ten floors up, it comes down and to rest', (r.car.tumble.down || !r.car.tumble.on) && r.car.speed < 1 + 40 * !r.car.tumble.on && r.car.y < 1.5 && r.low > -0.8 && !r.bad, `lowest ${r.low.toFixed(2)}`);
   r = run(box([[20, 0, -30, 20.3, 3, 30]]), { x: 0, z: 0, hx: 1, hz: 0 }, 55, 3);
   check('never through a thin wall at 200 km/h', r.car.x < 20, `at ${r.car.x.toFixed(1)}`);
 }

@@ -42,7 +42,7 @@ import { CarSound } from '../../car/carsound.js';
 import {
   Walls, at, driftCourse, find, room, wrapS,
 } from './course.js';
-import { Contact, carToCar, newHit } from './contact.js';
+import { bodied, carToCar, newHit } from './contact.js';
 import {
   DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
 } from './bot.js';
@@ -108,6 +108,10 @@ const DEGREES = 180 / Math.PI;
 const BACK_S = 0.22;
 /* Stood still on the gas for this long, ms, it is said how to back out. */
 const STUCK_MS = 1300;
+/* How long a car that went over is left where it ended. */
+const LIES_MS = 2200;
+/* And the longest anybody has to watch one slide down a hill on its roof. */
+const DOWN_MS = 9000;
 /* How loud the cars are: over a quad by enough to be the star and not by so
  * much that a pilot reaches for the volume, with the music under it still
  * heard. All four games on the ground are held to that beside each other by
@@ -249,7 +253,7 @@ class Entry {
       },
     });
     this.hit = newHit();
-    this.contact = new Contact(D.walls);
+    this.contact = bodied(this.car, D.walls);
     this.pose = new Float32Array(POSE);
     this.input = {
       throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, most: 0,
@@ -1427,16 +1431,24 @@ export class Drive {
   mind(dt) {
     const { me, dh } = this;
     const { car } = me;
-    dh.back.see(dt, car, me.hit.n > 0);
-    const over = Math.abs(car.roll) > 0.49 || Math.abs(car.pitch) > 0.59;
-    this.stuckMs = over && car.speed < 1.5 ? (this.stuckMs || 0) + dt * 1000 : 0;
-    if (this.stuckMs > 1500 || dh.gone(car)) {
-      if (this.mode === 'free') {
+    if (dh.back) {
+      dh.back.see(dt, car, me.hit.n > 0 || car.tumble.on);
+    }
+    /* Where a car ends is where it ends: on its roof, on its side or leaning
+     * on a wall. It is left there long enough to be seen, and then put on
+     * the road again. */
+    this.stuckMs = car.tumble.on && car.speed < 1.5 ? (this.stuckMs || 0) + dt * 1000 : 0;
+    this.overMs = car.tumble.on ? (this.overMs || 0) + dt * 1000 : 0;
+    if (this.stuckMs > LIES_MS || this.overMs > DOWN_MS || (dh.gone && dh.gone(car))) {
+      if (this.mode === 'free' && dh.back) {
         this.putBack();
       } else {
         me.seat(me.on.s, 0, 0);
+        this.putDown();
+        this.hold.reset();
         me.judge.lose('back');
         this.stuckMs = 0;
+        this.overMs = 0;
         this.cams.cut();
       }
     }
@@ -2675,7 +2687,7 @@ export class Drive {
     if (this.state === 'out') {
       I.throttle *= 0.3;
     }
-    if (bot.lost) {
+    if (bot.lost && (!them.car.tumble.on || them.car.tumble.down)) {
       const s = them.on.s;
       const went = them.went;
       them.seat(s + 2, 0, 6);
@@ -2775,9 +2787,7 @@ export class Drive {
       return;
     }
     this.runMs += dt * 1000;
-    if (this.dh.back) {
-      this.mind(dt);
-    }
+    this.mind(dt);
     const gap = Math.abs(me.car.slip) > SLIDE ? this.tail(me.car) : 9;
     me.judge.step(dt, me.car, me.on, me.hit, gap, lead, me.went);
     if (duel) {
@@ -2802,7 +2812,7 @@ export class Drive {
       const k = clamp(h.v / 7, 0, 1);
       if (e.touchT <= 0 || h.v > 2.5) {
         e.touchT = 0.09;
-        this.fx.sparks(h.x, e.car.y + 0.35, h.z, e.car.vx, e.car.vz, Math.round(3 + 12 * k));
+        this.fx.sparks(h.x, h.y, h.z, e.car.vx, e.car.vz, Math.round(3 + 12 * k));
         if (mine) {
           this.cams.bump(0.25 + 0.7 * k);
           if (this.sound) {
@@ -2822,7 +2832,7 @@ export class Drive {
         e.scrape = clamp(h.rub / 14, 0, 1);
         if (e.touchT <= 0) {
           e.touchT = 0.05;
-          this.fx.sparks(h.x || e.car.x, e.car.y + 0.3, h.z || e.car.z, e.car.vx, e.car.vz, 2);
+          this.fx.sparks(h.x || e.car.x, h.y || e.car.y + 0.3, h.z || e.car.z, e.car.vx, e.car.vz, 2);
         }
       }
     }

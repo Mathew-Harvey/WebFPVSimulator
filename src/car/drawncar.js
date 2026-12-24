@@ -33,6 +33,7 @@ import { buildFar, buildShell, buildWheel } from './body.js';
 import { Dents, letGo, middleOf } from './dents.js';
 import { bodyFor } from './cars-drift.js';
 import { carMaterial, paintCar } from './paint.js';
+import { OVER } from './tumble.js';
 
 /* A pose, by place. Angles are radians, lengths metres, the rest shares. */
 export const P = {
@@ -41,6 +42,11 @@ export const P = {
   slip: 20, speed: 21, smokeL: 22, smokeR: 23, flame: 24, hot: 25, smokeF: 26, vx: 27, vz: 28,
 };
 export const POSE = 29;
+
+/* A pose whose car is over (./tumble.js). Its angles are then what they say:
+ * which way it points, nose up, and rolled from there, in that order, and a
+ * roll goes the whole way round. */
+export const isOver = (p) => p[6] > OVER.roll || p[6] < -OVER.roll || p[5] > OVER.pitch || p[5] < -OVER.pitch;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -92,10 +98,29 @@ export function lerpPose(a, b, t, out) {
       out[i] = b[i];
     }
   }
+  if (isOver(a) || isOver(b)) {
+    /* the short way round, whatever the angles that say it do on the way */
+    standOf(a, QA).slerp(standOf(b, QB), t);
+    ER.setFromQuaternion(QA, 'YZX');
+    out[3] = Math.cos(ER.y);
+    out[4] = -Math.sin(ER.y);
+    out[5] = ER.z;
+    out[6] = ER.x;
+    return out;
+  }
   const l = Math.hypot(out[3], out[4]) || 1;
   out[3] /= l;
   out[4] /= l;
   return out;
+}
+
+const QA = new THREE.Quaternion();
+const QB = new THREE.Quaternion();
+const ER = new THREE.Euler(0, 0, 0, 'YZX');
+
+/* How a pose's body stands in the world. */
+export function standOf(p, out) {
+  return out.setFromEuler(ER.set(p[6], Math.atan2(-p[4], p[3]), p[5], 'YZX'));
 }
 
 /*
@@ -231,6 +256,7 @@ const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
 const E = new THREE.Euler(0, 0, 0, 'YXZ');
 const M2 = new THREE.Matrix4();
+const M3 = new THREE.Matrix4();
 
 /* how far a front wheel would lean at a right angle, rad */
 const CASTER = 0.15;
@@ -287,6 +313,9 @@ export class DrawnCar {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
       this.root.add(this.beam);
     }
+    /* over (put, below), and whether its shade was there before it was */
+    this.over = false;
+    this.shaded = true;
     this.pose = new Float32Array(POSE);
     this.pose[3] = 1;
     /* where its lamps are, for whoever lights the road after dark */
@@ -305,6 +334,23 @@ export class DrawnCar {
     const r = this.root;
     r.position.set(p[0], p[1], p[2]);
     r.rotation.set(0, Math.atan2(-p[4], p[3]), 0);
+    const over3 = isOver(p);
+    if (over3 !== this.over) {
+      /* the shade and the lamps' light are the road's, under a car that
+       * stands on it */
+      this.over = over3;
+      if (over3) {
+        this.shaded = this.shade.visible;
+      }
+      this.shade.visible = !over3 && this.shaded;
+      if (this.beam) {
+        this.beam.visible = !over3;
+      }
+    }
+    if (over3) {
+      this.thrown(p);
+      return;
+    }
     const B = this.body;
     const T = this.track;
     /* the road's own slope under it, and what the springs make of it: only the
@@ -312,7 +358,7 @@ export class DrawnCar {
     const up = p[5] + (p[8] + p[9] - p[10] - p[11]) / (2 * (B.axleF - B.axleR));
     const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
     const sit = p[5] - up;
-    this.lean.rotation.set(over + (p[6] - over) * more, 0, up + (sit > 0 && this.fat > 1 ? Math.min(Math.max(SQUAT_MOST, sit), sit * SQUAT) : sit * more));
+    this.lean.rotation.set(over + (p[6] - over) * more, 0, up + (sit > 0 && this.fat > 1 ? Math.min(Math.max(SQUAT_MOST, sit), sit * SQUAT) : sit * more), 'XYZ');
     this.lean.position.y = this.fat > 1 ? Math.max(0, this.lean.rotation.z - up) * SQUAT_AT : 0;
     const R = B.wheel.r;
     for (let i = 0; i < 4; i += 1) {
@@ -353,6 +399,36 @@ export class DrawnCar {
     u.uHot.value = p[25];
   }
 
+  /* Over: the body as it lies, no more than it does, and the wheels with it,
+   * each hanging or pressed on its own spring. */
+  thrown(p) {
+    const B = this.body;
+    const L = this.lean;
+    L.rotation.set(p[6], 0, p[5], 'YZX');
+    L.position.y = 0;
+    M3.makeRotationFromEuler(L.rotation);
+    for (let i = 0; i < 4; i += 1) {
+      const front = i < 2;
+      const side = i % 2 ? 1 : -1;
+      E.set(front ? Math.sin(p[7]) * CASTER : 0, (side > 0 ? 0 : Math.PI) - (front ? p[7] : 0), 0);
+      Q.setFromEuler(E);
+      M.makeRotationZ(-side * p[12 + i]);
+      M.premultiply(M2.makeRotationFromQuaternion(Q));
+      if (!front) {
+        const e = M.elements;
+        e[8] *= this.fat;
+        e[9] *= this.fat;
+        e[10] *= this.fat;
+      }
+      M.setPosition(front ? B.axleF : B.axleR, p[8 + i] + B.wheel.r, side * this.track[front ? 0 : 1]);
+      this.wheels.setMatrixAt(i, M.premultiply(M3));
+    }
+    this.wheels.instanceMatrix.needsUpdate = true;
+    const u = this.material.userData.car;
+    u.uBrake.value = clamp(p[16] * 3, 0, 1);
+    u.uHot.value = p[25];
+  }
+
   /* Made ready to be drawn from far off, for whoever will ask for it. */
   farReady() {
     const s = this.shapes;
@@ -373,7 +449,8 @@ export class DrawnCar {
       this.shell.geometry = g;
       this.away = far;
       this.wheels.visible = !far;
-      this.shade.visible = !far;
+      this.shaded = !far;
+      this.shade.visible = !far && !this.over;
       if (this.line) {
         this.line.visible = !far;
       }

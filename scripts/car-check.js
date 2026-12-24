@@ -43,7 +43,7 @@ import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import {
   Walls, at, driftCourse, find, room,
 } from '../src/game/drift/course.js';
-import { Contact, carToCar, newHit } from '../src/game/drift/contact.js';
+import { bodied, carToCar, newHit } from '../src/game/drift/contact.js';
 import {
   DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
 } from '../src/game/drift/bot.js';
@@ -307,7 +307,7 @@ function drive(C, W, off, cars, seconds = 130) {
     car.auto = true;
     seat(car, { ...at(C, C.startS - k * 9, 0, {}) });
     return {
-      car, bot: own || new DriftBot(C, told ? planOf(C, skill) : chaseOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
+      car, bot: own || new DriftBot(C, told ? planOf(C, skill) : chaseOf(C, skill), 3 + k), contact: bodied(car, W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
     };
   });
   const sum = {
@@ -394,7 +394,7 @@ function battle(C, W, off, id, skill) {
       const car = new CarModel(DRIFT_CARS[car1], world(C, off));
       seat(car, { ...at(C, C.startS - back, 0, {}) });
       return {
-        car, contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: -back, last: null, said: {},
+        car, contact: bodied(car, W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: -back, last: null, said: {},
       };
     };
     const me = make(id, leading ? 0 : 9);
@@ -505,6 +505,86 @@ function peopleSay() {
     const sum = (f) => T.reduce((a, q) => a + f(q) / q.n, 0) / T.length;
     console.log(`  ${key.padEnd(22)}${sum((q) => q.mark).toFixed(1).padStart(5)}  ${sum((q) => q.knocks).toFixed(2)}  ${sum((q) => q.spins).toFixed(2)}  ${sum((q) => q.back).toFixed(2)}  ${(100 * sum((q) => q.done)).toFixed(0)}%`);
   }
+}
+
+/*
+ * THROWN AT IT. A car put down all round the road at any speed, any way
+ * round, and left to hit what is there: nothing may be got through, nothing
+ * may come out faster than it went in, and where it stops it lies still.
+ * (Some of these hills are long, and it may be on its way down one yet.)
+ */
+function thrown(C, W, off) {
+  let seed = 11;
+  const R = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const I = {
+    ...hands(), clutch: 1,
+  };
+  const N = 90;
+  let hits = 0;
+  let over = 0;
+  let lie = 0;
+  let through = '';
+  let bad = '';
+  let most = 0;
+  for (let k = 0; k < N; k += 1) {
+    const car = new CarModel(DRIFT_CARS[CARS[k % CARS.length]], world(C, off));
+    const contact = bodied(car, W);
+    const hit = newHit();
+    const p = at(C, (C.length * k) / N, (R() - 0.5) * C.half, {});
+    const a = Math.atan2(p.hz, p.hx) + (R() - 0.5) * 6;
+    seat(car, { ...p, hx: Math.cos(a), hz: Math.sin(a) });
+    const v = 14 + R() * 30;
+    const b = Math.atan2(p.hz, p.hx) + (R() - 0.5) * 2.4;
+    car.vx = Math.cos(b) * v;
+    car.vz = Math.sin(b) * v;
+    car.yawRate = (R() - 0.5) * 5;
+    const mid = () => (car.tumble.on ? [car.tumble.c[0], car.tumble.c[2], car.tumble.c[1]] : [car.x, car.z, car.y + 0.46]);
+    let was = mid();
+    let went = false;
+    let quiet = 0;
+    let struck = false;
+    for (let n = 0; n < 480 * 12; n += 1) {
+      const had = Math.hypot(car.vx, car.vz, car.vHeave);
+      car.step(CAR_STEP, I);
+      if (n % 2 === 0) {
+        hit.v = 0;
+        contact.car1(car, hit);
+        struck = struck || hit.v > 1;
+      }
+      const has = Math.hypot(car.vx, car.vz, car.vHeave);
+      most = Math.max(most, has - had);
+      went = went || Math.abs(car.roll) > 1.2;
+      if (n % 24 === 0) {
+        const [x, z] = was;
+        const now = mid();
+        quiet = car.tumble.on && !car.tumble.down && car.speed < 1 ? quiet + 0.05 : 0;
+        if (quiet > 3) {
+          bad = bad || `throw ${k} shakes where it lies`;
+        }
+        W.each(car.x, car.z, (i) => {
+          const D = W.d;
+          const q = i * 6;
+          const side = (px, pz) => (px - D[q]) * (D[q + 3] - D[q + 1]) - (pz - D[q + 1]) * (D[q + 2] - D[q]);
+          const cut = (px, pz) => (px - x) * (now[1] - z) - (pz - z) * (now[0] - x);
+          if (side(x, z) * side(now[0], now[1]) < 0 && cut(D[q], D[q + 1]) * cut(D[q + 2], D[q + 3]) < 0 && !(car.tumble.on && now[2] > W.top(i) - 0.1)) {
+            through = through || `throw ${k}, at ${car.x.toFixed(0)}, ${car.z.toFixed(0)}, a wall ${(W.top(i) - car.y).toFixed(1)} m high`;
+          }
+        });
+        was = now;
+      }
+      if (!Number.isFinite(car.x + car.z + car.y + car.roll)) {
+        bad = `throw ${k} is not a number`;
+        break;
+      }
+    }
+    hits += struck ? 1 : 0;
+    over += went ? 1 : 0;
+    lie += car.tumble.on ? 1 : 0;
+  }
+  check('thrown at everything beside it, a car gets through none of it, and lies still where it stops', !through && !bad && most < 6, `${hits} of ${N} hit something, ${over} went over, ${lie} ended that way${through ? `, through: ${through}` : ''}${bad ? `, ${bad}` : ''}, at most ${most.toFixed(1)} m/s gained in a step`);
 }
 
 function novices(C, W, off) {
@@ -646,6 +726,7 @@ for (const [name, [doc, parts, grass, id1]] of Object.entries(ALL ? ROADS : {}))
     people(C, W, grass || PAVED);
     continue;
   }
+  thrown(C, W, grass || PAVED);
   novices(C, W, grass || PAVED);
   climb(C, W, grass || PAVED);
   if (NOVICE) {
@@ -698,6 +779,7 @@ for (const [id, list] of Object.entries(STRETCHES)) {
       people(C, W, 'circuit');
       continue;
     }
+    thrown(C, W, 'circuit');
     novices(C, W, 'circuit');
     climb(C, W, 'circuit', id.startsWith('dr'));
     if (NOVICE) {
@@ -764,7 +846,7 @@ if (wanted('new roads') && ALL) {
     const L = new Levels(C, (id) => {
       const car = new CarModel(DRIFT_CARS[id], world(C, off));
       return {
-        car, contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0,
+        car, contact: bodied(car, W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0,
         seat(s, d) {
           seat(car, at(C, s, d, {}));
           find(C, car.x, car.z, this.on, true);
@@ -794,7 +876,7 @@ console.log('contact');
   W.add(20, -30, 20, 30, 0.02);
   for (const a of [0, 0.5, 1.1]) {
     const car = new CarModel(DRIFT_CARS.r32);
-    const c = new Contact(W);
+    const c = bodied(car, W);
     const hit = newHit();
     car.reset({
       x: 12, z: -6, hx: Math.cos(a), hz: Math.sin(a), speed: 24,

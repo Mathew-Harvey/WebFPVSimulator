@@ -203,6 +203,7 @@ const GROWS = {
   dhJungleDeep: ['jungledeep', 'bushjungle'],
   dhPalm: ['junglelit', 'bushjungle'],
   dhGum: ['gum', 'bushgum'],
+  dhGorse: ['gum', 'bushgorse'],
   dhGumDeep: ['gum', 'bushgum'],
   dhPlantDark: ['thorn', 'bushgum'],
   dhPine: ['stonepine', 'bushgum'],

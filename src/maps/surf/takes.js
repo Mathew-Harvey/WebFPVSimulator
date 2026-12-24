@@ -136,7 +136,24 @@ function* rideSteps(sea, k, skill, seed, trip = false) {
 }
 
 /* The rope of wave k is taken here, seconds into the wave's own time. */
-export const startOf = (brk, k) => brk.raw.lineAt(k, brk.towZ)[0] + TOW_FROM * brk.fall;
+/* (kept, for the few waves that are about: it was worked out again for every
+ * rider of every picture, and it is the same till the swell is another) */
+const starts = new Map();
+let startsOf = null;
+let startsIn = null;
+export const startOf = (brk, k) => {
+  if (startsOf !== brk.raw || startsIn !== brk.size || starts.size > 64) {
+    starts.clear();
+    startsOf = brk.raw;
+    startsIn = brk.size;
+  }
+  let v = starts.get(k);
+  if (v === undefined) {
+    v = brk.raw.lineAt(k, brk.towZ)[0] + TOW_FROM * brk.fall;
+    starts.set(k, v);
+  }
+  return v;
+};
 
 /*
  * A ride for each wave of the set: the first of a few tries that is worth

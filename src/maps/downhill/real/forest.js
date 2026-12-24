@@ -75,6 +75,7 @@ export const KINDS = {
   gum: { form: 'round', paint: [0xb6c67c, 0x7a9660, 0x4e7052, 0x2e4a46], bark: 0xd8cdb8, wide: 0.3 },
   thorn: { form: 'round', paint: [0x88a45a, 0x54744a, 0x385642, 0x24403c], bark: 0x5c4c46, wide: 0.44 },
   bushjungle: { form: 'clump', paint: [0xb0d862, 0x5ea654, 0x32764a, 0x1c4a40], bark: 0x64544a, wide: 0.9 },
+  bushgorse: { form: 'clump', paint: [0xf4cc3c, 0xb6a438, 0x56703c, 0x2c4638], bark: 0x64544a, wide: 0.9 },
   bushgum: { form: 'clump', paint: [0xa8bc6c, 0x6a8a58, 0x44664c, 0x2a4642], bark: 0x64544a, wide: 0.9 },
 };
 

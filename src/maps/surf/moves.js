@@ -314,7 +314,7 @@ const SLACK = row({
   heel: [28, 32],
 });
 const NAMES = Object.keys(P);
-const AT = Object.fromEntries(NAMES.map((n, i) => [n, i]));
+const AT = Object.freeze(Object.fromEntries(NAMES.map((n, i) => [n, i])));
 const LIST = NAMES.map((n) => P[n]);
 
 /* ---------------------------------------------------------------- */
@@ -413,6 +413,10 @@ export const asks = () => ({
 const W = new Float64Array(NAMES.length * 6);
 const T = new Float64Array(WIDE);
 
+/* the spring each number is on, by the part it is of */
+const PULL = Float64Array.from(PART, (p) => PARTS[p].w ** 2);
+const DRAG = Float64Array.from(PART, (p) => 2 * PARTS[p].z * PARTS[p].w);
+
 export class Moves {
   constructor() {
     this.v = Float64Array.from(TRIM);
@@ -459,9 +463,9 @@ export class Moves {
       const h = dt / n;
       for (let s = 0; s < n; s += 1) {
         for (let i = 0; i < WIDE; i += 1) {
-          const { w, z } = PARTS[PART[i]];
-          d[i] += (w * w * (T[i] - v[i]) - 2 * z * w * d[i]) * h;
-          v[i] += d[i] * h;
+          const g = d[i] + (PULL[i] * (T[i] - v[i]) - DRAG[i] * d[i]) * h;
+          d[i] = g;
+          v[i] += g * h;
         }
       }
     }
@@ -471,7 +475,7 @@ export class Moves {
   aim(q, t) {
     W.fill(0);
     const give = (pose, part, k) => {
-      W[AT[pose] * 6 + part] += k;
+      W[pose * 6 + part] += k;
     };
     const all = (pose, k) => {
       for (let part = 0; part < 6; part += 1) {
@@ -482,19 +486,19 @@ export class Moves {
     let free = 0;
     let arms = 0;
     if (state === 'tow') {
-      all('rope', 1);
+      all(AT.rope, 1);
     } else if (state === 'air') {
       const g = q.grab ? 1 : 0;
-      all('grab', g);
-      all('air', 1 - g);
+      all(AT.grab, g);
+      all(AT.air, 1 - g);
     } else if (q.claim) {
-      all('claim', 1);
+      all(AT.claim, 1);
     } else if (state === 'ride') {
       const barrel = q.tube ? 1 : 0;
       const wet = 1 - barrel;
       const climb = soft(q.rise, 0.02, 0.5);
       const fall = soft(-q.rise, 0.05, 0.55);
-      all('tube', barrel);
+      all(AT.tube, barrel);
       /*
        * THE TURN, down the body: the eyes and the shoulders have all of what is
        * asked, the arms are carried by them, the hips are half way between
@@ -510,37 +514,37 @@ export class Moves {
         const to = Math.max(0, s);
         const off = Math.max(0, -s);
         /* going up the wall out of it they come up out of the crouch */
-        give('coil', part, to * (1 - 0.85 * climb));
-        give('reach', part, to * 0.85 * climb);
+        give(AT.coil, part, to * (1 - 0.85 * climb));
+        give(AT.reach, part, to * 0.85 * climb);
         /* round while it is still on its way up, and laid into it after */
         const over = soft(q.rise, -0.35, 0.12);
-        give('snap', part, off * over * q.free);
-        give('cut', part, off * (1 - over) * q.free);
-        give('drop', part, 1 - q.free);
+        give(AT.snap, part, off * over * q.free);
+        give(AT.cut, part, off * (1 - over) * q.free);
+        give(AT.drop, part, 1 - q.free);
       }
       const turn = Math.max(Math.abs(ask), Math.abs(has)) * fast;
       free = wet * (1 - clamp(turn, 0, 1));
       /* between turns it is the wave that says: right down on the way down it,
        * and up on the way up, with the eyes on the lip */
-      all('drop', free * 0.95 * fall);
+      all(AT.drop, free * 0.95 * fall);
       const up = free * 0.55 * climb;
-      all('reach', up);
-      give('reach', EYES, up * 0.5);
+      all(AT.reach, up);
+      give(AT.reach, EYES, up * 0.5);
       const back = free * (1 - fall) * clamp(q.stall, 0, 1);
-      all('stall', back * 0.9);
-      all('rush', free * (1 - 0.6 * fall) * (1 - clamp(q.stall, 0, 1)) * clamp(q.drive, 0, 1) * 0.75);
+      all(AT.stall, back * 0.9);
+      all(AT.rush, free * (1 - 0.6 * fall) * (1 - clamp(q.stall, 0, 1)) * clamp(q.drive, 0, 1) * 0.75);
       const dig = clamp(q.dig, 0, 1);
       for (let part = 0; part < 6; part += 1) {
-        give('land', part, 1.4 * dig * wet);
+        give(AT.land, part, 1.4 * dig * wet);
       }
       arms = 1 - 0.25 * barrel;
     }
     if (state === 'out') {
       /* it has gone on without them: they come up out of their crouch, and
        * stand there on what is left of it getting their breath */
-      give('claim', SHOULDERS, 0.12);
-      give('reach', WAIST, 0.35);
-      give('reach', LEGS, 0.35);
+      give(AT.claim, SHOULDERS, 0.12);
+      give(AT.reach, WAIST, 0.35);
+      give(AT.reach, LEGS, 0.35);
       free = 1;
       arms = 0.8;
     }
@@ -558,6 +562,10 @@ export class Moves {
     }
     T.set(TRIM);
     for (let p = 0; p < LIST.length; p += 1) {
+      const o = p * 6;
+      if (W[o] + W[o + 1] + W[o + 2] + W[o + 3] + W[o + 4] + W[o + 5] <= 0.001) {
+        continue;
+      }
       const pose = LIST[p];
       for (let i = 0; i < WIDE; i += 1) {
         const k = W[p * 6 + PART[i]];

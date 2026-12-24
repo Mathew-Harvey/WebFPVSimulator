@@ -218,7 +218,7 @@ export function buildSurfers(at, low = false) {
     mesh.onAfterShadow = (r, o, camera, shadow, g) => all_(r, null, camera, g);
     group.add(loose);
     return {
-      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, t: NaN }, { up: 0, t: NaN }], fall: null, kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
+      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, t: NaN }, { up: 0, t: NaN }], fall: null, kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -572,6 +572,7 @@ export function buildSurfers(at, low = false) {
     const f = all[i];
     steady(i, q, t);
     const dt = f.on ? clamp(t - f.at, 0, 0.1) : 1;
+    const anew = !f.on || !(dt > 0);
     f.at = t;
     f.on = true;
     f.x = q.x;
@@ -617,12 +618,14 @@ export function buildSurfers(at, low = false) {
      * than a quarter of a right angle or so under it, and in a barrel all but
      * level, as anybody is who means to see the end of one. */
     f.dips = ease(f.dips, q.tube ? 0.16 : 0.42, 5, dt);
+    /* (and none of it all at once, down out of an air or off it into the water) */
+    f.grip = ease(f.grip, q.state === DOING.ride || q.state === DOING.tow ? 1 : 0, 9, dt);
     const flat = Math.sqrt(q.nx * q.nx + q.nz * q.nz);
-    if (q.state === DOING.ride && q.fy < 0 && q.ny < 0.6 && flat > 0.1) {
+    if (f.grip > 0.01 && !air && q.fy < 0 && q.ny < 0.6 && flat > 0.1) {
       P.set(-q.nz, 0, q.nx).multiplyScalar(dir / flat);
       const along = clamp(X.dot(P), -1, 1);
       const dip = Math.acos(along);
-      const steep = clamp((0.6 - q.ny) * 2, 0, 1) * clamp(along * 4 + 0.2, 0, 1);
+      const steep = f.grip * clamp((0.6 - q.ny) * 2, 0, 1) * clamp(along * 4 + 0.2, 0, 1);
       const to = dip + (f.dips * Math.tanh(dip / f.dips) - dip) * steep;
       if (dip > 0.02) {
         X.addScaledVector(P, -along).normalize().multiplyScalar(Math.sin(to)).addScaledVector(P, Math.cos(to));
@@ -680,8 +683,8 @@ export function buildSurfers(at, low = false) {
     /* (a wall straight up beside them is another thing: a rail in the side of
      * it, and the rest of the board out here, with room for their knees) */
     const sheer = clamp((0.6 - q.ny) * 2.2, 0, 1);
-    const bury = riding && roll * dir > 0 ? (0.13 - 0.29 * sheer) * Math.sin(Math.min(1.57, Math.abs(roll))) : 0;
-    const swing = riding ? 0.8 : 0;
+    const bury = roll * dir > 0 ? f.grip * (0.09 - 0.14 * sheer) * Math.sin(Math.min(1.57, Math.abs(roll))) : 0;
+    const swing = 0.8 * f.grip;
     M.makeBasis(X, Y, Z).scale(BIG);
     M.setPosition(
       q.x + Y.x * up - q.nx * bury + (X.x - q.fx) * swing,
@@ -741,8 +744,24 @@ export function buildSurfers(at, low = false) {
     f.hung.v[0] = q.vx;
     f.hung.v[1] = q.vy;
     f.hung.v[2] = q.vz;
-    f.moves.step(A, dt, t);
-    dress(f);
+    /*
+     * SOMEBODY FORTY METRES OFF is sixty pixels high, and their body is moved
+     * on every other picture, and every fourth a hundred metres off: the board
+     * under them is where it is in all of them. Whoever flies is always whole.
+     */
+    f.wait += dt;
+    let every = 1;
+    if (i !== SELF && !down && !anew && f.wait < 0.09) {
+      const e = at.eye ? at.eye() : self;
+      const far = (q.x - e.x) ** 2 + (q.y - e.y) ** 2 + (q.z - e.z) ** 2;
+      every = far > 12100 ? 4 : (far > 1800 ? 2 : 1);
+    }
+    f.turn = (f.turn + 1) & 3;
+    if ((f.turn + i) % every === 0) {
+      f.moves.step(A, f.wait, t);
+      f.wait = 0;
+      dress(f);
+    }
     apart(f, down ? q.board : null, t);
   }
 

@@ -2686,6 +2686,16 @@ export class Surf {
     const fast = clamp((m.rel - 10) / 14, 0, 1);
     const want = FOV + FOV_FAST * fast + (kind === 'tube' ? 9 : 0);
     this.fov += (want - this.fov) * (1 - Math.exp(-dt * 4));
+    /* and never so far under them that their head is out of the top of it: on a
+     * wall that stands straight up the water has the lens in under their feet */
+    if (kind === 'ride' || kind === 'tube') {
+      const far2 = Math.hypot(S.x - cam[0], S.z - cam[2]) + 0.3;
+      const to = Math.hypot(cam[3] - cam[0], cam[5] - cam[2]) + 0.3;
+      const at = Math.atan2(cam[4] - cam[1], to);
+      const over = Math.atan2(S.y + 1.85 - cam[1], far2) - at - this.fov * (Math.PI / 360) * 0.7;
+      const lift = 0.5 * (over + Math.sqrt(over * over + 0.004));
+      cam[4] += to * (Math.tan(Math.min(1.3, at + lift)) - Math.tan(at));
+    }
     this.jolt(dt, cam, S.tube ? clamp((m.ph - 1) / 1.2, 0, 1) * 0.35 : 0);
   }
 

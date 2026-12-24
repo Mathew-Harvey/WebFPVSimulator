@@ -36,7 +36,7 @@ import {
   KIND, hash, unpack, wash,
 } from '../ground.js';
 import packed from '../real/banshee.js';
-import { Shore, contour, fallen, strata } from '../shore.js';
+import { Shore, contour, cushion, fallen, strata } from '../shore.js';
 import { SPOTS } from '../spots.js';
 import { topOf } from '../who.js';
 
@@ -696,6 +696,23 @@ function place({ low, coast }) {
   const housed = (x, z, r) => coast.houses.some((h) => Math.abs(h.x - x) < h.w + r && Math.abs(h.z - z) < h.w + r);
   for (const [x, z] of S.scatter(low ? 24 : 80, [760, 1340, -640, 640], 14, (x, z, y) => y > 8 && coast.kind(x, z) !== KIND.road && !housed(x, z, 3))) {
     S.tree(x, z, R.range(3.5, 6.5), THORN);
+  }
+
+  /* THE FIELDS ARE NOT LAWNS. Gorse, in flower as it always is, in thickets that
+   * keep to the walls and the hollows, and grey stone come up through the turf */
+  const field = (x, z, y) => y > 7 && coast.kind(x, z) === KIND.pasture && free(x, z, 1.6) && Math.abs(x - roadAt(z)) > 9 && !housed(x, z, 3) && Math.hypot(x - PAD.x, z - PAD.z) > 16;
+  for (const [x, z] of S.scatter(low ? 46 : 150, [150, 620, -330, 330], 6, (x, z, y) => field(x, z, y) && wash(x, z, 38, 23) > -0.02)) {
+    for (let i = low ? 0 : R.int(1, 3); i >= 0; i -= 1) {
+      const a = R.range(0, 6.28);
+      const r = R.range(0.95, 1.9) * (i ? 0.7 : 1);
+      const [u, v] = [x + Math.cos(a) * i * 0.9, z + Math.sin(a) * i * 0.9];
+      cushion(S, u, coast.floor(u, v) - 0.2, v, r, r * R.range(0.6, 0.85), i % 3 === 2 ? 'dhGumDeep' : 'dhGorse', low ? 6 : 8);
+    }
+    take(x, z, 2.4);
+  }
+  for (const [x, z] of S.scatter(low ? 14 : 46, [140, 520, -260, 260], 9, (x, z, y) => field(x, z, y) && wash(x, z, 24, 57) > 0.05)) {
+    const r = R.range(0.4, 1.1);
+    fallen(S, x, coast.floor(x, z) - 0.12, z, r * 1.4, r * 0.55, r, R.range(0, 6), R.pick(['dhShale', 'dhShalePale', 'dhShaleTan']), { square: 0.45, tilt: 0.2 });
   }
 
   /* ---- the channel ---- */

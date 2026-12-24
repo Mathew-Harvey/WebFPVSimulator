@@ -135,6 +135,7 @@ const CSS = `
   .dr-dial { left: auto; right: 14px; bottom: auto; top: 64px; margin-left: 0; transform: scale(.52); transform-origin: 100% 0; }
   .dr-tip { top: 268px; max-width: calc(100vw - 44px); box-sizing: border-box; }
   .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; }
+  .dr-map { transform: scale(.68); transform-origin: 0 0; } .dr-score { min-width: 96px; }
   .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr-x { left: 50%; margin-left: 74px; }
   .dr-flash { top: 44%; }
 }

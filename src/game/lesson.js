@@ -665,7 +665,9 @@ const CSS = `
 .gt.is-taught .gt-lights { top: max(15%, 134px); } .gt.is-taught .gt-note { top: 132px; } .gt.is-taught .gt-flag { top: 180px; } .gt.is-taught .gt-delta { top: 228px; } .gt.is-taught .gt-call { top: max(23%, 190px); }
 .dr.is-taught .dr-slide { top: 126px; } .dr.is-taught .dr-flash { top: max(29%, 270px); }
 .ride-hud.is-bike.is-taught .ride-flash { top: 24%; }
-@media (max-height: 480px) { .surf-learn.is-lesson { right: 302px; max-width: calc(100vw - 524px); } .surf-learn.is-lesson .surf-ring b { max-width: 84px; } }
+@media (max-height: 480px) { .surf-learn.is-lesson { right: 302px; max-width: calc(100vw - 524px); } .surf-learn.is-lesson .surf-ring b { max-width: 84px; }
+  /* (what a slide is worth, small between the card and the car: at its own size it lay on the car) */
+  .dr.is-taught .dr-slide { top: 88px; transform: scale(.5); } }
 @media not all and (pointer: coarse) { @media (max-width: 760px) and (min-height: 481px) { .gt.is-taught .gt-tower { display: none; } } }
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 700px) {
   .surf-learn.is-lesson { top: 62px; left: 12px; right: 16px; transform: none; max-width: none; }

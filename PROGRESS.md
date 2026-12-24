@@ -82575,3 +82575,21 @@ LATENCY, by proxy, no GPU here: nothing is added to input or physics. Smoke, in 
 WHAT WENT WRONG: the first see through smoke cost three times as much on Low, because puffs that fade instead of shrinking are at their largest when nobody can see them; they now go before the lens, sooner on Low. Wide soft edges made a halo round every puff, two layers deep where one lies on the next; the edges are narrow. The first saving claimed for the car sound was measured wrongly and won back afterwards. No person has driven this round; no real wheel, no GPU timing.
 
 CHECKS, on this tree: check:drive 2489 passed, check:feel 164 of 164, check:filmed 35, check:venues 80, check:carcrash 36, check:drift 29, lint:preload, lint:i18n; minigames-check drive 58, drivetouch 18, drivewheel 30, drivecircuit 17, drivesound 17, gt 60, gtsound 22, gtfilm 27, gttouch 34, gtwheel 28, controls-drift 106, fit 11, tracks 67, ride 48, surf 42, anywhere 38 after its line for the pause rows was brought up to the order they have had since 643e9ca8 (Film it moved up beside Set up, the owner's ask; the check still wanted it last); together-shots drive and gt, all passed. Not run: verify (no physics, module or build change).
+
+## 2026-12-24, The bikes: the ground under the wheels, and the films shot again
+
+Found in the new films: dust coming off the boards of Edelweiss Park's wall ride and Kaiserhang's last ramp. `surfaceOf` asked what
+a stretch is made of where its bend BEGINS (`leg.s0`), and on the copied hills the ground changes in the middle of one. So the
+player's own dust, tyre sound, helmet shake and rumble could be of the ground just before. It is asked at the rider's own place now.
+The other riders' dust was always right. Two things that hid behind it: every kind of ground on those hills rode equally rough (0.2),
+and hard earth, loam and grass had no sound of their own, so all three sounded of paving. Each has its own now, inside the range the
+stairs and the cobbles already covered; the sounds are by their numbers only, nobody has heard them.
+
+The check: `npm run check:ride` asks every metre of every copied hill whether what is ridden on is what is there. It could not have
+been written against the old one, which took no place to ask at.
+
+Latency: no change. The same look up, once a frame, given a number it already had.
+The first ride tips: the cars' own way of putting a card away (drift, the same day) joins this file without a conflict and used the
+same field for another clock, which would have hidden the bikes' tips. The field has a name of its own here and that clock is told to
+keep off; `lesson-ride` passes on this file alone and on the two joined.
+The nine locked tracks' films are shot again on this round's riding, mountains and dust.

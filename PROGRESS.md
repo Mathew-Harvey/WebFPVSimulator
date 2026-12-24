@@ -82493,3 +82493,13 @@ CORRECTION to the timings of the sixth push: "at 1080p and 4K" meant a 4K window
 is drawn at about 2.1 to 2.6 million pixels, so nothing was timed at true 4K. The owner saw it (09:53Z: "you are only using a
 quarter of my 4k screen did you know that?"). A full resolution choice, off by default, is being made in its own thread, and
 the same message asks that the drift smoke be semi transparent, which is with the drift thread.
+
+## 2026-12-24, Picture size: use the whole 4K screen (thread "Use the full 4K screen")
+
+The owner: "you are only using a quarter of my 4k screen". True, by design: on a 3840x2160 window every preset's pixel ceiling (High 2.07 Mpx field, 2.6 Mpx town and built maps) draws 1920x1080 and stretches it, 0.5 of the screen on each side. The ceilings are the latency rule and the 120 MB render target budget, so they stay the default.
+
+Built: Settings, Screen, Picture size, Standard (default, unchanged), Sharp (at least 1440p, 3.69 Mpx), Full (the screen's own pixels: window times device ratio held to 1..2, so 8.29 Mpx on 4K, and never supersampled past the glass). It only raises a ceiling, so 1080p draws what it did. One module state in src/render/quality.js (`effectiveBudget`), read by pixelRatioFor, internalScale and the town's and built map's setSize; switching is live, no world rebuild. Render scale and Auto still multiply underneath. The slow picture offer names this row first (kind 'size', Full to Sharp to Standard). Low keeps its own 0.85 ratio under Full. Every mini game and map goes through the shell, so all take it.
+
+Cost, stated by proxy only (no GPU here): Full on 4K is 4x the pixels of Standard through the colour pass, normal prepass, outline and bloom, and about 39 bytes a pixel of render targets, roughly 320 MB on 4K against the 120 MB ceiling. Real timing wanted on the 4080 SUPER in the four mini games and the town. Steam's Ultra preset lives in the repack and was not looked at here.
+
+Checks run: quality-check 78 of 78 (7 new), perfwatch-check, perfoffer-check, scale-check, picturesize-check (new, `npm run check:picturesize`: 2560x1440 window, Standard 1918 wide, Full 2560, live, back). shell-check fails 7 problems on the release branch before and after this; the only difference is the pilot screen scrolling 45 px more for one row.

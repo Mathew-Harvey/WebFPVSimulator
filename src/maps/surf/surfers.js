@@ -31,6 +31,7 @@ import {
 } from './surfer.js';
 import {
   BONES, FEET, WIDE as POSE,
+  FW, HEAD,
 } from './body.js';
 import { asks, Moves } from './moves.js';
 import {
@@ -233,11 +234,11 @@ export function buildSurfers(at, low = false) {
    * It is told for that one draw and put back after it: somebody else in the
    * room may be in the same suit, and the shadow is all of them.
    */
-  let peek = 0;
+  let peek = false;
   const less = all[SELF].mesh.onBeforeRender;
   all[SELF].mesh.onBeforeRender = (r, scene, camera, g) => {
     if (peek) {
-      g.setDrawRange(0, peek === 2 ? g.userData.eyes.all : g.userData.eyes.feet);
+      g.setDrawRange(0, g.userData.eyes.own);
     } else {
       less(r, scene, camera, g);
     }
@@ -1330,7 +1331,7 @@ export function buildSurfers(at, low = false) {
         m.onBeforeCompile = (sh, r) => {
           was.call(m, sh, r);
           sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `/* a head the lens is inside of is not drawn over it */
-if ( dot( vViewPosition, vViewPosition ) < 0.4 ) discard;
+if ( dot( vViewPosition, vViewPosition ) < 0.02 ) discard;
 outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) + vec3( 0.012, 0.016, 0.034 ) );
 #include <opaque_fragment>`);
         };
@@ -1353,10 +1354,24 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) +
     alone(on) {
       alone = on;
     },
-    /* the lens is in the pilot's own head, or it is not; and with it there,
-     * in a barrel, one hand out in front */
-    inside(on, hand = false) {
-      peek = on ? (hand ? 2 : 1) : 0;
+    /* the lens is in the pilot's own head, or it is not */
+    inside(on) {
+      peek = on;
+    },
+    /* Where the pilot's own eyes are from their board, in the world's own
+     * directions, as they were last drawn; into `out` (three numbers). */
+    eyes(out) {
+      const { mesh, moves } = all[SELF];
+      const e = mesh.matrix.elements;
+      const o = HEAD * FW;
+      const { F } = moves;
+      const x = F[o] + 0.09 * F[o + 9] + 0.02 * F[o + 6];
+      const y = F[o + 1] + 0.09 * F[o + 10] + 0.02 * F[o + 7];
+      const z = (F[o + 2] + 0.09 * F[o + 11] + 0.02 * F[o + 8]) * (dir < 0 ? -1 : 1);
+      for (let i = 0; i < 3; i += 1) {
+        out[i] = e[i] * x + e[4 + i] * y + e[8 + i] * z;
+      }
+      return out;
     },
     /* the pilot's figure, in another of the kits */
     wear(i) {

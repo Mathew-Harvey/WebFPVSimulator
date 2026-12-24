@@ -1777,10 +1777,15 @@ export class SurfModel {
    * worth what five was and less than hopping. One the helping hand had to
    * lead them out of (`led`, how long it did, s) is worth less than half: a
    * beat of taps on the brake with the eyes shut was seven points a wave.
+   *
+   * Nobody knows how much of the way out will be the hand's until they are out,
+   * and a mark that goes down in the middle of a barrel is nothing anybody did
+   * wrong: so with help the one that ticks up (`sure`) is what they have
+   * whatever happens, and coming out of it by themselves is the jump.
    */
-  tubeWorth() {
+  tubeWorth(sure = false) {
     const s = this.deepS;
-    return (TUBE * Math.min(s, TUBE_KNEE) + TUBE_ON * Math.max(0, s - TUBE_KNEE)) * (this.panel.tube || 1) * (1 - LED * clamp((this.led - 0.4) / 1.2, 0, 1));
+    return (TUBE * Math.min(s, TUBE_KNEE) + TUBE_ON * Math.max(0, s - TUBE_KNEE)) * (this.panel.tube || 1) * (1 - LED * (sure && this.mode === 'assist' ? 1 : clamp((this.led - 0.4) / 1.2, 0, 1)));
   }
 
   /* Which part of the wave they are in, 0 to PARTS - 1. */

@@ -162,7 +162,7 @@ export const TIPS = 23;
 export const BONES = 25;
 
 /* A bone's own axes: where it starts, the way across, along and out in front. */
-const FW = 12;
+export const FW = 12;
 export const frames = () => new Float64Array(BONES * FW);
 
 /* The knuckles from the wrist, and the next joint from the knuckles, m. */

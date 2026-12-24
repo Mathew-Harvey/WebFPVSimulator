@@ -211,7 +211,7 @@ export class WaveCard {
       return this.score;
     }
     if (m.tube > 0.45) {
-      return this.with(m.tubeWorth(), m.ride, m.part());
+      return this.with(m.tubeWorth(true), m.ride, m.part());
     }
     return m.run > 1.2 ? bent(this.sum + m.runWorth() * this.worth('run', m.run > 4 ? 'Long run' : 'White water run', m.part())) : this.score;
   }

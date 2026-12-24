@@ -85,14 +85,14 @@ export function joint(a, b, la, lb, pole) {
 
 /* Which list of triangles a part is in: the board and its straps are the first
  * of them, so that it can be drawn without them, or them without it, when they
- * have come off it; what a surfer sees of themselves is those and the next, the
- * front arm from the elbow the next, and all the rest
- * of the body after those, so that the one figure is drawn from outside or
+ * have come off it; then their hips and all four limbs, which is what a surfer
+ * sees of themselves; and then their back, chest and head, which from in there
+ * are only ever in the way. So the one figure is drawn from outside or
  * from in its own head by how far down its list the card is sent. */
 const DECK = 0;
 const OWN = 1;
-const ARM = 2;
-const REST = 3;
+const REST = 2;
+const HEADS = 3;
 
 /*
  * A body's corners as they are made. A `loft` is rings of `round` corners
@@ -315,8 +315,6 @@ const SLEEVE = [
   [0.93, 0.045, 0.044, 0.05], [1, 0.046, 0.042, 0.053], [1.07, 0.048, 0.043, 0.052], [1.22, 0.052, 0.047, 0.048], [1.4, 0.05, 0.045, 0.045], [1.66, 0.041, 0.036, 0.037], [1.86, 0.035, 0.029, 0.03], [1.861, 0.029, 0.023, 0.024], [2, 0.027, 0.021, 0.022],
 ];
 const LOW_SLEEVE = [0, 1, 3, 4, 6, 9, 11, 13, 14, 16];
-/* where along it the elbow is, for the arm a surfer sees */
-const elbowAt = (low) => (low ? 5 : 9);
 
 /* up the head from under the chin: how high, how far forward its middle is,
  * half its width, its depth in front, its depth behind */
@@ -392,7 +390,19 @@ function build(low) {
       return DARK;
     }
     return s > 0.69 && s < 0.86 ? STRIPE : VEST;
-  });
+  }, (i) => (trunk[i][0] > 0.3 ? HEADS : REST));
+  /* and a lid on what is left of it, for whoever looks down at their own lap */
+  {
+    const i = trunk.findIndex(([s]) => s > 0.3);
+    const [s, w, f, k] = trunk[i];
+    const [c, t] = spine(s);
+    const b = square(front(s), t);
+    const o = add(c, b, -MADE[ARCH] * Math.max(0, 1 - (2 * s - 1) * (2 * s - 1)));
+    B.hang = () => [PELVIS, BELLY, soft(s, 0, 0.5)];
+    B.loft([0.97, 0.05].map((q) => ({
+      c: o, a: cross(b, t), b, w: w * q, f: f * q, k: k * q,
+    })), low ? 10 : 22, SUIT);
+  }
 
   /* the legs, from the hip to a bare foot across the board */
   for (let i = 0; i < 2; i += 1) {
@@ -434,10 +444,8 @@ function build(low) {
     strand(B, [[-0.085, -0.002], [-0.06, 0.05], [0, 0.074], [0.06, 0.05], [0.085, -0.002]].map(([k, y]) => add(add(add(heel, toe, 0.1), side, k), [0, y, 0])), toe, [0.022, 0.03, 0.032, 0.03, 0.022], 6, DARK, DECK, 0, 0.8);
   }
   /* the arms, and the hands open or shut on what they hold */
-  const e = elbowAt(low);
   for (let i = 0; i < 2; i += 1) {
     const s = i === 0 ? 1 : -1;
-    const part = i === 0 ? (k) => (k >= e ? ARM : REST) : REST;
     const upper = at(UPPERS + i);
     const fore = at(FORES + i);
     const {
@@ -460,15 +468,7 @@ function build(low) {
         return PANEL;
       }
       return at < 0.37 && at > 0.2 ? PANEL : (at > 1.22 && at < 1.4 ? VEST : SUIT);
-    }, part, 1);
-    if (i === 0) {
-      /* the end of it, for when there is no more of it to see */
-      B.hold(FORES);
-      B.loft([0.9, 0.05].map((k) => ({
-        c: fore.o, a: fore.a, b: cross(fore.t, fore.a), w: 0.044 * k, f: 0.042 * k, k: 0.05 * k,
-      })), low ? 8 : 12, SUIT, ARM);
-    }
-    const palm = i === 0 ? ARM : REST;
+    }, REST, 1);
     const shut = MADE[SHUT + i];
     B.hang = (k) => (low && k > 1 ? [HANDS + i, k > 2 ? TIPS + i : FINGERS + i, 1] : [HANDS + i, HANDS + i, 0]);
     B.loft((low ? [[-0.012, 0.024, 0.016], [0.04, 0.042, 0.02], [0.095, 0.042, 0.018], [0.165, 0.026, 0.01]]
@@ -477,7 +477,7 @@ function build(low) {
       return {
         c: add(add(wrist, point, z * (curl ? 1 - shut * 0.35 : 1)), bk, -curl), a, b: bk, w, f, k: f,
       };
-    }), low ? 6 : 10, SKIN, palm, 2);
+    }), low ? 6 : 10, SKIN, REST, 2);
     const turned = (ang) => add(add([0, 0, 0], point, Math.cos(ang)), bk, -Math.sin(ang));
     if (!low) {
       for (let k = 0; k < 4; k += 1) {
@@ -490,7 +490,7 @@ function build(low) {
         const p2 = add(p1, lay(turned(0.3 + shut * 2.1)), 0.034 * size);
         const p3 = add(p2, lay(turned(0.42 + shut * 3.1)), 0.024 * size);
         B.hang = (n) => [[HANDS + i, FINGERS + i, 0.5], [FINGERS + i, TIPS + i, 0.5], [TIPS + i, TIPS + i, 0], [TIPS + i, TIPS + i, 0]][n];
-        strand(B, [p0, p1, p2, p3], bk, [0.0132, 0.0132, 0.012, 0.007], 6, SKIN, palm, 2);
+        strand(B, [p0, p1, p2, p3], bk, [0.0132, 0.0132, 0.012, 0.007], 6, SKIN, REST, 2);
       }
     }
     B.hold(HANDS + i);
@@ -498,7 +498,7 @@ function build(low) {
     const t0 = add(add(wrist, point, 0.012), a, 0.02 * th);
     const t1 = add(add(t0, point, 0.034), a, 0.032 * th * (1 - 0.4 * shut));
     const t2 = add(add(add(t1, point, 0.036), a, 0.012 * th * (1 - 2 * shut)), bk, -0.03 * shut);
-    strand(B, [t0, t1, t2], bk, [0.018, 0.0155, 0.009], 6, SKIN, palm, 2);
+    strand(B, [t0, t1, t2], bk, [0.018, 0.0155, 0.009], 6, SKIN, REST, 2);
   }
 
   /* THE HEAD, looking where the board is going next */
@@ -509,25 +509,25 @@ function build(low) {
   const on = (f, r, u) => add(add(add(hc, face, f), right, r), crown, u);
   B.loft(pick(HEAD, LOW_HEAD).map(([y, o, w, f, k]) => ({
     c: on(o, 0, y), a: right, b: face, w, f, k,
-  })), low ? 10 : 18, SKIN, REST, 3);
+  })), low ? 10 : 18, SKIN, HEADS, 3);
   /* an eye a comic can see from a boat, under a brow set hard; a nose, a
    * mouth with its teeth in it, and two ears */
   const patch = (f, r, u, w, h, d, ink, tip = 0) => B.loft([[-1, 0.2], [-0.62, 0.78], [0, 1], [0.62, 0.78], [1, 0.2]].map(([k, z]) => ({
     c: on(f - Math.abs(r + k * w) * 0.42, r + k * w, u + k * tip), a: crown.map((v) => -v), b: face, w: h * z, f: d * z, k: 0.004,
-  })), 6, ink, REST, 3);
+  })), 6, ink, HEADS, 3);
   for (const s of [-1, 1]) {
     if (!low) {
       patch(0.0865, s * 0.034, 0.008, 0.0205, 0.0145, 0.011, WHITE, 0.002 * s);
       patch(0.0925, s * 0.031, 0.009, 0.0105, 0.0135, 0.0115, DARK);
       patch(0.1, s * 0.0335, 0.0145, 0.0035, 0.0038, 0.008, WHITE);
-      strand(B, [on(0.09, s * 0.012, 0.026), on(0.0955, s * 0.036, 0.037), on(0.074, s * 0.064, 0.036)], face, [0.0066, 0.0088, 0.004], 6, HAIR, REST, 3);
-      strand(B, [on(-0.012, s * 0.074, -0.03), on(-0.016, s * 0.086, -0.004), on(-0.024, s * 0.088, 0.024)], right, [0.01, 0.018, 0.012], 7, SKIN, REST, 3, 0.5);
+      strand(B, [on(0.09, s * 0.012, 0.026), on(0.0955, s * 0.036, 0.037), on(0.074, s * 0.064, 0.036)], face, [0.0066, 0.0088, 0.004], 6, HAIR, HEADS, 3);
+      strand(B, [on(-0.012, s * 0.074, -0.03), on(-0.016, s * 0.086, -0.004), on(-0.024, s * 0.088, 0.024)], right, [0.01, 0.018, 0.012], 7, SKIN, HEADS, 3, 0.5);
     } else {
       patch(0.088, s * 0.034, 0.008, 0.017, 0.014, 0.012, DARK);
     }
   }
   if (!low) {
-    strand(B, [on(0.086, 0, 0.022), on(0.1, 0, 0.0), on(0.112, 0, -0.022), on(0.092, 0, -0.036)], right, [0.008, 0.0105, 0.0145, 0.008], 7, SKIN, REST, 3);
+    strand(B, [on(0.086, 0, 0.022), on(0.1, 0, 0.0), on(0.112, 0, -0.022), on(0.092, 0, -0.036)], right, [0.008, 0.0105, 0.0145, 0.008], 7, SKIN, HEADS, 3);
     patch(0.0925, 0.004, -0.066, 0.026, 0.0095, 0.007, LIP, 0.004);
     patch(0.0965, 0.004, -0.0635, 0.02, 0.0042, 0.0065, WHITE, 0.003);
   }
@@ -540,7 +540,7 @@ function build(low) {
     return {
       c: on(o, 0, y), a: right, b: face, w, f: (0.036 + 0.046 * h) * k, k: (0.04 + 0.066 * h) * k,
     };
-  }), low ? 8 : 14, HAIR, REST, 3);
+  }), low ? 8 : 14, HAIR, HEADS, 3);
   B.hang = (k) => [SKULL, LOCKS, [0, 0.35, 0.8, 1][k]];
   const rows = low
     ? [[4, 0.07, 0.112, 0.19, 0.04]]
@@ -552,7 +552,7 @@ function build(low) {
       const y = y0 - 0.055 * u * u;
       const more = 1 + 0.16 * ((k * 5) % 3) - 0.12 * Math.abs(u);
       const away = (z, d, o) => on(f0 + z, r0 + u * o, y + d);
-      strand(B, [away(0.006, -0.018, 0), away(-0.03, 0.022, 0.018), away(-0.03 - 0.5 * len * more, 0.034 - 0.012 * (k % 2), 0.034), away(-0.03 - len * more, 0.006 + 0.022 * ((k + 1) % 2), 0.03)], crown, [thick * 0.72, thick, thick * 0.68, 0.003], low ? 5 : 7, HAIR, REST, 1, 0.8);
+      strand(B, [away(0.006, -0.018, 0), away(-0.03, 0.022, 0.018), away(-0.03 - 0.5 * len * more, 0.034 - 0.012 * (k % 2), 0.034), away(-0.03 - len * more, 0.006 + 0.022 * ((k + 1) % 2), 0.03)], crown, [thick * 0.72, thick, thick * 0.68, 0.003], low ? 5 : 7, HAIR, HEADS, 1, 0.8);
     }
   }
   return B;
@@ -622,8 +622,8 @@ function bodyOf(low, turned) {
     skinWeight: new THREE.BufferAttribute(much, 4, true),
     index: new THREE.BufferAttribute(from.length < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1),
     hue,
-    /* how far down the list a surfer's own eyes go, and with a hand out */
-    eyes: { board: ends[0], feet: ends[1], all: ends[2] },
+    /* how far down the list the board goes, and what they see of themselves */
+    eyes: { board: ends[0], own: ends[2] },
   };
   bodies.set(key, one);
   return one;

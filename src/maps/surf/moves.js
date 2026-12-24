@@ -330,11 +330,11 @@ const BEHIND = 3;
 const WAIST = 4;
 const LEGS = 5;
 const PARTS = [
-  { w: 21, z: 0.95 },
-  { w: 16, z: 0.86 },
+  { w: 26, z: 0.95 },
+  { w: 20, z: 0.86 },
   { w: 14, z: 0.68 },
   { w: 11, z: 0.62 },
-  { w: 12, z: 0.88 },
+  { w: 16, z: 0.88 },
   { w: 15, z: 0.95 },
 ];
 const PART = new Uint8Array(WIDE);
@@ -413,8 +413,6 @@ export class Moves {
     this.loose = false;
     this.ready = false;
     this.hang = 0;
-    /* how low they are sat, 0 to 1, for the eyes over it */
-    this.low = 0;
     /* how long they have asked for what the board is not doing, s */
     this.vain = 0;
   }
@@ -456,7 +454,6 @@ export class Moves {
         }
       }
     }
-    this.low = clamp((0.6 - v[HIP + 1]) / 0.2, 0, 1);
   }
 
   /* Where every part of somebody on their board wants to be, into T. */
@@ -525,6 +522,15 @@ export class Moves {
         give('land', part, 1.4 * dig * wet);
       }
       arms = 1 - 0.25 * barrel;
+    }
+    if (state === 'out') {
+      /* it has gone on without them: they come up out of their crouch, and
+       * stand there on what is left of it getting their breath */
+      give('claim', SHOULDERS, 0.12);
+      give('reach', WAIST, 0.35);
+      give('reach', LEGS, 0.35);
+      free = 1;
+      arms = 0.8;
     }
     /* what they stand in between them, and no more than one of anybody */
     for (let part = 0; part < 6; part += 1) {
@@ -766,5 +772,4 @@ export class Moves {
 
 /* How much of what is asked for, over what the board has done, is in each part
  * of them already. */
-const AHEAD = [1, 0.92, 0.88, 0.7, 0.45, 0.1];
-export const SCRATCH = { P, TRIM, SLACK };
+const AHEAD = [1, 0.95, 0.9, 0.75, 0.6, 0.1];

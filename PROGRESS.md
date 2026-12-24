@@ -83767,3 +83767,24 @@ the drift's 2 times where it was 1.9 and the GT's 2.34 where it was 1.9 (the GT 
 canvas is 356 by 264 where it was 178 by 132, drawn once a track.
 Checked: all pages of all four games at 1920x1080 against 3840x2160 halved, GT also at 2560x1440; minigames-check menu, fit, frontdoor,
 driftbots, ride, tracks, achievements, downhill, gtquad, surffilm, afterpause, overpause; lint:preload, lint:i18n.
+
+### 2026-12-24 (18:05Z), drifting, round 17: the shade under a car, smoke under lamps, wisps
+
+Looked at Yamagiri Pass at night, Palmera, Kirigaoka and Momijisawa from the line to the finish as somebody who does
+not like the game yet.
+
+- **Bright bars in every car's shadow.** The body shell is open in places, and a shadow map drawn from back faces only
+  let the sun through those openings. The car's own material casts from both sides now (`src/car/drawncar.js`). My
+  first guess, the gap under the wing with a depth material of its own, was wrong and was taken out.
+- **Smoke under floodlights had a hard ink line and a weave.** The scene's alpha is a code the ink pen reads, and an
+  additive lamp pool added 1 to it for every layer (2.79 measured on the road at Palmera), so smoke could never bring
+  it under the pen's limit. Lamp pools, town lights and the headlamp beams add their colour and leave the alpha alone
+  (`src/maps/gtring/venuenight.js`, `src/car/drawncar.js`). The GT circuits at night use the same pools.
+- **A half slipping tyre left cotton balls.** A puff born of a small slip is thinner, softer and more torn, so a mild
+  slide leaves wisps and a long one still closes in (`src/car/fx.js`, `src/car/veil.js`).
+- Measured and left: on the results page Drive again moves 14 px, once, and only where the board is not answering, as
+  its longer line wraps.
+
+Latency: no new draw, pass or texture. The shadow pass draws the same triangles with the other face too, which costs
+the shadow map's fill only and nothing on Low, which has no shadows. A wisp covers less than the ball it replaces. No
+GPU here, so that is by count and not by a clock.

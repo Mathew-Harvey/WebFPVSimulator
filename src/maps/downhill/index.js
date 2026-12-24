@@ -456,7 +456,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   const woods = !real && I.trees.length ? forestMeshes(I.trees, {
     low, tier, near: 0.75,
   }) : null;
-  const stands = real ? real.stands({ low, tier }) : { still: woods ? [woods.group] : [], near: [], wear: woods ? woods.wear : null };
+  const stands = real ? real.stands({ low, tier, anisotropy }) : { still: woods ? [woods.group] : [], near: [], wear: woods ? woods.wear : null };
   if (stands.still.length) {
     map.scene.add(...stands.still, ...stands.near);
   }
@@ -736,6 +736,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     stands.wear(light, map.scene);
   }
   light.wear(riders.group, 0.9, 0, 0.9);
+  riders.lit(light.uniforms);
   if (crowd) {
     light.wear(crowd.group, 0.6, 0, 0.9);
   }

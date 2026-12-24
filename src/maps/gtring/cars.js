@@ -97,7 +97,7 @@ export function buildCars({
     group.add(car.root);
     const m = seatOf.indexOf(k);
     return {
-      k, entry: e, livery: own.livery, slot: m < 0 ? -1 : movers.riders[m].slot, name: m < 0 ? '' : movers.riders[m].name, number: own.livery.num, car, mesh: car.root, size: SIZE, on: false, still: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, at: 0, pose: new Float32Array(POSE), guest: -1, wears: k, hid: false,
+      k, entry: e, livery: own.livery, slot: m < 0 ? -1 : movers.riders[m].slot, name: m < 0 ? '' : movers.riders[m].name, number: own.livery.num, car, mesh: car.root, size: SIZE, on: false, still: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, at: 0, pose: new Float32Array(POSE), guest: -1, wears: k, hid: false, touch: 0,
     };
   });
 
@@ -155,6 +155,8 @@ export function buildCars({
   /* Who moves them: 'film' the module, 'race' the page. */
   let mode = 'film';
   let filming = false;
+  /* who has just been touched, and how it rocks (./filmed.js) */
+  let touches = null;
   const under = {
     y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0,
   };
@@ -203,8 +205,10 @@ export function buildCars({
        * are given back */
       const up = -(under.nx * hx + under.nz * hz) / under.ny;
       const over = -(under.nz * hx - under.nx * hz) / under.ny;
-      const dive = b.accel * 0.0016;
-      const lean = v * v * bend * 0.0022;
+      const knock = touches ? touches(b.slot, now, hx, hz) : null;
+      b.touch = knock ? knock.hard : 0;
+      const dive = b.accel * 0.0016 + (knock ? knock.nod : 0);
+      const lean = v * v * bend * 0.0022 + (knock ? knock.sway : 0);
       p[5] = up + dive;
       p[6] = -over + lean;
       p[7] = -Math.atan(2.7 * bend);
@@ -216,7 +220,8 @@ export function buildCars({
         p[P.comp + i] = lean * wz - dive * wx;
         p[P.spin + i] = ((p0.distance * c + q.distance * a) / B.wheel.r) % (100 * TAU);
       }
-      p[P.brake] = b.accel < -2.5 ? Math.min(1, -b.accel / 9) : 0;
+      /* (and whoever is touched comes off it) */
+      p[P.brake] = b.touch ? 0.6 : (b.accel < -2.5 ? Math.min(1, -b.accel / 9) : 0);
       p[P.throttle] = b.accel > -0.5 ? 1 : 0;
       p[P.speed] = v;
       revsOf(p, v);
@@ -688,6 +693,9 @@ export function buildCars({
       }
     },
     place,
+    touching(f) {
+      touches = f;
+    },
     emit() {},
     clear() {},
     gapAt,

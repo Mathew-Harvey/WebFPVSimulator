@@ -171,11 +171,19 @@ function blob(key, feet) {
   return B.tex;
 }
 
-/* How much further the tail is shown to go down under power than it does, and
- * the most of it, rad: the springs give half a degree, and a drift car is seen
- * to squat. */
-const SQUAT = 4;
-const SQUAT_MOST = 0.036;
+/* How much further a drift car's body is shown to move on its springs than it
+ * does, and the most of it, rad: down at the back under power, down at the
+ * front on the brakes and off the gas, and over in a slide. Its springs are
+ * so hard that they give half a degree each way, which nobody sees, and the
+ * weight going from one side to the other is what a change of direction is.
+ * It comes to its most gently: a hard stop there is a body that knocks. */
+const SQUAT = 4.4;
+const SQUAT_MOST = 0.042;
+const DIVE = 3.4;
+const DIVE_MOST = 0.03;
+const SWAY = 3.2;
+const SWAY_MOST = 0.062;
+const shown = (x, k, most) => (x * k) / Math.sqrt(1 + ((x * k) / most) ** 2);
 /* It turns about a place this far behind its middle, m, so that the nose comes
  * up more than the tail goes down over the tyres. */
 const SQUAT_AT = 0.6;
@@ -254,9 +262,7 @@ function beams(B, night, brake) {
 }
 
 const M = new THREE.Matrix4();
-const Q = new THREE.Quaternion();
 const E = new THREE.Euler(0, 0, 0, 'YXZ');
-const M2 = new THREE.Matrix4();
 const M3 = new THREE.Matrix4();
 
 /* how far a front wheel would lean at a right angle, rad */
@@ -332,7 +338,9 @@ export class DrawnCar {
   /* `lean` is how much more the body is shown to move than it does: at
    * eighty metres a car's true lean is not seen, and it is half the show. */
   put(p, more = 1.3) {
-    this.pose.set(p.length === POSE ? p : p.subarray(0, POSE));
+    if (p !== this.pose) {
+      this.pose.set(p.length === POSE ? p : p.subarray(0, POSE));
+    }
     const r = this.root;
     r.position.set(p[0], p[1], p[2]);
     r.rotation.set(0, Math.atan2(-p[4], p[3]), 0);
@@ -361,41 +369,63 @@ export class DrawnCar {
     const up = p[5] + (p[8] + p[9] - p[10] - p[11]) / (2 * (B.axleF - B.axleR));
     const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
     const sit = p[5] - up;
-    this.lean.rotation.set(over + (p[6] - over) * more, 0, up + (sit > 0 && this.fat > 1 ? Math.min(Math.max(SQUAT_MOST, sit), sit * SQUAT) : sit * more), 'XYZ');
-    this.lean.position.y = this.fat > 1 ? Math.max(0, this.lean.rotation.z - up) * SQUAT_AT : 0;
+    const drifts = this.fat > 1;
+    this.lean.rotation.set(
+      over + (drifts ? shown(p[6] - over, SWAY, SWAY_MOST) : (p[6] - over) * more),
+      0,
+      up + (drifts ? shown(sit, sit > 0 ? SQUAT : DIVE, sit > 0 ? SQUAT_MOST : DIVE_MOST) : sit * more),
+      'XYZ',
+    );
+    this.lean.position.y = drifts ? Math.max(0, this.lean.rotation.z - up) * SQUAT_AT : 0;
+    /* Each wheel turned about y, then x, then its own axle, z: three's
+     * makeRotationFromEuler of a 'YXZ', written out where it goes, because
+     * every car on a map has four of them in every frame. A wheel is one
+     * shape, its face out, so the left one stands turned about; and a front
+     * one turns about a leaning axis, so it leans over as it turns, both of
+     * them the same way: at full lock it is half of what a drift car looks
+     * like. The back ones are fatter along their own axle, the third column. */
     const R = B.wheel.r;
+    const W = this.wheels.instanceMatrix.array;
+    const lock = Math.sin(p[7]);
+    const open = Math.cos(p[7]);
     for (let i = 0; i < 4; i += 1) {
       const front = i < 2;
       const side = i % 2 ? 1 : -1;
       const x = front ? B.axleF : B.axleR;
-      const z = side * (this.track[front ? 0 : 1]);
-      const y = p[5] * x - p[6] * z + p[8 + i] + R;
-      const camber = front ? 0.075 : 0.03;
-      /* a wheel is one shape, its face out: the left one stands turned */
-      /* a front wheel turns about a leaning axis, so it leans over as it
-       * turns, both of them the same way: at full lock it is half of what a
-       * drift car looks like */
-      E.set(side * -camber + (front ? Math.sin(p[7]) * CASTER : 0), (side > 0 ? 0 : Math.PI) - (front ? p[7] : 0), 0);
-      Q.setFromEuler(E);
-      M.makeRotationZ(-side * p[12 + i]);
-      M.premultiply(M2.makeRotationFromQuaternion(Q));
-      if (!front) {
-        /* the back ones are fatter: along their own axle, which is the third
-         * column */
-        const e = M.elements;
-        e[8] *= this.fat;
-        e[9] *= this.fat;
-        e[10] *= this.fat;
-      }
-      M.setPosition(x, y, z);
-      this.wheels.setMatrixAt(i, M);
+      const z = side * (front ? T[0] : T[1]);
+      const tilt = front ? side * -0.075 + lock * CASTER : side * -0.03;
+      const sx = Math.sin(tilt);
+      const cx = Math.cos(tilt);
+      const cy = front ? side * open : side;
+      const sy = front ? -side * lock : 0;
+      const roll = -side * p[12 + i];
+      const cz = Math.cos(roll);
+      const sz = Math.sin(roll);
+      const f = front ? 1 : this.fat;
+      const o = i * 16;
+      W[o] = cy * cz + sy * sz * sx;
+      W[o + 1] = cx * sz;
+      W[o + 2] = cy * sz * sx - sy * cz;
+      W[o + 4] = sy * cz * sx - cy * sz;
+      W[o + 5] = cx * cz;
+      W[o + 6] = sy * sz + cy * cz * sx;
+      W[o + 8] = cx * sy * f;
+      W[o + 9] = -sx * f;
+      W[o + 10] = cx * cy * f;
+      W[o + 12] = x;
+      W[o + 13] = p[5] * x - p[6] * z + p[8 + i] + R;
+      W[o + 14] = z;
+      W[o + 15] = 1;
     }
     this.wheels.instanceMatrix.needsUpdate = true;
     /* its shade and its lamps' light lie on the road: up the hill with it */
     const flat = up < 0.012 && up > -0.012 && over < 0.012 && over > -0.012;
-    this.shade.rotation.set(flat ? -Math.PI / 2 : -Math.PI / 2 + over, flat ? 0 : -up, 0);
-    if (this.beam) {
-      this.beam.rotation.set(flat ? 0 : over, 0, flat ? 0 : up);
+    if (!flat || !this.lies) {
+      this.lies = flat;
+      this.shade.rotation.set(flat ? -Math.PI / 2 : -Math.PI / 2 + over, flat ? 0 : -up, 0);
+      if (this.beam) {
+        this.beam.rotation.set(flat ? 0 : over, 0, flat ? 0 : up);
+      }
     }
     const u = this.material.userData.car;
     u.uBrake.value = clamp(p[16] * 3, 0, 1);
@@ -432,10 +462,8 @@ export class DrawnCar {
     for (let i = 0; i < 4; i += 1) {
       const front = i < 2;
       const side = i % 2 ? 1 : -1;
-      E.set(front ? Math.sin(p[7]) * CASTER : 0, (side > 0 ? 0 : Math.PI) - (front ? p[7] : 0), 0);
-      Q.setFromEuler(E);
-      M.makeRotationZ(-side * p[12 + i]);
-      M.premultiply(M2.makeRotationFromQuaternion(Q));
+      E.set(front ? Math.sin(p[7]) * CASTER : 0, (side > 0 ? 0 : Math.PI) - (front ? p[7] : 0), -side * p[12 + i]);
+      M.makeRotationFromEuler(E);
       if (!front) {
         const e = M.elements;
         e[8] *= this.fat;

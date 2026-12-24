@@ -95,7 +95,7 @@ import { namedGaps } from '../../game/gaps.js';
 import { disposeSceneGraph } from '../../render/shell.js';
 import { SESSION_TEXTURES } from '../../render/session-textures.js';
 import { yieldToPaint } from '../../ui/loading.js';
-import { qualityFor } from '../../render/quality.js';
+import { effectiveBudget, pictureSizeNow, qualityFor } from '../../render/quality.js';
 import { makeShadowRate, shadowOnly } from '../../render/shadowrate.js';
 import { readAutosave } from '../../trackbuilder/storage.js';
 import { normalize } from '../../trackbuilder/model.js';
@@ -471,10 +471,11 @@ export class BuiltPipeline extends Pipeline {
     const shellPr = this.renderer.getPixelRatio();
     const dpr = window.devicePixelRatio || 1;
     let scale = this.forceScale
-      || this.preferScale
+      || (pictureSizeNow() === 'full' ? 0 : this.preferScale)
       || (dpr < 1.5 ? 1.5 : Math.min(dpr, 2));
-    if (w * h * scale * scale > this.pixelBudget) {
-      scale = Math.max(this.minScale, Math.sqrt(this.pixelBudget / (w * h)));
+    const budget = effectiveBudget(this.pixelBudget, w, h);
+    if (w * h * scale * scale > budget) {
+      scale = Math.max(this.minScale, Math.sqrt(budget / (w * h)));
     }
     /*
      * THE RENDER SCALE AND AUTO, which never reached this pipeline: the

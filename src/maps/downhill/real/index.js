@@ -39,6 +39,7 @@ import { forestMeshes } from './forest.js';
 import { greensOf } from './greens.js';
 import { nearMeshes } from './near.js';
 import { LOOK, realPaint } from './paint.js';
+import { paintRange } from './peaks.js';
 import { farMesh, hillMeshes, trailMeshes } from './terrain.js';
 
 /* How far the props are drawn at all: a hut, a lift's towers. */
@@ -158,6 +159,65 @@ function tapeMeshes(tape, stripes, low) {
   };
 }
 
+/*
+ * THE HIGH RANGE at the end of the valley, a painted sheet (./peaks.js). `r`
+ * is what a track's own file put in B.range: paintRange()'s own, and
+ *   eye, aim    where it is looked at from, { x, z }, and which way, [x, z]
+ *   far         how far off its crest stands     span   metres to one along
+ *   foot, high  its heights                      lean   how far it lies back
+ */
+function rangeMesh(r, low, anisotropy) {
+  const W = low ? 1024 : 2048;
+  const H = W / 4;
+  const { data, top } = paintRange(r, W, H);
+  const map = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = Math.min(4, anisotropy || 1);
+  map.needsUpdate = true;
+  const n = low ? 170 : 340;
+  const u0 = r.skyline[0][0];
+  const u1 = r.skyline[r.skyline.length - 1][0];
+  /* across it, to the right of somebody looking along `aim` */
+  const [rx, rz] = [-r.aim[1], r.aim[0]];
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  for (let i = 0; i <= n; i += 1) {
+    const c = Math.round((i / n) * (W - 1));
+    const w = (u0 + ((u1 - u0) * i) / n) * r.span;
+    for (const t of [0, top[c]]) {
+      const off = r.far - r.lean * (1 - t);
+      pos.push(r.eye.x + r.aim[0] * off + rx * w, r.foot + (r.high - r.foot) * t, r.eye.z + r.aim[1] * off + rz * w);
+      uv.push((c + 0.5) / W, Math.max(0.5 / H, t - 0.5 / H));
+    }
+    if (i) {
+      const k = i * 2;
+      idx.push(k - 2, k, k + 1, k - 2, k + 1, k - 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, fog: false }));
+  mesh.name = 'range';
+  mesh.matrixAutoUpdate = false;
+  const group = new THREE.Group();
+  group.name = 'range';
+  group.add(mesh);
+  return {
+    group,
+    dispose() {
+      g.dispose();
+      map.dispose();
+      mesh.material.dispose();
+    },
+  };
+}
+
 /* What ./build.js lists that no other map has: boxes at an angle and
  * triangles as they come. */
 function drawOwn(kit, I, low) {
@@ -191,6 +251,7 @@ function handOver(course, spec) {
   let woods = null;
   let litter = null;
   let tape = null;
+  let range = null;
   let hill = null;
   let trail = null;
   return {
@@ -219,14 +280,18 @@ function handOver(course, spec) {
       return { land: paint, meshes };
     },
     /* and what stands on it: a group each */
-    stands({ low, tier }) {
+    stands({ low, tier, anisotropy }) {
       woods = forestMeshes(C.trees, {
         low, tier, leaves: spec.leaves, near: spec.near,
       });
       litter = nearMeshes(C.I.litter, cel, { low, tier });
       tape = tapeMeshes(C.I.tape, spec.stripes || [0xe8453c, 0xf6f2ea], low);
       own.push(woods, litter, tape);
-      return { still: [woods.group, tape.group], near: [litter.group], wear: woods.wear };
+      range = C.I.range ? rangeMesh(C.I.range, low, anisotropy) : null;
+      if (range) {
+        own.push(range);
+      }
+      return { still: [woods.group, tape.group], near: range ? [litter.group, range.group] : [litter.group], wear: woods.wear };
     },
     frame(eye, now) {
       hill.frame(eye);

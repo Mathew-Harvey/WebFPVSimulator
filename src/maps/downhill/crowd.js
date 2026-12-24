@@ -202,13 +202,13 @@ const LOOK = `
     float smile = dhAt( 0.0034 - abs( p.y - 1.568 - p.x * p.x * 14.0 ) ) * dhAt( 0.03 - p.x );
     c = mix( c, vec3( 0.03, 0.02, 0.03 ), front * max( eye, max( brow * 0.85, smile * 0.8 ) ) );
     c = mix( c, vec3( 1.0 ), front * spark );
-    /* hollows and a jaw in ink, a day's beard on some, and on others the
+    /* hollows and a jaw in ink, a beard on some, one shape of it and
+     * never strokes, and on others the
      * things people bring to a race: dark glasses, or a scarf pulled up */
     float w = fract( vDhOwn * 29.0 );
-    float rough = dhAt( fract( ( vDhL.y * 1.4 + vDhL.z ) * 62.0 ) - 0.52 );
     c = mix( c, c * 0.42, front * dhPen( p.y - 1.6 + p.x * 0.9 - 0.045, 0.003 ) * dhAt( 0.012 - abs( p.x - 0.058 ) ) );
     c = mix( c, c * 0.5, front * dhPen( p.y - 1.542 - p.x * p.x * 7.0, 0.0028 ) * dhAt( 0.022 - p.x ) );
-    if ( w < 0.26 ) c = mix( c, c * 0.36, rough * dhAt( 1.578 - p.y + p.x * 0.35 ) );
+    if ( w < 0.26 ) c = mix( c, c * vec3( 0.5, 0.44, 0.48 ), dhAt( 1.574 - p.y + p.x * 0.42 + 0.003 * sin( vDhL.z * 190.0 ) ) * ( 1.0 - front * dhAt( 0.0075 - abs( p.y - 1.567 - p.x * p.x * 14.0 ) ) * dhAt( 0.026 - p.x ) ) );
     else if ( w < 0.46 ) c = mix( c, mix( vec3( 0.02, 0.02, 0.035 ), vec3( 0.75, 0.86, 0.95 ), dhAt( 0.0055 - abs( vDhL.y - 1.628 - abs( vDhL.z ) * 0.9 + 0.028 ) ) * front ), dhAt( 0.019 - abs( p.y - 1.627 ) ) * dhAt( vDhL.x - vDhHx - 0.0 ) * dhAt( 0.078 - abs( p.x - 0.0 ) + ( 1.0 - front ) * 0.02 ) );
     else if ( w < 0.6 ) c = mix( c, mix( vec3( 0.55, 0.06, 0.06 ), vec3( 0.9, 0.86, 0.78 ), dhAt( 0.007 - length( fract( vec2( vDhL.z, vDhL.y ) * 26.0 ) / 26.0 - 0.019 ) ) ), dhAt( 1.594 - p.y - p.x * 0.12 ) );
     diffuseColor.rgb = c;

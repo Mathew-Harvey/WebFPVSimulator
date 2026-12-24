@@ -26,6 +26,7 @@
 
 const CELL = 8;
 const THIN = 0.12;
+const LEAVES = 1.55;
 const LET = new Set(['spectator', 'crowd', 'barrier', 'barrier post', 'pot', 'crates', 'sign', 'sign bracket', 'lantern cap', '']);
 
 export function sightOf(parts, ground) {
@@ -43,11 +44,18 @@ export function sightOf(parts, ground) {
        * crown leaves the corners of its box empty */
       b = [0, 1, 2].map((k) => Math.min(p.a[k], p.b[k]) - p.r).concat([0, 1, 2].map((k) => Math.max(p.a[k], p.b[k]) + p.r));
       b.rod = { a: [...p.a], b: [...p.b], r: p.r };
+      if (p.kind === 'canopy') {
+        /* a crown is solid to the thick of it, and is drawn to its leaves */
+        const out = p.r * (LEAVES - 1);
+        b.leaves = b.map((v, k) => v + (k < 3 ? -out : out));
+        b.leaves.rod = { a: b.rod.a, b: b.rod.b, r: p.r * LEAVES };
+      }
     } else {
       continue;
     }
-    for (let i = Math.floor(b[0] / CELL); i <= Math.floor(b[3] / CELL); i += 1) {
-      for (let j = Math.floor(b[2] / CELL); j <= Math.floor(b[5] / CELL); j += 1) {
+    const wide = b.leaves || b;
+    for (let i = Math.floor(wide[0] / CELL); i <= Math.floor(wide[3] / CELL); i += 1) {
+      for (let j = Math.floor(wide[2] / CELL); j <= Math.floor(wide[5] / CELL); j += 1) {
         const k = i * 4096 + j;
         const c = cells.get(k);
         if (c) {
@@ -107,8 +115,9 @@ export function sightOf(parts, ground) {
     return q < R.r * R.r;
   };
   const d = [0, 0, 0];
-  /* a and b are [x, y, z] */
-  const clear = (a, b) => {
+  /* a and b are [x, y, z]; `leaves` for a lens that is stood somewhere and
+   * can be stood somewhere else, which has no leaf before it either */
+  const clear = (a, b, leaves) => {
     for (let k = 0; k < 3; k += 1) {
       d[k] = b[k] - a[k];
     }
@@ -121,8 +130,9 @@ export function sightOf(parts, ground) {
         const c = cells.get(i * 4096 + j);
         if (c) {
           for (let k = 0; k < c.length; k += 1) {
+            const w = leaves && c[k].leaves ? c[k].leaves : c[k];
             /* nothing is hidden by a rail */
-            if (!(c[k].rod && c[k].rod.r < THIN) && hits(c[k], a, d) && (!c[k].rod || meets(c[k].rod, a, d))) {
+            if (!(w.rod && w.rod.r < THIN) && hits(w, a, d) && (!w.rod || meets(w.rod, a, d))) {
               return false;
             }
           }

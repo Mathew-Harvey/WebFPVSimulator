@@ -55,6 +55,7 @@ import { skinOf, wornOf } from '../downhill/skin.js';
 import { drawWindows } from '../downhill/windows.js';
 import { buildCrowd } from '../downhill/crowd.js';
 import { Flypast, PassingCar } from '../../car/passing.js';
+import { Flyby } from './flyby.js';
 import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
 import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
@@ -431,6 +432,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   /* placed here by the clock, and not by the physics module: the race that was
    * run for the camera (./filmed.js), or a drift place's pairs (./driven.js) */
   map.driven = V ? drivenOf(M.traffic, MOVER_SLOTS) : filmedOf((await set.film()).default, MOVER_SLOTS);
+  if (!V) {
+    cars.touching(map.driven.knocked);
+  }
   map.sails = map.driven;
   map.uploadTraffic = () => ({ vehicles: map.driven.count, problems: [] });
   map.chaseCars = () => [];
@@ -489,7 +493,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     paint.time.value = (now / 1000) % 3600;
     flags.time.value = (now / 1000) % 3600;
     shell.camera.getWorldDirection(ahead);
-    cars.frame(shell.camera.position, reach);
+    cars.frame(shell.camera.position, reach, ahead);
     if (hours) {
       hours.frame(shell.camera);
       if (hours.sky !== lit) {
@@ -690,7 +694,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   /* and heard by whoever is filming them, while they do */
-  map.downhill.past = new Flypast(map.downhill);
+  map.downhill.past = new (V ? Flypast : Flyby)(map.downhill);
   map.attract = {
     path: liftOver(lapTour(C), clear), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,
   };

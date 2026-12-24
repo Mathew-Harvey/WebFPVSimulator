@@ -84510,3 +84510,17 @@ shows at three tracks on High.
 Latency: none, one read of a flag in a branch that ends the first time it is taken.
 Checked: `minigames-check` gt, gtshots, gttouch, gtwheel, lesson-gt; on the tree joined with the release branch gt, gtshots, lesson-gt and
 `lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, 20:28Z: GT, night round R: the check that failed one time in two, and small lines on the set up page
+
+- "RESUMING LEAVES THE VIEW CLEAR" (gtquad, and the same scene of drift, the bikes and the surf) failed on and off all night and round N left its
+  cause unknown. It is the check: the round's table is put away when a drawn frame sees the pause (`setVisible`, `src/ui/drifthud.js`), and the check
+  paused and resumed with nothing drawn between them on a slow machine. Shown by doing both in one call, which fails with the table still up, as it
+  had. It waits for the pause to be drawn now. No hand presses pause and resume inside one frame, so the game is left as it is.
+- The set up page's small lines break in two even halves: "Wheel, pad, joystick or keys. Set it / up here" had two words by themselves. One word of
+  CSS in the sheet all four games share (`src/ui/gamesheet.js`); it moves no edge and adds no line.
+- Watched again and nothing found: films of a race at Reiho, Golden Ridge and Parco Veloce, the start of filming with a quad at Mount Banksia and
+  Golden Ridge, a race with a friend from the garage to the table, a pad from the garage to the results.
+
+Latency: none, a style of a page that is not up in a race.
+Checked: `minigames-check` fit, gttouch, lesson-gt, gtquad twice, `together-shots --only=gt` before the CSS. Not run: `npm run verify`.

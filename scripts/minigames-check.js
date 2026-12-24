@@ -982,6 +982,9 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const over = await ev("return window.__ui.items().map((i) => i.label).join(',')");
     check('the pause has the round\'s results', over.split(',').includes('Results'), over);
+    /* (the page sees the pause when it next draws, which no hand is quicker than
+     * and this machine at times was: the table then had never been put away) */
+    await until("return document.querySelector('.df-hud').classList.contains('is-off')", 8000);
     await ev("window.__ui.act('resume'); return 1;");
     check('and resuming leaves the view clear', await until("return window.__ui.screen === 'flight' && document.querySelector('.df-result').classList.contains('is-off') && !document.querySelector('.df-note').classList.contains('is-off')", 3000), await ev("return [window.__ui.screen, document.querySelector('.df-result').className, document.querySelector('.df-note').className].join(', ');"));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('fight-results'); return 1;");

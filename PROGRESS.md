@@ -81965,3 +81965,10 @@ Every scene of `minigames-check` and of `together-shots` was run as well. The su
 sliding in on a slow machine; the check waits for them to stop now.
 
 LATENCY: none added. All of it is on the results, in the menus, in an idle turn after a lap or at a reset.
+
+## 2026-12-24: the bug sweep's third part goes to `test`
+
+- Joined: 5d65a816 (above). `check:posts` read the first thing the page said after a post, and "No start pads in the track" can
+  come before it; it waits for the line it is asking about now, and the lines are the same.
+- Checks on this tree: `check:posts`, `check:turtle`, `minigames-check` for menu, surf, surftouch, downhill, tracks and gt,
+  `lint:preload`, undefined names, and `npm run verify`, 18 of 18 that can run here.

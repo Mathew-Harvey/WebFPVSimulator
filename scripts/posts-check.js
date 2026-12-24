@@ -241,8 +241,10 @@ try {
   /* Every notice there has been since this was last asked. */
   const EARS = `(() => { window.__heard = []; const n = window.__ui.menuNotice;
     new MutationObserver(() => { if (n.textContent) { window.__heard.push(n.textContent); } }).observe(n, { childList: true, characterData: true, subtree: true }); return 1; })()`;
-  const heard = async (page, ms = 8000) => {
-    await page.until('window.__heard.length > 0', ms).catch(() => {});
+  /* All it said until it said WANT: the page has other things to say, and one
+   * of them ("No start pads in the track") can come first. */
+  const heard = async (page, want, ms = 20000) => {
+    await page.until(`window.__heard.some((line) => ${want}.test(line))`, ms).catch(() => {});
     return page.evaluate("window.__heard.splice(0).join(' / ')");
   };
 
@@ -271,7 +273,7 @@ try {
       const flown = await page.evaluate('Math.round(window.__ui.resultsBoard.lapMs)');
       check('with a name it is on the board, the lap that was flown', rows.length === 1 && rows[0].name === 'Loop Pilot' && rows[0].lapMs === flown, JSON.stringify({ rows, flown }));
       check('with its recording and its weight, and no tag on a quad left as it comes', rows[0] && rows[0].hasGhost && rows[0].weight === 100 && !(rows[0].tags || []).length, JSON.stringify(rows));
-      let says = await heard(page);
+      let says = await heard(page, /Rank 1/);
       check('and the page says so, with the rank', /Posted Loop Pilot/.test(says) && /Rank 1/.test(says), says);
       offered = await row(page, 'posttime');
       check('and the row is done with: one lap is posted once', !offered || offered.disabled, JSON.stringify(offered));
@@ -283,7 +285,7 @@ try {
       await page.evaluate('window.__heard.splice(0).length');
       await boardDown();
       await press(page, 'posttime');
-      says = await heard(page, 20000);
+      says = await heard(page, /could not post/i);
       check('with the board away it says it could not post', /Could not post that time/.test(says), `${says} ${JSON.stringify(offered)}`);
       offered = await row(page, 'posttime');
       check('and the lap can still be posted', offered && !offered.disabled, JSON.stringify(offered));
@@ -296,7 +298,7 @@ try {
       check('the board puts the track back under a new number', gone.status === 200 && back.status < 300 && !(await api(`tracks/${LOOP}`)).body.times, JSON.stringify([gone, back.status]));
       await press(page, 'posttime');
       rows = await upTo(1, () => timesOn(AGAIN));
-      says = await heard(page);
+      says = await heard(page, /republished this track/);
       check('and the lap finds it there', rows.length === 1 && /republished this track/.test(says), `${says} ${JSON.stringify(rows)}`);
     } finally {
       await page.close();
@@ -337,7 +339,7 @@ try {
       check('the track is on the board under the name given', put && put.author === 'Builder Pilot', JSON.stringify(put));
       const flown = await page.evaluate('Math.round(window.__ui.resultsBoard.lapMs)');
       check('and the lap that was flown on it is there too', put && put.times.length === 1 && put.times[0].lapMs === flown && put.times[0].name === 'Builder Pilot' && put.times[0].hasGhost, JSON.stringify({ put, flown }));
-      const says = await heard(page);
+      const says = await heard(page, /Posted|could not|not on the/i);
       check('and nothing went wrong on the way', !/could not|not on the/i.test(says), says);
       const art = put ? await fetch(`${ORIGIN}/api/tracks/${put.id}/card`).then(async (r) => ({ status: r.status, type: r.headers.get('content-type'), bytes: (await r.arrayBuffer()).byteLength })) : null;
       check('and a link to it has its own picture', art && art.status === 200 && /^image\//.test(art.type) && art.bytes > 5000, JSON.stringify(art));
@@ -501,13 +503,13 @@ try {
       await press(page, 'postrun');
       let rows = await upTo(1, runs);
       check('and it is on the town\'s board as it was scored', rows.length === 1 && rows[0].name === 'Town Pilot' && rows[0].score === first.total && rows[0].tricks === 3 && rows[0].signature === first.signature, JSON.stringify({ rows, first }));
-      let says = await heard(page);
+      let says = await heard(page, /Rank 1/);
       check('and the page says so, with the rank', /Posted Town Pilot/.test(says) && /Rank 1/.test(says), says);
 
       const worse = await fly(['Split-S']);
       await page.evaluate('window.__heard.splice(0).length');
       await press(page, 'postrun');
-      says = await heard(page);
+      says = await heard(page, /still stands/);
       rows = await runs();
       check('a worse one after it is told the best still stands', worse.total < first.total && /still stands/.test(says) && rows.length === 1 && rows[0].score === first.total, `${says} ${JSON.stringify(rows)}`);
 

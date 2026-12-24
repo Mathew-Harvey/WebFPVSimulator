@@ -55,8 +55,8 @@ const CORNER_R = 60;
 const OPEN_R = 95;
 const CORNER_TURN = 0.5;
 /* A run is at least this long, m, and a loop is not run more than this. */
-const RUN_MIN = 640;
-const LAPS_MAX = 3;
+const RUN_MIN = 1500;
+const LAPS_MAX = 5;
 
 export const isDriftCar = (v) => v.drift > 0 && DRIFT_STYLES.has(v.style);
 

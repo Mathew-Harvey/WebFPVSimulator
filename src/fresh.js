@@ -1089,6 +1089,7 @@
     'src/trackbuilder/warnings.js',
     'src/trackbuilder/words.js',
     'src/trackbuilder/zip.js',
+    'src/ui/assistchip.js',
     'src/ui/ballhud.js',
     'src/ui/balloonhud.js',
     'src/ui/chasehud.js',

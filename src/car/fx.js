@@ -196,7 +196,8 @@ const VERT = /* glsl */ `
       float pick = floor( fract( aLook.z * 7.31 ) * 4.0 );
       vUv = ( vUv * 0.94 + 0.03 + vec2( mod( pick, 2.0 ), floor( pick * 0.5 ) ) ) * 0.5;
     }
-    vFill = aLook.w > 0.5 ? aTint : uFill * aTint;
+    /* no two of a heap quite as white as each other, so it is a heap */
+    vFill = aLook.w > 0.5 ? aTint : uFill * aTint * ( 1.0 - 0.09 * fract( aLook.z * 3.7 ) );
     vDark = aLook.w > 0.5 ? aTint * vec3( 1.0, 0.45, 0.2 ) : uShade * aTint;
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
@@ -232,6 +233,11 @@ const FRAG = /* glsl */ `
          * this puff in the line between them; a flame is its own light */
         float lit = vKind < 0.5 ? m.g * 0.5 + 0.12 + 0.62 * clamp( vHigh, 0.0, 0.8 ) : m.g;
         col = mix( vDark, vFill, smoothstep( 0.43, 0.49, lit ) );
+        #ifdef EDGED
+        /* and where there is no pen, its own shade round the edge of it: a
+         * heap of them was one white shape with no smoke in it */
+        if ( vKind < 0.5 && m.r < 0.27 ) col = vDark;
+        #endif
       }
     }
     gl_FragColor = vec4( col, a );
@@ -401,6 +407,7 @@ export class CarFx {
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
+      defines: rim ? {} : { EDGED: 1 },
       fog: true,
       transparent: true,
       /* solid, so it stands in front of what it stands in front of, its own
@@ -414,14 +421,20 @@ export class CarFx {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
     /* what is new is sent until it has been drawn, not until it was asked
-     * for: two frames of the game can go by for one of the screen */
+     * for: two frames of the game can go by for one of the screen. And only
+     * what was sent is done with: a film's cars leave their smoke after
+     * frame() and before the picture, and with everything called drawn there,
+     * not one puff of theirs ever reached the card (the owner, 2026-12-24:
+     * "there is no smoke from the drift cars tyres") */
     this.mesh.onAfterRender = () => {
-      this.n = 0;
+      this.n -= this.sent;
+      this.sent = 0;
     };
     this.group.add(this.mesh);
     this.next = 0;
     this.lo = 0;
     this.n = 0;
+    this.sent = 0;
     this.now = 0;
     this.see = 0;
     this.until = -1;
@@ -460,13 +473,15 @@ export class CarFx {
       this.sMesh.frustumCulled = false;
       this.sMesh.renderOrder = 0;
       this.sMesh.onAfterRender = () => {
-        this.sN = 0;
+        this.sN -= this.sSent;
+        this.sSent = 0;
       };
       this.group.add(this.sMesh);
     }
     this.sNext = 0;
     this.sFrom = 0;
     this.sN = 0;
+    this.sSent = 0;
     this.sAll = 0;
     if (this.sMesh) {
       this.sMesh.geometry.setDrawRange(0, 0);
@@ -629,6 +644,7 @@ export class CarFx {
     /* nothing drawn, nothing sent: it all goes when there is */
     this.n = Math.min(this.n, this.most);
     if (this.n > 0 && this.mesh.visible) {
+      this.sent = this.n;
       const all = this.n >= this.most;
       for (const [a, w] of [[this.born, 4], [this.go, 4], [this.look, 4], [this.tint, 3]]) {
         a.clearUpdateRanges();
@@ -645,6 +661,8 @@ export class CarFx {
       }
     }
     if (this.sN > 0) {
+      this.sN = Math.min(this.sN, RIBS);
+      this.sSent = this.sN;
       const all = this.sN >= RIBS;
       for (const [a, w] of [[this.sPos, 12], [this.sDark, 4]]) {
         a.clearUpdateRanges();
@@ -667,6 +685,7 @@ export class CarFx {
   clear(road = false) {
     this.born.array.fill(-1e6);
     this.n = this.most;
+    this.sent = 0;
     this.until = -1;
     this.puffT.clear();
     for (const e of this.ends.values()) {
@@ -675,6 +694,7 @@ export class CarFx {
     if (road && this.sMesh) {
       this.sDark.array.fill(0);
       this.sN = RIBS;
+      this.sSent = 0;
     }
   }
 

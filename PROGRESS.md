@@ -82736,3 +82736,37 @@ was not run.
 
 LEFT: High's graphics time; the cliffs in fog at Foghorn Ledge are plain; Banshee Head's people wear dark coats on a dark day.
 `drawPines` in `src/maps/downhill/nature.js` is used by nobody now.
+
+## 2026-12-24, the surf's second round: the body on the wave, the spots, and the sound of it
+
+The owner, 09:29Z: "keep refining the animation and movement and graphics make it perfect". 11:39Z, on sounds: "surfing is the roar of
+the waves crashing". 11:53Z: "keep interating all night".
+
+THE BODY, against film of real big waves. It leans by the force it feels and not by the board's angle, so a top turn lies out all but
+level with a hand on the water and nobody's head goes below their feet. It folds up at the bottom, comes up long after, and pumps
+along the wall with the arms. In a barrel the board is held clear of the wall, where a leg went into it.
+
+THE SOUND (`surfsound.js`). It was hiss: the band at 4 kHz was as loud as the one at 250 Hz. The roar is on top now, darker the
+further off, duller from behind the wave, and by where the LENS is and not where the surfer is. Each nine metres of lip that lands is
+a thump, a roar two seconds long and the spray after, 5 to 7 dB over the rest, and no two alike. From a quad there was no sea at all
+at a surf spot: there is one now, by the same hook the car games have. `check:loud`: 7.8 dB over a hovering quad, 2 to 10 allowed.
+Nobody has heard it; it was looked at as numbers.
+
+ALSO: the lip is smooth, the splashes are torn sheets and not fingers, turf has blades, gorse and stones stand in the fields at Banshee
+Head, the cliff top at Foghorn Ledge is grass, the lens keeps the head in the picture, and the two cards on the screen are smaller.
+
+SHARED FILES, small additions only: `src/maps/downhill/real/forest.js` (a gorse kind), `src/maps/downhill/skin.js`,
+`src/props/downhill.js` (its paint).
+
+WENT WRONG. The board snapped 69 degrees in one picture as a fall began, after the body's grip was let go at once: `check:surf` caught
+it, it eases now, no threshold moved. A first version of the quad's sea made its noise on the first frame of a flight, about 8 ms; it
+is made in the menu now and kept.
+
+LATENCY, no GPU here so a proxy, old build and new in turn on Low, milliseconds a frame of the page. Ryujin Point: script 0.055 and
+0.059 before, 0.056 and 0.061 now; styles 0.145 and 0.153, now 0.046 and 0.049; the whole main thread 2.07 and 2.21, now 1.99 and
+2.16. Banshee Head: script 0.058, now 0.055; whole 2.10, now 2.22, inside what two runs differ by. IN FLIGHT at a surf spot only there
+is a rise: ten times a second the sea is asked where it is, about 0.0005 ms a time and a few levels sent.
+
+CHECKS on this tree: `check:surf` 130, `check:surfsolids` nine spots, `check:water` 27, `check:loud` for surf, `minigames-check` surf,
+surffilm, surfsave, surftouch, hands-surf and tracks, `together-shots --only=surfroom`, the preload, boot, quality, frame, reset, scale
+and i18n lints. `npm run verify` and `check:downhill` were not run.

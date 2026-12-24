@@ -108,6 +108,15 @@ console.log('rides: one number, wherever it is read');
   check('and the drift, on any road', c['mg-drive'] === 'run 71.0' && on('drift', 'manual') === '58.0' && !on('drift', 'assist'), c['mg-drive']);
   check('nothing played is nothing said', !on('gteifelgp', 'manual') && !c['mg-dhridge']);
   kept.clear();
+  /* and what was filmed from a quad on each game's tracks (src/ui/ui.js):
+   * the drift cars' were on nobody's card */
+  const { readGameBests } = await import('../src/ui/ui.js');
+  for (const [map, card] of [[FREE.car, 'mg-gtring'], [FREE.drift, 'mg-drive'], [FREE.bike, 'mg-dhsteps'], [FREE.surf, 'mg-surf']]) {
+    kept.set(`webfpv.drift.best.${map}:5inch`, '4200');
+    const says = readGameBests();
+    check(`a reel filmed on ${map} is on that game's card and no other`, says[card] === 'Best reel 4,200' && Object.keys(says).length === 1, JSON.stringify(says));
+    kept.clear();
+  }
 }
 
 console.log('rides: a board that is not well');
@@ -225,6 +234,8 @@ if (!boardDir) {
         kept.set('webfpv.ride.owed.v1', '{}');
         owe(sam);
         check('a post that waits for the board is kept', owedOn('dhridge', 'manual')?.ms === 136000);
+        owe({ ...sam, ms: 137000 });
+        check('and a worse one does not take its place', owedOn('dhridge', 'manual')?.ms === 136000);
         await sendOwed();
         const seen = await readList(L);
         check('and goes up once it answers', !owedOn('dhridge', 'manual') && seen.mine?.ms === 136000 && !seen.other && mineOn('dhridge', 'manual').id === seen.mine.id, JSON.stringify(seen.mine));

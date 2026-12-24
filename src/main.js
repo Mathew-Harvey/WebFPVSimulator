@@ -12864,6 +12864,8 @@ export async function boot({ loading, bootStart, mapId }) {
     poseLock = false;
     camOverride = null;
     ui.riding = false;
+    /* a page of its own over the pause goes with it, or a pad has no menu */
+    ui.overPage = false;
     input.driving = false;
     document.body.classList.remove('is-riding');
     /* The pedal is the throttle the moment they are off, and a key or a

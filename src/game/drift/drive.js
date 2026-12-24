@@ -1052,6 +1052,9 @@ export class Drive {
       const m = await import('../../ui/controlspage.js');
       if (this.over || garage !== (this.state === 'garage')) {
         this.paging = null;
+        if (then) {
+          then();
+        }
         return;
       }
       /* one page at a time: this one shuts, and is back on the same row */
@@ -1086,6 +1089,10 @@ export class Drive {
       });
     } catch (e) {
       this.paging = null;
+      /* it never came: the pause under it has let go of its pad till then */
+      if (then) {
+        then();
+      }
       if (this.state === 'garage' && !this.sheet) {
         this.sheets();
       }

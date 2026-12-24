@@ -81476,3 +81476,37 @@ it.
 - `npm run check:achievements` (10 checks, Node, a second). Seen in headless Chromium: the toast over the cover and the page on its Driving tab, no page error. Not clicked: the track page's button. Not played.
 - LATENCY: no change to flight. The keeper judges at the end of a run, lap, wave or take and writes its record after a zero timeout; the toast module loads on the first unlock. The page is fetched by its button.
 - Page check, `minigames-check --only=achievements` (new `sceneAchievements`), run for all four games, one at a time: the track page has an Achievements button before Back; a real mouse press, the arrows plus Enter, and a pad's A each open the page on the game's own tab; Escape and a pad's B shut it with the track page still up and the button under the finger; B on the track page still leaves it afterwards; nothing of the page is fetched before the button is pressed. Then an achievement earned by playing each game the way its own scene does (a GT practice lap with the bot driver, a drift run finished, the bike's line crossed, a surf heat by the bot): the keeper holds it in `webfpv.mini.v1` and the toast shows. No page error. What was not done: a person at a wheel or a pad; the Steam build's window.
+
+## 2026-12-24: the bug sweep before the four games go to main, first part
+
+The owner, 2026-12-24 01:23Z: "fire up a new agent to do a full bug sweep and test coverage". The base is the release branch.
+Every check in `package.json` was run on it with coverage, and the new shared code was read. Found and put right, each with a
+check that fails without its fix unless it says otherwise:
+
+- **The Achievements page let its keys through.** Enter, or a pad's A, on its Back started the race or the ride underneath, and
+  the arrows walked the track page below. It takes every key and the pad while it is up (`src/ui/minipage.js`,
+  `minigames-check --only=achievements-bike`).
+- **A pad could go dead on the pause.** The pause lets go of its pad while a game's Controls page is over it, and only that page
+  shutting gave it back. A page that never arrived (a file lost on the way) left every menu deaf to a pad until a reload.
+  `controls()` in `src/game/gt/gt.js` and `src/game/drift/drive.js` answers in every case, and getting out clears it
+  (`--only=overpause`, new).
+- **A better run while the first one waited for the board.** The page said the best goes up by itself and the older, worse run
+  was the one that did (`src/share/rides.js`, `check:lists`, `rides-selftest`).
+- **Two tabs took each other's achievements.** The last to write won. They are joined now, and a save with a part missing is no
+  fault (`src/share/minikeep.js`, `minigoals.js` `joinMem`, `check:achievements`).
+- **The drift cars' card forgot a reel** filmed on their own tracks (`gameBestOf` in `src/ui/ui.js`, `rides-selftest`).
+- **Files a returning browser kept stale**: `src/fresh.js` had none of the six new achievement modules. Generated again.
+- **A file at every boot for nobody**: `src/render/scene.js` fetched the drift car's hook before any track had one. It comes with
+  the first course that does (`lint:memory`).
+
+Checks that had gone stale, and so could not catch anything:
+
+- `lint:input` stopped a third of the way through: it left the Arm up page open, because it pressed Escape inside the 0.3 s that
+  page is deaf for. It runs to its end, and the page shutting is a check of its own.
+- `lint:shell` knew five cards on Fly solo and there are nine. Its other eight reds are its pixel baselines, which menus have
+  outgrown on main as well. They are NOT recorded again here: that is a threshold, and the owner's to say.
+- `check:realrow` wanted a best lap's key to end where it did before a track's own name was put in it (4d94bb7a).
+  `check:hostwhoop` counted Copy link as a second way to fly. `lint:memory` did not know Sunnyfield's inked water.
+- `minigames-check` failed every run that asked for one game's achievements by name, for want of knowing the name.
+
+LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.

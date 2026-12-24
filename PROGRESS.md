@@ -84302,7 +84302,7 @@ On Low, and far off on the rest, a cap was a gnome's hat: a tube's end there is 
 **19:00Z, the bikes: words on the crash pads.** The pads strapped to the trees were the plainest things left beside a track. The middle cushion has a race's own
 words on it (`furniture.js`, `pad`), a quad each in the banners' one draw, and none of a partner's, so their shares are as they were.
 
-**19:20Z, the bikes: only the clouds in view.** GT's find, done here: the heaped clouds stand all the way round the sky and every one was drawn every frame.
+**19:15Z, the bikes: only the clouds in view.** GT's find, done here: the heaped clouds stand all the way round the sky and every one was drawn every frame.
 `skyInView` draws those the lens is on. One page with its clock stopped, the same view with all of them and with those in view, four hills, six ways each: the same
 picture to the pixel on 22 of 24. The other two are the first view on two hills, taken as the page was still settling. 9 to 23 thousand triangles
 fewer a frame. The covers and cards of all ten tracks are new, with the crowd's new hair in them.
@@ -84320,7 +84320,7 @@ fourteen metres of the lens and ahead of it: Motu Mana 11 in a rival's wave and
 49 behind the results, Foghorn Ledge 19 on the player's own and 42 behind the
 results. After: none at either.
 
-A near mark goes down under the water as the surf camera comes from 27 m to 15,
+A near mark goes down under the water as the surf camera comes from 21 m to 12,
 and is up again when it has gone by (`SHY` in `src/maps/surf/fleet.js`). It is
 read ahead of the rider as it was. Only while the surf game has the lens: for a
 quad it stands, for a quad can fly into it. `check:surfsolids` holds both.
@@ -84367,6 +84367,21 @@ three times for a piece of a mark, some two hundred times a second at most, wher
 Checked on the tree joined with the release branch: `minigames-check` drive 72, drivecircuit 20 (one new: 1102 of 8554 under the road before), drivering
 12, gt 64, gtcrash (one new, fails before), downhill, ridetrack, `check:filmed` 54, lints quality, preload, frame, i18n, presets. Not run: `npm run verify`.
 
+## 2026-12-24 19:53Z, the drift game, rounds 28 and 29: the seat's mirrors, and the lesson on a small phone
+
+Mat's words: "keep critically reviewing your work and improving".
+
+- MIRRORS: from the seat the smoke in a mirror began as a row of white balls and ended as a flat white. It begins as a trail along both tyre lines now and
+  grows into lumps drawn one before another, standing on the road (`roadBehind` in `src/game/drift/cabin.js`).
+- THE LESSON CARD (`src/game/lesson.js`, all the ground games): on a phone of 667 by 375 its words ran out of the card and over Restart, and Skip lay under
+  it. Held in the card now, clear of every button, in drift, GT and the bikes. The slide's points and its verdict stand under the card, on a phone held
+  upright too, and the verdict keeps clear of the angle on a big screen.
+- What went wrong on the way: the rule that moved the verdict on a big screen beat the phones' own, and put it over the car there until the pictures of the
+  phones showed it.
+
+Latency: none added. The mirrors are drawn on the same canvas at the same times; the rest is the page's own style.
+Checked: `minigames-check` drivetouch (one new, fails before), gttouch, ridetouch; the joined tree's checks are in the hand over. Not run: `npm run verify`.
+
 ## 2026-12-24, 19:47Z: the night's twenty third version on `test`
 
 5822dca7: the drift's round 24, GT round M, the map library above 1080p, the bikes' third piece with new covers, cards and nine films (board
@@ -84375,6 +84390,18 @@ gttrack, surffilm, lesson-ride, gt, together-shots gate, shelf, track, downhill,
 lint:quality; on 815627f2 also drive, drivetouch, drivecircuit, gtload, gtshots, gthours, gttouch, lesson-drift, lesson-gt, together-shots drift and
 gt, check:filmed, check:venues, check:loud. check:drive was stopped (40 minutes): no car's physics changed since it passed.
 LATENCY: on the real card a slow slide on Low takes 0.4 ms a frame, steady, where the two versions before it took 0.7 in four turns of five.
+
+## 2026-12-24 20:09Z, the drift game, round 30: what a car throws up off the road
+
+- A drift car that ran wide laid white tyre smoke on the grass, or nothing at all. A back wheel on grass or gravel raises dust of that ground now, throws
+  turf or stones up and back, and leaves a rut, more of it the more it slides (`CarFx.from` and `turf`, `src/car/fx.js`). It is the same for the rival and for the
+  film of the run. It asks the road's own ground what is under the wheel, so only a drift place that has one to ask does it (the eight, the circuits, the
+  players' maps). The filmed drift trains and a friend's car are as they were.
+- The flame out of the pipe came out over the back wing on a car going down a hill: it had the height of the car's middle. It has the pipe's.
+
+Latency: none added on the road but two questions of the ground a car a frame, 0.4 to 0.6 us each (measured on three tracks). Off it the dust is the same puffs out of the
+same ring as the smoke, as many at most, and the bits are thirty odd small quads a second a wheel, fourteen on Low. No new draw.
+Checked: `minigames-check` drivecircuit (one new, fails before), drive 72, anywhere. Not run: `npm run verify`.
 
 ## 2026-12-24 19:48Z: the games' pause names the track and speaks the pad (menus)
 
@@ -84424,6 +84451,37 @@ Latency: none to see: two questions to the ground a line laid, only while a tyre
 it and 0.44 to 0.53 without, which is the noise of this machine.
 Checked on the tree joined with the release branch: `minigames-check` gt (one new), gtshots, gtcrash, gtfilm, `lint:preload`. Not run: `npm run verify`.
 
+And the film of the heat played back: at Cannon Reef it opened on a sign from
+edge to edge. That was one of the FAR marks, sixty metres off through a long
+lens, so the first answer, by metres and for the near two only, could not see
+it. All the marks go down now, and by how big they are in the picture. From 27
+to 15 m left one half sunk behind the surfer in a wide shot, which looked like
+a fault, so it is 21 to 12.
+
+## 2026-12-24, 20:06Z: the night's twenty fourth version on `test`
+
+9eb0229d (test c971e840): surf round 9 and drift rounds 25 and 26: the sharp shadow box ahead of the car and the bike, where it had stood 22 m behind;
+smoke that ends in torn streaks; floating signs that go under before the camera is in them. CHECKS on it: verify 18 of 18 (check 1 cannot run),
+minigames-check drive, drivetouch, drivering, drivecircuit, gt, gtload, gtshots, gtcrash, gthours, surf, surftouch, surffilm, ride, ridetrack,
+ridetouch, rideloads, film, downhill, fit, together-shots drift, gt, downhill, surfroom, check:filmed, check:venues, check:gt, check:surfsolids,
+check:downhill, lint:quality. LATENCY: no draw, pass or buffer more; the box is moved, not grown. The real card's paired times for it are being taken.
+
+Joined after it, for the twenty fifth: the pause names the pad's own buttons and its game and track; GT rounds N and O (clouds no longer tear when the
+lens is by a wall, tyre lines on the road, a yellow flag only for a car that has stood); drift 28 and 29 (smoke in the mirrors, the first lesson's
+words inside their card on a small phone); surf's signs by their size in the picture.
+
+**19:35Z, the bikes: two things found by looking again.** THE VIEW IN A BEND. The lens looks round a corner so that the way out of a hairpin is in the picture
+(`swing` in ride.js), and it did so by nearly as much in an open bend that hides nothing: 17 degrees at Raijin Ridge's long right hander. The bike was leaning
+right and going where it should, and its front wheel stood out to the left of the picture, so it read as steering out of the corner it leans into. It comes in later and
+steeper now: 8 degrees there, and a hairpin's as before, looked at on Steinbock and Pic de l'Ours. THE WISTERIA over Sakamichi's lane was three smooth eggs on
+a string. It is ropes of petals (`ropeOf` in nature.js), at a quarter of the triangles. Low has none, as before.
+
+**19:55Z, the bikes: the film's lenses and the banners.** Two stills in sixteen of a whole film of Raijin Ridge were the back of a banner with a helmet going along
+the top. A fixed lens asks whether the solids let it see the rider (`sideShot` in ride.js), and all that is solid in a barrier is two rails, which hide nothing. It
+asks about the banner between them now, down to the bike's axles (`behindBanner`), and a place behind one counts against it as somebody's head does. How
+often the bike was behind one, of 20 places along each stretch: Sakamichi 25 in 100 before and 3 after, Raijin 23 and 1, the eight copies 0 to 3 both.
+It is asked once a stretch, in a film, so nothing is asked while riding. rideloads has a check of it on each hill it loads.
+
 ## 2026-12-24, 20:12Z: GT, night round P: a check that round N left red, and all nine circuits in full
 
 - CORRECTION TO ROUND N. It says `check:gt --map=gtring` passed 281. The tree that was committed does not: "no lens of the film ends up inside a
@@ -84436,6 +84494,12 @@ Checked on the tree joined with the release branch: `minigames-check` gt (one ne
 
 Latency: none, a word of `export`.
 
+Joined as well: the bikes' fourth piece (the view behind keeps with the bike in a bend, a film's fixed cameras are not behind a banner, wisteria as
+petals, the nine films shot again), GT round P (the film's side lens is checked at its own height; check:gt failed one line on rounds N and O for a
+height written in the check, and the camera was right), drift round 30 (dust and a rut of the ground a car is on, the flame at the pipe on a hill).
+On the real card, Medium, 1080p, against 5822dca7: GT 0.5 ms a frame both, bikes 0.6 ms both, so the shadow box moved ahead costs nothing, and no seam
+shows at three tracks on High.
+
 ## 2026-12-24, 20:18Z: GT, night round Q: one word about steering at a time
 
 - A newcomer with all of the help read "Turn through the bend, and stay on the road" on the lesson's card and "Steer into the bends yourself to go
@@ -84444,4 +84508,5 @@ Latency: none, a word of `export`.
   the scene `gt` for it first, which does not hold the check, and its "all passed" said nothing.)
 
 Latency: none, one read of a flag in a branch that ends the first time it is taken.
-Checked: `minigames-check` gt, gtshots, gttouch, gtwheel, lesson-gt. Not run: `npm run verify`.
+Checked: `minigames-check` gt, gtshots, gttouch, gtwheel, lesson-gt; on the tree joined with the release branch gt, gtshots, lesson-gt and
+`lint:preload`. Not run: `npm run verify`.

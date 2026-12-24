@@ -81927,3 +81927,9 @@ LATENCY: none added. Nothing here runs in flight.
   surf spots a collision question takes 0.2 to 0.8 thousandths of a millisecond more, timed in Node by that thread.
 - Checks on this tree: `minigames-check` for ride, rideloads, downhill, surf, tracks, film and menu, `check:rounds`,
   `check:surfsolids`, `check:pagemonkey`, `check:builder`, `lint:preload` and `npm run verify`, 18 of 18 that can run here.
+
+## 2026-12-24: the owner's word on the small rise at the surf spots
+
+- Asked whether solid roofs, rocks and cliffs at four surf spots may cost under 0.001 ms a frame beside one, timed without a
+  graphics card, the owner said "yes" (04:01Z). That settles the rise for main. It is not the word to push to main, which
+  is still held.

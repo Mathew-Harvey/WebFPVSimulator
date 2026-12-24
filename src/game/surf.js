@@ -1401,9 +1401,19 @@ export class Surf {
     return !this.shared && Boolean(this.env.toTrack && this.env.pickTrack);
   }
 
-  changeTrack() {
+  /* From the pause the wave is picked already (Ui.changeTrack), and the set
+   * up page comes with it chosen. From the results it is asked over it. */
+  changeTrack(picked = null) {
     this.setUp();
-    const row = this.setup ? this.page().rows.find((r) => r.name === 'Track') : null;
+    if (!this.setup) {
+      return;
+    }
+    if (picked) {
+      this.spot = picked.map;
+      this.setup.draw();
+      return;
+    }
+    const row = this.page().rows.find((r) => r.name === 'Track');
     if (row && row.open) {
       row.open();
     }

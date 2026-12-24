@@ -1104,9 +1104,19 @@ export class Ride {
     return Boolean(this.env.toTrack && this.env.pickTrack) && !(this.env.room && this.env.room());
   }
 
-  changeTrack() {
+  /* From the pause the track is picked already (Ui.changeTrack), and the set
+   * up page comes with it chosen. From the results it is asked over it. */
+  changeTrack(picked = null) {
     this.setUp();
-    const row = this.sheet ? this.trackRow()[0] : null;
+    if (!this.sheet) {
+      return;
+    }
+    if (picked) {
+      this.track = picked.map;
+      this.sheet.draw();
+      return;
+    }
+    const row = this.trackRow()[0];
     if (row) {
       row.open();
     }

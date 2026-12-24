@@ -1793,6 +1793,103 @@ async function sceneOverPause() {
   }
 }
 
+/* Change track from the pause, in each game: the list is over the pause and the
+ * run waits under it. Back is the pause again with the run as it was, the track
+ * already underfoot drives on, and only another track ends the run, on its set
+ * up page with that track chosen. It used to give the run up for the set up page
+ * before a track had been picked, GT's race as soon as the row was pressed. */
+async function scenePauseTrack() {
+  const GAMES = [
+    ['gtring', 'Ryusei Ring', 'Reiho Speedway', 'Pick this track'],
+    ['drhoshi', 'Hoshizaka Drift Park', 'Kirigaoka Circuit', 'Pick this track'],
+    ['dhsteps', 'Sakamichi Steps', 'Raijin Ridge', 'Pick this track'],
+    ['surf', 'Ryujin Point', 'Cannon Reef', 'Pick this wave'],
+  ];
+  for (const [map, here, other, pick] of GAMES.filter(([m]) => onMap(m))) {
+    console.log(`pausetrack: Change track from the pause, on ${map}`);
+    const { page, ev, until } = await flying(map);
+    const state = () => ev("const r = window.__ride(); return `${window.__ui.screen} ${r ? r.state : 'gone'} ${r && (r.sheet || r.setup) ? 'set up' : 'no page'}`;");
+    const open = async () => {
+      if (await ev('return window.__ui.screen') !== 'paused') {
+        return false;
+      }
+      await ev("[...document.querySelectorAll('.screen-paused .row')].find((e) => /^Change track/.test(e.textContent.trim())).click(); return 1;");
+      const up = await until("return Boolean(document.querySelector('.tp-page'));", 15000);
+      await sleep(700);
+      return up;
+    };
+    const press = (sel, text) => ev(`[...document.querySelectorAll('.tp-page ${sel}')].find((e) => e.textContent.includes(${JSON.stringify(text)}))?.click(); return 1;`);
+    const pause = async () => {
+      await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+      await until("return window.__ui.screen === 'paused';", 5000);
+      await sleep(400);
+    };
+    try {
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until("return Boolean(window.__ride() && document.querySelector('.gs.is-setup .gs-go'));", 60000);
+      await sleep(500);
+      await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+      await until('const r = window.__ride(); return !r.sheet && !r.setup;', 10000);
+      await sleep(300);
+      await pause();
+      if (map === 'gtring') {
+        /* the race's title card is up for the flyby at the start */
+        const card = await ev("const e = document.querySelector('.gt-plate'); return `${e.classList.contains('on')} ${getComputedStyle(e).visibility}`;");
+        check('a pause in the first seconds hides the race\'s title card', card === 'true hidden', card);
+      }
+      const was = await state();
+      check('the list opens over the pause', await open(), await state());
+      check('and the run is still under it', await state() === was, `${was} to ${await state()}`);
+      await page.tap('Escape');
+      await until("return !document.querySelector('.tp-page');", 5000);
+      await sleep(400);
+      check('Back is the pause, with the run as it was', await state() === was, `${was} to ${await state()}`);
+      if (map === 'gtring') {
+        /* a pad's B is Back too, and only Back */
+        await ev("window.__pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__pad, null, null, null] }); return 1;");
+        const b = async (down) => {
+          await ev(`window.__pad.buttons[1] = { pressed: ${down}, value: ${down ? 1 : 0} }; window.__pad.timestamp += 1; return 1;`);
+          await sleep(500);
+        };
+        await open();
+        await b(false);
+        await b(true);
+        await b(false);
+        await sleep(600);
+        const left = await ev("return Boolean(document.querySelector('.tp-page'));");
+        check('a pad\'s B is Back to the pause too', !left && await state() === was, `${left ? 'list still up, ' : ''}${await state()}`);
+      }
+      await open();
+      await press('.tp-card', here);
+      await press('button', pick);
+      await until("return window.__ui.screen === 'flight';", 8000);
+      await sleep(300);
+      const on = await state();
+      check('the track already underfoot drives on', /^flight /.test(on) && / no page$/.test(on), on);
+      if (map === 'drhoshi') {
+        await pause();
+        await open();
+        await until("const b = document.querySelector('.tp-page .tp-row b'); return Boolean(b && b.textContent !== '\\u2026');", 30000);
+        await ev("[...document.querySelectorAll('.tp-page .tp-row button')].pop().click(); return 1;");
+        await press('button', pick);
+        check('another stretch of the same road ends the run too', await until("const r = window.__ride(); return window.__ui.screen === 'flight' && Boolean(r.sheet);", 15000), await state());
+        await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+        await until('return !window.__ride().sheet;', 10000);
+        await sleep(300);
+      }
+      await pause();
+      await open();
+      await press('.tp-card', other);
+      await press('button', pick);
+      check('another track ends the run, on its set up page', await until(`const r = window.__ride(); const p = document.querySelector('.gs.is-setup'); return Boolean(window.__ui.screen === 'flight' && (r.sheet || r.setup) && p && p.textContent.includes(${JSON.stringify(other)}));`, 15000), await state());
+      const errs = pageErrors(page);
+      check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 /* The ride on the glass: the drag that steers and the two pads. */
 async function sceneRideTouch() {
   for (const [w, h] of [[844, 390], [1024, 768], [390, 844], [740, 360], [360, 640]]) {
@@ -6304,6 +6401,7 @@ try {
   if (wanted('rideloads')) await sceneRideLoads();
   if (wanted('ridebreaks')) await sceneRideBreaks();
   if (wanted('overpause') || ['gtring', 'drift'].map((id) => picked(`overpause-${id}`)).some(Boolean)) await sceneOverPause();
+  if (wanted('pausetrack')) await scenePauseTrack();
   if (wanted('fit')) await sceneFit();
   if (wanted('ridetouch')) await sceneRideTouch();
   if (wanted('ridetrack')) await sceneRideTrack();

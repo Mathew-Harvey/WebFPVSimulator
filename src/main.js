@@ -13276,7 +13276,7 @@ export async function boot({ loading, bootStart, mapId }) {
       filmRoundHud().openResults();
     }
   };
-  ui.onRide = (what) => {
+  ui.onRide = (what, picked = null) => {
     if (what === 'start') {
       rideStart();
     } else if (what === 'stop') {
@@ -13290,7 +13290,7 @@ export async function boot({ loading, bootStart, mapId }) {
         rideGame.garage();
       }
     } else if (rideGame && what === 'track' && rideGame.changeTrack) {
-      rideGame.changeTrack();
+      rideGame.changeTrack(picked);
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
     } else if (rideGame && what === 'controls' && rideGame.controls) {

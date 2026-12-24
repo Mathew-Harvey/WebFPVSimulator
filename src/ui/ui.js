@@ -15869,9 +15869,16 @@ export class Ui {
   async changeTrack(kind) {
     const game = kind === 'gt' ? 'car' : kind;
     if (this.riding && !this.roomInfo) {
+      /* The list goes over the pause and the run waits under it: Back is the
+       * pause again. The track already underfoot drives on, and only another
+       * one ends the run, on its set up page. */
+      const picked = await this.trackOver(game, { at: this.settings.map, only: true });
+      if (!picked || this.screen !== 'paused') {
+        return;
+      }
       this.act('resume');
-      if (this.onRide) {
-        this.onRide('track');
+      if ((picked.map !== this.settings.map || picked.restretched) && this.onRide) {
+        this.onRide('track', picked);
       }
       return;
     }

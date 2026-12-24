@@ -138,6 +138,8 @@ const CSS = `
 @media (max-width: 640px) and (min-height: 481px) {
   .gs.is-setup, .is-riding .gs { top: 90px; max-height: calc(var(--vh) - 108px); transform: rotate(-.6deg); }
   .is-riding .gs.ride-done { max-height: calc(var(--vh) - 96px); }
+  /* the smallest: there is only Pause in the corner by then, and it is short */
+  @media (max-width: 385px) and (max-height: 700px) { .is-riding .gs.ride-done { top: 50px; max-height: calc(var(--vh) - 56px); } .is-riding .gs.ride-done .gs-foot button { min-height: 40px; padding-block: 6px; } }
   .gs.is-setup .gs-row > b > button.gs-open { min-height: 44px; }
   .gs.is-setup.is-low .gs-title { display: inline-flex; margin: 0 0 2px 10px; font-size: 24px; vertical-align: middle; } .gs.is-setup.is-low .gs-line { display: none; }
   .gs.is-setup.is-low .gs-row small { line-height: 1.12; } .gs.is-setup.is-low .gs-foot { margin-top: 4px; }

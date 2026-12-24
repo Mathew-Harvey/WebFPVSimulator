@@ -21,6 +21,7 @@
 
 import * as THREE from 'three';
 import { CarFx } from '../../car/fx.js';
+import { tyreGround } from '../../maps/gtring/ground.js';
 import { P, isOver } from '../../car/drawncar.js';
 import { Loose } from '../../car/loose.js';
 import { nearest, ring } from '../../maps/gtring/course.js';
@@ -50,6 +51,9 @@ export class TrackFx {
     this.fx = new CarFx({
       light: 0xfff6e6, shade: 0xa9a2c8, ink: 0x3a3450, most: quality === 'low' ? 160 : (quality === 'medium' ? 280 : 420),
     });
+    /* tyre lines and ruts on the road itself: on the plane of the car, one in
+     * five of them at Mount Banksia had an edge under it */
+    this.fx.roads = tyreGround;
     this.root = this.fx.group;
     /* bits a second off each back wheel, and which of the cars is one's own,
      * whose cloud is kept off it (../../car/fx.js) */

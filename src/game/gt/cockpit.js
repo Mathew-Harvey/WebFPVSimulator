@@ -784,33 +784,34 @@ export class Cockpit {
         g.fill();
       }
     }
-    /* clear of the wheel's own face, which is over the foot of the screen */
+    /* clear of the wheel's own face, which is over the foot of the screen, and right of the
+     * middle of it: the thumb over its left was on the first figure of the speed */
     g.lineJoin = 'round';
     g.fillStyle = up ? '#ff4a3a' : '#fbf3e2';
     g.beginPath();
-    g.moveTo(152, 46);
-    g.lineTo(240, 46);
-    g.lineTo(231, 146);
-    g.lineTo(143, 146);
+    g.moveTo(170, 46);
+    g.lineTo(258, 46);
+    g.lineTo(249, 146);
+    g.lineTo(161, 146);
     g.fill();
     g.fillStyle = INK;
     g.textAlign = 'center';
     g.font = '900 italic 104px Arial Black, Arial, sans-serif';
-    g.fillText(gear, 189, 133);
+    g.fillText(gear, 207, 133);
     g.fillStyle = '#fbf3e2';
     g.font = '900 italic 46px Arial, sans-serif';
-    g.fillText(v, 96, 84);
-    g.fillText(D.place, 290, 84);
+    g.fillText(v, 114, 84);
+    g.fillText(D.place, 306, 84);
     g.font = '700 24px Arial, sans-serif';
     g.fillStyle = '#a9bfe6';
-    g.fillText(D.lap, 284, 110);
+    g.fillText(D.lap, 300, 110);
     /* (how far up or down on the best lap, while there is one to be up on:
      * lower than this the horn of the wheel is in the way) */
     if (D.said) {
       g.fillStyle = D.delta < 0 ? '#58e6a8' : '#ff8d78';
       g.font = '900 25px Arial, sans-serif';
     }
-    g.fillText(D.said || 'km/h', 100, 110);
+    g.fillText(D.said || 'km/h', 118, 110);
     this.tex.needsUpdate = true;
   }
 

@@ -983,7 +983,7 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     const over = await ev("return window.__ui.items().map((i) => i.label).join(',')");
     check('the pause has the round\'s results', over.split(',').includes('Results'), over);
     await ev("window.__ui.act('resume'); return 1;");
-    check('and resuming leaves the view clear', await until("return window.__ui.screen === 'flight' && document.querySelector('.df-result').classList.contains('is-off') && !document.querySelector('.df-note').classList.contains('is-off')", 3000));
+    check('and resuming leaves the view clear', await until("return window.__ui.screen === 'flight' && document.querySelector('.df-result').classList.contains('is-off') && !document.querySelector('.df-note').classList.contains('is-off')", 3000), await ev("return [window.__ui.screen, document.querySelector('.df-result').className, document.querySelector('.df-note').className].join(', ');"));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('fight-results'); return 1;");
     check('and the pause\'s Results opens the table', await until("return window.__ui.screen === 'flight' && !document.querySelector('.df-result').classList.contains('is-off')", 3000));
     await page.tap('KeyF');
@@ -1011,6 +1011,9 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     } else {
       /* the table's own Leave is the way out of the game, as on the game's results */
       await ev("window.__ui.act('resume'); return 1;");
+      /* a take runs from the first step after the pause: cut before it, there
+       * was nothing to cut, and the round went on */
+      await until(`${G} return g.film.film ? g.film.film.running : g.film.running;`, 10000);
       await ev(`${G} g.takeFrom -= g.takeMs + 1000; window.__filmCut(); return 1;`);
       check('and that take ends its round too', await until(`${G} return g.over;`, 10000));
       await noteThenTable(ev, until);
@@ -4265,6 +4268,10 @@ async function sceneGtShots() {
     await run(260);
     /* a race that is over a hundred metres on */
     const over = await ev(`${RIDES} ${DRIVE} ${GR} const f = r.frame; r.frame = window.__go; r.laps = 1; r.race.laps = 1; window.__stopAt = (g) => g.flagAt > 0; await window.__lapAt(200, 0.93); window.__stopAt = null; r.frame = f; return { flag: r.flagAt, end: r.endAt, home: r.home };`);
+    /* what twelve cars left on it, laid on the road and not on their own planes */
+    const laid = await ev(`${GR} const { tyreGround } = await import('/src/maps/gtring/ground.js'); const { sPos, sDark, sAll, sMesh } = r.fx.fx; const ask = tyreGround(); const o = {}; let n = 0; let under = 0; let high = 0;
+      for (let i = 0; sMesh && i < sAll * 4; i += 1) { if (sDark.array[i] < 0.02) continue; const [x, y, z] = sPos.array.subarray(i * 3, i * 3 + 3); ask(x, z, o); n += 1; under += y < o.y ? 1 : 0; high += y > o.y + 0.06 ? 1 : 0; } return { n, under, high, sets: Boolean(sMesh) };`);
+    check('the lines and the ruts of a race lie on the road, not under it', !laid.sets || (laid.n > 200 && laid.under < laid.n * 0.005 && laid.high < laid.n * 0.02), JSON.stringify(laid));
     check('over the line', over.flag > 0 && over.end > over.flag + 3 && over.home === true, JSON.stringify(over));
     await run(20);
     const still = await see();
@@ -4588,6 +4595,18 @@ async function sceneGtLoad() {
         }
         Object.assign(o.geometry.drawRange, was); return { least, lost };`) : null;
       check('and only those the lens is on', Boolean(some) && some.lost === 0 && some.least > 0 && some.least < 0.5, JSON.stringify(some));
+      /* beside a wall the lens comes down to a centimetre, and what is far off
+       * has few steps of depth left: clouds and sky came through each other in
+       * shreds. The sky by itself, drawn from both */
+      const torn = up ? await asks(page).ev(`const T = await import('three'); let dome = null; let heaps = null;
+        window.__mapScene().traverse((o) => { if (o.name === 'comicCumulus') heaps = o; else if (o.material && o.material.uniforms && o.material.uniforms.uTop) dome = o; });
+        const W = 480; const H = 270; const R = new T.WebGLRenderer(); R.setSize(W, H); const S = new T.Scene(); const at = heaps.getWorldPosition(new T.Vector3());
+        for (const o of [dome, heaps]) { const m = new T.Mesh(o.geometry, o.material.clone()); m.renderOrder = o.renderOrder; m.frustumCulled = false; m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld).setPosition(at); S.add(m); }
+        const far = dome.geometry.parameters.radius * 1.8; const rt = new T.WebGLRenderTarget(W, H, { depthTexture: new T.DepthTexture(W, H, T.UnsignedIntType) }); const range = { ...heaps.geometry.drawRange }; heaps.geometry.setDrawRange(0, Infinity);
+        const look = (near, k) => { const c = new T.PerspectiveCamera(70, W / H, near, far); c.position.copy(at); c.lookAt(at.x + Math.cos(k) * 9, at.y + 3.4, at.z + Math.sin(k) * 9); c.updateMatrixWorld(true); R.setRenderTarget(rt); R.clear(); R.render(S, c); const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(rt, 0, 0, W, H, px); return px; };
+        let odd = 0; let kinds = 0; for (let k = 0; k < 6; k += 1) { const a = look(0.2, k * 1.047); const b = look(0.01, k * 1.047); const seen = new Set(); for (let i = 0; i < a.length; i += 4) { if (Math.abs(a[i] - b[i]) > 12) odd += 1; seen.add(a[i] >> 3); } kinds = Math.max(kinds, seen.size); }
+        Object.assign(heaps.geometry.drawRange, range); rt.dispose(); R.dispose(); return { odd, kinds };`) : null;
+      check('nor are they torn by it with the lens beside a wall', Boolean(torn) && torn.kinds > 3 && torn.odd < 40, JSON.stringify(torn));
       /* a braking board has a back of its own: from the far side it was the
        * same number the wrong way round */
       const boards = up ? await asks(page).ev(`const { cellOf } = await import('/src/maps/gtring/prints.js'); const cells = ['b200', 'b150', 'b100'].map(cellOf); let n = 0; let bare = 0;
@@ -4700,6 +4719,16 @@ async function sceneGtWheel() {
       for (let k = -24; k <= 24; k += 1) { const a = (4.7 * k) / 24; c.arms(a, 1); c.arms(a, 1); c.arms(a, 1); for (let i = 0; i < 2; i += 1) { A.getMatrixAt(i, m); for (let q = 0; q < at.count; q += 1) { const h = up(v.fromBufferAttribute(at, q).applyMatrix4(m)); if (h > most) { most = h; where = a; } } elbow = Math.max(elbow, v.set(1, 0, 0).applyMatrix4(m).distanceTo(c.elbow[i])); strays = Math.max(strays, c.elbow[i].distanceTo(c.sits[i])); } }
       c.arms(was, 1); c.arms(was, 1); return JSON.stringify({ most, where, elbow, strays });`));
     check('no arm across the glass at any turn of the wheel, and each elbow stays by the seat', arms.most < -0.12 && arms.elbow < 0.001 && arms.strays < 0.1, JSON.stringify(arms));
+    /* how fast is there to be read with the wheel straight or nearly, as it is
+     * down a straight and through a quick bend: no thumb and no horn of the
+     * wheel between the eye and any figure of it */
+    const read = JSON.parse(await ev(`${GR} const T = await import('three'); const c = r.cockpit; const g = c.g; const put = g.fillText; let x = 0; let w = 0; let y = 0;
+      g.fillText = function (t, a, b) { if (String(t) === '288') { x = a; y = b; w = g.measureText(t).width; } return put.call(g, t, a, b); };
+      c.read(5, '6', '288', { place: 'P8', lap: '1/3', said: '', delta: 0 }); delete g.fillText;
+      const was = c.wheel.rotation.x; const eye = c.group.localToWorld(c.eye.clone()); const ray = new T.Raycaster(); const out = [];
+      for (const turn of [-0.24, -0.16, -0.08, 0, 0.04, 0.08]) { c.wheel.rotation.x = turn; c.group.updateMatrixWorld(true); let hid = 0; for (const u of [-0.5, -0.25, 0, 0.25, 0.5]) for (const v of [4, 30]) { const at = c.screen.localToWorld(new T.Vector3(((x + u * w) / 384 - 0.5) * 0.25, (0.5 - (y - v) / 192) * 0.125, 0)); const far = at.distanceTo(eye); ray.set(eye, at.sub(eye).normalize()); ray.far = far - 0.002; hid += ray.intersectObjects([c.wheel, c.gloves], true).length ? 1 : 0; } out.push(hid); }
+      c.wheel.rotation.x = was; return JSON.stringify({ x, w: Math.round(w), out });`));
+    check('how fast is not under a thumb', read.x > 0 && read.out.every((n) => n === 0), JSON.stringify(read));
     /* drawn, and for what it cost when it was boxes: six draws, and every
      * corner of it somewhere on its own sheet */
     const made = JSON.parse(await ev(`${GR} const c = r.cockpit; let draws = 0; let tri = 0; let bad = 0; let off = 0; const plain = [];

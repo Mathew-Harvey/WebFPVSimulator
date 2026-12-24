@@ -84385,3 +84385,41 @@ Seen while there: the bar over a game's pause said Paused above the card's own l
 Checked with a faked pad on a downhill ride: Start pauses and the line reads A and B, a key turns it to Enter and Esc, the d-pad turns it back. minigames-check menu, afterpause, overpause, ride, film, controls, frontdoor pass; padnav-check, lint:preload, lint:i18n pass. Not checked: a real pad in a hand.
 
 Latency: none in flight. The foot line is not painted while flying.
+
+## 2026-12-24, 19:55Z: GT, night round N: a torn sky, a speed under a thumb, and a yellow flag for nothing
+
+- CLOUDS TORN TO SHREDS when the lens is close to a wall, on every circuit, in the film and with a quad, and the same on the bikes' tracks. There the
+  near plane comes down to a centimetre (`fpvNear`, `src/main.js`), one step of the depth buffer two kilometres out is then over twenty metres, and
+  the clouds stood fourteen in front of the dome. They stand eight steps in front of it now, whatever a step is (`polygonOffsetUnits`, in `skyOver`
+  and `heapsLast`). The new check draws the sky from both near planes on eleven tracks: 199 to 820 pixels differed on the base, none now.
+- HOW FAST, on the dash, had its first figure under the thumb and the horn of the wheel through any quick right hander. The gear, the speed and the
+  place are 18 of 384 to the right. Checked by asking what is between the eye and each figure, from the wheel straight to five degrees right and
+  fourteen left. My first check asked only with the wheel straight, and passed on the base too: it was no evidence until it turned the wheel.
+- YELLOW FLAG: CAR STOPPED AHEAD was shown for the ordinary queue into a first hairpin. A car is stopped after 1.2 seconds of it, not at once; one
+  facing the wrong way is still at once.
+- THE FILM'S SIDE CAMERA was so near that half the picture was one colour of paint. It stands half a metre further off: both wheels, the number and
+  the road.
+- LOOKED INTO AND LEFT: rivals at 15 to 25 km/h through the first hairpin of the first lap at Ardennes and Eifelwald Short, for two to four seconds a
+  car. One car alone takes them at 46. Each follower in a hairpin goes a little slower than the one before it (`driver.js`, `tight`), which adds up
+  over twelve, but with that eased or gone the queue was still there (1.4 to 2.6 s a car) and contacts went from 11 to as many as 29 in eight races.
+  It is twelve cars in one tight bend.
+- The random presser (`ride-monkey.js`) for 90 seconds on three circuits, and `ride-fuzz --game=gt` on nine: nothing broke.
+
+Latency: none. A fixed offset in the clouds' own draw, no draw or pass more; one number a car in the flag, asked ten times a second.
+Checked on the tree joined with the release branch: `minigames-check` gt, gtshots, gtfilm, gtquad, gttouch, gtwheel (one new), gtcrash, ride,
+`lint:preload`; before the join gtload (one new on eleven tracks) and `check:gt --map=gtring` 281 (one new). gtquad failed four times in nine, on this
+tree, on the release branch and on mine alone: it cut a take before the take had begun, which a slow frame after the pause lets happen. It waits
+for the take now and passed twice. "Resuming leaves the view clear" failed among those too, cause not found; it prints what was up from now on. Not
+run: `npm run verify`.
+
+## 2026-12-24, 20:00Z: GT, night round O: tyre lines on the road, and the drift cars' shadow fix looked at from a race
+
+- TYRE LINES AND RUTS LIE ON THE ROAD. They were laid on the plane of the car that made them. After eighty seconds of twelve cars, corners of them
+  under the road: Mount Banksia 1000 of 5380, Ryusei 350 of 4548, Eifelwald 365 of 5008, Golden Ridge 165 of 4990. With the drift cars' new
+  `fx.roads` given the race's own ground: 0, 3, 0 and 0. A new check in `minigames-check` gt counts them after a race.
+- The sharp shadow box, which lay behind the driver until the drift thread's fix in `light.js`, is 23 m ahead of the lens here. A race from the seat and
+  a hit at 45 m/s looked at on High: nothing wrong seen.
+
+Latency: none to see: two questions to the ground a line laid, only while a tyre lays one. A race of twelve is 0.33 to 0.52 ms of script a frame here with
+it and 0.44 to 0.53 without, which is the noise of this machine.
+Checked on the tree joined with the release branch: `minigames-check` gt (one new), gtshots, gtcrash, gtfilm, `lint:preload`. Not run: `npm run verify`.

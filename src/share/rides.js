@@ -165,7 +165,14 @@ export async function fetchRides({
   if (id) {
     q.set('id', id);
   }
-  return ask(`${origin}/api/rides?${q}`, { signal: AbortSignal.timeout(BOARD_READ_TIMEOUT_MS) });
+  const list = await ask(`${origin}/api/rides?${q}`, { signal: AbortSignal.timeout(BOARD_READ_TIMEOUT_MS) });
+  /* An answer with no list in it is no answer (a proxy's page, a board halfway
+   * through a deploy). Handed on, it stopped the results card in the middle of
+   * painting itself, with "Reading the list" on it for good. */
+  if (!Array.isArray(list.world)) {
+    throw new Refused(AWAY, 'AWAY');
+  }
+  return { ...list, local: Array.isArray(list.local) ? list.local : [] };
 }
 
 export async function postRide(ride, origin = boardOrigin()) {

@@ -510,6 +510,25 @@ const fog = (tier) => `
 const SATURATE = 'c = mix( vec3( l ), c, uSaturation );';
 const INKED = 'gl_FragColor = vec4( mix( col, line, clamp( edge, 0.0, 1.0 ) ), 1.0 );';
 export const GRASS_CODE = 0.1;
+/*
+ * WHERE A WOOD LETS THE SUN DOWN. A tree's shadow is drawn with a solid shape,
+ * so under a stand of them the ground was one flat dark from edge to edge, and
+ * no wood is. What casts has holes in it, the same ones through every tree
+ * between a place and the sun because they are laid out as the sun sees them:
+ * some a hand across and some a stride, close together here and none there.
+ * Nothing is asked of a pixel of the picture: the holes are in the shadow maps.
+ */
+export const FLECKS = {
+  vary: 'varying vec2 vDhFleck;',
+  put: (at) => `{ vec3 dhFx = normalize( cross( vec3( 0.0, 1.0, 0.0 ), uDhSun ) );
+    vDhFleck = vec2( dot( ${at}, dhFx ), dot( ${at}, cross( uDhSun, dhFx ) ) ); }`,
+  cut: `{ vec2 q = vDhFleck;
+    vec2 w = q + 0.5 * vec2( sin( q.y * 1.13 + 0.6 ), sin( q.x * 0.91 ) ) + 0.17 * vec2( sin( q.y * 3.7 ), sin( q.x * 4.3 + 1.0 ) );
+    float a = sin( w.x * 1.7 + 1.9 * sin( w.y * 0.47 ) ) * sin( w.y * 1.25 + 2.1 * sin( w.x * 0.39 + 2.0 ) );
+    float b = sin( q.x * 0.19 + 1.1 * sin( q.y * 0.13 ) ) * sin( q.y * 0.17 + 0.9 );
+    a += 0.34 * sin( w.x * 4.9 + w.y * 2.6 ) * sin( w.y * 5.3 - w.x * 1.9 );
+    if ( a > 0.7 - 0.5 * b ) discard; }`,
+};
 /* And a dug trail's own (real/paint.js): under the comic layer's codes. */
 export const DIRT_CODE = 0.18;
 const SMOOTHED = 'gl_FragColor = vec4( ( lB < lMin || lB > lMax ) ? rgbA : rgbB, 1.0 );';
@@ -520,6 +539,9 @@ export function gradeOf(post, sky) {
     g.uniforms.uLift.value = sky.grade.lift;
     if (g.fragmentShader.includes(SATURATE)) {
       g.fragmentShader = g.fragmentShader.replace(SATURATE, `c = max( c, vec3( 0.0 ) );
+      ${sky.grade.open ? `/* the darks opened, and what is ink left as it is: a trail in the
+       * shade of a wood was as dark as the lines drawn round it */
+      { float dhD = dot( c, vec3( 0.3, 0.55, 0.15 ) ); c *= 1.0 + ${sky.grade.open.toFixed(2)} * smoothstep( 0.002, 0.01, dhD ) * ( 1.0 - smoothstep( 0.014, 0.075, dhD ) ); }` : ''}
       { vec3 dhC = sqrt( c ); c = mix( dhC, dhC * dhC * ( 3.0 - 2.0 * dhC ), 0.24 * step( dhC, vec3( 1.0 ) ) ); c *= c; }
       ${SATURATE}`);
       g.needsUpdate = true;
@@ -604,6 +626,26 @@ function sunInSky(scene, dir, warm) {
         }
         ${SKY_OUT}`);
     m.needsUpdate = true;
+  });
+}
+
+/*
+ * THE HEAPED CLOUDS, after the dome and at the back of everything. They are
+ * drawn before it by themselves and write no depth, so with the dome moved to
+ * the end every one of them was made, lit, drawn and then painted over, and
+ * the hills stood under an empty sky. Found by the surf and the GT for their
+ * own. `turn` is how far round they go, so one stands over the way down.
+ */
+export function heapsLast(scene, camera, turn = 0) {
+  scene.traverse((o) => {
+    if (o.name !== 'comicCumulus') {
+      return;
+    }
+    const m = o.material;
+    o.renderOrder = 4;
+    m.vertexShader = m.vertexShader.replace(/gl_Position = projectionMatrix \* (\w+);/, (all, at) => `gl_Position = projectionMatrix * vec4( ${at}.xyz * ( ${(camera.far * 0.545).toFixed(1)} / length( ${at}.xyz ) ), 1.0 );`);
+    m.needsUpdate = true;
+    o.parent.rotation.y = turn;
   });
 }
 
@@ -751,8 +793,22 @@ function followed(renderer, half, tier, toSun, u) {
   };
   look();
   const mat = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
+  /* and a wood's, which lets some of the sun through */
+  const holed = mat.clone();
+  holed.onBeforeCompile = (shader) => {
+    shader.uniforms.uDhSun = u.uDhSun;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
+uniform vec3 uDhSun;
+${FLECKS.vary}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+  ${FLECKS.put('( modelMatrix * vec4( transformed, 1.0 ) ).xyz')}`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+${FLECKS.vary}`)
+      .replace('void main() {', `void main() {
+  ${FLECKS.cut}`);
+  };
+  holed.customProgramCacheKey = () => 'dhHoled';
   const scene = new THREE.Scene();
-  scene.overrideMaterial = mat;
   scene.matrixWorldAutoUpdate = false;
   const HALF = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5 - 0.0006, 0, 0, 0, 1);
   const list = [];
@@ -822,7 +878,7 @@ function followed(renderer, half, tier, toSun, u) {
         root.traverse((o) => {
           /* a wood casts its plain trees: the same outline for a tenth of it */
           if (o.isMesh && !o.isInstancedMesh && o.geometry && o.material && o.material.name !== 'shadowProxy' && !o.material.transparent && !/glass|decal/i.test(o.material.name || '') && !/chalk|boards|road/.test(o.name)) {
-            const mesh = new THREE.Mesh(o.geometry, mat);
+            const mesh = new THREE.Mesh(o.geometry, o.name === 'trees outline' ? holed : mat);
             mesh.matrixAutoUpdate = false;
             mesh.matrixWorld.copy(o.matrixWorld);
             mesh.frustumCulled = false;
@@ -876,6 +932,7 @@ function followed(renderer, half, tier, toSun, u) {
     },
     dispose() {
       mat.dispose();
+      holed.dispose();
       for (const m of maps) {
         m.depth.dispose();
         m.rt.dispose();

@@ -601,6 +601,33 @@ function tape(B, K) {
   }
 }
 
+/*
+ * A STEP BACK UP THE BANK. Off the trail's level a watcher at the tape is at a
+ * rider's shoulder, but on the high side their boots are at the rider's eye:
+ * from the helmet they were giants cut off at the waist by the picture's edge.
+ * p is where one stands and is moved out as far as the ground there lets it.
+ */
+export function stepBack(K, s, side, off, p) {
+  const { at, course, ground } = K;
+  const up = p.y - course.surf(s);
+  if (up < 0.3) {
+    return;
+  }
+  for (const more of [1.5, 1, 0.5]) {
+    const d = off + more * Math.min(1, up / 0.8);
+    const q = at(s, side * (course.halfAt(s) + d));
+    const y = ground.floor(q.x, q.z);
+    const flat = [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([i, j]) => Math.abs(ground.floor(q.x + i, q.z + j) - y) <= 0.4);
+    if (flat && !(ground.find(q.x, q.z, K.nr) && K.nr.half - Math.abs(K.nr.d) > -0.7) && !K.wet(q.x, q.z)
+      && !K.beside(q.x, q.z).some((t) => (t.x - q.x) * (t.x - q.x) + (t.z - q.z) * (t.z - q.z) < 0.6)) {
+      p.x = q.x;
+      p.y = y;
+      p.z = q.z;
+      return;
+    }
+  }
+}
+
 /* THE PEOPLE: in knots down the line, thickest at what is worth seeing. */
 function watchers(B, K) {
   const { at, course, ground, spec, R } = K;
@@ -623,8 +650,10 @@ function watchers(B, K) {
         return;
       }
     }
+    /* by where each was asked to stand, before the step back below */
     for (const q of B.people) {
-      if ((q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z) < 0.34) {
+      const [x, z] = q.asked || [q.x, q.z];
+      if ((x - p.x) * (x - p.x) + (z - p.z) * (z - p.z) < 0.34) {
         return;
       }
     }
@@ -633,8 +662,14 @@ function watchers(B, K) {
         return;
       }
     }
-    person(B, R, p.x, y, p.z, cheer);
-    B.cap('dhNavy', [p.x, y + 0.24, p.z], [p.x, y + 1.5, p.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
+    const q = { x: p.x, y, z: p.z };
+    stepBack(K, s, side, off, q);
+    if (B.kept(q.x, q.z, 0.2)) {
+      Object.assign(q, { x: p.x, y, z: p.z });
+    }
+    person(B, R, q.x, q.y, q.z, cheer);
+    B.people[B.people.length - 1].asked = [p.x, p.z];
+    B.cap('dhNavy', [q.x, q.y + 0.24, q.z], [q.x, q.y + 1.5, q.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
   };
   for (let s = 6; s < course.finishS + 6; s += 0.72) {
     for (const side of [1, -1]) {

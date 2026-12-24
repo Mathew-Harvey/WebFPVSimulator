@@ -196,7 +196,8 @@ const VERT = /* glsl */ `
       float pick = floor( fract( aLook.z * 7.31 ) * 4.0 );
       vUv = ( vUv * 0.94 + 0.03 + vec2( mod( pick, 2.0 ), floor( pick * 0.5 ) ) ) * 0.5;
     }
-    vFill = aLook.w > 0.5 ? aTint : uFill * aTint;
+    /* no two of a heap quite as white as each other, so it is a heap */
+    vFill = aLook.w > 0.5 ? aTint : uFill * aTint * ( 1.0 - 0.09 * fract( aLook.z * 3.7 ) );
     vDark = aLook.w > 0.5 ? aTint * vec3( 1.0, 0.45, 0.2 ) : uShade * aTint;
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
@@ -232,6 +233,11 @@ const FRAG = /* glsl */ `
          * this puff in the line between them; a flame is its own light */
         float lit = vKind < 0.5 ? m.g * 0.5 + 0.12 + 0.62 * clamp( vHigh, 0.0, 0.8 ) : m.g;
         col = mix( vDark, vFill, smoothstep( 0.43, 0.49, lit ) );
+        #ifdef EDGED
+        /* and where there is no pen, its own shade round the edge of it: a
+         * heap of them was one white shape with no smoke in it */
+        if ( vKind < 0.5 && m.r < 0.27 ) col = vDark;
+        #endif
       }
     }
     gl_FragColor = vec4( col, a );
@@ -401,6 +407,7 @@ export class CarFx {
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
+      defines: rim ? {} : { EDGED: 1 },
       fog: true,
       transparent: true,
       /* solid, so it stands in front of what it stands in front of, its own

@@ -31,6 +31,7 @@ import {
 } from '../../car/drawncar.js';
 import { mini } from '../minievents.js';
 import { CarSound } from '../../car/carsound.js';
+import { Neck } from '../../car/neck.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
 import {
@@ -276,8 +277,9 @@ export class GtGame {
     this.camPos = null;
     /* (all of what any lens asks of it: one of them missing, by whatever way
      * the seat is come to, is a picture of nothing) */
+    this.neck = new Neck();
     this.look = {
-      yaw: 0, dip: 0, dipV: 0, lean: 0, into: 0, nod: 0, fore: 0, over: 0, pull: 0, up: 0, t: 0, ready: false,
+      yaw: 0, dip: 0, dipV: 0, lean: 0, into: 0, fore: 0, pull: 0, up: 0, t: 0, ready: false,
     };
     this.sent = {
       x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false, backs: 0,
@@ -926,9 +928,8 @@ export class GtGame {
     m.yawRate = 0;
     this.shift = 0;
     this.inside(true);
+    this.neck.lean(0, bend ? 0.9 : 0);
     this.seat(dt, false, true, m, b.pose, b);
-    this.look.over = bend ? 0.9 : 0;
-    this.look.fore = 0;
   }
 
   /* The set up page and the results from a radio's sticks and a wheel's
@@ -1122,6 +1123,7 @@ export class GtGame {
     if (this.hud) {
       const H = this.hud;
       H.race.hidden = false;
+      H.dry();
       this.chipped();
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
@@ -1484,7 +1486,6 @@ export class GtGame {
     const g = 9.81;
     const near = (k) => 1 - Math.exp(-dt * k);
     L.fore = (L.fore || 0) + ((m.accX || 0) / g - (L.fore || 0)) * near(7);
-    L.over = (L.over || 0) + ((m.accY || 0) / g - (L.over || 0)) * near(7);
     let rough = 0;
     let howl = 0;
     let loose = 0;
@@ -2530,10 +2531,14 @@ export class GtGame {
     const near = (k) => (paused ? 0 : 1 - Math.exp(-dt * k));
     if (!L.ready) {
       L.into = 0;
-      L.nod = 0;
       L.ready = true;
+      this.neck.rest();
     }
     const v = m.speed;
+    const N = this.neck;
+    if (!paused && m.world) {
+      N.go(dt, m.vx, m.vHeave, m.vz, m.hx, m.hz);
+    }
     /* a fixed view is a screen on a desk: it moves as the car does */
     const S = seatView();
     const { fov } = S;
@@ -2543,15 +2548,15 @@ export class GtGame {
     L.into += (into - L.into) * near(5);
     L.t += paused ? 0 : dt;
     const t = L.t;
-    const q = (this.shake || 0) * 0.011 + clamp(v / 70, 0, 1) * 0.0016 + (this.loose || 0) * 0.008;
-    const fore = neck * (L.fore || 0);
-    const over = neck * (L.over || 0);
+    /* (what a hit does to the head is the neck's; this is the seat's buzz) */
+    const rough = Math.min(this.shake || 0, 0.32);
+    const q = rough * 0.006 + clamp(v / 70, 0, 1) * 0.0016 + (this.loose || 0) * 0.006;
     const car = b.car;
     if (inside) {
       eyeAt(this.v1, this.cockpit.eye);
-      this.v1.x += clamp(-fore, -0.7, 1.3) * 0.028;
-      this.v1.y += -Math.abs(fore) * 0.006 + q * Math.sin(t * 67);
-      this.v1.z += -over * 0.016;
+      this.v1.x += neck * N.x;
+      this.v1.y += neck * (N.y - Math.abs(N.x) * 0.2) + q * Math.sin(t * 67);
+      this.v1.z += neck * N.z;
     } else {
       this.v1.set(car.body.axleF - 0.2, 1.06, 0);
       this.v1.x += S.near;
@@ -2565,7 +2570,7 @@ export class GtGame {
     this.cam[2] = this.v1.z;
     const yaw = Math.atan2(-p[4], p[3]);
     /* the horizon is half the driver's own neck's to keep */
-    this.e.set(p[5] * (1 - 0.3 * neck) - clamp(-fore, -0.5, 1.4) * 0.012 - (inside ? 0.055 : 0.05) + (S.tilt * Math.PI) / 180 + q * Math.sin(t * 53), yaw - L.into - Math.PI / 2, -p[6] * (1 - 0.45 * neck) + over * 0.012);
+    this.e.set(p[5] * (1 - 0.3 * neck) - neck * N.x * 0.55 - (inside ? 0.055 : 0.05) + (S.tilt * Math.PI) / 180 + q * Math.sin(t * 53), yaw - L.into - Math.PI / 2, -p[6] * (1 - 0.45 * neck) - neck * N.z * 0.75);
     this.quat.setFromEuler(this.e);
     if (isOver(p)) {
       /* over with it, strapped in */
@@ -2582,6 +2587,9 @@ export class GtGame {
       const D = this.dial || (this.dial = {});
       D.revs = m.rpm / m.spec.redline;
       D.gear = m.gear;
+      D.goes = m.shiftT > 0 ? m.shiftTo : m.gear;
+      D.dt = paused ? 0 : dt;
+      D.kick = paused ? 0 : (rough + (this.loose || 0) * 0.5) * 0.05 * Math.sin(t * 47) * clamp(v / 12, 0, 1);
       D.v = v;
       D.place = !c || this.race.practice ? '' : `P${c.place}`;
       D.lap = !c || this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
@@ -2747,7 +2755,7 @@ export class GtGame {
         speed: p[P.speed], steerAt: p[P.steer], yawRate: 0, rpm: p[P.revs] * m.spec.redline, spec: m.spec, gear: Math.round(p[P.gear]),
       });
       this.look.fore = 0;
-      this.look.over = 0;
+      this.neck.rest();
       this.shake = 0;
       this.loose = 0;
       this.seat(dt, false, true, seen, p, me);

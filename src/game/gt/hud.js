@@ -58,7 +58,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-pedals i { height: 6px; background: #17131faa; position: relative; } .gt-pedals i::after { content: ''; position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(var(--v, 0)); } .gt-pedals i + i::after { background: #ff5a48; }
 .gt-tyres { position: absolute; left: -58px; bottom: 6px; width: 40px; height: 70px; padding: 5px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; background: var(--k); border: 3px solid var(--p); box-shadow: 0 0 0 4px var(--k); box-sizing: border-box; }
 .gt-tyres i { background: var(--mint); border-radius: 2px; } .gt-tyres i.is-cold { background: #7fd0ff; } .gt-tyres i.is-warm { background: var(--amber); } .gt-tyres i.is-hot { background: #ff5a48; }
-.gt:not(.has-touch) .gt-dash.is-seat { transform: rotate(-2.5deg) scale(.6); transform-origin: 100% 100%; }
+.gt:not(.has-touch) .gt-dash.is-seat { transform: rotate(-2.5deg) scale(.6); transform-origin: 100% 100%; } .gt:not(.has-touch) .gt-dash.is-seat :is(.gt-gear, .gt-speed, .gt-revs) { display: none; }
 .gt-map { position: absolute; left: 26px; bottom: 24px; width: 214px; height: 150px; overflow: visible; }
 .gt-map path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .gt-map circle { stroke: var(--k); stroke-width: 2.5; }
@@ -74,8 +74,10 @@ body.is-gt .df-hud { display: none !important; }
 .gt-lights i { width: clamp(34px, 4.4vw, 60px); aspect-ratio: 1; border-radius: 50%; background: #3a2030; border: 4px solid #000; }
 .gt-lights i.on { background: radial-gradient(circle at 38% 34%, #ffb9a0, #ff3a2c 42%, #c3121a); box-shadow: 0 0 26px #ff3a2caa; }
 .gt-tip { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: 62vw; width: max-content; padding: 11px 17px; background: var(--p); color: var(--k); border: 4px solid var(--k); box-shadow: 6px 6px 0 var(--k); font: 800 15px/1.5 var(--ui-font); text-align: center; white-space: pre-line; }
-.gt-rush { position: absolute; inset: 0; opacity: 0; -webkit-mask: radial-gradient(ellipse 60% 64% at 50% 44%, transparent 64%, #000 118%); mask: radial-gradient(ellipse 60% 64% at 50% 44%, transparent 64%, #000 118%); }
-.gt-rush i { position: absolute; left: 50%; top: 44%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; background: repeating-conic-gradient(rgba(255,253,244,.8) 0 .2deg, transparent .28deg 4.1deg, rgba(255,253,244,.55) 4.2deg 4.32deg, transparent 4.4deg 9.8deg); animation: ride-rush .16s steps(1) infinite; }
+.gt-rush { position: absolute; inset: 0; opacity: 0; }
+.gt-rush canvas { position: absolute; width: 100%; height: 100%; animation: gt-rush .16s steps(1) infinite; }
+@keyframes gt-rush { 50% { transform: scaleX(-1); } }
+.gt.is-dry .gt-rush { display: block !important; opacity: .012 !important; } .gt.is-dry :is(.gt-delta, .gt-flag, .gt-note)[hidden] { display: block !important; opacity: .012; } .gt.is-dry :is(.gt-where, .gt-side) { opacity: .012; }
 .gt-black { position: absolute; inset: 0; background: var(--k); opacity: 0; transition: opacity .22s; } .gt-black.on { opacity: 1; transition: none; }
 .gt-slip { position: absolute; left: 24px; top: 58px; display: flex; align-items: stretch; gap: 0; background: var(--cream, #fbf3e2); color: var(--k); border: 4px solid var(--k); box-shadow: 6px 6px 0 var(--k); transform: rotate(-1.5deg); }
 .gt-pos { display: grid; place-items: center; min-width: 66px; padding: 0 9px; background: var(--k); color: var(--amber); font: 900 italic 40px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -183,6 +185,40 @@ export const signed = (v, places = 2) => `${v < 0 ? '-' : '+'}${Math.abs(v).toFi
 export const colourOf = (n) => `#${(n >>> 0).toString(16).padStart(6, '0')}`;
 
 const NS = 'http://www.w3.org/2000/svg';
+/* The lines of a car at speed, one picture of them drawn once. They were a
+ * gradient round a middle, four thousand points wide, behind a mask: the page
+ * worked out how to paint one the first time a car was quick enough to have
+ * them, in the middle of a lap, and drew all of it again every time after. */
+function rays() {
+  const c = document.createElement('canvas');
+  c.width = 960;
+  c.height = 540;
+  const g = c.getContext('2d');
+  g.translate(480, 238);
+  g.fillStyle = '#fffdf4';
+  for (let i = 0; i < 74; i += 1) {
+    const a = ((i + 0.62 * Math.sin(i * 7.3)) / 74) * Math.PI * 2;
+    const w = 0.0026 + 0.0042 * (0.5 + 0.5 * Math.sin(i * 12.9 + 2));
+    const from = 300 + 110 * Math.sin(i * 4.7);
+    g.globalAlpha = 0.6 + 0.35 * Math.sin(i * 3.1);
+    g.beginPath();
+    g.moveTo(Math.cos(a) * from, Math.sin(a) * from * 0.62);
+    g.lineTo(Math.cos(a - w) * 700, Math.sin(a - w) * 700);
+    g.lineTo(Math.cos(a + w) * 700, Math.sin(a + w) * 700);
+    g.fill();
+  }
+  /* none in the middle, where the road is */
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'destination-in';
+  g.scale(576, 346);
+  const f = g.createRadialGradient(0, 0, 0.64, 0, 0, 1.18);
+  f.addColorStop(0, 'rgba(0,0,0,0)');
+  f.addColorStop(1, '#000');
+  g.fillStyle = f;
+  g.fillRect(-2, -2, 4, 4);
+  return c;
+}
+
 const svg = (tag, set) => {
   const e = document.createElementNS(NS, tag);
   for (const k of Object.keys(set)) {
@@ -201,6 +237,7 @@ export class Hud {
     }
     this.last = {};
     this.shown = 0;
+    this.drying = 0;
     this.seat = false;
     this.fitting = () => this.fit();
     window.addEventListener('resize', this.fitting);
@@ -208,7 +245,7 @@ export class Hud {
     const box = el('div', 'gt');
     this.box = box;
     this.rush = el('div', 'gt-rush');
-    this.rush.append(el('i'));
+    this.rush.append(rays());
     this.race = el('div');
     /* the time and the place on the one slip, where every game has them */
     this.slip = el('div', 'gt-slip');
@@ -417,7 +454,24 @@ export class Hud {
     this.deltaMs = ms;
   }
 
+  /* Everything a race may have to show in the middle of a lap, painted once,
+   * too faint to see, while the cars stand on the grid: a browser works out how
+   * to paint a new kind of thing the first time it has to, and the picture
+   * waits for it. */
+  dry() {
+    this.rush.style.display = '';
+    this.box.classList.add('is-dry');
+    this.drying = 10;
+  }
+
   tick(dt) {
+    if (this.drying > 0) {
+      this.drying -= 1;
+      if (!this.drying) {
+        this.box.classList.remove('is-dry');
+        this.last.hurry = -1;
+      }
+    }
     if (this.callMs > 0) {
       this.callMs -= dt;
       if (this.callMs <= 0) {

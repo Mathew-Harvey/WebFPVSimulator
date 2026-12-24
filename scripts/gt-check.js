@@ -349,6 +349,35 @@ async function place() {
   const D = filmedOf((await MAP.film()).default, pw.MOVER_SLOTS);
   check('every car that is filmed is in the race', D.count === riders.length && riders.length === 10, `${D.count} of ${riders.length}`);
   filmed(D, riders);
+  /* and a touch is seen: both of them rock on their springs from that moment,
+   * as the hit was hard, and are still again; nobody else does */
+  {
+    let bad = '';
+    let most = 0;
+    for (const [t, a, b, hard] of D.hits) {
+      let before = 0;
+      let peak = 0;
+      const seen = (slot, at) => {
+        const k = D.knocked(slot, at, 1, 0);
+        return Math.abs(k.sway) + Math.abs(k.nod);
+      };
+      for (let u = 0; u < 700; u += 10) {
+        peak = Math.max(peak, seen(a, t + u));
+      }
+      const other = b < 0 || D.knocked(b, t + 60, 1, 0).hard > 0;
+      const alone = !D.hits.some((h) => h !== undefined && h[0] !== t && Math.abs(h[0] - t) < 1600 && (h[1] === a || h[2] === a));
+      before = alone ? seen(a, t - 1) : 0;
+      const after = alone ? seen(a, t + 1500) : 0;
+      most = Math.max(most, peak);
+      if (before || after || !other || peak < hard * 0.004 || peak > 0.16) {
+        bad = `${t}: ${before} ${peak} ${after} ${other}`;
+      }
+      if (D.knocked(a, t + 90, 1, 0).sway !== D.knocked(a, t + 90 + D.loop * 3, 1, 0).sway) {
+        bad = `${t} is not the same on the next time round`;
+      }
+    }
+    check('two filmed cars that touch are rocked by it, and only then', !bad && D.hits.length > 0, bad || `${D.hits.length} touches, ${(most * 57.3).toFixed(1)} degrees at most`);
+  }
   const poses = pw.makeVehiclePoses();
   const o = {};
   let off = 0;

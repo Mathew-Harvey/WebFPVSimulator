@@ -64,11 +64,11 @@ export const ART = {
   pillar: px(0, 820, 760, 64, 0, 0, 11.875, 1),
   tube: px(0, 884, 760, 44, 0, 0, 17.27, 1),
   mirror: px(1360, 430, 240, 160, 0, 0, 1.5, 1),
-  flat: px(0, 964, 2048, 60, 0, 0, 1, 1),
+  flat: px(0, 1006, 2048, 18, 0, 0, 1, 1),
 };
 /* A car coming up behind, from in front: one of these for each of the grid's
  * twelve, across in half widths of a car and up in the same. */
-export const REAR = Array.from({ length: 12 }, (_, i) => px(1 + i * 63, 929, 62, 34, -1, 0, 1, 1.1));
+export const REAR = Array.from({ length: 12 }, (_, i) => px(i < 5 ? 1 + i * 136 : 1101 + (i - 5) * 135, 930, 134, 74, -1, 0, 1, 1.1));
 REAR.forEach((V, i) => { ART[`rear${i}`] = V; });
 export const PLAIN = ['ink', 'low', 'mid', 'base', 'top', 'edge', 'body', 'bodylo', 'accent', 'trim', 'cream', 'creamlo', 'red', 'yellow', 'mint', 'steel', 'steello', 'glow', 'warm', 'suit', 'suitlo', 'glove', 'glovelo'];
 

@@ -53,9 +53,9 @@ import { Heard, Teller } from './tell.js';
 import { Driver, DRIVERS } from './driver.js';
 import { racePath, speedsFor } from './line.js';
 import {
-  AIDS, FEET, HELP_WERE, LEAD, MANUAL, Nowhere, Wheel, assist, mind,
+  AIDS, HELP_WERE, MANUAL, Nowhere, Wheel, assist, mind,
 } from './help.js';
-import { Hands, KIN } from './hands.js';
+import { Hands } from './hands.js';
 import {
   Hud, Plan, colourOf, el, fmt, lapLong, signed, says,
 } from './hud.js';
@@ -1275,7 +1275,7 @@ export class GtGame {
         mind(I, c, R.cars, R.L);
       }
       this.reverse(I, m, dt);
-      if (this.driving && I.rim === null) {
+      if (this.driving) {
         this.wheelFor(I, m, c, dt);
       }
       R.step(dt, I);
@@ -1408,14 +1408,7 @@ export class GtGame {
 
   /* The wheel, by what is in the driver's hands: ./help.js. */
   wheelFor(I, m, c, dt) {
-    const h = this.prefs.help;
-    const who = KIN[this.hands.who] || this.hands.who;
-    const keys = who === 'keys';
-    const lead = (LEAD[keys ? 'keys' : (who === 'touch' ? 'touch' : 'stick')])[h];
-    /* (a stick with some of the help has it too, with no say in where the car
-     * goes: the car's own steering help took half a second to build a turn) */
-    const on = (keys || h < MANUAL) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, this.R.half[c.at.i] - 1.05, keys || who === 'touch' ? FEET[h] : 0, dt);
-    m.aids.steer = on ? 0 : AIDS[h].steer;
+    this.wheel.hold(this.hands.who, this.prefs.help, I, m, c, this.R, dt);
   }
 
   /* Stopped, and the brake still held: backwards, as every road car's game
@@ -1514,7 +1507,8 @@ export class GtGame {
     const buzz = (kerb * 0.55 + loose * 0.35 + lock * 0.5) * v;
     /* made in the wheel's own loop and not here, sixty times a second, which
      * is too few for it; and the teeth of a kerb go by as fast as the car */
-    w.push(m.rim + j, m.rimK, m.spec.oil * Math.min(1, m.speed / 40), buzz, kerb ? clamp(m.speed * 5.5, 60, 240) : 120);
+    const { pull, show } = this.wheel;
+    w.push(m.rim * pull + show + j, m.rimK * pull, m.spec.oil * Math.min(1, m.speed / 40), buzz, kerb ? clamp(m.speed * 5.5, 60, 240) : 120);
     w.lights(m.rpm / m.spec.redline);
   }
 

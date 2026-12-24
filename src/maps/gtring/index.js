@@ -68,6 +68,7 @@ import { liftOver, sightOf } from '../downhill/sight.js';
 import { lensOf } from './lensline.js';
 import { hourOf, hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
+import { boardArt, boardPartners } from '../../art/partnerboard.js';
 import { pick, pointAt } from './course.js';
 import { CIRCUITS } from './circuits.js';
 import { circuitDocument } from './document.js';
@@ -219,6 +220,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       go();
     }, 0)));
   });
+  /* who has the boards, whose pictures come while the rest is built */
+  const sellers = boardPartners(ID);
+  const logos = boardArt(sellers);
   await step(0.02, 'Surveying the hillside');
   pick(ID, set.real ? (await set.real()).default : null);
   const L = buildLayout();
@@ -287,7 +291,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const coat = cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x4c4868, cache: false,
   });
-  const walls = wallMeshes(B, C, cel, wornOf, low, tier === 'high' ? 2 : 1);
+  const walls = wallMeshes(B, C, cel, wornOf, low, tier === 'high' ? 2 : 1, { list: sellers, art: await logos });
   const tyres = tyreMeshes(B, coat, low);
   const arch = B.tyreArch ? [tyreArch(B.tyreArch, coat)] : spanMeshes(B.spans, coat, low);
   const words = set.real ? wordMeshes(B, cel, low) : null;
@@ -564,7 +568,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   };
   const stats = map.stats;
   map.stats = () => ({
-    ...(stats ? stats() : {}), palette, near: near ? near.stats() : null, cars: cars.stats(), crowd: crowd.stats(),
+    ...(stats ? stats() : {}), palette, sold: walls.sold, near: near ? near.stats() : null, cars: cars.stats(), crowd: crowd.stats(),
   });
 
   /* THE FILMING GAME, for the shell (filmFeed in src/main.js). */

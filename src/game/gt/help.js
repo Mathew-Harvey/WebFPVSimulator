@@ -112,9 +112,25 @@ export function mind(I, c, cars, L) {
   return false;
 }
 
-/* How much of the way round is steered for whoever is on keys, or on a stick
- * or a screen, by HELP's places. */
-export const LEAD = { keys: [0.85, 0.66, 0.45, 0], stick: [0.4, 0.3, 0, 0], touch: [0.75, 0.62, 0.35, 0] };
+/* How much of the way round is steered for whoever is on keys, on a stick or
+ * a mouse, on a screen, or on a steering wheel, by HELP's places. */
+export const LEAD = {
+  keys: [0.85, 0.66, 0.45, 0], stick: [0.85, 0.6, 0.35, 0], touch: [0.75, 0.62, 0.35, 0], wheel: [0.85, 0.62, 0.5, 0],
+};
+/* And of what the front wheels do, how much is that and not the rim. None of
+ * it with the race car only: there the rim is the wheels', to the bit. */
+export const WITH = [0.7, 0.55, 0.45, 0];
+/* How much further than the road asks for the rim is turned, radians of the
+ * front wheels, when it is asking for all the car has. */
+const SPAN = 0.09;
+/* A hand that is doing something, of all it can ask. */
+const IDLE = 0.06;
+/* And one that is taking the car somewhere, and not only touching the wheel:
+ * under it the car is still on its way back to the arrows. A thumb a little
+ * off the middle all the way to a bend had the car keep where it was while
+ * the arrows crossed the road, and it came to the bend three metres wide. */
+const GENTLE = 0.3;
+const KEY = 0.12;
 /* From how much of it hands off the wheel is back to the line, and from how
  * much it brakes for whoever has come to a bend badly. */
 const LINE = 0.6;
@@ -125,6 +141,19 @@ const HOME = 0.9;
 
 /* And how much of a key's pedal is eased for the bend. */
 export const FEET = [1, 1, 1, 0.8];
+
+/* How far the front tyres slip for that much of what they hold, of the slip
+ * they hold most at. */
+function slipAt(q) {
+  const f = clamp(q, -1, 1);
+  return 0.72 * f + 0.27 * f * f * f;
+}
+
+/* A rim is turned toward where the front wheels really are by the motor in
+ * it, N m a radian and at the most: hands that have never held one are shown
+ * the way round, and can say no to it with two fingers. */
+const SHOW = 5;
+const SHOW_MOST = 2.6;
 
 /*
  * THE WHEEL FOR A KEYBOARD. A key is all or nothing and a race car at its
@@ -147,6 +176,69 @@ export class Wheel {
      * long straight is nobody's idleness */
     this.bent = 0;
     this.alone = 0;
+    /* where the front wheels would be for the road and nothing else, radians */
+    this.road = 0;
+    /* what the motor in a rim adds for that, N m, and what of the tyres' own
+     * pull is left */
+    this.show = 0;
+    this.pull = 1;
+    this.touch(false);
+  }
+
+  /*
+   * WHOEVER'S HANDS THEY ARE: `who` as src/input/rig.js has it, `h` which of
+   * HELP. Works on the input in place, and tells the car whether its own
+   * steering help is wanted. A pedal that is a button is eased for the bend
+   * as much as FEET says, and with all the help so is one that is not: the
+   * tyres are looked after for everybody there.
+   */
+  hold(who, h, I, m, c, R, dt) {
+    const room = R.half[c.at.i] - 1.05;
+    this.show = 0;
+    this.pull = 1;
+    if (who === 'wheel') {
+      if (h < MANUAL) {
+        this.touch(true);
+        /* (with less than all of it, a rim held a little off is held there:
+         * let go of on Steering help it stood still while the road turned) */
+        this.gentle = h === 0 ? GENTLE : KEY;
+        this.rim(I, m, c, R, h, room, dt);
+      }
+      return;
+    }
+    const keys = who === 'keys';
+    this.touch(!keys);
+    const lead = (LEAD[who] || LEAD.stick)[h];
+    const on = (keys || h < MANUAL) && m.gear > 0 && this.steer(I, m, c, R, I.steer, lead, room, keys || who === 'touch' || who === 'mouse' || h === 0 ? FEET[h] : 0, dt);
+    m.aids.steer = on ? 0 : AIDS[h].steer;
+  }
+
+  /* A key is all or nothing, and any of it is meant. */
+  touch(fine) {
+    this.idly = fine ? IDLE : KEY;
+    this.gentle = fine ? GENTLE : KEY;
+  }
+
+  /* A real rim has the whole of the bend turned into it, where a key or a
+   * stick has only what is wanted on top of the road. So what is asked here
+   * is how far the rim is from where the road would have it, and the front
+   * wheels go some of the way from the one to the other. */
+  rim(I, m, c, R, h, room, dt) {
+    const { lock } = m.spec;
+    const own = clamp(I.rim / m.rack(), -lock, lock);
+    const far = clamp((own - this.road) / SPAN, -1, 1);
+    if (m.gear > 0 && this.steer(I, m, c, R, far, LEAD.wheel[h], room, h === 0 ? FEET[0] : 0, dt)) {
+      /* (a little at a time as it gets going, and none of it far into a
+       * slide, or the wheels are somewhere else from one frame to the next) */
+      const some = clamp((m.speed - 7) / 6, 0, 1) * clamp((0.7 - Math.abs(m.slip)) / 0.25, 0, 1);
+      const by = (I.steer * lock - own) * WITH[h] * some;
+      I.rim = (own + by) * m.rack();
+      this.show = clamp(by * m.rack() * SHOW, -SHOW_MOST, SHOW_MOST);
+      this.pull = 1 - WITH[h] * some;
+    } else {
+      this.road = own;
+    }
+    I.steer = I.rim / m.rack() / lock;
   }
 
   /* `ask` -1 to 1; c the car on the road ({ at, d, s }), R the ring. False
@@ -161,7 +253,7 @@ export class Wheel {
       return false;
     }
     this.on = true;
-    this.bent = Math.abs(ask) > 0.12 ? 0 : this.bent + Math.abs(m.yawRate) * dt;
+    this.bent = Math.abs(ask) > this.idly ? 0 : this.bent + Math.abs(m.yawRate) * dt;
     this.alone = clamp((this.bent - 0.9) / 0.7, 0, 1);
     const s = m.spec;
     const gx = m.vx / v;
@@ -189,10 +281,11 @@ export class Wheel {
        * road is the wall) */
       wide = Math.abs(soon) - Math.min(room + 2.6, R.edge[soon < 0 ? 0 : 1][j] - 0.9);
     }
-    let k = ask * Math.min(most, 0.09) * (1 - 0.42 * lead);
+    const mine = ask * Math.min(most, 0.09) * (1 - 0.42 * lead);
+    let k = mine;
     if (lead > 0) {
       const over = -gx * R.hz[i] + gz * R.hx[i];
-      if (Math.abs(ask) > 0.12 || this.keep === null) {
+      if (Math.abs(ask) > this.gentle || this.keep === null) {
         this.keep = c.d + over * v * 0.3;
         this.idle = 0;
       } else if (lead > LINE) {
@@ -227,11 +320,11 @@ export class Wheel {
     } else {
       this.keep = null;
     }
-    const f = Math.max(-1, Math.min(1, (k * v * v) / hold));
-    const slip = s.peakF * (0.72 * f + 0.27 * f * f * f);
     const go = Math.atan2(m.v + m.yawRate * m.a, Math.max(2, m.u));
     const path = m.held / v;
-    const x = (go + slip + settle((path - m.yawRate) * 0.12, m.slip)) / s.lock;
+    const calm = go + settle((path - m.yawRate) * 0.12, m.slip);
+    const x = (calm + s.peakF * slipAt((k * v * v) / hold)) / s.lock;
+    this.road = calm + s.peakF * slipAt(((k - mine) * v * v) / hold);
     I.steer = Math.max(-1, Math.min(1, x));
     if (feet > 0) {
       /* a key for a pedal is all of it too: no more of either than leaves

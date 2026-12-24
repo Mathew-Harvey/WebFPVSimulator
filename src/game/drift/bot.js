@@ -461,7 +461,7 @@ const WAIT = 0.3;
  * it, some way back, and a long way back; how much less it hangs out a long way
  * back; and how much slower than it means to be it may be, m/s, and still pull
  * the lever, which would only cost it the car ahead. */
-export const CH = { see: 0.6, hard: 1.6, near: 1.1, mid: 0.06, far: 0.16, less: 0.75, slow: 0.8 };
+export const CH = { see: 0.9, hard: 2.2, near: 1.1, mid: 0.06, far: 0.16, less: 0.75, slow: 0.8 };
 
 export class DriftBot {
   constructor(course, plan, seed = 1) {
@@ -567,7 +567,11 @@ export class DriftBot {
       /* A long way back it hangs the car out less, which is how anybody closes
        * a gap: a car half way round is a slow one, and nobody is paid for an
        * angle that far behind. */
-      want *= 1 - CH.less * clamp((gap - 11) / 9, 0, 1);
+      /* Left further than that, by a wall or a spin, it drives the road by its
+       * own plan again: hurried all the way down a pass, one wall was twenty
+       * eight of them. */
+      const sees = 1 - clamp((gap - 34) / 14, 0, 1);
+      want *= 1 - CH.less * clamp((gap - 11) / 9, 0, 1) * sees;
       const turn = Math.sign(want);
       d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * 0.3;
       const room = gap - car.spec.length - S.gap;
@@ -576,7 +580,11 @@ export class DriftBot {
        * room is what will be left of it, not what there is */
       const left = room - Math.max(0, v - lv) * CH.see;
       const follow = Math.max(4, lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9));
-      pace *= CH.near + CH.mid * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1);
+      /* and hurried less where there is less road to be wrong on: a pass is six
+       * metres wide, and its fast bends are not for catching up in; nor while it
+       * is running wide of where it means to be */
+      const keeps = clamp((C.half - 2.6) / 1.4, 0.3, 1) * (1 - clamp((-turn * (on.d - d) - 1) / 1.4, 0, 1));
+      pace *= 1 + keeps * (CH.near - 1 + CH.mid * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1)) * sees;
       if (follow < pace) {
         /* how the plan loses speed is nothing to a car that is under it: at the
          * start of a short road, braking for its bend, it sat where it was */

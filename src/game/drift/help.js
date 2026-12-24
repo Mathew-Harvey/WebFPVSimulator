@@ -97,6 +97,10 @@ const SOON = 0.6;
 const ROOM = 1.6;
 const MORE = 0.3;
 const LESS = 0.35;
+/* with all of the help, how far inside the road's edge going over it is seen, m,
+ * and how much brake that is worth */
+const VERGE = 1.2;
+const SAVES = 0.3;
 /* how long a bend is asked for before it is thrown in for them, s, and how
  * long the lever is pulled */
 const ASKED = 0.22;
@@ -313,6 +317,12 @@ export class Help {
     out.hand = Math.max(I.hand, into && I.throttle > 0.1 ? q.hand : 0);
     out.brake = Math.max(I.brake, q.brake * (1 - theirs) * (I.throttle > 0.1 ? 1 : 0.5));
     let gas = I.throttle * (q.throttle + (1 - q.throttle) * theirs);
+    /* thrown in late out of the bend before, it is on its way over the outside
+     * of this one: off the gas and on the brake while there is road, or three
+     * laps of asking for every bend is three walls at the one place */
+    const past = into ? clamp((-bend * (bot.on.d + (-car.vx * w.hz + car.vz * w.hx) * SOON) - C.half + VERGE) / 2, 0, 1) * clamp((car.speed - this.safe()[C.wrap(Math.round((bot.on.s + car.speed * 0.35) / C.ds))]) / 1.5, 0, 1) : 0;
+    gas *= 1 - past;
+    out.brake = Math.max(out.brake, past * SAVES);
     /* past what a slide can be held at, less of what is turning it */
     gas *= 1 - 0.85 * clamp((Math.abs(car.slip) - 0.85) / 0.3, 0, 1);
     out.throttle = out.brake > 0.3 ? 0 : gas;

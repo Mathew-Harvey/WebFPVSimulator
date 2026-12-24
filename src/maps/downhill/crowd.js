@@ -188,15 +188,24 @@ function person(pose, lite, low = false) {
     P.tube(HAIR, [[hx + 0.05, 1.672, 0], [hx + 0.205, 1.648, 0]], [0.082, 0.062], { ...o, along: 2, flat: 0.16 });
     P.tube(HAIR, [[hx - 0.06, 1.55, 0], [hx - 0.065, 1.65, 0]], [0.066, 0.078], { ...o, along: 1 });
   } else {
-    /* hair in locks, each a spike with a bend in it */
+    /* hair in locks that lie along the head, from the crown out: over the
+     * brow from a parting, and down the back. Spikes that came up through the
+     * head and stood off it were a cat's ears from a film's height, and their
+     * ends came out of the crown as holes */
     P.tube(HAIR, [[hx - 0.034, 1.565, 0], [hx - 0.03, 1.665, 0], [hx - 0.006, 1.712, 0]], [0.08, 0.104, 0.084], { round: 14, along: 4 });
-    const lock = (y, z, dx, dy, dz, r) => P.tube(HAIR, [[hx - 0.02, y, z], [hx - 0.02 + dx * 0.6, y + dy * 0.75, z + dz * 0.55], [hx - 0.02 + dx, y + dy, z + dz]], [r, r * 0.72, 0.006], { round: 6, along: 3, caps: 1, keep: true });
+    const on = (turn, up, k) => {
+      const [a, e] = [turn * Math.PI / 180, up * Math.PI / 180];
+      return [hx - 0.012 + 0.1 * k * Math.cos(e) * Math.cos(a), 1.7 + 0.09 * k * Math.sin(e), 0.1 * k * Math.cos(e) * Math.sin(a)];
+    };
     const locks = [
-      [1.7, -0.055, 0.125, -0.012, -0.012, 0.042], [1.715, 0, 0.14, 0.02, 0.014, 0.046], [1.7, 0.056, 0.118, -0.03, 0.02, 0.042], [1.715, -0.03, 0.075, 0.062, -0.03, 0.046], [1.725, 0.02, 0.05, 0.075, 0.012, 0.048], [1.72, -0.02, -0.095, 0.05, -0.03, 0.055], [1.72, 0.03, -0.1, 0.045, 0.03, 0.055],
-      [1.69, -0.03, -0.14, 0.05, -0.05, 0.055], [1.68, 0.035, -0.145, 0.03, 0.05, 0.055], [1.61, 0.0, -0.13, -0.045, 0.01, 0.06], [1.63, -0.075, -0.03, -0.075, -0.03, 0.036], [1.63, 0.075, -0.03, -0.08, 0.03, 0.036],
+      [100, 60, 78, 30, 58, -6, 0.034], [44, 72, 10, 48, -26, 6, 0.042], [62, 66, 42, 42, 14, 2, 0.038], [-170, 60, -168, 20, -166, -42, 0.046],
+      [-50, 70, -52, 42, -62, 0, 0.04], [140, 60, 138, 20, 146, -44, 0.044], [-128, 60, -126, 20, -130, -46, 0.044],
     ];
-    for (const [y, z, dx, dy, dz, r] of lite ? locks.filter((_, k) => k % 3 === 1) : locks) {
-      lock(y, z, dx, dy, dz, r);
+    for (const [a0, e0, a1, e1, a2, e2, r] of lite ? locks.filter((_, k) => k % 3 === 1) : locks) {
+      P.tube(HAIR, [on(a0, e0, 0.84), on(a1, e1, 0.92), on(a2, e2, 1.12)], [r * 0.8, r, 0.007], { round: 6, along: 4, caps: 1, keep: true });
+    }
+    for (const z of lite ? [] : [-1, 1]) {
+      P.tube(HAIR, [[hx - 0.02, 1.64, z * 0.08], [hx - 0.034, 1.585, z * 0.098], [hx - 0.044, 1.55, z * 0.1]], [0.034, 0.026, 0.006], { round: 6, along: 3, caps: 1, keep: true });
     }
   }
   if (pose.cape) {

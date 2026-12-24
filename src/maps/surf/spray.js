@@ -193,6 +193,9 @@ void main() {
     /* off the lip, and the wind in its face takes it back over the top */
     v = vec3( uSea.x * ( 0.62 - 0.4 * s2 ), ( 3.4 + 3.4 * s ) * rt, 1.5 );
     size = ( 0.2 + 0.4 * s3 ) * rt * ( 0.6 + 1.3 * k );
+    /* and a torn piece of it a few metres from the lens is not spray, it is a
+     * bone: near to, there are the drops and nothing else */
+    if ( s2 <= 0.22 && length( q.p - cameraPosition ) < 22.0 ) return;
     g = 7.0;
   } else if ( kind < 1.5 ) {
     /* THE LIP LANDS, and what it lands on goes up: ahead of the curtain,
@@ -275,6 +278,8 @@ void main() {
   at.y -= 4.4 * age * age;
   ${FACE_LENS}
   float size = aWay.w * ( 0.35 + 1.0 * sqrt( k ) );
+  /* a drop an arm's length from the lens is a drop, and not a feather */
+  size *= clamp( length( at - cameraPosition ) / 8.0, 0.12, 1.0 );
   vec3 off;
   if ( aKind.y > 1.0 ) {
     /* drawn out along the way it leaves them, which is not the way it goes:
@@ -406,8 +411,26 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
   const LEN = low ? 24 : 34;
   const EVERY = low ? 0.09 : 0.07;
   const LIFE = LEN * EVERY;
+  /*
+   * AND THE WATER A TURN THROWS, which is one sheet. A rail laid over ploughs
+   * a furrow, and what comes out of it leaves all along the rail and goes on
+   * together: a wing of water, whole at the foot, torn into fingers at the top,
+   * and it falls back on the face behind the board. In puffs, each with its own
+   * outline, it was gravel falling off the board at the bottom of the wave and
+   * a flock of paper birds at the top of it (filmed 2026-12-24).
+   *
+   * So it is a second cloth on the same line, drawn in the same call: a column
+   * of it for each moment of the turn, its foot on the water it left, carried
+   * up the face as the wake is, and each part of its height thrown as much of
+   * the way as it is high. What falls back to the water lies on it.
+   */
+  const FANS = low ? 9 : 18;
+  const TALL = low ? 4 : 6;
+  const FAN_EVERY = low ? 0.075 : 0.038;
+  const FAN_LIFE = FANS * FAN_EVERY;
+  const FAN_AT = TRAILS * LEN * 2;
   const rib = new THREE.BufferGeometry();
-  const side = new Float32Array(TRAILS * LEN * 2 * 3);
+  const side = new Float32Array((FAN_AT + TRAILS * FANS * TALL) * 3);
   const idx = [];
   for (let k = 0; k < TRAILS; k += 1) {
     for (let i = 0; i < LEN; i += 1) {
@@ -418,11 +441,24 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
       }
     }
   }
+  for (let k = 0; k < TRAILS; k += 1) {
+    for (let i = 0; i < FANS; i += 1) {
+      for (let j = 0; j < TALL; j += 1) {
+        const a = FAN_AT + (k * FANS + i) * TALL + j;
+        side.set([j / (TALL - 1), k, 1], a * 3);
+        if (i + 1 < FANS && j + 1 < TALL) {
+          idx.push(a, a + 1, a + TALL, a + 1, a + TALL + 1, a + TALL);
+        }
+      }
+    }
+  }
   rib.setAttribute('position', new THREE.BufferAttribute(side, 3));
   rib.setIndex(idx);
   /* column, down the line, and the way across in each; then how far along the
-   * line, how far behind the board, how old and how wide */
-  const lay = new Float32Array(TRAILS * LEN * 2 * 8);
+   * line, how far behind the board, how old and how wide. For the sheet a turn
+   * throws: column, down the line, how far along it, how old, then the way it
+   * was thrown and how much of it there is */
+  const lay = new Float32Array(side.length / 3 * 8);
   const both = new THREE.InterleavedBuffer(lay, 8);
   both.setUsage(THREE.DynamicDrawUsage);
   rib.setAttribute('aOn', new THREE.InterleavedBufferAttribute(both, 4, 0));
@@ -446,6 +482,20 @@ void main() {
   vW = vec3( 0.0 );
   gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
   if ( T.z < 0.5 ) return;
+  if ( position.z > 0.5 ) {
+    if ( aAt.w < 0.0 ) return;
+    float a = aOn.w * ${FAN_LIFE.toFixed(3)};
+    float h = position.x;
+    Sea w = seaAt( T.x, T.y, clamp( aOn.x, 1.0, ${(C_CREST + 6).toFixed(1)} ), aOn.y );
+    vec3 d = aAt.xyz * h * ( 1.0 - exp( -1.1 * a ) ) / 1.1;
+    d.y -= 4.4 * a * a * min( 1.0, 2.5 * h );
+    d += w.n * max( 0.0, 0.05 + 0.04 * h - dot( d, w.n ) );
+    vA = vec4( h, aOn.z, aOn.w, aAt.w );
+    vB = vec2( -1.0, w.thin );
+    vW = w.p + d;
+    gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 );
+    return;
+  }
   float u = clamp( aOn.x + position.x * aOn.z, 1.0, ${(C_CREST + 6).toFixed(1)} );
   Sea q = seaAt( T.x, T.y, u, aOn.y + position.x * aOn.w );
   /* what is carried up as far as the lip goes when the lip does: on the thrown
@@ -469,7 +519,23 @@ varying vec3 vW;
 uniform sampler2D uPat;
 uniform vec3 uFoam, uFoamShade, uTeal, uGreen, uNavy;
 ${SEA_AIR}
+/* The sheet off a rail: up it, along it, how old, how much of it there is. */
+void sheet() {
+  float h = vA.x;
+  float gone = smoothstep( 0.15, 1.0, vA.z );
+  /* fingers up it, leant back the way the board came, and holes in it */
+  vec4 k = texture2D( uPat, vec2( h * 0.2 - vA.y * 0.045, vA.y * 0.15 + h * 0.05 ) );
+  vec4 l = texture2D( uPat, vec2( h * 0.34 + vA.y * 0.08, vA.y * 0.21 + 0.3 ) );
+  float tip = smoothstep( 0.1, 1.0, h );
+  float white = 0.62 * k.b + 0.42 * l.r + 0.42 - 0.98 * tip - 0.85 * gone - 0.55 * ( 1.0 - vA.w );
+  if ( white <= 0.0 ) discard;
+  /* thin, the light and the wave come through it: thick, it is foam */
+  vec3 pale = mix( uFoamShade, mix( uTeal, uGreen, 0.35 + 0.6 * vB.y ), 0.42 );
+  vec3 col = white < 0.05 ? pale * 0.72 : ( white < 0.2 + 0.16 * k.b ? pale : mix( uFoamShade, uFoam, step( 0.34, white + 0.3 * ( k.b - 0.5 ) ) ) );
+  gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
+}
 void main() {
+  if ( vB.x < 0.0 ) { sheet(); return; }
   float x = abs( vA.x ) * vB.x;
   float s = vA.z;
   float old = vA.w;
@@ -511,6 +577,10 @@ void main() {
   group.add(wake);
   const trails = Array.from({ length: TRAILS }, () => ({
     id: null, k: 0, n: 0, last: -1e9, seen: false, live: false, run: 0, fast: 14, u: new Float32Array(LEN), z: new Float32Array(LEN), at: new Float64Array(LEN), way: new Float32Array(LEN), w: new Float32Array(LEN), m: new Float32Array(LEN),
+    fan: Array.from({ length: FANS }, () => ({
+      u: 0, z: 0, at: -1e9, x: 0, y: 0, w: 0, run: 0, much: 0,
+    })),
+    fans: 0, fanLast: -1e9, fanRun: 0,
   }));
   const D = {
     m: 0, h: 0, x: 0, y: 0, v: 0, ph: 0,
@@ -545,6 +615,7 @@ void main() {
     if (T.k !== k) {
       T.k = k;
       T.n = 0;
+      T.fans = 0;
     }
     if (!on) {
       T.live = false;
@@ -576,6 +647,86 @@ void main() {
     T.way[0] = T.run + (t - T.last + (T.n > 1 ? EVERY : 0)) * fast;
     T.fast = fast;
   }
+  /*
+   * What that board's rail throws this frame, after its mark: the way it goes,
+   * over the water, m/s, and how much of it there is, 0 to 1. None is nothing
+   * to do, but for the one column of nothing that a sheet begins and ends with.
+   */
+  function throws(id, t, vx, vy, vz, much) {
+    const T = trails.find((q) => q.id === id);
+    if (!T || (!T.live && much > 0)) {
+      return;
+    }
+    const F = T.fan;
+    const none = T.fans === 0 || F[0].much === 0;
+    if (none && much <= 0) {
+      return;
+    }
+    if (none || t - T.fanLast >= FAN_EVERY || much <= 0) {
+      const lead = none ? 2 : 1;
+      for (let i = 0; i < lead; i += 1) {
+        const q = F.pop();
+        F.unshift(q);
+        q.much = 0;
+        q.x = 0;
+        q.y = 0;
+        q.w = 0;
+        q.at = t;
+        q.u = T.u[0];
+        q.z = T.z[0];
+        q.run = T.way[0];
+        /* no two of them the same, or its top is ruled */
+        q.odd = 0.72 + 0.5 * rnd();
+      }
+      T.fans = Math.min(FANS, T.fans + lead);
+      T.fanLast = t;
+    }
+    const q = F[0];
+    q.u = T.u[0];
+    q.z = T.z[0];
+    q.at = t;
+    q.run = T.way[0];
+    q.much = much;
+    q.x = vx * q.odd;
+    q.y = vy * q.odd;
+    q.w = vz * q.odd;
+  }
+
+  /* The sheets, laid out for the card. */
+  function sheets(T, q, t, dt) {
+    const F = T.fan;
+    while (T.fans > 0 && t - F[T.fans - 1].at > FAN_LIFE) {
+      T.fans -= 1;
+    }
+    let o = (FAN_AT + q * FANS * TALL) * 8;
+    if (T.fans < 2) {
+      for (let i = 0; i < FANS * TALL; i += 1) {
+        lay[o + 7] = -1;
+        o += 8;
+      }
+      T.fans = T.fans && F[0].much > 0 ? T.fans : 0;
+      return;
+    }
+    for (let i = 0; i < FANS; i += 1) {
+      const c = F[i < T.fans ? i : T.fans - 1];
+      if (i < T.fans) {
+        raw.drift(D, T.k, c.u, c.z, t);
+        c.u = Math.min(C_CREST + 4, c.u + D.v * dt);
+      }
+      for (let j = 0; j < TALL; j += 1) {
+        lay[o] = c.u;
+        lay[o + 1] = c.z;
+        lay[o + 2] = c.run;
+        lay[o + 3] = Math.min(1, (t - c.at) / FAN_LIFE);
+        lay[o + 4] = c.x;
+        lay[o + 5] = c.y;
+        lay[o + 6] = c.w;
+        lay[o + 7] = c.much;
+        o += 8;
+      }
+    }
+  }
+
   function wakes(t) {
     const dt = t - then;
     then = t;
@@ -586,6 +737,7 @@ void main() {
       if (jump || (T.id !== null && !T.seen && (T.n === 0 || t - T.last > LIFE))) {
         T.id = null;
         T.n = 0;
+        T.fans = 0;
       }
       T.seen = false;
       const n = T.n;
@@ -597,6 +749,7 @@ void main() {
       any = true;
       const set = brk.set.length;
       way.set(((T.k % set) + set) % set, t - T.k * brk.period, 1, 0);
+      sheets(T, q, t, dt);
       const { u, z, m } = T;
       for (let i = 0; i < n; i += 1) {
         raw.drift(D, T.k, u[i], z[i], t);
@@ -683,11 +836,13 @@ void main() {
       run.value.set(x, y, z);
     },
     mark,
+    throws,
     clear() {
       clear();
       for (const T of trails) {
         T.id = null;
         T.n = 0;
+        T.fans = 0;
       }
     },
     dispose() {

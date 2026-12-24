@@ -81405,3 +81405,73 @@ additions a step in Manual only, nothing drawn.
 - **What went wrong on the way.** `check:gt` failed twice on Reiho Speedway. A thumb a little off the middle all the way to a bend had the car keep its place while the arrows crossed the road, and it came to the bend three metres wide: under a third of the stick (`GENTLE`) it is now still on its way back to the arrows, and a key is as it was. A race lost to P8 was the same bend with the keys' own threshold moved with it: put back. A look further ahead for slower cars was tried for that and taken out, 257 bumps against 289 and no better placed. Then `bench:gt` found that with less than all the help a rim nobody holds stood still under `GENTLE`, so on a rim it is for Full help only.
 - **Checks, on this tree but where it says:** `check:gt` on all nine, 2,083 passed and 0 failed, before that last line, and its hands part again on all nine after it, 0 failed; `bench:gt` 103 of 103, twenty of them new; `check:wheel` 65, `check:carrig` 212 of 212; `minigames-check --only=gtwheel,gt,gttouch,controls-gt,fit` all passed, before that last line; `lint:presets`, `lint:i18n`. `npm run verify` was not run: no physics of the quad, no ABI, no build.
 - LATENCY: no change to the flight loop, the quad's input path or drawing. A dozen multiplications a frame while somebody drives a race car with help. The rim to the front wheels is the same frame as before.
+
+## 2026-12-24: drifting on a wheel, a pad, and keys and a mouse, by somebody new (draft, not on main)
+
+- The owner, 00:10Z: "ensure the game plays well on the steering wheel , but also on a controller / keyboard and mouse, do we need an acade mode for casual gamers ?" The answer taken: no new mode, Assisted is made to be it. It can be.
+- How it was asked: the pretend people of `scripts/lib/drift-hands.js` (new, improver, good) on 12 roads, three cars, two seeds, now with a mouse and with a wheel on every amount of help too. They are not people. `node scripts/car-check.js --people --road=`.
+- FOUND: a real wheel had no help at all, whatever the garage said. Assisted was picked, did nothing, and a beginner scored 0 with 11 hard knocks and 4 spins. Now all the help makes the rim an arcade cabinet's: 135 degrees each way is all of it, how far it is turned is what is asked for, the help has the front wheels, and the rim is pulled home at 3.2 N m at most (`CABINET`, `cabinetPull()`). A beginner: 32, no knocks. Halfway leaves the rim on the front wheels and helps the pedals.
+- FOUND: on Assisted, steering that the help did not think was for a bend became all the driver's in three seconds, so whoever turned in early, as the tip tells them to, was let go of and in the wall. On a judged run it is now where on the road the car goes, two metres short of the edge. A free drive keeps the old way, for doughnuts.
+- CHANGED: on Assisted the harder it is steered the further round it hangs, up to half as far again (`FULLER`). Steering into every bend is 54 to 56 marks on anything, from 35 to 39, and no knocks at all.
+- Runs on a wheel with help go on the Assisted list, as anybody's do. They went on Manual's.
+- Manual on a wheel is as it was: the same rim, the same pull, no brakes helped.
+- WENT WRONG: the help read the rim's angle off the wheel itself, which is not there when a check or a bot has the car. It is read off what the car is given.
+- The page check on the race circuits now says Manual before its bot drives: the bot turns the front wheels, as a rim does, and the default help would steer over it.
+- Left: a beginner on a wheel on Halfway still scores 2. Holding a slide on a real rim is what has to be learnt, and Assisted is where they start.
+- `check:drive` asks every road that whoever steers into every bend on Assisted, by keys, a pad and a wheel, and somebody new on a wheel, meets no wall and does not spin: 4,106 over 22 roads. `check:wheel` has the cabinet at 30, 60 and 144 a second: 74.
+- LATENCY: none added. The hands are read when they were and the help is stepped where it was for a pad; nothing on the quad's path.
+- Not driven by a person, and not on a real wheel.
+
+## 2026-12-24: surf, the water filmed and watched
+
+The owner asked whether the water behaves like water, and then whether the game had been run to see. It had not, for
+that answer: it came from the code. So the build on test was run in capture mode and filmed at thirty pictures a second
+from the tow to the end of a wave, from the bot quad and from the board, with a slip, a wipeout on a giant, going over
+the back, a quad flown into the sea here and one flown into the harbour. No check had seen any of these four.
+
+**What a turn throws** was a few dozen separate puffs, each with its own outline: gravel falling off the board at the
+foot of the wave, paper birds at the top. It is one sheet now, a second cloth in the wake's own draw call
+(`throws` in `src/maps/surf/spray.js`), its foot on the water it left and its top torn into fingers. The puffs left are
+small drops.
+
+**What fell past the lens** on the board was the rain off the lip, drawn at the size of a hand: drops now, and any drop
+gets smaller as it comes within eight metres of the lens. Torn pieces off the lip are not drawn within 22 m.
+
+**The lip coming over** was foam everywhere, so its first piece past the lens was a blank card with a ruled edge. Close
+to, it goes white in tongues with green water between (`veil` in `sea.js`). From far off it is as it was.
+
+**A wipeout** was a wall of white with whoever had fallen behind it. Two causes. The lens stayed in front of the wave,
+and it goes out the back once they are under now (`after` in `src/game/surf.js`), one cut. And they were carried in with
+the wave at seven tenths of its speed, under the thick of it, and were still under eight metres of water when the picture
+went. They are left behind sooner and come up sooner (`fallen` in `surfmodel.js`), and lie on the water as it goes down
+instead of over it. The picture after a fall stays 4.2 s, as after any other wave, where it was 2.6; the key for the next
+wave still works after 0.6.
+
+What went wrong on the way. The first lens behind the wave showed nothing but foam, because of the second cause.
+`check:surf` failed the cut as a thrown lens: it now knows that one cut, once a wave, only with somebody in the water,
+and the 2 m limit is as it was. It has a new check, that whoever comes off is seen to come up: 48 of 54 on the old code,
+which fails it, and 52 of 54 on this.
+
+**Not touched, and wrong:** a quad in the sea is put back on its pad in the same picture as the splash, and on every
+other map with water it lands on it as on concrete, "1 bounce" and all. Put to the owner, who has not answered yet.
+
+Latency: no change to a quad's flight or to input. Surfing, no draw call more; up to 432 more corners in the wake's cloth
+(72 on Low), worked out only while somebody turns; one sum more in the sea's shader. Counted, not timed: there is no GPU
+here.
+
+Checks on this tree: `check:surf` 127 of 127, `check:surfsolids` all, `minigames-check --only=surf,surffilm,surfsave` all,
+`together-shots --only=surfroom` all. `npm run verify` was not run: nothing of the quad's is touched. No person has surfed
+it.
+
+## 2026-12-24: the four games say what happened (for the Steam edition's achievements)
+
+- The owner, 2026-12-24 00:18Z, asked for achievements for driving, drifting, riding, surfing and filming them. The web has no achievements system, so this branch adds only the words: `src/game/minievents.js`, a bus with no listener on the web, and one `mini({...})` at the end of a downhill run, a GT lap and race, a drift run and battle, a surf wave and heat, and a filmed take (`filmFrame`, main.js). The Steam repack counts them.
+- LATENCY: no change. Nothing runs per frame: each call is at the end of a run, lap, wave or take, a loop over an empty set on the web.
+- Checked: `node --check` on the five files, a tsc undefined-name pass on four of them, gen-preload. Not run: a page check, because no game was played.
+
+## 2026-12-24: the games' own achievements, in the game and not on Steam
+
+- The owner, 2026-12-24 01:01Z, on whether Steam only was right: "in game achievements only for now". Read as: the 45 achievements for driving, drifting, riding, surfing and filming them live inside the game, on the web and in the Steam edition alike, kept on the player's machine (`webfpv.mini.v1`), with their own toast and page, and none of them registered with Steam. The earlier Steam registration (repack PR 38) is taken out.
+- New: `src/game/minilist.js` (the list, copy of record; `steam: true` marks the five the web cannot give, the four tours and the one that asks for all), `minigoals.js` (the judge), `src/share/minikeep.js` (the keeper; `onUnlock` is how Steam would be given them later), `src/ui/miniart.js`, `minitoast.js`, `minipage.js`. An Achievements button on the track page (`trackpage.js`, one line each for the button, its click and its key order); `keeper()` called at boot in `main.js`.
+- `npm run check:achievements` (10 checks, Node, a second). Seen in headless Chromium: the toast over the cover and the page on its Driving tab, no page error. Not clicked: the track page's button. Not played.
+- LATENCY: no change to flight. The keeper judges at the end of a run, lap, wave or take and writes its record after a zero timeout; the toast module loads on the first unlock. The page is fetched by its button.

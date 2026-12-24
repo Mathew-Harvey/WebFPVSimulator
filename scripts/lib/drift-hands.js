@@ -34,7 +34,7 @@
  */
 
 import { at, find } from '../../src/game/drift/course.js';
-import { Help, eased } from '../../src/game/drift/help.js';
+import { CABINET, Help, eased, rimAsks } from '../../src/game/drift/help.js';
 import { Hold, MOST, foot } from '../../src/game/drift/hold.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -88,10 +88,11 @@ const FELT = 0.12;
 export class Person {
   constructor(C, { who = 'good', kind = 'keys', help = false, seed = 1 } = {}) {
     this.C = C;
-    this.w = WAYS[help ? kind : `${kind} alone`] || WAYS[kind];
+    const like = kind === 'mouse' ? 'pad' : kind;
+    this.w = WAYS[help ? like : `${like} alone`] || WAYS[like];
     this.who = PEOPLE[who];
     this.kind = kind;
-    this.mode = kind === 'wheel' ? false : help;
+    this.mode = help;
     this.help = this.mode ? new Help(C) : null;
     this.hold = new Hold();
     this.input = {
@@ -272,17 +273,26 @@ export class Person {
         act.steer = Math.abs(err) > 0.05 ? Math.sign(err) * (Math.abs(err) > 0.16 || this.t % 0.3 < 0.1 ? 1 : 0) : 0;
       }
       this.key = act.steer;
-      /* a key is tapped for as much of the time as there is gas wanted */
-      act.gas = act.gas > 0.9 ? 1 : (act.gas > 0.08 && (this.t % 0.26) / 0.26 < act.gas ? 1 : 0);
-      act.brake = act.brake > 0.85 ? 1 : (act.brake > 0.1 && (this.t % 0.26) / 0.26 < act.brake ? 1 : 0);
-    } else if (this.kind === 'pad') {
+      this.tap(act);
+    } else if (this.kind === 'pad' || this.kind === 'mouse') {
       if (held) {
         const x = (Math.abs(act.want) - 0.26 - 0.26 * (act.gas - 0.6)) / 0.79;
         act.steer = Math.abs(act.want) < 0.14 ? 0 : Math.sign(act.want) * clamp(x + n2 * who.wrong, 0.05, 1);
       } else {
         act.steer = clamp((Math.abs(angle) > 0.2 ? e.way : e.nose) * 2 + n2 * 0.05, -1, 1);
       }
+      if (this.kind === 'mouse') {
+        /* the pedals are keys, whatever it is that steers */
+        this.tap(act);
+      }
     }
+  }
+
+  /* A key is tapped for as much of the time as there is pedal wanted. */
+  tap(act) {
+    const on = (this.t % 0.26) / 0.26;
+    act.gas = act.gas > 0.9 ? 1 : (act.gas > 0.08 && on < act.gas ? 1 : 0);
+    act.brake = act.brake > 0.85 ? 1 : (act.brake > 0.1 && on < act.brake ? 1 : 0);
   }
 
   /* What they do with what is in their hands, as the game reads it. */
@@ -315,7 +325,7 @@ export class Person {
     ask.throttle = act.gas;
     ask.brake = act.brake;
     ask.hand = act.hand;
-    if (this.kind === 'keys') {
+    if (this.kind === 'keys' || this.kind === 'mouse') {
       this.gas = foot(this.gas, act.gas, dt, 'gas');
       this.stop = foot(this.stop, act.brake, dt, 'brake');
       ask.throttle = this.gas;
@@ -327,7 +337,12 @@ export class Person {
       ask.throttle = this.gas;
       ask.brake = this.stop;
     }
-    if (this.kind === 'wheel') {
+    if (this.kind === 'wheel' && this.mode === true) {
+      /* a rim that is only asked with, turned at two and a half turns a second */
+      const at0 = this.wheelAt || 0;
+      this.wheelAt = at0 + clamp(act.steer * CABINET - at0, -15 * dt, 15 * dt);
+      ask.steer = rimAsks(this.wheelAt);
+    } else if (this.kind === 'wheel') {
       this.rim(dt, car, ask);
     } else if (this.kind === 'keys') {
       const to = this.mode === true ? eased(car, act.steer) : act.steer;
@@ -346,12 +361,17 @@ export class Person {
     const { input: I } = this;
     const ask = this.hands(dt, car);
     const whole = this.kind === 'keys';
-    car.aids.abs = this.kind === 'wheel' ? 0 : 1;
-    if (this.kind === 'wheel') {
+    car.aids.abs = this.kind === 'wheel' && !this.mode ? 0 : 1;
+    if (this.kind === 'wheel' && !this.mode) {
       Object.assign(I, ask);
     } else if (this.mode === true) {
       Object.assign(I, this.help.step(dt, car, ask));
     } else if (this.mode === 'half') {
+      if (this.kind === 'wheel') {
+        /* the pedals are helped, and the rim is theirs */
+        I.rim = ask.rim;
+        ask.steer = rimAsks(ask.rim);
+      }
       Object.assign(I, this.help.half(dt, car, ask, this.hold, whole));
     } else {
       Object.assign(I, ask, { steer: this.hold.step(dt, car, ask, whole) });

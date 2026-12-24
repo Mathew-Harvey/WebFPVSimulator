@@ -1586,7 +1586,7 @@ console.log('how it is drawn');
 
   /* A wave of B's, k, drawn: `hands(m, t)` on the sticks and `see(e, s, cam, m,
    * t, game)` every picture of it, till `see` says so or it is over. */
-  const drawn = (B, k, hands, see, camMode = 'chase') => {
+  const drawn = (B, k, hands, see, camMode = 'chase', on = 2.5) => {
     let t = atRope(B, k);
     const at = { brk: B, spray: null, now: () => t, eye: null };
     const people = buildSurfers(at, true);
@@ -1598,7 +1598,7 @@ console.log('how it is drawn');
       at, people, model: m, cam: [0, 0, 0, 0, 0, 0], W: {}, state: 'tow', camMode, acc: 0, t, off: null, give: 0, pull: 1, shake: 0, fov: 70, still: true, card: { score: 0 }, goAt: 0, goZ: 0, sent: {}, v3: new Vector3(), fv: new Vector3(), fm: new Matrix4(), quat: new Quaternion(), fq: new Quaternion(),
     });
     const me = people.all[people.SELF].mesh;
-    let left = 2.5 * 60;
+    let left = on * 60;
     for (let i = 0; i < 60 * 70 && left > 0; i += 1) {
       for (let j = 0; j < 4; j += 1) {
         m.step(SURF_STEP, hands(m, t), t);
@@ -1645,7 +1645,15 @@ console.log('how it is drawn');
       const hands = [(m, t) => good.think(m, SURF_STEP, t), (m, t) => (m.state === 'tow' ? (m.ph > -1.9 ? LET_GO : ROPE) : poor(m, t)), none][k % 3];
       let a = null;
       let b = null;
-      drawn(B, k, hands, (e, s, cam, m, t) => {
+      /* The one cut there is: out the back, once, when the water has them. A
+       * lens that is somewhere else at any other time is thrown. */
+      let behind = false;
+      let cut = 0;
+      drawn(B, k, hands, (e, s, cam, m, t, G) => {
+        if (G.behind && !behind && m.state === 'down' && m.wet) {
+          behind = true;
+          cut = 2;
+        }
         const c = [...e.slice(0, 7), 0, 0, 0, 0, 0, e[12], e[13], e[14], cam[0], cam[1], cam[2]];
         /* (what it is now against how it was going) */
         const off = (i) => Math.hypot(...[0, 1, 2].map((j) => c[i + j] - 2 * b[i + j] + a[i + j]));
@@ -1654,7 +1662,11 @@ console.log('how it is drawn');
             put = off(12);
             where = `${id}, wave ${k + 1}, ${m.ride.toFixed(1)} s in`;
           }
-          kick = Math.max(kick, off(15));
+          if (cut > 0) {
+            cut -= 1;
+          } else {
+            kick = Math.max(kick, off(15));
+          }
           nose = Math.max(nose, turned(b, c, 0));
         }
         a = b;
@@ -1678,6 +1690,43 @@ console.log('how it is drawn');
   check('nobody is drawn anywhere but where they were going', put < 0.75, `${(100 * put).toFixed(0)} cm in a picture at the most, at ${where}`);
   check('nor turned further in one than anybody can see', nose < 60, `${nose.toFixed(0)} degrees`);
   check('and the lens is never thrown, and is as good as never in the water', kick < 2 && wet < 0.01 * seen, `${kick.toFixed(1)} m, and ${wet} of ${seen} pictures`);
+  /*
+   * COMING UP IS SEEN. The lens stayed in front of the wave, and all there was
+   * of a wipeout was the white of it, with whoever had fallen behind that until
+   * the picture went. So: somewhere before it goes, they are on top of the
+   * water, in the picture, with no water between.
+   */
+  let fell = 0;
+  let shown = 0;
+  const lost = [];
+  for (const id of ['surf', ...Object.keys(SPOTS)]) {
+    const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+    for (let k = 0; k < 6; k += 1) {
+      const stop = (m) => ({ steer: 0, drive: 0, stall: m.state === 'ride' && m.ride > 2 + k ? 1 : 0, pop: false, ...(m.state === 'tow' && m.ph > -1.9 ? LET_GO : {}) });
+      let saw = 0;
+      let down = false;
+      drawn(B, k, stop, (e, s, cam, m, t, G) => {
+        down = down || m.state === 'down';
+        if (m.state !== 'down' || !m.wet || m.wetS < 0.6 || m.downMs > 3900) return false;
+        const S = G.people.self;
+        const way = [S.x - cam[0], S.y + 0.3 - cam[1], S.z - cam[2]];
+        const to = [cam[3] - cam[0], cam[4] - cam[1], cam[5] - cam[2]];
+        const dot = way.reduce((n, v, i) => n + v * to[i], 0) / (Math.hypot(...way) * Math.hypot(...to));
+        let clear = dot > Math.cos(0.42);
+        for (let i = 1; i < 12 && clear; i += 1) {
+          clear = !B.depth(cam[0] + (way[0] * i) / 12, cam[1] + (way[1] * i) / 12, cam[2] + (way[2] * i) / 12, t).wet;
+        }
+        saw += clear ? 1 : 0;
+        return false;
+      }, 'chase', 4.2);
+      if (down) {
+        fell += 1;
+        shown += saw > 25 ? 1 : 0;
+        if (saw <= 25) lost.push(`${id} ${k + 1}: ${saw}`);
+      }
+    }
+  }
+  check('whoever comes off is seen to come up, for most of half a second at the least', fell > 20 && shown > 0.9 * fell, `${shown} of ${fell}${lost.length ? `, not ${lost.join(', ')}` : ''}`);
   check('the board is on the water, the whole length of it', at(gaps[1], 0.5) < 5 && at(gaps[0], 0.5) < 5 && at(gaps[2], 0.5) < 5.5 && Math.max(at(gaps[0], 0.9), at(gaps[2], 0.9)) < 9, `${gaps.map((g) => `${at(g, 0.5).toFixed(1)} (${at(g, 0.9).toFixed(1)})`).join(', ')} cm of nose, feet and tail, and nine pictures in ten`);
 
   /* AND FROM ON THE BOARD, where the picture is a head and heads go round only

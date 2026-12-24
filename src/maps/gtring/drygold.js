@@ -346,8 +346,11 @@ function laid(Y, t, k) {
   return true;
 }
 
-/* REEDS round what is left of the lake: tufts as tall as a man, green at the
- * foot and gone to straw over it, thickest at the water. */
+/* REEDS round what is left of the lake: tufts taller than a man, thickest at
+ * the water. Blades out of one root, each a pointed one facing out, so eight
+ * of them are a tuft from every side. (A sheaf turned on a lathe was as many
+ * triangles and stood there as a row of plant pots.) */
+const BLADES = [0x93ad56, 0xb9c060, 0xe0d078, 0xf4e2a0];
 function reeds(Y, t, many) {
   const F = Y.frame(t, 'low');
   const R = dice(t.x, t.z);
@@ -361,11 +364,32 @@ function reeds(Y, t, many) {
       continue;
     }
     const y = Y.foot(p[0], p[2]) - F.y;
-    const h = 1.7 + 1.6 * R.next();
-    const w = 0.9 + 0.9 * R.next();
-    /* a sheaf: tied at the foot, open at the top, heads all one height */
-    const c = R.next() < 0.7 ? [0xa9a058, 0xdcc684] : [0x7f9148, 0xc2b46a];
-    F.lathe(c, u, v, [[w * 0.34, y - 0.4], [w * 0.8, y + h * 0.95], [w * 0.2, y + h * 1.12]], 4);
+    const h = 1.9 + 1.5 * R.next();
+    const w = 0.7 + 0.7 * R.next();
+    const dry = R.next() < 0.6 ? 1 : 0;
+    const blade = (q, n, high, wide) => {
+      const g = a + ((q + 0.7 * R.next()) / n) * 6.28318;
+      const [c, s] = [Math.cos(g), Math.sin(g)];
+      const out = w * (0.35 + 0.75 * R.next());
+      const up = y + h * high * (0.72 + 0.34 * R.next());
+      const at = (r, o, z) => [u + c * r - s * o, z, v + s * r + c * o];
+      F.quad(BLADES[dry + (q % 3)], at(0.12, wide, y - 0.3), at(0.12, -wide, y - 0.3), at(out, -0.03, up), at(out, 0.03, up));
+    };
+    for (let q = 0; q < 8; q += 1) {
+      blade(q, 8, q % 2 ? 1 : 0.7, 0.3);
+    }
+    /* near by there are more of them, and the brown heads over the top */
+    F.dress(() => {
+      for (let q = 0; q < 6; q += 1) {
+        blade(q, 6, 1.08, 0.2);
+      }
+      for (let q = 0; q < 2; q += 1) {
+        const g = a + q * 2.4 + 1;
+        const [x, z] = [u + Math.cos(g) * w * 0.3, v + Math.sin(g) * w * 0.3];
+        F.bar(0x8a8a4c, [u, y, v], [x, y + h * 1.06, z], 0.05);
+        F.bar(0x5c3a28, [x, y + h * 1.06, z], [x, y + h * 1.06 + 0.42, z], 0.13);
+      }
+    });
   }
 }
 

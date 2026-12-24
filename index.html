@@ -253,6 +253,9 @@
          results, so pausing does not look like leaving the game
          (2026-12-24). The same rows and the same keys. The cursor is painted
          inside the row, so no row grows by it. */
+      /* and taller than 1080 it grows with the window, as they do
+         (src/ui/uiscale.js) */
+      .screen.screen-paused:has(.menu.is-game) :is(h2, .menu-stage) { zoom: var(--ui-k, 1); }
       .screen.screen-paused .menu.is-game {
         --i: #1d1a2b;
         padding: 4px 0 6px; color: var(--i); background: var(--cream);
@@ -2838,6 +2841,15 @@
        * world behind is the only thing drawing per frame. The lettering is
        * painted once, by letterGateNames.
        */
+      /* Taller than 1080 the gate pages grow with the window
+         (src/ui/uiscale.js), as the mini games' own pages do. */
+      .screen-title.is-gate .title-copy { zoom: var(--ui-k, 1); }
+      /* and what floats over those pages grows with them: the key strip,
+         the music and the bug chip, over the gate pages and over a game.
+         The gate page leaves the taller strip its room. */
+      #ui.on-grown :is(.frame-top, .frame-bot, .music-dock, .bug-chip),
+      .is-riding :is(.frame-top, .frame-bot, .music-dock, .bug-chip) { zoom: var(--ui-k, 1); }
+      .screen-title.is-gate { --bar-bot: calc(44px * var(--ui-k, 1)); }
       .gate-cards {
         --gc-ink: #0b1116;
         --gc-paper: #f7f0dc;
@@ -3042,6 +3054,9 @@
          came down over the wave a minute into every one. */
       .is-riding .df-hud { display: none !important; }
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
+      /* taller than 1080 the ride's HUD grows with the window
+         (src/ui/uiscale.js); its sheets grow by their own --z */
+      .ride-hud > :not(.gs) { zoom: var(--ui-k, 1); }
       /* the pause sheet has the screen to itself: on a phone the buttons were
          lying on its rows */
       .ride-hud.is-paused > * { display: none; }
@@ -3291,6 +3306,9 @@
          Upright, everything on the results is a size smaller and the buttons
          stay at the foot of it whatever is above them. */
       @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 1; margin-top: 5px; font-size: 11px; line-height: 14px; } }
+      /* two buttons side by side with words in both: the longer went to two lines
+         and the results had to be scrolled */
+      @media (pointer: coarse) and (max-width: 800px) { .ride-done .ride-b-foot button { font-size: 12px; padding: 10px 6px; } }
       @media (pointer: coarse) and (orientation: landscape) and (max-width: 800px) { .is-bike .ride-tip { left: 224px; right: 52px; top: 62px; width: auto; max-width: none; padding: 7px 12px; transform: none; text-wrap: balance; } }
       @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) {
         .is-bike .ride-tip { left: 14px; right: 52px; width: auto; max-width: none; padding: 9px 12px; transform: none; text-wrap: balance; }

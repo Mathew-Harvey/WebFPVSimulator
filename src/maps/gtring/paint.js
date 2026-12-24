@@ -83,10 +83,11 @@ const TONES = {
 TONES.gteifelgp = { ...TONES.gteifel, tar: 0x85878b, pave: 0x9d9b97, turf: [0x6e924a, 0x5e8244], sand: 0xd6c9b2 };
 
 /* What the land by the road is painted with here, for a mirror to look back
- * over (../../game/gt/cockart.js). */
-export function landOf() {
+ * over (../../game/gt/cockart.js), and the sky of the hour that is picked: at
+ * dusk every mirror had a blue morning in it. */
+export function landOf(light) {
   const { turf, leaf, tar } = TONES[circuit().id] || TONES.gteifel;
-  return { turf: turf[0], leaf, tar };
+  return { turf: turf[0], leaf, tar, sky: light && light.sky };
 }
 
 /* The letters as a list the shader counts into. */

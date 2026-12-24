@@ -2506,6 +2506,7 @@ export default {
 "8ht25c": "Er bremst, du lenkst.",
 "inxzhg": "Schnellere Gegner",
 "ci0qrk": "Langsamere Gegner",
+"6r77sg": "Rückwärtsgang",
 "177vyfg": "Bronze-Runde",
 "18zwqf1": "Silber-Runde",
 "1wpkmvy": "Gold-Runde",

@@ -7,7 +7,7 @@
  * THE BROADCAST cuts it as a circuit's own cameras do: one stood at every
  * corner on a long lens, handing over as the car leaves it, and between them
  * the ones that move, by turns: a quad behind the car, a helicopter, a
- * camera on the nose, one low at the back wheel and one looking back down
+ * camera on the car's flank, one low at the back wheel and one looking back down
  * the road at who is coming.
  *
  * This file is part of WebFPVSimulator.
@@ -207,15 +207,27 @@ function rigs(clear, lens) {
   return out;
 }
 
-const MOVING = ['quad', 'back', 'sky', 'nose', 'low'];
+const MOVING = ['quad', 'back', 'sky', 'flank', 'low'];
+/* How much road one of them has at the most, or nearly, metres: a race car is
+ * over it in five or six seconds, and one shot held for fifteen is a camera
+ * somebody left running. */
+const HELD = 300;
 /* The one in the air: how far behind the car, over it and to its right. */
 const SKY = [17, 15, 11];
+/* How near a lens that rides along may come to another car's metal. */
+const ROOM = 0.5;
+/* The lenses that ride with the car, each along it from its middle, out to its
+ * right, and up. */
+const RIDES = { flank: [-1.75, 1.55, 1.08], low: [-5.1, -2.1, 0.6], back: [6.6, 1.1, 1.25] };
 
 export class Director {
   /* `clear` the map's sight of what is solid, `floor` its ground, `lens` a
    * function that makes its sight of what is drawn (../../maps/gtring/
-   * lensline.js), asked for with the first film. */
-  constructor(clear, floor, lens = null) {
+   * lensline.js), asked for with the first film, `gap` how far the nearest
+   * car's metal is from a place (../../maps/gtring/cars.js gapAt). */
+  constructor(clear, floor, lens = null, gap = null) {
+    this.gap = gap;
+    this.shy = '';
     this.clear = clear;
     this.makeLens = lens;
     this.lens = null;
@@ -271,7 +283,16 @@ export class Director {
     while (k < this.rigs.length && this.rigs[k].from < s) {
       k += 1;
     }
-    let kind = MOVING[(k + lap * 2) % MOVING.length];
+    /* and which share of it, for a long one is more than one shot */
+    const n0 = this.rigs.length;
+    let part = 0;
+    if (n0) {
+      const a = this.rigs[(k + n0 - 1) % n0].to;
+      const long = (((this.rigs[k % n0].from - a) % L) + L) % L || L;
+      const n = Math.max(1, Math.round(long / HELD));
+      part = Math.min(n - 1, Math.floor((((((s - a) % L) + L) % L) / long) * n));
+    }
+    let kind = MOVING[(k + part + lap * 2) % MOVING.length];
     if (kind === 'sky') {
       let open = this.ways.get(k);
       if (open === undefined) {
@@ -281,14 +302,32 @@ export class Director {
       }
       kind = open ? kind : 'quad';
     }
-    return { kind, key: `m${k}:${lap}` };
+    return { kind, key: `m${k}.${part}:${lap}` };
   }
 
   /* p: the car's pose, by drawncar.js's places. */
   frame(p, s, lap, dt, want = null) {
     const S = want ? { kind: want, key: want } : this.shot(s, lap);
-    const cut = S.key !== this.key;
+    /* A lens that rides beside the car is where a rival goes by, and the
+     * picture was the inside of a door. Once one has come that near, the rest
+     * of that shot is the quad's, which is over them all. */
+    if (S.key !== this.shy) {
+      this.shy = '';
+      if (this.gap && RIDES[S.kind]) {
+        const [u, o, h] = RIDES[S.kind];
+        if (this.gap(p[0] + p[3] * u - p[4] * o, p[1] + h, p[2] + p[4] * u + p[3] * o, ROOM) < ROOM) {
+          this.shy = S.key;
+        }
+      }
+    }
+    if (this.shy) {
+      S.kind = 'quad';
+      S.key += 'q';
+    }
+    /* from the quad to the quad is one shot, and not a cut */
+    const cut = S.key !== this.key && !(this.was === 'quad' && S.kind === 'quad' && this.key);
     this.key = S.key;
+    this.was = S.kind;
     this.t += dt;
     const cam = this.cam;
     const [x, y, z, hx, hz] = p;
@@ -313,25 +352,33 @@ export class Director {
       look[0] += hx * 4;
       look[2] += hz * 4;
     } else if (S.kind === 'back') {
-      to = [x + hx * 6.6 + rx * 1.1, y + 1.25, z + hz * 6.6 + rz * 1.1];
+      const [u, o, h] = RIDES.back;
+      to = [x + hx * u + rx * o, y + h, z + hz * u + rz * o];
       fov = 46;
       rate = 40;
       look[0] -= hx * 5;
       look[2] -= hz * 5;
       look[1] += 0.1;
-    } else if (S.kind === 'nose') {
-      to = [x + hx * 2.42, y + 0.62, z + hz * 2.42];
-      fov = 82;
+    } else if (S.kind === 'flank') {
+      /* bolted to the flank behind the door, looking up the road over the front
+       * wheel. (It was on the nose, and a picture with no car in it is of an
+       * empty road) */
+      const [u, o, h] = RIDES.flank;
+      to = [x + hx * u + rx * o, y + h + p[5] * u, z + hz * u + rz * o];
+      fov = 66;
       rate = 1e3;
-      look[0] = x + hx * 30;
-      look[1] = y + 0.7 + p[5] * 28;
-      look[2] = z + hz * 30;
+      look[0] = x + hx * 14 + rx * 0.2;
+      look[1] = y + 0.75 + p[5] * 14;
+      look[2] = z + hz * 14 + rz * 0.2;
     } else if (S.kind === 'low') {
-      to = [x - hx * 3.6 - rx * 1.7, y + 0.55, z - hz * 3.6 - rz * 1.7];
-      fov = 62;
+      const [u, o, h] = RIDES.low;
+      to = [x + hx * u + rx * o, y + h, z + hz * u + rz * o];
+      fov = 58;
       rate = 60;
-      look[0] += hx * 7;
-      look[2] += hz * 7;
+      /* (seven metres on, and the picture was the grass with a wing at its
+       * edge) */
+      look[0] += hx * 2.6;
+      look[2] += hz * 2.6;
     } else {
       to = [x - hx * 7.4, y + 2.7, z - hz * 7.4];
       fov = 62 + v * 0.14;
@@ -355,11 +402,11 @@ export class Director {
       this.eyes[i] += (look[i] - this.eyes[i]) * b;
     }
     this.fov += (fov - this.fov) * (1 - Math.exp(-dt * 5));
-    const wob = S.kind === 'pole' ? this.fov * 0.004 : (S.kind === 'nose' || S.kind === 'low' ? 0.006 * Math.min(1, v / 40) : 0);
+    const wob = S.kind === 'pole' ? this.fov * 0.004 : (S.kind === 'flank' || S.kind === 'low' ? 0.006 * Math.min(1, v / 40) : 0);
     cam[0] = this.at[0];
     cam[1] = this.at[1] + wob * Math.sin(this.t * 31) * 0.6;
     cam[2] = this.at[2];
-    if (this.floor && S.kind !== 'nose' && S.kind !== 'low') {
+    if (this.floor && S.kind !== 'flank' && S.kind !== 'low') {
       cam[1] = Math.max(cam[1], this.floor(cam[0], cam[2]) + 0.6);
     }
     cam[3] = this.eyes[0] + wob * Math.sin(this.t * 2.3) * 3;

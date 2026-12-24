@@ -178,6 +178,56 @@ function plainInto(q, t, low) {
 }
 
 /*
+ * ONLY THE TREES WHOSE SHADE FALLS IN THE PICTURE are drawn into it. A square
+ * of wood is one draw, so while a corner of it was by the road all of it was
+ * drawn again for the sun, every leaf: two hundred thousand triangles a
+ * frame at a drift park, for the shade of four trees. The ones that count
+ * stand first in the list and no more than those are asked for. Which they
+ * are changes every few metres, and the list goes to the card a frame later
+ * than it is changed, so on that one frame it is all of them, as it was.
+ */
+const V4 = new THREE.Vector3();
+function castFew(m, trees) {
+  const n = trees.length;
+  if (n < 2) {
+    return;
+  }
+  const order = trees.map((t, i) => i);
+  const past = new Float32Array(n);
+  const A = new THREE.Matrix4();
+  const from = new Float32Array(m.instanceMatrix.array);
+  m.onBeforeShadow = (r, o, camera, sun) => {
+    const E = sun.matrixWorldInverse;
+    const wide = sun.right;
+    const tall = sun.top;
+    let need = 0;
+    let of = 0;
+    for (let i = 0; i < n; i += 1) {
+      const t = trees[order[i]];
+      V4.set(t.x, t.y + t.h * 0.5, t.z).applyMatrix4(E);
+      const far = Math.max(Math.abs(V4.x) - wide, Math.abs(V4.y) - tall) - t.h * 0.68;
+      past[order[i]] = far;
+      if (far < 0) {
+        need = i + 1;
+        of += 1;
+      }
+    }
+    if (need > of + 3) {
+      order.sort((a, b) => past[a] - past[b]);
+      for (let i = 0; i < n; i += 1) {
+        m.setMatrixAt(i, A.fromArray(from, order[i] * 16));
+      }
+      m.instanceMatrix.needsUpdate = true;
+      return;
+    }
+    m.count = need;
+  };
+  m.onAfterShadow = () => {
+    m.count = n;
+  };
+}
+
+/*
  * `list` is ./plant.js's. Returns { group, frame(camera position), dispose }.
  * `pictures` is a renderer, for a place whose far trees are pictures, and
  * `tops` more of them: { kind, x, y, z, h }, far off and always there.
@@ -275,6 +325,9 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
       m.receiveShadow = !low;
       m.matrixAutoUpdate = false;
       m.visible = false;
+      if (!low) {
+        castFew(m, trees);
+      }
       near.push(m);
       group.add(m);
     }

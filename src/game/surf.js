@@ -3086,7 +3086,7 @@ export class Surf {
       this.sideTill = now + 600;
     }
     if (now < this.sideTill) {
-      this.side = clamp((page.offsetLeft + page.offsetWidth) / w, 0.3, 0.8);
+      this.side = clamp(page.getBoundingClientRect().right / w, 0.3, 0.8);
     }
     return this.side;
   }

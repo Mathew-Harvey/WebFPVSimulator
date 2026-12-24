@@ -34,6 +34,9 @@ const TRACK = 'edge *= step(d0, 0.999)';
  * them. Where there is neither, nothing is changed. */
 const COL = 'vec3 col = texture2D( tDiffuse, vUv ).rgb;';
 const SHADE = 'comicAo( vUv, aoP, aoN )';
+/* and as ../render/shade.js has it on High, from a picture of its own */
+const SHADED = 'texture2D( tShade, vUv ).r';
+const OFF = 'max( step( abs( veilOf.a - 0.1 ), 0.0025 ), smoothstep( 0.35, 0.6, veilOf.a ) )';
 
 /* `post` the map's, `fx` a CarFx. False where there is no such ink (Low),
  * and the smoke is left as it was. */
@@ -45,7 +48,7 @@ export function veilInk(post, fx) {
   if (!mat.userData.veiled) {
     const F = mat.fragmentShader;
     if (AT.test(F)) {
-      mat.fragmentShader = F.replace(AT, 'edge *= mix( 0.06, 1.0, smoothstep( 0.1, 0.4, dhG ) );');
+      mat.fragmentShader = F.replace(AT, 'edge *= mix( 0.04, 1.0, smoothstep( 0.38, 0.7, dhG ) );');
     } else if (F.includes(TRACK)) {
       mat.fragmentShader = F.replace(TRACK, `edge *= smoothstep(0.1, 0.7, base.a);\n      ${TRACK}`);
     } else {
@@ -53,12 +56,14 @@ export function veilInk(post, fx) {
     }
     /* nor is there a corner between two puffs for the shade that lies in
      * corners (../render/comic.js, High): seen from inside a cloud, every puff
-     * near by had a dirty ring round it. The same look at the picture as it
-     * takes anyway; and under what grass writes there (../maps/downhill/light.js
-     * GRASS_CODE), whose corners are its own */
+     * near by had a dirty ring round it, and the small ones at the tyre a weave
+     * all over. The same look at the picture as it takes anyway. What grass
+     * writes there (../maps/downhill/light.js GRASS_CODE) is as low as smoke,
+     * and keeps its corners: it is that number and no other. */
     mat.fragmentShader = mat.fragmentShader
       .replace(COL, 'vec4 veilOf = texture2D( tDiffuse, vUv );\n      vec3 col = veilOf.rgb;')
-      .replace(SHADE, 'mix( 1.0, comicAo( vUv, aoP, aoN ), smoothstep( 0.06, 0.095, veilOf.a ) )');
+      .replace(SHADE, `mix( 1.0, ${SHADE}, ${OFF} )`)
+      .replace(SHADED, `mix( 1.0, ${SHADED}, ${OFF} )`);
     mat.userData.veiled = true;
     mat.needsUpdate = true;
   }

@@ -84159,7 +84159,7 @@ check looks for the advice where it is now. `npm run verify` was not run. Nobody
 - Checked: together-shots gate, lobby, shelf pass; keys failed once ("reading 'skin'" after the tattoo step) and passed on a re-run.
   minigames-check fit, menu, film pass; lint:preload, lint:i18n pass; lint:shell has the same 7 as before these changes.
 
-## 2026-12-24, 19:15Z: GT, night round L: scrapes that never arrived, the mountain over the first bend, and half a sky not drawn
+## 2026-12-24, 18:58Z: GT, night round L: scrapes that never arrived, the mountain over the first bend, and half a sky not drawn
 
 - SCRAPES WENT MISSING. The paint of a car that is hit is sent up a patch at a time (`src/car/dents.js` send). When the renderer had that paint in
   its first place already it left its hand on whatever other place it last used, so the patch went into another picture, or nowhere with a warning
@@ -84175,4 +84175,4 @@ check looks for the advice where it is now. `npm run verify` was not run. Nobody
 Latency: down a little on every setting: about 26 thousand triangles fewer a frame on Low and 30 on High, no draw more but a run or two within one. A
 proxy, no GPU here. The rest is none: one word to the card per scrape sent, two comparisons in the tip.
 Checked on the tree joined with the release branch: `minigames-check` gtcrash (one new), gtshots (one new), gtload (one new on eleven tracks), gthours,
-gtfilm, gtquad, drift, `lint:preload`. Not run: `npm run verify`.
+gtfilm, gtquad, drive, `lint:preload`. Not run: `npm run verify`.

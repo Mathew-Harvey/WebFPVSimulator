@@ -81800,3 +81800,22 @@ without this.
 The light under the water goes down further with the sky now: on the dock at dusk it was brighter than the sky it came from.
 That is a colour and was changed after the checks above, so it was looked at on the dock and in the pool, with `check:water -- --maps=dock`
 run again after it and the others not.
+
+## 2026-12-24: crashes, water, the Leaderboard and the bikes' new look go to `test` together
+
+- Joined in the release branch: the car crashes (GT and drift, 927a4c74), what falls in the water (surf, 814c7e4c), the
+  Leaderboard on the track pages (f3ab09b4) and the bikes' trees, falls, graphics, covers and teasers (e9a0df35). One
+  conflict that was not this file, `src/maps/downhill/index.js`: the water a hill has and what a fall lands on, both kept.
+- Checks on the joined tree are at the end of this entry. Main is on hold as before.
+
+Checks on the joined tree (6375d836): `check:ride` 467 of 467, `check:water` on the hill and the dock, and before the bikes on
+five maps and the surf spots, `check:logos` 16 of 16, `lint:preload`, `minigames-check` for ride, ridetouch, rideedges,
+ridebreaks, rideloads, ridetrack, downhill, film, hands-dhsteps, load, tracks and the achievements of all four games,
+`together-shots` for downhill, ridemove, live, gt, drive and rounds, and `npm run verify`, 18 of 18 that can run here. Before
+the bikes and the water were in: drive, drivetouch, drivecircuit, hands-drhoshi, gt, gtcrash, anywhere; before the bikes:
+surf, surftouch, hands-surf. No person has played it.
+
+LATENCY: none for a quad but one look at how high the water is, a frame, on a map with water. The bikes' new trees, counted a
+pass against what was on `test` (9524e838): fewer triangles on every one looked at on Low and Medium (dhloup 48 thousand
+against 56, dhkaiser 56 against 66), and draws level (dhloup 16.7 against 16.3, dhkaiser 33 against 30.3 on Low). The bikes'
+thread timed Plan du Loup about 4% dearer on Low, drawn in software, and has it in hand. There is no GPU here.

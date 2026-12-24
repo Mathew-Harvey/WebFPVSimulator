@@ -514,6 +514,23 @@ for (const spot of ONLY) {
     check('so does a boat', wet.boat === true);
   }
   check('and a surfer', wet.rider === true, wet.rider === undefined ? 'nobody was up in forty seconds' : '');
+  /* ---- what is left where it stands (leaveStill in ../src/maps/surf/build.js):
+   * worked out again by force after the spot has run a while, none of it is
+   * anywhere else, or something moves that is no longer looked at. And the
+   * scene's own place is not worked out, which would undo the lot. ---- */
+  const left = await page.evaluate(`(() => {
+    const s = window.__mapScene();
+    const was = [];
+    s.traverse((o) => { if (o.userData.still) was.push([o, o.matrixWorld.elements.slice()]); });
+    const off = [];
+    for (const [o] of was) o.updateMatrix();
+    s.updateMatrixWorld(true);
+    for (const [o, m] of was) if (o.matrixWorld.elements.some((v, k) => Math.abs(v - m[k]) > 1e-5)) off.push(o.name || o.type);
+    let lost = 0;
+    s.traverse((o) => { if (o.parent && o.parent.userData.still && !o.userData.still && o.matrixAutoUpdate) lost += 1; });
+    return { still: was.length, off, lost, scene: s.matrixAutoUpdate };
+  })()`);
+  check('what stands still is where it was left', left.still > 40 && !left.off.length && !left.lost && !left.scene, `${left.still} parts${left.off.length ? `; moved: ${left.off.slice(0, 5).join(', ')}` : ''}${left.lost ? `; ${left.lost} stood in them since` : ''}${left.scene ? '; the scene is worked out again' : ''}`);
   const errors = page.errors.filter((e) => !/Failed to load resource|ERR_|404/.test(e));
   check('no console errors', !errors.length, errors.slice(0, 2).join(' | '));
   await page.close();

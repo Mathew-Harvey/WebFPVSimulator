@@ -109,6 +109,52 @@ function cloudsLast(scene, camera, { turn = 0, flat = 1, lift = 0 } = {}) {
 }
 
 /*
+ * WHAT STANDS STILL IS LEFT WHERE IT IS. three works out where every part of a
+ * scene is before each picture, and two thirds of a spot's parts are ground,
+ * houses, trees and the places people stand, which never move: the people move
+ * in their own lists. So those are placed here once and passed over from then
+ * on, and so is the scene's own place, which if it is worked out again has
+ * every part under it worked out again too. The town does the same for its
+ * thousands (freezeStill in ../city/bake.js). A square with a thing that turns
+ * in it is left as it was. Whoever moves one of these after this has to call
+ * updateMatrixWorld(true) on it; check:surfsolids looks for anything that moved
+ * and was not.
+ */
+function leaveStill(scene, roots) {
+  scene.updateMatrixWorld(true);
+  const still = (o) => {
+    if (o.userData.turning) {
+      return false;
+    }
+    let all = true;
+    for (const c of o.children) {
+      all = still(c) && all;
+    }
+    if (all) {
+      /* read by scripts/surf-solids-check.js, and by nothing else */
+      o.userData.still = o.matrixAutoUpdate;
+      o.matrixAutoUpdate = false;
+      o.matrixWorldAutoUpdate = false;
+    }
+    return all;
+  };
+  for (const g of roots) {
+    if (g) {
+      still(g);
+    }
+  }
+  /* the plain clouds the heaped ones stand in for are hidden for good, and go
+   * where the lens goes all the same, so they are told not to */
+  const heaped = scene.getObjectByName('comicCumulus');
+  for (const card of heaped ? heaped.parent.children : []) {
+    if (!card.visible) {
+      card.updateMatrixWorld = () => {};
+    }
+  }
+  scene.matrixAutoUpdate = false;
+}
+
+/*
  * ONE MESH A SQUARE, AND THREE PICTURES OF IT. The square's people and trees
  * come twice (./shore.js LAYER), each part a group of its own. Here they are put
  * end to end in the square's one mesh, near people and trees, what there is one
@@ -840,5 +886,6 @@ export async function buildBreak(def, shell, onProgress, options) {
   light.bake([props, earth, woods && woods.group, cloth && cloth.mesh].filter(Boolean));
   await step(0.9, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  leaveStill(map.scene, [props, earth, woods && woods.group, crowd && crowd.group, map.scene.getObjectByName('ground')]);
   return map;
 }

@@ -67,11 +67,11 @@ export function driftOf(dh, map) {
     }
     return true;
   };
-  const { tones = null } = VENUES[dh.id] || {};
+  const { tones = {}, behind } = VENUES[dh.id] || {};
   return {
     kind: 'drift',
-    /* what grows round it, for the drawing in the driver's mirrors */
-    leaf: tones && tones.leaf,
+    /* what is round it, for the drawing in the driver's mirrors */
+    land: { leaf: tones.leaf, turf: tones.grass && tones.grass[0], kind: behind },
     id: dh.id,
     course: { name },
     map,

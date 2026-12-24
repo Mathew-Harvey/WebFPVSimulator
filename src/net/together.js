@@ -75,6 +75,7 @@ import {
   avatarCanvas, beardOf, cleanAvatar, eyeStyleOf, eyesOf, faceOf, headOf, inkOf, liveryCss, liveryInk, markOf, paintAvatar, rollAvatar, skinOf, toneOf,
 } from './avatar.js';
 import { paintTitle } from '../ui/lettering.js';
+import { uiScale } from '../ui/uiscale.js';
 import { savedTitleNumber, titleWords } from '../career/titles.js';
 import { quadMark } from '../ui/gatepages.js';
 import { nameRules, normaliseName, readPilotName, writePilotName } from '../share/pilot.js';
@@ -334,21 +335,21 @@ function btn(label, cls, onClick, extra = {}) {
 const titles = new Map();
 const TITLES_KEPT = 64;
 
-function letteredCanvas(text, fills, size, maxW) {
+function letteredCanvas(text, fills, size, maxW, k) {
   /* A short window (a laptop at 720, a Deck at 800) gets titles a shade
    * smaller, so a sheet's fields stay above its buttons. */
-  const tall = typeof window !== 'undefined' ? window.innerHeight : 900;
+  const tall = typeof window !== 'undefined' ? window.innerHeight / k : 900;
   const px = Math.round(size * Math.min(1, Math.max(0.75, tall / 820)));
-  const room = typeof window !== 'undefined' ? window.innerWidth - 90 : maxW;
+  const room = typeof window !== 'undefined' ? window.innerWidth / k - 90 : maxW;
   const w = Math.max(160, Math.min(maxW, room));
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const dpr = (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) * k;
   const key = `${text}|${fills.join(',')}|${px}|${w}|${dpr}`;
   let src = titles.get(key);
   if (!src) {
     const words = String(text).split(' ');
     const runs = words.map((wd, i) => ({ text: i < words.length - 1 ? `${wd} ` : wd, fill: fills[i % fills.length] }));
     src = document.createElement('canvas');
-    paintTitle(src, runs, px, { maxW: w });
+    paintTitle(src, runs, px, { maxW: w, dpr });
     if (titles.size >= TITLES_KEPT) {
       titles.delete(titles.keys().next().value);
     }
@@ -365,10 +366,10 @@ function letteredCanvas(text, fills, size, maxW) {
   return c;
 }
 
-function lettered(text, fills, px, maxW, cls = 'tg-title') {
+function lettered(text, fills, px, maxW, cls = 'tg-title', k = uiScale()) {
   const box = h(`div.${cls}`, { role: 'heading', 'aria-level': '2' });
   try {
-    box.append(letteredCanvas(text, fills, px, maxW), h('span.tg-sr', { text }));
+    box.append(letteredCanvas(text, fills, px, maxW, k), h('span.tg-sr', { text }));
   } catch (e) {
     box.textContent = text;
     box.style.font = `900 italic ${Math.round(px * 0.7)}px var(--ui)`;
@@ -377,12 +378,19 @@ function lettered(text, fills, px, maxW, cls = 'tg-title') {
   return box;
 }
 
-function face(avatar, expr = 'calm', size = 38) {
-  return avatarCanvas(cleanAvatar(avatar), { crop: 'face', size, expr });
+/* The room's pages grow with a tall window (src/ui/uiscale.js), so what is
+ * painted for one is painted that much finer. What lies over a flight does
+ * not grow and asks for hudFace, which is what it always was. */
+const pageDpr = () => (window.devicePixelRatio || 1) * uiScale();
+
+function face(avatar, expr = 'calm', size = 38, dpr = pageDpr()) {
+  return avatarCanvas(cleanAvatar(avatar), { crop: 'face', size, expr, dpr });
 }
 
+const hudFace = (avatar, expr, size) => face(avatar, expr, size, window.devicePixelRatio || 1);
+
 function bust(avatar, expr = 'calm', size = 220) {
-  const c = avatarCanvas(cleanAvatar(avatar), { crop: 'bust', size, expr });
+  const c = avatarCanvas(cleanAvatar(avatar), { crop: 'bust', size, expr, dpr: pageDpr() });
   c.style.width = '100%';
   c.style.height = 'auto';
   return c;
@@ -3180,7 +3188,7 @@ export function createTogether(shell) {
    */
   function pilotCard(av, { expr = 'hello', name = '', line = '', pop = false, size = 250 } = {}) {
     const livery = liveryCss(av, 0);
-    const pic = avatarCanvas(cleanAvatar(av), { crop: 'card', size, expr });
+    const pic = avatarCanvas(cleanAvatar(av), { crop: 'card', size, expr, dpr: pageDpr() });
     pic.style.width = '100%';
     pic.style.height = 'auto';
     liven(pic, av, { expr, size, talk: Boolean(line) && pop });
@@ -3216,7 +3224,7 @@ export function createTogether(shell) {
     }
     const me = { pic, av: cleanAvatar(av), base: cleanAvatar(av), expr, said: expr, size, shut: false, open: false, timer: 0 };
     life = me;
-    me.paint = () => paintAvatar(pic, me.av, { crop: 'card', size, expr: me.expr, shut: me.shut, open: me.open });
+    me.paint = () => paintAvatar(pic, me.av, { crop: 'card', size, expr: me.expr, shut: me.shut, open: me.open, dpr: pageDpr() });
     if (stillPlease()) {
       return me;
     }
@@ -3420,10 +3428,11 @@ export function createTogether(shell) {
        * whether it is the one worn, `crop` how the panel frames it. A tall
        * or a big screen draws the panels larger (the stylesheet's tall and
        * big screen rules), so their pictures are drawn larger to stay sharp. */
-      const grown = innerHeight >= 1200 && innerWidth >= 1600 ? 1.9 : (innerHeight >= 960 ? 1.4 : 1);
+      const high = innerHeight / uiScale();
+      const grown = high >= 1200 && innerWidth / uiScale() >= 1600 ? 1.9 : (high >= 960 ? 1.4 : 1);
       const tiles = (key, names, pick, on, crop, cls = '', order = names.map((_, i) => i)) => h(`div.parts${cls}`, { style: { '--n': String(names.length) } }, order.map((i) => h(`button.part.crop-${crop}`, {
         type: 'button', 'aria-pressed': String(on(i)), 'data-k': `${key}-${i}`, title: names[i], on: peek(() => pick(i), () => commit(pick(i))),
-      }, h('span.part-pic', null, avatarCanvas(pick(i), { crop, size: Math.round((crop === 'cheek' ? 76 : 104) * grown), expr: 'calm' })), h('small', { text: names[i] }))));
+      }, h('span.part-pic', null, avatarCanvas(pick(i), { crop, size: Math.round((crop === 'cheek' ? 76 : 104) * grown), expr: 'calm', dpr: pageDpr() })), h('small', { text: names[i] }))));
       /* `put(i)` is the look with colour i, for a colour that shares its
        * number with something else (the skin's tone, with its ink). */
       const swatches = (k, label, list, order, worn = av[k], put = (i) => ({ ...av, [k]: i })) => h('div.swatches', { role: 'group', 'aria-label': label }, order.map((i) => h('button.swatch', {
@@ -3553,7 +3562,7 @@ export function createTogether(shell) {
                 focus: () => lookFace(e),
                 blur: () => lookFace(null),
               },
-            }, avatarCanvas(av, { crop: 'mug', size: 50, expr: e }))))),
+            }, avatarCanvas(av, { crop: 'mug', size: 50, expr: e, dpr: pageDpr() }))))),
           h('div.cr-right', null,
             h('div.cr-tabs', { role: 'tablist' }, EDITOR_TABS.map((t) => h('button', {
               type: 'button', role: 'tab', 'aria-selected': String(t === tab), 'data-k': `tab-${t}`, 'data-autofocus': t === tab ? true : null, on: { click: () => { tab = t; refresh('editor'); } },
@@ -5339,7 +5348,7 @@ export function createTogether(shell) {
         return h('div.pod.empty');
       }
       const p = pilot(row.id);
-      const art = h('div.art', null, p ? avatarCanvas(cleanAvatar(p.avatar), { crop: 'bust', size: place === 1 ? 168 : 132, expr: place === 1 ? 'laugh' : row.dnf ? 'oops' : 'smug' }) : null,
+      const art = h('div.art', null, p ? avatarCanvas(cleanAvatar(p.avatar), { crop: 'bust', size: place === 1 ? 168 : 132, expr: place === 1 ? 'laugh' : row.dnf ? 'oops' : 'smug', dpr: pageDpr() }) : null,
         h('span.place', { text: String(place) }));
       return h(`div.pod${place === 1 ? '.first' : ''}`, null, art,
         h('div.cap', null, h('span', { text: p ? p.handle : 'Gone' }), h('span', { text: row.dnf ? 'Out' : fmtMs(row.total) })));
@@ -5522,7 +5531,7 @@ export function createTogether(shell) {
     const n = session.link.pilots.size;
     const hp = hostPilot();
     fill(chip,
-      hp ? face(hp.avatar, 'calm', 30) : null,
+      hp ? hudFace(hp.avatar, 'calm', 30) : null,
       h('div', { style: { minWidth: '0' } }, h('b', { text: r.name }), h('small', { text: lastLink === 'low' ? 'Getting back in' : `${isHost() ? 'You host · ' : ''}${r.mapName} · ${r.code}` })),
       h('span.n', { text: `${n}/${r.max}` }),
       h(`span.bars${lastLink === 'good' ? '' : lastLink === 'mid' ? '.mid' : '.low'}`, { 'aria-label': lastLink === 'good' ? 'Connected' : 'Reconnecting' }, h('i'), h('i'), h('i'), h('i')),
@@ -5535,7 +5544,7 @@ export function createTogether(shell) {
   function banner(avatar, expr, head, small, tone = '', { extra = null, ms = BANNER_MS, inAir = false } = {}) {
     clearTimeout(bannerTimer);
     bannerInAir = inAir;
-    bannerBox.replaceChildren(h(`div.tg-banner${tone ? `.${tone}` : ''}${extra ? '.offers' : ''}`, null, avatar ? face(avatar, expr || 'calm', 56) : null,
+    bannerBox.replaceChildren(h(`div.tg-banner${tone ? `.${tone}` : ''}${extra ? '.offers' : ''}`, null, avatar ? hudFace(avatar, expr || 'calm', 56) : null,
       h('div', null, h('b', { text: head }), small ? h('small', { text: small }) : null), extra));
     bannerTimer = setTimeout(() => {
       bannerBox.replaceChildren();
@@ -5630,7 +5639,7 @@ export function createTogether(shell) {
     if (log.length > LOG_KEPT) {
       log.splice(0, log.length - LOG_KEPT);
     }
-    const line = h(`div.line${said ? '' : '.event'}`, null, p ? face(p.avatar, faceName, 26) : null, p ? h('b', { text: p.handle }) : null, h('span', { text }));
+    const line = h(`div.line${said ? '' : '.event'}`, null, p ? hudFace(p.avatar, faceName, 26) : null, p ? h('b', { text: p.handle }) : null, h('span', { text }));
     logBox.append(line);
     while (logBox.childElementCount > 3) {
       logBox.firstElementChild.remove();
@@ -5736,7 +5745,7 @@ export function createTogether(shell) {
       return;
     }
     qbar.replaceChildren(...[...QUICK, WAVE].map((q, i) => h('button', { type: 'button', on: { click: () => sayQuick(i) } },
-      h('kbd', { text: String(i + 1) }), face(store.avatar, q.face, 44), h('span', { text: q === WAVE ? 'Wave' : q.text }))));
+      h('kbd', { text: String(i + 1) }), hudFace(store.avatar, q.face, 44), h('span', { text: q === WAVE ? 'Wave' : q.text }))));
     qbar.hidden = false;
     clearTimeout(qbarTimer);
     qbarTimer = setTimeout(() => { qbar.hidden = true; }, QBAR_MS);
@@ -5749,7 +5758,7 @@ export function createTogether(shell) {
       return;
     }
     const pilots = pilotsList().sort((a, b) => a.id - b.id);
-    fill(roster, h('h5', null, lettered('PILOTS', [INKS.cream, INKS.sakura], 26, 200), tag(`${pilots.length} of ${r.max}`, 'ink')),
+    fill(roster, h('h5', null, lettered('PILOTS', [INKS.cream, INKS.sakura], 26, 200, 'tg-title', 1), tag(`${pilots.length} of ${r.max}`, 'ink')),
       pilots.map((p) => pilotRow(p, { actions: false })));
     roster.hidden = false;
   }
@@ -5818,7 +5827,7 @@ export function createTogether(shell) {
     } catch (e) {
       /* No lettering: the plate says who. */
     }
-    helloBox.replaceChildren(h('div.hello', null, h('div.burst-ink'), h('div.burst'), h('div.who', null, face(p.avatar, 'hello', 70)), hi,
+    helloBox.replaceChildren(h('div.hello', null, h('div.burst-ink'), h('div.burst'), h('div.who', null, hudFace(p.avatar, 'hello', 70)), hi,
       plate(p.handle, p.avatar, id), helloQueue.length ? h('span.queue', { text: `+${helloQueue.length}` }) : null));
     setTimeout(() => {
       helloBox.replaceChildren();
@@ -6071,7 +6080,7 @@ export function createTogether(shell) {
     fill(watchBox,
       h('div.wpanel.halftone', null,
         btn('◀', 'small ghost', () => switchWatch(-1), { 'aria-label': 'Watch the pilot before', 'data-k': 'watch-prev', disabled: !more }),
-        h('div.wface', null, face(p.avatar, p.away ? 'calm' : 'laugh', 64)),
+        h('div.wface', null, hudFace(p.avatar, p.away ? 'calm' : 'laugh', 64)),
         h('div.wtext', null, h('span.kicker', { text: 'Watching' }), plate(p.handle, p.avatar, p.id), h('small', { text: status })),
         btn('▶', 'small ghost', () => switchWatch(1), { 'aria-label': 'Watch the next pilot', 'data-k': 'watch-next', disabled: !more })),
       h('div.wrow', null,
@@ -6575,7 +6584,7 @@ export function createTogether(shell) {
       if (st.keep && pilot(pick)) chips.push(h('span.ovchip.amber', { text: `Keeping ${pilot(pick).handle} in view` }));
       kids.push(h('div.ovtop', null,
         h('span.kicker', { text: `Room · ${r.name}` }),
-        lettered('OVERVIEW', [INKS.cream], 40, 360, 'tg-title ovtitle'),
+        lettered('OVERVIEW', [INKS.cream], 40, 360, 'tg-title ovtitle', 1),
         h('div.ovchips', null, chips)));
       /* The board: the race's order, or who is flying. */
       const head = inRace
@@ -6600,12 +6609,12 @@ export function createTogether(shell) {
           h(`td.r${x && x.best && x.best === roomBest ? '.best' : ''}`, { text: x && x.best ? fmtMs(x.best) : '–' }));
       });
       kids.push(h('div.ovboard.halftone', null,
-        h('div.ovbhead', null, lettered(inRace ? 'RACE' : 'PILOTS', [INKS.cream], 24, 200, 'tg-title ovbtitle'), h('span.kicker', { text: 'Live' })),
+        h('div.ovbhead', null, lettered(inRace ? 'RACE' : 'PILOTS', [INKS.cream], 24, 200, 'tg-title ovbtitle', 1), h('span.kicker', { text: 'Live' })),
         body.length ? h('table', null, h('thead', null, head), h('tbody', null, body)) : h('p.help', { text: 'Nobody else is flying right now. They show here the moment they take off.' })));
       /* The moments. */
       if (ovMoments.length) {
         kids.push(h('div.ovmoments', null, ovMoments.map((m) => h(`div${m.tone ? `.${m.tone}` : ''}`, null,
-          face(m.avatar, m.tone === 'bad' ? 'oops' : 'laugh', 24), h('span', null, h('b', { text: m.handle }), ` ${m.text}`)))));
+          hudFace(m.avatar, m.tone === 'bad' ? 'oops' : 'laugh', 24), h('span', null, h('b', { text: m.handle }), ` ${m.text}`)))));
       }
       /* The pilot picked. */
       const pp = pilot(pick);
@@ -6616,7 +6625,7 @@ export function createTogether(shell) {
         const thisLap = inRace && pr && pr.started && field ? field.clock(now) - pr.lapAt : 0;
         const stat = (k, v, cls = '') => h(`span${cls}`, null, h('small', { text: k }), v);
         kids.push(h('div.ovcard.halftone', null,
-          h('div.ovface', null, face(pp.avatar, pp.away ? 'calm' : 'laugh', 64)),
+          h('div.ovface', null, hudFace(pp.avatar, pp.away ? 'calm' : 'laugh', 64)),
           h('div.ovcardr', null,
             h('div.ovcardn', null, plate(pp.handle, pp.avatar, pick), inRace && places.get(pick) ? h('span.ovchip.dark', { text: `P${places.get(pick)}` }) : null),
             h('div.ovstats', null,
@@ -6672,7 +6681,7 @@ export function createTogether(shell) {
     if (ovKeysOpen) {
       const col = (t, list) => h('div.ovkcol', null, h('span.kicker', { text: t }), list.map(([k, v]) => h('div.ovk', null, h('b', { text: k }), h('span', { text: v }))));
       kids.push(h('div.ovkeys.sheet.halftone', null,
-        h('div.ovbhead', null, lettered('CAMERA KEYS', [INKS.cream], 34, 420), btn('Back', 'small ghost', () => ovKeysToggle(), { 'data-k': 'ov-keys-back' })),
+        h('div.ovbhead', null, lettered('CAMERA KEYS', [INKS.cream], 34, 420, 'tg-title', 1), btn('Back', 'small ghost', () => ovKeysToggle(), { 'data-k': 'ov-keys-back' })),
         h('div.ovkgrid', null,
           col('Keyboard and mouse', [['W A S D', 'Slide over the ground'], ['Space, C', 'Up, down'], ['Shift', 'Faster'], ['Right drag', 'Look round'],
             ['Wheel', 'Zoom towards the pointer'], ['Left drag', 'Grab and drag the ground'], ['Click a name', 'Pick that pilot, click again to follow'],
@@ -6734,10 +6743,10 @@ export function createTogether(shell) {
       fill(pit,
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } }, h('span.kicker', { text: 'Results' }), tag(`${rc.laps} ${rc.laps === 1 ? 'lap' : 'laps'}`, 'amber'),
           tag(`One more: ${(rc.votes || []).length} of ${session.link.pilots.size}`)),
-        lettered('RESULTS', [INKS.cream, INKS.mint], 34, 220),
+        lettered('RESULTS', [INKS.cream, INKS.mint], 34, 220, 'tg-title', 1),
         top.map((row, i) => {
           const p = pilot(row.id);
-          return h('div.pilot', null, p ? face(p.avatar, i === 0 ? 'laugh' : 'calm', 34) : h('span'),
+          return h('div.pilot', null, p ? hudFace(p.avatar, i === 0 ? 'laugh' : 'calm', 34) : h('span'),
             h('div', null, h('b', { text: `${i + 1}. ${p ? p.handle : 'Gone'}` }), h('small', { text: row.dnf ? 'Out' : `${fmtMs(row.total)} · best ${fmtMs(row.best)}` })), h('span'));
         }),
         h('div.btnrow', { style: { marginTop: '10px' } },
@@ -6749,8 +6758,8 @@ export function createTogether(shell) {
     fill(pit,
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } }, h('span.kicker', { text: 'Next race' }),
         tag(`${rc.laps} ${rc.laps === 1 ? 'lap' : 'laps'}`, 'amber'), tag(`${rc.ready.length} of ${session.link.pilots.size} ready`)),
-      lettered('PIT', [INKS.cream, INKS.amber], 34, 200),
-      pilotsList().sort((a, b) => a.id - b.id).slice(0, 8).map((p) => h('div.pilot', null, face(p.avatar, 'calm', 34),
+      lettered('PIT', [INKS.cream, INKS.amber], 34, 200, 'tg-title', 1),
+      pilotsList().sort((a, b) => a.id - b.id).slice(0, 8).map((p) => h('div.pilot', null, hudFace(p.avatar, 'calm', 34),
         h('div', null, h('b', null, p.handle, p.id === session.link.hostId ? crown() : null), h('small', { text: rc.ready.includes(p.id) ? 'Ready' : (p.away ? 'Not ready, in the menus' : 'Not ready yet') })),
         h(`span.hanko${rc.ready.includes(p.id) ? '' : '.wait'}`, { text: rc.ready.includes(p.id) ? 'READY' : '' }))),
       h('div.btnrow', { style: { marginTop: '10px' } },
@@ -6779,7 +6788,7 @@ export function createTogether(shell) {
       if (row.dnf) right = 'Out';
       else if (row.done) right = i === 0 ? fmtMs(row.total) : `+${fmtMs(row.total - leader.total)}`;
       else right = `Lap ${Math.min(rc.laps, row.laps + 1)}`;
-      return h(`div.r${row.id === session.you ? '.me' : ''}`, null, h('span', { text: String(i + 1) }), p ? face(p.avatar, 'calm', 24) : h('span'),
+      return h(`div.r${row.id === session.you ? '.me' : ''}`, null, h('span', { text: String(i + 1) }), p ? hudFace(p.avatar, 'calm', 24) : h('span'),
         h('span', { text: p ? p.handle : 'Gone' }), h('i', { text: right }));
     }), ...(watch ? [h('div.watch', { text: watch })] : []));
     const mine = rows.findIndex((x) => x.id === session.you);

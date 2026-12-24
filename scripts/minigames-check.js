@@ -3686,8 +3686,9 @@ async function sceneSurfTouch() {
       check('a drag right on the left half steers right, with Speed held', await until(`${R} return r.touch.steer > 0.5 && r.touch.drive;`, 5000));
       await touch('touchEnd', []);
       check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.drive;`, 5000));
-      /* fallen off, with the marks up, what to do next time and the way on */
-      await ev(`${R} const real = r.read; r.read = () => Object.assign(r.sticks, { steer: 0, drive: r.model.state === 'tow' ? 1 : 0, stall: r.model.state === 'ride' ? 1 : 0, pop: false }); let n = 0; while (r.state !== 'over' && n < 6000) { r.frame(1000 / 60, null, false); n += 1; } for (let i = 0; i < 75; i += 1) r.frame(1000 / 60, null, false); r.read = real; return n;`);
+      /* fallen off, with the marks up, what to do next time (once they are up
+       * out of the water) and the way on */
+      await ev(`${R} const real = r.read; r.read = () => Object.assign(r.sticks, { steer: 0, drive: r.model.state === 'tow' ? 1 : 0, stall: r.model.state === 'ride' ? 1 : 0, pop: false }); let n = 0; while (r.state !== 'over' && n < 6000) { r.frame(1000 / 60, null, false); n += 1; } for (let i = 0; i < 75 || (i < 420 && r.state === 'over' && !r.noteUp()); i += 1) r.frame(1000 / 60, null, false); r.read = real; return n;`);
       /* the marks come up from under the edge, and are measured once there:
        * when two looks in a row find them in one place, not after a time,
        * because a machine drawing three frames a second has them still on
@@ -4255,6 +4256,18 @@ async function sceneGtShots() {
     check('a press is the results there and then, with nothing left on the road', res.state === 'done' && !res.call, JSON.stringify(res));
     check('and quicker rivals are offered, by name, with Race again still under the finger', res.said === 'Quicker rivalsState' && res.in && /^Race again/.test(res.lit), JSON.stringify(res));
     await snap(page, 'gt-next');
+    /* all twelve above the buttons, with the offer up there too, whatever the
+     * window: the last of them was under Post, on a common screen too */
+    const hid = [];
+    for (const [w, h] of [[1280, 720], [1366, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await sleep(350);
+      const q = await ev("const p = document.querySelector('.gt-res'); const l = p.querySelectorAll('.gt-table div'); return { n: l.length, over: p.scrollHeight - p.clientHeight, under: Math.round(l[l.length - 1].getBoundingClientRect().bottom - p.querySelector('.ride-b-foot').getBoundingClientRect().top) };");
+      if (q.n !== 12 || q.over > 2 || q.under > 6) hid.push(`${w} by ${h}: ${JSON.stringify(q)}`);
+    }
+    check('and all twelve are above the buttons in every window', hid.length === 0, hid.join(', '));
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(350);
     await ev("document.querySelector('.gt-res .gs-next').click(); return 1;");
     await run(6);
     const on = await see();
@@ -4322,8 +4335,12 @@ async function sceneGtShots() {
       const [smoke, add, lift] = [T.fx.smoke, T.fx.add, T.fx.lift]; const at = []; const bits = []; T.fx.smoke = (x, y, z) => at.push(z); T.fx.add = (x, y, z, a, b, c, d, e, f, g, h, i, j, k) => bits.push([z, j > i && j > k]);
       const W = ['tarmac', 'grass', 'kerb', 'grass'].map((kind) => ({ kind })); T.out.delete(0); T.dust.delete(0);
       for (let i = 0; i < 60; i += 1) { T.clock += 1 / 60; T.dig(0, p, body, W, 'grass', 1 / 60); }
-      Object.assign(T.fx, { smoke, add, lift }); T.fx.clear(); return { puffs: at.length, bits: bits.length, wrong: [...at, ...bits.map((q) => q[0])].filter((z) => z < 0.4).length, green: bits.some((q) => q[1]) };`);
+      const all = { get: () => ({ model: { wheels: [0, 1, 2, 3].map(() => ({ kind: 'tarmac' })) } }) }; const mist = []; const { own } = T;
+      for (const [wet, slot, v, film] of [[70, 2, 50], [70, 0, 50], [70, 2, 9], [70, 0, 50, 1]]) { const n = bits.length; T.wet = wet; T.mist.delete(slot); T.own = slot ? -1 : 1; p[P.vx] = v; p[P.speed] = v; const road = { ...r.cars.bikes[r.me], on: true, k: 1, x: r.cam[0], z: r.cam[2], pose: p }; for (let i = 0; i < 60; i += 1) { T.frame([road], film ? null : all, 1 / 60); } mist.push(bits.length - n); }
+      T.own = own; bits.length -= mist.reduce((a, b) => a + b); T.dye(1); T.turn = 0;
+      Object.assign(T.fx, { smoke, add, lift }); T.fx.clear(); return { mist, dry: !T.wet, puffs: at.length, bits: bits.length, wrong: [...at, ...bits.map((q) => q[0])].filter((z) => z < 0.4).length, green: bits.some((q) => q[1]) };`);
     check('two wheels on the grass raise dust, and the two on the road none', wide.puffs > 20 && wide.bits > 10 && wide.wrong === 0 && wide.green, JSON.stringify(wide));
+    check('where it is wet a car at speed trails spray, not a slow one, and the driver\'s own in the film only; and none where it is dry', wide.mist[3] > 25 && wide.mist[0] > 25 && wide.mist[0] < 60 && wide.mist[1] === 0 && wide.mist[2] === 0 && wide.dry, wide.mist.join());
     check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
@@ -4887,6 +4904,8 @@ async function sceneGtTouch() {
       const f = await fits();
       await snap(page, `gt-touch-results-${w}`);
       check('the results are on the glass too', f.on && f.scroll && !f.small, JSON.stringify(f));
+      const mine = "const [a, b] = ['b', 'span:last-child'].map((q) => document.querySelector(`.gt-table .is-me ${q}`).getBoundingClientRect()); return [a, b].every((r) => document.elementFromPoint(r.left + 4, r.top + r.height / 2)?.closest('.is-me'));";
+      check('and one\'s own line in them is not left behind the buttons', await until(mine, 9000), await ev("return document.querySelector('.gt-res .gs-title').textContent;"));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {

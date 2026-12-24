@@ -71,8 +71,8 @@ const VERT = /* glsl */ `
   attribute vec3 aTint;
   uniform float uNow;
   uniform float uSee;     /* how far the driver's own car is from their lens, m, or 0 */
-  uniform vec3 uCar;      /* and where its middle is, and the way it points */
-  uniform vec2 uWay;
+  uniform vec3 uCar;      /* and where its middle is */
+  uniform vec3 uWay;       /* the way the car points, and how the road under it leans, a rise for every metre to its left */
   uniform vec3 uFill;
   uniform vec3 uShade;
   uniform float uVeil;    /* how much of the picture the smoke round the lens takes */
@@ -213,8 +213,12 @@ const VERT = /* glsl */ `
           /* and in a long one some go out to the edge of the road and some
            * hardly at all, or there is a lane swept clean behind the car */
           float wide = 1.0 + uPall * ( 1.4 - 2.5 * fract( aLook.z * 9.7 ) );
+          float put = mvPosition.x;
           mvPosition.x += clamp( ( mvPosition.x - 0.5 * ( lo + hi ) ) / 0.7, -1.0, 1.0 ) * PLUME * wide * smoothstep( 0.9, 3.4 - 1.2 * uPall, back );
-          vec3 road = mvPosition.xyz - up * high;
+          /* and out there a banked road is higher, or lower, than under the
+           * wheel it came from: put out level, it was sliced off by the road
+           * along a straight line */
+          vec3 road = mvPosition.xyz - up * ( high + uWay.z * door.x * ( mvPosition.x - put ) );
           float room = max( 0.0, foot - road.y );
           float past = max( lo - road.x, road.x - hi );
           float free = smoothstep( see + 1.1, see + 2.4, far );
@@ -252,7 +256,7 @@ const VERT = /* glsl */ `
          * is seen through one as through the next: it thins toward the lens by
          * there being fewer of them. Thinned by letting more through, the
          * near ones were a flat grey with no drawing in it. */
-        thick = ( 0.76 - 0.3 * over ) * ( 1.0 - smoothstep( 0.72, 1.0, u ) );
+        thick = ( 0.62 + 0.14 * uPall - 0.3 * over ) * ( 1.0 - smoothstep( 0.72, 1.0, u ) );
         lift = 1.17;
         vSoft = 0.07;
         vHaze = 0.2;
@@ -278,6 +282,15 @@ const VERT = /* glsl */ `
           vHaze = mix( vHaze, 0.45, close );
         }
       }
+      /* A WISP IS A WISP. What a tyre leaves that only half lets go was a small
+       * cloud as white and as whole as a big one, and a row of those is cotton
+       * balls on a road. How much a puff opens says how much it is of. */
+      if ( aLook.w < 0.5 ) {
+        float real = smoothstep( 0.9, 2.5, aLook.y );
+        thick *= 0.5 + 0.5 * real;
+        tear += 0.16 * ( 1.0 - real );
+        vSoft += 0.12 * ( 1.0 - real );
+      }
       float shy = smoothstep( 0.5, uSee > 0.0 ? 1.7 : CLEAR, -mvPosition.z - r );
       /* and gone before it is a little ball on its own in front of a car */
       r *= shy * ( uSee > 0.0 ? 1.0 : smoothstep( 0.3, 0.7, shy ) );
@@ -291,6 +304,17 @@ const VERT = /* glsl */ `
         float fast = length( way );
         way /= max( fast, 0.01 );
         out2 += way * dot( out2, way ) * 0.5 * smoothstep( 0.0, 0.6, u ) * min( 1.0, fast * 0.3 );
+        /* A SHORT SLIDE IS A TRAIL. The driver's own run from the tyres to the
+         * lens a metre apart, and before there are enough of them to close in
+         * that was a row of balls: each is drawn out along that line by as
+         * much as lies between it and the next */
+        if ( vOwn > 0.5 ) {
+          float off = max( 0.01, length( mvPosition.xy ) );
+          vec2 run = mvPosition.xy / off;
+          float drawn = ( 1.0 - 0.4 * uPall ) * min( 1.0, 0.8 * off / ( max( 0.8, near - 1.2 ) * max( 0.12, r ) ) );
+          /* longer, and as much narrower: it is no more of the screen */
+          out2 = out2 * ( 1.0 - 0.36 * drawn ) + run * dot( out2, run ) * drawn;
+        }
         /* a heap is one thing with one line round it: the pen is for what is
          * a top, more the higher in the cloud it is, and what is under or
          * inside runs into what is behind it */
@@ -610,7 +634,7 @@ export class CarFx {
         uWind: { value: new THREE.Vector2(0.8, 0.45) },
         uGlow: { value: new THREE.Color(light) },
         uCar: { value: new THREE.Vector3() },
-        uWay: { value: new THREE.Vector2(1, 0) },
+        uWay: { value: new THREE.Vector3(1, 0, 0) },
         uFill: { value: new THREE.Color(light) },
         uShade: { value: new THREE.Color(shade) },
         uInk: { value: new THREE.Color(ink) },
@@ -1001,7 +1025,7 @@ export class CarFx {
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
           this.smoke(x - vx * back - hx * 0.25, foot + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0, on, slot ? 0 : this.pall);
-          t += (Math.max(slot ? 0.038 : (this.apart > 0.04 ? 0.115 : close), this.apart) + 0.05 * (1 - much)) * (0.45 + 0.55 * on);
+          t += (Math.max(slot ? 0.038 : (this.apart > 0.04 ? 0.115 : close), this.apart) + (slot ? 0.05 : 0.76 * close) * (1 - much)) * (0.45 + 0.55 * on);
         }
         t = Math.max(t, 0);
       } else {
@@ -1118,14 +1142,14 @@ export class CarFx {
   }
 
   /* The car that is driven, seen from `eye`: nothing is drawn over it. */
-  clearOf(x, y, z, hx, hz, eye) {
+  clearOf(x, y, z, hx, hz, eye, roll = 0) {
     const dx = x - eye[0];
     const dy = y + 0.6 - eye[1];
     const dz = z - eye[2];
     this.see = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const U = this.material.uniforms;
     U.uCar.value.set(x, y + 0.6, z);
-    U.uWay.value.set(hx, hz);
+    U.uWay.value.set(hx, hz, roll);
   }
 
   dispose() {

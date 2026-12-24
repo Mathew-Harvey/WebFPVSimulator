@@ -49,6 +49,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { uiScale } from './uiscale.js';
+
 const INK = '#0b1116';
 const PAPER = '#f7f0dc';
 const CREAM = '#f3ead4';
@@ -914,6 +916,7 @@ export function paintGatePilot(box, name) {
     }
     box.style.setProperty('--gp-livery', liveryCss(av, 0));
     box.style.setProperty('--gp-livery-ink', liveryInk(av, 0));
-    at.replaceChildren(avatarCanvas(av, { expr: 'hello', size: 220 }));
+    /* painted as fine as the grown cover shows it (src/ui/uiscale.js) */
+    at.replaceChildren(avatarCanvas(av, { expr: 'hello', size: 220, dpr: (window.devicePixelRatio || 1) * uiScale() }));
   }).catch(() => {});
 }

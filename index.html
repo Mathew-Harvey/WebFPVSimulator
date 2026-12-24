@@ -1292,7 +1292,8 @@
          And filming is not a run, so RUN FREE goes too (osdFilm). */
       .osd.is-tag .osd-clock, .osd.is-filming .osd-clock { visibility: hidden; }
       .film-hud.is-off, .film-focus.is-off { display: none; }
-      .film-finder { position: absolute; inset: clamp(10px, 2.2vw, 28px); }
+      /* outside the instruments: it stood across the volts and the height */
+      .film-finder { position: absolute; inset: clamp(6px, .8vw, 10px); }
       .film-corner { position: absolute; width: clamp(22px, 3vw, 40px); height: clamp(22px, 3vw, 40px); border: 0 solid rgba(243, 234, 212, 0.85); filter: drop-shadow(0 0 1px rgba(8, 12, 9, 0.9)); }
       .film-corner.is-tl { left: 0; top: 0; border-left-width: 3px; border-top-width: 3px; }
       .film-corner.is-tr { right: 0; top: 0; border-right-width: 3px; border-top-width: 3px; }
@@ -7865,8 +7866,8 @@
       .name-dialog-box.qp-page {
         --qp-paper: #f7f0dc; --qp-paper-2: #efe5c9; --qp-quiet: #5d6b78; --qp-red: #c8423a;
         position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
-        width: min(1180px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px));
-        padding: 0; overflow: hidden; color: var(--ink-line);
+        width: min(1180px, calc(100vw - 32px)); height: min(680px, calc(100vh / var(--ui-k, 1) - 32px));
+        zoom: var(--ui-k, 1); padding: 0; overflow: hidden; color: var(--ink-line);
         background: var(--qp-paper); border: 4px solid var(--ink-line); border-radius: 0;
         box-shadow: 10px 10px 0 var(--ink-line);
       }
@@ -8062,7 +8063,7 @@
       /* Over a ride it is on the ride's own paper (src/ui/gamesheet.js): the
          results it is asked from are cream and ink, and a grey glass box on
          them was another program's. */
-      .is-riding .name-dialog-box:not(.qp-page) { color: #1d1a2b; background: var(--cream); border: 5px solid #1d1a2b; border-radius: 0; box-shadow: 10px 10px 0 #1d1a2b; transform: rotate(-0.6deg); }
+      .is-riding .name-dialog-box:not(.qp-page) { zoom: var(--ui-k, 1); color: #1d1a2b; background: var(--cream); border: 5px solid #1d1a2b; border-radius: 0; box-shadow: 10px 10px 0 #1d1a2b; transform: rotate(-0.6deg); }
       .is-riding .name-dialog-box:not(.qp-page) h2 { color: #1d1a2b; font: 900 italic 30px/1.1 var(--ui-font); }
       .is-riding .name-dialog-box:not(.qp-page) :is(p, .lede, .name-dialog-label, .name-dialog-hint) { color: #1d1a2b; font-weight: 700; }
       .is-riding .name-dialog-box:not(.qp-page) .name-dialog-err { color: #a3211f; }

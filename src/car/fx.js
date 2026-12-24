@@ -163,7 +163,9 @@ const VERT = /* glsl */ `
       vAlpha = 1.0;
     } else {
       /* it leaves with its share of the car's speed and slows to a stop */
-      float carried = aGo.w * ( u - 0.5 * u * u );
+      /* a flame hangs on the pipe: let go of like the smoke, it was a yellow
+       * ball on the road a metre behind the car at speed */
+      float carried = aGo.w * ( u - ( aLook.w > 1.5 ? 0.12 : 0.5 ) * u * u );
       /* it opens, and goes by letting more and more through; a flame by
        * getting small */
       float r = aLook.x * ( 1.0 + aLook.y * open ) * ( 1.0 - ( aLook.w > 0.5 ? 1.0 : 0.0 ) * smoothstep( 0.5, 1.0, u ) );

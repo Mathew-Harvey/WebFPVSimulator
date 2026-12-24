@@ -84508,3 +84508,10 @@ petals, the nine films shot again), GT round P (the film's side lens is checked 
 height written in the check, and the camera was right), drift round 30 (dust and a rut of the ground a car is on, the flame at the pipe on a hill).
 On the real card, Medium, 1080p, against 5822dca7: GT 0.5 ms a frame both, bikes 0.6 ms both, so the shadow box moved ahead costs nothing, and no seam
 shows at three tracks on High.
+
+## 2026-12-24 20:31Z, the drift game, round 33: the flame stays on the pipe
+
+- At speed the flame out of the pipe was let go of like the smoke, and was a yellow ball on the road up to a metre behind the car. It is carried with the
+  car for the tenth of a second it lives (`src/car/fx.js`; only the drift game has flames).
+
+Latency: none added, the same quads with another number in them. Not run: `npm run verify`.

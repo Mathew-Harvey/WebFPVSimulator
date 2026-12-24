@@ -123,14 +123,15 @@ for (const l of LINES) {
 }
 
 /* Walls, roofs and floors: a thing drawn as big as a window has a solid
- * within a hand of it, or is the ground. Glazing bars and mouldings are `fine` and left out. */
+ * within a hand of it, or is the ground. Glazing bars and mouldings are `fine`
+ * and left out, and so are the fronts that stand in from far off. */
 let seen = 0;
 const holes = [];
 for (const b of S.bins.values()) {
-  if (b.fine) {
+  if (b.fine || b.far) {
     continue;
   }
-  for (let t = 0; t < b.pos.length; t += 9 * 5) {
+  for (let t = 0; t < b.pos.length; t += 9) {
     const [a, c, d] = [0, 3, 6].map((o) => b.pos.slice(t + o, t + o + 3));
     const u = c.map((v, i) => v - a[i]);
     const w = d.map((v, i) => v - a[i]);

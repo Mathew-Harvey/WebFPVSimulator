@@ -37,6 +37,8 @@ import { LOOKS } from './looks/fremantle.js';
 
 /* How far off glazing bars and iron lace are still drawn. */
 const NEAR_R = { medium: 55, high: 75 };
+/* How near a cell's fronts are drawn whole; past it, flat. */
+const WHOLE_R = { low: 30, medium: 70, high: 110 };
 /* An autumn afternoon: the sun is in the north here, on the grand side of the
  * street. The clock can be the real one (sunOver takes any moment). */
 const WHEN = '2026-04-20T06:30:00Z';
@@ -139,6 +141,46 @@ function streets(kit, place) {
   }
 }
 
+/*
+ * One of a cell's two fronts, by how far the camera is. Both are on the
+ * card from the start, so a swap uploads nothing.
+ */
+function lodSwap(props, r) {
+  const cells = new Map();
+  const bb = new THREE.Box3();
+  for (const g of props.children) {
+    const m = /^props:(mm|ff)(.+)$/.exec(g.name);
+    if (!m) {
+      continue;
+    }
+    const c = cells.get(m[2]) || { box: new THREE.Box3() };
+    c[m[1]] = g;
+    if (m[1] === 'mm') {
+      for (const k of g.children) {
+        if (k.geometry) {
+          k.geometry.computeBoundingBox();
+          c.box.union(bb.copy(k.geometry.boundingBox));
+        }
+      }
+    }
+    cells.set(m[2], c);
+  }
+  const list = [...cells.values()].filter((c) => c.mm && c.ff);
+  return {
+    to(eye) {
+      for (const { box, mm, ff } of list) {
+        const dx = Math.max(0, box.min.x - eye.x, eye.x - box.max.x);
+        const dz = Math.max(0, box.min.z - eye.z, eye.z - box.max.z);
+        /* eight metres of slack, so a hover on the line does not flicker */
+        const near = Math.hypot(dx, dz) < r + (mm.visible ? 8 : 0);
+        mm.visible = near;
+        ff.visible = !near;
+      }
+    },
+    stats: () => ({ cells: list.length, whole: list.filter((c) => c.mm.visible).length, radius: r }),
+  };
+}
+
 function drawSheet(kit, S, low) {
   for (const b of S.bins.values()) {
     if (low && b.fine) {
@@ -187,9 +229,13 @@ export async function buildMap(shell, onProgress, options) {
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
   const near = props && !low ? nearCull(props, NEAR_R[qualityFor(options && options.quality).id] || NEAR_R.high) : null;
+  const lod = props ? lodSwap(props, WHOLE_R[qualityFor(options && options.quality).id] || WHOLE_R.high) : null;
   const focus = map.updateShadowFocus;
   map.updateShadowFocus = (target) => {
     focus(target);
+    if (lod) {
+      lod.to(shell.camera.position);
+    }
     if (near) {
       near.to(shell.camera.position);
     }
@@ -197,8 +243,11 @@ export async function buildMap(shell, onProgress, options) {
   if (near) {
     near.to(shell.camera.position);
   }
+  if (lod) {
+    lod.to(shell.camera.position);
+  }
   const stats = map.stats;
-  map.stats = () => ({ ...(stats ? stats() : {}), palette, planMs, near: near ? near.stats() : null, buildings: buildings.length, known: buildings.filter((b) => b.known).length });
+  map.stats = () => ({ ...(stats ? stats() : {}), palette, planMs, near: near ? near.stats() : null, lod: lod ? lod.stats() : null, buildings: buildings.length, known: buildings.filter((b) => b.known).length });
   map.attract = { path: [[-140, 6, -4], [-70, 5, -4], [0, 7, -4], [80, 5, -4], [150, 9, -4], [110, 22, 20], [0, 26, 34], [-110, 22, 20]].map(([x, y, z]) => ({ x, y, z })), speed: 9, lookAhead: 20, aimDrop: 3 };
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   map.cardLens = { eye: [-78, 9, -2], at: [-40, 6, 8] };

@@ -124,6 +124,9 @@ export function boxesOf(ring, cuts = []) {
   return out;
 }
 
+/* A front drawn a second time, for far off, adds no solids. */
+const NONE = { box() {}, cap() {} };
+
 /* Where a wall's solids go: boxes on the axes, stepped along a slant. */
 function solidsOf(I) {
   return {
@@ -323,10 +326,17 @@ export function layout(place, looks) {
         r = b.box[2] - b.box[0] > 7 && f.len < 4 ? { ...r, floors: r.floors.map(one), verandah: null, gables: [] } : r;
         r.gables = (r.gables ?? []).filter((g) => (g.w ?? 4) < f.len + 0.4);
       }
-      for (const c of front(W, r, solids)) {
+      S.lod = 'ff';
+      front(W, r, NONE);
+      S.lod = 'mm';
+      const cutsHere = front(W, r, solids);
+      S.lod = '';
+      for (const c of cutsHere) {
         const P = [W.at(c.s0, 0, 0.1), W.at(c.s1, 0, -c.d)];
         layers.push({ y0: c.y0, y1: c.y1 - 0.3, r: [Math.min(P[0][0], P[1][0]), Math.min(-P[0][2], -P[1][2]), Math.max(P[0][0], P[1][0]), Math.max(-P[0][2], -P[1][2])] });
         solids.box(W, c.s0, c.s1, c.y1 - 0.32, c.y1, -c.d, 0);
+        solids.box(W, c.s0, c.s0 + 0.12, c.y0, c.y1, -c.d, 0);
+        solids.box(W, c.s1 - 0.12, c.s1, c.y0, c.y1, -c.d, 0);
         /* the recess's floor, ceiling and ends */
         const lo = c.y0 + 0.02;
         const hi = c.y1 - 0.32;
@@ -338,6 +348,7 @@ export function layout(place, looks) {
       if (R.temple && f.kind === 'street') {
         const t = R.temple;
         W.block('ewStone', t.from, t.to, t.y, t.y + t.h, -0.4, 0.7);
+        solids.box(W, t.from, t.to, t.y, t.y + t.h, -0.4, 0.7);
         for (let k = 0; k < t.n; k += 1) {
           const c = W.at(t.from + 0.9 + ((t.to - t.from - 1.8) * k) / (t.n - 1), 0, 0.2);
           I.cap('ewWhite', [c[0], 0, c[2]], [c[0], t.y, c[2]], 0.42, { kind: 'wall', name: 'column', seg: 12 });

@@ -41,14 +41,18 @@ export class Sheet {
     /* where fine work is filed: small cells, drawn only near the camera */
     this.near = 'nn';
     this.fine = false;
+    /* '' for what is always drawn; a front is drawn twice, 'mm' the whole
+     * of it and 'ff' what is left of it from streets away. One of the two
+     * shows, by how far the camera is from the cell (lodSwap, index.js) */
+    this.lod = '';
   }
 
   bin(mat) {
-    const chunk = this.fine ? this.near : this.chunk;
+    const chunk = this.fine ? this.near : this.lod + this.chunk;
     const key = `${this.fine ? 1 : 0}|${chunk}|${mat}`;
     let b = this.bins.get(key);
     if (!b) {
-      b = { mat, chunk, fine: this.fine, pos: [] };
+      b = { mat, chunk, fine: this.fine, far: !this.fine && this.lod === 'ff', pos: [] };
       this.bins.set(key, b);
     }
     return b.pos;
@@ -63,16 +67,20 @@ export class Sheet {
   }
 
   detail(fn) {
+    if (this.lod === 'ff') {
+      return;
+    }
     const was = this.fine;
     this.fine = true;
     fn();
     this.fine = was;
   }
 
+  /* The triangles, the far fronts left out: they stand in, never with. */
   count(fine = true) {
     let n = 0;
     for (const b of this.bins.values()) {
-      n += fine || !b.fine ? b.pos.length / 9 : 0;
+      n += (fine || !b.fine) && !b.far ? b.pos.length / 9 : 0;
     }
     return n;
   }
@@ -104,6 +112,9 @@ export class Wall {
     const A = (s, y, o) => this.at(s, y, o);
     const S = this.S;
     S.quad(m, A(s0, y0, o1), A(s1, y0, o1), A(s1, y1, o1), A(s0, y1, o1));
+    if (S.lod === 'ff' && o1 - o0 < 0.3) {
+      return;
+    }
     S.quad(m, A(s0, y1, o1), A(s1, y1, o1), A(s1, y1, o0), A(s0, y1, o0));
     S.quad(m, A(s0, y0, o0), A(s1, y0, o0), A(s1, y0, o1), A(s0, y0, o1));
     S.quad(m, A(s0, y0, o0), A(s0, y0, o1), A(s0, y1, o1), A(s0, y1, o0));
@@ -152,6 +163,10 @@ function topOf(h) {
 
 /* A wall panel with holes through it, and the holes' reveals. */
 function pierced(W, m, s0, s1, y0, y1, holes, depth, reveal) {
+  if (W.S.lod === 'ff') {
+    W.rect(m, s0, s1, y0, y1);
+    return;
+  }
   let at = s0;
   const hs = [...holes].sort((a, b) => a.s - b.s);
   for (const h of hs) {
@@ -175,6 +190,19 @@ function pierced(W, m, s0, s1, y0, y1, holes, depth, reveal) {
   W.rect(m, at, s1, y0, y1);
 }
 
+/* A hole from streets away: its shape on the wall, an arch in three. */
+function farHole(W, h, m, w = 0, o = 0.03) {
+  const l = h.s - h.w / 2 - w;
+  const r = h.s + h.w / 2 + w;
+  const top = h.y + h.h + w;
+  const rise = h.arch ? Math.min(h.arch === true ? h.w / 2 : h.arch, h.w / 2) : 0;
+  W.rect(m, l, r, h.y, top - rise, o);
+  if (rise) {
+    const k = h.w * 0.22;
+    W.S.quad(m, W.at(l, top - rise, o), W.at(r, top - rise, o), W.at(h.s + k, top, o), W.at(h.s - k, top, o));
+  }
+}
+
 /* The sash, shopfront or door in a hole, `depth` back. */
 function joinery(W, h, depth, look) {
   const o = -depth;
@@ -184,6 +212,10 @@ function joinery(W, h, depth, look) {
   const glass = h.glass ?? 'ewGlass';
   const frame = h.frame ?? look.frame ?? 'ewWhite';
   const spring = top[0][1];
+  if (W.S.lod === 'ff') {
+    farHole(W, h, h.door ?? glass);
+    return;
+  }
   W.rect(glass, l, r, h.y, spring, o);
   for (let i = 0; h.arch && i + 1 < top.length; i += 1) {
     W.S.tri(glass, W.at(h.s, spring, o), W.at(top[i + 1][0], top[i + 1][1], o), W.at(top[i][0], top[i][1], o));
@@ -228,6 +260,10 @@ function joinery(W, h, depth, look) {
 
 /* The moulding round a hole, and its sill. */
 function dress(W, h, m, w = 0.18, out = 0.09) {
+  if (W.S.lod === 'ff') {
+    farHole(W, h, m, w, 0.015);
+    return;
+  }
   const top = topOf(h);
   const path = [[top[0][0], h.y], ...top, [top[top.length - 1][0], h.y]];
   const cy = h.y + h.h - (h.arch ? Math.min(h.arch === true ? h.w / 2 : h.arch, h.w / 2) : 0);
@@ -241,8 +277,11 @@ function dress(W, h, m, w = 0.18, out = 0.09) {
   for (let i = 0; i + 1 < path.length; i += 1) {
     const [a, b, c, d] = [path[i], path[i + 1], outer[i + 1], outer[i]];
     W.S.quad(m, W.at(...a, out), W.at(...b, out), W.at(...c, out), W.at(...d, out));
-    W.S.quad(m, W.at(...d, out), W.at(...c, out), W.at(...c, 0), W.at(...d, 0));
-    W.S.quad(m, W.at(...b, out), W.at(...a, out), W.at(...a, 0), W.at(...b, 0));
+    /* its edges, 9 cm deep: only near the camera, and never on Low */
+    W.S.detail(() => {
+      W.S.quad(m, W.at(...d, out), W.at(...c, out), W.at(...c, 0), W.at(...d, 0));
+      W.S.quad(m, W.at(...b, out), W.at(...a, out), W.at(...a, 0), W.at(...b, 0));
+    });
   }
   if (h.y > 0.4) {
     W.box(m, h.s - h.w / 2 - w, h.s + h.w / 2 + w, h.y - 0.16, h.y, 0, out + 0.07);
@@ -346,10 +385,12 @@ function verandah(W, v, solids) {
       if (!(v.wrap || []).includes(s === s0 ? 'l' : 'r')) {
         const E = new Wall(W.S, [W.at(s, 0, 0)[0], W.at(s, 0, 0)[2]], [W.at(s, 0, d)[0], W.at(s, 0, d)[2]]);
         lace(E, iron, 0, d - 0.1, deck + 0.1, deck + 1.15, 0);
+        solids.box(E, 0, d - 0.1, deck + 0.06, deck + 1.15, -0.06, 0.06);
       }
     }
   }
   lace(W, iron, s0, s1, yTop - 0.42, yTop, d - 0.1);
+  solids.box(W, s0, s1, yTop - 0.42, yTop, d - 0.16, d - 0.04);
   /* the roof falls to the street */
   const A = (s, y, o) => W.at(s, y, o);
   const y0 = yTop + 0.04;
@@ -484,7 +525,9 @@ export function front(W, R, solids) {
         if (h.dress !== false) {
           dress(W, h, h.trim ?? t, h.tw ?? 0.18);
         }
-        if (!b.open) {
+        if (b.open && W.S.lod === 'ff') {
+          farHole(W, h, 'ewShade');
+        } else if (!b.open) {
           joinery(W, h, depth, R);
         } else {
           if (h.y > y + 0.05 || b.rail) {

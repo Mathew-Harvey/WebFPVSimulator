@@ -79701,3 +79701,9 @@ What went wrong
 - The new check found a pilot could fly through the top 0.6 m of a party wall, and through the ceiling of a loggia, and that slanted walls stood up to 0.4 m off their solids. All three fixed. A solid step's length now follows how slanted the wall is, which kept the count at 27,675 of 49,152.
 
 Checks this turn, all pass: `npm run check:earth` (new), `lint:preload`, `lint:boot`, `lint:quality`, `lint:frame`, `lint:i18n`. It boots on Low, Medium and High with no page error. `npm run verify` was not run: no physics, module or build change. Not flown by a person.
+
+### Low made cheaper: a front is drawn whole near and flat far
+
+- Every front is now written twice, whole and as flat shapes, and each 110 m cell shows one or the other by distance (30 m on Low, 70 on Medium, 110 on High, `lodSwap` in `src/maps/earth/index.js`). Both are uploaded before take-off. The edges of window mouldings joined the near-only work.
+- Counts at the same four places: Low 50 to 74 calls and 0.35 to 0.38 M triangles (was 36 to 55 and 0.49 to 0.70 M), inside the town's 0.30 to 0.38 M. Medium 58 to 80 and 0.52 to 0.58 M (was 0.69 to 0.88 M). High with New art style 70 to 93 and 0.55 to 0.60 M (was 0.69 to 0.86 M). LATENCY: 14 to 24 more calls for a third to a half fewer triangles; counts only, not timed on a graphics card.
+- `check:earth` looked at every fifth triangle and so missed things by luck. It looks at all 117,238 now, and found five that a quad flew through: the lace under a verandah's roof, the lace at a balcony's ends, the ends of a loggia, its ceiling, and the temple front's beam. All solid now.

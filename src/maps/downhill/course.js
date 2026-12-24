@@ -595,3 +595,25 @@ export function legAt(course, s) {
   }
   return L[L.length - 1];
 }
+
+/* Where the line is timber: the stretches [from, to] of its kickers and its
+ * landings. */
+export function rampsOf(course) {
+  const ramps = [];
+  for (const fl of course.flights) {
+    const leg = legAt(course, fl.a - 0.01);
+    if (leg.f && (leg.f.kind === 'gap' || leg.f.kind === 'step')) {
+      ramps.push([leg.s0 + leg.f.at, leg.s0 + leg.f.at + leg.f.ramp]);
+      if (leg.f.kind === 'gap') {
+        const g1 = leg.s0 + leg.f.at + leg.f.ramp + leg.f.gap;
+        ramps.push([g1, g1 + leg.f.land]);
+      }
+    }
+  }
+  for (const leg of course.legs) {
+    if (leg.f && leg.f.crib) {
+      ramps.push([leg.s0, leg.s1]);
+    }
+  }
+  return ramps;
+}

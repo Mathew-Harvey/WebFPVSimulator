@@ -2346,7 +2346,10 @@
         --bf-grey: #9c9c9c;
         align-items: stretch;
         justify-content: flex-start;
-        padding: 0;
+        /* The frame's bars are cleared by each screen's own padding, and
+           this one had none at the foot, so the key hints lay over the last
+           rows and the status line. */
+        padding: 0 0 var(--bar-bot);
         background: var(--bf-bg);
         color: var(--bf-text);
         font-family: "Segoe UI", system-ui, sans-serif;
@@ -6108,6 +6111,35 @@
         .room-picker .wp-acts { width: auto; flex: none; flex-wrap: nowrap; gap: 8px; }
         .room-picker .wp-act { height: 34px; padding: 0 10px; font-size: 11px; box-shadow: 3px 3px 0 var(--wp-ink); }
         .room-picker .wp-act.is-primary { flex: none; height: 38px; padding: 0 16px; font-size: 16px; }
+        /* The quad's badge came after this rule was written, and at its full
+           size it pushed the row's last button, Fly this, off the right of
+           a 667 wide phone. One line has room for its drawing and Change,
+           whose own words already say which quad it is not. */
+        .room-picker .wp-quad { gap: 6px; padding: 0 6px 0 2px; border-width: 3px; box-shadow: 3px 3px 0 var(--wp-ink); }
+        .room-picker .wp-quad-words { display: none; }
+        .room-picker .wp-quad-pic { width: 40px; height: 29px; }
+        .room-picker .wp-quad .wp-act { height: 28px; padding: 0 8px; font-size: 11px; border-width: 3px; box-shadow: none; }
+      }
+      @media (max-height: 480px) and (max-width: 760px) {
+        .room-picker .wp-quad { padding: 0; border: 0; background: none; box-shadow: none; }
+        .room-picker .wp-quad-pic { display: none; }
+        /* The name has no width left and was drawn as a smear. The chosen
+           card above has it, and a screen reader still reads this one. */
+        .room-picker .wp-hero:has(.wp-quad) .wp-name canvas { visibility: hidden; }
+        .room-picker .wp-quad .wp-act { height: 34px; box-shadow: 3px 3px 0 var(--wp-ink); }
+      }
+      /* Upright, the badge is the width of the panel and Change stood 17 px
+         out of its side: the drawing gives way, not the words. */
+      @media (max-width: 480px) {
+        .room-picker .wp-quad { max-width: 100%; box-sizing: border-box; padding-right: 6px; }
+        .room-picker .wp-quad-pic { width: 44px; height: 32px; }
+        .room-picker .wp-quad .wp-act { padding: 0 8px; font-size: 12px; }
+      }
+      /* The narrowest phones still sold second hand, 568 wide: two lines of
+         buttons, which costs cards, against a Fly this nobody can press. */
+      @media (max-height: 480px) and (max-width: 640px) {
+        .room-picker .wp-acts { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+        .room-picker .wp-hero:has(.wp-quad) .wp-name canvas { visibility: visible; }
       }
       /*
        * THE COMMAND BAR OVER THE LIBRARY'S PAPER (ART-16). Its scrim fades

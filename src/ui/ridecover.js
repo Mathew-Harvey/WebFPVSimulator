@@ -91,6 +91,7 @@ const TIPS_KEYS = [
   'Hold Space on the way up a ramp and let go at the lip. A good pop buys you more air.',
   'The inside of a corner is shorter, and holding it throws you out faster.',
   'Tricks, drifts and tight corners in a row build flow. Each one is worth more than the last.',
+  'Turn hard just before a lip and the back of the bike comes round in the air. That is a whip: have it straight again to land.',
   'Pull back with S on a big jump for a backflip. Q and E whip the bike. Land straight.',
   'Tap the brake with the bars over and the back wheel comes round. Drifts, flips and whips all pay.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
@@ -103,6 +104,7 @@ const TIPS_KEYS = [
 const TIPS_TOUCH = [
   'Drag on the left to steer. Hold Pedal to go and Brake before the corners.',
   'Hold Hop on the way up a ramp and let go at the lip. Brake in the air is a backflip.',
+  'Turn hard just before a lip and the back of the bike comes round in the air. That is a whip: have it straight again to land.',
   'The inside of a corner is shorter, and holding it throws you out faster.',
   'Tricks, drifts and tight corners in a row build flow. Each one is worth more than the last.',
   'Every trick you land gives you a push. The stylish line is the fast one.',

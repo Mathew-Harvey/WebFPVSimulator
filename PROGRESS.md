@@ -82187,6 +82187,110 @@ What three laps showed that 280 m did not: Assisted met a wall on Hoshizaka at t
 The eight teasers of the locked circuits are filmed again on 47ae094d, since five of them cut to the old cockpit. A frame every two
 thirds of a second of each was looked at. The same size as before, 1.3 to 1.6 MB each, and fetched only when a locked track is picked.
 
+## 2026-12-24: what lint:shell's eight red lines were hiding
+
+The bug sweep's last piece. The coordinator (its call, not the owner's) asked for the eight to be recorded again once
+the menus were final, after looking at each. Looking found two faults, both on main as well as here.
+
+- FIXED: on a phone on its side, the freestyle maps page's "Fly this" ran out of the chosen card's panel, and on one
+  667 or 740 wide off the edge of the screen, where nothing scrolls to it. The quad's badge joined a row that was
+  written as one line without it (11 November). On its side the badge is now its drawing and Change, under 760 wide
+  Change alone, and at 568 the row takes two lines. Upright, "Change to whoop" stood 17 px out of the panel: fixed.
+- FIXED: the key hints lay over the firmware bench's last rows and its status line. Every screen clears the frame's
+  bars with its own padding and this one had none at the foot.
+- THE CHECK: it measured freestyle by the menu under the cards, so it said 0 of 45 rows were in sight over a window
+  full of maps. It asks the cards now. New in it: every button of the chosen card is inside its panel at five phone
+  windows, on both rooms. The old page and main each fail eight of those lines; this one passes all.
+
+NOT RECORDED AGAIN, and why: the eight were taken for reference pictures and are not. They are limits, how many
+pixels of a list may lie past its box, and recording today's numbers raises them, which the rules here leave to the
+owner. Seven remain red. The argument for raising them: quad (0 to 312), pilot (678 to 1637), rates (382 to 444),
+pids (52 to 59), fc (3599 to 3687, 52 of it the padding above), tricks (1605 to 1692) and stick help on a phone (124
+to 125) are lists that gained rows since 27 October. Each was opened and looked at: each scrolls, shows that there is
+more, and every row is reached by the keys, which the same check holds. `--record` does it.
+
+What went wrong: the bench was first opened by the check's shortcut, which showed zeros in every field and looked like
+a third fault. Through its own door the values are right.
+
+Latency: no change. Page layout only, on menu screens; nothing in flight reads these rules.
+
+## 2026-12-24: the bikes, after the owner rode them: steering, whips and riders that move
+
+His notes, word for word. 06:30Z: "in the bike, the steering is too binary, either leaning or not leaning, its should scale better
+with the stick movement ton the crottroller or key board length of time the key is held down". 06:37Z: "whem filming the bike
+game, the rider leans the wrong way into corners and there is no flow feeling, there should be a way to whip a jump but turning
+hard just before the lip like iRL. Also like the surfing the riders body and bike is not moving naturally , really put a lot of
+owork into this." 06:41Z: "keep iterating and self verifying on the issues i pointed out, but then when you test , also putt a
+critical eye on like i have and generate your own improvements that need fixing".
+
+STEERING. On Assisted the lean was at its most by about 15% of the stick, and a key had the bars most of the way over in a
+quarter of a second whatever the press. Now, once settled on the level at a normal speed: 10, 25, 50, 75 and 100% of the stick
+are 4, 9, 18, 26 and 32 degrees on Assisted and 4, 9, 21, 35 and 41 on Manual. A key let go after 50, 100 or 200 ms, or held,
+is 10, 15, 22 and 32 on Assisted, and 10, 16, 28 and 38 on Manual. The smoothing in front of the stick is QUICKER than it was,
+40 a second where it was 24, and a key starts at a third of the bars on the first step.
+
+WHICH WAY THEY LEAN. The filmed riders' lean had the wrong sign, and so did the side their dust came off. The two parts of the
+code say left and right differently (the model right, the drawing left) and the bots were written against the wrong one. They
+also rode the middle of the trail with the lean of the trail's own bend, which goes from nothing to everything at the end of a
+straight: that is the missing flow. They ride a line now (`line.js`): wide in, across the inside, wide out, eased, and lean for
+the bend a moment ahead at the speed they have.
+
+THE WHIP. Turning hard in the last half second before a lip winds the bike up, the lip lets it go, and the turn it leaves with
+carries the back round. How far goes by how hard and how fast. It is spread over the air there is, Assisted has it straight for
+the ground, and on Manual the pilot brings it back or lands across it, which is the crash it always was. 40 to 74 degrees at full
+turn on all ten hills. Q and E do what they did. The tips say so, in the ten languages.
+
+BODIES. The bike leans under the rider and the body stays over the tyres; the head turns first, then the shoulders, then the hips;
+the outside foot drops; elbows and knees go out by how hard it is working. In a whip the bike swings about a point at body height,
+so it goes out from under a rider who faces the landing. Read first: bikeradar.com on whips and on berms, mbr.co.uk with Danny
+Hart, singletracks.com on cornering.
+
+FOUND HERE, NOT BY HIM:
+- After one flip that came down short on Assisted, no flip was possible for the rest of the run. A leftover of thousandths of a
+  turn counted as a flip still going.
+- Filmed riders dived nose first into landings. The nose comes round to the landing now.
+- They threw dust off wooden kickers. The boards were drawn and the dust never asked about them (`rampsOf` in `course.js`).
+- On Mont Renard the bare line over the grass came and went and read as a ribbon dropped on a lawn. It is whole now, with the
+  grass laid flat and pale beside it. A few sums in the trail's own shader, on grass only.
+- The outside elbow stood up like a wave.
+
+THE CHECKS. `check:ride` holds a stick at five places and a key for four times on both modes, asks that the first answer is on the
+very next step, whips off a jump each way, and looks at where the body is. `check:downhill` asks which way every rider leans in
+every corner, that the line uses the trail's width, and that nothing jumps.
+- One pretend person was a coin toss: a change anywhere flips which stone they hit. There are a dozen now (four seeds, three
+  reaction times) with hands that do nothing until they see it, on both a stick and keys, and fewer than six may crash. On the six
+  hardest hills, twelve riders each way, the bike before this had 14 of 144 come off and this one has 17: the same, for a bike
+  whose bars now go as far as they are asked to. It no longer cases the gap on Timber Hollow and comes off less on Plan du Loup's
+  last bends, and more on Pic de l'Ours by keys, where the bend straight after the long landing wants a rider who looks ahead.
+- Three gold times moved on Assisted because the bike corners a little differently: Sakamichi Steps 0.1 s slower, Pic de l'Ours
+  1.1 s and Plan du Loup 1.2 s quicker. The rule that sets them did not change.
+
+WENT WRONG. The first whips worked on two hills and not the other eight: the air left was read at the lip, where a stone looked
+like the landing. It is asked again for a fifth of a second. A whip key called `thrown` shadowed the method of that name. A trail
+of thick dust that looked like a fault was the picture tool's own.
+
+CHECKS on this tree: `check:ride` 87 and `check:downhill` 37 or 38 on each of the ten tracks, none failed; `ride-fuzz --game=bike`;
+`check:logos -- --all` 83; `check:tips`; `lint:i18n`, `lint:preload`, `lint:quality`; `minigames-check` ride, ridetouch, rideedges,
+ridetrack, ridebreaks, rideloads, film, downhill, hands-dhsteps and keys-ride; `together-shots --only=downhill`. After the last
+change to the trail's shader (nothing on Low): the two lints, `check:downhill` on that track and film again. `npm run verify` was
+not run.
+
+LATENCY: the bars answer SOONER. The first answer to a stick or a key is on the same step it was, and the smoothing after it is 40
+a second instead of 24. No draw, triangle or texture is added. Against the bike he rode, timed in turn with no GPU here, so a proxy: Mont
+Renard at five places, Low 321 ms against 321, Medium 704 against 705. A frame of the player's own bike in script 0.05 ms, both.
+
+## 2026-12-24: the bikes' clock stopped restyling the page
+
+The release thread timed `test` on the owner's PC with the processor slowed four times: Plan du Loup was the one track of eight it held
+back, with only half of a frame in script. By counting, that track draws no more on Low than Steinbock beside it (55 to 140 calls).
+What the page did besides drawing was the clock: `textContent` takes a text node out and puts another in, the page has rules
+that ask what a thing holds, and so the browser worked out the styles of the whole HUD again on every frame. The words are written over in the
+node that is there now. Drift and GT already did this; surf did not and its thread is told.
+
+Measured here over 14 s of riding, a frame: styles 1.07 ms before and 0.12 after, script and layout the same. LATENCY: about 0.9 ms
+of main thread a frame LESS, on every bike track and preset, more on a slower processor. Whether Plan du Loup is freed by it is for a second
+reading on that PC. `minigames-check --only=rideloads` holds it: the clock runs and no node is put in for it.
+
 ## 2026-12-24: "Film it" was there and could not be found
 
 The owner looked for Film it in the other games' menus on `test` and did not find it. Walked all four on `test` at

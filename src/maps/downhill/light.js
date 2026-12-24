@@ -1129,7 +1129,8 @@ export function lightOf(map, renderer, opts) {
     depth.compareFunction = THREE.LessEqualCompare;
     depth.minFilter = THREE.LinearFilter;
     depth.magFilter = THREE.LinearFilter;
-    const rt = new THREE.WebGLRenderTarget(n, n, { depthTexture: depth });
+    /* one channel, which nobody reads: four were cleared and written every frame */
+    const rt = new THREE.WebGLRenderTarget(n, n, { depthTexture: depth, format: THREE.RedFormat });
     rt.texture.name = 'downhill near shadow';
     if (sun.shadow.map) {
       sun.shadow.map.dispose();

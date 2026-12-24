@@ -221,6 +221,7 @@
     'src/game/infected.js',
     'src/game/infectedroom.js',
     'src/game/infectrules.js',
+    'src/game/lesson.js',
     'src/game/obstacles.js',
     'src/game/pilotscorner.js',
     'src/game/plantworld.js',

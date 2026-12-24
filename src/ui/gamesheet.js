@@ -99,6 +99,16 @@ const CSS = `
 .gs-foot button::after { display: inline-block; margin-left: 8px; padding: 2px 5px; font: 900 11px/1.1 var(--ui-font); font-style: normal; vertical-align: 1px; color: var(--cream); background: var(--i); }
 @media (hover: hover) { .gs:not(.is-padded) .gs-foot button[data-key]::after { content: attr(data-key); } }
 .gs.is-padded .gs-foot button[data-pad]::after { content: attr(data-pad); border-radius: 1em; padding: 2px 6px; }
+.gs.is-list { width: min(620px, calc(var(--vw) - 36px)); }
+.gs-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 4px 0; font: 800 14px/1.2 var(--ui-font); }
+.gs-list > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 32px; padding: 3px 0; border-top: 2px solid rgba(29, 26, 43, .16); box-sizing: border-box; }
+.gs-list b { min-width: 0; font-weight: 800; } .gs-list span { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+.gs-list kbd { padding: 4px 7px; font: 900 13px/1.05 var(--ui-font); background: #fff; border: 2px solid var(--i); text-align: center; }
+.gs.is-list .gs-more { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+/* a phone held upright turns the rows under the buttons, and this one is for whoever has not played: first there, on the page as it opens */
+@media (max-width: 520px) { .gs:not(.is-two) .gs-rows { display: flex; flex-direction: column; } .gs-row.is-howto { order: -1; } }
+@media (max-width: 520px) { .gs-list { grid-template-columns: minmax(0, 1fr); } }
+@media (max-height: 480px) { .gs-list { font-size: 12.5px; } .gs-list > div { min-height: 25px; padding: 1px 0; } .gs-list kbd { padding: 3px 5px; font-size: 11.5px; } .gs.is-list .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-list .gs-line { display: inline-block; margin: 0 0 0 12px; } }
 .gs-keys { margin: 12px 0 0; font: 800 12.5px/1.5 var(--ui-font); white-space: pre-line; }
 @media (max-height: 760px) { .gs { --px: 22px; padding-block: 14px; } .gs-title { font-size: 36px; margin: 6px 0 2px; } .gs-title.is-big { font-size: 50px; } .gs-row { min-height: 42px; } .gs-row button { height: 34px; } .gs-acts { margin-top: 10px; } }
 @media (max-height: 640px) { .gs > .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }
@@ -108,7 +118,7 @@ const CSS = `
 .gs.is-tight .gs-title { margin: 5px 0 2px; } .gs.is-tight .gs-line { margin-bottom: 5px; } .gs.is-tight .gs-acts { margin-top: 10px; }
 .gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row button.gs-open { height: auto; min-height: 32px; padding-block: 2px; font-size: 17px; } .gs.is-tight .gs-row small { margin-top: 0; }
 .gs.is-tight .gs-paints { margin-top: 2px; } .gs.is-tight .gs-paints i { height: 12px; }
-.gs.is-two { width: min(720px, calc(var(--vw) - 36px)); } .gs.is-two .gs-row small { display: none; }
+.gs.is-two { width: min(720px, calc(var(--vw) - 36px)); } .gs.is-mum .gs-row small { display: none; }
 /* the rows a page folds away, and what the row in hand has to say */
 .gs-note { min-height: 40px; margin: 6px 0 0; } .gs-note > :is(p, .gs-bars) { margin: 0; } .gs-note .gs-bars { grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; }
 .gs .gs-row.is-more.is-more { grid-template-columns: minmax(0, 1fr); min-height: 0; } .gs .gs-row.is-more.is-more button { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px 12px; height: auto; min-height: 36px; padding: 5px 8px; font: 800 12.5px/1.25 var(--ui-font); box-shadow: none; background: none; border-style: dashed; }
@@ -287,6 +297,14 @@ let unfolded = false;
  *          before the last by this file, for every game alike, where there
  *          are lists.
  *   keys   the controls, for the hands this player has
+ *   howto  { kind, list(), learn, skip, change }: a row of its own, on the page
+ *          however much of it is folded, for every button there is. It turns
+ *          the page over to `list()`, [[what it does, what it is on]], for
+ *          `kind`, what is in the hands. The line at the foot has the first
+ *          few of them and no window under 640 high has that. `learn` is the
+ *          game's lesson from the beginning, `skip` the end of the one that is
+ *          on, `change` the page that moves a button, each null where there
+ *          is none
  *
  * Leave is the last white button of every one of them, put there here.
  *
@@ -327,10 +345,16 @@ export class SetupSheet {
    * has the others, which is a row like any other to a key or a pad. */
   said() {
     const s = this.read();
+    if (this.listing && s.howto) {
+      return this.buttons(s);
+    }
+    if (s.howto) {
+      s.rows = [...s.rows, { name: tr('How to play'), value: tr('Every button'), howto: true, open: () => this.turnOver(true) }];
+    }
     if (!this.first) {
       return s;
     }
-    const rest = s.rows.filter((r) => !this.first.includes(r.name));
+    const rest = s.rows.filter((r) => !r.howto && !this.first.includes(r.name));
     if (rest.length > 1) {
       const act = () => {
         unfolded = !unfolded;
@@ -342,10 +366,41 @@ export class SetupSheet {
     return s;
   }
 
+  /* The other side of the page: every button, and the lesson. */
+  buttons(s) {
+    const H = s.howto;
+    const back = { label: tr('Back'), act: () => this.turnOver(false) };
+    return {
+      tag: s.tag,
+      title: tr('How to play'),
+      line: tr(H.kind),
+      rows: [],
+      list: H.list(),
+      go: H.learn ? { label: tr('Show me how'), act: H.learn } : back,
+      more: [
+        ...(H.skip ? [{ label: tr('Skip the lesson'), act: () => {
+          H.skip();
+          this.draw();
+        } }] : []),
+        ...(H.change ? [{ label: tr('Change a button'), act: H.change }] : []),
+        ...(H.learn ? [back] : []),
+      ],
+    };
+  }
+
+  turnOver(on) {
+    if (on) {
+      this.was = this.at;
+    }
+    this.listing = on;
+    this.at = on ? null : this.was;
+    this.draw();
+  }
+
   /* Whether a row is on the page as it stands. */
   shown(i) {
     const r = this.s.rows[i];
-    return !this.first || unfolded || !r || Boolean(r.rest) || this.first.includes(r.name) || !this.s.rows.some((q) => q.rest);
+    return !this.first || unfolded || !r || Boolean(r.rest) || Boolean(r.howto) || this.first.includes(r.name) || !this.s.rows.some((q) => q.rest);
   }
 
   draw() {
@@ -358,7 +413,7 @@ export class SetupSheet {
       /* before the last of them: filming is last in every game */
       more.splice(-1, 0, { label: tr(WORDS.list), act: () => import('./listpage.js').then((m) => m.openLists(s.lists)).catch((e) => console.warn('lists: the page did not load', e)) });
     }
-    if (pageShell.leave) {
+    if (pageShell.leave && !s.list) {
       more.push({ label: tr(WORDS.leave), act: pageShell.leave });
     }
     this.s = { ...s, more };
@@ -396,7 +451,7 @@ export class SetupSheet {
     }
     const rows = make('div', 'gs-rows');
     s.rows.forEach((r, i) => {
-      const row = make('div', `gs-row${i === this.at ? ' is-on' : ''}`);
+      const row = make('div', `gs-row${r.howto ? ' is-howto' : ''}${i === this.at ? ' is-on' : ''}`);
       if (!this.shown(i)) {
         return;
       }
@@ -454,7 +509,21 @@ export class SetupSheet {
       rows.append(row);
     });
     out.push(rows);
-    if (this.first) {
+    this.el.classList.toggle('is-list', Boolean(s.list));
+    if (s.list) {
+      const list = make('div', 'gs-list');
+      for (const [what, on] of s.list) {
+        const e = make('div');
+        const keys = make('span');
+        for (const k of on.split(' / ')) {
+          keys.append(make('kbd', '', k));
+        }
+        e.append(make('b', '', what), keys);
+        list.append(e);
+      }
+      out.push(list);
+    }
+    if (this.first && !s.list) {
       const note = make('div', 'gs-note');
       const r = s.rows[this.at];
       /* with nothing to say of that one, the best there is, or what the top
@@ -514,12 +583,17 @@ export class SetupSheet {
     if (!e) {
       return;
     }
-    e.classList.remove('is-tight', 'is-two', 'is-low');
+    e.classList.remove('is-tight', 'is-two', 'is-mum', 'is-low');
     const over = () => e.scrollHeight > e.clientHeight + 1;
     if (over()) {
       e.classList.add('is-tight');
       if (window.innerWidth > 640 && over()) {
         e.classList.add('is-two');
+        /* two and two is half as tall, and what a row has to say for itself
+         * goes only where that is not enough */
+        if (over()) {
+          e.classList.add('is-mum');
+        }
       }
       if (over()) {
         e.classList.add('is-low');
@@ -593,6 +667,10 @@ export class SetupSheet {
         (this.at > g ? this.s.more[this.at - g - 1] : this.s.go).act();
       }
     } else if (code === 'Escape') {
+      if (this.listing) {
+        this.turnOver(false);
+        return true;
+      }
       if (this.back && this.back() !== false) {
         return true;
       }

@@ -84533,3 +84533,18 @@ Checked: `minigames-check` gt, gtshots, gttouch, gtwheel, lesson-gt; on the tree
 
 Latency: none, a style of a page that is not up in a race.
 Checked: `minigames-check` fit, gttouch, lesson-gt, gtquad twice, `together-shots --only=gt` before the CSS. Not run: `npm run verify`.
+
+## 2026-12-24, 20:39Z: GT, night round S: the garage on a wide screen, and round O's check that lost its way
+
+- On a wide window (21 to 9, what stands on a rig) the plan of the track lay over the wing of the car in the garage, by about 50 px at 1720 by 720
+  and 1900 by 900. The car stands lower there, as it did in a squarer window already. 16 to 9 is as it was. A new check in `minigames-check` gtshots
+  measures it all the way through the car's sway in four windows and fails on 00d6ba60.
+- ROUND O'S CHECK, that the tyre lines of a race lie on the road, failed two times in four: 1142 and 2509 of them "under". The lines were right. The
+  check went from one car's line to another's with one question that looks near its last place, and on Ryusei was soon asking after another part of
+  the lap. The cars forget between two questions (`forget`, `src/car/fx.js`); the check does now too. Counted again with a new question for each: no
+  line under in 24 counts at Ryusei, 12 at Eifelwald Short and 4 at Mount Banksia, and 52 to 1139 of up to 5096 with `fx.roads` taken away, so what
+  round O mended was there and is mended.
+- What went wrong: the new garage check passed on the old tree at 1720 by 720 at first, because it measured before the page had eased to its width. It
+  steps the game's own clock to there now.
+
+Latency: none, one number of a camera that is not up in a race.

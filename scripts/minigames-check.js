@@ -4291,6 +4291,33 @@ async function sceneGtShots() {
   const see = () => ev(`${GR} const p = r.cars.bikes[r.me].pose; const [x, , z] = r.cam; return { ahead: Math.round(((x - p[0]) * p[3] + (z - p[2]) * p[4]) * 100) / 100, far: Math.round(Math.hypot(x - p[0], z - p[2]) * 100) / 100, t: r.t, state: r.state, phase: r.race && r.race.phase, shell: r.cars.bikes[r.me].car.shell.visible, dash: getComputedStyle(document.querySelector('.gt-dash')).visibility };`);
   const run = (n) => ev(`${GR} for (let i = 0; i < ${n}; i += 1) window.__go(1000 / 60, null, false); return 1;`);
   try {
+    /* the car in the garage is not behind the plan of the track, in the wide
+     * windows of a rig either: the ends of its wing, as the lens has them, all
+     * the way through its sway */
+    const clear = [];
+    let hidden = 0;
+    for (const [w, h] of [[1280, 720], [1720, 720], [2580, 1080], [1900, 900]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await sleep(400);
+      const q = await ev(`${GR} const b = document.querySelector('.gt-plan').getBoundingClientRect(); const p = r.cars.bikes[r.me].pose; for (let i = 0; i < 90; i += 1) r.frame(1000 / 30, null, false); const was = r.spinAt; let worst = 1e9;
+        const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const unit = (v) => v.map((e) => e / Math.hypot(...v)); const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+        for (let k = 0; k < 24; k += 1) {
+          r.spinAt = (k / 24) * (2 * Math.PI) / 0.16; for (let i = 0; i < 2; i += 1) r.frame(0.001, null, false);
+          const c = r.cam; const f = unit([c[3] - c[0], c[4] - c[1], c[5] - c[2]]); const side = unit(cross(f, [0, 1, 0])); const up = cross(side, f);
+          const half = Math.tan((r.fov * Math.PI) / 360); const wide = half * innerWidth / innerHeight; const turn = Math.atan(wide * r.shift);
+          const F = f.map((e, i) => e * Math.cos(turn) - side[i] * Math.sin(turn)); const S = side.map((e, i) => e * Math.cos(turn) + f[i] * Math.sin(turn));
+          for (const o of [-0.95, 0.95]) {
+            const d = [p[0] - p[3] * 2.2 - p[4] * o - c[0], p[1] + 1.2 - c[1], p[2] - p[4] * 2.2 + p[3] * o - c[2]]; const z = dot(d, F);
+            const x = innerWidth * (0.5 + dot(d, S) / z / wide / 2); const y = innerHeight * (0.5 - dot(d, up) / z / half / 2);
+            if (x > b.left && x < b.right) worst = Math.min(worst, y - b.bottom);
+          }
+        } r.spinAt = was; return Math.round(worst);`);
+      clear.push(`${w} by ${h}: ${q} px`);
+      hidden += q < 0 ? 1 : 0;
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(400);
+    check('the car in the garage has its wing clear of the plan of the track', hidden === 0, clear.join(', '));
     await ev(`${GR} const f = r.frame.bind(r); window.__go = f; r.frame = () => {}; r.prefs.cam = 'cockpit'; r.prefs.laps = 1; r.prefs.level = 1; r.prefs.next = -1; r.lesson = null; r.start(false); return 1;`);
     await run(12);
     const grid = await see();
@@ -4305,9 +4332,11 @@ async function sceneGtShots() {
     await run(260);
     /* a race that is over a hundred metres on */
     const over = await ev(`${RIDES} ${DRIVE} ${GR} const f = r.frame; r.frame = window.__go; r.laps = 1; r.race.laps = 1; window.__stopAt = (g) => g.flagAt > 0; await window.__lapAt(200, 0.93); window.__stopAt = null; r.frame = f; return { flag: r.flagAt, end: r.endAt, home: r.home };`);
-    /* what twelve cars left on it, laid on the road and not on their own planes */
+    /* what twelve cars left on it, laid on the road and not on their own planes
+     * (each asked for afresh, as the cars do: they lie all round the lap, and
+     * one that looks near the last of them is soon on another road) */
     const laid = await ev(`${GR} const { tyreGround } = await import('/src/maps/gtring/ground.js'); const { sPos, sDark, sAll, sMesh } = r.fx.fx; const ask = tyreGround(); const o = {}; let n = 0; let under = 0; let high = 0;
-      for (let i = 0; sMesh && i < sAll * 4; i += 1) { if (sDark.array[i] < 0.02) continue; const [x, y, z] = sPos.array.subarray(i * 3, i * 3 + 3); ask(x, z, o); n += 1; under += y < o.y ? 1 : 0; high += y > o.y + 0.06 ? 1 : 0; } return { n, under, high, sets: Boolean(sMesh) };`);
+      for (let i = 0; sMesh && i < sAll * 4; i += 1) { if (sDark.array[i] < 0.02) continue; const [x, y, z] = sPos.array.subarray(i * 3, i * 3 + 3); if (ask.forget) ask.forget(y); ask(x, z, o); n += 1; under += y < o.y ? 1 : 0; high += y > o.y + 0.06 ? 1 : 0; } return { n, under, high, sets: Boolean(sMesh) };`);
     check('the lines and the ruts of a race lie on the road, not under it', !laid.sets || (laid.n > 200 && laid.under < laid.n * 0.005 && laid.high < laid.n * 0.02), JSON.stringify(laid));
     check('over the line', over.flag > 0 && over.end > over.flag + 3 && over.home === true, JSON.stringify(over));
     await run(20);

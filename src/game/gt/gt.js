@@ -2408,8 +2408,10 @@ export class GtGame {
     cam[2] = p[P.z] + dz * r;
     cam[3] = p[P.x];
     /* (lower in a window that is nearly square, or half full of the page, where the
-     * plan of the track would lie over the half of it) */
-    cam[4] = p[P.y] + (page > 0.5 ? 1.3 : (window.innerWidth > window.innerHeight * 1.72 ? 0.62 : 1.14));
+     * plan of the track would lie over the half of it; and in a very wide one,
+     * where the car stands large and its wing was under the plan) */
+    const wide = window.innerWidth / window.innerHeight;
+    cam[4] = p[P.y] + (page > 0.5 ? 1.3 : (wide > 1.72 && wide < 2.05 ? 0.62 : 1.14));
     cam[5] = p[P.z];
     this.useQuat = false;
     this.shift = Math.max(0.4, page);

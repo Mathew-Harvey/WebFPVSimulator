@@ -81563,3 +81563,30 @@ Checks that had gone stale, and so could not catch anything:
 
 LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
 
+
+## 2026-12-24: menu flow sweep (thread "Make all menus smooth and consistent")
+
+The owner asked for every way into and out of the games, the mini games, the racing and the builder to be mapped, with no
+dead ends, and the same for the leaderboards and saved films. Walked with `scripts/menu-map.js` (title) and by hand through
+`window.__ui` on the mini games release branch.
+
+Found and fixed:
+
+- **A leaderboard could not be looked at before a run.** The Leaderboard page opened only from a game's set up sheet and its
+  results, so seeing what there was to beat on surf, drift, bikes or the GT cars meant starting a run first. The four track
+  doors (`src/ui/trackpage.js`) now carry a Leaderboard button that opens `listpage.js` on the highlighted track's own list,
+  and Back closes it onto the door. It is there where `hasLists` says the sheets have it (the web, and Steam once it hands over
+  a source), and hidden on "Your maps and tracks".
+- **Hosting a room, then Quad, then Back, forgot the room.** Any non card screen ends the host pick, so Back landed on a plain
+  picker and the next double click flew solo from a page that had said it was hosting; the next Back then went to Fly solo.
+  `pickAside` in `src/ui/ui.js` puts the pick (host, mini game arena or map game) aside on the way into a room and back on the
+  way out.
+
+Looked at and left: the crawler's "Back from Five inch racing lands on title" was the picker still loading when Escape was
+pressed, not a bug (checked by hand: it lands on Fly solo). The builder already has Back to the simulator.
+
+Not done, for the owner: there is no list of saved films anywhere in the menus. A film is saved only from its own screen, in
+the Steam edition, into the Videos folder; a "My films" door needs the Steam shell and is the repack's. `lint:shell` and
+`lint:noun` fail identically on the branch base (67 lines of shell output, the same before and after).
+
+Not flown. LATENCY: none. Menus only; nothing runs in flight, the leaderboard page is fetched on the press.

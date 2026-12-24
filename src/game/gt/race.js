@@ -733,7 +733,7 @@ export class Race {
     a.knockT = this.t;
     a.hits += 1;
     this.say('hit', a, {
-      other: b, hard, x: HIT.x, z: HIT.z, scrape: HIT.scrape,
+      other: b, hard, x: HIT.x, z: HIT.z, scrape: HIT.scrape, push: HIT.push, nx: HIT.nx, nz: HIT.nz,
     });
   }
 

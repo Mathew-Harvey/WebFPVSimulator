@@ -98,6 +98,21 @@ export class Skin {
   constructor() {
     this.p = [];
     this.uv = [];
+    this.parts = {};
+    this.now = null;
+  }
+
+  /* What is drawn from here on is `name`, a piece that can come off the car
+   * (./dents.js); null and it is the car again. */
+  part(name) {
+    const n = this.p.length / 3;
+    if (this.now) {
+      this.parts[this.now][1] = n - this.parts[this.now][0];
+    }
+    this.now = name;
+    if (name) {
+      this.parts[name] = [n, 0];
+    }
   }
 
   /* Where a point lands on a view. */
@@ -283,6 +298,7 @@ export class Skin {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2));
     g.setIndex(index);
     g.computeBoundingSphere();
+    g.userData.parts = this.parts;
     return g;
   }
 }

@@ -30,6 +30,7 @@
 
 import * as THREE from 'three';
 import { buildFar, buildShell, buildWheel } from './body.js';
+import { Dents, letGo, middleOf } from './dents.js';
 import { bodyFor } from './cars-drift.js';
 import { carMaterial, paintCar } from './paint.js';
 
@@ -161,7 +162,7 @@ function shapesOf(B, cabin) {
   if (!s) {
     const a = buildShell(B, { cabin });
     const w = buildWheel(B.wheel);
-    s = { shell: a.shell, wheel: w.wheel, far: null, triangles: a.triangles + w.triangles * 4, use: 0 };
+    s = { shell: a.shell, wheel: w.wheel, far: null, bits: {}, triangles: a.triangles + w.triangles * 4, use: 0 };
     SHAPES.set(key, s);
   }
   s.use += 1;
@@ -278,6 +279,9 @@ export class DrawnCar {
     this.shade.renderOrder = 1;
     this.root.add(this.lean, this.wheels, this.shade);
     this.line = null;
+    this.pen = null;
+    this.dents = null;
+    this.away = false;
     this.beam = null;
     if (beam && light.night > 0.2 && !light.lamps) {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
@@ -361,15 +365,78 @@ export class DrawnCar {
   /* As it is seen from far off: one light shape, wheels and shade in it, or
    * the whole of it again. */
   from(far) {
-    const g = far ? this.farReady() : this.shapes.shell;
+    let g = far ? this.farReady() : this.shapes.shell;
+    if (this.dents) {
+      g = far ? this.dents.far(g) : this.dents.shell();
+    }
     if (this.shell.geometry !== g) {
       this.shell.geometry = g;
+      this.away = far;
       this.wheels.visible = !far;
       this.shade.visible = !far;
       if (this.line) {
         this.line.visible = !far;
       }
     }
+  }
+
+  /*
+   * HIT, FOR LOOKS ONLY (./dents.js, which says what each number does): `hit`
+   * is { x, z, hard, scrape }, where in the car's own metres, x ahead and z to
+   * its right, and the speeds into it and along it, m/s. What came off is
+   * given back by name, for ./loose.js to throw. `brace` has what a first
+   * knock needs made beforehand, and `mend` puts it all back.
+   */
+  brace() {
+    if (!this.dents) {
+      this.dents = new Dents(this);
+      if (this.line) {
+        this.dents.line(this.pen);
+      }
+      this.dents.ready();
+    }
+  }
+
+  bump(hit) {
+    this.brace();
+    const gone = this.dents.bump(hit);
+    this.wear();
+    return gone;
+  }
+
+  mend() {
+    if (this.dents && this.dents.any) {
+      this.dents.mend();
+      this.wear();
+    }
+  }
+
+  wear() {
+    this.from(this.away);
+    if (this.line) {
+      this.line.geometry = this.dents.ink.now;
+    }
+  }
+
+  /* A piece of it as a thing of its own: a range of the shape they all share,
+   * so there is nothing in it to make or to send. */
+  partOf(name) {
+    const s = this.shapes;
+    const m = middleOf(s.shell, name);
+    if (!m) {
+      return null;
+    }
+    if (!s.bits[name]) {
+      const g = new THREE.BufferGeometry();
+      for (const k of Object.keys(s.shell.attributes)) {
+        g.setAttribute(k, s.shell.attributes[k]);
+      }
+      g.setIndex(s.shell.index);
+      g.setDrawRange(...s.shell.userData.parts[name]);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...m.at), m.reach);
+      s.bits[name] = { geometry: g, ...m };
+    }
+    return s.bits[name];
   }
 
   /*
@@ -400,6 +467,10 @@ export class DrawnCar {
       }
       const nor = new Float32Array(pos.length);
       const index = [];
+      const corners = {};
+      for (const [name, [first, count]] of Object.entries(from.userData.parts || {})) {
+        corners[name] = Uint32Array.from(new Set(ix.subarray(first, first + count).map((i) => to[i])));
+      }
       for (let i = 0; i < ix.length; i += 3) {
         const [a, b, c] = [to[ix[i]] * 3, to[ix[i + 1]] * 3, to[ix[i + 2]] * 3];
         const e = [pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]];
@@ -426,13 +497,22 @@ export class DrawnCar {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setIndex(index);
       g.boundingSphere = from.boundingSphere.clone();
+      g.userData.corners = corners;
+      this.pen = g;
       this.line = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x17131f, fog: false }));
       this.line.name = 'car line';
       this.line.matrixAutoUpdate = false;
       this.shell.add(this.line);
+      if (this.dents) {
+        this.line.geometry = this.dents.line(g);
+      }
     } else if (!on && this.line) {
       this.line.removeFromParent();
-      this.line.geometry.dispose();
+      if (this.dents) {
+        this.dents.line(null);
+      }
+      this.pen.dispose();
+      this.pen = null;
       this.line.material.dispose();
       this.line = null;
     }
@@ -448,6 +528,10 @@ export class DrawnCar {
 
   dispose() {
     this.outline(false);
+    if (this.dents) {
+      this.dents.dispose();
+      this.dents = null;
+    }
     this.root.removeFromParent();
     this.map.dispose();
     this.material.dispose();
@@ -473,6 +557,9 @@ export class DrawnCar {
     }
     this.shapes.use -= 1;
     if (this.shapes.use <= 0) {
+      for (const b of Object.values(this.shapes.bits)) {
+        letGo(b.geometry);
+      }
       this.shapes.shell.dispose();
       this.shapes.wheel.dispose();
       if (this.shapes.far) {

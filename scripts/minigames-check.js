@@ -3845,6 +3845,58 @@ async function sceneGtFilm() {
   }
 }
 
+/*
+ * A car that has been in the wall: dented, scraped and in pieces where it was
+ * hit and nowhere else, whole again for the next race, and again in the film.
+ * Looks only, so nothing the race goes by may move.
+ */
+async function sceneGtCrash() {
+  for (const gfx of ['high', 'low']) {
+    console.log(`gtcrash: race cars that hit things, on ${gfx}`);
+    const { page, ev } = await garaged({ width: 960, height: 540, seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ hasFlown: true, graphics: '${gfx}', graphicsAuto: false }));`] });
+    try {
+      await ev(`${GR} r.prefs.lapsOn.gtring = 1; r.prefs.rivals = 3; r.prefs.help = 0; r.start(false); r.race.laps = 1; r.laps = 1;
+        window.__sum = (a) => { let h = 7; const v = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < v.length; i += 1) h = (Math.imul(h, 31) + v[i]) | 0; return h; };
+        window.__car = () => r.cars.bikes[r.me].car;
+        window.__other = () => r.cars.bikes.find((b) => b.car !== window.__car() && b.car.shapes === window.__car().shapes).car;
+        window.__hit = (h) => window.__car().bump(h);
+        window.__was = [window.__sum(window.__car().map.image.data), window.__sum(window.__other().map.image.data)];
+        return 1;`);
+      const whole = await ev("const c = window.__car(); return c.shell.geometry === c.shapes.shell && Boolean(c.dents);");
+      check('a car nobody has hit wears the shape they all share', whole);
+      const front = await ev("const c = window.__car(); const gone = window.__hit({ x: 2.2, z: -0.8, nx: -0.95, nz: 0.3, hard: 9, scrape: 6 }); const a = c.shapes.shell.attributes.position.array; const b = c.shell.geometry.attributes.position.array; const parts = c.shapes.shell.userData.parts; const ix = c.shapes.shell.index.array; const off = new Set(); for (let i = parts.splitter[0]; i < parts.splitter[0] + parts.splitter[1]; i += 1) off.add(ix[i]); let far = 0; let near = 0; let back = 0; for (let i = 0; i < a.length; i += 3) { if (off.has(i / 3)) continue; const d = Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]); far = Math.max(far, d); if (a[i] < 0) back = Math.max(back, d); if (a[i] > 1.6 && a[i + 2] < -0.5 && a[i] - b[i] > 0.05) near += 1; } return { gone, own: c.shell.geometry !== c.shapes.shell, far, near, back, bad: b.some((v) => !Number.isFinite(v)), n: c.shell.geometry.attributes.normal.array.some((v) => !Number.isFinite(v)), other: window.__other().shell.geometry === c.shapes.shell };");
+      check('a corner put into a wall at 9 m/s goes in there', front.own && front.near > 20 && front.far > 0.12 && front.far < 0.36, JSON.stringify(front));
+      check('and nowhere behind the doors, with every number a number', front.back < 0.001 && !front.bad && !front.n);
+      check('its splitter came off', front.gone.includes('splitter'));
+      check('the others of its make are as they were', front.other && await ev("return window.__sum(window.__other().map.image.data) === window.__was[1];"));
+      check('the paint is scraped off, a patch and not the whole picture', await ev("const p = window.__car().dents.patches; const m = window.__car().map.image; return p.length > 0 && p.every((q) => q.w * q.h < m.width * m.height * 0.05) && window.__sum(m.data) !== window.__was[0];"));
+      const side = await ev("return [window.__hit({ x: 0.3, z: 1, nx: 0, nz: -1, hard: 4, scrape: 30 }), window.__hit({ x: -2.2, z: 0.6, nx: 1, nz: 0, hard: 5, scrape: 0 }), window.__car().dents.parts.wing, window.__hit({ x: -2.2, z: -0.4, nx: 1, nz: 0, hard: 5, scrape: 0 })];");
+      check('a mirror goes with a knock on its own side', side[0].join() === 'mirrorR', JSON.stringify(side));
+      check('a wing hangs after one from behind, and is gone after another', side[1].length === 0 && side[2] === 1 && side[3].join() === 'wing');
+      const flies = await ev(`${GR} const c = window.__car(); const n = r.fx.loose.bits.length; r.fx.toss(c, 'wing', { vx: 30, vz: 0, w: 1, hard: 6, nx: 1, nz: 0 }); const b = r.fx.loose.bits[n]; if (!b) return { n: 0 }; const y = b.hold.position.y; let top = y; const x = b.hold.position.x; for (let i = 0; i < 480 && !b.still; i += 1) { r.fx.loose.frame(1 / 60); top = Math.max(top, b.hold.position.y); } const o = { n: 1, up: top - y, on: b.hold.position.x - x, still: b.still, share: b.hold.children[0].geometry.attributes.position === c.shapes.shell.attributes.position && b.hold.children[0].material === c.material }; for (let i = 0; i < 900; i += 1) r.fx.loose.frame(1 / 60); o.left = r.fx.loose.bits.length; return o;`);
+      check(gfx === 'low' ? 'on Low nothing more is drawn for it' : 'it goes on the way the car was going, comes to rest and is cleared away', gfx === 'low' ? flies.n === 0 : flies.on > 5 && flies.still && flies.share && flies.left === 0, JSON.stringify(flies));
+      const again = await ev("const c = window.__car(); const d = c.dents; const H = [{ x: 2, z: 1, nx: -0.7, nz: -0.7, hard: 8, scrape: 12 }, { x: 1.9, z: 0.8, nx: -1, nz: 0, hard: 6, scrape: 1 }, { x: 0, z: -1, nx: 0, nz: 1, hard: 1, scrape: 40 }]; const go = () => { c.mend(); for (const h of H) c.bump(h); return [window.__sum(c.shell.geometry.attributes.position.array), window.__sum(c.shell.geometry.attributes.normal.array), window.__sum(c.map.image.data)].join(); }; const one = go(); const two = go(); c.mend(); return { same: one === two, whole: c.shell.geometry === c.shapes.shell, paint: window.__sum(c.map.image.data) === window.__was[0], none: d.patches.length === 0 };");
+      check('the same knocks are the same dents, to the bit', again.same);
+      check('and mended it is as it was, paint and all', again.whole && again.paint && again.none, JSON.stringify(again));
+      check('a hundred knocks go no further in than there is room, and stop scraping', await ev("const c = window.__car(); for (let i = 0; i < 100; i += 1) c.bump({ x: 2.2, z: -0.7, nx: -1, nz: 0, hard: 12, scrape: 5 }); const a = c.shapes.shell.attributes.position.array; const m = c.dents.near.moved; let far = 0; for (let i = 0; i < a.length; i += 3) far = Math.max(far, Math.hypot(m[i], m[i + 1], m[i + 2])); const n = c.dents.patches.length; c.mend(); return far < 0.341 && n <= 41;"));
+      /* a real one, by the race's own hand, and then its film */
+      await ev(`${GR} const I = { steer: 0, throttle: 0, brake: 0, hand: 0 }; for (let i = 0; i < 900 && r.race.phase !== 'race'; i += 1) r.race.step(1 / 60, I); const c = r.player; for (let i = 0; i < 180; i += 1) { r.race.step(1 / 60, I); r.heed(); r.log.put((r.race.clock + 2.5) * 1000, null); } const m = c.model; const R = r.R; const i = (c.at.i + 14) % R.n; const h = Math.atan2(R.hz[i], R.hx[i]) + 0.8; m.reset({ x: R.x[i], z: R.z[i], hx: Math.cos(h), hz: Math.sin(h), speed: 30 }); for (let k = 0; k < 240; k += 1) { r.race.step(1 / 60, I); r.heed(); r.log.put((r.race.clock + 2.5) * 1000, null); } window.__mine = r.knocks.all.filter((q) => q.k === r.me); window.__end = window.__sum(window.__car().shell.geometry.attributes.position.array); return 1;`);
+      const real = await ev("return window.__mine.map((h) => [Math.round(h.ms), h.hard, h.x, h.z, h.nx, h.nz]);");
+      check('a car driven into a wall is written down: where, how hard and which way', real.length > 0 && real[0][1] > 4 && real[0][2] > 1 && real[0][4] < 0, JSON.stringify(real[0]));
+      const film = await ev(`${GR} r.startReel(); const c = window.__car(); const first = window.__mine[0].ms; r.knocks.play(first - 100); const before = c.shell.geometry === c.shapes.shell; r.knocks.play(1e9); const after = window.__sum(c.shell.geometry.attributes.position.array) === window.__end; r.knocks.play(first - 100); const back = c.shell.geometry === c.shapes.shell; return { before, after, back };`);
+      check('the film has it whole before that and as bent as it was after, wound back or on', film.before && film.after && film.back, JSON.stringify(film));
+      await ev(`${GR} r.start(false); return 1;`);
+      check('a new race has new cars', await ev(`${GR} return r.cars.bikes.every((b) => b.car.shell.geometry === b.car.shapes.shell || b.car.shell.geometry === b.car.shapes.far) && r.knocks.all.length === 0;`));
+      await sleep(600);
+      const errs = pageErrors(page);
+      const bad = page.warnings.filter((e) => /GL_INVALID/.test(e));
+      check('no errors on the page, and nothing refused by the card', errs.length === 0 && bad.length === 0, [...errs, ...bad].slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 /* On the glass: every page fits, every thumb has its pedal. */
 /* A steering wheel in the race car: set up before, so it is there with nothing
  * to press. The set up page itself is the drift cars' check (drivewheel). */
@@ -5180,6 +5232,7 @@ try {
   if (wanted('gtsound')) await sceneGtSound();
   if (wanted('away')) await sceneAway();
   if (wanted('gtfilm')) await sceneGtFilm();
+  if (wanted('gtcrash')) await sceneGtCrash();
   if (wanted('gttouch')) await sceneGtTouch();
   if (wanted('gtload')) await sceneGtLoad();
   if (wanted('gtwheel')) await sceneGtWheel();

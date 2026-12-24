@@ -68,6 +68,7 @@ import {
 } from './replay.js';
 import { DriveLine } from './driveline.js';
 import { TrackFx, smoking } from './trackfx.js';
+import { Knocks } from './knocks.js';
 import { PLANS } from './plans.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
@@ -288,6 +289,8 @@ export class GtGame {
     this.sounds = new Map();
     this.others = [];
     this.fx = new TrackFx(env.scene, dh.quality);
+    this.fx.floor = (x, z, y) => dh.ground.floor(x, z) ?? y;
+    this.knocks = new Knocks(this.cars, this.fx);
     if (dh.veil) {
       dh.veil(this.fx.fx);
     }
@@ -955,6 +958,7 @@ export class GtGame {
     this.reel = null;
     this.cars.ghostHide();
     this.fx.clear();
+    this.knocks.start();
     this.line.show(false);
     this.quiet();
   }
@@ -1072,6 +1076,7 @@ export class GtGame {
     this.gi = 0;
     this.cars.race(true, this.me, field);
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
+    this.knocks.brace([this.me, ...field]);
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     const lap = speedsFor(m.spec, 1).time;
     this.log = new Log(this.cars, practice ? Math.max(420, lap * 1.8) : this.laps * lap * 1.45 + 60);
@@ -1234,7 +1239,7 @@ export class GtGame {
       paused = false;
     }
     if (this.dh.guests) {
-      this.roomCars(R);
+      this.roomCars(R, paused ? 0 : dt);
       this.talk(dtMs);
     }
     if (this.waiting) {
@@ -1344,7 +1349,7 @@ export class GtGame {
   }
 
   /* Whoever else in the room is at the wheel, onto the same road. */
-  roomCars(R) {
+  roomCars(R, dt) {
     let fresh = false;
     for (const g of this.dh.guests) {
       if (g.id < 0 || !g.on) {
@@ -1372,6 +1377,7 @@ export class GtGame {
       } else if (k !== g.k) {
         fresh = true;
       }
+      this.knocks.friend(this.guestOf.get(g.id), dt, (R.clock + 2.5) * 1000);
     }
     for (const c of R.cars) {
       if (c.guest && c.on && !this.dh.guests.some((g) => g.on && g.id === c.id)) {
@@ -1585,6 +1591,7 @@ export class GtGame {
         case 'hit': {
           const near = mine || e.other === me;
           this.fx.hit(e, this.cars.bikes[e.car.k]);
+          this.knocks.hit(e, (R.clock + 2.5) * 1000);
           if (near) {
             const h = clamp(e.hard / 9, 0, 1);
             if (S) {
@@ -2062,6 +2069,7 @@ export class GtGame {
       /* (it used to go on with the lap it had left, clock and all, from short
        * of the line: a lap of six seconds) */
       R.outLap(c);
+      this.knocks.whole(this.me, (R.clock + 2.5) * 1000);
       this.lapGhost = [];
       this.marks = [];
       this.gi = 0;
@@ -2584,6 +2592,7 @@ export class GtGame {
     this.cars.ghostHide();
     this.line.show(false);
     this.fx.clear();
+    this.knocks.mend();
     this.reel = {
       t: 0, i: 0, rate: 1, view: 0, lap: 0, last: 0, hint: 0,
     };
@@ -2614,6 +2623,7 @@ export class GtGame {
     const u = D[b] > D[a] ? clamp((r.t - D[a]) / (D[b] - D[a]), 0, 1) : 0;
     const eye = this.cam;
     this.cars.filmShow(D, a + HEAD, b + HEAD, u, r.t, eye);
+    this.knocks.play(r.t);
     const me = this.cars.bikes[this.me];
     const p = me.pose;
     r.hint = nearestS(this.R, p[0], p[2], r.hint);

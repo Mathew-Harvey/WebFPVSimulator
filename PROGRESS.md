@@ -84219,3 +84219,5 @@ gtfilm, gtquad, drive, `lint:preload`. Not run: `npm run verify`.
 
 Latency: none in a race. In practice with a ghost on the road, one draw more of one car's body (it was one draw, now two), and two programs made in
 the garage instead of one at the line. One quad more a braking board. No GPU here.
+Checked on the tree joined with the release branch: `minigames-check` gt (three new), gtshots (one new), gttouch, gthours, `lint:preload`; gtload (one
+new on eleven tracks) just before the join. Not run: `npm run verify`.

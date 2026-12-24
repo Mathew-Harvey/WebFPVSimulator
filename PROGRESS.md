@@ -82032,3 +82032,8 @@ end early / in both car games i should be more obviouse how to turn assits up or
 wheel and pedals set up , i can't see it there like in the drift game. / fix all these push to test an di'll re try"
 
 Five threads have them: surf, bikes, menus, GT and drift. They join here and go to `test` in one push.
+
+And at 06:34Z, for the same push: "in the surfing and all games, when the filming is over the window should not pop up in the middle
+of the view when i'm flying, cause i migh twant to just keep flying and having fun and ignore the filming / also the people on
+the beach and all the graphics and need to be better fidelity, less roblox more manga, the white water needs to look better also".
+The menus thread has the first and the surf thread the second.

@@ -83552,3 +83552,12 @@ as a rule for all spots drew a slab at Motu Mana, so it is Banshee Head's own nu
 Latency: no rise that can be seen by proxy (no GPU here), the numbers are in the entry's checks. On Low nothing is added to the surfer: the
 shorts are paint there. The marks are the one draw the others were in, two more of them, sent only while in the picture, and the sea is asked
 where they float (about 0.0005 ms each, each second frame). The sea's shader has one min and one add more.
+In turn with the last version, twice, at Ryujin Point on Low: script 0.075 and 0.074 ms before, 0.073 and 0.074 after; 22 draws and 22 at one
+second, 13 and 14 at another (a mark in the picture), 47.1 and 47.2 thousand triangles.
+
+On a 360 by 640 phone the Assists row's pip made the set up page four pixels too long, which `surftouch` caught: the pips are thinner on a tight
+page that narrow (`src/ui/gamesheet.js`, all the games), and "Leaderboard" stays inside its button there.
+
+Checked on the tree joined with the release branch: `check:surf` 132, `check:surfsolids` at all nine, `check:water --only=body,page`,
+`check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`, lints
+preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it. The covers show the surfer without shorts still.

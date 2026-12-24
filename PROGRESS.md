@@ -84509,6 +84509,31 @@ height written in the check, and the camera was right), drift round 30 (dust and
 On the real card, Medium, 1080p, against 5822dca7: GT 0.5 ms a frame both, bikes 0.6 ms both, so the shadow box moved ahead costs nothing, and no seam
 shows at three tracks on High.
 
+## 2026-12-24, 20:18Z: GT, night round Q: one word about steering at a time
+
+- A newcomer with all of the help read "Turn through the bend, and stay on the road" on the lesson's card and "Steer into the bends yourself to go
+  faster" under it at once, the second over the mirror. The note waits for the card to go, and the card, which comes back after 26 s, counts them
+  from the note. Seen in stills of a first minute at Eifelwald, before and after. A new check in `minigames-check` gtshots fails on 00d6ba60. (I ran
+  the scene `gt` for it first, which does not hold the check, and its "all passed" said nothing.)
+
+Latency: none, one read of a flag in a branch that ends the first time it is taken.
+Checked: `minigames-check` gt, gtshots, gttouch, gtwheel, lesson-gt; on the tree joined with the release branch gt, gtshots, lesson-gt and
+`lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, 20:28Z: GT, night round R: the check that failed one time in two, and small lines on the set up page
+
+- "RESUMING LEAVES THE VIEW CLEAR" (gtquad, and the same scene of drift, the bikes and the surf) failed on and off all night and round N left its
+  cause unknown. It is the check: the round's table is put away when a drawn frame sees the pause (`setVisible`, `src/ui/drifthud.js`), and the check
+  paused and resumed with nothing drawn between them on a slow machine. Shown by doing both in one call, which fails with the table still up, as it
+  had. It waits for the pause to be drawn now. No hand presses pause and resume inside one frame, so the game is left as it is.
+- The set up page's small lines break in two even halves: "Wheel, pad, joystick or keys. Set it / up here" had two words by themselves. One word of
+  CSS in the sheet all four games share (`src/ui/gamesheet.js`); it moves no edge and adds no line.
+- Watched again and nothing found: films of a race at Reiho, Golden Ridge and Parco Veloce, the start of filming with a quad at Mount Banksia and
+  Golden Ridge, a race with a friend from the garage to the table, a pad from the garage to the results.
+
+Latency: none, a style of a page that is not up in a race.
+Checked: `minigames-check` fit, gttouch, lesson-gt, gtquad twice, `together-shots --only=gt` before the CSS. Not run: `npm run verify`.
+
 ## 2026-12-24 20:31Z, the drift game, round 33: the flame stays on the pipe
 
 - At speed the flame out of the pipe was let go of like the smoke, and was a yellow ball on the road up to a metre behind the car. It is carried with the

@@ -982,6 +982,9 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const over = await ev("return window.__ui.items().map((i) => i.label).join(',')");
     check('the pause has the round\'s results', over.split(',').includes('Results'), over);
+    /* (the page sees the pause when it next draws, which no hand is quicker than
+     * and this machine at times was: the table then had never been put away) */
+    await until("return document.querySelector('.df-hud').classList.contains('is-off')", 8000);
     await ev("window.__ui.act('resume'); return 1;");
     check('and resuming leaves the view clear', await until("return window.__ui.screen === 'flight' && document.querySelector('.df-result').classList.contains('is-off') && !document.querySelector('.df-note').classList.contains('is-off')", 3000), await ev("return [window.__ui.screen, document.querySelector('.df-result').className, document.querySelector('.df-note').className].join(', ');"));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('fight-results'); return 1;");
@@ -4355,8 +4358,9 @@ async function sceneGtShots() {
     /* a word about steering is for the road, not for the sand by a wall */
     const word2 = await ev(`${GR} const m = r.player.model; const R = r.R; const n = (r.player.at.i + 40) % R.n; const tell = r.hud.tell; const said = []; r.hud.tell = (t) => said.push(t); r.driving = true; r.race.phase = 'race'; Object.defineProperty(r.wheel, 'alone', { configurable: true, get: () => 1, set: () => {} });
       const at = (d, v) => { r.steerSaid = true; m.reset({ x: R.x[n] - R.hz[n] * d, z: R.z[n] + R.hx[n] * d, hx: R.hx[n], hz: R.hz[n], speed: v }); window.__go(1000 / 60, null, false); r.steerSaid = false; said.length = 0; for (let i = 0; i < 2; i += 1) window.__go(1000 / 60, null, false); return said.some((q) => /Steer into/.test(q)); };
-      const out = [at(0, 30), at(R.half[n] + 4, 30), at(0, 4)]; r.hud.tell = tell; delete r.wheel.alone; r.wheel.alone = 0; return out;`);
-    check('to steer into the bends is said to a car on the road and going, not to one in the sand', word2.join() === 'true,false,false', word2.join());
+      const out = [at(0, 30), at(R.half[n] + 4, 30), at(0, 4)]; const was = r.lesson; const L = { said: true, now: null, over: false, quiet: 9, look: () => false }; r.lesson = L; out.push(at(0, 30)); L.said = false; out.push(at(0, 30), L.quiet === 0); r.lesson = was; r.hud.tell = tell; delete r.wheel.alone; r.wheel.alone = 0; return out;`);
+    check('to steer into the bends is said to a car on the road and going, not to one in the sand', word2.slice(0, 3).join() === 'true,false,false', word2.join());
+    check('and not under the lesson card that says it too: it waits for that to go, and the card for it', word2.slice(3).join() === 'false,true,true', word2.join());
     for (const [next, level, place, said] of [[1, 3, 9, 'Slower rivalsClub'], [1, 3, 4, ''], [4, 3, 3, 'Quicker rivalsNational'], [4, 3, 10, ''], [3, 3, 1, ''], [-1, 3, 1, '']]) {
       const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; r.result = { place: ${place}, list: { length: 12 } }; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
       check(`${place} of 12 at ${level} that says ${next} is offered ${said || 'nobody else'}`, b === said, b);

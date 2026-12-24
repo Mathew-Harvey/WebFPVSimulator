@@ -124,8 +124,11 @@ export default {
         }
       }
     }
+    /* and tonight's banners on the walls, two and then a gap, sold as every
+     * board of ours is (../swept.js) */
+    const TONIGHT = ['tengu', 'fly', null, null, null, 'shiden', 'raiko', null, null, null, null];
     for (const [side, a, b] of WALLS) {
-      K.line({ kind: 'concrete', at: run(side, a, b, 1.5), high: 1.7, plain: true, colour: 0xaaa697, name: 'retaining wall' });
+      K.line({ kind: 'concrete', at: run(side, a, b, 1.5), high: 1.7, plain: true, colour: 0xaaa697, prints: TONIGHT, each: 4, band: [0.5, 1.4], face: side ? -1 : 1, name: 'retaining wall' });
     }
     for (const [side, a, b, way] of PINS) {
       /* which way it goes, in arrows, behind the rail where a car looks */

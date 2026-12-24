@@ -3226,6 +3226,7 @@ const GAME_BEST_WORDS = {
   'mg-dhsteps': (n) => `reel ${formatScore(n)}`,
   'mg-surf': (n) => `reel ${formatScore(n)}`,
   'mg-gtring': (n) => `reel ${formatScore(n)}`,
+  'mg-drive': (n) => `reel ${formatScore(n)}`,
 };
 
 function gameBestOf(key) {
@@ -3250,14 +3251,20 @@ function gameBestOf(key) {
   if (key === 'webfpv.moto.best.v1' || key.startsWith('webfpv.drift.best.moto:')) {
     return 'mg-moto';
   }
-  if (onHill((/^webfpv\.drift\.best\.(dh[a-z]+):/.exec(key) || [])[1])) {
+  /* and a take filmed on one of the ground games' own tracks is that game's:
+   * the drift cars' tracks were left out, so their card forgot its reel */
+  const at = (/^webfpv\.drift\.best\.([a-z0-9]+):/.exec(key) || [])[1];
+  if (onHill(at)) {
     return 'mg-dhsteps';
   }
-  if (onWave((/^webfpv\.drift\.best\.(surf[a-z]*):/.exec(key) || [])[1])) {
+  if (onWave(at)) {
     return 'mg-surf';
   }
-  if (onRing((/^webfpv\.drift\.best\.(gt[a-z]+):/.exec(key) || [])[1])) {
+  if (onRing(at)) {
     return 'mg-gtring';
+  }
+  if (onVenue(at)) {
+    return 'mg-drive';
   }
   return '';
 }
@@ -5343,6 +5350,7 @@ function dogfightRoomItems(info) {
  * consistent across all mini games".
  */
 const CONTROLS_ROW = ['Controls', 'ride-controls', 'Your wheel, pad, joystick or keys: try them, set them up, change the buttons.'];
+const BODY_CONTROLS_ROW = ['Controls', 'ride-controls', 'Your pad, joystick or keys: try them, and change the buttons.'];
 const GROUND = {
   bike: {
     start: ['Ride it yourself', 'Get on a bike and ride it, filmed by a bot quad.', 'Get on a bike, and your friends and the bots film you. B does the same.'],
@@ -5350,7 +5358,7 @@ const GROUND = {
     cam: 'The bot quad filming you, or your own helmet. V does the same.',
     camRoom: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. Each keeps its own best. M does the same.'],
-    more: [['Steady cam', 'ride-steady', 'Takes the shake out of the helmet view, or puts it back. C does the same.']],
+    more: [['Steady cam', 'ride-steady', 'Takes the shake out of the helmet view, or puts it back. C does the same.'], BODY_CONTROLS_ROW],
     ghost: 'Who rides beside you: your best run, or a rider on a medal\'s time.',
     ghostWord: 'Beside you',
     setUp: 'Your bike, the help and the camera.',
@@ -5363,7 +5371,7 @@ const GROUND = {
     cam: 'The bot quad, or your own eyes. V does the same.',
     camRoom: 'The bot quad, your own eyes, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted holds your line along the wave when you let go. Manual leaves it all to you. M does the same.'],
-    more: [],
+    more: [BODY_CONTROLS_ROW],
     solo: [['Waves', 'ride-size', 'Clean, Heavy or Giant. A new heat starts. Only Heavy goes on the list.']],
     setUp: 'Another spot, other waves, your colours and the help.',
     setUpRoom: 'Your colours, the help and the camera.',
@@ -5444,9 +5452,23 @@ function groundExit(kind, room, roomsOn) {
 
 function groundItems(kind, room = false, now = null, exit = null, own = false) {
   const G = GROUND[kind];
-  /* a car driven with something else has no use for the keys' own letters */
+  /* A car driven with something else has no use for the keys' own letters, and
+   * a key that has been moved is called what it is now: put where the letter is
+   * in the line as it is said in the player's language, which every one of them
+   * has in it once. */
+  const line = (action, note) => {
+    if (now && now.keys === false) {
+      return note.replace(/ [A-Z] does the same\./, '');
+    }
+    const key = now && now.on ? now.on[action] : undefined;
+    if (key === '') {
+      return note.replace(/ [A-Z] (does the same|puts you back on the road)\./, '');
+    }
+    const letter = key && (/\b([A-Z]) (?:does the same|puts you back)/.exec(note) || [])[1];
+    return letter && letter !== key ? tr(note).replace(new RegExp(`\\b${letter}\\b`), tr(key)) : note;
+  };
   const row = (label, action, note) => ({
-    label, action, note: now && now.keys === false ? note.replace(/ [A-Z] does the same\./, '') : note, ...(now && now[action] ? { value: now[action] } : {}),
+    label, action, note: line(action, note), ...(now && now[action] ? { value: now[action] } : {}),
   });
   /* What a player pauses for comes first and the way out is with it, over the
    * fold on a phone held sideways; what the rest of the rows set is said by a
@@ -5459,7 +5481,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     { label: 'While you play', section: true },
     row('Camera', 'ride-cam', room ? G.camRoom : G.cam),
     row(G.mode[0], 'ride-mode', G.mode[1]),
-    ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
+    ...[...(room ? [] : G.solo || []), ...G.more].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
     /* B is a room's key: alone it is no key at all, and the row said it was */

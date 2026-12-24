@@ -1025,6 +1025,8 @@ function place({ low, coast }) {
   /* ---- the channel: whoever could get hold of anything that floats ---- */
   const at = [40, 60];
   const fleet = [
+    { kind: 'mark', x: 100, z: 262, yaw: 0.7 },
+    { kind: 'mark', x: 150, z: 262, yaw: 1.6 },
     { kind: 'folk', people: B.people, at },
     { kind: 'ski', x: 92, z: 206, roam: { r: 22, speed: 5 } },
     { kind: 'ski', x: 152, z: 200, roam: { r: 18, speed: 4 } },

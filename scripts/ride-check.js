@@ -801,9 +801,11 @@ console.log('\nturns');
   ].flatMap((s) => s.split('\\n')).map(fold)
     /* a word on the screen starts with a capital or has a hole in it: the
      * rest are class names, and a key's code is one word with two capitals */
-    .filter((s) => (/^[A-Z][a-z]|^[A-Z] /.test(s) || /\{0\}/.test(s)) && !/^[A-Z][a-z]+[A-Z]/.test(s) && !/^(Space|Enter|INPUT)/.test(s)));
+    .filter((s) => (/^[A-Z][a-z]|^[A-Z] /.test(s) || /\{0\}/.test(s)) && !/^[A-Z][a-z]+[A-Z]/.test(s) && !/^(Space|Enter|Escape|INPUT)/.test(s)));
   /* what the ride never paints: 'Air' is called Clean */
   said.delete('Air');
+  /* and the names of keys, which are on the keyboard as they are */
+  ['A / D', 'Q / E', 'Esc'].forEach((k) => said.delete(k));
   const lost = [...said].filter((s) => !known.has(keyOf(s)));
   check('every word a rider reads is in the list the languages are held to', said.size > 150 && lost.length === 0, lost.length ? lost.join(' | ') : `${said.size} of them`);
 }

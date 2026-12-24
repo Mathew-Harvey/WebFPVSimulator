@@ -20,7 +20,7 @@ The owner, 2026-12-22: "the uiux is consistent across all mini games". What a pl
 Card, first question, set up page, play, results, film. Every game, in that order.
 
 1. **First question.** One page picks the track and how to play it. Every track is a card; the one the cursor is on is shown large with its outline, how long it is, what it is like and this player's best. Under it, always in this order: play it yourself (the yellow button, and what Enter or A on a card does), play it with friends, film it from a quad, then a box for a friend's code and Back. A game with one track has the page too, without the cards.
-2. **Set up page.** Red tag with the place, a title, rows turned with left and right, one yellow button with the verb on it, white buttons under it (Leave is the last, and `SetupSheet` puts it there), the controls at the foot for the hands this player has. The cursor starts on the yellow button, so Enter, A or a tap is away at once. It is shown on the way in and when the player asks for it, never between one go and the next.
+2. **Set up page.** Red tag with the place, a title, rows turned with left and right, one yellow button with the verb on it, white buttons under it (Leave is the last, and `SetupSheet` puts it there), the controls at the foot for the hands this player has. The cursor starts on the yellow button, so Enter, A or a tap is away at once. It is shown on the way in and when the player asks for it, never between one go and the next. **How to play** is a row of it that is never folded away (`howto` in the page's read): behind it is every button there is, for what is in the hands, and **Show me how**, which is the lesson again.
 3. **Results.** Red tag (place, and how it was set), the number that matters large with a mint slip beside it for a best or a win, up to four facts, the list with its tabs, the flag and Post, then the buttons, which are `resultActs` and never a game's own: the yellow one, then the white ones.
 4. **Film.** The film page is the same page for every game.
 
@@ -60,6 +60,7 @@ The places have their own names, and "the road" or "the wave" is right for the t
 - Bottom left: the map, if there is one.
 - Upper middle: calls ("The drop!"), amber, with what they were worth under them in mint.
 - Bottom middle: one tip on a cream slip, gone once the player is moving.
+- Top middle, on a first run: the lesson (`src/game/surflesson.js`, and `src/game/lesson.js` for the cars and the bikes), one move at a time and in place of the tip. A move is ticked when the game's own state says it was done, never by its button. It is never in a room, it is not given to anybody with a time of their own, and Skip is the end of it.
 - Nothing over the middle of the road, the wave or the track.
 - On a phone: steer by a drag on the left with one ring drawn there. On the right three ROUND buttons: the large one goes, the small one beside it slows, the one above it is the game's own trick. Restart, Camera and Pause in the top right as cream slips. The speed is bottom middle.
 

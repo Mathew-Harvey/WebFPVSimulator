@@ -4,7 +4,7 @@
  * near. They sit on the sea ./wave.js says there is, so a set lifts them as it
  * lifts a rider.
  *
- *   buildFleet(list, low)   { group, frame(brk, t), hit(x, y, z), dispose }
+ *   buildFleet(list, low, sell)   { group, frame(brk, t), hit(x, y, z), dispose }
  *
  * `list` is [{ kind, x, z, yaw, paint, roam }]: `kind` one of KINDS, `yaw` the
  * way its bow points (radians from +x toward +z), `paint` which of its colours,
@@ -12,6 +12,9 @@
  * how high up it does it, for a gull. `still` with `fly` is one that hangs in
  * the air where it is, and `spin` how fast that turns (a rotor), radians a
  * second.
+ *
+ * `sell` is { list, art }, the partners shown here and their pictures, for the
+ * `mark`s among them.
  *
  * And one that is not a boat: { kind: 'folk', people, at: [x, z] } is a crowd
  * seen from across the water (folkOf, below), `people` the place's own list,
@@ -39,6 +42,7 @@
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { Parts, block } from '../downhill/shape.js';
+import { MARK, markCloth, markShape } from './marks.js';
 import { skiGeometry } from './surfer.js';
 
 const C = {
@@ -162,6 +166,9 @@ const board = (P, at, rot, hex) => {
 };
 
 const KINDS = {
+  /* The contest's mark, with the partners on it (./marks.js). It has its own
+   * cloth, and is drawn as it is however far off: it is there to be read. */
+  mark: { size: MARK, make: (paint, low) => markShape(low) },
   /* A ski and its driver, idling in the channel. */
   ski: { size: [3, 1.1, 1.8], make: (paint, low) => skiGeometry(low) },
   /* An open launch with a canopy, a dozen people and boards on the roof. */
@@ -673,7 +680,7 @@ function folkOf(lists, low) {
   return { all, shape, mat };
 }
 
-export function buildFleet(all0, low = false) {
+export function buildFleet(all0, low = false, sell = undefined) {
   const list = all0.filter((b) => b.kind !== 'folk');
   const crowds = all0.filter((b) => b.kind === 'folk' && b.people.length);
   const folk = crowds.length ? folkOf(crowds, low) : null;
@@ -700,12 +707,17 @@ export function buildFleet(all0, low = false) {
    * of the two a boat is in, and whether it is sent at all, is asked once a
    * picture, of the lens it is drawn through. */
   const meshes = [];
+  let cloth = null;
   for (const [k, all] of kinds) {
     const whole = KINDS[all[0].kind].make(all[0].paint, low);
     whole.computeBoundingSphere();
     const r = whole.boundingSphere.radius;
-    const [near, far] = [whole, coarse(whole, r / (low ? 9 : 13))].map((g, i) => {
-      const m = new THREE.InstancedMesh(g, mat, all.length);
+    const read = all[0].kind === 'mark';
+    if (read) {
+      cloth = markCloth(sell, low);
+    }
+    const [near, far] = (read ? [whole] : [whole, coarse(whole, r / (low ? 9 : 13))]).map((g, i) => {
+      const m = new THREE.InstancedMesh(g, read ? cloth.mat : mat, all.length);
       m.name = `fleet:${k}${i ? ':far' : ''}`;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
@@ -715,7 +727,7 @@ export function buildFleet(all0, low = false) {
       return m;
     });
     meshes.push({
-      near, far, all, r: r + whole.boundingSphere.center.length(), past: (low ? 12 : 20) * r + 15,
+      near, far, all, r: r + whole.boundingSphere.center.length(), past: read ? Infinity : (low ? 12 : 20) * r + 15,
     });
   }
   const q = new THREE.Quaternion();
@@ -806,6 +818,9 @@ export function buildFleet(all0, low = false) {
         }
       }
       for (const [m, count] of [[k.near, n], [k.far, o]]) {
+        if (!m) {
+          continue;
+        }
         m.count = count;
         m.visible = count > 0;
         if (count) {
@@ -818,6 +833,8 @@ export function buildFleet(all0, low = false) {
   return {
     group,
     boats,
+    /* how many times each partner is on the marks, for the checks */
+    sold: cloth ? cloth.sold : null,
     frame,
     cull,
     /* which of them a quad is in, or null */
@@ -837,11 +854,16 @@ export function buildFleet(all0, low = false) {
     dispose() {
       for (const { near, far } of meshes) {
         for (const m of [near, far]) {
-          m.geometry.dispose();
-          m.dispose();
+          if (m) {
+            m.geometry.dispose();
+            m.dispose();
+          }
         }
       }
       mat.dispose();
+      if (cloth) {
+        cloth.dispose();
+      }
       if (folk) {
         for (const m of folk.all) {
           m.dispose();

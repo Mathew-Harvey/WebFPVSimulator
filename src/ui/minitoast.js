@@ -1,0 +1,105 @@
+/*
+ * minitoast.js: the game's word that an achievement of the games on the
+ * ground or of filming them was earned. A small ink panel at the top right,
+ * one at a time, a few seconds each, under reduced motion without sliding.
+ * Loaded by the keeper (src/share/minikeep.js) only when there is one to say,
+ * and built after the frame the run ended in, so no flight is made to wait
+ * for it.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { tr } from '../i18n/i18n.js';
+import { miniSvg } from './miniart.js';
+
+const SHOW_MS = 4600;
+
+const CSS = `
+#mini-toasts { position: fixed; top: 92px; right: clamp(12px, 1.6vw, 28px); z-index: 70; pointer-events: none;
+  display: flex; flex-direction: column; gap: 10px; font-family: var(--ui-font, system-ui, sans-serif); }
+.mini-toast { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: center;
+  width: min(360px, 80vw); padding: 10px 14px 10px 10px; background: #fffdf4; border: 4px solid #0b1116; box-shadow: 5px 5px 0 #0b1116;
+  color: #0b1116; transform: translateX(26px) rotate(1.5deg); opacity: 0; transition: transform .28s cubic-bezier(.2,1.4,.4,1), opacity .2s ease; }
+.mini-toast.show { transform: rotate(-.6deg); opacity: 1; }
+.mini-toast .mt-icon { width: 56px; height: 56px; overflow: hidden; border: 3px solid #0b1116; }
+.mini-toast .mt-icon svg { width: 100%; height: 100%; display: block; }
+.mini-toast .mt-kicker { font: 900 italic 11px/1 var(--ui-font, system-ui, sans-serif); letter-spacing: .14em; text-transform: uppercase; color: #c2410c; }
+.mini-toast .mt-name { margin-top: 3px; font: 900 italic 19px/1.1 var(--ui-font, system-ui, sans-serif); }
+.mini-toast .mt-desc { margin-top: 2px; font: 700 13px/1.3 var(--ui-font, system-ui, sans-serif); color: #37414d; }
+@media (prefers-reduced-motion: reduce) { .mini-toast { transition: opacity .2s ease; transform: none; } .mini-toast.show { transform: none; } }
+`;
+
+let host = null;
+const queue = [];
+let showing = false;
+
+function ensureHost() {
+  if (host) {
+    return host;
+  }
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  document.head.append(style);
+  host = document.createElement('div');
+  host.id = 'mini-toasts';
+  host.setAttribute('role', 'status');
+  host.setAttribute('aria-live', 'polite');
+  document.body.append(host);
+  return host;
+}
+
+function next() {
+  if (showing || !queue.length) {
+    return;
+  }
+  showing = true;
+  const a = queue.shift();
+  const box = document.createElement('div');
+  box.className = 'mini-toast';
+  const icon = document.createElement('div');
+  icon.className = 'mt-icon';
+  icon.innerHTML = miniSvg(a, true);
+  const words = document.createElement('div');
+  const kicker = document.createElement('div');
+  kicker.className = 'mt-kicker';
+  kicker.textContent = tr('Achievement');
+  const name = document.createElement('div');
+  name.className = 'mt-name';
+  name.textContent = tr(a.name);
+  const desc = document.createElement('div');
+  desc.className = 'mt-desc';
+  desc.textContent = tr(a.desc);
+  words.append(kicker, name, desc);
+  box.append(icon, words);
+  ensureHost().append(box);
+  requestAnimationFrame(() => box.classList.add('show'));
+  setTimeout(() => {
+    box.classList.remove('show');
+    setTimeout(() => {
+      box.remove();
+      showing = false;
+      next();
+    }, 320);
+  }, SHOW_MS);
+}
+
+export function showMiniToast(a) {
+  if (!a || typeof document === 'undefined') {
+    return;
+  }
+  queue.push(a);
+  next();
+}

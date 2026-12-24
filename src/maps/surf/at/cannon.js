@@ -706,6 +706,8 @@ function place({ low, coast }) {
 
   /* ---- who is out: the pack on the shoulder, and two skis past them ---- */
   const fleet = [
+    { kind: 'mark', x: 10, z: -130, yaw: 0.2 },
+    { kind: 'mark', x: -40, z: -90, yaw: 1.3 },
     { kind: 'ski', x: -6, z: -96, roam: { r: 22, speed: 5 }, paint: 0 },
     { kind: 'ski', x: -150, z: -70, roam: { r: 30, speed: 6 }, paint: 0 },
   ];

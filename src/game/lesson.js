@@ -44,9 +44,9 @@ const clamp = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
  * card does, s. */
 const SHOWN = 1.1;
 const BYE = 4.5;
-/* How long whoever is stuck or round is offered the way back, s. */
-/* and how long one that asks for no driving stays up unanswered */
+/* How long one that asks for no driving stays up unanswered, s. */
 const TOLD = 9;
+/* How long whoever is stuck or round is offered the way back, s. */
 const OFFER = 2.5;
 /* The runs a lesson is carried on over, for whoever leaves some of it: after
  * that they are driving how they want to. */
@@ -419,8 +419,24 @@ export const lessonPrefs = (p) => ({
 
 /* ------------------------------------------------ what is in the hands */
 
+/* When a real key or a mouse's button was last pressed on this page. A pad
+ * walks the menus by itself and leaves no such mark. */
+let desk = -1e9;
+const DESK_MS = 4000;
+if (typeof window !== 'undefined' && window.addEventListener) {
+  const at = (e) => {
+    if (e.isTrusted && (e.type === 'keydown' || e.pointerType === 'mouse')) {
+      desk = performance.now();
+    }
+  };
+  window.addEventListener('keydown', at, { capture: true, passive: true });
+  window.addEventListener('pointerdown', at, { capture: true, passive: true });
+}
+
 /* What the player is holding, to be named on the card. A pad or a radio that
- * is there and a keyboard nobody has touched is the pad or the radio. */
+ * is there and a keyboard nobody has touched is the pad or the radio; whoever
+ * pressed Drive with a key or the mouse is told the keys, though a pad is
+ * plugged in too, until the pad is what moves. */
 export function handsNow(L, who, rig, touch, keyboard) {
   if (rig.keys.moved) {
     L.keyed = true;
@@ -429,7 +445,10 @@ export function handsNow(L, who, rig, touch, keyboard) {
     return 'touch';
   }
   if ((!who || who === 'keys') && !L.keyed) {
-    return rig.pad.on ? 'pad' : (keyboard ? 'keys' : 'radio');
+    if (L.desk === undefined) {
+      L.desk = performance.now() - desk < DESK_MS;
+    }
+    return rig.pad.on ? (L.desk ? 'keys' : 'pad') : (keyboard ? 'keys' : 'radio');
   }
   return who || 'keys';
 }

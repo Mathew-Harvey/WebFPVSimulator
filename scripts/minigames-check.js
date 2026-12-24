@@ -2142,8 +2142,19 @@ async function sceneDrive() {
     await page.tap('ArrowRight');
     check('and the paint', await ev(`${R} return r.prefs.livery === 1;`));
     await ev(`${R} while (r.prefs.mode !== 'run') r.sheet.turn(r.rows().findIndex((q) => q.name === 'Mode'), 1); return 1;`);
-    const t0 = await ev(`${R} r.menuKey('Enter'); return r.state;`);
+    /* What a run wants is made while this page is up (Drive.ready): made at
+     * the press of Drive, it was a frame of a fifth of a second. */
+    const wants = `${R} return r.isReady && Boolean(r.cabin && r.drawn.me.dents) && r.warmed.startsWith(r.me.id + ' ' + r.prefs.livery + ' ') ? r.warmed : '';`;
+    check('the next run is made ready on this page', await until(wants, 10000), await ev(`${R} return [r.isReady, r.warmed, Boolean(r.cabin), Boolean(r.drawn.me.dents)].join(' ');`));
+    const t0 = await ev(`${R} window.__late = []; const w = r.env.warm; const c = r.cabin; r.env.warm = (...a) => { window.__late.push('warm'); return w(...a); };
+      r.menuKey('Enter'); r.env.warm = w; if (r.cabin !== c) window.__late.push('cabin'); return r.state;`);
     check('Enter is on the line', t0 === 'wait', t0);
+    check('and nothing is left to be made there', await ev('return window.__late.length') === 0, await ev("return window.__late.join(' ')"));
+    const says = await ev(`${R} const { handsNow } = await import('/src/game/lesson.js'); const rig = { keys: { moved: false }, pad: { on: true } };
+      return [handsNow({}, 'keys', rig, false, true), handsNow({ desk: true }, 'keys', rig, false, true), handsNow({ desk: true }, 'pad', rig, false, true)].join(' ');`);
+    await page.tap('F9');
+    const after = await ev("const { handsNow } = await import('/src/game/lesson.js'); return handsNow({}, 'keys', { keys: { moved: false }, pad: { on: true } }, false, false);");
+    check('whoever pressed Drive on a keyboard is told the keys, a pad plugged in or not', says.endsWith('keys pad') && after === 'keys', `${says}, ${after}`);
     await sleep(700);
     check('where nothing runs until the gas is used', await ev(`${R} return r.state === 'wait' && r.runMs === 0;`));
     /* What the first slide and the first look from the seat are drawn with is

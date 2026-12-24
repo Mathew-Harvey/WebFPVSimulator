@@ -370,6 +370,7 @@ export class Drive {
     this.fx = dh.fxFor(this.lite ? 200 : 700);
     this.group.add(this.fx.group);
     this.fx.roads = dh.tyres ? () => dh.tyres().ground : null;
+    this.fx.digs = true;
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
     this.take = new Take(this);
@@ -3225,7 +3226,8 @@ export class Drive {
     if ((h.pop || (e.car.limitT > 0 && e.car.throttleAt > 0.6)) && e.popT <= 0) {
       e.popT = 0.06 + 0.1 * Math.random();
       const [x, z] = body.pipe;
-      this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
+      /* down a hill the end of the pipe is high, and up one it is low */
+      this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28 + p[P.pitch] * x - p[P.roll] * z, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
     }
   }
 

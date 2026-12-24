@@ -3448,6 +3448,14 @@ async function sceneDriveCircuit() {
       for (let i = 0; i < sAll * 4; i += 1) { if (sDark.array[i] < 0.02) continue; const [x, y, z] = sPos.array.subarray(i * 3, i * 3 + 3); if (ask.forget) ask.forget(y); ask(x, z, o); n += 1; under += y < o.y ? 1 : 0; over += y > o.y + 0.06 ? 1 : 0; }
       return { n, under, over };`);
     check('and its tyres\' lines lie on the road, none under it', laid.n > 400 && laid.under < laid.n * 0.005 && laid.over < laid.n * 0.02, JSON.stringify(laid));
+    /* a slide that went wide laid white smoke on the grass, or nothing */
+    const dust = await ev(`${R} const { fx, me } = r; const { ground } = me.car.world; const p = me.pose.slice(); const o = {}; const F = r.C; const P = (await import('/src/car/drawncar.js')).P;
+      let at = null; for (let i = 20; i < F.x.length && !at; i += 3) { for (const s of [1, -1]) { const x = F.x[i] - F.tz[i] * (F.half + 3) * s; const z = F.z[i] + F.tx[i] * (F.half + 3) * s; o.kind = 'tarmac'; if (ground.forget) ground.forget(); ground(x, z, o); if (o.kind === 'grass' || o.kind === 'gravel') { at = { x, y: o.y, z, hx: F.tx[i], hz: F.tz[i], x0: F.x[i], z0: F.z[i] }; break; } } }
+      if (!at) return 'no grass';
+      const go = (x, z, y) => { fx.clear(); p.fill(0); p.set([x, y, z, at.hx, at.hz]); p[P.speed] = 20; p[P.vx] = at.hx * 20; p[P.vz] = at.hz * 20; p[P.slip] = 0.5; p[P.smokeL] = 1; p[P.smokeR] = 1; p[P.throttle] = 1; const was = fx.next; for (let n = 0; n < 12; n += 1) fx.from(0, p, r.drawn.me.body, 1 / 60);
+        const c = { white: 0, earth: 0, bits: 0 }; for (let i = was; i !== fx.next; i = (i + 1) % fx.most) { if (fx.look.array[i * 4 + 3] === 1) c.bits += 1; else if (fx.tint.array[i * 3 + 2] > 0.99) c.white += 1; else c.earth += 1; } return c; };
+      o.kind = 'tarmac'; if (ground.forget) ground.forget(); ground(at.x0, at.z0, o); const road = go(at.x0, at.z0, o.y); const off = go(at.x, at.z, at.y); fx.clear(); return { road, off };`);
+    check('a slide on the road smokes white, and off it throws up the ground', Boolean(dust.road) && dust.road.white > 4 && !dust.road.earth && !dust.road.bits && dust.off.earth > 4 && !dust.off.white && dust.off.bits > 0, JSON.stringify(dust));
     await ev(`${R} r.toGarage(); return 1;`);
     await ev(`${R} r.prefs.cam = 'chase'; r.prefs.mode = 'free'; r.relay(); r.sheet.draw(); return 1;`);
     check('free drive has the whole lap', await ev(`${R} return r.C.closed && r.C.length > 5000;`), await ev(`${R} return r.C.part + ', ' + Math.round(r.C.length) + ' m';`));

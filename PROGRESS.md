@@ -84391,6 +84391,18 @@ lint:quality; on 815627f2 also drive, drivetouch, drivecircuit, gtload, gtshots,
 gt, check:filmed, check:venues, check:loud. check:drive was stopped (40 minutes): no car's physics changed since it passed.
 LATENCY: on the real card a slow slide on Low takes 0.4 ms a frame, steady, where the two versions before it took 0.7 in four turns of five.
 
+## 2026-12-24 20:09Z, the drift game, round 30: what a car throws up off the road
+
+- A drift car that ran wide laid white tyre smoke on the grass, or nothing at all. A back wheel on grass or gravel raises dust of that ground now, throws
+  turf or stones up and back, and leaves a rut, more of it the more it slides (`CarFx.from` and `turf`, `src/car/fx.js`). It is the same for the rival and for the
+  film of the run. It asks the road's own ground what is under the wheel, so only a drift place that has one to ask does it (the eight, the circuits, the
+  players' maps). The filmed drift trains and a friend's car are as they were.
+- The flame out of the pipe came out over the back wing on a car going down a hill: it had the height of the car's middle. It has the pipe's.
+
+Latency: none added on the road but two questions of the ground a car a frame, 0.4 to 0.6 us each (measured on three tracks). Off it the dust is the same puffs out of the
+same ring as the smoke, as many at most, and the bits are thirty odd small quads a second a wheel, fourteen on Low. No new draw.
+Checked: `minigames-check` drivecircuit (one new, fails before), drive 72, anywhere. Not run: `npm run verify`.
+
 ## 2026-12-24 19:48Z: the games' pause names the track and speaks the pad (menus)
 
 The release thread, 19:30Z: "with a pad in the hand, the pause over a ground game still says the keyboard's keys on its hint line". Two causes. The foot line was only repainted when a page was drawn, so a pilot who put the keys down for the pad kept the keys' words until the next screen. And a ride is paused by its pad's Start, which the game reads itself, so the menu never heard the pad at all. The line is now `paintLegend()`, repainted when the hands change (`heard()`, called from the keys and from the pad), and `show('paused')` takes a real pad with a button still down as the pad's hands. A radio is not counted: a switch of its own reads as a button held.

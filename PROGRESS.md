@@ -82436,4 +82436,7 @@ lint:preload, lint:i18n and undefined names, all PASS. Later than the scenes tha
 running order that ends above the cockpit's mirror, with gt, gtwheel and gttouch run by its own thread and gt again here.
 NOT passing: check:drive ends 2484 passed, 3 failed, all three about a robot beginner on the middle help over what is a whole
 lap now (Yamagiri Pass, The Lookout, and two averages of knocks a run). It is with the drift thread, and no threshold was
-touched. lint:input fails two lines on this machine at about nine frames a second and is being compared with the last version.
+touched. lint:input: two lines came and went on this machine at about nine frames a second. Run four times on this tree it passed
+whole once; the version before fails the radio line too, and its trace shows the same late picture after a set down (the
+whoop landed, its drawn height one frame old) that the other line trips on when it is two frames old. Not a fault of the join.
+check:rounds, run after the push: PASS.

@@ -780,13 +780,14 @@ export class Race {
    * when everybody has seen enough of that. */
   lies(c, h) {
     /* and one that went over the wall is not coming back by itself */
-    c.outT = c.walls && c.walls(c.x, c.z, WHERE) && WHERE.d < -OUTSIDE ? (c.outT || 0) + h : 0;
+    const T = c.model.tumble;
+    const mid = !c.walls ? 0 : (T && T.on ? (c.walls(c.x, c.z, WHERE) ? WHERE.d : 0) : HIT.mid);
+    c.outT = mid < -OUTSIDE ? (c.outT || 0) + h : 0;
     if (c.outT > OUT_MOST) {
       c.outT = 0;
       this.bringBack(c);
       return;
     }
-    const T = c.model.tumble;
     if (!T || !T.on) {
       c.overT = 0;
       c.liesT = 0;

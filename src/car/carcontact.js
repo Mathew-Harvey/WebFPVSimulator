@@ -42,9 +42,10 @@ import { Blows, RUB } from './tumble.js';
 
 /* Where, y too, how fast into it and along it, m/s; the push that stopped it,
  * N s, and the way it pushed the first of the two, a unit vector; `road` that
- * it was the road that was hit, by a car that is over. */
+ * it was the road that was hit, by a car that is over. And from hitWalls,
+ * hit or not, how far inside them its middle is, m. */
 export const HIT = {
-  x: 0, y: 0, z: 0, hard: 0, scrape: 0, push: 0, nx: 0, nz: 0, road: false,
+  x: 0, y: 0, z: 0, hard: 0, scrape: 0, push: 0, nx: 0, nz: 0, road: false, mid: 0,
 };
 
 /*
@@ -109,7 +110,9 @@ export function hitWalls(car, size, walls) {
     return hitOver(car);
   }
   /* the middle first: most of the time the walls are nowhere near */
-  if (!walls(car.x, car.z, at) || at.d > size.long * 0.5 + 0.6 || at.d < -PAST) {
+  const near = walls(car.x, car.z, at);
+  HIT.mid = near ? at.d : 0;
+  if (!near || at.d > size.long * 0.5 + 0.6 || at.d < -PAST) {
     return 0;
   }
   const L = size.long / 2;

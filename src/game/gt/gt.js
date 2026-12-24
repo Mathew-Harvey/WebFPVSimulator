@@ -1083,6 +1083,7 @@ export class GtGame {
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
     this.knocks.brace([this.me, ...field]);
     this.fx.loose.walls = circuit().touch ? null : wallsOf();
+    this.rail = circuit().touch ? null : wallsOf();
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     const lap = speedsFor(m.spec, 1).time;
     this.log = new Log(this.cars, practice ? Math.max(420, lap * 1.8) : this.laps * lap * 1.45 + 60);
@@ -2428,7 +2429,13 @@ export class GtGame {
     if (this.here) {
       this.closeIn(p, cam);
     }
-    const floor = this.dh.ground.floor(cam[0], cam[2]) + 0.7;
+    let floor = this.dh.ground.floor(cam[0], cam[2]) + 0.7;
+    const W = this.behind || (this.behind = { d: 0, top: 0 });
+    if (this.rail && this.rail(cam[0], cam[2], W) && W.d < 0.4) {
+      /* its tail to a wall, as a crash leaves it: over the wall, not from
+       * behind it */
+      floor = Math.max(floor, W.top + 1.5 * clamp((0.4 - W.d) / 2.5, 0, 1));
+    }
     cam[1] = Math.max(cam[1], floor);
     cam[3] = p[0] + hx * 6;
     cam[4] = L.up + (far ? 1.05 : 0.98) + jy * 0.5;

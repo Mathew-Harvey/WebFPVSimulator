@@ -82042,3 +82042,7 @@ And at 06:37Z: "whem filming the bike game, the rider leans the wrong way into c
 way to whip a jump but turning hard just before the lip like iRL. Also like the surfing the riders body and bike is not moving
 naturally , really put a lot of owork into this." The bikes' thread has it. The bikes and the surf may now follow the menus, the
 drift and the GT in a push of their own.
+
+And at 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the issues i pointed
+out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing, you can
+use this computer if that tmakes it better".

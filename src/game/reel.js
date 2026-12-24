@@ -43,7 +43,7 @@ const HEAD = 9;
 export class Tape {
   constructor(bikes, takeMs = TAKE_MS) {
     this.bikes = bikes;
-    this.stride = HEAD + bikes.FILM_MOST * bikes.FILM_STRIDE;
+    this.stride = HEAD + bikes.FILM_MOST * bikes.FILM_STRIDE + (bikes.FILM_MORE || 0);
     this.room = Math.ceil((takeMs + 1000) / EVERY_MS);
     this.data = new Float32Array(this.room * this.stride);
     this.n = 0;

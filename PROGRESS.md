@@ -81583,6 +81583,48 @@ Checks that had gone stale, and so could not catch anything:
 LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
 
 
+## 2026-12-24: the bikes' trees, a crash that is physics, and a gap list closed
+
+The owner, 2026-12-23 23:50Z: "the trees in the mtb game look lowpoly, Ensure they are on point and you are proud of them , do a
+full graphical gap analysis against target art style and triage", and "in the bike game do i get thrown off the bike in a
+realistic manner". And 2026-12-24 01:12Z: "crashing should be true to phyiscs, not a canned animation".
+
+**The answer to the crash question was no.** A fall was a set of poses blended on a clock. Now nothing is posed. The rider is
+thirteen points and the bike seven, joined by lengths that hold and joints that stop (`src/maps/downhill/tumble.js`), stepped at
+240 Hz from the speed, the turn and the pitch the bike had at the moment it went wrong, on the ground that is there. The two come
+apart when the hands are pulled off and not before. The same fall falls the same way for the film and for a friend in the room.
+300 falls, thirty a track, every cause slow and fast: nobody stretches, sinks, or gets up on the wrong side of the tape
+(`check:ride`). The first version pushed the rider with a shove picked for each cause. That is a canned animation with extra
+steps, and it went the hour the owner said so.
+
+**The trees** (`src/maps/downhill/foliage.js`): boughs of drawn needles that each leave the stem at their own height, crowns of
+drawn leaves over a dark middle, and far ones as cut out cards of the same drawing, where there were stacked cones and balls.
+Mostly level to draw with the ones before: a software drawing proxy, five places a track, new against old, dhhollow Medium 837
+to 887 ms, dhedel High 987 to 991, dhedel Low 353 to 366. The most wooded, dhloup on Low, was 10 in 100 dearer; a wood a long way
+off there is now little over half its trees and has no stems, and it is 373 to 377 against 360 to 362, 4 in 100. No GPU here, so
+Input to screen on a real machine is the last word.
+
+**The gaps**, all ten tracks beside the look that was asked for, worst first, and all closed: crowns like pom poms and stacked
+plates; a weave on the far hills; grass banks one flat green, with flat stones; trail marks that repeated, and puddles with hard
+corners; crash mats and tunnels that were boxes; rock like crazy paving; ball plants in pots. The ground, rock and grass drawings
+(`skin.js`, `land.js`) are the surf's, the drift's and the GT's as well: looked at old beside new, a little richer, nothing broken.
+
+**Found by the bug sweep's random hands** (`scripts/ride-fuzz.js`): a rider who fell at two bends by turns was never put past
+either, because the count began again at each. It now goes on until the furthest is past. The first fix, a count for each leg,
+still left three hills failing, so it was not kept. Three seeds, sixty rides, all get on.
+
+Covers and teasers are shot again. The achievement pop up had been in the teasers' pictures, and is kept out (`scripts/teaser.js`).
+
+What went wrong: the first cut at the far trees' cost was at the wrong ones, twice (how far out the near ones reach, and how many
+squares there are); hiding each kind in turn found it in a minute. `check:ride`'s limit on a fall's time was of the worst of thirty by the clock,
+which is the first (the engine reading the code) and a crowded machine: it is now the middle one, of the program's own time, and
+three times tighter, 0.5 ms and not 1.6. The two player check fails on an old board beside it (a missing address), and passes with NET_BOARD at this release's.
+
+LATENCY: nothing in the path from the hands to the bike. The fall is worked out only while one is down, 0.1 ms a frame here and 1.3
+at the first fall. Draws
+and triangles: see above, about level, and at most 4 in 100 on the most wooded track on Low, by proxy.
+
+
 ## 2026-12-24: drift crashes are what the hit makes of them, and one body for both car games
 
 The owner, 2026-12-24 01:12Z: "crashing should be true to phyiscs, not a canned animation - for all mini games". And at

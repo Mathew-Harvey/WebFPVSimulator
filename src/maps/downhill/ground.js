@@ -62,7 +62,7 @@ export function hash2(i, j, salt = 0) {
 }
 
 /* Smooth value noise on a lattice `cell` metres across, in [0, 1). */
-function noise(x, z, cell, salt) {
+export function noise(x, z, cell, salt) {
   const u = x / cell;
   const v = z / cell;
   const i = Math.floor(u);

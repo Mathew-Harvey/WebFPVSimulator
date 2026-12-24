@@ -34,7 +34,7 @@
 
 import * as THREE from 'three';
 import { chunkOf } from '../northpole/frame.js';
-import { hash2, outOf } from './ground.js';
+import { hash2, noise, outOf } from './ground.js';
 
 /* Bins of triangles, one a chunk a material, handed to the kit at the end. */
 class Bins {
@@ -64,23 +64,6 @@ class Bins {
       kit.add(b.m, g);
     }
   }
-}
-
-/* Smooth value noise in the plane, 0 to 1. */
-function noise(x, z, cell, salt) {
-  const u = x / cell;
-  const v = z / cell;
-  const i = Math.floor(u);
-  const j = Math.floor(v);
-  const fu = u - i;
-  const fv = v - j;
-  const su = fu * fu * (3 - 2 * fu);
-  const sv = fv * fv * (3 - 2 * fv);
-  const a = hash2(i, j, salt);
-  const b = hash2(i + 1, j, salt);
-  const c = hash2(i, j + 1, salt);
-  const d = hash2(i + 1, j + 1, salt);
-  return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
 }
 
 /* ------------------------------------------------------------------ */
@@ -177,7 +160,8 @@ export { noise as paintNoise };
 /* ------------------------------------------------------------------ */
 
 /*
- * `list` is B.pines: { x, y, z, h, r, light, near } with y the foot of the
+ * The surfers' coast stands these; the bikes' are ./real/forest.js's. `list`
+ * is B.pines: { x, y, z, h, r, light, near } with y the foot of the
  * trunk and r the lowest boughs' reach. Six tiers with a ragged hem near
  * the line, five plainer ones past it, and on Low four of ten
  * sides near it and three of six past it.
@@ -385,6 +369,38 @@ function leavesOf(b, n, salt) {
   return g;
 }
 
+/* WHAT GROWS IN A POT, a metre round: a small dark heap with leaves standing
+ * out of it all over, each a flat point lying a little down. A ball with a
+ * line round it is a ball. It is fewer triangles than the ball was. */
+function heapOf(n, salt) {
+  const core = new THREE.SphereGeometry(0.66, 6, 4);
+  const pos = [...core.toNonIndexed().attributes.position.array];
+  const nor = pos.map((v) => v / 0.66);
+  core.dispose();
+  for (let k = 0; k < n; k += 1) {
+    const y = 0.96 - (1.7 * (k + 0.5)) / n;
+    const q = Math.sqrt(1 - y * y);
+    const a = k * 2.399 + salt;
+    const d = [q * Math.cos(a), y, q * Math.sin(a)];
+    const l = 1.02 + 0.3 * hash2(k, salt, 7);
+    const w = 0.24 + 0.1 * hash2(k, salt, 8);
+    /* across it, level with the ground */
+    const t = [-Math.sin(a), 0, Math.cos(a)];
+    const p = (r, s, dy) => [d[0] * r + t[0] * s, d[1] * r + dy, d[2] * r + t[2] * s];
+    const [foot, left, tip, right] = [p(0.5, 0, 0.1), p(0.84, -w, 0.06), p(l, 0, -0.1), p(0.84, w, 0.06)];
+    for (const v of [foot, tip, left, foot, right, tip]) {
+      pos.push(...v);
+      nor.push(d[0], d[1] + 0.3, d[2]);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setIndex([...Array(pos.length / 3).keys()]);
+  return g;
+}
+
 /*
  * `list` is B.balls: { m, x, y, z, r, sy, fine, near }. A small one is a
  * round ball. A big one, a tree's crown, is a clump: a ball of leaves with
@@ -392,8 +408,9 @@ function leavesOf(b, n, salt) {
  * and not on each lobe. The leaves themselves are ./skin.js's.
  */
 export function drawBalls(kit, list, low, cellOf) {
-  const small = [new THREE.SphereGeometry(1, 8, 6), new THREE.SphereGeometry(1, 14, 10), new THREE.SphereGeometry(1, 9, 7)];
-  /* a pot's leaves and flowers are lumps in a heap: nobody sees one whole */
+  const small = [new THREE.SphereGeometry(1, 8, 6), new THREE.SphereGeometry(1, 14, 10)];
+  const heaps = low ? [heapOf(14, 1)] : [heapOf(30, 1), heapOf(30, 3)];
+  /* a pot's leaves and flowers */
   const heaped = new Set(['dhPlant', 'dhPlantDark', 'dhBougain', 'dhRed', 'dhYellow']);
   const big = new THREE.SphereGeometry(1, low ? 10 : 16, low ? 7 : 11);
   /* A TREE'S CROWN HAS AN EDGE OF LEAVES: a round lump with a line round it is
@@ -407,7 +424,7 @@ export function drawBalls(kit, list, low, cellOf) {
     kit.begin(0, 0, 0, 0, cellOf(b, b.x, b.z));
     if (b.r < 1) {
       m4.makeScale(b.r, b.r * b.sy, b.r).setPosition(b.x, b.y, b.z);
-      kit.add(b.m, small[b.r < 0.17 || low ? 0 : (heaped.has(b.m) ? 2 : 1)], m4.clone());
+      kit.add(b.m, heaped.has(b.m) && b.r > 0.12 ? heaps[Math.floor(hash2(Math.round(b.x * 9), Math.round(b.z * 9), 6) * heaps.length)] : small[b.r < 0.17 || low ? 0 : 1], m4.clone());
       continue;
     }
     const g = big.clone();
@@ -438,6 +455,6 @@ export function drawBalls(kit, list, low, cellOf) {
   }
   small[0].dispose();
   small[1].dispose();
-  small[2].dispose();
+  heaps.forEach((g) => g.dispose());
   big.dispose();
 }

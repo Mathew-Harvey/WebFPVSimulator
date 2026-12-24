@@ -40,32 +40,9 @@
 
 import * as THREE from 'three';
 import { FAMILY_MATERIALS } from '../../props/catalog.js';
-import { hash2 } from './ground.js';
 
 const S = 512;
 const TAU = Math.PI * 2;
-
-/* A tile of smooth noise, nought to one, `cells` bumps across. */
-function tileNoise(cells, salt) {
-  const out = new Float32Array(S * S);
-  const k = cells / S;
-  for (let y = 0; y < S; y += 1) {
-    const j = Math.floor(y * k);
-    const g = y * k - j;
-    const v = g * g * (3 - 2 * g);
-    const j1 = (j + 1) % cells;
-    for (let x = 0; x < S; x += 1) {
-      const i = Math.floor(x * k);
-      const f = x * k - i;
-      const u = f * f * (3 - 2 * f);
-      const i1 = (i + 1) % cells;
-      const a = hash2(i, j, salt) * (1 - u) + hash2(i1, j, salt) * u;
-      const b = hash2(i, j1, salt) * (1 - u) + hash2(i1, j1, salt) * u;
-      out[y * S + x] = a * (1 - v) + b * v;
-    }
-  }
-  return out;
-}
 
 /* ------------------------------------------------------------------ */
 /* The pen                                                             */
@@ -190,6 +167,31 @@ class Pen {
     }
   }
 
+  /* A clod or a pebble lying on the page: lit on top, dark at its foot. */
+  lump(r, dark, lit) {
+    const x = this.r(S);
+    const y = this.r(S);
+    const a = this.r(-0.5, 0.5);
+    const n = 6 + Math.floor(this.r(3));
+    const at = Array.from({ length: n }, (_, i) => [(i + this.r(-0.25, 0.25)) / n * TAU, this.r(0.78, 1.12)]);
+    const face = (v, alpha, k, ox, oy) => {
+      this.tone(v, alpha);
+      const st = this.g.fillStyle;
+      this.wrap(x - r * 1.5, y - r * 1.5, x + r * 1.5, y + r * 1.5, (g) => {
+        g.fillStyle = st;
+        g.beginPath();
+        for (const [t, q] of at) {
+          g.lineTo(x + ox + Math.cos(t + a) * r * q * k, y + oy + Math.sin(t + a) * r * q * k * 0.74);
+        }
+        g.closePath();
+        g.fill();
+      });
+    };
+    face(dark, 0.9, 1.06, r * 0.1, r * 0.24);
+    face((dark + lit) / 2, 1, 1, 0, 0);
+    face(lit, 1, 0.68, -r * 0.1, -r * 0.14);
+  }
+
   crack(x, y, len, w, dir) {
     let a = dir;
     let px = x;
@@ -291,85 +293,67 @@ class Pen {
   }
 
   /*
-   * BROKEN ROCK, worked out a pixel at a time: `cx` by `cy` blocks to the
-   * tile, each with a lit face, a face and a dark face cut by hard edges,
-   * black in the joints between them, wide in some and closed in others (more
-   * of them closed as `shut` goes up). A dark face is
-   * a darker tone and nothing else: lines across it are hatching.
+   * BROKEN ROCK: slabs lying over one another, all leaning much the same way,
+   * each three flat planes, its lit top edge, its face and the side in shade,
+   * with the pen only where it stands proud of the next, under it. `sets` is
+   * [how many, how big], the large first; `lean` the way they lie and `long`
+   * how much longer than wide. Blocks with a line all the way round each, as
+   * this was, are crazy paving.
    */
-  blocks(cx, cy, o = {}) {
-    const { line = 0.05, amp = 26, step = 34, tilt = 0.6, warp = 0.35, lay = 0, shut = 0.72 } = o;
-    const seed = Math.floor(this.r(1e6));
-    const img = this.g.getImageData(0, 0, S, S);
-    const d = img.data;
-    const cell = [];
-    for (let j = 0; j < cy; j += 1) {
-      for (let i = 0; i < cx; i += 1) {
-        const t = hash2(i, j, seed + 3) * TAU;
-        cell.push({
-          x: 0.12 + 0.76 * hash2(i, j, seed), y: 0.12 + 0.76 * hash2(i, j, seed + 1), v: (hash2(i, j, seed + 2) - 0.5) * 2 * amp, a: Math.cos(t) * 0.35 - 0.55, b: Math.sin(t) * 0.35 - tilt, c: hash2(i, j, seed + 4) * 0.16 - 0.08,
-        });
-      }
-    }
-    const n1 = tileNoise(6, seed + 9);
-    const n2 = tileNoise(14, seed + 11);
-    const n3 = tileNoise(30, seed + 13);
-    for (let y = 0; y < S; y += 1) {
-      for (let x = 0; x < S; x += 1) {
-        const q = y * S + x;
-        const u = (x / S) * cx + (n1[q] - 0.5) * warp + (n3[q] - 0.5) * warp * 0.35;
-        const v = (y / S) * cy + (n2[q] - 0.5) * warp + (n3[q] - 0.5) * warp * 0.25;
-        const iu = Math.floor(u);
-        const iv = Math.floor(v);
-        let best = 9;
-        let bx = 0;
-        let by = 0;
-        let bc = null;
-        for (let j = -1; j <= 1; j += 1) {
-          for (let i = -1; i <= 1; i += 1) {
-            const c = cell[(((iv + j) % cy) + cy) % cy * cx + (((iu + i) % cx) + cx) % cx];
-            const dx = iu + i + c.x - u;
-            const dy = iv + j + c.y - v;
-            const dd = dx * dx + dy * dy;
-            if (dd < best) {
-              best = dd;
-              bx = dx;
-              by = dy;
-              bc = c;
-            }
+  crag(sets, { lean = -1.1, long = 1.7, amp = 26, step = 40, w = 6 } = {}) {
+    for (const [count, size] of sets) {
+      for (let i = 0; i < count; i += 1) {
+        const x = this.r(S);
+        const y = this.r(S);
+        const r = size * this.r(0.72, 1.25);
+        const a = lean + this.r(-0.26, 0.26);
+        const [c, s] = [Math.cos(a), Math.sin(a)];
+        const n = 5 + Math.floor(this.r(3));
+        const pts = [];
+        for (let k = 0; k < n; k += 1) {
+          const t = ((k + this.r(-0.3, 0.3)) / n) * TAU;
+          const q = r * this.r(0.72, 1.12);
+          const [u, v] = [Math.cos(t) * q * long, Math.sin(t) * q];
+          pts.push([x + u * c - v * s, y + u * s + v * c]);
+        }
+        const v = 128 + this.r(-amp, amp);
+        const m = [x + r * this.r(-0.26, 0.2), y + r * this.r(-0.3, 0.1)];
+        const R = r * long * 1.4;
+        const fill = (tone, list) => {
+          this.tone(tone);
+          const st = this.g.fillStyle;
+          this.wrap(x - R, y - R, x + R, y + R, (g) => {
+            g.fillStyle = st;
+            g.beginPath();
+            list.forEach(([px, py], k) => (k ? g.lineTo(px, py) : g.moveTo(px, py)));
+            g.closePath();
+            g.fill();
+          });
+        };
+        fill(v, pts);
+        /* each side of it by the way it is turned: up and to the left is lit */
+        const inked = [];
+        for (let k = 0; k < n; k += 1) {
+          const [p, q] = [pts[k], pts[(k + 1) % n]];
+          const [ex, ey] = [q[0] - p[0], q[1] - p[1]];
+          const l = Math.sqrt(ex * ex + ey * ey) || 1;
+          /* out of the shape, whichever way round it was drawn */
+          const [nx, ny] = [ey / l, -ex / l];
+          const face = nx * -0.5 + ny * -0.86;
+          if (face > 0.35) {
+            fill(v + step * (0.55 + 0.45 * face), [p, q, [q[0] + (m[0] - q[0]) * 0.36, q[1] + (m[1] - q[1]) * 0.36], [p[0] + (m[0] - p[0]) * 0.3, p[1] + (m[1] - p[1]) * 0.3]]);
+          } else if (face < -0.2) {
+            fill(v - step * (0.5 - 0.6 * face), [p, q, m]);
+            inked.push([p, q, l]);
           }
         }
-        let edge = 9;
-        for (let j = -1; j <= 1; j += 1) {
-          for (let i = -1; i <= 1; i += 1) {
-            const c = cell[(((iv + j) % cy) + cy) % cy * cx + (((iu + i) % cx) + cx) % cx];
-            const dx = iu + i + c.x - u;
-            const dy = iv + j + c.y - v;
-            const ex = dx - bx;
-            const ey = dy - by;
-            const el = ex * ex + ey * ey;
-            if (el > 1e-4) {
-              edge = Math.min(edge, ((bx + dx) * 0.5 * ex + (by + dy) * 0.5 * ey) / Math.sqrt(el));
-            }
+        for (const [p, q, l] of inked) {
+          if (l > size * 0.5) {
+            this.stroke([p, [p[0] + (q[0] - p[0]) * 0.35, p[1] + (q[1] - p[1]) * 0.35 + 1], [p[0] + (q[0] - p[0]) * 0.7, p[1] + (q[1] - p[1]) * 0.7], q], w * (0.4 + (0.6 * Math.min(size, 90)) / 90), 0.95, 1.4);
           }
         }
-        /* which face of the block: -bx, -by is where we are from its middle */
-        const f = bx * -bc.a + by * -bc.b + bc.c + (n3[q] - 0.5) * 0.16;
-        const px = cx / S;
-        const lit = Math.max(0, Math.min(1, (-f - 0.1) / (px * 1.6) + 0.5));
-        const dark = Math.max(0, Math.min(1, (f - 0.16) / (px * 1.6) + 0.5));
-        const bed = lay ? (((y / S) * lay + (n1[q] - 0.5) * 0.7 + bc.v * 0.01) % 1 + 1) % 1 : 1;
-        const bedded = lay ? Math.max(0, 1 - bed / 0.12) * (n2[q] > 0.45 ? 1 : 0) : 0;
-        d[q * 4 + 1] = Math.max(0, Math.min(255, 128 + bc.v - lit * -step - dark * step * 1.2 + (n2[q] - 0.5) * 22 - bedded * 26));
-        const w = line * Math.max(0, n1[q] * 2.6 - shut);
-        let ink = Math.max(0, Math.min(1, (w - edge) / (px * 1.4) + 0.5));
-        if (w <= 0) {
-          ink = 0;
-        }
-        d[q * 4] = Math.max(d[q * 4], 255 * ink);
       }
     }
-    this.g.putImageData(img, 0, 0);
   }
 
   /*
@@ -705,36 +689,30 @@ const SURFACES = {
       p.ticks(16, 14, 3.4, 0.85);
     },
   },
+  /* packed earth: crumbs pressed into it, a stone's face here and there, and
+   * a crack or two. In tone and next to none in ink: the pen's own ticks came
+   * round again every few metres and were what the eye went to. */
   dirt: {
     m: 3.6,
-    ink: 0.66,
+    ink: 0.6,
     draw: (p) => {
-      p.wash(40, 30, 120, 34);
-      p.brush(70, 90, 24, 26, 0.3, 0.1);
-      for (let i = 0; i < 54; i += 1) {
-        const x = p.r(S);
-        const y = p.r(S);
-        const r = p.r(3, 10);
-        p.tone(150 + p.r(-16, 40), 0.9);
-        const st = p.g.fillStyle;
-        p.wrap(x - r, y - r, x + r, y + r, (g) => {
-          g.fillStyle = st;
-          g.beginPath();
-          g.ellipse(x, y, r, r * 0.68, 0.3, 0, TAU);
-          g.fill();
-        });
-        p.stroke([[x - r, y + r * 0.2], [x - r * 0.3, y + r * 0.72], [x + r * 0.6, y + r * 0.6], [x + r, y]], 2.4, 0.85, 0.5);
+      p.wash(46, 30, 130, 44);
+      p.brush(90, 100, 26, 24, 0.3, 0.1);
+      for (let i = 0; i < 26; i += 1) {
+        p.blot(p.r(S), p.r(S), p.r(16, 58), p.r(8, 26), p.r() < 0.5 ? p.r(96, 112) : p.r(144, 160), 0.6);
       }
-      for (let i = 0; i < 16; i += 1) {
-        const x = p.r(S);
-        const y = p.r(S);
-        const l = p.r(18, 60);
-        p.stroke([[x, y], [x + l * 0.5, y + p.r(-4, 4)], [x + l, y + p.r(-3, 3)]], 2.6, 0.6, 1.4);
+      for (let i = 0; i < 420; i += 1) {
+        p.lump(p.r(1.4, 3.4), p.r(60, 92), p.r(142, 176));
+      }
+      for (let i = 0; i < 70; i += 1) {
+        p.lump(p.r(3.6, 7), p.r(48, 78), p.r(154, 196));
+      }
+      for (let i = 0; i < 9; i += 1) {
+        p.lump(p.r(8, 14), p.r(34, 60), p.r(166, 204));
       }
       for (let i = 0; i < 3; i += 1) {
-        p.crack(p.r(S), p.r(S), p.r(50, 130), 3, p.r(TAU));
+        p.crack(p.r(S), p.r(S), p.r(50, 120), 2.6, p.r(TAU));
       }
-      p.ticks(13, 12, 3.2, 0.75);
     },
   },
   /* the soil of a wood, turned over by wheels: lumps of every size, each lit
@@ -746,37 +724,14 @@ const SURFACES = {
     ink: 0.5,
     draw: (p) => {
       p.wash(36, 24, 90, 60);
-      const lump = (r, dark, lit) => {
-        const x = p.r(S);
-        const y = p.r(S);
-        const a = p.r(-0.5, 0.5);
-        const n = 6 + Math.floor(p.r(3));
-        const at = Array.from({ length: n }, (_, i) => [(i + p.r(-0.25, 0.25)) / n * TAU, p.r(0.78, 1.12)]);
-        const face = (v, alpha, k, ox, oy) => {
-          p.tone(v, alpha);
-          const st = p.g.fillStyle;
-          p.wrap(x - r * 1.5, y - r * 1.5, x + r * 1.5, y + r * 1.5, (g) => {
-            g.fillStyle = st;
-            g.beginPath();
-            for (const [t, q] of at) {
-              g.lineTo(x + ox + Math.cos(t + a) * r * q * k, y + oy + Math.sin(t + a) * r * q * k * 0.74);
-            }
-            g.closePath();
-            g.fill();
-          });
-        };
-        face(dark, 0.9, 1.06, r * 0.1, r * 0.24);
-        face((dark + lit) / 2, 1, 1, 0, 0);
-        face(lit, 1, 0.68, -r * 0.1, -r * 0.14);
-      };
       for (let i = 0; i < 520; i += 1) {
-        lump(p.r(1.6, 4), p.r(10, 60), p.r(150, 225));
+        p.lump(p.r(1.6, 4), p.r(10, 60), p.r(150, 225));
       }
       for (let i = 0; i < 170; i += 1) {
-        lump(p.r(4, 9), p.r(5, 45), p.r(165, 245));
+        p.lump(p.r(4, 9), p.r(5, 45), p.r(165, 245));
       }
       for (let i = 0; i < 34; i += 1) {
-        lump(p.r(10, 17), p.r(5, 35), p.r(170, 235));
+        p.lump(p.r(10, 17), p.r(5, 35), p.r(170, 235));
       }
       for (let i = 0; i < 9; i += 1) {
         const x = p.r(S);
@@ -793,40 +748,77 @@ const SURFACES = {
     far: 58,
     ink: 0.95,
     draw: (p) => {
-      p.blocks(5, 6, { line: 0.07, amp: 24, step: 42, tilt: 0.7, warp: 0.26 });
-      for (let i = 0; i < 9; i += 1) {
-        p.crack(p.r(S), p.r(S), p.r(50, 130), p.r(2.4, 4.6), Math.PI / 2 + p.r(-0.9, 0.9));
+      p.crag([[16, 150], [26, 84], [30, 44], [26, 22]], { lean: -1.05, long: 1.5, amp: 22, step: 36, w: 5.4 });
+      for (let i = 0; i < 4; i += 1) {
+        p.crack(p.r(S), p.r(S), p.r(50, 130), p.r(2.4, 4), Math.PI / 2 + p.r(-0.9, 0.9));
       }
-      p.ticks(30, 17, 4, 0.9);
     },
   },
+  /* TURF, all of it blades: a few hundred tufts laid from the top of the page
+   * down, each over the one behind it, dark at its foot and light at its
+   * tips. It was a wash with a pen's tuft here and there, and a hillside of
+   * that is a green sheet with ticks on it. The one tone that is full white
+   * is a flower's: a map that has them paints it its own (real/paint.js). */
   grass: {
     m: 3.4,
-    ink: 0.66,
+    ink: 0.5,
     draw: (p) => {
-      p.wash(44, 30, 120, 40);
-      for (let i = 0; i < 20; i += 1) {
-        p.blot(p.r(S), p.r(S), p.r(14, 46), p.r(8, 24), p.r() < 0.5 ? p.r(84, 104) : p.r(150, 172), 0.5);
-      }
-      const tuft = (x, y, h) => {
-        const n = 4;
-        for (let k = 0; k < n; k += 1) {
-          const a = (k / (n - 1) - 0.5) * 1.3;
-          p.stroke([[x + a * 3, y], [x + a * h * 0.35, y - h * 0.6], [x + a * h * 0.8, y - h]], 2.6, 0.85, 0.8);
-        }
-        p.tone(176, 0.7);
-        const st = p.g.strokeStyle;
-        p.wrap(x - h, y - h, x + h, y, (g) => {
-          g.strokeStyle = st;
-          g.lineWidth = 3;
+      p.tone(98);
+      p.g.fillRect(0, 0, S, S);
+      p.wash(40, 30, 120, 30);
+      const blade = (x, y, a, l, w, v) => {
+        const c = Math.sin(a) * l;
+        const h = -Math.cos(a) * l * 0.8;
+        const f = p.g.createLinearGradient(0, y, 0, y + h * 0.95);
+        f.addColorStop(0, `rgb(0,${Math.round(v * 0.54)},0)`);
+        f.addColorStop(0.55, `rgb(0,${Math.round(v)},0)`);
+        f.addColorStop(1, `rgb(0,${Math.round(Math.min(232, v * 1.22))},0)`);
+        p.wrap(x - l, y - l, x + l, y + 4, (g) => {
+          g.fillStyle = f;
           g.beginPath();
-          g.moveTo(x + 3, y);
-          g.lineTo(x + h * 0.2, y - h * 0.8);
-          g.stroke();
+          g.moveTo(x - w, y);
+          g.quadraticCurveTo(x - w * 0.8 + c * 0.35, y + h * 0.62, x + c, y + h);
+          g.quadraticCurveTo(x + w * 0.9 + c * 0.45, y + h * 0.5, x + w, y);
+          g.closePath();
+          g.fill();
         });
       };
-      for (let i = 0; i < 74; i += 1) {
-        tuft(p.r(S), p.r(S), p.r(12, 30));
+      const ROWS = 24;
+      for (let j = 0; j < ROWS; j += 1) {
+        for (let i = 0; i < 13; i += 1) {
+          const x = ((i + p.r(0.9)) / 13) * S;
+          const y = ((j + p.r(-0.6, 0.6)) / ROWS) * S;
+          const l = p.r(24, 58);
+          const v = p.r(108, 160);
+          const lean = p.r(-0.6, 0.7);
+          const n = 5;
+          for (let k = 0; k < n; k += 1) {
+            const a = lean + ((k + 0.5) / n - 0.5) * 1.7 + p.r(-0.12, 0.12);
+            const t = l * p.r(0.7, 1.05);
+            blade(x + a * 7 + 2, y + 4, a, t, p.r(4, 6), v - 56);
+            blade(x + a * 7, y, a, t, p.r(3.6, 5.6), v + p.r(-16, 38));
+          }
+        }
+      }
+      for (let i = 0; i < 90; i += 1) {
+        const x = p.r(S);
+        const y = p.r(S);
+        const r = p.r(3.2, 6);
+        for (const [v, dy, q] of [[60, 1.8, 1.15], [255, 0, 1]]) {
+          p.tone(v);
+          const st = p.g.fillStyle;
+          p.wrap(x - r * 2, y - r * 2, x + r * 2, y + r * 2, (g) => {
+            g.fillStyle = st;
+            g.beginPath();
+            for (let k = 0; k < 10; k += 1) {
+              const t = (k / 10) * TAU;
+              const e = r * q * (k % 2 ? 0.62 : 1.1);
+              g.lineTo(x + Math.cos(t) * e, y + dy + Math.sin(t) * e * 0.8);
+            }
+            g.closePath();
+            g.fill();
+          });
+        }
       }
     },
   },
@@ -1000,11 +992,10 @@ const SURFACES = {
     m: 58,
     ink: 0.95,
     draw: (p) => {
-      p.blocks(8, 3, { line: 0.085, amp: 30, step: 46, tilt: 0.25, warp: 0.36, lay: 7, shut: 1.15 });
-      for (let i = 0; i < 12; i += 1) {
-        p.crack(p.r(S), p.r(S), p.r(60, 150), p.r(2.4, 4.4), Math.PI / 2 + p.r(-0.4, 0.4));
+      p.crag([[18, 120], [40, 66], [56, 34], [30, 18]], { lean: -1.35, long: 2.1, amp: 26, step: 42, w: 5 });
+      for (let i = 0; i < 6; i += 1) {
+        p.crack(p.r(S), p.r(S), p.r(60, 150), p.r(2.4, 4), Math.PI / 2 + p.r(-0.4, 0.4));
       }
-      p.ticks(34, 17, 3.6, 0.9);
     },
   },
 };

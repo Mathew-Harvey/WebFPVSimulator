@@ -34,7 +34,6 @@
 
 import * as THREE from 'three';
 import { landPaint } from '../land.js';
-import { INK } from '../skin.js';
 
 const col = (hex) => {
   const c = new THREE.Color(hex);
@@ -68,6 +67,24 @@ uniform vec4 uRlBox;
 uniform float uRlT;
 varying vec4 vDhKind;
 varying vec4 vDhRel;
+/* Stones lying on what is there, n of them: three flat tones, a thin line
+ * round each, and gone where they are too small to have either. */
+vec3 rlStones( vec3 c, vec4 n2, float n ) {
+  vec3 s = ${col(T.stone)} * ( 0.4 + 0.62 * n2.b );
+  s = mix( c * 0.3, s, smoothstep( 0.45, 0.72, n2.a ) );
+  return mix( c, s, smoothstep( 0.1, 0.34, n2.a ) * n );
+}
+/* The drawing over the paint. Soil's tones and turf's are its shape, so those
+ * (w under nought) are drawn harder than a mark's. */
+vec3 rlMark( vec3 c, vec2 uv, vec4 m ) {
+  return m.w < 0.0 ? dhForm( c, uv, m.x, m.y, m.z ) : dhMark( c, uv, m.x, m.y, m.z, m.w );
+}
+/* and flowers, in drifts, where it is open: the grass's drawing has them */
+vec3 rlBloom( vec3 c, vec4 n1, vec4 m, float grass ) {
+  if ( m.x != grass ) return c;
+  vec3 b = mix( ${col(T.flower[0])}, ${col(T.flower[1])}, dhE( n1.r - 0.5, 0.02 ) );
+  return mix( c, b, smoothstep( 0.84, 0.95, dhTone ) * dhE( n1.g - 0.52, 0.04 ) * ${f(T.flowers)} * 1.4 );
+}
 /* Grass, wood, rock, road and water. st is how steep, m the pen's mark for
  * it: { which drawing, how big, how heavy, how big far off }. */
 vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m ) {
@@ -77,12 +94,10 @@ vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m )
   float under = sp.g + ( n1.g - 0.5 ) * 0.7 + ( n2.r - 0.5 ) * 0.26;
   float wood = dhE( under - 0.42, 0.02 );
   vec3 c = dhTones( mix( mix( ${col(T.grass[0])}, ${col(T.grass[1])}, dhE( n1.r * 0.65 + n2.b * 0.1 - 0.36, 0.02 ) ), ${col(T.dry)}, dhE( n1.r * 0.7 + n2.r * 0.3 - 0.66 + 0.1 * clamp( st, 0.0, 1.0 ), 0.02 ) * 0.8 ), n2.g * 0.6 + n1.g * 0.4 );
-  /* flowers, in drifts, where it is open */
-  c = mix( c, mix( ${col(T.flower[0])}, ${col(T.flower[1])}, dhE( n1.r - 0.5, 0.02 ) ) * ( 0.76 + 0.4 * n2.b ), n2.a * dhE( n1.g - 0.6, 0.03 ) * ${f(T.flowers)} );
   /* under trees: needles and moss, and the grass's edge hanging over it */
   vec3 fl = dhTones( mix( ${col(T.floor[0])}, ${col(T.floor[1])}, dhE( n1.r * 0.6 + n2.r * 0.4 - 0.52, 0.02 ) ), n2.g * 0.7 + n1.r * 0.3 );
   fl = mix( fl, ${col(T.moss)}, dhE( n2.g * 0.7 + n1.g * 0.3 - 0.68, 0.02 ) * 0.7 );
-  fl = mix( fl, ${col(T.stone)} * ( 0.44 + 0.6 * n2.b ), n2.a * dhE( n1.g - 0.52, 0.05 ) * 0.7 );
+  fl = rlStones( fl, n2, dhE( n1.g - 0.58, 0.05 ) );
   c = mix( c, fl, wood );
   c *= 1.0 - 0.26 * wood * ( 1.0 - smoothstep( 0.0, 0.12, under - 0.42 ) );
   m = GR;
@@ -98,7 +113,7 @@ vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m )
     float tar = step( 0.75, sp.a );
     float on = dhE( ro, 0.03 );
     vec3 g = dhTones( mix( ${col(T.gravel)}, ${col(T.dirt)}, step( sp.a, 0.25 ) ), n2.g * 0.6 + n1.r * 0.4 );
-    g = mix( g, ${col(T.stone)} * ( 0.46 + 0.6 * n2.b ), n2.a * 0.7 );
+    g = rlStones( g, n2, 0.8 );
     g = mix( g, g * 1.1, dhE( ro - 0.55, 0.04 ) * ( 1.0 - dhE( ro - 1.25, 0.04 ) ) );
     g = mix( g, dhTones( ${col(T.tar)}, n1.r * 0.5 + n2.g * 0.5 ), tar );
     c *= 1.0 - 0.28 * ( 1.0 - on ) * smoothstep( -0.7, 0.0, ro );
@@ -121,14 +136,15 @@ vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m )
 }
 `;
 
-const MARKS = (I) => `vec4( ${I.grass.at}, ${I.grass.k}, ${I.grass.ink}, 0.0 ), vec4( ${I.rock.at}, ${I.rock.k}, ${I.rock.ink}, ${I.rock.far} ), vec4( ${I.dirt.at}, ${I.dirt.k}, ${I.dirt.ink}, 0.0 )`;
+const MARKS = (I) => `vec4( ${I.grass.at}, ${I.grass.k}, ${I.grass.ink}, -1.0 ), vec4( ${I.rock.at}, ${I.rock.k}, ${I.rock.ink}, ${I.rock.far} ), vec4( ${I.dirt.at}, ${I.dirt.k}, ${I.dirt.ink}, 0.0 )`;
 
 const HILL = () => (I) => `
     float ny = max( 0.05, normalize( vDhN ).y );
     float st = sqrt( max( 0.0, 1.0 - ny * ny ) ) / ny;
     vec4 m;
     c = rlHill( n1, n2, st, ${MARKS(I)}, m );
-    c = dhMark( c, uv, m.x, m.y, m.z, m.w );`;
+    c = rlMark( c, uv, m );
+    c = rlBloom( c, n1, m, ${I.grass.at} );`;
 
 /* vDhAt is how far left of the line, half of what is ridden, where the wheels
  * go, and how far down; vDhKind how much of it is grass, slab, boards, loam;
@@ -201,7 +217,7 @@ const TRAIL = (T) => (I, low) => `
       if ( soil > 0.5 || loose > 0.5 ) m = vec4( ${I.soil.at}, ${I.soil.k}, ${I.soil.ink}, -1.0 );
       /* stones: a few in the packed dirt, many in the loose */
       float many = max( max( dhE( n1.g - ${f(1 - T.stones * 0.8)} - 0.08, 0.05 ) * ( 1.0 - worn * 0.6 ), 1.0 - smoothstep( 0.3, 1.1, e ) ), thrown * 0.8 );
-      c = mix( c, ${col(T.stone)} * ( 0.4 + 0.62 * n2.b ), n2.a * many );
+      c = rlStones( c, n2, many );
       /* A SLAB or a bed of rock: planes of it, cracked, dust in the cracks */
       float rk = dhE( vDhKind.y + ( n1.r - 0.5 ) * 0.9 + ( n2.g - 0.5 ) * 0.3 - 0.52, 0.02 );
       vec3 slab = dhTones( ${col(T.slab)}, n1.g * 0.6 + n2.r * 0.4 );
@@ -227,14 +243,7 @@ const TRAIL = (T) => (I, low) => `
     c = mix( c, dhTones( mix( ${col(T.dirt)}, ${col(T.loam)}, 0.45 ), n2.g * 0.5 + n1.r * 0.5 ), face * ( 1.0 - vDhKind.y ) );
     /* nor a crack of the ground's, which runs down it as a black bar */
     m.z *= 1.0 - face;
-    if ( m.w < 0.0 ) {
-      /* soil's tones are its shape, so they are drawn harder than a mark's */
-      vec2 t = texture( uDhInk, vec3( uv * m.y, m.x ) ).rg;
-      c *= 0.36 + 1.24 * t.g;
-      c = mix( c, c * ${INK} + 0.004, t.r * m.z );
-    } else {
-      c = dhMark( c, uv, m.x, m.y, m.z, m.w );
-    }`;
+    c = rlMark( c, uv, m );`;
 
 const FAR = (T) => (I, low) => `
     float ny = max( 0.05, normalize( vDhN ).y );
@@ -250,9 +259,11 @@ const FAR = (T) => (I, low) => `
     float w = dhE( wood, 0.01 );
     /* crowns: two reads that never line up, so a mountain of them shows no
      * tile, and one tone where they are too small to be told apart */
-    float gone = smoothstep( 700.0, 2600.0, distance( vDhP, cameraPosition ) );
-    vec2 turned = mat2( 0.83, 0.557, -0.557, 0.83 ) * vDhP.xz;
-    float cr = texture( uDhLand, vDhP.xz / 83.0 ).r * 0.5 + texture( uDhLand, turned / 127.0 ).g * 0.5;
+    float gone = smoothstep( 260.0, 1700.0, distance( vDhP, cameraPosition ) );
+    /* and each is bent by the wide one, or its own square shows as a weave */
+    vec2 bent = vDhP.xz + ( b.rg - 0.5 ) * 90.0 + ( a.gr - 0.5 ) * 240.0;
+    vec2 turned = mat2( 0.83, 0.557, -0.557, 0.83 ) * bent;
+    float cr = texture( uDhLand, bent.yx / 97.0 ).r * 0.5 + texture( uDhLand, turned / 127.0 ).g * 0.5;
     cr = mix( cr, 0.5 + ( b.g - 0.5 ) * 0.5, gone );
     vec3 leaf = mix( ${col(T.leaf[0])}, ${col(T.leaf[2])}, 1.0 - dhE( cr - 0.44, 0.03 ) );
     leaf = mix( leaf, ${col(T.leaf[1])}, dhE( cr - 0.6, 0.03 ) * 0.8 );

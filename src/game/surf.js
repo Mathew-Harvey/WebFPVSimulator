@@ -59,7 +59,7 @@ import { GOALS, SurfGoals } from './surfgoals.js';
 import { SHOTS, planEdit } from './surfedit.js';
 import { bodyButtons, kindName } from './lesson.js';
 import { MOVES, SurfLesson } from './surflesson.js';
-import { SurfSound } from './surfsound.js';
+import { SurfSound, whereSea } from './surfsound.js';
 import { KITS } from '../maps/surf/surfer.js';
 import {
   DOING, HZ, NAMES, WIDE, takeAt,
@@ -185,11 +185,14 @@ function writeJson(key, v) {
 /* How long a tip is up, and how long before the same one is said again, s. */
 const TIP_READ = 3.2;
 const TIP_REST = 14;
-const FOV = 70;
+const FOV = 66;
 const FOV_FAST = 9;
 const FOV_BOARD = 90;
-/* How far behind the eyes their own view is taken from, m. */
-const EYES_BACK = 0.4;
+/* How far on from the eyes, and over them, their own view is taken from, m:
+ * wound up for a turn they look out past a shoulder and an elbow, and half the
+ * picture was sleeve. */
+const EYES_ON = 0.16;
+const EYES_UP = 0.08;
 /* The film's tripod on the land: how high over it and how far out from where the
  * quads take off, m, and how far away somebody on a wave is still somebody. */
 const STAND = 14;
@@ -206,8 +209,8 @@ const ROPE_S = 4;
 const ROPE_NEXT = -2.6;
 const HANG = {
   tow: [7.5, 3.2, -7],
-  ride: [5.2, 2.0, -6.8],
-  tube: [1.5, 0.35, -4.4],
+  ride: [4, 1.75, -5.1],
+  tube: [2.3, 0.5, -3.5],
   air: [7.4, 1.2, -7.4],
   down: [6.2, 3, -6],
   out: [5, 2.1, -5.6],
@@ -215,7 +218,7 @@ const HANG = {
 
 /* What is added to the ride's as the lip comes over: out, up, along, and how
  * much less far ahead it looks. */
-const LIP = [2, -0.3, 3, -2.2];
+const LIP = [1.5, -0.3, 2.3, -2.2];
 
 /*
  * HOW BIG IT IS is how small whoever is on it looks, and how much of it goes up
@@ -223,9 +226,10 @@ const LIP = [2, -0.3, 3, -2.2];
  * metres as on one of ten, the two looked the same: so the lens goes back
  * faster than the wave grows (this many times HANG), and lower, and looks up,
  * and they sit lower down the picture with the wall over them. In a barrel
- * there is no room to, and no need.
+ * there is no room to, and no need. It was a fifth further back again until
+ * whoever is on it had a body worth seeing.
  */
-const hangs = (h) => 0.78 + h * 0.0135 + h * h * 0.0005;
+const hangs = (h) => 0.72 + h * 0.0085 + h * h * 0.0004;
 /* and how much lower on a tall one, and how far over their heads, m. */
 const LOW = 1;
 const LOW_ROPE = 4;
@@ -323,6 +327,18 @@ function spring(p, v, i, to, T, dt) {
   const q = (v[i] + w * c) * dt;
   v[i] = (v[i] - w * q) * e;
   p[i] = to + (c + q) * e;
+}
+
+/* Written over in the text that is there: textContent takes a node out and puts
+ * another in, and the page then works out the styles of the whole HUD again, a
+ * millisecond of it, for every tick of the mark. */
+function write(node, text) {
+  const was = node.firstChild;
+  if (text && was && was.nodeType === 3 && !was.nextSibling) {
+    was.data = text;
+  } else {
+    node.textContent = text;
+  }
 }
 
 /* Where the good part of a rider's take begins, seconds into it: the end of
@@ -499,7 +515,10 @@ export class Surf {
       part.style.width = share(from, to);
       meter.append(part);
     }
-    const dot = el('i', 'ride-dot');
+    /* it is carried along by something as wide as the meter: moved by itself it
+     * was a new layout of the page a frame */
+    const dot = el('i', 'surf-at');
+    dot.append(el('i', 'ride-dot'));
     meter.append(dot);
     const flash = el('div', 'ride-flash', '');
     const note = el('div', 'surf-note', '');
@@ -2015,6 +2034,9 @@ export class Surf {
     q.lean = m.lean * d;
     /* what is asked of them, which the body does before the board can */
     q.want = (m.want || 0) * d;
+    q.sent = (m.sent || 0) * d;
+    q.stall = m.quit || 0;
+    q.drive = m.gas || 0;
     q.yaw = (m.yaw || 0) * d;
     q.rel = m.rel;
     q.u = m.u;
@@ -2502,19 +2524,15 @@ export class Surf {
     const cam = this.cam;
     H.v = q.rel || 0;
     H.high = q.h || 8;
-    H.near = clamp(1.15 - Math.abs((q.ph === undefined ? -3 : q.ph) - 0.6) * 0.24, 0, 1) * (this.edit ? 0.7 : 1);
     H.lean = q.lean;
     H.tube = S.tube;
     H.air = S.state === DOING.air;
     H.down = S.state === DOING.down;
-    /* the lip is up the line behind them: which side of the lens that is */
-    if (S.on) {
-      const lx = S.x - 4 - cam[0];
-      const lz = S.z - 14 * this.at.brk.dir - cam[2];
-      const ax = cam[3] - cam[0];
-      const az = cam[5] - cam[2];
-      H.side = clamp((ax * lz - az * lx) / (Math.hypot(ax, az) * Math.hypot(lx, lz) + 0.01), -1, 1);
-    }
+    /* what is heard is where the lens is, and not where the surfer is */
+    const ax = cam[3] - cam[0];
+    const az = cam[5] - cam[2];
+    const al = Math.hypot(ax, az) || 1;
+    whereSea(this.at.brk, this.at.clock.t, cam[0], cam[1], cam[2], -az / al, ax / al, H);
     let c = 0;
     for (const p of this.at.crowds) {
       const dx = p.x - cam[0];
@@ -2626,11 +2644,11 @@ export class Surf {
     const near = kind === 'ride' ? clamp((m.ph + 1.8) / 1.2, 0, 1) : 0;
     const n = near * near * (3 - 2 * near);
     const duck = n * clamp((m.ph + 0.4) / 0.4, 0, 1);
-    const tx = H[0] * big + w * 2.5 * (1 - n) + (n - duck) * (LIP[0] + 0.12 * h) - duck * 1.3;
+    const tx = H[0] * big + w * 1.8 * (1 - n) + (n - duck) * (LIP[0] + 0.12 * h) - duck * 1.3;
     /* and in a barrel lower than somebody who is up under the roof of it */
-    const roof = kind === 'tube' ? Math.max(0, m.high - 0.3) * h * 0.55 : 0;
+    const roof = kind === 'tube' ? Math.max(0, m.high - 0.3) * h * 0.4 : 0;
     const ty = H[1] * big - (kind === 'tow' ? LOW_ROPE : LOW) * tall - roof + (kind === 'ride' ? 1.6 * clamp(0.45 - m.high, -0.5, 0.45) : 0) + n * LIP[1] - duck * Math.max(0, m.high - 0.3) * h * 0.42;
-    const tz = H[2] * big + w * 2.8 + n * LIP[2];
+    const tz = H[2] * big + w * 2 + n * LIP[2];
     const cut = !this.off;
     if (cut) {
       this.off = [tx, ty, tz];
@@ -2664,6 +2682,16 @@ export class Surf {
     const fast = clamp((m.rel - 10) / 14, 0, 1);
     const want = FOV + FOV_FAST * fast + (kind === 'tube' ? 9 : 0);
     this.fov += (want - this.fov) * (1 - Math.exp(-dt * 4));
+    /* and never so far under them that their head is out of the top of it: on a
+     * wall that stands straight up the water has the lens in under their feet */
+    if (kind === 'ride' || kind === 'tube') {
+      const far2 = Math.hypot(S.x - cam[0], S.z - cam[2]) + 0.3;
+      const to = Math.hypot(cam[3] - cam[0], cam[5] - cam[2]) + 0.3;
+      const at = Math.atan2(cam[4] - cam[1], to);
+      const over = Math.atan2(S.y + 1.85 - cam[1], far2) - at - this.fov * (Math.PI / 360) * 0.7;
+      const lift = 0.5 * (over + Math.sqrt(over * over + 0.004));
+      cam[4] += to * (Math.tan(Math.min(1.3, at + lift)) - Math.tan(at));
+    }
     this.jolt(dt, cam, S.tube ? clamp((m.ph - 1) / 1.2, 0, 1) * 0.35 : 0);
   }
 
@@ -2949,22 +2977,22 @@ export class Surf {
     L.n.lerp(this.v3, S.tube ? k * 0.4 : k).normalize();
     /* and in there they look out over their hands, and not at their feet */
     L.d = L.d === undefined ? -2.9 : L.d + ((S.tube ? -1.2 : -2.9) - L.d) * k * 0.4;
-    const tall = 1.72 - 0.5 * this.people.all[this.people.SELF].s[0];
     const cam = this.cam;
-    /* over the board, wherever the wall has it: whoever is on a wall leans in
-     * over their feet, and straight out from it the board was off in the
-     * corner of the picture. And a hand's breadth behind the eyes, or it is
-     * under the bottom of it. */
-    const own = S.tube ? 0.5 : 0.35;
-    L.up = L.up === undefined ? own : L.up + (own - L.up) * k * 0.4;
-    this.v3.set(S.nx * (1 - L.up), S.ny * (1 - L.up) + L.up, S.nz * (1 - L.up)).normalize().multiplyScalar(tall);
-    /* and in there no further back than the eyes are, or the hand they have
-     * out in front is a sleeve with nobody in it */
-    const back = S.tube ? -0.14 : EYES_BACK;
-    L.back = L.back === undefined ? back : L.back + (back - L.back) * k * 0.6;
-    cam[0] = S.x + this.v3.x - S.fx * L.back;
-    cam[1] = S.y + this.v3.y - S.fy * L.back;
-    cam[2] = S.z + this.v3.z - S.fz * L.back;
+    /* IN THEIR HEAD, where the body has it: so it goes down as they crouch and
+     * out over the rail as they lean, and their own arms and knees are where
+     * they would be seen. The body is on springs, and a head rides on top of
+     * it easier than that. */
+    const E = this.people.eyes(L.e || (L.e = [0, 0, 0]));
+    L.h = L.h || [...E];
+    for (let i = 0; i < 3; i += 1) {
+      L.h[i] += (E[i] - L.h[i]) * (k === 1 ? 1 : 1 - Math.exp(-dt * 22));
+    }
+    /* and in a barrel where they are, for the hand held out in front */
+    const on = S.tube ? 0 : EYES_ON;
+    L.on = L.on === undefined ? on : L.on + (on - L.on) * k * 0.6;
+    cam[0] = S.x + L.h[0] + L.f.x * L.on + L.n.x * EYES_UP;
+    cam[1] = S.y + L.h[1] + L.f.y * L.on + L.n.y * EYES_UP;
+    cam[2] = S.z + L.h[2] + L.f.z * L.on + L.n.z * EYES_UP;
     this.v3.copy(L.f).multiplyScalar(8);
     this.fv.set(cam[0], cam[1], cam[2]);
     this.v3.add(this.fv).addScaledVector(L.n, L.d);
@@ -2997,7 +3025,7 @@ export class Surf {
   }
 
   aim(camera) {
-    this.people.inside(this.eyes, this.model.tube > 0 && this.model.state === 'ride');
+    this.people.inside(this.eyes);
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
     }
@@ -3097,7 +3125,7 @@ export class Surf {
     for (const k of ['fx', 'fy', 'fz']) {
       S[k] = flip ? a[k] : mix(k);
     }
-    for (const k of ['y', 'z', 'nx', 'ny', 'nz', 'vx', 'vy', 'vz', 'crouch', 'lean', 'yaw', 'rel', 'u']) {
+    for (const k of ['y', 'z', 'nx', 'ny', 'nz', 'vx', 'vy', 'vz', 'crouch', 'lean', 'want', 'sent', 'stall', 'drive', 'yaw', 'rel', 'u']) {
       S[k] = mix(k);
     }
     S.state = a.state;
@@ -3314,13 +3342,13 @@ export class Surf {
     const put = (k, node, text) => {
       if (L[k] !== text) {
         L[k] = text;
-        node.textContent = text;
+        write(node, text);
       }
     };
     const word = (k, node, text) => {
       if (L[k] !== text) {
         L[k] = text;
-        node.textContent = tr(text);
+        write(node, tr(text));
       }
     };
     const flag = (k, node, cls, on) => {
@@ -3355,7 +3383,7 @@ export class Surf {
     if (this.lead && (this.state === 'tow' || this.state === 'ride')) {
       put('split', H.split, this.lead);
     } else {
-      word('split', H.split, this.marks.length ? `Best ${COUNT} so far: ${mark(h.total)}` : `${this.at.brk.size.name}, ${MODE_NAMES[this.mode]}`);
+      word('split', H.split, this.marks.length ? `Best ${COUNT} so far: ${mark(h.total)}` : (this.state === 'ride' ? '' : `${this.at.brk.size.name}, ${MODE_NAMES[this.mode]}`));
     }
     put('speed', H.speed, String(Math.round(m.speed * 3.6)));
     if (m.tube > 0) {
@@ -3374,7 +3402,7 @@ export class Surf {
     const u = Math.round(clamp((m.ph - METER_FROM) / (METER_TO - METER_FROM), 0, 1) * 200) / 2;
     if (L.u !== u) {
       L.u = u;
-      H.dot.style.left = `${u}%`;
+      H.dot.style.transform = `translateX(${u}%)`;
     }
     flag('hot', H.meter, 'is-hot', m.tube > 0 && m.ph < SHUTS - 0.5 && !(m.due > 0.3));
     /* coming down on them, or about to shut on them, or in a barrel that is
@@ -3385,7 +3413,7 @@ export class Surf {
      * seen till the last half second before it */
     const R = this.rival;
     const w = this.state === 'over' ? (this.leaveAt > 0 ? clamp((this.overMs - this.leaveAt + 700) / 600, 0, 1) : 0)
-      : (R ? clamp(1 - Math.min(this.overMs / 1000, R.end - this.t) / 0.4, 0, 1) : clamp(1 - Math.abs(this.t - this.startAt) / 0.5, 0, 1));
+      : (R ? clamp(1 - Math.min(this.overMs / 1000, R.end - this.t) / 0.4, 0, 1) : clamp(1 - (this.t < this.startAt ? (this.startAt - this.t) / 0.5 : (this.t - this.startAt) / 0.3), 0, 1));
     const wipe = Math.round(w * 40) / 40;
     if (L.wipe !== wipe) {
       L.wipe = wipe;
@@ -3420,7 +3448,7 @@ export class Surf {
       const ring = Math.round(Q.ring * 48) / 48;
       if (L.ring !== ring) {
         L.ring = ring;
-        H.ring.style.setProperty('--r', `${ring * 360}deg`);
+        H.ring.style.setProperty('--r', `${ring * 100}%`);
       }
       flag('ticked', H.learn, 'is-done', Q.tick > 0);
     }

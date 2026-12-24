@@ -27,8 +27,13 @@
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import {
-  KITS, ropeGeometry, SHAPES, skiGeometry, surferGeometry,
+  KITS, ropeGeometry, skiGeometry, surferGeometry,
 } from './surfer.js';
+import {
+  BONES, FEET, WIDE as POSE,
+  FW, HEAD,
+} from './body.js';
+import { asks, Moves } from './moves.js';
 import {
   DOING, NAMES, startOf, takeAt, takeSteps,
 } from './takes.js';
@@ -80,7 +85,7 @@ const SPAN = 0.12;
 const SEEN = 70;
 const GRAVITY = 9.81;
 /* The furthest a board is rolled over into a wall and out from one, rad. */
-const ROLL_IN = 1;
+const ROLL_IN = 1.45;
 const ROLL_OUT = 0.95;
 /* and how fast at most, rad/s: from one rail to the other in a third of a
  * second, which is as quick as anybody does it. */
@@ -119,6 +124,43 @@ function settle(v, r, i, T, dt) {
   v[i] = (v[i] + c * dt) * e;
 }
 
+/*
+ * THE BONES A FIGURE HANGS ON. They are worked out by ./moves.js as numbers, and
+ * there is nothing of them in the scene for the renderer to walk: only the
+ * little picture of them the card reads.
+ */
+class Bones extends THREE.Skeleton {
+  constructor() {
+    super(Array.from({ length: BONES }, () => new THREE.Bone()), Array.from({ length: BONES }, () => new THREE.Matrix4()));
+    for (let i = 0; i < BONES; i += 1) {
+      new THREE.Matrix4().toArray(this.boneMatrices, i * 16);
+    }
+    this.computeBoneTexture();
+  }
+
+  /* (what a skeleton does for bones that are things in a scene) */
+  update() {
+    void this;
+  }
+}
+const hung = (geometry, mat, skeleton) => {
+  const mesh = new THREE.SkinnedMesh(geometry, mat);
+  mesh.bindMode = THREE.DetachedBindMode;
+  mesh.bind(skeleton, new THREE.Matrix4());
+  /* or it is worked out from every corner of them, the first time they are
+   * drawn */
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 2.4);
+  return mesh;
+};
+const STATES = ['tow', 'ride', 'air', 'down', 'out'];
+
+/* A pose in a film is two numbers in each: a millimetre is near enough. */
+const PACKED = Math.ceil(POSE / 2);
+const FINE = 1000;
+const HALF = 2048;
+const packs = (v) => Math.max(0, Math.min(4095, Math.round(v * FINE / 2) + HALF));
+const unpacks = (n) => ((n - HALF) * 2) / FINE;
+
 /* `at` is { get brk(), spray, now(), eye() }, the last where the lens is. */
 export function buildSurfers(at, low = false) {
   const group = new THREE.Group();
@@ -140,8 +182,11 @@ export function buildSurfers(at, low = false) {
     geos[k] = geos[k] || surferGeometry(KITS[k], low, dir < 0);
     return geos[k];
   };
+  /* a board by itself is as it was made */
+  const still = new Bones();
   const make = (kit, name) => {
-    const mesh = new THREE.Mesh(kitOf(kit), mat);
+    const bones = new Bones();
+    const mesh = hung(kitOf(kit), mat, bones);
     mesh.name = `surfer:${name}`;
     mesh.matrixAutoUpdate = false;
     mesh.frustumCulled = false;
@@ -150,7 +195,7 @@ export function buildSurfers(at, low = false) {
     group.add(mesh);
     /* THE BOARD BY ITSELF, once they are off it: the same figure again, of
      * which only the board is drawn, and the figure is then drawn without. */
-    const loose = new THREE.Mesh(mesh.geometry, mat);
+    const loose = hung(mesh.geometry, mat, still);
     loose.name = `board:${name}`;
     loose.matrixAutoUpdate = false;
     loose.frustumCulled = false;
@@ -173,7 +218,7 @@ export function buildSurfers(at, low = false) {
     mesh.onAfterShadow = (r, o, camera, shadow, g) => all_(r, null, camera, g);
     group.add(loose);
     return {
-      mesh, loose, heap: [{ up: 0, t: NaN }, { up: 0, t: NaN }], fall: null, kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, s: new Float32Array(SHAPES.length), vs: 0, roll: 0, want: 0, up: 0, ext: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
+      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, t: NaN }, { up: 0, t: NaN }], fall: null, kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -189,11 +234,11 @@ export function buildSurfers(at, low = false) {
    * It is told for that one draw and put back after it: somebody else in the
    * room may be in the same suit, and the shadow is all of them.
    */
-  let peek = 0;
+  let peek = false;
   const less = all[SELF].mesh.onBeforeRender;
   all[SELF].mesh.onBeforeRender = (r, scene, camera, g) => {
     if (peek) {
-      g.setDrawRange(0, peek === 2 ? g.userData.eyes.all : g.userData.eyes.feet);
+      g.setDrawRange(0, g.userData.eyes.own);
     } else {
       less(r, scene, camera, g);
     }
@@ -241,6 +286,7 @@ export function buildSurfers(at, low = false) {
     const f = all[i];
     if (f && f.on) {
       f.on = false;
+      f.moves.reset();
       f.mesh.visible = false;
       f.loose.visible = false;
     }
@@ -287,7 +333,6 @@ export function buildSurfers(at, low = false) {
     }
     if (f.loose.geometry !== f.mesh.geometry) {
       f.loose.geometry = f.mesh.geometry;
-      f.loose.updateMorphTargets();
     }
     LX.set(b[3], b[4], b[5]).normalize();
     LY.set(b[6], b[7], b[8]);
@@ -303,8 +348,10 @@ export function buildSurfers(at, low = false) {
     if (tied >= LEASHES) {
       return;
     }
-    const [ax, ay, az] = LEASH_AT.ankle;
-    LA.set(ax / FIGURE, ay / FIGURE, (az / FIGURE) * dir).applyMatrix4(f.mesh.matrix);
+    /* the back ankle, wherever that leg has got to */
+    const A = f.moves.F;
+    const a = (FEET + 1) * 12;
+    LA.set(A[a] + A[a + 6] * 0.09, A[a + 1] + A[a + 7] * 0.09, (A[a + 2] + A[a + 8] * 0.09) * f.hung.side).applyMatrix4(f.mesh.matrix);
     LB.set(LEASH_AT.tail[0] / FIGURE, LEASH_AT.tail[1] / FIGURE, 0).applyMatrix4(LM);
     LX.set(LB.x - LA.x, LB.y - LA.y, LB.z - LA.z);
     const l = LX.length();
@@ -518,13 +565,14 @@ export function buildSurfers(at, low = false) {
 
   /*
    * Figure i, from a pose: { x y z, fx fy fz, nx ny nz, vx vy vz, crouch,
-   * lean, yaw, state, tube, rel, k }. The body goes to its shape on springs
-   * of the sea's own time, for the eye only.
+   * lean, yaw, state, tube, rel, k }, and what is asked of it: want, stall,
+   * drive. The body moves in the sea's own time, for the eye only.
    */
   function pose(i, q, t) {
     const f = all[i];
     steady(i, q, t);
     const dt = f.on ? clamp(t - f.at, 0, 0.1) : 1;
+    const anew = !f.on || !(dt > 0);
     f.at = t;
     f.on = true;
     f.x = q.x;
@@ -532,10 +580,18 @@ export function buildSurfers(at, low = false) {
     f.z = q.z;
     /* what is coming up at them through the board, m/s2 */
     if (dt > 0 && dt < 0.1 && f.k === q.k && !f.air && !f.far) {
-      const push = ((q.vx - f.vx) * q.nx + (q.vy - f.vy) * q.ny + (q.vz - f.vz) * q.nz) / dt;
-      f.ext = ease(f.ext, clamp(push, -20, 30), 9, dt);
+      const ax = (q.vx - f.vx) / dt;
+      const ay = (q.vy - f.vy) / dt;
+      const az = (q.vz - f.vz) / dt;
+      f.ext = ease(f.ext, clamp(ax * q.nx + ay * q.ny + az * q.nz, -20, 30), 9, dt);
+      /* and on along the board, and over it to the right */
+      f.on2 = ease(f.on2, clamp(ax * q.fx + ay * q.fy + az * q.fz, -25, 25), 9, dt);
+      const over = ax * (q.fy * q.nz - q.fz * q.ny) + ay * (q.fz * q.nx - q.fx * q.nz) + az * (q.fx * q.ny - q.fy * q.nx);
+      f.over = ease(f.over, clamp(over, -30, 30), 9, dt);
     } else if (dt > 0) {
       f.ext = 0;
+      f.on2 = 0;
+      f.over = 0;
     }
     f.vx = q.vx;
     f.vy = q.vy;
@@ -559,14 +615,18 @@ export function buildSurfers(at, low = false) {
      * through water that is going up. Seen from behind it was somebody hung by
      * their feet over their own nose: so the steeper it is there the more it
      * is drawn along the line, the way they are getting to, and never more
-     * than a third of a right angle or so under it. */
+     * than a quarter of a right angle or so under it, and in a barrel all but
+     * level, as anybody is who means to see the end of one. */
+    f.dips = ease(f.dips, q.tube ? 0.16 : 0.42, 5, dt);
+    /* (and none of it all at once, down out of an air or off it into the water) */
+    f.grip = ease(f.grip, q.state === DOING.ride || q.state === DOING.tow ? 1 : 0, 9, dt);
     const flat = Math.sqrt(q.nx * q.nx + q.nz * q.nz);
-    if (q.state === DOING.ride && q.fy < 0 && q.ny < 0.6 && flat > 0.1) {
+    if (f.grip > 0.01 && !air && q.fy < 0 && q.ny < 0.6 && flat > 0.1) {
       P.set(-q.nz, 0, q.nx).multiplyScalar(dir / flat);
       const along = clamp(X.dot(P), -1, 1);
       const dip = Math.acos(along);
-      const steep = clamp((0.6 - q.ny) * 2, 0, 1) * clamp(along * 4 + 0.2, 0, 1);
-      const to = dip + (0.6 * Math.tanh(dip / 0.6) - dip) * steep;
+      const steep = f.grip * clamp((0.6 - q.ny) * 2, 0, 1) * clamp(along * 4 + 0.2, 0, 1);
+      const to = dip + (f.dips * Math.tanh(dip / f.dips) - dip) * steep;
       if (dip > 0.02) {
         X.addScaledVector(P, -along).normalize().multiplyScalar(Math.sin(to)).addScaledVector(P, Math.cos(to));
       }
@@ -586,17 +646,21 @@ export function buildSurfers(at, low = false) {
      */
     const riding = q.state === DOING.ride || tow;
     const wall = riding ? clamp(Z.y, -0.9, 0.9) : 0;
+    /* the rope let go of, the first of it is a drop, square over the board */
+    f.free = tow ? 0 : Math.min(1, f.free + dt / 0.8);
     let to = 0;
     if (air) {
       to = 0.5 * f.vs * fast;
     } else if (riding) {
       const side = GRAVITY * Z.y + (q.yaw || 0) * (q.rel || 0) * (tow ? 0 : 1);
-      const down = GRAVITY * Math.max(0.3, Y.y);
+      const down = GRAVITY * Math.max(side * dir > 0 ? -0.3 : 0.3, Y.y);
       to = Math.atan2(side, down);
       /* its own rail's worth of it before there is any turn to see */
-      to = 0.8 * to + 0.16 * f.vs * fast;
       const into = to * dir > 0;
-      const most = into ? ROLL_IN : ROLL_OUT;
+      to = (into ? 0.9 : 0.8 * (tow ? 1 : f.free)) * to + 0.16 * f.vs * fast;
+      /* (under the lip the wall hangs over, and whoever is on it is stood on
+       * a rail in the side of it and not hung out from it by their feet) */
+      const most = into ? ROLL_IN + 1.1 * clamp(0.5 - Y.y, 0, 1) : ROLL_OUT;
       to = most * Math.tanh(to / most);
       if (!into) {
         /* the lowest they lie is not quite level */
@@ -614,15 +678,25 @@ export function buildSurfers(at, low = false) {
     Y.copy(P);
     /* a planing board is a finger's breadth in the water and not on it */
     const up = air ? 0.05 : 0.06;
+    /* it is swung round about its tail, where its water comes off it, and laid
+     * over with its rail in the wall and not beside it */
+    /* (a wall straight up beside them is another thing: a rail in the side of
+     * it, and the rest of the board out here, with room for their knees) */
+    const sheer = clamp((0.6 - q.ny) * 2.2, 0, 1);
+    const bury = roll * dir > 0 ? f.grip * (0.09 - 0.14 * sheer) * Math.sin(Math.min(1.57, Math.abs(roll))) : 0;
+    const swing = 0.8 * f.grip;
     M.makeBasis(X, Y, Z).scale(BIG);
-    M.setPosition(q.x + Y.x * up, q.y + Y.y * up + (q.state === DOING.out ? 0.02 : 0), q.z + Y.z * up);
+    M.setPosition(
+      q.x + Y.x * up - q.nx * bury + (X.x - q.fx) * swing,
+      q.y + Y.y * up - q.ny * bury + (X.y - q.fy) * swing + (q.state === DOING.out ? 0.02 : 0),
+      q.z + Y.z * up - q.nz * bury + (X.z - q.fz) * swing,
+    );
     if (down) {
       M.elements[13] += heaped(f.heap[0], q.x + Y.x * WAIST, q.y + Y.y * WAIST, q.z + Y.z * WAIST, t);
     }
     f.mesh.matrix.copy(M);
     f.mesh.matrixWorldNeedsUpdate = true;
     f.mesh.visible = true;
-    apart(f, down ? q.board : null, t);
     const hl = Math.sqrt(X.x * X.x + X.z * X.z) || 1;
     f.hx = X.x / hl;
     f.hz = X.z / hl;
@@ -633,65 +707,68 @@ export function buildSurfers(at, low = false) {
     f.was = f.air;
     f.dig = ease(f.dig, 0, 3, dt);
     /*
-     * WHICH POSE. Each is a whole person, so they share one between them: a
-     * turn off the top takes from the crouch what it is given, and the rope
-     * and the air have it all; one at the foot and the barrel are worn over
-     * it. Up the wave is round at the foot of it, a hand to the water; down is
-     * wound up off the top. And along a wall as steep as this the hand is
-     * never far off it.
-     *
-     * THE BODY GOES FIRST, and the board comes round after it: so where they
-     * are asked to go is in the shoulders at once, a third of a second before
-     * the rail can be over. And it is legs that surf. They sit down into a
-     * drop, take what comes at the foot of it folded up, push up out of that
-     * as the board climbs, fold at the very top so that the board can come
-     * round under them, and are long again on the way down from it. What comes
-     * up through the board on the way they give to, and never quite stand
-     * still.
+     * AND THE BODY ON IT (./moves.js): what is asked of the board, which their
+     * shoulders have at once, and what the board and the wave are doing. Which
+     * way is which goes by the wave, that is always on the side they face.
      */
-    const asked = clamp(q.want === undefined ? lean : q.want, -1, 1);
-    const lead = lean + 0.6 * (asked - lean) * Math.min(1, 2 * Math.abs(asked));
-    const turn = riding && !tow && !q.tube ? clamp(lead * dir * 1.2, -1, 1) * fast : 0;
-    const rise = riding && !tow ? q.vy / Math.max(6, q.rel || 0) : 0;
-    const climb = clamp(rise * 1.9 - 0.1, 0, 1);
-    const drop = clamp(-rise * 1.7 - 0.25, 0, 1);
-    const reach = riding && !tow && !q.tube && turn > -0.2 ? 0.26 * clamp(wall * dir * 1.5 - 0.2, 0, 1) : 0;
-    const round = Math.max(turn * (1 - 0.45 * climb), reach);
-    const off = Math.max(0, -turn);
-    const loose = riding && !q.tube ? 1 - Math.abs(turn) : 0;
-    /* (and none of that is seen from the far end of it either) */
-    const idle = low || f.far ? 0 : loose;
-    const give = clamp(f.ext / 22, -0.3, 1) * 0.35 + (idle ? 0.07 * idle * Math.sin(t * 1.3 + i * 2.4) : 0);
-    const legs = 0.16 + 0.62 * drop * (1 - off) + 0.55 * off * clamp(1 - Math.abs(rise) * 3, 0, 1) - 0.1 * climb + give;
-    const down1 = Math.max(q.crouch || 0, f.dig * 1.1, Math.min(0.9, legs), 0.03);
-    const w = f.s;
-    let sat = clamp(down1 * (1 - 0.35 * off), 0, 1.1);
-    if (air) {
-      sat = q.grab ? 0 : 0.55;
-    } else if (tow) {
-      sat = 0.25 * down1;
-    } else if (down) {
-      sat = 0;
-    } else {
-      sat = q.tube && riding ? 1 : sat + (1 - sat) * Math.max(0, round);
+    const A = f.ask;
+    A.state = STATES[q.state];
+    A.want = clamp(q.want === undefined ? lean : q.want, -1, 1) * dir;
+    A.sent = clamp(q.sent === undefined ? A.want * dir : q.sent, -1, 1) * dir;
+    A.lean = lean * dir;
+    /* the way up, on the board: a head is held level over whatever that does */
+    A.sky[0] = X.y;
+    A.sky[1] = Y.y;
+    A.sky[2] = Z.y * dir;
+    A.yaw = (q.yaw || 0) * dir;
+    A.fast = fast;
+    A.free = f.free;
+    A.rise = riding && !tow ? q.vy / Math.max(6, q.rel || 0) : 0;
+    A.wall = wall * dir;
+    /* how far over the board is from the water it is on, over to the wave + */
+    A.bank = riding ? roll * dir : 0;
+    A.out = up * Math.cos(roll) - bury;
+    A.ext = f.ext;
+    A.on = f.on2;
+    A.over = f.over * dir;
+    A.crouch = q.crouch || 0;
+    A.dig = f.dig;
+    A.stall = q.stall || 0;
+    A.drive = q.drive || 0;
+    A.tube = Boolean(q.tube) && riding;
+    A.grab = q.grab || 0;
+    A.claim = Boolean(q.claim);
+    A.who = i;
+    A.at = f.hung;
+    f.hung.m = M.elements;
+    f.hung.v[0] = q.vx;
+    f.hung.v[1] = q.vy;
+    f.hung.v[2] = q.vz;
+    /*
+     * SOMEBODY FORTY METRES OFF is sixty pixels high, and their body is moved
+     * on every other picture, and every fourth a hundred metres off: the board
+     * under them is where it is in all of them. Whoever flies is always whole.
+     */
+    f.wait += dt;
+    let every = 1;
+    if (i !== SELF && !down && !anew && f.wait < 0.09) {
+      const e = at.eye ? at.eye() : self;
+      const far = (q.x - e.x) ** 2 + (q.y - e.y) ** 2 + (q.z - e.z) ** 2;
+      every = far > 12100 ? 4 : (far > 1800 ? 2 : 1);
     }
-    w[0] = ease(w[0], sat, 11, dt);
-    w[1] = ease(w[1], Math.max(0, round), 9, dt);
-    /* the shoulders go first, then the board */
-    w[2] = ease(w[2], off + (idle ? 0.06 * idle * (1 + Math.sin(t * 1.7 + i)) : 0), 12, dt);
-    /* flung wide in the air, or both arms to the crowd after a good one */
-    w[3] = ease(w[3], air ? (q.grab ? 0 : 0.55) : (q.claim ? 1 : (idle ? 0.05 * idle * (1 + Math.sin(t * 2.3 + 2 * i)) : 0)), air ? 8 : (q.claim ? 5 : 13), dt);
-    w[4] = ease(w[4], tow ? 1 : 0, 7, dt);
-    w[5] = ease(w[5], down ? 1 : 0, 9, dt);
-    w[6] = ease(w[6], air && q.grab ? 1 : 0, 13, dt);
-    w[7] = ease(w[7], q.tube && riding ? 1 : 0, 8, dt);
-    /* the two that are worn over it (./surfer.js) */
-    w[0] = Math.max(w[0], Math.min(1, w[1] + w[7]));
-    const m = f.mesh.morphTargetInfluences;
-    for (let j = 0; j < w.length; j += 1) {
-      /* one next to nothing is nothing: the card reads each one there is */
-      m[j] = w[j] > 0.004 ? w[j] : 0;
+    f.turn = (f.turn + 1) & 3;
+    if ((f.turn + i) % every === 0) {
+      f.moves.step(A, f.wait, t);
+      f.wait = 0;
+      dress(f);
     }
+    apart(f, down ? q.board : null, t);
+  }
+
+  /* A figure's bones, off to the card. */
+  function dress(f) {
+    f.moves.bones(f.bones.boneMatrices, dir < 0);
+    f.bones.boneTexture.needsUpdate = true;
   }
 
   /* What figure i leaves on the water and throws off it, at t. */
@@ -947,7 +1024,6 @@ export function buildSurfers(at, low = false) {
       const g = kitOf(1 + (q.who % (KITS.length - 1)));
       if (all[i].mesh.geometry !== g) {
         all[i].mesh.geometry = g;
-        all[i].mesh.updateMorphTargets();
       }
       all[i].name = q.name;
       q.z0 = q.since < 0 ? undefined : (all[i].let === undefined || all[i].letK !== q.k ? q.z - q.vz * q.since : all[i].let);
@@ -1040,7 +1116,6 @@ export function buildSurfers(at, low = false) {
     if (kit >= 0 && kit < KITS.length && f.kit !== kit) {
       f.kit = kit;
       f.mesh.geometry = kitOf(kit);
-      f.mesh.updateMorphTargets();
     }
     g.seen = when;
     g.on = true;
@@ -1059,14 +1134,17 @@ export function buildSurfers(at, low = false) {
     g.vx += (clamp(vx, -40, 40) - g.vx) * a;
     g.vy += (clamp(vy, -40, 40) - g.vy) * a;
     g.vz += (clamp(vz, -40, 40) - g.vz) * a;
+    const was = g.turn;
     g.turn = fresh ? 0 : g.turn + (clamp(turn, -4, 4) - g.turn) * a;
+    /* nobody sends what is asked of a board, but it is where its turn is going */
+    g.more = fresh ? 0 : g.more + (clamp((g.turn - was) / dt, -12, 12) - g.more) * a;
     g.at = when;
     g.hx = X.x;
     g.hz = X.z;
     g.air = Boolean(p.ride & 0x40);
     g.down = Boolean(p.ride & 0x80);
     Object.assign(gp, {
-      x: g.x, y: g.y, z: g.z, fx: X.x, fy: X.y, fz: X.z, nx: Y.x, ny: Y.y, nz: Y.z, vx: g.vx, vy: g.vy, vz: g.vz, crouch: 0.3, lean: clamp(-g.turn / 2.2, -1, 1), yaw: -g.turn, state: g.down ? DOING.down : (g.air ? DOING.air : DOING.ride), tube: false, grab: g.air && p.spinning ? 1 : 0, rel: 12, k: p.wave === undefined ? 0 : p.wave, u: undefined,
+      x: g.x, y: g.y, z: g.z, fx: X.x, fy: X.y, fz: X.z, nx: Y.x, ny: Y.y, nz: Y.z, vx: g.vx, vy: g.vy, vz: g.vz, crouch: 0.3, lean: clamp(-g.turn / 2.2, -1, 1), want: clamp(-(g.turn + 0.18 * g.more) / 2.2, -1, 1), yaw: -g.turn, state: g.down ? DOING.down : (g.air ? DOING.air : DOING.ride), tube: false, grab: g.air && p.spinning ? 1 : 0, rel: 12, k: p.wave === undefined ? 0 : p.wave, u: undefined,
     });
     pose(g.i, gp, t);
     if (p.wave !== undefined) {
@@ -1116,11 +1194,10 @@ export function buildSurfers(at, low = false) {
    * A FILM OF THEM (src/game/reel.js), a row of numbers a moment: the sea's
    * clock first, then everybody as they are drawn.
    */
-  const FILM_BOARD = 19 + SHAPES.length - 6;
+  const FILM_POSE = 13;
+  const FILM_BOARD = FILM_POSE + PACKED;
   const FILM_STRIDE = FILM_BOARD + 9;
   const FILM_MOST = 1 + RIDERS + 1 + GUESTS;
-  /* six of the shapes are among the rest of a row, and the others after it */
-  const shapeAt = (j) => (j < 6 ? 10 + j : 13 + j);
   function filmSave(out, o0) {
     out.fill(0, o0, o0 + FILM_STRIDE);
     /* a number of seconds that fits in thirty two bits with its thousandths */
@@ -1143,12 +1220,13 @@ export function buildSurfers(at, low = false) {
         out[o + 4 + j] = m[j] / FIGURE;
         out[o + 7 + j] = m[4 + j] / FIGURE;
       }
-      for (let j = 0; j < f.s.length; j += 1) {
-        out[o + shapeAt(j)] = f.s[j];
+      out[o + 10] = f.k - Math.floor(t / at.brk.period);
+      out[o + 11] = f.kit;
+      out[o + 12] = f.vs;
+      const { v } = f.moves;
+      for (let j = 0; j < PACKED; j += 1) {
+        out[o + FILM_POSE + j] = packs(v[2 * j]) * 4096 + packs(2 * j + 1 < POSE ? v[2 * j + 1] : 0);
       }
-      out[o + 16] = f.k - Math.floor(t / at.brk.period);
-      out[o + 17] = f.kit;
-      out[o + 18] = f.vs;
       if (f.loose.visible) {
         const b = f.loose.matrix.elements;
         out[o + FILM_BOARD] = b[12] - at.brk.crestX(f.k, t);
@@ -1186,7 +1264,7 @@ export function buildSurfers(at, low = false) {
       const at2 = (j) => D[o + j] + (D[e + j] - D[o + j]) * w;
       const f = all[i];
       f.on = true;
-      f.k = D[o + 16] + Math.floor(ta / at.brk.period);
+      f.k = D[o + 10] + Math.floor(ta / at.brk.period);
       X.set(at2(4), at2(5), at2(6)).normalize();
       Y.set(at2(7), at2(8), at2(9));
       Z.crossVectors(X, Y).normalize();
@@ -1200,10 +1278,19 @@ export function buildSurfers(at, low = false) {
       f.mesh.matrix.copy(M);
       f.mesh.matrixWorldNeedsUpdate = true;
       f.mesh.visible = true;
-      for (let j = 0; j < SHAPES.length; j += 1) {
-        const v = at2(shapeAt(j));
-        f.mesh.morphTargetInfluences[j] = v > 0.004 ? v : 0;
+      const { v: pose1 } = f.moves;
+      for (let j = 0; j < PACKED; j += 1) {
+        const p0 = D[o + FILM_POSE + j];
+        const p1 = same ? D[e + FILM_POSE + j] : p0;
+        const h0 = Math.floor(p0 / 4096);
+        const h1 = Math.floor(p1 / 4096);
+        pose1[2 * j] = unpacks(h0 + (h1 - h0) * w);
+        if (2 * j + 1 < POSE) {
+          const l0 = p0 - h0 * 4096;
+          pose1[2 * j + 1] = unpacks(l0 + (p1 - h1 * 4096 - l0) * w);
+        }
       }
+      dress(f);
       /* the board, if it was off: a deck of no length is nobody's */
       const off = f.state === DOING.down && (D[o + FILM_BOARD + 6] || D[o + FILM_BOARD + 7] || D[o + FILM_BOARD + 8]);
       if (off) {
@@ -1220,7 +1307,7 @@ export function buildSurfers(at, low = false) {
       const vy = same && gap > 0.002 ? (D[e + 2] - D[o + 2]) / gap : 0;
       const v = Math.hypot(vz, vr + at.brk.speed);
       Object.assign(fq, {
-        x: f.x, y: f.y, z: f.z, fx: X.x, fy: X.y, fz: X.z, nx: Y.x, ny: Y.y, nz: Y.z, vx: vr + at.brk.speed, vy, vz, lean: at2(18), yaw: at2(18) * 1.9, state: f.state, tube: false, rel: 13, k: f.k, u: undefined,
+        x: f.x, y: f.y, z: f.z, fx: X.x, fy: X.y, fz: X.z, nx: Y.x, ny: Y.y, nz: Y.z, vx: vr + at.brk.speed, vy, vz, lean: at2(12), yaw: at2(12) * 1.9, state: f.state, tube: false, rel: 13, k: f.k, u: undefined,
       });
       wet(i, fq, t);
       const d = Math.hypot(f.x - eye[0], f.y - eye[1], f.z - eye[2]);
@@ -1284,7 +1371,7 @@ export function buildSurfers(at, low = false) {
         m.onBeforeCompile = (sh, r) => {
           was.call(m, sh, r);
           sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `/* a head the lens is inside of is not drawn over it */
-if ( dot( vViewPosition, vViewPosition ) < 0.4 ) discard;
+if ( dot( vViewPosition, vViewPosition ) < 0.02 ) discard;
 outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) + vec3( 0.012, 0.016, 0.034 ) );
 #include <opaque_fragment>`);
         };
@@ -1307,16 +1394,29 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) +
     alone(on) {
       alone = on;
     },
-    /* the lens is in the pilot's own head, or it is not; and with it there,
-     * in a barrel, one hand out in front */
-    inside(on, hand = false) {
-      peek = on ? (hand ? 2 : 1) : 0;
+    /* the lens is in the pilot's own head, or it is not */
+    inside(on) {
+      peek = on;
+    },
+    /* Where the pilot's own eyes are from their board, in the world's own
+     * directions, as they were last drawn; into `out` (three numbers). */
+    eyes(out) {
+      const { mesh, moves } = all[SELF];
+      const e = mesh.matrix.elements;
+      const o = HEAD * FW;
+      const { F } = moves;
+      const x = F[o] + 0.09 * F[o + 9] + 0.02 * F[o + 6];
+      const y = F[o + 1] + 0.09 * F[o + 10] + 0.02 * F[o + 7];
+      const z = (F[o + 2] + 0.09 * F[o + 11] + 0.02 * F[o + 8]) * (dir < 0 ? -1 : 1);
+      for (let i = 0; i < 3; i += 1) {
+        out[i] = e[i] * x + e[4 + i] * y + e[8 + i] * z;
+      }
+      return out;
     },
     /* the pilot's figure, in another of the kits */
     wear(i) {
       all[SELF].kit = i;
       all[SELF].mesh.geometry = kitOf(i);
-      all[SELF].mesh.updateMorphTargets();
     },
     stats() {
       let tris = 0;
@@ -1333,6 +1433,10 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) +
           g.dispose();
         }
       }
+      for (const f of all) {
+        f.bones.dispose();
+      }
+      still.dispose();
       mat.dispose();
       skiMat.dispose();
       skis.dispose();

@@ -82683,6 +82683,195 @@ LATENCY: no change. Only in a picture that carries a scrape, and then some numbe
 RUN: minigames-check gtcrash (red before, green after), gtfilm; check:carcrash 36 of 36; lint:preload. minigames-check drive failed once in the same run, on "a pad turns the
 garage's rows", and passed twice alone right after: that check times a pad's press on a busy machine, and nothing here touches a menu. Not run again: verify (18 of 18 at 4d9e8aba).
 
+## 2026-12-24: night round A, the race cars: heard for the first time, red when they are red, and made before Race is pressed
+
+The owner, 11:39Z: "motor sports is dominated by the car and tyre noises". And 11:53Z: "keep interating all night and keep making it better".
+
+THE TYRES HAD NOTHING TO SAY. `carsound.js` was given each wheel's `speed`, which `carmodel.js` calls the speed of the rubber over the road and is
+the speed of the WHEEL over the road. So every tyre howled at full from 40 km/h up, in 84 of 100 frames of a lap, straight or sliding, one steady
+note, in both car games since the first version. The checks handed the sound a made up slide and so never saw it. Measured over a lap of
+Eifelwald Short (`before`, loudness of each part, dB): flat out the engine was at -24.0, the hiss of the road at -21.5, over it; the music, as it ships, about
+-24.5, as loud as the engine.
+
+NOW. A tyre is heard by how much of its grip is asked for and how fast it slides: grit first, then a squeal that is never still, with a chirp as it
+comes on, one voice for the front pair and one for each back tyre; a wheel that only spins is grit. The engine has the hole and the bang of a change up and the
+blip of a change down. From the seat the gears whine and the exhaust is behind you. Same lap: engine -20.5 flat out, road -28.9; over
+the grip the tyres are at -24.6 and the engine -26.3; music at half (`Music.setUnder`, the drift thread's), about 10 dB under. `heardOf(model, h)` is the one place a
+car's sound is read from its model, for both games. Filmed cars are heard further off, and lean on their tyres in a bend.
+NOBODY HAS HEARD IT: it was measured and looked at as pictures of its notes. The same lap before and after is in the project's files.
+
+A RED CAR WAS PINK. The sky in the paint was laid over it as it is, half of it at a low angle, which is where the chase lens looks from. It is taken in the
+paint's own colour now; glass and white give it back as before. The shader is no longer: a matrix product and a square root went out for a
+product and a sum.
+
+PRESSING RACE was 262 ms of script in one frame here: the seat's drawing, the sheets that bend, the finer picture, the engines, the programs. It is 21 now: they
+are made in the garage while the car is looked at, one thing a frame. After that Race makes no program and no picture
+(minigames-check gtload). The new tyre loops would have added 50 ms to it; they take 8 and 5 and are made in the garage as well.
+
+LATENCY, by proxies. Racing: script a frame for the sounds the same (0.02 ms), the sound's own thread 14 in 100 less than before (two runs of noise
+where there were six, filters worked out once in 128 samples). No draw, pass or picture more. Quad flight: nothing of it runs beside a quad but
+the filmed car's sound, which is one squeal and one scrub in place of one howl.
+
+RUN: minigames-check gtsound (four new checks of the balance), drivesound, gtload (new), gt, gtcup, gtcrash, gtwheel, gtquad, gttouch, lesson-gt, drive, gtfilm (failed once beside
+three other browsers, on a wait of three seconds, passed twice alone); check:gt gtring 266 of 266, bench:gt 103 of 103, loud-check gtring 9.1 dB over a quad, lint:preload.
+Not run: verify.
+
+## 2026-12-24, Drift: smoke to get lost in, tyres heard for what they slide, and a verdict that says what was weak
+
+The owner, 2026-12-24: "i should still be able to get lost in the smoke of drifting , but it should be slightly transparent", "motor sports is dominated by the car and tyre
+noises", and to keep making all of it better through the night. The first of the night's rounds.
+
+SMOKE. A cloud from another car is nearly whole now (0.92 of it fresh, 0.74 old, open only at its edges and its end), and the driver's own stays thinner near the
+lens and thins by losing puffs. A lens that goes INSIDE a cloud used to come out the other side of a sheet of card: `Fx.inside` adds up how deep it is in the puffs
+round it and one quad over the picture closes in by that much, 0.88 at most while filming and 0.4 while driving. Pictures: smoke-thick.png.
+
+THE FAULT UNDER IT. Smoke, tyre marks and the tyre's noise all read a wheel's `speed`, which is how fast it goes along, and not its `slide`: a car driven straight at
+50 km/h was heard and marked as in a full slide. At Hoshizaka the slide is 1.6 m/s straight, 8.8 at 10 to 20 degrees, 11.2 at 20 to 35. A check holds it now.
+
+SOUND. Joined with the GT thread's new voices (`src/car/carsound.js` `heardOf`): one squeal for the front pair and one for each back tyre, grit with wheelspin, the
+spark's hole as a gear goes in, a bulkhead between from the seat. The cars came out 10.0 dB over a hovering quad, on the limit, so `LOUD` went from 0.33 to 0.26:
+8.2 dB. The record is halved under the car while one is driven (`Music.setUnder`), about 12 dB under it.
+
+THE VERDICT. At 52 of 100, with a line of 17 out of 40, it said "That was a drift" and to turn the help down. Below 60 it names what cost the most. Its lists are
+fetched on the set up page, where the panel came up without them and then grew. "Clip!" lay over the angle at 720 lines.
+
+LATENCY, by proxies, no graphics card here. Smoke while driving 0.06 to 0.16 of a screen in colour and 0.11 to 0.40 depth only on High (the old solid smoke 0.23 to
+1.02 in colour), 0.04 to 0.07 and 0.06 to 0.13 on Low (0.09 to 0.24). Beside a filmed car's cloud, High 1.1 to 2.9 screens in all (old 0.3 to 7.9). DEARER in one
+place: a lens inside a cloud costs about one more full screen of cheap blending, on Low too, only while it is in there. The sound: 14% less work on its own thread by
+the GT thread's count, script the same.
+
+NOT CURED: one frame of 150 to 230 ms in a run on a PC with a graphics card. It was said here to be likely gone, and it is not. It waits for a trace.
+
+RUN: minigames-check drive 60, drivetouch, drivewheel, drivecircuit, drivesound, gt, gtsound, gtfilm, fit, anywhere; together-shots drive; check:filmed 35,
+check:venues 80, check:carcrash 36, check:feel 164; loud-check drift and gtring; lint:preload, lint:i18n. Not run: verify, and check:drive, whose car this does not touch.
+
+## 2026-12-24: the seventh version on `test`, and the night's rounds
+
+The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting, the menu
+logic, then make th ecode faster an dmore efficient etc etc,". Four rounds until morning, `test` always a version that works.
+
+This version: the second round of the bikes, drift and GT, the paper pause cards, Picture size, and the race thread's fix for a car
+drawn without its paint for one picture (2b3355b0). Not in it: surf, the thicker smoke, each sport's sounds. KNOWN: one frame of 0.15 to
+0.5 s in the first 45 s of a drift run, a race and a ride on a real card; being traced.
+
+Run on this tree: verify 18 of 18 (check 1 cannot run here, no emcc), check:downhill 253, carcrash, rounds, loud, lists, picturesize,
+minigames-check gtcrash and drive; and on c52bef99, the same but for car/dents.js, the list in the entry above. All passed. The board is
+unchanged: its vendored files are the same bytes. Latency: as each part's own entry says; no part adds to a quad's flight, except that
+filmed cars are heard on the car maps (about 0.05 ms of script a frame), which waits for the owner's word before main.
+
+## 2026-12-24: the surf, after the owner played it
+
+He played `test` and wrote, 06:30Z: "so in the surfing game we need to work on the surfers body animations an dmoves i should get full
+arm leg and torso movement just like a real surfer, leading each turn with the shoulders then hips etc etc refine this model". 06:34Z:
+"the people on the beach and all the graphics and need to be better fidelity, less roblox more manga, the white water needs to look
+better also". 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the issues i
+pointed out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing".
+
+THE SURFER. Eight whole poses were melted into each other by the card, so shoulders, hips and hands had always gone the same half of
+the way: nobody turns like that. Now there are twenty five bones (`body.js`), each part of the body goes on a spring of its own
+(`moves.js`), and one skin hangs on them. Eyes, then shoulders, then hips, then the board, which is the order every coaching page on a
+bottom turn gives (rapturecamps.com, seabreeze.com.au). Knees take the chop, arms are left behind by what shoves the board, a wipeout
+throws the limbs by the water that has them, and a hand in the wall is the brake in a barrel. A new check times every part from the
+stick: 73, 82, 104 and 114 ms for eyes, shoulders, hips and board, over 27 turns at two sizes. The hips came late at first, after the
+board in half of them, which no picture had shown and the timing did.
+
+THE BOARD DOES WHAT IT DID. The same rides on the model he played and this one, four spots, both modes, 307,200 steps: none differs in
+a bit. The plant is not touched.
+
+THE SHORE. People are drawn again (`folk.js`, `who.js`): eight figures at what people at a beach are at, painted faces, clothes for a
+warm coast and a cold one, moving in the card. Trees and bushes are the bikes' new ones (`forest.js` has nine more KINDS for it, and
+nothing else of theirs changed). Flags, banners and tents are one drawn page with wind in it (`cloth.js`), palms have leaflets.
+
+THE WHITE WATER is folds that roll down the front of the wave with it, thin over the lip so that light comes through, with crowns and
+strips of spray off one small drawn sheet (`splats.js`). No draw is added for any of it.
+
+FOUND HERE, NOT BY HIM:
+- The surfer was a speck on the biggest waves. The lens is a fifth nearer.
+- The mark went DOWN in a barrel while Assisted was steering them out. It only goes up now, and coming out by yourself is the jump.
+- The lesson said to turn at the top with the player inside a barrel.
+- From the board's camera there was a board and a foot, and in a barrel a sleeve with nobody in it. It is in their head now, so their
+  own knees, arms and hands are in the picture, and it crouches when they do.
+- After a wave the surfer stood like a statue.
+- Every tick of the mark and the speed made the page work out its styles again (the bikes' find), and the dot on the meter laid the
+  page out again.
+- At Banshee Head a quad went through the corner along the top of the field walls. They have a rounded coping now, as the solid has.
+
+WENT WRONG. A quad's solids check failed for the walls only because the people and trees had left the list it samples: the walls were
+always like that. The arms were cut off round the lens by a line of mine that hides a head the lens is in; it took three films to
+look there. `surf-check` could not draw a jointed figure until its stand in for three.js had bones.
+
+LATENCY, on Low, the build he played against this, in turn, no GPU here so a proxy: main thread 2.10 ms a frame before and 2.02 after
+(the bodies cost 0.05 of script, the page gives back 0.11). Draws at Ryujin Point 17 and 17 on Low, 18 and 19 on Medium; at Cannon
+Reef 30 and 30, 31 and 31. Triangles within three in a hundred, mostly fewer. A frame of High drawn by the processor: 300 ms and 300.
+On his RTX 4080 SUPER the release thread read the old build's own graphics time as 3.5 to 5 ms on Low and 10.5 on High: here half of
+a frame is the water, before and after, and that was not brought down. Worth a pass of its own with that card to measure on.
+
+CHECKS on this tree: `check:surf` 130, `check:surfsolids` all nine spots, `check:water` 27, `minigames-check` surf, surffilm, surfsave,
+surftouch, hands-surf and tracks, `together-shots --only=surfroom`, the preload, boot, quality, frame and reset lints. `npm run verify`
+was not run.
+
+LEFT: High's graphics time; the cliffs in fog at Foghorn Ledge are plain; Banshee Head's people wear dark coats on a dark day.
+`drawPines` in `src/maps/downhill/nature.js` is used by nobody now.
+
+## 2026-12-24, the surf's second round: the body on the wave, the spots, and the sound of it
+
+The owner, 09:29Z: "keep refining the animation and movement and graphics make it perfect". 11:39Z, on sounds: "surfing is the roar of
+the waves crashing". 11:53Z: "keep interating all night".
+
+THE BODY, against film of real big waves. It leans by the force it feels and not by the board's angle, so a top turn lies out all but
+level with a hand on the water and nobody's head goes below their feet. It folds up at the bottom, comes up long after, and pumps
+along the wall with the arms. In a barrel the board is held clear of the wall, where a leg went into it.
+
+THE SOUND (`surfsound.js`). It was hiss: the band at 4 kHz was as loud as the one at 250 Hz. The roar is on top now, darker the
+further off, duller from behind the wave, and by where the LENS is and not where the surfer is. Each nine metres of lip that lands is
+a thump, a roar two seconds long and the spray after, 5 to 7 dB over the rest, and no two alike. From a quad there was no sea at all
+at a surf spot: there is one now, by the same hook the car games have. `check:loud`: 7.8 dB over a hovering quad, 2 to 10 allowed.
+Nobody has heard it; it was looked at as numbers.
+
+ALSO: the lip is smooth, the splashes are torn sheets and not fingers, turf has blades, gorse and stones stand in the fields at Banshee
+Head, the cliff top at Foghorn Ledge is grass, the lens keeps the head in the picture, and the two cards on the screen are smaller.
+
+SHARED FILES, small additions only: `src/maps/downhill/real/forest.js` (a gorse kind), `src/maps/downhill/skin.js`,
+`src/props/downhill.js` (its paint).
+
+WENT WRONG. The board snapped 69 degrees in one picture as a fall began, after the body's grip was let go at once: `check:surf` caught
+it, it eases now, no threshold moved. A first version of the quad's sea made its noise on the first frame of a flight, about 8 ms; it
+is made in the menu now and kept.
+
+LATENCY, no GPU here so a proxy, old build and new in turn on Low, milliseconds a frame of the page. Ryujin Point: script 0.055 and
+0.059 before, 0.056 and 0.061 now; styles 0.145 and 0.153, now 0.046 and 0.049; the whole main thread 2.07 and 2.21, now 1.99 and
+2.16. Banshee Head: script 0.058, now 0.055; whole 2.10, now 2.22, inside what two runs differ by. IN FLIGHT at a surf spot only there
+is a rise: ten times a second the sea is asked where it is, about 0.0005 ms a time and a few levels sent.
+
+CHECKS on this tree: `check:surf` 130, `check:surfsolids` nine spots, `check:water` 27, `check:loud` for surf, `minigames-check` surf,
+surffilm, surfsave, surftouch, hands-surf and tracks, `together-shots --only=surfroom`, the preload, boot, quality, frame, reset, scale
+and i18n lints. `npm run verify` and `check:downhill` were not run.
+
+## 2026-12-24: the eighth version on `test`: the surf's second round
+
+Joined ca98eed4 (surf). Run on adee2e1c: verify 18 of 18 (check 1 cannot run here), check:surf, surfsolids, water, loud, downhill, logos;
+minigames-check surf, surffilm, surfsave, surftouch, hands-surf, tracks, film, ride; together-shots surfroom; lint:preload, lint:i18n. All
+passed. Latency: a quad at a surf spot asks the sea where it is ten times a second, about 0.0005 ms each (the surf thread's own measure),
+which is a rise in flight and waits for the owner's yes before main, with the filmed cars' sound. Not yet timed on a real card.
+
+## 2026-12-24: the freeze at the start of the car games, named and taken out
+
+A trace on a real card (another PC of the owner's, RTX 5080, Chrome's Graphite painter) named it: the first conic or radial gradient the
+page paints makes the browser build a pipeline, 130 to 180 ms in which nothing else is drawn. In drift and GT, 0.16 s after Enter, it was the
+lesson card's ring, .surf-ring; in GT also the first red start light. Hiding only that piece, or giving it a flat colour, took the
+slow frame away. Both are flat now: the ring fills from the left, the lights have a drawn shine. Surf and the bikes share the ring. Latency:
+one late frame fewer at the start of each game, nothing added. To be timed again on that card.
+
+## 2026-12-24: the ninth version on `test`: smoke to get lost in, engines and tyres, no freeze at the start of the cars
+
+Joined 4d02d2a6 (drift) and ca3308f9 (GT). On 3eeccea4: verify 18 of 18 (check 1 cannot run here), check:drift, driftroom, filmed,
+carcrash, gt, loud, twelve car scenes of minigames-check, together-shots drivecircuit and gt. On 69116a81: minigames-check gt, gtload,
+gtsound, gtfilm, lesson-gt, drive, drivesound, surf, ride; together-shots drive and gt; check:filmed; the lints. Passed, with two notes:
+together-shots drive failed once on a crowded machine (the film cut from a friend's camera) and passed alone; check:loud read the race
+0.2 dB over its limit once (10.2) and 5.5 the next time, so that reading swings with what the cars do. Handed back to the race's thread.
+Latency: one late frame fewer at the start of the car games and the race made in pieces (their threads' numbers above); smoke costs about
+one more full screen of blending while a camera is inside a cloud, to be timed on a card.
+
 ## 2026-12-24: overnight menu round 1, the four ground games walked end to end
 
 The owner, 2026-12-24 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting, the menu logic, then make th ecode faster an dmore efficient etc etc". This thread's part is the menu logic. All four games walked from their Mini games card to results and out again, and the filming route, on the joined 210b97bc at 1366 by 768.

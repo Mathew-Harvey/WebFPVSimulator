@@ -469,7 +469,7 @@ function place({ low, coast }) {
   cove(coast);
   const B = new Pole();
   B.people = [];
-  B.pines = [];
+  B.cold = true;
   B.rocks = [];
   const S = new Shore(coast, B, { low, seed: 1577 });
   const { R } = S;
@@ -958,18 +958,11 @@ function place({ low, coast }) {
     }
   }
   /* feather flags down the road, for the day it is */
-  const FLAGS = ['dhTeal', 'dhOrange', 'dhWhite', 'dhYellow', 'dhRed'];
   [[641, 151], [626, 164], [614, 180], [604, 197], [595, 215], [587, 232], [576, 249], [562, 266]].forEach(([x, z], i) => {
     const y = coast.floor(x, z);
     B.post('dhWhite', x, z, y - 0.3, y + 3.6, 0.035);
     /* a sail on a bent pole: straight down the front and round at the top */
-    const T = S.turned(x, y, z, R.range(0.2, 0.9));
-    const sail = [[0.03, 1.0], [0.72, 1.25], [0.86, 2.6], [0.8, 3.7], [0.52, 4.3], [0.22, 4.42], [0.05, 4.1], [0.03, 3.2]];
-    for (let k = 1; k + 1 < sail.length; k += 1) {
-      const p = [sail[0], sail[k], sail[k + 1]].map(([u, v]) => [u, v, 0]);
-      T.face(k === 1 ? 'dhWhite' : FLAGS[i % 5], ...p);
-      T.face(k === 1 ? 'dhWhite' : FLAGS[i % 5], p[0], p[2], p[1]);
-    }
+    S.cloth.feather(x, y, z, R.range(0.2, 0.9), 4.4, i * 3);
   });
   S.car(541, 281.5, 0.9, 'dhWhite', true);
   S.car(545.5, 284.5, 0.9, 'dhNavy', true);

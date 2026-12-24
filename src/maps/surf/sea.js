@@ -44,8 +44,9 @@ import * as THREE from 'three';
 import { GRASS_CODE } from '../downhill/light.js';
 import { LONG_LENS, ROOM, WARP } from './coast.js';
 import { sheet } from './ground.js';
+import { swell, ways } from './splats.js';
 import {
-  COLS, C_BACK, C_CREST, C_FACE, C_FOOT, C_ROOF, C_TIP, FRONT, LINE_N, PH0, PH1, PH2, PH3, R1, R2, ROWS, STRIDE, Z_LINE,
+  COLS, C_BACK, C_CREST, C_FACE, C_FOOT, C_ROOF, C_TIP, C_WALL, FRONT, LINE_N, PH0, PH1, PH2, PH3, R1, R2, ROWS, STRIDE, Z_LINE,
 } from './wave.js';
 
 const f = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
@@ -58,13 +59,16 @@ const INK = {
   teal: 0x169a9f,
   green: 0x4fcfa0,
   glow: 0xe6f29a,
-  foam: 0xfff4dd,
+  foam: 0xffffff,
   foamShade: 0xa9c4e2,
   line: 0x0b1c3c,
 };
 
 /* The columns the card has: one more between each two of the table's. */
 const FINE = COLS * 2 - 1;
+
+/* How fast the front of a broken wave comes down itself, m/s. */
+const ROLL = 4;
 
 /* How many waves are drawn at once. */
 export const LIVE = 6;
@@ -80,7 +84,7 @@ const COARSE = { low: [170, 150], high: [150, 130] };
  *   b  STROKES: brush marks along u, fat and drawn out to nothing at both ends.
  *      Cut anywhere they are long tapering tongues, which is what a wave's face
  *      is drawn with; laid level they are the sun on the sea
- *   a  HEAPS: white water, balls boiling up out of balls, as they are lit from
+ *   a  HEAPS: white water, folded over and over itself, as they are lit from
  *      where the sun is (sx, sz, along u and v). A read of it is a heap's round
  *      shade, its hollows and the line where one stands before another; it was
  *      two reads a size to find which way each faced, and that had corners.
@@ -188,59 +192,42 @@ function patternData(N, sx, sz) {
   for (let k = 0; k < 40; k += 1) {
     stroke(rnd(), (k + rnd()) / 40, 0.1 + 0.16 * rnd(), 0.007 + 0.011 * rnd(), 0.004, 0.6 + 0.4 * rnd());
   }
-  /* THE HEAPS: balls on balls, each as it is lit */
-  const high = new Float32Array(N * N).fill(-1);
-  const under = new Float32Array(N * N).fill(-1);
-  const tone = new Float32Array(N * N);
-  const lx = -0.5 + 0.38 * sx;
-  const ly = 0.38 * sz;
+  /*
+   * THE BOIL, as it is lit. White water is not a heap of anything: it is one
+   * body folding over on itself, big folds with small ones down their sides and
+   * a crease wherever two of them meet. Drawn as balls on balls it was a slope
+   * of snow with stones in it (Mat, 2026-12-24: "the white water needs to look
+   * better"). So it is ridges that swell between creases, three sizes of them,
+   * the whole of it pushed about by a slow swirl, and what is kept is how the
+   * light falls on that: the creases are the dark in it and the tops the paper.
+   */
+  const [w0, w1n, w2n, w3n, f0n, f1n, f2n, busy] = [3, 3, 8, 8, 6, 13, 29, 4].map((n) => ways(n, rnd));
+  const high = new Float32Array(N * N);
+  for (let j = 0; j < N; j += 1) {
+    for (let i = 0; i < N; i += 1) {
+      const u = i / N;
+      const v = j / N;
+      const x = u + 0.085 * w0(u, v) + 0.026 * w2n(u, v);
+      const y = v + 0.085 * w1n(u, v) + 0.026 * w3n(u, v);
+      const f0 = swell(f0n(x, y));
+      const f1 = swell(f1n(x + 0.02 * f0, y));
+      const f2 = swell(f2n(x, y + 0.01 * f1));
+      high[j * N + i] = 0.55 * f0 + 0.32 * f1 * (0.4 + 0.6 * f0) + 0.13 * f2 * (0.5 + 0.9 * busy(u, v));
+    }
+  }
+  /* the light from up the page, as it falls on a face, and a little from where
+   * the sun is */
+  const lx = -0.62 + 0.3 * sx;
+  const ly = 0.42 * sz;
   const ll = Math.hypot(lx, ly, 0.62);
-  const ball = (u0, v0, r, z) => {
-    const R = r * N;
-    const x0 = u0 * N;
-    const y0 = v0 * N;
-    for (let j = Math.ceil(y0 - R); j <= y0 + R; j += 1) {
-      for (let i = Math.ceil(x0 - R); i <= x0 + R; i += 1) {
-        const nx = (i - x0) / R;
-        const ny = (j - y0) / R;
-        const q = 1 - nx * nx - ny * ny;
-        if (q <= 0) {
-          continue;
-        }
-        const nz = Math.sqrt(q);
-        const h = z + r * nz;
-        const o = (j & mask) * N + (i & mask);
-        if (h > high[o]) {
-          under[o] = high[o];
-          high[o] = h;
-          tone[o] = (nx * lx + ny * ly + nz * 0.62) / ll;
-        } else if (h > under[o]) {
-          under[o] = h;
-        }
-      }
-    }
+  const tone = (i, j) => {
+    const at = (a, b) => high[((b + N) & mask) * N + ((a + N) & mask)];
+    const dx = (at(i + 1, j) - at(i - 1, j)) * N * 0.05;
+    const dy = (at(i, j + 1) - at(i, j - 1)) * N * 0.05;
+    const h = at(i, j);
+    const t = (0.62 - dx * lx - dy * ly) / (Math.hypot(dx, dy, 1) * ll);
+    return Math.max(0, Math.min(1, (t * 0.5 + 0.42) * (0.35 + 0.75 * Math.min(1, h * 1.7))));
   };
-  const big = 6;
-  /* a bed of small ones under it all, so there is no hole in it */
-  for (let k = 0; k < 420; k += 1) {
-    ball(rnd(), rnd(), (0.16 + 0.24 * rnd()) / big, -0.09 + 0.05 * rnd());
-  }
-  for (let j = 0; j < big; j += 1) {
-    for (let i = 0; i < big; i += 1) {
-      const u = (i + 0.2 + 0.6 * rnd() + 0.5 * (j & 1)) / big;
-      const v = (j + 0.2 + 0.6 * rnd()) / big;
-      const r = (0.62 + 0.28 * rnd()) / big;
-      const z = 0.05 * rnd();
-      ball(u, v, r, z);
-      /* and what boils up out of each */
-      for (let k = 0; k < 13; k += 1) {
-        const a = k * 2.4 + 6 * rnd();
-        const d = r * (0.2 + 0.8 * Math.sqrt(k / 13));
-        const q = r * (0.2 + 0.24 * rnd());
-        ball(u + Math.cos(a) * d, v + Math.sin(a) * d, q, z + Math.sqrt(Math.max(0, r * r - d * d)) - q * 0.35);
-      }
-    }
-  }
   /* and threads between the strokes, too thin to be one: where there was
    * nothing at all every ink ended at one height, square across the face */
   const thread = soft(5, 46);
@@ -261,10 +248,7 @@ function patternData(N, sx, sz) {
       out[p] = 255 * Math.max(0, (a * (0.62 + 0.38 * b) - 0.25) / 0.75) ** 1.25;
       out[p + 1] = 255 * Math.max(0, Math.min(1, (cloud - 0.5) * 1.7 + 0.5));
       out[p + 2] = 255 * Math.max(mark[o], 0.44 * h * h);
-      /* a pen's line where one stands in front of another, and where nothing does, the hollow between */
-      const gap = Math.min(1, (high[o] - under[o]) * big * 14);
-      const t = high[o] < -0.5 ? 0 : Math.max(0, tone[o]) * (0.55 + 0.45 * gap) * Math.max(0.45, Math.min(1, 0.62 + high[o] * big * 0.5));
-      out[p + 3] = 255 * Math.max(0, Math.min(1, t));
+      out[p + 3] = 255 * tone(i, j);
     }
   }
   return out;
@@ -452,8 +436,18 @@ varying vec3 vW;
 varying vec3 vN;
 varying vec4 vF;        /* foam, light through, shade, height */
 varying vec4 vU;        /* run, z, phase, column */
+varying float vR;       /* how far down the front of its wave, as that rolls */
 uniform sampler2D uPat;
 ${SEA_AT}
+/*
+ * WHERE ON THE FRONT OF A BROKEN WAVE. It is not the water that was there
+ * before the wave came: that goes by under it. It goes along with the wave,
+ * and comes down the front of it all the while, over and over itself. So it is
+ * how far down the front this is, less how far the front has come down.
+ */
+float seaRoll( vec3 p, float tk, float z ) {
+  return 0.62 * ( p.x - uReef.x - uSea.x * tk + seaBow( z ) ) - 0.78 * p.y - ${f(ROLL)} * tk;
+}
 void main() {
   /* a point of the cloth is a column, a row and how far out of the slice it is
    * pulled; it is no place until the sum is done */
@@ -482,11 +476,16 @@ void main() {
    * a quad overhead saw it stop along a ruled line */
   q.foam *= ( 1.0 - smoothstep( 0.05, 0.85, -aReach ) ) * ( 1.0 - smoothstep( ${f(Z_LINE - 170)}, ${f(Z_LINE - 20)}, abs( z ) ) );
   /* white water stands up off the water: lumps, boiling */
+  vR = seaRoll( q.p, aWave.y, z );
   float heap = smoothstep( 0.55, 1.0, q.foam ) * step( aCol, 90.0 ) * mix( 1.0, smoothstep( 1.05, 1.7, q.ph ), q.pit );
+  /* and a lip in the air is one sheet and no heap: lumps in it, a corner of the
+   * cloth to each, had every stroke down it going in elbows */
+  heap *= 1.0 - smoothstep( ${f(C_ROOF - 8)}, ${f(C_ROOF - 2)}, aCol ) * ( 1.0 - smoothstep( ${f(C_CREST + 2)}, ${f(C_CREST + 8)}, aCol ) ) * ( 1.0 - smoothstep( 1.3, 2.1, q.ph ) ) * smoothstep( 0.1, 0.4, q.pit );
   if ( heap > 0.0 ) {
-    /* the same heaps the paper has painted on it, there where they are painted */
-    float l1 = textureLod( uPat, vec2( q.run * 0.034 + mod( uSea.w, 3000.0 ) * 0.01, q.p.z * 0.037 ), 3.4 ).a;
-    q.p += q.n * heap * ( l1 * 2.6 - 0.7 ) * min( 1.0, q.h * 0.12 );
+    /* the same folds the paper has painted on it, there where they are painted */
+    float front = smoothstep( -0.1, 0.3, q.n.x );
+    float l1 = mix( textureLod( uPat, vec2( q.run * 0.034, q.p.z * 0.037 ), 3.4 ).a, textureLod( uPat, vec2( vR * 0.05, q.p.z * 0.045 ), 3.4 ).a, front );
+    q.p += q.n * heap * ( l1 * 3.4 - 1.35 ) * min( 1.0, q.h * 0.12 );
   }
   /* each cloth is tucked under the next: their rows are not in step, and the
    * sky came through between them a dot at a time */
@@ -572,6 +571,7 @@ varying vec3 vW;
 varying vec3 vN;
 varying vec4 vF;
 varying vec4 vU;
+${far ? '' : 'varying float vR;'}
 uniform sampler2D uPat;
 uniform vec3 uDeep, uNavy, uBlue, uTeal, uGreen, uGlow, uFoam, uFoamShade, uLine;
 uniform vec3 uSkyLow, uSkyHigh, uSunC;
@@ -667,7 +667,9 @@ void main() {
   float calm = 2.0 * face - 1.0;
   calm *= calm;
   float mark = calm * mix( ( m.g - 0.55 ) * 0.9, ( m.b - 0.38 ) * ( 0.45 + 0.75 * smoothstep( -0.14, 0.2, slow ) ), face );
-  float grain = ${tier === 'low' ? '0.0' : '( mix( b.g, b.b, face ) - 0.45 ) * hand'};
+  /* right by the lens the small strokes are what there is to see */
+  float close = 1.0 - smoothstep( 5.0, 22.0, dist );
+  float grain = ${tier === 'low' ? '0.0' : '( mix( b.g, b.b, face ) - 0.45 ) * hand * ( 1.0 + 2.2 * close )'};
 
   /* LIGHT THROUGH THE WAVE: a sheet between the lens and the sun is lit,
    * and is the more lit the nearer the lens looks at the sun */
@@ -746,44 +748,70 @@ void main() {
     col = mix( col, mix( uSunC, vec3( 1.0, 0.97, 0.86 ), 0.55 ) * 1.12, gold );
   }
 
-  /* FOAM: lace that fills in as there is more of it, then paper */
-  float web = ${tier === 'low' ? 'm.r' : 'mix( m.r, b.r * 0.62 + m.r * 0.38, hand )'};
-  ${far ? '' : 'web = mix( web, m.b * 0.8 + 0.2 * b.b + 0.1, sheet * 0.8 );'}
+  /*
+   * FOAM: lace that fills in as there is more of it. What has just been thrown
+   * down is a body, folded, with the sea's own blue in its creases; and once
+   * the wave has gone on from it, it is a skin on the water that opens up in
+   * holes. All of it one sheet of paper, the whole sea behind a wave was snow.
+   */
+  float web = ${tier === 'low' ? 'm.r' : 'mix( m.r, 0.5 + 1.5 * ( b.r * 0.5 + m.r * 0.5 - 0.54 ), hand )'};
+  ${far ? 'float boil = 0.0;' : `float front = smoothstep( -0.05, 0.2, n.x );
+  float boil = clamp( max( front * smoothstep( 0.02, 0.1, hi ), 1.0 - smoothstep( 1.4, 3.4, vU.z ) ), 0.0, 1.0 ) * ( 1.0 - sheet );
+  /* THE LIP, thrown: strokes down it, fine ones between, and it goes white
+   * toward the edge it is thrown by, which is the first of it to come apart.
+   * Over whoever is under it it is water and not paper, thinned out, with the
+   * light coming through between the strokes */
+  float tip = smoothstep( ${f(C_CREST - 2)}, ${f(C_TIP + 1)}, vU.w );`}
   /* and where it is going out it goes by great ragged patches */
   web *= 0.84;
   float want = clamp( foam + ( wide.r + wide.g - 1.05 ) * 2.6 * foam * ( 1.0 - foam ), 0.0, 1.0 );
+  want *= mix( 0.5 + 0.6 * slow, 1.0, ${far ? '0.0' : 'max( boil, sheet )'} );
   /* caps, here and there on open water, in drifts: a stroke's own thin middle */
   want = max( want, smoothstep( 0.9, 0.95, m.b ) * smoothstep( 0.62, 0.66, m.g + slow * 0.6 ) * ( 1.0 - smoothstep( 0.0, 0.04, face ) ) * near * smoothstep( 60.0, 160.0, dist ) );
-  ${far ? '' : `/* Over whoever is under it the lip is not paper. It is water, thinned out and
-   * going white in tongues, with the light coming through between them: all
-   * white, the first of it past the lens was a blank card with a ruled edge
-   * (filmed 2026-12-24). From across the bay it is the white line it was. */
-  float veil = sheet * ( 1.0 - smoothstep( 16.0, 40.0, dist ) );
-  want -= veil * 0.5 * want;`}
   ${bed ? BED_FOAM : ''}
   float fm = web + want * 1.22 - 1.0;
+  ${far ? '' : `/* it is seen through where it is thin, and near to it is seen to be */
+  float drape = m.b * 0.8 + ${tier === 'low' ? '0.2 * m.r' : '0.5 * b.b'} + 0.8 * tip * tip * tip + 0.42 * smoothstep( 0.95, 1.6, vU.z ) - 0.98;
+  fm = mix( fm, drape + 0.24 * smoothstep( 40.0, 220.0, dist ), sheet );`}
   float ef = clamp( fwidth( fm ) * 0.8, 0.0015, 0.2 );
   float edge = step2( -0.09, fm, ef );
   float white = step2( 0.0, fm, ef );
-  float solid = smoothstep( 0.55, 0.95, foam );
   /* the water beside it has air in it, and is pale: a dark line there was a
    * shadow, and foam a piece of torn paper lying over the sea */
   col = mix( col, mix( mix( uTeal, uGreen, 0.5 ), uFoamShade, 0.45 ), ( edge - white ) * 0.6 * smoothstep( 0.02, 0.2, want ) );
   if ( white > 0.0 ) {
-    /* THE PAPER IS HEAPED, three inks of it and the pen's line between two
-     * heaps: the pattern has them lit already */
-    ${far ? '' : 'solid *= 1.0 - sheet;'}
+    /* how the light falls on it: the pattern has the folds lit already. On the
+     * front of a wave they are the wave's own, coming down it; behind, and on
+     * the flat, they are the water's */
     k = vec2( 0.034, 0.037 );
-    vec2 at = q * k + vec2( uTime * 0.01, 0.0 );
-    float l = lodOf( qx * k, qy * k );
-    float heap = textureLod( uPat, at, l ).a;
-    ${tier === 'low' ? '' : `if ( hand > 0.0 ) heap = mix( heap, heap * 0.5 + 0.5 * textureLod( uPat, at * 2.6 + 0.21, l + 1.4 ).a, hand );`}
-    float tone = mix( 0.5 + 0.25 * mark, heap, 0.35 + 0.65 * solid ) + 0.11 * ( n.y - 0.2 ) + 0.14 * lit + 0.16 * through - 0.2 * shade + slow * 0.1;
-    ${far ? '' : 'tone = mix( tone, 0.34 + 0.8 * m.b, sheet );'}
+    ${far ? `vec2 at = q * k;
+    vec2 ax = qx * k;
+    vec2 ay = qy * k;` : `bool down = front > 0.5 || ( vU.w < ${f(C_WALL)} && vU.z > 0.8 );
+    vec2 at = down ? vec2( vR, vU.y ) * vec2( 0.05, 0.045 ) : q * k;
+    vec2 ax = down ? dFdx( vec2( vR, vU.y ) ) * vec2( 0.05, 0.045 ) : qx * k;
+    vec2 ay = down ? dFdy( vec2( vR, vU.y ) ) * vec2( 0.05, 0.045 ) : qy * k;`}
+    float l = lodOf( ax, ay );
+    ${tier === 'low' ? `/* one read, so by the lens it is a smaller one, with a ragged edge to it */
+    if ( close > 0.35 + 0.5 * wide.r ) {
+      at *= 2.7;
+      l += 1.43;
+    }` : ''}
+    float fold = textureLod( uPat, at, l ).a;
+    ${tier === 'low' ? '' : `if ( hand > 0.0 ) {
+      /* and by the lens the folds in the folds: a cream sheet and nothing on it
+       * was the whole picture from inside of a wipeout */
+      float small = textureLod( uPat, at * 2.6 + 0.21, l + 1.4 ).a;
+      fold = mix( fold, fold * ( 0.6 - 0.2 * close ) + ( 0.4 + 0.2 * close ) * small, hand );
+      if ( close > 0.0 ) fold += close * ( 1.2 * ( textureLod( uPat, at * 5.3 + 0.43, l + 2.4 ).a - 0.6 ) - 0.1 );
+    }`}
+    float tone = mix( 0.52 + 0.3 * mark + 0.34 * ( web - 0.4 ), fold, 0.4 + 0.6 * boil ) + 0.1 * ( n.y - 0.3 ) + 0.1 * lit + 0.14 * through - 0.16 * shade + slow * 0.12 - 0.03${tier === 'low' ? ' - 0.1 * close' : ''};
+    ${far ? '' : 'tone = mix( tone, 0.16 + 0.34 * m.b + 0.52 * b.b + 0.08 * tip, sheet );'}
     float et = clamp( fwidth( tone ) * 0.8, 0.004, 0.14 );
-    vec3 paper = mix( uFoamShade * vec3( 0.66, 0.76, 0.95 ), uFoamShade, step2( 0.24, tone, et ) );
-    paper = mix( paper, mix( uFoamShade, uFoam, 0.62 ), step2( 0.4, tone, et ) );
-    paper = mix( paper, uFoam * mix( vec3( 1.0 ), uSunC * 1.1, 0.25 * lit ), step2( 0.56, tone, et ) );
+    /* the creases are the sea seen into, green with the air in it */
+    vec3 paper = mix( mix( uBlue, uTeal, 0.5 ), mix( uTeal, uFoamShade, 0.55 ), step2( 0.17, tone, et ) );
+    paper = mix( paper, uFoamShade, step2( 0.29, tone, et ) );
+    paper = mix( paper, mix( uFoamShade, uFoam, 0.62 ), step2( 0.42, tone, et ) );
+    paper = mix( paper, uFoam * mix( vec3( 1.0 ), uSunC * 1.1, 0.12 * lit ), step2( 0.56, tone, et ) );
     col = mix( col, paper, white );
   }
 
@@ -1147,8 +1175,12 @@ export function buildSea(brk, sky, {
       }
       const pat = uniforms.uPat.value.image;
       heaps = heaps || heapsOf(pat.data, pat.width);
-      const k = smooth(0.55, 1, foam) * (1 + (smooth(1.05, 1.7, P.ph) - 1) * P.pit);
-      return flat + P.ny * k * (heaps(P.run * 0.034 + (t % 3000) * 0.01, z * 0.037) * 2.6 - 0.7) * Math.min(1, P.h * 0.12);
+      const k = smooth(0.55, 1, foam) * (1 + (smooth(1.05, 1.7, P.ph) - 1) * P.pit)
+        * (1 - smooth(C_ROOF - 8, C_ROOF - 2, u) * (1 - smooth(C_CREST + 2, C_CREST + 8, u)) * (1 - smooth(1.3, 2.1, P.ph)) * smooth(0.1, 0.4, P.pit));
+      const front = smooth(-0.1, 0.3, P.nx);
+      const roll = 0.62 * (P.x - brk.crestX(k0, t) + bowAt(P.z)) - 0.78 * P.y - ROLL * (t - k0 * brk.period);
+      const up = heaps(P.run * 0.034, z * 0.037) * (1 - front) + heaps(roll * 0.05, z * 0.045) * front;
+      return flat + P.ny * k * (up * 3.4 - 1.35) * Math.min(1, P.h * 0.12);
     },
     blob(i, x, y, z, r) {
       uniforms.uBlob.value[i].set(x, y, z, r);

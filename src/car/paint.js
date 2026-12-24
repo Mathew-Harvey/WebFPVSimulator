@@ -375,7 +375,7 @@ export function carMaterial(map, {
           float glass = smoothstep( 0.86, 0.98, kind );
           vec3 V = normalize( vViewPosition );
           vec3 N = normalize( normal );
-          vec3 up = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
+          vec3 up = viewMatrix[ 1 ].xyz;
           vec3 R = reflect( -V, N );
           float f = 1.0 - max( dot( N, V ), 0.0 );
           f *= f;
@@ -384,14 +384,15 @@ export function carMaterial(map, {
            * and the sky, each with an edge */
           float over = smoothstep( 0.02, 0.05, h );
           float line = over * ( 1.0 - smoothstep( 0.2, 0.24, h ) );
-          vec3 seen = mix( uCarLow, uCarSky, over );
+          /* in its own colour, or a red car under a blue sky is a pink one:
+           * glass gives the sky back as it is, and so does white */
+          vec3 seen = mix( uCarLow, uCarSky, over ) * ( 0.3 + 0.75 * max( base, vec3( glass ) ) );
           float k = shine * ( 0.1 + 0.5 * f ) * mix( 0.5, 1.0, over ) + glass * 0.1 * over;
           outgoingLight = mix( outgoingLight, seen, clamp( k, 0.0, 0.72 ) );
           outgoingLight += seen * line * shine * ( 0.1 + 0.16 * f );
           #if NUM_DIR_LIGHTS > 0
             vec3 H = normalize( directionalLights[ 0 ].direction + V );
-            float s = max( dot( N, H ), 0.0 );
-            s = smoothstep( 0.989, 0.993, s );
+            float s = smoothstep( 0.989, 0.993, dot( N, H ) );
             outgoingLight = mix( outgoingLight, uCarSun, s * shine * ( 0.55 - 0.35 * glass ) );
           #endif
           ${cheap ? '' : `/* a rim, on the side the sky is */

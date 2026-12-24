@@ -985,6 +985,21 @@ export class Ride {
     }];
   }
 
+  /* Change track, from the pause or the results: the set up page with its
+   * track page over it, locked ones and their film among them. A room's hill
+   * is the host's. */
+  canChangeTrack() {
+    return Boolean(this.env.toTrack && this.env.pickTrack) && !(this.env.room && this.env.room());
+  }
+
+  changeTrack() {
+    this.setUp();
+    const row = this.sheet ? this.trackRow()[0] : null;
+    if (row) {
+      row.open();
+    }
+  }
+
   sheetSays() {
     const P = this.prefs;
     const away = this.track !== this.course.id;
@@ -2261,7 +2276,10 @@ export class Ride {
       }
     }
     const slot = el('div', 'ride-p-board', '');
-    const acts = resultActs(P, { go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true });
+    const acts = resultActs(P, {
+      go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
+      extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
+    });
     const lists = el('div', 'ride-done-list');
     lists.append(list, slot);
     P.append(lists, acts.foot);

@@ -5229,11 +5229,17 @@ export function createTogether(shell) {
   function voteRows() {
     const v = currentVote();
     if (!v) {
-      /* Infected is the school's game and nowhere else's: its room stays. */
+      /* A game played on one map stays on it: Infected's school, Quad
+       * Ball's arena, the goats' paddock, a moto park. A room on a ground
+       * game's track moves among that game's tracks (the owner, 2026-12-24),
+       * and any other game or a plain room takes any map. */
       const r = room();
-      return isHost() && !racingNow() && !(r && r.game === 'infected') ? h('button.btn.ghost', {
+      const game = r && r.game;
+      const tracks = game === 'drift' && shell.roomGround ? shell.roomGround() : '';
+      const fixed = game === 'infected' || game === 'ball' || game === 'goats' || (game === 'drift' && !tracks);
+      return isHost() && !racingNow() && !fixed ? h('button.btn.ghost', {
         type: 'button', 'data-k': 'move', on: { click: () => pickMove() },
-      }, h('span', { text: 'Change map' }), h('small', { text: 'Everyone votes' })) : null;
+      }, h('span', { text: tracks ? 'Change track' : 'Change map' }), h('small', { text: 'Everyone votes' })) : null;
     }
     if (isHost()) {
       return btn(`Call off the move to ${v.mapName}`, 'ghost', () => session.link.cancelVote(), { 'data-k': 'vote-off' });

@@ -1342,6 +1342,21 @@ export class Surf {
     window[on ? 'addEventListener' : 'removeEventListener']('keydown', this.onEscape, true);
   }
 
+  /* Change track, from the pause or the results: the set up page with its
+   * track page over it, locked ones and their film among them. A room's sea
+   * is the host's. */
+  canChangeTrack() {
+    return !this.shared && Boolean(this.env.toTrack && this.env.pickTrack);
+  }
+
+  changeTrack() {
+    this.setUp();
+    const row = this.setup ? this.page().rows.find((r) => r.name === 'Track') : null;
+    if (row && row.open) {
+      row.open();
+    }
+  }
+
   page() {
     const id = this.at.brk.size.id;
     const best = this.bests[this.bestKey(this.spot)] || 0;

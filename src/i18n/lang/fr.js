@@ -7473,5 +7473,8 @@ export default {
 "15mqp4l": "Maintenant, reste juste devant",
 "1o3nlt5": "Ralentis jusqu'à avoir la mousse juste derrière toi, puis reste juste devant.",
 "1k5aj43": "Il te faut {0} pour mener",
-"1fywp01": "Tu mènes de {0}"
+"1fywp01": "Tu mènes de {0}",
+"2ijehv": "Manche terminée",
+"133mdng": "Le tableau de la manche, par-dessus le vol. F fait pareil.",
+"1vetdb": "Une autre piste de ce jeu."
 };

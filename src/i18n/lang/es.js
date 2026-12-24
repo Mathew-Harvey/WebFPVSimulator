@@ -7473,5 +7473,8 @@ export default {
 "15mqp4l": "Ahora ve justo por delante",
 "1o3nlt5": "Frena hasta tener la espuma justo detrás y luego ve justo por delante.",
 "1k5aj43": "Necesitas {0} para liderar",
-"1fywp01": "Vas ganando por {0}"
+"1fywp01": "Vas ganando por {0}",
+"2ijehv": "Ronda terminada",
+"133mdng": "La tabla de la ronda, sobre el vuelo. F hace lo mismo.",
+"1vetdb": "Otra pista de este juego."
 };

@@ -339,6 +339,21 @@ export class GtGame {
     this.garage();
   }
 
+  /* Change track, from the pause or the results: the set up page with its
+   * track page over it, locked ones and their film among them. A player's own
+   * road and a cup keep the road they are on. */
+  canChangeTrack() {
+    return !this.here && !this.cup && Boolean(this.env.toTrack && this.env.pickTrack) && !(this.env.seat && this.env.seat());
+  }
+
+  changeTrack() {
+    this.garage();
+    const row = this.sheet ? this.sheet.s.rows.find((r) => r.name === 'Track') : null;
+    if (row && row.open) {
+      row.open();
+    }
+  }
+
   garage() {
     this.leaveRace();
     this.state = 'garage';
@@ -2021,10 +2036,7 @@ export class GtGame {
       extra: this.cup && !this.cupOver ? ['End the cup', () => {
         saveCup(null);
         this.garage();
-      }] : (seat || this.here || this.cup || !this.env.toTrack ? null : ['Change track', () => {
-        this.garage();
-        this.sheet.s.rows.find((r) => r.name === 'Track').open();
-      }]),
+      }] : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
     });
     row.foot.classList.add('gt-acts');
     N.append(row.foot);

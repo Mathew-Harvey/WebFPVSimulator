@@ -7473,5 +7473,8 @@ export default {
 "15mqp4l": "Agora fique logo à frente dela",
 "1o3nlt5": "Freie até a espuma ficar logo atrás de você e depois fique logo à frente dela.",
 "1k5aj43": "Você precisa de {0} para liderar",
-"1fywp01": "Você lidera por {0}"
+"1fywp01": "Você lidera por {0}",
+"2ijehv": "Rodada encerrada",
+"133mdng": "A tabela da rodada, por cima do voo. F faz o mesmo.",
+"1vetdb": "Outra pista deste jogo."
 };

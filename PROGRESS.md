@@ -82310,3 +82310,10 @@ one picture. Not a thing the owner had named; his 06:41Z note asks for these.
 CHECKS: three more in `check:downhill` (a lens past a rail, not through a trunk, a wall or a crown, and a fall that meets the rail and not
 its box). LATENCY: no change. The camera asks for a clear view as often as it did, twice more only while something is in the
 way, and the shader has one `max` more on the trail.
+
+TRIED AND NOT KEPT, 2026-12-24: a smaller tap. The release thread measured keys on the owner's PC and found an 80 ms tap still a good part of a lean.
+On the level on Assisted it is 13 degrees of 33 (28 before today). Eleven pairs of a first part (0.18 to 0.3) and a time to all the way
+(0.34 to 0.5 s) were ridden down up to ten tracks. The smallest tap found is 8 degrees, and every pair slower than the one in use cost
+the rider with keys: a tight line missed, a flow of four where it was five, gold by a third of a second. Slower keys by hand also came off
+as often or more. Letting go quicker changed nothing. So it stays, and the owner's ride decides: if a tap still reads as all
+or nothing, the slower key goes in with the times and the check's own hand set again for it. No code changed.

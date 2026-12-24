@@ -564,11 +564,15 @@ export class Shore {
        * sleeves on where it is `cold` */
       const arm = o.cold && g.part === 's' && all.slice(n + 1).some((q) => q.part === 's');
       const b = this.bins.of(x, z, paint[arm ? 't' : g.part], layer);
-      for (let i = 0; i < g.pos.length; i += 3) {
-        const [px, py, pz] = [g.pos[i], g.pos[i + 1], g.pos[i + 2]];
-        b.pos.push(x + px * c - pz * s, y + py * k, z + px * s + pz * c);
-        const [nx, ny, nz] = [g.nor[i], g.nor[i + 1], g.nor[i + 2]];
-        b.nor.push((nx * c - nz * s) / k, ny, (nx * s + nz * c) / k);
+      const P = g.pos;
+      const Q = g.nor;
+      for (let i = 0; i < P.length; i += 3) {
+        const px = P[i];
+        const pz = P[i + 2];
+        b.pos.push(x + px * c - pz * s, y + P[i + 1] * k, z + px * s + pz * c);
+        const nx = Q[i];
+        const nz = Q[i + 2];
+        b.nor.push((nx * c - nz * s) / k, Q[i + 1], (nx * s + nz * c) / k);
       }
     });
     lay(pose(name, low || Boolean(o.far)), LAYER.folk);

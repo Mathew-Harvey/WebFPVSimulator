@@ -1562,6 +1562,33 @@ async function counts() {
     const down = list[0].finLap - list[2].finLap;
     check('and the place of one who is lapped is the table\'s', list.every((c, i) => c.place === i + 1) && down === 1 && list[1].finLap === 2, `${down} lap down`);
   }
+  /* a friend who drove about while the others were getting in, and then came to
+   * the grid: they are where they stand, and not up the road by the time since */
+  {
+    const { race, move, at } = carried({ laps: 1 }, 2);
+    const slot = at[0];
+    at[0] += 650;
+    for (let i = 0; i < 60; i += 1) {
+      move([20, 0]);
+    }
+    at[0] = slot;
+    while (race.phase === 'grid') {
+      move([0, 0]);
+    }
+    for (let i = 0; i < 90; i += 1) {
+      move([40, 40]);
+    }
+    const [a, b] = ['g0', 'g1'].map((id) => race.cars.find((c) => c.id === id));
+    const gap = race.gapOf(b, a);
+    check('the gap to a friend who drove about before the race is the one there is on the road', Math.abs(gap) < 1, `${gap.toFixed(2)} s, ${(a.dist - b.dist).toFixed(0)} m`);
+    /* and word of the flag from their page, here before they are seen over it */
+    for (let i = 0; i < 30 * 600 * LONG && a.dist < race.L - 30; i += 1) {
+      move([55, 40]);
+    }
+    const t = race.clock + 0.5;
+    race.told('g0', 1, t, 0);
+    check('and their last lap has a time, though they were told home before they were seen there', a.done && Math.abs(a.best - (t - a.lapStart)) < 1e-6 && race.fastest && race.fastest.car === a, `${a.best.toFixed(2)} s`);
+  }
   /* nobody touches before GO */
   {
     const race = new Race({ laps: 1, bots: 0, seed: 3, goIn: 3, player: { car: 'shiden', slot: 4 }, you: 7 });

@@ -284,21 +284,31 @@ export function drawPrints(K, belt, { list = [], art = new Map() } = {}) {
     g.fillRect(0, 0, w, 4);
     g.fillRect(0, PH - 8, w, 8);
   };
-  /* where cars have been along it: long black smears of tyre at the height
-   * of a wheel, thick where they first touched and gone by the end */
+  /* where cars have been along it: rubber at the height of a wheel, dragged
+   * off a tyre's own ribs, so a handful of thin lines close together that
+   * begin where it touched and run out one after another. (One blot each it
+   * was a black kite on every wall, and shorter the more it was looked along.) */
   const smears = (n) => {
     for (let q = 0; q < n; q += 1) {
       const x = R(-40, DW - 160);
-      const l = R(90, 420);
-      const y = R(58, 104);
-      const h = R(4, 15);
-      g.fillStyle = `rgba(30,27,38,${R(0.3, 0.72)})`;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + l * 0.2, y - h * 0.6);
-      g.lineTo(x + l, y - h * 0.3 + R(-4, 4));
-      g.lineTo(x + l * 0.3, y + h * 0.5);
-      g.fill();
+      const l = R(150, 430);
+      const y = R(56, 92);
+      const lean = R(-7, 7);
+      const dark = R(0.3, 0.58);
+      const ribs = 3 + Math.floor(R(0, 3));
+      for (let i = 0; i < ribs; i += 1) {
+        const a = x + R(0, l * 0.16);
+        const b = x + l * R(0.45, 1);
+        const v = y + i * 3.4 + R(-0.6, 0.6);
+        const h = R(0.8, 1.9);
+        g.fillStyle = `rgba(44,40,52,${(dark * R(0.6, 1)).toFixed(2)})`;
+        g.beginPath();
+        g.moveTo(a, v);
+        g.lineTo(a + 7, v - h);
+        g.lineTo(b, v + lean * ((b - x) / l));
+        g.lineTo(a + 7, v + h);
+        g.fill();
+      }
     }
   };
   LONG.forEach((name, i) => {

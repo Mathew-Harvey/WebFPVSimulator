@@ -111,6 +111,11 @@ export class SurfLesson {
       return left('rope') ? 'rope' : null;
     }
     if (m.state === 'air') {
+      /* off a step in the face, or thrown at the drop: that is no jump they
+       * made, and the card went from the drop to one about jumping and back */
+      if (FIRST.some((id) => id !== 'rope' && left(id))) {
+        return this.now === 'rope' ? null : this.now;
+      }
       return left('air') ? 'air' : (left('flip') ? 'flip' : null);
     }
     if (m.state !== 'ride') {

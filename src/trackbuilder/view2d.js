@@ -858,6 +858,18 @@ export class View2D {
       this.host.dropVehicle(world, SNAP_PX / this.cam.scale);
       return;
     }
+    /* Fly order (a map's Race) puts nothing down: it takes the piece that was
+     * pressed into the lap, as it does in the room. It has been on the palette of
+     * every canvas and only the room knew it, so on the plan each press of it was
+     * an error and nothing else (2026-12-24, scripts/page-monkey.js). */
+    if (this.host.armed === 'route') {
+      const at = this.toScreen(world);
+      const hit = this.pickAt(at.x, at.y);
+      if (hit) {
+        this.host.routeTo(hit.id, { x: world.x, y: world.y, z: 0 });
+      }
+      return;
+    }
     this.host.placeAt(this.host.snap(world, alt, { type: this.host.armed }));
   }
 

@@ -3736,6 +3736,16 @@ kase('five inch: a hurdle, an up gate and Fly order', async () => {
     check('a click on the hurdle with Fly order adds another pass over it, a waypoint above its middle', wps.length === 2 && (await passes(page)).length === n + 1);
     await key(page, 'Backspace');
     check('Backspace takes the last pass off', (await passes(page)).length === n);
+    /* And on the plan, with the tool still in hand: it is on the palette there as well. */
+    await page.evaluate("window.trackBuilder.setMode('2d'), 1");
+    await page.sleep(400);
+    const gate = (await placed(page)).find((e) => e.type === 'gate');
+    const onPlan = await screenOf(page, 'view2d', gate.x, gate.y);
+    await click(page, onPlan.x, onPlan.y);
+    const more = await passes(page);
+    check('on the 2D plan a click on the gate with Fly order is another pass through it too', (await app('a.armed')) === 'route' && more.length === n + 1 && more[n].el === gate.id, JSON.stringify(more.slice(-2)));
+    await click(page, onPlan.x + 90, onPlan.y + 40);
+    check('and a click on the bare ground is nothing', (await passes(page)).length === n + 1);
     check('the page reported no error of its own', ownErrors(page).length === 0, ownErrors(page).join(' | '));
   } finally {
     await page.close();

@@ -59,6 +59,7 @@
 import {
   C_BACK, C_CREST, C_FACE, C_ROOF, C_TIP, COLS, stepAt, stepOut,
 } from '../maps/surf/wave.js';
+import { Fall, WAIST } from './surffall.js';
 
 export const SURF_STEP = 1 / 240;
 export const SURF_MODES = ['assist', 'manual'];
@@ -138,12 +139,6 @@ export const TOW_FROM = -3;
 /* How long the ski takes to whip them in, s: six g of it on the arms and nine
  * at the worst, and not twelve metres a second in no time at all. */
 const WHIP_S = 0.15;
-/* A FALL. How long they are under, s, how deep, m, and how quickly they come
- * up, m/s: long enough to be missed and no longer, for the real ones are ten
- * and twenty seconds. */
-const UNDER_S = 0.9;
-const UNDER = 2;
-const RISE = 4.5;
 /* Head height, stood and crouched. */
 const TALL = 1.55;
 const LOW = 1.0;
@@ -297,6 +292,16 @@ export function keyHand(way, held) {
   return way * (0.5 + 0.5 * clamp((held - 0.3) / 0.3, 0, 1));
 }
 
+/*
+ * HOW LONG A WAVE IS STAYED WITH once it is over. A glide out is seen in three
+ * and a half seconds. A fall is as long as the wave makes it: it holds them
+ * down, and lets them go when it has gone over, so it is not left before they
+ * have been seen to come up, or not for a good while.
+ */
+export function seenOut(m) {
+  return m.downMs > 4000 && (m.state !== 'down' || m.upS > 0.6 || m.downMs > 6900);
+}
+
 export class SurfModel {
   constructor(brk, mode = 'assist') {
     this.on(brk);
@@ -423,6 +428,7 @@ export class SurfModel {
     this.downMs = 0;
     this.wet = false;
     this.wetS = 0;
+    this.upS = 0;
     this.seatTow(t, 0);
   }
 
@@ -640,6 +646,7 @@ export class SurfModel {
 
   step(dt, st, t) {
     this.event = '';
+    this.clock = t;
     const B = this.brk;
     if (this.state === 'tow') {
       this.seatTow(t, dt, st.steer);
@@ -1576,42 +1583,11 @@ export class SurfModel {
     this.led = 0;
     this.wet = false;
     this.wetS = 0;
+    this.upS = 0;
     this.sea = this.y;
-    /*
-     * THROWN. Whoever comes off goes on the way they were going, and the board
-     * does not. The lip knocks them down and in, and takes them over with it;
-     * a rail that digs in throws them on over it; and the white water pushes
-     * whoever it has caught out in front of it.
-     */
-    const { nx, ny } = this;
-    if (why === 'lip') {
-      this.vx += 3;
-      this.vy = Math.min(this.vy, 0) - 3.5;
-      this.vz *= 0.75;
-    } else if (why === 'falls' || why === 'curtain') {
-      this.vx = Math.max(this.vx, 1.15 * this.brk.speed);
-      this.vy = Math.min(this.vy, 1);
-      this.vz *= 0.7;
-    } else if (why === 'foam' || why === 'shut') {
-      this.vx = Math.max(this.vx, this.brk.speed) + 1.5;
-      this.vy = Math.max(this.vy, 0) + 2.2;
-      this.vz *= 0.8;
-    } else {
-      /* landed badly: up off the water they hit, and over the front of it */
-      const up = 2 + 0.12 * Math.min(14, this.hit);
-      this.vx = 0.8 * this.vx + nx * up;
-      this.vy = Math.max(-1, 0.3 * this.vy) + Math.max(0.3, ny) * up;
-      this.vz *= 0.85;
-    }
-    if (was === 'ride' && why !== 'lip') {
-      this.vx += 1.2 * nx;
-    }
-    /* and over and over: head first the way they are going, and a little of a
-     * twist, rad/s */
-    const v = Math.hypot(this.vx, this.vz) || 1;
-    this.turnX = (6.2 * this.vz) / v;
-    this.turnY = 1.6;
-    this.turnZ = (-6.2 * this.vx) / v;
+    /* and what happens then is up to the water: see ./surffall.js */
+    this.fall = this.fall || new Fall();
+    this.fall.start(this, this.brk, this.clock);
   }
 
   /* A wave ridden to its end. `clean` says it was ridden out and not lost. */
@@ -1688,62 +1664,40 @@ export class SurfModel {
   }
 
   /*
-   * A FALL: thrown, head over heels, as anything is that is thrown; into the
-   * water and gone, with the board held up by its own float over the top of
-   * them, on its tail; and up, on their back, with the board lying beside them
-   * (the shape for it is `gone` in ../maps/surf/surfer.js, in which the board
-   * is over their head and a body's width to the side). Every one of those runs
-   * into the next: nothing here is put anywhere.
+   * A FALL (./surffall.js): the surfer is a body in the water of the wave, and
+   * so is the board, on its leash. What is kept here is where that has them:
+   * the deck they would be standing on, and which way their chest and their
+   * head are, which is what is drawn (`gone` in ../maps/surf/surfer.js).
    */
   fallen(dt, t) {
-    const B = this.brk;
-    const d = this.sea2(0, t);
-    if (!this.wet) {
-      this.vy -= G * dt;
-      const a = Math.exp(-dt * (this.downMs > 900 ? 2 : 0.4));
-      this.turnX *= a;
-      this.turnY *= a;
-      this.turnZ *= a;
-      if (d.wet && (this.downMs > 120 || this.vy < -2)) {
-        this.wet = true;
-        this.sea = this.y;
-        this.turnX *= 0.6;
-        this.turnZ *= 0.6;
-      }
-    } else {
-      this.wetS += dt;
-      /* the water over them: they go in where it is, and what comes down on top
-       * of it after is a second or so getting to them */
-      const was = this.sea;
-      this.sea += clamp((d.wet ? d.top : d.under) - this.sea, -9 * dt, 7 * dt);
-      const up = this.wetS > UNDER_S;
-      const want = up ? this.sea - 0.12 : this.sea - UNDER;
-      /* (and quicker the more white water has come down over them since, where
-       * nobody sees it: they are wanted on top of it, waving) */
-      const go = clamp((want - this.y) * 4, -7, Math.max(RISE, up ? 1.3 * (want - this.y) : 0));
-      /* and lying on it they go down with it as it goes by under them */
-      const ebb = up && this.y > this.sea - 0.6 ? (this.sea - was) / dt : 0;
-      this.vy += (go + ebb - this.vy) * (1 - Math.exp(-(ebb < 0 ? 16 : 7) * dt));
-      /* dragged in with it, and then left behind by it. Not for long: at seven
-       * tenths of its speed they were under the thick of it until the picture
-       * had gone, and nobody ever saw them come up */
-      const k = 1 - Math.exp(-2.6 * dt);
-      this.vx += (B.speed * (up ? 0.06 : 0.36) - this.vx) * k;
-      this.vz -= this.vz * k;
-      const a = Math.exp(-dt * 2.6);
-      this.turnX *= a;
-      this.turnY *= a;
-      this.turnZ *= a;
-      if (up) {
-        this.toSky(this.fx, this.fy, this.fz, 3.4, dt);
-      } else {
-        this.toSky(this.nx, this.ny, this.nz, 4 * clamp(this.wetS * 2, 0, 1), dt);
-      }
+    const { fall } = this;
+    fall.step(dt, t);
+    const b = fall.body;
+    const { R } = b;
+    this.fx = R[0];
+    this.fy = R[3];
+    this.fz = R[6];
+    this.nx = R[1];
+    this.ny = R[4];
+    this.nz = R[7];
+    this.x = b.x - this.nx * WAIST;
+    this.y = b.y - this.ny * WAIST;
+    this.z = b.z - this.nz * WAIST;
+    const ox = R[0] * b.wx + R[1] * b.wy + R[2] * b.wz;
+    const oy = R[3] * b.wx + R[4] * b.wy + R[5] * b.wz;
+    const oz = R[6] * b.wx + R[7] * b.wy + R[8] * b.wz;
+    this.vx = b.vx - (oy * this.nz - oz * this.ny) * WAIST;
+    this.vy = b.vy - (oz * this.nx - ox * this.nz) * WAIST;
+    this.vz = b.vz - (ox * this.ny - oy * this.nx) * WAIST;
+    this.sea = b.sea.top;
+    if (!this.wet && fall.wetFrom >= 0) {
+      this.wet = true;
+      this.event = 'splash';
     }
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
-    this.z += this.vz * dt;
-    this.roll(this.turnX, this.turnY, this.turnZ, dt * Math.sqrt(this.turnX * this.turnX + this.turnY * this.turnY + this.turnZ * this.turnZ));
+    if (this.wet) {
+      this.wetS += dt;
+      this.upS += this.wetS > 0.3 && fall.headUp() > 0 ? dt : 0;
+    }
   }
 
   /* Off the back of it, or off the end: down on to whatever water is under

@@ -48,7 +48,9 @@
 import * as THREE from 'three';
 import {
   SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand,
+  seenOut,
 } from './surfmodel.js';
+import { WAIST } from './surffall.js';
 import {
   COUNT, WAVES, WaveCard, heatOf,
 } from './surfjudge.js';
@@ -208,8 +210,13 @@ const LOOK_S = 0.3;
 /* and how far it goes ahead of a turn, m, on to where the nose will be in
  * LEAD_S: whoever films a turn looks into it before it is made. */
 const LEAD = 1.5;
-/* How long after the water has them the picture goes out the back of it, s. */
-const AFTER_S = 0.55;
+/* How long after the water has them the picture goes out the back of it, s, if
+ * it has not had their head under by then: over the falls it is a while. */
+const AFTER_S = 2.2;
+/* and before that, if it has them under, it goes down with them: from when, and
+ * for how long at the most, s. The splash is seen from outside first. */
+const DOWN_FROM = 0.25;
+const DOWN_S = 1.15;
 const LEAD_S = 0.3;
 /* How fast a head goes round, on the board, rad/s. */
 const HEAD_ROUND = 5;
@@ -375,6 +382,9 @@ export class Surf {
     this.quat = new THREE.Quaternion();
     this.useQuat = false;
     this.eyes = false;
+    /* how high the water is over a lens that is in it, m, or null */
+    this.lensLevel = null;
+    this.gone = false;
     this.fov = FOV;
     this.saidAt = new Map();
     this.give = 0;
@@ -828,6 +838,8 @@ export class Surf {
     this.goAt = 0;
     this.goZ = undefined;
     this.overMs = 0;
+    /* when the picture goes, once that is known, by the same clock */
+    this.leaveAt = -1;
     this.slow = 0;
     this.busyS = 0;
     this.pitS = 0;
@@ -860,6 +872,7 @@ export class Surf {
     this.notes.push(best ? best.name : 'Nothing yet');
     this.state = 'over';
     this.overMs = 0;
+    this.leaveAt = -1;
     const fell = m.state === 'down';
     this.fell = fell;
     if (this.sound) {
@@ -1886,6 +1899,16 @@ export class Surf {
     q.yaw = (m.yaw || 0) * d;
     q.rel = m.rel;
     q.u = m.u;
+    q.board = null;
+    if (m.state === 'down') {
+      /* and the board, which is somewhere of its own */
+      this.loose = this.loose || new Float64Array(9);
+      this.loose.set(m.fall.at);
+      for (let i = 2; i < 9; i += 3) {
+        this.loose[i] *= d;
+      }
+      q.board = this.loose;
+    }
     return q;
   }
 
@@ -2080,7 +2103,10 @@ export class Surf {
       this.overMs += dt * 1000;
       /* after a fall, straight back out: nobody wants to read about it */
       const hurry = this.overMs > (this.fell ? 600 : 1300) && st.drive > 0.4;
-      if (this.overMs > 4200 || hurry) {
+      if (this.leaveAt < 0 && seenOut(m)) {
+        this.leaveAt = this.overMs + 700;
+      }
+      if ((this.leaveAt > 0 && this.overMs > this.leaveAt) || hurry) {
         this.wave += 1;
         if (this.wave >= WAVES) {
           this.finish();
@@ -2183,6 +2209,12 @@ export class Surf {
     S.x += S.vx * a;
     S.y += S.vy * a;
     S.z += S.vz * a;
+    if (S.board) {
+      const b = m.fall.board;
+      S.board[0] += b.vx * a;
+      S.board[1] += b.vy * a;
+      S.board[2] += b.vz * m.dir * a;
+    }
     if (m.state === 'ride' || m.state === 'tow') {
       /* on the face as it is now, and not where a straight line has it */
       const P = m.under(this.P || (this.P = {}), m.u, S.z * m.dir, this.t);
@@ -2401,9 +2433,19 @@ export class Surf {
      * behind, the wave goes on without them, and there is the wash it left,
      * and the board standing in it on its tail, and then them.
      */
-    if (kind === 'down' && m.wet && m.wetS > AFTER_S) {
-      this.after(dt, S, h);
-      return;
+    if (kind === 'down' && m.wet) {
+      if (this.going()) {
+        this.down(dt);
+        return;
+      }
+      this.lensLevel = null;
+      if (this.gone) {
+        this.after(dt, S, h);
+        return;
+      }
+    } else {
+      this.gone = false;
+      this.lensLevel = null;
     }
     if (this.behind) {
       this.behind = null;
@@ -2471,28 +2513,93 @@ export class Surf {
     const m = this.model;
     const { dir } = this.at.brk;
     const cut = !this.behind;
+    /* them, and not the deck they would be standing on */
+    const x = S.x + S.nx * WAIST;
+    const y = S.y + S.ny * WAIST;
+    const z = S.z + S.nz * WAIST;
     if (cut) {
-      this.behind = [S.x, m.sea, S.z, 0, m.sea + 1.1];
+      this.behind = [x, m.sea, z, 0, m.sea + 1.1, 0];
     }
     const Q = this.behind;
     const k = cut ? 0 : 1 - Math.exp(-dt * 5);
-    Q[0] += (S.x - Q[0]) * k;
+    Q[0] += (x - Q[0]) * k;
     Q[1] += (m.sea - Q[1]) * k * 0.6;
-    Q[2] += (S.z - Q[2]) * k;
+    Q[2] += (z - Q[2]) * k;
     Q[3] += dt;
     /* at the water, and then at them as they come to the top of it */
-    Q[4] += ((m.sea - S.y < 1.5 ? S.y - 0.2 : Q[1] + 1.1) - Q[4]) * k;
+    Q[4] += ((m.sea - y < 1.5 ? y : Q[1] + 1.1) - Q[4]) * k;
     const near = 1 - Math.exp(-Q[3] * 0.9);
     const cam = this.cam;
     cam[0] = Q[0] - (12 + 0.3 * h) + (6.5 + 0.2 * h) * near;
     cam[1] = Q[1] + 6 + 0.4 * h - (3.8 + 0.34 * h) * near;
     cam[2] = Q[2] - (4 - 2 * near) * dir;
+    /* and as much higher as it takes to see over the top of the wave, for
+     * whoever the white water has carried on down the front of it */
+    let up = 0;
+    while (up < 14 && !this.clear(cam[0], cam[1] + up, cam[2], Q[0], m.sea + 0.5, Q[2])) {
+      up += 2;
+    }
+    Q[5] = cut ? up : Q[5] + (up - Q[5]) * (1 - Math.exp(-dt * (up > Q[5] ? 5 : 1.5)));
+    cam[1] += Q[5];
     this.dry(cam, S, false, cut ? -1 : dt);
     cam[3] = Q[0] + 2.5 - 2.5 * near;
     cam[4] = Q[4];
     cam[5] = Q[2] + 0.5 * dir;
     this.fov = 58;
     this.jolt(dt, cam, 0);
+  }
+
+  /*
+   * DOWN WITH THEM. For a second the picture is their own eyes, wherever the
+   * water has their head: as deep as it has it, and round as it turns them, if
+   * not as quickly, for a neck and a stomach both give. What it looks like in
+   * there is the shell's (../render/splash.js), by `lensLevel`.
+   */
+  down(dt) {
+    const m = this.model;
+    const b = m.fall.body;
+    const { R } = b;
+    const cut = this.lensLevel === null;
+    const D = cut ? (this.dive = [m.fx, m.fy, m.fz, 0]) : this.dive;
+    const k = this.still || cut ? 0 : 1 - Math.exp(-dt * 3.5);
+    D[0] += (R[0] - D[0]) * k;
+    D[1] += (R[3] - D[1]) * k;
+    D[2] += (R[6] - D[2]) * k;
+    D[3] += dt;
+    const cam = this.cam;
+    cam[0] = b.x + R[1] * 0.84;
+    cam[1] = b.y + R[4] * 0.84;
+    cam[2] = b.z + R[7] * 0.84;
+    /* never straight up or down, where there is no telling which way is up */
+    const flat = Math.hypot(D[0], D[2]);
+    cam[3] = cam[0] + (flat > 0.05 ? D[0] : 0.05);
+    cam[4] = cam[1] + clamp(D[1], -1.6 * Math.max(flat, 0.05), 1.6 * Math.max(flat, 0.05));
+    cam[5] = cam[2] + D[2];
+    this.lensLevel = m.sea;
+    this.eyes = true;
+    this.fov = 82;
+  }
+
+  /* Whether it is with them down there now. */
+  going() {
+    const m = this.model;
+    if (this.gone || !m.fall || m.wetS < DOWN_FROM) {
+      return false;
+    }
+    const under = m.fall.headUp() < (this.lensLevel === null ? -0.15 : 0.1);
+    this.gone = this.lensLevel === null ? m.wetS > AFTER_S && !under : !under || this.dive[3] > DOWN_S;
+    return under && !this.gone;
+  }
+
+  /* Whether there is no water between two places. */
+  clear(ax, ay, az, bx, by, bz) {
+    for (let i = 1; i < 10; i += 1) {
+      const u = i / 10;
+      if (this.at.brk.depth(ax + (bx - ax) * u, ay + (by - ay) * u, az + (bz - az) * u, this.t).wet) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /* A landing, a wipeout and a barrel closing are felt in the lens: where it
@@ -3117,7 +3224,7 @@ export class Surf {
     /* sitting out the back in a room, the wave is still to come: the sea is
      * seen till the last half second before it */
     const R = this.rival;
-    const w = this.state === 'over' ? clamp((this.overMs - 3500) / 600, 0, 1)
+    const w = this.state === 'over' ? (this.leaveAt > 0 ? clamp((this.overMs - this.leaveAt + 700) / 600, 0, 1) : 0)
       : (R ? clamp(1 - Math.min(this.overMs / 1000, R.end - this.t) / 0.4, 0, 1) : clamp(1 - Math.abs(this.t - this.startAt) / 0.5, 0, 1));
     const wipe = Math.round(w * 40) / 40;
     if (L.wipe !== wipe) {

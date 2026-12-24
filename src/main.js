@@ -89,6 +89,8 @@ import { GhostBook, GhostLap, GhostRecorder } from './game/ghost.js';
 import { buildGhostCraft } from './render/ghostcraft.js';
 import { buildPropView } from './render/propview.js';
 import { warmPrograms, warmScene } from './render/warm.js';
+import { Dunk, findWater } from './game/water.js';
+import { Splash } from './render/splash.js';
 import { decodeGhost, encodeGhost, ghostFromBase64, ghostToBase64 } from './share/ghostdata.js';
 import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleClock, readVehicles, makeVehiclePoses, moverVelocityInPlant, vehicleSurfaceInPlant } from './game/plantworld.js';
 import { Chase, CHASE_EVERY, pays } from './game/chase.js';
@@ -738,6 +740,9 @@ async function loadMap(shell, id, loading, options) {
     loading.doing = doing || loading.doing;
     loading.progress('world', f);
   }, options);
+  /* Where its water is, before anything is folded together: null on a map
+   * with none, and on a surf map, whose sea is asked where it is instead. */
+  map.water = map.downhill && map.downhill.wet ? null : findWater(map);
   /* The new art style's pass over the finished map, for the reason given at
    * `dress` in ./maps/built/index.js. Nothing with the row off. */
   if (map.newArt && typeof map.dress === 'function') {
@@ -4456,7 +4461,26 @@ export async function boot({ loading, bootStart, mapId }) {
     const target = p ? (p.rtScene || (p.composer && p.composer.renderTarget1) || null) : null;
     propView.props.visible = true;
     propView.shadow.visible = true;
+    /* What going into the water looks like, on a map that has any: linked now,
+     * under the loading screen, and not on the frame somebody goes in. */
+    if ((view.water || (view.downhill && view.downhill.wet)) && !view.splash) {
+      const fog = view.scene.fog;
+      view.splash = new Splash({
+        hue: view.water ? view.water.hue : null,
+        sky: fog ? fog.color : null,
+        low: ui.settings.graphics === 'low',
+        alpha: view.downhill && view.downhill.code ? view.downhill.code : 1,
+      });
+      view.scene.add(view.splash.group);
+      view.splash.warm(shell.renderer);
+    }
+    if (view.splash) {
+      view.splash.show(true);
+    }
     warmPrograms(shell.renderer, view.scene, shell.camera, target);
+    if (view.splash) {
+      view.splash.show(false);
+    }
     propView.props.visible = false;
     propView.shadow.visible = false;
   }
@@ -6236,6 +6260,12 @@ export async function boot({ loading, bootStart, mapId }) {
    * the parked overlay or the intro orbit. Used by __seatCraft so a
    * camera-down crash can be photographed before the hull tumbles. */
   let poseLock = false;
+  /* The quad while water has it, and null: see IN THE WATER at wetTick. */
+  let dunk = null;
+  /* Has it been clear over the water since it was last put down? A pad may
+   * float, and a craft that takes off from the water's own height has not
+   * crashed into it. */
+  let wetOver = false;
   /*
    * Between committing to a takeoff and getting the collision sphere clear
    * of the surface. While this is set, ground contact does not re-land the
@@ -7396,6 +7426,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * parks the craft on the surface it found, at.surface, facing at.yaw.
    */
   function resetCraft(at) {
+    dunk = null;
+    wetOver = false;
     /* A room's other pilots are told the craft was put somewhere it did not
      * fly to, so they cut to it rather than sweep it through the scenery. */
     mpResets += 1;
@@ -7563,10 +7595,14 @@ export async function boot({ loading, bootStart, mapId }) {
    * See Colliders.topAt. Within 0.3 m above the centre, so a craft at the
    * foot of a building is never put on its roof. */
   const RECOVER_TOP_STEP = 0.3;
+  /* What stands this far over the water round it is out of it, m. */
+  const WET_LIP = 0.03;
   function recoverGroundAt(x, z, y) {
     const h = view.height(x, z, y - SURFACE_BIAS);
     const top = view.colliders ? view.colliders.topAt(x, z, y, RECOVER_TOP_STEP) : -Infinity;
-    return top > h ? top : h;
+    const at = top > h ? top : h;
+    /* Water is nowhere to set a craft down: no spot is found on it. */
+    return view.water && view.water.at(x, z, at + 0.1) > at - WET_LIP ? NaN : at;
   }
 
   /*
@@ -7748,7 +7784,8 @@ export async function boot({ loading, bootStart, mapId }) {
     const pz = g.z + (fz / flat) * along;
     const py = recoverGroundAt(px, pz, g.y + 2) + 0.6;
     const keepOut = trafficOn ? (view.restKeepOut ?? null) : null;
-    if (!findRestSpot(view.colliders, recoverGroundAt, restW(), px, py, pz, null, restSpot, keepOut)) {
+    if (!findRestSpot(view.colliders, recoverGroundAt, restW(), px, py, pz, null, restSpot, keepOut)
+      && !(view.water && dryNear(px, view.water.at(px, pz, g.y), pz))) {
       return false;
     }
     const passed = race.retryFrom('Retry from the last gate', performance.now());
@@ -7861,25 +7898,52 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   /*
-   * IN THE WATER, on a map whose water moves (Ryujin Point: view.downhill.wet,
-   * src/maps/surf/index.js). A wave is no solid: it is a sum of the clock, and
-   * the plant never hears of it, so what a quad flies into there is asked of
-   * the map, once a frame, by the shell. A quad that goes in is done: the
-   * take is cut with what it filmed, the sea throws up a splash, and the
-   * craft is back on its pad. Flown with no round on, the next take is made
-   * ready by itself once the card has been read. A map with no such water
-   * pays one test of a field for it.
+   * IN THE WATER. Water is no solid: where it is on a map is asked of
+   * src/game/water.js, or of the sea itself where that moves (the surf spots,
+   * view.downhill.wet), once a frame, by the shell. The plant never hears of it.
+   * It is held where it was, as it is on a pad, and the quad from there on is a
+   * body in the water (Dunk) with the speed, the lie and the turn it came in
+   * with: it digs in, or skips, or goes over on an arm, and it sinks. The pilot
+   * keeps the goggles on for it and is put back after.
+   *
+   * It is seen coming a frame ahead, so that what it hits is the water and not
+   * the floor the plant has at the same height. A map with none pays one test
+   * of a field for all of it.
    */
+  let dunkSea = null;
   let wetCardAt = 0;
-  function wetTick() {
-    const sea = view && view.downhill;
-    if (!sea || !sea.wet) {
+  const wetV = new THREE.Vector3();
+  const wetW = new THREE.Vector3();
+  const wetP = new THREE.Vector3();
+  const wetQ = new THREE.Quaternion();
+  const wetHere = {
+    top: 0, vx: 0, vy: 0, vz: 0, thin: 1,
+  };
+
+  /* The height of the water a craft at (x, y, z) would go into, and -Infinity
+   * where there is none or something dry stands over it: a jetty, a boat, a
+   * bank, the bottom of a dock with no water let in. */
+  function wetLevel(x, y, z) {
+    const top = view.water.at(x, z, y);
+    if (top === -Infinity) {
+      return top;
+    }
+    const deck = view.colliders ? view.colliders.topAt(x, z, Math.max(y, top), 0.1) : -Infinity;
+    if (deck > top + WET_LIP || view.height(x, z, Math.max(y, top)) > top + WET_LIP) {
+      return -Infinity;
+    }
+    return top;
+  }
+
+  function wetTick(dt) {
+    const sea = view && view.downhill && view.downhill.wet ? view.downhill : null;
+    if (!sea && !(view && view.water)) {
       return;
     }
     if (poseLock || launchStaging || mode !== 'flight' || ui.screen !== 'flight') {
       return;
     }
-    if (wetCardAt && performance.now() > wetCardAt) {
+    if (sea && wetCardAt && performance.now() > wetCardAt) {
       wetCardAt = 0;
       if (!fightRoundOn()) {
         view.filmGame.film.reset();
@@ -7887,23 +7951,180 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     }
     if (landed) {
+      wetOver = false;
       return;
     }
-    const hit = sea.hit ? sea.hit(pCurr.x, pCurr.y, pCurr.z) : null;
-    if (!hit && !sea.wet(pCurr.x, pCurr.y, pCurr.z)) {
+    const hit = sea && sea.hit ? sea.hit(pCurr.x, pCurr.y, pCurr.z) : null;
+    if (hit) {
+      wetCrash();
+      sea.splash(pCurr.x, pCurr.y, pCurr.z);
+      adoptSpawn();
+      resetCraft();
+      notice = { text: 'You clipped a surfer! Back to the point.\nClose is good. That was closer.', untilMs: performance.now() + 2800 };
       return;
     }
-    feelImpact(6, 'ground');
+    simPosToThree(stateCurr[4], stateCurr[5], stateCurr[6], wetV);
+    wetV.applyQuaternion(qSpawn);
+    const s = Math.min(0.1, (dt * 1.5) / 1000);
+    const foot = restW() * 1.2;
+    const y = pCurr.y + Math.min(0, wetV.y) * s - foot;
+    if (sea) {
+      if (!sea.wet(pCurr.x + wetV.x * s, y, pCurr.z + wetV.z * s)) {
+        return;
+      }
+    } else {
+      const top = wetLevel(pCurr.x, pCurr.y, pCurr.z);
+      if (top === -Infinity || pCurr.y - foot > top + 0.12) {
+        wetOver = true;
+      }
+      if (!wetOver || !(y <= top)) {
+        return;
+      }
+    }
+    /* Its own turn, about its right, its up and its back. */
+    wetW.set(-stateCurr[12], stateCurr[13], -stateCurr[11]);
+    wetCrash();
+    dunk = new Dunk({
+      p: pCurr, v: wetV, q: qPrev, w: wetW,
+      mass: typeof sim.e.sim_bf_debug === 'function' ? sim.e.sim_bf_debug(51) || 0.71 : 0.71,
+      across: 0.29 * (CRAFT_R / DUNK_R),
+      scale: WORLD_SCALE,
+    });
+    dunkSea = sea ? sea.flow() : (x, yy, z, out) => {
+      const top = view.water.at(x, z, yy);
+      out.top = top === -Infinity ? dunk.level : top;
+      out.vx = 0;
+      out.vy = 0;
+      out.vz = 0;
+      out.thin = 1;
+    };
+    dunk.level = sea ? pCurr.y - foot : view.water.at(pCurr.x, pCurr.z, pCurr.y);
+    landed = true;
+    takingOff = false;
+    poseLock = true;
+    if (sea) {
+      notice = { text: 'In the drink! Back to the point.\nThe lip comes down faster than it looks.', untilMs: performance.now() + 2800 };
+    }
+  }
+
+  /* The five inch's CRAFT_R, which quadBody's own is measured by. */
+  const DUNK_R = 0.174;
+
+  /* What a crash into it counts as, wherever a crash is counted. */
+  function wetCrash() {
     flightStats.noteCrash();
     counterCrash(true);
-    sea.splash(pCurr.x, pCurr.y, pCurr.z);
-    if (view.filmGame.film.running) {
+    chaseBail();
+    if (career) {
+      career.crash();
+    }
+    if (view.filmGame && view.filmGame.film && view.filmGame.film.running) {
       view.filmGame.film.finish(simTimeMs, 'crash');
     }
-    wetCardAt = performance.now() + 2600;
-    adoptSpawn();
-    resetCraft();
-    notice = { text: hit ? 'You clipped a surfer! Back to the point.\nClose is good. That was closer.' : 'In the drink! Back to the point.\nThe lip comes down faster than it looks.', untilMs: performance.now() + 2800 };
+    if (view.downhill && view.downhill.wet) {
+      wetCardAt = performance.now() + 2600;
+    }
+    autoResetAtMs = -1;
+    autoResetDue = false;
+    crashSeen = false;
+    propSmackSeen = false;
+  }
+
+  /*
+   * THE QUAD WHILE THE WATER HAS IT: on by the frame, into pCurr and qPrev, which
+   * is what everything after this draws. False when it has just been put back.
+   */
+  function dunkTick(dt) {
+    const s = dt / 1000;
+    if (mode === 'flight' && ui.screen === 'flight') {
+      const done = dunk.step(s, dunkSea);
+      const M = dunk.made;
+      if (M) {
+        if (view.splash && M.size > 0.12) {
+          view.splash.hit(M.x, M.y, M.z, M.vx, M.vz, M.size);
+        }
+        const u = Math.min(1, M.size / simLenToWorld(3));
+        if (typeof audio.event === 'function') {
+          audio.event('splash', null, u);
+        }
+        padRumble(u);
+        impactKick.x += IMPACT_KICK_RAD * u * 0.7;
+        impactKick.z += IMPACT_KICK_RAD * u * 0.5;
+      }
+      dunk.pose(wetP, wetQ);
+      /* A bank, a pile, a hull: it goes no further that way. */
+      if ((view.water && view.water.at(wetP.x, wetP.z, wetP.y + 1) === -Infinity)
+        || (view.colliders && view.colliders.gapAt(wetP.x, wetP.y, wetP.z, CRAFT_WORLD_R) < CRAFT_WORLD_R * 0.6)) {
+        dunk.stop();
+      }
+      if (done) {
+        dunkOver();
+        return false;
+      }
+    } else {
+      dunk.pose(wetP, wetQ);
+    }
+    pCurr.copy(wetP);
+    qPrev.copy(wetQ);
+    return true;
+  }
+
+  /*
+   * PUT BACK. On the pad, as R does it; or, with a lap or a round still going, on
+   * the nearest bank, because a lap is not lost for a swim. The pilot's own
+   * Reset to and Auto reset say what they always say.
+   */
+  function dunkOver() {
+    const at = { x: pCurr.x, y: dunk.level, z: pCurr.z };
+    dunk = null;
+    const going = race.lapStartMs != null || fightRoundOn()
+      || Boolean(career && career.owns && career.owns())
+      || Boolean(together && together.session && together.session.inRoom);
+    if (view.downhill && view.downhill.wet) {
+      adoptSpawn();
+      resetCraft();
+    } else if (ui.settings.autoReset || !going) {
+      if (!retryFromGate()) {
+        reset({ keepRound: true });
+      }
+    } else if (dryNear(at.x, at.y, at.z)) {
+      const yaw = craftHeadingYaw();
+      resetCraft({ x: restSpot.x, z: restSpot.z, surface: restSpot.surface, yaw });
+      holdUntilCentred('wet');
+      flownThisRun = true;
+      recoverGraceUntil = performance.now() + CLIP_SPAWN_GRACE_MS;
+    } else {
+      reset({ keepRound: true });
+    }
+    raceHasPrev = false;
+    stateCurr = readState();
+    statePrev = stateCurr;
+    if (view.splash) {
+      view.splash.dry();
+    }
+  }
+
+  /* The nearest dry place to set a craft down, out from (x, z): into restSpot. */
+  const DRY_REACH_M = 90;
+  function dryNear(x, level, z) {
+    if (!view.colliders) {
+      return false;
+    }
+    const keepOut = trafficOn ? (view.restKeepOut ?? null) : null;
+    for (let r = 2; r <= DRY_REACH_M; r += r < 20 ? 2 : 5) {
+      const n = Math.min(24, 8 + r);
+      for (let i = 0; i < n; i += 1) {
+        const a = (i / n) * Math.PI * 2;
+        const px = x + Math.cos(a) * r;
+        const pz = z + Math.sin(a) * r;
+        const g = recoverGroundAt(px, pz, level + 6);
+        if (g > level - 1 && g < level + 10
+          && findRestSpot(view.colliders, recoverGroundAt, restW(), px, g + 0.6, pz, null, restSpot, keepOut)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /* See autoResetAtMs. Called once a frame, after stuckTick or X may have
@@ -9316,6 +9537,11 @@ export async function boot({ loading, bootStart, mapId }) {
     const wantShared = wantId === 'built' ? sharedMap : null;
     const previousShared = view.shared || null;
     try {
+      dunk = null;
+      if (view.splash) {
+        view.splash.dispose();
+        view.splash = null;
+      }
       view.dispose();
     } catch (e) {
       /* Already gone, or the last swap never produced a world. */
@@ -9618,7 +9844,7 @@ export async function boot({ loading, bootStart, mapId }) {
 
   function beginLaunchStaging() {
     /* A replay's craft stays parked: see the takeoff in frameBody. */
-    if (!(mode === 'flight' && landed) || replayMode || infectedHeld()) {
+    if (!(mode === 'flight' && landed) || replayMode || infectedHeld() || dunk) {
       return;
     }
     if (stateCurr && plantUpZ(stateCurr) < 0) {
@@ -14079,7 +14305,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * and the throttle here, and the quad left at the top took off, sounded
      * it, and was counted as a flight without leaving the deck.
      */
-    if (mode === 'flight' && landed && !replayMode && !rideGame) {
+    if (mode === 'flight' && landed && !replayMode && !rideGame && !dunk) {
       const thr = samples.length ? samples[samples.length - 1].throttle : input.channels.throttle;
       rideGas = rideGas && liftThrottle(thr) > TAKEOFF_THROTTLE;
       if (landed && !rideGas && liftThrottle(thr) > TAKEOFF_THROTTLE) {
@@ -14724,6 +14950,16 @@ export async function boot({ loading, bootStart, mapId }) {
         qPrev.multiply(qPad);
       }
     }
+    if (dunk && !dunkTick(dt)) {
+      /* Just put back: this frame is the pad's. */
+      poseFromState(stateCurr, pCurr);
+      qPrev.copy(qSpawn);
+      groundY = startY;
+      pCurr.y = groundY + restW();
+    }
+    if (view.splash) {
+      view.splash.step(Math.min(dt, 100) / 1000);
+    }
     shell.quad.position.copy(pCurr);
     shell.quad.quaternion.copy(qPrev);
 
@@ -14906,7 +15142,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     /* After the turtle has had its look: see STUCK IS A RESET. */
     stuckTick();
-    wetTick();
+    wetTick(dt);
 
     /* Race logic runs on the rendered world position, timed on the sim
      * clock at that state: gate crossings are swept over the frame's
@@ -15127,7 +15363,7 @@ export async function boot({ loading, bootStart, mapId }) {
     for (let m = 0; m < 4; m += 1) {
       const vis = titleSpin
         ? 0.38 + input.channels.throttle * 0.42
-        : stateCurr[14 + m] * 1e-4 + (shell.quad.visible ? 0.10 : 0);
+        : (stateCurr[14 + m] * 1e-4 + (shell.quad.visible ? 0.10 : 0)) * (dunk ? dunk.spin : 1);
       shell.discs[m].rotation.y += vis;
       if (shell.blades) {
         const dir = shell.propSpin ? shell.propSpin[m] : 1;
@@ -15154,7 +15390,7 @@ export async function boot({ loading, bootStart, mapId }) {
       const camFloor = view.height(fpvPos.x, fpvPos.z, fpvPos.y - SURFACE_BIAS, fpvPos.y)
         + fpvLensClear(camFwd.y, camUp.y);
       floorRaise = 0;
-      if (fpvPos.y < camFloor) {
+      if (fpvPos.y < camFloor && !dunk) {
         floorRaise = camFloor - fpvPos.y;
         fpvPos.y = camFloor;
       }
@@ -15840,6 +16076,20 @@ export async function boot({ loading, bootStart, mapId }) {
         setNearBands(shell.camera);
       }
       view.post.render();
+      /* and what the water does to the lens, over it: nothing, and no draw, but
+       * for a quad that is in it or has just been put back */
+      if (view.splash) {
+        /* (a surfer's, too, for the second the picture goes down with them) */
+        const over = rideGame && typeof rideGame.lensLevel === 'number' ? rideGame.lensLevel : null;
+        if (over !== null && !view.splash.in) {
+          view.splash.under(1.2);
+        } else if (over === null && view.splash.in) {
+          view.splash.dry();
+        }
+        if (over !== null || ((fpvLens || rideGame) && (dunk || view.splash.running))) {
+          view.splash.drawLens(shell.renderer, shell.camera, over !== null ? over : (dunk ? dunk.level : null));
+        }
+      }
       gpuGate.submitted(performance.now());
       if (drawn.tell !== null) {
         drawn.tell();
@@ -16151,7 +16401,7 @@ export async function boot({ loading, bootStart, mapId }) {
          * craft's own height finds the deck the quad is UNDER rather than
          * the road it is over, and the readout prints a negative altitude
          * under the overbridge. See SURFACE_BIAS. */
-        altitude: (p.y - view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y)) / life,
+        altitude: dunk ? 0 : (p.y - view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y)) / life,
         /* Null on an airframe whose OSD has no speed, and the readout goes.
          * See osdSpeed in configs/airframes.js: it went because the whoop's
          * plant is the five inch's and the number was the plant's. Flown
@@ -16159,7 +16409,7 @@ export async function boot({ loading, bootStart, mapId }) {
          * number is the world's, through the scale, so it is the real one
          * and it shows, as it does in the houses. */
         speedKph: life !== 1 || WORLD_SCALE !== 1 || airframeById(runAirframe).osdSpeed
-          ? simLenToWorld(speed) * 3.6 / life : null,
+          ? simLenToWorld(dunk ? dunk.speed : speed) * 3.6 / life : null,
         throttle: input.channels.throttle,
         flightMode: (turtleWait || turtleFlip.active) ? 'turtle' : (angleModeOn ? 'angle' : 'acro'),
         /* No damage model, so nothing to count down. How much this run has
@@ -16193,7 +16443,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * back: the slider fades while it is true and the card retires when
        * it goes false. A radio or gamepad moving the sticks in the air is
        * the pilot answering the card without a pointer. */
-      const aloft = !landed && !launchStaging && !poseLock && !turtleWait && !turtleFlip.active;
+      const aloft = Boolean(dunk) || (!landed && !launchStaging && !poseLock && !turtleWait && !turtleFlip.active);
       ui.setAirSlider(true, aloft, {
         airMs: airtimeMs,
         padFlying: aloft && !input.isKeyboardPrimary()
@@ -19013,6 +19263,13 @@ export async function boot({ loading, bootStart, mapId }) {
    * measure, which is the only way a scale error gets caught by a check
    * rather than by a reviewer's eye. Harness only. */
   window.__mapScene = () => view.scene;
+  window.__water = () => view.water;
+  /* The quad while water has it, and what that has made of it. */
+  window.__dunk = () => (dunk ? {
+    t: dunk.t, level: dunk.level, y: pCurr.y, speed: dunk.speed, spin: dunk.spin, E: dunk.hit.E, size: dunk.hit.size, wet: dunk.wetAt >= 0,
+  } : null);
+  window.__wetLevel = (x, y, z) => (view.water ? wetLevel(x, y, z) : -Infinity);
+  window.__dryNear = (x, y, z) => (dryNear(x, y, z) ? { ...restSpot } : null);
   /* Dan's ear, on a RaceGOW room (src/maps/dan/), or null. Harness only. */
   window.__judge = () => view.judge ?? null;
   /* The three.js namespace, so a measurement in the page can build a Box3
@@ -19926,7 +20183,7 @@ export async function boot({ loading, bootStart, mapId }) {
     r.up.x = careerVec.x;
     r.up.y = careerVec.y;
     r.up.z = careerVec.z;
-    r.landed = landed;
+    r.landed = landed && !dunk;
     /*
      * ON THE GROUND WITH THE MOTORS TURNING, which `landed` is not: the perch
      * parks a craft only once the throttle is back under the takeoff latch,

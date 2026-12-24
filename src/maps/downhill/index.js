@@ -67,7 +67,9 @@ import { buildGrowth } from './growth.js';
 import { drawWindows } from './windows.js';
 import { LandBins, landPaint } from './land.js';
 import { depthFirst } from './first.js';
-import { SKIES, gradeOf, lightOf } from './light.js';
+import {
+  GRASS_CODE, SKIES, gradeOf, lightOf,
+} from './light.js';
 
 /* The judge's slot for this page's own rider; the guests' follow it. */
 const SELF = 32;
@@ -712,7 +714,13 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     waits: () => self.on || riders.friendOut(),
   };
   const clear = sightOf(C.parts, ground);
+  map.waterAt = C.waterAt || null;
+  map.waters = (ground.trenches || []).filter((t) => t.water).map((t) => ({
+    ring: [[t.x0, t.z0], [t.x1, t.z0], [t.x1, t.z1], [t.x0, t.z1]], y: t.floor, hue: 0x3e8a86,
+  }));
   map.downhill = {
+    /* what an opaque thing writes in this pipeline's alpha */
+    code: GRASS_CODE,
     /* one of a room's riders this frame, and the frame's end */
     guest(id2, pose, handle, now) {
       riders.guestPut(id2, pose, handle, now);

@@ -83106,3 +83106,9 @@ Walked every page of the four games by a pad alone and by the keys alone: all pa
 LATENCY: no change. A button on a menu sheet and one row on the pause list.
 
 RUN: minigames-check hands, pattern passed (before these two changes); after them menu, tracks, ride, drive, surf, film, afterpause, frontdoor all passed, lint:i18n and lint:preload passed, together-shots host, door, downhill, surfroom, gt, drive all passed but the same "Try again" one in door. A phone probe saw the Back, and a host probe changed a room's track from the pause. Not run: verify.
+
+## 2026-12-24: the film table's Change track is the host's
+
+In a room, a guest filming a ground game was offered "Change track" on the round's table; picking one only said "Only the host can move the room." The row is now the host's, as the pause and the room page have it. LATENCY: no change. Also walked the four games on a phone held upright, set up to results and Leave: nothing blocked.
+
+RUN: minigames-check film, driftbots all passed. No guest's table was driven in a browser.

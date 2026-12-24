@@ -596,6 +596,9 @@ export function buildPlace({ low = false } = {}) {
     { kind: 'wasen', x: -96, z: 206, yaw: -2.9, paint: 0 },
     { kind: 'wasen', x: 150, z: 196, yaw: -0.6, paint: 0, roam: { r: 34, speed: 1.6 } },
     { kind: 'launch', x: 34, z: 224, yaw: 2.9, paint: 0 },
+    /* two on the way (./fleet.js CLOSE), lifted over the shoulder ahead of whoever is on it */
+    { kind: 'mark', x: -262, z: -82, yaw: 0.6, close: true },
+    { kind: 'mark', x: -6, z: 88, yaw: 0.6, close: true },
     { kind: 'mark', x: 54, z: 226, yaw: 0.3 },
     { kind: 'mark', x: -20, z: 218, yaw: 1.2 },
     { kind: 'mark', x: -128, z: 200, yaw: 0.8 },

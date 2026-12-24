@@ -30,7 +30,7 @@ import {
   KITS, ropeGeometry, skiGeometry, surferGeometry,
 } from './surfer.js';
 import {
-  BONES, FEET, WIDE as POSE,
+  BONES, FEET, FORES, SHINS, THIGHS, UPPERS, WIDE as POSE, WRISTS,
   FW, HEAD,
 } from './body.js';
 import { asks, Moves } from './moves.js';
@@ -81,6 +81,9 @@ const FEEL = 1.1;
 /* and how far back the water leaves it, m */
 const TAIL = 1;
 const NOSE_UP = 0.109;
+/* The bones a pilot's own eyes are kept clear of, from one's end to another's,
+ * and how far from the middle of it, m. */
+const CLEAR = [0, 1].flatMap((i) => [[THIGHS + i, SHINS + i, 0.36], [SHINS + i, FEET + i, 0.34], [UPPERS + i, FORES + i, 0.3], [FORES + i, WRISTS + i, 0.28]]).flat();
 const TAIL_UP = 0.038;
 const SPAN = 0.12;
 /* from how near, m. */
@@ -226,7 +229,7 @@ export function buildSurfers(at, low = false) {
     mesh.onAfterShadow = (r, o, camera, shadow, g) => all_(r, null, camera, g);
     group.add(loose);
     return {
-      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, t: NaN }, { up: 0, t: NaN }], fall: null, kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
+      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, t: NaN }, { up: 0, t: NaN }], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -677,13 +680,22 @@ export function buildSurfers(at, low = false) {
       }
     }
     f.roll += clamp(ease(f.roll, to, riding ? 26 : 12, dt) - f.roll, -ROLLS * dt, ROLLS * dt);
-    const { roll } = f;
+    /* and a board at speed is never still: the chop on the face is in the nose
+     * of it and in its rails, a degree or so, the quicker the more */
+    const chat = riding && !tow && !q.tube ? 0.024 * clamp(((q.rel || 0) - 8) / 14, 0, 1) : 0;
+    const roll = f.roll + chat * Math.sin(t * 17.3 + 2 * i) * Math.sin(t * 5.9 + i);
     const c = Math.cos(roll);
     const s = Math.sin(roll);
     /* right rail down is +: up tips toward the right */
     P.copy(Y).multiplyScalar(c).addScaledVector(Z, s);
     Z.multiplyScalar(c).addScaledVector(Y, -s);
     Y.copy(P);
+    if (chat > 0) {
+      const nod = chat * (Math.sin(t * 21.1 + i) * Math.sin(t * 7.7) + 0.4 * Math.sin(t * 12.7 + 2 * i));
+      P.copy(X);
+      X.addScaledVector(Y, nod).normalize();
+      Y.addScaledVector(P, -nod).normalize();
+    }
     /* a planing board is a finger's breadth in the water and not on it */
     const up = air ? 0.05 : 0.06;
     /* it is swung round about its tail, where its water comes off it, and laid
@@ -702,6 +714,11 @@ export function buildSurfers(at, low = false) {
     if (down) {
       M.elements[13] += heaped(f.heap[0], q.x + Y.x * WAIST, q.y + Y.y * WAIST, q.z + Y.z * WAIST, t);
     }
+    /* (what is worked out for the lens is from where they are, and they are
+     * drawn swung round from there by up to a metre) */
+    f.from[0] = M.elements[12] - q.x;
+    f.from[1] = M.elements[13] - q.y;
+    f.from[2] = M.elements[14] - q.z;
     f.mesh.matrix.copy(M);
     f.mesh.matrixWorldNeedsUpdate = true;
     f.mesh.visible = true;
@@ -815,12 +832,14 @@ export function buildSurfers(at, low = false) {
       spray.put(t, q.x - q.fx * b + rx * side * 0.26, q.y - q.fy * b + ry * side * 0.26 + 0.05, q.z - q.fz * b + rz * side * 0.26,
         q.vx * 0.72 + rx * side * out + q.nx * up, q.vy * 0.5 + ry * side * out + q.ny * up + 0.6, q.vz * 0.62 + rz * side * out + q.nz * up, size, life, streak);
     };
-    const side = lean > 0 ? -1 : 1;
+    /* (straight along it, off the rail that is down the face) */
+    const run = riding && q.state !== DOING.tow ? clamp(((q.rel || 0) - 9) / 13, 0, 1) : 0;
+    const side = hard > 0.04 ? (lean > 0 ? -1 : 1) : (ry > 0 ? -1 : 1);
     const up = lean * dir > 0 ? 3.4 : 6.5;
     {
       /* the water a turn throws is one sheet of it off the outside rail
        * (./spray.js), out, up, and on a little the way the board is going */
-      const much = hard > 0.04 ? Math.min(1, hard * 3) : 0;
+      const much = Math.max(hard > 0.04 ? Math.min(1, hard * 3) : 0, 0.3 * run);
       const o = side * (2.2 + 7 * hard) * much;
       const v = (1.2 + up * hard) * much;
       const on = 0.22 * (q.rel || 0) * much;
@@ -862,12 +881,16 @@ export function buildSurfers(at, low = false) {
         f.dunked = true;
         const v = Math.min(26, Math.hypot(q.vx - 0.5 * brk.speed, q.vy, q.vz));
         const top = Math.min(D.top, y + 1);
-        const n = Math.round((low ? 0.7 : 2.2) * v) + 4;
+        const n = Math.round((low ? 0.7 : 1.5) * v) + 5;
         for (let k = 0; k < n; k += 1) {
-          const a = r() * 6.283;
-          const out = v * (0.1 + 0.3 * r());
-          const big = r();
-          spray.put(t, x + Math.cos(a) * 0.4, top, z + Math.sin(a) * 0.4, q.vx * 0.45 + Math.cos(a) * out, 1.5 + v * (0.2 + 0.4 * r()), q.vz * 0.35 + Math.sin(a) * out, 0.12 + (0.2 + 0.035 * v) * big * big, 0.6 + 0.03 * v + 0.5 * r(), r() < 0.5);
+          /* a ring of it, each a sheet with claws to it leaning out the way it
+           * went, and a few drops higher: in puffs it was a small cloud */
+          const a = (k * 6.283) / n + 0.8 * r();
+          const sheet = k % 4 > 0;
+          const out = v * (sheet ? 0.2 + 0.12 * r() : 0.1 + 0.25 * r());
+          const wide = 0.5 + 0.035 * v;
+          spray.put(t, x + Math.cos(a) * wide, top, z + Math.sin(a) * wide, q.vx * 0.45 + Math.cos(a) * out, 1.5 + v * (sheet ? 0.24 + 0.22 * r() : 0.4 + 0.4 * r()), q.vz * 0.35 + Math.sin(a) * out,
+            sheet ? 0.45 + 0.06 * v * (0.4 + 0.6 * r()) : 0.07 + 0.09 * r(), 0.7 + 0.03 * v + 0.4 * r(), true);
         }
       }
     }
@@ -1384,6 +1407,10 @@ export function buildSurfers(at, low = false) {
         const key = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
         m.onBeforeCompile = (sh, r) => {
           was.call(m, sh, r);
+          /* nor is a knee cut open by coming too near it: what is nearer than
+           * the lens begins is drawn where it begins */
+          sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  gl_Position.z = max( gl_Position.z, -0.999 * gl_Position.w );`);
           sh.fragmentShader = sh.fragmentShader.replace('vec3 dhVd = normalize( vViewPosition );', `/* a head the lens is inside of is not drawn over it */
     if ( dot( vViewPosition, vViewPosition ) < 0.02 ) discard;
     vec3 dhVd = normalize( vViewPosition );
@@ -1426,10 +1453,10 @@ export function buildSurfers(at, low = false) {
       }
       peek = on;
     },
-    /* Where the pilot's own eyes are from their board, in the world's own
+    /* Where the pilot's own eyes are from where they are, in the world's own
      * directions, as they were last drawn; into `out` (three numbers). */
     eyes(out) {
-      const { mesh, moves } = all[SELF];
+      const { mesh, moves, from } = all[SELF];
       const e = mesh.matrix.elements;
       const o = HEAD * FW;
       const { F } = moves;
@@ -1437,9 +1464,55 @@ export function buildSurfers(at, low = false) {
       const y = F[o + 1] + 0.09 * F[o + 10] + 0.02 * F[o + 7];
       const z = (F[o + 2] + 0.09 * F[o + 11] + 0.02 * F[o + 8]) * (dir < 0 ? -1 : 1);
       for (let i = 0; i < 3; i += 1) {
-        out[i] = e[i] * x + e[4 + i] * y + e[8 + i] * z;
+        out[i] = from[i] + e[i] * x + e[4 + i] * y + e[8 + i] * z;
       }
       return out;
+    },
+    /*
+     * AND KEPT OUT OF THEIR OWN LIMBS. Crouched as far as they go they have a
+     * knee by each ear, and a lens in there is in a sleeve or has a shin cut
+     * open across it. So `p`, from them as `eyes` has it, is moved clear
+     * of every bone of an arm and a leg, over it sooner than round it.
+     */
+    clear(p) {
+      const { mesh, moves, from } = all[SELF];
+      const e = mesh.matrix.elements;
+      const { F } = moves;
+      const side = dir < 0 ? -1 : 1;
+      const big = e[4] * e[4] + e[5] * e[5] + e[6] * e[6];
+      const px = p[0] - from[0];
+      const py = p[1] - from[1];
+      const pz = p[2] - from[2];
+      let x = (e[0] * px + e[1] * py + e[2] * pz) / big;
+      let y = (e[4] * px + e[5] * py + e[6] * pz) / big;
+      let z = ((e[8] * px + e[9] * py + e[10] * pz) / big) * side;
+      for (let turn = 0; turn < 3; turn += 1) {
+        for (let i = 0; i < CLEAR.length; i += 3) {
+          const a = CLEAR[i] * FW;
+          const b = CLEAR[i + 1] * FW;
+          const ux = F[b] - F[a];
+          const uy = F[b + 1] - F[a + 1];
+          const uz = F[b + 2] - F[a + 2];
+          const k = Math.max(0, Math.min(1, ((x - F[a]) * ux + (y - F[a + 1]) * uy + (z - F[a + 2]) * uz) / (ux * ux + uy * uy + uz * uz || 1)));
+          const dx = x - F[a] - ux * k;
+          const dy = y - F[a + 1] - uy * k;
+          const dz = z - F[a + 2] - uz * k;
+          const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          const off = CLEAR[i + 2] - l;
+          if (off > 0) {
+            const up = dy + 0.5 * CLEAR[i + 2];
+            const m = off / (Math.sqrt(dx * dx + up * up + dz * dz) || 1);
+            x += dx * m;
+            y += up * m;
+            z += dz * m;
+          }
+        }
+      }
+      z *= side;
+      for (let i = 0; i < 3; i += 1) {
+        p[i] = from[i] + e[i] * x + e[4 + i] * y + e[8 + i] * z;
+      }
+      return p;
     },
     /* the pilot's figure, in another of the kits */
     wear(i) {

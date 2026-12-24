@@ -140,7 +140,7 @@ const CSS = `
 /* six of them on a phone held upright were three rows deep under the yellow one */
 @media (max-width: 480px) { .gs.is-setup .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gs.is-setup .gs-more:has(> button:nth-child(5)) button { font-size: clamp(11.5px, 3.1vw, 14px); overflow-wrap: anywhere; } }
 @media (max-width: 480px) { .gs.is-wide:not(.is-setup) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; } }
-@media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } .gs .gs-more button { font-size: 12px; padding-inline: 1px; } }
+@media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } .gs .gs-more button { font-size: 11.5px; letter-spacing: -.03em; padding-inline: 1px; } .gs.is-tight .gs-pips { margin: 2px 0 0; } .gs.is-tight .gs-pips i { height: 9px; } }
 /* The results of all four games are one row of four under the go button: a
    second row of two pushed what the run had to say off the bottom of a short
    window, and off a phone */

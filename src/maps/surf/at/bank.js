@@ -781,6 +781,9 @@ function place({ low }) {
   /* ---- on the water ---- */
   const BELL = [266, 370];
   const fleet = [
+    /* two on the way (../fleet.js CLOSE), lifted over the shoulder ahead of whoever is on it */
+    { kind: 'mark', x: -82, z: -42, yaw: 0.6, close: true },
+    { kind: 'mark', x: -10, z: 9, yaw: 0.6, close: true },
     { kind: 'mark', x: 370, z: 410, yaw: 0.5 },
     { kind: 'mark', x: 300, z: 420, yaw: 1.4 },
     { kind: 'bell', x: BELL[0], z: BELL[1], yaw: 0.4 },

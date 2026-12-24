@@ -1186,6 +1186,9 @@ function place({ low, coast }) {
 
   /* ---- who is in the water ---- */
   const fleet = [
+    /* two on the way (../fleet.js CLOSE), lifted over the shoulder ahead of whoever is on it */
+    { kind: 'mark', x: -28, z: 18, yaw: 0.6, close: true },
+    { kind: 'mark', x: 170, z: 145, yaw: 0.6, close: true },
     { kind: 'mark', x: 142, z: 320, yaw: 0.6 },
     { kind: 'mark', x: 200, z: 300, yaw: 1.5 },
     { kind: 'folk', people: B.people, at: [120, 100] },

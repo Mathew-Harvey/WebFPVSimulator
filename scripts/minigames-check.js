@@ -962,6 +962,13 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     check('with every take\'s reel and grade', /REEL/.test(table) && /GRADE/.test(table), table.slice(0, 160));
     const top = await ev(`${G} const r = g.standings(); return r.length === 4 && r[0].reel >= r[1].reel && (g.winner < 0 || g.winner === r[0].slot);`);
     check('the best reel is first, and the winner', top);
+    /* The other tracks of this game, from the table, and Back is the table. */
+    await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Change track').click(); return 1;");
+    check('the table offers this game\'s other tracks, the quad paused under them', await until("return document.querySelectorAll('.tp-card').length > 1 && window.__ui.screen === 'paused'", 8000));
+    /* the page is deaf for a moment, so the press that opened it cannot close it */
+    await sleep(800);
+    await page.tap('Escape');
+    check('and Back is the flying again, the table up', await until("return !document.querySelector('.tp-card') && window.__ui.screen === 'flight' && !document.querySelector('.df-result').classList.contains('is-off')", 8000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const over = await ev("return window.__ui.items().map((i) => i.label).join(',')");
     check('the pause has the round\'s results', over.split(',').includes('Results'), over);
@@ -1129,7 +1136,7 @@ async function sceneRide() {
     const medals = await ev("return [document.querySelectorAll('.ride-done .ride-medals span').length, document.querySelectorAll('.ride-done .ride-medals .is-won').length, document.querySelector('.ride-done .ride-medals + .gs-line').textContent];");
     check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
-    check('and the ways on, the ride first', ways === 'Ride again, Set up, Watch your film, Leave', ways);
+    check('and the ways on, the ride first', ways === 'Ride again, Set up, Watch your film, Change track, Leave', ways);
     /* Ten splits down a short window pushed the last buttons off the panel's
      * foot (2026-12-23, the longer tracks). */
     await page.cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -3317,7 +3324,7 @@ async function sceneSurf() {
     const panel = await ev(`${R} return r.hud.panel.textContent;`);
     check('with the heat on them, and the way to the film', /Watch your film/.test(panel) && /Surf again/.test(panel), panel.slice(0, 200));
     const acts = await ev("return [...document.querySelectorAll('.surf-res .gs-acts button')].map((b) => b.textContent).join();");
-    check('and the buttons every game has, in their order', acts === 'Surf again,Set up,Watch your film,Leave', acts);
+    check('and the buttons every game has, in their order', acts === 'Surf again,Set up,Watch your film,Change track,Leave', acts);
     const lit = () => ev("const b = document.querySelector('.surf-res .is-pick'); return b ? b.textContent : '';");
     check('a pad is on Surf again first', await lit() === 'Surf again', await lit());
     await hit(15);
@@ -4351,7 +4358,7 @@ async function sceneGtTouch() {
  * THE PAUSE IS ONE LIST FOR EVERY GAME ON THE GROUND (GROUND in
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
-const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Leave, While you play, Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?(Best laps, )?Film from a quad, Settings$/;
+const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Change track, Leave, While you play, Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?(Best laps, )?Film from a quad, Settings$/;
 
 /*
  * THE REST OF THE SIMULATOR BESIDE THE GAMES: what a pilot who came to fly

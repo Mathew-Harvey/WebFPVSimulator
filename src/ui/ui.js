@@ -15792,12 +15792,26 @@ export class Ui {
       }
       return;
     }
+    /* From the filming round's table the quad is still in the air under the
+     * page, and the sticks that pick a track would fly it: it is paused. */
+    const flying = this.screen === 'flight';
+    if (flying) {
+      this.act('pause');
+      this.show('paused');
+    }
     const to = await this.trackOver(game, { at: this.settings.map, only: true });
-    if (!to || (this.screen !== 'paused' && this.screen !== 'flight')) {
+    if (this.screen !== 'paused' && this.screen !== 'flight') {
       return;
     }
-    if (to.map === this.settings.map) {
-      this.act('resume');
+    /* Back, or the track they are already on: where they were, which from the
+     * table is in the air with the table up. */
+    if (!to || to.map === this.settings.map) {
+      if (to || flying) {
+        this.act('resume');
+        if (flying && this.onFilm) {
+          this.onFilm('results');
+        }
+      }
       return;
     }
     if (this.roomInfo) {

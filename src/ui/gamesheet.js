@@ -95,10 +95,6 @@ const CSS = `
 .gs-more { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
 .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gs:is(.is-wide, .is-two) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-/* The results of all four games are one row of four under the go button,
-   wherever there is the width for it: a second row of two pushed what the run
-   had to say off the bottom of a short window */
-@media (min-width: 481px) { .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .gs-foot.is-results .gs-more button { font-size: 13.5px; padding-inline: 3px; } }
 .gs-foot:has(+ .gs-keys) { padding-bottom: 12px; } .gs-foot + .gs-keys { margin: 0 0 18px; }
 .gs-foot button::after { display: inline-block; margin-left: 8px; padding: 2px 5px; font: 900 11px/1.1 var(--ui-font); font-style: normal; vertical-align: 1px; color: var(--cream); background: var(--i); }
 @media (hover: hover) { .gs:not(.is-padded) .gs-foot button[data-key]::after { content: attr(data-key); } }
@@ -137,6 +133,13 @@ const CSS = `
 /* four white buttons across a phone cut the word on the third */
 @media (max-width: 480px) { .gs.is-wide:not(.is-setup) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; } }
 @media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } .gs .gs-more button { font-size: 12px; padding-inline: 1px; } }
+/* The results of all four games are one row of four under the go button: a
+   second row of two pushed what the run had to say off the bottom of a short
+   window, and off a phone */
+.gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gs .gs-foot.is-results .gs-more button { font-size: 13.5px; padding-inline: 3px; }
+@media (max-width: 480px) { .gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { gap: 6px; } .gs .gs-foot.is-results .gs-more button { font-size: 12px; padding-inline: 1px; } }
+@media (max-height: 480px) { .gs .gs-foot.is-results .gs-more button { font-size: 12px; } }
 /* a phone held upright: under the two buttons the shell keeps in the corner,
    which lay over the name of the place */
 @media (max-width: 640px) and (min-height: 481px) {

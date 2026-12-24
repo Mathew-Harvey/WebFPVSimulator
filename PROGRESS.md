@@ -82078,3 +82078,20 @@ not more. No new per frame work beyond one class toggle on a note.
 
 Found and left: the OSD still says "RUN Free" while filming; the "Keep it flying" support popup still appears over
 the Mini games page after Leave (as before this); on a landscape phone the film round's flight tip can stay up.
+
+### Later the same day, after playing the four side by side on a desktop and a phone
+
+- The filming round's table offers "Change track"; Back from that track list is the flying again with the table up,
+  the quad paused while the list is open.
+- Results: one row of four in all four games, at every width. A second row of two pushed the bike's card off a
+  portrait phone (ridetouch: the results fit the glass, 33 and 37 px over) and two of the surf's goals off a short
+  window.
+- Checks brought to the new rows (Change track between Set up and Leave; the results' five buttons) and two added:
+  the table's Change track and its Back.
+
+Checks: `minigames-check --only=film,surffilm,surfsave,gtfilm,driftbots,downhill,gtquad,menu,afterpause,overpause,fit`
+passed; `ride,drive,gt,surf,surftouch,drivetouch,gttouch,ridetouch` had 8 failures (the old row lists and the phone
+fit above), fixed, and `ride,ridetouch,drive,gt,surf,driftbots,downhill,gtquad` then passed bar the table's Back
+pressed too soon in the new check, which passes with the wait (`driftbots`, `downhill`, `gtquad`). `lint:i18n` passed.
+`lint:shell` has the same 8 failures as the release branch without this work. Not run: `npm run verify`, the Steam
+repack. Headless software GL throughout; nobody has flown it.

@@ -3282,9 +3282,9 @@ export class Drive {
     this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
     const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
     if (from) {
-      this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from);
+      this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from, p[P.roll]);
       if (this.dh.guests && this.dh.guests.fx) {
-        this.dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from);
+        this.dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from, p[P.roll]);
       }
     }
   }

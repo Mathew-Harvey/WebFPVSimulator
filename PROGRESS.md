@@ -83965,6 +83965,8 @@ From a look at the last push on a real PC, by the thread that has one.
   lens, and until there are enough of them to close in, each stood alone: solid, round, with road between. In the
   chase each is now drawn out along that line by as much as lies between it and the next, narrower by as much, and
   lets more of the road through until the slide has gone on a while (`src/car/fx.js`, A SHORT SLIDE IS A TRAIL).
+- **Smoke on a banked road was sliced along a straight line.** What is put outward of the tyre was put out level, and at
+  Palmera the road out there is higher. It follows the lean of the road under the car now (`uWay.z`).
 - What went wrong: only drawn out, and not narrower, it was a third more smoke on Low and three quarters more on High.
 - Five browsers of my own picture tools had been left running since the afternoon, one of them because of an
   environment variable of mine that broke its timeout. Stopped. Any timing taken here since 16:13Z had them beside it.

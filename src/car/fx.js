@@ -71,8 +71,8 @@ const VERT = /* glsl */ `
   attribute vec3 aTint;
   uniform float uNow;
   uniform float uSee;     /* how far the driver's own car is from their lens, m, or 0 */
-  uniform vec3 uCar;      /* and where its middle is, and the way it points */
-  uniform vec2 uWay;
+  uniform vec3 uCar;      /* and where its middle is */
+  uniform vec3 uWay;       /* the way the car points, and how the road under it leans, a rise for every metre to its left */
   uniform vec3 uFill;
   uniform vec3 uShade;
   uniform float uVeil;    /* how much of the picture the smoke round the lens takes */
@@ -213,8 +213,12 @@ const VERT = /* glsl */ `
           /* and in a long one some go out to the edge of the road and some
            * hardly at all, or there is a lane swept clean behind the car */
           float wide = 1.0 + uPall * ( 1.4 - 2.5 * fract( aLook.z * 9.7 ) );
+          float put = mvPosition.x;
           mvPosition.x += clamp( ( mvPosition.x - 0.5 * ( lo + hi ) ) / 0.7, -1.0, 1.0 ) * PLUME * wide * smoothstep( 0.9, 3.4 - 1.2 * uPall, back );
-          vec3 road = mvPosition.xyz - up * high;
+          /* and out there a banked road is higher, or lower, than under the
+           * wheel it came from: put out level, it was sliced off by the road
+           * along a straight line */
+          vec3 road = mvPosition.xyz - up * ( high + uWay.z * door.x * ( mvPosition.x - put ) );
           float room = max( 0.0, foot - road.y );
           float past = max( lo - road.x, road.x - hi );
           float free = smoothstep( see + 1.1, see + 2.4, far );
@@ -630,7 +634,7 @@ export class CarFx {
         uWind: { value: new THREE.Vector2(0.8, 0.45) },
         uGlow: { value: new THREE.Color(light) },
         uCar: { value: new THREE.Vector3() },
-        uWay: { value: new THREE.Vector2(1, 0) },
+        uWay: { value: new THREE.Vector3(1, 0, 0) },
         uFill: { value: new THREE.Color(light) },
         uShade: { value: new THREE.Color(shade) },
         uInk: { value: new THREE.Color(ink) },
@@ -1138,14 +1142,14 @@ export class CarFx {
   }
 
   /* The car that is driven, seen from `eye`: nothing is drawn over it. */
-  clearOf(x, y, z, hx, hz, eye) {
+  clearOf(x, y, z, hx, hz, eye, roll = 0) {
     const dx = x - eye[0];
     const dy = y + 0.6 - eye[1];
     const dz = z - eye[2];
     this.see = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const U = this.material.uniforms;
     U.uCar.value.set(x, y + 0.6, z);
-    U.uWay.value.set(hx, hz);
+    U.uWay.value.set(hx, hz, roll);
   }
 
   dispose() {

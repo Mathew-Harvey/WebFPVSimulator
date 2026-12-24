@@ -468,9 +468,9 @@ export class Take {
   thin(p) {
     const { fx, dh, cams } = this.D;
     const c = cams.cam;
-    fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], c, p[P.roll]);
+    fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], c, p[P.roll], p[P.pitch]);
     if (dh.guests && dh.guests.fx) {
-      dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], c, p[P.roll]);
+      dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], c, p[P.roll], p[P.pitch]);
     }
   }
 

@@ -2389,6 +2389,7 @@ async function sceneDrive() {
     check('it names the bend, and what to do there', /bend 3.*post/.test(said[4][0]) && /bend 5.*paint/.test(said[4][1]), said[4].join(' | '));
     check('the best slide of a run is called out however small, and a lesser one is not', said[5].join(' ') === '+320 +950', said[5].join(' '));
     check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Drift angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
+    check('and which bends to win it back at', /Bend by bend\s*1/.test(panel), panel.slice(0, 300));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
     check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));
@@ -2407,6 +2408,21 @@ async function sceneDrive() {
     await page.tap('KeyR');
     check('R is the line again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden;`, 5000));
     check('with the best run beside it as a ghost', await ev(`${R} return Boolean(r.ghostRun && r.ghostRun.total === ${run.total});`));
+    /* HOW IT STANDS AGAINST THE BEST, bend by bend, while there is a run to save */
+    const split = JSON.parse(await ev(`${R} const kept = (r.best.at || []).length; const S = r.splits; const o = { kept, places: S.places.length, held: Boolean(S.best) }; const H = r.hud; const under = () => [H.under.className, H.under.textContent];
+      r.begin('run'); r.held = false; r.countSaid = 0; r.state = 'run'; o.first = under(); const b = S.best.slice(); S.best = b.map(() => 99); r.me.went = S.places[0] + 1; r.frame(16.7, null, false); o.down = under();
+      S.best = b.map(() => -5); r.me.went = S.places[1] + 1; r.frame(16.7, null, false); o.up = under(); for (let i = 0; i < 170; i += 1) r.frame(16.7, null, false); o.after = under();
+      const ink = () => { const c = H.mapG.canvas; const d = H.mapG.getImageData(0, 0, c.width, c.height).data; let q = 0; for (let i = 0; i < d.length; i += 4) q = (q * 31 + d[i] * 3 + d[i + 1]) | 0; return q; };
+      H.fresh(); const bare = ink(); H.mark(0, 1); const lit = ink(); H.fresh(); o.map = [bare !== lit, ink() === bare]; r.held = true; r.grid(); return JSON.stringify(o);`));
+    check('the best keeps how it stood at every bend', split.places > 1 && split.kept === split.places && split.held, JSON.stringify(split));
+    check('a run is told where it is down on it and where it is up, and then it is as it was', /is-down/.test(split.down[0]) && /down on your best/.test(split.down[1]) && /is-up/.test(split.up[0]) && /up on your best/.test(split.up[1]) && split.after[0] === '' && !/on your best/.test(split.after[1]), JSON.stringify(split));
+    check('a post that is met is lit on the map till the lap is new', split.map[0] && split.map[1], split.map.join(' '));
+    /* round the wrong way after a spin: it is said, and not to who backs out of a wall */
+    const wrong = JSON.parse(await ev(`${R} const { at } = await import('/src/game/drift/course.js'); r.begin('run'); r.held = false; r.countSaid = 0; r.state = 'run'; const hands = r.readHands; r.readHands = () => Object.assign(r.me.input, { throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0 });
+      const c = r.me.car; const told = []; const say = r.say; r.say = (t) => { told.push(t); }; const p = at(r.C, r.me.on.s + 30, 0, {});
+      const go = (h, v) => { told.length = 0; c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx * h, hz: p.hz * h, speed: v }); for (let i = 0; i < 100; i += 1) r.frame(16.7, null, false); return told.includes('Wrong way'); };
+      const o = [go(-1, 14), go(1, 14), go(1, -6)]; r.say = say; r.readHands = hands; r.held = true; r.grid(); return JSON.stringify(o);`));
+    check('the wrong way round is said, and only then', wrong[0] && !wrong[1] && !wrong[2], wrong.join(' '));
     /* A crash is what the hit makes of it (src/car/tumble.js), and the car is
      * bent where it was hit, live and in the film alike. */
     const crash = JSON.parse(await ev(`${R} const { at } = await import('/src/game/drift/course.js');
@@ -2428,8 +2444,14 @@ async function sceneDrive() {
     check('the film starts with a whole car and ends with the same bent one', crash.whole === 0 && crash.filmN === crash.n && crash.film === crash.live && crash.belly, JSON.stringify(crash));
     check('and the next run is in a whole one', crash.again);
     /* tandem: both halves and the verdict on the two of them */
+    await ev("const m = await import('/src/game/minievents.js'); window.__told = []; m.onMini((e) => { if (e.kind === 'battle') window.__told.push(e.win); }); return 1;");
     const one = JSON.parse(await ev(drive('battle')));
     check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));
+    /* ahead at half way was told as a battle won, and its trophy came up over
+     * the second run of one that was lost */
+    check('and half way is not a battle won', await ev(`${R} const was = r.score; const at = r.round; const say = (a, b) => { r.score = [[{ total: a[0] }, { total: a[1] }], b && [{ total: b[0] }, { total: b[1] }]]; r.round = b ? 1 : 0; return r.tally(); };
+      const half = say([42.3, 42]); const lost = say([42.3, 42], [9.8, 64.4]); const won = say([30, 40], [60, 41]); r.score = was; r.round = at;
+      return window.__told.length === 0 && !half.won && !half.last && !lost.won && lost.last && won.won;`));
     const led = await ev(`${R} return r.leading;`);
     /* a key in the first moments of a page is the end of the run's, not its answer */
     await sleep(400);

@@ -160,9 +160,12 @@ export default {
 };
 
 /* THE START GANTRY: two posts and a lattice over the straight, the name on
- * both sides of it. */
+ * both sides of it. Thirty metres past the line and not eight: at eight the
+ * lens went under it at a crawl, and the board and the lattice, cut by the top
+ * of the picture, were the first second of the game. From here the whole name
+ * is in the picture on the line, and it goes over at 65 km/h in a blink. */
 function gantry(K) {
-  const F = K.at(20.6, 40, 13.6, 53.1);
+  const F = K.at(39.8, 50.7, 32.8, 63.8);
   const L = 14.9;
   const W = 'dhWhite';
   for (const u of [0, L]) {

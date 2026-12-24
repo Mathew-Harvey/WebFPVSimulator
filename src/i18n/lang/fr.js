@@ -7524,5 +7524,9 @@ export default {
 "151wsn0": "Braque à gauche, maintenant !",
 "1mx53ob": "Garde {0} enfoncé et reste sur les gaz",
 "n7r15o": "Garde-le braqué et reste sur les gaz",
-"1qwdjcb": "Termine un passage de drift avec au moins une glisse."
+"1qwdjcb": "Termine un passage de drift avec au moins une glisse.",
+"5xl2so": "{0} d'avance sur ton record",
+"1iwrmw3": "{0} de retard sur ton record",
+"1ppa1is": "À égalité avec ton record",
+"167wpwa": "Virage par virage"
 };

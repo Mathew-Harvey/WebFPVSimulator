@@ -39,6 +39,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
@@ -283,6 +284,30 @@ const loadingSrc = await readFile(join(root, 'src/ui/loading.js'), 'utf8');
     !stray,
     stray ? 'boot() is still called at module scope and still throws' : 'boot.js owns the entry',
   );
+}
+
+/*
+ * NOTHING AT THE TOP OF THE PAGE IS ASKED ":has()" WHILE A QUAD FLIES. One
+ * rule for a menu, `html:has(...) .frame-top`, had the browser work out the
+ * style of everything on the page again for each digit that changed on the
+ * screen, sixteen times a second on every map: 0.35 ms a frame of 2.7
+ * (PROGRESS.md, 2026-12-24). Such a rule is all right behind a class that is
+ * only there with its menu, on the root itself or on what the rule is for.
+ */
+{
+  const files = readdirSync(join(root, 'src'), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => join('src', f));
+  const bad = [];
+  for (const f of ['index.html', ...files]) {
+    const text = readFileSync(join(root, f), 'utf8');
+    for (const m of text.matchAll(/(?<![\w.#-])(?:html|body|:root|#ui)(?::has\(|:not\([^)]*\):has\()[^{};]*/g)) {
+      for (const one of m[0].split(/,(?![^(]*\))/)) {
+        if (/^\s*(html|body|:root|#ui):/.test(one) && !/\.screen-courses\.is-gamepick > \*\s*$/.test(one)) {
+          bad.push(`${f}: ${one.trim().slice(0, 80)}`);
+        }
+      }
+    }
+  }
+  check('no rule asks the top of the page ":has()" in flight', bad.length === 0, bad.length ? bad.join(' | ') : 'only behind a menu\'s own class');
 }
 
 const w = Math.max(...rows.map((r) => r[0].length));

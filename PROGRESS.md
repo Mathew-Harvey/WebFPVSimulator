@@ -82427,3 +82427,13 @@ A third time round, a real race of twelve at six circuits, looked at from the se
 
 CHECKS: minigames-check gt, gtwheel (a new check on the rows), gttouch, fit, all passed; lint:preload. verify not run.
 LATENCY: none added. Six fewer rows are written from the seat, and nothing here runs in quad flight.
+
+Checks for the sixth push, on the joined tree: `npm run verify` 18 of 18 that can run here; every minigames-check scene the
+join touches (menu, afterpause, hands, fit, film, tracks, gt, gtfilm, gttouch, gtwheel, drive, drivetouch, drivewheel,
+drivecircuit, ride, ridetouch, ridetrack, rideedges, ridebreaks, rideloads, downhill, surf, surffilm); together-shots gt,
+drive, drivecircuit, rounds, downhill, ridemove; check:gt, drift, driftroom, filmed, lists, ride, rides, loud, downhill;
+lint:preload, lint:i18n and undefined names, all PASS. Later than the scenes that had passed by then came a last join of the
+running order that ends above the cockpit's mirror, with gt, gtwheel and gttouch run by its own thread and gt again here.
+NOT passing: check:drive ends 2484 passed, 3 failed, all three about a robot beginner on the middle help over what is a whole
+lap now (Yamagiri Pass, The Lookout, and two averages of knocks a run). It is with the drift thread, and no threshold was
+touched. lint:input fails two lines on this machine at about nine frames a second and is being compared with the last version.

@@ -84565,3 +84565,22 @@ Latency: none added, the same quads with another number in them. Not run: `npm r
   twelve sides on seven tracks: whole from all of them. A post by the start line passes in front of it for a moment at three of them, as one did before.
 
 Latency: none, it is the page before a run. Not run: `npm run verify`.
+
+## 2026-12-24 20:31Z, bikes: the two halls of Sakamichi Steps
+
+Watching a whole film of the free track, the rider was in every one of 24 stills and two things still read as blocks nobody
+finished: the white boxes stacked in the ice house, and the plain blue and red cloths at the ends of both halls.
+
+- Ice house: the boxes are foam fish boxes now, with a lid that stands proud, two straps and the market's fish on the side the
+  bikes pass (`foam()` in `hall()`, `src/maps/downhill/town.js`).
+- Both halls: the cloths hang in four widths from a rod with a crest, and the board over each end has words on its back too, which
+  is the side a rider looks at all the way through.
+- Covered market: a second cloth hangs over each stall and what it sells is painted on the front.
+
+What went wrong: on the right hand stalls the second cloth lay in the same plane as the first and lost, because the near side of a
+stall is its far number there. It is brought forward on both sides now. And the first way of counting the cost took moving frames
+from four browsers at once and swung by more than the change; everything built was counted instead.
+
+Latency: nothing in the input path or the flight loop. By count of all that is built: Low 433,262 triangles to 433,620, Medium
+2,152,710 to 2,158,408, the same number of meshes on both. Lids, straps, rods and the second cloth are left out on Low. A count is
+a proxy, not a time on a card.

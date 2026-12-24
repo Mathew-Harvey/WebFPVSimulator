@@ -162,7 +162,7 @@ async function film(t) {
       for (let i = 0; i < 90 && u.screen !== 'flight'; i += 1) await C.step(1);
       if (!window.__ride()) u.onRide('start'); return 1;`);
     await page.until('(window.__capture.step(1), Boolean(window.__ride()))', 60000);
-    await ev(`const s = document.createElement('style'); s.textContent = '#ui, .gs, #loading { visibility: hidden !important; }'; document.head.append(s); window.__capture.hide({ hud: true }); await window.__capture.step(2); return 1;`);
+    await ev(`const s = document.createElement('style'); s.textContent = '#ui, .gs, .mini-toast, #loading { visibility: hidden !important; }'; document.head.append(s); window.__capture.hide({ hud: true }); await window.__capture.step(2); return 1;`);
     const up = await ev(`window.__T = await import('/scripts/lib/teaserpage.js'); return window.__T.play(${JSON.stringify(t.game)}, ${JSON.stringify(set)});`);
     const cuts = lengthen(moments || USUAL[t.game].map(([cam, seconds], i) => ({ at: up.best[i % up.best.length], cam, seconds })));
     console.log(`${t.id}: ${(up.ms / 1000).toFixed(1)} s played by ${((Date.now() - began) / 1000).toFixed(0)} s${up.pick ? `, wave ${up.pick.k} hand ${up.pick.seed}${up.pick.things ? `, ${up.pick.seconds.toFixed(1)} s: ${up.pick.things.join(', ')}` : ''}` : ''}${moments ? '' : ', no file of moments: its own'}`);

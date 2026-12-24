@@ -70,7 +70,7 @@ export const FORE = 0.255;
 export const ANKLE = [-0.105, 0.112, 0.004];
 export const WRIST = [-0.068, 0.038, -0.004];
 export const NECK = [0.075, 0.075, 0];
-export const SKULL = [0.135, 0.185, 0];
+export const SKULL = [0.06, 0.128, 0];
 const SADDLE = 0.925;
 
 const N = BONES.length;
@@ -334,30 +334,9 @@ export function stand(M, p, steer = 0, roll = 0) {
   let cx = SHOULDER[0] + p.chestX;
   let cy = SHOULDER[1] + p.chestY;
   const cz = p.chestZ;
-  /* OFF IT, in a fall: hands and feet let go of the bike, the body goes on
-   * ahead of it down the trail and lies along that, limbs anyhow */
-  const f = p.fall || 0;
-  if (f > 0) {
-    hx += 1.35 * f;
-    hy += (0.62 - hy) * f;
-    cx += (hx + 0.44 - cx) * f;
-    cy += (0.8 - cy) * f;
-    for (let i = 0; i < 2; i += 1) {
-      const s = i ? -1 : 1;
-      const [wr, an] = [wri[i], ank[i]];
-      const to = [cx + (i ? 0.34 : 0.1), cy + (i ? 0.2 : -0.38), cz + s * 0.3];
-      const at1 = [hx - (i ? 0.72 : 0.5), hy - (i ? 0.02 : 0.42), hz + s * 0.16];
-      for (let q = 0; q < 3; q += 1) {
-        wr[q] += (to[q] - wr[q]) * f;
-        an[q] += (at1[q] - an[q]) * f;
-      }
-      turned(M, at(BONE.handR + i), wr[0] - WRIST[0], wr[1] - WRIST[1], wr[2] - s * WRIST[2], s * 0.12, -0.5 * (1 - f), s * 0.1);
-      turned(M, at(BONE.footR + i), an[0] - ANKLE[0], an[1] - ANKLE[1], an[2] - s * ANKLE[2], -s * 0.3 * f, -0.9 * f, 0);
-    }
-  }
   /* over the saddle or behind it, never in it */
   const low = SADDLE + p.heave + p.tilt * hx;
-  if (hy < low && f === 0) {
+  if (hy < low) {
     const by = low - hy;
     hx -= by * 1.1;
     hy = Math.max(hy, low - clamp((-0.4 - hx) * 1.6, 0, 0.2));
@@ -448,6 +427,152 @@ export function stand(M, p, steer = 0, roll = 0) {
   return M;
 }
 
+/*
+ * THE RIDER OFF THE BIKE (./tumble.js): `at` is thirteen joints in the bike's
+ * own frame, hips, shoulders, the middle of the head, elbows, wrists, knees and
+ * ankles, the right hand one of each pair first, and every bone of the rider
+ * is laid between them over what stand() made of M. `u` from 0 to 1 is how far
+ * the hands and feet have come off the bike, whose turn they had.
+ */
+const U = [0, 0, 0];
+const R3 = [0, 0, 0];
+const B3 = [0, 0, 0];
+const jo = (at0, i, out) => {
+  out[0] = at0[i * 3];
+  out[1] = at0[i * 3 + 1];
+  out[2] = at0[i * 3 + 2];
+  return out;
+};
+const unit = (v) => {
+  const l = 1 / (Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1);
+  v[0] *= l;
+  v[1] *= l;
+  v[2] *= l;
+  return v;
+};
+/* A bone at p with x along `a` turned by `by` about z, z nearest `c`. */
+function along(M, o, p, a, c, by) {
+  frameOf(M, o, p[0], p[1], p[2], a[0], a[1], a[2], c[0], c[1], c[2]);
+  const cb = Math.cos(by);
+  const sb = Math.sin(by);
+  /* z over again: `c` need not have been square to `a` */
+  for (let k = 0; k < 3; k += 1) {
+    const x = M[o + k];
+    const y = M[o + 4 + k];
+    M[o + k] = x * cb + y * sb;
+    M[o + 4 + k] = y * cb - x * sb;
+  }
+}
+/* A bone's place put so that (x, y, z) of its own is at `p`. */
+function hang(M, o, p, x, y, z) {
+  for (let k = 0; k < 3; k += 1) {
+    M[o + 12 + k] = p[k] - M[o + k] * x - M[o + 4 + k] * y - M[o + 8 + k] * z;
+  }
+}
+const KEPT = new Float64Array(9);
+function eased(M, o, u) {
+  if (u >= 1) {
+    return;
+  }
+  for (let c = 0; c < 3; c += 1) {
+    for (let k = 0; k < 3; k += 1) {
+      M[o + c * 4 + k] = KEPT[c * 3 + k] + (M[o + c * 4 + k] - KEPT[c * 3 + k]) * u;
+    }
+  }
+}
+function keep(M, o) {
+  for (let c = 0; c < 3; c += 1) {
+    for (let k = 0; k < 3; k += 1) {
+      KEPT[c * 3 + k] = M[o + c * 4 + k];
+    }
+  }
+}
+const NOD = Math.atan2(SKULL[1], SKULL[0]);
+export function lay(M, p, at0, u = 1) {
+  const hip = [jo(at0, 0, [0, 0, 0]), jo(at0, 1, [0, 0, 0])];
+  const sho = [jo(at0, 2, [0, 0, 0]), jo(at0, 3, [0, 0, 0])];
+  const H = [0, 0, 0];
+  const C = [0, 0, 0];
+  for (let k = 0; k < 3; k += 1) {
+    H[k] = (hip[0][k] + hip[1][k]) / 2;
+    C[k] = (sho[0][k] + sho[1][k]) / 2;
+    U[k] = C[k] - H[k];
+  }
+  const tall = Math.sqrt(U[0] * U[0] + U[1] * U[1] + U[2] * U[2]);
+  unit(U);
+  /* a trunk shorter than it is has a back bent in it */
+  const bow = clamp((TRUNK - tall) * 4, 0, 0.55);
+  for (let k = 0; k < 3; k += 1) {
+    R3[k] = hip[0][k] - hip[1][k];
+  }
+  square(R3, U);
+  along(M, at(BONE.pelvis), H, U, R3, 0.2 + bow);
+  along(M, at(BONE.hem), H, U, R3, 0.2 + bow);
+  for (let k = 0; k < 3; k += 1) {
+    B3[k] = hip[0][k] - hip[1][k] + (sho[0][k] - sho[1][k]) * 0.5;
+  }
+  square(B3, U);
+  const Be = at(BONE.belly);
+  along(M, Be, [(H[0] + C[0]) / 2, (H[1] + C[1]) / 2, (H[2] + C[2]) / 2], U, B3, 0);
+  const mid = 0.02 + 0.1 * bow;
+  for (let k = 0; k < 3; k += 1) {
+    M[Be + 12 + k] += M[Be + 4 + k] * mid;
+    R3[k] = sho[0][k] - sho[1][k];
+  }
+  square(R3, U);
+  const Ch = at(BONE.chest);
+  along(M, Ch, C, U, R3, -0.22 - bow);
+
+  /* THE HEAD, on the end of its neck, facing the way the chest does */
+  over(M, Ch, NECK[0], NECK[1], 0, v0);
+  jo(at0, 4, v1);
+  for (let k = 0; k < 3; k += 1) {
+    v1[k] -= v0[k];
+  }
+  unit(v1);
+  square(R3, v1);
+  along(M, at(BONE.head), v0, v1, R3, -NOD);
+
+  for (let i = 0; i < 2; i += 1) {
+    const s = i ? -1 : 1;
+    jo(at0, 11 + i, ank[i]);
+    over(M, at(BONE.pelvis), 0, -0.02, s * HIP_Z, hipJ);
+    jo(at0, 9 + i, v0);
+    within(hipJ, ank[i], (THIGH + SHIN) * 0.995);
+    const Pe = at(BONE.pelvis);
+    /* straight, a knee says nothing about which way it bends: the front */
+    limb(M, at(BONE.thighR + i), at(BONE.shinR + i), hipJ, ank[i], THIGH, SHIN, v0[0] - hipJ[0] - M[Pe + 4] * 0.03, v0[1] - hipJ[1] - M[Pe + 5] * 0.03, v0[2] - hipJ[2] - M[Pe + 6] * 0.03, 1, J);
+    const Sh = at(BONE.shinR + i);
+    const Fo = at(BONE.footR + i);
+    keep(M, Fo);
+    /* the toes hang off the shin: up it is the foot's y */
+    along(M, Fo, ank[i], [M[Sh + 4], M[Sh + 5], M[Sh + 6]], [M[Sh + 8], M[Sh + 9], M[Sh + 10]], -0.5);
+    eased(M, Fo, u);
+    hang(M, Fo, ank[i], ANKLE[0], ANKLE[1], s * ANKLE[2]);
+
+    jo(at0, 7 + i, wri[i]);
+    jo(at0, 5 + i, v0);
+    over(M, Ch, 0, -0.012, s * SHOULDER_Z, shoJ);
+    within(shoJ, wri[i], (UPPER + FORE) * 0.99);
+    limb(M, at(BONE.upperR + i), at(BONE.foreR + i), shoJ, wri[i], UPPER, FORE, v0[0] - shoJ[0] + M[Ch + 4] * 0.03, v0[1] - shoJ[1] + M[Ch + 5] * 0.03, v0[2] - shoJ[2] + M[Ch + 6] * 0.03, 1, J);
+    const Fr = at(BONE.foreR + i);
+    const Ha = at(BONE.handR + i);
+    keep(M, Ha);
+    /* the back of the hand to the back of the arm */
+    along(M, Ha, wri[i], [M[Fr], M[Fr + 1], M[Fr + 2]], [-M[Fr + 8], -M[Fr + 9], -M[Fr + 10]], 0.15);
+    eased(M, Ha, u);
+    hang(M, Ha, wri[i], WRIST[0], WRIST[1], s * WRIST[2]);
+  }
+  return M;
+}
+function square(v, u) {
+  const d = v[0] * u[0] + v[1] * u[1] + v[2] * u[2];
+  v[0] -= u[0] * d;
+  v[1] -= u[1] * d;
+  v[2] -= u[2] * d;
+  return unit(v);
+}
+
 /* Everything that is nought on a bike stood still, but for these. */
 export const REST = {
   heave: 0, tilt: 0, front: 0, rear: 0, hipX: 0, hipY: 0, hipZ: 0, chestX: 0, chestY: 0, chestZ: 0, twist: 0, lookYaw: 0, lookPitch: 0, lookRoll: 0, crank: 0, knees: 0, elbows: 0.62, sway: 0, squeeze: 0,
@@ -464,8 +589,11 @@ export const placed = (bone, x, y, z) => over(REST_AT, at(BONE[bone]), x, y, z, 
 
 /* The skin's matrices for `p`, into `out` (Float32Array, 16 a bone). */
 const NOW = new Float64Array(N * 16);
-export function pose(out, p, steer, roll) {
+export function pose(out, p, steer, roll, off = null, u = 1) {
   stand(NOW, p, steer, roll);
+  if (off) {
+    lay(NOW, p, off, u);
+  }
   const c = at(BONE.coil);
   const k = p.squeeze / LONG;
   NOW[c] *= k;
@@ -473,6 +601,21 @@ export function pose(out, p, steer, roll) {
   NOW[c + 2] *= k;
   for (let b = 0; b < N; b += 1) {
     times(out, at(b), NOW, at(b), HOME, at(b));
+  }
+  return out;
+}
+
+/* The thirteen joints ./tumble.js begins from, of the last bike posed, into
+ * `out` in the world by the bike's own matrix `W`. */
+const JOINT_OF = [['pelvis', 0, -0.02, HIP_Z], ['pelvis', 0, -0.02, -HIP_Z], ['chest', 0, -0.012, SHOULDER_Z], ['chest', 0, -0.012, -SHOULDER_Z], ['head', SKULL[0], SKULL[1], 0], ['foreR', 0, 0, 0], ['foreL', 0, 0, 0], ['handR', WRIST[0], WRIST[1], WRIST[2]], ['handL', WRIST[0], WRIST[1], -WRIST[2]], ['shinR', 0, 0, 0], ['shinL', 0, 0, 0], ['footR', ANKLE[0], ANKLE[1], ANKLE[2]], ['footL', ANKLE[0], ANKLE[1], -ANKLE[2]]];
+export function jointsNow(out, W) {
+  for (let i = 0; i < JOINT_OF.length; i += 1) {
+    const [bone, x, y, z] = JOINT_OF[i];
+    over(NOW, at(BONE[bone]), x, y, z, v0);
+    over(W, 0, v0[0], v0[1], v0[2], v1);
+    out[i * 3] = v1[0];
+    out[i * 3 + 1] = v1[1];
+    out[i * 3 + 2] = v1[2];
   }
   return out;
 }

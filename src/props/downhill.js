@@ -69,6 +69,9 @@ export const MATERIALS = {
   dhRail: { c: 0x8a8c96, tint: 0x4a4a60 },
   dhWater: { c: 0x3e8a86, tint: 0x24485a, noCast: true },
   dhPuddle: { c: 0x72868c, tint: 0x3a4652, noCast: true },
+  /* and where a break in the cloud lies in it, and the wet round its edge */
+  dhPuddleLit: { c: 0xb4c4c6, tint: 0x5a6a78, noCast: true },
+  dhPuddleEdge: { c: 0x3c2e26, tint: 0x261e28, noCast: true },
   dhWindow: { c: 0x2c3444, tint: 0x1a1e2c },
   dhWindowLit: { f: 0xffd88a, noCast: true, light: true },
   dhFrame: { c: 0xeee8da, tint: 0x8a83a8 },

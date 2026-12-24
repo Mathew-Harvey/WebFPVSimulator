@@ -633,7 +633,10 @@ function pergola(B, R, K, ground, course, leg) {
           const d = w * (i % 2 ? 0.62 : -0.62) + R.range(-0.4, 0.4);
           const x = last.p.x + (p.x - last.p.x) * u;
           const z = last.p.z + (p.z - last.p.z) * u;
-          B.ball('dhPlant', x + p.hz * d, y + 0.62, z - p.hx * d, R.range(1.0, 1.25), 0.36);
+          const r = R.range(1.0, 1.25);
+          B.trees.push({
+            kind: 'vine', x: x + p.hz * d, y: y + 0.24, z: z - p.hx * d, h: r * 0.9, r: r * 1.25, spin: i * 2.1,
+          });
         }
         for (let i = 0; i < 11; i += 1) {
           const u = (i + R.range(0.1, 0.9)) / 11;
@@ -677,7 +680,11 @@ function bamboo(B, R, K, ground, course, leg) {
         B.cap(R.chance(0.3) ? 'dhBambooPale' : 'dhBamboo', [x, y - 0.3, z], [tx, y + h, tz], R.range(0.05, 0.08), { kind: 'tree', name: 'bamboo' });
         B.dress(() => {
           if (row < 2 || R.chance(0.5)) {
-            B.ball(R.chance(0.4) ? 'dhPlant' : 'dhBambooLeaf', tx, y + h - 0.5, tz, R.range(1.0, 1.5), 0.62);
+            const kind = R.chance(0.4) ? 'cane' : 'canepale';
+            const r = R.range(1.0, 1.5);
+            B.trees.push({
+              kind, x: tx, y: y + h - 0.5 - r * 0.9, z: tz, h: r * 1.8, r: r * 1.2, spin: s * 3 + row,
+            });
           }
         });
       }

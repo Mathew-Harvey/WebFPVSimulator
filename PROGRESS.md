@@ -81583,6 +81583,48 @@ Checks that had gone stale, and so could not catch anything:
 LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
 
 
+## 2026-12-24: the bikes' trees, a crash that is physics, and a gap list closed
+
+The owner, 2026-12-23 23:50Z: "the trees in the mtb game look lowpoly, Ensure they are on point and you are proud of them , do a
+full graphical gap analysis against target art style and triage", and "in the bike game do i get thrown off the bike in a
+realistic manner". And 2026-12-24 01:12Z: "crashing should be true to phyiscs, not a canned animation".
+
+**The answer to the crash question was no.** A fall was a set of poses blended on a clock. Now nothing is posed. The rider is
+thirteen points and the bike seven, joined by lengths that hold and joints that stop (`src/maps/downhill/tumble.js`), stepped at
+240 Hz from the speed, the turn and the pitch the bike had at the moment it went wrong, on the ground that is there. The two come
+apart when the hands are pulled off and not before. The same fall falls the same way for the film and for a friend in the room.
+300 falls, thirty a track, every cause slow and fast: nobody stretches, sinks, or gets up on the wrong side of the tape
+(`check:ride`). The first version pushed the rider with a shove picked for each cause. That is a canned animation with extra
+steps, and it went the hour the owner said so.
+
+**The trees** (`src/maps/downhill/foliage.js`): boughs of drawn needles that each leave the stem at their own height, crowns of
+drawn leaves over a dark middle, and far ones as cut out cards of the same drawing, where there were stacked cones and balls.
+Mostly level to draw with the ones before: a software drawing proxy, five places a track, new against old, dhhollow Medium 837
+to 887 ms, dhedel High 987 to 991, dhedel Low 353 to 366. The most wooded, dhloup on Low, was 10 in 100 dearer; a wood a long way
+off there is now little over half its trees and has no stems, and it is 373 to 377 against 360 to 362, 4 in 100. No GPU here, so
+Input to screen on a real machine is the last word.
+
+**The gaps**, all ten tracks beside the look that was asked for, worst first, and all closed: crowns like pom poms and stacked
+plates; a weave on the far hills; grass banks one flat green, with flat stones; trail marks that repeated, and puddles with hard
+corners; crash mats and tunnels that were boxes; rock like crazy paving; ball plants in pots. The ground, rock and grass drawings
+(`skin.js`, `land.js`) are the surf's, the drift's and the GT's as well: looked at old beside new, a little richer, nothing broken.
+
+**Found by the bug sweep's random hands** (`scripts/ride-fuzz.js`): a rider who fell at two bends by turns was never put past
+either, because the count began again at each. It now goes on until the furthest is past. The first fix, a count for each leg,
+still left three hills failing, so it was not kept. Three seeds, sixty rides, all get on.
+
+Covers and teasers are shot again. The achievement pop up had been in the teasers' pictures, and is kept out (`scripts/teaser.js`).
+
+What went wrong: the first cut at the far trees' cost was at the wrong ones, twice (how far out the near ones reach, and how many
+squares there are); hiding each kind in turn found it in a minute. `check:ride`'s limit on a fall's time was of the worst of thirty by the clock,
+which is the first (the engine reading the code) and a crowded machine: it is now the middle one, of the program's own time, and
+three times tighter, 0.5 ms and not 1.6. The two player check fails on an old board beside it (a missing address), and passes with NET_BOARD at this release's.
+
+LATENCY: nothing in the path from the hands to the bike. The fall is worked out only while one is down, 0.1 ms a frame here and 1.3
+at the first fall. Draws
+and triangles: see above, about level, and at most 4 in 100 on the most wooded track on Low, by proxy.
+
+
 ## 2026-12-24: drift crashes are what the hit makes of them, and one body for both car games
 
 The owner, 2026-12-24 01:12Z: "crashing should be true to phyiscs, not a canned animation - for all mini games". And at
@@ -81759,6 +81801,25 @@ The light under the water goes down further with the sky now: on the dock at dus
 That is a colour and was changed after the checks above, so it was looked at on the dock and in the pool, with `check:water -- --maps=dock`
 run again after it and the others not.
 
+## 2026-12-24: crashes, water, the Leaderboard and the bikes' new look go to `test` together
+
+- Joined in the release branch: the car crashes (GT and drift, 927a4c74), what falls in the water (surf, 814c7e4c), the
+  Leaderboard on the track pages (f3ab09b4) and the bikes' trees, falls, graphics, covers and teasers (e9a0df35). One
+  conflict that was not this file, `src/maps/downhill/index.js`: the water a hill has and what a fall lands on, both kept.
+- Checks on the joined tree are at the end of this entry. Main is on hold as before.
+
+Checks on the joined tree (6375d836): `check:ride` 467 of 467, `check:water` on the hill and the dock, and before the bikes on
+five maps and the surf spots, `check:logos` 16 of 16, `lint:preload`, `minigames-check` for ride, ridetouch, rideedges,
+ridebreaks, rideloads, ridetrack, downhill, film, hands-dhsteps, load, tracks and the achievements of all four games,
+`together-shots` for downhill, ridemove, live, gt, drive and rounds, and `npm run verify`, 18 of 18 that can run here. Before
+the bikes and the water were in: drive, drivetouch, drivecircuit, hands-drhoshi, gt, gtcrash, anywhere; before the bikes:
+surf, surftouch, hands-surf. No person has played it.
+
+LATENCY: none for a quad but one look at how high the water is, a frame, on a map with water. The bikes' new trees, counted a
+pass against what was on `test` (9524e838): fewer triangles on every one looked at on Low and Medium (dhloup 48 thousand
+against 56, dhkaiser 56 against 66), and draws level (dhloup 16.7 against 16.3, dhkaiser 33 against 30.3 on Low). The bikes'
+thread timed Plan du Loup about 4% dearer on Low, drawn in software, and has it in hand. There is no GPU here.
+
 
 ## 2026-12-24: the bug sweep before the four games go to main, second part
 
@@ -81780,8 +81841,8 @@ Three new checks, all with a seed to go back to:
 - `check:monkey`: any key, any pad button and any button on the page, in the four games. `check:anyhands`: any hands at all on
   every car, bike and board, on every track there is, in Node. `check:pagemonkey`: any press on the menus and the builder, with
   no error, no number in a track that is not one, and Undo and Redo that come back to the same track.
-- `check:anyhands` is red for the bikes here until their thread's next hand over: a rider in Manual could be put back where they
-  fell for ever. Their fix passes it, five pairs of hands.
+- `check:anyhands` was red for the bikes when it was written: a rider in Manual could be put back where they fell for ever. The
+  bikes' thread had just mended that for itself, and all ten hills pass with their work in, five pairs of hands.
 
 Checks that were wrong themselves, and so could not catch anything:
 

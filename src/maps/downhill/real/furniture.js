@@ -178,9 +178,17 @@ export function fence(B, K, s0, s1, side, out, { rails = 2, net = false, h = 1.1
 export function pad(B, K, x, z, way, y, m = 'dhNavy', w = 0.95, h = 1.7) {
   const across = left(way);
   B.dress(() => {
-    B.slab(m, x, y + 0.02, z, across, w, h, 0.3);
-    for (const u of [0.3, 0.72]) {
-      B.slab('dhWhite', x, y + h * u, z, across, w + 0.02, 0.07, 0.32);
+    /* three cushions, each fuller in its middle, and a strap round the waist
+     * between them: one flat block of it read as a yellow door */
+    const part = h / 3;
+    for (let i = 0; i < 3; i += 1) {
+      const u = y + 0.02 + part * i;
+      B.slab(m, x, u + 0.03, z, across, w, part - 0.06, 0.24);
+      B.slab(m, x, u + 0.075, z, across, w - 0.1, part - 0.15, 0.34);
+      if (i) {
+        B.slab('dhWire', x, u - 0.03, z, across, w - 0.03, 0.06, 0.2);
+        B.slab('dhWhite', x, u - 0.022, z, across, 0.11, 0.044, 0.25);
+      }
     }
   });
 }
@@ -238,6 +246,13 @@ export function tunnel(B, K, s0, s1, { h = 2.9, m = 'dhConcrete', face = 'dhConc
       const q = spot([c.x, c.z], way, 0, v);
       B.slab(m, q[0], low - 0.6, q[1], way, b - a + 0.1, y - low + h + 0.6, 0.4, { name: 'tunnel' });
     }
+    /* a footing along each wall, where it meets the ground */
+    B.dress(() => {
+      for (const v of [half - 0.1, 0.1 - half]) {
+        const q = spot([c.x, c.z], way, 0, v);
+        B.slab(face, q[0], low - 0.4, q[1], way, b - a + 0.1, y - low + 0.62, 0.24);
+      }
+    });
     B.slab(m, c.x, y + h, c.z, way, b - a + 0.1, thick, half * 2 + 0.8, { name: 'tunnel' });
     if (k === 0 || k === n - 1) {
       const e = K.at(k === 0 ? s0 : s1, 0);

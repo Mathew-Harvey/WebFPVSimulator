@@ -891,7 +891,7 @@ export async function publishCurrentCourse({ doc, author, origin, courseName }) 
     const posted = await trySend(working);
     rememberPublish(working, posted, board, author);
     writeAutosave(working);
-    return { posted, doc: working, forked: false };
+    return { posted, doc: working, forked: false, board };
   } catch (e) {
     if (!e || !e.conflict) {
       throw e;
@@ -926,7 +926,7 @@ export async function publishCurrentCourse({ doc, author, origin, courseName }) 
     commit();
     rememberPublish(plain, posted, board, author);
     writeAutosave(plain);
-    return { posted, doc: plain, forked: true };
+    return { posted, doc: plain, forked: true, board };
   }
 }
 

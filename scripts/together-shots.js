@@ -2575,7 +2575,11 @@ async function sceneKeys() {
     await page.evaluate("(() => { window.__ui.show('freestyle'); return 1; })()");
     await page.until("document.querySelector('.wp-rooms') !== null", 30000);
     await wait(300);
-    for (let i = 0; i < 4; i += 1) { await page.tap('ArrowUp'); await wait(120); }
+    /* As many as it takes: the maps have grown past four rows of panels. */
+    const zone = () => page.evaluate("(document.querySelector('[data-zone]') || { dataset: {} }).dataset.zone || ''");
+    let ups = 0;
+    for (; ups < 60 && await zone() !== 'rail'; ups += 1) { await page.tap('ArrowUp'); await wait(120); }
+    check('Up gets to the shelves from the map that is up', await zone() === 'rail', `${ups} presses`);
     for (let i = 0; i < 6; i += 1) { await page.tap('ArrowRight'); await wait(120); }
     await shot('picker-rooms-key');
     check('Right past the last shelf is the Rooms tab', await page.evaluate("document.querySelector('.wp-rooms').classList.contains('is-focus')"));

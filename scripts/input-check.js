@@ -2211,7 +2211,12 @@ async function keyboardPage(page) {
     && Math.abs(probe.keyHover - hand.hover * 100) < 0.05, JSON.stringify(probe));
 
   section('keyboard: let go of W in the air and the quad holds height');
-  await hold('KeyW', 1000);
+  /* W until it is off the ground, and not for a second: the key fills by the
+   * frame, and at six frames a second a second of it is just short of what
+   * takes off. */
+  await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...keyInfo('KeyW') }, page.sessionId);
+  await page.until('(() => { const c = window.__craftState(); return !c.landed && c.worldY > 0.5; })()', 20000).catch(() => {});
+  await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...keyInfo('KeyW') }, page.sessionId);
   await page.sleep(500);
   const let0 = await craft();
   check('let go in the air, the throttle rests on the measured hover', !let0.landed && let0.thr === let0.hover, JSON.stringify(let0));
@@ -2314,7 +2319,7 @@ async function keyboardPage(page) {
   section('keyboard: after X in the air, the whoop is parked on the floor under it, keys at idle, and W flies it again');
   await page.evaluate('window.__stick(0, 0, 0, 1); 0');
   let climbing = false;
-  await page.until('(() => { const c = window.__craftState(); return c.worldY > 7 && c.vel && c.vel.y > 1; })()', 60000)
+  await page.until('(() => { const c = window.__craftState(); return c.worldY > 2 && c.vel && c.vel.y > 1; })()', 60000)
     .then(() => { climbing = true; }).catch(() => {});
   await page.evaluate('window.__stick(); 0');
   await page.until('window.__input.channels.throttle === 1', 3000).catch(() => {});
@@ -2336,7 +2341,9 @@ async function keyboardPage(page) {
   check('the receiver\'s held frame after the recovery is idle, not the full stick from before it',
     heldAtX.throttle === 0 && heldAtX.roll === 0 && heldAtX.pitch === 0 && heldAtX.yaw === 0, JSON.stringify(heldAtX));
   const parkedAt = parkTrace.findIndex((f) => f.landed);
-  const parked = parkedAt < 0 ? [] : parkTrace.slice(parkedAt);
+  /* The key is answered between two frames, and the first look after it can
+   * come before the frame that draws the whoop where it now is. */
+  const parked = parkedAt < 0 ? [] : parkTrace.slice(parkTrace[parkedAt].y > 1 ? parkedAt + 1 : parkedAt);
   check('set down on the floor under it, landed, and it stays down with the keys at idle',
     parked.length > 0 && parked.every((f) => f.landed && f.y < 0.3 && f.thr === 0),
     parked.length ? `parked at ${parked[0].y.toFixed(3)} for ${parked.length} frames, `

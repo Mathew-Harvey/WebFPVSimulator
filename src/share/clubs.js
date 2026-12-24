@@ -211,7 +211,9 @@ export async function manageClub(code, body) {
 /* A lap on a board track, sent to every joined club that races it. Called
  * from an idle turn. Answers the names of the clubs where it was a best,
  * with `failed`: [{ name, why }] for each club that refused it or did not
- * answer, so the pilot is told (2026-12-19: a refusal used to vanish here). */
+ * answer, so the pilot is told (2026-12-19: a refusal used to vanish here).
+ * In whole milliseconds, which is all a board took: a lap's clock falls
+ * between two of them, so until 2026-12-24 every lap was refused. */
 export async function postClubLap({ trackId, lapMs, threeMs = null, edition = 'web' }) {
   const clubs = clubsRacing(trackId);
   const bests = [];
@@ -220,7 +222,7 @@ export async function postClubLap({ trackId, lapMs, threeMs = null, edition = 'w
     try {
       // eslint-disable-next-line no-await-in-loop
       const out = await call(`/${c.code}/times`, {
-        key: raterKey(), track: trackId, lapMs, threeMs: threeMs || undefined, edition,
+        key: raterKey(), track: trackId, lapMs: Math.round(lapMs), threeMs: threeMs ? Math.round(threeMs) : undefined, edition,
       });
       if (out.improved) {
         bests.push(c.name);

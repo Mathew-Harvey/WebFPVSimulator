@@ -66,6 +66,22 @@ export async function answerQuadPicker(page, timeoutMs = 120000) {
   await page.tap('Enter');
 }
 
+/*
+ * NO BROWSER LEFT BEHIND. A check stopped in the middle, by a time limit or
+ * by Ctrl C, used to leave its Chromium drawing the last page for ever, and
+ * three of those had every later check on the machine running at half speed
+ * and some of them red for it (2026-12-24).
+ */
+const running = new Set();
+for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGHUP', 129]]) {
+  process.once(signal, () => {
+    for (const p of running) {
+      p.kill('SIGKILL');
+    }
+    process.exit(code);
+  });
+}
+
 export function keyInfo(code) {
   if (/^Key[A-Z]$/.test(code)) {
     const ch = code.slice(3);
@@ -227,6 +243,9 @@ export async function openPage({
     ...args,
     'about:blank',
   ]);
+
+  running.add(proc);
+  proc.once('exit', () => running.delete(proc));
 
   let stderrBuf = '';
   const wsUrl = await new Promise((resolve, reject) => {

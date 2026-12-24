@@ -41,6 +41,8 @@
     "check:downhill": "node scripts/downhill-check.js",
     "check:ride": "node scripts/ride-check.js",
     "check:rides": "node scripts/rides-selftest.js",
+    "check:posts": "node scripts/posts-check.js",
+    "check:turtle": "node scripts/turtle-check.js",
     "check:lists": "node scripts/lists-check.js",
     "check:surf": "node scripts/surf-check.js",
     "check:water": "node scripts/water-check.js",

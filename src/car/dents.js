@@ -762,6 +762,12 @@ export class Dents {
       part = halve(part);
     }
     map.generateMipmaps = auto;
+    /* The renderer still takes the paint to be where it left it, if what it
+     * drew last wears it as well: a part that broke off, or the car's own
+     * belly. It is not, and the whole car was black for this one picture. To
+     * be given the target it already has makes it look again, and that is all
+     * it does. */
+    renderer.setRenderTarget(renderer.getRenderTarget(), renderer.getActiveCubeFace(), renderer.getActiveMipmapLevel());
   }
 
   /* What to draw it as, near and from far off. */

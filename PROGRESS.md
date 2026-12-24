@@ -84236,3 +84236,9 @@ fewer a frame. The covers and cards of all ten tracks are new, with the crowd's 
 right and going where it should, and its front wheel stood out to the left of the picture, so it read as steering out of the corner it leans into. It comes in later and
 steeper now: 8 degrees there, and a hairpin's as before, looked at on Steinbock and Pic de l'Ours. THE WISTERIA over Sakamichi's lane was three smooth eggs on
 a string. It is ropes of petals (`ropeOf` in nature.js), at a quarter of the triangles. Low has none, as before.
+
+**19:55Z, the bikes: the film's lenses and the banners.** Two stills in sixteen of a whole film of Raijin Ridge were the back of a banner with a helmet going along
+the top. A fixed lens asks whether the solids let it see the rider (`sideShot` in ride.js), and all that is solid in a barrier is two rails, which hide nothing. It
+asks about the banner between them now, down to the bike's axles (`behindBanner`), and a place behind one counts against it as somebody's head does. How
+often the bike was behind one, of 20 places along each stretch: Sakamichi 25 in 100 before and 3 after, Raijin 23 and 1, the eight copies 0 to 3 both.
+It is asked once a stretch, in a film, so nothing is asked while riding. rideloads has a check of it on each hill it loads.

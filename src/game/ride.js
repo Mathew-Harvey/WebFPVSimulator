@@ -91,6 +91,32 @@ function inWay(lens, to, q) {
   return u < 0.97 && ex * ex + ez * ez < (far < 1.5 ? 1.2 : 0.2) && y < q.y + 2 && y > q.y - 0.3;
 }
 
+/* Whether a banner stands between a lens and a bike: `runs` are the barriers'
+ * own lines, their feet, and a banner is a metre high. The solids there are
+ * two rails, which hide nothing, so a lens set down low behind one had a
+ * helmet going along the top of a sheet for its picture. */
+function behindBanner(lens, to, runs) {
+  const [ax, az] = [lens[0], lens[2]];
+  const [dx, dz] = [to[0] - ax, to[2] - az];
+  for (const pts of runs) {
+    for (let i = 1; i < pts.length; i += 1) {
+      const [p, q] = [pts[i - 1], pts[i]];
+      const [ex, ez] = [q.x - p.x, q.z - p.z];
+      const n = dx * ez - dz * ex;
+      if (n > -1e-6 && n < 1e-6) {
+        continue;
+      }
+      const u = ((p.x - ax) * ez - (p.z - az) * ex) / n;
+      const v = ((p.x - ax) * dz - (p.z - az) * dx) / n;
+      /* down to the bike's axles, not only to the rider's chest */
+      if (u > 0 && u < 1 && v >= 0 && v <= 1 && lens[1] + (to[1] - 0.6 - lens[1]) * u < p.y + (q.y - p.y) * v + 1.02) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /* This browser's own bests, one a course a mode: { ms, splits }. A track laid
  * out again is another track: a best with another number of splits in it was
  * ridden on the old one, and nobody would ever beat it. */
@@ -2961,6 +2987,7 @@ export class Ride {
     const y = this.course.rideH(mid);
     const see = [0.5, 0.06, 0.94, 0.28, 0.72].map((u) => this.over(zone.s0 + long * u));
     const by = (this.dh.heads || []).filter((q) => (q.x - at.x) ** 2 + (q.z - at.z) ** 2 < 900);
+    const banners = (this.dh.banners || []).filter((pts) => pts.some((q) => (q.x - at.x) ** 2 + (q.z - at.z) ** 2 < 2500));
     let pick = null;
     let least = 1.5;
     for (const up of [1.6, 3.4, 6, 9]) {
@@ -2976,6 +3003,8 @@ export class Ride {
               lost += k ? 1 : 2;
             } else if (by.some((q) => inWay(c, see[k], q))) {
               lost += 0.4;
+            } else if (behindBanner(c, see[k], banners)) {
+              lost += 0.5;
             }
           }
           if (lost < least) {

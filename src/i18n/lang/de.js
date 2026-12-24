@@ -7476,5 +7476,9 @@ export default {
 "1fywp01": "Du führst mit {0}",
 "2ijehv": "Runde vorbei",
 "133mdng": "Die Tabelle der Runde, über dem Flug. F macht dasselbe.",
-"1vetdb": "Eine andere Strecke dieses Spiels."
+"1vetdb": "Eine andere Strecke dieses Spiels.",
+"kh4j8b": "Jag den Autos nach, oder pausiere und wähle Selbst fahren.",
+"1xljcx0": "Jag den Autos nach, oder pausiere und wähle Selbst fahren.",
+"1y5h9zw": "Jag den Fahrern nach, oder pausiere und wähle Selbst fahren.",
+"1r9s2yd": "Jag den Surfern nach, oder pausiere und wähle Surf selbst."
 };

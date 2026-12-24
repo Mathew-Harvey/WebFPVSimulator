@@ -238,6 +238,13 @@
         .screen-paused .menu-stage { margin-top: 10px; }
         .screen-paused .row { padding-top: 5px; padding-bottom: 5px; }
       }
+      /* A phone on its side: the list starts right under the heading, so the
+         way out of a mini game is in sight with the four rows above it
+         (2026-12-24). The room below is measured to fit, fitMenuHeight. */
+      @media (max-height: 480px) {
+        .screen.screen-paused h2 { margin-bottom: 0; }
+        .screen.screen-paused .menu-stage { margin-top: 2px; }
+      }
       /* contain: layout style on the two blocks whose numbers change in
          flight, so a new number lays out its own block and nothing around
          it. */

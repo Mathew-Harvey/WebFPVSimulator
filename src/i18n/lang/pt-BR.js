@@ -7476,5 +7476,9 @@ export default {
 "1fywp01": "Você lidera por {0}",
 "2ijehv": "Rodada encerrada",
 "133mdng": "A tabela da rodada, por cima do voo. F faz o mesmo.",
-"1vetdb": "Outra pista deste jogo."
+"1vetdb": "Outra pista deste jogo.",
+"kh4j8b": "Persiga os carros, ou pause e escolha Corra você mesmo.",
+"1xljcx0": "Persiga os carros, ou pause e escolha Dirija você mesmo.",
+"1y5h9zw": "Persiga os ciclistas, ou pause e escolha Desça você mesmo.",
+"1r9s2yd": "Persiga os surfistas, ou pause e escolha Surfe você mesmo."
 };

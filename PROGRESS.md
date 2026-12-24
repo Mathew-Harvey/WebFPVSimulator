@@ -82032,3 +82032,35 @@ end early / in both car games i should be more obviouse how to turn assits up or
 wheel and pedals set up , i can't see it there like in the drift game. / fix all these push to test an di'll re try"
 
 Five threads have them: surf, bikes, menus, GT and drift. They join here and go to `test` in one push.
+
+## 2026-12-24: the owner's notes on the mini game menus and the film window
+
+The owner, after playing the four games on `test` (relayed): "in the menus' there should be a way to return to the
+change map, but it should be the maps assocaited with tha tmini game only then anoher menu to leave the mini game",
+"when the filming is over the window should not pop up in the middle of the view when i'm flying", "there sin't a
+film it option in otther mini games menus", and "i want each mini game to feel like a polished aaa experience, keep
+iterating and self verifying".
+
+Done:
+- Every pause in all four games, at the wheel or on the quad, has "Change track" (that game's tracks and no others,
+  with the Steam teaser on locked ones on the web) and "Leave" (back to that game's panel on the Mini games page).
+  The results pages of all four, and the filming round's table, offer "Change track" too. On the quad the pause no
+  longer shows the all maps "Change map" or "Quit to title".
+- A filming round that ends puts a small note at the edge ("Round over": Results, Watch your film, Again, close) and
+  nothing over the flying. F, the note or the pause's "Results" opens the table. No new round starts on its own.
+  On a phone the note is a folded title under Pause, clear of both stick plates: open, it lay over the right one.
+- The middle take card of the viewfinder is gone; its Frame, Close and Steady figures are in the table.
+- The filming banner on a game's own map says what there is to do ("Chase the cars, or pause and pick Drive it
+  yourself.") in place of the freestyle line about clocks and gates.
+- The results cards of all four games are one row of four buttons under the go button, where surf had lost two of its
+  goals under a second row.
+- A phone on its side shows "Leave" in the pause without scrolling.
+
+What was already there: "Film from a quad" was on all four pause menus at the wheel before this. If the owner meant
+another menu, it is not known which.
+
+Latency: no change to the flight loop or the input path. A round no longer restarts by itself, which is less work,
+not more. No new per frame work beyond one class toggle on a note.
+
+Found and left: the OSD still says "RUN Free" while filming; the "Keep it flying" support popup still appears over
+the Mini games page after Leave (as before this); on a landscape phone the film round's flight tip can stay up.

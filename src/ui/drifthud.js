@@ -42,7 +42,9 @@ const MINT = '#7dffb4';
  * cause i migh twant to just keep flying and having fun and ignore the
  * filming". A note at the edge says how it went and opens the table (F) when
  * the pilot chooses; after NOTE_BIG_MS it folds to its title, out of the
- * way. The pause menu has the table and the film too (ui.onFilmNow).
+ * way. On a phone it is folded from the start: open, it lay over the right
+ * thumb's stick. The pause menu has the table and the film too
+ * (ui.onFilmNow).
  */
 const NOTE_BIG_MS = 12000;
 const NOTE_CSS = `
@@ -55,11 +57,25 @@ const NOTE_CSS = `
 .df-note kbd { display: inline-block; min-width: 1.5em; margin-left: 6px; padding: 1px 0; text-align: center; font: 900 11px/1.4 var(--ui-font); color: #f7f0dc; background: ${INK}; border-radius: .7em; }
 .df-note.is-small p, .df-note.is-small .df-note-acts { display: none; }
 .df-note.is-small h3 { cursor: pointer; }
+.df-note .df-note-go { margin-left: auto; font: 900 12px/1.2 var(--ui-font); padding: 4px 10px; background: ${AMBER}; color: ${INK}; border: 2px solid ${INK}; cursor: pointer; }
+.df-note:not(.is-small) .df-note-go { display: none; }
 .df-medal span + span { display: block; }
 /* a phone on its side: the callouts and the right thumb are lower down */
 @media (max-height: 560px) { .df-note { top: 70px; max-width: min(300px, 46vw); } }
+/* and on a phone, between Pause and the round's score */
+@media (pointer: coarse) and (max-height: 560px) { .df-note { top: 46px; } }
+/* six buttons on the table want one row, so the card is wider and they closer */
+.df-result:has(.df-row.is-many) { width: min(880px, 94vw); }
+.df-result .df-row.is-many { gap: 10px; }
+.df-result .df-row.is-many .df-btn { font-size: 14px; letter-spacing: .05em; padding: 11px 12px; }
+@media (max-width: 900px) { .df-result .df-row.is-many .df-btn { font-size: 12px; letter-spacing: .02em; padding: 9px 9px; } }
 `;
 
+
+/* A screen a thumb flies on, and a short one. */
+function phone() {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse) and (max-height: 560px)').matches;
+}
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -80,6 +96,7 @@ export class DriftHud extends DogfightHud {
      * score is the viewfinder's, so the panel here says where they stand. */
     this.touch.remove();
     this.onWatch = opts.onWatch || null;
+    this.onChangeTrack = opts.onChangeTrack || null;
     const gl = el('div', 'df-lbl');
     this.placeText = el('em', null, '-');
     gl.append(el('span', null, 'YOUR PLACE'), this.placeText);
@@ -365,7 +382,7 @@ export class DriftHud extends DogfightHud {
       }
     }
     if (noted) {
-      const small = nowMs - this.noteAt > NOTE_BIG_MS;
+      const small = nowMs - this.noteAt > NOTE_BIG_MS || phone();
       if (L.small !== small) {
         L.small = small;
         this.note.classList.toggle('is-small', small);
@@ -389,6 +406,13 @@ export class DriftHud extends DogfightHud {
         this.openResults();
       }
     });
+    const go = el('button', 'df-note-go', tr('Results'));
+    go.type = 'button';
+    go.addEventListener('click', () => {
+      go.blur();
+      this.openResults();
+    });
+    head.append(go);
     const x = el('button', 'df-note-x', '\u00d7');
     x.type = 'button';
     x.setAttribute('aria-label', tr('Close'));
@@ -510,7 +534,15 @@ export class DriftHud extends DogfightHud {
        * pause menu, and leaving is leaving the room. */
       row.append(...(g.host ? [again, fly] : [fly]), keys);
     } else {
-      row.append(again, change, leave, fly, keys);
+      /* On a ground game's track the results offer its other tracks, as the
+       * other three games' results do. */
+      const other = extra.tracks && extra.tracks() ? el('button', 'df-btn', 'Change track') : null;
+      if (other) {
+        other.type = 'button';
+        other.addEventListener('click', () => this.onChangeTrack && this.onChangeTrack());
+      }
+      row.classList.toggle('is-many', Boolean(other));
+      row.append(...[again, change, other, leave, fly, keys].filter(Boolean));
     }
     this.result.replaceChildren(h, cols, row);
   }

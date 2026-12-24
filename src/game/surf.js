@@ -1207,6 +1207,8 @@ export class Surf {
     }
     const acts = resultActs(P, {
       go: ['Surf again', () => this.restart()], setUp: () => this.setUp(), film: this.edit ? () => this.watch() : null,
+      /* another of the surf's own spots, without going out through the menus */
+      extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
     });
     P.replaceChildren(make('span', 'gs-tag', listOf(this.course.name, r.size, MODE_NAMES[r.mode])), big, rows, board, facts, goals, acts.foot);
     P.hidden = false;

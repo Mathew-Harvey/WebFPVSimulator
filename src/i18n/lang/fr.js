@@ -7476,5 +7476,9 @@ export default {
 "1fywp01": "Tu mènes de {0}",
 "2ijehv": "Manche terminée",
 "133mdng": "Le tableau de la manche, par-dessus le vol. F fait pareil.",
-"1vetdb": "Une autre piste de ce jeu."
+"1vetdb": "Une autre piste de ce jeu.",
+"kh4j8b": "Poursuis les voitures, ou mets en pause et choisis Cours toi-même.",
+"1xljcx0": "Poursuis les voitures, ou mets en pause et choisis Conduis toi-même.",
+"1y5h9zw": "Poursuis les riders, ou mets en pause et choisis Roule toi-même.",
+"1r9s2yd": "Poursuis les surfeurs, ou mets en pause et choisis Surfe toi-même."
 };

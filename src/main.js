@@ -3221,6 +3221,7 @@ export async function boot({ loading, bootStart, mapId }) {
           }
         },
         onChange: () => ui.act('fight-change'),
+        onChangeTrack: () => ui.changeTrack(ui.roomGround()),
         onWatch: () => reelStart(),
         /* A room's Leave leaves the room, back on the Mini games page, as
          * its pause's Quit to title does. */
@@ -3230,6 +3231,7 @@ export async function boot({ loading, bootStart, mapId }) {
     fightHud = fightHuds[kind];
     fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame && !rideFilm()) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
     fightExtra.film = () => Boolean(filmTape && filmTape.ms > 3000 && view && filmTape.bikes === (view.downhill && view.downhill.bikes));
+    fightExtra.tracks = () => fightKind === 'drift' && Boolean(ui.roomGround());
     fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
     fightFor = view;
     fightBest = readFightBest();
@@ -16561,6 +16563,15 @@ export async function boot({ loading, bootStart, mapId }) {
          * (syncScoreVisible in src/ui/ui.js, Infected's points are the
          * game's strip), so it promises no count it will not show. */
         second = '\nNo clock and no gates. Fly the whole school.';
+      } else if (race.freestyle && ui.filmingGame()) {
+        /* Out of the seat to film a ground game: how to get back in, in the
+         * words the pause has, and not a freestyle promise. */
+        second = `\n${{
+          gt: 'Chase the cars, or pause and pick Race it yourself.',
+          drift: 'Chase the cars, or pause and pick Drive it yourself.',
+          bike: 'Chase the riders, or pause and pick Ride it yourself.',
+          surf: 'Chase the surfers, or pause and pick Surf it yourself.',
+        }[ui.filmingGame()]}`;
       } else if (race.freestyle && view.downhill && view.downhill.flyTip) {
         second = `\n${view.downhill.flyTip(Boolean(touch) && !input.firstGamepad())}`;
       } else if (race.freestyle) {

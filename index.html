@@ -3626,11 +3626,14 @@
       .host-band[hidden] { display: none; }
       /* A one map mini game played through the cards (src/ui/ui.js
          mapGamePick): the cards are not drawn behind its pages, only while
-         one is open, so nothing can leave the screen empty. */
+         one is open, so nothing can leave the screen empty.
+         The class on html is there so that nothing on it is asked ":has()"
+         the rest of the time: while one is, each number that changes on a
+         flying quad's screen has the whole page's style worked out again. */
       html:has(.name-dialog:not([hidden])) .screen-courses.is-gamepick > *,
       html:has(#tg.has-modal) .screen-courses.is-gamepick > *,
-      html:has(.name-dialog:not([hidden])):has(.screen-courses.is-gamepick) .frame-top,
-      html:has(#tg.has-modal):has(.screen-courses.is-gamepick) .frame-top { visibility: hidden; }
+      html.is-gamepicking:has(.name-dialog:not([hidden])) .frame-top,
+      html.is-gamepicking:has(#tg.has-modal) .frame-top { visibility: hidden; }
       /* Picking where to drive (src/ui/ui.js pickToDrive): the quad's rows
          under the picker are not asked. Nor are the whoops' shelf and the
          rooms, which the picker leaves out itself (setOff). */

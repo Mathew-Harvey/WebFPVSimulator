@@ -329,8 +329,12 @@ function farMesh(material, G, low) {
  * of each hill in front of the next is found, as many as three deep, and a row
  * of tree tops stood along it: three triangles a tree, all of them in one
  * draw, bigger and further apart the further off they are. They stand where
- * the edges are, so they are right from the road too.
+ * the edges are, so they are right from the road too, but only from well
+ * off: a road that winds down a mountain comes by the foot of some of them,
+ * and a tree of three triangles by the verge is a slab. None stands within
+ * CLEAR of the road, where the wood's own trees are.
  */
+const CLEAR = 90;
 const LINES = [[110, 230, 5.2, 11], [230, 520, 9, 14], [520, 1300, 17, 21]];
 /* `spots`: a list to put them in as { kind, x, y, z, h }, for ./woods.js to
  * draw as it draws the rest of the far trees, and nothing is made here. */
@@ -353,7 +357,18 @@ export function treeLine(coat, low, spots = null) {
   const q = { pos: [], nor: [], color: [], idx: [], n: 0 };
   const round = C.woods.kinds.some(([k]) => k === 'round');
   const T = C.woods.tops || [0x2f5c44, 0x3f7a4a, 0x5f8f4c];
+  const byRoad = (x, z) => {
+    for (let i = 0; i < R.n; i += 4) {
+      if ((R.x[i] - x) ** 2 + (R.z[i] - z) ** 2 < CLEAR * CLEAR) {
+        return true;
+      }
+    }
+    return false;
+  };
   const top = (x, z, h, k) => {
+    if (byRoad(x, z)) {
+      return;
+    }
     /* square to the middle of the place, so it is a silhouette from there */
     const l = Math.hypot(x - ox, z - oz) || 1;
     const [ux, uz] = [-(z - oz) / l, (x - ox) / l];

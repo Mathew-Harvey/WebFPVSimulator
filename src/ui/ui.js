@@ -6668,6 +6668,7 @@ export class Ui {
 
   set mapGamePick(on) {
     this.mapGamePickOn = Boolean(on);
+    document.documentElement.classList.toggle('is-gamepicking', this.mapGamePickOn);
     const screens = this.screens || {};
     for (const sc of [screens.freestyle, screens.courses]) {
       if (sc) {
@@ -21770,14 +21771,14 @@ export class Ui {
     const v = value == null ? '' : String(value);
     if (el.__wfText !== v) {
       el.__wfText = v;
-      /* Another language (the Steam edition): the one text node is
-       * rewritten where it is. textContent replaces the node, and a node
-       * that arrives is what the page watcher of src/i18n/i18n.js is woken
-       * by in the air, so a readout that changes every frame woke it every
-       * frame to be told the string was already said. Every caller here
-       * hands over words already in the pilot's language. In English the
-       * write is the one it always was. */
-      const c = OSD_WORDS ? el.firstChild : null;
+      /* The one text node is rewritten where it is. textContent replaces the
+       * node, and a node that arrives makes the browser ask every ":has()" on
+       * the page again, and in flight that was the style of everything on the
+       * screen worked out sixteen times a second for one digit (0.35 ms a
+       * frame of an empty sky, PROGRESS.md 2026-12-24). In another language it
+       * is also what the page watcher of src/i18n/i18n.js is woken by. Every
+       * caller here hands over words already in the pilot's language. */
+      const c = el.firstChild;
       if (c && c.nodeType === 3 && c === el.lastChild) {
         c.data = v;
       } else {

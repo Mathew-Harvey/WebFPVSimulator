@@ -157,6 +157,7 @@ import { cliMap, composeConfig, moduleDump, moduleGet, RATES_KEEP, ratesFromDump
 import { GATE_SCALE, MICRO_SCALE } from './game/track.js';
 import { YardRace, inAskZone } from './game/yardrace.js';
 import { mini } from './game/minievents.js';
+import { keeper } from './share/minikeep.js';
 import { setLifeScale } from './ui/scorehud.js';
 import { drawn } from './render/whendrawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
@@ -168,6 +169,9 @@ import {
   Parked, QUIET_MS, reading, roundOf, stillOut,
 } from './game/rideround.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
+
+/* The games' own achievements start listening at boot (src/share/minikeep.js). */
+keeper();
 
 /*
  * The module's bytes, resolved against this file rather than the site root.

@@ -64,7 +64,7 @@ const CSS = `
 .dr.is-room .dr-vs { top: 236px; } .dr-vs b { display: block; font: 900 italic 22px/1.05 var(--ui-font); }
 .dr-gap { height: 12px; margin-top: 6px; border: 3px solid var(--i); background: #fff; position: relative; }
 .dr-gap i { position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(0); }
-.dr-flash { position: absolute; left: 0; right: 0; top: 28%; text-align: center; font: 900 italic clamp(32px, 4.6vw, 78px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--i); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--i); transform: rotate(-4deg) scale(.7); opacity: 0; }
+.dr-flash { position: absolute; left: 0; right: 0; top: 25.5%; text-align: center; font: 900 italic clamp(28px, 3.6vw, 64px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--i); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--i); transform: rotate(-4deg) scale(.7); opacity: 0; }
 .dr-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
 .dr-flash.is-bad { color: #ff6a5c; } .dr-flash.is-good { color: var(--mint); }
 .dr-flash small { display: inline-block; margin: 0 0 0 .5em; font-size: .5em; color: var(--cream); -webkit-text-stroke-width: 8px; }

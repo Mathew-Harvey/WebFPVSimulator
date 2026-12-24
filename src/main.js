@@ -13041,9 +13041,9 @@ export async function boot({ loading, bootStart, mapId }) {
         scene: at.scene,
         wear: at.wearLight,
         /* what the game has made, sent and linked now and not mid run */
-        warm: () => {
+        warm: (only = null) => {
           const p = at.post;
-          return warmScene(shell.renderer, at.scene, shell.camera, p ? (p.rtScene || (p.composer && p.composer.renderTarget1) || null) : null);
+          return warmScene(shell.renderer, at.scene, shell.camera, p ? (p.rtScene || (p.composer && p.composer.renderTarget1) || null) : null, only);
         },
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
@@ -13298,7 +13298,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * WHERE A FRIEND LANDS. A room opened from a game's card is people driving,
    * surfing or riding, and whoever joined it was put down beside them on a
    * quad, told how to take off. They land in the game now, on its set up page,
-   * where Film from a quad is one of the buttons. On the drift cars' own maps
+   * where Film it is one of the buttons. On the drift cars' own maps
    * a room is as often a film shoot, so there it is the host who says: a host
    * at the wheel, or everybody stays on their quads. Whoever has taken off is
    * left alone, and a room that moves to another track takes each of its
@@ -16605,7 +16605,7 @@ export async function boot({ loading, bootStart, mapId }) {
         fightExtra.start = start;
         ui.setBanner('');
       } else {
-        ui.setBanner(`${start}${second}`);
+        ui.setBanner(`${start}${second}`, false, Boolean(race.freestyle && view.filmGame && view.downhill));
       }
       if (guidedStart && !onGrid) {
         ui.noteGuideShown();

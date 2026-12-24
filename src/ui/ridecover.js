@@ -99,7 +99,7 @@ const TIPS_KEYS = [
   'Brake before the corner and not in it. Look where you want to go and let it run.',
   'Land on the slope and not on the flat. The bike keeps its speed and so do you.',
   'V changes the camera. G puts your own best run on the track beside you.',
-  'Rather film it? Pause and pick Film from a quad.',
+  'Rather film it? Pause and pick Film it.',
 ];
 const TIPS_TOUCH = [
   'Drag on the left to steer. Hold Pedal to go and Brake before the corners.',
@@ -108,7 +108,7 @@ const TIPS_TOUCH = [
   'The inside of a corner is shorter, and holding it throws you out faster.',
   'Tricks, drifts and tight corners in a row build flow. Each one is worth more than the last.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
-  'Rather film it? Pause and pick Film from a quad.',
+  'Rather film it? Pause and pick Film it.',
 ];
 const FILM_BIKE = [
   'Stay close, stay low, and hold the rider in the frame through the jump.',
@@ -129,7 +129,7 @@ const SURF_KEYS = [
   'Go from one move straight into the next. While the flow bar is up, everything is worth more.',
   'Three waves a heat and your best two count, so the third one is for showing off.',
   'V changes the camera. See the barrel from your own eyes at least once.',
-  'Rather film it? Pause and pick Film from a quad.',
+  'Rather film it? Pause and pick Film it.',
 ];
 const SURF_TOUCH = [
   'Drag on the left to turn. Let go of the rope when the wave stands up.',
@@ -138,7 +138,7 @@ const SURF_TOUCH = [
   'Hold Pop down the face and let go at the bottom to pump up some speed. Stall in the air is a backflip.',
   'Hold Pop on the way up and let go at the lip to fly. Hold it again up there for a hand on the board.',
   'Go from one move straight into the next. While the flow bar is up, everything is worth more.',
-  'Rather film it? Pause and pick Film from a quad.',
+  'Rather film it? Pause and pick Film it.',
 ];
 const FILM_SURF = [
   'Low and in front of them is the shot. Inside the barrel is the other one.',
@@ -156,7 +156,7 @@ const TIPS_GT = [
   'Spun it? Press R and a marshal puts you back on the road.',
   'Practice on your own first. Your best lap drives round with you as a ghost.',
   'When the race is done, watch the film. The circuit has a camera at every corner.',
-  'Rather film it? Pause and pick Film from a quad.',
+  'Rather film it? Pause and pick Film it.',
 ];
 const TIPS_GT_TOUCH = [
   'Drag on the left to steer. Hold Go, and with Full help it brakes for the corners.',
@@ -181,7 +181,7 @@ const TIPS_CAR = [
   'Chasing in a battle? Match their angle and stay on their door.',
   'V changes the camera. The film of your run is cut from all of them.',
   'The dark rubber on the road is where the good line goes. Follow it.',
-  'Rather film it? Pause and pick Film from a quad.',
+  'Rather film it? Pause and pick Film it.',
 ];
 const TIPS_CAR_TOUCH = [
   'Drag on the left to steer. Hold Gas on the right, and Hand to throw the tail out.',

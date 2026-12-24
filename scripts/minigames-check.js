@@ -4124,6 +4124,9 @@ async function sceneGtShots() {
     const word = "const h = r.hud; const d = r.player; return { word: h.call.textContent, band: Boolean(h.band && h.band.isConnected), off: h.band ? h.band.classList.contains('is-off') : null, under: h.band ? Boolean(h.band.compareDocumentPosition(h.race) & 4) : false, paper: Boolean(h.paper), place: d.place, first: d.place <= 3 && !d.penalty };";
     const flags = [await ev(`${GR} ${word}`)];
     await run(90);
+    /* (the words are looked at ten times a second, by the clock on the wall) */
+    await new Promise((ok) => setTimeout(ok, 150));
+    await run(1);
     flags.push(await ev(`${GR} ${word}`));
     await run(120);
     flags.push(await ev(`${GR} ${word}`));

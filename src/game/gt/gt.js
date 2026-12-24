@@ -318,7 +318,7 @@ export class GtGame {
       dh.veil(this.fx.fx);
     }
     this.line = new DriveLine(env.scene, dh.quality);
-    this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z), dh.lens);
+    this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z), dh.lens, (x, y, z, reach) => this.cars.gapAt(x, y, z, reach));
     this.cockpit = null;
     this.olds = [];
     this.linking = null;

@@ -31,7 +31,7 @@ import {
   acrossAt, circuit, pointAt, ring, roadHeight,
 } from './course.js';
 import { circuitGround, hash2, quayZ, SEA } from './ground.js';
-import { cutOf, sharesOf } from '../../art/partnerboard.js';
+import { CELL, cutOf, sharesOf } from '../../art/partnerboard.js';
 import {
   cellOf, drawPrints, MAKERS, PARTNER_CELLS, SPARE,
 } from './prints.js';
@@ -478,6 +478,8 @@ export function seaMesh(material) {
 /* ------------------------------------------------------------------ */
 
 const WALL = 1.06;
+/* and the least of it a maker's name is put on, metres along */
+const SHORT = 4.6;
 
 /*
  * WHAT A CIRCUIT'S WALLS ARE LIKE: whether its concrete is painted, how much
@@ -512,7 +514,7 @@ const chance = (v) => {
  *
  * Answers, for each point of a wall, the name of its print, or '' for none.
  */
-function sold(run, C, look, shares) {
+function sold(run, C, look, shares, list) {
   const P = run.pts;
   const out = P.map(() => '');
   const far = C.length;
@@ -567,6 +569,19 @@ function sold(run, C, look, shares) {
       }
     }
   }
+  /* Round the inside of a hairpin a wall is in short lengths: a maker's print
+   * was squeezed into one and a partner's cut through its letters. A length
+   * that has no room for the whole of what is on it has nothing on it. */
+  for (let k = 0; k < P.length; k += 1) {
+    if (out[k] && !out[k].startsWith('chev')) {
+      const b = P[(k + 1) % P.length];
+      const wide = Math.hypot(b.x - P[k].x, b.z - P[k].z);
+      const p = /^p\d$/.test(out[k]) ? list[Number(out[k][1])] : null;
+      if (p ? cutOf(p, wide / (WALL + 0.12)).part * CELL < 0.98 : wide < SHORT) {
+        out[k] = '';
+      }
+    }
+  }
   return out;
 }
 
@@ -605,7 +620,7 @@ export function wallMeshes(B, C, cel, worn, low, sharp, sell = { list: [], art: 
     const P = run.pts;
     const n = P.length;
     const sg = run.side;
-    const names = sold(run, C, look, shares);
+    const names = sold(run, C, look, shares, list);
     const ties = tied(run, look);
     /* which way each foot of it faces, met with its neighbours: to the road */
     const face = P.map((p, k) => {

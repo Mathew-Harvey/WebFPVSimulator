@@ -205,7 +205,7 @@ let leftAt = -Infinity;
 export function pageLeft() {
   leftAt = performance.now();
 }
-const openedNow = () => (row || under || performance.now() - leftAt < 500 ? -Infinity : performance.now());
+const openedNow = () => (row || under.length || performance.now() - leftAt < 500 ? -Infinity : performance.now());
 
 const watched = new WeakSet();
 export function openPadRow(panel, {
@@ -398,6 +398,12 @@ const POINTS = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
 };
 const QUIET_MS = 300;
+/* and a hand still steering when a page comes up under it is not walking it:
+ * a tap of an arrow after the line put the light on Film it, and the Enter
+ * meant for another go took the player off to fly the quad. Longer than the
+ * above, because steering goes on until the page has been seen. */
+const STEER_MS = 700;
+const steering = (now = performance.now()) => now - row.openedAt < STEER_MS;
 export function padRowKey(code, repeat = false, shift = false) {
   if (row === null) {
     return false;
@@ -425,7 +431,9 @@ export function padRowKey(code, repeat = false, shift = false) {
     return row.keys(code) !== false;
   }
   if (way) {
-    step(way);
+    if (!steering()) {
+      step(way);
+    }
   } else if (code === 'Tab') {
     /* every button in turn, and the boxes to fill in between them, which
      * take the browser's own focus and give it back */
@@ -489,6 +497,9 @@ export function pollPadRow(now) {
     return;
   }
   const way = Object.keys(WAYS).find((k) => p[k]);
+  if ((way && steering()) || ((p.a || p.b) && performance.now() - row.openedAt < QUIET_MS)) {
+    return;
+  }
   if (row.pedal && !row.presses.pad && way) {
     if (way === 'left' || way === 'right') {
       row.at = walkRow(panel, row.at, way === 'right' ? 1 : -1, row.cls);

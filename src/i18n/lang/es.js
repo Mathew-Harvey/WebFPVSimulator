@@ -7518,5 +7518,14 @@ export default {
 "1jkvlmt": "Lo has sujetado tú. Pon Ayudas en Manual y será todo tuyo.",
 "81ybit": "{0} más para la nota {1}.",
 "1vz7qkv": "Donde más puedes ganar es en la curva {0}: pon el morro junto al poste de dentro.",
-"fkruj5": "Donde más puedes ganar es en la curva {0}: saca la trasera sobre la pintura rosa de fuera."
+"fkruj5": "Donde más puedes ganar es en la curva {0}: saca la trasera sobre la pintura rosa de fuera.",
+"1bxffn3": "¡Gira a la derecha, ya!",
+"151wsn0": "¡Gira a la izquierda, ya!",
+"1mx53ob": "Mantén {0} y no sueltes el gas",
+"n7r15o": "Mantenlo así y no sueltes el gas",
+"1qwdjcb": "Termina una tanda de derrapes con al menos un derrape.",
+"5xl2so": "{0} por encima de tu mejor",
+"1iwrmw3": "{0} por debajo de tu mejor",
+"1ppa1is": "Igual que tu mejor",
+"167wpwa": "Curva a curva"
 };

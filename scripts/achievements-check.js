@@ -118,6 +118,7 @@ await test('practice, a run out of time, a fall and a crash take nothing they sh
     k,
     { game: 'car', kind: 'race', track: 'gtring', place: 1, cars: 8, practice: true },
     { game: 'drift', kind: 'run', track: 'drhoshi', total: 99, late: true },
+    { game: 'drift', kind: 'run', track: 'drhoshi', total: 12, slide: 0 },
     { game: 'surf', kind: 'wave', tube: 3, mark: 9.9, fell: true },
     { kind: 'film', map: 'gtring', seconds: 4, grade: 'S', money: 2 },
     { kind: 'film', map: 'nowhere', seconds: 40, grade: 'S' },
@@ -128,6 +129,8 @@ await test('practice, a run out of time, a fall and a crash take nothing they sh
     assert.ok(!k.unlocked(id), id);
   }
   assert.ok(k.unlocked('BIKE_FIRST'));
+  feed(k, { game: 'drift', kind: 'run', track: 'drhoshi', total: 12, slide: 180 });
+  assert.ok(k.unlocked('DRIFT_FIRST'));
 });
 
 await test('a win needs rivals, a podium enough of them, a heat win friends in the water', () => {

@@ -580,6 +580,77 @@ function peopleSay() {
 }
 
 /*
+ * THE FIRST THING ANYBODY DOES: the stick held over for three seconds and a tap
+ * of the lever, on Assisted, both ways and wherever they happen to be. It was a
+ * kick of eleven degrees in the middle and one place in nine was a slide; the
+ * owner's own computer found it, for every robot here goes by the bends. It is
+ * a big slide, and the help brings it home: straight again, off nothing.
+ */
+function flung(C, W, off) {
+  const N = 12;
+  let big = 0;
+  const peaks = [];
+  const bad = [];
+  /* `dir` nought is the gas held and nothing else: what the road does to a car
+   * that is put down in the middle of a hairpin is not the lever's doing */
+  const go = (k, dir) => {
+    const car = new CarModel(DRIFT_CARS[CARS[k % CARS.length]], world(C, off));
+    car.auto = true;
+    car.aids.abs = 1;
+    seat(car, { ...at(C, C.closed ? (C.length * k) / N : 20 + ((C.length - 160) * k) / N, 0, {}), speed: 12 });
+    const help = new Help(C);
+    const contact = bodied(car, W);
+    const hit = newHit();
+    const I = { ...hands(), most: 0 };
+    const ask = {
+      throttle: 1, brake: 0, steer: 0, hand: 0,
+    };
+    let peak = 0;
+    let knock = 0;
+    let round = 0;
+    for (let n = 0; n < 480 * 9; n += 1) {
+      const t = n * CAR_STEP;
+      if (n % 2 === 0) {
+        const key = t >= 3 && t < 6 ? eased(car, dir) : 0;
+        const rate = (key ? 4.6 : 9) * CAR_STEP * 2;
+        ask.steer += clamp(key - ask.steer, -rate, rate);
+        ask.hand = dir && t >= 3 && t < 3.25 ? 1 : 0;
+        Object.assign(I, help.step(CAR_STEP * 2, car, ask));
+      }
+      car.step(CAR_STEP, I);
+      if (n % 2 === 0) {
+        contact.car1(car, hit);
+        knock = hit.road ? knock : Math.max(knock, hit.v);
+        hit.v = 0;
+        hit.n = 0;
+        hit.rub = 0;
+      }
+      if (t >= 3 && car.speed > 3) {
+        const a = Math.abs(car.slip);
+        round = Math.max(round, a);
+        peak = t < 6.2 ? Math.max(peak, a) : peak;
+      }
+    }
+    return { peak, bad: knock > 6 || round > 1.5 };
+  };
+  for (let k = 0; k < N; k += 1) {
+    const alone = go(k, 0).bad;
+    for (const dir of [1, -1]) {
+      const g = go(k, dir);
+      peaks.push(g.peak);
+      big += g.peak > 0.52 ? 1 : 0;
+      if (g.bad && !alone) {
+        bad.push(`${k} of ${N} round, to the ${dir > 0 ? 'right' : 'left'}`);
+      }
+    }
+  }
+  peaks.sort((a, b) => a - b);
+  /* a road six metres wide has not the room for one between its hairpins */
+  check('a whole stick and a tap of the lever is a big slide nearly anywhere, with all of the help', big >= N * 2 * (C.half < 3.5 ? 0.4 : 0.6), `${big} of ${N * 2} came round thirty degrees, ${deg(peaks[N]).toFixed(0)} in the middle`);
+  check('and the help brings it home', bad.length <= 3, bad.length ? `into something hard or round: ${bad.join(', ')}` : 'every one of them');
+}
+
+/*
  * THROWN AT IT. A car put down all round the road at any speed, any way
  * round, and left to hit what is there: nothing may be got through, nothing
  * may come out faster than it went in, and where it stops it lies still.
@@ -815,6 +886,7 @@ for (const [name, [doc, parts, grass, id1]] of Object.entries(ALL ? ROADS : {}))
     continue;
   }
   thrown(C, W, grass || PAVED);
+  flung(C, W, grass || PAVED);
   novices(C, W, grass || PAVED);
   climb(C, W, grass || PAVED);
   if (NOVICE) {
@@ -875,6 +947,7 @@ for (const [id, list] of Object.entries(STRETCHES)) {
       continue;
     }
     thrown(C, W, 'circuit');
+    flung(C, W, 'circuit');
     novices(C, W, 'circuit');
     climb(C, W, 'circuit', id.startsWith('dr'));
     if (NOVICE) {

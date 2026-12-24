@@ -170,7 +170,7 @@ export const SHOTS = {
     wide: {
       peel: 75, k: 5, lens: { on: 'surfer', eye: [16, 2.8, 40], at: [15, 3.8, 0], fov: 28 }, surfer: barrel(3),
     },
-    near: mouth(3, 70, 5, [11, 2, 12], [11.4, 4, -5], 58),
+    near: mouth(1, 70, 5, [9, 1.9, 10], [6.4, 3.4, -5], 58),
     panel: out(-9, 40, 5, [2.6, 1.7, 9], 62),
   },
   /* on the edge of the step in the face of it, under the cliff */

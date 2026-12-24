@@ -63,7 +63,7 @@ const CSS = `
 /* from the seat it lies on the passenger's side of the dash, where nothing has
  * to be read, on a plate of its own: at the top it was over the mirror, and
  * neither could be made out */
-@media not all and (pointer: coarse) { .dr.is-seat .dr-map { padding: 8px 10px; background: rgba(20,17,32,.86); border: 4px solid var(--i); transform: rotate(-1.2deg); } }
+@media not all and (pointer: coarse) { .dr.is-seat .dr-map { padding: 8px 10px; background: #2b2640; border: 4px solid var(--i); outline: 2px solid rgba(255,246,224,.75); transform: rotate(-1.2deg); } }
 .dr-map canvas { display: block; }
 .dr-map i { position: absolute; will-change: transform; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }
@@ -135,6 +135,7 @@ const CSS = `
   .dr-dial { left: auto; right: 14px; bottom: auto; top: 64px; margin-left: 0; transform: scale(.52); transform-origin: 100% 0; }
   .dr-tip { top: 268px; max-width: calc(100vw - 44px); box-sizing: border-box; }
   .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; }
+  .dr-map { transform: scale(.68); transform-origin: 0 0; } .dr-score { min-width: 96px; }
   .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr-x { left: 50%; margin-left: 74px; }
   .dr-flash { top: 44%; }
 }

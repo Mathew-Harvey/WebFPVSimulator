@@ -84009,9 +84009,48 @@ for the whole race 0.226 ms a frame there on High. The rest is none: a sheet pai
 Checked: `check:gt --map=gtring` 280 (two new, both fail on the base), `minigames-check` gtshots (one new), gtload, `together-shots --only=gt`.
 Not run: `npm run verify`.
 
+### 2026-12-24 (18:22Z), drifting, rounds 19 and 20: phones, and what a mirror has behind it
+
+- **A phone on its side**: while the lesson was up, what a slide is worth was pushed down onto the car. It is small, and
+  between the card and the roof (`src/game/lesson.js`).
+- **A phone held upright**: the chase was a telephoto there, the car three quarters of the width and the bend off the
+  side. The lens is as much wider as the screen is narrow, 1.42 times at most, and not from the seat
+  (`src/game/drift/cams.js`). The map is clear of the rival's card.
+- **The mirrors at Port Calista had green hills in them**, and so had the ones inside Palmera's wall. A venue says
+  `behind: 'town'` or `'bowl'` and the drawing has blocks, palms and a wall either side; elsewhere the grass is the
+  place's own (`src/game/drift/cabin.js`, `src/maps/gtring/venues.js`). It is the same one canvas, painted once.
+- The map's plate over the dash let the lettering through. It is solid.
+- Looked at and left: a lost battle's page, the film of a run at Momijisawa, the cars a quad films, a standing start.
+- Timed: a battle at Hoshizaka on High, script only: 3.06 ms a frame, of which drifting's own is 0.52 and nothing in it is
+  over 0.05. Left alone. (The machine's own drawing is not in that, and there is no GPU here.)
+
+Latency: nothing added on a desktop. On a phone held upright a wider lens has more of the place in it.
+
 - ACHIEVEMENTS SAID "0 of 45" on a tab that shows one game's nine: each game's heading now has its own count.
 - AT 4K THE CONTROLS PAGE, THE STEAM OFFER, "SET THE SHOOT" AND THE NAME BOX OVER A RIDE were still their 1080p sizes: they grow with the
   window now. The quad picker that "Film it" passes through is the quad's own page and is left as it was.
+
+## 2026-12-24, the bikes: the people at the tape have faces (18:20Z)
+
+- **The crowd's faces were a puppet's**: two round whites with a dot in each,
+  pink slashes for cheeks, a spotted red scarf that read as a wound, a shirt with
+  a torn hem and two curves across the chest. They are drawn as a comic draws
+  one now (`LOOK` in src/maps/downhill/crowd.js): a heavy lid with the eye hung
+  under it, brows, a grin on some, a beard that is a beard, sports glasses with
+  a glint, a plain scarf, the shade of the fringe and of the jaw.
+- **Nobody had long hair, and everybody was one build.** Hair to the shoulder is
+  in every pose, folded into the head by the vertex shader for who has none, so
+  a person stays the same one when they cheer. Broader and slighter people the
+  same way. Low has the faces and the builds and not the hair.
+- **The hem** was the round end of the shirt with both legs through it. It is
+  open below now.
+- **Cost**, software drawing in turn with the last push, Steinbock: Low 342
+  against 341 over three pairs, Medium 776 against 781. The GT circuits and the
+  coasts draw their nearest people with the same file and get the same faces.
+- **What went wrong**: the first try drew no crowd at all, because a define was
+  in the vertex shader and not in the fragment's, and nothing said so but the
+  empty stands. crowd-check is the crowd's sound and cannot see it.
+- The film's high lens is a third longer, the rider was a speck in it.
 
 ## 2026-12-24, 18:40Z: GT, night round J: a phone's results, and the car a little lower
 

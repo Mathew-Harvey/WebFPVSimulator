@@ -82440,3 +82440,23 @@ touched. lint:input: two lines came and went on this machine at about nine frame
 whole once; the version before fails the radio line too, and its trace shows the same late picture after a set down (the
 whoop landed, its drawn height one frame old) that the other line trips on when it is two frames old. Not a fault of the join.
 check:rounds, run after the push: PASS.
+
+## 2026-12-24: a mini game's pause is the games' own card
+
+Found by the release thread playing the four on the owner's PC: the pause was a flat dark list with a mint bar, where
+the set up page, the results and everything on the road are cream cards with black ink and offset shadows, so pausing
+looked like leaving the game.
+
+Done:
+- A game's pause (at the wheel, on the board or bike, and filming it) is the cream card of src/ui/gamesheet.js:
+  the same rows in the same order with the same keys, Resume as the yellow button, the cursor a white box painted
+  inside its row. CSS on `.menu.is-game` only; every other pause and menu is as it was.
+- A list longer than the window scrolls inside the card, which is now fitted above the command bar at every height,
+  with a fade and a small arrow while there is more below.
+
+Latency: none in flight. CSS on a menu that is up only while paused.
+
+Checks: `minigames-check --only=menu,afterpause,overpause,fit,ride,ridetouch,drive,drivetouch,gt,gttouch,surf,surftouch,film,driftbots,downhill,gtquad,surffilm`
+passed. `lint:shell` has 7 failures, all on rates, pids, fc, tricks and stickhelp screens this does not touch; its
+pause rows are clean, and the pause at 1280 by 720 no longer hangs under the bar. Pictures of the pause read at
+1366 by 768, 844 by 390, 667 by 375 and 390 by 844. Not run: `npm run verify`, the Steam repack. Not flown.

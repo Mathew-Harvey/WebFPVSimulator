@@ -7535,7 +7535,7 @@ export class Ui {
     this.primaryFrame = 0;
     r.addEventListener('scroll', (e) => {
       /* A list that scrolled may have reached its foot, or left it. */
-      if (e.target && e.target.classList && e.target.classList.contains('menu-scroll')) {
+      if (e.target && e.target.classList && (e.target.classList.contains('menu-scroll') || e.target.classList.contains('is-game'))) {
         this.markMenuMore(e.target);
       }
       if (!this.primaryFrame) {
@@ -24582,7 +24582,8 @@ export class Ui {
    * when the answer changes.
    */
   markMenuMore(node) {
-    if (!node || !node.classList || !node.classList.contains('menu-scroll')) {
+    /* and a mini game's pause, which scrolls inside its card */
+    if (!node || !node.classList || !(node.classList.contains('menu-scroll') || node.classList.contains('is-game'))) {
       return;
     }
     /* And when its box changes size, which a window that grew or shrank,

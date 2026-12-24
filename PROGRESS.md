@@ -82032,3 +82032,261 @@ end early / in both car games i should be more obviouse how to turn assits up or
 wheel and pedals set up , i can't see it there like in the drift game. / fix all these push to test an di'll re try"
 
 Five threads have them: surf, bikes, menus, GT and drift. They join here and go to `test` in one push.
+
+And at 06:34Z, for the same push: "in the surfing and all games, when the filming is over the window should not pop up in the middle
+of the view when i'm flying, cause i migh twant to just keep flying and having fun and ignore the filming / also the people on
+the beach and all the graphics and need to be better fidelity, less roblox more manga, the white water needs to look better also".
+The menus thread has the first and the surf thread the second.
+
+And at 06:37Z: "whem filming the bike game, the rider leans the wrong way into corners and there is no flow feeling, there should be a
+way to whip a jump but turning hard just before the lip like iRL. Also like the surfing the riders body and bike is not moving
+naturally , really put a lot of owork into this." The bikes' thread has it. The bikes and the surf may now follow the menus, the
+drift and the GT in a push of their own.
+
+And at 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the issues i pointed
+out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing, you can
+use this computer if that tmakes it better".
+
+## 2026-12-24: the race car's cockpit drawn again, and filmed races that are races
+
+The owner, 06:30Z: "in the gt racing the cock pit view is terrible, this should be much much beter like a proper manga cartoon not
+like roblox". 06:38Z: "when filming the gt race cars they are cliping through each other and overlapping not colliding or crashing
+as they should". 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the
+issues i pointed out, but then when you test , also putt a critical eye on like i have and generate your own improvements".
+
+**The cockpit.** It was boxes in one colour with beads for fingers. It is drawn on one sheet now (`src/game/gt/cockart.js`):
+gloves that close round the rim, a wheel with its lights, dials and a badge, the car's own colours on the cage, the door and the
+strip across the glass, a stitched dash, a switch panel, a road in the mirrors. All of it goes round, leans and lights as before.
+Six draws, as before. From the seat the gear and speed that were laid over the dash are small and in the corner, since the wheel
+has them. Looked at in all four cars, by day, at dusk and at night, on Low, Medium and High, at 1280x800, 1366x657, 1600x900 and
+1920x1080, with the wheel turned both ways. The mirrors are a painting and not what is behind: a real one draws the world twice.
+
+**Filmed races.** The cars a quad films ran on rails, each on a line of its own and blind to the others: on every one of the nine
+circuits some two of them were inside one another for 39 to 66 in every 100 moments. They are a recording of a real race now
+(`scripts/gt-film.js`, `npm run film:gt -- ID`, one file a circuit in `src/maps/gtring/film/`): the same cars, tyres, bots and
+contacts as a race that is driven, joined to itself so it goes round for ever. Inside one another: none, 0.06 m at the most. They
+race cleanly, lean on each other in the bends and a touch moves both. While a friend drives there, the recording is put away.
+**A change to the car, the tyres or the bots means the nine are recorded again.** The race picked for each, for `--seeds=1 --from=`:
+gtring 5, gteifel 8, gteifelgp 7, gtparco 6, gtardennes 7, gtreiho 4, gtmount 8, gtridge 12, gtnuit 6. What went wrong on the way: the join slid cars
+sideways in bends, three of them off the road, so it is laid along the way the car points and kept to the road.
+
+**What a critical eye found, and is put right.**
+- **The headlights lit nothing at night, on Medium and High.** Turn Light to Night in the garage and the road was dark on every
+  circuit that opens by day. A driven car has a pen of its own, a copy made when the seat is taken, and the lamps went on the
+  other one. The check was green because it draws on Low, which has no pen. It runs on High as well now, and fails on 9d233263
+  (road 34 to 34) and passes here (34 to 118).
+- One wheel on the grass threw up a single brown lump like a boulder. Dust waits for the wheel to stay there.
+- The far trees at the eight real circuits were eggs on sticks. They are the drawn pictures the free one has, on every tier.
+- The mark for a car alongside was a bare yellow strip, and is an arrow.
+- The name of a corner lay over the running order in a low window, and the plan of the track over the car in a square one.
+
+**A check changed, and argued for.** `check:gt` asked that the filmed cars "stay on the road" within 0.1 m. That was written for
+cars on rails, whose line was the road's own; a car that is raced uses the kerb and now and then puts two wheels past it. It asks
+now that none ever has all four off, 2 m past the edge, which is the racing rule. The widest of the nine is 1.32 m. Beside it there
+are new ones the rails would have failed: nobody goes through another, and they do race.
+
+**Left, and known.** A touch between two filmed cars has no sparks, dent or sound for the quad: the recording has the moments, but
+drawing them costs a draw and a hitch in flight, which is the owner's word. No person has driven it and no real graphics card has
+drawn it. Cars parked far off are plain boxes.
+
+CHECKS on this tree: minigames-check gt, gtwheel, gtfilm, gthours, gtload, gttrack, gtquad, gtcup, gtsound, gttouch, gtcrash and
+fit, all passed; lint:preload. `check:gt` on all nine passed with these recordings, before the last changes to dust, trees, lamps
+and page, none of which it can see. Not run: verify (no physics, module or build). lint:catalog, lint:nouns and lint:shell fail
+the same on the base.
+
+LATENCY: no rise found, by proxies, no graphics card here. From the seat: six draws as before, 8,134 triangles to 10,870 on Low and 13,768 on
+Medium and High; script a frame 0.2 to 0.3 ms before and after on all three. Filming from a quad: the cars' script is 4 to 16 us a frame, 4 to 14
+before, with no more draws. Trees: 4 to 8 in 100 fewer triangles, the same draws, the same time drawn in software. Loading a
+circuit takes 10 to 45 ms more. The lamps at night cost Medium and High what they were always meant to: they were not being drawn.
+
+## 2026-12-24: the owner's notes on the mini game menus and the film window
+
+The owner, after playing the four games on `test` (relayed): "in the menus' there should be a way to return to the
+change map, but it should be the maps assocaited with tha tmini game only then anoher menu to leave the mini game",
+"when the filming is over the window should not pop up in the middle of the view when i'm flying", "there sin't a
+film it option in otther mini games menus", and "i want each mini game to feel like a polished aaa experience, keep
+iterating and self verifying".
+
+Done:
+- Every pause in all four games, at the wheel or on the quad, has "Change track" (that game's tracks and no others,
+  with the Steam teaser on locked ones on the web) and "Leave" (back to that game's panel on the Mini games page).
+  The results pages of all four, and the filming round's table, offer "Change track" too. On the quad the pause no
+  longer shows the all maps "Change map" or "Quit to title".
+- A filming round that ends puts a small note at the edge ("Round over": Results, Watch your film, Again, close) and
+  nothing over the flying. F, the note or the pause's "Results" opens the table. No new round starts on its own.
+  On a phone the note is a folded title under Pause, clear of both stick plates: open, it lay over the right one.
+- The middle take card of the viewfinder is gone; its Frame, Close and Steady figures are in the table.
+- The filming banner on a game's own map says what there is to do ("Chase the cars, or pause and pick Drive it
+  yourself.") in place of the freestyle line about clocks and gates.
+- The results cards of all four games are one row of four buttons under the go button, where surf had lost two of its
+  goals under a second row.
+- A phone on its side shows "Leave" in the pause without scrolling.
+
+What was already there: "Film from a quad" was on all four pause menus at the wheel before this. If the owner meant
+another menu, it is not known which.
+
+Latency: no change to the flight loop or the input path. A round no longer restarts by itself, which is less work,
+not more. No new per frame work beyond one class toggle on a note.
+
+Found and left: the OSD still says "RUN Free" while filming; the "Keep it flying" support popup still appears over
+the Mini games page after Leave (as before this); on a landscape phone the film round's flight tip can stay up.
+
+### Later the same day, after playing the four side by side on a desktop and a phone
+
+- The filming round's table offers "Change track"; Back from that track list is the flying again with the table up,
+  the quad paused while the list is open.
+- Results: one row of four in all four games, at every width. A second row of two pushed the bike's card off a
+  portrait phone (ridetouch: the results fit the glass, 33 and 37 px over) and two of the surf's goals off a short
+  window.
+- Checks brought to the new rows (Change track between Set up and Leave; the results' five buttons) and two added:
+  the table's Change track and its Back.
+
+Checks: `minigames-check --only=film,surffilm,surfsave,gtfilm,driftbots,downhill,gtquad,menu,afterpause,overpause,fit`
+passed; `ride,drive,gt,surf,surftouch,drivetouch,gttouch,ridetouch` had 8 failures (the old row lists and the phone
+fit above), fixed, and `ride,ridetouch,drive,gt,surf,driftbots,downhill,gtquad` then passed bar the table's Back
+pressed too soon in the new check, which passes with the wait (`driftbots`, `downhill`, `gtquad`). `lint:i18n` passed.
+`lint:shell` has the same 8 failures as the release branch without this work. Not run: `npm run verify`, the Steam
+repack. Headless software GL throughout; nobody has flown it.
+
+And at 06:34Z, for the same push: "in the surfing and all games, when the filming is over the window should not pop up in the middle
+of the view when i'm flying, cause i migh twant to just keep flying and having fun and ignore the filming / also the people on
+the beach and all the graphics and need to be better fidelity, less roblox more manga, the white water needs to look better also".
+The menus thread has the first and the surf thread the second.
+
+And at 06:37Z: "whem filming the bike game, the rider leans the wrong way into corners and there is no flow feeling, there should be a
+way to whip a jump but turning hard just before the lip like iRL. Also like the surfing the riders body and bike is not moving
+naturally , really put a lot of owork into this." The bikes' thread has it. The bikes and the surf may now follow the menus, the
+drift and the GT in a push of their own.
+
+And at 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the issues i pointed
+out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing, you can
+use this computer if that tmakes it better".
+
+## 2026-12-24, drift and both car games: the owner's notes after a drive, and a critical round of our own
+
+The owner, 06:30Z: "in both car games i should be more obviouse how to turn assits up or down", "in the gt racing game there should be a wheel and pedals set up , i can't see it there like in the drift game", "the driftt game seems to end early". 06:38Z: "when filming the gt race cars they are cliping through each other" (the GT thread's; the drift pairs are here). 06:40Z: "when i started the drifting game as a driver , hit escape and click film it there there is no smoke from the drift cars tyres". 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the issues i pointed out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing".
+
+**It ended early by a rule, not a fault.** A run was one stretch of a circuit: 280 m on Hoshizaka, 16 s, and the results came up in the middle of the lap. A run is the whole lap now, and as many of them as make 1500 m (`RUN_MIN`, `LAPS_MAX` in course.js): three on Hoshizaka, 90 s. The old stretches are still there to pick. The laps have lists of their own (`ID:lap`), so nobody's best on a stretch is touched. "Last lap!" and "Last bend!" are said before the end. The board's vendored copy of `src/maps/tracks.js` has to be copied again for the new list names.
+
+What three laps showed that 280 m did not: Assisted met a wall on Hoshizaka at the line, 36 times in 72 pretend drives, because it held the gas on in a slide thrown in late (help.js: it eases when the slide is going over the outside; 0 in 72 now, and marks elsewhere as they were); and a chasing rival that hit one thing hurried into walls for the rest of the pass (bot.js: a rival left 34 m behind drives its own plan, and hurries less on a narrow road). The rivals' levels were fitted again for the seventeen laps.
+
+**No smoke from filmed cars.** `CarFx` cleared its count of new puffs after the picture, and the filmed cars leave theirs between `frame()` and the picture, so not one was ever uploaded. It clears what was sent now. It was so on every drift track, not only after the switch.
+
+**Filmed pairs.** The chaser ran through the leader in hairpins on ten of eleven tracks. It follows by a gap along the road plus a share of the bend now (`after` in driven.js), and `npm run check:filmed` drives them all and asks that no car is ever in another (27 asks).
+
+**Assists.** One row, minus and plus and bars, stopping at both ends, named Assists in both games; `src/ui/assistchip.js`, a small panel on the road with the level and the two keys on it (M more, N fewer, the D-pad on a pad, a tap on a phone); the pause row goes round them as before. GT's Controls row came out of More settings with its words showing. New strings in the nine languages by machine, not read by a speaker.
+
+**Our own finds, fixed.** The filmed cars, drift and GT, made no sound from the quad: `Flypast` in passing.js, the nearest car's engine and tyres, asked thirty times a second, one line in main.js. The film played back on the three built maps had no car sound at all, and no tyres anywhere: both have them now. The mirrors in the driver's seat showed a flat band: they show a drawn road running away, and it moves across as the tail comes round. The bonnet camera was half bonnet. A lesson's "See it from another camera" sat over the road for a whole run: anything a lesson only tells goes after nine seconds, in all the games with lessons. Smoke on Low was one flat white shape: each cloud has its own shade round its edge and no two are quite as white, in the same draw. A battle did not say which lap it was. The rails of the catch fences cast a shadow thinner than the shadow map, which lay on the road in stitches.
+
+**What went wrong on the way.** `helped` was already a field on Drive (which list a run counts for), so the new method of that name threw on the first press of N, in the page only: no check pressed it, and one does now (minigames-check, drive and gt). The first pages of the assists panel lay over the rival's panel and over the dial on a phone. A car's engine loops were 13 to 18 ms to make, in the air, the first time one came near: they are kept and made a piece at a time before anybody is up, 2 ms at the most.
+
+**Latency.** No quad path is touched but the one call. By proxy, on this machine with no graphics card: 0.05 ms a frame on a map with filmed cars, one comparison on the frames between, nothing on any other map. The assists panel is still HTML that is written when it changes. The smoke that now reaches the card is what was always meant to be drawn there: up to 320 puffs, 170 on Low. No draw call is added anywhere. Not driven by a person, not heard by one, and no graphics card.
+
+**Left.** Skid marks from filmed cars (they have none; the road's own are painted). The bonnet picture is a drawing up close, not a model.
+
+The eight teasers of the locked circuits are filmed again on 47ae094d, since five of them cut to the old cockpit. A frame every two
+thirds of a second of each was looked at. The same size as before, 1.3 to 1.6 MB each, and fetched only when a locked track is picked.
+
+## 2026-12-24: what lint:shell's eight red lines were hiding
+
+The bug sweep's last piece. The coordinator (its call, not the owner's) asked for the eight to be recorded again once
+the menus were final, after looking at each. Looking found two faults, both on main as well as here.
+
+- FIXED: on a phone on its side, the freestyle maps page's "Fly this" ran out of the chosen card's panel, and on one
+  667 or 740 wide off the edge of the screen, where nothing scrolls to it. The quad's badge joined a row that was
+  written as one line without it (11 November). On its side the badge is now its drawing and Change, under 760 wide
+  Change alone, and at 568 the row takes two lines. Upright, "Change to whoop" stood 17 px out of the panel: fixed.
+- FIXED: the key hints lay over the firmware bench's last rows and its status line. Every screen clears the frame's
+  bars with its own padding and this one had none at the foot.
+- THE CHECK: it measured freestyle by the menu under the cards, so it said 0 of 45 rows were in sight over a window
+  full of maps. It asks the cards now. New in it: every button of the chosen card is inside its panel at five phone
+  windows, on both rooms. The old page and main each fail eight of those lines; this one passes all.
+
+NOT RECORDED AGAIN, and why: the eight were taken for reference pictures and are not. They are limits, how many
+pixels of a list may lie past its box, and recording today's numbers raises them, which the rules here leave to the
+owner. Seven remain red. The argument for raising them: quad (0 to 312), pilot (678 to 1637), rates (382 to 444),
+pids (52 to 59), fc (3599 to 3687, 52 of it the padding above), tricks (1605 to 1692) and stick help on a phone (124
+to 125) are lists that gained rows since 27 October. Each was opened and looked at: each scrolls, shows that there is
+more, and every row is reached by the keys, which the same check holds. `--record` does it.
+
+What went wrong: the bench was first opened by the check's shortcut, which showed zeros in every field and looked like
+a third fault. Through its own door the values are right.
+
+Latency: no change. Page layout only, on menu screens; nothing in flight reads these rules.
+
+## 2026-12-24: the bikes, after the owner rode them: steering, whips and riders that move
+
+His notes, word for word. 06:30Z: "in the bike, the steering is too binary, either leaning or not leaning, its should scale better
+with the stick movement ton the crottroller or key board length of time the key is held down". 06:37Z: "whem filming the bike
+game, the rider leans the wrong way into corners and there is no flow feeling, there should be a way to whip a jump but turning
+hard just before the lip like iRL. Also like the surfing the riders body and bike is not moving naturally , really put a lot of
+owork into this." 06:41Z: "keep iterating and self verifying on the issues i pointed out, but then when you test , also putt a
+critical eye on like i have and generate your own improvements that need fixing".
+
+STEERING. On Assisted the lean was at its most by about 15% of the stick, and a key had the bars most of the way over in a
+quarter of a second whatever the press. Now, once settled on the level at a normal speed: 10, 25, 50, 75 and 100% of the stick
+are 4, 9, 18, 26 and 32 degrees on Assisted and 4, 9, 21, 35 and 41 on Manual. A key let go after 50, 100 or 200 ms, or held,
+is 10, 15, 22 and 32 on Assisted, and 10, 16, 28 and 38 on Manual. The smoothing in front of the stick is QUICKER than it was,
+40 a second where it was 24, and a key starts at a third of the bars on the first step.
+
+WHICH WAY THEY LEAN. The filmed riders' lean had the wrong sign, and so did the side their dust came off. The two parts of the
+code say left and right differently (the model right, the drawing left) and the bots were written against the wrong one. They
+also rode the middle of the trail with the lean of the trail's own bend, which goes from nothing to everything at the end of a
+straight: that is the missing flow. They ride a line now (`line.js`): wide in, across the inside, wide out, eased, and lean for
+the bend a moment ahead at the speed they have.
+
+THE WHIP. Turning hard in the last half second before a lip winds the bike up, the lip lets it go, and the turn it leaves with
+carries the back round. How far goes by how hard and how fast. It is spread over the air there is, Assisted has it straight for
+the ground, and on Manual the pilot brings it back or lands across it, which is the crash it always was. 40 to 74 degrees at full
+turn on all ten hills. Q and E do what they did. The tips say so, in the ten languages.
+
+BODIES. The bike leans under the rider and the body stays over the tyres; the head turns first, then the shoulders, then the hips;
+the outside foot drops; elbows and knees go out by how hard it is working. In a whip the bike swings about a point at body height,
+so it goes out from under a rider who faces the landing. Read first: bikeradar.com on whips and on berms, mbr.co.uk with Danny
+Hart, singletracks.com on cornering.
+
+FOUND HERE, NOT BY HIM:
+- After one flip that came down short on Assisted, no flip was possible for the rest of the run. A leftover of thousandths of a
+  turn counted as a flip still going.
+- Filmed riders dived nose first into landings. The nose comes round to the landing now.
+- They threw dust off wooden kickers. The boards were drawn and the dust never asked about them (`rampsOf` in `course.js`).
+- On Mont Renard the bare line over the grass came and went and read as a ribbon dropped on a lawn. It is whole now, with the
+  grass laid flat and pale beside it. A few sums in the trail's own shader, on grass only.
+- The outside elbow stood up like a wave.
+
+THE CHECKS. `check:ride` holds a stick at five places and a key for four times on both modes, asks that the first answer is on the
+very next step, whips off a jump each way, and looks at where the body is. `check:downhill` asks which way every rider leans in
+every corner, that the line uses the trail's width, and that nothing jumps.
+- One pretend person was a coin toss: a change anywhere flips which stone they hit. There are a dozen now (four seeds, three
+  reaction times) with hands that do nothing until they see it, on both a stick and keys, and fewer than six may crash. On the six
+  hardest hills, twelve riders each way, the bike before this had 14 of 144 come off and this one has 17: the same, for a bike
+  whose bars now go as far as they are asked to. It no longer cases the gap on Timber Hollow and comes off less on Plan du Loup's
+  last bends, and more on Pic de l'Ours by keys, where the bend straight after the long landing wants a rider who looks ahead.
+- Three gold times moved on Assisted because the bike corners a little differently: Sakamichi Steps 0.1 s slower, Pic de l'Ours
+  1.1 s and Plan du Loup 1.2 s quicker. The rule that sets them did not change.
+
+WENT WRONG. The first whips worked on two hills and not the other eight: the air left was read at the lip, where a stone looked
+like the landing. It is asked again for a fifth of a second. A whip key called `thrown` shadowed the method of that name. A trail
+of thick dust that looked like a fault was the picture tool's own.
+
+CHECKS on this tree: `check:ride` 87 and `check:downhill` 37 or 38 on each of the ten tracks, none failed; `ride-fuzz --game=bike`;
+`check:logos -- --all` 83; `check:tips`; `lint:i18n`, `lint:preload`, `lint:quality`; `minigames-check` ride, ridetouch, rideedges,
+ridetrack, ridebreaks, rideloads, film, downhill, hands-dhsteps and keys-ride; `together-shots --only=downhill`. After the last
+change to the trail's shader (nothing on Low): the two lints, `check:downhill` on that track and film again. `npm run verify` was
+not run.
+
+LATENCY: the bars answer SOONER. The first answer to a stick or a key is on the same step it was, and the smoothing after it is 40
+a second instead of 24. No draw, triangle or texture is added. Against the bike he rode, timed in turn with no GPU here, so a proxy: Mont
+Renard at five places, Low 321 ms against 321, Medium 704 against 705. A frame of the player's own bike in script 0.05 ms, both.
+
+## 2026-12-24: the bikes' clock stopped restyling the page
+
+The release thread timed `test` on the owner's PC with the processor slowed four times: Plan du Loup was the one track of eight it held
+back, with only half of a frame in script. By counting, that track draws no more on Low than Steinbock beside it (55 to 140 calls).
+What the page did besides drawing was the clock: `textContent` takes a text node out and puts another in, the page has rules
+that ask what a thing holds, and so the browser worked out the styles of the whole HUD again on every frame. The words are written over in the
+node that is there now. Drift and GT already did this; surf did not and its thread is told.
+
+Measured here over 14 s of riding, a frame: styles 1.07 ms before and 0.12 after, script and layout the same. LATENCY: about 0.9 ms
+of main thread a frame LESS, on every bike track and preset, more on a slower processor. Whether Plan du Loup is freed by it is for a second
+reading on that PC. `minigames-check --only=rideloads` holds it: the clock runs and no node is put in for it.

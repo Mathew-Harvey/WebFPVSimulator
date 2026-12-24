@@ -26,11 +26,11 @@ import { buildLayout } from '../../maps/gtring/layout.js';
 import { Walls, courseOf } from './course.js';
 
 /* The stretches of each: [name, from, to], metres round the lap. `to` past the
- * lap's length goes on over the line. The first is the one to begin on. Each
+ * lap's length goes on over the line. Each
  * has a run up on a straight and is laid over the corners as they were
  * surveyed (`corner` in ../../maps/gtring/real/): a circuit that is measured
  * again has its stretches looked at again. */
-export const STRETCHES = {
+const PIECES = {
   gtring: [['Suzume and Kabuto', 1690, 2612], ['Torii', 1110, 1420], ['Tobari', 640, 960]],
   gteifel: [['The Teacup', 14370, 15110], ['Otter Brook', 3800, 4560], ['Millers Drop', 10130, 10990], ['Owl Wood', 8010, 8330]],
   gtparco: [['Chestnut Bend', 2745, 3000], ['Fountain Chicane', 2010, 2290]],
@@ -51,10 +51,25 @@ export const STRETCHES = {
   drharbor: [['The Arena Run', 2440, 2960], ['The Gate', 2440, 2836], ['Pier Street', 1560, 1790], ['Arcade Corner', 1120, 1350]],
   drclay: [['Down to the Bridge', 3440, 4070], ['The Far End', 1920, 2340]],
 };
+const LAP = 'The whole lap';
+const ROAD = 'The whole road';
+/* A road with two ends and no lap. */
+const ENDS = new Set(['drtoge']);
+
+/*
+ * THE WHOLE LAP IS FIRST, and what a judged run and a battle are unless
+ * somebody picks a piece of it. A run was one stretch, 280 m and sixteen
+ * seconds on the free place, and the results came up in the middle of the lap:
+ * "the driftt game seems to end early" (the owner, 2026-12-24). It has no end
+ * of its own, so `to` is Infinity, and it begins where the first stretch does.
+ */
+export const STRETCHES = Object.fromEntries(Object.entries(PIECES).map(([id, list]) => [
+  id, [[ENDS.has(id) ? ROAD : LAP, ENDS.has(id) ? 0 : list[0][1], Infinity], ...list],
+]));
+export const isLap = (S) => S[2] === Infinity;
 /* What a stretch is known by, in a pilot's bests and in a room: both its ends,
  * because two of them may begin at the same metre. */
-export const stretchId = (id, [, from, to]) => `${id}:${from}-${to}`;
-const LAP = 'The whole lap';
+export const stretchId = (id, S) => (isLap(S) ? `${id}:lap` : `${id}:${S[1]}-${S[2]}`);
 const RIM = 0.14;
 
 function piece(R, i0, m, opts) {
@@ -86,29 +101,31 @@ function piece(R, i0, m, opts) {
 
 /* The course for a stretch, or for the lap when `which` is below 0, begun
  * where stretch `from` does: a lap's own line is on its longest straight, and
- * that is the last place to be handed a drift car. */
+ * that is the last place to be handed a drift car. Judged, a short lap is
+ * gone round more than once (courseOf); a free drive has no end to count to. */
 export function circuitCourse(id, name, which, from = -1) {
   const R = ring();
-  if (which < 0 && R.gone) {
+  const S = STRETCHES[id];
+  const judged = which >= 0 && isLap(S[which % S.length]);
+  if ((which < 0 || judged) && R.gone) {
     /* a road with two ends: the whole of it is from the one to the other */
     const m = Math.floor(R.end / R.step) - 4;
     const C = piece(R, 2, m, { id: `${id}:lap`, name, closed: false });
-    C.part = 'The whole road';
+    C.part = ROAD;
     C.i0 = 2;
     C.m = m;
     return C;
   }
-  if (which < 0) {
-    const C = piece(R, 0, R.n, { id: from < 0 ? `${id}:lap` : `${id}:lap:${from}`, name, closed: true, laps: 1, start: 0 });
-    const s = from < 0 ? R.startS : STRETCHES[id][from % STRETCHES[id].length][1];
-    C.startS = (s / R.length) * C.length;
-    C.runLength = C.length;
+  if (which < 0 || judged) {
+    const s = !judged && from < 0 ? R.startS : S[(judged ? which : from) % S.length][1];
+    const C = piece(R, 0, R.n, {
+      id: judged ? `${id}:lap` : `${id}:free:${from}`, name, closed: true, laps: judged ? 0 : 1, start: s,
+    });
     C.part = LAP;
     C.i0 = 0;
     C.m = R.n;
     return C;
   }
-  const S = STRETCHES[id];
   const [part, a, b] = S[which % S.length];
   const i0 = Math.round(a / R.step);
   const m = Math.round((b - a) / R.step) + 1;

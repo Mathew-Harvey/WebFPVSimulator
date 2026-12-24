@@ -45,6 +45,8 @@ const clamp = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
 const SHOWN = 1.1;
 const BYE = 4.5;
 /* How long whoever is stuck or round is offered the way back, s. */
+/* and how long one that asks for no driving stays up unanswered */
+const TOLD = 9;
 const OFFER = 2.5;
 /* The runs a lesson is carried on over, for whoever leaves some of it: after
  * that they are driving how they want to. */
@@ -276,6 +278,7 @@ export class Lesson {
     this.side = 0;
     this.from = 0;
     this.gear = 0;
+    this.told = 0;
     this.up = false;
     this.down = false;
     this.ring = 0;
@@ -364,6 +367,14 @@ export class Lesson {
     if (m !== this.now) {
       this.now = m;
       this.fresh();
+    }
+    /* a thing that is only told, and not done with the car, has been read by
+     * now: a run is a minute and a half and the card was over all of it */
+    this.told += dt;
+    if (!m.made && this.told > TOLD) {
+      this.did(m.id);
+      this.heard = false;
+      return true;
     }
     const r = m.made ? clamp(m.made(g, this, dt)) : 0;
     /* up at once, and back down as slowly as a hand has it again */

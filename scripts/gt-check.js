@@ -34,10 +34,8 @@ import { execFileSync, spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadSim, SIM_OK } from '../tests/lib/simmod.js';
 import * as pw from '../src/game/plantworld.js';
 import { CRAFT_WORLD_R } from '../src/game/collide.js';
-import { uploadTraffic } from '../src/maps/built/traffic.js';
 import { pick, ring, pointAt, nearest, roadHeight } from '../src/maps/gtring/course.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
 import { circuitGround, tyreGround } from '../src/maps/gtring/ground.js';
@@ -45,7 +43,8 @@ import { buildLayout } from '../src/maps/gtring/layout.js';
 import { lensOf } from '../src/maps/gtring/lensline.js';
 import { sightOf } from '../src/maps/downhill/sight.js';
 import { moversOf } from '../src/maps/gtring/movers.js';
-import { drivenOf } from '../src/maps/gtring/driven.js';
+import { filmedOf } from '../src/maps/gtring/filmed.js';
+import { inOneAnother } from './gt-film.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
@@ -218,19 +217,20 @@ function outside(p, x, y, z) {
   return Math.hypot(x - p.a[0] - a[0] * t, y - p.a[1] - a[1] * t, z - p.a[2] - a[2] * t) - p.r;
 }
 
-/* The cars of ./driven.js: one clock is one place, no jump from one tick to
+/* The cars of ./filmed.js: one clock is one place, no jump from one tick to
  * the next, the lap closes, and the boxes a quad meets are where they are. */
-function driven(D, traffic) {
+function filmed(D, riders) {
   const a = pw.makeVehiclePoses();
   const b = pw.makeVehiclePoses();
   let jump = 0;
   let turn = 0;
   let fast = 0;
   let slow = 1e9;
-  for (let t = 0; t < 60000; t += 37) {
+  /* (over the join, where the race begins again, and from there on) */
+  for (let t = D.loop - 20000; t < D.loop + 40000; t += 37) {
     D.poses(t, a);
     D.poses(t + 1, b);
-    for (const v of traffic.vehicles) {
+    for (const v of riders) {
       const p = a[v.slot];
       const q = b[v.slot];
       const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z);
@@ -244,9 +244,9 @@ function driven(D, traffic) {
   D.poses(123456, a);
   D.poses(9, b);
   D.poses(123456, b);
-  check('and one clock is one place', traffic.vehicles.every((v) => a[v.slot].x === b[v.slot].x && a[v.slot].qy === b[v.slot].qy));
+  check('and one clock is one place', riders.every((v) => a[v.slot].x === b[v.slot].x && a[v.slot].qy === b[v.slot].qy));
   const B = new Float64Array(D.slots * D.doubles);
-  const v = traffic.vehicles[4];
+  const v = riders[4];
   const p = a[v.slot];
   const n = D.seat(123456, p.x, p.y + 1, p.z, B);
   let inside = false;
@@ -344,32 +344,68 @@ async function place() {
   }
   check('and every one is open all the way across', shut.length === 0, shut.join(', '));
 
-  /* the cars a quad films, driven by the module */
-  const { traffic, riders, under } = moversOf();
-  const sim = await loadSim(await readFile(join(root, 'dist/sim.wasm')));
-  sim.e.sim_set_airframe(0);
-  check('the plant starts', sim.init(await readFile(join(root, 'tests/fixtures/config-baseline.diff'), 'utf8')) === SIM_OK);
-  sim.reset();
-  pw.setWorldFrame(sim, 0, 0, 0, 0, 0);
-  /* or, where a lap is longer than the module's roads, by driven.js */
-  const D = MAP.real ? drivenOf(traffic, pw.MOVER_SLOTS) : null;
-  const up = D ? { problems: [], vehicles: D.count } : uploadTraffic(sim, traffic);
-  check(`${D ? 'driven.js' : 'the module'} drives every car that is filmed`, up.problems.length === 0 && up.vehicles === riders.length && riders.length === 10, `${up.vehicles} of ${riders.length}`);
-  if (D) {
-    driven(D, traffic);
-  }
+  /* the cars a quad films: the race that was run for it */
+  const { riders, under } = moversOf();
+  const D = filmedOf((await MAP.film()).default, pw.MOVER_SLOTS);
+  check('every car that is filmed is in the race', D.count === riders.length && riders.length === 10, `${D.count} of ${riders.length}`);
+  filmed(D, riders);
   const poses = pw.makeVehiclePoses();
   const o = {};
   let off = 0;
   let high = 0;
   const seen = riders.map(() => new Set());
-  for (let t = 0; t <= (D ? Math.ceil(D.lap * 1000) : 100000); t += 200) {
-    if (D) {
-      D.poses(t, poses);
-    } else {
-      pw.setVehicleClock(sim, t);
-      pw.readVehicles(sim, poses);
+  /* THEY ARE RACED: nobody goes through anybody, and it is a race: the order
+   * changes, and now and then two of them lean on one another. (Mat, 24
+   * December: "they are cliping through each other and overlapping not
+   * colliding or crashing as they should".) */
+  let deep = 0;
+  let through = '';
+  const order = new Map();
+  let swaps = 0;
+  let near = 0;
+  let looks = 0;
+  for (let t = 0; t <= D.loop; t += 100) {
+    D.poses(t, poses);
+    looks += 1;
+    let close = false;
+    for (const r of riders) {
+      for (const q of riders) {
+        const a = poses[r.slot];
+        const b = poses[q.slot];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const d2 = dx * dx + dz * dz;
+        if (q.slot <= r.slot || d2 > 900 || Math.abs(a.y - b.y) > 3) {
+          continue;
+        }
+        close = true;
+        const m = d2 < 36 ? inOneAnother(a, b) : 0;
+        if (m > deep) {
+          deep = m;
+          through = `${r.name} and ${q.name} at ${(t / 1000).toFixed(1)} s`;
+        }
+        const ahead = dx * a.hx + dz * a.hz;
+        const now = ahead > 2.5 ? 1 : (ahead < -2.5 ? -1 : 0);
+        const key = r.slot * 10 + q.slot;
+        if (now && order.get(key) && order.get(key) !== now) {
+          swaps += 1;
+        }
+        if (now) {
+          order.set(key, now);
+        }
+      }
     }
+    near += close ? 1 : 0;
+  }
+  const km = (R.length * Math.round((D.loop / 1000) * 34 / R.length)) / 1000;
+  check('no filmed car goes through another, all the way round and over the join', deep < 0.12, `${two(deep)} m in one another at worst${deep > 0 ? `, ${through}` : ''}`);
+  check('and it is a race: they pass, and there is always a pack', swaps >= km && near > looks * 0.9, `${swaps} times somebody went by in ${two(km)} km, two or more within thirty metres ${Math.round((near / looks) * 100)}% of the time`);
+  D.away = true;
+  D.poses(1000, poses);
+  check('they are put away while a friend drives there', poses.every((q) => !q.on) && D.seat(1000, 0, 0, 0, new Float64Array(D.slots * D.doubles)) === 0);
+  D.away = false;
+  for (let t = 0; t <= D.loop; t += 200) {
+    D.poses(t, poses);
     for (const r of riders) {
       const q = poses[r.slot];
       under(r.slot, q.x, q.z, o);
@@ -378,7 +414,9 @@ async function place() {
       seen[r.slot].add(Math.floor(o.s / 200));
     }
   }
-  check('they stay on the road', off < 0.1, `${two(off)} m over the edge at worst`);
+  /* a race uses the kerbs. What no racing car may do is have all four wheels
+   * over the edge, which is its near side two metres in from its far one */
+  check('nobody has all four wheels off the road', off < 2, `the far side ${two(off)} m over the edge at worst`);
   check('on it, not over it', high < 1.2, `${two(high)} m between the box and the road at worst`);
   check('and go all the way round', seen.every((s) => s.size >= Math.floor(R.length / 200)));
   /* put away while somebody races and brought back a minute on: it stands at

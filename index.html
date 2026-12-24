@@ -238,6 +238,13 @@
         .screen-paused .menu-stage { margin-top: 10px; }
         .screen-paused .row { padding-top: 5px; padding-bottom: 5px; }
       }
+      /* A phone on its side: the list starts right under the heading, so the
+         way out of a mini game is in sight with the four rows above it
+         (2026-12-24). The room below is measured to fit, fitMenuHeight. */
+      @media (max-height: 480px) {
+        .screen.screen-paused h2 { margin-bottom: 0; }
+        .screen.screen-paused .menu-stage { margin-top: 2px; }
+      }
       /* contain: layout style on the two blocks whose numbers change in
          flight, so a new number lays out its own block and nothing around
          it. */
@@ -1224,14 +1231,14 @@
       /* DRIFT MATSURI'S CAMERA (src/ui/filmhud.js): a viewfinder over the
          picture, because the pilot is the camera. Brackets in the corners,
          a focus box on the car being scored, REC and the timecode top left,
-         the slate down the left under it, the callouts down the right in
-         the chase's place and hand, and the take's card in the middle at
-         the cut. The palette's: cream for type, amber for the clock, mint
+         the slate down the left under it, and the callouts down the right
+         in the chase's place and hand. Nothing comes up in the middle at
+         the cut (src/ui/drifthud.js). The palette's: cream for type, amber for the clock, mint
          for points, sakura red for REC. */
       .film-hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
       /* Infected's strip is its clock: the airtime over it goes (ui.js osdTag). */
       .osd.is-tag .osd-clock { visibility: hidden; }
-      .film-hud.is-off, .film-card.is-off, .film-focus.is-off { display: none; }
+      .film-hud.is-off, .film-focus.is-off { display: none; }
       .film-finder { position: absolute; inset: clamp(10px, 2.2vw, 28px); }
       .film-corner { position: absolute; width: clamp(22px, 3vw, 40px); height: clamp(22px, 3vw, 40px); border: 0 solid rgba(243, 234, 212, 0.85); filter: drop-shadow(0 0 1px rgba(8, 12, 9, 0.9)); }
       .film-corner.is-tl { left: 0; top: 0; border-left-width: 3px; border-top-width: 3px; }
@@ -1275,36 +1282,9 @@
       .film-chip.is-zone { background: var(--sakura); }
       .film-points { font-size: clamp(30px, 3.6vw, 44px); font-weight: 800; font-style: italic; color: var(--mint); margin-top: 2px; font-variant-numeric: tabular-nums; }
       .film-best { font-size: 12px; letter-spacing: 0.08em; color: var(--cream); }
-      .film-card {
-        position: absolute; left: 50%; top: 18%; transform: translateX(-50%) rotate(-1.5deg);
-        pointer-events: auto; cursor: pointer;
-        min-width: 260px; padding: 14px 22px 16px; display: flex; flex-direction: column; gap: 3px;
-        background: #f6efdc; color: #0b1116; border: 3px solid #0b1116; box-shadow: 7px 8px 0 #0b1116;
-        background-image: repeating-linear-gradient(-45deg, #0b1116 0 14px, #f6efdc 14px 28px);
-        background-size: 100% 16px; background-repeat: no-repeat; padding-top: 26px;
-      }
-      .film-card-head { display: flex; align-items: center; padding-right: 64px; }
-      .film-card-grade {
-        position: absolute; right: -18px; top: 6px;
-        width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-        font-size: 40px; font-weight: 900; font-style: italic; color: #f6efdc; background: #d8333d;
-        border: 3px solid #0b1116; transform: rotate(-12deg);
-      }
-      .film-card-grade.is-s { background: #e0a21c; }
-      .film-card-grade.is-a { background: #d8333d; }
-      .film-card-grade.is-b { background: #2e4382; }
-      .film-card-grade.is-c, .film-card-grade.is-d { background: #6b6f7a; }
-      .film-card-points { font-size: 38px; font-weight: 900; font-style: italic; line-height: 1; }
-      .film-card-why { font-size: 12px; color: #4a4560; margin-bottom: 6px; }
-      .film-card-line { display: flex; justify-content: space-between; gap: 24px; font-size: 14px; border-bottom: 1px dashed rgba(11, 17, 22, 0.25); padding: 1px 0; }
-      .film-card-label { letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; font-weight: 700; }
-      .film-card-value { font-weight: 800; font-variant-numeric: tabular-nums; }
-      .film-card-best { margin-top: 6px; font-weight: 800; color: #d8333d; }
-      .film-card-next { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; text-align: center; margin-top: 6px; padding: 6px 10px; border: 2px solid #0b1116; background: #0b1116; color: #f6efdc; }
       @media (max-height: 560px) {
         .film-slate { top: calc(clamp(22px, 3.4vw, 44px) + 26px); }
         .film-bars { display: none; }
-        .film-card { top: 8%; transform: translateX(-50%) scale(0.85); }
       }
       @media (prefers-reduced-motion: reduce) { .film-rec.is-rec .film-rec-dot { animation: none; } }
       /* THE YARD TRACK (src/ui/yardhud.js): near a house map's track, its
@@ -2362,7 +2342,10 @@
         --bf-grey: #9c9c9c;
         align-items: stretch;
         justify-content: flex-start;
-        padding: 0;
+        /* The frame's bars are cleared by each screen's own padding, and
+           this one had none at the foot, so the key hints lay over the last
+           rows and the status line. */
+        padding: 0 0 var(--bar-bot);
         background: var(--bf-bg);
         color: var(--bf-text);
         font-family: "Segoe UI", system-ui, sans-serif;
@@ -2995,7 +2978,6 @@
          wheel has a clock and a score of their own, and the filmers' table
          came down over the wave a minute into every one. */
       .is-riding .df-hud { display: none !important; }
-      .is-reeled .film-card { display: none !important; }
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
       /* the pause sheet has the screen to itself: on a phone the buttons were
          lying on its rows */
@@ -6126,6 +6108,35 @@
         .room-picker .wp-acts { width: auto; flex: none; flex-wrap: nowrap; gap: 8px; }
         .room-picker .wp-act { height: 34px; padding: 0 10px; font-size: 11px; box-shadow: 3px 3px 0 var(--wp-ink); }
         .room-picker .wp-act.is-primary { flex: none; height: 38px; padding: 0 16px; font-size: 16px; }
+        /* The quad's badge came after this rule was written, and at its full
+           size it pushed the row's last button, Fly this, off the right of
+           a 667 wide phone. One line has room for its drawing and Change,
+           whose own words already say which quad it is not. */
+        .room-picker .wp-quad { gap: 6px; padding: 0 6px 0 2px; border-width: 3px; box-shadow: 3px 3px 0 var(--wp-ink); }
+        .room-picker .wp-quad-words { display: none; }
+        .room-picker .wp-quad-pic { width: 40px; height: 29px; }
+        .room-picker .wp-quad .wp-act { height: 28px; padding: 0 8px; font-size: 11px; border-width: 3px; box-shadow: none; }
+      }
+      @media (max-height: 480px) and (max-width: 760px) {
+        .room-picker .wp-quad { padding: 0; border: 0; background: none; box-shadow: none; }
+        .room-picker .wp-quad-pic { display: none; }
+        /* The name has no width left and was drawn as a smear. The chosen
+           card above has it, and a screen reader still reads this one. */
+        .room-picker .wp-hero:has(.wp-quad) .wp-name canvas { visibility: hidden; }
+        .room-picker .wp-quad .wp-act { height: 34px; box-shadow: 3px 3px 0 var(--wp-ink); }
+      }
+      /* Upright, the badge is the width of the panel and Change stood 17 px
+         out of its side: the drawing gives way, not the words. */
+      @media (max-width: 480px) {
+        .room-picker .wp-quad { max-width: 100%; box-sizing: border-box; padding-right: 6px; }
+        .room-picker .wp-quad-pic { width: 44px; height: 32px; }
+        .room-picker .wp-quad .wp-act { padding: 0 8px; font-size: 12px; }
+      }
+      /* The narrowest phones still sold second hand, 568 wide: two lines of
+         buttons, which costs cards, against a Fly this nobody can press. */
+      @media (max-height: 480px) and (max-width: 640px) {
+        .room-picker .wp-acts { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+        .room-picker .wp-hero:has(.wp-quad) .wp-name canvas { visibility: visible; }
       }
       /*
        * THE COMMAND BAR OVER THE LIBRARY'S PAPER (ART-16). Its scrim fades

@@ -596,13 +596,6 @@ export function buildSurfers(at, low = false) {
     } else {
       spray.mark(i, q.k, f.u, q.z, t, 0.2, false);
     }
-    if (t - f.fan < (low ? 0.05 : 0.022) && t >= f.fan) {
-      return;
-    }
-    f.fan = t;
-    if (i === SELF || !self.on) {
-      spray.along(q.vx * 0.9, q.vy * 0.5, q.vz * 0.9);
-    }
     const lean = q.lean || 0;
     const hard = riding ? clamp((Math.abs(q.yaw || 0) * (q.rel || 0) - 5) / 20, 0, 1) : 0;
     /* right of the nose */
@@ -616,23 +609,37 @@ export function buildSurfers(at, low = false) {
       spray.put(t, q.x - q.fx * b + rx * side * 0.26, q.y - q.fy * b + ry * side * 0.26 + 0.05, q.z - q.fz * b + rz * side * 0.26,
         q.vx * 0.72 + rx * side * out + q.nx * up, q.vy * 0.5 + ry * side * out + q.ny * up + 0.6, q.vz * 0.62 + rz * side * out + q.nz * up, size, life, streak);
     };
+    const side = lean > 0 ? -1 : 1;
+    const up = lean * dir > 0 ? 3.4 : 6.5;
+    {
+      /* the water a turn throws is one sheet of it off the outside rail
+       * (./spray.js), out, up, and on a little the way the board is going */
+      const much = hard > 0.04 ? Math.min(1, hard * 3) : 0;
+      const o = side * (2.2 + 7 * hard) * much;
+      const v = (1.2 + up * hard) * much;
+      const on = 0.22 * (q.rel || 0) * much;
+      spray.throws(i, t, rx * o + q.nx * v + q.fx * on, ry * o + q.ny * v + q.fy * on, rz * o + q.nz * v + q.fz * on, much);
+    }
+    if (t - f.fan < (low ? 0.05 : 0.022) && t >= f.fan) {
+      return;
+    }
+    f.fan = t;
+    if (i === SELF || !self.on) {
+      spray.along(q.vx * 0.9, q.vy * 0.5, q.vz * 0.9);
+    }
     if (hard > 0.04) {
-      /* the fan is thrown off the outside of the turn, from the buried rail
-       * and the tail round behind it: a sheet of drops, and heavier water
-       * heaped along the foot of it */
-      const side = lean > 0 ? -1 : 1;
-      const n = low ? 1 : (hard > 0.45 ? 5 : 3);
+      /* and the drops that come off the top of it */
+      const n = low ? 1 : (hard > 0.45 ? 4 : 2);
       for (let k = 0; k < n; k += 1) {
-        const heap = r() < 0.14;
         const far = r();
-        throwOne(side, 0.3 + 0.62 * r(), 2.4 + 8 * hard * (0.4 + 0.8 * far), 1.4 + (heap ? 2.4 : (lean * dir > 0 ? 3.4 : 6.5)) * hard * (0.25 + 0.75 * r()), heap ? 0.14 + 0.26 * hard * r() : 0.12 + (0.66 - 0.4 * far) * hard * (0.4 + 0.6 * r()), 0.34 + 0.34 * hard + 0.2 * r(), !heap);
+        throwOne(side, 0.3 + 0.62 * r(), 2.4 + 8 * hard * (0.5 + 0.8 * far), 1.4 + up * hard * (0.5 + 0.7 * r()), 0.05 + 0.09 * r() * (0.5 + hard), 0.3 + 0.3 * hard + 0.2 * r(), true);
       }
     } else if (riding && (q.rel || 0) > 7) {
       /* running straight it peels off both rails and stands up off the tail,
-       * the more the faster */
+       * the more the faster: drops, all of it */
       const run = clamp((q.rel - 7) / 15, 0, 1);
       if (r() < 0.4 + 0.6 * run) {
-        throwOne(r() < 0.5 ? 1 : -1, 0.25 + 0.5 * r() * run, 1.6 + r() * (1.6 + 1.8 * run), 0.8 + r() * (1 + 2.4 * run), 0.07 + 0.11 * r() * (1 + run), 0.3 + 0.2 * run, r() < 0.75);
+        throwOne(r() < 0.5 ? 1 : -1, 0.25 + 0.5 * r() * run, 1.6 + r() * (1.6 + 1.8 * run), 0.8 + r() * (1 + 2.4 * run), 0.05 + 0.1 * r(), 0.3 + 0.2 * run, true);
       }
     }
     if (q.state === DOING.down && f.last !== DOING.down) {

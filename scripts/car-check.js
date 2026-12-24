@@ -469,7 +469,7 @@ function battle(C, W, off, id, skill) {
  * EVERY PRETEND PERSON on this road, on every amount of help: the mean mark of
  * the three cars, and what went wrong beside it.
  */
-const HANDS = [['keys', true], ['keys', 'half'], ['keys', false], ['pad', true], ['pad', 'half'], ['pad', false], ['wheel', false]];
+const HANDS = [['keys', true], ['keys', 'half'], ['keys', false], ['pad', true], ['pad', 'half'], ['pad', false], ['mouse', true], ['mouse', 'half'], ['mouse', false], ['wheel', true], ['wheel', 'half'], ['wheel', false]];
 const table = {};
 function people(C, W, off) {
   for (const who of ['new', 'improver', 'good']) {
@@ -521,6 +521,13 @@ function novices(C, W, off) {
     const R = go(true, 'keys');
     const e = R.list[0];
     check(`somebody new in ${id}, helped, drifts it to the line`, e.went >= C.runLength && e.judge.spins === 0 && e.hard <= 1 && e.lost <= 1 && e.v.total >= 20, say(R));
+    /* and whoever steers into every bend, early and late, as they are told to:
+     * by a real wheel too, on which Assisted once did nothing at all */
+    for (const [kind, who] of [['keys', 'improver'], ['pad', 'improver'], ['wheel', 'improver'], ['wheel', 'new']]) {
+      const T = drive(C, W, off, [{ id, skill: 0, person: { who, kind, help: true, seed: 2 } }], C.runLength / 9 + 15);
+      const [q] = T.list;
+      check(`helped, ${who === 'new' ? 'somebody new' : 'who asks for every bend'} in ${id} on ${kind === 'keys' ? kind : `a ${kind}`} meets no wall`, q.went >= C.runLength && q.judge.spins === 0 && q.hard === 0 && q.lost === 0, say(T));
+    }
   }
 }
 

@@ -293,6 +293,19 @@ const CAR = `<svg viewBox="0 0 150 62" fill="none" stroke-linecap="round" stroke
 <path d="M17 47a17 17 0 0 1 33 0ZM96 47a17 17 0 0 1 33 0Z" fill="#0b1116"/>
 <path d="M9 47 141 47" stroke="#0b1116" stroke-width="5"/></svg>`;
 
+/* Whether this player's keys are not the ones the lines were written with
+ * (src/input/rig.js keeps them): then the lines that name a key are left out.
+ * Read straight off the shelf, because this screen is up before the game that
+ * could be asked. */
+function moved(c) {
+  try {
+    const k = JSON.parse(localStorage.getItem(c.look ? 'fpv.surf.v1' : (c.car ? 'fpv.drive.v1' : 'fpv.ride.v1')) || 'null');
+    return Boolean(k && k.keys && k.keys.binds && Object.keys(k.keys.binds).length);
+  } catch (e) {
+    return false;
+  }
+}
+
 /*
  * Dress `loading` for map `id`, until its next run or a failure. `film` is a
  * pilot on the way to film the game and not to play it. `base` is where
@@ -343,7 +356,8 @@ export function dressLoading(loading, id, film = false, base = '') {
   const go = make('div', 'rc-go', `<div class="rc-bike${c.car ? ` is-car is-${c.car}` : ''}"><div class="rc-dust"><u></u><u></u><u></u></div>${c.look ? '' : '<div class="rc-w a"></div><div class="rc-w b"></div>'}<div class="rc-bob">${drawn}</div></div>`);
   hill.append(track, go);
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  loading.lines = TIPS[c.look ? 'surf' : c.car || 'bike'][film ? 2 : (coarse ? 1 : 0)];
+  const lines = TIPS[c.look ? 'surf' : c.car || 'bike'][film ? 2 : (coarse ? 1 : 0)];
+  loading.lines = moved(c) ? lines.filter((t) => !/\b[B-Z]\b|\bSpace\b/.test(t)) : lines;
   loading.follow(go);
   root.classList.add('is-ride');
   if (c.look) {

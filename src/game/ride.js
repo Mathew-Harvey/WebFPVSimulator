@@ -30,7 +30,8 @@
  * THE STICKS, as the quad's on a radio:
  *   pitch forward  pedal          pitch back   brake, and a pop off a lip
  *   roll           steer          yaw          whip the bike in the air
- * and on a game pad as every game on wheels has it (../input/padread.js reads it):
+ * and on a game pad as every game on wheels has it (../input/bodyhands.js reads
+ * it, and the Controls page moves any of this to another key or button):
  * the right trigger pedals and the left one brakes, the left stick steers,
  * A hops, the right stick whips, the right shoulder is the camera and Y held
  * is the top of the hill. On a keyboard, the way every bike game has them: W or up to pedal, S,
@@ -57,7 +58,8 @@ import * as THREE from 'three';
 import { pointAt, legAt } from '../maps/downhill/course.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideSound } from './ridesound.js';
-import { PadRead } from '../input/padread.js';
+import { BodyHands, HIT } from '../input/bodyhands.js';
+import { controlsRow } from '../input/rig.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make, resultActs, sheetLook } from '../ui/gamesheet.js';
 import { paceOf } from './ridepace.js';
@@ -350,7 +352,9 @@ export class Ride {
     this.armGhost();
     this.gp = {};
     this.dress(this.prefs.kit);
-    this.hands = new PadRead();
+    this.hands = new BodyHands('ride');
+    /* the shell leaves a rider's own keys to them by this (main.js) */
+    this.rig = this.hands.rig;
     this.sheet = null;
     this.againMs = 0;
     this.sound = env.audio ? new RideSound(env.audio) : null;
@@ -483,14 +487,49 @@ export class Ride {
     if (!this.hud) {
       return;
     }
+    const own = this.hasTouch ? '' : this.ownWords(true);
     const words = this.hasTouch
       ? 'Drag on the left to steer. Hold Pedal to drop in.\nHold Hop and let go at a lip. Brake in the air is a backflip.'
-      : this.hands.pad()
+      : this.hands.kind() !== 'keys'
       ? 'Right trigger to drop in, left trigger to brake, left stick to steer.\nHold A and let go at a lip to pop. In the air the left trigger is a backflip.'
       : `W or stick forward to drop in. Hold Space and let go at a lip to pop.\n${this.mode === 'assist' ? 'In the air S is a backflip. Q and E whip: let go before you land.' : 'Brake before the corners, with S or stick back, and steer through them.'}${this.env.room && this.env.room() ? '\nV: your friends\' cameras. B: film instead.' : ''}`;
-    this.hud.tip.textContent = this.turnSaid ? `${this.turnSaid}\n${tr('V: watch them. B: film them from a quad.')}` : lines(words);
+    const view = this.rig.pauseKeys() ? this.rig.word('view', 'keys') : 'V';
+    this.hud.tip.textContent = this.turnSaid ? `${this.turnSaid}\n${tr('V: watch them. B: film them from a quad.').replace(/\bV\b/, view || '-')}` : own || lines(words);
     this.hud.box.classList.toggle('is-room', Boolean(this.env.room && this.env.room()));
     this.hud.last.wait = null;
+  }
+
+  /* The rider's own buttons, where they have moved any, and '' where the words
+   * the game came with are right: what does what, and with `how` the two things
+   * nobody finds out for themselves. */
+  ownWords(how = false) {
+    const H = this.hands;
+    const { rig } = this;
+    const kind = H.kind();
+    if (!H.own(kind)) {
+      return '';
+    }
+    const keyed = kind === 'keys';
+    const [hop, back, again] = ['hand', 'brake', 'restart'].map((id) => tr(rig.word(id, kind)));
+    const first = rig.hints(kind, 'gas', 'brake', ...(keyed ? ['left', 'right'] : ['steer']), 'hand', ...(how ? [] : ['whip', 'whipL', 'whipR']));
+    if (how) {
+      return hop && back ? `${first}\n${trf('Hold {0} and let go at a lip to pop. {1} in the air is a backflip.', hop, back)}` : first;
+    }
+    const held = again && !keyed ? trf('Hold {0}: {1}', again, tr('Start again')) : '';
+    return [first, [rig.hints(kind, ...(keyed ? ['restart'] : []), 'view', 'ghost'), held].filter(Boolean).join(', ')].filter(Boolean).join('\n');
+  }
+
+  /* The Controls page, over the set up page or over the pause (`then`). */
+  controls(then = null) {
+    const { sheet } = this;
+    this.hands.page(this.env.root || this.hud.box, then ? null : sheet, () => {
+      this.showTip();
+      if (then) {
+        then();
+      } else if (sheet && sheet === this.sheet) {
+        sheet.draw();
+      }
+    });
   }
 
   say(text, ms = 1300) {
@@ -752,6 +791,7 @@ export class Ride {
     if (!this.sheet) {
       return;
     }
+    this.hands.shut();
     this.sheet.close();
     this.sheet = null;
     this.hud.box.classList.remove('is-setup');
@@ -811,7 +851,7 @@ export class Ride {
     const away = this.track !== this.course.id;
     const kits = this.bikes.kits;
     const live = this.camMode === 'friend';
-    const pad = this.hands.pad();
+    const pad = this.hands.kind() !== 'keys';
     return {
       tag: this.course.name,
       title: 'Set up',
@@ -857,15 +897,16 @@ export class Ride {
             this.armGhost();
           },
         },
+        ...(this.hasTouch && !this.hands.pad() ? [] : [controlsRow(this.rig, null, () => this.controls(), !pad && !this.rig.cfg.use && Boolean(this.env.keyboard) && !this.env.keyboard())]),
       ],
       go: { label: 'Ride', act: () => (away ? this.env.toTrack(this.track) : this.setDown()) },
       lists: { list: this.track, way: this.mode },
       more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
       keys: this.hasTouch
         ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'
-        : pad
+        : this.ownWords() || (pad
         ? 'Right trigger pedals, left trigger brakes, left stick steers. A hops.\nRight shoulder: camera. Hold Y: start again.'
-        : 'W pedals, S brakes, A and D steer. Q and E whip.\nHold Space and let go over a roller for speed, or at a lip to jump.\nR: start again. V: camera. G: your best.',
+        : 'W pedals, S brakes, A and D steer. Q and E whip.\nHold Space and let go over a roller for speed, or at a lip to jump.\nR: start again. V: camera. G: your best.'),
     };
   }
 
@@ -936,6 +977,11 @@ export class Ride {
     if (this.hud && !this.hud.panel.hidden && !this.screen && padRowKey(code)) {
       return true;
     }
+    return this.does(this.rig.canon(code));
+  }
+
+  /* On the hill, by the key a thing came on. */
+  does(code) {
     switch (code) {
       case 'KeyG':
         if (!this.edit) {
@@ -999,29 +1045,32 @@ export class Ride {
 
   read(ch) {
     const st = this.sticks;
-    const K = this.env.keys ? this.env.keys() : null;
-    const has = (a, b) => Boolean(K && (K.has(a) || K.has(b)));
-    const up = has('KeyW', 'ArrowUp');
-    const dn = has('KeyS', 'ArrowDown');
-    const hp = Boolean(K && K.has('Space'));
-    const lf = has('KeyA', 'ArrowLeft');
-    const rt = has('KeyD', 'ArrowRight');
-    const wl = Boolean(K && K.has('KeyQ'));
-    const wr = Boolean(K && K.has('KeyE'));
-    if (up || dn || lf || rt || wl || wr || hp || this.keyHands) {
+    const H = this.hands;
+    const keyboard = Boolean(this.env.keyboard) && this.env.keyboard();
+    /* what nothing else may ride with, where the rider has said so */
+    const lock = H.locked();
+    const k = H.keys((!lock || lock === 'keys') && this.env.keys ? this.env.keys() : null);
+    if (k.any || this.keyHands || lock === 'keys') {
       /* a key anywhere is the keyboard's hands until a stick is moved: the
        * quad's own channels follow the same keys and would answer twice */
       this.keyHands = true;
-      st.pedal = up ? 1 : 0;
-      st.brake = dn ? 1 : 0;
-      st.steer = (rt ? 1 : 0) - (lf ? 1 : 0);
-      st.whip = (wr ? 1 : 0) - (wl ? 1 : 0);
-      st.hop = hp;
+      st.pedal = k.up ? 1 : 0;
+      st.brake = k.down ? 1 : 0;
+      st.steer = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+      st.whip = (k.whipR ? 1 : 0) - (k.whipL ? 1 : 0);
+      st.hop = k.hand;
       st.keys = true;
-      if (!(up || dn || lf || rt || wl || wr || hp) && this.env.keyboard && !this.env.keyboard()) {
+      if (!k.any && this.env.keyboard && !keyboard && lock !== 'keys') {
         this.keyHands = false;
       }
     } else if (this.padRead(st)) {
+      st.keys = false;
+    } else if (H.deaf(keyboard)) {
+      st.pedal = 0;
+      st.brake = 0;
+      st.steer = 0;
+      st.whip = 0;
+      st.hop = false;
       st.keys = false;
     } else {
       st.pedal = ch.pitch < -0.08 ? Math.min(1, -ch.pitch * 1.15) : 0;
@@ -1057,6 +1106,8 @@ export class Ride {
       st.hop = false;
       this.held = true;
       st.flip = 0;
+      /* and what is pressed on it is not a press for the hill after it */
+      H.take();
       return st;
     }
     st.flip = st.brake;
@@ -1072,30 +1123,42 @@ export class Ride {
     return st;
   }
 
-  /* A game pad, read here and now and not through the quad's channels, which
-   * put the bike on the wrong stick. True if there is one. */
+  /* A game pad, or a joystick that was set up, read here and now and not
+   * through the quad's channels, which put the bike on the wrong stick. True if
+   * there is one. */
   padRead(st) {
-    const p = this.hands.pad();
-    if (!p) {
+    const P = this.hands.read();
+    if (!P) {
       return false;
     }
-    const P = this.hands.readPad(p);
     st.pedal = P.gas;
     st.brake = P.stop;
-    /* finer round the middle, all of it at the end */
-    st.steer = P.x * (0.6 + 0.4 * Math.abs(P.x));
-    const w = p.axes[2] || 0;
-    st.whip = Math.abs(w) > 0.25 ? w : 0;
-    st.hop = P.hand > 0;
-    this.padAgain = Boolean(p.buttons[3] && p.buttons[3].pressed);
+    st.steer = P.x;
+    st.whip = P.whip;
+    st.hop = P.hand;
+    this.padAgain = P.again;
     return true;
   }
 
   /* The pad's own buttons, on the bike and off a page. */
   padPresses(dt) {
     const hits = this.hands.take();
-    if (hits.includes('rb') && !this.edit) {
-      this.toggleCam();
+    if (hits && !this.edit) {
+      if (hits & HIT.view) {
+        this.toggleCam();
+      }
+      if (hits & HIT.steady) {
+        this.toggleSteady();
+      }
+      if (hits & HIT.ghost) {
+        this.toggleGhost();
+      }
+      if (hits & HIT.help) {
+        this.toggleMode();
+      }
+      if (hits & HIT.pause && this.env.pause) {
+        this.env.pause();
+      }
     }
     this.againMs = this.padAgain && !this.edit ? this.againMs + dt : 0;
     if (this.againMs > 450) {
@@ -1200,6 +1263,9 @@ export class Ride {
     }
     if (!paused) {
       this.padPresses(dt);
+    } else if (this.hands.take() & HIT.pause && this.env.menu && !this.hands.paging) {
+      /* a button of the rider's own that paused it goes on again */
+      this.env.menu('Escape');
     }
     if (this.edit) {
       this.choose(st, paused, dt);
@@ -1438,16 +1504,8 @@ export class Ride {
 
   /* A pad that can shake, does: a landing, a crash. Asked for only then. */
   rumble(strong, weak, ms) {
-    if (typeof navigator === 'undefined' || !navigator.getGamepads || this.keyHands) {
-      return;
-    }
-    for (const pad of navigator.getGamepads()) {
-      const a = pad && pad.vibrationActuator;
-      if (a && a.playEffect) {
-        a.playEffect('dual-rumble', {
-          startDelay: 0, duration: ms, weakMagnitude: Math.min(1, weak), strongMagnitude: Math.min(1, strong),
-        }).catch(() => {});
-      }
+    if (!this.keyHands) {
+      this.hands.rumble(strong, weak, ms);
     }
   }
 
@@ -2424,6 +2482,7 @@ export class Ride {
   }
 
   dispose() {
+    this.hands.dispose();
     if (this.screen) {
       this.screen.dispose();
       this.screen = null;

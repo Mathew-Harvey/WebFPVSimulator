@@ -1,6 +1,7 @@
 /*
  * rig.js: what a car is driven with, and which button does what. One set up
- * for every game in here with a car in it.
+ * for every game in here with a car in it, and one each for the bikes and the
+ * surf.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -36,6 +37,12 @@
  *
  * WHAT IS KEPT is only what was changed, by action, so a button nobody has
  * touched is still the one the game would give it.
+ *
+ * THE BIKES AND THE SURF have a rig of their own each, theRig('ride') and
+ * theRig('surf'): their own list of what there is to press, the same page, and
+ * kept apart, because a driver who puts the gas somewhere has said nothing of
+ * where a pedal is. A frame of theirs is read by ./bodyhands.js and not by
+ * read(), which is what a car wants of its hands.
  */
 
 import { tr } from '../i18n/i18n.js';
@@ -43,6 +50,7 @@ import { tr } from '../i18n/i18n.js';
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 export const KEPT_RIG = 'fpv.drive.v1';
+const KEPT = { ride: 'fpv.ride.v1', surf: 'fpv.surf.v1' };
 
 /*
  * EVERYTHING THERE IS TO PRESS. `code` is the key the games know it by, `keys`
@@ -112,12 +120,73 @@ export const ACTIONS = [
     id, group: 'In the menus', name, for: ['wheel', 'stick'],
   })),
 ];
-const BY = new Map(ACTIONS.map((a) => [a.id, a]));
-export const actionOf = (id) => BY.get(id);
+
+/*
+ * THE SAME FOR A BIKE AND FOR A BOARD. What they share with a car has a car's
+ * name for it here (the pedal is `gas`, the hop and the pop are `hand`), so the
+ * page and the bars on it are the one page. `turn` is a stick that goes both
+ * ways. Every one of these is where it was before there was a page to move it.
+ */
+const TURN = {
+  id: 'steer', name: 'Steering', axis: true, turn: true, pad: [{ axis: 0 }], usual: { axis: 0 }, for: ['pad', 'stick'],
+};
+const LEFT = { id: 'left', name: 'Steer left', keys: ['KeyA', 'ArrowLeft'], for: ['keys'] };
+const RIGHT = { id: 'right', name: 'Steer right', keys: ['KeyD', 'ArrowRight'], for: ['keys'] };
+const GO = {
+  id: 'gas', axis: true, keys: ['KeyW', 'ArrowUp'], pad: [{ button: 7 }], usual: { axis: 1, from: 0, to: -1 },
+};
+const SLOW = {
+  id: 'brake', axis: true, keys: ['KeyS', 'ArrowDown'], pad: [{ button: 6 }], usual: { axis: 1, from: 0, to: 1 },
+};
+const LEGS = {
+  id: 'hand', keys: ['Space'], pad: [{ button: 0 }], usual: { button: 0 },
+};
+const VIEW = {
+  id: 'view', name: 'Camera', code: 'KeyV', keys: ['KeyV'], pad: [{ button: 5 }], usual: { button: 1 },
+};
+const AGAIN = {
+  id: 'restart', name: 'Start again', code: 'KeyR', keys: ['KeyR'], pad: [{ button: 3 }], usual: { button: 2 },
+};
+const EASY = { id: 'help', name: 'Help on and off', code: 'KeyM', keys: ['KeyM'] };
+const HALT = {
+  id: 'pause', name: 'Pause', for: ['pad', 'stick'], pad: [{ button: 9 }], usual: { button: 3 },
+};
+const grouped = (group, ...list) => list.map((a) => ({ group, ...a }));
+const OTHERS = {
+  ride: [
+    ...grouped('Riding', LEFT, RIGHT, TURN, { ...GO, name: 'Pedal' }, { ...SLOW, name: 'Brake' }, { ...LEGS, name: 'Hop' }, {
+      id: 'whip', name: 'Whip', axis: true, turn: true, pad: [{ axis: 2 }], for: ['pad', 'stick'],
+    }, { id: 'whipL', name: 'Whip left', keys: ['KeyQ'] }, { id: 'whipR', name: 'Whip right', keys: ['KeyE'] }),
+    ...grouped('While you play', VIEW, AGAIN, EASY, {
+      id: 'steady', name: 'Steady cam', code: 'KeyC', keys: ['KeyC'],
+    }, {
+      id: 'ghost', name: 'Your best beside you', code: 'KeyG', keys: ['KeyG'],
+    }, HALT),
+  ],
+  surf: [
+    ...grouped('Surfing', LEFT, RIGHT, TURN, { ...GO, name: 'Speed' }, { ...SLOW, name: 'Stall' }, { ...LEGS, name: 'Pop' }),
+    ...grouped('While you play', VIEW, AGAIN, EASY, HALT),
+  ],
+};
+/* What a pad's stick and triggers are until somebody says otherwise: what each
+ * of these has always had (./bodyhands.js). */
+const FEEL = {
+  ride: { dead: 0.07, curve: 0.4, slack: 0.03 }, surf: { dead: 0.12, curve: 0.4, slack: 0.08 },
+};
+const BODY_KINDS = ['pad', 'stick', 'keys'];
+
+const mapOf = (list) => new Map(list.map((a) => [a.id, a]));
+const BY = mapOf(ACTIONS);
+const BYS = { ride: mapOf(OTHERS.ride), surf: mapOf(OTHERS.surf) };
+/* `game` only where it is not a car's. */
+export const actionOf = (id, game = '') => (BYS[game] || BY).get(id);
+const listOf = (game) => OTHERS[game] || ACTIONS;
+/* A bike or a board, and not a car. */
+export const isBody = (game) => Boolean(OTHERS[game]);
 
 /* What can be asked of a kind of controller in a game, in order. */
 export function actionsFor(kind, game) {
-  return ACTIONS.filter((a) => (!a.for || a.for.includes(kind)) && (!a.only || a.only === game || (a.wheel && kind === 'wheel')));
+  return listOf(game).filter((a) => (!a.for || a.for.includes(kind)) && (!a.only || a.only === game || (a.wheel && kind === 'wheel')));
 }
 
 export const nameOf = (a, game) => (a.names && a.names[game]) || a.name;
@@ -128,21 +197,23 @@ export const nameOf = (a, game) => (a.names && a.names[game]) || a.name;
 const PAGES = 'In the menus';
 const meet = (a, b, kind) => (a.group === PAGES) === (b.group === PAGES)
   && ['drift', 'gt'].some((g) => [a, b].every((x) => !x.only || x.only === g || (x.wheel && kind === 'wheel')));
-/* The same button, or the same half of the same axis. */
+/* The same button, or the same half of the same axis. A stick that goes both
+ * ways is on both halves of its own. */
+const half = (b) => Math.sign(b.to - b.from || 0);
 export const sameOne = (p, q) => (typeof p === 'string' || typeof q === 'string' ? p === q
-  : p.dev === q.dev && p.button === q.button && p.axis === q.axis && p.hat === q.hat && Math.sign(p.to - p.from || 0) === Math.sign(q.to - q.from || 0));
+  : p.dev === q.dev && p.button === q.button && p.axis === q.axis && p.hat === q.hat && (half(p) === half(q) || (p.hat === undefined && !(half(p) && half(q)))));
 
 /* One button, one job, for a wheel's or a joystick's `B`: `b` is on `id` now,
  * null for nothing. Answers the new ones, and what lost it. */
-export function putOn(B, id, b, kind = 'wheel') {
+export function putOn(B, id, b, kind = 'wheel', game = '') {
   const binds = { ...B };
-  const me = BY.get(id);
+  const me = actionOf(id, game);
   let lost = null;
   if (!b) {
     delete binds[id];
     return { binds, lost };
   }
-  for (const a of ACTIONS) {
+  for (const a of listOf(game)) {
     if (a !== me && binds[a.id] && meet(a, me, kind) && sameOne(binds[a.id], b)) {
       delete binds[a.id];
       lost = a;
@@ -332,26 +403,28 @@ const LIMIT = {
 const isOne = (b) => Boolean(b && typeof b === 'object' && (Number.isInteger(b.button) || Number.isInteger(b.axis)));
 
 /* A wheel's or a joystick's binds, only those that can be read. */
-export function cleanBinds(B) {
+export function cleanBinds(B, game = '') {
   const out = {};
   for (const [k, b] of Object.entries(B && typeof B === 'object' && !Array.isArray(B) ? B : {})) {
-    const pedal = k === 'steer' || !isOne(b) || b.axis === undefined || b.hat !== undefined || (Number.isFinite(b.from) && Number.isFinite(b.to) && b.from !== b.to);
-    if (BY.has(k) && isOne(b) && pedal && (k !== 'steer' || b.axis !== undefined)) {
+    const a = actionOf(k, game);
+    const turn = Boolean(a) && (k === 'steer' || Boolean(a.turn));
+    const pedal = turn || !isOne(b) || b.axis === undefined || b.hat !== undefined || (Number.isFinite(b.from) && Number.isFinite(b.to) && b.from !== b.to);
+    if (a && isOne(b) && pedal && (!turn || b.axis !== undefined)) {
       out[k] = { ...b };
     }
   }
   return out;
 }
 
-function cleanRig(k) {
+function cleanRig(k, game) {
   const from = k && typeof k === 'object' ? k : {};
   const c = {
-    use: KINDS.some((q) => q.id === from.use) ? from.use : '',
+    use: kindsFor(game).some((q) => q.id === from.use) ? from.use : '',
     only: from.only === true,
   };
   for (const n of ['keys', 'mouse', 'pad', 'stick']) {
     const was = from[n] && typeof from[n] === 'object' ? from[n] : {};
-    c[n] = { ...FRESH_RIG[n] };
+    c[n] = { ...FRESH_RIG[n], ...(n === 'pad' ? FEEL[game] : null) };
     for (const [f, usual] of Object.entries(FRESH_RIG[n])) {
       if (typeof usual === 'number' && Number.isFinite(was[f])) {
         c[n][f] = clamp(was[f], ...LIMIT[f]);
@@ -360,13 +433,13 @@ function cleanRig(k) {
       }
     }
     if (n === 'stick') {
-      const B = was.binds ? cleanBinds(was.binds) : null;
+      const B = was.binds ? cleanBinds(was.binds, game) : null;
       c.stick.binds = B && B.steer ? B : null;
       continue;
     }
     c[n].binds = {};
     for (const [id, L] of Object.entries(was.binds && typeof was.binds === 'object' ? was.binds : {})) {
-      if (BY.has(id) && Array.isArray(L)) {
+      if (actionOf(id, game) && Array.isArray(L)) {
         c[n].binds[id] = L.filter((b) => (n === 'pad' ? isOne(b) : typeof b === 'string' && b));
       }
     }
@@ -385,10 +458,14 @@ export class Rig {
     this.nav = env.navigator || (typeof navigator === 'undefined' ? null : navigator);
     this.page = env.page || (typeof window === 'undefined' ? null : window);
     this.now = env.now || (() => performance.now());
-    this.cfg = cleanRig(store && store.get());
-    /* what each action is on, made when it is asked for after a change */
+    this.kind = env.game || 'drift';
+    this.cfg = cleanRig(store && store.get(), this.kind);
+    /* how hard a pad shakes is one answer for every game: the cars' rig has it */
+    this.shaken = env.shaken || this;
+    /* what each action is on, made when it is asked for after a change, and
+     * how many changes there have been, for whoever keeps something made of it */
     this.lists = {};
-    this.kind = 'drift';
+    this.rev = 0;
     this.keys = asks();
     this.pad = asks();
     this.stick = asks();
@@ -414,12 +491,30 @@ export class Rig {
       this.kind = g;
       this.table = null;
       this.lists = {};
+      this.rev += 1;
     }
+  }
+
+  /* Whether it is a car's: a wheel can be on it, and the quad's own question
+   * about a joystick waits till the driver is out. */
+  get drives() {
+    return !isBody(this.kind);
+  }
+
+  /* How hard a pad shakes, nothing for not at all. */
+  get shake() {
+    return this.shaken.cfg.pad.shake;
+  }
+
+  set shake(v) {
+    this.shaken.cfg.pad.shake = v;
+    this.shaken.save();
   }
 
   save() {
     this.table = null;
     this.lists = {};
+    this.rev += 1;
     if (this.store) {
       this.store.set(this.cfg);
     }
@@ -440,9 +535,14 @@ export class Rig {
     const L = this.lists[kind] || (this.lists[kind] = {});
     if (!L[id]) {
       const put = this.cfg[kind].binds;
-      const a = BY.get(id);
+      const a = actionOf(id, this.kind);
+      if (!a) {
+        /* not a thing in this game */
+        L[id] = [];
+        return L[id];
+      }
       const usual = kind === 'pad' ? (this.kind === 'gt' && a.padGt) || a.pad : (kind === 'mouse' && a.mouse) || a[this.kind] || a.keys;
-      L[id] = put[id] || (usual || []).filter((q) => !Object.keys(put).some((o) => o !== id && meet(BY.get(o), a, kind) && put[o].some((p) => sameOne(p, q))));
+      L[id] = put[id] || (usual || []).filter((q) => !Object.keys(put).some((o) => o !== id && meet(actionOf(o, this.kind), a, kind) && put[o].some((p) => sameOne(p, q))));
     }
     return L[id];
   }
@@ -529,11 +629,26 @@ export class Rig {
    * is on nothing is left out. */
   hints(kind, ...ids) {
     return ids.map((id) => {
-      const a = BY.get(id);
+      const a = actionOf(id, this.kind);
       const mine = !a.only || a.only === this.kind || (a.wheel && kind === 'wheel');
       const [w] = mine ? this.words(id, kind, { or: '|' }).split('|') : [''];
       return w ? `${tr(w)}: ${tr(nameOf(a, this.kind))}` : '';
     }).filter(Boolean).join(', ');
+  }
+
+  /* The first thing an action is on, in words, or ''. */
+  word(id, kind) {
+    return this.words(id, kind, { or: '|' }).split('|')[0];
+  }
+
+  /* What each row of the pause is on, for the line under it that says so, or
+   * null while the keys are the ones it was written with. */
+  pauseKeys() {
+    const kind = this.cfg.use === 'mouse' ? 'mouse' : 'keys';
+    const at = (id) => (actionOf(id, this.kind) ? this.word(id, kind) : '');
+    return this.changed(kind) ? {
+      'ride-restart': at('restart'), 'ride-cam': at('view'), 'ride-mode': at('help'), 'ride-steady': at('steady'), 'ride-ghost': at('ghost'),
+    } : null;
   }
 
   /* `at` which of the two an action may have. Whatever else was on it loses
@@ -543,8 +658,8 @@ export class Rig {
     const now = this.on(kind, id).filter((q, i) => i !== at && !(b && sameOne(q, b)));
     let lost = null;
     if (b) {
-      for (const a of ACTIONS) {
-        if (a.id === id || !meet(a, BY.get(id), kind) || (a.for && !a.for.includes(kind)) || !this.on(kind, a.id).some((q) => sameOne(q, b))) {
+      for (const a of listOf(this.kind)) {
+        if (a.id === id || !meet(a, actionOf(id, this.kind), kind) || (a.for && !a.for.includes(kind)) || !this.on(kind, a.id).some((q) => sameOne(q, b))) {
           continue;
         }
         if (put[a.id]) {
@@ -841,16 +956,19 @@ export class Rig {
 }
 const STRAIGHT = {};
 
-let one = null;
+const ones = new Map();
 
-/* The driver's, for every game: there is one, and it is kept in this browser. */
-export function theRig() {
-  if (!one) {
+/* The driver's, for every car there is, and with 'ride' or 'surf' the rider's
+ * and the surfer's: kept in this browser. */
+export function theRig(game = '') {
+  const own = isBody(game) ? game : '';
+  if (!ones.has(own)) {
     const has = typeof localStorage !== 'undefined';
-    one = new Rig({
+    const key = KEPT[own] || KEPT_RIG;
+    ones.set(own, new Rig({
       get() {
         try {
-          return has ? JSON.parse(localStorage.getItem(KEPT_RIG) || 'null') : null;
+          return has ? JSON.parse(localStorage.getItem(key) || 'null') : null;
         } catch (e) {
           return null;
         }
@@ -858,21 +976,21 @@ export function theRig() {
       set(o) {
         try {
           if (has) {
-            localStorage.setItem(KEPT_RIG, JSON.stringify(o));
+            localStorage.setItem(key, JSON.stringify(o));
           }
         } catch (e) {
           /* private, or full: it lasts the session */
         }
       },
-    });
+    }, own ? { game: own, shaken: theRig() } : {}));
   }
-  return one;
+  return ones.get(own);
 }
 
 /* A joystick nobody has set up, as most of them are laid out. */
-export function usualStick(id) {
+export function usualStick(id, game = '') {
   const out = {};
-  for (const a of actionsFor('stick', 'gt').concat(actionsFor('stick', 'drift'))) {
+  for (const a of isBody(game) ? actionsFor('stick', game) : actionsFor('stick', 'gt').concat(actionsFor('stick', 'drift'))) {
     if (a.usual) {
       out[a.id] = { dev: id, ...a.usual };
     }
@@ -958,6 +1076,8 @@ export const KINDS = [
   { id: 'keys', name: 'Keyboard' },
   { id: 'mouse', name: 'Mouse and keyboard' },
 ];
+/* Nobody steers a bike with a wheel, or a board with a mouse. */
+export const kindsFor = (game) => (isBody(game) ? KINDS.filter((k) => BODY_KINDS.includes(k.id)) : KINDS);
 
 /* What it is driven with, as far as anybody can tell before it is. */
 export function drivenWith(rig, wheel) {
@@ -971,8 +1091,14 @@ export function drivenWith(rig, wheel) {
   return rig.padNow() ? 'pad' : 'keys';
 }
 
-/* The set up page's row for them, in every game. `open` is the page. */
-export function controlsRow(rig, wheel, open) {
+/* The set up page's row for them, in every game. `open` is the page, and
+ * `radio` that what is in the hands is the radio they fly with. */
+export function controlsRow(rig, wheel, open, radio = false) {
+  if (!rig.drives) {
+    return {
+      name: 'Controls', value: radio ? 'Radio' : KINDS.find((k) => k.id === drivenWith(rig, null)).name, small: 'Pad, joystick or keys. Set it up here', open,
+    };
+  }
   const kind = drivenWith(rig, wheel);
   const set = kind === 'wheel';
   return {

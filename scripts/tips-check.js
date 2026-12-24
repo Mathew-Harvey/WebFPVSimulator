@@ -38,8 +38,8 @@ import { TIPS } from '../src/ui/ridecover.js';
 
 const src = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const GAMES = {
-  bike: ['src/game/ride.js'],
-  surf: ['src/game/surf.js'],
+  bike: ['src/game/ride.js', 'src/input/rig.js'],
+  surf: ['src/game/surf.js', 'src/input/rig.js'],
   gt: ['src/game/gt/gt.js', 'src/game/gt/hands.js', 'src/input/rig.js'],
   drift: ['src/game/drift/drive.js', 'src/input/rig.js'],
 };

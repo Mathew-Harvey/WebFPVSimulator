@@ -5343,6 +5343,7 @@ function dogfightRoomItems(info) {
  * consistent across all mini games".
  */
 const CONTROLS_ROW = ['Controls', 'ride-controls', 'Your wheel, pad, joystick or keys: try them, set them up, change the buttons.'];
+const BODY_CONTROLS_ROW = ['Controls', 'ride-controls', 'Your pad, joystick or keys: try them, and change the buttons.'];
 const GROUND = {
   bike: {
     start: ['Ride it yourself', 'Get on a bike and ride it, filmed by a bot quad.', 'Get on a bike, and your friends and the bots film you. B does the same.'],
@@ -5350,7 +5351,7 @@ const GROUND = {
     cam: 'The bot quad filming you, or your own helmet. V does the same.',
     camRoom: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. Each keeps its own best. M does the same.'],
-    more: [['Steady cam', 'ride-steady', 'Takes the shake out of the helmet view, or puts it back. C does the same.']],
+    more: [['Steady cam', 'ride-steady', 'Takes the shake out of the helmet view, or puts it back. C does the same.'], BODY_CONTROLS_ROW],
     ghost: 'Who rides beside you: your best run, or a rider on a medal\'s time.',
     ghostWord: 'Beside you',
     setUp: 'Your bike, the help and the camera.',
@@ -5363,7 +5364,7 @@ const GROUND = {
     cam: 'The bot quad, or your own eyes. V does the same.',
     camRoom: 'The bot quad, your own eyes, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted holds your line along the wave when you let go. Manual leaves it all to you. M does the same.'],
-    more: [],
+    more: [BODY_CONTROLS_ROW],
     solo: [['Waves', 'ride-size', 'Clean, Heavy or Giant. A new heat starts. Only Heavy goes on the list.']],
     setUp: 'Another spot, other waves, your colours and the help.',
     setUpRoom: 'Your colours, the help and the camera.',
@@ -5444,9 +5445,23 @@ function groundExit(kind, room, roomsOn) {
 
 function groundItems(kind, room = false, now = null, exit = null, own = false) {
   const G = GROUND[kind];
-  /* a car driven with something else has no use for the keys' own letters */
+  /* A car driven with something else has no use for the keys' own letters, and
+   * a key that has been moved is called what it is now: put where the letter is
+   * in the line as it is said in the player's language, which every one of them
+   * has in it once. */
+  const line = (action, note) => {
+    if (now && now.keys === false) {
+      return note.replace(/ [A-Z] does the same\./, '');
+    }
+    const key = now && now.on ? now.on[action] : undefined;
+    if (key === '') {
+      return note.replace(/ [A-Z] (does the same|puts you back on the road)\./, '');
+    }
+    const letter = key && (/\b([A-Z]) (?:does the same|puts you back)/.exec(note) || [])[1];
+    return letter && letter !== key ? tr(note).replace(new RegExp(`\\b${letter}\\b`), tr(key)) : note;
+  };
   const row = (label, action, note) => ({
-    label, action, note: now && now.keys === false ? note.replace(/ [A-Z] does the same\./, '') : note, ...(now && now[action] ? { value: now[action] } : {}),
+    label, action, note: line(action, note), ...(now && now[action] ? { value: now[action] } : {}),
   });
   /* What a player pauses for comes first and the way out is with it, over the
    * fold on a phone held sideways; what the rest of the rows set is said by a

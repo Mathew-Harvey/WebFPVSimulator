@@ -84143,11 +84143,11 @@ src/maps/downhill/real/paint.js): no more work a pixel. Far off the cliff's
 drawing still takes over, so it does not turn into courses of brick. Low reads
 the cliff's at every distance and is as it was.
 
-**18:55Z, the bikes: a puddle under a grey sky.** On Plan du Loup a puddle was a white sheet lying on the track, seen in a still for the new covers:
+**18:47Z, the bikes: a puddle under a grey sky.** On Plan du Loup a puddle was a white sheet lying on the track, seen in a still for the new covers:
 the water gave the sky back at its own full light, and the light line round its edge could not be told from it. Water gives back less than it is
 given and least from above, so it is darker now and more of its mud shows (`real/puddles.js`, the same work a pixel).
 
-**19:15Z, the bikes: the crowd's hair.** From a film's height, and in the picture picked for Kaiserhang's cover, half the crowd wore a cat's ears: the
+**18:50Z, the bikes: the crowd's hair.** From a film's height, and in the picture picked for Kaiserhang's cover, half the crowd wore a cat's ears: the
 locks of hair were spikes that came up through the head, two of them behind, and near to, their ends showed on the crown as dark holes. The locks lie along
 the head now, from the crown out, over the brow from a parting and down the back (`crowd.js`, `person`). Nine pieces where there were twelve near to, two where
 there were four far off. GT's nearest people have it too: they are this file's. Looked at in front, behind and from above.

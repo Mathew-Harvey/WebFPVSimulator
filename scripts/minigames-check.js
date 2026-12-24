@@ -1038,7 +1038,7 @@ async function sceneRide() {
     /* the quad stood on the start with its own instruments while the ride's
      * module came: the loading screen stays up until there is a ride */
     await ev("window.__bare = 0; window.__bareAt = []; const L = document.getElementById('loading'); const go = () => { if (window.__ui.screen === 'flight' && !document.body.classList.contains('is-riding') && !(L && !L.hidden && Number(getComputedStyle(L).opacity) > 0.9)) { window.__bare += 1; window.__bareAt.push([Math.round(performance.now()), window.__map().id, L.hidden, getComputedStyle(L).opacity, window.__ui.rideAsk].join(' ')); } if (!document.body.classList.contains('is-riding')) requestAnimationFrame(go); }; requestAnimationFrame(go); return 1;");
-    check('and says what the other two are here', /Film from a quad/.test(doors) && /Ride with friends/.test(doors) && !/bots/.test(doors), doors.slice(0, 200));
+    check('and says what the other two are here', /Film it/.test(doors) && /Ride with friends/.test(doors) && !/bots/.test(doors), doors.slice(0, 200));
     await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
     const up = await until('return Boolean(window.__ride && window.__ride())', 180000);
     check('and Ride it is on the bike, with no quad to pick', up, up ? '' : JSON.stringify(await ev("return { screen: window.__ui.screen, ask: window.__ui.rideAsk, mode: window.__mode, map: window.__map && window.__map().id, page: Boolean(document.querySelector('.qp-page')) };")));
@@ -1064,7 +1064,7 @@ async function sceneRide() {
     /* THE SET UP PAGE, before the first ride and by the keys alone. */
     check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 7;`));
     const sheet = await ev("const e = window.__ride().sheet.el; return e ? e.textContent : '';");
-    check('with the track, the kit, the help, the camera, the ghost, which starts off, what it is ridden with and every button, then Ride and the quad', /Track.*Kit.*Help.*Camera.*Beside you.*Nobody.*Controls.*How to play.*Ride.*Film from a quad/s.test(sheet), sheet);
+    check('with the track, the kit, the help, the camera, the ghost, which starts off, what it is ridden with and every button, then Ride and the quad', /Track.*Kit.*Help.*Camera.*Beside you.*Nobody.*Controls.*How to play.*Ride.*Film it/s.test(sheet), sheet);
     const k0 = await ev(`${R} return r.prefs.kit;`);
     for (let i = 0; i < 9 && !(await ev(`${R} return r.sheet.at === 1;`)); i += 1) {
       await page.tap('ArrowUp');
@@ -1136,7 +1136,7 @@ async function sceneRide() {
     const medals = await ev("return [document.querySelectorAll('.ride-done .ride-medals span').length, document.querySelectorAll('.ride-done .ride-medals .is-won').length, document.querySelector('.ride-done .ride-medals + .gs-line').textContent];");
     check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
-    check('and the ways on, the ride first', ways === 'Ride again, Set up, Watch your film, Change track, Leave', ways);
+    check('and the ways on, the ride first', ways === 'Ride again, Film it, Set up, Watch your film, Change track, Leave', ways);
     /* Ten splits down a short window pushed the last buttons off the panel's
      * foot (2026-12-23, the longer tracks). */
     await page.cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -1194,7 +1194,7 @@ async function sceneRide() {
     const snd = await ev(`${R} return r.sound ? Object.keys(r.sound).length : 0;`);
     check('it has its sounds', snd > 0, String(snd));
     await row('ride-stop');
-    check('Film from a quad is off the bike', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
+    check('Film it is off the bike', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const back = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
     check('and the pause has the way back on', /Ride it yourself/.test(back), back);
@@ -1279,7 +1279,7 @@ async function sceneRideEdges() {
       await tap('ArrowDown', 'ArrowDown', 40);
     }
     check('and Ride again is one of them', await pick() === 'Ride again', await pick());
-    /* the shared page's order: Ride again, Set up, the film, the way out */
+    /* the shared page's order: Ride again, Film it, Set up, the film */
     for (let k = 0; k < 3 && await pick() !== 'Watch your film'; k += 1) {
       await hold({ steer: 1 });
     }
@@ -2056,7 +2056,7 @@ async function sceneDriveRing() {
     await ev("window.__ui.act('gate-drive'); return 1;");
     await until("return document.querySelectorAll('.tp-page .tp-card').length >= 5", 30000);
     await sleep(500);
-    const film = "return [...document.querySelectorAll('.qp-btn')].some((b) => b.textContent === 'Film from a quad' && b.offsetWidth > 0);";
+    const film = "return [...document.querySelectorAll('.qp-btn')].some((b) => b.textContent === 'Film it' && b.offsetWidth > 0);";
     check('a road can be filmed from a quad', await ev(film));
     await ev("document.querySelector('.tp-card.is-rings').click(); return 1;");
     await until("return document.querySelectorAll('.tp-row').length === 2 && document.querySelectorAll('.tp-row b')[1].textContent.length > 3;", 20000);
@@ -3298,7 +3298,7 @@ async function sceneSurf() {
     await onePaint(ev);
     check('the set up page is first, with somebody on those waves behind it', await until(`${R} return Boolean(r.setup) && r.state === 'page' && r.people.self.on;`, 10000));
     const sheet = await ev("return document.querySelector('.gs.is-setup').textContent;");
-    check('with the waves, the colours, the help and the camera on it', ['Ryujin Point', 'Set up', 'Waves', 'Heavy', 'Colours', 'Help', 'Assisted', 'Camera', 'Bot quad', 'Film from a quad', 'lets go of the rope'].every((w) => sheet.includes(w)), sheet);
+    check('with the waves, the colours, the help and the camera on it', ['Ryujin Point', 'Set up', 'Waves', 'Heavy', 'Colours', 'Help', 'Assisted', 'Camera', 'Bot quad', 'Film it', 'lets go of the rope'].every((w) => sheet.includes(w)), sheet);
     await hit(12);
     await hit(12);
     await hit(12);
@@ -3344,11 +3344,13 @@ async function sceneSurf() {
     const panel = await ev(`${R} return r.hud.panel.textContent;`);
     check('with the heat on them, and the way to the film', /Watch your film/.test(panel) && /Surf again/.test(panel), panel.slice(0, 200));
     const acts = await ev("return [...document.querySelectorAll('.surf-res .gs-acts button')].map((b) => b.textContent).join();");
-    check('and the buttons every game has, in their order', acts === 'Surf again,Set up,Watch your film,Change track,Leave', acts);
+    check('and the buttons every game has, in their order', acts === 'Surf again,Film it,Set up,Watch your film,Change track,Leave', acts);
     const lit = () => ev("const b = document.querySelector('.surf-res .is-pick'); return b ? b.textContent : '';");
     check('a pad is on Surf again first', await lit() === 'Surf again', await lit());
     await hit(15);
-    check('and one along is the set up page', await lit() === 'Set up', await lit());
+    check('and one along is Film it', await lit() === 'Film it', await lit());
+    await hit(15);
+    check('then the set up page, on the row under them', await lit() === 'Set up', await lit());
     await hit(15);
     check('and the next is the film', await lit() === 'Watch your film', await lit());
     await page.tap('KeyG');
@@ -3380,7 +3382,7 @@ async function sceneSurf() {
     await page.tap('KeyR');
     check('R is a fresh heat, with no page before it', await until(`${R} return ['tow', 'sit'].includes(r.state) && r.wave === 0 && r.hud.panel.hidden && !r.setup;`, 5000));
     await row('ride-stop');
-    check('Film from a quad is off the board', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
+    check('Film it is off the board', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
     /* what a quad can and cannot do out there */
     const sea = await ev(`const D = window.__downhill(); const B = D.brk || null; const out = { deep: 0, dry: 0 };
       for (let i = 0; i < 40; i += 1) { if (D.wet(-60 + i * 3, -2, -20)) out.deep += 1; if (!D.wet(-60 + i * 3, 40, -20)) out.dry += 1; }
@@ -3760,12 +3762,12 @@ async function sceneGt() {
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const labels = "return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')";
     const short = await ev(labels);
-    check('where, in what and with how much help, and no more than that to begin with', short === 'Track, Car, Paint, Assists, Controls, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film from a quad, Leave', short);
+    check('where, in what and with how much help, and no more than that to begin with', short === 'Track, Car, Paint, Assists, Controls, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', short);
     check('with the rest behind one button, which says how the nearest of them stand', await ev("const b = document.querySelector('.gs.is-setup .is-more button'); return Boolean(b) && /^More settings ?Laps .+Rivals .+How quick /.test(b.textContent);"), await ev("return (document.querySelector('.gs.is-setup .is-more') || {}).textContent || 'no button'"));
     await ev(`${GR} const at = r.sheet.at; document.querySelector('.gs.is-setup .is-more button').click(); r.sheet.at = at; r.sheet.draw(); return 1;`);
     const said = await ev(labels);
     check('the wheel and the pedals are set up from here, in words', /Wheel, pad, joystick or keys/.test(await ev("return document.querySelector('.gs.is-setup').textContent;")));
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film from a quad, Leave', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
     await ev(`${GR} document.querySelector('.gs.is-setup .is-more button').click(); r.page(); return 1;`);
     check('and Less puts them away again', await ev(labels) === short);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
@@ -3920,7 +3922,7 @@ async function sceneGt() {
     check('nobody has won with a penalty still to add', pen[0] === 'Finish!' && /^5 seconds to add/.test(pen[1]) && pen[2] === 'You win!', pen.join(' / '));
     check('which says the best lap in this car', await ev(`${GR} const b = JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car)); return document.querySelector('.gs.is-setup').textContent.includes(b.t.toFixed(3).slice(-3));`));
     await row('ride-stop');
-    check('Film from a quad is out of the car', await until('return window.__ride() === null && !document.body.classList.contains("is-riding") && !document.body.classList.contains("is-gt")', 5000));
+    check('Film it is out of the car', await until('return window.__ride() === null && !document.body.classList.contains("is-riding") && !document.body.classList.contains("is-gt")', 5000));
     /* twenty friends and twelve bodies, the far ones there first */
     const crowd = await ev(`const D = window.__downhill(); const cam = D.hours.map.post.camera.position; const C = D.course; let at = 0; for (let i = 0, b = 1e9; i < C.n; i += 1) { const d = Math.hypot(C.x[i] - cam.x, C.z[i] - cam.z); if (d < b) { b = d; at = i; } }
       const now = performance.now(); let out = []; for (let turn = 0; turn < 4; turn += 1) { out = []; for (let q = 19; q >= 0; q -= 1) { const i = (at + Math.round((8 + q * 14) / C.step)) % C.n; const yaw = Math.atan2(-C.hz[i], C.hx[i]); const pose = { ride: 0x20, spinning: false, resets: 0, px: C.x[i], py: C.y[i], pz: C.z[i], qx: 0, qy: Math.sin(yaw / 2), qz: 0, qw: Math.cos(yaw / 2) }; const drawn = D.guest(700 + q, pose, 'Friend ' + q, now + turn * 50, 0); out.push([Math.hypot(C.x[i] - cam.x, C.z[i] - cam.z), drawn]); } }
@@ -4432,7 +4434,7 @@ async function sceneGtTouch() {
  * THE PAUSE IS ONE LIST FOR EVERY GAME ON THE GROUND (GROUND in
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
-const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Change track, Leave, While you play, Camera, (Help|Assists|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?(Best laps, )?Film from a quad, Settings$/;
+const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Film it, Change track, Leave, While you play, Camera, (Help|Assists|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?(Best laps, )?Settings$/;
 
 /*
  * THE REST OF THE SIMULATOR BESIDE THE GAMES: what a pilot who came to fly
@@ -4510,7 +4512,7 @@ async function scenePattern() {
       const has = await ev("const r = window.__ride(); return { setUp: typeof r.setUp, values: r.pauseValues ? Object.keys(r.pauseValues()) : [] };");
       check('with a camera and what it is set to for the pause list', has.setUp === 'function' && has.values.includes('ride-cam'), JSON.stringify(has));
       const go = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent);");
-      check('its yellow button is the verb, and the way out is the last, after filming', go[0] === first && go.slice(-2).join() === 'Film from a quad,Leave', go.join());
+      check('its yellow button is the verb, and the way out is the last, after filming', go[0] === first && go.slice(-2).join() === 'Film it,Leave', go.join());
       check('and the Leaderboard is on it', go[go.length - 3] === 'Leaderboard', go.join());
       for (const [width, height] of [[1920, 1080], [1280, 800], [1280, 720], [1024, 600], [844, 390], [740, 360], [667, 375], [640, 320], [390, 844], [360, 640]]) {
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
@@ -4678,7 +4680,7 @@ async function sceneHands(map, card, verb) {
       await sleep(500);
       const go = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-go')].find((q) => q.offsetParent).textContent;");
       const has = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent).map((q) => q.textContent).join();");
-      check(`the same buttons in the same order, ${by}`, /^[^,]+,Set up,Watch your film,(Leaderboard,)?(Change track,)?Leave$/.test(has), has);
+      check(`the same buttons in the same order, ${by}`, /^[^,]+,Film it,Set up,Watch your film,(Leaderboard,)?(Change track,)?Leave$/.test(has), has);
       if (H === PAD && map === 'gtring') {
         /* the windows a laptop's browser leaves: twelve cars and the Post
          * button over the yellow one, which stood on top of it */
@@ -4985,7 +4987,7 @@ async function sceneTracks() {
         await press(ev, id);
         check(`${game}: its card opens the page`, await up(at));
         const has = JSON.parse(await ev(`const ways = [...document.querySelectorAll('.tp-page .qp-caption .qp-btn')].map((b) => b.textContent); return JSON.stringify({ ways, name: document.querySelector('.tp-pic h3').textContent, focus: ${on}, code: Boolean(document.querySelector('.tp-code')) });`));
-        check(`${game}: on the free one, with the three ways, a code and Back`, has.name === first && has.ways[0] === go && /with friends$/.test(has.ways[1]) && has.ways[2] === 'Film from a quad' && has.ways.at(-1) === 'Back' && has.code, JSON.stringify(has));
+        check(`${game}: on the free one, with the three ways, a code and Back`, has.name === first && has.ways[0] === go && /with friends$/.test(has.ways[1]) && has.ways[2] === 'Film it' && has.ways.at(-1) === 'Back' && has.code, JSON.stringify(has));
         check(`${game}: and something has the focus`, /tp-card|qp-fly/.test(has.focus), has.focus);
         for (const [width, height] of [[1920, 1080], [1440, 810], [1024, 768], [844, 390], [390, 844]]) {
           await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);

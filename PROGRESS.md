@@ -82389,3 +82389,28 @@ this version is no slower there than the last, the spread between repeats being 
 
 OPEN: one freeze of 160 to 200 ms in a drift run, about 12.5 s in at full gas, on the graphics side of the browser and not in
 our script. It is being traced on that PC.
+
+## 2026-12-24: "Film it" was there and could not be found
+
+The owner looked for Film it in the other games' menus on `test` and did not find it. Walked all four on `test` at
+0eb9e16c as they would (Mini games, driver or rider, play, Escape): every pause and set up page did have the button,
+called "Film from a quad", second to last, under "While you play" and below the settings rows. The words "Film it"
+were only on an older page. The results had no such button. So it was the name and the place, not the code.
+
+Done:
+- One name, "Film it", for all four: every pause (third row after Resume, with Start again and Set up above it and
+  Change track and Leave below), every results page (beside "again"), every set up page and the track page's third
+  door. A player's own map with nothing to film still says "Fly the quad". The six loading tips and the nine
+  languages say the same word (Spanish, French and Portuguese had a surf only verb).
+- A short landscape phone draws a game's pause in two columns, so the row is in sight without scrolling.
+- The OSD no longer says "RUN Free" while filming: the run clock is hidden in a film round and on a filming map.
+- An upright phone's achievement popup is a slim strip under the top buttons, clear of the results card.
+
+Latency: no change to the flight loop or the input path. Labels, CSS and one class toggle when the OSD's state
+changes.
+- A pad or keys on the results: right from "Film it", at the end of the first row, stopped there, where the full
+  width go button before it had walked on. At a row's end right and left now go on as the page reads
+  (`walkWay` in src/ui/padkeys.js). Found by `minigames-check --only=film`.
+
+Checks: `minigames-check --only=ride,drive,film,gt,gtfilm,gttouch,menu,afterpause,driftbots,downhill,gtquad,surffilm,surf,surfsave,surftouch`
+passed, and `overpause,fit,ridetouch,drivetouch` passed in the run before the pad fix.

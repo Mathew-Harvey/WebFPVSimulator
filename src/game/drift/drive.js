@@ -813,7 +813,7 @@ export class Drive {
       go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.begin() },
       more: [
         ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
-        ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : []),
+        ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film it', act: () => this.env.onFilm() }] : []),
       ],
       lists: { list: (away ? null : BOARDS[this.C.id]) || (listFor(away ? away.id : this.C.id) || {}).id || FREE.drift, way: this.willHelp() ? 'assist' : 'manual' },
       keys: this.help(),
@@ -1756,6 +1756,7 @@ export class Drive {
       setUp: () => this.toGarage(),
       film: () => this.take.watch(),
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
+      quad: this.env.onFilm ? [this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film it', () => this.env.onFilm()] : null,
     });
     N.append(two, this.acts.foot);
     N.hidden = false;

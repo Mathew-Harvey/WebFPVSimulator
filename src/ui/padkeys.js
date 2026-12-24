@@ -365,9 +365,10 @@ export function walkWay(panel, at, way, cls = 'is-pad') {
     return light(panel, all[0], cls);
   }
   let to = nextThatWay(all, from, way);
-  /* The wide yellow one has nothing on either side of it: right is the next
-   * one and left the one before, or the press would do nothing at all. */
-  if (!to && (way === 'left' || way === 'right') && !nextThatWay(all, from, way === 'left' ? 'right' : 'left')) {
+  /* At the end of a row, or on a wide button alone in one, right is the next
+   * one as they are read and left the one before: right pressed over and over
+   * comes to every button on the page. */
+  if (!to && (way === 'left' || way === 'right')) {
     to = all[all.indexOf(from) + (way === 'right' ? 1 : -1)];
   }
   return light(panel, to || from, cls);

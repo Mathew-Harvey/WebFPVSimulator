@@ -5368,6 +5368,11 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
   return [
     row(room && G.againRoom ? 'Back on the road' : 'Start again', 'ride-restart', (room && G.againRoom) || G.again),
     row('Set up', 'ride-garage', (room && G.setUpRoom) || G.setUp),
+    /* Up here with the things a player does, and called what they call it:
+     * at the foot of the settings and called Film from a quad, the owner
+     * did not find it (2026-12-24). B is a room's key: alone it is no key at
+     * all, and the row said it was. */
+    row(own ? 'Fly the quad' : 'Film it', 'ride-stop', room ? `${G.stop} B does the same.` : G.stop),
     ...(room ? [] : [row('Change track', 'ride-track', 'Another of this game\'s tracks.')]),
     exit,
     { label: 'While you play', section: true },
@@ -5376,8 +5381,6 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     ...[...(room ? [] : G.solo || []), ...G.more].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
-    /* B is a room's key: alone it is no key at all, and the row said it was */
-    row(own ? 'Fly the quad' : 'Film from a quad', 'ride-stop', room ? `${G.stop} B does the same.` : G.stop),
   ].filter((r) => r && ((r.action !== 'ride-garage' && r.action !== 'ride-track') || !now || now[r.action] !== false));
 }
 
@@ -13839,6 +13842,10 @@ export class Ui {
     const offset = items.length - rows.length;
     this.rowOffset = offset;
     this.menuRows = [];
+    /* A mini game's pause says so, for the short screen's two by two. */
+    if (this.screen === 'paused') {
+      host.classList.toggle('is-game', rows.some((it) => /^(ride-|track-)/.test(it.action || '')));
+    }
     rows.forEach((it, k) => {
       const i = k + offset;
       /* A heading is not a row. It gets no cursor, no hover and no click,
@@ -21773,6 +21780,14 @@ export class Ui {
     if (this.osdTag !== tag) {
       this.osdTag = tag;
       this.osd.classList.toggle('is-tag', tag);
+    }
+    /* Filming is not a run, and RUN FREE stood over the round's own clock:
+     * the slot goes while the pilot films a ground game, alone or in a film
+     * round (the owner, 2026-12-24). Written on a change only. */
+    const film = Boolean((this.dogfight && this.dogfight.game === 'drift') || (this.roomInfo && this.roomInfo.drift) || this.filmingGame());
+    if (this.osdFilm !== film) {
+      this.osdFilm = film;
+      this.osd.classList.toggle('is-filming', film);
     }
     /* Before the first gate there is no lap to time, so the clock reads
      * zero and dims rather than showing a row of dashes. */

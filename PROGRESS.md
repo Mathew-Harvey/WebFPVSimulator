@@ -84279,3 +84279,13 @@ new on eleven tracks) just before the join. Not run: `npm run verify`.
 - Latency: none in flight; layout on a change of size. At 4K the titles on these pages are painted with up to four times the pixels, once.
 - Checked: together-shots gate, shelf, track; minigames-check fit, menu, tracks; check:steamlock; lint:preload pass. lint:shell has the same 7
   with the same numbers.
+
+## 2026-12-24 19:48Z: the games' pause names the track and speaks the pad (menus)
+
+The release thread, 19:30Z: "with a pad in the hand, the pause over a ground game still says the keyboard's keys on its hint line". Two causes. The foot line was only repainted when a page was drawn, so a pilot who put the keys down for the pad kept the keys' words until the next screen. And a ride is paused by its pad's Start, which the game reads itself, so the menu never heard the pad at all. The line is now `paintLegend()`, repainted when the hands change (`heard()`, called from the keys and from the pad), and `show('paused')` takes a real pad with a button still down as the pad's hands. A radio is not counted: a switch of its own reads as a button held.
+
+Seen while there: the bar over a game's pause said Paused above the card's own lettered Paused, and nothing on the page named the track. It now reads the game and the track (Downhill / Sakamichi Steps), and a filming round's pause on one of those tracks the same. A shelf of one in the library said "1 tracks".
+
+Checked with a faked pad on a downhill ride: Start pauses and the line reads A and B, a key turns it to Enter and Esc, the d-pad turns it back. minigames-check menu, afterpause, overpause, ride, film, controls, frontdoor pass; padnav-check, lint:preload, lint:i18n pass. Not checked: a real pad in a hand.
+
+Latency: none in flight. The foot line is not painted while flying.

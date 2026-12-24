@@ -317,9 +317,8 @@ const CSS = `
   .tp-page .qp-btn.is-off { display: none; }
 }
 @media (max-width: 640px) { .tp-cards.is-many .tp-card.is-made { grid-column: span 2; } }
-/* A window four times a phone's: the page grows with the set up sheet and
- * the drive's own HUD, which were already bigger (2026-12-24). */
-@media (min-width: 3000px) and (min-height: 1700px) { .name-dialog-box.qp-page.df-page.tp-page { zoom: 1.5; } }
+/* Taller than 1080 it grows with the window (src/ui/uiscale.js). */
+.name-dialog-box.qp-page.df-page.tp-page { zoom: var(--ui-k, 1); }
 /* a chart is wide, and is read by its words and its boats */
 @media (min-height: 521px) and (max-height: 760px) and (min-width: 1000px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: minmax(84px, 45%) minmax(0, 1fr); } }
 @media (max-height: 520px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: 138px minmax(0, 1fr); } }

@@ -83718,6 +83718,31 @@ Checked on the tree joined with the release branch: `check:gt` film and rivals p
 `check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
 changed). Nobody has watched it but by stills.
 
+## 2026-12-24, 17:00Z: taller than 1080, the games' pages and HUDs grow with the window
+
+Asked by the release thread for the owner's 4K screen: at 100 percent scale the pages and HUDs kept their 1080p pixel sizes. Now one number
+does it, `--ui-k` in `src/ui/uiscale.js`: 1 up to 1920 by 1080, then the smaller of width over 1920 and height over 1080. Set on load and on
+a change of window size. It replaces the step rules each page and HUD had for itself (some at 1.33, 1.35, 1.6, 1.9, most pages none).
+
+- Grows: the gate pages (cover, Fly solo, Multiplayer, Mini games), the track page, set up, results, the game's pause, the filming table and
+  note, the car games' and bikes' and surf's HUDs, the lesson card, the achievement toast, and the key strip, music and bug chip over those.
+- Left as they were: the quad's own HUD (so a filming round's screen too), Settings and the other menu pages, phones and anything 1080 or
+  under. A 2560 by 1080 window is as before.
+- The sheets' old 1.75 at 1440p is gone: they are 1.3 times the scale, so 1440p and 4K are the 1080p page larger, row for row. Zoomed text
+  rounds some rows a pixel or two taller, so a sheet has 8 pixels of slack above 1080, or GT's set up folded into two columns at 4K only.
+- A title lettered inside a zoomed page is painted at the zoomed size (`letterHeading` reads `currentCSSZoom`), and a list's height is
+  fitted in its own pixels.
+
+What went wrong: the assists chip was scaled twice in GT (inside a zoomed box and by its own rule), seen only by laying 4K over 1080. The
+first cut left the key strip, the music and the bug chip small, and the sheets on their old sizes.
+
+Latency: nothing runs per frame; the scale is set on load and resize. At 4K the bikes' and surf's HUD text is now painted twice the size,
+the drift's 2 times where it was 1.9 and the GT's 2.34 where it was 1.9 (the GT round's 1.17 on a 1080p window, doubled), and the drift map's
+canvas is 356 by 264 where it was 178 by 132, drawn once a track.
+Checked: all pages of all four games at 1920x1080 against 3840x2160 halved, GT also at 2560x1440; minigames-check menu, fit, frontdoor,
+driftbots, ride, tracks, achievements, downhill, gtquad, surffilm, afterpause, overpause; lint:preload, lint:i18n.
+
+
 ## 2026-12-24, The bikes, the next round: the view from behind, the finish, the film, and what a frame costs
 
 Still the owner's 14:57Z ("keep critically reviewing your work and improving") and 11:53Z ("then make the code faster").

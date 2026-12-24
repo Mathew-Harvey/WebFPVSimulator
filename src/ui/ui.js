@@ -49,6 +49,7 @@ import {
   createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
 } from '../share/flown.js';
 import { tr, LANGUAGES, SHIPPED, currentLanguage, setLanguage, flightText, scriptFont, translating } from '../i18n/i18n.js';
+import './uiscale.js';
 import {
   CAL_STEPS, KEY_THROTTLE_MODES, normaliseKeyThrottle,
   PAD_DEADZONES, normalisePadDeadzone, PAD_THROTTLES, normalisePadThrottle,
@@ -3698,20 +3699,25 @@ function letterHeading(h) {
   }
   const parent = h.parentElement;
   const pcs = getComputedStyle(parent);
-  const pr = parent.getBoundingClientRect();
-  const right = Math.min(pr.right - parseFloat(pcs.paddingRight || '0'), window.innerWidth - 4);
+  /* The boxes are measured in the window's pixels and the type is set in
+   * the heading's own, which a zoomed page scales (src/ui/uiscale.js). */
+  const z = h.currentCSSZoom || 1;
+  const own = (r) => ({ left: r.left / z, right: r.right / z, width: r.width / z });
+  const pr = own(parent.getBoundingClientRect());
+  const box0 = own(box);
+  const right = Math.min(pr.right - parseFloat(pcs.paddingRight || '0'), window.innerWidth / z - 4);
   const left = Math.max(pr.left + parseFloat(pcs.paddingLeft || '0'), 4);
   /* Centred when its text is, or when its box is a shrink wrapped one in
    * the middle of its column, which is how a flex column centres a title:
    * the lettering is wider than the text, and set from the text's left
    * edge it would sit right of the middle the text marked. */
-  const mid = (box.left + box.right) / 2;
+  const mid = (box0.left + box0.right) / 2;
   const centred = cs.textAlign === 'center'
-    || (box.width < (right - left) - 2 && Math.abs(mid - (left + right) / 2) < 2);
+    || (box0.width < (right - left) - 2 && Math.abs(mid - (left + right) / 2) < 2);
   const inkW = Math.min(0.2, Math.max(0.1, 7 / px));
   const pad = px * (inkW + 0.12);
-  const maxW = Math.floor(centred ? right - left : right - box.left + pad);
-  const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  const maxW = Math.floor(centred ? right - left : right - box0.left + pad);
+  const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * z;
   const key = `${runs.map((r) => `${r.text}\u0001${r.fill}`).join('\u0002')}|${px}|${maxW}|${centred}|${dpr}`;
   let art = h.querySelector(`:scope > .${LETTER_ART}`);
   let probe = h.querySelector(`:scope > .${LETTER_PROBE}`);
@@ -3730,7 +3736,7 @@ function letterHeading(h) {
   }
   let m = null;
   try {
-    m = paintTitle(art, runs, px, { maxW, inkW });
+    m = paintTitle(art, runs, px, { maxW, inkW, dpr });
   } catch (e) {
     m = null;
   }
@@ -14081,7 +14087,9 @@ export class Ui {
     const bar = this.frameBot && !this.frameBot.hidden
       ? this.frameBot.getBoundingClientRect().height
       : 0;
-    let room = Math.floor(window.innerHeight - bar - top - 16);
+    /* measured in the window's pixels, written in the list's own */
+    const zoom = box.currentCSSZoom || 1;
+    let room = Math.floor((window.innerHeight - bar - top - 16) / zoom);
     /*
      * A HELP LINE UNDER THE LIST GETS ITS ROOM TOO, where the layout has
      * stacked it there and the window can spare it: Quad at 1280 by 720
@@ -14105,7 +14113,7 @@ export class Ui {
       box.style.maxHeight = `${room}px`;
       /* max-height is the CONTENT's height, and the list's padding and its
        * top rule sit outside it. Take back whatever it overshoots by. */
-      const over = Math.ceil(box.getBoundingClientRect().bottom - (window.innerHeight - bar - 8));
+      const over = Math.ceil((box.getBoundingClientRect().bottom - (window.innerHeight - bar - 8)) / zoom);
       if (over > 0 && room - over >= 160) {
         box.style.maxHeight = `${room - over}px`;
       }
@@ -24537,6 +24545,11 @@ export class Ui {
     this.root.classList.toggle('bar-shown', !this.frameTop.hidden);
     /* The library rooms, whose paper the command bar sits over (ART-16). */
     this.root.classList.toggle('on-cards', isCardScreen(this.screen));
+    /* Taller than 1080 the bars and chips over the gate pages and a game's
+     * own pause grow with them (index.html, src/ui/uiscale.js). A game
+     * being ridden is body.is-riding, and the quad's own pages are left. */
+    this.root.classList.toggle('on-grown', (this.screen === 'title' && this.screens.title.classList.contains('is-gate'))
+      || (this.screen === 'paused' && Boolean(this.pausedMenu) && this.pausedMenu.classList.contains('is-game')));
     this.placePatreon();
     if (onFlight) {
       this.root.style.setProperty('--bar-top', '0px');

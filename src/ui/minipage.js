@@ -59,7 +59,7 @@ const CSS = `
 .mp-bar > i { display: block; height: 100%; background: var(--mint, #7fd3b4); }
 .mp-tab:focus, .mp-back:focus { outline: 5px solid var(--sakura, #f39ab8); outline-offset: 2px; }
 @media (max-width: 700px) { .mp-grid { grid-template-columns: 1fr; } .mp-head { flex-wrap: wrap; } }
-@media (min-width: 3000px) and (min-height: 1700px) { .mp-page { zoom: 1.6; } }
+.mp-page { zoom: var(--ui-k, 1); }
 `;
 
 let up = null;

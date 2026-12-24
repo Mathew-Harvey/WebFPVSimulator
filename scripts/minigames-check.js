@@ -3787,6 +3787,8 @@ async function sceneFilm() {
       /* the pad on the results: nothing held is a press, then along the row */
       const lit = () => ev("const b = document.querySelector('.ride-done .is-pick'); return b ? b.textContent : '';");
       check('a pad is on Ride again first', await lit() === 'Ride again', await lit());
+      /* a page just up takes no arrow, from a hand still steering */
+      await sleep(800);
       for (let i = 0; i < 6 && await lit() !== 'Watch your film'; i += 1) {
         await hit(i < 3 ? 15 : 14);
       }

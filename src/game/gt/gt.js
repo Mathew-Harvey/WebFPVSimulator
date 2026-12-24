@@ -30,7 +30,7 @@ import {
   P, POSE, isOver, poseOf, standOf,
 } from '../../car/drawncar.js';
 import { mini } from '../minievents.js';
-import { CarSound, heardOf } from '../../car/carsound.js';
+import { CarSound, heardOf, ready } from '../../car/carsound.js';
 import { Neck } from '../../car/neck.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
@@ -1092,8 +1092,9 @@ export class GtGame {
     /* what a race will want is made on the grid, and not at the first puff
      * of smoke or the first look from the seat, where it is a late frame */
     this.seated();
-    if (this.dh.warm) {
+    if (this.dh.warm && this.warmed !== this.cockpit) {
       this.dh.warm(this.cars.bikes[this.me].car.root);
+      this.warmed = this.cockpit;
     }
     this.t = 0;
     this.heatSaid = 0;
@@ -1117,7 +1118,7 @@ export class GtGame {
     this.recall();
     this.gi = 0;
     this.cars.race(true, this.me, field);
-    this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
+    this.finer();
     this.knocks.brace([this.me, ...field]);
     this.fx.loose.walls = circuit().touch ? null : wallsOf();
     this.rail = circuit().touch ? null : wallsOf();
@@ -2280,6 +2281,8 @@ export class GtGame {
       if (this.eyed > 0.7) {
         this.seated();
       }
+    } else {
+      this.make();
     }
     const p = this.cars.bikes[this.me].pose;
     const a = STAND.look + Math.sin(this.spinAt * 0.16) * 0.55;
@@ -2307,6 +2310,48 @@ export class GtGame {
       /* after dark, a lamp on a stand beside the lens */
       this.dh.hours.stand(cam[0] - dz * 3.2, cam[1] + 1.3, cam[2] + dx * 3.2, cam[3], cam[4], cam[5]);
     }
+  }
+
+  /*
+   * WHAT A RACE NEEDS MADE, made while its car is being looked at, one thing a
+   * frame: this car's finer picture, what a knock will bend on each car, the
+   * engines of all of them and the tyres, and then every picture and program
+   * sent. Pressing Race did the lot at once, a quarter of a second of it.
+   * Whoever presses it sooner has what is left made there, as before.
+   */
+  make() {
+    if (this.madeFor !== this.cockpit) {
+      this.madeFor = this.cockpit;
+      this.warmed = null;
+      this.toMake = [
+        () => this.finer(),
+        ...this.cars.bikes.map((b, k) => () => this.knocks.brace([k])),
+        () => this.engines(),
+        () => {
+          if (this.dh.warm) {
+            this.dh.warm(this.cars.bikes[this.me].car.root);
+          }
+          this.warmed = this.cockpit;
+        },
+      ];
+    }
+    /* (one that says true has more of it to do) */
+    if (this.toMake.length && !this.toMake[0]()) {
+      this.toMake.shift();
+    }
+  }
+
+  finer() {
+    this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
+  }
+
+  engines() {
+    const A = this.env.audio;
+    if (!A || !A.ctx) {
+      return false;
+    }
+    const mine = GT3_VOICE[GT3_CARS[this.prefs.car].engine];
+    return ready(A.ctx, mine, true) || Object.values(GT3_VOICE).some((v) => ready(A.ctx, v));
   }
 
   toggleCam() {

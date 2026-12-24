@@ -82649,3 +82649,36 @@ LATENCY: no change. Only in a picture that carries a scrape, and then some numbe
 
 RUN: minigames-check gtcrash (red before, green after), gtfilm; check:carcrash 36 of 36; lint:preload. minigames-check drive failed once in the same run, on "a pad turns the
 garage's rows", and passed twice alone right after: that check times a pad's press on a busy machine, and nothing here touches a menu. Not run again: verify (18 of 18 at 4d9e8aba).
+
+## 2026-12-24: night round A, the race cars: heard for the first time, red when they are red, and made before Race is pressed
+
+The owner, 11:39Z: "motor sports is dominated by the car and tyre noises". And 11:53Z: "keep interating all night and keep making it better".
+
+THE TYRES HAD NOTHING TO SAY. `carsound.js` was given each wheel's `speed`, which `carmodel.js` calls the speed of the rubber over the road and is
+the speed of the WHEEL over the road. So every tyre howled at full from 40 km/h up, in 84 of 100 frames of a lap, straight or sliding, one steady
+note, in both car games since the first version. The checks handed the sound a made up slide and so never saw it. Measured over a lap of
+Eifelwald Short (`before`, loudness of each part, dB): flat out the engine was at -24.0, the hiss of the road at -21.5, over it; the music, as it ships, about
+-24.5, as loud as the engine.
+
+NOW. A tyre is heard by how much of its grip is asked for and how fast it slides: grit first, then a squeal that is never still, with a chirp as it
+comes on, one voice for the front pair and one for each back tyre; a wheel that only spins is grit. The engine has the hole and the bang of a change up and the
+blip of a change down. From the seat the gears whine and the exhaust is behind you. Same lap: engine -20.5 flat out, road -28.9; over
+the grip the tyres are at -24.6 and the engine -26.3; music at half (`Music.setUnder`, the drift thread's), about 10 dB under. `heardOf(model, h)` is the one place a
+car's sound is read from its model, for both games. Filmed cars are heard further off, and lean on their tyres in a bend.
+NOBODY HAS HEARD IT: it was measured and looked at as pictures of its notes. The same lap before and after is in the project's files.
+
+A RED CAR WAS PINK. The sky in the paint was laid over it as it is, half of it at a low angle, which is where the chase lens looks from. It is taken in the
+paint's own colour now; glass and white give it back as before. The shader is no longer: a matrix product and a square root went out for a
+product and a sum.
+
+PRESSING RACE was 262 ms of script in one frame here: the seat's drawing, the sheets that bend, the finer picture, the engines, the programs. It is 21 now: they
+are made in the garage while the car is looked at, one thing a frame. After that Race makes no program and no picture
+(minigames-check gtload). The new tyre loops would have added 50 ms to it; they take 8 and 5 and are made in the garage as well.
+
+LATENCY, by proxies. Racing: script a frame for the sounds the same (0.02 ms), the sound's own thread 14 in 100 less than before (two runs of noise
+where there were six, filters worked out once in 128 samples). No draw, pass or picture more. Quad flight: nothing of it runs beside a quad but
+the filmed car's sound, which is one squeal and one scrub in place of one howl.
+
+RUN: minigames-check gtsound (four new checks of the balance), drivesound, gtload (new), gt, gtcup, gtcrash, gtwheel, gtquad, gttouch, lesson-gt, drive, gtfilm (failed once beside
+three other browsers, on a wait of three seconds, passed twice alone); check:gt gtring 266 of 266, bench:gt 103 of 103, loud-check gtring 9.1 dB over a quad, lint:preload.
+Not run: verify.

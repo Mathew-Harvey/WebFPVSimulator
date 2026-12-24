@@ -118,6 +118,11 @@ for (let i = 0; i < RENDER_SCALES.length; i += 1) {
   const want = RENDER_SCALES[i + 1];
   check(`Low at ${RENDER_SCALES[i]} offers ${want || 'nothing'}, a value its row has`, want ? o.kind === 'scale' && o.to === want : o === null);
 }
+check('Full is offered Sharp first, Sharp Standard, whatever the preset',
+  GRAPHICS_IDS.every((g) => suggestFor(g, false, 100, GRAPHICS_IDS, RENDER_SCALES, 'full').to === 'sharp'
+    && suggestFor(g, false, 100, GRAPHICS_IDS, RENDER_SCALES, 'sharp').to === 'standard'));
+check('and Auto is not', suggestFor('high', true, 100, GRAPHICS_IDS, RENDER_SCALES, 'full') === null);
+check('the size offer has words', /Sharp/.test(perfWords('slow', { kind: 'size', to: 'sharp' }, () => '').title));
 check('Auto is offered nothing', GRAPHICS_IDS.every((g) => offer(g, true, 100) === null));
 
 const mem = { v: {}, getItem(k) { return k in this.v ? this.v[k] : null; }, setItem(k, x) { this.v[k] = x; } };

@@ -48,7 +48,7 @@ import * as THREE from 'three';
 import { buildShell } from './render/shell.js';
 import { applyLook } from './render/look.js';
 import { attachAnywhere } from './game/anywhere/attach.js';
-import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, GRAPHICS_IDS, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
+import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, GRAPHICS_IDS, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines, setPictureSize, pictureSizeNow } from './render/quality.js';
 import { readGpuInfo } from './render/gpuinfo.js';
 import { makeAttractCamera } from './render/attract.js';
 import { MangaLayer } from './render/manga.js';
@@ -1759,6 +1759,7 @@ export async function boot({ loading, bootStart, mapId }) {
   loading.done('sim');
   loading.detail = '';
 
+  setPictureSize(ui.settings.pictureSize);
   applyPixelRatio(shell, ui.settings.graphics, renderScaleOf(ui.settings));
   /*
    * The swap path has fallen back to the previous map on a failed load for
@@ -9994,12 +9995,14 @@ export async function boot({ loading, bootStart, mapId }) {
    * takes, so the composer and every prepass target follow in one place.
    * Shared by a Settings change and by Auto's resolution.
    */
+  let pictureSizeChanged = false;
   function applyRenderScale(s) {
     const userScale = renderScaleOf(s);
     const canvasScale = canvasScaleOf(s);
     const wantPr = pixelRatioFor(s.graphics, canvasScale);
-    const userChanged = !!(view && view.post && view.post.userScale != null
+    const userChanged = pictureSizeChanged || !!(view && view.post && view.post.userScale != null
       && view.post.userScale !== userScale);
+    pictureSizeChanged = false;
     if (view && view.post && view.post.userScale != null) {
       view.post.userScale = userScale;
     }
@@ -10313,7 +10316,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A new preset or resolution is a new picture: the slow picture watch
      * starts over, because the frames after a change are the change. Only
      * those three settings: every menu press comes through here. */
-    const perfKey = `${normalizeGraphics(s.graphics)}|${s.graphicsAuto ? 1 : 0}|${s.renderScale}`;
+    const perfKey = `${normalizeGraphics(s.graphics)}|${s.graphicsAuto ? 1 : 0}|${s.renderScale}|${s.pictureSize}`;
     if (perfKey !== perfSeenKey) {
       perfSeenKey = perfKey;
       forgetSlowPicture();
@@ -10378,6 +10381,13 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     autoSeenOn = autoOn;
     autoSeenPreset = presetNow;
+    /* Picture size lifts the pixel ceilings, so it is set before the ratio
+     * is worked out, and a change walks the same resize a window does (the
+     * race field's ratio and the town's and a built map's own setSize). */
+    if (pictureSizeNow() !== (s.pictureSize || 'standard')) {
+      setPictureSize(s.pictureSize);
+      pictureSizeChanged = true;
+    }
     applyRenderScale(s);
     if (mode === 'title') {
       /* Between runs the choice takes effect at once. During a run it
@@ -17035,7 +17045,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const offer = perfPasses < PERF_MAX_PASSES && readPerfVisits(perfStorage()) < PERF_MAX_VISITS
       /* On a ride, a drive or a wave it is only ever the Render scale: another
        * preset builds the map again, and the run would end with it. */
-      ? suggestFor(rideGame ? GRAPHICS_IDS[0] : normalizeGraphics(s.graphics), Boolean(s.graphicsAuto), s.renderScale, GRAPHICS_IDS, RENDER_SCALES)
+      ? suggestFor(rideGame ? GRAPHICS_IDS[0] : normalizeGraphics(s.graphics), Boolean(s.graphicsAuto), s.renderScale, GRAPHICS_IDS, RENDER_SCALES, s.pictureSize)
       : null;
     ui.perfOffer = offer ? { offer, ...perfWords(perfWatch.state.verdict, offer, graphicsLabel) } : null;
   }
@@ -17060,7 +17070,9 @@ export async function boot({ loading, bootStart, mapId }) {
   }
   ui.onPerfOffer = () => {
     const { offer } = ui.perfOffer;
-    if (offer.kind === 'preset') {
+    if (offer.kind === 'size') {
+      ui.settings.pictureSize = offer.to;
+    } else if (offer.kind === 'preset') {
       /* As the Graphics row does: only a pilot off Auto is offered this. */
       ui.settings.graphics = offer.to;
     } else {

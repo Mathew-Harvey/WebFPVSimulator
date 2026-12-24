@@ -455,6 +455,50 @@ export function bootGuessGraphics(info, s) {
 }
 
 /*
+ * THE PICTURE'S SIZE, THE PILOT'S CHOICE (2026-12-24, the owner: "you are only
+ * using a quarter of my 4k screen"). Every preset's pixelBudget is a ceiling
+ * for the GPU's sake: pixels are GPU time, GPU time is latency, and the
+ * composer's render targets cost about 39 bytes a pixel. So the ceilings stay
+ * the default, and this is the one place a pilot lifts them, from Settings,
+ * Screen, Picture size:
+ *
+ *   standard  the preset's own ceiling, unchanged. What ships.
+ *   sharp     at least 1440p, 3.69 Mpx, where the preset's ceiling is lower.
+ *   full      the screen's own pixels, no more and no fewer: the window in
+ *             CSS pixels times the device ratio (held to 1..2, as the presets
+ *             hold it), so a 4K screen draws 8.3 Mpx. It never supersamples
+ *             past the glass, which the town's own scale of 1.5 would.
+ *
+ * It only ever RAISES a ceiling, so a screen already under it is not touched
+ * and 1080p at ratio 1 draws what it always drew. The Render scale slider and
+ * Auto graphics multiply underneath it as before, so a pilot who finds full
+ * too heavy has both, and the slow picture offer names this row first.
+ * Module state, because the budget is read in three places that share no
+ * object (the field's pixel ratio, internalScale, and the town's and a built
+ * map's own setSize) and a world need not be rebuilt for it.
+ */
+export const PICTURE_SIZES = ['standard', 'sharp', 'full'];
+export const SHARP_PIXELS = 2560 * 1440;
+let pictureSize = 'standard';
+export function setPictureSize(v) {
+  pictureSize = PICTURE_SIZES.includes(v) ? v : 'standard';
+}
+export function pictureSizeNow() {
+  return pictureSize;
+}
+export function effectiveBudget(budget, w, h) {
+  if (pictureSize === 'standard' || !(budget > 0) || !(w > 0) || !(h > 0)) {
+    return budget;
+  }
+  if (pictureSize === 'sharp') {
+    return Math.max(budget, SHARP_PIXELS);
+  }
+  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  const r = Math.min(2, Math.max(1, dpr));
+  return Math.max(budget, w * h * r * r);
+}
+
+/*
  * scale is the pilot's own render scale on top of the preset, 1 for
  * native. It multiplies rather than replaces the preset's resolutionScale
  * because the two answer different questions: the preset knows what a
@@ -480,8 +524,10 @@ export function pixelRatioFor(id, scale = 1, viewport = null) {
    * and the authored 1080p frame does not move. The floor is the existing
    * 0.5: below that, text painted into the world stops being text.
    */
-  const budget = q.field && q.field.pixelBudget > 0 ? q.field.pixelBudget : 0;
   const vp = viewport || defaultViewport();
+  const budget = q.field && q.field.pixelBudget > 0
+    ? (vp ? effectiveBudget(q.field.pixelBudget, vp.w, vp.h) : q.field.pixelBudget)
+    : 0;
   if (budget > 0 && vp && vp.w > 0 && vp.h > 0) {
     /*
      * IT CLAMPS A DESKTOP MONITOR TOO, AND THAT IS THE POINT.
@@ -580,7 +626,7 @@ export function internalScale(w, h, mapQ, forceScale, userScale) {
   const area = Math.max(1, w * h);
   const prefer = (mapQ.preferScale == null ? 1 : mapQ.preferScale)
     * (userScale == null ? 1 : userScale);
-  const budget = mapQ.pixelBudget > 0 ? mapQ.pixelBudget : area;
+  const budget = mapQ.pixelBudget > 0 ? effectiveBudget(mapQ.pixelBudget, w, h) : area;
   const cap = Math.sqrt(budget / area);
   const ceil = prefer < cap ? prefer : cap;
   if (forceScale == null) {

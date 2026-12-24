@@ -199,9 +199,18 @@ export function createPerfWatch() {
  * loadSettings on the next visit, which is what the first version's 75 percent
  * was. Null for nothing to offer.
  */
-export function suggestFor(graphics, auto, renderScale, presets, scales) {
+export function suggestFor(graphics, auto, renderScale, presets, scales, pictureSize) {
   if (auto) {
     return null;
+  }
+  /* A pilot who lifted the pixel ceilings (Settings, Screen, Picture size)
+   * is offered that back first: it is the heaviest thing they chose, and the
+   * step down keeps the preset and the Render scale they picked. */
+  if (pictureSize === 'full') {
+    return { kind: 'size', to: 'sharp' };
+  }
+  if (pictureSize === 'sharp') {
+    return { kind: 'size', to: 'standard' };
   }
   const at = presets.indexOf(graphics);
   if (at > 0) {
@@ -238,6 +247,13 @@ export function writePerfVisits(storage, declined) {
 /* The row's words. */
 export function perfWords(verdict, offer, labelOf) {
   const what = verdict === 'hitchy' ? 'The picture keeps stuttering here.' : 'The picture keeps running late here.';
+  if (offer.kind === 'size') {
+    const name = offer.to === 'sharp' ? 'Sharp' : 'Standard';
+    return {
+      title: `Smoother picture: ${name} picture size`,
+      note: `${what} A smaller picture size draws faster. Settings puts it back.`,
+    };
+  }
   return offer.kind === 'preset'
     ? {
       title: `Smoother picture: ${labelOf(offer.to)}`,

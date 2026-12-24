@@ -49,7 +49,7 @@ const OUT = 0.7;
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 export const newHit = () => ({
-  n: 0, x: 0, y: 0, z: 0, nx: 0, nz: 0, v: 0, rub: 0, push: 0, car: false, road: false,
+  n: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, v: 0, rub: 0, push: 0, car: false, road: false,
 });
 
 /* The points of the box that are asked about, in halves of it. */
@@ -69,9 +69,11 @@ function tell(hit, way = 1) {
     hit.y = B.y;
     hit.z = B.z;
     hit.nx = B.nx * way;
+    hit.ny = B.ny * way;
     hit.nz = B.nz * way;
     hit.push = B.push;
     hit.road = false;
+    hit.car = false;
   }
 }
 
@@ -119,9 +121,11 @@ export class Contact {
           hit.y = H.y;
           hit.z = H.z;
           hit.nx = H.nx;
+          hit.ny = H.ny;
           hit.nz = H.nz;
           hit.push = H.push;
           hit.road = !H.wall;
+          hit.car = false;
         }
         H.n = 0;
         H.v = 0;

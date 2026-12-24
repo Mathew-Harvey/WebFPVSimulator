@@ -33,6 +33,7 @@
 import * as THREE from 'three';
 import { mini } from '../minievents.js';
 import { CarModel, CAR_STEP } from '../../car/carmodel.js';
+import { Loose } from '../../car/loose.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { DRIFT_BODIES, kitOf } from '../../car/cars-drift.js';
 import {
@@ -43,6 +44,7 @@ import {
   Walls, at, driftCourse, find, room, wrapS,
 } from './course.js';
 import { bodied, carToCar, newHit } from './contact.js';
+import { Crashes } from './crashes.js';
 import {
   DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
 } from './bot.js';
@@ -381,6 +383,8 @@ export class Drive {
     this.me = null;
     this.them = null;
     this.drawn = {};
+    this.loose = new Loose(this.group, { low: 0, medium: 2 }[dh.quality] ?? 8);
+    this.crashes = new Crashes([() => this.drawn.me, () => this.drawn.them], this.loose, (x, z, y) => this.floor(x, z) ?? y);
     dh.carSet.hide(true);
     if (typeof document !== 'undefined') {
       document.body.classList.add('is-driving');
@@ -719,6 +723,7 @@ export class Drive {
     this.fx.clear();
     this.me.seat(this.C.startS, 0);
     this.me.judge.reset();
+    this.crashes.start([]);
     if (this.them) {
       this.drawn.them.visible = false;
     }
@@ -1297,6 +1302,7 @@ export class Drive {
         this.drawn.them.visible = false;
       }
     }
+    this.crashes.start(duel ? [0, 1] : [0]);
     this.fx.clear(true);
     this.cams.cut();
     this.take.clear();
@@ -1393,6 +1399,7 @@ export class Drive {
       this.hold.reset();
       this.me.judge.lose('back');
       this.me.judge.events.length = 0;
+      this.crashes.whole(0, this.runMs);
       this.cams.cut();
       return;
     }
@@ -1422,6 +1429,7 @@ export class Drive {
     this.hold.reset();
     me.judge.lose('back');
     me.judge.events.length = 0;
+    this.crashes.whole(0, this.runMs);
     this.stuckMs = 0;
     this.cams.cut();
   }
@@ -1447,6 +1455,9 @@ export class Drive {
         this.putDown();
         this.hold.reset();
         me.judge.lose('back');
+        if (this.mode === 'free') {
+          this.crashes.whole(0, this.runMs);
+        }
         this.stuckMs = 0;
         this.overMs = 0;
         this.cams.cut();
@@ -1529,6 +1540,7 @@ export class Drive {
     if (this.state === 'film') {
       this.state = 'run';
       this.take.clear();
+      this.crashes.play(this.runMs);
       this.fx.clear();
       this.cams.cut();
       if (this.hud) {
@@ -2808,6 +2820,7 @@ export class Drive {
   struck(e, dt, mine) {
     const h = e.hit;
     e.touchT -= dt;
+    this.crashes.struck(mine ? 0 : 1, e, this.runMs, this.state === 'run');
     if (h.n > 0 && h.v > 0.6) {
       const k = clamp(h.v / 7, 0, 1);
       if (e.touchT <= 0 || h.v > 2.5) {
@@ -2839,6 +2852,8 @@ export class Drive {
     h.rub = 0;
     if (!mine) {
       h.n = 0;
+      h.v = 0;
+      h.car = false;
     }
   }
 
@@ -2993,6 +3008,7 @@ export class Drive {
         this.trail(1, them, this.drawn.them.body, dt);
       }
       this.posts.frame(dt);
+      this.loose.frame(dt);
       this.race();
     }
     this.fx.frame(this.clock);
@@ -3337,6 +3353,7 @@ export class Drive {
       }
     }
     this.fx.dispose();
+    this.loose.dispose();
     this.posts.dispose();
     if (this.tarmac) {
       this.tarmac.dispose();

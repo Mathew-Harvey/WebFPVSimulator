@@ -68,7 +68,7 @@ const SNAP = 12;
  * give, along the flanks there are tyres and a door behind it. */
 const ENDS = 0.34;
 const FLANKS = 0.085;
-/* a roof has a cage under it */
+/* a roof has a cage under it, and heads under that */
 const CROWN = 0.13;
 /* and past this many patches a car is as scraped as it gets */
 export const PATCHES = 40;
@@ -120,15 +120,19 @@ export function blowOf(body, hit, n) {
     iy = hit.ny || 0;
     iz = hit.nz || 0;
   }
+  /* a car that is over is hit up on its glass and its roof, `y` over the road
+   * it stood on, and that goes in downward (`ny`) */
+  const top = hit.y > 0.95 || iy < -0.5;
   return {
     n,
     x,
+    y: top ? hit.y ?? 1.2 : 0.48,
     z,
+    top,
     hard,
     scrape: hit.scrape || 0,
-    y: hit.y ?? 0.48,
     ix,
-    iy,
+    iy: top ? iy : 0,
     iz,
     deep: hard > DENT ? clamp(0.04 + (hard - DENT) * 0.028, 0, ENDS) : 0,
     reach: clamp(0.52 + hard * 0.035, 0.52, 1),
@@ -147,7 +151,7 @@ export function give(blow, x, y, z, out) {
   const w = 1 - d;
   /* a barrier is as high as a bonnet: the glass and the roof stay up, but for
    * a car that has come down on them */
-  const under = blow.y > 0.9 ? 1 : 1 - ease(0.84, 1.08, y);
+  const under = blow.top ? ease(0.5, 0.8, y) : 1 - ease(0.84, 1.08, y);
   if (under <= 0) {
     return false;
   }
@@ -155,10 +159,13 @@ export function give(blow, x, y, z, out) {
   const fold = noise(x * 7 + 31, (y * 1.3 + z) * 7 + 17, blow.n * 7 + 3);
   const push = blow.deep * w * w * (3 - 2 * w) * under * (0.55 + 0.75 * fold);
   out[0] += blow.ix * push;
-  out[1] += blow.iy * push;
   out[2] += blow.iz * push;
+  if (blow.top) {
+    out[1] += blow.iy * push;
+    return true;
+  }
   /* and what is flat on top has nowhere to go but up */
-  out[1] += y > 0.55 && blow.y < 0.9 ? blow.deep * 0.42 * (1 - Math.abs(d - 0.45) / 0.55) * under * (fold - 0.3) * Math.abs(blow.ix) : 0;
+  out[1] += y > 0.55 ? blow.deep * 0.42 * (1 - Math.abs(d - 0.45) / 0.55) * under * (fold - 0.3) * Math.abs(blow.ix) : 0;
   return true;
 }
 
@@ -575,10 +582,9 @@ function halve({ data, width, height }) {
  * and the end it is at. */
 function facesOf(body, blow) {
   const out = [];
-  if (blow.iy < -0.5) {
-    /* come down on its roof, or its bonnet */
-    out.push(['top', blow.x, 2, blow.z]);
-    return out;
+  if (blow.top) {
+    /* come down on its roof or its bonnet, and slid along on it */
+    return [['top', blow.x, 1, blow.z]];
   }
   const flank = Math.max(Math.abs(blow.iz), Math.abs(blow.z) - 0.4);
   const end = Math.max(Math.abs(blow.ix), blow.x > 0 ? blow.x - body.nose + 0.9 : body.tail + 0.9 - blow.x);
@@ -692,7 +698,7 @@ export class Dents {
       drop('splitter', HANG, OFF);
     }
     const m = blow.z > 0 ? 'mirrorR' : 'mirrorL';
-    if ((Math.abs(blow.iz) > 0.5 || blow.y > 0.9) && this.has(m) && Math.abs(blow.x - middleOf(this.near.base, m).at[0]) < 1.15) {
+    if ((Math.abs(blow.iz) > 0.5 || blow.top) && this.has(m) && Math.abs(blow.x - middleOf(this.near.base, m).at[0]) < 1.15) {
       drop(m, MIRROR, MIRROR);
     }
     return gone;

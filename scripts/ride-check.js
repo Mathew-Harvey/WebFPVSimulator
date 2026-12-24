@@ -30,7 +30,7 @@
 import { readFileSync } from 'node:fs';
 import { fold, keyOf } from '../src/i18n/i18n.js';
 import { Lesson, RIDE_MOVES } from '../src/game/lesson.js';
-import { RideModel, RIDE_STEP, riderSticks } from '../src/game/ridemodel.js';
+import { RideModel, RIDE_STEP, riderSticks, surfaceOf } from '../src/game/ridemodel.js';
 import { courseOf as drawnCourse, legAt, pointAt } from '../src/maps/downhill/course.js';
 import { realCourse } from '../src/maps/downhill/real/course.js';
 import { HILL_IDS } from '../src/maps/registry.js';
@@ -654,6 +654,25 @@ for (const id of HILLS_ASKED) {
   const hand = ride('manual', 0);
   check(`${id}: left alone a bend runs wide on Assisted and stays on, a little lean holds the middle and more has the inside`, none.n > 200 && none.out > 0.1 && none.out < 0.6 && half.out < none.out - 0.1 && lean.out < half.out - 0.1 && !none.fell && !lean.fell, `${none.out.toFixed(2)}, ${half.out.toFixed(2)}, ${lean.out.toFixed(2)} of the way out, ${none.fell} falls`);
   check(`${id}: and by hand it goes straight on, and off`, hand.fell > 2, String(hand.fell));
+}
+
+/* THE GROUND IS THE GROUND THAT IS THERE: what a rider hears, is shaken by and
+ * throws up went by where the bend began, and boards gave dust. */
+console.log('\nthe ground under the wheels');
+for (const id of HILLS_ASKED) {
+  const c = courseOf(id);
+  if (c.open) {
+    const wrong = [];
+    const kinds = new Set();
+    for (let s = 1; s < c.finishS; s += 1) {
+      const k = surfaceOf(c, legAt(c, s), false, s).kind;
+      kinds.add(k);
+      if (k !== c.groundAt(s)) {
+        wrong.push(s);
+      }
+    }
+    check(`${id}: what is ridden on is what is there, every metre of it`, wrong.length === 0 && kinds.size > 1, `${wrong.length} wrong, ${[...kinds].join(' ')}`);
+  }
 }
 
 /* THE LESSON KEEPS OUT OF THE WAY (src/game/lesson.js): the first card waits

@@ -243,7 +243,7 @@ const RYUJIN = {
    */
   sea: {
     sky: { low: 0xc4dcf0, high: 0x3f82cc },
-    ink: { deep: 0x0a2550, navy: 0x113f78, blue: 0x1a68a8, teal: 0x2a9ab4, green: 0x66cdb4, glow: 0xf2f0a4, foam: 0xfff4dd, foamShade: 0xa4c0e4, line: 0x0b1c3c },
+    ink: { deep: 0x0a2550, navy: 0x113f78, blue: 0x1a68a8, teal: 0x2a9ab4, green: 0x66cdb4, glow: 0xf2f0a4, foam: 0xffffff, foamShade: 0xa4c0e4, line: 0x0b1c3c },
     bed: { dye: 0.15, surge: 1.4, edge: 2.4, foam: 0.4, shoal: 0x2384b4, shoalLit: 0x62c8c4, coral: 0x2f6f86, floor: 0xb8dcc4 },
   },
   cardLens: CARD_LENS,

@@ -1683,7 +1683,7 @@ export class Ride {
     const H = this.hearing || (this.hearing = {});
     const s = replay ? this.editS || 0 : m.s;
     const leg = legAt(this.course, s);
-    const S = surfaceOf(this.course, leg, m.onRamp(s));
+    const S = surfaceOf(this.course, leg, m.onRamp(s), s);
     H.v = replay ? this.editV || 0 : m.v;
     H.air = replay ? this.editAir : m.air;
     H.surface = S.kind;
@@ -1722,7 +1722,7 @@ export class Ride {
     const s = again ? this.editS || 0 : m.s;
     const lean = again ? -(this.pose.roll || 0) : m.lean;
     const dig = Math.min(1, Math.abs(lean) * 1.2 + (again ? 0 : (m.slip || 0) + (m.braking || 0) * 0.6));
-    this.bikes.kickMine(this.k, again ? this.editV || 0 : m.v, again ? this.editAir : m.air, dig, lean < 0 ? 1 : -1, surfaceOf(this.course, legAt(this.course, s), m.onRamp(s)).kind);
+    this.bikes.kickMine(this.k, again ? this.editV || 0 : m.v, again ? this.editAir : m.air, dig, lean < 0 ? 1 : -1, surfaceOf(this.course, legAt(this.course, s), m.onRamp(s), s).kind);
   }
 
   place(dist) {
@@ -1844,7 +1844,7 @@ export class Ride {
     /* the shake: three slow sines a rider's neck lets through, scaled by
      * the ground's roughness and the speed */
     const leg = legAt(this.course, m.s);
-    const rough = m.air ? 0.04 : surfaceOf(this.course, leg, this.model.onRamp(m.s)).rough;
+    const rough = m.air ? 0.04 : surfaceOf(this.course, leg, this.model.onRamp(m.s), m.s).rough;
     const amp = (0.12 + rough) * Math.min(1, m.v / 12) * (this.steady ? 0.22 : 1);
     const t = L.t;
     const sx = (Math.sin(t * 3.1) + 0.6 * Math.sin(t * 5.3 + 1)) * 0.0042 * amp;

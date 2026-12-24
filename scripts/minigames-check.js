@@ -2282,6 +2282,13 @@ async function sceneDrive() {
     check('and is kept as the best', run.best && run.best.total === run.total, JSON.stringify(run.best));
     const panel = await ev(`${R} return r.hud.panel.hidden ? '' : r.hud.panel.textContent;`);
     check('on the Manual list, with the Assisted one as it was', await lists() === JSON.stringify([first.v.total, first.v.total, run.total]) && /Manual/.test(panel), await lists());
+    /* a middling run is told what cost it the most, and is not told to turn the
+     * help down; a car rolling straight smokes from nothing, however fast */
+    const said = JSON.parse(await ev(`${R} const v = { total: 52, line: 17, angle: 20, style: 16, spins: 0, hits: 0 }; const low = r.advice(v);
+      const { smokeOf } = await import('/src/car/drawncar.js'); const w = (slide) => smokeOf({ slide, speed: 25, load: 4000, surface: 'tarmac', omega: 80, contact: true });
+      return JSON.stringify([low, r.advice({ ...v, total: 52, line: 38, angle: 3 }), w(1.6), w(11)]);`));
+    check('the advice is the weakest of the three', /^More line/.test(said[0]) && /^More angle/.test(said[1]), said.slice(0, 2).join(' | '));
+    check('a tyre smokes for its slide and not for its speed', said[2] === 0 && said[3] > 0.5, said.slice(2).join(' '));
     check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Drift angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");

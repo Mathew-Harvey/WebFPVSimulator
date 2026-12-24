@@ -31,6 +31,7 @@ import { KIND } from '../ground.js';
 import real from '../real/motu.js';
 import { Shore, roofSolid } from '../shore.js';
 import { SPOTS } from '../spots.js';
+import { PRINTS } from '../cloth.js';
 
 const ID = 'surfmotu';
 
@@ -79,7 +80,6 @@ export const TOWER = { x: 150, z: -168 };
 function place({ low, coast }) {
   const B = new Pole();
   B.people = [];
-  B.pines = [];
   B.rocks = [];
   const S = new Shore(coast, B, { low, seed: 1787 });
   const { R } = S;
@@ -112,6 +112,8 @@ function place({ low, coast }) {
     B.box('dhWhite', x - w - 0.02, y, z - d, x - w + 0.1, y + 1.05, z + d);
     B.box('dhBanner', x - w - 0.7, deck - 0.9, z - d - 0.8, x + w + 0.7, deck + 0.05, z - d - 0.7);
     B.box('dhBannerYellow', x - w - 0.8, deck - 0.9, z - d - 0.7, x - w - 0.7, deck + 0.05, z + d + 0.7);
+    S.cloth.banner([x + w + 0.7, z - d - 0.83], [x - w - 0.7, z - d - 0.83], deck - 0.9, deck + 0.05, PRINTS.waves);
+    S.cloth.banner([x - w - 0.83, z - d - 0.7], [x - w - 0.83, z + d + 0.7], deck - 0.9, deck + 0.05);
     for (const [a, b] of [[x - w + 0.1, z - d + 0.1], [x1 - 0.1, z - d + 0.1], [x - w + 0.1, z + d - 0.1], [x1 - 0.1, z + d - 0.1]]) {
       B.post('dhWhite', a, b, y, y + 3, 0.08);
     }
@@ -129,7 +131,7 @@ function place({ low, coast }) {
       B.cyl('dhWhite', [a[0], y + 0.55, a[1]], [b[0], y + 0.55, b[1]], 0.035, 4);
     }
     B.post('dhMetal', x - w, z + d, y + 3, y + 8.5, 0.05);
-    B.deco('dhTentRed', x - w, y + 6.6, z + d - 0.02, x - w + 1.9, y + 8.3, z + d + 0.02);
+    S.cloth.flag(x - w, y + 6.6, z + d, 0, 2.6, 1.7, PRINTS.tentRed);
     /* the ladder down to a float for the boats */
     for (let i = 0; i < 12; i += 1) {
       B.cyl('dhTimber', [x + w + 0.75, 0.3 + i * 0.5, z - 0.4], [x + w + 0.75, 0.3 + i * 0.5, z + 0.4], 0.035, 4);

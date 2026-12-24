@@ -83763,3 +83763,16 @@ Checked on the tree joined with the release branch: `check:gt` film and rivals p
 `minigames-check` gt 61, gtfilm 27, gtload 39, gtshots 26, gthours 13, gtquad 31, gtwheel 33, `lint:preload`, `lint:i18n`. New in
 `check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
 changed). Nobody has watched it but by stills.
+
+## 2026-12-24, 18:00Z: the second critic round, small ones
+
+The leaderboard looked at with a real board and times (`check:lists --shots`) and every page of the four games on an upright phone. Both read
+well. Three small things were wrong:
+
+- SEVEN OF THE TWELVE MINI GAMES SAID "NEW!", so none of them was news. Only the four ground games say it now; Ribbon cutting says "Snip
+  snip", Quad Ball "Team sport", Infected "Tag game", in all nine languages.
+- A TRACK LOOKED UP ON THE LEADERBOARD WAS FORGOTTEN: Back landed on the track page with the old one still picked. It is now picked, with the
+  go button lit, so going at those times is one press (`openLists` resolves with the track). A check holds it for all four games.
+- A 720 HIGH WINDOW lost the chosen panel's tag ("New! Race it") though the words that once needed the room had gone.
+
+Latency: none. Words, one menu style and a choice made when a page shuts.

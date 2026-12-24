@@ -40,6 +40,7 @@ import {
 import { HOURS } from '../../maps/gtring/hours.js';
 import { blink } from '../../maps/gtring/cars.js';
 import { landOf } from '../../maps/gtring/paint.js';
+import { lookAgain } from './cockart.js';
 import { BOT_ID_FIRST } from '../../net/roombots.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
 import { AssistChip } from '../../ui/assistchip.js';
@@ -854,6 +855,7 @@ export class GtGame {
     if (h) {
       h.set(this.prefs.hour);
       this.fx.lit(1 - 0.72 * h.sky.night, h.sky.fog.color);
+      this.behind();
     }
   }
 
@@ -2614,8 +2616,19 @@ export class GtGame {
       this.cockpit = null;
     }
     if (!this.cockpit) {
-      this.cockpit = new Cockpit(this.cars.bikes[this.me].car, landOf());
+      this.cockpit = new Cockpit(this.cars.bikes[this.me].car, landOf(this.dh.hours && this.dh.hours.sky));
       this.cockpitOf = this.me;
+      this.cockpitHour = this.dh.hours && this.dh.hours.hour;
+    }
+  }
+
+  /* The hour has been turned with the seat made: its mirrors look back at the
+   * new one. In the garage, where the light is changed. */
+  behind() {
+    const h = this.dh.hours;
+    if (this.cockpit && this.cockpitHour !== h.hour) {
+      this.cockpitHour = h.hour;
+      lookAgain(this.cockpit.art, landOf(h.sky));
     }
   }
 

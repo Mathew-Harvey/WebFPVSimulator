@@ -83405,6 +83405,8 @@ stick later. The words, the band and the paper are page elements, on the grid or
   the window and it is still cut.
 - A CHECK THAT DREW EIGHT RACES. "Alien: they pass one another" failed at Golden Ridge, 2.63 for a limit of 3. Over 32 races it is 5.2 a race, and
   3.4 before tonight, one race with ten passes and the next with none. The limit stands; at the quickest level sixteen races are counted now.
+- EVERY MIRROR HAD A BLUE MORNING IN IT, at dusk and at night too. What a mirror shows is painted with the sky of the hour there is, and that corner
+  of the sheet is painted again when the hour is turned in the garage (`lookAgain` in cockart.js, `behind` in gt.js). Nothing of it in a race.
 - `nearest`, asked six thousand times a second by the cars, no longer divides to find its nine neighbours. The same bits come out of it.
 
 CHECKED on this tree: @@

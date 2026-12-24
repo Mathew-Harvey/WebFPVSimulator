@@ -82568,4 +82568,7 @@ The check: `npm run check:ride` asks every metre of every copied hill whether wh
 been written against the old one, which took no place to ask at.
 
 Latency: no change. The same look up, once a frame, given a number it already had.
+The first ride tips: the cars' own way of putting a card away (drift, the same day) joins this file without a conflict and used the
+same field for another clock, which would have hidden the bikes' tips. The field has a name of its own here and that clock is told to
+keep off; `lesson-ride` passes on this file alone and on the two joined.
 The nine locked tracks' films are shot again on this round's riding, mountains and dust.

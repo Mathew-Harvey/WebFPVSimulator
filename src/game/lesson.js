@@ -256,7 +256,7 @@ export class Lesson {
     this.moves = moves;
     this.patience = patience;
     this.left = new Set();
-    this.quiet = 0;
+    this.clear = 0;
     this.P = P;
     this.done = new Set((Array.isArray(P.learnt) ? P.learnt : []).filter((id) => moves.some((m) => m.id === id)));
     this.now = null;
@@ -294,7 +294,7 @@ export class Lesson {
   /* Another run: what was left on the last one is asked for again. */
   again() {
     this.left.clear();
-    this.quiet = 0;
+    this.clear = 0;
   }
 
   /* Whether a move is one of this lesson's, with what is picked. */
@@ -351,6 +351,11 @@ export class Lesson {
   /* Once a frame, `dt` in seconds. True when something was learnt. */
   look(g, dt) {
     let learnt = Boolean(this.heard);
+    if (this.patience < Infinity) {
+      /* the clock that takes a car's card away and brings it back is not for a
+       * lesson that moves on to the next instead */
+      this.seen = Infinity;
+    }
     this.heard = false;
     if (this.tick > 0) {
       this.tick -= dt;
@@ -364,8 +369,8 @@ export class Lesson {
       }
       this.rest();
     }
-    if (this.quiet > 0) {
-      this.quiet -= dt;
+    if (this.clear > 0) {
+      this.clear -= dt;
       return learnt;
     }
     const m = this.next(g, dt);
@@ -417,7 +422,7 @@ export class Lesson {
   rest() {
     if (this.patience < Infinity) {
       this.now = null;
-      this.quiet = CLEAR;
+      this.clear = CLEAR;
     }
   }
 

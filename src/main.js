@@ -7538,6 +7538,9 @@ export async function boot({ loading, bootStart, mapId }) {
      * the start line, which reads as a landing gate that does not work. */
     lastDescent = 0;
     lastTiltDeg = 0;
+    /* And which way up: left on its back, the first flight's own lines stayed
+     * off the screen on the pad until the quad had moved. */
+    lastUpz = 1;
     lastClosing = 0;
     lastUpDot = 0;
     lastHitKind = 'none';

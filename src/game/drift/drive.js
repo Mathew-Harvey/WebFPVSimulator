@@ -39,7 +39,7 @@ import { DRIFT_BODIES, kitOf } from '../../car/cars-drift.js';
 import {
   DrawnCar, POSE, P, poseOf,
 } from '../../car/drawncar.js';
-import { CarSound } from '../../car/carsound.js';
+import { CarSound, heardOf } from '../../car/carsound.js';
 import {
   Walls, at, driftCourse, find, room, wrapS,
 } from './course.js';
@@ -119,7 +119,10 @@ const DOWN_MS = 9000;
  * much that a pilot reaches for the volume, with the music under it still
  * heard. All four games on the ground are held to that beside each other by
  * scripts/loud-check.js. */
-const LOUD = 0.33;
+const LOUD = 0.26;
+/* and how much of itself the record is under them: the car and its tyres come
+ * first (../../render/music.js) */
+const UNDER = 0.5;
 const COUNT_MS = 3000;
 /* how often a room is told which car this is and what it has scored */
 const TELL_MS = 6000;
@@ -708,6 +711,9 @@ export class Drive {
     if (this[slot]) {
       this[slot].dispose();
     }
+    if (slot === 'sound' && audio.music && audio.music.setUnder) {
+      audio.music.setUnder(UNDER);
+    }
     this[slot] = new CarSound(audio, { voice, redline, ...(slot === 'sound' ? { level: LOUD } : { lite: true, level: LOUD * 0.85 }) });
   }
 
@@ -764,6 +770,11 @@ export class Drive {
       this.hud.panel.hidden = true;
       this.hud.tip.hidden = true;
       this.sheets();
+    }
+    /* The lists the results have are fetched here, where nobody is driving, and
+     * not as the verdict opens: its page came up without them and then grew. */
+    if (this.mode === 'run' && this.env.board && BOARDS[this.C.id]) {
+      import('../../share/rides.js').catch(() => {});
     }
   }
 
@@ -1778,7 +1789,7 @@ export class Drive {
   advice(v) {
     /* by the help this run HAD, not by what the row is turned to since, and to
      * the next step down and never two */
-    const good = v.total >= 40 && !v.spins && v.hits < 2 && this.mode !== 'battle';
+    const good = v.total >= 60 && !v.spins && v.hits < 2 && this.mode !== 'battle';
     if (good && this.helped === true) {
       return 'That was a drift. Set Help to Halfway when you want more angle, and the points that come with it.';
     }
@@ -3036,16 +3047,11 @@ export class Drive {
     const H = e.hears || (e.hears = {});
     const c = e.car;
     const W = c.wheels;
-    H.rpm = idle ? c.spec.idle : c.rpm;
-    H.load = idle ? 0 : c.throttleAt;
-    H.boost = c.boost || 0;
-    H.blow = c.blow || 0;
-    /* on the limiter the spark goes and comes back a dozen times a second,
-     * and that is what is heard: not one long quiet */
-    H.cut = c.cut > 0 ? 1 : 0;
-    H.gear = c.gear;
-    H.v = c.speed;
-    H.howl = Math.max(W[2].load > 200 ? W[2].speed : 0, W[3].load > 200 ? W[3].speed : 0, (W[0].speed + W[1].speed) * 0.4);
+    heardOf(c, H);
+    if (idle) {
+      H.rpm = c.spec.idle;
+      H.load = 0;
+    }
     H.loose = W[2].kind === 'tarmac' ? 0 : 1;
     H.scrape = e.scrape || 0;
     H.pop = c.throttleAt < 0.1 && c.rpm > c.spec.redline * 0.55 && (c.boost > 0.25 || c.blow > 0.2);
@@ -3265,7 +3271,7 @@ export class Drive {
     H.cut = 0;
     H.gear = gear;
     H.v = v;
-    H.howl = smoke > 0.02 ? 4 + 9 * smoke : 0;
+    H.howl = smoke > 0.02 ? 2.2 + 8 * smoke : 0;
     H.loose = 0;
     H.scrape = 0;
     H.pop = false;
@@ -3279,7 +3285,9 @@ export class Drive {
 
   noise(ms, quiet) {
     if (this.sound) {
-      this.sound.frame(ms, this.heard(this.me), quiet);
+      const H = this.heard(this.me);
+      H.inside = this.prefs.cam === 'seat' ? 1 : (this.prefs.cam === 'bonnet' ? 0.4 : 0);
+      this.sound.frame(ms, H, quiet);
     }
     const mate = this.mode !== 'battle' && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
     if (mate) {
@@ -3506,6 +3514,9 @@ export class Drive {
     this.group.removeFromParent();
     if (this.sound) {
       this.sound.dispose();
+      if (this.env.audio.music && this.env.audio.music.setUnder) {
+        this.env.audio.music.setUnder(1);
+      }
     }
     if (this.sound2) {
       this.sound2.dispose();

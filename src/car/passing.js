@@ -21,6 +21,10 @@
 import { CarSound, ready } from './carsound.js';
 import { P } from './drawncar.js';
 
+/* Where it is half as loud as beside it, metres: a car is a clear thing to
+ * hear from sixty, its engine more than its tyres (./carsound.js). */
+const HALF = 22;
+
 export class PassingCar {
   /* `who(k)`: { voice, redline } of the kth car. */
   constructor(audio, who, level = 0.5) {
@@ -75,7 +79,7 @@ export class PassingCar {
     H.load = near.throttle;
     H.v = near.v;
     H.howl = near.slide > 0 ? 2 + 8 * near.slide : 0;
-    H.near = 1 / (1 + (near.d / 16) ** 1.5);
+    H.near = 1 / (1 + (near.d / HALF) ** 1.5);
     H.side = near.side || 0;
     this.sound.frame(dtMs, H, quiet || near.d > 220);
   }
@@ -114,6 +118,9 @@ export class Flypast {
     this.near = {
       k: -1, d: 0, v: 0, revs: 0, throttle: 0, side: 0, slide: 0,
     };
+    /* which way it pointed when it was last asked */
+    this.hx = 1;
+    this.hz = 0;
   }
 
   /* Everything on the road, as { on, pose }: friends' cars too, and there are
@@ -189,6 +196,7 @@ export class Flypast {
     const x = pose[P.x] - e[12];
     const y = pose[P.y] - e[13];
     const z = pose[P.z] - e[14];
+    const was = N.k;
     if (k !== N.k) {
       /* another car: how fast it comes is asked of it from here on */
       this.car.d = Math.sqrt(x * x + y * y + z * z);
@@ -198,9 +206,24 @@ export class Flypast {
     N.v = pose[P.speed];
     N.revs = pose[P.revs];
     N.throttle = pose[P.throttle];
-    N.slide = this.dh.kind === 'drift' ? Math.max(pose[P.smokeL], pose[P.smokeR]) : 0;
+    N.slide = this.dh.kind === 'drift' ? Math.max(pose[P.smokeL], pose[P.smokeR]) : this.lean(pose, k !== was, dt);
     N.side = (x * e[0] + y * e[1] + z * e[2]) / (N.d || 1);
     this.car.frame(dt, N, false);
+  }
+
+  /* What the tyres of a race car say in a bend, 0 to 1. A film has no tyres,
+   * only where the car was: how fast it comes round at the speed it does is
+   * how hard it leans on them, and past a little more than its own weight
+   * they are heard. */
+  lean(pose, fresh, dtMs) {
+    const turn = Math.abs(pose[P.hx] * this.hz - pose[P.hz] * this.hx);
+    this.hx = pose[P.hx];
+    this.hz = pose[P.hz];
+    if (fresh || !(dtMs > 0)) {
+      return 0;
+    }
+    const g = (pose[P.speed] * turn * 1000) / dtMs / 9.81;
+    return g > 1.15 ? Math.min(0.45, (g - 1.15) * 0.5) : 0;
   }
 
   dispose() {

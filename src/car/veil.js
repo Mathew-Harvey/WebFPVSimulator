@@ -54,10 +54,7 @@ export function veilInk(post, fx) {
   m.blendSrc = THREE.SrcAlphaFactor;
   m.blendDst = THREE.OneMinusSrcAlphaFactor;
   m.blendSrcAlpha = THREE.ZeroFactor;
-  /* smoke is seen through (./fx.js) and still has no line across it: by its
-   * own thinness the pen would lift a third where it lets a third be seen */
-  m.blendDstAlpha = THREE.ConstantAlphaFactor;
-  m.blendAlpha = 0.3;
+  m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
   m.needsUpdate = true;
   return true;
 }

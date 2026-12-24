@@ -51,12 +51,14 @@ export const isOver = (p) => p[6] > OVER.roll || p[6] < -OVER.roll || p[5] > OVE
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-/* How much a tyre is making, 0 to 1: rubber slid over the road, under load. */
+/* How much a tyre is making, 0 to 1: rubber slid over the road, under load.
+ * By what it slides, m/s, and not by `speed`, which is how fast the wheel goes
+ * along: by that one a car driven straight at 50 km/h was in a full slide. */
 export function smokeOf(w, wet = 0) {
   if (w.load < 300 || w.kind === 'gravel' || w.kind === 'grass') {
     return 0;
   }
-  return clamp((w.speed - 3.2) / 11, 0, 1) * clamp(w.load / 2600, 0.3, 1) * (1 - wet);
+  return clamp((w.slide - 2.2) / 8, 0, 1) * clamp(w.load / 2600, 0.3, 1) * (1 - wet);
 }
 
 export function poseOf(car, input, out, at = 0) {

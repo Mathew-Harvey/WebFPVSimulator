@@ -1119,6 +1119,7 @@
     'src/ui/padkeys.js',
     'src/ui/pidspanel.js',
     'src/ui/ratespanel.js',
+    'src/ui/rehearse.js',
     'src/ui/ribbonhud.js',
     'src/ui/ridecover.js',
     'src/ui/scorehud.js',

@@ -139,6 +139,7 @@ const SETTLE_MS = 3;
 /* how long the set up page stands still before the next run is made ready, ms:
  * somebody going through the paints is not made to wait at each */
 const READY_MS = 350;
+const PAINT_MS = 900;
 const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1349,6 +1350,7 @@ export class Drive {
     if (!H) {
       return;
     }
+    H.rehearse();
     if (this.sheet) {
       this.sheet.close();
       this.sheet = null;
@@ -2020,9 +2022,10 @@ export class Drive {
         this.held = false;
       }
     }
-    if (h.src !== this.chipFor) {
+    const named = this.hud ? this.hud.assists.hands(h.src, rig) : '';
+    if (named !== this.chipFor) {
       /* the chip has the buttons of what is in their hands now */
-      this.chipFor = h.src;
+      this.chipFor = named;
       this.chipped();
     }
     I.steer = steer;
@@ -2243,7 +2246,8 @@ export class Drive {
   chipped() {
     if (this.hud) {
       const h = helpOf(this.prefs.help);
-      const who = this.inHand();
+      const { src } = this.hands;
+      const who = src === 'keys' ? src : this.hud.assists.hands(this.inHand(), this.rig);
       this.hud.assists.set(...assistsOf(h), h[1], who === 'touch' ? ['', ''] : ['less', 'help'].map((id) => this.rig.word(id, who === 'other' ? 'keys' : who)));
     }
   }
@@ -3163,6 +3167,11 @@ export class Drive {
    */
   ready(dt) {
     const f = this.prefs;
+    /* once the loading page is off this one: under it, nothing is painted */
+    this.sat = (this.sat || 0) + dt;
+    if (this.sat > PAINT_MS && this.hud) {
+      this.hud.rehearse();
+    }
     const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.skill} ${f.ghost} ${this.C.id} ${f.help}`;
     if (now !== this.asked) {
       this.asked = now;

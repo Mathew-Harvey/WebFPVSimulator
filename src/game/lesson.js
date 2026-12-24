@@ -433,6 +433,10 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('pointerdown', at, { capture: true, passive: true });
 }
 
+/* Whether whoever is here got here by the keys or the mouse, and that since
+ * `at`. */
+export const byDesk = (at = -Infinity) => desk > at && performance.now() - desk < DESK_MS;
+
 /* What the player is holding, to be named on the card. A pad or a radio that
  * is there and a keyboard nobody has touched is the pad or the radio; whoever
  * pressed Drive with a key or the mouse is told the keys, though a pad is
@@ -446,7 +450,7 @@ export function handsNow(L, who, rig, touch, keyboard) {
   }
   if ((!who || who === 'keys') && !L.keyed) {
     if (L.desk === undefined) {
-      L.desk = performance.now() - desk < DESK_MS;
+      L.desk = byDesk();
     }
     return rig.pad.on ? (L.desk ? 'keys' : 'pad') : (keyboard ? 'keys' : 'radio');
   }

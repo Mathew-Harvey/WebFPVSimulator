@@ -220,6 +220,8 @@ export class CarSound {
     this.popAt = 0;
     this.swell = 0;
     this.stut = 0;
+    /* what each knob was last turned to, in the order frame() turns them */
+    this.last = new Float64Array(64).fill(NaN);
     this.build();
   }
 
@@ -394,7 +396,22 @@ export class CarSound {
     }
     const t = this.ctx.currentTime;
     const fx = A.enabled ? A.mix.effects : 0;
-    const to = (p, v, tau = 0.03) => p.setTargetAtTime(v, t, tau);
+    /* a knob that is where it is wanted, to a fifth of a hundredth, is left
+     * alone: that is under four cents, and each turn of one is a message to
+     * the sound's own thread */
+    const { last } = this;
+    let k = 0;
+    /* and one that is asked for seldom takes most of the time till the next
+     * asking to get there, or a car going by is a staircase */
+    const least = this.lite ? dtMs * 0.0007 : 0;
+    const to = (p, v, tau = 0.03) => {
+      const was = last[k];
+      if (!(Math.abs(v - was) <= Math.abs(was) * 0.002)) {
+        last[k] = v;
+        p.setTargetAtTime(v, t, tau > least ? tau : least);
+      }
+      k += 1;
+    };
     const near = this.lite ? h.near : 1;
     to(this.out.gain, quiet ? 0 : fx * this.level * near, 0.04);
     if (quiet) {
@@ -414,6 +431,11 @@ export class CarSound {
     }
     const norm = 1 / Math.sqrt(sum || 1);
     for (let i = 0; i < L.length; i += 1) {
+      if (w[i] === 0 && last[k + 1] === 0) {
+        /* silent and staying it: its note is nobody's business */
+        k += 2;
+        continue;
+      }
       to(L[i].src.playbackRate, (rpm / L[i].rpm) * bend, 0.018);
       to(L[i].g.gain, w[i] * norm * (0.5 + 0.8 * h.load), 0.025);
     }
@@ -426,7 +448,11 @@ export class CarSound {
 
     const slide = clamp((h.howl - 1.6) / 9, 0, 1);
     const wob = 1 + 0.05 * Math.sin(t * 23) + 0.04 * Math.sin(t * 37.7);
-    to(this.howl.f.frequency, (1130 - 330 * slide) * wob * bend, 0.03);
+    if (slide === 0 && last[k + 1] === 0) {
+      k += 1;
+    } else {
+      to(this.howl.f.frequency, (1130 - 330 * slide) * wob * bend, 0.03);
+    }
     to(this.howl.g.gain, 1.55 * slide * (1 - 0.8 * (h.loose || 0)) * (0.75 + 0.25 * wob), 0.05);
     to(this.wash.f.frequency, 380 + 30 * h.v + 260 * slide, 0.06);
     to(this.wash.g.gain, 0.05 + 0.012 * h.v + 0.34 * slide, 0.06);

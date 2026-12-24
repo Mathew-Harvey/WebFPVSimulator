@@ -28,11 +28,13 @@
  */
 
 import { tr } from '../i18n/i18n.js';
+import { byDesk } from '../game/lesson.js';
 
 const CSS = `
-.ac { --i: var(--ri, #1d1a2b); position: absolute; z-index: 2; right: 26px; top: 96px; display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 3px 7px; padding: 6px 9px 7px; color: var(--i); background: var(--cream, #fbf3e2); border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); transform: rotate(.8deg); font: 900 12px/1.1 var(--ui-font); text-align: center; pointer-events: none; }
-.ac span { grid-column: 1 / -1; font-size: 11px; letter-spacing: .02em; }
-.ac b { min-width: 92px; font: 900 italic 15px/1.1 var(--ui-font); }
+.ac { --i: var(--ri, #1d1a2b); position: absolute; z-index: 2; right: 26px; top: 96px; display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 4px 8px; padding: 7px 10px 8px; color: var(--i); background: var(--cream, #fbf3e2); border: 4px solid var(--i); box-shadow: 5px 5px 0 var(--i); transform: rotate(.8deg); font: 900 13px/1.1 var(--ui-font); text-align: center; pointer-events: none; }
+.ac span { grid-column: 1 / -1; font-size: 14px; letter-spacing: .02em; }
+.ac small { display: block; font-size: 13px; }
+.ac b { min-width: 100px; font: 900 italic 17px/1.1 var(--ui-font); }
 .ac i { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
 .ac i u { width: 17px; height: 7px; border: 2px solid var(--i); background: #fff; transform: skewX(-14deg); }
 .ac i u.is-on { background: var(--mint, #58e6a8); }
@@ -41,10 +43,15 @@ const CSS = `
 .ac button:disabled { opacity: .32; cursor: default; }
 .ac.is-new { animation: ac-new .5s; }
 @keyframes ac-new { 30% { transform: rotate(-1.4deg) scale(1.13); background: var(--mint, #58e6a8); } }
+/* a big screen at its own size, 4K among them: as large as on any other */
+@media (min-width: 2300px) and (min-height: 1250px) { .ac { zoom: 1.33; } }
+@media (min-width: 3000px) and (min-height: 1700px) { .ac { zoom: 1.9; } }
 @media (prefers-reduced-motion: reduce) { .ac.is-new { animation: none; } }
 /* a finger wants more to press; and there Pause has two buttons beside it */
 @media (pointer: coarse) { .ac { top: 66px; right: max(12px, env(safe-area-inset-right)); } .ac button { min-width: 44px; min-height: 44px; } .ac button em { font-size: 22px; } .ac small { display: none; } }
 @media (max-height: 480px) { .ac { padding: 3px 6px 4px; } .ac span { display: none; } .ac b { min-width: 78px; font-size: 13px; } }
+/* a narrow window beside something else: over the dial, clear of the score */
+@media (max-width: 700px) and (orientation: portrait) { .ac { top: auto; bottom: 262px; } }
 @media (max-width: 700px) and (orientation: portrait) and (pointer: coarse) { /* over the thumb that steers: at the top there is no room left */ .ac { top: auto; right: auto; left: 12px; bottom: 196px; padding: 3px 6px 4px; } .ac span { display: none; } .ac b { min-width: 74px; font-size: 13px; } }
 `;
 
@@ -93,6 +100,20 @@ export class AssistChip {
     this.box.append(el('span', '', tr('Assists')), this.less, mid, this.more);
     host.append(this.box);
     this.was = '';
+    this.desk = false;
+    this.padAt = -Infinity;
+  }
+
+  /* Whose buttons to name, `who` being what is driven with: not a pad's, for
+   * somebody who came in by the keys and has not touched the pad. */
+  hands(who, rig) {
+    if (rig.pad.moved) {
+      this.desk = false;
+      this.padAt = performance.now();
+    } else if (byDesk(this.padAt)) {
+      this.desk = true;
+    }
+    return who === 'pad' && this.desk ? 'keys' : who;
   }
 
   /* `at` of `of` amounts, 0 for none of it; `keys` what the two are on. */

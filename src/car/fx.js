@@ -171,8 +171,10 @@ const VERT = /* glsl */ `
         }
       }
       at.y += high;
-      /* and small on its way to the lens, or the driver's camera is in it */
-      r *= smoothstep( 0.5, 1.7, -mvPosition.z - r );
+      /* and small on its way to the lens, or the driver's camera is in it; and
+       * from further off for whoever films from behind the car: a puff three
+       * metres from the lens was one flat shape over all of the picture */
+      r *= smoothstep( 0.5, uSee > 0.0 ? 1.7 : 8.0, -mvPosition.z - r );
       float a = aLook.z * ( 0.6 + 0.6 * u );
       float c = cos( a );
       float s = sin( a );
@@ -392,6 +394,7 @@ export class CarFx {
     g.setAttribute('aLook', this.look);
     g.setAttribute('aTint', this.tint);
     g.instanceCount = most;
+    this.sends = [this.born, this.go, this.look, this.tint];
     this.map = cloud();
     this.material = new THREE.ShaderMaterial({
       uniforms: {
@@ -438,7 +441,7 @@ export class CarFx {
     this.now = 0;
     this.see = 0;
     this.until = -1;
-    this.puffT = new Map();
+    this.puffT = [];
 
     if (skids) {
       const s = new THREE.BufferGeometry();
@@ -495,10 +498,28 @@ export class CarFx {
     this.next = (i + 1) % this.most;
     this.n += 1;
     const t = this.now;
-    this.born.array.set([x, y, z, t], i * 4);
-    this.go.array.set([vx, vy, vz, life], i * 4);
-    this.look.array.set([size, grow, turn, kind], i * 4);
-    this.tint.array.set([r, g, b], i * 3);
+    /* one number at a time: a list for each of them is a hundred lists a
+     * second for somebody to clear away in the middle of a slide */
+    const B = this.born.array;
+    const G = this.go.array;
+    const L = this.look.array;
+    const T = this.tint.array;
+    const o = i * 4;
+    B[o] = x;
+    B[o + 1] = y;
+    B[o + 2] = z;
+    B[o + 3] = t;
+    G[o] = vx;
+    G[o + 1] = vy;
+    G[o + 2] = vz;
+    G[o + 3] = life;
+    L[o] = size;
+    L[o + 1] = grow;
+    L[o + 2] = turn;
+    L[o + 3] = kind;
+    T[i * 3] = r;
+    T[i * 3 + 1] = g;
+    T[i * 3 + 2] = b;
     this.until = Math.max(this.until, t + life);
   }
 
@@ -603,12 +624,14 @@ export class CarFx {
       const side = (k ? 1 : -1) * 0.785;
       const x = p[P.x] + hx * body.axleR - hz * side;
       const z = p[P.z] + hz * body.axleR + hx * side;
-      if (much > 0.02) {
+      if (!this.sMesh) {
+        /* the cars that are filmed: no lines to draw or to lift */
+      } else if (much > 0.02) {
         this.mark(key, x, under(2 + k, body.axleR, side) + 0.018, z, -hz, hx, w * 0.92, 0.2 + 0.42 * much);
       } else {
         this.lift(key);
       }
-      let t = (this.puffT.get(key) || 0) - dt;
+      let t = (this.puffT[key] || 0) - dt;
       if (much > 0.1) {
         /* as many as were due, each back where the wheel was: a slow screen
          * has the same cloud as a fast one */
@@ -621,7 +644,10 @@ export class CarFx {
       } else {
         t = Math.max(t, 0);
       }
-      this.puffT.set(key, t);
+      this.puffT[key] = t;
+    }
+    if (!this.sMesh) {
+      return;
     }
     if (p[P.smokeF] > 0.25) {
       for (let k = 0; k < 2; k += 1) {
@@ -646,7 +672,9 @@ export class CarFx {
     if (this.n > 0 && this.mesh.visible) {
       this.sent = this.n;
       const all = this.n >= this.most;
-      for (const [a, w] of [[this.born, 4], [this.go, 4], [this.look, 4], [this.tint, 3]]) {
+      for (let q = 0; q < 4; q += 1) {
+        const a = this.sends[q];
+        const w = a.itemSize;
         a.clearUpdateRanges();
         if (!all) {
           const from = (this.next - this.n + this.most) % this.most;
@@ -664,7 +692,9 @@ export class CarFx {
       this.sN = Math.min(this.sN, RIBS);
       this.sSent = this.sN;
       const all = this.sN >= RIBS;
-      for (const [a, w] of [[this.sPos, 12], [this.sDark, 4]]) {
+      for (let q = 0; q < 2; q += 1) {
+        const a = q ? this.sDark : this.sPos;
+        const w = q ? 4 : 12;
         a.clearUpdateRanges();
         if (!all) {
           const from = (this.sNext - this.sN + RIBS) % RIBS;
@@ -687,7 +717,7 @@ export class CarFx {
     this.n = this.most;
     this.sent = 0;
     this.until = -1;
-    this.puffT.clear();
+    this.puffT.length = 0;
     for (const e of this.ends.values()) {
       e.on = false;
     }

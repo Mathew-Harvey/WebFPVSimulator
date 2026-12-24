@@ -70,7 +70,7 @@ export class PassingCar {
     const H = this.h;
     const to = dtMs > 0 ? ((this.d - near.d) * 1000) / dtMs : 0;
     this.d = near.d;
-    H.closing += (Math.max(-60, Math.min(60, to)) - H.closing) * 0.2;
+    H.closing += (Math.max(-60, Math.min(60, to)) - H.closing) * (dtMs / (dtMs + 90));
     H.rpm = near.revs * sound.redline;
     H.load = near.throttle;
     H.v = near.v;
@@ -89,10 +89,12 @@ export class PassingCar {
   }
 }
 
-/* As far as one is heard, and how often it is asked where it is: thirty times
- * a second is all an ear wants, and a frame in flight has better to do. */
-const HEARD = 200;
-const EVERY = 33;
+/* As far as one is heard over the quad's own motors, and how often it is asked
+ * where it is: ten times a second, and every sound glides from one to the
+ * next (./carsound.js). It is the asking that costs, on a machine that
+ * is drawing: a function run so seldom is a slow one each time. */
+const HEARD = 140;
+const EVERY = 95;
 
 /*
  * The cars a map drives round, heard from the quad that films them. `dh` is the

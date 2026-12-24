@@ -2111,6 +2111,7 @@ async function sceneDrive() {
      * the press of Drive, it was a frame of a fifth of a second. */
     const wants = `${R} return r.isReady && Boolean(r.cabin && r.drawn.me.dents) && r.warmed.startsWith(r.me.id + ' ' + r.prefs.livery + ' ') ? r.warmed : '';`;
     check('the next run is made ready on this page', await until(wants, 10000), await ev(`${R} return [r.isReady, r.warmed, Boolean(r.cabin), Boolean(r.drawn.me.dents)].join(' ');`));
+    check('what comes up in the middle of a run has been painted once, and is gone', await until(`${R} return !r.hud.rehearse() && !document.querySelector('.is-rehearsal');`, 4000));
     const t0 = await ev(`${R} window.__late = []; const w = r.env.warm; const c = r.cabin; r.env.warm = (...a) => { window.__late.push('warm'); return w(...a); };
       r.menuKey('Enter'); r.env.warm = w; if (r.cabin !== c) window.__late.push('cabin'); return r.state;`);
     check('Enter is on the line', t0 === 'wait', t0);
@@ -2120,6 +2121,8 @@ async function sceneDrive() {
     await page.tap('F9');
     const after = await ev("const { handsNow } = await import('/src/game/lesson.js'); return handsNow({}, 'keys', { keys: { moved: false }, pad: { on: true } }, false, false);");
     check('whoever pressed Drive on a keyboard is told the keys, a pad plugged in or not', says.endsWith('keys pad') && after === 'keys', `${says}, ${after}`);
+    const named = await ev("const { AssistChip } = await import('/src/ui/assistchip.js'); const c = { desk: false, padAt: -Infinity }; const say = (who, moved) => AssistChip.prototype.hands.call(c, who, { pad: { moved } }); return [say('pad', false), say('pad', true), say('pad', false), say('keys', false), say('wheel', false)].join(' ');");
+    check('and the Assists panel names N and M to them, until the pad is touched', named === 'keys pad pad keys wheel', named);
     await sleep(700);
     check('where nothing runs until the gas is used', await ev(`${R} return r.state === 'wait' && r.runMs === 0;`));
     /* What the first slide and the first look from the seat are drawn with is

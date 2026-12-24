@@ -1274,10 +1274,14 @@ export class GtGame {
       }
       if (this.hands.who !== this.lastWho) {
         this.lastWho = this.hands.who;
-        this.chipped();
         if (this.tipMs > 0 && H) {
           H.tip.textContent = says(this.tips());
         }
+      }
+      const named = H ? H.assists.hands(this.hands.who, this.rig) : '';
+      if (named !== this.chipFor) {
+        this.chipFor = named;
+        this.chipped();
       }
       if (this.lesson) {
         this.teach(I);
@@ -3225,7 +3229,7 @@ export class GtGame {
   /* What the chip on the road says (src/ui/assistchip.js). */
   chipped() {
     if (this.hud) {
-      const { who } = this.hands;
+      const who = this.hud.assists.hands(this.hands.who, this.rig);
       const n = HELP.length - 1;
       this.hud.assists.set(n - this.prefs.help, n, HELP[this.prefs.help].name, who === 'touch' ? ['', ''] : ['less', 'help'].map((id) => this.rig.word(id, who === 'radio' || !who ? 'keys' : who)));
     }

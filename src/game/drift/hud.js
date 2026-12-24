@@ -26,6 +26,7 @@
  */
 
 import { tr } from '../../i18n/i18n.js';
+import { rehearse } from '../../ui/rehearse.js';
 
 const CSS = `
 .dr { --i: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); color: var(--i); z-index: 6; overflow: hidden; }
@@ -41,7 +42,7 @@ const CSS = `
 .dr-x { position: absolute; left: 100%; top: -8px; margin-left: -86px; min-width: 62px; padding: 9px 11px; font: 900 italic 30px/1 var(--ui-font); color: var(--i); background: var(--amber); border: 4px solid var(--i); transform: rotate(6deg); }
 .dr-x.is-pop { animation: dr-pop .28s cubic-bezier(.2,1.9,.4,1); }
 @keyframes dr-pop { 0% { transform: rotate(6deg) scale(1.7); } 100% { transform: rotate(6deg) scale(1); } }
-.dr-arc { position: relative; width: 300px; height: 26px; margin: 10px auto 0; background: rgba(20,17,32,.72); border: 4px solid var(--i); transform: skewX(-12deg); overflow: hidden; }
+.dr-arc { position: relative; width: 300px; height: 26px; margin: 10px auto 0; background: rgba(20,17,32,.72); border: 4px solid var(--i); transform: skewX(-12deg); }
 .dr-arc i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(90deg, var(--mint), var(--amber) 62%, var(--sakura)); transform-origin: 0 50%; transform: scaleX(0); }
 .dr-arc u { position: absolute; top: 0; bottom: 0; left: 57%; width: 3px; background: var(--cream); }
 .dr-deg { font-size: 24px; margin-top: 6px; letter-spacing: .09em; }
@@ -61,7 +62,7 @@ const CSS = `
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }
 .dr-vs { position: absolute; right: 26px; top: 182px; padding: 9px 14px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(1.2deg); font: 800 14px/1.5 var(--ui-font); min-width: 168px; }
 .dr.is-room .dr-vs { top: 236px; } .dr-vs b { display: block; font: 900 italic 22px/1.05 var(--ui-font); }
-.dr-gap { height: 12px; margin-top: 6px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; }
+.dr-gap { height: 12px; margin-top: 6px; border: 3px solid var(--i); background: #fff; position: relative; }
 .dr-gap i { position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(0); }
 .dr-flash { position: absolute; left: 0; right: 0; top: 29%; text-align: center; font: 900 italic clamp(34px, 6vw, 84px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--i); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--i); transform: rotate(-4deg) scale(.7); opacity: 0; }
 .dr-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
@@ -122,6 +123,10 @@ const CSS = `
   .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr-x { left: 50%; margin-left: 74px; }
   .dr-flash { top: 44%; }
 }
+/* a big screen at its own size: what is read at a glance is as large as on
+ * any other */
+@media (min-width: 2300px) and (min-height: 1250px) { .dr > :is(.surf-learn, .dr-score, .dr-slide, .dr-dial, .dr-map, .dr-vs, .dr-tip, .dr-credit), .dr > .is-rehearsal > :not(.dr-flash) { zoom: 1.33; } }
+@media (min-width: 3000px) and (min-height: 1700px) { .dr > :is(.surf-learn, .dr-score, .dr-slide, .dr-dial, .dr-map, .dr-vs, .dr-tip, .dr-credit), .dr > .is-rehearsal > :not(.dr-flash) { zoom: 1.9; } }
 @media (prefers-reduced-motion: reduce) { .dr-x.is-pop { animation: none; } .dr-flash.is-on { transition: none; } }
 `;
 
@@ -338,6 +343,34 @@ export class DriveHud {
        * somebody drives (src/i18n/i18n.js, flightText) */
       write(node, tr(text));
     }
+  }
+
+  /* What comes up in the middle of a run, painted once before one
+   * (../../ui/rehearse.js): the slide's score, a word in each of its colours,
+   * the lap under it, the other car's box and the tip. */
+  rehearse() {
+    const words = ['', ' is-good', ' is-bad'];
+    return rehearse('drift', this.box, [this.slide, this.vs, this.tip, this.credit, ...words.map(() => this.flashBox)], (c, n) => {
+      if (n === 0) {
+        c.classList.add('is-on');
+        const [pot, x, arc, deg] = c.children;
+        pot.textContent = '1,470';
+        x.textContent = 'x2';
+        x.classList.add('is-pop');
+        arc.firstChild.style.transform = 'scaleX(.4)';
+        deg.textContent = '20\u00b0';
+      } else if (n === 1) {
+        c.querySelector('.dr-gap i').style.transform = 'scaleX(.6)';
+      } else if (n < 4) {
+        c.textContent = '1,470';
+      } else {
+        c.className = `dr-flash${words[n - 4]}`;
+        c.textContent = '1,470';
+        c.append(el('small', '', '1,470'));
+        void c.offsetWidth;
+        c.classList.add('is-on');
+      }
+    });
   }
 
   flash(text, small = '', tone = '', ms = 1100) {

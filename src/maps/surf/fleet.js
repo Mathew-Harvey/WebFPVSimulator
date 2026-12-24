@@ -760,14 +760,19 @@ export function buildFleet(all0, low = false, sell = undefined) {
    * SHY: while the surf game has the lens. It goes with whoever it is filming,
    * and where that is it looks at them, so now and then it came up to one of
    * the near marks with its nose on the page: a whole screen of half a word,
-   * behind the results more often than not. So a near mark goes down under the
+   * behind the results more often than not. So a mark goes down under the
    * water as the lens comes to it, and is up again when it is by. Not for a
-   * quad: what it can fly into has to be there to be seen.
+   * quad: what it can fly into has to be there to be seen. How near is by how
+   * big it is in the picture: a film has long lenses in it, and one sixty
+   * metres off filled that as well.
    */
-  const SHY = [15, 27];
+  const SHY = [12, 21];
+  const WIDE = Math.tan(35 * Math.PI / 180);
   let shy = false;
-  const frame = (brk, t, eye) => {
+  const frame = (brk, t, lens) => {
     tick += 1;
+    const eye = shy && lens ? lens.position : null;
+    const near = eye ? Math.tan(lens.fov * Math.PI / 360) / WIDE : 1;
     for (const { all } of meshes) {
       for (const b of all) {
         let { yaw } = b;
@@ -819,8 +824,8 @@ export function buildFleet(all0, low = false, sell = undefined) {
         basis.makeBasis(x, y, z);
         q.setFromRotationMatrix(basis);
         pos.set(px, b.fly ? b.fly + (b.still ? 0.6 * Math.sin(t * 0.5) : Math.sin(t * 0.4 + b.i)) : (h0 + h1) / 2, pz);
-        if (shy && b.close && eye) {
-          const u = Math.max(0, Math.min(1, (SHY[1] - Math.hypot(px - eye.x, pz - eye.z)) / (SHY[1] - SHY[0])));
+        if (eye && b.kind === 'mark') {
+          const u = Math.max(0, Math.min(1, (SHY[1] - Math.hypot(px - eye.x, pz - eye.z) * near) / (SHY[1] - SHY[0])));
           pos.y -= u * u * (3 - 2 * u) * b.size[2] * big.y * 1.15;
         }
         b.m.compose(pos, q, b.close ? big : one);
@@ -873,7 +878,7 @@ export function buildFleet(all0, low = false, sell = undefined) {
     sold: cloth ? cloth.sold : null,
     frame,
     cull,
-    /* whether the near marks keep out of the lens's way */
+    /* whether the marks keep out of the lens's way */
     keepClear(on) {
       shy = on;
     },

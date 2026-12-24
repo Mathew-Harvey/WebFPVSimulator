@@ -218,7 +218,7 @@ const SKY = [17, 15, 11];
 const ROOM = 0.5;
 /* The lenses that ride with the car, each along it from its middle, out to its
  * right, and up. */
-const RIDES = { flank: [-1.95, 2.1, 1.3], low: [-5.1, -2.1, 0.6], back: [6.6, 1.1, 1.25] };
+export const RIDES = { flank: [-1.95, 2.1, 1.3], low: [-5.1, -2.1, 0.6], back: [6.6, 1.1, 1.25] };
 
 export class Director {
   /* `clear` the map's sight of what is solid, `floor` its ground, `lens` a

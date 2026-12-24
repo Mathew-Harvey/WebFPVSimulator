@@ -1360,8 +1360,14 @@ export class GtGame {
           this.rescue(true);
         }
         /* (not to someone who has just been into a wall) */
-        if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H && m.speed > 12 && Math.abs(c.d) < this.R.half[at.i]) {
+        /* (nor under the lesson's card, which says the same in other words: it
+         * waits for the card to go, and the card for it) */
+        const T = this.lesson;
+        if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H && m.speed > 12 && Math.abs(c.d) < this.R.half[at.i] && !(T && T.said)) {
           this.steerSaid = true;
+          if (T) {
+            T.quiet = 0;
+          }
           H.tell('Steer into the bends yourself to go faster', 3200);
         }
         mind(I, c, R.cars, R.L);

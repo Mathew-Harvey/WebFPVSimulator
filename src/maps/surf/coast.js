@@ -222,7 +222,9 @@ const HILL = (I, low, {
     c *= 1.0 - 0.36 * scree * ( 1.0 - smoothstep( 0.0, 0.07, up ) );
     bool hard = up > 0.0;
     bool soft = dry > 0.5 || till > 0.5 || edge > 0.5;
-    c = dhMark( c, ${beds ? 'hard ? uv * 0.42 : uv' : 'uv'}, hard ? ${I.rock.at} : ( soft ? ${I.dirt.at} : ${I.grass.at} ), hard ? ${I.rock.k} : ${I.grass.k}, hard ? ${beds ? '0.4' : '0.95'} * scree : ( soft ? 0.12 : ${I.grass.ink} * ( 1.0 - trees ) ) * hand, hard ? ${I.rock.far} : 0.0 );`;
+    c = dhMark( c, ${beds ? 'hard ? uv * 0.42 : uv' : 'uv'}, hard ? ${I.rock.at} : ( soft ? ${I.dirt.at} : ${I.grass.at} ), hard ? ${I.rock.k} : ${I.grass.k}, hard ? ${beds ? '0.4' : '0.95'} * scree : ( soft ? 0.12 : ${I.grass.ink} * ( 1.0 - trees ) ) * hand, hard ? ${I.rock.far} : 0.0 );
+    /* and turf at hand is blades, each with its own light and its own dark */
+    c *= hard || soft ? 1.0 : mix( 1.0, ( 0.4 + 1.18 * dhTone ) / ( 0.76 + 0.48 * dhTone ), hand * ( 1.0 - trees ) );`;
 
 /* The mountains read their own relief: which way each face looks, how deep in
  * a gully it is and whether a ridge has it in shade. */

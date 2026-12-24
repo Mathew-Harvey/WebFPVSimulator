@@ -440,7 +440,7 @@ for (const spot of ONLY) {
     if (past > DEEP) {
       missed.push(`${say(t.at)} ${past > 90 ? 'through' : past.toFixed(1)}`);
       if (VERBOSE) {
-        console.log(`     ${JSON.stringify([...t.from, ...t.at].map((c) => +c.toFixed(1)))}`);
+        console.log(`     ${JSON.stringify([...t.from, ...t.at].map((c) => +c.toFixed(1)))} ${t.paint}, ${(t.at[1] - t.foot).toFixed(1)} m up`);
       }
     }
   }

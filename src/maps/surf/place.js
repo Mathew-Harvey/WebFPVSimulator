@@ -26,7 +26,7 @@
  */
 
 import { Pole, rng } from '../northpole/frame.js';
-import { crowd, tent } from '../downhill/build.js';
+import { crowd } from '../downhill/build.js';
 import { Shore, boulderSolid, roofSolid } from './shore.js';
 
 export const BED = -14;
@@ -169,7 +169,7 @@ export function buildPlace({ low = false } = {}) {
 
   const B = new Pole();
   B.people = [];
-  B.pines = [];
+  B.woods = [];
   B.rocks = [];
   B.panes = [];
   const R = rng(90210);
@@ -198,6 +198,7 @@ export function buildPlace({ low = false } = {}) {
     }
     B.box('dhTimber', x0 - 0.4, deck, z0 - 0.4, x1 + 0.4, deck + 0.18, z1 + 0.4);
     B.box('dhBanner', x0 - 0.45, deck - 1.1, z0 - 0.52, x1 + 0.45, deck + 0.1, z0 - 0.42);
+    S.cloth.banner([x1 + 0.45, z0 - 0.55], [x0 - 0.45, z0 - 0.55], deck - 1.1, deck + 0.1);
     /* the rail */
     for (const [a, b] of [[[x0 - 0.3, z0 - 0.3], [x1 + 0.3, z0 - 0.3]], [[x0 - 0.3, z0 - 0.3], [x0 - 0.3, z1 + 0.3]], [[x1 + 0.3, z0 - 0.3], [x1 + 0.3, z1 + 0.3]]]) {
       B.cyl('dhMetal', [a[0], deck + 1.1, a[1]], [b[0], deck + 1.1, b[1]], 0.035, 5);
@@ -247,16 +248,15 @@ export function buildPlace({ low = false } = {}) {
   }
 
   /* ---- tents, flags and boards behind them ---- */
-  const TENTS = ['dhTent', 'dhTentRed', 'dhTent', 'dhAwning', 'dhTent', 'dhBannerYellow'];
+  const TENTS = ['tentRed', 'tentTeal', 'tentSun', 'tentNavy'];
   for (let i = 0; i < 9; i += 1) {
     const x = -78 + i * 18 + R.range(-2, 2);
     if (Math.abs(x - STAND.x) < 17) {
       continue;
     }
     const z = edgeAt(x) + 9 + R.range(0, 4);
-    tent(B, x, z, ground.floor(x, z), 4, 3.4, TENTS[i % TENTS.length]);
+    S.tent(x, z, 4, 3.4, TENTS[i % TENTS.length]);
   }
-  const FLAGS = ['dhTentRed', 'dhBannerYellow', 'dhTeal', 'dhWhite', 'dhOrange', 'dhNavy'];
   for (let i = 0; i < 24; i += 1) {
     const x = -110 + i * 9;
     if (Math.abs(x - STAND.x) < 11) {
@@ -265,7 +265,7 @@ export function buildPlace({ low = false } = {}) {
     const z = edgeAt(x) + 4.6;
     const y = ground.floor(x, z);
     B.post('dhMetal', x, z, y - 0.3, y + 5.6, 0.035);
-    B.deco(FLAGS[i % FLAGS.length], x, y + 2.6, z - 0.02, x + 0.85, y + 5.5, z + 0.02);
+    S.cloth.feather(x, y, z, -0.2, 5.6, i);
   }
 
   /* ---- the lighthouse ---- */
@@ -421,7 +421,8 @@ export function buildPlace({ low = false } = {}) {
 
   /* ---- pines on the headland and behind the beach ---- */
   const pines = low ? 90 : 230;
-  for (let i = 0; i < pines * 3 && B.pines.length < pines; i += 1) {
+  const some = B.woods.length + pines;
+  for (let i = 0; i < pines * 3 && B.woods.length < some; i += 1) {
     const shoreSide = R.chance(0.35);
     const x = shoreSide ? R.range(360, 520) : R.range(-150, 260);
     const z = shoreSide ? R.range(-300, 230) : R.range(290, 430);
@@ -430,7 +431,13 @@ export function buildPlace({ low = false } = {}) {
       continue;
     }
     const h = R.range(6, 13);
-    B.pines.push({ x, y: y - 0.3, z, h, r: h * R.range(0.28, 0.36), light: R.chance(0.4), near: false });
+    const r = h * R.range(0.28, 0.36);
+    const pale = R.chance(0.4);
+    /* one in eight has turned, in drifts and not one here and one there */
+    const gold = Math.sin(x * 0.041 + 1.3) * Math.sin(z * 0.037 + 0.4) + R.range(-0.2, 0.2) > 0.72;
+    B.woods.push({
+      kind: gold ? 'goldpine' : (pale ? 'palepine' : 'pine'), x, y: y - 0.2, z, h: h * 1.12, r: r * 0.92, spin: (x * 1.7 + z) % 6.28318,
+    });
     B.cap('dhBark', [x, y - 0.5, z], [x, y + h * 0.4, z], 0.2 + h * 0.012);
   }
 

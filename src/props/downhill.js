@@ -126,6 +126,7 @@ export const MATERIALS = {
   dhJungle: { c: 0x3f8a54, tint: 0x20484e },
   dhJungleLit: { c: 0x74b058, tint: 0x34605a },
   dhJungleDeep: { c: 0x2b6648, tint: 0x183a46 },
+  dhGorse: { c: 0xb6a438, tint: 0x3a4a3a },
   dhGum: { c: 0x6d8a5c, tint: 0x36505a },
   dhGumDeep: { c: 0x4a6a52, tint: 0x283e4e },
   dhGumTrunk: { c: 0xd8cdb8, tint: 0x7a7290 },

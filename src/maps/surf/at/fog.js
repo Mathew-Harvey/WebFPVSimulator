@@ -37,6 +37,7 @@ import {
   Shore, contour, cushion, fallen, rig,
 } from '../shore.js';
 import { SPOTS } from '../spots.js';
+import { PRINTS } from '../cloth.js';
 
 const ID = 'surffog';
 /* the rig the quads go from: beside where the wave runs out, near enough for the
@@ -213,13 +214,27 @@ function crumble(S, edge, o) {
       return [x + nx * out, y0 + tall * v, z + nz * out];
     });
     /* over the edge, and back along the top until the ground has come up to it */
-    const D = near ? [7.4, 9.8, 12] : [12, 24, 36, 48];
+    const D = near ? [4.9, 6.1, 7.6, 9.8, 12] : [12, 24, 36, 48];
     const g = (d) => S.coast.floor(x - nx * d, z - nz * d);
-    D.forEach((d, k) => pts.push([x - nx * d, k === D.length - 1 ? g(d) - 0.35 : mix(y0 - 1, near ? Math.max(g(d), g(d + 1.2), g(d + 2.4)) + 0.07 : Math.max(hi - 0.6, o.was(x - nx * d, z - nz * d)), q), z - nz * d]));
+    /* and over all of it that is between this and the next of these */
+    const high = (d) => Math.max(...[-1.4, 0, 1.4].flatMap((w) => [-0.7, 0, 0.8, 1.6, 2.4].map((e) => S.coast.floor(x - nx * (d + e) - nz * w, z - nz * (d + e) + nx * w))));
+    D.forEach((d, k) => pts.push([x - nx * d, k === D.length - 1 ? g(d) - 0.35 : mix(y0 - 1, near ? high(d) + 0.16 : Math.max(hi - 0.6, o.was(x - nx * d, z - nz * d)), q), z - nz * d]));
     return {
       x, z, s, nx, nz, y0, y1, pts, rib, near, q, lip: pts[last],
     };
   });
+  /* the turf on top is rolled out along it, and never down through what is
+   * under it: a fold there is a line of ink across the grass */
+  for (let n = 0; n < 8; n += 1) {
+    for (let i = 1; i + 1 < cols.length; i += 1) {
+      const [a, b, c] = [cols[i - 1], cols[i], cols[i + 1]];
+      if (a && b && c && a.near && b.near && c.near) {
+        for (let j = last + 1; j + 1 < b.pts.length; j += 1) {
+          b.pts[j][1] = Math.max(b.pts[j][1], (a.pts[j][1] + b.pts[j][1] + c.pts[j][1]) / 3);
+        }
+      }
+    }
+  }
   const st = low ? 6 : 1.5;
   const tri = (m, a, b, c, n) => {
     const q = S.bins.of(a[0], a[2], m);
@@ -229,7 +244,12 @@ function crumble(S, edge, o) {
     const l = (Math.hypot(...k) || 1) * w;
     for (const p of w > 0 ? [a, b, c] : [a, c, b]) {
       q.pos.push(p[0], p[1], p[2]);
-      q.nor.push(k[0] / l, k[1] / l, k[2] / l);
+      /* the turf on top is one field, and no fold in it is a line of ink */
+      if (m === 'dhGrass') {
+        q.nor.push(0, 1, 0);
+      } else {
+        q.nor.push(k[0] / l, k[1] / l, k[2] / l);
+      }
     }
   };
   for (let i = 0; i + 1 < cols.length; i += 1) {
@@ -243,7 +263,7 @@ function crumble(S, edge, o) {
        * painted by the triangle, so that its shade comes down to a point */
       const paint = (v, g) => {
         if (j >= last) {
-          return 'dhGum';
+          return 'dhGrass';
         }
         if (a.pts[j][1] < 1 || (j > 1 && j < last - 1 && g < 0.08 + 0.36 * v)) {
           return 'dhCliffDeep';
@@ -631,7 +651,6 @@ function moored(S, x, z, l, yaw, m, band, sail) {
 function place({ low, coast }) {
   const B = new Pole();
   B.people = [];
-  B.pines = [];
   B.rocks = [];
   const S = new Shore(coast, B, { low, seed: 1975 });
   const { R } = S;
@@ -1174,18 +1193,13 @@ function place({ low, coast }) {
       T.box('dhMetal', u - 0.05, -0.4, v - 0.05, u + 0.05, 2.5, v + 0.05);
     }
     const p = [[-w, 2.4, -d], [w, 2.4, -d], [w, 2.4, d], [-w, 2.4, d]];
-    for (let i = 0; i < 4; i += 1) {
-      const [a, b] = [p[i], p[(i + 1) % 4]];
-      T.face(m, b, a, [0, 3.7, 0]);
-      T.face(m, a, b, [0, 3.66, 0]);
-      const down = (e) => [e[0], 2.05, e[2]];
-      T.face(m, b, a, down(a), down(b));
-      T.face(m, a, b, down(b), down(a));
-    }
+    const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+    const at = ([u, h, v]) => [x + u * c - v * s, y + h, z + u * s + v * c];
+    S.cloth.roof(p.map(at), at([0, 3.7, 0]), m, 0.35);
     S.solid(x, z, w, d, yaw, y + 2.1, y + 3.3, 'tent');
     T.box('dhTimber', -w * 0.7, 0.72, -d * 0.5, w * 0.7, 0.8, -d * 0.1, true);
   };
-  [[452, -503, 'dhTent'], [461, -503.4, 'dhBannerYellow'], [470, -503, 'dhTent'], [479, -502.6, 'dhTeal'], [489, -502, 'dhTent'], [560, -502, 'dhTentRed'], [569, -502, 'dhTent']].forEach(([x, z, m], i) => tent(x, z, 3.4, 2.4, 0.04 * ((i % 3) - 1), m));
+  [[452, -503, 'tentTeal'], [461, -503.4, 'tentSun'], [470, -503, 'tentNavy'], [479, -502.6, 'tentTeal'], [489, -502, 'tentRed'], [560, -502, 'tentRed'], [569, -502, 'tentNavy']].forEach(([x, z, m], i) => tent(x, z, 3.4, 2.4, 0.04 * ((i % 3) - 1), m));
   /* the tower they call it from */
   {
     const [x, z] = [514, -497];
@@ -1204,6 +1218,8 @@ function place({ low, coast }) {
     }
     B.box('dhBanner', x - 2.2, y + 3.12, z + 1.7, x + 2.2, y + 4.1, z + 1.76);
     B.box('dhBannerYellow', x - 2.2, y + 5.12, z + 1.7, x + 2.2, y + 5.9, z + 1.76);
+    S.cloth.banner([x - 2.2, z + 1.79], [x + 2.2, z + 1.79], y + 3.12, y + 4.1, PRINTS.waves);
+    S.cloth.banner([x - 2.2, z + 1.79], [x + 2.2, z + 1.79], y + 5.12, y + 5.9);
     B.box('dhTent', x - 2.5, y + 7.3, z - 2, x + 2.5, y + 7.5, z + 2);
     for (const a of [-1.2, 0, 1.3]) {
       stood(x + a, z + 0.7, a ? 'stand' : 'look', false, y + 5.12);
@@ -1221,11 +1237,7 @@ function place({ low, coast }) {
       continue;
     }
     B.cyl('dhMetal', [x, y - 0.3, z], [x, y + 4.4, z], 0.035, 4);
-    const T = S.turned(x, y, z, -0.5);
-    const p = [[0, 1, 0], [0.75, 1.5, 0], [0.85, 3.2, 0], [0.5, 4.2, 0], [0, 4.4, 0]];
-    const m = ['dhOrange', 'dhTeal', 'dhBannerYellow', 'dhRed'][i % 4];
-    T.face(m, ...p);
-    T.face(m, ...p.reverse());
+    S.cloth.feather(x, y, z, -0.5, 4.4, i * 3);
   }
   /* what they came in and what they get to the water on */
   for (const [x, z, yaw, m, van] of [[596, -500, 0.2, 'dhRed', true], [604, -506, 0.1, 'dhYellow', true], [612, -499, 0.4, 'dhWhite', false]]) {

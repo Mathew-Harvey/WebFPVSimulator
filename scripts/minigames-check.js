@@ -983,7 +983,7 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     const over = await ev("return window.__ui.items().map((i) => i.label).join(',')");
     check('the pause has the round\'s results', over.split(',').includes('Results'), over);
     await ev("window.__ui.act('resume'); return 1;");
-    check('and resuming leaves the view clear', await until("return window.__ui.screen === 'flight' && document.querySelector('.df-result').classList.contains('is-off') && !document.querySelector('.df-note').classList.contains('is-off')", 3000));
+    check('and resuming leaves the view clear', await until("return window.__ui.screen === 'flight' && document.querySelector('.df-result').classList.contains('is-off') && !document.querySelector('.df-note').classList.contains('is-off')", 3000), await ev("return [window.__ui.screen, document.querySelector('.df-result').className, document.querySelector('.df-note').className].join(', ');"));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('fight-results'); return 1;");
     check('and the pause\'s Results opens the table', await until("return window.__ui.screen === 'flight' && !document.querySelector('.df-result').classList.contains('is-off')", 3000));
     await page.tap('KeyF');
@@ -1011,6 +1011,9 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     } else {
       /* the table's own Leave is the way out of the game, as on the game's results */
       await ev("window.__ui.act('resume'); return 1;");
+      /* a take runs from the first step after the pause: cut before it, there
+       * was nothing to cut, and the round went on */
+      await until(`${G} return g.film.film ? g.film.film.running : g.film.running;`, 10000);
       await ev(`${G} g.takeFrom -= g.takeMs + 1000; window.__filmCut(); return 1;`);
       check('and that take ends its round too', await until(`${G} return g.over;`, 10000));
       await noteThenTable(ev, until);

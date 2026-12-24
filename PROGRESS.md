@@ -84327,3 +84327,8 @@ fewer a frame. The covers and cards of all ten tracks are new, with the crowd's 
 - The random presser (`ride-monkey.js`) for 90 seconds on three circuits, and `ride-fuzz --game=gt` on nine: nothing broke.
 
 Latency: none. A fixed offset in the clouds' own draw, no draw or pass more; one number a car in the flag, asked ten times a second.
+Checked on the tree joined with the release branch: `minigames-check` gt, gtshots, gtfilm, gtquad, gttouch, gtwheel (one new), gtcrash, ride,
+`lint:preload`; before the join gtload (one new on eleven tracks) and `check:gt --map=gtring` 281 (one new). gtquad failed four times in nine, on this
+tree, on the release branch and on mine alone: it cut a take before the take had begun, which a slow frame after the pause lets happen. It waits
+for the take now and passed twice. "Resuming leaves the view clear" failed among those too, cause not found; it prints what was up from now on. Not
+run: `npm run verify`.

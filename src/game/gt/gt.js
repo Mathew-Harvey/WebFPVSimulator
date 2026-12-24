@@ -30,7 +30,7 @@ import {
   P, POSE, isOver, poseOf, standOf,
 } from '../../car/drawncar.js';
 import { mini } from '../minievents.js';
-import { CarSound } from '../../car/carsound.js';
+import { CarSound, heardOf } from '../../car/carsound.js';
 import { Neck } from '../../car/neck.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
@@ -85,7 +85,9 @@ import {
 /* How much of the driving is done for whoever is at the wheel. */
 /* How loud a race car is: as loud as the drift cars once the field is round
  * it, which is what is held by scripts/loud-check.js. */
-export const LOUD = 0.24;
+export const LOUD = 0.36;
+/* And how much of the pilot's music is left under it: see Music.setUnder. */
+const UNDER = 0.42;
 export const HELP = [
   { id: 'full', name: 'Full help', about: 'Brakes for the corners. You steer and go.' },
   { id: 'steer', name: 'Steering help', about: 'You brake. It keeps you on the line.' },
@@ -1012,6 +1014,9 @@ export class GtGame {
       s.dispose();
     }
     this.sounds.clear();
+    if (this.env.audio) {
+      this.env.audio.music.setUnder(1);
+    }
     this.others = [];
   }
 
@@ -1495,15 +1500,12 @@ export class GtGame {
     const near = (k) => 1 - Math.exp(-dt * k);
     L.fore = (L.fore || 0) + ((m.accX || 0) / g - (L.fore || 0)) * near(7);
     let rough = 0;
-    let howl = 0;
     let loose = 0;
     for (const w of m.wheels) {
       rough += w.rough;
-      howl = Math.max(howl, w.kind === 'grass' || w.kind === 'gravel' ? 0 : w.speed);
       loose += w.kind === 'grass' || w.kind === 'gravel' ? 0.25 : 0;
     }
     this.rough = rough / 4;
-    this.howl = howl;
     this.loose = loose;
     this.kerb = m.wheels.some((w) => w.kind === 'kerb');
     this.top = Math.max(this.top, m.speed);
@@ -2892,6 +2894,7 @@ export class GtGame {
     if (!A) {
       return;
     }
+    A.music.setUnder(UNDER);
     const spec = this.player.spec;
     this.sounds.set('me', new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: LOUD }));
     if (this.race.cars.length > 1) {
@@ -2920,14 +2923,8 @@ export class GtGame {
     }
     const m = this.player.model;
     const h = this.heard || (this.heard = {});
-    h.rpm = m.rpm;
-    h.load = m.throttleAt;
-    h.boost = m.boost || 0;
-    h.blow = m.blow || 0;
-    h.cut = m.cut;
-    h.gear = m.gear;
-    h.v = m.speed;
-    h.howl = this.howl || 0;
+    heardOf(m, h);
+    h.inside = this.prefs.cam === 'cockpit' ? 1 : (this.prefs.cam === 'bonnet' ? 0.4 : 0);
     h.loose = this.loose || 0;
     h.scrape = clamp(1 - (this.race.clock - (this.player.wall || -9)) * 6, 0, 1);
     h.crowd = this.crowdAt(this.player.x, this.player.z);
@@ -2997,12 +2994,19 @@ export class GtGame {
       const d = Math.sqrt(c.ear);
       const h = o.h || (o.h = {});
       const p = b.pose;
-      h.rpm = p[P.revs] * c.spec.redline;
-      h.load = p[P.throttle];
-      h.v = p[P.speed];
-      h.howl = Math.max(p[P.smokeL], p[P.smokeR]) * 9;
-      h.cut = 0;
-      h.near = clamp(1.05 / (1 + (d / 9) ** 1.5), 0, 0.8);
+      if (c.model) {
+        heardOf(c.model, h);
+      } else {
+        /* a friend's is only what comes over the wire */
+        h.rpm = p[P.revs] * c.spec.redline;
+        h.load = p[P.throttle];
+        h.v = p[P.speed];
+        const smoke = Math.max(p[P.smokeL], p[P.smokeR]);
+        h.howl = smoke > 0 ? 1.7 + 6 * smoke : 0;
+        h.pushL = undefined;
+        h.cut = 0;
+      }
+      h.near = clamp(1.2 / (1 + (d / 9) ** 1.5), 0, 0.95) * (this.prefs.cam === 'cockpit' ? 0.8 : 1);
       h.side = d > 0.5 ? (dx * rx + dz * rz) / d : 0;
       const ov = c.model ? c.model.vx : c.vx;
       const oz = c.model ? c.model.vz : c.vz;
@@ -3031,7 +3035,11 @@ export class GtGame {
     h.cut = 0;
     h.gear = Math.round(p[P.gear]);
     h.v = v * k;
-    h.howl = Math.max(p[P.smokeL], p[P.smokeR], p[P.smokeF]) * 10 * k;
+    const smoke = Math.max(p[P.smokeL], p[P.smokeR], p[P.smokeF]);
+    h.howl = smoke > 0 ? 1.7 + 6 * smoke : 0;
+    h.pushL = undefined;
+    h.spin = 0;
+    h.inside = this.reel.view === 1 ? 1 : 0;
     h.loose = 0;
     h.scrape = 0;
     h.kerb = 0;

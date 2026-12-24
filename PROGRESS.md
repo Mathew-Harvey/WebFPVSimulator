@@ -83363,3 +83363,44 @@ film has them, at a few frames a second) and passed alone. check:drive passed 26
 here was stopped half way, with nothing red, to give the machine to verify, and is being run again by itself.
 
 LATENCY: as the two entries above say, less or level by proxies.
+
+## 2026-12-24, drift, the night's sixth round: the driver's own smoke is a plume
+
+Looked at as somebody who does not like it yet, the worst thing in the picture was the driver's own smoke: two round balls on
+a string behind the tyres, in every slide, however big. All of it was kept low on the line between the lens and the car, and
+gone a metre and a half behind the bumper.
+
+- It rolls OUT now as it comes back (`PLUME` in `src/car/fx.js`), to either side of the wedge the car fills, where it may stand
+  as high as it likes: a slide has a bank of smoke on both sides and the car and the road ahead are as clear as they were.
+- THE CLOUD ITSELF IS DRAWN AGAIN: twice the size a side in no more time to make (75 ms cold, 83 before), and the rolls of it
+  stand one in front of another, each whole. By how far each bulged they met along straight lines, and a cloud near the lens
+  was a football. Every roll is shaded in the light too.
+- The lens hangs a metre further back in a whole slide (`SWEEP` in `cams.js`), and the low camera stands a hand higher: from
+  behind the V8 it saw the car and nothing of the bend.
+- PAID FOR: a puff is eight corners and not four, a sixth less shaded for nothing, and the driver's own are half as many now they are
+  bigger. Shaded pixels as shares of the screen at the thickest moment of the same slide: driving, High 0.33 to 0.18 and Low 0.16 to
+  0.10; filmed, High 3.9 to 2.7 and Low 2.3 to 1.7.
+
+What went wrong: the first version was 0.62 of the screen where it had been 0.28, and an old puff on its way out held back the
+bright ones behind it, so there was a brown hole in the cloud. Creases drawn between the rolls were a football again.
+
+Latency: less, by count of shaded pixels; no GPU here to time it. Checked: minigames-check drive 66, gt 61, drivecircuit 18, check:filmed 49.
+
+## 2026-12-24, drift, the night's seventh round: a reason to press Drive again
+
+A run was a minute and a half with one number at the end of it. Nothing between told a driver whether this was the one.
+
+- AT THE END OF EVERY BEND the marks a run would have if it stopped there are held against the best run's at the same place:
+  "2.1 up on your best", mint, or down, coral, under the score for two and a half seconds (`src/game/drift/splits.js`; the best keeps
+  its own in `at`). Not in a battle, not once the assists are changed on the way, and not against a best from before tonight, which
+  has none to compare.
+- THE MAP LIGHTS UP: a post or a painted zone that was met goes mint, one that was not goes white, and a new lap starts bare.
+- THE RESULTS SHOW EVERY BEND by its number, as full as what it gave, with the one the advice speaks of ringed. That advice is of the bend
+  that gave the least now, where it had been the one post that did: the ring and the words could have named two bends.
+- "Wrong way" is said to who drives on after a spin the way they came. The race had it, the drift had nothing.
+
+What went wrong: the first of it took the HUD before the grid had made it, and no run began at all. The page said so and not a check here
+that ran without one.
+
+Latency: a mark every bend (eleven in 95 s on Hoshizaka) and two small drawings on the map's canvas; nothing each frame but one comparison.
+Checked: minigames-check drive 71, drivecircuit 18, lint:i18n, lint:preload.

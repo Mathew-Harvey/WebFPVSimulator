@@ -62,6 +62,7 @@ import {
   AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
 } from '../src/game/gt/help.js';
 import { speedsFor } from '../src/game/gt/line.js';
+import { DEVICES, drive } from './gt-hands.js';
 import { fmt } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
 import { Log, cutsOf, Director, overWalls } from '../src/game/gt/replay.js';
@@ -653,10 +654,7 @@ function person({
         out.backs += 1;
       }
     }
-    const lead = (who === 'keys' ? LEAD.keys : LEAD.stick)[help];
-    if (who === 'keys' || help < MANUAL) {
-      m.aids.steer = W.steer(I, m, c, R, I.steer, lead, R.half[c.at.i] - 1.05, who === 'keys' ? FEET[help] : 0, 1 / 60) ? 0 : AIDS[help].steer;
-    }
+    W.hold(who, help, I, m, c, R, 1 / 60);
     race.step(1 / 60, I);
     const slip = Math.abs(m.slip);
     if (m.speed > 5 && slip > 0.6) {
@@ -713,8 +711,56 @@ function leaned() {
   check('leaned on in a bend, the wheel stays turned in', shoved > free * 0.55 && shoved > 0.12, `${shoved.toFixed(2)} of a lock, ${free.toFixed(2)} alone`);
 }
 
+/* With the race car only, a rim is the wheels' own: what the arms do is what
+ * the car gets and what the tyres do is what the arms get, to the bit. */
+function own() {
+  const R = ring();
+  const m = new CarModel(GT3_CARS.shiden, { ground: tyreGround });
+  const W = new Wheel();
+  let same = true;
+  let moved = 0;
+  for (let i = 0; i < R.n; i += 7) {
+    m.reset({ x: R.x[i], z: R.z[i], hx: R.hx[i], hz: R.hz[i], speed: 9 + (i % 60) });
+    const c = { at: { i }, d: 0, s: i * R.step };
+    for (const h of [MANUAL, 0]) {
+      const I = { steer: 0.1, rim: 0.4 - (i % 9) / 11, throttle: 0.7, brake: 0.2 };
+      const was = { ...I };
+      W.hold('wheel', h, I, m, c, R, 1 / 60);
+      if (h === MANUAL) {
+        same = same && Object.keys(was).every((k) => Object.is(was[k], I[k])) && W.pull === 1 && W.show === 0;
+      } else {
+        moved += I.rim === was.rim ? 0 : 1;
+      }
+    }
+  }
+  check('a wheel with the race car only is nobody else\'s', same);
+  check('and with all the help it is helped', moved > 0);
+}
+
+/* Somebody's first evening and somebody who has the hang of it, with each of
+ * the things there are to drive with: scripts/gt-hands.js. With all the help
+ * the first of them stays on the road whatever is in their hands. */
+function anybody() {
+  const km = ring().length / 1000;
+  const laps = km > 9 ? 1 : 2;
+  const T = speedsFor(GT3_CARS.shiden, 1).time;
+  const line = (o) => `${o.laps.map((t) => t.toFixed(1)).join(', ')} s, ${o.offs} off, ${o.spins} spun, ${o.walls} walls, ${o.backs} put back`;
+  for (const on of DEVICES) {
+    const a = drive({ on, kind: 'new', help: 0, laps, habit: 0.4 });
+    const n = Math.ceil((km * laps) / 5);
+    check(`a first go on ${on} with all the help stays on the road`, a.laps.length === laps && a.offs <= n && a.spins === 0 && a.backs === 0 && a.walls <= 2 * n, line(a));
+    check('and is not slow', a.laps.every((t) => t < T * 1.2), line(a));
+    const b = drive({ on, kind: 'new', help: 1, laps, habit: 0.4 });
+    check('with Steering help they get round, and are not spun', b.laps.length === laps && b.spins <= n && b.backs <= n && b.laps.every((t) => t < T * 1.45), line(b));
+    const c = [1, 2].map((help) => drive({ on, kind: 'able', help, laps, habit: 0.4 }));
+    check('somebody with the hang of it is quick with less', c.every((o) => o.laps.length === laps && o.spins === 0 && o.offs <= n && o.laps.every((t) => t < T * 1.16)), c.map(line).join('; '));
+  }
+}
+
 async function hands() {
   leaned();
+  own();
+  anybody();
   const R = ring();
   const lapsOf = MAP.real && LONG > 5 ? 1 : 2;
   for (const car of GT3_ORDER) {

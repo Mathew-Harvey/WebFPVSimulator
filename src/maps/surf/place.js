@@ -579,6 +579,9 @@ export function buildPlace({ low = false } = {}) {
     { kind: 'wasen', x: -96, z: 206, yaw: -2.9, paint: 0 },
     { kind: 'wasen', x: 150, z: 196, yaw: -0.6, paint: 0, roam: { r: 34, speed: 1.6 } },
     { kind: 'launch', x: 34, z: 224, yaw: 2.9, paint: 0 },
+    { kind: 'mark', x: 54, z: 226, yaw: 0.3 },
+    { kind: 'mark', x: -20, z: 218, yaw: 1.2 },
+    { kind: 'mark', x: -128, z: 200, yaw: 0.8 },
     { kind: 'ski', x: 6, z: 212, yaw: 2.2, paint: 0 },
     { kind: 'ski', x: -150, z: 176, paint: 0, roam: { r: 24, speed: 6 } },
   ];

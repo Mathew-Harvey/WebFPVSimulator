@@ -1304,6 +1304,8 @@ function place({ low, coast }) {
 
   /* ---- who is in the channel ---- */
   const fleet = [
+    { kind: 'mark', x: 196, z: 250, yaw: 0.9 },
+    { kind: 'mark', x: 240, z: 250, yaw: 0.1 },
     { kind: 'cruiser', x: 262, z: 262, yaw: 3.9, paint: 0 },
     { kind: 'cruiser', x: 318, z: 236, yaw: 3.7, paint: 2 },
     { kind: 'launch', x: 226, z: 288, yaw: 4.2, paint: 0 },

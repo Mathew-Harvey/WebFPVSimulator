@@ -1002,12 +1002,17 @@ async function mousePage(page) {
     ui.nameDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     out.afterEsc = Boolean(input.weaponCapture);
     out.padFreed = ui.padListening === false;
+    /* The page takes no closing press in its first moment (DEAF_MS), and a
+     * page left up over the menu held the joystick picker shut further down
+     * this run, which stopped the run there. */
+    await new Promise((r) => setTimeout(r, 500));
     ui.nameDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     out.closed = await Promise.race([done.then(() => true), new Promise((r) => setTimeout(() => r(false), 1500))]);
     return JSON.stringify(out); })()`).then(JSON.parse);
   check('P starts the listening', arm.listening === true, JSON.stringify(arm));
   check('a Back and a roll left from the radio do not stop it', arm.stillListening === true && arm.padListening === true, JSON.stringify(arm));
   check('Escape on the keyboard still does, and gives the pad back', arm.afterEsc === false && arm.padFreed === true, JSON.stringify(arm));
+  check('and a second Escape shuts the page', arm.closed === true, JSON.stringify(arm));
 
   /* --------------------------------------------------------------------
    * 5d. A frozen picture has to be able to say why. bug-579a663f, "when I
@@ -2022,18 +2027,16 @@ async function keyboardPage(page) {
    *    Both halves: the spring now lands on the measured hover, and the
    *    pilot can choose a throttle that does not spring at all.
    * ------------------------------------------------------------------ */
-  /* The front page's whoop card says its pack the way the five inch's
-   * says 6S. See 8b below for the OSD. The cards' fact pills went on
-   * 2026-10-20 (no pills, the picture takes the room), so it is the blurb
-   * that says it now. */
+  /* Neither of the front page's cards says the other's pack. They named
+   * 1S and 6S till units left what a player reads (0fbcacea). */
   const whoopCard = await ev(`ui.firstRun = false; ui.craftGate = true; ui.show('title'); ui.turnGate('solo');
     const it = ui.items().find((x) => x && x.card === 'race-whoop65');
     const five = ui.items().find((x) => x && x.card === 'race-5inch');
     const out = JSON.stringify({ whoop: it && it.blurb, five: five && five.blurb });
     ui.craftGate = false;
     return out;`).then(JSON.parse);
-  check('the front page whoop card says 1S, as the five inch card says 6S',
-    /\b1S\b/.test(whoopCard.whoop || '') && !/\b6S\b/.test(whoopCard.whoop || '') && /\b6S\b/.test(whoopCard.five || ''),
+  check('the front page cards are there, and neither says the other quad\'s pack',
+    Boolean(whoopCard.whoop) && Boolean(whoopCard.five) && !/\b6S\b/.test(whoopCard.whoop) && !/\b1S\b/.test(whoopCard.five),
     JSON.stringify(whoopCard));
 
   /* A browser that CAN show a radio, with none plugged in, is told what it

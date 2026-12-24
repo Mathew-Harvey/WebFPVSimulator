@@ -1193,6 +1193,8 @@ function place({ low, coast }) {
 
   /* ---- who is in the water ---- */
   const fleet = [
+    { kind: 'mark', x: 142, z: 320, yaw: 0.6 },
+    { kind: 'mark', x: 200, z: 300, yaw: 1.5 },
     { kind: 'folk', people: B.people, at: [120, 100] },
     { kind: 'ski', x: 232, z: 214, roam: { r: 26, speed: 6 } },
     { kind: 'ski', x: 286, z: 252, roam: { r: 18, speed: 4 } },

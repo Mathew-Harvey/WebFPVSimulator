@@ -99,8 +99,9 @@ async function main() {
     await ev("window.__ui.picker.select('map:bardwell'); return 1;");
     await sleep(400);
     const acts = await ev("return [...document.querySelectorAll('.wp-act')].map((b) => b.textContent).join()");
-    /* The quad badge's own button (Change to whoop) may sit beside it. */
-    const hostOnly = acts.split(',').filter((a) => !/^Change to /.test(a)).join();
+    /* The quad badge's own button (Change to whoop) may sit beside it, and so
+     * may Copy link, which every map has: neither of them flies it. */
+    const hostOnly = acts.split(',').filter((a) => !/^(Change to |Copy link$)/.test(a)).join();
     check('and the map\'s one button is Host a room here', hostOnly === 'Host a room here', acts);
   } finally {
     await page.close?.();

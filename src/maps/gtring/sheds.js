@@ -41,7 +41,7 @@ const STEEL = 0x9aa0ac;
 const DARK = 0x33313d;
 const HUES = [0xd9372f, 0x24407e, 0x1f8f86, 0xf4b92f, 0xf08a3c, 0x6d4bb0, 0x9cc43c];
 const LONG = ['webfpv', 'ring', 'grid', 'one', 'two'];
-const SMALL = ['tengu', 'shiden', 'raiko', 'okami', 'bolt', 'hoshi', 'kitsune', 'ringS'];
+const SMALL = ['tengu', 'shiden', 'raiko', 'okami', 'bolt', 'oni', 'fly', 'ringS'];
 
 const mul = (c, k) => {
   const f = (s) => Math.max(0, Math.min(255, Math.round(((c >> s) & 255) * k)));

@@ -173,7 +173,9 @@ float dhE( float v, float soft ) {
 vec3 dhTones( vec3 c, float n ) {
   return c * ( 0.86 + 0.13 * dhE( n - 0.42, 0.012 ) + 0.13 * dhE( n - 0.6, 0.012 ) );
 }
-/* the pen's marks for one kind of ground, off the shared drawing */
+/* the pen's marks for one kind of ground, off the shared drawing, and the
+ * drawing's own tone where the last of them was made */
+float dhTone = 0.5;
 vec3 dhMark( vec3 c, vec2 uv, float layer, float k, float ink, float far ) {
   ${low ? `/* one read, so a wall of rock takes the cliff's drawing at every
    * distance: a stone's own, over a whole cliff, is courses of brick */
@@ -191,6 +193,7 @@ vec3 dhMark( vec3 c, vec2 uv, float layer, float k, float ink, float far ) {
     t.r = max( t.r, f.r );
   }`}
   c *= 0.76 + 0.48 * t.g;
+  dhTone = t.g;
   return mix( c, c * ${INK} + 0.004, t.r * ink );
 }
 vec2 dhFlat() {

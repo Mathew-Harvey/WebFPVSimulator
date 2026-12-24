@@ -82363,3 +82363,29 @@ getin-surf, getin-dhsteps and getin-drift (each now asks for the card), all pass
 LATENCY: no rise found, by proxies, no graphics card here. The mirrors: 0.7 us of script a frame with four cars behind, at most 180
 numbers sent, no draw more; script a frame from the seat 0.2 to 0.3 ms before and after on Low, Medium and High.
 Pressing Race on High took 171 and 205 ms on 9d233263 and 164 and 168 now. In quad flight nothing runs that did not.
+
+## 2026-12-24: the sixth push to `test`, the owner's notes after a first play (release thread)
+
+The owner played the four games on `test` at 06:30Z and wrote what was wrong ("fix all these push to test an di'll re try",
+recorded word for word further up). This is everything but the surf, joined on one tree, so there is something to retry while
+the surfer, the beach and the white water are finished.
+
+- GT (e02isz): the cockpit drawn again with cars in its mirrors, filmed cars that are recordings of real races, night lamps.
+- Drift (rkda2f): a run is whole laps, assists in the open on the set up page and on the road in both car games, smoke and
+  sound of the cars that are filmed, the wait at the press of Drive moved to the set up page.
+- Bikes (im7299): steering by the hold, leaning the right way, whips off a hard turn before the lip, a rider that moves, and a
+  camera that does not jump in the hairpins.
+- Menus (5rzwty): Change track and Leave in every mini game's pause, and the end of filming as a note at the edge.
+- The hands check asked for Leave among the first four rows of the pause. Change track sits above it now, so it asks that
+  Leave is right under Change track, in the first group and in sight.
+
+LATENCY. Two things differ. The filmed cars are heard, which is about 0.05 ms a frame of script on the car maps while a quad
+films them: that is a rise, and it needs the owner's word before main. The bikes' clock wrote a new text node each frame and
+now writes over the one it has: 1.07 to 0.12 ms of style work a frame. The mirrors are 24 triangles and no draw. Flight, the
+plant and the input path are untouched. Measured on the owner's PC (Ryzen 7 5800X, RTX 4080 SUPER, 164 Hz) on the version
+before this: all four games hold 164 Hz at 1080p and 4K on Low, Medium and High; Input to screen 16 ms for GT, the bikes and
+the town, 16 to 24 for drift, 24 to 32 for surf. With the processor slowed four times only Plan du Loup on Medium misses, and
+this version is no slower there than the last, the spread between repeats being as large as any gap.
+
+OPEN: one freeze of 160 to 200 ms in a drift run, about 12.5 s in at full gas, on the graphics side of the browser and not in
+our script. It is being traced on that PC.

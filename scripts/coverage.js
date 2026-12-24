@@ -83,11 +83,13 @@ function runOne(name, out, timeoutS) {
       NODE_V8_COVERAGE: join(out, 'raw'),
       WEBFPV_COVERAGE: join(out, 'raw'),
     };
-    const p = spawn('npm', ['run', '-s', name], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn('npm', ['run', '-s', name], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     let log = '';
     p.stdout.on('data', (d) => { log += d; });
     p.stderr.on('data', (d) => { log += d; });
-    const timer = setTimeout(() => { log += '\nTIMEOUT\n'; p.kill('SIGKILL'); }, timeoutS * 1000);
+    /* The whole group of it: npm alone leaves the check and its Chrome
+     * running, which slows every check after it and holds this one open. */
+    const timer = setTimeout(() => { log += '\nTIMEOUT\n'; process.kill(-p.pid, 'SIGKILL'); }, timeoutS * 1000);
     p.on('close', (code) => {
       clearTimeout(timer);
       mkdirSync(join(out, 'logs'), { recursive: true });

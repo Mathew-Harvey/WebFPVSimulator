@@ -81600,8 +81600,11 @@ steps, and it went the hour the owner said so.
 **The trees** (`src/maps/downhill/foliage.js`): boughs of drawn needles that each leave the stem at their own height, crowns of
 drawn leaves over a dark middle, and far ones as cut out cards of the same drawing, where there were stacked cones and balls.
 Mostly level to draw with the ones before: a software drawing proxy, five places a track, new against old, dhhollow Medium 837
-to 887 ms, dhedel High 987 to 991, dhedel Low 353 to 366. The most wooded, dhloup on Low, was 10 in 100 dearer; a wood a long way
-off there is now little over half its trees and has no stems, and it is 373 to 377 against 360 to 362, 4 in 100. No GPU here, so
+to 887 ms, dhedel High 987 to 991, dhedel Low 353 to 366. The most wooded, dhloup on Low, was 10 in 100 dearer,
+and is level: 373 against 374, five pairs in turn. On Low the light on a tree is worked out at its corners, the detailed ones
+start nearer, every other far one shrinks away with distance, a wood a long way off has no stems, and the ground's edges are a
+straight ramp (`dhE`). With that dhhollow Low is 372 to 396 and dhedel Low 330 to 362, cheaper than before. As many draws as the
+old trees and 8 in 100 fewer triangles. No GPU here, so
 Input to screen on a real machine is the last word.
 
 **The gaps**, all ten tracks beside the look that was asked for, worst first, and all closed: crowns like pom poms and stacked
@@ -81616,13 +81619,14 @@ still left three hills failing, so it was not kept. Three seeds, sixty rides, al
 Covers and teasers are shot again. The achievement pop up had been in the teasers' pictures, and is kept out (`scripts/teaser.js`).
 
 What went wrong: the first cut at the far trees' cost was at the wrong ones, twice (how far out the near ones reach, and how many
-squares there are); hiding each kind in turn found it in a minute. `check:ride`'s limit on a fall's time was of the worst of thirty by the clock,
+squares there are); it was the paint of the ones at hand. Painting each kind of ground only where there is any of it was tried,
+saved nothing that could be timed, and was not kept. `check:ride`'s limit on a fall's time was of the worst of thirty by the clock,
 which is the first (the engine reading the code) and a crowded machine: it is now the middle one, of the program's own time, and
 three times tighter, 0.5 ms and not 1.6. The two player check fails on an old board beside it (a missing address), and passes with NET_BOARD at this release's.
 
 LATENCY: nothing in the path from the hands to the bike. The fall is worked out only while one is down, 0.1 ms a frame here and 1.3
 at the first fall. Draws
-and triangles: see above, about level, and at most 4 in 100 on the most wooded track on Low, by proxy.
+and triangles: see above, level or under, by proxy.
 
 
 ## 2026-12-24: drift crashes are what the hit makes of them, and one body for both car games
@@ -81819,3 +81823,107 @@ LATENCY: none for a quad but one look at how high the water is, a frame, on a ma
 pass against what was on `test` (9524e838): fewer triangles on every one looked at on Low and Medium (dhloup 48 thousand
 against 56, dhkaiser 56 against 66), and draws level (dhloup 16.7 against 16.3, dhkaiser 33 against 30.3 on Low). The bikes'
 thread timed Plan du Loup about 4% dearer on Low, drawn in software, and has it in hand. There is no GPU here.
+
+## 2026-12-24: at the big waves, what is seen is solid
+
+The coordinator asked for a quad sinking into some of the hills at Ryujin Point, which I had written down and left. **It was not the
+hills.** 410 rays at that ground and one went deeper than it is drawn. I had read the check's list of places as hills because they are
+on them. `check:surfsolids` says now what the thing it flew into is painted with, and it was: the roofs of the town (drawn, and
+nothing in them), the boulders (two boxes about the middle of each), and golden larches and cherries, which are leaves, are soft on
+every map, and which the check took for walls because they are not green. It knows those three paints for leaves now. That is not a
+threshold: the rule in its own head is that leaves are neither.
+
+The same looked for at the other eight, 1,500 rays a spot, how many of those at things went 1.5 m past what is drawn, before and after:
+
+| spot | before | after |
+| --- | --- | --- |
+| Ryujin Point (golden leaves out of it) | 326 of 889 | 9 of 537 |
+| Devil's Stair | 209 of 1347 | 16 of 1397 |
+| Motu Mana | 132 of 1472 | 46 of 1424 |
+| Cannon Reef | 77 of 1312 | 20 of 826 |
+| Foghorn Ledge | 77 of 1425 | not touched |
+| Forte Grande, Banshee Head, Hundred Mile Bank, Niho Nui | 23, 13, 1, 0 | Banshee 24, the rest not touched |
+
+What was done, all of it in the solids and nothing in what is drawn: `roofSolid` (three steps up a roof), `boulderSolid` (boxes along
+the stone's own shape, `rockShape` taken out of `drawRocks` so that both ask the one function), eaves and porches in `Shore.house`,
+the pagoda's roofs turned as it is, the foot of the lighthouse, the boats on the sand, and `strata`'s blocks solid as far back as they go.
+A cliff's boxes that stand askew are half as far out at the corners, so at Devil's Stair the ways that look open and are shut went from
+143 of 1,500 to 31. Boxes that are wholly under the ground are not made (`buried`, build.js). Motu Mana's take off is 0.2 m further
+from the roof beside it, which is solid now.
+
+`check:surfsolids` leaves no spot out now: Ryujin Point was not in it unless asked for, which is how this got as far as it did.
+All nine pass on High, and Ryujin Point and Devil's Stair on Low.
+
+Left: the outer 0.4 m of an eave on a house that stands askew, and the corners of the breakwater's stones at Foghorn Ledge.
+
+Latency: right beside a house, a rock or a cliff the three questions asked of the solids come to 0.2 to 0.8 thousandths of a millisecond more
+(median of 60 runs in turn, 4,000 places, in node on a machine with no GPU), at Ryujin Point the most. No draw, no pass, no
+triangle more, and loading is no longer.
+
+Later the same day, second half of the sweep:
+
+- **Builder Back to the simulator landed on the menu behind the gate.** Its link (`simulatorLink`, `?map=&craft=`) seats the
+  canvas and, since a `craft` link skips the gate, opened the old title list, which no other way reaches. It now adds
+  `&from=builder`, and `ui.js` opens the front page for that (`linkParam`), still seated on the canvas's world and aircraft.
+  `check:builder` expectations updated for the new address.
+- My times and Clubs walked by hand: each opens from Fly solo and Escape returns to Fly solo, then the front page. Quad racing's
+  times are My times plus Standings on a course card; no dead end found.
+- `lint:shell`'s eight reds are its pixel baselines (scrolling lists measured taller than recorded), the same on the branch base.
+  The freestyle "0 of 45 rows seen" was checked on a screenshot at 1600x900: the picker is drawn and fine. Not re-recorded, since
+  that is a threshold and the owner's to say.
+- `check:builder` was run on the merged tree: two reds ("passes by touch" waiting for focusedPass sq-29, and the Nationals
+  qualifier's "Spiral down" button), in the builder's pieces and not near this change; not run against the base, so not proven
+  older.
+- The Steam half, My films, is in the repack's PROGRESS.md.
+
+
+## 2026-12-24: the bug sweep before the four games go to main, second part
+
+The other half of the owner's "fire up a new agent to do a full bug sweep and test coverage", on the release branch with the car
+crashes and the water in it. The first part ran what checks there were. This one wrote some that press and send anything at all,
+and went through the ones that had been red for weeks. Found and put right, each with a check that fails without its fix:
+
+- **Fly order did nothing but throw on the builder's flat plan.** Its button is on that bar as on the other, and the first press
+  on a gate with it was an error and no order (`armedPress` in `src/trackbuilder/view2d.js`; `check:pagemonkey` found it,
+  `check:builder` holds it).
+- **On a tablet the builder's piece card covered the lap strip**, which on a touched screen is the only way to a gate's other
+  passes. It is at most 45 percent of the room now, and its middle scrolls between its head and its buttons
+  (`src/trackbuilder/index.html`, `ui.js`; `check:builder` and `lint:devices` had both been red about it and were not believed).
+- **On a 1600 by 900 screen the results' menu stood over the last row and the best line**, though a smaller screen showed both:
+  it has seven rows now and scrolled only under 800 px. It scrolls under 900, and from there to 1000 the number is smaller.
+
+Three new checks, all with a seed to go back to:
+
+- `check:monkey`: any key, any pad button and any button on the page, in the four games. `check:anyhands`: any hands at all on
+  every car, bike and board, on every track there is, in Node. `check:pagemonkey`: any press on the menus and the builder, with
+  no error, no number in a track that is not one, and Undo and Redo that come back to the same track.
+- `check:anyhands` was red for the bikes when it was written: a rider in Manual could be put back where they fell for ever. The
+  bikes' thread had just mended that for itself, and all ten hills pass with their work in, five pairs of hands.
+
+Checks that were wrong themselves, and so could not catch anything:
+
+- `lint:devices` drew the freestyle results on a race track, where the page is another one, and measured the drawer before it had
+  slid in. `lint:input` failed one request for the town, which since the modules are asked for ahead is the preload's, so the town
+  came and five lines were red; and it did not know three of the cards on Fly solo. It takes `--only=PAGE` now.
+- `replay:test` read a cursor that a flight has hidden by itself since 2026-12-19, so clean's own half was green for the wrong
+  reason. `check:features` pressed a star by its place in a row that has since grown. `check:tune`, `check:goats`,
+  `check:steamfit` and the Nationals case of `check:builder` asked for words and rows that have moved.
+- `scripts/coverage.js` stopped only npm when a check ran past its time. The check and its Chrome went on for an hour beside
+  everything that came after, and some of what failed in the first run failed for that.
+
+What went wrong on the way: too much was run at once on four cores, and most of a first night's reds were that and nothing else.
+Each was run again before it was believed. A shared machine's red is a question; the answer is the same check alone.
+
+LATENCY: none added. Nothing here runs in flight.
+
+## 2026-12-24: the bug sweep's second half, the menus, solid roofs at the waves and the bikes on Low go to `test`
+
+- Joined: 7c7a16e4 (bug sweep), 0e6e9622 (menus), 31060b71 (surf's solids) and 25515782 (the bikes' trees on Low: Plan du Loup
+  level with the old trees again, by that thread's paired times).
+- `check:rounds` failed on the bikes and surf, 32 and 28 MB of script over the first round where 25 are allowed. Three rounds
+  and then two games at a time say it is not a leak: each game leaves its modules and its cars' shapes on the page once, and
+  a second and third time add 2 MB. The check compares with the second round now and goes three; what it allows is as it was.
+- LATENCY, a small rise, on `test` only and for the owner's word before main: beside a house, a rock or a cliff at four of the
+  surf spots a collision question takes 0.2 to 0.8 thousandths of a millisecond more, timed in Node by that thread.
+- Checks on this tree: `minigames-check` for ride, rideloads, downhill, surf, tracks, film and menu, `check:rounds`,
+  `check:surfsolids`, `check:pagemonkey`, `check:builder`, `lint:preload` and `npm run verify`, 18 of 18 that can run here.

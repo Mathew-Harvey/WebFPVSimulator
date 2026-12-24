@@ -270,6 +270,30 @@ function clearOf(brk, a, b, t) {
 }
 
 /*
+ * A solid that is under the ground all over, and is drawn by nothing. A cliff
+ * is laid along a line without asking where the hill has come up over it, so a
+ * third of the boxes at the tallest of these places were inside the hill: no
+ * quad can touch them, and every one was looked at when it flew by.
+ */
+function buried(p, floor) {
+  if (p.t !== 'box' || p.draw || !p.solid) {
+    return false;
+  }
+  const top = p.hi[1] + 0.3;
+  const [w, d] = [p.hi[0] - p.lo[0], p.hi[2] - p.lo[2]];
+  const nx = Math.max(2, Math.ceil(w));
+  const nz = Math.max(2, Math.ceil(d));
+  for (let i = 0; i <= nx; i += 1) {
+    for (let j = 0; j <= nz; j += 1) {
+      if (floor(p.lo[0] + (w * i) / nx, p.lo[2] + (d * j) / nz) < top) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/*
  * `def` is a break: { id, name, docId, spot (./wave.js's), sky, place(opts)
  * (./place.js's), cardLens, attract { at, wide, deep, speed }, light { points,
  * low, high, mist } }, and either `drawLand(ground, bins)` with a `horizon(r)`
@@ -307,7 +331,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   const landBins = new LandBins(340);
   const extra = {
     el: { id: 'surf', type: 'surf' },
-    parts: low ? place.parts.filter((p) => !(p.fine && !p.solid)) : place.parts,
+    parts: place.parts.filter((p) => !(low && p.fine && !p.solid) && !buried(p, ground.floor)),
     draw: (kit) => {
       if (def.drawLand) {
         def.drawLand(ground, landBins);

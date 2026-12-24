@@ -5313,7 +5313,7 @@ async function sceneGt() {
     await wait(1500);
     check('the race does not stop for a menu', await page.evaluate(`(${R}).race.clock`) > at + 0.4);
     const pause = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('and the menu is a driver\'s, in a room', ['Camera', 'Help', 'Film from a quad'].every((x) => pause.includes(x)), pause.join(', '));
+    check('and the menu is a driver\'s, in a room', ['Camera', 'Assists', 'Film from a quad'].every((x) => pause.includes(x)), pause.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('resume'); return 1; })()");
     check('over the line, the table', await page.until(`(${R}).table === true`, 180000).then(() => true, () => false));

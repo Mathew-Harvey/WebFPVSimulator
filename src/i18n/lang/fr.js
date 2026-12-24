@@ -3053,7 +3053,6 @@ export default {
 "1luddhv": "Ça, c'était un drift. Passe l'aide sur Manuel quand tu veux plus d'angle, et les points qui vont avec.",
 "bs01w9": "Maintiens Gaz tout le tour. Braque dans chaque virage et la voiture glisse à travers.",
 "1w3ns": "Garde le gaz tout le tour. Braque dans chaque virage et la voiture glisse à travers.",
-"45v8mv": "Assisté tient la glisse pour toi. Manuel, c'est toi et la voiture. M fait pareil.",
 "8hng0t": "Qui passe les vitesses. Q et E, ou les boutons du haut, en Manuel. L fait pareil.",
 "gymf07": "R recommencer, V caméra, M aide, L vitesses, G fantôme.",
 "9dki3c": "Au clavier",
@@ -4525,7 +4524,6 @@ export default {
 "1io1isl": "Remis en piste là où tu l'as quittée. R fait pareil.",
 "11a2wxy": "Derrière la voiture, sur le capot ou depuis le siège. V fait pareil.",
 "1p5cunu": "Derrière la voiture, sur le capot, depuis le siège, ou la caméra d'un ami qui te filme. V fait pareil.",
-"8emw31": "L'aide totale freine aux virages. Un peu d'aide te laisse les freins. La voiture seule, c'est toi et elle.",
 "13hj3vq": "La trajectoire, vert pour accélérer et rouge pour freiner. L fait pareil.",
 "1kewxod": "À l'entraînement, ton meilleur tour roule avec toi.",
 "k7wg1x": "Une autre voiture, une autre peinture, une autre course.",
@@ -7473,5 +7471,14 @@ export default {
 "15mqp4l": "Maintenant, reste juste devant",
 "1o3nlt5": "Ralentis jusqu'à avoir la mousse juste derrière toi, puis reste juste devant.",
 "1k5aj43": "Il te faut {0} pour mener",
-"1fywp01": "Tu mènes de {0}"
+"1fywp01": "Tu mènes de {0}",
+"h0njmv": "Aides",
+"1tiysrg": "Plus d’aides",
+"17d2jn2": "Moins d’aides",
+"1optnm3": "Dernier virage !",
+"utxfeo": "Il n’y a pas plus d’aides",
+"1y0mvy4": "Toutes les aides sont déjà coupées",
+"1twb4rs": "Assisté tient la glisse pour toi. Manuel, c’est toi et la voiture. Sur la piste, M en ajoute et N en retire.",
+"xosft3": "L’aide totale freine aux virages. La voiture seule, c’est toi et elle. Sur la piste, M en ajoute et N en retire.",
+
 };

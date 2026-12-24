@@ -64,7 +64,7 @@ import { speedsFor } from '../src/game/gt/line.js';
 import { DEVICES, drive } from './gt-hands.js';
 import { fmt } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
-import { Log, cutsOf, Director, overWalls } from '../src/game/gt/replay.js';
+import { Log, cutsOf, Director, overWalls, RIDES } from '../src/game/gt/replay.js';
 
 const here = fileURLToPath(import.meta.url);
 const root = join(dirname(here), '..');
@@ -2168,7 +2168,10 @@ async function film() {
     const after = eye();
     E.shot = () => ({ kind: 'flank', key: 'm2' });
     const next = eye();
-    check('no lens of the film ends up inside a rival', beside[1] < 1.3 && over[1] > 2.4 && after[1] > 2.4 && next[1] < 1.3, [beside, over, after, next].map((v) => v[1].toFixed(2)).join(', '));
+    /* (its own height is read from the shot, so raising the camera is not taken
+     * for a rival) */
+    const at = (v) => Math.abs(v[1] - RIDES.flank[2]) < 0.05;
+    check('no lens of the film ends up inside a rival', at(beside) && over[1] > 2.4 && after[1] > 2.4 && at(next), [beside, over, after, next].map((v) => v[1].toFixed(2)).join(', '));
   }
   const shut = [];
   for (const r of D.rigs) {

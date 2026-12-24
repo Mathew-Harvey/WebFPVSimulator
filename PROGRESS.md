@@ -84302,7 +84302,7 @@ On Low, and far off on the rest, a cap was a gnome's hat: a tube's end there is 
 **19:00Z, the bikes: words on the crash pads.** The pads strapped to the trees were the plainest things left beside a track. The middle cushion has a race's own
 words on it (`furniture.js`, `pad`), a quad each in the banners' one draw, and none of a partner's, so their shares are as they were.
 
-**19:20Z, the bikes: only the clouds in view.** GT's find, done here: the heaped clouds stand all the way round the sky and every one was drawn every frame.
+**19:15Z, the bikes: only the clouds in view.** GT's find, done here: the heaped clouds stand all the way round the sky and every one was drawn every frame.
 `skyInView` draws those the lens is on. One page with its clock stopped, the same view with all of them and with those in view, four hills, six ways each: the same
 picture to the pixel on 22 of 24. The other two are the first view on two hills, taken as the page was still settling. 9 to 23 thousand triangles
 fewer a frame. The covers and cards of all ten tracks are new, with the crowd's new hair in them.
@@ -84478,3 +84478,33 @@ words inside their card on a small phone); surf's signs by their size in the pic
 
 Latency: none added that can be told by proxies: one mix and one smoothstep in a pixel of smoke, no draw, no texture, no more pixels. No GPU here.
 Checked: `check:filmed` 54, the rest on the joined tree in the hand over. Not run: `npm run verify`.
+
+**19:35Z, the bikes: two things found by looking again.** THE VIEW IN A BEND. The lens looks round a corner so that the way out of a hairpin is in the picture
+(`swing` in ride.js), and it did so by nearly as much in an open bend that hides nothing: 17 degrees at Raijin Ridge's long right hander. The bike was leaning
+right and going where it should, and its front wheel stood out to the left of the picture, so it read as steering out of the corner it leans into. It comes in later and
+steeper now: 8 degrees there, and a hairpin's as before, looked at on Steinbock and Pic de l'Ours. THE WISTERIA over Sakamichi's lane was three smooth eggs on
+a string. It is ropes of petals (`ropeOf` in nature.js), at a quarter of the triangles. Low has none, as before.
+
+**19:55Z, the bikes: the film's lenses and the banners.** Two stills in sixteen of a whole film of Raijin Ridge were the back of a banner with a helmet going along
+the top. A fixed lens asks whether the solids let it see the rider (`sideShot` in ride.js), and all that is solid in a barrier is two rails, which hide nothing. It
+asks about the banner between them now, down to the bike's axles (`behindBanner`), and a place behind one counts against it as somebody's head does. How
+often the bike was behind one, of 20 places along each stretch: Sakamichi 25 in 100 before and 3 after, Raijin 23 and 1, the eight copies 0 to 3 both.
+It is asked once a stretch, in a film, so nothing is asked while riding. rideloads has a check of it on each hill it loads.
+
+## 2026-12-24, 20:12Z: GT, night round P: a check that round N left red, and all nine circuits in full
+
+- CORRECTION TO ROUND N. It says `check:gt --map=gtring` passed 281. The tree that was committed does not: "no lens of the film ends up inside a
+  rival" fails on it, and did on every circuit from ecfcdb8c on. The film's side camera was raised from 1.08 to 1.3 m after that run, the check held
+  that it stands under 1.3, and it was not run again. The camera itself is right: it stands at its own 1.30 and goes to 2.70 over a rival that comes
+  by.
+- The check reads the camera's height from the shot (`RIDES`, exported from `src/game/gt/replay.js`) and holds it to within 5 cm of it. What it is
+  there for, over 2.4 m with a rival beside, is as it was.
+- Then the whole of `check:gt` on all nine, on one tree: gtring 281, Eifelwald and Grande Nuit 250, the other six 252, none failed.
+
+Latency: none, a word of `export`.
+
+Joined as well: the bikes' fourth piece (the view behind keeps with the bike in a bend, a film's fixed cameras are not behind a banner, wisteria as
+petals, the nine films shot again), GT round P (the film's side lens is checked at its own height; check:gt failed one line on rounds N and O for a
+height written in the check, and the camera was right), drift round 30 (dust and a rut of the ground a car is on, the flame at the pipe on a hill).
+On the real card, Medium, 1080p, against 5822dca7: GT 0.5 ms a frame both, bikes 0.6 ms both, so the shadow box moved ahead costs nothing, and no seam
+shows at three tracks on High.

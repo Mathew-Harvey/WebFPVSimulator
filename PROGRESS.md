@@ -82488,3 +82488,8 @@ Latency: no change. Page layout only, on a menu page; nothing in flight reads th
 Live on main bb4ba0fd: the site served it by 09:30Z and booted with no page error at 667 by 375, 390 by 844 and
 1440 by 900, with every button of the chosen card inside its panel. What went wrong: the merge of main back here was
 first pushed with its conflict marks still in this file, and the commit after it takes them out.
+
+CORRECTION to the timings of the sixth push: "at 1080p and 4K" meant a 4K window. `src/render/quality.js` caps the picture that
+is drawn at about 2.1 to 2.6 million pixels, so nothing was timed at true 4K. The owner saw it (09:53Z: "you are only using a
+quarter of my 4k screen did you know that?"). A full resolution choice, off by default, is being made in its own thread, and
+the same message asks that the drift smoke be semi transparent, which is with the drift thread.

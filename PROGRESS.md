@@ -84366,3 +84366,12 @@ to 8 in a hundred fewer. Smoke coloured, of the screen: High 0.309 against 0.307
 three times for a piece of a mark, some two hundred times a second at most, where the car itself asks four thousand.
 Checked on the tree joined with the release branch: `minigames-check` drive 72, drivecircuit 20 (one new: 1102 of 8554 under the road before), drivering
 12, gt 64, gtcrash (one new, fails before), downhill, ridetrack, `check:filmed` 54, lints quality, preload, frame, i18n, presets. Not run: `npm run verify`.
+
+## 2026-12-24, 19:47Z: the night's twenty third version on `test`
+
+5822dca7: the drift's round 24, GT round M, the map library above 1080p, the bikes' third piece with new covers, cards and nine films (board
+d1a4a4c). CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check ride, rideedges, rideloads, film, downhill, tracks, fit, menu, frontdoor,
+gttrack, surffilm, lesson-ride, gt, together-shots gate, shelf, track, downhill, lobby, check:downhill, check:logos, check:lists, check:steamlock,
+lint:quality; on 815627f2 also drive, drivetouch, drivecircuit, gtload, gtshots, gthours, gttouch, lesson-drift, lesson-gt, together-shots drift and
+gt, check:filmed, check:venues, check:loud. check:drive was stopped (40 minutes): no car's physics changed since it passed.
+LATENCY: on the real card a slow slide on Low takes 0.4 ms a frame, steady, where the two versions before it took 0.7 in four turns of five.

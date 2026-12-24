@@ -2479,6 +2479,7 @@ export class GtGame {
     const m = c.model;
     const b = this.cars.bikes[this.me];
     const p = this.steady(b.pose);
+    b.car.sat = false;
     this.shift = 0;
     if (this.peek) {
       this.peekSeat(0.016);
@@ -2519,6 +2520,7 @@ export class GtGame {
       return;
     }
     if (inside || mode === 'bonnet') {
+      b.car.sat = true;
       this.seat(dt, paused, inside, m, b.pose, b);
     } else {
       this.chase(dt, paused, mode === 'far', m, p);
@@ -2678,7 +2680,7 @@ export class GtGame {
     d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
     const near = (k) => (paused ? 0 : 1 - Math.exp(-dt * k));
     L.yaw += d * near(6.5 + v * 0.07);
-    L.pull += (clamp((L.fore || 0) * 0.34, -0.55, 0.42) - L.pull) * near(4);
+    L.pull += (clamp((L.fore || 0) * 0.4, -0.72, 0.5) - L.pull) * near(3.4);
     L.up += (p[1] - L.up) * near(14);
     /* whoever is on your tail, or behind you on the grid, is where the lens
      * would be, and the foot of the picture is their bonnet: it comes in over
@@ -2706,7 +2708,7 @@ export class GtGame {
     const jx = q * Math.sin(t * 61);
     const jy = q * Math.sin(t * 73 + 1);
     cam[0] = p[0] - hx * back + jx * hz;
-    cam[1] = L.up + high - fast * 0.16 + jy;
+    cam[1] = L.up + high - fast * 0.16 - L.pull * 0.22 + jy;
     cam[2] = p[2] - hz * back + jx * hx;
     if (this.here) {
       this.closeIn(p, cam);

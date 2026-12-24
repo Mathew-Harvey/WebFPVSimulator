@@ -90,6 +90,9 @@ body.is-gt .df-hud { display: none !important; }
 .gt.has-touch .gt-plate { bottom: 14px; } @media (max-width: 1100px) { .gt-plate { bottom: 18px; padding: 8px 20px 9px 16px; border-width: 4px; border-left: 0; } }
 .gt-note { position: absolute; left: 50%; top: 128px; transform: translateX(-50%); padding: 8px 15px; background: var(--p); color: var(--k); border: 4px solid var(--k); font: 900 15px/1.2 var(--ui-font); white-space: nowrap; }
 .gt-note.is-bad { background: #ff8d78; }
+/* read from a chair with the eyes on the road, and from a sofa: what is wrong
+   is as large as the gap is */
+@media (min-width: 1101px) and (min-height: 621px) { .gt-note { font-size: 19px; } .gt-note.is-bad { font: 900 italic 25px/1.1 var(--ui-font); padding: 9px 18px 10px; box-shadow: 5px 5px 0 var(--k); } .gt .gt-tip { font-size: 17px; } .gt-flag { font-size: 20px; } .gt-note { top: 134px; } }
 .gt-side { position: absolute; top: calc(52% - 66px); height: 132px; width: 58px; background: var(--k); clip-path: polygon(0 0, 44% 0, 100% 50%, 44% 100%, 0 100%, 52% 50%); opacity: 0; }
 .gt-side::after { content: ''; position: absolute; inset: 7px 9px 7px 11px; background: var(--amber); clip-path: polygon(0 0, 36% 0, 100% 50%, 36% 100%, 0 100%, 62% 50%); }
 .gt-side.on { opacity: .95; } .gt-side.is-l { left: 256px; transform: scaleX(-1); } .gt-side.is-r { right: 40px; }
@@ -165,6 +168,7 @@ body.is-gt .df-hud { display: none !important; }
   .gt-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .gt-slip, .gt-tower { left: max(16px, env(safe-area-inset-left)); } .gt-side.is-l { left: calc(192px + max(16px, env(safe-area-inset-left))); } .gt-side.is-r { right: max(60px, env(safe-area-inset-right)); } }
 /* a screen with four times the points shows it all at the size it is on one
    with a quarter of them */
+@media (min-width: 1800px) and (min-height: 940px) { .gt :is(.surf-learn, .gt-slip, .gt-tower, .gt-delta, .gt-flag, .gt-dash, .gt-map, .gt-where, .gt-note, .gt-tip, .gt-side, .gt-lights, .gt-call) { zoom: 1.17; } }
 @media (min-width: 2400px) and (min-height: 1200px) { .gt :is(.surf-learn, .gt-slip, .gt-tower, .gt-delta, .gt-flag, .gt-dash, .gt-map, .gt-where, .gt-note, .gt-tip, .gt-side, .gt-lights, .gt-call) { zoom: 1.35; } .gt .gt-tip { max-width: 46vw; } }
 @media (min-width: 3400px) and (min-height: 1800px) { .gt :is(.surf-learn, .gt-slip, .gt-tower, .gt-delta, .gt-flag, .gt-dash, .gt-map, .gt-where, .gt-note, .gt-tip, .gt-side, .gt-lights, .gt-call) { zoom: 1.9; } .gt .gt-tip { max-width: 32vw; } }
 @media (prefers-reduced-motion: reduce) { .gt-rush { display: none; } }

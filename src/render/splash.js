@@ -245,10 +245,11 @@ const LENS_FRAG = /* glsl */ `
     float ray = n2( vec2( sc.x * 3.4 + sc.y * 1.3 + 0.2 * uT, 2.0 ) );
     if ( ray > 0.6 && dir.y > -0.5 + 0.5 * n2( vec2( sc.x * 8.0, 5.0 ) ) ) col = mix( col, uLight, 0.16 );
     col = mix( col, uDeep, 0.72 * ( 1.0 - exp( -0.75 * deep ) ) );
-    /* the air that went in with it, white, going up and coming apart */
+    /* the air that went in with it, white, going up and coming apart. The dark
+     * water is seen between it from the first: all of the picture white at once
+     * was a flash and not water, and hard on the eyes */
     float air = n2( sc * 2.3 + vec2( 0.0, -uT * 2.4 ) ) * 0.62 + n2( sc * 6.1 + vec2( 3.0, -uT * 3.6 ) ) * 0.38;
-    float full = air - 0.1 - uHit * 0.18 * -1.0 - uT * 1.15 + 0.12;
-    float in_ = full;
+    float in_ = air - 0.47 + 0.09 * uHit - uT * 0.62;
     if ( in_ > 0.0 && uDrain <= 0.0 ) col = in_ < 0.05 ? mix( uLight, uMid, 0.4 ) : ( in_ < 0.13 ? mix( uFoam, uLight, 0.6 ) : uFoam );
     else {
       float s1, s2;

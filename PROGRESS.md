@@ -83332,7 +83332,7 @@ minigames-check drivering 12, drivecircuit 18, drivetouch 18, drivewheel 30, dri
 since a run became whole laps: the check asked for the first stretch where the whole lap is what opens now. It was the check that
 was out of date; it asks for the lap, and then for the stretches by turning the row. check:drive was run before the join, not after.
 
-### 2026-12-24, the surf, the night's fourth round: less work for the same picture
+## 2026-12-24, The surf, the night's fourth round: less work for the same picture
 
 Asked for by the owner at 11:53Z ("then make th ecode faster an dmore efficient"). Nothing seen or felt was to change, and what could not be
 measured was left out.
@@ -83472,7 +83472,7 @@ A battle lost, walls met, everything let go of, and the first second of the game
 
 Latency: none of it is in the hands or the drawing beyond a few numbers a frame. Checked: minigames-check drive 72, drivecircuit 18.
 
-### 2026-12-24, the surf, the night's fourth round: less work for the same picture
+## 2026-12-24, The surf, the night's fourth round: less work for the same picture
 
 Asked for by the owner at 11:53Z ("then make th ecode faster an dmore efficient"). Nothing seen or felt was to change, and what could not be
 measured was left out.
@@ -83503,6 +83503,30 @@ film has them, at a few frames a second) and passed alone. check:drive passed 26
 here was stopped half way, with nothing red, to give the machine to verify, and is being run again by itself.
 
 LATENCY: as the two entries above say, less or level by proxies.
+
+## 2026-12-24, drift, the night's ninth and tenth rounds: the road, the night, the straights
+
+- A ROAD IS KNOWN BY ITS MARKS. One slide in four of the season's leaves a black line now where one in six did, on tar a tone lighter,
+  so a bend reads as a drift place from the car (`rubber.js`, `venuepaint.js`). A tyre's own line is black at its two edges and as sharp as a
+  pen's, a thousand metres of it are kept where it was three hundred, and THE ROAD KEEPS IT from one run to the next: every restart
+  had wiped it clean.
+- Night: it was noon in the door mirrors on the mountain road. The lamps there are half as bright again.
+- SMOKE THAT IS DRIVEN INTO has rolls in it and no outline. Near the lens it was paper cut out and held up: the pen found the edge of
+  each puff's core, and nothing was drawn inside it. As many shaded pixels as before by count (1.3 to 1.6 of a screen at the thickest, chasing).
+- STRAIGHTS ARE DRIVEN FLAT OUT (`straights()` in `bot.js`), 160 km/h on the five roads with a long one, where the help and the rivals alike
+  held a hundred: Copper Hollow is 118 s and was 150. A bend is come to at the speed it always was.
+- "LAST BEND!" WAS SAID AT THE FIRST ONE on four of the eight: the corners are in the order of the lap and the line is anywhere on it.
+- A FAST BEND CAN BE JUDGED (`FAST` in `course.js`), and two roads say they have one: Futamine's last corner, 200 m of it at 107 km/h, where the last
+  900 m of a run had nothing in them, and the fast one in the middle of Copper Hollow. The rivals were still clear steps apart with it.
+- The end of a slide left two cotton balls behind the car, and "Steer left, now!" came at every bend for three laps: four in a row, then every
+  third.
+
+What went wrong: the first of the straights began forty metres off a bend and four checks failed, a V8 ten metres off the road at Kirigaoka
+among them. It wants a hundred metres free now.
+
+Latency: one draw as before for the marks, with 5,200 pieces in it at most (2,600 on Low) where there were 1,400; the rest is numbers in shaders
+that were there. No GPU here to time it. Checked: check:drive 2654 before the fast bends, and the two roads they are on again after (199 and 231),
+minigames-check drivecircuit 18.
 
 ## 2026-12-24, 16:00Z: the night's sixteenth version on `test`: drift's rounds 6 to 8
 
@@ -83597,3 +83621,56 @@ drawn again. They were there under a grandstand's roof as well. That change was 
 Latency: nothing in input or the frame's order, no draw and no pass more. The shadow map is the size it was with a smaller box to draw in
 it. One look at the ground's height a frame more. The same places at Grande Nuit on High draw the same calls to within a few, and the game's
 own script timed 0.58 ms a frame against 0.70 before, which is noise. The reeds are drawn near by and not on Low.
+
+## 2026-12-24, 16:39Z: the night's seventeenth version on `test`: bikes, GT, drift and menus together
+
+Joined at 15e9128f: the menus' round 5 (8c8b62fc), the bikes' round C part one (ce2abd46), drift's rounds 9 and 10 (8653d089), GT's
+round D (7a524695). Mine: on a phone the ride's results had to be scrolled by 3 to 7 pixels after the join, because "Add your flag" is
+wider than "No flag" and "Post when it answers" beside it went to two lines; the two are a size smaller there. `check:lists` looked for Try
+again among the small buttons, and it is the page's big one now.
+
+CHECKS. On 15e9128f: verify 18 of 18 (check 1 cannot run, no emcc), check:gt, filmed, venues, lists, loud, driverview; minigames-check
+drive, drivering, drivetouch, drivecircuit, driftbots, gt, gtsound, gtfilm, gtcrash, gtload, gtwheel, gttrack, gttouch, gtcup, gtshots, menu,
+tracks, fit, film; together-shots drive, gt, drivecircuit. On dcbd2eb3, without GT and drift's last: check:ride, downhill, crowd, logos, rides,
+achievements; minigames-check ride, rideedges, rideloads, ridetrack, ridebreaks, lesson-ride, downhill, surffilm, afterpause, overpause, gtquad,
+frontdoor; together-shots downhill, host. ridetouch failed there and passed with the fix above. together-shots door fails beside others and
+passes alone, as before.
+
+LATENCY: as each entry above. OPEN: the bikes' patches of sun are said to take 1 to 4 percent of a Medium frame in software drawing, which
+Medium may not pay; their thread is winning it back.
+
+## 2026-12-24, The surf, the night's fifth round: played badly on purpose, and the partners in sight
+
+Asked for by the owner at 14:57Z: "keep critically reviewing your work and improving". Whole heats were ridden with hands that cannot surf, at
+two spots, and what was worst was mended first.
+
+- A FALL. Go held down skipped being held under and coming up: it takes a fresh press now. Going under was one white frame: the lens
+  is in dark water with foam and bubbles from the first (`src/render/splash.js`, so for a quad that goes in too). The splash is a ring of torn
+  sheets where it was a ring of puffs. An end of a strip of spray with nothing in it was thrown outside the picture, and drew a pale bar
+  across all of it: it is shut instead. The score stood twice and the words lay on the fall: down the left now.
+- CUTBACKS were never named, and on Assisted the board turned back to the foam and never out again. A top turn waits up to a second to see
+  whether the nose goes round before it is called; Assisted brings the board back out. The marks are what they were.
+- THE SURFER. Board shorts over the suit, since from behind they were one round red shape. Riding straight they pump harder and less evenly,
+  the board shivers with the chop, the rail throws a little water, and every few seconds they look back over the shoulder at the lip.
+- THROUGH THEIR EYES the lens was up to a metre from the head, because the drawn figure leans away from the point the ride is worked out
+  for. It is in the head, off the wall, and off what is near it.
+- PARTNERS. No partner was in sight during a wave. Two marks a spot (`close: true`) float ahead of the rider, by the take off and down the
+  line, and lift over the wave as it comes. One at Cannon Reef stood in the way of the end of the wave and was moved out.
+- The page after a wave no longer stands on the surfer where the wave breaks to the other side. Banshee Head's dry rock has a rim of foam.
+  The Assists row is minus and plus, as in the car games.
+
+What went wrong: the first cutback counted twice, at the top and at the foot. The first bigger splash, in puffs, was a cloud. The foam rim
+as a rule for all spots drew a slab at Motu Mana, so it is Banshee Head's own number. Two marks were first put where the rider goes.
+
+Latency: no rise that can be seen by proxy (no GPU here), the numbers are in the entry's checks. On Low nothing is added to the surfer: the
+shorts are paint there. The marks are the one draw the others were in, two more of them, sent only while in the picture, and the sea is asked
+where they float (about 0.0005 ms each, each second frame). The sea's shader has one min and one add more.
+In turn with the last version, twice, at Ryujin Point on Low: script 0.075 and 0.074 ms before, 0.073 and 0.074 after; 22 draws and 22 at one
+second, 13 and 14 at another (a mark in the picture), 47.1 and 47.2 thousand triangles.
+
+On a 360 by 640 phone the Assists row's pip made the set up page four pixels too long, which `surftouch` caught: the pips are thinner on a tight
+page that narrow (`src/ui/gamesheet.js`, all the games), and "Leaderboard" stays inside its button there.
+
+Checked on the tree joined with the release branch: `check:surf` 132, `check:surfsolids` at all nine, `check:water --only=body,page`,
+`check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`, lints
+preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it. The covers show the surfer without shorts still.

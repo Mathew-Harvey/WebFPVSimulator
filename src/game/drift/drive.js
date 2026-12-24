@@ -41,7 +41,7 @@ import {
 } from '../../car/drawncar.js';
 import { CarSound, heardOf } from '../../car/carsound.js';
 import {
-  Walls, at, driftCourse, find, room, wrapS,
+  Walls, at, driftCourse, find, lastBend, room, wrapS,
 } from './course.js';
 import { bodied, carToCar, newHit } from './contact.js';
 import { Crashes } from './crashes.js';
@@ -1372,7 +1372,8 @@ export class Drive {
       }
     }
     this.crashes.start(duel ? [0, 1] : [0]);
-    this.fx.clear(true);
+    /* the road keeps what was laid on it by the runs before */
+    this.fx.clear();
     this.cams.cut();
     this.take.clear();
     if (this.dh.back) {
@@ -2546,7 +2547,8 @@ export class Drive {
    * road, gripping, and a first timer held it for three laps under a card that
    * asked for the other thing, finished, and had not drifted. Two bends let go
    * by with no slide yet, and each one after is called as it comes, in the
-   * middle of the screen: which way, and on what.
+   * middle of the screen: which way, and on what. Four in a row, and then
+   * every third: told 27 times in three laps, it was a nag.
    */
   urge(dt) {
     const U = this.urged;
@@ -2569,7 +2571,10 @@ export class Drive {
     }
     const came = bend && bend !== U.bend;
     U.bend = bend;
-    if (came && U.gone >= 2 && !J.sliding) {
+    if (came) {
+      U.came = (U.came || 0) + 1;
+    }
+    if (came && U.gone >= 2 && !J.sliding && (U.came <= 6 || U.came % 3 === 0)) {
       const who = handsNow(this.lesson || {}, this.hands.src, this.rig, this.hasTouch, !this.env.keyboard || this.env.keyboard());
       const key = who === 'keys' || who === 'radio' ? tr(this.rig.word(bend > 0 ? 'right' : 'left', 'keys')) : '';
       this.say(bend > 0 ? 'Steer right, now!' : 'Steer left, now!', key ? trf('Hold {0} and stay on the gas', key) : tr('Hold it over and stay on the gas'), 'good', 1500);
@@ -3466,12 +3471,10 @@ export class Drive {
     if ((this.mode === 'run' || this.mode === 'battle') && this.state === 'run' && this.C.corners.length > 1) {
       /* the end is said before it comes: a run that only stopped was one that
        * "seems to end early" (the owner, 2026-12-24) */
-      const { corners, laps, length, startS } = this.C;
-      const last = corners[corners.length - 1];
-      const at = this.C.closed ? (laps - 1) * length + ((last.s0 - startS + length) % length) : last.s0 - startS;
       if (me.went < 20) {
         this.warned = false;
-      } else if (!this.warned && me.went > at - 25) {
+        this.lastAt = lastBend(this.C);
+      } else if (!this.warned && me.went > this.lastAt - 25) {
         this.warned = true;
         this.say('Last bend!', '', 'good', 1300);
       }

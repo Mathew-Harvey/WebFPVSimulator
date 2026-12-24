@@ -3162,6 +3162,10 @@
         .surf-hud.is-eyes:not(.is-over) .ride-tip { bottom: auto; top: 40px; max-width: min(520px, 37vw); } .surf-hud.is-eyes:not(.is-over) .ride-flash { top: 24%; }
         /* the marks on the left and whoever got them on the right of them */
         @media not all and (pointer: coarse) { .surf-hud .surf-heat { left: 22px; bottom: 56px; transform: rotate(-1deg); } .surf-hud.is-over .ride-tip { left: 75%; bottom: 26px; } }
+        /* a wave that is over: the card says what the panel up there said, so
+         * the panel goes, and the shout and the advice stand down the left over
+         * it. What the sea is doing with them is the picture. */
+        @media not all and (pointer: coarse) { .surf-hud.surf-hud.is-over .ride-top { visibility: hidden; } .surf-hud.surf-hud.is-over .ride-flash { top: 72px; left: 26px; right: 50%; text-align: left; transform-origin: 0 0; } .surf-hud.surf-hud.is-over .surf-note { left: 22px; top: calc(86px + clamp(28px, 3.8vw, 56px)); max-width: min(560px, 46vw); transform: rotate(-1deg); text-align: left; } }
         /* and a shout goes under a card there is to read */
         .surf-hud.is-taught:not(.is-over) .ride-flash { top: 24%; }
         /* after a fall: what it was, what to do about it, and whoever fell, one under the other */
@@ -3283,6 +3287,9 @@
          Upright, everything on the results is a size smaller and the buttons
          stay at the foot of it whatever is above them. */
       @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 1; margin-top: 5px; font-size: 11px; line-height: 14px; } }
+      /* two buttons side by side with words in both: the longer went to two lines
+         and the results had to be scrolled */
+      @media (pointer: coarse) and (max-width: 800px) { .ride-done .ride-b-foot button { font-size: 12px; padding: 10px 6px; } }
       @media (pointer: coarse) and (orientation: landscape) and (max-width: 800px) { .is-bike .ride-tip { left: 224px; right: 52px; top: 62px; width: auto; max-width: none; padding: 7px 12px; transform: none; text-wrap: balance; } }
       @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) {
         .is-bike .ride-tip { left: 14px; right: 52px; width: auto; max-width: none; padding: 9px 12px; transform: none; text-wrap: balance; }

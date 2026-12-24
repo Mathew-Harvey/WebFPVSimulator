@@ -172,6 +172,9 @@ function place({ low, coast }) {
 
   /* ---- who is watching: the channel, every day there is a swell ---- */
   const fleet = [
+    /* two on the way (../fleet.js CLOSE), lifted over the shoulder ahead of whoever is on it */
+    { kind: 'mark', x: -49, z: 4, yaw: 0.45, close: true },
+    { kind: 'mark', x: 53, z: -77, yaw: 0.45, close: true },
     { kind: 'mark', x: 76, z: -212, yaw: 0.3 },
     { kind: 'mark', x: -10, z: -220, yaw: 1.2 },
     { kind: 'launch', x: 96, z: -186, yaw: 2.2, paint: 0 },

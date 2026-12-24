@@ -84615,3 +84615,10 @@ picture too early and moved only the second achievement.
 
 LATENCY: one look at where the card is each time an achievement is shown, after
 the round has ended. Nothing in flight.
+
+## 2026-12-24, 21:39Z: the night's twenty sixth and last version, on `test`
+
+c0390f3d: one file on the twenty fifth, `src/ui/minitoast.js`. The surf thread found it while trying out its pictures: when the first film anybody
+makes ends, the achievement lay over the Round over card for five to ten seconds, so Results and Film again could not be seen. It goes under the card
+now. CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check film, surffilm, gtfilm, achievements, menu, together-shots gate,
+check:filmed, check:achievements, lint:quality, lint:preload. LATENCY: nothing in flight; where the card stands is read once an achievement.

@@ -81537,11 +81537,19 @@ LATENCY: no change to a quad's flight, its input or its physics. The boards are 
 more on any track; a wall cut into several logos is a few hundred triangles more over a whole circuit. Surf's marks are one
 draw more, a few hundred triangles, only while one is in the picture. The lesson and the controls are read where they were.
 Counted, not timed: there is no GPU here.
+Counted against the version `test` had before (79acf6d3) on Low and Medium, a pass at a time: gtring, drhoshi, drtoge,
+dhsteps, surf and surfmotu draw the same number of things with the same programs, triangles within the noise of a camera
+that moves.
 
-## 2026-12-24: self verification of the joined release tree (Mat: "we good, do a self verfication run")
+Checks: every scene of `minigames-check` for the four games (53), the ones that failed on the way mended and run again;
+`together-shots` for the rooms of all four (live, gt, drive, drivecircuit, surfroom, rounds, ridemove, downhill, groundpad);
+`check:steamlock`, `check:logos --all`, `check:ride`, `check:surf`, `check:rig`, `check:wheel`, `check:rides`,
+`check:achievements`, `check:fresh`, `check:loud` (gtring fell short once beside eight other programs and passed twice alone),
+`check:downhill` for two hills, `lint:i18n`, `lint:preload`, `lint:fc`, `lint:presets`, `npm run
+verify` (18 of 18 that can run here). ONE RED, left: `check:drive`, "where it was built for it, somebody good gets more on Halfway than Assisted gives
+them" (50.5 against 56.6 on keys), since Assisted was made better on 24 December. It is a matter of balance and is with the
+drift thread. No person has played any of it, on a wheel, a pad or a Steam Deck.
 
-Run on cff92679 plus 0675f052. Found: `src/fresh.js` as joined was missing achievement modules, so `lint:preload` and `check:fresh` (25 passed, 2 failed) failed there and passed on the tree before the achievements. Those modules would load at their bare address and a browser could keep an old copy across a deploy. Regenerated with `node scripts/gen-preload.js`: `lint:preload` passes and `check:fresh` is 27 of 27.
-Second find, serious: with the Achievements page open, only Escape stayed on it. Every other key went to the track page under it, so Enter on the page's own Back button, or a pad's A, started a game behind the page, and a pad could not change tab or scroll at all. The first page check passed because it only asked how the page closes. `minipage.js` now keeps every key: left and right walk Back and the tabs, up and down scroll, Enter and Space press what has the focus. Six new checks in `sceneAchievements` (five failed on the old code for the car's page) and the four games pass. The per game names `--only=achievements-<game>` are also registered, which the joined script's scene list needed. Latency: no change, the handler exists only while the page is open.
 ## 2026-12-24: the bug sweep before the four games go to main, first part
 
 The owner, 2026-12-24 01:23Z: "fire up a new agent to do a full bug sweep and test coverage". The base is the release branch.

@@ -84367,6 +84367,21 @@ three times for a piece of a mark, some two hundred times a second at most, wher
 Checked on the tree joined with the release branch: `minigames-check` drive 72, drivecircuit 20 (one new: 1102 of 8554 under the road before), drivering
 12, gt 64, gtcrash (one new, fails before), downhill, ridetrack, `check:filmed` 54, lints quality, preload, frame, i18n, presets. Not run: `npm run verify`.
 
+## 2026-12-24 19:53Z, the drift game, rounds 28 and 29: the seat's mirrors, and the lesson on a small phone
+
+Mat's words: "keep critically reviewing your work and improving".
+
+- MIRRORS: from the seat the smoke in a mirror began as a row of white balls and ended as a flat white. It begins as a trail along both tyre lines now and
+  grows into lumps drawn one before another, standing on the road (`roadBehind` in `src/game/drift/cabin.js`).
+- THE LESSON CARD (`src/game/lesson.js`, all the ground games): on a phone of 667 by 375 its words ran out of the card and over Restart, and Skip lay under
+  it. Held in the card now, clear of every button, in drift, GT and the bikes. The slide's points and its verdict stand under the card, on a phone held
+  upright too, and the verdict keeps clear of the angle on a big screen.
+- What went wrong on the way: the rule that moved the verdict on a big screen beat the phones' own, and put it over the car there until the pictures of the
+  phones showed it.
+
+Latency: none added. The mirrors are drawn on the same canvas at the same times; the rest is the page's own style.
+Checked: `minigames-check` drivetouch (one new, fails before), gttouch, ridetouch; the joined tree's checks are in the hand over. Not run: `npm run verify`.
+
 ## 2026-12-24, 19:47Z: the night's twenty third version on `test`
 
 5822dca7: the drift's round 24, GT round M, the map library above 1080p, the bikes' third piece with new covers, cards and nine films (board

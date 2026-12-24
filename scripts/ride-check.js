@@ -29,13 +29,14 @@
 
 import { readFileSync } from 'node:fs';
 import { fold, keyOf } from '../src/i18n/i18n.js';
+import { Lesson, RIDE_MOVES } from '../src/game/lesson.js';
 import { RideModel, RIDE_STEP, riderSticks } from '../src/game/ridemodel.js';
 import { courseOf as drawnCourse, legAt, pointAt } from '../src/maps/downhill/course.js';
 import { realCourse } from '../src/maps/downhill/real/course.js';
 import { HILL_IDS } from '../src/maps/registry.js';
 import { paceOf } from '../src/game/ridepace.js';
 import { Turns } from '../src/game/rideturns.js';
-import { KEEPS, Shocks, beneath } from '../src/maps/downhill/shocks.js';
+import { KEEPS, Shocks, beneath, primed } from '../src/maps/downhill/shocks.js';
 import { ANKLE, BONES, FORE, REST, SHIN, THIGH, UPPER, WRIST, jointNow, jointsNow, pose } from '../src/maps/downhill/rig.js';
 import { ANKR, BODY_N, ELBR, HANR, HIPR, KNER, SHOR, Tumble } from '../src/maps/downhill/tumble.js';
 import { coach, medalTimes, medalsOf, nextMedal } from '../src/game/ridegoals.js';
@@ -618,6 +619,82 @@ for (const id of HILLS_ASKED) {
   check(`${id}: on Assisted it is straight again to land, and by hand that is the rider's to do`, !hard.why && Math.abs(hard.land) < 4 && Math.abs(own.land) > Math.abs(hard.land) + 2);
 }
 
+/* A BEND IS THE RIDER'S. Nothing done about it on Assisted, the bike is on the
+ * outside of it by the way out and still on the trail; leaned into, it is on
+ * the inside. By hand nobody is taken round. */
+console.log('\na bend left alone');
+for (const id of HILLS_ASKED) {
+  const c = courseOf(id);
+  const ride = (mode, steer) => {
+    const m = new RideModel(c, mode);
+    m.fresh();
+    const st = { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, keys: true };
+    let out = 0;
+    let n = 0;
+    let fell = 0;
+    for (let q = 0; q < 240 * 110 && m.s < c.finishS; q += 1) {
+      const b = m.bendAbout(m.s, 1);
+      const past = m.bendAbout(m.s - m.v * 0.4, 1);
+      st.steer = steer && Math.abs(b) > 0.02 ? Math.sign(b) * steer : 0;
+      const was = m.down > 0;
+      m.step(st);
+      fell += m.down > 0 && !was ? 1 : 0;
+      /* on the way out of one that was worth leaning for, which is where a
+       * bike is that ran wide */
+      if (!m.air && !(m.down > 0) && Math.abs(past) * m.v * m.v > 5 && Math.abs(b) < Math.abs(past)) {
+        out += (m.d * Math.sign(past)) / m.halfAt(m.s, legAt(c, m.s));
+        n += 1;
+      }
+    }
+    return { out: out / Math.max(1, n), n, fell };
+  };
+  const none = ride('assist', 0);
+  const half = ride('assist', 0.3);
+  const lean = ride('assist', 0.8);
+  const hand = ride('manual', 0);
+  check(`${id}: left alone a bend runs wide on Assisted and stays on, a little lean holds the middle and more has the inside`, none.n > 200 && none.out > 0.1 && none.out < 0.6 && half.out < none.out - 0.1 && lean.out < half.out - 0.1 && !none.fell && !lean.fell, `${none.out.toFixed(2)}, ${half.out.toFixed(2)}, ${lean.out.toFixed(2)} of the way out, ${none.fell} falls`);
+  check(`${id}: and by hand it goes straight on, and off`, hand.fell > 2, String(hand.fell));
+}
+
+/* THE LESSON KEEPS OUT OF THE WAY (src/game/lesson.js): the first card waits
+ * for whoever is reading it, and one that nobody does what it says goes, the
+ * hill is clear for a moment, and the next has its turn. */
+{
+  console.log('\nthe lesson, by somebody who does none of it');
+  const g = { state: 'wait', model: { v: 0, air: false, down: 0, load: 0, turnRate: 0, bend: 0, s: 0, cornerSpeed: () => 99 } };
+  const P = { lesson: 0 };
+  const L = new Lesson(RIDE_MOVES, P, 8);
+  const go = (secs, each = () => {}) => {
+    for (let q = 0; q < secs * 60; q += 1) {
+      L.look(g, 1 / 60);
+      each(L.now ? L.now.id : '');
+    }
+  };
+  go(30);
+  const first = L.now && L.now.id;
+  g.state = 'run';
+  g.model.v = 9;
+  L.gas = 1;
+  const up = {};
+  let clear = 0;
+  go(90, (id) => {
+    up[id] = (up[id] || 0) + 1 / 60;
+    clear += id ? 0 : 1 / 60;
+  });
+  check('the first card waits, and no other is up for more than eight seconds of a ride', first === 'go' && ['steer', 'brake', 'jump', 'pump'].every((id) => up[id] > 7 && up[id] < 9) && up.view < 10, JSON.stringify(up));
+  check('and when each has had its turn the hill is clear, with nothing learnt that was not done', clear > 40 && !L.now && !L.over && !L.done.has('steer') && !L.done.has('jump'), `${clear.toFixed(0)} s clear, ${[...L.done].join(' ')}`);
+  L.ran();
+  L.again();
+  go(4);
+  check('on the next run it asks for the same again', L.now && L.now.id === 'steer', String(L.now && L.now.id));
+  const M = new Lesson(RIDE_MOVES, { lesson: 0 });
+  M.did('go');
+  for (let q = 0; q < 60 * 30; q += 1) {
+    M.look(g, 1 / 60);
+  }
+  check('and in a car, which did not ask for that, it stays until it is done', M.now && M.now.id === 'steer', String(M.now && M.now.id));
+}
+
 console.log('\nmedals, tight lines and flow');
 const pedalOnly = (m, st) => {
   Object.assign(st, { pedal: 1, brake: 0, steer: 0, whip: 0, pop: false, keys: true });
@@ -647,7 +724,7 @@ for (const id of HILLS_ASKED) {
   check(`${id}: the corners alone, or the jumps alone, are one`, n(lines) >= 1 && (c.open ? air.ms < plain.ms : n(air) >= 1) && n(lines) < 3 && n(air) < 3, `${lines.ms} ${air.ms}`);
   check(`${id}: the two together are gold, with something in hand`, n(both) === 3 && both.ms < medalTimes(id, 'assist')[2] - 200, String(both.ms));
   check(`${id}: a corner held on the inside is paid as one`, lines.tricks.filter((q) => q === 'Tight line').length >= 5 && !plain.tricks.includes('Tight line'), lines.tricks.join(', '));
-  check(`${id}: linked, the same things are worth far more`, both.m.style > 3 * plain.m.style && both.m.flowTop === 5 && plain.m.flowTop === 1, `${plain.m.style} ${both.m.style}`);
+  check(`${id}: linked, the same things are worth far more`, both.m.style > 3 * plain.m.style && both.m.flowTop === 5 && plain.m.flowTop === 1, `${plain.m.style} ${both.m.style}, ${plain.m.flowTop} and ${both.m.flowTop} deep`);
   const slow = run(id, 'manual', null, 0.3);
   const quick = run(id, 'manual', null, 0.8);
   check(`${id}: by hand, careful is bronze or better and quick is silver`, medalsOf(id, 'manual', slow.ms) >= 1 && medalsOf(id, 'manual', quick.ms) === 2, `${slow.ms} ${quick.ms}`);
@@ -781,6 +858,52 @@ for (const id of HILLS_ASKED) {
     }
     check(`in a whip the bike goes round to the ${side > 0 ? 'left' : 'right'}, and the chest half as far and the head hardly`, -side * (W.twist + W.hips * 0) > 0.55 && -side * W.lookYaw > 0.9 && Math.abs(1.1 + side * W.lookYaw) < 0.25, `${(W.twist * 57.3).toFixed(0)} and ${(W.lookYaw * 57.3).toFixed(0)} of ${(side * 63).toFixed(0)} degrees`);
   }
+}
+{
+  /*
+   * A JUMP WITH THE WHOLE BODY. The owner, 2026-12-24: "keep refining the
+   * animation and movement". Down on the bike before the lip and up off it,
+   * long legs as it leaves, the bike pulled up under them on the way over,
+   * the legs out again for the ground, and folded by it. It was one held
+   * pose from the lip to the landing.
+   */
+  const jump = (hz) => {
+    const S = new Shocks();
+    const out = {};
+    const flight = 1.2;
+    const lip = [{ a: 0, b: 13 }];
+    let low = 0;
+    for (let i = 0; i < hz * 3.4; i += 1) {
+      const t = i / hz - 1.2;
+      const air = t >= 0 && t < flight;
+      const vy = air ? 5 - 9.81 * t : (t < 0 ? 2.2 : -3.4);
+      const y = 5 * t - 4.905 * t * t;
+      const ready = t < 0 ? primed(lip, t * 11, 11) : -1;
+      S.go(1 / hz, {
+        v: 11, vy, ax: 0, front: 0, rear: 0, air, down: air ? Math.max(0, y + 1.1 * t) : 0, roll: 0, yaw: 0, pitch: Math.max(-0.4, Math.min(0.3, vy / 15)), steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: Math.max(0, ready) * 0.8, flip: 0,
+      });
+      const legs = S.hipY - S.heave;
+      out.load = t < 0 ? Math.min(out.load || 0, legs) : out.load;
+      out.off = t > 0 && t < 0.25 ? Math.max(out.off ?? -1, legs) : out.off;
+      out.over = air ? Math.min(out.over || 0, legs) : out.over;
+      out.meet = air ? legs : out.meet;
+      low = t >= flight ? Math.min(low, legs) : low;
+      const before = S.crank;
+      S.turn(1 / hz, 11 / hz, !air);
+      out.early = t > flight && t < flight + 0.35 ? Math.max(out.early || 0, Math.abs(S.crank - before)) : (out.early || 0);
+    }
+    out.land = low;
+    out.after = S.hipY - S.heave;
+    return out;
+  };
+  const by = [30, 60, 144].map(jump);
+  const said = by.map((q) => ['load', 'off', 'over', 'meet', 'land', 'after'].map((k) => (q[k] * 100).toFixed(0)).join(' ')).join(' | ');
+  check('into a lip they get down on the bike, and are up off it as it leaves', by.every((q) => q.load < -0.09 && q.off > q.load + 0.08), `legs, cm: ${said}`);
+  check('over the top the bike is up under them, and their legs are out again for the ground', by.every((q) => q.over < q.off - 0.12 && q.meet > q.over + 0.12), said);
+  check('and the landing folds them and they stand up out of it', by.every((q) => q.land < q.meet - 0.15 && q.after > q.land + 0.1), said);
+  check('and nobody pedals while they are down in it', by.every((q) => q.early < 0.06), by.map((q) => q.early.toFixed(3)).join(' '));
+  check('and it is one jump at thirty pictures a second or a hundred and forty four', ['load', 'off', 'over', 'land'].every((k) => Math.max(...by.map((q) => q[k])) - Math.min(...by.map((q) => q[k])) < 0.05), said);
+  check('a hop, a lip still far off and the end of the course are no reason to get ready', primed([{ a: 10, b: 12 }], 5, 11) === -1 && primed([{ a: 60, b: 80 }], 5, 11) === -1 && primed([], 5, 11) === -1);
 }
 {
   /* let alone it stands still, at the height it was built at */

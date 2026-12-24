@@ -42,6 +42,11 @@ const VERT = /* glsl */ `
   attribute vec4 aGo;     /* its velocity, and how long it lives, s */
   attribute vec4 aLook;   /* half size at birth, how many times it opens, turn, kind: under a half dust, the more the thinner, 1 a clod, 2 a drop */
   uniform float uNow;
+  uniform vec4 uWho;     /* the rider who threw it, and 1 when there is one */
+  #ifdef DH_FAR
+  uniform mat4 uDhFarM;
+  uniform highp sampler2DShadow uDhFarMap;
+  #endif
   varying vec2 vAt;
   varying vec2 vUv;
   varying float vThin;
@@ -49,8 +54,10 @@ const VERT = /* glsl */ `
   varying float vLit;
   varying float vHash;
   varying float vUp;
+  varying float vSun;
   #include <fog_pars_vertex>
   void main() {
+    vSun = 1.0;
     float age = uNow - aBorn.w;
     float u = age / aGo.w;
     if ( u < 0.0 || u >= 1.0 ) {
@@ -64,6 +71,13 @@ const VERT = /* glsl */ `
     vec3 at = aBorn.xyz;
     float r = aLook.x;
     float a = aLook.z;
+    /* in the shade of the woods it is as dark as the ground it is off: one
+     * read of the map the hill has its own shade from, a corner */
+    #ifdef DH_FAR
+      vec3 c3 = ( uDhFarM * vec4( aBorn.xyz + vec3( 0.0, 0.3, 0.0 ), 1.0 ) ).xyz;
+      vec2 e2 = abs( c3.xy - 0.5 );
+      vSun = max( texture( uDhFarMap, c3 ), smoothstep( 0.47, 0.5, max( e2.x, e2.y ) ) );
+    #endif
     vec4 mvPosition;
     if ( aLook.w > 0.5 ) {
       at += aGo.xyz * age;
@@ -97,8 +111,16 @@ const VERT = /* glsl */ `
       vec2 off = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * vec2( r * 1.25, r );
       mvPosition.xy += off;
       /* over where it left the ground: it lies on that, and is not cut by it */
-      vUp = at.y + off.y - aBorn.y;
+      vUp = ( at.y + off.y - aBorn.y ) / max( 0.3, r );
       vThin = smoothstep( 0.0, 0.08, u ) * ( 1.0 - u ) * ( 1.0 - u * 0.4 ) * smoothstep( 0.9, 3.0, -mvPosition.z ) * ( 1.0 - 2.0 * aLook.w );
+      /* and it is a veil and not a wall where it lies between the lens and
+       * the rider: how near its middle comes to the line from one to the
+       * other, for its size, on the lens's side of them */
+      vec3 who = ( viewMatrix * vec4( uWho.xyz, 1.0 ) ).xyz;
+      vec3 mid = mvPosition.xyz - vec3( off, 0.0 );
+      float along = dot( mid, who ) / max( dot( who, who ), 0.01 );
+      float hides = uWho.w * smoothstep( 0.0, 0.15, along ) * ( 1.0 - smoothstep( 0.94, 1.04, along ) ) * ( 1.0 - smoothstep( r * 0.6 + 0.3, r * 1.2 + 0.7, length( mid - who * along ) ) );
+      vThin *= 1.0 - 0.72 * hides;
       vLit = corner.y;
       vUv = ( corner * 0.5 + 0.5 ) * 0.5 + 0.5 * vec2( step( 0.5, vHash ), step( 0.5, fract( vHash * 2.0 ) ) );
     }
@@ -120,6 +142,7 @@ const FRAG = /* glsl */ `
   varying float vLit;
   varying float vHash;
   varying float vUp;
+  varying float vSun;
   #include <fog_pars_fragment>
   void main() {
     vec3 col;
@@ -135,10 +158,11 @@ const FRAG = /* glsl */ `
     } else {
       vec4 m = texture2D( uMap, vUv );
       /* it frays as it thins, from the edge in */
-      a = smoothstep( 0.0, 0.42, m.r - 0.55 * ( 1.0 - vThin ) ) * vThin * uThick * smoothstep( -0.04, 0.05 + 0.3 * ( 1.0 - vThin ), vUp );
+      a = smoothstep( 0.0, 0.6 - 0.42 * vThin, m.r - 0.36 * ( 1.0 - vThin ) ) * vThin * uThick * smoothstep( 0.0, 0.7, vUp + 0.3 * ( m.g - 0.5 ) );
       if ( a < 0.01 ) discard;
-      col = mix( uShade, uFill, smoothstep( 0.2, 0.85, m.g + vLit * 0.3 ) );
+      col = mix( uShade, uFill, smoothstep( 0.4, 0.62, m.g ) );
     }
+    col *= mix( vec3( 0.4, 0.42, 0.54 ), vec3( 1.0 ), vSun );
     gl_FragColor = vec4( col, a );
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -146,7 +170,12 @@ const FRAG = /* glsl */ `
   }
 `;
 
-/* Four pieces of blown dust on one sheet: red how thick, green how lit. */
+/*
+ * Four pieces of dust on one sheet, drawn the way a page draws it: a heap of
+ * round billows, the near ones before the far, each lit on its shoulder and
+ * dark under it, their edge a row of scallops. Red is how thick it is, which
+ * is what it frays by, and green how lit.
+ */
 const soft = (t) => (t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t)));
 function blown(n) {
   const all = n * 2;
@@ -156,34 +185,43 @@ function blown(n) {
     s = (s * 16807) % 2147483647;
     return s / 2147483647;
   };
-  const G = 16;
-  const grid = Array.from({ length: G * G }, rnd);
-  const noise = (x, y) => {
-    const i = Math.floor(x);
-    const j = Math.floor(y);
-    const u = x - i;
-    const v = y - j;
-    const q = (a, b) => grid[(((b % G) + G) % G) * G + (((a % G) + G) % G)];
-    const p = u * u * (3 - 2 * u);
-    const r = v * v * (3 - 2 * v);
-    return (q(i, j) * (1 - p) + q(i + 1, j) * p) * (1 - r) + (q(i, j + 1) * (1 - p) + q(i + 1, j + 1) * p) * r;
-  };
-  const cloud = (x, y) => noise(x, y) * 0.5 + noise(x * 2.1, y * 2.1) * 0.28 + noise(x * 4.3, y * 4.3) * 0.15 + noise(x * 8.7, y * 8.7) * 0.07;
   for (let q = 0; q < 4; q += 1) {
+    const balls = [];
+    for (let i = 0; i < 15; i += 1) {
+      const r = 0.2 + 0.24 * rnd();
+      const a = rnd() * Math.PI * 2;
+      const out = Math.sqrt(rnd()) * (0.92 - r);
+      /* a heap: wide at its foot */
+      balls.push([Math.cos(a) * out, Math.sin(a) * out * 0.82 - 0.06, r]);
+    }
+    /* the high ones are behind */
+    balls.sort((m, o) => m[1] - o[1]);
     for (let y = 0; y < n; y += 1) {
       for (let x = 0; x < n; x += 1) {
-        const u = (x + 0.5) / n;
-        const v = (y + 0.5) / n;
-        const dx = (u - 0.5) * 2;
-        const dy = (v - 0.5) * 2;
-        const c = cloud(u * 4 + q * 5.3, v * 4 + q * 2.7);
-        const up = cloud(u * 4 + q * 5.3 - 0.12, v * 4 + q * 2.7 + 0.2);
+        const dx = ((x + 0.5) / n - 0.5) * 2;
+        const dy = ((y + 0.5) / n - 0.5) * 2;
+        let k = 0;
+        let lit = 0.5;
+        let shown = false;
+        for (const [bx, by, r] of balls) {
+          const u = (dx - bx) / r;
+          const v = (dy - by) / r;
+          const f = u * u + v * v;
+          if (f < 1) {
+            const up = Math.sqrt(1 - f);
+            k += up * r * 1.5;
+            if (!shown) {
+              /* the light is over its left shoulder, and none of it gets in
+               * under the next one */
+              lit = 0.5 + 0.42 * (v * 0.8 - u * 0.36) + 0.2 * (up - 0.55) + dy * 0.2;
+              shown = true;
+            }
+          }
+        }
         const far = Math.sqrt(dx * dx + dy * dy);
-        /* nothing at all by the quad's edge, and thinner to the ground */
-        const k = Math.max(0, 1 - far * far) * (0.35 + 1.3 * c) * soft((dy + 0.86) / 0.75);
         const i = ((y + (q > 1 ? n : 0)) * all + x + (q % 2 ? n : 0)) * 4;
-        d[i] = Math.round(255 * Math.min(1, k * (far < 0.97 ? 1 : 0)));
-        d[i + 1] = Math.round(255 * Math.max(0, Math.min(1, 0.5 + (c - up) * 2.6 + dy * 0.12)));
+        d[i] = Math.round(255 * Math.min(1, k) * soft((1 - far) / 0.12) * soft((dy + 0.92) / 0.4));
+        d[i + 1] = Math.round(255 * Math.max(0, Math.min(1, lit)));
         d[i + 3] = 255;
       }
     }
@@ -221,6 +259,7 @@ export class Roost {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
         uMap: { value: this.map },
         uNow: { value: 0 },
+        uWho: { value: new THREE.Vector4() },
         uThick: { value: thick },
         uFill: { value: new THREE.Color(fill) },
         uShade: { value: new THREE.Color(shade) },
@@ -248,6 +287,16 @@ export class Roost {
     this.epoch = null;
   }
 
+  /* The hill's own light (./light.js), for the shade the dust hangs in. */
+  lit(u) {
+    if (u.uDhFarMap.value) {
+      this.material.uniforms.uDhFarM = u.uDhFarM;
+      this.material.uniforms.uDhFarMap = u.uDhFarMap;
+      this.material.defines.DH_FAR = '';
+      this.material.needsUpdate = true;
+    }
+  }
+
   /* One of them, born at clock t, ms. */
   put(t, x, y, z, vx, vy, vz, life, size, open, turn, kind) {
     /* the clock's own beginning: seconds since the page's is too many for a
@@ -267,12 +316,16 @@ export class Roost {
     this.until = Math.max(this.until, s + life);
   }
 
-  draw(now) {
+  /* `who` { x, y, z } is the rider it is not to hide. */
+  draw(now, who) {
     if (this.epoch === null) {
       return;
     }
     const s = (now - this.epoch) / 1000;
     this.material.uniforms.uNow.value = s;
+    if (who) {
+      this.material.uniforms.uWho.value.set(who.x, who.y + 1.05, who.z, 1);
+    }
     this.mesh.visible = s < this.until;
     if (!this.mesh.visible && s > 600) {
       this.epoch = null;

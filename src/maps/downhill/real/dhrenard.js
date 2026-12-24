@@ -206,71 +206,14 @@ function seated(B, K, F, x, z, way, len, rows, full) {
  * piece of sky it does in life. [along, how high of 1] from its left. */
 const SKYLINE = [[-1.25, 0], [-1.12, 0.36], [-1.0, 0.52], [-0.93, 0.74], [-0.88, 0.67], [-0.82, 0.52], [-0.76, 0.64], [-0.72, 0.5], [-0.66, 0.62], [-0.61, 0.5], [-0.55, 0.68], [-0.5, 0.57], [-0.42, 0.71], [-0.36, 0.64], [-0.26, 0.83], [-0.19, 0.78], [-0.1, 0.91], [-0.04, 0.87], [0.08, 0.98], [0.16, 1.0], [0.25, 0.985], [0.38, 0.86], [0.46, 0.89], [0.54, 0.84], [0.66, 0.65], [0.73, 0.72], [0.82, 0.53], [0.95, 0.44], [1.1, 0.3], [1.25, 0]];
 function massif(B, K) {
-  const { R } = K;
   const eye = K.at(0, 0);
-  const aim = unit(0.45, 0.89);
-  const across = left(aim);
-  const far = 5100;
-  const c = [eye.x + aim[0] * far, eye.z + aim[1] * far];
-  const span = 2300;
-  const foot = -260;
-  const top = 1140;
-  const tall = (u) => {
-    let k = 0;
-    while (k + 2 < SKYLINE.length && SKYLINE[k + 1][0] < u) {
-      k += 1;
-    }
-    const [a, b] = [SKYLINE[k], SKYLINE[k + 1]];
-    return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])));
+  B.range = {
+    skyline: SKYLINE, sheer: 0, spurs: 7, deep: 1, snow: 0.55, sun: 1, haze: [0.5, 0.05],
+    tones: {
+      snow: 0xfffdf4, snowDark: 0x94aede, rock: 0xb79f92, rockDark: 0x6d7192, foot: 0x6f8f7c, ink: 0x2c3050, air: 0xf2dcb8,
+    },
+    eye: { x: eye.x, z: eye.z }, aim: unit(0.45, 0.89), far: 5100, span: 2300, foot: -260, high: 1200, lean: 1300,
   };
-  const cols = 100;
-  const rows = 9;
-  const pts = [];
-  for (let j = 0; j <= rows; j += 1) {
-    const t = j / rows;
-    const line = [];
-    for (let i = 0; i <= cols; i += 1) {
-      const u = -1.25 + (2.5 * i) / cols;
-      const h = tall(u);
-      /* ribs come down from it: every third column stands out */
-      const rib = [0.09, -0.05, -0.02, 0.05, -0.08, 0.02][i % 6] * (1 - t) * (t > 0 ? 1 : 0.4);
-      const up = Math.max(0, h * (t * 0.62 + t * t * 0.38) + (j < rows && j > 0 ? rib * h + R.range(-0.022, 0.022) : 0));
-      const out = (1 - t) * (900 + 700 * h) + (j < rows && j > 0 ? rib * 900 : 0);
-      const w = -(u * span) + (j < rows ? R.range(-9, 9) : 0);
-      line.push([c[0] + across[0] * w - aim[0] * out, foot + (top - foot) * up, c[1] + across[1] * w - aim[1] * out, up]);
-    }
-    pts.push(line);
-  }
-  const lots = { dhWhite: [], dhStone: [], dhRail: [] };
-  const face = (a, b, d) => {
-    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const [vx, vy, vz] = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-    const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-    const lie = ny / Math.sqrt(nx * nx + ny * ny + nz * nz);
-    const high = (a[3] + b[3] + d[3]) / 3;
-    const snow = high * 1.15 + lie * 0.75 + R.range(-0.09, 0.09);
-    lots[snow > 1.0 ? 'dhWhite' : (snow > 0.82 ? 'dhStone' : 'dhRail')].push(...a.slice(0, 3), ...b.slice(0, 3), ...d.slice(0, 3));
-  };
-  for (let j = 0; j < rows; j += 1) {
-    for (let i = 0; i < cols; i += 1) {
-      const [a, b, d, e] = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]];
-      if ((i + j) % 2) {
-        face(a, b, d);
-        face(a, d, e);
-      } else {
-        face(a, b, e);
-        face(b, d, e);
-      }
-    }
-  }
-  /* what is not near enough is not drawn, and near is measured to the box
-   * round the whole of it: a pebble deep under either end of the track */
-  for (const [x, z] of [[-1100, -800], [1100, 800]]) {
-    lots.dhRail.push(x, foot, z, x + 1, foot, z, x, foot, z + 1);
-  }
-  for (const [m, pos] of Object.entries(lots)) {
-    B.raws.push({ m, pos, chunk: 'np-massif', fine: false });
-  }
 }
 
 /* The near lip of the gully, down the line. */
@@ -377,11 +320,11 @@ export const SPEC = {
     hemi: { sky: 0xb8d4fa, ground: 0xa8b088, intensity: 1.4 },
     fog: { color: 0xb4d2f0, near: 1, far: 24 },
     sky: { top: 0x1a62c4, mid: 0x68b2ec, haze: 0xfff0d2, cloud: 0xfffaf0, cloudOpacity: 0.72 },
-    grade: { shadowTint: 0xaebcec, lightTint: 0xfff6e0, saturation: 1.18, warmth: 0.03 },
+    grade: { shadowTint: 0xaebcec, lightTint: 0xfff6e0, saturation: 1.07, warmth: 0.03 },
     mist: 0.08,
   },
   look: {
-    grass: [0x468a3e, 0x66a244], dry: 0x98b254,
+    grass: [0x568848, 0x7ea352], dry: 0xa9b264,
     floor: [0x64503a, 0x557a3c], moss: 0x6f9c46,
     rock: [0x9a948c, 0xbcb4a6], steep: 1.05,
     dirt: 0xc8b290, loose: 0xe2d2b6, worn: 0xb29a78, loam: 0x856248,

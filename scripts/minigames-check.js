@@ -1390,6 +1390,15 @@ async function sceneRideEdges() {
     /* OFF THE BIKE: no distance is counted while a rider is down, and what
      * moved their body went by the distance, so they froze sat on it. */
     const steps = "const pn = performance.now; let ck = pn.call(performance); performance.now = () => ck; const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 0, brake: 0, steer: 0, hop: false, flip: 0 }); const go = (n) => { for (let i = 0; i < n; i += 1) { ck += 16; r.frame(16, null, false); } };";
+    /* THE WAY OUT OF A CORNER IS IN THE PICTURE: from straight behind them it
+     * was a rider's back, and the trail went out of the side of it */
+    const way = await ev(`${R} ${steps} const { pointAt } = await import('/src/maps/downhill/course.js'); const wasCam = r.camMode; const q = {}; let worst = 0, n = 0, out = 0, last = null, spin = 0;
+      try { r.restart(); r.camMode = 'chase'; r.held = false; r.state = 'run'; r.model.v = 8; r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, hop: false, flip: 0 }); go(30);
+        while (r.model.s < r.course.finishS - 20 && n < 9000) { go(1); n += 1; if (r.model.air || r.model.down > 0) { last = null; continue; }
+          const c = r.cam; pointAt(r.course, r.model.s + 9, q); const dx = c[3] - c[0], dz = c[5] - c[2]; const a = Math.abs(Math.atan2(dx * (q.z - c[2]) - dz * (q.x - c[0]), dx * (q.x - c[0]) + dz * (q.z - c[2]))) * 57.3;
+          worst = Math.max(worst, a); out += a > 20 ? 1 : 0; const h = Math.atan2(dz, dx); if (last !== null) spin = Math.max(spin, Math.abs(Math.atan2(Math.sin(h - last), Math.cos(h - last))) * 57.3); last = h; }
+        return { n, worst: Math.round(worst), out: out / n, spin: +spin.toFixed(1) }; } finally { performance.now = pn; r.read = real; r.camMode = wasCam; r.restart(); }`);
+    check('from behind, the way out of every corner is in the picture, and the lens is never thrown round to it', way.n > 1500 && way.worst < 25 && way.out < 0.01 && way.spin < 5, JSON.stringify(way));
     const off = await ev(`${R} ${steps} try { r.restart(); r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; go(4); r.model.psi = 0.6; r.model.crash('Off the line'); go(75); const T = r.bikes.fallen(r.k), m = T.middle(), n = T.now, far = (i, j) => Math.hypot(n[i * 3] - n[j * 3], n[i * 3 + 1] - n[j * 3 + 1], n[i * 3 + 2] - n[j * 3 + 2]); return [r.model.down > 0, Math.hypot(m[0] - T.bike[12], m[2] - T.bike[14]), Math.min(far(7, 15), far(8, 16)), Math.hypot(...[0, 1, 2].map((k) => r.cam[k] - m[k]))]; } finally { performance.now = pn; r.read = real; }`);
     check('a rider who crashes comes off the bike', off[0] && off[1] > 0.4 && off[2] > 0.3 && off[3] < 7, off.map((v) => (v === true ? 'down' : (+v).toFixed(2))).join(' '));
     /* THE SLEEVES, from the helmet at every lean: an arm that passes nearer

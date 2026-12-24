@@ -82317,3 +82317,44 @@ On the level on Assisted it is 13 degrees of 33 (28 before today). Eleven pairs 
 the rider with keys: a tight line missed, a flow of four where it was five, gold by a third of a second. Slower keys by hand also came off
 as often or more. Letting go quicker changed nothing. So it stays, and the owner's ride decides: if a tap still reads as all
 or nothing, the slower key goes in with the times and the check's own hand set again for it. No code changed.
+
+## 2026-12-24: the bikes, a fifth round: jumps with the whole body, bends that are the rider's, a camera that shows the way out
+
+The owner, 09:29Z, before riding the fourth round: "its seems you are still working, please ask me to test once you are done, keep refining the
+animation and movement and graphics make it perfect". And what the release thread saw of `test` on his PC the same hour.
+
+- A JUMP IS RIDDEN WITH THE WHOLE BODY (`shocks.js`). Set beside photographs of real riders ours went off a lip stood up and stayed so.
+  They get down before it (`primed`), drive off it, have the bike up under them over the top, reach for the ground, sink into the
+  landing and stand up out of it, and do not pedal until they have.
+- A BEND LEFT ALONE RUNS WIDE on Assisted (`ridemodel.js`, `RUN_WIDE`). Outside the hairpins it was ridden for them down the middle, so
+  a lean was only a shift to one side. Now the first of the bars is what holds the middle and more has the inside. It never puts anybody off
+  the trail, and squares up for a jump at the end of a bend. By hand nothing is changed. Timber Hollow's gold is 158.5 s for
+  158.3: the ride it is set by is a little slower, and the time was moved to the ride and not to the check, which asks for 0.2 s in hand as before.
+- THE WAY OUT OF A HAIRPIN IS IN THE PICTURE (`ride.js`, `swing`). The lens was straight behind the rider, and on Plan du Loup the
+  trail 9 m on was 30 degrees or more off the middle of the picture for 13 in 100 of the run. It goes round to the outside of the bend,
+  up and a little back, and looks past them to the trail: none of the run now, there or on Kaiserhang. In the air it is let 0.85 m
+  further back, for a head was as big as the bike in a whip.
+- THE LESSON'S CARD GOES BY ITSELF on the bikes (`lesson.js`, `patience`): eight seconds a move that nobody makes, clear hill between two,
+  and the same asked again on the next run. The cars and the surf did not ask for it and are as they were.
+- THE HIGH RANGES ARE PAINTED (`real/peaks.js`): three tracks had a wall of flat triangles behind them. One sheet each, painted at load in
+  60 to 100 ms, one draw call where there was one.
+- DUST is a heap of lit billows, thin where it lies between the lens and its rider, soft at its foot, and as dark as the ground
+  in the shade of the woods: it shone there. The film's fixed shots keep out of leaves as well as trunks (`sight.js`, `leaves`).
+- The grass of three tracks is calmer. The speed's lines are painted once at the gate, unseen, so a browser does not make
+  what it needs for them at nine metres a second (the drift cars had a freeze of 0.17 s of that kind; none was seen here).
+
+WENT WRONG ON THE WAY. The first ranges had fine streaks that read as hatching. The first check of them measured brightness, which a range at
+dusk has none of: it measures each against its own middle now. The bend's run wide was at first there on every curve and cost
+Plan du Loup's flow a tight line; it begins at a quarter of a g, and lets go as soon as the bars are over. The first check of the camera passed on the
+old camera too, coasting at walking pace: it pedals now, and fails there (27 degrees at worst, 10 now).
+
+LATENCY: no rise found. Timed in turn with 0ea6fd7d, drawn in software and so a proxy: Mont Renard Low 313 to 331 ms against 326 to 347, Medium 693 to 722
+against 703 to 734; Kaiserhang Low 358 to 366 against 373 to 383; Plan du Loup Medium 762 against 773. In script one point along the course a frame
+more. What the stick does reaches the bike on the same step as it did: the camera's swing is eased and is only the camera.
+
+ASKED BY THE RELEASE THREAD: 0.81 rad of lean off an 80 ms tap on Sakamichi Steps is the first bend's own, which Assisted leans into by itself 0.8 s later.
+The tap is 13 degrees.
+
+CHECKS on this tree: `check:ride` on all ten, `check:downhill` 253, the bikes' `ride-fuzz`, `minigames-check` ride, rideedges, ridetouch, ridetrack, ridebreaks,
+rideloads, film, downhill, lesson-ride and lesson-ride-touch, `together-shots` downhill, `check:tips`, `check:logos`. `npm run verify` was not run: no plant, module or build
+is touched. Nobody has ridden it.

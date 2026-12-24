@@ -617,61 +617,14 @@ function town(B, K) {
  * [how far along it, how high of 1]. */
 const RANGE = [[-1, 0.3], [-0.92, 0.46], [-0.86, 0.42], [-0.79, 0.6], [-0.73, 0.55], [-0.68, 0.7], [-0.61, 0.62], [-0.55, 0.66], [-0.49, 0.82], [-0.44, 0.74], [-0.38, 0.78], [-0.31, 0.95], [-0.27, 0.9], [-0.23, 0.98], [-0.17, 0.8], [-0.1, 0.84], [-0.05, 0.76], [0.02, 1], [0.07, 0.92], [0.12, 0.94], [0.19, 0.76], [0.25, 0.82], [0.31, 0.7], [0.38, 0.86], [0.43, 0.8], [0.5, 0.64], [0.58, 0.72], [0.66, 0.56], [0.74, 0.62], [0.83, 0.44], [0.91, 0.48], [1, 0.3]];
 function range(B, K) {
-  const { R } = K;
   const eye = K.at(0, 0);
-  const aim = unit(-0.79, 0.61);
-  const across = left(aim);
-  const far = 5200;
-  const span = 2500;
-  const foot = 60;
-  const high = 1240;
-  const tall = (u) => {
-    let k = 0;
-    while (k + 2 < RANGE.length && RANGE[k + 1][0] < u) {
-      k += 1;
-    }
-    const [a, b] = [RANGE[k], RANGE[k + 1]];
-    return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])));
+  B.range = {
+    skyline: RANGE, sheer: 0.2, spurs: 9, deep: 1.1, snow: 0.56, sun: -1, haze: [0.55, 0.15],
+    tones: {
+      snow: 0xffffff, snowDark: 0xa9c0e8, rock: 0xa8a4ac, rockDark: 0x62709a, foot: 0x7f9a80, ink: 0x2c3458, air: 0xc4d8ee,
+    },
+    eye: { x: eye.x, z: eye.z }, aim: unit(-0.79, 0.61), far: 5200, span: 2500, foot: 60, high: 1300, lean: 1200,
   };
-  const cols = 110;
-  const rows = 7;
-  const pts = [];
-  for (let j = 0; j <= rows; j += 1) {
-    const t = j / rows;
-    const line = [];
-    for (let i = 0; i <= cols; i += 1) {
-      const u = -1 + (2 * i) / cols;
-      const h = tall(u);
-      const rib = [0.1, -0.06, 0.03, -0.09, 0.05][i % 5] * (1 - t);
-      const up = Math.max(0, h * (t * 0.55 + t * t * 0.45) + (j < rows && j > 0 ? rib * h + R.range(-0.03, 0.03) : 0));
-      const out = (1 - t) * (700 + 600 * h) + (j < rows && j > 0 ? rib * 800 : 0);
-      const w = -(u * span) + (j < rows ? R.range(-8, 8) : 0);
-      line.push([eye.x + aim[0] * (far - out) + across[0] * w, foot + (high - foot) * up, eye.z + aim[1] * (far - out) + across[1] * w, up]);
-    }
-    pts.push(line);
-  }
-  const lots = { dhWhite: [], dhPlasterBlue: [], dhRail: [] };
-  const face = (a, b, d) => {
-    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const [vx, vy, vz] = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-    const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-    const lie = ny / Math.sqrt(nx * nx + ny * ny + nz * nz);
-    const snow = ((a[3] + b[3] + d[3]) / 3) * 1.3 + lie * 0.6 + R.range(-0.1, 0.1);
-    lots[snow > 0.98 ? 'dhWhite' : (snow > 0.74 ? 'dhPlasterBlue' : 'dhRail')].push(...a.slice(0, 3), ...b.slice(0, 3), ...d.slice(0, 3));
-  };
-  for (let j = 0; j < rows; j += 1) {
-    for (let i = 0; i < cols; i += 1) {
-      const [a, b, d, e] = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]];
-      if ((i + j) % 2) {
-        face(a, b, d);
-        face(a, d, e);
-      } else {
-        face(a, b, e);
-        face(b, d, e);
-      }
-    }
-  }
-  distant(B, K, lots, 'np-range');
 }
 
 /* ------------------------------------------------------------------ */
@@ -914,12 +867,12 @@ export const SPEC = {
     fog: { color: 0xb8d4f0, near: 1, far: 26 },
     sky: { top: 0x0f55c4, mid: 0x55a4ee, haze: 0xe8f2f6, cloud: 0xffffff, cloudOpacity: 0.42, cloudShadeOpacity: 0.3 },
     hills: { far: 0xa8c0dc, near: 0x86a4bc },
-    grade: { shadowTint: 0xbac4e8, lightTint: 0xfffaea, saturation: 1.13, warmth: 0.02 },
+    grade: { shadowTint: 0xbac4e8, lightTint: 0xfffaea, saturation: 1.05, warmth: 0.02 },
   },
   /* limestone nearly white, clay nearly orange, last year's bracken and this
    * year's leaves */
   look: {
-    grass: [0x72a446, 0x98bc54], dry: 0xc8a25c,
+    grass: [0x779a4c, 0x9ab25c], dry: 0xc8a25c,
     floor: [0x94704a, 0x86904a], moss: 0x8eae48,
     rock: [0xbfb9aa, 0xe0dace], steep: 0.95,
     dirt: 0xb27a48, loose: 0xcc9c6a, worn: 0x8c5a36, loam: 0x6e472c,

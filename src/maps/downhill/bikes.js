@@ -40,7 +40,7 @@ import * as THREE from 'three';
 import { legAt, pointAt, rampsOf } from './course.js';
 import { ROLL, WHO, hash01 } from './riders.js';
 import { Roost } from './roost.js';
-import { KEEPS, Shocks, beneath } from './shocks.js';
+import { KEEPS, Shocks, beneath, primed } from './shocks.js';
 import { RiderKit, WHEEL_R, colourOf } from './rider.js';
 import { REST, jointNow, jointsNow, pose } from './rig.js';
 import { BODY_N, Tumble } from './tumble.js';
@@ -84,7 +84,7 @@ const GUEST_LIVERIES = [
 /*
  * The riders. `R` is ./riders.js ridersOf's answer. Returns { group,
  * place(prev, curr, alpha, now), emit(step, poses), clear(), gapAt(x, y,
- * z, reach), stats(), dispose(), mats }.
+ * z, reach), lit(uniforms), stats(), dispose(), mats }.
  */
 export function buildRiders(look, R, low = false, light = {}) {
   const group = new THREE.Group();
@@ -199,7 +199,8 @@ export function buildRiders(look, R, low = false, light = {}) {
     const air = rd.air > 0;
     const rolled = rd.roll < 0 ? -rd.roll : rd.roll;
     const brake = rd.brake === undefined ? Math.max(0, Math.min(1, (-bike.ax - 1.5) / 6)) : rd.brake;
-    const pedal = !air && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal);
+    const ready = air || !(rd.s >= 0) ? -1 : primed(course.flights, rd.s, v);
+    const pedal = !air && ready < 0 && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal);
     OF.v = v;
     OF.vy = bike.vy;
     OF.ax = bike.ax;
@@ -221,7 +222,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     }
     OF.brake = brake;
     OF.pedal = pedal ? 1 : 0;
-    OF.load = rd.load === undefined ? (rd.tuck || 0) : rd.load;
+    OF.load = Math.max(rd.load === undefined ? (rd.tuck || 0) : rd.load, ready * 0.8);
     OF.flip = rd.flip || 0;
     /* the ground under it, at every hand's breadth between the last picture
      * and this one, so that no stone is stepped over */
@@ -533,12 +534,13 @@ export function buildRiders(look, R, low = false, light = {}) {
       }
       poseBike(k, x, z, hx, hz, ride, dist, ride.steer);
     }
-    dust.draw(now);
+    dust.draw(now, bikes[threw]);
   }
 
   /* How far down the course a bike is, looked for from where it last was,
    * and what it is on there. */
   const P = R.course.points;
+  let threw = 0;
   const ramps = R.course.open ? [] : rampsOf(R.course);
   function kindUnder(bike) {
     const off = (i) => (P[i].x - bike.x) * (P[i].x - bike.x) + (P[i].z - bike.z) * (P[i].z - bike.z);
@@ -583,6 +585,7 @@ export function buildRiders(look, R, low = false, light = {}) {
    */
   function kick(t, k, v, dig, landed, side, kind) {
     const bike = bikes[k];
+    threw = k;
     const loose = LOOSE[kind] || 0;
     if (!loose || v < 3) {
       return;
@@ -949,7 +952,7 @@ export function buildRiders(look, R, low = false, light = {}) {
         }
       }
     }
-    dust.draw(t);
+    dust.draw(t, bikes[threw]);
     return near;
   }
   let filmGap = 16;
@@ -1018,6 +1021,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       lastStep = -1;
     },
     gapAt,
+    lit: (u) => dust.lit(u),
     stats() {
       return { riders: bikes.length, meshes: bikes.length + 1, triangles: kit.triangles * bikes.length };
     },

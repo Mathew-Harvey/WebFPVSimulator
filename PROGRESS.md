@@ -83096,3 +83096,11 @@ The rooms walked with a local board. Fixed:
 LATENCY: no change. A class on the body when the room chip comes or goes, and menu navigation.
 
 RUN: minigames-check menu, tracks, film, drive, frontdoor, afterpause, surf, gt all passed; together-shots host, door, downhill, surfroom, gt, drive against the release branch's board: all passed but "Try again opens the room once the board is back" in door, which fails the same way without these changes. (The board checkout on main gave 15 failures first: it has not the release's endpoints.) Not run: verify.
+
+## 2026-12-24: the twelfth version on `test`: the third round of drift and GT, the menus' second
+
+Joined 9af6b474 (drift), aaab0443 (menus) and 413e3187 (GT). On 51611c4a: verify 18 of 18 (check 1 cannot run here), check:drive, gt,
+loud, filmed, lists, rounds; 23 scenes of minigames-check; together-shots drive, gt, downhill, surfroom and host; lint:preload, lint:i18n.
+All passed. On a real card at a true 3840x2160: the smoke beside a filmed car costs the card about 0.1 ms, which is inside the noise. GT from
+the seat costs Low what it costs High (2.9 ms at the card's idle clock), sent back for the last round. Latency: as the parts' entries say,
+no draw or pass more while a car, bike or board is the player's to steer.

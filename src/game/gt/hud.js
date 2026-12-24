@@ -59,7 +59,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-pedals i { height: 6px; background: #17131faa; position: relative; } .gt-pedals i::after { content: ''; position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(var(--v, 0)); } .gt-pedals i + i::after { background: #ff5a48; }
 .gt-tyres { position: absolute; left: -58px; bottom: 6px; width: 40px; height: 70px; padding: 5px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; background: var(--k); border: 3px solid var(--p); box-shadow: 0 0 0 4px var(--k); box-sizing: border-box; }
 .gt-tyres i { background: var(--mint); border-radius: 2px; } .gt-tyres i.is-cold { background: #7fd0ff; } .gt-tyres i.is-warm { background: var(--amber); } .gt-tyres i.is-hot { background: #ff5a48; }
-.gt:not(.has-touch) .gt-dash.is-seat { transform: rotate(-2.5deg) scale(.6); transform-origin: 100% 100%; } .gt:not(.has-touch) .gt-dash.is-seat :is(.gt-gear, .gt-speed, .gt-revs) { display: none; }
+.gt:not(.has-touch) .gt-dash.is-seat { transform: rotate(-2.5deg) scale(.6); transform-origin: 100% 100%; } .gt:not(.has-touch) .gt-dash.is-seat :is(.gt-gear, .gt-speed, .gt-revs, .gt-pedals) { display: none; }
 .gt-map { position: absolute; left: 26px; bottom: 24px; width: 214px; height: 150px; overflow: visible; }
 .gt-map path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .gt-map circle { stroke: var(--k); stroke-width: 2.5; }

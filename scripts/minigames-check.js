@@ -4206,7 +4206,7 @@ async function sceneGtWheel() {
     const rows = JSON.parse(await ev(`${GR} const H = r.hud; const was = [H.rows, H.shown]; const n = (on) => { H.seated(on); return H.shown; }; H.rows = Array.from({ length: 12 }, () => ({ r: { hidden: false } })); const o = [n(false), n(true)]; [H.rows] = was; H.fit(); return JSON.stringify([...o, innerHeight]);`));
     check('the running order ends over the mirror from the seat', rows[1] >= 4 && 180 + rows[1] * 26 <= Math.max(284, rows[2] * 0.52) && rows[1] <= rows[0], rows.join(', '));
     check('and is the leader and those round you, never a wall of names', rows[0] === 6 && rows[1] <= 6, rows.join(', '));
-    check('the gear and the speed are on its screen, and not a second time on the glass', small > 100 && small < 200 && await ev("return [...document.querySelectorAll('.gt-dash :is(.gt-gear, .gt-speed, .gt-revs)')].every((o) => o.getBoundingClientRect().width === 0);"), String(small));
+    check('the gear and the speed are on its screen, and not a second time on the glass', small > 100 && small < 200 && await ev("return [...document.querySelectorAll('.gt-dash :is(.gt-gear, .gt-speed, .gt-revs, .gt-pedals)')].every((o) => o.getBoundingClientRect().width === 0);"), String(small));
     await ev(`${GR} r.seatNow.wheel = false; r.seatNow.dash = false; return 1;`);
     check('the wheel, the hands and the dash are put away', await until(`${GR} return r.cockpit && !r.cockpit.tilt.visible && !r.cockpit.inside.visible && r.cockpit.group.visible;`, 4000));
     check('and with the dash away they are as large as ever', await until("return document.querySelector('.gt-dash').getBoundingClientRect().width > 240;", 4000));

@@ -82037,3 +82037,8 @@ And at 06:34Z, for the same push: "in the surfing and all games, when the filmin
 of the view when i'm flying, cause i migh twant to just keep flying and having fun and ignore the filming / also the people on
 the beach and all the graphics and need to be better fidelity, less roblox more manga, the white water needs to look better also".
 The menus thread has the first and the surf thread the second.
+
+And at 06:37Z: "whem filming the bike game, the rider leans the wrong way into corners and there is no flow feeling, there should be a
+way to whip a jump but turning hard just before the lip like iRL. Also like the surfing the riders body and bike is not moving
+naturally , really put a lot of owork into this." The bikes' thread has it. The bikes and the surf may now follow the menus, the
+drift and the GT in a push of their own.

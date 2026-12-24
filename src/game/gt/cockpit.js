@@ -59,6 +59,8 @@ const MIRROR = {
   shiden: [0.62, 0.77, 0.79], tengu: [0.2, 0.86, 0.79], raiko: [0.42, 0.8, 0.77], okami: [0.34, 0.92, 0.8],
 };
 const SEAT = -0.33;
+/* (the road is -9: ../../maps/gtring/fabric.js) */
+const FIRST = -12;
 /* THE CARS IN THE MIRRORS. A real mirror is the world drawn twice. This one is
  * a picture of the road behind with whoever is there laid on it, the nearest
  * few of them, each where and as big as it would be: six corners a car, in the
@@ -545,6 +547,11 @@ export class Cockpit {
       m.castShadow = false;
       m.receiveShadow = m === this.open;
       m.frustumCulled = false;
+    }
+    /* before the road and everything on it: half the picture is cabin, and
+     * what is behind it was worked out first and painted over */
+    for (const m of [this.inside, this.wheel, this.gloves, this.sleeves, this.screen, this.open]) {
+      m.renderOrder = FIRST;
     }
     this.group.add(this.inside, this.tilt, this.sleeves, this.screen, this.open);
     car.lean.add(this.group);

@@ -5407,6 +5407,14 @@ function driftRoomItems(info, map = '', riding = false, cars = '', now = null) {
   if (!dr) {
     return bike;
   }
+  /* The host moves the room to another of the game's tracks from here as
+   * from the room's page (together.js proposeMove, everybody votes), where a
+   * pilot alone has the same row: after Film it, or after the wheel is taken
+   * up again while they are on the quad. */
+  if (info.host && kind) {
+    const after = bike.findIndex((r) => r && (r.action === 'ride-stop' || r.action === 'ride-start'));
+    bike.splice(after + 1, 0, { ...trackRowItem(kind), value: 'Everyone votes' });
+  }
   const between = dr.phase === 'pit' || dr.phase === 'results';
   /* A race, a run or a heat: the host may start another over one that is on,
    * and is asked first while a friend is still out (together.js driftStart). */

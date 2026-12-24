@@ -1332,18 +1332,21 @@ export function createTogether(shell) {
     return hasWorldNow(r);
   }
 
-  /* Consent (Steam), then the avatar, then whatever the pilot asked for. */
-  function gate(next) {
+  /* Consent (Steam), then the avatar, then whatever the pilot asked for.
+   * cancel: where Back goes from either of those, when that is not the page
+   * under them: a mini game's room goes back to the game, not to the map
+   * cards the room's map was found on. */
+  function gate(next, cancel = null) {
     if (STEAM_EDITION && !store.consent) {
-      sheetConsent(() => gate(next));
+      sheetConsent(() => gate(next, cancel), cancel);
       return;
     }
     if (!online) {
-      goOnline().then((ok) => (ok ? gate(next) : sheetCant('noOnline')));
+      goOnline().then((ok) => (ok ? gate(next, cancel) : sheetCant('noOnline')));
       return;
     }
     if (!store.met) {
-      sheetMeet(next);
+      sheetMeet(next, cancel);
       return;
     }
     next();
@@ -3001,7 +3004,7 @@ export function createTogether(shell) {
   const HIDE_LABEL = "Hide pilots' addresses";
   const HIDE_SMALL = "Pilots connect through a relay, so nobody can see another pilot's internet address.";
 
-  function sheetConsent(next) {
+  function sheetConsent(next, cancel = null) {
     open('consent', () => scrimmed(h('div.card-mid.sheet.sakura.halftone', null,
       h('span.kicker', { text: 'Steam edition' }),
       lettered('FLY TOGETHER GOES ONLINE', [INKS.cream, INKS.sakura], 44, 680),
@@ -3017,8 +3020,9 @@ export function createTogether(shell) {
           pop();
           next();
         }, { 'data-autofocus': true }),
-        btn('Not now', 'ghost', () => closeAll()),
-        h('button.link', { type: 'button', on: { click: () => sheetPrivacy() } }, 'How rooms keep you safe')))));
+        btn('Not now', 'ghost', () => { closeAll(); if (cancel) cancel(); }),
+        h('button.link', { type: 'button', on: { click: () => sheetPrivacy() } }, 'How rooms keep you safe')))),
+    { back: cancel ? () => { closeAll(); cancel(); } : null });
   }
 
   /* ---- you ---- */
@@ -3052,13 +3056,15 @@ export function createTogether(shell) {
     if (n) writePilotName(n);
   }
 
-  function sheetMeet(next) {
+  function sheetMeet(next, cancel = null) {
     let expr = 'hello';
     const draft = { name: readPilotName() || '' };
     open('meet', () => {
       const portrait = pilotCard(store.avatar, { expr, name: draft.name.trim() || 'You', size: 220 });
       return scrimmed(h('div.page.fit.narrow.sheet.halftone', null,
-        h('div.page-head', null, h('div.grow', null, h('span.kicker', { text: 'Fly together' }), lettered('THIS IS YOU', [INKS.cream, INKS.mint], 50, 600))),
+        h('div.page-head', null, h('div.grow', null, h('span.kicker', { text: 'Fly together' }), lettered('THIS IS YOU', [INKS.cream, INKS.mint], 50, 600)),
+          /* as every other sheet has, and the only way off it on a phone */
+          btn('Back', 'small ghost', () => back(), { 'data-k': 'back' })),
         h('div.rule'),
         h('div.page-body', null, h('div.av-stage', null, portrait,
           h('div.stack', { style: { gap: '14px' } },
@@ -3086,7 +3092,7 @@ export function createTogether(shell) {
                 keepName(draft);
                 sheetEditor(() => refresh('meet'));
               }, { 'data-k': 'look' })))))));
-    });
+    }, { back: cancel ? () => { pop(); cancel(); } : null });
   }
 
   /*
@@ -3938,7 +3944,7 @@ export function createTogether(shell) {
         return;
       }
       sheetHost(entry, null);
-    }));
+    }, entry.fromGames && shell.gameBack ? () => shell.gameBack() : null));
   }
 
   function suggestedRoomName() {

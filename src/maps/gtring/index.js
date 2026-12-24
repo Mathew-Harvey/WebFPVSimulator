@@ -733,6 +733,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   /* and again for what a game has hung in the world since, with its pictures:
    * asked for on the grid, so none of it is made in a corner */
+  map.downhill.link = () => warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   map.downhill.warm = (mine = null) => {
     const send = (t) => {
       if (t && t.isTexture && t.image && !t.isRenderTargetTexture) {
@@ -763,7 +764,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
    * it do so (freezeStill, ../city/bake.js, says why). What moves, which is the
    * cars, the sky that goes with the lens and the lights, is not in this list,
    * and scripts/minigames-check.js --only=drivecircuit,gt looks for one that is */
-  for (const root of [...still, crowd.group, fans.mesh, glass.mesh].filter(Boolean)) {
+  for (const root of [...still, crowd.group, fans.mesh, glass.mesh, flags.mesh, fence.mesh, lamps.mesh, wire.mesh, map.scene.getObjectByName('ground')].filter(Boolean)) {
     root.updateMatrixWorld(true);
     root.traverse((o) => {
       o.matrixAutoUpdate = false;

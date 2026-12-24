@@ -1505,9 +1505,11 @@ async function sceneRideEdges() {
  * makes one is counted at the GL itself, from the press of Ride (the bars' own
  * program was linked there once), down the whole hill, over the line into the edit,
  * and through the start of a second run, with the ghost of the first in it.
+ * The third hill starts above its trees, so what draws a wood's shadow is first
+ * wanted on the way down.
  */
 async function sceneRideLoads() {
-  for (const [map, gfx] of [['dhsteps', 'high'], ['dhridge', 'low']]) {
+  for (const [map, gfx] of [['dhsteps', 'high'], ['dhridge', 'low'], ['dhedel', 'high']]) {
     console.log(`rideloads: ${map} on ${gfx}`);
     const page = await openPage({
       root: ROOT,
@@ -1515,7 +1517,7 @@ async function sceneRideLoads() {
       height: 180,
       url: `/index.html?map=${map}&fly=1&unlock=1`,
       /* the ridge is the Steam edition's */
-      seed: [...(map === 'dhridge' ? [STEAM_SEED] : []), `localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false }));
+      seed: [...(map === 'dhsteps' ? [] : [STEAM_SEED]), `localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false }));
         window.__made = [];
         for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D', 'bufferData']) {
           const real = WebGL2RenderingContext.prototype[k];
@@ -1532,6 +1534,14 @@ async function sceneRideLoads() {
       await answerQuadPicker(page, 60000).catch(() => {});
       await until("return window.__ui.screen === 'flight' && getComputedStyle(document.getElementById('loading')).display === 'none'", 60000);
       check('it is drawn at the graphics asked for', await ev(`return window.__map().graphics === '${gfx}' || window.__ui.settings.graphics === '${gfx}';`));
+      /* the dome is drawn last of all that is behind, and went over the heaped
+       * clouds, which leave no depth: no hill had one to be seen */
+      const sky = await ev(`let dome = null; let heaps = null; window.__mapScene().traverse((o) => { if (o.name === 'comicCumulus') heaps = o; else if (o.material && o.material.uniforms && o.material.uniforms.uTop) dome = o; }); return Boolean(dome && heaps && heaps.visible && heaps.parent.visible) && [dome.renderOrder, heaps.renderOrder];`);
+      check('its clouds are drawn after its sky', Boolean(sky) && sky[1] > sky[0], JSON.stringify(sky));
+      /* the holes in a wood's shadow go in after the trees and before the
+       * rest of what casts, or they are cut out of a rider's shadow too */
+      const casts = await ev(`const l = []; window.__mapScene().traverse((o) => { if (o.isMesh && o.castShadow) l.push(o.name); }); const at = l.indexOf('sun flecks boards'); return { at, trees: l.lastIndexOf('tree shades boards'), all: l.length };`);
+      check(gfx === 'low' ? 'Low has no such holes to draw' : 'the sun through the trees is put in straight after them', gfx === 'low' ? casts.at < 0 : (casts.trees < 0 ? casts.at < 0 : casts.at === casts.trees + 1 && casts.trees < casts.all - 2), JSON.stringify(casts));
       await ev("window.__ui.onRide('start'); return 1;");
       await until('return Boolean(window.__ride())', 20000);
       await sleep(2500);
@@ -2073,6 +2083,37 @@ async function sceneGtSound() {
     check('rolling straight its tyres have nothing to say', roll.tyres < roll.engine - 18, JSON.stringify(roll));
     check('asked for too much of a bend they are as much to hear as the engine', wide.tyres > wide.engine - 5 && wide.tyres > wide.air + 5, JSON.stringify(wide));
     check('and locked under the brakes they are over it', lock.tyres > lock.engine && lock.tyres > roll.tyres + 18, JSON.stringify(lock));
+    /* A hard stop the way it is driven, with the brakes' own help: three
+     * seconds of it changed what came out of the speakers by one decibel on
+     * the owner's machine, and that is where a race car's tyres are heard. */
+    const stop = JSON.parse(await ev(`
+      const { CarSound, heardOf } = await import('/src/car/carsound.js');
+      const { CarModel, CAR_STEP } = await import('/src/car/carmodel.js');
+      const { GT3_CARS, GT3_VOICE } = await import('/src/car/specs-gt3.js');
+      const { AIDS } = await import('/src/game/gt/help.js');
+      const SR = 44100; const ground = (x, z, o) => { o.grip = 1; o.rough = 0; o.drag = 0; o.kind = 'tarmac'; }; const out = {};
+      const band = async (buf, lo, hi) => { const c = new OfflineAudioContext(1, buf.length, SR); const s = c.createBufferSource(); s.buffer = buf; let n = s; for (const [t, f] of [['highpass', lo], ['highpass', lo], ['lowpass', hi], ['lowpass', hi]]) { const q = c.createBiquadFilter(); q.type = t; q.frequency.value = f; n.connect(q); n = q; } n.connect(c.destination); s.start(); return (await c.startRendering()).getChannelData(0); };
+      const db = (d, a, b) => { let q = 0; for (let i = Math.round(a * SR); i < Math.round(b * SR); i += 1) q += d[i] * d[i]; return +(10 * Math.log10(q / ((b - a) * SR) + 1e-12)).toFixed(1); };
+      for (const car of Object.keys(GT3_CARS)) {
+        const spec = GT3_CARS[car]; const m = new CarModel(spec, { ground }); Object.assign(m.aids, AIDS[1]); m.auto = true; m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed: 51 });
+        const oc = new OfflineAudioContext(1, SR * 3, SR);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0.5 } }, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: 0.36 });
+        const h = { loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false, inside: 0 };
+        for (let i = 0; i < 179; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { for (let t = 0; t < 1 / 60; t += CAR_STEP) m.step(CAR_STEP, { throttle: i < 60 ? 0.7 : 0, brake: i < 60 ? 0 : 1, steer: 0, hand: 0, clutch: 0, shift: 0 }); snd.frame(1000 / 60, heardOf(m, h), false); oc.resume(); });
+        const buf = await oc.startRendering(); const d = buf.getChannelData(0); const b = await band(buf, 1000, 4000);
+        let top = 0; for (const x of d) top = Math.max(top, Math.abs(x));
+        /* the tyres' band a hundredth of a second at a time, and how much of
+         * its coming and going is at the brakes' own pace */
+        const e = []; for (let t = 1.4; t < 2.7; t += 0.01) e.push(10 ** (db(b, t, t + 0.01) / 20));
+        const mean = e.reduce((a, v) => a + v, 0) / e.length; const at = (hz) => { let x = 0; let y = 0; e.forEach((v, i) => { x += (v - mean) * Math.cos(2 * Math.PI * hz * i * 0.01); y += (v - mean) * Math.sin(2 * Math.PI * hz * i * 0.01); }); return (2 * Math.hypot(x, y)) / e.length / mean; };
+        out[car] = { all: db(d, 1.3, 2.9) - db(d, 0.4, 1), tyres: db(b, 1.3, 2.9) - db(b, 0.4, 1), top, bites: Math.max(...[12, 12.5, 13, 13.5, 14].map(at)) };
+      }
+      return JSON.stringify(out);`));
+    const say = (k) => Object.values(stop).map((q) => q[k].toFixed(2)).join(', ');
+    check('hard on the brakes its tyres come up over the engine, by four decibels and more where they are heard', Object.values(stop).every((q) => q.tyres > 4), say('tyres'));
+    check('in bites, as the brakes let go and take again', Object.values(stop).every((q) => q.bites > 0.12), say('bites'));
+    check('and the whole of it is no great deal louder, nor over full scale', Object.values(stop).every((q) => q.all < 4 && q.top < 0.95), `${say('all')}; peaks ${say('top')}`);
   } finally {
     await page.close();
   }
@@ -4095,7 +4136,7 @@ async function sceneGtShots() {
     const round = await see();
     check('the lens stays a moment and then goes round to the front of it', still.ahead < 1 && round.ahead > 3 && round.shell && round.state === 'race' && round.dash === 'hidden', `${JSON.stringify(still)} ${JSON.stringify(round)}`);
     await snap(page, 'gt-flag');
-    await ev(`${GR} r.endAt = r.t + 60; r.prefs.next = -1; r.suggest = () => { r.prefs.next = 3; }; r.key('Enter'); return 1;`);
+    await ev(`${GR} r.endAt = r.t + 60; r.prefs.next = -1; r.suggest = () => { r.prefs.next = 3; }; const w = r.race; const home = w.runHome.bind(w); w.runHome = () => { const l = home().filter((q) => q !== r.player); l.splice(1, 0, r.player); r.player.place = 2; return l; }; r.key('Enter'); return 1;`);
     await run(4);
     const res = await ev(`${GR} const b = document.querySelector('.gt-res .gs-next'); return { state: r.state, said: b ? b.textContent : '', in: b ? b.getBoundingClientRect().right <= document.querySelector('.gt-res').getBoundingClientRect().right : false, lit: (document.querySelector('.gt-res .is-pick') || {}).textContent, call: document.querySelector('.gt-call').classList.contains('on') };`);
     check('a press is the results there and then, with nothing left on the road', res.state === 'done' && !res.call, JSON.stringify(res));
@@ -4108,9 +4149,9 @@ async function sceneGtShots() {
     /* a best lap says by how much, and what is counted from it waits */
     const gap = await ev(`${GR} r.race.phase = 'race'; r.best = { t: 90, splits: [30, 60], by: [1, 2] }; r.lapGhost = []; r.marks = [1, 2]; r.player.lap = 2; r.player.lapStart = r.race.clock; r.hud.deltaMs = 0; r.race.events.push({ kind: 'lap', car: r.player, n: 1, time: 85, ok: true, splits: [28, 56] }); const out = []; for (let i = 0; i < 40; i += 1) { window.__go(1000 / 60, null, false); if (i % 13 === 12) { await new Promise((q) => setTimeout(q, 260)); out.push(document.querySelector('.gt-delta').textContent); } } return out;`);
     check('the gap to the last best stays to be read', gap.length === 3 && gap.every((q) => /5\.00/.test(q)), gap.join(' '));
-    for (const [next, level, said] of [[1, 3, 'Slower rivalsClub'], [3, 3, ''], [-1, 3, '']]) {
-      const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
-      check(`a race at ${level} that says ${next} offers ${said || 'nobody else'}`, b === said, b);
+    for (const [next, level, place, said] of [[1, 3, 9, 'Slower rivalsClub'], [1, 3, 4, ''], [4, 3, 3, 'Quicker rivalsNational'], [4, 3, 10, ''], [3, 3, 1, ''], [-1, 3, 1, '']]) {
+      const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; r.result = { place: ${place}, list: { length: 12 } }; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
+      check(`${place} of 12 at ${level} that says ${next} is offered ${said || 'nobody else'}`, b === said, b);
     }
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
@@ -4305,6 +4346,19 @@ async function sceneGtLoad() {
       r.start(false); go(120); await new Promise((ok) => setTimeout(ok, 1500)); const b = window.__gpuMemory(); return { left, more, same: seat === r.cockpit, programs: [a.programs, b.programs], pictures: [a.textures, b.textures] };`);
     check('looked at for two seconds, a car is all made', made.left === 0 && !made.more, JSON.stringify(made));
     check('and Race then makes no program and no picture', made.same && made.programs[0] === made.programs[1] && made.pictures[0] === made.pictures[1]);
+    /* Race pressed before the card has made what draws the seat waits for it
+     * in the garage, and never for long; and another car's seat is drawn by
+     * the programs this one's was. */
+    const soon = await ev(`${GR} const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); const go = (n) => { for (let i = 0; i < n; i += 1) r.frame(1000 / 60, null, false); };
+      r.garage(); go(2); await wait(300); const link = r.dh.link; let open_ = null; let asks = 0; const out = [];
+      r.dh.link = () => { asks += 1; link(); return new Promise((ok) => { open_ = ok; }); };
+      r.me = (r.me + 1) % 4; go(50); await wait(400); const p0 = window.__gpuMemory().programs;
+      r.begin(false); out.push(r.state); open_(); await wait(20); out.push(r.state);
+      r.garage(); go(2); r.me = (r.me + 1) % 4; go(50); const p1 = window.__gpuMemory().programs; r.begin(true); out.push(r.state); await wait(900); out.push(r.state, r.race.practice);
+      r.dh.link = link; r.garage(); go(2); return { out: out.join(), asks, olds: r.olds.length, programs: [p0, window.__gpuMemory().programs, p1] };`);
+    check('Race pressed at once waits for the seat in the garage, and not for ever', soon.out === 'garage,race,garage,race,true' && soon.asks === 2, JSON.stringify(soon));
+    check('and the race of the next car makes none either', soon.olds === 0 && soon.programs[0] === soon.programs[1]);
+    stood('and after a race of it what stands still is where it is drawn', await ev(STILL));
   } finally {
     await page.close();
   }

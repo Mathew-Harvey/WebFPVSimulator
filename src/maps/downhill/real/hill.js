@@ -52,6 +52,7 @@ export class Hill extends Pole {
     this.range = null;
     this.tape = [];
     this.litter = [];
+    this.pools = [];
     this.barriers = [];
     this.keep = [];
     this.gaps = [];

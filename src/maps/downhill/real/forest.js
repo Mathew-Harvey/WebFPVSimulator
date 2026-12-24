@@ -33,6 +33,7 @@
 
 import * as THREE from 'three';
 import { cutOf, farCard, farHue, foliagePaint, shadeShape, treeShape } from '../foliage.js';
+import { fleckMesh } from '../light.js';
 import { added, unpack } from './course.js';
 
 /* A square of plain trees to a mesh: a plot is cut in no more than so many. */
@@ -368,6 +369,12 @@ export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
       }
     }
   }
+  /* and where the sun comes down between them, straight after them */
+  const sunAt = { value: new THREE.Vector3(0, 1, 0) };
+  const flecks = shades.length ? fleckMesh(sunAt, leaf) : null;
+  if (flecks) {
+    group.add(flecks);
+  }
   const of = (t, fine) => {
     const shape = shapeOf(t);
     for (let i = 0; i < lots.length; i += 1) {
@@ -398,7 +405,10 @@ export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
   let lz = Infinity;
   return {
     group,
-    wear: paint.wear,
+    wear(light, scene) {
+      sunAt.value = light.uniforms.uDhSun.value;
+      paint.wear(light, scene);
+    },
     frame(at, now = 0) {
       paint.time.value = (now / 1000) % 3600;
       if ((at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < STEP * STEP) {
@@ -446,12 +456,17 @@ export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
         }
       }
       round.length = 0;
+      let any = 0;
       for (let i = 0; i < shades.length; i += 1) {
         const { m, n } = shades[i];
+        any += n;
         m.visible = n > 0;
         m.instanceMatrix.clearUpdateRanges();
         m.instanceMatrix.addUpdateRange(0, n * 16);
         m.instanceMatrix.needsUpdate = n > 0;
+      }
+      if (flecks) {
+        flecks.visible = any > 0;
       }
       for (let i = 0; i < far.length; i += 1) {
         const q = far[i];
@@ -486,6 +501,10 @@ export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
         if (!m.isInstancedMesh) {
           m.geometry.dispose();
         }
+      }
+      if (flecks) {
+        flecks.userData.dispose();
+        flecks.dispose();
       }
       card.dispose();
       outline.dispose();

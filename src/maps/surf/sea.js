@@ -532,7 +532,6 @@ const BED_HEAD = `
 uniform sampler2D uBed;
 uniform vec4 uBedAt;    /* where it starts, one over its size, how deep the dye goes */
 uniform vec4 uSurge;    /* how deep the shore's foam goes, the reef's edge, its foam, and nothing */
-uniform vec3 uShoal, uShoalLit, uCoral, uFloor;
 /* past its edge the bottom is deep, and it goes down to that over a long way and
  * by no line: a sixth of the map, less or more by the slow pattern */
 float seaDeep( vec2 at, float slow ) {
@@ -553,7 +552,7 @@ const BED_COLOUR = `
   /* and up a face it is drawn into strokes like the rest of it, a step darker
    * and a step lighter: over sand the whole foot of a barrel was one flat green */
   float pull = mark + 0.6 * grain;
-  float ep = clamp( fwidth( pull ) * 0.8, 0.003, 0.1 );
+  float ep = soft( pull, 0.003, 0.1 );
   col *= 1.0 + face * cut( 0.1, clear ) * ( 0.17 * step2( 0.12, pull, ep ) - 0.15 * ( 1.0 - step2( -0.1, pull, ep ) ) );
   /* light run together on the bottom by the waves over it */
   col *= 1.0 + 0.3 * cut( 0.7, m.r ) * cut( 0.4, clear ) * near;
@@ -565,7 +564,10 @@ const BED_FOAM = `
   want = max( want, reefEdge * uSurge.z * ( 0.4 + 0.6 * smoothstep( 0.3, 0.8, sin( uTime * 0.4 - W.z * 0.03 + wide.r * 5.0 ) * 0.5 + 0.5 ) ) );
 `;
 
-const frag = (tier, far, bed = false, sharp = 1, tile = 9) => `
+/* `paint` is a place's colours as numbers in the program and not handed to it
+ * every frame: they never change once a sea is made, so the card works out every
+ * mix of two of them once, when it builds the program, and not at every dot. */
+const frag = (paint, tier, far, bed = false, sharp = 1, tile = 9) => `
 precision highp float;
 varying vec3 vW;
 varying vec3 vN;
@@ -573,22 +575,26 @@ varying vec4 vF;
 varying vec4 vU;
 ${far ? '' : 'varying float vR;'}
 uniform sampler2D uPat;
-uniform vec3 uDeep, uNavy, uBlue, uTeal, uGreen, uGlow, uFoam, uFoamShade, uLine;
-uniform vec3 uSkyLow, uSkyHigh, uSunC;
+${paint}
 uniform float uTime;
 uniform vec2 uLook;
 uniform vec4 uReef;
 ${far ? 'uniform vec4 uHole, uBend;' : ''}
 ${bed ? BED_HEAD : ''}
-#define BLOBS 4
-uniform vec4 uBlob[ BLOBS ];
+uniform mat4 uBlobs;    /* four of them: their x, their y, their z, one over their size squared */
 ${SEA_AIR}
 float cut( float at, float v ) {
   float w = clamp( fwidth( v ) * 0.8, 0.0015, 0.2 );
   return smoothstep( at - w, at + w, v );
 }
-float step2( float at, float v, float w ) {
-  return smoothstep( at - w, at + w, v );
+/* the same step where many are cut out of one number: \`k\` is \`soft\` of it, one
+ * over how wide they are, worked out once for all of them */
+float soft( float v, float a, float b ) {
+  return 0.5 / clamp( fwidth( v ) * 0.8, a, b );
+}
+float step2( float at, float v, float k ) {
+  float s = clamp( ( v - at ) * k + 0.5, 0.0, 1.0 );
+  return s * s * ( 3.0 - 2.0 * s );
 }
 /* How far down the pattern's sizes to read, for a read inside a branch, where
  * the card cannot work it out: its own sum, and half a step finer the long way
@@ -685,7 +691,7 @@ void main() {
    */
   float t = mix( 0.2 + 0.1 * lit + mark * 0.24 + grain * 0.05,
     0.058 + 0.31 * smoothstep( -0.05, 1.0, hi ) + 0.56 * through + 0.08 * lit + mark * ( 0.17 + 0.2 * shade + 0.16 * thin ) + grain * 0.06 + slow * 0.08, face );
-  float ew = clamp( fwidth( t ) * 0.8, 0.0015, 0.12 );
+  float ew = soft( t, 0.0015, 0.12 );
   vec3 col = mix( uDeep, uNavy, step2( 0.1, t, ew ) );
   col = mix( col, mix( uNavy, uBlue, 0.55 ), step2( 0.18, t, ew ) );
   col = mix( col, uBlue, step2( 0.275, t, ew ) );
@@ -710,18 +716,22 @@ void main() {
   fres *= fres;
   float sees = fres + mark * mix( 0.36, 0.26, face ) + grain * 0.1;
   float dull = ( 1.0 - 0.8 * thin ) * ( 1.0 - 0.75 * shade );
-  float es = clamp( fwidth( sees ) * 0.8, 0.0015, 0.2 );
+  float es = soft( sees, 0.0015, 0.2 );
   col = mix( col, mix( col, mix( uSkyHigh, uSkyLow, 0.25 ), 0.5 ), step2( 0.2, sees, es ) * dull );
   col = mix( col, mix( uSkyHigh, uSkyLow, 0.6 ), 0.86 * step2( 0.55, sees, es ) * dull );
 
   /* THE SUN'S ROAD: level dashes of pale gold, each on its own, and never so
    * many that they are a plate of it. */
   vec2 way = normalize( uSun.xz + 1e-4 );
-  float up = reflect( dir, nn ).y;
   /* a stitch wide at the horizon, and wider and ragged toward the lens */
   float low = max( 0.004, - dir.y );
-  float road = smoothstep( mix( 0.986, 0.915, smoothstep( 0.0, 0.3, low ) ), 1.0, dot( normalize( dir.xz ), way ) + ( mark + slow ) * 0.03 ) * ( 1.0 - smoothstep( 0.15, 0.75, abs( up - uSun.y ) ) );
-  road *= ( 1.0 - face ) * ( 1.0 - smoothstep( 0.2, 0.6, foam ) );
+  float road = dot( normalize( dir.xz ), way ) + ( mark + slow ) * 0.03;
+  if ( road > 0.915 && face < 1.0 && foam < 0.6 ) {
+    road = smoothstep( mix( 0.986, 0.915, smoothstep( 0.0, 0.3, low ) ), 1.0, road ) * ( 1.0 - smoothstep( 0.15, 0.75, abs( reflect( dir, nn ).y - uSun.y ) ) );
+    road *= ( 1.0 - face ) * ( 1.0 - smoothstep( 0.2, 0.6, foam ) );
+  } else {
+    road = 0.0;
+  }
   /* The strokes again, laid across the way the lens looks (to the nearest
    * twenty fourth of a turn, or they would swim as it is turned), and as big as they need
    * to be to stand so many pixels tall: a size of them for each doubling of what
@@ -744,7 +754,7 @@ void main() {
     vec2 at = vec2( q.x * uLook.y - q.y * uLook.x, dot( q, uLook ) ) / vec2( w2, tall ) + vec2( full * 0.37, uTime * 0.035 );
     float leaf = textureLod( uPat, at, ${tile > 8 ? '1.4' : '0.6'} ).b;
     leaf -= 0.5 * ( smoothstep( 0.9, 1.0, turn ) + 1.0 - smoothstep( 0.0, 0.1, turn ) + smoothstep( 0.44, 0.5, abs( shape - longs ) ) );
-    float gold = step2( 1.0 - 0.5 * smoothstep( 0.12, 0.9, road ), leaf, 0.08 );
+    float gold = step2( 1.0 - 0.5 * smoothstep( 0.12, 0.9, road ), leaf, 6.25 );
     col = mix( col, mix( uSunC, vec3( 1.0, 0.97, 0.86 ), 0.55 ) * 1.12, gold );
   }
 
@@ -773,7 +783,7 @@ void main() {
   ${far ? '' : `/* it is seen through where it is thin, and near to it is seen to be */
   float drape = m.b * 0.8 + ${tier === 'low' ? '0.2 * m.r' : '0.5 * b.b'} + 0.8 * tip * tip * tip + 0.42 * smoothstep( 0.95, 1.6, vU.z ) - 0.98;
   fm = mix( fm, drape + 0.24 * smoothstep( 40.0, 220.0, dist ), sheet );`}
-  float ef = clamp( fwidth( fm ) * 0.8, 0.0015, 0.2 );
+  float ef = soft( fm, 0.0015, 0.2 );
   float edge = step2( -0.09, fm, ef );
   float white = step2( 0.0, fm, ef );
   /* the water beside it has air in it, and is pale: a dark line there was a
@@ -806,7 +816,7 @@ void main() {
     }`}
     float tone = mix( 0.52 + 0.3 * mark + 0.34 * ( web - 0.4 ), fold, 0.4 + 0.6 * boil ) + 0.1 * ( n.y - 0.3 ) + 0.1 * lit + 0.14 * through - 0.16 * shade + slow * 0.12 - 0.03${tier === 'low' ? ' - 0.1 * close' : ''};
     ${far ? '' : 'tone = mix( tone, 0.16 + 0.34 * m.b + 0.52 * b.b + 0.08 * tip, sheet );'}
-    float et = clamp( fwidth( tone ) * 0.8, 0.004, 0.14 );
+    float et = soft( tone, 0.004, 0.14 );
     /* the creases are the sea seen into, green with the air in it */
     vec3 paper = mix( mix( uBlue, uTeal, 0.5 ), mix( uTeal, uFoamShade, 0.55 ), step2( 0.17, tone, et ) );
     paper = mix( paper, uFoamShade, step2( 0.29, tone, et ) );
@@ -816,10 +826,14 @@ void main() {
   }
 
   /* under a board: a soft dark, and it is what puts a surfer on the water */
-  if ( dist < 220.0 ) for ( int i = 0; i < BLOBS; i ++ ) {
-    if ( uBlob[ i ].w > 0.0 ) {
-      float d = length( ( W - uBlob[ i ].xyz ) * vec3( 1.0, 0.8, 1.0 ) ) / uBlob[ i ].w;
-      col *= 1.0 - 0.34 * ( 1.0 - smoothstep( 0.6, 1.0, d ) );
+  if ( dist < 220.0 ) {
+    vec4 bx = W.x - uBlobs[ 0 ];
+    vec4 by = ( W.y - uBlobs[ 1 ] ) * 0.8;
+    vec4 bz = W.z - uBlobs[ 2 ];
+    vec4 far4 = ( bx * bx + by * by + bz * bz ) * uBlobs[ 3 ];
+    if ( min( min( far4.x, far4.y ), min( far4.z, far4.w ) ) < 1.0 ) {
+      vec4 dark = 1.0 - 0.34 * ( 1.0 - smoothstep( 0.6, 1.0, sqrt( far4 ) ) );
+      col *= dark.x * dark.y * dark.z * dark.w;
     }
   }
   /* the pen leaves the water alone: white water is a heap whose lines are
@@ -927,19 +941,29 @@ export function buildSea(brk, sky, {
     uPat: { value: patternTexture(low ? 256 : 512, sky.sun, anisotropy) },
     uTime: { value: 0 },
     uSun: { value: sky.sun.clone() },
-    uSunC: col2(sky.sunColor),
-    uSkyLow: col2(sky.low),
-    uSkyHigh: col2(sky.high),
     uFogC: col2(sky.fog),
     uSunAir: col2(sky.air),
     uAir: { value: new THREE.Vector4(sky.near, sky.far, sky.mist, 0.96) },
-    uBlob: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+    uBlobs: { value: new THREE.Matrix4() },
     uHole: { value: new THREE.Vector4() },
     uLook: { value: new THREE.Vector2(1, 0) },
   };
-  for (const [k, hex] of Object.entries({ ...INK, ...ink })) {
-    uniforms[`u${k[0].toUpperCase()}${k.slice(1)}`] = col2(hex);
+  const inks = {
+    ...INK, ...ink, sunC: sky.sunColor, skyLow: sky.low, skyHigh: sky.high,
+  };
+  if (bed) {
+    inks.shoal = bed.shoal || 0x1f8fb0;
+    inks.shoalLit = bed.shoalLit || 0x5fd0c8;
+    inks.coral = bed.coral || 0x3f8a7c;
+    inks.floor = bed.floor || 0xcfe6b8;
   }
+  /* and kept as they were for the spray, which is one program for every place */
+  const paint = Object.entries(inks).map(([k, hex]) => {
+    const c = new THREE.Color(hex);
+    const name = `u${k[0].toUpperCase()}${k.slice(1)}`;
+    uniforms[name] = { value: c };
+    return `const vec3 ${name} = vec3( ${[c.r, c.g, c.b].map((v) => v.toFixed(9)).join(', ')} );`;
+  }).join('\n');
   if (bed) {
     const depth = new THREE.DataTexture(bed.raw || Uint8Array.from(sheet(bed.d, bed.n, bed.n, 1)), bed.n, bed.n, THREE.RedFormat);
     depth.magFilter = THREE.LinearFilter;
@@ -948,10 +972,6 @@ export function buildSea(brk, sky, {
     uniforms.uBed = { value: depth };
     uniforms.uBedAt = { value: new THREE.Vector4(bed.x0, bed.z0, 1 / bed.size, bed.dye || 0.16) };
     uniforms.uSurge = { value: new THREE.Vector4(bed.surge || 1.2, bed.edge || 2, bed.foam || 0, 0) };
-    uniforms.uShoal = col2(bed.shoal || 0x1f8fb0);
-    uniforms.uShoalLit = col2(bed.shoalLit || 0x5fd0c8);
-    uniforms.uCoral = col2(bed.coral || 0x3f8a7c);
-    uniforms.uFloor = col2(bed.floor || 0xcfe6b8);
   }
 
   /* HALF A WAVE'S CLOTH, columns by rows, laid by the shader. The other half is
@@ -1011,7 +1031,7 @@ export function buildSea(brk, sky, {
     };
   };
   const sharp = anisotropy > 1 ? 2 : 1;
-  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT(end, past), fragmentShader: frag(tier, false, Boolean(bed), sharp, low ? 8 : 9) });
+  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT(end, past), fragmentShader: frag(paint, tier, false, Boolean(bed), sharp, low ? 8 : 9) });
   const near = low ? cloth(2, 50) : cloth(1, 92);
   const off = low ? cloth(4, 25) : cloth(3, 48);
   const [mesh, mesh2] = [near, off].map((c, i) => {
@@ -1027,7 +1047,7 @@ export function buildSea(brk, sky, {
   /* THE SEA BEYOND: a ring of flat water to the horizon */
   const ring = wheel();
   /* over a lagoon the two meet under a quad's nose, so they are the one paint */
-  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: FAR_VERT, fragmentShader: frag(bed ? tier : 'low', true, Boolean(bed), sharp, low ? 8 : 9) });
+  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: FAR_VERT, fragmentShader: frag(paint, bed ? tier : 'low', true, Boolean(bed), sharp, low ? 8 : 9) });
   const sea = new THREE.Mesh(ring, farMat);
   sea.name = 'far sea';
   sea.frustumCulled = false;
@@ -1183,7 +1203,11 @@ export function buildSea(brk, sky, {
       return flat + P.ny * k * (up * 3.4 - 1.35) * Math.min(1, P.h * 0.12);
     },
     blob(i, x, y, z, r) {
-      uniforms.uBlob.value[i].set(x, y, z, r);
+      const e = uniforms.uBlobs.value.elements;
+      e[i] = x;
+      e[4 + i] = y;
+      e[8 + i] = z;
+      e[12 + i] = r > 0 ? 1 / (r * r) : 1e9;
     },
     cull,
     triangles: near.triangles * LIVE * 2,

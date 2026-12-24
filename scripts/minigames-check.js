@@ -1209,6 +1209,10 @@ async function sceneRide() {
     check('R is the top of the hill again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden && !r.sheet;`, 5000));
     const snd = await ev(`${R} return r.sound ? Object.keys(r.sound).length : 0;`);
     check('it has its sounds', snd > 0, String(snd));
+    /* The first round gradient a page paints costs a good card 150 to 480 ms
+     * of building, in the middle of whatever shows it. */
+    const round = await ev(`const bad = []; for (const e of document.querySelectorAll('.ride-hud, .ride-hud *')) { for (const w of [null, '::before', '::after']) { const c = getComputedStyle(e, w); if (/conic|radial/.test(c.backgroundImage + c.maskImage)) bad.push(e.className); } } return bad.join();`);
+    check('nothing on the ride\'s screen is a round gradient, which stops the first frame that paints it', round === '', round);
     await row('ride-stop');
     check('Film it is off the bike', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
@@ -1423,12 +1427,13 @@ async function sceneRideEdges() {
     /* THE SLEEVES, from the helmet at every lean: an arm that passes nearer
      * the eye than this is cut open by the lens. A frame at the gate first,
      * or the springs go on from the crash above, at the same spot. */
-    const arm = await ev(`${R} ${steps} const was = r.camMode; const pose = r.model.pose; try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; go(1); r.model.reset(60); r.model.v = 9; r.camMode = 'helmet'; let worst = 9; let where = 0;
-      for (const lean of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { r.model.pose = function (o, l) { const q = pose.call(this, o, l); q.roll = lean; return q; }; r.model.reset(60); r.model.v = 9; r.look.ready = false; go(12);
+    const arm = await ev(`${R} ${steps} const was = r.camMode; const pose = r.model.pose; try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; go(1); r.model.reset(60); r.model.v = 9; r.camMode = 'helmet'; let worst = 9; let where = 0; let tip = 0;
+      for (const lean of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { r.model.pose = function (o, l) { const q = pose.call(this, o, l); q.roll = lean; return q; }; r.model.reset(60); r.model.v = 9; r.look.ready = false; go(12); tip = Math.max(tip, Math.abs(r.look.roll) * 57.3);
         const m = r.bikes.bikes[r.k].mesh.matrix.clone().invert(); const e = r.v3.set(r.cam[0], r.cam[1], r.cam[2]).applyMatrix4(m).toArray();
         for (const side of ['R', 'L']) { const p = [...jointNow('upper' + side)]; const q = [...jointNow('fore' + side)]; const d = q.map((v, i) => v - p[i]); const u = Math.max(0, Math.min(1, d.reduce((t, v, i) => t + v * (e[i] - p[i]), 0) / d.reduce((t, v) => t + v * v, 0))); const n = Math.hypot(...p.map((v, i) => v + d[i] * u - e[i])); if (n < worst) { worst = n; where = lean; } } }
-      return [worst, where]; } finally { performance.now = pn; r.read = real; r.model.pose = pose; r.camMode = was; }`);
+      return [worst, where, tip]; } finally { performance.now = pn; r.read = real; r.model.pose = pose; r.camMode = was; }`);
     check('no sleeve comes through the lens at any lean', arm[0] > 0.24, `${arm[0].toFixed(3)} at a lean of ${arm[1]}`);
+    check('and the head stays nearly level at all of them', arm[2] > 1 && arm[2] < 10, `the horizon tips ${arm[2].toFixed(1)} degrees at the most`);
     /* A car comes and goes while its map stays: its paint is lit when it
      * comes, and let go of when it is thrown away, or every one is kept until
      * the map goes. */

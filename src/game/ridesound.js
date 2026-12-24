@@ -2,8 +2,9 @@
  * ridesound.js: what the downhill bike sounds of, made in code from noise
  * and a few clicks, so nothing downloads: the tyres on cobble, stone, dirt
  * or timber, the wind in the helmet, the freewheel's buzz when the rider
- * stops pedalling, the brakes, the knock of a landing, a crash, and the
- * crowd, which gets louder where there is one.
+ * stops pedalling, the brakes, the knock of a landing and a crash. The people
+ * beside the track are recordings (./ridecrowd.js), and a crowd made of noise
+ * stands in for them until those are in.
  *
  * It hangs on the simulator's own audio (../render/audio.js): the one
  * context, the one master and its soft clip, and the pilot's Effects and
@@ -27,6 +28,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { Trackside } from './ridecrowd.js';
+
 /* How each surface sounds: the rumble's cut, its level, and how much of it
  * is separate knocks. */
 const SURF = {
@@ -44,11 +47,14 @@ const SURF = {
 };
 
 /* The whole bike, beside a quad and the other games: scripts/loud-check.js. */
-const LOUD = 0.5;
+const LOUD = 0.42;
 
 export class RideSound {
-  constructor(audio) {
+  /* `crowds` is where people stand, for a track that has any. */
+  constructor(audio, crowds = null) {
     this.audio = audio;
+    this.crowds = crowds;
+    this.side = null;
     this.on = false;
     this.nodes = [];
     this.tick = 0;
@@ -124,6 +130,7 @@ export class RideSound {
     wall.connect(back);
     back.connect(slap);
     wall.connect(A.preMaster);
+    this.side = this.crowds ? new Trackside(ctx, this.out, this.crowds) : null;
     this.on = true;
   }
 
@@ -226,8 +233,13 @@ export class RideSound {
     }
   }
 
-  /* Cowbells and a cheer, for a jump cleared and for the finish. */
-  cheer(big) {
+  /* A cheer for a jump cleared and for the finish, where `least` of a crowd
+   * is always there. */
+  cheer(big, least = 0) {
+    if (this.side && this.side.ready) {
+      this.side.roar(big, least);
+      return;
+    }
     this.swell = Math.max(this.swell || 0, big ? 1.6 : 0.8);
     const n = big ? 9 : 4;
     for (let i = 0; i < n; i += 1) {
@@ -240,8 +252,8 @@ export class RideSound {
 
   /*
    * Once a frame. `r` is { v, air, surface, braking, pedalling, scrape,
-   * slip, down, crowd, walls } with crowd 0..1, how much of one is near, and
-   * walls 0..1, how closed in the place is.
+   * slip, down, crowd, walls, ear } with crowd 0..1, how much of one is near,
+   * walls 0..1, how closed in the place is, and ear where it is heard from.
    */
   frame(dtMs, r, quiet) {
     if (!this.on) {
@@ -250,31 +262,54 @@ export class RideSound {
         return;
       }
     }
+    /* a stopped clock keeps every level it is sent */
+    if (this.ctx.state !== 'running') {
+      return;
+    }
     const A = this.audio;
     const t = this.ctx.currentTime;
     const fx = A.enabled ? A.mix.effects : 0;
     const to = (p, v, tau = 0.05) => p.setTargetAtTime(v, t, tau);
-    to(this.out.gain, quiet ? 0 : fx * LOUD, 0.04);
+    /* The levels go about thirty times a second whatever the screen does, and
+     * at once when the wheels leave the ground or meet it: the audio's own
+     * clock smooths what is between. */
+    const how = (quiet ? 4 : 0) + (r.air ? 2 : 0) + (r.down ? 1 : 0);
+    this.sent = (this.sent || 0) - dtMs;
+    const send = this.sent <= 0 || how !== this.how;
+    if (send) {
+      this.sent = 24;
+      this.how = how;
+      to(this.out.gain, quiet ? 0 : fx * LOUD, 0.04);
+    }
     if (quiet) {
       return;
     }
     const S = SURF[r.surface] || SURF.stone;
     const u = Math.min(1, r.v / 17);
     const ground = r.air || r.down ? 0 : 1;
-    to(this.echo.gain, 0.5 * (r.walls || 0), 0.05);
-    to(this.tyre.f.frequency, S.hz * (0.55 + 0.9 * u), 0.06);
-    to(this.tyre.f.Q, S.q, 0.06);
-    to(this.tyre.g.gain, ground * S.level * u * 2.6, 0.03);
-    to(this.wind.f.frequency, 300 + 1500 * u, 0.1);
-    to(this.wind.g.gain, (0.03 + 0.25 * u * u) * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
-    to(this.brake.f.frequency, 1900 + 700 * u, 0.05);
-    to(this.brake.g.gain, ground * Math.min(1, r.braking) * u * 0.22, 0.04);
-    to(this.scrape.g.gain, ground * (r.scrape ? 0.5 : r.slip * 0.3) * u, 0.03);
+    if (send) {
+      to(this.echo.gain, 0.5 * (r.walls || 0), 0.05);
+      to(this.tyre.f.frequency, S.hz * (0.55 + 0.9 * u), 0.06);
+      to(this.tyre.f.Q, S.q, 0.06);
+      to(this.tyre.g.gain, ground * S.level * u * 2.6, 0.03);
+      to(this.wind.f.frequency, 300 + 1500 * u, 0.1);
+      to(this.wind.g.gain, (0.03 + 0.25 * u * u) * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
+      to(this.brake.f.frequency, 1900 + 700 * u, 0.05);
+      to(this.brake.g.gain, ground * Math.min(1, r.braking) * u * 0.22, 0.04);
+      to(this.scrape.g.gain, ground * (r.scrape ? 0.5 : r.slip * 0.3) * u, 0.03);
+    }
     this.swell = Math.max(0, (this.swell || 0) - dtMs / 2600);
-    const c = Math.min(1, 0.05 + r.crowd * 0.75 + this.swell * 0.7);
-    const wob = 1 + 0.25 * Math.sin(t * 5.3) * Math.sin(t * 2.1);
-    to(this.crowd.g.gain, 0.6 * c * wob, 0.15);
-    to(this.crowd2.g.gain, 0.42 * c * (2 - wob), 0.15);
+    const real = this.side && r.ear && this.side.ready;
+    if (real) {
+      this.side.frame(dtMs, r.ear, r.down);
+    }
+    const c = real ? 0 : Math.min(1, r.crowd * 0.75 + this.swell * 0.7);
+    if (send && (c > 0.002 || this.murmur)) {
+      const wob = 1 + 0.25 * Math.sin(t * 5.3) * Math.sin(t * 2.1);
+      to(this.crowd.g.gain, 0.6 * c * wob, 0.15);
+      to(this.crowd2.g.gain, 0.42 * c * (2 - wob), 0.15);
+      this.murmur = c > 0.002;
+    }
     /* the freewheel: clicks, faster with the wheel, only off the pedals */
     this.tick -= dtMs;
     if (this.tick <= 0 && r.v > 1.2 && r.pedalling < 0.1 && !r.down) {
@@ -327,7 +362,12 @@ export class RideSound {
    * in the ear of whoever pressed Leave. */
   dispose() {
     const nodes = this.nodes.splice(0);
+    const side = this.side;
+    this.side = null;
     const off = () => {
+      if (side) {
+        side.dispose();
+      }
       for (const n of nodes) {
         try {
           if (n.stop) {

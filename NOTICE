@@ -539,6 +539,24 @@ from. Whichever it is, the answer belongs here:
 Recorded rather than quietly left, because a silent gap in a licence file is
 the kind of thing that is discovered by somebody else.
 
+## The crowd beside the downhill tracks
+
+    File        assets/crowd/trackside.mp3
+    Made by     scripts/crowd-sound.py, from the six recordings below
+    Source      freesound.org
+    Licence     Creative Commons 0 (public domain), each checked on its own
+                page on 2026-12-24
+
+    264377      small crowd cheering, HowardV
+    365132      Crowd Cheering, SoundsExciting
+    213125      Small Cowbell, Zott820
+    846888      cowbell effect, RAFBET71
+    78251       Ecoblast.wav (an air horn from its can), L J S
+    554508      hooter small.wav, cupido-1
+
+CC0 asks for no credit. They are named because it is right, and so that the
+next person can find where a sound came from.
+
 ## Fractal65 whoop model
 
     File        assets/whoop/fractal65.bin

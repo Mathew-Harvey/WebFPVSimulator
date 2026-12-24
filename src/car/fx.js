@@ -1001,7 +1001,7 @@ export class CarFx {
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
           this.smoke(x - vx * back - hx * 0.25, foot + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0, on, slot ? 0 : this.pall);
-          t += (Math.max(slot ? 0.038 : (this.apart > 0.04 ? 0.115 : close), this.apart) + 0.05 * (1 - much)) * (0.45 + 0.55 * on);
+          t += (Math.max(slot ? 0.038 : (this.apart > 0.04 ? 0.115 : close), this.apart) + (slot ? 0.05 : 0.76 * close) * (1 - much)) * (0.45 + 0.55 * on);
         }
         t = Math.max(t, 0);
       } else {

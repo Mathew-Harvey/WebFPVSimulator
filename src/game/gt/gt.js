@@ -1115,6 +1115,7 @@ export class GtGame {
      * of smoke or the first look from the seat, where it is a late frame */
     this.seated();
     if (this.dh.warm && this.warmed !== this.cockpit) {
+      this.cars.ghostMake(this.me);
       this.dh.warm(this.cars.bikes[this.me].car.root);
       this.warmed = this.cockpit;
     }
@@ -1330,6 +1331,12 @@ export class GtGame {
       for (const h of this.hands.take()) {
         this.act(h);
       }
+      /* the button a pad chooses with is the hand brake on the road, and the
+       * race is over: it is for the results, as Space is */
+      if (I.hand > 0.5 && !this.handed && this.home) {
+        this.does('Space');
+      }
+      this.handed = I.hand > 0.5;
       if (this.hands.who !== this.lastWho) {
         this.lastWho = this.hands.who;
         if (this.tipMs > 0 && H) {
@@ -1352,7 +1359,8 @@ export class GtGame {
           c.wrong = 0;
           this.rescue(true);
         }
-        if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H) {
+        /* (not to someone who has just been into a wall) */
+        if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H && m.speed > 12 && Math.abs(c.d) < this.R.half[at.i]) {
           this.steerSaid = true;
           H.tell('Steer into the bends yourself to go faster', 3200);
         }
@@ -2424,6 +2432,7 @@ export class GtGame {
         () => this.engines(),
         () => {
           if (this.dh.warm) {
+            this.cars.ghostMake(this.me);
             this.dh.warm(this.cars.bikes[this.me].car.root);
           }
           this.warmed = this.cockpit;

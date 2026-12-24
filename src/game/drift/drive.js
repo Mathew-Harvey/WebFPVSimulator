@@ -142,6 +142,10 @@ const FILMER_GONE_MS = 600;
 const ROADS = 'webfpv.drive.roads.v1';
 const ROADS_KEPT = 60;
 const SETTLE_MS = 3;
+/* the lens in the garage, degrees, and how long a car is seen from it with
+ * a little air at both ends, m */
+const SIT_FOV = 46;
+const SIT_LONG = 5.4;
 /* how long the set up page stands still before the next run is made ready, ms:
  * somebody going through the paints is not made to wait at each */
 const READY_MS = 350;
@@ -1385,6 +1389,7 @@ export class Drive {
     this.countSaid = 0;
     this.count = duel ? COUNT_MS : 0;
     this.state = 'wait';
+    this.shadows(15, 9.5);
     this.ghostRun = this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
     if (!this.ghostRun) {
       this.hideGhost();
@@ -2627,6 +2632,34 @@ export class Drive {
     }
   }
 
+  /* THE CAR'S OWN SHADOW IS SHARP. The map it is in went thirty metres to
+   * every side, for a race: three centimetres to a texel, which under a low sun
+   * is an edge in scallops a hand long, beside the one thing that is always
+   * looked at. The same map over less ground costs nothing. What stands
+   * further off has the far map's, as it had past thirty. */
+  shadows(half, ahead) {
+    if (this.dh.shadows) {
+      this.dh.shadows(half, ahead);
+    }
+  }
+
+  /* How much of the window's width the page over the garage has, from the
+   * left. Read once for a page and a width of window: it asks for a layout. */
+  beside() {
+    const page = this.sheet && this.sheet.el;
+    if (!page) {
+      return 0;
+    }
+    if (this.besideOf !== page || this.besideW !== window.innerWidth) {
+      this.besideOf = page;
+      this.besideW = window.innerWidth;
+      const n = page.getBoundingClientRect().right / window.innerWidth;
+      /* a page that has it all leaves nothing to stand in */
+      this.besideIs = n > 0.86 ? 0 : clamp(n, 0, 0.76);
+    }
+    return this.besideIs;
+  }
+
   /* In the garage: the car on the line, looked at from all round. */
   sit(dt) {
     this.padMenu();
@@ -2638,24 +2671,31 @@ export class Drive {
       return;
     }
     this.inside(false);
+    this.shadows(9, 0);
     this.spin += dt * 0.00016;
     const p = this.me.draw(0);
     p[P.steer] = 0.42;
     this.drawn.me.put(p);
     const C = this.cam;
     const a = this.spin;
-    const r = 6.1;
+    /* IT STANDS IN WHAT THE PAGE LEAVES FREE, and as far off as it takes to be
+     * in there whole. It was moved aside by the same metre and a third whatever
+     * the page took, so half of it stood behind the paper, and on a phone,
+     * where the page takes three quarters, there was no car at all. */
+    const t = Math.tan((SIT_FOV / 360) * Math.PI);
+    const across = t * (window.innerWidth / Math.max(1, window.innerHeight));
+    const from = this.beside();
+    const r = clamp(SIT_LONG / ((1 - from) * 2 * across), 5.6, 11);
     C[0] = p[0] + Math.cos(a) * r;
-    C[1] = p[1] + 1.35;
+    C[1] = p[1] + 0.55 + r * 0.14;
     C[2] = p[2] + Math.sin(a) * r;
-    /* the car stands in the right of the frame: the sheet has the left */
-    const k = this.hud && window.innerWidth > 900 ? 1.35 : 0;
+    const k = r * across * from;
     C[3] = p[0] + Math.sin(a) * -k;
     C[4] = p[1] + 0.62;
     C[5] = p[2] + Math.cos(a) * k;
     this.cams.useQuat = false;
     this.cams.roll = 0;
-    this.cams.fov = 46;
+    this.cams.fov = SIT_FOV;
     this.clock += dt;
     this.fx.frame(this.clock);
     this.tell(p);
@@ -3604,6 +3644,7 @@ export class Drive {
 
   dispose() {
     this.over = true;
+    this.shadows();
     this.dh.guests.eye = null;
     this.dh.guests.busy = false;
     again = this.state === 'garage' || this.state === 'film' ? null : {

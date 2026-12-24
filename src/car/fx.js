@@ -211,7 +211,7 @@ const VERT = /* glsl */ `
           float past = max( lo - road.x, road.x - hi );
           float free = smoothstep( see + 1.1, see + 2.4, far );
           /* a wisp at the tyre itself, or it begins in the middle of the road */
-          float most = max( room * 0.54 + 0.1, past * 1.06 );
+          float most = max( room * 0.54 + 0.24, past * 1.06 + 0.14 );
           float full = r;
           r = mix( min( r, max( 0.0, most ) ), r, free );
           float beside = max( free, smoothstep( 0.55, 1.0, past / max( 0.05, r * 0.94 ) ) );
@@ -648,6 +648,7 @@ export class CarFx {
     this.now = 0;
     this.see = 0;
     this.until = -1;
+    this.onT = {};
     this.puffT = [];
     this.rootM = [];
     /* how deep in it each lens is drawn, and where and when that was */
@@ -827,7 +828,7 @@ export class CarFx {
     this.until = Math.max(this.until, t + life);
   }
 
-  smoke(x, y, z, vx, vz, much, tint = null, other = false) {
+  smoke(x, y, z, vx, vz, much, tint = null, other = false, on = 1) {
     const h = rand();
     /* not as long on Low, where there are fewer of them to hang there */
     let life = (1.2 + 1.9 * much * (0.7 + 0.6 * h)) * (this.apart > 0.04 ? 0.7 : 1);
@@ -839,11 +840,12 @@ export class CarFx {
     if (!other && this.most > 420 && much > 0.45 && rand() < 0.36) {
       life *= 2.1;
     }
+    life *= 0.4 + 0.6 * on;
     /* a tyre that has only begun to let go gives a wisp and not a ball of
      * cloud on its own */
     /* a few big ones among the small, as much cloud between them as if they
      * were all the one size */
-    const size = 0.56 + 0.86 * rand() ** 2;
+    const size = (0.56 + 0.76 * rand() ** 2) * (0.45 + 0.55 * on);
     const skirt = rand() < 0.3;
     this.add(x, y, z, vx * 0.28 + (h - 0.5) * 1.8, skirt ? 0.08 : 0.35 + 0.6 * h, vz * 0.28 + (rand() - 0.5) * 1.8, life,
       (0.22 + 0.34 * much) * size, 0.6 + 4.8 * much, (rand() - 0.5) * 3, other ? -1 : 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
@@ -951,13 +953,21 @@ export class CarFx {
       let t = (this.puffT[key] || 0) - dt;
       /* two cotton balls behind a car that has all but stopped sliding were the
        * end of every slide of the driver's own */
-      if (much > (slot ? 0.1 : 0.2)) {
+      const from = slot ? 0.1 : 0.2;
+      /* A SLIDE BEGINS AS A TRAIL. Its first puffs were a metre apart with
+       * nothing round them, so what every slide began with was a few cotton
+       * balls on the road, and all there was to see of a tyre that slipped for
+       * a moment. For its first half second there are twice as many, and each
+       * is smaller and sooner gone, and they are one thing as they open. */
+      const on = much > from ? Math.min(1, (this.onT[key] || 0) + dt * 1.8) : Math.max(0, (this.onT[key] || 0) - dt * 1.2);
+      this.onT[key] = on;
+      if (much > from) {
         /* as many as were due, each back where the wheel was: a slow screen
          * has the same cloud as a fast one */
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
-          this.smoke(x - vx * back - hx * 0.25, foot + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0);
-          t += Math.max(slot ? 0.038 : (this.apart > 0.04 ? 0.085 : 0.05), this.apart) + 0.05 * (1 - much);
+          this.smoke(x - vx * back - hx * 0.25, foot + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0, on);
+          t += (Math.max(slot ? 0.038 : (this.apart > 0.04 ? 0.115 : 0.066), this.apart) + 0.05 * (1 - much)) * (0.45 + 0.55 * on);
         }
         t = Math.max(t, 0);
       } else {

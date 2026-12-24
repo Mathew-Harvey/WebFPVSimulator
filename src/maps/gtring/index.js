@@ -622,6 +622,8 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
      * (../../game/drift/circuit.js) when the set up page is asked for them */
     wheels: V ? undefined : '',
     only: Boolean(V),
+    /* how far the sharp shadows go: ../downhill/light.js `reach` */
+    shadows: light.reach,
     get kind() {
       return V || this.wheels === 'drift' ? 'drift' : undefined;
     },

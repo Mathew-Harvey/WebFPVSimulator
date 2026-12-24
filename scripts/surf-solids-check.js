@@ -528,9 +528,14 @@ for (const spot of ONLY) {
     for (const [o, m] of was) if (o.matrixWorld.elements.some((v, k) => Math.abs(v - m[k]) > 1e-5)) off.push(o.name || o.type);
     let lost = 0;
     s.traverse((o) => { if (o.parent && o.parent.userData.still && !o.userData.still && o.matrixAutoUpdate) lost += 1; });
-    return { still: was.length, off, lost, scene: s.matrixAutoUpdate };
+    let live = 0;
+    for (const nm of ['props', 'land']) {
+      const g = s.getObjectByName(nm);
+      if (g) g.traverse((o) => { let turns = false; o.traverse((c) => { turns = turns || Boolean(c.userData.turning); }); for (let p = o; p && !turns; p = p.parent) turns = Boolean(p.userData.turning); if (!turns && o.matrixWorldAutoUpdate) live += 1; });
+    }
+    return { still: was.length, off, lost, live, scene: s.matrixAutoUpdate };
   })()`);
-  check('what stands still is where it was left', left.still > 40 && !left.off.length && !left.lost && !left.scene, `${left.still} parts${left.off.length ? `; moved: ${left.off.slice(0, 5).join(', ')}` : ''}${left.lost ? `; ${left.lost} stood in them since` : ''}${left.scene ? '; the scene is worked out again' : ''}`);
+  check('what stands still is where it was left', left.still > 0 && !left.live && !left.off.length && !left.lost && !left.scene, `${left.still} parts${left.live ? `; ${left.live} of the houses and the land are not left` : ''}${left.off.length ? `; moved: ${left.off.slice(0, 5).join(', ')}` : ''}${left.lost ? `; ${left.lost} stood in them since` : ''}${left.scene ? '; the scene is worked out again' : ''}`);
   const errors = page.errors.filter((e) => !/Failed to load resource|ERR_|404/.test(e));
   check('no console errors', !errors.length, errors.slice(0, 2).join(' | '));
   await page.close();

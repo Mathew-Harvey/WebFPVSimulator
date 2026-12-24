@@ -414,14 +414,20 @@ export class CarFx {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
     /* what is new is sent until it has been drawn, not until it was asked
-     * for: two frames of the game can go by for one of the screen */
+     * for: two frames of the game can go by for one of the screen. And only
+     * what was sent is done with: a film's cars leave their smoke after
+     * frame() and before the picture, and with everything called drawn there,
+     * not one puff of theirs ever reached the card (the owner, 2026-12-24:
+     * "there is no smoke from the drift cars tyres") */
     this.mesh.onAfterRender = () => {
-      this.n = 0;
+      this.n -= this.sent;
+      this.sent = 0;
     };
     this.group.add(this.mesh);
     this.next = 0;
     this.lo = 0;
     this.n = 0;
+    this.sent = 0;
     this.now = 0;
     this.see = 0;
     this.until = -1;
@@ -460,13 +466,15 @@ export class CarFx {
       this.sMesh.frustumCulled = false;
       this.sMesh.renderOrder = 0;
       this.sMesh.onAfterRender = () => {
-        this.sN = 0;
+        this.sN -= this.sSent;
+        this.sSent = 0;
       };
       this.group.add(this.sMesh);
     }
     this.sNext = 0;
     this.sFrom = 0;
     this.sN = 0;
+    this.sSent = 0;
     this.sAll = 0;
     if (this.sMesh) {
       this.sMesh.geometry.setDrawRange(0, 0);
@@ -629,6 +637,7 @@ export class CarFx {
     /* nothing drawn, nothing sent: it all goes when there is */
     this.n = Math.min(this.n, this.most);
     if (this.n > 0 && this.mesh.visible) {
+      this.sent = this.n;
       const all = this.n >= this.most;
       for (const [a, w] of [[this.born, 4], [this.go, 4], [this.look, 4], [this.tint, 3]]) {
         a.clearUpdateRanges();
@@ -645,6 +654,8 @@ export class CarFx {
       }
     }
     if (this.sN > 0) {
+      this.sN = Math.min(this.sN, RIBS);
+      this.sSent = this.sN;
       const all = this.sN >= RIBS;
       for (const [a, w] of [[this.sPos, 12], [this.sDark, 4]]) {
         a.clearUpdateRanges();
@@ -667,6 +678,7 @@ export class CarFx {
   clear(road = false) {
     this.born.array.fill(-1e6);
     this.n = this.most;
+    this.sent = 0;
     this.until = -1;
     this.puffT.clear();
     for (const e of this.ends.values()) {
@@ -675,6 +687,7 @@ export class CarFx {
     if (road && this.sMesh) {
       this.sDark.array.fill(0);
       this.sN = RIBS;
+      this.sSent = 0;
     }
   }
 

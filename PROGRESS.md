@@ -84152,3 +84152,6 @@ locks of hair were spikes that came up through the head, two of them behind, and
 the head now, from the crown out, over the brow from a parting and down the back (`crowd.js`, `person`). Nine pieces where there were twelve near to, two where
 there were four far off. GT's nearest people have it too: they are this file's. Looked at in front, behind and from above.
 On Low, and far off on the rest, a cap was a gnome's hat: a tube's end there is one cone, as tall as the end is wide. It comes in before it ends now.
+
+**19:00Z, the bikes: words on the crash pads.** The pads strapped to the trees were the plainest things left beside a track. The middle cushion has a race's own
+words on it (`furniture.js`, `pad`), a quad each in the banners' one draw, and none of a partner's, so their shares are as they were.

@@ -275,8 +275,10 @@ function facing(b, i, all, road) {
 /*
  * The place. `looks` is the district's recipes by building id. Returns the
  * drawing (sheet S), the builder's list (I) and what a check wants to know.
+ * `only(x, z)` keeps the buildings, trees and lamps whose middle it says yes
+ * to; the rest are still there to be looked at (facing).
  */
-export function layout(place, looks) {
+export function layout(place, looks, only = null) {
   const I = new Pole();
   const S = new Sheet();
   const solids = solidsOf(I);
@@ -294,6 +296,9 @@ export function layout(place, looks) {
     const { R, H } = b;
     const cx = (b.box[0] + b.box[2]) / 2;
     const cz = -(b.box[1] + b.box[3]) / 2;
+    if (only && !only(cx, cz)) {
+      continue;
+    }
     S.chunk = chunkName(cx, cz);
     const layers = [];
     b.p.forEach((p, i) => {
@@ -380,12 +385,14 @@ export function layout(place, looks) {
   const r = rng(6160);
   const clear = (x, y) => !all.some((o) => x > o.box[0] - 0.8 && x < o.box[2] + 0.8 && y > o.box[1] - 0.8 && y < o.box[3] + 0.8 && within(o.p, x, y));
   for (const [x, y] of place.trees) {
-    if (clear(x, y)) {
-      plane(I, x, -y, r.range(6.5, 10.5), r);
+    /* its size is drawn from the run of numbers either way */
+    const size = clear(x, y) ? r.range(6.5, 10.5) : 0;
+    if (size && (!only || only(x, -y))) {
+      plane(I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r);
     }
   }
   for (const [x, y] of place.lamps) {
-    if (clear(x, y)) {
+    if (clear(x, y) && (!only || only(x, -y))) {
       lamp(S, I, x, -y);
     }
   }

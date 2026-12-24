@@ -34,6 +34,7 @@ import { planOf, W as FIELD_W, D as FIELD_D } from '../northpole/frame.js';
 import { layout, chunkName } from './plan.js';
 import { sunOver, sunOffset } from './sun.js';
 import { LOOKS } from './looks/fremantle.js';
+import { Ahead, SIZE } from './ahead.js';
 
 /* How far off glazing bars and iron lace are still drawn. */
 const NEAR_R = { medium: 55, high: 75 };
@@ -202,7 +203,11 @@ export async function buildMap(shell, onProgress, options) {
   }
   const place = await res.json();
   const t0 = performance.now();
-  const { S, I, buildings } = layout(place, LOOKS);
+  /* ?ahead: only the square under the start is built here, and the rest as
+   * the pilot flies. A test (scripts/ahead-check.js), not yet the way in. */
+  const flying = new URLSearchParams(globalThis.location ? location.search : '').has('ahead');
+  const home = [Math.floor(SPAWN.x / SIZE) * SIZE, Math.floor(SPAWN.z / SIZE) * SIZE];
+  const { S, I, buildings } = layout(place, LOOKS, flying ? (x, z) => x >= home[0] && x < home[0] + SIZE && z >= home[1] && z < home[1] + SIZE : null);
   const planMs = performance.now() - t0;
   const extra = {
     el: { id: 'earth', type: 'earth' },
@@ -230,9 +235,32 @@ export async function buildMap(shell, onProgress, options) {
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
   const near = props && !low ? nearCull(props, NEAR_R[qualityFor(options && options.quality).id] || NEAR_R.high) : null;
   const lod = props ? lodSwap(props, WHOLE_R[qualityFor(options && options.quality).id] || WHOLE_R.high) : null;
+  let ahead = null;
+  if (flying) {
+    let look = null;
+    props.traverse((o) => {
+      if (!look && o.isMesh && /^props:mm/.test(o.parent.name) && o.material.name === 'sunnyPalette') {
+        look = o.material;
+      }
+    });
+    const group = new THREE.Group();
+    group.name = 'ahead';
+    map.scene.add(group);
+    ahead = new Ahead(place, look, group);
+    ahead.squares.set(`${home[0] / SIZE},${home[1] / SIZE}`, { key: 'home', d: 0, up: {}, data: null, home: true });
+    window.__ahead = () => ahead;
+    const dispose = map.dispose;
+    map.dispose = (...a) => {
+      ahead.dispose();
+      dispose.apply(map, a);
+    };
+  }
   const focus = map.updateShadowFocus;
   map.updateShadowFocus = (target) => {
     focus(target);
+    if (ahead) {
+      ahead.tick(shell.camera.position);
+    }
     if (lod) {
       lod.to(shell.camera.position);
     }

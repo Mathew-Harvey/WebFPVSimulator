@@ -79707,3 +79707,15 @@ Checks this turn, all pass: `npm run check:earth` (new), `lint:preload`, `lint:b
 - Every front is now written twice, whole and as flat shapes, and each 110 m cell shows one or the other by distance (30 m on Low, 70 on Medium, 110 on High, `lodSwap` in `src/maps/earth/index.js`). Both are uploaded before take-off. The edges of window mouldings joined the near-only work.
 - Counts at the same four places: Low 50 to 74 calls and 0.35 to 0.38 M triangles (was 36 to 55 and 0.49 to 0.70 M), inside the town's 0.30 to 0.38 M. Medium 58 to 80 and 0.52 to 0.58 M (was 0.69 to 0.88 M). High with New art style 70 to 93 and 0.55 to 0.60 M (was 0.69 to 0.86 M). LATENCY: 14 to 24 more calls for a third to a half fewer triangles; counts only, not timed on a graphics card.
 - `check:earth` looked at every fifth triangle and so missed things by luck. It looks at all 117,238 now, and found five that a quad flew through: the lace under a verandah's roof, the lace at a balcony's ends, the ends of a loggia, its ceiling, and the temple front's beam. All solid now.
+
+### New streets while flying: a first test, then paused
+
+- `src/maps/earth/worker.js` makes one 66 m square off the main thread; `ahead.js` copies it to the card 64 KB a frame into buffers made before take-off. Only with `?ahead` in the address. Not the way in yet.
+- `npm run check:ahead`, Low, one run on this container (no graphics card): 1,044 frames at half a metre each, 59 squares made in flight, 36.8 MB copied. The code added 0.00 ms in the middle frame, 0.40 ms at the 99th in 100 and 8.8 ms in the worst one. No shader was compiled, no square was reached before it was there, and the pool never ran out.
+- ONE LINE OF IT FAILS: "no buffer made in flight" counts 3, of 492, 656 and 360 bytes. The pool's own are far larger, so these look like something else in the map first seen in flight, but that was not traced. The 8.8 ms frame was not traced either. So this is promising and not a pass.
+- Solids: emptying and refilling the plant's world with the 1,456 solids within 100 m took 0.08 ms in the middle and 0.13 at worst, in Node, through the calls it has now. So new streets may need no module change. Not wired in: with `?ahead` the new streets are not solid yet.
+- Not done with `?ahead`: solids, trees, the New art style, and squares fetched over the network (all of this is one place file already loaded).
+- The check took 92 s, over the minute wanted.
+- PAUSED by the owner, 2026-12-24 06:37Z: "Pause all the work on vr and fly the earth while you focus all token on making this great" (the bike and surf games).
+
+Checks on this tree: `check:earth` and `lint:preload` pass, `check:ahead` has the one failing line above. `npm run verify` not run.

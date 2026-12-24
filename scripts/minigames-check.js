@@ -4101,6 +4101,140 @@ async function sceneHands(map, card, verb) {
  * this is the way in and out, the pages and the words.
  */
 /*
+ * THE ACHIEVEMENTS PAGE (src/ui/minipage.js) from each game's track page, by
+ * the mouse, the keys and a pad, and shut by Escape and by B without leaving
+ * the track page; then one achievement earned in each game by playing it as
+ * the game's own checks do, to see the toast and the kept record.
+ */
+async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
+  const { readFileSync } = await import('node:fs');
+  const open = async () => {
+    const page = await openPage({
+      root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1',
+      seed: [`${readFileSync(new URL('./fakepad-page.js', import.meta.url), 'utf8')}
+        localStorage.setItem('webfpv.settings.v3', JSON.stringify({ hasFlown: true, mode3d: true }));`],
+    });
+    const at = asks(page);
+    await at.until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000);
+    await at.ev("window.__ui.act('gate-games'); return 1;");
+    await at.until("return window.__ui.gatePageNow() === 'games'", 8000);
+    return { page, ...at };
+  };
+  const P = "document.querySelector('.tp-page')";
+  const MP = "document.querySelector('.mp-page')";
+  const GAMES = {
+    car: ['mg-gtring', 'GT_FIRST_LAP'], drift: ['mg-drive', 'DRIFT_FIRST'], bike: ['mg-dhsteps', 'BIKE_FIRST'], surf: ['mg-surf', 'SURF_FIRST'],
+  };
+  for (const game of only) {
+    const [card, id] = GAMES[game];
+    console.log(`achievements: ${game}, from its track page`);
+    const { page, ev, until } = await open();
+    const pad = async (b) => {
+      await ev(`const p = window.__pad; const n = window.__boot ? window.__boot().frames : 0; p.buttons[${b}] = { pressed: true, touched: true, value: 1 };
+        const end = performance.now() + 3000; while (performance.now() < end && window.__boot && window.__boot().frames < n + 2) await new Promise((r) => setTimeout(r, 5));
+        p.buttons[${b}] = { pressed: false, touched: false, value: 0 };
+        const m = window.__boot ? window.__boot().frames : 0; while (performance.now() < end && window.__boot && window.__boot().frames < m + 3) await new Promise((r) => setTimeout(r, 5)); return 1;`);
+      await sleep(60);
+    };
+    const inPage = () => ev(`return Boolean(${P}) && Boolean(${P}.offsetParent);`);
+    const shut = async (how) => {
+      await sleep(250);
+      return [await until(`return !${MP};`, 4000), await inPage(), await ev("return document.activeElement ? document.activeElement.textContent : '';")];
+    };
+    try {
+      await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); u.select(); return 1;`);
+      check(`${game}: the track page is up`, await until(`return Boolean(${P});`, 30000));
+      await sleep(500);
+      const label = await ev("return [...document.querySelectorAll('.tp-page .qp-caption .qp-btn')].map((b) => b.textContent).join(' / ');");
+      check(`${game}: it has an Achievements button before Back`, /Achievements \/ Back$/.test(label), label);
+      /* nothing of the page is fetched until the button is pressed */
+      check(`${game}: nothing of the page is fetched before it is asked for`, await ev("return performance.getEntriesByType('resource').filter((e) => /minipage|miniart/.test(e.name)).length;") === 0);
+      const btn = "[...document.querySelectorAll('.tp-page .qp-btn')].find((b) => b.textContent === 'Achievements')";
+      /* the mouse: a real press where the button is */
+      const at = await ev(`const b = ${btn}.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];`);
+      await page.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at[0], y: at[1], button: 'left', clickCount: 1 }, page.sessionId);
+      await page.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at[0], y: at[1], button: 'left', clickCount: 1 }, page.sessionId);
+      check(`${game}: the mouse opens it, on its own game's tab`, await until(`return Boolean(${MP}) && document.querySelector('.mp-tab.is-on').textContent !== 'All';`, 10000), await ev("const t = document.querySelector('.mp-tab.is-on'); return t ? t.textContent : '';"));
+      await snap(page, `achievements-${game}`);
+      const cards = await ev("return document.querySelectorAll('.mp-card').length;");
+      check(`${game}: with its cards`, cards >= 7, String(cards));
+      await page.tap('Escape');
+      let r = await shut();
+      check(`${game}: Escape shuts it and the track page is still there, the button under the finger`, r[0] && r[1] && r[2] === 'Achievements', JSON.stringify(r));
+      /* the keys: along the buttons to it, and Enter */
+      await ev(`${btn.replace('[...', '[...')}.blur(); document.querySelector('.tp-page .qp-fly').focus(); return 1;`);
+      let got = '';
+      for (let i = 0; i < 8 && got !== 'Achievements'; i += 1) {
+        await page.tap('ArrowRight');
+        await sleep(120);
+        got = await ev("return document.activeElement ? document.activeElement.textContent : '';");
+      }
+      check(`${game}: the arrows reach it`, got === 'Achievements', got);
+      await page.tap('Enter');
+      check(`${game}: Enter opens it`, await until(`return Boolean(${MP});`, 10000));
+      await page.tap('Escape');
+      r = await shut();
+      check(`${game}: and Escape shuts that too, the track page still up`, r[0] && r[1], JSON.stringify(r));
+      /* a pad: A on the focused button, B to shut */
+      await ev('window.__plugPad(); await new Promise((r) => setTimeout(r, 1200)); return 1;');
+      await ev(`${btn}.focus(); return 1;`);
+      await pad(0);
+      check(`${game}: A on it opens it`, await until(`return Boolean(${MP});`, 10000));
+      await pad(1);
+      r = await shut();
+      check(`${game}: B shuts it without leaving the track page`, r[0] && r[1], JSON.stringify(r));
+      await ev(`${btn}.focus(); return 1;`);
+      await pad(0);
+      await until(`return Boolean(${MP});`, 10000);
+      await page.tap('Escape');
+      r = await shut();
+      check(`${game}: and a pad's page shuts by Escape too`, r[0] && r[1], JSON.stringify(r));
+      check(`${game}: the track page still takes B afterwards`, await (async () => { await ev(`document.querySelector('.tp-page .qp-fly').focus(); return 1;`); await pad(1); return until(`return !${P};`, 5000); })());
+      check(`${game}: no page errors so far`, pageErrors(page).length === 0, pageErrors(page).slice(0, 3).join(' | '));
+
+      /* ---- earning one for real, by playing the game the way its own scene does */
+      await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); u.select(); return 1;`);
+      await until(`return Boolean(${P});`, 30000);
+      await sleep(500);
+      await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+      const R = 'const r = window.__ride();';
+      check(`${game}: in the game`, await until(`${R} return Boolean(r && r.state);`, 180000));
+      await sleep(1500);
+      if (game === 'car') {
+        await ev(`${DRIVE} return 1;`);
+        await ev(`${R} r.start(true); return 1;`);
+        await ev('window.__stopAt = (r) => r.player.lap === 2; await window.__lapAt(150); return 1;');
+      } else if (game === 'drift') {
+        await ev(`${R} r.begin('run'); return 1;`);
+        await until(`${R} return r.state === 'run' || r.state === 'count';`, 30000);
+        await sleep(1500);
+        await ev(`${R} r.held = false; r.finish(); return 1;`);
+      } else if (game === 'bike') {
+        await page.tap('Enter');
+        await until(`${R} return !r.sheet;`, 10000);
+        await ev(`${R} r.restart(); r.held = false; r.model.reset(r.course.finishS - 18); r.model.v = 9; r.state = 'run'; r.clockMs = 151000; for (let i = 0; i < 400 && r.state === 'run'; i += 1) { r.frame(1000 / 60, null, false); } return 1;`);
+        check(`${game}: the line is crossed`, await until(`${R} return r.state === 'out' || r.state === 'done';`, 30000), await ev(`${R} return r.state + ' ' + r.clockMs;`));
+      } else {
+        await until(`${R} return Boolean(r.setup) && r.state === 'page';`, 30000);
+        await page.tap('Enter');
+        await until(`${R} return !r.setup;`, 10000);
+        await until(`${R} return r.state === 'tow' || r.state === 'ride';`, 60000);
+        await ev(`${R} const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); const real = r.read;
+          r.read = () => b.think(r.model, 1 / 60, r.t); let n = 0;
+          while (r.state !== 'done' && n < 12000) { r.frame(1000 / 60, null, false); n += 1; if (n % 200 === 0) await new Promise((q) => setTimeout(q, 0)); }
+          r.read = real; return 1;`);
+      }
+      const kept = await until(`const k = JSON.parse(localStorage.getItem('webfpv.mini.v1') || 'null'); return Boolean(k && k.unlocked['${id}']);`, 15000);
+      check(`${game}: playing it kept ${id}`, kept, await ev("return localStorage.getItem('webfpv.mini.v1');"));
+      check(`${game}: and the toast said so`, await until("return Boolean(document.querySelector('.mini-toast'));", 8000));
+      check(`${game}: no page errors`, pageErrors(page).length === 0, pageErrors(page).slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+/*
  * THE TRACK PAGE (src/ui/trackpage.js), which all four games on the ground are
  * entered by: each game's door, by a pad alone, by the keys alone and by
  * touch, a locked track and the free one, a friend's code, a map a player
@@ -4550,6 +4684,9 @@ try {
   if (wanted('anywhere')) await sceneAnywhere();
   if (wanted('anynight')) await sceneNightCars();
   if (wanted('tracks')) await sceneTracks();
+  for (const g of ['car', 'drift', 'bike', 'surf']) {
+    if (wanted('achievements') || only.has(`achievements-${g}`)) await sceneAchievements([g]);
+  }
   if (wanted('gt')) await sceneGt();
   if (wanted('gtsound')) await sceneGtSound();
   if (wanted('away')) await sceneAway();

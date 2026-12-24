@@ -83974,3 +83974,20 @@ From a look at the last push on a real PC, by the thread that has one.
 Latency, by count and not by a clock (no GPU here): smoke coloured pixels as a share of the screen, twelve moments of
 one bend at Hoshizaka in turn with the build before. Low 0.145 to 0.132, most 0.365 to 0.298. High 0.108 to 0.126, most
 0.272 to 0.277. No draw, pass or texture added.
+
+## 2026-12-24, 18:15Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
+
+Mat's "keep critically reviewing your work and improving". Races watched from behind, from the seat and on Low, on nine circuits between them.
+
+- A WARM PAINT'S SHADE. The shade of every car was the hour's violet, and yellow under violet is olive: the driven car was a green one at
+  Mount Banksia. A yellow, an orange, a red and partly a green have a warm shade of their own now (`shadeOf`, `src/maps/gtring/cars.js`).
+- THE MIRRORS WENT WHITE. Their pane was drawn as paint, so it took the sun's highlight, and flat as it is it took it all over at once:
+  a white card with nobody in it, a third of a lap at Golden Ridge. Matte now, and so are the cars in it.
+- TWO WHEELS ON THE GRASS raised dust off all four, the two on the road too, and it was a row of balls. It is off the wheels that are in it,
+  and hangs behind them as one cloud. What is thrown up is the ground's own colour (dark green leaves flew off Reiho's gold grass), dimmer after
+  dark, and at Ardennes, where it has rained, what hangs there is spray.
+
+Latency: no draw, pass or shader more. The shade is a uniform's value, the mirror one number in a sheet painted before the race. On the grass
+the driver's own car leaves twice the puffs on Medium and High, out of the same fixed number of them; on Low as many as before.
+Checked on the tree joined with the release branch: `minigames-check` gt, gthours, gtfilm, gtwheel, gtcrash, gtload, gtshots (one new: dust off
+two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at in stills.

@@ -83409,7 +83409,7 @@ stick later. The words, the band and the paper are page elements, on the grid or
   of the sheet is painted again when the hour is turned in the garage (`lookAgain` in cockart.js, `behind` in gt.js). Nothing of it in a race.
 - `nearest`, asked six thousand times a second by the cars, no longer divides to find its nine neighbours. The same bits come out of it.
 
-CHECKED on this tree, 17:00Z: check:gt on the nine tracks, eight green and Golden Ridge's one above; its `rivals` part again on all nine with
+CHECKED on this tree, 16:15Z: check:gt on the nine tracks, eight green and Golden Ridge's one above; its `rivals` part again on all nine with
 the longer count, 39 each, none failed. minigames-check gt, gtload, gtshots, gtfilm, gtwheel, gttouch, gtcup, gtsound, gthours, gtcrash, fit, gtquad,
 gttrack and controls: none failed (gtquad missed two in a crowd of three browsers and passed alone, 29). check:loud for gtring 9.3 dB over a
 hovering quad, check:filmed 49, together-shots gt all passed against the release branch's board; against the board on main a friend's paint does

@@ -2693,11 +2693,14 @@ export class Drive {
     const t = Math.tan((SIT_FOV / 360) * Math.PI);
     const across = t * (window.innerWidth / Math.max(1, window.innerHeight));
     const from = this.beside();
-    const r = clamp(SIT_LONG / ((1 - from) * 2 * across), 5.6, 11);
+    /* what stands off to one side of a lens is drawn longer than in the middle
+     * of it: without that the tail was under the page in a small window */
+    const off = across * from;
+    const r = clamp((SIT_LONG * (1 + off * off)) / ((1 - from) * 2 * across), 5.6, 11);
     C[0] = p[0] + Math.cos(a) * r;
     C[1] = p[1] + 0.55 + r * 0.14;
     C[2] = p[2] + Math.sin(a) * r;
-    const k = r * across * from;
+    const k = r * off * 0.95;
     C[3] = p[0] + Math.sin(a) * -k;
     C[4] = p[1] + 0.62;
     C[5] = p[2] + Math.cos(a) * k;

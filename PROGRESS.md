@@ -82186,3 +82186,30 @@ What three laps showed that 280 m did not: Assisted met a wall on Hoshizaka at t
 
 The eight teasers of the locked circuits are filmed again on 47ae094d, since five of them cut to the old cockpit. A frame every two
 thirds of a second of each was looked at. The same size as before, 1.3 to 1.6 MB each, and fetched only when a locked track is picked.
+
+## 2026-12-24: what lint:shell's eight red lines were hiding
+
+The bug sweep's last piece. The coordinator (its call, not the owner's) asked for the eight to be recorded again once
+the menus were final, after looking at each. Looking found two faults, both on main as well as here.
+
+- FIXED: on a phone on its side, the freestyle maps page's "Fly this" ran out of the chosen card's panel, and on one
+  667 or 740 wide off the edge of the screen, where nothing scrolls to it. The quad's badge joined a row that was
+  written as one line without it (11 November). On its side the badge is now its drawing and Change, under 760 wide
+  Change alone, and at 568 the row takes two lines. Upright, "Change to whoop" stood 17 px out of the panel: fixed.
+- FIXED: the key hints lay over the firmware bench's last rows and its status line. Every screen clears the frame's
+  bars with its own padding and this one had none at the foot.
+- THE CHECK: it measured freestyle by the menu under the cards, so it said 0 of 45 rows were in sight over a window
+  full of maps. It asks the cards now. New in it: every button of the chosen card is inside its panel at five phone
+  windows, on both rooms. The old page and main each fail eight of those lines; this one passes all.
+
+NOT RECORDED AGAIN, and why: the eight were taken for reference pictures and are not. They are limits, how many
+pixels of a list may lie past its box, and recording today's numbers raises them, which the rules here leave to the
+owner. Seven remain red. The argument for raising them: quad (0 to 312), pilot (678 to 1637), rates (382 to 444),
+pids (52 to 59), fc (3599 to 3687, 52 of it the padding above), tricks (1605 to 1692) and stick help on a phone (124
+to 125) are lists that gained rows since 27 October. Each was opened and looked at: each scrolls, shows that there is
+more, and every row is reached by the keys, which the same check holds. `--record` does it.
+
+What went wrong: the bench was first opened by the check's shortcut, which showed zeros in every field and looked like
+a third fault. Through its own door the values are right.
+
+Latency: no change. Page layout only, on menu screens; nothing in flight reads these rules.

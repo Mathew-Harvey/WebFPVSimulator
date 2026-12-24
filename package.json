@@ -215,6 +215,7 @@
     "check:rounds": "node scripts/rounds-check.js",
     "check:loud": "node scripts/loud-check.js",
     "check:monkey": "node scripts/ride-monkey.js",
+    "check:anyhands": "node scripts/ride-fuzz.js",
     "check:minigames": "node scripts/minigames-check.js",
     "contact:selftest": "node scripts/contact-selftest.js",
     "score:selftest": "node scripts/score-selftest.js",

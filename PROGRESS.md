@@ -81616,10 +81616,12 @@ still left three hills failing, so it was not kept. Three seeds, sixty rides, al
 Covers and teasers are shot again. The achievement pop up had been in the teasers' pictures, and is kept out (`scripts/teaser.js`).
 
 What went wrong: the first cut at the far trees' cost was at the wrong ones, twice (how far out the near ones reach, and how many
-squares there are); hiding each kind in turn found it in a minute. `check:ride` has a time limit that fails on a crowded machine and
-passes alone. The two player check fails on an old board beside it (a missing address), and passes with NET_BOARD at this release's.
+squares there are); hiding each kind in turn found it in a minute. `check:ride`'s limit on a fall's time was of the worst of thirty by the clock,
+which is the first (the engine reading the code) and a crowded machine: it is now the middle one, of the program's own time, and
+three times tighter, 0.5 ms and not 1.6. The two player check fails on an old board beside it (a missing address), and passes with NET_BOARD at this release's.
 
-LATENCY: nothing in the path from the hands to the bike. The fall is worked out only while one is down, 0.6 ms a frame here. Draws
+LATENCY: nothing in the path from the hands to the bike. The fall is worked out only while one is down, 0.1 ms a frame here and 1.3
+at the first fall. Draws
 and triangles: see above, about level, and at most 4 in 100 on the most wooded track on Low, by proxy.
 
 ## 2026-12-24: the car crashes joined, and a race's results stay on the screen

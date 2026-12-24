@@ -7509,5 +7509,8 @@ export default {
 "ynj9nn": "Ganhe uma medalha de downhill com as Assistências em Manual.",
 "u17r4v": "Faça 12 em uma bateria com as Assistências em Manual.",
 "6tuork": "Isso foi um drift. Ponha as Assistências em Meio a meio quando quiser mais ângulo e os pontos que vêm junto.",
-"1jkvlmt": "Você segurou sozinho. Ponha as Assistências em Manual e é tudo seu."
+"1jkvlmt": "Você segurou sozinho. Ponha as Assistências em Manual e é tudo seu.",
+"81ybit": "Mais {0} para a nota {1}.",
+"1vz7qkv": "Onde há mais a ganhar é na curva {0}: põe o nariz perto do poste de dentro.",
+"fkruj5": "Onde há mais a ganhar é na curva {0}: leva a traseira sobre a tinta rosa de fora."
 };

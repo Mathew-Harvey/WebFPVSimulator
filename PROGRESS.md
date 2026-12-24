@@ -82974,3 +82974,22 @@ Latency: no draw, pass or texture fetch is added. Smoke coloured in, behind the 
 
 Checked: check:venues 80, check:filmed 35, minigames-check drive 61, drivesound 17, drivetouch 18, drivecircuit 17, gt 61, gtfilm 27,
 tracks 67, lint:preload, lint:i18n. verify was not run: nothing in the plant, the module or the build is touched.
+
+## 2026-12-24, drifting, the night's third round: a first timer's run
+
+Played as somebody new plays it, by a robot on the keyboard's own path: all or nothing on the keys, a third of a second late,
+aiming at the road ahead. Three tracks, runs and battles. Every one finished with no spin, 41 to 64 of a hundred on the first go,
+and beat the Rookie from in front. What was wrong with it:
+
+- NOTHING WAS SAID ABOUT THEIR FIRST SLIDES. A slide was only called out from 900 points, so somebody new held three in the
+  first twenty seconds and heard about the fifth, at 28 s. The best slide of a run so far is called out now whatever it came to.
+- THE VERDICT SAID "More line" to everybody. It names the bend, counted from the start, whose post or paint was met least over
+  the laps, and what to do there. A bend that was never reached is not named.
+- HOW FAR THE NEXT GRADE IS: one line, which is the reason to press Drive again.
+
+Three new strings in nine languages, a machine's drafts. What went wrong: the first wording was "The most is to be had at bend 2",
+which nobody says.
+
+Latency: none. One sentence is worked out when a run ends; the judge's step is as it was.
+
+Checked: check:drive 2492, minigames-check drive 63, drivetouch 18, drivecircuit 17, drivewheel 30, lint:i18n, lint:preload. verify was not run.

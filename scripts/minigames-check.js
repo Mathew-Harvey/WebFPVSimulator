@@ -5239,7 +5239,7 @@ async function sceneAnywhere() {
     /* what the pause says in the car */
     await ev(`${R} r.act('pause'); return 1;`);
     const inside = await labels(ev);
-    check('its pause is the car\'s, with the quad and the title to go to', /Start again, Set up, Leave, .*Camera, .*Fly the quad/.test(inside) && !/Mini games|Film from/.test(inside), inside);
+    check('its pause is the car\'s, with the quad and the title to go to', /Start again, Set up, Fly the quad, Leave, .*Camera/.test(inside) && !/Mini games|Film from/.test(inside), inside);
     await page.tap('Escape');
     await until("return window.__ui.screen === 'flight'", 5000);
 

@@ -7515,5 +7515,8 @@ export default {
 "ynj9nn": "Hol eine Downhill-Medaille mit Fahrhilfen auf Manuell.",
 "u17r4v": "Hol 12 Punkte in einem Durchgang mit Fahrhilfen auf Manuell.",
 "6tuork": "Das war ein Drift. Stell Fahrhilfen auf Halbe Hilfe, wenn du mehr Winkel willst und die Punkte dafür.",
-"1jkvlmt": "Das hast du selbst gehalten. Stell Fahrhilfen auf Manuell, und alles gehört dir."
+"1jkvlmt": "Das hast du selbst gehalten. Stell Fahrhilfen auf Manuell, und alles gehört dir.",
+"81ybit": "Noch {0} bis Note {1}.",
+"1vz7qkv": "Am meisten ist in Kurve {0} zu holen: die Nase an den Pfosten auf der Innenseite.",
+"fkruj5": "Am meisten ist in Kurve {0} zu holen: das Heck über die rosa Farbe auf der Außenseite."
 };

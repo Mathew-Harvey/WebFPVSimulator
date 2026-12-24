@@ -671,5 +671,8 @@ export default [
 "Hold {0}",
 "Hold {0}: {1}",
 "Hold {0} and let go at a lip to pop. {1} in the air is a backflip.",
-"heat {0}, {1}"
+"heat {0}, {1}",
+"{0} more for grade {1}.",
+"Most to gain at bend {0}: put the nose by the post on the inside of it.",
+"Most to gain at bend {0}: hang the tail over the pink paint on the outside of it."
 ];

@@ -7515,5 +7515,8 @@ export default {
 "ynj9nn": "Gagne une médaille de descente avec les Aides sur Manuel.",
 "u17r4v": "Marque 12 dans une série avec les Aides sur Manuel.",
 "6tuork": "Ça, c'était un drift. Mets Aides sur À moitié quand tu veux plus d'angle, et les points qui vont avec.",
-"1jkvlmt": "Tu l'as tenu toi-même. Mets Aides sur Manuel, et tout est à toi."
+"1jkvlmt": "Tu l'as tenu toi-même. Mets Aides sur Manuel, et tout est à toi.",
+"81ybit": "Encore {0} pour la note {1}.",
+"1vz7qkv": "C'est au virage {0} qu'il y a le plus à gagner : le nez près du piquet à l'intérieur.",
+"fkruj5": "C'est au virage {0} qu'il y a le plus à gagner : l'arrière sur la peinture rose à l'extérieur."
 };

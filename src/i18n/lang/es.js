@@ -7515,5 +7515,8 @@ export default {
 "ynj9nn": "Gana una medalla de descenso con las Ayudas en Manual.",
 "u17r4v": "Saca 12 en una manga con las Ayudas en Manual.",
 "6tuork": "Eso ha sido un derrape. Pon Ayudas en A medias cuando quieras más ángulo y los puntos que da.",
-"1jkvlmt": "Lo has sujetado tú. Pon Ayudas en Manual y será todo tuyo."
+"1jkvlmt": "Lo has sujetado tú. Pon Ayudas en Manual y será todo tuyo.",
+"81ybit": "{0} más para la nota {1}.",
+"1vz7qkv": "Donde más puedes ganar es en la curva {0}: pon el morro junto al poste de dentro.",
+"fkruj5": "Donde más puedes ganar es en la curva {0}: saca la trasera sobre la pintura rosa de fuera."
 };

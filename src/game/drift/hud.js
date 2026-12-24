@@ -55,8 +55,10 @@ const CSS = `
 .dr-kmh { position: absolute; right: 6px; bottom: 2px; text-align: right; font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 9px; }
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }
 .dr-map { position: absolute; left: 22px; bottom: 20px; }
-/* from the seat the corner it was in is the car's own dash, and its name */
-@media not all and (pointer: coarse) { .dr.is-seat .dr-map { bottom: auto; top: 164px; transform-origin: 0 0; } }
+/* from the seat it lies on the passenger's side of the dash, where nothing has
+ * to be read, on a plate of its own: at the top it was over the mirror, and
+ * neither could be made out */
+@media not all and (pointer: coarse) { .dr.is-seat .dr-map { padding: 8px 10px; background: rgba(20,17,32,.86); border: 4px solid var(--i); transform: rotate(-1.2deg); } }
 .dr-map canvas { display: block; }
 .dr-map i { position: absolute; will-change: transform; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }

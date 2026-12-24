@@ -7499,5 +7499,18 @@ export default {
 "1y0mvy4": "Toutes les aides sont déjà coupées",
 "1twb4rs": "Assisté tient la glisse pour toi. Manuel, c’est toi et la voiture. Sur la piste, M en ajoute et N en retire.",
 "xosft3": "L’aide totale freine aux virages. La voiture seule, c’est toi et elle. Sur la piste, M en ajoute et N en retire.",
-
+"1vfuc3x": "Choisir cette vague",
+"zibvc3": "Ton vélo, les aides et la caméra.",
+"1tmdb7a": "Un autre spot, d'autres vagues, tes couleurs et les aides.",
+"e8foxv": "Tes couleurs, les aides et la caméra.",
+"1jbdfxk": "Aides oui ou non",
+"l09sqn": "Gagne une course GT avec les Aides sur Manuel.",
+"n04yrj": "Obtiens A ou mieux avec les Aides sur Manuel.",
+"ynj9nn": "Gagne une médaille de descente avec les Aides sur Manuel.",
+"u17r4v": "Marque 12 dans une série avec les Aides sur Manuel.",
+"6tuork": "Ça, c'était un drift. Mets Aides sur À moitié quand tu veux plus d'angle, et les points qui vont avec.",
+"1jkvlmt": "Tu l'as tenu toi-même. Mets Aides sur Manuel, et tout est à toi.",
+"81ybit": "Encore {0} pour la note {1}.",
+"1vz7qkv": "C'est au virage {0} qu'il y a le plus à gagner : le nez près du piquet à l'intérieur.",
+"fkruj5": "C'est au virage {0} qu'il y a le plus à gagner : l'arrière sur la peinture rose à l'extérieur."
 };

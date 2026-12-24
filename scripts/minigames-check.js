@@ -987,8 +987,18 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const rows = await ev("return window.__ui.items().map((i) => i.label).join(',')");
     check('the pause has the round\'s rows', rows.includes('Change the round') && rows.includes('Leave the round'), rows);
-    await ev("window.__ui.act('fight-leave'); return 1;");
-    check('leaving ends the round', await until('return window.__dogfight() === null', 5000));
+    if (map === 'drift') {
+      await ev("window.__ui.act('fight-leave'); return 1;");
+      check('leaving ends the round', await until('return window.__dogfight() === null', 5000));
+    } else {
+      /* the table's own Leave is the way out of the game, as on the game's results */
+      await ev("window.__ui.act('resume'); return 1;");
+      await ev(`${G} g.takeFrom -= g.takeMs + 1000; window.__filmCut(); return 1;`);
+      await until(`${G} return g.over;`, 10000);
+      await noteThenTable(ev, until);
+      await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Leave').click(); return 1;");
+      check('the table\'s Leave is the Mini games page', await until("const u = window.__ui; return window.__dogfight() === null && u.screen === 'title' && u.gatePageNow() === 'games';", 10000), await ev("const u = window.__ui; return `${u.screen} ${u.gatePageNow()}`;"));
+    }
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -1064,7 +1074,13 @@ async function sceneRide() {
     /* THE SET UP PAGE, before the first ride and by the keys alone. */
     check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 7;`));
     const sheet = await ev("const e = window.__ride().sheet.el; return e ? e.textContent : '';");
-    check('with the track, the kit, the help, the camera, the ghost, which starts off, what it is ridden with and every button, then Ride and the quad', /Track.*Kit.*Help.*Camera.*Beside you.*Nobody.*Controls.*How to play.*Ride.*Film it/s.test(sheet), sheet);
+    check('with the track, the kit, the help, the camera, the ghost, which starts off, what it is ridden with and every button, then Ride and the quad', /Track.*Kit.*Assists.*Camera.*Beside you.*Nobody.*Controls.*How to play.*Ride.*Film it/s.test(sheet), sheet);
+    /* Escape on a set up page lights Leave and only a second press goes: a
+     * set up asked for in the middle of a go was one press from out */
+    await page.tap('Escape');
+    await sleep(500);
+    check('Escape on the set up page lights Leave and stays', await ev(`${R} const b = r && r.sheet && r.sheet.el.querySelector('.gs-acts button.is-on'); return Boolean(b) && /^Leave/.test(b.textContent.trim());`));
+    await ev(`${R} r.sheet.at = r.sheet.s.rows.length; r.sheet.draw(); return 1;`);
     const k0 = await ev(`${R} return r.prefs.kit;`);
     for (let i = 0; i < 9 && !(await ev(`${R} return r.sheet.at === 1;`)); i += 1) {
       await page.tap('ArrowUp');
@@ -1115,7 +1131,7 @@ async function sceneRide() {
     await sleep(900);
     check('the pause holds the clock', await ev(`${R} return r.clockMs;`) === held);
     const rows = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
-    check('and its rows are the ones every game has', PAUSE_ROWS.test(rows) && /Help, Steady cam, Controls, (Your best beside you|Beside you)/.test(rows), rows);
+    check('and its rows are the ones every game has', PAUSE_ROWS.test(rows) && /Assists, Steady cam, Controls, (Your best beside you|Beside you)/.test(rows), rows);
     check('and each says what it is set to', await ev("return [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent === 'Your helmet' && e.offsetParent) && [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent === 'Assisted' && e.offsetParent);"), await ev(`${R} return JSON.stringify(r.pauseValues());`));
     await ev("window.__ui.act('resume'); return 1;");
     await row('ride-cam');
@@ -1193,6 +1209,10 @@ async function sceneRide() {
     check('R is the top of the hill again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden && !r.sheet;`, 5000));
     const snd = await ev(`${R} return r.sound ? Object.keys(r.sound).length : 0;`);
     check('it has its sounds', snd > 0, String(snd));
+    /* The first round gradient a page paints costs a good card 150 to 480 ms
+     * of building, in the middle of whatever shows it. */
+    const round = await ev(`const bad = []; for (const e of document.querySelectorAll('.ride-hud, .ride-hud *')) { for (const w of [null, '::before', '::after']) { const c = getComputedStyle(e, w); if (/conic|radial/.test(c.backgroundImage + c.maskImage)) bad.push(e.className); } } return bad.join();`);
+    check('nothing on the ride\'s screen is a round gradient, which stops the first frame that paints it', round === '', round);
     await row('ride-stop');
     check('Film it is off the bike', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
@@ -1407,12 +1427,13 @@ async function sceneRideEdges() {
     /* THE SLEEVES, from the helmet at every lean: an arm that passes nearer
      * the eye than this is cut open by the lens. A frame at the gate first,
      * or the springs go on from the crash above, at the same spot. */
-    const arm = await ev(`${R} ${steps} const was = r.camMode; const pose = r.model.pose; try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; go(1); r.model.reset(60); r.model.v = 9; r.camMode = 'helmet'; let worst = 9; let where = 0;
-      for (const lean of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { r.model.pose = function (o, l) { const q = pose.call(this, o, l); q.roll = lean; return q; }; r.model.reset(60); r.model.v = 9; r.look.ready = false; go(12);
+    const arm = await ev(`${R} ${steps} const was = r.camMode; const pose = r.model.pose; try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; go(1); r.model.reset(60); r.model.v = 9; r.camMode = 'helmet'; let worst = 9; let where = 0; let tip = 0;
+      for (const lean of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { r.model.pose = function (o, l) { const q = pose.call(this, o, l); q.roll = lean; return q; }; r.model.reset(60); r.model.v = 9; r.look.ready = false; go(12); tip = Math.max(tip, Math.abs(r.look.roll) * 57.3);
         const m = r.bikes.bikes[r.k].mesh.matrix.clone().invert(); const e = r.v3.set(r.cam[0], r.cam[1], r.cam[2]).applyMatrix4(m).toArray();
         for (const side of ['R', 'L']) { const p = [...jointNow('upper' + side)]; const q = [...jointNow('fore' + side)]; const d = q.map((v, i) => v - p[i]); const u = Math.max(0, Math.min(1, d.reduce((t, v, i) => t + v * (e[i] - p[i]), 0) / d.reduce((t, v) => t + v * v, 0))); const n = Math.hypot(...p.map((v, i) => v + d[i] * u - e[i])); if (n < worst) { worst = n; where = lean; } } }
-      return [worst, where]; } finally { performance.now = pn; r.read = real; r.model.pose = pose; r.camMode = was; }`);
+      return [worst, where, tip]; } finally { performance.now = pn; r.read = real; r.model.pose = pose; r.camMode = was; }`);
     check('no sleeve comes through the lens at any lean', arm[0] > 0.24, `${arm[0].toFixed(3)} at a lean of ${arm[1]}`);
+    check('and the head stays nearly level at all of them', arm[2] > 1 && arm[2] < 10, `the horizon tips ${arm[2].toFixed(1)} degrees at the most`);
     /* A car comes and goes while its map stays: its paint is lit when it
      * comes, and let go of when it is thrown away, or every one is kept until
      * the map goes. */
@@ -2213,9 +2234,12 @@ async function sceneDrive() {
       ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
       for (let n = 0; n < 720; n += 1) { r.me.input.throttle = 1; r.frame(16.7, null, false); if (n % 40 === 0) await seen(); if (n === 600) r.prefs.cam = 'seat'; smoke = Math.max(smoke, r.me.pose[22], r.me.pose[23]); }
       for (const k of Object.keys(real)) P[k] = real[k];
+      const C = r.cams.cabin; const q = [...r.me.pose]; const row = () => C.behind.offset.y; const mirror = [];
+      for (const [much, n] of [[0, 200], [1, 40], [0, 200]]) { q[20] = 0.6; q[22] = much; q[23] = much; for (let i = 0; i < n; i += 1) C.set(q, 0.05); mirror.push(row()); }
       delete r.readHands; delete r.hold.step; r.prefs.cam = cam; const at = r.runMs; r.restart();
-      return JSON.stringify({ out, smoke, at });`));
+      return JSON.stringify({ out, smoke, at, mirror });`));
     check('no shader or picture is made in the first slide, nor from the seat', made.out.length === 0 && made.smoke > 0.2 && made.at > 9000, JSON.stringify(made));
+    check('the smoke of a slide is in the mirrors, and gone after it', made.mirror[1] < made.mirror[0] - 0.2 && made.mirror[2] === made.mirror[0], JSON.stringify(made.mirror));
     await until(`${R} return r.state === 'wait';`, 3000);
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
@@ -2284,11 +2308,15 @@ async function sceneDrive() {
     check('on the Manual list, with the Assisted one as it was', await lists() === JSON.stringify([first.v.total, first.v.total, run.total]) && /Manual/.test(panel), await lists());
     /* a middling run is told what cost it the most, and is not told to turn the
      * help down; a car rolling straight smokes from nothing, however fast */
-    const said = JSON.parse(await ev(`${R} const v = { total: 52, line: 17, angle: 20, style: 16, spins: 0, hits: 0 }; const low = r.advice(v);
+    const said = JSON.parse(await ev(`${R} const v = { total: 52, line: 17, angle: 20, style: 16, spins: 0, hits: 0 }; const low = r.advice(v); const bend = [r.advice({ ...v, worst: { kind: 'clip', bend: 3 } }), r.advice({ ...v, worst: { kind: 'zone', bend: 5 } })];
+      const J = r.me.judge; const kept = J.best; const flash = r.hud.flash; const told = []; r.hud.flash = (t) => { told.push(t); };
+      for (const [n, best] of [[320, 320], [300, 320], [950, 2000]]) { J.best = best; J.events.push({ kind: 'bank', n, x: 1 }); r.heardJudge(); } r.hud.flash = flash; J.best = kept;
       const { smokeOf } = await import('/src/car/drawncar.js'); const w = (slide) => smokeOf({ slide, speed: 25, load: 4000, surface: 'tarmac', omega: 80, contact: true });
-      return JSON.stringify([low, r.advice({ ...v, total: 52, line: 38, angle: 3 }), w(1.6), w(11)]);`));
+      return JSON.stringify([low, r.advice({ ...v, total: 52, line: 38, angle: 3 }), w(1.6), w(11), bend, told]);`));
     check('the advice is the weakest of the three', /^More line/.test(said[0]) && /^More angle/.test(said[1]), said.slice(0, 2).join(' | '));
-    check('a tyre smokes for its slide and not for its speed', said[2] === 0 && said[3] > 0.5, said.slice(2).join(' '));
+    check('a tyre smokes for its slide and not for its speed', said[2] === 0 && said[3] > 0.5, said.slice(2, 4).join(' '));
+    check('it names the bend, and what to do there', /bend 3.*post/.test(said[4][0]) && /bend 5.*paint/.test(said[4][1]), said[4].join(' | '));
+    check('the best slide of a run is called out however small, and a lesser one is not', said[5].join(' ') === '+320 +950', said[5].join(' '));
     check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Drift angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
@@ -3350,7 +3378,7 @@ async function sceneSurf() {
     await onePaint(ev);
     check('the set up page is first, with somebody on those waves behind it', await until(`${R} return Boolean(r.setup) && r.state === 'page' && r.people.self.on;`, 10000));
     const sheet = await ev("return document.querySelector('.gs.is-setup').textContent;");
-    check('with the waves, the colours, the help and the camera on it', ['Ryujin Point', 'Set up', 'Waves', 'Heavy', 'Colours', 'Help', 'Assisted', 'Camera', 'Bot quad', 'Film it', 'lets go of the rope'].every((w) => sheet.includes(w)), sheet);
+    check('with the waves, the colours, the help and the camera on it', ['Ryujin Point', 'Set up', 'Waves', 'Heavy', 'Colours', 'Assists', 'Assisted', 'Camera', 'Bot quad', 'Film it', 'lets go of the rope'].every((w) => sheet.includes(w)), sheet);
     await hit(12);
     await hit(12);
     await hit(12);
@@ -4164,6 +4192,12 @@ async function sceneGtLoad() {
       const up = await asks(page).until(`return Boolean(window.__map && window.__map() && window.__map().ready && window.__map().id === '${id}');`, 120000);
       const bad = [...pageErrors(page), ...page.warnings.filter((e) => /GL_INVALID/.test(e))];
       check(`${id} comes up, with no error and nothing refused by the card`, up && bad.length === 0, bad.slice(0, 1).join('').slice(0, 240));
+      /* The sky is painted after all that stands in front of it, and for a week
+       * it went over the clouds too, which leave no depth: no track had one. */
+      const sky = up ? await asks(page).ev(`let dome = null; let heaps = null;
+        window.__mapScene().traverse((o) => { if (o.name === 'comicCumulus') heaps = o; else if (o.material && o.material.uniforms && o.material.uniforms.uTop) dome = o; });
+        return Boolean(dome && heaps && heaps.visible && heaps.parent.visible) && [dome.renderOrder, heaps.renderOrder];`) : null;
+      check('its clouds are drawn after its sky', Boolean(sky) && sky[1] > sky[0], JSON.stringify(sky));
     } finally {
       await page.close();
     }
@@ -5521,7 +5555,7 @@ const LESSONS = {
     order: ['go', 'slide', 'hold', 'hand', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Start again', 'Help on and off', 'Automatic gears', 'Ghost', 'Pause'],
+    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Start again', 'More assists', 'Fewer assists', 'Automatic gears', 'Ghost', 'Pause'],
     glass: ['Steering', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Start again', 'Pause'],
     hud: ['.dr-score', '.dr-slide', '.dr-dial', '.dr-map', '.dr-t-gas', '.dr-t-brake', '.dr-t-hand', '.dr-t-cam', '.dr-t-again', '.touch-pause'],
   },
@@ -5538,7 +5572,7 @@ const LESSONS = {
     order: ['go', 'steer', 'brake', 'jump', 'pump', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Pedal', 'Brake', 'Steer left', 'Steer right', 'Jump, and pump the dips', 'Backflip, in the air', 'Whip left', 'Whip right', 'Camera', 'Start again', 'Help on and off', 'Your best beside you', 'Steady cam', 'Pause'],
+    keys: ['Pedal', 'Brake', 'Steer left', 'Steer right', 'Jump, and pump the dips', 'Backflip, in the air', 'Whip left', 'Whip right', 'Camera', 'Start again', 'Assists on and off', 'Your best beside you', 'Steady cam', 'Pause'],
     glass: ['Pedal', 'Brake', 'Steering', 'Jump, and pump the dips', 'Backflip, in the air', 'Camera', 'Start again', 'Pause'],
     hud: ['.ride-top', '.ride-strip', '.ride-gauge', '.ride-t-pedal', '.ride-t-brake', '.ride-t-hop', '.ride-t-again', '.ride-t-cam', '.touch-pause'],
   },

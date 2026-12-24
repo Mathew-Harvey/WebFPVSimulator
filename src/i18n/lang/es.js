@@ -7499,5 +7499,18 @@ export default {
 "1y0mvy4": "Ya no queda ninguna ayuda",
 "1twb4rs": "Asistido sostiene el derrape por ti. Manual es tú y el coche. En la pista, M da más y N menos.",
 "xosft3": "La ayuda total frena en las curvas. Solo el coche es eso: tú y el coche. En la pista, M da más y N menos.",
-
+"1vfuc3x": "Elegir esta ola",
+"zibvc3": "Tu bici, las ayudas y la cámara.",
+"1tmdb7a": "Otro spot, otras olas, tus colores y las ayudas.",
+"e8foxv": "Tus colores, las ayudas y la cámara.",
+"1jbdfxk": "Ayudas sí o no",
+"l09sqn": "Gana una carrera GT con las Ayudas en Manual.",
+"n04yrj": "Saca una A o más con las Ayudas en Manual.",
+"ynj9nn": "Gana una medalla de descenso con las Ayudas en Manual.",
+"u17r4v": "Saca 12 en una manga con las Ayudas en Manual.",
+"6tuork": "Eso ha sido un derrape. Pon Ayudas en A medias cuando quieras más ángulo y los puntos que da.",
+"1jkvlmt": "Lo has sujetado tú. Pon Ayudas en Manual y será todo tuyo.",
+"81ybit": "{0} más para la nota {1}.",
+"1vz7qkv": "Donde más puedes ganar es en la curva {0}: pon el morro junto al poste de dentro.",
+"fkruj5": "Donde más puedes ganar es en la curva {0}: saca la trasera sobre la pintura rosa de fuera."
 };

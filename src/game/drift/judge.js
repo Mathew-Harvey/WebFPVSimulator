@@ -61,6 +61,11 @@ export const tenth = (n) => Math.round(n * 10) / 10;
 
 export const GRADES = [[90, 'S'], [80, 'A'], [68, 'B'], [54, 'C'], [38, 'D'], [0, 'E']];
 export const gradeOf = (n) => GRADES.find((g) => n >= g[0])[1];
+/* The next one up and how far off it is, or null at the top. */
+export const nextGrade = (n) => {
+  const up = GRADES.filter((g) => g[0] > n).pop();
+  return up ? { grade: up[1], more: tenth(up[0] - n) } : null;
+};
 
 export class Judge {
   constructor(course) {
@@ -390,6 +395,18 @@ export class Judge {
       line += Math.min(1, this.sum[i] / laps);
     }
     line = n ? line / n : clamp(this.slideT / Math.max(1, this.cornerT), 0, 1);
+    /* where the most of it is still to be had: the bend, counted from the
+     * start as a driver counts them, whose post or paint was met least. Only
+     * what was driven by, or a run cut short is told of a bend it never saw */
+    let worst = null;
+    let left = 0.25;
+    for (let i = 0; i < n; i += 1) {
+      const lost = 1 - Math.min(1, this.sum[i] / laps);
+      if (this.paid[i] >= 0 && lost > left) {
+        left = lost;
+        worst = { kind: this.C.marks[i].kind, bend: this.bendOf(this.C.marks[i].corner) };
+      }
+    }
     const T = Math.max(0.5, this.cornerT);
     const angle = clamp((this.angleT / T) * 1.22, 0, 1);
     const speed = clamp((this.speedT / T - 0.45) / 0.5, 0, 1);
@@ -406,8 +423,19 @@ export class Judge {
     const F = tenth(fine);
     const total = tenth(clamp(L + A + S - F, 0, 100));
     return {
-      total, line: L, angle: A, style: S, fine: F, share: k, grade: gradeOf(total), points: this.points, best: this.best, topAngle: this.topAngle, topSpeed: this.topSpeed, longest: this.longest, links: this.links, door: this.doorT, spins: this.spins, hits: Math.floor(this.hits),
+      total, worst, line: L, angle: A, style: S, fine: F, share: k, grade: gradeOf(total), points: this.points, best: this.best, topAngle: this.topAngle, topSpeed: this.topSpeed, longest: this.longest, links: this.links, door: this.doorT, spins: this.spins, hits: Math.floor(this.hits),
     };
+  }
+
+  /* A corner's number on the way round from the start. */
+  bendOf(i) {
+    const { C } = this;
+    const from = (c) => {
+      const d = c.apex - C.startS;
+      return C.closed ? ((d % C.length) + C.length) % C.length : d;
+    };
+    const at = from(C.corners[i]);
+    return C.corners.filter((c) => from(c) <= at).length;
   }
 
   /* A chase: half the run, half how close it was sat and copied. */

@@ -1422,7 +1422,7 @@ export class Surf {
           name: 'Colours', value: KIT_NAMES[kit], paints: KITS.map((k) => `linear-gradient(90deg, ${css(k.suit)} 50%, ${css(k.board)} 50%)`), paint: kit, turn: (d) => this.wear(round(KITS.map((k, i) => i), kit, d)),
         },
         {
-          name: 'Help',
+          name: 'Assists',
           value: MODE_NAMES[this.mode],
           small: this.mode === 'assist' && this.net < 0.7 ? MODE_SAYS.less : MODE_SAYS[this.mode],
           turn: () => {

@@ -153,6 +153,7 @@ function surfBest(t) {
  *   name      over the title
  *   title     what is being picked, in two halves
  *   doors     the words on the ways to play it: `self`, `friends`, `film`
+ *   pick      the button where only a track is wanted, if not "Pick this track"
  *   made      the way onto maps and tracks players made, `wheels` as the
  *             shell's driveHere takes them; left out where there is none
  *   last()    the track last played, if the game keeps that itself
@@ -200,6 +201,7 @@ export const GAMES = {
   surf: {
     name: 'Big wave',
     title: ['Pick your', 'wave'],
+    pick: 'Pick this wave',
     doors: { self: 'Surf it yourself', friends: 'Surf with friends', film: 'Film it' },
     last: () => (read('webfpv.surf.v1', {}) || {}).spot,
     plan: (t) => TRACK_PLANS[t.id] || null,
@@ -639,7 +641,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       best.classList.toggle('is-none', !has);
       best.textContent = off ? tr('In webFPV on Steam') : (has ? has.text : tr('Not tried yet'));
       paintRows(kind, t, list, i);
-      goBtn.textContent = off ? tr(LOCKED_GO) : tr(kind === 'made' ? 'Choose a map' : (trackOnly ? 'Pick this track' : G.doors.self));
+      goBtn.textContent = off ? tr(LOCKED_GO) : tr(kind === 'made' ? 'Choose a map' : (trackOnly ? G.pick || 'Pick this track' : G.doors.self));
       friends.classList.toggle('is-off', off || kind === 'made');
       /* a map anybody may fly is filmed whoever may drive on it */
       film.classList.toggle('is-off', kind !== 'track' || Boolean(lockedMap(t.map)));

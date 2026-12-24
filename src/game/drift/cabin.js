@@ -215,13 +215,17 @@ function openShell(B, f, s0, hx) {
 }
 
 /* The road behind, for the mirrors: flat shapes and an ink line, in the air's
- * own colours. */
-function roadBehind({ uCarSky, uCarLow }) {
+ * own colours and the place's own leaves. Four of it one over the other: the
+ * road, the first of the smoke, and two of all the smoke there is, which take
+ * turns while the tail is out (Cabin.set), as a cloud is drawn on paper. */
+const BEHIND = 4;
+function roadBehind({ uCarSky, uCarLow }, leaf) {
   const cv = document.createElement('canvas');
-  cv.width = 768;
-  cv.height = 192;
+  const W = 768;
+  const H = 192;
+  cv.width = W;
+  cv.height = H * BEHIND;
   const c = cv.getContext('2d');
-  const [W, H] = [cv.width, cv.height];
   const hor = H * 0.54;
   const mix = (a, hex, u) => `#${a.clone().lerp(new THREE.Color(hex), u).getHexString()}`;
   const sky = uCarSky.value;
@@ -253,7 +257,7 @@ function roadBehind({ uCarSky, uCarLow }) {
     c.beginPath();
     c.arc(x, y, r + 1.8, 0, 7);
     c.fill();
-    c.fillStyle = mix(sky, [0x2f5a35, 0x3c6d34, 0x274b3a][Math.floor(rnd() * 3)], 0.86);
+    c.fillStyle = mix(sky, leaf[Math.floor(rnd() * 3)], 0.86);
     c.beginPath();
     c.arc(x, y, r, 0, 7);
     c.fill();
@@ -277,12 +281,46 @@ function roadBehind({ uCarSky, uCarLow }) {
   band(0.18, 0.4, 'rgba(20,18,31,.45)');
   c.fillStyle = ink;
   c.fillRect(0, hor - 1, W, 2);
+  for (let n = 1; n < BEHIND; n += 1) {
+    c.save();
+    c.beginPath();
+    c.rect(0, H * n, W, H);
+    c.clip();
+    c.drawImage(cv, 0, 0, W, H, 0, H * n, W, H);
+    /* a heap from the road up, its ink first and its light last */
+    const heap = [];
+    const many = n === 1 ? 9 : 26;
+    for (let i = 0; i < many; i += 1) {
+      const u = (i + 0.5) / many;
+      const x = W / 2 + (u - 0.5) * (n === 1 ? 210 : 640) + (rnd() - 0.5) * 30;
+      const top = Math.sin(Math.PI * u) ** 0.5;
+      const r = (n === 1 ? 17 : 34) * (0.7 + 0.6 * rnd());
+      heap.push([x, H * n + H * 0.86 - (n === 1 ? 30 : 92) * top * (0.35 + 0.65 * rnd()), r]);
+    }
+    const lay = (fill, grow, dx, dy) => {
+      c.fillStyle = fill;
+      for (const [x, y, r] of heap) {
+        c.beginPath();
+        c.arc(x + dx * r, y + dy * r, Math.max(1, r * (1 + grow)), 0, 7);
+        c.fill();
+      }
+      if (n > 1) {
+        c.fillRect(W / 2 - 300, H * n + H * 0.72, 600, H * 0.28);
+      }
+    };
+    lay(ink, 0.1, 0, 0);
+    lay(mix(sky, 0xaea4cc, 0.8), 0, 0, 0);
+    lay(mix(sky, 0xf4efe6, 0.9), -0.2, -0.12, -0.16);
+    c.restore();
+  }
   return cv;
 }
 
 export class Cabin {
-  constructor(car) {
+  /* `leaf`: three colours of what grows round the place it is driven at */
+  constructor(car, leaf = null) {
     this.car = car;
+    this.leaf = leaf || [0x2f5a35, 0x3c6d34, 0x274b3a];
     const B = car.body;
     const spec = DRIFT_CARS[B.id] || DRIFT_CARS.r32;
     this.spec = spec;
@@ -608,7 +646,11 @@ export class Cabin {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(ix);
     this.mine.push(g);
-    this.behind = new THREE.CanvasTexture(roadBehind(car.material.userData.car));
+    this.behind = new THREE.CanvasTexture(roadBehind(car.material.userData.car, this.leaf));
+    this.behind.repeat.y = 0.98 / BEHIND;
+    this.haze = 0;
+    this.hazeT = 0;
+    this.inMirror(0);
     this.behind.colorSpace = THREE.SRGBColorSpace;
     this.behind.generateMipmaps = false;
     this.behind.minFilter = THREE.LinearFilter;
@@ -720,6 +762,11 @@ export class Cabin {
     h.q.setFromRotationMatrix(M).premultiply(this.tilt.quaternion);
   }
 
+  /* which of the four pictures of the road behind is in the mirrors */
+  inMirror(n) {
+    this.behind.offset.y = (BEHIND - 1 - n + 0.01) / BEHIND;
+  }
+
   /* `p` the car's pose, `K` what the driver is doing: hand, boost, rim (null
    * for a car that is only being watched). */
   set(p, dt, K = null) {
@@ -743,6 +790,12 @@ export class Cabin {
     this.wheel.rotation.x = rim;
     /* the road behind runs back the way the car came, not the way it looks */
     this.behind.offset.x = clamp(-0.43 * p[20] * Math.min(1, p[21] / 5), -0.3, 0.3);
+    /* and what the back tyres have thrown up is over it, gone a while after
+     * they have stopped */
+    const much = Math.max(p[22], p[23]) * Math.min(1, Math.abs(p[20]) * 4);
+    this.haze += (much - this.haze) * Math.min(1, dt * (much > this.haze ? 3.2 : 0.7));
+    this.hazeT += dt;
+    this.inMirror(this.haze > 0.34 ? 2 + (Math.floor(this.hazeT * 5) % 2) : Number(this.haze > 0.1));
 
     const turn = (k, u) => {
       this.needles[k].rotation.z = -(SWEEP[0] + (SWEEP[1] - SWEEP[0]) * clamp(u, 0, 1));

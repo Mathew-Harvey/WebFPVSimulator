@@ -71,6 +71,8 @@ export const ANKLE = [-0.105, 0.112, 0.004];
 export const WRIST = [-0.068, 0.038, -0.004];
 export const NECK = [0.075, 0.075, 0];
 export const SKULL = [0.06, 0.128, 0];
+/* how thick an arm is to the rider whose it is */
+const SLIM = 0.76;
 const SADDLE = 0.925;
 
 const N = BONES.length;
@@ -423,8 +425,19 @@ export function stand(M, p, steer = 0, roll = 0) {
       }
     }
     within(shoJ, wri[i], (UPPER + FORE) * 0.99);
-    /* the outside elbow up behind its grip and the inside arm down the bike */
-    limb(M, at(BONE.upperR + i), at(BONE.foreR + i), shoJ, wri[i], UPPER, FORE, -0.42, -0.55 + 0.75 * p.elbows * (1 - 0.35 * Math.abs(p.knees)) - s * p.knees * 0.16, s * 0.95, 1, J);
+    /* the elbow out over its grip and hung from the shoulder, the outside one
+     * the higher. Held up at the shoulder's height instead, both arms stood
+     * straight out to the sides from behind, and nobody rides like that. */
+    limb(M, at(BONE.upperR + i), at(BONE.foreR + i), shoJ, wri[i], UPPER, FORE, -0.4, -0.9 + 0.4 * p.elbows - s * p.knees * 0.16, s * 0.7, 1, J);
+    if (p.inside) {
+      /* an arm a foot from the eye is drawn half as wide again as it is felt
+       * to be, so that eye is given thinner ones */
+      for (const o of [at(BONE.upperR + i), at(BONE.foreR + i)]) {
+        for (let k = 4; k < 11; k += 1) {
+          M[o + k] *= SLIM;
+        }
+      }
+    }
   }
   return M;
 }

@@ -361,6 +361,20 @@ export class SetupSheet {
     this.at = null;
     this.fitted = () => this.fit();
     window.addEventListener('resize', this.fitted);
+    /* A page asked for from the pause is drawn while the pause still hides
+     * it, and measured then it fits anything: it kept one column with half
+     * its rows behind the buttons. Measured again when it comes into sight. */
+    if (typeof ResizeObserver === 'function') {
+      let seen = false;
+      this.watch = new ResizeObserver(() => {
+        const now = Boolean(this.el) && this.el.clientHeight > 0;
+        if (now && !seen) {
+          this.fit();
+        }
+        seen = now;
+      });
+      this.watch.observe(this.el);
+    }
     document.body.classList.add('is-setup');
     this.draw();
     openPadKeys(this.el, (code) => this.key(code));
@@ -585,6 +599,11 @@ export class SetupSheet {
       const m = make('div', 'gs-acts gs-more');
       more.forEach((b, i) => {
         const w = press(b.label, b.act, this.at === g + 1 + i ? 'is-on' : '');
+        if (b.act === pageShell.leave) {
+          /* the letter on it, as on the results */
+          w.dataset.key = 'Esc';
+          w.dataset.pad = padFaces(standardPad()).b;
+        }
         if (b.mark) {
           w.append(b.mark);
         }
@@ -724,7 +743,20 @@ export class SetupSheet {
       if (!pageShell.leave || pageShell.room()) {
         return false;
       }
-      pageShell.leave();
+      /* As on the results: Escape or B puts the light on Leave and the second
+       * press goes. A set up page asked for in the middle of a go was one
+       * press from throwing the player out of the game. */
+      const i = (this.s.more || []).findIndex((m) => m.act === pageShell.leave);
+      if (i < 0 || this.at === g + 1 + i) {
+        pageShell.leave();
+      } else {
+        this.at = g + 1 + i;
+        this.draw();
+        const on = this.el.querySelector('.gs-acts button.is-on');
+        if (on) {
+          on.scrollIntoView({ block: 'nearest' });
+        }
+      }
     } else {
       return false;
     }
@@ -735,6 +767,9 @@ export class SetupSheet {
     if (this.el) {
       closePadRow(this.el);
       window.removeEventListener('resize', this.fitted);
+      if (this.watch) {
+        this.watch.disconnect();
+      }
       this.el.remove();
       /* the lists lie over a set up page that is still there */
       document.body.classList.toggle('is-setup', Boolean(document.querySelector('.gs.is-setup')));

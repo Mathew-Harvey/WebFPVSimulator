@@ -53,7 +53,9 @@ import {
 } from './help.js';
 import { Hold, MOST, foot } from './hold.js';
 import { Levels, roadKey } from './levels.js';
-import { Judge, seatMarks, SLIDE, tenth } from './judge.js';
+import {
+  Judge, nextGrade, seatMarks, SLIDE, tenth,
+} from './judge.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
@@ -360,7 +362,7 @@ export class Drive {
     this.group = new THREE.Group();
     this.group.name = 'drive';
     (env.scene || dh.map.scene).add(this.group);
-    this.fx = dh.fxFor(this.lite ? 200 : 420);
+    this.fx = dh.fxFor(this.lite ? 200 : 700);
     this.group.add(this.fx.group);
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
@@ -1676,7 +1678,7 @@ export class Drive {
       if (late) {
         line('Out of time. A run is worth as much of the road as was driven.');
       } else if (!pb) {
-        line(was ? `Best ${mark(was)}` : (v.line + v.angle + v.style > 8 ? 'The faults took all of it. What it was worth without them is below.' : 'Get it sideways to score'));
+        line(was ? trf('Best {0}', mark(was)) : (v.line + v.angle + v.style > 8 ? 'The faults took all of it. What it was worth without them is below.' : 'Get it sideways to score'));
       }
       /* not 'Angle' alone: that is a flight mode's name, and stays English */
       const three = bars([['Line', v.line, 40, best.line], ['Drift angle', v.angle, 30, best.angle], ['Style', v.style, 30, best.style]]);
@@ -1685,6 +1687,10 @@ export class Drive {
         ['Points', big(v.points)], ['Best slide', big(v.best)], ['Most angle', `${Math.round(v.topAngle * 57.3)}\u00b0`],
         ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.door > 0.5 ? [['On the door', `${v.door.toFixed(1)} s`]] : []), ...(v.fine ? [['Faults', `-${mark(v.fine)}`]] : []),
       ]));
+      const next = nextGrade(v.total);
+      if (next && v.total > 8) {
+        line(trf('{0} more for grade {1}.', mark(next.more), next.grade));
+      }
       line(this.advice(v));
       right.append(three);
       if (this.friends()) {
@@ -1791,13 +1797,14 @@ export class Drive {
      * the next step down and never two */
     const good = v.total >= 60 && !v.spins && v.hits < 2 && this.mode !== 'battle';
     if (good && this.helped === true) {
-      return 'That was a drift. Set Help to Halfway when you want more angle, and the points that come with it.';
+      return 'That was a drift. Set Assists to Halfway when you want more angle, and the points that come with it.';
     }
     if (good && this.helped === 'half') {
-      return 'You held that yourself. Set Help to Manual, and it is all yours.';
+      return 'You held that yourself. Set Assists to Manual, and it is all yours.';
     }
     const miss = [
-      [40 - v.line, 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'],
+      [40 - v.line, !v.worst ? 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'
+        : trf(v.worst.kind === 'clip' ? 'Most to gain at bend {0}: put the nose by the post on the inside of it.' : 'Most to gain at bend {0}: hang the tail over the pink paint on the outside of it.', v.worst.bend)],
       [(30 - v.angle) * 1.15, 'More angle: throw it in harder, and hold it with the gas and not with the wheel.'],
       [30 - v.style, 'More style: link the bends without straightening up, and keep the speed in.'],
       [v.spins ? 16 : 0, 'It came right round: off the gas and steer the way you slide as soon as it feels too far.'],
@@ -2972,7 +2979,9 @@ export class Drive {
           S && S.cheer(false);
           break;
         case 'bank':
-          if (e.n > 900) {
+          /* and the best of a run so far whatever it came to, or somebody new
+           * holds their first slide and is told nothing */
+          if (e.n > 900 || (e.n > 150 && e.n >= J.best)) {
             this.say(`+${big(e.n)}`, e.x > 1 ? `x${Math.floor(e.x)}` : '', '', 950);
             S && S.event('bank');
             S && S.cheer(e.n > 6000);
@@ -3164,7 +3173,7 @@ export class Drive {
 
   seated() {
     if (!this.cabin) {
-      this.cabin = new Cabin(this.drawn.me);
+      this.cabin = new Cabin(this.drawn.me, this.dh.leaf);
       this.cabin.show(false);
       this.cams.cabin = this.cabin;
     }

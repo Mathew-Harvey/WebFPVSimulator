@@ -1505,9 +1505,11 @@ async function sceneRideEdges() {
  * makes one is counted at the GL itself, from the press of Ride (the bars' own
  * program was linked there once), down the whole hill, over the line into the edit,
  * and through the start of a second run, with the ghost of the first in it.
+ * The third hill starts above its trees, so what draws a wood's shadow is first
+ * wanted on the way down.
  */
 async function sceneRideLoads() {
-  for (const [map, gfx] of [['dhsteps', 'high'], ['dhridge', 'low']]) {
+  for (const [map, gfx] of [['dhsteps', 'high'], ['dhridge', 'low'], ['dhedel', 'high']]) {
     console.log(`rideloads: ${map} on ${gfx}`);
     const page = await openPage({
       root: ROOT,
@@ -1515,7 +1517,7 @@ async function sceneRideLoads() {
       height: 180,
       url: `/index.html?map=${map}&fly=1&unlock=1`,
       /* the ridge is the Steam edition's */
-      seed: [...(map === 'dhridge' ? [STEAM_SEED] : []), `localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false }));
+      seed: [...(map === 'dhsteps' ? [] : [STEAM_SEED]), `localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false }));
         window.__made = [];
         for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D', 'bufferData']) {
           const real = WebGL2RenderingContext.prototype[k];
@@ -1532,6 +1534,14 @@ async function sceneRideLoads() {
       await answerQuadPicker(page, 60000).catch(() => {});
       await until("return window.__ui.screen === 'flight' && getComputedStyle(document.getElementById('loading')).display === 'none'", 60000);
       check('it is drawn at the graphics asked for', await ev(`return window.__map().graphics === '${gfx}' || window.__ui.settings.graphics === '${gfx}';`));
+      /* the dome is drawn last of all that is behind, and went over the heaped
+       * clouds, which leave no depth: no hill had one to be seen */
+      const sky = await ev(`let dome = null; let heaps = null; window.__mapScene().traverse((o) => { if (o.name === 'comicCumulus') heaps = o; else if (o.material && o.material.uniforms && o.material.uniforms.uTop) dome = o; }); return Boolean(dome && heaps && heaps.visible && heaps.parent.visible) && [dome.renderOrder, heaps.renderOrder];`);
+      check('its clouds are drawn after its sky', Boolean(sky) && sky[1] > sky[0], JSON.stringify(sky));
+      /* the holes in a wood's shadow go in after the trees and before the
+       * rest of what casts, or they are cut out of a rider's shadow too */
+      const casts = await ev(`const l = []; window.__mapScene().traverse((o) => { if (o.isMesh && o.castShadow) l.push(o.name); }); const at = l.indexOf('sun flecks boards'); return { at, trees: l.lastIndexOf('tree shades boards'), all: l.length };`);
+      check(gfx === 'low' ? 'Low has no such holes to draw' : 'the sun through the trees is put in straight after them', gfx === 'low' ? casts.at < 0 : (casts.trees < 0 ? casts.at < 0 : casts.at === casts.trees + 1 && casts.trees < casts.all - 2), JSON.stringify(casts));
       await ev("window.__ui.onRide('start'); return 1;");
       await until('return Boolean(window.__ride())', 20000);
       await sleep(2500);

@@ -665,7 +665,7 @@ export function buildFolk(people, watch, near, { low = false, cold = false } = {
         objectNormal = fkTurn( objectNormal, fkA );`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
-          vFkL = aWhat.x > 6.5 && aWhat.x < 7.5 ? position - aPin : position;
+          vFkL = aWhat.x > 2.5 && ( aWhat.x < 3.5 || ( aWhat.x > 6.5 && aWhat.x < 7.5 ) ) ? position - aPin : position;
           vFkWhat = aWhat.x;
           vFkSelf = aSelf.xw;
           float k = aSelf.x;
@@ -731,12 +731,21 @@ float fkAt( float v ) { float w = max( fwidth( v ), 1e-4 ) * 0.7; return smooths
       pen = max( pen, fkAt( 0.0034 - abs( y - 1.055 ) ) * fkAt( 0.016 - abs( z - 0.032 ) ) );
       pen = max( pen, fkAt( 0.009 - length( vec2( z, y - 0.985 ) ) ) );
       pen = max( pen, fkAt( 0.0045 - abs( y - 1.372 - z * 0.12 ) ) * fkAt( 0.034 - abs( z - 0.06 ) ) );
-      c *= 1.0 - 0.42 * pen * step( 0.02, p.x );
+      pen *= step( 0.02, p.x );
+      /* and a back: down the middle of it, and round under each shoulder */
+      float back = fkAt( 0.0036 - z ) * fkAt( 0.13 - abs( y - 1.15 ) );
+      back = max( back, fkAt( 0.0042 - abs( length( vec2( ( z - 0.075 ) * 1.25, y - 1.285 ) ) - 0.062 ) ) * step( y, 1.268 ) * step( z, 0.12 ) );
+      pen = max( pen, back * step( p.x, -0.02 ) );
+      c *= 1.0 - 0.42 * pen;
     } else if ( vFkWhat > 8.5 ) {
       c = mix( c, vec3( 0.96, 0.92, 0.84 ), fkAt( fract( p.x * 5.0 ) - 0.6 ) );
     } else if ( vFkWhat > 2.5 && vFkWhat < 3.5 ) {
-      /* the light round the crown of it */
-      c += ( c * 0.8 + 0.03 ) * fkAt( 0.35 * fract( p.z * 23.0 ) - abs( fract( p.y * 5.2 ) - 0.42 ) * 4.0 );
+      /* the light round the crown of it, in one torn ring, and the pen down
+       * the length of it */
+      float q = atan( p.z, p.x + 0.001 );
+      float ring = 0.225 + 0.012 * sin( q * 9.0 ) + 0.006 * sin( q * 23.0 );
+      c += ( c * 0.8 + 0.03 ) * fkAt( 0.011 + 0.007 * sin( q * 17.0 ) - abs( p.y - ring ) );
+      c *= 1.0 - 0.3 * fkAt( 0.07 - abs( fract( q * 4.5 + p.y * 0.6 ) - 0.5 ) ) * step( p.y, 0.2 );
     }
     diffuseColor.rgb = c;
   }`);

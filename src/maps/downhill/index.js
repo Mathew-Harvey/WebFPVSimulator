@@ -459,6 +459,10 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   const stands = real ? real.stands({ low, tier, anisotropy }) : { still: woods ? [woods.group] : [], near: [], wear: woods ? woods.wear : null };
   if (stands.still.length) {
     map.scene.add(...stands.still, ...stands.near);
+    /* the trees cast before anything else does, because the holes in a wood's
+     * shadow are put back over them (fleckMesh, ./light.js) */
+    const { children } = map.scene;
+    children.unshift(children.splice(children.indexOf(stands.still[0]), 1)[0]);
   }
   if (real) {
     map.setCullRadius(real.seen[tier]);

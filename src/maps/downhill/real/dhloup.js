@@ -28,7 +28,6 @@
 import data from './dhloup.data.js';
 import place from './dhloup.place.js';
 import flights from './dhloup.run.js';
-import { stepBack } from './build.js';
 
 /* The lip of the last leap. A flight is written down from where the wheels
  * left, a bike's length before it, and the hole begins at the lip. */
@@ -297,7 +296,7 @@ export const SPEC = {
               continue;
             }
             const q = { x: p.x, y, z: p.z };
-            stepBack(K, w, side, off, q);
+            K.stepBack(w, side, off, q);
             B.people.push({ ...q, cheer: false, asked: [p.x, p.z] });
             B.cap('dhNavy', [q.x, q.y + 0.24, q.z], [q.x, q.y + 1.5, q.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
           }

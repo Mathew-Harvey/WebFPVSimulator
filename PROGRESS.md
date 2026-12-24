@@ -83015,3 +83015,38 @@ gtcrash and fit; `loud-check` for the race three times; `lint:preload`. `npm run
 
 LEFT: dust off the grass dies as a string of small balls (the smoke is being redrawn in `src/car/fx.js` by the drift thread). The teasers
 of the eight show the sky without its clouds.
+
+## 2026-12-24, The bikes, round B of the night: the sky, the light in a wood, the helmet, the water
+
+The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting". All
+ten tracks were looked at from behind, from the helmet and from the side; the list was the release thread's five and mine, worst first.
+
+- THE SKY had heaped clouds in it that nobody had seen, because the dome is painted over them (the race cars' thread found the same
+  tonight). `heapsLast` in `light.js` draws them after it, as far off as it is.
+- THE LIGHT IN A WOOD. Trees cast solid shapes, so under a stand of them the ground was one flat dark. Now sun comes down through
+  in patches, close together here and none there, the same ones through every tree on the way to the sun. And the darkest tones that
+  are not ink are lifted (`grade.open`, the eight real tracks only), with loam a fifth lighter, so trail and rider can be told apart.
+- THE BACK OF THE HELMET read as a small face from the chase camera: two numbers for eyes and two vents for a mouth. Now a stripe
+  down the crown to a tail, and one stack of slots under the strap.
+- THE SLEEVES, seen from the helmet all day, were smooth tubes: folds round the elbow, a seam with its stitch, a ribbed cuff.
+- GRASS AT THE LENS was a few huge flat blades. Blades are a quarter narrower, and a tuft lies down as a lens comes to it.
+- WATCHERS on the high side of the trail stood with their boots at a rider's eye and were cut off at the waist. `stepBack` in
+  `real/build.js` moves them up to a metre and a half further from the tape where the ground lets it.
+- PUDDLES on Plan du Loup were three flat shapes with the pen round each, and read as stickers. `real/puddles.js` draws them all in
+  one: wet earth is the ground gone darker, the water is mud looked down on and sky looked across, with its far bank dark in it.
+
+What went wrong: the patches of sun were first a test in the shadow map's own shader, and that put 10 to 16 in a hundred on a High frame
+and 5 to 7 on Medium, by proxy. As one look-up in a picture it was still 6 to 25. They are now flat shapes drawn once straight after
+the trees and before all else that casts, which put back what the map is cleared to. That needs the wood to be the first thing in the
+scene, and `rideloads` checks that it is. A person who has stepped back is kept apart from the next by where they were first
+put, or the dice would fall differently for every stone after them.
+
+Latency: no rise by proxy (no GPU here), this tree in turn with round A, five places a track: Kaiserhang Low 399 to 409 ms against 410 to
+413, Medium 910 against 893, Plan du Loup High 1187 and 1198 against 1177 and 1196 (against the same tree without the patches). One small
+draw more in the shadow pass on Medium and High, where there are trees; two draws fewer on Plan du Loup. Nothing in input or the bike.
+
+Checked on the tree joined with the release branch: `check:ride` 567 over all ten, `check:downhill` 253, `ride-fuzz --game=bike`, `check:tips`,
+`check:logos -- --all` 83, `check:crowd`, `lint:quality`, `lint:preload`, `minigames-check` ride, rideloads (now Edelweiss Park on High too,
+whose trees come into it on the way down, and that the clouds are over the sky), ridebreaks, rideedges, ridetouch, ridetrack, film, downhill,
+lesson-ride, lesson-ride-touch, and `together-shots --only=downhill`. rideedges failed once beside eleven others (a 50 ms frame) and passed
+alone. `npm run verify` was not run. Nobody has ridden it. Covers and teasers still show the sky without its clouds: shot again after round C.

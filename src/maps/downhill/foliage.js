@@ -35,7 +35,7 @@
  */
 
 import * as THREE from 'three';
-import { AIR, FLECKS, GRASS_CODE } from './light.js';
+import { AIR, GRASS_CODE } from './light.js';
 
 const S = 512;
 const TAU = Math.PI * 2;
@@ -703,21 +703,18 @@ void main() {
 }`);
 
   /* and what the near ones' shadow is drawn with: a solid shape (shadeShape),
-   * so nothing is read, with holes where the wood lets the sun down */
-  const from = { value: new THREE.Vector3(0, 1, 0) };
+   * so nothing is read and nothing thrown away */
   let depth = null;
   if (!low) {
     depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
     depth.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, own, { uDhSun: from });
+      Object.assign(shader.uniforms, own);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>${VERT}${/uniform vec3 uDhSun\b/.test(VERT) ? '' : '\nuniform vec3 uDhSun;'}\n${FLECKS.vary}`)
+        .replace('#include <common>', `#include <common>${VERT}`)
         .replace('#include <begin_vertex>', `${TURNED(true)}
   vec3 transformed = dhAt;`)
         /* it is where it goes already */
-        .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4( transformed, 1.0 );\n  gl_Position = projectionMatrix * mvPosition;\n  ' + FLECKS.put('transformed'));
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${FLECKS.vary}`)
-        .replace('void main() {', `void main() {\n  ${FLECKS.cut}`);
+        .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4( transformed, 1.0 );\n  gl_Position = projectionMatrix * mvPosition;');
     };
     depth.customProgramCacheKey = () => 'dhBoughDepth';
   }
@@ -729,7 +726,6 @@ void main() {
     /* `light` is ./light.js's lightOf. The lamps are the scene's own. */
     wear(light, scene) {
       const { uniforms: u, sun } = light;
-      from.value = u.uDhSun.value;
       const colour = (l) => l.color.clone().multiplyScalar(l.intensity);
       const fills = [];
       const sky = new THREE.Color(0, 0, 0);

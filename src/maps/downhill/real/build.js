@@ -607,7 +607,7 @@ function tape(B, K) {
  * from the helmet they were giants cut off at the waist by the picture's edge.
  * p is where one stands and is moved out as far as the ground there lets it.
  */
-export function stepBack(K, s, side, off, p) {
+function stepBack(K, s, side, off, p) {
   const { at, course, ground } = K;
   const up = p.y - course.surf(s);
   if (up < 0.3) {
@@ -901,6 +901,7 @@ export function buildReal(course, tones) {
   const cells = new Map();
   const beside = (x, z) => cells.get(Math.floor(x / 8) * 65536 + Math.floor(z / 8)) || [];
   K.beside = beside;
+  K.stepBack = (s, side, off, p) => stepBack(K, s, side, off, p);
   const grow = () => {
     trees = treesOf(course, ground, spec.woods || (() => 'spruce')).filter((t) => !overhangs(course, ground, t));
   };

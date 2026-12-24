@@ -1354,8 +1354,8 @@ async function sceneRideEdges() {
     /* OFF THE BIKE: no distance is counted while a rider is down, and what
      * moved their body went by the distance, so they froze sat on it. */
     const steps = "const pn = performance.now; let ck = pn.call(performance); performance.now = () => ck; const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 0, brake: 0, steer: 0, hop: false, flip: 0 }); const go = (n) => { for (let i = 0; i < n; i += 1) { ck += 16; r.frame(16, null, false); } };";
-    const off = await ev(`${R} ${steps} try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; go(4); const a = jointNow('pelvis')[0]; r.model.crash('Off the line'); go(40); return [r.model.down > 0, a, jointNow('pelvis')[0], jointNow('handR')[0]]; } finally { performance.now = pn; r.read = real; }`);
-    check('a rider who crashes comes off the bike', off[0] && off[2] - off[1] > 0.9 && off[3] > 1, off.map((v) => (v === true ? 'down' : (+v).toFixed(2))).join(' '));
+    const off = await ev(`${R} ${steps} try { r.restart(); r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; go(4); r.model.psi = 0.6; r.model.crash('Off the line'); go(75); const T = r.bikes.fallen(r.k), m = T.middle(), n = T.now, far = (i, j) => Math.hypot(n[i * 3] - n[j * 3], n[i * 3 + 1] - n[j * 3 + 1], n[i * 3 + 2] - n[j * 3 + 2]); return [r.model.down > 0, Math.hypot(m[0] - T.bike[12], m[2] - T.bike[14]), Math.min(far(7, 15), far(8, 16)), Math.hypot(...[0, 1, 2].map((k) => r.cam[k] - m[k]))]; } finally { performance.now = pn; r.read = real; }`);
+    check('a rider who crashes comes off the bike', off[0] && off[1] > 0.4 && off[2] > 0.3 && off[3] < 7, off.map((v) => (v === true ? 'down' : (+v).toFixed(2))).join(' '));
     /* THE SLEEVES, from the helmet at every lean: an arm that passes nearer
      * the eye than this is cut open by the lens. A frame at the gate first,
      * or the springs go on from the crash above, at the same spot. */

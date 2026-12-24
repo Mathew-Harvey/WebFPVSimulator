@@ -1304,7 +1304,7 @@ export class Ride {
     if (!last || this.runMs - last.t >= this.takeMs) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down > 0, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
+        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
       });
     }
   }
@@ -1503,6 +1503,15 @@ export class Ride {
     const p = this.pose;
     this.bikes.poseBike(this.k, p.x, p.z, p.hx, p.hz, p, dist, p.steer || 0);
     this.dust();
+    /* OFF IT: whoever looks at the rider looks where they are now */
+    const T = this.bikes.fallen(this.k);
+    if (T) {
+      const [x, y, z] = T.middle();
+      p.x = x;
+      p.y = y - 0.9;
+      p.z = z;
+      this.thuds(this.bikes.bikes[this.k]);
+    }
     if (this.edit) {
       return;
     }
@@ -1567,22 +1576,26 @@ export class Ride {
    * rider's arms and back. Steady takes most of the shake out.
    */
   helmet(dtMs, paused, m = this.model) {
+    const T = this.bikes.fallen(this.k);
+    if (T) {
+      this.thrown(T, dtMs, paused);
+      return;
+    }
     const p = this.pose;
     const L = this.look;
     const dt = paused ? 0 : dtMs / 1000;
     const bike = this.bikes.bikes[this.k].mesh;
     this.useQuat = true;
-    const down = m.down > 0;
-    const yaw = Math.atan2(-p.hz, p.hx) + p.yaw * (down ? 0.2 : 0.8);
+    const yaw = Math.atan2(-p.hz, p.hx) + p.yaw * 0.8;
     const bend = m.air ? 0 : (m.bend || 0);
     /* where the corner comes out, not where the wheel is: half of it is the
      * bend a moment on */
-    const on = m.air || down ? bend : (this.model.bendAbout(m.s + m.v * 0.55, m.v * 0.2) + bend) / 2;
-    const into = down ? 0 : -(on * 2.1 + m.bar * 0.06) * Math.min(1, m.v / 6);
-    /* a flip the head goes round with, whole; a tumble it does not */
-    const flip = down ? 0 : p.flip || 0;
-    const pitch = (down ? -0.25 : p.pitch * 0.72) - HEAD_DOWN;
-    const roll = down ? p.roll * 0.75 : p.roll * 0.37;
+    const on = m.air ? bend : (this.model.bendAbout(m.s + m.v * 0.55, m.v * 0.2) + bend) / 2;
+    const into = -(on * 2.1 + m.bar * 0.06) * Math.min(1, m.v / 6);
+    /* a flip the head goes round with, whole */
+    const flip = p.flip || 0;
+    const pitch = p.pitch * 0.72 - HEAD_DOWN;
+    const roll = p.roll * 0.37;
     if (!L.ready) {
       L.into = into;
       L.pitch = pitch;
@@ -1596,12 +1609,12 @@ export class Ride {
     L.roll += (roll - L.roll) * near(this.steady ? 6 : 12);
     /* the weight goes forward onto the bars under the brakes, and the fork
      * takes it */
-    L.dive += ((m.air || down ? 0 : m.braking * Math.min(1, m.v / 5)) - L.dive) * near(9);
+    L.dive += ((m.air ? 0 : m.braking * Math.min(1, m.v / 5)) - L.dive) * near(9);
     L.t += dt * (4 + m.v * 1.15);
     /* the shake: three slow sines a rider's neck lets through, scaled by
      * the ground's roughness and the speed */
     const leg = legAt(this.course, m.s);
-    const rough = m.air || down ? 0.04 : surfaceOf(this.course, leg, this.model.onRamp(m.s)).rough;
+    const rough = m.air ? 0.04 : surfaceOf(this.course, leg, this.model.onRamp(m.s)).rough;
     const amp = (0.12 + rough) * Math.min(1, m.v / 12) * (this.steady ? 0.22 : 1);
     const t = L.t;
     const sx = (Math.sin(t * 3.1) + 0.6 * Math.sin(t * 5.3 + 1)) * 0.0042 * amp;
@@ -1611,7 +1624,7 @@ export class Ride {
      * all that the bike is doing under it (../maps/downhill/shocks.js) */
     const body = this.bikes.bikes[this.k].head;
     const much = this.steady ? 0.3 : 0.72;
-    this.v3.set(EYE[0] + body[0] * much, EYE[1] + body[1] * much + sy + (down ? -0.35 : 0), EYE[2] + body[2] * much * 0.5 + sx);
+    this.v3.set(EYE[0] + body[0] * much, EYE[1] + body[1] * much + sy, EYE[2] + body[2] * much * 0.5 + sx);
     this.v3.applyMatrix4(bike.matrix);
     /* The bike leans and the rider's head does not go all the way with it,
      * and it is never over the edge of the trail: with the inside of a
@@ -1713,6 +1726,11 @@ export class Ride {
   /* THE BOT QUAD: back and up, lagging as a pilot does, never under the
    * ground, closer and lower the faster it goes. */
   chase(dtMs, paused) {
+    const T = this.bikes.fallen(this.k);
+    if (T) {
+      this.thrown(T, dtMs, paused);
+      return;
+    }
     const p = this.pose;
     const cam = this.cam;
     this.useQuat = false;
@@ -1725,7 +1743,7 @@ export class Ride {
     const back = 2.5;
     const dt = paused ? 0 : dtMs / 1000;
     const L = this.look;
-    const fall = v > 2 && !p.air && !(this.model.down > 0) ? Math.max(-0.7, Math.min(0.45, Math.tan(p.pitch))) : (L.fall || 0);
+    const fall = v > 2 && !p.air ? Math.max(-0.7, Math.min(0.45, Math.tan(p.pitch))) : (L.fall || 0);
     L.fall = (L.fall || 0) + (fall - (L.fall || 0)) * (1 - Math.exp(-dt * 3.2));
     const wx = p.x - p.hx * back;
     const wy = p.y + 1.72 - L.fall * back * 0.75;
@@ -1743,7 +1761,7 @@ export class Ride {
       this.camPos[2] += (wz - this.camPos[2]) * a;
     }
     /* it banks a little with the bike, and a landing goes through it */
-    this.tip += ((this.model.down > 0 ? 0 : p.roll * (this.steady ? 0.05 : 0.14)) - this.tip) * (1 - Math.exp(-dt * 4));
+    this.tip += (p.roll * (this.steady ? 0.05 : 0.14) - this.tip) * (1 - Math.exp(-dt * 4));
     L.sagV += (-L.sag * 190 - L.sagV * 11) * dt;
     L.sag = Math.max(-0.05, Math.min(0.12, L.sag + L.sagV * dt));
     const jar = this.steady ? 0.2 : 0.6;
@@ -1788,6 +1806,104 @@ export class Ride {
       this.beside = Math.min(0.72, Math.max(0.2, page.getBoundingClientRect().right / window.innerWidth));
     }
     return this.beside;
+  }
+
+  /* What a fall sounds and feels like after the first of it, a few a second
+   * at the most. */
+  thuds(bike) {
+    const now = performance.now();
+    if (bike.thud > 2 && now - (this.thudAt || 0) > 90) {
+      this.thudAt = now;
+      const hard = Math.min(1, bike.thud / 9);
+      if (this.sound && (!this.edit || this.edit.rate > 0)) {
+        this.sound.event('thud', hard);
+      }
+      if (!this.edit) {
+        this.rumble(0.7 * hard, 0.5 * hard, 90);
+      }
+    }
+    bike.thud = 0;
+  }
+
+  /*
+   * A FALL IS WATCHED. Out of the helmet, or on from where the bot quad was,
+   * the lens goes to a little behind and beside the rider and keeps them in
+   * the middle while they and the bike go their two ways: from inside a
+   * helmet that is rolling nobody sees anything, and is ill.
+   */
+  thrown(T, dtMs, paused) {
+    const L = this.look;
+    const cam = this.cam;
+    const p = this.pose;
+    const bike = this.bikes.bikes[this.k];
+    const dt = paused ? 0 : dtMs / 1000;
+    const [x, y, z] = T.middle();
+    if (this.fallOf !== bike.fell) {
+      this.fallOf = bike.fell;
+      L.fallT = 0;
+      /* what the lens was turned to until now */
+      if (!this.useQuat) {
+        this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
+      }
+      this.fallQ = (this.fallQ || new THREE.Quaternion()).copy(this.quat);
+      this.camPos = [cam[0], cam[1], cam[2]];
+      this.fallAt = [x, y, z];
+      this.fallFov = this.fov;
+      this.pull = 1;
+      /* the side with more room beside it */
+      const open = (s) => (this.env.clear ? [0, 5, 10].filter((d) => this.env.clear([x + p.hx * (d - 2.6) - p.hz * 1.7 * s, y + 1.5, z + p.hz * (d - 2.6) + p.hx * 1.7 * s], [x + p.hx * d, y + 1.2, z + p.hz * d])).length : 0);
+      this.fallSide = open(1) >= open(-1) ? 1 : -1;
+    }
+    L.fallT += dt;
+    const A = this.fallAt;
+    const at = 1 - Math.exp(-dt * 14);
+    A[0] += (x - A[0]) * at;
+    A[1] += (y - A[1]) * at;
+    A[2] += (z - A[2]) * at;
+    /* beside them, and not out over the tape with it across the lens: how far
+     * to the left of the line they lie, and how far that leaves */
+    const c = this.fallC || (this.fallC = {});
+    let on = this.edit ? this.editS : this.model.s;
+    pointAt(this.course, on, c);
+    on += Math.max(0, (A[0] - c.x) * c.hx + (A[2] - c.z) * c.hz);
+    pointAt(this.course, on, c);
+    const left = (A[0] - c.x) * c.hz - (A[2] - c.z) * c.hx;
+    const edge = this.model.halfAt(on, legAt(this.course, on)) - 0.35;
+    const to = Math.max(-edge, Math.min(edge, left - this.fallSide * 1.5));
+    const s = left - to;
+    const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.15, A[2] - p.hz * 2.4 + p.hx * s];
+    const a = 1 - Math.exp(-dt * 9);
+    for (let k = 0; k < 3; k += 1) {
+      this.camPos[k] += (w[k] - this.camPos[k]) * a;
+    }
+    const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 0.8;
+    this.camPos[1] = Math.max(this.camPos[1], floor);
+    let u = 1;
+    if (this.env.clear && L.fallT > 0.2) {
+      const from = [A[0], A[1] + 0.4, A[2]];
+      for (; u > 0.3; u -= 0.17) {
+        if (this.env.clear(from.map((q, k) => q + (this.camPos[k] - q) * (u + 0.06)), from)) {
+          break;
+        }
+      }
+    }
+    this.pull = u < this.pull ? u : this.pull + (u - this.pull) * (1 - Math.exp(-dt * 2.5));
+    for (let k = 0; k < 3; k += 1) {
+      const q = A[k] + (k === 1 ? 0.4 : 0);
+      cam[k] = q + (this.camPos[k] - q) * this.pull;
+      /* mostly the rider, and a little of where their bike has got to */
+      cam[3 + k] = A[k] + Math.max(-1.2, Math.min(1.2, (T.bike[12 + k] - A[k]) * 0.22));
+    }
+    const e = Math.min(1, L.fallT / 0.4);
+    this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
+    this.quat.slerp(this.fallQ, 1 - e * e * (3 - 2 * e));
+    this.useQuat = true;
+    this.fov = this.fallFov + (FOV_CHASE - this.fallFov) * e;
+    /* not from inside their own head on the way out of it */
+    const dx = cam[0] - x;
+    const dy = cam[1] - y;
+    const dz = cam[2] - z;
+    this.bikes.inside(dx * dx + dy * dy + dz * dz < 1);
   }
 
   /* The shell's camera, after it has been put at `cam`. */
@@ -2221,7 +2337,8 @@ export class Ride {
     p.s = s;
     p.d = d;
     p.v = mix('v');
-    p.down = a.down ? 1 : 0;
+    p.down = a.down > 0 ? Math.max(0.01, a.down - (e.t - a.t)) : 0;
+    p.fell = a.fell;
     p.load = p.tuck;
     p.brake = mix('brake');
     p.pedal = a.pedal;
@@ -2243,7 +2360,6 @@ export class Ride {
     if (head) {
       const G = this.seen || (this.seen = {});
       G.air = !a.on;
-      G.down = a.down ? 1 : 0;
       G.bend = mix('bend');
       G.bar = mix('bar');
       G.v = this.editV;

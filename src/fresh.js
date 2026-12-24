@@ -514,6 +514,7 @@
     'src/maps/downhill/skin.js',
     'src/maps/downhill/steps.js',
     'src/maps/downhill/town.js',
+    'src/maps/downhill/tumble.js',
     'src/maps/downhill/windows.js',
     'src/maps/downhill/yard.js',
     'src/maps/drift/circuit.js',

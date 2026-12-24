@@ -724,6 +724,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     waits: () => self.on || riders.friendOut(),
   };
   const clear = sightOf(C.parts, ground);
+  riders.fallOn(ground.floor, clear.around);
   map.downhill = {
     /* one of a room's riders this frame, and the frame's end */
     guest(id2, pose, handle, now) {

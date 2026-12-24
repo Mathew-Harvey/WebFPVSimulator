@@ -798,8 +798,9 @@ export class Bones {
     this.set({ ...REST }, 0, 0);
   }
 
-  set(p, steer, roll) {
-    pose(this.boneMatrices, p, steer, roll);
+  /* `off` the rider's own joints when they are off the bike (./tumble.js) */
+  set(p, steer, roll, off = null, u = 1) {
+    pose(this.boneMatrices, p, steer, roll, off, u);
     this.boneTexture.needsUpdate = true;
   }
 

@@ -36,7 +36,8 @@ import { HILL_IDS } from '../src/maps/registry.js';
 import { paceOf } from '../src/game/ridepace.js';
 import { Turns } from '../src/game/rideturns.js';
 import { KEEPS, Shocks, beneath } from '../src/maps/downhill/shocks.js';
-import { ANKLE, BONES, FORE, REST, SHIN, THIGH, UPPER, WRIST, jointNow, pose } from '../src/maps/downhill/rig.js';
+import { ANKLE, BONES, FORE, REST, SHIN, THIGH, UPPER, WRIST, jointNow, jointsNow, pose } from '../src/maps/downhill/rig.js';
+import { ANKR, BODY_N, ELBR, HANR, HIPR, KNER, SHOR, Tumble } from '../src/maps/downhill/tumble.js';
 import { coach, medalTimes, medalsOf, nextMedal } from '../src/game/ridegoals.js';
 
 /* Every track, the two that were drawn and the ones measured from real ones,
@@ -777,6 +778,146 @@ console.log('\nturns');
   const r = (o) => coach('dhsteps', { ms: 117250, crashes: 0, mode: 'assist', tight: 0, stunts: 0, corners: 7, ...o });
   check('the tip after a run is about that run', /^0\.25 to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 111000 })), r({}));
   check('no time yet is a rider with the first medal to win', nextMedal('dhridge', 'manual', 0).name === 'Bronze' && nextMedal('dhridge', 'manual', 30000) === null && medalsOf('nowhere', 'assist', 1000) === 0);
+}
+
+/*
+ * OFF IT (src/maps/downhill/tumble.js): every cause there is, slow and fast,
+ * at places all down the track, on the ground that is there. A rider and a bike
+ * that part, keep their lengths, lie on the ground and not in it, and fall the
+ * same way for whoever draws it.
+ */
+for (const id of HILLS_ASKED) {
+  const c = courseOf(id);
+  const WHYS = ['Hit the lip', 'Into the wall', 'Off the line', 'Cased it', 'Too early', 'Too deep', 'Landed sideways', 'Under rotated', 'Over rotated', ''];
+  const m = new RideModel(c, 'manual');
+  const seen = {
+    falls: 0, odd: 0, limb: 0, bike: 0, sunk: 0, apart: 99, slow: 0, on: 99, back: 0, ms: 0, twice: 0, fast: 0,
+  };
+  /* the ground beside the line, by the nearest metre of it */
+  const floorBy = (s0) => (x, z) => {
+    let best = Infinity;
+    let at = null;
+    for (let i = Math.max(0, Math.floor(s0) - 12); i < Math.min(c.points.length, s0 + 60); i += 1) {
+      const p = c.points[i];
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d < best) {
+        best = d;
+        at = p;
+      }
+    }
+    const s = at.s + (x - at.x) * at.hx + (z - at.z) * at.hz;
+    const d = Math.max(-6, Math.min(6, (x - at.x) * at.hz - (z - at.z) * at.hx));
+    return c.surf(s) + (c.open ? c.riseAt(s, d) : 0);
+  };
+  const far = (p, a, b) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
+  const J = new Float64Array(BODY_N * 3);
+  WHYS.forEach((why, w) => {
+    for (const v of [3, 8, 14]) {
+      m.reset(40 + ((c.finishS - 120) * (w * 3 + (v > 3 ? 1 : 0) + (v > 8 ? 1 : 0))) / 32);
+      m.v = v;
+      /* as the model has it when it says so */
+      if (w > 2 && w < 9) {
+        m.air = true;
+        m.vy = why === 'Too deep' ? -17 : -8;
+        m.whip = why === 'Landed sideways' ? 1.15 : 0.1;
+        m.whipV = 1;
+        m.flip = why === 'Over rotated' ? 1.3 : (why === 'Under rotated' ? -1.3 : 0);
+        m.flipV = m.flip ? 5 : 0;
+      } else {
+        m.psi = w % 2 ? 0.6 : -0.6;
+      }
+      m.crash(why);
+      const f = m.fell1;
+      const a = f.at;
+      /* stood as it was: turned to the side, and over about its middle */
+      const yaw = Math.atan2(-a.hz, a.hx) + a.yaw;
+      const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(a.pitch + a.flip), Math.sin(a.pitch + a.flip)];
+      const M = [cy * cp, sp, -sy * cp, 0, -cy * sp, cp, sy * sp, 0, sy, 0, cy, 0, a.x, a.y, a.z, 1];
+      if (a.flip) {
+        M[12] -= 0.85 * M[4];
+        M[13] += 0.85 - 0.85 * M[5];
+        M[14] -= 0.85 * M[6];
+      }
+      const go = Math.atan2(a.hz, a.hx) + f.psi;
+      const [gx, gz] = [Math.cos(go), Math.sin(go)];
+      f.spin = [-gz * f.over, f.turn, gx * f.over];
+      pose(new Float32Array(BONES.length * 16), { ...REST }, 0, 0);
+      jointsNow(J, M);
+      const floor = floorBy(m.s);
+      const T = new Tumble();
+      const t0 = performance.now();
+      T.start(M, J, f, gx, gz, floor, []);
+      const long = f.ms / 1000;
+      const from = [...T.middle()];
+      for (let t = 1 / 60; t < long; t += 1 / 60) {
+        T.to(t);
+        const p = T.now;
+        seen.odd += p.some((q) => !Number.isFinite(q)) ? 1 : 0;
+        for (const [q, r, l] of [[HIPR, KNER, THIGH], [HIPR + 1, KNER + 1, THIGH], [KNER, ANKR, SHIN], [KNER + 1, ANKR + 1, SHIN], [SHOR, ELBR, UPPER], [SHOR + 1, ELBR + 1, UPPER], [ELBR, HANR, FORE], [ELBR + 1, HANR + 1, FORE]]) {
+          seen.limb = Math.max(seen.limb, Math.abs(far(p, q, r) - l));
+        }
+        seen.bike = Math.max(seen.bike, Math.abs(far(p, BODY_N, BODY_N + 1) - 1.24));
+        for (let i = 0; i < p.length / 3; i += 1) {
+          /* what it had and what it has fallen since, and an arm's own swing */
+          const most = Math.sqrt(v * v + f.vy * f.vy + 19.62 * Math.max(0, a.y + 1.6 - p[i * 3 + 1]));
+          seen.fast = Math.max(seen.fast, Math.hypot(T.v[i * 3], T.v[i * 3 + 1], T.v[i * 3 + 2]) - most);
+        }
+      }
+      T.to(long);
+      seen.ms = Math.max(seen.ms, (performance.now() - t0) / (long * 60));
+      const p = T.now;
+      const mid = T.middle();
+      seen.falls += 1;
+      for (let i = 0; i < BODY_N; i += 1) {
+        seen.sunk = Math.max(seen.sunk, floor(p[i * 3], p[i * 3 + 2]) - p[i * 3 + 1]);
+      }
+      const gap = Math.hypot(mid[0] - T.bike[12], mid[2] - T.bike[14]);
+      seen.apart = Math.min(seen.apart, gap);
+      /* where there is no wall of a gap or a drop to be stopped by */
+      if (!c.faces.some((q) => q.s > m.s - 4 && q.s < m.s + 26)) {
+        const went = (mid[0] - from[0]) * gx + (mid[2] - from[2]) * gz;
+        /* one at a walk may as well sit down backwards */
+        seen.on = Math.min(seen.on, v > 3 ? went : 99);
+        seen.back = Math.max(seen.back, v - went);
+      }
+      /* another picture rate, wound back and gone to the end of */
+      const U = new Tumble();
+      U.start(M, J, f, gx, gz, floor, []);
+      for (let t = 1 / 23; t < long; t += 1 / 23) {
+        U.to(t);
+      }
+      U.to(long);
+      seen.twice = Math.max(seen.twice, ...U.now.map((q, i) => Math.abs(q - p[i])));
+    }
+  });
+  const d = (k) => seen[k].toFixed(2);
+  check(`${id}: off it for any reason at any speed, nobody comes apart`, seen.falls === 30 && seen.odd === 0 && seen.limb < 0.14 && seen.bike < 0.1, `a limb out by ${d('limb')} m at most, the bike by ${d('bike')}`);
+  check('and nobody goes into the ground, or is shot out of it', seen.sunk < 0.12 && seen.fast < 12, `${d('sunk')} m deep, ${d('fast')} m/s over what they came with and fell`);
+  check('they are thrown the way they were going, and part from the bike', seen.on > 0.8 && seen.back < 11.5, `${d('on')} m on at the least, the nearest bike ${d('apart')} m away`);
+  check('it is one fall, however often it is drawn', seen.twice < 1e-9, `${seen.twice}`);
+  check('and is worked out in a tenth of a frame at the most', seen.ms < 1.6, `${d('ms')} ms a frame`);
+}
+{
+  const down = (v, hold) => {
+    const m = new RideModel(courseOf('dhsteps'), 'manual');
+    m.reset(30);
+    m.v = v;
+    m.crash('Too deep');
+    const st = {
+      pedal: 1, brake: 0, steer: 0, whip: 0,
+    };
+    let n = 0;
+    while (m.down > 0 && n < 2000) {
+      st.pedal = hold(n * RIDE_STEP * 1000);
+      m.step(st);
+      n += 1;
+    }
+    return n * RIDE_STEP * 1000;
+  };
+  const slow = down(3, () => 1);
+  const fast = down(14, () => 1);
+  const again = down(14, (ms) => (ms > 300 && ms < 500 ? 0 : 1));
+  check('a slow fall is over sooner than a fast one, and a fresh push on the pedals ends that one too', Math.abs(slow - 1150) < 10 && fast > 1900 && fast < 2200 && Math.abs(again - 1150) < 10, `${slow.toFixed(0)}, ${fast.toFixed(0)} and ${again.toFixed(0)} ms`);
 }
 
 /*

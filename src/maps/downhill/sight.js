@@ -128,6 +128,20 @@ export function sightOf(parts, ground) {
     }
     return y;
   };
+  /* The solids whose boxes come within `reach` of a place, each once. */
+  clear.around = (x, z, reach) => {
+    const out = [];
+    for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i += 1) {
+      for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j += 1) {
+        for (const b of cells.get(i * 4096 + j) || []) {
+          if (b[0] < x + reach && b[3] > x - reach && b[2] < z + reach && b[5] > z - reach && !out.includes(b)) {
+            out.push(b);
+          }
+        }
+      }
+    }
+    return out;
+  };
   return clear;
 }
 

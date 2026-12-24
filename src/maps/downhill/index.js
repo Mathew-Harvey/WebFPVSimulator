@@ -58,7 +58,7 @@ import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf, wornOf } from './skin.js';
 import { cel } from '../city/vendored/core/toon.js';
-import { drawBalls, drawHill, drawPines, drawRocks, paintNoise } from './nature.js';
+import { drawBalls, drawHill, drawRocks, paintNoise } from './nature.js';
 import { boardArt, boardPartners } from '../../art/partnerboard.js';
 import { drawBarriers } from './barriers.js';
 import { liftOver, sightOf } from './sight.js';
@@ -66,6 +66,7 @@ import { buildConfetti } from './confetti.js';
 import { buildCrowd } from './crowd.js';
 import { buildGrowth } from './growth.js';
 import { drawWindows } from './windows.js';
+import { forestMeshes } from './real/forest.js';
 import { LandBins, landPaint } from './land.js';
 import { depthFirst } from './first.js';
 import {
@@ -418,7 +419,6 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       }
       drawIsle(kit, Object.assign(Object.create(I), { balls: [] }), low);
       drawBalls(kit, I.balls, low, cellOf);
-      drawPines(kit, I.pines, low);
       drawRocks(kit, I.rocks, low, real && ((r) => Math.max(low ? 0 : 1, (r > 1.4 ? 3 : (r > 0.7 ? 2 : 1)) - (low ? 2 : (qid === 'medium' ? 1 : 0)))));
     },
     floor: ground.floor,
@@ -474,9 +474,15 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   earth.name = 'land';
   earth.add(...(ownEarth ? ownEarth.meshes : [...hillBins.meshes(land.hill, 'hill', !low), ...trailBins.meshes(land.trail, 'trail', false)]));
   map.scene.add(earth);
-  const stands = real ? real.stands({ low, tier }) : { still: [], near: [] };
-  if (real) {
+  /* a real one plants its own, as they were measured */
+  const woods = !real && I.trees.length ? forestMeshes(I.trees, {
+    low, tier, near: 0.75,
+  }) : null;
+  const stands = real ? real.stands({ low, tier }) : { still: woods ? [woods.group] : [], near: [], wear: woods ? woods.wear : null };
+  if (stands.still.length) {
     map.scene.add(...stands.still, ...stands.near);
+  }
+  if (real) {
     map.setCullRadius(real.seen[tier]);
   }
   const glass = I.panes.length ? drawWindows(I.panes, low) : null;
@@ -569,8 +575,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   const crowdFrame = () => {
     const now = performance.now();
     light.drift(now);
+    const eye = shell.camera.position;
+    if (woods) {
+      woods.frame(eye, now);
+    }
     if (real) {
-      const eye = shell.camera.position;
       real.frame(eye, now);
       /* the sky goes with the eye: there are four hundred metres of hill
        * under it */
@@ -619,6 +628,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       m.geometry.dispose();
     }
     confetti.dispose();
+    if (woods) {
+      woods.dispose();
+    }
     if (real) {
       real.dispose();
     }
@@ -722,6 +734,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   map.waters = (ground.trenches || []).filter((t) => t.water).map((t) => ({
     ring: [[t.x0, t.z0], [t.x1, t.z0], [t.x1, t.z1], [t.x0, t.z1]], y: t.floor, hue: 0x3e8a86,
   }));
+  riders.fallOn(ground.floor, clear.around);
   map.downhill = {
     /* what an opaque thing writes in this pipeline's alpha */
     code: GRASS_CODE,
@@ -741,6 +754,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   };
   map.cardLens = cardLens;
   const unworn = [];
+  if (stands.wear) {
+    stands.wear(light, map.scene);
+  }
   light.wear(riders.group, 0.9, 0, 0.9);
   if (crowd) {
     light.wear(crowd.group, 0.6, 0, 0.9);

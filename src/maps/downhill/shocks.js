@@ -79,7 +79,7 @@ const DROP = 95;
 
 /* The names of what comes out, in the order a film keeps them. */
 export const KEEPS = [
-  'heave', 'tilt', 'front', 'rear', 'hipX', 'hipY', 'hipZ', 'chestX', 'chestY', 'chestZ', 'twist', 'lookYaw', 'lookPitch', 'lookRoll', 'crank', 'knees', 'elbows', 'sway', 'fall',
+  'heave', 'tilt', 'front', 'rear', 'hipX', 'hipY', 'hipZ', 'chestX', 'chestY', 'chestZ', 'twist', 'lookYaw', 'lookPitch', 'lookRoll', 'crank', 'knees', 'elbows', 'sway',
 ];
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));

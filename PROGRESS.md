@@ -83659,3 +83659,12 @@ preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody
 Joined at e82c2d96: the surf's 1d1cc6b0. CHECKS on it: verify 18 of 18 (check 1 cannot run, no emcc), check:surf, surfsolids, water, loud,
 lists, minigames-check surf, surfsave, surffilm, surftouch, hands-surf, rumble-surf, tracks, fit, film, menu, drive, gt, ridetouch,
 together-shots surfroom. LATENCY: the surf's own entry, no rise by proxy.
+
+## 2026-12-24, 17:15Z: a hand still playing no longer picks a button on the results
+
+The long session on the real graphics card found Enter on the drift and the surf results going off to fly the quad instead of another run. Two
+faults, both in `src/ui/padkeys.js`. The quiet moment after a page comes up (300 ms, for the Enter or the jump of the last strides) had never
+worked: it asked whether a list was there and not whether it had anything in it, so every page was taken for one in place of another. And an
+arrow tapped to steer as the page came up walked the light from "again" to "Film it", which the next Enter pressed. Now the quiet is real for
+the keys and for a pad's A and B, and arrows do nothing on a page of results until it has been up for 0.7 s.
+`npm run check:padnav` has the four checks; they fail on the base. LATENCY: none, no page is up in flight.

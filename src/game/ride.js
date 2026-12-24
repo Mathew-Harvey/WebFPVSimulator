@@ -206,6 +206,9 @@ const FOV_FAST = 9;
 const FOV_CHASE = 68;
 const FOV_FRIEND = 78;
 const LENS_AHEAD = 0.6;
+/* How long a move of the lesson that nobody makes stays up, s: the hill is
+ * under it. */
+const TIP_S = 8;
 
 /* A friend's lens: the tilt a filming quad's camera is given, and what
  * counts as having the rider in frame: near enough, far enough, and inside
@@ -305,7 +308,7 @@ export class Ride {
     this.course = dh.course;
     this.env = env;
     this.prefs = readPrefs();
-    this.lesson = lessonFor(RIDE_MOVES, this.prefs, () => this.prefs.taught > 0 || rode());
+    this.lesson = lessonFor(RIDE_MOVES, this.prefs, () => this.prefs.taught > 0 || rode(), TIP_S);
     this.card = null;
     this.mode = this.prefs.mode;
     this.camMode = this.prefs.cam;
@@ -555,7 +558,7 @@ export class Ride {
       learn: room ? null : () => {
         teachAgain(this.prefs);
         this.dropCard();
-        this.lesson = lessonFor(RIDE_MOVES, this.prefs, rode);
+        this.lesson = lessonFor(RIDE_MOVES, this.prefs, rode, TIP_S);
         writePrefs(this.prefs);
         if (away) {
           this.env.toTrack(this.track);
@@ -1170,6 +1173,9 @@ export class Ride {
       this.hud.last.credit = '';
     }
     this.model.fresh();
+    if (this.lesson) {
+      this.lesson.again();
+    }
     this.state = 'wait';
     this.clockMs = 0;
     this.crashes = 0;
@@ -1999,14 +2005,28 @@ export class Ride {
     this.fov = FOV_CHASE + 9 * fast;
     /* near enough to see the bike work, and level with the hill and not with
      * the sky, so the trail past the rider is not the crown of their helmet */
-    const back = 2.5;
     const dt = paused ? 0 : dtMs / 1000;
     const L = this.look;
+    /* IN THE AIR IT IS LET GO OF A LITTLE: the bike comes up and round at the
+     * lens in a whip, and from this near a head was as big as the bike */
+    L.far = (L.far || 0) + ((p.air ? 1 : 0) - (L.far || 0)) * (1 - Math.exp(-dt * (p.air ? 3.2 : 2.2)));
+    /* AND A BEND IS FILMED FROM ITS OUTSIDE. Straight behind them the rider's
+     * own back is what there is to see of a hairpin: so the quad looks to
+     * where the trail will be a moment on, goes round the rider that way and
+     * up, and the way out of the corner is over their shoulder. */
+    const swing = this.swing(v, p);
+    L.swing = this.camPos ? (L.swing || 0) + (swing - (L.swing || 0)) * (1 - Math.exp(-dt * 3.4)) : swing;
+    const tight = Math.min(1, Math.abs(L.swing) / 0.75);
+    const cs = Math.cos(L.swing);
+    const sn = Math.sin(L.swing);
+    const bx = p.hx * cs - p.hz * sn;
+    const bz = p.hz * cs + p.hx * sn;
+    const back = 2.5 + 0.85 * L.far + 0.9 * tight;
     const fall = v > 2 && !p.air ? Math.max(-0.7, Math.min(0.45, Math.tan(p.pitch))) : (L.fall || 0);
     L.fall = (L.fall || 0) + (fall - (L.fall || 0)) * (1 - Math.exp(-dt * 3.2));
-    const wx = p.x - p.hx * back;
-    const wy = p.y + 1.72 - L.fall * back * 0.75;
-    const wz = p.z - p.hz * back;
+    const wx = p.x - bx * back;
+    const wy = p.y + 1.72 + 1.5 * tight - L.fall * back * 0.75;
+    const wz = p.z - bz * back;
     if (!this.camPos) {
       this.camPos = [wx, wy, wz];
       this.tip = 0;
@@ -2043,9 +2063,37 @@ export class Ride {
     cam[0] = p.x + (this.camPos[0] - p.x) * this.pull;
     cam[1] = p.y + 1.35 + (this.camPos[1] - p.y - 1.35) * this.pull - L.sag * jar;
     cam[2] = p.z + (this.camPos[2] - p.z) * this.pull;
-    cam[3] = p.x + p.hx * 2.5;
+    cam[3] = p.x + bx * 2.5;
     cam[4] = p.y + 1.05 + L.fall * 1.3 - L.sag * jar * 0.5;
-    cam[5] = p.z + p.hz * 2.5;
+    cam[5] = p.z + bz * 2.5;
+    if (tight > 0.01 && this.onAt) {
+      /* and past them to the trail itself, which is lower than they are */
+      const to = this.onAt;
+      const k = 0.34 * tight;
+      cam[3] += (to.x - cam[3]) * k;
+      cam[4] += (Math.max(p.y - 3, Math.min(p.y + 1, to.y)) + 0.6 - cam[4]) * k;
+      cam[5] += (to.z - cam[5]) * k;
+    }
+  }
+
+  /* How far round from the way the bike points the way on is, rad, the way
+   * from +x to +z: most of the way to where the trail is a second and a bit
+   * on, and nothing for a bend too slight to hide its own way out. */
+  swing(v, p) {
+    if (p.air || v < 1) {
+      return this.look.swing || 0;
+    }
+    const at = this.edit ? this.editS : this.model.s;
+    const q = pointAt(this.course, at + 4 + v * 0.75, this.onAt || (this.onAt = {}));
+    q.y = this.course.surf(at + 4 + v * 0.75);
+    const dx = q.x - p.x;
+    const dz = q.z - p.z;
+    if (dx * dx + dz * dz < 9) {
+      return this.look.swing || 0;
+    }
+    const a = Math.atan2(p.hx * dz - p.hz * dx, p.hx * dx + p.hz * dz);
+    const past = Math.max(0, Math.abs(a) - 0.16);
+    return Math.sign(a) * Math.min(0.85, past * 0.8);
   }
 
   /* How far right of the middle the middle of what a page leaves is, of half
@@ -2499,7 +2547,7 @@ export class Ride {
     this.bikes.inside(false);
     this.fov = S.fov;
     const from = [p.x, p.y + 1, p.z];
-    if (this.env.clear && !this.env.clear(this.camPos, from)) {
+    if (this.env.clear && !this.env.clear(this.camPos, from, true)) {
       /* something came between: the chase, which looks after itself */
       if (this.blind !== this.edit.shot) {
         this.camPos = null;
@@ -2698,7 +2746,7 @@ export class Ride {
           const z = at.z - at.hx * off * side;
           const c = [x, Math.max(this.dh.ground.floor(x, z) + 1.4, y + up), z];
           pick = pick || c;
-          if (!this.env.clear || (this.env.clear(c, [at.x, y + 1, at.z]) && this.env.clear(c, this.over(zone.s0 + 1)) && this.env.clear(c, this.over(zone.s1 - 1)))) {
+          if (!this.env.clear || (this.env.clear(c, [at.x, y + 1, at.z], true) && this.env.clear(c, this.over(zone.s0 + 1), true) && this.env.clear(c, this.over(zone.s1 - 1), true))) {
             return c;
           }
         }
@@ -2790,14 +2838,18 @@ export class Ride {
       }
     }
     const rush = this.camMode === 'helmet' && !replay ? Math.round(20 * Math.max(0, Math.min(1, (m.v - 9) / 9 + (m.push > 0 ? 0.45 : 0)))) / 20 : 0;
+    /* THE SPEED'S LINES ARE PAINTED ONCE AT THE GATE, too thin to be seen: what
+     * a browser needs for a ring of them it makes the first time it draws one,
+     * and the first time was at nine metres a second */
+    const drawn = wait && !replay && this.camMode === 'helmet' ? 0.015 : rush;
     const pushed = !replay && m.push > 0.05;
     if (H.last.pushed !== pushed) {
       H.last.pushed = pushed;
       H.speed.parentNode.classList.toggle('is-push', pushed);
     }
-    if (H.last.rush !== rush) {
-      H.last.rush = rush;
-      H.rush.style.opacity = String(rush * (this.steady ? 0.35 : 0.8));
+    if (H.last.rush !== drawn) {
+      H.last.rush = drawn;
+      H.rush.style.opacity = String(drawn * (this.steady ? 0.35 : 0.8));
     }
     const show = this.flashMs > 0 ? this.flash : '';
     if (H.last.flash !== show) {

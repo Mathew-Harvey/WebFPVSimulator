@@ -48,6 +48,8 @@ export class Hill extends Pole {
     this.bunting = [];
     this.turned = [];
     this.raws = [];
+    /* the high range at the end of the valley, ./peaks.js, if there is one */
+    this.range = null;
     this.tape = [];
     this.litter = [];
     this.barriers = [];

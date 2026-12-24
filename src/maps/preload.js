@@ -1991,6 +1991,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/real/greens.js',
     'maps/downhill/real/near.js',
     'maps/downhill/real/paint.js',
+    'maps/downhill/real/peaks.js',
     'maps/downhill/real/terrain.js',
   ],
   dhedel: [
@@ -2117,6 +2118,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/real/greens.js',
     'maps/downhill/real/near.js',
     'maps/downhill/real/paint.js',
+    'maps/downhill/real/peaks.js',
     'maps/downhill/real/terrain.js',
   ],
   dhrenard: [
@@ -2243,6 +2245,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/real/greens.js',
     'maps/downhill/real/near.js',
     'maps/downhill/real/paint.js',
+    'maps/downhill/real/peaks.js',
     'maps/downhill/real/terrain.js',
   ],
   dhours: [
@@ -2369,6 +2372,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/real/greens.js',
     'maps/downhill/real/near.js',
     'maps/downhill/real/paint.js',
+    'maps/downhill/real/peaks.js',
     'maps/downhill/real/terrain.js',
   ],
   dhhollow: [
@@ -2495,6 +2499,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/real/greens.js',
     'maps/downhill/real/near.js',
     'maps/downhill/real/paint.js',
+    'maps/downhill/real/peaks.js',
     'maps/downhill/real/terrain.js',
   ],
   dhboreal: [
@@ -2621,6 +2626,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/real/greens.js',
     'maps/downhill/real/near.js',
     'maps/downhill/real/paint.js',
+    'maps/downhill/real/peaks.js',
     'maps/downhill/real/terrain.js',
   ],
   dhkaiser: [
@@ -2747,6 +2753,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/real/greens.js',
     'maps/downhill/real/near.js',
     'maps/downhill/real/paint.js',
+    'maps/downhill/real/peaks.js',
     'maps/downhill/real/terrain.js',
   ],
   dhloup: [
@@ -2873,6 +2880,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/real/greens.js',
     'maps/downhill/real/near.js',
     'maps/downhill/real/paint.js',
+    'maps/downhill/real/peaks.js',
     'maps/downhill/real/terrain.js',
   ],
   surf: [

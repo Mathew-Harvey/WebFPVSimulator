@@ -33,6 +33,7 @@
  */
 
 import * as THREE from 'three';
+import { skyInView } from '../../render/inview.js';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
@@ -105,6 +106,52 @@ function cloudsLast(scene, camera, { turn = 0, flat = 1, lift = 0 } = {}) {
       o.position.y = lift;
     }
   });
+}
+
+/*
+ * WHAT STANDS STILL IS LEFT WHERE IT IS. three works out where every part of a
+ * scene is before each picture, and two thirds of a spot's parts are ground,
+ * houses, trees and the places people stand, which never move: the people move
+ * in their own lists. So those are placed here once and passed over from then
+ * on, and so is the scene's own place, which if it is worked out again has
+ * every part under it worked out again too. The town does the same for its
+ * thousands (freezeStill in ../city/bake.js). A square with a thing that turns
+ * in it is left as it was. Whoever moves one of these after this has to call
+ * updateMatrixWorld(true) on it; check:surfsolids looks for anything that moved
+ * and was not.
+ */
+function leaveStill(scene, roots) {
+  scene.updateMatrixWorld(true);
+  const still = (o) => {
+    if (o.userData.turning) {
+      return false;
+    }
+    let all = true;
+    for (const c of o.children) {
+      all = still(c) && all;
+    }
+    if (all) {
+      /* read by scripts/surf-solids-check.js, and by nothing else */
+      o.userData.still = o.matrixAutoUpdate;
+      o.matrixAutoUpdate = false;
+      o.matrixWorldAutoUpdate = false;
+    }
+    return all;
+  };
+  for (const g of roots) {
+    if (g) {
+      still(g);
+    }
+  }
+  /* the plain clouds the heaped ones stand in for are hidden for good, and go
+   * where the lens goes all the same, so they are told not to */
+  const heaped = scene.getObjectByName('comicCumulus');
+  for (const card of heaped ? heaped.parent.children : []) {
+    if (!card.visible) {
+      card.updateMatrixWorld = () => {};
+    }
+  }
+  scene.matrixAutoUpdate = false;
 }
 
 /*
@@ -370,6 +417,10 @@ export async function buildBreak(def, shell, onProgress, options) {
     }
   }
   cloudsLast(map.scene, shell.camera, def.clouds);
+  /* and only the heaps the lens is on: they are all the way round the sky, and
+   * were four in ten of all the triangles there are on Low */
+  map.scene.updateMatrixWorld(true);
+  skyInView(shell.renderer, map.scene);
   await step(0.56, 'Painting the cliffs');
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
@@ -835,5 +886,6 @@ export async function buildBreak(def, shell, onProgress, options) {
   light.bake([props, earth, woods && woods.group, cloth && cloth.mesh].filter(Boolean));
   await step(0.9, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  leaveStill(map.scene, [props, earth, woods && woods.group, crowd && crowd.group, map.scene.getObjectByName('ground')]);
   return map;
 }

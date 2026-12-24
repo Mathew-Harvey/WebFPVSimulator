@@ -248,9 +248,9 @@ export function writePerfVisits(storage, declined) {
 export function perfWords(verdict, offer, labelOf) {
   const what = verdict === 'hitchy' ? 'The picture keeps stuttering here.' : 'The picture keeps running late here.';
   if (offer.kind === 'size') {
-    const name = offer.to === 'sharp' ? 'Sharp' : 'Standard';
+    const name = offer.to === 'sharp' ? 'Sharper' : 'Standard size';
     return {
-      title: `Smoother picture: ${name} picture size`,
+      title: `Smoother picture: ${name}`,
       note: `${what} A smaller picture size draws faster. Settings puts it back.`,
     };
   }

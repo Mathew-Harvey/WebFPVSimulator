@@ -12553,13 +12553,13 @@ export class Ui {
         choice(
           'Picture size',
           s.pictureSize === 'full'
-            ? 'Full: the picture is drawn at every pixel your screen has, 8.3 million on a 4K screen against about 2 million on Standard. The sharpest picture, and the heaviest: a slower graphics card draws each frame later, and a frame drawn later is stick to screen delay. Render scale and Auto graphics still lower it.'
+            ? 'Full size: the picture is drawn at every pixel your screen has, 8.3 million on a 4K screen against about 2 million at Standard size. The sharpest picture, and the heaviest: a slower graphics card draws each frame later, and a frame drawn later is stick to screen delay. Render scale and Auto graphics still lower it.'
             : s.pictureSize === 'sharp'
-              ? 'Sharp: at least 1440p, 3.7 million pixels, on a screen bigger than that. Sharper than Standard for roughly twice its drawing, so a frame can take up to twice as long on a card that is short of power.'
-              : 'Standard: the picture is drawn at about 2 million pixels, whatever size the screen is, then stretched to fit. The lowest delay, and soft on a 4K screen. Sharp and Full draw more, which costs frame time and so delay. Text and menus stay sharp either way.',
+              ? 'Sharper: at least 1440p, 3.7 million pixels, on a screen bigger than that. Sharper than Standard size for roughly twice its drawing, so a frame can take up to twice as long on a card that is short of power.'
+              : 'Standard size: the picture is drawn at about 2 million pixels, whatever size the screen is, then stretched to fit. The lowest delay, and soft on a 4K screen. Sharper and Full size draw more, which costs frame time and so delay. Text and menus stay sharp either way.',
           PICTURE_SIZES,
           s.pictureSize,
-          (v) => ({ standard: 'Standard', sharp: 'Sharp', full: 'Full' }[v]),
+          (v) => ({ standard: 'Standard size', sharp: 'Sharper', full: 'Full size' }[v]),
           (v) => { s.pictureSize = v; },
         ),
         choice(

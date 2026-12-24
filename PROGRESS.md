@@ -81688,6 +81688,13 @@ Not flown. LATENCY: none. Menus only; nothing runs in flight, the leaderboard pa
   and Escape shuts it onto the page.
 - LATENCY: none. The list is fetched on the press.
 
+## 2026-12-24: GT on a pilot's own map, the lens and a car that is over
+
+- From the drift thread's find: a wall behind the car brought the chase lens in to 1.5 m, which is inside a car on its side. `closeIn` in `src/game/gt/gt.js` now goes up and over a car that is over, unless there is a ceiling, and from inside a slanting rail's fat box it stays where it was.
+- The underside (`src/car/belly.js`) looked at on four race cars, on their roofs and on a side: plank, panels and diffuser where they belong.
+- LATENCY: no change to a normal lap. One or two more sight lines a frame, on pilots' maps only.
+- Checked: `minigames-check --only=gtcrash,anywhere` passed with one new check, `check:anywhere` 202 passed, `check:carcrash` 36 passed. Not driven.
+
 ## 2026-12-24: what falls in the water, on every map
 
 The owner, on the question left open this morning: "1. yes", which is a real splash and a quad that sinks, on every map with

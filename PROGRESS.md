@@ -83278,3 +83278,17 @@ CHECKS on the joined tree: gtload, drivecircuit, gtshots passed. Before the join
 gtsound, gtcrash, gttouch, gthours, gtquad, drivesound, fit, check:loud, lint:preload and lint:i18n passed. drivering fails twice (the Stretch
 row says "The whole lap" where it asks for a named one) and does so at 413e3187 too: with drift's thread. verify was not run, nor
 check:gt, for no car, tyre, rival or road changed.
+
+## 2026-12-24, 15:05Z: the night's fourteenth version on `test`: the bikes' round B, GT and drift round D part one
+
+Joined at aba8fffc: the bikes' ea3424bf, GT 9b478c22 (with drift 40cddee1), the menus' 636f8433. Mine: `fetchRides` takes an answer with no
+list in it for a board that is away. Handed on, it stopped the results card in the middle of painting itself, with "Reading the list" on
+it for good. Found by a stand in board on the PC, not by a player; a proxy's page or a board halfway through a deploy does the same.
+
+CHECKS on aba8fffc: verify 18 of 18 (check 1 cannot run, no emcc). check:ride, lists, loud, driverview, drift, gt, rides. minigames-check
+rideloads, ridebreaks, menu, gt, gtsound, gtfilm, gtcrash, gtload, gtwheel, gttrack, gttouch, gtcup, drive, drivecircuit, drivesound,
+driftbots, film, tracks, afterpause, away, downhill. together-shots host, drive, gt. together-shots door failed once with three browsers
+running (Try again after the board came back) and passed alone. drivering failed two lines that asked for the first stretch where a run is
+the whole lap now; its thread has mended the check in the next join.
+
+LATENCY: as each part's own entry above. The guard is one look at an answer, on the results page only.

@@ -385,14 +385,15 @@ export function stand(M, p, steer = 0, roll = 0) {
   const lie = Math.atan2(cy - hy, cx - hx);
   const slew = -Math.atan2(cz - hz, 0.45);
   const lean = p.roll2 || 0;
-  turned(M, at(BONE.pelvis), hx, hy, hz, slew * 0.4 + p.twist * 0.25, lie + 0.2, lean * 0.4);
+  const hips = p.hips || 0;
+  turned(M, at(BONE.pelvis), hx, hy, hz, slew * 0.4 + hips, lie + 0.2, lean * 0.45);
   const mid = 0.02 + 0.05 * clamp(1 - (cy - hy) / 0.3, 0, 1);
   const bx = (hx + cx) / 2 - Math.sin(lie) * mid;
   const by = (hy + cy) / 2 + Math.cos(lie) * mid;
-  turned(M, at(BONE.belly), bx, by, (hz + cz) / 2, slew * 0.6 + p.twist * 0.6, lie, lean * 0.7);
+  turned(M, at(BONE.belly), bx, by, (hz + cz) / 2, slew * 0.6 + (p.twist + hips) * 0.5, lie, lean * 0.75);
   const Ch = at(BONE.chest);
   turned(M, Ch, cx, cy, cz, slew * 0.5 + p.twist, lie - 0.22, lean);
-  turned(M, at(BONE.hem), hx, hy, hz, slew * 0.4 + p.twist * 0.25 + (p.flapZ || 0), lie + 0.2 + (p.flap || 0), lean * 0.4);
+  turned(M, at(BONE.hem), hx, hy, hz, slew * 0.4 + hips + (p.flapZ || 0), lie + 0.2 + (p.flap || 0), lean * 0.45);
 
   /* THE HEAD, level with the world and not with the back */
   over(M, Ch, NECK[0], NECK[1], 0, v0);
@@ -403,8 +404,8 @@ export function stand(M, p, steer = 0, roll = 0) {
     const s = i ? -1 : 1;
     over(M, at(BONE.pelvis), 0, -0.02, s * HIP_Z, hipJ);
     within(hipJ, ank[i], (THIGH + SHIN) * 0.995);
-    /* the inside knee comes out in a corner and the outside one leans in */
-    limb(M, at(BONE.thighR + i), at(BONE.shinR + i), hipJ, ank[i], THIGH, SHIN, 1, 0.3, s * (0.42 - s * p.knees * 0.3), 1, J);
+    /* the inside knee opens to a corner and the outside one leans on the bike */
+    limb(M, at(BONE.thighR + i), at(BONE.shinR + i), hipJ, ank[i], THIGH, SHIN, 1, 0.3, s * (0.42 + s * p.knees * 0.34), 1, J);
     over(M, Ch, 0, -0.012, s * SHOULDER_Z, shoJ);
     if (p.inside) {
       /* seen by their own eyes the arms come in from the sides and from
@@ -422,7 +423,8 @@ export function stand(M, p, steer = 0, roll = 0) {
       }
     }
     within(shoJ, wri[i], (UPPER + FORE) * 0.99);
-    limb(M, at(BONE.upperR + i), at(BONE.foreR + i), shoJ, wri[i], UPPER, FORE, -0.42, -0.55 + 0.75 * p.elbows, s * 0.95, 1, J);
+    /* the outside elbow up behind its grip and the inside arm down the bike */
+    limb(M, at(BONE.upperR + i), at(BONE.foreR + i), shoJ, wri[i], UPPER, FORE, -0.42, -0.55 + 0.75 * p.elbows * (1 - 0.35 * Math.abs(p.knees)) - s * p.knees * 0.16, s * 0.95, 1, J);
   }
   return M;
 }

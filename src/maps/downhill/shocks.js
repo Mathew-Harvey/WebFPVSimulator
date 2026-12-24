@@ -79,7 +79,7 @@ const DROP = 95;
 
 /* The names of what comes out, in the order a film keeps them. */
 export const KEEPS = [
-  'heave', 'tilt', 'front', 'rear', 'hipX', 'hipY', 'hipZ', 'chestX', 'chestY', 'chestZ', 'twist', 'lookYaw', 'lookPitch', 'lookRoll', 'crank', 'knees', 'elbows', 'sway',
+  'heave', 'tilt', 'front', 'rear', 'hipX', 'hipY', 'hipZ', 'chestX', 'chestY', 'chestZ', 'twist', 'lookYaw', 'lookPitch', 'lookRoll', 'crank', 'knees', 'elbows', 'sway', 'roll2', 'hips',
 ];
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -156,7 +156,8 @@ export class Shocks {
    *   front, rear   how high each wheel's ground is over the bike's line
    *   air       wheels off the ground     down   metres to the ground, in it
    *   roll, yaw, pitch, steer   the drawn bike's, left and nose up positive
-   *   bend      the way it is about to turn, 1/m, right positive
+   *   bend      the way it is turning, 1/m, right positive
+   *   ahead     and the way it will be in half a second
    *   brake, pedal, load   0 to 1    flip   how far round, rad
    */
   go(dt, o) {
@@ -191,7 +192,7 @@ export class Shocks {
     const brake = air ? 0 : o.brake;
     const pedal = air || brake > 0.1 || roll1 > 0.3 ? 0 : o.pedal;
     this.sway += ((pedal ? clamp(1.25 - fast, 0.25, 1) : 0) - this.sway) * Math.min(1, dt * 5);
-    const low = clamp(o.load * 1.05 + roll1 * 0.55 + fast * (1 - this.sway) * 0.4 + brake * 0.3, 0, 1.15);
+    const low = clamp(o.load * 1.05 + (air ? 0.5 : 0.8) * roll1 + fast * (1 - this.sway) * 0.4 + brake * 0.3, 0, 1.15);
     /* coming down to land the legs go out to meet it, and going up they bring
      * the bike with them */
     const meet = air ? clamp(1 - o.down / 1.6, 0, 1) * (o.vy < 0 ? 1 : 0) : 0;
@@ -203,8 +204,14 @@ export class Shocks {
     const chestX = 0.03 * low - 0.07 * brake + 0.05 * this.sway + steep * 0.24 - 0.04 * float - 0.05 * turned;
     const chestY = -0.17 * low - 0.03 * brake + 0.05 * this.sway - 0.02 * float + 0.07 * meet - 0.08 * turned;
     const rock = Math.sin(this.crank) * this.sway;
-    const hipZ = 0.15 * roll - 0.045 * rock;
-    const chestZ = 0.21 * roll + 0.03 * rock;
+    /* THE BIKE LEANS AND THE RIDER DOES NOT, or not as far: it is pushed down
+     * under them into the corner, and they stay up over the tyres. So on the
+     * bike, whose way up this is measured in, they are to the outside of it. In
+     * the air it is the same, and a whip is the bike laid over under a rider
+     * who goes straight on. */
+    const stay = roll / (1 + 0.5 * roll1);
+    const hipZ = -0.3 * stay - 0.045 * rock;
+    const chestZ = -0.2 * stay + 0.03 * rock;
 
     /* the ground, turned up under a corner taken fast, is heavier */
     const heavy = air ? 0 : clamp(1 / Math.max(0.45, Math.cos(roll)) - 1, 0, 1.2) * G * 0.8;
@@ -339,11 +346,18 @@ export class Shocks {
     }
     const t = n * STEP;
     const ease = (v, to, k) => v + (to - v) * (1 - Math.exp(-k * t));
-    /* THE HEAD looks where the trail goes and stays the way up it was */
-    this.twist = ease(this.twist, clamp(o.steer * 0.5 - o.yaw * 0.45 + (air ? 0 : -o.bend * 1.6), -0.6, 0.6), 9);
-    this.lookYaw = ease(this.lookYaw, clamp(-o.bend * 6 - o.yaw * 0.8, -0.9, 0.9), 6);
+    /* INTO A CORNER FROM THE TOP DOWN: the head has turned to where the
+     * corner comes out before there is any corner, the shoulders go after it,
+     * and the hips after them. In the air all three stay with where it is going
+     * and the bike turns under them, the hips the most of the way with it. */
+    const on = o.ahead === undefined ? o.bend : o.ahead;
+    const into = air ? 0 : clamp(-(o.bend * 1.6 + on * 2.6), -0.42, 0.42);
+    this.twist = ease(this.twist, clamp(o.steer * 0.4 - o.yaw * 0.62 + into, -0.85, 0.85), 8);
+    this.hips = ease(this.hips, clamp(this.twist * 0.6, -0.5, 0.5), 5);
+    this.lookYaw = ease(this.lookYaw, clamp((air ? 0 : -on * 7) - o.yaw, -1.15, 1.15), 9);
     this.lookPitch = ease(this.lookPitch, turned ? 0.35 : clamp(-o.pitch * 0.75 - this.tilt, -0.6, 0.7), 8);
-    this.lookRoll = ease(this.lookRoll, clamp(-roll * 0.62, -0.6, 0.6), 8);
+    this.lookRoll = ease(this.lookRoll, clamp(-roll * 0.82, -0.8, 0.8), 8);
+    this.roll2 = ease(this.roll2, clamp(-roll * 0.5, -0.45, 0.45), 9);
     this.knees = ease(this.knees, clamp(roll * 1.3, -1, 1), 7);
     this.elbows = ease(this.elbows, clamp(0.55 + 0.45 * low - 0.5 * this.sway - 0.35 * meet, 0, 1), 7);
   }
@@ -358,13 +372,15 @@ export class Shocks {
   }
 
   /* The cranks: round with the ground while they push, else level feet by
-   * the short way. */
-  turn(dt, went, pedals) {
+   * the short way, and the foot on the outside of a corner lower than the
+   * one on the inside, which is the one that would touch. */
+  turn(dt, went, pedals, roll = 0) {
     const TAU = 6.283185307179586;
     if (pedals && went > 0 && went < 3) {
       this.crank += went * 1.15;
     } else {
-      const k = Math.round(this.crank / TAU) * TAU;
+      const drop = clamp(-roll * 1.3, -0.62, 0.62);
+      const k = Math.round((this.crank - drop) / TAU) * TAU + drop;
       this.crank += (k - this.crank) * (1 - Math.exp(-8 * dt));
     }
   }

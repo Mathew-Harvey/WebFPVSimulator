@@ -506,10 +506,10 @@ export class Ride {
     }
     const own = this.hasTouch ? '' : this.ownWords(true);
     const words = this.hasTouch
-      ? 'Drag on the left to steer. Hold Pedal to drop in.\nHold Hop and let go at a lip. Brake in the air is a backflip.'
+      ? 'Drag on the left to steer. Hold Pedal to drop in.\nHold Hop and let go at a lip. Brake in the air is a backflip.\nTurn hard just before a lip to whip.'
       : this.hands.kind() !== 'keys'
-      ? 'Right trigger to drop in, left trigger to brake, left stick to steer.\nHold A and let go at a lip to pop. In the air the left trigger is a backflip.'
-      : `W or stick forward to drop in. Hold Space and let go at a lip to pop.\n${this.mode === 'assist' ? 'In the air S is a backflip. Q and E whip: let go before you land.' : 'Brake before the corners, with S or stick back, and steer through them.'}${this.env.room && this.env.room() ? '\nV: your friends\' cameras. B: film instead.' : ''}`;
+      ? 'Right trigger to drop in, left trigger to brake, left stick to steer.\nHold A and let go at a lip to pop. In the air the left trigger is a backflip.\nTurn hard just before a lip to whip.'
+      : `W or stick forward to drop in. Hold Space and let go at a lip to pop.\nTurn hard just before a lip to whip.\n${this.mode === 'assist' ? 'In the air S is a backflip. Q and E whip: let go before you land.' : 'Brake before the corners, with S or stick back, and steer through them.'}${this.env.room && this.env.room() ? '\nV: your friends\' cameras. B: film instead.' : ''}`;
     const view = this.rig.pauseKeys() ? this.rig.word('view', 'keys') : 'V';
     this.hud.tip.textContent = this.turnSaid ? `${this.turnSaid}\n${tr('V: watch them. B: film them from a quad.').replace(/\bV\b/, view || '-')}` : own || lines(words);
     this.hud.box.classList.toggle('is-room', Boolean(this.env.room && this.env.room()));
@@ -983,6 +983,21 @@ export class Ride {
         }
       }),
     }];
+  }
+
+  /* Change track, from the pause or the results: the set up page with its
+   * track page over it, locked ones and their film among them. A room's hill
+   * is the host's. */
+  canChangeTrack() {
+    return Boolean(this.env.toTrack && this.env.pickTrack) && !(this.env.room && this.env.room());
+  }
+
+  changeTrack() {
+    this.setUp();
+    const row = this.sheet ? this.trackRow()[0] : null;
+    if (row) {
+      row.open();
+    }
   }
 
   sheetSays() {
@@ -1514,7 +1529,7 @@ export class Ride {
     if (!last || this.runMs - last.t >= this.takeMs) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
+        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
       });
     }
   }
@@ -1699,7 +1714,7 @@ export class Ride {
       return;
     }
     const s = again ? this.editS || 0 : m.s;
-    const lean = again ? this.pose.roll || 0 : m.lean;
+    const lean = again ? -(this.pose.roll || 0) : m.lean;
     const dig = Math.min(1, Math.abs(lean) * 1.2 + (again ? 0 : (m.slip || 0) + (m.braking || 0) * 0.6));
     this.bikes.kickMine(this.k, again ? this.editV || 0 : m.v, again ? this.editAir : m.air, dig, lean < 0 ? 1 : -1, surfaceOf(this.course, legAt(this.course, s), m.onRamp(s)).kind);
   }
@@ -1791,7 +1806,11 @@ export class Ride {
     const dt = paused ? 0 : dtMs / 1000;
     const bike = this.bikes.bikes[this.k].mesh;
     this.useQuat = true;
-    const yaw = Math.atan2(-p.hz, p.hx) + p.yaw * 0.8;
+    /* and in a whip it is the bike that goes round: the eyes stay on the
+     * landing, or it would be the whole hill that swung */
+    const whip = p.whip || 0;
+    const lay = p.lay || 0;
+    const yaw = Math.atan2(-p.hz, p.hx) + (p.yaw + whip) * 0.8 - whip * 0.1;
     const bend = m.air ? 0 : (m.bend || 0);
     /* where the corner comes out, not where the wheel is: half of it is the
      * bend a moment on */
@@ -1800,7 +1819,7 @@ export class Ride {
     /* a flip the head goes round with, whole */
     const flip = p.flip || 0;
     const pitch = p.pitch * 0.72 - HEAD_DOWN;
-    const roll = p.roll * 0.37;
+    const roll = (p.roll - lay) * 0.37 + lay * 0.14;
     if (!L.ready) {
       L.into = into;
       L.pitch = pitch;
@@ -1966,7 +1985,7 @@ export class Ride {
       this.camPos[2] += (wz - this.camPos[2]) * a;
     }
     /* it banks a little with the bike, and a landing goes through it */
-    this.tip += (p.roll * (this.steady ? 0.05 : 0.14) - this.tip) * (1 - Math.exp(-dt * 4));
+    this.tip += ((p.roll - (p.lay || 0)) * (this.steady ? 0.05 : 0.14) - this.tip) * (1 - Math.exp(-dt * 4));
     L.sagV += (-L.sag * 190 - L.sagV * 11) * dt;
     L.sag = Math.max(-0.05, Math.min(0.12, L.sag + L.sagV * dt));
     const jar = this.steady ? 0.2 : 0.6;
@@ -2261,7 +2280,10 @@ export class Ride {
       }
     }
     const slot = el('div', 'ride-p-board', '');
-    const acts = resultActs(P, { go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true });
+    const acts = resultActs(P, {
+      go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
+      extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
+    });
     const lists = el('div', 'ride-done-list');
     lists.append(list, slot);
     P.append(lists, acts.foot);
@@ -2544,6 +2566,8 @@ export class Ride {
     p.pitch = mix('pitch');
     p.roll = mix('roll');
     p.yaw = mix('yaw');
+    p.whip = mix('whip');
+    p.lay = mix('lay');
     p.steer = mix('steer');
     p.air = a.air;
     p.tuck = mix('tuck');
@@ -2694,7 +2718,15 @@ export class Ride {
     const put = (k, node, text) => {
       if (H.last[k] !== text) {
         H.last[k] = text;
-        node.textContent = text;
+        /* the words are written over in the text that is there: textContent
+         * takes a node out and puts one in, and the page then works out the
+         * whole HUD's styles again, for the clock, every frame */
+        const was = node.firstChild;
+        if (text && was && was.nodeType === 3 && !was.nextSibling) {
+          was.data = text;
+        } else {
+          node.textContent = text;
+        }
       }
     };
     const replay = Boolean(this.edit);

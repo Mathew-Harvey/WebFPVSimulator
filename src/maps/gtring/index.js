@@ -54,7 +54,7 @@ import { drawBalls, drawRocks } from '../downhill/nature.js';
 import { skinOf, wornOf } from '../downhill/skin.js';
 import { drawWindows } from '../downhill/windows.js';
 import { buildCrowd } from '../downhill/crowd.js';
-import { PassingCar } from '../../car/passing.js';
+import { Flypast, PassingCar } from '../../car/passing.js';
 import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
 import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
@@ -525,6 +525,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const baseDispose = map.dispose;
   map.dispose = () => {
     gone = true;
+    map.downhill.past.dispose();
     if (map.downhill.drifters) {
       map.downhill.drifters.dispose();
     }
@@ -675,19 +676,21 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     },
     drifters: null,
     /* a film of them is heard as well as seen (../../game/reel.js) */
-    passing: (audio) => new PassingCar(audio, (k) => {
+    passing: (audio, level) => new PassingCar(audio, (k) => {
       if (V) {
         return cars.voiceOf(k);
       }
       const spec = GT3_CARS[cars.entries[k].car];
       return { voice: GT3_VOICE[spec.engine], redline: spec.redline };
-    }),
+    }, level),
     /* whoever else in the room is at the wheel, for the race */
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
     veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
+  /* and heard by whoever is filming them, while they do */
+  map.downhill.past = new Flypast(map.downhill);
   map.attract = {
     path: liftOver(lapTour(C), clear), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,
   };

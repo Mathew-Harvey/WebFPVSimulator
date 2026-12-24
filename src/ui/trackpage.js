@@ -464,12 +464,16 @@ const say = (tag, cls, text) => el(tag, cls, text ? tr(text) : text);
  *     part  the stretch of a road, by its place in the list, where it has any
  *
  * `at` is the track to open on, `rooms` whether there is anybody to play with.
+ * `only` asks for a track and nothing else from the pause menu (Change
+ * track): the same page as the garage's, with its keys its own.
+ *
  * `riding` is a garage asking for a track and nothing else, by its own set up
  * sheet, which passes its keys on while this is over it: `at` is the track it
  * has, and how is 'self'.
  */
-export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding = null } = {}) {
+export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding = null, only = false } = {}) {
   const G = GAMES[game];
+  const trackOnly = Boolean(riding) || only;
   return new Promise((resolve) => {
     if (!document.getElementById('tp-css')) {
       const s = el('style');
@@ -489,7 +493,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     if (rings.length) {
       all.push({ t: { ...G.rings, id: 'rings' }, kind: 'rings' });
     }
-    if (G.made && !riding) {
+    if (G.made && !trackOnly) {
       all.push({ t: { id: 'made', name: 'Your maps and tracks', line: G.made.line, facts: ['No limits'], art: 'assets/gate/pilots-map.jpg' }, kind: 'made' });
     }
     const wanted = first || lastTrack(game);
@@ -589,18 +593,18 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     code.dataset.osk = 'code';
     const joinBtn = btn('qp-btn', tr('Join'));
     join.append(code, joinBtn);
-    bar.append(...(riding ? [] : [say('span', 'tp-ask', 'How do you want to play?')]), goBtn, ...(riding ? [] : [...(rooms ? [friends] : []), film, ...(rooms ? [join] : [])]), back);
+    bar.append(...(trackOnly ? [] : [say('span', 'tp-ask', 'How do you want to play?')]), goBtn, ...(trackOnly ? [] : [...(rooms ? [friends] : []), film, ...(rooms ? [join] : [])]), back);
     /* what there is to beat and to win is not a way to play: it is up beside the title,
      * where a phone has room for it, and not there for whoever is only
      * changing the track in the garage */
     prizes.setAttribute('aria-label', tr('Achievements'));
     board.setAttribute('aria-label', tr('Leaderboard'));
-    if (!riding) {
+    if (!trackOnly) {
       const tops = el('div', 'tp-tops');
       tops.append(...(hasLists(STEAM_EDITION) ? [board] : []), prizes);
       p.head.append(tops);
     }
-    if (riding || !rooms) {
+    if (trackOnly || !rooms) {
       back.style.marginLeft = 'auto';
     }
     tips.innerHTML = `<kbd>\u2190</kbd> <kbd>\u2191</kbd> <kbd>\u2193</kbd> <kbd>\u2192</kbd> ${tr('pick')} \u00b7 <kbd>Enter</kbd> ${tr('go')} \u00b7 <kbd>Esc</kbd> ${tr('back')}`;
@@ -635,7 +639,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       best.classList.toggle('is-none', !has);
       best.textContent = off ? tr('In webFPV on Steam') : (has ? has.text : tr('Not tried yet'));
       paintRows(kind, t, list, i);
-      goBtn.textContent = off ? tr(LOCKED_GO) : tr(kind === 'made' ? 'Choose a map' : (riding ? 'Pick this track' : G.doors.self));
+      goBtn.textContent = off ? tr(LOCKED_GO) : tr(kind === 'made' ? 'Choose a map' : (trackOnly ? 'Pick this track' : G.doors.self));
       friends.classList.toggle('is-off', off || kind === 'made');
       /* a map anybody may fly is filmed whoever may drive on it */
       film.classList.toggle('is-off', kind !== 'track' || Boolean(lockedMap(t.map)));
@@ -880,12 +884,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         return false;
       }
       /* A letter or a number typed anywhere is a friend's code being typed. */
-      if (!riding && rooms && k && k.length === 1 && /[A-Za-z0-9]/.test(k)) {
+      if (!trackOnly && rooms && k && k.length === 1 && /[A-Za-z0-9]/.test(k)) {
         code.focus();
         return false;
       }
-      /* and over a garage nothing goes through to the car under it */
-      return riding;
+      /* and over a garage or the pause nothing goes through to what is under it */
+      return trackOnly;
     }
     const close = show(ui, kit, p, body, key, resolve);
     if (riding) {

@@ -228,11 +228,14 @@ const TRAIL = (T) => (I, low) => `
       if ( rk > 0.5 ) m = vec4( ${I.rock.at}, ${I.rock.k}, 0.8, ${I.rock.far} );
       /* and the hill comes in from the sides, and over the whole of it where
        * it is a line worn in grass */
-      float g = 0.05 + 0.95 * n1.r * n2.g + 0.35 * n2.r - 0.12 - e + turfy * 3.4 * ( 0.42 + 0.7 * abs( x ) / 1.4 + 0.5 * ( n1.g - 0.5 ) ) - rk * 1.4;
+      float g = 0.05 + 0.95 * n1.r * n2.g + 0.35 * n2.r - 0.12 - e + turfy * 3.4 * ( 0.35 + 0.7 * abs( x ) / 1.4 + 0.36 * ( n1.g - 0.5 ) ) - rk * 1.4;
       float grown = dhE( g, 0.012 );
       if ( g > -0.12 ) {
         vec4 mh;
         vec3 hl = rlHill( n1, n2, st, ${MARKS(I)}, mh );
+        ${low ? '' : `/* A race's worth of wheels lays the grass flat and pale to either
+         * side of the bare line. Without it the line is a ribbon on a lawn. */
+        hl = mix( hl, hl * vec3( 1.62, 1.14, 0.72 ), 0.9 * turfy * ( 1.0 - dhE( abs( x ) - 1.05 - ( n1.r - 0.5 ) * 1.1 - ( n2.g - 0.5 ) * 0.6, 0.04 ) ) );`}
         c *= 1.0 - 0.34 * smoothstep( -0.09, 0.0, g );
         c = mix( c, hl, grown );
         if ( g > 0.0 ) m = mh;

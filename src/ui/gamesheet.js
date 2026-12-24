@@ -74,6 +74,10 @@ const CSS = `
    small words on it: two arrows would promise a next one */
 .gs-row > b.is-page { grid-column: 2 / -1; margin: 3px 3px 5px 0; }
 .gs-row > b.is-page small { margin-top: 3px; }
+/* how much of a thing there is, between a minus and a plus */
+.gs-pips { display: flex; justify-content: center; gap: 5px; margin: 5px 0 3px; } .gs-pips i { flex: 0 1 38px; box-sizing: border-box; height: 12px; border: 3px solid var(--i); background: #fff; transform: skewX(-14deg); } .gs-pips i.is-on { background: var(--mint); }
+.gs-row button:disabled { opacity: .3; box-shadow: none; cursor: default; }
+.gs.is-short:not(.is-mum) .gs-row > b:has(small) { padding-block: 3px; }
 .gs-paints { display: flex; justify-content: center; gap: 7px; margin-top: 5px; }
 .gs-paints i { flex: 0 1 34px; box-sizing: border-box; min-width: 0; height: 23px; border: 3px solid var(--i); transform: skewX(-14deg); }
 .gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }
@@ -133,6 +137,13 @@ const CSS = `
 /* four white buttons across a phone cut the word on the third */
 @media (max-width: 480px) { .gs.is-wide:not(.is-setup) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; } }
 @media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } .gs .gs-more button { font-size: 12px; padding-inline: 1px; } }
+/* The results of all four games are one row of four under the go button: a
+   second row of two pushed what the run had to say off the bottom of a short
+   window, and off a phone */
+.gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gs .gs-foot.is-results .gs-more button { font-size: 13.5px; padding-inline: 3px; }
+@media (max-width: 480px) { .gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { gap: 6px; } .gs .gs-foot.is-results .gs-more button { font-size: 12px; padding-inline: 1px; } }
+@media (max-height: 480px) { .gs .gs-foot.is-results .gs-more button { font-size: 12px; } }
 /* a phone held upright: under the two buttons the shell keeps in the corner,
    which lay over the name of the place */
 @media (max-width: 640px) and (min-height: 481px) {
@@ -254,7 +265,7 @@ export function resultActs(panel, {
   leave.dataset.key = 'Esc';
   leave.dataset.pad = padFaces(standardPad()).b;
   leave.hidden = !pageShell.leave;
-  const foot = make('div', 'gs-foot');
+  const foot = make('div', 'gs-foot is-results');
   foot.append(first, more);
   return {
     foot,
@@ -291,7 +302,10 @@ let unfolded = false;
  *   rows   [{ name, value, small, paints: [css], paint: index, turn(d), open }]
  *          `open` is what pressing the value does, where there is a page of
  *          them to look at: the arrows still turn the row, and a row with
- *          `open` and no `turn` has none and is the button alone
+ *          `open` and no `turn` has none and is the button alone. A row with
+ *          `level: [at, of]` is an amount: a minus and a plus instead of the
+ *          arrows, that many of so many bars lit, and it stops at both ends.
+ *          `keep` says its `small` on the row, on a page that folds too
  *   go     { label, act }: the yellow button
  *   more   [{ label, act, mark }]: the white ones under it, `mark` an element
  *          laid on the button's corner (the "On Steam" slip)
@@ -485,7 +499,14 @@ export class SetupSheet {
         o.setAttribute('aria-label', `${tr(r.name)}: ${tr(r.value)}`);
         v.append(o);
       }
-      if (r.small && !this.first) {
+      if (r.level) {
+        const p = make('div', 'gs-pips');
+        for (let k = 0; k < r.level[1]; k += 1) {
+          p.append(make('i', k < r.level[0] ? 'is-on' : ''));
+        }
+        v.append(p);
+      }
+      if (r.small && (!this.first || r.keep)) {
         (page ? v.firstElementChild : v).append(make('small', '', r.small));
       }
       if (r.paints) {
@@ -503,10 +524,14 @@ export class SetupSheet {
         rows.append(row);
         return;
       }
-      const l = press('\u2039', () => this.turn(i, -1));
-      const n = press('\u203a', () => this.turn(i, 1));
-      l.setAttribute('aria-label', `${r.name}, the one before`);
-      n.setAttribute('aria-label', `${r.name}, the next`);
+      const l = press(r.level ? '\u2212' : '\u2039', () => this.turn(i, -1));
+      const n = press(r.level ? '+' : '\u203a', () => this.turn(i, 1));
+      l.setAttribute('aria-label', r.level ? `${r.name}, less` : `${r.name}, the one before`);
+      n.setAttribute('aria-label', r.level ? `${r.name}, more` : `${r.name}, the next`);
+      if (r.level) {
+        l.disabled = r.level[0] <= 0;
+        n.disabled = r.level[0] >= r.level[1];
+      }
       if (!r.turn) {
         /* the only one there is */
         l.style.visibility = 'hidden';
@@ -536,7 +561,7 @@ export class SetupSheet {
       /* with nothing to say of that one, the best there is, or what the top
        * row has: that a lap is too tight for a field is why there is no race */
       const up = s.rows.find((e) => e.small && this.first.includes(e.name));
-      note.append(r && r.name === 'Car' && s.bars ? bars : make('p', 'gs-line', (r && r.small) || s.best || (up ? up.small : '')));
+      note.append(r && r.name === 'Car' && s.bars ? bars : make('p', 'gs-line', (r && !r.keep && r.small) || s.best || (up && !up.keep ? up.small : '')));
       out.push(note);
     }
     const g = s.rows.length;

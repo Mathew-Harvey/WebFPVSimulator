@@ -156,6 +156,8 @@ import { clearPidsFor, PID_AXES, pidCliKey, pidsDiffFor, SLIDER_KEYS, SLIDERS } 
 import { cliMap, composeConfig, moduleDump, moduleGet, RATES_KEEP, ratesFromDump, readFcDump, tuneBody, writeFcDump } from './fc/dump.js';
 import { GATE_SCALE, MICRO_SCALE } from './game/track.js';
 import { YardRace, inAskZone } from './game/yardrace.js';
+import { mini } from './game/minievents.js';
+import { keeper } from './share/minikeep.js';
 import { setLifeScale } from './ui/scorehud.js';
 import { drawn } from './render/whendrawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
@@ -167,6 +169,9 @@ import {
   Parked, QUIET_MS, reading, roundOf, stillOut,
 } from './game/rideround.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
+
+/* The games' own achievements start listening at boot (src/share/minikeep.js). */
+keeper();
 
 /*
  * The module's bytes, resolved against this file rather than the site root.
@@ -2330,6 +2335,15 @@ export async function boot({ loading, bootStart, mapId }) {
           } catch {
             /* A private window keeps it for the session only. */
           }
+        }
+      }
+      for (const e of evs) {
+        /* Said to whoever counts it (src/game/minievents.js): a take that
+         * ended, by the clock or by a crash, with what it was worth. */
+        if ((e.type === 'cut' || e.type === 'crash') && e.summary) {
+          mini({
+            game: '', kind: 'film', track: '', map: view.id, mark: e.summary.score, grade: e.summary.grade, money: e.summary.money || 0, smoke: e.summary.smoke || 0, seconds: e.summary.seconds, reason: e.type,
+          });
         }
       }
       ui.filmHud.events(evs);
@@ -12161,7 +12175,8 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Start pauses a flight or a game and carries it on, the way it does in
    * every game played on a pad. An edge, so a held button does one thing.
    * Not under a page that has the pad: a room's sheet, a question, a film
-   * (which has Start for its own Pause), a loading screen. */
+   * (which has Start for its own Pause), a loading screen, the Controls page
+   * (where every button is only being tried). */
   let padStartWas = false;
   function padStartTick() {
     const down = padExtras(input.firstGamepad()).start;
@@ -12169,7 +12184,7 @@ export async function boot({ loading, bootStart, mapId }) {
     padStartWas = down;
     if (!edge || (career && career.wantsPad()) || (together && together.wantsPad()) || offerOpen()
       || !ui.nameDialog.hidden || swapInFlight || (loading.visible && !loading.failed)
-      || document.body.classList.contains('is-film')) {
+      || document.body.classList.contains('is-film') || document.querySelector('.ct')) {
       return;
     }
     if (mode === 'flight' && ui.screen === 'flight') {
@@ -12317,7 +12332,8 @@ export async function boot({ loading, bootStart, mapId }) {
      * the line under the takeoff have always said it is. */
     const inRoom = Boolean(together && together.room && together.room());
     if (view && view.downhill && mode === 'flight' && ui.screen === 'flight' && !(together && together.sheetUp && together.sheetUp())) {
-      if (code === 'KeyB' && !repeat && rideOffered() && rideKey()) {
+      /* (unless a rider or a driver has put something of their own on it) */
+      if (code === 'KeyB' && !repeat && rideOffered() && rideKey() && !(rideGame && rideGame.rig && rideGame.rig.mine(code, true))) {
         if (rideGame) {
           rideStop();
         } else {
@@ -12335,9 +12351,11 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A key a driver has put something of the car's on is the car's
      * (src/input/rig.js), whatever the shell has it for. In a room only the
      * ones put there by hand: the keys that came with it go by the list
-     * above, and G is the room's. */
+     * above, and G is the room's. On a bike and on a board it is only those
+     * alone as well: the keys they came with go round by the shell, below, as
+     * they did before any could be moved. */
     if (rideGame && rideGame.rig && mode === 'flight' && ui.screen === 'flight' && code !== 'Escape'
-      && rideGame.rig.mine(code, Boolean(together && together.room && together.room()))
+      && rideGame.rig.mine(code, !rideGame.rig.drives || Boolean(together && together.room && together.room()))
       && !(together && together.sheetUp && together.sheetUp())) {
       if (!repeat) {
         rideGame.key(code);
@@ -13185,6 +13203,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * back is a ride too, with nothing to set. */
   ui.onRideNow = () => rideGame && {
     ...(rideGame.pauseValues ? rideGame.pauseValues() : null),
+    /* the letters its lines name, where they have been moved */
+    on: rideGame.rig ? rideGame.rig.pauseKeys() : null,
     'ride-garage': rideGame.setUp || rideGame.garage ? '' : false,
   };
   /* A bot's quad this page flies, to the ride as one more camera: its lens
@@ -16355,7 +16375,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * screen and would have waited behind the question. Only the question the
      * page asks by itself waits: one asked for by hand always opens. */
     const pickWaits = /^(boot|hotplug|missing)$/.test(input.padPickQueued || '')
-      && (rideGame ? rideGame.rig : ui.rideAsk || rideLoading);
+      && (rideGame ? rideGame.rig && rideGame.rig.drives : ui.rideAsk || rideLoading);
     const queuedPick = pickWaits ? null : input.takePadPickQueue();
     if (queuedPick) {
       openPadPick(queuedPick);

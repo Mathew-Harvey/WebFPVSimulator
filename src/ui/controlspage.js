@@ -1,6 +1,6 @@
 /*
- * controlspage.js: what a car is driven with. Pick it, see it move, set it
- * up and put anything on any button of it, for every game in here with a car.
+ * controlspage.js: what a car is driven with, a bike ridden and a board surfed.
+ * Pick it, see it move, set it up and put anything on any button of it.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -41,12 +41,16 @@
  * still covers, { x, y } from the right and from the bottom, and which slider
  * is being moved; null puts the camera back. `tab` is the one to open on.
  * Answers { close }.
+ *
+ * `game` is 'gt', 'drift', 'ride' or 'surf'. The last two are nobody's to drive
+ * with a wheel or a mouse and have no seat to look from, so those are left off,
+ * and what is said of a car is said of them in their own words (WORDS).
  */
 
 import { rigPad } from '../input/input.js';
 import { Learn, LearnRange, LearnTurn } from '../input/learn.js';
 import {
-  KINDS, MENU, actionsFor, bindName, drivenWith, isSony, keyName, kindOf, nameOf, padSources, plainName, putOn, sameOne, usualStick, valueOf,
+  KINDS, MENU, actionOf, actionsFor, bindName, drivenWith, isBody, isSony, keyName, kindOf, kindsFor, nameOf, padSources, plainName, putOn, sameOne, usualStick, valueOf,
 } from '../input/rig.js';
 import { tr } from '../i18n/i18n.js';
 import {
@@ -71,7 +75,7 @@ const CSS = `
 .ct :is(button, input, select):is(:focus-visible, .is-pad) { outline: 4px solid #f0567f; outline-offset: 1px; }
 .ct button:disabled { opacity: .5; cursor: default; }
 .ct button.is-go { background: var(--amber); font: 900 italic 19px/1 var(--ui-font); padding: 13px 22px; border-width: 4px; }
-.ct-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 0 24px 16px; }
+.ct-kinds { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 12px; padding: 0 24px 16px; }
 .ct .ct-kind { position: relative; display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 0 11px; min-height: 74px; padding: 8px 11px; text-align: left; border-width: 4px; box-shadow: 4px 4px 0 var(--i); }
 .ct-kind svg { grid-row: 1 / 3; width: 58px; height: 50px; }
 .ct-kind b { align-self: end; font: 900 italic 17px/1.05 var(--ui-font); }
@@ -142,7 +146,7 @@ body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibi
 @media (max-width: 1080px) { .ct-body { grid-template-columns: minmax(0, 350px) minmax(0, 1fr); } .ct .ct-kind { grid-template-columns: 1fr; justify-items: center; text-align: center; } .ct-kind svg { grid-row: auto; height: 38px; } .ct-act { grid-template-columns: 15px minmax(0, 1fr) minmax(0, 230px); } }
 @media (max-width: 820px) {
   .ct { padding: 0; } .ct-sheet { display: block; height: 100%; overflow: auto; border-width: 0; box-shadow: none; }
-  .ct-head { padding: 12px 14px 10px; } .ct-head h2 { font-size: 24px; } .ct-kinds { grid-template-columns: repeat(5, 116px); overflow-x: auto; padding: 12px 14px 14px; margin-top: -12px; }
+  .ct-head { padding: 12px 14px 10px; } .ct-head h2 { font-size: 24px; } .ct-kinds { grid-template-columns: repeat(var(--n, 5), minmax(116px, 1fr)); overflow-x: auto; padding: 12px 14px 14px; margin-top: -12px; }
   .ct-body { display: block; } .ct-live { border-right: 0; border-bottom: 4px solid var(--i); overflow: visible; } .ct-page { overflow: visible; padding: 14px; } .ct .ct-tabs button { font-size: 14px; }
   .ct-foot { position: sticky; bottom: 0; z-index: 2; padding: 9px 14px; background: var(--cream); border-top: 4px solid var(--i); } .ct-body { border-bottom: 0; } .ct-set { grid-template-columns: minmax(0, 1fr) minmax(70px, max-content); } .ct-set input { grid-row: 2; grid-column: 1 / -1; min-height: 30px; }
   .ct-act, .ct-act.is-one { grid-template-columns: 15px minmax(0, 1fr) minmax(0, 178px); min-height: 48px; } .ct .ct-slots button { min-height: 40px; }
@@ -152,16 +156,24 @@ body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibi
 @media (min-width: 1700px) and (min-height: 960px) { .ct:not(.is-peek) .ct-sheet { zoom: 1.2; } }
 /* and held upright: what is asked comes first, and what it does now is short */
 @media (max-width: 820px) and (min-height: 521px) {
-  .ct-kinds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; overflow: visible; margin-top: 0; padding: 10px 14px 13px; } .ct .ct-kind { min-height: 74px; padding: 9px 2px 6px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .ct .ct-kind span { display: none; } .ct .ct-kind b { align-self: center; font-size: 12px; letter-spacing: -.01em; } .ct .ct-kind svg { height: 34px; } .ct-kind em { top: -11px; right: -3px; padding: 3px 5px; font-size: 11px; }
+  .ct-kinds { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 7px; overflow: visible; margin-top: 0; padding: 10px 14px 13px; } .ct .ct-kind { min-height: 74px; padding: 9px 2px 6px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .ct .ct-kind span { display: none; } .ct .ct-kind b { align-self: center; font-size: 12px; letter-spacing: -.01em; } .ct .ct-kind svg { height: 34px; } .ct-kind em { top: -11px; right: -3px; padding: 3px 5px; font-size: 11px; }
   .ct-body { display: flex; flex-direction: column; } .ct.is-ask .ct-live { order: 2; border: 0; border-top: 4px solid var(--i); } .ct-live { gap: 9px; padding: 11px 14px; } .ct-live h3 { font-size: 18px; } .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 104px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 62px; } .ct:not(.is-ask) .ct-boards { display: none; }
+}
+/* and a small one: the buttons are what somebody came for, and the foot of it
+ * and the picture had left them no room at all */
+@media (max-width: 820px) and (min-height: 521px) and (max-height: 760px) {
+  .ct-head { padding: 9px 14px 4px; } .ct-tag { font-size: 12px; padding: 5px 9px; } .ct-head h2 { font-size: 21px; } .ct .ct-kind { min-height: 62px; padding-top: 6px; } .ct .ct-kind svg { height: 28px; }
+  .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 78px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 40px; } .ct-live { gap: 6px; padding: 8px 14px; } .ct-board i { height: 21px; } .ct-last { min-height: 0; padding: 5px 9px; font-size: 12px; } .ct .ct-tabs button { padding: 10px 6px 8px; }
+  .ct-foot { gap: 6px 14px; padding: 7px 14px 8px; justify-content: space-between; } .ct .ct-foot button.is-go { padding: 9px 20px; font-size: 17px; } .ct-foot p { order: 3; flex: 1 1 100%; font-size: 12px; } .ct-foot p span { margin-right: 10px; }
 }
 /* a phone on its side: the five on one line, and the rest of it the page's */
 @media (max-height: 520px) and (min-width: 560px) {
   .ct { padding: 0; } .ct-sheet { display: grid; height: 100%; overflow: hidden; border-width: 0; box-shadow: none; } .ct:not(.is-peek) .ct-sheet { grid-template-rows: auto minmax(0, 1fr) auto; } .ct:not(.is-peek) .ct-head { display: none; } .ct.is-peek .ct-head { padding: 7px 14px; } .ct.is-peek .ct-head h2 { font-size: 20px; }
-  .ct-kinds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 11px 14px 9px; overflow: visible; } .ct .ct-kind { grid-template-columns: 1fr; min-height: 40px; padding: 3px 6px; border-width: 3px; box-shadow: 2px 2px 0 var(--i); } .ct .ct-kind :is(svg, span) { display: none; } .ct .ct-kind b { align-self: center; font-size: 13px; } .ct-kind em { top: -9px; right: -5px; padding: 2px 5px; font-size: 10px; border-width: 2px; } .ct-kind.is-live::before { left: 4px; top: 4px; width: 10px; height: 10px; border-width: 2px; }
+  .ct-kinds { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 8px; margin: 0; padding: 11px 14px 9px; overflow: visible; } .ct .ct-kind { grid-template-columns: 1fr; min-height: 40px; padding: 3px 6px; border-width: 3px; box-shadow: 2px 2px 0 var(--i); } .ct .ct-kind :is(svg, span) { display: none; } .ct .ct-kind b { align-self: center; font-size: 13px; } .ct-kind em { top: -9px; right: -5px; padding: 2px 5px; font-size: 10px; border-width: 2px; } .ct-kind.is-live::before { left: 4px; top: 4px; width: 10px; height: 10px; border-width: 2px; }
   .ct-body { display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); border-width: 3px 0; } .ct-live { padding: 9px 12px; gap: 7px; overflow: auto; border-right: 4px solid var(--i); border-bottom: 0; } .ct-page { padding: 9px 14px; overflow: auto; } .ct .ct-tabs button { padding: 9px 4px 7px; font-size: 13px; }
   .ct-live h3 { font-size: 17px; } .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 96px; } .ct-feet { gap: 4px; } .ct-feet div { min-width: 34px; font-size: 10px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 56px; } .ct-big { margin: 2px 0 4px; font-size: 24px; } .ct-do { font-size: 16px; } .ct-page p { margin-bottom: 7px; } .ct-steps { margin-bottom: 8px; } .ct-acts { margin-top: 8px; }
   .ct-foot { position: static; flex-wrap: nowrap; padding: 5px 14px; border-top: 0; } .ct .ct-foot button.is-go { padding: 9px 18px; font-size: 16px; } .ct .ct-foot p { flex: 1 1 0; }
+  .ct-board, .ct-board div { gap: 3px; } .ct-board i { height: 19px; border-width: 2px; font-size: 9px; letter-spacing: -.03em; } .ct-feet.is-flat { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; } .ct-feet.is-flat div { min-width: 0; grid-template-columns: max-content minmax(0, 1fr); } .ct-feet.is-flat em { display: none; } .ct-feet.is-flat u { height: 12px; }
   .ct.is-peek { place-items: stretch end; } .ct.is-peek .ct-sheet { width: 46%; height: 100%; border-width: 0 0 0 5px; } .ct.is-peek .ct-body { grid-template-columns: minmax(0, 1fr); }
 }
 `;
@@ -239,6 +251,54 @@ const STICKS = [
   { k: 'view', name: 'Camera', say: 'Press the button that changes the camera.', press: true },
 ];
 
+/* The same of a joystick on a bike and on a board: what each game asks of it. */
+const AGAIN = { k: 'restart', name: 'Start again', say: 'And one to start again. It is held down for that.', press: true };
+const VIEW = STICKS[STICKS.length - 1];
+const BODY_STICKS = {
+  ride: [
+    STICKS[0],
+    { k: 'gas', name: 'Pedal', say: 'Push whatever is to be the pedal all the way, then let it go. Forward on the stick will do.', need: true },
+    STICKS[2],
+    { k: 'hand', name: 'Hop', say: 'Press the button for the hop.', press: true },
+    { k: 'whip', name: 'Whip', say: 'Twist the stick to the right, or push another one right, to whip the bike in the air.', turn: true },
+    VIEW,
+    AGAIN,
+  ],
+  surf: [
+    STICKS[0],
+    { k: 'gas', name: 'Speed', say: 'Push whatever is to be your speed all the way, then let it go. Forward on the stick will do.', need: true },
+    { k: 'brake', name: 'Stall', say: 'And the stall, which slows you for a barrel. Back on the stick will do.', need: true },
+    { k: 'hand', name: 'Pop', say: 'Press the button for the pop.', press: true },
+    VIEW,
+    AGAIN,
+  ],
+};
+
+/* What is said of a car, and the same of a bike and of a board. */
+const CAR_WORDS = {
+  title: 'What are you driving with?',
+  only: 'Only this one drives',
+  tip: 'Off, anything you touch takes over: the keys if you press one, the wheel when you turn it.',
+  took: 'Nothing else can take the car from you now.',
+  free: 'Whatever you touch takes the car.',
+  pull: 'Turn it up if the car pulls to one side with your thumb off the stick.',
+  calm: 'More is calmer in a straight line. The whole lock is still at the end.',
+  bars: [['clutch', 'Clutch', '#7fb8f0'], ['brake', 'Brake', '#ff7a62'], ['gas', 'Gas', '#58e6a8'], ['hand', 'Hand brake', '#ffc24b']],
+};
+const BODY_WORDS = {
+  only: 'Only this one',
+  tip: 'Off, anything you touch takes over: the keys if you press one, the controller when you move it.',
+  took: 'Nothing else is listened to now.',
+  free: 'Whatever you touch takes over.',
+  pull: 'Turn it up if you drift to one side with your thumb off the stick.',
+  calm: 'More is calmer in a straight line. All of it is still at the end.',
+  bars: [['brake', '', '#ff7a62'], ['gas', '', '#58e6a8'], ['hand', '', '#ffc24b']],
+};
+const WORDS = {
+  ride: { ...BODY_WORDS, title: 'What are you riding with?' },
+  surf: { ...BODY_WORDS, title: 'What are you surfing with?' },
+};
+
 const OUT = 'It was unplugged. Plug it back in, and this goes on from here.';
 const WHY = {
   none: 'No wheel was picked. Turn it on, plug it in by USB and try again.',
@@ -275,6 +335,10 @@ export function openControls(root, {
     document.head.append(st);
   }
   rig.game = game;
+  const onBody = isBody(game);
+  const say = WORDS[game] || CAR_WORDS;
+  const kindsOf = kindsFor(game);
+  const stickAsks = BODY_STICKS[game] || STICKS;
   let wheel = set;
   let kind = drivenWith(rig, wheel);
   let tab = first;
@@ -305,6 +369,7 @@ export function openControls(root, {
   const title = el('h2');
   head.append(el('span', 'ct-tag', 'Controls'), title);
   const kinds = el('div', 'ct-kinds');
+  kinds.style.setProperty('--n', String(kindsOf.length));
   const body = el('div', 'ct-body');
   const live = el('div', 'ct-live');
   const side = el('div', 'ct-side');
@@ -336,12 +401,12 @@ export function openControls(root, {
   const only = el('input');
   only.type = 'checkbox';
   const onlyL = el('label');
-  onlyL.append(only, el('span', '', 'Only this one drives'));
-  onlyL.title = 'Off, anything you touch takes over: the keys if you press one, the wheel when you turn it.';
+  onlyL.append(only, el('span', '', say.only));
+  onlyL.title = say.tip;
   only.addEventListener('change', () => {
     rig.cfg.only = only.checked;
     rig.save();
-    tell(only.checked ? 'Nothing else can take the car from you now.' : 'Whatever you touch takes the car.');
+    tell(only.checked ? say.took : say.free);
   });
   const ok = button('Done', () => close(), 'is-go');
   foot.append(ok, note, onlyL);
@@ -424,7 +489,7 @@ export function openControls(root, {
   };
 
   const tiles = {};
-  for (const k of KINDS) {
+  for (const k of kindsOf) {
     const b = button('', () => {
       chosen = true;
       go(k.id);
@@ -436,12 +501,12 @@ export function openControls(root, {
   }
   let toldTiles = '';
   const drawTiles = () => {
-    const now = KINDS.map((k) => `${k.id}|${about(k.id)}|${there(k.id)}`).join() + kind + rig.cfg.use;
+    const now = kindsOf.map((k) => `${k.id}|${about(k.id)}|${there(k.id)}`).join() + kind + rig.cfg.use;
     if (now === toldTiles) {
       return;
     }
     toldTiles = now;
-    for (const k of KINDS) {
+    for (const k of kindsOf) {
       const b = tiles[k.id];
       b.classList.toggle('is-at', k.id === kind);
       b.setAttribute('aria-pressed', String(k.id === kind));
@@ -457,7 +522,7 @@ export function openControls(root, {
     }
   };
 
-  /* One of the five: shown, and driven with from now on if it is ready. */
+  /* One of them: shown, and driven with from now on if it is ready. */
   const go = async (k, on = '') => {
     stopWait();
     tick = null;
@@ -569,8 +634,8 @@ export function openControls(root, {
     const art = drawn(ART[kind]);
     const feet = el('div', 'ct-feet');
     const bar = {};
-    const which = [['clutch', 'Clutch', '#7fb8f0'], ['brake', 'Brake', '#ff7a62'], ['gas', 'Gas', '#58e6a8'], ['hand', 'Hand brake', '#ffc24b']];
-    for (const [k, n, c] of which) {
+    for (const [k, told, c] of say.bars) {
+      const n = told || nameOf(actionOf(k, game), game);
       const has = kind === 'wheel' ? Boolean(binds()[k]) : (kind === 'stick' ? Boolean(binds()[k]) : actionsFor(kind, game).some((a) => a.id === k));
       if (!has && !(kind === 'wheel' && !binds().steer && k !== 'hand' && k !== 'clutch')) {
         continue;
@@ -683,7 +748,7 @@ export function openControls(root, {
       sel.append(none);
       let g = null;
       for (const a of actionsFor(kind, game)) {
-        if (a.id === 'steer') {
+        if (a.id === 'steer' || a.turn) {
           continue;
         }
         if (!g || g.label !== a.group) {
@@ -846,6 +911,11 @@ export function openControls(root, {
     if (id === 'steer') {
       return Math.abs(V.x) > 0.1;
     }
+    if ((actionOf(id, game) || {}).turn) {
+      const b = kind === 'pad' ? rig.padBinds(id)[0] : binds()[id];
+      const s = b && sources().find((q) => kind === 'pad' || q.id === b.dev);
+      return Boolean(s) && Math.abs(s.axes[b.axis] || 0) > 0.25;
+    }
     if (kind === 'pad') {
       const p = rig.padNow();
       return Boolean(p) && rig.value(rig.padBinds(id), [p]) > 0.3;
@@ -862,6 +932,12 @@ export function openControls(root, {
     keys: [['buttons', 'Keys'], ['feel', 'Steering'], ['view', 'View']],
     mouse: [['buttons', 'Buttons and keys'], ['feel', 'Steering'], ['view', 'View']],
   };
+  if (onBody) {
+    /* no seat to look from, and a key is a key: there is no wheel to turn */
+    for (const k of Object.keys(TABS)) {
+      TABS[k] = TABS[k].filter(([id]) => id !== 'view' && !(k === 'keys' && id === 'feel'));
+    }
+  }
   let page = el('div', 'ct-page');
   const ready = () => (kind === 'wheel' ? Boolean(wheel && wheel.ready) : (kind === 'stick' ? Boolean(rig.cfg.stick.binds) : (kind === 'pad' ? Boolean(rig.padNow()) : true)));
 
@@ -893,7 +969,7 @@ export function openControls(root, {
       b.setAttribute('aria-selected', String(id === tab));
       bar.append(b);
     }
-    side.replaceChildren(bar, page);
+    side.replaceChildren(...(mine.length > 1 ? [bar] : []), page);
     ({
       buttons: drawButtons, pedals: drawPedals, force: drawForce, view: drawView, feel: drawFeel,
     })[tab]();
@@ -947,7 +1023,7 @@ export function openControls(root, {
       aside = on;
       box.classList.toggle('is-peek', on);
       document.body.classList.toggle('is-ctpeek', on);
-      title.textContent = tr(on ? 'Your seat' : 'What are you driving with?');
+      title.textContent = tr(on ? 'Your seat' : say.title);
       if (!on && peek) {
         peek(null);
       }
@@ -971,7 +1047,9 @@ export function openControls(root, {
       lost = rig.bind(kind, id, b, at);
     }
     if (lost) {
-      tell(`${tr(nameOf(lost, game))}: ${tr('nothing is on it now.')}`);
+      /* what is left to it, where it had two */
+      const has = kind === 'keys' || kind === 'pad' ? rig.word(lost.id, kind) : '';
+      tell(`${tr(nameOf(lost, game))}: ${tr(has || 'nothing is on it now.')}`);
     } else {
       tell(b ? 'Saved.' : 'Cleared.');
     }
@@ -979,7 +1057,7 @@ export function openControls(root, {
 
   /* A wheel's or a joystick's `id`, on `b` now. What lost it, or null. */
   const keepBinds = (id, b) => {
-    const q = putOn(binds(), id, b, kind);
+    const q = putOn(binds(), id, b, kind, onBody ? game : '');
     if (kind === 'wheel') {
       wheel.save({ binds: q.binds });
     } else {
@@ -1009,7 +1087,7 @@ export function openControls(root, {
     const keyed = kind === 'keys' || kind === 'mouse';
     const pedal = a.axis && !keyed;
     ask.append(
-      el('span', '', keyed ? (kind === 'mouse' ? 'Press a key or a mouse button. Esc leaves it as it was.' : 'Press the key you want. Esc leaves it as it was.') : (pedal ? 'Press it all the way, then let it go.' : 'Press the button you want.')),
+      el('span', '', keyed ? (kind === 'mouse' ? 'Press a key or a mouse button. Esc leaves it as it was.' : 'Press the key you want. Esc leaves it as it was.') : (a.turn ? 'Push the stick all the way to the right, then let it go.' : pedal ? 'Press it all the way, then let it go.' : 'Press the button you want.')),
       button('Clear it', () => {
         stopWait();
         bind(a.id, null, at);
@@ -1030,10 +1108,10 @@ export function openControls(root, {
     wait = { a, got, keyed };
     padRow();
     if (!keyed) {
-      const steer = a.id === 'steer';
+      const steer = a.id === 'steer' || Boolean(a.turn);
       const p = rig.padNow();
-      const turns = kind === 'pad' ? { ...rig.padBinds('steer')[0], dev: p && p.id } : binds().steer;
-      const not = kind === 'wheel' ? [turns, ...((wheel && wheel.cfg.twins) || [])] : (steer ? [] : [turns]);
+      const turns = ['steer', ...(onBody ? ['whip'] : [])].map((id) => (kind === 'pad' ? rig.padBinds(id)[0] && { ...rig.padBinds(id)[0], dev: p && p.id } : binds()[id])).filter(Boolean);
+      const not = kind === 'wheel' ? [...turns, ...((wheel && wheel.cfg.twins) || [])] : (steer ? [] : turns);
       const L = new Learn({ press: !a.axis, not });
       let ms = 0;
       tick = (dt) => {
@@ -1077,7 +1155,7 @@ export function openControls(root, {
       row.dataset.act = a.id;
       const slots = el('div', 'ct-slots');
       const have = keyed ? rig.codes(a.id, kind) : (kind === 'pad' ? rig.padBinds(a.id) : [binds()[a.id]]);
-      for (let i = 0; i < (two && a.id !== 'steer' ? 2 : 1); i += 1) {
+      for (let i = 0; i < (two && a.id !== 'steer' && !a.turn ? 2 : 1); i += 1) {
         const b = have[i];
         const s = button(b ? (keyed ? keyName(b) : bindName(b, { pad: kind === 'pad', sony: isSony(p && p.id) })) : (i ? '+' : 'Nothing'), () => listen(a, i, s, row), b ? '' : 'is-none');
         s.setAttribute('aria-label', `${tr(nameOf(a, game))}: ${tr(s.textContent)}`);
@@ -1095,7 +1173,7 @@ export function openControls(root, {
       page.append(acts(button('Put them all back', () => {
         if (kind === 'stick') {
           const d = Object.values(binds()).find((b) => b && b.dev);
-          rig.cfg.stick.binds = usualStick(d ? d.dev : '');
+          rig.cfg.stick.binds = usualStick(d ? d.dev : '', game);
         } else {
           rig.cfg[kind].binds = {};
         }
@@ -1289,7 +1367,7 @@ export function openControls(root, {
         stick.curve = v;
       }, pc);
     }
-    for (const [id, name] of [['gas', 'Gas'], ['brake', 'Brake'], ['clutch', 'Clutch'], ['hand', 'Hand brake']]) {
+    for (const [id, name] of onBody ? say.bars.map(([k]) => [k, nameOf(actionOf(k, game), game)]).reverse() : [['gas', 'Gas'], ['brake', 'Brake'], ['clutch', 'Clutch'], ['hand', 'Hand brake']]) {
       if (binds()[id]) {
         const f = axisCard(id, name);
         if (f) {
@@ -1322,7 +1400,7 @@ export function openControls(root, {
       }
       page.append(more, acts(button('Set the whole wheel up again', () => straight(''))));
     } else {
-      page.append(acts(button('Set it all up again', () => learn(STICKS, 0, finish))));
+      page.append(acts(button('Set it all up again', () => learn(stickAsks, 0, finish))));
     }
   }
 
@@ -1347,22 +1425,22 @@ export function openControls(root, {
       }
       slide(page, 'Slack in the middle', 0, 0.3, 0.01, () => pad.dead, (v) => {
         pad.dead = v;
-      }, pc, 'Turn it up if the car pulls to one side with your thumb off the stick.');
+      }, pc, say.pull);
       slide(page, 'Finer round the middle', 0, 0.9, 0.05, () => pad.curve, (v) => {
         pad.curve = v;
-      }, pc, 'More is calmer in a straight line. The whole lock is still at the end.');
+      }, pc, say.calm);
       slide(page, 'Slack in the triggers', 0, 0.3, 0.01, () => pad.slack, (v) => {
         pad.slack = v;
       }, pc);
-      slide(page, 'Shake', 0, 1.5, 0.1, () => pad.shake, (v) => {
-        pad.shake = v;
-      }, (v) => (v ? pc(v) : 'Off'));
+      slide(page, 'Shake', 0, 1.5, 0.1, () => rig.shake, (v) => {
+        rig.shake = v;
+      }, (v) => (v ? pc(v) : 'Off'), onBody ? 'The same in every game.' : '');
       page.append(acts(button('Feel it', () => {
         const p = rig.padNow();
         const a = p && p.vibrationActuator;
-        if (a && a.playEffect && pad.shake) {
+        if (a && a.playEffect && rig.shake) {
           a.playEffect('dual-rumble', {
-            startDelay: 0, duration: 350, weakMagnitude: Math.min(1, 0.5 * pad.shake), strongMagnitude: Math.min(1, 0.7 * pad.shake),
+            startDelay: 0, duration: 350, weakMagnitude: Math.min(1, 0.5 * rig.shake), strongMagnitude: Math.min(1, 0.7 * rig.shake),
           }).catch(() => {});
         } else {
           tell('This one cannot shake in this browser.');
@@ -1523,18 +1601,21 @@ export function openControls(root, {
       );
       return;
     }
-    page.append(el('div', 'ct-big', 'Found it'), el('p', '', 'Set it up by moving it: seven short questions. Or start on the usual layout and change what you like.'));
+    page.append(el('div', 'ct-big', 'Found it'), el('p', '', onBody ? 'Set it up by moving it: a few short questions. Or start on the usual layout and change what you like.' : 'Set it up by moving it: seven short questions. Or start on the usual layout and change what you like.'));
+    if (onBody) {
+      page.append(el('p', '', 'The radio you fly with works already, on the sticks you fly with. It is only set up here to change that.'));
+    }
     const f = el('div', 'ct-found');
     for (const s of L) {
       const b = button('', () => {
         rig.cfg.stick.name = plainName(s.id);
-        learn(STICKS, 0, finish);
+        learn(stickAsks, 0, finish);
       });
       b.append(el('b', '', plainName(s.id)), el('small', '', `${s.axes.length} ${tr('axes')}, ${s.buttons.length} ${tr('buttons')}`), el('span', '', 'Set it up'));
       f.append(b);
     }
     page.append(f, acts(button('Use the usual layout', () => {
-      rig.cfg.stick.binds = usualStick(L[0].id);
+      rig.cfg.stick.binds = usualStick(L[0].id, game);
       rig.cfg.stick.name = plainName(L[0].id);
       finish();
     })));
@@ -1645,7 +1726,7 @@ export function openControls(root, {
     list.forEach((x, k) => steps.append(el('i', k < i ? 'is-in' : (k === i ? 'is-at' : ''))));
     /* the wheel itself, and the same wheel told of twice, are never the
      * answer; what was shown a moment ago is one, and a wrong one */
-    const not = (kind === 'wheel' ? [binds().steer, ...(wheel.cfg.twins || [])] : (q.turn ? [] : [binds().steer])).filter(Boolean);
+    const not = (kind === 'wheel' ? [binds().steer, ...(wheel.cfg.twins || [])] : (q.turn ? [] : [binds().steer, onBody ? binds().whip : null])).filter(Boolean);
     const shown = list.slice(0, i).filter((x) => x.k !== 'steer');
     const listenTo = () => new Learn({ press: q.press, not });
     let L = listenTo();
@@ -1691,7 +1772,7 @@ export function openControls(root, {
         put({
           dev: b.dev, axis: b.axis, way: b.to > b.from ? 1 : -1, mid,
         });
-        const s = pads().find((x) => x.id === b.dev);
+        const s = q.k === 'steer' && pads().find((x) => x.id === b.dev);
         if (s) {
           rig.cfg.stick.name = plainName(s.id);
         }
@@ -1983,7 +2064,8 @@ export function openControls(root, {
       if (!p) {
         poses.set(s.id, s.axes.slice());
       } else if (s.buttons.some(isDown) || s.axes.some((v, i) => Math.abs(v - p[i]) > 0.4)) {
-        moved = kindOf(s.pad, rigPad);
+        const k = kindOf(s.pad, rigPad);
+        moved = tiles[k] ? k : moved;
       }
     }
     if (!chosen && moved && moved !== kind && !tick && !wait && !flow) {
@@ -2042,7 +2124,7 @@ export function openControls(root, {
   raf = requestAnimationFrame(frame);
   /* a wheel by its maker's number is a wheel to set up, for somebody who has
    * not said otherwise */
-  if (!chosen && first !== 'view' && !(wheel && wheel.ready) && rigPads().length) {
+  if (tiles.wheel && !chosen && first !== 'view' && !(wheel && wheel.ready) && rigPads().length) {
     kind = 'wheel';
   }
   go(kind, first);

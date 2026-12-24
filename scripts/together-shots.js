@@ -5263,7 +5263,7 @@ async function sceneGt() {
     /* (the whole page: most of the race cars' rows are behind More) */
     const page1 = "(() => { const m = document.querySelector('.gs.is-setup .is-more button'); if (m && /^More/.test(m.textContent)) m.click(); const s = document.querySelector('.gs.is-setup'); return [...s.querySelectorAll('.gs-row > span'), ...s.querySelectorAll('.gs-acts button')].map((e) => e.textContent).join(', '); })()";
     const rows = await page.evaluate(page1);
-    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Controls, Driver\u2019s view, Get on the road, Drift cars, Leaderboard, Film from a quad, Leave', rows);
+    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Controls, Driver\u2019s view, How to play, Get on the road, Drift cars, Leaderboard, Film from a quad, Leave', rows);
     await wait(700);
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));

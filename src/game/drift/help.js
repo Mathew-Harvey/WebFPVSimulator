@@ -26,11 +26,21 @@
  *   steering into a bend is the slide: thrown in, held and brought back by
  *   them for as long as it is asked for;
  *   steering nowhere follows the road, gripping, for few points;
- *   steering against the road is the driver's own, more of it the longer it
- *   is held: a doughnut on the straight is a thing to want.
+ *   steering where there is no slide to be had is where on the road the car
+ *   goes, as far as its edge. It was the driver's own, all of it in three
+ *   seconds, and whoever turned in early for a bend, as they are told to, was
+ *   let go of and in the wall. A free drive has it so still (`free`): there a
+ *   doughnut on the straight is a thing to want.
  *
  * It asks for a Rookie's angle, about half of what the judges want, so the
- * Angle marks are for whoever turns it off. It never touches a real wheel.
+ * Angle marks are for whoever turns it off.
+ *
+ * ON A REAL WHEEL too, which it was picked for and did nothing on: somebody new
+ * to one spun four times on a road the same hands got round on a pad. All the
+ * help makes the rim an arcade cabinet's (CABINET): how far it is turned is what
+ * is asked for, and the front wheels are the help's. Halfway leaves the rim
+ * bolted to the front wheels, as Manual has it, and works the pedals beside the
+ * driver's feet.
  *
  * IN A CHASE the other seat has somebody to chase: it is given the car ahead
  * as a bot is (`lead` in ./bot.js), and drives up to that car's own pace, or
@@ -58,8 +68,17 @@ const OTHER = 0.5;
  * and what it takes off it */
 const GIVE = 0.1;
 const PULL = 0.2;
-/* how long the other way is held before it is all the driver's, s */
+/* on a drive that nobody marks, how long the other way is held before it is
+ * all the driver's, s */
 const OWN = 3;
+/* on one that is, steering is where on the road the car is: how near its edge
+ * a whole stick puts it, m, and how quickly it is meant, m/s */
+const KERB = 2;
+const ASIDE = 6;
+/* how much further round than a Rookie a whole stick hangs it out, a share, and
+ * how much of the stick is only a slide */
+const FULLER = 0.5;
+const ASKS = 0.45;
 /* Halfway: how much too fast for the bend is left to the driver before the gas
  * is eased and before it is braked for, m/s; and the angle at which a slide
  * that is still going round is a spin, rad */
@@ -94,6 +113,38 @@ export function eased(car, ask) {
   return ask * (1 - 0.3 * clamp((car.speed - 14) / 26, 0, 1)) * (1 - 0.6 * clamp((out - 0.5) / 0.4, 0, 1));
 }
 
+/*
+ * A real wheel asks for all there is this far round from straight, rad, with
+ * help: half of what a cabinet's turns, lock to lock. A car's own two and a half
+ * turns are for whoever has to find the angle themselves.
+ */
+export const CABINET = (135 * Math.PI) / 180;
+export const rimAsks = (angle) => clamp(angle / CABINET, -1, 1);
+
+/*
+ * What such a rim gives back: home to the middle, more of it the faster the
+ * road goes by and less with the tail out, N m, and `k` how that changes, N m
+ * a radian. A third of what the car's own has at its heaviest: these hands are
+ * asking and not holding. The front tyres are the help's to feel.
+ */
+const SPRING = [1.2, 1.6];
+const SPRING_MOST = 3.2;
+const pull = { nm: 0, k: 0 };
+export function cabinetPull(angle, speed, slip) {
+  const k = -(SPRING[0] + SPRING[1] * Math.min(1, speed / 22)) * (1 - 0.35 * clamp((Math.abs(slip) - 0.1) / 0.4, 0, 1));
+  const nm = k * angle;
+  pull.nm = clamp(nm, -SPRING_MOST, SPRING_MOST);
+  pull.k = nm === pull.nm ? k : 0;
+  return pull;
+}
+
+/* Where the rim's stop is, degrees from straight, on its way to where it should
+ * be: help turned on in a bend, with the rim half a turn over, would have the
+ * stop come up under the driver's hands all at once. `dt` in ms. */
+export function stopAt(at, to, dt) {
+  return at === undefined ? to : at + clamp(to - at, -0.4 * dt, 0.4 * dt);
+}
+
 export class Help {
   constructor(C) {
     this.C = C;
@@ -102,6 +153,8 @@ export class Help {
     this.bot = new DriftBot(C, this.plan, 1);
     this.behind = null;
     this.after = null;
+    /* a drive that nobody marks */
+    this.free = false;
     this.reset();
   }
 
@@ -244,13 +297,18 @@ export class Help {
     const run = bend * (bot.on.d + (-car.vx * w.hz + car.vz * w.hx) * RUN);
     const wide = into && -bend * car.slip < 0.3 && run > C.half - EDGE;
     bot.grip = !into || wide;
+    /* where on the road, by the hands, when it is not a slide they ask for */
+    const to = into || this.free ? 0 : ask * Math.max(0, C.half - KERB);
+    bot.aside += clamp(to - bot.aside, -ASIDE * dt, ASIDE * dt);
+    /* and how far round, by how hard they ask */
+    bot.more = into ? FULLER * clamp((Math.abs(ask) - ASKS) / (1 - ASKS), 0, 1) : 0;
     const q = bot.drive(dt, car, lead);
     const off = Math.abs(bot.on.d) - C.half;
     /* facing back up the road, or off it, it is the driver's to sort out */
     const lost = car.hx * bot.p.hx + car.hz * bot.p.hz < -0.1 && Math.abs(car.slip) < 1.2;
     const against = way !== 0 && !into;
     this.own = clamp(this.own + (against ? dt / OWN : -dt / 0.4), 0, 1);
-    const theirs = lost ? 1 : clamp((off - 2) / 3, this.own, 1);
+    const theirs = lost ? 1 : clamp((off - 2) / 3, this.free ? this.own : 0, 1);
     out.steer = into ? q.steer : q.steer * (1 - theirs) * (1 - PULL * Math.abs(ask)) + ask * (GIVE + (1 - GIVE) * theirs);
     out.hand = Math.max(I.hand, into && I.throttle > 0.1 ? q.hand : 0);
     out.brake = Math.max(I.brake, q.brake * (1 - theirs) * (I.throttle > 0.1 ? 1 : 0.5));

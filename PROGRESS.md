@@ -84067,8 +84067,9 @@ tilted edge), gtsound, gt, gtfilm, gtshots, gtload, `check:loud --only=gt`, `lin
 
 157aad46: drift rounds 16 to 18, GT F to H, the bikes' two pieces after round C, the surf's round 6, the menus' second critic round and the 4K
 leftovers. CHECKS: verify 18 of 18 on 00ac7882 (check 1 cannot run); on 157aad46 minigames-check drive, drivetouch, gt, gthours, gtload, gtshots,
-gttrack, ride, rideloads, film, downhill, surffilm, menu, tracks, controls, achievements, together-shots drift, downhill and gt, check:filmed,
-check:venues, check:downhill, check:surf, check:steamlock, check:loud, lint:quality; on 00ac7882 also rideedges, ridebreaks, ridetrack, ridetouch,
+gttrack, ride, film, downhill, surffilm, menu, tracks, controls, achievements, together-shots drift, downhill and gt, check:filmed,
+check:venues, check:downhill, check:surf, check:steamlock, check:loud, lint:quality; on 00ac7882 also rideloads (stopped before its
+end on 157aad46), rideedges, ridebreaks, ridetrack, ridetouch,
 gtwheel, fit, check:gt. `surf` and `surffilm` failed lines beside eight other browsers and pass alone. check:loud failed once on 00ac7882: the GT car
 11.0 dB over a hovering quad where it may be 10; their next round takes the whole car down by 1.5.
 LATENCY, by the threads' own proxies: bikes 8 to 11 percent less drawing on Low, 4 on Medium; the drift's own smoke in a long slide colours more of

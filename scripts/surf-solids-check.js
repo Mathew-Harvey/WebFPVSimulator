@@ -521,17 +521,17 @@ for (const spot of ONLY) {
     const d = window.__downhill();
     const m = (d.fleet ? d.fleet.boats : []).find((b) => b.close);
     if (!m) return null;
-    const look = (on, off) => {
+    const look = (on, off, fov = 70) => {
       d.fleet.keepClear(on);
-      for (let i = 0; i < 30; i += 1) d.fleet.frame(d.brk, 1, { x: m.at[0] + off, y: 4, z: m.at[2] });
+      for (let i = 0; i < 30; i += 1) d.fleet.frame(d.brk, 1, { fov, position: { x: m.at[0] + off, y: 4, z: m.at[2] } });
       return m.at[1];
     };
-    const out = { quad: look(false, 9), far: look(true, 40), near: look(true, 9), back: look(false, 9), high: m.size[2] * 1.4 };
+    const out = { quad: look(false, 9), far: look(true, 40), near: look(true, 9), long: look(true, 40, 22), back: look(false, 9), high: m.size[2] * 1.4 };
     return out;
   })()`);
   if (shy) {
-    check('a near mark stands for a quad beside it, and is under the water for the surf camera',
-      Math.abs(shy.quad - shy.far) < 0.5 && Math.abs(shy.back - shy.quad) < 0.5 && shy.quad - shy.near > shy.high,
+    check('a near mark stands for a quad beside it, and is under the water for the surf camera, a long lens too',
+      Math.abs(shy.quad - shy.far) < 0.5 && Math.abs(shy.back - shy.quad) < 0.5 && shy.quad - shy.near > shy.high && shy.quad - shy.long > shy.high,
       `${shy.quad.toFixed(1)}, ${shy.near.toFixed(1)}, ${shy.back.toFixed(1)} m`);
   }
   /* ---- what is left where it stands (leaveStill in ../src/maps/surf/build.js):

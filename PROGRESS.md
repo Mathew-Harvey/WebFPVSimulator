@@ -84320,7 +84320,7 @@ fourteen metres of the lens and ahead of it: Motu Mana 11 in a rival's wave and
 49 behind the results, Foghorn Ledge 19 on the player's own and 42 behind the
 results. After: none at either.
 
-A near mark goes down under the water as the surf camera comes from 27 m to 15,
+A near mark goes down under the water as the surf camera comes from 21 m to 12,
 and is up again when it has gone by (`SHY` in `src/maps/surf/fleet.js`). It is
 read ahead of the rider as it was. Only while the surf game has the lens: for a
 quad it stands, for a quad can fly into it. `check:surfsolids` holds both.
@@ -84438,3 +84438,10 @@ run: `npm run verify`.
 Latency: none to see: two questions to the ground a line laid, only while a tyre lays one. A race of twelve is 0.33 to 0.52 ms of script a frame here with
 it and 0.44 to 0.53 without, which is the noise of this machine.
 Checked on the tree joined with the release branch: `minigames-check` gt (one new), gtshots, gtcrash, gtfilm, `lint:preload`. Not run: `npm run verify`.
+
+And the film of the heat played back: at Cannon Reef it opened on a sign from
+edge to edge. That was one of the FAR marks, sixty metres off through a long
+lens, so the first answer, by metres and for the near two only, could not see
+it. All the marks go down now, and by how big they are in the picture. From 27
+to 15 m left one half sunk behind the surfer in a wide shot, which looked like
+a fault, so it is 21 to 12.

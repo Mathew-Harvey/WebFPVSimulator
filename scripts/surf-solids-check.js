@@ -514,6 +514,26 @@ for (const spot of ONLY) {
     check('so does a boat', wet.boat === true);
   }
   check('and a surfer', wet.rider === true, wet.rider === undefined ? 'nobody was up in forty seconds' : '');
+  /* ---- a partner's near mark: solid and standing for a quad beside it, and
+   * down out of the way of the surf game's own lens (SHY in
+   * ../src/maps/surf/fleet.js) ---- */
+  const shy = await page.evaluate(`(() => {
+    const d = window.__downhill();
+    const m = (d.fleet ? d.fleet.boats : []).find((b) => b.close);
+    if (!m) return null;
+    const look = (on, off) => {
+      d.fleet.keepClear(on);
+      for (let i = 0; i < 30; i += 1) d.fleet.frame(d.brk, 1, { x: m.at[0] + off, y: 4, z: m.at[2] });
+      return m.at[1];
+    };
+    const out = { quad: look(false, 9), far: look(true, 40), near: look(true, 9), back: look(false, 9), high: m.size[2] * 1.4 };
+    return out;
+  })()`);
+  if (shy) {
+    check('a near mark stands for a quad beside it, and is under the water for the surf camera',
+      Math.abs(shy.quad - shy.far) < 0.5 && Math.abs(shy.back - shy.quad) < 0.5 && shy.quad - shy.near > shy.high,
+      `${shy.quad.toFixed(1)}, ${shy.near.toFixed(1)}, ${shy.back.toFixed(1)} m`);
+  }
   /* ---- what is left where it stands (leaveStill in ../src/maps/surf/build.js):
    * worked out again by force after the spot has run a while, none of it is
    * anywhere else, or something moves that is no longer looked at. And the

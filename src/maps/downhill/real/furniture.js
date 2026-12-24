@@ -191,6 +191,11 @@ export function pad(B, K, x, z, way, y, m = 'dhNavy', w = 0.95, h = 1.7) {
       }
     }
   });
+  /* and a race's own words sewn on the middle one, in the banners' one draw.
+   * Never 'word', which hands every second one to a partner in turn */
+  B.prints.push({
+    c: [x, z], face: [-way[0], -way[1]], print: ['send', 'sim', 'brakes'][Math.abs(Math.floor(x + z)) % 3], y: y + 0.02 + h / 2, w: w - 0.13, h: (w - 0.13) / 4, d: 0.195,
+  });
 }
 
 /* A BOARD on two posts beside the track, facing whoever comes down it. */

@@ -83023,3 +83023,22 @@ venues, logos, loud; fifteen scenes of minigames-check; together-shots drive, gt
 board has the nine new covers and passes its npm test. On a real card (RTX 5080, High at 1918x1079): drift script 0.5 to 0.6 ms a frame, card
 2.9 to 3.0 ms (the card idles at its lowest clock, so that second number is an upper bound and not for comparing). Not measured yet:
 a camera inside a cloud. Latency: no draw or pass more; as the parts' own entries say.
+
+## 2026-12-24, drifting, the night's third round: a first timer's run
+
+Played as somebody new plays it, by a robot on the keyboard's own path: all or nothing on the keys, a third of a second late,
+aiming at the road ahead. Three tracks, runs and battles. Every one finished with no spin, 41 to 64 of a hundred on the first go,
+and beat the Rookie from in front. What was wrong with it:
+
+- NOTHING WAS SAID ABOUT THEIR FIRST SLIDES. A slide was only called out from 900 points, so somebody new held three in the
+  first twenty seconds and heard about the fifth, at 28 s. The best slide of a run so far is called out now whatever it came to.
+- THE VERDICT SAID "More line" to everybody. It names the bend, counted from the start, whose post or paint was met least over
+  the laps, and what to do there. A bend that was never reached is not named.
+- HOW FAR THE NEXT GRADE IS: one line, which is the reason to press Drive again.
+
+Three new strings in nine languages, a machine's drafts. What went wrong: the first wording was "The most is to be had at bend 2",
+which nobody says.
+
+Latency: none. One sentence is worked out when a run ends; the judge's step is as it was.
+
+Checked: check:drive 2492, minigames-check drive 63, drivetouch 18, drivecircuit 17, drivewheel 30, lint:i18n, lint:preload. verify was not run.

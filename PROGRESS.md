@@ -81600,8 +81600,11 @@ steps, and it went the hour the owner said so.
 **The trees** (`src/maps/downhill/foliage.js`): boughs of drawn needles that each leave the stem at their own height, crowns of
 drawn leaves over a dark middle, and far ones as cut out cards of the same drawing, where there were stacked cones and balls.
 Mostly level to draw with the ones before: a software drawing proxy, five places a track, new against old, dhhollow Medium 837
-to 887 ms, dhedel High 987 to 991, dhedel Low 353 to 366. The most wooded, dhloup on Low, was 10 in 100 dearer; a wood a long way
-off there is now little over half its trees and has no stems, and it is 373 to 377 against 360 to 362, 4 in 100. No GPU here, so
+to 887 ms, dhedel High 987 to 991, dhedel Low 353 to 366. The most wooded, dhloup on Low, was 10 in 100 dearer,
+and is level: 373 against 374, five pairs in turn. On Low the light on a tree is worked out at its corners, the detailed ones
+start nearer, every other far one shrinks away with distance, a wood a long way off has no stems, and the ground's edges are a
+straight ramp (`dhE`). With that dhhollow Low is 372 to 396 and dhedel Low 330 to 362, cheaper than before. As many draws as the
+old trees and 8 in 100 fewer triangles. No GPU here, so
 Input to screen on a real machine is the last word.
 
 **The gaps**, all ten tracks beside the look that was asked for, worst first, and all closed: crowns like pom poms and stacked
@@ -81616,13 +81619,14 @@ still left three hills failing, so it was not kept. Three seeds, sixty rides, al
 Covers and teasers are shot again. The achievement pop up had been in the teasers' pictures, and is kept out (`scripts/teaser.js`).
 
 What went wrong: the first cut at the far trees' cost was at the wrong ones, twice (how far out the near ones reach, and how many
-squares there are); hiding each kind in turn found it in a minute. `check:ride`'s limit on a fall's time was of the worst of thirty by the clock,
+squares there are); it was the paint of the ones at hand. Painting each kind of ground only where there is any of it was tried,
+saved nothing that could be timed, and was not kept. `check:ride`'s limit on a fall's time was of the worst of thirty by the clock,
 which is the first (the engine reading the code) and a crowded machine: it is now the middle one, of the program's own time, and
 three times tighter, 0.5 ms and not 1.6. The two player check fails on an old board beside it (a missing address), and passes with NET_BOARD at this release's.
 
 LATENCY: nothing in the path from the hands to the bike. The fall is worked out only while one is down, 0.1 ms a frame here and 1.3
 at the first fall. Draws
-and triangles: see above, about level, and at most 4 in 100 on the most wooded track on Low, by proxy.
+and triangles: see above, level or under, by proxy.
 
 
 ## 2026-12-24: drift crashes are what the hit makes of them, and one body for both car games

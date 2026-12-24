@@ -780,9 +780,9 @@ console.log('\nturns');
   check('no time yet is a rider with the first medal to win', nextMedal('dhridge', 'manual', 0).name === 'Bronze' && nextMedal('dhridge', 'manual', 30000) === null && medalsOf('nowhere', 'assist', 1000) === 0);
 }
 
-/* THROWN BY TWO PLACES BY TURNS: each keeps its own count, or a rider who falls
- * at one, then at the one before it, then at the first again is never put past
- * either. Hands that press anything found it (scripts/ride-monkey.js): twenty
+/* THROWN BY TWO PLACES BY TURNS: the count goes on till they are past the
+ * further one, or a rider who falls at one, then at the one before it, then at
+ * the first again is never put past either. Hands that press anything found it (scripts/ride-fuzz.js): twenty
  * falls and more at one place, on five hills. */
 for (const id of HILLS_ASKED) {
   const c = courseOf(id);
@@ -797,7 +797,7 @@ for (const id of HILLS_ASKED) {
     m.respawn();
     past = m.past;
   }
-  check(`${id}: two places that throw a rider by turns are got past`, past && n <= 7 && m.s > two[0].s1, `after ${n} falls`);
+  check(`${id}: two places that throw a rider by turns are got past`, past && n <= 5 && m.s > two[1].s1, `after ${n} falls`);
   m.fresh();
   m.s = (two[0].s0 + two[0].s1) / 2;
   m.crash('Off the line');

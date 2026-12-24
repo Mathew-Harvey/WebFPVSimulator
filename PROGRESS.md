@@ -83718,6 +83718,7 @@ Checked on the tree joined with the release branch: `check:gt` film and rivals p
 `check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
 changed). Nobody has watched it but by stills.
 
+
 ## 2026-12-24, 17:00Z: taller than 1080, the games' pages and HUDs grow with the window
 
 Asked by the release thread for the owner's 4K screen: at 100 percent scale the pages and HUDs kept their 1080p pixel sizes. Now one number
@@ -83752,3 +83753,36 @@ surftouch, together-shots drift and gt, check:padnav, check:lists; on 16c50506 a
 drivering, drivecircuit, gtload, gtshots, gtfilm, rideedges, together-shots surfroom. `lint:input` failed nine lines beside eight browsers (a poll
 rate of 8 Hz) and is run alone next. LATENCY: GT and drift down on High and Medium (41 thousand triangles for the sun at Hoshizaka where it was
 235 thousand, a proxy), nothing on Low; the pages above 1080p paint more at 4K only, being timed on the real card.
+
+## 2026-12-24, 17:05Z: the night's eighteenth version on `test`: the surf's round 5
+
+Joined at e82c2d96: the surf's 1d1cc6b0. CHECKS on it: verify 18 of 18 (check 1 cannot run, no emcc), check:surf, surfsolids, water, loud,
+lists, minigames-check surf, surfsave, surffilm, surftouch, hands-surf, rumble-surf, tracks, fit, film, menu, drive, gt, ridetouch,
+together-shots surfroom. LATENCY: the surf's own entry, no rise by proxy.
+
+## 2026-12-24, 17:15Z: a hand still playing no longer picks a button on the results
+
+The long session on the real graphics card found Enter on the drift and the surf results going off to fly the quad instead of another run. Two
+faults, both in `src/ui/padkeys.js`. The quiet moment after a page comes up (300 ms, for the Enter or the jump of the last strides) had never
+worked: it asked whether a list was there and not whether it had anything in it, so every page was taken for one in place of another. And an
+arrow tapped to steer as the page came up walked the light from "again" to "Film it", which the next Enter pressed. Now the quiet is real for
+the keys and for a pad's A and B, and arrows do nothing on a page of results until it has been up for 0.7 s.
+`npm run check:padnav` has the four checks; they fail on the base. LATENCY: none, no page is up in flight.
+
+Checked on the tree joined with the release branch: `check:gt` film and rivals parts on all nine, `check:venues` 80, `check:filmed`,
+`minigames-check` gt 61, gtfilm 27, gtload 39, gtshots 26, gthours 13, gtquad 31, gtwheel 33, `lint:preload`, `lint:i18n`. New in
+`check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
+changed). Nobody has watched it but by stills.
+
+## 2026-12-24, 18:00Z: the second critic round, small ones
+
+The leaderboard looked at with a real board and times (`check:lists --shots`) and every page of the four games on an upright phone. Both read
+well. Three small things were wrong:
+
+- SEVEN OF THE TWELVE MINI GAMES SAID "NEW!", so none of them was news. Only the four ground games say it now; Ribbon cutting says "Snip
+  snip", Quad Ball "Team sport", Infected "Tag game", in all nine languages.
+- A TRACK LOOKED UP ON THE LEADERBOARD WAS FORGOTTEN: Back landed on the track page with the old one still picked. It is now picked, with the
+  go button lit, so going at those times is one press (`openLists` resolves with the track). A check holds it for all four games.
+- A 720 HIGH WINDOW lost the chosen panel's tag ("New! Race it") though the words that once needed the room had gone.
+
+Latency: none. Words, one menu style and a choice made when a page shuts.

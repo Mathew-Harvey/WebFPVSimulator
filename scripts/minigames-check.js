@@ -5222,6 +5222,15 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       check(`${game}: on the track that is lit`, Boolean(lit) && (lit.includes(head) || head.includes(lit)), `${head} / ${lit}`);
       await page.tap('Escape');
       check(`${game}: and Escape shuts it onto the track page`, await until(`return !document.querySelector('.gl-body') && Boolean(${P}) && Boolean(${P}.offsetParent) && document.activeElement.textContent === 'Leaderboard';`, 5000), await ev("return document.activeElement ? document.activeElement.textContent : '';"));
+      /* and a track looked at there is the one picked when it shuts */
+      await ev("document.querySelector('.tp-page .tp-board').click(); return 1;");
+      await until("return Boolean(document.querySelector('.gl .gs-row'));", 10000);
+      await ev("const b = document.querySelector('.gl .gs-row').querySelectorAll('button'); b[b.length - 1].click(); return 1;");
+      const other = await ev("return document.querySelector('.gl-body .gl-head').textContent;");
+      await page.tap('Escape');
+      await until("return !document.querySelector('.gl-body');", 5000);
+      const picked = await ev("return [document.querySelector('.tp-card.is-at > b').textContent, document.activeElement.className];");
+      check(`${game}: a track turned to there is picked here, with the go button lit`, other !== head && (picked[0].includes(other) || other.includes(picked[0])) && picked[1].includes('qp-fly'), `${head} -> ${other} / ${picked.join(' / ')}`);
       /* nothing of the page is fetched until the button is pressed */
       check(`${game}: nothing of the page is fetched before it is asked for`, await ev("return performance.getEntriesByType('resource').filter((e) => /minipage|miniart/.test(e.name)).length;") === 0);
       const btn = "[...document.querySelectorAll('.tp-page .qp-btn')].find((b) => b.textContent === 'Achievements')";

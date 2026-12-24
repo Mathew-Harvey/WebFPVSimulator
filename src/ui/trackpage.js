@@ -778,9 +778,25 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     film.addEventListener('click', () => go('film'));
     prizes.addEventListener('click', () => import('./minipage.js').then((m) => m.openMiniPage({ group: game, onClose: () => prizes.focus({ preventScroll: true }) })).catch(() => {}));
     back.addEventListener('click', () => done(null));
+    /* The track whose times were looked at last is the one picked when the
+     * lists close, with the go button lit, so going at them is one press. */
+    const seeTimes = (l, seen) => {
+      const ring = rings.findIndex((r) => r.id === seen);
+      const i = all.findIndex((c) => (ring >= 0 ? c.kind === 'rings' : c.t.id === seen));
+      if (!l || seen === l.track || i < 0) {
+        board.focus({ preventScroll: true });
+        return;
+      }
+      if (ring >= 0) {
+        ringAt = ring;
+      }
+      at = i;
+      paint();
+      goBtn.focus({ preventScroll: true });
+    };
     board.addEventListener('click', () => {
       const l = listsOf(game).find((q) => q.track === now().id);
-      import('./listpage.js').then((m) => m.openLists({ list: l ? l.id : '' })).then(() => board.focus({ preventScroll: true })).catch((e) => console.warn('lists: the page did not load', e));
+      import('./listpage.js').then((m) => m.openLists({ list: l ? l.id : '' })).then((seen) => seeTimes(l, seen)).catch((e) => console.warn('lists: the page did not load', e));
     });
     joinBtn.addEventListener('click', joinIt);
     code.addEventListener('input', () => {

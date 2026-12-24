@@ -7530,5 +7530,8 @@ export default {
 "1ppa1is": "Gleichauf mit deinem Bestwert",
 "167wpwa": "Kurve für Kurve",
 "1ismejn": "Noch mal filmen",
-"1h6xxd3": "Flagge hinzufügen"
+"1h6xxd3": "Flagge hinzufügen",
+"8swm3j": "Schnipp, schnapp",
+"o141km": "Teamsport",
+"1njpaoz": "Fangen"
 };

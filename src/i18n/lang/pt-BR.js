@@ -7530,5 +7530,8 @@ export default {
 "1ppa1is": "Igual ao seu melhor",
 "167wpwa": "Curva a curva",
 "1ismejn": "Filmar de novo",
-"1h6xxd3": "Adicione sua bandeira"
+"1h6xxd3": "Adicione sua bandeira",
+"8swm3j": "Tic, tic",
+"o141km": "Em equipe",
+"1njpaoz": "Pega-pega"
 };

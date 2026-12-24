@@ -81758,3 +81758,43 @@ without this.
 The light under the water goes down further with the sky now: on the dock at dusk it was brighter than the sky it came from.
 That is a colour and was changed after the checks above, so it was looked at on the dock and in the pool, with `check:water -- --maps=dock`
 run again after it and the others not.
+
+
+## 2026-12-24: the bug sweep before the four games go to main, second part
+
+The other half of the owner's "fire up a new agent to do a full bug sweep and test coverage", on the release branch with the car
+crashes and the water in it. The first part ran what checks there were. This one wrote some that press and send anything at all,
+and went through the ones that had been red for weeks. Found and put right, each with a check that fails without its fix:
+
+- **Fly order did nothing but throw on the builder's flat plan.** Its button is on that bar as on the other, and the first press
+  on a gate with it was an error and no order (`armedPress` in `src/trackbuilder/view2d.js`; `check:pagemonkey` found it,
+  `check:builder` holds it).
+- **On a tablet the builder's piece card covered the lap strip**, which on a touched screen is the only way to a gate's other
+  passes. It is at most 45 percent of the room now, and its middle scrolls between its head and its buttons
+  (`src/trackbuilder/index.html`, `ui.js`; `check:builder` and `lint:devices` had both been red about it and were not believed).
+- **On a 1600 by 900 screen the results' menu stood over the last row and the best line**, though a smaller screen showed both:
+  it has seven rows now and scrolled only under 800 px. It scrolls under 900, and from there to 1000 the number is smaller.
+
+Three new checks, all with a seed to go back to:
+
+- `check:monkey`: any key, any pad button and any button on the page, in the four games. `check:anyhands`: any hands at all on
+  every car, bike and board, on every track there is, in Node. `check:pagemonkey`: any press on the menus and the builder, with
+  no error, no number in a track that is not one, and Undo and Redo that come back to the same track.
+- `check:anyhands` is red for the bikes here until their thread's next hand over: a rider in Manual could be put back where they
+  fell for ever. Their fix passes it, five pairs of hands.
+
+Checks that were wrong themselves, and so could not catch anything:
+
+- `lint:devices` drew the freestyle results on a race track, where the page is another one, and measured the drawer before it had
+  slid in. `lint:input` failed one request for the town, which since the modules are asked for ahead is the preload's, so the town
+  came and five lines were red; and it did not know three of the cards on Fly solo. It takes `--only=PAGE` now.
+- `replay:test` read a cursor that a flight has hidden by itself since 2026-12-19, so clean's own half was green for the wrong
+  reason. `check:features` pressed a star by its place in a row that has since grown. `check:tune`, `check:goats`,
+  `check:steamfit` and the Nationals case of `check:builder` asked for words and rows that have moved.
+- `scripts/coverage.js` stopped only npm when a check ran past its time. The check and its Chrome went on for an hour beside
+  everything that came after, and some of what failed in the first run failed for that.
+
+What went wrong on the way: too much was run at once on four cores, and most of a first night's reds were that and nothing else.
+Each was run again before it was believed. A shared machine's red is a question; the answer is the same check alone.
+
+LATENCY: none added. Nothing here runs in flight.

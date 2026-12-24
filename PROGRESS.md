@@ -82682,3 +82682,17 @@ LATENCY: no change. Only in a picture that carries a scrape, and then some numbe
 
 RUN: minigames-check gtcrash (red before, green after), gtfilm; check:carcrash 36 of 36; lint:preload. minigames-check drive failed once in the same run, on "a pad turns the
 garage's rows", and passed twice alone right after: that check times a pad's press on a busy machine, and nothing here touches a menu. Not run again: verify (18 of 18 at 4d9e8aba).
+
+## 2026-12-24: the seventh version on `test`, and the night's rounds
+
+The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting, the menu
+logic, then make th ecode faster an dmore efficient etc etc,". Four rounds until morning, `test` always a version that works.
+
+This version: the second round of the bikes, drift and GT, the paper pause cards, Picture size, and the race thread's fix for a car
+drawn without its paint for one picture (2b3355b0). Not in it: surf, the thicker smoke, each sport's sounds. KNOWN: one frame of 0.15 to
+0.5 s in the first 45 s of a drift run, a race and a ride on a real card; being traced.
+
+Run on this tree: verify 18 of 18 (check 1 cannot run here, no emcc), check:downhill 253, carcrash, rounds, loud, lists, picturesize,
+minigames-check gtcrash and drive; and on c52bef99, the same but for car/dents.js, the list in the entry above. All passed. The board is
+unchanged: its vendored files are the same bytes. Latency: as each part's own entry says; no part adds to a quad's flight, except that
+filmed cars are heard on the car maps (about 0.05 ms of script a frame), which waits for the owner's word before main.

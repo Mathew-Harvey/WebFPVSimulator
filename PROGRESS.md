@@ -83127,3 +83127,37 @@ What went wrong: the first timing of the seat's order said 30 in 100 on Low. Fou
 Latency: less, nowhere more. Checked with the numbers above.
 
 Checked: minigames-check drive 64, drivecircuit 18, gtload 36, gt 61. verify was not run.
+
+## 2026-12-24, drift, after the night's fourth round: a big slide for anybody, and a cloud that comes and goes
+
+Three things found by playing the game on the owner's own computer (the release thread).
+
+**The first thing anybody does.** On Assisted a tap of the lever with the stick held over gave thirteen degrees: every
+robot here goes by the bends, and none had ever simply held it over. It is a big slide now, `fling()` in
+`src/game/drift/help.js`: thrown on the lever, hung out for as long as there is road, swung home before the edge, and
+handed back straight. Full steer for three seconds and a quarter second of lever, at 224 places on the eight roads both
+ways and in two cars: 30 degrees or more at 24 of 224 before, at about 396 of 448 now, with 18 hard knocks where there
+were 21. `car-check.js` has it on every road (`flung`), compared with the same drive without the lever.
+
+**Steering into a bend is a real slide too.** A whole stick hangs it out further (`FULLER`), and what was once asked for
+is kept to through the bend (`EASES`): somebody new who taps and looks and taps gets past 30 degrees in 49 of 118 bends
+where it was 19. If two bends are let go by with no slide in them the next is called by name, "Steer right, now!", and
+on which key; never again once there has been one. And First Slide is given for a slide: finishing a run without one gave
+it before. Its words changed with it, so the Steam side has to be made again.
+
+What went wrong: with `FULLER` at 0.9 everywhere check:drive failed eleven, ten of them a heavy car leaned on the wall
+outside a bend, lap after lap at the same one. It is by the room there now (`fuller()`): all of it where the wall stands
+off, the old half where it is under three and a half metres from the road. That kept 49 of the 52 bends. The last two
+were older than tonight and only came up by chance: wheels over the edge on the way out of Fox Bend, all of the gas, and
+the car ran on along the verge until there was a wall to lean on. Less gas till it is back (`OVERRUN`).
+
+**The smoke round the lens came and went in one frame.** It is laid over the picture once, as deep as it is there, and a
+lens at the speed of a car is in and out of a puff in a tenth of a second. Now it gathers and thins (`inside()` in
+`src/car/fx.js`): never more than all of it in four tenths of a second, one amount to a lens, a cut starts as it is.
+`check:filmed` flies four lenses through a slide: 21 to 45 percent of the picture in one frame before, 3.7 now, and as
+thick as it was at its thickest (88 percent). Frame by frame on the page, a lens close behind a filmed car: 32 steps of
+brightness between two pictures before, 11 now. From behind the car somebody drives their own smoke is never laid over
+the picture and a rival's never more than two fifths of it, and that is checked too.
+
+Latency: a few lines of script a frame, nothing more drawn and no shader changed; no GPU here, so that is by reading.
+Checked: check:drive 2654 of 2654, check:filmed 49, achievements-check 11, minigames-check drive 66. Not run: verify.

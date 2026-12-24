@@ -2244,6 +2244,21 @@ async function sceneDrive() {
     check('no shader or picture is made in the first slide, nor from the seat', made.out.length === 0 && made.smoke > 0.2 && made.at > 9000, JSON.stringify(made));
     check('the seat is drawn before all it hides', made.late.length === 0 && made.over > -99, `${made.over} ${made.late.join(', ')}`);
     check('the smoke of a slide is in the mirrors, and gone after it', made.mirror[1] < made.mirror[0] - 0.2 && made.mirror[2] === made.mirror[0], JSON.stringify(made.mirror));
+    /* Assisted drives the road by itself on the gas alone, and a first timer
+     * held it for three laps and had not drifted: from the third bend each is
+     * called, with the key for it, until there is a slide */
+    const urged = JSON.parse(await ev(`${R}
+      const said = []; const say = r.say; r.say = function (t, s) { if (/^Steer/.test(t)) said.push([t, s, Math.sign(r.aid.bot.bendAt(r.me.car))]); return say.apply(this, arguments); };
+      const help = r.prefs.help; r.prefs.help = true; r.restart(); r.held = false; let steer = 0;
+      ${BARE} r.readHands = function () { const I = this.me.input; I.throttle = 1; I.brake = 0; I.steer = steer; I.hand = 0; I.clutch = 0; I.shift = 0; };
+      const go = (n) => { for (let i = 0; i < n; i += 1) r.frame(16.7, null, false); };
+      go(1500); const alone = said.length; const none = r.me.judge.best;
+      for (let i = 0; i < 1500; i += 1) { steer = r.aid.bot.bendAt(r.me.car); go(1); }
+      const then = said.length; const best = r.me.judge.best; go(900);
+      delete r.readHands; delete r.hold.step; delete r.say; r.prefs.help = help; r.restart();
+      return JSON.stringify({ said, alone, none, then, best, after: said.length });`));
+    check('bends let go by without a slide are called, the way they go and on what key', urged.alone >= 1 && urged.none === 0 && urged.said.every(([t, s, way]) => t.includes(way > 0 ? 'right' : 'left') && /Hold .+ and stay on the gas/.test(s)), JSON.stringify(urged).slice(0, 300));
+    check('and no more once there is one', urged.best >= 150 && urged.after === urged.then, `${urged.best}, ${urged.then} then ${urged.after}`);
     await until(`${R} return r.state === 'wait';`, 3000);
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,

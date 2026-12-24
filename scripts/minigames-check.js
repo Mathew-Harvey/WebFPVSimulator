@@ -1150,7 +1150,7 @@ async function sceneRide() {
     const panel = await ev(`${R} return r.hud.panel.textContent;`);
     check('with the time on them', /2:3\d\.\d\d/.test(panel), panel.slice(0, 160));
     const medals = await ev("return [document.querySelectorAll('.ride-done .ride-medals span').length, document.querySelectorAll('.ride-done .ride-medals .is-won').length, document.querySelector('.ride-done .ride-medals + .gs-line').textContent];");
-    check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d to Bronze\. /.test(medals[2]), JSON.stringify(medals));
+    check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d s to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
     check('and the ways on, the ride first', ways === 'Ride again, Film it, Set up, Watch your film, Change track, Leave', ways);
     /* Ten splits down a short window pushed the last buttons off the panel's
@@ -1427,12 +1427,15 @@ async function sceneRideEdges() {
     /* THE SLEEVES, from the helmet at every lean: an arm that passes nearer
      * the eye than this is cut open by the lens. A frame at the gate first,
      * or the springs go on from the crash above, at the same spot. */
-    const arm = await ev(`${R} ${steps} const was = r.camMode; const pose = r.model.pose; try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; go(1); r.model.reset(60); r.model.v = 9; r.camMode = 'helmet'; let worst = 9; let where = 0; let tip = 0;
+    const arm = await ev(`${R} ${steps} const was = r.camMode; const pose = r.model.pose; try { const { jointNow } = await import('/src/maps/downhill/rig.js'); r.restart(); r.held = false; r.state = 'run'; go(1); r.model.reset(60); r.model.v = 9; r.camMode = 'helmet'; let worst = 9; let where = 0; let tip = 0; let high = 0; let mid = 0;
       for (const lean of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { r.model.pose = function (o, l) { const q = pose.call(this, o, l); q.roll = lean; return q; }; r.model.reset(60); r.model.v = 9; r.look.ready = false; go(12); tip = Math.max(tip, Math.abs(r.look.roll) * 57.3);
         const m = r.bikes.bikes[r.k].mesh.matrix.clone().invert(); const e = r.v3.set(r.cam[0], r.cam[1], r.cam[2]).applyMatrix4(m).toArray();
-        for (const side of ['R', 'L']) { const p = [...jointNow('upper' + side)]; const q = [...jointNow('fore' + side)]; const d = q.map((v, i) => v - p[i]); const u = Math.max(0, Math.min(1, d.reduce((t, v, i) => t + v * (e[i] - p[i]), 0) / d.reduce((t, v) => t + v * v, 0))); const n = Math.hypot(...p.map((v, i) => v + d[i] * u - e[i])); if (n < worst) { worst = n; where = lean; } } }
-      return [worst, where, tip]; } finally { performance.now = pn; r.read = real; r.model.pose = pose; r.camMode = was; }`);
+        for (const side of ['R', 'L']) { const p = [...jointNow('upper' + side)]; const q = [...jointNow('fore' + side)]; const d = q.map((v, i) => v - p[i]); const u = Math.max(0, Math.min(1, d.reduce((t, v, i) => t + v * (e[i] - p[i]), 0) / d.reduce((t, v) => t + v * v, 0))); const n = Math.hypot(...p.map((v, i) => v + d[i] * u - e[i])); if (n < worst) { worst = n; where = lean; }
+          /* how far up the picture the hand is, of its height */
+          const h = r.v3.fromArray(jointNow('hand' + side)).applyMatrix4(r.bikes.bikes[r.k].mesh.matrix); h.x -= r.cam[0]; h.y -= r.cam[1]; h.z -= r.cam[2]; h.applyQuaternion(r.quat.clone().invert()); const up = 0.5 + h.y / -h.z / Math.tan((r.fov * Math.PI) / 360) / 2; high = Math.max(high, up); if (Math.abs(lean) < 0.61) mid = Math.max(mid, up); } }
+      return [worst, where, tip, mid, high]; } finally { performance.now = pn; r.read = real; r.model.pose = pose; r.camMode = was; }`);
     check('no sleeve comes through the lens at any lean', arm[0] > 0.24, `${arm[0].toFixed(3)} at a lean of ${arm[1]}`);
+    check('and no arm goes up over the trail ahead: both hands in the lower half of the picture at any lean there is', arm[3] < 0.35 && arm[4] < 0.45, `${(arm[3] * 100).toFixed(0)} in a hundred up it, ${(arm[4] * 100).toFixed(0)} on the ground`);
     check('and the head stays nearly level at all of them', arm[2] > 1 && arm[2] < 10, `the horizon tips ${arm[2].toFixed(1)} degrees at the most`);
     /* A car comes and goes while its map stays: its paint is lit when it
      * comes, and let go of when it is thrown away, or every one is kept until

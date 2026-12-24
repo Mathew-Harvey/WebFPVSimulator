@@ -204,7 +204,7 @@ const FOV_HELMET = 88;
 /* where the rider's eye is on the bike, stood on it on the level */
 const EYE = [0.08, 1.5, 0];
 /* where the shoulders are from it as it looks: right, down and behind */
-const SHOULDERS = [0.3, -0.33, 0.1];
+const SHOULDERS = [0.27, -0.46, 0.06];
 const FOV_FAST = 9;
 /* how far to the side of a rider who has come off the lens stays, m */
 const FALL_BESIDE = 2.8;
@@ -1883,7 +1883,10 @@ export class Ride {
     const into = -(on * 2.1 + m.bar * 0.06) * Math.min(1, m.v / 6);
     /* a flip the head goes round with, whole */
     const flip = p.flip || 0;
-    const pitch = p.pitch * 0.72 - HEAD_DOWN;
+    /* and up from the front wheel to where the corner goes, the more of it the
+     * further the bike is over: the bars tip up under a head that does not */
+    const over = Math.min(1, Math.abs(p.roll - (p.lay || 0)) / 0.7);
+    const pitch = p.pitch * 0.72 - HEAD_DOWN + 0.16 * over;
     /* A HEAD STAYS LEVEL while the bike goes over under it: a little of a lean,
      * and less of it the further that goes, so the hill never tips by more than
      * a head does. At a third of the lean it was twenty degrees in a corner,
@@ -1931,6 +1934,10 @@ export class Ride {
       const at = Math.max(-edge, Math.min(edge, m.d + out * EYE_LEAN)) - m.d;
       this.v3.x += p.hz * (at - out);
       this.v3.z -= p.hx * (at - out);
+      /* and stood up by as much as they are not over with it: an eye that went
+       * down with the bike looked along the arm on the high side */
+      const tall = EYE[1] * EYE[1];
+      this.v3.y += Math.sqrt(Math.max(0, tall - (out * EYE_LEAN) ** 2)) - Math.sqrt(Math.max(0, tall - out * out));
     }
     /* never into the ground, however the bike lies */
     const floor = this.dh.ground.floor(this.v3.x, this.v3.z) + 0.35;
@@ -2236,15 +2243,15 @@ export class Ride {
     const to = Math.max(-edge, Math.min(edge, left - this.fallSide * 1.5));
     /* but where they have gone on down the hill it goes after them, over the
      * tape: from the trail there was nothing to see but the brow they went
-     * over, and the tape across it */
+     * over, and the tape across it. As high as the heads it goes between. */
     const s = Math.max(-FALL_BESIDE, Math.min(FALL_BESIDE, left - to));
     const gone = Math.max(0, Math.abs(left - to) - FALL_BESIDE);
-    const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.75 + Math.min(1, gone) * 0.3, A[2] - p.hz * 2.4 + p.hx * s];
+    const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.75 + Math.min(1, gone) * 0.8, A[2] - p.hz * 2.4 + p.hx * s];
     const a = 1 - Math.exp(-dt * 9);
     for (let k = 0; k < 3; k += 1) {
       this.camPos[k] += (w[k] - this.camPos[k]) * a;
     }
-    const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1.2 + Math.min(1, gone) * 0.5;
+    const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1.2 + Math.min(1, gone) * 1.2;
     this.camPos[1] = Math.max(this.camPos[1], floor);
     let u = 1;
     if (this.env.clear && L.fallT > 0.2) {

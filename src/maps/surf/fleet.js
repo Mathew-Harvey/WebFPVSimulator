@@ -756,7 +756,17 @@ export function buildFleet(all0, low = false, sell = undefined) {
     return Math.max(-2, D.top) + 0.13 * Math.sin(t * 1.1 + a * 0.13 + i) + 0.09 * Math.sin(t * 1.7 + b * 0.17);
   };
   let tick = 0;
-  const frame = (brk, t) => {
+  /*
+   * SHY: while the surf game has the lens. It goes with whoever it is filming,
+   * and where that is it looks at them, so now and then it came up to one of
+   * the near marks with its nose on the page: a whole screen of half a word,
+   * behind the results more often than not. So a near mark goes down under the
+   * water as the lens comes to it, and is up again when it is by. Not for a
+   * quad: what it can fly into has to be there to be seen.
+   */
+  const SHY = [15, 27];
+  let shy = false;
+  const frame = (brk, t, eye) => {
     tick += 1;
     for (const { all } of meshes) {
       for (const b of all) {
@@ -809,6 +819,10 @@ export function buildFleet(all0, low = false, sell = undefined) {
         basis.makeBasis(x, y, z);
         q.setFromRotationMatrix(basis);
         pos.set(px, b.fly ? b.fly + (b.still ? 0.6 * Math.sin(t * 0.5) : Math.sin(t * 0.4 + b.i)) : (h0 + h1) / 2, pz);
+        if (shy && b.close && eye) {
+          const u = Math.max(0, Math.min(1, (SHY[1] - Math.hypot(px - eye.x, pz - eye.z)) / (SHY[1] - SHY[0])));
+          pos.y -= u * u * (3 - 2 * u) * b.size[2] * big.y * 1.15;
+        }
         b.m.compose(pos, q, b.close ? big : one);
         b.at[0] = pos.x;
         b.at[1] = pos.y;
@@ -859,6 +873,10 @@ export function buildFleet(all0, low = false, sell = undefined) {
     sold: cloth ? cloth.sold : null,
     frame,
     cull,
+    /* whether the near marks keep out of the lens's way */
+    keepClear(on) {
+      shy = on;
+    },
     /* which of them a quad is in, or null */
     hit(a, b, c) {
       for (const o of boats) {

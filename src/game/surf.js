@@ -473,6 +473,9 @@ export class Surf {
     this.k = this.shared ? 0 : Math.floor(this.t / at.brk.period) + 1;
     this.k -= this.nth(this.k);
     at.clock.from = () => this.t;
+    if (at.fleet) {
+      at.fleet.keepClear(true);
+    }
     this.sound = env.audio ? new SurfSound(env.audio) : null;
     this.hud = root ? this.mountHud(root) : null;
     this.setup = null;
@@ -3569,6 +3572,9 @@ export class Surf {
     this.shutPages();
     this.at.clock.from = null;
     this.at.clock.t = this.t;
+    if (this.at.fleet) {
+      this.at.fleet.keepClear(false);
+    }
     if (this.sound) {
       this.sound.dispose();
     }

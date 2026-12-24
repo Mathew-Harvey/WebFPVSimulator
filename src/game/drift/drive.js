@@ -369,6 +369,7 @@ export class Drive {
     (env.scene || dh.map.scene).add(this.group);
     this.fx = dh.fxFor(this.lite ? 200 : 700);
     this.group.add(this.fx.group);
+    this.fx.roads = dh.tyres ? () => dh.tyres().ground : null;
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
     this.take = new Take(this);
@@ -1389,7 +1390,11 @@ export class Drive {
     this.countSaid = 0;
     this.count = duel ? COUNT_MS : 0;
     this.state = 'wait';
-    this.shadows(15, 9.5);
+    if (duel || this.friends()) {
+      this.shadows(14, 9, 3);
+    } else {
+      this.shadows(10, 6.5, 2.5);
+    }
     this.ghostRun = this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
     if (!this.ghostRun) {
       this.hideGhost();
@@ -2636,11 +2641,12 @@ export class Drive {
   /* THE CAR'S OWN SHADOW IS SHARP. The map it is in went thirty metres to
    * every side, for a race: three centimetres to a texel, which under a low sun
    * is an edge in scallops a hand long, beside the one thing that is always
-   * looked at. The same map over less ground costs nothing. What stands
-   * further off has the far map's, as it had past thirty. */
-  shadows(half, ahead) {
+   * looked at. The same map over less ground costs nothing, and less again for
+   * a car on its own than for two. What stands further off has the far map's,
+   * as it had past thirty. The three are light.js `reach`'s own. */
+  shadows(...box) {
     if (this.dh.shadows) {
-      this.dh.shadows(half, ahead);
+      this.dh.shadows(...box);
     }
   }
 
@@ -3282,9 +3288,9 @@ export class Drive {
     this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
     const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
     if (from) {
-      this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from, p[P.roll]);
+      this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from, p[P.roll], p[P.pitch]);
       if (this.dh.guests && this.dh.guests.fx) {
-        this.dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from, p[P.roll]);
+        this.dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from, p[P.roll], p[P.pitch]);
       }
     }
   }

@@ -85,7 +85,7 @@ import {
 /* How much of the driving is done for whoever is at the wheel. */
 /* How loud a race car is: as loud as the drift cars once the field is round
  * it, which is what is held by scripts/loud-check.js. */
-export const LOUD = 0.36;
+export const LOUD = 0.32;
 /* And how much of the pilot's music is left under it: see Music.setUnder. */
 const UNDER = 0.5;
 export const HELP = [
@@ -2558,9 +2558,11 @@ export class GtGame {
     }
     cam[1] = Math.max(cam[1], floor);
     cam[3] = p[0] + hx * 6;
-    cam[4] = L.up + (far ? 1.05 : 0.98) + jy * 0.5;
+    /* (come in because of a car on one's tail, it looks down and wider, or all
+     * there is of one's own car is its roof) */
+    cam[4] = L.up + (far ? 1.05 : 0.98) - L.near * 0.5 + jy * 0.5;
     cam[5] = p[2] + hz * 6;
-    this.fov = (far ? 52 : 57) + 15 * fast;
+    this.fov = (far ? 52 : 57) + 15 * fast + L.near * 3;
   }
 
   /* On a map somebody made there is a house where the run off would be: the

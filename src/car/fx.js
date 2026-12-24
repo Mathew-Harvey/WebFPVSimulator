@@ -114,7 +114,7 @@ const VERT = /* glsl */ `
       #ifdef CORE
       gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
       #else
-      gl_Position = uVeil < 0.02 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : vec4( corner, 0.0, 1.0 );
+      gl_Position = uVeil < 0.02 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : vec4( corner, -0.999, 1.0 );
       #endif
       vUv = vec2( corner.x * 2.6 + 0.8 * uNow, corner.y * 2.2 - 0.6 * uNow );
       vAlpha = uVeil;
@@ -139,6 +139,7 @@ const VERT = /* glsl */ `
       return;
     }
     float open = 1.0 - ( 1.0 - u ) * ( 1.0 - u );
+    float tear = 0.0;
     vec3 at = aBorn.xyz;
     vec4 mvPosition;
     vUv = corner * 0.5 + 0.5;
@@ -227,16 +228,18 @@ const VERT = /* glsl */ `
          * there being fewer of them. Thinned by letting more through, the
          * near ones were a flat grey with no drawing in it. */
         thick = 0.76 * ( 1.0 - smoothstep( 0.7, 1.0, u ) );
-        lift = 1.05;
-        vSoft = 0.05;
+        lift = 1.17;
+        vSoft = 0.07;
         vHaze = 0.2;
         /* and the last of them are gone before the lens: the nearest are the
          * largest by far, and are paid for at every pixel */
         float few = smoothstep( GONE, uSee - 1.4, near );
         float mine = 0.4 * fract( aLook.z * 5.13 );
-        /* a little smaller and gone: a small one alone on a large one is a crumb */
-        float left = smoothstep( mine, mine + 0.15, few );
-        r *= left > 0.75 ? left : 0.0;
+        /* and what is left of the last of them is eaten away from its edges,
+         * so the cloud ends in rags behind the car and not in a round ball */
+        float left = smoothstep( mine, mine + 0.3, few );
+        r *= left > 0.45 ? 1.0 : 0.0;
+        tear = 0.8 * ( 1.0 - left );
         if ( thick < 0.05 ) r = 0.0;
         vOwn = 1.0;
       } else {
@@ -261,13 +264,14 @@ const VERT = /* glsl */ `
         vec3 sun = ( viewMatrix * vec4( uSun, 0.0 ) ).xyz;
         /* a small one has none: a line of those is a string of beads */
         vPen = out2.y * smoothstep( 0.2, 0.5, r );
-        vGlow = dot( out2, normalize( sun.xy + vec2( 1e-3 ) ) ) * smoothstep( -0.3, 0.75, -sun.z );
+        /* and the driver's own, close to and low, has half the light round it */
+        vGlow = dot( out2, normalize( sun.xy + vec2( 1e-3 ) ) ) * smoothstep( -0.3, 0.75, -sun.z ) * ( vOwn > 0.5 ? 0.55 : 1.0 );
       }
       vHigh = vOwn > 0.5 ? 0.3 + 0.5 * out2.y : ( at.y - aBorn.y + out2.y * r ) / 2.6;
       vFoot = ( at.y - aBorn.y + out2.y * r ) / max( 0.05, r * 0.4 );
       mvPosition.xy += out2 * r;
       /* and it is torn, not only faded, as it goes: eaten from its edges in */
-      vCut = aLook.w > 0.5 ? 0.1 : 0.06 + ( vOwn > 0.5 ? 0.16 : 0.46 ) * smoothstep( 0.3, 1.0, u );
+      vCut = aLook.w > 0.5 ? 0.1 : 0.06 + ( vOwn > 0.5 ? 0.3 : 0.46 ) * smoothstep( 0.3, 1.0, u ) + tear;
       vAlpha = r > 0.03 ? ( aLook.w > 0.5 ? 1.0 : thick ) : 0.0;
       /* one of the four clouds, by its turn */
       float pick = floor( fract( aLook.z * 7.31 ) * 4.0 );
@@ -725,7 +729,15 @@ export class CarFx {
   smoke(x, y, z, vx, vz, much, tint = null, other = false) {
     const h = rand();
     /* not as long on Low, where there are fewer of them to hang there */
-    const life = (1.2 + 1.9 * much * (0.7 + 0.6 * h)) * (this.apart > 0.04 ? 0.7 : 1);
+    let life = (1.2 + 1.9 * much * (0.7 + 0.6 * h)) * (this.apart > 0.04 ? 0.7 : 1);
+    /* THE DRIVER'S OWN HANGS THERE. From behind their car it is all gone past
+     * the lens in a second, so the one cloud a driver has made was the one they
+     * never saw. One puff in three of a real slide stays in the air for as long
+     * as it takes to come round a hairpin and look back at it. Behind the lens
+     * it is not drawn; it is paid for when it is seen. */
+    if (!other && this.most > 420 && much > 0.45 && rand() < 0.36) {
+      life *= 2.1;
+    }
     /* a tyre that has only begun to let go gives a wisp and not a ball of
      * cloud on its own */
     /* a few big ones among the small, as much cloud between them as if they

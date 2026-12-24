@@ -131,8 +131,8 @@ const ROAD = (T, C) => (I, low) => `
        * for the night */
       float seam = abs( d - 0.2 + ( st.g - 0.5 ) * 0.14 );
       c *= 1.0 - 0.2 * ( 1.0 - smoothstep( 0.01, 0.024 + px, seam ) ) * ( 1.0 - smoothstep( 0.02, 0.09, px ) );
-      float stop1 = abs( fract( s / 41.0 + 0.31 ) - 0.5 ) * 41.0 + ( st.g - 0.5 ) * 0.1;
-      c *= 1.0 - 0.18 * ( 1.0 - smoothstep( 0.012, 0.03 + px, stop1 ) ) * ( 1.0 - smoothstep( 0.03, 0.14, px ) );
+      float stop1 = abs( fract( s / 17.0 + 0.31 ) - 0.5 ) * 17.0 + ( st.g - 0.5 ) * 0.3;
+      c *= 1.0 - 0.3 * ( 1.0 - smoothstep( 0.012, 0.03 + px, stop1 ) ) * ( 1.0 - smoothstep( 0.03, 0.14, px ) );
       /* THE RUBBER */
       float rub = clamp( on.r * 1.08 + ( n2.r - 0.5 ) * 0.14 * on.r, 0.0, 1.0 );
       /* half of it as it lies, half in two flats, so it is drawn and not

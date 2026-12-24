@@ -2234,9 +2234,12 @@ async function sceneDrive() {
       ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
       for (let n = 0; n < 720; n += 1) { r.me.input.throttle = 1; r.frame(16.7, null, false); if (n % 40 === 0) await seen(); if (n === 600) r.prefs.cam = 'seat'; smoke = Math.max(smoke, r.me.pose[22], r.me.pose[23]); }
       for (const k of Object.keys(real)) P[k] = real[k];
+      const C = r.cams.cabin; const q = [...r.me.pose]; const row = () => C.behind.offset.y; const mirror = [];
+      for (const [much, n] of [[0, 200], [1, 40], [0, 200]]) { q[20] = 0.6; q[22] = much; q[23] = much; for (let i = 0; i < n; i += 1) C.set(q, 0.05); mirror.push(row()); }
       delete r.readHands; delete r.hold.step; r.prefs.cam = cam; const at = r.runMs; r.restart();
-      return JSON.stringify({ out, smoke, at });`));
+      return JSON.stringify({ out, smoke, at, mirror });`));
     check('no shader or picture is made in the first slide, nor from the seat', made.out.length === 0 && made.smoke > 0.2 && made.at > 9000, JSON.stringify(made));
+    check('the smoke of a slide is in the mirrors, and gone after it', made.mirror[1] < made.mirror[0] - 0.2 && made.mirror[2] === made.mirror[0], JSON.stringify(made.mirror));
     await until(`${R} return r.state === 'wait';`, 3000);
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
@@ -4185,6 +4188,12 @@ async function sceneGtLoad() {
       const up = await asks(page).until(`return Boolean(window.__map && window.__map() && window.__map().ready && window.__map().id === '${id}');`, 120000);
       const bad = [...pageErrors(page), ...page.warnings.filter((e) => /GL_INVALID/.test(e))];
       check(`${id} comes up, with no error and nothing refused by the card`, up && bad.length === 0, bad.slice(0, 1).join('').slice(0, 240));
+      /* The sky is painted after all that stands in front of it, and for a week
+       * it went over the clouds too, which leave no depth: no track had one. */
+      const sky = up ? await asks(page).ev(`let dome = null; let heaps = null;
+        window.__mapScene().traverse((o) => { if (o.name === 'comicCumulus') heaps = o; else if (o.material && o.material.uniforms && o.material.uniforms.uTop) dome = o; });
+        return Boolean(dome && heaps && heaps.visible && heaps.parent.visible) && [dome.renderOrder, heaps.renderOrder];`) : null;
+      check('its clouds are drawn after its sky', Boolean(sky) && sky[1] > sky[0], JSON.stringify(sky));
     } finally {
       await page.close();
     }

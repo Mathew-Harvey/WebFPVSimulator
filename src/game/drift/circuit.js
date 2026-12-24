@@ -29,6 +29,7 @@
 
 import { mapById } from '../../maps/registry.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
+import { VENUES } from '../../maps/gtring/venues.js';
 import { CarFx, smokeIn } from '../../car/fx.js';
 import { driftersOf } from './attach.js';
 import { Drive } from './drive.js';
@@ -66,8 +67,11 @@ export function driftOf(dh, map) {
     }
     return true;
   };
+  const { tones = null } = VENUES[dh.id] || {};
   return {
     kind: 'drift',
+    /* what grows round it, for the drawing in the driver's mirrors */
+    leaf: tones && tones.leaf,
     id: dh.id,
     course: { name },
     map,

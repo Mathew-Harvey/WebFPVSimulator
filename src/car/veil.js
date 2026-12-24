@@ -30,6 +30,11 @@ const AT = /if \( dhG < 0\.14 \) edge \*= 0\.14;/;
  * and has the picture's alpha in hand. */
 const TRACK = 'edge *= step(d0, 0.999)';
 
+/* The picture's colour, and the shade in its corners, as the pen's pass has
+ * them. Where there is neither, nothing is changed. */
+const COL = 'vec3 col = texture2D( tDiffuse, vUv ).rgb;';
+const SHADE = 'comicAo( vUv, aoP, aoN )';
+
 /* `post` the map's, `fx` a CarFx. False where there is no such ink (Low),
  * and the smoke is left as it was. */
 export function veilInk(post, fx) {
@@ -46,6 +51,14 @@ export function veilInk(post, fx) {
     } else {
       return false;
     }
+    /* nor is there a corner between two puffs for the shade that lies in
+     * corners (../render/comic.js, High): seen from inside a cloud, every puff
+     * near by had a dirty ring round it. The same look at the picture as it
+     * takes anyway; and under what grass writes there (../maps/downhill/light.js
+     * GRASS_CODE), whose corners are its own */
+    mat.fragmentShader = mat.fragmentShader
+      .replace(COL, 'vec4 veilOf = texture2D( tDiffuse, vUv );\n      vec3 col = veilOf.rgb;')
+      .replace(SHADE, 'mix( 1.0, comicAo( vUv, aoP, aoN ), smoothstep( 0.06, 0.095, veilOf.a ) )');
     mat.userData.veiled = true;
     mat.needsUpdate = true;
   }

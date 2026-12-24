@@ -78,6 +78,19 @@ import {
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
+/* Whether somebody stood at q has their head, or the hands over it, between a
+ * lens and what it looks at, or is so near the lens as to fill it. */
+function inWay(lens, to, q) {
+  const dx = to[0] - lens[0];
+  const dz = to[2] - lens[2];
+  const l2 = dx * dx + dz * dz || 1;
+  const u = Math.max(0, Math.min(1, ((q.x - lens[0]) * dx + (q.z - lens[2]) * dz) / l2));
+  const [ex, ez] = [lens[0] + dx * u - q.x, lens[2] + dz * u - q.z];
+  const far = u * Math.sqrt(l2);
+  const y = lens[1] + (to[1] - lens[1]) * u;
+  return u < 0.97 && ex * ex + ez * ez < (far < 1.5 ? 1.2 : 0.2) && y < q.y + 2 && y > q.y - 0.3;
+}
+
 /* This browser's own bests, one a course a mode: { ms, splits }. A track laid
  * out again is another track: a best with another number of splits in it was
  * ridden on the old one, and nobody would ever beat it. */
@@ -234,9 +247,11 @@ const SHOTS = ['chase', 'lead', 'low', 'high'];
 const RIGS = {
   lead: { ds: 6.2, up: 1.35, fov: 48, look: 0.95 },
   low: { ds: -3.4, up: 0.62, fov: 62, look: 1.05 },
-  high: { ds: -9, up: 5.6, fov: 50, look: 0.6 },
+  high: { ds: -9, up: 5.6, fov: 40, look: 0.6 },
 };
 const SHOT_MS = 2700;
+/* how much trail a lens beside it holds, m */
+const SIDE_LONG = 27;
 const OPEN_S = 9;
 /* A shot shorter than this is a glitch and longer than that is dull. */
 const SHOT_MIN_MS = 1100;
@@ -2602,7 +2617,7 @@ export class Ride {
     let left = 0;
     for (let i = 0; i < T.length; i += 1) {
       const q = T[i];
-      const z = q.cut < 0 ? this.zoneAt(q.s) : null;
+      const z = q.cut < 0 ? this.sideAt(q.s) : null;
       const what = q.cut >= 0 ? `f${q.cut}` : (z ? `z${z.s0}` : (q.s < OPEN_S ? 'open' : 'run'));
       if (what !== was) {
         set += 1;
@@ -2611,7 +2626,7 @@ export class Ride {
         if (what === 'run') {
           /* how long this stretch is, cut into even shots near SHOT_MS */
           let j = i;
-          while (j < T.length && T[j].cut < 0 && !this.zoneAt(T[j].s)) {
+          while (j < T.length && T[j].cut < 0 && !this.sideAt(T[j].s)) {
             j += 1;
           }
           const ms = T[j - 1].t - q.t;
@@ -2689,6 +2704,23 @@ export class Ride {
 
   zoneAt(s) {
     return this.course.zones.find((z) => s > z.s0 - 6 && s < z.s1 + 3);
+  }
+
+  /* The stretch a lens beside the trail has the rider for, from s0 to s1, or
+   * null where a moving shot has them. A feature on a real hill is a hundred
+   * metres of it, and one lens in the middle had a rider a finger high for
+   * most of that: so it is cut into stretches a lens can hold, and every
+   * other one is ridden with. */
+  sideAt(s) {
+    const z = this.zoneAt(s);
+    if (!z) {
+      return null;
+    }
+    const from = z.s0 - 6;
+    const long = z.s1 + 3 - from;
+    const n = Math.max(1, Math.round(long / SIDE_LONG));
+    const k = Math.min(n - 1, Math.floor(((s - from) / long) * n));
+    return k % 2 ? null : { s0: from + (long * k) / n, s1: from + (long * (k + 1)) / n };
   }
 
   /*
@@ -2783,8 +2815,8 @@ export class Ride {
     this.editV = mix('v');
     this.editAir = a.air > 0;
     this.place(mix('dist'));
-    /* the shot: a feature's zone gets the side angle, the rest the chase */
-    const zone = this.zoneAt(s);
+    /* the shot: a feature gets the lens beside it, the rest the moving ones */
+    const zone = this.sideAt(s);
     const cam = this.cam;
     const head = e.view === 1;
     const credit = a.cut >= 0 && !head ? trf('Filmed by {0}', tr(a.f.name)) : '';
@@ -2814,15 +2846,13 @@ export class Ride {
       this.fq.fromArray(g.q).slerp(this.fl.fromArray(h.q), h === g ? 0 : u);
       const uu = h === g ? 0 : u;
       this.through(g.x + (h.x - g.x) * uu, g.y + (h.y - g.y) * uu, g.z + (h.z - g.z) * uu, this.fq, g.bot, p.x, p.y + 0.9, p.z);
-    } else if (zone) {
-      if (e.shot !== zone.s0) {
-        e.shot = zone.s0;
-        e.fixed = this.sideShot(zone);
-        this.camPos = null;
-      }
+    } else if (zone && this.sideLens(zone)) {
       this.useQuat = false;
       this.bikes.inside(false);
-      this.fov = 46;
+      /* a long lens on somebody far off, as at any race: they are as tall in
+       * the picture wherever they are on the stretch, near enough */
+      const far = Math.sqrt((e.fixed[0] - p.x) ** 2 + (e.fixed[1] - p.y - 0.9) ** 2 + (e.fixed[2] - p.z) ** 2);
+      this.fov = Math.max(12, Math.min(46, (2 * Math.atan(3.1 / Math.max(1, far)) * 180) / Math.PI));
       cam[0] = e.fixed[0];
       cam[1] = e.fixed[1];
       cam[2] = e.fixed[2];
@@ -2852,30 +2882,63 @@ export class Ride {
     this.paint();
   }
 
-  /* A hover beside a feature with a clear view of it: the shell's own ray
-   * test where it is lent one, tried left then right, low then high. */
+  /* The lens for a stretch, set when the film comes to it. False where there
+   * is none worth having. */
+  sideLens(zone) {
+    const e = this.edit;
+    if (e.shot !== zone.s0) {
+      e.shot = zone.s0;
+      e.fixed = this.sideShot(zone);
+      this.camPos = null;
+      this.pull = 1;
+    }
+    return Boolean(e.fixed);
+  }
+
+  /*
+   * A hover beside a stretch: of the places either side of it, near and far
+   * and low and high, the first with a clear view of all of it past the
+   * shell's own solids and over the heads of whoever stands there. Failing
+   * that, the one that loses the least, and none if that is more than a
+   * little: set down behind a tree, or among a finish's crowd, it filmed bark
+   * and the backs of people's hair.
+   */
   sideShot(zone) {
-    const mid = (zone.s0 + zone.s1) / 2;
+    const long = zone.s1 - zone.s0;
+    const mid = zone.s0 + long / 2;
     const at = pointAt(this.course, mid, {});
     const half = legAt(this.course, mid).half;
     const y = this.course.rideH(mid);
+    const see = [0.5, 0.06, 0.94, 0.28, 0.72].map((u) => this.over(zone.s0 + long * u));
+    const by = (this.dh.heads || []).filter((q) => (q.x - at.x) ** 2 + (q.z - at.z) ** 2 < 900);
     let pick = null;
-    for (const up of [1.6, 3.4, 6]) {
+    let least = 1.5;
+    for (const up of [1.6, 3.4, 6, 9]) {
       for (const side of (Math.floor(zone.s0) % 2 ? [1, -1] : [-1, 1])) {
         for (const off of [half + 5, half + 2.2, half + 0.4]) {
           const x = at.x + at.hz * off * side;
           const z = at.z - at.hx * off * side;
           const c = [x, Math.max(this.dh.ground.floor(x, z) + 1.4, y + up), z];
-          pick = pick || c;
-          if (!this.env.clear || (this.env.clear(c, [at.x, y + 1, at.z], true) && this.env.clear(c, this.over(zone.s0 + 1), true) && this.env.clear(c, this.over(zone.s1 - 1), true))) {
+          let lost = 0;
+          for (let k = 0; k < see.length && lost < least; k += 1) {
+            if (this.env.clear && !this.env.clear(c, see[k], true)) {
+              /* the middle of it is what the shot is of */
+              lost += k ? 1 : 2;
+            } else if (by.some((q) => inWay(c, see[k], q))) {
+              lost += 0.4;
+            }
+          }
+          if (lost < least) {
+            least = lost;
+            pick = c;
+          }
+          if (!lost) {
             return c;
           }
         }
       }
     }
-    /* nothing beside it is clear: over the line behind it, looking down it */
-    const b = pointAt(this.course, Math.max(1, zone.s0 - 5), {});
-    return [b.x, this.course.rideH(Math.max(1, zone.s0 - 5)) + 3.2, b.z];
+    return pick;
   }
 
   over(s) {

@@ -143,32 +143,27 @@ function flag(B, x, z, y, h, wind, bands, w = 1.8, tall = 1.2) {
 const HOME = ['dhNavy', 'dhWhite', 'dhRed'];
 const FLAGS = [HOME, ['dhRed', 'dhWhite', 'dhRed'], ['dhYellow', 'dhRed', 'dhYellow'], HOME, ['dhShutter', 'dhWhite', 'dhRed'], ['dhWhite', 'dhNavy', 'dhWhite'], HOME, ['dhIron', 'dhYellow', 'dhRed']];
 
-/* ONE OF THE CROWD further back than the ones at the barrier: too far from
- * a wheel to need a face, so a few turned shapes, their arms up as often as
- * not, and next to nothing to draw. `to` is the way they look. */
-const SHIRTS = ['dhOrange', 'dhNavy', 'dhTeal', 'dhYellow', 'dhWhite', 'dhRed', 'dhLime', 'dhRed', 'dhShutterBlue', 'dhWhite'];
-const HATS = ['dhIron', 'dhBark', 'dhCedarDark', 'dhIron', 'dhBark', 'dhYellow', 'dhWhite', 'dhRed', 'dhCedar'];
-function onlooker(B, R, x, y, z, to) {
-  const m = R.pick(SHIRTS);
-  B.dress(() => {
-    B.cyl(R.chance(0.5) ? 'dhIron' : 'dhShutterBlue', [x, y - 0.05, z], [x, y + 0.86, z], 0.14, 5);
-    B.cyl(m, [x, y + 0.8, z], [x, y + 1.44, z], 0.2, 6);
-    B.cyl('dhSkin', [x, y + 1.42, z], [x, y + 1.66, z], 0.095, 6);
-    B.cyl(R.pick(HATS), [x, y + 1.62, z], [x, y + 1.76, z], 0.112, 6);
-    if (R.chance(0.45)) {
-      const h = R.range(1.85, 2.05);
-      for (const v of [0.2, -0.2]) {
-        const [ax, az] = [x + to[1] * v, z - to[0] * v];
-        B.cyl('dhSkin', [ax, y + 1.36, az], [ax + to[1] * v * 0.6, y + h, az - to[0] * v * 0.6], 0.045, 4);
-      }
-    }
-  });
+/* ONE OF THE CROWD further back than the ones at the barrier (throngOf,
+ * ../crowd.js), on to the list `at`. `to` is the way they look. The dice are
+ * thrown as often as when each was built of posts, so what is laid out after
+ * them lies where it did. */
+function onlooker(at, R, x, y, z, to) {
+  R.chance(0);
+  R.chance(0);
+  R.chance(0);
+  const up = R.chance(0.45);
+  if (up) {
+    R.chance(0);
+  }
+  at.push({ x, y, z, face: Math.atan2(-to[1], to[0]), up });
 }
 
 /* Them up a bank, from s0 to s1 on `side`, `from` metres out and `rows` rows
  * up. */
 function terrace(B, K, s0, s1, side, from, rows, share, gap = 1.05) {
   const { R, ground, course } = K;
+  const lot = { at: [] };
+  B.throng.push(lot);
   for (let r = 0; r < rows; r += 1) {
     for (let s = s0 + (r % 2) * 0.4; s <= s1; s += 0.82) {
       if (!R.chance(share)) {
@@ -179,7 +174,7 @@ function terrace(B, K, s0, s1, side, from, rows, share, gap = 1.05) {
         continue;
       }
       const y = ground.land(p.x, p.z);
-      onlooker(B, R, p.x, y, p.z, [-p.hz * side, p.hx * side]);
+      onlooker(lot.at, R, p.x, y, p.z, [-p.hz * side, p.hx * side]);
       B.cap('dhNavy', [p.x, y + 0.24, p.z], [p.x, y + 1.5, p.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
     }
   }
@@ -190,11 +185,13 @@ function seated(B, K, F, x, z, way, len, rows, full) {
   const { R, ground } = K;
   F.stand(B, K, x, z, way, len, rows, 0);
   const y = Math.max(...[0, len / 2, -len / 2].map((u) => ground.land(...spot(x, z, way, u, 0))));
+  const lot = { at: [] };
+  B.throng.push(lot);
   for (let r = 0; r < rows; r += 1) {
     for (let u = -len / 2 + 0.5; u < len / 2 - 0.3; u += 0.74) {
       if (R.chance(full)) {
         const p = spot(x, z, way, u + R.range(-0.2, 0.2), -r * 0.85 + R.range(-0.16, 0.16));
-        onlooker(B, R, p[0], y + 0.45 + r * 0.42 - R.pick([0, 0, 0.06, 0.12, 0.34]), p[1], left(way));
+        onlooker(lot.at, R, p[0], y + 0.45 + r * 0.42 - R.pick([0, 0, 0.06, 0.12, 0.34]), p[1], left(way));
       }
     }
   }

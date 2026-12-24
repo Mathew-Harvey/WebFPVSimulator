@@ -7523,5 +7523,7 @@ export default {
 "151wsn0": "Braque à gauche, maintenant !",
 "1mx53ob": "Garde {0} enfoncé et reste sur les gaz",
 "n7r15o": "Garde-le braqué et reste sur les gaz",
-"1qwdjcb": "Termine un passage de drift avec au moins une glisse."
+"1qwdjcb": "Termine un passage de drift avec au moins une glisse.",
+"1ismejn": "Filmer à nouveau",
+"1h6xxd3": "Ajoutez votre drapeau"
 };

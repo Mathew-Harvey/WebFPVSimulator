@@ -5827,12 +5827,20 @@ function filmRows(done) {
 
 function miniGamePauseItems(s, game, flightKey, roomsOn, quadRow = null, done = null, ground = []) {
   const g = MINI_GAME_PAUSE[game] || MINI_GAME_PAUSE.dogfight;
+  /* A filming round on a ground game's track is that game's pause in the
+   * same order and words: start again, set up, get in, another track, leave.
+   * The quad's own way out of the round is at the foot, under its own name. */
+  const film = ground.length > 0;
+  const exit = film
+    ? { label: 'Leave', ...(roomsOn ? { value: 'Mini games' } : {}), action: 'title', note: `Ends the ${g.noun}.` }
+    : { label: miniGameExitLabel(roomsOn), action: 'title', note: `Ends the ${g.noun}.` };
   return [
     { label: 'Resume', action: 'resume', primary: true },
     ...filmRows(done),
-    ...ground,
     { label: `Restart the ${g.noun}`, action: 'restart' },
     { label: `Change the ${g.noun}`, action: 'fight-change', note: g.change },
+    ...ground,
+    ...(film ? [exit] : []),
     ...(g.extra || []),
     { label: 'Does it feel wrong?', section: true },
     ...(quadRow ? [quadRow] : []),
@@ -5846,8 +5854,8 @@ function miniGamePauseItems(s, game, flightKey, roomsOn, quadRow = null, done = 
     },
     { label: 'Elsewhere', section: true },
     { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
-    { label: `Leave the ${g.noun}`, action: 'fight-leave', note: g.leave },
-    { label: miniGameExitLabel(roomsOn), action: 'title', note: `Ends the ${g.noun}.` },
+    { label: film ? 'Fly on' : `Leave the ${g.noun}`, action: 'fight-leave', note: g.leave },
+    ...(film ? [] : [exit]),
   ];
 }
 
@@ -15816,6 +15824,13 @@ export class Ui {
   /* The ground game of the map a game's room is on, or ''. */
   roomGround() {
     return groundGame(this.settings.map, this.driveCars);
+  }
+
+  /* What getting in is called on this map, for a filming round's table, or
+   * '' where there is nothing to get into. */
+  selfStartLabel() {
+    const rows = groundStart(groundGame(this.settings.map, this.driveCars));
+    return rows.length ? rows[0].label : '';
   }
 
   filmFrom() {

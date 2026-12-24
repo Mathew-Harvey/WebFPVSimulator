@@ -337,8 +337,10 @@ export function openLists({ list = '', way = 'assist' } = {}) {
             name: 'List', value: scopes[at.scope][1], turn: (d) => { at.scope = round(at.scope, d, scopes.length); },
           }] : []),
         ],
-        go: shut1 ? { label: LOCKED_GO, act: () => offer({ game, track: l.track, free: false }) } : back,
-        more: shut1 ? [...retry, back] : retry,
+        /* a board that did not answer is asked again by the big button,
+         * with Back beside it */
+        go: shut1 ? { label: LOCKED_GO, act: () => offer({ game, track: l.track, free: false }) } : retry[0] || back,
+        more: shut1 ? [...retry, back] : (retry.length ? [back] : []),
       };
     };
     off = lay('Leaderboard', (page) => {

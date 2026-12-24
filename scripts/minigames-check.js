@@ -962,6 +962,12 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     check('with every take\'s reel and grade', /REEL/.test(table) && /GRADE/.test(table), table.slice(0, 160));
     const top = await ev(`${G} const r = g.standings(); return r.length === 4 && r[0].reel >= r[1].reel && (g.winner < 0 || g.winner === r[0].slot);`);
     check('the best reel is first, and the winner', top);
+    {
+      const names = await ev("return [...document.querySelectorAll('.df-result .df-btn')].map((b) => b.textContent)");
+      const at = (re) => names.findIndex((l) => re.test(l));
+      const order = [at(/^Film again$/), at(/ it yourself$/), at(/^Change the round$/), at(/^Change track$/), at(/^Leave$/), at(/^Fly on$/)];
+      check('the table is laid out as the game\'s results are', order.every((i, n) => i >= 0 && (!n || i > order[n - 1])), names.join(', '));
+    }
     /* The other tracks of this game, from the table, and Back is the table. */
     await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Change track').click(); return 1;");
     check('the table offers this game\'s other tracks, the quad paused under them', await until("return document.querySelectorAll('.tp-card').length > 1 && window.__ui.screen === 'paused'", 8000));
@@ -982,11 +988,19 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     check('and no new round starts on its own', await ev(`${G} return g.over;`));
     await page.tap('KeyF');
     check('F opens it again', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
-    await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Again').click(); return 1;");
-    check('Again starts a fresh take', await until(`${G} return !g.over && g.pops[1] === 0 && !g.film.done;`, 5000));
+    await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Film again').click(); return 1;");
+    check('Film again starts a fresh take', await until(`${G} return !g.over && g.pops[1] === 0 && !g.film.done;`, 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const rows = await ev("return window.__ui.items().map((i) => i.label).join(',')");
-    check('the pause has the round\'s rows', rows.includes('Change the round') && rows.includes('Leave the round'), rows);
+    check('the pause has the round\'s rows', rows.includes('Change the round') && rows.includes('Fly on'), rows);
+    {
+      /* the same order as the game's own pause: again, set up, get in,
+       * another track, leave */
+      const list = rows.split(',');
+      const at = (re) => list.findIndex((l) => re.test(l));
+      const order = [at(/^Restart the/), at(/^Change the/), at(/ it yourself$/), at(/^Change track$/), at(/^Leave$/)];
+      check('in the order of the game\'s pause', order.every((i, n) => i >= 0 && (!n || i > order[n - 1])), rows);
+    }
     if (map === 'drift') {
       await ev("window.__ui.act('fight-leave'); return 1;");
       check('leaving ends the round', await until('return window.__dogfight() === null', 5000));
@@ -1167,7 +1181,7 @@ async function sceneRide() {
      * the page: what is asked, what is sent, and what the panel says. */
     const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
     check('the world is on the results, fastest first', await until("return document.querySelectorAll('.ride-b-rows div').length === 3", 10000), await text('.ride-b-rows'));
-    check('with this time offered, and no flag guessed', /^Post 2:3/.test(await text('.ride-b-post')) && await ev("return document.querySelector('.ride-b-flag').textContent === 'No flag' && !window.__rideSent.length;"));
+    check('with this time offered, and no flag guessed', /^Post 2:3/.test(await text('.ride-b-post')) && await ev("return document.querySelector('.ride-b-flag').textContent === 'Add your flag' && !window.__rideSent.length;"));
     await ev("document.querySelector('.ride-b-flag').click(); return 1;");
     check('the flags are a page of their own', await until("return [...document.querySelectorAll('.gl-flags button')].some((b) => b.textContent === 'Australia');", 5000));
     await ev("[...document.querySelectorAll('.gl-flags button')].find((b) => b.textContent === 'Australia').click(); return 1;");
@@ -5215,7 +5229,9 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
         await ev(`${R} r.begin('run'); return 1;`);
         await until(`${R} return r.state === 'run' || r.state === 'count';`, 30000);
         await sleep(1500);
-        await ev(`${R} r.held = false; r.finish(); return 1;`);
+        /* the award asks for a run with a slide in it (minigoals.js), which
+         * nobody drives here, so the judge is told of one */
+        await ev(`${R} r.held = false; r.me.judge.best = 300; r.finish(); return 1;`);
       } else if (game === 'bike') {
         await page.tap('Enter');
         await until(`${R} return !r.sheet;`, 10000);

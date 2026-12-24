@@ -7523,5 +7523,7 @@ export default {
 "151wsn0": "Jetzt links lenken!",
 "1mx53ob": "{0} halten und auf dem Gas bleiben",
 "n7r15o": "So halten und auf dem Gas bleiben",
-"1qwdjcb": "Beende einen Driftlauf mit mindestens einem Slide."
+"1qwdjcb": "Beende einen Driftlauf mit mindestens einem Slide.",
+"1ismejn": "Noch mal filmen",
+"1h6xxd3": "Flagge hinzufügen"
 };

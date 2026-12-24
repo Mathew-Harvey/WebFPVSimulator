@@ -7523,5 +7523,7 @@ export default {
 "151wsn0": "¡Gira a la izquierda, ya!",
 "1mx53ob": "Mantén {0} y no sueltes el gas",
 "n7r15o": "Mantenlo así y no sueltes el gas",
-"1qwdjcb": "Termina una tanda de derrapes con al menos un derrape."
+"1qwdjcb": "Termina una tanda de derrapes con al menos un derrape.",
+"1ismejn": "Filmar otra vez",
+"1h6xxd3": "Añade tu bandera"
 };

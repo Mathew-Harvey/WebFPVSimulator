@@ -7523,5 +7523,7 @@ export default {
 "151wsn0": "Vire à esquerda, agora!",
 "1mx53ob": "Segure {0} e continue acelerando",
 "n7r15o": "Segure assim e continue acelerando",
-"1qwdjcb": "Termine uma volta de drift com pelo menos uma derrapagem."
+"1qwdjcb": "Termine uma volta de drift com pelo menos uma derrapagem.",
+"1ismejn": "Filmar de novo",
+"1h6xxd3": "Adicione sua bandeira"
 };

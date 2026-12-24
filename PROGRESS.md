@@ -81751,3 +81751,39 @@ without this.
 The light under the water goes down further with the sky now: on the dock at dusk it was brighter than the sky it came from.
 That is a colour and was changed after the checks above, so it was looked at on the dock and in the pool, with `check:water -- --maps=dock`
 run again after it and the others not.
+
+## 2026-12-24: at the big waves, what is seen is solid
+
+The coordinator asked for a quad sinking into some of the hills at Ryujin Point, which I had written down and left. **It was not the
+hills.** 410 rays at that ground and one went deeper than it is drawn. I had read the check's list of places as hills because they are
+on them. `check:surfsolids` says now what the thing it flew into is painted with, and it was: the roofs of the town (drawn, and
+nothing in them), the boulders (two boxes about the middle of each), and golden larches and cherries, which are leaves, are soft on
+every map, and which the check took for walls because they are not green. It knows those three paints for leaves now. That is not a
+threshold: the rule in its own head is that leaves are neither.
+
+The same looked for at the other eight, 1,500 rays a spot, how many of those at things went 1.5 m past what is drawn, before and after:
+
+| spot | before | after |
+| --- | --- | --- |
+| Ryujin Point (golden leaves out of it) | 326 of 889 | 9 of 537 |
+| Devil's Stair | 209 of 1347 | 16 of 1397 |
+| Motu Mana | 132 of 1472 | 46 of 1424 |
+| Cannon Reef | 77 of 1312 | 20 of 826 |
+| Foghorn Ledge | 77 of 1425 | not touched |
+| Forte Grande, Banshee Head, Hundred Mile Bank, Niho Nui | 23, 13, 1, 0 | Banshee 24, the rest not touched |
+
+What was done, all of it in the solids and nothing in what is drawn: `roofSolid` (three steps up a roof), `boulderSolid` (boxes along
+the stone's own shape, `rockShape` taken out of `drawRocks` so that both ask the one function), eaves and porches in `Shore.house`,
+the pagoda's roofs turned as it is, the foot of the lighthouse, the boats on the sand, and `strata`'s blocks solid as far back as they go.
+A cliff's boxes that stand askew are half as far out at the corners, so at Devil's Stair the ways that look open and are shut went from
+143 of 1,500 to 31. Boxes that are wholly under the ground are not made (`buried`, build.js). Motu Mana's take off is 0.2 m further
+from the roof beside it, which is solid now.
+
+`check:surfsolids` leaves no spot out now: Ryujin Point was not in it unless asked for, which is how this got as far as it did.
+All nine pass on High, and Ryujin Point and Devil's Stair on Low.
+
+Left: the outer 0.4 m of an eave on a house that stands askew, and the corners of the breakwater's stones at Foghorn Ledge.
+
+Latency: right beside a house, a rock or a cliff the three questions asked of the solids come to 0.2 to 0.8 thousandths of a millisecond more
+(median of 60 runs in turn, 4,000 places, in node on a machine with no GPU), at Ryujin Point the most. No draw, no pass, no
+triangle more, and loading is no longer.

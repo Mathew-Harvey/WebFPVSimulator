@@ -276,6 +276,29 @@ export function drawPines(kit, list, low) {
 /* The rocks                                                           */
 /* ------------------------------------------------------------------ */
 
+/* How far out one of them comes along a unit way from its middle, before it is
+ * stretched to its size: what it is drawn from, and what may stand in for it. */
+export function rockShape(k) {
+  const salt = Math.round(k.spin * 1000);
+  return (x, y, z) => {
+    /* pushed about by two waves of noise on the sphere, then planed: a
+     * boulder has faces, a few big ones, with round edges between */
+    const w = noise(x * 1.6 + 7, y * 1.6 + z * 1.1 + 3, 1, salt) - 0.5;
+    const v = noise(x * 3.7 - z * 1.3 + 11, y * 3.7 + 5, 1, salt + 1) - 0.5;
+    let r = 1 + 0.42 * w + 0.13 * v;
+    for (let q = 0; q < 5; q += 1) {
+      const a = hash2(q, salt, 31) * 6.283;
+      const e = hash2(q, salt, 37) * 1.1 - 0.1;
+      const ce = Math.cos(e);
+      const d = x * Math.cos(a) * ce + y * Math.sin(e) + z * Math.sin(a) * ce;
+      if (d > 0.1) {
+        r = Math.min(r, 0.8 / d + 0.02);
+      }
+    }
+    return r;
+  };
+}
+
 /* `list` is B.rocks: { x, y, z, r, h, m, spin }, y the ground there. */
 export function drawRocks(kit, list, low, sized = null) {
   const balls = new Map();
@@ -288,26 +311,9 @@ export function drawRocks(kit, list, low, sized = null) {
     const src = balls.get(fine).attributes.position;
     const g = new THREE.BufferGeometry();
     const pos = new Float32Array(src.count * 3);
-    const salt = Math.round(k.spin * 1000);
     const c = Math.cos(k.spin);
     const s = Math.sin(k.spin);
-    const shape = (x, y, z) => {
-      /* pushed about by two waves of noise on the sphere, then planed: a
-       * boulder has faces, a few big ones, with round edges between */
-      const w = noise(x * 1.6 + 7, y * 1.6 + z * 1.1 + 3, 1, salt) - 0.5;
-      const v = noise(x * 3.7 - z * 1.3 + 11, y * 3.7 + 5, 1, salt + 1) - 0.5;
-      let r = 1 + 0.42 * w + 0.13 * v;
-      for (let q = 0; q < 5; q += 1) {
-        const a = hash2(q, salt, 31) * 6.283;
-        const e = hash2(q, salt, 37) * 1.1 - 0.1;
-        const ce = Math.cos(e);
-        const d = x * Math.cos(a) * ce + y * Math.sin(e) + z * Math.sin(a) * ce;
-        if (d > 0.1) {
-          r = Math.min(r, 0.8 / d + 0.02);
-        }
-      }
-      return r;
-    };
+    const shape = rockShape(k);
     for (let i = 0; i < src.count; i += 1) {
       const x = src.getX(i);
       const y = src.getY(i);

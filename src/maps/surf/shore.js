@@ -31,6 +31,7 @@
 import * as THREE from 'three';
 import { clumpBlob } from '../../render/clump.js';
 import { crowd } from '../downhill/build.js';
+import { rockShape } from '../downhill/nature.js';
 import { sweep } from '../downhill/shape.js';
 import { rng } from '../northpole/frame.js';
 import { DEEP } from './ground.js';
@@ -269,12 +270,14 @@ export class Shore {
     const roof = o.roof || 'dhTileTerra';
     const top = o.top || 'gable';
     const rise = (o.pitch || 0.5) * d;
+    let lip = h;
     if (top === 'flat') {
       T.box(o.trim || wall, -w - 0.12, h, -d - 0.12, w + 0.12, h + 0.5, d + 0.12);
       T.box(roof, -w + 0.25, h + 0.3, -d + 0.25, w - 0.25, h + 0.52, d - 0.25);
     } else {
       const k = (d + e) / d;
       const lo = h - rise * (k - 1);
+      lip = lo;
       const inn = top === 'hip' ? Math.min(w - 0.4, d * 0.95) : -e;
       const t = 0.16;
       for (const s of [1, -1]) {
@@ -354,12 +357,20 @@ export class Shore {
         T.box(trim, u - 0.07, 0, -d - p + 0.1, u + 0.07, 2.5, -d - p + 0.24);
       }
       T.box(roof, -w - 0.3, 2.5, -d - p - 0.3, w + 0.3, 2.64, -d + 0.05, true);
+      const v = -d - p / 2 - 0.12;
+      this.solid(x - v * Math.sin(yaw), z + v * Math.cos(yaw), w + 0.2, p / 2 + 0.1, yaw, y + 2.5, y + 2.64, 'porch');
     }
     /* solid in two steps, the upper half as deep, so that the ridge stops a
      * quad and the air over the eaves does not */
     this.solid(x, z, w, d, yaw, y + foot, y + h + (top === 'flat' ? 0.5 : rise * 0.36), 'house');
     if (top !== 'flat') {
       this.solid(x, z, top === 'hip' ? Math.max(0.8, w - d * 0.5) : w, d * 0.5, yaw, y + h + rise * 0.3, y + h + rise * 0.88, 'roof');
+      /* and its eaves, where they are out far enough to be flown into: less of
+       * them where it stands askew, since what is stepped along it sticks out */
+      if (e > 0.6) {
+        const by = e * (Math.min(Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))) < 0.06 ? 0.85 : 0.5);
+        this.solid(x, z, w + by, d + by, yaw, y + lip, y + h + 0.05, 'eave');
+      }
     }
     if (o.chimney) {
       for (const s of o.chimney > 1 ? [-1, 1] : [1]) {
@@ -975,9 +986,34 @@ export function strata(S, line, o) {
       const ez = (Math.abs(p.tz) * hw + Math.abs(p.nz) * (thick / 2)) * 0.94;
       for (let i = 0; i < n; i += 1) {
         const u = -p.w / 2 + hw * (2 * i + 1);
-        const v = q.out - thick / 2;
+        /* one askew has its corners out past the face it stands for: half as
+         * far again back in, so what is seen to be open beside it is */
+        const v = q.out - thick / 2 - (Math.abs(p.nx) * ex + Math.abs(p.nz) * ez - thick / 2) * 0.5;
         const [cx, cz] = [p.x + p.tx * u + p.nx * v, p.z + p.tz * u + p.nz * v];
         S.B.hidden(cx - ex, q.y0, cz - ez, cx + ex, q.y1, cz + ez, 'wall', 'cliff');
+      }
+    }
+    /* AND BEHIND IT, as far back as the block goes. Its lid and its sides are
+     * seen where the next block is lower or is not there, and the ground does
+     * not come up under it until some way back: a quad went in at the side of
+     * it, behind the row above. None where the ground is already over it, and
+     * none where the blocks either side and the storey on top shut it in */
+    const front = Math.min(...steps.map((q) => q.out - Math.min(q.out + deep, 4.6)));
+    const seen = o.rim || [-1, 1].some((s) => !made[k + s] || !made[k + s].beds.length || made[k + s].y1 < p.y1 - 1.2);
+    const rows = seen ? Math.ceil((front + deep) / 4) : 0;
+    for (let j = 0; j < rows; j += 1) {
+      const t = (front + deep) / rows;
+      const v = front - t * (j + 0.5);
+      const ex = (Math.abs(p.tx) * hw + Math.abs(p.nx) * (t / 2)) * 0.76;
+      const ez = (Math.abs(p.tz) * hw + Math.abs(p.nz) * (t / 2)) * 0.76;
+      for (let i = 0; i < n; i += 1) {
+        const u = -p.w / 2 + hw * (2 * i + 1);
+        const [cx, cz] = [p.x + p.tx * u + p.nx * v, p.z + p.tz * u + p.nz * v];
+        const under = Math.min(...[[0, 0], [ex, ez], [-ex, ez], [ex, -ez], [-ex, -ez]].map(([a, b]) => S.coast.floor(cx + a, cz + b)));
+        const y0 = Math.max(p.beds[0].y0, under - 1);
+        if (p.y1 - y0 > 1.3) {
+          S.B.hidden(cx - ex, y0, cz - ez, cx + ex, p.y1, cz + ez, 'wall', 'cliff');
+        }
       }
     }
     give.push({ ...p, out, near: Boolean(o.near), rim: Boolean(o.rim) });
@@ -1038,6 +1074,74 @@ export function cushion(S, x, y, z, r, h, m, n = 6) {
   }
   lay(S.low ? n : Math.max(9, n), ROUND, LAYER.trees);
   lay(Math.min(6, n), HAT, LAYER.treesFar);
+}
+
+/*
+ * What stops a quad at a roof of two slopes, which is drawn (B.prism) and no
+ * more: three steps up it, each as wide as the roof is half way up the step.
+ * `half` is from the ridge to the eave, `a` to `b` the way the `ridge` runs.
+ */
+export function roofSolid(B, ridge, at, half, lip, top, a, b) {
+  for (let k = 0; k < 3; k += 1) {
+    const w = half * (1 - (k + 0.5) / 3);
+    const [y0, y1] = [lip + ((top - lip) * k) / 3, lip + ((top - lip) * (k + 1)) / 3];
+    if (ridge === 'x') {
+      B.hidden(a, y0, at - w, b, y1, at + w, 'wall', 'roof');
+    } else {
+      B.hidden(at - w, y0, a, at + w, y1, b, 'wall', 'roof');
+    }
+  }
+}
+
+/*
+ * WHAT STOPS A QUAD AT A BOULDER of ../downhill/nature.js's (`k` is one of
+ * B.rocks): boxes along it in courses, as many as it is big, each as long as
+ * the stone is there. It was two boxes about its middle, and the biggest of
+ * them could be flown four metres into.
+ */
+export function boulderSolid(B, k) {
+  const shape = rockShape(k);
+  const c = Math.cos(k.spin);
+  const s = Math.sin(k.spin);
+  const step = Math.min(k.r, k.h) * 0.06;
+  const inside = (dx, dy, dz) => {
+    const u = [(dx * c + dz * s) / (k.r * 1.12), dy / k.h, (dz * c - dx * s) / (k.r * 0.95)];
+    const l = Math.hypot(...u);
+    return l < 1e-3 || l <= shape(u[0] / l, u[1] / l, u[2] / l);
+  };
+  let top = k.h * 0.4;
+  while (top < k.h * 1.4 && inside(0, top + step, 0)) {
+    top += step;
+  }
+  const courses = Math.max(3, Math.min(8, Math.round(top / 1.8)));
+  const strips = Math.max(3, Math.min(7, Math.round(k.r / 1.4)));
+  const deep = (k.r * 2.2) / strips;
+  const reach = (dy, dz, way) => {
+    let x = 0;
+    while (x < k.r * 1.5 && inside(way * (x + step), dy, dz)) {
+      x += step;
+    }
+    return x;
+  };
+  for (let j = 0; j < courses; j += 1) {
+    const [y0, y1] = [(top * j) / courses, (top * (j + 1)) / courses];
+    const dy = (y0 + y1) / 2;
+    /* one strip beside another that is as long is the same box */
+    let run = null;
+    for (let i = 0; i <= strips; i += 1) {
+      const dz = -k.r * 1.1 + deep * (i + 0.5);
+      const now = i < strips && inside(0, dy, dz) ? [reach(dy, dz, -1), reach(dy, dz, 1)] : null;
+      if (run && now && Math.max(Math.abs(now[0] - run.a), Math.abs(now[1] - run.b)) < 0.5 + k.r * 0.12) {
+        const n = run.n + 1;
+        Object.assign(run, { a: (run.a * run.n + now[0]) / n, b: (run.b * run.n + now[1]) / n, n });
+        continue;
+      }
+      if (run) {
+        B.hidden(k.x - run.a, j ? k.y + y0 : k.y - 3, k.z + run.z, k.x + run.b, k.y + y1, k.z + run.z + deep * run.n, 'wall', 'rock');
+      }
+      run = now && { a: now[0], b: now[1], n: 1, z: dz - deep / 2 };
+    }
+  }
 }
 
 /*

@@ -30,7 +30,7 @@ import { DrawnCar, POSE, P, isOver, lerpPose } from '../../car/drawncar.js';
 import { DRIFT_KITS, kitCar } from '../../car/cars-drift.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { Flypast, PassingCar } from '../../car/passing.js';
-import { CarFx, smokeIn } from '../../car/fx.js';
+import { CarFx, rubber, smokeIn } from '../../car/fx.js';
 import { feel } from './crashes.js';
 import { isDriftCar, driftRoadOf } from './course.js';
 
@@ -74,7 +74,7 @@ export function smokeFor(look, most, skids) {
     s.setRGB(s.r * f[0], s.g * f[1], s.b * f[2]);
   }
   return new CarFx({
-    light: c, shade: s, ink: T && T.ink != null ? T.ink : 0x2a2438, most, skids,
+    light: c, shade: s, ink: T && T.ink != null ? T.ink : 0x2a2438, most, skids, ribs: rubber(most),
   });
 }
 

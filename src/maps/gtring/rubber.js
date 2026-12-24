@@ -73,9 +73,10 @@ export const rubberOf = perRing((R) => {
     const s0 = from + rand.range(-12, 12);
     const s1 = to + rand.range(-14, 14);
     const mid = clip + rand.range(-7, 7) * spread;
-    /* most of them leave a little, and one in six a black line */
-    const black = rand.next() < 0.17;
-    const k = (black ? rand.range(0.24, 0.62) : rand.range(0.02, 0.075)) * deep;
+    /* most of them leave a little, and one in four a black line: a place is
+     * known by its lines, and at one in six a bend was a grey smudge */
+    const black = rand.next() < 0.25;
+    const k = (black ? rand.range(0.34, 0.82) : rand.range(0.02, 0.075)) * deep;
     const tyre = (black ? rand.range(0.07, 0.11) : rand.range(0.1, 0.16)) * wide;
     /* and where on its way it was on the power, which is where it is black */
     const hard = rand.range(0.15, 0.8);

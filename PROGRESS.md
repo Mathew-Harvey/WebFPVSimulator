@@ -82862,6 +82862,38 @@ lesson card's ring, .surf-ring; in GT also the first red start light. Hiding onl
 slow frame away. Both are flat now: the ring fills from the left, the lights have a drawn shine. Surf and the bikes share the ring. Latency:
 one late frame fewer at the start of each game, nothing added. To be timed again on that card.
 
+## 2026-12-24: GT, night round B: the sky, the seat, the back of the car
+
+The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting". All nine
+tracks were looked at from behind the car, from the seat, from the quad and on Low, and the weakest things put right, worst first.
+
+THE SKY. Every map of the race and the drift places has had heaped clouds in it all along and nobody has seen one: `sunInSky`
+(`src/maps/downhill/light.js`) paints the dome after everything in front of it, and the clouds write no depth, so it went over them. The
+surf had found that for itself. `skyOver` in `src/maps/gtring/horizon.js` draws them after it, at its distance, swells their round puffs
+into billows once as the map is made, and turns the ring of them a different way for every map. The high streak cloud ends in points
+(`CIRRUS_TAPER` in `src/render/comicsky.js`) where it stopped at a straight line; no other map's shader changes.
+
+THE SEAT. The strip across the windscreen is half as deep and the mirror hangs higher, so neither is over the road ahead: about a
+tenth more of the glass is glass, and the mirror's foot is clear of where the road goes to. The names on it moved to where the mirror is not.
+
+ALSO: the Okami has a tail with something on it, slicks are the colour of rubber, Reiho's grass is straw and not custard, the camera
+behind looks lower and wider when a car on one's tail pushes it in, the covers of all nine are taken again.
+
+LOUDNESS. The release thread had `check:loud` read 10.2 dB over a quad once and 5.5 the next time. Both were right: the seven seconds
+it hears fall on the launch, flat out in the middle of the field, which is 5 dB over the quietest seven of the lap (rendered: -18.7
+against -24.1). `LOUD` is 0.32 where it was 0.36, one dB; three runs read 5.3, 8.2 and 6.1. The limit was not touched.
+
+LATENCY, no GPU here so proxies, this tree and the one before in turn at six places on Ryusei Ring: the same draws and the same
+triangles; a picture drawn by the processor 201 ms and 201 on High, 23.5 and 24.4 on Low, inside what two runs of one tree differ by. No
+pass, no texture, no script a frame more. The billows are made once, as the map loads.
+
+CHECKS on this tree: `minigames-check` gt, gtload (new: the clouds are drawn after the sky, on all nine), gtfilm, gtsound, gthours,
+gtcrash and fit; `loud-check` for the race three times; `lint:preload`. `npm run verify` was not run. Nobody has driven it.
+
+LEFT: dust off the grass dies as a string of small balls (the smoke is being redrawn in `src/car/fx.js` by the drift thread). The teasers
+of the eight show the sky without its clouds.
+
+
 ## 2026-12-24, Drift: one cloud and not a pile of balls, a clean shadow, and Port Calista dressed
 
 The night's second round, graphics and lighting. What the release thread wrote back about the first: the smoke seen from outside was "a pile of cotton wool balls", each
@@ -82950,6 +82982,7 @@ Latency: down where it matters, the long frame above. The sound's script is 0.04
 levels go thirty times a second instead of every frame, which pays for the crowd. No draw is added; the rain's people are drawn by
 the same instanced draws as every crowd. Timing here is without a graphics card, so the PC has the last word.
 
+
 ## 2026-12-24: the tenth version on `test`: the bikes' race sounds and arms, the menus' first round, one torn cloud
 
 Joined a09530ec (drift), 9c47758a (menus) and da1598e0 (bikes). On 8b9a13f8: verify 18 of 18 (check 1 cannot run here), check:ride on all ten,
@@ -82987,34 +83020,160 @@ tracks 67, lint:preload, lint:i18n. verify was not run: nothing in the plant, th
 
 ## 2026-12-24: GT, night round B: the sky, the seat, the back of the car
 
-The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting". All nine
-tracks were looked at from behind the car, from the seat, from the quad and on Low, and the weakest things put right, worst first.
+## 2026-12-24: GT, night round C: from the card to the results and back
 
-THE SKY. Every map of the race and the drift places has had heaped clouds in it all along and nobody has seen one: `sunInSky`
-(`src/maps/downhill/light.js`) paints the dome after everything in front of it, and the clouds write no depth, so it went over them. The
-surf had found that for itself. `skyOver` in `src/maps/gtring/horizon.js` draws them after it, at its distance, swells their round puffs
-into billows once as the map is made, and turns the ring of them a different way for every map. The high streak cloud ends in points
-(`CIRRUS_TAPER` in `src/render/comicsky.js`) where it stopped at a straight line; no other map's shader changes.
+The owner, 11:53Z: "the game play, the lighting, the menu logic". Played as somebody who has never seen it would, from the card to the
+results and back, and the weakest things put right, worst first.
 
-THE SEAT. The strip across the windscreen is half as deep and the mirror hangs higher, so neither is over the road ahead: about a
-tenth more of the glass is glass, and the mirror's foot is clear of where the road goes to. The names on it moved to where the mirror is not.
+FIRST, WHAT WAS LEFT ALONE. Thirty six races were driven by the checks' own hands (somebody with the hang of it, somebody on their first go,
+and one with less help), and how close they were was measured: a rival within a second or so for 45 to 100 per cent of the race, 4 to 13 passes
+made in each. That is a race. No rival, car, tyre or road is changed, so no film had to be driven again.
 
-ALSO: the Okami has a tail with something on it, slicks are the colour of rubber, Reiho's grass is straw and not custard, the camera
-behind looks lower and wider when a car on one's tail pushes it in, the covers of all nine are taken again.
+WHAT TO RACE NEXT. A race has always said which step of rival is a match for whoever drove it (`stepFor`), and it was said in one line on a
+row that is folded away on the page before a race. Whoever won went on winning against beginners. The results now have a button for it beside
+Race again, "Quicker rivals" or "Slower rivals" with the step's name under it, when another step is nearer. `resultActs` in
+`src/ui/gamesheet.js` takes it as `next`; no other game gives it one.
 
-LOUDNESS. The release thread had `check:loud` read 10.2 dB over a quad once and 5.5 the next time. Both were right: the seven seconds
-it hears fall on the launch, flat out in the middle of the field, which is 5 dB over the quietest seven of the lap (rendered: -18.7
-against -24.1). `LOUD` is 0.32 where it was 0.36, one dB; three runs read 5.3, 8.2 and 6.1. The limit was not touched.
+THE GRID AND THE FLAG. Race begins with the car from the front, low, for the first 2.2 s of the lights, and then the driver's own view with
+more than three seconds of them left. After the flag the lens goes round from behind the car to the front of it while it is driven home. The
+rev counter and the map are put away for both. Neither is there for whoever asked their machine for less movement, for another go off the
+results, or in a room's grid. Enter, Space or the restart button after the flag is the results at once; it was five seconds of waiting.
 
-LATENCY, no GPU here so proxies, this tree and the one before in turn at six places on Ryusei Ring: the same draws and the same
-triangles; a picture drawn by the processor 201 ms and 201 on High, 23.5 and 24.4 on Low, inside what two runs of one tree differ by. No
-pass, no texture, no script a frame more. The billows are made once, as the map loads.
+THE FIRST LESSON. With all the help the car brakes for the bends by itself, and the first thing the lesson asked for was the brake: it was
+never pressed, so nobody was shown how to steer until the card gave up. `after` on a move (`src/game/lesson.js`) is another that comes first.
 
-CHECKS on this tree: `minigames-check` gt, gtload (new: the clouds are drawn after the sky, on all nine), gtfilm, gtsound, gthours,
-gtcrash and fit; `loud-check` for the race three times; `lint:preload`. `npm run verify` was not run. Nobody has driven it.
+A FAULT. After a new best lap the gap to the old one was up for a fifth of a second and then read +0.00: the gap that runs through a lap
+was already counted from the new one. It waits now until the lap's own has been read. And what was said as a race ended is not left over the results.
+
+ALSO: the picture in the mirrors is the road with its edges, kerbs and wall and the place's own trees, drawn by the glass the cars behind
+are stood in; six white buttons on the set up page are three and three; the help's line is short enough for its row; "For Silver" is "Silver lap".
+Six new lines are in the nine languages, machine drafts like the rest.
+
+LATENCY: nothing between a hand and the road. Both shots are while the car is not the player's to drive, with the draws the garage's lens
+has. The mirrors' picture is part of the cockpit's one sheet, painted once in the garage: no draw, no texture more. No GPU here.
+
+CHECKS on this tree: `minigames-check` gt, gtshots (new: the two shots, the skip, what is offered next, the gap), gtfilm, gtsound, gthours,
+gtcrash, gtload, gtwheel, gtcup, gttrack, gttouch, lesson-gt (its order is the new one) and fit; `lint:i18n`. `npm run verify` was not run.
+Nobody has driven it.
 
 LEFT: dust off the grass dies as a string of small balls (the smoke is being redrawn in `src/car/fx.js` by the drift thread). The teasers
 of the eight show the sky without its clouds.
+
+## 2026-12-24: the eleventh version on `test`: skies, the seat, the driver's own smoke
+
+Joined ed735ef1 (drift) and 79996ccb (GT). On 91a7cddd: verify 18 of 18 (check 1 cannot run here), check:gt, drift, driftroom, filmed,
+venues, logos, loud; fifteen scenes of minigames-check; together-shots drive, gt and drivecircuit; lint:preload, lint:i18n. All passed. The
+board has the nine new covers and passes its npm test. On a real card (RTX 5080, High at 1918x1079): drift script 0.5 to 0.6 ms a frame, card
+2.9 to 3.0 ms (the card idles at its lowest clock, so that second number is an upper bound and not for comparing). Not measured yet:
+a camera inside a cloud. Latency: no draw or pass more; as the parts' own entries say.
+
+## 2026-12-24, drifting, the night's third round: a first timer's run
+
+Played as somebody new plays it, by a robot on the keyboard's own path: all or nothing on the keys, a third of a second late,
+aiming at the road ahead. Three tracks, runs and battles. Every one finished with no spin, 41 to 64 of a hundred on the first go,
+and beat the Rookie from in front. What was wrong with it:
+
+- NOTHING WAS SAID ABOUT THEIR FIRST SLIDES. A slide was only called out from 900 points, so somebody new held three in the
+  first twenty seconds and heard about the fifth, at 28 s. The best slide of a run so far is called out now whatever it came to.
+- THE VERDICT SAID "More line" to everybody. It names the bend, counted from the start, whose post or paint was met least over
+  the laps, and what to do there. A bend that was never reached is not named.
+- HOW FAR THE NEXT GRADE IS: one line, which is the reason to press Drive again.
+
+Three new strings in nine languages, a machine's drafts. What went wrong: the first wording was "The most is to be had at bend 2",
+which nobody says.
+
+Latency: none. One sentence is worked out when a run ends; the judge's step is as it was.
+
+Checked: check:drive 2492, minigames-check drive 63, drivetouch 18, drivecircuit 17, drivewheel 30, lint:i18n, lint:preload. verify was not run.
+
+## 2026-12-24: overnight menu round 2, with friends and the way back
+
+The rooms walked with a local board. Fixed:
+- "Back" on "Open your room" (and on Set the shoot, and on the quad page) went to the flight's map picker or to the Mini games page, not to the track page the choice was made on. It is the track page again, on the same track. The room sheet's button says "Back" there, not "Back to the maps".
+- A drift car's room said "Open room and fly". It says "Open room", as the other three games' do, and its first time page says "you see them", not "your quad".
+- In a room the drift and GT assist chip lay under the room chip. It sits below it.
+
+LATENCY: no change. A class on the body when the room chip comes or goes, and menu navigation.
+
+RUN: minigames-check menu, tracks, film, drive, frontdoor, afterpause, surf, gt all passed; together-shots host, door, downhill, surfroom, gt, drive against the release branch's board: all passed but "Try again opens the room once the board is back" in door, which fails the same way without these changes. (The board checkout on main gave 15 failures first: it has not the release's endpoints.) Not run: verify.
+
+## 2026-12-24: the twelfth version on `test`: the third round of drift and GT, the menus' second
+
+Joined 9af6b474 (drift), aaab0443 (menus) and 413e3187 (GT). On 51611c4a: verify 18 of 18 (check 1 cannot run here), check:drive, gt,
+loud, filmed, lists, rounds; 23 scenes of minigames-check; together-shots drive, gt, downhill, surfroom and host; lint:preload, lint:i18n.
+All passed. On a real card at a true 3840x2160: the smoke beside a filmed car costs the card about 0.1 ms, which is inside the noise. GT from
+the seat costs Low what it costs High (2.9 ms at the card's idle clock), sent back for the last round. Latency: as the parts' entries say,
+no draw or pass more while a car, bike or board is the player's to steer.
+
+## 2026-12-24: overnight menu round 3, pad and keys, the avatar sheet, a host's track
+
+Walked every page of the four games by a pad alone and by the keys alone: all passed. Then the rooms on a phone and as a host. Fixed:
+- "This is you" (the first time online) had no Back: on a phone there was no way off it but Keep. It has the Back every other sheet has. From a mini game's "with friends", Back there (or "Not now" on the Steam edition's consent card) is the game's track page again; Escape used to leave you on the flight's map cards.
+- A room's host pausing a ride, a drive or a surf had no "Change track": it was on the room's page only. It is in the pause where a pilot alone has it, marked "Everyone votes".
+
+LATENCY: no change. A button on a menu sheet and one row on the pause list.
+
+RUN: minigames-check hands, pattern passed (before these two changes); after them menu, tracks, ride, drive, surf, film, afterpause, frontdoor all passed, lint:i18n and lint:preload passed, together-shots host, door, downhill, surfroom, gt, drive all passed but the same "Try again" one in door. A phone probe saw the Back, and a host probe changed a room's track from the pause. Not run: verify.
+
+## 2026-12-24: the surf, the night's second, third and part of its fourth round
+
+The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting, the menu
+logic, then make th ecode faster an dmore efficient". Rounds B and C, and the first of D.
+
+THE PICTURE. The surfer's own light was laid OVER the pen and the sun's rim, so nobody on a board had an outline: it goes in before
+them now, a floor under the shade in two hard tones, an ink edge the same width at any distance. The trail left from a foot above the
+board, in the frame it was laid: it leaves from under the tail. A hand with fingers in the surfer's own eyes, and the board's nose. Drawn
+hair, and strokes down bare backs, on the beach.
+
+THE PLAY. A lesson card nobody follows goes after nine seconds and is back 25 later. It was first written to go after nine seconds
+whatever, and that took the barrel's card from somebody slowing down for one as it asked; it is waited for while its ring is filling.
+The page between two waves was one flat colour: it is a drawn sea and says who is up next. The big shouts were on the surfer's
+head: they are in the water beside. A wave held on to for its whole length, with no key pressed, was worth nought: 0.4. For one, two
+or three moves the way in is worth what it was or a tenth more (`Math.max(0.5, 0.2 * did)`); a first go at `0.5 + 0.1 * did` put
+a blind clock at Niho Nui on 5.1, over the line of 5, and the line was not touched. The board's hiss is nearly twice as loud under the
+roar and it slaps on the chop.
+
+LOOKED AT AND LEFT. "An ordinary try did not find a barrel": hands that hold what the card says, half a second to a second and a half
+late, get one on 24 of 24 waves at six spots, 23 at Cannon Reef; the two that crumble are not barrels. "Film it starts far from the
+wave, looking away": measured at all nine, the quad looks within 21 degrees of the surfer from its pad, and is 90 to 400 m off for
+most of a wave (Forte 240 to 770). I turned it 60 degrees first, by a camera that was the take off shot's and not the quad's, and
+took that out again. Nearer would be a new deck at each spot: a map change, for the owner to ask for.
+
+FASTER. Every draw of one frame timed alone, by the processor drawing it (`readPixels` after each; no GPU here). On Low there are 22,
+and the sea's own cloth is half of the whole. Its program is a sixth cheaper on Low (Ryujin 52.0 to 43.4 ms, Cannon Reef 64.6 to 53.8)
+and an eighth on High (94 to 82): the inks are numbers in the program instead of being handed over and mixed at every dot, the
+edges between inks share one division, the shadows under four boards are one sum and not a loop, and the sun's road is only worked out
+where it is. The picture is the same: compared dot by dot with the old program on one page, the odd dot that differs is a bird or the spray
+that moves between any two pictures of the same program. Nothing is painted twice: drawn again over its own depth it costs the same.
+
+LATENCY. Down on the card by the above. The page's own work a frame on Low is level: script 0.071 and 0.071 ms, the whole main thread
+2.35 and 2.35, the round before and this one in turn, twice. In the surfer's own eyes on Low the figure is the fine one, 4,600 triangles
+more in that view only.
+
+CHECKS on this tree: check:surf 132 (two new: the card, and holding on), check:surfsolids nine spots, check:water body, minigames-check
+surf, surffilm, surfsave, surftouch, hands-surf and tracks, together-shots surfroom, loud-check, lint preload, boot, quality, frame,
+reset and i18n. All passed. check:downhill was run on round A's tree after its entry said it had not been: 253 passed; not on this
+one. `npm run verify` was not run. gtring read 10.2 dB once in loud-check (10 is its limit) and 9.7 the next time.
+
+## 2026-12-24: the thirteenth version on `test`: the surf's third round, the menus' third
+
+Joined 402f9cc5 (menus) and 1984b843 (surf). On e748a0a7: verify 18 of 18 (check 1 cannot run here), check:surf, surfsolids, water, loud,
+downhill, logos, lists; thirteen scenes of minigames-check; together-shots door, host, surfroom and downhill; the lints. All passed. The
+board has the nine new covers and passes its npm test. On a real card: the bikes have no frame over 30 ms in the first 32 s on three
+tracks (12 runs), GT only when Race is pressed 0.2 s after the garage opens; the surf at a true 4K costs what it did, High 2.2 ms and
+Low 0.5, so the lighter sea program does not show on that card. Latency: no rise measured or counted.
+
+## 2026-12-24: the film table's Change track is the host's
+
+In a room, a guest filming a ground game was offered "Change track" on the round's table; picking one only said "Only the host can move the room." The row is now the host's, as the pause and the room page have it. LATENCY: no change. Also walked the four games on a phone held upright, set up to results and Leave: nothing blocked.
+
+RUN: minigames-check film, driftbots all passed. No guest's table was driven in a browser.
+
+## 2026-12-24: the support card stays off the Mini games page
+
+Leaving a game lands on the Mini games page, and "Keep it flying" landed on its cards, the game just played among them, at every window size. It now waits for the next title page that is not Mini games (Back to the cover, as a rule). Its words are unchanged, and it is still every exit from a flight, with one difference: several games left in a row without leaving Mini games show it once. To undo: in `src/main.js`, `ui.onFlightExit` offers it at once again if the `onGamesPage()` block is taken out. LATENCY: no change; one test of a boolean a frame.
+
+RUN: longflight-check (the card's own) all pass; minigames-check menu, frontdoor, drive, surf, afterpause, fit all passed. A phone size probe: no card on Mini games after one and two games left, the card on the cover after Back.
 
 ## 2026-12-24, The bikes, round B of the night: the sky, the light in a wood, the helmet, the water
 

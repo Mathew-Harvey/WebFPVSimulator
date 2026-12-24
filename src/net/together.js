@@ -1332,18 +1332,21 @@ export function createTogether(shell) {
     return hasWorldNow(r);
   }
 
-  /* Consent (Steam), then the avatar, then whatever the pilot asked for. */
-  function gate(next) {
+  /* Consent (Steam), then the avatar, then whatever the pilot asked for.
+   * cancel: where Back goes from either of those, when that is not the page
+   * under them: a mini game's room goes back to the game, not to the map
+   * cards the room's map was found on. */
+  function gate(next, cancel = null) {
     if (STEAM_EDITION && !store.consent) {
-      sheetConsent(() => gate(next));
+      sheetConsent(() => gate(next, cancel), cancel);
       return;
     }
     if (!online) {
-      goOnline().then((ok) => (ok ? gate(next) : sheetCant('noOnline')));
+      goOnline().then((ok) => (ok ? gate(next, cancel) : sheetCant('noOnline')));
       return;
     }
     if (!store.met) {
-      sheetMeet(next);
+      sheetMeet(next, cancel);
       return;
     }
     next();
@@ -3001,7 +3004,7 @@ export function createTogether(shell) {
   const HIDE_LABEL = "Hide pilots' addresses";
   const HIDE_SMALL = "Pilots connect through a relay, so nobody can see another pilot's internet address.";
 
-  function sheetConsent(next) {
+  function sheetConsent(next, cancel = null) {
     open('consent', () => scrimmed(h('div.card-mid.sheet.sakura.halftone', null,
       h('span.kicker', { text: 'Steam edition' }),
       lettered('FLY TOGETHER GOES ONLINE', [INKS.cream, INKS.sakura], 44, 680),
@@ -3017,8 +3020,9 @@ export function createTogether(shell) {
           pop();
           next();
         }, { 'data-autofocus': true }),
-        btn('Not now', 'ghost', () => closeAll()),
-        h('button.link', { type: 'button', on: { click: () => sheetPrivacy() } }, 'How rooms keep you safe')))));
+        btn('Not now', 'ghost', () => { closeAll(); if (cancel) cancel(); }),
+        h('button.link', { type: 'button', on: { click: () => sheetPrivacy() } }, 'How rooms keep you safe')))),
+    { back: cancel ? () => { closeAll(); cancel(); } : null });
   }
 
   /* ---- you ---- */
@@ -3052,13 +3056,15 @@ export function createTogether(shell) {
     if (n) writePilotName(n);
   }
 
-  function sheetMeet(next) {
+  function sheetMeet(next, cancel = null) {
     let expr = 'hello';
     const draft = { name: readPilotName() || '' };
     open('meet', () => {
       const portrait = pilotCard(store.avatar, { expr, name: draft.name.trim() || 'You', size: 220 });
       return scrimmed(h('div.page.fit.narrow.sheet.halftone', null,
-        h('div.page-head', null, h('div.grow', null, h('span.kicker', { text: 'Fly together' }), lettered('THIS IS YOU', [INKS.cream, INKS.mint], 50, 600))),
+        h('div.page-head', null, h('div.grow', null, h('span.kicker', { text: 'Fly together' }), lettered('THIS IS YOU', [INKS.cream, INKS.mint], 50, 600)),
+          /* as every other sheet has, and the only way off it on a phone */
+          btn('Back', 'small ghost', () => back(), { 'data-k': 'back' })),
         h('div.rule'),
         h('div.page-body', null, h('div.av-stage', null, portrait,
           h('div.stack', { style: { gap: '14px' } },
@@ -3086,7 +3092,7 @@ export function createTogether(shell) {
                 keepName(draft);
                 sheetEditor(() => refresh('meet'));
               }, { 'data-k': 'look' })))))));
-    });
+    }, { back: cancel ? () => { pop(); cancel(); } : null });
   }
 
   /*
@@ -3146,7 +3152,7 @@ export function createTogether(shell) {
         /* A smaller face than a door card's, so the list and Got it fit a
          * 600 high window without a scroll. */
         h('div.state-row', { style: { gridTemplateColumns: '120px 1fr' } }, h('div.who', null, bust(store.avatar, 'hello', 160)),
-          h('div.say', { text: play ? 'Everybody here sees you, and you see them. This is how you talk to them.' : 'Everybody here sees your quad, and you see theirs. This is how you talk to them.' })),
+          h('div.say', { text: play || (r && r.game === 'drift') ? 'Everybody here sees you, and you see them. This is how you talk to them.' : 'Everybody here sees your quad, and you see theirs. This is how you talk to them.' })),
         h('div.teach', null, rows.filter(Boolean).map(([keys, what]) => h('div.tline', null, h('span.k', null, ...keys), h('span', { text: what })))),
         h('div.btnrow', null, btn('Got it', '', done, { 'data-k': 'taught', 'data-autofocus': true }))));
     }, { back: done });
@@ -3938,7 +3944,7 @@ export function createTogether(shell) {
         return;
       }
       sheetHost(entry, null);
-    }));
+    }, entry.fromGames && shell.gameBack ? () => shell.gameBack() : null));
   }
 
   function suggestedRoomName() {
@@ -4177,7 +4183,7 @@ export function createTogether(shell) {
             f.listed && !f.streamer ? tagPicker(f, again) : null))),
         /* A streamer's next page is the invite, for the stream's link;
          * everybody else is in the air from this button. */
-        h('div.footer-row', null, btn(only ? 'Save' : (f.streamer || playFor(entry) ? 'Open room' : 'Open room and fly'), '', openRoom, { 'data-k': only ? 'save' : 'open', 'data-autofocus': true }),
+        h('div.footer-row', null, btn(only ? 'Save' : (f.streamer || playFor(entry) || (entry.game === 'drift' && !entry.rules) ? 'Open room' : 'Open room and fly'), '', openRoom, { 'data-k': only ? 'save' : 'open', 'data-autofocus': true }),
           h('span.note', { text: only ? 'Kept on this computer for the rooms you open from now on.' : `${after}${next}` }))));
     }, {
       replace: opts.replace,
@@ -5508,6 +5514,8 @@ export function createTogether(shell) {
      * the picker: frame() says which screen is up. Kept while the page is
      * getting back into the room, when its bars say so. */
     chip.hidden = !r || lastScreen === 'other';
+    /* what else wants this corner keeps clear of it (src/ui/assistchip.js) */
+    document.body.classList.toggle('has-roomchip', !chip.hidden);
     if (!r) {
       return;
     }
@@ -5821,6 +5829,7 @@ export function createTogether(shell) {
 
   function clearOverlays() {
     chip.hidden = true;
+    document.body.classList.remove('has-roomchip');
     talk.hidden = true;
     qbar.hidden = true;
     roster.hidden = true;
@@ -6914,6 +6923,7 @@ export function createTogether(shell) {
       lastScreen = screen;
       const r = room();
       chip.hidden = !heldRoom() || screen === 'other';
+      document.body.classList.toggle('has-roomchip', !chip.hidden);
       if (screen !== 'flight') {
         qbar.hidden = true;
         roster.hidden = true;

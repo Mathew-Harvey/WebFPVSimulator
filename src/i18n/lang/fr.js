@@ -2503,6 +2503,12 @@ export default {
 "asgq25": "Pleine taille",
 "ko8ozz": "Pleine taille: l'image est dessinée avec chaque pixel de votre écran, 8,3 millions sur un écran 4K contre environ 2 millions en taille standard. L'image la plus nette et la plus lourde: une carte graphique plus lente dessine chaque image plus tard, et une image dessinée plus tard est un retard du stick à l'écran. L'échelle de rendu et les graphismes automatiques peuvent encore la réduire.",
 "ujdmu7": "Plus nette: au moins 1440p, 3,7 millions de pixels, sur un écran plus grand que cela. Plus nette que la taille standard pour environ deux fois plus de dessin, donc une image peut prendre jusqu'à deux fois plus de temps sur une carte à court de puissance.",
+"8ht25c": "Elle freine, vous tournez.",
+"inxzhg": "Rivaux plus rapides",
+"ci0qrk": "Rivaux plus lents",
+"177vyfg": "Tour de bronze",
+"18zwqf1": "Tour d'argent",
+"1wpkmvy": "Tour d'or",
 "1hoydon": "Taille standard: l'image est dessinée avec environ 2 millions de pixels, quelle que soit la taille de l'écran, puis étirée pour s'ajuster. Le plus faible retard, et un peu floue sur un écran 4K. Plus nette et Pleine taille dessinent davantage, ce qui coûte du temps d'image et donc du retard. Le texte et les menus restent nets dans les deux cas.",
 "8gid2f": "Image plus fluide: Plus nette",
 "nlj6tm": "Image plus fluide: Taille standard",
@@ -7509,5 +7515,8 @@ export default {
 "ynj9nn": "Gagne une médaille de descente avec les Aides sur Manuel.",
 "u17r4v": "Marque 12 dans une série avec les Aides sur Manuel.",
 "6tuork": "Ça, c'était un drift. Mets Aides sur À moitié quand tu veux plus d'angle, et les points qui vont avec.",
-"1jkvlmt": "Tu l'as tenu toi-même. Mets Aides sur Manuel, et tout est à toi."
+"1jkvlmt": "Tu l'as tenu toi-même. Mets Aides sur Manuel, et tout est à toi.",
+"81ybit": "Encore {0} pour la note {1}.",
+"1vz7qkv": "C'est au virage {0} qu'il y a le plus à gagner : le nez près du piquet à l'intérieur.",
+"fkruj5": "C'est au virage {0} qu'il y a le plus à gagner : l'arrière sur la peinture rose à l'extérieur."
 };

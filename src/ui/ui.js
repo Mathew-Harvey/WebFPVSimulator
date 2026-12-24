@@ -5407,6 +5407,14 @@ function driftRoomItems(info, map = '', riding = false, cars = '', now = null) {
   if (!dr) {
     return bike;
   }
+  /* The host moves the room to another of the game's tracks from here as
+   * from the room's page (together.js proposeMove, everybody votes), where a
+   * pilot alone has the same row: after Film it, or after the wheel is taken
+   * up again while they are on the quad. */
+  if (info.host && kind) {
+    const after = bike.findIndex((r) => r && (r.action === 'ride-stop' || r.action === 'ride-start'));
+    bike.splice(after + 1, 0, { ...trackRowItem(kind), value: 'Everyone votes' });
+  }
   const between = dr.phase === 'pit' || dr.phase === 'results';
   /* A race, a run or a heat: the host may start another over one that is on,
    * and is asked first while a friend is still out (together.js driftStart). */
@@ -6946,6 +6954,7 @@ export class Ui {
     this.gameDooring = false;
     this.gameReturn = false;
     this.mapGamePick = false;
+    this.trackFrom = null;
     /*
      * HOSTING, BETWEEN "HOST A ROOM" AND THE ROOM. A room is hosted on a
      * map, so Host a room opens the map picker, and while it does the
@@ -15655,6 +15664,12 @@ export class Ui {
     this.show('title');
     this.setCursor(this.titleStop());
     this.renderMenu();
+    /* picked on a game's track page: one step back is that page */
+    const from = this.trackFrom;
+    this.trackFrom = null;
+    if (from) {
+      this.trackDoor(from.game, { at: from.at });
+    }
     return true;
   }
 
@@ -15767,6 +15782,9 @@ export class Ui {
     /* a circuit has two kinds of car on it, and gives the race's unless told */
     this.rideWheels = to.wheels;
     this.playMapGame(to.map, to.how === 'friends');
+    /* Back from whatever is asked next (the room, the shoot, the quad) is
+     * this page again, on the same track */
+    this.trackFrom = { game, at: to.track };
   }
 
   /* The same page over a garage, which wants a track and nothing else. Null
@@ -15872,6 +15890,7 @@ export class Ui {
   pickToDrive(game, wheels, card) {
     this.endHostPick();
     this.mapGamePick = false;
+    this.trackFrom = null;
     this.fightPick = { from: 'gate', game: 'cars', of: game, wheels, card };
     this.fightArmed = true;
     this.pilotsView = true;
@@ -15893,6 +15912,7 @@ export class Ui {
   playMapGame(id, room) {
     this.endFightPick();
     this.endHostPick();
+    this.trackFrom = null;
     if (this.onGate()) {
       this.craftGate = false;
       this.settings.airframeAsked = true;
@@ -15993,7 +16013,7 @@ export class Ui {
           /* A room to race, drive, surf or ride in plays the same round as
            * the filmers' (`drift` on the board): without its name the host
            * pressed start and nobody else's page heard it. */
-          this.onFlyTogether(game === 'drift' ? { ...world, game } : world);
+          this.onFlyTogether(game === 'drift' ? { ...world, game, fromGames: true } : { ...world, fromGames: true });
         }
         return;
       }
@@ -17981,6 +18001,7 @@ export class Ui {
   pickDogfight(game = 'dogfight') {
     this.endHostPick();
     this.mapGamePick = false;
+    this.trackFrom = null;
     this.fightPick = { from: this.onGate() ? 'gate' : this.screen, game };
     this.fightArmed = false;
     if (this.onUiSound) {
@@ -18309,6 +18330,7 @@ export class Ui {
     }
     const shelf = { freestyle: 'maps', '5inch': 'five', whoop: 'whoop' }[way] || 'maps';
     this.mapGamePick = false;
+    this.trackFrom = null;
     /* move: the host of a room taking it to another map, from the pause
      * menu, which is where the pilot goes back to. page: the gate page
      * Back returns to, when it is not the rooms page (Maps and Tracks is
@@ -25744,6 +25766,7 @@ export class Ui {
     }
     /* In the air, so Back from a later picker is the picker's own again. */
     this.mapGamePick = false;
+    this.trackFrom = null;
     /* Before the early return: this is the one place every door to the air
      * passes through once per launch, and a pilot who has flown before is
      * exactly who meets a kind of place for the first time here. */

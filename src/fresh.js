@@ -447,6 +447,7 @@
     'src/maps/downhill/dhstein.js',
     'src/maps/downhill/facade.js',
     'src/maps/downhill/first.js',
+    'src/maps/downhill/foliage.js',
     'src/maps/downhill/ground.js',
     'src/maps/downhill/growth.js',
     'src/maps/downhill/index.js',

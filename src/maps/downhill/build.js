@@ -26,7 +26,7 @@
 
 import { Pole, rng } from '../northpole/frame.js';
 import { courseOf, pointAt, legAt } from './course.js';
-import { groundOf, outOf } from './ground.js';
+import { groundOf, hash2, noise, outOf } from './ground.js';
 import { buildTown } from './town.js';
 import { buildMountain } from './mountain.js';
 import { planBarriers } from './barriers.js';
@@ -260,27 +260,32 @@ export function tent(B, x, z, y, w, d, m, opts = {}) {
   }
 }
 
-/* A pine: a trunk you hit, a canopy you hit, and boughs drawn round it by
- * ./nature.js. Its canopy's capsule stands on the lowest tier, as the North
- * Pole's firs' (../northpole/plan.js fir). `near` is whether it stands by
- * the line, where it is drawn with more boughs. */
-export function pine(B, R, x, z, y, h, maxR = Infinity, near = false) {
+/* A pine: a trunk you hit, a canopy you hit, and all that is drawn of it by
+ * ./real/forest.js, from B.trees. Its canopy's capsule stands on the lowest tier, as the North
+ * Pole's firs' (../northpole/plan.js fir). One in eight has turned: larches go gold
+ * while the pines stay green, in drifts and not one here and one there. */
+export function pine(B, R, x, z, y, h, maxR = Infinity) {
   const Rr = Math.min(h * R.range(0.22, 0.28), maxR);
   const rho = Rr * 0.42;
   const base = 1.3;
-  B.post('dhBark', x, z, y - 0.4, y + base + 0.6, 0.2, { kind: 'tree', name: 'pine trunk' });
+  B.post('dhBark', x, z, y - 0.4, y + base + 0.6, 0.2, { kind: 'tree', name: 'pine trunk', draw: false });
   B.cap('dhPine', [x, y + base + rho, z], [x, y + h * 0.66, z], rho, { kind: 'canopy', name: 'pine', draw: false });
-  B.pines.push({ x, y, z, h, r: Rr, light: R.chance(0.45), near });
+  const pale = R.chance(0.45);
+  const seed = hash2(Math.round(x * 7), Math.round(z * 7), 19);
+  const gold = noise(x, z, 26, 41) * 0.7 + seed * 0.3 > 0.68;
+  B.trees.push({
+    kind: gold ? 'goldpine' : (pale ? 'palepine' : 'pine'), x, y, z, h, r: Rr, spin: seed * 6.28318,
+  });
 }
 
 /* A blossom tree: a trunk, and a round crown you hit. */
-export function blossom(B, R, x, z, y, h, m = 'dhSakura') {
+export function blossom(B, R, x, z, y, h) {
   const r = h * R.range(0.3, 0.36);
-  B.post('dhBark', x, z, y - 0.3, y + h * 0.55, 0.18, { kind: 'tree', name: 'trunk' });
-  B.ball(m, x, y + h - r * 0.8, z, r, 0.8);
-  B.ball(m, x + r * 0.5, y + h - r * 1.1, z + r * 0.2, r * 0.7, 0.8);
-  B.ball(m, x - r * 0.45, y + h - r * 1.15, z - r * 0.3, r * 0.65, 0.8);
-  B.cap(m, [x, y + h - r * 1.2, z], [x, y + h - r * 0.7, z], r * 0.75, { kind: 'canopy', name: 'crown', draw: false });
+  B.post('dhBark', x, z, y - 0.3, y + h * 0.55, 0.18, { kind: 'tree', name: 'trunk', draw: false });
+  B.trees.push({
+    kind: 'blossom', x, y, z, h, r: r * 1.12, spin: hash2(Math.round(x * 7), Math.round(z * 7), 19) * 6.28318,
+  });
+  B.cap('dhSakura', [x, y + h - r * 1.2, z], [x, y + h - r * 0.7, z], r * 0.75, { kind: 'canopy', name: 'crown', draw: false });
 }
 
 /* A rock: a boulder drawn by ./nature.js, solid to a box inside it. */
@@ -307,7 +312,7 @@ function lineWatchers(B, R, course, ground, K) {
         return false;
       }
     }
-    for (const t of B.pines) {
+    for (const t of B.trees) {
       if ((t.x - x) * (t.x - x) + (t.z - z) * (t.z - z) < 1.2) {
         return false;
       }
@@ -383,7 +388,7 @@ export function buildCourse(id, options = {}) {
   const look = LOOK[id];
   const B = new Pole();
   B.people = [];
-  B.pines = [];
+  B.trees = [];
   B.rocks = [];
   B.panes = [];
   B.prints = [];

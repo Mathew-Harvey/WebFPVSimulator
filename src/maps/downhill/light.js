@@ -479,7 +479,7 @@ const after = ({ line, rim, gloss }) => `
 /* How much air is in front of a place, and how much of the sun is in it.
  * It changes over tens of metres, so on Low the corners work it out and the
  * pixels only mix. */
-const AIR = (at, depth) => `
+export const AIR = (at, depth) => `
     vec3 dhDir = normalize( ${at} - cameraPosition );
     float dhG = clamp( dot( dhDir, uDhSun ), 0.0, 1.0 );
     dhG = dhG * dhG * ( 0.35 + 0.6 * dhG );
@@ -1140,7 +1140,7 @@ export function lightOf(map, renderer, opts) {
       for (const root of roots) {
         root.updateMatrixWorld(true);
         root.traverse((o) => {
-          if (o.isMesh && o.geometry && o.material && o.material.name !== 'shadowProxy' && !o.material.transparent && !/glass|decal/i.test(o.material.name || '')) {
+          if (o.isMesh && o.geometry && o.material && o.material.name !== 'shadowProxy' && !/boards$/.test(o.name) && !o.material.transparent && !/glass|decal/i.test(o.material.name || '')) {
             const c = new (o.isInstancedMesh ? THREE.InstancedMesh : THREE.Mesh)(o.geometry, mat, o.isInstancedMesh ? 1 : undefined);
             if (o.isInstancedMesh) {
               c.instanceMatrix = o.instanceMatrix;

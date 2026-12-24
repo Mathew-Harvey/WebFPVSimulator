@@ -34,7 +34,7 @@
 
 import * as THREE from 'three';
 import { chunkOf } from '../northpole/frame.js';
-import { hash2, outOf } from './ground.js';
+import { hash2, noise, outOf } from './ground.js';
 
 /* Bins of triangles, one a chunk a material, handed to the kit at the end. */
 class Bins {
@@ -64,23 +64,6 @@ class Bins {
       kit.add(b.m, g);
     }
   }
-}
-
-/* Smooth value noise in the plane, 0 to 1. */
-function noise(x, z, cell, salt) {
-  const u = x / cell;
-  const v = z / cell;
-  const i = Math.floor(u);
-  const j = Math.floor(v);
-  const fu = u - i;
-  const fv = v - j;
-  const su = fu * fu * (3 - 2 * fu);
-  const sv = fv * fv * (3 - 2 * fv);
-  const a = hash2(i, j, salt);
-  const b = hash2(i + 1, j, salt);
-  const c = hash2(i, j + 1, salt);
-  const d = hash2(i + 1, j + 1, salt);
-  return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
 }
 
 /* ------------------------------------------------------------------ */
@@ -177,7 +160,8 @@ export { noise as paintNoise };
 /* ------------------------------------------------------------------ */
 
 /*
- * `list` is B.pines: { x, y, z, h, r, light, near } with y the foot of the
+ * The surfers' coast stands these; the bikes' are ./real/forest.js's. `list`
+ * is B.pines: { x, y, z, h, r, light, near } with y the foot of the
  * trunk and r the lowest boughs' reach. Six tiers with a ragged hem near
  * the line, five plainer ones past it, and on Low four of ten
  * sides near it and three of six past it.

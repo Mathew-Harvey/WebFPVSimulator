@@ -41,7 +41,7 @@ export class Hill extends Pole {
   constructor() {
     super();
     this.people = [];
-    this.pines = [];
+    this.trees = [];
     this.rocks = [];
     this.panes = [];
     this.prints = [];

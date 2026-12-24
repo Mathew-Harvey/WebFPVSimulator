@@ -82980,3 +82980,39 @@ was named for a can of air was somebody doing the noise with their mouth, seen i
 Latency: down where it matters, the long frame above. The sound's script is 0.040 ms a frame against 0.037 before, by proxy: the
 levels go thirty times a second instead of every frame, which pays for the crowd. No draw is added; the rain's people are drawn by
 the same instanced draws as every crowd. Timing here is without a graphics card, so the PC has the last word.
+
+## 2026-12-24: GT, night round C: from the card to the results and back
+
+The owner, 11:53Z: "the game play, the lighting, the menu logic". Played as somebody who has never seen it would, from the card to the
+results and back, and the weakest things put right, worst first.
+
+FIRST, WHAT WAS LEFT ALONE. Thirty six races were driven by the checks' own hands (somebody with the hang of it, somebody on their first go,
+and one with less help), and how close they were was measured: a rival within a second or so for 45 to 100 per cent of the race, 4 to 13 passes
+made in each. That is a race. No rival, car, tyre or road is changed, so no film had to be driven again.
+
+WHAT TO RACE NEXT. A race has always said which step of rival is a match for whoever drove it (`stepFor`), and it was said in one line on a
+row that is folded away on the page before a race. Whoever won went on winning against beginners. The results now have a button for it beside
+Race again, "Quicker rivals" or "Slower rivals" with the step's name under it, when another step is nearer. `resultActs` in
+`src/ui/gamesheet.js` takes it as `next`; no other game gives it one.
+
+THE GRID AND THE FLAG. Race begins with the car from the front, low, for the first 2.2 s of the lights, and then the driver's own view with
+more than three seconds of them left. After the flag the lens goes round from behind the car to the front of it while it is driven home. The
+rev counter and the map are put away for both. Neither is there for whoever asked their machine for less movement, for another go off the
+results, or in a room's grid. Enter, Space or the restart button after the flag is the results at once; it was five seconds of waiting.
+
+THE FIRST LESSON. With all the help the car brakes for the bends by itself, and the first thing the lesson asked for was the brake: it was
+never pressed, so nobody was shown how to steer until the card gave up. `after` on a move (`src/game/lesson.js`) is another that comes first.
+
+A FAULT. After a new best lap the gap to the old one was up for a fifth of a second and then read +0.00: the gap that runs through a lap
+was already counted from the new one. It waits now until the lap's own has been read. And what was said as a race ended is not left over the results.
+
+ALSO: the picture in the mirrors is the road with its edges, kerbs and wall and the place's own trees, drawn by the glass the cars behind
+are stood in; six white buttons on the set up page are three and three; the help's line is short enough for its row; "For Silver" is "Silver lap".
+Six new lines are in the nine languages, machine drafts like the rest.
+
+LATENCY: nothing between a hand and the road. Both shots are while the car is not the player's to drive, with the draws the garage's lens
+has. The mirrors' picture is part of the cockpit's one sheet, painted once in the garage: no draw, no texture more. No GPU here.
+
+CHECKS on this tree: `minigames-check` gt, gtshots (new: the two shots, the skip, what is offered next, the gap), gtfilm, gtsound, gthours,
+gtcrash, gtload, gtwheel, gtcup, gttrack, gttouch, lesson-gt (its order is the new one) and fit; `lint:i18n`. `npm run verify` was not run.
+Nobody has driven it.

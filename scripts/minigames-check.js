@@ -4022,6 +4022,58 @@ async function sceneGt() {
   }
 }
 
+/* What is seen while nobody is driving: the car from the front under the first
+ * lights, and round to the front of it after the flag; and what the results
+ * offer next. */
+async function sceneGtShots() {
+  console.log('gtshots: the grid, the flag and what to race next');
+  const { page, ev, until } = await garaged({ width: 1280, height: 720 });
+  /* how far in front of the car the lens is, m, and whether its own drawn
+   * outside is there; the page's own frames stopped, so a step is a step */
+  const see = () => ev(`${GR} const p = r.cars.bikes[r.me].pose; const [x, , z] = r.cam; return { ahead: Math.round(((x - p[0]) * p[3] + (z - p[2]) * p[4]) * 100) / 100, far: Math.round(Math.hypot(x - p[0], z - p[2]) * 100) / 100, t: r.t, state: r.state, phase: r.race && r.race.phase, shell: r.cars.bikes[r.me].car.shell.visible, dash: getComputedStyle(document.querySelector('.gt-dash')).visibility };`);
+  const run = (n) => ev(`${GR} for (let i = 0; i < ${n}; i += 1) window.__go(1000 / 60, null, false); return 1;`);
+  try {
+    await ev(`${GR} const f = r.frame.bind(r); window.__go = f; r.frame = () => {}; r.prefs.cam = 'cockpit'; r.prefs.laps = 1; r.prefs.level = 1; r.prefs.next = -1; r.lesson = null; r.start(false); return 1;`);
+    await run(12);
+    const grid = await see();
+    check('a race begins with the car from the front', grid.ahead > 3 && grid.shell && grid.dash === 'hidden' && grid.phase === 'grid', JSON.stringify(grid));
+    await run(125);
+    const seat = await see();
+    check('and the seat is the driver\'s well before the lights are out', seat.ahead < 1 && seat.far < 1.5 && seat.phase === 'grid' && seat.t < 2.4 && seat.dash === 'visible', JSON.stringify(seat));
+    await run(260);
+    /* a race that is over a hundred metres on */
+    const over = await ev(`${RIDES} ${DRIVE} ${GR} const f = r.frame; r.frame = window.__go; r.laps = 1; r.race.laps = 1; window.__stopAt = (g) => g.flagAt > 0; await window.__lapAt(200, 0.93); window.__stopAt = null; r.frame = f; return { flag: r.flagAt, end: r.endAt, home: r.home };`);
+    check('over the line', over.flag > 0 && over.end > over.flag + 3 && over.home === true, JSON.stringify(over));
+    await run(20);
+    const still = await see();
+    await run(210);
+    const round = await see();
+    check('the lens stays a moment and then goes round to the front of it', still.ahead < 1 && round.ahead > 3 && round.shell && round.state === 'race' && round.dash === 'hidden', `${JSON.stringify(still)} ${JSON.stringify(round)}`);
+    await snap(page, 'gt-flag');
+    await ev(`${GR} r.endAt = r.t + 60; r.prefs.next = -1; r.suggest = () => { r.prefs.next = 3; }; r.key('Enter'); return 1;`);
+    await run(4);
+    const res = await ev(`${GR} const b = document.querySelector('.gt-res .gs-next'); return { state: r.state, said: b ? b.textContent : '', in: b ? b.getBoundingClientRect().right <= document.querySelector('.gt-res').getBoundingClientRect().right : false, lit: (document.querySelector('.gt-res .is-pick') || {}).textContent, call: document.querySelector('.gt-call').classList.contains('on') };`);
+    check('a press is the results there and then, with nothing left on the road', res.state === 'done' && !res.call, JSON.stringify(res));
+    check('and quicker rivals are offered, by name, with Race again still under the finger', res.said === 'Quicker rivalsState' && res.in && /^Race again/.test(res.lit), JSON.stringify(res));
+    await snap(page, 'gt-next');
+    await ev("document.querySelector('.gt-res .gs-next').click(); return 1;");
+    await run(6);
+    const on = await see();
+    check('which is a race against them, straight from the wheel', await ev(`${GR} return r.level === 3 && r.prefs.level === 3 && r.race.phase === 'grid';`) && on.ahead < 1, JSON.stringify(on));
+    /* a best lap says by how much, and what is counted from it waits */
+    const gap = await ev(`${GR} r.race.phase = 'race'; r.best = { t: 90, splits: [30, 60], by: [1, 2] }; r.lapGhost = []; r.marks = [1, 2]; r.player.lap = 2; r.player.lapStart = r.race.clock; r.hud.deltaMs = 0; r.race.events.push({ kind: 'lap', car: r.player, n: 1, time: 85, ok: true, splits: [28, 56] }); const out = []; for (let i = 0; i < 40; i += 1) { window.__go(1000 / 60, null, false); if (i % 13 === 12) { await new Promise((q) => setTimeout(q, 260)); out.push(document.querySelector('.gt-delta').textContent); } } return out;`);
+    check('the gap to the last best stays to be read', gap.length === 3 && gap.every((q) => /5\.00/.test(q)), gap.join(' '));
+    for (const [next, level, said] of [[1, 3, 'Slower rivalsClub'], [3, 3, ''], [-1, 3, '']]) {
+      const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
+      check(`a race at ${level} that says ${next} offers ${said || 'nobody else'}`, b === said, b);
+    }
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
 /* The film of the race: the race that was driven, from the lenses round the
  * track, from the seat, and gone from the web when it is over. */
 async function sceneGtFilm() {
@@ -5530,7 +5582,8 @@ const LESSONS = {
       const tx = R.x[j] - R.hz[j] * l - m.x; const tz = R.z[j] + R.hx[j] * l - m.z; const a = Math.atan2(m.hx * tz - m.hz * tx, m.hx * tx + m.hz * tz) - m.yawRate * 0.16;
       const want = r.speeds.v[(c.at.i + Math.round((v * 0.8) / R.step)) % R.n]; const hot = w === 'brake' && v > want * (K.has('KeyS') ? 0.9 : 1.03);
       set('KeyD', a > 0.03); set('KeyA', a < -0.03); set('KeyS', hot); set('KeyW', !hot);`,
-    order: ['go', 'brake', 'steer', 'view'],
+    /* (with all the help it brakes by itself, so it is steered first) */
+    order: ['go', 'steer', 'brake', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
     keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Look back', 'Back on the track', 'More assists', 'Fewer assists', 'Racing line', 'Ghost', 'Pause'],
@@ -5812,6 +5865,7 @@ try {
   if (wanted('gtwheel')) await sceneGtWheel();
   if (wanted('gttrack')) await sceneGtTrack();
   if (wanted('gtcup')) await sceneGtCup();
+  if (wanted('gtshots')) await sceneGtShots();
   if (wanted('gthours')) {
     await sceneGtHours();
     await sceneGtLamps();

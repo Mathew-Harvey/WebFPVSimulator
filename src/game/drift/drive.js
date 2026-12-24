@@ -370,6 +370,7 @@ export class Drive {
     this.fx = dh.fxFor(this.lite ? 200 : 700);
     this.group.add(this.fx.group);
     this.fx.roads = dh.tyres ? () => dh.tyres().ground : null;
+    this.fx.digs = true;
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
     this.take = new Take(this);

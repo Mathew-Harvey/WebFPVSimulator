@@ -792,6 +792,9 @@ export class CarFx {
     }
     this.ends = new Map();
     this.roads = null;
+    /* and whether a wheel that is off it throws up the ground: the GT cars do
+     * their own (../game/gt/trackfx.js) */
+    this.digs = false;
     this.asked = new Map();
   }
 
@@ -1099,11 +1102,11 @@ export class CarFx {
        * road that goes down, and was cut along a straight line */
       const own = under(2 + k, body.axleR, side);
       const fast = Math.abs(p[P.speed]);
-      const there = this.roads && (much > 0.02 || fast > 4) ? this.onRoad(slot, x, own, z) : own;
+      const there = this.roads && (much > 0.02 || (this.digs && fast > 4)) ? this.onRoad(slot, x, own, z) : own;
       /* A WHEEL OFF THE ROAD raises what it is on, and a slide that goes wide
        * is a wall of dust and not of white smoke. The more it slides the more
        * of it, and one that only rolls there trails some too. */
-      const earth = this.roads && fast > 4 ? EARTH[ROAD.kind] : null;
+      const earth = this.digs && this.roads && fast > 4 ? EARTH[ROAD.kind] : null;
       if (earth) {
         much = Math.min(1, fast / 20) * Math.min(1, 0.34 + 0.5 * side0 + 0.2 * p[P.throttle]);
         this.turf(earth, x - hx * 0.3, there + 0.08, z - hz * 0.3, vx, vz, much, dt);

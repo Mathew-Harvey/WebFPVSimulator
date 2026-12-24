@@ -3720,6 +3720,7 @@ async function sceneGetIn(map) {
   try {
     await sleep(600);
     check('on a quad to begin with', await ev('return !window.__ride();'));
+    check('told how to take off on a card of the game, not in the shell\'s amber line', await until("const b = window.__ui.banner; return b.textContent.includes('take off') && b.classList.contains('is-card') && getComputedStyle(b).backgroundImage === 'none' && getComputedStyle(b).borderTopWidth === '4px';", 5000), await ev('return `${window.__ui.banner.className}: ${window.__ui.banner.textContent}`;'));
     await press(page, 'KeyB', 'b', 66);
     check('B gets in, on its first page', await until("return Boolean(window.__ride()) && document.body.classList.contains('is-riding');", 60000));
     await ev('window.__ride().setDown && window.__ride().setDown(); return 1;');
@@ -4173,6 +4174,15 @@ async function sceneGtWheel() {
         if (!o.material.map) plain.push(o.name || o.uuid.slice(0, 4)); });
       return JSON.stringify({ draws, tri, bad, off, plain });`));
     check('the cockpit is six draws, sound, and all of it drawn on', made.draws === 6 && made.tri < 24000 && made.bad === 0 && made.off === 0 && made.plain.length === 0, JSON.stringify(made));
+    /* the mirrors: who is behind is in them, on its own side, and nobody else */
+    const glass = JSON.parse(await ev(`${GR} const c = r.cockpit; const me = r.cars.bikes[r.me]; const P = c.inside.geometry.attributes.position; const g = c.glass;
+      const at = (back, side) => ({ on: true, still: false, wears: 0, car: { visible: true }, x: me.x - me.hx * back - me.hz * side, z: me.z - me.hz * back + me.hx * side });
+      const see = (list) => { c.behind(me, list); const out = [[], []]; const half = (P.count - c.first) / 2; for (let i = c.first; i < P.count; i += 1) if (P.getX(i)) out[i < c.first + half ? 0 : 1].push((P.getZ(i) - g[i < c.first + half ? 0 : 1].z) / 0.148); return out; };
+      const mid = (a) => a.reduce((x, y) => x + y, 0) / a.length; const left = g[0].out < 0 ? 0 : 1;
+      const none = see([]); const ahead = see([at(-12, 0)]); const one = see([at(14, 0)]); const near = see([at(9, -1)]); const wide = see([at(20, -3)])[left]; const many = see(Array.from({ length: 11 }, (_, i) => at(6 + i * 5, (i % 3) - 1)));
+      const all = [...one, ...near, ...many].flat(); const size = (a) => Math.max(...a) - Math.min(...a);
+      return JSON.stringify({ none: none.flat().length, ahead: ahead.flat().length, one: one.map((a) => a.length), grows: size(near[left]) > size(one[left]), side: mid(wide) < mid(one[left]), in: all.every((q) => q > 0 && q < 1), many: many.map((a) => a.length) });`));
+    check('the cars behind are in the mirrors, nearer larger and on their own side, and nobody ahead is', glass.none === 0 && glass.ahead === 0 && glass.one.join() === '6,6' && glass.grows && glass.side && glass.in && Math.max(...glass.many) <= 18, JSON.stringify(glass));
     check('the hands go round with the wheel, as far as an arm does', await ev(`${GR} const { handAt } = await import('/src/game/gt/cockpit.js'); const c = r.cockpit; return Math.abs(c.gloves.rotation.x - handAt(c.wheel.rotation.x)) < 1e-9 && Math.abs(handAt(0.4) - 0.4) < 0.02;`));
     const dash = () => ev("return document.querySelector('.gt-dash').getBoundingClientRect().width;");
     const small = await dash();
@@ -4343,6 +4353,7 @@ async function sceneGtLamps() {
     const w = gl.drawingBufferWidth; const h = gl.drawingBufferHeight; const d = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
     let t = 0; let n = 0; for (let y = Math.floor(0.46 * h); y < 0.52 * h; y += 2) for (let x = Math.floor(0.43 * w); x < 0.57 * w; x += 2) { const i = (y * w + x) * 4; t += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n += 1; } return t / n; };`;
   try {
+    check('its seat is made in the garage, not when Race is pressed', await until(`${GR} return r.state === 'garage' && Boolean(r.cockpit) && r.cockpitOf === r.me && !r.cockpit.group.visible && r.cars.bikes[r.me].car.shell.visible;`, 20000));
     check('it is the pen of a car that draws', await ev('const p = window.__downhill().hours.map.post; return p.enabled.ink && Boolean(p.lie) && p.ink.quad.material === p.lie;'));
     await ev(`${GR} r.prefs.help = 0; r.prefs.rivals = 0; const i = r.rowsOf().findIndex((q) => q.name === 'Light'); for (let k = 0; k < 5 && r.prefs.hour !== 'night'; k += 1) r.sheet.turn(i, 1);
       r.start(true); r.race.placeCar(r.player, 300, 0, 50); r.camPos = null; r.look.ready = false; for (let k = 0; k < 20; k += 1) r.frame(1000 / 60, null, false); return 1;`);

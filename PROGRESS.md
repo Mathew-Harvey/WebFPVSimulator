@@ -82337,3 +82337,29 @@ one picture. Not a thing the owner had named; his 06:41Z note asks for these.
 CHECKS: three more in `check:downhill` (a lens past a rail, not through a trunk, a wall or a crown, and a fall that meets the rail and not
 its box). LATENCY: no change. The camera asks for a clear view as often as it did, twice more only while something is in the
 way, and the shader has one `max` more on the trail.
+
+## 2026-12-24: the race car's mirrors, the take off card, and the seat made in the garage
+
+The release thread played the joined version on the owner's PC and named three things for a next round. This is on the owner's
+06:41Z ask, "keep iterating and self verifying".
+
+- **The mirrors have the cars behind you in them.** They were a painted road with nobody on it while cars were beside and behind.
+  A real one draws the world twice. This one stays a picture, of the grass, trees and tar of the circuit one is at, with up to
+  three cars in each glass laid on it where and as big as they would be, in their own paints. They are 24 triangles in the cabin's
+  own mesh, so there is no draw more. `behind()` in `src/game/gt/cockpit.js`.
+- **"Hold W to take off" is on the games' own card**, paper and ink, on the maps of all four games. It was the shell's amber line
+  over a drawn world. Every other map has the amber line as before (`setBanner(text, panelled, card)`).
+- **The seat is made in the garage**, once a car has been looked at for a moment, and not when Race is pressed. The new cockpit
+  takes 60 to 80 ms to draw and build here where the old one took 20 to 30, so the last entry had made that press longer.
+- **Kerbs: nothing changed.** They were said to have stepped edges on High. At 1920x1080 their edges come out smooth here from
+  the chase and bonnet cameras. That was seen in a 1280x720 window on the PC; if it is seen again it is worth a picture.
+
+What went wrong: the first go at the mirrors gave a name to two things in one file and stopped the game; caught by the first picture.
+
+CHECKS: minigames-check gt, gtwheel (a new check that who is behind is in the mirrors, nearer larger, on their own side, and
+nobody ahead is), gthours (a new one that the seat is made in the garage), gtfilm, gtload, gtcup, gtquad, gttouch, fit, getin-gtring,
+getin-surf, getin-dhsteps and getin-drift (each now asks for the card), all passed; lint:preload, lint:i18n. verify not run.
+
+LATENCY: no rise found, by proxies, no graphics card here. The mirrors: 0.7 us of script a frame with four cars behind, at most 180
+numbers sent, no draw more; script a frame from the seat 0.2 to 0.3 ms before and after on Low, Medium and High.
+Pressing Race on High took 171 and 205 ms on 9d233263 and 164 and 168 now. In quad flight nothing runs that did not.

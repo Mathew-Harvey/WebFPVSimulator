@@ -21474,7 +21474,7 @@ export class Ui {
     }
   }
 
-  setBanner(text, panelled = false) {
+  setBanner(text, panelled = false, card = false) {
     /* Called from the frame loop as well as from events, so it is guarded
      * like the OSD. */
     const want = text || '';
@@ -21497,7 +21497,8 @@ export class Ui {
       this.banner.__wfOpacity = opacity;
       this.banner.style.opacity = opacity;
     }
-    Ui.klass(this.banner, panelled ? 'banner panel' : 'banner');
+    /* (`card` is the mini games' own: index.html, .banner.is-card) */
+    Ui.klass(this.banner, panelled ? 'banner panel' : (card ? 'banner is-card' : 'banner'));
     /* The announcer is the one place a screen reader hears a banner at all;
      * see mountAnnouncer. Only real text, and only when it changes. */
     if (want) {

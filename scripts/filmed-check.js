@@ -245,7 +245,7 @@ for (const [name, order] of [['a driver\'s, made before the frame is asked for',
   for (const [name, where] of Object.entries(lenses)) {
     const fx = new CarFx({ most: 520, skids: true });
     const veil = { value: 0 };
-    fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil } };
+    fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil, uPall: { value: 0 } } };
     const lens = { matrixWorld: { elements: new Float32Array(16) } };
     const put = (...at) => lens.matrixWorld.elements.set(at, 12);
     let x = 0;
@@ -297,7 +297,7 @@ for (const [slot, whose, least, limit] of [[0, 'their own', 0, 0], [1, 'a rival\
   }
   const fx = new CarFx({ most: 520, skids: true });
   const veil = { value: 0 };
-  fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil, uCar: { value: { set() {} } }, uWay: { value: { set() {} } } } };
+  fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil, uPall: { value: 0 }, uCar: { value: { set() {} } }, uWay: { value: { set() {} } } } };
   const lens = { matrixWorld: { elements: new Float32Array(16) } };
   let most = 0;
   for (let n = 0; n < 480; n += 1) {
@@ -312,6 +312,43 @@ for (const [slot, whose, least, limit] of [[0, 'their own', 0, 0], [1, 'a rival\
     most = Math.max(most, veil.value);
   }
   check(`from behind the car they drive, ${whose} smoke leaves the road to be seen`, most >= least && most <= limit, `${(most * 100).toFixed(0)}% of the picture at the most`);
+}
+
+/* And a long slide closes in, and a rival's or a clip of a kerb does not: how far
+ * the driver's own smoke has come round their car (../src/car/fx.js, pall). */
+{
+  const { P: AT, POSE } = await import('../src/car/drawncar.js');
+  const body = { axleR: -1.3, axleF: 1.3, wheel: { width: 0.25, r: 0.3 } };
+  const slid = (slot, most, secs, after) => {
+    const pose = new Float32Array(POSE);
+    Object.entries({ hx: 1, slip: 0.6, speed: 13, vx: 13, smokeL: 1, smokeR: 1 }).forEach(([k, v]) => {
+      pose[AT[k]] = v;
+    });
+    const fx = new CarFx({ most, skids: true });
+    let top = 0;
+    let step = 0;
+    let was = 0;
+    for (let n = 0; n < (secs + after) * 60; n += 1) {
+      if (n === Math.round(secs * 60)) {
+        pose[AT.slip] = 0;
+        pose[AT.smokeL] = 0;
+        pose[AT.smokeR] = 0;
+      }
+      fx.from(slot, pose, body, 1 / 60);
+      top = Math.max(top, fx.pall);
+      step = Math.max(step, Math.abs(fx.pall - was));
+      was = fx.pall;
+    }
+    return { top, end: fx.pall, step };
+  };
+  const long = slid(0, 520, 2.5, 2);
+  check('a long slide closes in on whoever makes it, and blows away', long.top === 1 && long.end === 0, `${long.top.toFixed(2)} at the most, ${long.end.toFixed(2)} two seconds after`);
+  check('and never from one picture to the next', long.step < 0.015, `${long.step.toFixed(3)} a frame at the most`);
+  const short = slid(0, 520, 0.4, 0);
+  check('a slip of the tyres does not', short.top < 0.3, short.top.toFixed(2));
+  const low = slid(0, 200, 2.5, 0);
+  check('it closes in less on Low, which pays for it by the pixel', low.top > 0.2 && low.top < 0.4, low.top.toFixed(2));
+  check('and another car\'s slide is not theirs', slid(1, 520, 2.5, 0).top === 0, '');
 }
 
 console.log(`${passed} passed, ${failed} failed`);

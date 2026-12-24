@@ -67,6 +67,10 @@ const RUN_S = 2;
  * the same rule (./lesson.js). */
 const ASKED = 9;
 const LET_BE = 25;
+/* The other way held for this long is the wrong key, and the card shakes its
+ * head at it once. Till then nothing said so to somebody who had the two mixed
+ * up, s. */
+const MIXED = 0.3;
 
 export class SurfLesson {
   constructor(done = []) {
@@ -81,6 +85,11 @@ export class SurfLesson {
      * is still too far behind for that */
     this.runs = false;
     this.far = true;
+    this.mixed = 0;
+  }
+
+  get wrong() {
+    return this.mixed > MIXED;
   }
 
   get over() {
@@ -131,10 +140,15 @@ export class SurfLesson {
 
   /*
    * Once a frame, `dt` in seconds. `did` is what happened in it: the names of
-   * the moves the model says were made. True when something was learnt.
+   * the moves the model says were made, and `st` their hands, right up the
+   * wave. True when something was learnt.
    */
-  look(dt, m, pit, did) {
+  look(dt, m, pit, did, st = null) {
     let learnt = false;
+    const ask = this.tick <= 0 && st && m.state === 'ride' && this.now;
+    const other = ask && ((ask === 'down' && st.steer > 0.5) || (ask === 'up' && st.steer < -0.5)
+      || ((ask === 'tube' || (ask === 'run' && this.far)) && m.tube === 0 && st.drive > 0.5 && st.stall < 0.2));
+    this.mixed = other ? this.mixed + dt : 0;
     for (const id of did) {
       if (!this.done.has(id)) {
         this.done.add(id);

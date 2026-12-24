@@ -3067,6 +3067,7 @@
          clear of the middle, shown in turn. Only opacity and transform ever
          change, so the compositor does it all. */
       .ride-rush { position: absolute; inset: 0; opacity: 0; }
+      .ride-wipe { position: absolute; inset: 0 -22%; visibility: hidden; background: var(--ri); border: solid var(--amber); border-width: 0 14px; }
       .ride-rush canvas { position: absolute; inset: 0; width: 100%; height: 100%; animation: ride-rush .16s steps(1) infinite; }
       .ride-rush canvas + canvas { animation-delay: -.08s; }
       @keyframes ride-rush { 0% { opacity: 1; } 50% { opacity: 0; } }
@@ -3198,16 +3199,20 @@
       .surf-learn-says { font: 900 italic 17px/1.2 var(--ui-font); }
       .surf-dots { display: flex; gap: 5px; margin-top: 5px; } .surf-dots i { width: 9px; height: 9px; box-sizing: border-box; border: 3px solid var(--ri); border-radius: 50%; } .surf-dots i.is-done { background: #2bc3a4; }
       .surf-learn.is-done { background: var(--amber); } .surf-learn.is-done .surf-ring b { background: #2bc3a4; }
+      /* the other key held: it shakes its head, once, and the key asked for is lit */
+      .surf-learn.is-wrong .surf-ring b { background: #ff6f5e; } .surf-learn.is-wrong .surf-ring { animation: surf-no .34s linear; }
+      @keyframes surf-no { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } }
+      @media (prefers-reduced-motion: reduce) { .surf-learn.is-wrong .surf-ring { animation: none; } }
       .surf-skip { align-self: flex-start; pointer-events: auto; padding: 5px 8px; background: none; border: 0; color: var(--ri); font: 800 13px/1 var(--ui-font); text-decoration: underline; cursor: pointer; }
       /* the four parts of the wave, each as wide as it is long (surf.js) */
       .surf-meter { position: absolute; left: 50%; bottom: 40px; display: flex; width: min(480px, 40vw); height: 12px; transform: translateX(-50%); border: 3px solid var(--ri); box-shadow: 0 0 0 2px var(--cream), 5px 6px 0 var(--ri); }
       .surf-meter span { box-sizing: border-box; flex: none; height: 12px; padding-top: 20px; text-align: center; white-space: nowrap; font: 900 italic 13px/1 var(--ui-font); color: var(--cream); -webkit-text-stroke: 4px var(--ri); paint-order: stroke fill; }
-      .surf-meter span:nth-child(1) { background: #17659a; } .surf-meter span:nth-child(2) { background: #57a9cf; } .surf-meter span:nth-child(3) { background: var(--mint); } .surf-meter span:nth-child(4) { background: #ff6f5e; }
+      .surf-meter .is-a { background: #17659a; } .surf-meter .is-b { background: #57a9cf; } .surf-meter .is-c { background: var(--mint); } .surf-meter .is-d { background: #ff6f5e; } .surf-meter.is-soft .is-pit, .surf-meter:not(.is-soft) .is-soft { display: none; }
       .surf-meter .surf-at { position: absolute; inset: 0; }
       .surf-meter .ride-dot { top: 50%; left: 0; transition: none; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 3px; }
       .surf-meter.is-hot .ride-dot { background: var(--mint); }
       .surf-meter.is-now .ride-dot { background: #ff6f5e; animation: surf-now .22s steps(2) infinite; }
-      @keyframes surf-now { 50% { width: 24px; height: 24px; margin: -12px 0 0 -12px; } }
+      @keyframes surf-now { 50% { transform: rotate(45deg) scale(1.7); } }
       .surf-hud.is-rival .ride-top { display: none; }
       .ride-hud.is-edit :is(.surf-meter, .surf-heat, .surf-note, .surf-learn), .ride-hud.is-over :is(.surf-meter, .ride-gauge) { display: none; } .surf-hud.is-over .ride-tip { bottom: 8px; }
       .surf-note { position: absolute; left: 50%; top: 36%; transform: translateX(-50%) rotate(-1deg); max-width: min(620px, 82vw); padding: 9px 16px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 5px 5px 0 var(--ri); font: 800 16px/1.35 var(--ui-font); text-align: center; }
@@ -3220,7 +3225,7 @@
       /* what a mark was made of: the moves, what repeats lost, one to try */
       .surf-made { min-width: 270px; max-width: 360px; font: 800 15px/1.6 var(--ui-font); font-variant-numeric: tabular-nums; }
       .surf-made > div { display: flex; justify-content: space-between; gap: 18px; } .surf-made b { font: 900 italic 17px/1.4 var(--ui-font); }
-      .surf-made .is-lost { color: #b3292a; } .surf-made p { margin: 5px 0 0; padding-top: 6px; border-top: 3px solid var(--ri); font: 800 14px/1.3 var(--ui-font); }
+      .surf-made .is-lost { opacity: .7; font-size: 13px; } .surf-made .is-lost b { font-size: 14px; } .surf-made p { margin: 5px 0 0; padding-top: 6px; border-top: 3px solid var(--ri); font: 800 14px/1.3 var(--ui-font); }
       .surf-practice { margin: 8px 0 2px; font: 800 14px/1.35 var(--ui-font); }
       .surf-rows { min-width: 300px; font: 800 15px/1.75 var(--ui-font); font-variant-numeric: tabular-nums; }
       .surf-rows > div { display: grid; grid-template-columns: 20px 1fr repeat(3, 38px) 52px; gap: 4px; padding: 0 8px; }

@@ -57,8 +57,14 @@ const SC = 0.8;
  * past it, over an engine that stands back for it by half. Three seconds of
  * the brakes from 185 were one decibel in all that was heard, and are five:
  * scripts/minigames-check.js gtsound holds them to four, at the end of the
- * game's own chain and with its own player's hands. */
-const EDGE = { from: 0.8, all: 0.42, level: 2.02, under: 0.55 };
+ * game's own chain and with its own player's hands. The three voices are
+ * pressed flat together at their top (`press`, how hard, and what comes out),
+ * as an engine's are: louder for the same peak, with the edge on it that a
+ * howl has close to. The turbo six is a quieter engine and has the less of
+ * it, or its stops would be louder than its straights. */
+const EDGE = {
+  from: 0.8, all: 0.42, level: 2.2, under: 0.8, press: [2.5, 0.74], six: 0.86,
+};
 /* as many times a second as a race car's brakes are let go and taken again */
 const CHATTER = 13;
 const REVS = 36;
@@ -502,6 +508,13 @@ export class CarSound {
      * the grit; and the road */
     this.dull = filter('lowpass', 5200);
     this.dull.connect(this.out);
+    let into = this.dull;
+    if (this.slick && !this.lite) {
+      const [k, most] = EDGE.press;
+      into = keep(ctx.createWaveShaper());
+      into.curve = Float32Array.from({ length: 257 }, (_, i) => most * (this.voiceName === 'gt6t' ? EDGE.six : 1) * Math.tanh((k * (i - 128)) / 128));
+      into.connect(this.dull);
+    }
     const squeal = squealOf(ctx);
     this.squeals = (this.lite ? [0] : [0, 0.97, 1.93]).map((from) => {
       const src = keep(ctx.createBufferSource());
@@ -510,7 +523,7 @@ export class CarSound {
       const g = keep(ctx.createGain());
       g.gain.value = 0;
       src.connect(g);
-      g.connect(this.dull);
+      g.connect(into);
       src.start(0, from);
       return { src, g };
     });
@@ -693,7 +706,7 @@ export class CarSound {
     let cry = 0;
     /* the brakes at the edge: the tyre bitten, let go, and bitten */
     this.bite = h.abs > 0 && this.slick ? (this.bite + (dtMs * CHATTER) / 1000) % 1 : 0;
-    const bit = this.bite > 0.55 ? 1 - 0.55 * h.abs : 1;
+    const bit = this.bite > 0.55 ? 1 - 0.85 * h.abs : 1;
     for (let i = 0; i < 3; i += 1) {
       const push = one ? (i ? gone : 0) : (i === 0 ? h.pushF : (i === 1 ? h.pushL : h.pushR));
       const skid = one ? slid : (i === 0 ? h.skidF : (i === 1 ? h.skidL : h.skidR));
@@ -726,7 +739,7 @@ export class CarSound {
     this.cry = this.slick && !this.lite ? this.cry + (cry - this.cry) * (1 - Math.exp(-dtMs / 90)) : 0;
     to(this.dull.frequency, 5600 - 2900 * clamp(fast / 18, 0, 1), 0.06);
     grit = Math.max(grit, clamp((h.spin || 0) / 11, 0, 1)) * firm;
-    sing(this.scrub.f.frequency, 460 + 46 * Math.min(fast, 16) + 6 * h.v, 0.05, this.scrub.g, SC * (this.slick ? 1.35 : 1) * grit, 0.035);
+    sing(this.scrub.f.frequency, (460 + 46 * Math.min(fast, 16) + 6 * h.v) * (this.slick ? 1.9 : 1), 0.05, this.scrub.g, SC * (this.slick ? 1.35 : 1) * grit, 0.035);
     to(this.wash.f.frequency, 300 + 11 * h.v, 0.06);
     to(this.wash.g.gain, (0.032 + 0.0054 * h.v) * (1 + 0.25 * inside), 0.06);
     if (this.lite) {

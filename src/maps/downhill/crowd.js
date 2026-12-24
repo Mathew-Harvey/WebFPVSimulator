@@ -227,6 +227,89 @@ function person(pose, lite) {
   return P.bake();
 }
 
+/*
+ * ONE OF A THRONG: the same person again in a hundred triangles or so, for the
+ * banks and the stands behind the people at the tape, where there are hundreds
+ * and none of them is ever a metre off. Round, and painted by the shader the
+ * others are painted by: made of boxes, as they were, they were the first
+ * thing a rider saw past the finish. `far` is for the stand across the square.
+ */
+function onlooker(up, far) {
+  const P = new Parts();
+  const k = far ? 5 : 7;
+  for (const s of [-1, 1]) {
+    P.tube(PANTS, [[0, -0.04, s * 0.1], [0.01, 0.45, s * 0.095], [0, 0.86, s * 0.06]], [0.066, 0.068, 0.092], { round: far ? 4 : 5, along: far ? 1 : 2, caps: 0 });
+  }
+  P.tube(SHIRT, [[0, 0.8, 0], [0.01, 1.12, 0], [0, 1.33, 0], [-0.01, 1.47, 0]], [0.16, 0.158, 0.192, 0.06], { round: k + 1, along: 3, flat: 0.68, caps: 0 });
+  P.tube(SKIN, [[0.005, 1.42, 0], [0.018, 1.55, 0], [0.012, 1.68, 0]], [0.052, 0.074, 0.092], { round: k, along: 2, caps: 0 });
+  P.tube(HAIR, [[-0.024, 1.58, 0], [-0.014, 1.68, 0], [-0.008, 1.76, 0]], [0.082, 0.107, 0.03], { round: k, along: 2, caps: 1 });
+  for (const s of [-1, 1]) {
+    const [e, h] = up ? [[0.03, 1.55, s * 0.28], [0.05, 1.82, s * 0.23]] : [[0.05, 1.12, s * 0.22], [0.17, 1.08, s * 0.04]];
+    P.tube(SHIRT, [[0, 1.36, s * 0.13], e], [0.068, 0.056], { round: far ? 3 : 5, along: 1, caps: 0 });
+    P.tube(SKIN, [e, h], [0.044, 0.046], { round: far ? 3 : 5, along: 1, caps: far ? 0 : 1 });
+  }
+  return P.bake();
+}
+/* A throng: `lots` is [{ far, at: [{ x, y, z, face, up }] }], a place each. Who
+ * has their arms up jumps, a third of them at a time, while a rider is by. */
+const NEAR_BY = 70;
+function throngOf(lots, own, mat, group, low) {
+  const shapes = new Map();
+  const shape = (up, far) => {
+    const k = `${up}${far}`;
+    if (!shapes.has(k)) {
+      shapes.set(k, onlooker(up, far));
+    }
+    return shapes.get(k);
+  };
+  const M = new THREE.Matrix4();
+  const Q = new THREE.Quaternion();
+  const E = new THREE.Euler();
+  const meshes = [];
+  for (const lot of lots) {
+    const parts = [[], [], [], []];
+    lot.at.forEach((p, i) => parts[p.up ? 1 + (i % 3) : 0].push(p));
+    parts.forEach((at, beat) => {
+      if (!at.length) {
+        return;
+      }
+      const m = new THREE.InstancedMesh(shape(beat > 0, Boolean(lot.far || low)), mat, at.length);
+      m.name = 'crowd:throng';
+      let [x, z] = [0, 0];
+      at.forEach((p, i) => {
+        const h = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1;
+        const tall = 0.92 + 0.14 * ((h * 7) % 1);
+        E.set(0, p.face + (h - 0.5) * 0.5, 0);
+        M.compose(new THREE.Vector3(p.x, p.y, p.z), Q.setFromEuler(E), new THREE.Vector3(tall, tall, tall));
+        m.setMatrixAt(i, M);
+        m.setColorAt(i, own(Math.floor(h * SHIRTS.length)));
+        x += p.x / at.length;
+        z += p.z / at.length;
+      });
+      m.castShadow = false;
+      m.receiveShadow = true;
+      m.computeBoundingSphere();
+      m.boundingSphere.radius += 0.2;
+      group.add(m);
+      meshes.push({ m, x, z, beat });
+    });
+  }
+  return {
+    frame(riders, t) {
+      for (const q of meshes) {
+        if (q.beat) {
+          const by = riders.some((r) => r.on && (r.x - q.x) ** 2 + (r.z - q.z) ** 2 < NEAR_BY * NEAR_BY);
+          q.m.position.y = by ? 0.11 * Math.max(0, Math.sin(t * (7.4 + q.beat * 0.9) + q.beat * 2.1)) : 0;
+        }
+      }
+    },
+    dispose() {
+      meshes.forEach((q) => q.m.dispose());
+      shapes.forEach((g) => g.dispose());
+    },
+  };
+}
+
 const down = { e: [-0.03, 1.12, 0.225], h: [0.05, 0.9, 0.225] };
 const POSES = [
   { arms: [down, { e: [0.04, 1.12, 0.21], h: [0.16, 1.02, 0.1] }] },
@@ -329,8 +412,9 @@ const LOOK = `
  * `people` is [{ x, y, z, cheer }], `course` the line they watch. Returns
  * { group, frame(eye, riders, now, ahead), stats(), dispose() }: `riders` a list of
  * { on, x, z } the crowd warms to. In the `rain` they have come dressed for it.
+ * `lots` are the throngs behind them (throngOf).
  */
-export function buildCrowd(people, course, low = false, cap = MAX, rain = false) {
+export function buildCrowd(people, course, low = false, cap = MAX, rain = false, lots = []) {
   const poses = rain ? RAIN : POSES;
   const most = low ? MAX_LOW : cap;
   const reach = low ? 2 : 4;
@@ -420,6 +504,7 @@ float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1
       ...p, face: face + (hash(p.x, p.z, 2) - 0.5) * 0.5, h, size: 0.9 + 0.17 * hash(p.x, p.z, 3), shirt: own(Math.floor(hash(p.x, p.z, 4) * SHIRTS.length) % SHIRTS.length), pose: Math.floor(hash(p.x, p.z, 5) * 6),
     };
   });
+  const throng = lots.length ? throngOf(lots, own, mat, group, low) : null;
   /* filed by 16 m squares, so the people near the camera are a few lists */
   const CELL = 16;
   const cells = new Map();
@@ -450,6 +535,9 @@ float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1
       last = now;
       looked.copy(ahead);
       const t = now / 1000;
+      if (throng) {
+        throng.frame(riders, t);
+      }
       near.length = 0;
       const ci = Math.floor(eye.x / CELL);
       const cj = Math.floor(eye.z / CELL);
@@ -530,6 +618,9 @@ float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1
     dispose() {
       for (const g of geos) {
         g.dispose();
+      }
+      if (throng) {
+        throng.dispose();
       }
       for (const m of meshes) {
         m.dispose();

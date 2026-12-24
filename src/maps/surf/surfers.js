@@ -708,7 +708,7 @@ export function buildSurfers(at, low = false) {
     M.makeBasis(X, Y, Z).scale(BIG);
     M.setPosition(
       q.x + Y.x * up - q.nx * bury + (X.x - q.fx) * swing,
-      q.y + Y.y * up - q.ny * bury + (X.y - q.fy) * swing + (q.state === DOING.out ? 0.02 : 0),
+      q.y + Y.y * up - q.ny * bury + (X.y - q.fy) * swing + (q.state === DOING.out ? 0.02 - 0.09 * f.moves.sat : 0),
       q.z + Y.z * up - q.nz * bury + (X.z - q.fz) * swing,
     );
     if (down) {

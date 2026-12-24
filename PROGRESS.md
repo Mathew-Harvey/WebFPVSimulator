@@ -81627,3 +81627,19 @@ Not flown. LATENCY: none. Menus only; nothing runs in flight, the leaderboard pa
   from the cards. `minigames-check --only=tracks,achievements`: the button opens its own game's list on the track that is lit,
   and Escape shuts it onto the page.
 - LATENCY: none. The list is fetched on the press.
+
+Later the same day, second half of the sweep:
+
+- **Builder Back to the simulator landed on the menu behind the gate.** Its link (`simulatorLink`, `?map=&craft=`) seats the
+  canvas and, since a `craft` link skips the gate, opened the old title list, which no other way reaches. It now adds
+  `&from=builder`, and `ui.js` opens the front page for that (`linkParam`), still seated on the canvas's world and aircraft.
+  `check:builder` expectations updated for the new address.
+- My times and Clubs walked by hand: each opens from Fly solo and Escape returns to Fly solo, then the front page. Quad racing's
+  times are My times plus Standings on a course card; no dead end found.
+- `lint:shell`'s eight reds are its pixel baselines (scrolling lists measured taller than recorded), the same on the branch base.
+  The freestyle "0 of 45 rows seen" was checked on a screenshot at 1600x900: the picker is drawn and fine. Not re-recorded, since
+  that is a threshold and the owner's to say.
+- `check:builder` was run on the merged tree: two reds ("passes by touch" waiting for focusedPass sq-29, and the Nationals
+  qualifier's "Spiral down" button), in the builder's pieces and not near this change; not run against the base, so not proven
+  older.
+- The Steam half, My films, is in the repack's PROGRESS.md.

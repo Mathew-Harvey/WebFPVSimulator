@@ -37,6 +37,7 @@ import {
   Shore, cushion, fallen, rig,
 } from '../shore.js';
 import { SPOTS } from '../spots.js';
+import { PRINTS } from '../cloth.js';
 
 const ID = 'surfniho';
 /* the rig the quads go from: between the boats and the wave's shoulder, clear of
@@ -534,7 +535,6 @@ function place({ low, coast }) {
   lookout(coast);
   const B = new Pole();
   B.people = [];
-  B.pines = [];
   B.rocks = [];
   const S = new Shore(coast, B, { low, seed: 1903 });
   const { R } = S;
@@ -680,13 +680,7 @@ function place({ low, coast }) {
     }
     const e = r + 0.12;
     const k = [[-e, -e], [-e, e], [e, e], [e, -e]];
-    for (let i = 0; i < 4; i += 1) {
-      const [a, b] = [k[i], k[(i + 1) % 4]];
-      T.face(m, [a[0], 2.35, a[1]], [b[0], 2.35, b[1]], [0, 3.35, 0]);
-      T.face('dhIron', [b[0], 2.33, b[1]], [a[0], 2.33, a[1]], [0, 3.28, 0]);
-      T.face(m, [a[0], 2.08, a[1]], [b[0], 2.08, b[1]], [b[0], 2.35, b[1]], [a[0], 2.35, a[1]]);
-      T.face(m, [b[0], 2.08, b[1]], [a[0], 2.08, a[1]], [a[0], 2.35, a[1]], [b[0], 2.35, b[1]]);
-    }
+    S.cloth.roof(k.map(([u, v]) => [x + u * c - v * s, y + 2.35, z + u * s + v * c]), [x, y + 3.35, z], m, 0.27);
     S.solid(x, z, e, e, yaw, y + 2.1, y + 2.75, 'tent');
     S.solid(x, z, e * 0.5, e * 0.5, yaw, y + 2.7, y + 3.2, 'tent');
     /* a table under it, and what they brought in the shade beside that */
@@ -698,7 +692,7 @@ function place({ low, coast }) {
     T.box('dhWhite', -0.43, 0.42, -1.23, 0.33, 0.5, -0.77);
     taken.push([x, z, 1.25]);
   };
-  const SHADE = ['dhTent', 'dhShutterBlue', 'dhTent', 'dhTentRed', 'dhTent', 'dhTeal', 'dhYellow'];
+  const SHADE = ['tentTeal', 'tentNavy', 'tentRed', 'tentSun', 'tentTeal', 'tentRed', 'tentNavy'];
   [[-43, 19], [-37.6, 20.5], [-28, 18], [-22.8, 19], [-13, 21], [-7.6, 19.5], [15, 20], [20.2, 21], [26, 18.6], [43, 22]].forEach(([z, off], i) => {
     tent(lip(z) + off, z, R.range(-0.2, 0.2), SHADE[i % 7], i % 3 === 1 ? 1.9 : 1.55);
   });
@@ -744,6 +738,8 @@ function place({ low, coast }) {
     B.box('dhBanner', x - hx - 0.26, y + 4.2, z - hz - 0.1, x - hx - 0.2, y + 5.1, z + hz + 0.1);
     B.box('dhBannerYellow', x - hx - 0.26, y + 1.5, z - hz - 0.1, x - hx - 0.2, y + 2.3, z + hz + 0.1);
     B.box('dhTeal', x - hx, y + 1.5, z - hz - 0.26, x + hx, y + 2.3, z - hz - 0.2);
+    S.cloth.banner([x - hx - 0.29, z - hz - 0.1], [x - hx - 0.29, z + hz + 0.1], y + 4.2, y + 5.1);
+    S.cloth.banner([x - hx - 0.29, z - hz - 0.1], [x - hx - 0.29, z + hz + 0.1], y + 1.5, y + 2.3, PRINTS.waves);
     B.prism('dhTent', 'z', [[x - hx - 0.6, y + 7.9], [x, y + 9.1], [x + hx + 0.6, y + 7.9], [x, y + 8.95]], z - hz - 0.6, z + hz + 0.6);
     /* solid in steps, up to the ridge */
     for (const [half, h0, h1] of [[hx + 0.5, 7.92, 8.2], [1.9, 8.2, 8.5], [1, 8.5, 8.95]]) {
@@ -755,19 +751,11 @@ function place({ low, coast }) {
   }
 
   /* ---- flags, out straight down the wind ---- */
-  const FLAGS = ['dhRed', 'dhYellow', 'dhWhite', 'dhTeal', 'dhOrange'];
   [-50, -34, -18, -3, 13, 24, 45].forEach((z, i) => {
     const x = lip(z) + 2.2;
     const y = coast.floor(x, z);
     B.post('dhWhite', x, z, y - 0.3, y + 3.7, 0.035);
-    const T = S.turned(x, y, z, Math.PI / 2 + R.range(-0.15, 0.15));
-    const sail = [[0.03, 1.0], [0.82, 1.25], [0.96, 2.6], [0.88, 3.7], [0.56, 4.35], [0.22, 4.48], [0.05, 4.1], [0.03, 3.2]];
-    for (let k = 1; k + 1 < sail.length; k += 1) {
-      const p = [sail[0], sail[k], sail[k + 1]].map(([u, v]) => [u, v, 0]);
-      const m = k === 1 ? 'dhWhite' : FLAGS[i % 5];
-      T.face(m, ...p);
-      T.face(m, p[0], p[2], p[1]);
-    }
+    S.cloth.feather(x, y, z, Math.PI / 2 + R.range(-0.15, 0.15), 4.5, i * 3 + 2);
     taken.push([x, z, 0.5]);
   });
 

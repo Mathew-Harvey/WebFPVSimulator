@@ -1597,7 +1597,7 @@ console.log('how it is drawn');
     const G = Object.assign(Object.create(Surf.prototype), {
       at, people, model: m, cam: [0, 0, 0, 0, 0, 0], W: {}, state: 'tow', camMode, acc: 0, t, off: null, give: 0, pull: 1, shake: 0, fov: 70, still: true, card: { score: 0 }, goAt: 0, goZ: 0, sent: {}, v3: new Vector3(), fv: new Vector3(), fm: new Matrix4(), quat: new Quaternion(), fq: new Quaternion(),
     });
-    const me = people.all[people.SELF].mesh;
+    const me = people.all[people.SELF];
     let left = on * 60;
     for (let i = 0; i < 60 * 70 && left > 0; i += 1) {
       for (let j = 0; j < 4; j += 1) {
@@ -1614,7 +1614,7 @@ console.log('how it is drawn');
       G.show();
       G.lens(i ? 1 / 60 : 0, false);
       people.frame(t);
-      if (see(me.matrix.elements, me.morphTargetInfluences, G.cam, m, t, G)) break;
+      if (see(me.mesh.matrix.elements, me.moves, G.cam, m, t, G)) break;
     }
     people.dispose();
   };
@@ -1754,6 +1754,8 @@ console.log('how it is drawn');
    * did a nose that went straight up a wall. */
   let round = 0;
   let from = '';
+  let under = 0;
+  let looks = 0;
   for (const id of ['surf', ...Object.keys(SPOTS)]) {
     const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
     for (let k = 0; k < 6; k += 1) {
@@ -1769,15 +1771,34 @@ console.log('how it is drawn');
           from = `${id}, wave ${k + 1}, ${m.ride.toFixed(1)} s in`;
         }
         a = G.useQuat ? [x, y, z, w] : null;
+        if (G.useQuat && m.state === 'ride') {
+          looks += 1;
+          under += B.depth(cam[0], cam[1], cam[2], t).wet ? 1 : 0;
+        }
         return m.state === 'down' || m.state === 'out';
       }, 'board');
     }
   }
   check('and from on the board the picture goes round no faster than a head does', round > 1 && round < 12, `${round.toFixed(1)} degrees in a picture at the most, at ${from}`);
+  check('nor are their eyes in the wall they lean on', looks > 5000 && under < 0.01 * looks, `${under} of ${looks} pictures`);
 
-  /* FROM A STICK TO A PICTURE. The body is asked first and shows it first. */
+  /*
+   * FROM A STICK TO A PICTURE. The body is asked first and shows it first, and
+   * in the order anybody turns in: the eyes and the shoulders go, the hips come
+   * after them, and the board last of all. So each is timed from the stick to
+   * half of what it has gone in a quarter of a second, against the same ride
+   * with nobody asking. A board that would not have it, or was going that way
+   * already, is not a turn and is not counted; and a picture is as near as a
+   * picture can say.
+   */
+  const { HIPS, LOOK, TURN } = await import('../src/maps/surf/body.js');
+  const LONG = 16;
   let n = 0;
-  const after = { 3: [0, 0], 6: [0, 0] };
+  let turns = 0;
+  let first = 0;
+  let led = 0;
+  const went = [0, 0];
+  const half = [[], [], [], []];
   for (const size of ['heavy', 'giant']) {
     const B = makeBreak(size);
     for (const k of [0, 2, 4]) {
@@ -1789,23 +1810,34 @@ console.log('how it is drawn');
             const own = bot.think(m, SURF_STEP, t);
             return m.state === 'ride' && m.ride > from ? { steer, drive: 0, stall: 0, pop: false } : own;
           }, (e, s, cam, m) => {
-            if (m.ride > from) out.push([e.slice(0, 7), [...s]]);
-            return out.length > 6;
+            if (m.ride > from) {
+              out.push({ e: e.slice(0, 7), eyes: Math.atan2(s.v[LOOK + 2], s.v[LOOK]), shoulders: s.v[TURN], hips: s.v[HIPS] });
+            }
+            return out.length >= LONG;
           });
           return out;
         });
         for (const l of [left, right]) {
-          if (l.length < 7 || none.length < 7) continue;
+          if (l.length < LONG || none.length < LONG) continue;
           n += 1;
-          for (const f of [3, 6]) {
-            after[f][0] += turned(none[f - 1][0], l[f - 1][0], 4);
-            after[f][1] += Math.max(...l[f - 1][1].map((v, i) => Math.abs(v - none[f - 1][1][i])));
+          const by = (f) => [...['eyes', 'shoulders', 'hips'].map((p) => Math.abs(l[f][p] - none[f][p]) * (180 / Math.PI)), turned(none[f].e, l[f].e, 4)];
+          went[0] += by(2)[1];
+          went[1] += by(5)[3];
+          const all = by(LONG - 1);
+          const at50 = all.map((v, i) => none.findIndex((q, f) => by(f)[i] >= v / 2));
+          if (all[3] >= 15) {
+            turns += 1;
+            at50.forEach((f, i) => half[i].push(f));
+            first += at50[1] <= at50[2] && at50[1] <= at50[3] ? 1 : 0;
+            led += at50[1] <= at50[2] && at50[2] <= at50[3] + 1 ? 1 : 0;
           }
         }
       }
     }
   }
-  check('and a stick is seen in it at once: in the shoulders in a twentieth of a second, and in the board in a tenth', n > 20 && after[3][1] / n > 0.14 && after[6][0] / n > 8.5, `${((100 * after[3][1]) / n).toFixed(0)} hundredths of a pose, and ${(after[6][0] / n).toFixed(0)} degrees of deck`);
+  check('and a stick is seen in it at once: in the shoulders in a twentieth of a second, and in the board in a tenth', n > 20 && went[0] / n > 4 && went[1] / n > 8.5, `${(went[0] / n).toFixed(0)} degrees of shoulder, and ${(went[1] / n).toFixed(0)} of deck`);
+  const ms = half.map((l) => l.reduce((a, v) => a + v, 0) / l.length / 0.06);
+  check('the shoulders lead a turn, with the hips after them and the board last', turns > 20 && first > 0.9 * turns && led > 0.8 * turns && ms[0] < ms[1] && ms[1] < ms[2] && ms[2] < ms[3], `${first} of ${turns} led by them, ${led} in order, at ${ms.map((v) => v.toFixed(0)).join(', ')} ms: eyes, shoulders, hips, board`);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

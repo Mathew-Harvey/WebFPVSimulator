@@ -75,6 +75,7 @@ export class SurfLesson {
     this.ring = 0;
     this.tick = 0;
     this.asked = 0;
+    this.most = 0;
     this.rest = new Map();
     /* whether these waves are ones to run ahead of, and whether the white water
      * is still too far behind for that */
@@ -162,11 +163,7 @@ export class SurfLesson {
       this.now = id;
       this.ring = 0;
       this.asked = 0;
-    }
-    /* (the rope has its own end, and what is half done is not taken away) */
-    this.asked += dt;
-    if (id && id !== 'rope' && this.asked > ASKED && this.ring < 0.5) {
-      this.rest.set(id, LET_BE);
+      this.most = 0;
     }
     if (!id) {
       return learnt;
@@ -194,6 +191,15 @@ export class SurfLesson {
       r = this.far ? 0.4 * clamp((m.ph + 3) / 3) : 0.4 + 0.6 * clamp(m.run / RUN_S);
     } else if (id === 'flip') {
       r = 0.9 * clamp(m.over / 6.28);
+    }
+    /* It is waited for while they are getting on with it: a barrel takes ten
+     * seconds to come to somebody who has slowed down for one, and to be told
+     * nothing half way there was to be told they had it wrong. The rope has its
+     * own end, and what is half done is not taken away. */
+    this.asked += r > this.most ? 0 : dt;
+    this.most = Math.max(this.most, r);
+    if (id !== 'rope' && this.asked > ASKED && this.ring < 0.5) {
+      this.rest.set(id, LET_BE);
     }
     this.ring = r > this.ring ? r : this.ring + (r - this.ring) * Math.min(1, dt * 5);
     if ((id === 'down' && m.high < 0.28) || (id === 'up' && m.high > 0.6) || (id === 'tube' && m.tube > 0.9) || (id === 'run' && m.run > RUN_S)) {

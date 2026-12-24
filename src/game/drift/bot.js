@@ -484,6 +484,10 @@ export class DriftBot {
     this.hold = false;
     /* all grip and no slide: for the help (./help.js) */
     this.grip = false;
+    /* and its driver's say in it: how far to the right of the line, m, and how
+     * much further round than the plan has it */
+    this.aside = 0;
+    this.more = 0;
   }
 
   /* Which way the bend that is here, or about to be, goes: 0 on a straight. */
@@ -519,7 +523,7 @@ export class DriftBot {
     const i0 = C.wrap(Math.round(on.s / C.ds));
     const iA = C.wrap(i0 + Math.round((H.see + v * H.seeV) / C.ds));
     const iT = C.wrap(i0 + Math.round((along * H.tau) / C.ds));
-    let want = this.grip ? 0 : plan.want[iA];
+    let want = this.grip ? 0 : plan.want[iA] * (1 + this.more);
     let pace = plan.speed[iT];
     let gain = plan.gain[iT];
     /* a heavier car is asked for less by those who ask for the most */
@@ -529,7 +533,7 @@ export class DriftBot {
     pace *= 1 - WAIT * this.wait;
     /* 1 with a car close ahead and too near it: no gas for the line's sake */
     let shy = 0;
-    let d = plan.place[i0] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander;
+    let d = plan.place[i0] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander + this.aside;
     /* how far too near the car ahead it is about to be, 0 to 1 */
     if (lead) {
       /* the chase: the lead's own line a little inside it, its angle, and

@@ -51,6 +51,7 @@ import { Waters } from '../../game/surffall.js';
 import {
   RIM, coastPaint, farMesh, landMeshes, reliefOf, rimMesh,
 } from './coast.js';
+import { boardArt, boardPartners } from '../../art/partnerboard.js';
 import { buildFleet } from './fleet.js';
 import { realGround } from './ground.js';
 import { cellAt } from './shore.js';
@@ -295,6 +296,9 @@ export async function buildBreak(def, shell, onProgress, options) {
       go();
     }, 0)));
   });
+  /* who is on the contest's marks, whose pictures come while the rest is built */
+  const sellers = boardPartners(def.id);
+  const logos = boardArt(sellers);
   await step(0.02, def.real ? 'Raising the coast' : 'Raising the headland');
   const coast = def.real && def.real.mid ? realGround(def.real, { rough: def.rough }) : null;
   const place = def.place({ low, fine, coast });
@@ -407,7 +411,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   if (far) {
     map.scene.add(far);
   }
-  const fleet = place.fleet && place.fleet.length ? buildFleet(place.fleet, low) : null;
+  const fleet = place.fleet && place.fleet.length ? buildFleet(place.fleet, low, { list: sellers, art: await logos }) : null;
   if (fleet) {
     map.scene.add(fleet.group);
   }
@@ -556,7 +560,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   };
   const stats = map.stats;
   map.stats = () => ({
-    ...(stats ? stats() : {}), palette, sea: sea.triangles, crowd: crowd ? crowd.stats() : null,
+    ...(stats ? stats() : {}), palette, sold: fleet && fleet.sold, sea: sea.triangles, crowd: crowd ? crowd.stats() : null,
   });
   /* The day's swell: 'clean', 'heavy' or 'giant'. The tables are made again
    * and nothing is compiled. */

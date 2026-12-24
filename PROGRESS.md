@@ -81373,6 +81373,55 @@ which is harder. A new line asks for the seconds in the barrel on the slabs. `np
 `npm run verify` on 2c9c8efd, before this: 18 of 18 that can run here, check 1 needs the compiler. Latency: a few
 additions a step in Manual only, nothing drawn.
 
+- Surf's last two commits joined (2c9c8efd, f76048bc: Devil's Stair's face, Manual on a keyboard at the slab waves).
+- FOUND by the last round of checks: the results of a bike run were 11 px too tall for a phone 360 across, after the sheet moved down under the corner buttons. Mended in `src/ui/gamesheet.js`.
+- `minigames-check --only=gtsound` failed because the engines are now faded before they are stopped. It waits 400 ms and still asks for none left. `together-shots` gate and vote still asked for the front screen and the picker of before the Builder card and Copy link; they fail the same on live main, and now ask for what is there.
+
+## 2026-12-24, before morning in Perth: all four mini games go to `test` together
+
+- The owner, 2026-12-23 15:35Z: "You are now on your own for the night, get everything polished and completed all outstanding doing tasks and any new ones you identify that are needed for seamless integration. Push everything to test I'll pull it tomorrow and test locally tomorrow". So GT, drift, surf and the bikes, finished, go to `test` in both repositories, the board first. Main waits for his word, and so does the Steam edition's main.
+- On the tree that goes there: `npm run verify` 18 of 18 that can run here (check 1 needs the compiler), check:surf 126, together-shots gate, vote and surfroom. On the same game code but for surf's last two commits and the phone results: check:downhill, check:gt, check:drive, check:ride, check:feel, check:rides, check:lists, check:world, check:loud, every scene of check:steamlock, check:rounds, 30 scenes of minigames-check and 15 of together-shots, and check:newart on Low for 27 of the 36 tracks.
+- After the push, on the same tree: check:newart on Low, Medium and High for all 36 tracks, six at a time because a track takes up to a minute and a half here, nothing failed; every other scene of minigames-check passes. So does every other scene of together-shots but keys (two or three lines, the way to the Rooms tab), which fails the same on live main; ribbon and goats failed once beside others and pass run again. In the Steam build: smoke breaks, circuits, hills, and films of surf, drift and GT pass (surf's and GT's need the machine to themselves).
+- LATENCY: no change to flight. Physics and the quad's input path are untouched; `src/input/input.js` keeps a pad's press shorter than a frame, for the menus and the games on the ground.
+
+## 2026-12-24, GT: the same help whatever is in the driver's hands, and Assisted is the arcade mode
+
+- The owner, 2026-12-24 00:10Z: "finally, ensure the game plays well on the steering wheel , but also on a controller / keyboard and mouse, do we need an acade mode for casual gamers ?"
+- **Measured first.** `scripts/gt-hands.js` is two people, somebody on their first evening (sees the road over a third of a second late, looks again three or four times a second, turns too much or not at all) and somebody with the hang of it, each driving through the game's own `Hands` and `Rig` with keys, a pad, a mouse or a wheel. A first evening with Full help, a lap, before and after:
+
+| | off the track, before | after | over a perfect lap, before | after |
+|---|---|---|---|---|
+| keys | 0 | 0 | 9 to 11% | 9 to 11% |
+| pad | 2 to 8 | 0 to 1 | 19 to 29% | 10 to 12% |
+| mouse | 2 to 9 | 0 to 1 | 20 to 41% | 10 to 11% |
+| wheel | 26 to 47 | 0 | 41 to 130% | 10 to 12% |
+
+- **Why it was poor.** A pad and a mouse had half the road following a keyboard had, under the levels where the car goes back to the line and brakes for whoever has come to a bend badly. A wheel had none at all: "It keeps you on the line" was not true of it, and all it got was the brakes. And a trigger held flat in a bend was not eased, where a key was.
+- **What changed**, all in `src/game/gt/help.js`: a pad, a joystick, a radio and a mouse have nearly the keyboard's table; with Full help everybody's pedals are looked after in a bend; a mouse's buttons are eased as keys are. A wheel has a road of its own: how far the rim is from where the road would have it is what the driver asks, and the front wheels go some of the way between (0.7, 0.55, 0.45 of it). The motor in the rim turns it softly toward where the front wheels really are, 2.6 Nm at the most before the driver's own strength setting, so new hands are shown the way round.
+- **Race car only is not touched**, on any of them. For a wheel `check:gt` asks for it to the bit: nothing of the input is changed, the tyres' pull is times one and nothing is added. The car model, the wheel's own code and the rig are as they were.
+- **Is an arcade mode needed? No: Assisted with Full help is it.** It is what a first visit opens on, against the Beginner field. First timers finished 1st to 7th of 12 on four tracks with every one of the four, went off three times in two laps at the most, and somebody with the hang of it is on the podium or near it against the Club field. A third mode would be a third set of lap lists for the same thing.
+- **Not as good:** Some help on a wheel is still hard for a first evening (8 to 12 offs a lap on two tracks), which is what the step is; so are keys with the race car only, which go off seven to ten times a lap where a pad does once. All of this is people made of numbers: nobody has held a real wheel in it.
+- Looked into and left: with a motor in the rim and all the help, a car whose driver lets go goes round by itself. On keys and pads that is slowed on purpose; on a wheel a hand that is still and no hand look the same.
+- **What went wrong on the way.** `check:gt` failed twice on Reiho Speedway. A thumb a little off the middle all the way to a bend had the car keep its place while the arrows crossed the road, and it came to the bend three metres wide: under a third of the stick (`GENTLE`) it is now still on its way back to the arrows, and a key is as it was. A race lost to P8 was the same bend with the keys' own threshold moved with it: put back. A look further ahead for slower cars was tried for that and taken out, 257 bumps against 289 and no better placed. Then `bench:gt` found that with less than all the help a rim nobody holds stood still under `GENTLE`, so on a rim it is for Full help only.
+- **Checks, on this tree but where it says:** `check:gt` on all nine, 2,083 passed and 0 failed, before that last line, and its hands part again on all nine after it, 0 failed; `bench:gt` 103 of 103, twenty of them new; `check:wheel` 65, `check:carrig` 212 of 212; `minigames-check --only=gtwheel,gt,gttouch,controls-gt,fit` all passed, before that last line; `lint:presets`, `lint:i18n`. `npm run verify` was not run: no physics of the quad, no ABI, no build.
+- LATENCY: no change to the flight loop, the quad's input path or drawing. A dozen multiplications a frame while somebody drives a race car with help. The rim to the front wheels is the same frame as before.
+
+## 2026-12-24: drifting on a wheel, a pad, and keys and a mouse, by somebody new (draft, not on main)
+
+- The owner, 00:10Z: "ensure the game plays well on the steering wheel , but also on a controller / keyboard and mouse, do we need an acade mode for casual gamers ?" The answer taken: no new mode, Assisted is made to be it. It can be.
+- How it was asked: the pretend people of `scripts/lib/drift-hands.js` (new, improver, good) on 12 roads, three cars, two seeds, now with a mouse and with a wheel on every amount of help too. They are not people. `node scripts/car-check.js --people --road=`.
+- FOUND: a real wheel had no help at all, whatever the garage said. Assisted was picked, did nothing, and a beginner scored 0 with 11 hard knocks and 4 spins. Now all the help makes the rim an arcade cabinet's: 135 degrees each way is all of it, how far it is turned is what is asked for, the help has the front wheels, and the rim is pulled home at 3.2 N m at most (`CABINET`, `cabinetPull()`). A beginner: 32, no knocks. Halfway leaves the rim on the front wheels and helps the pedals.
+- FOUND: on Assisted, steering that the help did not think was for a bend became all the driver's in three seconds, so whoever turned in early, as the tip tells them to, was let go of and in the wall. On a judged run it is now where on the road the car goes, two metres short of the edge. A free drive keeps the old way, for doughnuts.
+- CHANGED: on Assisted the harder it is steered the further round it hangs, up to half as far again (`FULLER`). Steering into every bend is 54 to 56 marks on anything, from 35 to 39, and no knocks at all.
+- Runs on a wheel with help go on the Assisted list, as anybody's do. They went on Manual's.
+- Manual on a wheel is as it was: the same rim, the same pull, no brakes helped.
+- WENT WRONG: the help read the rim's angle off the wheel itself, which is not there when a check or a bot has the car. It is read off what the car is given.
+- The page check on the race circuits now says Manual before its bot drives: the bot turns the front wheels, as a rim does, and the default help would steer over it.
+- Left: a beginner on a wheel on Halfway still scores 2. Holding a slide on a real rim is what has to be learnt, and Assisted is where they start.
+- `check:drive` asks every road that whoever steers into every bend on Assisted, by keys, a pad and a wheel, and somebody new on a wheel, meets no wall and does not spin: 4,106 over 22 roads. `check:wheel` has the cabinet at 30, 60 and 144 a second: 74.
+- LATENCY: none added. The hands are read when they were and the help is stepped where it was for a pad; nothing on the quad's path.
+- Not driven by a person, and not on a real wheel.
+
 ## 2026-12-24: surf, the water filmed and watched
 
 The owner asked whether the water behaves like water, and then whether the game had been run to see. It had not, for
@@ -81413,3 +81462,112 @@ here.
 Checks on this tree: `check:surf` 127 of 127, `check:surfsolids` all, `minigames-check --only=surf,surffilm,surfsave` all,
 `together-shots --only=surfroom` all. `npm run verify` was not run: nothing of the quad's is touched. No person has surfed
 it.
+
+## 2026-12-24: the four games say what happened (for the Steam edition's achievements)
+
+- The owner, 2026-12-24 00:18Z, asked for achievements for driving, drifting, riding, surfing and filming them. The web has no achievements system, so this branch adds only the words: `src/game/minievents.js`, a bus with no listener on the web, and one `mini({...})` at the end of a downhill run, a GT lap and race, a drift run and battle, a surf wave and heat, and a filmed take (`filmFrame`, main.js). The Steam repack counts them.
+- LATENCY: no change. Nothing runs per frame: each call is at the end of a run, lap, wave or take, a loop over an empty set on the web.
+- Checked: `node --check` on the five files, a tsc undefined-name pass on four of them, gen-preload. Not run: a page check, because no game was played.
+
+## 2026-12-24: the games' own achievements, in the game and not on Steam
+
+- The owner, 2026-12-24 01:01Z, on whether Steam only was right: "in game achievements only for now". Read as: the 45 achievements for driving, drifting, riding, surfing and filming them live inside the game, on the web and in the Steam edition alike, kept on the player's machine (`webfpv.mini.v1`), with their own toast and page, and none of them registered with Steam. The earlier Steam registration (repack PR 38) is taken out.
+- New: `src/game/minilist.js` (the list, copy of record; `steam: true` marks the five the web cannot give, the four tours and the one that asks for all), `minigoals.js` (the judge), `src/share/minikeep.js` (the keeper; `onUnlock` is how Steam would be given them later), `src/ui/miniart.js`, `minitoast.js`, `minipage.js`. An Achievements button on the track page (`trackpage.js`, one line each for the button, its click and its key order); `keeper()` called at boot in `main.js`.
+- `npm run check:achievements` (10 checks, Node, a second). Seen in headless Chromium: the toast over the cover and the page on its Driving tab, no page error. Not clicked: the track page's button. Not played.
+- LATENCY: no change to flight. The keeper judges at the end of a run, lap, wave or take and writes its record after a zero timeout; the toast module loads on the first unlock. The page is fetched by its button.
+- Page check, `minigames-check --only=achievements` (new `sceneAchievements`), run for all four games, one at a time: the track page has an Achievements button before Back; a real mouse press, the arrows plus Enter, and a pad's A each open the page on the game's own tab; Escape and a pad's B shut it with the track page still up and the button under the finger; B on the track page still leaves it afterwards; nothing of the page is fetched before the button is pressed. Then an achievement earned by playing each game the way its own scene does (a GT practice lap with the bot driver, a drift run finished, the bike's line crossed, a surf heat by the bot): the keeper holds it in `webfpv.mini.v1` and the toast shows. No page error. What was not done: a person at a wheel or a pad; the Steam build's window.
+
+
+
+## 2026-12-24: self verification of the joined release tree (Mat: "we good, do a self verfication run")
+
+Run on cff92679 plus 0675f052. Found: `src/fresh.js` as joined was missing achievement modules, so `lint:preload` and `check:fresh` (25 passed, 2 failed) failed there and passed on the tree before the achievements. Those modules would load at their bare address and a browser could keep an old copy across a deploy. Regenerated with `node scripts/gen-preload.js`: `lint:preload` passes and `check:fresh` is 27 of 27.
+Second find, serious: with the Achievements page open, only Escape stayed on it. Every other key went to the track page under it, so Enter on the page's own Back button, or a pad's A, started a game behind the page, and a pad could not change tab or scroll at all. The first page check passed because it only asked how the page closes. `minipage.js` now keeps every key: left and right walk Back and the tabs, up and down scroll, Enter and Space press what has the focus. Six new checks in `sceneAchievements` (five failed on the old code for the car's page) and the four games pass. The per game names `--only=achievements-<game>` are also registered, which the joined script's scene list needed. Latency: no change, the handler exists only while the page is open.
+
+## 2026-12-24: the partners in all four mini games, a first lesson in every one, and every button yours to move
+
+The owner asked, 2026-12-23 23:43Z: "before i do, check: 1. is there full controller super 2. is there full steam deck
+control support 3. Does each mini game have a persistent score board , for each track etc? 4. Does each mini game teach you
+how to play and all the options avilable to you when you start it? 5. Does each mini game have the sponsors logos
+somewhere?" Three answers were short, and he was asked whether to mend them. 23:47Z: "yes".
+
+**The partners** (`src/art/partnerboard.js`, new). Every GT circuit, drift track and downhill track has had its made up
+makers bought out: two runs of board in three, half the barriers' panels, the finish arches, every second board that said
+the track's name again. The mountain pass had no boards at all and has banners on its walls now. Out at sea there are
+contest marks (`src/maps/surf/marks.js`), three sided, blown up and moored beside the boats, two or three a spot. Who is on
+them comes from the roster, so a partner added there is in all four games, and `shownOn` keeps whoever has asked for maps of
+their own to those. The artwork is laid down as it is: never stretched, never cut, never recoloured, and whoever has had
+the least is next, by the metre. Nobody's logo has mud over it. `npm run check:logos` (`--all` for every one) asks that of
+the sums and of the places. All 36 new places pass; the three older maps that are drifted on too keep the marks they had.
+
+**A first lesson** in GT, drift and downhill (`src/game/lesson.js`), one move at a time and named for what is in your
+hands, as surf has had. It goes away after three finished runs, or when it is told to. "How to play" on every set up page
+shows the whole of the controls for each kind of hand and starts the lesson again.
+
+**Buttons in downhill and surf** can be moved, on the page the cars have (`src/input/bodyhands.js`, two rigs more in
+`rig.js`), kept a game each. Surf rumbles: the drop, the lip, a landing, a fall. How hard was set on waves the bot rode, not
+by anybody's hand.
+
+**174 lines** more in nine languages, the new achievements among them. Machine drafts, like the rest.
+
+What went wrong. Joining the lesson and the remapping, each knew the buttons and neither knew the other: the lesson said
+the button you used to have. It asks the rig now. The achievements' Portuguese for drifting was the English "Drift", and a
+word the catalogue has given out is never looked up again, so every "Drift" in Portuguese went back to English until
+`lint:i18n` said so.
+
+The joined pages were put through every page check there is, and the smallest phones paid for the new rows. The track page's
+Achievements button was one button too many for the bar at the bottom: at 844 by 390 Back went off the glass, and upright it
+squashed the track's own panel. It is up beside the title now, a cup where there is no room for the word, reached by going
+up from the cards. Surf's set up page did not fit 360 by 640 with "How to play" on it, and does. The bikes' results were 45
+pixels too tall for that phone before any of this, and fit. The rumble check read a shake the wave had made and not the one
+it asked for.
+
+LATENCY: no change to a quad's flight, its input or its physics. The boards are cells of pages that were there, so no draw
+more on any track; a wall cut into several logos is a few hundred triangles more over a whole circuit. Surf's marks are one
+draw more, a few hundred triangles, only while one is in the picture. The lesson and the controls are read where they were.
+Counted, not timed: there is no GPU here.
+Counted against the version `test` had before (79acf6d3) on Low and Medium, a pass at a time: gtring, drhoshi, drtoge,
+dhsteps, surf and surfmotu draw the same number of things with the same programs, triangles within the noise of a camera
+that moves.
+
+Checks: every scene of `minigames-check` for the four games (53), the ones that failed on the way mended and run again;
+`together-shots` for the rooms of all four (live, gt, drive, drivecircuit, surfroom, rounds, ridemove, downhill, groundpad);
+`check:steamlock`, `check:logos --all`, `check:ride`, `check:surf`, `check:rig`, `check:wheel`, `check:rides`,
+`check:achievements`, `check:fresh`, `check:loud` (gtring fell short once beside eight other programs and passed twice alone),
+`check:downhill` for two hills, `lint:i18n`, `lint:preload`, `lint:fc`, `lint:presets`, `npm run
+verify` (18 of 18 that can run here). ONE RED, left: `check:drive`, "where it was built for it, somebody good gets more on Halfway than Assisted gives
+them" (50.5 against 56.6 on keys), since Assisted was made better on 24 December. It is a matter of balance and is with the
+drift thread. No person has played any of it, on a wheel, a pad or a Steam Deck.
+
+## 2026-12-24: the bug sweep before the four games go to main, first part
+
+The owner, 2026-12-24 01:23Z: "fire up a new agent to do a full bug sweep and test coverage". The base is the release branch.
+Every check in `package.json` was run on it with coverage, and the new shared code was read. Found and put right, each with a
+check that fails without its fix unless it says otherwise:
+
+- **The Achievements page let its keys through**, and Enter on its Back started the race underneath. The achievements work found
+  the same thing in the same hour (634bca6f) and theirs is the one kept.
+- **A pad could go dead on the pause.** The pause lets go of its pad while a game's Controls page is over it, and only that page
+  shutting gave it back. A page that never arrived (a file lost on the way) left every menu deaf to a pad until a reload.
+  `controls()` in `src/game/gt/gt.js` and `src/game/drift/drive.js` answers in every case, and getting out clears it
+  (`--only=overpause`, new).
+- **A better run while the first one waited for the board.** The page said the best goes up by itself and the older, worse run
+  was the one that did (`src/share/rides.js`, `check:lists`, `rides-selftest`).
+- **Two tabs took each other's achievements.** The last to write won. They are joined now, and a save with a part missing is no
+  fault (`src/share/minikeep.js`, `minigoals.js` `joinMem`, `check:achievements`).
+- **The drift cars' card forgot a reel** filmed on their own tracks (`gameBestOf` in `src/ui/ui.js`, `rides-selftest`).
+- **Files a returning browser kept stale**: `src/fresh.js` had none of the six new achievement modules. Generated again.
+- **A file at every boot for nobody**: `src/render/scene.js` fetched the drift car's hook before any track had one. It comes with
+  the first course that does (`lint:memory`).
+
+Checks that had gone stale, and so could not catch anything:
+
+- `lint:input` stopped a third of the way through: it left the Arm up page open, because it pressed Escape inside the 0.3 s that
+  page is deaf for. It runs to its end, and the page shutting is a check of its own.
+- `lint:shell` knew five cards on Fly solo and there are nine. Its other eight reds are its pixel baselines, which menus have
+  outgrown on main as well. They are NOT recorded again here: that is a threshold, and the owner's to say.
+- `check:realrow` wanted a best lap's key to end where it did before a track's own name was put in it (4d94bb7a).
+  `check:hostwhoop` counted Copy link as a second way to fly. `lint:memory` did not know Sunnyfield's inked water.
+
+LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
+

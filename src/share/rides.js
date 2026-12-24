@@ -235,7 +235,12 @@ let whenSent = null;
 
 export function owe(ride) {
   const all = readMap(OWED_KEY);
-  all[keyOf(ride.hill, ride.mode)] = ride;
+  const key = keyOf(ride.hill, ride.mode);
+  /* never the worse of two: one that comes back from a board still away found
+   * a better run waiting, and took its place */
+  if (!(all[key] && all[key].name === ride.name && asGood(all[key], ride))) {
+    all[key] = ride;
+  }
   writeMap(OWED_KEY, all);
   if (!timer && tries < AGAIN_MS.length) {
     timer = setTimeout(() => {
@@ -654,6 +659,13 @@ export function mountRideBoard({
     }
   };
   whenSent = new WeakRef(host.whenSent);
+  /* A better run while one waits is the one that goes up: the line under it
+   * says the best does, and what waited was the run before. */
+  const waits = owedOn(course, mode);
+  const now = waits && offer();
+  if (now && !asGood(waits, now)) {
+    owe(rideOf(now, waits.name));
+  }
   paint();
   read().then(() => {
     if (gone() || !auto || !readPilotName() || owedOn(course, mode)) {

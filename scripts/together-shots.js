@@ -3017,7 +3017,7 @@ async function sceneGate() {
     await page.until("window.__ui.screen === 'title' && window.__ui.onGate()", 20000);
     await wait(800);
     /* Three panels since the Mini games page (2026-10-29). */
-    check('with rooms on, the front screen asks solo, multiplayer or mini games first', (await page.evaluate(cards)) === 'Fly solo,Multiplayer,Mini games', await page.evaluate(cards));
+    check('with rooms on, the front screen asks solo, multiplayer or mini games first', (await page.evaluate(cards)) === 'Fly solo,Multiplayer,Mini games,Builder', await page.evaluate(cards));
     check('and the multiplayer panel wears its NEW sticker', await page.evaluate("Boolean(document.querySelector('.gate-card-together .gp-sticker svg'))"));
     await shot('cover');
     await page.tap('ArrowRight');
@@ -3026,8 +3026,8 @@ async function sceneGate() {
     /* Multiplayer asks what to fly together first (the owner, 2026-11-11),
      * and the rooms page follows the answer. */
     await page.until("window.__ui.gatePageNow() === 'mpway'", 8000).catch(() => {});
-    await onPage(4);
-    check('Multiplayer asks five inch racing, whoop racing, freestyle or mini games first', (await page.evaluate(cards)) === 'Five inch racing,Whoop racing,Freestyle,Mini games', await page.evaluate(cards));
+    await onPage(5);
+    check('Multiplayer asks five inch racing, whoop racing, freestyle or mini games first', (await page.evaluate(cards)) === 'Five inch racing,Whoop racing,Freestyle,Maps and Tracks,Mini games', await page.evaluate(cards));
     await page.evaluate("(() => { window.__ui.act('mpway:freestyle'); return 1; })()");
     await page.until("window.__ui.gatePageNow() === 'together'", 8000).catch(() => {});
     await onPage(4);
@@ -3038,18 +3038,18 @@ async function sceneGate() {
     await page.tap('Escape');
     await page.until("window.__ui.gatePageNow() === 'mpway'", 8000).catch(() => {});
     await page.tap('Escape');
-    await onPage(3);
+    await onPage(4);
     check('Escape turns back to the cover, through the question', true);
     await page.evaluate("(() => { window.__ui.act('gate-solo'); return 1; })()");
     await page.until("window.__ui.gatePageNow() === 'solo'", 8000).catch(() => {});
     await wait(300);
     /* The Mini games door joined the ways on 2026-11-01, and the track of
      * the week when the board names one; this line still said five. */
-    check('Fly solo turns to the ways in', /^Career,Five inch racing,Whoop racing,Freestyle,Builder,([^,]+,)?Mini games$/.test(await page.evaluate(cards)), await page.evaluate(cards));
+    check('Fly solo turns to the ways in', /^Career,Five inch racing,Whoop racing,Freestyle,Builder,Maps and Tracks,My times,Clubs,([^,]+,)?Mini games$/.test(await page.evaluate(cards)), await page.evaluate(cards));
     await wait(500);
     await shot('solo');
     await page.tap('Escape');
-    await onPage(3);
+    await onPage(4);
     await page.evaluate("(() => { window.__ui.act('gate-together'); window.__ui.act('mpway:freestyle'); return 1; })()");
     await page.until("window.__ui.gatePageNow() === 'together'", 8000).catch(() => {});
     await onPage(4);
@@ -3067,7 +3067,7 @@ async function sceneGate() {
     await page.evaluate("(() => { window.__ui.picker.select('map:bardwell'); return 1; })()");
     await wait(300);
     /* The quad badge's Change button (2026-11-11) is also in the acts row; the map's own buttons are the rest. */
-    check('and the map\'s one button is Host a room here', await page.evaluate("[...document.querySelectorAll('.wp-act:not(.wp-quad-change)')].map((b) => b.textContent).join() === 'Host a room here'"),
+    check('and the map\'s one button is Host a room here', await page.evaluate("[...document.querySelectorAll('.wp-act:not(.wp-quad-change)')].map((b) => b.textContent).filter((t) => t !== 'Copy link').join() === 'Host a room here'"),
       await page.evaluate("[...document.querySelectorAll('.wp-act:not(.wp-quad-change)')].map((b) => b.textContent).join()"));
     check('the hint says a double click hosts', await page.evaluate(SEES('Host here', '.ui-root, body')));
     check('and the chosen map\'s panel, which never scrolls away, says Hosting a room', await page.evaluate(SEES('Hosting a room', '.wp-hero')));
@@ -3674,7 +3674,7 @@ async function sceneVote() {
     await page.until("document.querySelector('.wp-card')", 10000);
     await page.evaluate("(() => { window.__ui.picker.select('map:city'); return 1; })()");
     await wait(300);
-    check('the map\'s one button is Move the room here', await page.evaluate("[...document.querySelectorAll('.wp-act:not(.wp-quad-change)')].map((b) => b.textContent).join() === 'Move the room here'"),
+    check('beside Copy link the map\'s one button is Move the room here', await page.evaluate("[...document.querySelectorAll('.wp-act:not(.wp-quad-change)')].map((b) => b.textContent).filter((t) => t !== 'Copy link').join() === 'Move the room here'"),
       await page.evaluate("[...document.querySelectorAll('.wp-act:not(.wp-quad-change)')].map((b) => b.textContent).join()"));
     await shot('picker');
     await page.evaluate("(() => { [...document.querySelectorAll('.wp-act:not(.wp-quad-change)')].find((b) => b.textContent === 'Move the room here').click(); return 1; })()");
@@ -5263,7 +5263,7 @@ async function sceneGt() {
     /* (the whole page: most of the race cars' rows are behind More) */
     const page1 = "(() => { const m = document.querySelector('.gs.is-setup .is-more button'); if (m && /^More/.test(m.textContent)) m.click(); const s = document.querySelector('.gs.is-setup'); return [...s.querySelectorAll('.gs-row > span'), ...s.querySelectorAll('.gs-acts button')].map((e) => e.textContent).join(', '); })()";
     const rows = await page.evaluate(page1);
-    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Controls, Driver\u2019s view, Get on the road, Drift cars, Leaderboard, Film from a quad, Leave', rows);
+    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Controls, Driver\u2019s view, How to play, Get on the road, Drift cars, Leaderboard, Film from a quad, Leave', rows);
     await wait(700);
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));

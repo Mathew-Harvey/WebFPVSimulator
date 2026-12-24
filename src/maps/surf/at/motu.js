@@ -169,6 +169,8 @@ function place({ low, coast }) {
 
   /* ---- who is watching: the channel, every day there is a swell ---- */
   const fleet = [
+    { kind: 'mark', x: 76, z: -212, yaw: 0.3 },
+    { kind: 'mark', x: -10, z: -220, yaw: 1.2 },
     { kind: 'launch', x: 96, z: -186, yaw: 2.2, paint: 0 },
     { kind: 'launch', x: 58, z: -204, yaw: 1.7, paint: 1 },
     { kind: 'cruiser', x: 118, z: -232, yaw: 2.6, paint: 2 },

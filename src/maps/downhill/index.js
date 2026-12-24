@@ -59,6 +59,7 @@ import { downhillDocument } from './yard.js';
 import { skinOf, wornOf } from './skin.js';
 import { cel } from '../city/vendored/core/toon.js';
 import { drawBalls, drawHill, drawPines, drawRocks, paintNoise } from './nature.js';
+import { boardArt, boardPartners } from '../../art/partnerboard.js';
 import { drawBarriers } from './barriers.js';
 import { liftOver, sightOf } from './sight.js';
 import { buildConfetti } from './confetti.js';
@@ -440,6 +441,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   });
   const town = id === 'dhsteps';
   const doing = real ? real.doing : (town ? ['Building the houses', 'Laying the cobbles', 'Hanging the banners'] : ['Raising the mountain', 'Digging the trail', 'Planting the hillside']);
+  /* who has the boards, whose pictures come while the rest is built */
+  const sellers = boardPartners(id);
+  const logos = boardArt(sellers);
   await step(0.02, doing[0]);
   const map = await buildBuilt(shell, (f) => onProgress && onProgress(0.02 + f * 0.55), {
     ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: [], inkFacets: false, sky,
@@ -524,7 +528,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
 
   await step(0.7, doing[2]);
   /* THE BARRIERS' VINYL, one mesh, and THE CROWD near the camera. */
-  const vinyl = drawBarriers(THREE, cel, wornOf, I, id, low, qid === 'medium' ? 1.5 : 2, real ? name : '');
+  const vinyl = drawBarriers(THREE, cel, wornOf, I, id, low, qid === 'medium' ? 1.5 : 2, real ? name : '', { list: sellers, art: await logos });
   map.scene.add(vinyl.mesh);
   const crowd = I.people.length ? buildCrowd(I.people, course, low, real && tier === 'medium' ? 110 : undefined) : null;
   if (crowd) {
@@ -625,7 +629,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   };
   const stats = map.stats;
   map.stats = () => ({
-    ...(stats ? stats() : {}), palette, near: near ? near.stats() : null, riders: riders.stats(), barriers: vinyl.triangles, growth: growth.stats(), crowd: crowd ? crowd.stats() : null, ...(real ? real.stats() : {}),
+    ...(stats ? stats() : {}), palette, sold: vinyl.sold, near: near ? near.stats() : null, riders: riders.stats(), barriers: vinyl.triangles, growth: growth.stats(), crowd: crowd ? crowd.stats() : null, ...(real ? real.stats() : {}),
   });
 
   /* THE GAME, for the shell (filmFeed in src/main.js): the judge, which

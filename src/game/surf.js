@@ -27,7 +27,8 @@
  *   pitch forward  weight on the front foot, faster     back  stall
  *   throttle       up is a crouch, let down it is a spring, and in the air up
  *                  again is a hand on the board
- * and on a keyboard A and D, W, S and Space.
+ * and on a keyboard A and D, W, S and Space. The Controls page moves any of a
+ * pad's buttons and any key to another (../input/bodyhands.js reads them).
  *
  * This file is part of WebFPVSimulator.
  *
@@ -56,6 +57,7 @@ import {
 } from './surfjudge.js';
 import { GOALS, SurfGoals } from './surfgoals.js';
 import { SHOTS, planEdit } from './surfedit.js';
+import { bodyButtons, kindName } from './lesson.js';
 import { MOVES, SurfLesson } from './surflesson.js';
 import { SurfSound } from './surfsound.js';
 import { KITS } from '../maps/surf/surfer.js';
@@ -68,9 +70,12 @@ import { LOCKED_GO, locked, offer, tracksOf } from '../share/steamlock.js';
 import { tr, translating, trf } from '../i18n/i18n.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make, resultActs, sheetLook } from '../ui/gamesheet.js';
+import { mini } from './minievents.js';
 import {
   closePadRow, padFaces, padRowKey, standardPad,
 } from '../ui/padkeys.js';
+import { BodyHands, HIT } from '../input/bodyhands.js';
+import { controlsRow } from '../input/rig.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 const SIZE_IDS = Object.keys(SIZES);
@@ -89,6 +94,27 @@ const CAM_NAMES = { chase: 'Bot quad', board: 'Your own eyes' };
 const KIT_NAMES = ['Sunrise', 'Plum', 'Tangerine', 'Blossom', 'Lemon', 'Paper'];
 /* Which way round a hand is said on a wave that breaks to the left. */
 const OTHER = { left: 'right', right: 'left' };
+/* A hand of the lesson's: what it is on the glass, on a radio, and by the name
+ * the Controls page has for it (src/input/rig.js). */
+const ON_GLASS = {
+  go: 'Speed', back: 'Stall', left: 'Left', right: 'Right', crouch: 'Pop',
+};
+const ON_RADIO = {
+  go: 'Stick forward', back: 'Stick back', left: 'Stick left', right: 'Stick right', crouch: 'Throttle up',
+};
+const RIGGED = {
+  go: 'gas', back: 'brake', left: 'left', right: 'right', crouch: 'hand',
+};
+/* How long one breath of the water under the board lasts in a pad, ms: a new
+ * one is asked for when the last is over, seven or eight a second. And how long
+ * the sea holds on to somebody it has taken off. */
+const BUZZ_MS = 120;
+const HELD_MS = 1900;
+/* How fast down is a drop and not only trim, m/s, and how hard round is a rail
+ * in the water, m/s2. A bot's wave is under both of these for two thirds of it,
+ * and at 6 and 27 where it is steepest and hardest. */
+const DROP_V = 1.8;
+const RAIL_G = 9;
 /* What a mark is called. Never by a word that is also a size of wave: "HEAVY"
  * on a day called Heavy said nothing. */
 const MARK_SAYS = [[9.5, 'PERFECT'], [8, 'HUGE'], [6, 'FIRING'], [4, 'SOLID'], [2, 'NOT BAD'], [0, 'PADDLE BACK']];
@@ -370,6 +396,9 @@ export class Surf {
     /* the surfer as the world has them (seen) */
     this.W = {};
     this.people = at.bikes;
+    this.hands = new BodyHands('surf');
+    /* the shell leaves a surfer's own keys to them by this (main.js) */
+    this.rig = this.hands.rig;
     this.sticks = {
       steer: 0, drive: 0, stall: 0, pop: false,
     };
@@ -571,15 +600,15 @@ export class Surf {
   /* The pilot's own word for a hand: a key, a button or a stick. */
   hand(name) {
     const key = this.model.dir < 0 ? OTHER[name] || name : name;
+    if (this.hasTouch) {
+      return ON_GLASS[key];
+    }
+    const H = this.hands;
     const pad = this.pad === undefined ? standardPad() : this.pad;
-    const way = this.hasTouch ? 0 : (this.keyHands || !(this.stickSeen || pad) ? 1 : (pad ? 3 : 2));
-    return {
-      go: ['Speed', 'W', 'Stick forward', 'RT'],
-      back: ['Stall', 'S', 'Stick back', 'LT'],
-      left: ['Left', 'A', 'Stick left', 'Stick left'],
-      right: ['Right', 'D', 'Stick right', 'Stick right'],
-      crouch: ['Pop', 'Space', 'Throttle up', padFaces(pad).a],
-    }[key][way];
+    if (this.keyHands || !(this.stickSeen || pad)) {
+      return H.word('keys', RIGGED[key]) || '-';
+    }
+    return H.from === 'stick' || pad ? H.word(H.from === 'stick' ? 'stick' : 'pad', RIGGED[key]) || '-' : ON_RADIO[key];
   }
 
   /* The same in the pilot's language. What is written on the water while
@@ -889,6 +918,9 @@ export class Surf {
     }
     const steered = m.hands > 0.15;
     this.steered = this.steered || steered;
+    mini({
+      game: 'surf', kind: 'wave', track: this.course.id, mark: v, tube: this.card.tube, fell, made: m.made, size: this.at.brk.size.id, mode: this.mode,
+    });
     this.won('on', {
       list: this.card.list, mark: v, tube: this.card.tube, fell, made: m.made, full: this.filled, size: this.at.brk.size.id, mode: this.mode, steered,
     });
@@ -1104,6 +1136,9 @@ export class Surf {
     this.result = {
       total: h.total, counted: h.counted, was, pb, place, mode: this.mode, best: this.bests[key] || 0, sizeId: this.at.brk.size.id, size: this.at.brk.size.name, top: this.top || 0, tube: this.tubeS || 0,
     };
+    mini({
+      game: 'surf', kind: 'heat', track: this.course.id, total: h.total, place, pb, size: this.at.brk.size.id, mode: this.mode, falls: this.falls, tube: this.tubeS || 0, alone: !this.shared,
+    });
     this.won('heat', {
       total: h.total, place, alone: !this.shared, falls: this.falls, size: this.at.brk.size.id, mode: this.mode, steered: this.steered,
     });
@@ -1189,6 +1224,7 @@ export class Surf {
 
   /* Whatever page is up is put away. */
   shutPages() {
+    this.hands.shut();
     if (this.setup) {
       this.setup.close();
       this.setup = null;
@@ -1296,7 +1332,7 @@ export class Surf {
     }
     if (!this.onEscape) {
       this.onEscape = (e) => {
-        if (e.code === 'Escape' && (this.edit || this.shared) && !this.paused && !this.busy()) {
+        if (e.code === 'Escape' && (this.edit || this.shared) && !this.paused && !this.busy() && !this.hands.paging) {
           e.preventDefault();
           e.stopImmediatePropagation();
           this.setup.key('Escape');
@@ -1361,20 +1397,72 @@ export class Surf {
             this.camMode = this.camMode === 'board' ? 'chase' : 'board';
           },
         },
+        ...(this.hasTouch && !standardPad() ? [] : [controlsRow(this.rig, null, () => this.controls(), this.hands.kind() === 'keys' && !this.rig.cfg.use && Boolean(this.env.keyboard) && !this.env.keyboard())]),
       ],
       go: { label: shut ? LOCKED_GO : 'Surf', act: () => this.surf() },
       more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
-      keys: this.controls(),
+      keys: this.controlsSaid(),
+      howto: this.howTo(shut),
     };
   }
 
+  /* Every button there is, and the lesson from its first card again, a press
+   * from the set up page: the page every one of these games has (./lesson.js). */
+  howTo(shut) {
+    const pad = this.hands.pad();
+    const kind = this.keyHands ? 'keys' : this.hands.kind();
+    const who = kind !== 'keys' || this.keyHands ? kind
+      : (this.hasTouch ? 'touch' : (this.env.keyboard && !this.env.keyboard() ? 'radio' : 'keys'));
+    const again = this.rig.word('restart', kind);
+    return {
+      kind: kindName(who),
+      list: () => bodyButtons(this.rig, 'surf', who, {
+        restart: again && (who === 'pad' || who === 'stick') ? trf('Hold {0}', tr(again)) : '',
+      }),
+      learn: this.shared || shut ? null : () => {
+        this.prefs[this.mode === 'manual' ? 'learntHand' : 'learnt'] = [];
+        if (this.mode === 'manual') {
+          this.prefs.learnt = [];
+        }
+        this.savePrefs();
+        this.teach();
+        this.surf();
+      },
+      skip: null,
+      change: this.hasTouch && !pad ? null : () => this.controls(),
+    };
+  }
+
+  /* The Controls page, over the pause (`then`, main.js) or over the set up page. */
+  controls(then) {
+    const { setup } = this;
+    this.hands.page(this.env.root || this.hud.box, then ? null : setup, () => {
+      if (then) {
+        then();
+      } else if (setup && setup === this.setup) {
+        setup.draw();
+      }
+    });
+  }
+
   /* The controls, for the hands this player has. */
-  controls() {
+  controlsSaid() {
     if (this.hasTouch) {
       return 'Drag on the left to steer. Speed lets go of the rope, then goes faster. Stall slows you for a barrel. Hold Pop and let go to jump.';
     }
+    const H = this.hands;
+    const kind = H.kind();
+    if (H.own(kind)) {
+      /* where they have put them, and not where they were */
+      const keyed = kind === 'keys';
+      const again = this.rig.word('restart', kind);
+      return [
+        this.rig.hints(kind, 'gas', 'brake', ...(keyed ? ['left', 'right'] : ['steer']), 'hand'),
+        [this.rig.hints(kind, ...(keyed ? ['restart'] : []), 'view'), again && !keyed ? trf('Hold {0}: {1}', tr(again), tr('Start again')) : ''].filter(Boolean).join(', '),
+      ].filter(Boolean).join('\n');
+    }
     const g = standardPad();
-    if (g && !this.keyHands) {
+    if (g && kind === 'pad' && !this.keyHands) {
       const F = padFaces(g);
       return trf('Left stick steers. RT lets go of the rope, then goes faster. LT slows you for a barrel. Hold {0} and let go to jump. RB is the camera, {1} held starts again.', F.a, F.y);
     }
@@ -1627,6 +1715,11 @@ export class Surf {
     if (this.hud && !this.hud.panel.hidden && padRowKey(code)) {
       return true;
     }
+    return this.does(this.rig.canon(code));
+  }
+
+  /* On the water, by the key a thing came on. */
+  does(code) {
     switch (code) {
       case 'KeyR':
         this.restart();
@@ -1649,6 +1742,7 @@ export class Surf {
   }
 
   restart() {
+    this.hands.still();
     if (this.screen) {
       this.screen.dispose();
       this.screen = null;
@@ -1666,39 +1760,48 @@ export class Surf {
 
   read(ch) {
     const st = this.sticks;
-    const K = this.env.keys ? this.env.keys() : null;
-    const has = (a, b) => Boolean(K && (K.has(a) || K.has(b)));
-    const up = has('KeyW', 'ArrowUp');
-    const dn = has('KeyS', 'ArrowDown');
-    const lf = has('KeyA', 'ArrowLeft');
-    const rt = has('KeyD', 'ArrowRight');
-    const sp = Boolean(K && K.has('Space'));
-    if (up || dn || lf || rt || sp || this.keyHands) {
+    const H = this.hands;
+    const keyboard = Boolean(this.env.keyboard) && this.env.keyboard();
+    /* what nothing else may surf with, where the surfer has said so */
+    const lock = H.locked();
+    const k = H.keys((!lock || lock === 'keys') && this.env.keys ? this.env.keys() : null);
+    if (k.any || this.keyHands || lock === 'keys') {
       /* the keyboard's hands until a stick is moved: the quad's channels
        * follow the same keys and would answer twice */
       this.keyHands = true;
-      const way = (rt ? 1 : 0) - (lf ? 1 : 0);
+      const way = (k.right ? 1 : 0) - (k.left ? 1 : 0);
       if (way !== this.keyWay) {
         this.keyWay = way;
         this.keyFrom = this.t;
       }
       st.steer = this.mode === 'manual' ? keyHand(way, this.t - this.keyFrom) : way;
-      st.drive = up ? 1 : 0;
-      st.stall = dn ? 1 : 0;
-      st.pop = sp;
-      if (!(up || dn || lf || rt || sp) && ((this.env.keyboard && !this.env.keyboard()) || this.padOn())) {
+      st.drive = k.up ? 1 : 0;
+      st.stall = k.down ? 1 : 0;
+      st.pop = k.hand;
+      if (!k.any && lock !== 'keys' && ((this.env.keyboard && !keyboard) || H.moved())) {
         this.keyHands = false;
       }
     } else {
-      st.steer = Math.abs(ch.roll) > 0.04 ? clamp(ch.roll, -1, 1) : 0;
-      this.stickSeen = this.stickSeen || Math.abs(ch.roll) > 0.3 || Math.abs(ch.pitch) > 0.3;
-      st.drive = ch.pitch < -0.12 ? Math.min(1, -ch.pitch * 1.15) : 0;
-      st.stall = ch.pitch > 0.12 ? Math.min(1, ch.pitch * 1.15) : 0;
-      if (ch.throttle < 0.55) {
-        this.legs = true;
+      const P = H.read();
+      this.pad = H.at;
+      if (H.deaf(keyboard) || H.from === 'stick' || (P && H.rightOwn)) {
+        st.steer = 0;
+        st.drive = 0;
+        st.stall = 0;
+        st.pop = false;
+      } else {
+        st.steer = Math.abs(ch.roll) > 0.04 ? clamp(ch.roll, -1, 1) : 0;
+        this.stickSeen = this.stickSeen || Math.abs(ch.roll) > 0.3 || Math.abs(ch.pitch) > 0.3;
+        st.drive = ch.pitch < -0.12 ? Math.min(1, -ch.pitch * 1.15) : 0;
+        st.stall = ch.pitch > 0.12 ? Math.min(1, ch.pitch * 1.15) : 0;
+        if (ch.throttle < 0.55) {
+          this.legs = true;
+        }
+        st.pop = Boolean(this.legs) && ch.throttle > 0.7;
       }
-      st.pop = Boolean(this.legs) && ch.throttle > 0.7;
-      this.readPad(st);
+      if (P) {
+        this.padHands(st, P);
+      }
     }
     if (this.hasTouch) {
       const T = this.touch;
@@ -1714,7 +1817,7 @@ export class Surf {
      * steep one, it stopped the board in half a second, and the water took
      * whoever had only meant to wait up and over with it. In the air it is a
      * flip, and at once. */
-    if (!dn && !(this.hasTouch && this.touch.stall)) {
+    if (!k.down && !(this.hasTouch && this.touch.stall)) {
       this.footFrom = this.t;
     } else if (this.mode === 'manual' && this.model.state === 'ride') {
       st.stall = keyHand(1, this.t - this.footFrom);
@@ -1740,49 +1843,47 @@ export class Surf {
    * the right trigger goes and the left one slows, A is the legs. The right
    * stick still does what the quad's does, for whoever came from flying.
    */
-  readPad(st) {
-    const g = standardPad();
-    this.pad = g;
-    if (!g) {
-      return;
+  padHands(st, P) {
+    if (P.x !== 0) {
+      st.steer = P.x;
     }
-    const v = (i) => (g.buttons[i] ? g.buttons[i].value : 0);
-    const x = g.axes[0] || 0;
-    const a = Math.max(0, Math.abs(x) - 0.12) / 0.88;
-    if (a > 0) {
-      /* finer round the middle, all of it at the end */
-      st.steer = Math.sign(x) * Math.min(1, 0.6 * a + 0.45 * a * a);
-    }
-    st.drive = Math.max(st.drive, v(7) > 0.08 ? v(7) : 0);
-    st.stall = Math.max(st.stall, v(6) > 0.08 ? v(6) : 0);
+    st.drive = Math.max(st.drive, P.gas);
+    st.stall = Math.max(st.stall, P.stop);
     /* the left stick is the quad's throttle too, and pushing it is no jump */
-    st.pop = v(0) > 0.5;
-    if (a > 0 || v(7) > 0.08 || v(6) > 0.08 || v(0) > 0.5) {
+    st.pop = P.hand;
+    if (P.x !== 0 || P.gas > 0 || P.stop > 0 || P.hand) {
       this.stickSeen = true;
     }
-  }
-
-  /* Somebody has a hand on it. */
-  padOn() {
-    const g = standardPad();
-    return Boolean(g && (Math.abs(g.axes[0] || 0) > 0.4 || [0, 6, 7].some((i) => g.buttons[i] && g.buttons[i].value > 0.3)));
   }
 
   /* Its buttons that are a press: the camera, and the heat again for Y held.
    * One that was down when a page went is not one. */
   padPress(dtMs, off) {
-    const g = this.pad;
-    if (!g || this.keyHands || off) {
-      this.padCam = true;
+    const H = this.hands;
+    if (this.keyHands || !H.from) {
+      H.forget();
       this.padY = -1;
       return;
     }
-    const on = (i) => Boolean(g.buttons[i] && g.buttons[i].pressed);
-    if (on(5) && !this.padCam) {
+    const hits = H.take();
+    if (off) {
+      this.padY = -1;
+      if (hits & HIT.pause && this.paused && this.env.menu && !H.paging) {
+        /* a button of the surfer's own that paused it goes on again */
+        this.env.menu('Escape');
+      }
+      return;
+    }
+    if (hits & HIT.view) {
       this.toggleCam();
     }
-    this.padCam = on(5);
-    if (!on(3)) {
+    if (hits & HIT.help) {
+      this.toggleMode();
+    }
+    if (hits & HIT.pause && this.env.pause) {
+      this.env.pause();
+    }
+    if (!H.out.again) {
       this.padY = 0;
     } else if (this.padY >= 0) {
       this.padY += dtMs;
@@ -1964,6 +2065,11 @@ export class Surf {
     const st = this.read(ch);
     const dt = Math.min(100, dtMs) / 1000;
     this.paused = paused;
+    /* a pad shakes for whoever is on a board and for nobody else */
+    this.hands.live = !paused && !this.edit && !this.setup && (this.state === 'tow' || this.state === 'ride' || this.state === 'over');
+    if (!this.hands.live) {
+      this.hands.still();
+    }
     if (this.hud) {
       this.hud.box.classList.toggle('is-paused', paused);
     }
@@ -2011,6 +2117,7 @@ export class Surf {
       }
       this.did.length = 0;
       this.noteMs -= dtMs;
+      this.buzz();
     }
     if (this.state !== 'rival') {
       this.show();
@@ -2274,7 +2381,15 @@ export class Surf {
       this.pumpMs = 700;
       this.rumble(0.2, 0.5, 90);
     } else if (what === 'carve') {
-      this.rumble(0.25, 0.4, 110);
+      /* off the lip it is the lip that hits back */
+      const lip = clamp((m.high - 0.55) * 3, 0, 1);
+      this.rumble(0.25 + 0.4 * lip, 0.4 + 0.2 * lip, 110 + 60 * lip);
+    } else if (what === 'bottom') {
+      this.rumble(0.45, 0.25, 170);
+    } else if (what === 'lip') {
+      this.rumble(0.3, 0.55, 100);
+    } else if (what === 'spat') {
+      this.rumble(0.5, 0.7, 280);
     }
     if (S) {
       const hard = what === 'land' ? clamp(m.hit / 12, 0, 1) : clamp(m.rel / 20, 0, 1);
@@ -2319,16 +2434,43 @@ export class Surf {
   }
 
   rumble(strong, weak, ms) {
-    if (typeof navigator === 'undefined' || !navigator.getGamepads || this.keyHands) {
+    if (!this.keyHands) {
+      this.hands.rumble(strong, weak, ms);
+    }
+  }
+
+  /*
+   * WHAT THE WATER DOES TO THE BOARD, in the hands: the drop, the chop that
+   * comes up through it with the speed, the rail in a hard turn, the hollow
+   * roar of a barrel, and after a fall the sea rolling them over until it lets
+   * go. Quiet, so that what happens is felt over it, and nothing at all in the
+   * air. It waits for whatever was asked for last to be over.
+   */
+  buzz() {
+    const H = this.hands;
+    const m = this.model;
+    if (this.keyHands || !H.live || !H.calm) {
       return;
     }
-    for (const pad of navigator.getGamepads()) {
-      const a = pad && pad.vibrationActuator;
-      if (a && a.playEffect) {
-        a.playEffect('dual-rumble', {
-          startDelay: 0, duration: ms, weakMagnitude: Math.min(1, weak), strongMagnitude: Math.min(1, strong),
-        }).catch(() => {});
+    let strong = 0;
+    let weak = 0;
+    if (m.state === 'down') {
+      const left = clamp(1 - m.downMs / HELD_MS, 0, 1);
+      strong = 0.8 * left * (0.7 + 0.3 * Math.sin(this.t * 9));
+      weak = 0.5 * left;
+    } else if (m.state === 'ride' && this.state === 'ride') {
+      const chop = 0.5 + 0.5 * Math.sin(this.t * 23) * Math.sin(this.t * 7.3);
+      const drop = clamp((-m.vy - DROP_V) / 4.5, 0, 1);
+      const rail = clamp((Math.abs(m.yaw) * m.rel - RAIL_G) / 18, 0, 1);
+      weak = 0.16 * clamp((m.rel - 9) / 14, 0, 1) * chop + 0.12 * drop;
+      strong = 0.3 * drop + 0.3 * rail;
+      if (m.tube > 0) {
+        strong = Math.max(strong, 0.16 + 0.1 * chop);
+        weak = Math.max(weak, 0.14);
       }
+    }
+    if (strong + weak > 0.03) {
+      H.rumble(strong, weak, BUZZ_MS);
     }
   }
 
@@ -3279,6 +3421,7 @@ export class Surf {
   }
 
   dispose() {
+    this.hands.dispose();
     if (this.screen) {
       this.screen.dispose();
       this.screen = null;

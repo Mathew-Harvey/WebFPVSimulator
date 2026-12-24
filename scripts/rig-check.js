@@ -25,12 +25,14 @@
  * one job, in both games; that what was kept is read whatever it is; that a
  * thing pulled out, asleep or plugged in twice does what a driver expects;
  * and that nothing presses a pedal nobody has touched. The page itself is
- * the mini games' check (minigames-check.js, part controls).
+ * the mini games' check (minigames-check.js, part controls, and keys-ride and
+ * keys-surf for the bikes and the surf).
  */
 
 import {
-  ACTIONS, FRESH_RIG, MENU, Rig, actionOf, actionsFor, bindName, cleanBinds, drivenWith, isSony, keyName, kindOf, menuPress, padSources, plainName, putOn, steerOf, usualStick, valueOf,
+  ACTIONS, FRESH_RIG, MENU, Rig, actionOf, actionsFor, bindName, cleanBinds, drivenWith, isSony, keyName, kindOf, kindsFor, menuPress, padSources, plainName, putOn, steerOf, usualStick, valueOf,
 } from '../src/input/rig.js';
+import { BodyHands, HIT } from '../src/input/bodyhands.js';
 import { Learn, LearnRange, LearnTurn } from '../src/input/learn.js';
 import { FRESH, Wheel } from '../src/input/wheel.js';
 import { FakeBase, fakeNavigator } from './fakewheel.js';
@@ -617,9 +619,216 @@ console.log('being shown, by moving it');
   }
 }
 
+console.log('a bike and a board');
+/* What the two of them did with a pad before anything on it could be moved,
+ * written out as it was, buttons by their numbers. */
+const past = (v, d) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d));
+const WAS = {
+  ride: (p) => {
+    const x = past(p.axes[0], 0.07);
+    return {
+      x: x * (0.6 + 0.4 * Math.abs(x)), gas: past(p.buttons[7].value, 0.03), stop: past(p.buttons[6].value, 0.03), hand: p.buttons[0].value > 0.5, whip: Math.abs(p.axes[2]) > 0.25 ? p.axes[2] : 0,
+    };
+  },
+  surf: (p) => {
+    const a = Math.max(0, Math.abs(p.axes[0]) - 0.12) / 0.88;
+    const v = (i) => (p.buttons[i].value > 0.08 ? p.buttons[i].value : 0);
+    return {
+      x: Math.sign(p.axes[0]) * Math.min(1, 0.6 * a + 0.45 * a * a), gas: v(7), stop: v(6), hand: p.buttons[0].value > 0.5, whip: 0,
+    };
+  },
+};
+/* The page's own navigator is what the hands ask for a pad that nobody picked. */
+const plug = (n) => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: n });
+const bodyOf = (game, n = nav(), kept = null) => {
+  plug(n);
+  const cars = { cfg: { pad: { shake: 1 } }, save() {} };
+  const R = new Rig(shelf(kept), {
+    navigator: n, page: null, now: () => 0, game, shaken: cars,
+  });
+  return { R, H: new BodyHands(game, R), cars };
+};
+for (const game of ['ride', 'surf']) {
+  const p = xbox();
+  const { H } = bodyOf(game, nav(p));
+  H.read();
+  let far = 0;
+  let where = '';
+  for (let i = 0; i <= 200; i += 1) {
+    const v = i / 100 - 1;
+    p.axes[0] = v;
+    p.axes[2] = -v;
+    set(p, 7, Math.abs(v));
+    set(p, 6, 1 - Math.abs(v));
+    set(p, 0, i % 2);
+    const was = WAS[game](p);
+    const is = H.read();
+    for (const k of Object.keys(was)) {
+      const d = Math.abs(Number(was[k]) - Number(is[k]));
+      if (d > far) {
+        far = d;
+        where = `${k} at ${v}: ${was[k]} was, ${is[k]} is`;
+      }
+    }
+  }
+  ok(`${game}: a pad nobody has set up is what it was, all the way across`, far < 1e-9, where);
+  const said = [];
+  for (const [i, bit] of [[5, HIT.view], [3, 0], [1, 0], [2, 0], [4, 0], [9, 0]]) {
+    set(p, i);
+    H.read();
+    said.push(H.take() === bit);
+    set(p, i, 0);
+    H.read();
+  }
+  ok(`${game}: the right shoulder is the camera, and Start is left to the game's own pause`, said.every(Boolean), said.join());
+  set(p, 3);
+  ok(`${game}: and Y is start again`, H.read().again === true);
+  const on = (...c) => ({ ...H.keys(down(...c)) });
+  const both = (id, ...c) => c.every((k) => on(k)[id]) && Object.values(on(c[0])).filter(Boolean).length === 2;
+  ok(`${game}: the keys are the ones they were`, both('up', 'KeyW', 'ArrowUp') && both('down', 'KeyS', 'ArrowDown') && both('left', 'KeyA', 'ArrowLeft') && both('right', 'KeyD', 'ArrowRight') && both('hand', 'Space') && (game === 'surf' || (both('whipL', 'KeyQ') && both('whipR', 'KeyE'))) && !on('KeyX').any && !H.keys(null).any);
+  const { R } = bodyOf(game);
+  ok(`${game}: and so are the letters`, ['KeyV', 'KeyR', 'KeyM', ...(game === 'ride' ? ['KeyC', 'KeyG'] : [])].every((c) => R.canon(c) === c) && R.pauseKeys() === null);
+  const twice = [];
+  for (const kind of ['keys', 'pad']) {
+    const seen = new Set();
+    for (const a of actionsFor(kind, game)) {
+      for (const b of R.on(kind, a.id)) {
+        const k = kind + JSON.stringify(b);
+        if (seen.has(k)) {
+          twice.push(k);
+        }
+        seen.add(k);
+      }
+    }
+  }
+  const u = Object.values(usualStick('x', game)).map((b) => JSON.stringify(b));
+  ok(`${game}: nothing has two jobs as it comes, on a joystick either`, twice.length === 0 && new Set(u).size === u.length, twice.join());
+  ok(`${game}: no wheel to turn and no mouse`, kindsFor(game).map((k) => k.id).join() === 'pad,stick,keys');
+}
+for (const game of ['ride', 'surf']) {
+  const p = xbox();
+  const { R, H } = bodyOf(game, nav(p));
+  R.bind('keys', 'hand', 'KeyF', 0);
+  ok(`${game}: a key moved does it, the next time it is looked at`, H.keys(down('KeyF')).hand && !H.keys(down('Space')).hand);
+  ok(`${game}: and is said`, H.word('keys', 'hand') === 'F' && H.own('keys') && !H.own('pad'), H.word('keys', 'hand'));
+  const lost = R.bind('keys', 'view', 'KeyW', 0);
+  ok(`${game}: a key that had a job has the new one and not the old, and that is said`, lost && lost.id === 'gas' && R.canon('KeyW') === 'KeyV' && !H.keys(down('KeyW')).up && H.keys(down('ArrowUp')).up && R.pauseKeys() !== null, JSON.stringify(lost));
+  R.bind('pad', 'hand', { button: 2 }, 0);
+  set(p, 0);
+  const a = H.read().hand;
+  set(p, 0, 0);
+  set(p, 2);
+  ok(`${game}: a button moved does it, and the old one does not`, H.read().hand && !a);
+  set(p, 2, 0);
+  R.bind('pad', 'gas', { axis: 3, from: 0, to: -1 }, 0);
+  p.axes[3] = -1;
+  set(p, 7);
+  H.read();
+  p.axes[3] = 0;
+  const idle = H.read().gas;
+  p.axes[3] = -1;
+  ok(`${game}: a stick pushed forward can be the trigger`, H.read().gas === 1 && idle === 0);
+  p.axes[3] = 0;
+  const { H: H2, R: R2 } = bodyOf(game, nav(p), R.store.kept);
+  set(p, 2);
+  ok(`${game}: it is there the next time`, H2.keys(down('KeyF')).hand && H2.read().hand && R2.canon('KeyW') === 'KeyV');
+  R2.cfg.keys.binds = {};
+  R2.cfg.pad.binds = {};
+  R2.save();
+  set(p, 2, 0);
+  set(p, 0);
+  ok(`${game}: and put back it is as it came`, H2.keys(down('Space')).hand && !H2.keys(down('KeyF')).hand && H2.read().hand && !R2.changed('keys') && !R2.changed('pad'));
+  for (const k of [null, 5, 'no', [], { use: 'wheel' }, { use: 'mouse' }, { keys: { binds: { hand: 'KeyF', gas: [7], no: ['KeyP'] } }, pad: { binds: { hand: [{ button: 'x' }], steer: 3 }, dead: 'x' }, stick: { binds: { steer: null } } }]) {
+    const { R: Q, H: J } = bodyOf(game, nav(xbox()), k);
+    ok(`${game}: whatever was kept can be read: ${JSON.stringify(k)}`, Q.cfg.use === '' && J.keys(down('KeyA')).left && Number.isFinite(J.read().x));
+  }
+}
+{
+  const { R } = bodyOf('ride');
+  const { R: S } = bodyOf('surf');
+  R.bind('keys', 'hand', 'KeyF', 0);
+  ok('what a bike is ridden with is not what a board is', S.codes('hand')[0] === 'Space');
+  const q = bodyOf('surf');
+  q.R.shake = 0;
+  ok('but how hard a pad shakes is one thing for every game', q.cars.cfg.pad.shake === 0 && q.R.shake === 0);
+}
+{
+  /* the lever is the pedal and the brake, and nothing drives until it is set up */
+  const p = thing(FLIGHT, 6, 16);
+  const { R, H } = bodyOf('ride', nav(p));
+  ok('a joystick nobody has set up is nobody\'s', H.read() === null && H.kind() === 'keys');
+  R.cfg.stick.binds = usualStick(FLIGHT, 'ride');
+  R.save();
+  p.axes[0] = 1;
+  p.axes[1] = -1;
+  set(p, 0);
+  const o = { ...H.read() };
+  ok('and one set up rides', H.from === 'stick' && o.x === 1 && o.gas === 1 && o.stop === 0 && o.hand, JSON.stringify(o));
+  R.cfg.stick.binds = putOn(R.cfg.stick.binds, 'whip', { dev: FLIGHT, axis: 5, way: 1, mid: 0 }, 'stick', 'ride').binds;
+  R.save();
+  p.axes[5] = -1;
+  ok('with a twist of it for the whip', H.read().whip === -1);
+  p.connected = false;
+  ok('pulled out, it lets go', H.read() === null);
+}
+{
+  const p = xbox();
+  const { R, H } = bodyOf('surf', nav(p));
+  let asked = [];
+  p.vibrationActuator = { playEffect: (n, o) => { asked.push(o); return Promise.resolve(); }, reset: () => { asked.push('stop'); return Promise.resolve(); } };
+  H.read();
+  H.rumble(0.8, 0.5, 4000);
+  ok('a pad that can shake does', asked.length === 1 && asked[0].strongMagnitude === 0.8 && !H.calm);
+  H.still();
+  ok('and stops when it is told to', asked[1] === 'stop' && H.calm);
+  asked = [];
+  H.live = false;
+  H.rumble(1, 1, 100);
+  H.live = true;
+  R.shake = 0;
+  H.rumble(1, 1, 100);
+  R.shake = 1;
+  p.vibrationActuator = null;
+  H.rumble(1, 1, 100);
+  ok('and is never asked while nobody rides, with it off, or where it cannot', asked.length === 0);
+}
+{
+  /* WHAT A FRAME OF IT COSTS. Said and not judged: a machine with three other
+   * things to do is no measure of anything. That nothing is made is judged. */
+  const p = xbox();
+  const { R, H } = bodyOf('ride', nav(p));
+  R.bind('keys', 'hand', 'KeyF', 0);
+  R.bind('pad', 'hand', { button: 2 }, 0);
+  const K = down('KeyW', 'KeyA');
+  const pads = globalThis.navigator.getGamepads;
+  let looks = 0;
+  globalThis.navigator.getGamepads = function () {
+    looks += 1;
+    return pads.call(this);
+  };
+  H.keys(K);
+  H.read();
+  ok('a frame asks the browser for its pads once', looks === 1, String(looks));
+  const run = (n) => {
+    const at = performance.now();
+    for (let i = 0; i < n; i += 1) {
+      p.axes[0] = (i % 100) / 100;
+      H.keys(K);
+      H.read();
+      H.take();
+    }
+    return ((performance.now() - at) * 1e3) / n;
+  };
+  run(2e5);
+  const us = run(2e5);
+  const slot = [H.keys(K), H.read()];
+  ok('and what it answers is the same two things every time', slot[0] === H.keys(K) && slot[1] === H.read());
+  console.log(`        ${us.toFixed(2)} microseconds a frame, keys and pad`);
+}
+
 console.log('what it is called');
 {
-  ok('a thing by the name on its box', plainName(XBOX) === 'Xbox 360 Controller' && plainName('046d-c24f-Logitech G29') === 'Logitech G29' && plainName(`${FLIGHT}#2`) === 'T.16000M' && plainName('') === 'USB device');
+  ok('a thing by the name on its box', plainName(XBOX) === 'Xbox 360 Controller' && plainName('Xbox 360 Controller (XInput STANDARD GAMEPAD)') === 'Xbox 360 Controller' && plainName('046d-c24f-Logitech G29') === 'Logitech G29' && plainName(`${FLIGHT}#2`) === 'T.16000M' && plainName('') === 'USB device');
   ok('a button by its number, or its letter on a pad', bindName({ button: 3 }) === 'Button 4' && bindName({ button: 3 }, { pad: true }) === 'Y' && bindName({ axis: 5, hat: -1 }) === 'Direction pad up' && bindName(null) === '');
 }
 

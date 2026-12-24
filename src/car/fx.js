@@ -447,12 +447,15 @@ function cloud() {
   return t;
 }
 
+/* A tyre's line: blacker at its two edges, where a tyre on its shoulder bears,
+ * and with an edge as sharp as a pen's. Four corners to a piece of it, so which
+ * side one is on is its number. */
 const SKID_VERT = /* glsl */ `
   attribute float dark;
-  varying float vDark;
+  varying vec2 vDark;
   #include <fog_pars_vertex>
   void main() {
-    vDark = dark;
+    vDark = vec2( dark, float( gl_VertexID % 2 ) * 2.0 - 1.0 );
     vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
@@ -460,10 +463,13 @@ const SKID_VERT = /* glsl */ `
 `;
 const SKID_FRAG = /* glsl */ `
   uniform vec3 uInk;
-  varying float vDark;
+  varying vec2 vDark;
   #include <fog_pars_fragment>
   void main() {
-    gl_FragColor = vec4( uInk, vDark );
+    float e = abs( vDark.y );
+    float px = fwidth( vDark.y );
+    float a = vDark.x * mix( 0.8, 1.3, smoothstep( 0.52 - px, 0.6 + px, e ) );
+    gl_FragColor = vec4( uInk, min( a, 0.9 ) );
     #include <colorspace_fragment>
     #include <fog_fragment>
   }
@@ -483,6 +489,12 @@ const SKID_FRAG = /* glsl */ `
 const THIN = '0.88';
 const PLUME = '1.3';
 const RIBS = 1400;
+/* A PLACE IS KNOWN BY ITS MARKS: somebody who drives there all evening leaves
+ * more of them than a car that goes by, by how many puffs it has. A thousand
+ * metres of sliding, and half of that on Low. */
+export const rubber = (most) => (most > 420 ? 5200 : 2600);
+/* and no piece of a line is shorter than this, m */
+const RIB = 0.36;
 /* how far a car goes between two of the small puffs at a tyre, m */
 const ROOT = 0.62;
 /* how a cloud comes over the lens and goes from it again, s, and the most of
@@ -517,9 +529,10 @@ export function smokeIn(night = 0) {
 
 export class CarFx {
   constructor({
-    light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true,
+    light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true, ribs = RIBS,
   } = {}) {
     this.most = most;
+    this.ribs = ribs;
     /* how long between two puffs of a tyre at its worst, s: as many as are kept
      * for as long as they live, two cars' worth. The driver's own come closer
      * together: they are seen from close behind, where a gap between two is a
@@ -634,12 +647,12 @@ export class CarFx {
 
     if (skids) {
       const s = new THREE.BufferGeometry();
-      this.sPos = new THREE.BufferAttribute(new Float32Array(RIBS * 12), 3);
-      this.sDark = new THREE.BufferAttribute(new Float32Array(RIBS * 4), 1);
+      this.sPos = new THREE.BufferAttribute(new Float32Array(this.ribs * 12), 3);
+      this.sDark = new THREE.BufferAttribute(new Float32Array(this.ribs * 4), 1);
       this.sPos.setUsage(THREE.DynamicDrawUsage);
       this.sDark.setUsage(THREE.DynamicDrawUsage);
-      const ix = new Uint16Array(RIBS * 6);
-      for (let i = 0; i < RIBS; i += 1) {
+      const ix = new Uint16Array(this.ribs * 6);
+      for (let i = 0; i < this.ribs; i += 1) {
         const v = i * 4;
         ix.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6);
       }
@@ -857,14 +870,14 @@ export class CarFx {
     const bz = z + rz * wide * 0.5;
     if (e.on) {
       const d = Math.hypot(x - e.x, z - e.z);
-      if (d < 0.24) {
+      if (d < RIB) {
         return;
       }
       if (d < 4) {
         const i = this.sNext;
-        this.sNext = (i + 1) % RIBS;
+        this.sNext = (i + 1) % this.ribs;
         this.sN += 1;
-        this.sAll = Math.min(RIBS, this.sAll + 1);
+        this.sAll = Math.min(this.ribs, this.sAll + 1);
         this.sPos.array.set([e.ax, e.y, e.az, e.bx, e.y, e.bz, ax, y, az, bx, y, bz], i * 12);
         this.sDark.array.set([e.dark, e.dark, dark, dark], i * 4);
       }
@@ -1009,20 +1022,20 @@ export class CarFx {
       }
     }
     if (this.sN > 0) {
-      this.sN = Math.min(this.sN, RIBS);
+      this.sN = Math.min(this.sN, this.ribs);
       this.sSent = this.sN;
-      const all = this.sN >= RIBS;
+      const all = this.sN >= this.ribs;
       for (let q = 0; q < 2; q += 1) {
         const a = q ? this.sDark : this.sPos;
         const w = q ? 4 : 12;
         a.clearUpdateRanges();
         if (!all) {
-          const from = (this.sNext - this.sN + RIBS) % RIBS;
-          if (from + this.sN <= RIBS) {
+          const from = (this.sNext - this.sN + this.ribs) % this.ribs;
+          if (from + this.sN <= this.ribs) {
             a.addUpdateRange(from * w, this.sN * w);
           } else {
-            a.addUpdateRange(from * w, (RIBS - from) * w);
-            a.addUpdateRange(0, (from + this.sN - RIBS) * w);
+            a.addUpdateRange(from * w, (this.ribs - from) * w);
+            a.addUpdateRange(0, (from + this.sN - this.ribs) * w);
           }
         }
         a.needsUpdate = true;
@@ -1044,7 +1057,7 @@ export class CarFx {
     }
     if (road && this.sMesh) {
       this.sDark.array.fill(0);
-      this.sN = RIBS;
+      this.sN = this.ribs;
       this.sSent = 0;
     }
   }

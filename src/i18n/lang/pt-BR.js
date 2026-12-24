@@ -2491,6 +2491,8 @@ export default {
 "a6ylev": "Show de fumaça",
 "1em1be2": "Tire A ou mais em uma corrida de drift.",
 "b56069": "Drift perfeito",
+"39hfzh": "Vire forte logo antes da borda para fazer um whip.",
+"1ihxbbs": "Vire forte logo antes da borda e a traseira da bike sai de lado no ar. Isso é um whip: endireite para pousar.",
 "yh23ph": "Tire S em uma corrida de drift.",
 "67xafi": "Sem mão na ajuda",
 "1dlbxz6": "Tire A ou mais com a Ajuda em Manual.",

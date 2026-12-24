@@ -2491,6 +2491,8 @@ export default {
 "a6ylev": "Rideau de fumée",
 "1em1be2": "Obtiens A ou mieux dans un run de drift.",
 "b56069": "Drift parfait",
+"39hfzh": "Tourne fort juste avant le bord pour faire un whip.",
+"1ihxbbs": "Tourne fort juste avant le bord et l'arrière du vélo part de travers en l'air. C'est un whip : remets-le droit pour te poser.",
 "yh23ph": "Obtiens S dans un run de drift.",
 "67xafi": "Sans l'aide",
 "1dlbxz6": "Obtiens A ou mieux avec l'Aide sur Manuel.",

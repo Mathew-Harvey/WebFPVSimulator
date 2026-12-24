@@ -2491,6 +2491,8 @@ export default {
 "a6ylev": "Espectáculo de humo",
 "1em1be2": "Saca una A o más en una tanda de derrape.",
 "b56069": "Derrape perfecto",
+"39hfzh": "Gira fuerte justo antes del borde para hacer un whip.",
+"1ihxbbs": "Gira fuerte justo antes del borde y la parte de atrás de la bici sale de lado en el aire. Eso es un whip: enderézala para aterrizar.",
 "yh23ph": "Saca una S en una tanda de derrape.",
 "67xafi": "Sin tocar la ayuda",
 "1dlbxz6": "Saca una A o más con la Ayuda en Manual.",

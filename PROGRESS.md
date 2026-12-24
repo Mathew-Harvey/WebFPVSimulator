@@ -83154,3 +83154,11 @@ CHECKS on this tree: check:surf 132 (two new: the card, and holding on), check:s
 surf, surffilm, surfsave, surftouch, hands-surf and tracks, together-shots surfroom, loud-check, lint preload, boot, quality, frame,
 reset and i18n. All passed. check:downhill was run on round A's tree after its entry said it had not been: 253 passed; not on this
 one. `npm run verify` was not run. gtring read 10.2 dB once in loud-check (10 is its limit) and 9.7 the next time.
+
+## 2026-12-24: the thirteenth version on `test`: the surf's third round, the menus' third
+
+Joined 402f9cc5 (menus) and 1984b843 (surf). On e748a0a7: verify 18 of 18 (check 1 cannot run here), check:surf, surfsolids, water, loud,
+downhill, logos, lists; thirteen scenes of minigames-check; together-shots door, host, surfroom and downhill; the lints. All passed. The
+board has the nine new covers and passes its npm test. On a real card: the bikes have no frame over 30 ms in the first 32 s on three
+tracks (12 runs), GT only when Race is pressed 0.2 s after the garage opens; the surf at a true 4K costs what it did, High 2.2 ms and
+Low 0.5, so the lighter sea program does not show on that card. Latency: no rise measured or counted.

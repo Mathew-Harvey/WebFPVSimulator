@@ -377,6 +377,11 @@ export function skyOver(scene, camera, { turn = 0, lift = 0 } = {}) {
       billows(o.geometry);
       o.renderOrder = 4;
       m.vertexShader = m.vertexShader.replace('gl_Position = projectionMatrix * mv;', `gl_Position = projectionMatrix * vec4( mv.xyz * ( ${far} / length( mv.xyz ) ), 1.0 );`);
+      /* a few of the depth's own steps in front of the dome, whatever a step
+       * is: beside a wall the lens comes down to a centimetre, a step out there
+       * is twenty odd metres, and the two of them were shreds of one another */
+      m.polygonOffset = true;
+      m.polygonOffsetUnits = -8;
       m.needsUpdate = true;
       o.rotation.y = turn;
       o.position.y = lift;

@@ -761,6 +761,11 @@ export function heapsLast(scene, camera, turn = 0) {
     const m = o.material;
     o.renderOrder = 4;
     m.vertexShader = m.vertexShader.replace(/gl_Position = projectionMatrix \* (\w+);/, (all, at) => `gl_Position = projectionMatrix * vec4( ${at}.xyz * ( ${(camera.far * 0.545).toFixed(1)} / length( ${at}.xyz ) ), 1.0 );`);
+    /* (a few of the depth's own steps in front of it: with the lens beside a
+     * wall a step out there is twenty metres, and the two came through each
+     * other in shreds) */
+    m.polygonOffset = true;
+    m.polygonOffsetUnits = -8;
     m.needsUpdate = true;
     o.parent.rotation.y = turn;
   });

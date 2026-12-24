@@ -84221,3 +84221,24 @@ Latency: none in a race. In practice with a ghost on the road, one draw more of 
 the garage instead of one at the line. One quad more a braking board. No GPU here.
 Checked on the tree joined with the release branch: `minigames-check` gt (three new), gtshots (one new), gttouch, gthours, `lint:preload`; gtload (one
 new on eleven tracks) just before the join. Not run: `npm run verify`.
+
+## 2026-12-24, 19:55Z: GT, night round N: a torn sky, a speed under a thumb, and a yellow flag for nothing
+
+- CLOUDS TORN TO SHREDS when the lens is close to a wall, on every circuit, in the film and with a quad, and the same on the bikes' tracks. There the
+  near plane comes down to a centimetre (`fpvNear`, `src/main.js`), one step of the depth buffer two kilometres out is then over twenty metres, and
+  the clouds stood fourteen in front of the dome. They stand eight steps in front of it now, whatever a step is (`polygonOffsetUnits`, in `skyOver`
+  and `heapsLast`). The new check draws the sky from both near planes on eleven tracks: 199 to 820 pixels differed on the base, none now.
+- HOW FAST, on the dash, had its first figure under the thumb and the horn of the wheel through any quick right hander. The gear, the speed and the
+  place are 18 of 384 to the right. Checked by asking what is between the eye and each figure, from the wheel straight to five degrees right and
+  fourteen left. My first check asked only with the wheel straight, and passed on the base too: it was no evidence until it turned the wheel.
+- YELLOW FLAG: CAR STOPPED AHEAD was shown for the ordinary queue into a first hairpin. A car is stopped after 1.2 seconds of it, not at once; one
+  facing the wrong way is still at once.
+- THE FILM'S SIDE CAMERA was so near that half the picture was one colour of paint. It stands half a metre further off: both wheels, the number and
+  the road.
+- LOOKED INTO AND LEFT: rivals at 15 to 25 km/h through the first hairpin of the first lap at Ardennes and Eifelwald Short, for two to four seconds a
+  car. One car alone takes them at 46. Each follower in a hairpin goes a little slower than the one before it (`driver.js`, `tight`), which adds up
+  over twelve, but with that eased or gone the queue was still there (1.4 to 2.6 s a car) and contacts went from 11 to as many as 29 in eight races.
+  It is twelve cars in one tight bend.
+- The random presser (`ride-monkey.js`) for 90 seconds on three circuits, and `ride-fuzz --game=gt` on nine: nothing broke.
+
+Latency: none. A fixed offset in the clouds' own draw, no draw or pass more; one number a car in the flag, asked ten times a second.

@@ -84401,3 +84401,15 @@ Checked on the tree joined with the release branch: `minigames-check` gt, gtshot
 tree, on the release branch and on mine alone: it cut a take before the take had begun, which a slow frame after the pause lets happen. It waits
 for the take now and passed twice. "Resuming leaves the view clear" failed among those too, cause not found; it prints what was up from now on. Not
 run: `npm run verify`.
+
+## 2026-12-24, 20:00Z: GT, night round O: tyre lines on the road, and the drift cars' shadow fix looked at from a race
+
+- TYRE LINES AND RUTS LIE ON THE ROAD. They were laid on the plane of the car that made them. After eighty seconds of twelve cars, corners of them
+  under the road: Mount Banksia 1000 of 5380, Ryusei 350 of 4548, Eifelwald 365 of 5008, Golden Ridge 165 of 4990. With the drift cars' new
+  `fx.roads` given the race's own ground: 0, 3, 0 and 0. A new check in `minigames-check` gt counts them after a race.
+- The sharp shadow box, which lay behind the driver until the drift thread's fix in `light.js`, is 23 m ahead of the lens here. A race from the seat and
+  a hit at 45 m/s looked at on High: nothing wrong seen.
+
+Latency: none to see: two questions to the ground a line laid, only while a tyre lays one. A race of twelve is 0.33 to 0.52 ms of script a frame here with
+it and 0.44 to 0.53 without, which is the noise of this machine.
+Checked on the tree joined with the release branch: `minigames-check` gt (one new), gtshots, gtcrash, gtfilm, `lint:preload`. Not run: `npm run verify`.

@@ -26,11 +26,14 @@
  */
 
 import * as THREE from 'three';
-import { DrawnCar, POSE, P, lerpPose } from '../../car/drawncar.js';
+import { DrawnCar, POSE, P, isOver, lerpPose } from '../../car/drawncar.js';
 import { DRIFT_KITS, kitCar } from '../../car/cars-drift.js';
 import { CarFx, smokeIn } from '../../car/fx.js';
+import { feel } from './crashes.js';
 import { isDriftCar, driftRoadOf } from './course.js';
 
+/* m: how far a wheel drops with nothing under it */
+const HANGS = -0.06;
 const FRIENDS = 7;
 /* A room holds more than there are bodies for, so the bodies are the nearest
  * ones': one is handed over when somebody without one is this share of the
@@ -148,7 +151,7 @@ class Guests {
       const mine = kit >= 0 ? kit : (n * 5 + 5) % DRIFT_KITS;
       const car = this.build(mine);
       g = {
-        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, still: 0, clear: false, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 },
+        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, still: 0, clear: false, moved: true, felt: null, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 },
       };
       this.list.push(g);
     }
@@ -179,12 +182,19 @@ class Guests {
       /* put down here, and not driven here: ./drive.js lets nobody be hit
        * until they have once been clear of the driver */
       g.clear = false;
+      g.moved = true;
+      g.car.mend();
     } else {
       const dx = pose.px - g.x;
       const dz = pose.pz - g.z;
       const went = Math.sqrt(dx * dx + dz * dz);
       if (went >= 6) {
+        /* a wire that hung is a jump too, but not from standing still */
+        if (g.vx * g.vx + g.vz * g.vz < 9) {
+          g.car.mend();
+        }
         g.clear = false;
+        g.moved = true;
       } else {
         const a = 1 - Math.exp(-dt * 12);
         g.dist += went;
@@ -218,9 +228,11 @@ class Guests {
     p[P.pitch] = E.z;
     p[P.roll] = E.x;
     p[P.steer] = clamp(slip + (speed > 3 ? (2.6 * g.yawRate) / speed : 0), -0.95, 0.95);
+    /* a car that is over has its wheels hanging from it, and not on the road */
+    const over = isOver(p);
     for (let i = 0; i < 4; i += 1) {
       const x = i < 2 ? g.body.axleF : g.body.axleR;
-      p[8 + i] = -E.z * x + E.x * (i % 2 ? 0.78 : -0.78);
+      p[8 + i] = over ? HANGS : -E.z * x + E.x * (i % 2 ? 0.78 : -0.78);
       p[12 + i] = ((g.dist / 0.318) * (i > 1 && lit ? 1.7 : 1)) % (100 * TAU);
     }
     p[P.brake] = pose.ride & 0x80 ? 0.7 : 0;
@@ -233,6 +245,10 @@ class Guests {
     p[P.vx] = g.vx;
     p[P.vz] = g.vz;
     g.car.put(p, 1);
+    const hit = feel(g, dt, now);
+    if (hit) {
+      g.car.bump(hit);
+    }
     if (!this.fx) {
       this.fx = fxOf();
     }
@@ -242,6 +258,8 @@ class Guests {
 
   build(kit) {
     const car = new DrawnCar(...kitCar(kit), { light: this.light });
+    /* ready to be dented now, while it is being made anyway */
+    car.brace();
     this.group.add(car.root);
     return car;
   }

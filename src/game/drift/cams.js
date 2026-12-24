@@ -33,6 +33,14 @@
 
 import * as THREE from 'three';
 import { seatView, eyeAt } from '../../car/seatview.js';
+import { POSE, isOver, standOf } from '../../car/drawncar.js';
+
+/* a car's middle, m over the road it stands on */
+const MIDDLE = 0.46;
+/* how far up the lens goes when a wall leaves no room behind, m: over a car on
+ * its wheels, and over one that is rolling */
+const ABOVE = 0.9;
+const OVER = 2.3;
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
@@ -60,6 +68,10 @@ export class Cams {
     this.roll = 0;
     this.yaw = null;
     this.pull = 1;
+    /* how far the lens has gone up for want of room behind, metres */
+    this.lift = 0;
+    this.top = [0, 0, 0];
+    this.eye = [0, 0, 0];
     this.rise = 0;
     this.over = 0;
     this.shake = 0;
@@ -78,12 +90,18 @@ export class Cams {
     this.side = 0;
     this.was = [0, 0, false];
     this.v3 = new THREE.Vector3();
+    this.held = new Float32Array(POSE);
+    this.stands = new THREE.Quaternion();
+    this.hx = 1;
+    this.hz = 0;
+    this.gone = false;
   }
 
   cut() {
     this.yaw = null;
     this.q = null;
     this.pull = 1;
+    this.lift = 0;
     this.turn = 0;
     this.fore = 0;
     this.side = 0;
@@ -95,7 +113,8 @@ export class Cams {
   }
 
   /* `p` a pose of src/car/drawncar.js; dt in s, 0 when paused. */
-  drive(kind, p, dt, rival = null) {
+  drive(kind, was, dt, rival = null) {
+    const p = this.steady(was);
     /* the car being chased, wherever it is ahead: the lens goes up to see
      * it over the roof, and turns a little its way */
     let near = 0;
@@ -121,6 +140,47 @@ export class Cams {
     } else {
       this.chase(RIG[kind] || RIG.chase, p, dt, v);
     }
+  }
+
+  /* A car that is over (../../car/tumble.js) points every way there is, and a
+   * lens that went by that would be thrown about with it: it goes by the way
+   * the car pointed when it went, and by the height it lies at. The lenses
+   * that are in the car go over with it. */
+  steady(p) {
+    if (!isOver(p)) {
+      this.hx = p[3];
+      this.hz = p[4];
+      this.gone = false;
+      return p;
+    }
+    this.gone = true;
+    const o = this.held;
+    o.set(p);
+    o[1] = p[1] + MIDDLE * (Math.cos(p[5]) * Math.cos(p[6]) - 1);
+    o[3] = this.hx;
+    o[4] = this.hz;
+    o[5] = 0;
+    o[6] = 0;
+    standOf(p, this.stands);
+    return o;
+  }
+
+  /* In the car as it goes over: the eye at (x, y, z) of the body. */
+  within(p, x, y, z, tilt) {
+    const C = this.cam;
+    /* (steady() put the height at the car's middle, which is where it turns) */
+    this.v3.set(x, y - MIDDLE, z).applyQuaternion(this.stands);
+    C[0] = p[0] + this.v3.x;
+    C[1] = p[1] + MIDDLE + this.v3.y;
+    C[2] = p[2] + this.v3.z;
+    this.e.set(tilt, -Math.PI / 2, 0, 'YXZ');
+    this.quat.setFromEuler(this.e).premultiply(this.stands);
+    this.useQuat = true;
+    this.roll = 0;
+    this.v3.set(8, 0, 0).applyQuaternion(this.stands);
+    C[3] = C[0] + this.v3.x;
+    C[4] = C[1] + this.v3.y;
+    C[5] = C[2] + this.v3.z;
   }
 
   /* The heading a lens goes by: the car's, turned `share` of the way to the
@@ -182,27 +242,58 @@ export class Cams {
     to2[2] = p[2] - cz * back;
     /* never through a wall: in close, and out again slowly */
     let u = 1;
+    let blind = false;
     if (this.clear) {
-      const e = [0, 0, 0];
+      /* seen from the car's own middle: a point ahead of it is in the wall
+       * when it has gone in nose first, and then nothing is ever clear */
+      const eye = this.eye;
+      eye[0] = p[0];
+      eye[1] = at[1];
+      eye[2] = p[2];
+      const e = this.top;
       for (; u > 0.35; u -= 0.16) {
         for (let k = 0; k < 3; k += 1) {
           e[k] = at[k] + (to2[k] - at[k]) * (u + 0.07);
         }
-        if (this.clear(at, e)) {
+        if (this.clear(eye, e)) {
           break;
         }
       }
+      /* What stands along a road is kept as upright boxes, and a slanting rail's
+       * is far fatter than the rail. From inside one nothing is clear and that
+       * says nothing, so the lens stays as it was. */
+      if (u <= 0.35 && !this.clear(eye, eye)) {
+        u = this.pull;
+        blind = true;
+      }
     }
     this.pull = u < this.pull ? u : this.pull + (u - this.pull) * (1 - Math.exp(-dt * 2.4));
+    /* no room behind: up and over the car, looking down on it, and never
+     * inside it. A car on its side or its nose stands taller than its roof,
+     * so then it is further up. Under a roof it stays where it was. */
+    let want = clamp((0.62 - this.pull) / 0.4, 0, 1);
+    if (want > 0 && this.clear && !blind) {
+      const k = this.pull;
+      this.top[0] = at[0] + (to2[0] - at[0]) * k;
+      this.top[1] = at[1] + (to2[1] - at[1]) * k + (this.gone ? OVER : ABOVE) + 0.3;
+      this.top[2] = at[2] + (to2[2] - at[2]) * k;
+      if (!this.clear(this.eye, this.top)) {
+        want = 0;
+      }
+    }
+    const high = blind ? this.lift : want * (this.gone ? OVER : ABOVE);
+    /* with a car rolling under it, it goes up as it comes in, all at once */
+    this.lift += (high - this.lift) * (high > this.lift ? (this.gone ? 1 : 1 - Math.exp(-dt * 16)) : 1 - Math.exp(-dt * 2.4));
+    const ahead = R.ahead * (1 - 0.85 * clamp(this.lift / OVER, 0, 1));
     const C = this.cam;
     const s = this.shake * this.shake;
     const n = this.t * 31;
     C[0] = at[0] + (to2[0] - at[0]) * this.pull + Math.sin(n) * 0.09 * s;
-    C[1] = Math.max(this.floor(to2[0], to2[2]) + 0.35, at[1] + (to2[1] - at[1]) * this.pull + Math.sin(n * 1.3 + 2) * 0.1 * s);
+    C[1] = Math.max(this.floor(to2[0], to2[2]) + 0.35, at[1] + (to2[1] - at[1]) * this.pull + this.lift + Math.sin(n * 1.3 + 2) * 0.1 * s);
     C[2] = at[2] + (to2[2] - at[2]) * this.pull + Math.cos(n * 0.9) * 0.09 * s;
-    C[3] = p[0] + cx * R.ahead;
-    C[4] = p[1] + R.look + 0.3 * this.rise + this.hill * R.ahead;
-    C[5] = p[2] + cz * R.ahead;
+    C[3] = p[0] + cx * ahead;
+    C[4] = p[1] + R.look + 0.3 * this.rise + this.hill * ahead;
+    C[5] = p[2] + cz * ahead;
     this.useQuat = false;
     this.fov = R.fov + R.wide * fast;
     this.roll = clamp(p[6] * 0.35, -0.03, 0.03);
@@ -228,6 +319,9 @@ export class Cams {
     C[4] = C[1];
     C[5] = C[2] + Math.sin(this.yaw) * 8;
     this.fov = 66 + 12 * clamp(p[21] / 34, 0, 1);
+    if (this.gone) {
+      this.within(p, x, 1.12, 0, -0.045);
+    }
   }
 
   /*
@@ -269,6 +363,10 @@ export class Cams {
     C[4] = C[1];
     C[5] = C[2] + Math.sin(a) * 8;
     this.fov = this.wide + 5 * clamp(v / 34, 0, 1);
+    if (this.gone) {
+      eyeAt(this.v3, this.cabin.eye);
+      this.within(p, this.v3.x, this.v3.y, this.v3.z, -0.06 + (S.tilt * Math.PI) / 180);
+    }
   }
 
   /* A pilot chasing: behind and outside, higher the faster, and it does lag,

@@ -252,6 +252,9 @@ export class CarModel {
     this.sideR = 0;
     this.shove = 0;
     this.air = false;
+    if (this.tumble) {
+      this.tumble.reset();
+    }
     for (const w of this.wheels) {
       w.omega = speed / s.tyreR;
       w.spin = 0;
@@ -325,8 +328,9 @@ export class CarModel {
     return true;
   }
 
-  /* An impulse at a point of the world. */
-  push(jx, jz, px, pz) {
+  /* An impulse at a point of the world, `up` m over the road where that is
+   * known: over the car's middle it leans the car away, under it trips it. */
+  push(jx, jz, px, pz, up) {
     const m = this.spec.mass;
     this.vx += jx / m;
     this.vz += jz / m;
@@ -339,6 +343,11 @@ export class CarModel {
     const fx = jx * this.hx + jz * this.hz;
     const fy = -jx * this.hz + jz * this.hx;
     this.yawRate += (ax * fy - ay * fx) / this.spec.inertia;
+    if (up !== undefined) {
+      const arm = up - this.spec.cg;
+      this.vPitch -= (arm * fx) / this.spec.inertiaP;
+      this.vRoll += (arm * fy) / this.spec.inertiaR;
+    }
   }
 
   /*
@@ -580,6 +589,10 @@ export class CarModel {
   }
 
   step(dt, input) {
+    if (this.tumble && this.tumble.on) {
+      this.tumble.step(dt);
+      return;
+    }
     const s = this.spec;
     const W = this.wheels;
     const { hx, hz } = this;
@@ -679,6 +692,14 @@ export class CarModel {
       w.load = load;
       w.nx = o.nx;
       w.nz = o.nz;
+      if (o.ny < 0.85) {
+        /* no road is this steep: a bank, and somebody has gone into it. What
+         * holds a car up there is a share more than its weight, and without
+         * that share a bank threw a car higher than it had the speed for. */
+        const all = 1 + (1 / o.ny - 1) * Math.min(1, (0.85 - o.ny) * 10);
+        w.nx *= all;
+        w.nz *= all;
+      }
       loose += o.drag * load;
       if (load > 0) {
         onGround += 1;
@@ -1088,6 +1109,14 @@ export class CarModel {
     this.heave = this.y - under;
     this.pitch += this.vPitch * dt;
     this.roll += this.vRoll * dt;
+    if (this.tumble) {
+      /* on its way over (./tumble.js): the springs let go of it here, and
+       * have it back when it is down on its wheels */
+      if (this.tumble.tips()) {
+        this.tumble.take();
+      }
+      return;
+    }
     if (this.roll > 0.5 || this.roll < -0.5) {
       this.roll = clamp(this.roll, -0.5, 0.5);
       this.vRoll *= -0.2;

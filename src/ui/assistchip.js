@@ -43,9 +43,9 @@ const CSS = `
 @keyframes ac-new { 30% { transform: rotate(-1.4deg) scale(1.13); background: var(--mint, #58e6a8); } }
 @media (prefers-reduced-motion: reduce) { .ac.is-new { animation: none; } }
 /* a finger wants more to press; and there Pause has two buttons beside it */
-@media (pointer: coarse) { .ac { top: 66px; right: max(12px, env(safe-area-inset-right)); } .ac button { min-width: 44px; min-height: 44px; } .ac button em { font-size: 22px; } }
+@media (pointer: coarse) { .ac { top: 66px; right: max(12px, env(safe-area-inset-right)); } .ac button { min-width: 44px; min-height: 44px; } .ac button em { font-size: 22px; } .ac small { display: none; } }
 @media (max-height: 480px) { .ac { padding: 3px 6px 4px; } .ac span { display: none; } .ac b { min-width: 78px; font-size: 13px; } }
-@media (max-width: 700px) and (orientation: portrait) { .ac { top: 116px; } }
+@media (max-width: 700px) and (orientation: portrait) and (pointer: coarse) { /* over the thumb that steers: at the top there is no room left */ .ac { top: auto; right: auto; left: 12px; bottom: 196px; padding: 3px 6px 4px; } .ac span { display: none; } .ac b { min-width: 74px; font-size: 13px; } }
 `;
 
 const el = (tag, cls = '', text = '') => {

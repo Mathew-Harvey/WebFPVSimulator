@@ -84052,6 +84052,31 @@ Latency: nothing added on a desktop. On a phone held upright a wider lens has mo
   empty stands. crowd-check is the crowd's sound and cannot see it.
 - The film's high lens is a third longer, the rider was a speck in it.
 
+## 2026-12-24, 18:46Z, drifting, rounds 21 to 23: what stood beside the road
+
+- **Round 23, the mountain pass on Low.** A flat green slab as tall as a house
+  stood at the inside of a bend, with giant cones beside it. They were the
+  skyline's trees (`treeLine` in `src/maps/gtring/venuemesh.js`): three
+  triangles each, placed along the edges of the hills as seen from the middle
+  of the place, and never held against the road. One stood 2 m from it. None
+  now stands within 90 m of a road. New check in `check:venues`, "no tree of
+  the skyline stands by the road": on the code before it fails on six of the
+  eight tracks (2 to 55 m), and passes on all eight now. The first guess was
+  wrong, the squares of real trees that wait to be close before they get
+  leaves, and a ray through the slab named the right mesh in a minute.
+- **Round 22, trees at middle distance.** They have a third of the leaves of a
+  near one, each larger, and those stood clear of the crown, so a tree in
+  shade looked broken. `lie` in `trees.js` bends them down onto it. Same
+  triangles. Near trees are untouched.
+- **Round 21, smoke.** The middle of a puff is no longer eaten through, which
+  drew little rings of ink inside the cloud, and a slip has to be a little
+  more of one before the first crumbs of smoke. Random presses for 52,000
+  frames on three tracks: no error, nothing stuck.
+- **Latency.** Fewer triangles on every level (the skyline trees by the road
+  are gone), no new draw. Smoke covers the same share of the screen as before
+  within the noise: High 0.126 to 0.130, Low 0.132 to 0.129. Counts, not a
+  GPU's time: there is none here.
+
 ## 2026-12-24, 18:20Z: GT, night round J: a phone's results, and the car a little lower
 
 - On a phone the end of the results is behind the buttons, and whoever came home eighth or later was not in them. A second and a half after they come

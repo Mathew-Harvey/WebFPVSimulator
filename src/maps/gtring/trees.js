@@ -135,9 +135,11 @@ const shade = (paint, u) => {
  * are what break its edge against the sky, which is where the eye reads
  * leaves. `o` { ball, tufts, blades, size, paint, k, seed, hub, tall, flat },
  * and for leaves that hang, `hang` how much and `slim` how narrow they are.
+ * `lie`: how far a leaf bends down onto the lump. Few and large, on a lump of
+ * few sides, they stood clear of it, and a tree in shade was a broken pot.
  */
 function clump(q, x, y, z, r, o) {
-  const { ball, paint, k, hub, seed, hang = 0.18, slim = 0.42 } = o;
+  const { ball, paint, k, hub, seed, hang = 0.18, slim = 0.42, lie = 0 } = o;
   const { at, idx } = BALLS[ball];
   const base = q.n;
   /* how high in the crown the middle of it is: the low ones are in shade */
@@ -189,10 +191,10 @@ function clump(q, x, y, z, r, o) {
       const gy = uy * c;
       const gz = -sz * v + uz * c;
       const P = (f, g, l) => [px + (fx * f + gx * g + dx * l) * s, py + (fy * f + gy * g + dy * l) * s, pz + (fz * f + gz * g + dz * l) * s];
-      const j = vert(q, ...P(-0.1, 0, 0.1), ...n, c0, k);
-      vert(q, ...P(0.5, slim, 0.3), ...n, c1, k);
-      vert(q, ...P(1.12, 0, 0.2), ...n, c1, k * 1.04);
-      vert(q, ...P(0.5, -slim, 0.3), ...n, c1, k);
+      const j = vert(q, ...P(-0.1, 0, 0.1 - lie * 0.4), ...n, c0, k);
+      vert(q, ...P(0.5, slim, 0.3 - lie * 0.6), ...n, c1, k);
+      vert(q, ...P(1.12, 0, 0.2 - lie), ...n, c1, k * 1.04);
+      vert(q, ...P(0.5, -slim, 0.3 - lie * 0.6), ...n, c1, k);
       q.idx.push(j, j + 1, j + 2, j, j + 2, j + 3);
     }
   }
@@ -294,7 +296,7 @@ export function treeMeshes(list, material, low) {
     const form = own.form || t.kind;
     const k = 0.88 + 0.22 * R(1);
     const o = {
-      paint, k, seed, spin: 0, hub: [x, y + h * 0.62, z], tall: h * 0.4, flat: 0.8, ball: near ? 1 : 0, blades: near ? 3 : 2, tufts: near ? 21 : (low ? (by ? 7 : 3) : 9), size: near ? 0.36 : 0.46, n: 0, core: near ? 8 : 5, up: 0,
+      paint, k, seed, spin: 0, hub: [x, y + h * 0.62, z], tall: h * 0.4, flat: 0.8, ball: near ? 1 : 0, lie: near ? 0 : (low ? 0.75 : 0.6), blades: near ? 3 : 2, tufts: near ? 21 : (low ? (by ? 7 : 3) : 9), size: near ? 0.36 : 0.46, n: 0, core: near ? 8 : 5, up: 0,
     };
     const bark = TRUNK[t.kind];
     const S = low ? 4 : (near ? 7 : 5);

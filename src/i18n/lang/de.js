@@ -7527,5 +7527,7 @@ export default {
 "5xl2so": "{0} vor deinem Bestwert",
 "1iwrmw3": "{0} hinter deinem Bestwert",
 "1ppa1is": "Gleichauf mit deinem Bestwert",
-"167wpwa": "Kurve für Kurve"
+"167wpwa": "Kurve für Kurve",
+"1ismejn": "Noch mal filmen",
+"1h6xxd3": "Flagge hinzufügen"
 };

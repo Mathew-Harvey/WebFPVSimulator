@@ -7527,5 +7527,7 @@ export default {
 "5xl2so": "{0} por encima de tu mejor",
 "1iwrmw3": "{0} por debajo de tu mejor",
 "1ppa1is": "Igual que tu mejor",
-"167wpwa": "Curva a curva"
+"167wpwa": "Curva a curva",
+"1ismejn": "Filmar otra vez",
+"1h6xxd3": "Añade tu bandera"
 };

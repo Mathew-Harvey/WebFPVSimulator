@@ -2,7 +2,7 @@
  * surfsound.js: what a big wave sounds like, from on it and from a quad over
  * it. THE WAVE IS THE LOUDEST THING THERE IS: the weight of it, the roar of
  * the water that has come down, and each stretch of lip as it lands, one after
- * another along the line. The board's own hiss, the wind and the crowd are
+ * another along the line. The board's own hiss and slap, the wind and the crowd are
  * under that. Inside a barrel the top goes off it and a hollow note comes up.
  * Everything is noise through a filter, made here: no recording.
  *
@@ -247,7 +247,16 @@ export class SurfSound extends RideSound {
     }
     const lean = Math.abs(r.lean || 0);
     this.to(this.hiss.f.frequency, 2100 + 2600 * u - 900 * lean, 0.05);
-    this.to(this.hiss.g.gain, wet * u * (0.02 + 0.15 * lean), 0.03);
+    this.to(this.hiss.g.gain, wet * u * (0.05 + 0.27 * lean), 0.03);
+    /* and the flat of it on the chop, three or four times a second at speed and
+     * never in time: it is what says how fast the board is under a roar that is
+     * the same at any speed. Not on a rail, which cuts it, nor in a barrel */
+    this.slap = (this.slap || 0) - dtMs;
+    if (this.slap <= 0 && wet && !t && u > 0.35 && lean < 0.45) {
+      const k = hash(this.sea * 7.3);
+      this.slap = 170 + 330 * k;
+      this.shot(760 + 700 * hash(this.sea * 3.1), 0.7, (0.1 + 0.16 * k) * u * (1 - lean), 70);
+    }
     this.to(this.wind.f.frequency, 280 + 1300 * u, 0.1);
     this.to(this.wind.g.gain, (r.air ? 0.16 : 0.04) * u * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0) * (1 - 0.6 * t), 0.08);
     this.swell = Math.max(0, (this.swell || 0) - dtMs / 2600);

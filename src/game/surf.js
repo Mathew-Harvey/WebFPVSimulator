@@ -491,7 +491,9 @@ export class Surf {
   mountHud(root) {
     const box = el('div', 'ride-hud surf-hud');
     const wipe = el('div', 'surf-wipe');
+    const word = el('b');
     wipe.append(el('i'), el('i'), el('i'));
+    wipe.lastChild.append(word);
     const top = el('div', 'ride-top');
     const time = el('div', 'ride-time', '0.0');
     const best = el('div', 'ride-best', '');
@@ -551,7 +553,7 @@ export class Surf {
     const credit = el('div', 'ride-credit', '');
     box.append(top, gauge, meter, heat, flash, note, credit, tip, learn, wipe, panel);
     const H = {
-      box, flow, fill, times, credit, time, best, split, speed, style, dot, meter, flash, note, tip, learn, ring, cap, words, dots, heat, wipe, panel, last: {},
+      box, flow, fill, times, credit, time, best, split, speed, style, dot, meter, flash, note, tip, learn, ring, cap, words, dots, heat, wipe, word, panel, last: {},
     };
     this.mountTouch(box);
     root.append(box);
@@ -2285,17 +2287,13 @@ export class Surf {
     return this.busyS < 0.08 && (why === 'lip' || why === 'falls' || why === 'foam') ? 'still' : why;
   }
 
-  /*
-   * A RIVAL'S WAVE. Who is winning is a surfer and not a number: the best
-   * wave of one of the other three so far, the good part of it, between two
-   * of the player's. One press and it is their own next wave.
-   */
-  showRival() {
-    if (this.shared) {
-      return false;
-    }
+  /* Whose wave that is to be, and which of theirs. */
+  nextRival() {
     let who = null;
     let on = 0;
+    if (this.shared) {
+      return { who, on, take: null };
+    }
     let most = 0;
     const T = this.people.learnSome(0);
     for (const r of this.rivals) {
@@ -2309,7 +2307,28 @@ export class Surf {
         }
       }
     }
-    const take = who && T[who.takes[on]];
+    return { who, on, take: who && T[who.takes[on]] };
+  }
+
+  /* What is written on the page that is turned between two waves. */
+  pageSays() {
+    if (this.state === 'over') {
+      if (this.wave + 1 >= WAVES) {
+        return '';
+      }
+      const { who, take } = this.nextRival();
+      return take ? who.name : trf('Wave {0} of {1}', this.wave + 2, WAVES);
+    }
+    return this.rival && this.overMs < 500 ? this.rival.name : trf('Wave {0} of {1}', this.wave + 1, WAVES);
+  }
+
+  /*
+   * A RIVAL'S WAVE. Who is winning is a surfer and not a number: the best
+   * wave of one of the other three so far, the good part of it, between two
+   * of the player's. One press and it is their own next wave.
+   */
+  showRival() {
+    const { who, on, take } = this.nextRival();
     if (!take) {
       return false;
     }
@@ -2976,7 +2995,7 @@ export class Surf {
     this.v3.set(S.nx * lean, S.ny * lean + 1 - lean, S.nz * lean).normalize();
     L.n.lerp(this.v3, S.tube ? k * 0.4 : k).normalize();
     /* and in there they look out over their hands, and not at their feet */
-    L.d = L.d === undefined ? -2.9 : L.d + ((S.tube ? -1.2 : -2.9) - L.d) * k * 0.4;
+    L.d = L.d === undefined ? -3.6 : L.d + ((S.tube ? -1.2 : -3.6) - L.d) * k * 0.4;
     const cam = this.cam;
     /* IN THEIR HEAD, where the body has it: so it goes down as they crouch and
      * out over the rail as they lean, and their own arms and knees are where
@@ -3416,6 +3435,9 @@ export class Surf {
       : (R ? clamp(1 - Math.min(this.overMs / 1000, R.end - this.t) / 0.4, 0, 1) : clamp(1 - (this.t < this.startAt ? (this.startAt - this.t) / 0.5 : (this.t - this.startAt) / 0.3), 0, 1));
     const wipe = Math.round(w * 40) / 40;
     if (L.wipe !== wipe) {
+      if (wipe > 0 && !(L.wipe > 0)) {
+        H.word.textContent = this.pageSays();
+      }
       L.wipe = wipe;
       H.wipe.style.setProperty('--w', String(wipe));
       H.wipe.hidden = wipe <= 0;

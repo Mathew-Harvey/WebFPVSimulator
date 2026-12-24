@@ -83332,6 +83332,38 @@ minigames-check drivering 12, drivecircuit 18, drivetouch 18, drivewheel 30, dri
 since a run became whole laps: the check asked for the first stretch where the whole lap is what opens now. It was the check that
 was out of date; it asks for the lap, and then for the stretches by turning the row. check:drive was run before the join, not after.
 
+### 2026-12-24, the surf, the night's fourth round: less work for the same picture
+
+Asked for by the owner at 11:53Z ("then make th ecode faster an dmore efficient"). Nothing seen or felt was to change, and what could not be
+measured was left out.
+
+- THE CLOUDS IN VIEW. The heaped clouds are one mesh all the way round, sent whole. `skyInView` (`src/render/inview.js`, the drawn worlds
+  have had it) now cuts them to the lens at the surf spots too: Ryujin Point on Low from 44.7 to 30.8 thousand triangles while riding, 8 to
+  30 thousand fewer over ten headings at two spots.
+- WHAT STANDS STILL. three works out where all of a scene's 267 parts are before every picture, and 200 of them never move. `leaveStill` in
+  `src/maps/surf/build.js` places them once. The walk is 165 down to 108 microseconds a frame in a profile of this container.
+- COVERS. All nine drawn again with the inked surfer. Foghorn Ledge's is stood nearer, so the surfer is whole and under the lip.
+
+What went wrong: a count of parts in the new check was a guess (more than 40), and Hundred Mile Bank, which is a ship and a few rocks, has 32.
+It now asks the real question, whether any house or piece of land is still being placed, and holds at all nine.
+Looked for and not found: work done every few frames on Low. Twenty frames in a row send the same 21 draws and the same triangles.
+Memory a frame is 93 kB in the first seconds and 55 kB after, mostly numbers the engine boxes until it has compiled the code. Left alone.
+
+Latency: a fall, by proxy (no GPU here). Pictures from ten places at Ryujin Point on Low and ten at Cannon Reef on High are the same to the
+last bit before and after `leaveStill`. In turn, three times: script 0.072, 0.070, 0.066 ms before and 0.072, 0.063, 0.061 after.
+Checked: `check:surf` 132, `check:surfsolids` at all nine, `check:water --only=body`, `check:loud --only=surf`, `minigames-check` surf, surfsave,
+tracks, surffilm, surftouch, hands-surf, `together-shots --only=surfroom`, lints preload, boot, quality, frame, reset, i18n.
+
+## 2026-12-24, 15:30Z: the night's fifteenth version on `test`: drift's first run and its veil, the surf's round D
+
+Joined at 5582b58d: drift d11a9590 and the surf's f9ac1548. CHECKS on it: verify 18 of 18 (check 1 cannot run, no emcc). check:filmed, surf,
+surfsolids, lists, achievements. minigames-check drive, drivering, drivetouch, drivewheel, driftbots, film, surf, surfsave, surffilm,
+surftouch, tracks, menu. together-shots surfroom, door, and drive, which failed once in a crowd (the filmed friend 4 m from where the
+film has them, at a few frames a second) and passed alone. check:drive passed 2654 on the drift's own branch before the join; a run
+here was stopped half way, with nothing red, to give the machine to verify, and is being run again by itself.
+
+LATENCY: as the two entries above say, less or level by proxies.
+
 ## 2026-12-24, drift, the night's sixth round: the driver's own smoke is a plume
 
 Looked at as somebody who does not like it yet, the worst thing in the picture was the driver's own smoke: two round balls on
@@ -83372,6 +83404,7 @@ that ran without one.
 
 Latency: a mark every bend (eleven in 95 s on Hoshizaka) and two small drawings on the map's canvas; nothing each frame but one comparison.
 Checked: minigames-check drive 71, drivecircuit 18, lint:i18n, lint:preload.
+
 
 ## 2026-12-24, drift, the night's eighth round: driven badly
 
@@ -83443,3 +83476,38 @@ among them. It wants a hundred metres free now.
 Latency: one draw as before for the marks, with 5,200 pieces in it at most (2,600 on Low) where there were 1,400; the rest is numbers in shaders
 that were there. No GPU here to time it. Checked: check:drive 2654 before the fast bends, and the two roads they are on again after (199 and 231),
 minigames-check drivecircuit 18.
+
+## 2026-12-24, 16:00Z: the night's sixteenth version on `test`: drift's rounds 6 to 8
+
+Joined at 75bf2216: drift 75e7fae3. (Times in the two entries above are 10 to 15 minutes ahead of the clock.) CHECKS: verify 18 of 18 on
+4306b905, which has all but the last 116 lines of it; on 75bf2216 itself minigames-check drive, drivering, driftbots, menu, together-shots
+drive, check:filmed and venues; and on 4306b905 drivecircuit, drivetouch, drivesound, gt, gtfilm, film, tracks, together-shots gt,
+check:lists, loud, achievements. together-shots door fails two lines when three browsers run beside it (the room does not open again within
+30 s of the board coming back) and passes alone, as before. check:drive (2654) passed on 22af65bb, the version before.
+
+LATENCY: the drift's own entry: fewer shaded pixels in the thickest smoke.
+
+## 2026-12-24, 16:00Z: the menus looked at as a critic, the first seven of the ten worst
+
+The owner, 14:57Z: "Don't call it done yet and start collecting evidence, rather keep critically reviewing your work and improving". Every
+page of the four games beside each other at 4K, 1366x768, 1280x720 and a phone; the ten worst are in
+`/mnt/project-files/mini-games-evidence/menus-ten-worst.md`.
+
+- FILMING RESULTS had no way into the car or onto the bike, where the game's results have "Film it" the other way. The table is now laid
+  out as those results are: Film again and "Ride it yourself" (or Drive, Surf, Race) on a row of their own, then Change the round, Watch
+  your film, Change track, Leave, Fly on. It fits a phone on its side, where its head ran off the top.
+- FILMING PAUSE said the same things another way. On a ground game's track it is now in the game's own order, with "Leave" (Mini games)
+  where the game's pause has it, and "Fly on" at the foot in place of "Leave the round".
+- A 720 HIGH WINDOW: the chosen Mini games panel's words covered its whole picture. Words and chips now go at 760 and under.
+- 4K at 100 percent: the track page, Achievements and the flying tables grow as the set up sheet and HUDs do.
+- A PHONE's track page with a row to turn (Sideways' Stretch) gives the words' room to the picture, and the name takes one line.
+- THE BOARD DOWN: Try again is the big button on the Leaderboard, Back beside it.
+- "No flag" on the results said nothing about what it did: "Add your flag", in all nine languages.
+
+Left for the game threads, told: bikes and surf show Assists as arrows where the cars have a meter; GT's set up is crowded on a phone and
+its medal times are plain numbers.
+
+What went wrong: a smaller wordmark at 720 high was tried and dropped. The lettering is fitted to its column, so the words shrank and the
+art did not, and it then lay over the chips under it.
+
+Latency: none. Every change is menu style and words, or runs on a press; nothing is added while somebody rides or flies.

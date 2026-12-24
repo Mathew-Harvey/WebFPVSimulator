@@ -468,7 +468,7 @@ export function mountRideBoard({
   };
   const flagButton = () => {
     const flag = readFlag();
-    const b = button('ride-b-flag', flag ? flagName(flag) : 'No flag', pickFlag);
+    const b = button('ride-b-flag', flag ? flagName(flag) : 'Add your flag', pickFlag);
     b.setAttribute('aria-label', `Your flag: ${flag ? flagName(flag) : 'None'}`);
     return b;
   };

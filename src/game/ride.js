@@ -1058,7 +1058,7 @@ export class Ride {
       ],
       go: { label: 'Ride', act: () => (away ? this.env.toTrack(this.track) : this.setDown()) },
       lists: { list: this.track, way: this.mode },
-      more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
+      more: this.env.onFilm ? [{ label: 'Film it', act: () => this.env.onFilm() }] : [],
       howto: this.howTo(away),
       keys: this.hasTouch
         ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'
@@ -2359,6 +2359,7 @@ export class Ride {
     const acts = resultActs(P, {
       go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
+      quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
     });
     const lists = el('div', 'ride-done-list');
     lists.append(list, slot);

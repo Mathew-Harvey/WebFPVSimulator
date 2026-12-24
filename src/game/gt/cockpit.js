@@ -39,7 +39,7 @@ import * as THREE from 'three';
 import { Skin, buildShell, linesOf } from '../../car/body.js';
 import { INK, carMaterial } from '../../car/paint.js';
 import {
-  ART, BUTTONS, DIALS, PLAIN, SWITCHES, paintCockpit,
+  ART, BUTTONS, DIALS, PLAIN, REAR, SWITCHES, paintCockpit,
 } from './cockart.js';
 
 /* Where each driver's head is along the car, the profile's own numbers. */
@@ -55,6 +55,22 @@ const MIRROR = {
   shiden: [0.62, 0.77, 0.79], tengu: [0.2, 0.86, 0.79], raiko: [0.42, 0.8, 0.77], okami: [0.34, 0.92, 0.8],
 };
 const SEAT = -0.33;
+/* THE CARS IN THE MIRRORS. A real mirror is the world drawn twice. This one is
+ * a picture of the road behind with whoever is there laid on it, the nearest
+ * few of them, each where and as big as it would be: six corners a car, in the
+ * cabin's own mesh, so nothing more is drawn. Half as wide as a car and as
+ * high, from its foot, and how many are kept for one mirror. */
+const CAR = [[-0.93, 0], [0.93, 0], [1, 0.68], [0.66, 1.08], [-0.66, 1.08], [-1, 0.68]];
+const SEEN = 3;
+/* m behind: nearer than this it is beside you, and past this too small */
+const NEAR = 1.6;
+const FAR = 90;
+/* how much of the glass a metre at a metre is, where the road goes to on it,
+ * and the eye's height over the road */
+const LENS = 2;
+const GOES = [0.74, 0.52];
+const OVER = 1;
+const NEARER = (a, b) => a.back - b.back;
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
 const Z = new THREE.Vector3();
@@ -302,6 +318,7 @@ function sleeveOf(coarse) {
 /* What does not move: the dash, the doors, the pillars, the cage, the roof. */
 function cabinOf(B, f, hx, eye, [a, b, z0, z1], coarse) {
   const S = new Sheet(coarse);
+  const glass = [];
   const s0 = B.to(a);
   const s1 = B.to(b);
   const foot = f.belt(s0) + f.crown(s0) * 0.5;
@@ -400,6 +417,7 @@ function cabinOf(B, f, hx, eye, [a, b, z0, z1], coarse) {
     const g = B.to(mx) - 0.0235;
     const o = [[-0.074, 0.032, 0], [0.074, 0.032, 1.5], [0.074, 0.122, 1.5], [-0.074, 0.122, 0]].map(([z, y, u]) => [g, my + y, s * (mz + 0.19) + z, u, y > 0.05 ? 1 : 0]);
     S.quad('mirror', ...o);
+    glass.push({ x: g, y: my + 0.032, z: s * (mz + 0.19) - 0.074, out: s * (mz + 0.19), at: mx });
     /* THE DOOR: a card with a swell in it under a padded rail */
     const x1 = hx - 0.5;
     const x2 = s0 - 0.03;
@@ -438,11 +456,41 @@ function cabinOf(B, f, hx, eye, [a, b, z0, z1], coarse) {
   for (const z of [-0.86, -0.29, 0.29, 0.86].map((t) => t * z1)) {
     S.sweep('edge', [s1 + 0.012, s1 - 0.09, hx - 0.05, hx - 0.5].map((x) => [x, up(x, z)[1] - 0.002, z, 0.008, 0.022]), [0, -1, 0], { seg: 8, square: 3 });
   }
-  return { S, dx, dy, s0 };
+  return {
+    S, dx, dy, s0, glass,
+  };
+}
+
+/* The cabin with room at its end for so many cars, all of them nowhere. */
+function withCars(G, cars) {
+  const { position, normal, uv } = G.attributes;
+  const n = position.count;
+  const more = cars * CAR.length;
+  const grown = (a) => {
+    const to = new Float32Array((n + more) * a.itemSize);
+    to.set(a.array);
+    const out = new THREE.BufferAttribute(to, a.itemSize);
+    return out;
+  };
+  G.setAttribute('position', grown(position));
+  G.setAttribute('normal', grown(normal));
+  G.setAttribute('uv', grown(uv));
+  for (let i = n; i < n + more; i += 1) {
+    G.attributes.normal.setXYZ(i, -1, 0, 0);
+  }
+  const ix = Array.from(G.index.array);
+  for (let c = 0; c < cars; c += 1) {
+    const o = n + c * CAR.length;
+    for (let i = 1; i + 1 < CAR.length; i += 1) {
+      ix.push(o, o + i, o + i + 1);
+    }
+  }
+  G.setIndex(ix);
+  return G;
 }
 
 export class Cockpit {
-  constructor(car) {
+  constructor(car, land) {
     this.car = car;
     const B = car.body;
     const f = linesOf(B);
@@ -458,12 +506,21 @@ export class Cockpit {
      * drawn thing and on many at once is worked out again every frame. */
     const { userData, name } = car.material;
     const cheap = userData.cheap === true;
-    this.art = paintCockpit(B, car.livery, cheap ? 1024 : 2048);
+    this.art = paintCockpit(B, car.livery, cheap ? 1024 : 2048, land);
     this.skin = carMaterial(this.art, { cheap, name }, userData.car);
     this.cloth = carMaterial(this.art, { cheap, name }, userData.car);
 
-    const { S, dx, dy, s0 } = cabinOf(B, f, hx, this.eye, SCREEN[B.id] || SCREEN.shiden, cheap);
-    this.inside = new THREE.Mesh(S.geometry(), this.skin);
+    const {
+      S, dx, dy, s0, glass,
+    } = cabinOf(B, f, hx, this.eye, SCREEN[B.id] || SCREEN.shiden, cheap);
+    this.glass = glass;
+    const cabin = S.geometry();
+    /* (where the cars in the mirrors are in it) */
+    this.first = cabin.attributes.position.count;
+    this.inside = new THREE.Mesh(withCars(cabin, glass.length * SEEN), this.skin);
+    this.near = [];
+    this.seen = [];
+    this.shown = 0;
     this.inside.name = 'cockpit:cabin';
     this.wheel = new THREE.Mesh(wheelOf(cheap).geometry(), this.skin);
     this.wheel.name = 'cockpit:wheel';
@@ -579,6 +636,76 @@ export class Cockpit {
     if (this.group.visible !== on) {
       this.group.visible = on;
       this.car.shell.visible = !on;
+    }
+  }
+
+  /* Who is behind `me`, of all the `cars` there are (../../maps/gtring/cars.js),
+   * in each mirror. */
+  behind(me, cars) {
+    const { near } = this;
+    near.length = 0;
+    for (const b of cars) {
+      if (b === me || !(b.on || b.still) || !b.car.visible) {
+        continue;
+      }
+      const x = b.x - me.x;
+      const z = b.z - me.z;
+      const back = -(x * me.hx + z * me.hz);
+      if (back > 0 && back < FAR) {
+        const c = this.seen[near.length] || (this.seen[near.length] = { b: null, back: 0, side: 0 });
+        c.b = b;
+        c.back = back;
+        c.side = z * me.hx - x * me.hz;
+        near.push(c);
+      }
+    }
+    if (!near.length && !this.shown) {
+      return;
+    }
+    near.sort(NEARER);
+    this.shown = near.length;
+    const { position, uv } = this.inside.geometry.attributes;
+    const P = position.array;
+    const U = uv.array;
+    let i = this.first;
+    const from = i;
+    for (const g of this.glass) {
+      let left = SEEN;
+      for (let c = 0; c < near.length && left; c += 1) {
+        const b = near[c];
+        /* from the glass to its nose */
+        const far = b.back + g.at - 2.2;
+        const k = LENS / far;
+        const u = GOES[0] + (b.side - g.out) * k;
+        const v = GOES[1] - OVER * k;
+        if (far < NEAR || u + k < 0.1 || u - k > 1.4) {
+          continue;
+        }
+        left -= 1;
+        const V = REAR[b.b.wears % REAR.length];
+        for (const [a, h] of CAR) {
+          /* no further than the rim of the glass, and the picture with it */
+          const q = max(0.07, min(1.43, u + a * k));
+          const w = max(0.07, min(0.93, v + h * k));
+          P[i * 3] = g.x - 0.0006 * (left + 1);
+          P[i * 3 + 1] = g.y + w * 0.09;
+          P[i * 3 + 2] = g.z + (q * 0.148) / 1.5;
+          U[i * 2] = V.x + V.w * (0.5 + (q - u) / k / 2);
+          U[i * 2 + 1] = 1 - (V.y + V.h * (1 - (w - v) / k / 1.1));
+          i += 1;
+        }
+      }
+      for (let n = left * CAR.length; n > 0; n -= 1) {
+        P[i * 3] = 0;
+        P[i * 3 + 1] = 0;
+        P[i * 3 + 2] = 0;
+        i += 1;
+      }
+    }
+    for (const a of [position, uv]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(from * a.itemSize, (i - from) * a.itemSize);
+      a.needsUpdate = true;
     }
   }
 

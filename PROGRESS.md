@@ -84622,3 +84622,13 @@ c0390f3d: one file on the twenty fifth, `src/ui/minitoast.js`. The surf thread f
 makes ends, the achievement lay over the Round over card for five to ten seconds, so Results and Film again could not be seen. It goes under the card
 now. CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check film, surffilm, gtfilm, achievements, menu, together-shots gate,
 check:filmed, check:achievements, lint:quality, lint:preload. LATENCY: nothing in flight; where the card stands is read once an achievement.
+
+## 2026-12-24, 22:35Z: the eight locked spots' short films drawn again
+
+The films a web player sees before the Steam offer were of the 23rd: the old
+surfer, the old foam. All eight filmed again from tonight's version with the
+moments they had (`npm run teaser -- ID`), 1.39 to 1.63 MB each, 0.25 MB more in
+all. Looked through at eight places each: the surfer is in the first second of
+every one. `check:steamlock -- --teasers --only=teasers` passed. Files only, so
+nothing for latency. Before and now pictures and two clips of the surf are in
+the project's files and not here.

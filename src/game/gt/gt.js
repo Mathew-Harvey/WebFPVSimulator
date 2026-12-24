@@ -2457,6 +2457,11 @@ export class GtGame {
     a[0] = p[0];
     a[1] = p[1] + 1.35;
     a[2] = p[2];
+    if (!this.dh.clear(a, a)) {
+      /* a slanting rail is kept as an upright box, far fatter than it is: from
+       * inside one nothing is clear, and that says nothing */
+      return;
+    }
     const x = cam[0] - a[0];
     const y = cam[1] - a[1];
     const z = cam[2] - a[2];
@@ -2466,6 +2471,15 @@ export class GtGame {
       cam[0] = a[0] + x * u;
       cam[1] = a[1] + y * u + (1 - u) * 0.7;
       cam[2] = a[2] + z * u;
+    }
+    if (u < 0.7 && isOver(this.cars.bikes[this.me].pose)) {
+      /* a car on its side stands taller than its roof, and its nose comes
+       * round to here: over it, if there is no ceiling */
+      const low = cam[1];
+      cam[1] += (1 - u) * 2;
+      if (!this.dh.clear(a, cam)) {
+        cam[1] = low;
+      }
     }
   }
 

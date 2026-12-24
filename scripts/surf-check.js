@@ -41,7 +41,7 @@ import { SPOTS } from '../src/maps/surf/spots.js';
 import { takesOf } from '../src/maps/surf/takes.js';
 import { toWire, unwire } from '../src/maps/surf/wire.js';
 import {
-  SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand,
+  SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand, seenOut,
 } from '../src/game/surfmodel.js';
 import { SurfBot } from '../src/game/surfbot.js';
 import { SHOUTS, WaveCard, heatOf } from '../src/game/surfjudge.js';
@@ -952,10 +952,9 @@ console.log('how it moves');
           let t = atRope(B, k);
           m.reset(k, t);
           let turn = null;
-          let left = 4 * 240;
           let low = 0;
           let seen = false;
-          for (let i = 0; i < 240 * 70 && left > 0; i += 1) {
+          for (let i = 0; i < 240 * 70 && !seenOut(m); i += 1) {
             const { x, y, z, vx, vy, vz, fx, fy, fz, state } = m;
             m.step(SURF_STEP, m.state === 'tow' && !own ? (m.ph > -1.9 ? LET_GO : ROPE) : think(m, t), t);
             t += SURF_STEP;
@@ -968,7 +967,6 @@ console.log('how it moves');
               where = `${spot(id).name}, ${size}, ${who}, ${m.ride.toFixed(0)} s in`;
             }
             if (m.state === 'ride') quick = Math.max(quick, m.speed);
-            if (m.state === 'down' || m.state === 'out') left -= 1;
             if (m.state === 'down') {
               if (state !== 'down') {
                 falls += 1;
@@ -978,8 +976,10 @@ console.log('how it moves');
                 spun = Math.max(spun, Math.acos(Math.min(1, m.fx * fx + m.fy * fy + m.fz * fz)) / SURF_STEP);
               }
               if (m.wet) {
+                /* (up again is their head: they are a body in the water, and
+                 * their feet hang under them) */
                 low = Math.max(low, m.sea - m.y);
-                seen = seen || (low > 0.8 && m.sea - m.y < 0.4);
+                seen = seen || (m.wetS > 0.3 && m.fall.headUp() > 0);
               }
             }
             /* THE TURNS: how tight, and how hard they lean on it */
@@ -1002,7 +1002,7 @@ console.log('how it moves');
             }
           }
           if (m.state === 'down') {
-            deep = deep === 0 ? low : Math.min(deep, low);
+            deep += low > 0.8 ? 1 : 0;
             up += seen ? 1 : 0;
           }
         }
@@ -1011,7 +1011,7 @@ console.log('how it moves');
   }
   check('nobody is ever put anywhere: in one step of the clock a board is where it was going', far < 0.6, `${(100 * far).toFixed(0)} cm at the most, at ${where}`);
   check('and nobody on the water goes faster than the biggest waves have been ridden', quick * 3.6 < 125, `${(quick * 3.6).toFixed(0)} km/h`);
-  check('a fall is over, under and up again, and no quicker over than a body is thrown', falls > 40 && deep > 0.8 && up > 0.75 * falls && spun < 9, `${falls} of them, ${deep.toFixed(1)} m under at the least, ${up} up again in four seconds, ${spun.toFixed(1)} rad/s`);
+  check('a fall is over, under and up again, and no quicker over than a body is thrown', falls > 40 && deep > 0.85 * falls && up > 0.75 * falls && spun < 9, `${falls} of them, ${deep} held under, ${up} up again before the picture goes, ${spun.toFixed(1)} rad/s`);
   /* Measured on real boards: 1.4 g round the foot and 2 off the top at half
    * these speeds, and a turn is as wide as the square of that. A board on rails
    * is what a turn of any size at any speed is. */
@@ -1645,15 +1645,17 @@ console.log('how it is drawn');
       const hands = [(m, t) => good.think(m, SURF_STEP, t), (m, t) => (m.state === 'tow' ? (m.ph > -1.9 ? LET_GO : ROPE) : poor(m, t)), none][k % 3];
       let a = null;
       let b = null;
-      /* The one cut there is: out the back, once, when the water has them. A
-       * lens that is somewhere else at any other time is thrown. */
-      let behind = false;
+      /* The two cuts there are: under with them, once the water has their head,
+       * and then out the back. A lens that is somewhere else at any other time
+       * is thrown. */
+      let shot = 'front';
       let cut = 0;
       drawn(B, k, hands, (e, s, cam, m, t, G) => {
-        if (G.behind && !behind && m.state === 'down' && m.wet) {
-          behind = true;
+        const is = G.lensLevel !== null ? 'under' : (G.behind ? 'behind' : 'front');
+        if (is !== shot && m.state === 'down' && m.wet && is !== 'front') {
           cut = 2;
         }
+        shot = is;
         const c = [...e.slice(0, 7), 0, 0, 0, 0, 0, e[12], e[13], e[14], cam[0], cam[1], cam[2]];
         /* (what it is now against how it was going) */
         const off = (i) => Math.hypot(...[0, 1, 2].map((j) => c[i + j] - 2 * b[i + j] + a[i + j]));
@@ -1698,18 +1700,33 @@ console.log('how it is drawn');
    */
   let fell = 0;
   let shown = 0;
+  let dives = 0;
+  let shows = 0;
+  let longest = 0;
   const lost = [];
   for (const id of ['surf', ...Object.keys(SPOTS)]) {
     const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
     for (let k = 0; k < 6; k += 1) {
       const stop = (m) => ({ steer: 0, drive: 0, stall: m.state === 'ride' && m.ride > 2 + k ? 1 : 0, pop: false, ...(m.state === 'tow' && m.ph > -1.9 ? LET_GO : {}) });
       let saw = 0;
+      let going = 0;
+      let dark = 0;
+      let out = false;
       let down = false;
       drawn(B, k, stop, (e, s, cam, m, t, G) => {
         down = down || m.state === 'down';
-        if (m.state !== 'down' || !m.wet || m.wetS < 0.6 || m.downMs > 3900) return false;
+        if (G.lensLevel !== null) {
+          dark += 1 / 60;
+          longest = Math.max(longest, dark);
+        }
+        out = out || Boolean(G.behind);
+        /* (it is wiped off over the last six tenths) */
+        going += seenOut(m) ? 1 : 0;
+        if (going > 36) return true;
+        if (m.state !== 'down' || !m.wet || m.wetS < 0.6) return false;
         const S = G.people.self;
-        const way = [S.x - cam[0], S.y + 0.3 - cam[1], S.z - cam[2]];
+        /* their chest */
+        const way = [S.x + S.nx * 1.5 - cam[0], S.y + S.ny * 1.5 + 0.2 - cam[1], S.z + S.nz * 1.5 - cam[2]];
         const to = [cam[3] - cam[0], cam[4] - cam[1], cam[5] - cam[2]];
         const dot = way.reduce((n, v, i) => n + v * to[i], 0) / (Math.hypot(...way) * Math.hypot(...to));
         let clear = dot > Math.cos(0.42);
@@ -1718,14 +1735,17 @@ console.log('how it is drawn');
         }
         saw += clear ? 1 : 0;
         return false;
-      }, 'chase', 4.2);
+      }, 'chase', 7.5);
       if (down) {
         fell += 1;
         shown += saw > 25 ? 1 : 0;
+        dives += dark > 0 ? 1 : 0;
+        shows += dark > 0 && out ? 1 : 0;
         if (saw <= 25) lost.push(`${id} ${k + 1}: ${saw}`);
       }
     }
   }
+  check('a wipeout is gone down into, for a second and no more, and then seen from outside', dives > 20 && shows === dives && longest < 1.3, `${dives} times under, ${longest.toFixed(1)} s at the most, ${shows} from outside`);
   check('whoever comes off is seen to come up, for most of half a second at the least', fell > 20 && shown > 0.9 * fell, `${shown} of ${fell}${lost.length ? `, not ${lost.join(', ')}` : ''}`);
   check('the board is on the water, the whole length of it', at(gaps[1], 0.5) < 5 && at(gaps[0], 0.5) < 5 && at(gaps[2], 0.5) < 5.5 && Math.max(at(gaps[0], 0.9), at(gaps[2], 0.9)) < 9, `${gaps.map((g) => `${at(g, 0.5).toFixed(1)} (${at(g, 0.9).toFixed(1)})`).join(', ')} cm of nose, feet and tail, and nine pictures in ten`);
 

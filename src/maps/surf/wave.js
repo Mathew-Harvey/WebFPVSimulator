@@ -716,6 +716,9 @@ export function makeBreak(sizeId = 'heavy', spot = RYUJIN) {
     out.ph = ph;
     out.h = H;
     out.pit = pit;
+    out.big = big;
+    /* how far along the water it is, for whoever has paint to lay on it */
+    out.run = out.x + (AT[6] + FRONT - AT[0]) * H * (1 - ea);
     out.q = speed * flowOf(H > 0 ? out.y / S.h : 0, froude);
     return out;
   }
@@ -875,9 +878,13 @@ export function makeBreak(sizeId = 'heavy', spot = RYUJIN) {
 
   /*
    * Whether a place is under water: how many times the slice over it crosses
-   * a line straight up. `top` is the height of the highest water there.
+   * a line straight up. `top` is the height of the highest water there and
+   * `under` of the highest that is under the place, and `u` and `v` are the
+   * columns they are at.
    */
-  const deep = { wet: false, top: 0, under: 0, k: 0 };
+  const deep = {
+    wet: false, top: 0, under: 0, k: 0, u: 0, v: 0,
+  };
   function depth(x, y, z, t) {
     const k = waveOver(x, z, t);
     let n = 0;
@@ -907,9 +914,11 @@ export function makeBreak(sizeId = 'heavy', spot = RYUJIN) {
           n += 1;
         } else if (h > under) {
           under = h;
+          deep.v = i - 1 + (x - a) / (b - a);
         }
         if (h > top) {
           top = h;
+          deep.u = i - 1 + (x - a) / (b - a);
         }
       }
       a = b;

@@ -219,7 +219,15 @@ async function drift() {
           /* the walls are the circuit's own rails beside this much of it: past
            * its two ends the game itself puts a car back */
           const i = ((C.i0 + Math.round((e.on.s / C.length) * C.m)) % R.n + R.n) % R.n;
-          const wide = R.edge && !R.venue && e.on.s > 6 && e.on.s < C.length - 6 ? Math.max(R.edge[0][i], R.edge[1][i]) + 2 : Infinity;
+          let wide = Infinity;
+          if (R.edge && !R.venue && e.on.s > 6 && e.on.s < C.length - 6) {
+            /* where the run off opens out the rail is not square to the road */
+            wide = 0;
+            for (let k = -4; k <= 4; k += 1) {
+              const j = (i + k + R.n) % R.n;
+              wide = Math.max(wide, R.edge[0][j] + 1, R.edge[1][j] + 1);
+            }
+          }
           /* a car that is over may lie on the far side of a rail, and is put back
            * on the road from there once it lies still, as the game does it */
           const T = e.car.tumble;

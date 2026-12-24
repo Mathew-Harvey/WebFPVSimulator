@@ -10,13 +10,15 @@
  * found that what was left broke between two things that are each right: a
  * page over a pause, a pause over a film, Start again on a results page that
  * is still counting. So this presses whatever there is to press: the keys the
- * games know, the pause's own rows, and any button that is on the glass, on
+ * games know, the pause's own rows, and any button that is on the glass, one
  * after another, from a seed, so a run that finds something can be had again.
+ * A pad is plugged in as well, and its buttons, triggers and sticks are pressed
+ * among the rest, which is a player who puts one down and picks up the other.
  *
  * WHAT IT HOLDS THEM TO, after every press: no error on the page, no frame
- * that faulted, a camera that is somewhere. And at the end that whatever is
- * up can be got out of by a player who only knows Escape and Leave, with
- * nothing of the game left behind on the menu.
+ * that faulted, no number of the game's own that stopped being one. And at the
+ * end that whatever is up can be got out of by a player who only knows Escape
+ * and Leave, with nothing of the game left behind on the menu.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -69,6 +71,11 @@ const HOLD = ['KeyW', 'KeyA', 'KeyD', 'KeyS', 'Space', 'KeyQ', 'KeyE', 'ShiftLef
 const PRESS = ['KeyV', 'KeyM', 'KeyL', 'KeyC', 'KeyG', 'KeyR', 'KeyT', 'KeyB', 'KeyH', 'KeyX', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Escape', 'Escape'];
 const LOW = "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, airframe: '5inch', airframeAsked: true, sound: true })); window.open = () => null;";
 
+/* The pad on the desk, and what is done to it */
+const PAD = "window.__pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__pad, null, null, null] });";
+const PADS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'back', 'start', 'LS', 'RS', 'up', 'down', 'left', 'right'];
+const SETUP = "return Boolean(document.querySelector('.gs.is-setup')) && !document.querySelector('.ct, .gl, .fs');";
+
 /* What there is to click: a button that can be seen and is on top, and none
  * that leaves for another site or for the menu, which is the end's to do. */
 const BUTTONS = `[...document.querySelectorAll('button')].filter((b) => {
@@ -85,7 +92,7 @@ async function monkey(map) {
   const did = [];
   const say = [];
   const note = (name, ok, detail) => say.push([name, ok, detail]);
-  const page = await openPage({ root: ROOT, width: 844, height: 420, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch&unlock=1`, seed: [LOW] });
+  const page = await openPage({ root: ROOT, width: 844, height: 420, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch&unlock=1`, seed: [LOW, PAD] });
   const ev = (body) => page.evaluate(`(async()=>{${body}})()`);
   const errors = () => page.errors.filter((e) => !/api\/|ERR_CONNECTION_REFUSED|ERR_FAILED|Failed to load resource|WebSocket/.test(e));
   const key = async (code, ms) => {
@@ -112,15 +119,25 @@ async function monkey(map) {
     let bad = '';
     while (Date.now() < end && !bad) {
       const at = roll();
-      if (at < 0.42) {
+      if (at < 0.22) {
+        const i = Math.floor(roll() * PADS.length);
+        const [x, y] = [roll() * 2 - 1, roll() * 2 - 1];
+        /* and B is there what Escape is, below */
+        if (i !== 1 || !await ev(SETUP)) {
+          did.push(`pad ${PADS[i]}`);
+          await ev(`const P = window.__pad; P.buttons[${i}] = { pressed: true, touched: true, value: 1 }; P.axes[0] = ${x}; P.axes[1] = ${y}; P.timestamp += 1; return 1;`);
+          await sleep(i === 6 || i === 7 ? 200 + roll() * 900 : 90 + roll() * 200);
+          await ev(`const P = window.__pad; P.buttons[${i}] = { pressed: false, touched: false, value: 0 }; P.axes[0] = 0; P.axes[1] = 0; P.timestamp += 1; return 1;`);
+        }
+      } else if (at < 0.5) {
         const k = any(HOLD);
         did.push(`${k}~`);
         await key(k, 120 + Math.floor(roll() * 900));
-      } else if (at < 0.72) {
+      } else if (at < 0.74) {
         const k = any(PRESS);
         /* Escape on the set up page is its way out to the menu, which is the
          * end of the run: what it does with a page over that one is not */
-        if (k !== 'Escape' || !await ev("return Boolean(document.querySelector('.gs.is-setup')) && !document.querySelector('.ct, .gl, .fs');")) {
+        if (k !== 'Escape' || !await ev(SETUP)) {
           did.push(k);
           await key(k, 40);
         }
@@ -140,10 +157,10 @@ async function monkey(map) {
         }
         await sleep(120);
       }
-      const s = await ev(`const c = window.__shell ? window.__shell.camera : null; const f = window.__frameFault;
-        return { screen: window.__ui.screen, ride: Boolean(window.__ride()), fault: f ? f.message + ' ' + (f.stack || '').split('\\n').slice(0, 4).join(' ') : '', cam: !c || Number.isFinite(c.position.x + c.position.y + c.position.z + c.quaternion.w) };`);
-      if (s.fault || !s.cam || errors().length) {
-        bad = s.fault || (s.cam ? errors().slice(0, 2).join(' | ') : 'the camera is nowhere');
+      const s = await ev(`const r = window.__ride(); const odd = r ? Object.keys(r).filter((k) => { const v = r[k]; return v !== v || (v && typeof v === 'object' && (v.isVector3 || v.isQuaternion) && !Number.isFinite(v.x + v.y + v.z)); }).join(' ') : ''; const f = window.__frameFault;
+        return { screen: window.__ui.screen, ride: Boolean(r), odd, fault: f ? f.message + ' ' + (f.stack || '').split('\\n').slice(0, 4).join(' ') : ''};`);
+      if (s.fault || s.odd || errors().length) {
+        bad = s.fault || (s.odd ? `not a number any more: ${s.odd}` : errors().slice(0, 2).join(' | '));
       } else if (s.screen === 'title') {
         /* another track is another load, and has to arrive as the first did */
         if (await ev("return !window.__ui.told || getComputedStyle(document.getElementById('loading')).display !== 'none';")) {

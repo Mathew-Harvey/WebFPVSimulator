@@ -150,7 +150,7 @@ const VIEW = {
 const AGAIN = {
   id: 'restart', name: 'Start again', code: 'KeyR', keys: ['KeyR'], pad: [{ button: 3 }], usual: { button: 2 },
 };
-const EASY = { id: 'help', name: 'Help on and off', code: 'KeyM', keys: ['KeyM'] };
+const EASY = { id: 'help', name: 'Assists on and off', code: 'KeyM', keys: ['KeyM'] };
 const HALT = {
   id: 'pause', name: 'Pause', for: ['pad', 'stick'], pad: [{ button: 9 }], usual: { button: 3 },
 };

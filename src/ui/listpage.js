@@ -330,7 +330,7 @@ export function openLists({ list = '', way = 'assist' } = {}) {
             name: 'Track', value: l.name, turn: (d) => { at.list = round(at.list, d, lists.length); },
           },
           {
-            name: 'Help', value: LIST_WAYS[at.way][1], turn: (d) => { at.way = round(at.way, d, LIST_WAYS.length); },
+            name: 'Assists', value: LIST_WAYS[at.way][1], turn: (d) => { at.way = round(at.way, d, LIST_WAYS.length); },
           },
           ...(scopes.length > 1 ? [{
             /* not "Show", which in German ran under the arrow beside it */

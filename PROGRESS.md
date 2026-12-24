@@ -82895,3 +82895,57 @@ together-shots drive failed once on a crowded machine (the film cut from a frien
 0.2 dB over its limit once (10.2) and 5.5 the next time, so that reading swings with what the cars do. Handed back to the race's thread.
 Latency: one late frame fewer at the start of the car games and the race made in pieces (their threads' numbers above); smoke costs about
 one more full screen of blending while a camera is inside a cloud, to be timed on a card.
+
+## 2026-12-24: overnight menu round 1, the four ground games walked end to end
+
+The owner, 2026-12-24 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting, the menu logic, then make th ecode faster an dmore efficient etc etc". This thread's part is the menu logic. All four games walked from their Mini games card to results and out again, and the filming route, on the joined 210b97bc at 1366 by 768.
+
+FIXED.
+- Escape on a set up page left the game at once, so a set up asked for from the pause in the middle of a go was one press from out. It now lights Leave, and the second press goes, as on the results (`src/ui/gamesheet.js`, which also draws the Esc and B letters on Leave).
+- A set up page asked for from the pause was measured while the pause still hid it, so it kept one column with half its rows behind the buttons. It is measured again when it comes into sight.
+- "Leave" on a filming round's table only dropped the bots, where "Leave" on every other results page leaves the game. On a ground game's track it now does too (Fly on, beside it, is flying alone). The pause still says "Leave the round" and "Back to Mini games".
+- One word for one setting. Bikes and surfing called the driver aids "Help" and the cars called them "Assists", with "set Help to Manual" in the cars' own lines and achievements. All say "Assists" now (rows, pause, the M key's name, four achievement descriptions, two drift lines), with the nine languages.
+- The surf spot page over a set up said "Pick this track" under "Pick your wave". It says "Pick this wave".
+- Backing out of the quad page after setting a filming round left the round's rules behind (`this.dogfight`), so a later pause could show the round's rows. They go with the pick.
+
+LATENCY: no change. Words, a key press on a menu, a ResizeObserver on a set up page that is closed while riding, and one branch on a button press. Nothing on the flight or input path.
+
+NOTE FOR STEAM: `src/game/minilist.js` changed four descriptions, so the repack's achievements want generating again after its next subtree pull.
+
+RUN: minigames-check ride, drive, film, gt, gtfilm, gttouch, menu, afterpause, overpause, fit, ridetouch, drivetouch, surf, surfsave, surftouch, driftbots, downhill, gtquad, surffilm, tracks, ridetrack, rideedges, lesson-gt, lesson-drift, lesson-ride, achievements: one failure, a lesson row still asking the drift cars' Controls page for "Help on and off" (it has said More and Fewer assists since f046b75f), put right and rerun green. lint:i18n, lint:preload passed; lint:shell has the same 7 problems it had on the release head. Not run: verify (nothing near physics), together-shots (two words changed in it).
+
+## 2026-12-24, The bikes, round A of the night: arms, a race's crowd, and the long freeze
+
+From the release thread's rides on the owner's PC at a true 4K, and the owner, 11:39Z: "dh mtb should be cow bell and cheering
+as i pass groups and hooters etc etc like a real race".
+
+- THE LONG FREEZE, one frame of 380 to 485 ms in the first fast stretch, on every quality. The speed lines were two sheets of
+  conic gradient, each over twice the screen's longer side, under a radial mask, and the first round gradient a page paints makes
+  Chrome build a shader. Found by the release thread with a trace. They are two small pictures now (src/ui/speedlines.js), drawn as
+  the ride is made and away from the graphics card. `minigames-check --only=ride` holds the ride's screen to no round gradient.
+  Everything else that pops up in a run (a trick's name, a split, the lesson card) is painted once behind the set up page, by the
+  drift's rehearse.js.
+- THE CROWD IS HEARD WHERE IT STANDS (src/game/ridecrowd.js). It was one hiss, the same from everywhere. Each group is heard
+  coming: bells first, then it goes up, it is loud at the shoulder it stands at, and it drops away behind a shade lower. Some
+  have bells, some have a horn, let off once as the rider comes; which is from where they stand, so a track sounds the same way
+  twice. A jump cleared is cheered by whoever is in hearing and by nobody where there is nobody. Real recordings, all CC0
+  (NOTICE), cut into one file of 210 kB by scripts/crowd-sound.py, fetched when a ride is set up. Also in the film. Rendered
+  without a sound card over a whole run of Plan du Loup: the crowd is under the bike six tenths of the way and over it where
+  people stand. `npm run check:crowd`. NOBODY HAS HEARD IT.
+- ARMS. The elbows stood out level with the shoulders, a scarecrow from behind. The upper arm hangs 30 to 43 degrees under
+  level now (11 to 24 before), the elbow is over the grip (6 cm outside it before), the wrist is on the grip to the
+  millimetre at every step of every track, as it was. In check:ride.
+- FROM THE HELMET the horizon tips 8 degrees at the most in the hardest corner, where it was 20, and the sleeves are plain but
+  for a band at the cuff.
+- PLAN DU LOUP. The crowd has come dressed for rain, in capes and under umbrellas with eight cloths and a hand on the stick,
+  drawn as people like the rest: they were boxes with loose pieces beside them. The puddles and the threads of water are the
+  shape of water. The rider "hidden behind logs" when filmed was a lens under the ground: from behind on a slope that steep, a
+  fixed height is in the hill. At 1.6 m over the trail the rider is in sight at 821 of 826 places.
+
+What went wrong: `rehearse` was first called without being imported, and no ride opened at all; a hood was first drawn inside
+out; the first crowd was over the bike four fifths of the way, which is a stadium and not a hill; and one horn recording that
+was named for a can of air was somebody doing the noise with their mouth, seen in its picture.
+
+Latency: down where it matters, the long frame above. The sound's script is 0.040 ms a frame against 0.037 before, by proxy: the
+levels go thirty times a second instead of every frame, which pays for the crowd. No draw is added; the rain's people are drawn by
+the same instanced draws as every crowd. Timing here is without a graphics card, so the PC has the last word.

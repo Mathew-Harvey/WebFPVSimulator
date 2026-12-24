@@ -7499,5 +7499,15 @@ export default {
 "1y0mvy4": "Alle Fahrhilfen sind schon aus",
 "1twb4rs": "Mit Hilfe hält den Drift für dich. Manuell heißt du und das Auto. Auf der Strecke: M für mehr, N für weniger.",
 "xosft3": "Volle Hilfe bremst vor den Kurven. Nur das Rennauto heißt: du und das Auto. Auf der Strecke: M für mehr, N für weniger.",
-
+"1vfuc3x": "Diese Welle nehmen",
+"zibvc3": "Dein Bike, die Fahrhilfen und die Kamera.",
+"1tmdb7a": "Ein anderer Spot, andere Wellen, deine Farben und die Fahrhilfen.",
+"e8foxv": "Deine Farben, die Fahrhilfen und die Kamera.",
+"1jbdfxk": "Fahrhilfen an und aus",
+"l09sqn": "Gewinn ein GT-Rennen mit Fahrhilfen auf Manuell.",
+"n04yrj": "Hol ein A oder besser mit Fahrhilfen auf Manuell.",
+"ynj9nn": "Hol eine Downhill-Medaille mit Fahrhilfen auf Manuell.",
+"u17r4v": "Hol 12 Punkte in einem Durchgang mit Fahrhilfen auf Manuell.",
+"6tuork": "Das war ein Drift. Stell Fahrhilfen auf Halbe Hilfe, wenn du mehr Winkel willst und die Punkte dafür.",
+"1jkvlmt": "Das hast du selbst gehalten. Stell Fahrhilfen auf Manuell, und alles gehört dir."
 };

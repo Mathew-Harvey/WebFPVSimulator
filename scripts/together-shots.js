@@ -4754,7 +4754,7 @@ async function sceneDownhill() {
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('the pause menu is a rider\'s in a room', ['Start again', 'Camera', 'Help', 'Film it', 'Next start'].every((x) => rows.includes(x)), rows.join(', '));
+    check('the pause menu is a rider\'s in a room', ['Start again', 'Camera', 'Assists', 'Film it', 'Next start'].every((x) => rows.includes(x)), rows.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
     check('off the bike, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
@@ -5028,7 +5028,7 @@ async function sceneSurf(map = 'surf') {
     check('and a new one is called out', await page.until(`/Kite Runner: 8.8/.test(${R}.note)`, 20000).then(() => true, () => false), await page.evaluate(`${R}.note`));
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('the pause menu is a surfer\'s in a room', ['Start again', 'Camera', 'Help', 'Film it'].every((x) => rows.includes(x)) && !rows.includes('Waves'), rows.join(', '));
+    check('the pause menu is a surfer\'s in a room', ['Start again', 'Camera', 'Assists', 'Film it'].every((x) => rows.includes(x)) && !rows.includes('Waves'), rows.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
     check('off the board, the friend hears a quad again', await until(() => hearing() && !them.me.ride, 20000));

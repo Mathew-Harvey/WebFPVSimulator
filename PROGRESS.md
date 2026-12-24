@@ -84533,3 +84533,10 @@ Checked: `minigames-check` gt, gtshots, gttouch, gtwheel, lesson-gt; on the tree
 
 Latency: none, a style of a page that is not up in a race.
 Checked: `minigames-check` fit, gttouch, lesson-gt, gtquad twice, `together-shots --only=gt` before the CSS. Not run: `npm run verify`.
+
+## 2026-12-24 20:31Z, the drift game, round 33: the flame stays on the pipe
+
+- At speed the flame out of the pipe was let go of like the smoke, and was a yellow ball on the road up to a metre behind the car. It is carried with the
+  car for the tenth of a second it lives (`src/car/fx.js`; only the drift game has flames).
+
+Latency: none added, the same quads with another number in them. Not run: `npm run verify`.

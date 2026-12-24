@@ -771,6 +771,11 @@ export class Drive {
       this.hud.tip.hidden = true;
       this.sheets();
     }
+    /* The lists the results have are fetched here, where nobody is driving, and
+     * not as the verdict opens: its page came up without them and then grew. */
+    if (this.mode === 'run' && this.env.board && BOARDS[this.C.id]) {
+      import('../../share/rides.js').catch(() => {});
+    }
   }
 
   /* Set up, from the pause and from the verdict: the shell knows it by both
@@ -1784,7 +1789,7 @@ export class Drive {
   advice(v) {
     /* by the help this run HAD, not by what the row is turned to since, and to
      * the next step down and never two */
-    const good = v.total >= 40 && !v.spins && v.hits < 2 && this.mode !== 'battle';
+    const good = v.total >= 60 && !v.spins && v.hits < 2 && this.mode !== 'battle';
     if (good && this.helped === true) {
       return 'That was a drift. Set Help to Halfway when you want more angle, and the points that come with it.';
     }

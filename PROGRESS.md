@@ -83096,3 +83096,34 @@ The rooms walked with a local board. Fixed:
 LATENCY: no change. A class on the body when the room chip comes or goes, and menu navigation.
 
 RUN: minigames-check menu, tracks, film, drive, frontdoor, afterpause, surf, gt all passed; together-shots host, door, downhill, surfroom, gt, drive against the release branch's board: all passed but "Try again opens the room once the board is back" in door, which fails the same way without these changes. (The board checkout on main gave 15 failures first: it has not the release's endpoints.) Not run: verify.
+
+## 2026-12-24, drifting, the night's fourth round: the same picture for less
+
+Measured first, then only what could be measured was changed. No GPU here: all of it is the processor's time, or a picture drawn by
+the processor, and only a card can say what it comes to on one.
+
+- WHAT STANDS STILL ON A CIRCUIT IS NOT PLACED AGAIN FOR EVERY PICTURE. Of the 391 things in a drift place 203 never move, and on the
+  biggest race circuit 2462 of 2655, and each was worked out again each frame. Placing the scene: Eifelwald 0.319 to 0.009 ms, Mount
+  Banksia 0.113 to 0.016, Yamagiri Pass 0.036 to 0.016, Hoshizaka 0.017 to 0.014 on High. The race and the drift games both have it.
+- THE SEAT IS DRAWN FIRST. The cabin fills the lower half of the picture and was drawn after the trees, the crowd and the cars, which
+  were painted and then painted over. The world's pass from the seat, timed in turn with the old order in one page: 8 to 10 in 100 less
+  on Low over three runs (none at all on Kirigaoka, one run), 9 and 14 on High over two. Not one dot of the picture differs. The GT
+  thread's idea, from its own cabin. The same for the cars seen from behind was tried and gave nothing, so it is not in.
+- THE SCORE, THE SPEED AND THE ANGLE are made into words when they change and not with every picture: painting the HUD 0.093 to 0.073 ms.
+- LOADING: the picture of a track's ground is made with nothing thrown away on the way, 99 to 20 ms, and a car's skin welds its
+  corners by a number and not a string, 72 to 46. Every shape and every picture was hashed on five tracks and is the same.
+
+A frame's own script on Hoshizaka, two runs in turn with the last version, before the other games' newest work was joined: 3.17 to
+3.02 ms, 3.21 to 3.12. A small track gains little; the big race circuits are where it tells.
+
+Tried and left out: not asking for the shaders' logs while loading (the wait moves to the next call, 6.8 s either way), and the order of
+the cars.
+
+New checks: every still thing on nine race circuits, two drift tracks and a circuit two cars have been on is worked out by hand and held
+to where it is drawn (a moved wall and something hung under a still one were both caught), and the seat is before all it hides.
+
+What went wrong: the first timing of the seat's order said 30 in 100 on Low. Four more said 5 to 10. The first is not to be quoted.
+
+Latency: less, nowhere more. Checked with the numbers above.
+
+Checked: minigames-check drive 64, drivecircuit 18, gtload 36, gt 61. verify was not run.

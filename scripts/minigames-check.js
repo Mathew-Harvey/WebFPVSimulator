@@ -2237,8 +2237,12 @@ async function sceneDrive() {
       const C = r.cams.cabin; const q = [...r.me.pose]; const row = () => C.behind.offset.y; const mirror = [];
       for (const [much, n] of [[0, 200], [1, 40], [0, 200]]) { q[20] = 0.6; q[22] = much; q[23] = much; for (let i = 0; i < n; i += 1) C.set(q, 0.05); mirror.push(row()); }
       delete r.readHands; delete r.hold.step; r.prefs.cam = cam; const at = r.runMs; r.restart();
-      return JSON.stringify({ out, smoke, at, mirror });`));
+      let over = -99; const late = [];
+      window.__mapScene().traverse((o) => { if (o.isMesh && !C.group.getObjectById(o.id)) over = over === -99 ? o.renderOrder : Math.min(over, o.renderOrder); });
+      C.group.traverse((o) => { if (o.isMesh && (o.renderOrder >= over || o.material.transparent)) late.push(o.name || o.type); });
+      return JSON.stringify({ out, smoke, at, mirror, over, late });`));
     check('no shader or picture is made in the first slide, nor from the seat', made.out.length === 0 && made.smoke > 0.2 && made.at > 9000, JSON.stringify(made));
+    check('the seat is drawn before all it hides', made.late.length === 0 && made.over > -99, `${made.over} ${made.late.join(', ')}`);
     check('the smoke of a slide is in the mirrors, and gone after it', made.mirror[1] < made.mirror[0] - 0.2 && made.mirror[2] === made.mirror[0], JSON.stringify(made.mirror));
     await until(`${R} return r.state === 'wait';`, 3000);
     await page.cdp.send('Input.dispatchKeyEvent', {
@@ -3200,6 +3204,24 @@ async function sceneRideTrack() {
   }
 }
 
+/* What stands still on a circuit is not placed again for every picture
+ * (src/maps/gtring/index.js), so whatever moves it, or hangs something under
+ * it, is not seen to. Each is worked out by hand here and held to where it is
+ * drawn: how many there are, and the ones that are wrong, by name. */
+const STILL = `const bad = []; let n = 0;
+  window.__mapScene().traverse((o) => {
+    const up = o.parent && o.parent.userData.still;
+    if (!o.userData.still && !up) return;
+    n += 1;
+    const w = o.matrix.clone().compose(o.position, o.quaternion, o.scale).premultiply(o.parent.matrixWorld).elements;
+    if (w.some((v, i) => !(Math.abs(v - o.matrixWorld.elements[i]) < 1e-3))) bad.push(o.name || o.type);
+  });
+  return JSON.stringify([n, bad.slice(0, 5)]);`;
+const stood = (words, got) => {
+  const [n, bad] = JSON.parse(got || '[0, []]');
+  check(words, n > 100 && bad.length === 0, `${n} of them, wrong: ${bad.join(', ') || 'none'}`);
+};
+
 /*
  * A DRIFT CAR ON A CLASSIC CIRCUIT (src/game/drift/circuit.js): out of the race
  * car and into it from the set up page, onto another stretch, a judged run to
@@ -3270,6 +3292,7 @@ async function sceneDriveCircuit() {
     await sleep(300);
     const s1 = await there();
     check('and there and back leaves nothing behind', s1 === s0, `${s0} then ${s1}`);
+    stood('after two cars and a run, what stands still is where it is drawn', await ev(STILL));
     await ev("window.__ui.onRide('stop'); return 1;");
     check('out of it is a quad again', await until('return window.__ride() === null', 8000));
     const errs = pageErrors(page).filter((e) => !/assets\/cover\//.test(e));
@@ -4236,7 +4259,7 @@ async function sceneGtCrash() {
  * that no longer loaded, for a colour the made up one has not got. */
 async function sceneGtLoad() {
   console.log('gtload: every circuit comes up');
-  for (const id of ['gtring', 'gteifel', 'gteifelgp', 'gtparco', 'gtardennes', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit']) {
+  for (const id of ['gtring', 'gteifel', 'gteifelgp', 'gtparco', 'gtardennes', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drhoshi', 'drtoge']) {
     const page = await openPage({
       root: ROOT, width: 480, height: 270, url: `/index.html?map=${id}&fly=1&unlock=1`, seed: ["localStorage.setItem('webfpv.settings.v3', JSON.stringify({ hasFlown: true, graphics: 'low', graphicsAuto: false }));"],
     });
@@ -4249,6 +4272,7 @@ async function sceneGtLoad() {
       const sky = up ? await asks(page).ev(`let dome = null; let heaps = null;
         window.__mapScene().traverse((o) => { if (o.name === 'comicCumulus') heaps = o; else if (o.material && o.material.uniforms && o.material.uniforms.uTop) dome = o; });
         return Boolean(dome && heaps && heaps.visible && heaps.parent.visible) && [dome.renderOrder, heaps.renderOrder];`) : null;
+      stood('what stands still is where it is drawn', up ? await asks(page).ev(STILL) : null);
       check('its clouds are drawn after its sky', Boolean(sky) && sky[1] > sky[0], JSON.stringify(sky));
     } finally {
       await page.close();

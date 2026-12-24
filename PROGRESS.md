@@ -82576,6 +82576,24 @@ WHAT WENT WRONG: the first see through smoke cost three times as much on Low, be
 
 CHECKS, on this tree: check:drive 2489 passed, check:feel 164 of 164, check:filmed 35, check:venues 80, check:carcrash 36, check:drift 29, lint:preload, lint:i18n; minigames-check drive 58, drivetouch 18, drivewheel 30, drivecircuit 17, drivesound 17, gt 60, gtsound 22, gtfilm 27, gttouch 34, gtwheel 28, controls-drift 106, fit 11, tracks 67, ride 48, surf 42, anywhere 38 after its line for the pause rows was brought up to the order they have had since 643e9ca8 (Film it moved up beside Set up, the owner's ask; the check still wanted it last); together-shots drive and gt, all passed. Not run: verify (no physics, module or build change).
 
+## 2026-12-24, The bikes: the ground under the wheels, and the films shot again
+
+Found in the new films: dust coming off the boards of Edelweiss Park's wall ride and Kaiserhang's last ramp. `surfaceOf` asked what
+a stretch is made of where its bend BEGINS (`leg.s0`), and on the copied hills the ground changes in the middle of one. So the
+player's own dust, tyre sound, helmet shake and rumble could be of the ground just before. It is asked at the rider's own place now.
+The other riders' dust was always right. Two things that hid behind it: every kind of ground on those hills rode equally rough (0.2),
+and hard earth, loam and grass had no sound of their own, so all three sounded of paving. Each has its own now, inside the range the
+stairs and the cobbles already covered; the sounds are by their numbers only, nobody has heard them.
+
+The check: `npm run check:ride` asks every metre of every copied hill whether what is ridden on is what is there. It could not have
+been written against the old one, which took no place to ask at.
+
+Latency: no change. The same look up, once a frame, given a number it already had.
+The first ride tips: the cars' own way of putting a card away (drift, the same day) joins this file without a conflict and used the
+same field for another clock, which would have hidden the bikes' tips. The field has a name of its own here and that clock is told to
+keep off; `lesson-ride` passes on this file alone and on the two joined.
+The nine locked tracks' films are shot again on this round's riding, mountains and dust.
+
 ## 2026-12-24, Drift: the smoke behind the car is drawn again
 
 The release thread looked at the see through smoke from the chase camera and read it as a grey blob: thinned toward the lens by letting more and more through, the near puffs had lost their rim, their light and their lit side, and were cut soft along the road. They were right. Now every puff of the driver's own is as see through as the next (0.42), lit by its own height, with its rim, and stands nearly whole on the road; the cloud thins toward the lens by there being fewer of them. A puff that is let go shrinks to half and is gone, because a small one alone on a large one was a crumb. The score pop up is smaller and higher, clear of the roof.
@@ -82585,6 +82603,8 @@ LATENCY, by proxy, no GPU here, the same four moments: High 0.06 to 0.09 screens
 Yamagiri was driven top to bottom with the pictures looked at: a survey tool of this thread's had shown places under the hill, and the tool was wrong, not the road.
 
 CHECKS on this tree: check:filmed 35, lint:preload, minigames-check drive 58, drivetouch 18, drivecircuit 17, fit 11, gt 60, gtfilm 27, all passed. The rest were not run again: only the smoke's shader and two sizes in the drift page changed since they passed. verify not run.
+
+
 ## 2026-12-24: the race car, a fourth round: hands, a head, fewer cards, and a trap in the car's own sums
 
 The owner, 09:29Z: "keep refining the animation and movement and graphics make it perfect". Filmed, looked at, put right, and
@@ -82631,7 +82651,20 @@ LATENCY, by proxies, no graphics card here. Quad flight: no draw more; pits and 
 circuit, beside the pits. Racing: a frame of script 0.25 ms before and after. While a hand moves on the wheel, some 6 frames in
 100 on a twisty track, 0.04 ms more. The cabin is six draws as it was. The trap's half millisecond is gone from every game with these cars.
 
+
 Joined with the GT thread's 4d9e8aba (its cockpit on `inkkit.js`, `CarModel` holding the blower's four numbers). It had not run check:drive on that: 2489 passed, 0 failed on the joined tree, with minigames-check drive, gt and gtfilm, check:feel, check:filmed and check:carcrash.
+
+## 2026-12-24: the second round of bikes, drift and GT joined and checked together
+
+Joined 7322eb43 (bikes), f38a012d and 9808ddf3 (drift) and 4d9e8aba (GT). Run on c52bef99, whose src and scripts are the same as this
+tree's: check:gt 266, check:drift, check:filmed; minigames-check gt, gtfilm, gtwheel, gttouch, drive, drivewheel, drivecircuit, fit;
+together-shots gt and drive; lint:preload, lint:i18n. All passed. Run on 496a6f54, before GT: minigames-check ride, rideedges and film.
+The room check for GT failed once at the results table on a crowded machine and has passed twice since. Not run: verify, the bikes' own
+checks after the join (their thread ran them), Steam.
+
+Ridden and filmed on a PC with a graphics card at a true 3840x2160: the bikes hold 6.1 ms (99th 6.2) on five tracks. Sent back for a third
+round: arms standing straight out, trees hiding the filmed rider on Plan du Loup, plain spectators close up, the first person view
+tipping too far, one to four frames of 30 to 48 ms in a ride (the old version has them too). Latency: nothing changed by this entry.
 
 ## 2026-12-24: a car that went black for one picture as it hit something
 

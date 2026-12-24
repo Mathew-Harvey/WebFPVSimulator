@@ -82862,6 +82862,38 @@ lesson card's ring, .surf-ring; in GT also the first red start light. Hiding onl
 slow frame away. Both are flat now: the ring fills from the left, the lights have a drawn shine. Surf and the bikes share the ring. Latency:
 one late frame fewer at the start of each game, nothing added. To be timed again on that card.
 
+## 2026-12-24: GT, night round B: the sky, the seat, the back of the car
+
+The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting". All nine
+tracks were looked at from behind the car, from the seat, from the quad and on Low, and the weakest things put right, worst first.
+
+THE SKY. Every map of the race and the drift places has had heaped clouds in it all along and nobody has seen one: `sunInSky`
+(`src/maps/downhill/light.js`) paints the dome after everything in front of it, and the clouds write no depth, so it went over them. The
+surf had found that for itself. `skyOver` in `src/maps/gtring/horizon.js` draws them after it, at its distance, swells their round puffs
+into billows once as the map is made, and turns the ring of them a different way for every map. The high streak cloud ends in points
+(`CIRRUS_TAPER` in `src/render/comicsky.js`) where it stopped at a straight line; no other map's shader changes.
+
+THE SEAT. The strip across the windscreen is half as deep and the mirror hangs higher, so neither is over the road ahead: about a
+tenth more of the glass is glass, and the mirror's foot is clear of where the road goes to. The names on it moved to where the mirror is not.
+
+ALSO: the Okami has a tail with something on it, slicks are the colour of rubber, Reiho's grass is straw and not custard, the camera
+behind looks lower and wider when a car on one's tail pushes it in, the covers of all nine are taken again.
+
+LOUDNESS. The release thread had `check:loud` read 10.2 dB over a quad once and 5.5 the next time. Both were right: the seven seconds
+it hears fall on the launch, flat out in the middle of the field, which is 5 dB over the quietest seven of the lap (rendered: -18.7
+against -24.1). `LOUD` is 0.32 where it was 0.36, one dB; three runs read 5.3, 8.2 and 6.1. The limit was not touched.
+
+LATENCY, no GPU here so proxies, this tree and the one before in turn at six places on Ryusei Ring: the same draws and the same
+triangles; a picture drawn by the processor 201 ms and 201 on High, 23.5 and 24.4 on Low, inside what two runs of one tree differ by. No
+pass, no texture, no script a frame more. The billows are made once, as the map loads.
+
+CHECKS on this tree: `minigames-check` gt, gtload (new: the clouds are drawn after the sky, on all nine), gtfilm, gtsound, gthours,
+gtcrash and fit; `loud-check` for the race three times; `lint:preload`. `npm run verify` was not run. Nobody has driven it.
+
+LEFT: dust off the grass dies as a string of small balls (the smoke is being redrawn in `src/car/fx.js` by the drift thread). The teasers
+of the eight show the sky without its clouds.
+
+
 ## 2026-12-24, Drift: one cloud and not a pile of balls, a clean shadow, and Port Calista dressed
 
 The night's second round, graphics and lighting. What the release thread wrote back about the first: the smoke seen from outside was "a pile of cotton wool balls", each
@@ -82950,6 +82982,7 @@ Latency: down where it matters, the long frame above. The sound's script is 0.04
 levels go thirty times a second instead of every frame, which pays for the crowd. No draw is added; the rain's people are drawn by
 the same instanced draws as every crowd. Timing here is without a graphics card, so the PC has the last word.
 
+
 ## 2026-12-24: the tenth version on `test`: the bikes' race sounds and arms, the menus' first round, one torn cloud
 
 Joined a09530ec (drift), 9c47758a (menus) and da1598e0 (bikes). On 8b9a13f8: verify 18 of 18 (check 1 cannot run here), check:ride on all ten,
@@ -82987,31 +83020,41 @@ tracks 67, lint:preload, lint:i18n. verify was not run: nothing in the plant, th
 
 ## 2026-12-24: GT, night round B: the sky, the seat, the back of the car
 
-The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting". All nine
-tracks were looked at from behind the car, from the seat, from the quad and on Low, and the weakest things put right, worst first.
+## 2026-12-24: GT, night round C: from the card to the results and back
 
-THE SKY. Every map of the race and the drift places has had heaped clouds in it all along and nobody has seen one: `sunInSky`
-(`src/maps/downhill/light.js`) paints the dome after everything in front of it, and the clouds write no depth, so it went over them. The
-surf had found that for itself. `skyOver` in `src/maps/gtring/horizon.js` draws them after it, at its distance, swells their round puffs
-into billows once as the map is made, and turns the ring of them a different way for every map. The high streak cloud ends in points
-(`CIRRUS_TAPER` in `src/render/comicsky.js`) where it stopped at a straight line; no other map's shader changes.
+The owner, 11:53Z: "the game play, the lighting, the menu logic". Played as somebody who has never seen it would, from the card to the
+results and back, and the weakest things put right, worst first.
 
-THE SEAT. The strip across the windscreen is half as deep and the mirror hangs higher, so neither is over the road ahead: about a
-tenth more of the glass is glass, and the mirror's foot is clear of where the road goes to. The names on it moved to where the mirror is not.
+FIRST, WHAT WAS LEFT ALONE. Thirty six races were driven by the checks' own hands (somebody with the hang of it, somebody on their first go,
+and one with less help), and how close they were was measured: a rival within a second or so for 45 to 100 per cent of the race, 4 to 13 passes
+made in each. That is a race. No rival, car, tyre or road is changed, so no film had to be driven again.
 
-ALSO: the Okami has a tail with something on it, slicks are the colour of rubber, Reiho's grass is straw and not custard, the camera
-behind looks lower and wider when a car on one's tail pushes it in, the covers of all nine are taken again.
+WHAT TO RACE NEXT. A race has always said which step of rival is a match for whoever drove it (`stepFor`), and it was said in one line on a
+row that is folded away on the page before a race. Whoever won went on winning against beginners. The results now have a button for it beside
+Race again, "Quicker rivals" or "Slower rivals" with the step's name under it, when another step is nearer. `resultActs` in
+`src/ui/gamesheet.js` takes it as `next`; no other game gives it one.
 
-LOUDNESS. The release thread had `check:loud` read 10.2 dB over a quad once and 5.5 the next time. Both were right: the seven seconds
-it hears fall on the launch, flat out in the middle of the field, which is 5 dB over the quietest seven of the lap (rendered: -18.7
-against -24.1). `LOUD` is 0.32 where it was 0.36, one dB; three runs read 5.3, 8.2 and 6.1. The limit was not touched.
+THE GRID AND THE FLAG. Race begins with the car from the front, low, for the first 2.2 s of the lights, and then the driver's own view with
+more than three seconds of them left. After the flag the lens goes round from behind the car to the front of it while it is driven home. The
+rev counter and the map are put away for both. Neither is there for whoever asked their machine for less movement, for another go off the
+results, or in a room's grid. Enter, Space or the restart button after the flag is the results at once; it was five seconds of waiting.
 
-LATENCY, no GPU here so proxies, this tree and the one before in turn at six places on Ryusei Ring: the same draws and the same
-triangles; a picture drawn by the processor 201 ms and 201 on High, 23.5 and 24.4 on Low, inside what two runs of one tree differ by. No
-pass, no texture, no script a frame more. The billows are made once, as the map loads.
+THE FIRST LESSON. With all the help the car brakes for the bends by itself, and the first thing the lesson asked for was the brake: it was
+never pressed, so nobody was shown how to steer until the card gave up. `after` on a move (`src/game/lesson.js`) is another that comes first.
 
-CHECKS on this tree: `minigames-check` gt, gtload (new: the clouds are drawn after the sky, on all nine), gtfilm, gtsound, gthours,
-gtcrash and fit; `loud-check` for the race three times; `lint:preload`. `npm run verify` was not run. Nobody has driven it.
+A FAULT. After a new best lap the gap to the old one was up for a fifth of a second and then read +0.00: the gap that runs through a lap
+was already counted from the new one. It waits now until the lap's own has been read. And what was said as a race ended is not left over the results.
+
+ALSO: the picture in the mirrors is the road with its edges, kerbs and wall and the place's own trees, drawn by the glass the cars behind
+are stood in; six white buttons on the set up page are three and three; the help's line is short enough for its row; "For Silver" is "Silver lap".
+Six new lines are in the nine languages, machine drafts like the rest.
+
+LATENCY: nothing between a hand and the road. Both shots are while the car is not the player's to drive, with the draws the garage's lens
+has. The mirrors' picture is part of the cockpit's one sheet, painted once in the garage: no draw, no texture more. No GPU here.
+
+CHECKS on this tree: `minigames-check` gt, gtshots (new: the two shots, the skip, what is offered next, the gap), gtfilm, gtsound, gthours,
+gtcrash, gtload, gtwheel, gtcup, gttrack, gttouch, lesson-gt (its order is the new one) and fit; `lint:i18n`. `npm run verify` was not run.
+Nobody has driven it.
 
 LEFT: dust off the grass dies as a string of small balls (the smoke is being redrawn in `src/car/fx.js` by the drift thread). The teasers
 of the eight show the sky without its clouds.

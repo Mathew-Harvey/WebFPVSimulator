@@ -89,7 +89,7 @@ export const LOUD = 0.32;
 /* And how much of the pilot's music is left under it: see Music.setUnder. */
 const UNDER = 0.5;
 export const HELP = [
-  { id: 'full', name: 'Full help', about: 'Brakes for the corners. You steer and go.' },
+  { id: 'full', name: 'Full help', about: 'It brakes, you steer.' },
   { id: 'steer', name: 'Steering help', about: 'You brake. It keeps you on the line.' },
   { id: 'some', name: 'Some help', about: 'You brake. The car keeps itself tidy.' },
   { id: 'none', name: 'Race car only', about: 'ABS and traction control, as the real one has.' },
@@ -127,6 +127,12 @@ const CAMS = ['chase', 'far', 'bonnet', 'cockpit'];
 const CAM_NAMES = {
   chase: 'Chase', far: 'Far chase', bonnet: 'Bonnet', cockpit: 'Cockpit',
 };
+
+/* How long the car is seen from the front before a race, s, under the first
+ * two of its lights; and how long after the flag the lens stays where it was. */
+const OPENING = 2.2;
+const ROUND = 0.5;
+const stillPlease = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const PREF_KEY = 'webfpv.gt.prefs.v1';
 const PREF_V = 2;
@@ -1025,6 +1031,10 @@ export class GtGame {
   start(practice, room = null, cup = null) {
     this.leaveRace();
     this.waiting = 0;
+    /* (another go goes straight to the wheel) */
+    this.opening = this.state === 'garage' && !practice && !room && !stillPlease();
+    this.flagAt = 0;
+    this.roundBy = 0;
     this.cup = cup;
     this.cupOver = false;
     const p = this.prefs;
@@ -1130,6 +1140,7 @@ export class GtGame {
       const H = this.hud;
       H.race.hidden = false;
       H.dry();
+      H.hush();
       this.chipped();
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
@@ -1356,7 +1367,7 @@ export class GtGame {
       this.fx.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], this.cam);
     }
     this.fx.frame(this.cars.bikes, this.byK, paused ? 0 : dt);
-    this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < MANUAL && !c.done, dt);
+    this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < MANUAL && !c.done && !this.opening, dt);
     this.lens(dt, paused);
     this.hear(dtMs, paused);
     this.paint(dtMs, now, paused);
@@ -1725,6 +1736,11 @@ export class GtGame {
     }
   }
 
+  /* Over the line in a race of one's own, and the results not up yet. */
+  get home() {
+    return Boolean(this.flagAt && this.endAt && this.state === 'race' && !this.inRoom);
+  }
+
   /* The flag: the car is driven on by somebody who knows the way, and the
    * others are given time to come home. */
   over(e) {
@@ -1736,6 +1752,7 @@ export class GtGame {
     const c = this.player;
     this.driving = false;
     this.endAt = this.t + 5.2;
+    this.flagAt = this.t;
     /* first over the line has won if there is nothing to be added to it, and
      * in a room when the others have had the time to say when they were */
     const first = c.place === 1 && !c.penalty;
@@ -1786,6 +1803,9 @@ export class GtGame {
     });
     this.state = 'done';
     this.table = false;
+    if (this.hud) {
+      this.hud.hush();
+    }
     if (!this.inRoom) {
       this.keepResult();
     }
@@ -2042,7 +2062,7 @@ export class GtGame {
     const ideal = this.here ? 0 : idealOf(this.prefs.car);
     const next = ideal && targetsFor(ideal)[this.best ? reached(this.best.t, ideal) : 0];
     if (next) {
-      fact(`For ${next.name}`, fmt(next.t, 1));
+      fact(`${next.name} lap`, fmt(next.t, 1));
     }
     left.append(facts);
     const right = N.appendChild(make('div', 'gt-list'));
@@ -2054,6 +2074,7 @@ export class GtGame {
     const seat = this.inRoom && this.env.seat ? this.env.seat() : null;
     const row = resultActs(N, {
       go: [this.cup ? (this.cupOver ? 'Another cup' : 'Next race') : !seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again()],
+      next: this.nearer(),
       setUp: () => this.garage(),
       film: () => this.showFilm(),
       extra: this.cup && !this.cupOver ? ['End the cup', () => {
@@ -2437,6 +2458,13 @@ export class GtGame {
       this.look.ready = false;
     }
     const mode = this.prefs.cam;
+    const shown = this.shown(dt, paused, mode, m, p);
+    if (this.hud) {
+      this.hud.watched(shown);
+    }
+    if (shown) {
+      return;
+    }
     const inside = mode === 'cockpit' && !this.hands.back;
     this.inside(inside);
     if (this.hands.back) {
@@ -2458,6 +2486,67 @@ export class GtGame {
     } else {
       this.chase(dt, paused, mode === 'far', m, p);
     }
+  }
+
+  /*
+   * THE TWO SHOTS NOBODY IS DRIVING IN: the car from the front, low, with the
+   * grid behind it, for the first of the lights; and, once the flag is out,
+   * round from behind it to the front, by the side with the most road. Both
+   * are while the car is not theirs to drive, so neither is ever between a
+   * hand and the road, and neither for whoever asked for less movement.
+   */
+  shown(dt, paused, mode, m, p) {
+    const c = this.player;
+    const { cam } = this;
+    if (this.opening && (this.race.phase !== 'grid' || this.t > OPENING)) {
+      this.opening = false;
+      this.look.ready = false;
+    }
+    if (this.opening) {
+      const u = this.t / OPENING;
+      const side = c.d < 0 ? -1 : 1;
+      const on = 6 - u * 1.1;
+      const out = side * (2.5 - u * 0.35);
+      this.inside(false);
+      this.useQuat = false;
+      cam[0] = p[0] + p[3] * on - p[4] * out;
+      cam[1] = p[1] + 0.5 + u * 0.35;
+      cam[2] = p[2] + p[4] * on + p[3] * out;
+      cam[3] = p[0] - p[3] * 0.9;
+      cam[4] = p[1] + 0.72;
+      cam[5] = p[2] - p[4] * 0.9;
+      this.fov = 47 - u * 3;
+      return true;
+    }
+    const after = this.flagAt ? this.t - this.flagAt - ROUND : 0;
+    if (after <= 0 || stillPlease()) {
+      return false;
+    }
+    if (!this.roundBy) {
+      this.roundBy = c.d < 0 ? -1 : 1;
+      this.look.ready = this.look.ready && (mode === 'chase' || mode === 'far');
+    }
+    this.inside(false);
+    this.chase(dt, paused, mode === 'far', m, p);
+    let u = Math.min(1, after / 3.4);
+    u = u * u * (3 - 2 * u);
+    const a = this.roundBy * 2.55 * u;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const x = cam[0] - p[0];
+    const z = cam[2] - p[2];
+    const k = 1 + (6.2 / Math.max(1, Math.hypot(x, z)) - 1) * u;
+    cam[0] = p[0] + (x * cos - z * sin) * k;
+    cam[1] += (p[1] + 1.05 - cam[1]) * u;
+    cam[2] = p[2] + (z * cos + x * sin) * k;
+    /* it is looking at the car before it is beside it */
+    const at = Math.min(1, u * 2.6);
+    cam[3] += (p[0] - cam[3]) * at;
+    cam[4] += (p[1] + 0.7 - cam[4]) * at;
+    cam[5] += (p[2] - cam[5]) * at;
+    this.lift(cam);
+    this.fov += (46 - this.fov) * u;
+    return true;
   }
 
   /* The seat of the car being driven, out of sight until it is looked from. */
@@ -2549,6 +2638,17 @@ export class GtGame {
     if (this.here) {
       this.closeIn(p, cam);
     }
+    this.lift(cam);
+    cam[3] = p[0] + hx * 6;
+    /* (come in because of a car on one's tail, it looks down and wider, or all
+     * there is of one's own car is its roof) */
+    cam[4] = L.up + (far ? 1.05 : 0.98) - L.near * 0.5 + jy * 0.5;
+    cam[5] = p[2] + hz * 6;
+    this.fov = (far ? 52 : 57) + 15 * fast + L.near * 3;
+  }
+
+  /* The lens over the ground, and over a wall. */
+  lift(cam) {
     let floor = this.dh.ground.floor(cam[0], cam[2]) + 0.7;
     const W = this.behind || (this.behind = { d: 0, top: 0 });
     if (this.rail && this.rail(cam[0], cam[2], W) && W.d < 0.4) {
@@ -2557,12 +2657,6 @@ export class GtGame {
       floor = Math.max(floor, W.top + 1.5 * clamp((0.4 - W.d) / 2.5, 0, 1));
     }
     cam[1] = Math.max(cam[1], floor);
-    cam[3] = p[0] + hx * 6;
-    /* (come in because of a car on one's tail, it looks down and wider, or all
-     * there is of one's own car is its roof) */
-    cam[4] = L.up + (far ? 1.05 : 0.98) - L.near * 0.5 + jy * 0.5;
-    cam[5] = p[2] + hz * 6;
-    this.fov = (far ? 52 : 57) + 15 * fast + L.near * 3;
   }
 
   /* On a map somebody made there is a house where the run off would be: the
@@ -2770,6 +2864,25 @@ export class GtGame {
   /* ---------------------------------------------------------------- */
   /* The film                                                          */
   /* ---------------------------------------------------------------- */
+
+  /*
+   * WHO TO RACE NEXT. The race has said which step of rival is a match for
+   * this driver (stepFor), and it was said on a row that is folded away on
+   * the page before a race, where nobody who had just won would look. So there
+   * is a button for it on the results, when there is another that is nearer.
+   * "Race again" is the same rivals, for whoever wants those.
+   */
+  nearer() {
+    const { next } = this.prefs;
+    if (this.inRoom || this.cup || this.race.practice || next < 0 || next === this.level) {
+      return null;
+    }
+    return [next > this.level ? 'Quicker rivals' : 'Slower rivals', LEVELS[next].name, () => {
+      this.prefs.level = next;
+      this.save();
+      this.start(false);
+    }];
+  }
 
   startReel() {
     if (!this.log || this.log.n < 20) {
@@ -3134,7 +3247,7 @@ export class GtGame {
     this.warmth();
     const t = c.done ? c.time : (c.lap > 0 ? R.clock - c.lapStart : 0);
     const M = this.best && this.best.by;
-    if (M && this.marks.length && this.marks.length <= M.length && c.lap > 0 && !c.done && now - (this.gapAt || 0) > 200) {
+    if (M && this.marks.length && this.marks.length <= M.length && c.lap > 0 && !c.done && now - (this.gapAt || 0) > 200 && !(H.deltaMs > 1200)) {
       this.gapAt = now;
       H.gapTo(this.marks[this.marks.length - 1] - M[this.marks.length - 1], 1200);
     }
@@ -3245,6 +3358,11 @@ export class GtGame {
 
   /* On the road, by the key a thing came on. */
   does(code) {
+    if (this.home && (code === 'KeyR' || code === 'Enter' || code === 'Space')) {
+      /* they have seen it: the results, now */
+      this.endAt = Math.min(this.endAt, Math.max(this.t, this.flagAt + 0.9));
+      return true;
+    }
     if (code === 'KeyR') {
       this.rescue();
       return true;

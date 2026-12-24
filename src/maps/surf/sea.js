@@ -478,6 +478,9 @@ void main() {
   /* white water stands up off the water: lumps, boiling */
   vR = seaRoll( q.p, aWave.y, z );
   float heap = smoothstep( 0.55, 1.0, q.foam ) * step( aCol, 90.0 ) * mix( 1.0, smoothstep( 1.05, 1.7, q.ph ), q.pit );
+  /* and a lip in the air is one sheet and no heap: lumps in it, a corner of the
+   * cloth to each, had every stroke down it going in elbows */
+  heap *= 1.0 - smoothstep( ${f(C_ROOF - 8)}, ${f(C_ROOF - 2)}, aCol ) * ( 1.0 - smoothstep( ${f(C_CREST + 2)}, ${f(C_CREST + 8)}, aCol ) ) * ( 1.0 - smoothstep( 1.3, 2.1, q.ph ) ) * smoothstep( 0.1, 0.4, q.pit );
   if ( heap > 0.0 ) {
     /* the same folds the paper has painted on it, there where they are painted */
     float front = smoothstep( -0.1, 0.3, q.n.x );
@@ -664,7 +667,9 @@ void main() {
   float calm = 2.0 * face - 1.0;
   calm *= calm;
   float mark = calm * mix( ( m.g - 0.55 ) * 0.9, ( m.b - 0.38 ) * ( 0.45 + 0.75 * smoothstep( -0.14, 0.2, slow ) ), face );
-  float grain = ${tier === 'low' ? '0.0' : '( mix( b.g, b.b, face ) - 0.45 ) * hand'};
+  /* right by the lens the small strokes are what there is to see */
+  float close = 1.0 - smoothstep( 5.0, 22.0, dist );
+  float grain = ${tier === 'low' ? '0.0' : '( mix( b.g, b.b, face ) - 0.45 ) * hand * ( 1.0 + 2.2 * close )'};
 
   /* LIGHT THROUGH THE WAVE: a sheet between the lens and the sun is lit,
    * and is the more lit the nearer the lens looks at the sun */
@@ -786,9 +791,20 @@ void main() {
     vec2 ax = down ? dFdx( vec2( vR, vU.y ) ) * vec2( 0.05, 0.045 ) : qx * k;
     vec2 ay = down ? dFdy( vec2( vR, vU.y ) ) * vec2( 0.05, 0.045 ) : qy * k;`}
     float l = lodOf( ax, ay );
+    ${tier === 'low' ? `/* one read, so by the lens it is a smaller one, with a ragged edge to it */
+    if ( close > 0.35 + 0.5 * wide.r ) {
+      at *= 2.7;
+      l += 1.43;
+    }` : ''}
     float fold = textureLod( uPat, at, l ).a;
-    ${tier === 'low' ? '' : `if ( hand > 0.0 ) fold = mix( fold, fold * 0.6 + 0.4 * textureLod( uPat, at * 2.6 + 0.21, l + 1.4 ).a, hand );`}
-    float tone = mix( 0.52 + 0.3 * mark + 0.34 * ( web - 0.4 ), fold, 0.4 + 0.6 * boil ) + 0.1 * ( n.y - 0.3 ) + 0.1 * lit + 0.14 * through - 0.16 * shade + slow * 0.12 - 0.03;
+    ${tier === 'low' ? '' : `if ( hand > 0.0 ) {
+      /* and by the lens the folds in the folds: a cream sheet and nothing on it
+       * was the whole picture from inside of a wipeout */
+      float small = textureLod( uPat, at * 2.6 + 0.21, l + 1.4 ).a;
+      fold = mix( fold, fold * ( 0.6 - 0.2 * close ) + ( 0.4 + 0.2 * close ) * small, hand );
+      if ( close > 0.0 ) fold += close * ( 1.2 * ( textureLod( uPat, at * 5.3 + 0.43, l + 2.4 ).a - 0.6 ) - 0.1 );
+    }`}
+    float tone = mix( 0.52 + 0.3 * mark + 0.34 * ( web - 0.4 ), fold, 0.4 + 0.6 * boil ) + 0.1 * ( n.y - 0.3 ) + 0.1 * lit + 0.14 * through - 0.16 * shade + slow * 0.12 - 0.03${tier === 'low' ? ' - 0.1 * close' : ''};
     ${far ? '' : 'tone = mix( tone, 0.16 + 0.34 * m.b + 0.52 * b.b + 0.08 * tip, sheet );'}
     float et = clamp( fwidth( tone ) * 0.8, 0.004, 0.14 );
     /* the creases are the sea seen into, green with the air in it */
@@ -1159,7 +1175,8 @@ export function buildSea(brk, sky, {
       }
       const pat = uniforms.uPat.value.image;
       heaps = heaps || heapsOf(pat.data, pat.width);
-      const k = smooth(0.55, 1, foam) * (1 + (smooth(1.05, 1.7, P.ph) - 1) * P.pit);
+      const k = smooth(0.55, 1, foam) * (1 + (smooth(1.05, 1.7, P.ph) - 1) * P.pit)
+        * (1 - smooth(C_ROOF - 8, C_ROOF - 2, u) * (1 - smooth(C_CREST + 2, C_CREST + 8, u)) * (1 - smooth(1.3, 2.1, P.ph)) * smooth(0.1, 0.4, P.pit));
       const front = smooth(-0.1, 0.3, P.nx);
       const roll = 0.62 * (P.x - brk.crestX(k0, t) + bowAt(P.z)) - 0.78 * P.y - ROLL * (t - k0 * brk.period);
       const up = heaps(P.run * 0.034, z * 0.037) * (1 - front) + heaps(roll * 0.05, z * 0.045) * front;

@@ -185,7 +185,7 @@ function writeJson(key, v) {
 /* How long a tip is up, and how long before the same one is said again, s. */
 const TIP_READ = 3.2;
 const TIP_REST = 14;
-const FOV = 70;
+const FOV = 66;
 const FOV_FAST = 9;
 const FOV_BOARD = 90;
 /* How far on from the eyes, and over them, their own view is taken from, m:
@@ -209,8 +209,8 @@ const ROPE_S = 4;
 const ROPE_NEXT = -2.6;
 const HANG = {
   tow: [7.5, 3.2, -7],
-  ride: [5.2, 2.0, -6.8],
-  tube: [1.5, 0.35, -4.4],
+  ride: [4, 1.75, -5.1],
+  tube: [2.3, 0.5, -3.5],
   air: [7.4, 1.2, -7.4],
   down: [6.2, 3, -6],
   out: [5, 2.1, -5.6],
@@ -218,7 +218,7 @@ const HANG = {
 
 /* What is added to the ride's as the lip comes over: out, up, along, and how
  * much less far ahead it looks. */
-const LIP = [2, -0.3, 3, -2.2];
+const LIP = [1.5, -0.3, 2.3, -2.2];
 
 /*
  * HOW BIG IT IS is how small whoever is on it looks, and how much of it goes up
@@ -2648,11 +2648,11 @@ export class Surf {
     const near = kind === 'ride' ? clamp((m.ph + 1.8) / 1.2, 0, 1) : 0;
     const n = near * near * (3 - 2 * near);
     const duck = n * clamp((m.ph + 0.4) / 0.4, 0, 1);
-    const tx = H[0] * big + w * 2.5 * (1 - n) + (n - duck) * (LIP[0] + 0.12 * h) - duck * 1.3;
+    const tx = H[0] * big + w * 1.8 * (1 - n) + (n - duck) * (LIP[0] + 0.12 * h) - duck * 1.3;
     /* and in a barrel lower than somebody who is up under the roof of it */
-    const roof = kind === 'tube' ? Math.max(0, m.high - 0.3) * h * 0.55 : 0;
+    const roof = kind === 'tube' ? Math.max(0, m.high - 0.3) * h * 0.4 : 0;
     const ty = H[1] * big - (kind === 'tow' ? LOW_ROPE : LOW) * tall - roof + (kind === 'ride' ? 1.6 * clamp(0.45 - m.high, -0.5, 0.45) : 0) + n * LIP[1] - duck * Math.max(0, m.high - 0.3) * h * 0.42;
-    const tz = H[2] * big + w * 2.8 + n * LIP[2];
+    const tz = H[2] * big + w * 2 + n * LIP[2];
     const cut = !this.off;
     if (cut) {
       this.off = [tx, ty, tz];
@@ -3407,7 +3407,7 @@ export class Surf {
      * seen till the last half second before it */
     const R = this.rival;
     const w = this.state === 'over' ? (this.leaveAt > 0 ? clamp((this.overMs - this.leaveAt + 700) / 600, 0, 1) : 0)
-      : (R ? clamp(1 - Math.min(this.overMs / 1000, R.end - this.t) / 0.4, 0, 1) : clamp(1 - Math.abs(this.t - this.startAt) / 0.5, 0, 1));
+      : (R ? clamp(1 - Math.min(this.overMs / 1000, R.end - this.t) / 0.4, 0, 1) : clamp(1 - (this.t < this.startAt ? (this.startAt - this.t) / 0.5 : (this.t - this.startAt) / 0.3), 0, 1));
     const wipe = Math.round(w * 40) / 40;
     if (L.wipe !== wipe) {
       L.wipe = wipe;

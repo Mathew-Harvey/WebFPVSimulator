@@ -85,7 +85,7 @@ const SPAN = 0.12;
 const SEEN = 70;
 const GRAVITY = 9.81;
 /* The furthest a board is rolled over into a wall and out from one, rad. */
-const ROLL_IN = 1;
+const ROLL_IN = 1.45;
 const ROLL_OUT = 0.95;
 /* and how fast at most, rad/s: from one rail to the other in a third of a
  * second, which is as quick as anybody does it. */
@@ -218,7 +218,7 @@ export function buildSurfers(at, low = false) {
     mesh.onAfterShadow = (r, o, camera, shadow, g) => all_(r, null, camera, g);
     group.add(loose);
     return {
-      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, t: NaN }, { up: 0, t: NaN }], fall: null, kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
+      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, t: NaN }, { up: 0, t: NaN }], fall: null, kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -614,14 +614,16 @@ export function buildSurfers(at, low = false) {
      * through water that is going up. Seen from behind it was somebody hung by
      * their feet over their own nose: so the steeper it is there the more it
      * is drawn along the line, the way they are getting to, and never more
-     * than a third of a right angle or so under it. */
+     * than a quarter of a right angle or so under it, and in a barrel all but
+     * level, as anybody is who means to see the end of one. */
+    f.dips = ease(f.dips, q.tube ? 0.16 : 0.42, 5, dt);
     const flat = Math.sqrt(q.nx * q.nx + q.nz * q.nz);
     if (q.state === DOING.ride && q.fy < 0 && q.ny < 0.6 && flat > 0.1) {
       P.set(-q.nz, 0, q.nx).multiplyScalar(dir / flat);
       const along = clamp(X.dot(P), -1, 1);
       const dip = Math.acos(along);
       const steep = clamp((0.6 - q.ny) * 2, 0, 1) * clamp(along * 4 + 0.2, 0, 1);
-      const to = dip + (0.6 * Math.tanh(dip / 0.6) - dip) * steep;
+      const to = dip + (f.dips * Math.tanh(dip / f.dips) - dip) * steep;
       if (dip > 0.02) {
         X.addScaledVector(P, -along).normalize().multiplyScalar(Math.sin(to)).addScaledVector(P, Math.cos(to));
       }
@@ -641,17 +643,21 @@ export function buildSurfers(at, low = false) {
      */
     const riding = q.state === DOING.ride || tow;
     const wall = riding ? clamp(Z.y, -0.9, 0.9) : 0;
+    /* the rope let go of, the first of it is a drop, square over the board */
+    f.free = tow ? 0 : Math.min(1, f.free + dt / 0.8);
     let to = 0;
     if (air) {
       to = 0.5 * f.vs * fast;
     } else if (riding) {
       const side = GRAVITY * Z.y + (q.yaw || 0) * (q.rel || 0) * (tow ? 0 : 1);
-      const down = GRAVITY * Math.max(0.3, Y.y);
+      const down = GRAVITY * Math.max(side * dir > 0 ? -0.3 : 0.3, Y.y);
       to = Math.atan2(side, down);
       /* its own rail's worth of it before there is any turn to see */
-      to = 0.8 * to + 0.16 * f.vs * fast;
       const into = to * dir > 0;
-      const most = into ? ROLL_IN : ROLL_OUT;
+      to = (into ? 0.9 : 0.8 * (tow ? 1 : f.free)) * to + 0.16 * f.vs * fast;
+      /* (under the lip the wall hangs over, and whoever is on it is stood on
+       * a rail in the side of it and not hung out from it by their feet) */
+      const most = into ? ROLL_IN + 1.1 * clamp(0.5 - Y.y, 0, 1) : ROLL_OUT;
       to = most * Math.tanh(to / most);
       if (!into) {
         /* the lowest they lie is not quite level */
@@ -669,8 +675,19 @@ export function buildSurfers(at, low = false) {
     Y.copy(P);
     /* a planing board is a finger's breadth in the water and not on it */
     const up = air ? 0.05 : 0.06;
+    /* it is swung round about its tail, where its water comes off it, and laid
+     * over with its rail in the wall and not beside it */
+    /* (a wall straight up beside them is another thing: a rail in the side of
+     * it, and the rest of the board out here, with room for their knees) */
+    const sheer = clamp((0.6 - q.ny) * 2.2, 0, 1);
+    const bury = riding && roll * dir > 0 ? (0.13 - 0.29 * sheer) * Math.sin(Math.min(1.57, Math.abs(roll))) : 0;
+    const swing = riding ? 0.8 : 0;
     M.makeBasis(X, Y, Z).scale(BIG);
-    M.setPosition(q.x + Y.x * up, q.y + Y.y * up + (q.state === DOING.out ? 0.02 : 0), q.z + Y.z * up);
+    M.setPosition(
+      q.x + Y.x * up - q.nx * bury + (X.x - q.fx) * swing,
+      q.y + Y.y * up - q.ny * bury + (X.y - q.fy) * swing + (q.state === DOING.out ? 0.02 : 0),
+      q.z + Y.z * up - q.nz * bury + (X.z - q.fz) * swing,
+    );
     if (down) {
       M.elements[13] += heaped(f.heap[0], q.x + Y.x * WAIST, q.y + Y.y * WAIST, q.z + Y.z * WAIST, t);
     }
@@ -702,8 +719,12 @@ export function buildSurfers(at, low = false) {
     A.sky[2] = Z.y * dir;
     A.yaw = (q.yaw || 0) * dir;
     A.fast = fast;
+    A.free = f.free;
     A.rise = riding && !tow ? q.vy / Math.max(6, q.rel || 0) : 0;
     A.wall = wall * dir;
+    /* how far over the board is from the water it is on, over to the wave + */
+    A.bank = riding ? roll * dir : 0;
+    A.out = up * Math.cos(roll) - bury;
     A.ext = f.ext;
     A.on = f.on2;
     A.over = f.over * dir;

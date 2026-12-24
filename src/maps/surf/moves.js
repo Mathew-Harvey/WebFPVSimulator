@@ -55,13 +55,13 @@ const soft = (v, a, b) => {
 /* On the wall and going along it: knees soft, hips back over the feet, chest
  * to the wave, the front hand on the line and the back one out over the tail. */
 const TRIM = row({
-  hip: [-0.09, 0.57, -0.12],
-  chest: [0.08, 0.91, 0.05],
+  hip: [-0.1, 0.61, -0.13],
+  chest: [0.1, 0.95, 0.06],
   hips: 30,
   turn: 44,
-  up: [0.26, 1, 0.16],
-  hand: [[0.56, 0.79, 0.34], [-0.5, 0.87, 0.16]],
-  point: [[0.92, 0.05, 0.3], [-0.9, 0.12, 0.3]],
+  up: [0.3, 1, 0.18],
+  hand: [[0.62, 0.88, 0.4], [-0.52, 1.02, 0.12]],
+  point: [[0.9, 0.12, 0.35], [-0.85, 0.35, 0.2]],
   elbow: [[0.05, -1, 0.1], [-0.2, -1, -0.5]],
   look: [1, 0.02, 0.4],
   heel: [0, 4],
@@ -71,15 +71,15 @@ const P = {
   /* DOWN THE DROP: sat right down over both feet, the chest over the front
    * knee, the arms wide for a wing */
   drop: row({
-    hip: [-0.13, 0.41, -0.17],
-    chest: [0.13, 0.67, 0.02],
+    hip: [-0.14, 0.46, -0.18],
+    chest: [0.13, 0.74, 0.02],
     hips: 40,
     turn: 60,
     up: [0.52, 0.84, 0.08],
     arch: 0.06,
     knee: [[0.7, 0.35, 0.7], [-0.45, 0.25, 0.9]],
-    hand: [[0.68, 0.66, 0.36], [-0.44, 1.04, -0.3]],
-    point: [[0.92, 0.1, 0.35], [-0.6, 0.6, -0.4]],
+    hand: [[0.62, 0.92, 0.4], [-0.42, 1.18, -0.36]],
+    point: [[0.85, 0.4, 0.35], [-0.6, 0.7, -0.4]],
     back: [[0, 1, 0], [-0.3, 0.6, -0.5]],
     shut: [0.08, 0.1],
     elbow: [[0.1, -1, 0.2], [-0.6, -0.4, -0.5]],
@@ -109,14 +109,14 @@ const P = {
   /* AND UP OUT OF IT: the legs push, the chest opens to the sky and the front
    * arm is thrown at the place on the lip they are going for */
   reach: row({
-    hip: [-0.05, 0.67, -0.05],
-    chest: [0.05, 1.04, 0.1],
+    hip: [-0.04, 0.77, -0.04],
+    chest: [0.06, 1.15, 0.1],
     hips: 32,
     turn: 30,
     up: [0.05, 1, 0.26],
     arch: 0.0,
     knee: [[0.75, 0.2, 0.7], [-0.2, 0.1, 1]],
-    hand: [[0.42, 1.36, 0.44], [-0.45, 0.72, 0.36]],
+    hand: [[0.42, 1.52, 0.42], [-0.5, 0.92, 0.38]],
     point: [[0.5, 0.85, 0.35], [-0.8, -0.3, 0.4]],
     back: [[-0.7, 0.5, -0.3], [0, 0.9, 0.2]],
     shut: [0.03, 0.1],
@@ -359,6 +359,11 @@ const PART = new Uint8Array(WIDE);
   of(LEGS, FOOT, 9);
   of(LEGS, HEEL, 2);
 }
+const GRAVITY = 9.80665;
+/* What goes with a body that is laid on or back, and how much of the way. */
+/* what is kept out of a wall that stands up beside them, and how far, m */
+const KEPT = [[HIP, 0.2], [CHEST, 0.24], [HAND, 0.02], [HAND + 3, 0.02]];
+const LIES = [[HIP, 0.7], [CHEST, 1], [UP, 0.9], [HAND, 0.8], [HAND + 3, 0.8]];
 /* The longest a spring is asked to go in one step, s. */
 const STEP = 1 / 90;
 
@@ -374,10 +379,16 @@ export const asks = () => ({
   /* how fast it comes round, rad/s, and how fast it goes, of a good speed */
   yaw: 0,
   fast: 1,
+  /* nought as the rope goes, and one once the drop is under them */
+  free: 1,
   /* going up the wave or down it, of how fast they go */
   rise: 0,
   /* how much of a wall it is, -1 to 1 */
   wall: 0,
+  /* and how far over on it their board is, rad */
+  bank: 0,
+  /* how far the deck is out from the water beside it, m */
+  out: 0,
   /* what comes through the board, m/s2: up out of it, on along it, over it */
   ext: 0,
   on: 0,
@@ -503,8 +514,9 @@ export class Moves {
         give('reach', part, to * 0.85 * climb);
         /* round while it is still on its way up, and laid into it after */
         const over = soft(q.rise, -0.35, 0.12);
-        give('snap', part, off * over);
-        give('cut', part, off * (1 - over));
+        give('snap', part, off * over * q.free);
+        give('cut', part, off * (1 - over) * q.free);
+        give('drop', part, 1 - q.free);
       }
       const turn = Math.max(Math.abs(ask), Math.abs(has)) * fast;
       free = wet * (1 - clamp(turn, 0, 1));
@@ -562,30 +574,18 @@ export class Moves {
       return;
     }
 
-    /* THE LEGS GIVE to what comes up through the board, and push back after. */
     const { d } = this;
     if (state === 'ride') {
-      /*
-       * THE TOP OF THEM STAYS UPRIGHT. The legs go over with the board, and from
-       * the waist up they bend back out of it, and the head more than the chest:
-       * it is how anybody knows which way is down on a wall that is not.
-       */
-      const { sky } = q;
-      const c = Math.sqrt(T[UP] * T[UP] + T[UP + 1] * T[UP + 1] + T[UP + 2] * T[UP + 2]) || 1;
-      for (let k = 0; k < 3; k += 1) {
-        const u = T[UP + k] / c;
-        const by = sky[k] - u;
-        T[UP + k] = u + by * 0.42;
-        T[CHEST + k] += by * 0.1;
-        for (const h of [HAND, HAND + 3]) {
-          T[h + k] += by * 0.1;
-        }
-        T[CROWN + k] += (sky[k] - T[CROWN + k]) * 0.6;
-      }
+      this.balance(q);
     }
-    const push = clamp(q.ext, -14, 26);
-    const give2 = clamp(push * 0.0055, -0.05, 0.12) + 0.1 * clamp(q.crouch, 0, 1) * (1 - clamp(q.dig, 0, 1));
-    const deep = Math.max(0, T[HIP + 1] - 0.33);
+    /*
+     * THE LEGS GIVE to what comes up through the board, and push back after:
+     * heavy at the foot of a turn, and long when it all falls away from them.
+     * What they feel is on the board's own way up, and one g of it is standing.
+     */
+    const push = clamp(q.ext + 0.55 * Math.abs(q.over), -12, 26);
+    const give2 = clamp(push * 0.0075, -0.09, 0.13) + 0.1 * clamp(q.crouch, 0, 1) * (1 - clamp(q.dig, 0, 1));
+    const deep = Math.max(0, T[HIP + 1] - 0.31);
     const sink = Math.min(give2, deep);
     T[HIP + 1] -= sink;
     T[CHEST + 1] -= sink * 1.15;
@@ -642,6 +642,29 @@ export class Moves {
       T[HIP + 1] += 0.018 * a * s1;
       T[CHEST] += 0.018 * a * s2;
       T[LOOK + 1] += 0.04 * a * s2;
+      if (state === 'ride' && !q.tube) {
+        /*
+         * GOING ALONG IT IS WORK. A board is only fast while somebody makes it
+         * so: down on it and long again, about once a second, with the arms
+         * thrown on and drawn back over it and the shoulders going with them.
+         */
+        const p = t * 5.1 + n;
+        const k = free * q.free * (1 - soft(Math.abs(q.lean), 0.15, 0.6));
+        const beat = Math.sin(p) + 0.22 * Math.sin(2 * p + 0.6);
+        const late = Math.sin(p - 0.9);
+        T[HIP + 1] += 0.075 * k * beat;
+        T[CHEST + 1] += 0.095 * k * beat;
+        T[HIP] += 0.03 * k * late;
+        T[CHEST] -= 0.035 * k * beat;
+        T[TURN] += 0.2 * k * late;
+        T[HIPS] += 0.08 * k * late;
+        T[HAND] += 0.1 * k * late;
+        T[HAND + 1] += 0.15 * k * beat;
+        T[HAND + 2] -= 0.08 * k * late;
+        T[HAND + 3] += 0.08 * k * late;
+        T[HAND + 4] += 0.13 * k * late;
+        T[HAND + 5] -= 0.1 * k * beat;
+      }
     }
     if (state === 'air') {
       /* a spin is started by the shoulders, and the board comes round to them */
@@ -660,6 +683,88 @@ export class Moves {
     /* hair goes with the wind of it, and flies on when the head stops */
     T[HAIR] = 0.1 * Math.sin(t * 7.3 + q.who) + clamp(q.fast, 0, 1) * 0.08;
     T[HAIR + 1] = 0.12 * Math.sin(t * 5.1 + 2 * q.who) + clamp(d[TURN] * 0.09, -0.5, 0.5);
+  }
+
+  /*
+   * A BODY LIES ALONG WHAT IT FEELS, which is its weight and the turn together,
+   * or it falls over. The board can only be put so far over on the water it is
+   * on, and the rest of the way is theirs to go: at the foot of a wave they are
+   * laid out along the wall with a hand on it, and running along one, with
+   * nothing to feel but their weight, they are upright whatever it does.
+   */
+  balance(q) {
+    const { sky } = q;
+    const gy = GRAVITY * sky[1] + q.ext;
+    const gz = GRAVITY * sky[2] + q.over;
+    let to = Math.atan2(gz, Math.max(2.5, gy));
+    /* the water is this far round from the top of the board, on either side */
+    const room = Math.PI / 2 - Math.abs(q.bank);
+    const most = Math.max(0.1, (to * q.bank > 0 ? room : 1.2) - 0.32);
+    to = clamp(to, -Math.min(most, 0.5), Math.min(most, 1.05)) * (q.tube ? 0.35 : 0.85);
+    /* and in a barrel there is a roof on that side: they keep out from it */
+    if (q.tube) {
+      to -= 0.24 * soft(q.bank, 0.5, 1.1);
+    }
+    const has = Math.atan2(T[CHEST + 2], T[CHEST + 1]);
+    const by = clamp(to - has, -0.6, 0.75);
+    const about = (at, a) => {
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const y = T[at + 1];
+      const z = T[at + 2];
+      T[at + 1] = y * c - z * s;
+      T[at + 2] = z * c + y * s;
+    };
+    /* the hips less than what is over them on the toes, where they are over the
+     * knees, and all but as much on the heels, where they sit out behind them */
+    about(HIP, by * (by > 0 ? 0.6 : 0.8));
+    about(CHEST, by);
+    about(UP, by * 0.85);
+    about(HAND, by * 0.8);
+    about(HAND + 3, by * 0.8);
+    /* and back over the tail on the way down, or on over the nose for speed */
+    const on = clamp(Math.atan2(GRAVITY * sky[0] + q.on, Math.max(2.5, gy)), -0.7, 0.7) * (q.tube ? 0.3 : 0.62);
+    const c = Math.cos(on);
+    const s = Math.sin(on);
+    for (const [at, k] of LIES) {
+      const x = T[at];
+      const y = T[at + 1];
+      T[at] = x + (x * c + y * s - x) * k;
+      T[at + 1] = y + (y * c - x * s - y) * k;
+    }
+    /* the hand on the inside is on the water, wherever that is from there */
+    const wet = soft(Math.abs(q.lean), 0.45, 0.9) * soft(Math.abs(q.bank), 0.25, 0.6);
+    if (wet > 0 && !q.tube) {
+      const toes = q.bank > 0;
+      const h = toes ? HAND + 3 : HAND;
+      const r = toes ? 0.86 : 0.98;
+      const up = r * Math.sin(Math.abs(q.bank)) + 0.03;
+      const out = r * Math.cos(q.bank) * (toes ? 1 : -1);
+      const k = wet * (toes ? 1 : 0.8);
+      T[h] += ((toes ? -0.42 : 0.28) - T[h]) * k;
+      T[h + 1] += (up - T[h + 1]) * k;
+      T[h + 2] += (out - T[h + 2]) * k;
+    }
+    /* and none of them is in the wall: a knee goes toward the nose and not
+     * out over the toes when there is water stood up there, and what is still
+     * too near to it is kept off it */
+    if (q.bank > 0.6) {
+      const near = soft(q.bank, 0.7, 1.35);
+      for (let k = KNEE + 2; k < KNEE + 6; k += 3) {
+        T[k] *= 1 - 0.8 * near;
+        T[k - 2] += 0.45 * near;
+      }
+      T[KNEE + 3] += 0.35 * near;
+      const c = Math.cos(q.bank);
+      const s = Math.sin(q.bank);
+      for (const [at, r] of KEPT) {
+        T[at + 2] = Math.min(T[at + 2], (Math.max(0, T[at + 1]) * c + q.out - r) / s);
+      }
+    }
+    /* and the head is held level over all of it */
+    for (let k = 0; k < 3; k += 1) {
+      T[CROWN + k] += (sky[k] - T[CROWN + k]) * 0.6;
+    }
   }
 
   /*

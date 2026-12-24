@@ -107,41 +107,6 @@ export function splats(T) {
       }
     }
   };
-  /* one arm of it: out from the root, bent over at the end, fat and then thin,
-   * knuckled, with what it has let go of gone on ahead */
-  const claw = (x0, y0, a, long, fat, curl) => {
-    let x = x0;
-    let y = y0;
-    let way = a;
-    const steps = 34;
-    const p1 = rnd() * 6;
-    for (let k = 0; k <= steps; k += 1) {
-      const s = k / steps;
-      const w = fat * (1 - s) ** 0.8 * (1 + 0.2 * Math.sin(s * 23 + p1)) + 0.012;
-      round(x, y, w);
-      way += (curl * s * s * 3.2) / steps;
-      x += (Math.sin(way) * long) / steps;
-      y += (Math.cos(way) * long) / steps;
-    }
-    const n = 1 + Math.floor(rnd() * 3);
-    let d = 0.05;
-    for (let k = 0; k < n; k += 1) {
-      d += 0.05 + 0.07 * rnd();
-      round(x + Math.sin(way - curl * 0.3) * d + (rnd() - 0.5) * 0.06, y + Math.cos(way - curl * 0.3) * d, 0.034 - 0.008 * k + 0.012 * rnd());
-    }
-  };
-  const crown = (n, spread, tall) => {
-    /* two ranks of them: long ones thrown up, and short ones out to the sides */
-    for (let k = 0; k < n; k += 1) {
-      const s = (k / (n - 1)) * 2 - 1;
-      const near = k & 1;
-      const long = tall * (1 - 0.42 * s * s) * (near ? 0.55 : 0.8 + 0.25 * rnd());
-      claw(s * 0.26, -0.9 + 0.1 * Math.abs(s), s * spread + (rnd() - 0.5) * 0.2, long, (near ? 0.085 : 0.1) + 0.03 * rnd(), (s >= 0 ? 1 : -1) * (0.3 + 0.8 * rnd()));
-    }
-    round(0, -0.9, 0.13);
-    round(-0.18, -0.92, 0.1);
-    round(0.18, -0.92, 0.1);
-  };
   /* soft noise that tiles, `n` to a side */
   const soft = (n) => {
     const p = Float32Array.from({ length: n * n }, rnd);
@@ -161,7 +126,7 @@ export function splats(T) {
   const tear = [soft(5), soft(11), soft(23)];
   /* a puff is no round thing: it is folds, the same as the white water it came
    * off, with a ragged end to them all round, blown out one way */
-  const folds = [ways(5, rnd), ways(10, rnd), ways(21, rnd)];
+  const folds = [ways(3, rnd), ways(7, rnd), ways(15, rnd)];
   const blow = [ways(4, rnd), ways(4, rnd)];
   const puff = (wide, tall, lean) => {
     const at = (x, y) => {
@@ -186,7 +151,80 @@ export function splats(T) {
       }
     }
   };
-  const draw = [() => crown(15, 1.2, 1.4), () => crown(11, 0.55, 1.6), () => puff(0.9, 0.72, 0.3), () => puff(0.6, 0.9, 0.5)];
+  /* A CROWN is one sheet, thrown up out of its root and torn at the rim: folds
+   * run out along it, the rim runs on into points where a fold carries it, it
+   * is worn through in places just short of them, and the points let go of
+   * drops. It was a hand of separate arms, and looked it. */
+  const crown = (n, spread, tall, seedy) => {
+    const rib = [ways(n, rnd), ways(n * 2, rnd), ways(n * 4, rnd)];
+    const worn = ways(9, rnd);
+    const sway = ways(4, rnd);
+    const ROOT = 1.3;
+    /* how far round from straight up, straightened: the sides of it fall away */
+    const round_ = (x, y) => {
+      const r = Math.hypot(x, y + ROOT);
+      const a = Math.atan2(x, y + ROOT);
+      return [a / (1 + 0.3 * r * r) + 0.16 * sway(a * 0.35 + 0.3, r * 0.42), r];
+    };
+    const rim = (a) => {
+      const u = a / 3 + seedy;
+      const peak = Math.max(0, 0.62 - Math.abs(rib[0](u, 0.31)) * 2.3) * 0.75 + Math.max(0, 0.6 - Math.abs(rib[1](u, 0.57)) * 2.2) * 0.5;
+      const s = Math.abs(a) / spread;
+      return tall * (1 - 0.5 * s ** 2.4) * (0.62 + 0.7 * peak);
+    };
+    const at = (x, y) => {
+      const [a, r] = round_(x, y);
+      const u = a / 3 + seedy;
+      let f = rim(a) - r;
+      const side = (spread * 1.08 - Math.abs(a)) * Math.max(0.2, r);
+      f = Math.min(f, side, 0.93 - Math.abs(x) - 0.06 * Math.sin(y * 9), 0.95 - y);
+      /* worn through, most of it out by the rim */
+      const hole = worn(u * 2.2, r * 0.42 + 0.2) - 0.27 - 0.6 * Math.max(0, 0.8 - r / rim(a));
+      return hole > -0.12 ? Math.min(f, -hole * 0.5) : f;
+    };
+    const S = T + 2;
+    const far = new Float32Array(S * S);
+    const high = new Float32Array(S * S);
+    for (let j = 0; j < S; j += 1) {
+      for (let i = 0; i < S; i += 1) {
+        const x = ((i - 0.5) / T) * 2 - 1;
+        const y = ((j - 0.5) / T) * 2 - 1;
+        const [a, r] = round_(x, y);
+        const u = a / 3 + seedy;
+        const f = at(x, y);
+        far[j * S + i] = f;
+        high[j * S + i] = 0.24 * swell(rib[0](u, 0.31 + r * 0.05)) + 0.12 * swell(rib[1](u, 0.57 + r * 0.16)) + 0.13 * Math.min(1, Math.max(0, f * 5));
+      }
+    }
+    const e = T / 4;
+    for (let j = 0; j < T; j += 1) {
+      for (let i = 0; i < T; i += 1) {
+        const o = j * T + i;
+        const c = (j + 1) * S + i + 1;
+        /* how far off the edge is, and not how much shorter than the rim */
+        const g = Math.hypot(far[c + 1] - far[c - 1], far[c + S] - far[c - S]) * e;
+        deep[o] = Math.max(-REACH, Math.min(REACH, far[c] / Math.max(0.8, g)));
+        const dx = (high[c + 1] - high[c - 1]) * e;
+        const dy = (high[c + S] - high[c - S]) * e;
+        const l = Math.sqrt(dx * dx + dy * dy + 0.35);
+        nx[o] = -dx / l;
+        ny[o] = -dy / l;
+      }
+    }
+    /* what the points have let go of */
+    for (let k = 0; k < 26; k += 1) {
+      const a = (rnd() * 2 - 1) * spread;
+      const [b] = round_(Math.sin(a), Math.cos(a) - ROOT);
+      const r = rim(b) + 0.03 + 0.3 * rnd() ** 2;
+      const big = 0.012 + 0.03 * rnd() ** 2;
+      const x = Math.sin(a) * r;
+      const y = Math.cos(a) * r - ROOT;
+      if (Math.abs(x) > 0.95 || y > 0.95) continue;
+      round(x, y, big);
+      round(x - Math.sin(a) * big * 1.1, y - Math.cos(a) * big * 1.1, big * 0.6);
+    }
+  };
+  const draw = [() => crown(11, 0.82, 1.62, 0.13), () => crown(15, 0.44, 1.95, 0.57), () => puff(0.9, 0.72, 0.3), () => puff(0.6, 0.9, 0.5)];
   draw.forEach((it, q) => {
     deep.fill(-REACH);
     nx.fill(0);

@@ -291,6 +291,14 @@ function texture(canvasEl, repeat = false) {
   return t;
 }
 
+/* What is painted as water a quad goes into (src/game/water.js). Not a
+ * paddy's, which is a hand deep, nor what falls or is foam. */
+const WATERS = new Set([
+  'afWater', 'alWater', 'alWaterDeep', 'cdWater', 'dkWater', 'fkWater', 'fkWaterDeep', 'fsWater',
+  'homeWater', 'homeWaterDeep', 'hyWater', 'kiPond', 'kzWater', 'pkWater', 'pkWaterDeep', 'pkWaterSky',
+  'sfWater', 'tgWater', 'twWater', 'twWaterDeep', 'ymWater', 'dhWater', 'dhPool',
+]);
+
 /* A named material, made once, and once more for each look that dims it. */
 export function propMaterial(name, look = null) {
   const s = SPEC[name];
@@ -326,6 +334,9 @@ export function propMaterial(name, look = null) {
   }
   m.userData.propCast = !s.noCast && !s.net;
   m.userData.propReceive = !s.noReceive;
+  if (WATERS.has(name)) {
+    m.userData.water = true;
+  }
   MATS.set(key, m);
   return m;
 }
@@ -1613,6 +1624,11 @@ export class PropKit {
         root.add(g);
       }
       g.add(mesh);
+      /* Kept by the chunk and not by the mesh: most maps fold a chunk's
+       * batches into one of many colours after this. */
+      if (b.material.userData.water) {
+        (g.userData.water ||= []).push({ geometry: geo, hue: b.material.color.getHex() });
+      }
     }
     this.batches.clear();
     return root;

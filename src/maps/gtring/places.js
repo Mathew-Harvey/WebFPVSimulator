@@ -1660,6 +1660,8 @@ function water(Y, t) {
     F.quad(c, [0, y, 0], [e, y, f], [a, y, b], [a, y, b], 'water', [0, 0, e, f, a, b, a, b]);
     F.quad(pool ? 0xf0ece4 : 0xa98f66, [a, y + 0.01, b], [e, y + 0.01, f], [e * 1.05, y - 0.7, f * 1.05], [a * 1.05, y - 0.7, b * 1.05]);
   }
+  /* its outline, for a quad that goes into it (src/game/water.js) */
+  (Y.B.waters ||= []).push({ ring: P.map(([a, b]) => { const p = F.at(a, 0, b); return [p[0], p[2]]; }), y, hue: c });
   Y.claim(t, 1);
   Y.note('water');
 }

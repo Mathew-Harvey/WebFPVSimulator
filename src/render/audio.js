@@ -848,6 +848,39 @@ export class MotorAudio {
       this.music.duckNow(t, 0.25, 0.55);
       return;
     }
+    if (kind === 'splash') {
+      /*
+       * Into the water: the slap of it, open at the top and shutting as the
+       * water shuts over it, and under that the gulp, which goes down and comes
+       * up again. On the crash's own two voices, and what is left of the motors
+       * goes with it.
+       */
+      const g = this.crashGain.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(0.0001, t);
+      g.exponentialRampToValueAtTime(1.9 * lv * fx, t + 0.012);
+      g.exponentialRampToValueAtTime(0.5 * lv * fx, t + 0.16);
+      g.exponentialRampToValueAtTime(0.0001, t + 0.7 + 0.6 * lv);
+      const f = this.crashLp.frequency;
+      f.cancelScheduledValues(t);
+      f.setValueAtTime(1500 + 2600 * lv, t);
+      f.exponentialRampToValueAtTime(420, t + 0.3);
+      f.exponentialRampToValueAtTime(140, t + 1.1);
+      this.crashLp.Q.cancelScheduledValues(t);
+      this.crashLp.Q.setValueAtTime(0.7, t);
+      const bf = this.cueOsc.frequency;
+      bf.cancelScheduledValues(t);
+      bf.setValueAtTime(150, t);
+      bf.exponentialRampToValueAtTime(52, t + 0.16);
+      bf.exponentialRampToValueAtTime(120, t + 0.42);
+      const bg = this.cueGain.gain;
+      bg.cancelScheduledValues(t);
+      bg.setValueAtTime(0.0001, t);
+      bg.exponentialRampToValueAtTime(0.7 * lv * fx, t + 0.03);
+      bg.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      this.duckFlight(t, 0.15, 0.6);
+      return;
+    }
     if (kind === 'gate' || kind === 'clip') {
       /*
        * The gate click, which the owner asked for by feel: a satisfying

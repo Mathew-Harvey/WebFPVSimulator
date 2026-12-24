@@ -436,6 +436,7 @@ function waterMesh() {
   mesh.receiveShadow = true;
   mesh.castShadow = false;
   mesh.name = 'hotaru water';
+  mesh.userData.water = { hue: PAL.lakeWater };
   return mesh;
 }
 

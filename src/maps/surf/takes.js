@@ -35,8 +35,9 @@ const STEPS = Math.round(1 / (HZ * SURF_STEP));
 const AHEAD = 4;
 /* A moment: x off the crest, y, z, the nose, the way up, how low, over on
  * the rail, how fast it comes round, what it is doing, in a barrel or not,
- * how fast over the water, sprung or not, and a hand on the board. */
-export const WIDE = 17;
+ * how fast over the water, sprung or not, and a hand on the board; and, once
+ * they are off it, where the board is, x off the crest, its nose and its deck. */
+export const WIDE = 26;
 export const DOING = { tow: 0, ride: 1, air: 2, down: 3, out: 4 };
 /* How long a surfer is seen after it is over, seconds. */
 const AFTER = 5;
@@ -63,6 +64,11 @@ export function turned(q) {
   q.vz = -q.vz;
   q.lean = -q.lean;
   q.yaw = -q.yaw;
+  if (q.board) {
+    q.board[2] = -q.board[2];
+    q.board[5] = -q.board[5];
+    q.board[8] = -q.board[8];
+  }
   return q;
 }
 
@@ -100,6 +106,9 @@ function* rideSteps(sea, k, skill, seed, trip = false) {
         m.x - brk.crestX(k, t), m.y, m.z, m.fx, m.fy, m.fz, m.nx, m.ny, m.nz,
         m.crouch, m.lean, m.yaw || 0, DOING[m.state], m.tube > 0 ? 1 : 0, m.rel, sprung, m.state === 'air' && m.gripped ? 1 : 0,
       );
+      for (let j = 0; j < 9; j += 1) {
+        rows.push(m.state === 'down' ? m.fall.at[j] - (j === 0 ? brk.crestX(k, t) : 0) : 0);
+      }
       sprung = 0;
     }
     const s = bot.think(m, SURF_STEP, t);
@@ -198,6 +207,17 @@ export function takeAt(T, brk, k, t, out) {
   out.vx = brk.speed + (D[b] - D[a]) * HZ;
   out.vy = (D[b + 1] - D[a + 1]) * HZ;
   out.vz = (D[b + 2] - D[a + 2]) * HZ;
+  out.board = null;
+  if (out.state === DOING.down) {
+    /* (their own, and the moment they came off has the one before it bare) */
+    out.loose = out.loose || new Float64Array(9);
+    const w = D[b + 12] === DOING.down ? u : 0;
+    for (let j = 0; j < 9; j += 1) {
+      out.loose[j] = D[a + 17 + j] + (D[b + 17 + j] - D[a + 17 + j]) * w;
+    }
+    out.loose[0] += brk.crestX(k, t);
+    out.board = out.loose;
+  }
   out.k = k;
   out.since = t - k * brk.period - T.go;
   /* and where they are about to lean, which their shoulders know already */

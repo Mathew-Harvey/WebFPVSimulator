@@ -479,6 +479,8 @@ for (const spot of ONLY) {
         const [x, y, z] = at();
         window.__placeCraft(x, y, z);
         await wait(120);
+        /* (what goes in the sea is in it for a second and a half first) */
+        for (let j = 0; j < 80 && window.__dunk(); j += 1) await wait(150);
         const c = window.__craftState();
         if (Math.hypot(c.worldX - s.x, c.worldZ - s.z) < 6) return true;
       }

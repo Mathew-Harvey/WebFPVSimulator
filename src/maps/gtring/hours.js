@@ -137,7 +137,7 @@ const MADE = {
     air: 0x6c86cc,
     coat: 0xa6bcf4,
     night: 1,
-    beam: 2.6,
+    beam: 4,
   },
   night: {
     rise: 34,

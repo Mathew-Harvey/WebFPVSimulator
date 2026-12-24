@@ -49,6 +49,9 @@ body.is-gt .df-hud { display: none !important; }
 .gt-dash { position: absolute; right: 30px; bottom: 26px; width: 262px; height: 128px; transform: rotate(-2.5deg); }
 .gt-gear { position: absolute; left: 0; bottom: 6px; width: 92px; height: 104px; background: var(--k); border: 4px solid var(--p); box-shadow: 0 0 0 4px var(--k), 7px 7px 0 4px var(--k); font: 900 italic 88px/104px var(--ui-font); text-align: center; color: var(--p); }
 .gt-dash.is-red .gt-gear { background: #e8433f; }
+/* going backwards: an R in a box of its own colour, for the R that is a key
+   is on this page too */
+.gt-dash.is-back .gt-gear { background: #2f6fe0; }
 .gt-speed { position: absolute; right: 0; bottom: 22px; text-align: right; }
 .gt-speed b { font: 900 italic 76px/.8 var(--ui-font); -webkit-text-stroke: 9px var(--k); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
 .gt-speed span { position: absolute; right: 2px; bottom: -24px; font: 900 italic 15px/1 var(--ui-font); -webkit-text-stroke: 5px var(--k); paint-order: stroke fill; }
@@ -68,8 +71,29 @@ body.is-gt .df-hud { display: none !important; }
 .gt-call { position: absolute; left: 0; right: 0; top: 23%; text-align: center; font: 900 italic clamp(34px, 6vw, 84px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--k); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--k); transform: rotate(-3deg) scale(.7); opacity: 0; }
 .gt-call.on { opacity: 1; transform: rotate(-3deg); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
 .gt-call.is-bad { color: #ff7a62; } .gt-call.is-good { color: var(--mint); }
+/* THE FLAG: a band of ink across the road behind the word, chequered along
+ * both edges, in from the left; and for the first three, paper in the air.
+ * Only once the car is nobody's to drive, and only ever moved, never drawn
+ * again. */
+.gt-band { position: absolute; left: -6%; right: -6%; top: calc(23% - clamp(14px, 2vw, 29px)); height: clamp(64px, 10vw, 142px); transform: rotate(-3deg); overflow: hidden; }
+.gt-band canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; animation: gt-band .34s cubic-bezier(.2,.9,.3,1) both; }
+.gt-band.is-off canvas { animation: gt-band-off .3s ease-in both; }
+@keyframes gt-band { from { transform: translateX(-101%); } } @keyframes gt-band-off { to { transform: translateX(101%); } }
+.gt-paper { position: absolute; inset: 0; overflow: hidden; } .gt-paper i { position: absolute; top: -26px; width: 13px; height: 20px; border: 2px solid var(--k); animation: gt-paper 3.4s linear both; }
+@keyframes gt-paper { to { transform: translate3d(var(--x), 112vh, 0) rotate3d(1, .6, .3, var(--r)); } }
+@media (prefers-reduced-motion: reduce) { .gt-band canvas { animation: none; } .gt-paper { display: none; } }
+/* What race this is, along the bottom of the first look at the car. */
+.gt-plate { position: absolute; left: 0; bottom: 44px; padding: 12px 34px 13px 26px; background: var(--p); color: var(--k); border: 5px solid var(--k); border-left: 0; box-shadow: 7px 7px 0 var(--k); transform: rotate(-1.5deg); transform-origin: 0 100%; visibility: hidden; }
+.gt-plate b { display: block; font: 900 italic clamp(26px, 3.4vw, 50px)/1.05 var(--ui-font); } .gt-plate span { display: inline-block; margin: 7px 6px 0 0; padding: 3px 10px; background: var(--red, #e8433f); color: var(--p); font: 800 italic clamp(12px, 1.2vw, 17px)/1.2 var(--ui-font); }
+/* (what to press is read from the seat, and not over this) */
+.is-watched:has(> .gt-plate.on) ~ .gt-tip, .gt-tip.is-under { visibility: hidden; }
+.is-watched > .gt-plate.on { visibility: visible; animation: gt-plate .3s cubic-bezier(.2,.9,.3,1) both; } @keyframes gt-plate { from { transform: rotate(-1.5deg) translateX(-104%); } }
+.gt.has-touch .gt-plate { bottom: 14px; } @media (max-width: 1100px) { .gt-plate { bottom: 18px; padding: 8px 20px 9px 16px; border-width: 4px; border-left: 0; } }
 .gt-note { position: absolute; left: 50%; top: 128px; transform: translateX(-50%); padding: 8px 15px; background: var(--p); color: var(--k); border: 4px solid var(--k); font: 900 15px/1.2 var(--ui-font); white-space: nowrap; }
 .gt-note.is-bad { background: #ff8d78; }
+/* read from a chair with the eyes on the road, and from a sofa: what is wrong
+   is as large as the gap is */
+@media (min-width: 1101px) and (min-height: 621px) { .gt-note { font-size: 19px; } .gt-note.is-bad { font: 900 italic 25px/1.1 var(--ui-font); padding: 9px 18px 10px; box-shadow: 5px 5px 0 var(--k); } .gt .gt-tip { font-size: 17px; } .gt-flag { font-size: 20px; } .gt-note { top: 134px; } }
 .gt-side { position: absolute; top: calc(52% - 66px); height: 132px; width: 58px; background: var(--k); clip-path: polygon(0 0, 44% 0, 100% 50%, 44% 100%, 0 100%, 52% 50%); opacity: 0; }
 .gt-side::after { content: ''; position: absolute; inset: 7px 9px 7px 11px; background: var(--amber); clip-path: polygon(0 0, 36% 0, 100% 50%, 36% 100%, 0 100%, 62% 50%); }
 .gt-side.on { opacity: .95; } .gt-side.is-l { left: 256px; transform: scaleX(-1); } .gt-side.is-r { right: 40px; }
@@ -94,6 +118,8 @@ body.is-gt .df-hud { display: none !important; }
 .gt-delta.is-slow { background: #ff8d78; }
 .gt-where { position: absolute; left: 26px; bottom: 184px; font: 900 italic 24px/1 var(--ui-font); -webkit-text-stroke: 7px var(--k); paint-order: stroke fill; opacity: 0; transition: opacity .3s; }
 .gt-where.on { opacity: 1; transition: none; }
+.gt-res .ride-medals { --ri: var(--k); }
+@media (max-width: 480px) { .gt-res .gs-facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px; font-size: 11px; } .gt-res .gs-facts b { font-size: 17px; white-space: nowrap; } }
 .gt-table { margin: 6px 0 4px; font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gt-table div { display: grid; grid-template-columns: 26px 9px 1fr 76px 84px; gap: 9px; align-items: center; height: 25px; border-top: 2px solid #17131f22; padding-right: 6px; }
 .gt-table u { align-self: stretch; margin: 3px 0; box-shadow: 0 0 0 1px var(--k); } .gt-table i { font: 900 italic 15px/1 var(--ui-font); text-align: right; } .gt-table b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gt-table span { text-align: right; }
@@ -129,7 +155,7 @@ body.is-gt .df-hud { display: none !important; }
 @media (max-height: 640px) and (min-width: 521px) {
   .gt-map { width: 150px; height: 106px; } .gt-where { left: 192px; bottom: 34px; } .gt-plan { display: none; } }
 @media (max-width: 520px) { .gt-table div { grid-template-columns: 20px 7px minmax(0, 1fr) 54px 66px; gap: 6px; font-size: 12.5px; } }
-@media (max-height: 480px) { .gt .gs.is-setup .gs-row { grid-template-columns: 60px 44px minmax(0, 1fr) 44px; } .gt-res { width: min(740px, 86vw); } .gt-res .gs-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 2px 12px; margin: 4px 0 5px; font-size: 10.5px; line-height: 1.15; } .gt-res .gs-facts b { font-size: 17px; white-space: nowrap; } .gt-res .gs-title { font-size: 24px; margin: 2px 0 0; } .gt-res .gs-acts { margin-top: 6px; } .gt-res .gs-acts button { padding: 3px; min-height: 38px; font-size: 12.5px; word-break: keep-all; } .gt-res .gs-acts button.gs-go { min-height: 42px; font-size: 19px; } .gt-acts { position: sticky; bottom: 0; background: var(--cream); } .gt-table div { height: 19px; font-size: 13px; grid-template-columns: 22px 7px 1fr 62px 72px; gap: 7px; }
+@media (max-height: 480px) { .gt .gs.is-setup .gs-row { grid-template-columns: 60px 44px minmax(0, 1fr) 44px; } .gt-res { width: min(740px, 86vw); } .gt-res .gs-facts { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: 2px 20px; margin: 4px 0 5px; font-size: 10.5px; line-height: 1.15; } .gt-res .gs-facts b { font-size: 17px; white-space: nowrap; } .gt-res .gs-title { font-size: 24px; margin: 2px 0 0; } .gt-res .gs-acts { margin-top: 6px; } .gt-res .gs-acts button { padding: 3px; min-height: 38px; font-size: 12.5px; word-break: keep-all; } .gt-res .gs-acts button.gs-go { min-height: 42px; font-size: 19px; } .gt-acts { position: sticky; bottom: 0; background: var(--cream); } .gt-table div { height: 19px; font-size: 13px; grid-template-columns: 22px 7px 1fr 62px 72px; gap: 7px; }
   .gt-slip { left: 16px; top: 52px; border-width: 3px; box-shadow: 4px 4px 0 var(--k); } .gt-pos { min-width: 46px; font-size: 27px; } .gt-time { padding: 5px 12px 5px 9px; min-width: 96px; } .gt-time b { font-size: 25px; } .gt-time span { font-size: 11px; line-height: 1.35; } .gt-tower { left: 16px; top: 128px; width: 160px; } .gt-map { width: 128px; height: 90px; bottom: 12px; } .gt-where { left: 168px; bottom: 26px; font-size: 18px; } }
 @media (max-width: 1100px) { .gt-plan { display: none; } .gt:not(.has-touch) .gt-tip { left: auto; right: 312px; bottom: 26px; transform: none; max-width: calc(100vw - 500px); padding: 6px 12px; font-size: 12px; line-height: 1.42; border-width: 3px; } }
 @media (max-width: 900px) { .gt-side.is-l { left: 208px; } }
@@ -141,9 +167,13 @@ body.is-gt .df-hud { display: none !important; }
 @media (max-height: 480px) { .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
   .gt-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .gt-slip, .gt-tower { left: max(16px, env(safe-area-inset-left)); } .gt-side.is-l { left: calc(192px + max(16px, env(safe-area-inset-left))); } .gt-side.is-r { right: max(60px, env(safe-area-inset-right)); } }
-/* taller than 1080 it grows with the window (src/ui/uiscale.js); the sheets
-   grow by their own --z (src/ui/gamesheet.js) */
-.gt > :not(.gs) { zoom: var(--ui-k, 1); }
+/* what is read at a glance is 1.17 times on a 1080p window, and taller than
+   1080 the whole HUD grows with the window on top of that (src/ui/uiscale.js);
+   the sheets grow by their own --z (src/ui/gamesheet.js) */
+.gt { --gt-read: 1; }
+@media (min-width: 1800px) and (min-height: 940px) { .gt { --gt-read: 1.17; } }
+.gt :is(.surf-learn, .gt-slip, .gt-tower, .gt-delta, .gt-flag, .gt-dash, .gt-map, .gt-where, .gt-note, .gt-tip, .gt-side, .gt-lights, .gt-call) { zoom: calc(var(--gt-read) * var(--ui-k, 1)); }
+.gt :is(.gt-plate, .gt-plan, .ac) { zoom: var(--ui-k, 1); }
 .gt .gt-tip { max-width: calc(62vw / var(--ui-k, 1)); }
 @media (prefers-reduced-motion: reduce) { .gt-rush { display: none; } }
 `;
@@ -234,6 +264,28 @@ const svg = (tag, set) => {
   return e;
 };
 
+/* The band the flag is, drawn the once: ink, and two rows of squares along the
+ * top of it and along the bottom. */
+function chequers() {
+  const c = document.createElement('canvas');
+  c.width = 1600;
+  c.height = 200;
+  const g = c.getContext('2d');
+  g.fillStyle = '#17131f';
+  g.fillRect(0, 0, 1600, 200);
+  g.fillStyle = '#fbf3e2';
+  g.fillRect(0, 5, 1600, 38);
+  g.fillRect(0, 157, 1600, 38);
+  g.fillStyle = '#17131f';
+  for (let i = 0; i < 64; i += 1) {
+    for (const y of [5, 157]) {
+      g.fillRect(i * 25, y + (i % 2) * 19, 25, 19);
+    }
+  }
+  return c;
+}
+const PAPER = ['#ffc83d', '#7fe3c4', '#ff7a62', '#fbf3e2', '#f39ac0', '#5db8ff'];
+
 /* How many rows of the running order are on the glass at once. */
 const ROWS = 6;
 
@@ -294,7 +346,13 @@ export class Hud {
     this.flagAt.hidden = true;
     this.waved = '';
     this.map = this.drawMap();
-    this.race.append(this.slip, this.tower, this.delta, this.flagAt, this.dash, this.map, this.corner, this.sideL, this.sideR, this.note);
+    this.plate = el('div', 'gt-plate');
+    this.plateB = this.plate.appendChild(el('b'));
+    this.plateN = this.plate.appendChild(el('div'));
+    this.band = null;
+    this.bandMs = 0;
+    this.paper = null;
+    this.race.append(this.plate, this.slip, this.tower, this.delta, this.flagAt, this.dash, this.map, this.corner, this.sideL, this.sideR, this.note);
     this.lights = el('div', 'gt-lights');
     this.lamps = Array.from({ length: 5 }, () => this.lights.appendChild(el('i')));
     this.lights.hidden = true;
@@ -409,7 +467,7 @@ export class Hud {
     const most = this.box.classList.contains('has-touch') && window.innerWidth < Math.min(701, h) ? 5 : h < 480 ? (this.box.classList.contains('has-touch') ? 5 : 4) : (h < 640 ? 7 : 99);
     /* from the seat it ends over the mirror on that side, which has whoever is
      * behind in it: all twelve on a tall screen, and those round you on a laptop's */
-    this.shown = Math.min(this.rows.length, most, this.seat ? Math.max(4, Math.floor(((h / uiScale()) * 0.48 - 180) / 26)) : 99);
+    this.shown = Math.min(this.rows.length, most, this.seat ? Math.max(4, Math.floor(((h / (uiScale() * (window.innerWidth >= 1800 && h >= 940 ? 1.17 : 1))) * 0.48 - 180) / 26)) : 99);
     /* whoever leads and those round you: twelve rows of names were a wall over
      * the very road they are raced on. The table at the end has everybody. */
     this.shown = Math.min(this.shown, ROWS);
@@ -443,6 +501,7 @@ export class Hud {
 
   /* What was being said, not said over the next page or the next race. */
   hush() {
+    this.clear();
     this.callMs = Math.min(this.callMs, 1);
     this.noteMs = Math.min(this.noteMs, 1);
     this.deltaMs = Math.min(this.deltaMs, 1);
@@ -454,11 +513,55 @@ export class Hud {
     this.callMs = ms;
   }
 
+  /* What race this is, for the look at the car before it; '' and it is gone. */
+  named(name, what) {
+    write(this.plateB, name);
+    this.plateN.replaceChildren(...what.map((w) => el('span', '', w)));
+    this.plate.classList.toggle('on', Boolean(name));
+  }
+
+  /* The flag is out: the band behind the word, and paper in the air for one of
+   * the first three. */
+  flagged(place) {
+    this.clear();
+    this.bandMs = 3300;
+    this.band = el('div', 'gt-band');
+    this.band.append(chequers());
+    /* (behind the running order, which everybody looks for then) */
+    this.box.insertBefore(this.band, this.race);
+    if (place > 0 && place <= 3) {
+      this.paper = el('div', 'gt-paper');
+      for (let i = 0; i < 44; i += 1) {
+        const p = el('i');
+        const r = (k) => (Math.sin(i * k) + 1) / 2;
+        p.style.cssText = `left:${(r(12.9) * 104 - 2).toFixed(1)}%;background:${PAPER[i % PAPER.length]};--x:${Math.round(r(4.7) * 240 - 120)}px;--r:${Math.round(500 + r(7.1) * 900)}deg;animation-delay:${(r(3.3) * 1.5).toFixed(2)}s`;
+        this.paper.append(p);
+      }
+      this.box.insertBefore(this.paper, this.call);
+    }
+  }
+
+  clear() {
+    for (const k of ['band', 'paper']) {
+      if (this[k]) {
+        this[k].remove();
+        this[k] = null;
+      }
+    }
+  }
+
   tell(text, ms = 2200, bad = false) {
     write(this.note, text);
     this.note.classList.toggle('is-bad', bad);
     this.note.hidden = false;
     this.noteMs = ms;
+    this.under();
+  }
+
+  /* What to press is put aside while there is something the matter, or a flag
+   * out: on a phone the three of them have one place. */
+  under() {
+    this.flag('under', this.tip, 'is-under', (!this.note.hidden && this.note.classList.contains('is-bad')) || !this.flagAt.hidden);
   }
 
   /* 'blue' for one coming by who is a lap up, 'yellow' for somebody stopped
@@ -473,6 +576,7 @@ export class Hud {
       write(this.flagAt, kind === 'blue' ? 'Blue flag: a lap ahead, let them by' : 'Yellow flag: car stopped ahead');
       this.flagAt.classList.toggle('is-blue', kind === 'blue');
     }
+    this.under();
   }
 
   gapTo(v, ms = 3000) {
@@ -508,9 +612,16 @@ export class Hud {
         this.call.className = 'gt-call';
       }
     }
+    if (this.bandMs > 0) {
+      this.bandMs -= dt;
+      if (this.bandMs <= 0 && this.band) {
+        this.band.classList.add('is-off');
+      }
+    }
     if (this.noteMs > 0) {
       this.noteMs -= dt;
       this.note.hidden = this.noteMs <= 0;
+      this.under();
     }
     if (this.cornerMs > 0) {
       this.cornerMs -= dt;
@@ -533,6 +644,7 @@ export class Hud {
       this.leds.forEach((l, i) => l.classList.toggle('on', i < n));
     }
     this.flag('red', this.dash, 'is-red', r > 0.955);
+    this.flag('back', this.dash, 'is-back', m.gear < 0);
     const a = Math.round(input.throttle * 20) / 20;
     const b = Math.round(input.brake * 20) / 20;
     if (this.last.gas !== a) {

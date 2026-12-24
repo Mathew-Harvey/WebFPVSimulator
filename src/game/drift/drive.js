@@ -41,7 +41,7 @@ import {
 } from '../../car/drawncar.js';
 import { CarSound, heardOf } from '../../car/carsound.js';
 import {
-  Walls, at, driftCourse, find, room, wrapS,
+  Walls, at, driftCourse, find, lastBend, room, wrapS,
 } from './course.js';
 import { bodied, carToCar, newHit } from './contact.js';
 import { Crashes } from './crashes.js';
@@ -895,6 +895,9 @@ export class Drive {
     L.hand = A.hand;
     L.who = handsNow(L, this.hands.src, this.rig, this.hasTouch, !this.env.keyboard || this.env.keyboard());
     L.easy = this.prefs.help === true && L.who !== 'wheel';
+    /* rolling to a stop with nothing held: "keep it sliding" is not true of
+     * that, and what is wanted first is the gas */
+    L.waiting = this.state === 'run' && A.throttle < 0.1 && this.me.car.speed < (L.waiting ? 7 : 5.5);
     if (dt > 0 && L.look(this, dt)) {
       write(PREFS, this.prefs);
       if (this.sound) {
@@ -1369,7 +1372,8 @@ export class Drive {
       }
     }
     this.crashes.start(duel ? [0, 1] : [0]);
-    this.fx.clear(true);
+    /* the road keeps what was laid on it by the runs before */
+    this.fx.clear();
     this.cams.cut();
     this.take.clear();
     if (this.dh.back) {
@@ -1594,9 +1598,14 @@ export class Drive {
       const mine = this.leading ? me.judge.verdict(C.laps, this.share(me)) : me.judge.chaseVerdict(C.laps, this.share(me));
       const theirs = this.leading ? this.them.judge.chaseVerdict(C.laps, this.share(this.them)) : this.them.judge.verdict(C.laps, this.share(this.them));
       this.score[this.round % 2] = [mine, theirs];
-      mini({
-        game: 'drift', kind: 'battle', track: C.id, win: mine.total >= theirs.total && !this.late,
-      });
+      /* both runs of it, and not the one just driven: ahead at half way was
+       * told as a battle won, and the trophy came up over the one then lost */
+      const D = this.tally();
+      if (D.last && !D.tie) {
+        mini({
+          game: 'drift', kind: 'battle', track: C.id, win: D.won && !this.late,
+        });
+      }
       this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
     }
     if (this.sound) {
@@ -1748,11 +1757,7 @@ export class Drive {
     } else {
       const [a, b] = this.score;
       const name = SKILLS[this.prefs.skill].name;
-      const last = this.round % 2 === 1;
-      const mine = tenth(a[0].total + (b ? b[0].total : 0));
-      const theirs = tenth(a[1].total + (b ? b[1].total : 0));
-      const tie = last && Math.abs(mine - theirs) <= AGAIN;
-      const won = last && !tie && mine > theirs;
+      const { last, mine, theirs, tie, won } = this.tally();
       if (won && this.prefs.skill > this.wins) {
         this.recall(this.aided);
         this.wins = this.prefs.skill;
@@ -2208,11 +2213,6 @@ export class Drive {
     return this.state === 'done' && padRowKey(code);
   }
 
-  sum() {
-    const [a, b] = this.score;
-    return tenth(a[0].total + (b ? b[0].total : 0) - a[1].total - (b ? b[1].total : 0));
-  }
-
   busy() {
     const a = typeof document === 'undefined' ? null : document.activeElement;
     return Boolean((a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) || (this.env.busy && this.env.busy()));
@@ -2547,7 +2547,8 @@ export class Drive {
    * road, gripping, and a first timer held it for three laps under a card that
    * asked for the other thing, finished, and had not drifted. Two bends let go
    * by with no slide yet, and each one after is called as it comes, in the
-   * middle of the screen: which way, and on what.
+   * middle of the screen: which way, and on what. Four in a row, and then
+   * every third: told 27 times in three laps, it was a nag.
    */
   urge(dt) {
     const U = this.urged;
@@ -2570,7 +2571,10 @@ export class Drive {
     }
     const came = bend && bend !== U.bend;
     U.bend = bend;
-    if (came && U.gone >= 2 && !J.sliding) {
+    if (came) {
+      U.came = (U.came || 0) + 1;
+    }
+    if (came && U.gone >= 2 && !J.sliding && (U.came <= 6 || U.came % 3 === 0)) {
       const who = handsNow(this.lesson || {}, this.hands.src, this.rig, this.hasTouch, !this.env.keyboard || this.env.keyboard());
       const key = who === 'keys' || who === 'radio' ? tr(this.rig.word(bend > 0 ? 'right' : 'left', 'keys')) : '';
       this.say(bend > 0 ? 'Steer right, now!' : 'Steer left, now!', key ? trf('Hold {0} and stay on the gas', key) : tr('Hold it over and stay on the gas'), 'good', 1500);
@@ -3206,6 +3210,16 @@ export class Drive {
     }
   }
 
+  /* How the battle stands, by both runs of it. */
+  tally() {
+    const [a, b] = this.score;
+    const last = this.round % 2 === 1;
+    const mine = tenth(a[0].total + (b ? b[0].total : 0));
+    const theirs = tenth(a[1].total + (b ? b[1].total : 0));
+    const tie = last && Math.abs(mine - theirs) <= AGAIN;
+    return { last, mine, theirs, tie, won: last && !tie && mine > theirs };
+  }
+
   lens(p, dt) {
     if (this.camFriend) {
       const f = this.filmers.get(this.friend);
@@ -3217,14 +3231,14 @@ export class Drive {
       this.camFriend = false;
       this.cams.cut();
     }
-    const chase = this.mode === 'battle' && !this.leading && this.them && this.drawn.them && this.drawn.them.visible;
+    const near = this.mode === 'battle' && this.them && this.drawn.them && this.drawn.them.visible ? this.rivalPose : null;
     if (this.peek) {
       this.inside(true, p, dt, this.me);
       this.cams.drive('seat', this.peekPose(p), 0.016);
       return;
     }
     this.inside(this.prefs.cam === 'seat', p, dt, this.me);
-    this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
+    this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
     const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
     if (from) {
       this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from);
@@ -3457,12 +3471,10 @@ export class Drive {
     if ((this.mode === 'run' || this.mode === 'battle') && this.state === 'run' && this.C.corners.length > 1) {
       /* the end is said before it comes: a run that only stopped was one that
        * "seems to end early" (the owner, 2026-12-24) */
-      const { corners, laps, length, startS } = this.C;
-      const last = corners[corners.length - 1];
-      const at = this.C.closed ? (laps - 1) * length + ((last.s0 - startS + length) % length) : last.s0 - startS;
       if (me.went < 20) {
         this.warned = false;
-      } else if (!this.warned && me.went > at - 25) {
+        this.lastAt = lastBend(this.C);
+      } else if (!this.warned && me.went > this.lastAt - 25) {
         this.warned = true;
         this.say('Last bend!', '', 'good', 1300);
       }

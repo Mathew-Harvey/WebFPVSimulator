@@ -296,6 +296,30 @@ function bends(C, place) {
 }
 
 /*
+ * A STRAIGHT IS DRIVEN FLAT OUT. `top` is what they go into a bend at, and it was
+ * what they went down a straight at as well: at Copper Hollow that is a kilometre
+ * at a hundred with the gas half down, on Assisted, which drives by this. How
+ * much more there is at each metre, m/s: none of it within AFTER of the last
+ * slide or BEFORE of the next one, so a bend is come to as it always was.
+ */
+const LEGS = { after: 25, before: 75, each: 0.2, most: 16 };
+function straights(C, want) {
+  const { n, ds } = C;
+  const more = new Float32Array(n);
+  for (const way of [1, -1]) {
+    let m = 0;
+    /* twice round, for the straight the line is on */
+    for (let k = 0; k < (C.closed ? 2 : 1) * n; k += 1) {
+      const i = way > 0 ? k % n : n - 1 - (k % n);
+      m = want[i] ? 0 : m + ds;
+      const free = Math.max(0, m - (way > 0 ? LEGS.after : LEGS.before)) * LEGS.each;
+      more[i] = way > 0 ? Math.min(LEGS.most, free) : Math.min(more[i], free);
+    }
+  }
+  return more;
+}
+
+/*
  * What a course asks for at each metre: the angle, right turning positive,
  * the place across the road, how the line there bends, the speed, and how fast
  * that is changing. Worked out once a course and a skill, and shared by every
@@ -377,6 +401,7 @@ export function planOf(C, skill) {
    * next one leaves: less of it where the car is already going round, less
    * again where it is sideways, and a hill going down takes its share */
   const lat = H.lat * S.pace;
+  const legs = straights(C, want);
   const tight = new Float32Array(n);
   const banked = new Float32Array(n);
   for (let i = 0; i < n; i += 1) {
@@ -387,7 +412,7 @@ export function planOf(C, skill) {
     tight[i] = k;
     const bank = C.lean ? G * C.lean[i] * Math.sign(C.k[i]) * H.bank : 0;
     banked[i] = bank;
-    speed[i] = Math.min(S.top + Math.max(0, bank) * 1.5, Math.sqrt(Math.max(3, lat + bank) / Math.max(k, 0.001)));
+    speed[i] = Math.min(S.top + legs[i] + Math.max(0, bank) * 1.5, Math.sqrt(Math.max(3, lat + bank) / Math.max(k, 0.001)));
   }
   for (let pass = 0; pass < (C.closed ? 2 : 1); pass += 1) {
     for (let i = n - 1; i >= 0; i -= 1) {

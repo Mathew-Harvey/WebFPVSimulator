@@ -193,6 +193,8 @@ const FOV_BOARD = 90;
  * picture was sleeve. */
 const EYES_ON = 0.16;
 const EYES_UP = 0.08;
+/* and how far off the wall of the wave, m */
+const WALL_OFF = 0.65;
 /* The film's tripod on the land: how high over it and how far out from where the
  * quads take off, m, and how far away somebody on a wave is still somebody. */
 const STAND = 14;
@@ -922,6 +924,7 @@ export class Surf {
     this.notes.push(best ? best.name : 'Nothing yet');
     this.state = 'over';
     this.overMs = 0;
+    this.letGo = false;
     this.leaveAt = -1;
     const fell = m.state === 'down';
     this.fell = fell;
@@ -1425,8 +1428,9 @@ export class Surf {
           name: 'Assists',
           value: MODE_NAMES[this.mode],
           small: this.mode === 'assist' && this.net < 0.7 ? MODE_SAYS.less : MODE_SAYS[this.mode],
-          turn: () => {
-            this.mode = this.mode === 'assist' ? 'manual' : 'assist';
+          level: [this.mode === 'assist' ? 1 : 0, 1],
+          turn: (d) => {
+            this.mode = d > 0 ? 'assist' : 'manual';
           },
         },
         {
@@ -2168,8 +2172,9 @@ export class Surf {
       }
       this.lens(paused ? 0 : dt, false);
     }
-    const card = this.state === 'over' && this.roomy && this.roomy.matches ? ASIDE : 0;
-    this.aside += (card - this.aside) * (card ? 1 - Math.exp(-dt * 3) : 1);
+    const card = this.state === 'over' && this.roomy && this.roomy.matches ? ASIDE * (this.at.brk.dir < 0 ? 1.25 : 1) : 0;
+    /* (on a wave that breaks to the right they are on the card's own side) */
+    this.aside += (card - this.aside) * (card ? 1 - Math.exp(-dt * (this.at.brk.dir < 0 ? 5.5 : 3)) : 1);
     this.hear(dtMs, paused);
     this.paint();
   }
@@ -2251,7 +2256,10 @@ export class Surf {
     if (this.state === 'over') {
       this.overMs += dt * 1000;
       /* after a fall, straight back out: nobody wants to read about it */
-      const hurry = this.overMs > (this.fell ? 600 : 1300) && st.drive > 0.4;
+      /* (a press, and not the key that was down when they came off: held on, it
+       * took them out of the water before anybody had seen them go under it) */
+      this.letGo = this.letGo || st.drive < 0.2;
+      const hurry = this.overMs > (this.fell ? 600 : 1300) && this.letGo && st.drive > 0.4;
       if (this.leaveAt < 0 && seenOut(m)) {
         this.leaveAt = this.overMs + 700;
       }
@@ -2995,7 +3003,10 @@ export class Surf {
     this.v3.set(S.nx * lean, S.ny * lean + 1 - lean, S.nz * lean).normalize();
     L.n.lerp(this.v3, S.tube ? k * 0.4 : k).normalize();
     /* and in there they look out over their hands, and not at their feet */
-    L.d = L.d === undefined ? -3.6 : L.d + ((S.tube ? -1.2 : -3.6) - L.d) * k * 0.4;
+    /* nor when it is going down that they are: a drop was a picture of a lap,
+     * with the wave they were dropping down off the top of it */
+    const down = S.tube ? -1.2 : -3.6 * (1 - 0.8 * clamp(-S.fy / 0.55, 0, 1));
+    L.d = L.d === undefined ? down : L.d + (down - L.d) * k * 0.4;
     const cam = this.cam;
     /* IN THEIR HEAD, where the body has it: so it goes down as they crouch and
      * out over the rail as they lean, and their own arms and knees are where
@@ -3009,9 +3020,29 @@ export class Surf {
     /* and in a barrel where they are, for the hand held out in front */
     const on = S.tube ? 0 : EYES_ON;
     L.on = L.on === undefined ? on : L.on + (on - L.on) * k * 0.6;
-    cam[0] = S.x + L.h[0] + L.f.x * L.on + L.n.x * EYES_UP;
-    cam[1] = S.y + L.h[1] + L.f.y * L.on + L.n.y * EYES_UP;
-    cam[2] = S.z + L.h[2] + L.f.z * L.on + L.n.z * EYES_UP;
+    const at = L.at || (L.at = [0, 0, 0]);
+    at[0] = L.h[0] + L.f.x * L.on + L.n.x * EYES_UP;
+    at[1] = L.h[1] + L.f.y * L.on + L.n.y * EYES_UP;
+    at[2] = L.h[2] + L.f.z * L.on + L.n.z * EYES_UP;
+    /* clear of their own knees and elbows: there quickly, and back at leisure */
+    const [ax, ay, az] = at;
+    this.people.clear(at);
+    const O = L.off || (L.off = [0, 0, 0]);
+    const far = (at[0] - ax) ** 2 + (at[1] - ay) ** 2 + (at[2] - az) ** 2;
+    const out = k === 1 ? 1 : 1 - Math.exp(-dt * (far > O[0] * O[0] + O[1] * O[1] + O[2] * O[2] ? 30 : 5));
+    O[0] += (at[0] - ax - O[0]) * out;
+    O[1] += (at[1] - ay - O[1]) * out;
+    O[2] += (at[2] - az - O[2]) * out;
+    cam[1] = S.y + ay + O[1];
+    cam[2] = S.z + az + O[2];
+    /* and a head's breadth off the wall beside them, or the lens cuts it open
+     * and there is sky where the wave was */
+    let room = 0;
+    while (room < 1 && this.at.brk.depth(S.x + ax + O[0] + room - WALL_OFF, cam[1], cam[2], this.t).wet) {
+      room += 0.2;
+    }
+    L.room = L.room === undefined || k === 1 ? room : L.room + (room - L.room) * (1 - Math.exp(-dt * (room > L.room ? 14 : 3)));
+    cam[0] = S.x + ax + O[0] + L.room;
     this.v3.copy(L.f).multiplyScalar(8);
     this.fv.set(cam[0], cam[1], cam[2]);
     this.v3.add(this.fv).addScaledVector(L.n, L.d);

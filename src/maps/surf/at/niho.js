@@ -1013,6 +1013,9 @@ function place({ low, coast }) {
   /* ---- the channel: whoever could get hold of anything that floats ---- */
   const at = [40, 60];
   const fleet = [
+    /* two on the way (../fleet.js CLOSE), lifted over the shoulder ahead of whoever is on it */
+    { kind: 'mark', x: -94, z: -25, yaw: 0.6, close: true },
+    { kind: 'mark', x: 102, z: 110, yaw: 0.6, close: true },
     { kind: 'mark', x: 100, z: 262, yaw: 0.7 },
     { kind: 'mark', x: 150, z: 262, yaw: 1.6 },
     { kind: 'folk', people: B.people, at },

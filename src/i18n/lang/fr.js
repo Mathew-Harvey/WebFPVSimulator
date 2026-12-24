@@ -2506,6 +2506,7 @@ export default {
 "8ht25c": "Elle freine, vous tournez.",
 "inxzhg": "Rivaux plus rapides",
 "ci0qrk": "Rivaux plus lents",
+"6r77sg": "Marche arrière",
 "177vyfg": "Tour de bronze",
 "18zwqf1": "Tour d'argent",
 "1wpkmvy": "Tour d'or",

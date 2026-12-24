@@ -49,7 +49,7 @@ import { showpieceMap } from '../src/maps/built/showpiece.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import {
-  Walls, at, driftCourse, find, room,
+  Walls, at, driftCourse, find, fromStart, lastBend, room,
 } from '../src/game/drift/course.js';
 import { bodied, carToCar, newHit } from '../src/game/drift/contact.js';
 import {
@@ -938,6 +938,11 @@ for (const [id, list] of Object.entries(STRETCHES)) {
     room(C, W);
     seatMarks(C, at);
     check('it is a run', C.corners.length >= 1 && C.marks.length >= 1 && C.runLength > 200, `${C.length.toFixed(0)} m, bends ${C.corners.map((c) => `${c.apex.toFixed(0)}:${c.radius.toFixed(0)} m`).join(' ')}, ${C.marks.length} marks`);
+    /* said at the first one of half the circuits: the corners are in the order
+     * of the lap, and the line is anywhere on it */
+    const end = C.marks[C.marks.length - 1];
+    const met = (C.closed ? (C.laps - 1) * C.length : 0) + fromStart(C, end.s0 ?? end.s);
+    check('"last bend" is said at the last', met - lastBend(C) < 300 && lastBend(C) < C.runLength, `${lastBend(C).toFixed(0)} m into ${C.runLength.toFixed(0)}, its marks from ${met.toFixed(0)}`);
     if (LEVELLING) {
       level(C, W, 'circuit');
       continue;

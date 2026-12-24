@@ -121,8 +121,9 @@ const ROAD = (T, C) => (I, low) => `
       vec2 on = texture( uGvRubber, vec2( d / ${ACROSS.toFixed(1)} + 0.5, s * uGvLap ) ).rg;
       vec3 tar = mix( ${col(T.tar)}, ${col(T.fresh)}, dhE( on.g - 0.5, 0.02 ) * 0.8 );
       /* one tone and a breath of a second: broad, so the road is the calm
-       * thing in the picture and what lies beside it the busy one */
-      c = tar * ( 0.97 + 0.07 * dhE( n1.r * 0.7 + n2.g * 0.3 - 0.52, 0.03 ) );
+       * thing in the picture and what lies beside it the busy one. Light
+       * enough that a black line on it is seen from a car */
+      c = tar * ( 1.13 + 0.08 * dhE( n1.r * 0.7 + n2.g * 0.3 - 0.52, 0.03 ) );
       /* laid in lengths, one a little darker than the next */
       c *= 1.0 - 0.07 * dhE( sin( s * 0.0413 + 1.3 ) + 0.6 * sin( s * 0.093 ) - 0.35, 0.004 );
       /* worn pale where no tyre goes, and the stones in it showing */

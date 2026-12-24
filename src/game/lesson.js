@@ -191,7 +191,7 @@ const PULL = {
 const HELD = {
   id: 'hold',
   key: 'gas',
-  says: () => 'Stay on the gas and keep it sliding for two seconds',
+  says: (L) => (L.waiting ? 'Hold it to set off' : 'Stay on the gas and keep it sliding for two seconds'),
   made: (g) => (g.me.judge.sliding && g.me.judge.under === 0 ? g.me.judge.slideMs / 2000 : 0),
 };
 const OFF_THE_LINE = {

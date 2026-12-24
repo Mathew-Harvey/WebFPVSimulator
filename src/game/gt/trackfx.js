@@ -68,6 +68,7 @@ export class TrackFx {
     this.bitsOf = { grass: [new THREE.Color(), new THREE.Color()], gravel: [new THREE.Color(), new THREE.Color()] };
     this.dust = new Map();
     this.mist = new Map();
+    this.drops = new THREE.Color();
     this.seen = { low: 0, medium: 40 }[quality] ?? 70;
     this.out = new Map();
     this.eye = null;
@@ -83,6 +84,8 @@ export class TrackFx {
     this.cloud = wet ? SPRAY : EARTH;
     /* how far off a car's spray is still drawn, m */
     this.wet = wet && this.seen;
+    /* (and in lamplight, which is yellow, it was dust) */
+    this.drops.copy(SPRAY.road).lerp(TINT.set(0x6f98e0), 1 - k);
     const { grass, gravel } = this.bitsOf;
     grass[0].set(worn).multiplyScalar(0.62 * k);
     grass[1].set(0x6b5640).multiplyScalar(k);
@@ -131,7 +134,7 @@ export class TrackFx {
         } else if (!off) {
           this.fx.from(slot, p, b.car.body, dt);
           this.locked(slot, p, b.car.body, dt);
-          if (this.wet) {
+          if (this.wet && (slot || !byK)) {
             this.spray(slot, b, p, dt);
           }
         } else {
@@ -145,11 +148,12 @@ export class TrackFx {
 
   /* WHERE IT HAS RAINED a car at speed is a cloud with two lamps in it: what
    * its back tyres lift off the road hangs low behind it for the most of a
-   * second. Only near ones, and none of it on Low. The driver's own is behind
-   * them, or from the chase camera a row of balls coming at the lens. */
+   * second. Only near ones, and none of it on Low. The driver's own is only in
+   * the film: it is behind them, or from the chase camera a row of balls
+   * coming at the lens. */
   spray(slot, b, p, dt) {
     const v = p[P.speed];
-    if (!slot || v < 14 || (this.eye && (b.x - this.eye[0]) ** 2 + (b.z - this.eye[2]) ** 2 > this.wet * this.wet)) {
+    if (v < 14 || (this.eye && (b.x - this.eye[0]) ** 2 + (b.z - this.eye[2]) ** 2 > this.wet * this.wet)) {
       return;
     }
     const { body } = b.car;
@@ -163,7 +167,7 @@ export class TrackFx {
       const back = body.axleR - 0.45;
       const k = 0.3 + 0.12 * a;
       this.fx.add(p[P.x] + p[P.hx] * back - p[P.hz] * side + p[P.vx] * t, p[P.y] + 0.02, p[P.z] + p[P.hz] * back + p[P.hx] * side + p[P.vz] * t,
-        p[P.vx] * k, 0.1 + 0.16 * much * Math.abs(c), p[P.vz] * k, 0.45 + 0.35 * much, 0.13 + 0.07 * much, 1.7 + 1.5 * much * Math.abs(a), a * 3, -1, SPRAY.road.r, SPRAY.road.g, SPRAY.road.b);
+        p[P.vx] * k, 0.1 + 0.16 * much * Math.abs(c), p[P.vz] * k, 0.45 + 0.35 * much, 0.13 + 0.07 * much, 1.7 + 1.5 * much * Math.abs(a), a * 3, -1, this.drops.r, this.drops.g, this.drops.b);
       t += (this.wet > 50 ? 1.2 : 2) / v;
     }
     this.mist.set(slot, Math.max(t, 0));

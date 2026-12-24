@@ -84023,3 +84023,16 @@ Not run: `npm run verify`.
 Latency: none, one timer on the results.
 Checked on the tree joined with the release branch: `minigames-check` gttouch (one new at three sizes; the first of it failed for asking at the row's
 tilted edge), gtsound, gt, gtfilm, gtshots, gtload, `check:loud --only=gt`, `lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, 18:45Z: GT, night round K: after dark, one's own film in the wet, and all twelve in the results
+
+- SPRAY WAS BROWN AT NIGHT. Its paleness was the road's own colour, and after dark that is a warm grey under the lamps. It goes toward blue as the
+  light does. Night and dusk looked at on six circuits, nothing else found.
+- ONE'S OWN CAR SPRAYS IN THE FILM and still not from the seat, where it was in the way of the lens.
+- THE RESULTS HAD ELEVEN CARS: on a laptop the twelfth was under Post, and with a longer line from the board on a 1080p screen too. The rows are a
+  little closer, and windows up to 810 high get the page of two columns, whose names are no longer cut to three letters.
+- Loading was measured again (6.2 s here for the longest circuit on Low, spread over many small pieces): nothing in it worth cutting.
+
+Latency: none in a race. The film gets up to some 30 small puffs more behind one car, out of the same pool in the same draw.
+Checked on the tree joined with the release branch: `minigames-check` gtshots (one new at six window sizes, fails on the base at two of them, and the
+wet one now asks for the film too), gtfilm, gttouch, gtcup, fit, `lint:preload`. Not run: `npm run verify`.

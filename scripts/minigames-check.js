@@ -4249,6 +4249,18 @@ async function sceneGtShots() {
     check('a press is the results there and then, with nothing left on the road', res.state === 'done' && !res.call, JSON.stringify(res));
     check('and quicker rivals are offered, by name, with Race again still under the finger', res.said === 'Quicker rivalsState' && res.in && /^Race again/.test(res.lit), JSON.stringify(res));
     await snap(page, 'gt-next');
+    /* all twelve above the buttons, with the offer up there too, whatever the
+     * window: the last of them was under Post, on a common screen too */
+    const hid = [];
+    for (const [w, h] of [[1280, 720], [1366, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await sleep(350);
+      const q = await ev("const p = document.querySelector('.gt-res'); const l = p.querySelectorAll('.gt-table div'); return { n: l.length, over: p.scrollHeight - p.clientHeight, under: Math.round(l[l.length - 1].getBoundingClientRect().bottom - p.querySelector('.ride-b-foot').getBoundingClientRect().top) };");
+      if (q.n !== 12 || q.over > 2 || q.under > 6) hid.push(`${w} by ${h}: ${JSON.stringify(q)}`);
+    }
+    check('and all twelve are above the buttons in every window', hid.length === 0, hid.join(', '));
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(350);
     await ev("document.querySelector('.gt-res .gs-next').click(); return 1;");
     await run(6);
     const on = await see();
@@ -4316,12 +4328,12 @@ async function sceneGtShots() {
       const [smoke, add, lift] = [T.fx.smoke, T.fx.add, T.fx.lift]; const at = []; const bits = []; T.fx.smoke = (x, y, z) => at.push(z); T.fx.add = (x, y, z, a, b, c, d, e, f, g, h, i, j, k) => bits.push([z, j > i && j > k]);
       const W = ['tarmac', 'grass', 'kerb', 'grass'].map((kind) => ({ kind })); T.out.delete(0); T.dust.delete(0);
       for (let i = 0; i < 60; i += 1) { T.clock += 1 / 60; T.dig(0, p, body, W, 'grass', 1 / 60); }
-      const road = { ...r.cars.bikes[r.me], x: r.cam[0], z: r.cam[2], pose: p }; const mist = [];
-      for (const [wet, slot, v] of [[70, 2, 50], [70, 0, 50], [70, 2, 9]]) { const n = bits.length; T.wet = wet; T.mist.delete(slot); p[P.vx] = v; p[P.speed] = v; for (let i = 0; i < 60; i += 1) { T.clock += 1 / 60; T.spray(slot, road, p, 1 / 60); } mist.push(bits.length - n); }
-      bits.length -= mist[0] + mist[1] + mist[2]; T.dye(1); T.turn = 0;
+      const all = { get: () => ({ model: { wheels: [0, 1, 2, 3].map(() => ({ kind: 'tarmac' })) } }) }; const mist = []; const { own } = T;
+      for (const [wet, slot, v, film] of [[70, 2, 50], [70, 0, 50], [70, 2, 9], [70, 0, 50, 1]]) { const n = bits.length; T.wet = wet; T.mist.delete(slot); T.own = slot ? -1 : 1; p[P.vx] = v; p[P.speed] = v; const road = { ...r.cars.bikes[r.me], on: true, k: 1, x: r.cam[0], z: r.cam[2], pose: p }; for (let i = 0; i < 60; i += 1) { T.frame([road], film ? null : all, 1 / 60); } mist.push(bits.length - n); }
+      T.own = own; bits.length -= mist.reduce((a, b) => a + b); T.dye(1); T.turn = 0;
       Object.assign(T.fx, { smoke, add, lift }); T.fx.clear(); return { mist, dry: !T.wet, puffs: at.length, bits: bits.length, wrong: [...at, ...bits.map((q) => q[0])].filter((z) => z < 0.4).length, green: bits.some((q) => q[1]) };`);
     check('two wheels on the grass raise dust, and the two on the road none', wide.puffs > 20 && wide.bits > 10 && wide.wrong === 0 && wide.green, JSON.stringify(wide));
-    check('where it is wet a car at speed trails spray, not the driver\'s own nor a slow one, and none where it is dry', wide.mist[0] > 25 && wide.mist[0] < 60 && wide.mist[1] === 0 && wide.mist[2] === 0 && wide.dry, wide.mist.join());
+    check('where it is wet a car at speed trails spray, not a slow one, and the driver\'s own in the film only; and none where it is dry', wide.mist[3] > 25 && wide.mist[0] > 25 && wide.mist[0] < 60 && wide.mist[1] === 0 && wide.mist[2] === 0 && wide.dry, wide.mist.join());
     check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));

@@ -82329,3 +82329,46 @@ A third time round, a real race of twelve at six circuits, looked at from the se
 
 CHECKS: minigames-check gt, gtwheel (a new check on the rows), gttouch, fit, all passed; lint:preload. verify not run.
 LATENCY: none added. Six fewer rows are written from the seat, and nothing here runs in quad flight.
+
+## 2026-12-24: the race car, a fourth round: hands, a head, fewer cards, and a trap in the car's own sums
+
+The owner, 09:29Z: "keep refining the animation and movement and graphics make it perfect". Filmed, looked at, put right, and
+looked at again, with what the release thread found on his PC.
+
+- **Hands** (`src/car/wheelhands.js`). They slid off the wheel past about seventy degrees. Now one at a time lets go and takes a new
+  hold, the elbows follow, and a forefinger pulls the paddle at each change of gear.
+- **A head on a neck** (`src/car/neck.js`). The seat view had three sways of its own. It is one spring now, moved by what the car
+  really does: brakes, bends, kerbs and hits. A 5 m/s knock moves it 5 to 6 cm and it is over in half a second.
+- **Mirror.** A large one over the middle of the glass, read in the same way as the small ones. Legs, boots and pedals below.
+- **Said once.** From the seat the speed, gear, revs and pedals are the wheel's to show and are off the glass.
+- **Fewer cards.** The running order is six rows, the leader and those round you. The lesson speaks of a bend only as it comes and
+  lets a move that is not made be after six seconds, till the next race (`stay` and `cue` in `src/game/lesson.js`; only this game
+  asks for it). On 1440p and 4K screens the race's display is drawn larger; it was a quarter of the size.
+- **Chase view.** With a car on one's tail, and on every grid, its bonnet filled the foot of the picture. The lens comes in and up.
+- **The freeze on his PC**, 182 ms once a run: the speed lines were a cone gradient of 220 of the screen's width behind a mask, first
+  painted in the race. They are a small picture now, and what is first shown mid race is painted once on the grid, too faint to
+  see. That this was the cause is a guess until it is timed there again.
+- **Filmed cars that touch** rock on their springs, brake, and are heard from the quad, by the recorded hit. No sparks or dents: they
+  would be a draw more in flight.
+- **Pits** have team colours, painted floors, lights, boards and crews. **Faces**: the beards were stripes, which is hatching.
+
+THE TRAP, found by timing against the last hand over. `CarModel.step` looked up `s.boost.from` through the spec, half the cars
+have no blower, and Chrome's compiler could take that look up for one it knew nothing of: it threw the step away and made it again,
+over and over, and every car in the race cost seven times the time (0.25 to 0.75 ms of script a frame for twelve). It was in the
+code before, and which race it struck was chance: this round's hands made it strike at five circuits from the seat. The numbers
+are now on the car, put there by `setSpec`. Seven cars over 40000 steps are the same to the last bit in both, so no line, time or
+film changes. `check:gt` reads the step for it.
+
+Counted for the PC's fifth point, seat against chase on Low: the same passes at the same size, 83 draws a frame against 69. So 10.7 ms
+against 4.6 there is not passes; most likely the card had clocked down. To be read again there.
+
+What went wrong: a first go at the hands lifted an arm over the glass and let two hands meet on one grip; both were caught by checks and
+the moves changed, not the limits. The first timing pass of this round was read as noise, and was not.
+
+CHECKS: `check:gt` on all nine circuits, `check:carrig` 212, `check:feel` 164, `check:carcrash` 36, `bench:gt` 103; minigames-check gt,
+gtwheel, gtfilm, gthours, gtload, gttrack, gtquad, gtcup, gtsound, gttouch, gtcrash, fit, scale, lesson-gt, lesson-gt-touch, getin-dhsteps,
+getin-gtring, ride; lint:preload, lint:i18n; `npm run verify` 18 of 18, with check 1 not run, there being no compiler here.
+
+LATENCY, by proxies, no graphics card here. Quad flight: no draw more; pits and crews add about 9000 triangles of 800000 on High at a
+circuit, beside the pits. Racing: a frame of script 0.25 ms before and after. While a hand moves on the wheel, some 6 frames in
+100 on a twisty track, 0.04 ms more. The cabin is six draws as it was. The trap's half millisecond is gone from every game with these cars.

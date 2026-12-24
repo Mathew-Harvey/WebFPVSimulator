@@ -377,6 +377,9 @@ async function place() {
       }
     }
     check('two filmed cars that touch are rocked by it, and only then', !bad && D.hits.length > 0, bad || `${D.hits.length} touches, ${(most * 57.3).toFixed(1)} degrees at most`);
+    /* (a look up the browser's compiler gave up on again and again, and every
+     * car in the race cost seven times what it does: see setSpec) */
+    check('the blower is not looked up through the spec in every step of a car', !/\.boost\s*\.\w/.test(CarModel.prototype.step.toString()));
   }
   const poses = pw.makeVehiclePoses();
   const o = {};

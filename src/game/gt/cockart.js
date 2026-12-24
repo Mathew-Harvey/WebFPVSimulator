@@ -99,7 +99,9 @@ function lookBack(P, {
   };
   P.view(ART.mirror);
   const over = (k, was) => (sky && sky[k] !== undefined ? shade(sky[k], 0.12) : was);
-  P.rect(0, 0, 1.5, 1, over('mid', '#a9d3ec'), 'paint');
+  /* (not paint, which has the sun's own shape on it: a pane this flat had it
+   * from edge to edge at once, and was a white card with nobody behind) */
+  P.rect(0, 0, 1.5, 1, over('mid', '#a9d3ec'), 'matte');
   P.rect(0, 0.5, 1.5, 0.68, over('haze', '#d9eef8'), null);
   const cloud = over('cloud', '#fdf6ec');
   for (const [x, y, q] of [[0.98, 0.83, 1], [0.46, 0.76, 0.7]]) {
@@ -453,7 +455,7 @@ export function paintCockpit(B, L, size = 2048, land = LAND) {
     const e = GT3_ENTRIES[i];
     const own = gt3Body(e.car, e.livery).livery;
     P.view(V);
-    P.rect(-1, 0, 1, 1.1, shade(own.body, 0), 'paint');
+    P.rect(-1, 0, 1, 1.1, shade(own.body, 0), 'matte');
     P.fill([[-0.74, 0.66], [0.74, 0.66], [0.56, 0.96], [-0.56, 0.96]], '#2c3450', null);
     P.fill([[-0.5, 0.68], [-0.2, 0.68], [0, 0.94], [-0.24, 0.94]], '#8fb4d8', null);
     P.fill([[-0.16, 0.3], [0.16, 0.3], [0.13, 0.64], [-0.13, 0.64]], shade(own.accent, 0), null);

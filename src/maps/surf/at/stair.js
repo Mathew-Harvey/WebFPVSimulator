@@ -169,7 +169,6 @@ function beds(R, low, tan) {
 function place({ low, coast }) {
   const B = new Pole();
   B.people = [];
-  B.pines = [];
   B.rocks = [];
   const S = new Shore(coast, B, { low, seed: 4312 });
   const { R } = S;

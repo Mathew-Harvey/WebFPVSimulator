@@ -218,6 +218,13 @@ export class Matrix4 {
     return this;
   }
 
+  toArray(out, at = 0) {
+    this.elements.forEach((v, i) => {
+      out[at + i] = v;
+    });
+    return out;
+  }
+
   scale(v) {
     const e = this.elements;
     for (let i = 0; i < 4; i += 1) {
@@ -229,16 +236,34 @@ export class Matrix4 {
   }
 }
 
-/* A figure is somewhere, and in some shape. */
+/* A figure is somewhere, on bones of its own. */
 export class Mesh {
   constructor() {
     this.matrix = new Matrix4();
-    this.morphTargetInfluences = new Array(16).fill(0);
+  }
+}
+export class SkinnedMesh extends Mesh {
+  bind(skeleton) {
+    this.skeleton = skeleton;
+  }
+}
+export class Skeleton {
+  constructor(bones) {
+    this.boneMatrices = new Float32Array(bones.length * 16);
+    this.boneTexture = {};
+  }
+
+  computeBoneTexture() {
+    return this;
+  }
+
+  dispose() {
+    this.boneTexture = null;
   }
 }
 
 export {
-  N as BoxGeometry, N as BufferAttribute, N as BufferGeometry, N as CatmullRomCurve3, N as Color, N as CylinderGeometry,
+  N as Bone, N as BoxGeometry, N as BufferAttribute, N as BufferGeometry, N as CatmullRomCurve3, N as Color, N as CylinderGeometry, N as DetachedBindMode,
   N as DataTexture, N as DynamicDrawUsage, N as Euler, N as ExtrudeGeometry, N as Float32BufferAttribute,
   N as FrontSide, N as Group, N as InstancedMesh, N as MeshBasicMaterial, N as MeshToonMaterial, N as NearestFilter,
   N as PlaneGeometry, N as RGBAFormat, N as ShaderChunk, N as Shape, N as Sphere, N as mergeGeometries,

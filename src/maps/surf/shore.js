@@ -35,6 +35,8 @@ import { rockShape } from '../downhill/nature.js';
 import { sweep } from '../downhill/shape.js';
 import { rng } from '../northpole/frame.js';
 import { DEEP } from './ground.js';
+import { KID, roleOf } from './who.js';
+import { Cloth } from './cloth.js';
 
 export const CELL = 180;
 export const cellAt = (x, z) => `sf${Math.floor(x / CELL)}_${Math.floor(z / CELL)}`;
@@ -194,15 +196,65 @@ const HAIR = ['dhIron', 'dhBark', 'dhIron', 'dhCedarDark', 'dhPot', 'dhIron', 'd
 const HATS = ['dhPlasterOchre', 'dhWhite', 'dhPlasterOchre', 'dhNavy', 'dhRed'];
 const SKINS = ['dhSkin', 'dhSkinTan', 'dhSkin', 'dhSkinDark'];
 
+/* The paint of a leaf, and the tree and the bush that are of it. */
+const GROWS = {
+  dhJungle: ['jungle', 'bushjungle'],
+  dhJungleLit: ['junglelit', 'bushjungle'],
+  dhJungleDeep: ['jungledeep', 'bushjungle'],
+  dhPalm: ['junglelit', 'bushjungle'],
+  dhGum: ['gum', 'bushgum'],
+  dhGorse: ['gum', 'bushgorse'],
+  dhGumDeep: ['gum', 'bushgum'],
+  dhPlantDark: ['thorn', 'bushgum'],
+  dhPine: ['stonepine', 'bushgum'],
+  dhPineDeep: ['ironwood', 'bushgum'],
+  dhSakura: ['blossom', 'blossom'],
+};
+/* A cushion no wider than this is a tuft of the ground, and stays one. */
+const BUSH = 0.9;
+
 export class Shore {
   constructor(coast, B, { low = false, fine = false, seed = 90210 } = {}) {
     Object.assign(this, {
-      coast, B, low, high: fine, R: rng(seed), bins: new Bins(), palms: [], trees: [],
+      coast, B, low, high: fine, R: rng(seed), bins: new Bins(), palms: [], trees: [], cloth: new Cloth(),
     });
+    B.cloth = this.cloth;
   }
 
   turned(x, y, z, yaw, layer = '') {
     return new Turned(this.bins, x, y, z, yaw, layer);
+  }
+
+  /* A roof on four legs with a print on it: two slopes, its ridge along x, as
+   * the bikes' own is (../downhill/build.js tent), solid and all. */
+  tent(x, z, w, d, print, h = 2.4) {
+    const { B } = this;
+    const y = this.coast.floor(x, z);
+    const [x0, x1, z0, z1] = [x - w / 2 - 0.15, x + w / 2 + 0.15, z - d / 2 - 0.15, z + d / 2 + 0.15];
+    for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+      const [a, b] = [px + (px < x ? 0.15 : -0.15), pz + (pz < z ? 0.15 : -0.15)];
+      B.post('dhMetal', a, b, y - 0.3, y + h, 0.04);
+    }
+    this.cloth.roof([[x0, y + h, z1], [x0, y + h, z0], [x1, y + h, z0], [x1, y + h, z1]], [[x0, y + h + 0.9, z], [x1, y + h + 0.9, z]], print);
+    B.hidden(x0, y + h - 0.35, z0, x1, y + h + 0.6, z1, 'wall', 'tent');
+  }
+
+  /* What is sold under one: a cloth to the ground and trays on it. */
+  stall(x, z, w, d) {
+    const { B } = this;
+    const y = this.coast.floor(x, z);
+    const [x0, x1, side] = [x - w / 2, x + w / 2, z - d / 2 + 0.3];
+    B.box('dhNavy', x0 + 0.3, y - 0.3, side, x1 - 0.3, y + 0.82, side + 0.7, { name: 'stall' });
+    B.box('dhTimber', x0 + 0.22, y + 0.82, side - 0.08, x1 - 0.22, y + 0.88, side + 0.78, { solid: false });
+    B.dress(() => {
+      for (let k = 0; k < 3; k += 1) {
+        const c = x0 + 0.55 + k * ((x1 - x0 - 1.7) / 2);
+        B.box('dhTimberDark', c, y + 0.88, side + 0.1, c + 0.62, y + 0.98, side + 0.6, { solid: false });
+        for (let q = 0; q < 6; q += 1) {
+          B.ball(['dhYellow', 'dhOrange', 'dhLime'][k], c + 0.12 + (q % 3) * 0.19, y + 1.0, side + 0.23 + Math.floor(q / 3) * 0.22, 0.09, 0.8);
+        }
+      }
+    });
   }
 
   /* Solid under something turned: square boxes stepped along it. */
@@ -396,15 +448,35 @@ export class Shore {
   }
 
   /*
+   * WHAT HAS LEAVES IS DRAWN IN LEAVES, by the bikes' own hand (../downhill/
+   * real/forest.js), and is a list here: true when this was of a paint that
+   * has a tree or a bush to go with it. `r` is how far its crown reaches.
+   */
+  leaves(x, y, z, r, h, leaf, bush, seed, grows) {
+    const kind = grows || (GROWS[leaf[0]] || [])[bush ? 1 : 0];
+    if (!kind) {
+      return false;
+    }
+    this.B.woods = this.B.woods || [];
+    this.B.woods.push({
+      kind, x, y, z, h, r: r * (bush ? 1.3 : 1.12), spin: seed * 6.28318,
+    });
+    return true;
+  }
+
+  /*
    * A tree of clumps. `kind` is { leaf: [lit, deep], trunk, spread, bare (how
    * much of it is trunk), clumps, flat, lump (how big each is), out (how far
    * from the middle they are set) }.
    */
   tree(x, z, h, kind, near = false, y = this.coast.floor(x, z)) {
-    this.trees.push({
-      x, y: y - 0.3, z, h, kind, near, seed: this.R.range(0, 1),
-    });
+    const seed = this.R.range(0, 1);
     const r = h * (kind.spread || 0.34);
+    if (!this.leaves(x, y - 0.1, z, r, h, kind.leaf, kind.bare < 0.06, seed, kind.grows)) {
+      this.trees.push({
+        x, y: y - 0.3, z, h, kind, near, seed,
+      });
+    }
     const foot = h * (kind.bare === undefined ? 0.3 : kind.bare);
     this.B.cap('dhBark', [x, y - 0.5, z], [x, y + foot + r * 0.4, z], 0.14 + h * 0.016, { draw: false });
     this.B.cap('dhBark', [x, y + foot + r * 0.62, z], [x, y + Math.max(foot + r * 0.64, h - r * 0.62), z], r * 0.62, { draw: false });
@@ -431,14 +503,24 @@ export class Shore {
         const u = l / n / 2 + 0.05;
         const f = [y0 - 0.7, y1 - 0.7];
         const g = [y0 + h, y1 + h];
-        T.face(m, [-u, f[0], t], [u, f[1], t], [u, g[1], t], [-u, g[0], t]);
-        T.face(m, [u, f[1], -t], [-u, f[0], -t], [-u, g[0], -t], [u, g[1], -t]);
-        T.face(cap || m, [-u, g[0], -t], [-u, g[0], t], [u, g[1], t], [u, g[1], -t]);
+        /* The stones along the top are knocked off at their edges, as the solid
+         * is (two rods, one over the other): square ones were drawn a hand's
+         * breadth out past it, and a quad went through the corner of them. */
+        const w = t * 0.5;
+        const e = [g[0] - w, g[1] - w];
+        const top = cap || m;
+        T.face(m, [-u, f[0], t], [u, f[1], t], [u, e[1], t], [-u, e[0], t]);
+        T.face(m, [u, f[1], -t], [-u, f[0], -t], [-u, e[0], -t], [u, e[1], -t]);
+        T.face(top, [-u, e[0], t], [u, e[1], t], [u, g[1], w], [-u, g[0], w]);
+        T.face(top, [u, e[1], -t], [-u, e[0], -t], [-u, g[0], -w], [u, g[1], -w]);
+        T.face(top, [-u, g[0], -w], [-u, g[0], w], [u, g[1], w], [u, g[1], -w]);
         if (k === 0 && i === 0) {
-          T.face(m, [-u, f[0], -t], [-u, f[0], t], [-u, g[0], t], [-u, g[0], -t]);
+          T.face(m, [-u, f[0], -t], [-u, f[0], t], [-u, e[0], t], [-u, e[0], -t]);
+          T.face(top, [-u, e[0], -t], [-u, e[0], t], [-u, g[0], w], [-u, g[0], -w]);
         }
         if (k === n - 1 && i === pts.length - 2) {
-          T.face(m, [u, f[1], t], [u, f[1], -t], [u, g[1], -t], [u, g[1], t]);
+          T.face(m, [u, f[1], t], [u, f[1], -t], [u, e[1], -t], [u, e[1], t]);
+          T.face(top, [u, e[1], t], [u, e[1], -t], [u, g[1], -w], [u, g[1], w]);
         }
         this.B.cap(m, [x0, y0 + h - t, z0], [x1, y1 + h - t, z1], t, { draw: false });
         if (h > t * 3) {
@@ -464,7 +546,7 @@ export class Shore {
   }
 
   /*
-   * Somebody of the ground: `name` one of POSES, facing `yaw` (radians from +x
+   * Somebody on the shore: `name` one of POSES, facing `yaw` (radians from +x
    * toward +z), and solid. `o` is { y, tops, legs, hats, cold } where a place has its
    * own, and `far` for one nobody gets close to.
    */
@@ -509,7 +591,16 @@ export class Shore {
       T.face(m, ...c1);
     }
     lay(pose(name, low, true), LAYER.folkFar);
-    this.B.hidden(x - 0.26, y - 0.2, z - 0.26, x + 0.26, y + h * k, z + 0.26, 'wall', 'person');
+    /* near the lens they are not of the ground at all (./folk.js), and what is
+     * left of this one there is its shadow: who they are goes by what they were
+     * asked to be doing */
+    const role = roleOf(x, z, name);
+    this.B.ashore = this.B.ashore || [];
+    this.B.ashore.push({
+      x, y, z, yaw, role, size: k, cheer: name === 'cheer', square: cellAt(x, z),
+    });
+    this.B.cold = this.B.cold || Boolean(o.cold);
+    this.B.hidden(x - 0.26, y - 0.2, z - 0.26, x + 0.26, y + (role === KID ? 1.2 : h) * k, z + 0.26, 'wall', 'person');
   }
 
   /* A parked car, its nose toward `yaw`: `van` for one with a roof you could
@@ -623,7 +714,10 @@ export class Shore {
       }
       const top = mid(1);
       const n = near ? 15 : (low || far ? 7 : 11);
-      const cuts = near ? 6 : (low || far ? (low && far ? 1 : 2) : 4);
+      const cuts = near ? 13 : (low || far ? (low && far ? 1 : 2) : 8);
+      /* by the lens a frond is leaflets, one sharp face each with sky between
+       * them: the same faces that were half as many wide ones */
+      const comb = cuts > 2;
       const len = 2 + p.h * 0.17;
       for (let i = 0; i < n; i += 1) {
         const a = p.spin + (i / n) * Math.PI * 2 * 1.618 * 1.02;
@@ -653,7 +747,16 @@ export class Shore {
         for (let k = 0; k < cuts; k += 1) {
           const t0 = k / cuts;
           const t1 = (k + 1) / cuts;
-          for (const side of [1, -1]) {
+          for (const side of comb ? [1, -1] : []) {
+            const r0 = pt(t0, side, 0);
+            const r1 = pt(t0 + (t1 - t0) * 1.05, side, 0);
+            const w = wide(t0 + 0.05) * (1.12 + 0.12 * ((k * 5 + i) % 3)) * (k === cuts - 1 ? 0.5 : 1);
+            const e = pt(Math.min(1.06, t0 + 0.13 + 0.05 * (1 - t0)), side, w);
+            const f = side > 0 ? [r0, e, r1] : [r0, r1, e];
+            put(f, 1);
+            put([f[0], f[2], f[1]], -0.7);
+          }
+          for (const side of comb ? [] : [1, -1]) {
             /* leaflets: each cut swept back to a point past the next */
             const r0 = pt(t0, side, 0);
             const r1 = pt(t1, side, 0);
@@ -1030,6 +1133,9 @@ export function cushion(S, x, y, z, r, h, m, n = 6) {
   const { R } = S;
   const spin = R.range(0, 6.28);
   const lump = Array.from({ length: n }, () => R.range(0.82, 1.16));
+  if (r > BUSH && S.leaves(x, y, z, r, h * 1.12, [m], true, spin / 6.28318)) {
+    return;
+  }
   /* its outline at a bearing, between the lumps either side of it */
   const wide = (a) => {
     const u = (a / (Math.PI * 2)) * n;

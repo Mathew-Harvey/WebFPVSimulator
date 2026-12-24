@@ -25,7 +25,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { tent } from '../../downhill/build.js';
+import { PRINTS } from '../cloth.js';
 import { Pole } from '../../northpole/frame.js';
 import { SURF_SPOTS } from '../../registry.js';
 import { buildBreak } from '../build.js';
@@ -33,6 +33,7 @@ import { KIND, hash, sheet } from '../ground.js';
 import real from '../real/cannon.js';
 import { Shore, boulderSolid, cellAt } from '../shore.js';
 import { SPOTS } from '../spots.js';
+import { topOf } from '../who.js';
 
 const ID = 'surfcannon';
 
@@ -338,7 +339,6 @@ function board(S, x, z, yaw, m, stood = true, l = 1.05, y = S.coast.floor(x, z))
 function place({ low, coast }) {
   const B = new Pole();
   B.people = [];
-  B.pines = [];
   B.rocks = [];
   const was = shoreLine(coast);
   winterSand(coast, was);
@@ -391,11 +391,9 @@ function place({ low, coast }) {
     B.deco('dhYellow', x0 - 0.55, f1 + 0.66, z0 - 0.35, x0 - 0.44, f1 + 0.95, z1 + 0.35);
     B.deco('dhTeal', x0 - 0.55, f1 - 1.25, z0 - 0.35, x0 - 0.44, f1 - 1.02, z1 + 0.35);
     B.deco('dhWhite', x0 - 0.5, f2 - 0.55, z0 - 0.35, x0 - 0.4, f2 + 0.12, z1 + 0.35);
-    for (let i = 0; i < 9; i += 1) {
-      const q = z0 + 0.9 + i * ((z1 - z0 - 1.8) / 8);
-      B.deco(i % 2 ? 'dhTentRed' : 'dhYellow', x0 - 0.54, f1 - 0.72, q - 0.62, x0 - 0.44, f1 + 0.36, q + 0.62);
-      B.deco('dhWhite', x0 - 0.58, f1 - 0.36, q - 0.26, x0 - 0.46, f1, q + 0.26);
-    }
+    /* the spot's name along the front of it, and waves round the corner */
+    S.cloth.banner([x0 - 0.58, z0 - 0.35], [x0 - 0.58, z1 + 0.35], f1 - 1.25, f1 + 0.95);
+    S.cloth.banner([x0 - 0.54, z0 - 0.35], [x0 - 0.54, z1 + 0.35], f2 - 0.55, f2 + 0.12, PRINTS.waves);
     B.hidden(x0 - 0.55, f1 - 1.25, z0 - 0.35, x0 - 0.35, f1 + 0.95, z1 + 0.35, 'wall', 'banner');
     /* the judges' floor, on the far half: a box under a peaked cloth, open
      * to the sea from their elbows up */
@@ -404,6 +402,7 @@ function place({ low, coast }) {
     B.box('dhWhite', x1 - 1.1, f2, z0, x1 - 1, f2 + 2.7, j);
     B.box('dhWhite', x0, f2, z0, x1 - 1, f2 + 2.7, z0 + 0.1);
     B.box('dhWhite', x0 + 1.2, f2, j - 0.1, x1 - 1, f2 + 2.7, j);
+    S.cloth.banner([x1 - 1, z0 - 0.04], [x0, z0 - 0.04], f2 + 0.7, f2 + 2, PRINTS.name);
     for (const q of [z0 + 0.06, (z0 + j) / 2, j - 0.06]) {
       B.post('dhWhite', x0 + 0.06, q, f2, f2 + 2.7, 0.06);
     }
@@ -411,15 +410,8 @@ function place({ low, coast }) {
     for (let i = 0; i < 3; i += 1) {
       const q0 = z0 - 0.3 + (i * (j - z0 + 0.6)) / 3;
       const q1 = z0 - 0.3 + ((i + 1) * (j - z0 + 0.6)) / 3;
-      const T = S.turned((x0 + x1 - 1) / 2, f2 + 2.7, (q0 + q1) / 2, 0);
-      const u = (x1 - 1 - x0) / 2 + 0.6;
-      const v = (q1 - q0) / 2;
-      const top = [0, 2.1, 0];
-      for (const [a, b] of [[[-u, 0, v], [u, 0, v]], [[u, 0, v], [u, 0, -v]], [[u, 0, -v], [-u, 0, -v]], [[-u, 0, -v], [-u, 0, v]]]) {
-        T.face(i % 2 ? 'dhTentRed' : 'dhTent', a, b, top);
-        T.face('dhTent', b, a, [0, 2.0, 0]);
-        T.face(i % 2 ? 'dhTent' : 'dhTentRed', [a[0], -0.4, a[2]], [b[0], -0.4, b[2]], b, a);
-      }
+      const [u0, u1, y] = [x0 - 0.6, x1 - 0.4, f2 + 2.7];
+      S.cloth.roof([[u0, y, q0], [u1, y, q0], [u1, y, q1], [u0, y, q1]], [(u0 + u1) / 2, y + 2.1, (q0 + q1) / 2], i % 2 ? 'tentRed' : 'tentTeal', 0.4);
     }
     B.hidden(x0 - 0.6, f2 + 2.4, z0 - 0.3, x1 - 0.4, f2 + 3.7, j + 0.3, 'wall', 'tent');
     B.dress(() => {
@@ -452,27 +444,22 @@ function place({ low, coast }) {
     B.spawn = { x: x - 0.6, y: f2, z: (j + z1) / 2, deg: 212 };
     take(x, z, 13);
     /* flags down both sides of it, tall feathers stood in the sand */
-    const F = ['dhTentRed', 'dhYellow', 'dhTeal', 'dhWhite', 'dhNavy', 'dhOrange'];
     for (let i = 0; i < 16; i += 1) {
       const q = i < 8 ? z0 - 3 - i * 5.5 : z1 + 2.5 + (i - 8) * 6.5;
       const p = x + 7 + (i % 2) * 1.5;
       const y = coast.floor(p, q);
       B.post('dhMetal', p, q, y - 0.4, y + 5.4, 0.03);
-      const T = S.turned(p, y, q, Math.PI / 2 + (i % 2 ? 0.7 : -0.5));
-      const blade = [[1.4, 0.05], [1.5, 0.72], [4.4, 0.86], [5.1, 0.6], [5.5, 0.05]];
-      for (let k = 0; k + 1 < blade.length; k += 1) {
-        const [a, b] = blade[k];
-        const [c, d] = blade[k + 1];
-        T.face(F[i % 6], [0.02, a, 0], [b, a, 0], [d, c, 0], [0.02, c, 0]);
-        T.face(F[i % 6], [b, a, 0], [0.02, a, 0], [0.02, c, 0], [d, c, 0]);
-      }
+      S.cloth.feather(p, y, q, Math.PI / 2 + (i % 2 ? 0.7 : -0.5), 5.5, i * 3 + 1);
     }
   }
   /* the tents behind the ropes, and a tall mast with the day's colours */
   for (let i = 0; i < 9; i += 1) {
     const z = STAND.z - 19 - i * 6.2;
     const x = 189 + (i % 2) * 2 - i * 0.3;
-    tent(B, x, z, coast.floor(x, z), 4.6, 4.4, ['dhTent', 'dhTentRed', 'dhTent', 'dhBannerYellow', 'dhTent', 'dhAwning'][i % 6], i % 3 ? {} : { table: 'z0' });
+    S.tent(x, z, 4.6, 4.4, ['tentTeal', 'tentRed', 'tentSun', 'tentNavy'][i % 4]);
+    if (i % 3 === 0) {
+      S.stall(x, z, 4.6, 4.4);
+    }
     take(x, z, 4);
   }
 
@@ -689,7 +676,7 @@ function place({ low, coast }) {
     }
   });
   for (const p of B.people) {
-    B.cap('dhNavy', [p.x, p.y + 0.24, p.z], [p.x, p.y + 1.5, p.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
+    B.cap('dhNavy', [p.x, p.y + 0.24, p.z], [p.x, p.y + topOf(p), p.z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
   }
 
   /* ---- the highway, with everybody's cars along it ---- */

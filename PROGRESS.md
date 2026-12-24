@@ -83576,3 +83576,24 @@ Checked on the tree joined with the release branch: `check:downhill` 253, `ride-
 `check:crowd`, `lint:quality`, `lint:preload`, `minigames-check` ride, rideloads, ridebreaks, rideedges, ridetouch, ridetrack, film,
 downhill, lesson-ride, lesson-ride-touch, `together-shots --only=downhill`; `check:ride` 567 over all ten just before the join, and 104 with
 its four new ones on Sakamichi Steps after. `npm run verify` was not run. Nobody has ridden it.
+
+## 2026-12-24, 16:55Z: GT racing, round E: the film watched at all nine circuits
+
+Every replay was watched from the flag on, on High, and what stood out was mended.
+
+- THE EDGE OF A SHADOW WENT DOWN THE STRAIGHT IN TEETH, half a metre long, wherever the sun is low (Grande Nuit most). The near shadow
+  map was a square sixty metres each way as the sun sees it, and at eleven degrees up sixty metres of road are twelve high: most of the map
+  was air, and each of its texels lay stretched along the tarmac. The box is only as tall now as the ground in it and seven metres round
+  that (`lowBox` in `src/maps/downhill/light.js`), about twice as fine at sundown and a third finer at noon. It is asked for by giving the
+  light a `floor`, which only the circuits do; the bikes' and the surf's light are as they were.
+- A CAMERA AT THE CAR'S SIDE in place of the one on its nose, which showed an empty road, and the low one behind has the whole car in it.
+  A lens that rides beside the car was sometimes inside the rival going by: that shot goes to the quad now, for as long as it lasts.
+- THE REEDS at Golden Ridge's lake were blocks standing on their points. They are blades now, and near by they have brown heads.
+- A MAKER'S NAME was printed on lengths of wall too short for it and cut off in the middle. Those lengths are plain.
+
+What went wrong: the teeth were taken first for the tread of the giant tyre at Grande Nuit, whose shadow they were on, and its tread was
+drawn again. They were there under a grandstand's roof as well. That change was thrown away.
+
+Latency: nothing in input or the frame's order, no draw and no pass more. The shadow map is the size it was with a smaller box to draw in
+it. One look at the ground's height a frame more. The same places at Grande Nuit on High draw the same calls to within a few, and the game's
+own script timed 0.58 ms a frame against 0.70 before, which is noise. The reeds are drawn near by and not on Low.

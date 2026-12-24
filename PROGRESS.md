@@ -83741,3 +83741,16 @@ the drift's 2 times where it was 1.9 and the GT's 2.34 where it was 1.9 (the GT 
 canvas is 356 by 264 where it was 178 by 132, drawn once a track.
 Checked: all pages of all four games at 1920x1080 against 3840x2160 halved, GT also at 2560x1440; minigames-check menu, fit, frontdoor,
 driftbots, ride, tracks, achievements, downhill, gtquad, surffilm, afterpause, overpause; lint:preload, lint:i18n.
+
+## 2026-12-24, 17:30Z: GT, the names on the cars can be read, and the car in front of the page has a clean shadow
+
+All twelve paints looked at from the side, the front, the back and above. On nine of them the name along the door was cut in half by the sill,
+ran over the door's shut or sat under the tail lamp, and the bonnet number of five lay under the vents. The names stand at one height now
+(`named` in `src/car/cars-gt3.js`), on a band made tall enough for them; the numbers stand in front of the vents; two names that no place was
+big enough for are gone. On Medium the shadow of the car beside the set up page was a comb, a texel of the sharp shadow being six centimetres
+there: the set up page now asks for the sharp shadows' box to go 14 m round and not 30, by `reach` in `light.js`, which the drift cars' page
+made an hour earlier and which took the place of the same thing written here. The race has the box it had.
+
+Checked: `minigames-check` gt 61, gtload 39, gtshots 26, gthours 13, gttouch 34, fit 11, drift 7, driftbots 28, `lint:preload`, `lint:i18n`. Not run: `npm run verify`.
+Latency: none. The paint is drawn once at load, and the box is asked for when the page comes and when it goes: no draw and no pass more.
+The covers of the tracks still show the old paint, where no name can be read at their size.

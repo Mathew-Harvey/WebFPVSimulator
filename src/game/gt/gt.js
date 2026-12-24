@@ -1281,6 +1281,9 @@ export class GtGame {
     if (H) {
       H.flag('paused', H.box, 'is-paused', paused);
     }
+    /* one car stood still and looked at from close by: the sharp shadows go
+     * no further than round it, and its own is twice as fine for it */
+    this.closeShade(this.state === 'garage' && !this.peek);
     if (this.state === 'garage') {
       if (!paused) {
         this.hands.read(dt, null, ch, true, 0);
@@ -3751,8 +3754,21 @@ export class GtGame {
     this.hands.who = 'touch';
   }
 
+  closeShade(on) {
+    if (on === Boolean(this.shadeIn)) {
+      return;
+    }
+    this.shadeIn = on;
+    if (on) {
+      this.dh.shadows?.(14, 10);
+    } else {
+      this.dh.shadows?.();
+    }
+  }
+
   dispose() {
     this.gone = true;
+    this.closeShade(false);
     if (this.paging && this.paging.close) {
       this.paging.close();
     }

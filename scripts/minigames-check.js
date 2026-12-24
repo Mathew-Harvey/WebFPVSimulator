@@ -2205,6 +2205,26 @@ async function sceneDrive() {
     await page.tap('KeyR');
     check('R is the line again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden;`, 5000));
     check('with the best run beside it as a ghost', await ev(`${R} return Boolean(r.ghostRun && r.ghostRun.total === ${run.total});`));
+    /* A crash is what the hit makes of it (src/car/tumble.js), and the car is
+     * bent where it was hit, live and in the film alike. */
+    const crash = JSON.parse(await ev(`${R} const { at } = await import('/src/game/drift/course.js');
+      r.begin('run'); r.held = false; r.countSaid = 0; r.state = 'run'; const c = r.me.car; const hands = r.readHands;
+      r.readHands = () => Object.assign(r.me.input, { throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0 });
+      const go = (n) => { for (let i = 0; i < n; i += 1) r.frame(16.7, null, false); };
+      const p = at(r.C, r.me.on.s, 0, {}); let side = 1; const gap = (k) => r.walls.ray(p.x, p.z, -p.hz * k, p.hx * k, 40);
+      if (gap(-1) < gap(1)) side = -1;
+      const d = gap(side); c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx, hz: p.hz, speed: 3 }); go(50);
+      c.reset({ x: p.x, z: p.z, y: p.y, hx: -p.hz * side, hz: p.hx * side, speed: 22 }); go(50);
+      const D = r.drawn.me; const sum = () => { let q = 0; const A = D.shell.geometry.attributes.position.array; for (let i = 0; i < A.length; i += 1) q = (q * 31 + Math.round(A[i] * 1e5)) | 0; return q; };
+      const o = { d, hits: D.dents ? D.dents.blows.length : 0, hard: D.dents ? D.dents.blows[0] && D.dents.blows[0].hard : 0, v: c.speed, on: r.loose.bits.length, live: sum() };
+      c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx, hz: p.hz, speed: 4 }); c.roll = Math.PI; c.y += 2.4; c.tumble.take(true); go(50);
+      o.over = c.tumble.on && D.over && D.belly.visible && !D.shade.visible; o.roof = D.dents.blows.some((b) => b.top); { const P = D.dents.near.base.attributes.position.array; const M = D.dents.near.moved; o.down = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > 1.15) o.down = Math.min(o.down, M[i + 1]); } o.live = sum(); o.n = D.dents.blows.length;
+      r.done(); go(2); o.whole = D.dents.blows.length; const e = r.take.edit; e.t = e.end - 60; go(5); o.film = sum(); o.filmN = D.dents.blows.length; o.belly = D.belly.visible;
+      r.readHands = hands; r.held = true; r.grid(); o.again = D.shell.geometry === D.shapes.shell; return JSON.stringify(o);`));
+    check('a wall met square at eighty stops the car and bends it', crash.hits > 0 && crash.hard > 12 && crash.v < 8, JSON.stringify(crash));
+    check('one on its roof is drawn on its roof, with an underneath and no shade', crash.over && crash.roof && crash.down < -0.01, JSON.stringify(crash));
+    check('the film starts with a whole car and ends with the same bent one', crash.whole === 0 && crash.filmN === crash.n && crash.film === crash.live && crash.belly, JSON.stringify(crash));
+    check('and the next run is in a whole one', crash.again);
     /* tandem: both halves and the verdict on the two of them */
     const one = JSON.parse(await ev(drive('battle')));
     check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));
@@ -3969,6 +3989,8 @@ async function sceneGtCrash() {
       check('it lies there to be seen, and then it is put back on its wheels', over.took > 2 && over.took < 11 && over.free && over.up, `${over.took.toFixed(1)} s`);
       const twice = await ev(`${GR} const { standOf } = await import('/src/car/drawncar.js'); const T = await import('three'); r.startReel(); const p = r.cars.bikes[r.me].pose; const q = new T.Quaternion(); const u = new T.Vector3(); let was = null; let most = 0; let over = 0; let bad = false; for (let ms = window.__down[0] + 120; ms < window.__down[1] - 120; ms += 4) { r.reel.t = ms; r.playReel(0); standOf(p, q); bad = bad || !Number.isFinite(q.x); if (was) most = Math.max(most, 2 * Math.acos(Math.min(1, Math.abs(was.dot(q)))) / 0.004); was = q.clone(); u.set(0, 1, 0).applyQuaternion(q); if (u.y < -0.5) over += 1; } return { most, over, bad };`);
       check('its film has it over as well, and turning no faster than it turned', !twice.bad && twice.over > 20 && twice.most < 14, JSON.stringify(twice));
+      const tight = await ev(`${GR} const p = r.cars.bikes[r.me].pose; const was = [r.dh.clear, p[6]]; const go = (roll, clear) => { p[6] = roll; r.dh.clear = clear; const cam = [p[0] - 5.4, p[1] + 1.8, p[2]]; r.closeIn(p, cam); return [p[0] - cam[0], cam[1] - p[1]]; }; const wall = (a, b) => Math.abs(a[0] - b[0]) < 2; const o = { up: go(0, wall), over: go(1.6, wall), roof: go(1.6, (a, b) => wall(a, b) && b[1] - p[1] < 2.6), blind: go(1.6, () => false) }; r.dh.clear = was[0]; p[6] = was[1]; return o;`);
+      check('a wall at its tail brings the lens in, and over a car that is on its side, but through no ceiling', tight.up[0] < 2 && tight.over[1] > 3 && tight.roof[1] < 2.6 && Math.abs(tight.blind[0] - 5.4) < 0.01, JSON.stringify(tight));
       const friend = await ev(`${GR} r.start(false); const c = r.race.cars.find((q) => q.k !== r.me); const b = r.cars.bikes[c.k]; b.pose[5] = 0; b.pose[6] = Math.PI; const f = { k: c.k, hx: b.pose[3], hz: b.pose[4], vx: 20, vz: 0, speed: 20, seenBack: 0 }; const n = r.knocks.all.length; for (let i = 0; i < 90; i += 1) r.knocks.friend(f, 1 / 60, i * 1000 / 60, -4); for (let i = 90; i < 110; i += 1) r.knocks.friend(f, 1 / 60, i * 1000 / 60, i < 96 ? -4 + (i - 89) * 0.6 : 0); const h = r.knocks.all.slice(n); b.pose[6] = 0; return h.map((q) => [q.x, q.y, q.z, q.ny, q.hard]);`);
       check("a friend's car that comes down on its roof is dented there", friend.length === 1 && friend[0][1] > 1.1 && friend[0][3] < -0.9 && Math.abs(friend[0][4] - 4) < 0.6, JSON.stringify(friend));
       await ev(`${GR} r.start(false); return 1;`);
@@ -4653,7 +4675,16 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       check(`${game}: the track page is up`, await until(`return Boolean(${P});`, 30000));
       await sleep(500);
       const label = await ev("return [...document.querySelectorAll('.tp-page .qp-head .qp-btn')].map((b) => b.textContent).join(' / ');");
-      check(`${game}: it has an Achievements button beside its title`, label === 'Achievements', label);
+      check(`${game}: it has a Leaderboard and an Achievements button beside its title`, label === 'Leaderboard / Achievements', label);
+      /* the lists, from the same place and before a run: its own game's, on
+       * the track that is lit, and the track page still there after */
+      await ev("[...document.querySelectorAll('.tp-page .tp-board')][0].click(); return 1;");
+      check(`${game}: the Leaderboard opens from here`, await until("return Boolean(document.querySelector('.gl-body .gl-head span')) && document.querySelector('.gl-body .gl-head').textContent.length > 3;", 10000));
+      const lit = await ev("return document.querySelector('.tp-card.is-at > b').textContent;");
+      const head = await ev("return document.querySelector('.gl-body .gl-head').textContent;");
+      check(`${game}: on the track that is lit`, Boolean(lit) && (lit.includes(head) || head.includes(lit)), `${head} / ${lit}`);
+      await page.tap('Escape');
+      check(`${game}: and Escape shuts it onto the track page`, await until(`return !document.querySelector('.gl-body') && Boolean(${P}) && Boolean(${P}.offsetParent) && document.activeElement.textContent === 'Leaderboard';`, 5000), await ev("return document.activeElement ? document.activeElement.textContent : '';"));
       /* nothing of the page is fetched until the button is pressed */
       check(`${game}: nothing of the page is fetched before it is asked for`, await ev("return performance.getEntriesByType('resource').filter((e) => /minipage|miniart/.test(e.name)).length;") === 0);
       const btn = "[...document.querySelectorAll('.tp-page .qp-btn')].find((b) => b.textContent === 'Achievements')";

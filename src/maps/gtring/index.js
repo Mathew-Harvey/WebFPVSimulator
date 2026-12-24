@@ -257,6 +257,8 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   if (V) {
     V.pen(map.post);
   }
+  /* the ponds and the pools, and at a small place its lagoon: ../../game/water.js */
+  map.waters = [...(B.waters || []), ...[...(B.raws || new Map()).values()].filter((q) => q.m === 'dhWater')];
   map.id = ID;
   map.source = ID;
   for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads']) {
@@ -283,7 +285,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   earth.name = 'land';
   earth.add(...(V ? V.earth(paint) : [...landMeshes(paint.land), ...roadMeshes(paint.road, low)]));
   if (set.sea) {
-    earth.add(seaMesh(paint.sea));
+    const sea = seaMesh(paint.sea);
+    sea.userData.water = { hue: 0x3f7fa8 };
+    earth.add(sea);
   }
   map.scene.add(earth);
 

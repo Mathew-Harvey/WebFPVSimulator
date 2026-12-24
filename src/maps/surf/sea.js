@@ -294,6 +294,33 @@ function patternTexture(N, sun, anisotropy) {
   return t;
 }
 
+/*
+ * THE HEAPS white water stands up in (`heap` in VERT), as numbers: whatever
+ * floats in it is drawn on top of them, and not to the neck in a sea that is
+ * flat for it and a metre high for who is looking. The paper's fourth sheet as
+ * the card has it 3.4 levels down, of a side of 32 whatever the paper's is.
+ */
+function heapsOf(data, N) {
+  const S = 32;
+  const k = N / S;
+  const T = new Float32Array(S * S);
+  for (let j = 0; j < N; j += 1) {
+    for (let i = 0; i < N; i += 1) {
+      T[Math.floor(j / k) * S + Math.floor(i / k)] += data[(j * N + i) * 4 + 3] / 255 / (k * k);
+    }
+  }
+  return (u, v) => {
+    const x = (u - Math.floor(u)) * S - 0.5;
+    const y = (v - Math.floor(v)) * S - 0.5;
+    const i = Math.floor(x);
+    const j = Math.floor(y);
+    const at = (a, b) => T[((b + S) % S) * S + ((a + S) % S)];
+    const f = x - i;
+    const g = y - j;
+    return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+  };
+}
+
 /* The tables and the lines, as textures of plain numbers. */
 function numbers(data, w, h) {
   const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType);
@@ -952,7 +979,7 @@ export function buildSea(brk, sky, {
     geo.setAttribute('aWave', at);
     geo.instanceCount = 0;
     return {
-      geo, at, n: 0, triangles: idx.length / 3, far: -rows / nz,
+      geo, at, n: 0, triangles: idx.length / 3, far: -rows / nz, cols,
     };
   };
   const sharp = anisotropy > 1 ? 2 : 1;
@@ -1088,11 +1115,41 @@ export function buildSea(brk, sky, {
   };
   frame(0);
   cull(null, null);
+  const smooth = (a, b, v) => {
+    const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
+  let heaps = null;
+  const EA = {};
+  const EB = {};
   return {
     group,
     uniforms,
     live,
     frame,
+    /* how much higher than the sum the water is drawn, m, at a place of it
+     * (`point` of ./wave.js; `z` is the world's) in column u of wave k. It is
+     * drawn in flat pieces, a column to the next, and down behind a wave those
+     * are long, so they cut the corner; and then there are the heaps. */
+    heap(P, k0, u, z, t) {
+      const { cols } = near;
+      let i = 1;
+      while (i < cols.length - 1 && cols[i] < u) {
+        i += 1;
+      }
+      brk.raw.point(EA, k0, cols[i - 1], P.z, t);
+      brk.raw.point(EB, k0, cols[i], P.z, t);
+      const w = Math.abs(EB.x - EA.x) > 1e-3 ? (P.x - EA.x) / (EB.x - EA.x) : 0;
+      const flat = w > 0 && w < 1 ? EA.y + (EB.y - EA.y) * w - P.y : 0;
+      const foam = P.foam * smooth(0.06, 0.42, P.big);
+      if (foam < 0.55 || u > 90) {
+        return flat;
+      }
+      const pat = uniforms.uPat.value.image;
+      heaps = heaps || heapsOf(pat.data, pat.width);
+      const k = smooth(0.55, 1, foam) * (1 + (smooth(1.05, 1.7, P.ph) - 1) * P.pit);
+      return flat + P.ny * k * (heaps(P.run * 0.034 + (t % 3000) * 0.01, z * 0.037) * 2.6 - 0.7) * Math.min(1, P.h * 0.12);
+    },
     blob(i, x, y, z, r) {
       uniforms.uBlob.value[i].set(x, y, z, r);
     },

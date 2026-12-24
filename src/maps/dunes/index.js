@@ -342,6 +342,7 @@ function seaMesh(material) {
   g.computeBoundingSphere();
   const m = new THREE.Mesh(g, material);
   m.name = 'dunes sea';
+  m.userData.water = { hue: MID.getHex() };
   return m;
 }
 
@@ -375,6 +376,7 @@ function pondMesh(material) {
   g.computeBoundingSphere();
   const m = new THREE.Mesh(g, material);
   m.name = 'dunes pond';
+  m.userData.water = { hue: MID.getHex() };
   return m;
 }
 

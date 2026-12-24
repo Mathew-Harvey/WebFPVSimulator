@@ -7022,6 +7022,7 @@ export class Ui {
      * host a room"). { way } while it lasts, null otherwise.
      */
     this.hostPick = null;
+    this.pickAside = null;
     /* The picker opened on the pilots' half of its shelves (Made by
      * pilots), by the front screen's Maps and Tracks panels. */
     this.pilotsView = false;
@@ -25996,7 +25997,18 @@ export class Ui {
     if (this.roomFrom && (this.returnTo !== 'paused' || this.roomFrom === 'pilot' || this.roomFrom === 'quad')) {
       const from = this.roomFrom;
       this.roomFrom = null;
+      const aside = this.pickAside;
+      this.pickAside = null;
       this.show(from);
+      if (aside && isCardScreen(this.screen)) {
+        this.hostPick = aside.host;
+        this.fightPick = aside.fight;
+        this.mapGamePick = aside.game;
+        this.paintHostPick();
+        if (this.picker) {
+          this.picker.refresh();
+        }
+      }
       return;
     }
     this.act(this.returnTo === 'paused' ? 'paused' : 'title');
@@ -26789,6 +26801,15 @@ export class Ui {
        */
       this.roomFrom = ROOM_PARENTS.has(this.screen) && this.screen !== action
         ? this.screen
+        : null;
+      /* Picking a map for a room (or a mini game) is ended by any screen that
+       * is not a card screen, so Back from Quad here came back to a plain
+       * picker, and the next double click flew solo from a page that had
+       * said it was hosting. The pick is put aside and is put back when this
+       * room is left (back()). */
+      this.pickAside = isCardScreen(this.screen) && !(this.hostPick && this.hostPick.move)
+        && (this.hostPick || this.fightPick || this.mapGamePick)
+        ? { host: this.hostPick, fight: this.fightPick, game: this.mapGamePick }
         : null;
       /* A room opened from a room inside a paused run is still inside that
        * run. This used to reset to the title, so Paused, Settings, Stick

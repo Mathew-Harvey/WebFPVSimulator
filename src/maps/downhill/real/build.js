@@ -862,6 +862,36 @@ export function buildReal(course, tones) {
   grow();
   K.spots = spotsOf(plot, lay, trees);
   K.wet = (x, z) => K.spots.water(x, z) > -0.3;
+  /* A lake is painted on the ground, so what a quad goes into is the ground
+   * inside its shore (../../../game/water.js). */
+  const lakes = lay.lakes.map((ring) => {
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < ring.length; k += 2) {
+      box[0] = Math.min(box[0], ring[k]);
+      box[1] = Math.min(box[1], ring[k + 1]);
+      box[2] = Math.max(box[2], ring[k]);
+      box[3] = Math.max(box[3], ring[k + 1]);
+    }
+    return { ring, box };
+  });
+  K.waterAt = !lakes.length ? null : (x, z) => {
+    for (const { ring, box } of lakes) {
+      if (x < box[0] || z < box[1] || x > box[2] || z > box[3]) {
+        continue;
+      }
+      let odd = false;
+      for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+        if ((ring[i + 1] > z) !== (ring[j + 1] > z)
+          && x < ((ring[j] - ring[i]) * (z - ring[i + 1])) / (ring[j + 1] - ring[i + 1]) + ring[i]) {
+          odd = !odd;
+        }
+      }
+      if (odd) {
+        return ground.floor(x, z);
+      }
+    }
+    return -Infinity;
+  };
   if (spec.dress) {
     spec.dress(B, K, FURNITURE);
   }
@@ -923,6 +953,6 @@ export function buildReal(course, tones) {
   }
   B.file();
   return {
-    parts: B.P.list, I: B, spawn, gaps: B.gaps, look, course, ground, relief, place, tower: { x: t0.x, z: t0.z, y: deckY }, hill: true, trees, spots: K.spots,
+    parts: B.P.list, I: B, spawn, gaps: B.gaps, look, course, ground, relief, place, tower: { x: t0.x, z: t0.z, y: deckY }, hill: true, trees, spots: K.spots, waterAt: K.waterAt,
   };
 }

@@ -220,6 +220,8 @@ export function seaMesh({ size, cells, tile = 48, y = 0, tones = SEA_TONES, drif
   mesh.position.y = y;
   mesh.name = name;
   mesh.userData.noOutline = true;
+  /* what a quad that goes into it is asked of: src/game/water.js */
+  mesh.userData.water = { hue: new THREE.Color(tones.base).getHex() };
   mesh.receiveShadow = litTint !== null;
   const drift = (step) => {
     if (!driftMs) {

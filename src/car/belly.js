@@ -84,6 +84,19 @@ export function buildBelly(B) {
     S.tube('steel', [r + 0.4, y - 0.03, z], [r - 0.3, y - 0.03, B.pipe[1]], 0.032, 8);
     slab('metal', tail + 0.2, r - 0.3, B.pipe[1] - 0.12, B.pipe[1] + 0.12, 0.05);
   }
+  /* A car with its back open round the tyres has a floor that stops short of
+   * its tail, a hand lower than it: from under, the hole goes right through.
+   * Shut across the middle, and with a tray behind each tyre. */
+  if (B.open) {
+    const up = B.sill[0][1] + 0.03;
+    const { z: w } = B.open;
+    S.box('dark', [tail - 0.05, y, -w], [tail + 0.06, up, w]);
+    for (const side of [1, -1]) {
+      const a = side * (w - 0.05);
+      const b = side * (B.half[0][1] - 0.03);
+      S.box('dark', [tail + 0.02, up - 0.02, Math.min(a, b)], [r - B.archR - 0.05, up, Math.max(a, b)]);
+    }
+  }
   /* and under the nose, a sheet with holes to cool it by */
   slab('steel', f + 0.28, Math.min(nose - 0.16, f + 0.72), -0.42, 0.42, 0.014);
   for (let k = -2; k <= 2; k += 1) {

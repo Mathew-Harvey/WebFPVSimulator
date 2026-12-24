@@ -84469,3 +84469,15 @@ the top. A fixed lens asks whether the solids let it see the rider (`sideShot` i
 asks about the banner between them now, down to the bike's axles (`behindBanner`), and a place behind one counts against it as somebody's head does. How
 often the bike was behind one, of 20 places along each stretch: Sakamichi 25 in 100 before and 3 after, Raijin 23 and 1, the eight copies 0 to 3 both.
 It is asked once a stretch, in a film, so nothing is asked while riding. rideloads has a check of it on each hill it loads.
+
+## 2026-12-24, 20:12Z: GT, night round P: a check that round N left red, and all nine circuits in full
+
+- CORRECTION TO ROUND N. It says `check:gt --map=gtring` passed 281. The tree that was committed does not: "no lens of the film ends up inside a
+  rival" fails on it, and did on every circuit from ecfcdb8c on. The film's side camera was raised from 1.08 to 1.3 m after that run, the check held
+  that it stands under 1.3, and it was not run again. The camera itself is right: it stands at its own 1.30 and goes to 2.70 over a rival that comes
+  by.
+- The check reads the camera's height from the shot (`RIDES`, exported from `src/game/gt/replay.js`) and holds it to within 5 cm of it. What it is
+  there for, over 2.4 m with a rival beside, is as it was.
+- Then the whole of `check:gt` on all nine, on one tree: gtring 281, Eifelwald and Grande Nuit 250, the other six 252, none failed.
+
+Latency: none, a word of `export`.

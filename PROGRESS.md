@@ -83624,6 +83624,27 @@ Checked on the tree joined with the release branch: `check:downhill` 253, `ride-
 downhill, lesson-ride, lesson-ride-touch, `together-shots --only=downhill`; `check:ride` 567 over all ten just before the join, and 104 with
 its four new ones on Sakamichi Steps after. `npm run verify` was not run. Nobody has ridden it.
 
+## 2026-12-24, 16:55Z: GT racing, round E: the film watched at all nine circuits
+
+Every replay was watched from the flag on, on High, and what stood out was mended.
+
+- THE EDGE OF A SHADOW WENT DOWN THE STRAIGHT IN TEETH, half a metre long, wherever the sun is low (Grande Nuit most). The near shadow
+  map was a square sixty metres each way as the sun sees it, and at eleven degrees up sixty metres of road are twelve high: most of the map
+  was air, and each of its texels lay stretched along the tarmac. The box is only as tall now as the ground in it and seven metres round
+  that (`lowBox` in `src/maps/downhill/light.js`), about twice as fine at sundown and a third finer at noon. It is asked for by giving the
+  light a `floor`, which only the circuits do; the bikes' and the surf's light are as they were.
+- A CAMERA AT THE CAR'S SIDE in place of the one on its nose, which showed an empty road, and the low one behind has the whole car in it.
+  A lens that rides beside the car was sometimes inside the rival going by: that shot goes to the quad now, for as long as it lasts.
+- THE REEDS at Golden Ridge's lake were blocks standing on their points. They are blades now, and near by they have brown heads.
+- A MAKER'S NAME was printed on lengths of wall too short for it and cut off in the middle. Those lengths are plain.
+
+What went wrong: the teeth were taken first for the tread of the giant tyre at Grande Nuit, whose shadow they were on, and its tread was
+drawn again. They were there under a grandstand's roof as well. That change was thrown away.
+
+Latency: nothing in input or the frame's order, no draw and no pass more. The shadow map is the size it was with a smaller box to draw in
+it. One look at the ground's height a frame more. The same places at Grande Nuit on High draw the same calls to within a few, and the game's
+own script timed 0.58 ms a frame against 0.70 before, which is noise. The reeds are drawn near by and not on Low.
+
 ## 2026-12-24, 16:39Z: the night's seventeenth version on `test`: bikes, GT, drift and menus together
 
 Joined at 15e9128f: the menus' round 5 (8c8b62fc), the bikes' round C part one (ce2abd46), drift's rounds 9 and 10 (8653d089), GT's
@@ -83708,3 +83729,41 @@ LATENCY: smoke is more of the picture in a long slide, so this is a small rise o
 timed (no GPU here): the driver's own smoke, coloured pixels as a share of the screen, mean of twelve moments of one long slide at
 Hoshizaka, High 0.21 before and 0.27 after, Low 0.12 before and 0.15 after (Low closes in by a third as much, and lets go of it further from the
 lens). It is still one sheet, coloured once. From the seat it is less than before, because the cabin hides it.
+
+## 2026-12-24, 17:15Z: a hand still playing no longer picks a button on the results
+
+The long session on the real graphics card found Enter on the drift and the surf results going off to fly the quad instead of another run. Two
+faults, both in `src/ui/padkeys.js`. The quiet moment after a page comes up (300 ms, for the Enter or the jump of the last strides) had never
+worked: it asked whether a list was there and not whether it had anything in it, so every page was taken for one in place of another. And an
+arrow tapped to steer as the page came up walked the light from "again" to "Film it", which the next Enter pressed. Now the quiet is real for
+the keys and for a pad's A and B, and arrows do nothing on a page of results until it has been up for 0.7 s.
+`npm run check:padnav` has the four checks; they fail on the base. LATENCY: none, no page is up in flight.
+
+Checked on the tree joined with the release branch: `check:gt` film and rivals parts on all nine, `check:venues` 80, `check:filmed`,
+`minigames-check` gt 61, gtfilm 27, gtload 39, gtshots 26, gthours 13, gtquad 31, gtwheel 33, `lint:preload`, `lint:i18n`. New in
+`check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
+changed). Nobody has watched it but by stills.
+
+## 2026-12-24, 17:00Z: taller than 1080, the games' pages and HUDs grow with the window
+
+Asked by the release thread for the owner's 4K screen: at 100 percent scale the pages and HUDs kept their 1080p pixel sizes. Now one number
+does it, `--ui-k` in `src/ui/uiscale.js`: 1 up to 1920 by 1080, then the smaller of width over 1920 and height over 1080. Set on load and on
+a change of window size. It replaces the step rules each page and HUD had for itself (some at 1.33, 1.35, 1.6, 1.9, most pages none).
+
+- Grows: the gate pages (cover, Fly solo, Multiplayer, Mini games), the track page, set up, results, the game's pause, the filming table and
+  note, the car games' and bikes' and surf's HUDs, the lesson card, the achievement toast, and the key strip, music and bug chip over those.
+- Left as they were: the quad's own HUD (so a filming round's screen too), Settings and the other menu pages, phones and anything 1080 or
+  under. A 2560 by 1080 window is as before.
+- The sheets' old 1.75 at 1440p is gone: they are 1.3 times the scale, so 1440p and 4K are the 1080p page larger, row for row. Zoomed text
+  rounds some rows a pixel or two taller, so a sheet has 8 pixels of slack above 1080, or GT's set up folded into two columns at 4K only.
+- A title lettered inside a zoomed page is painted at the zoomed size (`letterHeading` reads `currentCSSZoom`), and a list's height is
+  fitted in its own pixels.
+
+What went wrong: the assists chip was scaled twice in GT (inside a zoomed box and by its own rule), seen only by laying 4K over 1080. The
+first cut left the key strip, the music and the bug chip small, and the sheets on their old sizes.
+
+Latency: nothing runs per frame; the scale is set on load and resize. At 4K the bikes' and surf's HUD text is now painted twice the size,
+the drift's 2 times where it was 1.9 and the GT's 2.34 where it was 1.9 (the GT round's 1.17 on a 1080p window, doubled), and the drift map's
+canvas is 356 by 264 where it was 178 by 132, drawn once a track.
+Checked: all pages of all four games at 1920x1080 against 3840x2160 halved, GT also at 2560x1440; minigames-check menu, fit, frontdoor,
+driftbots, ride, tracks, achievements, downhill, gtquad, surffilm, afterpause, overpause; lint:preload, lint:i18n.

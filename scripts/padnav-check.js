@@ -145,7 +145,55 @@ async function controller(name, p) {
   }
 }
 
+/* A page of a ground game's results, up under hands that are still playing
+ * (src/ui/padkeys.js): a tap that was steering is not a walk along its row,
+ * so the first Enter or A is another go and not the button beside it. */
+async function stillSteering() {
+  console.log('the results come up under a hand still steering');
+  const page = await openPage({ root, width: 1280, height: 720, url: '/index.html', seed: [seedPad(PAD), SEED] });
+  try {
+    await page.until('window.__shellReady === true', 120000);
+    const did = JSON.parse(await page.evaluate(`(async () => {
+      const K = await import('/src/ui/padkeys.js');
+      const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
+      const panel = document.createElement('div');
+      const hit = [];
+      panel.style.cssText = 'position:fixed;left:0;top:0;z-index:9999';
+      const btns = ['again', 'film', 'leave'].map((t) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => hit.push(t); panel.append(b); return b; });
+      document.body.append(panel);
+      const lit = () => { const b = K.litNow(); return b ? b.textContent : ''; };
+      const open = async () => { K.closePadRow(); await sleep(700); K.openPadRow(panel, { first: btns[0] }); };
+      const pad = (i, on) => { const g = window.__pads[0]; g.buttons[i] = { pressed: on, touched: on, value: on ? 1 : 0 }; };
+      const out = {};
+      await open();
+      K.padRowKey('ArrowRight'); K.padRowKey('KeyD');
+      out.keyEarly = lit();
+      await sleep(800);
+      K.padRowKey('ArrowRight');
+      out.keyLate = lit();
+      await open();
+      K.pollPadRow(performance.now()); pad(15, true); pad(0, true); K.pollPadRow(performance.now());
+      out.padEarly = [lit(), ...hit].join();
+      pad(15, false); pad(0, false); K.pollPadRow(performance.now());
+      await sleep(800);
+      pad(15, true); K.pollPadRow(performance.now()); pad(15, false); K.pollPadRow(performance.now());
+      out.padLate = lit();
+      pad(0, true); K.pollPadRow(performance.now()); pad(0, false);
+      out.pressed = hit.join();
+      K.closePadRow(); panel.remove();
+      return JSON.stringify(out);
+    })()`));
+    check('an arrow as it comes up leaves the light on another go', did.keyEarly === 'again', JSON.stringify(did));
+    check('and once it has been seen an arrow walks it', did.keyLate === 'film');
+    check('a pad\'s arrow and its A as it comes up do nothing', did.padEarly === 'again');
+    check('and after that they walk it and press it', did.padLate === 'film' && did.pressed === 'film');
+  } finally {
+    await page.close();
+  }
+}
+
 await controller('a game pad (Xbox 360, standard layout)', PAD);
 await controller('a radio (AETR, joystick mode)', RADIO);
+await stillSteering();
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

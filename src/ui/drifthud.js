@@ -64,6 +64,9 @@ const NOTE_CSS = `
 @media (max-height: 560px) { .df-note { top: 70px; max-width: min(300px, 46vw); } }
 /* and on a phone, between Pause and the round's score */
 @media (pointer: coarse) and (max-height: 560px) { .df-note { top: 46px; } }
+/* the filming round's table and its note grow with a tall window, as the
+ * games' own pages do (src/ui/uiscale.js); the other games' tables do not */
+.df-result.is-film, .df-note.is-film { zoom: var(--ui-k, 1); }
 /* six buttons on the table want one row, so the card is wider and they closer */
 .df-result:has(.df-row.is-many) { width: min(880px, 94vw); }
 .df-result .df-row.is-many { gap: 10px; }
@@ -122,8 +125,9 @@ export class DriftHud extends DogfightHud {
       st.id = 'df-note-css';
       document.head.append(st);
     }
-    this.note = el('div', 'df-note is-off');
+    this.note = el('div', 'df-note is-off is-film');
     this.root.append(this.note);
+    this.result.classList.add('is-film');
     /* Open only when the pilot asked: see NOTE_BIG_MS. */
     this.tableOpen = false;
     this.noteShut = false;

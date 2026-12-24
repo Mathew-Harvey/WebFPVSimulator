@@ -56,8 +56,11 @@ export const CAM_NAMES = {
 };
 export const RIG = {
   chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.72, ease: 7.5 },
-  low: { back: 4.5, up: 0.72, look: 0.78, ahead: 1.6, fov: 64, wide: 15, share: 0.76, ease: 8.5 },
+  low: { back: 4.7, up: 0.95, look: 0.9, ahead: 1.6, fov: 64, wide: 15, share: 0.76, ease: 8.5 },
 };
+
+/* how much further back the lens hangs in a whole slide, m */
+const SWEEP = 1.1;
 
 export class Cams {
   constructor(clear, floor = () => 0, hills = false) {
@@ -78,6 +81,8 @@ export class Cams {
     this.top = [0, 0, 0];
     this.eye = [0, 0, 0];
     this.rise = 0;
+    /* how far out in a slide it is, 0 to 1: the lens lets it have the room */
+    this.slide = 0;
     this.over = 0;
     this.shake = 0;
     this.t = 0;
@@ -277,7 +282,8 @@ export class Cams {
     /* the car pulls away from the lens as the gas goes down and comes back to
      * it on the brakes, a hand's breadth or two */
     this.pushed(p, dt);
-    const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise + clamp(this.fore, -1, 0.7) * 0.4;
+    this.slide += (clamp((Math.abs(p[20]) - 0.15) / 0.5, 0, 1) - this.slide) * (1 - Math.exp(-dt * 2.6));
+    const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise + clamp(this.fore, -1, 0.7) * 0.4 + SWEEP * this.slide;
     if (this.hills) {
       this.hill += (clamp(p[5], -0.25, 0.25) - this.hill) * (this.pull === 1 && this.t < 0.1 ? 1 : 1 - Math.exp(-dt * 5));
     }
@@ -287,7 +293,7 @@ export class Cams {
     at[2] = p[2] + cz * 0.4;
     const to2 = this.b;
     to2[0] = p[0] - cx * back;
-    to2[1] = p[1] + R.up + 1.05 * this.rise - this.hill * back;
+    to2[1] = p[1] + R.up + SWEEP * 0.22 * this.slide + 1.05 * this.rise - this.hill * back;
     to2[2] = p[2] - cz * back;
     /* never through a wall: in close, and out again slowly */
     let u = 1;

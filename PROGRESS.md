@@ -83317,3 +83317,25 @@ Joined with the other games' work the same hour, and after it: check:filmed 49, 
 minigames-check drivering 12, drivecircuit 18, drivetouch 18, drivewheel 30, drivesound 17, tracks 67. `drivering` had failed two
 since a run became whole laps: the check asked for the first stretch where the whole lap is what opens now. It was the check that
 was out of date; it asks for the lap, and then for the stretches by turning the row. check:drive was run before the join, not after.
+
+## 2026-12-24, drift, the night's sixth round: the driver's own smoke is a plume
+
+Looked at as somebody who does not like it yet, the worst thing in the picture was the driver's own smoke: two round balls on
+a string behind the tyres, in every slide, however big. All of it was kept low on the line between the lens and the car, and
+gone a metre and a half behind the bumper.
+
+- It rolls OUT now as it comes back (`PLUME` in `src/car/fx.js`), to either side of the wedge the car fills, where it may stand
+  as high as it likes: a slide has a bank of smoke on both sides and the car and the road ahead are as clear as they were.
+- THE CLOUD ITSELF IS DRAWN AGAIN: twice the size a side in no more time to make (75 ms cold, 83 before), and the rolls of it
+  stand one in front of another, each whole. By how far each bulged they met along straight lines, and a cloud near the lens
+  was a football. Every roll is shaded in the light too.
+- The lens hangs a metre further back in a whole slide (`SWEEP` in `cams.js`), and the low camera stands a hand higher: from
+  behind the V8 it saw the car and nothing of the bend.
+- PAID FOR: a puff is eight corners and not four, a sixth less shaded for nothing, and the driver's own are half as many now they are
+  bigger. Shaded pixels as shares of the screen at the thickest moment of the same slide: driving, High 0.33 to 0.18 and Low 0.16 to
+  0.10; filmed, High 3.9 to 2.7 and Low 2.3 to 1.7.
+
+What went wrong: the first version was 0.62 of the screen where it had been 0.28, and an old puff on its way out held back the
+bright ones behind it, so there was a brown hole in the cloud. Creases drawn between the rolls were a football again.
+
+Latency: less, by count of shaded pixels; no GPU here to time it. Checked: minigames-check drive 66, gt 61, drivecircuit 18, check:filmed 49.

@@ -1195,7 +1195,7 @@ async function sceneRide() {
     check('it has its sounds', snd > 0, String(snd));
     /* The first round gradient a page paints costs a good card 150 to 480 ms
      * of building, in the middle of whatever shows it. */
-    const round = await ev(`const bad = []; for (const e of document.querySelectorAll('.ride-hud, .ride-hud *')) { for (const w of [null, '::before', '::after']) { const c = getComputedStyle(e, w); if (/conic|radial/.test(c.backgroundImage + c.maskImage) && !e.matches('.surf-ring')) bad.push(e.className); } } return bad.join();`);
+    const round = await ev(`const bad = []; for (const e of document.querySelectorAll('.ride-hud, .ride-hud *')) { for (const w of [null, '::before', '::after']) { const c = getComputedStyle(e, w); if (/conic|radial/.test(c.backgroundImage + c.maskImage)) bad.push(e.className); } } return bad.join();`);
     check('nothing on the ride\'s screen is a round gradient, which stops the first frame that paints it', round === '', round);
     await row('ride-stop');
     check('Film it is off the bike', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));

@@ -132,14 +132,17 @@ const CSS = `
 @media (max-width: 480px) { .gs .gs-more button { padding-inline: 2px; font-size: clamp(11.5px, 3.3vw, 15px); } }
 /* four white buttons across a phone cut the word on the third */
 @media (max-width: 480px) { .gs.is-wide:not(.is-setup) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; } }
-@media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } }
+@media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } .gs .gs-more button { font-size: 12px; padding-inline: 1px; } }
 /* a phone held upright: under the two buttons the shell keeps in the corner,
    which lay over the name of the place */
 @media (max-width: 640px) and (min-height: 481px) {
   .gs.is-setup, .is-riding .gs { top: 90px; max-height: calc(var(--vh) - 108px); transform: rotate(-.6deg); }
   .is-riding .gs.ride-done { max-height: calc(var(--vh) - 96px); }
+  /* the smallest: there is only Pause in the corner by then, and it is short */
+  @media (max-width: 385px) and (max-height: 700px) { .is-riding .gs.ride-done { top: 50px; max-height: calc(var(--vh) - 56px); } .is-riding .gs.ride-done .gs-foot button { min-height: 40px; padding-block: 6px; } }
   .gs.is-setup .gs-row > b > button.gs-open { min-height: 44px; }
-  .gs.is-setup.is-low .gs-title { font-size: 30px; } .gs.is-setup.is-low .gs-line { display: none; }
+  .gs.is-setup.is-low .gs-title { display: inline-flex; margin: 0 0 2px 10px; font-size: 24px; vertical-align: middle; } .gs.is-setup.is-low .gs-line { display: none; }
+  .gs.is-setup.is-low .gs-row small { line-height: 1.12; } .gs.is-setup.is-low .gs-foot { margin-top: 4px; }
 }
 /* a phone on its side: the rows go two and two, so the button that starts it
    is never under the fold */

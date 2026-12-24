@@ -26,6 +26,7 @@
  */
 
 import * as THREE from 'three';
+import { GT3_ENTRIES, gt3Body } from '../../car/cars-gt3.js';
 import { INK, Painter, shade } from '../../car/paint.js';
 
 const CREAM = '#fbf3e2';
@@ -65,6 +66,10 @@ export const ART = {
   mirror: px(1360, 430, 240, 160, 0, 0, 1.5, 1),
   flat: px(0, 964, 2048, 60, 0, 0, 1, 1),
 };
+/* A car coming up behind, from in front: one of these for each of the grid's
+ * twelve, across in half widths of a car and up in the same. */
+export const REAR = Array.from({ length: 12 }, (_, i) => px(1 + i * 63, 929, 62, 34, -1, 0, 1, 1.1));
+REAR.forEach((V, i) => { ART[`rear${i}`] = V; });
 export const PLAIN = ['ink', 'low', 'mid', 'base', 'top', 'edge', 'body', 'bodylo', 'accent', 'trim', 'cream', 'creamlo', 'red', 'yellow', 'mint', 'steel', 'steello', 'glow', 'warm', 'suit', 'suitlo', 'glove', 'glovelo'];
 
 /* What is on the wheel's face, y and z from its middle and how big: the
@@ -101,6 +106,9 @@ const luma = (hex) => {
   const c = new THREE.Color(hex).convertLinearToSRGB();
   return c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
 };
+
+/* What a mirror looks back over where nobody has said: grass, trees, tar. */
+const LAND = { turf: 0x6aa84f, leaf: 0x3f7a5c, tar: 0x6b6478 };
 
 /* The two colours a livery's cockpit is drawn in: the brighter of its own for
  * what should be seen, and the other beside it. */
@@ -218,7 +226,7 @@ const hex = (x, y, r, k = 1) => [0, 1, 2, 3, 4, 5].map((i) => [x + Math.cos((i *
  * The whole sheet for a body and a livery. `size` is its width: 2048 for a
  * screen that shows every line of it, 1024 on Low.
  */
-export function paintCockpit(B, L, size = 2048) {
+export function paintCockpit(B, L, size = 2048, land = LAND) {
   const P = new Painter(size);
   const { a, b } = coloursOf(L);
   const A3 = [shade(a, 0), under(a), shade(a, 0.5)];
@@ -486,12 +494,29 @@ export function paintCockpit(B, L, size = 2048) {
   P.view(ART.mirror);
   P.rect(0, 0, 1.5, 1, '#a9d3ec', 'paint');
   P.fill([[0, 0.72], [0.4, 0.8], [0.9, 0.7], [1.5, 0.84], [1.5, 1], [0, 1]], '#d9eef8', null);
-  P.fill([[0, 0.62], [0.2, 0.68], [0.42, 0.58], [0.7, 0.6], [1, 0.57], [1.24, 0.66], [1.5, 0.6], [1.5, 0.4], [0, 0.4]], '#3f7a5c', null);
-  P.rect(0, 0, 1.5, 0.52, '#6aa84f', null);
-  P.fill([[0.68, 0.52], [0.8, 0.52], [1.5, 0.1], [1.5, 0], [0.1, 0]], '#6b6478', null);
+  P.fill([[0, 0.62], [0.2, 0.68], [0.42, 0.58], [0.7, 0.6], [1, 0.57], [1.24, 0.66], [1.5, 0.6], [1.5, 0.4], [0, 0.4]], shade(land.leaf, 0), null);
+  P.rect(0, 0, 1.5, 0.52, shade(land.turf, 0), null);
+  P.fill([[0.68, 0.52], [0.8, 0.52], [1.5, 0.1], [1.5, 0], [0.1, 0]], shade(land.tar, -0.08), null);
   P.line([[0.68, 0.52], [0.1, 0]], 0.035, CREAM, null);
   P.fill([[0.1, 1], [0.3, 1], [0.02, 0.45], [0, 0.45], [0, 0.8]], '#ffffff', null, 0.35);
   P.line([[0, 0], [1.5, 0], [1.5, 1], [0, 1]], 0.13, INK, 'matte', true);
+  /* and who is in it, laid over it by ./cockpit.js as they come: a dozen
+   * faces, small, so a few big shapes and the eyes */
+  REAR.forEach((V, i) => {
+    const e = GT3_ENTRIES[i];
+    const own = gt3Body(e.car, e.livery).livery;
+    P.view(V);
+    P.rect(-1, 0, 1, 1.1, shade(own.body, 0), 'paint');
+    P.fill([[-0.74, 0.66], [0.74, 0.66], [0.56, 0.96], [-0.56, 0.96]], '#2c3450', null);
+    P.fill([[-0.5, 0.68], [-0.2, 0.68], [0, 0.94], [-0.24, 0.94]], '#8fb4d8', null);
+    P.fill([[-0.16, 0.3], [0.16, 0.3], [0.13, 0.64], [-0.13, 0.64]], shade(own.accent, 0), null);
+    P.rect(-1, 0, 1, 0.13, INK, 'matte');
+    P.rect(-0.5, 0.13, 0.5, 0.3, INK, 'matte');
+    for (const q of [-1, 1]) {
+      P.fill([[q * 0.92, 0.56], [q * 0.5, 0.42], [q * 0.56, 0.36], [q * 0.94, 0.4]], '#fffbe6', 'lamp');
+    }
+    P.line([[-0.93, 0], [0.93, 0], [1, 0.68], [0.66, 1.08], [-0.66, 1.08], [-1, 0.68]], 0.1, INK, null, true);
+  });
 
   const flat = {
     ink: INK, low: LOW, mid: MID, base: BASE, top: TOP, edge: EDGE,

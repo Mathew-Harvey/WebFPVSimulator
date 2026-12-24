@@ -38,6 +38,7 @@ import {
 } from '../../maps/gtring/course.js';
 import { HOURS } from '../../maps/gtring/hours.js';
 import { blink } from '../../maps/gtring/cars.js';
+import { landOf } from '../../maps/gtring/paint.js';
 import { BOT_ID_FIRST } from '../../net/roombots.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
 import { SetupSheet, make, press, resultActs } from '../../ui/gamesheet.js';
@@ -2237,6 +2238,15 @@ export class GtGame {
       this.peekSeat(dt);
       return;
     }
+    /* its seat is drawn and built here, once a car has been looked at for a
+     * moment, and not when Race is pressed */
+    if (this.cockpitOf !== this.me || !this.cockpit) {
+      this.eyed = this.eyedAt === this.me ? this.eyed + dt : 0;
+      this.eyedAt = this.me;
+      if (this.eyed > 0.7) {
+        this.seated();
+      }
+    }
     const p = this.cars.bikes[this.me].pose;
     const a = STAND.look + Math.sin(this.spinAt * 0.16) * 0.55;
     const fx = p[P.hx];
@@ -2378,7 +2388,7 @@ export class GtGame {
       this.cockpit = null;
     }
     if (!this.cockpit) {
-      this.cockpit = new Cockpit(this.cars.bikes[this.me].car);
+      this.cockpit = new Cockpit(this.cars.bikes[this.me].car, landOf());
       this.cockpitOf = this.me;
     }
   }
@@ -2555,6 +2565,7 @@ export class GtGame {
       D.lap = !c || this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
       D.said = '';
       this.cockpit.set(m.steerAt, D, performance.now());
+      this.cockpit.behind(b, this.cars.bikes);
     }
   }
 

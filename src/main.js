@@ -16559,7 +16559,7 @@ export async function boot({ loading, bootStart, mapId }) {
         fightExtra.start = start;
         ui.setBanner('');
       } else {
-        ui.setBanner(`${start}${second}`);
+        ui.setBanner(`${start}${second}`, false, Boolean(race.freestyle && view.filmGame && view.downhill));
       }
       if (guidedStart && !onGrid) {
         ui.noteGuideShown();

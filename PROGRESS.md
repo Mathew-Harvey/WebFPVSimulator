@@ -81972,3 +81972,13 @@ LATENCY: none added. All of it is on the results, in the menus, in an idle turn 
   come before it; it waits for the line it is asking about now, and the lines are the same.
 - Checks on this tree: `check:posts`, `check:turtle`, `minigames-check` for menu, surf, surftouch, downhill, tracks and gt,
   `lint:preload`, undefined names, and `npm run verify`, 18 of 18 that can run here.
+
+## 2026-12-24: the bug sweep, the last of it
+
+- Every scene of `together-shots` has passed. Three were red on a full machine: goat herding and Try again after the board was
+  away pass alone, and the Rooms tab by the keys was the check's own fault, which pressed Up four times where the maps now want
+  ten. It presses until it is there.
+- A check stopped by a time limit left its Chromium drawing the last page for ever. Three of them were found taking two cores
+  between them, which is part of why so much was red on a full machine. `tests/lib/page.js` takes the browser with it now.
+
+LATENCY: none. Checks only.

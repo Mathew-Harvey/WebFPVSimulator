@@ -7524,6 +7524,10 @@ export default {
 "1mx53ob": "Segure {0} e continue acelerando",
 "n7r15o": "Segure assim e continue acelerando",
 "1qwdjcb": "Termine uma volta de drift com pelo menos uma derrapagem.",
+"5xl2so": "{0} acima do seu melhor",
+"1iwrmw3": "{0} abaixo do seu melhor",
+"1ppa1is": "Igual ao seu melhor",
+"167wpwa": "Curva a curva",
 "1ismejn": "Filmar de novo",
 "1h6xxd3": "Adicione sua bandeira"
 };

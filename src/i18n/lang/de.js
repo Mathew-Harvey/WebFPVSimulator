@@ -7524,6 +7524,10 @@ export default {
 "1mx53ob": "{0} halten und auf dem Gas bleiben",
 "n7r15o": "So halten und auf dem Gas bleiben",
 "1qwdjcb": "Beende einen Driftlauf mit mindestens einem Slide.",
+"5xl2so": "{0} vor deinem Bestwert",
+"1iwrmw3": "{0} hinter deinem Bestwert",
+"1ppa1is": "Gleichauf mit deinem Bestwert",
+"167wpwa": "Kurve für Kurve",
 "1ismejn": "Noch mal filmen",
 "1h6xxd3": "Flagge hinzufügen"
 };

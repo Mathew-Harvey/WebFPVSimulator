@@ -4108,8 +4108,22 @@ async function sceneGtWheel() {
       for (let k = -24; k <= 24; k += 1) { const a = (4.7 * k) / 24; c.arms(handAt(a)); for (let i = 0; i < 2; i += 1) { A.getMatrixAt(i, m); for (let q = 0; q < at.count; q += 1) { const h = up(v.fromBufferAttribute(at, q).applyMatrix4(m)); if (h > most) { most = h; where = a; } } elbow = Math.max(elbow, v.set(1, 0, 0).applyMatrix4(m).distanceTo(c.elbow[i])); } }
       c.arms(handAt(was)); return JSON.stringify({ most, where, elbow });`));
     check('no arm across the glass at any turn of the wheel, and each elbow stays by the seat', arms.most < -0.12 && arms.elbow < 0.001, JSON.stringify(arms));
+    /* drawn, and for what it cost when it was boxes: six draws, and every
+     * corner of it somewhere on its own sheet */
+    const made = JSON.parse(await ev(`${GR} const c = r.cockpit; let draws = 0; let tri = 0; let bad = 0; let off = 0; const plain = [];
+      c.group.traverse((o) => { if (!o.isMesh) return; draws += 1; const g = o.geometry; const p = g.attributes.position; const u = g.attributes.uv; tri += ((g.index ? g.index.count : p.count) / 3) * (o.isInstancedMesh ? o.count : 1);
+        for (let i = 0; i < p.count * 3; i += 1) if (!Number.isFinite(p.array[i]) || !Number.isFinite(g.attributes.normal.array[i])) bad += 1;
+        for (let i = 0; u && i < u.array.length; i += 1) if (!(u.array[i] >= 0 && u.array[i] <= 1)) off += 1;
+        if (!o.material.map) plain.push(o.name || o.uuid.slice(0, 4)); });
+      return JSON.stringify({ draws, tri, bad, off, plain });`));
+    check('the cockpit is six draws, sound, and all of it drawn on', made.draws === 6 && made.tri < 24000 && made.bad === 0 && made.off === 0 && made.plain.length === 0, JSON.stringify(made));
+    check('the hands go round with the wheel, as far as an arm does', await ev(`${GR} const { handAt } = await import('/src/game/gt/cockpit.js'); const c = r.cockpit; return Math.abs(c.gloves.rotation.x - handAt(c.wheel.rotation.x)) < 1e-9 && Math.abs(handAt(0.4) - 0.4) < 0.02;`));
+    const dash = () => ev("return document.querySelector('.gt-dash').getBoundingClientRect().width;");
+    const small = await dash();
+    check('the gear and the speed are on its screen, and small on the glass', small > 100 && small < 200, String(small));
     await ev(`${GR} r.seatNow.wheel = false; r.seatNow.dash = false; return 1;`);
     check('the wheel, the hands and the dash are put away', await until(`${GR} return r.cockpit && !r.cockpit.tilt.visible && !r.cockpit.inside.visible && r.cockpit.group.visible;`, 4000));
+    check('and with the dash away they are as large as ever', await until("return document.querySelector('.gt-dash').getBoundingClientRect().width > 240;", 4000));
     await ev(`${GR} r.seatNow.wheel = true; r.seatNow.dash = true; r.seatNow.height = 0; return 1;`);
     check('and brought back', await until(`${GR} return r.cockpit.tilt.visible && r.cockpit.inside.visible;`, 4000));
     await ev(`${GR} r.prefs.cam = 'chase'; r.camPos = null; r.look.ready = false; return 1;`);
@@ -4254,6 +4268,32 @@ async function sceneGtHours() {
     check('it is kept', await ev("return JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')).hour") === 'night');
     await ev(`${GR} [...document.querySelectorAll('.gs.is-setup .gs-acts button')].find((b) => b.textContent === 'Drift cars').click(); return 1;`);
     check('the drift cars, who have no lamps out here, get the day', await until("return window.__downhill().wheels === 'drift' && window.__downhill().hours.hour === 'own';", 60000));
+    const errs = pageErrors(page);
+    check('no errors on the page, nor from a shader', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/* With the ink on, the car is driven with a pen of its own, made when the seat
+ * is taken (flatPen in src/render/comic.js). Turned to night after that, the
+ * lamps were laid on the other pen and lit nothing, on Medium and High, while
+ * the scene above, which is drawn on Low, was well. */
+async function sceneGtLamps() {
+  console.log('gthours: turned to night in the garage, on High');
+  const seed = "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ hasFlown: true, graphics: 'high', graphicsAuto: false }));";
+  const { page, ev, until } = await garaged({ width: 960, height: 540, seed: [STEAM_SEED, seed] });
+  const road = `const road = () => { const m = window.__downhill().hours.map; const r = m.post.renderer; const gl = r.getContext(); m.post.render();
+    const w = gl.drawingBufferWidth; const h = gl.drawingBufferHeight; const d = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    let t = 0; let n = 0; for (let y = Math.floor(0.46 * h); y < 0.52 * h; y += 2) for (let x = Math.floor(0.43 * w); x < 0.57 * w; x += 2) { const i = (y * w + x) * 4; t += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n += 1; } return t / n; };`;
+  try {
+    check('it is the pen of a car that draws', await ev('const p = window.__downhill().hours.map.post; return p.enabled.ink && Boolean(p.lie) && p.ink.quad.material === p.lie;'));
+    await ev(`${GR} r.prefs.help = 0; r.prefs.rivals = 0; const i = r.rowsOf().findIndex((q) => q.name === 'Light'); for (let k = 0; k < 5 && r.prefs.hour !== 'night'; k += 1) r.sheet.turn(i, 1);
+      r.start(true); r.race.placeCar(r.player, 300, 0, 50); r.camPos = null; r.look.ready = false; for (let k = 0; k < 20; k += 1) r.frame(1000 / 60, null, false); return 1;`);
+    const there = await until(`${GR} const c = window.__downhill().hours.map.post.camera.position; return Math.hypot(c.x - r.player.x, c.z - r.player.z) < 20;`, 15000);
+    if (!there) check('the lens is behind the car', false);
+    const [lit, dark] = await ev(`${road} const u = window.__downhill().hours.map.post.ink.mat.uniforms.uGtBeam; const a = road(); const was = u.value.clone(); u.value.set(0, 0, 0); const b = road(); u.value.copy(was); return [a, b];`);
+    check('the lamps light the road ahead', lit > dark * 1.6, `road ${dark.toFixed(0)} to ${lit.toFixed(0)}`);
     const errs = pageErrors(page);
     check('no errors on the page, nor from a shader', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -5559,7 +5599,10 @@ try {
   if (wanted('gtwheel')) await sceneGtWheel();
   if (wanted('gttrack')) await sceneGtTrack();
   if (wanted('gtcup')) await sceneGtCup();
-  if (wanted('gthours')) await sceneGtHours();
+  if (wanted('gthours')) {
+    await sceneGtHours();
+    await sceneGtLamps();
+  }
   if (wanted('menu')) await sceneMenu();
   if (wanted('afterpause')) await sceneAfterPause();
   if (wanted('quadswap')) await sceneQuadSwap();

@@ -48,6 +48,7 @@
     "check:water": "node scripts/water-check.js",
     "check:surfsolids": "node scripts/surf-solids-check.js",
     "check:gt": "node scripts/gt-check.js",
+    "film:gt": "node scripts/gt-film.js",
     "check:carrig": "node scripts/car-rig.js",
     "check:driverview": "node scripts/seatview-check.js",
     "check:steamlock": "node scripts/steamlock-check.js",

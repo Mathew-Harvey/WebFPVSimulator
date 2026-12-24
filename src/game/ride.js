@@ -253,7 +253,7 @@ const SHOTS = ['chase', 'lead', 'low', 'high'];
 const RIGS = {
   lead: { ds: 6.2, up: 1.35, fov: 48, look: 0.95 },
   low: { ds: -3.4, up: 0.62, fov: 62, look: 1.05 },
-  high: { ds: -9, up: 5.6, fov: 40, look: 0.6 },
+  high: { ds: -9, up: 5.6, fov: 33, look: 0.7 },
 };
 const SHOT_MS = 2700;
 /* how much trail a lens beside it holds, m */

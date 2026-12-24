@@ -74,6 +74,20 @@ function ensureHost() {
   return host;
 }
 
+/* The first film anybody makes earns one or two of these as its round ends,
+ * and what the round came to is on a card in the same corner: under that, or
+ * it is ten seconds before there is a button to be seen. Upright on a phone it
+ * is a strip above all that already. */
+function under(at) {
+  const card = document.querySelector('.df-note:not(.is-off)');
+  const c = card && card.getBoundingClientRect();
+  if (!c || !c.height || window.matchMedia('(max-width: 640px) and (orientation: portrait)').matches) {
+    return '';
+  }
+  const k = Number(getComputedStyle(at).zoom) || 1;
+  return `${Math.round((c.bottom + 14) / k)}px`;
+}
+
 function next() {
   if (showing || !queue.length) {
     return;
@@ -97,8 +111,14 @@ function next() {
   desc.textContent = tr(a.desc);
   words.append(kicker, name, desc);
   box.append(icon, words);
-  ensureHost().append(box);
-  requestAnimationFrame(() => box.classList.add('show'));
+  const at = ensureHost();
+  at.append(box);
+  /* two pictures on, for the card is put up by the picture after the one the
+   * round ended in */
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    at.style.top = under(at);
+    box.classList.add('show');
+  }));
   setTimeout(() => {
     box.classList.remove('show');
     setTimeout(() => {

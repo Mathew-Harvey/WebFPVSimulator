@@ -82604,6 +82604,7 @@ Yamagiri was driven top to bottom with the pictures looked at: a survey tool of 
 
 CHECKS on this tree: check:filmed 35, lint:preload, minigames-check drive 58, drivetouch 18, drivecircuit 17, fit 11, gt 60, gtfilm 27, all passed. The rest were not run again: only the smoke's shader and two sizes in the drift page changed since they passed. verify not run.
 
+
 ## 2026-12-24: the race car, a fourth round: hands, a head, fewer cards, and a trap in the car's own sums
 
 The owner, 09:29Z: "keep refining the animation and movement and graphics make it perfect". Filmed, looked at, put right, and
@@ -82649,3 +82650,6 @@ getin-gtring, ride; lint:preload, lint:i18n; `npm run verify` 18 of 18, with che
 LATENCY, by proxies, no graphics card here. Quad flight: no draw more; pits and crews add about 9000 triangles of 800000 on High at a
 circuit, beside the pits. Racing: a frame of script 0.25 ms before and after. While a hand moves on the wheel, some 6 frames in
 100 on a twisty track, 0.04 ms more. The cabin is six draws as it was. The trap's half millisecond is gone from every game with these cars.
+
+
+Joined with the GT thread's 4d9e8aba (its cockpit on `inkkit.js`, `CarModel` holding the blower's four numbers). It had not run check:drive on that: 2489 passed, 0 failed on the joined tree, with minigames-check drive, gt and gtfilm, check:feel, check:filmed and check:carcrash.

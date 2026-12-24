@@ -78,7 +78,15 @@ export const CIRRUS_GLSL = /* glsl */ `
             + skyNoise(st * 2.3 + 11.0) * 0.35;
     float cover = smoothstep(0.55, 0.78, skyNoise(p * 0.8 + 5.0));
     float e = max(fwidth(n), 0.04);
+    #ifdef CIRRUS_TAPER
+    /* A patch ends by its wisps running out to points, and not by all of
+     * them stopping at the one line (../maps/gtring/horizon.js skyOver). */
+    n -= (1.0 - cover) * 0.4;
+    e = max(fwidth(n), 0.02);
+    float wisp = smoothstep(0.62 - e, 0.62 + e, n);
+    #else
     float wisp = smoothstep(0.62 - e, 0.62 + e, n) * cover;
+    #endif
     float mask = smoothstep(0.08, 0.30, vd.y) * (1.0 - smoothstep(0.75, 0.97, vd.y));
     vec3 tint = mix(cool, warm, pow(max(dot(vd, normalize(sunDir)), 0.0), 4.0));
     return mix(col, tint, wisp * mask * strength);

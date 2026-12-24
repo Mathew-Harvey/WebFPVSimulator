@@ -355,20 +355,22 @@ function cabinOf(B, f, hx, eye, [a, b, z0, z1], coarse) {
     S.sweep('tube', through([[dx + 0.12, dy - 0.3, s * w, 0.0165, 0.0165], [dx - 0.15, dy - 0.22, s * w, 0.0165, 0.0165], [hx - 0.5, dy - 0.02, s * w, 0.0165, 0.0165]], 3), [0, 1, 0], { seg: 10, u1: 17.2, turn: 0.4, flip });
   }
   /* the bar over the glass, up against the roof, and THE STRIP across the head
-   * of the glass under it, with who it is on it */
+   * of the glass under it, with who it is on it. It is as narrow as a name can
+   * be read on, and the mirror hangs from under it: where the road goes to is a
+   * hand's breadth lower on the glass, and a car ahead is not behind either */
   const cross = [-1, -0.6, -0.2, 0.2, 0.6, 1].map((t) => [s1 - 0.095, f.roof(s1 - 0.095) - 0.024, t * (z1 - 0.03), 0.0165, 0.0165]);
   S.sweep('tube', cross, [-1, -0.2, 0], { seg: 10, u1: 17.2, turn: 0.5 });
   const down = (k, z) => [s1 + (s0 - s1) * k + 0.004, top + (foot - top) * k - 0.008, z];
   const wide = (k) => z1 + (z0 - z1) * k;
   const strip = [];
-  for (const [k, v] of [[0.028, 0.0882], [0.14, 0]]) {
+  for (const [k, v] of [[0.022, 0.0882], [0.085, 0]]) {
     strip.push([-1, -0.5, 0, 0.5, 1].map((t) => [...down(k, t * wide(k)), t * 0.6, v]));
   }
   S.sheet('strip', strip, false);
   S.sheet('strip', strip, true);
   /* THE MIRROR in the middle, on its stalk from the roof */
   {
-    const [x, y] = down(0.19, 0);
+    const [x, y] = down(0.13, 0);
     const w = (x - hx) * WIDE;
     const h = (w / 1.5) * (SLOT[1] - SLOT[0]);
     const z = SEAT + BESIDE - w / 2;

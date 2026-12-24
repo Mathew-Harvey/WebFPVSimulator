@@ -62,7 +62,7 @@ import { fansMesh } from './fans.js';
 import {
   fabricMeshes, keepMesh, paneOf, peakMesh, turnPanes, turning, wireMesh,
 } from './fabric.js';
-import { HORIZONS, horizonMesh } from './horizon.js';
+import { HORIZONS, horizonMesh, skyOver } from './horizon.js';
 import { wheelParts } from './sights.js';
 import { liftOver, sightOf } from '../downhill/sight.js';
 import { lensOf } from './lensline.js';
@@ -387,6 +387,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     nearHalf: 38,
     nearAhead: 30,
   });
+  skyOver(map.scene, shell.camera, { turn: ([...ID].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 628, 7) / 100) });
   /* at a place kilometres long (./venues.js `wide`) Low has a few squares like
    * that too, further out: ./venue.js draw */
   const near = props && (!low || set.wide) ? nearCull(props, NEAR_R[tier]) : null;

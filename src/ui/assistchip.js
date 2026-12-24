@@ -44,8 +44,6 @@ const CSS = `
 .ac.is-new { animation: ac-new .5s; }
 @keyframes ac-new { 30% { transform: rotate(-1.4deg) scale(1.13); background: var(--mint, #58e6a8); } }
 /* a big screen at its own size, 4K among them: as large as on any other */
-@media (min-width: 2300px) and (min-height: 1250px) { .ac { zoom: 1.33; } }
-@media (min-width: 3000px) and (min-height: 1700px) { .ac { zoom: 1.9; } }
 @media (prefers-reduced-motion: reduce) { .ac.is-new { animation: none; } }
 /* a finger wants more to press; and there Pause has two buttons beside it */
 @media (pointer: coarse) { .ac { top: 66px; right: max(12px, env(safe-area-inset-right)); } .ac button { min-width: 44px; min-height: 44px; } .ac button em { font-size: 22px; } .ac small { display: none; } }

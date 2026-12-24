@@ -90,7 +90,6 @@ const CSS = `
 .df-hurt.is-on { opacity: 1; transition: none; }
 .df-result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(760px, 92vw); background: #f7f0dc; border: 4px solid ${INK}; box-shadow: 10px 10px 0 ${INK}; color: ${INK}; pointer-events: auto; }
 .df-result h2 { margin: 0; background: ${INK}; color: ${MINT}; padding: 12px 18px; font-size: 30px; font-style: italic; font-weight: 900; letter-spacing: .02em; }
-@media (min-width: 3000px) and (min-height: 1700px) { .df-result { zoom: 1.6; } .df-note { zoom: 1.5; } }
 .df-result h2 small { display: block; font-size: 11px; color: #e8a8b8; letter-spacing: .16em; font-style: normal; margin-bottom: 4px; }
 .df-result .df-cols { display: grid; grid-template-columns: 1fr 230px; gap: 14px; padding: 14px 16px; }
 .df-result table { width: 100%; border-collapse: collapse; background: #fff; border: 3px solid ${INK}; font-size: 15px; font-weight: 700; }

@@ -42,7 +42,9 @@ import { PLANS } from '../game/gt/plans.js';
 import { MEDALS, medalsOf } from '../game/ridegoals.js';
 import { tr, trf } from '../i18n/i18n.js';
 import { lockedMap, onRing, onVenue } from '../maps/registry.js';
-import { FREE } from '../maps/tracks.js';
+import { FREE, listsOf } from '../maps/tracks.js';
+import { hasLists } from '../share/ridelists.js';
+import { STEAM_EDITION } from '../steam/edition.js';
 import {
   LOCKED_GO, artOf, locked, offer, slip, tracksOf,
 } from '../share/steamlock.js';
@@ -222,7 +224,7 @@ const CSS = `
 .tp-page button { font-family: var(--ui-font); }
 .tp-page [hidden] { display: none !important; }
 .tp-page .qp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; column-gap: 22px; }
-.tp-page .qp-btn.tp-prizes { grid-column: 3; grid-row: 1 / 3; align-self: center; flex: none; min-height: 0; padding: 7px 13px; font-size: 14px; box-shadow: none; }
+.tp-tops { grid-column: 3; grid-row: 1 / 3; align-self: center; display: flex; gap: 10px; } .tp-page .tp-tops .qp-btn { flex: none; min-height: 0; padding: 7px 13px; font-size: 14px; box-shadow: none; }
 .tp-page .qp-kicker, .tp-page .qp-title { grid-column: 1; }
 .tp-tips { grid-column: 2; grid-row: 1 / 3; font: 800 12px/1.5 var(--ui-font); color: var(--cream); text-align: right; }
 .tp-tips kbd { padding: 0 5px; font: 800 11px var(--ui-font); color: var(--i); background: #fff; border: 2px solid var(--i); }
@@ -284,7 +286,7 @@ const CSS = `
 /* a phone on its side: small cards, and the words that matter */
 @media (max-height: 520px) {
   .name-dialog-box.qp-page.df-page.tp-page { width: calc(100vw - 12px); height: calc(100vh - 12px); box-shadow: none; }
-  .tp-page .qp-head { padding: 5px 14px 4px; border-bottom-width: 0; } .tp-page .qp-title { font-size: 21px; } .tp-page .qp-btn.tp-prizes { min-height: 30px; padding: 3px 10px; font-size: 12.5px; }
+  .tp-page .qp-head { padding: 5px 14px 4px; border-bottom-width: 0; } .tp-page .qp-title { font-size: 21px; } .tp-page .tp-tops .qp-btn { min-height: 30px; padding: 3px 10px; font-size: 12.5px; }
   .tp { gap: 11px; padding: 9px max(12px, env(safe-area-inset-right) - 6px) 11px max(12px, env(safe-area-inset-left) - 6px); } .tp-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right-width: 4px; }
   .tp-pic h3 { left: 11px; right: 11px; bottom: 9px; font-size: 24px; -webkit-text-stroke-width: 5px; text-shadow: 3px 3px 0 var(--i); } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 13px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .tp-medal { right: 9px; bottom: 9px; font-size: 18px; padding: 5px 9px; }
   .tp-info.is-plain p { font-size: 13px; } .tp-info:not(.is-plain) { grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 4px 12px; padding: 7px 10px; } .tp-plan { grid-row: 1 / 4; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
@@ -296,9 +298,9 @@ const CSS = `
 }
 /* and one held upright */
 @media (max-width: 640px) {
-  .tp-page .qp-head { padding: 9px 12px 7px 14px; column-gap: 8px; } .tp-page .qp-title { font-size: 25px; } 
+  .tp-page .qp-head { padding: 9px 12px 7px 14px; column-gap: 8px; } .tp-page .qp-title { font-size: clamp(18px, 5.6vw, 25px); } 
   /* the title wants the width of a phone held upright: a cup says it there */
-  .tp-page .qp-btn.tp-prizes { width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 0; } .tp-prizes::before { content: ''; display: block; width: 28px; height: 28px; margin: auto; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2319171e' stroke-width='2.6' stroke-linejoin='round'%3E%3Cpath d='M7 3h10v7a5 5 0 0 1-10 0z' fill='%23ffc53d'/%3E%3Cpath d='M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 15v4M7.5 21h9'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .tp-tops { gap: 6px; } .tp-page .tp-tops .qp-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 0; } .tp-tops .qp-btn::before { content: ''; display: block; width: 28px; height: 28px; margin: auto; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2319171e' stroke-width='2.6' stroke-linejoin='round'%3E%3Cpath d='M7 3h10v7a5 5 0 0 1-10 0z' fill='%23ffc53d'/%3E%3Cpath d='M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 15v4M7.5 21h9'/%3E%3C/svg%3E") center / contain no-repeat; } .tp-tops .tp-board::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2319171e' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M2.5 12.5h6V21h-6z' fill='%23fff'/%3E%3Cpath d='M15.5 15h6v6h-6z' fill='%23fff'/%3E%3Cpath d='M8.5 5h7v16h-7z' fill='%23ffc53d'/%3E%3C/svg%3E"); }
   .tp { gap: 13px; padding: 12px 12px 15px; } .tp-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 1fr) auto; border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right: 0; border-bottom: 4px solid var(--i); }
   .tp-pic h3 { left: 12px; right: 12px; bottom: 10px; font-size: 30px; -webkit-text-stroke-width: 6px; } .tp-pic .tp-level { font-size: 14px; } .tp-pic .sl-slip { font-size: 13px; }
   .tp-info { padding: 9px 12px 10px; } .tp-info.is-plain p { font-size: 15px; } .tp-info:not(.is-plain) { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 6px 13px; padding: 9px 12px 10px; } .tp-plan { grid-row: 1 / 4; height: 88px; align-self: center; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
@@ -572,6 +574,11 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     const film = btn('qp-btn', tr(G.doors.film));
     const prizes = btn('qp-btn tp-prizes', tr('Achievements'));
     const back = btn('qp-btn tp-back', tr('Back'));
+    /* The Leaderboard from the door itself: what there is to beat is a reason
+     * to pick a track, and it used to open only over a set up page or the
+     * results, after a run had been started. Where the page has no source
+     * (Steam without one) the row is not there, as it is not on the sheets. */
+    const board = btn('qp-btn tp-board', tr('Leaderboard'));
     const join = el('div', 'tp-join');
     const code = el('input', 'tp-code');
     code.maxLength = 7;
@@ -583,12 +590,15 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     const joinBtn = btn('qp-btn', tr('Join'));
     join.append(code, joinBtn);
     bar.append(...(riding ? [] : [say('span', 'tp-ask', 'How do you want to play?')]), goBtn, ...(riding ? [] : [...(rooms ? [friends] : []), film, ...(rooms ? [join] : [])]), back);
-    /* what there is to win is not a way to play: it is up beside the title,
+    /* what there is to beat and to win is not a way to play: it is up beside the title,
      * where a phone has room for it, and not there for whoever is only
      * changing the track in the garage */
     prizes.setAttribute('aria-label', tr('Achievements'));
+    board.setAttribute('aria-label', tr('Leaderboard'));
     if (!riding) {
-      p.head.append(prizes);
+      const tops = el('div', 'tp-tops');
+      tops.append(...(hasLists(STEAM_EDITION) ? [board] : []), prizes);
+      p.head.append(tops);
     }
     if (riding || !rooms) {
       back.style.marginLeft = 'auto';
@@ -629,6 +639,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       friends.classList.toggle('is-off', off || kind === 'made');
       /* a map anybody may fly is filmed whoever may drive on it */
       film.classList.toggle('is-off', kind !== 'track' || Boolean(lockedMap(t.map)));
+      board.classList.toggle('is-off', kind === 'made');
     }
 
     /* The rows under the words: which circuit, and which stretch of a road. */
@@ -756,6 +767,10 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     film.addEventListener('click', () => go('film'));
     prizes.addEventListener('click', () => import('./minipage.js').then((m) => m.openMiniPage({ group: game, onClose: () => prizes.focus({ preventScroll: true }) })).catch(() => {}));
     back.addEventListener('click', () => done(null));
+    board.addEventListener('click', () => {
+      const l = listsOf(game).find((q) => q.track === now().id);
+      import('./listpage.js').then((m) => m.openLists({ list: l ? l.id : '' })).then(() => board.focus({ preventScroll: true })).catch((e) => console.warn('lists: the page did not load', e));
+    });
     joinBtn.addEventListener('click', joinIt);
     code.addEventListener('input', () => {
       code.value = code.value.toUpperCase();
@@ -763,7 +778,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     });
 
     /* ---- the keys, and a pad by the keys it stands for */
-    const ways = () => [goBtn, friends, film, code, joinBtn, back, prizes].filter((b) => b.isConnected && b.offsetParent && !b.classList.contains('is-off'));
+    const ways = () => [goBtn, friends, film, code, joinBtn, back, board, prizes].filter((b) => b.isConnected && b.offsetParent && !b.classList.contains('is-off'));
     const box = (e) => e.getBoundingClientRect();
     const focus = (e) => {
       if (e) {
@@ -793,8 +808,9 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       const on = document.activeElement;
       const rows = [...rowBox.children];
       const w = ways();
-      const up = w.includes(prizes) ? prizes : null;
-      if (on === prizes && dy) {
+      const tops = w.filter((b) => b === board || b === prizes);
+      const up = tops[0] || null;
+      if (tops.includes(on) && dy) {
         focus(dy > 0 ? rows[0] || tiles[at] : null);
         return;
       }
@@ -808,7 +824,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         if (dx) {
           focus(w[w.indexOf(on) + dx]);
         } else {
-          focus(nextRow(w.filter((b) => b !== prizes), on, dy) || (dy < 0 ? tiles[at] : null));
+          focus(nextRow(w.filter((b) => !tops.includes(b)), on, dy) || (dy < 0 ? tiles[at] : null));
         }
       } else if (dx) {
         focus(tiles[Math.max(0, Math.min(n - 1, at + dx))]);

@@ -25,12 +25,33 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { register } from 'node:module';
+import { readdirSync, readFileSync } from 'node:fs';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { GT3_CARS } from '../src/car/specs-gt3.js';
 import { Tumble, bounceOf } from '../src/car/tumble.js';
 import { bodied, carToCar, newHit } from '../src/game/drift/contact.js';
 import { Walls } from '../src/game/drift/course.js';
+
+/* What a hit bends is kept in a file that draws, and nothing is drawn here:
+ * three.js comes off the page's own import map, so a stand in answers to its
+ * names. No sum in this check goes through it. */
+const names = new Set();
+for (const dir of ['src/car/', 'src/game/gt/', 'src/game/drift/', 'src/render/', 'src/maps/built/']) {
+  const at = new URL(`../${dir}`, import.meta.url);
+  for (const f of readdirSync(at).filter((n) => n.endsWith('.js'))) {
+    for (const [, n] of readFileSync(new URL(f, at), 'utf8').matchAll(/\bTHREE\.(\w+)/g)) {
+      names.add(n);
+    }
+  }
+}
+const NOTHING = `const N = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : (k === Symbol.iterator ? function* () {} : (k === 'prototype' ? t.prototype : N))), set: () => true, apply: () => N, construct: () => N });
+export { ${[...names].map((k) => `N as ${k}`).join(', ')} };`;
+register(`data:text/javascript,${encodeURIComponent(`export async function resolve(name, context, next) {
+  return name === 'three' ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(NOTHING)}`)}, shortCircuit: true } : next(name, context);
+}`)}`);
+const { Crashes, feel } = await import('../src/game/drift/crashes.js');
 
 let passed = 0;
 let failed = 0;
@@ -315,6 +336,75 @@ console.log('over');
   check('thrown a hundred and twenty ways, each comes down and to rest', lost === 0 && ends === 0, `${how.wheels} on their wheels, ${how.side} on a side, ${how.roof} on the roof`);
   check('with no energy of its own making', most < 0.03, `${(most * 100).toFixed(2)}% at most`);
   check('and back on its wheels it goes on as it was going', jump < 0.6, `${jump.toFixed(2)} at most`);
+}
+
+/* How it looks afterwards is the hit's own place, way and weight, put to the
+ * car in its own metres; and the film knocks it again with the same ones. */
+{
+  const seen = [];
+  const doll = {
+    visible: true, bump: (h) => { seen.push(h); return []; }, mend: () => seen.push('whole'), brace: () => {},
+  };
+  const K = new Crashes([() => doll], { clear() {}, toss() {} }, () => 0);
+  const c = new CarModel(DRIFT_CARS.r32);
+  bodied(c, null);
+  c.reset({ x: 10, z: 5, hx: 0, hz: 1 });
+  const at = (h) => {
+    K.last.clear();
+    K.struck(0, { car: c, hit: { ...newHit(), n: 1, ...h } }, 100 * K.all.length, true);
+    return K.all[K.all.length - 1];
+  };
+  const m = c.spec.mass;
+  const nose = at({ x: 10.3, y: 0.4, z: 7, nz: -1, v: 12, push: m * 12 });
+  check('a nose in a wall is dented at the nose, inward, as hard as it went in', Math.abs(nose.x - 2) < 1e-9 && Math.abs(nose.z + 0.3) < 1e-9 && nose.nx < -0.999 && Math.abs(nose.hard - 12) < 1e-9, `x ${nose.x.toFixed(2)} z ${nose.z.toFixed(2)} hard ${nose.hard.toFixed(1)}`);
+  check('and what comes off goes on as it was going before', Math.abs(nose.vz - 12) < 1e-9);
+  const tap = at({ x: 10.3, y: 0.4, z: 7, nz: -1, v: 12, push: m * 1.2 });
+  check('a glance with the same speed and a tenth of the push is a small one', tap.hard < 4, tap.hard.toFixed(1));
+  c.roll = 3.1;
+  c.tumble.take(true);
+  c.y = 1.27;
+  const roof = at({ x: 10, y: 0.01, z: 5, ny: 1, v: 6, push: m * 5 });
+  check('one on its roof is hit on its roof, downward', roof.y > 1.1 && roof.ny < -0.99, `${roof.y.toFixed(2)} m up it`);
+  const live = seen.filter((h) => h !== 'whole');
+  seen.length = 0;
+  K.mend();
+  K.play(1e9);
+  const film = seen.filter((h) => h !== 'whole');
+  check('and the film knocks the same ones in the same order', film.length === live.length && film.every((h, i) => h === live[i]), `${film.length}`);
+
+  /* a friend's car, which is only a place on the wire sixty times a second */
+  const wire = (vel, hung = () => false, shake = 0) => {
+    const g = {
+      vx: 0, vz: 0, hx: 1, hz: 0, x: 0, z: 0, moved: true,
+    };
+    const R = dice(9);
+    let X = 0;
+    let Z = 0;
+    let n = 0;
+    for (let i = 0; i < 480; i += 1) {
+      const dt = 1 / 60;
+      const [a, b] = vel(i * dt);
+      X += a * dt;
+      Z += b * dt;
+      const x = hung(i * dt) ? g.x : X + (R() - 0.5) * shake;
+      const z = hung(i * dt) ? g.z : Z;
+      const k = 1 - Math.exp(-dt * 12);
+      if (Math.hypot(x - g.x, z - g.z) >= 6) {
+        g.moved = true;
+      } else {
+        g.vx += ((x - g.x) / dt - g.vx) * k;
+        g.vz += ((z - g.z) / dt - g.vz) * k;
+      }
+      g.x = x;
+      g.z = z;
+      n += feel(g, dt, i * dt * 1000) ? 1 : 0;
+    }
+    return n;
+  };
+  const on = () => [20, 0];
+  check('a friend who hits a wall is bent, once', wire((t) => (t < 4 ? [20, 0] : [-2, 0]), undefined, 0.02) === 1 && wire((t) => (t < 4 ? [20, 8] : [17, -1])) === 1);
+  check('and not for braking hard or swinging about', wire((t) => [Math.max(0, 30 - Math.max(0, t - 2) * 14), 0], undefined, 0.02) + wire((t) => [18 * Math.cos(t * 1.2), 18 * Math.sin(t * 1.2)], undefined, 0.03) === 0);
+  check('nor for a wire that hangs and catches up', [0.1, 0.2, 0.25, 0.4, 0.8].every((w) => wire(on, (t) => t > 4 && t < 4 + w) === 0));
 }
 
 console.log(`car crash: ${passed} passed, ${failed} failed`);

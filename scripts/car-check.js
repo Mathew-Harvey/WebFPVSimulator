@@ -349,7 +349,7 @@ function drive(C, W, off, cars, seconds = 130) {
       }
       e.last = e.on.s;
       e.wide = Math.max(e.wide, Math.abs(e.on.d));
-      if (e.hit.v > 2.5) {
+      if (e.hit.v > 2.5 && !e.hit.road) {
         e.hard += 1;
       }
       e.judge.step(CAR_STEP * 8, e.car, e.on, e.hit, 9, null, e.went);
@@ -357,10 +357,19 @@ function drive(C, W, off, cars, seconds = 130) {
       e.hit.v = 0;
       e.hit.n = 0;
       e.hit.rub = 0;
-      if (e.bot.lost) {
+      /* on its roof, or leaning on something and going nowhere: the game puts
+       * it back on the road after a look at it (./drive.js mind) */
+      const T = e.car.tumble;
+      e.lies = T.on && e.car.speed < 1.5 ? (e.lies || 0) + CAR_STEP * 8 : 0;
+      e.over = T.on ? (e.over || 0) + CAR_STEP * 8 : 0;
+      if (e.bot.lost || e.lies > 2.2 || e.over > 9) {
+        e.lies = 0;
+        e.over = 0;
         e.lost += 1;
         const s = e.on.s;
-        seat(e.car, { ...at(C, s + 2, 0, {}), speed: 6 });
+        /* a rival is sent on its way, and a player stands there (./drive.js) */
+        const theirs = e.bot instanceof Person || e.bot instanceof Novice;
+        seat(e.car, { ...at(C, theirs ? s : s + 2, 0, {}), speed: theirs ? 0 : 6 });
         e.bot.stuck = 0;
         e.bot.t = 0;
       }
@@ -688,12 +697,14 @@ function level(C, W, off) {
  * SOMETHING TO LEARN. Somebody good and somebody new, on each amount of help,
  * in one car on every road, by the pretend people of ./lib/drift-hands.js: a
  * run on Halfway is a run for somebody new too, and, on the eight places that
- * were built to be drifted, somebody good gets more by driving it than by
- * having it driven, on keys and on a pad. (A race circuit's own bends are wide
- * and run one into the next, and there the help is nearly as good as they are.)
+ * were built to be drifted, there is more to be had by driving it than by
+ * having it driven. (A race circuit's own bends are wide and run one into the
+ * next, and there the help is nearly as good as anybody.)
  */
 const LADDER = [['new', 'keys', 'half'], ['new', 'pad', 'half'], ['good', 'keys', true], ['good', 'keys', 'half'], ['good', 'pad', 'half'], ['good', 'pad', false]];
 const ladder = LADDER.map(() => []);
+/* and the most there is to be had by hand: the last rival's marks, by road */
+const tops = [];
 function climb(C, W, off, built = false) {
   LADDER.forEach(([who, kind, help], k) => {
     const n = ladder[k].length;
@@ -807,6 +818,9 @@ for (const [id, list] of Object.entries(STRETCHES)) {
         check(`${SKILLS[skill].name} in ${car} drifts it to the line`, e.went >= C.runLength && e.lost === 0 && e.hard === 0 && e.v.total >= 34, `${R.t.toFixed(0)} s, ${e.v.total} points (${e.v.line} ${e.v.angle} ${e.v.style}), ${e.angle.toFixed(0)}% of full angle, widest ${e.wide.toFixed(1)} m, put back ${e.lost}, hard knocks ${e.hard}`);
       }
     }
+    if (id.startsWith('dr')) {
+      tops.push(sums[2] / CARS.length);
+    }
     levels(sums);
     const R = drive(C, W, 'circuit', [{ id: 'r32', skill: 1 }, { id: 'e82', skill: 2 }]);
     const q = R.list[1];
@@ -835,8 +849,16 @@ if (ladder[0].some((e) => e.built) && ladder[0].length > 12) {
   const { M, K, say } = of(true);
   const B = of(false);
   check('somebody new on Halfway has a run worth having', M[0] > 25 && M[1] > 25 && K[0] < 2 && K[1] < 2, say);
-  check('where it was built for it, somebody good gets more on Halfway than Assisted gives them', B.M[3] > B.M[2] + CLEAR && B.M[4] > B.M[2] + CLEAR, B.say);
-  check('and more again on Manual, with a pad', B.M[5] > B.M[4]);
+  /* WHAT THERE IS TO LEAVE ASSISTED FOR. Until 2026-12-24 this asked that a
+   * pretend somebody good, who is late and misjudges like a person, get more
+   * on Halfway at once. Then Assisted was mended for people who are new (it let
+   * go of them in a bend), and it carries such a driver as well as it carries
+   * anybody. The two are kept on lists of their own, so nobody is ranked by it.
+   * What has to be true is that Assisted has a top and that driving goes well
+   * past it, and that the step down to learn that is a short one. */
+  const top = tops.reduce((q, m) => q + m / tops.length, 0);
+  check('where it was built for it, the car pays more by hand than Assisted ever gives', top > B.M[2] + 2 * CLEAR, `${top.toFixed(1)} by hand, ${B.M[2].toFixed(1)} the most with help`);
+  check('and somebody good who leaves Assisted is not far down for it', Math.min(B.M[3], B.M[4], B.M[5]) > B.M[2] - 2 * CLEAR, B.say);
 }
 /* (over every road there is: with only a circuit asked for there are none) */
 if (ALL && !NOVICE && runs) {

@@ -13,6 +13,12 @@
  *   k.struck(0, e, ms, film)       what ./drive.js knows of a touch
  *   k.play(ms)                     the film has got to here
  *
+ * A FRIEND'S CAR in a room is driven on their page, and all that comes over the
+ * wire is where it is. `feel(g, dt, now)` says when it must have hit something:
+ * it lost more speed at once than tyres can take off it, and a moment later it
+ * had still lost it. A wire that hangs and catches up looks like a crash and
+ * then a miracle, and that is not one.
+ *
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -40,6 +46,67 @@ const SLID = 4;
 /* A free drive goes on for as long as anybody likes: what a car hit before it
  * was last made whole is let go of past this many. */
 const KEEP = 120;
+
+/* m/s2, three times what tyres can do; the least that was lost, m/s; and how
+ * long it has to stay lost, ms */
+const JOLT = 48;
+const LOST = 2.5;
+const SURE = 300;
+
+export function feel(g, dt, now) {
+  const q = g.felt || (g.felt = {
+    vx: 0, vz: 0, fx: 0, fz: 0, on: false, hit: null, at: 0, deaf: 0, x: 0, z: 0,
+  });
+  const ax = g.vx - q.vx;
+  const az = g.vz - q.vz;
+  if (g.moved) {
+    /* put down here, and not driven here */
+    g.moved = false;
+    q.deaf = now + 1000;
+  }
+  if (now < q.deaf || !(dt > 0)) {
+    q.on = false;
+    q.hit = null;
+    q.vx = g.vx;
+    q.vz = g.vz;
+    return null;
+  }
+  const big = Math.sqrt(ax * ax + az * az) > JOLT * dt;
+  if (big && !q.on) {
+    q.on = true;
+    q.fx = q.vx;
+    q.fz = q.vz;
+  }
+  q.vx = g.vx;
+  q.vz = g.vz;
+  if (q.on && !big) {
+    q.on = false;
+    const dx = g.vx - q.fx;
+    const dz = g.vz - q.fz;
+    const l = Math.sqrt(dx * dx + dz * dz);
+    if (l > LOST && !q.hit) {
+      const nx = (dx * g.hx + dz * g.hz) / l;
+      const nz = (dz * g.hx - dx * g.hz) / l;
+      const m = Math.max(Math.abs(nx) / 2.2, Math.abs(nz));
+      q.at = now;
+      q.hit = {
+        x: -nx / m, z: -nz / m, nx, nz, hard: l * 0.8, scrape: Math.sqrt(g.vx * g.vx + g.vz * g.vz), dx, dz, fx: q.fx, fz: q.fz,
+      };
+    }
+  }
+  const h = q.hit;
+  if (Math.abs(g.x - q.x) + Math.abs(g.z - q.z) < 1e-3) {
+    /* not a millimetre in a frame is a wire that has said nothing */
+    q.at = now;
+  }
+  q.x = g.x;
+  q.z = g.z;
+  if (!h || now - q.at < SURE) {
+    return null;
+  }
+  q.hit = null;
+  return (g.vx - h.fx) * h.dx + (g.vz - h.fz) * h.dz > 0.6 * (h.dx * h.dx + h.dz * h.dz) ? h : null;
+}
 
 export class Crashes extends Knocks {
   constructor(cars, loose, floor) {

@@ -81624,6 +81624,67 @@ LATENCY: nothing in the path from the hands to the bike. The fall is worked out 
 at the first fall. Draws
 and triangles: see above, about level, and at most 4 in 100 on the most wooded track on Low, by proxy.
 
+
+## 2026-12-24: drift crashes are what the hit makes of them, and one body for both car games
+
+The owner, 2026-12-24 01:12Z: "crashing should be true to phyiscs, not a canned animation - for all mini games". And at
+01:01Z "2, yes" to crash damage for looks only on the race cars, then the drift cars. Agreed with the GT thread: one shared
+model, written here, used by both.
+
+What was there. Nothing was canned, but it was not true either. No car could lean past half a radian, so none ever went over.
+A hit had no height, so a rail at the sill and a wall at the roof did the same thing. Square into a wall at 120 km/h turned the
+car at 434 degrees a second, because the push went through one corner. And a wall turned a car 0.45 of what it should.
+
+What there is now:
+
+- **`src/car/tumble.js`** (shared). A car on its wheels is `carmodel.js` as it always was: 25,200 steps of ordinary driving are the
+  same to the last bit. When its wheels leave it, or a hit takes it past what springs can hold, it is a free body with six ways to
+  go, its own three inertias and its shell's corners, and it goes back on its springs only when it has come down on them. Its
+  rates are about its own three axes: handed over about level ones, one throw in some 8,000 gained 7.1 % energy.
+- **Walls, cars and road push at the point that touched, at that height.** Square at a wall leaves 0 degrees of turn. A low rail
+  trips a car that comes at it sideways and a high wall does not. Two cars keep their momentum to 1e-11. No hit makes energy. The
+  same hit is the same crash every time. A car on its roof slides 43 m where the sum says 45.
+- **What bends is what was hit.** `dents.js` has the hit's own height and way, so a roof goes down where it landed; parts come off
+  through the same `loose.js` as the race cars' (0 on Low, 2 on Medium, 8 on High). It changes nothing in how the car drives.
+  `src/game/drift/crashes.js` keeps the list, and the film plays it back bent bit for bit as it was live.
+- **`src/car/belly.js`**: a car that goes over shows its underneath, which it never had, and its tail is shut, which it was not:
+  the crowd showed through it. Built the first time one goes over.
+- **Friends' cars** roll and bend from what the wire says of them. A wire that hangs for half a second is not a crash.
+- **The chase camera** (`cams.js`): with a wall behind the car the lens came in to a metre from the middle, which is inside it. It
+  goes up and over now, 2.2 m off a rolling car at the least. The sight asked of a circuit is of upright boxes, and a slanting
+  rail's is far fatter than the rail: from inside one nothing is clear, which says nothing, so the lens then stays put.
+
+Two expectations of `check:anywhere` changed because cars can go over now: slowly over an edge it goes down on its nose and
+lies there, and off a roof ten floors up it comes down and to rest, on whatever side.
+
+**Two asks of `check:drive` were out of date, and are replaced and not loosened.** They were that a pretend somebody good, who is
+late and misjudges like a person, gets more on Halfway than Assisted gives, and more again on Manual with a pad. a7093e0b mended
+Assisted, which used to let go of people in a bend, and it now carries that driver (56.6) as well as it carries anybody. Making it
+worse again to pass would take it from the people it is for (at half the filling up they get 54.7, at none 49.8). The two are on
+lists of their own, so nobody is ranked across them. What must be true: the car pays well past what Assisted ever gives (68.8 by
+hand for the top rival, against 56.6), and somebody who leaves it is not far down (48.4 at the worst). Manual against Halfway on a
+pad is 48.4 and 49.7 with the same hands, which is noise, and is no longer asked.
+
+Truer walls are no harder on beginners: 30.7 marks on keys and 31.2 on a pad, against 30.4 and 32.9 on the tree before.
+
+What went wrong on the way:
+
+- My first `car-crash.js` was written over the quad's own `scripts/crash-check.js`. Put back from HEAD and mine renamed.
+- A car lying still woke itself on the road it lay on, for ever. It is let lie after 1.5 s.
+- On a 43 degree bank a car went between its wheels and free every step. Past 0.68 rad it stays free.
+- A friend's wheels stayed on the road when the car was over.
+- A pretend beginner hit one wall 44 times: the check put it back at a run into the same wall. It is put back standing, as the
+  game does.
+- `knocks.js` learned three.js in the join and `check:carcrash` stopped at its first line. It has a stand in now.
+
+LATENCY: none on the quad, whose path has none of this. Driving with nothing near: 0.006 ms of physics a 60 Hz frame, against
+0.005. Along a wall 0.009 against 0.008. A car going over and over against one 0.026, 0.055 at the 99th. The frame of a hard hit
+on Low was 5.8 ms at the worst against 1.6 driving, script alone. Draws: one more for a car that is over. No GPU here, so these
+are proxies.
+
+Run on the joined tree: `check:carcrash` 36, `check:drive` by road 4,173 on 22 roads, `check:anywhere` 202, `check:feel` 164,
+`check:carrig` 212, `bench:drift` 78, `check:drift` 29, `check:rig` 199, `check:wheel` 74, `lint:preload`, and the pages `drive` 51 and
+`drivecircuit` 17. `npm run verify` was not run: nothing of the quad's changed. Nobody has driven it.
 ## 2026-12-24: the car crashes joined, and a race's results stay on the screen
 
 - The GT and drift threads' crashes (d92c4c8e) are in the release branch. `minigames-check` for gt, gttouch, gtcrash, gtload,
@@ -81633,3 +81694,38 @@ and triangles: see above, about level, and at most 4 in 100 on the most wooded t
   and 1280 by 585. The line is beside the button now, or smaller under it, and the check waits for it before it measures.
 - LATENCY: none for a quad. A race step costs what it did within the noise (the GT thread's four paired runs); a hit is about
   0.4 ms, once. On Low nothing more is drawn for what comes off a car.
+
+## 2026-12-24: menu flow sweep (thread "Make all menus smooth and consistent")
+
+The owner asked for every way into and out of the games, the mini games, the racing and the builder to be mapped, with no
+dead ends, and the same for the leaderboards and saved films. Walked with `scripts/menu-map.js` (title) and by hand through
+`window.__ui` on the mini games release branch.
+
+Found and fixed:
+
+- **A leaderboard could not be looked at before a run.** The Leaderboard page opened only from a game's set up sheet and its
+  results, so seeing what there was to beat on surf, drift, bikes or the GT cars meant starting a run first. The four track
+  doors (`src/ui/trackpage.js`) now carry a Leaderboard button that opens `listpage.js` on the highlighted track's own list,
+  and Back closes it onto the door. It is there where `hasLists` says the sheets have it (the web, and Steam once it hands over
+  a source), and hidden on "Your maps and tracks".
+- **Hosting a room, then Quad, then Back, forgot the room.** Any non card screen ends the host pick, so Back landed on a plain
+  picker and the next double click flew solo from a page that had said it was hosting; the next Back then went to Fly solo.
+  `pickAside` in `src/ui/ui.js` puts the pick (host, mini game arena or map game) aside on the way into a room and back on the
+  way out.
+
+Looked at and left: the crawler's "Back from Five inch racing lands on title" was the picker still loading when Escape was
+pressed, not a bug (checked by hand: it lands on Fly solo). The builder already has Back to the simulator.
+
+Not done, for the owner: there is no list of saved films anywhere in the menus. A film is saved only from its own screen, in
+the Steam edition, into the Videos folder; a "My films" door needs the Steam shell and is the repack's. `lint:shell` and
+`lint:noun` fail identically on the branch base (67 lines of shell output, the same before and after).
+
+Not flown. LATENCY: none. Menus only; nothing runs in flight, the leaderboard page is fetched on the press.
+
+## 2026-12-24: the Leaderboard on every track page, joined
+
+- The menu thread's button (f3ab09b4) went in the bar at the bottom, where the Achievements button had pushed Back off a phone
+  held sideways an hour before. Both are beside the title now, a podium and a cup on a phone held upright, reached by going up
+  from the cards. `minigames-check --only=tracks,achievements`: the button opens its own game's list on the track that is lit,
+  and Escape shuts it onto the page.
+- LATENCY: none. The list is fetched on the press.

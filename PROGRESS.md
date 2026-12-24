@@ -81394,6 +81394,7 @@ additions a step in Manual only, nothing drawn.
 - Runs on a wheel with help go on the Assisted list, as anybody's do. They went on Manual's.
 - Manual on a wheel is as it was: the same rim, the same pull, no brakes helped.
 - WENT WRONG: the help read the rim's angle off the wheel itself, which is not there when a check or a bot has the car. It is read off what the car is given.
+- The page check on the race circuits now says Manual before its bot drives: the bot turns the front wheels, as a rim does, and the default help would steer over it.
 - Left: a beginner on a wheel on Halfway still scores 2. Holding a slide on a real rim is what has to be learnt, and Assisted is where they start.
 - `check:drive` asks every road that whoever steers into every bend on Assisted, by keys, a pad and a wheel, and somebody new on a wheel, meets no wall and does not spin: 4,106 over 22 roads. `check:wheel` has the cabinet at 30, 60 and 144 a second: 74.
 - LATENCY: none added. The hands are read when they were and the help is stepped where it was for a pad; nothing on the quad's path.

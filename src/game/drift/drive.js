@@ -2393,9 +2393,10 @@ export class Drive {
         I.brake = Math.max(I.brake, 0.35);
       }
     }
-    /* What the hands ask for, and what the car is given for it. A real wheel is
-     * the driver's own; anything else holds an angle (./hold.js), and what help
-     * there is stands behind that (./help.js). Backing up is only ever steered. */
+    /* What the hands ask for, and what the car is given for it. With no help
+     * a real wheel is the driver's own; anything else holds an angle
+     * (./hold.js). What help there is stands behind either (./help.js).
+     * Backing up is only ever steered. */
     const rim = typeof I.rim === 'number';
     const help = this.state === 'run' && me.car.gear >= 0 ? this.prefs.help : false;
     const own = (rim && !help) || me.car.gear < 0;

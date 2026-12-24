@@ -84515,3 +84515,11 @@ shows at three tracks on High.
   car for the tenth of a second it lives (`src/car/fx.js`; only the drift game has flames).
 
 Latency: none added, the same quads with another number in them. Not run: `npm run verify`.
+
+## 2026-12-24 20:41Z, the drift game, round 34: the whole car on the set up page
+
+- In a window of 1280 by 720 the page takes three fifths, and the car beside it had its tail under the page and its nose off the screen as it turned. What
+  stands to one side of a lens is drawn longer than in the middle, and the distance did not count that (`sit` in `src/game/drift/drive.js`). Looked at from
+  twelve sides on seven tracks: whole from all of them. A post by the start line passes in front of it for a moment at three of them, as one did before.
+
+Latency: none, it is the page before a run. Not run: `npm run verify`.

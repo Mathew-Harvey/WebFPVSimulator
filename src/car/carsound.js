@@ -161,6 +161,51 @@ export const VOICES = {
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
+/* What is worked out once and played by whoever has that engine: a loop is
+ * some milliseconds of sums, and a car heard going by is made as it comes. */
+const made = new WeakMap();
+function kept(ctx, what, make) {
+  let all = made.get(ctx);
+  if (!all) {
+    all = new Map();
+    made.set(ctx, all);
+  }
+  let b = all.get(what);
+  if (!b) {
+    b = make();
+    all.set(what, b);
+  }
+  return b;
+}
+const loopOf = (ctx, name, rpm) => kept(ctx, `${name}:${rpm}`, () => engineLoop(ctx, rpm, VOICES[name] || VOICES.six));
+/* noise for the rest, from a fixed seed */
+const noiseOf = (ctx) => kept(ctx, 'noise', () => {
+  const N = ctx.sampleRate * 2;
+  const buf = ctx.createBuffer(1, N, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let s = 24631;
+  for (let i = 0; i < N; i += 1) {
+    s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+    d[i] = (s / 0x3fffffff) - 1;
+  }
+  return buf;
+});
+
+/* The next thing a car with this voice will want that is not made yet, made:
+ * one a call, for a moment when nobody is flying. False when it is all there. */
+export function ready(ctx, name) {
+  const all = made.get(ctx);
+  if (!all || !all.has('noise')) {
+    noiseOf(ctx);
+    return true;
+  }
+  const rpm = LAYERS.slice(1).find((q) => !all.has(`${name}:${q}`));
+  if (rpm) {
+    loopOf(ctx, name, rpm);
+  }
+  return Boolean(rpm);
+}
+
 export class CarSound {
   constructor(audio, { voice = 'six', lite = false, redline = 7800, level = 1 } = {}) {
     this.audio = audio;
@@ -199,7 +244,6 @@ export class CarSound {
     } else {
       this.out.connect(A.preMaster);
     }
-    const V = VOICES[this.voiceName] || VOICES.six;
     /* the engine: three loops into one filter and one soft clip */
     this.tone = keep(ctx.createBiquadFilter());
     this.tone.type = 'lowpass';
@@ -219,7 +263,7 @@ export class CarSound {
     this.engine.connect(this.out);
     this.loops = (this.lite ? LAYERS.slice(1) : LAYERS).map((rpm) => {
       const src = keep(ctx.createBufferSource());
-      src.buffer = engineLoop(ctx, rpm, V);
+      src.buffer = loopOf(ctx, this.voiceName, rpm);
       src.loop = true;
       const g = keep(ctx.createGain());
       g.gain.value = 0;
@@ -228,15 +272,7 @@ export class CarSound {
       src.start();
       return { src, g, rpm };
     });
-    /* noise for the rest, from a fixed seed */
-    const N = ctx.sampleRate * 2;
-    const buf = ctx.createBuffer(1, N, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    let s = 24631;
-    for (let i = 0; i < N; i += 1) {
-      s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
-      d[i] = (s / 0x3fffffff) - 1;
-    }
+    const buf = noiseOf(ctx);
     this.noise = buf;
     const voice = (type, hz, q, rate) => {
       const f = keep(ctx.createBiquadFilter());

@@ -28,6 +28,8 @@
 import * as THREE from 'three';
 import { DrawnCar, POSE, P, isOver, lerpPose } from '../../car/drawncar.js';
 import { DRIFT_KITS, kitCar } from '../../car/cars-drift.js';
+import { DRIFT_CARS } from '../../car/specs-drift.js';
+import { Flypast, PassingCar } from '../../car/passing.js';
 import { CarFx, smokeIn } from '../../car/fx.js';
 import { feel } from './crashes.js';
 import { isDriftCar, driftRoadOf } from './course.js';
@@ -437,7 +439,7 @@ export function attachDrive(map, { traffic, look, carSet, doc, quality, low = nu
   const guests = new Guests(carSet.group, light);
   const K = map.colliders;
   const fxOf = () => carSet.fx;
-  return {
+  const dh = {
     kind: 'drift',
     /* the map's own id comes after it is built (src/maps/drift/index.js) */
     get id() {
@@ -465,8 +467,20 @@ export function attachDrive(map, { traffic, look, carSet, doc, quality, low = nu
     guest: (id, pose, handle, now, kit) => guests.put(id, pose, handle, now, fxOf, kit),
     sweep: (now) => guests.sweep(now),
     play: () => Promise.all([import('./drive.js'), import('./trim.js')]).then(([m, t]) => t.dressed(m.Drive, map.id)),
-    dispose: () => guests.dispose(),
+    /* a film of them is heard as well as seen, and so is flying by them */
+    passing: (audio, level) => new PassingCar(audio, (k) => {
+      const c = carSet.drawn[k] ? carSet.drawn[k].drawn : guests.list[k - carSet.drawn.length].car;
+      const s = DRIFT_CARS[c.body.id] || DRIFT_CARS.r32;
+      return { voice: s.voice, redline: s.redline };
+    }, level),
+    past: null,
+    dispose() {
+      this.past.dispose();
+      guests.dispose();
+    },
   };
+  dh.past = new Flypast(dh);
+  return dh;
 }
 
 /*

@@ -40,6 +40,7 @@ import { HOURS } from '../../maps/gtring/hours.js';
 import { blink } from '../../maps/gtring/cars.js';
 import { BOT_ID_FIRST } from '../../net/roombots.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
+import { AssistChip } from '../../ui/assistchip.js';
 import { SetupSheet, make, press, resultActs } from '../../ui/gamesheet.js';
 import { closePadRow, openPadRow, padRowKey } from '../../ui/padkeys.js';
 import { GT_RINGS, mapById } from '../../maps/registry.js';
@@ -257,6 +258,9 @@ export class GtGame {
     this.wheel = new Wheel();
     this.nowhere = new Nowhere();
     this.hud = root ? new Hud(root) : null;
+    if (this.hud) {
+      this.hud.assists = new AssistChip(this.hud.race, (d) => this.assist(d));
+    }
     this.cam = [0, 0, 0, 0, 0, 1];
     this.quat = new THREE.Quaternion();
     this.useQuat = false;
@@ -510,11 +514,13 @@ export class GtGame {
       });
     }
     rows.push({
-      name: 'Help',
+      name: 'Assists',
       value: HELP[p.help].name,
+      level: [HELP.length - 1 - p.help, HELP.length - 1],
       small: HELP[p.help].about,
+      keep: true,
       turn: (d) => {
-        p.help = turn(HELP, p.help, d);
+        p.help = clamp(p.help - Math.sign(d), 0, HELP.length - 1);
       },
     }, {
       name: 'Gears',
@@ -526,7 +532,7 @@ export class GtGame {
     const w = this.device;
     const set = Boolean(w && w.ready);
     if (!this.hasTouch || set || this.hands.pad()) {
-      rows.push(controlsRow(this.rig, w, () => this.controls()));
+      rows.push({ ...controlsRow(this.rig, w, () => this.controls()), keep: true });
     }
     if (set || !this.hasTouch) {
       rows.push(seatRow(() => this.controls(null, 'view')));
@@ -783,7 +789,7 @@ export class GtGame {
     }
     this.sheet = new SetupSheet(this.hud.box, () => this.setting(), {
       turned: () => this.changed(),
-      first: ['Lap', 'Track', 'Car', 'Paint', 'Help'],
+      first: ['Lap', 'Track', 'Car', 'Paint', 'Assists', 'Controls'],
     });
     if (at !== null) {
       this.sheet.at = at;
@@ -1113,6 +1119,7 @@ export class GtGame {
     if (this.hud) {
       const H = this.hud;
       H.race.hidden = false;
+      this.chipped();
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
       /* a first drive has the lesson and not these */
@@ -1149,10 +1156,10 @@ export class GtGame {
 
   /* The controls for the hands there are, at the foot of the set up page. */
   keysText() {
-    const more = 'V camera, C look back, R back on the track, M help, G ghost.';
+    const more = 'V camera, C look back, R back on the track, M and N assists, G ghost.';
     const c = this.rig.cfg;
     const kind = drivenWith(this.rig, this.device);
-    const on = this.rig.hints(kind, 'view', 'back', 'restart', 'help', 'ghost', 'pause');
+    const on = this.rig.hints(kind, 'view', 'back', 'restart', 'help', 'less', 'ghost', 'pause');
     if (OWN[kind] && (kind === 'stick' || this.rig.changed(kind))) {
       return `${OWN[kind]}\n${on}`;
     }
@@ -1282,6 +1289,7 @@ export class GtGame {
       }
       if (this.hands.who !== this.lastWho) {
         this.lastWho = this.hands.who;
+        this.chipped();
         if (this.tipMs > 0 && H) {
           H.tip.textContent = says(this.tips());
         }
@@ -2264,7 +2272,9 @@ export class GtGame {
     cam[1] = p[P.y] + 1.35 + 0.25 * Math.sin(this.spinAt * 0.11);
     cam[2] = p[P.z] + dz * r;
     cam[3] = p[P.x];
-    cam[4] = p[P.y] + 0.62;
+    /* (lower in a window that is nearly square, where the plan of the track
+     * would lie over the half of it) */
+    cam[4] = p[P.y] + (window.innerWidth > window.innerHeight * 1.72 ? 0.62 : 1.14);
     cam[5] = p[P.z];
     this.useQuat = false;
     this.shift = 0.4;
@@ -2403,6 +2413,11 @@ export class GtGame {
       if (on) {
         dress(this.cockpit);
       }
+    }
+    /* its own screen says the gear and the speed, till the wheel is turned over
+     * it: on the glass they are small, and off the car's own name */
+    if (this.hud) {
+      this.hud.flag('seat', this.hud.dash, 'is-seat', on && this.cockpit.screen.visible);
     }
   }
 
@@ -3153,8 +3168,8 @@ export class GtGame {
       this.toggleSteady();
       return true;
     }
-    if (code === 'KeyM') {
-      this.toggleMode();
+    if (code === 'KeyM' || code === 'KeyN') {
+      this.assist(code === 'KeyM' ? 1 : -1);
       return true;
     }
     return false;
@@ -3207,8 +3222,32 @@ export class GtGame {
 
   /* the pause page's rows: the help, the line on the road, the ghost */
   toggleMode() {
-    this.prefs.help = (this.prefs.help + 1) % HELP.length;
+    this.setHelp((this.prefs.help + 1) % HELP.length);
+  }
+
+  /* One more assist or one fewer, on the road. */
+  assist(d) {
+    const to = clamp(this.prefs.help - d, 0, HELP.length - 1);
+    if (to === this.prefs.help) {
+      this.say(d > 0 ? 'That is all the assists there are' : 'Every assist is off already');
+      return;
+    }
+    this.setHelp(to);
+  }
+
+  /* What the chip on the road says (src/ui/assistchip.js). */
+  chipped() {
+    if (this.hud) {
+      const { who } = this.hands;
+      const n = HELP.length - 1;
+      this.hud.assists.set(n - this.prefs.help, n, HELP[this.prefs.help].name, who === 'touch' ? ['', ''] : ['less', 'help'].map((id) => this.rig.word(id, who === 'radio' || !who ? 'keys' : who)));
+    }
+  }
+
+  setHelp(to) {
+    this.prefs.help = to;
     this.save();
+    this.chipped();
     if (this.race && this.driving) {
       this.helpWith(this.player.model);
       /* the lap it was changed on is neither one thing nor the other */

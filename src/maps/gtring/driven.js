@@ -80,6 +80,40 @@ function table(points, top, lateral, gone) {
   return { n, points, s, v, t, length: s[n], lap: t[n] };
 }
 
+/* A line driven after another, `by`, made point for point like it: the car on
+ * it is where the leader was as long ago as `gap` metres and `more` seconds
+ * take at the speed there. So a pair keeps its distance through the slow of a
+ * bend and the fast of a straight, and a line that is shorter round one never
+ * closes it. */
+function following(l, by, { gap, more }) {
+  const { n } = l;
+  const g = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) {
+    /* (where there is no road a line goes by at 90) */
+    g[i] = gap / Math.min(by.v[i], 34) + more;
+  }
+  /* a driver is not a rod: it is made up and lost over a car or two's length */
+  const w = Math.max(1, Math.round((8 * n) / by.length));
+  const late = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) {
+    for (let q = -w; q <= w; q += 1) {
+      late[i] += g[(i + q + n) % n] / (2 * w + 1);
+    }
+  }
+  const t = new Float64Array(n + 1);
+  const v = new Float64Array(n + 1);
+  for (let i = 0; i < n; i += 1) {
+    t[i] = by.t[i] + late[i] - late[0];
+  }
+  t[n] = by.lap;
+  for (let i = 0; i < n; i += 1) {
+    const h = (i + n - 1) % n;
+    v[i] = (l.s[h + 1] - l.s[h] + l.s[i + 1] - l.s[i]) / (t[h + 1] - t[h] + t[i + 1] - t[i]);
+  }
+  v[n] = v[0];
+  return { ...l, v, t, lap: by.lap, by, late: late[0] };
+}
+
 /*
  * `traffic` is ./movers.js's. Returns
  *   poses(clock, out)        every car at `clock`, ms, into what
@@ -90,6 +124,11 @@ export function drivenOf(traffic, slots) {
   const lines = traffic.roads.map((r) => {
     const { topSpeed, lateral } = traffic.vehicles.find((v) => v.road === r.index) || traffic.vehicles[0];
     return Object.assign(table(r.points, topSpeed, lateral, r.gone), { slide: r.slide || null, gone: r.gone || null });
+  });
+  traffic.roads.forEach((r, i) => {
+    if (r.after) {
+      lines[i] = following(lines[i], lines[r.after.road], r.after);
+    }
   });
   /* one lap time for them all, so a pack is a pack at midnight too */
   const lap = lines.reduce((a, l) => a + l.lap, 0) / lines.length;
@@ -108,7 +147,7 @@ export function drivenOf(traffic, slots) {
   };
   const cars = traffic.vehicles.map((v) => {
     const l = lines[v.road];
-    return { slot: v.slot, l, rate: l.lap / lap / 1000, from: when(l, v.offset), hint: 0, length: v.length, width: v.width, height: v.height };
+    return { slot: v.slot, l, rate: l.lap / lap / 1000, from: l.by ? when(l.by, v.offset) - l.late : when(l, v.offset), hint: 0, length: v.length, width: v.width, height: v.height };
   });
   function pose(c, clock, o) {
     const { l } = c;
@@ -138,7 +177,7 @@ export function drivenOf(traffic, slots) {
     const g = (l.v[i + 1] - l.v[i]) / (l.t[i + 1] - l.t[i]);
     const ds = l.v[i] * dt + 0.5 * g * dt * dt;
     const len = l.s[i + 1] - l.s[i];
-    const u = ds / len;
+    const u = ds / (l.by ? 0.5 * (l.v[i] + l.v[i + 1]) * (l.t[i + 1] - l.t[i]) : len);
     const v = l.v[i] + g * dt;
     /* the way it is going turns from the bend at one point to the next's */
     let hx = (b.x - d.x) * (1 - u) + (e.x - a.x) * u;
@@ -147,7 +186,7 @@ export function drivenOf(traffic, slots) {
     hx *= m;
     hz *= m;
     const speed = v * c.rate * 1000;
-    o.on = !(l.gone && l.gone[i]);
+    o.on = !(l.gone && (l.gone[i] || l.gone[(i + 1) % l.n]));
     o.x = a.x + (b.x - a.x) * u;
     o.y = a.y + (b.y - a.y) * u;
     o.z = a.z + (b.z - a.z) * u;
@@ -167,7 +206,7 @@ export function drivenOf(traffic, slots) {
     o.vy = ((b.y - a.y) / len) * speed;
     o.vz = hz * speed;
     o.speed = speed;
-    o.distance = laps * l.length + l.s[i] + ds;
+    o.distance = laps * l.length + l.s[i] + (l.by ? u * len : ds);
     const ax = b.x - a.x;
     const az = b.z - a.z;
     const bx = e.x - b.x;
@@ -192,17 +231,8 @@ export function drivenOf(traffic, slots) {
     }
     return o;
   }
-  const at = {};
-  const NEAR = 14;
-  const PER = 3;
   return {
     lap,
-    count: cars.length,
-    base: slots - 2 * PER,
-    slots: 2 * PER,
-    doubles: 9,
-    /* the lens asks the cars themselves how near they are (map.carGap) */
-    gapAt: () => Infinity,
     poses(clock, out) {
       for (let m = 0; m < out.length; m += 1) {
         out[m].on = false;
@@ -211,6 +241,24 @@ export function drivenOf(traffic, slots) {
         pose(c, clock, out[c.slot]);
       }
     },
+    ...boxesOf(cars, pose, slots),
+  };
+}
+
+/* How the craft meets cars that are placed by the clock, wherever `pose` has
+ * them (./filmed.js has its own): the two nearest of them as three boxes each,
+ * in the last of the module's slots. */
+export function boxesOf(cars, pose, slots) {
+  const at = {};
+  const NEAR = 14;
+  const PER = 3;
+  return {
+    count: cars.length,
+    base: slots - 2 * PER,
+    slots: 2 * PER,
+    doubles: 9,
+    /* the lens asks the cars themselves how near they are (map.carGap) */
+    gapAt: () => Infinity,
     seat(clock, x, y, z, out) {
       let n = 0;
       for (let q = 0; q < cars.length && n < 2 * PER; q += 1) {

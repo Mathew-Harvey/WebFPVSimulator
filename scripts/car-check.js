@@ -296,7 +296,7 @@ function seat(car, p) {
 }
 
 /* One car and its bot round a road, or two of them, one behind the other. */
-function drive(C, W, off, cars, seconds = 130) {
+function drive(C, W, off, cars, seconds = Math.max(130, C.runLength / 5)) {
   /* two of them drive by their own numbers, the one ahead being whoever a
    * player is and not a rival who has been told how good to be (chaseOf) */
   const list = cars.map(({

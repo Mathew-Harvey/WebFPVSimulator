@@ -1,0 +1,194 @@
+/*
+ * filmed-check.js: that the drift cars a quad films are cars. They are put
+ * where they are by the clock and not driven, so nothing but this says that
+ * one is never inside another, that a pair is a pair and not two cars, and
+ * that the smoke they leave gets to the card that draws it: both were wrong
+ * until the owner flew it (2026-12-24), and no check could see either.
+ *
+ *   node scripts/filmed-check.js           npm run check:filmed
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { register } from 'node:module';
+import { readdirSync, readFileSync } from 'node:fs';
+
+/* three.js comes off the page's own import map and nothing is drawn here, so
+ * a stand in answers to its names. A buffer is the one thing in it that is
+ * real: it keeps the ranges it was told to send. */
+const names = new Set();
+for (const dir of ['src/car/', 'src/game/drift/', 'src/render/', 'src/maps/built/', 'src/maps/gtring/']) {
+  const at = new URL(`../${dir}`, import.meta.url);
+  for (const f of readdirSync(at).filter((n) => n.endsWith('.js'))) {
+    for (const [, n] of readFileSync(new URL(f, at), 'utf8').matchAll(/\bTHREE\.(\w+)/g)) {
+      names.add(n);
+    }
+  }
+}
+const REAL = ['BufferAttribute', 'InstancedBufferAttribute', 'Mesh'];
+const STAND = `const N = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : (k === Symbol.iterator ? function* () {} : (k === 'prototype' ? t.prototype : N))), set: () => true, apply: () => N, construct: () => N });
+export class BufferAttribute { constructor(array, n) { this.array = array; this.size = n; this.version = 0; this.updateRanges = []; } setUsage() {} clearUpdateRanges() { this.updateRanges = []; } addUpdateRange(start, count) { this.updateRanges.push({ start, count }); } set needsUpdate(v) { this.version += 1; } }
+export class InstancedBufferAttribute extends BufferAttribute {}
+export class Mesh { constructor() { this.visible = true; this.geometry = { setDrawRange: (a, n) => { this.most = n; } }; } }
+export { ${[...names].filter((k) => !REAL.includes(k)).map((k) => `N as ${k}`).join(', ')} };`;
+register(`data:text/javascript,${encodeURIComponent(`export async function resolve(name, context, next) {
+  return name === 'three' ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(STAND)}`)}, shortCircuit: true } : next(name, context);
+}`)}`);
+const { drivenOf } = await import('../src/maps/gtring/driven.js');
+const { pick } = await import('../src/maps/gtring/course.js');
+const { slidersOf } = await import('../src/maps/gtring/sliders.js');
+const { VENUES } = await import('../src/maps/gtring/venues.js');
+const { CarFx } = await import('../src/car/fx.js');
+
+let passed = 0;
+let failed = 0;
+function check(name, ok, said = '') {
+  passed += ok ? 1 : 0;
+  failed += ok ? 0 : 1;
+  console.log(`  ${ok ? 'pass' : 'FAIL'}  ${name}${said ? `: ${said}` : ''}`);
+}
+
+/* How far apart two boxes of a car's length and width are, m, along the line
+ * that parts them best; below 0 is how deep one is in the other. */
+function apart(a, b, L, W) {
+  let most = -Infinity;
+  for (const q of [a, b]) {
+    for (const [x, z] of [[q.hx, q.hz], [-q.hz, q.hx]]) {
+      const reach = (o) => (L * Math.abs(o.hx * x + o.hz * z) + W * Math.abs(-o.hz * x + o.hx * z)) / 2;
+      most = Math.max(most, Math.abs((b.x - a.x) * x + (b.z - a.z) * z) - reach(a) - reach(b));
+    }
+  }
+  return most;
+}
+
+console.log('the pairs that go round to be filmed');
+for (const [id, map] of Object.entries(VENUES)) {
+  pick(map, map.real ? (await map.real()).default : null);
+  const { traffic, riders } = slidersOf();
+  const D = drivenOf(traffic, 16);
+  const P = Array.from({ length: 16 }, () => ({}));
+  const { length, width } = traffic.vehicles[0];
+  let least = Infinity;
+  let at = '';
+  let near = 0;
+  let far = 0;
+  let n = 0;
+  let jump = 0;
+  const was = riders.map(() => ({ x: 0, z: 0, on: false }));
+  for (let t = 0; t < D.lap * 1000; t += 20) {
+    D.poses(t, P);
+    for (let i = 0; i < riders.length; i += 1) {
+      const a = P[i];
+      /* a car goes as far as its speed says it does (the pass has two ends, and
+       * past them, out of sight, a car is hurried back) */
+      if (a.on && was[i].on && a.speed < 33.2) {
+        jump = Math.max(jump, Math.abs(Math.hypot(a.x - was[i].x, a.z - was[i].z) - a.speed * 0.02));
+      }
+      was[i].x = a.x;
+      was[i].z = a.z;
+      was[i].on = a.on;
+      for (let k = i + 1; k < riders.length && a.on; k += 1) {
+        const b = P[k];
+        if (b.on && Math.abs(a.y - b.y) < 2) {
+          const d = apart(a, b, length, width);
+          if (d < least) {
+            least = d;
+            at = `${riders[i].name} and ${riders[k].name} at ${(t / 1000).toFixed(1)} s`;
+          }
+        }
+      }
+    }
+    const [a, b] = P;
+    if (a.on && b.on) {
+      const d = apart(a, b, length, width);
+      near += d < 4 ? 1 : 0;
+      far = Math.max(far, d);
+      n += 1;
+    }
+  }
+  check(`${id}: no car is inside another, all the way round`, least > 0.25, `${least.toFixed(2)} m at the nearest, ${at}`);
+  check(`${id}: and a pair is one, close where it is slow`, near / n > 0.3 && far < 22, `within 4 m for ${((near / n) * 100).toFixed(0)}% of the lap, ${far.toFixed(1)} m at the most`);
+  check(`${id}: each goes as fast as it says`, jump < 0.12, `${(jump * 100).toFixed(1)} cm out in a fiftieth of a second at worst`);
+}
+
+/*
+ * THE SMOKE. What the card has is what it was sent, and a picture sends what
+ * a buffer's ranges name since the last. After every picture the card is to
+ * have every puff that was made before the last frame(), whichever way round
+ * the game calls the two, and with frames of the game that no picture came of.
+ */
+console.log('what a tyre leaves gets to the card');
+for (const [name, order] of [['a driver\'s, made before the frame is asked for', ['from', 'frame', 'draw']], ['a filmed car\'s, made after it', ['frame', 'from', 'draw']], ['a filmed car\'s, two frames to a picture', ['frame', 'from', 'frame', 'from', 'draw']]]) {
+  const fx = new CarFx({ most: 60, skids: true });
+  const all = [fx.born, fx.go, fx.look, fx.tint, fx.sPos, fx.sDark];
+  const card = all.map((a) => ({ data: a.array.slice(), version: 0 }));
+  let now = 0;
+  let x = 0;
+  let missing = 0;
+  let most = 0;
+  let road = 0;
+  /* a pose sliding at 15 m/s, both tyres smoking (src/car/drawncar.js P) */
+  const { P: AT, POSE } = await import('../src/car/drawncar.js');
+  const pose = new Float32Array(POSE);
+  pose[AT.hx] = 1;
+  pose[AT.slip] = 0.6;
+  pose[AT.speed] = 15;
+  pose[AT.vx] = 15;
+  pose[AT.smokeL] = 1;
+  pose[AT.smokeR] = 1;
+  const body = { axleR: -1.3, axleF: 1.3, wheel: { width: 0.25, r: 0.3 } };
+  const owed = { puffs: 0, ribs: 0 };
+  for (let n = 0; n < 600; n += 1) {
+    for (const what of order) {
+      if (what === 'frame') {
+        now += 16;
+        fx.frame(now);
+        owed.puffs = fx.next;
+        owed.ribs = fx.sNext;
+      } else if (what === 'from') {
+        x += 15 * 0.016;
+        pose[AT.x] = x;
+        fx.from(1, pose, body, 0.016);
+      } else {
+        all.forEach((a, i) => {
+          const visible = i > 3 || fx.mesh.visible;
+          if (visible && a.version !== card[i].version) {
+            for (const r of a.updateRanges.length ? a.updateRanges : [{ start: 0, count: a.array.length }]) {
+              card[i].data.set(a.array.subarray(r.start, r.start + r.count), r.start);
+            }
+            a.updateRanges = [];
+            card[i].version = a.version;
+          }
+        });
+        if (fx.mesh.visible) {
+          fx.mesh.onAfterRender();
+        }
+        fx.sMesh.onAfterRender();
+      }
+    }
+    if (n > 5) {
+      const i = ((owed.puffs - 1 + fx.most) % fx.most) * 4;
+      missing += card[0].data[i + 3] === fx.born.array[i + 3] ? 0 : 1;
+      most += 1;
+      const q = (owed.ribs + 1400 - 1) % 1400;
+      road += card[4].data[q * 12] === fx.sPos.array[q * 12] ? 0 : 1;
+    }
+  }
+  check(name, missing === 0 && road === 0, `${missing} of ${most} pictures without the newest puff, ${road} without the newest mark on the road`);
+}
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

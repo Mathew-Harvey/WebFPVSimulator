@@ -308,19 +308,22 @@ export class Cams {
     const hx = p[3];
     const hz = p[4];
     const C = this.cam;
-    const x = 0.62;
+    /* far enough on that it is a road with a bonnet under it and not a
+     * bonnet with a road over it */
+    const x = 0.95;
+    const up = 1.2;
     C[0] = p[0] + hx * x;
-    C[1] = p[1] + 1.12 + p[5] * x + Math.sin(this.t * 40) * 0.012 * this.shake;
+    C[1] = p[1] + up + p[5] * x + Math.sin(this.t * 40) * 0.012 * this.shake;
     C[2] = p[2] + hz * x;
     this.useQuat = true;
-    this.e.set(-0.045 + p[5] * 0.7, -this.yaw - Math.PI / 2, -p[6] * 0.7);
+    this.e.set(-0.03 + p[5] * 0.7, -this.yaw - Math.PI / 2, -p[6] * 0.7);
     this.quat.setFromEuler(this.e);
     C[3] = C[0] + Math.cos(this.yaw) * 8;
     C[4] = C[1];
     C[5] = C[2] + Math.sin(this.yaw) * 8;
     this.fov = 66 + 12 * clamp(p[21] / 34, 0, 1);
     if (this.gone) {
-      this.within(p, x, 1.12, 0, -0.045);
+      this.within(p, x, up, 0, -0.03);
     }
   }
 

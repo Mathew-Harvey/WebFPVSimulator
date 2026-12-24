@@ -96,7 +96,10 @@ export const ACTIONS = [
     id: 'restart', group: 'On the road', name: 'Start again', names: { gt: 'Back on the track' }, code: 'KeyR', keys: ['KeyR'], pad: [{ button: 8 }], padGt: [{ button: 12 }], usual: { button: 5 },
   },
   {
-    id: 'help', group: 'On the road', name: 'Help on and off', names: { gt: 'How much help' }, code: 'KeyM', keys: ['KeyM'],
+    id: 'help', group: 'On the road', name: 'More assists', code: 'KeyM', keys: ['KeyM'], pad: [{ button: 15 }],
+  },
+  {
+    id: 'less', group: 'On the road', name: 'Fewer assists', code: 'KeyN', keys: ['KeyN'], pad: [{ button: 14 }],
   },
   {
     id: 'steady', group: 'On the road', name: 'Automatic gears', names: { gt: 'Racing line' }, code: 'KeyL', keys: ['KeyL'],
@@ -758,7 +761,7 @@ export class Rig {
       o[id] = this.value(this.padBinds(id), L) > 0.5;
       any = any || o[id];
     }
-    for (const id of ['up', 'down', 'view', 'restart', 'help', 'steady', 'ghost', 'wide', 'near', 'pause']) {
+    for (const id of ['up', 'down', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'wide', 'near', 'pause']) {
       const on = this.value(this.padBinds(id), L) > 0.5;
       if (id === 'view') {
         o.view = on;
@@ -802,7 +805,7 @@ export class Rig {
       o[id] = valueOf(B[id], L) > 0.5;
       any = any || o[id];
     }
-    for (const id of ['up', 'down', 'view', 'restart', 'help', 'steady', 'ghost', 'wide', 'near', 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack']) {
+    for (const id of ['up', 'down', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'wide', 'near', 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack']) {
       this.edge('stick', id, valueOf(B[id], L) > 0.5);
     }
     o.moved = any;

@@ -40,7 +40,6 @@
 
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
-import { uploadTraffic } from '../built/traffic.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sendAll } from '../../render/sendall.js';
 import { applyLook } from '../../render/look.js';
@@ -55,7 +54,7 @@ import { drawBalls, drawRocks } from '../downhill/nature.js';
 import { skinOf, wornOf } from '../downhill/skin.js';
 import { drawWindows } from '../downhill/windows.js';
 import { buildCrowd } from '../downhill/crowd.js';
-import { PassingCar } from '../../car/passing.js';
+import { Flypast, PassingCar } from '../../car/passing.js';
 import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
 import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
@@ -81,6 +80,7 @@ import { treeMeshes } from './trees.js';
 import { woodMeshes } from './woods.js';
 import { moversOf } from './movers.js';
 import { drivenOf } from './driven.js';
+import { filmedOf } from './filmed.js';
 import { venueWorks } from './venue.js';
 import { litCars } from './venuenight.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
@@ -339,7 +339,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   });
   const leaves = leafy();
   const leavesFar = leafy();
-  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, ...(V ? { square: V.square, ...set.woods.reach?.[tier], pictures: shell.renderer, tops: B.tops } : {}) }) : null;
+  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, pictures: V && low ? null : shell.renderer, ...(V ? { square: V.square, ...set.woods.reach?.[tier], tops: B.tops } : {}) }) : null;
   const woods = wood ? wood.group : new THREE.Group();
   woods.name = 'woods';
   if (!wood) {
@@ -428,14 +428,11 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.scene.add(cars.group);
   map.traffic = M.traffic;
   map.restKeepOut = null;
-  if (set.real) {
-    /* too long for the module's own roads: see ./driven.js */
-    map.driven = drivenOf(M.traffic, MOVER_SLOTS);
-    map.sails = map.driven;
-    map.uploadTraffic = () => ({ vehicles: map.driven.count, problems: [] });
-  } else {
-    map.uploadTraffic = (sim) => uploadTraffic(sim, M.traffic);
-  }
+  /* placed here by the clock, and not by the physics module: the race that was
+   * run for the camera (./filmed.js), or a drift place's pairs (./driven.js) */
+  map.driven = V ? drivenOf(M.traffic, MOVER_SLOTS) : filmedOf((await set.film()).default, MOVER_SLOTS);
+  map.sails = map.driven;
+  map.uploadTraffic = () => ({ vehicles: map.driven.count, problems: [] });
   map.chaseCars = () => [];
   map.poseCars = (prev, curr, alpha, now) => cars.place(prev, curr, alpha, now);
   map.carTick = (n, poses) => cars.emit(n, poses);
@@ -528,6 +525,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const baseDispose = map.dispose;
   map.dispose = () => {
     gone = true;
+    map.downhill.past.dispose();
     if (map.downhill.drifters) {
       map.downhill.drifters.dispose();
     }
@@ -611,6 +609,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   };
   let asked = false;
   let gone = false;
+  let busyAt = -1e9;
   const clear = sightOf(parts, G);
   map.downhill = {
     /* which cars are driven here: the race's, or the drift cars
@@ -666,22 +665,32 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       if (this.drifters) {
         this.drifters.sweep(now);
       }
+      if (!V) {
+        /* a friend has the road: the race that is filmed is put away, and for
+         * a few seconds after, for one who is only changing cars */
+        if (cars.guests.some((g) => g.on) || (this.drifters && this.drifters.guests.list.some((g) => g.on))) {
+          busyAt = now;
+        }
+        map.driven.away = now - busyAt < 4000;
+      }
     },
     drifters: null,
     /* a film of them is heard as well as seen (../../game/reel.js) */
-    passing: (audio) => new PassingCar(audio, (k) => {
+    passing: (audio, level) => new PassingCar(audio, (k) => {
       if (V) {
         return cars.voiceOf(k);
       }
       const spec = GT3_CARS[cars.entries[k].car];
       return { voice: GT3_VOICE[spec.engine], redline: spec.redline };
-    }),
+    }, level),
     /* whoever else in the room is at the wheel, for the race */
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
     veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
+  /* and heard by whoever is filming them, while they do */
+  map.downhill.past = new Flypast(map.downhill);
   map.attract = {
     path: liftOver(lapTour(C), clear), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,
   };

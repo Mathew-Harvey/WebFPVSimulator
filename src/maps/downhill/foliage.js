@@ -212,21 +212,47 @@ function drawSpray(h) {
   h.frond(...at(0.8), -Math.PI / 2, 118, 20, 0.52, 8);
 }
 
-/* A tuft of leaves: a loose round of them, dark behind and light in front. */
+/* A tuft of leaves: what hangs on the end of a branch. Not one round of them
+ * pointing out from a middle, which reads as a pom-pom, but nine or ten
+ * sprigs, each lying its own way and drooping, dark under itself and light on
+ * top: so a crown is masses of light and shade with leaves for an edge. */
 function drawTuft(h, maple) {
-  for (const [n, k, v, l] of [[70, 0.94, 0.16, 60], [52, 0.88, 0.36, 54], [34, 0.7, 0.54, 50]]) {
-    for (let i = 0; i < n; i += 1) {
-      const a = i * 2.39996 + h.r(0.6);
-      const r = Math.sqrt((i + 0.5) / n) * k * 208;
-      const x = S / 2 + Math.cos(a) * r;
-      const y = S / 2 + Math.sin(a) * r * 0.92 - (v - 0.3) * 40;
-      const t = v + h.r(-0.08, 0.1);
-      if (maple) {
-        h.star(x, y, a + h.r(-0.7, 0.7), l * h.r(0.5, 0.68), t, 2.2);
-      } else {
-        /* they hang: outward and down */
-        const turn = Math.atan2(Math.sin(a) + 0.55, Math.cos(a)) + h.r(-0.5, 0.5);
-        h.leaf(x - Math.cos(turn) * l * 0.4, y - Math.sin(turn) * l * 0.4, turn, l * h.r(0.8, 1.15), l * 0.2, t, 2.2);
+  const sprigs = [];
+  for (let i = 0; i < 11; i += 1) {
+    const a = i * 2.39996 + h.r(-0.5, 0.5);
+    const r = Math.sqrt((i + 0.35) / 11) * h.r(104, 146);
+    sprigs.push([S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r * 0.86 - 14, h.r(54, 82), h.r(-0.9, 0.9), h.r(-0.05, 0.06)]);
+  }
+  /* what is behind all of them, only seen between */
+  for (let i = 0; i < 46; i += 1) {
+    const a = i * 2.39996;
+    const r = Math.sqrt((i + 0.5) / 46) * 168;
+    const x = S / 2 + Math.cos(a) * r;
+    const y = S / 2 + Math.sin(a) * r * 0.9;
+    if (maple) {
+      h.star(x, y, h.r(TAU), h.r(28, 38), 0.13, 1.6);
+    } else {
+      h.leaf(x, y, h.r(0.2, 2.9), h.r(44, 62), 12, 0.13, 1.6);
+    }
+  }
+  /* the low ones first: each lies over the one under it */
+  sprigs.sort((a, b) => b[1] - a[1]);
+  for (const [x, y, r, lean, tone] of sprigs) {
+    for (const [n, k, v, up] of [[17, 1.12, 0.2, -0.2], [14, 0.92, 0.38, 0.06], [9, 0.62, 0.58, 0.4]]) {
+      for (let i = 0; i < n; i += 1) {
+        const a = i * 2.39996 + h.r(1);
+        const d = Math.sqrt((i + 0.5) / n) * k * r;
+        const px = x + Math.cos(a) * d * 1.2;
+        const py = y + Math.sin(a) * d * 0.8 - up * r * 0.7;
+        const t = v + tone + h.r(-0.05, 0.07);
+        if (maple) {
+          h.star(px, py, Math.PI / 2 + lean + h.r(-0.8, 0.8), h.r(20, 31), t, v < 0.3 ? 2.4 : 0.9);
+        } else {
+          /* the leaves of one sprig lie together: down, and its own way */
+          const turn = Math.PI / 2 - lean * 0.9 - Math.cos(a) * 0.62 + h.r(-0.3, 0.3);
+          const l = h.r(32, 50);
+          h.leaf(px - Math.cos(turn) * l * 0.4, py - Math.sin(turn) * l * 0.4, turn, l, l * 0.21, t, v < 0.3 ? 2.4 : 0.9);
+        }
       }
     }
   }
@@ -518,7 +544,7 @@ const TURNED = (shadow) => `
       vec3 x = vec3( viewMatrix[ 0 ][ 0 ], viewMatrix[ 1 ][ 0 ], viewMatrix[ 2 ][ 0 ] );` : `vec3 z = normalize( cameraPosition - dhAt );
       vec3 x = normalize( vec3( z.z, 0.0001, - z.x ) );`}
       vec3 y = cross( z, x );
-      float a = fract( dot( position, vec3( 3.17, 5.71, 7.93 ) ) ) * 1.6 - 0.8;
+      float a = fract( dot( position, vec3( 3.17, 5.71, 7.93 ) ) ) * 1.2 - 0.6;
       if ( dhLeaf.z > ${(LAYER.hang - 0.5).toFixed(1)} ) a *= 0.3;
       a += 0.09 * sin( uDhTime * 2.1 + position.x * 3.0 + dhOwn * 9.0 );
       vec2 q = ( dhLeaf.xy - 0.5 ) * dhLeaf.w * dhK;
@@ -585,7 +611,7 @@ void main() {
   float g = sqrt( vDhSun4.w );
   g = g * g * ( 0.35 + 0.6 * g );
   col = mix( col, mix( fogColor, uDhSunAir, g ), vDhAirA );
-  gl_FragColor = vec4( col, mix( 1.0, ${GRASS_CODE.toFixed(2)}, leaf ) );
+  gl_FragColor = vec4( col, mix( 1.0, ${GRASS_CODE.toFixed(2)}, max( leaf, step( 0.2, vDhLayer - dhLy ) ) ) );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -813,14 +839,16 @@ class Shape {
     }
   }
 
-  /* What is dark in the middle of a tree, and hides the far side of it. */
+  /* What is dark in the middle of a tree, and hides the far side of it. It is
+   * leaves too deep in to tell apart, so the pen lifts at it as at a leaf:
+   * the layer's third of a step over says which (PAINT). */
   core(x, y, z, r, h, c, sides, cone) {
     const base = this.n;
     const rings = cone ? [[0, 1], [1, 0.04]] : [[-0.72, 0.6], [0.1, 1], [0.8, 0.5]];
     for (const [t, k] of rings) {
       for (let i = 0; i < sides; i += 1) {
         const a = (i / sides) * TAU;
-        this.put([x + Math.cos(a) * r * k, y + t * h, z + Math.sin(a) * r * k], [Math.cos(a), 0.3, Math.sin(a)], c, i / sides, t, LAYER.bark);
+        this.put([x + Math.cos(a) * r * k, y + t * h, z + Math.sin(a) * r * k], [Math.cos(a), 0.3, Math.sin(a)], c, i / sides, t, LAYER.bark + 0.3);
       }
     }
     for (let j = 0; j + 1 < rings.length; j += 1) {
@@ -922,8 +950,8 @@ function conifer(q, h, k, fine, R) {
       q.stem([[p[0], p[1], p[2], w * 0.2], [p[0] + Math.cos(a) * l, p[1] - l * 0.22, p[2] + Math.sin(a) * l, w * 0.05]], 3, bark.map((c) => c * 0.8), 1);
     }
   }
-  const dark = shade(k.rgb, 0.05).map((c) => c * 0.62);
-  q.core(lean * 0.3, h * (from + 0.06), lean * 0.2, reach * 0.24, h * (0.8 - from), dark, 6, true);
+  const dark = shade(k.rgb, 0.16);
+  q.core(lean * 0.3, h * (from + 0.06), lean * 0.2, reach * 0.17, h * (0.8 - from), dark, 6, true);
   const levels = fine ? 19 : 13;
   for (let i = 0; i < levels; i += 1) {
     /* closer together toward the top, where the boughs are short */
@@ -931,13 +959,14 @@ function conifer(q, h, k, fine, R) {
     const u = 1 - t ** 1.45;
     const apart = ((1 - from) * h * 1.45 * t ** 0.45) / levels;
     const y = from + (1 - from) * (u * 0.95);
-    const p = on(y);
     /* widest a little way up: the lowest are old and shaded out */
     const len = reach * (1 - u) ** 0.74 * (u < 0.12 ? 0.78 + 1.8 * u : 1) + h * 0.016;
     const n = Math.max(3, Math.round((fine ? 5.6 : 4) * (1 - 0.4 * u)));
     const spin = i * 2.39996 + R(40 + i) * 1.2;
     for (let j = 0; j < n; j += 1) {
       const v = hash(i, j, k.seed + 5);
+      /* each off the stem at its own height: all at one is a stack of plates */
+      const p = on(Math.min(0.97, y + (0.95 * apart * (hash(i, j, k.seed + 21) - 0.5)) / h));
       const a = spin + ((j + 0.7 * (v - 0.5)) / n) * TAU;
       const l = len * (0.8 + 0.42 * hash(i, j, k.seed + 9)) * (fine ? 1 : 1.08);
       const rise = -0.36 + 0.95 * u + 0.24 * (v - 0.5);
@@ -972,7 +1001,7 @@ function broad(q, h, k, fine, R) {
   const hub = [lean, h * 0.64, lean * 0.5];
   const n = fine ? 10 : 6;
   const layer = k.maple ? LAYER.maple : LAYER.leaf;
-  const dark = shade(k.rgb, 0.05).map((c) => c * 0.62);
+  const dark = shade(k.rgb, 0.2);
   const lobes = [];
   for (let i = 0; i < n; i += 1) {
     /* round the middle in a spiral from the top down, none underneath */
@@ -994,12 +1023,12 @@ function broad(q, h, k, fine, R) {
     }
   });
   for (const b of lobes) {
-    q.core(b.x, b.y, b.z, b.r * 0.52, b.r * 0.42, dark, 6, false);
+    q.core(b.x, b.y + b.r * 0.06, b.z, b.r * 0.42, b.r * 0.34, dark, 6, false);
   }
   const m = fine ? 13 : 8;
   lobes.forEach((b, i) => {
     for (let j = 0; j < m; j += 1) {
-      const dy = 0.96 - (j / (m - 1)) * 1.62;
+      const dy = 0.96 - (j / (m - 1)) * 1.86;
       const e = Math.sqrt(Math.max(0, 1 - dy * dy));
       const a = j * 2.39996 + i * 1.7 + R(5) * 6;
       const d = [Math.cos(a) * e, dy, Math.sin(a) * e];
@@ -1016,7 +1045,7 @@ function broad(q, h, k, fine, R) {
 function clump(q, h, k, fine, R) {
   const rx = h * k.wide;
   const n = fine ? 15 : 9;
-  q.core(0, h * 0.46, 0, rx * 0.5, h * 0.26, shade(k.rgb, 0.05).map((c) => c * 0.62), 6, false);
+  q.core(0, h * 0.46, 0, rx * 0.5, h * 0.26, shade(k.rgb, 0.2), 6, false);
   for (let j = 0; j < n; j += 1) {
     const dy = 0.96 - (j / (n - 1)) * 1.8;
     const e = Math.sqrt(Math.max(0, 1 - dy * dy));

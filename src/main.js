@@ -2744,9 +2744,10 @@ export async function boot({ loading, bootStart, mapId }) {
    * dogfight with ribbons for guns and runs through everything below. */
   let fightMods = null;
   const fightLib = {
-    dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null,
+    dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null, trap: null,
   };
   let fightKind = 'dogfight';
+  let trapLaunch = new URLSearchParams(window.location.search).get('trap') || '';
   /* The room game being played, 'ribbon' (RibbonRoom) or 'dogfight'
    * (DogfightRoom), which the room plays rather than the pilot's own
    * rules, or '' for the pilot's own. */
@@ -2769,7 +2770,7 @@ export async function boot({ loading, bootStart, mapId }) {
     fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz, ride);
   };
   const fightHuds = {
-    dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null,
+    dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null, trap: null,
   };
   let fightLoading = false;
   let fightGame = null;
@@ -3037,6 +3038,14 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Once a frame, before anything reads the game: on, off, a new map or
    * new rules. */
   function syncDogfight() {
+    /* Quad Trap's FLY half from the address while it has no card on the
+     * Mini games page: ?trap=fly (or =rookie, =ace for the gunners' skill),
+     * asked for once, when the pilot is flying a map. */
+    if (trapLaunch && !ui.dogfight && mapReady && ui.screen === 'flight') {
+      const skill = trapLaunch === 'rookie' || trapLaunch === 'ace' ? trapLaunch : 'pilot';
+      ui.dogfight = { game: 'trap', mode: 'fly', skill, round: 'full' };
+      trapLaunch = '';
+    }
     /* A ribbon cutting or dogfight room on this world plays its game
      * whatever the pilot was doing; any other room plays no game of this
      * kind. */
@@ -3063,7 +3072,7 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       return;
     }
-    const kind = rules.game === 'ribbon' || rules.game === 'goats' || rules.game === 'drift' || rules.game === 'ball' || rules.game === 'infected' ? rules.game : 'dogfight';
+    const kind = rules.game === 'ribbon' || rules.game === 'goats' || rules.game === 'drift' || rules.game === 'ball' || rules.game === 'infected' || rules.game === 'trap' ? rules.game : 'dogfight';
     /* The rules as text only when the object is a new one: a string a
      * frame for as long as a fight lasts is garbage, and a collection is a
      * hitch. */
@@ -3115,6 +3124,11 @@ export async function boot({ loading, bootStart, mapId }) {
           ? Promise.all([import('./game/goatround.js'), import('./ui/herdhud.js'), import('./game/dogfight.js'), import('./render/dogfight.js'), import('./game/goatroom.js')])
             .then(([game, hud, base, render, room]) => ({
               ...base, ...game, Game: game.GoatRound, View: render.DogfightView, feedFraction: render.feedFraction, Hud: hud.HerdHud, kicker: 'Goat herding', GoatRoom: room.GoatRoom,
+            }))
+          : kind === 'trap'
+          ? Promise.all([import('./game/trapround.js'), import('./ui/traphud.js'), import('./game/dogfight.js'), import('./render/trapfly.js'), import('./render/dogfight.js')])
+            .then(([game, hud, base, render, baseRender]) => ({
+              ...base, ...game, Game: game.TrapRound, View: render.TrapFlyView, feedFraction: baseRender.feedFraction, Hud: hud.TrapHud, kicker: 'Quad Trap',
             }))
           : kind === 'ribbon'
           ? Promise.all([import('./game/ribbons.js'), import('./render/ribbons.js'), import('./ui/ribbonhud.js'), import('./game/dogfight.js'), import('./render/dogfight.js')])
@@ -16355,6 +16369,8 @@ export async function boot({ loading, bootStart, mapId }) {
       && !(fightGame && fightGame.ballRules)
       /* Infected too: RUN! and HOLD are where the guide's lines were. */
       && !(fightGame && fightGame.infRules)
+      /* Quad Trap's FLY has its own words too: take off, then the count. */
+      && !(fightGame && fightGame.trapRules)
       && !crashflipOn
       && !turtleRecover
       && lastUpz >= 0

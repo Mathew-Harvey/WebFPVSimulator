@@ -82019,3 +82019,55 @@ LATENCY: no change. Menu pages only; nothing here runs in flight.
   gttrack and afterpause, `check:pagemonkey`, `check:lists`, `check:mapboard`, `check:roompick` and `lint:board`. On the whole of
   it, menu, frontdoor and afterpause again, `lint:preload`, `lint:i18n`, undefined names, and `npm run verify`, 18 of 18 that can run
   here. LATENCY: none added, it is all menus.
+
+## 2026-12-24: Quad Trap, stage 1 (shoot it), branch `claude/quad-trap`
+
+- The owner, 05:56Z: "what would it take to make the game work in vr and add a clay shooting mini game except instead of clay
+  disks you shoot or fly quads?"; 06:03Z, on the proposal: "build the quad trap" (and VR for the Steam game, which is the
+  thread "Build VR mode for the Steam game": a headset is another hand on the same game, see below). Not for the mini games
+  release: cut from its branch `claude/project-thread-gmg7wi` (f4758fd) so it sits beside the four, nothing of the release touched.
+- Built: `src/game/quadtrap.js`, the whole game as a pure module (SHOOT and FLY both), `scripts/trap-selftest.js` (49 checks),
+  `src/render/trapview.js`, the page `src/trap/index.html` + `src/trap/range.js`, `scripts/trap-check.js` (the real page in
+  headless Chromium), `npm run check:trap`. Open `/src/trap/index.html` on a served checkout. `?auto=1&skill=&quads=&round=`.
+- SHOOT: a pump gun (six shells, 24 pellets, a choke, drag so a pellet is good for about 60 m), a trap call "Pull!" and singles,
+  pairs and trios as the round goes. Whoop (small, twitchy, pays most), five inch (fast), cinewhoop (big, slow), freestyle (flinches
+  from a barrel aimed at it). Doubles and a streak multiplier. Grade S to D from the share broken. A scripted shooter who knows
+  where a quad is going breaks 48 of 52, so the game is winnable; the selftest holds that.
+- FLY is in the game module and tested (three gunners on the line, two pellets pop you, three lives, progress and close calls
+  pay, a finish line) but NOT wired to the flying shell yet: it needs the pilot's pose and a range to fly in. Next stage.
+- THE JOIN WITH VR: the game takes one aim object each 10 ms step (`ox,oy,oz,dx,dy,dz,fire,pump,reload`, Y up, the firing line at
+  the origin looking down +Z) and, in FLY, the pilot's quad. It draws and reads nothing else. The headset thread builds its range
+  to `RANGE` in the module and fills the same object from a controller ray. Sent to that thread 06:0xZ.
+- Not wired into the Mini games menu: a new card moves the menu checks and the pixel baselines on a branch the owner is testing.
+  It is one `GATE_GAMES` entry and an action once he has played it.
+- Quest 3 note from the sizing: the screen page runs the game on its own clock (accumulator, 10 ms steps), never a frame's time.
+- LATENCY: none for the flight loop. The game is a separate page and a separate module; nothing in `src/main.js`, the plant, the
+  input path or any existing page changed (only `src/fresh.js`'s generated module list and `package.json`'s script).
+  Page cost, proxy only (software renderer, no GPU): about 40 draw calls, no shadow maps, no post pass, a step is a few hundred
+  multiplies. A real machine's Input to screen reading is not applicable to this page.
+- What went wrong: the first choke and 18 pellets broke 10 of 57 for a perfect aim, a game nobody could win; 24 pellets, a tighter
+  denser pattern and a 24 m/s five inch put it at 48 of 52. The quads were a few pixels wide at 45 m: they are drawn 2.2 times
+  their hit radius with a ring round them, and the hit is still the game's.
+- Checks run this turn: `node scripts/trap-selftest.js` 49 passed, `node scripts/trap-check.js` 12 passed (real page, headless
+  Chromium, software GL), `npm run lint:preload` 2 passed. Not run: `npm run verify` (nothing it covers changed), the menu checks
+  (no menu changed), a fly on a real GPU, a phone, a pad, a headset.
+
+## 2026-12-24: Quad Trap, stage 2 (fly it), branch `claude/quad-trap`
+
+- The coordinator relayed 06:16Z: wire the fly half now, keep it out of the release.
+- FLY is on ANY map: three gunners stand on a ring round the take off point (14 m out where that is free ground, nearer or further
+  where it is not, never in a solid), shoot at your quad, do not shoot through the map or at a quad still on the ground. Two
+  pellets pop you, three lives, progress outward, close calls and a "through" line pay, shield after a pop. The round starts on take
+  off. Files: `src/game/trapround.js` (the shell's round contract, frames converted at the edge), `src/render/trapfly.js`
+  (gunners, pellets, bursts), `src/ui/traphud.js` (the dogfight's HUD with the weapons off). `src/game/quadtrap.js` gained
+  `blocked`, `gunners`, `centre`, `finishR` and radial progress (was z progress on the range).
+- LAUNCH while it has no Mini games card: `/index.html?map=<id>&craft=5inch&fly=1&trap=fly` (`trap=rookie|fly|ace` picks the gunners).
+- `src/main.js`: a `trap` kind in the fight loader (one branch), the launcher in syncDogfight, and one line so the first flight's
+  guide leaves the screen to the round. Nothing in the flight loop, the plant or the input path changed.
+- LATENCY: no change to the flight loop. While a round runs: 10 ms feeds of a handful of multiplies (about 30 us on this machine,
+  proxy, not measured on a GPU), about 12 figure meshes plus three instanced meshes, no shadows, every program linked at attach.
+  Never loaded unless the round is chosen.
+- Checks: `node scripts/trap-selftest.js` 60 passed (adds the adapter on a world 3.5 world units to a metre, walls, grounded quad),
+  `node scripts/trap-check.js` 12, `node scripts/trap-fly-check.js` on the park map (real shell, real plant) 10 passed,
+  `npm run lint:preload`. Not run: `npm run verify`, the menu checks (no menu touched), `check:ball` (the loader chain it shares
+  was edited by one branch), a fly on a GPU, a phone, a pad, a headset.

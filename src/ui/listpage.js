@@ -260,12 +260,6 @@ export function openLists({ list = '', way = 'assist' } = {}) {
         say('Reading the list');
       } else if (got.away) {
         say(got.away);
-        const again = make('div', 'gs-acts');
-        again.append(press('Try again', () => {
-          known.delete(keyOf());
-          look();
-        }));
-        body.rows.append(again);
       } else if (!part || !part.rows.length) {
         say(scopes[at.scope][0] === 'friends' ? 'None of your friends is on this list yet.' : 'Nobody has posted here yet.');
         if (!locked(game, l.track)) {
@@ -303,6 +297,8 @@ export function openLists({ list = '', way = 'assist' } = {}) {
       }
       known.set(key, got);
       if (off && key === keyOf()) {
+        /* the sheet's own buttons change with it (Try again) */
+        sheet.draw();
         paint();
       }
     };
@@ -311,9 +307,23 @@ export function openLists({ list = '', way = 'assist' } = {}) {
       const l = now();
       const shut1 = locked(game, l.track);
       const back = { label: 'Back', act: shut };
+      /* A board that did not answer can be asked again. It is a button of
+       * the sheet's and not of the list's, so the arrows and a pad reach it:
+       * one drawn inside the list was a mouse's alone. */
+      const got = known.get(keyOf());
+      const retry = got && got.away ? [{
+        label: 'Try again',
+        act: () => {
+          known.delete(keyOf());
+          sheet.draw();
+          look();
+        },
+      }] : [];
       return {
         tag: GAMES[game],
         title: 'Leaderboard',
+        /* Back is the only way off a list: see gamesheet.js `leave`. */
+        leave: false,
         locked: shut1,
         rows: [
           {
@@ -328,7 +338,7 @@ export function openLists({ list = '', way = 'assist' } = {}) {
           }] : []),
         ],
         go: shut1 ? { label: LOCKED_GO, act: () => offer({ game, track: l.track, free: false }) } : back,
-        more: shut1 ? [back] : [],
+        more: shut1 ? [...retry, back] : retry,
       };
     };
     off = lay('Leaderboard', (page) => {

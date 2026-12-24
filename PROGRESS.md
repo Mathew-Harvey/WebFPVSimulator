@@ -81933,3 +81933,18 @@ LATENCY: none added. Nothing here runs in flight.
 - Asked whether solid roofs, rocks and cliffs at four surf spots may cost under 0.001 ms a frame beside one, timed without a
   graphics card, the owner said "yes" (04:01Z). That settles the rise for main. It is not the word to push to main, which
   is still held.
+
+## 2026-12-24: every option in every menu, played through
+
+The owner, 04:02Z: "i don' thtink you need to fly it, you need to play though every option in every menu and ensure all the
+uiux logic is perfect that is how you weilsl review this". The pages were driven by a throwaway script that presses every row
+and takes a picture, with a pretend gamepad where the pad matters.
+
+- The Leaderboard opened from a track door or a set up page carried a "Leave" button. From a track door it did nothing, and
+  from a set up page it quit the game. A page that lies over another has only Back now (`leave: false` on a SetupSheet).
+- "Try again" on a leaderboard that did not answer was drawn inside the list, where a stick or an arrow key could not reach
+  it. It is a button beside Back now.
+- On "How do you want to play?" a gamepad could not get down to Join and could not type a code into the box. Down from the
+  friends card reaches Join, and Join with an empty box goes on to the Join page, which has the pad's letters.
+
+LATENCY: no change. Menu pages only; nothing here runs in flight.

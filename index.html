@@ -3062,8 +3062,15 @@
       .is-bike .ride-best { white-space: pre-line; line-height: 1.3; margin-top: 3px; }
       .ride-split { font: 900 italic 15px/1.3 var(--ui-font); }
       .ride-split:empty { display: none; }
-      .ride-split.is-up { color: #0c7a56; }
-      .ride-split.is-down { color: #b3292a; }
+      /* the split as the television has it: a tag in green or in red, that
+         jumps up as it comes and settles under the clock */
+      .ride-split.is-up, .ride-split.is-down { width: max-content; margin: 5px 0 1px -4px; padding: 2px 10px 3px 8px; color: var(--cream); background: #0c7a56; transform-origin: 0 0; }
+      .ride-split.is-down { background: #b3292a; }
+      .ride-split.is-odd { animation: ride-split-a 1.5s both; }
+      .ride-split.is-even { animation: ride-split-b 1.5s both; }
+      @keyframes ride-split-a { 0% { transform: scale(.6); } 10%, 72% { transform: scale(1.55); } 100% { transform: none; } }
+      @keyframes ride-split-b { 0% { transform: scale(.6); } 10%, 72% { transform: scale(1.55); } 100% { transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .ride-split.is-odd, .ride-split.is-even { animation: none; } }
       .ride-gauge { position: absolute; right: 30px; bottom: 26px; text-align: right; color: var(--cream); transform: rotate(-3deg); }
       .ride-gauge b { font: 900 italic 84px/.8 var(--ui-font); font-variant-numeric: tabular-nums; -webkit-text-stroke: 8px var(--ri); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ri); }
       .ride-gauge span, .ride-gauge em { font: 900 italic 20px/1 var(--ui-font); -webkit-text-stroke: 5px var(--ri); paint-order: stroke fill; margin-left: 8px; }
@@ -3155,6 +3162,10 @@
         .surf-hud.is-eyes:not(.is-over) .ride-tip { bottom: auto; top: 40px; max-width: min(520px, 37vw); } .surf-hud.is-eyes:not(.is-over) .ride-flash { top: 24%; }
         /* the marks on the left and whoever got them on the right of them */
         @media not all and (pointer: coarse) { .surf-hud .surf-heat { left: 22px; bottom: 56px; transform: rotate(-1deg); } .surf-hud.is-over .ride-tip { left: 75%; bottom: 26px; } }
+        /* a wave that is over: the card says what the panel up there said, so
+         * the panel goes, and the shout and the advice stand down the left over
+         * it. What the sea is doing with them is the picture. */
+        @media not all and (pointer: coarse) { .surf-hud.surf-hud.is-over .ride-top { visibility: hidden; } .surf-hud.surf-hud.is-over .ride-flash { top: 72px; left: 26px; right: 50%; text-align: left; transform-origin: 0 0; } .surf-hud.surf-hud.is-over .surf-note { left: 22px; top: calc(86px + clamp(28px, 3.8vw, 56px)); max-width: min(560px, 46vw); transform: rotate(-1deg); text-align: left; } }
         /* and a shout goes under a card there is to read */
         .surf-hud.is-taught:not(.is-over) .ride-flash { top: 24%; }
         /* after a fall: what it was, what to do about it, and whoever fell, one under the other */
@@ -3276,6 +3287,9 @@
          Upright, everything on the results is a size smaller and the buttons
          stay at the foot of it whatever is above them. */
       @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 1; margin-top: 5px; font-size: 11px; line-height: 14px; } }
+      /* two buttons side by side with words in both: the longer went to two lines
+         and the results had to be scrolled */
+      @media (pointer: coarse) and (max-width: 800px) { .ride-done .ride-b-foot button { font-size: 12px; padding: 10px 6px; } }
       @media (pointer: coarse) and (orientation: landscape) and (max-width: 800px) { .is-bike .ride-tip { left: 224px; right: 52px; top: 62px; width: auto; max-width: none; padding: 7px 12px; transform: none; text-wrap: balance; } }
       @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) {
         .is-bike .ride-tip { left: 14px; right: 52px; width: auto; max-width: none; padding: 9px 12px; transform: none; text-wrap: balance; }

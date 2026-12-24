@@ -159,11 +159,11 @@ function readPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     return {
-      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), taught: Number(p.taught) || 0, ghost: p.ghost === true, cam: p.cam === 'chase' ? 'chase' : 'helmet', kit: Number.isInteger(p.kit) ? p.kit : 0,
+      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), taught: Number(p.taught) || 0, ghost: p.ghost === true, cam: p.cam === 'helmet' ? 'helmet' : 'chase', kit: Number.isInteger(p.kit) ? p.kit : 0,
       ...lessonPrefs(p),
     };
   } catch (e) {
-    return { mode: 'assist', steady: false, taught: 0, ghost: false, cam: 'helmet', kit: 0 };
+    return { mode: 'assist', steady: false, taught: 0, ghost: false, cam: 'chase', kit: 0 };
   }
 }
 function writePrefs(p) {
@@ -204,9 +204,14 @@ const FOV_HELMET = 88;
 /* where the rider's eye is on the bike, stood on it on the level */
 const EYE = [0.08, 1.5, 0];
 /* where the shoulders are from it as it looks: right, down and behind */
-const SHOULDERS = [0.3, -0.33, 0.1];
+const SHOULDERS = [0.27, -0.46, 0.06];
 const FOV_FAST = 9;
+/* how far to the side of a rider who has come off the lens stays, m */
+const FALL_BESIDE = 2.8;
 const FOV_CHASE = 68;
+/* a little nearer to somebody who is down: they lie flat, and at the wide end
+ * they were a smudge in the grass */
+const FOV_FALL = 56;
 const FOV_FRIEND = 78;
 const LENS_AHEAD = 0.6;
 /* How long a move of the lesson that nobody makes stays up, s: the hill is
@@ -963,7 +968,7 @@ export class Ride {
       } else if (n < 5) {
         const split = c.querySelector('.ride-split');
         split.textContent = n === 3 ? '-0.42' : '+0.42';
-        split.classList.add(n === 3 ? 'is-up' : 'is-down');
+        split.classList.add(...(n === 3 ? ['is-up', 'is-odd'] : ['is-down', 'is-even']));
       } else if (n === 5) {
         c.classList.add('is-push');
         c.querySelector('b').textContent = '48';
@@ -1085,7 +1090,8 @@ export class Ride {
           name: 'Assists',
           value: MODE_NAMES[this.mode],
           small: this.mode === 'assist' ? 'It brakes for the corners. You pick the line.' : 'The brakes and the line are both yours.',
-          turn: () => this.takeMode(this.mode === 'assist' ? 'manual' : 'assist'),
+          level: [this.mode === 'assist' ? 1 : 0, 1],
+          turn: (d) => this.takeMode(d > 0 ? 'assist' : 'manual'),
         },
         {
           name: 'Camera',
@@ -1244,6 +1250,7 @@ export class Ride {
     }
     this.armGhost();
     this.gi = 0;
+    this.beepMs = 0;
     this.held = true;
     if (this.hud) {
       this.hud.panel.hidden = true;
@@ -1463,6 +1470,24 @@ export class Ride {
     }
   }
 
+  /* THE START BEEPS, as at any race: four a second apart and a long one, for
+   * as long as somebody stands there. Nobody waits for them: the clock starts
+   * when the bike does, as it does on the hill. */
+  beeps(dt) {
+    if (this.state !== 'wait' || this.held || this.gateUntil || this.turns.held) {
+      this.beepMs = 0;
+      return;
+    }
+    const was = this.beepMs || 0;
+    this.beepMs = was + dt;
+    for (let i = 0; i < 5; i += 1) {
+      const at = 900 + i * 1000;
+      if (was < at && this.beepMs >= at && this.sound) {
+        this.sound.event('beep', i === 4 ? 1 : 0);
+      }
+    }
+  }
+
   frame(dtMs, ch, paused) {
     this.countdown();
     const st = this.read(ch);
@@ -1497,6 +1522,7 @@ export class Ride {
     }
     const m = this.model;
     if (!paused) {
+      this.beeps(dt);
       this.acc += dt / 1000;
       while (this.acc >= RIDE_STEP) {
         this.acc -= RIDE_STEP;
@@ -1613,6 +1639,8 @@ export class Ride {
       H.split.textContent = `${tr(this.marks[i].name)} ${was ? delta(this.clockMs - was) : fmt(this.clockMs, 2)}`;
       H.split.classList.toggle('is-up', Boolean(was) && this.clockMs < was);
       H.split.classList.toggle('is-down', Boolean(was) && this.clockMs >= was);
+      H.split.classList.toggle('is-odd', Boolean(was) && i % 2 === 1);
+      H.split.classList.toggle('is-even', Boolean(was) && i % 2 === 0);
     }
     if (this.sound) {
       this.sound.event('split', !was || this.clockMs < was ? 1 : 0);
@@ -1650,7 +1678,19 @@ export class Ride {
       if (this.sound) {
         this.sound.event('land', 0.8);
       }
+      this.jolt = 1;
       this.rumble(0.7, 0.9, 260);
+    } else if (what === 'brush') {
+      /* the boards: a knock through the bars, and the scrape goes on for as
+       * long as they are leant on */
+      this.say(trf('{0}!', tr(m.course.id === 'dhridge' ? 'Off the line' : 'Into the wall')), 600);
+      this.small = true;
+      this.jolt = 0.8;
+      L.sagV += 0.9;
+      if (this.sound) {
+        this.sound.event('thud', 0.7);
+      }
+      this.rumble(0.8, 0.6, 160);
     } else if (what === 'pump') {
       /* a "+" where the eyes are, and no more: it is one of forty */
       this.say('+', 360);
@@ -1878,7 +1918,10 @@ export class Ride {
     const into = -(on * 2.1 + m.bar * 0.06) * Math.min(1, m.v / 6);
     /* a flip the head goes round with, whole */
     const flip = p.flip || 0;
-    const pitch = p.pitch * 0.72 - HEAD_DOWN;
+    /* and up from the front wheel to where the corner goes, the more of it the
+     * further the bike is over: the bars tip up under a head that does not */
+    const over = Math.min(1, Math.abs(p.roll - (p.lay || 0)) / 0.7);
+    const pitch = p.pitch * 0.72 - HEAD_DOWN + 0.16 * over;
     /* A HEAD STAYS LEVEL while the bike goes over under it: a little of a lean,
      * and less of it the further that goes, so the hill never tips by more than
      * a head does. At a third of the lean it was twenty degrees in a corner,
@@ -1926,6 +1969,10 @@ export class Ride {
       const at = Math.max(-edge, Math.min(edge, m.d + out * EYE_LEAN)) - m.d;
       this.v3.x += p.hz * (at - out);
       this.v3.z -= p.hx * (at - out);
+      /* and stood up by as much as they are not over with it: an eye that went
+       * down with the bike looked along the arm on the high side */
+      const tall = EYE[1] * EYE[1];
+      this.v3.y += Math.sqrt(Math.max(0, tall - (out * EYE_LEAN) ** 2)) - Math.sqrt(Math.max(0, tall - out * out));
     }
     /* never into the ground, however the bike lies */
     const floor = this.dh.ground.floor(this.v3.x, this.v3.z) + 0.35;
@@ -1935,7 +1982,10 @@ export class Ride {
     this.cam[0] = this.v3.x;
     this.cam[1] = this.v3.y;
     this.cam[2] = this.v3.z;
-    this.e.set(L.pitch + flip + sy * 1.4 - L.dive * (this.steady ? 0.012 : 0.034), yaw + L.into - Math.PI / 2, L.roll + sr);
+    /* a knock: the head goes with it, and is back in a third of a second */
+    this.jolt = this.jolt > 0.02 ? this.jolt * Math.exp(-dt * 8) : 0;
+    const jar = this.jolt * (this.steady ? 0.3 : 1);
+    this.e.set(L.pitch + flip + sy * 1.4 - L.dive * (this.steady ? 0.012 : 0.034) + jar * 0.045 * Math.sin(this.jolt * 9), yaw + L.into - Math.PI / 2, L.roll + sr + jar * 0.075 * Math.sin(this.jolt * 14));
     this.quat.setFromEuler(this.e);
     /* THE ARMS COME IN FROM BESIDE THE EYE, wherever the lean has put it:
      * shoulders kept to the bike went through the lens in a corner */
@@ -2229,13 +2279,17 @@ export class Ride {
     const left = (A[0] - c.x) * c.hz - (A[2] - c.z) * c.hx;
     const edge = this.model.halfAt(on, legAt(this.course, on)) - 0.35;
     const to = Math.max(-edge, Math.min(edge, left - this.fallSide * 1.5));
-    const s = left - to;
-    const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.15, A[2] - p.hz * 2.4 + p.hx * s];
+    /* but where they have gone on down the hill it goes after them, over the
+     * tape: from the trail there was nothing to see but the brow they went
+     * over, and the tape across it. As high as the heads it goes between. */
+    const s = Math.max(-FALL_BESIDE, Math.min(FALL_BESIDE, left - to));
+    const gone = Math.max(0, Math.abs(left - to) - FALL_BESIDE);
+    const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.75 + Math.min(1, gone) * 0.8, A[2] - p.hz * 2.4 + p.hx * s];
     const a = 1 - Math.exp(-dt * 9);
     for (let k = 0; k < 3; k += 1) {
       this.camPos[k] += (w[k] - this.camPos[k]) * a;
     }
-    const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 0.8;
+    const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1.2 + Math.min(1, gone) * 1.2;
     this.camPos[1] = Math.max(this.camPos[1], floor);
     let u = 1;
     if (this.env.clear && L.fallT > 0.2) {
@@ -2257,7 +2311,7 @@ export class Ride {
     this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
     this.quat.slerp(this.fallQ, 1 - e * e * (3 - 2 * e));
     this.useQuat = true;
-    this.fov = this.fallFov + (FOV_CHASE - this.fallFov) * e;
+    this.fov = this.fallFov + (FOV_FALL - this.fallFov) * e;
     /* not from inside their own head on the way out of it */
     const dx = cam[0] - x;
     const dy = cam[1] - y;
@@ -2325,6 +2379,7 @@ export class Ride {
     /* a medal not had before is the news, and then a best */
     const won = medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0);
     this.say(won ? trf('{0}!', tr(MEDALS[medals - 1])) : (pb && was ? 'New best!' : 'Finish!'), 1700);
+    this.gain = `${fmt(ms, 2)}${was ? `  ${delta(ms - was.ms)}` : ''}`;
     if (this.sound) {
       if (won) {
         this.sound.event('medal', medals);

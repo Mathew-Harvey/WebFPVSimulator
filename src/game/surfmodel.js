@@ -251,6 +251,8 @@ const RUN_ON = 0.04;
 const RUN_KNEE = 6;
 /* What is left of a turn there is hardly any of, and how much of one is one. */
 const TURN_LEAST = 0.4;
+/* A nose this far round from the way the wave runs is looking at the white water. */
+const BACK = -0.15;
 const TURN_FULL = 1.4;
 /* A step in the face: how long the air is that it throws them into, before the
  * height of it, s, and how much a drop is worth for each one taken. */
@@ -387,6 +389,7 @@ export class SurfModel {
     this.climb = 0;
     this.held = 0;
     this.round = false;
+    this.came = false;
     this.quit = 0;
     this.hasten = 0;
     this.legs = 0;
@@ -408,7 +411,7 @@ export class SurfModel {
     this.drop = null;
     this.top = 0;
     this.turn = {
-      up: 0, yaw: 0, peak: 0, was: 0, by: 0,
+      up: 0, yaw: 0, peak: 0, was: 0, by: 0, back: 1, cut: false, waits: null,
     };
     /* how long a hand has been on it, and how long since one was; what has
      * been paid for */
@@ -1018,6 +1021,7 @@ export class SurfModel {
   }
 
   takeOff(S) {
+    this.counted();
     this.state = 'air';
     this.airMs = 0;
     this.spun = 0;
@@ -1351,12 +1355,20 @@ export class SurfModel {
     /* It goes round only with the room to: a hand still on the key that let
      * them down the first drop was turned back into the white water and was
      * off in four seconds, doing what the card said. */
-    this.round = this.held > 0 && this.tube === 0 && (this.round ? this.ph < -1.4 : this.held > 0.6 && this.ph < -2.2);
+    /* Round till they are looking at it, and from there the hand brings them
+     * back out along the wall: with the key still down it went on into the
+     * white water, and nobody ever had a cutback on Assisted that they rode
+     * away from. The next is another press. */
+    const been = this.round;
+    this.round = this.held > 0 && this.tube === 0 && (this.round ? this.ph < -1.4 && this.fz > -0.3 : this.held > 0.6 && this.ph < -2.2 && !this.came);
+    this.came = this.held > 0 && (this.came || (been && !this.round));
     const late = clamp((this.ph + 0.25) * 0.5, -0.5, 0.7);
     const line = this.trim(this.tube > 0 ? 0.34 : 0.42 + 0.16 * late, 0);
     let out = line;
     if (this.round) {
       out = -1;
+    } else if (this.came) {
+      out = line;
     } else if (a > 0.04) {
       const aim = this.nose(steer * (steer > 0 ? 1.15 : 1.25));
       const w = Math.min(1, a * 1.7);
@@ -1574,6 +1586,7 @@ export class SurfModel {
   }
 
   wipe(why) {
+    this.counted();
     const was = this.state;
     this.state = 'down';
     this.why = why;
@@ -1597,6 +1610,7 @@ export class SurfModel {
     if (this.state === 'out') {
       return;
     }
+    this.counted();
     this.ran();
     this.state = 'out';
     this.clean = clean;
@@ -1806,6 +1820,18 @@ export class SurfModel {
     });
   }
 
+  /* The turn that was waited for, given. */
+  counted() {
+    const Q = this.turn;
+    const W = Q.waits;
+    if (W) {
+      Q.waits = null;
+      Q.cut = W.name === 'Cutback';
+      this.score('turn', W.name, W.pts);
+      this.event = this.event || 'carve';
+    }
+  }
+
   /*
    * A turn is counted where the board stops going up the face and starts
    * down it, or the other way: how far it came round, how fast it was going,
@@ -1866,6 +1892,22 @@ export class SurfModel {
      * the key that sent them up still down */
     Q.by += this.yaw < 0 && this.want > -0.2 ? Math.abs(this.yaw) * dt : 0;
     Q.peak = Math.max(Q.peak, Math.abs(this.yaw) * Math.max(0, this.rel));
+    Q.back = Math.min(Q.back, this.fz);
+    /*
+     * A CUTBACK is known by how it ends, with the nose at the white water, and
+     * a turn is counted where it comes off the top: so one that is still going
+     * round is waited for, up to a second, and then it is said by its name.
+     */
+    const W = Q.waits;
+    if (W) {
+      W.for += dt;
+      if (this.fz < BACK) {
+        W.name = W.name === 'Tail slide' ? W.name : 'Cutback';
+      }
+      if (this.fz < BACK || W.for > 1 || this.yaw * W.way <= 0.5 || this.tube > 0) {
+        this.counted();
+      }
+    }
     const way = this.climb > 0.9 ? 1 : (this.climb < -0.9 ? -1 : 0);
     if (way && way !== Q.was) {
       const round = Math.abs(Q.yaw);
@@ -1877,19 +1919,23 @@ export class SurfModel {
         if (way < 0) {
           const crit = clamp((this.high - 0.4) / 0.4, 0, 1);
           const pts = (0.1 + 1.8 * crit) * (0.07 + 0.93 * near) * (0.2 + 0.8 * hard) * Math.min(1.5, 0.55 + round * 0.45);
-          const name = this.slid > 0.18 ? 'Tail slide' : this.fz < -0.15 ? 'Cutback' : (crit > 0.8 && near > 0.6 ? 'Off the lip' : (hard > 0.55 ? 'Carve' : 'Top turn'));
+          const name = this.slid > 0.18 ? 'Tail slide' : this.fz < BACK ? 'Cutback' : (crit > 0.8 && near > 0.6 ? 'Off the lip' : (hard > 0.55 ? 'Carve' : 'Top turn'));
           if (pts > 0.12) {
             /* one good one is worth more than two halves of one: a wave of
              * quick small turns was as good as a wave surfed */
             const full = pts * (this.slid > 0.18 ? 1.25 : 1) * (1 - 0.85 * clamp(Q.by / round, 0, 1));
-            this.score('turn', name, full * Math.min(1, TURN_LEAST + (1 - TURN_LEAST) * (full / TURN_FULL)));
-            this.event = this.event || 'carve';
+            Q.waits = {
+              name, pts: full * Math.min(1, TURN_LEAST + (1 - TURN_LEAST) * (full / TURN_FULL)), way: this.yaw > 0 ? 1 : -1, for: 0,
+            };
           }
         } else if (hard > 0.35 && this.high < 0.4) {
-          this.score('base', 'Bottom turn', 0.14 * hard);
+          /* (the foot of a cutback off the top is the same cutback) */
+          this.score('base', Q.back < BACK && !Q.cut ? 'Cutback' : 'Bottom turn', 0.14 * hard);
         }
       }
       Q.was = way;
+      Q.back = 1;
+      Q.cut = way < 0 && Q.cut;
       this.slid = 0;
       Q.yaw = 0;
       Q.peak = 0;

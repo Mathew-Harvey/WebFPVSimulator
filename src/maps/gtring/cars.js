@@ -92,6 +92,8 @@ export function buildCars({
     const car = new DrawnCar(own, 0, { size: SIZE, light, beam: Boolean(hour) });
     car.root.name = `car:${k}`;
     car.shell.castShadow = tier !== 'low';
+    /* its springs shown for a race car's: ../../car/drawncar.js put */
+    car.race = true;
     car.farReady();
     car.visible = false;
     group.add(car.root);

@@ -660,20 +660,31 @@ export class Moves {
          */
         const p = t * 5.1 + n;
         const k = free * q.free * (1 - soft(Math.abs(q.lean), 0.15, 0.6));
-        const beat = Math.sin(p) + 0.22 * Math.sin(2 * p + 0.6);
-        const late = Math.sin(p - 0.9);
-        T[HIP + 1] += 0.075 * k * beat;
-        T[CHEST + 1] += 0.095 * k * beat;
-        T[HIP] += 0.03 * k * late;
-        T[CHEST] -= 0.035 * k * beat;
-        T[TURN] += 0.2 * k * late;
-        T[HIPS] += 0.08 * k * late;
-        T[HAND] += 0.1 * k * late;
-        T[HAND + 1] += 0.15 * k * beat;
-        T[HAND + 2] -= 0.08 * k * late;
-        T[HAND + 3] += 0.08 * k * late;
-        T[HAND + 4] += 0.13 * k * late;
-        T[HAND + 5] -= 0.1 * k * beat;
+        /* never twice the same: a stronger one now and then, and one let go by */
+        const hard = 1.2 + 0.45 * Math.sin(t * 0.83 + 2 * n) + 0.25 * s3;
+        const beat = hard * (Math.sin(p) + 0.22 * Math.sin(2 * p + 0.6));
+        const late = hard * Math.sin(p - 0.9);
+        T[HIP + 1] += 0.085 * k * beat;
+        T[CHEST + 1] += 0.115 * k * beat;
+        T[HIP] += 0.035 * k * late;
+        T[CHEST] -= 0.04 * k * beat;
+        T[TURN] += 0.24 * k * late;
+        T[HIPS] += 0.1 * k * late;
+        T[HAND] += 0.11 * k * late;
+        T[HAND + 1] += 0.17 * k * beat;
+        T[HAND + 2] -= 0.09 * k * late;
+        T[HAND + 3] += 0.09 * k * late;
+        T[HAND + 4] += 0.15 * k * late;
+        T[HAND + 5] -= 0.11 * k * beat;
+        /* the chop on the face, through the board and up as far as the knees */
+        T[HIP + 1] += 0.016 * q.fast * free * Math.sin(t * 15.7 + n) * Math.sin(t * 6.1);
+        /* THE LIP IS BEHIND THEM, and every few seconds they look for it: the
+         * head round over the shoulder and up, and the shoulders some of it */
+        const g = k * soft(Math.sin(t * 1.05 + 1.7 * n), 0.62, 0.9);
+        T[LOOK] -= 1.25 * g;
+        T[LOOK + 1] += 0.4 * g;
+        T[LOOK + 2] += 0.9 * g;
+        T[TURN] += 0.35 * g;
       }
     }
     if (state === 'air') {

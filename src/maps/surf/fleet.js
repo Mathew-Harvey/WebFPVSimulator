@@ -733,6 +733,7 @@ export function buildFleet(all0, low = false, sell = undefined) {
   const q = new THREE.Quaternion();
   const pos = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
+  const big = new THREE.Vector3(1.4, 1.4, 1.4);
   const x = new THREE.Vector3();
   const y = new THREE.Vector3();
   const z = new THREE.Vector3();
@@ -767,7 +768,7 @@ export function buildFleet(all0, low = false, sell = undefined) {
         const l = b.size[0] * 0.4;
         /* the sea is asked for each boat every fourth frame, and the boat
          * goes after what it said: a hull is heavy */
-        if ((tick + b.i) % 4 === 0 || b.h0 === undefined || Math.abs(t - b.t) > 0.5) {
+        if ((tick + b.i) % (b.close ? 2 : 4) === 0 || b.h0 === undefined || Math.abs(t - b.t) > 0.5) {
           b.w0 = top(brk, px + c * l, pz + s * l, t, b.i);
           b.w1 = top(brk, px - c * l, pz - s * l, t, b.i);
           if (b.h0 === undefined || Math.abs(t - b.t) > 0.5) {
@@ -776,8 +777,17 @@ export function buildFleet(all0, low = false, sell = undefined) {
           }
           b.t = t;
         }
-        b.h0 += (b.w0 - b.h0) * 0.2;
-        b.h1 += (b.w1 - b.h1) * 0.2;
+        /*
+         * CLOSE: a mark that stands where the wave is ridden, for the partners
+         * on the far ones were never in the picture of anybody surfing. Thirty
+         * metres on from where the rider is as the crest comes to it, so it is
+         * read ahead of them for a few seconds and is over the back before they
+         * are there; and light, for a face ten metres high is under it and gone
+         * in a second, and what goes after that slowly goes through it.
+         */
+        const quick = b.close ? 0.5 : 0.2;
+        b.h0 += (b.w0 - b.h0) * quick;
+        b.h1 += (b.w1 - b.h1) * quick;
         const [h0, h1] = b.still ? [0, 0] : [b.h0, b.h1];
         const roll = b.still ? 0 : 0.05 * Math.sin(t * 0.9 + b.i * 1.3);
         x.set(c * 2 * l, h0 - h1, s * 2 * l).normalize();
@@ -787,7 +797,7 @@ export function buildFleet(all0, low = false, sell = undefined) {
         basis.makeBasis(x, y, z);
         q.setFromRotationMatrix(basis);
         pos.set(px, b.fly ? b.fly + (b.still ? 0.6 * Math.sin(t * 0.5) : Math.sin(t * 0.4 + b.i)) : (h0 + h1) / 2, pz);
-        b.m.compose(pos, q, one);
+        b.m.compose(pos, q, b.close ? big : one);
         b.at[0] = pos.x;
         b.at[1] = pos.y;
         b.at[2] = pos.z;
@@ -840,7 +850,7 @@ export function buildFleet(all0, low = false, sell = undefined) {
     /* which of them a quad is in, or null */
     hit(a, b, c) {
       for (const o of boats) {
-        const r = o.size[0] * 0.6 + 1;
+        const r = o.size[0] * (o.close ? 0.84 : 0.6) + 1;
         if (Math.abs(a - o.at[0]) > r || Math.abs(c - o.at[2]) > r) {
           continue;
         }

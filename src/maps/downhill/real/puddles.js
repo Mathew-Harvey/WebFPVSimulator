@@ -112,14 +112,18 @@ void main() {
   float over = pow( 1.0 - clamp( v.y, 0.0, 1.0 ), 2.2 );
   vec2 far = v.xz / max( v.y, 0.12 );
   float heap = sin( far.x * 1.1 + vAt.x * 0.7 + vOwn.x ) + 0.6 * sin( far.y * 1.7 - vAt.y * 0.9 + vOwn.x * 2.0 ) + 0.35 * sin( ( far.x - far.y ) * 2.9 );
-  vec3 sky = mix( mix( uTop, uMid, smoothstep( 0.1, 0.8, over ) ), uHaze, smoothstep( 0.72, 1.0, over ) );
+  /* light even from straight above: the deep blue up there, laid on mud, read
+   * as a hole with a pale edge */
+  vec3 sky = mix( mix( uTop, uMid, 0.55 + 0.45 * smoothstep( 0.1, 0.8, over ) ), uHaze, 0.3 + 0.7 * smoothstep( 0.72, 1.0, over ) );
   sky = mix( sky, uCloud, 0.75 * smoothstep( 0.45, 0.49, heap ) );
-  vec3 c = mix( uMud, sky, 0.3 + 0.6 * smoothstep( 0.12, 0.7, over ) );
+  vec3 c = mix( uMud, sky, 0.62 + 0.3 * smoothstep( 0.12, 0.7, over ) );
   /* its far bank standing in it, and the light along the near one */
   vec2 away = -normalize( v.xz + 1e-4 ) * ( 0.03 + 0.11 * over );
   vec2 h = vec2( cos( vOwn.w ), sin( vOwn.w ) );
   float bank = dhOut( vAt + vec2( dot( away, h ) / vOwn.y, dot( away, vec2( h.y, -h.x ) ) / vOwn.z ) );
   c = mix( c, uMud * 0.42, 0.85 * smoothstep( 1.0 - soft, 1.0 + soft, bank ) );
+  /* a bright line where the water ends, all the way round */
+  c = mix( c, uCloud, 0.7 * smoothstep( 0.93 - soft, 0.93 + soft, r ) );
   gl_FragColor = vec4( mix( uMud * 0.22, c, water ), mix( wet, 0.93, water ) );
 }`,
     transparent: true,

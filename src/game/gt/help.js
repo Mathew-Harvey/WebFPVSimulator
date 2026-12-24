@@ -341,24 +341,34 @@ export class Wheel {
 }
 
 /*
- * For whoever has all the help: against something with the go key held, and
- * going nowhere, for `STUCK` seconds. A first time driver does not know there
- * is a way back on the track, and a small one cannot read what it says.
+ * The go key held and going nowhere, `t` seconds of it: less than `AWAY` metres
+ * from where it began. Whoever has all the help is put back after `STUCK`: a
+ * first time driver does not know there is a way back on the track, and a
+ * small one cannot read what it says. The rest are told of it. By how far,
+ * and not how fast: a car that digs itself along a fence through gravel does
+ * six kilometres an hour, and for half a minute nobody told it anything.
  */
 const STUCK = 5;
+const AWAY = 9;
 export class Nowhere {
   constructor() {
     this.t = 0;
+    this.x = 0;
+    this.z = 0;
   }
 
   /* True once it has been that long, and then it starts again. */
   step(I, m, dt) {
     if (!(m.gear > 0 && I.throttle > 0.5) || m.speed > 4) {
       this.t = 0;
+    } else if (this.t > 0 && Math.hypot(m.x - this.x, m.z - this.z) > AWAY) {
+      this.t = 0;
     } else {
-      /* (a nose that shakes against a fence is at two metres a second for a
-       * moment, and is no less stuck for it) */
-      this.t = Math.max(0, this.t + (m.speed < 1.5 ? dt : -dt));
+      if (this.t === 0) {
+        this.x = m.x;
+        this.z = m.z;
+      }
+      this.t += dt;
     }
     if (this.t < STUCK) {
       return false;

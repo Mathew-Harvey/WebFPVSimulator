@@ -82861,3 +82861,13 @@ page paints makes the browser build a pipeline, 130 to 180 ms in which nothing e
 lesson card's ring, .surf-ring; in GT also the first red start light. Hiding only that piece, or giving it a flat colour, took the
 slow frame away. Both are flat now: the ring fills from the left, the lights have a drawn shine. Surf and the bikes share the ring. Latency:
 one late frame fewer at the start of each game, nothing added. To be timed again on that card.
+
+## 2026-12-24: the ninth version on `test`: smoke to get lost in, engines and tyres, no freeze at the start of the cars
+
+Joined 4d02d2a6 (drift) and ca3308f9 (GT). On 3eeccea4: verify 18 of 18 (check 1 cannot run here), check:drift, driftroom, filmed,
+carcrash, gt, loud, twelve car scenes of minigames-check, together-shots drivecircuit and gt. On 69116a81: minigames-check gt, gtload,
+gtsound, gtfilm, lesson-gt, drive, drivesound, surf, ride; together-shots drive and gt; check:filmed; the lints. Passed, with two notes:
+together-shots drive failed once on a crowded machine (the film cut from a friend's camera) and passed alone; check:loud read the race
+0.2 dB over its limit once (10.2) and 5.5 the next time, so that reading swings with what the cars do. Handed back to the race's thread.
+Latency: one late frame fewer at the start of the car games and the race made in pieces (their threads' numbers above); smoke costs about
+one more full screen of blending while a camera is inside a cloud, to be timed on a card.

@@ -11,10 +11,20 @@
  * turbo's whistle, its flutter when the throttle shuts, the limiter's
  * stutter, the pops of a lift, the whine of straight cut gears.
  *
- * THE TYRES are how fast the rubber slides over the road (each wheel's own
- * `slide` from the model): a howl whose note falls as the slide gets faster,
- * over the wash of the road. So a drift is heard before it is seen, and a car
- * that has let go sounds like it.
+ * THE TYRES are each wheel's own `push`, how much of its grip is asked for (1
+ * is all of it), and `slide`, how fast the rubber goes over the road, from the
+ * model. They say it in the order a tyre does. First it scrubs, a low grit
+ * that is there before the grip has gone, which is what a driver leans on.
+ * Then it squeals: rubber that sticks and lets go some hundreds of times a
+ * second, its note never quite still, a chirp as it comes on, lower and duller
+ * the faster it slides. The front pair and each of the back ones have a voice, so a
+ * car that runs wide is not one that comes round. A wheel that only spins is
+ * grit and little note. `slick` is a race car's tyre: more grit, less squeal.
+ * Not to be fed a wheel's `speed`: that is the road going by, and with it
+ * every tyre howled from 40 km/h up, whether it slid or not, until 2026-12-24.
+ *
+ * AND THE ROAD UNDER ALL THAT stays under it, with the wind: they are how
+ * fast, and the engine and the tyres are what is happening.
  *
  * `lite` is another car: its engine and its tyres, at a distance, on one
  * side, with the pitch its coming and going gives it.
@@ -40,6 +50,9 @@
  */
 
 const LAYERS = [2100, 4100, 6700];
+/* how loud a tyre is with all of its grip gone, its squeal and its grit */
+const SQ = 0.72;
+const SC = 0.8;
 const REVS = 36;
 
 /* A loop of `revs` turns of an engine of `cyl` at `rpm`: firings, rung
@@ -191,26 +204,188 @@ const noiseOf = (ctx) => kept(ctx, 'noise', () => {
   return buf;
 });
 
+/* Something that wanders between -1 and 1, `per` times in a loop of `n`, and
+ * comes back to where it began. */
+function wander(n, per, rnd) {
+  const at = Array.from({ length: per }, rnd);
+  return (i) => {
+    const u = (i / n) * per;
+    const k = Math.floor(u);
+    const f = u - k;
+    const a = at[k % per];
+    return a + (at[(k + 1) % per] - a) * f * f * (3 - 2 * f);
+  };
+}
+const dice = (seed) => {
+  let s = seed;
+  return () => {
+    s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+    return s / 0x3fffffff - 1;
+  };
+};
+
+/* Rubber that sticks and lets go: a note with its own overtones, each coming
+ * and going as the tread does, none of it still for a tenth of a second. */
+export const SQUEAL = 760;
+/* Half the rate the rest is made at, for there is nothing in either over 6 kHz,
+ * and what wanders is asked where it is every `STEP` of those. */
+const RUBBER = 24000;
+const STEP = 32;
+const squealOf = (ctx) => kept(ctx, 'squeal', () => {
+  const m = 2176;
+  const n = m * STEP;
+  const buf = ctx.createBuffer(1, n, RUBBER);
+  const d = buf.getChannelData(0);
+  const rnd = dice(5077);
+  const slow = wander(m, 17, rnd);
+  const fast = wander(m, 171, rnd);
+  const levels = [0.8, 1, 0.62, 0.4, 0.3, 0.16, 0.1];
+  const on = levels.map((level, i) => wander(m, 34 + i * 13, rnd));
+  const breath = wander(m, 120, rnd);
+  /* a whole number of turns, or the loop has a seam */
+  const pace = Float64Array.from({ length: m }, (_, i) => (SQUEAL / RUBBER) * (1 + 0.035 * slow(i) + 0.022 * fast(i)));
+  const turns = pace.reduce((a, v) => a + v * STEP, 0);
+  const fit = (Math.round(turns) / turns) * 2 * Math.PI;
+  const level = new Float64Array(levels.length);
+  const next = levels.map((v, k) => v * (0.55 + 0.45 * on[k](0)));
+  level.set(next);
+  let w = 0;
+  let low = 0;
+  let top = 0;
+  for (let i = 0, j = 0; i < m; i += 1) {
+    const turn = pace[i] * fit;
+    const b = breath(i);
+    for (let k = 0; k < levels.length; k += 1) {
+      next[k] = (levels[k] * (0.55 + 0.45 * on[k]((i + 1) % m)) - level[k]) / STEP;
+    }
+    for (let q = 0; q < STEP; q += 1, j += 1) {
+      w += turn;
+      /* each overtone from the two before it: one sine and one cosine */
+      const c = 2 * Math.cos(w);
+      let s0 = 0;
+      let s1 = Math.sin(w);
+      let x = 0;
+      for (let k = 0; k < 7; k += 1) {
+        level[k] += next[k];
+        x += k & 1 ? level[k] * s1 : -level[k] * s1;
+        const s2 = c * s1 - s0;
+        s0 = s1;
+        s1 = s2;
+      }
+      low += (rnd() - low) * 0.5;
+      x = x * (0.8 + 0.2 * b) + 1.1 * low * (0.6 + 0.4 * b);
+      d[j] = x;
+      top = Math.max(top, Math.abs(x));
+    }
+  }
+  for (let i = 0; i < n; i += 1) {
+    d[i] /= top;
+  }
+  return buf;
+});
+
+/* And rubber that is worn off on the road before that: a grain at a time, some
+ * hundred and forty of them a second, no two alike. */
+const scrubOf = (ctx) => kept(ctx, 'scrub', () => {
+  const m = 1728;
+  const n = m * STEP;
+  const buf = ctx.createBuffer(1, n, RUBBER);
+  const d = buf.getChannelData(0);
+  const rnd = dice(9311);
+  const much = wander(m, 29, rnd);
+  const fade = Math.exp(-1 / (RUBBER * 0.0042));
+  let grain = 0;
+  let next = 0;
+  let low = 0;
+  let deep = 0;
+  let top = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (i >= next) {
+      grain += 0.45 + 0.55 * Math.abs(rnd());
+      next = i + (RUBBER / 140) * (1 + 0.7 * rnd());
+    }
+    grain *= fade;
+    low += (rnd() * (0.25 + grain) - low) * 0.56;
+    deep += (low - deep) * 0.04;
+    d[i] = low - deep;
+    top = Math.max(top, Math.abs(d[i]));
+  }
+  /* the odd grain that stands over all the rest is pressed down to them: it
+   * would be what the whole of it is turned down for */
+  for (let i = 0, b = 0; i < n; i += 1) {
+    if (i % STEP === 0) {
+      b = (3.4 * (0.8 + 0.2 * much(i / STEP))) / top;
+    }
+    d[i] = Math.tanh(d[i] * b);
+  }
+  return buf;
+});
+
 /* The next thing a car with this voice will want that is not made yet, made:
- * one a call, for a moment when nobody is flying. False when it is all there. */
-export function ready(ctx, name) {
+ * one a call, for a moment when nobody is flying. False when it is all there.
+ * `whole` for the one that is driven, which has an idle too. */
+export function ready(ctx, name, whole = false) {
   const all = made.get(ctx);
   if (!all || !all.has('noise')) {
     noiseOf(ctx);
     return true;
   }
-  const rpm = LAYERS.slice(1).find((q) => !all.has(`${name}:${q}`));
+  if (!all.has('squeal')) {
+    squealOf(ctx);
+    return true;
+  }
+  if (!all.has('scrub')) {
+    scrubOf(ctx);
+    return true;
+  }
+  const rpm = LAYERS.slice(whole ? 0 : 1).find((q) => !all.has(`${name}:${q}`));
   if (rpm) {
     loopOf(ctx, name, rpm);
   }
   return Boolean(rpm);
 }
 
+/* What there is to hear of a car on ./carmodel.js, written into `h`: its
+ * engine as it really turns, with the hole of a change up and the blip of a
+ * change down that nobody's foot made, and each of its tyres. */
+export function heardOf(m, h) {
+  const W = m.wheels;
+  const going = m.shiftT > 0 && m.shiftTo > 0;
+  h.rpm = m.rpm;
+  h.load = going && m.shiftTo < m.gear ? Math.max(0.75, m.throttleAt) : m.throttleAt;
+  h.boost = m.boost || 0;
+  h.blow = m.blow || 0;
+  h.cut = m.cut > 0 || (going && m.shiftTo > m.gear && m.gear > 0) ? 1 : 0;
+  h.gear = m.gear;
+  h.v = m.speed;
+  const on = (w) => w.load > 200 && w.kind !== 'grass' && w.kind !== 'gravel';
+  const F = W[1].push * (on(W[1]) ? 1 : 0) > W[0].push * (on(W[0]) ? 1 : 0) ? W[1] : W[0];
+  const f = on(F);
+  const l = on(W[2]);
+  const r = on(W[3]);
+  h.pushF = f ? F.push : 0;
+  h.skidF = f ? F.slide : 0;
+  h.pushL = l ? W[2].push : 0;
+  h.skidL = l ? W[2].slide : 0;
+  h.pushR = r ? W[3].push : 0;
+  h.skidR = r ? W[3].slide : 0;
+  let spin = 0;
+  for (let i = 0; i < 4; i += 1) {
+    const w = W[i];
+    if (on(w)) {
+      spin = Math.max(spin, Math.abs(w.omega) * m.spec.tyreR - Math.abs(w.along));
+    }
+  }
+  h.spin = spin;
+  return h;
+}
+
 export class CarSound {
-  constructor(audio, { voice = 'six', lite = false, redline = 7800, level = 1 } = {}) {
+  constructor(audio, { voice = 'six', lite = false, redline = 7800, level = 1, slick = voice.startsWith('gt') } = {}) {
     this.audio = audio;
     this.voiceName = voice;
     this.lite = lite;
+    this.slick = slick;
     this.redline = redline;
     this.level = level;
     this.nodes = [];
@@ -220,6 +395,9 @@ export class CarSound {
     this.popAt = 0;
     this.swell = 0;
     this.stut = 0;
+    /* how hard each voice of the tyres has been at it lately: what is over
+     * that is new, and is the chirp */
+    this.lately = [0, 0, 0];
     /* what each knob was last turned to, in the order frame() turns them */
     this.last = new Float64Array(64).fill(NaN);
     this.build();
@@ -246,10 +424,18 @@ export class CarSound {
     } else {
       this.out.connect(A.preMaster);
     }
+    /* A filter whose corner moves is worked out again for every sample while
+     * it does. For every 128 of them, three milliseconds, is as smooth to an
+     * ear, and it is most of what these cost. */
+    const filter = (type, hz) => {
+      const f = keep(ctx.createBiquadFilter());
+      f.type = type;
+      f.frequency.value = hz;
+      f.frequency.automationRate = 'k-rate';
+      return f;
+    };
     /* the engine: three loops into one filter and one soft clip */
-    this.tone = keep(ctx.createBiquadFilter());
-    this.tone.type = 'lowpass';
-    this.tone.frequency.value = 900;
+    this.tone = filter('lowpass', 900);
     this.tone.Q.value = 0.8;
     const clip = keep(ctx.createWaveShaper());
     const curve = new Float32Array(257);
@@ -276,39 +462,57 @@ export class CarSound {
     });
     const buf = noiseOf(ctx);
     this.noise = buf;
-    const voice = (type, hz, q, rate) => {
-      const f = keep(ctx.createBiquadFilter());
-      f.type = type;
-      f.frequency.value = hz;
-      f.Q.value = q;
-      const g = keep(ctx.createGain());
-      g.gain.value = 0;
+    const run = (rate, what = buf) => {
       const n = keep(ctx.createBufferSource());
-      n.buffer = buf;
+      n.buffer = what;
       n.loop = true;
       n.playbackRate.value = rate;
       n.start();
+      return n;
+    };
+    /* what is only air shares one run of noise, through a filter each: who
+     * hears the wind in the gravel? */
+    const air = run(0.7);
+    const voice = (type, hz, q, n = air) => {
+      const f = filter(type, hz);
+      f.Q.value = q;
+      const g = keep(ctx.createGain());
+      g.gain.value = 0;
       n.connect(f);
       f.connect(g);
       g.connect(this.out);
       return { f, g };
     };
-    /* the tyres: two howls a third apart, and the wash */
-    this.howl = voice('bandpass', 950, 16, 1);
-    this.howl2 = this.lite ? null : voice('bandpass', 1190, 20, 0.83);
-    this.wash = voice('bandpass', 520, 0.6, 0.9);
+    /* the tyres: the front pair, the left back one and the right, through
+     * one filter, or all four as one for a car that is only heard going by;
+     * the grit; and the road */
+    this.dull = filter('lowpass', 5200);
+    this.dull.connect(this.out);
+    const squeal = squealOf(ctx);
+    this.squeals = (this.lite ? [0] : [0, 0.97, 1.93]).map((from) => {
+      const src = keep(ctx.createBufferSource());
+      src.buffer = squeal;
+      src.loop = true;
+      const g = keep(ctx.createGain());
+      g.gain.value = 0;
+      src.connect(g);
+      g.connect(this.dull);
+      src.start(0, from);
+      return { src, g };
+    });
+    this.scrub = voice('bandpass', 700, 0.5, run(1, scrubOf(ctx)));
+    this.wash = voice('bandpass', 520, 0.6);
     if (!this.lite) {
-      this.wind = voice('lowpass', 500, 0.4, 0.7);
-      this.whistle = voice('bandpass', 5200, 24, 1.2);
-      this.gravel = voice('lowpass', 700, 0.7, 0.45);
-      this.scrape = voice('highpass', 1500, 0.8, 1.3);
-      this.crowd = voice('bandpass', 760, 1.2, 0.6);
+      const hiss = run(1.2);
+      this.wind = voice('lowpass', 500, 0.4);
+      this.whistle = voice('bandpass', 5200, 24, hiss);
+      this.gravel = voice('lowpass', 700, 0.7);
+      this.scrape = voice('highpass', 1500, 0.8, hiss);
+      this.crowd = voice('bandpass', 760, 1.2);
       /* a tyre over the ribs of a kerb: as many a second as it crosses */
       this.ribs = keep(ctx.createOscillator());
       this.ribs.type = 'sawtooth';
-      const box = keep(ctx.createBiquadFilter());
-      box.type = 'lowpass';
-      box.frequency.value = 520;
+      const box = filter('lowpass', 520);
       this.ribsG = keep(ctx.createGain());
       this.ribsG.gain.value = 0;
       this.ribs.connect(box);
@@ -379,9 +583,12 @@ export class CarSound {
 
   /*
    * Once a frame. `h`, what is heard: { rpm, load 0 to 1, boost, blow, cut,
-   * gear, v m/s, howl m/s of rubber over road, loose 0 to 1, scrape 0 to 1,
-   * crowd 0 to 1, kerb 0 to 1 }, and for a lite one { near 0 to 1, side -1 to 1, closing
-   * m/s }.
+   * gear, v m/s, loose 0 to 1, scrape 0 to 1, crowd 0 to 1, kerb 0 to 1,
+   * inside 0 to 1: heard from the seat }, the tyres: { pushF, skidF, pushL, skidL,
+   * pushR, skidR, the `push` and the `slide` of the wheels, m/s, spin how much
+   * faster than the road one turns, m/s }, and for a lite one { near 0 to 1, side
+   * -1 to 1, closing m/s }. Whoever has no wheels to read gives howl, m/s of
+   * rubber over the road, for all of them.
    */
   frame(dtMs, h, quiet) {
     if (!this.on) {
@@ -396,21 +603,30 @@ export class CarSound {
     }
     const t = this.ctx.currentTime;
     const fx = A.enabled ? A.mix.effects : 0;
-    /* a knob that is where it is wanted, to a fifth of a hundredth, is left
-     * alone: that is under four cents, and each turn of one is a message to
-     * the sound's own thread */
+    /* a knob that is where it is wanted, to half a hundredth, is left alone:
+     * that is a twentieth of a decibel, and each turn of one is a message to
+     * the sound's own thread. A note is held closer, to under four cents. */
     const { last } = this;
     let k = 0;
     /* and one that is asked for seldom takes most of the time till the next
      * asking to get there, or a car going by is a staircase */
     const least = this.lite ? dtMs * 0.0007 : 0;
-    const to = (p, v, tau = 0.03) => {
+    const to = (p, v, tau = 0.03, off = 0.006) => {
       const was = last[k];
-      if (!(Math.abs(v - was) <= Math.abs(was) * 0.002)) {
+      if (!(Math.abs(v - was) <= Math.abs(was) * off)) {
         last[k] = v;
         p.setTargetAtTime(v, t, tau > least ? tau : least);
       }
       k += 1;
+    };
+    /* a note and how loud it is; one that is silent and stays it is let be */
+    const sing = (p, hz, slow, g, v, tau) => {
+      if (v === 0 && last[k + 1] === 0) {
+        k += 2;
+        return;
+      }
+      to(p, hz, slow);
+      to(g.gain, v, tau);
     };
     const near = this.lite ? h.near : 1;
     to(this.out.gain, quiet ? 0 : fx * this.level * near, 0.04);
@@ -436,45 +652,78 @@ export class CarSound {
         k += 2;
         continue;
       }
-      to(L[i].src.playbackRate, (rpm / L[i].rpm) * bend, 0.018);
-      to(L[i].g.gain, w[i] * norm * (0.5 + 0.8 * h.load), 0.025);
+      to(L[i].src.playbackRate, (rpm / L[i].rpm) * bend, 0.018, 0.002);
+      to(L[i].g.gain, w[i] * norm * (0.6 + 0.7 * h.load), 0.025);
     }
     const r = clamp(rpm / this.redline, 0, 1);
-    to(this.tone.frequency, 420 + 900 * r + h.load * (1400 + 4600 * r), 0.03);
+    /* from the seat there is a bulkhead between, and the gears are under it */
+    const inside = h.inside || 0;
+    to(this.tone.frequency, (620 + 1500 * r + h.load * (1200 + 4000 * r)) * (1 - 0.22 * inside), 0.03);
     /* the limiter: the spark cut, heard as holes in the note, and the bark
      * of it coming back on what fuel went by */
     this.stut = h.cut > 0 ? 1 : this.stut * 0.5;
-    to(this.engine.gain, (0.16 + 0.3 * h.load + 0.12 * r) * (h.cut > 0 ? 0.22 : 1 + 0.35 * this.stut * h.load), 0.008);
+    to(this.engine.gain, (0.24 + 0.22 * h.load + 0.12 * r) * (h.cut > 0 ? 0.22 : 1 + 0.35 * this.stut * h.load), 0.008);
 
-    const slide = clamp((h.howl - 1.6) / 9, 0, 1);
-    const wob = 1 + 0.05 * Math.sin(t * 23) + 0.04 * Math.sin(t * 37.7);
-    if (slide === 0 && last[k + 1] === 0) {
-      k += 1;
-    } else {
-      to(this.howl.f.frequency, (1130 - 330 * slide) * wob * bend, 0.03);
+    /* The tyres. Their own numbers, or the one for all of them made into
+     * those: a slide of so many metres a second is a tyre so far gone. */
+    const one = h.pushL === undefined;
+    const slid = one ? Math.max(0, h.howl - 1.6) : 0;
+    const gone = slid > 0 ? 0.95 + slid / 6 : 0;
+    /* and from a way off the engine is what is left of a car */
+    const firm = (1 - 0.85 * (h.loose || 0)) * (0.35 + 0.65 * Math.min(1, near * 1.6));
+    /* on the spot it is all smoke and grit, and hardly a note */
+    const burn = clamp((h.spin || 0) / 6, 0, 1) * clamp(1 - h.v / 9, 0, 1);
+    let grit = 0;
+    let fast = 0;
+    const sq = this.squeals;
+    for (let i = 0; i < 3; i += 1) {
+      const push = one ? (i ? gone : 0) : (i === 0 ? h.pushF : (i === 1 ? h.pushL : h.pushR));
+      const skid = one ? slid : (i === 0 ? h.skidF : (i === 1 ? h.skidL : h.skidR));
+      /* at a crawl every tyre is over its angles, and says nothing */
+      const real = clamp((skid - 0.35) / 1.3, 0, 1);
+      grit = Math.max(grit, clamp((push - 0.5) / 0.8, 0, 1) * real * (0.45 + 0.55 * clamp(skid / 9, 0, 1)));
+      fast = Math.max(fast, real * push > 0.8 ? skid : 0);
+      const much = clamp((push - 0.86) / 0.75, 0, 1) * real * (i ? 1 - 0.75 * burn : 1);
+      if (this.lite) {
+        this.much = i ? Math.max(this.much, much) : much;
+        if (i < 2) {
+          continue;
+        }
+      }
+      const q = this.lite ? this.much : much;
+      const v = this.lite ? 0 : i;
+      const fresh = Math.max(0, q - this.lately[v]);
+      this.lately[v] += (q - this.lately[v]) * (1 - Math.exp(-dtMs / 170));
+      if (q === 0 && last[k + 1] === 0) {
+        k += 2;
+        continue;
+      }
+      /* a slide is seconds long, and no two breaths of it the same */
+      const sway = 1 + 0.022 * Math.sin(t * (2.3 + v * 0.9) + v * 2) + 0.016 * Math.sin(t * (7.1 + v * 1.7));
+      const down = clamp(this.lite ? fast / 16 : skid / 16, 0, 1);
+      to(sq[v].src.playbackRate, (v ? 0.97 + 0.075 * (v - 1) : 1.14) * (1.1 - 0.36 * down) * (1 + 0.16 * fresh) * sway * bend, 0.03, 0.002);
+      to(sq[v].g.gain, SQ * (this.slick ? 0.8 : 1) * (0.35 + 0.65 * q) * Math.min(1, q * 5) * (1 + 0.8 * fresh) * firm * (1 - 0.25 * down) * (v ? 0.8 : 1), 0.022);
     }
-    to(this.howl.g.gain, 1.55 * slide * (1 - 0.8 * (h.loose || 0)) * (0.75 + 0.25 * wob), 0.05);
-    to(this.wash.f.frequency, 380 + 30 * h.v + 260 * slide, 0.06);
-    to(this.wash.g.gain, 0.05 + 0.012 * h.v + 0.34 * slide, 0.06);
+    to(this.dull.frequency, 5600 - 2900 * clamp(fast / 18, 0, 1), 0.06);
+    grit = Math.max(grit, clamp((h.spin || 0) / 11, 0, 1)) * firm;
+    sing(this.scrub.f.frequency, 460 + 46 * Math.min(fast, 16) + 6 * h.v, 0.05, this.scrub.g, SC * (this.slick ? 1.35 : 1) * grit, 0.035);
+    to(this.wash.f.frequency, 300 + 11 * h.v, 0.06);
+    to(this.wash.g.gain, (0.032 + 0.0054 * h.v) * (1 + 0.25 * inside), 0.06);
     if (this.lite) {
       if (this.pan) {
         to(this.pan.pan, clamp(h.side || 0, -0.9, 0.9), 0.05);
       }
       return;
     }
-    to(this.howl2.f.frequency, (1420 - 390 * slide) * (2 - wob), 0.03);
-    to(this.howl2.g.gain, 0.85 * slide * slide * (1 - (h.loose || 0)), 0.06);
     const u = clamp(h.v / 45, 0, 1);
     to(this.wind.f.frequency, 260 + 1500 * u, 0.1);
-    to(this.wind.g.gain, 0.42 * u * u * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
-    to(this.whistle.f.frequency, 3600 + 5200 * (h.boost || 0) * r, 0.05);
-    to(this.whistle.g.gain, 0.5 * (h.boost || 0) * (h.boost || 0) * h.load, 0.06);
-    to(this.gravel.g.gain, 1.1 * (h.loose || 0) * clamp(h.v / 14, 0, 1), 0.05);
+    to(this.wind.g.gain, 0.34 * u * u * (1 - 0.35 * inside) * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
+    sing(this.whistle.f.frequency, 3600 + 5200 * (h.boost || 0) * r, 0.05, this.whistle.g, 0.5 * (h.boost || 0) * (h.boost || 0) * h.load, 0.06);
+    to(this.gravel.g.gain, 1.35 * (h.loose || 0) * clamp(h.v / 14, 0, 1), 0.05);
     to(this.scrape.g.gain, 0.55 * (h.scrape || 0), 0.02);
-    to(this.ribs.frequency, 18 + h.v * 2.5, 0.02);
-    to(this.ribsG.gain, 0.34 * (h.kerb || 0), 0.02);
+    sing(this.ribs.frequency, 18 + h.v * 2.5, 0.02, this.ribsG, 0.52 * (h.kerb || 0), 0.02);
     to(this.whine.frequency, 40 + h.v * 46, 0.03);
-    to(this.whineG.gain, 0.012 * clamp(h.v / 12, 0, 1) * (0.4 + 0.6 * h.load), 0.05);
+    to(this.whineG.gain, (0.012 + 0.026 * inside) * clamp(h.v / 12, 0, 1) * (0.4 + 0.6 * h.load), 0.05);
     this.swell = Math.max(0, this.swell - dtMs / 2600);
     to(this.crowd.g.gain, 0.5 * clamp((h.crowd || 0) * 0.5 + this.swell * 0.8, 0, 1) * (1 + 0.2 * Math.sin(t * 5.3)), 0.15);
 
@@ -493,9 +742,15 @@ export class CarSound {
       this.shot(1500, 0.8, 0.28, 34);
     }
     if (h.gear !== this.wasGear) {
+      /* up on full power the spark comes back all at once */
+      const bang = h.gear > this.wasGear && h.load > 0.5 && this.slick;
       this.wasGear = h.gear;
       this.shot(420, 1.2, 0.5, 46);
       this.shot(2600, 2, 0.16, 24);
+      if (bang) {
+        this.shot(210, 0.8, 1.1, 80, 'lowpass', 0.012);
+        this.shot(1250, 0.7, 0.55, 42, 'bandpass', 0.012);
+      }
     }
   }
 

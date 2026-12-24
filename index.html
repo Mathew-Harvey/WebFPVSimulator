@@ -3160,8 +3160,13 @@
       /* a move to learn: its key in a ring that fills as it is made */
       .surf-learn { position: absolute; left: 50%; top: 16px; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 11px; max-width: min(470px, 42vw); padding: 5px 12px 5px 6px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); }
       .surf-learn[hidden] { display: none; }
-      .surf-ring { --r: 0deg; flex: none; display: grid; place-items: center; min-width: 56px; height: 56px; border-radius: 28px; padding: 5px; box-sizing: border-box; background: conic-gradient(#2bc3a4 var(--r), #cdd6da 0); }
-      .surf-ring b { display: grid; place-items: center; min-width: 100%; height: 100%; padding: 0 10px; box-sizing: border-box; border-radius: 30px; background: #fff; border: 3px solid var(--ri); font: 900 italic 17px/1.05 var(--ui-font); text-align: center; }
+      /* How far along, filled from the left. It was a conic gradient: the first
+         one a page paints makes the browser build itself a shader, and on the
+         owner's PC that held the card for 140 ms at the start of every game. A
+         flat colour with a straight cut asks for nothing new. */
+      .surf-ring { --r: 0%; position: relative; flex: none; display: grid; place-items: center; min-width: 56px; height: 56px; border-radius: 28px; padding: 5px; box-sizing: border-box; background: #cdd6da; }
+      .surf-ring::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #2bc3a4; clip-path: inset(0 calc(100% - var(--r)) 0 0); }
+      .surf-ring b { position: relative; display: grid; place-items: center; min-width: 100%; height: 100%; padding: 0 10px; box-sizing: border-box; border-radius: 30px; background: #fff; border: 3px solid var(--ri); font: 900 italic 17px/1.05 var(--ui-font); text-align: center; }
       .surf-learn-says { font: 900 italic 17px/1.2 var(--ui-font); }
       .surf-dots { display: flex; gap: 5px; margin-top: 5px; } .surf-dots i { width: 9px; height: 9px; box-sizing: border-box; border: 3px solid var(--ri); border-radius: 50%; } .surf-dots i.is-done { background: #2bc3a4; }
       .surf-learn.is-done { background: var(--amber); } .surf-learn.is-done .surf-ring b { background: #2bc3a4; }

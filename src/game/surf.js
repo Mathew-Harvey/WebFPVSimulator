@@ -3470,7 +3470,7 @@ export class Surf {
       const ring = Math.round(Q.ring * 48) / 48;
       if (L.ring !== ring) {
         L.ring = ring;
-        H.ring.style.setProperty('--r', `${ring * 360}deg`);
+        H.ring.style.setProperty('--r', `${ring * 100}%`);
       }
       flag('ticked', H.learn, 'is-done', Q.tick > 0);
     }

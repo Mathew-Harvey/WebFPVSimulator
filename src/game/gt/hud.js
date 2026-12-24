@@ -28,6 +28,7 @@
 import { ring } from '../../maps/gtring/course.js';
 import { PLANS } from './plans.js';
 import { tr } from '../../i18n/i18n.js';
+import { uiScale } from '../../ui/uiscale.js';
 
 const CSS = `
 .gt { --k: #17131f; --p: #fbf3e2; --ri: var(--k); position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; font-family: var(--ui-font); color: var(--p); user-select: none; -webkit-user-select: none; }
@@ -140,10 +141,10 @@ body.is-gt .df-hud { display: none !important; }
 @media (max-height: 480px) { .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
   .gt-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .gt-slip, .gt-tower { left: max(16px, env(safe-area-inset-left)); } .gt-side.is-l { left: calc(192px + max(16px, env(safe-area-inset-left))); } .gt-side.is-r { right: max(60px, env(safe-area-inset-right)); } }
-/* a screen with four times the points shows it all at the size it is on one
-   with a quarter of them */
-@media (min-width: 2400px) and (min-height: 1200px) { .gt :is(.surf-learn, .gt-slip, .gt-tower, .gt-delta, .gt-flag, .gt-dash, .gt-map, .gt-where, .gt-note, .gt-tip, .gt-side, .gt-lights, .gt-call) { zoom: 1.35; } .gt .gt-tip { max-width: 46vw; } }
-@media (min-width: 3400px) and (min-height: 1800px) { .gt :is(.surf-learn, .gt-slip, .gt-tower, .gt-delta, .gt-flag, .gt-dash, .gt-map, .gt-where, .gt-note, .gt-tip, .gt-side, .gt-lights, .gt-call) { zoom: 1.9; } .gt .gt-tip { max-width: 32vw; } }
+/* taller than 1080 it grows with the window (src/ui/uiscale.js); the sheets
+   grow by their own --z (src/ui/gamesheet.js) */
+.gt > :not(.gs) { zoom: var(--ui-k, 1); }
+.gt .gt-tip { max-width: calc(62vw / var(--ui-k, 1)); }
 @media (prefers-reduced-motion: reduce) { .gt-rush { display: none; } }
 `;
 
@@ -408,7 +409,7 @@ export class Hud {
     const most = this.box.classList.contains('has-touch') && window.innerWidth < Math.min(701, h) ? 5 : h < 480 ? (this.box.classList.contains('has-touch') ? 5 : 4) : (h < 640 ? 7 : 99);
     /* from the seat it ends over the mirror on that side, which has whoever is
      * behind in it: all twelve on a tall screen, and those round you on a laptop's */
-    this.shown = Math.min(this.rows.length, most, this.seat ? Math.max(4, Math.floor(((h / (window.innerWidth >= 3400 && h >= 1800 ? 1.9 : (window.innerWidth >= 2400 && h >= 1200 ? 1.35 : 1))) * 0.48 - 180) / 26)) : 99);
+    this.shown = Math.min(this.rows.length, most, this.seat ? Math.max(4, Math.floor(((h / uiScale()) * 0.48 - 180) / 26)) : 99);
     /* whoever leads and those round you: twelve rows of names were a wall over
      * the very road they are raced on. The table at the end has everybody. */
     this.shown = Math.min(this.shown, ROWS);

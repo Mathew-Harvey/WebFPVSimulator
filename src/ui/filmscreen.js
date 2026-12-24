@@ -109,8 +109,8 @@ const CSS = `
   .fs-end:has(.fs-steam) > .fs-steam { grid-column: 2; grid-row: 1 / span 6; margin: 0; } .fs-end > .fs-row { flex-direction: column; align-items: stretch; }
 }
 /* and a big screen is a big page */
-@media (min-width: 1700px) and (min-height: 950px) { .fs-end { zoom: 1.3; } .fs :is(.fs-head, .fs-foot) { zoom: 1.2; height: calc(var(--bar) / 1.2); } }
-@media (min-width: 2300px) and (min-height: 1250px) { .fs-end { zoom: 1.7; } .fs :is(.fs-head, .fs-foot) { zoom: 1.5; height: calc(var(--bar) / 1.5); } }
+@media (min-width: 1700px) and (min-height: 950px) { .fs-end { zoom: calc(1.3 * var(--ui-k, 1)); } .fs :is(.fs-head, .fs-foot) { zoom: calc(1.2 * var(--ui-k, 1)); height: calc(var(--bar) / (1.2 * var(--ui-k, 1))); } }
+@media (min-width: 2300px) and (min-height: 1250px) { .fs-end { zoom: max(1.7, 1.3 * var(--ui-k, 1)); } .fs :is(.fs-head, .fs-foot) { zoom: max(1.5, 1.2 * var(--ui-k, 1)); height: calc(var(--bar) / max(1.5, 1.2 * var(--ui-k, 1))); } }
 @media (prefers-reduced-motion: reduce) { .fs-bar, .fs-title { transition: none; } }
 `;
 

@@ -7,14 +7,20 @@
  * into another's paint, a listener or a sound left running, a class left on
  * the page, and memory that is never given back. So this goes from card to
  * set up page to playing to Leave for all four, --rounds times,
- * and asks at each stop that nothing went wrong and that the second round
- * holds no more than the first.
+ * and asks at each stop that nothing went wrong and that the last round
+ * holds no more than the second.
+ *
+ * The second and not the first: on the way round for the first time each game
+ * leaves the page what it is asked for once, its modules and the shapes its cars
+ * share, about 28 MB for all four, and the first game of the first round is
+ * measured before any of that. Nothing is added to it after (2026-12-24: dhsteps
+ * 126, 158 and then level), and what is looked for here is what is added.
  *
  * It also counts what is made for the graphics card while a game is being
  * played: a shader linked or a texture sent up in the middle of a run is a
  * frame that comes late, which no average shows.
  *
- *   node scripts/rounds-check.js [--gfx=low] [--rounds=2] [--newart=1] [--games=surf,gtring] [--who=1]
+ *   node scripts/rounds-check.js [--gfx=low] [--rounds=3] [--newart=1] [--games=surf,gtring] [--who=1]
  *
  * --games takes the eight spots beside Ribbon as well, so --games=surfmotu,surfbank
  * is from spot to spot. --who=1 says what of a round is still on the card at the
@@ -46,7 +52,7 @@ import { SPOTS } from '../src/maps/surf/spots.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).split('=')[1];
 const gfx = arg('gfx', 'low');
-const rounds = Number(arg('rounds', '2'));
+const rounds = Number(arg('rounds', '3'));
 const newArt = arg('newart', '0') === '1';
 const who = arg('who', '0') === '1';
 const games = arg('games', 'dhsteps,surf,drift,gtring').split(',');
@@ -201,12 +207,12 @@ try {
   }
   console.log('what is kept');
   for (const game of games) {
-    const a = held.find((h) => h.game === game && h.n === 1);
+    const a = held.find((h) => h.game === game && h.n === Math.min(2, rounds - 1));
     const b = held.find((h) => h.game === game && h.n === rounds);
     if (a && b && rounds > 1) {
       /* the page is over that game's own map, so it is held to its own last
        * time: a little over, for what the games between have in common */
-      check(`${game} again holds no more than it did the first time`, b.lost <= a.lost + 10 && b.textures <= a.textures + 6 && b.heap <= a.heap + 25, `${a.lost} geometries on no map and ${a.textures} textures, then ${b.lost} and ${b.textures}; ${a.heap} MB of script, then ${b.heap}`);
+      check(`${game} again holds no more than it did the time before`, b.lost <= a.lost + 10 && b.textures <= a.textures + 6 && b.heap <= a.heap + 25, `${a.lost} geometries on no map and ${a.textures} textures, then ${b.lost} and ${b.textures}; ${a.heap} MB of script, then ${b.heap}`);
     }
   }
 } catch (e) {

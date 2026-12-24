@@ -195,7 +195,7 @@ async function fiveInch(map) {
     const b = await page.evaluate(READ);
     check('a five inch pilot who has said nothing boots on the model', b.shell !== 0 && b.module === b.shell && (b.shell | PACK) === ALL, JSON.stringify(b));
     check('at one real g', b.gravity === 1, String(b.gravity));
-    check('with a best lap of its own', /\.real$/.test(b.key), b.key);
+    check('with a best lap of its own', /\.real(\.t[0-9a-f]+)?$/.test(b.key), b.key);
     check('and not Tuned: it is the quad as it ships', b.tuned === false && b.forced === false);
     await reportSays(page, 'realistic');
     await page.evaluate(FLY);

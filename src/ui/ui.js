@@ -3226,6 +3226,7 @@ const GAME_BEST_WORDS = {
   'mg-dhsteps': (n) => `reel ${formatScore(n)}`,
   'mg-surf': (n) => `reel ${formatScore(n)}`,
   'mg-gtring': (n) => `reel ${formatScore(n)}`,
+  'mg-drive': (n) => `reel ${formatScore(n)}`,
 };
 
 function gameBestOf(key) {
@@ -3250,14 +3251,20 @@ function gameBestOf(key) {
   if (key === 'webfpv.moto.best.v1' || key.startsWith('webfpv.drift.best.moto:')) {
     return 'mg-moto';
   }
-  if (onHill((/^webfpv\.drift\.best\.(dh[a-z]+):/.exec(key) || [])[1])) {
+  /* and a take filmed on one of the ground games' own tracks is that game's:
+   * the drift cars' tracks were left out, so their card forgot its reel */
+  const at = (/^webfpv\.drift\.best\.([a-z0-9]+):/.exec(key) || [])[1];
+  if (onHill(at)) {
     return 'mg-dhsteps';
   }
-  if (onWave((/^webfpv\.drift\.best\.(surf[a-z]*):/.exec(key) || [])[1])) {
+  if (onWave(at)) {
     return 'mg-surf';
   }
-  if (onRing((/^webfpv\.drift\.best\.(gt[a-z]+):/.exec(key) || [])[1])) {
+  if (onRing(at)) {
     return 'mg-gtring';
+  }
+  if (onVenue(at)) {
+    return 'mg-drive';
   }
   return '';
 }

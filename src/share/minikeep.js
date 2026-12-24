@@ -32,7 +32,7 @@
  */
 
 import { onMini } from '../game/minievents.js';
-import { judge, tidyMem } from '../game/minigoals.js';
+import { joinMem, judge, tidyMem } from '../game/minigoals.js';
 import { MINI_IDS, MINI_LIST, MINI_STATS, miniById } from '../game/minilist.js';
 
 export const KEEP_KEY = 'webfpv.mini.v1';
@@ -44,7 +44,7 @@ function read(storage) {
     const raw = storage ? storage.getItem(KEEP_KEY) : null;
     const s = raw ? JSON.parse(raw) : null;
     if (s && s.v === 1 && s.unlocked && typeof s.unlocked === 'object') {
-      return s;
+      return { ...s, stats: s.stats && typeof s.stats === 'object' ? s.stats : {} };
     }
   } catch (e) {
     /* a record that does not read is begun again, not mended */
@@ -71,6 +71,13 @@ export function createKeeper({
     /* once, after the frame the run ended in */
     timer = setTimeout(() => {
       timer = null;
+      /* what another tab earned since this one read is kept with it */
+      const other = read(storage);
+      rec.unlocked = { ...rec.unlocked, ...other.unlocked };
+      for (const id of Object.keys(other.stats)) {
+        setStat(id, Number(other.stats[id]) || 0);
+      }
+      rec.mem = joinMem(rec.mem, other.mem);
       try {
         storage.setItem(KEEP_KEY, JSON.stringify(rec));
       } catch (e) {

@@ -187,6 +187,28 @@ await test('it survives a restart, a stranger\'s save, and tells a late listener
   assert.ok(junk.unlocked('GT_FIRST_LAP'));
 });
 
+await test('two tabs do not take each other\'s, and a save with a part missing is no fault', async () => {
+  const st = store();
+  const a = createKeeper({ storage: st });
+  const b = createKeeper({ storage: st });
+  feed(a, { game: 'car', kind: 'lap', ok: true }, { game: 'car', kind: 'race', track: 'gtring', place: 9, cars: 9 });
+  await tick();
+  feed(b, { game: 'bike', kind: 'run', track: 'dhsteps', medals: 1, crashes: 0 }, { game: 'drift', kind: 'run', track: 'drhoshi', total: 10 });
+  await tick();
+  const c = createKeeper({ storage: st });
+  assert.ok(c.unlocked('GT_FIRST_LAP') && c.unlocked('BIKE_MEDAL'));
+  assert.deepEqual([c.stat('gt_laps'), c.stat('gt_circuits'), c.stat('bike_runs')], [1, 1, 1]);
+  feed(c, { game: 'surf', kind: 'heat', track: 'surf', place: 1, alone: true, size: 'heavy' });
+  assert.ok(c.unlocked('MINI_ALL_FOUR'));
+  const st2 = store();
+  st2.setItem(KEEP_KEY, JSON.stringify({ v: 1, unlocked: {} }));
+  const d = createKeeper({ storage: st2 });
+  assert.equal(d.list().length, 45);
+  feed(d, { game: 'car', kind: 'lap', ok: true });
+  assert.ok(d.unlocked('GT_FIRST_LAP'));
+  assert.equal(tidyMem({ played: ['car', 'car', 'bike', 'surf'] }).played.length, 3);
+});
+
 await test('an event is plain data and a listener that breaks cannot stop the game', () => {
   let heard = null;
   const stop = onMini((e) => { heard = e; });

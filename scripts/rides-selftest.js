@@ -225,6 +225,8 @@ if (!boardDir) {
         kept.set('webfpv.ride.owed.v1', '{}');
         owe(sam);
         check('a post that waits for the board is kept', owedOn('dhridge', 'manual')?.ms === 136000);
+        owe({ ...sam, ms: 137000 });
+        check('and a worse one does not take its place', owedOn('dhridge', 'manual')?.ms === 136000);
         await sendOwed();
         const seen = await readList(L);
         check('and goes up once it answers', !owedOn('dhridge', 'manual') && seen.mine?.ms === 136000 && !seen.other && mineOn('dhridge', 'manual').id === seen.mine.id, JSON.stringify(seen.mine));

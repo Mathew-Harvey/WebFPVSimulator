@@ -1578,6 +1578,55 @@ async function sceneRideBreaks() {
   }
 }
 
+/*
+ * THE PAUSE UNDER A PAGE OF THE GAME'S OWN has let go of its pad until that
+ * page is shut. It once never took it back when the page did not come (a file
+ * lost on the way) or the game ended under it, and a pad was then dead on
+ * every menu until the page was loaded again.
+ */
+async function sceneOverPause() {
+  const low = "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, airframe: '5inch', airframeAsked: true }));";
+  for (const map of ['gtring', 'drift'].filter((id) => picked(`overpause-${id}`) || wanted('overpause'))) {
+    console.log(`overpause: a page over the pause that never comes, on ${map}`);
+    const page = await openPage({ root: ROOT, width: 640, height: 360, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch`, seed: [low] });
+    const { ev, until } = asks(page);
+    try {
+      check('into the game', await until("return Boolean(window.__ride && window.__ride() && getComputedStyle(document.getElementById('loading')).display === 'none');", 170000));
+      await ev("window.__pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__pad, null, null, null] }); return 1;");
+      await page.cdp.send('Network.enable', {}, page.sessionId);
+      await page.cdp.send('Network.setBlockedURLs', { urls: ['*/ui/controlspage.js*'] }, page.sessionId);
+      await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+      await until("return window.__ui.screen === 'paused';", 5000);
+      await sleep(400);
+      const down = async () => {
+        const before = await ev('return window.__ui.cursor;');
+        await ev('window.__pad.buttons[13] = { pressed: true, value: 1 }; window.__pad.timestamp += 1; return 1;');
+        const moved = await until(`return window.__ui.cursor !== ${before};`, 3000).catch(() => false);
+        await ev('window.__pad.buttons[13] = { pressed: false, value: 0 }; window.__pad.timestamp += 1; return 1;');
+        await sleep(300);
+        return moved;
+      };
+      /* the first press is the pad being met */
+      await down();
+      check('a pad walks the pause', await down());
+      await ev("window.__ui.onRide('controls'); return 1;");
+      await sleep(1500);
+      check('and still does when its Controls page never came', await down(), await ev('return `over ${window.__ui.overPage}`;'));
+      await page.cdp.send('Network.setBlockedURLs', { urls: [] }, page.sessionId);
+      await ev("window.__ui.onRide('controls'); return 1;");
+      const up = await until("return Boolean(document.querySelector('.ct'));", 15000).catch(() => false);
+      if (up) {
+        check('while the page is up the pause has let go of it', await ev('return window.__ui.overPage === true;'));
+      }
+      await ev("window.__ui.onRide('stop'); return 1;");
+      await sleep(600);
+      check('and the game ending under a page gives it back', await ev('return !window.__ui.overPage;'));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 /* The ride on the glass: the drag that steers and the two pads. */
 async function sceneRideTouch() {
   for (const [w, h] of [[844, 390], [1024, 768], [390, 844], [740, 360], [360, 640]]) {
@@ -4535,6 +4584,24 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       await page.tap('Escape');
       r = await shut();
       check(`${game}: and Escape shuts that too, the track page still up`, r[0] && r[1], JSON.stringify(r));
+      /* every key is the page's own while it is up: an Enter on its Back
+       * started the game under it, and the arrows walked the page below */
+      await ev(`${btn}.focus(); return 1;`);
+      await page.tap('Enter');
+      await until(`return Boolean(${MP});`, 10000);
+      const under = await ev("return document.querySelector('.tp-card.is-at') ? document.querySelector('.tp-card.is-at').textContent : '';");
+      const walked = [];
+      for (const k of ['ArrowDown', 'ArrowRight', 'Enter', 'KeyG']) {
+        await page.tap(k);
+        await sleep(100);
+        walked.push(await ev(`return Boolean(${MP}) && ${MP}.contains(document.activeElement) ? document.activeElement.textContent : 'away';`));
+      }
+      check(`${game}: the arrows walk its tabs and Enter turns to one`, !walked.includes('away') && await ev("return document.querySelector('.mp-tab.is-on').textContent === document.activeElement.textContent;"), walked.join(' / '));
+      check(`${game}: and nothing reached the page under it`, await ev("return document.querySelector('.tp-card.is-at') ? document.querySelector('.tp-card.is-at').textContent : '';") === under && await inPage());
+      await ev("document.querySelector('.mp-back').focus(); return 1;");
+      await page.tap('Enter');
+      r = await shut();
+      check(`${game}: Enter on Back shuts it and starts nothing`, r[0] && r[1] && await ev("return !(window.__ride && window.__ride());"), JSON.stringify(r));
       /* a pad: A on the focused button, B to shut */
       await ev('window.__plugPad(); await new Promise((r) => setTimeout(r, 1200)); return 1;');
       await ev(`${btn}.focus(); return 1;`);
@@ -4543,6 +4610,13 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       await pad(1);
       r = await shut();
       check(`${game}: B shuts it without leaving the track page`, r[0] && r[1], JSON.stringify(r));
+      await ev(`${btn}.focus(); return 1;`);
+      await pad(0);
+      await until(`return Boolean(${MP});`, 10000);
+      await ev("document.querySelector('.mp-back').focus(); return 1;");
+      await pad(0);
+      r = await shut();
+      check(`${game}: A on Back shuts it and starts nothing`, r[0] && r[1], JSON.stringify(r));
       await ev(`${btn}.focus(); return 1;`);
       await pad(0);
       await until(`return Boolean(${MP});`, 10000);
@@ -5280,6 +5354,7 @@ try {
   if (wanted('rideedges')) await sceneRideEdges();
   if (wanted('rideloads')) await sceneRideLoads();
   if (wanted('ridebreaks')) await sceneRideBreaks();
+  if (wanted('overpause') || ['gtring', 'drift'].map((id) => picked(`overpause-${id}`)).some(Boolean)) await sceneOverPause();
   if (wanted('fit')) await sceneFit();
   if (wanted('ridetouch')) await sceneRideTouch();
   if (wanted('ridetrack')) await sceneRideTrack();
@@ -5306,7 +5381,7 @@ try {
   if (wanted('anynight')) await sceneNightCars();
   if (wanted('tracks')) await sceneTracks();
   for (const g of ['car', 'drift', 'bike', 'surf']) {
-    if (wanted('achievements') || only.has(`achievements-${g}`)) await sceneAchievements([g]);
+    if (wanted('achievements') || picked(`achievements-${g}`)) await sceneAchievements([g]);
   }
   if (wanted('gt')) await sceneGt();
   if (wanted('gtsound')) await sceneGtSound();

@@ -335,6 +335,11 @@ try {
   await ev("document.querySelector('.ride-b-post').click(); return 1;");
   check('and that it goes up by itself later', await until("return /goes up by itself when it does/.test(document.querySelector('.ride-b-foot').textContent);", 15000), await text('.ride-b-foot'));
   check('with the button where it was', Math.abs(await goAt() - down0) < 30, `${down0} then ${await goAt()}`);
+  /* a better run while the first one waits: it was the first that went up */
+  await mount({ best: 111800 });
+  await ready();
+  const waits = await ev("return JSON.parse(localStorage.getItem('webfpv.ride.owed.v1'))['dhsteps.assist'];");
+  check('and a better run in the meantime is the one that waits', waits && waits.ms === 111800 && waits.name === 'Nova', JSON.stringify(waits));
   await lists('dhsteps', 'assist');
   await loaded();
   check('the Leaderboard page says so too, and can be asked again', /not answering/.test(await text('.gl-rows')) && /Try again/.test(await text('.gl-rows')), await text('.gl-rows'));
@@ -345,7 +350,7 @@ try {
   check('and is there when it is back', await until("return document.querySelectorAll('.gl-rows > div').length === 10;", 15000));
   check('and the post that waited has gone up, once', await until("return /Posted by itself/.test(document.querySelector('.ride-b-foot').textContent) && !localStorage.getItem('webfpv.ride.owed.v1');", 8000), await text('.ride-b-foot'));
   const nova = await fetch(`${AT}/api/rides?hill=dhsteps&name=Nova`).then((r) => r.json());
-  check('under the player\'s name', nova.me && nova.me.ms === 112000, JSON.stringify(nova.me));
+  check('under the player\'s name', nova.me && nova.me.ms === 111800, JSON.stringify(nova.me));
   await page.tap('Escape');
   /* the quads' standings are drawn by src/ui/ui.js */
   const kept = await ev(`const u = window.__ui; const t = document.createElement('div'); const was = [u.standingsTable, u.standingsFor, u.standingsTimes, u.standingsError, u.standingsScope];

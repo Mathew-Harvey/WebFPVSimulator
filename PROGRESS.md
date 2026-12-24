@@ -83992,7 +83992,7 @@ the driver's own car leaves twice the puffs on Medium and High, out of the same 
 Checked on the tree joined with the release branch: `minigames-check` gt, gthours, gtfilm, gtwheel, gtcrash, gtload, gtshots (one new: dust off
 two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at in stills.
 
-### 2026-12-24 (18:40Z), drifting, rounds 19 and 20: phones, and what a mirror has behind it
+### 2026-12-24 (18:22Z), drifting, rounds 19 and 20: phones, and what a mirror has behind it
 
 - **A phone on its side**: while the lesson was up, what a slide is worth was pushed down onto the car. It is small, and
   between the card and the roof (`src/game/lesson.js`).

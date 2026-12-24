@@ -4511,8 +4511,8 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); u.select(); return 1;`);
       check(`${game}: the track page is up`, await until(`return Boolean(${P});`, 30000));
       await sleep(500);
-      const label = await ev("return [...document.querySelectorAll('.tp-page .qp-caption .qp-btn')].map((b) => b.textContent).join(' / ');");
-      check(`${game}: it has an Achievements button before Back`, /Achievements \/ Back$/.test(label), label);
+      const label = await ev("return [...document.querySelectorAll('.tp-page .qp-head .qp-btn')].map((b) => b.textContent).join(' / ');");
+      check(`${game}: it has an Achievements button beside its title`, label === 'Achievements', label);
       /* nothing of the page is fetched until the button is pressed */
       check(`${game}: nothing of the page is fetched before it is asked for`, await ev("return performance.getEntriesByType('resource').filter((e) => /minipage|miniart/.test(e.name)).length;") === 0);
       const btn = "[...document.querySelectorAll('.tp-page .qp-btn')].find((b) => b.textContent === 'Achievements')";

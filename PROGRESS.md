@@ -83674,3 +83674,8 @@ page that narrow (`src/ui/gamesheet.js`, all the games), and "Leaderboard" stays
 Checked on the tree joined with the release branch: `check:surf` 132, `check:surfsolids` at all nine, `check:water --only=body,page`,
 `check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`, lints
 preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it. The covers show the surfer without shorts still.
+
+Checked on the tree joined with the release branch: `check:gt` film and rivals parts on all nine, `check:venues` 80, `check:filmed`,
+`minigames-check` gt 61, gtfilm 27, gtload 39, gtshots 26, gthours 13, gtquad 31, gtwheel 33, `lint:preload`, `lint:i18n`. New in
+`check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
+changed). Nobody has watched it but by stills.

@@ -83769,6 +83769,27 @@ canvas is 356 by 264 where it was 178 by 132, drawn once a track.
 Checked: all pages of all four games at 1920x1080 against 3840x2160 halved, GT also at 2560x1440; minigames-check menu, fit, frontdoor,
 driftbots, ride, tracks, achievements, downhill, gtquad, surffilm, afterpause, overpause; lint:preload, lint:i18n.
 
+### 2026-12-24 (18:05Z), drifting, round 17: the shade under a car, smoke under lamps, wisps
+
+Looked at Yamagiri Pass at night, Palmera, Kirigaoka and Momijisawa from the line to the finish as somebody who does
+not like the game yet.
+
+- **Bright bars in every car's shadow.** The body shell is open in places, and a shadow map drawn from back faces only
+  let the sun through those openings. The car's own material casts from both sides now (`src/car/drawncar.js`). My
+  first guess, the gap under the wing with a depth material of its own, was wrong and was taken out.
+- **Smoke under floodlights had a hard ink line and a weave.** The scene's alpha is a code the ink pen reads, and an
+  additive lamp pool added 1 to it for every layer (2.79 measured on the road at Palmera), so smoke could never bring
+  it under the pen's limit. Lamp pools, town lights and the headlamp beams add their colour and leave the alpha alone
+  (`src/maps/gtring/venuenight.js`, `src/car/drawncar.js`). The GT circuits at night use the same pools.
+- **A half slipping tyre left cotton balls.** A puff born of a small slip is thinner, softer and more torn, so a mild
+  slide leaves wisps and a long one still closes in (`src/car/fx.js`, `src/car/veil.js`).
+- Measured and left: on the results page Drive again moves 14 px, once, and only where the board is not answering, as
+  its longer line wraps.
+
+Latency: no new draw, pass or texture. The shadow pass draws the same triangles with the other face too, which costs
+the shadow map's fill only and nothing on Low, which has no shadows. A wisp covers less than the ball it replaces. No
+GPU here, so that is by count and not by a clock.
+
 ## 2026-12-24, 17:38Z: the night's nineteenth version on `test`
 
 ef2d0b61: GT round E, the drift's rounds 11 to 15, the menus' one size above 1080p (`--ui-k`), the results' quiet moment above, and the line under
@@ -83936,6 +83957,22 @@ From a look at the last push on a real PC, by the thread that has one.
 - **What went wrong.** rideedges had not been run on the joined tree, and failed
   there: the results page now has the quiet moment it always said it had
   (5670f986), and the check pressed Enter inside it. The check waits 400 ms.
+
+### 2026-12-24 (18:20Z), drifting, round 18: a short slide leaves a trail
+
+- **A short slide left a row of cotton balls.** The driver's own puffs lie about a metre apart from the tyre to the
+  lens, and until there are enough of them to close in, each stood alone: solid, round, with road between. In the
+  chase each is now drawn out along that line by as much as lies between it and the next, narrower by as much, and
+  lets more of the road through until the slide has gone on a while (`src/car/fx.js`, A SHORT SLIDE IS A TRAIL).
+- **Smoke on a banked road was sliced along a straight line.** What is put outward of the tyre was put out level, and at
+  Palmera the road out there is higher. It follows the lean of the road under the car now (`uWay.z`).
+- What went wrong: only drawn out, and not narrower, it was a third more smoke on Low and three quarters more on High.
+- Five browsers of my own picture tools had been left running since the afternoon, one of them because of an
+  environment variable of mine that broke its timeout. Stopped. Any timing taken here since 16:13Z had them beside it.
+
+Latency, by count and not by a clock (no GPU here): smoke coloured pixels as a share of the screen, twelve moments of
+one bend at Hoshizaka in turn with the build before. Low 0.145 to 0.132, most 0.365 to 0.298. High 0.108 to 0.126, most
+0.272 to 0.277. No draw, pass or texture added.
 
 ## 2026-12-24, 18:15Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
 

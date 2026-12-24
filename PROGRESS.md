@@ -84445,3 +84445,15 @@ lens, so the first answer, by metres and for the near two only, could not see
 it. All the marks go down now, and by how big they are in the picture. From 27
 to 15 m left one half sunk behind the surfer in a wide shot, which looked like
 a fault, so it is 21 to 12.
+
+## 2026-12-24, 20:06Z: the night's twenty fourth version on `test`
+
+9eb0229d (test c971e840): surf round 9 and drift rounds 25 and 26: the sharp shadow box ahead of the car and the bike, where it had stood 22 m behind;
+smoke that ends in torn streaks; floating signs that go under before the camera is in them. CHECKS on it: verify 18 of 18 (check 1 cannot run),
+minigames-check drive, drivetouch, drivering, drivecircuit, gt, gtload, gtshots, gtcrash, gthours, surf, surftouch, surffilm, ride, ridetrack,
+ridetouch, rideloads, film, downhill, fit, together-shots drift, gt, downhill, surfroom, check:filmed, check:venues, check:gt, check:surfsolids,
+check:downhill, lint:quality. LATENCY: no draw, pass or buffer more; the box is moved, not grown. The real card's paired times for it are being taken.
+
+Joined after it, for the twenty fifth: the pause names the pad's own buttons and its game and track; GT rounds N and O (clouds no longer tear when the
+lens is by a wall, tyre lines on the road, a yellow flag only for a car that has stood); drift 28 and 29 (smoke in the mirrors, the first lesson's
+words inside their card on a small phone); surf's signs by their size in the picture.

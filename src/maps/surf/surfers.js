@@ -78,6 +78,8 @@ const SINKS = 0.12;
  * rocker lifts each of those clear of a flat, and how far it is lifted at most
  * by a face that is hollower than it is. */
 const FEEL = 1.1;
+/* and how far back the water leaves it, m */
+const TAIL = 1;
 const NOSE_UP = 0.109;
 const TAIL_UP = 0.038;
 const SPAN = 0.12;
@@ -182,6 +184,12 @@ export function buildSurfers(at, low = false) {
     geos[k] = geos[k] || surferGeometry(KITS[k], low, dir < 0);
     return geos[k];
   };
+  /* On Low everybody is the plain figure, and seen from its own eyes the hand
+   * of that is a mitten the size of the screen. So for that view alone, which
+   * is of an arm and a knee, the pilot's own is the fine one. It is made with
+   * the suit it wears, and not when the view is asked for. */
+  let fine = null;
+  let fineOf = -1;
   /* a board by itself is as it was made */
   const still = new Bones();
   const make = (kit, name) => {
@@ -781,12 +789,12 @@ export function buildSurfers(at, low = false) {
     const riding = q.state === DOING.ride || q.state === DOING.tow;
     if (riding && q.k >= -1e6) {
       /* the tail's own column, for the line it draws */
-      const tz = q.z - q.fz * 0.8;
+      const tz = q.z - q.fz * TAIL;
       if (f.tail !== undefined && q.u !== undefined && Math.abs(f.tail - q.u) < 4) {
         /* it was felt for a hand's breadth further back, in `lie` */
-        f.u = q.u + (f.tail - q.u) * (0.8 / FEEL);
+        f.u = q.u + (f.tail - q.u) * (TAIL / FEEL);
       } else {
-        f.u = brk.nearest(q.k, q.x - q.fx * 0.8, q.y - q.fy * 0.8, tz, t, f.tail === undefined ? (q.u === undefined ? f.u : q.u) : f.tail, 1, C_CREST + 6);
+        f.u = brk.nearest(q.k, q.x - q.fx * TAIL, q.y - q.fy * TAIL, tz, t, f.tail === undefined ? (q.u === undefined ? f.u : q.u) : f.tail, 1, C_CREST + 6);
       }
       /* a rail laid over ploughs, and a board let go straight down a face
        * lays the whole of its bottom on the water: the widest track there is */
@@ -1360,9 +1368,15 @@ export function buildSurfers(at, low = false) {
       return filming;
     },
     /*
-     * The sun is behind the wave, so a surfer on its face is lit by the
-     * water and the sky and never by it. After the map's own light has been
-     * put on: whatever is in the shade is still its own colour.
+     * HOW A SURFER IS INKED. The sun is behind the wave, so a surfer on its
+     * face is lit by the sky over them and the water round them and hardly
+     * ever by it: whatever is in the shade is two flat tones of its own
+     * colour, the brighter one up and out to the light, with a hard edge
+     * between. It goes under the pen, the rim and the shine of the map's own
+     * light and not over them (it lay on top of all three once, and there was
+     * no line on anybody). And the pen here is as many pixels wide near as
+     * far, which is what makes somebody in front of a wave of the same red as
+     * their suit read as somebody.
      */
     lift() {
       for (const m of [mat, skiMat]) {
@@ -1370,10 +1384,21 @@ export function buildSurfers(at, low = false) {
         const key = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
         m.onBeforeCompile = (sh, r) => {
           was.call(m, sh, r);
-          sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `/* a head the lens is inside of is not drawn over it */
-if ( dot( vViewPosition, vViewPosition ) < 0.02 ) discard;
-outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) + vec3( 0.012, 0.016, 0.034 ) );
-#include <opaque_fragment>`);
+          sh.fragmentShader = sh.fragmentShader.replace('vec3 dhVd = normalize( vViewPosition );', `/* a head the lens is inside of is not drawn over it */
+    if ( dot( vViewPosition, vViewPosition ) < 0.02 ) discard;
+    vec3 dhVd = normalize( vViewPosition );
+    vec3 sfN = inverseTransformDirection( normal, viewMatrix );
+    float sfUp = dot( sfN, normalize( uDhSun * vec3( 0.8, 0.0, 0.8 ) + vec3( 0.0, 0.75, 0.0 ) ) );
+    float sfE = max( 0.02, fwidth( sfUp ) );
+    outgoingLight = max( outgoingLight, diffuseColor.rgb * mix( vec3( 0.6, 0.61, 0.76 ), vec3( 0.98, 0.98, 0.97 ), smoothstep( 0.12 - sfE, 0.12 + sfE, sfUp ) ) + vec3( 0.012, 0.016, 0.034 ) );
+    {
+      float n = clamp( dot( normal, dhVd ), 0.0, 1.0 );
+      float w = max( 0.0001, fwidth( n ) );
+      float wide = min( 0.42, w * 1.7 );
+      /* what comes through the wave from behind them, along the edge */
+      outgoingLight += ( 1.0 - smoothstep( wide + w * 2.0, wide + w * 3.0, n ) ) * smoothstep( 0.05, 0.3, dot( sfN, uDhSun ) ) * ( diffuseColor.rgb * 0.5 + 0.16 ) * vec3( 1.0, 0.86, 0.6 );
+      outgoingLight *= 1.0 - 0.88 * ( 1.0 - smoothstep( wide, wide + w, n ) );
+    }`);
         };
         m.customProgramCacheKey = () => `${key}|surfer`;
         m.needsUpdate = true;
@@ -1396,6 +1421,9 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) +
     },
     /* the lens is in the pilot's own head, or it is not */
     inside(on) {
+      if (low && on !== peek) {
+        all[SELF].mesh.geometry = on && fine ? fine : kitOf(all[SELF].kit);
+      }
       peek = on;
     },
     /* Where the pilot's own eyes are from their board, in the world's own
@@ -1416,7 +1444,14 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) +
     /* the pilot's figure, in another of the kits */
     wear(i) {
       all[SELF].kit = i;
-      all[SELF].mesh.geometry = kitOf(i);
+      if (low && fineOf !== i) {
+        if (fine) {
+          fine.dispose();
+        }
+        fine = surferGeometry(KITS[i % KITS.length], false, dir < 0);
+        fineOf = i;
+      }
+      all[SELF].mesh.geometry = low && peek ? fine : kitOf(i);
     },
     stats() {
       let tris = 0;
@@ -1428,7 +1463,7 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) +
       return { figures: all.length, triangles: Math.round(tris) };
     },
     dispose() {
-      for (const g of [...geos, skiGeo, rope.geometry]) {
+      for (const g of [...geos, fine, skiGeo, rope.geometry]) {
         if (g) {
           g.dispose();
         }

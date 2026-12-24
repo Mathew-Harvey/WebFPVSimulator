@@ -2976,7 +2976,7 @@ export class Surf {
     this.v3.set(S.nx * lean, S.ny * lean + 1 - lean, S.nz * lean).normalize();
     L.n.lerp(this.v3, S.tube ? k * 0.4 : k).normalize();
     /* and in there they look out over their hands, and not at their feet */
-    L.d = L.d === undefined ? -2.9 : L.d + ((S.tube ? -1.2 : -2.9) - L.d) * k * 0.4;
+    L.d = L.d === undefined ? -3.6 : L.d + ((S.tube ? -1.2 : -3.6) - L.d) * k * 0.4;
     const cam = this.cam;
     /* IN THEIR HEAD, where the body has it: so it goes down as they crouch and
      * out over the rail as they lean, and their own arms and knees are where

@@ -3524,7 +3524,7 @@ export class Drive {
     if (this.mode === 'run' && this.state === 'run') {
       const Q = this.splits.pass(me.went, me.judge);
       if (Q && Q.by !== null) {
-        this.splitMs = 2600;
+        this.splitMs = 3400;
         H.split(Q.by, Q.by === 0 ? tr('Level with your best') : trf(Q.by > 0 ? '{0} up on your best' : '{0} down on your best', mark(Math.abs(Q.by))));
       } else if (this.splitMs > 0) {
         this.splitMs -= ms;

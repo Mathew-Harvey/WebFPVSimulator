@@ -3019,7 +3019,7 @@
       /* On a laptop's height the words push the name up over the tag: the
          words say it better than the tag does, so the tag stands aside. And
          under that there is room for a tag and a name and no more. */
-      @media (min-width: 901px) and (min-height: 701px) and (max-height: 800px) {
+      @media (min-width: 901px) and (min-height: 761px) and (max-height: 800px) {
         .gate-page-games .gate-card:is(.on, :hover) .gate-card-kicker { visibility: hidden; }
         .gate-page-games .gate-card-blurb { font-size: 11.5px; line-height: 1.3; padding: 5px 8px; }
       }
@@ -3068,6 +3068,7 @@
          clear of the middle, shown in turn. Only opacity and transform ever
          change, so the compositor does it all. */
       .ride-rush { position: absolute; inset: 0; opacity: 0; }
+      .ride-wipe { position: absolute; inset: 0 -22%; visibility: hidden; background: var(--ri); border: solid var(--amber); border-width: 0 14px; }
       .ride-rush canvas { position: absolute; inset: 0; width: 100%; height: 100%; animation: ride-rush .16s steps(1) infinite; }
       .ride-rush canvas + canvas { animation-delay: -.08s; }
       @keyframes ride-rush { 0% { opacity: 1; } 50% { opacity: 0; } }
@@ -8062,7 +8063,7 @@
       /* Over a ride it is on the ride's own paper (src/ui/gamesheet.js): the
          results it is asked from are cream and ink, and a grey glass box on
          them was another program's. */
-      .is-riding .name-dialog-box:not(.qp-page) { color: #1d1a2b; background: var(--cream); border: 5px solid #1d1a2b; border-radius: 0; box-shadow: 10px 10px 0 #1d1a2b; transform: rotate(-0.6deg); }
+      .is-riding .name-dialog-box:not(.qp-page) { zoom: var(--ui-k, 1); color: #1d1a2b; background: var(--cream); border: 5px solid #1d1a2b; border-radius: 0; box-shadow: 10px 10px 0 #1d1a2b; transform: rotate(-0.6deg); }
       .is-riding .name-dialog-box:not(.qp-page) h2 { color: #1d1a2b; font: 900 italic 30px/1.1 var(--ui-font); }
       .is-riding .name-dialog-box:not(.qp-page) :is(p, .lede, .name-dialog-label, .name-dialog-hint) { color: #1d1a2b; font-weight: 700; }
       .is-riding .name-dialog-box:not(.qp-page) .name-dialog-err { color: #a3211f; }

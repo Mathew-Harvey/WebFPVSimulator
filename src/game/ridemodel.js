@@ -658,7 +658,7 @@ export class RideModel {
     const at = { ...this.pose({}) };
     const ms = DOWN_MS + DOWN_MORE * Math.max(0, Math.min(1, (this.v - 4) / 9));
     this.fell1 = {
-      why, v: this.v, vy: this.air ? this.vy : this.v * (this.slope || 0), psi: this.psi, ms, at,
+      why, v: this.v, vy: this.air ? this.vy : this.v * (this.slope || 0), psi: this.psi, ms, least: DOWN_MS, at,
       /* how fast it was coming round and over, rad/s: to the left and nose up */
       turn: this.air ? -this.whipV : -this.turnRate, over: this.air ? this.flipV : 0,
       dug: why === 'Off the line',

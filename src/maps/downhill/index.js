@@ -519,7 +519,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   /* THE BARRIERS' VINYL, one mesh, and THE CROWD near the camera. */
   const vinyl = drawBarriers(THREE, cel, wornOf, I, id, low, qid === 'medium' ? 1.5 : 2, real ? name : '', { list: sellers, art: await logos });
   map.scene.add(vinyl.mesh);
-  const crowd = I.people.length ? buildCrowd(I.people, course, low, real && tier === 'medium' ? 110 : undefined, Boolean(real && course.spec.rain)) : null;
+  /* everybody there is, for whoever wants to see over them or hear them */
+  const heads = I.people.concat(...(I.throng || []).map((q) => q.at));
+  const crowd = I.people.length ? buildCrowd(I.people, course, low, real && tier === 'medium' ? 110 : undefined, Boolean(real && course.spec.rain), I.throng) : null;
   if (crowd) {
     map.scene.add(crowd.group);
   }
@@ -730,7 +732,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       }
     },
     sweep: riders.guestSweep,
-    id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people), people: crowd ? crowd.list : [], clear,
+    id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(heads), heads, people: crowd ? crowd.list : [], clear,
   };
   map.attract = {
     path: courseTour(course, ground, clear), speed: 9, lookAhead: 20, aimDrop: 4,

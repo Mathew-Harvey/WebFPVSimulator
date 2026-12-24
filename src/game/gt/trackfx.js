@@ -24,17 +24,19 @@ import { CarFx } from '../../car/fx.js';
 import { P, isOver } from '../../car/drawncar.js';
 import { Loose } from '../../car/loose.js';
 import { nearest, ring } from '../../maps/gtring/course.js';
+import { landOf } from '../../maps/gtring/paint.js';
 
+/* What hangs behind it: dust, and where it has rained the water out of it. */
 const EARTH = { grass: new THREE.Color(0xb4a67a), gravel: new THREE.Color(0xe6cda0) };
-/* The bits that are thrown: stones with the light on them, and turf. */
-const BITS = { grass: [new THREE.Color(0x4d6a2c), new THREE.Color(0x5b4632)], gravel: [new THREE.Color(0xf3e2bd), new THREE.Color(0x9a7f5c)] };
+const SPRAY = { grass: new THREE.Color(0xb9c4c0), gravel: new THREE.Color(0xc9c4b6) };
 const FAR = 150;
+const isEarth = (w) => w.kind === 'grass' || w.kind === 'gravel';
 
 /* A race tyre is always working a little and it does not smoke for that:
  * what shows is one let go of, or locked. `w` a wheel of ../../car/
  * carmodel.js, whose slide is 1 where the tyre holds the most. */
 export function smoking(w) {
-  if (w.load < 400 || w.speed < 4 || w.kind === 'grass' || w.kind === 'gravel') {
+  if (w.load < 400 || w.speed < 4 || isEarth(w)) {
     return 0;
   }
   return Math.max(0, Math.min(1, (w.slide - 1.9) / 4)) * Math.min(1, w.load / 3000);
@@ -60,12 +62,28 @@ export class TrackFx {
     /* what comes off a car in a crash: none of it on Low, a piece at a time
      * on Medium */
     this.loose = new Loose(scene, { low: 0, medium: 2 }[quality] ?? 8);
+    /* The bits that are thrown: turf and the earth under it, stones with the
+     * light on them. They are the ground's own colours, or a car off the road
+     * in gold grass throws dark green leaves about. */
+    this.bitsOf = { grass: [new THREE.Color(), new THREE.Color()], gravel: [new THREE.Color(), new THREE.Color()] };
     this.dust = new Map();
     this.out = new Map();
     this.eye = null;
     this.turn = 0;
     this.stood = [0, 1, 2, 3].map(() => ({ kind: 'tarmac' }));
     this.clock = 1;
+    this.dye(1);
+  }
+
+  /* What a wheel throws, off the ground it is on, in `k` of a day's light. */
+  dye(k) {
+    const { worn, sand, wet } = landOf();
+    this.cloud = wet ? SPRAY : EARTH;
+    const { grass, gravel } = this.bitsOf;
+    grass[0].set(worn).multiplyScalar(0.62 * k);
+    grass[1].set(0x6b5640).multiplyScalar(k);
+    gravel[0].set(sand).multiplyScalar(1.15 * k);
+    gravel[1].set(sand).multiplyScalar(0.48 * k);
   }
 
   /* Smoke is lit by what everything else is: `k` of a day's light, in `c`. */
@@ -73,6 +91,7 @@ export class TrackFx {
     const u = this.fx.material.uniforms;
     u.uFill.value.set(0xfff6e6).lerp(TINT.set(c), 1 - k).multiplyScalar(k);
     u.uShade.value.set(0xa9a2c8).multiplyScalar(k);
+    this.dye(k);
   }
 
   /* bikes: the drawn cars; byK: the race's own cars by their number, whose
@@ -94,7 +113,7 @@ export class TrackFx {
         let kind = 'grass';
         if (W) {
           for (let i = 0; i < 4; i += 1) {
-            if (W[i].kind === 'grass' || W[i].kind === 'gravel') {
+            if (isEarth(W[i])) {
               off += 1;
               kind = W[i].kind;
             }
@@ -188,7 +207,7 @@ export class TrackFx {
       const w = W[2 + k];
       const key = slot * 8 + k;
       const side = (k ? 1 : -1) * T;
-      const in1 = w.kind === 'grass' || w.kind === 'gravel';
+      const in1 = isEarth(w);
       const x = x0 - hz * side;
       const z = z0 + hx * side;
       const y = p[P.y] + p[P.pitch] * body.axleR - p[P.roll] * side + p[P.comp + 2 + k];
@@ -203,7 +222,7 @@ export class TrackFx {
       /* thrown up and back, higher the faster, and more under power */
       const much = Math.min(1, v / 28) * (0.55 + 0.45 * p[P.throttle]);
       const n = this.bits * much * dt + Math.abs(Math.sin(this.clock * 913 + k * 2.3));
-      const C = BITS[kind];
+      const C = this.bitsOf[kind];
       for (let i = 1; i <= n; i += 1) {
         const a = Math.sin(this.clock * 577 + i * 3.7 + k);
         const b = Math.sin(this.clock * 811 + i * 1.9 + k * 5);
@@ -218,13 +237,15 @@ export class TrackFx {
       return;
     }
     for (let i = this.turn; t <= 0 && i < this.turn + 5; i += 1) {
-      const side = (i % 2 ? 1 : -1) * (T + 0.1);
+      /* off the wheels that are in it: two on the road raise nothing */
+      const q = !isEarth(W[2 + (i % 2)]) ? (i + 1) % 2 : i % 2;
+      const side = (q ? 1 : -1) * (T + 0.1);
       const back = Math.min(dt, -t);
       this.fx.smoke(x0 - hz * side - p[P.vx] * back - hx * 0.4, p[P.y] + 0.02, z0 + hx * side - p[P.vz] * back - hz * 0.4,
-        p[P.vx] * 0.55, p[P.vz] * 0.55, stones ? (i % 3 ? 0.2 : 0.5 + 0.35 * Math.min(1, v / 30)) : 0.07, EARTH[kind], slot > 0);
+        p[P.vx] * 0.55, p[P.vz] * 0.55, stones ? (i % 3 ? 0.2 : 0.5 + 0.35 * Math.min(1, v / 30)) : 0.14, this.cloud[kind], slot > 0);
       /* close enough to stand in one another: further apart it is a row of
        * balls, and not a cloud */
-      t += (stones ? 0.5 : 0.42) / Math.max(10, v) * this.thin;
+      t += (stones ? 0.5 : (slot || this.thin > 1 ? 0.42 : 0.22)) / Math.max(10, v) * this.thin;
     }
     this.turn = (this.turn + 1) % 6;
     this.dust.set(slot, Math.max(t, 0));

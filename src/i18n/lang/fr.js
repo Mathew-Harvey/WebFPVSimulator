@@ -7532,5 +7532,8 @@ export default {
 "1ppa1is": "À égalité avec ton record",
 "167wpwa": "Virage par virage",
 "1ismejn": "Filmer à nouveau",
-"1h6xxd3": "Ajoutez votre drapeau"
+"1h6xxd3": "Ajoutez votre drapeau",
+"8swm3j": "Coupe, coupe",
+"o141km": "Sport d'équipe",
+"1njpaoz": "Jeu du chat"
 };

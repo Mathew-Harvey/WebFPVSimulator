@@ -218,7 +218,9 @@ export const GATE_MINI = {
  * page asks the rest.
  */
 export const GATE_GAMES = [
-  /* The ones a player rides, drives or surfs, first: they are the newest. */
+  /* The ones a player rides, drives or surfs, first: they are the newest,
+   * and the only ones that say New: with seven of twelve saying it, none
+   * of them was news. */
   {
     id: 'mg-gtring',
     tracks: 'car',
@@ -277,7 +279,7 @@ export const GATE_GAMES = [
   {
     id: 'mg-ribbon',
     label: 'Ribbon cutting',
-    kicker: 'New!',
+    kicker: 'Snip snip',
     art: 'assets/gate/ribbons.jpg',
     caption: 'Snip their ribbons, keep yours. Last ribbon flying wins.',
     chips: ['Any map'],
@@ -287,7 +289,7 @@ export const GATE_GAMES = [
   {
     id: 'mg-ball',
     label: 'Quad Ball',
-    kicker: 'New!',
+    kicker: 'Team sport',
     art: 'assets/gate/ball.jpg',
     caption: 'Football with quads. Push the big ball into their goal.',
     chips: ['Quad Ball arena'],
@@ -307,7 +309,7 @@ export const GATE_GAMES = [
   {
     id: 'mg-infected',
     label: 'Infected',
-    kicker: 'New!',
+    kicker: 'Tag game',
     art: 'assets/gate/infected.jpg',
     caption: 'One pilot starts infected. Every quad they tag joins them. Be the last one left.',
     chips: ['Midori Gakuen'],

@@ -202,7 +202,8 @@ let up = null;
 
 /*
  * THE PAGE. `list` is the one it opens on (src/maps/tracks.js, listsOf) and
- * `way` 'assist' or 'manual'. Resolves when it is closed.
+ * `way` 'assist' or 'manual'. Resolves when it is closed, with the track
+ * whose list was up.
  */
 export function openLists({ list = '', way = 'assist' } = {}) {
   const from = listById(list) || listsOf('car')[0];
@@ -234,7 +235,7 @@ export function openLists({ list = '', way = 'assist' } = {}) {
       off();
       off = null;
       up = null;
-      resolve();
+      resolve(now().track);
     };
     const keyOf = () => `${now().id}.${LIST_WAYS[at.way][0]}`;
 

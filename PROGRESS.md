@@ -83704,6 +83704,32 @@ Joined at e82c2d96: the surf's 1d1cc6b0. CHECKS on it: verify 18 of 18 (check 1 
 lists, minigames-check surf, surfsave, surffilm, surftouch, hands-surf, rumble-surf, tracks, fit, film, menu, drive, gt, ridetouch,
 together-shots surfroom. LATENCY: the surf's own entry, no rise by proxy.
 
+## 2026-12-24, Drift round 16: lost in the smoke, and a split you can read
+
+From the first look on a real graphics card (the release thread's, on the version before): the smoke of a long slide was four to six round
+clouds beside the tyres, never over the horizon, so nobody could be lost in it, which the owner asked for twice; and the up or down on your
+best was missed at speed.
+
+- A LONG SLIDE CLOSES IN (`src/car/fx.js`, `pall`, `uPall`). The driver's own smoke was held under the sill for the whole of a bend. Now, over a
+  second and a half of real sliding, its banks rise over the roof and the horizon on both sides, some of it lies in the middle and comes up
+  the car's tail, and it goes along with the air behind the car, so it is not all behind the lens in a third of a second. What stands before
+  the car is let through more (about half), so the car and its angle are always seen. It blows away as slowly as it came.
+- FROM THE SEAT the smoke the head is in stood between the hands and the wheel. It stands outside the windscreen now, the cabin is clear, and
+  the car ahead is seen through it (at most 70 in 100 of the picture where it was 88).
+- THE RIVAL'S first puffs were a string of small balls. They are born larger, and are seen through when chasing. At speed the driver's own
+  come by the metre and not only by the clock.
+- THE SPLIT at each bend is twice as large for a second and a half (a third larger on a phone), then the small card it was.
+- THE ROAD'S CRACKS AND SKID MARKS were flights of steps: a line that crosses the road went over by more than its own width from one row
+  of the picture to the next. Its edge is as soft as it goes over, now, and cracks wander along the road (`src/maps/gtring/rubber.js`).
+
+What went wrong: the first version left a lane swept clean behind the car, because every puff went out to the side. The drive check waited
+2.8 s for a card that now stays 3.4 s; it waits 3.6 s. That is the length of the card and not a threshold.
+
+LATENCY: smoke is more of the picture in a long slide, so this is a small rise on the graphics card while sliding, and none otherwise. Counted, not
+timed (no GPU here): the driver's own smoke, coloured pixels as a share of the screen, mean of twelve moments of one long slide at
+Hoshizaka, High 0.21 before and 0.27 after, Low 0.12 before and 0.15 after (Low closes in by a third as much, and lets go of it further from the
+lens). It is still one sheet, coloured once. From the seat it is less than before, because the cabin hides it.
+
 ## 2026-12-24, 17:15Z: a hand still playing no longer picks a button on the results
 
 The long session on the real graphics card found Enter on the drift and the surf results going off to fly the quad instead of another run. Two
@@ -83717,6 +83743,7 @@ Checked on the tree joined with the release branch: `check:gt` film and rivals p
 `minigames-check` gt 61, gtfilm 27, gtload 39, gtshots 26, gthours 13, gtquad 31, gtwheel 33, `lint:preload`, `lint:i18n`. New in
 `check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
 changed). Nobody has watched it but by stills.
+
 
 ## 2026-12-24, 17:00Z: taller than 1080, the games' pages and HUDs grow with the window
 
@@ -83741,6 +83768,86 @@ the drift's 2 times where it was 1.9 and the GT's 2.34 where it was 1.9 (the GT 
 canvas is 356 by 264 where it was 178 by 132, drawn once a track.
 Checked: all pages of all four games at 1920x1080 against 3840x2160 halved, GT also at 2560x1440; minigames-check menu, fit, frontdoor,
 driftbots, ride, tracks, achievements, downhill, gtquad, surffilm, afterpause, overpause; lint:preload, lint:i18n.
+
+## 2026-12-24, 17:38Z: the night's nineteenth version on `test`
+
+ef2d0b61: GT round E, the drift's rounds 11 to 15, the menus' one size above 1080p (`--ui-k`), the results' quiet moment above, and the line under
+a set up page's button clear of the button's shadow. `light.js` clashed: the drift's `reach()` and the GT's low box are both kept, and the woods
+pick their trees by the box's own height too. CHECKS: verify 18 of 18 on 16c50506 (check 1 cannot run, no emcc) and running again on ef2d0b61;
+on ef2d0b61 minigames-check menu, frontdoor, fit, film, ride, tracks, gt, gtquad, surffilm, surf, achievements, drive, driftbots, ridetouch,
+surftouch, together-shots drift and gt, check:padnav, check:lists; on 16c50506 also check:gt, check:filmed, check:venues, check:water, drivetouch,
+drivering, drivecircuit, gtload, gtshots, gtfilm, rideedges, together-shots surfroom. `lint:input` failed nine lines beside eight browsers (a poll
+rate of 8 Hz) and is run alone next. LATENCY: GT and drift down on High and Medium (41 thousand triangles for the sun at Hoshizaka where it was
+235 thousand, a proxy), nothing on Low; the pages above 1080p paint more at 4K only, being timed on the real card.
+
+## 2026-12-24, 17:05Z: the night's eighteenth version on `test`: the surf's round 5
+
+Joined at e82c2d96: the surf's 1d1cc6b0. CHECKS on it: verify 18 of 18 (check 1 cannot run, no emcc), check:surf, surfsolids, water, loud,
+lists, minigames-check surf, surfsave, surffilm, surftouch, hands-surf, rumble-surf, tracks, fit, film, menu, drive, gt, ridetouch,
+together-shots surfroom. LATENCY: the surf's own entry, no rise by proxy.
+
+## 2026-12-24, 17:15Z: a hand still playing no longer picks a button on the results
+
+The long session on the real graphics card found Enter on the drift and the surf results going off to fly the quad instead of another run. Two
+faults, both in `src/ui/padkeys.js`. The quiet moment after a page comes up (300 ms, for the Enter or the jump of the last strides) had never
+worked: it asked whether a list was there and not whether it had anything in it, so every page was taken for one in place of another. And an
+arrow tapped to steer as the page came up walked the light from "again" to "Film it", which the next Enter pressed. Now the quiet is real for
+the keys and for a pad's A and B, and arrows do nothing on a page of results until it has been up for 0.7 s.
+`npm run check:padnav` has the four checks; they fail on the base. LATENCY: none, no page is up in flight.
+
+Checked on the tree joined with the release branch: `check:gt` film and rivals parts on all nine, `check:venues` 80, `check:filmed`,
+`minigames-check` gt 61, gtfilm 27, gtload 39, gtshots 26, gthours 13, gtquad 31, gtwheel 33, `lint:preload`, `lint:i18n`. New in
+`check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
+changed). Nobody has watched it but by stills.
+
+## 2026-12-24, 18:00Z: the second critic round, small ones
+
+The leaderboard looked at with a real board and times (`check:lists --shots`) and every page of the four games on an upright phone. Both read
+well. Three small things were wrong:
+
+- SEVEN OF THE TWELVE MINI GAMES SAID "NEW!", so none of them was news. Only the four ground games say it now; Ribbon cutting says "Snip
+  snip", Quad Ball "Team sport", Infected "Tag game", in all nine languages.
+- A TRACK LOOKED UP ON THE LEADERBOARD WAS FORGOTTEN: Back landed on the track page with the old one still picked. It is now picked, with the
+  go button lit, so going at those times is one press (`openLists` resolves with the track). A check holds it for all four games.
+- A 720 HIGH WINDOW lost the chosen panel's tag ("New! Race it") though the words that once needed the room had gone.
+
+Latency: none. Words, one menu style and a choice made when a page shuts.
+## 2026-12-24, 17:30Z: GT, the names on the cars can be read, and the car in front of the page has a clean shadow
+
+All twelve paints looked at from the side, the front, the back and above. On nine of them the name along the door was cut in half by the sill,
+ran over the door's shut or sat under the tail lamp, and the bonnet number of five lay under the vents. The names stand at one height now
+(`named` in `src/car/cars-gt3.js`), on a band made tall enough for them; the numbers stand in front of the vents; two names that no place was
+big enough for are gone. On Medium the shadow of the car beside the set up page was a comb, a texel of the sharp shadow being six centimetres
+there: the set up page now asks for the sharp shadows' box to go 14 m round and not 30, by `reach` in `light.js`, which the drift cars' page
+made an hour earlier and which took the place of the same thing written here. The race has the box it had.
+
+Checked: `minigames-check` gt 61, gtload 39, gtshots 26, gthours 13, gttouch 34, fit 11, drift 7, driftbots 28, `lint:preload`, `lint:i18n`. Not run: `npm run verify`.
+Latency: none. The paint is drawn once at load, and the box is asked for when the page comes and when it goes: no draw and no pass more.
+The covers of the tracks still show the old paint, where no name can be read at their size.
+
+## 2026-12-24, 17:35Z: GT, night round G: the car moves on its springs where a player can see it, its tyres are louder again
+
+From the release thread's drive on the owner's machine: from 200 to 99 km/h the back of the car stayed where it was in every still, the tyres
+were 2.5 dB up in the whole game's sound and not four, and no words came for the wrong way.
+
+- THE LEAN. A race car's springs give a third of a degree on the brakes. It was shown nearly three times over, which is still under a degree. It is
+  now shown six times over, never past two degrees and a bit, and it turns about its front axle on the brakes, so its tail comes 9 cm up off
+  its wheels, which is what whoever sits behind it sees. In a bend it leans 1.9 degrees for 0.75. On the picture only (`drawncar.js`): the
+  car's own lean, what is felt in the wheel and what is seen from the seat are what they were.
+- THE TYRES. They were at the top of what may come out, so louder was not to be had by turning them up. The three voices now go through one
+  soft top, as the engine does: a fifth off the peak, 0.78 at most for 0.95, and the room it left spent on them. The grit sits higher, where
+  they are heard, and the two rivals that are heard stand back by a third while one's own tyres are at it, for the whole field is on the power
+  as the first car brakes. At the end of the game's own chain, the driven car alone, from 185: 5.0 dB up over three seconds between 1 and 4 kHz, where
+  it was 4.4, and 5.9 to 8.7 on the bench for the four cars.
+- THE WRONG WAY. Tried with keys: S to a stop and then S with A is not turned round, it is backed across the road into the barrier, and
+  with Full help the W after it brings the car straight again, so there was nothing to say. Turned round for true, the words come and stay. They come
+  0.4 s sooner now, 1.3 s from standing.
+
+What went wrong: the first soft top took the brakes' bites out of the sound with the peaks, so what is let go between two of them is deeper.
+
+Latency: no draw and no pass more, a few sums a car. One more node in the sound, on its own thread, for the driven car.
+Checked: `minigames-check` gt 61, gtfilm 27, gtsound 30, gtshots 28 (two new: the tail off its wheels, the words from standing), `check:loud --only=gt`.
+Not run: `npm run verify`. Heard and seen by nobody but in numbers and stills.
 
 ## 2026-12-24, The surf, the night's sixth round: the meter tells the wave, and white water is not a barrel
 
@@ -83770,3 +83877,83 @@ a frame over the first wave of a lesson); nothing outside a lesson does. No GPU 
 Checked on the tree joined with the release branch: `check:surf` 134 (two new), `check:surfsolids` at all nine, `check:water --only=body,page`
 27, `check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`,
 `achievements-check` 11, lints preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it.
+
+## 2026-12-24, The bikes, the next round: the view from behind, the finish, the film, and what a frame costs
+
+Still the owner's 14:57Z ("keep critically reviewing your work and improving") and 11:53Z ("then make the code faster").
+
+- CHEAPER THAN BEFORE THE LIGHT WORK. The hill goes on beneath the trail that is dug into it, and was painted in full there first. The trail
+  is painted before it now, on the ten hills' own ground: one pixel in 24 pictures differs. And the near shadow kept four channels nobody read; it
+  keeps one. Whole frames in turn with the build of this morning (software drawing, a proxy, no GPU here): Low 8 to 11 in a hundred less,
+  Medium 4 less, High 2 less. That is with the sun flecks in, which had cost Medium 1 to 4.
+- THE VIEW FROM BEHIND, now the first one a player sees, was written down a frame at a time over ten whole runs. On a landing before a
+  bend it jumped four degrees in one picture: it looks partly at the trail ahead, and that place stood still while the bike was in the air. It is kept
+  up in the air as well now, and the lens comes round to it. Worst step 264 degrees a second to 45 on Kaiserhang; what is left is landings.
+- MEN MADE OF BOXES stood on the bank beside the line at Kaiserhang, flat red blocks as big as the page in the first picture of the finish, and posts with
+  hats at Mont Renard. All of them are the same people as at the tape now, in about a hundred triangles on Low and in the far stand and 250 elsewhere, painted by the same
+  shader, and a third of those with their arms up jump at a time while a rider is by (`throngOf`, crowd.js). The dice are thrown as often as
+  they were, so nothing else on the two hills moved. Drawing the finishes costs what it did, within one in a hundred.
+- THE FILM OF A RUN had the rider in it for 72 to 78 in a hundred of its length on the three real tracks measured: a feature there is a hundred metres and more, and
+  one lens in the middle of it, wide, saw them behind a trunk, among heads or a finger high. A stretch is 27 m now, every other one is
+  ridden with, the place beside it is the first with a clear view past solids and over people, and it has a long lens on them as at
+  any race. 99 to 100 on eight tracks measured. The Steam edition saves this same film.
+
+Looked for and not found: nothing of the bike's own is worth taking out of a frame's script (`three` is most of 3 ms cold), and keeping
+the scene's own matrix still, which stops 800 multiplies a frame, was no faster at all.
+
+What went wrong: the first throng was 250 triangles each on Low as well; Low has the light ones.
+
+Latency: less to draw on every level, by proxy; nothing in input or the frame's order. The place for the lens beside a stretch is found when the film
+cuts to it, never in a ride.
+
+Checked: `check:ride` all ten, `check:downhill` 253, `check:crowd`, `ride-fuzz --game=bike`, `lint:quality`, `lint:preload`, `minigames-check` ride,
+ridebreaks, rideedges, rideloads (with a new one: the film has the rider in it for 95 in a hundred), ridetouch, ridetrack, film, downhill. Not
+run: `npm run verify`. Nobody has ridden it.
+
+## 2026-12-24, the bikes: a fall that is seen, and a helmet with nothing in it (17:45Z)
+
+From a look at the last push on a real PC, by the thread that has one.
+
+- **The fall.** The lens followed the rider and by the end they were a sixtieth
+  of the picture across. It comes in as they come to rest now, to about 2.3 m
+  of hill from the top of the picture to the bottom (`FALL_TALL`, `thrown()` in
+  src/game/ride.js). And the return was a cut to 34 km/h: a sweep of ink crosses
+  the picture in the last 170 ms on the ground and is off it 160 ms after. The
+  model's own time on the ground is what it was, to the millisecond. It is an
+  element of the page moved by the compositor (`.ride-wipe`), hidden for the
+  rest of the run, and nobody who asked for less motion gets it.
+- **"The whip's words come 0.6 s after the landing": not found.** Over seven
+  landings on Kaiserhang the words are on the page in the very step the wheels
+  are down, with 17 to 50 ms between the drawn wheel being within 0.2 m of the
+  ground and that step. Nothing changed; a check holds it.
+- **The arm.** Three things were in the picture in a whip and only one of them
+  was the arm: a thigh beside the eye, and the top of the sleeve, stretched from
+  a chest that is not drawn to an arm that starts beside the eye. The sleeve's
+  top is no longer drawn from the helmet at all, the legs are not while the bike
+  lies over by a whip (`legless` in rider.js: the same buffers, a shorter draw),
+  and the arms are thinner the further the bike is over. The eyes look 9 degrees
+  further up in a whip, at the landing.
+- **What went wrong.** rideedges had not been run on the joined tree, and failed
+  there: the results page now has the quiet moment it always said it had
+  (5670f986), and the check pressed Enter inside it. The check waits 400 ms.
+
+## 2026-12-24, 18:15Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
+
+Mat's "keep critically reviewing your work and improving". Races watched from behind, from the seat and on Low, on nine circuits between them.
+
+- A WARM PAINT'S SHADE. The shade of every car was the hour's violet, and yellow under violet is olive: the driven car was a green one at
+  Mount Banksia. A yellow, an orange, a red and partly a green have a warm shade of their own now (`shadeOf`, `src/maps/gtring/cars.js`).
+- THE MIRRORS WENT WHITE. Their pane was drawn as paint, so it took the sun's highlight, and flat as it is it took it all over at once:
+  a white card with nobody in it, a third of a lap at Golden Ridge. Matte now, and so are the cars in it.
+- TWO WHEELS ON THE GRASS raised dust off all four, the two on the road too, and it was a row of balls. It is off the wheels that are in it,
+  and hangs behind them as one cloud. What is thrown up is the ground's own colour (dark green leaves flew off Reiho's gold grass), dimmer after
+  dark, and at Ardennes, where it has rained, what hangs there is spray.
+
+Latency: no draw, pass or shader more. The shade is a uniform's value, the mirror one number in a sheet painted before the race. On the grass
+the driver's own car leaves twice the puffs on Medium and High, out of the same fixed number of them; on Low as many as before.
+Checked on the tree joined with the release branch: `minigames-check` gt, gthours, gtfilm, gtwheel, gtcrash, gtload, gtshots (one new: dust off
+two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at in stills.
+
+- ACHIEVEMENTS SAID "0 of 45" on a tab that shows one game's nine: each game's heading now has its own count.
+- AT 4K THE CONTROLS PAGE, THE STEAM OFFER, "SET THE SHOOT" AND THE NAME BOX OVER A RIDE were still their 1080p sizes: they grow with the
+  window now. The quad picker that "Film it" passes through is the quad's own page and is left as it was.

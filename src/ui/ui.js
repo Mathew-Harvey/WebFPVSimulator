@@ -7336,7 +7336,11 @@ export class Ui {
      * held sideways. The sheet shows one; only the number is written. */
     this.osdAlt = el('div', 'osd-sub osd-alt', '');
     this.osdAltNum = el('span', '', '');
-    this.osdAlt.append(this.osdAltNum, el('span', 'osd-alt-long', ' above the ground'), el('span', 'osd-alt-short', ' up'));
+    /* of the water, over water: one of the two is hidden */
+    this.osdAltLand = el('span', 'osd-alt-long', ' above the ground');
+    this.osdAltWater = el('span', 'osd-alt-long', ' above the water');
+    this.osdAltWater.hidden = true;
+    this.osdAlt.append(this.osdAltNum, this.osdAltLand, this.osdAltWater, el('span', 'osd-alt-short', ' up'));
     this.osdThrBar = el('div', 'bar-fill warm');
     const thrBar = el('div', 'bar');
     thrBar.append(this.osdThrBar);
@@ -21818,7 +21822,7 @@ export class Ui {
     }
   }
 
-  setOsd({ mode, lapMs, lastLapMs, gate, gateCount, gateCue, volts, packFrac, altitude, speedKph, throttle, flightMode, bounces, launchState, launchPitch, ghostGapMs, ghostFinal, runState, runRemainMs, runTimed, runScored }) {
+  setOsd({ mode, lapMs, lastLapMs, gate, gateCount, gateCue, volts, packFrac, altitude, overWater, speedKph, throttle, flightMode, bounces, launchState, launchPitch, ghostGapMs, ghostFinal, runState, runRemainMs, runTimed, runScored }) {
     const freestyle = mode === 'freestyle';
     const W = OSD_WORDS;
     /* Whether the continuous readouts are due this frame: see
@@ -21989,6 +21993,10 @@ export class Ui {
       }
     }
     if (numbersDue) {
+      if (this.osdAltWater.hidden === Boolean(overWater)) {
+        this.osdAltWater.hidden = !overWater;
+        this.osdAltLand.hidden = Boolean(overWater);
+      }
       Ui.text(this.osdAltNum, W ? W.metres.replace('{0}', altitude.toFixed(1)) : `${altitude.toFixed(1)} m`);
     }
     /* The throttle bar every frame: it is an instrument the thumb is reading,

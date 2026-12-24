@@ -7986,6 +7986,30 @@ export async function boot({ loading, bootStart, mapId }) {
     return top;
   }
 
+  /*
+   * How high the water under a quad is, for the height on its screen, and
+   * -Infinity over land. Out over the surf it read 15 m, down to the sand, on
+   * the way into the sea. Asked as often as the number is written and no more
+   * (OSD_NUMBERS_MS in ./ui/ui.js).
+   */
+  let waterAt = 0;
+  let waterSeen = -Infinity;
+  function waterUnder(p) {
+    const sea = view.downhill && view.downhill.waterTop ? view.downhill : null;
+    if (!sea && !view.water) {
+      return -Infinity;
+    }
+    const now = performance.now();
+    if (now - waterAt >= 60 || now < waterAt) {
+      waterAt = now;
+      waterSeen = sea ? sea.waterTop(p.x, p.y, p.z) : wetLevel(p.x, p.y, p.z);
+      if (waterSeen < view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y)) {
+        waterSeen = -Infinity;
+      }
+    }
+    return waterSeen;
+  }
+
   function wetTick(dt) {
     const sea = view && view.downhill && view.downhill.wet ? view.downhill : null;
     if (!sea && !(view && view.water)) {
@@ -11694,6 +11718,11 @@ export async function boot({ loading, bootStart, mapId }) {
     });
     if (step < 0) {
       ui.guided = false;
+      return '';
+    }
+    /* "Fly where you like" is for somebody with nothing to do, and it stood
+     * over the surfer in the middle of a filming round. */
+    if (step === 1 && kind === 'freestyle' && fightRoundOn()) {
       return '';
     }
     return guideLine(kind, step);
@@ -16265,6 +16294,7 @@ export async function boot({ loading, bootStart, mapId }) {
       const life = hudLifeScale();
       setLifeScale(life);
       const p = shell.quad.position;
+      const waterTop = waterUnder(p);
       const nextGt = view.gates && view.gates[race.nextSceneIndex()];
       ui.setOsd({
         mode: view.mode,
@@ -16295,7 +16325,8 @@ export async function boot({ loading, bootStart, mapId }) {
          * craft's own height finds the deck the quad is UNDER rather than
          * the road it is over, and the readout prints a negative altitude
          * under the overbridge. See SURFACE_BIAS. */
-        altitude: dunk ? 0 : (p.y - view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y)) / life,
+        altitude: dunk ? 0 : (p.y - Math.max(view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y), waterTop)) / life,
+        overWater: Boolean(dunk) || waterTop > -Infinity,
         /* Null on an airframe whose OSD has no speed, and the readout goes.
          * See osdSpeed in configs/airframes.js: it went because the whoop's
          * plant is the five inch's and the number was the plant's. Flown

@@ -949,7 +949,9 @@ export class CarFx {
         this.lift(key);
       }
       let t = (this.puffT[key] || 0) - dt;
-      if (much > 0.1) {
+      /* two cotton balls behind a car that has all but stopped sliding were the
+       * end of every slide of the driver's own */
+      if (much > (slot ? 0.1 : 0.2)) {
         /* as many as were due, each back where the wheel was: a slow screen
          * has the same cloud as a fast one */
         for (let i = 0; t <= 0 && i < 5; i += 1) {

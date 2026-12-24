@@ -184,15 +184,6 @@ function drove() {
     return false;
   }
 }
-/* The lesson, if there is one for them. What is not done in this long is let be
- * till the next race, and a bend is only spoken of as it comes. */
-function lessonOf(prefs, drives) {
-  const L = lessonFor(GT_MOVES, prefs, drives);
-  if (L) {
-    L.stay = 6;
-  }
-  return L;
-}
 /* The light a circuit is raced in (../../maps/gtring/hours.js), and what its
  * own is called: each has the hour it is photographed at. */
 const HOUR_NAMES = {
@@ -258,7 +249,7 @@ export class GtGame {
     this.cars = dh.bikes;
     this.here = dh.here || null;
     this.prefs = readPrefs(ring().id);
-    this.lesson = lessonOf(this.prefs, drove);
+    this.lesson = lessonFor(GT_MOVES, this.prefs, drove);
     this.card = null;
     this.migrate();
     this.save();
@@ -654,7 +645,7 @@ export class GtGame {
     };
     const clock = this.here && !this.here.race;
     const alone = { label: seat ? 'Get on the road' : (clock ? 'Drive' : 'Practice'), act: () => this.begin(true) };
-    const film = this.env.onFilm ? [{ label: this.here ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : [];
+    const film = this.env.onFilm ? [{ label: this.here ? 'Fly the quad' : 'Film it', act: () => this.env.onFilm() }] : [];
     /* the drift cars know these roads too (../drift/circuit.js) */
     if (this.env.swap) {
       /* but on the web only the drift game's own free place is theirs, so
@@ -715,7 +706,7 @@ export class GtGame {
       learn: seat ? null : () => {
         teachAgain(this.prefs);
         this.dropCard();
-        this.lesson = lessonOf(this.prefs, drove);
+        this.lesson = lessonFor(GT_MOVES, this.prefs, drove);
         this.save();
         this.begin(true);
       },
@@ -1307,10 +1298,14 @@ export class GtGame {
       }
       if (this.hands.who !== this.lastWho) {
         this.lastWho = this.hands.who;
-        this.chipped();
         if (this.tipMs > 0 && H) {
           H.tip.textContent = says(this.tips());
         }
+      }
+      const named = H ? H.assists.hands(this.hands.who, this.rig) : '';
+      if (named !== this.chipFor) {
+        this.chipFor = named;
+        this.chipped();
       }
       if (this.lesson) {
         this.teach(I);
@@ -2062,6 +2057,7 @@ export class GtGame {
         saveCup(null);
         this.garage();
       }] : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
+      quad: this.env.onFilm ? [this.here ? 'Fly the quad' : 'Film it', () => this.env.onFilm()] : null,
     });
     row.foot.classList.add('gt-acts');
     N.append(row.foot);
@@ -3290,7 +3286,7 @@ export class GtGame {
   /* What the chip on the road says (src/ui/assistchip.js). */
   chipped() {
     if (this.hud) {
-      const { who } = this.hands;
+      const who = this.hud.assists.hands(this.hands.who, this.rig);
       const n = HELP.length - 1;
       this.hud.assists.set(n - this.prefs.help, n, HELP[this.prefs.help].name, who === 'touch' ? ['', ''] : ['less', 'help'].map((id) => this.rig.word(id, who === 'radio' || !who ? 'keys' : who)));
     }

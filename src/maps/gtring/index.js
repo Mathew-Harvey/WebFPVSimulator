@@ -493,7 +493,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     paint.time.value = (now / 1000) % 3600;
     flags.time.value = (now / 1000) % 3600;
     shell.camera.getWorldDirection(ahead);
-    cars.frame(shell.camera.position, reach);
+    cars.frame(shell.camera.position, reach, ahead);
     if (hours) {
       hours.frame(shell.camera);
       if (hours.sky !== lit) {

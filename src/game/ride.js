@@ -1055,7 +1055,7 @@ export class Ride {
       ],
       go: { label: 'Ride', act: () => (away ? this.env.toTrack(this.track) : this.setDown()) },
       lists: { list: this.track, way: this.mode },
-      more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
+      more: this.env.onFilm ? [{ label: 'Film it', act: () => this.env.onFilm() }] : [],
       howto: this.howTo(away),
       keys: this.hasTouch
         ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'
@@ -1947,6 +1947,41 @@ export class Ride {
     cam[5] = g.z + g.hz * 2.5;
   }
 
+  /* How much of the way from the rider to the lens has nothing in it, 1 all
+   * of it, looked at `aside` to one side; or, with `only`, whether the last of
+   * the way is clear, from that share of it on. */
+  seen(aside, only) {
+    if (!this.env.clear) {
+      return 1;
+    }
+    const p = this.pose;
+    const from = this.eyeAt;
+    const to = this.lensAt;
+    const L = this.camPos;
+    const x = p.x - p.hz * aside;
+    const y = p.y + 1.35;
+    const z = p.z + p.hx * aside;
+    const dx = L[0] - p.x;
+    const dy = L[1] - y;
+    const dz = L[2] - p.z;
+    from[0] = x + dx * (only || 0);
+    from[1] = y + dy * (only || 0);
+    from[2] = z + dz * (only || 0);
+    let u = 1;
+    for (; u > 0.3; u -= 0.17) {
+      to[0] = x + dx * (u + 0.06);
+      to[1] = y + dy * (u + 0.06);
+      to[2] = z + dz * (u + 0.06);
+      if (this.env.clear(to, from)) {
+        break;
+      }
+      if (only) {
+        return 0;
+      }
+    }
+    return u;
+  }
+
   /* THE BOT QUAD: back and up, lagging as a pilot does, never under the
    * ground, closer and lower the faster it goes. */
   chase(dtMs, paused) {
@@ -1994,24 +2029,17 @@ export class Ride {
       this.camPos[1] = floor;
     }
     /* never through a wall or a roof: where something stands between the
-     * lens and the rider, the quad is in closer, and backs off slowly */
-    let u = 1;
-    if (this.env.clear) {
-      const from = this.eyeAt;
-      from[0] = p.x;
-      from[1] = p.y + 1.35;
-      from[2] = p.z;
-      const to = this.lensAt;
-      for (; u > 0.3; u -= 0.17) {
-        for (let k = 0; k < 3; k += 1) {
-          to[k] = from[k] + (this.camPos[k] - from[k]) * (u + 0.06);
-        }
-        if (this.env.clear(to, from)) {
-          break;
-        }
-      }
+     * lens and the rider, the quad is in closer, and backs off slowly. A post
+     * or a trunk is not a wall: there is a view past both sides of it, it is
+     * gone by the next picture, and coming in for it threw the lens at the
+     * rider's back in the hairpins. And it comes in as a quad does, all at
+     * once only where the lens itself would be in the wall. */
+    let u = this.seen(0);
+    if (u < 1 && this.seen(0.45) === 1 && this.seen(-0.45) === 1) {
+      u = 1;
     }
-    this.pull = u < this.pull ? u : this.pull + (u - this.pull) * (1 - Math.exp(-dtMs / 1000 * 2.5));
+    const near = u < this.pull && !this.seen(0, 0.88);
+    this.pull = near ? u : this.pull + (u - this.pull) * (1 - Math.exp(-dtMs / 1000 * (u < this.pull ? 9 : 2.5)));
     cam[0] = p.x + (this.camPos[0] - p.x) * this.pull;
     cam[1] = p.y + 1.35 + (this.camPos[1] - p.y - 1.35) * this.pull - L.sag * jar;
     cam[2] = p.z + (this.camPos[2] - p.z) * this.pull;
@@ -2283,6 +2311,7 @@ export class Ride {
     const acts = resultActs(P, {
       go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
+      quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
     });
     const lists = el('div', 'ride-done-list');
     lists.append(list, slot);

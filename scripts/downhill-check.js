@@ -38,6 +38,8 @@ import { uploadTraffic } from '../src/maps/built/traffic.js';
 import { courseOf, pointAt, legAt, takeCourse } from '../src/maps/downhill/course.js';
 import { takeGround } from '../src/maps/downhill/ground.js';
 import { realCourse } from '../src/maps/downhill/real/course.js';
+import { sightOf } from '../src/maps/downhill/sight.js';
+import { Tumble } from '../src/maps/downhill/tumble.js';
 import { LEAD, REST, RIDERS, WHO, ridersOf } from '../src/maps/downhill/riders.js';
 import { Film, gradeOf } from '../src/game/film.js';
 import { HILL_IDS } from '../src/maps/registry.js';
@@ -360,6 +362,31 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     return boxes.some((p) => p.lo[0] <= x && p.hi[0] >= x && p.lo[1] <= q.y && p.hi[1] >= q.y && p.lo[2] <= z && p.hi[2] >= z);
   }));
   check('every sign has something behind it', a.I.prints.length > 20 && loose.length === 0, `${loose.length} of ${a.I.prints.length} ${loose.slice(0, 3).map((q) => `${q.print} at ${q.c.map((v) => v.toFixed(1))}`).join(' | ')}`);
+}
+
+/*
+ * WHAT STANDS THERE IS WHAT IT IS, and not the box round it: a rail down a
+ * hillside was a block as big as a car to the lens and to a rider who came
+ * off. (2026-12-24: the camera jumped to the rider's back in the hairpins.)
+ */
+{
+  const rail = { solid: true, name: 'fence cap', t: 'cap', a: [0, 0.6, 0], b: [3, 2.8, 3], r: 0.042 };
+  const trunk = { solid: true, name: 'tree', t: 'cap', a: [10, 0, 0], b: [10, 6, 0], r: 0.3 };
+  const crown = { solid: true, name: 'tree cap', t: 'cap', a: [30, 9, 0], b: [30, 12, 0], r: 5 };
+  const wall = { solid: true, name: 'house', t: 'box', lo: [20, 0, -4], hi: [21, 5, 4] };
+  const sees = sightOf([rail, trunk, crown, wall], { floor: () => 0 });
+  check('a lens sees past a rail, and through the corner of the box round one', sees([-1, 1.5, 1], [4, 1.5, 2]) && sees([0.2, 1.5, 2.8], [1, 2.5, 2.5]));
+  check('and not through a trunk, a wall or a crown, and past the side of each', !sees([8, 1.5, 0], [12, 1.5, 0]) && sees([8, 1.5, 0.5], [12, 1.5, 0.5]) && !sees([18, 1.5, 0], [23, 1.5, 0]) && !sees([24, 10, 0], [36, 10, 0]) && sees([26, 5, 4.5], [26, 5.5, 5.5]));
+  const near = sees.around(1.5, 1.5, 4);
+  const T = new Tumble();
+  T.boxes = near;
+  T.floor = () => -50;
+  const at = (x, y, z) => {
+    T.p[0] = x; T.p[1] = y; T.p[2] = z;
+    T.q[0] = x; T.q[1] = y; T.q[2] = z;
+    return T.lands(0, 0);
+  };
+  check('and a rider who comes off meets the rail and not its box', near.length === 1 && at(1.5, 1.74, 1.55) && !at(0.4, 2.4, 2.6) && !at(2.6, 0.9, 0.4));
 }
 
 /* the menu knows both maps */

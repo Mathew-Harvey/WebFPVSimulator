@@ -36,8 +36,11 @@
  */
 
 import * as THREE from 'three';
-import { Skin, buildShell, linesOf } from '../../car/body.js';
+import { buildShell, linesOf } from '../../car/body.js';
 import { INK, carMaterial } from '../../car/paint.js';
+import {
+  Sheet, round, square, through,
+} from '../../car/inkkit.js';
 import { Hold } from '../../car/wheelhands.js';
 import {
   ART, BUTTONS, DIALS, PLAIN, REAR, SWITCHES, paintCockpit,
@@ -105,155 +108,20 @@ const KNUCKLE = [0.006, 0.183];
 
 /* how many lamps there are along the screen */
 const LAMPS = 14;
-const { sin, cos, PI, max, min, abs, hypot } = Math;
+const {
+  sin, cos, PI, max, min, abs,
+} = Math;
 const smooth = (t) => {
   const u = max(0, min(1, t));
   return u * u * (3 - 2 * u);
 };
-
-/*
- * Shapes with the sheet on them. A corner is [x, y, z, u, v] on one of its
- * parts (ART), or [x, y, z] in one of its plain paints (PLAIN).
- */
-class Sheet extends Skin {
-  /* `coarse` for Low: a round thing has two thirds of the sides. */
-  constructor(coarse = false) {
-    super();
-    this.round = coarse ? 0.65 : 1;
-  }
-
-  paint(view, p) {
-    if (ART[view]) {
-      return this.lay(view, p[3], p[4]);
-    }
-    const V = ART.flat;
-    return [V.x + (V.w * (max(0, PLAIN.indexOf(view)) + 0.5)) / PLAIN.length, 1 - (V.y + V.h * 0.5)];
-  }
-
-  /* a place on a part, kept a hair off its edge: its neighbour is there */
-  lay(view, a, b) {
-    const V = ART[view];
-    const e = 0.0012;
-    return [
-      max(V.x + e, min(V.x + V.w - e, V.x + (V.w * (a - V.u0)) / (V.u1 - V.u0))),
-      1 - max(V.y + e, min(V.y + V.h - e, V.y + V.h * (1 - (b - V.v0) / (V.v1 - V.v0)))),
-    ];
-  }
-
-  /*
-   * A rounded thing along a path. `path` is [x, y, z, a, b], a and b half as
-   * thick as it is toward `up` and across; how far round it is runs along v,
-   * from `up`, `turn` turns what is drawn round it, and how far along runs
-   * along u from u0 to u1 by its length. `flip` for one that is the other
-   * hand of another. `square` over 2 is squarer than round.
-   */
-  sweep(view, path, up, {
-    seg = 10, u0 = 0, u1 = 1, v = 1, turn = 0, flip = false, square = 2,
-  } = {}) {
-    const n = path.length;
-    seg = max(6, Math.round(seg * this.round));
-    const T = new THREE.Vector3();
-    const N = new THREE.Vector3();
-    const C = new THREE.Vector3();
-    const long = [0];
-    for (let i = 1; i < n; i += 1) {
-      long.push(long[i - 1] + hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]));
-    }
-    const G = path.map((p, i) => {
-      const q = path[min(n - 1, i + 1)];
-      const o = path[max(0, i - 1)];
-      T.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]).normalize();
-      N.set(...(typeof up === 'function' ? up(i) : up));
-      N.addScaledVector(T, -N.dot(T)).normalize();
-      C.crossVectors(T, N);
-      const row = [];
-      for (let k = 0; k <= seg; k += 1) {
-        const w = (k / seg) * PI * 2;
-        const c = cos(w);
-        const s = sin(w);
-        const m = square === 2 ? 1 : 1 / (abs(c) ** square + abs(s) ** square) ** (1 / square);
-        const a = c * m * p[3];
-        const b = s * m * p[4];
-        let r = k / seg + turn;
-        r = flip ? 1 - r : r;
-        row.push([
-          p[0] + N.x * a + C.x * b, p[1] + N.y * a + C.y * b, p[2] + N.z * a + C.z * b,
-          u0 + (u1 - u0) * (long[i] / long[n - 1]), r * v,
-        ]);
-      }
-      return row;
-    });
-    this.sheet(view, G);
-  }
-
-  /* A flat thing with a round edge, `P` its outline [y, z] seen along x with
-   * its face toward -x: the face, the edge taken off it, its side. `on` says
-   * where a point of the face lies on the sheet. */
-  plate(view, outline, front, back, bevel, on, side = 'ink') {
-    /* (whichever way round it was given) */
-    const turn = outline.reduce((m, p, i) => {
-      const q = outline[(i + 1) % outline.length];
-      return m + p[0] * q[1] - p[1] * q[0];
-    }, 0);
-    const P = turn < 0 ? outline : [...outline].reverse();
-    let cy = 0;
-    let cz = 0;
-    for (const p of P) {
-      cy += p[0] / P.length;
-      cz += p[1] / P.length;
-    }
-    const at = (p, x, k) => {
-      const y = cy + (p[0] - cy) * k;
-      const z = cz + (p[1] - cz) * k;
-      return [x, y, z, ...on(y, z)];
-    };
-    const most = P.reduce((m, p) => max(m, hypot(p[0] - cy, p[1] - cz)), 0);
-    const k = 1 - bevel / most;
-    for (let i = 0; i < P.length; i += 1) {
-      const a = P[i];
-      const b = P[(i + 1) % P.length];
-      this.tri(view, at([cy, cz], front, 1), at(a, front, k), at(b, front, k));
-      this.quad(view, at(a, front, k), at(a, front + bevel, 1), at(b, front + bevel, 1), at(b, front, k));
-      this.quad(side, at(a, front + bevel, 1), at(a, back, 1), at(b, back, 1), at(b, front + bevel, 1));
-    }
-  }
-}
-
-/* A smooth path through a few points, `per` steps between two. */
-function through(P, per = 4) {
-  const out = [];
-  const at = (i) => P[max(0, min(P.length - 1, i))];
-  for (let i = 0; i + 1 < P.length; i += 1) {
-    for (let q = 0; q < per; q += 1) {
-      const t = q / per;
-      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-      out.push(b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)));
-    }
-  }
-  out.push([...P[P.length - 1]]);
-  return out;
-}
-
-/* A ring of points, [y, z], round a middle. */
-const round = (y, z, r, n = 14) => Array.from({ length: n }, (_, i) => [y + cos((i / n) * PI * 2) * r, z + sin((i / n) * PI * 2) * r]);
-/* and a square one with its corners off */
-function square(y0, z0, y1, z1, r, n = 3) {
-  const out = [];
-  for (const [y, z, a] of [[y1 - r, z1 - r, 0], [y1 - r, z0 + r, 3], [y0 + r, z0 + r, 2], [y0 + r, z1 - r, 1]]) {
-    for (let i = 0; i <= n; i += 1) {
-      const t = (a + 1 - i / n) * (PI / 2);
-      out.push([y + cos(t) * r, z + sin(t) * r]);
-    }
-  }
-  return out;
-}
 
 /* THE HANDS, the right one; the left is it in a mirror. Round the grip at
  * three o'clock: the back of the hand is outside the rim, the fingers go
  * behind it and their tips come back round the inside, and the thumb lies up
  * the front of it. */
 function hand(coarse, s) {
-  const made = [new Sheet(coarse)];
+  const made = [new Sheet(ART, PLAIN, coarse)];
   let H = made[0];
   const w = (P) => P.map(([x, y, z, a, b]) => [x, y, s * z, a, b]);
   const flip = s < 0;
@@ -265,7 +133,7 @@ function hand(coarse, s) {
   for (let i = 0; i < 4; i += 1) {
     const y = 0.036 - i * 0.0232;
     const r = [0.0118, 0.0124, 0.0119, 0.0106][i];
-    H = new Sheet(coarse);
+    H = new Sheet(ART, PLAIN, coarse);
     made.push(H);
     H.sweep('finger', w(through([
       [0.006, y, 0.183, r * 0.8, r * 0.86], [0.026, y, 0.177, r * 1.12, r * 1.06], [0.038, y - 0.001, 0.159, r, r],
@@ -319,7 +187,7 @@ const FACE = [
 /* THE WHEEL ITSELF, turning about its own middle: x away from the driver, y
  * up it, z to the right. */
 function wheelOf(coarse) {
-  const W = new Sheet(coarse);
+  const W = new Sheet(ART, PLAIN, coarse);
   const at = (y, z) => [z, y];
   const outline = [...FACE, ...FACE.slice(1, -1).reverse().map(([y, z]) => [y, -z])];
   W.plate('wheel', outline, -0.006, 0.02, 0.007, at, 'low');
@@ -354,7 +222,7 @@ function wheelOf(coarse) {
 /* A forearm, its wrist at nothing and its elbow at one along x: the glove's
  * cuff, the suit's, and the suit with its folds in it. */
 function sleeveOf(coarse) {
-  const A = new Sheet(coarse);
+  const A = new Sheet(ART, PLAIN, coarse);
   const P = [
     [-0.02, 0.018], [0.0, 0.029], [0.03, 0.0315], [0.055, 0.0322], [0.1, 0.0335], [0.143, 0.0362], [0.15, 0.0345], [0.2, 0.0365], [0.206, 0.0405],
     [0.24, 0.0425], [0.275, 0.0405], [0.31, 0.0435], [0.36, 0.0465], [0.45, 0.048], [0.48, 0.0455], [0.54, 0.0495], [0.66, 0.0525], [0.7, 0.0495], [0.78, 0.055], [1, 0.06],
@@ -366,7 +234,7 @@ function sleeveOf(coarse) {
 
 /* What does not move: the dash, the doors, the pillars, the cage, the roof. */
 function cabinOf(B, f, hx, eye, [a, b, z0, z1], coarse) {
-  const S = new Sheet(coarse);
+  const S = new Sheet(ART, PLAIN, coarse);
   const glass = [];
   const s0 = B.to(a);
   const s1 = B.to(b);

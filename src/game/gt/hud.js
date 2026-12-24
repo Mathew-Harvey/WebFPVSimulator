@@ -78,7 +78,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-rush { position: absolute; inset: 0; opacity: 0; }
 .gt-rush canvas { position: absolute; width: 100%; height: 100%; animation: gt-rush .16s steps(1) infinite; }
 @keyframes gt-rush { 50% { transform: scaleX(-1); } }
-.gt.is-dry .gt-rush { display: block !important; opacity: .012 !important; } .gt.is-dry :is(.gt-delta, .gt-flag, .gt-note)[hidden] { display: block !important; opacity: .012; } .gt.is-dry :is(.gt-where, .gt-side) { opacity: .012; }
+.gt.is-dry .gt-rush { display: block !important; opacity: .012 !important; } .gt.is-dry :is(.gt-delta, .gt-flag, .gt-note)[hidden] { display: block !important; opacity: .012; } .gt.is-dry :is(.gt-where, .gt-side) { opacity: .012; } .gt.is-dry :is(.gt-rush, .gt-delta, .gt-flag, .gt-note, .gt-where, .gt-side) { will-change: transform, opacity; }
 .gt-black { position: absolute; inset: 0; background: var(--k); opacity: 0; transition: opacity .22s; } .gt-black.on { opacity: 1; transition: none; }
 .gt-slip { position: absolute; left: 24px; top: 58px; display: flex; align-items: stretch; gap: 0; background: var(--cream, #fbf3e2); color: var(--k); border: 4px solid var(--k); box-shadow: 6px 6px 0 var(--k); transform: rotate(-1.5deg); }
 .gt-pos { display: grid; place-items: center; min-width: 66px; padding: 0 9px; background: var(--k); color: var(--amber); font: 900 italic 40px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -468,7 +468,9 @@ export class Hud {
   /* Everything a race may have to show in the middle of a lap, painted once,
    * too faint to see, while the cars stand on the grid: a browser works out how
    * to paint a new kind of thing the first time it has to, and the picture
-   * waits for it. */
+   * waits for it. (`will-change`: each has to be a layer, or the faintness is
+   * laid on in the painting and it is another thing that has been learnt:
+   * ../../ui/rehearse.js.) */
   dry() {
     this.rush.style.display = '';
     this.box.classList.add('is-dry');

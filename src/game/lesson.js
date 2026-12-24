@@ -15,6 +15,10 @@
  * or round, because it costs a run and nobody is asked to spend theirs. Who
  * never needed it is told of it at the end, on the card that says that is all.
  *
+ * AND THEN IT GOES. A move that is not made is up for eight seconds and leaves
+ * the top of the picture to the road; it is back as soon as it is begun, and
+ * now and then until it is learnt.
+ *
  * The card is the surf's own, by its own classes, and stands where the surf's
  * does. It is written to when the move, the hands or a step of the ring is
  * another, and with the lesson done there is none of it on the page.
@@ -44,9 +48,16 @@ const clamp = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
  * card does, s. */
 const SHOWN = 1.1;
 const BYE = 4.5;
-/* How long whoever is stuck or round is offered the way back, s. */
-/* and how long one that asks for no driving stays up unanswered */
+/* How long a move that is not being made stays up, s, and then how long the
+ * road has the top of the picture to itself before it is said again, and for
+ * how long. It is back at once when the move is begun, for the ring to fill. */
+const UP = 8;
+const AWAY = 26;
+const AGAIN = 6;
+const BEGUN = 3;
+/* How long one that asks for no driving stays up unanswered, s. */
 const TOLD = 9;
+/* How long whoever is stuck or round is offered the way back, s. */
 const OFFER = 2.5;
 /* The runs a lesson is carried on over, for whoever leaves some of it: after
  * that they are driving how they want to. */
@@ -95,8 +106,7 @@ function bendAhead(g, reach) {
  * THE MOVES. `key` is what does it, which capOf writes as the player's own
  * key, button or stick. `says` is given the lesson, for the two or three that
  * are another thing with less help. `skip` where there is no such move with
- * what is picked, `when` for one that is only asked for in need, and `cue` for
- * when it is worth asking, in a lesson that does not stay up (`stay`).
+ * what is picked, and `when` for one that is only asked for in need.
  */
 export const GT_MOVES = [
   {
@@ -112,7 +122,6 @@ export const GT_MOVES = [
     id: 'brake',
     key: 'brake',
     says: (L) => (L.easy ? 'Brake before the bend. The car helps if you are late' : 'Brake before the bend, while you are still straight'),
-    cue: (g) => bendAhead(g, 220),
     made: (g, L) => {
       const r = slowed(L, L.brake, g.player.speed, 4, 0.14);
       return r > 0 && !g.player.isOff && bendAhead(g, 140) ? r : 0;
@@ -122,7 +131,6 @@ export const GT_MOVES = [
     id: 'steer',
     key: 'steer',
     says: () => 'Turn through the bend, and stay on the road',
-    cue: (g) => bendAhead(g, 90),
     made: (g, L, dt) => turned(L, dt, L.steer, g.player.model.yawRate, !g.player.isOff && g.player.speed > 8) / 0.6,
   },
   {
@@ -253,13 +261,6 @@ export class Lesson {
    * no more of it. */
   constructor(moves, P) {
     this.moves = moves;
-    /* How long a move not made yet is asked for, s, when a game would have it
-     * so. A race is three laps of looking at the road, and the card for a bend
-     * that was never braked for hung over the whole of the first of them. Then
-     * it is let be, with the next one asked for, and is back the next race. */
-    this.stay = Infinity;
-    this.let = new Set();
-    this.hush = false;
     this.P = P;
     this.done = new Set((Array.isArray(P.learnt) ? P.learnt : []).filter((id) => moves.some((m) => m.id === id)));
     this.now = null;
@@ -289,6 +290,8 @@ export class Lesson {
     this.from = 0;
     this.gear = 0;
     this.told = 0;
+    this.seen = UP;
+    this.quiet = 0;
     this.up = false;
     this.down = false;
     this.ring = 0;
@@ -297,6 +300,12 @@ export class Lesson {
   /* Whether a move is one of this lesson's, with what is picked. */
   has(m, g) {
     return !(m.skip && m.skip(g)) && (!m.when || this.done.has(m.id) || this.now === m);
+  }
+
+  /* Whether there is a card to be read: a line that has been up for as long as
+   * it takes to read it twice is in the way of the road. */
+  get said() {
+    return Boolean(this.now) && (this.seen > 0 || this.tick > 0);
   }
 
   get over() {
@@ -328,7 +337,7 @@ export class Lesson {
     let first = null;
     for (let i = 0; i < M.length; i += 1) {
       const m = M[i];
-      if (this.done.has(m.id) || this.let.has(m.id) || (m.skip && m.skip(g))) {
+      if (this.done.has(m.id) || (m.skip && m.skip(g))) {
         continue;
       }
       if (m.when) {
@@ -361,10 +370,6 @@ export class Lesson {
       }
     }
     const m = this.next(g, dt);
-    if (!m && this.let.size) {
-      this.now = null;
-      return learnt;
-    }
     if (!m) {
       const last = this.moves[this.moves.length - 1];
       if (this.done.has(last.id)) {
@@ -384,29 +389,38 @@ export class Lesson {
     }
     /* a thing that is only told, and not done with the car, has been read by
      * now: a run is a minute and a half and the card was over all of it */
-    this.hush = Boolean(this.stay < Infinity && m.cue && !m.cue(g));
-    this.told += this.hush || (this.waiting && m.made) ? 0 : dt;
+    this.told += dt;
     if (!m.made && this.told > TOLD) {
       this.did(m.id);
       this.heard = false;
       return true;
     }
     const r = m.made ? clamp(m.made(g, this, dt)) : 0;
+    if (r > this.ring + 0.01 && r > 0.06) {
+      this.seen = Math.max(this.seen, BEGUN);
+    }
+    if (this.seen > 0) {
+      this.seen -= dt;
+      this.quiet = 0;
+    } else {
+      this.quiet += dt;
+      if (this.quiet > AWAY) {
+        this.seen = AGAIN;
+      }
+    }
     /* up at once, and back down as slowly as a hand has it again */
     this.ring = r > this.ring ? r : this.ring + (r - this.ring) * Math.min(1, dt * 5);
     if (r >= 1) {
       this.did(m.id);
       this.heard = false;
       learnt = true;
-    } else if (m.made && !m.when && this.told > this.stay && this.ring < 0.05) {
-      this.let.add(m.id);
     }
     return learnt;
   }
 
   /* The end of a run with some of it still to learn. */
   ran() {
-    this.let.clear();
+    this.seen = UP;
     this.P.lesson = (this.P.lesson || 0) + 1;
     if (this.P.lesson >= RUNS) {
       this.finish();
@@ -437,8 +451,28 @@ export const lessonPrefs = (p) => ({
 
 /* ------------------------------------------------ what is in the hands */
 
+/* When a real key or a mouse's button was last pressed on this page. A pad
+ * walks the menus by itself and leaves no such mark. */
+let desk = -1e9;
+const DESK_MS = 4000;
+if (typeof window !== 'undefined' && window.addEventListener) {
+  const at = (e) => {
+    if (e.isTrusted && (e.type === 'keydown' || e.pointerType === 'mouse')) {
+      desk = performance.now();
+    }
+  };
+  window.addEventListener('keydown', at, { capture: true, passive: true });
+  window.addEventListener('pointerdown', at, { capture: true, passive: true });
+}
+
+/* Whether whoever is here got here by the keys or the mouse, and that since
+ * `at`. */
+export const byDesk = (at = -Infinity) => desk > at && performance.now() - desk < DESK_MS;
+
 /* What the player is holding, to be named on the card. A pad or a radio that
- * is there and a keyboard nobody has touched is the pad or the radio. */
+ * is there and a keyboard nobody has touched is the pad or the radio; whoever
+ * pressed Drive with a key or the mouse is told the keys, though a pad is
+ * plugged in too, until the pad is what moves. */
 export function handsNow(L, who, rig, touch, keyboard) {
   if (rig.keys.moved) {
     L.keyed = true;
@@ -447,7 +481,10 @@ export function handsNow(L, who, rig, touch, keyboard) {
     return 'touch';
   }
   if ((!who || who === 'keys') && !L.keyed) {
-    return rig.pad.on ? 'pad' : (keyboard ? 'keys' : 'radio');
+    if (L.desk === undefined) {
+      L.desk = byDesk();
+    }
+    return rig.pad.on ? (L.desk ? 'keys' : 'pad') : (keyboard ? 'keys' : 'radio');
   }
   return who || 'keys';
 }
@@ -659,7 +696,7 @@ export class LessonCard {
 
   /* `cap(key)` names a key as it is on what they are holding. */
   show(L, g, cap, on = true) {
-    const m = on && !(L.hush && L.tick <= 0) ? L.now : null;
+    const m = on && L.said ? L.now : null;
     const up = Boolean(m);
     if (this.up !== up) {
       this.up = up;

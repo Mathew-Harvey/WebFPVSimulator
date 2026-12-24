@@ -40,7 +40,7 @@ for (const dir of ['src/car/', 'src/game/drift/', 'src/render/', 'src/maps/built
 }
 const REAL = ['BufferAttribute', 'InstancedBufferAttribute', 'Mesh'];
 const STAND = `const N = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : (k === Symbol.iterator ? function* () {} : (k === 'prototype' ? t.prototype : N))), set: () => true, apply: () => N, construct: () => N });
-export class BufferAttribute { constructor(array, n) { this.array = array; this.size = n; this.version = 0; this.updateRanges = []; } setUsage() {} clearUpdateRanges() { this.updateRanges = []; } addUpdateRange(start, count) { this.updateRanges.push({ start, count }); } set needsUpdate(v) { this.version += 1; } }
+export class BufferAttribute { constructor(array, n) { this.array = array; this.itemSize = n; this.version = 0; this.updateRanges = []; } setUsage() {} clearUpdateRanges() { this.updateRanges = []; } addUpdateRange(start, count) { this.updateRanges.push({ start, count }); } set needsUpdate(v) { this.version += 1; } }
 export class InstancedBufferAttribute extends BufferAttribute {}
 export class Mesh { constructor() { this.visible = true; this.geometry = { setDrawRange: (a, n) => { this.most = n; } }; } }
 export { ${[...names].filter((k) => !REAL.includes(k)).map((k) => `N as ${k}`).join(', ')} };`;
@@ -48,8 +48,9 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
   return name === 'three' ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(STAND)}`)}, shortCircuit: true } : next(name, context);
 }`)}`);
 const { drivenOf } = await import('../src/maps/gtring/driven.js');
-const { pick } = await import('../src/maps/gtring/course.js');
+const { nearest, pick } = await import('../src/maps/gtring/course.js');
 const { slidersOf } = await import('../src/maps/gtring/sliders.js');
+const { ACROSS, rubberOf } = await import('../src/maps/gtring/rubber.js');
 const { VENUES } = await import('../src/maps/gtring/venues.js');
 const { CarFx } = await import('../src/car/fx.js');
 
@@ -77,7 +78,7 @@ function apart(a, b, L, W) {
 console.log('the pairs that go round to be filmed');
 for (const [id, map] of Object.entries(VENUES)) {
   pick(map, map.real ? (await map.real()).default : null);
-  const { traffic, riders } = slidersOf();
+  const { traffic, riders, R } = slidersOf();
   const D = drivenOf(traffic, 16);
   const P = Array.from({ length: 16 }, () => ({}));
   const { length, width } = traffic.vehicles[0];
@@ -87,6 +88,23 @@ for (const [id, map] of Object.entries(VENUES)) {
   let far = 0;
   let n = 0;
   let jump = 0;
+  /* the marks on the road, by where the back tyres of the first pair are */
+  const G = rubberOf();
+  const on = {};
+  const darkAt = (x, z) => {
+    if (!nearest(x, z, -1, on)) {
+      return 0;
+    }
+    const row = Math.round((on.s / R.length) * G.h) % G.h;
+    const c = Math.floor(((on.d + ACROSS / 2) / ACROSS) * G.w);
+    let dark = 0;
+    for (let q = -2; q <= 2; q += 1) {
+      dark = Math.max(dark, G.data[(row * G.w + Math.min(G.w - 1, Math.max(0, c + q))) * 2]);
+    }
+    return dark / 255;
+  };
+  let marked = 0;
+  let slid = 0;
   const was = riders.map(() => ({ x: 0, z: 0, on: false }));
   for (let t = 0; t < D.lap * 1000; t += 20) {
     D.poses(t, P);
@@ -112,6 +130,15 @@ for (const [id, map] of Object.entries(VENUES)) {
       }
     }
     const [a, b] = P;
+    for (const c of t % 200 === 0 ? [a, b] : []) {
+      const slip = 2 * Math.atan(c.slip || 0);
+      if (c.on && Math.abs(slip) > 0.5) {
+        for (const side of [-0.785, 0.785]) {
+          slid += 1;
+          marked += darkAt(c.x - 1.3 * c.hx - side * c.hz, c.z - 1.3 * c.hz + side * c.hx) > 0.2 ? 1 : 0;
+        }
+      }
+    }
     if (a.on && b.on) {
       const d = apart(a, b, length, width);
       near += d < 4 ? 1 : 0;
@@ -121,6 +148,7 @@ for (const [id, map] of Object.entries(VENUES)) {
   }
   check(`${id}: no car is inside another, all the way round`, least > 0.25, `${least.toFixed(2)} m at the nearest, ${at}`);
   check(`${id}: and a pair is one, close where it is slow`, near / n > 0.3 && far < 22, `within 4 m for ${((near / n) * 100).toFixed(0)}% of the lap, ${far.toFixed(1)} m at the most`);
+  check(`${id}: there is rubber under the tyres that slide`, slid > 20 && marked / slid > 0.95, `under ${marked} of ${slid}`);
   check(`${id}: each goes as fast as it says`, jump < 0.12, `${(jump * 100).toFixed(1)} cm out in a fiftieth of a second at worst`);
 }
 

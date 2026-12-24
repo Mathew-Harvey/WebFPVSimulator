@@ -250,7 +250,7 @@ import {
   detectDefaultGraphics,
   graphicsLabel,
   graphicsNote,
-  normalizeGraphics,
+  normalizeGraphics, PICTURE_SIZES,
 } from '../render/quality.js';
 import {
   CAMERA_FOVS,
@@ -1810,6 +1810,14 @@ const DEFAULTS = {
    * 'props', 'shadow' or 'off'. See src/render/propview.js.
    */
   inView: 'both',
+  /*
+   * Picture size, the owner's ask of 2026-12-24 ("you are only using a
+   * quarter of my 4k screen"). 'standard' keeps every preset's pixel ceiling,
+   * which is what the latency rule wants by default; 'sharp' lifts it to
+   * 1440p and 'full' to the screen's own pixels. See PICTURE_SIZES in
+   * src/render/quality.js.
+   */
+  pictureSize: 'standard',
   renderScale: 100,
   fpsCap: 0,
   /*
@@ -2403,6 +2411,7 @@ export function loadSettings() {
     ['autoResetS', AUTO_RESET_DELAYS],
     ['resetTo', ['start', 'gate']],
     ['renderScale', RENDER_SCALES],
+    ['pictureSize', PICTURE_SIZES],
     ['fpsCap', FPS_CAPS],
     ['flightStyle', FLIGHT_STYLES],
     ['laps', LAP_COUNTS],
@@ -5368,6 +5377,11 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
   return [
     row(room && G.againRoom ? 'Back on the road' : 'Start again', 'ride-restart', (room && G.againRoom) || G.again),
     row('Set up', 'ride-garage', (room && G.setUpRoom) || G.setUp),
+    /* Up here with the things a player does, and called what they call it:
+     * at the foot of the settings and called Film from a quad, the owner
+     * did not find it (2026-12-24). B is a room's key: alone it is no key at
+     * all, and the row said it was. */
+    row(own ? 'Fly the quad' : 'Film it', 'ride-stop', room ? `${G.stop} B does the same.` : G.stop),
     ...(room ? [] : [row('Change track', 'ride-track', 'Another of this game\'s tracks.')]),
     exit,
     { label: 'While you play', section: true },
@@ -5376,8 +5390,6 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     ...[...(room ? [] : G.solo || []), ...G.more].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
-    /* B is a room's key: alone it is no key at all, and the row said it was */
-    row(own ? 'Fly the quad' : 'Film from a quad', 'ride-stop', room ? `${G.stop} B does the same.` : G.stop),
   ].filter((r) => r && ((r.action !== 'ride-garage' && r.action !== 'ride-track') || !now || now[r.action] !== false));
 }
 
@@ -7532,7 +7544,7 @@ export class Ui {
     this.primaryFrame = 0;
     r.addEventListener('scroll', (e) => {
       /* A list that scrolled may have reached its foot, or left it. */
-      if (e.target && e.target.classList && e.target.classList.contains('menu-scroll')) {
+      if (e.target && e.target.classList && (e.target.classList.contains('menu-scroll') || e.target.classList.contains('is-game'))) {
         this.markMenuMore(e.target);
       }
       if (!this.primaryFrame) {
@@ -12539,6 +12551,18 @@ export class Ui {
           (v) => { s.newArt = Boolean(v); },
         ),
         choice(
+          'Picture size',
+          s.pictureSize === 'full'
+            ? 'Full size: the picture is drawn at every pixel your screen has, 8.3 million on a 4K screen against about 2 million at Standard size. The sharpest picture, and the heaviest: a slower graphics card draws each frame later, and a frame drawn later is stick to screen delay. Render scale and Auto graphics still lower it.'
+            : s.pictureSize === 'sharp'
+              ? 'Sharper: at least 1440p, 3.7 million pixels, on a screen bigger than that. Sharper than Standard size for roughly twice its drawing, so a frame can take up to twice as long on a card that is short of power.'
+              : 'Standard size: the picture is drawn at about 2 million pixels, whatever size the screen is, then stretched to fit. The lowest delay, and soft on a 4K screen. Sharper and Full size draw more, which costs frame time and so delay. Text and menus stay sharp either way.',
+          PICTURE_SIZES,
+          s.pictureSize,
+          (v) => ({ standard: 'Standard size', sharp: 'Sharper', full: 'Full size' }[v]),
+          (v) => { s.pictureSize = v; },
+        ),
+        choice(
           'Race time',
           s.raceTime === 'night'
             ? 'Night: every five inch race track is flown under a dark sky, with LED strip round every gate and up every flag. It draws less than day. Changing this rebuilds the track.'
@@ -13839,6 +13863,10 @@ export class Ui {
     const offset = items.length - rows.length;
     this.rowOffset = offset;
     this.menuRows = [];
+    /* A mini game's pause says so, for the short screen's two by two. */
+    if (this.screen === 'paused') {
+      host.classList.toggle('is-game', rows.some((it) => /^(ride-|track-)/.test(it.action || '')));
+    }
     rows.forEach((it, k) => {
       const i = k + offset;
       /* A heading is not a row. It gets no cursor, no hover and no click,
@@ -21774,6 +21802,14 @@ export class Ui {
       this.osdTag = tag;
       this.osd.classList.toggle('is-tag', tag);
     }
+    /* Filming is not a run, and RUN FREE stood over the round's own clock:
+     * the slot goes while the pilot films a ground game, alone or in a film
+     * round (the owner, 2026-12-24). Written on a change only. */
+    const film = Boolean((this.dogfight && this.dogfight.game === 'drift') || (this.roomInfo && this.roomInfo.drift) || this.filmingGame());
+    if (this.osdFilm !== film) {
+      this.osdFilm = film;
+      this.osd.classList.toggle('is-filming', film);
+    }
     /* Before the first gate there is no lap to time, so the clock reads
      * zero and dims rather than showing a row of dashes. */
     const running = lapMs != null && Number.isFinite(lapMs);
@@ -24567,7 +24603,8 @@ export class Ui {
    * when the answer changes.
    */
   markMenuMore(node) {
-    if (!node || !node.classList || !node.classList.contains('menu-scroll')) {
+    /* and a mini game's pause, which scrolls inside its card */
+    if (!node || !node.classList || !(node.classList.contains('menu-scroll') || node.classList.contains('is-game'))) {
       return;
     }
     /* And when its box changes size, which a window that grew or shrank,

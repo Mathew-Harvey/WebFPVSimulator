@@ -42,7 +42,9 @@ import { PLANS } from '../game/gt/plans.js';
 import { MEDALS, medalsOf } from '../game/ridegoals.js';
 import { tr, trf } from '../i18n/i18n.js';
 import { lockedMap, onRing, onVenue } from '../maps/registry.js';
-import { FREE } from '../maps/tracks.js';
+import { FREE, listsOf } from '../maps/tracks.js';
+import { hasLists } from '../share/ridelists.js';
+import { STEAM_EDITION } from '../steam/edition.js';
 import {
   LOCKED_GO, artOf, locked, offer, slip, tracksOf,
 } from '../share/steamlock.js';
@@ -270,6 +272,7 @@ const CSS = `
 .tp-page .qp-btn { padding: 12px 17px; letter-spacing: .03em; font-size: 15px; text-transform: none; font-style: italic; }
 .tp-page .qp-btn.qp-fly { min-width: 226px; padding: 14px 24px; font-size: 21px; text-align: center; }
 .tp-page .qp-btn.is-off { visibility: hidden; }
+.tp-page .qp-btn.tp-board { flex: 0 1 auto; }
 .tp-join { display: flex; margin-left: auto; }
 .tp-code { box-sizing: border-box; width: 142px; padding: 0 10px; font: 900 17px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--i); background: #fff; border: 3px solid var(--i); border-right: 0; border-radius: 0; }
 .tp-code::placeholder { font: 800 13px/1 var(--ui-font); letter-spacing: 0; text-transform: none; color: var(--qp-quiet); opacity: 1; }
@@ -572,6 +575,11 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     const film = btn('qp-btn', tr(G.doors.film));
     const prizes = btn('qp-btn tp-prizes', tr('Achievements'));
     const back = btn('qp-btn tp-back', tr('Back'));
+    /* The Leaderboard from the door itself: what there is to beat is a reason
+     * to pick a track, and it used to open only over a set up page or the
+     * results, after a run had been started. Where the page has no source
+     * (Steam without one) the row is not there, as it is not on the sheets. */
+    const board = btn('qp-btn tp-board', tr('Leaderboard'));
     const join = el('div', 'tp-join');
     const code = el('input', 'tp-code');
     code.maxLength = 7;
@@ -582,7 +590,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     code.dataset.osk = 'code';
     const joinBtn = btn('qp-btn', tr('Join'));
     join.append(code, joinBtn);
-    bar.append(...(riding ? [] : [say('span', 'tp-ask', 'How do you want to play?')]), goBtn, ...(riding ? [] : [...(rooms ? [friends] : []), film, ...(rooms ? [join] : [])]), back);
+    bar.append(...(riding ? [] : [say('span', 'tp-ask', 'How do you want to play?')]), goBtn, ...(riding ? [] : [...(rooms ? [friends] : []), film, ...(rooms ? [join] : []), ...(hasLists(STEAM_EDITION) ? [board] : [])]), back);
     /* what there is to win is not a way to play: it is up beside the title,
      * where a phone has room for it, and not there for whoever is only
      * changing the track in the garage */
@@ -629,6 +637,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       friends.classList.toggle('is-off', off || kind === 'made');
       /* a map anybody may fly is filmed whoever may drive on it */
       film.classList.toggle('is-off', kind !== 'track' || Boolean(lockedMap(t.map)));
+      board.classList.toggle('is-off', kind === 'made');
     }
 
     /* The rows under the words: which circuit, and which stretch of a road. */
@@ -756,6 +765,10 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     film.addEventListener('click', () => go('film'));
     prizes.addEventListener('click', () => import('./minipage.js').then((m) => m.openMiniPage({ group: game, onClose: () => prizes.focus({ preventScroll: true }) })).catch(() => {}));
     back.addEventListener('click', () => done(null));
+    board.addEventListener('click', () => {
+      const l = listsOf(game).find((q) => q.track === now().id);
+      import('./listpage.js').then((m) => m.openLists({ list: l ? l.id : '' })).then(() => board.focus({ preventScroll: true })).catch((e) => console.warn('lists: the page did not load', e));
+    });
     joinBtn.addEventListener('click', joinIt);
     code.addEventListener('input', () => {
       code.value = code.value.toUpperCase();
@@ -763,7 +776,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     });
 
     /* ---- the keys, and a pad by the keys it stands for */
-    const ways = () => [goBtn, friends, film, code, joinBtn, back, prizes].filter((b) => b.isConnected && b.offsetParent && !b.classList.contains('is-off'));
+    const ways = () => [goBtn, friends, film, code, joinBtn, board, back, prizes].filter((b) => b.isConnected && b.offsetParent && !b.classList.contains('is-off'));
     const box = (e) => e.getBoundingClientRect();
     const focus = (e) => {
       if (e) {

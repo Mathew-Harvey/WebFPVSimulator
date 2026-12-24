@@ -83026,3 +83026,13 @@ The rooms walked with a local board. Fixed:
 LATENCY: no change. A class on the body when the room chip comes or goes, and menu navigation.
 
 RUN: minigames-check menu, tracks, film, drive, frontdoor, afterpause, surf, gt all passed; together-shots host, door, downhill, surfroom, gt, drive against the release branch's board: all passed but "Try again opens the room once the board is back" in door, which fails the same way without these changes. (The board checkout on main gave 15 failures first: it has not the release's endpoints.) Not run: verify.
+
+## 2026-12-24: overnight menu round 3, pad and keys, the avatar sheet, a host's track
+
+Walked every page of the four games by a pad alone and by the keys alone: all passed. Then the rooms on a phone and as a host. Fixed:
+- "This is you" (the first time online) had no Back: on a phone there was no way off it but Keep. It has the Back every other sheet has. From a mini game's "with friends", Back there (or "Not now" on the Steam edition's consent card) is the game's track page again; Escape used to leave you on the flight's map cards.
+- A room's host pausing a ride, a drive or a surf had no "Change track": it was on the room's page only. It is in the pause where a pilot alone has it, marked "Everyone votes".
+
+LATENCY: no change. A button on a menu sheet and one row on the pause list.
+
+RUN: minigames-check hands, pattern passed (before these two changes); after them menu, tracks, ride, drive, surf, film, afterpause, frontdoor all passed, lint:i18n and lint:preload passed, together-shots host, door, downhill, surfroom, gt, drive all passed but the same "Try again" one in door. A phone probe saw the Back, and a host probe changed a room's track from the pause. Not run: verify.

@@ -119,8 +119,15 @@ async function look(map) {
   });
   try {
     await page.until(`window.__map && window.__shellReady === true && __map().id === '${map}' && __map().ready`, 120000);
-    const { result } = await page.cdp.send('Runtime.evaluate', { expression: 'JSON.stringify(__map().sold)', returnByValue: true }, page.sessionId);
-    const sold = JSON.parse(result.value || 'null') || {};
+    const { result } = await page.cdp.send('Runtime.evaluate', { expression: 'JSON.stringify([__map().sold || null, __marks().marks.length])', returnByValue: true }, page.sessionId);
+    const [boards, marks] = JSON.parse(result.value);
+    if (!boards) {
+      /* a map from before the mini games that is drifted on too: it has the
+       * marks every map has (src/art/), and only that it has any is asked */
+      check(`${map}: the map's own partner marks are up`, marks > 0, `${marks}`);
+      return;
+    }
+    const sold = boards;
     const want = boardPartners(map).map((p) => p.slug);
     const none = want.filter((s) => !(sold[s] > 0));
     check(`${map}: every partner is on it`, want.length > 0 && none.length === 0, none.length ? `not ${none.join(', ')}` : want.map((s) => Math.round(sold[s])).join(' '));

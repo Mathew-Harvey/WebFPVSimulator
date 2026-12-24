@@ -29,7 +29,7 @@
  *                                        signOf: how many cuts of it lie along
  *                                        a board, and how much of the cell each
  *                                        one is, about its middle
- *   sharesOf(list) -> { next(shape), row(shape), had }
+ *   sharesOf(list) -> { next(shape, much), row(shape, high), had }
  *                                        whose turn it is: whoever has had the
  *                                        fewest and fits
  *
@@ -138,7 +138,7 @@ export function cutOf(p, shape) {
 
 export function sharesOf(list) {
   const had = list.map(() => 0);
-  const least = (fits, not = []) => {
+  const least = (fits, much, not = []) => {
     let k = -1;
     for (let i = 0; i < list.length; i += 1) {
       if (!not.includes(i) && fits(list[i]) && (k < 0 || had[i] < had[k])) {
@@ -146,21 +146,22 @@ export function sharesOf(list) {
       }
     }
     if (k >= 0) {
-      had[k] += 1;
+      had[k] += much(list[k]);
     }
     return k;
   };
   return {
     had,
     /* whose board this is, as their place in `list`, or -1 for one that is
-     * too short for anybody's */
-    next: (shape) => least((p) => signOf(p) <= shape * 1.01),
+     * too short for anybody's. `much` is how much of a board it is, metres of
+     * it say, or each counts one */
+    next: (shape, much = 1) => least((p) => signOf(p) <= shape * 1.01, () => much),
     /* a long board shared between as many as it holds: [place, part of it] */
-    row(shape) {
+    row(shape, high = 1) {
       const who = [];
       let left = shape;
       for (;;) {
-        const k = least((p) => signOf(p) <= left, who);
+        const k = least((p) => signOf(p) <= left, (p) => signOf(p) * high, who);
         if (k < 0) {
           break;
         }

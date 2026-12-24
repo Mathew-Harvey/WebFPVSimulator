@@ -552,7 +552,8 @@ function sold(run, C, look, shares) {
         } else {
           /* as long as the board in hand is, for its height */
           const b = P[(k + 1) % P.length];
-          const theirs = (shares.runs = (shares.runs || 0) + 1) % 3 ? shares.next(Math.hypot(b.x - P[k].x, b.z - P[k].z) / (WALL + 0.12)) : -1;
+          const long = Math.hypot(b.x - P[k].x, b.z - P[k].z);
+          const theirs = (shares.runs = (shares.runs || 0) + 1) % 3 ? shares.next(long / (WALL + 0.12), long * left) : -1;
           name = theirs >= 0 ? `p${theirs}` : MAKERS[(n * 7) % MAKERS.length];
         }
       }
@@ -717,10 +718,10 @@ export function wallMeshes(B, C, cel, worn, low, sharp, sell = { list: [], art: 
     const shape = p.w / p.h;
     let theirs = [];
     if (p.print === 'webfpv' && shape > 6) {
-      theirs = shares.row(shape);
+      theirs = shares.row(shape, p.h);
     } else if (SPARE.has(p.print)) {
       nth += 1;
-      const k = nth % 4 ? shares.next(shape) : -1;
+      const k = nth % 4 ? shares.next(shape, p.w) : -1;
       theirs = k >= 0 ? [[k, 1]] : [];
     }
     if (!theirs.length) {

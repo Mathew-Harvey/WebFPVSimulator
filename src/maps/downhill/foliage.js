@@ -1069,7 +1069,9 @@ export function shadeShape(k, h) {
   if (k.form === 'sugi') {
     const from = Math.min(0.5, k.from);
     const w = h * k.stem + 0.06;
-    q.stem([[0, -0.6, 0, w * 1.4], [0, h * (from + 0.1), 0, w * 0.8]], 4, dark);
+    /* thinner than the stem it is for, or the sunny side of every trunk is in
+     * its own shade */
+    q.stem([[0, -0.6, 0, w * 0.95], [0, h * (from + 0.1), 0, w * 0.6]], 4, dark);
     const n = 11;
     for (let i = 0; i < n; i += 1) {
       const u = 1 - (1 - i / n) ** 1.3;
@@ -1082,7 +1084,7 @@ export function shadeShape(k, h) {
     const flat = k.form === 'clump';
     if (!flat) {
       const w = h * 0.016 + 0.08;
-      q.stem([[0, -0.6, 0, w * 1.5], [0, h * 0.6, 0, w * 0.7]], 4, dark);
+      q.stem([[0, -0.6, 0, w * 0.95], [0, h * 0.6, 0, w * 0.5]], 4, dark);
     }
     const n = flat ? 5 : 13;
     for (let i = 0; i < n; i += 1) {

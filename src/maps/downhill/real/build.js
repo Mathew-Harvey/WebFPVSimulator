@@ -813,7 +813,17 @@ export function buildReal(course, tones) {
 
   const dm = (q, from) => q.slice(from).map((v) => v / 10);
   const lay = {
-    roads: place.roads.map((q) => ({ kind: q[0], half: q[1] / 20, pts: dm(q, 2) })).concat((spec.roads || []).map((q) => ({ kind: q[0], half: q[1] / 2, pts: q.slice(2) }))),
+    roads: place.roads.map((q) => ({ kind: q[0], half: q[1] / 20, pts: dm(q, 2) })).concat((spec.roads || []).map((q) => ({ kind: q[0], half: q[1] / 2, pts: q.slice(2) })))
+      /* `bare`: earth where nothing grows, by how far down the track, [from,
+       * to, how wide]: under a tunnel's roof */
+      .concat((spec.bare || []).map(([a, b, w]) => {
+        const pts = [];
+        for (let s = a; s <= b; s += 2) {
+          const p = at(s, 0);
+          pts.push(p.x, p.z);
+        }
+        return { kind: 2, half: w / 2, pts };
+      })),
     streams: place.streams.map((q) => ({ half: q[0] / 20, pts: dm(q, 1) })).concat((spec.streams || []).map((q) => ({ half: q[0] / 2, pts: q.slice(1) }))),
     lakes: place.lakes.map((q) => dm(q, 0)).concat(spec.lakes || []),
     yards: (spec.yards || []).map((q) => ({ kind: q[0], ring: q.slice(1) })),

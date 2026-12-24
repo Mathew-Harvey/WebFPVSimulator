@@ -34,7 +34,6 @@
 
 import * as THREE from 'three';
 import { landPaint } from '../land.js';
-import { INK } from '../skin.js';
 
 const col = (hex) => {
   const c = new THREE.Color(hex);
@@ -78,11 +77,7 @@ vec3 rlStones( vec3 c, vec4 n2, float n ) {
 /* The drawing over the paint. Soil's tones and turf's are its shape, so those
  * (w under nought) are drawn harder than a mark's. */
 vec3 rlMark( vec3 c, vec2 uv, vec4 m ) {
-  if ( m.w >= 0.0 ) return dhMark( c, uv, m.x, m.y, m.z, m.w );
-  vec2 t = texture( uDhInk, vec3( uv * m.y, m.x ) ).rg;
-  dhTone = t.g;
-  c *= 0.36 + 1.24 * t.g;
-  return mix( c, c * ${INK} + 0.004, t.r * m.z );
+  return m.w < 0.0 ? dhForm( c, uv, m.x, m.y, m.z ) : dhMark( c, uv, m.x, m.y, m.z, m.w );
 }
 /* and flowers, in drifts, where it is open: the grass's drawing has them */
 vec3 rlBloom( vec3 c, vec4 n1, vec4 m, float grass ) {

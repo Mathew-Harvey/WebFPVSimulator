@@ -189,16 +189,27 @@ vec3 dhMark( vec3 c, vec2 uv, float layer, float k, float ink, float far ) {
      * read as courses of brick, and the cliff's drawing takes over */
     t = mix( t, vec3( 0.0, 0.5, 0.0 ), away );
     vec3 f = texture( uDhInk, vec3( uv * far, ${cliff} ) ).rgb;
-    c *= 0.44 + 1.12 * f.g;
-    t.r = max( t.r, f.r );
+    c *= mix( 0.74 + 0.52 * f.g, 0.44 + 1.12 * f.g, away );
+    /* and at hand it is the stone's own planes that make it one */
+    c *= 1.0 + 1.5 * ( t.g - 0.48 );
+    t.r = max( t.r * 0.8, f.r * ( 0.35 + 0.65 * away ) );
   }`}
   c *= 0.76 + 0.48 * t.g;
   dhTone = t.g;
   return mix( c, c * ${INK} + 0.004, t.r * ink );
 }
+/* the same where the drawing's tones are the shape of the thing, clods or
+ * blades, and so are laid on harder */
+vec3 dhForm( vec3 c, vec2 uv, float layer, float k, float ink ) {
+  vec2 t = texture( uDhInk, vec3( uv * k, layer ) ).rg;
+  dhTone = t.g;
+  c *= 0.36 + 1.24 * t.g;
+  return mix( c, c * ${INK} + 0.004, t.r * ink );
+}
 vec2 dhFlat() {
   vec3 a = abs( vDhN );
-  return a.y > 0.6 * length( vDhN ) ? vec2( vDhP.x, -vDhP.z ) : ( a.x > a.z ? vec2( vDhP.z, vDhP.y ) : vec2( vDhP.x, vDhP.y ) );
+  /* steeper than this is rock, whose drawing is hung on it from the side */
+  return a.y > 0.72 * length( vDhN ) ? vec2( vDhP.x, -vDhP.z ) : ( a.x > a.z ? vec2( vDhP.z, vDhP.y ) : vec2( vDhP.x, vDhP.y ) );
 }
 `;
 
@@ -227,7 +238,7 @@ const HILL = {
     c = mix( c, rock, scree );
     c *= 1.0 - 0.38 * scree * ( 1.0 - smoothstep( 0.0, 0.07, st - 0.78 ) );
     bool up = st > 0.78;
-    c = dhMark( c, uv, up ? ${I.rock.at} : ${I.grass.at}, up ? ${I.rock.k} : ${I.grass.k}, up ? 0.95 * scree : ${I.grass.ink}, up ? ${I.rock.far} : 0.0 );`,
+    c = up ? dhMark( c, uv, ${I.rock.at}, ${I.rock.k}, 0.95 * scree, ${I.rock.far} ) : dhForm( c, uv, ${I.grass.at}, ${I.grass.k}, ${I.grass.ink} );`,
   /* Ryujin Point (../surf/): turf on top, woods on the hills, dark rock where
    * it is steep, wet at the sea's edge, and sand. It is a view and not a
    * trail, so what is drawn on it is as big as what it is on: small patches
@@ -315,7 +326,8 @@ const TRAIL = {
       c *= 1.0 + 0.24 * lip;
     }
     float many = max( dhE( n1.g - 0.56, 0.05 ) * ( 1.0 - worn * 0.7 ), 1.0 - smoothstep( 0.4, 1.3, e ) );
-    c = mix( c, ${col(0xb7a592)} * ( 0.42 + 0.95 * n2.b ), n2.a * many );
+    vec3 stone = mix( c * 0.3, ${col(0xb7a592)} * ( 0.42 + 0.8 * n2.b ), smoothstep( 0.45, 0.72, n2.a ) );
+    c = mix( c, stone, smoothstep( 0.1, 0.34, n2.a ) * many );
     /* the grass comes in from the sides */
     float g = 0.05 + 0.95 * n1.r * n2.g + 0.35 * n2.r - 0.12 - e;
     float grown = dhE( g, 0.012 );
@@ -323,7 +335,9 @@ const TRAIL = {
     turf = mix( turf, turf * vec3( 0.62, 0.8, 0.66 ), dhE( n2.r + 0.3 * n1.r - 0.62, 0.012 ) );
     c *= 1.0 - 0.34 * smoothstep( -0.09, 0.0, g );
     c = mix( c, turf, grown );
-    c = dhMark( c, uv, g > 0.0 ? ${I.grass.at} : ${I.dirt.at}, g > 0.0 ? ${I.grass.k} : ${I.dirt.k}, ${I.dirt.ink}, 0.0 );`,
+    /* clods where it is loose, crumbs where it is packed */
+    vec2 m = g > 0.0 ? vec2( ${I.grass.at}, ${I.grass.k} ) : ( loose > 0.5 ? vec2( ${I.soil.at}, ${I.soil.k} ) : vec2( ${I.dirt.at}, ${I.dirt.k} ) );
+    c = dhForm( c, uv, m.x, m.y, ${I.dirt.ink} );`,
   dhsteps: (I) => `
     float d = vDhAt.x;
     float x = d - vDhAt.z;

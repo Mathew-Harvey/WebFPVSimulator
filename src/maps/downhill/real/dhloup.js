@@ -42,22 +42,29 @@ const under = (K, s, d, up = 0) => {
 /* WATER STANDING, a puddle len long and wide across about s, d, no two
  * alike, and the sky lying in it. */
 const ROUND = [];
-for (let i = 0; i < 16; i += 1) {
-  ROUND.push([Math.cos(i * 0.3927), Math.sin(i * 0.3927)]);
+for (let i = 0; i < 28; i += 1) {
+  /* blunter than a round, or a long one ends in a point */
+  const [u, v] = [Math.cos(i * 0.224399), Math.sin(i * 0.224399)];
+  ROUND.push([Math.sign(u) * Math.abs(u) ** 0.7, Math.sign(v) * Math.abs(v) ** 0.7]);
 }
 function puddle(B, K, s, d, len, wide) {
   const { R } = K;
   const [a, b] = [R.range(0.08, 0.2), R.range(0, 6)];
-  const c = under(K, s, d, 0.028);
-  const out = ROUND.map(([u, v], i) => {
-    const w = 1 + a * Math.sin(i * 1.178 + b) + 0.08 * Math.sin(i * 1.963 + b * 2);
-    return under(K, s + u * w * len, d + v * w * wide, 0.028);
-  });
-  const pos = [];
-  for (let i = 0; i < out.length; i += 1) {
-    pos.push(...c, ...out[i], ...out[(i + 1) % out.length]);
+  /* the wet earth round it, the water, and the light in a part of it: each
+   * one shape, its edge in and out as a hand would draw it */
+  for (const [m, k, up, ds, dd] of [['dhPuddleEdge', 1.16, 0.02, 0, 0], ['dhPuddle', 1, 0.028, 0, 0], ['dhPuddleLit', 0.46, 0.034, len * 0.22, wide * 0.18]]) {
+    const c = under(K, s + ds, d + dd, up);
+    const out = ROUND.map(([u, v], i) => {
+      const t = i * 0.224399;
+      const w = (1 + a * Math.sin(t * 3 + b) + 0.09 * Math.sin(t * 5 + b * 2) + (k === 1 ? 0 : 0.05 * Math.sin(t * 7 + b * 3))) * k;
+      return under(K, s + ds + u * w * len, d + dd + v * w * wide, up);
+    });
+    const pos = [];
+    for (let i = 0; i < out.length; i += 1) {
+      pos.push(...c, ...out[i], ...out[(i + 1) % out.length]);
+    }
+    B.raw(m, pos);
   }
-  B.raw('dhPuddle', pos);
 }
 
 /* WATER RUNNING down a rut from s0 to s1: threads of it, a finger wide, that

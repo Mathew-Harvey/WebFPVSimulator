@@ -40,32 +40,9 @@
 
 import * as THREE from 'three';
 import { FAMILY_MATERIALS } from '../../props/catalog.js';
-import { hash2 } from './ground.js';
 
 const S = 512;
 const TAU = Math.PI * 2;
-
-/* A tile of smooth noise, nought to one, `cells` bumps across. */
-function tileNoise(cells, salt) {
-  const out = new Float32Array(S * S);
-  const k = cells / S;
-  for (let y = 0; y < S; y += 1) {
-    const j = Math.floor(y * k);
-    const g = y * k - j;
-    const v = g * g * (3 - 2 * g);
-    const j1 = (j + 1) % cells;
-    for (let x = 0; x < S; x += 1) {
-      const i = Math.floor(x * k);
-      const f = x * k - i;
-      const u = f * f * (3 - 2 * f);
-      const i1 = (i + 1) % cells;
-      const a = hash2(i, j, salt) * (1 - u) + hash2(i1, j, salt) * u;
-      const b = hash2(i, j1, salt) * (1 - u) + hash2(i1, j1, salt) * u;
-      out[y * S + x] = a * (1 - v) + b * v;
-    }
-  }
-  return out;
-}
 
 /* ------------------------------------------------------------------ */
 /* The pen                                                             */
@@ -316,85 +293,67 @@ class Pen {
   }
 
   /*
-   * BROKEN ROCK, worked out a pixel at a time: `cx` by `cy` blocks to the
-   * tile, each with a lit face, a face and a dark face cut by hard edges,
-   * black in the joints between them, wide in some and closed in others (more
-   * of them closed as `shut` goes up). A dark face is
-   * a darker tone and nothing else: lines across it are hatching.
+   * BROKEN ROCK: slabs lying over one another, all leaning much the same way,
+   * each three flat planes, its lit top edge, its face and the side in shade,
+   * with the pen only where it stands proud of the next, under it. `sets` is
+   * [how many, how big], the large first; `lean` the way they lie and `long`
+   * how much longer than wide. Blocks with a line all the way round each, as
+   * this was, are crazy paving.
    */
-  blocks(cx, cy, o = {}) {
-    const { line = 0.05, amp = 26, step = 34, tilt = 0.6, warp = 0.35, lay = 0, shut = 0.72 } = o;
-    const seed = Math.floor(this.r(1e6));
-    const img = this.g.getImageData(0, 0, S, S);
-    const d = img.data;
-    const cell = [];
-    for (let j = 0; j < cy; j += 1) {
-      for (let i = 0; i < cx; i += 1) {
-        const t = hash2(i, j, seed + 3) * TAU;
-        cell.push({
-          x: 0.12 + 0.76 * hash2(i, j, seed), y: 0.12 + 0.76 * hash2(i, j, seed + 1), v: (hash2(i, j, seed + 2) - 0.5) * 2 * amp, a: Math.cos(t) * 0.35 - 0.55, b: Math.sin(t) * 0.35 - tilt, c: hash2(i, j, seed + 4) * 0.16 - 0.08,
-        });
-      }
-    }
-    const n1 = tileNoise(6, seed + 9);
-    const n2 = tileNoise(14, seed + 11);
-    const n3 = tileNoise(30, seed + 13);
-    for (let y = 0; y < S; y += 1) {
-      for (let x = 0; x < S; x += 1) {
-        const q = y * S + x;
-        const u = (x / S) * cx + (n1[q] - 0.5) * warp + (n3[q] - 0.5) * warp * 0.35;
-        const v = (y / S) * cy + (n2[q] - 0.5) * warp + (n3[q] - 0.5) * warp * 0.25;
-        const iu = Math.floor(u);
-        const iv = Math.floor(v);
-        let best = 9;
-        let bx = 0;
-        let by = 0;
-        let bc = null;
-        for (let j = -1; j <= 1; j += 1) {
-          for (let i = -1; i <= 1; i += 1) {
-            const c = cell[(((iv + j) % cy) + cy) % cy * cx + (((iu + i) % cx) + cx) % cx];
-            const dx = iu + i + c.x - u;
-            const dy = iv + j + c.y - v;
-            const dd = dx * dx + dy * dy;
-            if (dd < best) {
-              best = dd;
-              bx = dx;
-              by = dy;
-              bc = c;
-            }
+  crag(sets, { lean = -1.1, long = 1.7, amp = 26, step = 40, w = 6 } = {}) {
+    for (const [count, size] of sets) {
+      for (let i = 0; i < count; i += 1) {
+        const x = this.r(S);
+        const y = this.r(S);
+        const r = size * this.r(0.72, 1.25);
+        const a = lean + this.r(-0.26, 0.26);
+        const [c, s] = [Math.cos(a), Math.sin(a)];
+        const n = 5 + Math.floor(this.r(3));
+        const pts = [];
+        for (let k = 0; k < n; k += 1) {
+          const t = ((k + this.r(-0.3, 0.3)) / n) * TAU;
+          const q = r * this.r(0.72, 1.12);
+          const [u, v] = [Math.cos(t) * q * long, Math.sin(t) * q];
+          pts.push([x + u * c - v * s, y + u * s + v * c]);
+        }
+        const v = 128 + this.r(-amp, amp);
+        const m = [x + r * this.r(-0.26, 0.2), y + r * this.r(-0.3, 0.1)];
+        const R = r * long * 1.4;
+        const fill = (tone, list) => {
+          this.tone(tone);
+          const st = this.g.fillStyle;
+          this.wrap(x - R, y - R, x + R, y + R, (g) => {
+            g.fillStyle = st;
+            g.beginPath();
+            list.forEach(([px, py], k) => (k ? g.lineTo(px, py) : g.moveTo(px, py)));
+            g.closePath();
+            g.fill();
+          });
+        };
+        fill(v, pts);
+        /* each side of it by the way it is turned: up and to the left is lit */
+        const inked = [];
+        for (let k = 0; k < n; k += 1) {
+          const [p, q] = [pts[k], pts[(k + 1) % n]];
+          const [ex, ey] = [q[0] - p[0], q[1] - p[1]];
+          const l = Math.sqrt(ex * ex + ey * ey) || 1;
+          /* out of the shape, whichever way round it was drawn */
+          const [nx, ny] = [ey / l, -ex / l];
+          const face = nx * -0.5 + ny * -0.86;
+          if (face > 0.35) {
+            fill(v + step * (0.55 + 0.45 * face), [p, q, [q[0] + (m[0] - q[0]) * 0.36, q[1] + (m[1] - q[1]) * 0.36], [p[0] + (m[0] - p[0]) * 0.3, p[1] + (m[1] - p[1]) * 0.3]]);
+          } else if (face < -0.2) {
+            fill(v - step * (0.5 - 0.6 * face), [p, q, m]);
+            inked.push([p, q, l]);
           }
         }
-        let edge = 9;
-        for (let j = -1; j <= 1; j += 1) {
-          for (let i = -1; i <= 1; i += 1) {
-            const c = cell[(((iv + j) % cy) + cy) % cy * cx + (((iu + i) % cx) + cx) % cx];
-            const dx = iu + i + c.x - u;
-            const dy = iv + j + c.y - v;
-            const ex = dx - bx;
-            const ey = dy - by;
-            const el = ex * ex + ey * ey;
-            if (el > 1e-4) {
-              edge = Math.min(edge, ((bx + dx) * 0.5 * ex + (by + dy) * 0.5 * ey) / Math.sqrt(el));
-            }
+        for (const [p, q, l] of inked) {
+          if (l > size * 0.5) {
+            this.stroke([p, [p[0] + (q[0] - p[0]) * 0.35, p[1] + (q[1] - p[1]) * 0.35 + 1], [p[0] + (q[0] - p[0]) * 0.7, p[1] + (q[1] - p[1]) * 0.7], q], w * (0.4 + (0.6 * Math.min(size, 90)) / 90), 0.95, 1.4);
           }
         }
-        /* which face of the block: -bx, -by is where we are from its middle */
-        const f = bx * -bc.a + by * -bc.b + bc.c + (n3[q] - 0.5) * 0.16;
-        const px = cx / S;
-        const lit = Math.max(0, Math.min(1, (-f - 0.1) / (px * 1.6) + 0.5));
-        const dark = Math.max(0, Math.min(1, (f - 0.16) / (px * 1.6) + 0.5));
-        const bed = lay ? (((y / S) * lay + (n1[q] - 0.5) * 0.7 + bc.v * 0.01) % 1 + 1) % 1 : 1;
-        const bedded = lay ? Math.max(0, 1 - bed / 0.12) * (n2[q] > 0.45 ? 1 : 0) : 0;
-        d[q * 4 + 1] = Math.max(0, Math.min(255, 128 + bc.v - lit * -step - dark * step * 1.2 + (n2[q] - 0.5) * 22 - bedded * 26));
-        const w = line * Math.max(0, n1[q] * 2.6 - shut);
-        let ink = Math.max(0, Math.min(1, (w - edge) / (px * 1.4) + 0.5));
-        if (w <= 0) {
-          ink = 0;
-        }
-        d[q * 4] = Math.max(d[q * 4], 255 * ink);
       }
     }
-    this.g.putImageData(img, 0, 0);
   }
 
   /*
@@ -789,11 +748,10 @@ const SURFACES = {
     far: 58,
     ink: 0.95,
     draw: (p) => {
-      p.blocks(5, 6, { line: 0.07, amp: 24, step: 42, tilt: 0.7, warp: 0.26 });
-      for (let i = 0; i < 9; i += 1) {
-        p.crack(p.r(S), p.r(S), p.r(50, 130), p.r(2.4, 4.6), Math.PI / 2 + p.r(-0.9, 0.9));
+      p.crag([[16, 150], [26, 84], [30, 44], [26, 22]], { lean: -1.05, long: 1.5, amp: 22, step: 36, w: 5.4 });
+      for (let i = 0; i < 4; i += 1) {
+        p.crack(p.r(S), p.r(S), p.r(50, 130), p.r(2.4, 4), Math.PI / 2 + p.r(-0.9, 0.9));
       }
-      p.ticks(30, 17, 4, 0.9);
     },
   },
   /* TURF, all of it blades: a few hundred tufts laid from the top of the page
@@ -1034,11 +992,10 @@ const SURFACES = {
     m: 58,
     ink: 0.95,
     draw: (p) => {
-      p.blocks(8, 3, { line: 0.085, amp: 30, step: 46, tilt: 0.25, warp: 0.36, lay: 7, shut: 1.15 });
-      for (let i = 0; i < 12; i += 1) {
-        p.crack(p.r(S), p.r(S), p.r(60, 150), p.r(2.4, 4.4), Math.PI / 2 + p.r(-0.4, 0.4));
+      p.crag([[18, 120], [40, 66], [56, 34], [30, 18]], { lean: -1.35, long: 2.1, amp: 26, step: 42, w: 5 });
+      for (let i = 0; i < 6; i += 1) {
+        p.crack(p.r(S), p.r(S), p.r(60, 150), p.r(2.4, 4), Math.PI / 2 + p.r(-0.4, 0.4));
       }
-      p.ticks(34, 17, 3.6, 0.9);
     },
   },
 };

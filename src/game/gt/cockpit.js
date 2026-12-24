@@ -36,8 +36,12 @@
  */
 
 import * as THREE from 'three';
-import { Skin, buildShell, linesOf } from '../../car/body.js';
+import { buildShell, linesOf } from '../../car/body.js';
 import { INK, carMaterial } from '../../car/paint.js';
+import {
+  Sheet, round, square, through,
+} from '../../car/inkkit.js';
+import { Hold } from '../../car/wheelhands.js';
 import {
   ART, BUTTONS, DIALS, PLAIN, REAR, SWITCHES, paintCockpit,
 } from './cockart.js';
@@ -70,6 +74,15 @@ const FAR = 90;
 const LENS = 2;
 const GOES = [0.74, 0.52];
 const OVER = 1;
+/* The one on a door is far from the driver and small: THE MIRROR over the
+ * middle of the glass is where a car behind is read at a glance. How wide it is
+ * for how far off it hangs, where it hangs beside the seat, what of the
+ * picture it has from its foot to its head, and its glass, which is nearer to
+ * true than a door's. */
+const WIDE = 0.41;
+const BESIDE = 0.17;
+const SLOT = [0.24, 0.76];
+const LONG = 1.8;
 const NEARER = (a, b) => a.back - b.back;
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
@@ -77,165 +90,39 @@ const Z = new THREE.Vector3();
 const M = new THREE.Matrix4();
 /* The wheel turns this much more than the road wheels do. */
 const RATIO = 11.2;
-/* How far round a hand goes with it: seventy degrees, and it comes up to
- * that slowly, so it does not stop dead. */
-const REACH = 1.24;
-export const handAt = (a) => REACH * Math.tanh(a / REACH);
 /* The elbow, from the eye, and the wrist, from the middle of the wheel, in
- * the wheel's own frame before it is turned. */
+ * the wheel's own frame before it is turned. An elbow goes some of the way with
+ * its hand. */
 const ELBOW = [0.13, -0.53, 0.27];
 const WRIST = [-0.066, -0.03, 0.176];
+const ALONG = 0.28;
+/* How far a hand comes off the rim between two holds, toward the driver and
+ * out, m, and how far its fingers open round their knuckles, radians; and the
+ * forefinger's reach for a paddle. */
+const OFF = [0.034, 0.022];
+const OPEN = 0.75;
+const TAP = 0.95;
+/* (and the hand comes back with it, that much of the way off) */
+const TUG = 0.22;
+const KNUCKLE = [0.006, 0.183];
 
 /* how many lamps there are along the screen */
 const LAMPS = 14;
-const { sin, cos, PI, max, min, abs, hypot } = Math;
+const {
+  sin, cos, PI, max, min, abs,
+} = Math;
 const smooth = (t) => {
   const u = max(0, min(1, t));
   return u * u * (3 - 2 * u);
 };
 
-/*
- * Shapes with the sheet on them. A corner is [x, y, z, u, v] on one of its
- * parts (ART), or [x, y, z] in one of its plain paints (PLAIN).
- */
-class Sheet extends Skin {
-  /* `coarse` for Low: a round thing has two thirds of the sides. */
-  constructor(coarse = false) {
-    super();
-    this.round = coarse ? 0.65 : 1;
-  }
-
-  paint(view, p) {
-    if (ART[view]) {
-      return this.lay(view, p[3], p[4]);
-    }
-    const V = ART.flat;
-    return [V.x + (V.w * (max(0, PLAIN.indexOf(view)) + 0.5)) / PLAIN.length, 1 - (V.y + V.h * 0.5)];
-  }
-
-  /* a place on a part, kept a hair off its edge: its neighbour is there */
-  lay(view, a, b) {
-    const V = ART[view];
-    const e = 0.0012;
-    return [
-      max(V.x + e, min(V.x + V.w - e, V.x + (V.w * (a - V.u0)) / (V.u1 - V.u0))),
-      1 - max(V.y + e, min(V.y + V.h - e, V.y + V.h * (1 - (b - V.v0) / (V.v1 - V.v0)))),
-    ];
-  }
-
-  /*
-   * A rounded thing along a path. `path` is [x, y, z, a, b], a and b half as
-   * thick as it is toward `up` and across; how far round it is runs along v,
-   * from `up`, `turn` turns what is drawn round it, and how far along runs
-   * along u from u0 to u1 by its length. `flip` for one that is the other
-   * hand of another. `square` over 2 is squarer than round.
-   */
-  sweep(view, path, up, {
-    seg = 10, u0 = 0, u1 = 1, v = 1, turn = 0, flip = false, square = 2,
-  } = {}) {
-    const n = path.length;
-    seg = max(6, Math.round(seg * this.round));
-    const T = new THREE.Vector3();
-    const N = new THREE.Vector3();
-    const C = new THREE.Vector3();
-    const long = [0];
-    for (let i = 1; i < n; i += 1) {
-      long.push(long[i - 1] + hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]));
-    }
-    const G = path.map((p, i) => {
-      const q = path[min(n - 1, i + 1)];
-      const o = path[max(0, i - 1)];
-      T.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]).normalize();
-      N.set(...(typeof up === 'function' ? up(i) : up));
-      N.addScaledVector(T, -N.dot(T)).normalize();
-      C.crossVectors(T, N);
-      const row = [];
-      for (let k = 0; k <= seg; k += 1) {
-        const w = (k / seg) * PI * 2;
-        const c = cos(w);
-        const s = sin(w);
-        const m = square === 2 ? 1 : 1 / (abs(c) ** square + abs(s) ** square) ** (1 / square);
-        const a = c * m * p[3];
-        const b = s * m * p[4];
-        let r = k / seg + turn;
-        r = flip ? 1 - r : r;
-        row.push([
-          p[0] + N.x * a + C.x * b, p[1] + N.y * a + C.y * b, p[2] + N.z * a + C.z * b,
-          u0 + (u1 - u0) * (long[i] / long[n - 1]), r * v,
-        ]);
-      }
-      return row;
-    });
-    this.sheet(view, G);
-  }
-
-  /* A flat thing with a round edge, `P` its outline [y, z] seen along x with
-   * its face toward -x: the face, the edge taken off it, its side. `on` says
-   * where a point of the face lies on the sheet. */
-  plate(view, outline, front, back, bevel, on, side = 'ink') {
-    /* (whichever way round it was given) */
-    const turn = outline.reduce((m, p, i) => {
-      const q = outline[(i + 1) % outline.length];
-      return m + p[0] * q[1] - p[1] * q[0];
-    }, 0);
-    const P = turn < 0 ? outline : [...outline].reverse();
-    let cy = 0;
-    let cz = 0;
-    for (const p of P) {
-      cy += p[0] / P.length;
-      cz += p[1] / P.length;
-    }
-    const at = (p, x, k) => {
-      const y = cy + (p[0] - cy) * k;
-      const z = cz + (p[1] - cz) * k;
-      return [x, y, z, ...on(y, z)];
-    };
-    const most = P.reduce((m, p) => max(m, hypot(p[0] - cy, p[1] - cz)), 0);
-    const k = 1 - bevel / most;
-    for (let i = 0; i < P.length; i += 1) {
-      const a = P[i];
-      const b = P[(i + 1) % P.length];
-      this.tri(view, at([cy, cz], front, 1), at(a, front, k), at(b, front, k));
-      this.quad(view, at(a, front, k), at(a, front + bevel, 1), at(b, front + bevel, 1), at(b, front, k));
-      this.quad(side, at(a, front + bevel, 1), at(a, back, 1), at(b, back, 1), at(b, front + bevel, 1));
-    }
-  }
-}
-
-/* A smooth path through a few points, `per` steps between two. */
-function through(P, per = 4) {
-  const out = [];
-  const at = (i) => P[max(0, min(P.length - 1, i))];
-  for (let i = 0; i + 1 < P.length; i += 1) {
-    for (let q = 0; q < per; q += 1) {
-      const t = q / per;
-      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-      out.push(b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)));
-    }
-  }
-  out.push([...P[P.length - 1]]);
-  return out;
-}
-
-/* A ring of points, [y, z], round a middle. */
-const round = (y, z, r, n = 14) => Array.from({ length: n }, (_, i) => [y + cos((i / n) * PI * 2) * r, z + sin((i / n) * PI * 2) * r]);
-/* and a square one with its corners off */
-function square(y0, z0, y1, z1, r, n = 3) {
-  const out = [];
-  for (const [y, z, a] of [[y1 - r, z1 - r, 0], [y1 - r, z0 + r, 3], [y0 + r, z0 + r, 2], [y0 + r, z1 - r, 1]]) {
-    for (let i = 0; i <= n; i += 1) {
-      const t = (a + 1 - i / n) * (PI / 2);
-      out.push([y + cos(t) * r, z + sin(t) * r]);
-    }
-  }
-  return out;
-}
-
 /* THE HANDS, the right one; the left is it in a mirror. Round the grip at
  * three o'clock: the back of the hand is outside the rim, the fingers go
  * behind it and their tips come back round the inside, and the thumb lies up
  * the front of it. */
-function hand(H, s) {
+function hand(coarse, s) {
+  const made = [new Sheet(ART, PLAIN, coarse)];
+  let H = made[0];
   const w = (P) => P.map(([x, y, z, a, b]) => [x, y, s * z, a, b]);
   const flip = s < 0;
   const out = [-0.3, 0.2, s];
@@ -246,6 +133,8 @@ function hand(H, s) {
   for (let i = 0; i < 4; i += 1) {
     const y = 0.036 - i * 0.0232;
     const r = [0.0118, 0.0124, 0.0119, 0.0106][i];
+    H = new Sheet(ART, PLAIN, coarse);
+    made.push(H);
     H.sweep('finger', w(through([
       [0.006, y, 0.183, r * 0.8, r * 0.86], [0.026, y, 0.177, r * 1.12, r * 1.06], [0.038, y - 0.001, 0.159, r, r],
       [0.037, y - 0.002, 0.139, r * 1.04, r * 1.02], [0.022, y - 0.003, 0.1255, r, r], [0.003, y - 0.0035, 0.1222, r, r],
@@ -253,10 +142,38 @@ function hand(H, s) {
       [-0.0224, y - 0.005, 0.1478, 0.0002, 0.0002],
     ], 2)), (q) => (q > 8 ? [-1, 0, -s * 0.5] : (q > 7 ? [-0.6, 0, -s] : (q > 4 ? [1, 0, -s * 0.8] : [0.6, 0, s]))), { seg: 10, u1: 5.6, flip });
   }
-  H.sweep('finger', w(through([
+  /* (the thumb goes with the hand) */
+  made[0].sweep('finger', w(through([
     [-0.062, -0.026, 0.166, 0.014, 0.017], [-0.049, -0.012, 0.161, 0.0185, 0.02], [-0.04, 0.012, 0.153, 0.0152, 0.0168],
     [-0.034, 0.035, 0.1445, 0.0138, 0.0148], [-0.0315, 0.052, 0.134, 0.0134, 0.0142], [-0.031, 0.0625, 0.1245, 0.0112, 0.0122], [-0.031, 0.0675, 0.1192, 0.0072, 0.008], [-0.031, 0.0692, 0.1172, 0.0002, 0.0002],
   ], 3)), [-1, 0.1, s * 0.25], { seg: 10, u0: 0.6, u1: 5.6, flip });
+  return made;
+}
+
+/* Both of them as one mesh, and which corners of it are what: the right hand
+ * and its four fingers from the first down, then the left one's. */
+function glovesOf(coarse) {
+  const made = [...hand(coarse, 1), ...hand(coarse, -1)].map((q) => q.geometry());
+  const G = new THREE.BufferGeometry();
+  const parts = [];
+  const ix = [];
+  let n = 0;
+  for (const g of made) {
+    parts.push([n, n + g.attributes.position.count]);
+    for (const i of g.index.array) {
+      ix.push(n + i);
+    }
+    n += g.attributes.position.count;
+  }
+  for (const k of ['position', 'normal', 'uv']) {
+    const { itemSize } = made[0].attributes[k];
+    const A = new Float32Array(n * itemSize);
+    made.forEach((g, i) => A.set(g.attributes[k].array, parts[i][0] * itemSize));
+    G.setAttribute(k, new THREE.BufferAttribute(A, itemSize));
+    made.forEach((g) => g.deleteAttribute(k));
+  }
+  G.setIndex(ix);
+  return { G, parts };
 }
 
 /* The wheel's outline, [y, z], its right half from the top round to the foot:
@@ -270,7 +187,7 @@ const FACE = [
 /* THE WHEEL ITSELF, turning about its own middle: x away from the driver, y
  * up it, z to the right. */
 function wheelOf(coarse) {
-  const W = new Sheet(coarse);
+  const W = new Sheet(ART, PLAIN, coarse);
   const at = (y, z) => [z, y];
   const outline = [...FACE, ...FACE.slice(1, -1).reverse().map(([y, z]) => [y, -z])];
   W.plate('wheel', outline, -0.006, 0.02, 0.007, at, 'low');
@@ -305,7 +222,7 @@ function wheelOf(coarse) {
 /* A forearm, its wrist at nothing and its elbow at one along x: the glove's
  * cuff, the suit's, and the suit with its folds in it. */
 function sleeveOf(coarse) {
-  const A = new Sheet(coarse);
+  const A = new Sheet(ART, PLAIN, coarse);
   const P = [
     [-0.02, 0.018], [0.0, 0.029], [0.03, 0.0315], [0.055, 0.0322], [0.1, 0.0335], [0.143, 0.0362], [0.15, 0.0345], [0.2, 0.0365], [0.206, 0.0405],
     [0.24, 0.0425], [0.275, 0.0405], [0.31, 0.0435], [0.36, 0.0465], [0.45, 0.048], [0.48, 0.0455], [0.54, 0.0495], [0.66, 0.0525], [0.7, 0.0495], [0.78, 0.055], [1, 0.06],
@@ -317,7 +234,7 @@ function sleeveOf(coarse) {
 
 /* What does not move: the dash, the doors, the pillars, the cage, the roof. */
 function cabinOf(B, f, hx, eye, [a, b, z0, z1], coarse) {
-  const S = new Sheet(coarse);
+  const S = new Sheet(ART, PLAIN, coarse);
   const glass = [];
   const s0 = B.to(a);
   const s1 = B.to(b);
@@ -417,7 +334,9 @@ function cabinOf(B, f, hx, eye, [a, b, z0, z1], coarse) {
     const g = B.to(mx) - 0.0235;
     const o = [[-0.074, 0.032, 0], [0.074, 0.032, 1.5], [0.074, 0.122, 1.5], [-0.074, 0.122, 0]].map(([z, y, u]) => [g, my + y, s * (mz + 0.19) + z, u, y > 0.05 ? 1 : 0]);
     S.quad('mirror', ...o);
-    glass.push({ x: g, y: my + 0.032, z: s * (mz + 0.19) - 0.074, out: s * (mz + 0.19), at: mx });
+    glass.push({
+      x: g, y: my + 0.032, z: s * (mz + 0.19) - 0.074, out: s * (mz + 0.19), at: mx, u: 0.148 / 1.5, v: 0.09, from: 0.07, to: 0.93, lens: LENS,
+    });
     /* THE DOOR: a card with a swell in it under a padded rail */
     const x1 = hx - 0.5;
     const x2 = s0 - 0.03;
@@ -447,6 +366,32 @@ function cabinOf(B, f, hx, eye, [a, b, z0, z1], coarse) {
   }
   S.sheet('strip', strip, false);
   S.sheet('strip', strip, true);
+  /* THE MIRROR in the middle, on its stalk from the roof */
+  {
+    const [x, y] = down(0.19, 0);
+    const w = (x - hx) * WIDE;
+    const h = (w / 1.5) * (SLOT[1] - SLOT[0]);
+    const z = SEAT + BESIDE - w / 2;
+    const face = x - 0.05;
+    const out = (k) => square(y - h / 2 - k, z - k, y + h / 2 + k, z + w + k, 0.008 + k);
+    S.plate('ink', out(0.0085), face, face + 0.024, 0.006, () => []);
+    S.plate('edge', out(0.0045), face - 0.0015, face + 0.01, 0.002, () => []);
+    S.sweep('ink', [[face + 0.02, y, z + w / 2, 0.008, 0.012], [face + 0.03, y + h * 0.7, z + w / 2, 0.007, 0.01], [s1 + 0.02, top + 0.01, z + w / 2, 0.007, 0.01]], [-1, 0, 0], { seg: 8 });
+    const at = face - 0.0022;
+    S.quad('mirror', [at, y - h / 2, z, 0, SLOT[0]], [at, y - h / 2, z + w, 1.5, SLOT[0]], [at, y + h / 2, z + w, 1.5, SLOT[1]], [at, y + h / 2, z, 0, SLOT[1]]);
+    glass.push({
+      x: at, y: y - h / 2, z, out: 0, at: 0, u: w / 1.5, v: w / 1.5, base: SLOT[0], from: SLOT[0], to: SLOT[1], lens: LONG,
+    });
+  }
+  /* THE DRIVER'S LEGS and what is under the feet, for whoever looks down */
+  const low = dy - 0.62;
+  for (const s of [1, -1]) {
+    const z = SEAT + s * 0.11;
+    S.sweep('suit', through([[hx + 0.02, low + 0.12, z, 0.085, 0.09], [hx + 0.3, low + 0.2, z + s * 0.03, 0.074, 0.078], [hx + 0.52, low + 0.22, z + s * 0.03, 0.066, 0.066], [hx + 0.7, low + 0.13, z + s * 0.01, 0.056, 0.055], [hx + 0.96, low + 0.02, z - s * 0.01, 0.044, 0.044]], 2), [0, 1, 0], { seg: 10 });
+    S.sweep('ink', [[hx + 0.93, low + 0.0, z - s * 0.01, 0.046, 0.044], [hx + 0.99, low - 0.01, z - s * 0.01, 0.05, 0.045], [hx + 1.05, low + 0.05, z - s * 0.01, 0.036, 0.044], [hx + 1.09, low + 0.13, z - s * 0.01, 0.026, 0.042], [hx + 1.1, low + 0.16, z - s * 0.01, 0.004, 0.02]], [-1, 0.3, 0], { seg: 10 });
+    S.plate('steel', square(low - 0.02, z - s * 0.01 - 0.036, low + 0.15, z - s * 0.01 + 0.036, 0.01), hx + 1.13, hx + 1.145, 0.003, () => []);
+  }
+  S.quad('low', [hx - 0.2, low - 0.06, SEAT - 0.32], [hx - 0.2, low - 0.06, SEAT + 0.32], [hx + 1.3, low - 0.06, SEAT + 0.32], [hx + 1.3, low - 0.06, SEAT - 0.32]);
   /* THE ROOF, with two ribs pressed in it */
   const up = (x, z) => [x, f.roof(x) - 0.012 - 0.012 * (z / z1) ** 2, z];
   const ribs = [-1.02, -0.6, -0.2, 0.2, 0.6, 1.02].map((t) => t * z1);
@@ -527,19 +472,24 @@ export class Cockpit {
     this.tilt = new THREE.Group();
     this.tilt.position.set(hx + 0.52, this.eye.y - 0.255, SEAT);
     this.tilt.rotation.z = -0.3;
-    const H = new Sheet(cheap);
-    hand(H, 1);
-    hand(H, -1);
-    this.gloves = new THREE.Mesh(H.geometry(), this.skin);
+    const { G, parts } = glovesOf(cheap);
+    this.parts = parts;
+    this.as = [G.attributes.position.array.slice(), G.attributes.normal.array.slice()];
+    this.moved = false;
+    this.hold = new Hold();
+    this.gearAt = null;
+    this.gloves = new THREE.Mesh(G, this.skin);
     this.gloves.name = 'cockpit:gloves';
     this.tilt.add(this.wheel, this.gloves);
     this.tilt.updateMatrix();
     this.sleeves = new THREE.InstancedMesh(sleeveOf(cheap).geometry(), this.cloth, 2);
     this.sleeves.name = 'cockpit:sleeves';
     this.sleeves.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.elbow = [1, -1].map((s) => new THREE.Vector3(hx + ELBOW[0], this.eye.y + ELBOW[1], SEAT + s * ELBOW[2]));
+    this.sits = [1, -1].map((s) => new THREE.Vector3(hx + ELBOW[0], this.eye.y + ELBOW[1], SEAT + s * ELBOW[2]));
+    this.elbow = this.sits.map((v) => v.clone());
     this.wrist = [new THREE.Vector3(), new THREE.Vector3()];
-    this.arms(0);
+    this.rests = [1, -1].map((s) => new THREE.Vector3(WRIST[0], WRIST[1], s * WRIST[2]).applyMatrix4(this.tilt.matrix));
+    this.arms(0, 0);
 
     /* THE SCREEN, over the wheel */
     this.canvas = document.createElement('canvas');
@@ -606,15 +556,34 @@ export class Cockpit {
     this.sleeves.visible = on;
   }
 
-  /* The gloves at `a` round the wheel, and each forearm from its elbow to
-   * the glove. */
-  arms(a) {
-    this.gloves.rotation.x = a;
-    const c = Math.cos(a);
-    const n = Math.sin(a);
+  /* The hands with the wheel at `a`, dt seconds on, and each forearm from its
+   * elbow to its glove. While both are where they took hold the gloves are one
+   * thing turned with the wheel, which is nearly always; when one lets go, or
+   * a finger goes for a paddle, they are put where they are by hand. */
+  arms(a, dt) {
+    const h = this.hold;
+    h.turn(a, dt);
+    if (h.still) {
+      if (this.moved) {
+        this.moved = false;
+        const { position, normal } = this.gloves.geometry.attributes;
+        position.array.set(this.as[0]);
+        normal.array.set(this.as[1]);
+        position.needsUpdate = true;
+        normal.needsUpdate = true;
+      }
+      this.gloves.rotation.x = a;
+    } else {
+      this.gloves.rotation.x = 0;
+      this.pose();
+    }
     for (let i = 0; i < 2; i += 1) {
-      const z = (i ? -1 : 1) * WRIST[2];
-      const w = this.wrist[i].set(WRIST[0], WRIST[1] * c - z * n, WRIST[1] * n + z * c).applyMatrix4(this.tilt.matrix);
+      const s = i ? -1 : 1;
+      const c = Math.cos(h.at[i]);
+      const n = Math.sin(h.at[i]);
+      const z = s * (WRIST[2] + h.in[i] + h.off[i] * OFF[1]);
+      const w = this.wrist[i].set(WRIST[0] - (h.off[i] + h.tap[i] * TUG) * OFF[0], WRIST[1] * c - z * n, WRIST[1] * n + z * c).applyMatrix4(this.tilt.matrix);
+      this.elbow[i].subVectors(w, this.rests[i]).multiplyScalar(ALONG).add(this.sits[i]);
       X.subVectors(this.elbow[i], w);
       const l = X.length();
       X.divideScalar(l);
@@ -625,6 +594,45 @@ export class Cockpit {
       this.sleeves.setMatrixAt(i, M);
     }
     this.sleeves.instanceMatrix.needsUpdate = true;
+  }
+
+  /* Each part of each glove: a finger round its knuckle, then the hand off the
+   * rim, then round the wheel. */
+  pose() {
+    const h = this.hold;
+    const { position, normal } = this.gloves.geometry.attributes;
+    const P = position.array;
+    const N = normal.array;
+    const [P0, N0] = this.as;
+    this.parts.forEach(([from, to], k) => {
+      const i = k < 5 ? 0 : 1;
+      const s = i ? -1 : 1;
+      const f = k % 5;
+      const open = s * (f ? h.off[i] * OPEN + (f === 1 ? h.tap[i] * TAP : 0) : 0);
+      const co = Math.cos(open);
+      const so = Math.sin(open);
+      const c = Math.cos(h.at[i]);
+      const n = Math.sin(h.at[i]);
+      const kz = s * KNUCKLE[1];
+      const dx = -(h.off[i] + h.tap[i] * TUG) * OFF[0];
+      const dz = s * (h.in[i] + h.off[i] * OFF[1]);
+      for (let q = from * 3; q < to * 3; q += 3) {
+        const x = P0[q] - KNUCKLE[0];
+        const z = P0[q + 2] - kz;
+        const y = P0[q + 1];
+        const w = x * so + z * co + kz + dz;
+        P[q] = x * co - z * so + KNUCKLE[0] + dx;
+        P[q + 1] = y * c - w * n;
+        P[q + 2] = y * n + w * c;
+        const nz = N0[q] * so + N0[q + 2] * co;
+        N[q] = N0[q] * co - N0[q + 2] * so;
+        N[q + 1] = N0[q + 1] * c - nz * n;
+        N[q + 2] = N0[q + 1] * n + nz * c;
+      }
+    });
+    this.moved = true;
+    position.needsUpdate = true;
+    normal.needsUpdate = true;
   }
 
   dashOn(on) {
@@ -675,7 +683,7 @@ export class Cockpit {
         const b = near[c];
         /* from the glass to its nose */
         const far = b.back + g.at - 2.2;
-        const k = LENS / far;
+        const k = g.lens / far;
         const u = GOES[0] + (b.side - g.out) * k;
         const v = GOES[1] - OVER * k;
         if (far < NEAR || u + k < 0.1 || u - k > 1.4) {
@@ -686,10 +694,10 @@ export class Cockpit {
         for (const [a, h] of CAR) {
           /* no further than the rim of the glass, and the picture with it */
           const q = max(0.07, min(1.43, u + a * k));
-          const w = max(0.07, min(0.93, v + h * k));
+          const w = max(g.from, min(g.to, v + h * k));
           P[i * 3] = g.x - 0.0006 * (left + 1);
-          P[i * 3 + 1] = g.y + w * 0.09;
-          P[i * 3 + 2] = g.z + (q * 0.148) / 1.5;
+          P[i * 3 + 1] = g.y + (w - (g.base || 0)) * g.v;
+          P[i * 3 + 2] = g.z + q * g.u;
           U[i * 2] = V.x + V.w * (0.5 + (q - u) / k / 2);
           U[i * 2 + 1] = 1 - (V.y + V.h * (1 - (w - v) / k / 1.1));
           i += 1;
@@ -711,10 +719,14 @@ export class Cockpit {
 
   /* steer is the road wheels', radians, right positive. */
   set(steer, D, now) {
-    const a = Math.max(-4.7, Math.min(4.7, steer * RATIO));
-    if (a !== this.wheel.rotation.x) {
+    const a = Math.max(-4.7, Math.min(4.7, steer * RATIO)) + (D.kick || 0);
+    if (this.gearAt !== null && D.goes !== this.gearAt) {
+      this.hold.pull(D.goes > this.gearAt);
+    }
+    this.gearAt = D.goes;
+    if (a !== this.wheel.rotation.x || !this.hold.still) {
       this.wheel.rotation.x = a;
-      this.arms(handAt(a));
+      this.arms(a, D.dt);
     }
     if (now - this.drawn < 80) {
       return;

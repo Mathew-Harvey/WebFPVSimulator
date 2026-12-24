@@ -130,6 +130,10 @@ function curveAt(C, rpm) {
   return C[n - 1][1];
 }
 
+const NO_BOOST = {
+  from: 0, full: 1, rise: 1, share: 0,
+};
+
 export class CarModel {
   constructor(spec, world = {}) {
     this.world = world;
@@ -195,6 +199,15 @@ export class CarModel {
     if (s.aids) {
       Object.assign(this.aids, s.aids);
     }
+    /* The blower's numbers, here and not looked up through the spec in step():
+     * half the cars have none, and the browser's compiler could take that
+     * look up for one it knew nothing of, throw step() away and make it again,
+     * over and over, at seven times the time for every car in the race. */
+    const t = s.boost || NO_BOOST;
+    this.bFrom = t.from;
+    this.bOver = t.full - t.from;
+    this.bRise = t.rise;
+    this.bShare = t.share;
   }
 
   reset({
@@ -813,9 +826,9 @@ export class CarModel {
       this.limitT = 0;
     }
     if (s.boost) {
-      const feed = throttle * clamp((rpm - s.boost.from) / (s.boost.full - s.boost.from), 0, 1);
+      const feed = throttle * clamp((rpm - this.bFrom) / this.bOver, 0, 1);
       const was = this.boost;
-      this.boost += (feed - this.boost) * Math.min(1, dt * (feed > this.boost ? s.boost.rise : 9));
+      this.boost += (feed - this.boost) * Math.min(1, dt * (feed > this.boost ? this.bRise : 9));
       this.blow = was > 0.45 && throttle < 0.2 ? was : this.blow * (1 - 4 * dt);
     }
     let feed = this.cut > 0 || (this.shiftT > 0 && this.shiftTo > this.gear) ? 0 : throttle;
@@ -824,7 +837,7 @@ export class CarModel {
       const next = (Math.abs(u) / s.tyreR) * Math.abs(this.ratio(this.shiftTo));
       feed = this.wEngine < Math.min(next, top * 0.95) ? 1 : 0;
     }
-    const full = curveAt(s.torque, rpm) * (s.boost ? 1 - s.boost.share * (1 - this.boost) : 1);
+    const full = curveAt(s.torque, rpm) * (s.boost ? 1 - this.bShare * (1 - this.boost) : 1);
     const rub = s.friction + s.pumping * (rpm / s.redline) * (1 - feed);
     let tE = full * feed - rub;
     if (this.wEngine < idleW) {

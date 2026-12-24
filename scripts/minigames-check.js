@@ -3883,6 +3883,10 @@ async function sceneGt() {
     const grid = await ev(`${GR} return { phase: r.race.phase, cars: r.race.cars.length, place: r.player.place, laps: r.laps };`);
     check('on the grid, behind the lights', grid.phase === 'grid' && grid.cars >= 6 && grid.place > 1, JSON.stringify(grid));
     await ev("window.__stopAt = null; await window.__lapAt(30, 0.97); return 1;");
+    const cut = JSON.parse(await ev(`${GR} const c = r.player; const was = c.dist; const said = [];
+      const shows = (far) => { c.dist = far; r.race.rank(); r.slowAt = 0; r.towerAt = 0; r.hud.last = {}; r.paint(16, performance.now(), false); said.push([...document.querySelectorAll('.gt-row')].filter((q) => !q.hidden).map((q) => q.querySelector('i').textContent + (q.classList.contains('is-me') ? 'me' : '')).join(' ') + (document.querySelector('.gt-tower').classList.contains('is-cut') ? ' cut' : '')); };
+      shows(9e5); shows(-9e5); c.dist = was; r.race.rank(); r.towerAt = 0; return JSON.stringify([said, r.race.cars.length, r.hud.shown]);`));
+    check('whoever leads is always the first row, and you are always one of them', /^1me /.test(cut[0][0]) && !/cut/.test(cut[0][0]) && /^1 /.test(cut[0][1]) && cut[0][1].includes(`${cut[1]}me`) && /cut/.test(cut[0][1]) === (cut[1] > cut[2]), JSON.stringify(cut));
     const mid = await ev(`${GR} return { phase: r.race.phase, tower: document.querySelectorAll('.gt-tower .gt-row').length, p: document.querySelector('.gt-pos').textContent, v: r.player.speed };`);
     /* off in a race: the lap is gone, and the page says so */
     await ev(`${GR} r.race.events.push({ kind: 'off', car: r.player, t: r.race.clock, lost: true }); r.frame(16, null, false); return 1;`);
@@ -4177,11 +4181,11 @@ async function sceneGtWheel() {
     /* the driver's arms are the driver's, and not the wheel's: with the wheel
      * turned as far as it goes either way a cuff stands a hand over the edge
      * of the dash and no more, seven degrees under the way the road goes */
-    const arms = JSON.parse(await ev(`${GR} const { handAt } = await import('/src/game/gt/cockpit.js'); const c = r.cockpit; const A = c.sleeves; const at = A.geometry.attributes.position; const v = c.eye.clone(); const e = c.eye; const up = (q) => Math.atan2(q.y - e.y, Math.hypot(q.x - e.x, q.z - e.z));
-      const m = c.group.matrix.clone(); let most = -9; let where = 0; let elbow = 0; const was = c.wheel.rotation.x;
-      for (let k = -24; k <= 24; k += 1) { const a = (4.7 * k) / 24; c.arms(handAt(a)); for (let i = 0; i < 2; i += 1) { A.getMatrixAt(i, m); for (let q = 0; q < at.count; q += 1) { const h = up(v.fromBufferAttribute(at, q).applyMatrix4(m)); if (h > most) { most = h; where = a; } } elbow = Math.max(elbow, v.set(1, 0, 0).applyMatrix4(m).distanceTo(c.elbow[i])); } }
-      c.arms(handAt(was)); return JSON.stringify({ most, where, elbow });`));
-    check('no arm across the glass at any turn of the wheel, and each elbow stays by the seat', arms.most < -0.12 && arms.elbow < 0.001, JSON.stringify(arms));
+    const arms = JSON.parse(await ev(`${GR} const c = r.cockpit; const A = c.sleeves; const at = A.geometry.attributes.position; const v = c.eye.clone(); const e = c.eye; const up = (q) => Math.atan2(q.y - e.y, Math.hypot(q.x - e.x, q.z - e.z));
+      const m = c.group.matrix.clone(); let most = -9; let where = 0; let elbow = 0; let strays = 0; const was = c.wheel.rotation.x;
+      for (let k = -24; k <= 24; k += 1) { const a = (4.7 * k) / 24; c.arms(a, 1); c.arms(a, 1); c.arms(a, 1); for (let i = 0; i < 2; i += 1) { A.getMatrixAt(i, m); for (let q = 0; q < at.count; q += 1) { const h = up(v.fromBufferAttribute(at, q).applyMatrix4(m)); if (h > most) { most = h; where = a; } } elbow = Math.max(elbow, v.set(1, 0, 0).applyMatrix4(m).distanceTo(c.elbow[i])); strays = Math.max(strays, c.elbow[i].distanceTo(c.sits[i])); } }
+      c.arms(was, 1); c.arms(was, 1); return JSON.stringify({ most, where, elbow, strays });`));
+    check('no arm across the glass at any turn of the wheel, and each elbow stays by the seat', arms.most < -0.12 && arms.elbow < 0.001 && arms.strays < 0.1, JSON.stringify(arms));
     /* drawn, and for what it cost when it was boxes: six draws, and every
      * corner of it somewhere on its own sheet */
     const made = JSON.parse(await ev(`${GR} const c = r.cockpit; let draws = 0; let tri = 0; let bad = 0; let off = 0; const plain = [];
@@ -4194,18 +4198,43 @@ async function sceneGtWheel() {
     /* the mirrors: who is behind is in them, on its own side, and nobody else */
     const glass = JSON.parse(await ev(`${GR} const c = r.cockpit; const me = r.cars.bikes[r.me]; const P = c.inside.geometry.attributes.position; const g = c.glass;
       const at = (back, side) => ({ on: true, still: false, wears: 0, car: { visible: true }, x: me.x - me.hx * back - me.hz * side, z: me.z - me.hz * back + me.hx * side });
-      const see = (list) => { c.behind(me, list); const out = [[], []]; const half = (P.count - c.first) / 2; for (let i = c.first; i < P.count; i += 1) if (P.getX(i)) out[i < c.first + half ? 0 : 1].push((P.getZ(i) - g[i < c.first + half ? 0 : 1].z) / 0.148); return out; };
+      const see = (list) => { c.behind(me, list); const out = g.map(() => []); const each = (P.count - c.first) / g.length; for (let i = c.first; i < P.count; i += 1) { const k = Math.floor((i - c.first) / each); if (P.getX(i)) out[k].push((P.getZ(i) - g[k].z) / (g[k].u * 1.5)); } return out; };
       const mid = (a) => a.reduce((x, y) => x + y, 0) / a.length; const left = g[0].out < 0 ? 0 : 1;
       const none = see([]); const ahead = see([at(-12, 0)]); const one = see([at(14, 0)]); const near = see([at(9, -1)]); const wide = see([at(20, -3)])[left]; const many = see(Array.from({ length: 11 }, (_, i) => at(6 + i * 5, (i % 3) - 1)));
       const all = [...one, ...near, ...many].flat(); const size = (a) => Math.max(...a) - Math.min(...a);
       return JSON.stringify({ none: none.flat().length, ahead: ahead.flat().length, one: one.map((a) => a.length), grows: size(near[left]) > size(one[left]), side: mid(wide) < mid(one[left]), in: all.every((q) => q > 0 && q < 1), many: many.map((a) => a.length) });`));
-    check('the cars behind are in the mirrors, nearer larger and on their own side, and nobody ahead is', glass.none === 0 && glass.ahead === 0 && glass.one.join() === '6,6' && glass.grows && glass.side && glass.in && Math.max(...glass.many) <= 18, JSON.stringify(glass));
-    check('the hands go round with the wheel, as far as an arm does', await ev(`${GR} const { handAt } = await import('/src/game/gt/cockpit.js'); const c = r.cockpit; return Math.abs(c.gloves.rotation.x - handAt(c.wheel.rotation.x)) < 1e-9 && Math.abs(handAt(0.4) - 0.4) < 0.02;`));
+    check('the cars behind are in the mirrors, nearer larger and on their own side, and nobody ahead is', glass.none === 0 && glass.ahead === 0 && glass.one.join() === '6,6,6' && glass.grows && glass.side && glass.in && Math.max(...glass.many) <= 18, JSON.stringify(glass));
+/* A hand on the rim is on it: whatever it holds goes round with the wheel
+     * and it with that, and the two of them are never off it at once, nor on
+     * the one piece of it. Turned from lock to lock slow, quick and by a jerk. */
+    const hold = JSON.parse(await ev(`const { Hold } = await import('/src/car/wheelhands.js'); let slip = 0; let both = 0; let near = 9; let over = 0; let moves = 0; let same = 0;
+      for (const rate of [1.5, 5, 14]) { const h = new Hold(); let a = 0; let held = null; for (let i = 0; i < 4000; i += 1) { const b = 4.7 * Math.sin((i / 100) * (rate / 4.7)); h.turn(b, 0.01);
+        const at = [h.at[0], Math.PI + h.at[1]]; for (let k = 0; k < 2; k += 1) { if (held && !held.off[k] && !h.off[k] && h.hands[k].t >= 1 && held.t[k] >= 1) slip = Math.max(slip, Math.abs((h.at[k] - held.at[k]) - (b - a))); if (!h.off[k] && rate < 14) over = Math.max(over, Math.abs(h.at[k])); if (held && h.off[k] && !held.off[k]) moves += 1; }
+        if (h.off[0] && h.off[1]) both += 1; if (!h.off[0] && !h.off[1]) { let d = Math.abs(at[0] - at[1]) % (2 * Math.PI); d = Math.min(d, 2 * Math.PI - d); near = Math.min(near, d); }
+        held = { at: [...h.at], off: [...h.off], t: h.hands.map((q) => q.t) }; a = b; } }
+      const h = new Hold(); h.turn(0.8, 0.01); same = h.still && h.at[0] === 0.8 && h.at[1] === 0.8; h.pull(true); h.turn(0.8, 0.05); const tap = [h.tap[0] > 0.3, h.tap[1] === 0]; for (let i = 0; i < 30; i += 1) h.turn(0.8, 0.01);
+      return JSON.stringify({ slip, both, near, over, moves, same, tap, after: h.still });`));
+    check('a hand on the wheel never slips on it, and past half a turn one lets go and takes hold again', hold.slip < 1e-9 && hold.both === 0 && hold.near > 0.6 && hold.over < 3.2 && hold.moves > 12 && hold.same, JSON.stringify(hold));
+    check('a gear up is the right forefinger and nothing of the left hand', hold.tap[0] && hold.tap[1] && hold.after, JSON.stringify(hold));
+    /* the gloves drawn by hand come back to what they were, corner for corner */
+    const back = JSON.parse(await ev(`${GR} const c = r.cockpit; const P = c.gloves.geometry.attributes.position.array; const was = c.wheel.rotation.x; const far = () => { let d = 0; for (let i = 0; i < P.length; i += 1) d = Math.max(d, Math.abs(P[i] - c.as[0][i])); return d; };
+      for (let i = 0; i < 9; i += 1) c.arms(0.3, 1); const a = far(); c.arms(3.2, 0.1); c.arms(3.2, 0.1); const b = far(); for (let i = 0; i < 9; i += 1) c.arms(was, 1); return JSON.stringify({ a, b, c: far() });`));
+    check('the gloves are put back as they were made once both hands are home', back.a === 0 && back.b > 0.01 && back.c === 0, JSON.stringify(back));
+    /* THE HEAD: moved by what the car's own speed does, that way and no other,
+     * and still again soon after */
+    const neck = JSON.parse(await ev(`const { Neck } = await import('/src/car/neck.js'); const run = (f, dt = 1 / 60) => { const n = new Neck(); let v = [50, 0, 0]; const out = []; n.go(dt, ...v, 1, 0); for (let t = 0; t < 2; t += dt) { f(v, t, dt); n.go(dt, ...v, 1, 0); out.push([n.x, n.y, n.z]); } return out; };
+      const last = (o) => o[o.length - 1]; const most = (o, k) => o.reduce((m, q) => (Math.abs(q[k]) > Math.abs(m) ? q[k] : m), 0);
+      const brake = run((v, t, dt) => { v[0] -= 9.81 * dt; }); const right = run((v, t, dt) => { v[2] += 9.81 * dt; }); const even = run(() => {});
+      const hit = (dt) => run((v, t) => { if (t >= 0.5 && !v.done) { v.done = true; v[2] -= 5; } }, dt); const h60 = hit(1 / 60); const h144 = hit(1 / 144); const put = run((v, t) => { if (t >= 0.5 && !v.done) { v.done = true; v[0] = -40; } });
+      return JSON.stringify({ brake: last(brake), right: last(right), even: most(even, 0) + most(even, 2), hit: most(h60, 2), hit144: most(h144, 2), rest: Math.abs(last(h60)[2]), put: most(put, 0) });`));
+    check('the head goes on when the car brakes, and out of a bend, by a steady g and no more', Math.abs(neck.brake[0] - 0.0217) < 0.001 && Math.abs(neck.brake[2]) < 1e-9 && Math.abs(neck.right[2] + 0.0157) < 0.001 && neck.even === 0, JSON.stringify(neck));
+    check('a hit throws it to the side it came from, the same at any frame rate, inside its belts, and it is over soon', neck.hit > 0.04 && neck.hit < 0.07 && Math.abs(neck.hit - neck.hit144) < 0.006 && neck.rest < 0.002 && neck.put === 0, JSON.stringify(neck));
     const dash = () => ev("return document.querySelector('.gt-dash').getBoundingClientRect().width;");
     const small = await dash();
     const rows = JSON.parse(await ev(`${GR} const H = r.hud; const was = [H.rows, H.shown]; const n = (on) => { H.seated(on); return H.shown; }; H.rows = Array.from({ length: 12 }, () => ({ r: { hidden: false } })); const o = [n(false), n(true)]; [H.rows] = was; H.fit(); return JSON.stringify([...o, innerHeight]);`));
     check('the running order ends over the mirror from the seat', rows[1] >= 4 && 180 + rows[1] * 26 <= Math.max(284, rows[2] * 0.52) && rows[1] <= rows[0], rows.join(', '));
-    check('the gear and the speed are on its screen, and small on the glass', small > 100 && small < 200, String(small));
+    check('and is the leader and those round you, never a wall of names', rows[0] === 6 && rows[1] <= 6, rows.join(', '));
+    check('the gear and the speed are on its screen, and not a second time on the glass', small > 100 && small < 200 && await ev("return [...document.querySelectorAll('.gt-dash :is(.gt-gear, .gt-speed, .gt-revs, .gt-pedals)')].every((o) => o.getBoundingClientRect().width === 0);"), String(small));
     await ev(`${GR} r.seatNow.wheel = false; r.seatNow.dash = false; return 1;`);
     check('the wheel, the hands and the dash are put away', await until(`${GR} return r.cockpit && !r.cockpit.tilt.visible && !r.cockpit.inside.visible && r.cockpit.group.visible;`, 4000));
     check('and with the dash away they are as large as ever', await until("return document.querySelector('.gt-dash').getBoundingClientRect().width > 240;", 4000));
@@ -5408,7 +5437,7 @@ const LESSONS = {
     order: ['go', 'brake', 'steer', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Look back', 'Back on the track', 'How much help', 'Racing line', 'Ghost', 'Pause'],
+    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Look back', 'Back on the track', 'More assists', 'Fewer assists', 'Racing line', 'Ghost', 'Pause'],
     glass: ['Steering', 'Gas', 'Brake', 'Camera', 'Back on the track', 'Pause'],
     hud: ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-dash', '.gt-map', '.gt-t-gas', '.gt-t-brake', '.gt-t-cam', '.gt-t-back', '.touch-pause'],
   },

@@ -2839,6 +2839,35 @@ async function sceneKeys(game) {
     await sleep(300);
     const back = [await withPad(7), await withPad(0), await withPad(2), await withPad(5), await withKey('Space')];
     check('and it is what it came with', JSON.stringify(back) === '[[1,false],[0,true],[0,false],[0,false],[0,true]]', JSON.stringify(back));
+
+    /* A JOYSTICK, taken through its questions: any of its axes will do */
+    await ev(`window.__pad = { id: 'T.16000M (Vendor: 044f Product: b10a)', index: 0, mapping: '', connected: true, timestamp: 1, axes: [0, 0, 0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }; window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.onRide('controls'); return 1;`);
+    await until("return Boolean(document.querySelector('.ct .ct-kind'));", 15000);
+    await ev("document.querySelector('.ct-kind[data-kind=stick]').click(); return 1;");
+    await until("return Boolean(document.querySelector('.ct-found button'));", 5000);
+    await snap(page, `keys-${game}-stick-found`);
+    await ev("document.querySelector('.ct-found button').click(); return 1;");
+    const pull = (i, to) => ev(`const p = window.__pad; for (const v of [0.3, 0.6, 1, 1, 0.6, 0.3, 0]) { p.axes[${i}] = v * ${to}; await new Promise((k) => setTimeout(k, 60)); } return 1;`);
+    const asked = [];
+    for (const [name, act] of [['Steering', () => pull(0, 1)], [g.said, () => pull(3, -1)], [game === 'ride' ? 'Brake' : 'Stall', () => pull(3, 1)], [g.legSaid, () => hit(0)], ...(game === 'ride' ? [['Whip', () => pull(5, 1)]] : []), ['Camera', () => hit(4)], ['Start again', () => hit(5)]]) {
+      asked.push(await until(`return (document.querySelector('.ct-big') || {}).textContent === '${name}';`, 6000) ? '' : name);
+      await sleep(250);
+      await act();
+    }
+    check('a joystick is asked for each thing in turn', asked.join('') === '' && await until("return /In use/.test(document.querySelector('.ct-kind[data-kind=stick]').textContent) && Boolean(document.querySelector('.ct [data-act=gas]'));", 6000), asked.join());
+    await snap(page, `keys-${game}-stick-set`);
+    await page.tap('Escape');
+    await until("return !document.querySelector('.ct');", 5000);
+    await ev("window.__ui.act('resume'); return 1;");
+    await sleep(300);
+    await ev('window.__pad.axes[3] = -1; window.__pad.axes[0] = 1; return 1;');
+    const stick = await given();
+    const steer = await ev(`${R} return r.sticks.steer;`);
+    await ev('window.__pad.axes[3] = 0; window.__pad.axes[0] = 0; return 1;');
+    await down(0);
+    const leg = await given();
+    await down(0, 0);
+    check('and what was shown to it is what drives', stick[0] === 1 && steer > 0.9 && leg[1] === true && leg[0] === 0, JSON.stringify([stick, steer, leg]));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

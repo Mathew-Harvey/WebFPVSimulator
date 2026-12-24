@@ -4281,6 +4281,14 @@ async function sceneGtShots() {
     check('put back on the track, it says so', words.back === 'Back on the track', JSON.stringify(words));
     check('what to press is put aside while something is the matter', words.under === 'hidden' && words.over === 'visible');
     check('and reverse is a gear in a box of its own, and said', words.gear < 0 && words.box === true && words.told === 'Reverse gear');
+    /* two wheels on the grass: the dust is off those two, and what they throw
+     * is the colour of the ground here */
+    const wide = await ev(`${GR} const T = r.fx; const { body } = r.cars.bikes[r.me].car; const { POSE, P } = await import('/src/car/drawncar.js'); const p = new Float32Array(POSE); p[3] = 1; p[P.speed] = 28; p[P.throttle] = 1;
+      const [smoke, add, lift] = [T.fx.smoke, T.fx.add, T.fx.lift]; const at = []; const bits = []; T.fx.smoke = (x, y, z) => at.push(z); T.fx.add = (x, y, z, a, b, c, d, e, f, g, h, i, j, k) => bits.push([z, j > i && j > k]);
+      const W = ['tarmac', 'grass', 'kerb', 'grass'].map((kind) => ({ kind })); T.out.delete(0); T.dust.delete(0);
+      for (let i = 0; i < 60; i += 1) { T.clock += 1 / 60; T.dig(0, p, body, W, 'grass', 1 / 60); }
+      Object.assign(T.fx, { smoke, add, lift }); T.fx.clear(); return { puffs: at.length, bits: bits.length, wrong: [...at, ...bits.map((q) => q[0])].filter((z) => z < 0.4).length, green: bits.some((q) => q[1]) };`);
+    check('two wheels on the grass raise dust, and the two on the road none', wide.puffs > 20 && wide.bits > 10 && wide.wrong === 0 && wide.green, JSON.stringify(wide));
     check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));

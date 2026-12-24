@@ -83653,3 +83653,9 @@ page that narrow (`src/ui/gamesheet.js`, all the games), and "Leaderboard" stays
 Checked on the tree joined with the release branch: `check:surf` 132, `check:surfsolids` at all nine, `check:water --only=body,page`,
 `check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`, lints
 preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it. The covers show the surfer without shorts still.
+
+## 2026-12-24, 17:05Z: the night's eighteenth version on `test`: the surf's round 5
+
+Joined at e82c2d96: the surf's 1d1cc6b0. CHECKS on it: verify 18 of 18 (check 1 cannot run, no emcc), check:surf, surfsolids, water, loud,
+lists, minigames-check surf, surfsave, surffilm, surftouch, hands-surf, rumble-surf, tracks, fit, film, menu, drive, gt, ridetouch,
+together-shots surfroom. LATENCY: the surf's own entry, no rise by proxy.

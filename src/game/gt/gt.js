@@ -44,7 +44,7 @@ import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { FREE } from '../../maps/tracks.js';
 import { locked, offer, slip } from '../../share/steamlock.js';
 import {
-  Race, LEVELS, LEVELS_WERE, slotIn, stepFor,
+  Race, LEVELS, LEVELS_WERE, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
@@ -1077,6 +1077,7 @@ export class GtGame {
     this.cars.race(true, this.me, field);
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
     this.knocks.brace([this.me, ...field]);
+    this.fx.loose.walls = circuit().touch ? null : wallsOf();
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     const lap = speedsFor(m.spec, 1).time;
     this.log = new Log(this.cars, practice ? Math.max(420, lap * 1.8) : this.laps * lap * 1.45 + 60);

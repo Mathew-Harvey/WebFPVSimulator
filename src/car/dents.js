@@ -62,6 +62,7 @@ export const DENT = 1.6;
 export const HANG = 4;
 export const OFF = 7.5;
 const MIRROR = 2.2;
+const SNAP = 12;
 
 /* How far in the bodywork can ever go, m: at the ends there is a car's nose to
  * give, along the flanks there are tyres and a door behind it. */
@@ -666,7 +667,12 @@ export class Dents {
     };
     if (blow.ix > 0.55) {
       drop('wing', HANG, OFF);
-    } else if (blow.ix < -0.55) {
+    } else if (blow.hard > SNAP) {
+      /* stopped as dead as that, what stands up at the back breaks its own
+       * necks with its own weight */
+      drop('wing', SNAP, SNAP * 1.5);
+    }
+    if (blow.ix < -0.55) {
       drop('splitter', HANG, OFF);
     }
     const m = blow.z > 0 ? 'mirrorR' : 'mirrorL';

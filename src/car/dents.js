@@ -750,6 +750,11 @@ export class Dents {
   send(renderer) {
     const { map } = this.car;
     const { data, width } = map.image;
+    /* Asked for a paint that is in the first place already, the renderer
+     * leaves the hand where it was, on whatever place it last had: the scrape
+     * went into that one's picture, or into none, and was gone. The hand is
+     * put on the first place before anything is asked. */
+    renderer.state.activeTexture(renderer.getContext().TEXTURE0);
     /* one that has never been drawn goes up whole, its small copies with it */
     renderer.initTexture(map);
     const auto = map.generateMipmaps;

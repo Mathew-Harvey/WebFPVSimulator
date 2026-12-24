@@ -482,7 +482,9 @@ function cloud() {
         const out = 4 * ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5));
         const noise = 0.5 + 0.25 * Math.sin(u * 21 + sway[y]) + 0.25 * Math.sin(v * 24 + 3 * Math.sin(u * 11));
         /* the middle goes last, and never evenly */
-        const k = Math.min(1, deep[p] * 1.6) * (0.74 + 0.26 * noise) * (1 - 0.35 * out) + 0.06;
+        /* (and what lies between the lumps in the middle of it as deep as they
+         * are: it went first, and left a little ring there with ink round it) */
+        const k = Math.max(Math.min(1, deep[p] * 1.6) * (0.74 + 0.26 * noise) * (1 - 0.35 * out), 0.8 - 1.7 * out) + 0.06;
         d[i] = Math.round(255 * Math.min(1, k));
         d[i + 1] = Math.round(255 * Math.max(0, Math.min(1, lit[p] * 0.62 + 0.36)));
         /* and the rim of a roll that stands in front of another */
@@ -1011,7 +1013,7 @@ export class CarFx {
       let t = (this.puffT[key] || 0) - dt;
       /* two cotton balls behind a car that has all but stopped sliding were the
        * end of every slide of the driver's own */
-      const from = slot ? 0.1 : 0.2;
+      const from = slot ? 0.15 : 0.25;
       /* A SLIDE BEGINS AS A TRAIL. Its first puffs were a metre apart with
        * nothing round them, so what every slide began with was a few cotton
        * balls on the road, and all there was to see of a tyre that slipped for

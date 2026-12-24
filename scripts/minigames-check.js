@@ -720,7 +720,7 @@ async function sceneAfterPause() {
     await sleep(600);
     check('and Escape is the results page again, not a pause menu', await until("return window.__ui.screen === 'results'", 5000), await ev('return window.__ui.screen;'));
     await ev("const it = window.__ui.items().find((i) => i.action === 'title'); window.__ui.act(it.action); return 1;");
-    check('Back to title is the cover', await until("const u = window.__ui; return u.screen === 'title' && u.onGate() && u.gatePageNow() === 'cover';", 8000));
+    check('Quit to title on results is the cover', await until("const u = window.__ui; return u.screen === 'title' && u.onGate() && u.gatePageNow() === 'cover';", 8000));
     await ev("window.__ui.act('gate-games'); return 1;");
     check('Mini games turns to its page', await until(onGames, 5000));
     /* Each game flown on a map of its own, with bots: its page comes up.

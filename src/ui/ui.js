@@ -25189,7 +25189,8 @@ export class Ui {
   }
 
   /*
-   * THE WAY OUT OF A RESULTS PAGE. Alone it is Back to title. In a room
+   * THE WAY OUT OF A RESULTS PAGE. Alone it is Quit to title, the pause
+   * menu's own words for the same press. In a room
    * that row was the trap the door above is for: it went to the title and
    * kept the room, where the pause menu's own Quit to title leaves it. So
    * in a room the results page has the pause menu's two rows, which say
@@ -25200,7 +25201,7 @@ export class Ui {
   resultsExitRows() {
     const r = this.roomInfo;
     if (!r) {
-      return [{ label: 'Back to title', action: 'title' }];
+      return [{ label: 'Quit to title', action: 'title' }];
     }
     return roomExitRows(r);
   }

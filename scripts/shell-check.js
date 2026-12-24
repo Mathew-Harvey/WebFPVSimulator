@@ -1705,7 +1705,7 @@ const BOARD_DOORS = `(() => {
  *             scroll: the row itself is wholly in sight, or the command
  *             bar's button that repeats it is.
  *   way out   so can a way out (not on the title, which is the root): a
- *             Back or Back to title row in sight, or the bar's Back button.
+ *             Back or Quit to title row in sight, or the bar's Back button.
  *   hang      how far the list hangs below the window, less the command bar,
  *             recorded as a budget per window like the walk's below the
  *             fold, because a new check must not move the product to go

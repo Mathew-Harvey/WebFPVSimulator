@@ -567,6 +567,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     const goBtn = btn('qp-btn qp-fly', '');
     const friends = btn('qp-btn', tr(G.doors.friends));
     const film = btn('qp-btn', tr(G.doors.film));
+    const prizes = btn('qp-btn', tr('Achievements'));
     const back = btn('qp-btn tp-back', tr('Back'));
     const join = el('div', 'tp-join');
     const code = el('input', 'tp-code');
@@ -578,7 +579,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     code.dataset.osk = 'code';
     const joinBtn = btn('qp-btn', tr('Join'));
     join.append(code, joinBtn);
-    bar.append(...(riding ? [] : [say('span', 'tp-ask', 'How do you want to play?')]), goBtn, ...(riding ? [] : [...(rooms ? [friends] : []), film, ...(rooms ? [join] : [])]), back);
+    bar.append(...(riding ? [] : [say('span', 'tp-ask', 'How do you want to play?')]), goBtn, ...(riding ? [] : [...(rooms ? [friends] : []), film, ...(rooms ? [join] : [])]), prizes, back);
     if (riding || !rooms) {
       back.style.marginLeft = 'auto';
     }
@@ -743,6 +744,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     goBtn.addEventListener('click', () => go('self'));
     friends.addEventListener('click', () => go('friends'));
     film.addEventListener('click', () => go('film'));
+    prizes.addEventListener('click', () => import('./minipage.js').then((m) => m.openMiniPage({ group: game, onClose: () => prizes.focus({ preventScroll: true }) })).catch(() => {}));
     back.addEventListener('click', () => done(null));
     joinBtn.addEventListener('click', joinIt);
     code.addEventListener('input', () => {
@@ -751,7 +753,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     });
 
     /* ---- the keys, and a pad by the keys it stands for */
-    const ways = () => [goBtn, friends, film, code, joinBtn, back].filter((b) => b.isConnected && b.offsetParent && !b.classList.contains('is-off'));
+    const ways = () => [goBtn, friends, film, code, joinBtn, prizes, back].filter((b) => b.isConnected && b.offsetParent && !b.classList.contains('is-off'));
     const box = (e) => e.getBoundingClientRect();
     const focus = (e) => {
       if (e) {

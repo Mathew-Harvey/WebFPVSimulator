@@ -35,9 +35,20 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+/* Where, how fast into it and along it, m/s; and the push that stopped it, N s,
+ * and the way it pushed the first of the two, a unit vector. What a hit does to
+ * the bodywork is worked from those (`crush`), and is for the eye only. */
 export const HIT = {
-  x: 0, z: 0, hard: 0, scrape: 0,
+  x: 0, z: 0, hard: 0, scrape: 0, push: 0, nx: 0, nz: 0,
 };
+
+/*
+ * How fast each car would have had to go square into a wall to be as bent as
+ * this, m/s: the work the push did is what went into the metal, and two cars
+ * have half of it each. A glance at speed is a scratch by this, and a corner
+ * caught at half of it is not.
+ */
+export const crush = (push, hard, mass, cars = 1) => Math.sqrt(Math.max(0, push * hard) / mass / cars);
 
 /* Bodywork gives: this much of the speed into a wall comes back out. */
 const BOUNCE_WALL = 0.16;
@@ -76,6 +87,7 @@ function answer(car, px, pz, nx, nz, bounce, rub) {
   HIT.z = pz;
   HIT.hard = -vn;
   HIT.scrape = Math.abs(vt);
+  HIT.push = j;
   return -vn;
 }
 
@@ -87,6 +99,13 @@ export function hitWalls(car, size, walls) {
     return 0;
   }
   let hard = 0;
+  /* where it was pushed, by how much of the push was there */
+  let all = 0;
+  let mx = 0;
+  let mz = 0;
+  let ax = 0;
+  let az = 0;
+  let rub = 0;
   const L = size.long / 2;
   const W = size.wide / 2;
   let push = 0;
@@ -109,6 +128,25 @@ export function hitWalls(car, size, walls) {
     }
     const h = answer(car, x, z, at.nx, at.nz, BOUNCE_WALL, RUB_WALL);
     hard = Math.max(hard, h);
+    if (h > 0) {
+      const p = HIT.push;
+      all += p;
+      mx += HIT.x * p;
+      mz += HIT.z * p;
+      ax += at.nx * p;
+      az += at.nz * p;
+      rub = Math.max(rub, HIT.scrape);
+    }
+  }
+  if (all > 0) {
+    const l = Math.sqrt(ax * ax + az * az) || 1;
+    HIT.x = mx / all;
+    HIT.z = mz / all;
+    HIT.nx = ax / l;
+    HIT.nz = az / l;
+    HIT.push = all;
+    HIT.hard = hard;
+    HIT.scrape = rub;
   }
   if (push > 0) {
     car.x += nx * push;
@@ -206,6 +244,7 @@ export function hitCars(a, b, size) {
   HIT.z = pz;
   HIT.scrape = Math.abs(-vx * nz + vz * nx);
   HIT.hard = 0;
+  HIT.push = 0;
   if (vn >= 0) {
     return 0;
   }
@@ -219,6 +258,9 @@ export function hitCars(a, b, size) {
   const jz = nz * j + nx * f;
   b.push(jx, jz, px, pz);
   a.push(-jx, -jz, px, pz);
+  HIT.push = j;
+  HIT.nx = -nx;
+  HIT.nz = -nz;
   HIT.hard = -vn;
   return -vn;
 }

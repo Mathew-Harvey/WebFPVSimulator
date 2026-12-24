@@ -186,6 +186,9 @@ export function circuitHere(site, i) {
       HIT.z = hit.z;
       HIT.hard = hit.v;
       HIT.scrape = hit.rub;
+      HIT.push = (hit.push || hit.v * 1.15 * car.spec.mass);
+      HIT.nx = hit.nx || 0;
+      HIT.nz = hit.nz || 0;
       return hit.v;
     },
   };

@@ -27,6 +27,7 @@
 
 import * as THREE from 'three';
 import { P, poseOf } from '../../car/drawncar.js';
+import { mini } from '../minievents.js';
 import { CarSound } from '../../car/carsound.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
@@ -52,9 +53,9 @@ import { Heard, Teller } from './tell.js';
 import { Driver, DRIVERS } from './driver.js';
 import { racePath, speedsFor } from './line.js';
 import {
-  AIDS, FEET, HELP_WERE, LEAD, MANUAL, Nowhere, Wheel, assist, mind,
+  AIDS, HELP_WERE, MANUAL, Nowhere, Wheel, assist, mind,
 } from './help.js';
-import { Hands, KIN } from './hands.js';
+import { Hands } from './hands.js';
 import {
   Hud, Plan, colourOf, el, fmt, lapLong, signed, says,
 } from './hud.js';
@@ -67,10 +68,14 @@ import {
 } from './replay.js';
 import { DriveLine } from './driveline.js';
 import { TrackFx, smoking } from './trackfx.js';
+import { Knocks } from './knocks.js';
 import { PLANS } from './plans.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
 } from '../../input/rig.js';
+import {
+  GT_MOVES, LessonCard, capOf, carButtons, handsNow, kindName, lessonFor, lessonPrefs, teachAgain,
+} from '../lesson.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
 /* How loud a race car is: as loud as the drift cars once the field is round
@@ -162,7 +167,17 @@ function readPrefs(id) {
     ghost: p.ghost !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     hour: HOURS.includes(p.hour) ? p.hour : 'own',
+    ...lessonPrefs(p),
   };
+}
+/* Whether there is a lap of anything in this browser: whoever did one before
+ * there was a lesson is not given it. */
+function drove() {
+  try {
+    return Object.keys(localStorage).some((k) => k.startsWith(BEST_KEY));
+  } catch (e) {
+    return false;
+  }
 }
 /* The light a circuit is raced in (../../maps/gtring/hours.js), and what its
  * own is called: each has the hour it is photographed at. */
@@ -226,6 +241,8 @@ export class GtGame {
     this.cars = dh.bikes;
     this.here = dh.here || null;
     this.prefs = readPrefs(ring().id);
+    this.lesson = lessonFor(GT_MOVES, this.prefs, drove);
+    this.card = null;
     this.migrate();
     this.save();
     this.hands = new Hands();
@@ -272,6 +289,8 @@ export class GtGame {
     this.sounds = new Map();
     this.others = [];
     this.fx = new TrackFx(env.scene, dh.quality);
+    this.fx.floor = (x, z, y) => dh.ground.floor(x, z) ?? y;
+    this.knocks = new Knocks(this.cars, this.fx);
     if (dh.veil) {
       dh.veil(this.fx.fx);
     }
@@ -644,7 +663,90 @@ export class GtGame {
       more: guest || clock ? [...cup, ...film] : [alone, ...cup, ...film],
       lists: { list: p.track, way: modeOf(p.help) },
       keys: says(this.keysText()),
+      howto: this.howTo(seat),
     };
+  }
+
+  /* Every button there is, and the lesson, a press from the set up page. */
+  howTo(seat) {
+    return {
+      kind: kindName(this.holding()),
+      list: () => carButtons(this.rig, 'gt', this.holding(), this.prefs.manual),
+      learn: seat ? null : () => {
+        teachAgain(this.prefs);
+        this.dropCard();
+        this.lesson = lessonFor(GT_MOVES, this.prefs, drove);
+        this.save();
+        this.begin(true);
+      },
+      skip: this.lesson && !seat ? () => this.skipLesson() : null,
+      change: this.hasTouch ? null : () => this.controls(),
+    };
+  }
+
+  /* What they are holding while nothing has been touched yet. */
+  holding() {
+    const kind = drivenWith(this.rig, this.device);
+    if (kind === 'keys' && this.hasTouch) {
+      return 'touch';
+    }
+    return kind === 'keys' && this.rig.cfg.use !== 'keys' && this.env.keyboard && !this.env.keyboard() ? 'radio' : kind;
+  }
+
+  /*
+   * THE LESSON (../lesson.js), on a first drive that is nobody's race but the
+   * driver's own: a room's grid does not wait for anybody. `I` is what the
+   * hands ask for, looked at before the help has changed any of it.
+   */
+  teach(I) {
+    const L = this.lesson;
+    L.gas = I.throttle;
+    L.brake = I.brake;
+    L.steer = I.steer;
+    L.easy = this.prefs.help === 0;
+    L.waiting = this.race.phase === 'grid';
+    L.who = handsNow(L, this.hands.who, this.rig, this.hasTouch, !this.env.keyboard || this.env.keyboard());
+  }
+
+  taught(dt) {
+    const L = this.lesson;
+    if (this.inRoom || this.player.done) {
+      this.dropCard();
+      return;
+    }
+    if (dt > 0 && L.look(this, dt)) {
+      this.save();
+      const S = this.sounds.get('me');
+      if (S) {
+        S.event('good');
+      }
+    }
+    if (L.over) {
+      this.dropCard();
+      this.lesson = null;
+      return;
+    }
+    if (this.hud) {
+      if (!this.card) {
+        this.card = new LessonCard(this.hud.box, this.hud.race, GT_MOVES, () => this.skipLesson());
+        this.capped = (key) => capOf(this.rig, 'gt', L.who, key);
+      }
+      this.card.show(L, this, this.capped);
+    }
+  }
+
+  skipLesson() {
+    this.lesson.finish();
+    this.lesson = null;
+    this.dropCard();
+    this.save();
+  }
+
+  dropCard() {
+    if (this.card) {
+      this.card.drop();
+      this.card = null;
+    }
   }
 
   /* The page before the race, the one every game in here has. */
@@ -746,6 +848,7 @@ export class GtGame {
         tab,
         done: () => {
           this.paging = null;
+          this.dropCard();
           this.hands.first = true;
           this.wheelWas = null;
           if (then) {
@@ -843,6 +946,7 @@ export class GtGame {
 
   leaveRace() {
     this.unwatch(true);
+    this.dropCard();
     this.shut();
     this.calm();
     if (this.cockpit) {
@@ -854,6 +958,7 @@ export class GtGame {
     this.reel = null;
     this.cars.ghostHide();
     this.fx.clear();
+    this.knocks.start();
     this.line.show(false);
     this.quiet();
   }
@@ -971,6 +1076,7 @@ export class GtGame {
     this.gi = 0;
     this.cars.race(true, this.me, field);
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
+    this.knocks.brace([this.me, ...field]);
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     const lap = speedsFor(m.spec, 1).time;
     this.log = new Log(this.cars, practice ? Math.max(420, lap * 1.8) : this.laps * lap * 1.45 + 60);
@@ -980,9 +1086,11 @@ export class GtGame {
       H.race.hidden = false;
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
-      H.tip.hidden = false;
+      /* a first drive has the lesson and not these */
+      const told = this.lesson && !room;
+      H.tip.hidden = Boolean(told);
       H.tip.textContent = says(this.tips());
-      this.tipMs = practice ? 7000 : 9000;
+      this.tipMs = told ? 0 : (practice ? 7000 : 9000);
     }
     this.mountSound();
     this.pose(0);
@@ -1131,7 +1239,7 @@ export class GtGame {
       paused = false;
     }
     if (this.dh.guests) {
-      this.roomCars(R);
+      this.roomCars(R, paused ? 0 : dt);
       this.talk(dtMs);
     }
     if (this.waiting) {
@@ -1149,11 +1257,14 @@ export class GtGame {
           H.tip.textContent = says(this.tips());
         }
       }
+      if (this.lesson) {
+        this.teach(I);
+      }
       if (this.driving && !away && this.prefs.help === 0 && R.phase === 'race') {
         const { at } = c;
         assist(I, m, at.i, this.speeds, this.R.n, this.R.step, c.d - this.R.lineD[at.i], I.rim === null ? this.wheel.alone : 0);
         if (this.nowhere.step(I, m, dt)) {
-          this.rescue();
+          this.rescue(true);
         }
         if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H) {
           this.steerSaid = true;
@@ -1162,7 +1273,7 @@ export class GtGame {
         mind(I, c, R.cars, R.L);
       }
       this.reverse(I, m, dt);
-      if (this.driving && I.rim === null) {
+      if (this.driving) {
         this.wheelFor(I, m, c, dt);
       }
       R.step(dt, I);
@@ -1193,6 +1304,9 @@ export class GtGame {
     this.lens(dt, paused);
     this.hear(dtMs, paused);
     this.paint(dtMs, now, paused);
+    if (this.lesson) {
+      this.taught(paused ? 0 : dt);
+    }
     if (this.claim && this.t > this.claim) {
       this.claim = 0;
       if (c.place === 1 && H && !this.table) {
@@ -1235,7 +1349,7 @@ export class GtGame {
   }
 
   /* Whoever else in the room is at the wheel, onto the same road. */
-  roomCars(R) {
+  roomCars(R, dt) {
     let fresh = false;
     for (const g of this.dh.guests) {
       if (g.id < 0 || !g.on) {
@@ -1263,6 +1377,7 @@ export class GtGame {
       } else if (k !== g.k) {
         fresh = true;
       }
+      this.knocks.friend(this.guestOf.get(g.id), dt, (R.clock + 2.5) * 1000);
     }
     for (const c of R.cars) {
       if (c.guest && c.on && !this.dh.guests.some((g) => g.on && g.id === c.id)) {
@@ -1292,14 +1407,7 @@ export class GtGame {
 
   /* The wheel, by what is in the driver's hands: ./help.js. */
   wheelFor(I, m, c, dt) {
-    const h = this.prefs.help;
-    const who = KIN[this.hands.who] || this.hands.who;
-    const keys = who === 'keys';
-    const lead = (LEAD[keys ? 'keys' : (who === 'touch' ? 'touch' : 'stick')])[h];
-    /* (a stick with some of the help has it too, with no say in where the car
-     * goes: the car's own steering help took half a second to build a turn) */
-    const on = (keys || h < MANUAL) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, this.R.half[c.at.i] - 1.05, keys || who === 'touch' ? FEET[h] : 0, dt);
-    m.aids.steer = on ? 0 : AIDS[h].steer;
+    this.wheel.hold(this.hands.who, this.prefs.help, I, m, c, this.R, dt);
   }
 
   /* Stopped, and the brake still held: backwards, as every road car's game
@@ -1398,7 +1506,8 @@ export class GtGame {
     const buzz = (kerb * 0.55 + loose * 0.35 + lock * 0.5) * v;
     /* made in the wheel's own loop and not here, sixty times a second, which
      * is too few for it; and the teeth of a kerb go by as fast as the car */
-    w.push(m.rim + j, m.rimK, m.spec.oil * Math.min(1, m.speed / 40), buzz, kerb ? clamp(m.speed * 5.5, 60, 240) : 120);
+    const { pull, show } = this.wheel;
+    w.push(m.rim * pull + show + j, m.rimK * pull, m.spec.oil * Math.min(1, m.speed / 40), buzz, kerb ? clamp(m.speed * 5.5, 60, 240) : 120);
     w.lights(m.rpm / m.spec.redline);
   }
 
@@ -1482,6 +1591,7 @@ export class GtGame {
         case 'hit': {
           const near = mine || e.other === me;
           this.fx.hit(e, this.cars.bikes[e.car.k]);
+          this.knocks.hit(e, (R.clock + 2.5) * 1000);
           if (near) {
             const h = clamp(e.hard / 9, 0, 1);
             if (S) {
@@ -1530,6 +1640,9 @@ export class GtGame {
       }
       this.newBest = true;
     }
+    mini({
+      game: 'car', kind: 'lap', track: this.R.id, ok: Boolean(e.ok), time: e.time, better: Boolean(better), medal, practice: Boolean(this.race.practice),
+    });
     this.lapGhost = [];
     this.marks = [];
     this.gi = 0;
@@ -1563,6 +1676,11 @@ export class GtGame {
   /* The flag: the car is driven on by somebody who knows the way, and the
    * others are given time to come home. */
   over(e) {
+    if (this.lesson && !this.inRoom) {
+      this.lesson.ran();
+      this.save();
+      this.lesson = this.lesson.over ? null : this.lesson;
+    }
     const c = this.player;
     this.driving = false;
     this.endAt = this.t + 5.2;
@@ -1611,6 +1729,9 @@ export class GtGame {
     /* the rest of them are run home in their absence */
     const list = R.runHome().slice();
     this.result = { list, place: this.player.place };
+    mini({
+      game: 'car', kind: 'race', track: this.R.id, place: this.player.place, cars: list.length, laps: this.laps, practice: Boolean(R.practice), level: this.inRoom ? '' : LEVELS[this.level].id, mode: modeOf(this.prefs.help), room: Boolean(this.inRoom),
+    });
     this.state = 'done';
     this.table = false;
     if (!this.inRoom) {
@@ -1933,7 +2054,7 @@ export class GtGame {
 
   /* R: back on the track, where it was left; and in practice the run up to the
    * line again, for a lap that starts there. */
-  rescue() {
+  rescue(byItself = false) {
     const R = this.race;
     if (!R || this.state !== 'race' || !this.driving || R.phase !== 'race') {
       return;
@@ -1948,6 +2069,7 @@ export class GtGame {
       /* (it used to go on with the lap it had left, clock and all, from short
        * of the line: a lap of six seconds) */
       R.outLap(c);
+      this.knocks.whole(this.me, (R.clock + 2.5) * 1000);
       this.lapGhost = [];
       this.marks = [];
       this.gi = 0;
@@ -1963,6 +2085,9 @@ export class GtGame {
     }
     this.camPos = null;
     this.look.ready = false;
+    if (this.lesson && !byItself) {
+      this.lesson.did('again');
+    }
     if (this.hud) {
       this.hud.black.classList.add('on');
       requestAnimationFrame(() => requestAnimationFrame(() => this.hud && this.hud.black.classList.remove('on')));
@@ -2122,6 +2247,9 @@ export class GtGame {
   toggleCam() {
     const live = this.live();
     let mode = this.prefs.cam;
+    if (this.lesson) {
+      this.lesson.did('view');
+    }
     if (this.camMode === 'friend') {
       const i = live.findIndex((f) => f.id === this.friend) + 1;
       if (i < live.length) {
@@ -2464,6 +2592,7 @@ export class GtGame {
     this.cars.ghostHide();
     this.line.show(false);
     this.fx.clear();
+    this.knocks.mend();
     this.reel = {
       t: 0, i: 0, rate: 1, view: 0, lap: 0, last: 0, hint: 0,
     };
@@ -2494,6 +2623,7 @@ export class GtGame {
     const u = D[b] > D[a] ? clamp((r.t - D[a]) / (D[b] - D[a]), 0, 1) : 0;
     const eye = this.cam;
     this.cars.filmShow(D, a + HEAD, b + HEAD, u, r.t, eye);
+    this.knocks.play(r.t);
     const me = this.cars.bikes[this.me];
     const p = me.pose;
     r.hint = nearestS(this.R, p[0], p[2], r.hint);

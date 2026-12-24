@@ -727,6 +727,12 @@ void main() {
   float want = clamp( foam + ( wide.r + wide.g - 1.05 ) * 2.6 * foam * ( 1.0 - foam ), 0.0, 1.0 );
   /* caps, here and there on open water, in drifts: a stroke's own thin middle */
   want = max( want, smoothstep( 0.9, 0.95, m.b ) * smoothstep( 0.62, 0.66, m.g + slow * 0.6 ) * ( 1.0 - smoothstep( 0.0, 0.04, face ) ) * near * smoothstep( 60.0, 160.0, dist ) );
+  ${far ? '' : `/* Over whoever is under it the lip is not paper. It is water, thinned out and
+   * going white in tongues, with the light coming through between them: all
+   * white, the first of it past the lens was a blank card with a ruled edge
+   * (filmed 2026-12-24). From across the bay it is the white line it was. */
+  float veil = sheet * ( 1.0 - smoothstep( 16.0, 40.0, dist ) );
+  want -= veil * 0.5 * want;`}
   ${bed ? BED_FOAM : ''}
   float fm = web + want * 1.22 - 1.0;
   float ef = clamp( fwidth( fm ) * 0.8, 0.0015, 0.2 );

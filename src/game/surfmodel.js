@@ -141,9 +141,9 @@ const WHIP_S = 0.15;
 /* A FALL. How long they are under, s, how deep, m, and how quickly they come
  * up, m/s: long enough to be missed and no longer, for the real ones are ten
  * and twenty seconds. */
-const UNDER_S = 1.15;
+const UNDER_S = 0.9;
 const UNDER = 2;
-const RISE = 3.2;
+const RISE = 4.5;
 /* Head height, stood and crouched. */
 const TALL = 1.55;
 const LOW = 1.0;
@@ -1714,16 +1714,21 @@ export class SurfModel {
       this.wetS += dt;
       /* the water over them: they go in where it is, and what comes down on top
        * of it after is a second or so getting to them */
+      const was = this.sea;
       this.sea += clamp((d.wet ? d.top : d.under) - this.sea, -9 * dt, 7 * dt);
       const up = this.wetS > UNDER_S;
       const want = up ? this.sea - 0.12 : this.sea - UNDER;
       /* (and quicker the more white water has come down over them since, where
        * nobody sees it: they are wanted on top of it, waving) */
       const go = clamp((want - this.y) * 4, -7, Math.max(RISE, up ? 1.3 * (want - this.y) : 0));
-      this.vy += (go - this.vy) * (1 - Math.exp(-7 * dt));
-      /* dragged in with it, and then left behind by it */
-      const k = 1 - Math.exp(-2.2 * dt);
-      this.vx += (B.speed * (up ? 0.2 : 0.72) - this.vx) * k;
+      /* and lying on it they go down with it as it goes by under them */
+      const ebb = up && this.y > this.sea - 0.6 ? (this.sea - was) / dt : 0;
+      this.vy += (go + ebb - this.vy) * (1 - Math.exp(-(ebb < 0 ? 16 : 7) * dt));
+      /* dragged in with it, and then left behind by it. Not for long: at seven
+       * tenths of its speed they were under the thick of it until the picture
+       * had gone, and nobody ever saw them come up */
+      const k = 1 - Math.exp(-2.6 * dt);
+      this.vx += (B.speed * (up ? 0.06 : 0.36) - this.vx) * k;
       this.vz -= this.vz * k;
       const a = Math.exp(-dt * 2.6);
       this.turnX *= a;

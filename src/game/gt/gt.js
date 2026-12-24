@@ -86,7 +86,7 @@ import {
 /* How much of the driving is done for whoever is at the wheel. */
 /* How loud a race car is: as loud as the drift cars once the field is round
  * it, which is what is held by scripts/loud-check.js. */
-export const LOUD = 0.32;
+export const LOUD = 0.27;
 /* And how much of the pilot's music is left under it: see Music.setUnder. */
 const UNDER = 0.5;
 export const HELP = [
@@ -2131,6 +2131,21 @@ export class GtGame {
     row.open();
     if (!this.cup) {
       this.online(right);
+    }
+    clearTimeout(this.toMine);
+    this.toMine = setTimeout(() => this.mine(N, row.foot), 1500);
+  }
+
+  /* On a phone the end of the table is behind the buttons, and whoever came
+   * home eleventh was not in it: once the title has been read, the page goes
+   * down as far as their own line, unless they have moved it themselves. */
+  mine(page, foot) {
+    const line = page.isConnected && page.scrollTop < 1 ? [...page.querySelectorAll('.gt-table .is-me')].find((e) => e.offsetParent) : null;
+    /* (what posts the lap stands over the buttons) */
+    const over = [foot, page.querySelector('.ride-b-foot')].filter((e) => e && e.offsetParent).map((e) => e.getBoundingClientRect().top);
+    const under = line ? line.getBoundingClientRect().bottom + 8 - Math.min(...over) : 0;
+    if (under > 0) {
+      page.scrollTo({ top: under, behavior: stillPlease() ? 'auto' : 'smooth' });
     }
   }
 

@@ -83974,7 +83974,7 @@ Latency, by count and not by a clock (no GPU here): smoke coloured pixels as a s
 one bend at Hoshizaka in turn with the build before. Low 0.145 to 0.132, most 0.365 to 0.298. High 0.108 to 0.126, most
 0.272 to 0.277. No draw, pass or texture added.
 
-## 2026-12-24, 18:15Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
+## 2026-12-24, 17:55Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
 
 Mat's "keep critically reviewing your work and improving". Races watched from behind, from the seat and on Low, on nine circuits between them.
 
@@ -83991,9 +83991,133 @@ the driver's own car leaves twice the puffs on Medium and High, out of the same 
 Checked on the tree joined with the release branch: `minigames-check` gt, gthours, gtfilm, gtwheel, gtcrash, gtload, gtshots (one new: dust off
 two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at in stills.
 
+## 2026-12-24, 18:15Z: GT, night round I: spray at Ardennes, a friend's true gap, and rubber on the walls
+
+- ARDENNES IS WET and no car lifted a drop. What a near rival's back tyres throw hangs low behind it now for the most of a second, paler than smoke.
+  Not the driver's own: from the chase camera that was a row of balls coming at the lens.
+- RACING WITH FRIENDS, looked at page by page. A friend who drove about while the others got in kept the marks they had gone by, so five seconds
+  into the race the order said "-14.9" beside a car two lengths off. And where word of their flag came before they were seen over the line, which is
+  most times, their last lap had no time in the results (`src/game/gt/race.js` guest and told).
+- THE WALLS had rubber on them as single black blots, which looked along were kites. It is a tyre's own ribs now, a few thin lines that run out one
+  after another (`src/maps/gtring/prints.js` smears). The drift's circuits have the same walls.
+
+What went wrong: the first spray was as white and as tall as a burnout, and hid the car that made it.
+
+Latency: the spray is on one circuit, on Medium and High, and none on Low: up to some 30 small see-through puffs for each car within 40 m (Medium) or
+70 m (High), out of the same fixed pool in the same draw. So no draw more, and some pixels more behind another car there: a proxy, no GPU here. Script
+for the whole race 0.226 ms a frame there on High. The rest is none: a sheet painted before the race, and two sums a friend.
+Checked: `check:gt --map=gtring` 280 (two new, both fail on the base), `minigames-check` gtshots (one new), gtload, `together-shots --only=gt`.
+Not run: `npm run verify`.
+
+### 2026-12-24 (18:22Z), drifting, rounds 19 and 20: phones, and what a mirror has behind it
+
+- **A phone on its side**: while the lesson was up, what a slide is worth was pushed down onto the car. It is small, and
+  between the card and the roof (`src/game/lesson.js`).
+- **A phone held upright**: the chase was a telephoto there, the car three quarters of the width and the bend off the
+  side. The lens is as much wider as the screen is narrow, 1.42 times at most, and not from the seat
+  (`src/game/drift/cams.js`). The map is clear of the rival's card.
+- **The mirrors at Port Calista had green hills in them**, and so had the ones inside Palmera's wall. A venue says
+  `behind: 'town'` or `'bowl'` and the drawing has blocks, palms and a wall either side; elsewhere the grass is the
+  place's own (`src/game/drift/cabin.js`, `src/maps/gtring/venues.js`). It is the same one canvas, painted once.
+- The map's plate over the dash let the lettering through. It is solid.
+- Looked at and left: a lost battle's page, the film of a run at Momijisawa, the cars a quad films, a standing start.
+- Timed: a battle at Hoshizaka on High, script only: 3.06 ms a frame, of which drifting's own is 0.52 and nothing in it is
+  over 0.05. Left alone. (The machine's own drawing is not in that, and there is no GPU here.)
+
+Latency: nothing added on a desktop. On a phone held upright a wider lens has more of the place in it.
+
 - ACHIEVEMENTS SAID "0 of 45" on a tab that shows one game's nine: each game's heading now has its own count.
 - AT 4K THE CONTROLS PAGE, THE STEAM OFFER, "SET THE SHOOT" AND THE NAME BOX OVER A RIDE were still their 1080p sizes: they grow with the
   window now. The quad picker that "Film it" passes through is the quad's own page and is left as it was.
+
+## 2026-12-24, the bikes: the people at the tape have faces (18:20Z)
+
+- **The crowd's faces were a puppet's**: two round whites with a dot in each,
+  pink slashes for cheeks, a spotted red scarf that read as a wound, a shirt with
+  a torn hem and two curves across the chest. They are drawn as a comic draws
+  one now (`LOOK` in src/maps/downhill/crowd.js): a heavy lid with the eye hung
+  under it, brows, a grin on some, a beard that is a beard, sports glasses with
+  a glint, a plain scarf, the shade of the fringe and of the jaw.
+- **Nobody had long hair, and everybody was one build.** Hair to the shoulder is
+  in every pose, folded into the head by the vertex shader for who has none, so
+  a person stays the same one when they cheer. Broader and slighter people the
+  same way. Low has the faces and the builds and not the hair.
+- **The hem** was the round end of the shirt with both legs through it. It is
+  open below now.
+- **Cost**, software drawing in turn with the last push, Steinbock: Low 342
+  against 341 over three pairs, Medium 776 against 781. The GT circuits and the
+  coasts draw their nearest people with the same file and get the same faces.
+- **What went wrong**: the first try drew no crowd at all, because a define was
+  in the vertex shader and not in the fragment's, and nothing said so but the
+  empty stands. crowd-check is the crowd's sound and cannot see it.
+- The film's high lens is a third longer, the rider was a speck in it.
+
+## 2026-12-24, 18:20Z: GT, night round J: a phone's results, and the car a little lower
+
+- On a phone the end of the results is behind the buttons, and whoever came home eighth or later was not in them. A second and a half after they come
+  up the page goes down as far as one's own line, unless it has been moved by hand, and at once with reduced motion.
+- `check:loud` on the release branch found the car at the limit, 11.0 and 9.5 dB over a hovering quad since its tyres were made louder. Everything of it
+  is 1.5 dB lower (LOUD, `src/game/gt/gt.js`), engine and tyres alike: 7.7 here. The limit is what it was.
+
+Latency: none, one timer on the results.
+Checked on the tree joined with the release branch: `minigames-check` gttouch (one new at three sizes; the first of it failed for asking at the row's
+tilted edge), gtsound, gt, gtfilm, gtshots, gtload, `check:loud --only=gt`, `lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, 18:36Z: the night's twentieth version on `test`
+
+157aad46: drift rounds 16 to 18, GT F to H, the bikes' two pieces after round C, the surf's round 6, the menus' second critic round and the 4K
+leftovers. CHECKS: verify 18 of 18 on 00ac7882 (check 1 cannot run); on 157aad46 minigames-check drive, drivetouch, gt, gthours, gtload, gtshots,
+gttrack, ride, film, downhill, surffilm, menu, tracks, controls, achievements, together-shots drift, downhill and gt, check:filmed,
+check:venues, check:downhill, check:surf, check:steamlock, check:loud, lint:quality; on 00ac7882 also rideloads (stopped before its
+end on 157aad46), rideedges, ridebreaks, ridetrack, ridetouch,
+gtwheel, fit, check:gt. `surf` and `surffilm` failed lines beside eight other browsers and pass alone. check:loud failed once on 00ac7882: the GT car
+11.0 dB over a hovering quad where it may be 10; their next round takes the whole car down by 1.5.
+LATENCY, by the threads' own proxies: bikes 8 to 11 percent less drawing on Low, 4 on Medium; the drift's own smoke in a long slide colours more of
+the screen (High 0.21 to 0.27 of it, Low 0.12 to 0.15), which the owner asked for ("get lost in the smoke") and needs his word before main. On the
+real card: 4K pages cost nothing, GT the same or a step lower.
+
+## 2026-12-24, 18:35Z: GT, night round K: after dark, one's own film in the wet, and all twelve in the results
+
+- SPRAY WAS BROWN AT NIGHT. Its paleness was the road's own colour, and after dark that is a warm grey under the lamps. It goes toward blue as the
+  light does. Night and dusk looked at on six circuits, nothing else found.
+- ONE'S OWN CAR SPRAYS IN THE FILM and still not from the seat, where it was in the way of the lens.
+- THE RESULTS HAD ELEVEN CARS: on a laptop the twelfth was under Post, and with a longer line from the board on a 1080p screen too. The rows are a
+  little closer, and windows up to 810 high get the page of two columns, whose names are no longer cut to three letters.
+- Loading was measured again (6.2 s here for the longest circuit on Low, spread over many small pieces): nothing in it worth cutting.
+
+Latency: none in a race. The film gets up to some 30 small puffs more behind one car, out of the same pool in the same draw.
+Checked on the tree joined with the release branch: `minigames-check` gtshots (one new at six window sizes, fails on the base at two of them, and the
+wet one now asks for the film too), gtfilm, gttouch, gtcup, fit, `lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, The surf, the night's seventh round: filmed from a quad, and what was on top of the picture
+
+The same ask. A surfer was filmed from a quad over whole waves at four spots, the surf was looked at through their own eyes at four and close
+up along the beaches at four, and a fall was watched to the end.
+
+- THE HEIGHT on a quad's screen went down to the sea bed, so out over the surf it said 15 m on the way into the water. It is the height over
+  the water where there is some under the quad, and says so, on every map with water (`waterUnder` in `src/main.js`, `waterTop` in
+  `src/maps/surf/build.js`), one new string in nine languages. In a barrel it is over the trough and not the lip.
+- A FILMING ROUND had "No gates here. Fly where you like" over the surfer: not in rounds. Its clock ran on beside "Round over": it stops. The
+  viewfinder's lower corners stood across the volts and the height: they are outside the instruments, on every map that is filmed.
+- THE ADVICE AFTER A FALL lay over the whole of the fall (the release thread, on the real card). It comes once they are up out of the
+  water, and stays two and a half seconds; pressing on takes it along to the next rope.
+- THE LESSON went to the card about jumps and back when a step in the face at Devil's Stair threw them. It stays on what it asked for.
+- LOADING: the paint a coast is laid out from, a fleet seen from afar and the people on a shore are made in a third to a half of the time
+  (about 0.1 s of a 6 s load here). Every texture and every shape handed to the card was hashed before and after and is the same.
+- All 27 covers, thumbs and gates of the nine spots were taken again: the surfer has shorts now.
+
+What went wrong: the two shared drawings of the bikes (`skin.js`, `foliage.js`) looked like the slowest loops of the load. Written to move two
+bytes at once they took as long: the time is the canvas handing its picture over. Put back. And on the dock and in the town the floor a quad is
+told of is the water itself, which the new check caught: it still said ground there.
+
+Latency: nothing in input or the frame's order, no draw more. The water is asked for its height sixteen times a second, as often as the number
+is written, about 0.0005 ms each. On Low at Ryujin Point, in turn with the release branch three times: riding, script 0.074, 0.073, 0.064 ms
+before and 0.071, 0.069, 0.065 after; flying a quad there 0.069, 0.065, 0.068 before and 0.074, 0.064, 0.065 after. No GPU here: proxies.
+
+Checked on the tree joined with the release branch: `check:surf` 135 (one new), `check:water` body, and page on its five maps (one new check a
+place; dock and city again after their fix), `check:surfsolids`, `check:loud --only=surf`, `minigames-check` surf, surffilm, surftouch, surfsave,
+hands-surf, tracks, driftbots, `together-shots --only=surfroom`, `achievements-check`, lints preload, boot, quality, frame, reset, i18n. The phone
+check looks for the advice where it is now. `npm run verify` was not run. Nobody has surfed it.
 
 ## 2026-12-24 18:45Z: the room pages and "Pick your quad" grow at 4K (asked by the release thread)
 

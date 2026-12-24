@@ -325,7 +325,9 @@ export class DriftHud extends DogfightHud {
       this.scoreMe.textContent = tr(score);
     }
     const ms = g.roundMs || (g.room && g.taking) ? g.leftMs() : -1;
-    const clock = clockText(Math.max(0, ms));
+    /* It stops with the round: a quad in the sea ends its take early, and the
+     * clock ran on beside "Round over". */
+    const clock = g.over && L.clock ? L.clock : clockText(Math.max(0, ms));
     if (L.clock !== clock) {
       L.clock = clock;
       this.scoreClock.textContent = tr(clock);

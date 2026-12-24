@@ -28,7 +28,7 @@ import { landOf } from '../../maps/gtring/paint.js';
 
 /* What hangs behind it: dust, and where it has rained the water out of it. */
 const EARTH = { grass: new THREE.Color(0xb4a67a), gravel: new THREE.Color(0xe6cda0) };
-const SPRAY = { grass: new THREE.Color(0xb9c4c0), gravel: new THREE.Color(0xc9c4b6) };
+const SPRAY = { road: new THREE.Color(0xb4c6d2), grass: new THREE.Color(0xb9c4c0), gravel: new THREE.Color(0xc9c4b6) };
 const FAR = 150;
 const isEarth = (w) => w.kind === 'grass' || w.kind === 'gravel';
 
@@ -67,6 +67,9 @@ export class TrackFx {
      * in gold grass throws dark green leaves about. */
     this.bitsOf = { grass: [new THREE.Color(), new THREE.Color()], gravel: [new THREE.Color(), new THREE.Color()] };
     this.dust = new Map();
+    this.mist = new Map();
+    this.drops = new THREE.Color();
+    this.seen = { low: 0, medium: 40 }[quality] ?? 70;
     this.out = new Map();
     this.eye = null;
     this.turn = 0;
@@ -79,6 +82,10 @@ export class TrackFx {
   dye(k) {
     const { worn, sand, wet } = landOf();
     this.cloud = wet ? SPRAY : EARTH;
+    /* how far off a car's spray is still drawn, m */
+    this.wet = wet && this.seen;
+    /* (and in lamplight, which is yellow, it was dust) */
+    this.drops.copy(SPRAY.road).lerp(TINT.set(0x6f98e0), 1 - k);
     const { grass, gravel } = this.bitsOf;
     grass[0].set(worn).multiplyScalar(0.62 * k);
     grass[1].set(0x6b5640).multiplyScalar(k);
@@ -127,6 +134,9 @@ export class TrackFx {
         } else if (!off) {
           this.fx.from(slot, p, b.car.body, dt);
           this.locked(slot, p, b.car.body, dt);
+          if (this.wet && (slot || !byK)) {
+            this.spray(slot, b, p, dt);
+          }
         } else {
           this.dig(slot, p, b.car.body, W, kind, dt);
         }
@@ -134,6 +144,33 @@ export class TrackFx {
     }
     this.fx.frame(this.clock * 1000);
     this.loose.frame(dt);
+  }
+
+  /* WHERE IT HAS RAINED a car at speed is a cloud with two lamps in it: what
+   * its back tyres lift off the road hangs low behind it for the most of a
+   * second. Only near ones, and none of it on Low. The driver's own is only in
+   * the film: it is behind them, or from the chase camera a row of balls
+   * coming at the lens. */
+  spray(slot, b, p, dt) {
+    const v = p[P.speed];
+    if (v < 14 || (this.eye && (b.x - this.eye[0]) ** 2 + (b.z - this.eye[2]) ** 2 > this.wet * this.wet)) {
+      return;
+    }
+    const { body } = b.car;
+    const much = Math.min(1, (v - 14) / 40);
+    let t = (this.mist.get(slot) || 0) - dt;
+    for (let i = 0; t <= 0 && i < 3; i += 1) {
+      this.turn = (this.turn + 1) % 6;
+      const side = (this.turn % 2 ? 1 : -1) * body.track[1];
+      const a = Math.sin(this.clock * 577 + i * 3.7 + slot);
+      const c = Math.sin(this.clock * 811 + i * 1.9 + slot * 5);
+      const back = body.axleR - 0.45;
+      const k = 0.3 + 0.12 * a;
+      this.fx.add(p[P.x] + p[P.hx] * back - p[P.hz] * side + p[P.vx] * t, p[P.y] + 0.02, p[P.z] + p[P.hz] * back + p[P.hx] * side + p[P.vz] * t,
+        p[P.vx] * k, 0.1 + 0.16 * much * Math.abs(c), p[P.vz] * k, 0.45 + 0.35 * much, 0.13 + 0.07 * much, 1.7 + 1.5 * much * Math.abs(a), a * 3, -1, this.drops.r, this.drops.g, this.drops.b);
+      t += (this.wet > 50 ? 1.2 : 2) / v;
+    }
+    this.mist.set(slot, Math.max(t, 0));
   }
 
   /* A front wheel stood on till it stops smokes too, and it is how a mistake

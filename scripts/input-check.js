@@ -2719,9 +2719,10 @@ async function builderChooserPages() {
      * builder and the builder's own bar said Track builder. */
     /* And Mini games after it, since the owner's "i should see single player
      * or multiplayer, no mini games" moved that door off the cover to the
-     * end of this page (2026-11-01, GATE_MINI in src/ui/gatepages.js). */
-    check('the gate\'s Fly solo page carries Builder after the career and the three ways in, then Mini games',
-      gate.cards.join() === 'Career,Five inch racing,Whoop racing,Freestyle,Builder,Mini games' && gate.at === 4, JSON.stringify(gate));
+     * end of this page (2026-11-01, GATE_MINI in src/ui/gatepages.js), with
+     * the pilots' own builds, the times and the clubs between since December. */
+    check('the gate\'s Fly solo page carries Builder after the career and the three ways in, and Mini games last',
+      gate.cards.join() === 'Career,Five inch racing,Whoop racing,Freestyle,Builder,Maps and Tracks,My times,Clubs,Mini games' && gate.at === 4, JSON.stringify(gate));
     await page.evaluate(`(() => { window.__ui.setCursor(${gate.at}); return 1; })()`);
     await page.tap('Enter');
     await page.until("location.pathname.endsWith('/src/trackbuilder/index.html') && !!window.trackBuilder", 60000).catch(() => {});

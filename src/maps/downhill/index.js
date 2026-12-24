@@ -68,6 +68,7 @@ import { buildGrowth } from './growth.js';
 import { drawWindows } from './windows.js';
 import { forestMeshes } from './real/forest.js';
 import { LandBins, landPaint } from './land.js';
+import { skyInView } from '../../render/inview.js';
 import { depthFirst } from './first.js';
 import {
   GRASS_CODE, SKIES, gradeOf, heapsLast, lightOf,
@@ -495,6 +496,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     soft: true,
   });
   heapsLast(map.scene, shell.camera, sky.turn || 0);
+  /* and only the heaps the lens is on: they stand all the way round the sky */
+  map.scene.updateMatrixWorld(true);
+  skyInView(shell.renderer, map.scene);
   /* the ridge on Low has little in front of anything, and is as well without */
   const first = real || (low && !town) ? null : depthFirst(map.scene, props ? [props, earth] : [earth],
     (o) => o.material.isMeshToonMaterial && !o.material.transparent && !o.parent.name.startsWith('props:nn'));

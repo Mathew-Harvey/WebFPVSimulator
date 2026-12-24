@@ -84279,3 +84279,30 @@ new on eleven tracks) just before the join. Not run: `npm run verify`.
 - Latency: none in flight; layout on a change of size. At 4K the titles on these pages are painted with up to four times the pixels, once.
 - Checked: together-shots gate, shelf, track; minigames-check fit, menu, tracks; check:steamlock; lint:preload pass. lint:shell has the same 7
   with the same numbers.
+
+## 2026-12-24, the bikes: rock at a rider's elbow (18:35Z)
+
+The rock of the copied hills was drawn with a boulder's planes, a yard across,
+and a cutting ridden past at arm's length was a few soft facets. The same one
+read of the same drawing, 1.8 times as fine (`MARKS` in
+src/maps/downhill/real/paint.js): no more work a pixel. Far off the cliff's
+drawing still takes over, so it does not turn into courses of brick. Low reads
+the cliff's at every distance and is as it was.
+
+**18:47Z, the bikes: a puddle under a grey sky.** On Plan du Loup a puddle was a white sheet lying on the track, seen in a still for the new covers:
+the water gave the sky back at its own full light, and the light line round its edge could not be told from it. Water gives back less than it is
+given and least from above, so it is darker now and more of its mud shows (`real/puddles.js`, the same work a pixel).
+
+**18:50Z, the bikes: the crowd's hair.** From a film's height, and in the picture picked for Kaiserhang's cover, half the crowd wore a cat's ears: the
+locks of hair were spikes that came up through the head, two of them behind, and near to, their ends showed on the crown as dark holes. The locks lie along
+the head now, from the crown out, over the brow from a parting and down the back (`crowd.js`, `person`). Nine pieces where there were twelve near to, two where
+there were four far off. GT's nearest people have it too: they are this file's. Looked at in front, behind and from above.
+On Low, and far off on the rest, a cap was a gnome's hat: a tube's end there is one cone, as tall as the end is wide. It comes in before it ends now.
+
+**19:00Z, the bikes: words on the crash pads.** The pads strapped to the trees were the plainest things left beside a track. The middle cushion has a race's own
+words on it (`furniture.js`, `pad`), a quad each in the banners' one draw, and none of a partner's, so their shares are as they were.
+
+**19:20Z, the bikes: only the clouds in view.** GT's find, done here: the heaped clouds stand all the way round the sky and every one was drawn every frame.
+`skyInView` draws those the lens is on. One page with its clock stopped, the same view with all of them and with those in view, four hills, six ways each: the same
+picture to the pixel on 22 of 24. The other two are the first view on two hills, taken as the page was still settling. 9 to 23 thousand triangles
+fewer a frame. The covers and cards of all ten tracks are new, with the crowd's new hair in them.

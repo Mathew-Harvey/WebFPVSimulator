@@ -186,9 +186,12 @@ const DIVE_MOST = 0.03;
 const SWAY = 3.2;
 const SWAY_MOST = 0.062;
 /* A race car's springs are four times as stiff, and at two g its nose goes down
- * by less than a degree: true, and from behind it is a model on a plinth. It is
- * shown nearly three times over, and never more than two degrees and a bit. */
-const RACE = { sway: 2.7, swayMost: 0.04, dive: 3, diveMost: 0.031, squat: 3.4, squatMost: 0.03 };
+ * by less than half a degree: true, and from behind it is a model on a plinth.
+ * It is shown some five times over, and never more than two degrees and a bit.
+ * On the brakes it goes about its front axle and under power about its back
+ * one, near enough, so what the driver behind it sees is the
+ * tail coming up off its wheels, or sitting down on them. */
+const RACE = { sway: 3.7, swayMost: 0.046, dive: 6, diveMost: 0.036, squat: 6, squatMost: 0.036, about: 1 };
 const shown = (x, k, most) => (x * k) / Math.sqrt(1 + ((x * k) / most) ** 2);
 /* It turns about a place this far behind its middle, m, so that the nose comes
  * up more than the tail goes down over the tyres. */
@@ -387,7 +390,8 @@ export class DrawnCar {
       up + (drifts ? shown(sit, sit > 0 ? SQUAT : DIVE, sit > 0 ? SQUAT_MOST : DIVE_MOST) : (race ? shown(sit, sit > 0 ? RACE.squat : RACE.dive, sit > 0 ? RACE.squatMost : RACE.diveMost) : sit * more)),
       'XYZ',
     );
-    this.lean.position.y = drifts ? Math.max(0, this.lean.rotation.z - up) * SQUAT_AT : 0;
+    const tips = this.lean.rotation.z - up;
+    this.lean.position.y = drifts ? Math.max(0, tips) * SQUAT_AT : (race ? (tips > 0 ? tips * 0.4 : -tips * RACE.about) : 0);
     /* Each wheel turned about y, then x, then its own axle, z: three's
      * makeRotationFromEuler of a 'YXZ', written out where it goes, because
      * every car on a map has four of them in every frame. A wheel is one

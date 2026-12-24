@@ -83754,3 +83754,27 @@ made an hour earlier and which took the place of the same thing written here. Th
 Checked: `minigames-check` gt 61, gtload 39, gtshots 26, gthours 13, gttouch 34, fit 11, drift 7, driftbots 28, `lint:preload`, `lint:i18n`. Not run: `npm run verify`.
 Latency: none. The paint is drawn once at load, and the box is asked for when the page comes and when it goes: no draw and no pass more.
 The covers of the tracks still show the old paint, where no name can be read at their size.
+
+## 2026-12-24, 18:30Z: GT, night round G: the car moves on its springs where a player can see it, its tyres are louder again
+
+From the release thread's drive on the owner's machine: from 200 to 99 km/h the back of the car stayed where it was in every still, the tyres
+were 2.5 dB up in the whole game's sound and not four, and no words came for the wrong way.
+
+- THE LEAN. A race car's springs give a third of a degree on the brakes. It was shown nearly three times over, which is still under a degree. It is
+  now shown six times over, never past two degrees and a bit, and it turns about its front axle on the brakes, so its tail comes 9 cm up off
+  its wheels, which is what whoever sits behind it sees. In a bend it leans 1.9 degrees for 0.75. On the picture only (`drawncar.js`): the
+  car's own lean, what is felt in the wheel and what is seen from the seat are what they were.
+- THE TYRES. They were at the top of what may come out, so louder was not to be had by turning them up. The three voices now go through one
+  soft top, as the engine does: a fifth off the peak, 0.78 at most for 0.95, and the room it left spent on them. The grit sits higher, where
+  they are heard, and the two rivals that are heard stand back by a third while one's own tyres are at it, for the whole field is on the power
+  as the first car brakes. At the end of the game's own chain, the driven car alone, from 185: 5.0 dB up over three seconds between 1 and 4 kHz, where
+  it was 4.4, and 5.9 to 8.7 on the bench for the four cars.
+- THE WRONG WAY. Tried with keys: S to a stop and then S with A is not turned round, it is backed across the road into the barrier, and
+  with Full help the W after it brings the car straight again, so there was nothing to say. Turned round for true, the words come and stay. They come
+  0.4 s sooner now, 1.3 s from standing.
+
+What went wrong: the first soft top took the brakes' bites out of the sound with the peaks, so what is let go between two of them is deeper.
+
+Latency: no draw and no pass more, a few sums a car. One more node in the sound, on its own thread, for the driven car.
+Checked: `minigames-check` gt 61, gtfilm 27, gtsound 30, gtshots 28 (two new: the tail off its wheels, the words from standing), `check:loud --only=gt`.
+Not run: `npm run verify`. Heard and seen by nobody but in numbers and stills.

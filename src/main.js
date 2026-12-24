@@ -1103,6 +1103,9 @@ export async function boot({ loading, bootStart, mapId }) {
    */
   let supportPrompt = null;
   let supportPromptScreen = null;
+  /* One waiting for a page it covers nothing on (ui.onFlightExit). */
+  let supportHeld = false;
+  const onGamesPage = () => ui.onGate() && ui.gatePageNow() === 'games';
   const offerSupport = (trigger) => {
     /* Never in the air, and never over anything else the pilot is being
      * asked: see Ui.supportPromptBlocked. */
@@ -1135,6 +1138,19 @@ export async function boot({ loading, bootStart, mapId }) {
     } catch (e) {
       /* The words stay generic. */
     }
+    /*
+     * NOT OVER THE MINI GAMES PAGE (2026-12-24). A game left goes back to the
+     * page the next one is picked from, and the panel landed on its cards,
+     * the game just played among them. It waits there for the next title
+     * page that is not that one, which Back gives (the frame loop asks).
+     * One is held, however many games are left before then. To have it at
+     * once again, offer it here and drop supportHeld.
+     */
+    if (onGamesPage()) {
+      supportHeld = supportHeld || !ui.supportPromptBlocked();
+      return;
+    }
+    supportHeld = false;
     offerSupport('exit');
   };
   /* Escape or pad Back on the title closes the prompt and nothing else. */
@@ -14012,6 +14028,10 @@ export async function boot({ loading, bootStart, mapId }) {
       supportPrompt.remove();
       supportPrompt = null;
       supportPromptScreen = null;
+    }
+    if (supportHeld && ui.screen === 'title' && !onGamesPage() && !ui.supportPromptBlocked()) {
+      supportHeld = false;
+      offerSupport('exit');
     }
 
     /* The seated world's note, released on the first frame of a flight and

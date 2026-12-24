@@ -83160,3 +83160,9 @@ one. `npm run verify` was not run. gtring read 10.2 dB once in loud-check (10 is
 In a room, a guest filming a ground game was offered "Change track" on the round's table; picking one only said "Only the host can move the room." The row is now the host's, as the pause and the room page have it. LATENCY: no change. Also walked the four games on a phone held upright, set up to results and Leave: nothing blocked.
 
 RUN: minigames-check film, driftbots all passed. No guest's table was driven in a browser.
+
+## 2026-12-24: the support card stays off the Mini games page
+
+Leaving a game lands on the Mini games page, and "Keep it flying" landed on its cards, the game just played among them, at every window size. It now waits for the next title page that is not Mini games (Back to the cover, as a rule). Its words are unchanged, and it is still every exit from a flight, with one difference: several games left in a row without leaving Mini games show it once. To undo: in `src/main.js`, `ui.onFlightExit` offers it at once again if the `onGamesPage()` block is taken out. LATENCY: no change; one test of a boolean a frame.
+
+RUN: longflight-check (the card's own) all pass; minigames-check menu, frontdoor, drive, surf, afterpause, fit all passed. A phone size probe: no card on Mini games after one and two games left, the card on the cover after Back.

@@ -82008,3 +82008,14 @@ machine, its pause menu and Leave room; Find a room, Join with a code, Your pilo
 builder and its way back.
 
 LATENCY: no change. Menu pages only; nothing here runs in flight.
+
+## 2026-12-24: the last of the menus and of the bug sweep go to `test`
+
+- The owner, 04:37Z: "let me know once the menu and bugs stuff is done and on test". Joined: 065c34f2 (bug sweep, checks only) and
+  c562d61d (menus, above).
+- `check:lists` looked for Try again inside the list, where a mouse alone could reach it. It is one of the sheet's buttons now,
+  and the check presses it there.
+- Checks: with everything but the last commit, `minigames-check` for menu, tracks, frontdoor, dogfight, ribbon, drive, hands,
+  gttrack and afterpause, `check:pagemonkey`, `check:lists`, `check:mapboard`, `check:roompick` and `lint:board`. On the whole of
+  it, menu, frontdoor and afterpause again, `lint:preload`, `lint:i18n`, undefined names, and `npm run verify`, 18 of 18 that can run
+  here. LATENCY: none added, it is all menus.

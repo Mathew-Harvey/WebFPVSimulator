@@ -83042,3 +83042,43 @@ which nobody says.
 Latency: none. One sentence is worked out when a run ends; the judge's step is as it was.
 
 Checked: check:drive 2492, minigames-check drive 63, drivetouch 18, drivecircuit 17, drivewheel 30, lint:i18n, lint:preload. verify was not run.
+
+## 2026-12-24: the surf, the night's second, third and part of its fourth round
+
+The owner, 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting, the menu
+logic, then make th ecode faster an dmore efficient". Rounds B and C, and the first of D.
+
+THE PICTURE. The surfer's own light was laid OVER the pen and the sun's rim, so nobody on a board had an outline: it goes in before
+them now, a floor under the shade in two hard tones, an ink edge the same width at any distance. The trail left from a foot above the
+board, in the frame it was laid: it leaves from under the tail. A hand with fingers in the surfer's own eyes, and the board's nose. Drawn
+hair, and strokes down bare backs, on the beach.
+
+THE PLAY. A lesson card nobody follows goes after nine seconds and is back 25 later. It was first written to go after nine seconds
+whatever, and that took the barrel's card from somebody slowing down for one as it asked; it is waited for while its ring is filling.
+The page between two waves was one flat colour: it is a drawn sea and says who is up next. The big shouts were on the surfer's
+head: they are in the water beside. A wave held on to for its whole length, with no key pressed, was worth nought: 0.4. For one, two
+or three moves the way in is worth what it was or a tenth more (`Math.max(0.5, 0.2 * did)`); a first go at `0.5 + 0.1 * did` put
+a blind clock at Niho Nui on 5.1, over the line of 5, and the line was not touched. The board's hiss is nearly twice as loud under the
+roar and it slaps on the chop.
+
+LOOKED AT AND LEFT. "An ordinary try did not find a barrel": hands that hold what the card says, half a second to a second and a half
+late, get one on 24 of 24 waves at six spots, 23 at Cannon Reef; the two that crumble are not barrels. "Film it starts far from the
+wave, looking away": measured at all nine, the quad looks within 21 degrees of the surfer from its pad, and is 90 to 400 m off for
+most of a wave (Forte 240 to 770). I turned it 60 degrees first, by a camera that was the take off shot's and not the quad's, and
+took that out again. Nearer would be a new deck at each spot: a map change, for the owner to ask for.
+
+FASTER. Every draw of one frame timed alone, by the processor drawing it (`readPixels` after each; no GPU here). On Low there are 22,
+and the sea's own cloth is half of the whole. Its program is a sixth cheaper on Low (Ryujin 52.0 to 43.4 ms, Cannon Reef 64.6 to 53.8)
+and an eighth on High (94 to 82): the inks are numbers in the program instead of being handed over and mixed at every dot, the
+edges between inks share one division, the shadows under four boards are one sum and not a loop, and the sun's road is only worked out
+where it is. The picture is the same: compared dot by dot with the old program on one page, the odd dot that differs is a bird or the spray
+that moves between any two pictures of the same program. Nothing is painted twice: drawn again over its own depth it costs the same.
+
+LATENCY. Down on the card by the above. The page's own work a frame on Low is level: script 0.071 and 0.071 ms, the whole main thread
+2.35 and 2.35, the round before and this one in turn, twice. In the surfer's own eyes on Low the figure is the fine one, 4,600 triangles
+more in that view only.
+
+CHECKS on this tree: check:surf 132 (two new: the card, and holding on), check:surfsolids nine spots, check:water body, minigames-check
+surf, surffilm, surfsave, surftouch, hands-surf and tracks, together-shots surfroom, loud-check, lint preload, boot, quality, frame,
+reset and i18n. All passed. check:downhill was run on round A's tree after its entry said it had not been: 253 passed; not on this
+one. `npm run verify` was not run. gtring read 10.2 dB once in loud-check (10 is its limit) and 9.7 the next time.

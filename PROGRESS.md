@@ -82066,7 +82066,8 @@ circuits some two of them were inside one another for 39 to 66 in every 100 mome
 (`scripts/gt-film.js`, `npm run film:gt -- ID`, one file a circuit in `src/maps/gtring/film/`): the same cars, tyres, bots and
 contacts as a race that is driven, joined to itself so it goes round for ever. Inside one another: none, 0.06 m at the most. They
 race cleanly, lean on each other in the bends and a touch moves both. While a friend drives there, the recording is put away.
-**A change to the car, the tyres or the bots means the nine are recorded again.** What went wrong on the way: the join slid cars
+**A change to the car, the tyres or the bots means the nine are recorded again.** The race picked for each, for `--seeds=1 --from=`:
+gtring 5, gteifel 8, gteifelgp 7, gtparco 6, gtardennes 7, gtreiho 4, gtmount 8, gtridge 12, gtnuit 6. What went wrong on the way: the join slid cars
 sideways in bends, three of them off the road, so it is laid along the way the car points and kept to the road.
 
 **What a critical eye found, and is put right.**
@@ -82182,3 +82183,6 @@ What three laps showed that 280 m did not: Assisted met a wall on Hoshizaka at t
 **Latency.** No quad path is touched but the one call. By proxy, on this machine with no graphics card: 0.05 ms a frame on a map with filmed cars, one comparison on the frames between, nothing on any other map. The assists panel is still HTML that is written when it changes. The smoke that now reaches the card is what was always meant to be drawn there: up to 320 puffs, 170 on Low. No draw call is added anywhere. Not driven by a person, not heard by one, and no graphics card.
 
 **Left.** Skid marks from filmed cars (they have none; the road's own are painted). The bonnet picture is a drawing up close, not a model.
+
+The eight teasers of the locked circuits are filmed again on 47ae094d, since five of them cut to the old cockpit. A frame every two
+thirds of a second of each was looked at. The same size as before, 1.3 to 1.6 MB each, and fetched only when a locked track is picked.

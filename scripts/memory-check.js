@@ -208,8 +208,9 @@ BORROWS.goats = {
   ...BORROWS.house,
   heads: ['index.js', 'heads.js', 'logos.js', 'man.js', 'mandraw.js', 'yard.js'],
 };
-/* And Sunnyfield (src/maps/sunny/index.js). */
-BORROWS.sunny = BORROWS.house;
+/* And Sunnyfield (src/maps/sunny/index.js), which has painted its gorge's
+ * waterfall and pool with the same inked sea since 3d4532ed. */
+BORROWS.sunny = { ...BORROWS.house, built: [...BORROWS.house.built, 'sea.js'] };
 /* And Kazesuna Dunes (src/maps/dunes/index.js). */
 BORROWS.dunes = BORROWS.house;
 /* And Kamome Wharf (src/maps/dock/index.js), which folds its batches with

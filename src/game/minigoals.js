@@ -87,9 +87,21 @@ export function tidyMem(m) {
     }
   }
   for (const k of ['played', 'filmed']) {
-    out[k] = Array.isArray(m[k]) ? m[k].filter((g) => GAMES.includes(g)) : [];
+    out[k] = Array.isArray(m[k]) ? GAMES.filter((g) => m[k].includes(g)) : [];
   }
   return out;
+}
+
+/* Two records of one player, from two tabs: all that is in either. */
+export function joinMem(a, b) {
+  const x = tidyMem(a);
+  const y = tidyMem(b);
+  const both = (p, q) => [...new Set([...p, ...q])];
+  return {
+    tracks: Object.fromEntries(GAMES.map((g) => [g, both(x.tracks[g], y.tracks[g])])),
+    played: both(x.played, y.played),
+    filmed: both(x.filmed, y.filmed),
+  };
 }
 
 const add = (list, v) => {

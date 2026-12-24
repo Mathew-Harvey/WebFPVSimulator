@@ -81519,3 +81519,39 @@ LATENCY: no change to a quad's flight, its input or its physics. The boards are 
 more on any track; a wall cut into several logos is a few hundred triangles more over a whole circuit. Surf's marks are one
 draw more, a few hundred triangles, only while one is in the picture. The lesson and the controls are read where they were.
 Counted, not timed: there is no GPU here.
+
+## 2026-12-24: self verification of the joined release tree (Mat: "we good, do a self verfication run")
+
+Run on cff92679 plus 0675f052. Found: `src/fresh.js` as joined was missing achievement modules, so `lint:preload` and `check:fresh` (25 passed, 2 failed) failed there and passed on the tree before the achievements. Those modules would load at their bare address and a browser could keep an old copy across a deploy. Regenerated with `node scripts/gen-preload.js`: `lint:preload` passes and `check:fresh` is 27 of 27.
+Second find, serious: with the Achievements page open, only Escape stayed on it. Every other key went to the track page under it, so Enter on the page's own Back button, or a pad's A, started a game behind the page, and a pad could not change tab or scroll at all. The first page check passed because it only asked how the page closes. `minipage.js` now keeps every key: left and right walk Back and the tabs, up and down scroll, Enter and Space press what has the focus. Six new checks in `sceneAchievements` (five failed on the old code for the car's page) and the four games pass. The per game names `--only=achievements-<game>` are also registered, which the joined script's scene list needed. Latency: no change, the handler exists only while the page is open.
+## 2026-12-24: the bug sweep before the four games go to main, first part
+
+The owner, 2026-12-24 01:23Z: "fire up a new agent to do a full bug sweep and test coverage". The base is the release branch.
+Every check in `package.json` was run on it with coverage, and the new shared code was read. Found and put right, each with a
+check that fails without its fix unless it says otherwise:
+
+- **The Achievements page let its keys through**, and Enter on its Back started the race underneath. The achievements work found
+  the same thing in the same hour (634bca6f) and theirs is the one kept.
+- **A pad could go dead on the pause.** The pause lets go of its pad while a game's Controls page is over it, and only that page
+  shutting gave it back. A page that never arrived (a file lost on the way) left every menu deaf to a pad until a reload.
+  `controls()` in `src/game/gt/gt.js` and `src/game/drift/drive.js` answers in every case, and getting out clears it
+  (`--only=overpause`, new).
+- **A better run while the first one waited for the board.** The page said the best goes up by itself and the older, worse run
+  was the one that did (`src/share/rides.js`, `check:lists`, `rides-selftest`).
+- **Two tabs took each other's achievements.** The last to write won. They are joined now, and a save with a part missing is no
+  fault (`src/share/minikeep.js`, `minigoals.js` `joinMem`, `check:achievements`).
+- **The drift cars' card forgot a reel** filmed on their own tracks (`gameBestOf` in `src/ui/ui.js`, `rides-selftest`).
+- **Files a returning browser kept stale**: `src/fresh.js` had none of the six new achievement modules. Generated again.
+- **A file at every boot for nobody**: `src/render/scene.js` fetched the drift car's hook before any track had one. It comes with
+  the first course that does (`lint:memory`).
+
+Checks that had gone stale, and so could not catch anything:
+
+- `lint:input` stopped a third of the way through: it left the Arm up page open, because it pressed Escape inside the 0.3 s that
+  page is deaf for. It runs to its end, and the page shutting is a check of its own.
+- `lint:shell` knew five cards on Fly solo and there are nine. Its other eight reds are its pixel baselines, which menus have
+  outgrown on main as well. They are NOT recorded again here: that is a threshold, and the owner's to say.
+- `check:realrow` wanted a best lap's key to end where it did before a track's own name was put in it (4d94bb7a).
+  `check:hostwhoop` counted Copy link as a second way to fly. `lint:memory` did not know Sunnyfield's inked water.
+
+LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.

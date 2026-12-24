@@ -1422,9 +1422,9 @@ const BEHAVIOUR = `(() => {
     const gateItems = ui.items().filter((it) => ui.isStop(it));
     const gate = gateItems.map((it) => it.label);
     const cards = cardsOf();
-    /* The last card's action, read and not pressed: pressing it leaves for
+    /* The builder card's action, read and not pressed: pressing it leaves for
      * the builder, which would end this probe. */
-    const lastCard = gateItems.filter((it) => it.card).pop();
+    const lastCard = gateItems.find((it) => it.label === 'Builder');
     const builderAction = lastCard ? lastCard.action : null;
     /*
      * THE GATE WITH THE MODE ALREADY ANSWERED, which is the case that
@@ -1570,21 +1570,25 @@ const BEHAVIOUR = `(() => {
        * drawing, then the builder's card with a photograph and no drawing,
        * and not a row among them: the whole point of the screen is that it
        * is not a menu. */
-      asksFour: gate.length === 5
+      asksFour: gate.length === 9
         /* The Career card leads (src/ui/ui.js CAREER_CARD, since the career
          * came over from the Steam edition). The last card is the builder,
          * under its one name since MENUS-PLAN.md 4.1: it was Map builder on
-         * this card and Track builder in the builder's own title. */
-        && gate.join() === 'Career,Five inch racing,Whoop racing,Freestyle,Builder'
+         * this card and Track builder in the builder's own title. The four
+         * after it came with the fourth quarter's pages: what pilots built
+         * and the pilot's own times (2026-12-05), the clubs (2026-12-09) and
+         * the mini games, which are last because the page they open is one
+         * more turn and not a flight. */
+        && gate.join() === 'Career,Five inch racing,Whoop racing,Freestyle,Builder,Maps and Tracks,My times,Clubs,Mini games'
         && gateItems.filter((it) => !it.card).length === 0,
-      asCards: cards.length === 5 && cards.slice(1, 4).every((c) => c.shot && c.drawn)
+      asCards: cards.length === 9 && cards.slice(1, 4).every((c) => c.shot && c.drawn)
         && Boolean(cards[0].shot) && !cards[0].drawn
-        && Boolean(cards[4].shot) && !cards[4].drawn,
+        && cards.slice(4).every((c) => c.shot && !c.drawn),
       builderAction,
       modeSetGate,
       /* Four cards, laid out and visible, and the menu's own copy off the
        * screen, when the mode is answered and the aircraft is not. */
-      gateWithMode: modeSetGate.isGate && modeSetGate.cards.length === 5
+      gateWithMode: modeSetGate.isGate && modeSetGate.cards.length === 9
         && modeSetGate.cards.every((c) => c.wide) && modeSetGate.keepNote === 0,
       /* One press: the whoop is seated, the mode is race, the seat is a
        * track rather than a world, the gate is gone and no Freestyle row
@@ -2193,7 +2197,7 @@ async function main() {
         );
       }
       if (g.builderAction !== 'builder') {
-        failures.push(`the gate's last card acts as ${g.builderAction}, not as the builder`);
+        failures.push(`the gate's Builder card acts as ${g.builderAction}, not as the builder`);
       }
       if (!g.gateWithMode) {
         failures.push(`the gate: with the mode already answered it drew ${g.modeSetGate.cards.length} card(s), ${g.modeSetGate.cards.filter((c) => c.wide).length} of them visible, is-gate ${g.modeSetGate.isGate}, ${g.modeSetGate.keepNote} menu note(s) still showing`);

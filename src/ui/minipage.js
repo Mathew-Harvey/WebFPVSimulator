@@ -109,10 +109,13 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
       b.type = 'button';
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(g === on));
-      b.addEventListener('click', () => {
+      b.addEventListener('click', (e) => {
         on = g;
         paint();
-        b.blur();
+        /* a key or a pad (no click count) stays on the tab it chose */
+        if (!e.detail) {
+          tabs.querySelector('.is-on').focus({ preventScroll: true });
+        }
       });
       tabs.append(b);
     }
@@ -165,13 +168,28 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
       onClose();
     }
   };
-  /* on the window, in the capture phase, before anything: the page under
-   * this one has its own Esc */
+  /* On the window, in the capture phase, before anything, and every key
+   * stops here: the page under this one takes Enter as drive and the arrows
+   * as its own, and a pad's presses arrive as those keys. Left and right
+   * walk Back and the tabs, up and down turn the pages. */
   function key(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key || '')) {
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const stops = [back, ...tabs.children];
+    const at = stops.indexOf(document.activeElement);
+    const step = { ArrowLeft: -1, ArrowRight: 1, Tab: e.shiftKey ? -1 : 1 }[e.key];
+    const turn = { ArrowUp: -0.6, ArrowDown: 0.6, PageUp: -0.9, PageDown: 0.9 }[e.key];
     if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopImmediatePropagation();
       close();
+    } else if (step) {
+      stops[at < 0 ? 0 : (at + step + stops.length) % stops.length].focus({ preventScroll: true });
+    } else if (turn) {
+      body.scrollTop += turn * body.clientHeight;
+    } else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && at >= 0) {
+      stops[at].click();
     }
   }
   back.addEventListener('click', close);

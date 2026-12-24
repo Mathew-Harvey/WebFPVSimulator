@@ -347,6 +347,15 @@ export class DriveHud {
     }
   }
 
+  /* A number, made into words only when it is another one: that is dearer than
+   * all the rest of this, and it is asked for with every picture. */
+  count(k, node, n, words = big) {
+    if (this.last[k] !== n) {
+      this.last[k] = n;
+      write(node, words(n));
+    }
+  }
+
   /* What comes up in the middle of a run, painted once before one
    * (../../ui/rehearse.js): the slide's score, a word in each of its colours,
    * the lap under it, the other car's box and the tip. */
@@ -412,11 +421,11 @@ export class DriveHud {
       this.dial.classList.toggle('is-red', red);
     }
     this.text('gear', this.gear, car.gear < 0 ? 'R' : String(car.gear || 'N'));
-    this.text('kmh', this.kmhN, String(Math.round(car.speed * 3.6)));
+    this.count('kmh', this.kmhN, Math.round(car.speed * 3.6), String);
     if (!judge) {
       return;
     }
-    this.text('points', this.points, big(judge.points));
+    this.count('points', this.points, Math.round(judge.points));
     const on = judge.sliding;
     if (L.on !== on) {
       L.on = on;
@@ -424,8 +433,8 @@ export class DriveHud {
     }
     if (on) {
       const deg = Math.round(Math.abs(car.slip) * 57.3);
-      this.text('pot', this.pot, big(Math.round(judge.pot / 10) * 10));
-      this.text('deg', this.deg, `${deg}\u00b0`);
+      this.count('pot', this.pot, Math.round(judge.pot / 10) * 10);
+      this.count('deg', this.deg, deg, (n) => `${n}\u00b0`);
       const w = Math.round(100 * Math.min(1, deg / 84)) / 100;
       if (L.arc !== w) {
         L.arc = w;

@@ -45,6 +45,11 @@ const TAR = 't'.charCodeAt(0);
 const DUST = 'd'.charCodeAt(0);
 const DRY = 'g'.charCodeAt(0);
 export const WOOD = 'w'.charCodeAt(0);
+/* which of the picture's first three a letter is written in, 3 for none */
+const SHARE = new Uint8Array(256).fill(3);
+SHARE[TAR] = 0;
+SHARE[DUST] = 1;
+SHARE[DRY] = 2;
 
 /* What each kind of area writes: tar, dust, dry, and tar newly laid. A null
  * leaves what is there. */
@@ -116,14 +121,24 @@ export const coverOf = perRing(() => {
       const fu = u - i;
       const a = j * nx + i;
       const o = (y * w + x) * 4;
-      for (const [c, k] of [[L[a], (1 - fu) * (1 - fv)], [L[a + 1], fu * (1 - fv)], [L[a + nx], (1 - fu) * fv], [L[a + nx + 1], fu * fv]]) {
-        if (c === TAR) {
-          D[o] += 255 * k;
-        } else if (c === DUST) {
-          D[o + 1] += 255 * k;
-        } else if (c === DRY) {
-          D[o + 2] += 255 * k;
-        }
+      /* the four round it, one after another and each let down to a whole
+       * number as it goes in, with nothing made on the way: it is a million
+       * places, and the wait for a track is partly this */
+      const c0 = SHARE[L[a]];
+      const c1 = SHARE[L[a + 1]];
+      const c2 = SHARE[L[a + nx]];
+      const c3 = SHARE[L[a + nx + 1]];
+      if (c0 < 3) {
+        D[o + c0] += 255 * ((1 - fu) * (1 - fv));
+      }
+      if (c1 < 3) {
+        D[o + c1] += 255 * (fu * (1 - fv));
+      }
+      if (c2 < 3) {
+        D[o + c2] += 255 * ((1 - fu) * fv);
+      }
+      if (c3 < 3) {
+        D[o + c3] += 255 * (fu * fv);
       }
     }
   }

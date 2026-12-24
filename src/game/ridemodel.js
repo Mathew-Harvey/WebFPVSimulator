@@ -267,9 +267,14 @@ function gripOf(leg, side) {
   return GRIP + berm;
 }
 
-/* How rough a leg rides, 0 to 1, for the camera's shake and the rumble,
- * and what it sounds of. */
-export function surfaceOf(course, leg, ramp) {
+const ROUGH = {
+  rock: 0.42, cobble: 0.34, dirt: 0.24, loam: 0.2, grass: 0.18, hard: 0.14, wood: 0.1,
+};
+/* How rough it rides at s, 0 to 1, for the camera's shake and the rumble,
+ * and what it sounds of. On a hill copied from a real one the ground changes
+ * where it does and not where a bend begins, so there it is asked at s: by
+ * the leg, a wall of boards was the loam before it and gave dust. */
+export function surfaceOf(course, leg, ramp, s) {
   if (ramp) {
     return { rough: 0.12, kind: 'wood' };
   }
@@ -277,8 +282,8 @@ export function surfaceOf(course, leg, ramp) {
     return { rough: 1, kind: 'stairs' };
   }
   if (course.open) {
-    const k = course.groundAt(leg.at === undefined ? leg.s0 : leg.at);
-    return { rough: 0.2, kind: k };
+    const k = course.groundAt(s === undefined ? leg.s0 : s);
+    return { rough: ROUGH[k] || 0.22, kind: k };
   }
   if (course.id === 'dhridge') {
     return leg.rocks ? { rough: 0.8, kind: 'rock' } : (leg.slab ? { rough: 0.25, kind: 'rock' } : { rough: 0.4, kind: 'dirt' });

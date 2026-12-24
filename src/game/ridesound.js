@@ -36,6 +36,11 @@ const SURF = {
   wood: { hz: 300, q: 1.6, level: 0.4, knock: 0.25 },
   dirt: { hz: 520, q: 0.5, level: 0.27, knock: 0.2 },
   rock: { hz: 340, q: 0.9, level: 0.38, knock: 0.7 },
+  /* earth packed hard, earth that is soft, and grass, which all sounded of
+   * paving for want of their own */
+  hard: { hz: 640, q: 0.5, level: 0.22, knock: 0.12 },
+  loam: { hz: 430, q: 0.5, level: 0.22, knock: 0.12 },
+  grass: { hz: 760, q: 0.4, level: 0.17, knock: 0.06 },
 };
 
 /* The whole bike, beside a quad and the other games: scripts/loud-check.js. */

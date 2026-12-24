@@ -82554,3 +82554,18 @@ Checks run: quality-check 78 of 78 (7 new), perfwatch-check, perfoffer-check, sc
 ## 2026-12-24, Picture size in the nine languages
 
 The values were renamed Standard size, Sharper and Full size, because "Full" reads as a full room and "Sharp" as a face shape in other languages. The row, the three values, the three notes and the slow picture offer's two titles and one sentence are in src/i18n/lang/*.js and scripts/i18n/source.json (10 strings, put.mjs). Machine drafts like the rest. lint:i18n passes, check:perfwatch and lint:quality pass.
+
+## 2026-12-24, The bikes: the ground under the wheels, and the films shot again
+
+Found in the new films: dust coming off the boards of Edelweiss Park's wall ride and Kaiserhang's last ramp. `surfaceOf` asked what
+a stretch is made of where its bend BEGINS (`leg.s0`), and on the copied hills the ground changes in the middle of one. So the
+player's own dust, tyre sound, helmet shake and rumble could be of the ground just before. It is asked at the rider's own place now.
+The other riders' dust was always right. Two things that hid behind it: every kind of ground on those hills rode equally rough (0.2),
+and hard earth, loam and grass had no sound of their own, so all three sounded of paving. Each has its own now, inside the range the
+stairs and the cobbles already covered; the sounds are by their numbers only, nobody has heard them.
+
+The check: `npm run check:ride` asks every metre of every copied hill whether what is ridden on is what is there. It could not have
+been written against the old one, which took no place to ask at.
+
+Latency: no change. The same look up, once a frame, given a number it already had.
+The nine locked tracks' films are shot again on this round's riding, mountains and dust.

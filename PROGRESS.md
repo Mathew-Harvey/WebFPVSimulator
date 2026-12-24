@@ -84307,6 +84307,42 @@ words on it (`furniture.js`, `pad`), a quad each in the banners' one draw, and n
 picture to the pixel on 22 of 24. The other two are the first view on two hills, taken as the page was still settling. 9 to 23 thousand triangles
 fewer a frame. The covers and cards of all ten tracks are new, with the crowd's new hair in them.
 
+## 2026-12-24, The surf, the night's ninth round: a partner's mark with the lens's nose on it
+
+Looked at a whole heat page by page at two spots, 1080p and 768. The set up,
+the mark after a wave, a rival's wave and the results read well. Behind the
+results at Motu Mana the picture was half a word: the camera had come up to one
+of the two near partners' marks, which stand in the wave's way on purpose so
+that they are seen by whoever is surfing.
+
+Measured over a heat and the results after it, pictures with a near mark within
+fourteen metres of the lens and ahead of it: Motu Mana 11 in a rival's wave and
+49 behind the results, Foghorn Ledge 19 on the player's own and 42 behind the
+results. After: none at either.
+
+A near mark goes down under the water as the surf camera comes from 27 m to 15,
+and is up again when it has gone by (`SHY` in `src/maps/surf/fleet.js`). It is
+read ahead of the rider as it was. Only while the surf game has the lens: for a
+quad it stands, for a quad can fly into it. `check:surfsolids` holds both.
+
+LATENCY: two marks a spot, one square root each a picture and only while
+surfing. Nothing in free flight but one test of a flag a boat. No draw, no
+shader and no texture more. By reading, and not timed: it is under what the
+page's counters can tell.
+
+What went wrong: the first run of the measuring asked for four spots in one
+go and ran out of its time after one. Niho Nui and the rest were not measured,
+only held by the check, which ran on all nine.
+
+The same pages in short windows. In 1366 by 650, a small laptop's browser, the
+results had the goals under the buttons, and at 600 tall what the heat did as
+well: the page scrolls, but nothing says so. Under 720 px tall they stand
+beside the marks now, on a phone on its side too. Two rules of layout for a
+page that is only up between heats, so nothing for latency. A check in
+minigames-check surf holds it at three sizes. Left: a window of 640 by 360 with
+a mouse has the lesson over the corner of the score; phones that small have a
+layout of their own, and nobody was found to have such a window.
+
 ## 2026-12-24, 19:41Z: drift, night rounds 25 to 27: a shadow aimed the wrong way, marks under the road, rags in the smoke
 
 - THE SHARP SHADOWS WERE BEHIND THE DRIVER, in every ride on the ground: drift, GT and the bikes. `src/maps/downhill/light.js` `aim` reads which way
@@ -84345,3 +84381,12 @@ Mat's words: "keep critically reviewing your work and improving".
 
 Latency: none added. The mirrors are drawn on the same canvas at the same times; the rest is the page's own style.
 Checked: `minigames-check` drivetouch (one new, fails before), gttouch, ridetouch; the joined tree's checks are in the hand over. Not run: `npm run verify`.
+
+## 2026-12-24, 19:47Z: the night's twenty third version on `test`
+
+5822dca7: the drift's round 24, GT round M, the map library above 1080p, the bikes' third piece with new covers, cards and nine films (board
+d1a4a4c). CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check ride, rideedges, rideloads, film, downhill, tracks, fit, menu, frontdoor,
+gttrack, surffilm, lesson-ride, gt, together-shots gate, shelf, track, downhill, lobby, check:downhill, check:logos, check:lists, check:steamlock,
+lint:quality; on 815627f2 also drive, drivetouch, drivecircuit, gtload, gtshots, gthours, gttouch, lesson-drift, lesson-gt, together-shots drift and
+gt, check:filmed, check:venues, check:loud. check:drive was stopped (40 minutes): no car's physics changed since it passed.
+LATENCY: on the real card a slow slide on Low takes 0.4 ms a frame, steady, where the two versions before it took 0.7 in four turns of five.

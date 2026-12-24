@@ -3249,6 +3249,16 @@
         .surf-res .surf-rows { font-size: 13px; line-height: 1.45; margin: 3px 0 4px; padding-top: 3px; }
         .surf-res .gs-facts { margin: 5px 0; }
       }
+      /* a window that is not tall enough for all of it, which is most small
+         laptops: what the heat did goes beside the marks and not under the
+         buttons, where nobody saw it */
+      @media (max-height: 720px) and (min-width: 740px) {
+        .surf-hud .surf-res { width: min(770px, calc(100vw - 130px)); }
+        .surf-res:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 28px; align-content: start; align-items: start; }
+        .surf-res > * { grid-column: 1; } .surf-res > .gs-tag { justify-self: start; }
+        .surf-res > .gs-facts { grid-column: 2; grid-row: 2 / span 2; margin: 6px 0 0; flex-wrap: wrap; gap: 6px 16px; } .surf-res > .surf-goals { grid-column: 2; grid-row: 4 / span 6; margin-top: 8px; }
+        .surf-res > .gs-foot { grid-column: 1 / -1; }
+      }
       .surf-wipe { position: absolute; inset: 0; --w: 0; }
       .surf-wipe { overflow: hidden; }
       /* a page of the sea as it is printed on a paper screen, and who is up next */

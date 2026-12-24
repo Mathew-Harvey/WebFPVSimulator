@@ -3622,6 +3622,19 @@ async function sceneSurf() {
     check('with the heat on them, and the way to the film', /Watch your film/.test(panel) && /Surf again/.test(panel), panel.slice(0, 200));
     const acts = await ev("return [...document.querySelectorAll('.surf-res .gs-acts button')].map((b) => b.textContent).join();");
     check('and the buttons every game has, in their order', acts === 'Surf again,Film it,Set up,Watch your film,Change track,Leave', acts);
+    /* all of what the heat did over the buttons, in the window of a small
+     * laptop and on a phone on its side: it was under them, and nothing said so */
+    const under = [];
+    for (const [width, height] of [[1366, 650], [1024, 600], [844, 390]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await sleep(150);
+      const at = await ev("const b = (s) => document.querySelector('.surf-res ' + s).getBoundingClientRect(); return [b('.surf-goals').bottom, b('.gs-foot').top];");
+      if (at[0] > at[1] + 6) {
+        under.push(`${width}x${height}: ${at.map(Math.round).join(' over ')}`);
+      }
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    check('the goals are not under the buttons in a short window', under.length === 0, under.join(', '));
     const lit = () => ev("const b = document.querySelector('.surf-res .is-pick'); return b ? b.textContent : '';");
     check('a pad is on Surf again first', await lit() === 'Surf again', await lit());
     /* a page just up takes no arrow, from a hand still steering */

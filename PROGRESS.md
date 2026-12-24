@@ -84133,3 +84133,12 @@ check looks for the advice where it is now. `npm run verify` was not run. Nobody
   is drawn. The canvases over a flight are as they were.
 - Checked: together-shots gate, lobby, shelf pass; keys failed once ("reading 'skin'" after the tattoo step) and passed on a re-run.
   minigames-check fit, menu, film pass; lint:preload, lint:i18n pass; lint:shell has the same 7 as before these changes.
+
+## 2026-12-24 18:55Z: can a player miss the "Round over" note? (asked by the release thread)
+
+- NO. Measured on surf filming with the take forced to its end: the note was up on the first drawn frame the round was over, at full speed and
+  with the processor slowed six times (two rounds each, worst frame 434 ms), and nothing takes it down but the pilot: after 12 s it only draws
+  in to its heading, which still says "Round over" and still has Results. It is worked out each frame from the round, not raised once on a timer.
+- THE CHECK was counting seconds (3) where a loaded machine can take longer to draw. It now counts frames: up by the third after the round is
+  over, which is tighter, and says what it saw when it fails. The surf scene also now checks that its second take ended its round at all, which
+  it waited for and did not ask. The failure seen twice was not reproduced, so this says why it could happen, not that it cannot again.

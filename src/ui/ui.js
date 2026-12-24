@@ -250,7 +250,7 @@ import {
   detectDefaultGraphics,
   graphicsLabel,
   graphicsNote,
-  normalizeGraphics,
+  normalizeGraphics, PICTURE_SIZES,
 } from '../render/quality.js';
 import {
   CAMERA_FOVS,
@@ -1810,6 +1810,14 @@ const DEFAULTS = {
    * 'props', 'shadow' or 'off'. See src/render/propview.js.
    */
   inView: 'both',
+  /*
+   * Picture size, the owner's ask of 2026-12-24 ("you are only using a
+   * quarter of my 4k screen"). 'standard' keeps every preset's pixel ceiling,
+   * which is what the latency rule wants by default; 'sharp' lifts it to
+   * 1440p and 'full' to the screen's own pixels. See PICTURE_SIZES in
+   * src/render/quality.js.
+   */
+  pictureSize: 'standard',
   renderScale: 100,
   fpsCap: 0,
   /*
@@ -2403,6 +2411,7 @@ export function loadSettings() {
     ['autoResetS', AUTO_RESET_DELAYS],
     ['resetTo', ['start', 'gate']],
     ['renderScale', RENDER_SCALES],
+    ['pictureSize', PICTURE_SIZES],
     ['fpsCap', FPS_CAPS],
     ['flightStyle', FLIGHT_STYLES],
     ['laps', LAP_COUNTS],
@@ -12540,6 +12549,18 @@ export class Ui {
             : 'Off: every map as you know it. On is an early look at a new style for all of them, with one low warm sun, long shadows, leaves on the trees and wear on the walls and roads. Changing this rebuilds the world.',
           Boolean(s.newArt),
           (v) => { s.newArt = Boolean(v); },
+        ),
+        choice(
+          'Picture size',
+          s.pictureSize === 'full'
+            ? 'Full size: the picture is drawn at every pixel your screen has, 8.3 million on a 4K screen against about 2 million at Standard size. The sharpest picture, and the heaviest: a slower graphics card draws each frame later, and a frame drawn later is stick to screen delay. Render scale and Auto graphics still lower it.'
+            : s.pictureSize === 'sharp'
+              ? 'Sharper: at least 1440p, 3.7 million pixels, on a screen bigger than that. Sharper than Standard size for roughly twice its drawing, so a frame can take up to twice as long on a card that is short of power.'
+              : 'Standard size: the picture is drawn at about 2 million pixels, whatever size the screen is, then stretched to fit. The lowest delay, and soft on a 4K screen. Sharper and Full size draw more, which costs frame time and so delay. Text and menus stay sharp either way.',
+          PICTURE_SIZES,
+          s.pictureSize,
+          (v) => ({ standard: 'Standard size', sharp: 'Sharper', full: 'Full size' }[v]),
+          (v) => { s.pictureSize = v; },
         ),
         choice(
           'Race time',

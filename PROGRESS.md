@@ -82019,3 +82019,16 @@ LATENCY: no change. Menu pages only; nothing here runs in flight.
   gttrack and afterpause, `check:pagemonkey`, `check:lists`, `check:mapboard`, `check:roompick` and `lint:board`. On the whole of
   it, menu, frontdoor and afterpause again, `lint:preload`, `lint:i18n`, undefined names, and `npm run verify`, 18 of 18 that can run
   here. LATENCY: none added, it is all menus.
+
+## 2026-12-24: the owner has played the four games on `test`
+
+His notes, 06:30Z, word for word: "so in the surfing game we need to work on the surfers body animations an dmoves i should get
+full arm leg and torso movement just like a real surfer, leading each turn with the shoulders then hips etc etc refine this model
+/ in the bike, the steering is too binary, either leaning or not leaning, its should scale better with the stick movement ton the
+crottroller or key board length of time the key is held down. Also in the menus' there should be a way to return to the change
+map, but it should be the maps assocaited with tha tmini game only then anoher menu to leave the mini game / in the gt racing the
+cock pit view is terrible, this should be much much beter like a proper manga cartoon not like roblox / the driftt game seems to
+end early / in both car games i should be more obviouse how to turn assits up or down / in the gt racing game there should be a
+wheel and pedals set up , i can't see it there like in the drift game. / fix all these push to test an di'll re try"
+
+Five threads have them: surf, bikes, menus, GT and drift. They join here and go to `test` in one push.

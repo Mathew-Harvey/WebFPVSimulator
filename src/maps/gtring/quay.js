@@ -34,13 +34,37 @@ const TEAMS = ['dhRed', 'dhNavy', 'dhWhite', 'dhOrange', 'dhNavy', 'dhRed', 'dhO
 const CARS = ['dhRed', 'dhWhite', 'dhNavy', 'dhIron', 'dhWhite'];
 const Y0 = 6;
 
-/* A car parked, its nose along x or along z. */
-function parked(B, x, y, z, m, alongX) {
-  const b = (u0, u1, w, y0, y1, c, o) => (alongX ? B.box(c, x + u0, y + y0, z - w, x + u1, y + y1, z + w, o) : B.box(c, x - w, y + y0, z + u0, x + w, y + y1, z + u1, o));
-  b(-2.1, 2.1, 0.86, 0.3, 0.92, m, { name: 'parked car' });
-  b(-1.3, 0.95, 0.76, 0.92, 1.38, 'dhWindow', { name: 'parked car' });
-  b(-1.2, 0.85, 0.74, 1.38, 1.44, m, { solid: false });
-  b(-1.75, 1.75, 0.8, 0.02, 0.3, 'dhIron', { solid: false });
+/* A car parked, its nose along z: a bonnet that falls to the nose, a cabin
+ * that leans in at both ends with a lid on it, and its four wheels. What is
+ * solid of it is two boxes. Saloon or hatchback by where it stands, and in
+ * colours that are in its square already. */
+function parked(B, x, y, z, m) {
+  B.box(m, x - 0.86, y + 0.3, z - 2.1, x + 0.86, y + 0.92, z + 2.1, { draw: false, name: 'parked car' });
+  B.box('dhWindow', x - 0.76, y + 0.92, z - 1.3, x + 0.76, y + 1.38, z + 0.95, { draw: false, name: 'parked car' });
+  const k = Math.floor(x) % 2 ? 1 : -1;
+  const hatch = Math.floor(x / 3) % 3 === 1;
+  const [rb, foot] = hatch ? [-1.42, -1.96] : [-0.82, -1.5];
+  const h = hatch ? 1.47 : 1.4;
+  /* clockwise with z to the right, or the other way about if it is turned */
+  const line = (q) => (k > 0 ? q : [...q].reverse()).map(([v, t]) => [z + v * k, y + t]);
+  B.prism(m, 'x', line([[-2.14, 0.88], [-1.5, 0.94], [1, 0.94], [2.08, 0.7], [2.12, 0.24], [-2.08, 0.28]]), x - 0.86, x + 0.86);
+  B.prism('dhWindow', 'x', line([[foot, 0.93], [rb, h], [0.26, h], [0.98, 0.93]]), x - 0.75, x + 0.75);
+  B.prism(m, 'x', line([[rb - 0.05, h - 0.03], [rb + 0.03, h + 0.05], [0.2, h + 0.05], [0.32, h - 0.03]]), x - 0.77, x + 0.77);
+  for (const v of [1.32, -1.3]) {
+    B.prism('dhIron', 'x', line([[v - 0.33, 0.14], [v - 0.22, 0.62], [v + 0.22, 0.62], [v + 0.33, 0.14], [v + 0.2, 0], [v - 0.2, 0]]), x - 0.89, x + 0.89);
+  }
+  B.dress(() => {
+    const at = (u, v0, v1, y0, y1, w, c) => B.box(c, x + u - w, y + y0, Math.min(z + v0 * k, z + v1 * k), x + u + w, y + y1, Math.max(z + v0 * k, z + v1 * k));
+    for (const v of [1.32, -1.3]) {
+      B.cyl('dhWhite', [x - 0.905, y + 0.32, z + v * k], [x + 0.905, y + 0.32, z + v * k], 0.17, 6);
+    }
+    for (const u of [-0.6, 0.6]) {
+      at(u, 2.08, 2.13, 0.5, 0.65, 0.17, 'dhWhite');
+      at(u, -2.16, -2.1, 0.66, 0.82, 0.17, 'dhRed');
+      at(u > 0 ? 0.755 : -0.755, -0.34, -0.22, 0.93, h, 0.012, m);
+    }
+    at(0, 2.08, 2.14, 0.28, 0.44, 0.58, 'dhIron');
+  });
 }
 
 /* A shipping box, its ribs and its doors, `n` high. */
@@ -182,14 +206,14 @@ function paddock(B, set, R, person, take) {
    * at the end by the first corner, a few by the tyre store */
   for (let x = -214; x < 240; x += 3) {
     if (R.chance(0.62) && (x + 238) % 62 > 1) {
-      parked(B, x, Y0, 143.2, CARS[Math.floor(R.next() * CARS.length)], false);
+      parked(B, x, Y0, 143.2, CARS[Math.floor(R.next() * CARS.length)]);
     }
   }
   for (let r = 0; r < 6; r += 1) {
     for (let x = 226; x < 318; x += 3) {
       const v = 136 + r * 11 + (r % 2 ? 0 : 5.4);
       if (R.chance(0.72) && beyond(x, v) > 3) {
-        parked(B, x, Y0, v, CARS[Math.floor(R.next() * CARS.length)], false);
+        parked(B, x, Y0, v, CARS[Math.floor(R.next() * CARS.length)]);
       }
     }
   }

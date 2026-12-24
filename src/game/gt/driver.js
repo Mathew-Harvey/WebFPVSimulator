@@ -111,7 +111,7 @@ const TIGHT = 14.5;
 const SLIPS = 0.6;
 /* And of those, how many stand on it: the front wheels stop, there is smoke off
  * them, and it goes on the way it was going till the foot comes up. */
-const LOCKS = 0.6;
+const LOCKS = 1;
 /* What more of the car the one with no fear at all uses to get by. */
 const DARE = 0.07;
 

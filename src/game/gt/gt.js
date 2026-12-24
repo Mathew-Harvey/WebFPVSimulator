@@ -2084,11 +2084,19 @@ export class GtGame {
     fact(up < 0 ? 'Places lost' : 'Places made', String(Math.abs(up)));
     fact('Contacts', String(c.hits));
     const ideal = this.here ? 0 : idealOf(this.prefs.car);
-    const next = ideal && targetsFor(ideal)[this.best ? reached(this.best.t, ideal) : 0];
-    if (next) {
-      fact(`${next.name} lap`, fmt(next.t, 1));
-    }
     left.append(facts);
+    /* the three laps to beat, the ones there have been filled in, drawn as
+     * the bikes' are (index.html) */
+    if (ideal) {
+      const won = this.best ? reached(this.best.t, ideal) : 0;
+      const row = make('div', 'ride-medals');
+      targetsFor(ideal).forEach((q, i) => {
+        const m = el('span', `is-m${i}${i < won ? ' is-won' : ''}`);
+        m.append(el('i'), make('b', '', q.name), fmt(q.t, 1));
+        row.append(m);
+      });
+      left.append(row);
+    }
     const right = N.appendChild(make('div', 'gt-list'));
     this.list = this.tableOf();
     right.append(this.list);
@@ -2186,6 +2194,8 @@ export class GtGame {
     if (this.hud) {
       this.hud.black.classList.add('on');
       requestAnimationFrame(() => requestAnimationFrame(() => this.hud && this.hud.black.classList.remove('on')));
+      /* it is one frame of black and a car that has moved a little: said */
+      this.hud.tell('Back on the track', 1600);
     }
   }
 
@@ -3367,6 +3377,16 @@ export class GtGame {
     const how = c.wrong > 4 && c.wrong % 5 > 2.5;
     if (c.wrong > 1.2 && !how) {
       H.tell('Wrong way', 400, true);
+    }
+    /* the brake held at a stop is reverse, and nobody who has not driven one
+     * of these knows why they are going backwards */
+    if (m.gear < 0 && !(this.backing > 0)) {
+      if (H.note.hidden && !this.prefs.manual) {
+        H.tell('Reverse gear', 1300);
+      }
+      this.backing = 1;
+    } else if (m.gear > 0) {
+      this.backing = 0;
     }
     /* stood still with the race on: against a wall, or in the gravel, and one
      * that is digging its way through that at a walk */

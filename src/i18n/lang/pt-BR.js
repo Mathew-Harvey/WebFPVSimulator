@@ -2506,6 +2506,7 @@ export default {
 "8ht25c": "O carro freia, você vira.",
 "inxzhg": "Rivais mais rápidos",
 "ci0qrk": "Rivais mais lentos",
+"6r77sg": "Marcha a ré",
 "177vyfg": "Volta de bronze",
 "18zwqf1": "Volta de prata",
 "1wpkmvy": "Volta de ouro",

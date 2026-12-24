@@ -919,6 +919,48 @@ async function parked() {
   }
 }
 
+/* A driver under pressure asks too much of the brakes now and then: the front
+ * wheels stop, the car runs on past where it meant to turn, and there is a
+ * place for whoever was behind. A slip, and not an accident. */
+async function locks() {
+  const R = ring();
+  const seen = [];
+  let left = 0;
+  for (const seed of [1, 2, 3]) {
+    const race = new Race({ laps: 9, level: 4, bots: 11, seed, player: { car: 'shiden', slot: 11 } });
+    race.player.on = false;
+    const now = new Map();
+    while (race.t < 260) {
+      race.step(1 / 60);
+      race.events.length = 0;
+      for (const c of race.cars) {
+        if (!c.bot) {
+          continue;
+        }
+        if (c.bot.lock > 0 && !now.has(c)) {
+          now.set(c, { t: race.t, front: 1, wide: 0, out: -99 });
+        }
+        const e = now.get(c);
+        if (e) {
+          const [a, b] = c.model.wheels;
+          e.front = Math.min(e.front, (Math.min(a.omega, b.omega) * c.spec.tyreR) / Math.max(5, c.speed));
+          e.wide = Math.max(e.wide, Math.abs(c.d - R.lineD[c.at.i]));
+          e.out = Math.max(e.out, Math.abs(c.d) - R.half[c.at.i]);
+          if (race.t > e.t + 4) {
+            left += c.model.aids.abs === 1 ? 0 : 1;
+            seen.push(e);
+            now.delete(c);
+          }
+        }
+      }
+    }
+  }
+  const off = seen.filter((e) => e.out > 4).length;
+  check('now and then one under pressure locks up, and not in every bend', seen.length >= 1 && seen.length < 60, `${seen.length} in three races of four minutes and a bit`);
+  check('and its front wheels do stop, and are its own again after', seen.every((e) => e.front < 0.35) && left === 0, `${seen.map((e) => e.front.toFixed(2)).join(' ')}; ${left} still without their help`);
+  check('it runs wide, and hardly ever off', off <= Math.ceil(seen.length * 0.25), `${seen.map((e) => e.wide.toFixed(1)).join(' ')} m from the line; ${off} well off the road`);
+}
+
 async function duel() {
   /* a first race, from where the garage puts you on the grid */
   const places = [];
@@ -2043,6 +2085,10 @@ async function film() {
     why = e.message;
   }
   check('it is cut like a broadcast', Boolean(cuts) && cuts.length >= 6 && cuts.length < 60, cuts ? `${cuts.length} shots` : why);
+  /* and nobody goes to sleep on one: from the first cut to the last, no shot
+   * is held for twelve seconds (one was, for fifteen and more) */
+  const held = (cuts || []).slice(1).map((c, n) => (c - cuts[n]) / 1000);
+  check('and no shot of it is held too long', held.length > 4 && Math.max(...held) < 12, `the longest ${Math.max(...held).toFixed(1)} s, ${(held.reduce((a, b) => a + b, 0) / held.length).toFixed(1)} on the whole`);
   /* a lens on a pole sees over the hoardings, from both ends of its shot */
   const { rigs } = new Director(() => true);
   const q = {};
@@ -2061,6 +2107,17 @@ async function film() {
   const W = buildLayout();
   const lens = lensOf(W.B, sightOf(W.parts, W.G));
   const D = new Director(null, W.G.floor, () => lens);
+  /* one kind of shot is not cut to another of its own kind */
+  let same = 0;
+  let before = null;
+  for (let s = 0; s < ring().length; s += 5) {
+    const S = D.shot(s, 0);
+    if (before && S.key !== before.key && S.kind === before.kind && S.kind !== 'pole') {
+      same += 1;
+    }
+    before = { key: S.key, kind: S.kind };
+  }
+  check('and it never cuts from a shot to the same shot', same === 0, `${same}`);
   const shut = [];
   for (const r of D.rigs) {
     let hid = 0;
@@ -2306,7 +2363,7 @@ function thrown() {
 /* ------------------------------------------------------------------ */
 
 const PARTS = {
-  thrown, gravel, tyres, road, place, cars, hands, plans, parked, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  thrown, gravel, tyres, road, place, cars, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

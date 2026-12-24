@@ -2085,12 +2085,18 @@ async function sceneGtSound() {
     check('and locked under the brakes they are over it', lock.tyres > lock.engine && lock.tyres > roll.tyres + 18, JSON.stringify(lock));
     /* A hard stop the way it is driven, with the brakes' own help: three
      * seconds of it changed what came out of the speakers by one decibel on
-     * the owner's machine, and that is where a race car's tyres are heard. */
+     * the owner's machine, and that is where a race car's tyres are heard. It
+     * is heard at the end of the game's own chain and from a foot that was
+     * flat, for a race car on the power is loud in that band itself: from
+     * seven tenths of the pedal and off the car's own wire this said five
+     * decibels where the page had one. */
     const stop = JSON.parse(await ev(`
       const { CarSound, heardOf } = await import('/src/car/carsound.js');
       const { CarModel, CAR_STEP } = await import('/src/car/carmodel.js');
       const { GT3_CARS, GT3_VOICE } = await import('/src/car/specs-gt3.js');
       const { AIDS } = await import('/src/game/gt/help.js');
+      const { MotorAudio } = await import('/src/render/audio.js');
+      const { LOUD } = await import('/src/game/gt/gt.js');
       const SR = 44100; const ground = (x, z, o) => { o.grip = 1; o.rough = 0; o.drag = 0; o.kind = 'tarmac'; }; const out = {};
       const band = async (buf, lo, hi) => { const c = new OfflineAudioContext(1, buf.length, SR); const s = c.createBufferSource(); s.buffer = buf; let n = s; for (const [t, f] of [['highpass', lo], ['highpass', lo], ['lowpass', hi], ['lowpass', hi]]) { const q = c.createBiquadFilter(); q.type = t; q.frequency.value = f; n.connect(q); n = q; } n.connect(c.destination); s.start(); return (await c.startRendering()).getChannelData(0); };
       const db = (d, a, b) => { let q = 0; for (let i = Math.round(a * SR); i < Math.round(b * SR); i += 1) q += d[i] * d[i]; return +(10 * Math.log10(q / ((b - a) * SR) + 1e-12)).toFixed(1); };
@@ -2098,9 +2104,10 @@ async function sceneGtSound() {
         const spec = GT3_CARS[car]; const m = new CarModel(spec, { ground }); Object.assign(m.aids, AIDS[1]); m.auto = true; m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed: 51 });
         const oc = new OfflineAudioContext(1, SR * 3, SR);
         const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
-        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0.5 } }, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: 0.36 });
+        const A = new MotorAudio(); A.attach(ctx, oc.destination); A.enabled = true; A.master.gain.value = 1;
+        const snd = new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: LOUD });
         const h = { loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false, inside: 0 };
-        for (let i = 0; i < 179; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { for (let t = 0; t < 1 / 60; t += CAR_STEP) m.step(CAR_STEP, { throttle: i < 60 ? 0.7 : 0, brake: i < 60 ? 0 : 1, steer: 0, hand: 0, clutch: 0, shift: 0 }); snd.frame(1000 / 60, heardOf(m, h), false); oc.resume(); });
+        for (let i = 0; i < 179; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { for (let t = 0; t < 1 / 60; t += CAR_STEP) m.step(CAR_STEP, { throttle: i < 60 ? 1 : 0, brake: i < 60 ? 0 : 1, steer: 0, hand: 0, clutch: 0, shift: 0 }); snd.frame(1000 / 60, heardOf(m, h), false); oc.resume(); });
         const buf = await oc.startRendering(); const d = buf.getChannelData(0); const b = await band(buf, 1000, 4000);
         let top = 0; for (const x of d) top = Math.max(top, Math.abs(x));
         /* the tyres' band a hundredth of a second at a time, and how much of
@@ -4178,6 +4185,16 @@ async function sceneGtShots() {
       r.hands.read = read; return out;`);
     check('dug in or the wrong way round, all of the help puts them back', /^0,true,0,1,true,true,[1-9]/.test(lost[1]), lost[1]);
     check('and with less of it they are told how', /^3,true,0,0,true,true,0/.test(lost[3]), lost[3]);
+    const words = await ev(`${GR} const H = r.hud; const c = r.player; const m = c.model; const R = r.R; const out = {};
+      const go = (n) => { for (let i = 0; i < n; i += 1) window.__go(1000 / 60, null, false); };
+      r.rescued = -99; r.rescue(); go(2); out.back = !H.note.hidden && H.note.textContent;
+      H.tip.textContent = 'W to go'; H.tip.hidden = false; H.tell('Wrong way', 400, true); out.under = getComputedStyle(H.tip).visibility; H.tell('Ghost on', 1); go(4); out.over = getComputedStyle(H.tip).visibility; H.tip.hidden = true;
+      const read = r.hands.read; r.hands.read = (...a) => Object.assign(read.apply(r.hands, a), { throttle: 0, brake: 1, steer: 0, hand: 0, clutch: 0, shift: 0 });
+      const k = c.at.i; m.reset({ x: R.x[k], z: R.z[k], hx: R.hx[k], hz: R.hz[k], speed: 0 }); r.backing = 0; const { manual } = r.prefs; const was = r.driving; r.driving = true; r.prefs.manual = false; for (let i = 0; i < 240 && m.gear >= 0; i += 1) go(1); H.tick(5000); r.backing = 0; await new Promise((ok) => setTimeout(ok, 130)); go(2);
+      out.gear = m.gear; out.box = H.dash.classList.contains('is-back'); out.told = !H.note.hidden && H.note.textContent; r.hands.read = read; r.prefs.manual = manual; r.driving = was; return out;`);
+    check('put back on the track, it says so', words.back === 'Back on the track', JSON.stringify(words));
+    check('what to press is put aside while something is the matter', words.under === 'hidden' && words.over === 'visible');
+    check('and reverse is a gear in a box of its own, and said', words.gear < 0 && words.box === true && words.told === 'Reverse gear');
     check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));

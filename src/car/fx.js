@@ -39,7 +39,7 @@
  *     lift(key)                               and stops
  *     from(slot, pose, body, dt, base)        all of the above, from a pose; slot 0 is
  *                                             the driver's own car
- *     clearOf(x, y, z, hx, hz, eye)           said before each frame by a lens behind a car
+ *     clearOf(x, y, z, hx, hz, eye, roll, pitch)  said before each frame by a lens behind a car
  *                                             somebody drives: where that car is, which way
  *                                             it points, and the lens, [x, y, z]
  *     frame(now)                              ms, the clock it is drawn at
@@ -72,10 +72,11 @@ const VERT = /* glsl */ `
   uniform float uNow;
   uniform float uSee;     /* how far the driver's own car is from their lens, m, or 0 */
   uniform vec3 uCar;      /* and where its middle is */
-  uniform vec3 uWay;       /* the way the car points, and how the road under it leans, a rise for every metre to its left */
+  uniform vec4 uWay;      /* the way the car points, and how the road under it leans, its rise for a metre along x and along z */
   uniform vec3 uFill;
   uniform vec3 uShade;
   uniform float uVeil;    /* how much of the picture the smoke round the lens takes */
+  uniform float uPace;    /* 0 at a crawl, 1 at the speed of a bend: only a car that goes somewhere leaves a trail */
   uniform float uPall;    /* how long and how hard the driver has been sliding, 0 to 1: how far their own smoke has closed in */
   uniform vec3 uSun;      /* where the sun is, from here */
   uniform vec2 uWind;     /* m/s: what an old puff goes away on */
@@ -173,6 +174,8 @@ const VERT = /* glsl */ `
       float high = aGo.y * open + r * flat2.y * ( aLook.w > 1.5 ? 0.62 : 0.84 );
       if ( aLook.w < 0.5 ) at.xz += uWind * age * u;
       mvPosition = modelViewMatrix * vec4( at.x, at.y + high, at.z, 1.0 );
+      /* what the road rises for a metre to the lens's right */
+      float bank = uWay.z * modelViewMatrix[ 0 ].x + uWay.w * modelViewMatrix[ 2 ].x;
       if ( uSee > 0.0 && aLook.w < 0.5 ) {
         vec3 own = ( modelViewMatrix * vec4( uCar, 1.0 ) ).xyz;
         vec3 up = ( modelViewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz;
@@ -218,7 +221,7 @@ const VERT = /* glsl */ `
           /* and out there a banked road is higher, or lower, than under the
            * wheel it came from: put out level, it was sliced off by the road
            * along a straight line */
-          vec3 road = mvPosition.xyz - up * ( high + uWay.z * door.x * ( mvPosition.x - put ) );
+          vec3 road = mvPosition.xyz - up * ( high - bank * ( mvPosition.x - put ) );
           float room = max( 0.0, foot - road.y );
           float past = max( lo - road.x, road.x - hi );
           float free = smoothstep( see + 1.1, see + 2.4, far );
@@ -262,7 +265,10 @@ const VERT = /* glsl */ `
         vHaze = 0.2;
         /* and the last of them are gone before the lens: the nearest are the
          * largest by far, and are paid for at every pixel */
-        float few = smoothstep( GONE, uSee - 2.4, near );
+        /* (the camera stands closer to a car at rest than that, and the two ends
+         * of this must not pass each other, or all that should be gone is there) */
+        float gone = min( GONE, uSee - 2.6 );
+        float few = smoothstep( gone, max( gone + 0.5, uSee - 2.4 ), near );
         float mine = 0.4 * fract( aLook.z * 5.13 );
         /* and what is left of the last of them is eaten away from its edges,
          * so the cloud ends in rags behind the car and not in a round ball */
@@ -307,13 +313,21 @@ const VERT = /* glsl */ `
         /* A SHORT SLIDE IS A TRAIL. The driver's own run from the tyres to the
          * lens a metre apart, and before there are enough of them to close in
          * that was a row of balls: each is drawn out along that line by as
-         * much as lies between it and the next */
+         * much as lies between it and the next. Off the line and in a slow
+         * turn there is no line: the smoke stands where it was made, and drawn
+         * out it was a smear over the car and half of the screen */
         if ( vOwn > 0.5 ) {
           float off = max( 0.01, length( mvPosition.xy ) );
           vec2 run = mvPosition.xy / off;
-          float drawn = ( 1.0 - 0.4 * uPall ) * min( 1.0, 0.8 * off / ( max( 0.8, near - 1.2 ) * max( 0.12, r ) ) );
+          float drawn = uPace * ( 1.0 - 0.4 * uPall ) * min( 1.0, 0.8 * off / ( max( 0.8, near - 1.2 ) * max( 0.12, r ) ) );
           /* longer, and as much narrower: it is no more of the screen */
           out2 = out2 * ( 1.0 - 0.36 * drawn ) + run * dot( out2, run ) * drawn;
+          /* and the tail of a long one is pulled out by the car that made it:
+           * among the lumps some long rags, back along the road and never up
+           * over the car, or the end of it was a row of round balls */
+          float rag = uPace * uPall * smoothstep( 0.8, 2.6, uSee - near ) * smoothstep( 0.3, 0.7, fract( aLook.z * 11.31 ) );
+          out2 = out2 * ( 1.0 - 0.5 * rag ) + run * max( 0.0, dot( out2, run ) ) * 1.9 * rag;
+          tear += 0.22 * rag;
         }
         /* a heap is one thing with one line round it: the pen is for what is
          * a top, more the higher in the cloud it is, and what is under or
@@ -325,7 +339,18 @@ const VERT = /* glsl */ `
         vGlow = dot( out2, normalize( sun.xy + vec2( 1e-3 ) ) ) * smoothstep( -0.3, 0.75, -sun.z ) * ( vOwn > 0.5 ? 0.55 : 1.0 );
       }
       vHigh = vOwn > 0.5 ? 0.18 + 0.5 * out2.y : ( at.y - aBorn.y + out2.y * r ) / 2.6;
-      vFoot = ( at.y - aBorn.y + out2.y * r ) / max( 0.05, r * 0.4 );
+      /* nought where a level road is. The colour is gone by there, and the
+       * depth goes on a little under it: a road that falls away is met all
+       * the same, and the pen has no step to draw a line along */
+      vFoot = at.y - aBorn.y + 0.05 + out2.y * r;
+      /* on a bank too, or its low side is met in the air and ringed */
+      if ( vOwn > 0.5 ) vFoot -= bank * out2.x * r;
+      #ifndef CORE
+      vFoot /= max( 0.05, r * 0.4 );
+      #else
+      /* a wisp has nothing behind it to hide, and the pen ringed it */
+      if ( aLook.w < 0.5 && thick < FAINT ) r = 0.0;
+      #endif
       mvPosition.xy += out2 * r;
       /* and it is torn, not only faded, as it goes: eaten from its edges in */
       vCut = aLook.w > 0.5 ? 0.1 : 0.06 + ( vOwn > 0.5 ? 0.3 : 0.46 - 0.3 * close ) * smoothstep( 0.3, 1.0, u ) + tear;
@@ -373,7 +398,9 @@ const FRAG = /* glsl */ `
       vec3 m = texture2D( uMap, vUv ).rgb;
       if ( m.r < vCut || a < 0.01 ) discard;
       #ifdef CORE
-      if ( m.r < vCut + vSoft ) discard;
+      /* nor does its foot, well under the road: the pen drew the edge of what
+       * could no longer be seen, a thin loop under every cloud */
+      if ( m.r < vCut + vSoft || vFoot < -0.05 ) discard;
       gl_FragColor = vec4( 0.0 );
       return;
       #else
@@ -548,6 +575,11 @@ const RIBS = 1400;
 export const rubber = (most) => (most > 420 ? 5200 : 2600);
 /* and no piece of a line is shorter than this, m */
 const RIB = 0.36;
+/* and one has its whole width and all of its black after so many, m */
+const BRUSH = 2.4;
+/* how far over the road it lies, m */
+const LAID = 0.018;
+const ROAD = {};
 /* how far a car goes between two of the small puffs at a tyre, m */
 const ROOT = 0.62;
 /* how a cloud comes over the lens and goes from it again, s, and the most of
@@ -632,11 +664,12 @@ export class CarFx {
         uSee: { value: 0 },
         uVeil: { value: 0 },
         uPall: { value: 0 },
+        uPace: { value: 0 },
         uSun: { value: new THREE.Vector3(0.3, 0.9, 0.3) },
         uWind: { value: new THREE.Vector2(0.8, 0.45) },
         uGlow: { value: new THREE.Color(light) },
         uCar: { value: new THREE.Vector3() },
-        uWay: { value: new THREE.Vector3(1, 0, 0) },
+        uWay: { value: new THREE.Vector4(1, 0, 0, 0) },
         uFill: { value: new THREE.Color(light) },
         uShade: { value: new THREE.Color(shade) },
         uInk: { value: new THREE.Color(ink) },
@@ -654,7 +687,7 @@ export class CarFx {
       vertexShader: VERT,
       fragmentShader: FRAG,
       defines: {
-        CORE: 1, THIN, GONE, CLEAR, PLUME,
+        CORE: 1, FAINT: '0.34', THIN, GONE, CLEAR, PLUME,
       },
       fog: true,
       transparent: true,
@@ -697,6 +730,7 @@ export class CarFx {
     this.onT = {};
     /* how far the driver's own smoke has closed in, 0 to 1 */
     this.pall = 0;
+    this.pace = 0;
     this.puffT = [];
     this.rootM = [];
     /* how deep in it each lens is drawn, and where and when that was */
@@ -749,6 +783,8 @@ export class CarFx {
       this.sMesh.geometry.setDrawRange(0, 0);
     }
     this.ends = new Map();
+    this.roads = null;
+    this.asked = new Map();
   }
 
   /* The scene's own sun, found the first time there is smoke to light: where
@@ -914,6 +950,30 @@ export class CarFx {
     this.add(x, y - size * 0.3, z, vx, 0, vz, 0.05, size * 0.55, 0.6, rand() * 6, 2, 1, 0.97, 0.8);
   }
 
+  /* How high the road is at a place that a car `slot` drops something on, by
+   * its own reckoning `y`. Laid on the plane of the car, a third of the lines
+   * on a track with crests in it were under the road, and the rest cut off
+   * where they went in. Whoever has a road to ask gives `roads`, which makes
+   * what a car asks of its wheels, one for each because it remembers where it
+   * was; without one the car's own word is taken. */
+  onRoad(slot, x, y, z) {
+    if (!this.roads) {
+      return y;
+    }
+    let ask = this.asked.get(slot);
+    if (!ask) {
+      ask = this.roads();
+      this.asked.set(slot, ask);
+    }
+    if (ask.forget) {
+      ask.forget(y);
+    }
+    ROAD.y = y;
+    ask(x, z, ROAD);
+    /* a car in the air, or on its roof, is not on it */
+    return Math.abs(ROAD.y - y) < 0.3 ? ROAD.y : y;
+  }
+
   mark(key, x, y, z, rx, rz, wide, dark) {
     if (!this.sMesh) {
       return;
@@ -921,37 +981,47 @@ export class CarFx {
     let e = this.ends.get(key);
     if (!e) {
       e = {
-        on: false, x: 0, y: 0, z: 0, ax: 0, az: 0, bx: 0, bz: 0, dark: 0,
+        on: false, x: 0, z: 0, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, dark: 0, gone: 0,
       };
       this.ends.set(key, e);
     }
-    const ax = x - rx * wide * 0.5;
-    const az = z - rz * wide * 0.5;
-    const bx = x + rx * wide * 0.5;
-    const bz = z + rz * wide * 0.5;
+    const d = e.on ? Math.hypot(x - e.x, z - e.z) : 0;
+    if (e.on && d < RIB) {
+      return;
+    }
+    e.gone = e.on ? e.gone + d : 0;
+    /* A LINE IS BEGUN AS A BRUSH BEGINS ONE, thin and pale. A tyre lies across
+     * its own way when it lets go, and all of its width at once was a black
+     * slab with a corner cut off it. */
+    const full = Math.min(1, e.gone / BRUSH);
+    const half = wide * (0.2 + 0.3 * full);
+    dark *= full;
+    const ax = x - rx * half;
+    const az = z - rz * half;
+    const bx = x + rx * half;
+    const bz = z + rz * half;
+    const slot = key >> 3;
+    const ay = this.onRoad(slot, ax, y - LAID, az) + LAID;
+    const by = this.onRoad(slot, bx, y - LAID, bz) + LAID;
     if (e.on) {
-      const d = Math.hypot(x - e.x, z - e.z);
-      if (d < RIB) {
-        return;
-      }
       if (d < 4) {
         const i = this.sNext;
         this.sNext = (i + 1) % this.ribs;
         this.sN += 1;
         this.sAll = Math.min(this.ribs, this.sAll + 1);
-        this.sPos.array.set([e.ax, e.y, e.az, e.bx, e.y, e.bz, ax, y, az, bx, y, bz], i * 12);
+        this.sPos.array.set([e.ax, e.ay, e.az, e.bx, e.by, e.bz, ax, ay, az, bx, by, bz], i * 12);
         this.sDark.array.set([e.dark, e.dark, dark, dark], i * 4);
       }
     }
-    /* a line starts at nothing */
-    e.dark = e.on ? dark : 0;
+    e.dark = dark;
     e.on = true;
     e.x = x;
-    e.y = y;
     e.z = z;
     e.ax = ax;
+    e.ay = ay;
     e.az = az;
     e.bx = bx;
+    e.by = by;
     e.bz = bz;
   }
 
@@ -985,10 +1055,15 @@ export class CarFx {
      * is for a slide and for a burnout on the spot */
     const side0 = Math.min(1, Math.max(0, (Math.abs(p[P.slip]) - 0.06) / 0.28));
     const show = Math.max(side0, Math.min(1, Math.max(0, (7 - Math.abs(p[P.speed])) / 4)));
+    if (!slot) {
+      const go = Math.min(1, Math.max(0, (Math.abs(p[P.speed]) - 5) / 8));
+      this.pace = go > this.pace ? Math.min(go, this.pace + dt * 2) : Math.max(go, this.pace - dt * 2);
+    }
     if (!slot && this.sMesh) {
       /* a second and a half of a real slide, and as long to blow away */
-      /* and half of it on Low, which has not the pixels for the rest */
-      const hard = Math.min(this.apart > 0.04 ? 0.35 : 1, Math.max(0, Math.max(p[P.smokeL], p[P.smokeR]) * show * 1.5 - 0.25));
+      /* and half of it on Low, which has not the pixels for the rest; and at
+       * a crawl a fifth, or a standing start fills the screen */
+      const hard = Math.min(this.apart > 0.04 ? 0.35 : 1, Math.max(0, Math.max(p[P.smokeL], p[P.smokeR]) * show * 1.5 - 0.25)) * (0.2 + 0.8 * this.pace);
       this.pall = hard > this.pall ? Math.min(hard, this.pall + dt * 0.7) : Math.max(hard, this.pall - dt * 0.7);
     }
     /* by the clock, and at speed by the metre: at seventy they were a metre
@@ -1002,11 +1077,11 @@ export class CarFx {
       const z = p[P.z] + hz * body.axleR + hx * side;
       /* the smoke stands on the road too: off the middle's it began under a
        * road that goes down, and was cut along a straight line */
-      const foot = under(2 + k, body.axleR, side);
+      const foot = much > 0.02 ? this.onRoad(slot, x, under(2 + k, body.axleR, side), z) : y;
       if (!this.sMesh) {
         /* the cars that are filmed: no lines to draw or to lift */
       } else if (much > 0.02) {
-        this.mark(key, x, foot + 0.018, z, -hz, hx, w * 0.92, 0.2 + 0.42 * much);
+        this.mark(key, x, foot + LAID, z, -hz, hx, w * 0.92, Math.min(0.2, much * 2) + 0.42 * much);
       } else {
         this.lift(key);
       }
@@ -1077,6 +1152,7 @@ export class CarFx {
     this.material.uniforms.uNow.value = now;
     this.material.uniforms.uSee.value = this.see;
     this.material.uniforms.uPall.value = this.pall;
+    this.material.uniforms.uPace.value = this.pace;
     this.see = 0;
     this.now = now;
     this.mesh.visible = this.until > now;
@@ -1144,14 +1220,14 @@ export class CarFx {
   }
 
   /* The car that is driven, seen from `eye`: nothing is drawn over it. */
-  clearOf(x, y, z, hx, hz, eye, roll = 0) {
+  clearOf(x, y, z, hx, hz, eye, roll = 0, pitch = 0) {
     const dx = x - eye[0];
     const dy = y + 0.6 - eye[1];
     const dz = z - eye[2];
     this.see = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const U = this.material.uniforms;
     U.uCar.value.set(x, y + 0.6, z);
-    U.uWay.value.set(hx, hz, roll);
+    U.uWay.value.set(hx, hz, pitch * hx + roll * hz, pitch * hz - roll * hx);
   }
 
   dispose() {

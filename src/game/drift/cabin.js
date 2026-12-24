@@ -364,13 +364,28 @@ function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }) {
     c.drawImage(cv, 0, 0, W, H, 0, H * n, W, H);
     /* a heap from the road up, its ink first and its light last */
     const heap = [];
-    const many = n === 1 ? 9 : 26;
-    for (let i = 0; i < many; i += 1) {
-      const u = (i + 0.5) / many;
-      const x = W / 2 + (u - 0.5) * (n === 1 ? 210 : 640) + (rnd() - 0.5) * 30;
-      const top = Math.sin(Math.PI * u) ** 0.5;
-      const r = (n === 1 ? 17 : 34) * (0.7 + 0.6 * rnd());
-      heap.push([x, H * n + H * 0.86 - (n === 1 ? 30 : 92) * top * (0.35 + 0.65 * rnd()), r]);
+    if (n === 1) {
+      /* the first of it hangs over the two lines the tyres have left, and goes
+       * away down the road with them: across it was a row of cotton balls */
+      for (let i = 0; i < 26; i += 1) {
+        const near = 0.16 + 0.84 * ((i >> 1) / 12) ** 1.6;
+        const side = i % 2 ? 1 : -1;
+        const r = 30 * near * (0.75 + 0.5 * rnd());
+        heap.push([W / 2 + side * (118 * near + 8 * rnd()), H * n + hor + (H * 0.95 - hor) * near - r * (0.7 + 0.8 * rnd()), r]);
+      }
+    } else {
+      const many = 26;
+      for (let i = 0; i < many; i += 1) {
+        const u = (i + 0.5) / many;
+        const x = W / 2 + (u - 0.5) * 640 + (rnd() - 0.5) * 30;
+        const top = Math.sin(Math.PI * u) ** 0.5;
+        const r = 34 * (0.7 + 0.6 * rnd());
+        heap.push([x, H * n + H * 0.86 - 92 * top * (0.35 + 0.65 * rnd()), r]);
+      }
+      /* and it stands on the road, with no road to be seen under it */
+      for (let i = 0; i < 14; i += 1) {
+        heap.push([W / 2 + (i - 6.5) * 46, H * n + H * (0.7 + 0.04 * rnd()), 27 + 8 * rnd()]);
+      }
     }
     const lay = (fill, grow, dx, dy) => {
       c.fillStyle = fill;
@@ -386,8 +401,21 @@ function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }) {
     lay(ink, 0.1, 0, 0);
     const pale = new THREE.Color(0xf4efe6).lerp(new THREE.Color(0x8d9cdc), dark);
     const deep = new THREE.Color(0xaea4cc).lerp(new THREE.Color(0x5868b4), dark);
-    lay(mix(sky, deep, 0.8), 0, 0, 0);
-    lay(mix(sky, pale, 0.9), -0.2, -0.12, -0.16);
+    const [shade, light] = [mix(sky, deep, 0.8), mix(sky, pale, 0.9)];
+    lay(shade, 0, 0, 0);
+    if (n === 1) {
+      lay(light, -0.2, -0.12, -0.16);
+    } else {
+      /* one in front of another from the top down, or all of it is one white */
+      for (const [x, y, r] of heap.sort((p, q) => p[1] - q[1])) {
+        for (const [fill, k, d] of [[shade, 1, 0], [light, 0.84, 0.13]]) {
+          c.fillStyle = fill;
+          c.beginPath();
+          c.arc(x - d * r * 0.8, y - d * r, r * k, 0, 7);
+          c.fill();
+        }
+      }
+    }
     c.restore();
   }
   return cv;

@@ -543,7 +543,12 @@ function letter(doc, box, lines, px, maxW) {
         throw new Error('no 2d');
       }
       box.append(c);
-      paintTitle(c, line.map(([text, ink]) => ({ text, fill: INKS[ink] || ink })), px, { maxW: maxW > 0 ? maxW : 0 });
+      /* In a box grown for a tall window (the simulator's src/ui/uiscale.js)
+       * it is painted that much finer, up to twice the screen's points. */
+      const zoom = c.currentCSSZoom > 1 ? c.currentCSSZoom : 0;
+      const view = doc.defaultView;
+      const dpr = zoom && view ? Math.min(2, (view.devicePixelRatio || 1) * zoom) : 0;
+      paintTitle(c, line.map(([text, ink]) => ({ text, fill: INKS[ink] || ink })), px, { maxW: maxW > 0 ? maxW : 0, dpr });
     }
     box.append(make(doc, 'span', 'wp-sr', words));
     box.classList.remove('is-text');
@@ -873,7 +878,8 @@ export function createPicker(host, opts = {}) {
     const s = called(shelfOf(state.shelf));
     const count = state.entries.filter((e) => e.shelf === s.id).length;
     const n = PICKER_SHELVES.findIndex((q) => q.id === s.id) + 1;
-    kick.textContent = count ? `Chapter 0${n} · ${count} ${s.word}` : `Chapter 0${n}`;
+    const word = count === 1 ? s.word.replace(/s$/, '') : s.word;
+    kick.textContent = count ? `Chapter 0${n} · ${count} ${word}` : `Chapter 0${n}`;
     const w = root.clientWidth || 1000;
     const sig = `${s.id}|${w > 760}|${s.label}`;
     if (sig === titleSig) {

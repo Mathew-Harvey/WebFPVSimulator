@@ -84144,6 +84144,35 @@ place; dock and city again after their fix), `check:surfsolids`, `check:loud --o
 hands-surf, tracks, driftbots, `together-shots --only=surfroom`, `achievements-check`, lints preload, boot, quality, frame, reset, i18n. The phone
 check looks for the advice where it is now. `npm run verify` was not run. Nobody has surfed it.
 
+## 2026-12-24, 19:08Z, drifting, round 24: the smoke of a car that is hardly moving
+
+- **On a real card the smoke of a slow slide read as "two big cotton ball
+  banks", and a frame on Low took twice as long there** (the release thread's
+  robot). Both were one fault of mine from round 16. The puffs are thinned out
+  toward the lens between two distances, GONE and the car's own less 2.4 m; I
+  had moved GONE on Low to 3.7 m, and behind a car at rest the lens stands 5.9 m
+  off, so the two had passed each other. `smoothstep` with its ends crossed
+  gives everything where it should give nothing: every puff by the lens, whole.
+  The ends cannot cross now, and the near one comes in with the camera.
+- **A slow car has no trail.** Round 17 draws a puff out along the line to the
+  lens, which is right at speed and a smear over the car at a crawl. It comes in
+  with speed now (`uPace`, nothing under 5 m/s, all of it from 13), and so does
+  how far the smoke closes in.
+- **No ink loop under a cloud**: its foot fades into the road, and the depth of
+  the faded part still drew a pen line. And none round a wisp: the GT thread's
+  find and fix, taken as it was (`FAINT`).
+- **The lesson's dots** were 9 px, so a done one looked like the next. They are
+  16 with a tick in them, in every game that has the lesson.
+- **Latency.** Smoke's share of the screen at a standing start at Hoshizaka, 12
+  moments, mean and most: Low 0.038 and 0.20, where ef2d0b61 was 0.060 and 0.38
+  and the last push 0.137 and 0.78. At speed, Low 0.038 and 0.08 against 0.054
+  and 0.25. High at the start 0.105 and 0.56 against 0.092 and 0.38. Script a
+  frame on Low, two turns each: 4.36 and 4.54 ms against ef2d0b61's 4.40 and
+  4.62. Counts and script, not a GPU's time.
+- **What went wrong**: I had only ever counted the smoke at speed, so a doubled
+  cost in the first two seconds of every run went by for eight rounds. The count
+  is taken from the line as well now.
+
 ## 2026-12-24 18:45Z: the room pages and "Pick your quad" grow at 4K (asked by the release thread)
 
 - AT 4K "PICK YOUR QUAD" AND THE ROOM PAGES were small pages in the middle of large ones, on the way into every mini game (Film it, Drive with
@@ -84204,6 +84233,53 @@ proxy, no GPU here. The rest is none: one word to the card per scrape sent, two 
 Checked on the tree joined with the release branch: `minigames-check` gtcrash (one new), gtshots (one new), gtload (one new on eleven tracks), gthours,
 gtfilm, gtquad, drive, `lint:preload`. Not run: `npm run verify`.
 
+## 2026-12-24, 19:19Z: the night's twenty second version on `test`
+
+fda57a1e: the surf's round 8 (the page's style no longer worked out again for each digit on a flying quad's screen), the menus' Pick your quad
+and rooms above 1080p, the drift's 21 to 23, GT round L. CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check drive, drivetouch, gt,
+gtcrash, gtload, gtquad, gthours, film, surf, surffilm, menu, frontdoor, goats, ribbon, dogfight, touch, tracks, fit, together-shots gate, lobby,
+shelf, drift, check:venues, check:filmed, check:padnav, check:lists, lint:boot. LATENCY: down for a quad on every map. On the real card in the town
+on Low, three turns each: style 0.005 ms a frame where it was 0.044, the main thread's whole work 0.57 where it was 0.61.
+
+## 2026-12-24, 19:20Z: GT, night round M: a ghost that was a black net, a button that did nothing, and numbers read from behind
+
+- THE GHOST OF A BEST LAP was cut full of small holes so the road showed through it, and the pen drew a line round every hole: on Medium and High a
+  black net drove in front. It is one flat mint car seen through now, its near side put down first with no colour so what lies behind is not
+  counted twice, with one line round the whole of it. It is made with the rest of what a race needs in the garage (`ghostMake`), not as the first
+  lap ends, and another car's ghost goes on the same two programs.
+- "LAP 1 ... POST IT FROM BEST LAPS" ran under the card a newcomer's first clean lap wins, at 1280 wide. Broken over two lines it then lay under
+  "Bronze lap!", which a picture showed at once. So a long word is set smaller up to 1600 wide, and ends before the card.
+- A PAD'S A after the flag did nothing: the results waited, or wanted a key. When it goes down it brings them; held from the race it does not.
+- THE BRAKING BOARDS showed their number backwards from behind. They have a steel back.
+- FOUND AND PASSED ON: a faded puff of tyre smoke still wrote its depth, so the pen drew black rings round nothing in the windscreen. The file is the
+  drift cars' (`src/car/fx.js`); the change and its pictures are with that thread.
+
+Latency: none in a race. In practice with a ghost on the road, one draw more of one car's body (it was one draw, now two), and two programs made in
+the garage instead of one at the line. One quad more a braking board. No GPU here.
+Checked on the tree joined with the release branch: `minigames-check` gt (three new), gtshots (one new), gttouch, gthours, `lint:preload`; gtload (one
+new on eleven tracks) just before the join. Not run: `npm run verify`.
+
+## 2026-12-24 18:55Z: can a player miss the "Round over" note? (asked by the release thread)
+
+- NO. Measured on surf filming with the take forced to its end: the note was up on the first drawn frame the round was over, at full speed and
+  with the processor slowed six times (two rounds each, worst frame 434 ms), and nothing takes it down but the pilot: after 12 s it only draws
+  in to its heading, which still says "Round over" and still has Results. It is worked out each frame from the round, not raised once on a timer.
+- THE CHECK was counting seconds (3) where a loaded machine can take longer to draw. It now counts frames: up by the third after the round is
+  over, which is tighter, and says what it saw when it fails. The surf scene also now checks that its second take ended its round at all, which
+  it waited for and did not ask. The failure seen twice was not reproduced, so this says why it could happen, not that it cannot again.
+
+## 2026-12-24 19:20Z: the map library and a track's page grow at 4K (asked by the release thread)
+
+- AT 4K THE MAP LIBRARY (Fly solo's maps and tracks, and the picker "Host a room" opens) and a track's own page, Before you fly, were their
+  1080p pixel sizes. They grow by `--ui-k` with their bars. Compared at 3840x2160 halved against 1920x1080 (top, scrolled, search, tracks,
+  Before you fly) they match; 1440p is the 1080p page grown. Card pictures are 960x540 and stay sharp at the sizes drawn. Lettered titles in a
+  grown box are painted finer (src/picker/picker.js, which the board copies: a page that is not zoomed paints as before).
+- AT 1080p AND UNDER every element is where it was: positions and type sizes dumped before and after at 1920x1080, 1366x768 and 844x390 touch
+  differ only in the spinning quad drawing's frame of its animation.
+- Latency: none in flight; layout on a change of size. At 4K the titles on these pages are painted with up to four times the pixels, once.
+- Checked: together-shots gate, shelf, track; minigames-check fit, menu, tracks; check:steamlock; lint:preload pass. lint:shell has the same 7
+  with the same numbers.
+
 ## 2026-12-24, the bikes: rock at a rider's elbow (18:35Z)
 
 The rock of the copied hills was drawn with a boulder's planes, a yard across,
@@ -84230,6 +84306,138 @@ words on it (`furniture.js`, `pad`), a quad each in the banners' one draw, and n
 `skyInView` draws those the lens is on. One page with its clock stopped, the same view with all of them and with those in view, four hills, six ways each: the same
 picture to the pixel on 22 of 24. The other two are the first view on two hills, taken as the page was still settling. 9 to 23 thousand triangles
 fewer a frame. The covers and cards of all ten tracks are new, with the crowd's new hair in them.
+
+## 2026-12-24, The surf, the night's ninth round: a partner's mark with the lens's nose on it
+
+Looked at a whole heat page by page at two spots, 1080p and 768. The set up,
+the mark after a wave, a rival's wave and the results read well. Behind the
+results at Motu Mana the picture was half a word: the camera had come up to one
+of the two near partners' marks, which stand in the wave's way on purpose so
+that they are seen by whoever is surfing.
+
+Measured over a heat and the results after it, pictures with a near mark within
+fourteen metres of the lens and ahead of it: Motu Mana 11 in a rival's wave and
+49 behind the results, Foghorn Ledge 19 on the player's own and 42 behind the
+results. After: none at either.
+
+A near mark goes down under the water as the surf camera comes from 27 m to 15,
+and is up again when it has gone by (`SHY` in `src/maps/surf/fleet.js`). It is
+read ahead of the rider as it was. Only while the surf game has the lens: for a
+quad it stands, for a quad can fly into it. `check:surfsolids` holds both.
+
+LATENCY: two marks a spot, one square root each a picture and only while
+surfing. Nothing in free flight but one test of a flag a boat. No draw, no
+shader and no texture more. By reading, and not timed: it is under what the
+page's counters can tell.
+
+What went wrong: the first run of the measuring asked for four spots in one
+go and ran out of its time after one. Niho Nui and the rest were not measured,
+only held by the check, which ran on all nine.
+
+The same pages in short windows. In 1366 by 650, a small laptop's browser, the
+results had the goals under the buttons, and at 600 tall what the heat did as
+well: the page scrolls, but nothing says so. Under 720 px tall they stand
+beside the marks now, on a phone on its side too. Two rules of layout for a
+page that is only up between heats, so nothing for latency. A check in
+minigames-check surf holds it at three sizes. Left: a window of 640 by 360 with
+a mouse has the lesson over the corner of the score; phones that small have a
+layout of their own, and nobody was found to have such a window.
+
+## 2026-12-24, 19:41Z: drift, night rounds 25 to 27: a shadow aimed the wrong way, marks under the road, rags in the smoke
+
+- THE SHARP SHADOWS WERE BEHIND THE DRIVER, in every ride on the ground: drift, GT and the bikes. `src/maps/downhill/light.js` `aim` reads which way
+  the lens looks from its matrix, and at that moment the matrix was still the one the parked quad's lens had made: `lookAt` turns the camera and does
+  not write it. So the box lay the same way of the world however a driver went, 21.8 m behind the lens on Ryusei in the new check, and its far edge
+  cut their own car's shadow in half with a straight line. One line writes the matrix first. Now 23.2 m ahead.
+- With the box where it should be it can be smaller. `reach` takes how tall what is looked at stands, too, and the drift game asks 10 m to all sides
+  for a car on its own and 14 for two: the saw teeth along the car's long shadow are gone on High and small on Medium. A wider read was tried and put
+  a grain along the edge, and taken out again.
+- TYRE MARKS WENT UNDER THE ROAD. They were laid on the plane of the car: 7 to 17 of a hundred corners of them lay under the road on four tracks and
+  13 on Eifelwald Short, and what was left had corners cut off. `src/car/fx.js` `onRoad` asks the road itself (`roads`, given by the drift game; a
+  game that gives none has them as before). None now. A mark is begun as a brush begins one, thin and pale, over 2.4 m.
+- SMOKE: at the end of a long slide some of it is drawn out into long rags back along the road, instead of a row of round lumps. Its foot fades out
+  where the road is, on a bank and a hill too (`uWay` has the road's slope both ways), and its depth ends under the road: a hard straight foot and thin
+  ink outlines on the road are gone but for a stroke here and there.
+- What went wrong on the way: I first measured a third of the marks under the road, with a question that remembered another place; asked afresh it was
+  7 to 17 in a hundred. The slope on a bank had its sign turned round at first and made the outlines worse.
+
+Latency: none added, by proxies, no GPU here. Shadow map the same size; draws of a frame at Kirigaoka on High 79, 76, 82 against 81, 80, 84, triangles 3
+to 8 in a hundred fewer. Smoke coloured, of the screen: High 0.309 against 0.307, Low 0.133 against 0.142 and 0.077 against 0.078. The road is asked
+three times for a piece of a mark, some two hundred times a second at most, where the car itself asks four thousand.
+Checked on the tree joined with the release branch: `minigames-check` drive 72, drivecircuit 20 (one new: 1102 of 8554 under the road before), drivering
+12, gt 64, gtcrash (one new, fails before), downhill, ridetrack, `check:filmed` 54, lints quality, preload, frame, i18n, presets. Not run: `npm run verify`.
+
+## 2026-12-24 19:53Z, the drift game, rounds 28 and 29: the seat's mirrors, and the lesson on a small phone
+
+Mat's words: "keep critically reviewing your work and improving".
+
+- MIRRORS: from the seat the smoke in a mirror began as a row of white balls and ended as a flat white. It begins as a trail along both tyre lines now and
+  grows into lumps drawn one before another, standing on the road (`roadBehind` in `src/game/drift/cabin.js`).
+- THE LESSON CARD (`src/game/lesson.js`, all the ground games): on a phone of 667 by 375 its words ran out of the card and over Restart, and Skip lay under
+  it. Held in the card now, clear of every button, in drift, GT and the bikes. The slide's points and its verdict stand under the card, on a phone held
+  upright too, and the verdict keeps clear of the angle on a big screen.
+- What went wrong on the way: the rule that moved the verdict on a big screen beat the phones' own, and put it over the car there until the pictures of the
+  phones showed it.
+
+Latency: none added. The mirrors are drawn on the same canvas at the same times; the rest is the page's own style.
+Checked: `minigames-check` drivetouch (one new, fails before), gttouch, ridetouch; the joined tree's checks are in the hand over. Not run: `npm run verify`.
+
+## 2026-12-24, 19:47Z: the night's twenty third version on `test`
+
+5822dca7: the drift's round 24, GT round M, the map library above 1080p, the bikes' third piece with new covers, cards and nine films (board
+d1a4a4c). CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check ride, rideedges, rideloads, film, downhill, tracks, fit, menu, frontdoor,
+gttrack, surffilm, lesson-ride, gt, together-shots gate, shelf, track, downhill, lobby, check:downhill, check:logos, check:lists, check:steamlock,
+lint:quality; on 815627f2 also drive, drivetouch, drivecircuit, gtload, gtshots, gthours, gttouch, lesson-drift, lesson-gt, together-shots drift and
+gt, check:filmed, check:venues, check:loud. check:drive was stopped (40 minutes): no car's physics changed since it passed.
+LATENCY: on the real card a slow slide on Low takes 0.4 ms a frame, steady, where the two versions before it took 0.7 in four turns of five.
+
+## 2026-12-24 19:48Z: the games' pause names the track and speaks the pad (menus)
+
+The release thread, 19:30Z: "with a pad in the hand, the pause over a ground game still says the keyboard's keys on its hint line". Two causes. The foot line was only repainted when a page was drawn, so a pilot who put the keys down for the pad kept the keys' words until the next screen. And a ride is paused by its pad's Start, which the game reads itself, so the menu never heard the pad at all. The line is now `paintLegend()`, repainted when the hands change (`heard()`, called from the keys and from the pad), and `show('paused')` takes a real pad with a button still down as the pad's hands. A radio is not counted: a switch of its own reads as a button held.
+
+Seen while there: the bar over a game's pause said Paused above the card's own lettered Paused, and nothing on the page named the track. It now reads the game and the track (Downhill / Sakamichi Steps), and a filming round's pause on one of those tracks the same. A shelf of one in the library said "1 tracks".
+
+Checked with a faked pad on a downhill ride: Start pauses and the line reads A and B, a key turns it to Enter and Esc, the d-pad turns it back. minigames-check menu, afterpause, overpause, ride, film, controls, frontdoor pass; padnav-check, lint:preload, lint:i18n pass. Not checked: a real pad in a hand.
+
+Latency: none in flight. The foot line is not painted while flying.
+
+## 2026-12-24, 19:55Z: GT, night round N: a torn sky, a speed under a thumb, and a yellow flag for nothing
+
+- CLOUDS TORN TO SHREDS when the lens is close to a wall, on every circuit, in the film and with a quad, and the same on the bikes' tracks. There the
+  near plane comes down to a centimetre (`fpvNear`, `src/main.js`), one step of the depth buffer two kilometres out is then over twenty metres, and
+  the clouds stood fourteen in front of the dome. They stand eight steps in front of it now, whatever a step is (`polygonOffsetUnits`, in `skyOver`
+  and `heapsLast`). The new check draws the sky from both near planes on eleven tracks: 199 to 820 pixels differed on the base, none now.
+- HOW FAST, on the dash, had its first figure under the thumb and the horn of the wheel through any quick right hander. The gear, the speed and the
+  place are 18 of 384 to the right. Checked by asking what is between the eye and each figure, from the wheel straight to five degrees right and
+  fourteen left. My first check asked only with the wheel straight, and passed on the base too: it was no evidence until it turned the wheel.
+- YELLOW FLAG: CAR STOPPED AHEAD was shown for the ordinary queue into a first hairpin. A car is stopped after 1.2 seconds of it, not at once; one
+  facing the wrong way is still at once.
+- THE FILM'S SIDE CAMERA was so near that half the picture was one colour of paint. It stands half a metre further off: both wheels, the number and
+  the road.
+- LOOKED INTO AND LEFT: rivals at 15 to 25 km/h through the first hairpin of the first lap at Ardennes and Eifelwald Short, for two to four seconds a
+  car. One car alone takes them at 46. Each follower in a hairpin goes a little slower than the one before it (`driver.js`, `tight`), which adds up
+  over twelve, but with that eased or gone the queue was still there (1.4 to 2.6 s a car) and contacts went from 11 to as many as 29 in eight races.
+  It is twelve cars in one tight bend.
+- The random presser (`ride-monkey.js`) for 90 seconds on three circuits, and `ride-fuzz --game=gt` on nine: nothing broke.
+
+Latency: none. A fixed offset in the clouds' own draw, no draw or pass more; one number a car in the flag, asked ten times a second.
+Checked on the tree joined with the release branch: `minigames-check` gt, gtshots, gtfilm, gtquad, gttouch, gtwheel (one new), gtcrash, ride,
+`lint:preload`; before the join gtload (one new on eleven tracks) and `check:gt --map=gtring` 281 (one new). gtquad failed four times in nine, on this
+tree, on the release branch and on mine alone: it cut a take before the take had begun, which a slow frame after the pause lets happen. It waits
+for the take now and passed twice. "Resuming leaves the view clear" failed among those too, cause not found; it prints what was up from now on. Not
+run: `npm run verify`.
+
+## 2026-12-24, 20:00Z: GT, night round O: tyre lines on the road, and the drift cars' shadow fix looked at from a race
+
+- TYRE LINES AND RUTS LIE ON THE ROAD. They were laid on the plane of the car that made them. After eighty seconds of twelve cars, corners of them
+  under the road: Mount Banksia 1000 of 5380, Ryusei 350 of 4548, Eifelwald 365 of 5008, Golden Ridge 165 of 4990. With the drift cars' new
+  `fx.roads` given the race's own ground: 0, 3, 0 and 0. A new check in `minigames-check` gt counts them after a race.
+- The sharp shadow box, which lay behind the driver until the drift thread's fix in `light.js`, is 23 m ahead of the lens here. A race from the seat and
+  a hit at 45 m/s looked at on High: nothing wrong seen.
+
+Latency: none to see: two questions to the ground a line laid, only while a tyre lays one. A race of twelve is 0.33 to 0.52 ms of script a frame here with
+it and 0.44 to 0.53 without, which is the noise of this machine.
+Checked on the tree joined with the release branch: `minigames-check` gt (one new), gtshots, gtcrash, gtfilm, `lint:preload`. Not run: `npm run verify`.
 
 **19:35Z, the bikes: two things found by looking again.** THE VIEW IN A BEND. The lens looks round a corner so that the way out of a hairpin is in the picture
 (`swing` in ride.js), and it did so by nearly as much in an open bend that hides nothing: 17 degrees at Raijin Ridge's long right hander. The bike was leaning

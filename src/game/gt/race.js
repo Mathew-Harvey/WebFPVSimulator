@@ -373,7 +373,7 @@ export class Race {
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
-      off: 0, hits: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0, free: 0, freeT: 0, backs: 0, told: false,
+      off: 0, hits: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0, free: 0, freeT: 0, backs: 0, told: false, slowAt: null,
       ...c,
     };
     /* when it went by each fifty metres of the race, the last 256 of them */
@@ -1079,7 +1079,9 @@ export class Race {
   /*
    * THE FLAGS, for whoever is at the wheel: 'blue' when somebody a lap ahead
    * is close behind and wants by, 'yellow' when a car is stopped or facing the
-   * wrong way on the road ahead, or nothing. Asked ten times a second.
+   * wrong way on the road ahead, or nothing. Asked ten times a second. (Stopped
+   * is for a second and more: twelve cars into a hairpin on the first lap are
+   * as slow for a moment, one after another, and that is no yellow flag.)
    */
   flagFor(c) {
     if (this.practice || this.phase !== 'race' || c.done || !(this.clock > 8)) {
@@ -1096,7 +1098,12 @@ export class Race {
       if (g > 4 && g < 60 + c.speed * 3) {
         const e = o.at.i;
         const along = o.hx * R.hx[e] + o.hz * R.hz[e];
-        if ((o.speed < 7 || along < 0.2) && Math.abs(o.d) < R.half[e] + 2.5) {
+        if (o.speed >= 7) {
+          o.slowAt = null;
+        } else if (o.slowAt === null || o.slowAt > this.clock) {
+          o.slowAt = this.clock;
+        }
+        if ((along < 0.2 || (o.slowAt !== null && this.clock - o.slowAt > 1.2)) && Math.abs(o.d) < R.half[e] + 2.5) {
           return 'yellow';
         }
       } else if (g < 0 && g > -55 && o.dist - c.dist > L * 0.5 && o.speed > c.speed - 6) {

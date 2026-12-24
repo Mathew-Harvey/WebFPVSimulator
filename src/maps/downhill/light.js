@@ -761,6 +761,11 @@ export function heapsLast(scene, camera, turn = 0) {
     const m = o.material;
     o.renderOrder = 4;
     m.vertexShader = m.vertexShader.replace(/gl_Position = projectionMatrix \* (\w+);/, (all, at) => `gl_Position = projectionMatrix * vec4( ${at}.xyz * ( ${(camera.far * 0.545).toFixed(1)} / length( ${at}.xyz ) ), 1.0 );`);
+    /* (a few of the depth's own steps in front of it: with the lens beside a
+     * wall a step out there is twenty metres, and the two came through each
+     * other in shreds) */
+    m.polygonOffset = true;
+    m.polygonOffsetUnits = -8;
     m.needsUpdate = true;
     o.parent.rotation.y = turn;
   });
@@ -1120,6 +1125,7 @@ export function lightOf(map, renderer, opts) {
 
   let half = 0;
   let ahead = 0;
+  let over = NEAR_OVER;
   /*
    * A LOW SUN SEES THE GROUND FROM THE SIDE. Sixty metres of road are twelve
    * high in a sun ten degrees up, and the square map spent the rest of itself
@@ -1132,19 +1138,21 @@ export function lightOf(map, renderer, opts) {
    */
   const lowBox = () => {
     const cam = sun.shadow.camera;
-    cam.top = opts.floor ? Math.min(half, half * toSun.y + NEAR_OVER) : half;
+    cam.top = opts.floor ? Math.min(half, half * toSun.y + over) : half;
     cam.bottom = -cam.top;
     cam.updateProjectionMatrix();
   };
   /* How far the near map goes to all sides and how far ahead of what is
    * followed its middle is, m. As many texels whatever it is, so a smaller
-   * one is a sharper one for nothing. */
-  const reach = (to = opts.nearHalf || NEAR_HALF, on = opts.nearAhead || NEAR_AHEAD) => {
+   * one is a sharper one for nothing. `tall` is how far over the ground what
+   * is looked at in it stands. */
+  const reach = (to = opts.nearHalf || NEAR_HALF, on = opts.nearAhead || NEAR_AHEAD, tall = NEAR_OVER) => {
     ahead = on;
-    if (!near || half === to) {
+    if (!near || (half === to && over === tall)) {
       return;
     }
     half = to;
+    over = tall;
     const cam = sun.shadow.camera;
     cam.left = -half;
     cam.right = half;
@@ -1325,6 +1333,11 @@ export function lightOf(map, renderer, opts) {
       if (walks) {
         walks.step(renderer, camera);
       }
+      /* the way it looks NOW. lookAt leaves the matrix as it was before it, and
+       * before it a ride's lens has been the parked quad's: the box lay to one
+       * side of the world whichever way a driver went, as often as not behind
+       * them, and its far edge cut their car's shadow in half */
+      camera.updateMatrixWorld();
       const e = camera.matrixWorld.elements;
       const l = Math.sqrt(e[8] * e[8] + e[10] * e[10]);
       const k = l > 0.2 ? ahead / l : 0;

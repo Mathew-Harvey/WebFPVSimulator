@@ -741,6 +741,14 @@ export function wallMeshes(B, C, cel, worn, low, sharp, sell = { list: [], art: 
     }
     if (!theirs.length) {
       lay(cellOf(p.print), -p.w / 2, p.w / 2);
+      if (p.post) {
+        /* one on a post of its own is seen from behind too, and is steel there:
+         * it was the same number the wrong way round */
+        const u = cellOf('post');
+        const at = (l, y) => [p.x - fx * 0.02 + rx * l, y, p.z - fz * 0.02 + rz * l];
+        const w = p.w / 2;
+        quad(into, [at(w, p.y - h), at(-w, p.y - h), at(-w, p.y + h), at(w, p.y + h)], [[-fx, 0, -fz]], [[u.u0, u.v0], [u.u1, u.v0], [u.u1, u.v1], [u.u0, u.v1]]);
+      }
       continue;
     }
     let l = -p.w / 2;

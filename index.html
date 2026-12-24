@@ -2851,6 +2851,13 @@
       #ui.on-grown :is(.frame-top, .frame-bot, .music-dock, .bug-chip),
       .is-riding :is(.frame-top, .frame-bot, .music-dock, .bug-chip) { zoom: var(--ui-k, 1); }
       .screen-title.is-gate { --bar-bot: calc(44px * var(--ui-k, 1)); }
+      /* The map library, Fly solo's maps and tracks and the picker that Host
+         a room opens, grows the same way, and so does a track's own page,
+         Before you fly. */
+      .screen-courses > :is(.room-picker, .board-note, .menu-stage),
+      .screen-launch > * { zoom: var(--ui-k, 1); }
+      /* the page leaves its grown bars that much more */
+      .screen-courses, .screen-launch { --bar-top: calc(48px * var(--ui-k, 1)); --bar-bot: calc(52px * var(--ui-k, 1)); }
       .gate-cards {
         --gc-ink: #0b1116;
         --gc-paper: #f7f0dc;
@@ -3241,6 +3248,16 @@
         .surf-hud .surf-res { width: min(600px, calc(100vw - 130px)); padding-bottom: 0; }
         .surf-res .surf-rows { font-size: 13px; line-height: 1.45; margin: 3px 0 4px; padding-top: 3px; }
         .surf-res .gs-facts { margin: 5px 0; }
+      }
+      /* a window that is not tall enough for all of it, which is most small
+         laptops: what the heat did goes beside the marks and not under the
+         buttons, where nobody saw it */
+      @media (max-height: 720px) and (min-width: 740px) {
+        .surf-hud .surf-res { width: min(770px, calc(100vw - 130px)); }
+        .surf-res:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 28px; align-content: start; align-items: start; }
+        .surf-res > * { grid-column: 1; } .surf-res > .gs-tag { justify-self: start; }
+        .surf-res > .gs-facts { grid-column: 2; grid-row: 2 / span 2; margin: 6px 0 0; flex-wrap: wrap; gap: 6px 16px; } .surf-res > .surf-goals { grid-column: 2; grid-row: 4 / span 6; margin-top: 8px; }
+        .surf-res > .gs-foot { grid-column: 1 / -1; }
       }
       .surf-wipe { position: absolute; inset: 0; --w: 0; }
       .surf-wipe { overflow: hidden; }

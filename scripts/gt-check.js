@@ -1680,6 +1680,8 @@ async function counts() {
     race.events.length = 0;
     const none = race.flagFor(c);
     const o = at('x', c.s + 60, 0);
+    const slow = race.flagFor(c);
+    race.clock += 1.5;
     const yellow = race.flagFor(c);
     at('x', c.s + 60, 55);
     const quick = race.flagFor(c);
@@ -1687,6 +1689,7 @@ async function counts() {
     const blue = race.flagFor(c);
     o.dist = c.dist - 30;
     const same = race.flagFor(c);
+    check('nor for one that is slow for a moment, as every car is in a hairpin full of them', slow === '', slow || '-');
     check('yellow for a car stopped ahead, blue for one a lap up behind, and neither for a race', none === '' && yellow === 'yellow' && quick === '' && blue === 'blue' && same === '', [none || '-', yellow, quick || '-', blue, same || '-'].join(' '));
   }
   /* off with all four in a race says the lap is gone, once */

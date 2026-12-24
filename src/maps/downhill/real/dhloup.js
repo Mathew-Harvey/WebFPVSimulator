@@ -45,19 +45,21 @@ const ROUND = [];
 for (let i = 0; i < 28; i += 1) {
   /* blunter than a round, or a long one ends in a point */
   const [u, v] = [Math.cos(i * 0.224399), Math.sin(i * 0.224399)];
-  ROUND.push([Math.sign(u) * Math.abs(u) ** 0.7, Math.sign(v) * Math.abs(v) ** 0.7]);
+  ROUND.push([Math.sign(u) * Math.abs(u) ** 0.86, Math.sign(v) * Math.abs(v) ** 0.86]);
 }
 function puddle(B, K, s, d, len, wide) {
   const { R } = K;
-  const [a, b] = [R.range(0.08, 0.2), R.range(0, 6)];
-  /* the wet earth round it, the water, and the light in a part of it: each
-   * one shape, its edge in and out as a hand would draw it */
-  for (const [m, k, up, ds, dd] of [['dhPuddleEdge', 1.16, 0.02, 0, 0], ['dhPuddle', 1, 0.028, 0, 0], ['dhPuddleLit', 0.46, 0.034, len * 0.22, wide * 0.18]]) {
+  const [a, b] = [R.range(0.1, 0.2), R.range(0, 6)];
+  /* the wet earth round it, the water, and the sky in it as two strokes: each
+   * one shape, its edge in and out as water finds the low places. Long and
+   * smooth with a rim all round, one was a surfboard left on the trail */
+  for (const [m, k, kd, up, ds, dd] of [['dhPuddleEdge', 1.1, 1.1, 0.02, 0, 0], ['dhPuddle', 1, 1, 0.028, 0, 0], ['dhPuddleLit', 0.42, 0.11, 0.034, len * 0.16, wide * 0.3], ['dhPuddleLit', 0.2, 0.08, 0.034, -len * 0.2, wide * 0.06]]) {
     const c = under(K, s + ds, d + dd, up);
+    const lit = kd < 0.5 ? 0 : 1;
     const out = ROUND.map(([u, v], i) => {
       const t = i * 0.224399;
-      const w = (1 + a * Math.sin(t * 3 + b) + 0.09 * Math.sin(t * 5 + b * 2) + (k === 1 ? 0 : 0.05 * Math.sin(t * 7 + b * 3))) * k;
-      return under(K, s + ds + u * w * len, d + dd + v * w * wide, up);
+      const w = 1 + lit * (a * Math.sin(t * 2 + b) + 0.12 * Math.sin(t * 3 + b * 1.7) + 0.075 * Math.sin(t * 5 + b * 2.3) + (k === 1 ? 0 : 0.03 * Math.sin(t * 7 + b * 3)));
+      return under(K, s + ds + u * w * k * len, d + dd + v * w * kd * wide, up);
     });
     const pos = [];
     for (let i = 0; i < out.length; i += 1) {
@@ -76,8 +78,11 @@ function runs(B, K, s0, s1, d) {
   let off = d;
   const most = Math.max(0.2, K.course.halfAt((s0 + s1) / 2) - 0.5);
   for (let s = s0; s <= s1; s += 0.45) {
+    /* it wanders, swells and thins, and starts and ends in a point: at one
+     * width with square ends it was a length of blue tape */
     off = Math.max(-most, Math.min(most, off + R.range(-0.07, 0.07)));
-    const w = R.chance(0.22) ? 0.004 : R.range(0.012, 0.042);
+    const thin = R.chance(0.22) ? 0.4 : R.range(0.7, 1.15);
+    const w = 0.003 + 0.034 * thin * Math.min(1, (s - s0) / 1.6, Math.max(0, s1 - 0.45 - s) / 1.6) * (0.75 + 0.25 * Math.sin(s * 2.1 + d * 9));
     const q = [under(K, s, off + w, 0.026), under(K, s, off - w, 0.026)];
     if (was) {
       pos.push(...was[0], ...q[1], ...q[0], ...was[0], ...was[1], ...q[1]);
@@ -85,40 +90,6 @@ function runs(B, K, s0, s1, d) {
     was = q;
   }
   B.raw('dhPuddle', pos);
-}
-
-/* AN UMBRELLA over somebody: eight ribs, two colours by turns, a stick. */
-const EIGHT = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
-const PAIRS = [['dhRed', 'dhRed'], ['dhYellow', 'dhWhite'], ['dhTeal', 'dhTeal'], ['dhNavy', 'dhWhite'], ['dhOrange', 'dhOrange'], ['dhRed', 'dhWhite'], ['dhWhite', 'dhWhite'], ['dhPurple', 'dhPurple']];
-function umbrella(B, R, x, y, z) {
-  const two = R.pick(PAIRS);
-  const r = R.range(0.52, 0.62);
-  const [tx, tz] = [R.range(-0.08, 0.08), R.range(-0.08, 0.08)];
-  const h = y + R.range(1.98, 2.1);
-  const top = [x + tx, h + 0.24, z + tz];
-  EIGHT.forEach(([a, b], i) => {
-    const [c, d] = EIGHT[(i + 1) % 8];
-    const p = [x + a * r, h - (a * tx + b * tz) * 1.6, z + b * r];
-    const q = [x + c * r, h - (c * tx + d * tz) * 1.6, z + d * r];
-    B.raw(two[i % 2], [...top, ...q, ...p, ...top, ...p, ...q]);
-  });
-  B.dress(() => B.cyl('dhIron', [x + 0.14, y + 1.05, z + 0.08], top, 0.012, 4));
-}
-
-/* A PONCHO: a cape from the neck to the knee. */
-const CAPES = ['dhYellow', 'dhTeal', 'dhRed', 'dhPlasterBlue', 'dhOrange', 'dhLime'];
-function poncho(B, R, x, y, z) {
-  const m = R.pick(CAPES);
-  const pos = [];
-  EIGHT.forEach(([a, b], i) => {
-    const [c, d] = EIGHT[(i + 1) % 8];
-    const at = (u, v, r, up) => [x + u * r, y + up, z + v * r];
-    const [p0, q0] = [at(a, b, 0.13, 1.47), at(c, d, 0.13, 1.47)];
-    const [p1, q1] = [at(a, b, 0.29, 1.3), at(c, d, 0.29, 1.3)];
-    const [p2, q2] = [at(a, b, 0.37, 0.6), at(c, d, 0.37, 0.6)];
-    pos.push(...p0, ...q1, ...p1, ...p0, ...q0, ...q1, ...p1, ...q2, ...p2, ...p1, ...q1, ...q2);
-  });
-  B.raw(m, pos);
 }
 
 export const SPEC = {
@@ -131,6 +102,7 @@ export const SPEC = {
   flights: flights.map(([a, b, h]) => [a > LEAP - 3 && a < LEAP ? LEAP : a, b, h]),
   seed: 53,
   finish: 1660,
+  rain: true,
 
   /* wet clay everywhere, and what is hard is only wet */
   ground: [
@@ -307,7 +279,7 @@ export const SPEC = {
       const k = slope(s);
       if (k < 0.2 && k > -0.1 && course.groundAt(s) !== 'rock') {
         const h = course.halfAt(s);
-        puddle(B, K, s, R.range(-0.6, 0.6) * h, R.range(0.6, 1.7), R.range(0.16, 0.4));
+        puddle(B, K, s, R.range(-0.6, 0.6) * h, R.range(0.5, 1.15), R.range(0.3, 0.62));
       } else if (k > 0.3) {
         const len = R.range(3.5, 8);
         for (const d of [-0.35, 0.2]) {
@@ -322,8 +294,8 @@ export const SPEC = {
       F.fence(B, K, a, b, side, 0.75, { net: true, h: 1.3, rails: 1 });
     }
 
-    /* THE CROWD, in the rain: on everything flat enough to stand on, under
-     * whatever they brought */
+    /* THE CROWD, in the rain: on everything flat enough to stand on, in
+     * capes and under umbrellas (../crowd.js) */
     const nr = {};
     const flat = (x, z, y) => [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]].every(([i, j]) => Math.abs(ground.floor(x + i, z + j) - y) < 0.42);
     for (const [s0, s1, share, rows] of [[12, 32, 0.3, 1], [182, 246, 0.45, 2], [348, 440, 0.36, 2], [450, 462, 0.5, 2], [664, 700, 0.45, 2], [765, 828, 0.36, 2], [1142, 1158, 0.4, 1], [1258, 1330, 0.28, 2], [1348, 1396, 0.5, 2], [1478, 1600, 0.34, 2], [1604, 1652, 0.5, 3]]) {
@@ -345,12 +317,5 @@ export const SPEC = {
         }
       }
     }
-    B.people.forEach((q, i) => {
-      if (i % 5 < 2) {
-        umbrella(B, R, q.x, q.y, q.z);
-      } else if (i % 5 < 4) {
-        poncho(B, R, q.x, q.y, q.z);
-      }
-    });
   },
 };

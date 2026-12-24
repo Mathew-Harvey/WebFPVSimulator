@@ -789,6 +789,7 @@ for (const id of HILLS_ASKED) {
   let was = 0;
   let n = 0;
   let before = null;
+  const drop = [];
   const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   for (let t = 0; m.s < c.finishS && t < 420; t += RIDE_STEP) {
     riderSticks(m, 0.8, st);
@@ -819,9 +820,12 @@ for (const id of HILLS_ASKED) {
       KEEPS.forEach((k) => {
         p[k] = S[k];
       });
-      pose(bones, p, m.bar * 0.3, 0);
+      pose(bones, p, -m.bar * 0.3, 0);
       for (const s of ['R', 'L']) {
         seen.limb = Math.max(seen.limb, Math.abs(far(jointNow(`thigh${s}`), jointNow(`shin${s}`)) - THIGH), Math.abs(far(jointNow(`upper${s}`), jointNow(`fore${s}`)) - UPPER), far(jointNow(`shin${s}`), jointNow(`foot${s}`)) - SHIN - SOLE, far(jointNow(`fore${s}`), jointNow(`hand${s}`)) - FORE - PALM);
+      }
+      for (const s of ['R', 'L']) {
+        drop.push(Math.asin(Math.max(-1, Math.min(1, (jointNow(`upper${s}`)[1] - jointNow(`fore${s}`)[1]) / UPPER))) * 57.3);
       }
       seen.wheel = Math.max(seen.wheel, Math.abs(jointNow('wheelF')[1] - 0.37 - S.front), Math.abs(jointNow('wheelR')[1] - 0.37 - S.rear));
       seen.odd += bones.some((v) => !Number.isFinite(v)) ? 1 : 0;
@@ -834,6 +838,10 @@ for (const id of HILLS_ASKED) {
   check(`${id}: both ends use what travel they have, and are not on their stops`, seen.fork > 0.8 && seen.shock > 0.8 && seen.deep / n < 0.02, `${say} in ${n}`);
   check(`${id}: a wheel on the ground is never in it, and is drawn where it is`, seen.sunk < 1e-6 && seen.wheel < 0.03);
   check(`${id}: the body stays on the bike, and no arm or leg changes length`, seen.body < 0.7 && seen.limb < 0.02 && seen.jump < 6 && seen.odd === 0);
+  /* the elbows were out level with the shoulders, which is a scarecrow */
+  drop.sort((a, b) => a - b);
+  const hangs = [0.05, 0.5].map((q) => drop[Math.floor(q * drop.length)]);
+  check(`${id}: the arms hang from the shoulders to the bars, and never stand out from them`, hangs[0] > 2 && hangs[1] > 20, `an upper arm ${hangs[1].toFixed(0)} degrees under level, ${hangs[0].toFixed(0)} at the least`);
 }
 {
   /*

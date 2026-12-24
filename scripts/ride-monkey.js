@@ -1,0 +1,211 @@
+/*
+ * ride-monkey.js: a hand that does not know what it is doing, in each of the
+ * games on the ground.
+ *
+ *   node scripts/ride-monkey.js                    npm run check:monkey
+ *   node scripts/ride-monkey.js --map=gtring --seed=7 --s=60
+ *
+ * WHY THIS EXISTS. Every other check of these games does one thing at a time
+ * and in the order it was meant to be done in. The bug sweep of 2026-12-24
+ * found that what was left broke between two things that are each right: a
+ * page over a pause, a pause over a film, Start again on a results page that
+ * is still counting. So this presses whatever there is to press: the keys the
+ * games know, the pause's own rows, and any button that is on the glass, on
+ * after another, from a seed, so a run that finds something can be had again.
+ *
+ * WHAT IT HOLDS THEM TO, after every press: no error on the page, no frame
+ * that faulted, a camera that is somewhere. And at the end that whatever is
+ * up can be got out of by a player who only knows Escape and Leave, with
+ * nothing of the game left behind on the menu.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openPage } from '../tests/lib/page.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (name, or) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || `--${name}=${or}`).slice(name.length + 3);
+const MAPS = arg('map', 'gtring,drhoshi,dhsteps,surf').split(',');
+const SECONDS = Number(arg('s', 45));
+const SEED = Number(arg('seed', 1));
+
+const sleep = (ms) => new Promise((r) => {
+  setTimeout(r, ms);
+});
+let failed = 0;
+function check(name, ok, detail = '') {
+  console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
+  failed += ok ? 0 : 1;
+}
+
+/* mulberry32, so that a seed is a run */
+function dice(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const HOLD = ['KeyW', 'KeyA', 'KeyD', 'KeyS', 'Space', 'KeyQ', 'KeyE', 'ShiftLeft'];
+const PRESS = ['KeyV', 'KeyM', 'KeyL', 'KeyC', 'KeyG', 'KeyR', 'KeyT', 'KeyB', 'KeyH', 'KeyX', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Escape', 'Escape'];
+const LOW = "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, airframe: '5inch', airframeAsked: true, sound: true })); window.open = () => null;";
+
+/* What there is to click: a button that can be seen and is on top, and none
+ * that leaves for another site or for the menu, which is the end's to do. */
+const BUTTONS = `[...document.querySelectorAll('button')].filter((b) => {
+  if (b.disabled || /Leave|Steam|Report|Back to the menu|Fly your quad|Change|Builder|feedback/i.test(b.textContent)) return false;
+  const r = b.getBoundingClientRect();
+  if (r.width < 8 || r.height < 8) return false;
+  const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return Boolean(at && (at === b || b.contains(at)));
+})`;
+
+async function monkey(map) {
+  const roll = dice(SEED * 1000 + map.length * 31 + map.charCodeAt(map.length - 1));
+  const any = (list) => list[Math.floor(roll() * list.length)];
+  const did = [];
+  const say = [];
+  const note = (name, ok, detail) => say.push([name, ok, detail]);
+  const page = await openPage({ root: ROOT, width: 844, height: 420, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch&unlock=1`, seed: [LOW] });
+  const ev = (body) => page.evaluate(`(async()=>{${body}})()`);
+  const errors = () => page.errors.filter((e) => !/api\/|ERR_CONNECTION_REFUSED|ERR_FAILED|Failed to load resource|WebSocket/.test(e));
+  const key = async (code, ms) => {
+    const letter = /^Key([A-Z])$/.exec(code);
+    const info = { code, key: letter ? letter[1].toLowerCase() : (code === 'Space' ? ' ' : code.replace(/(Left|Right)$/, (m) => (code.startsWith('Arrow') ? m : ''))) };
+    info.windowsVirtualKeyCode = letter ? letter[1].charCodeAt(0) : {
+      Space: 32, Enter: 13, Escape: 27, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ShiftLeft: 16,
+    }[code];
+    await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...info }, page.sessionId);
+    await sleep(ms);
+    await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...info }, page.sessionId);
+  };
+  /* in the game, with the loading page gone; and what sends it to the menu
+   * from here is written down, for a run that ends there by itself */
+  const arrive = async () => {
+    await page.until("window.__ride && window.__ride() && getComputedStyle(document.getElementById('loading')).display === 'none'", 170000);
+    await ev("const u = window.__ui; if (u.told) { return 1; } u.told = true; const was = u.act; u.act = function act(a, ...r) { if (a === 'title') { window.__sent = `${this.screen}: ${new Error('sent').stack.split('\\n').slice(2, 7).map((l) => l.trim().replace(/https?:\\S*\\/src/, 'src')).join(' < ')}`; } return was.call(this, a, ...r); }; return 1;");
+  };
+  try {
+    await arrive();
+    let end = Date.now() + SECONDS * 1000;
+    let lost = 0;
+    let loads = 0;
+    let bad = '';
+    while (Date.now() < end && !bad) {
+      const at = roll();
+      if (at < 0.42) {
+        const k = any(HOLD);
+        did.push(`${k}~`);
+        await key(k, 120 + Math.floor(roll() * 900));
+      } else if (at < 0.72) {
+        const k = any(PRESS);
+        /* Escape on the set up page is its way out to the menu, which is the
+         * end of the run: what it does with a page over that one is not */
+        if (k !== 'Escape' || !await ev("return Boolean(document.querySelector('.gs.is-setup')) && !document.querySelector('.ct, .gl, .fs');")) {
+          did.push(k);
+          await key(k, 40);
+        }
+      } else {
+        const pick = roll();
+        const what = await ev(`const u = window.__ui;
+          if (u.screen === 'paused' && ${pick} < 0.6) {
+            const L = u.items().filter((i) => i.action && /^(ride-|resume)/.test(i.action));
+            const it = L[Math.floor(${roll()} * L.length)];
+            if (it) { u.act(it.action); return 'row ' + it.action; }
+          }
+          const B = ${BUTTONS}; const b = B[Math.floor(${roll()} * B.length)];
+          if (!b) { return ''; }
+          const says = b.textContent.trim().slice(0, 24); b.click(); return 'button ' + says;`);
+        if (what) {
+          did.push(what);
+        }
+        await sleep(120);
+      }
+      const s = await ev(`const c = window.__shell ? window.__shell.camera : null; const f = window.__frameFault;
+        return { screen: window.__ui.screen, ride: Boolean(window.__ride()), fault: f ? f.message + ' ' + (f.stack || '').split('\\n').slice(0, 4).join(' ') : '', cam: !c || Number.isFinite(c.position.x + c.position.y + c.position.z + c.quaternion.w) };`);
+      if (s.fault || !s.cam || errors().length) {
+        bad = s.fault || (s.cam ? errors().slice(0, 2).join(' | ') : 'the camera is nowhere');
+      } else if (s.screen === 'title') {
+        /* another track is another load, and has to arrive as the first did */
+        if (await ev("return !window.__ui.told || getComputedStyle(document.getElementById('loading')).display !== 'none';")) {
+          did.push(`(to ${await ev("return new URLSearchParams(window.location.search).get('map');")})`);
+          loads += 1;
+          const from = Date.now();
+          await arrive();
+          end += Date.now() - from;
+          continue;
+        }
+        /* a way out that was pressed by its name is a way out */
+        did.push('(out)');
+        if (!await ev("return /pageShell.leave|paused|results/.test(window.__sent || '');")) {
+          bad = `it was put out on the menu (${await ev('return window.__sent || "";')})`;
+        }
+        break;
+      } else if (!s.ride) {
+        /* off the bike or out of the car: back on, or back in */
+        lost += 1;
+        did.push('(back in)');
+        await ev("const u = window.__ui; if (u.screen === 'paused') { u.act('resume'); } if (u.screen === 'flight') { u.onRide('start'); } return 1;");
+        await sleep(500);
+      }
+    }
+    note(`${did.length} presses and nothing broke`, !bad, bad ? `${bad} AFTER ${did.slice(-24).join(', ')}` : `${lost} times out and back in, ${loads} other tracks`);
+    if (!bad) {
+      /* and out: Escape until the pause is up, then its Leave. From the set
+       * up page Escape is out by itself. */
+      let out = false;
+      for (let i = 0; i < 14 && !out; i += 1) {
+        out = await ev("const u = window.__ui; if (u.screen === 'title') { return true; } if (u.screen !== 'paused') { return false; } const it = u.items().find((r) => r.label === 'Leave' || r.action === 'title'); if (!it || document.querySelector('.ct, .gl, .fs')) { return false; } u.act(it.action); return true;");
+        if (!out) {
+          await key('Escape', 40);
+          await sleep(500);
+        }
+      }
+      note('Escape comes to a way out', out, out ? '' : await ev("return `${window.__ui.screen} ${[...document.body.classList].join(' ')} ${window.__sent || ''}`;"));
+      if (out) {
+        await sleep(1500);
+        const s = await ev("const u = window.__ui; return { screen: u.screen, ride: Boolean(window.__ride()), body: [...document.body.classList].filter((c) => /^is-(riding|gt|driving|film|lists)$/.test(c)).join(' '), over: Boolean(u.overPage), left: document.querySelectorAll('.ct, .gl, .fs, .gs').length };");
+        note('the menu is up with nothing of the game left on it', s.screen === 'title' && !s.ride && !s.body && !s.over && !s.left, JSON.stringify(s));
+      }
+      note('and still no error', errors().length === 0, errors().slice(0, 2).join(' | '));
+    }
+  } catch (e) {
+    note('it ran to its end', false, `${e.message.slice(0, 300)} AFTER ${did.slice(-12).join(', ')}`);
+  } finally {
+    await page.close();
+  }
+  console.log(`monkey: ${map}, seed ${SEED}, ${SECONDS} s`);
+  for (const [name, ok, detail] of say) {
+    check(name, ok, detail);
+  }
+}
+
+/* two at a time: four pages drawing at once on a small machine are four slide
+ * shows, and a press nobody could have made in time */
+const todo = [...MAPS];
+await Promise.all([0, 1].map(async () => {
+  while (todo.length) {
+    await monkey(todo.shift());
+  }
+}));
+console.log(failed ? `\n${failed} failed` : '\nall passed');
+process.exit(failed ? 1 : 0);

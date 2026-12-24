@@ -82959,3 +82959,28 @@ where there should be one, because the box the bikes' pop ups are painted in sta
 goes at once now, and rideedges passes. Timed on a real card on 69116a81: drift has no frame over 30 ms from Enter to 45 s (11 of 12
 fresh runs, one 89 ms not traced); GT none when Race is pressed after three seconds, one of 115 to 176 ms behind the start lights when it is
 pressed at once (a shader linked; being named). Latency: as the parts' own entries say, the bikes lower.
+
+## 2026-12-24, drifting, the night's second round, second half
+
+Mat, 11:53Z: "keep interating all night and keep making it better". Worst first, from pictures of every car's seat and of the long
+tracks, with the two things the release thread still saw.
+
+- THE ROAD BETWEEN THE BENDS was one grey from fence to fence. The picture of the rubber (src/maps/gtring/rubber.js) now has what
+  a season leaves on a straight as well: long pairs of tyre lines, short black pairs of somebody who stopped or set off, and
+  cracks run over with tar. Port Calista has trenches dug along it and filled, in a tar that can be told from the old. All eight.
+- THE DRIVER'S OWN CLOUD hangs. One puff in three of a real slide stays about twice as long, not on Low, so it is there on the
+  way back past it and in the replay. Behind the car it ends in rags (eaten from its edges) and not in a round ball, and is whiter.
+- INSIDE A CLOUD every puff near by had a dirty ring: High's shade in corners took two puffs for a corner. veil.js keeps it off
+  smoke as it keeps the pen off. And the cloud the lens is in lay behind what was within a hand of the lens; it lies over it now.
+- THE SEAT. The mirrors show the smoke of the slide (four drawings on one picture, moved to and not made) and the trees of the
+  place, which were green in a red wood. The map lay over the mirror; it is on a plate over the passenger's side. The V8's scoop
+  was a plain beige box in the middle of the view: it falls away to the back, dark, with a stripe, a plate and its bolts.
+
+What went wrong: the first rags cost a fifth more to colour in, and were let go sooner till they cost what it did. The first cracks
+were rows of dashes, because a line that steps aside by more than its width comes apart.
+
+Latency: no draw, pass or texture fetch is added. Smoke coloured in, behind the driver, 0.06 to 0.15 of the screen against 0.06 to
+0.19 at round one, by proxy. The mirrors' picture is 768 square where it was 768 by 192, sent once behind the set up page. No GPU here.
+
+Checked: check:venues 80, check:filmed 35, minigames-check drive 61, drivesound 17, drivetouch 18, drivecircuit 17, gt 61, gtfilm 27,
+tracks 67, lint:preload, lint:i18n. verify was not run: nothing in the plant, the module or the build is touched.

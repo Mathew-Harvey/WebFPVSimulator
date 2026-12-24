@@ -668,7 +668,10 @@ const CSS = `
 .ride-hud.is-bike.is-taught .ride-flash { top: 24%; }
 @media (max-height: 480px) { .surf-learn.is-lesson { right: 302px; max-width: calc(100vw - 524px); } .surf-learn.is-lesson .surf-ring b { max-width: 84px; }
   /* (what a slide is worth, small between the card and the car: at its own size it lay on the car) */
-  .dr.is-taught .dr-slide { top: 88px; transform: scale(.5); } }
+  .dr.is-taught .dr-slide { top: 103px; transform: scale(.5); } .dr.is-taught .dr-flash { top: 168px; } .dr.is-taught .dr-deg { display: none; } }
+/* a small phone has less than the words need between the score and Restart: they ran out over both buttons, and Skip lay under one of them */
+@media (max-height: 480px) and (max-width: 780px) { .surf-learn.is-lesson { gap: 8px; max-width: calc(100vw - 432px); padding: 4px 8px 4px 5px; } .surf-learn.is-lesson .surf-learn-says { font-size: 13px; line-height: 1.12; } .surf-learn.is-lesson .surf-ring b { max-width: 60px; font-size: 13px; } .surf-learn.is-lesson .surf-dots { gap: 3px; } .surf-learn.is-lesson .surf-dots i { width: 13px; height: 13px; } .surf-learn.is-lesson .surf-dots i.is-done::after { width: 5px; height: 8px; border-width: 0 2px 2px 0; } .surf-learn.is-lesson .surf-ring { min-width: 46px; height: 46px; padding: 4px; } .surf-learn.is-lesson .surf-skip { font-size: 12px; margin-left: auto; padding: 5px 0; } 
+  .gt.is-taught .gt-tower { display: none; } .gt.is-taught .gt-slip { top: 92px; } .ride-hud.is-bike.is-taught .ride-top { top: 82px; } }
 @media not all and (pointer: coarse) { @media (max-width: 760px) and (min-height: 481px) { .gt.is-taught .gt-tower { display: none; } } }
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 700px) {
   .surf-learn.is-lesson { top: 62px; left: 12px; right: 16px; transform: none; max-width: none; }
@@ -676,7 +679,7 @@ const CSS = `
   .gt.is-taught .gt-tower, .dr.is-taught .dr-map { display: none; }
   .gt.has-touch.is-taught .gt-slip { top: 166px; } .gt.has-touch.is-taught .gt-lights { top: 324px; }
   .gt.is-taught .gt-note { top: 246px; } .gt.is-taught .gt-flag { top: 290px; } .gt.is-taught .gt-delta { top: 336px; } .gt.is-taught .gt-call { top: 300px; }
-  .dr.is-taught .dr-score, .dr.is-taught .dr-dial { top: 166px; } .dr.is-taught .dr-slide { top: 284px; } .dr.is-taught .dr-flash { top: 370px; }
+  .dr.is-taught .dr-score, .dr.is-taught .dr-dial { top: 166px; } .dr.is-taught .dr-slide { top: 278px; } .dr.is-taught .dr-flash { top: 382px; } .dr.is-taught .dr-deg { display: none; }
   .ride-hud.is-bike.is-taught .ride-top { top: 166px; } .ride-hud.is-bike.is-taught .ride-strip { top: 170px; height: 36%; } .ride-hud.is-bike.is-taught .ride-flash { top: 46%; }
 }
 `;

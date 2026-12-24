@@ -3489,6 +3489,20 @@ async function sceneDriveTouch() {
       check('a thumb on Gas drives it off', await until(`${R} return r.state === 'run';`, 30000));
       await touch('touchStart', [gas, { x: at.steer.x, y: at.steer.y, id: 2 }]);
       await touch('touchMove', [gas, { x: at.steer.x + 60, y: at.steer.y, id: 2 }]);
+      if (h < 480) {
+        /* on a small phone the lesson's words ran out of their card, over Restart, and Skip lay under it */
+        const card = "const c = document.querySelector('.surf-learn.is-lesson'); const b = c && c.getBoundingClientRect();";
+        if (await until(`${card} return Boolean(b && b.width);`, 8000)) {
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+          await until('return innerWidth === 667;', 5000);
+          const out = await ev(`${card} const hit = (q) => q.width && q.left < b.right && q.right > b.left && q.top < b.bottom && q.bottom > b.top; return [...[...c.querySelectorAll('*')].filter((e) => { const q = e.getBoundingClientRect(); return q.right > b.right + 1 || q.bottom > b.bottom + 1; }), ...[...document.querySelectorAll('.dr-touch button, .dr-score')].filter((e) => hit(e.getBoundingClientRect()))].map((e) => (e.textContent || e.className).slice(0, 24)).join('; ');`);
+          check('the lesson card holds its words at 667 by 375, and is on no button', out === '', out);
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+          await until(`return innerWidth === ${w};`, 5000);
+        } else {
+          check('the lesson card is there to be looked at', false);
+        }
+      }
       check('a drag right steers right, with Gas held', await until(`${R} return r.touch.steer > 0.5 && r.touch.gas;`, 5000));
       await touch('touchEnd', []);
       check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.gas;`, 5000));

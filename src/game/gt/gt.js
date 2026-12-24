@@ -87,7 +87,7 @@ import {
  * it, which is what is held by scripts/loud-check.js. */
 export const LOUD = 0.36;
 /* And how much of the pilot's music is left under it: see Music.setUnder. */
-const UNDER = 0.42;
+const UNDER = 0.5;
 export const HELP = [
   { id: 'full', name: 'Full help', about: 'Brakes for the corners. You steer and go.' },
   { id: 'steer', name: 'Steering help', about: 'You brake. It keeps you on the line.' },

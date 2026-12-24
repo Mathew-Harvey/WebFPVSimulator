@@ -84052,7 +84052,7 @@ Latency: nothing added on a desktop. On a phone held upright a wider lens has mo
   empty stands. crowd-check is the crowd's sound and cannot see it.
 - The film's high lens is a third longer, the rider was a speck in it.
 
-## 2026-12-24, 18:40Z: GT, night round J: a phone's results, and the car a little lower
+## 2026-12-24, 18:20Z: GT, night round J: a phone's results, and the car a little lower
 
 - On a phone the end of the results is behind the buttons, and whoever came home eighth or later was not in them. A second and a half after they come
   up the page goes down as far as one's own line, unless it has been moved by hand, and at once with reduced motion.
@@ -84075,3 +84075,16 @@ gtwheel, fit, check:gt. `surf` and `surffilm` failed lines beside eight other br
 LATENCY, by the threads' own proxies: bikes 8 to 11 percent less drawing on Low, 4 on Medium; the drift's own smoke in a long slide colours more of
 the screen (High 0.21 to 0.27 of it, Low 0.12 to 0.15), which the owner asked for ("get lost in the smoke") and needs his word before main. On the
 real card: 4K pages cost nothing, GT the same or a step lower.
+
+## 2026-12-24, 18:35Z: GT, night round K: after dark, one's own film in the wet, and all twelve in the results
+
+- SPRAY WAS BROWN AT NIGHT. Its paleness was the road's own colour, and after dark that is a warm grey under the lamps. It goes toward blue as the
+  light does. Night and dusk looked at on six circuits, nothing else found.
+- ONE'S OWN CAR SPRAYS IN THE FILM and still not from the seat, where it was in the way of the lens.
+- THE RESULTS HAD ELEVEN CARS: on a laptop the twelfth was under Post, and with a longer line from the board on a 1080p screen too. The rows are a
+  little closer, and windows up to 810 high get the page of two columns, whose names are no longer cut to three letters.
+- Loading was measured again (6.2 s here for the longest circuit on Low, spread over many small pieces): nothing in it worth cutting.
+
+Latency: none in a race. The film gets up to some 30 small puffs more behind one car, out of the same pool in the same draw.
+Checked on the tree joined with the release branch: `minigames-check` gtshots (one new at six window sizes, fails on the base at two of them, and the
+wet one now asks for the film too), gtfilm, gttouch, gtcup, fit, `lint:preload`. Not run: `npm run verify`.

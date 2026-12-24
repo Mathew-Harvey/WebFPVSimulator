@@ -39,6 +39,7 @@ import * as THREE from 'three';
 import { celMaterial, outlineHull, updateCelTime } from './celmat.js';
 import { QUADS, RANGE, rng } from '../game/quadtrap.js';
 import { mergeStatic } from './trapmerge.js';
+import { buildPumpGun } from './trapgun.js';
 
 /* How much fatter than its hit radius a quad is drawn. */
 const FAT = 2.2;
@@ -191,7 +192,12 @@ export class TrapView {
       hill3: celMaterial({ color: 0x6f9a78 }),
       cloud: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
       cloudUnder: new THREE.MeshBasicMaterial({ color: 0xf3dcd0, fog: false }),
-      steel: celMaterial({ color: 0x59606e }),
+      steel: celMaterial({ color: 0x8a93a3 }),
+      blued: celMaterial({ color: 0x3b4458 }),
+      brass: celMaterial({ color: 0xe2b04a }),
+      glove: celMaterial({ color: 0xd9a066 }),
+      cuff: celMaterial({ color: 0x2a3140 }),
+      sleeve: celMaterial({ color: 0xd8493f }),
       stock: celMaterial({ color: 0x8a5a38 }),
       orange: celMaterial({ color: 0xff8a3d }),
     };
@@ -475,27 +481,17 @@ export class TrapView {
     this.group.add(this.smoke);
   }
 
-  /* The gun, held low and to the right, on the camera. */
+  /* The gun, held low and to the right, on the camera: ./trapgun.js. */
   buildGun() {
-    const g = new THREE.Group();
-    const barrel = outlineHull(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.9), this.mats.steel), 1.12, INK);
-    barrel.position.set(0, 0, -0.45);
-    const pump = outlineHull(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.07, 0.28), this.mats.stock), 1.1, INK);
-    pump.position.set(0, -0.06, -0.55);
-    const stock = outlineHull(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.12, 0.4), this.mats.stock), 1.08, INK);
-    stock.position.set(0, -0.05, 0.1);
-    g.add(barrel, pump, stock);
-    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.95, fog: false }));
-    fl.position.set(0, 0, -1.0);
-    fl.visible = false;
-    g.add(fl);
-    this.gunFlash = fl;
-    this.gun = g;
-    g.scale.setScalar(0.42);
-    this.gunHome = new THREE.Vector3(0.16, -0.17, -0.42);
-    g.position.copy(this.gunHome);
-    this.camera.add(g);
-    this.pumpMesh = pump;
+    const { root, fore, flash } = buildPumpGun(this.mats);
+    this.gunFlash = flash;
+    this.gun = root;
+    root.scale.setScalar(0.55);
+    root.rotation.y = 0.06;
+    this.gunHome = new THREE.Vector3(0.1, -0.18, -0.7);
+    root.position.copy(this.gunHome);
+    this.camera.add(root);
+    this.pumpMesh = fore;
   }
 
   resize(w, h) {
@@ -675,7 +671,7 @@ export class TrapView {
     this.gunFlash.visible = this.flash > 0.4;
     this.gun.position.set(this.gunHome.x, this.gunHome.y - this.kick * 0.02, this.gunHome.z + this.kick * 0.08);
     this.gun.rotation.x = this.kick * 0.18;
-    this.pumpMesh.position.z = -0.55 + (this.kick > 0.2 ? 0.0 : Math.min(0.12, (0.2 - this.kick) * 0.6));
+    this.pumpMesh.position.z = this.kick > 0.2 ? 0.0 : Math.min(0.12, (0.2 - this.kick) * 0.6);
   }
 
   render(renderer) {

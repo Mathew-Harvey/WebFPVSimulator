@@ -82087,3 +82087,7 @@ LATENCY: no change. Menu pages only; nothing here runs in flight.
   passed), `npm run verify` 18 of 18 that can run here (build-clean skipped: no emcc), `lint:preload`.
 - LATENCY: still none for the flight loop. The shadow map is on the range page only. FLY adds about 3 draw calls a gunner
   while a round runs.
+
+## 2026-12-24: Quad Trap, art round three (started, paused)
+
+Paused by the coordinator at Mat's word to put all effort on the four mini games. Done: `src/render/trapgun.js`, a real pump gun (blued barrel with bead, magazine tube, walnut forend with rings that slides, receiver with port, side profile stock, brass butt plate, guard) with gloved hands and sleeves, inked, merged to about nine draw calls, replacing the box gun in `trapview.js`. Gunners in `trapfly.js` rebuilt with capsule limbs, a stance, shouldered shotgun, hat and scarf. Not done: the painted ground and a real place round the range, hands still small, sleeves plain tubes, no side by side with the hotel picture, no `check:trap` or `verify` rerun after this round (only `lint:preload` and `trap-selftest`). Latency: the gun adds a few draw calls on the range page only; gunners are merged per figure; nothing touches the flight loop.

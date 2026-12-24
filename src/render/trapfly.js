@@ -33,6 +33,7 @@ import * as THREE from 'three';
 import { celMaterial, outlineHull } from './celmat.js';
 import { warmPrograms } from './warm.js';
 import { mergeStatic } from './trapmerge.js';
+import { limb } from './trapgun.js';
 
 const PELLETS = 256;
 const BITS = 160;
@@ -55,6 +56,8 @@ export class TrapFlyView {
       steel: celMaterial({ color: 0x59606e }),
       wood: celMaterial({ color: 0x8a5a38 }),
       pants: celMaterial({ color: 0x3f5f9a }),
+      glove: celMaterial({ color: 0xd9a066 }),
+      cream: celMaterial({ color: 0xfff1d6 }),
     };
     this.vests = VESTS.map((c) => celMaterial({ color: c }));
     const pm = new THREE.MeshBasicMaterial({ color: 0xffe9a8, fog: true });
@@ -153,29 +156,56 @@ export class TrapFlyView {
       g.add(mesh);
       return mesh;
     };
-    /* Boots and legs, wide set. */
-    part(new THREE.BoxGeometry(0.16, 0.74, 0.18), m.pants, -0.12, 0.45, 0, 1.12);
-    part(new THREE.BoxGeometry(0.16, 0.74, 0.18), m.pants, 0.12, 0.45, 0, 1.12);
-    part(new THREE.BoxGeometry(0.2, 0.14, 0.34), m.dark, -0.12, 0.07, 0.05, 1.12);
-    part(new THREE.BoxGeometry(0.2, 0.14, 0.34), m.dark, 0.12, 0.07, 0.05, 1.12);
-    /* Body: a chunky vest over a shirt, a scarf. */
-    part(new THREE.BoxGeometry(0.5, 0.56, 0.3), vest, 0, 1.12, 0, 1.07);
-    part(new THREE.BoxGeometry(0.18, 0.5, 0.18), m.skin, -0.34, 1.1, 0.02, 1.1);
-    part(new THREE.BoxGeometry(0.18, 0.5, 0.18), m.skin, 0.34, 1.1, 0.12, 1.1);
-    part(new THREE.CylinderGeometry(0.2, 0.22, 0.12, 10), m.cream, 0, 1.44, 0, 1.1);
-    /* A big round head, a big hat. */
-    part(new THREE.SphereGeometry(0.28, 12, 10), m.skin, 0, 1.68, 0, 1.08);
-    part(new THREE.CylinderGeometry(0.46, 0.5, 0.05, 14), m.dark, 0, 1.84, 0, 1.1);
-    part(new THREE.CylinderGeometry(0.26, 0.3, 0.22, 12), m.dark, 0, 1.96, 0, 1.1);
-    part(new THREE.BoxGeometry(0.04, 0.3, 0.14), vest, 0.24, 2.02, -0.05, 1.12);
-    /* Two dark eyes and a grin, as the comic's faces have: small boxes on
-     * the front of the head. */
-    part(new THREE.BoxGeometry(0.06, 0.09, 0.03), m.dark, -0.1, 1.7, 0.27, 0);
-    part(new THREE.BoxGeometry(0.06, 0.09, 0.03), m.dark, 0.1, 1.7, 0.27, 0);
-    /* The gun, held across. */
-    part(new THREE.BoxGeometry(0.07, 0.07, 1.05), m.steel, 0.16, 1.2, 0.45, 1.12);
-    part(new THREE.BoxGeometry(0.09, 0.09, 0.3), m.wood, 0.16, 1.16, 0.2, 1.1);
-    part(new THREE.BoxGeometry(0.1, 0.08, 0.26), m.wood, 0.16, 1.14, 0.62, 1.1);
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const L = (mat, a, b, r, hull = 1.14) => limb(g, mat, a, b, r, hull);
+    /* Legs in a stance, back leg straight, front leg bent to the knee, boots
+     * with a toe cap. */
+    L(m.pants, V(-0.14, 0.95, -0.04), V(-0.18, 0.5, -0.1), 0.095);
+    L(m.pants, V(-0.18, 0.5, -0.1), V(-0.2, 0.1, -0.06), 0.08);
+    L(m.pants, V(0.14, 0.95, 0.02), V(0.2, 0.56, 0.26), 0.1);
+    L(m.pants, V(0.2, 0.56, 0.26), V(0.2, 0.1, 0.2), 0.08);
+    part(new THREE.BoxGeometry(0.17, 0.13, 0.34), m.dark, -0.2, 0.07, -0.02, 1.12);
+    part(new THREE.BoxGeometry(0.17, 0.13, 0.34), m.dark, 0.2, 0.07, 0.26, 1.12);
+    /* A belt and a vest over a tapering body, a scarf at the neck. */
+    L(m.dark, V(-0.2, 0.98, 0.0), V(0.2, 0.98, 0.0), 0.13, 1.1);
+    L(vest, V(0, 1.12, 0), V(0, 1.42, 0.02), 0.22, 1.08);
+    part(new THREE.TorusGeometry(0.2, 0.06, 6, 12), m.cream, 0, 1.58, 0.02, 1.12).rotation.x = Math.PI / 2;
+    /* Arms, gun up: the right to the grip at the shoulder, the left out to
+     * the forend; sleeves rolled, gloved hands. */
+    L(vest, V(-0.27, 1.5, 0.0), V(-0.4, 1.28, -0.04), 0.075);
+    L(m.skin, V(-0.4, 1.28, -0.04), V(-0.2, 1.44, 0.3), 0.06);
+    L(vest, V(0.27, 1.5, 0.0), V(0.36, 1.32, 0.3), 0.075);
+    L(m.skin, V(0.36, 1.32, 0.3), V(0.1, 1.52, 0.68), 0.06);
+    part(new THREE.SphereGeometry(0.075, 8, 6), m.glove, -0.2, 1.44, 0.3, 1.14);
+    part(new THREE.SphereGeometry(0.08, 8, 6), m.glove, 0.1, 1.52, 0.68, 1.14);
+    /* A big round head turned to the stock, a big hat with a feather. */
+    part(new THREE.SphereGeometry(0.28, 12, 10), m.skin, -0.06, 1.8, 0.04, 1.08);
+    part(new THREE.CylinderGeometry(0.47, 0.51, 0.05, 14), m.dark, -0.06, 1.97, 0.04, 1.1);
+    part(new THREE.CylinderGeometry(0.26, 0.3, 0.22, 12), m.dark, -0.06, 2.09, 0.04, 1.1);
+    part(new THREE.BoxGeometry(0.04, 0.3, 0.14), vest, 0.18, 2.15, -0.01, 1.12);
+    part(new THREE.BoxGeometry(0.06, 0.09, 0.03), m.dark, -0.16, 1.84, 0.3, 0);
+    part(new THREE.BoxGeometry(0.06, 0.09, 0.03), m.dark, 0.04, 1.84, 0.3, 0);
+    /* The shotgun, shouldered: butt at the cheek, muzzle ahead and a little
+     * up, so a gunner reads as aiming at you. */
+    const gun = new THREE.Group();
+    gun.position.set(-0.12, 1.52, 0.02);
+    gun.rotation.x = -0.1;
+    g.add(gun);
+    const gp = (geo, mat, x, y, z, hull = 1.14) => {
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      outlineHull(mesh, hull, INK);
+      gun.add(mesh);
+    };
+    const barrel = new THREE.CylinderGeometry(0.022, 0.022, 0.95, 8);
+    barrel.rotateX(Math.PI / 2);
+    gp(barrel, m.steel, 0, 0, 0.62);
+    const mag = new THREE.CylinderGeometry(0.018, 0.018, 0.7, 8);
+    mag.rotateX(Math.PI / 2);
+    gp(mag, m.steel, 0, -0.05, 0.5);
+    gp(new THREE.BoxGeometry(0.07, 0.11, 0.3), m.steel, 0, -0.02, 0.1);
+    gp(new THREE.BoxGeometry(0.075, 0.14, 0.4), m.wood, 0, -0.04, -0.25);
+    gp(new THREE.BoxGeometry(0.08, 0.07, 0.24), m.wood, 0, -0.07, 0.55, 1.12);
     mergeStatic(g, { cast: true });
     const holder = new THREE.Group();
     holder.add(g);

@@ -208,6 +208,8 @@ const LOOK_S = 0.3;
 /* and how far it goes ahead of a turn, m, on to where the nose will be in
  * LEAD_S: whoever films a turn looks into it before it is made. */
 const LEAD = 1.5;
+/* How long after the water has them the picture goes out the back of it, s. */
+const AFTER_S = 0.55;
 const LEAD_S = 0.3;
 /* How fast a head goes round, on the board, rad/s. */
 const HEAD_ROUND = 5;
@@ -2078,7 +2080,7 @@ export class Surf {
       this.overMs += dt * 1000;
       /* after a fall, straight back out: nobody wants to read about it */
       const hurry = this.overMs > (this.fell ? 600 : 1300) && st.drive > 0.4;
-      if (this.overMs > (this.fell ? 2600 : 4200) || hurry) {
+      if (this.overMs > 4200 || hurry) {
         this.wave += 1;
         if (this.wave >= WAVES) {
           this.finish();
@@ -2372,7 +2374,7 @@ export class Surf {
       const z = m.z + 0.5 + 8 * Math.random();
       brk.point(L, m.k, C_TIP - 1, z * brk.dir, this.t);
       if (Math.random() < lots + 0.15) {
-        spray.put(this.t, L.x + 0.6 * Math.random(), L.y - 0.2, L.z, brk.speed * 1.5 + 5 * Math.random(), -0.5 - 1.5 * Math.random(), brk.dir * 2 * Math.random(), 0.08 + 0.13 * Math.random() + 0.07 * lots, 0.8 + 0.5 * Math.random(), Math.random() < 0.7);
+        spray.put(this.t, L.x + 0.6 * Math.random(), L.y - 0.2, L.z, brk.speed * 1.5 + 5 * Math.random(), -0.5 - 1.5 * Math.random(), brk.dir * 2 * Math.random(), 0.05 + 0.08 * Math.random() + 0.03 * lots, 0.8 + 0.5 * Math.random(), true);
       }
     }
   }
@@ -2392,6 +2394,21 @@ export class Surf {
     this.useQuat = false;
     this.eyes = false;
     const { h } = B.size;
+    /*
+     * GONE UNDER: a cut, to a quad out the back of it. In front of the wave
+     * there is a wall of white between the lens and whoever is under it, and
+     * the whole of a wipeout was looking at that (filmed 2026-12-24). From
+     * behind, the wave goes on without them, and there is the wash it left,
+     * and the board standing in it on its tail, and then them.
+     */
+    if (kind === 'down' && m.wet && m.wetS > AFTER_S) {
+      this.after(dt, S, h);
+      return;
+    }
+    if (this.behind) {
+      this.behind = null;
+      this.off = null;
+    }
     const tall = kind === 'tube' || kind === 'down' || kind === 'out' ? 0 : clamp((h - 8) / 14, 0, 1.4);
     const big = kind === 'tube' ? 0.82 + h * 0.014 : (kind === 'down' || kind === 'out' ? 1 + h * 0.012 : hangs(h));
     /* the nose has a little of the say in where it looks from */
@@ -2446,6 +2463,36 @@ export class Surf {
     const want = FOV + FOV_FAST * fast + (kind === 'tube' ? 9 : 0);
     this.fov += (want - this.fov) * (1 - Math.exp(-dt * 4));
     this.jolt(dt, cam, S.tube ? clamp((m.ph - 1) / 1.2, 0, 1) * 0.35 : 0);
+  }
+
+  /* From out the back, low over the wash and coming down to them: it goes with
+   * them and looks at the water they are under, and not at them down in it. */
+  after(dt, S, h) {
+    const m = this.model;
+    const { dir } = this.at.brk;
+    const cut = !this.behind;
+    if (cut) {
+      this.behind = [S.x, m.sea, S.z, 0, m.sea + 1.1];
+    }
+    const Q = this.behind;
+    const k = cut ? 0 : 1 - Math.exp(-dt * 5);
+    Q[0] += (S.x - Q[0]) * k;
+    Q[1] += (m.sea - Q[1]) * k * 0.6;
+    Q[2] += (S.z - Q[2]) * k;
+    Q[3] += dt;
+    /* at the water, and then at them as they come to the top of it */
+    Q[4] += ((m.sea - S.y < 1.5 ? S.y - 0.2 : Q[1] + 1.1) - Q[4]) * k;
+    const near = 1 - Math.exp(-Q[3] * 0.9);
+    const cam = this.cam;
+    cam[0] = Q[0] - (12 + 0.3 * h) + (6.5 + 0.2 * h) * near;
+    cam[1] = Q[1] + 6 + 0.4 * h - (3.8 + 0.34 * h) * near;
+    cam[2] = Q[2] - (4 - 2 * near) * dir;
+    this.dry(cam, S, false, cut ? -1 : dt);
+    cam[3] = Q[0] + 2.5 - 2.5 * near;
+    cam[4] = Q[4];
+    cam[5] = Q[2] + 0.5 * dir;
+    this.fov = 58;
+    this.jolt(dt, cam, 0);
   }
 
   /* A landing, a wipeout and a barrel closing are felt in the lens: where it
@@ -3070,7 +3117,7 @@ export class Surf {
     /* sitting out the back in a room, the wave is still to come: the sea is
      * seen till the last half second before it */
     const R = this.rival;
-    const w = this.state === 'over' ? clamp((this.overMs - (this.fell ? 1980 : 3500)) / 600, 0, 1)
+    const w = this.state === 'over' ? clamp((this.overMs - 3500) / 600, 0, 1)
       : (R ? clamp(1 - Math.min(this.overMs / 1000, R.end - this.t) / 0.4, 0, 1) : clamp(1 - Math.abs(this.t - this.startAt) / 0.5, 0, 1));
     const wipe = Math.round(w * 40) / 40;
     if (L.wipe !== wipe) {

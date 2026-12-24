@@ -81399,3 +81399,44 @@ additions a step in Manual only, nothing drawn.
 - `check:drive` asks every road that whoever steers into every bend on Assisted, by keys, a pad and a wheel, and somebody new on a wheel, meets no wall and does not spin: 4,106 over 22 roads. `check:wheel` has the cabinet at 30, 60 and 144 a second: 74.
 - LATENCY: none added. The hands are read when they were and the help is stepped where it was for a pad; nothing on the quad's path.
 - Not driven by a person, and not on a real wheel.
+
+## 2026-12-24: surf, the water filmed and watched
+
+The owner asked whether the water behaves like water, and then whether the game had been run to see. It had not, for
+that answer: it came from the code. So the build on test was run in capture mode and filmed at thirty pictures a second
+from the tow to the end of a wave, from the bot quad and from the board, with a slip, a wipeout on a giant, going over
+the back, a quad flown into the sea here and one flown into the harbour. No check had seen any of these four.
+
+**What a turn throws** was a few dozen separate puffs, each with its own outline: gravel falling off the board at the
+foot of the wave, paper birds at the top. It is one sheet now, a second cloth in the wake's own draw call
+(`throws` in `src/maps/surf/spray.js`), its foot on the water it left and its top torn into fingers. The puffs left are
+small drops.
+
+**What fell past the lens** on the board was the rain off the lip, drawn at the size of a hand: drops now, and any drop
+gets smaller as it comes within eight metres of the lens. Torn pieces off the lip are not drawn within 22 m.
+
+**The lip coming over** was foam everywhere, so its first piece past the lens was a blank card with a ruled edge. Close
+to, it goes white in tongues with green water between (`veil` in `sea.js`). From far off it is as it was.
+
+**A wipeout** was a wall of white with whoever had fallen behind it. Two causes. The lens stayed in front of the wave,
+and it goes out the back once they are under now (`after` in `src/game/surf.js`), one cut. And they were carried in with
+the wave at seven tenths of its speed, under the thick of it, and were still under eight metres of water when the picture
+went. They are left behind sooner and come up sooner (`fallen` in `surfmodel.js`), and lie on the water as it goes down
+instead of over it. The picture after a fall stays 4.2 s, as after any other wave, where it was 2.6; the key for the next
+wave still works after 0.6.
+
+What went wrong on the way. The first lens behind the wave showed nothing but foam, because of the second cause.
+`check:surf` failed the cut as a thrown lens: it now knows that one cut, once a wave, only with somebody in the water,
+and the 2 m limit is as it was. It has a new check, that whoever comes off is seen to come up: 48 of 54 on the old code,
+which fails it, and 52 of 54 on this.
+
+**Not touched, and wrong:** a quad in the sea is put back on its pad in the same picture as the splash, and on every
+other map with water it lands on it as on concrete, "1 bounce" and all. Put to the owner, who has not answered yet.
+
+Latency: no change to a quad's flight or to input. Surfing, no draw call more; up to 432 more corners in the wake's cloth
+(72 on Low), worked out only while somebody turns; one sum more in the sea's shader. Counted, not timed: there is no GPU
+here.
+
+Checks on this tree: `check:surf` 127 of 127, `check:surfsolids` all, `minigames-check --only=surf,surffilm,surfsave` all,
+`together-shots --only=surfroom` all. `npm run verify` was not run: nothing of the quad's is touched. No person has surfed
+it.

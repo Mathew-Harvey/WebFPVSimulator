@@ -781,6 +781,8 @@ function place({ low }) {
   /* ---- on the water ---- */
   const BELL = [266, 370];
   const fleet = [
+    { kind: 'mark', x: 370, z: 410, yaw: 0.5 },
+    { kind: 'mark', x: 300, z: 420, yaw: 1.4 },
     { kind: 'bell', x: BELL[0], z: BELL[1], yaw: 0.4 },
     { kind: 'cruiser', x: 452, z: 402, yaw: 3.6, paint: 0 },
     { kind: 'cruiser', x: 556, z: 446, yaw: 2.6, paint: 2 },

@@ -31,7 +31,10 @@ import {
   acrossAt, circuit, pointAt, ring, roadHeight,
 } from './course.js';
 import { circuitGround, hash2, quayZ, SEA } from './ground.js';
-import { cellOf, drawPrints, MAKERS } from './prints.js';
+import { cutOf, sharesOf } from '../../art/partnerboard.js';
+import {
+  cellOf, drawPrints, MAKERS, PARTNER_CELLS, SPARE,
+} from './prints.js';
 import { racePath, speedsFor } from '../../game/gt/line.js';
 import { GT3_CARS } from '../../car/specs-gt3.js';
 
@@ -504,9 +507,12 @@ const chance = (v) => {
  * pits; and nothing down the long bare lengths between. Four or five of one
  * maker's together, then a length of plain wall, then somebody else's.
  *
+ * Two runs in three are a partner's, whoever has had the fewest, so everybody
+ * is on every circuit and nobody more than the rest.
+ *
  * Answers, for each point of a wall, the name of its print, or '' for none.
  */
-function sold(run, C, look) {
+function sold(run, C, look, shares) {
   const P = run.pts;
   const out = P.map(() => '');
   const far = C.length;
@@ -541,7 +547,15 @@ function sold(run, C, look) {
       if (left < 1) {
         n += 1;
         left = name ? 1 + Math.floor(chance(n * 3.7) * 2.4) : 3 + Math.floor(chance(n) * 3);
-        name = name ? '' : MAKERS[(n * 7) % MAKERS.length];
+        if (name) {
+          name = '';
+        } else {
+          /* as long as the board in hand is, for its height */
+          const b = P[(k + 1) % P.length];
+          const long = Math.hypot(b.x - P[k].x, b.z - P[k].z);
+          const theirs = (shares.runs = (shares.runs || 0) + 1) % 3 ? shares.next(long / (WALL + 0.12), long * left) : -1;
+          name = theirs >= 0 ? `p${theirs}` : MAKERS[(n * 7) % MAKERS.length];
+        }
       }
       left -= 1;
       out[k] = name;
@@ -564,10 +578,14 @@ function sold(run, C, look) {
  * of tyres, and what ties it is a belt with a print of its own. Returns
  * { meshes, material, dispose }.
  */
-export function wallMeshes(B, C, cel, worn, low, sharp) {
+export function wallMeshes(B, C, cel, worn, low, sharp, sell = { list: [], art: new Map() }) {
+  const list = sell.list.slice(0, PARTNER_CELLS);
+  const shares = sharesOf(list);
+  /* how many metres of board each of them has here, for the checks */
+  const metres = list.map(() => 0);
   const look = LOOK[circuit().id] || LOOK.gteifel;
   const bins = new Bins([['uv', 2]]);
-  const tex = new THREE.CanvasTexture(drawPrints(sharp > 1 ? 1.5 : (low ? 0.8 : 1), look.belt));
+  const tex = new THREE.CanvasTexture(drawPrints(sharp > 1 ? 1.5 : (low ? 0.8 : 1), look.belt, { list, art: sell.art }));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = low ? 2 : 8;
   const quad = (q, p, n, u) => {
@@ -587,7 +605,7 @@ export function wallMeshes(B, C, cel, worn, low, sharp) {
     const P = run.pts;
     const n = P.length;
     const sg = run.side;
-    const names = sold(run, C, look);
+    const names = sold(run, C, look, shares);
     const ties = tied(run, look);
     /* which way each foot of it faces, met with its neighbours: to the road */
     const face = P.map((p, k) => {
@@ -609,12 +627,28 @@ export function wallMeshes(B, C, cel, worn, low, sharp) {
       /* a sheet from y0 to y1 over the foot of it, `out` metres nearer the
        * road than the wall's face. A print reads left to right to whoever is
        * on the road: down the lap on the left hand, up it on the right. */
-      const sheet = (name, y0, y1, out, flip) => {
+      const sheet = (name, y0, y1, out, flip, t0 = 0, t1 = 1) => {
+        if (typeof name === 'string' && /^p\d$/.test(name)) {
+          /* a partner's: as many as lie along it, each its own shape */
+          const p = Number(name[1]);
+          const long = Math.hypot(b.x - a.x, b.z - a.z);
+          const { times, part } = cutOf(list[p], long / (y1 - y0));
+          const c = cellOf(name);
+          const m = (c.u0 + c.u1) / 2;
+          const w = ((c.u1 - c.u0) / 2) * part;
+          metres[p] += long;
+          for (let i = 0; i < times; i += 1) {
+            sheet({ ...c, u0: m - w, u1: m + w }, y0, y1, out, false, i / times, (i + 1) / times);
+          }
+          return;
+        }
         const u = typeof name === 'string' ? cellOf(name) : name;
         const swap = (sg < 0) === !flip;
         const uA = swap ? u.u0 : u.u1;
         const uB = swap ? u.u1 : u.u0;
-        quad(q, turn([[a.x + fa[0] * out, a.y + y0, a.z + fa[1] * out], [b.x + fb[0] * out, b.y + y0, b.z + fb[1] * out], [b.x + fb[0] * out, b.y + y1, b.z + fb[1] * out], [a.x + fa[0] * out, a.y + y1, a.z + fa[1] * out]]),
+        const [A, E] = t0 === 0 && t1 === 1 ? [[a.x + fa[0] * out, a.y, a.z + fa[1] * out], [b.x + fb[0] * out, b.y, b.z + fb[1] * out]]
+          : [t0, t1].map((t) => [a.x + fa[0] * out + (b.x + fb[0] * out - a.x - fa[0] * out) * t, a.y + (b.y - a.y) * t, a.z + fa[1] * out + (b.z + fb[1] * out - a.z - fa[1] * out) * t]);
+        quad(q, turn([[A[0], A[1] + y0, A[2]], [E[0], E[1] + y0, E[2]], [E[0], E[1] + y1, E[2]], [A[0], A[1] + y1, A[2]]]),
           turn([[fa[0], 0, fa[1]], [fb[0], 0, fb[1]], [fb[0], 0, fb[1]], [fa[0], 0, fa[1]]]), turn([[uA, u.v0], [uB, u.v0], [uB, u.v1], [uA, u.v1]]));
       };
       const any = chance(k * 1.7 + (sg > 0 ? 55 : 0));
@@ -667,18 +701,46 @@ export function wallMeshes(B, C, cel, worn, low, sharp) {
       }
     }
   }
-  /* THE BOARDS AND SIGNS: one quad each */
+  /* THE BOARDS AND SIGNS: one quad each, and one for every logo on one that is
+   * a partner's. Three in four of the makers' are, and so are the long ones that
+   * only said WebFPV, shared between as many as fit. */
+  let nth = 0;
   for (const p of B.prints) {
     const [fx, fz] = p.face ? { 'x+': [1, 0], 'x-': [-1, 0], 'z+': [0, 1], 'z-': [0, -1] }[p.face] : [p.hx, p.hz];
-    const u = cellOf(p.print);
     const rx = fz;
     const rz = -fx;
-    const w = p.w / 2;
     const h = p.h / 2;
     const x = p.x + fx * 0.02;
     const z = p.z + fz * 0.02;
-    quad(bins.of(p.x, p.z), [[x - rx * w, p.y - h, z - rz * w], [x + rx * w, p.y - h, z + rz * w], [x + rx * w, p.y + h, z + rz * w], [x - rx * w, p.y + h, z - rz * w]],
+    const into = bins.of(p.x, p.z);
+    const lay = (u, l, r) => quad(into, [[x + rx * l, p.y - h, z + rz * l], [x + rx * r, p.y - h, z + rz * r], [x + rx * r, p.y + h, z + rz * r], [x + rx * l, p.y + h, z + rz * l]],
       [[fx, 0, fz]], [[u.u0, u.v0], [u.u1, u.v0], [u.u1, u.v1], [u.u0, u.v1]]);
+    const shape = p.w / p.h;
+    let theirs = [];
+    if (p.print === 'webfpv' && shape > 6) {
+      theirs = shares.row(shape, p.h);
+    } else if (SPARE.has(p.print)) {
+      nth += 1;
+      const k = nth % 4 ? shares.next(shape, p.w) : -1;
+      theirs = k >= 0 ? [[k, 1]] : [];
+    }
+    if (!theirs.length) {
+      lay(cellOf(p.print), -p.w / 2, p.w / 2);
+      continue;
+    }
+    let l = -p.w / 2;
+    for (const [k, share] of theirs) {
+      const { times, part } = cutOf(list[k], shape * share);
+      const c = cellOf(`p${k}`);
+      const m = (c.u0 + c.u1) / 2;
+      const w = ((c.u1 - c.u0) / 2) * part;
+      const each = (p.w * share) / times;
+      metres[k] += p.w * share;
+      for (let i = 0; i < times; i += 1) {
+        lay({ ...c, u0: m - w, u1: m + w }, l, l + each);
+        l += each;
+      }
+    }
   }
   const mat = cel({
     color: 0xffffff, map: tex, bands: 2, tint: 0x5e5880, side: THREE.DoubleSide, cache: false,
@@ -687,6 +749,7 @@ export function wallMeshes(B, C, cel, worn, low, sharp) {
   const meshes = bins.meshes(mat, 'walls', { cast: !low });
   return {
     meshes,
+    sold: Object.fromEntries(list.map((p, k) => [p.slug, metres[k]])),
     material: mat,
     dispose() {
       for (const m of meshes) {

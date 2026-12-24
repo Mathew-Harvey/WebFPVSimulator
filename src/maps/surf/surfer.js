@@ -308,7 +308,13 @@ const LEG = [
   [-0.14, 0.03, 0.03, 0.03], [-0.02, 0.092, 0.092, 0.1], [0.14, 0.101, 0.106, 0.112], [0.34, 0.095, 0.102, 0.101], [0.56, 0.085, 0.09, 0.086], [0.76, 0.073, 0.078, 0.071],
   [0.86, 0.069, 0.076, 0.062], [0.95, 0.067, 0.082, 0.056], [1.05, 0.065, 0.082, 0.054], [1.14, 0.06, 0.068, 0.058], [1.28, 0.062, 0.05, 0.078], [1.45, 0.059, 0.046, 0.078], [1.64, 0.047, 0.041, 0.058], [1.84, 0.037, 0.036, 0.042], [1.95, 0.036, 0.036, 0.041], [1.951, 0.03, 0.03, 0.034], [2.04, 0.032, 0.032, 0.036],
 ];
-const LOW_LEG = [0, 1, 3, 5, 7, 8, 10, 12, 13, 16];
+/* BOARD SHORTS over the suit, loose, to half way down the thigh. A suit alone
+ * was one round red ball from behind, which is what somebody riding looks at
+ * all day. On Low they are the leg itself, stood out, and cost it nothing. */
+const SHORTS = [
+  [-0.12, 0.05, 0.05, 0.05], [-0.03, 0.107, 0.104, 0.112], [0.12, 0.122, 0.122, 0.13], [0.32, 0.12, 0.122, 0.126], [0.48, 0.124, 0.127, 0.128], [0.55, 0.13, 0.133, 0.134], [0.551, 0.121, 0.124, 0.125], [0.47, 0.1, 0.104, 0.103],
+];
+const LOW_LEG = [[-0.12, 0.05, 0.05, 0.05], [-0.03, 0.107, 0.104, 0.112], [0.55, 0.126, 0.13, 0.13], [0.551, 0.086, 0.091, 0.087], ...[7, 8, 10, 12, 13, 16].map((i) => LEG[i])];
 
 const SLEEVE = [
   [-0.24, 0.024, 0.024, 0.024], [-0.15, 0.054, 0.054, 0.05], [0.02, 0.077, 0.077, 0.071], [0.2, 0.077, 0.077, 0.071], [0.36, 0.064, 0.066, 0.064], [0.37, 0.058, 0.06, 0.058], [0.55, 0.056, 0.06, 0.057], [0.8, 0.048, 0.049, 0.05],
@@ -377,7 +383,7 @@ function build(low) {
       return DARK;
     }
     if (s < 0.3405) {
-      return s > 0.16 ? PANEL : SUIT;
+      return PANEL;
     }
     /* two belts, a zip, and the arm holes of it */
     if ((s > 0.4 && s < 0.47) || (s > 0.62 && s < 0.69)) {
@@ -391,17 +397,21 @@ function build(low) {
     }
     return s > 0.69 && s < 0.86 ? STRIPE : VEST;
   }, (i) => (trunk[i][0] > 0.3 ? HEADS : REST));
-  /* and a lid on what is left of it, for whoever looks down at their own lap */
+  /* and their front, for whoever looks down at themselves: the vest over a
+   * belly, going in under a chin that is not drawn. It was a flat lid on the
+   * shorts, and read as a slab across the picture. */
   {
-    const i = trunk.findIndex(([s]) => s > 0.3);
-    const [s, w, f, k] = trunk[i];
-    const [c, t] = spine(s);
-    const b = square(front(s), t);
-    const o = add(c, b, -MADE[ARCH] * Math.max(0, 1 - (2 * s - 1) * (2 * s - 1)));
-    B.hang = () => [PELVIS, BELLY, soft(s, 0, 0.5)];
-    B.loft([0.97, 0.05].map((q) => ({
-      c: o, a: cross(b, t), b, w: w * q, f: f * q, k: k * q,
-    })), low ? 10 : 22, SUIT);
+    const from = trunk.findIndex(([s]) => s > 0.3);
+    const [, w, f, k] = trunk[from + (low ? 0 : 1)];
+    const belly = low ? [[0.34, 0.97], [0.34, 0.05]] : [[0.341, 0.96], [0.44, 0.95], [0.53, 0.88], [0.61, 0.74], [0.67, 0.5], [0.7, 0.2]];
+    B.hang = (i) => [PELVIS, BELLY, soft(belly[i][0], 0, 0.5)];
+    B.loft(belly.map(([s, q]) => {
+      const [c, t] = spine(s);
+      const b = square(front(s), t);
+      return {
+        c: add(c, b, -MADE[ARCH] * Math.max(0, 1 - (2 * s - 1) * (2 * s - 1))), a: cross(b, t), b, w: w * q, f: f * q, k: k * q,
+      };
+    }), low ? 10 : 22, low ? PANEL : (i) => (i === 1 ? DARK : VEST), REST, low ? 0 : 2);
   }
 
   /* the legs, from the hip to a bare foot across the board */
@@ -413,7 +423,7 @@ function build(low) {
     const heel = add(f, toe, -0.05);
     const thigh = at(THIGHS + i);
     const shin = at(SHINS + i);
-    const leg = pick(LEG, LOW_LEG);
+    const leg = low ? LOW_LEG : LEG;
     B.hang = (k) => (leg[k][0] < 1.5 ? [THIGHS + i, SHINS + i, soft(leg[k][0], 0.8, 1.2)] : [SHINS + i, FEET + i, soft(leg[k][0], 1.8, 2.04) * 0.7]);
     limb(B, thigh.o, shin.o, add(heel, [0, 0.085, 0]), thigh.a, leg, low ? 8 : 14, (k, u) => {
       const at = (leg[k][0] + leg[k + 1][0]) / 2;
@@ -426,10 +436,22 @@ function build(low) {
       if (at > 0.86 && at < 1.14 && Math.abs(u - 0.25) < 0.2) {
         return PANEL;
       }
+      if (low && at < 0.551) {
+        return PANEL;
+      }
       /* a flash down the outside of each */
       const out = s < 0 ? Math.abs(u - 0.5) : Math.min(u, 1 - u);
-      return at > 0.1 && at < 0.86 && out < 0.11 ? VEST : SUIT;
+      /* (what is under the shorts is their colour, where it comes through) */
+      return at < 0.46 ? PANEL : (at < 0.86 && out < 0.11 ? VEST : SUIT);
     }, REST, 1);
+    if (!low) {
+      B.hang = (k) => [THIGHS + i, PELVIS, 0.45 * (1 - soft(SHORTS[k][0], -0.05, 0.3))];
+      limb(B, thigh.o, shin.o, add(heel, [0, 0.085, 0]), thigh.a, SHORTS, 14, (k, u) => {
+        const at = (SHORTS[k][0] + SHORTS[k + 1][0]) / 2;
+        const out = s < 0 ? Math.abs(u - 0.5) : Math.min(u, 1 - u);
+        return k > 5 ? DARK : (k === 4 ? VEST : (at > 0 && out < 0.09 ? STRIPE : PANEL));
+      }, REST, 1);
+    }
     /* the foot, sole on the deck */
     const side = [toe[2], 0, -toe[0]];
     const sole = (z, w, high, y = 0.012) => ({
@@ -699,7 +721,7 @@ export function ropeGeometry(low, bar = true) {
   }), low ? 4 : 6, (i) => (i % 3 === 2 ? STRIPE : WHITE));
   if (bar) {
     B.loft([-0.17, 0.17].map((z) => ({
-      c: [0, 0, z], a: [0.1, 0, 0], b: [0, -1, 0], w: 0.022, f: 0.022, k: 0.022,
+      c: [0, 0, z], a: [0.1, 0, 0], b: [0, -0.5, 0], w: 0.022, f: 0.022, k: 0.022,
     })), 6, DARK, REST, 3);
   }
   const n0 = B.facing();

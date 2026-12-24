@@ -72,6 +72,8 @@ void main() {
      * sea's own strokes, laid the way it is thrown, and less of them the
      * further out. */
     float crest = step( 4.5, vS.w );
+    /* (and none of it on the lens itself) */
+    if ( dot( vW - cameraPosition, vW - cameraPosition ) < 3.0 ) discard;
     float h = vP.y;
     float z = vP.x + crest * h * 2.4;
     vec4 a = texture2D( uPat, vec2( h * mix( 0.05, 0.12, crest ) - vS.y, z * mix( 0.11, 0.045, crest ) ) );
@@ -134,7 +136,9 @@ void main() {
   float kind = aPuff.y;
   if ( kind > 3.5 ) {
     /* THE STRIPS: a card from this stretch's one end to its other, standing on
-     * the wave where the wave is this moment */
+     * the wave where the wave is this moment. An end of one with nothing of it
+     * there is shut and not thrown away: a corner put out of the picture took
+     * the card with it, right across as one pale bar. */
     vP = corner;
     vS = vec4( 0.0, 0.0, 0.0, kind );
     vW = vec3( 0.0 );
@@ -148,7 +152,7 @@ void main() {
       Sea q = seaWith( L, W.y, ${C_TIP.toFixed(1)}, z, 0.0 );
       Sea in_ = seaWith( L, W.y, ${(C_TIP - 2.5).toFixed(1)}, z, 0.0 );
       float much = q.pit * smoothstep( -0.25, 0.15, q.ph ) * ( 1.0 - smoothstep( 0.96, 1.12, q.ph ) );
-      if ( much <= 0.01 || q.h < 2.0 ) return;
+      if ( much <= 0.01 || q.h < 2.0 ) { much = 0.0; h = 0.0; }
       vec3 way = normalize( q.p - in_.p + vec3( 0.0, -0.25, 0.0 ) );
       vW = q.p + way * ( -0.35 + h * ( 0.7 + 1.1 * clamp( q.ph, 0.0, 1.0 ) ) * sqrt( q.h / 8.0 ) );
       vS = vec4( 0.2, 0.0, much, 4.0 );
@@ -156,13 +160,12 @@ void main() {
       Sea q = seaWith( L, W.y, ${C_CREST.toFixed(1)}, z, 0.0 );
       float broke = smoothstep( 0.4, 1.8, q.ph );
       float much = smoothstep( -1.7, -0.3, q.ph ) * ( 1.0 - smoothstep( 6.0, 10.0, q.ph ) ) * smoothstep( 2.5, 5.0, q.h ) * ( 1.0 - smoothstep( ${(Z_LINE - 170).toFixed(1)}, ${(Z_LINE - 60).toFixed(1)}, abs( z ) ) );
-      if ( much <= 0.01 ) return;
+      if ( much <= 0.01 ) { much = 0.0; h = 0.0; }
       /* before it goes it is smoke blown flat, and off a broken one it boils up */
       vec3 way = mix( vec3( -1.0, 0.42, 0.0 ), vec3( -0.45, 0.9, 0.0 ), broke );
       vW = q.p + vec3( mix( 0.25, 0.9, broke ), -0.3, 0.0 ) + way * h * mix( 3.4, 2.4, broke ) * sqrt( q.h / 9.0 );
       vS = vec4( 0.7, uSea.w * mix( 0.12, 0.05, broke ), 0.55 + 0.45 * much, 5.0 );
     }
-    if ( length( vW - cameraPosition ) < 1.6 ) return;
     gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 );
     return;
   }

@@ -83777,3 +83777,5 @@ well. Three small things were wrong:
 
 Latency: none. Words, one menu style and a choice made when a page shuts.
 - ACHIEVEMENTS SAID "0 of 45" on a tab that shows one game's nine: each game's heading now has its own count.
+- AT 4K THE CONTROLS PAGE, THE STEAM OFFER, "SET THE SHOOT" AND THE NAME BOX OVER A RIDE were still their 1080p sizes: they grow with the
+  window now. The quad picker that "Film it" passes through is the quad's own page and is left as it was.

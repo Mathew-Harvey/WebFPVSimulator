@@ -55,7 +55,7 @@ const ARMED_KEY = 'webfpv.dogfight.armed.v1';
 const DEAF_MS = 300;
 
 const CSS = `
-.name-dialog-box.qp-page.df-page { height: auto; max-height: calc(100vh - 32px); }
+.name-dialog-box.qp-page.df-page { height: auto; max-height: calc(100vh - 32px); zoom: var(--ui-k, 1); }
 .df-page .df-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; padding: 14px 18px; min-height: 0; overflow: auto; }
 .df-rows { display: grid; gap: 10px; align-content: start; }
 .df-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 3px solid var(--ink-line); cursor: pointer; }

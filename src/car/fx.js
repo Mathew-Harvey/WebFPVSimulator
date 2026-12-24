@@ -141,6 +141,7 @@ const VERT = /* glsl */ `
     }
     float open = 1.0 - ( 1.0 - u ) * ( 1.0 - u );
     float tear = 0.0;
+    float close = 0.0;
     vec3 at = aBorn.xyz;
     vec4 mvPosition;
     vUv = corner * 0.5 + 0.5;
@@ -250,6 +251,13 @@ const VERT = /* glsl */ `
         vOwn = 1.0;
       } else {
         thick *= mix( 0.7, 1.0, smoothstep( 1.4, 8.0, near ) );
+        /* what is driven into has rolls in it and no outline: with a line
+         * round it and nothing inside, it was paper cut out and held up */
+        if ( uSee > 0.0 ) {
+          close = 1.0 - smoothstep( 3.0, 10.0, near );
+          vSoft = mix( vSoft, 0.4, close );
+          vHaze = mix( vHaze, 0.45, close );
+        }
       }
       float shy = smoothstep( 0.5, uSee > 0.0 ? 1.7 : CLEAR, -mvPosition.z - r );
       /* and gone before it is a little ball on its own in front of a car */
@@ -269,7 +277,7 @@ const VERT = /* glsl */ `
          * inside runs into what is behind it */
         vec3 sun = ( viewMatrix * vec4( uSun, 0.0 ) ).xyz;
         /* a small one has none: a line of those is a string of beads */
-        vPen = out2.y * smoothstep( 0.2, 0.5, r );
+        vPen = out2.y * smoothstep( 0.2, 0.5, r ) * ( 1.0 - close );
         /* and the driver's own, close to and low, has half the light round it */
         vGlow = dot( out2, normalize( sun.xy + vec2( 1e-3 ) ) ) * smoothstep( -0.3, 0.75, -sun.z ) * ( vOwn > 0.5 ? 0.55 : 1.0 );
       }
@@ -277,7 +285,7 @@ const VERT = /* glsl */ `
       vFoot = ( at.y - aBorn.y + out2.y * r ) / max( 0.05, r * 0.4 );
       mvPosition.xy += out2 * r;
       /* and it is torn, not only faded, as it goes: eaten from its edges in */
-      vCut = aLook.w > 0.5 ? 0.1 : 0.06 + ( vOwn > 0.5 ? 0.3 : 0.46 ) * smoothstep( 0.3, 1.0, u ) + tear;
+      vCut = aLook.w > 0.5 ? 0.1 : 0.06 + ( vOwn > 0.5 ? 0.3 : 0.46 - 0.3 * close ) * smoothstep( 0.3, 1.0, u ) + tear;
       vAlpha = r > 0.03 ? ( aLook.w > 0.5 ? 1.0 : thick ) : 0.0;
       /* one of the four clouds, by its turn */
       float pick = floor( fract( aLook.z * 7.31 ) * 4.0 );

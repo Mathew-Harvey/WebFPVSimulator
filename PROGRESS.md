@@ -84232,3 +84232,11 @@ Latency: down a little on every setting: about 26 thousand triangles fewer a fra
 proxy, no GPU here. The rest is none: one word to the card per scrape sent, two comparisons in the tip.
 Checked on the tree joined with the release branch: `minigames-check` gtcrash (one new), gtshots (one new), gtload (one new on eleven tracks), gthours,
 gtfilm, gtquad, drive, `lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, 19:19Z: the night's twenty second version on `test`
+
+fda57a1e: the surf's round 8 (the page's style no longer worked out again for each digit on a flying quad's screen), the menus' Pick your quad
+and rooms above 1080p, the drift's 21 to 23, GT round L. CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check drive, drivetouch, gt,
+gtcrash, gtload, gtquad, gthours, film, surf, surffilm, menu, frontdoor, goats, ribbon, dogfight, touch, tracks, fit, together-shots gate, lobby,
+shelf, drift, check:venues, check:filmed, check:padnav, check:lists, lint:boot. LATENCY: down for a quad on every map. On the real card in the town
+on Low, three turns each: style 0.005 ms a frame where it was 0.044, the main thread's whole work 0.57 where it was 0.61.

@@ -130,6 +130,15 @@ const curve = (x0, y0, cx, cy, x1, y1) => (g) => {
   g.quadraticCurveTo(cx, cy, x1, y1);
   g.stroke();
 };
+/* A FOLD IN CLOTH, as a pen draws one: a stroke that starts from nothing,
+ * swells to k and ends in nothing. */
+const crease = (x0, y0, cx, cy, x1, y1, k) => (g) => {
+  g.beginPath();
+  g.moveTo(x0, y0);
+  g.quadraticCurveTo(cx, cy, x1, y1);
+  g.quadraticCurveTo(cx, cy + k * 2, x0, y0);
+  g.fill();
+};
 function word(g, text, x, y, high, {
   turn = 0, wide = 1, lean = -0.18, back = false,
 } = {}) {
@@ -241,6 +250,34 @@ function draw(S, number) {
       curve(0, h * 0.545, 50, h * 0.525, m - 20, h * 0.6)(q);
       curve(w, h * 0.545, w - 50, h * 0.525, m + 20, h * 0.6)(q);
     });
+    /* what the rider looks down on all day is the top of a forearm: the
+     * folds an elbow pushes up, a seam from it to the wrist with its stitch
+     * beside it, and a cuff knitted in ribs */
+    for (const s of [-1, 1]) {
+      const at = (x) => m + s * x;
+      for (const [x0, y0, cx, cy, x1, y1, k] of [
+        [128, 0.44, 84, 0.475, 30, 0.45, 5], [122, 0.5, 76, 0.545, 14, 0.52, 6], [128, 0.575, 88, 0.6, 44, 0.575, 5], [116, 0.65, 90, 0.68, 58, 0.665, 4],
+        [30, 0.8, 58, 0.83, 104, 0.805, 4], [124, 0.865, 96, 0.885, 62, 0.87, 3],
+      ]) {
+        ink(g, 1, crease(at(x0), h * y0, at(cx), h * cy, at(x1), h * y1, k));
+        shade(g, 0.3, crease(at(x0), h * y0 + 9, at(cx), h * cy + 11, at(x1), h * y1 + 7, k));
+      }
+      ink(g, 1.8, (q) => {
+        curve(at(70), h * 0.6, at(56), h * 0.74, at(66), h * 0.885)(q);
+      });
+      shade(g, 0.34, (q) => {
+        q.setLineDash([5, 5]);
+        q.lineCap = 'butt';
+        q.lineWidth = 2;
+        curve(at(63), h * 0.6, at(49), h * 0.74, at(59), h * 0.885)(q);
+      });
+    }
+    ink(g, 1.8, line([[0, h * 0.93], [w, h * 0.93]]));
+    shade(g, -0.34, (q) => {
+      for (let x = 3; x < w; x += 10) {
+        q.fillRect(x, h * 0.935, 4, h * 0.05);
+      }
+    });
     ink(g, 2, line([[0, h * 0.985], [w, h * 0.985]]));
   });
   /* THE SHELL, the back of the head its seam, the brow and the chin its
@@ -252,15 +289,28 @@ function draw(S, number) {
     ink(g, 3, line([[m + 44, 0], [m + 30, h * 0.45]]));
     for (const s of [-1, 1]) {
       /* a blade along the side, forward to the chin */
-      second(g, fill([[m + s * 250, h * 0.3], [m + s * 130, h * 0.42], [m + s * 96, h * 0.72], [m + s * 40, h * 0.8], [m + s * 20, h * 0.94], [m + s * 120, h * 0.9], [m + s * 180, h * 0.62], [m + s * 256, h * 0.5]]));
-      ink(g, 3, line([[m + s * 250, h * 0.3], [m + s * 130, h * 0.42], [m + s * 96, h * 0.72], [m + s * 40, h * 0.8], [m + s * 20, h * 0.94]]));
-      ink(g, 3, line([[m + s * 20, h * 0.94], [m + s * 120, h * 0.9], [m + s * 180, h * 0.62], [m + s * 256, h * 0.5]]));
+      const top = [[m + s * 206, h * 0.36], [m + s * 130, h * 0.42], [m + s * 96, h * 0.72], [m + s * 40, h * 0.8], [m + s * 20, h * 0.94]];
+      const under = [[m + s * 120, h * 0.9], [m + s * 180, h * 0.62], [m + s * 206, h * 0.36]];
+      second(g, fill([...top, ...under]));
+      ink(g, 3, line(top));
+      ink(g, 3, line([top[4], ...under]));
+      /* THE BACK OF IT, which is what a chase looks at all day: the crown's
+       * stripe down the seam to a tail, and under the strap one stack of
+       * slots across the middle. Two vents and two numbers either side of
+       * the seam were a mouth and a pair of eyes looking back. */
+      const back = (k) => m + s * (256 - k);
+      second(g, fill([[back(0), 0], [back(40), 0], [back(26), h * 0.36], [back(12), h * 0.47], [back(0), h * 0.47]]));
+      ink(g, 3, line([[back(40), 0], [back(26), h * 0.36], [back(12), h * 0.47], [back(0), h * 0.47]]));
+      ink(g, 2, line([[back(0), h * 0.9], [back(30), h * 0.88], [back(46), h * 0.66]]));
       g.save();
       g.globalCompositeOperation = 'lighter';
       g.fillStyle = INK;
-      word(g, number, m + s * 205, h * 0.42, 34, {});
-      /* vents: over the ear, at the back, and either side of the chin */
-      for (const [x, y, a, b] of [[88, 0.2, 26, 9], [96, 0.32, 24, 8], [226, 0.7, 20, 8], [226, 0.82, 18, 7]]) {
+      word(g, number, m + s * 162, h * 0.3, 34, {});
+      for (const [y, k] of [[0.67, 30], [0.745, 25], [0.82, 20]]) {
+        fill([[back(0), h * y], [back(k), h * (y - 0.012)], [back(k - 4), h * (y + 0.028)], [back(0), h * (y + 0.036)]])(g);
+      }
+      /* vents over the ear */
+      for (const [x, y, a, b] of [[88, 0.2, 26, 9], [96, 0.32, 24, 8]]) {
         g.beginPath();
         g.ellipse(m + s * x, h * y, a, b, s * 0.35, 0, Math.PI * 2);
         g.fill();

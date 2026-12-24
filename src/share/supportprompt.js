@@ -8,6 +8,8 @@
  * publishing a map, at most once a week; all four are gone, and nothing
  * here gates on time any more. The two opt-outs stay: Settings > Advanced >
  * Support prompts, and the localStorage key below. Never during a run.
+ * The one wait: an exit that lands on the Mini games page shows it on the
+ * next title page instead, where it covers no game (main.js onFlightExit).
  *
  * ON THE PAGE, NOT IN A SCREEN. Until 2026-10-05 the shell put the prompt
  * inside .screen-results or .screen-paused. A screen is pointer-events

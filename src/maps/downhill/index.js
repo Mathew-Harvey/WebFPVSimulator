@@ -70,7 +70,7 @@ import { forestMeshes } from './real/forest.js';
 import { LandBins, landPaint } from './land.js';
 import { depthFirst } from './first.js';
 import {
-  GRASS_CODE, SKIES, gradeOf, lightOf,
+  GRASS_CODE, SKIES, gradeOf, heapsLast, lightOf,
 } from './light.js';
 
 /* The judge's slot for this page's own rider; the guests' follow it. */
@@ -459,6 +459,10 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   const stands = real ? real.stands({ low, tier, anisotropy }) : { still: woods ? [woods.group] : [], near: [], wear: woods ? woods.wear : null };
   if (stands.still.length) {
     map.scene.add(...stands.still, ...stands.near);
+    /* the trees cast before anything else does, because the holes in a wood's
+     * shadow are put back over them (fleckMesh, ./light.js) */
+    const { children } = map.scene;
+    children.unshift(children.splice(children.indexOf(stands.still[0]), 1)[0]);
   }
   if (real) {
     map.setCullRadius(real.seen[tier]);
@@ -490,6 +494,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     follow: real ? real.follow : 0,
     soft: true,
   });
+  heapsLast(map.scene, shell.camera, sky.turn || 0);
   /* the ridge on Low has little in front of anything, and is as well without */
   const first = real || (low && !town) ? null : depthFirst(map.scene, props ? [props, earth] : [earth],
     (o) => o.material.isMeshToonMaterial && !o.material.transparent && !o.parent.name.startsWith('props:nn'));

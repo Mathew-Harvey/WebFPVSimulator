@@ -246,7 +246,9 @@ export class Skin {
       }
     }
     const at = new Map();
-    const keyOf = (i) => `${Math.round(p[i * 3] * 2000)},${Math.round(p[i * 3 + 1] * 2000)},${Math.round(p[i * 3 + 2] * 2000)}`;
+    /* a corner's place to half a millimetre, as one number: up to 32 m each
+     * way, and a third of the time a string of it took */
+    const keyOf = (i) => ((Math.round(p[i * 3] * 2000) + 65536) * 131072 + Math.round(p[i * 3 + 1] * 2000) + 65536) * 131072 + Math.round(p[i * 3 + 2] * 2000) + 65536;
     const keys = [];
     for (let i = 0; i < n; i += 1) {
       const k = keyOf(i);

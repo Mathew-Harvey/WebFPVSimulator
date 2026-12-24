@@ -441,6 +441,8 @@ function cumulus(group) {
   group.add(mesh);
   for (const card of cards) {
     card.visible = false;
+    /* and no picture works out where it would be: sixty six of them */
+    card.matrixWorldAutoUpdate = false;
   }
   return mat.uniforms;
 }

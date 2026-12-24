@@ -178,10 +178,10 @@ const TRAIL = (T) => (I, low) => `
       float thrown = dhE( vDhRel.y * 1.5 + ( n2.r - 0.5 ) * 0.9 + ( n1.g - 0.5 ) * 0.5 - 0.62, 0.02 );
       float loose = max( thrown, 1.0 - dhE( e - 0.45 - 0.9 * n1.g + 0.4 * n2.r, 0.02 ) );
       float worn = 1.0 - dhE( abs( x ) - 0.55 + 0.35 * turfy - ( n1.r - 0.5 ) * 0.9 - ( n2.r - 0.5 ) * 0.42, 0.02 );
-      vec3 base = mix( ${col(T.dirt)}, ${col(T.loam)}, vDhKind.w );
+      vec3 base = mix( ${col(T.dirt)}, ${col(T.loam)} * 1.2, vDhKind.w );
       c = dhTones( base, n1.r * 0.45 + n2.g * 0.55 );
       c = mix( c, dhTones( mix( ${col(T.loose)}, ${col(T.dirt)} * 0.8, vDhKind.w ), n2.g * 0.6 + n2.r * 0.4 ), loose );
-      c = mix( c, dhTones( mix( ${col(T.worn)}, ${col(T.loam)} * 0.72, vDhKind.w ), n2.r * 0.5 + n1.g * 0.5 ), worn );
+      c = mix( c, dhTones( mix( ${col(T.worn)}, ${col(T.loam)} * 0.94, vDhKind.w ), n2.r * 0.5 + n1.g * 0.5 ), worn );
       /* the wheels' ruts, wandering, that come and go */
       for ( int k = 0; k < ${low ? 1 : 2}; k ++ ) {
         float side = float( k ) * 2.0 - 1.0;

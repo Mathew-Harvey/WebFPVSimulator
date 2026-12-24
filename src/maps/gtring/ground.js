@@ -282,7 +282,56 @@ export const circuitGround = perRing((R) => {
     return h;
   }
 
-  /* 2: the grid, and the nodes the circuit covers kept under it */
+  /* 2: the blocks a long way from the circuit, two triangles each: those with
+   * no point of the line within `fine`, which each point says of the few
+   * round it */
+  const bx = (NX - 1) / BLOCK;
+  const bz = (NZ - 1) / BLOCK;
+  const coarse = new Uint8Array(bx * bz).fill(1);
+  const fine = C.data ? 96 : 78;
+  const wide = BLOCK * STEP;
+  for (let q = 0; q < samples.length; q += 1) {
+    const px = samples[q][0];
+    const pz = samples[q][1];
+    const a1 = Math.min(bx - 1, Math.ceil((px + fine - X0) / wide));
+    const b1 = Math.min(bz - 1, Math.ceil((pz + fine - Z0) / wide));
+    for (let b = Math.max(0, Math.floor((pz - fine - Z0) / wide) - 1); b <= b1; b += 1) {
+      for (let a = Math.max(0, Math.floor((px - fine - X0) / wide) - 1); a <= a1; a += 1) {
+        const dx = X0 + (a + 0.5) * BLOCK * STEP - px;
+        const dz = Z0 + (b + 0.5) * BLOCK * STEP - pz;
+        if (dx * dx + dz * dz <= fine * fine) {
+          coarse[b * bx + a] = 0;
+        }
+      }
+    }
+  }
+  for (let b = 0; b < bz; b += 1) {
+    for (let a = 0; a < bx; a += 1) {
+      const cx = X0 + (a + 0.5) * BLOCK * STEP;
+      const cz = Z0 + (b + 0.5) * BLOCK * STEP;
+      let own = C.sea && Math.abs(cz - quayZ(cx)) < BLOCK * STEP;
+      for (const p of PADS) {
+        own = own || (cx > p.x0 - 40 && cx < p.x1 + 40 && cz > p.z0 - 40 && cz < p.z1 + 40);
+      }
+      if (own) {
+        coarse[b * bx + a] = 0;
+      }
+    }
+  }
+  /* a node of one of them that is not its corner is given its height last,
+   * from the corners: its own is not worked out */
+  const given = new Uint8Array(NX * NZ);
+  for (let b = 0; b < bz; b += 1) {
+    for (let a = 0; a < bx; a += 1) {
+      for (let j = 0; coarse[b * bx + a] && j <= BLOCK; j += 1) {
+        for (let i = 0; i <= BLOCK; i += 1) {
+          given[(b * BLOCK + j) * NX + a * BLOCK + i] = i % BLOCK || j % BLOCK ? 1 : 0;
+        }
+      }
+    }
+  }
+
+  /* 3: the grid, and the nodes the circuit covers kept under it */
   const H = new Float64Array(NX * NZ);
   const near = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
   /* how far past the wall each node is, metres; negative inside */
@@ -296,7 +345,7 @@ export const circuitGround = perRing((R) => {
     for (let i = 0; i < NX; i += 1) {
       const x = X0 + i * STEP;
       const z = Z0 + j * STEP;
-      let h = natural(x, z);
+      let h = given[j * NX + i] ? 0 : natural(x, z);
       if (nearest(x, z, -1, near)) {
         const side = near.d < 0 ? 0 : 1;
         const e = rim[side][near.i];
@@ -365,29 +414,7 @@ export const circuitGround = perRing((R) => {
     }
   }
 
-  /* 3: the blocks a long way from the circuit, two triangles each */
-  const bx = (NX - 1) / BLOCK;
-  const bz = (NZ - 1) / BLOCK;
-  const coarse = new Uint8Array(bx * bz);
-  const fine = C.data ? 96 : 78;
-  for (let b = 0; b < bz; b += 1) {
-    for (let a = 0; a < bx; a += 1) {
-      const cx = X0 + (a + 0.5) * BLOCK * STEP;
-      const cz = Z0 + (b + 0.5) * BLOCK * STEP;
-      let d2 = Infinity;
-      for (let q = 0; q < samples.length; q += 1) {
-        const dx = cx - samples[q][0];
-        const dz = cz - samples[q][1];
-        d2 = Math.min(d2, dx * dx + dz * dz);
-      }
-      const quay = C.sea && Math.abs(cz - quayZ(cx)) < BLOCK * STEP;
-      let pad = false;
-      for (const p of PADS) {
-        pad = pad || (cx > p.x0 - 40 && cx < p.x1 + 40 && cz > p.z0 - 40 && cz < p.z1 + 40);
-      }
-      coarse[b * bx + a] = d2 > fine * fine && !quay && !pad ? 1 : 0;
-    }
-  }
+  /* 4: those blocks laid flat from their corners */
   const at = (i, j) => H[j * NX + i];
   for (let b = 0; b < bz; b += 1) {
     for (let a = 0; a < bx; a += 1) {

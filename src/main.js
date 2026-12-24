@@ -3242,7 +3242,9 @@ export async function boot({ loading, bootStart, mapId }) {
     fightHud = fightHuds[kind];
     fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame && !rideFilm()) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
     fightExtra.film = () => Boolean(filmTape && filmTape.ms > 3000 && view && filmTape.bikes === (view.downhill && view.downhill.bikes));
-    fightExtra.tracks = () => fightKind === 'drift' && Boolean(ui.roomGround());
+    /* A room moves by its host's word, as its pause has it: a guest offered
+     * the row picked a track and was then told they could not. */
+    fightExtra.tracks = () => fightKind === 'drift' && Boolean(ui.roomGround()) && !(ui.roomInfo && !ui.roomInfo.host);
     fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
     fightFor = view;
     fightBest = readFightBest();

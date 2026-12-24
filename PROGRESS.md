@@ -83162,3 +83162,9 @@ downhill, logos, lists; thirteen scenes of minigames-check; together-shots door,
 board has the nine new covers and passes its npm test. On a real card: the bikes have no frame over 30 ms in the first 32 s on three
 tracks (12 runs), GT only when Race is pressed 0.2 s after the garage opens; the surf at a true 4K costs what it did, High 2.2 ms and
 Low 0.5, so the lighter sea program does not show on that card. Latency: no rise measured or counted.
+
+## 2026-12-24: the film table's Change track is the host's
+
+In a room, a guest filming a ground game was offered "Change track" on the round's table; picking one only said "Only the host can move the room." The row is now the host's, as the pause and the room page have it. LATENCY: no change. Also walked the four games on a phone held upright, set up to results and Leave: nothing blocked.
+
+RUN: minigames-check film, driftbots all passed. No guest's table was driven in a browser.

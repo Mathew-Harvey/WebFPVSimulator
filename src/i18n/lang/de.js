@@ -2511,6 +2511,7 @@ export default {
 "18zwqf1": "Silber-Runde",
 "1wpkmvy": "Gold-Runde",
 "1hoydon": "Standardgröße: Das Bild wird mit etwa 2 Millionen Pixeln gezeichnet, egal wie groß der Bildschirm ist, und dann gestreckt. Die geringste Verzögerung, auf einem 4K-Bildschirm aber weich. Schärfer und Volle Größe zeichnen mehr, das kostet Bildzeit und damit Verzögerung. Text und Menüs bleiben in beiden Fällen scharf.",
+"4l3nbx": "Weißwasser",
 "8gid2f": "Flüssigeres Bild: Schärfer",
 "nlj6tm": "Flüssigeres Bild: Standardgröße",
 "6wzw4i": "Eine kleinere Bildgröße zeichnet schneller. Die Einstellungen stellen sie wieder her.",

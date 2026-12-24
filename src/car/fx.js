@@ -1013,7 +1013,7 @@ export class CarFx {
       let t = (this.puffT[key] || 0) - dt;
       /* two cotton balls behind a car that has all but stopped sliding were the
        * end of every slide of the driver's own */
-      const from = slot ? 0.1 : 0.2;
+      const from = slot ? 0.15 : 0.25;
       /* A SLIDE BEGINS AS A TRAIL. Its first puffs were a metre apart with
        * nothing round them, so what every slide began with was a few cotton
        * balls on the road, and all there was to see of a tyre that slipped for

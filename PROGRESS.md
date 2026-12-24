@@ -81915,3 +81915,15 @@ What went wrong on the way: too much was run at once on four cores, and most of 
 Each was run again before it was believed. A shared machine's red is a question; the answer is the same check alone.
 
 LATENCY: none added. Nothing here runs in flight.
+
+## 2026-12-24: the bug sweep's second half, the menus, solid roofs at the waves and the bikes on Low go to `test`
+
+- Joined: 7c7a16e4 (bug sweep), 0e6e9622 (menus), 31060b71 (surf's solids) and 25515782 (the bikes' trees on Low: Plan du Loup
+  level with the old trees again, by that thread's paired times).
+- `check:rounds` failed on the bikes and surf, 32 and 28 MB of script over the first round where 25 are allowed. Three rounds
+  and then two games at a time say it is not a leak: each game leaves its modules and its cars' shapes on the page once, and
+  a second and third time add 2 MB. The check compares with the second round now and goes three; what it allows is as it was.
+- LATENCY, a small rise, on `test` only and for the owner's word before main: beside a house, a rock or a cliff at four of the
+  surf spots a collision question takes 0.2 to 0.8 thousandths of a millisecond more, timed in Node by that thread.
+- Checks on this tree: `minigames-check` for ride, rideloads, downhill, surf, tracks, film and menu, `check:rounds`,
+  `check:surfsolids`, `check:pagemonkey`, `check:builder`, `lint:preload` and `npm run verify`, 18 of 18 that can run here.

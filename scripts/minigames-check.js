@@ -4057,7 +4057,7 @@ async function sceneGtShots() {
     const round = await see();
     check('the lens stays a moment and then goes round to the front of it', still.ahead < 1 && round.ahead > 3 && round.shell && round.state === 'race' && round.dash === 'hidden', `${JSON.stringify(still)} ${JSON.stringify(round)}`);
     await snap(page, 'gt-flag');
-    await ev(`${GR} r.endAt = r.t + 60; r.prefs.next = -1; r.suggest = () => { r.prefs.next = 3; }; r.key('Enter'); return 1;`);
+    await ev(`${GR} r.endAt = r.t + 60; r.prefs.next = -1; r.suggest = () => { r.prefs.next = 3; }; const w = r.race; const home = w.runHome.bind(w); w.runHome = () => { const l = home().filter((q) => q !== r.player); l.splice(1, 0, r.player); r.player.place = 2; return l; }; r.key('Enter'); return 1;`);
     await run(4);
     const res = await ev(`${GR} const b = document.querySelector('.gt-res .gs-next'); return { state: r.state, said: b ? b.textContent : '', in: b ? b.getBoundingClientRect().right <= document.querySelector('.gt-res').getBoundingClientRect().right : false, lit: (document.querySelector('.gt-res .is-pick') || {}).textContent, call: document.querySelector('.gt-call').classList.contains('on') };`);
     check('a press is the results there and then, with nothing left on the road', res.state === 'done' && !res.call, JSON.stringify(res));
@@ -4070,9 +4070,9 @@ async function sceneGtShots() {
     /* a best lap says by how much, and what is counted from it waits */
     const gap = await ev(`${GR} r.race.phase = 'race'; r.best = { t: 90, splits: [30, 60], by: [1, 2] }; r.lapGhost = []; r.marks = [1, 2]; r.player.lap = 2; r.player.lapStart = r.race.clock; r.hud.deltaMs = 0; r.race.events.push({ kind: 'lap', car: r.player, n: 1, time: 85, ok: true, splits: [28, 56] }); const out = []; for (let i = 0; i < 40; i += 1) { window.__go(1000 / 60, null, false); if (i % 13 === 12) { await new Promise((q) => setTimeout(q, 260)); out.push(document.querySelector('.gt-delta').textContent); } } return out;`);
     check('the gap to the last best stays to be read', gap.length === 3 && gap.every((q) => /5\.00/.test(q)), gap.join(' '));
-    for (const [next, level, said] of [[1, 3, 'Slower rivalsClub'], [3, 3, ''], [-1, 3, '']]) {
-      const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
-      check(`a race at ${level} that says ${next} offers ${said || 'nobody else'}`, b === said, b);
+    for (const [next, level, place, said] of [[1, 3, 9, 'Slower rivalsClub'], [1, 3, 4, ''], [4, 3, 3, 'Quicker rivalsNational'], [4, 3, 10, ''], [3, 3, 1, ''], [-1, 3, 1, '']]) {
+      const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; r.result = { place: ${place}, list: { length: 12 } }; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
+      check(`${place} of 12 at ${level} that says ${next} is offered ${said || 'nobody else'}`, b === said, b);
     }
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));

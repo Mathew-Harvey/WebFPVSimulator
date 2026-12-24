@@ -2877,6 +2877,12 @@ export class GtGame {
     if (this.inRoom || this.cup || this.race.practice || next < 0 || next === this.level) {
       return null;
     }
+    /* a lap may be quick enough and the race still lost: nobody who came
+     * tenth is asked if they would like it harder, or who came third easier */
+    const { list, place } = this.result;
+    if (next > this.level ? place > 3 : place <= list.length / 2) {
+      return null;
+    }
     return [next > this.level ? 'Quicker rivals' : 'Slower rivals', LEVELS[next].name, () => {
       this.prefs.level = next;
       this.save();

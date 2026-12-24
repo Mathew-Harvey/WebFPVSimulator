@@ -39,7 +39,7 @@ const {
  * the wheel is when it moves, and where on the rim it then holds, from where
  * it began. It goes back at LESS than it came by, so a wheel held just there
  * does not have it go to and fro. */
-const OVER = [[1.3, 1.5], [2.9, PI], [4.4, 3.7]];
+const OVER = [[1.65, 1.5], [3.05, PI], [4.4, 3.7]];
 const UNDER = [[2.6, PI]];
 const LESS = 0.45;
 /* every hold each hand has, in the order it comes to them, the wheel right to

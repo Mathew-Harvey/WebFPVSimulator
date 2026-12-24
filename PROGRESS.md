@@ -81927,3 +81927,48 @@ LATENCY: none added. Nothing here runs in flight.
   surf spots a collision question takes 0.2 to 0.8 thousandths of a millisecond more, timed in Node by that thread.
 - Checks on this tree: `minigames-check` for ride, rideloads, downhill, surf, tracks, film and menu, `check:rounds`,
   `check:surfsolids`, `check:pagemonkey`, `check:builder`, `lint:preload` and `npm run verify`, 18 of 18 that can run here.
+
+## 2026-12-24: the owner's word on the small rise at the surf spots
+
+- Asked whether solid roofs, rocks and cliffs at four surf spots may cost under 0.001 ms a frame beside one, timed without a
+  graphics card, the owner said "yes" (04:01Z). That settles the rise for main. It is not the word to push to main, which
+  is still held.
+
+## 2026-12-24: the bug sweep before the four games go to main, third part
+
+What no check had ever run, by the coverage of the first part: a lap, a run, a track, a tune or a club going up to the board
+from the game, and a quad on its back. Two new checks do both the way a pilot does.
+
+`check:posts` starts a real board on this machine (it needs the leaderboard's checkout beside this one) and flies, presses and
+types at it. What it found, each red on the code before:
+
+- **No lap flown in a club was ever on its board.** A lap's clock falls between two milliseconds, the game sent it as it stood
+  and the board takes whole ones only, so every lap was refused, on the web and on Steam, since clubs began on 2026-12-09. Until
+  2026-12-20 the refusal was not even shown. `clublap:selftest` passed all that time because it posted 12345, a number somebody
+  typed. The board rounds it now (its `postClubTime`), which mends every copy already out, and so does the game
+  (`src/share/clubs.js`). The board's half went to its main alone, 9758582, on the owner's tap at 04:10Z on "Put it on the
+  leaderboard now". Nothing else went to main.
+- **Both Squadding Quads maps offered "Post this run" and the board turned the run down.** The board keeps runs for the town
+  only; the game had three lists by hand of the maps that are not it, and the two newest were in none. One list says it now,
+  `RUN_MAPS` in `src/maps/registry.js`, held to the board's own by the check, and thirty six constants are gone. The results of
+  seventy maps also said "Post this run sends the board the trick score" beside a row that said it does not.
+- **A track published after a lap on it never got its share picture**, nor a whoop room its lap for a card: both were sent to
+  the board the track was already on, which for a new track is none.
+- Changing a name in a club had a button that said Join, and an answer for a club the pilot had left could be drawn over the one
+  that was open.
+
+`check:turtle` flies a five inch and a whoop up, rolls them over and drops them, and then waits, pauses, pokes, restarts in the
+middle of a flip and takes off, by the stick and by the keys. One fault: after a Restart from upside down the game still read the
+quad as on its back until it moved, so a first flight's lines were not there on the pad.
+
+Every scene of `minigames-check` and of `together-shots` was run as well. The surf marks were measured while they were still
+sliding in on a slow machine; the check waits for them to stop now.
+
+LATENCY: none added. All of it is on the results, in the menus, in an idle turn after a lap or at a reset.
+
+## 2026-12-24: the bug sweep's third part goes to `test`
+
+- Joined: 5d65a816 (above). `check:posts` read the first thing the page said after a post, and "No start pads in the track" can
+  come before it; it waits for the line it is asking about now, and the lines are the same.
+- Checks on this tree: `check:posts`, `check:turtle`, `minigames-check` for menu, surf, surftouch, downhill, tracks and gt,
+  `lint:preload`, undefined names, and `npm run verify`, 18 of 18 that can run here.

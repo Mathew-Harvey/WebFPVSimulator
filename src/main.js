@@ -146,7 +146,7 @@ import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import {
-  HILL_IDS, MAPS, mapById, onHill, onRing, onVenue, onWave, SURF_SPOTS,
+  HILL_IDS, MAPS, keepsRuns, mapById, onHill, onRing, onVenue, onWave, saidName, SURF_SPOTS,
 } from './maps/registry.js';
 import { lockedPlace, offer, offerOpen } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
@@ -7538,6 +7538,9 @@ export async function boot({ loading, bootStart, mapId }) {
      * the start line, which reads as a landing gate that does not work. */
     lastDescent = 0;
     lastTiltDeg = 0;
+    /* And which way up: left on its back, the first flight's own lines stayed
+     * off the screen on the pad until the quad had moved. */
+    lastUpz = 1;
     lastClosing = 0;
     lastUpDot = 0;
     lastHitKind = 'none';
@@ -11225,227 +11228,11 @@ export async function boot({ loading, bootStart, mapId }) {
       };
       return;
     }
-    /* Nor for Nick Burns' house, which the board keeps no table for:
-     * HOUSE_OFF_BOARD in src/ui/ui.js says so on the row. */
-    if (view.id === 'house') {
+    /* Nor for any other place the board keeps no table for. The row says so
+     * (offBoard in src/ui/ui.js). */
+    if (!keepsRuns(view.id)) {
       notice = {
-        text: "The board keeps no runs for Nick Burns' house, so its runs stay here.",
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Heads' house, the same way: HEADS_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'heads') {
-      notice = {
-        text: "The board keeps no runs for Heads' house, so its runs stay here.",
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Joshua Bardwell's house: BARDWELL_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'bardwell') {
-      notice = {
-        text: "The board keeps no runs for Joshua Bardwell's house, so its runs stay here.",
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hamakaze Works: FACTORY_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'factory') {
-      notice = {
-        text: 'The board keeps no runs for Hamakaze Works, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || onHill(view.id) || onWave(view.id) || onRing(view.id) || onVenue(view.id) || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
-      notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : onHill(view.id) || onWave(view.id) || onRing(view.id) || onVenue(view.id) ? mapById(view.id).name : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Ekimae Drift: EKIMAE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'ekimae') {
-      notice = {
-        text: 'The board keeps no runs for Ekimae Drift, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Midori Gakuen: SCHOOL_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'school') {
-      notice = {
-        text: 'The board keeps no runs for Midori Gakuen, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for the North Pole Workshop: NORTHPOLE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'northpole') {
-      notice = {
-        text: 'The board keeps no runs for the North Pole Workshop, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hanabi Sound: CONCERT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'concert') {
-      notice = {
-        text: 'The board keeps no runs for Hanabi Sound, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Tonbo Fest: FEST_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'fest') {
-      notice = {
-        text: 'The board keeps no runs for Tonbo Fest, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Thomas More's Shop: WAREHOUSE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'warehouse') {
-      notice = {
-        text: "The board keeps no runs for Thomas More's Shop, so its runs stay here.",
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for the goat map: GOATS_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'goats') {
-      notice = {
-        text: 'The board keeps no runs for 90%er goat herding, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kazesuna Dunes: DUNES_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'dunes') {
-      notice = {
-        text: 'The board keeps no runs for Kazesuna Dunes, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kamome Wharf: DOCK_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'dock') {
-      notice = {
-        text: 'The board keeps no runs for Kamome Wharf, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Raicho Ridge: ALPS_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'alps') {
-      notice = {
-        text: 'The board keeps no runs for Raicho Ridge, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hoshino Shoji: OFFICE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'office') {
-      notice = {
-        text: 'The board keeps no runs for Hoshino Shoji, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kazahana Plain: KAZA_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'kaza') {
-      notice = {
-        text: 'The board keeps no runs for Kazahana Plain, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kirigaoka Sanatorium: SANA_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'sana') {
-      notice = {
-        text: 'The board keeps no runs for Kirigaoka Sanatorium, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hotaru Valley: HOTARU_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'hotaru') {
-      notice = {
-        text: 'The board keeps no runs for Hotaru Valley, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Tsukimi Danchi: HAIKYO_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'haikyo') {
-      notice = {
-        text: 'The board keeps no runs for Tsukimi Danchi, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Sunnyfield: SUNNY_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'sunny') {
-      notice = {
-        text: 'The board keeps no runs for Sunnyfield, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hinode Park: PARK_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'park') {
-      notice = {
-        text: 'The board keeps no runs for Hinode Park, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Yumeboshi Land: YUME_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'yume') {
-      notice = {
-        text: 'The board keeps no runs for Yumeboshi Land, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Shiokaze Point: SHIOKAZE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'shiokaze') {
-      notice = {
-        text: 'The board keeps no runs for Shiokaze Point, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kodama Onsen: CEDAR_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'cedar') {
-      notice = {
-        text: 'The board keeps no runs for Kodama Onsen, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Momiji Pass: TOUGE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'touge') {
-      notice = {
-        text: 'The board keeps no runs for Momiji Pass, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kazami Airfield: AIRFIELD_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'airfield') {
-      notice = {
-        text: 'The board keeps no runs for Kazami Airfield, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hyoura Island: ARCTIC_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'arctic') {
-      notice = {
-        text: 'The board keeps no runs for Hyoura Island, so its runs stay here.',
+        text: `The board keeps no runs for ${saidName(view.id)}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -11620,11 +11407,15 @@ export async function boot({ loading, bootStart, mapId }) {
         : '';
       const forked = result.forked ? ' Published as a new track.' : '';
       notice = { text: `Published "${result.posted.name}".${forked}${cleared}`, untilMs: performance.now() + 4000 };
+      /* The board it went to, never listing.board: a track nobody has put on
+       * a board yet has none there, and its share picture was refused for
+       * want of an address every time (scripts/posts-check.js, 2026-12-24). */
+      const { board } = result;
       ui.setShare({
         id: result.posted.id,
         name: result.posted.name,
         author: values.author,
-        board: listing.board,
+        board,
       });
       ui.markCoursePublished(result.posted);
       /*
@@ -11639,7 +11430,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * Nothing here throws, so a refused GL context leaves the pilot with
        * a published track and a plan on its card.
        */
-      const card = await sendCardAnimation(result.doc, { origin: listing.board });
+      const card = await sendCardAnimation(result.doc, { origin: board });
       if (!card.skipped) {
         notice = {
           text: card.error
@@ -11677,7 +11468,7 @@ export async function boot({ loading, bootStart, mapId }) {
       const shared = await sendShareCard({
         kind: 'track',
         id: result.posted.id,
-        board: listing.board,
+        board,
         editKey: readEditKey(result.posted.id),
       });
       if (shared.error) {

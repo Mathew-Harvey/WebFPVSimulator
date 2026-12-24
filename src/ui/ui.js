@@ -42,7 +42,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { MAPS, WORLD_ADDED, inSeason, mapById, onHill, onRing, onVenue, onWave, seasonFirst } from '../maps/registry.js';
+import {
+  MAPS, WORLD_ADDED, inSeason, keepsRuns, mapById, onHill, onRing, onVenue, onWave, saidName, seasonFirst,
+} from '../maps/registry.js';
 import {
   createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
 } from '../share/flown.js';
@@ -1185,6 +1187,12 @@ const SCORING_UNDRAWN = 'Counted and not drawn, because Manga and scoring is off
 const scoringBoardBuilt = (where) => 'Scored run: two minutes from the first thing you score, kept as your'
   + ` best on ${where}, and off the high score board.`;
 
+/* The few that have a shorter name than their own, in a note that is
+ * measured against the bottom bar. */
+const SHORT_NAMES = {
+  house: "Nick's house", bardwell: "Joshua's house", warehouse: "Thomas's shop", goats: "Heads' street",
+};
+
 /*
  * Lines only says what it counts and, in one sentence, what the other two
  * add, because that is where a pilot reads them before choosing one. A mode
@@ -1196,33 +1204,9 @@ const scoringBoardBuilt = (where) => 'Scored run: two minutes from the first thi
  * under the bar, where it is the longest.
  */
 function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
-  const built = mapId === 'built' || mapId === 'house' || mapId === 'heads' || mapId === 'bardwell' || mapId === 'warehouse'
-    || mapId === 'goats' || mapId === 'sunny' || mapId === 'drift' || mapId === 'ball' || mapId === 'moto' || mapId === 'dome' || mapId === 'cedar'
-    || onHill(mapId) || onWave(mapId) || onRing(mapId) || onVenue(mapId)
-    || mapId === 'towers' || mapId === 'alps' || mapId === 'office' || mapId === 'kaza' || mapId === 'sana'
-    || mapId === 'shiokaze' || mapId === 'factory' || mapId === 'rally' || mapId === 'fmx'
-    || mapId === 'airfield' || mapId === 'touge'
-    || mapId === 'dock'
-    || mapId === 'hotaru' || mapId === 'dunes' || mapId === 'fest' || mapId === 'arctic'
-    || mapId === 'haikyo'
-    || mapId === 'ekimae'
-    || mapId === 'hayate' || mapId === 'park' || mapId === 'concert' || mapId === 'yume' || mapId === 'school'
-    || mapId === 'northpole';
-  const where = mapId === 'house' ? "Nick's house"
-    : mapId === 'heads' ? "Heads' house"
-      : mapId === 'bardwell' ? "Joshua's house"
-        : mapId === 'warehouse' ? "Thomas's shop"
-          : mapId === 'office' ? 'Hoshino Shoji'
-          : mapId === 'goats' ? "Heads' street"
-          : mapId === 'sunny' ? 'Sunnyfield'
-          : mapId === 'park' ? 'Hinode Park'
-          : mapId === 'yume' ? 'Yumeboshi Land'
-          : mapId === 'arctic' ? 'Hyoura Island'
-          : mapId === 'northpole' ? 'the North Pole Workshop'
-          : mapId === 'dock' ? 'Kamome Wharf'
-          : mapId === 'factory' ? 'Hamakaze Works'
-          : mapId === 'shiokaze' ? 'Shiokaze Point'
-            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : onHill(mapId) || onWave(mapId) || onRing(mapId) || onVenue(mapId) ? mapById(mapId).name : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
+  const built = !keepsRuns(mapId);
+  const own = mapId === 'built' || mapId === 'custom';
+  const where = own ? (fromBoard ? 'this map' : 'Your map') : !built ? 'the town' : (SHORT_NAMES[mapId] || saidName(mapId));
   if (mode === 'off') {
     return `${drawn ? '' : `${SCORING_UNDRAWN} `}${scoringOff(where)} ${built ? scoringMoreBuilt(where) : SCORING_MORE}`;
   }
@@ -1258,113 +1242,15 @@ function otherQuadOffBoard(flownOn) {
     + ` Fly the ${home} for a run that can go up.`;
 }
 
-/* Nick Burns' house is the same place for everybody, like the town, but the
- * board keeps no table for it, and main.js refuses the post the same way. */
-const HOUSE_OFF_BOARD = "The board keeps no runs for Nick Burns' house, so a run flown there stays here."
+/* And every other place but the ones it does keep runs for. */
+const offBoard = (id) => `The board keeps no runs for ${saidName(id)}, so a run flown there stays here.`
   + ' Fly the town for a run that can go up.';
-
-/* Heads' house, the same way. */
-const HEADS_OFF_BOARD = "The board keeps no runs for Heads' house, so a run flown there stays here."
-  + ' Fly the town for a run that can go up.';
-
-/* Joshua Bardwell's house, the same way. */
-const BARDWELL_OFF_BOARD = "The board keeps no runs for Joshua Bardwell's house, so a run flown there stays here."
-  + ' Fly the town for a run that can go up.';
-
-/* Thomas More's Shop, the same way. */
-const WAREHOUSE_OFF_BOARD = "The board keeps no runs for Thomas More's Shop, so a run flown there stays here."
-  + ' Fly the town for a run that can go up.';
-
-/* Hoshino Shoji, the same way. */
-const OFFICE_OFF_BOARD = 'The board keeps no runs for Hoshino Shoji, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-
-/* The goat map, the same way. */
-const GOATS_OFF_BOARD = 'The board keeps no runs for 90%er goat herding, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-
-/* Kazesuna Dunes, the same way. */
-const DUNES_OFF_BOARD = 'The board keeps no runs for Kazesuna Dunes, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-
-/* Sunnyfield, the same way. */
-const SUNNY_OFF_BOARD = 'The board keeps no runs for Sunnyfield, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-
-/* Hinode Park, the same way. */
-const PARK_OFF_BOARD = 'The board keeps no runs for Hinode Park, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-/* Yumeboshi Land, the same way. */
-const YUME_OFF_BOARD = 'The board keeps no runs for Yumeboshi Land, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-/* Hamakaze Works, the same way. */
-const FACTORY_OFF_BOARD = 'The board keeps no runs for Hamakaze Works, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-/* Shiokaze Point, the same way. */
-const SHIOKAZE_OFF_BOARD = 'The board keeps no runs for Shiokaze Point, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-
-/* Hyoura Island, the same way. */
-const ARCTIC_OFF_BOARD = 'The board keeps no runs for Hyoura Island, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-
-/* Drift Matsuri, the same way. */
-/* Quad Ball, the same way. */
-const BALL_OFF_BOARD = 'The board keeps no runs for Quad Ball, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-
-const SCHOOL_OFF_BOARD = 'The board keeps no runs for Midori Gakuen, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-
-const MOTO_OFF_BOARD = 'The board keeps no runs for Ridgeline MX, so a run flown there stays here.';
 
 /* Which Mini games card a filming map's game is: Drift Matsuri's round
  * is played on four other maps under their own cards. */
 function filmCard(map) {
   return map === 'moto' ? 'mg-moto' : onHill(map) ? 'mg-dhsteps' : onWave(map) ? 'mg-surf' : onRing(map) ? 'mg-gtring' : onVenue(map) ? 'mg-drive' : 'mg-drift';
 }
-
-/* Kamome Wharf, the same way. */
-const DOCK_OFF_BOARD = 'The board keeps no runs for Kamome Wharf, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-/* Raicho Ridge, the same way. */
-const ALPS_OFF_BOARD = 'The board keeps no runs for Raicho Ridge, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-const TOWERS_OFF_BOARD = 'The board keeps no runs for Kumoi Towers, so a run flown there stays here.';
-/* Bakuon Dome, the same way. */
-const DOME_OFF_BOARD = 'The board keeps no runs for Bakuon Dome, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-const CEDAR_OFF_BOARD = 'The board keeps no runs for Kodama Onsen, so a run flown there stays here.';
-/* Momiji Pass, the same way. */
-const TOUGE_OFF_BOARD = 'The board keeps no runs for Momiji Pass, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-const KAZA_OFF_BOARD = 'The board keeps no runs for Kazahana Plain, so a run flown there stays here.';
-/* Kirigaoka Sanatorium, the same way. */
-const SANA_OFF_BOARD = 'The board keeps no runs for Kirigaoka Sanatorium, so a run flown there stays here.'
-/* Hotaru Valley, the same way. */
-const HOTARU_OFF_BOARD = 'The board keeps no runs for Hotaru Valley, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-const RALLY_OFF_BOARD = 'The board keeps no runs for Tanada RX, so a run flown there stays here.';
-const FMX_OFF_BOARD = 'The board keeps no runs for Shiroyama FMX, so a run flown there stays here.';
-const AIRFIELD_OFF_BOARD = 'The board keeps no runs for Kazami Airfield, so a run flown there stays here.';
-/* Hayate Circuit, the same way. */
-const HAYATE_OFF_BOARD = 'The board keeps no runs for Hayate Circuit, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-const FEST_OFF_BOARD = 'The board keeps no runs for Tonbo Fest, so a run flown there stays here.'
-/* Hanabi Sound, the same way. */
-const CONCERT_OFF_BOARD = 'The board keeps no runs for Hanabi Sound, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-/* The North Pole Workshop, the same way. */
-const NORTHPOLE_OFF_BOARD = 'The board keeps no runs for the North Pole Workshop, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-/* Tsukimi Danchi, the same way. */
-const HAIKYO_OFF_BOARD = 'The board keeps no runs for Tsukimi Danchi, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-const DRIFT_OFF_BOARD = 'The board keeps no runs for Drift Matsuri, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
-/* Ekimae Drift, the same way. */
-const EKIMAE_OFF_BOARD = 'The board keeps no runs for Ekimae Drift, so a run flown there stays here.'
-  + ' Fly the town for a run that can go up.';
 
 /*
  * What the results say about this browser's best counter on the map. The
@@ -13310,23 +13196,8 @@ export class Ui {
          * be posted, so telling a pilot to fly a trick first, or to switch
          * to Scored, would send them to fix something that is not the
          * reason. */
-        const built = this.settings.map === 'built' || this.settings.map === 'house' || this.settings.map === 'heads'
-          || this.settings.map === 'bardwell' || this.settings.map === 'warehouse' || this.settings.map === 'goats'
-          || this.settings.map === 'sunny' || this.settings.map === 'drift' || this.settings.map === 'ball' || this.settings.map === 'moto'
-          || onHill(this.settings.map) || onWave(this.settings.map) || onRing(this.settings.map) || onVenue(this.settings.map)
-          || this.settings.map === 'dome' || this.settings.map === 'cedar' || this.settings.map === 'touge' || this.settings.map === 'towers' || this.settings.map === 'alps'
-          || this.settings.map === 'office' || this.settings.map === 'kaza' || this.settings.map === 'sana'
-          || this.settings.map === 'shiokaze' || this.settings.map === 'factory'
-          || this.settings.map === 'rally'
-          || this.settings.map === 'fmx' || this.settings.map === 'airfield'
-          || this.settings.map === 'dock'
-          || this.settings.map === 'hotaru' || this.settings.map === 'dunes' || this.settings.map === 'fest'
-          || this.settings.map === 'arctic'
-          || this.settings.map === 'haikyo'
-          || this.settings.map === 'ekimae'
-          || this.settings.map === 'hayate' || this.settings.map === 'park' || this.settings.map === 'concert' || this.settings.map === 'yume'
-          || this.settings.map === 'school'
-          || this.settings.map === 'northpole';
+        const { map } = this.settings;
+        const built = !keepsRuns(map);
         return [
           { label: 'Fly again', action: 'restart', primary: true },
           ...(this.changeMapItem() ? [this.changeMapItem()] : []),
@@ -13352,43 +13223,8 @@ export class Ui {
               disabled: built || nothing || Boolean(run && run.assisted)
                 || (run && run.timed === false) || Boolean(run && run.weightMixed)
                 || Boolean(run && run.tuned) || Boolean(run && run.otherQuad),
-              note: built ? (this.settings.map === 'house' ? HOUSE_OFF_BOARD
-                : this.settings.map === 'heads' ? HEADS_OFF_BOARD
-                  : this.settings.map === 'bardwell' ? BARDWELL_OFF_BOARD
-                    : this.settings.map === 'warehouse' ? WAREHOUSE_OFF_BOARD
-                    : this.settings.map === 'office' ? OFFICE_OFF_BOARD
-                      : this.settings.map === 'goats' ? GOATS_OFF_BOARD
-                        : this.settings.map === 'sunny' ? SUNNY_OFF_BOARD
-                        : this.settings.map === 'park' ? PARK_OFF_BOARD
-                        : this.settings.map === 'yume' ? YUME_OFF_BOARD
-                        : this.settings.map === 'dock' ? DOCK_OFF_BOARD
-                        : this.settings.map === 'factory' ? FACTORY_OFF_BOARD
-                        : this.settings.map === 'shiokaze' ? SHIOKAZE_OFF_BOARD
-                        : this.settings.map === 'arctic' ? ARCTIC_OFF_BOARD
-                          : this.settings.map === 'drift' ? DRIFT_OFF_BOARD
-                            : this.settings.map === 'ball' ? BALL_OFF_BOARD
-                            : this.settings.map === 'school' ? SCHOOL_OFF_BOARD
-                          : this.settings.map === 'moto' ? MOTO_OFF_BOARD
-                          : onHill(this.settings.map) || onWave(this.settings.map) || onRing(this.settings.map) || onVenue(this.settings.map) ? `The board keeps no runs for ${mapById(this.settings.map).name}, so a run flown there stays here.`
-                          : this.settings.map === 'ekimae' ? EKIMAE_OFF_BOARD
-                          : this.settings.map === 'dunes' ? DUNES_OFF_BOARD
-                          : this.settings.map === 'alps' ? ALPS_OFF_BOARD
-                          : this.settings.map === 'towers' ? TOWERS_OFF_BOARD
-                          : this.settings.map === 'dome' ? DOME_OFF_BOARD
-                          : this.settings.map === 'cedar' ? CEDAR_OFF_BOARD
-                          : this.settings.map === 'touge' ? TOUGE_OFF_BOARD
-                          : this.settings.map === 'kaza' ? KAZA_OFF_BOARD
-                          : this.settings.map === 'sana' ? SANA_OFF_BOARD
-                          : this.settings.map === 'rally' ? RALLY_OFF_BOARD
-                          : this.settings.map === 'fmx' ? FMX_OFF_BOARD
-                          : this.settings.map === 'airfield' ? AIRFIELD_OFF_BOARD
-                          : this.settings.map === 'hotaru' ? HOTARU_OFF_BOARD
-                          : this.settings.map === 'fest' ? FEST_OFF_BOARD
-                          : this.settings.map === 'haikyo' ? HAIKYO_OFF_BOARD
-                          : this.settings.map === 'hayate' ? HAYATE_OFF_BOARD
-                          : this.settings.map === 'concert' ? CONCERT_OFF_BOARD
-                          : this.settings.map === 'northpole' ? NORTHPOLE_OFF_BOARD
-                      : (this.sharedMap ? BOARD_MAP_OFF_BOARD : BUILT_OFF_BOARD)) : (nothing
+              note: built ? (map !== 'built' && map !== 'custom' ? offBoard(map)
+                : (this.sharedMap ? BOARD_MAP_OFF_BOARD : BUILT_OFF_BOARD)) : (nothing
                 ? 'A run with no tricks in it is not a score. Fly one and it appears here.'
                 : (run && run.timed === false
                   ? 'Free flight has no clock, so there is nothing for a board to compare it against. Set Scoring to Scored run in the Maps room and fly it again.'
@@ -19166,7 +19002,9 @@ export class Ui {
     this.clubNote = '';
     this.clubBusy = true;
     Promise.resolve().then(work).then((club) => {
-      if (club && club.code) {
+      /* An answer for a club the pilot has since left for another is not
+       * drawn over the one that is open. */
+      if (club && club.code && club.code === this.clubCode) {
         this.clubData = club;
         this.paintClubHead();
       }
@@ -19183,10 +19021,10 @@ export class Ui {
     });
   }
 
-  async clubAskName(title) {
+  async clubAskName(title, confirmLabel) {
     const got = await this.askForm({
       title,
-      confirmLabel: 'Join',
+      confirmLabel,
       fields: [{
         key: 'name', label: '', value: readPilotName() || '', maxLength: 24, placeholder: 'Name', rules: nameRules(),
       }],
@@ -19254,7 +19092,7 @@ export class Ui {
         this.clubDo(() => joinClub(c.code, { pick: randomPick() }));
         return true;
       }
-      this.clubAskName(action === 'club-join' ? 'Your name in this club' : 'Change your name here').then((name) => {
+      (action === 'club-join' ? this.clubAskName('Your name in this club', 'Join') : this.clubAskName('Change your name here', 'Save')).then((name) => {
         if (name) {
           this.clubDo(() => joinClub(c.code, { name }));
         }
@@ -22687,7 +22525,7 @@ export class Ui {
         counted && summary.counterImproved && localBestOf(summary) > 0 ? 'a new best for this map' : '',
         counted && !summary.counterImproved && localBestOf(summary) > 0
           ? `best ${formatScore(localBestOf(summary))}` : '',
-        counted ? `trick score ${formatScore(summary.total || 0)}${this.settings.map === 'built' ? '' : ', the board\'s'}` : '',
+        counted ? `trick score ${formatScore(summary.total || 0)}${keepsRuns(this.settings.map) ? ', the board\'s' : ''}` : '',
         summary.tricks > 0 ? (summary.tricks === 1 ? '1 trick' : `${summary.tricks} tricks, ${summary.unique} of them different`) : '',
         summary.gaps > 0 ? `${summary.gaps} gap${summary.gaps === 1 ? '' : 's'}` : '',
         calls > 0 ? `${calls} close call${calls === 1 ? '' : 's'}` : '',
@@ -22748,7 +22586,7 @@ export class Ui {
     }
     /* Which number went to the board, and which stays here. */
     if (summary.counter != null && summary.counter !== summary.total
-      && this.settings.map !== 'built' && summary.timed !== false) {
+      && keepsRuns(this.settings.map) && summary.timed !== false) {
       notes.push(summary.tricks > 0
         ? `Post this run sends the board the trick score, ${formatScore(summary.total)}. The board knows tricks and nothing else yet, so the gaps, close calls and the chase in ${formatScore(summary.counter)} are counted here and not there.`
         : `The board takes tricks only, and this run named none, so there is nothing to post. The gaps, close calls and the chase in ${formatScore(summary.counter)} are counted here.`);

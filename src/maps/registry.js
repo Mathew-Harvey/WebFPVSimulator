@@ -1367,6 +1367,19 @@ export function mapById(id) {
   return MAPS.find((m) => m.id === id) ?? MAPS[0];
 }
 
+/*
+ * THE MAPS THE BOARD KEEPS FREESTYLE RUNS FOR: RUN_MAPS in the board's
+ * src/validate.js, which is the copy of record, and check:posts holds the
+ * two together. Every other map is off the board without being named
+ * anywhere. It was the other way round, each new map to be added to three
+ * lists of exceptions, and the two that were not offered a Post row that the
+ * board turned down where no pilot could read it.
+ */
+export const RUN_MAPS = Object.freeze(['city']);
+export const keepsRuns = (id) => RUN_MAPS.includes(id);
+/* A map's name in the middle of a sentence. */
+export const saidName = (id) => (id === 'northpole' ? 'the North Pole Workshop' : mapById(id).name);
+
 /* Tonbo Fest's (src/maps/fest/yard.js), the same way. */
 export const FEST_DOC_ID = 'trk-70b0f357';
 /* Hayate Circuit's (src/maps/hayate/yard.js), the same way. */

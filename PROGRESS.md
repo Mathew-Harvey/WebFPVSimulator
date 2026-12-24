@@ -83404,3 +83404,41 @@ that ran without one.
 
 Latency: a mark every bend (eleven in 95 s on Hoshizaka) and two small drawings on the map's canvas; nothing each frame but one comparison.
 Checked: minigames-check drive 71, drivecircuit 18, lint:i18n, lint:preload.
+
+## 2026-12-24, The bikes, round C of the night: ridden badly on purpose
+
+The owner, 11:53Z ("the game play ... the menu logic") and 14:57Z: "keep critically reviewing your work and improving". The list was mine
+from whole visits and falls made to happen, and the release thread's from riding it badly on the PC, worst first.
+
+- A FALL OFF THE TRAIL was watched from inside the tape: the lens stopped there and looked at a grassy brow while the rider slid away
+  behind it. It goes after them now, over the tape and as high as the heads it passes between, with a longer lens. Same camera otherwise.
+- THE SLEEVE IN A BEND, from the helmet, lay over a third of the picture. The eye went down with the bike as it leaned, and so looked
+  along the arm on the high side. It stays up over the tyres now, as a rider does, looks a little further up the trail, and the shoulders are
+  lower. `rideedges` measures it: the hands were 68 in a hundred of the way up the picture at the worst lean and are 33.
+- THE BOARDS WERE NOT FELT. On Assisted the line keeps a hand's width off them, so a key held over at them did nothing at all. Held where no
+  corner asks for it, it is a knock now (`brush`): 9 in a hundred of the speed, a scrape for as long as it is leant on, a thud, a shake
+  through the head and the pad, a word, and the flow gone. By hand a glancing touch is felt as well, at no new cost.
+- A SKID WAS PAID AS A DRIFT. Brake and bars held to a standstill paid +217 and more. A drift has to be ridden out of now.
+- THE FIRST VIEW is from behind and not from the helmet, for whoever has not picked: it shows the rider. A choice already kept stays.
+- THE START AND THE SPLITS: four beeps and a long one while somebody stands at the gate, none of which holds them; a split is a tag in
+  green or red that jumps up as it comes; the time, and how far off the best, under "Finish!".
+- ASSISTS on the set up page is the minus and plus the car games have (the menus thread's ask).
+- PIC DE L'OURS: two dark smudges on the far hills were a cloud's shade on one corner of ground whose corners are further apart than the
+  clouds are; clouds shade nothing past 260 m now. And its two nastiest bends, where 39 of 90 late riders on the keys came off, have the
+  trail as wide through them as before them: 16 of 90.
+- Plan du Loup's puddles hold the sky from above as well, trunks are round in the shade, the helmet's back is one plain stripe, and a
+  medal's distance says its unit.
+
+Asked for and found otherwise: the horizon does not tip by 25 to 35 degrees in a bend. Measured off the lens itself it is 8 at the most, and
+gone 0.4 s after the bars; it was the arm and the boards close by that leaned. No medal times moved: riders who only steer still miss
+Bronze on Assisted by 2 to 5 in a hundred, and holding the inside of the bends, which the lesson asks for, wins it.
+
+What went wrong: the knock was first given to the inside line as well, and took gold away from the rider who earns it.
+
+Latency: nothing in input or the frame's order. No draw more. The sum is a few multiplications a corner on trees, and a third of the corners
+in the sun flecks' shape (each corner once). By proxy the flecks are still 1 to 4 in a hundred of a Medium frame here: to be won back next.
+
+Checked on the tree joined with the release branch: `check:downhill` 253, `ride-fuzz --game=bike`, `check:tips`, `check:logos -- --all` 83,
+`check:crowd`, `lint:quality`, `lint:preload`, `minigames-check` ride, rideloads, ridebreaks, rideedges, ridetouch, ridetrack, film,
+downhill, lesson-ride, lesson-ride-touch, `together-shots --only=downhill`; `check:ride` 567 over all ten just before the join, and 104 with
+its four new ones on Sakamichi Steps after. `npm run verify` was not run. Nobody has ridden it.

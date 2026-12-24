@@ -1132,10 +1132,12 @@ async function sceneRide() {
     check('the pause holds the clock', await ev(`${R} return r.clockMs;`) === held);
     const rows = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
     check('and its rows are the ones every game has', PAUSE_ROWS.test(rows) && /Assists, Steady cam, Controls, (Your best beside you|Beside you)/.test(rows), rows);
-    check('and each says what it is set to', await ev("return [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent === 'Your helmet' && e.offsetParent) && [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent === 'Assisted' && e.offsetParent);"), await ev(`${R} return JSON.stringify(r.pauseValues());`));
+    check('and each says what it is set to', await ev("return [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent === 'The bot quad' && e.offsetParent) && [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent === 'Assisted' && e.offsetParent);"), await ev(`${R} return JSON.stringify(r.pauseValues());`));
     await ev("window.__ui.act('resume'); return 1;");
     await row('ride-cam');
-    check('Change the camera is the bot quad', await ev(`${R} return r.camMode === 'chase' && r.pauseValues()['ride-cam'] === 'The bot quad';`));
+    check('Change the camera is the helmet', await ev(`${R} return r.camMode === 'helmet' && r.pauseValues()['ride-cam'] === 'Your helmet';`));
+    await row('ride-cam');
+    check('and again the bot quad, which it starts from: there the rider is seen', await ev(`${R} return r.camMode === 'chase' && r.pauseValues()['ride-cam'] === 'The bot quad';`));
     await row('ride-cam');
     await row('ride-mode');
     check('Assisted or Manual changes hands, from the top', await ev(`${R} return r.mode === 'manual' && r.state === 'wait';`));
@@ -1255,7 +1257,15 @@ async function sceneRideEdges() {
     await until("return window.__ui.screen === 'flight'", 20000);
     await ev("window.__ui.onRide('start'); return 1;");
     check('it opens on storage full of rubbish', await until('return Boolean(window.__ride())', 20000));
-    check('and starts from nothing: assisted, no best, no ghost, and splits against bronze', await ev(`${R} return r.mode === 'assist' && r.camMode === 'helmet' && !r.best && !r.bestGhost && !r.ghost && !r.prefs.ghost && r.versus.length === r.marks.length;`));
+    check('and starts from nothing: assisted, no best, no ghost, and splits against bronze', await ev(`${R} return r.mode === 'assist' && r.camMode === 'chase' && !r.best && !r.bestGhost && !r.ghost && !r.prefs.ghost && r.versus.length === r.marks.length;`));
+    /* THE START AND THE SPLITS, as at a race: four beeps and a long one while
+     * somebody stands at the gate, none of them waited for, and a split in a
+     * tag, green in front of what it is against and red behind */
+    const race = await ev(`${R} const page = Boolean(r.sheet); r.setDown(); r.restart(); r.held = false; const real = r.read; const ear = r.sound; const heard = []; r.sound = { event: (k, h) => heard.push(k + (h || 0)), frame() {}, cheer() {} };
+      let pedal = 0; r.read = () => Object.assign(r.sticks, { pedal, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); const tags = [];
+      try { for (let i = 0; i < 380; i += 1) r.frame(16, null, false); const beeps = heard.join(' '); const stood = r.state; pedal = 1; for (let i = 0; i < 9000 && tags.length < 2 && r.state !== 'done'; i += 1) { const n = r.splits.length; if (n === 1 && tags.length === 1) r.clockMs = 90000; r.frame(16, null, false); if (r.splits.length > n) tags.push([...r.hud.split.classList].join(' ')); if (tags.length === 1 && r.splits.length === 1) r.clockMs = 90000; } return { beeps, stood, tags }; } finally { r.read = real; r.sound = ear; r.restart(); if (page) r.setUp(); }`);
+    check('four beeps and a long one at the gate, and nobody is held by them', race.beeps === 'beep0 beep0 beep0 beep0 beep1' && race.stood === 'wait', JSON.stringify(race));
+    check('and a split is a tag in green or in red', race.tags.length === 2 && /is-(up|down)/.test(race.tags[0]) && /is-down/.test(race.tags[1]) && /is-even/.test(race.tags[0]) && /is-odd/.test(race.tags[1]), JSON.stringify(race.tags));
     await ev('window.__ride().setDown(); return 1;');
 
     /* A SCREEN AT ANY RATE rides the same run. */

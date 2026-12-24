@@ -82460,3 +82460,8 @@ Checks: `minigames-check --only=menu,afterpause,overpause,fit,ride,ridetouch,dri
 passed. `lint:shell` has 7 failures, all on rates, pids, fc, tricks and stickhelp screens this does not touch; its
 pause rows are clean, and the pause at 1280 by 720 no longer hangs under the bar. Pictures of the pause read at
 1366 by 768, 844 by 390, 667 by 375 and 390 by 844. Not run: `npm run verify`, the Steam repack. Not flown.
+
+The owner, 2026-12-24 09:29Z, after the sixth push: "its seems you are still working, please ask me to test once you are done,
+keep refining the animation and movement and graphics make it perfect". So they are asked once, after a version with the surf
+in it, the drift freeze gone, each game's own round of polish joined, the full checks passed and nothing worth sending back
+from a play and a film of all four on a real graphics card. Pushes to `test` go on without asking.

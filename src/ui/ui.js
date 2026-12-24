@@ -5474,7 +5474,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     { label: 'While you play', section: true },
     row('Camera', 'ride-cam', room ? G.camRoom : G.cam),
     row(G.mode[0], 'ride-mode', G.mode[1]),
-    ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
+    ...[...(room ? [] : G.solo || []), ...G.more].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
     /* B is a room's key: alone it is no key at all, and the row said it was */

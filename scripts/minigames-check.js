@@ -3134,6 +3134,7 @@ async function sceneSurf() {
     await hit(12);
     await hit(12);
     await hit(12);
+    await hit(12);
     await hit(15);
     check('a pad goes up to the colours and turns them', await until(`${R} return r.prefs.kit === 1 && r.people.all[r.people.SELF].kit === 1;`, 5000));
     await page.tap('KeyW');

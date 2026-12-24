@@ -136,6 +136,53 @@ export const rubberOf = perRing((R) => {
       touch(y, d + cb, 0.11 * wide, k);
     }
   }
+  /*
+   * AND THE ROAD BETWEEN THE BENDS, which a season of cars goes down as well,
+   * and which with none of it on is one flat grey from fence to fence: pairs
+   * of tyres that run on for a hundred metres and wander, the short black pair
+   * of somebody who stopped or set off in a hurry, and the cracks somebody has
+   * run a line of tar into. As many to the metre on a long road as a short one.
+   */
+  for (let q = Math.round((R.length / 13) * tracks); q > 0; q -= 1) {
+    const s0 = rand.range(0, R.length);
+    const black = rand.next() < 0.3;
+    const long = black ? rand.range(9, 34) : rand.range(40, 170);
+    const off = (rand.next() + rand.next() + rand.next() - 1.5) * 0.62;
+    const sway = rand.range(-0.5, 0.5);
+    const turn = rand.range(0.02, 0.05);
+    const k = black ? rand.range(0.3, 0.62) : rand.range(0.07, 0.2);
+    const tyre = (black ? rand.range(0.1, 0.14) : rand.range(0.08, 0.13)) * wide;
+    /* one that stops gets blacker and ends; one that sets off is black first */
+    const stops = rand.next() < 0.5;
+    const rows = Math.ceil(long * per);
+    const from = Math.floor(s0 * per);
+    for (let y = 0; y < rows; y += 1) {
+      const u = y / rows;
+      const s = s0 + u * long;
+      const room = at(R.half, s) - 1.2;
+      const c = at(R.lineD, s) * 0.6;
+      const d = Math.max(-room, Math.min(room, c + off * room + sway * Math.sin((s - s0) * turn)));
+      const much = black ? (stops ? u : 1 - u) ** 0.6 : Math.min(1, u * 6, (1 - u) * 6);
+      touch(from + y, d - 0.76, tyre, k * much);
+      touch(from + y, d + 0.76, tyre, k * much);
+    }
+  }
+  for (let q = Math.round((R.length / 17) * tracks); q > 0; q -= 1) {
+    const s0 = rand.range(0, R.length);
+    const rows = Math.ceil(rand.range(5, 26) * per);
+    const room = at(R.half, s0) - 0.5;
+    let d = rand.range(-room, room);
+    let lean = 0;
+    for (let y = 0; y < rows; y += 1) {
+      lean = lean * 0.8 + rand.range(-0.09, 0.09);
+      if (Math.abs(d + lean) > room) {
+        break;
+      }
+      /* as wide as it goes over by, or it is a row of dashes */
+      touch(Math.floor(s0 * per) + y, d + lean / 2, (0.022 + Math.abs(lean) / 2) * wide, 0.8);
+      d += lean;
+    }
+  }
   /* what everybody leaves, everywhere: a grey the width of a car where most
    * of them go */
   for (let y = 0; y < H; y += 1) {

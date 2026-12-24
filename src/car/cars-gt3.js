@@ -299,7 +299,11 @@ const LIVERIES = {
           P.fill([[-1.5, s * 0.5], [-2.5, s * 0.36], [-2.5, s * 0.56]], hex(0x57d3e6));
         }
       },
-      rear(P) { skirt(P, 0x181a33, 0x57d3e6); },
+      /* its two stripes go on down over the tail */
+      rear(P) {
+        skirt(P, 0x181a33, 0x57d3e6);
+        both((s) => P.fill([[s * 0.35, 1], [s * 0.56, 1], [s * 0.5, OPEN + 0.032], [s * 0.4, OPEN + 0.032]], hex(0x57d3e6)));
+      },
     },
     {
       name: 'Wasabi', body: 0x9bcf3f, accent: 0x1f2a24, trim: 0x1f2a24, wheel: 0x2a2f34, num: 71,
@@ -1080,7 +1084,10 @@ BODIES.okami = profile('okami', {
         louvres(P, s * 0.47 + 0.06, 0.45, 2, 0.06, 0.03, 0.06);
         P.disc(s * 0.28, 0.36, 0.085, INK, 'matte');
       });
-      P.text('OKAMI', 0, 0.79, 0.11, CREAM, { ink: 0.014 });
+      /* what the engine breathes out through, and the name over it */
+      mouthOf(P, [[-0.31, 0.64], [0.31, 0.64], [0.36, 0.735], [-0.36, 0.735]], 0.63, 0.75);
+      P.line([[-0.33, 0.688], [0.33, 0.688]], 0.014, '#8f8a9e', 'paint');
+      P.text('OKAMI', 0, 0.815, 0.095, CREAM, { ink: 0.014 });
       backPlate(P, String(L.num), 0.5, 0.17, 0.1);
       rainLight(P, 0.375);
     },

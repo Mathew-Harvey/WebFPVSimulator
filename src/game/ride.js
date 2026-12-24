@@ -58,10 +58,13 @@ import * as THREE from 'three';
 import { pointAt, legAt } from '../maps/downhill/course.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideSound } from './ridesound.js';
+import { earOf } from './ridecrowd.js';
 import { BodyHands, HIT } from '../input/bodyhands.js';
 import { controlsRow } from '../input/rig.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make, resultActs, sheetLook } from '../ui/gamesheet.js';
+import { rehearse } from '../ui/rehearse.js';
+import { speedLines } from '../ui/speedlines.js';
 import { paceOf } from './ridepace.js';
 import { Turns } from './rideturns.js';
 import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
@@ -201,7 +204,7 @@ const FOV_HELMET = 88;
 /* where the rider's eye is on the bike, stood on it on the level */
 const EYE = [0.08, 1.5, 0];
 /* where the shoulders are from it as it looks: right, down and behind */
-const SHOULDERS = [0.3, -0.24, 0.12];
+const SHOULDERS = [0.3, -0.33, 0.1];
 const FOV_FAST = 9;
 const FOV_CHASE = 68;
 const FOV_FRIEND = 78;
@@ -377,7 +380,7 @@ export class Ride {
     this.rig = this.hands.rig;
     this.sheet = null;
     this.againMs = 0;
-    this.sound = env.audio ? new RideSound(env.audio) : null;
+    this.sound = env.audio ? new RideSound(env.audio, dh.crowds) : null;
     this.hud = root ? this.mountHud(root) : null;
     this.e = new THREE.Euler(0, 0, 0, 'YXZ');
     this.v3 = new THREE.Vector3();
@@ -397,7 +400,7 @@ export class Ride {
     const box = el('div', 'ride-hud is-bike');
     sheetLook();
     const rush = el('div', 'ride-rush');
-    rush.append(el('i'), el('i'));
+    rush.append(speedLines(0), speedLines(1));
     const top = el('div', 'ride-top');
     const time = el('div', 'ride-time', '0:00.00');
     const best = el('div', 'ride-best', '');
@@ -598,8 +601,7 @@ export class Ride {
     }
     if (this.hud) {
       if (!this.card) {
-        this.card = new LessonCard(this.hud.box, this.hud.box, RIDE_MOVES, () => this.skipLesson());
-        this.capped = (key) => this.said(key);
+        this.layCard();
       }
       this.card.show(L, this, this.capped);
     }
@@ -897,6 +899,12 @@ export class Ride {
     this.armGhost();
   }
 
+
+  layCard() {
+    this.card = new LessonCard(this.hud.box, this.hud.box, RIDE_MOVES, () => this.skipLesson());
+    this.capped = (key) => this.said(key);
+  }
+
   toggleMode() {
     this.setMode(this.mode === 'assist' ? 'manual' : 'assist');
   }
@@ -926,6 +934,51 @@ export class Ride {
       },
     });
     this.hud.box.classList.add('is-setup');
+    this.rehearse();
+  }
+
+  /*
+   * WHAT COMES UP IN THE MIDDLE OF A RUN, painted once behind the page before
+   * it (src/ui/rehearse.js): a word at each of its three sizes with what it
+   * was worth under it, a split either way, the pedal's glow and the lesson's
+   * card. Each was drawn for the first time at speed, which is a few frames of
+   * the graphics card's while it works out how. In a box of its own, because
+   * the page hides everything in the ride's.
+   */
+  rehearse() {
+    const H = this.hud;
+    if (this.lesson && !this.card) {
+      this.layCard();
+    }
+    const host = el('div', 'ride-hud is-bike');
+    host.style.pointerEvents = 'none';
+    H.box.parentNode.append(host);
+    setTimeout(() => host.remove(), 600);
+    const card = this.card ? [this.card.el, this.card.el] : [];
+    const now = rehearse('ride', host, [H.flash, H.flash, H.flash, H.split.parentNode, H.split.parentNode, H.speed.parentNode, ...card], (c, n) => {
+      if (n < 3) {
+        c.textContent = tr(n ? 'New best!' : 'Finish!');
+        c.append(el('small', '', '+250'));
+        c.classList.add('is-on', ...(n ? [n === 1 ? 'is-small' : 'is-long'] : []));
+      } else if (n < 5) {
+        const split = c.querySelector('.ride-split');
+        split.textContent = n === 3 ? '-0.42' : '+0.42';
+        split.classList.add(n === 3 ? 'is-up' : 'is-down');
+      } else if (n === 5) {
+        c.classList.add('is-push');
+        c.querySelector('b').textContent = '48';
+        c.querySelector('em').textContent = 'x2';
+      } else {
+        c.classList.toggle('is-done', n === 7);
+        c.querySelector('.surf-ring b').textContent = 'W';
+        c.querySelector('.surf-learn-says').textContent = tr('Lean into the bend, and hold it');
+      }
+    });
+    /* done before: nothing was put in it, so it does not stay for the clock */
+    if (!now) {
+      host.remove();
+    }
+    return now;
   }
 
   /* The page is done with: to the gate, the pedal up first. */
@@ -1680,7 +1733,7 @@ export class Ride {
   /* What the sound needs of this frame. */
   heard(replay) {
     const m = this.model;
-    const H = this.hearing || (this.hearing = {});
+    const H = this.hearing || (this.hearing = { ear: { x: 0, z: 0, rx: 1, rz: 0 } });
     const s = replay ? this.editS || 0 : m.s;
     const leg = legAt(this.course, s);
     const S = surfaceOf(this.course, leg, m.onRamp(s), s);
@@ -1693,6 +1746,7 @@ export class Ride {
     H.slip = replay ? 0 : m.slip;
     H.down = !replay && m.down > 0;
     H.crowd = this.crowdAt(this.pose.x, this.pose.z);
+    earOf(H.ear, this.cam, this.useQuat ? this.quat : null);
     H.walls = leg.hall ? 1 : (leg.arcade ? 0.85 : (leg.alley ? 0.5 : 0));
     return H;
   }
@@ -1825,7 +1879,12 @@ export class Ride {
     /* a flip the head goes round with, whole */
     const flip = p.flip || 0;
     const pitch = p.pitch * 0.72 - HEAD_DOWN;
-    const roll = (p.roll - lay) * 0.37 + lay * 0.14;
+    /* A HEAD STAYS LEVEL while the bike goes over under it: a little of a lean,
+     * and less of it the further that goes, so the hill never tips by more than
+     * a head does. At a third of the lean it was twenty degrees in a corner,
+     * which is what makes people ill. */
+    const tip = (p.roll - lay) * 0.3 + lay * 0.12;
+    const roll = tip / (1 + Math.abs(tip) / 0.28);
     if (!L.ready) {
       L.into = into;
       L.pitch = pitch;
@@ -2270,7 +2329,7 @@ export class Ride {
       if (won) {
         this.sound.event('medal', medals);
       }
-      this.sound.cheer(true);
+      this.sound.cheer(true, 0.6);
     }
     mini({
       game: 'bike', kind: 'run', track: this.course.id, mode: this.mode, ms, pb, medals, crashes: this.crashes, style: this.model.style, stunts: this.model.stunts,

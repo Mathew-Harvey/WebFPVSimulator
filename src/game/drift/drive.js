@@ -360,7 +360,7 @@ export class Drive {
     this.group = new THREE.Group();
     this.group.name = 'drive';
     (env.scene || dh.map.scene).add(this.group);
-    this.fx = dh.fxFor(this.lite ? 200 : 420);
+    this.fx = dh.fxFor(this.lite ? 200 : 700);
     this.group.add(this.fx.group);
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
@@ -3164,7 +3164,7 @@ export class Drive {
 
   seated() {
     if (!this.cabin) {
-      this.cabin = new Cabin(this.drawn.me);
+      this.cabin = new Cabin(this.drawn.me, this.dh.leaf);
       this.cabin.show(false);
       this.cams.cabin = this.cabin;
     }

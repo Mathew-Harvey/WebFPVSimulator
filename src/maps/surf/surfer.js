@@ -88,13 +88,16 @@ function joint(a, b, la, lb, pole) {
   return add(add(a, u, x), square(pole, u), h);
 }
 
-/* Which list of triangles a part is in: what a surfer sees of themselves is
- * the first of them, the front arm from the elbow the next, and all the rest
+/* Which list of triangles a part is in: the board and its straps are the first
+ * of them, so that it can be drawn without them, or them without it, when they
+ * have come off it; what a surfer sees of themselves is those and the next, the
+ * front arm from the elbow the next, and all the rest
  * of the body after those, so that the one figure is drawn from outside or
  * from in its own head by how far down its list the card is sent. */
-const OWN = 0;
-const ARM = 1;
-const REST = 2;
+const DECK = 0;
+const OWN = 1;
+const ARM = 2;
+const REST = 3;
 
 /*
  * A body's corners as they are made. A `loft` is rings of `round` corners
@@ -106,7 +109,7 @@ const REST = 2;
 class Body {
   constructor() {
     this.p = [];
-    this.tris = [[], [], []];
+    this.tris = [[], [], [], []];
   }
 
   loft(rings, round, ink, part = REST, ends = 0) {
@@ -268,12 +271,12 @@ function boardOf(B, low) {
       return STRIPE;
     }
     return v < 0.2 ? STRIPE : BOARD;
-  }, OWN);
+  }, DECK);
   for (const [x, z, h] of [[-0.9, 0, 0.13], [-0.74, 0.14, 0.1], [-0.74, -0.14, 0.1]]) {
     const y = rock(x / LONG) - 0.05;
     B.loft([[0, 0.066, 0.008], [0.55, 0.05, 0.006], [1, 0.012, 0.003]].map(([q, w, f]) => ({
       c: [x - 0.07 * q * q, y - h * q, z], a: [0, 0, -1], b: [1, 0, 0], w: f, f: w, k: w,
-    })), 6, STRIPE, OWN, 2);
+    })), 6, STRIPE, DECK, 2);
   }
 }
 
@@ -394,11 +397,9 @@ const POSES = {
     elbow: [[0, -1, -0.3], [0, -1, 0.3]],
     look: [1, 0.02, 0.06],
   },
-  /* GONE: off it. The board is out from under them and out to the side on its
-   * leash, stood on its tail while they are under (their feet are at nought
-   * and it is what is still in the air) and lying flat by their shoulder when
-   * they are up again on their back, with a hand on it: see `fallen` in
-   * ../../game/surfmodel.js, which turns the lot. */
+  /* GONE: off it, and gone limp: arms and legs where the water leaves them.
+   * The board is not theirs any more and is drawn by itself: both go where
+   * ../../game/surffall.js has them. */
   gone: {
     hip: [0.05, 0.79, 0.02],
     chest: [0.09, 1.13, 0.0],
@@ -416,7 +417,6 @@ const POSES = {
     crown: [0.1, 1, 0.06],
     foot: [[-0.04, 0.03, -0.24], [0.2, 0.13, 0.22]],
     toes: [104, 76],
-    board: [0.1, 1.72, -0.88],
   },
   /* A HAND ON THE BOARD: folded up tight round it, the back hand on the
    * rail between the feet, the front one flung at the sky */
@@ -499,9 +499,7 @@ function build(pose, low) {
   const B = new Body();
   const q = pose === null ? STAND : { ...STAND, ...POSES[pose] };
   const pick = (list, some) => (low ? some.map((i) => list[i]) : list);
-  const its = [];
   boardOf(B, low);
-  its.push([0, B.p.length]);
 
   /* the trunk: up from the hips to the chest along a back that bends */
   const facing = (d) => [Math.sin(rad(d)), 0, Math.cos(rad(d))];
@@ -599,24 +597,9 @@ function build(pose, low) {
     const t2 = rad(STAND.toes[i]);
     const toe2 = [Math.sin(t2), 0, Math.cos(t2)];
     const side2 = [toe2[2], 0, -toe2[0]];
-    const across2 = q.board ? (k) => add(add(STAND.foot[i], toe2, 0.05), side2, k) : (k) => add(add(heel, toe, 0.1), side, k);
-    const first = B.p.length;
-    strand(B, [[-0.085, -0.002], [-0.06, 0.05], [0, 0.074], [0.06, 0.05], [0.085, -0.002]].map(([k, y]) => add(across2(k), [0, y, 0])), toe, [0.022, 0.03, 0.032, 0.03, 0.022], 6, i === 0 ? DARK : DARK, OWN, 0, 0.8);
-    its.push([first, B.p.length]);
+    const across2 = pose === 'gone' ? (k) => add(add(STAND.foot[i], toe2, 0.05), side2, k) : (k) => add(add(heel, toe, 0.1), side, k);
+    strand(B, [[-0.085, -0.002], [-0.06, 0.05], [0, 0.074], [0.06, 0.05], [0.085, -0.002]].map(([k, y]) => add(across2(k), [0, y, 0])), toe, [0.022, 0.03, 0.032, 0.03, 0.022], 6, DARK, DECK, 0, 0.8);
   }
-  if (q.board) {
-    /* up on its tail beside them, deck the way their chest is */
-    const { p } = B;
-    for (const [a, b] of its) {
-      for (let k = a; k < b; k += 3) {
-        const x = p[k];
-        p[k] = q.board[0] + p[k + 1];
-        p[k + 1] = q.board[1] + x;
-        p[k + 2] = q.board[2] - p[k + 2];
-      }
-    }
-  }
-
   /* the arms, and the hands open or shut on what they hold */
   const e = elbowAt(low);
   for (let i = 0; i < 2; i += 1) {
@@ -809,7 +792,7 @@ function bodyOf(low, turned) {
     morph: { position: pos, normal: nor },
     hue,
     /* how far down the list a surfer's own eyes go, and with a hand out */
-    eyes: { feet: ends[0], all: ends[1] },
+    eyes: { board: ends[0], feet: ends[1], all: ends[2] },
   };
   bodies.set(key, one);
   return one;
@@ -874,7 +857,7 @@ export function skiGeometry(low) {
  * lay of two colours, hung a hand's breadth slack, and the bar across the end
  * of it. It is drawn out ten times and more, so what is thick along it is a
  * tenth as thick here. */
-export function ropeGeometry(low) {
+export function ropeGeometry(low, bar = true) {
   const B = new Body();
   const n = low ? 12 : 30;
   const thick = 0.026;
@@ -884,9 +867,11 @@ export function ropeGeometry(low) {
       c: [s, -0.5 * s * (1 - s), 0], a: [0, 0, -1], b: [0, 1, 0], w: thick, f: thick, k: thick,
     };
   }), low ? 4 : 6, (i) => (i % 3 === 2 ? STRIPE : WHITE));
-  B.loft([-0.17, 0.17].map((z) => ({
-    c: [0, 0, z], a: [0.1, 0, 0], b: [0, -1, 0], w: 0.022, f: 0.022, k: 0.022,
-  })), 6, DARK, REST, 3);
+  if (bar) {
+    B.loft([-0.17, 0.17].map((z) => ({
+      c: [0, 0, z], a: [0.1, 0, 0], b: [0, -1, 0], w: 0.022, f: 0.022, k: 0.022,
+    })), 6, DARK, REST, 3);
+  }
   const n0 = B.facing();
   const paints = paintsOf(KITS[0]);
   const list = B.tris[REST];

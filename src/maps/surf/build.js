@@ -44,9 +44,10 @@ import { drawBalls, drawPines, drawRocks } from '../downhill/nature.js';
 import { LandBins, landPaint } from '../downhill/land.js';
 import { skinOf } from '../downhill/skin.js';
 import { buildCrowd } from '../downhill/crowd.js';
-import { gradeOf, lightOf } from '../downhill/light.js';
+import { GRASS_CODE, gradeOf, lightOf } from '../downhill/light.js';
 import { uploadTraffic } from '../built/traffic.js';
 import { Film } from '../../game/film.js';
+import { Waters } from '../../game/surffall.js';
 import {
   RIM, coastPaint, farMesh, landMeshes, reliefOf, rimMesh,
 } from './coast.js';
@@ -428,6 +429,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   };
   /* What the surfers read of the sea, whichever day it is. */
   const water = {
+    heap: (P, k, u, z, t) => sea.heap(P, k, u, z, t),
     get brk() { return brk; }, spray: null, now: () => clock.t, eye: () => shell.camera.position,
   };
   water.spray = buildSpray(brk, sea, { low, fine });
@@ -694,6 +696,16 @@ export async function buildBreak(def, shell, onProgress, options) {
     clear: (a, b) => clearOf(brk, a, b, clock.t),
     /* whether a place is under the water, for a quad */
     wet: (x, y, z) => (y < brk.size.h * 1.35 && brk.depth(x, y, z, clock.t).wet) || Boolean(place.wet && place.wet(x, y, z)),
+    /* and how the water goes, for one that is in it: asked where, into `out`
+     * (../../game/water.js, Dunk) */
+    flow() {
+      const W = new Waters();
+      return (x, y, z, out) => {
+        W.at(brk.raw, x, y, z * brk.dir, clock.t, out);
+        out.vz *= brk.dir;
+      };
+    },
+    code: GRASS_CODE,
     fleet,
     /* who a quad has flown into, or null: a surfer is solid too */
     hit(x, y, z) {

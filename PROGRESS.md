@@ -81477,6 +81477,17 @@ it.
 - LATENCY: no change to flight. The keeper judges at the end of a run, lap, wave or take and writes its record after a zero timeout; the toast module loads on the first unlock. The page is fetched by its button.
 - Page check, `minigames-check --only=achievements` (new `sceneAchievements`), run for all four games, one at a time: the track page has an Achievements button before Back; a real mouse press, the arrows plus Enter, and a pad's A each open the page on the game's own tab; Escape and a pad's B shut it with the track page still up and the button under the finger; B on the track page still leaves it afterwards; nothing of the page is fetched before the button is pressed. Then an achievement earned by playing each game the way its own scene does (a GT practice lap with the bot driver, a drift run finished, the bike's line crossed, a surf heat by the bot): the keeper holds it in `webfpv.mini.v1` and the toast shows. No page error. What was not done: a person at a wheel or a pad; the Steam build's window.
 
+## 2026-12-24: GT crashes, by the hit and not by a script
+
+- The owner, 01:01Z: "2, yes" to crash damage for looks (GT first, then shared with drift), and 01:12Z: "crashing should be true to phyiscs, not a canned animation - for all mini games". Split with the drift thread: they wrote the body that rolls (`src/car/tumble.js`), this side the dents, what comes off, and the race.
+- A HIT IS ANSWERED AT EVERY CORNER AT ONCE (`src/car/carcontact.js`, `Blows` in tumble.js): walls and cars both. Before, one corner was answered and then the next, and a square hit at 20 m/s gave 17.9 at one corner and 8.6 at the other, so the car spun off a wall it had met flat. Now it stops dead and stays straight.
+- CARS GO OVER: every car in a race, bots too, has a `Tumble`. 1,728 made up hits, 10 to 80 m/s at 18 angles and 12 ways round: 252 went over, none under 30 m/s, most of them steep and sideways. One that lies still 2.2 s, or has been over 9 s, is put back on the road like any other.
+- DENTS (`dents.js`), PARTS (`loose.js`), THE LOG OF THEM (`src/game/gt/knocks.js`): place, way and depth from the hit's own push, speed and normal, in the car's own frame whichever way up it is. A roof goes in as far as its cage lets it (0.13 m), the wing is the first to land. The film keeps the hits and plays them again, and turns an overturned car the short way between two samples. A friend's car in a room is judged from what it lost of its speed, down as well as along.
+- THE LENS: the chase keeps the way the car pointed when it went over, the seat goes over with the car, and a lens behind a wall is lifted over it, because a crash leaves the tail there.
+- WHAT WENT WRONG: the wall's top was first taken from the road's height. A run off that climbs is a metre up by the wall, so there was no wall there, and at Ardennes a car drove through it and off across the fields for 400 s. Found by "the go key held gets home", not by looking. The top is now the ground's where the wall stands, a car past a wall is put back after 1.6 s, and `check:gt` has a new part, `thrown`: 60 throws at the walls of each circuit.
+- TWO CHECKS NOW COUNT DIFFERENTLY, no threshold moved. (1) `check:gt`'s "walls" counted a nose and the car's side a tenth of a second later as two; they are one touch. Mount Banksia on keys with Some help went from 3 to 6 on one seed; over ten seeds it is 2.2 a run now and 2.4 before, so the cars do not hit more. (2) `bench:gt`'s rim with nobody's hands on it was read for 1 s, all of it while bouncing off a wall. A second after a hit is left out and the car is put back, so it is the bends that are read. That leaves few bends with Some help (6 readings), which is thin.
+- LATENCY: no change on the input path. Per physics step a car asks once where its walls are, as before, and `tips()` compares two numbers. A hit costs 0.4 ms at the 1024 paint and 1 ms at 2048, once, with one patch sent a frame. On Low nothing flies off and nothing more is drawn. The dents are the car's own copy of its shape, made on the grid.
+- NOT DONE: nobody has driven it, and the sound of a car on its roof is the sound of a hit. Drivers do not get out. Damage does not slow a car: he asked for looks only.
 
 
 ## 2026-12-24: self verification of the joined release tree (Mat: "we good, do a self verfication run")
@@ -81571,3 +81582,240 @@ Checks that had gone stale, and so could not catch anything:
 
 LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
 
+
+## 2026-12-24: the bikes' trees, a crash that is physics, and a gap list closed
+
+The owner, 2026-12-23 23:50Z: "the trees in the mtb game look lowpoly, Ensure they are on point and you are proud of them , do a
+full graphical gap analysis against target art style and triage", and "in the bike game do i get thrown off the bike in a
+realistic manner". And 2026-12-24 01:12Z: "crashing should be true to phyiscs, not a canned animation".
+
+**The answer to the crash question was no.** A fall was a set of poses blended on a clock. Now nothing is posed. The rider is
+thirteen points and the bike seven, joined by lengths that hold and joints that stop (`src/maps/downhill/tumble.js`), stepped at
+240 Hz from the speed, the turn and the pitch the bike had at the moment it went wrong, on the ground that is there. The two come
+apart when the hands are pulled off and not before. The same fall falls the same way for the film and for a friend in the room.
+300 falls, thirty a track, every cause slow and fast: nobody stretches, sinks, or gets up on the wrong side of the tape
+(`check:ride`). The first version pushed the rider with a shove picked for each cause. That is a canned animation with extra
+steps, and it went the hour the owner said so.
+
+**The trees** (`src/maps/downhill/foliage.js`): boughs of drawn needles that each leave the stem at their own height, crowns of
+drawn leaves over a dark middle, and far ones as cut out cards of the same drawing, where there were stacked cones and balls.
+Mostly level to draw with the ones before: a software drawing proxy, five places a track, new against old, dhhollow Medium 837
+to 887 ms, dhedel High 987 to 991, dhedel Low 353 to 366. The most wooded, dhloup on Low, was 10 in 100 dearer; a wood a long way
+off there is now little over half its trees and has no stems, and it is 373 to 377 against 360 to 362, 4 in 100. No GPU here, so
+Input to screen on a real machine is the last word.
+
+**The gaps**, all ten tracks beside the look that was asked for, worst first, and all closed: crowns like pom poms and stacked
+plates; a weave on the far hills; grass banks one flat green, with flat stones; trail marks that repeated, and puddles with hard
+corners; crash mats and tunnels that were boxes; rock like crazy paving; ball plants in pots. The ground, rock and grass drawings
+(`skin.js`, `land.js`) are the surf's, the drift's and the GT's as well: looked at old beside new, a little richer, nothing broken.
+
+**Found by the bug sweep's random hands** (`scripts/ride-fuzz.js`): a rider who fell at two bends by turns was never put past
+either, because the count began again at each. It now goes on until the furthest is past. The first fix, a count for each leg,
+still left three hills failing, so it was not kept. Three seeds, sixty rides, all get on.
+
+Covers and teasers are shot again. The achievement pop up had been in the teasers' pictures, and is kept out (`scripts/teaser.js`).
+
+What went wrong: the first cut at the far trees' cost was at the wrong ones, twice (how far out the near ones reach, and how many
+squares there are); hiding each kind in turn found it in a minute. `check:ride`'s limit on a fall's time was of the worst of thirty by the clock,
+which is the first (the engine reading the code) and a crowded machine: it is now the middle one, of the program's own time, and
+three times tighter, 0.5 ms and not 1.6. The two player check fails on an old board beside it (a missing address), and passes with NET_BOARD at this release's.
+
+LATENCY: nothing in the path from the hands to the bike. The fall is worked out only while one is down, 0.1 ms a frame here and 1.3
+at the first fall. Draws
+and triangles: see above, about level, and at most 4 in 100 on the most wooded track on Low, by proxy.
+
+
+## 2026-12-24: drift crashes are what the hit makes of them, and one body for both car games
+
+The owner, 2026-12-24 01:12Z: "crashing should be true to phyiscs, not a canned animation - for all mini games". And at
+01:01Z "2, yes" to crash damage for looks only on the race cars, then the drift cars. Agreed with the GT thread: one shared
+model, written here, used by both.
+
+What was there. Nothing was canned, but it was not true either. No car could lean past half a radian, so none ever went over.
+A hit had no height, so a rail at the sill and a wall at the roof did the same thing. Square into a wall at 120 km/h turned the
+car at 434 degrees a second, because the push went through one corner. And a wall turned a car 0.45 of what it should.
+
+What there is now:
+
+- **`src/car/tumble.js`** (shared). A car on its wheels is `carmodel.js` as it always was: 25,200 steps of ordinary driving are the
+  same to the last bit. When its wheels leave it, or a hit takes it past what springs can hold, it is a free body with six ways to
+  go, its own three inertias and its shell's corners, and it goes back on its springs only when it has come down on them. Its
+  rates are about its own three axes: handed over about level ones, one throw in some 8,000 gained 7.1 % energy.
+- **Walls, cars and road push at the point that touched, at that height.** Square at a wall leaves 0 degrees of turn. A low rail
+  trips a car that comes at it sideways and a high wall does not. Two cars keep their momentum to 1e-11. No hit makes energy. The
+  same hit is the same crash every time. A car on its roof slides 43 m where the sum says 45.
+- **What bends is what was hit.** `dents.js` has the hit's own height and way, so a roof goes down where it landed; parts come off
+  through the same `loose.js` as the race cars' (0 on Low, 2 on Medium, 8 on High). It changes nothing in how the car drives.
+  `src/game/drift/crashes.js` keeps the list, and the film plays it back bent bit for bit as it was live.
+- **`src/car/belly.js`**: a car that goes over shows its underneath, which it never had, and its tail is shut, which it was not:
+  the crowd showed through it. Built the first time one goes over.
+- **Friends' cars** roll and bend from what the wire says of them. A wire that hangs for half a second is not a crash.
+- **The chase camera** (`cams.js`): with a wall behind the car the lens came in to a metre from the middle, which is inside it. It
+  goes up and over now, 2.2 m off a rolling car at the least. The sight asked of a circuit is of upright boxes, and a slanting
+  rail's is far fatter than the rail: from inside one nothing is clear, which says nothing, so the lens then stays put.
+
+Two expectations of `check:anywhere` changed because cars can go over now: slowly over an edge it goes down on its nose and
+lies there, and off a roof ten floors up it comes down and to rest, on whatever side.
+
+**Two asks of `check:drive` were out of date, and are replaced and not loosened.** They were that a pretend somebody good, who is
+late and misjudges like a person, gets more on Halfway than Assisted gives, and more again on Manual with a pad. a7093e0b mended
+Assisted, which used to let go of people in a bend, and it now carries that driver (56.6) as well as it carries anybody. Making it
+worse again to pass would take it from the people it is for (at half the filling up they get 54.7, at none 49.8). The two are on
+lists of their own, so nobody is ranked across them. What must be true: the car pays well past what Assisted ever gives (68.8 by
+hand for the top rival, against 56.6), and somebody who leaves it is not far down (48.4 at the worst). Manual against Halfway on a
+pad is 48.4 and 49.7 with the same hands, which is noise, and is no longer asked.
+
+Truer walls are no harder on beginners: 30.7 marks on keys and 31.2 on a pad, against 30.4 and 32.9 on the tree before.
+
+What went wrong on the way:
+
+- My first `car-crash.js` was written over the quad's own `scripts/crash-check.js`. Put back from HEAD and mine renamed.
+- A car lying still woke itself on the road it lay on, for ever. It is let lie after 1.5 s.
+- On a 43 degree bank a car went between its wheels and free every step. Past 0.68 rad it stays free.
+- A friend's wheels stayed on the road when the car was over.
+- A pretend beginner hit one wall 44 times: the check put it back at a run into the same wall. It is put back standing, as the
+  game does.
+- `knocks.js` learned three.js in the join and `check:carcrash` stopped at its first line. It has a stand in now.
+
+LATENCY: none on the quad, whose path has none of this. Driving with nothing near: 0.006 ms of physics a 60 Hz frame, against
+0.005. Along a wall 0.009 against 0.008. A car going over and over against one 0.026, 0.055 at the 99th. The frame of a hard hit
+on Low was 5.8 ms at the worst against 1.6 driving, script alone. Draws: one more for a car that is over. No GPU here, so these
+are proxies.
+
+Run on the joined tree: `check:carcrash` 36, `check:drive` by road 4,173 on 22 roads, `check:anywhere` 202, `check:feel` 164,
+`check:carrig` 212, `bench:drift` 78, `check:drift` 29, `check:rig` 199, `check:wheel` 74, `lint:preload`, and the pages `drive` 51 and
+`drivecircuit` 17. `npm run verify` was not run: nothing of the quad's changed. Nobody has driven it.
+## 2026-12-24: the car crashes joined, and a race's results stay on the screen
+
+- The GT and drift threads' crashes (d92c4c8e) are in the release branch. `minigames-check` for gt, gttouch, gtcrash, gtload,
+  drive, drivetouch, drift, film and hands-gtring, and `check:carcrash`, 28 of 28.
+- hands-gtring failed now and then and had been put down to a busy machine. It was real: when the board does not answer, the
+  line that says so went under the Post button and pushed the page 20 to 29 pixels past the fold at 1366 by 768, 1280 by 720
+  and 1280 by 585. The line is beside the button now, or smaller under it, and the check waits for it before it measures.
+- LATENCY: none for a quad. A race step costs what it did within the noise (the GT thread's four paired runs); a hit is about
+  0.4 ms, once. On Low nothing more is drawn for what comes off a car.
+
+## 2026-12-24: menu flow sweep (thread "Make all menus smooth and consistent")
+
+The owner asked for every way into and out of the games, the mini games, the racing and the builder to be mapped, with no
+dead ends, and the same for the leaderboards and saved films. Walked with `scripts/menu-map.js` (title) and by hand through
+`window.__ui` on the mini games release branch.
+
+Found and fixed:
+
+- **A leaderboard could not be looked at before a run.** The Leaderboard page opened only from a game's set up sheet and its
+  results, so seeing what there was to beat on surf, drift, bikes or the GT cars meant starting a run first. The four track
+  doors (`src/ui/trackpage.js`) now carry a Leaderboard button that opens `listpage.js` on the highlighted track's own list,
+  and Back closes it onto the door. It is there where `hasLists` says the sheets have it (the web, and Steam once it hands over
+  a source), and hidden on "Your maps and tracks".
+- **Hosting a room, then Quad, then Back, forgot the room.** Any non card screen ends the host pick, so Back landed on a plain
+  picker and the next double click flew solo from a page that had said it was hosting; the next Back then went to Fly solo.
+  `pickAside` in `src/ui/ui.js` puts the pick (host, mini game arena or map game) aside on the way into a room and back on the
+  way out.
+
+Looked at and left: the crawler's "Back from Five inch racing lands on title" was the picker still loading when Escape was
+pressed, not a bug (checked by hand: it lands on Fly solo). The builder already has Back to the simulator.
+
+Not done, for the owner: there is no list of saved films anywhere in the menus. A film is saved only from its own screen, in
+the Steam edition, into the Videos folder; a "My films" door needs the Steam shell and is the repack's. `lint:shell` and
+`lint:noun` fail identically on the branch base (67 lines of shell output, the same before and after).
+
+Not flown. LATENCY: none. Menus only; nothing runs in flight, the leaderboard page is fetched on the press.
+
+## 2026-12-24: the Leaderboard on every track page, joined
+
+- The menu thread's button (f3ab09b4) went in the bar at the bottom, where the Achievements button had pushed Back off a phone
+  held sideways an hour before. Both are beside the title now, a podium and a cup on a phone held upright, reached by going up
+  from the cards. `minigames-check --only=tracks,achievements`: the button opens its own game's list on the track that is lit,
+  and Escape shuts it onto the page.
+- LATENCY: none. The list is fetched on the press.
+
+## 2026-12-24: GT on a pilot's own map, the lens and a car that is over
+
+- From the drift thread's find: a wall behind the car brought the chase lens in to 1.5 m, which is inside a car on its side. `closeIn` in `src/game/gt/gt.js` now goes up and over a car that is over, unless there is a ceiling, and from inside a slanting rail's fat box it stays where it was.
+- The underside (`src/car/belly.js`) looked at on four race cars, on their roofs and on a side: plank, panels and diffuser where they belong.
+- LATENCY: no change to a normal lap. One or two more sight lines a frame, on pilots' maps only.
+- Checked: `minigames-check --only=gtcrash,anywhere` passed with one new check, `check:anywhere` 202 passed, `check:carcrash` 36 passed. Not driven.
+
+## 2026-12-24: what falls in the water, on every map
+
+The owner, on the question left open this morning: "1. yes", which is a real splash and a quad that sinks, on every map with
+water, the surfer's splash made to the size of the fall, and the lens going under with them. And then: "crashing should be
+true to phyiscs, not a canned animation - for all mini games". So the throw that a wipeout had is gone, and nothing here is
+a set piece.
+
+**A body in water** (`src/game/afloat.js`): what it weighs, how hard it is to turn, and a few pads with so many litres and so
+much face each. Each pad under the water is held up by what it pushes away and slowed by the square of how fast it goes
+through it. That is all there is. A quad, a surfer and a board are three lists of pads.
+
+**A quad** (`Dunk` in `src/game/water.js`): taken over from the plant at the water, going and turning as it was. Flat it
+stops at once, nose first it goes deep, fast and level it slides on over the top, on its edge it is turned over. The props
+are stopped by the water. It is twice as heavy as the water it pushes away and sinks at half a metre a second. After 1.6 s
+it is back: on the pad, or on the nearest dry ground if a lap, a round or a room is going, and the lap's clock runs on. Where
+the water is comes from the maps' own water (`userData.water`, `waters`, `waterAt`): 37 maps have some.
+
+**A surfer** (`src/game/surffall.js`): 84 kg, in straps that let go, on a leash that pulls, and breaks at 1900 N. The board
+stops and they go on over it, or the lip has them. The water of the wave goes where the wave's own sums say it goes, with
+the roller on top, and it is what takes them under and holds them there. A big wave surfer's vest is what brings them up.
+
+**The splash** (`src/render/splash.js`) is as high as the energy the water takes out of whatever hits it in a tenth of a
+second, and leans the way it went. The lens has the waterline, the foam and the bubbles over it, at the depth it is at. The
+surfer's own picture goes down with them for up to 1.2 s and then out the back.
+
+**The picture after a fall** stays until they have been up for 0.6 s, and 6.9 s at the most: a wave holds people down for
+as long as it does. The key for the next wave is as it was, after 0.6.
+
+What went wrong on the way:
+
+- Still water was pushing things along at 11 m/s. The nearest piece of a wave's surface was looked for from wherever it was
+  last, and out on the flat that search stopped half way up the back of the wave. It starts from the water straight over the
+  place now (`depth` in `src/maps/surf/wave.js` says which column that is). Found because a quad's own speed read 47 km/h.
+- The first falls turned at eight turns a second and hung from the leash. A person bends: each pad has a most it passes on.
+- The surfer lay under foam that is not in the sums. White water is heaped up in the shader, and the sea behind a wave is
+  drawn in long flat pieces. Both are worked out for the few that float and they are drawn on top (`heap` in `sea.js`).
+
+**`check:surf` measures a fall another way**, and this is why. A body has its feet hanging, so "up again" is their head and
+not their board; it is asked for until the picture goes, which is no longer 3.9 s for everybody. "Under" was the least of all
+the falls, 0.8 m, when every one was the same throw. Now one in twenty slides off over the back lying on top, so it is that
+85 in a hundred go more than 0.8 m under (54 of 56 do). How fast they may be turned over is as it was, 9 rad/s, and it failed
+three times until they bent as a person does (8.7). Two cuts are allowed the lens instead of one.
+
+`npm run check:water` is new: the bodies in Node (the water never gives back more than it took, over 400 ways in; how fast
+they sink; harder is bigger), and a quad dropped in the water of five maps, or all with `-- --maps=all`.
+
+Latency: flying over a map with water, one look at how high it is a frame, under a thousandth of a millisecond, measured in
+the page; on a map with none, one test. No draw call more until something is in the water, and then one or two for the
+splash and one for the lens, with fewer corners on Low. Their programs are made while the map loads. The plant, its step and
+the input path are not touched. Counted and timed on a processor alone: there is no GPU here.
+
+Checks on this tree, joined with the release branch at ec85fcd3: `check:surf` 128 of 128, `check:water` (all 37 maps on Low by
+hand before it was written, seven of them on High to look at; five of them in the check), `check:surfsolids` all at the eight real spots,
+`minigames-check --only=surf,surffilm,surfsave,surftouch,hands-surf` 162 of 162, `together-shots --only=surfroom` all,
+`lint:frame`, `lint:reset`, `lint:quality`, `lint:boot`, `lint:memory` and `lint:preload` all. `npm run verify` was not run.
+`check:surfsolids` waits now for what is in the sea to be put back, which is a second and a half later than it was.
+
+**Found and not touched**: `check:surfsolids -- --only=surf`, the made up spot, which the check leaves out unless it is asked,
+stops a quad 1.4 m inside its hills on the middle one of forty, and 4 m at the worst. It does the same on the release branch
+without this.
+The light under the water goes down further with the sky now: on the dock at dusk it was brighter than the sky it came from.
+That is a colour and was changed after the checks above, so it was looked at on the dock and in the pool, with `check:water -- --maps=dock`
+run again after it and the others not.
+
+## 2026-12-24: crashes, water, the Leaderboard and the bikes' new look go to `test` together
+
+- Joined in the release branch: the car crashes (GT and drift, 927a4c74), what falls in the water (surf, 814c7e4c), the
+  Leaderboard on the track pages (f3ab09b4) and the bikes' trees, falls, graphics, covers and teasers (e9a0df35). One
+  conflict that was not this file, `src/maps/downhill/index.js`: the water a hill has and what a fall lands on, both kept.
+- Checks on the joined tree are at the end of this entry. Main is on hold as before.
+
+Checks on the joined tree (6375d836): `check:ride` 467 of 467, `check:water` on the hill and the dock, and before the bikes on
+five maps and the surf spots, `check:logos` 16 of 16, `lint:preload`, `minigames-check` for ride, ridetouch, rideedges,
+ridebreaks, rideloads, ridetrack, downhill, film, hands-dhsteps, load, tracks and the achievements of all four games,
+`together-shots` for downhill, ridemove, live, gt, drive and rounds, and `npm run verify`, 18 of 18 that can run here. Before
+the bikes and the water were in: drive, drivetouch, drivecircuit, hands-drhoshi, gt, gtcrash, anywhere; before the bikes:
+surf, surftouch, hands-surf. No person has played it.
+
+LATENCY: none for a quad but one look at how high the water is, a frame, on a map with water. The bikes' new trees, counted a
+pass against what was on `test` (9524e838): fewer triangles on every one looked at on Low and Medium (dhloup 48 thousand
+against 56, dhkaiser 56 against 66), and draws level (dhloup 16.7 against 16.3, dhkaiser 33 against 30.3 on Low). The bikes'
+thread timed Plan du Loup about 4% dearer on Low, drawn in software, and has it in hand. There is no GPU here.

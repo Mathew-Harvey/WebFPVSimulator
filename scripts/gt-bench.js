@@ -329,7 +329,10 @@ if (!fast) {
     let way = 0;
     let most = 0;
     let bends = 0;
-    for (let t = 0; t < 60000; t += 1) {
+    let knocked = -1;
+    /* (with nobody's hands on it and little help the first minute is nearly
+     * all straight: it is watched until it has been round enough) */
+    for (let t = 0; t < 60000 || (bends < 6 * fps && t < 150000); t += 1) {
       await tick(D);
       if (t < next) {
         continue;
@@ -340,11 +343,17 @@ if (!fast) {
       assist(I, m, c.at.i, S, R.n, R.step, c.d - R.lineD[c.at.i], 0);
       help.hold('wheel', h, I, m, c, R, 1 / fps);
       race.step(1 / fps, I);
+      /* a turn that a wall gave it is not a bend: it is put back, and given
+       * a second to be going again */
+      if (race.events.some((e) => e.kind === 'hit')) {
+        race.bringBack(c);
+        knocked = t + 1000;
+      }
       race.events.length = 0;
       D.wheel.setLock(full * DEG);
       D.wheel.push(m.rim * help.pull + help.show, m.rimK * help.pull, m.spec.oil * Math.min(1, m.speed / 40));
       const bend = m.yawRate;
-      if (Math.abs(bend) > 0.25 && Math.abs(c.d) < R.half[c.at.i]) {
+      if (t > knocked && Math.abs(bend) > 0.25 && Math.abs(c.d) < R.half[c.at.i]) {
         bends += 1;
         turned += Math.sign(D.base.angle) === Math.sign(bend) ? 1 : 0;
         wrong += Math.sign(D.base.angle) !== Math.sign(bend) && Math.abs(D.base.angle) > 0.2 ? 1 : 0;

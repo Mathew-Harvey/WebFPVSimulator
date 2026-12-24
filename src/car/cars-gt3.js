@@ -557,6 +557,7 @@ function mouthOf(P, A, y0, y1, half) {
 
 /* The big wing: hung from two necks bent over its back, ends to it. */
 function rearWing(S, B, f, y, { half = 0.93, chord = 0.33, x = B.tail + 0.08, foot = x + 0.42, lip = 'body' } = {}) {
+  S.part('wing');
   blade(S, x, y, half, chord, 0.04, 0);
   /* a second lip stood on its trailing edge: from behind it is all there is
    * of the wing, so it is the colour the car is known by, with the light
@@ -578,18 +579,22 @@ function rearWing(S, B, f, y, { half = 0.93, chord = 0.33, x = B.tail + 0.08, fo
     }
     plate(S, [[x - 0.24, y - 0.09], [x + 0.12, y - 0.13], [x + 0.21, y - 0.02], [x + 0.21, y + 0.075], [x - 0.24, y + 0.12]], s * (half + 0.008), 0.009, 'accent');
   }
+  S.part(null);
 }
 
 /* And from sixty metres: the blade, its lip, two ends and what holds it, and
  * the floor's edge out at the front. */
 const farWing = (y, dx = 0.08) => (S, B, f) => {
   const x = B.tail + dx;
+  S.part('wing');
   S.box({ x: 'body', y: 'accent', z: 'ink' }, [x - 0.2, y + 0.03, -0.93], [x + 0.16, y + 0.1, 0.93]);
   for (const s of [1, -1]) {
     S.box('accent', [x - 0.24, y - 0.1, s * 0.935 - 0.012], [x + 0.2, y + 0.1, s * 0.935 + 0.012]);
     S.box('ink', [x + 0.1, f.belt(B.tail), s * 0.36 - 0.02], [x + 0.2, y + 0.05, s * 0.36 + 0.02]);
   }
+  S.part('splitter');
   S.box('accent', [B.nose - 0.3, 0.09, -0.82], [B.nose + 0.13, 0.12, 0.82]);
+  S.part(null);
 };
 
 /* The floor at the back, its fins, and what comes out over it: between the
@@ -652,6 +657,7 @@ function sills(S, B, f) {
 /* A mirror out on a stalk. */
 function mirrors(S, x, y, z) {
   for (const s of [1, -1]) {
+    S.part(s > 0 ? 'mirrorR' : 'mirrorL');
     S.tube('ink', [x, y - 0.03, s * z], [x + 0.03, y + 0.04, s * (z + 0.14)], 0.013, 6);
     const G = [[-0.05, 1], [0.01, 1], [0.05, 0.72], [0.075, 0.3]].map(([dx, k]) => {
       const row = [];
@@ -667,6 +673,7 @@ function mirrors(S, x, y, z) {
     S.sheet('body', G, true);
     S.quad('glass', [x - 0.022, y + 0.032, s * (z + 0.19) - 0.074], [x - 0.022, y + 0.032, s * (z + 0.19) + 0.074], [x - 0.022, y + 0.122, s * (z + 0.19) + 0.074], [x - 0.022, y + 0.122, s * (z + 0.19) - 0.074]);
   }
+  S.part(null);
 }
 
 function pipes(S, x, y, zs, r = 0.045) {

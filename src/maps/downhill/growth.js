@@ -81,9 +81,10 @@ class Plant {
   /* a flat round head on a stalk: its colour is over 2, see the shader */
   head(x, y, z, r, v) {
     for (let k = 0; k < 5; k += 1) {
-      const a = (k / 5) * 6.283;
-      const b = ((k + 1) / 5) * 6.283;
-      this.pos.push(x, y + r * 0.25, z, x + r * Math.cos(b), y, z + r * Math.sin(b), x + r * Math.cos(a), y, z + r * Math.sin(a));
+      /* five petals with a gap between, not one flat round */
+      const a = ((k + 0.14) / 5) * 6.283;
+      const b = ((k + 0.86) / 5) * 6.283;
+      this.pos.push(x, y - r * 0.2, z, x + r * Math.cos(b), y + r * 0.2, z + r * Math.sin(b), x + r * Math.cos(a), y + r * 0.2, z + r * Math.sin(a));
       this.col.push(v + 0.75, v + 0.75, v + 0.75, v + 1, v + 1, v + 1, v + 1, v + 1, v + 1);
     }
   }

@@ -26,7 +26,9 @@
  */
 
 import * as THREE from 'three';
-import { P, poseOf } from '../../car/drawncar.js';
+import {
+  P, POSE, isOver, poseOf, standOf,
+} from '../../car/drawncar.js';
 import { mini } from '../minievents.js';
 import { CarSound } from '../../car/carsound.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
@@ -44,7 +46,7 @@ import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { FREE } from '../../maps/tracks.js';
 import { locked, offer, slip } from '../../share/steamlock.js';
 import {
-  Race, LEVELS, LEVELS_WERE, slotIn, stepFor,
+  Race, LEVELS, LEVELS_WERE, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
@@ -68,6 +70,7 @@ import {
 } from './replay.js';
 import { DriveLine } from './driveline.js';
 import { TrackFx, smoking } from './trackfx.js';
+import { Knocks } from './knocks.js';
 import { PLANS } from './plans.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
@@ -233,6 +236,9 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
+/* a car's middle, m over the road it stands on */
+const MIDDLE = 0.42;
+
 export class GtGame {
   constructor(dh, root, env = {}) {
     this.dh = dh;
@@ -288,6 +294,8 @@ export class GtGame {
     this.sounds = new Map();
     this.others = [];
     this.fx = new TrackFx(env.scene, dh.quality);
+    this.fx.floor = (x, z, y) => dh.ground.floor(x, z) ?? y;
+    this.knocks = new Knocks(this.cars, this.fx);
     if (dh.veil) {
       dh.veil(this.fx.fx);
     }
@@ -962,6 +970,7 @@ export class GtGame {
     this.reel = null;
     this.cars.ghostHide();
     this.fx.clear();
+    this.knocks.start();
     this.line.show(false);
     this.quiet();
   }
@@ -1079,6 +1088,9 @@ export class GtGame {
     this.gi = 0;
     this.cars.race(true, this.me, field);
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
+    this.knocks.brace([this.me, ...field]);
+    this.fx.loose.walls = circuit().touch ? null : wallsOf();
+    this.rail = circuit().touch ? null : wallsOf();
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     const lap = speedsFor(m.spec, 1).time;
     this.log = new Log(this.cars, practice ? Math.max(420, lap * 1.8) : this.laps * lap * 1.45 + 60);
@@ -1241,7 +1253,7 @@ export class GtGame {
       paused = false;
     }
     if (this.dh.guests) {
-      this.roomCars(R);
+      this.roomCars(R, paused ? 0 : dt);
       this.talk(dtMs);
     }
     if (this.waiting) {
@@ -1351,7 +1363,7 @@ export class GtGame {
   }
 
   /* Whoever else in the room is at the wheel, onto the same road. */
-  roomCars(R) {
+  roomCars(R, dt) {
     let fresh = false;
     for (const g of this.dh.guests) {
       if (g.id < 0 || !g.on) {
@@ -1379,6 +1391,7 @@ export class GtGame {
       } else if (k !== g.k) {
         fresh = true;
       }
+      this.knocks.friend(this.guestOf.get(g.id), dt, (R.clock + 2.5) * 1000, g.vy);
     }
     for (const c of R.cars) {
       if (c.guest && c.on && !this.dh.guests.some((g) => g.on && g.id === c.id)) {
@@ -1592,6 +1605,7 @@ export class GtGame {
         case 'hit': {
           const near = mine || e.other === me;
           this.fx.hit(e, this.cars.bikes[e.car.k]);
+          this.knocks.hit(e, (R.clock + 2.5) * 1000);
           if (near) {
             const h = clamp(e.hard / 9, 0, 1);
             if (S) {
@@ -2069,6 +2083,7 @@ export class GtGame {
       /* (it used to go on with the lap it had left, clock and all, from short
        * of the line: a lap of six seconds) */
       R.outLap(c);
+      this.knocks.whole(this.me, (R.clock + 2.5) * 1000);
       this.lapGhost = [];
       this.marks = [];
       this.gi = 0;
@@ -2110,6 +2125,11 @@ export class GtGame {
       poseOf(m, c.player && !c.bot ? this.hands.input : (c.bot && c.bot.input), b.pose);
       b.pose[P.x] += m.vx * ahead;
       b.pose[P.z] += m.vz * ahead;
+      if (m.tumble && m.tumble.on) {
+        b.pose[P.y] += m.vHeave * ahead;
+        b.pose[P.pitch] += m.vPitch * ahead;
+        b.pose[P.roll] += m.vRoll * ahead;
+      }
       const W = m.wheels;
       b.pose[P.smokeL] = smoking(W[2]);
       b.pose[P.smokeR] = smoking(W[3]);
@@ -2285,11 +2305,31 @@ export class GtGame {
     }
   }
 
+  /* A car that is over points every way there is, and a lens that went by that
+   * would be thrown about with it: it goes by the way the car pointed when it
+   * went, and by where its middle is. (The eye in the car goes with the car.) */
+  steady(p) {
+    const H = this.held || (this.held = { p: new Float32Array(POSE), x: 1, z: 0 });
+    if (!isOver(p)) {
+      H.x = p[P.hx];
+      H.z = p[P.hz];
+      return p;
+    }
+    const o = H.p;
+    o.set(p);
+    o[P.y] += MIDDLE * (Math.cos(p[P.pitch]) * Math.cos(p[P.roll]) - 1);
+    o[P.hx] = H.x;
+    o[P.hz] = H.z;
+    o[P.pitch] = 0;
+    o[P.roll] = 0;
+    return o;
+  }
+
   lens(dt, paused) {
     const c = this.player;
     const m = c.model;
     const b = this.cars.bikes[this.me];
-    const p = b.pose;
+    const p = this.steady(b.pose);
     this.shift = 0;
     if (this.peek) {
       this.peekSeat(0.016);
@@ -2323,7 +2363,7 @@ export class GtGame {
       return;
     }
     if (inside || mode === 'bonnet') {
-      this.seat(dt, paused, inside, m, p, b);
+      this.seat(dt, paused, inside, m, b.pose, b);
     } else {
       this.chase(dt, paused, mode === 'far', m, p);
     }
@@ -2396,7 +2436,13 @@ export class GtGame {
     if (this.here) {
       this.closeIn(p, cam);
     }
-    const floor = this.dh.ground.floor(cam[0], cam[2]) + 0.7;
+    let floor = this.dh.ground.floor(cam[0], cam[2]) + 0.7;
+    const W = this.behind || (this.behind = { d: 0, top: 0 });
+    if (this.rail && this.rail(cam[0], cam[2], W) && W.d < 0.4) {
+      /* its tail to a wall, as a crash leaves it: over the wall, not from
+       * behind it */
+      floor = Math.max(floor, W.top + 1.5 * clamp((0.4 - W.d) / 2.5, 0, 1));
+    }
     cam[1] = Math.max(cam[1], floor);
     cam[3] = p[0] + hx * 6;
     cam[4] = L.up + (far ? 1.05 : 0.98) + jy * 0.5;
@@ -2411,6 +2457,11 @@ export class GtGame {
     a[0] = p[0];
     a[1] = p[1] + 1.35;
     a[2] = p[2];
+    if (!this.dh.clear(a, a)) {
+      /* a slanting rail is kept as an upright box, far fatter than it is: from
+       * inside one nothing is clear, and that says nothing */
+      return;
+    }
     const x = cam[0] - a[0];
     const y = cam[1] - a[1];
     const z = cam[2] - a[2];
@@ -2420,6 +2471,15 @@ export class GtGame {
       cam[0] = a[0] + x * u;
       cam[1] = a[1] + y * u + (1 - u) * 0.7;
       cam[2] = a[2] + z * u;
+    }
+    if (u < 0.7 && isOver(this.cars.bikes[this.me].pose)) {
+      /* a car on its side stands taller than its roof, and its nose comes
+       * round to here: over it, if there is no ceiling */
+      const low = cam[1];
+      cam[1] += (1 - u) * 2;
+      if (!this.dh.clear(a, cam)) {
+        cam[1] = low;
+      }
     }
   }
 
@@ -2468,6 +2528,11 @@ export class GtGame {
     /* the horizon is half the driver's own neck's to keep */
     this.e.set(p[5] * (1 - 0.3 * neck) - clamp(-fore, -0.5, 1.4) * 0.012 - (inside ? 0.055 : 0.05) + (S.tilt * Math.PI) / 180 + q * Math.sin(t * 53), yaw - L.into - Math.PI / 2, -p[6] * (1 - 0.45 * neck) + over * 0.012);
     this.quat.setFromEuler(this.e);
+    if (isOver(p)) {
+      /* over with it, strapped in */
+      this.e.set(-0.05 + (S.tilt * Math.PI) / 180, -Math.PI / 2, 0);
+      this.quat.setFromEuler(this.e).premultiply(standOf(p, this.q1));
+    }
     this.useQuat = true;
     this.cam[3] = this.cam[0] + p[3] * 10;
     this.cam[4] = this.cam[1];
@@ -2591,6 +2656,7 @@ export class GtGame {
     this.cars.ghostHide();
     this.line.show(false);
     this.fx.clear();
+    this.knocks.mend();
     this.reel = {
       t: 0, i: 0, rate: 1, view: 0, lap: 0, last: 0, hint: 0,
     };
@@ -2621,6 +2687,7 @@ export class GtGame {
     const u = D[b] > D[a] ? clamp((r.t - D[a]) / (D[b] - D[a]), 0, 1) : 0;
     const eye = this.cam;
     this.cars.filmShow(D, a + HEAD, b + HEAD, u, r.t, eye);
+    this.knocks.play(r.t);
     const me = this.cars.bikes[this.me];
     const p = me.pose;
     r.hint = nearestS(this.R, p[0], p[2], r.hint);
@@ -2657,7 +2724,7 @@ export class GtGame {
       by = `Filmed by ${f.name}`;
     } else {
       this.inside(false);
-      const cam = this.director.frame(p, s, r.lap, dt * r.rate, r.view === 2 ? 'quad' : null);
+      const cam = this.director.frame(this.steady(p), s, r.lap, dt * r.rate, r.view === 2 ? 'quad' : null);
       for (let i = 0; i < 6; i += 1) {
         this.cam[i] = cam[i];
       }

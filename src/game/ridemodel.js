@@ -109,7 +109,11 @@ const SETTLE_S = 0.22;
 const TIP_MOST = 5.2;
 /* How square a wall has to be met to stop the run, m/s into it. */
 const WALL_HARD = 3.4;
+/* How long a fall is, ms, and how much longer a fast one, which has further to
+ * go before it lies still. A rider who has seen enough of it lets go of the
+ * pedals and presses again, and is up as soon as from a slow one. */
 const DOWN_MS = 1150;
+const DOWN_MORE = 1000;
 /* A brush with the wall, a landing a little crooked or a hand short: the bike
  * wobbles for this long, s, and has lost this share of its speed. Only a real
  * hit is a fall: one fall cost more than all the skill in a run did. */
@@ -142,8 +146,8 @@ const PUMP_BEND = 0.05;
  * corner to one who leans into it: the share of the hold it brakes down to. */
 const SHARE_PEDAL = 0.66;
 const SHARE_LEAN = 0.92;
-/* Thrown by the same place this many times running, a rider is put down on
- * the far side of it: it has cost them far more than it takes to ride. */
+/* Thrown this many times without getting past the furthest place that has done
+ * it, a rider is put down on the far side of it: it has cost them far more than it takes to ride. */
 const FALLS_MOST = 4;
 /* and sooner on a real hill, which has fifty corners where a drawn one has
  * eight: four falls at each was a quarter of an hour to the bottom */
@@ -406,6 +410,8 @@ export class RideModel {
     this.airMs = 0;
     this.lean = 0;
     this.whip = 0;
+    this.whipV = 0;
+    this.turnRate = 0;
     this.whipPeak = 0;
     this.wobble = 0;
     this.still = 0;
@@ -470,6 +476,18 @@ export class RideModel {
     this.v = Math.min(c.v, this.cornerSpeed(c.s, 12));
   }
 
+  /* One more, at this leg. The count begins again only at a leg further on:
+   * one that began again at every other leg never got there for a rider who
+   * fell at two of them by turns. */
+  thrown(leg) {
+    if (leg.s0 > this.fell) {
+      this.falls = 0;
+      this.fell = leg.s0;
+      this.fellTo = leg.s1;
+    }
+    this.falls += 1;
+  }
+
   /* Not down, but not clean either: some speed gone and the bars shaking. */
   shaken(share, why) {
     this.v *= 1 - share;
@@ -482,12 +500,22 @@ export class RideModel {
   }
 
   crash(why) {
-    this.down = DOWN_MS;
+    /* ONE FALL, whole, for whoever draws it (../maps/downhill/tumble.js): how
+     * the bike stood, and how it was moving */
+    this.down = 0;
+    const at = { ...this.pose({}) };
+    const ms = DOWN_MS + DOWN_MORE * Math.max(0, Math.min(1, (this.v - 4) / 9));
+    this.fell1 = {
+      why, v: this.v, vy: this.air ? this.vy : this.v * (this.slope || 0), psi: this.psi, ms, at,
+      /* how fast it was coming round and over, rad/s: to the left and nose up */
+      turn: this.air ? -this.whipV * 0.6 : -this.turnRate, over: this.air ? this.flipV : 0,
+      dug: why === 'Off the line',
+    };
+    this.up1 = false;
+    this.down = ms;
     this.why = why;
     const leg = legAt(this.course, this.s);
-    this.falls = this.fell === leg.s0 ? this.falls + 1 : 1;
-    this.fell = leg.s0;
-    this.fellTo = leg.s1;
+    this.thrown(leg);
     this.event = 'crash';
     this.hit = this.v;
     this.air = false;
@@ -498,12 +526,9 @@ export class RideModel {
     this.flowMs = 0;
     this.corner = null;
     this.tricks.length = 0;
-    /* over the bars at speed, or stopped by what was hit */
-    this.tumble = this.v > 7 ? 1 : 0;
     if (why === 'Hit the lip' || why === 'Into the wall') {
       this.v *= 0.2;
     }
-    this.flipFrom = wrap(this.flip);
     this.flip = 0;
   }
 
@@ -715,7 +740,9 @@ export class RideModel {
         this.s = s1;
         this.y += (this.ground(s1) - this.y) * Math.min(1, h * 14);
       }
-      if (this.down <= 0) {
+      this.up1 = this.up1 || st.pedal < 0.2;
+      if (this.down <= 0 || (this.up1 && st.pedal > 0.5 && this.fell1.ms - this.down >= DOWN_MS)) {
+        this.down = 0;
         this.respawn();
         this.event = 'respawn';
       }
@@ -842,9 +869,7 @@ export class RideModel {
       if (this.still > STUCK_S) {
         this.still = 0;
         this.why = '';
-        this.falls = this.fell === leg.s0 ? this.falls + 1 : 1;
-        this.fell = leg.s0;
-        this.fellTo = leg.s1;
+        this.thrown(leg);
         this.respawn();
         this.event = 'respawn';
         return;
@@ -1002,6 +1027,7 @@ export class RideModel {
         throwTo = 0;
         quick = 15;
       }
+      this.whipV = (throwTo - this.whip) * quick;
       this.whip += (throwTo - this.whip) * Math.min(1, h * quick);
       const wa = this.whip < 0 ? -this.whip : this.whip;
       if (wa > this.whipPeak) {
@@ -1163,7 +1189,8 @@ export class RideModel {
     out.s = s;
     out.d = d;
     out.v = this.v;
-    out.down = this.down;
+    out.down = this.down > 0 ? Math.max(0.01, this.down - lead * 1000) : 0;
+    out.fell = this.down > 0 ? this.fell1 : null;
     out.load = this.load;
     out.brake = this.braking || 0;
     out.pedal = this.pedalling > 0;
@@ -1171,17 +1198,12 @@ export class RideModel {
     out.tuck = this.air ? 0 : Math.max(this.load, this.push > 0 ? 0.45 : 0);
     out.steer = -this.bar * 0.32 * (this.v < 4 ? 1.4 : 1) + (this.air ? this.whip * 0.5 : 0) - (this.air ? 0 : Math.min(0.2, Math.max(-0.2, (this.bend || 0) * 0.9)) - Math.min(0.2, Math.max(-0.2, this.counter * 0.05)));
     if (this.down > 0) {
-      const t = 1 - this.down / DOWN_MS;
-      const u = Math.min(1, t * 4);
-      /* over the bars once, with a bounce in it, and then on its side */
-      const w = Math.min(1, t * 2.6);
-      const e = w * (2 - w);
-      out.flip = this.tumble ? this.flipFrom * (1 - e) - TAU * e : this.flipFrom * (1 - u);
-      out.y += this.tumble ? 0.9 * Math.abs(Math.sin(e * TAU)) * (1 - e) : 0;
+      /* where on the trail the run is: what is drawn is the fall's own */
       out.tuck = 0;
+      out.flip = 0;
       out.pitch = 0;
-      out.roll = 1.35 * u;
-      out.yaw = 0.6 * u - this.psi;
+      out.roll = 0;
+      out.yaw = -this.psi;
       out.air = 0;
       return out;
     }

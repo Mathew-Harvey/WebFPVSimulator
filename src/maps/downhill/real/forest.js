@@ -2,18 +2,18 @@
  * forest.js: the trees of a real track, each where a laser found one and as
  * tall as it found it.
  *
- * NEAR THE LENS a tree is one of ../../gtring/trees.js's, two shapes of each
- * kind drawn many at a time, with every bough on it inside CLOSE and fewer
- * past that. The lists are written again when the lens has gone STEP metres.
+ * NEAR THE LENS a tree is one of ../foliage.js's, two shapes of each kind
+ * drawn many at a time, with every bough on it inside CLOSE and fewer past
+ * that. The lists are written again when the lens has gone STEP metres.
  *
- * PAST NEAR it is two dozen flat colours in the same outline, all of a
- * square's in one mesh. A plain tree whose detailed one is standing folds to
- * nothing in the vertex shader: it knows where its own foot is, and where
- * the lens was when the lists were last written, so one of the two is always
- * drawn and never both.
+ * PAST NEAR it is one card that turns to the eye with a whole tree drawn on
+ * it, all of a square's in one draw. A card whose detailed tree is standing
+ * folds to nothing in the vertex shader: it knows where its own foot is, and
+ * where the lens was when the lists were last written, so one of the two is
+ * always drawn and never both.
  *
- * The far shadow map is drawn from the plain ones (../light.js followed),
- * which is every tree there is: that map knows nothing of the folding.
+ * The far shadow map is drawn from plain outlines (../light.js followed),
+ * one for every tree there is, and nothing else ever sees them.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -32,50 +32,53 @@
  */
 
 import * as THREE from 'three';
-import { addKind, treeMeshes } from '../../gtring/trees.js';
+import { cutOf, farCard, farHue, foliagePaint, shadeShape, treeShape } from '../foliage.js';
 import { added, unpack } from './course.js';
 
 /* A square of plain trees to a mesh: a plot is cut in no more than so many. */
 const SQUARE = 160;
 const SQUARES = 26;
-const CLOSE = { low: 16, medium: 24, high: 32 };
-const NEAR = { low: 55, medium: 85, high: 130 };
+const CLOSE = { low: 16, medium: 20, high: 25 };
+const NEAR = { low: 30, medium: 55, high: 72 };
 const STEP = 5;
-/* Past which the plain ones are plainer still. */
-const FEW = 330;
+/* On Low, a square further off than this is little over half its trees, and
+ * those without a stem: they stand in front of each other there, and each is
+ * painted. */
+const THIN = 90;
+/* How far off one still throws a shadow into the near map (../light.js). */
+const SHADE = 54;
 /* The height the near ones are modelled at. */
 const TALL = 20;
 
 /* A forest's trees grow up to the light, bare to a third of their height; one
  * in the open has boughs to the ground. */
-const KINDS = {
+export const KINDS = {
   spruce: { form: 'sugi', paint: [0x7fa653, 0x3f7a4c, 0x265648, 0x183a3c], bark: 0x7a5c4c, from: 0.3, wide: 0.105, stem: 0.012 },
   fir: { form: 'sugi', paint: [0x8db45a, 0x4a8650, 0x2b6049, 0x1a3f40], bark: 0x7a5c4c, from: 0.05, wide: 0.15, stem: 0.012 },
   larch: { form: 'sugi', paint: [0xf0c458, 0xd89c3a, 0xa8743a, 0x6a4c3c], bark: 0x84604c, from: 0.22, wide: 0.12, stem: 0.013 },
   beech: { form: 'round', paint: [0xb8d05a, 0x7aac4a, 0x44804a, 0x285448], bark: 0x7c746c, wide: 0.3 },
-  maple: { form: 'round', paint: [0xf8b84a, 0xe07a34, 0xb0483a, 0x643444], bark: 0x6c5a50, wide: 0.3 },
+  maple: { form: 'round', paint: [0xf8b84a, 0xe07a34, 0xb0483a, 0x643444], bark: 0x6c5a50, wide: 0.3, maple: true },
   birch: { form: 'round', paint: [0xe6d862, 0xb8b84c, 0x7a9446, 0x465e44], bark: 0xd8d2c6, wide: 0.24 },
+  pine: { form: 'sugi', paint: [0x86b45c, 0x3a7c52, 0x285c4a, 0x1a3c40], bark: 0x7a5240, from: 0.1, wide: 0.184, stem: 0.017 },
+  palepine: { form: 'sugi', paint: [0xa6c864, 0x5c9456, 0x386c4a, 0x204640], bark: 0x7a5240, from: 0.1, wide: 0.184, stem: 0.017 },
+  goldpine: { form: 'sugi', paint: [0xf6cc5c, 0xe0a03c, 0xb0743a, 0x6c4840], bark: 0x7a5240, from: 0.12, wide: 0.176, stem: 0.017 },
+  blossom: { form: 'round', paint: [0xffe4ea, 0xf8b8cc, 0xd888a8, 0x8a5478], bark: 0x5c4038, wide: 0.29, maple: true },
+  cane: { form: 'clump', paint: [0xb4cc62, 0x6ea04a, 0x447848, 0x285046], bark: 0x6a8a4a, wide: 0.5 },
+  canepale: { form: 'clump', paint: [0xd2dc78, 0x9cbc56, 0x5e8c4a, 0x32584a], bark: 0x6a8a4a, wide: 0.5 },
+  vine: { form: 'clump', paint: [0xa8c45e, 0x5e944c, 0x3c6c48, 0x264a44], bark: 0x64544a, wide: 1.2 },
   oak: { form: 'round', paint: [0xa8b852, 0x6e8c44, 0x466640, 0x2c483e], bark: 0x64544a, wide: 0.36 },
 };
-for (const [k, v] of Object.entries(KINDS)) {
-  addKind(k, v);
-}
 
 const hue = (hex) => {
   const c = new THREE.Color(hex);
   return [c.r, c.g, c.b];
 };
-/* The plain ones: rings of [height, reach, which of its paints] from the hem
- * up, and one at the top for a tip. */
+/* The outlines the far shadow is cast from: rings of [height, reach] from
+ * the hem up, and one at the top for a tip. */
 const PLAIN = {
-  sugi: (from) => ({ n: 5, rings: [[from, 1.0, 3], [from + (1 - from) * 0.36, 0.62, 1], [from + (1 - from) * 0.38, 0.8, 2], [1, 0.02, 0]] }),
-  round: () => ({ n: 6, rings: [[0.28, 0.42, 3], [0.46, 1.1, 2], [0.74, 0.98, 1], [0.98, 0.24, 0]] }),
-};
-
-/* On Low, one ring the fewer: a wood's outline is its tips. */
-const PLAINER = {
-  sugi: (from) => ({ n: 5, rings: [[from, 0.95, 3], [from + (1 - from) * 0.45, 0.62, 1], [1, 0.02, 0]] }),
-  round: () => ({ n: 5, rings: [[0.32, 0.6, 3], [0.64, 1.1, 1], [0.98, 0.24, 0]] }),
+  sugi: (from) => ({ n: 5, rings: [[from, 0.95], [from + (1 - from) * 0.45, 0.62], [1, 0.02]] }),
+  clump: () => ({ n: 5, rings: [[0.02, 0.6], [0.5, 1], [0.96, 0.4]] }),
+  round: () => ({ n: 5, rings: [[0.32, 0.6], [0.64, 1.1], [0.98, 0.24]] }),
 };
 
 /* The hash the trees are told apart by: not Math.sin, because where a trunk
@@ -158,139 +161,116 @@ export function treeSolids(B, trees) {
   }
 }
 
-function plainInto(q, t, low) {
+/* How much wider or thinner than its kind one is, where it says. */
+const girth = (t) => (t.r ? t.r / (t.h * KINDS[t.kind].wide * 1.36) : 1);
+
+function plainInto(q, t) {
   const k = KINDS[t.kind];
-  const P = (low ? PLAINER : PLAIN)[k.form](Math.min(0.5, k.from || 0));
-  const { n } = P;
-  const base = q.n;
-  const wide = t.h * k.wide * 1.12;
-  const shade = 0.88 + 0.24 * hash(Math.round(t.x * 9), Math.round(t.z * 9));
-  const tops = P.rings.length - 1;
-  P.rings.forEach(([u, r, c], j) => {
+  const { n, rings } = PLAIN[k.form](Math.min(0.5, k.from || 0));
+  const wide = t.h * k.wide * 1.12 * girth(t);
+  const tops = rings.length - 1;
+  rings.forEach(([u, r], j) => {
     const tip = j === tops && k.form === 'sugi';
-    const [cr, cg, cb] = k.rgb[c];
-    const m = tip ? 1 : n;
-    for (let i = 0; i < m; i += 1) {
+    for (let i = 0; i < (tip ? 1 : n); i += 1) {
       const a = t.spin + ((i + (j % 2) * 0.5) / n) * 6.28318;
-      const cx = Math.cos(a);
-      const cz = Math.sin(a);
-      q.pos.push(t.x + (tip ? 0 : cx * r * wide), t.y + u * t.h, t.z + (tip ? 0 : cz * r * wide));
-      const up = k.form === 'sugi' ? 0.35 + j * 0.1 : -0.5 + j * 0.6;
-      const l = 127 / Math.sqrt(1 + up * up);
-      q.nor.push(Math.round(cx * l), Math.round(up * l), Math.round(cz * l), 0);
-      q.col.push(Math.min(255, cr * shade * 255), Math.min(255, cg * shade * 255), Math.min(255, cb * shade * 255), 255);
-      q.foot.push(t.x, t.z);
+      q.pos.push(t.x + (tip ? 0 : Math.cos(a) * r * wide), t.y + u * t.h, t.z + (tip ? 0 : Math.sin(a) * r * wide));
     }
   });
-  let at = base;
   for (let j = 0; j < tops; j += 1) {
-    const tip = j + 1 === tops && k.form === 'sugi';
+    const at = q.n + j * n;
     for (let i = 0; i < n; i += 1) {
       const e = (i + 1) % n;
-      if (tip) {
+      if (j + 1 === tops && k.form === 'sugi') {
         q.idx.push(at + i, at + n, at + e);
-        q.few.push(base + i, at + n, base + e);
       } else {
         q.idx.push(at + i, at + n + i, at + e, at + e, at + n + i, at + n + e);
-        if (k.form !== 'sugi') {
-          /* the widest ring to the top, and the hem to it */
-          const [a, b] = j === 0 ? [0, 1] : [1, tops];
-          if (j < 2) {
-            const [u, v] = [base + a * n, base + b * n];
-            q.few.push(u + i, v + i, u + e, u + e, v + i, v + e);
-          }
-        }
       }
     }
-    at += n;
   }
-  q.n = base + tops * n + (k.form === 'sugi' ? 1 : n);
-}
-
-/* `plain`, told to fold away where the detailed ones stand. */
-function folding(m, u) {
-  const was = m.onBeforeCompile;
-  const user = was && 'comicUser' in was ? was.comicUser : was;
-  m.onBeforeCompile = function dhFold(shader, r) {
-    if (user) {
-      user.call(this, shader, r);
-    }
-    shader.uniforms.uRlEye = u;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 dhFoot;\nuniform vec3 uRlEye;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-  if ( distance( dhFoot, uRlEye.xy ) < uRlEye.z ) transformed = vec3( dhFoot.x, -900.0, dhFoot.y );`);
-  };
-  m.customProgramCacheKey = () => 'dhFold';
-  return m;
+  q.n += tops * n + (k.form === 'sugi' ? 1 : n);
 }
 
 /*
  * Returns { group, near (what throws a near shadow), frame(camera position),
- * stats(), dispose }. `cel` paints them; `tier` low, medium or high.
+ * stats(), dispose }. `tier` is low,
+ * medium or high, and `wear` is told the light (../foliage.js) before any of
+ * it is drawn.
  */
-export function forestMeshes(list, cel, { low, tier, leaves, near: part = 1 }) {
-  const paint = () => cel({
-    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x40586e, cache: false,
-  });
-  const leaf = paint();
-  leaf.name = 'dhLeaf';
+export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
   const eye = { value: new THREE.Vector3(1e6, 1e6, 0) };
-  const flat = folding(paint(), eye);
-  flat.name = 'dhLeafFar';
+  const paint = foliagePaint({ low, eye });
+  const leaf = paint.near;
   const group = new THREE.Group();
   group.name = 'woods';
   /* the season is the place's own: `leaves` is { oak: [four paints], ... } */
+  const look = {};
   for (const [kind, k] of Object.entries(KINDS)) {
-    const own = (leaves && leaves[kind]) || k.paint;
-    k.rgb = own.map(hue);
-    addKind(kind, { ...k, paint: own });
+    look[kind] = { stem: 0.014, from: 0.3, ...k, rgb: ((leaves && leaves[kind]) || k.paint).map(hue), bark: hue(k.bark) };
   }
 
-  /* THE PLAIN ONES */
+  /* THE FAR ONES */
   const squares = new Map();
   let wide = SQUARE;
   const cut = (w) => new Set(list.map((t) => `${Math.floor(t.x / w)},${Math.floor(t.z / w)}`)).size;
-  while (cut(wide) > SQUARES * (low ? 1 : 1.6)) {
+  while (cut(wide) > SQUARES * 1.6) {
     wide *= 1.2;
   }
   for (const t of list) {
     const key = `${Math.floor(t.x / wide)},${Math.floor(t.z / wide)}`;
-    let q = squares.get(key);
-    if (!q) {
-      q = { pos: [], nor: [], col: [], foot: [], idx: [], few: [], n: 0 };
-      squares.set(key, q);
+    if (!squares.has(key)) {
+      squares.set(key, []);
     }
-    plainInto(q, t, low);
+    squares.get(key).push(t);
   }
+  const card = farCard(low);
   const far = [];
-  for (const q of squares.values()) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(q.nor), 4, true));
-    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(q.col), 4, true));
-    g.setAttribute('dhFoot', new THREE.Float32BufferAttribute(q.foot, 2));
-    g.setIndex(q.n > 65535 ? new THREE.Uint32BufferAttribute(q.idx, 1) : new THREE.Uint16BufferAttribute(q.idx, 1));
-    g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, flat);
-    m.name = 'trees far';
+  const outline = new THREE.MeshBasicMaterial();
+  outline.name = 'treeOutline';
+  for (const some of squares.values()) {
+    const put = new Float32Array(some.length * 12);
+    const box = new THREE.Box3();
+    const at = new THREE.Vector3();
+    /* in no order, so that the first so many are a thinner wood (THIN) */
+    some.sort((a, b) => hash(Math.round(a.x * 9), Math.round(a.z * 7)) - hash(Math.round(b.x * 9), Math.round(b.z * 7)));
+    some.forEach((t, i) => {
+      const k = look[t.kind];
+      const roll = hash(Math.round(t.x * 9), Math.round(t.z * 9));
+      /* a clump is the crown of a card whose foot is so far under it */
+      const tall = k.form === 'clump' ? t.h / 0.62 : t.h;
+      put.set([t.x, t.y - (k.form === 'clump' ? tall * 0.36 : 0.1), t.z, tall, ...farHue(k, hash(Math.round(t.x * 7), 5)), roll, ...cutOf(k, t.h, hash(i, 31), girth(t))], i * 12);
+      box.expandByPoint(at.set(t.x - t.h * 0.3, t.y, t.z - t.h * 0.3));
+      box.expandByPoint(at.set(t.x + t.h * 0.3, t.y + t.h, t.z + t.h * 0.3));
+    });
+    const g = new THREE.InstancedBufferGeometry();
+    g.setIndex(card.index);
+    for (const [k, a] of Object.entries(card.attributes)) {
+      g.setAttribute(k, a);
+    }
+    const buf = new THREE.InstancedInterleavedBuffer(put, 12);
+    g.setAttribute('dhPut', new THREE.InterleavedBufferAttribute(buf, 4, 0));
+    g.setAttribute('dhHue', new THREE.InterleavedBufferAttribute(buf, 4, 4));
+    g.setAttribute('dhCut', new THREE.InterleavedBufferAttribute(buf, 4, 8));
+    g.instanceCount = some.length;
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(g, paint.far);
+    /* `boards` is a name the far shadow passes over */
+    m.name = 'trees boards';
     m.receiveShadow = !low;
     m.castShadow = false;
     m.matrixAutoUpdate = false;
     group.add(m);
-    /* a long way off, the same corners and a third of the faces */
+    far.push({ m, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, all: some.length, d: 0 });
+    const q = { pos: [], idx: [], n: 0 };
+    some.forEach((t) => plainInto(q, t));
     const f = new THREE.BufferGeometry();
-    for (const [k, a] of Object.entries(g.attributes)) {
-      f.setAttribute(k, a);
-    }
-    f.setIndex(q.n > 65535 ? new THREE.Uint32BufferAttribute(q.few, 1) : new THREE.Uint16BufferAttribute(q.few, 1));
-    f.boundingSphere = g.boundingSphere;
-    const e = m.clone();
-    e.geometry = f;
+    f.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
+    f.setIndex(q.n > 65535 ? new THREE.Uint32BufferAttribute(q.idx, 1) : new THREE.Uint16BufferAttribute(q.idx, 1));
+    f.computeBoundingSphere();
+    const e = new THREE.Mesh(f, outline);
+    e.name = 'trees outline';
     e.visible = false;
+    e.matrixAutoUpdate = false;
     group.add(e);
-    const c = g.boundingSphere;
-    far.push({ m, e, x: c.center.x, z: c.center.z, r: c.radius * 0.7 });
   }
 
   /* THE DETAILED ONES */
@@ -299,6 +279,7 @@ export function forestMeshes(list, cel, { low, tier, leaves, near: part = 1 }) {
   const near = NEAR[tier] * part;
   eye.value.z = near;
   const lots = [];
+  const shades = [];
   /* the most of a kind that ever stand round one place, by the square */
   const grid = new Map();
   const CELL = 32;
@@ -341,20 +322,41 @@ export function forestMeshes(list, cel, { low, tier, leaves, near: part = 1 }) {
         most = Math.max(most, n);
       }
       for (const fine of low ? [false] : [true, false]) {
-        const g = treeMeshes([{
-          kind, x: 0, y: 0, z: 0, h: TALL, near: low ? true : fine, seed: [101, 733][shape],
-        }], leaf, low)[0].geometry;
+        const g = treeShape({ ...look[kind], seed: [101, 733][shape] }, TALL, fine);
         const m = new THREE.InstancedMesh(g, leaf, fine ? Math.min(most, 400) : most);
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         m.count = 0;
         m.name = 'trees';
+        m.renderOrder = fine ? 0.1 : 0.2;
         m.frustumCulled = false;
-        m.castShadow = !low;
-        m.receiveShadow = !low;
+        m.castShadow = false;
         m.matrixAutoUpdate = false;
         m.visible = false;
         group.add(m);
         lots.push({ kind, shape, fine, m, tris: g.index.count / 3 });
+      }
+      if (paint.depth) {
+        /* what throws its shadow, and is in no picture itself: there are none
+         * of it but while the shadow is drawn */
+        const g = shadeShape({ ...look[kind], seed: [101, 733][shape] }, TALL);
+        const m = new THREE.InstancedMesh(g, leaf, Math.min(most, 400));
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        m.count = 0;
+        m.name = 'tree shades boards';
+        m.frustumCulled = false;
+        m.castShadow = true;
+        m.customDepthMaterial = paint.depth;
+        m.matrixAutoUpdate = false;
+        m.visible = false;
+        const q = { kind, shape, m, n: 0 };
+        m.onBeforeShadow = () => {
+          m.count = q.n;
+        };
+        m.onAfterShadow = () => {
+          m.count = 0;
+        };
+        group.add(m);
+        shades.push(q);
       }
     }
   }
@@ -375,29 +377,32 @@ export function forestMeshes(list, cel, { low, tier, leaves, near: part = 1 }) {
   const S = new THREE.Vector3();
   for (const t of list) {
     const k = t.h / TALL;
-    t.m = M.compose(P.set(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.spin), S.set(k, k, k)).toArray(new Float32Array(16));
+    /* one that was given its reach is as wide as that */
+    const w = girth(t);
+    t.m = M.compose(P.set(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.spin), S.set(k * w, k, k * w)).toArray(new Float32Array(16));
     t.far = of(t, false);
     t.close = low ? t.far : of(t, true);
+    t.shade = shades.find((q) => q.kind === t.kind && q.shape === shapeOf(t)) || null;
   }
+  const round = [];
+  const byD = (a, b) => a.d - b.d;
   let lx = Infinity;
   let lz = Infinity;
   return {
     group,
-    materials: [leaf, flat],
-    frame(at) {
+    wear: paint.wear,
+    frame(at, now = 0) {
+      paint.time.value = (now / 1000) % 3600;
       if ((at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < STEP * STEP) {
         return;
       }
       lx = at.x;
       lz = at.z;
-      for (let i = 0; i < far.length; i += 1) {
-        const q = far[i];
-        const off = Math.sqrt((q.x - lx) * (q.x - lx) + (q.z - lz) * (q.z - lz)) - q.r > FEW;
-        q.m.visible = !off;
-        q.e.visible = off;
-      }
       for (let i = 0; i < lots.length; i += 1) {
         lots[i].m.count = 0;
+      }
+      for (let i = 0; i < shades.length; i += 1) {
+        shades[i].n = 0;
       }
       const ci = Math.floor(lx / CELL);
       const cj = Math.floor(lz / CELL);
@@ -408,15 +413,52 @@ export function forestMeshes(list, cel, { low, tier, leaves, near: part = 1 }) {
             const t = c[k];
             const d2 = (t.x - lx) * (t.x - lx) + (t.z - lz) * (t.z - lz);
             if (d2 < near * near) {
-              let m = d2 < close * close ? t.close : t.far;
-              if (m.count >= m.instanceMatrix.count) {
-                m = t.far;
-              }
-              m.instanceMatrix.array.set(t.m, m.count * 16);
-              m.count += 1;
+              t.d = d2;
+              round.push(t);
             }
           }
         }
+      }
+      /* THE NEAREST FIRST, in each lot and square by square: what is behind a
+       * tree is then refused before it is painted. All of it after what the
+       * track is built of, and before the ground. */
+      round.sort(byD);
+      for (let i = 0; i < round.length; i += 1) {
+        const t = round[i];
+        let m = t.d < close * close ? t.close : t.far;
+        if (m.count >= m.instanceMatrix.count) {
+          m = t.far;
+        }
+        m.instanceMatrix.array.set(t.m, m.count * 16);
+        m.count += 1;
+        const q = t.shade;
+        if (q && t.d < SHADE * SHADE && q.n < q.m.instanceMatrix.count) {
+          q.m.instanceMatrix.array.set(t.m, q.n * 16);
+          q.n += 1;
+        }
+      }
+      round.length = 0;
+      for (let i = 0; i < shades.length; i += 1) {
+        const { m, n } = shades[i];
+        m.visible = n > 0;
+        m.instanceMatrix.clearUpdateRanges();
+        m.instanceMatrix.addUpdateRange(0, n * 16);
+        m.instanceMatrix.needsUpdate = n > 0;
+      }
+      for (let i = 0; i < far.length; i += 1) {
+        const q = far[i];
+        q.d = (q.x - lx) * (q.x - lx) + (q.z - lz) * (q.z - lz);
+      }
+      far.sort(byD);
+      for (let i = 0; low && i < far.length; i += 1) {
+        const q = far[i];
+        const thin = Math.sqrt(q.d) - q.r > THIN;
+        q.m.geometry.instanceCount = thin ? Math.ceil(q.all * 0.55) : q.all;
+        /* and no stems: the first six corners of a card's list */
+        q.m.geometry.setDrawRange(thin ? 6 : 0, Infinity);
+      }
+      for (let i = 0; i < far.length; i += 1) {
+        far[i].m.renderOrder = 0.3 + i * 0.001;
       }
       for (let i = 0; i < lots.length; i += 1) {
         const { m } = lots[i];
@@ -430,16 +472,18 @@ export function forestMeshes(list, cel, { low, tier, leaves, near: part = 1 }) {
     },
     stats: () => ({ trees: list.length, near: lots.reduce((n, q) => n + q.m.count, 0), triangles: lots.reduce((n, q) => n + q.m.count * q.tris, 0) }),
     dispose() {
-      for (const q of lots) {
+      for (const q of [...lots, ...shades]) {
         q.m.geometry.dispose();
         q.m.dispose();
       }
-      for (const q of far) {
-        q.m.geometry.dispose();
-        q.e.geometry.dispose();
+      for (const m of group.children) {
+        if (!m.isInstancedMesh) {
+          m.geometry.dispose();
+        }
       }
-      leaf.dispose();
-      flat.dispose();
+      card.dispose();
+      outline.dispose();
+      paint.dispose();
     },
   };
 }

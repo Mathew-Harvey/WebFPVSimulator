@@ -29,9 +29,12 @@
  */
 
 import * as THREE from 'three';
+import { buildBelly } from './belly.js';
 import { buildFar, buildShell, buildWheel } from './body.js';
+import { Dents, letGo, middleOf } from './dents.js';
 import { bodyFor } from './cars-drift.js';
 import { carMaterial, paintCar } from './paint.js';
+import { OVER } from './tumble.js';
 
 /* A pose, by place. Angles are radians, lengths metres, the rest shares. */
 export const P = {
@@ -40,6 +43,11 @@ export const P = {
   slip: 20, speed: 21, smokeL: 22, smokeR: 23, flame: 24, hot: 25, smokeF: 26, vx: 27, vz: 28,
 };
 export const POSE = 29;
+
+/* A pose whose car is over (./tumble.js). Its angles are then what they say:
+ * which way it points, nose up, and rolled from there, in that order, and a
+ * roll goes the whole way round. */
+export const isOver = (p) => p[6] > OVER.roll || p[6] < -OVER.roll || p[5] > OVER.pitch || p[5] < -OVER.pitch;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -91,10 +99,29 @@ export function lerpPose(a, b, t, out) {
       out[i] = b[i];
     }
   }
+  if (isOver(a) || isOver(b)) {
+    /* the short way round, whatever the angles that say it do on the way */
+    standOf(a, QA).slerp(standOf(b, QB), t);
+    ER.setFromQuaternion(QA, 'YZX');
+    out[3] = Math.cos(ER.y);
+    out[4] = -Math.sin(ER.y);
+    out[5] = ER.z;
+    out[6] = ER.x;
+    return out;
+  }
   const l = Math.hypot(out[3], out[4]) || 1;
   out[3] /= l;
   out[4] /= l;
   return out;
+}
+
+const QA = new THREE.Quaternion();
+const QB = new THREE.Quaternion();
+const ER = new THREE.Euler(0, 0, 0, 'YZX');
+
+/* How a pose's body stands in the world. */
+export function standOf(p, out) {
+  return out.setFromEuler(ER.set(p[6], Math.atan2(-p[4], p[3]), p[5], 'YZX'));
 }
 
 /*
@@ -161,7 +188,7 @@ function shapesOf(B, cabin) {
   if (!s) {
     const a = buildShell(B, { cabin });
     const w = buildWheel(B.wheel);
-    s = { shell: a.shell, wheel: w.wheel, far: null, triangles: a.triangles + w.triangles * 4, use: 0 };
+    s = { shell: a.shell, wheel: w.wheel, far: null, bits: {}, triangles: a.triangles + w.triangles * 4, use: 0 };
     SHAPES.set(key, s);
   }
   s.use += 1;
@@ -230,6 +257,7 @@ const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
 const E = new THREE.Euler(0, 0, 0, 'YXZ');
 const M2 = new THREE.Matrix4();
+const M3 = new THREE.Matrix4();
 
 /* how far a front wheel would lean at a right angle, rad */
 const CASTER = 0.15;
@@ -278,11 +306,18 @@ export class DrawnCar {
     this.shade.renderOrder = 1;
     this.root.add(this.lean, this.wheels, this.shade);
     this.line = null;
+    this.pen = null;
+    this.dents = null;
+    this.away = false;
     this.beam = null;
     if (beam && light.night > 0.2 && !light.lamps) {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
       this.root.add(this.beam);
     }
+    /* over (put, below), and whether its shade was there before it was */
+    this.over = false;
+    this.belly = null;
+    this.shaded = true;
     this.pose = new Float32Array(POSE);
     this.pose[3] = 1;
     /* where its lamps are, for whoever lights the road after dark */
@@ -301,6 +336,24 @@ export class DrawnCar {
     const r = this.root;
     r.position.set(p[0], p[1], p[2]);
     r.rotation.set(0, Math.atan2(-p[4], p[3]), 0);
+    const over3 = isOver(p);
+    if (over3 !== this.over) {
+      /* the shade and the lamps' light are the road's, under a car that
+       * stands on it */
+      this.over = over3;
+      if (over3) {
+        this.shaded = this.shade.visible;
+      }
+      this.shade.visible = !over3 && this.shaded;
+      if (this.beam) {
+        this.beam.visible = !over3;
+      }
+      this.turned(over3);
+    }
+    if (over3) {
+      this.thrown(p);
+      return;
+    }
     const B = this.body;
     const T = this.track;
     /* the road's own slope under it, and what the springs make of it: only the
@@ -308,7 +361,7 @@ export class DrawnCar {
     const up = p[5] + (p[8] + p[9] - p[10] - p[11]) / (2 * (B.axleF - B.axleR));
     const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
     const sit = p[5] - up;
-    this.lean.rotation.set(over + (p[6] - over) * more, 0, up + (sit > 0 && this.fat > 1 ? Math.min(Math.max(SQUAT_MOST, sit), sit * SQUAT) : sit * more));
+    this.lean.rotation.set(over + (p[6] - over) * more, 0, up + (sit > 0 && this.fat > 1 ? Math.min(Math.max(SQUAT_MOST, sit), sit * SQUAT) : sit * more), 'XYZ');
     this.lean.position.y = this.fat > 1 ? Math.max(0, this.lean.rotation.z - up) * SQUAT_AT : 0;
     const R = B.wheel.r;
     for (let i = 0; i < 4; i += 1) {
@@ -349,6 +402,55 @@ export class DrawnCar {
     u.uHot.value = p[25];
   }
 
+  /* Its underneath, which nobody sees until it is over: made for the first car
+   * of its kind that goes, and drawn while one is. */
+  turned(on) {
+    if (on && !this.belly) {
+      const s = this.shapes;
+      if (!s.belly) {
+        s.belly = buildBelly(this.body);
+      }
+      this.belly = new THREE.Mesh(s.belly, this.material);
+      this.belly.name = 'belly';
+      this.belly.receiveShadow = true;
+      this.belly.matrixAutoUpdate = false;
+      this.lean.add(this.belly);
+    }
+    if (this.belly) {
+      this.belly.visible = on;
+    }
+  }
+
+  /* Over: the body as it lies, no more than it does, and the wheels with it,
+   * each hanging or pressed on its own spring. */
+  thrown(p) {
+    const B = this.body;
+    const L = this.lean;
+    L.rotation.set(p[6], 0, p[5], 'YZX');
+    L.position.y = 0;
+    M3.makeRotationFromEuler(L.rotation);
+    for (let i = 0; i < 4; i += 1) {
+      const front = i < 2;
+      const side = i % 2 ? 1 : -1;
+      E.set(front ? Math.sin(p[7]) * CASTER : 0, (side > 0 ? 0 : Math.PI) - (front ? p[7] : 0), 0);
+      Q.setFromEuler(E);
+      M.makeRotationZ(-side * p[12 + i]);
+      M.premultiply(M2.makeRotationFromQuaternion(Q));
+      if (!front) {
+        const e = M.elements;
+        e[8] *= this.fat;
+        e[9] *= this.fat;
+        e[10] *= this.fat;
+      }
+      M.setPosition(front ? B.axleF : B.axleR, p[8 + i] + B.wheel.r, side * this.track[front ? 0 : 1]);
+      this.wheels.setMatrixAt(i, M.premultiply(M3));
+    }
+    this.wheels.instanceMatrix.needsUpdate = true;
+    const u = this.material.userData.car;
+    u.uBrake.value = clamp(p[16] * 3, 0, 1);
+    u.uHot.value = p[25];
+  }
+
   /* Made ready to be drawn from far off, for whoever will ask for it. */
   farReady() {
     const s = this.shapes;
@@ -361,15 +463,79 @@ export class DrawnCar {
   /* As it is seen from far off: one light shape, wheels and shade in it, or
    * the whole of it again. */
   from(far) {
-    const g = far ? this.farReady() : this.shapes.shell;
+    let g = far ? this.farReady() : this.shapes.shell;
+    if (this.dents) {
+      g = far ? this.dents.far(g) : this.dents.shell();
+    }
     if (this.shell.geometry !== g) {
       this.shell.geometry = g;
+      this.away = far;
       this.wheels.visible = !far;
-      this.shade.visible = !far;
+      this.shaded = !far;
+      this.shade.visible = !far && !this.over;
       if (this.line) {
         this.line.visible = !far;
       }
     }
+  }
+
+  /*
+   * HIT, FOR LOOKS ONLY (./dents.js, which says what each number does): `hit`
+   * is { x, z, hard, scrape }, where in the car's own metres, x ahead and z to
+   * its right, and the speeds into it and along it, m/s. What came off is
+   * given back by name, for ./loose.js to throw. `brace` has what a first
+   * knock needs made beforehand, and `mend` puts it all back.
+   */
+  brace() {
+    if (!this.dents) {
+      this.dents = new Dents(this);
+      if (this.line) {
+        this.dents.line(this.pen);
+      }
+      this.dents.ready();
+    }
+  }
+
+  bump(hit) {
+    this.brace();
+    const gone = this.dents.bump(hit);
+    this.wear();
+    return gone;
+  }
+
+  mend() {
+    if (this.dents && this.dents.any) {
+      this.dents.mend();
+      this.wear();
+    }
+  }
+
+  wear() {
+    this.from(this.away);
+    if (this.line) {
+      this.line.geometry = this.dents.ink.now;
+    }
+  }
+
+  /* A piece of it as a thing of its own: a range of the shape they all share,
+   * so there is nothing in it to make or to send. */
+  partOf(name) {
+    const s = this.shapes;
+    const m = middleOf(s.shell, name);
+    if (!m) {
+      return null;
+    }
+    if (!s.bits[name]) {
+      const g = new THREE.BufferGeometry();
+      for (const k of Object.keys(s.shell.attributes)) {
+        g.setAttribute(k, s.shell.attributes[k]);
+      }
+      g.setIndex(s.shell.index);
+      g.setDrawRange(...s.shell.userData.parts[name]);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...m.at), m.reach);
+      s.bits[name] = { geometry: g, ...m };
+    }
+    return s.bits[name];
   }
 
   /*
@@ -400,6 +566,10 @@ export class DrawnCar {
       }
       const nor = new Float32Array(pos.length);
       const index = [];
+      const corners = {};
+      for (const [name, [first, count]] of Object.entries(from.userData.parts || {})) {
+        corners[name] = Uint32Array.from(new Set(ix.subarray(first, first + count).map((i) => to[i])));
+      }
       for (let i = 0; i < ix.length; i += 3) {
         const [a, b, c] = [to[ix[i]] * 3, to[ix[i + 1]] * 3, to[ix[i + 2]] * 3];
         const e = [pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]];
@@ -426,13 +596,22 @@ export class DrawnCar {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setIndex(index);
       g.boundingSphere = from.boundingSphere.clone();
+      g.userData.corners = corners;
+      this.pen = g;
       this.line = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x17131f, fog: false }));
       this.line.name = 'car line';
       this.line.matrixAutoUpdate = false;
       this.shell.add(this.line);
+      if (this.dents) {
+        this.line.geometry = this.dents.line(g);
+      }
     } else if (!on && this.line) {
       this.line.removeFromParent();
-      this.line.geometry.dispose();
+      if (this.dents) {
+        this.dents.line(null);
+      }
+      this.pen.dispose();
+      this.pen = null;
       this.line.material.dispose();
       this.line = null;
     }
@@ -448,6 +627,10 @@ export class DrawnCar {
 
   dispose() {
     this.outline(false);
+    if (this.dents) {
+      this.dents.dispose();
+      this.dents = null;
+    }
     this.root.removeFromParent();
     this.map.dispose();
     this.material.dispose();
@@ -473,8 +656,14 @@ export class DrawnCar {
     }
     this.shapes.use -= 1;
     if (this.shapes.use <= 0) {
+      for (const b of Object.values(this.shapes.bits)) {
+        letGo(b.geometry);
+      }
       this.shapes.shell.dispose();
       this.shapes.wheel.dispose();
+      if (this.shapes.belly) {
+        this.shapes.belly.dispose();
+      }
       if (this.shapes.far) {
         this.shapes.far.dispose();
       }

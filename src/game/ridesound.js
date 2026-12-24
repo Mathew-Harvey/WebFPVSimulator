@@ -293,6 +293,10 @@ export class RideSound {
       this.shot(700, 0.7, 0.35 + 0.35 * hard, 90, 'lowpass');
     } else if (kind === 'lip') {
       this.shot(260, 1.4, 0.5, 70);
+    } else if (kind === 'thud') {
+      /* a shoulder, a wheel, a helmet, meeting the ground on the way */
+      this.thud(118 - 40 * hard, 0.25 + 0.6 * hard, 90 + 90 * hard);
+      this.shot(520 + 900 * (1 - hard), 0.8, 0.12 + 0.3 * hard, 70 + 60 * hard, 'lowpass');
     } else if (kind === 'crash') {
       this.thud(70, 1, 320);
       this.shot(900, 0.4, 0.9, 420, 'lowpass');

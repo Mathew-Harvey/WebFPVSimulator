@@ -581,11 +581,13 @@ const SIX_BODY = {
     mirrors(S, ...B.mirror);
     /* a wing on the boot: two feet and a blade bent down at its ends */
     const x = B.tail + 0.14;
+    S.part('wing');
     blade(S, x, 1.13, 0.79, 0.24, 0.035, 0.1);
     for (const s of [1, -1]) {
       S.box('trim', [x - 0.05, 0.9, s * 0.56 - 0.02], [x + 0.09, 1.13, s * 0.56 + 0.02]);
       plate(S, [[x - 0.17, 1.04], [x + 0.1, 1.02], [x + 0.17, 1.11], [x + 0.13, 1.175], [x - 0.17, 1.2]], s * 0.8);
     }
+    S.part(null);
     /* the pipe: it stands well out of the bumper, and its inside is soot and
      * not the bumper's own black, or its end is a white ring in the air */
     S.tube('steel', [B.tail - 0.13, 0.285, 0.33], [B.tail + 0.2, 0.255, 0.33], 0.058, 12);
@@ -739,12 +741,14 @@ const COUPE_BODY = {
     mirrors(S, ...B.mirror);
     /* the big wing, on two posts through the boot */
     const x = B.tail + 0.02;
+    S.part('wing');
     blade(S, x, 1.42, 0.84, 0.3, 0.04, 0);
     for (const s of [1, -1]) {
       const a = [x + 0.3, 0.98, s * 0.34];
       S.box('trim', [-0.03, 0, -0.012], [0.09, 1, 0.012], (q) => [a[0] + q[0] - 0.32 * q[1], a[1] + (1.41 - a[1]) * q[1], a[2] + q[2]]);
       plate(S, [[x - 0.2, 1.4], [x - 0.06, 1.33], [x + 0.14, 1.34], [x + 0.2, 1.42], [x + 0.14, 1.475], [x - 0.2, 1.515]], s * 0.85);
     }
+    S.part(null);
     for (const z of [-0.22, -0.32]) {
       S.tube('steel', [B.tail - 0.12, 0.3, z], [B.tail + 0.2, 0.28, z], 0.045, 12);
       S.tube('soot', [B.tail - 0.122, 0.3, z], [B.tail - 0.115, 0.3, z], 0.033, 12);
@@ -964,6 +968,7 @@ function skirts(S, B, f) {
 
 /* A lip under the nose that follows its bow. */
 function splitter(S, B, f, out) {
+  S.part('splitter');
   const y = f.sill(B.nose) - 0.01;
   const n = 14;
   const A = [];
@@ -979,6 +984,7 @@ function splitter(S, B, f, out) {
   S.sheet('carbon', [C, A], false);
   S.sheet('accent', [A, low(A)], false);
   S.sheet('ink', [low(A), low(C)], false);
+  S.part(null);
 }
 
 /* A side mirror's outline: how wide it is at a share `v` of its height, 0 at
@@ -999,6 +1005,7 @@ function mirrors(S, x, y, z) {
     return [c * q, s * q];
   };
   for (const s of [1, -1]) {
+    S.part(s > 0 ? 'mirrorR' : 'mirrorL');
     S.box('ink', [x - 0.022, y - 0.02, s > 0 ? z - 0.07 : -z - 0.045], [x + 0.034, y + 0.006, s > 0 ? z + 0.045 : -z + 0.07]);
     const mid = s * (z + 0.1);
     const at = ([dx, w, h, into], i) => {
@@ -1014,6 +1021,7 @@ function mirrors(S, x, y, z) {
       S.tri('glass', [x - 0.047, y + 0.05, mid], at([-0.047, 0.086, 0.056, 0], i + 1), at([-0.047, 0.086, 0.056, 0], i));
     }
   }
+  S.part(null);
 }
 
 /* A thin plate standing along the car, by its outline as seen from the

@@ -42,7 +42,6 @@ import { LEAD, REST, RIDERS, WHO, ridersOf } from '../src/maps/downhill/riders.j
 import { Film, gradeOf } from '../src/game/film.js';
 import { HILL_IDS } from '../src/maps/registry.js';
 import { TRACKS } from '../src/maps/tracks.js';
-import { buildCourse } from '../src/maps/downhill/build.js';
 
 /* A real hill's builder shares files with what paints it, and those ask for
  * three.js, which is the page's and not Node's. Nothing here paints: it is
@@ -50,18 +49,22 @@ import { buildCourse } from '../src/maps/downhill/build.js';
 const { readdirSync, readFileSync } = await import('node:fs');
 const MAPS = new URL('../src/maps/', import.meta.url);
 const names = new Set();
-for (const dir of ['downhill/', 'downhill/real/', 'gtring/', 'built/', 'northpole/']) {
+for (const dir of ['downhill/', 'downhill/real/', 'gtring/', 'built/', 'northpole/', '../render/']) {
   for (const f of readdirSync(new URL(dir, MAPS)).filter((n) => /\.js$/.test(n) && !/\.data\.js$/.test(n))) {
     for (const [, n] of readFileSync(new URL(dir + f, MAPS), 'utf8').matchAll(/\bTHREE\.(\w+)/g)) {
       names.add(n);
+    }
+    for (const [, list] of readFileSync(new URL(dir + f, MAPS), 'utf8').matchAll(/import \{([^}]+)\} from 'three\//g)) {
+      list.split(',').forEach((n) => names.add(n.trim().split(' ')[0]));
     }
   }
 }
 const NOTHING = `const N = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : (k === Symbol.iterator ? function* () {} : (k === 'prototype' ? t.prototype : N))), set: () => true, apply: () => N, construct: () => N });
 export { ${[...names].map((k) => `N as ${k}`).join(', ')} };`;
 register(`data:text/javascript,${encodeURIComponent(`export async function resolve(name, context, next) {
-  return name === 'three' ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(NOTHING)}`)}, shortCircuit: true } : next(name, context);
+  return /^three(\\/|$)/.test(name) ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(NOTHING)}`)}, shortCircuit: true } : next(name, context);
 }`)}`);
+const { buildCourse } = await import('../src/maps/downhill/build.js');
 const { buildReal } = await import('../src/maps/downhill/real/build.js');
 const { LOOK } = await import('../src/maps/downhill/real/paint.js');
 

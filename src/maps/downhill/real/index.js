@@ -220,16 +220,18 @@ function handOver(course, spec) {
     },
     /* and what stands on it: a group each */
     stands({ low, tier }) {
-      woods = forestMeshes(C.trees, cel, { low, tier, leaves: spec.leaves, near: spec.near });
+      woods = forestMeshes(C.trees, {
+        low, tier, leaves: spec.leaves, near: spec.near,
+      });
       litter = nearMeshes(C.I.litter, cel, { low, tier });
       tape = tapeMeshes(C.I.tape, spec.stripes || [0xe8453c, 0xf6f2ea], low);
       own.push(woods, litter, tape);
-      return { still: [woods.group, tape.group], near: [litter.group] };
+      return { still: [woods.group, tape.group], near: [litter.group], wear: woods.wear };
     },
     frame(eye, now) {
       hill.frame(eye);
       trail.frame(eye);
-      woods.frame(eye);
+      woods.frame(eye, now);
       litter.frame(eye);
       paint.time.value = (now / 1000) % 3600;
     },

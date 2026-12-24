@@ -3428,6 +3428,11 @@ async function sceneDriveCircuit() {
     check('a judged run on it reaches its verdict', run.state === 'done' && run.total > 30, JSON.stringify(run));
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
+    /* laid on the plane of the car, one in six was under a road with crests in it */
+    const laid = await ev(`${R} const { sPos, sDark, sAll } = r.fx; const ask = r.dh.tyres().ground; const o = {}; let n = 0; let under = 0; let over = 0;
+      for (let i = 0; i < sAll * 4; i += 1) { if (sDark.array[i] < 0.02) continue; const [x, y, z] = sPos.array.subarray(i * 3, i * 3 + 3); if (ask.forget) ask.forget(y); ask(x, z, o); n += 1; under += y < o.y ? 1 : 0; over += y > o.y + 0.06 ? 1 : 0; }
+      return { n, under, over };`);
+    check('and its tyres\' lines lie on the road, none under it', laid.n > 400 && laid.under < laid.n * 0.005 && laid.over < laid.n * 0.02, JSON.stringify(laid));
     await ev(`${R} r.toGarage(); return 1;`);
     await ev(`${R} r.prefs.cam = 'chase'; r.prefs.mode = 'free'; r.relay(); r.sheet.draw(); return 1;`);
     check('free drive has the whole lap', await ev(`${R} return r.C.closed && r.C.length > 5000;`), await ev(`${R} return r.C.part + ', ' + Math.round(r.C.length) + ' m';`));
@@ -3603,6 +3608,19 @@ async function sceneSurf() {
     check('with the heat on them, and the way to the film', /Watch your film/.test(panel) && /Surf again/.test(panel), panel.slice(0, 200));
     const acts = await ev("return [...document.querySelectorAll('.surf-res .gs-acts button')].map((b) => b.textContent).join();");
     check('and the buttons every game has, in their order', acts === 'Surf again,Film it,Set up,Watch your film,Change track,Leave', acts);
+    /* all of what the heat did over the buttons, in the window of a small
+     * laptop and on a phone on its side: it was under them, and nothing said so */
+    const under = [];
+    for (const [width, height] of [[1366, 650], [1024, 600], [844, 390]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await sleep(150);
+      const at = await ev("const b = (s) => document.querySelector('.surf-res ' + s).getBoundingClientRect(); return [b('.surf-goals').bottom, b('.gs-foot').top];");
+      if (at[0] > at[1] + 6) {
+        under.push(`${width}x${height}: ${at.map(Math.round).join(' over ')}`);
+      }
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    check('the goals are not under the buttons in a short window', under.length === 0, under.join(', '));
     const lit = () => ev("const b = document.querySelector('.surf-res .is-pick'); return b ? b.textContent : '';");
     check('a pad is on Surf again first', await lit() === 'Surf again', await lit());
     /* a page just up takes no arrow, from a hand still steering */
@@ -4429,6 +4447,13 @@ async function sceneGtCrash() {
         window.__hit = (h) => window.__car().bump(h);
         window.__was = [window.__sum(window.__car().map.image.data), window.__sum(window.__other().map.image.data)];
         return 1;`);
+      if (gfx === 'high') {
+        /* The lens's own matrix is a frame old when it is asked, and that one
+         * was another lens's: the box of them lay behind whoever drove. */
+        const seen = await ev(`${GR} let sun = null; window.__mapScene().traverse((o) => { if (o.isDirectionalLight && o.castShadow) sun = o; }); await new Promise((f) => setTimeout(f, 400));
+          const [x, , z, ax, , az] = r.cam; const t = sun.target.position; return +(((t.x - x) * (ax - x) + (t.z - z) * (az - z)) / Math.hypot(ax - x, az - z)).toFixed(1);`);
+        check('the sharp shadows are ahead of the lens', seen > 3, `${seen} m`);
+      }
       const whole = await ev("const c = window.__car(); return c.shell.geometry === c.shapes.shell && Boolean(c.dents);");
       check('a car nobody has hit wears the shape they all share', whole);
       const front = await ev("const c = window.__car(); const o = window.__other(); const was = [o.shell.geometry, window.__sum(o.map.image.data)]; const gone = window.__hit({ x: 2.2, z: -0.8, nx: -0.95, nz: 0.3, hard: 9, scrape: 6 }); const a = c.shapes.shell.attributes.position.array; const b = c.shell.geometry.attributes.position.array; const parts = c.shapes.shell.userData.parts; const ix = c.shapes.shell.index.array; const off = new Set(); for (let i = parts.splitter[0]; i < parts.splitter[0] + parts.splitter[1]; i += 1) off.add(ix[i]); let far = 0; let near = 0; let back = 0; for (let i = 0; i < a.length; i += 3) { if (off.has(i / 3)) continue; const d = Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]); far = Math.max(far, d); if (a[i] < 0) back = Math.max(back, d); if (a[i] > 1.6 && a[i + 2] < -0.5 && a[i] - b[i] > 0.05) near += 1; } return { gone, own: c.shell.geometry !== c.shapes.shell, far, near, back, bad: b.some((v) => !Number.isFinite(v)), n: c.shell.geometry.attributes.normal.array.some((v) => !Number.isFinite(v)), other: o.shell.geometry === was[0] && window.__sum(o.map.image.data) === was[1] };");

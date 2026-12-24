@@ -84306,3 +84306,72 @@ words on it (`furniture.js`, `pad`), a quad each in the banners' one draw, and n
 `skyInView` draws those the lens is on. One page with its clock stopped, the same view with all of them and with those in view, four hills, six ways each: the same
 picture to the pixel on 22 of 24. The other two are the first view on two hills, taken as the page was still settling. 9 to 23 thousand triangles
 fewer a frame. The covers and cards of all ten tracks are new, with the crowd's new hair in them.
+
+## 2026-12-24, The surf, the night's ninth round: a partner's mark with the lens's nose on it
+
+Looked at a whole heat page by page at two spots, 1080p and 768. The set up,
+the mark after a wave, a rival's wave and the results read well. Behind the
+results at Motu Mana the picture was half a word: the camera had come up to one
+of the two near partners' marks, which stand in the wave's way on purpose so
+that they are seen by whoever is surfing.
+
+Measured over a heat and the results after it, pictures with a near mark within
+fourteen metres of the lens and ahead of it: Motu Mana 11 in a rival's wave and
+49 behind the results, Foghorn Ledge 19 on the player's own and 42 behind the
+results. After: none at either.
+
+A near mark goes down under the water as the surf camera comes from 27 m to 15,
+and is up again when it has gone by (`SHY` in `src/maps/surf/fleet.js`). It is
+read ahead of the rider as it was. Only while the surf game has the lens: for a
+quad it stands, for a quad can fly into it. `check:surfsolids` holds both.
+
+LATENCY: two marks a spot, one square root each a picture and only while
+surfing. Nothing in free flight but one test of a flag a boat. No draw, no
+shader and no texture more. By reading, and not timed: it is under what the
+page's counters can tell.
+
+What went wrong: the first run of the measuring asked for four spots in one
+go and ran out of its time after one. Niho Nui and the rest were not measured,
+only held by the check, which ran on all nine.
+
+The same pages in short windows. In 1366 by 650, a small laptop's browser, the
+results had the goals under the buttons, and at 600 tall what the heat did as
+well: the page scrolls, but nothing says so. Under 720 px tall they stand
+beside the marks now, on a phone on its side too. Two rules of layout for a
+page that is only up between heats, so nothing for latency. A check in
+minigames-check surf holds it at three sizes. Left: a window of 640 by 360 with
+a mouse has the lesson over the corner of the score; phones that small have a
+layout of their own, and nobody was found to have such a window.
+
+## 2026-12-24, 19:41Z: drift, night rounds 25 to 27: a shadow aimed the wrong way, marks under the road, rags in the smoke
+
+- THE SHARP SHADOWS WERE BEHIND THE DRIVER, in every ride on the ground: drift, GT and the bikes. `src/maps/downhill/light.js` `aim` reads which way
+  the lens looks from its matrix, and at that moment the matrix was still the one the parked quad's lens had made: `lookAt` turns the camera and does
+  not write it. So the box lay the same way of the world however a driver went, 21.8 m behind the lens on Ryusei in the new check, and its far edge
+  cut their own car's shadow in half with a straight line. One line writes the matrix first. Now 23.2 m ahead.
+- With the box where it should be it can be smaller. `reach` takes how tall what is looked at stands, too, and the drift game asks 10 m to all sides
+  for a car on its own and 14 for two: the saw teeth along the car's long shadow are gone on High and small on Medium. A wider read was tried and put
+  a grain along the edge, and taken out again.
+- TYRE MARKS WENT UNDER THE ROAD. They were laid on the plane of the car: 7 to 17 of a hundred corners of them lay under the road on four tracks and
+  13 on Eifelwald Short, and what was left had corners cut off. `src/car/fx.js` `onRoad` asks the road itself (`roads`, given by the drift game; a
+  game that gives none has them as before). None now. A mark is begun as a brush begins one, thin and pale, over 2.4 m.
+- SMOKE: at the end of a long slide some of it is drawn out into long rags back along the road, instead of a row of round lumps. Its foot fades out
+  where the road is, on a bank and a hill too (`uWay` has the road's slope both ways), and its depth ends under the road: a hard straight foot and thin
+  ink outlines on the road are gone but for a stroke here and there.
+- What went wrong on the way: I first measured a third of the marks under the road, with a question that remembered another place; asked afresh it was
+  7 to 17 in a hundred. The slope on a bank had its sign turned round at first and made the outlines worse.
+
+Latency: none added, by proxies, no GPU here. Shadow map the same size; draws of a frame at Kirigaoka on High 79, 76, 82 against 81, 80, 84, triangles 3
+to 8 in a hundred fewer. Smoke coloured, of the screen: High 0.309 against 0.307, Low 0.133 against 0.142 and 0.077 against 0.078. The road is asked
+three times for a piece of a mark, some two hundred times a second at most, where the car itself asks four thousand.
+Checked on the tree joined with the release branch: `minigames-check` drive 72, drivecircuit 20 (one new: 1102 of 8554 under the road before), drivering
+12, gt 64, gtcrash (one new, fails before), downhill, ridetrack, `check:filmed` 54, lints quality, preload, frame, i18n, presets. Not run: `npm run verify`.
+
+## 2026-12-24, 19:47Z: the night's twenty third version on `test`
+
+5822dca7: the drift's round 24, GT round M, the map library above 1080p, the bikes' third piece with new covers, cards and nine films (board
+d1a4a4c). CHECKS on it: verify 18 of 18 (check 1 cannot run), minigames-check ride, rideedges, rideloads, film, downhill, tracks, fit, menu, frontdoor,
+gttrack, surffilm, lesson-ride, gt, together-shots gate, shelf, track, downhill, lobby, check:downhill, check:logos, check:lists, check:steamlock,
+lint:quality; on 815627f2 also drive, drivetouch, drivecircuit, gtload, gtshots, gthours, gttouch, lesson-drift, lesson-gt, together-shots drift and
+gt, check:filmed, check:venues, check:loud. check:drive was stopped (40 minutes): no car's physics changed since it passed.
+LATENCY: on the real card a slow slide on Low takes 0.4 ms a frame, steady, where the two versions before it took 0.7 in four turns of five.

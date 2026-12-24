@@ -222,13 +222,13 @@ export const RIDE_MOVES = [
   },
   {
     id: 'jump',
-    key: 'hop',
+    key: 'hand',
     says: () => 'Hold it, let go at the edge, and land it straight',
     made: (g, L) => (L.popped ? 0.75 : (g.model.air ? 0 : 0.5 * g.model.load)),
   },
   {
     id: 'pump',
-    key: 'hop',
+    key: 'hand',
     says: () => 'Hold it, and let go in a dip: it pushes you on',
     made: (g) => (g.model.air ? 0 : 0.8 * g.model.load),
   },
@@ -439,6 +439,14 @@ const FIXED = {
     touch: { gas: 'Gas', restart: 'Restart' },
     radio: { gas: 'Throttle up', hand: 'Stick forward', clutch: 'Other stick left and right' },
   },
+  ride: {
+    touch: { gas: 'Pedal', hand: 'Hop', restart: 'Restart' },
+    radio: { gas: 'Stick forward', hand: 'Throttle up', whip: 'Other stick left and right' },
+  },
+  surf: {
+    touch: { gas: 'Speed', brake: 'Stall', hand: 'Pop', restart: 'Restart' },
+    radio: { gas: 'Stick forward', hand: 'Throttle up' },
+  },
 };
 /* A thing bound to an axis has only a number: what it is, is said instead. */
 const PLAIN = {
@@ -505,6 +513,26 @@ export function carButtons(rig, game, kind, manual) {
     rows.unshift([tr('Steering'), tr('Mouse')]);
   }
   if (kind === 'keys' || kind === 'mouse') {
+    rows.push([tr('Pause'), 'Esc']);
+  }
+  return rows;
+}
+
+/* The same on a bike or a board, whose list is their own. `own` is what one of
+ * them is called here where its own name says too little, and how its button is
+ * said where it is held. A row a pilot cannot do anything about is left out. */
+export function bodyButtons(rig, game, kind, own = {}) {
+  const F = kind === 'touch' || kind === 'radio' ? { ...FIXED[kind], ...FIXED[game][kind] } : null;
+  const rows = [];
+  for (const a of actionsFor(F ? 'pad' : kind, game)) {
+    /* the two ways a stick goes are the one stick's, unless they are keys */
+    const w = F ? F[a.id] || (kind === 'radio' && a.id !== 'pause' ? rig.words(a.id, 'keys') : '') : rig.words(a.id, kind);
+    const said = a.id === 'restart' && w && own.restart ? own.restart : (/^Axis \d/.test(w) ? nameOf(a, game) : w).split(' / ').map(tr).join(' / ');
+    if (said) {
+      rows.push([tr(a.id === 'hand' && own.hand ? own.hand : nameOf(a, game)), said]);
+    }
+  }
+  if (kind === 'keys' || kind === 'radio') {
     rows.push([tr('Pause'), 'Esc']);
   }
   return rows;

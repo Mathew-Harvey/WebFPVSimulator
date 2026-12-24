@@ -114,7 +114,7 @@ const CSS = `
 @media (max-height: 640px) { .gs > .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }
 /* a page with more rows than the window has room for: closer first, then two
    and two (fit() below) */
-.gs.is-tight { padding-top: 12px; } .gs.is-tight > :is(.gs-keys, .gs-bars) { display: none; }
+.gs.is-tight { padding-top: 12px; } .gs.is-tight > .gs-bars, .gs.is-tight:not(.is-keyed) > .gs-keys { display: none; }
 .gs.is-tight .gs-title { margin: 5px 0 2px; } .gs.is-tight .gs-line { margin-bottom: 5px; } .gs.is-tight .gs-acts { margin-top: 10px; }
 .gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row button.gs-open { height: auto; min-height: 32px; padding-block: 2px; font-size: 17px; } .gs.is-tight .gs-row small { margin-top: 0; }
 .gs.is-tight .gs-paints { margin-top: 2px; } .gs.is-tight .gs-paints i { height: 12px; }
@@ -583,10 +583,14 @@ export class SetupSheet {
     if (!e) {
       return;
     }
-    e.classList.remove('is-tight', 'is-two', 'is-mum', 'is-low');
+    e.classList.remove('is-tight', 'is-keyed', 'is-two', 'is-mum', 'is-low');
     const over = () => e.scrollHeight > e.clientHeight + 1;
     if (over()) {
-      e.classList.add('is-tight');
+      /* closer together there is often room again for what the keys are */
+      e.classList.add('is-tight', 'is-keyed');
+      if (over()) {
+        e.classList.remove('is-keyed');
+      }
       if (window.innerWidth > 640 && over()) {
         e.classList.add('is-two');
         /* two and two is half as tall, and what a row has to say for itself

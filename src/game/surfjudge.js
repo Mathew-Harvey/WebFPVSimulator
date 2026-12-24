@@ -186,7 +186,8 @@ export class WaveCard {
       this.full = Math.min(1, this.flow(at) + (0.12 + 0.2 * Math.min(1.4, t.pts)) * (n ? 0.6 : 1));
       this.fullAt = at;
     }
-    this.tube += t.secs || 0;
+    /* a run ahead of the white water has its seconds too, and is no barrel */
+    this.tube += t.kind === 'tube' ? t.secs || 0 : 0;
     this.score = bent(this.sum);
     const row = {
       name: t.name, kind: t.kind, secs: t.secs || 0, plus: this.score - was, whole, part, times, spins: t.spins || 0, held: t.held || 0, grab: t.grab || '', flips: t.flips || 0, neat: Boolean(t.neat), clean: Boolean(t.clean), fell: t.fell || 0,

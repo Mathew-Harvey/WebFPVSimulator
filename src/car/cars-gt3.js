@@ -55,6 +55,11 @@ function plaque(P, x, y, w, h, num, turn = 0) {
 /* A row of names along the car, the way a race car carries them. */
 const word = (P, str, x, y, size, colour, o = {}) => P.text(str, x, y, size, colour, { skew: -0.16, ...o });
 
+/* A name along the foot of the door. The flank turns under a hand over the
+ * sill, and what was lettered lower than that was read as cut in half. */
+const FOOT = 0.238;
+const named = (P, str, x, size, colour) => word(P, str, x, FOOT + size * 0.37, size, colour);
+
 const wave = (y, a, l, at = 0, x0 = -2.5, x1 = 2.5) => {
   const A = [];
   for (let i = 0; i <= 40; i += 1) {
@@ -84,8 +89,7 @@ const LIVERIES = {
         P.fill(bolt, hex(0x1f1c2b));
         P.line(bolt.slice(0, 8), 0.022, CREAM, 'paint');
         plaque(P, -0.02, 0.585, 0.4, 0.3, L.num);
-        word(P, 'HANABI', -1.62, 0.56, 0.16, hex(0xf6c324));
-        word(P, 'WEBFPV', 0.1, 0.24, 0.15, hex(0xf6c324));
+        named(P, 'WEBFPV', 0.1, 0.15, hex(0xf6c324));
       },
       top(P, B, L) {
         P.fill([[2.5, -0.5], [1.5, -0.12], [1.72, 0], [0.7, -0.05], [0.7, 0.2], [1.95, 0.24], [1.7, 0.1], [2.5, 0]], hex(0x1f1c2b));
@@ -95,7 +99,7 @@ const LIVERIES = {
         for (const s of [1, -1]) {
           P.fill([[-0.9, s * 0.4], [-1.5, s * 0.62], [-1.42, s * 0.5], [-2.5, s * 0.72], [-2.5, s * 0.4]], hex(0x1f1c2b));
         }
-        plaque(P, 1.55, 0.42, 0.34, 0.26, L.num, -Math.PI / 2);
+        plaque(P, B.to(2.0), 0.335, 0.28, 0.21, L.num, -Math.PI / 2);
         P.text(String(L.num), -0.45, 0, 0.52, hex(0xf6c324), { turn: Math.PI / 2 });
       },
       rear(P) { skirt(P, 0x1f1c2b, CREAM); },
@@ -109,7 +113,7 @@ const LIVERIES = {
         slash(P, -2.1, 0.3, 0.5, hex(0x18a7b8));
         slash(P, -1.72, 0.1, 0.5, hex(0x1d3550));
         plaque(P, -0.02, 0.6, 0.4, 0.3, L.num);
-        word(P, 'WEBFPV', 0.1, 0.22, 0.14, CREAM);
+        named(P, 'WEBFPV', 0.1, 0.13, CREAM);
       },
       top(P, B, L) {
         P.fill([[2.5, -1.1], [2.5, -0.35], [0.7, -0.62], [0.7, -1.1]], hex(0x18a7b8));
@@ -118,7 +122,7 @@ const LIVERIES = {
         P.fill([[2.5, 0.35], [2.5, 0.2], [0.7, 0.52], [0.7, 0.62]], hex(0x1d3550));
         P.rect(-1.2, -0.14, 0.3, 0.14, hex(0x18a7b8));
         P.rect(-2.5, -0.3, -1.2, 0.3, hex(0x1d3550));
-        plaque(P, 1.5, 0, 0.36, 0.28, L.num, -Math.PI / 2);
+        plaque(P, B.to(2.0), 0, 0.29, 0.22, L.num, -Math.PI / 2);
       },
       front(P) { P.rect(-1.1, 0, 1.1, 0.34, hex(0x1d3550)); },
       rear(P) { skirt(P, 0x18a7b8, 0x1d3550); },
@@ -129,8 +133,7 @@ const LIVERIES = {
         P.fill([[-2.5, 0], [-2.5, 1.2], [-1.5, 1.2], [0.6, 0.3], [2.5, 0.22], [2.5, 0]], hex(0x22305c));
         P.fill([[-2.5, 1.2], [-1.5, 1.2], [0.6, 0.3], [2.5, 0.22], [2.5, 0.27], [0.62, 0.36], [-1.32, 1.2]], hex(0x9ad1ea));
         plaque(P, 0.02, 0.6, 0.4, 0.3, L.num);
-        word(P, 'TANUKI', -1.78, 0.72, 0.13, CREAM);
-        word(P, 'WEBFPV', -0.2, 0.24, 0.15, CREAM);
+        named(P, 'WEBFPV', 0.06, 0.15, CREAM);
       },
       top(P, B, L) {
         P.rect(0.6, -0.22, 2.5, 0.22, hex(0x22305c));
@@ -138,7 +141,7 @@ const LIVERIES = {
         P.rect(0.6, 0.22, 2.5, 0.27, hex(0x9ad1ea));
         P.rect(-2.5, -1.1, -0.2, 1.1, hex(0x22305c));
         P.rect(-0.2, -1.1, -0.14, 1.1, hex(0x9ad1ea));
-        plaque(P, 1.5, 0, 0.34, 0.26, L.num, -Math.PI / 2);
+        plaque(P, B.to(2.0), 0, 0.29, 0.22, L.num, -Math.PI / 2);
       },
       rear(P) { skirt(P, 0x22305c, 0x9ad1ea); },
     },
@@ -149,10 +152,10 @@ const LIVERIES = {
       side(P, B, L) {
         P.disc(-1.36, 0.62, 0.74, CREAM);
         P.ring(-1.36, 0.62, 0.82, 0.03, CREAM, 'paint');
-        P.fill([[2.5, 0], [-2.5, 0], [-2.5, 0.3], [-0.6, 0.3], [0.4, 0.38], [2.5, 0.46]], hex(0x231d2b));
-        P.line([[-2.5, 0.322], [-0.6, 0.322], [0.4, 0.402], [2.5, 0.482]], 0.022, CREAM, 'paint');
+        P.fill([[2.5, 0], [-2.5, 0], [-2.5, 0.36], [-0.6, 0.36], [0.4, 0.4], [2.5, 0.46]], hex(0x231d2b));
+        P.line([[-2.5, 0.382], [-0.6, 0.382], [0.4, 0.422], [2.5, 0.482]], 0.022, CREAM, 'paint');
         plaque(P, -0.1, 0.64, 0.42, 0.32, L.num);
-        word(P, 'TENGU', -0.2, 0.225, 0.15, CREAM);
+        named(P, 'TENGU', -0.2, 0.14, CREAM);
       },
       top(P, B, L) {
         P.disc(1.5, 0, 0.5, CREAM);
@@ -191,13 +194,13 @@ const LIVERIES = {
         slash(P, 0.5, 0.05, 0.5, hex(0xc6e23a));
         slash(P, -2.1, 0.36, 0.5, hex(0xc6e23a));
         plaque(P, -0.14, 0.64, 0.42, 0.32, L.num);
-        word(P, 'RYUSEI', -0.2, 0.235, 0.15, hex(0xc6e23a));
+        named(P, 'RYUSEI', -0.2, 0.14, hex(0xc6e23a));
       },
       top(P, B, L) {
         P.fill([[2.5, -1.1], [2.5, -0.2], [0.5, 0.25], [0.5, -1.1]], hex(0x22242f));
         P.fill([[2.5, -0.2], [2.5, -0.08], [0.5, 0.4], [0.5, 0.25]], hex(0xc6e23a));
         P.fill([[0.1, 0.35], [0.1, 0.5], [-1.5, 0.5], [-1.5, 0.35]], hex(0xc6e23a));
-        plaque(P, 1.7, 0.4, 0.36, 0.28, L.num, -Math.PI / 2);
+        plaque(P, 1.66, -0.165, 0.23, 0.18, L.num, -Math.PI / 2);
       },
       front(P) { P.rect(-1.1, 0, 1.1, 0.42, hex(0x22242f)); },
       rear(P) { skirt(P, 0x22242f, 0xc6e23a); },
@@ -235,14 +238,14 @@ const LIVERIES = {
       name: 'Blossom', body: 0xf08fae, accent: 0xf6efe0, trim: 0x3a2350, wheel: 0xf6efe0, num: 39,
       side(P, B, L) {
         tear(P, 1.5, -2.5, 0.5, 0.5, CREAM);
-        P.rect(-2.5, 0, 2.5, 0.27, hex(0x3a2350));
+        P.rect(-2.5, 0, 2.5, 0.35, hex(0x3a2350));
         blossom(P, -1.86, 0.74, 0.17, hex(0xf08fae), '#e3b04b');
         blossom(P, -0.92, 0.66, 0.11, hex(0xc84f86), '#e3b04b');
         petal(P, 0.92, 0.66, 0.06, 0.5, CREAM);
         petal(P, 1.62, 0.72, 0.05, 1.7, CREAM);
         petal(P, 0.7, 0.82, 0.045, 2.6, CREAM);
         plaque(P, 0.0, 0.6, 0.4, 0.3, L.num);
-        word(P, 'WEBFPV', 0.0, 0.19, 0.11, CREAM);
+        named(P, 'WEBFPV', 0, 0.11, CREAM);
       },
       top(P, B, L) {
         P.fill([[2.5, -0.3], [0.7, 0.35], [0.7, 1.1], [2.5, 1.1]], CREAM);
@@ -308,12 +311,12 @@ const LIVERIES = {
     {
       name: 'Wasabi', body: 0x9bcf3f, accent: 0x1f2a24, trim: 0x1f2a24, wheel: 0x2a2f34, num: 71,
       side(P, B, L) {
-        P.fill([[-2.5, 0], [-2.5, 1.3], [-1.9, 1.3], [-0.9, 0.36], [2.5, 0.28], [2.5, 0]], hex(0x1f2a24));
+        P.fill([[-2.5, 0], [-2.5, 1.3], [-1.9, 1.3], [-0.9, 0.4], [2.5, 0.34], [2.5, 0]], hex(0x1f2a24));
         for (let i = 0; i < 4; i += 1) {
           slash(P, -1.32 + i * 0.13, 0.055, -0.92, hex(0x1f2a24), 0.36, 1.3);
         }
         plaque(P, -0.18, 0.66, 0.42, 0.32, L.num);
-        word(P, 'KUROSHIO', 0.0, 0.22, 0.13, hex(0x9bcf3f));
+        named(P, 'KUROSHIO', 0, 0.13, hex(0x9bcf3f));
       },
       top(P, B, L) {
         P.fill([[2.5, -0.62], [0.6, -0.5], [0.6, 0.5], [2.5, 0.62]], hex(0x1f2a24));
@@ -337,7 +340,7 @@ const LIVERIES = {
         P.disc(-1.74, 0.75, 0.036, CREAM);
         P.disc(-1.62, 0.78, 0.022, CREAM);
         plaque(P, -0.2, 0.66, 0.42, 0.32, L.num);
-        word(P, 'TANUKI', -0.1, 0.235, 0.14, hex(0xf3b33e));
+        named(P, 'TANUKI', -0.1, 0.13, hex(0xf3b33e));
       },
       top(P, B, L) {
         P.fill([[2.5, -0.16], [0.6, -0.4], [0.6, 0.4], [2.5, 0.16]], hex(0x261a45));

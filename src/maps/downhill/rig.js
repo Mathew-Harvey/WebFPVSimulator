@@ -431,10 +431,12 @@ export function stand(M, p, steer = 0, roll = 0) {
     limb(M, at(BONE.upperR + i), at(BONE.foreR + i), shoJ, wri[i], UPPER, FORE, -0.4, -0.9 + 0.4 * p.elbows - s * p.knees * 0.16, s * 0.7, 1, J);
     if (p.inside) {
       /* an arm a foot from the eye is drawn half as wide again as it is felt
-       * to be, so that eye is given thinner ones */
+       * to be, so that eye is given thinner ones, and the arm on the high side
+       * of a bike laid over comes up before the hill: thinner again */
+      const slim = SLIM - 0.2 * (p.over || 0);
       for (const o of [at(BONE.upperR + i), at(BONE.foreR + i)]) {
         for (let k = 4; k < 11; k += 1) {
-          M[o + k] *= SLIM;
+          M[o + k] *= slim;
         }
       }
     }

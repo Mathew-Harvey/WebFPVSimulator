@@ -1281,6 +1281,9 @@ export class GtGame {
     if (H) {
       H.flag('paused', H.box, 'is-paused', paused);
     }
+    /* one car stood still and looked at from close by: the sharp shadows go
+     * no further than round it, and its own is twice as fine for it */
+    this.closeShade(this.state === 'garage' && !this.peek);
     if (this.state === 'garage') {
       if (!paused) {
         this.hands.read(dt, null, ch, true, 0);
@@ -3207,6 +3210,7 @@ export class GtGame {
   }
 
   hearOthers(dtMs, paused, x, z, vx, vz, rx, rz) {
+    const S = this.sounds.get('me');
     if (!this.others.length) {
       return;
     }
@@ -3278,7 +3282,9 @@ export class GtGame {
         h.pushL = undefined;
         h.cut = 0;
       }
-      h.near = clamp(1.2 / (1 + (d / 9) ** 1.5), 0, 0.95) * (this.prefs.cam === 'cockpit' ? 0.8 : 1);
+      /* (and under one's own tyres while those are at it: the whole field is
+       * on the power as the first of them brakes) */
+      h.near = clamp(1.2 / (1 + (d / 9) ** 1.5), 0, 0.95) * (this.prefs.cam === 'cockpit' ? 0.8 : 1) * (1 - 0.35 * (S.cry || 0));
       h.side = d > 0.5 ? (dx * rx + dz * rz) / d : 0;
       const ov = c.model ? c.model.vx : c.vx;
       const oz = c.model ? c.model.vz : c.vz;
@@ -3408,7 +3414,7 @@ export class GtGame {
     }
     /* told what is wrong, and then, if it goes on, what to do about it */
     const how = c.wrong > 4 && c.wrong % 5 > 2.5;
-    if (c.wrong > 1.2 && !how) {
+    if (c.wrong > 0.8 && !how) {
       H.tell('Wrong way', 400, true);
     }
     /* the brake held at a stop is reverse, and nobody who has not driven one
@@ -3751,8 +3757,21 @@ export class GtGame {
     this.hands.who = 'touch';
   }
 
+  closeShade(on) {
+    if (on === Boolean(this.shadeIn)) {
+      return;
+    }
+    this.shadeIn = on;
+    if (on) {
+      this.dh.shadows?.(14, 10);
+    } else {
+      this.dh.shadows?.();
+    }
+  }
+
   dispose() {
     this.gone = true;
+    this.closeShade(false);
     if (this.paging && this.paging.close) {
       this.paging.close();
     }

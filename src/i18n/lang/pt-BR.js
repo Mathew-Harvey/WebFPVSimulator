@@ -2511,6 +2511,7 @@ export default {
 "18zwqf1": "Volta de prata",
 "1wpkmvy": "Volta de ouro",
 "1hoydon": "Tamanho padrão: a imagem é desenhada com cerca de 2 milhões de pixels, qualquer que seja o tamanho da tela, e depois esticada para caber. O menor atraso, e suave em uma tela 4K. Mais nítida e Tamanho total desenham mais, o que custa tempo de quadro e, portanto, atraso. O texto e os menus ficam nítidos de qualquer forma.",
+"4l3nbx": "Espuma",
 "8gid2f": "Imagem mais fluida: Mais nítida",
 "nlj6tm": "Imagem mais fluida: Tamanho padrão",
 "6wzw4i": "Um tamanho de imagem menor desenha mais rápido. Os ajustes o devolvem.",
@@ -7530,5 +7531,8 @@ export default {
 "1ppa1is": "Igual ao seu melhor",
 "167wpwa": "Curva a curva",
 "1ismejn": "Filmar de novo",
-"1h6xxd3": "Adicione sua bandeira"
+"1h6xxd3": "Adicione sua bandeira",
+"8swm3j": "Tic, tic",
+"o141km": "Em equipe",
+"1njpaoz": "Pega-pega"
 };

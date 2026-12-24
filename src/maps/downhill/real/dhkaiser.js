@@ -50,54 +50,40 @@ const place = {
   lifts: [...surveyed.lifts, [2, 4790, 6120, 4020, 5470, 2690, 4370, 2040, 3830]],
 };
 
-/* A box on to a list of triangles, its six faces turned outward: what the
- * people far off are made of. `way` is along w. `lean` leaves out what nobody
- * can see of somebody in a stand: their back, and what they have under. */
-function block(pos, x, y, z, way, w, h, d, lean = false, lid = true) {
+/* A box on to a list of triangles, its six faces turned outward. `way` is
+ * along w. */
+function block(pos, x, y, z, way, w, h, d) {
   const P = (u, v, t) => {
     const [a, b] = spot(x, z, way, u * w / 2, v * d / 2);
     return [a, y + t * h, b];
   };
   const quad = (a, b, c, e) => pos.push(...a, ...b, ...c, ...a, ...c, ...e);
-  if (!lean) {
-    quad(P(-1, -1, 0), P(1, -1, 0), P(1, -1, 1), P(-1, -1, 1));
-  }
+  quad(P(-1, -1, 0), P(1, -1, 0), P(1, -1, 1), P(-1, -1, 1));
   quad(P(1, 1, 0), P(-1, 1, 0), P(-1, 1, 1), P(1, 1, 1));
   quad(P(1, -1, 0), P(1, 1, 0), P(1, 1, 1), P(1, -1, 1));
   quad(P(-1, 1, 0), P(-1, -1, 0), P(-1, -1, 1), P(-1, 1, 1));
-  if (!lean || lid) {
-    quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1));
-  }
+  quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1));
 }
 
-/* A CROWD TOO FAR OFF TO HAVE FACES: `at` is [x, y, z, way] each, way across
- * them. Legs, a shirt, a head, and arms up where they feel like it, all of
- * one colour in one piece, so that a full stand costs a handful of draws. */
-const SHIRTS = ['dhRed', 'dhWhite', 'dhOrange', 'dhTeal', 'dhYellow', 'dhRed', 'dhNavy', 'dhShutterBlue', 'dhWhite', 'dhLime'];
-function mob(B, R, at, lean = false) {
-  const lots = {};
-  const lot = (m) => {
-    lots[m] = lots[m] || [];
-    return lots[m];
-  };
-  for (const [x, y, z, way] of at) {
-    const m = R.pick(SHIRTS);
-    const tall = R.range(0.92, 1.06);
-    block(lot(R.chance(0.6) ? 'dhIron' : 'dhShutterBlue'), x, y, z, way, 0.34, 0.8 * tall, 0.22, lean, false);
-    block(lot(m), x, y + 0.78 * tall, z, way, 0.46, 0.66 * tall, 0.27, lean);
-    block(lot('dhSkin'), x, y + 1.46 * tall, z, way, 0.2, 0.24, 0.2, lean, false);
-    if (R.chance(0.4)) {
-      for (const u of [0.27, -0.27]) {
-        const [a, b] = spot(x, z, way, u, 0);
-        block(lot(m), a, y + 1.3 * tall, b, way, 0.1, 0.52, 0.12, lean, false);
+/* A CROWD BEHIND THE CROWD (throngOf, ../crowd.js): `at` is [x, y, z, way]
+ * each, way across them and what they look at to the left of it. `far` for the
+ * great stand, which nobody rides near. */
+function mob(B, R, at, far = false) {
+  B.throng.push({
+    far,
+    at: at.map(([x, y, z, way]) => {
+      /* as many throws of the dice as each had when they were boxes, so what
+       * is laid out after them lies where it did */
+      R.chance(0);
+      R.chance(0);
+      R.chance(0);
+      const up = R.chance(0.4);
+      if (!up) {
+        R.chance(0);
       }
-    } else {
-      block(lot(R.pick(['dhBark', 'dhIron', 'dhCedar', 'dhRed', 'dhWhite'])), x, y + 1.66 * tall, z, way, 0.23, 0.1, 0.24, lean);
-    }
-  }
-  for (const [m, pos] of Object.entries(lots)) {
-    B.raw(m, pos);
-  }
+      return { x, y, z, face: Math.atan2(way[0], way[1]), up };
+    }),
+  });
 }
 
 /* A FLOODLIGHT, lit: a steel mast, a rack of eight lamps leaned over what it
@@ -673,7 +659,7 @@ export const SPEC = {
         for (let s = 2020; s < 2076; s += 0.9) {
           if (R.chance(0.48)) {
             const p = K.at(s + R.range(-0.3, 0.3), 5.2 + r * 1.15 + R.range(-0.2, 0.2));
-            const w = [p.hx, p.hz];
+            const w = [-p.hx, -p.hz];
             if (!B.kept(p.x, p.z, 0.2)) {
               seats.push([p.x, ground.land(p.x, p.z), p.z, w]);
             }

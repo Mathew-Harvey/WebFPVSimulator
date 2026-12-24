@@ -665,6 +665,8 @@ function portLine(wide) {
 
 const HIDDEN = new Set(['pelvis', 'belly', 'chest', 'hem', 'head'].map((n) => BONES.indexOf(n)));
 
+const LEGS = new Set(['thighR', 'thighL', 'shinR', 'shinL', 'footR', 'footL'].map((n) => BONES.indexOf(n)));
+
 /* The whole shape, stood still: `fine` is how many of its sides it has. */
 export function riderMesh(low, fine = low ? 0.5 : 1) {
   const M = new Mesh(fine);
@@ -681,8 +683,14 @@ export function riderMesh(low, fine = low ? 0.5 : 1) {
   trunk(M, low);
   helmet(M, low);
   /* the trunk and the helmet last, because all before them is what the rider
-   * sees of the two of them */
-  M.seen = M.last((b1, b2, w) => HIDDEN.has(b1) && (w < 0.5 || HIDDEN.has(b2)));
+   * sees of the lot: and the tops of the sleeves with them, which
+   * hang between a chest that is not drawn and an arm that comes from beside
+   * the eye */
+  const all = M.idx.length;
+  const most = M.last((b1, b2) => LEGS.has(b1) || LEGS.has(b2));
+  M.seen = M.last((b1, b2, w) => HIDDEN.has(b1) && (w < 0.96 || HIDDEN.has(b2)));
+  /* and the legs before those, for a bike thrown flat under its rider */
+  M.legless = M.seen - (all - most);
   return M;
 }
 
@@ -734,14 +742,15 @@ export class RiderKit {
   }
 
   /* What the rider sees of it from inside the helmet, while `mesh.inside`:
-   * the same buffers up to where the trunk and the helmet start. The shadow
+   * the same buffers up to where the trunk and the helmet start, and up to the
+   * legs in a whip, where a knee came up beside the eye. The shadow
    * is still everybody's whole. */
   within(mesh) {
     const g = mesh.geometry;
-    const { seen } = this.mesh;
+    const { seen, legless } = this.mesh;
     mesh.onBeforeRender = () => {
       if (mesh.inside) {
-        g.setDrawRange(0, seen);
+        g.setDrawRange(0, mesh.flung ? legless : seen);
       }
     };
     mesh.onAfterRender = () => {

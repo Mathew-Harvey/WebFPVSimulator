@@ -64,6 +64,18 @@ function turnBetween(D, o, e, w, p) {
   }
 }
 const TAU = Math.PI * 2;
+/* What a car's own shade leans to. One violet did for all of them, and yellow
+ * under violet is olive and red is brown: a strong warm paint has a shade of
+ * its own colour, deeper, and the rest keep the violet. */
+const LAB = [new THREE.Color(), new THREE.Color()];
+function shadeOf(paint, tint) {
+  const [c, t] = LAB;
+  c.set(paint);
+  const most = Math.max(c.r, c.g, c.b);
+  const warm = most > 0 ? Math.max(0, (c.r - c.b) / most) * Math.min(1, c.r * 2) : 0;
+  return t.set(tint).lerp(c.setRGB(1, 0.32, 0.12), warm * 0.8).getHex();
+}
+
 /* The driver's top speed in each gear, for what a car on rails sounds like. */
 const GEARS = [0, 21, 29, 38, 47, 57, 70];
 
@@ -89,7 +101,7 @@ export function buildCars({
   });
   const bikes = ENTRIES.map((e, k) => {
     const own = gt3Body(e.car, e.livery);
-    const car = new DrawnCar(own, 0, { size: SIZE, light, beam: Boolean(hour) });
+    const car = new DrawnCar(own, 0, { size: SIZE, light: { ...light, tint: shadeOf(own.livery.body, light.tint) }, beam: Boolean(hour) });
     car.root.name = `car:${k}`;
     car.shell.castShadow = tier !== 'low';
     /* its springs shown for a race car's: ../../car/drawncar.js put */

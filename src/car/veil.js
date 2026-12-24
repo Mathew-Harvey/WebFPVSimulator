@@ -36,7 +36,7 @@ const COL = 'vec3 col = texture2D( tDiffuse, vUv ).rgb;';
 const SHADE = 'comicAo( vUv, aoP, aoN )';
 /* and as ../render/shade.js has it on High, from a picture of its own */
 const SHADED = 'texture2D( tShade, vUv ).r';
-const OFF = 'max( step( abs( veilOf.a - 0.1 ), 0.0025 ), smoothstep( 0.35, 0.6, veilOf.a ) )';
+const OFF = 'max( step( abs( veilOf.a - 0.1 ), 0.0025 ), smoothstep( 0.58, 0.85, veilOf.a ) )';
 
 /* `post` the map's, `fx` a CarFx. False where there is no such ink (Low),
  * and the smoke is left as it was. */
@@ -48,7 +48,7 @@ export function veilInk(post, fx) {
   if (!mat.userData.veiled) {
     const F = mat.fragmentShader;
     if (AT.test(F)) {
-      mat.fragmentShader = F.replace(AT, 'edge *= mix( 0.04, 1.0, smoothstep( 0.38, 0.7, dhG ) );');
+      mat.fragmentShader = F.replace(AT, 'edge *= mix( 0.04, 1.0, smoothstep( 0.56, 0.85, dhG ) );');
     } else if (F.includes(TRACK)) {
       mat.fragmentShader = F.replace(TRACK, `edge *= smoothstep(0.1, 0.7, base.a);\n      ${TRACK}`);
     } else {

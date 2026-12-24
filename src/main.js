@@ -8003,7 +8003,8 @@ export async function boot({ loading, bootStart, mapId }) {
     if (now - waterAt >= 60 || now < waterAt) {
       waterAt = now;
       waterSeen = sea ? sea.waterTop(p.x, p.y, p.z) : wetLevel(p.x, p.y, p.z);
-      if (waterSeen < view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y)) {
+      /* on some maps the floor a quad is told of is the water itself */
+      if (waterSeen < view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y) - (sea ? 0 : WET_LIP)) {
         waterSeen = -Infinity;
       }
     }

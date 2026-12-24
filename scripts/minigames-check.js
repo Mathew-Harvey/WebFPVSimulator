@@ -3680,8 +3680,9 @@ async function sceneSurfTouch() {
       check('a drag right on the left half steers right, with Speed held', await until(`${R} return r.touch.steer > 0.5 && r.touch.drive;`, 5000));
       await touch('touchEnd', []);
       check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.drive;`, 5000));
-      /* fallen off, with the marks up, what to do next time and the way on */
-      await ev(`${R} const real = r.read; r.read = () => Object.assign(r.sticks, { steer: 0, drive: r.model.state === 'tow' ? 1 : 0, stall: r.model.state === 'ride' ? 1 : 0, pop: false }); let n = 0; while (r.state !== 'over' && n < 6000) { r.frame(1000 / 60, null, false); n += 1; } for (let i = 0; i < 75; i += 1) r.frame(1000 / 60, null, false); r.read = real; return n;`);
+      /* fallen off, with the marks up, what to do next time (once they are up
+       * out of the water) and the way on */
+      await ev(`${R} const real = r.read; r.read = () => Object.assign(r.sticks, { steer: 0, drive: r.model.state === 'tow' ? 1 : 0, stall: r.model.state === 'ride' ? 1 : 0, pop: false }); let n = 0; while (r.state !== 'over' && n < 6000) { r.frame(1000 / 60, null, false); n += 1; } for (let i = 0; i < 75 || (i < 420 && r.state === 'over' && !r.noteUp()); i += 1) r.frame(1000 / 60, null, false); r.read = real; return n;`);
       /* the marks come up from under the edge, and are measured once there:
        * when two looks in a row find them in one place, not after a time,
        * because a machine drawing three frames a second has them still on

@@ -849,7 +849,7 @@ if (ladder[0].some((e) => e.built) && ladder[0].length > 12) {
   const { M, K, say } = of(true);
   const B = of(false);
   check('somebody new on Halfway has a run worth having', M[0] > 25 && M[1] > 25 && K[0] < 2 && K[1] < 2, say);
-/* WHAT THERE IS TO LEAVE ASSISTED FOR. Until 2026-12-24 this asked that a
+  /* WHAT THERE IS TO LEAVE ASSISTED FOR. Until 2026-12-24 this asked that a
    * pretend somebody good, who is late and misjudges like a person, get more
    * on Halfway at once. Then Assisted was mended for people who are new (it let
    * go of them in a bend), and it carries such a driver as well as it carries

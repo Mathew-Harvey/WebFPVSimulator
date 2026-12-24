@@ -81643,3 +81643,47 @@ are proxies.
 Run on the joined tree: `check:carcrash` 36, `check:drive` by road 4,173 on 22 roads, `check:anywhere` 202, `check:feel` 164,
 `check:carrig` 212, `bench:drift` 78, `check:drift` 29, `check:rig` 199, `check:wheel` 74, `lint:preload`, and the pages `drive` 51 and
 `drivecircuit` 17. `npm run verify` was not run: nothing of the quad's changed. Nobody has driven it.
+## 2026-12-24: the car crashes joined, and a race's results stay on the screen
+
+- The GT and drift threads' crashes (d92c4c8e) are in the release branch. `minigames-check` for gt, gttouch, gtcrash, gtload,
+  drive, drivetouch, drift, film and hands-gtring, and `check:carcrash`, 28 of 28.
+- hands-gtring failed now and then and had been put down to a busy machine. It was real: when the board does not answer, the
+  line that says so went under the Post button and pushed the page 20 to 29 pixels past the fold at 1366 by 768, 1280 by 720
+  and 1280 by 585. The line is beside the button now, or smaller under it, and the check waits for it before it measures.
+- LATENCY: none for a quad. A race step costs what it did within the noise (the GT thread's four paired runs); a hit is about
+  0.4 ms, once. On Low nothing more is drawn for what comes off a car.
+
+## 2026-12-24: menu flow sweep (thread "Make all menus smooth and consistent")
+
+The owner asked for every way into and out of the games, the mini games, the racing and the builder to be mapped, with no
+dead ends, and the same for the leaderboards and saved films. Walked with `scripts/menu-map.js` (title) and by hand through
+`window.__ui` on the mini games release branch.
+
+Found and fixed:
+
+- **A leaderboard could not be looked at before a run.** The Leaderboard page opened only from a game's set up sheet and its
+  results, so seeing what there was to beat on surf, drift, bikes or the GT cars meant starting a run first. The four track
+  doors (`src/ui/trackpage.js`) now carry a Leaderboard button that opens `listpage.js` on the highlighted track's own list,
+  and Back closes it onto the door. It is there where `hasLists` says the sheets have it (the web, and Steam once it hands over
+  a source), and hidden on "Your maps and tracks".
+- **Hosting a room, then Quad, then Back, forgot the room.** Any non card screen ends the host pick, so Back landed on a plain
+  picker and the next double click flew solo from a page that had said it was hosting; the next Back then went to Fly solo.
+  `pickAside` in `src/ui/ui.js` puts the pick (host, mini game arena or map game) aside on the way into a room and back on the
+  way out.
+
+Looked at and left: the crawler's "Back from Five inch racing lands on title" was the picker still loading when Escape was
+pressed, not a bug (checked by hand: it lands on Fly solo). The builder already has Back to the simulator.
+
+Not done, for the owner: there is no list of saved films anywhere in the menus. A film is saved only from its own screen, in
+the Steam edition, into the Videos folder; a "My films" door needs the Steam shell and is the repack's. `lint:shell` and
+`lint:noun` fail identically on the branch base (67 lines of shell output, the same before and after).
+
+Not flown. LATENCY: none. Menus only; nothing runs in flight, the leaderboard page is fetched on the press.
+
+## 2026-12-24: the Leaderboard on every track page, joined
+
+- The menu thread's button (f3ab09b4) went in the bar at the bottom, where the Achievements button had pushed Back off a phone
+  held sideways an hour before. Both are beside the title now, a podium and a cup on a phone held upright, reached by going up
+  from the cards. `minigames-check --only=tracks,achievements`: the button opens its own game's list on the track that is lit,
+  and Escape shuts it onto the page.
+- LATENCY: none. The list is fetched on the press.

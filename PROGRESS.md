@@ -81872,6 +81872,7 @@ Later the same day, second half of the sweep:
   older.
 - The Steam half, My films, is in the repack's PROGRESS.md.
 
+
 ## 2026-12-24: the bug sweep before the four games go to main, second part
 
 The other half of the owner's "fire up a new agent to do a full bug sweep and test coverage", on the release branch with the car
@@ -81892,8 +81893,8 @@ Three new checks, all with a seed to go back to:
 - `check:monkey`: any key, any pad button and any button on the page, in the four games. `check:anyhands`: any hands at all on
   every car, bike and board, on every track there is, in Node. `check:pagemonkey`: any press on the menus and the builder, with
   no error, no number in a track that is not one, and Undo and Redo that come back to the same track.
-- `check:anyhands` is red for the bikes here until their thread's next hand over: a rider in Manual could be put back where they
-  fell for ever. Their fix passes it, five pairs of hands.
+- `check:anyhands` was red for the bikes when it was written: a rider in Manual could be put back where they fell for ever. The
+  bikes' thread had just mended that for itself, and all ten hills pass with their work in, five pairs of hands.
 
 Checks that were wrong themselves, and so could not catch anything:
 

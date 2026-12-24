@@ -543,7 +543,12 @@ function letter(doc, box, lines, px, maxW) {
         throw new Error('no 2d');
       }
       box.append(c);
-      paintTitle(c, line.map(([text, ink]) => ({ text, fill: INKS[ink] || ink })), px, { maxW: maxW > 0 ? maxW : 0 });
+      /* In a box grown for a tall window (the simulator's src/ui/uiscale.js)
+       * it is painted that much finer, up to twice the screen's points. */
+      const zoom = c.currentCSSZoom > 1 ? c.currentCSSZoom : 0;
+      const view = doc.defaultView;
+      const dpr = zoom && view ? Math.min(2, (view.devicePixelRatio || 1) * zoom) : 0;
+      paintTitle(c, line.map(([text, ink]) => ({ text, fill: INKS[ink] || ink })), px, { maxW: maxW > 0 ? maxW : 0, dpr });
     }
     box.append(make(doc, 'span', 'wp-sr', words));
     box.classList.remove('is-text');

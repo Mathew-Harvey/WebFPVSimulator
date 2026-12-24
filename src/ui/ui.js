@@ -49,7 +49,7 @@ import {
   createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
 } from '../share/flown.js';
 import { tr, LANGUAGES, SHIPPED, currentLanguage, setLanguage, flightText, scriptFont, translating } from '../i18n/i18n.js';
-import './uiscale.js';
+import { uiScale } from './uiscale.js';
 import {
   CAL_STEPS, KEY_THROTTLE_MODES, normaliseKeyThrottle,
   PAD_DEADZONES, normalisePadDeadzone, PAD_THROTTLES, normalisePadThrottle,
@@ -4480,6 +4480,12 @@ function hasLoadedTrack() {
  * gate draws two, the menu behind it draws none and carries a Ghost row
  * whose left and right arrows have to keep adjusting rather than moving.
  * Ui.cardScreen() is the predicate that knows both. */
+/* The library and a track's own page grow with a tall window, and their bars
+ * with them (index.html, src/ui/uiscale.js). */
+function isGrownScreen(screen) {
+  return isCardScreen(screen) || screen === 'launch';
+}
+
 function isCardScreen(screen) {
   /* Both pickers lay their choices out in a row. */
   return screen === 'courses' || screen === 'freestyle';
@@ -24554,10 +24560,12 @@ export class Ui {
     this.root.classList.toggle('bar-shown', !this.frameTop.hidden);
     /* The library rooms, whose paper the command bar sits over (ART-16). */
     this.root.classList.toggle('on-cards', isCardScreen(this.screen));
-    /* Taller than 1080 the bars and chips over the gate pages and a game's
-     * own pause grow with them (index.html, src/ui/uiscale.js). A game
-     * being ridden is body.is-riding, and the quad's own pages are left. */
+    /* Taller than 1080 the bars and chips over the gate pages, the map
+     * library, a track's page and a game's own pause grow with them (index.html,
+     * src/ui/uiscale.js). A game being ridden is body.is-riding, and the
+     * quad's own pages are left. */
     this.root.classList.toggle('on-grown', (this.screen === 'title' && this.screens.title.classList.contains('is-gate'))
+      || isGrownScreen(this.screen)
       || (this.screen === 'paused' && Boolean(this.pausedMenu) && this.pausedMenu.classList.contains('is-game')));
     this.placePatreon();
     if (onFlight) {
@@ -24728,8 +24736,10 @@ export class Ui {
       return false;
     }
     const bars = getComputedStyle(this.root);
-    let top = parseFloat(bars.getPropertyValue('--bar-top')) || 0;
-    let bottom = window.innerHeight - (parseFloat(bars.getPropertyValue('--bar-bot')) || 0);
+    /* the bars are drawn grown over these pages (on-grown) */
+    const k = isGrownScreen(this.screen) ? uiScale() : 1;
+    let top = (parseFloat(bars.getPropertyValue('--bar-top')) || 0) * k;
+    let bottom = window.innerHeight - (parseFloat(bars.getPropertyValue('--bar-bot')) || 0) * k;
     const box = node.closest('.menu-scroll');
     if (box) {
       const b = box.getBoundingClientRect();

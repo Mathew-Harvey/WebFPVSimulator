@@ -1088,6 +1088,7 @@ function unlit(m) {
  *   wear(root, rim, gloss, line)   light every toon material under root this
  *                              way, `line` how heavy its own outline is
  *   aim(position, camera)    where the near map looks this frame
+ *   reach(half, ahead)       how far it goes, m; as it was made, with nothing
  *   bake(root)               draw the far map, once, when all of root stands
  *   dispose()
  */
@@ -1117,8 +1118,8 @@ export function lightOf(map, renderer, opts) {
     uDhLean: { value: new THREE.Vector2(toSun.x / toSun.y, toSun.z / toSun.y) },
   };
 
-  const half = opts.nearHalf || NEAR_HALF;
-  const ahead = opts.nearAhead || NEAR_AHEAD;
+  let half = 0;
+  let ahead = 0;
   /*
    * A LOW SUN SEES THE GROUND FROM THE SIDE. Sixty metres of road are twelve
    * high in a sun ten degrees up, and the square map spent the rest of itself
@@ -1135,11 +1136,23 @@ export function lightOf(map, renderer, opts) {
     cam.bottom = -cam.top;
     cam.updateProjectionMatrix();
   };
-  if (near) {
+  /* How far the near map goes to all sides and how far ahead of what is
+   * followed its middle is, m. As many texels whatever it is, so a smaller
+   * one is a sharper one for nothing. */
+  const reach = (to = opts.nearHalf || NEAR_HALF, on = opts.nearAhead || NEAR_AHEAD) => {
+    ahead = on;
+    if (!near || half === to) {
+      return;
+    }
+    half = to;
     const cam = sun.shadow.camera;
     cam.left = -half;
     cam.right = half;
     lowBox();
+    renderer.shadowMap.needsUpdate = true;
+  };
+  reach();
+  if (near) {
     /* the pass draws into three's own target, and its depth is kept where
      * the GPU can compare against it, which is what we read */
     const n = sun.shadow.mapSize.x;
@@ -1306,6 +1319,7 @@ export function lightOf(map, renderer, opts) {
         }
       });
     },
+    reach,
     aim(target, camera, out) {
       if (walks) {
         walks.step(renderer, camera);

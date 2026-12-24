@@ -84,6 +84,7 @@ export function driftOf(dh, map) {
     guests: driftersOf(dh, map).guests,
     self: dh.self,
     clear: (a, b) => dh.clear(a, b) && overWalls(a, b),
+    shadows: dh.shadows,
     fxFor: (most) => {
       const fx = new CarFx({
         ...smokeIn(map.light && map.light.night), most, skids: true, ribs: rubber(most),

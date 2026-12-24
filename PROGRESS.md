@@ -84052,7 +84052,7 @@ Latency: nothing added on a desktop. On a phone held upright a wider lens has mo
   empty stands. crowd-check is the crowd's sound and cannot see it.
 - The film's high lens is a third longer, the rider was a speck in it.
 
-## 2026-12-24, 18:40Z: GT, night round J: a phone's results, and the car a little lower
+## 2026-12-24, 18:20Z: GT, night round J: a phone's results, and the car a little lower
 
 - On a phone the end of the results is behind the buttons, and whoever came home eighth or later was not in them. A second and a half after they come
   up the page goes down as far as one's own line, unless it has been moved by hand, and at once with reduced motion.
@@ -84063,7 +84063,7 @@ Latency: none, one timer on the results.
 Checked on the tree joined with the release branch: `minigames-check` gttouch (one new at three sizes; the first of it failed for asking at the row's
 tilted edge), gtsound, gt, gtfilm, gtshots, gtload, `check:loud --only=gt`, `lint:preload`. Not run: `npm run verify`.
 
-## 2026-12-24, 18:45Z: GT, night round K: after dark, one's own film in the wet, and all twelve in the results
+## 2026-12-24, 18:35Z: GT, night round K: after dark, one's own film in the wet, and all twelve in the results
 
 - SPRAY WAS BROWN AT NIGHT. Its paleness was the road's own colour, and after dark that is a warm grey under the lamps. It goes toward blue as the
   light does. Night and dusk looked at on six circuits, nothing else found.

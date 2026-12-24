@@ -895,6 +895,9 @@ export class Drive {
     L.hand = A.hand;
     L.who = handsNow(L, this.hands.src, this.rig, this.hasTouch, !this.env.keyboard || this.env.keyboard());
     L.easy = this.prefs.help === true && L.who !== 'wheel';
+    /* rolling to a stop with nothing held: "keep it sliding" is not true of
+     * that, and what is wanted first is the gas */
+    L.waiting = this.state === 'run' && A.throttle < 0.1 && this.me.car.speed < (L.waiting ? 7 : 5.5);
     if (dt > 0 && L.look(this, dt)) {
       write(PREFS, this.prefs);
       if (this.sound) {
@@ -1594,9 +1597,14 @@ export class Drive {
       const mine = this.leading ? me.judge.verdict(C.laps, this.share(me)) : me.judge.chaseVerdict(C.laps, this.share(me));
       const theirs = this.leading ? this.them.judge.chaseVerdict(C.laps, this.share(this.them)) : this.them.judge.verdict(C.laps, this.share(this.them));
       this.score[this.round % 2] = [mine, theirs];
-      mini({
-        game: 'drift', kind: 'battle', track: C.id, win: mine.total >= theirs.total && !this.late,
-      });
+      /* both runs of it, and not the one just driven: ahead at half way was
+       * told as a battle won, and the trophy came up over the one then lost */
+      const D = this.tally();
+      if (D.last && !D.tie) {
+        mini({
+          game: 'drift', kind: 'battle', track: C.id, win: D.won && !this.late,
+        });
+      }
       this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
     }
     if (this.sound) {
@@ -1748,11 +1756,7 @@ export class Drive {
     } else {
       const [a, b] = this.score;
       const name = SKILLS[this.prefs.skill].name;
-      const last = this.round % 2 === 1;
-      const mine = tenth(a[0].total + (b ? b[0].total : 0));
-      const theirs = tenth(a[1].total + (b ? b[1].total : 0));
-      const tie = last && Math.abs(mine - theirs) <= AGAIN;
-      const won = last && !tie && mine > theirs;
+      const { last, mine, theirs, tie, won } = this.tally();
       if (won && this.prefs.skill > this.wins) {
         this.recall(this.aided);
         this.wins = this.prefs.skill;
@@ -2206,11 +2210,6 @@ export class Drive {
     }
     /* the results answer as every game's do (src/ui/padkeys.js) */
     return this.state === 'done' && padRowKey(code);
-  }
-
-  sum() {
-    const [a, b] = this.score;
-    return tenth(a[0].total + (b ? b[0].total : 0) - a[1].total - (b ? b[1].total : 0));
   }
 
   busy() {
@@ -3206,6 +3205,16 @@ export class Drive {
     }
   }
 
+  /* How the battle stands, by both runs of it. */
+  tally() {
+    const [a, b] = this.score;
+    const last = this.round % 2 === 1;
+    const mine = tenth(a[0].total + (b ? b[0].total : 0));
+    const theirs = tenth(a[1].total + (b ? b[1].total : 0));
+    const tie = last && Math.abs(mine - theirs) <= AGAIN;
+    return { last, mine, theirs, tie, won: last && !tie && mine > theirs };
+  }
+
   lens(p, dt) {
     if (this.camFriend) {
       const f = this.filmers.get(this.friend);
@@ -3217,14 +3226,14 @@ export class Drive {
       this.camFriend = false;
       this.cams.cut();
     }
-    const chase = this.mode === 'battle' && !this.leading && this.them && this.drawn.them && this.drawn.them.visible;
+    const near = this.mode === 'battle' && this.them && this.drawn.them && this.drawn.them.visible ? this.rivalPose : null;
     if (this.peek) {
       this.inside(true, p, dt, this.me);
       this.cams.drive('seat', this.peekPose(p), 0.016);
       return;
     }
     this.inside(this.prefs.cam === 'seat', p, dt, this.me);
-    this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
+    this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
     const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
     if (from) {
       this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from);

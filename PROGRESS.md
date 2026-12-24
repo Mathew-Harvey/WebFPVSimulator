@@ -84320,7 +84320,7 @@ fourteen metres of the lens and ahead of it: Motu Mana 11 in a rival's wave and
 49 behind the results, Foghorn Ledge 19 on the player's own and 42 behind the
 results. After: none at either.
 
-A near mark goes down under the water as the surf camera comes from 27 m to 15,
+A near mark goes down under the water as the surf camera comes from 21 m to 12,
 and is up again when it has gone by (`SHY` in `src/maps/surf/fleet.js`). It is
 read ahead of the rider as it was. Only while the surf game has the lens: for a
 quad it stands, for a quad can fly into it. `check:surfsolids` holds both.
@@ -84342,3 +84342,10 @@ page that is only up between heats, so nothing for latency. A check in
 minigames-check surf holds it at three sizes. Left: a window of 640 by 360 with
 a mouse has the lesson over the corner of the score; phones that small have a
 layout of their own, and nobody was found to have such a window.
+
+And the film of the heat played back: at Cannon Reef it opened on a sign from
+edge to edge. That was one of the FAR marks, sixty metres off through a long
+lens, so the first answer, by metres and for the near two only, could not see
+it. All the marks go down now, and by how big they are in the picture. From 27
+to 15 m left one half sunk behind the surfer in a wide shot, which looked like
+a fault, so it is 21 to 12.

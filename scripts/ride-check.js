@@ -748,6 +748,37 @@ for (const id of HILLS_ASKED) {
   const quick = run(id, 'manual', null, 0.8);
   check(`${id}: by hand, careful is bronze or better and quick is silver`, medalsOf(id, 'manual', slow.ms) >= 1 && medalsOf(id, 'manual', quick.ms) === 2, `${slow.ms} ${quick.ms}`);
 }
+/*
+ * WHAT A FIRST TIMER DOES: holds the key over at the boards, and then the
+ * brake and the key to a standstill. Nothing was felt of the first, on
+ * Assisted, and the second was paid as a drift.
+ */
+for (const mode of ['assist', 'manual']) {
+  const at = (keys, from, secs) => {
+    const m = new RideModel(courseOf('dhsteps'), mode);
+    m.reset(from);
+    m.v = 12;
+    const out = { m, hits: 0, rub: 0, paid: [], v: 12 };
+    for (let t = 0; t < secs && !(m.down > 0); t += RIDE_STEP) {
+      m.step(hands({ keys: true, ...(typeof keys === 'function' ? keys(m, t) : keys) }));
+      out.hits += m.event === 'brush' || m.event === 'wobble' || m.event === 'crash' ? 1 : 0;
+      out.rub += m.scrape ? RIDE_STEP : 0;
+      out.paid.push(...m.tricks.map((q) => q.name));
+      m.tricks.length = 0;
+    }
+    return out;
+  };
+  const free = at((m) => {
+    const st = {};
+    riderSticks(m, 0.6, st);
+    return st;
+  }, 60, 1.28);
+  const into = [1, -1].map((steer) => at({ pedal: 1, steer }, 60, 1.28));
+  check(`${mode}: held over at the boards, they are felt, and cost speed`, free.hits === 0 && into.every((q) => q.hits >= 1 && q.hits < 4 && (q.rub > 0.05 || q.m.down > 0) && q.m.v < free.m.v - 0.8), into.map((q) => `${q.hits} knocks, ${q.rub.toFixed(2)} s along them, ${q.m.v.toFixed(1)} of ${free.m.v.toFixed(1)} m/s`).join('; '));
+  const skid = at({ brake: 1, steer: -1 }, 60, 5);
+  const slide = at((m, t) => ({ pedal: t > 0.8 ? 1 : 0, brake: t < 0.8 ? 1 : 0, steer: t < 0.8 ? -0.6 : 0 }), 60, 2.5);
+  check(`${mode}: a slide held to a standstill is a skid and is paid nothing, one ridden out of is a drift`, skid.m.v < 0.5 && !skid.paid.includes('Drift') && slide.paid.includes('Drift'), `${skid.paid.join(' ') || 'nothing'} and ${slide.paid.join(' ')}`);
+}
 /* WHAT THE SPLITS ARE AGAINST: the medal's own time, spread down the hill as
  * somebody rode it and not evenly. Nobody is drawn on it. */
 for (const id of HILLS_ASKED) {
@@ -1082,7 +1113,7 @@ console.log('\nturns');
   m.fresh();
   check('a new run starts from none of it', m.style === 0 && m.flowTop === 1 && m.tight === 0 && m.stunts === 0);
   const r = (o) => coach('dhsteps', { ms: 117250, crashes: 0, mode: 'assist', tight: 0, stunts: 0, corners: 7, ...o });
-  check('the tip after a run is about that run', /^0\.25 to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 111000 })), r({}));
+  check('the tip after a run is about that run', /^0\.25 s to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 111000 })), r({}));
   check('no time yet is a rider with the first medal to win', nextMedal('dhridge', 'manual', 0).name === 'Bronze' && nextMedal('dhridge', 'manual', 30000) === null && medalsOf('nowhere', 'assist', 1000) === 0);
 }
 

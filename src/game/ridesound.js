@@ -341,6 +341,8 @@ export class RideSound {
       this.thud(70, 1, 320);
       this.shot(900, 0.4, 0.9, 420, 'lowpass');
       this.shot(3100, 3, 0.4, 260);
+    } else if (kind === 'beep') {
+      this.beep(hard > 0.5 ? 1180 : 780, hard > 0.5 ? 420 : 110, 0.13);
     } else if (kind === 'go') {
       this.beep(1180, 320, 0.26);
     } else if (kind === 'split') {

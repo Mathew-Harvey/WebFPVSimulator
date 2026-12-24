@@ -1622,10 +1622,11 @@ export class Drive {
    * the next run is to be won. Not for a whole lap of a long circuit, which
    * has seventy. */
   bends(v) {
-    if (v.bends.length < 2 || v.bends.length > 16) {
+    if (v.bends.length < 2 || v.bends.length > 24) {
       return null;
     }
-    const B = el('div', 'dr-bends');
+    const n = v.bends.length;
+    const B = el('div', `dr-bends${n > 9 ? ' is-many' : ''}${n > 15 ? ' is-lots' : ''}`);
     B.append(el('span', '', tr('Bend by bend')));
     for (const { bend, q } of v.bends) {
       const b = el('b', q === null ? 'is-off' : (q > 0.7 ? 'is-good' : (q > 0.35 ? '' : 'is-bad')), String(bend));

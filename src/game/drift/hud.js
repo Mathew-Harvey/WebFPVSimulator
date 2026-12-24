@@ -85,6 +85,9 @@ const CSS = `
 .dr-bars[hidden] { display: none; }
 .dr-bars .dr-bends { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 10px 0 2px; font: 900 13px/1 var(--ui-font); } .dr-bends span { width: 88px; margin-right: 3px; }
 .dr-bends b { --c: var(--amber); display: grid; place-items: center; min-width: 27px; height: 27px; border: 3px solid var(--i); background: linear-gradient(0deg, var(--c) var(--q), #fff var(--q)); font: 900 14px/1 var(--ui-font); }
+/* a road of many bends: one row all the same, or the second is under the buttons */
+.dr-bars .dr-bends.is-many { flex-wrap: nowrap; gap: 3px; } .dr-bends.is-many b { flex: 1 1 0; min-width: 0; max-width: 27px; border-width: 2px; font-size: 11px; letter-spacing: -.04em; } .dr-bends.is-many.is-lots b { font-size: 10px; }
+@media (max-height: 480px), (max-width: 700px) { .dr-bars .dr-bends.is-lots { gap: 1px; } .dr-bends.is-lots span { width: 50px; font-size: 11px; } .dr-bends.is-many.is-lots b { font-size: 8px; border-width: 1.5px; letter-spacing: -.06em; } }
 .dr-bends .is-good { --c: var(--mint); } .dr-bends .is-bad { --c: #ff8d7d; } .dr-bends .is-off { opacity: .4; } .dr-bends .is-worst { outline: 3px solid var(--sakura); outline-offset: 1px; }
 .dr-bars div { display: grid; grid-template-columns: 88px 1fr 72px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }

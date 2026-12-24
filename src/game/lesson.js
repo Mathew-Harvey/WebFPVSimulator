@@ -662,6 +662,7 @@ export const kindName = (kind) => (kind === 'touch' ? 'Touch screen' : (kind ===
 const CSS = `
 .surf-learn.is-lesson { --ri: #1d1a2b; z-index: 2; box-sizing: border-box; }
 .surf-learn.is-lesson .surf-ring b { max-width: 138px; text-wrap: balance; }
+.surf-learn.is-lesson .surf-dots { gap: 6px; } .surf-learn.is-lesson .surf-dots i { width: 16px; height: 16px; border-width: 2px; } .surf-learn.is-lesson .surf-dots i.is-done::after { content: ''; display: block; box-sizing: border-box; width: 6px; height: 10px; margin: -1px auto 0; border: solid var(--ri); border-width: 0 3px 3px 0; transform: rotate(42deg); }
 .gt.is-taught .gt-lights { top: max(15%, 134px); } .gt.is-taught .gt-note { top: 132px; } .gt.is-taught .gt-flag { top: 180px; } .gt.is-taught .gt-delta { top: 228px; } .gt.is-taught .gt-call { top: max(23%, 190px); }
 .dr.is-taught .dr-slide { top: 126px; } .dr.is-taught .dr-flash { top: max(29%, 270px); }
 .ride-hud.is-bike.is-taught .ride-flash { top: 24%; }

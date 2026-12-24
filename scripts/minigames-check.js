@@ -125,7 +125,11 @@ const G = 'const g = window.__dogfight();';
  * middle (the owner, 2026-12-24). This holds it to that and then opens the
  * table as a pilot does, from the note. */
 async function noteThenTable(ev, until) {
-  check('the end of the round is a note at the edge', await until("const n = document.querySelector('.df-note'); return Boolean(n && !n.classList.contains('is-off') && /Round over/.test(n.textContent))", 3000));
+  /* Counted in drawn frames and not seconds. A loaded machine can take longer
+   * than any fixed wait to draw one, and what a pilot sees is the frames: the
+   * note is up by the third after the round is over. */
+  const seen = await ev("for (let i = 0; i < 3; i += 1) await new Promise((r) => requestAnimationFrame(r)); const n = document.querySelector('.df-note'); const g = window.__dogfight(); return { up: Boolean(n && !n.classList.contains('is-off') && /Round over/.test(n.textContent)), over: Boolean(g && g.over), screen: window.__ui.screen };");
+  check('the end of the round is a note at the edge', seen.up, seen.up ? '' : JSON.stringify(seen));
   const clear = await ev("const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return document.querySelector('.df-result').classList.contains('is-off') && !(t && t.closest('.df-note, .df-result, .film-card'));");
   check('and nothing is in the middle of the view', clear);
   await ev("[...document.querySelectorAll('.df-note .df-btn')].find((b) => b.textContent.startsWith('Results')).click(); return 1;");
@@ -1008,7 +1012,7 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
       /* the table's own Leave is the way out of the game, as on the game's results */
       await ev("window.__ui.act('resume'); return 1;");
       await ev(`${G} g.takeFrom -= g.takeMs + 1000; window.__filmCut(); return 1;`);
-      await until(`${G} return g.over;`, 10000);
+      check('and that take ends its round too', await until(`${G} return g.over;`, 10000));
       await noteThenTable(ev, until);
       await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Leave').click(); return 1;");
       check('the table\'s Leave is the Mini games page', await until("const u = window.__ui; return window.__dogfight() === null && u.screen === 'title' && u.gatePageNow() === 'games';", 10000), await ev("const u = window.__ui; return `${u.screen} ${u.gatePageNow()}`;"));

@@ -28,9 +28,6 @@ import { theRig } from '../../input/rig.js';
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 const dead = (v, d) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d));
 
-/* Which of the help's tables a kind of hands is in (./help.js, gt.js). */
-export const KIN = { mouse: 'pad', stick: 'pad' };
-
 export class Hands {
   constructor(rig = theRig()) {
     this.input = {

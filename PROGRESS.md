@@ -81384,6 +81384,28 @@ additions a step in Manual only, nothing drawn.
 - After the push, on the same tree: check:newart on Low, Medium and High for all 36 tracks, six at a time because a track takes up to a minute and a half here, nothing failed; every other scene of minigames-check passes. So does every other scene of together-shots but keys (two or three lines, the way to the Rooms tab), which fails the same on live main; ribbon and goats failed once beside others and pass run again. In the Steam build: smoke breaks, circuits, hills, and films of surf, drift and GT pass (surf's and GT's need the machine to themselves).
 - LATENCY: no change to flight. Physics and the quad's input path are untouched; `src/input/input.js` keeps a pad's press shorter than a frame, for the menus and the games on the ground.
 
+## 2026-12-24, GT: the same help whatever is in the driver's hands, and Assisted is the arcade mode
+
+- The owner, 2026-12-24 00:10Z: "finally, ensure the game plays well on the steering wheel , but also on a controller / keyboard and mouse, do we need an acade mode for casual gamers ?"
+- **Measured first.** `scripts/gt-hands.js` is two people, somebody on their first evening (sees the road over a third of a second late, looks again three or four times a second, turns too much or not at all) and somebody with the hang of it, each driving through the game's own `Hands` and `Rig` with keys, a pad, a mouse or a wheel. A first evening with Full help, a lap, before and after:
+
+| | off the track, before | after | over a perfect lap, before | after |
+|---|---|---|---|---|
+| keys | 0 | 0 | 9 to 11% | 9 to 11% |
+| pad | 2 to 8 | 0 to 1 | 19 to 29% | 10 to 12% |
+| mouse | 2 to 9 | 0 to 1 | 20 to 41% | 10 to 11% |
+| wheel | 26 to 47 | 0 | 41 to 130% | 10 to 12% |
+
+- **Why it was poor.** A pad and a mouse had half the road following a keyboard had, under the levels where the car goes back to the line and brakes for whoever has come to a bend badly. A wheel had none at all: "It keeps you on the line" was not true of it, and all it got was the brakes. And a trigger held flat in a bend was not eased, where a key was.
+- **What changed**, all in `src/game/gt/help.js`: a pad, a joystick, a radio and a mouse have nearly the keyboard's table; with Full help everybody's pedals are looked after in a bend; a mouse's buttons are eased as keys are. A wheel has a road of its own: how far the rim is from where the road would have it is what the driver asks, and the front wheels go some of the way between (0.7, 0.55, 0.45 of it). The motor in the rim turns it softly toward where the front wheels really are, 2.6 Nm at the most before the driver's own strength setting, so new hands are shown the way round.
+- **Race car only is not touched**, on any of them. For a wheel `check:gt` asks for it to the bit: nothing of the input is changed, the tyres' pull is times one and nothing is added. The car model, the wheel's own code and the rig are as they were.
+- **Is an arcade mode needed? No: Assisted with Full help is it.** It is what a first visit opens on, against the Beginner field. First timers finished 1st to 7th of 12 on four tracks with every one of the four, went off three times in two laps at the most, and somebody with the hang of it is on the podium or near it against the Club field. A third mode would be a third set of lap lists for the same thing.
+- **Not as good:** Some help on a wheel is still hard for a first evening (8 to 12 offs a lap on two tracks), which is what the step is; so are keys with the race car only, which go off seven to ten times a lap where a pad does once. All of this is people made of numbers: nobody has held a real wheel in it.
+- Looked into and left: with a motor in the rim and all the help, a car whose driver lets go goes round by itself. On keys and pads that is slowed on purpose; on a wheel a hand that is still and no hand look the same.
+- **What went wrong on the way.** `check:gt` failed twice on Reiho Speedway. A thumb a little off the middle all the way to a bend had the car keep its place while the arrows crossed the road, and it came to the bend three metres wide: under a third of the stick (`GENTLE`) it is now still on its way back to the arrows, and a key is as it was. A race lost to P8 was the same bend with the keys' own threshold moved with it: put back. A look further ahead for slower cars was tried for that and taken out, 257 bumps against 289 and no better placed. Then `bench:gt` found that with less than all the help a rim nobody holds stood still under `GENTLE`, so on a rim it is for Full help only.
+- **Checks, on this tree but where it says:** `check:gt` on all nine, 2,083 passed and 0 failed, before that last line, and its hands part again on all nine after it, 0 failed; `bench:gt` 103 of 103, twenty of them new; `check:wheel` 65, `check:carrig` 212 of 212; `minigames-check --only=gtwheel,gt,gttouch,controls-gt,fit` all passed, before that last line; `lint:presets`, `lint:i18n`. `npm run verify` was not run: no physics of the quad, no ABI, no build.
+- LATENCY: no change to the flight loop, the quad's input path or drawing. A dozen multiplications a frame while somebody drives a race car with help. The rim to the front wheels is the same frame as before.
+
 ## 2026-12-24: drifting on a wheel, a pad, and keys and a mouse, by somebody new (draft, not on main)
 
 - The owner, 00:10Z: "ensure the game plays well on the steering wheel , but also on a controller / keyboard and mouse, do we need an acade mode for casual gamers ?" The answer taken: no new mode, Assisted is made to be it. It can be.

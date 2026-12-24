@@ -47,6 +47,7 @@
     "check:carrig": "node scripts/car-rig.js",
     "check:driverview": "node scripts/seatview-check.js",
     "check:steamlock": "node scripts/steamlock-check.js",
+    "check:logos": "node scripts/logos-check.js",
     "check:achievements": "node scripts/achievements-check.js",
     "check:tips": "node scripts/tips-check.js --selftest",
     "bench:drift": "node scripts/car-bench.js",

@@ -43,6 +43,7 @@
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { GT3_CARS, GT3_ORDER } from '../src/car/specs-gt3.js';
 import { Driver, DRIVERS } from '../src/game/gt/driver.js';
+import { AIDS, Wheel as Helping, assist } from '../src/game/gt/help.js';
 import { speedsFor } from '../src/game/gt/line.js';
 import { Race } from '../src/game/gt/race.js';
 import { Wheel } from '../src/input/wheel.js';
@@ -301,6 +302,64 @@ for (const id of Object.keys(REAL)) {
   console.log(`   driven by the best there is: ${did.map(mmss).join(', ')}`);
   row('the best driven lap over the real one', Math.min(...did) / real, 0.96, 1.03, 'x', 3);
   row('and the four of them apart by', 100 * (Math.max(...all) / Math.min(...all) - 1), 0, 1.6, '%', 2);
+}
+
+if (!fast) {
+  /* And with help, on the same base: the motor shows the way round, softly,
+   * and never sets the rim shaking. Nobody holds it at all, and then somebody
+   * holds it straight with two fingers, who is not to be fought. */
+  console.log('\nwith help, the rim shows the way');
+  for (const [h, fps] of [[0, 30], [0, 60], [0, 144], [1, 60], [2, 60]]) {
+    const D = await desk();
+    const race = new Race({
+      laps: 2, level: 0, practice: true, seed: 3, bots: 0, player: { car: 'shiden', slot: 0, livery: 0 },
+    });
+    const c = race.player;
+    const m = c.model;
+    Object.assign(m.aids, AIDS[h]);
+    const help = new Helping();
+    const R = ring();
+    const S = speedsFor(m.spec, 0.94);
+    const full = m.rack() * m.spec.lock;
+    const I = flat();
+    let next = 0;
+    let turned = 0;
+    let wrong = 0;
+    let shook = 0;
+    let way = 0;
+    let most = 0;
+    let bends = 0;
+    for (let t = 0; t < 60000; t += 1) {
+      await tick(D);
+      if (t < next) {
+        continue;
+      }
+      next += 1000 / fps;
+      const W = D.wheel.read();
+      Object.assign(I, { throttle: m.speed < 38 ? 0.8 : 0.2, brake: 0, rim: W.steer * full });
+      assist(I, m, c.at.i, S, R.n, R.step, c.d - R.lineD[c.at.i], 0);
+      help.hold('wheel', h, I, m, c, R, 1 / fps);
+      race.step(1 / fps, I);
+      race.events.length = 0;
+      D.wheel.setLock(full * DEG);
+      D.wheel.push(m.rim * help.pull + help.show, m.rimK * help.pull, m.spec.oil * Math.min(1, m.speed / 40));
+      const bend = m.yawRate;
+      if (Math.abs(bend) > 0.25 && Math.abs(c.d) < R.half[c.at.i]) {
+        bends += 1;
+        turned += Math.sign(D.base.angle) === Math.sign(bend) ? 1 : 0;
+        wrong += Math.sign(D.base.angle) !== Math.sign(bend) && Math.abs(D.base.angle) > 0.2 ? 1 : 0;
+      }
+      const w = Math.abs(D.base.rate) > 1.2 ? Math.sign(D.base.rate) : 0;
+      shook += w && way && w !== way ? 1 : 0;
+      way = w || way;
+      most = Math.max(most, Math.abs(D.base.force * D.base.nm));
+    }
+    const name = `${['all of it', 'steering help', 'some'][h]}, ${fps} pictures a second`;
+    row(`${name}: the rim turns with the bends`, (100 * turned) / bends, 70, 100, '%', 0);
+    row('and against them', (100 * wrong) / bends, 0, 15, '%', 0);
+    row('back and forth', shook / 60, 0, 1.2, 'a second', 2);
+    row('at its most', most, 0.5, 9, 'Nm');
+  }
 }
 
 console.log(`\n${rows - bad} of ${rows} in their band`);

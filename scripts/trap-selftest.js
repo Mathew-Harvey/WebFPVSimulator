@@ -24,6 +24,7 @@
 import {
   QuadTrap, normaliseTrapRules, TRAP_STATE, TRAP_EVERY, COUNT_MS, QUADS, GUN, RANGE, ROUNDS, LIVES,
 } from '../src/game/quadtrap.js';
+import { TrapRound } from '../src/game/trapround.js';
 
 let failed = 0;
 let passed = 0;
@@ -321,10 +322,10 @@ console.log('FLY: the gunners shoot at you');
   /* Flying away fast is worth points. */
   const g2 = new QuadTrap({ mode: 'fly', round: 'short', skill: 'rookie' }, 8);
   const m2 = {
-    x: 0, y: 8, z: 4, vx: 0, vy: 0, vz: 30,
+    x: 0, y: 8, z: 24, vx: 0, vy: 0, vz: 30,
   };
   stepMs(g2, COUNT_MS + 2500, IDLE, m2);
-  for (let i = 0; i < 300; i += 1) {
+  for (let i = 0; i < 500; i += 1) {
     m2.z += 30 * (TRAP_EVERY / 1000);
     g2.step(IDLE, m2);
   }
@@ -379,6 +380,71 @@ console.log('the game can be won: a pilot who knows where it is going');
     thrown += g.thrown;
   }
   check(thrown > 20 && broke / thrown >= 0.6, `a sure aim breaks most of what comes (${broke} of ${thrown})`);
+}
+
+console.log('FLY in the shell: the adapter, on a map that is not the range');
+{
+  /* A flat world in world units, 3.5 to a metre, the spawn well off the
+   * origin, and an optional wall across x = wallX (world). */
+  const mk = (wallX = null) => ({
+    k: 3.5,
+    cx: 120,
+    cy: 10,
+    cz: -80,
+    radius: 150,
+    floorAt: () => 10,
+    inside: () => false,
+    blocked: (ax, ay, az, bx, by, bz) => {
+      if (wallX === null || (ax - wallX) * (bx - wallX) >= 0) {
+        return -1;
+      }
+      return (wallX - ax) / (bx - ax);
+    },
+  });
+  const pilot = (world, dx, dy, dz, flying = true) => ({
+    x: world.cx + dx * world.k, y: world.cy + dy * world.k, z: world.cz + dz * world.k, flying,
+  });
+  const w = mk();
+  const r = new TrapRound(w, { game: 'trap', skill: 'ace' }, 3);
+  check(r.rules.mode === 'fly' && r.k === 3.5, 'it is a FLY round at the world scale');
+  check(r.gunners.length === 3 && r.gunners.every((g) => Math.abs(g.y - 1.7) < 0.01), 'three gunners stand on the ground');
+  for (let i = 0; i < 400; i += 1) {
+    r.step(pilot(w, 0, 0, 0, false));
+  }
+  check(!r.started && r.inner.now === 0, 'a quad on the ground does not start the round');
+  const hover = pilot(w, 4, 4, 6);
+  let pops = 0;
+  let tos = -9;
+  for (let i = 0; i < 9000 && !r.over; i += 1) {
+    r.step(hover);
+    for (let e = 0; e < r.eventCount; e += 1) {
+      if (r.events[e].type === 'pop') {
+        pops += 1;
+        tos = r.events[e].to;
+        check(Math.abs(r.events[e].x - hover.x) < 0.01, 'a pop is where the quad is, in world units');
+      }
+    }
+    r.eventCount = 0;
+  }
+  check(pops === LIVES && tos === 0, `a hovering quad is popped, three times (${pops}), to the pilot`);
+  check(r.over && r.pops[0] === r.score, 'then the round is over and the score is what is kept');
+  /* A wall between them and the gunners. */
+  const wall = mk(120 + 18 * 3.5);
+  const rw = new TrapRound(wall, { game: 'trap', skill: 'ace' }, 3);
+  const far = pilot(wall, 20, 4, 0);
+  for (let i = 0; i < 4000; i += 1) {
+    rw.step(far);
+    rw.eventCount = 0;
+  }
+  check(rw.inner.shots === 0 && rw.lives === LIVES, 'gunners with a wall between them and the quad do not shoot');
+  const open = new TrapRound(mk(), { game: 'trap', skill: 'ace' }, 3);
+  for (let i = 0; i < 4000; i += 1) {
+    open.step(pilot(mk(), 20, 4, 0));
+    open.eventCount = 0;
+  }
+  check(open.inner.shots > 0, 'and with no wall the same quad is shot at');
+  r.reset(1);
+  check(!r.over && !r.started && r.score === 0 && r.lives === LIVES, 'reset gives a fresh round');
 }
 
 console.log('determinism');

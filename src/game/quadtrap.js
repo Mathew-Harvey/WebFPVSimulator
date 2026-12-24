@@ -188,13 +188,28 @@ export const TRAP_STATE = STATE;
 
 export class QuadTrap {
   /*
-   * rules: normaliseTrapRules. seed: the round's. world: optional,
-   * { floorAt(x, z) } for a range that is not flat.
+   * rules: normaliseTrapRules. seed: the round's. world: optional, for a
+   * range that is not this file's:
+   *   floorAt(x, z)                    the ground's height
+   *   blocked(ax,ay,az, bx,by,bz)      the first solid on a segment, as a
+   *                                    share of it in (0, 1], or -1; gunners
+   *                                    do not shoot through walls, nor do
+   *                                    pellets
+   *   gunners [{x,y,z}]                where the FLY gunners stand
+   *   centre {x,z}, finishR            FLY's progress is how far out from
+   *                                    the centre the pilot gets, and
+   *                                    finishR is the line that counts as
+   *                                    through (a lap)
+   * All of it in the game's own metres and frame.
    */
   constructor(rules, seed = 1, world = null) {
     this.rules = normaliseTrapRules(rules);
     this.seed = seed >>> 0;
     this.floorAt = world && typeof world.floorAt === 'function' ? world.floorAt : () => 0;
+    this.blocked = world && typeof world.blocked === 'function' ? world.blocked : null;
+    this.gunners = world && Array.isArray(world.gunners) && world.gunners.length ? world.gunners : RANGE.gunners;
+    this.centre = world && world.centre ? world.centre : { x: 0, z: 24 };
+    this.finishR = world && world.finishR > 0 ? world.finishR : 70;
     /* Quads: preallocated. */
     this.quads = [];
     for (let i = 0; i < MAX_Q; i += 1) {
@@ -230,10 +245,10 @@ export class QuadTrap {
     this.eventCount = 0;
     /* The pilot's quad in FLY, and the gunners. */
     this.me = {
-      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, alive: false, backAt: 0, shieldUntil: 0, hits: 0, seenMs: 0,
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, alive: false, backAt: 0, shieldUntil: 0, hits: 0, seenMs: 0, grounded: false,
     };
     this.guns = [];
-    for (let i = 0; i < RANGE.gunners.length; i += 1) {
+    for (let i = 0; i < this.gunners.length; i += 1) {
       this.guns.push({ nextAt: 0, tube: GUN.tube, reloadAt: 0, seenMs: 0 });
     }
     this.reset();
@@ -276,7 +291,8 @@ export class QuadTrap {
     this.lastCloseAt = -9999;
     this.popped = 0;
     this.lives = LIVES;
-    this.distance = 0;
+    this.distance = -1;
+    this.armed = true;
     this.laps = 0;
     this.grade = '';
     for (const q of this.quads) {
@@ -698,6 +714,10 @@ export class QuadTrap {
         p.alive[k] = 0;
         continue;
       }
+      if (this.blocked && this.blocked(p.xPrev[k], p.yPrev[k], p.zPrev[k], p.x[k], p.y[k], p.z[k]) >= 0) {
+        p.alive[k] = 0;
+        continue;
+      }
       if (p.owner[k] === 0 && mode === 'shoot') {
         this.pelletVsQuads(k);
       } else if (p.owner[k] > 0 && mode === 'fly') {
@@ -850,28 +870,41 @@ export class QuadTrap {
 
   /* ---- FLY: you are the clay ---- */
 
+  /* How far out from the range's centre, metres, across the ground. */
+  radial(m) {
+    return Math.hypot(m.x - this.centre.x, m.z - this.centre.z);
+  }
+
   feedMe(me) {
     const m = this.me;
-    const wasZ = m.z;
     m.x = me.x;
     m.y = me.y;
     m.z = me.z;
     m.vx = me.vx || 0;
     m.vy = me.vy || 0;
     m.vz = me.vz || 0;
+    m.grounded = Boolean(me.grounded);
     if (this.state !== STATE.RUN || !m.alive) {
       return;
     }
-    /* Progress down the range pays, once, as far as the furthest point. */
-    if (m.z > this.distance) {
-      this.score += Math.round((m.z - this.distance) * 4);
-      this.distance = m.z;
+    const r = this.radial(m);
+    if (this.distance < 0) {
+      this.distance = r;
     }
-    if (wasZ < RANGE.finishZ && m.z >= RANGE.finishZ) {
+    /* Progress outward pays, once, as far as the furthest point. */
+    if (r > this.distance) {
+      this.score += Math.round((r - this.distance) * 4);
+      this.distance = r;
+    }
+    if (this.armed && r >= this.finishR) {
+      this.armed = false;
       this.laps += 1;
       this.score += 1200;
-      this.distance = 0;
       this.event('finish', 0, '', m.x, m.y, m.z, this.laps, 1200);
+    } else if (!this.armed && r < this.finishR * 0.3) {
+      /* Back in close: the next run out counts. */
+      this.armed = true;
+      this.distance = r;
     }
   }
 
@@ -883,7 +916,8 @@ export class QuadTrap {
       if (now >= m.backAt && this.lives > 0) {
         m.alive = true;
         m.shieldUntil = now + 2000;
-        this.distance = 0;
+        this.distance = -1;
+        this.armed = true;
         this.event('back', 0, '', m.x, m.y, m.z);
       }
       return;
@@ -891,7 +925,7 @@ export class QuadTrap {
     const sh = now < m.shieldUntil;
     for (let i = 0; i < this.guns.length; i += 1) {
       const g = this.guns[i];
-      const at = RANGE.gunners[i];
+      const at = this.gunners[i];
       if (g.reloadAt >= 0 && now >= g.reloadAt) {
         g.reloadAt = -1;
         g.tube = GUN.tube;
@@ -902,8 +936,13 @@ export class QuadTrap {
       const dy = m.y - at.y;
       const dz = m.z - at.z;
       const d2 = dx * dx + dy * dy + dz * dz;
-      const inView = dz > 3 && d2 < 70 * 70 && d2 > 4;
-      g.seenMs = inView && !sh ? g.seenMs + TRAP_EVERY : 0;
+      let inView = d2 < 70 * 70 && d2 > 4;
+      /* Not through a wall. */
+      if (inView && this.blocked && this.blocked(at.x, at.y, at.z, m.x, m.y, m.z) >= 0) {
+        inView = false;
+      }
+      /* A pilot still on the ground is not a clay yet. */
+      g.seenMs = inView && !sh && !m.grounded ? g.seenMs + TRAP_EVERY : 0;
       if (g.seenMs >= sk.react && g.reloadAt < 0 && now >= g.nextAt) {
         if (g.tube <= 0) {
           g.reloadAt = now + GUN.reloadMs;

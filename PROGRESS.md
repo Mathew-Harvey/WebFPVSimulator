@@ -82051,3 +82051,23 @@ LATENCY: no change. Menu pages only; nothing here runs in flight.
 - Checks run this turn: `node scripts/trap-selftest.js` 49 passed, `node scripts/trap-check.js` 12 passed (real page, headless
   Chromium, software GL), `npm run lint:preload` 2 passed. Not run: `npm run verify` (nothing it covers changed), the menu checks
   (no menu changed), a fly on a real GPU, a phone, a pad, a headset.
+
+## 2026-12-24: Quad Trap, stage 2 (fly it), branch `claude/quad-trap`
+
+- The coordinator relayed 06:16Z: wire the fly half now, keep it out of the release.
+- FLY is on ANY map: three gunners stand on a ring round the take off point (14 m out where that is free ground, nearer or further
+  where it is not, never in a solid), shoot at your quad, do not shoot through the map or at a quad still on the ground. Two
+  pellets pop you, three lives, progress outward, close calls and a "through" line pay, shield after a pop. The round starts on take
+  off. Files: `src/game/trapround.js` (the shell's round contract, frames converted at the edge), `src/render/trapfly.js`
+  (gunners, pellets, bursts), `src/ui/traphud.js` (the dogfight's HUD with the weapons off). `src/game/quadtrap.js` gained
+  `blocked`, `gunners`, `centre`, `finishR` and radial progress (was z progress on the range).
+- LAUNCH while it has no Mini games card: `/index.html?map=<id>&craft=5inch&fly=1&trap=fly` (`trap=rookie|fly|ace` picks the gunners).
+- `src/main.js`: a `trap` kind in the fight loader (one branch), the launcher in syncDogfight, and one line so the first flight's
+  guide leaves the screen to the round. Nothing in the flight loop, the plant or the input path changed.
+- LATENCY: no change to the flight loop. While a round runs: 10 ms feeds of a handful of multiplies (about 30 us on this machine,
+  proxy, not measured on a GPU), about 12 figure meshes plus three instanced meshes, no shadows, every program linked at attach.
+  Never loaded unless the round is chosen.
+- Checks: `node scripts/trap-selftest.js` 60 passed (adds the adapter on a world 3.5 world units to a metre, walls, grounded quad),
+  `node scripts/trap-check.js` 12, `node scripts/trap-fly-check.js` on the park map (real shell, real plant) 10 passed,
+  `npm run lint:preload`. Not run: `npm run verify`, the menu checks (no menu touched), `check:ball` (the loader chain it shares
+  was edited by one branch), a fly on a GPU, a phone, a pad, a headset.

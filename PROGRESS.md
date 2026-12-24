@@ -83741,3 +83741,32 @@ the drift's 2 times where it was 1.9 and the GT's 2.34 where it was 1.9 (the GT 
 canvas is 356 by 264 where it was 178 by 132, drawn once a track.
 Checked: all pages of all four games at 1920x1080 against 3840x2160 halved, GT also at 2560x1440; minigames-check menu, fit, frontdoor,
 driftbots, ride, tracks, achievements, downhill, gtquad, surffilm, afterpause, overpause; lint:preload, lint:i18n.
+
+## 2026-12-24, The surf, the night's sixth round: the meter tells the wave, and white water is not a barrel
+
+The same ask ("keep critically reviewing your work and improving"). Whole heats at all nine spots, on High, Medium and Low, with hands that
+can surf and hands that cannot.
+
+- A FAULT IN THE MARKS' BOOKS. Running ahead of the white water was added to the seconds in the barrel (`src/game/surfjudge.js`), so Forte
+  Grande, where the wave only crumbles, gave the barrel achievement and its goals with no barrel. Marks themselves are what they were.
+- THE METER showed Barrel where the wave has none, and it stood on the place where they are caught. It has two sets of parts now, and shows
+  Barrel only from where the wave a few metres on throws: so it also tells of a barrel a moment before it comes.
+- THE LESSON asked for a drop down the face straight after one, for three waves at the tallest spots. And the other key held was answered
+  with nothing at all: the card shakes its head once and the key asked for goes red (not with reduced motion).
+- "Lost on repeats" was written as a minus and added up to nothing on the page: it is a note under the sum, small.
+- AFTER A WAVE the surfer stood with their arms out like a statue. They sit astride the board, legs in the water, and look back out.
+- On Low the back of the head was bald. The same rings are laid further round: no more triangles. Hair hangs when nothing blows.
+
+What went wrong: the first sitting surfer sank with the board to the waist.
+
+Left, and looked for: a weave of about 8 px over the wave face near a low sun, High only, 4 parts in 255. It is there with the sea one flat
+colour, and with each of these off, one at a time: the ink pass, fxaa, the shade pass, its corners' shade, the glow, its sky and its shafts.
+It is not seen without turning the contrast up.
+
+Latency: nothing in input or the frame's order, no draw more. In turn with the release branch, three times, on Low at Ryujin Point: script
+0.079, 0.076, 0.073 ms before, 0.077, 0.073, 0.075 after. The shake of the lesson's card restyles the page for a third of a second (0.025 ms
+a frame over the first wave of a lesson); nothing outside a lesson does. No GPU here: these are proxies.
+
+Checked on the tree joined with the release branch: `check:surf` 134 (two new), `check:surfsolids` at all nine, `check:water --only=body,page`
+27, `check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`,
+`achievements-check` 11, lints preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it.

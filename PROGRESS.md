@@ -82949,3 +82949,13 @@ was named for a can of air was somebody doing the noise with their mouth, seen i
 Latency: down where it matters, the long frame above. The sound's script is 0.040 ms a frame against 0.037 before, by proxy: the
 levels go thirty times a second instead of every frame, which pays for the crowd. No draw is added; the rain's people are drawn by
 the same instanced draws as every crowd. Timing here is without a graphics card, so the PC has the last word.
+
+## 2026-12-24: the tenth version on `test`: the bikes' race sounds and arms, the menus' first round, one torn cloud
+
+Joined a09530ec (drift), 9c47758a (menus) and da1598e0 (bikes). On 8b9a13f8: verify 18 of 18 (check 1 cannot run here), check:ride on all ten,
+crowd, loud, downhill, lists, rounds; seventeen scenes of minigames-check over all four games; together-shots downhill and surfroom.
+On a09530ec: check:filmed, venues, logos, seven car scenes, together-shots drive and gt. All passed but one: rideedges found two ride HUDs
+where there should be one, because the box the bikes' pop ups are painted in stayed 600 ms even when they had been painted before. It
+goes at once now, and rideedges passes. Timed on a real card on 69116a81: drift has no frame over 30 ms from Enter to 45 s (11 of 12
+fresh runs, one 89 ms not traced); GT none when Race is pressed after three seconds, one of 115 to 176 ms behind the start lights when it is
+pressed at once (a shader linked; being named). Latency: as the parts' own entries say, the bikes lower.

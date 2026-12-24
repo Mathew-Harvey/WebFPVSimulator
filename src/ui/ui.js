@@ -16901,6 +16901,7 @@ export class Ui {
          * first, so the tracks somebody has actually raced are at the top
          * and the long tail is underneath rather than shuffled through it.
          */
+        this.boardAway = false;
         this.boardCourses = pickFeaturedTracks(rest, rest.length);
         if (this.boardCourses.length) {
           this.boardNote.textContent = '';
@@ -16923,7 +16924,10 @@ export class Ui {
       .catch(() => {
         this.boardLoading = false;
         this.boardCourses = [];
-        this.boardNote.textContent = 'The board is not answering, so only your own tracks are listed.';
+        this.boardAway = true;
+        this.boardNote.textContent = this.pilotsView
+          ? 'The board is not answering. Try again in a minute.'
+          : 'The board is not answering, so only your own tracks are listed.';
         if (this.screen === 'courses') {
           this.renderMenu();
         }
@@ -17380,6 +17384,12 @@ export class Ui {
     const entries = this.pickerEntries();
     const fed = `${this.screen}|${entries.map((e) => `${e.key}:${e.rating.count}:${e.rating.avg}:${e.hours}:${e.times}:${e.thumb}:${e.stamp || ''}:${e.mine ? e.mine.ms : ''}`).join('|')}`;
     const loading = this.screen === 'courses' ? this.boardLoading : this.boardMapsLoading;
+    /* A shelf of other pilots' builds that is empty because the board did
+     * not answer is not one nobody has shared on. */
+    if (this.picker.setAway) {
+      this.picker.setAway((this.screen === 'courses' ? this.boardAway : this.boardMapsAway)
+        ? 'The board is not answering. Try again in a minute.' : '');
+    }
     if (fed !== this.pickerFed) {
       this.pickerFed = fed;
       if (!entries.length && loading) {
@@ -18478,6 +18488,7 @@ export class Ui {
     fetchMapList()
       .then((list) => {
         this.boardMapsLoading = false;
+        this.boardMapsAway = false;
         const own = ownMapId();
         this.boardMapNote.textContent = list.length
           ? ''
@@ -18486,7 +18497,10 @@ export class Ui {
       })
       .catch(() => {
         this.boardMapsLoading = false;
-        this.boardMapNote.textContent = 'The board is not answering, so only the town and your own map are listed.';
+        this.boardMapsAway = true;
+        this.boardMapNote.textContent = this.pilotsView
+          ? 'The board is not answering. Try again in a minute.'
+          : 'The board is not answering, so only the town and your own map are listed.';
         this.relistBoardMaps([]);
       });
   }

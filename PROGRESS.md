@@ -81998,5 +81998,7 @@ and takes a picture, with a pretend gamepad where the pad matters.
 - In the picker for where to drive, the whoops' shelf and the Rooms tab were only hidden by CSS, so the arrows still went to
   both: Right from Tracks showed whoop tracks to a car, and once more put the cursor on a tab nobody could see. The picker
   is told which tabs to leave out now (`setOff`). A game being set up against bots has no Rooms tab either.
+- With the board down, a shelf of other pilots' builds said "No pilot has shared one on this shelf yet" and the line under it
+  said only the town and your own map were listed, which on that page neither was. Both say the board is not answering now.
 
 LATENCY: no change. Menu pages only; nothing here runs in flight.

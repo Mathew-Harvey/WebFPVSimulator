@@ -673,7 +673,7 @@ function stampOf(entry) {
  *                laid out canvas, for an entry with no picture; without it
  *                such an entry shows its initial
  *
- * Returns a controller: setEntries, setShelf, setLoading, setRooms, setOff, setNames, select,
+ * Returns a controller: setEntries, setShelf, setLoading, setAway, setRooms, setOff, setNames, select,
  * move, moveShelf, activate, current, handleKey, nav, setZone, zone, refresh
  * and destroy.
  */
@@ -697,6 +697,7 @@ export function createPicker(host, opts = {}) {
     /* Tabs a host is not asking about just now, by shelf id and 'rooms'
      * (setOff). They are not drawn and no key reaches them. */
     off: [],
+    away: '',
   };
   const root = make(doc, 'div', 'wp');
   const head = make(doc, 'div', 'wp-head');
@@ -1191,7 +1192,7 @@ export function createPicker(host, opts = {}) {
     if (!official.length && !pilots.length) {
       strip.append(make(doc, 'p', 'wp-empty', state.loading
         || (state.needle ? 'Nothing on this shelf matches that.'
-          : (state.pilots ? 'No pilot has shared one on this shelf yet.' : 'Nothing on this shelf yet.'))));
+          : (state.pilots ? state.away || 'No pilot has shared one on this shelf yet.' : 'Nothing on this shelf yet.'))));
       return;
     }
     const cards = [];
@@ -1460,6 +1461,15 @@ export function createPicker(host, opts = {}) {
 
   return {
     root,
+    /* What an empty shelf of pilots' builds says when the host could not
+     * read them, '' when it could. */
+    setAway(text) {
+      const t = text || '';
+      if (t !== state.away) {
+        state.away = t;
+        paint();
+      }
+    },
     setEntries(entries) {
       state.entries = entries || [];
       state.loading = '';

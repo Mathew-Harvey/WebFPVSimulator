@@ -84143,3 +84143,32 @@ Checked on the tree joined with the release branch: `check:surf` 135 (one new), 
 place; dock and city again after their fix), `check:surfsolids`, `check:loud --only=surf`, `minigames-check` surf, surffilm, surftouch, surfsave,
 hands-surf, tracks, driftbots, `together-shots --only=surfroom`, `achievements-check`, lints preload, boot, quality, frame, reset, i18n. The phone
 check looks for the advice where it is now. `npm run verify` was not run. Nobody has surfed it.
+
+## 2026-12-24, 19:08Z, drifting, round 24: the smoke of a car that is hardly moving
+
+- **On a real card the smoke of a slow slide read as "two big cotton ball
+  banks", and a frame on Low took twice as long there** (the release thread's
+  robot). Both were one fault of mine from round 16. The puffs are thinned out
+  toward the lens between two distances, GONE and the car's own less 2.4 m; I
+  had moved GONE on Low to 3.7 m, and behind a car at rest the lens stands 5.9 m
+  off, so the two had passed each other. `smoothstep` with its ends crossed
+  gives everything where it should give nothing: every puff by the lens, whole.
+  The ends cannot cross now, and the near one comes in with the camera.
+- **A slow car has no trail.** Round 17 draws a puff out along the line to the
+  lens, which is right at speed and a smear over the car at a crawl. It comes in
+  with speed now (`uPace`, nothing under 5 m/s, all of it from 13), and so does
+  how far the smoke closes in.
+- **No ink loop under a cloud**: its foot fades into the road, and the depth of
+  the faded part still drew a pen line. And none round a wisp: the GT thread's
+  find and fix, taken as it was (`FAINT`).
+- **The lesson's dots** were 9 px, so a done one looked like the next. They are
+  16 with a tick in them, in every game that has the lesson.
+- **Latency.** Smoke's share of the screen at a standing start at Hoshizaka, 12
+  moments, mean and most: Low 0.038 and 0.20, where ef2d0b61 was 0.060 and 0.38
+  and the last push 0.137 and 0.78. At speed, Low 0.038 and 0.08 against 0.054
+  and 0.25. High at the start 0.105 and 0.56 against 0.092 and 0.38. Script a
+  frame on Low, two turns each: 4.36 and 4.54 ms against ef2d0b61's 4.40 and
+  4.62. Counts and script, not a GPU's time.
+- **What went wrong**: I had only ever counted the smoke at speed, so a doubled
+  cost in the first two seconds of every run went by for eight rounds. The count
+  is taken from the line as well now.

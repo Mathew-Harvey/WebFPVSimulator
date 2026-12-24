@@ -76,6 +76,7 @@ const VERT = /* glsl */ `
   uniform vec3 uFill;
   uniform vec3 uShade;
   uniform float uVeil;    /* how much of the picture the smoke round the lens takes */
+  uniform float uPace;    /* 0 at a crawl, 1 at the speed of a bend: only a car that goes somewhere leaves a trail */
   uniform float uPall;    /* how long and how hard the driver has been sliding, 0 to 1: how far their own smoke has closed in */
   uniform vec3 uSun;      /* where the sun is, from here */
   uniform vec2 uWind;     /* m/s: what an old puff goes away on */
@@ -262,7 +263,10 @@ const VERT = /* glsl */ `
         vHaze = 0.2;
         /* and the last of them are gone before the lens: the nearest are the
          * largest by far, and are paid for at every pixel */
-        float few = smoothstep( GONE, uSee - 2.4, near );
+        /* (the camera stands closer to a car at rest than that, and the two ends
+         * of this must not pass each other, or all that should be gone is there) */
+        float gone = min( GONE, uSee - 2.6 );
+        float few = smoothstep( gone, max( gone + 0.5, uSee - 2.4 ), near );
         float mine = 0.4 * fract( aLook.z * 5.13 );
         /* and what is left of the last of them is eaten away from its edges,
          * so the cloud ends in rags behind the car and not in a round ball */
@@ -307,11 +311,13 @@ const VERT = /* glsl */ `
         /* A SHORT SLIDE IS A TRAIL. The driver's own run from the tyres to the
          * lens a metre apart, and before there are enough of them to close in
          * that was a row of balls: each is drawn out along that line by as
-         * much as lies between it and the next */
+         * much as lies between it and the next. Off the line and in a slow
+         * turn there is no line: the smoke stands where it was made, and drawn
+         * out it was a smear over the car and half of the screen */
         if ( vOwn > 0.5 ) {
           float off = max( 0.01, length( mvPosition.xy ) );
           vec2 run = mvPosition.xy / off;
-          float drawn = ( 1.0 - 0.4 * uPall ) * min( 1.0, 0.8 * off / ( max( 0.8, near - 1.2 ) * max( 0.12, r ) ) );
+          float drawn = uPace * ( 1.0 - 0.4 * uPall ) * min( 1.0, 0.8 * off / ( max( 0.8, near - 1.2 ) * max( 0.12, r ) ) );
           /* longer, and as much narrower: it is no more of the screen */
           out2 = out2 * ( 1.0 - 0.36 * drawn ) + run * dot( out2, run ) * drawn;
         }
@@ -325,7 +331,11 @@ const VERT = /* glsl */ `
         vGlow = dot( out2, normalize( sun.xy + vec2( 1e-3 ) ) ) * smoothstep( -0.3, 0.75, -sun.z ) * ( vOwn > 0.5 ? 0.55 : 1.0 );
       }
       vHigh = vOwn > 0.5 ? 0.18 + 0.5 * out2.y : ( at.y - aBorn.y + out2.y * r ) / 2.6;
-      vFoot = ( at.y - aBorn.y + out2.y * r ) / max( 0.05, r * 0.4 );
+      vFoot = ( at.y - aBorn.y + 0.07 + out2.y * r ) / max( 0.05, r * 0.4 );
+      #ifdef CORE
+      /* a wisp has nothing behind it to hide, and the pen ringed it */
+      if ( aLook.w < 0.5 && thick < FAINT ) r = 0.0;
+      #endif
       mvPosition.xy += out2 * r;
       /* and it is torn, not only faded, as it goes: eaten from its edges in */
       vCut = aLook.w > 0.5 ? 0.1 : 0.06 + ( vOwn > 0.5 ? 0.3 : 0.46 - 0.3 * close ) * smoothstep( 0.3, 1.0, u ) + tear;
@@ -373,7 +383,9 @@ const FRAG = /* glsl */ `
       vec3 m = texture2D( uMap, vUv ).rgb;
       if ( m.r < vCut || a < 0.01 ) discard;
       #ifdef CORE
-      if ( m.r < vCut + vSoft ) discard;
+      /* nor does its foot, faded into the road: the pen drew the edge of what
+       * could no longer be seen, a thin loop under every cloud */
+      if ( m.r < vCut + vSoft || vFoot < 0.04 ) discard;
       gl_FragColor = vec4( 0.0 );
       return;
       #else
@@ -632,6 +644,7 @@ export class CarFx {
         uSee: { value: 0 },
         uVeil: { value: 0 },
         uPall: { value: 0 },
+        uPace: { value: 0 },
         uSun: { value: new THREE.Vector3(0.3, 0.9, 0.3) },
         uWind: { value: new THREE.Vector2(0.8, 0.45) },
         uGlow: { value: new THREE.Color(light) },
@@ -654,7 +667,7 @@ export class CarFx {
       vertexShader: VERT,
       fragmentShader: FRAG,
       defines: {
-        CORE: 1, THIN, GONE, CLEAR, PLUME,
+        CORE: 1, FAINT: '0.34', THIN, GONE, CLEAR, PLUME,
       },
       fog: true,
       transparent: true,
@@ -697,6 +710,7 @@ export class CarFx {
     this.onT = {};
     /* how far the driver's own smoke has closed in, 0 to 1 */
     this.pall = 0;
+    this.pace = 0;
     this.puffT = [];
     this.rootM = [];
     /* how deep in it each lens is drawn, and where and when that was */
@@ -985,10 +999,15 @@ export class CarFx {
      * is for a slide and for a burnout on the spot */
     const side0 = Math.min(1, Math.max(0, (Math.abs(p[P.slip]) - 0.06) / 0.28));
     const show = Math.max(side0, Math.min(1, Math.max(0, (7 - Math.abs(p[P.speed])) / 4)));
+    if (!slot) {
+      const go = Math.min(1, Math.max(0, (Math.abs(p[P.speed]) - 5) / 8));
+      this.pace = go > this.pace ? Math.min(go, this.pace + dt * 2) : Math.max(go, this.pace - dt * 2);
+    }
     if (!slot && this.sMesh) {
       /* a second and a half of a real slide, and as long to blow away */
-      /* and half of it on Low, which has not the pixels for the rest */
-      const hard = Math.min(this.apart > 0.04 ? 0.35 : 1, Math.max(0, Math.max(p[P.smokeL], p[P.smokeR]) * show * 1.5 - 0.25));
+      /* and half of it on Low, which has not the pixels for the rest; and at
+       * a crawl a fifth, or a standing start fills the screen */
+      const hard = Math.min(this.apart > 0.04 ? 0.35 : 1, Math.max(0, Math.max(p[P.smokeL], p[P.smokeR]) * show * 1.5 - 0.25)) * (0.2 + 0.8 * this.pace);
       this.pall = hard > this.pall ? Math.min(hard, this.pall + dt * 0.7) : Math.max(hard, this.pall - dt * 0.7);
     }
     /* by the clock, and at speed by the metre: at seventy they were a metre
@@ -1077,6 +1096,7 @@ export class CarFx {
     this.material.uniforms.uNow.value = now;
     this.material.uniforms.uSee.value = this.see;
     this.material.uniforms.uPall.value = this.pall;
+    this.material.uniforms.uPace.value = this.pace;
     this.see = 0;
     this.now = now;
     this.mesh.visible = this.until > now;

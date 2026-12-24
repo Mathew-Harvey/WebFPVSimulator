@@ -82290,3 +82290,58 @@ node that is there now. Drift and GT already did this; surf did not and its thre
 Measured here over 14 s of riding, a frame: styles 1.07 ms before and 0.12 after, script and layout the same. LATENCY: about 0.9 ms
 of main thread a frame LESS, on every bike track and preset, more on a slower processor. Whether Plan du Loup is freed by it is for a second
 reading on that PC. `minigames-check --only=rideloads` holds it: the clock runs and no node is put in for it.
+
+## 2026-12-24: the surf, after the owner played it
+
+He played `test` and wrote, 06:30Z: "so in the surfing game we need to work on the surfers body animations an dmoves i should get full
+arm leg and torso movement just like a real surfer, leading each turn with the shoulders then hips etc etc refine this model". 06:34Z:
+"the people on the beach and all the graphics and need to be better fidelity, less roblox more manga, the white water needs to look
+better also". 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the issues i
+pointed out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing".
+
+THE SURFER. Eight whole poses were melted into each other by the card, so shoulders, hips and hands had always gone the same half of
+the way: nobody turns like that. Now there are twenty five bones (`body.js`), each part of the body goes on a spring of its own
+(`moves.js`), and one skin hangs on them. Eyes, then shoulders, then hips, then the board, which is the order every coaching page on a
+bottom turn gives (rapturecamps.com, seabreeze.com.au). Knees take the chop, arms are left behind by what shoves the board, a wipeout
+throws the limbs by the water that has them, and a hand in the wall is the brake in a barrel. A new check times every part from the
+stick: 73, 82, 104 and 114 ms for eyes, shoulders, hips and board, over 27 turns at two sizes. The hips came late at first, after the
+board in half of them, which no picture had shown and the timing did.
+
+THE BOARD DOES WHAT IT DID. The same rides on the model he played and this one, four spots, both modes, 307,200 steps: none differs in
+a bit. The plant is not touched.
+
+THE SHORE. People are drawn again (`folk.js`, `who.js`): eight figures at what people at a beach are at, painted faces, clothes for a
+warm coast and a cold one, moving in the card. Trees and bushes are the bikes' new ones (`forest.js` has nine more KINDS for it, and
+nothing else of theirs changed). Flags, banners and tents are one drawn page with wind in it (`cloth.js`), palms have leaflets.
+
+THE WHITE WATER is folds that roll down the front of the wave with it, thin over the lip so that light comes through, with crowns and
+strips of spray off one small drawn sheet (`splats.js`). No draw is added for any of it.
+
+FOUND HERE, NOT BY HIM:
+- The surfer was a speck on the biggest waves. The lens is a fifth nearer.
+- The mark went DOWN in a barrel while Assisted was steering them out. It only goes up now, and coming out by yourself is the jump.
+- The lesson said to turn at the top with the player inside a barrel.
+- From the board's camera there was a board and a foot, and in a barrel a sleeve with nobody in it. It is in their head now, so their
+  own knees, arms and hands are in the picture, and it crouches when they do.
+- After a wave the surfer stood like a statue.
+- Every tick of the mark and the speed made the page work out its styles again (the bikes' find), and the dot on the meter laid the
+  page out again.
+- At Banshee Head a quad went through the corner along the top of the field walls. They have a rounded coping now, as the solid has.
+
+WENT WRONG. A quad's solids check failed for the walls only because the people and trees had left the list it samples: the walls were
+always like that. The arms were cut off round the lens by a line of mine that hides a head the lens is in; it took three films to
+look there. `surf-check` could not draw a jointed figure until its stand in for three.js had bones.
+
+LATENCY, on Low, the build he played against this, in turn, no GPU here so a proxy: main thread 2.10 ms a frame before and 2.02 after
+(the bodies cost 0.05 of script, the page gives back 0.11). Draws at Ryujin Point 17 and 17 on Low, 18 and 19 on Medium; at Cannon
+Reef 30 and 30, 31 and 31. Triangles within three in a hundred, mostly fewer. A frame of High drawn by the processor: 300 ms and 300.
+On his RTX 4080 SUPER the release thread read the old build's own graphics time as 3.5 to 5 ms on Low and 10.5 on High: here half of
+a frame is the water, before and after, and that was not brought down. Worth a pass of its own with that card to measure on.
+
+CHECKS on this tree: `check:surf` 130, `check:surfsolids` all nine spots, `check:water` 27, `minigames-check` surf, surffilm, surfsave,
+surftouch and tracks, `together-shots --only=surfroom`, the preload, boot, quality, frame and reset lints. `hands-surf` has one line
+failing, by pad and by keys, and it fails the same on the release branch without this: it wants Leave in the pause menu's first four
+rows, and Change track has moved it to the fifth. `npm run verify` was not run.
+
+LEFT: High's graphics time; the cliffs in fog at Foghorn Ledge are plain; Banshee Head's people wear dark coats on a dark day.
+`drawPines` in `src/maps/downhill/nature.js` is used by nobody now.

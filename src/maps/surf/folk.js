@@ -18,9 +18,9 @@
  * excited, eight times a second. The clock is the page's own and never reaches
  * the physics, and nobody's solid moves.
  *
- * For the latency rule: a person is three thousand triangles within an arm's
- * reach of the lens, under a thousand for thirty metres and three hundred past
- * that, which is what one of the ground was; and past the squares near the lens
+ * For the latency rule: a person is three thousand triangles within eight
+ * metres of the lens, twelve hundred to twenty four and four hundred past that,
+ * and on Low the twelve hundred are the most there is; and past the squares near the lens
  * (./build.js PLAIN) they are of the ground, forty triangles each. Eight draws
  * at each of those, and only for who is there: out on the water there are none.
  *

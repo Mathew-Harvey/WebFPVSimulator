@@ -502,14 +502,24 @@ export class Shore {
         const u = l / n / 2 + 0.05;
         const f = [y0 - 0.7, y1 - 0.7];
         const g = [y0 + h, y1 + h];
-        T.face(m, [-u, f[0], t], [u, f[1], t], [u, g[1], t], [-u, g[0], t]);
-        T.face(m, [u, f[1], -t], [-u, f[0], -t], [-u, g[0], -t], [u, g[1], -t]);
-        T.face(cap || m, [-u, g[0], -t], [-u, g[0], t], [u, g[1], t], [u, g[1], -t]);
+        /* The stones along the top are knocked off at their edges, as the solid
+         * is (two rods, one over the other): square ones were drawn a hand's
+         * breadth out past it, and a quad went through the corner of them. */
+        const w = t * 0.5;
+        const e = [g[0] - w, g[1] - w];
+        const top = cap || m;
+        T.face(m, [-u, f[0], t], [u, f[1], t], [u, e[1], t], [-u, e[0], t]);
+        T.face(m, [u, f[1], -t], [-u, f[0], -t], [-u, e[0], -t], [u, e[1], -t]);
+        T.face(top, [-u, e[0], t], [u, e[1], t], [u, g[1], w], [-u, g[0], w]);
+        T.face(top, [u, e[1], -t], [-u, e[0], -t], [-u, g[0], -w], [u, g[1], -w]);
+        T.face(top, [-u, g[0], -w], [-u, g[0], w], [u, g[1], w], [u, g[1], -w]);
         if (k === 0 && i === 0) {
-          T.face(m, [-u, f[0], -t], [-u, f[0], t], [-u, g[0], t], [-u, g[0], -t]);
+          T.face(m, [-u, f[0], -t], [-u, f[0], t], [-u, e[0], t], [-u, e[0], -t]);
+          T.face(top, [-u, e[0], -t], [-u, e[0], t], [-u, g[0], w], [-u, g[0], -w]);
         }
         if (k === n - 1 && i === pts.length - 2) {
-          T.face(m, [u, f[1], t], [u, f[1], -t], [u, g[1], -t], [u, g[1], t]);
+          T.face(m, [u, f[1], t], [u, f[1], -t], [u, e[1], -t], [u, e[1], t]);
+          T.face(top, [u, e[1], t], [u, e[1], -t], [u, g[1], -w], [u, g[1], w]);
         }
         this.B.cap(m, [x0, y0 + h - t, z0], [x1, y1 + h - t, z1], t, { draw: false });
         if (h > t * 3) {

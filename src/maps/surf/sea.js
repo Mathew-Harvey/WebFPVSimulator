@@ -84,7 +84,7 @@ const COARSE = { low: [170, 150], high: [150, 130] };
  *   b  STROKES: brush marks along u, fat and drawn out to nothing at both ends.
  *      Cut anywhere they are long tapering tongues, which is what a wave's face
  *      is drawn with; laid level they are the sun on the sea
- *   a  HEAPS: white water, balls boiling up out of balls, as they are lit from
+ *   a  HEAPS: white water, folded over and over itself, as they are lit from
  *      where the sun is (sx, sz, along u and v). A read of it is a heap's round
  *      shade, its hollows and the line where one stands before another; it was
  *      two reads a size to find which way each faced, and that had corners.

@@ -83774,3 +83774,30 @@ cuts to it, never in a ride.
 Checked: `check:ride` all ten, `check:downhill` 253, `check:crowd`, `ride-fuzz --game=bike`, `lint:quality`, `lint:preload`, `minigames-check` ride,
 ridebreaks, rideedges, rideloads (with a new one: the film has the rider in it for 95 in a hundred), ridetouch, ridetrack, film, downhill. Not
 run: `npm run verify`. Nobody has ridden it.
+
+## 2026-12-24, the bikes: a fall that is seen, and a helmet with nothing in it (17:45Z)
+
+From a look at the last push on a real PC, by the thread that has one.
+
+- **The fall.** The lens followed the rider and by the end they were a sixtieth
+  of the picture across. It comes in as they come to rest now, to about 2.3 m
+  of hill from the top of the picture to the bottom (`FALL_TALL`, `thrown()` in
+  src/game/ride.js). And the return was a cut to 34 km/h: a sweep of ink crosses
+  the picture in the last 170 ms on the ground and is off it 160 ms after. The
+  model's own time on the ground is what it was, to the millisecond. It is an
+  element of the page moved by the compositor (`.ride-wipe`), hidden for the
+  rest of the run, and nobody who asked for less motion gets it.
+- **"The whip's words come 0.6 s after the landing": not found.** Over seven
+  landings on Kaiserhang the words are on the page in the very step the wheels
+  are down, with 17 to 50 ms between the drawn wheel being within 0.2 m of the
+  ground and that step. Nothing changed; a check holds it.
+- **The arm.** Three things were in the picture in a whip and only one of them
+  was the arm: a thigh beside the eye, and the top of the sleeve, stretched from
+  a chest that is not drawn to an arm that starts beside the eye. The sleeve's
+  top is no longer drawn from the helmet at all, the legs are not while the bike
+  lies over by a whip (`legless` in rider.js: the same buffers, a shorter draw),
+  and the arms are thinner the further the bike is over. The eyes look 9 degrees
+  further up in a whip, at the landing.
+- **What went wrong.** rideedges had not been run on the joined tree, and failed
+  there: the results page now has the quiet moment it always said it had
+  (5670f986), and the check pressed Enter inside it. The check waits 400 ms.

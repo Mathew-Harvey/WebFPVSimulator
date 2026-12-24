@@ -3067,6 +3067,7 @@
          clear of the middle, shown in turn. Only opacity and transform ever
          change, so the compositor does it all. */
       .ride-rush { position: absolute; inset: 0; opacity: 0; }
+      .ride-wipe { position: absolute; inset: 0 -22%; visibility: hidden; background: var(--ri); border: solid var(--amber); border-width: 0 14px; }
       .ride-rush canvas { position: absolute; inset: 0; width: 100%; height: 100%; animation: ride-rush .16s steps(1) infinite; }
       .ride-rush canvas + canvas { animation-delay: -.08s; }
       @keyframes ride-rush { 0% { opacity: 1; } 50% { opacity: 0; } }

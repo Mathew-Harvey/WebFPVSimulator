@@ -225,6 +225,12 @@ const FOV_CHASE = 68;
 /* a little nearer to somebody who is down: they lie flat, and at the wide end
  * they were a smudge in the grass */
 const FOV_FALL = 56;
+/* and nearer still as they come to rest: so much of the picture's height is
+ * round them, m, which has somebody flat on the ground across a third of it */
+const FALL_TALL = 2.3;
+/* the sweep of ink between lying there and rolling again: this long before
+ * the bike is back, ms */
+const WIPE_MS = 170;
 const FOV_FRIEND = 78;
 const LENS_AHEAD = 0.6;
 /* How long a move of the lesson that nobody makes stays up, s: the hill is
@@ -450,9 +456,10 @@ export class Ride {
     const panel = el('div', 'gs ride-done');
     panel.hidden = true;
     const credit = el('div', 'ride-credit', '');
-    box.append(rush, top, gauge, strip, flash, credit, tip, panel);
+    const wipe = el('div', 'ride-wipe', '');
+    box.append(rush, wipe, top, gauge, strip, flash, credit, tip, panel);
     const H = {
-      box, credit, rush, time, best, split, speed, style, dot, flash, tip, panel, last: {},
+      box, credit, rush, wipe, time, best, split, speed, style, dot, flash, tip, panel, last: {},
     };
     this.mountTouch(box);
     root.append(box);
@@ -1577,6 +1584,13 @@ export class Ride {
           this.record();
           this.split();
         }
+        if (m.down > 0) {
+          /* how long until they are up, which a foot on the pedal shortens */
+          const F = m.fell1;
+          if ((m.up1 && st.pedal > 0.5 ? m.down - F.ms + F.least : m.down) < WIPE_MS) {
+            this.wipe();
+          }
+        }
         if (m.event) {
           this.happen(m.event);
         }
@@ -1732,6 +1746,8 @@ export class Ride {
       }
       this.camPos = null;
       L.ready = false;
+      this.wipe(true);
+      this.wiped = false;
     }
   }
 
@@ -1754,6 +1770,28 @@ export class Ride {
 
   /* What was just landed, or slid: the biggest called across the screen,
    * and everything it was worth beside it. */
+  /* A sweep of ink across the picture from lying in the grass to rolling again:
+   * over it as the bike is put back, and off it in a sixth of a second. It was
+   * a cut in the middle of nothing. `at` is the moment itself, for a rider who
+   * was up before it had begun: that has only the going. */
+  wipe(at = false) {
+    const W = this.hud && this.hud.wipe;
+    if (!W || this.wiped) {
+      return;
+    }
+    this.wiped = true;
+    if (typeof W.animate !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const over = [{ transform: 'skewX(-14deg) translateX(-125%)', visibility: 'visible' }, { transform: 'skewX(-14deg)', visibility: 'visible' }];
+    const off = [{ transform: 'skewX(-14deg)', visibility: 'visible' }, { transform: 'skewX(-14deg) translateX(125%)', visibility: 'visible' }];
+    if (!at) {
+      W.animate(over, { duration: WIPE_MS - 20, easing: 'ease-out', fill: 'forwards' });
+    }
+    /* and off it quickly: the bike is rolling again under it */
+    W.animate(off, { duration: 160, delay: at ? 0 : WIPE_MS }).onfinish = () => W.getAnimations().forEach((a) => a.cancel());
+  }
+
   scored(list) {
     let top = null;
     let pts = 0;
@@ -1939,7 +1977,10 @@ export class Ride {
     /* and up from the front wheel to where the corner goes, the more of it the
      * further the bike is over: the bars tip up under a head that does not */
     const over = Math.min(1, Math.abs(p.roll - (p.lay || 0)) / 0.7);
-    const pitch = p.pitch * 0.72 - HEAD_DOWN + 0.16 * over;
+    /* and in a whip, for the same reason and one more: it is the landing that
+     * is looked for, and not the bike */
+    const flung = Math.min(1, Math.abs(lay) / 0.7);
+    const pitch = p.pitch * 0.72 - HEAD_DOWN + 0.16 * over + 0.15 * flung;
     /* A HEAD STAYS LEVEL while the bike goes over under it: a little of a lean,
      * and less of it the further that goes, so the hill never tips by more than
      * a head does. At a third of the lean it was twenty degrees in a corner,
@@ -2009,8 +2050,10 @@ export class Ride {
      * shoulders kept to the bike went through the lens in a corner */
     const eyed = this.bikes.bikes[this.k].springs.eyed || (this.bikes.bikes[this.k].springs.eyed = [[0, 0, 0], [0, 0, 0]]);
     this.fm.copy(bike.matrix).invert();
+    /* and further down and behind them when the bike is thrown, or the high arm
+     * lay across a third of the picture with its open end in it */
     for (let i = 0; i < 2; i += 1) {
-      this.v3.set(i ? -SHOULDERS[0] : SHOULDERS[0], SHOULDERS[1], SHOULDERS[2]).applyQuaternion(this.quat);
+      this.v3.set(i ? -SHOULDERS[0] : SHOULDERS[0], SHOULDERS[1] - 0.1 * flung, SHOULDERS[2] + 0.22 * flung).applyQuaternion(this.quat);
       this.v3.x += this.cam[0];
       this.v3.y += this.cam[1];
       this.v3.z += this.cam[2];
@@ -2023,7 +2066,7 @@ export class Ride {
     const fast = Math.max(0, Math.min(1, (m.v - 5) / 12));
     this.kick = (this.kick || 0) + ((m.push > 0 ? 4 : 0) - (this.kick || 0)) * near(5);
     this.fov = FOV_HELMET + FOV_FAST * fast + this.kick;
-    this.bikes.inside(true);
+    this.bikes.inside(true, Math.max(flung, over * 0.6), flung);
   }
 
   /* THE RIDER AT THE GATE, beside the page before the ride: from in front and
@@ -2333,7 +2376,10 @@ export class Ride {
     this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
     this.quat.slerp(this.fallQ, 1 - e * e * (3 - 2 * e));
     this.useQuat = true;
-    this.fov = this.fallFov + (FOV_FALL - this.fallFov) * e;
+    const dist = Math.sqrt((cam[0] - x) ** 2 + (cam[1] - y) ** 2 + (cam[2] - z) ** 2);
+    const tight = Math.max(20, Math.min(FOV_FALL, (Math.atan(FALL_TALL / 2 / Math.max(1, dist)) * 360) / Math.PI));
+    const rest = Math.max(0, Math.min(1, (L.fallT - 0.45) / 0.65));
+    this.fov = this.fallFov + (FOV_FALL - this.fallFov) * e + (tight - FOV_FALL) * rest * rest * (3 - 2 * rest);
     /* not from inside their own head on the way out of it */
     const dx = cam[0] - x;
     const dy = cam[1] - y;

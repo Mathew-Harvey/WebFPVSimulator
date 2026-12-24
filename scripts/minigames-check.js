@@ -1413,6 +1413,9 @@ async function sceneRideEdges() {
     /* THE RESULTS BY THE KEYBOARD: Enter on a button is that button. */
     await run(33);
     await until(`${R} return !r.hud.panel.hidden;`, 5000);
+    /* past the quiet moment a page that comes up under a hand has
+     * (QUIET_MS, src/ui/padkeys.js) */
+    await sleep(400);
     await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Watch your film').focus(); return 1;");
     await page.tap('Enter');
     check('Enter on Watch your film watches it, and does not ride again', await until(`${R} return Boolean(r.screen);`, 5000), await ev(`${R} return r.state;`));
@@ -1448,6 +1451,21 @@ async function sceneRideEdges() {
     check('from behind, the way out of every corner is in the picture, and the lens is never thrown round to it', way.n > 1500 && way.worst < 25 && way.out < 0.01 && way.spin < 5, JSON.stringify(way));
     const off = await ev(`${R} ${steps} try { r.restart(); r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; go(4); r.model.psi = 0.6; r.model.crash('Off the line'); go(75); const T = r.bikes.fallen(r.k), m = T.middle(), n = T.now, far = (i, j) => Math.hypot(n[i * 3] - n[j * 3], n[i * 3 + 1] - n[j * 3 + 1], n[i * 3 + 2] - n[j * 3 + 2]); return [r.model.down > 0, Math.hypot(m[0] - T.bike[12], m[2] - T.bike[14]), Math.min(far(7, 15), far(8, 16)), Math.hypot(...[0, 1, 2].map((k) => r.cam[k] - m[k]))]; } finally { performance.now = pn; r.read = real; }`);
     check('a rider who crashes comes off the bike', off[0] && off[1] > 0.4 && off[2] > 0.3 && off[3] < 7, off.map((v) => (v === true ? 'down' : (+v).toFixed(2))).join(' '));
+    /* AND THEY ARE SEEN TO LIE THERE. On a real PC they were a smudge a
+     * sixtieth of the picture wide and then, in one cut, back at speed: the
+     * lens comes in as they come to rest, and ink goes over the picture before
+     * the bike is put back, with the model's own time for it no longer. */
+    const lie = await ev(`${R} ${steps} try { r.restart(); r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; go(4); r.model.psi = 0.6; r.model.crash('Off the line'); const W = r.hud.wipe; let tall = 99, ink = 0, n = 0, early = 0; while (r.model.down > 0 && n < 400) { go(1); n += 1; const T = r.bikes.fallen(r.k); if (T) { const m = T.middle(); tall = 2 * Math.hypot(...[0, 1, 2].map((k) => r.cam[k] - m[k])) * Math.tan(r.fov * Math.PI / 360); } if (W.getAnimations().length && !ink) { ink = r.model.down; } } const most = r.model.fell1.ms; go(1); return [tall, ink, n * 16, most, r.wiped, W.getAnimations().length]; } finally { performance.now = pn; r.read = real; }`);
+    check('the lens comes in on a rider who is down', lie[0] > 1.6 && lie[0] < 2.9, `${lie[0].toFixed(2)} m of hill from top to bottom of the picture`);
+    check('and a sweep of ink covers putting them back on the bike, and costs them no time', lie[1] > 0 && lie[1] < 180 && lie[2] < lie[3] + 34 && !lie[4], JSON.stringify(lie));
+    /* A WHIP, thrown off the first lips as a hand throws one: its words in the
+     * very frame the wheels are down, and from the helmet no leg beside the
+     * eye while the bike lies over. */
+    const flick = await ev(`${R} ${steps} const was = r.camMode; try { const { riderSticks } = await import('/src/game/ridemodel.js'); r.restart(); r.held = false; r.state = 'run'; r.camMode = 'helmet'; let left = 0; r.read = () => { const st = r.sticks, m = r.model; riderSticks(m, 0.8, st); const next = m.lips.find((l) => l.s > m.s); if (!m.air && next && (next.s - m.s) / Math.max(3, m.v) < 0.34) { st.steer = 1; st.whip = 0; left = 1; } else if (m.air && left) { st.steer = 0; st.whip = m.airLeft() > 0.4 ? 1 : 0; } else { left = 0; } return st; };
+      const M = r.bikes.bikes[r.k].mesh; let air = false, over = 0, bare = 0, said = '', late = -1; for (let i = 0; i < 60 * 45 && late < 0; i += 1) { go(1); const m = r.model; if (m.air && Math.abs(r.pose.lay) > 0.5) { over += 1; bare += M.flung ? 1 : 0; } if (air && !m.air && m.whipPeak > 0.6) { for (late = 0; late < 90 && !/Whip/.test(r.hud.flash.textContent); late += 1) go(1); said = r.hud.flash.textContent; } air = Boolean(m.air); }
+      go(60); return { over, bare, said, late, after: M.flung }; } finally { performance.now = pn; r.read = real; r.camMode = was; }`);
+    check('a whip is told of in the frame it is landed', flick.late === 0, JSON.stringify(flick));
+    check('and from the helmet it has no leg across the picture, and has it back on the ground', flick.over > 5 && flick.bare === flick.over && !flick.after, JSON.stringify(flick));
     /* THE SLEEVES, from the helmet at every lean: an arm that passes nearer
      * the eye than this is cut open by the lens. A frame at the gate first,
      * or the springs go on from the crash above, at the same spot. */

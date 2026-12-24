@@ -590,6 +590,7 @@ function person({
   let spun = false;
   let over = false;
   let wary = 1;
+  let struck = -9;
   for (let f = 0; f < 60 * 420 * LONG && !over; f += 1) {
     past.push([m.x, m.z, m.hx, m.hz, m.speed, c.at.i, m.yawRate]);
     const o = past[Math.max(0, past.length - 12)];
@@ -673,7 +674,10 @@ function person({
       }
       out.offs += e.kind === 'off' ? 1 : 0;
       if (e.kind === 'hit' && !e.other && e.hard > 3) {
-        out.walls += 1;
+        /* the nose and then the side of the car, a tenth of a second after
+         * it, are the one time that it hit the wall */
+        out.walls += race.clock - struck > 0.5 ? 1 : 0;
+        struck = race.clock;
         wary = Math.max(0.8, wary * WARY);
       }
       over = over || e.kind === 'finish';

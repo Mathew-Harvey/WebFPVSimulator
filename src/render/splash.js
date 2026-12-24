@@ -348,7 +348,7 @@ export class Splash {
 
     /* Light through water is what is left when it has had the red out of it: so
      * under any sky it is a colour, and never a grey. */
-    const k = 0.45 + 0.55 * day;
+    const k = 0.26 + 0.74 * day;
     const lit = sea.clone().lerp(C(0x8fe6e8).multiplyScalar(k), 0.6);
     const mid = sea.clone().lerp(C(0x1f86b8).multiplyScalar(k), 0.55).multiplyScalar(0.8);
     this.lens = new THREE.ShaderMaterial({

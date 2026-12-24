@@ -18501,6 +18501,8 @@ export async function boot({ loading, bootStart, mapId }) {
     if (code !== SIM_OK) {
       return { ok: false, code };
     }
+    dunk = null;
+    wetOver = false;
     sim.rest();
     setCrashflip(false);
     turtleRecover = false;

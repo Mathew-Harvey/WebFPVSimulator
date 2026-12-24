@@ -81571,3 +81571,67 @@ Checks that had gone stale, and so could not catch anything:
 
 LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
 
+
+## 2026-12-24: what falls in the water, on every map
+
+The owner, on the question left open this morning: "1. yes", which is a real splash and a quad that sinks, on every map with
+water, the surfer's splash made to the size of the fall, and the lens going under with them. And then: "crashing should be
+true to phyiscs, not a canned animation - for all mini games". So the throw that a wipeout had is gone, and nothing here is
+a set piece.
+
+**A body in water** (`src/game/afloat.js`): what it weighs, how hard it is to turn, and a few pads with so many litres and so
+much face each. Each pad under the water is held up by what it pushes away and slowed by the square of how fast it goes
+through it. That is all there is. A quad, a surfer and a board are three lists of pads.
+
+**A quad** (`Dunk` in `src/game/water.js`): taken over from the plant at the water, going and turning as it was. Flat it
+stops at once, nose first it goes deep, fast and level it slides on over the top, on its edge it is turned over. The props
+are stopped by the water. It is twice as heavy as the water it pushes away and sinks at half a metre a second. After 1.6 s
+it is back: on the pad, or on the nearest dry ground if a lap, a round or a room is going, and the lap's clock runs on. Where
+the water is comes from the maps' own water (`userData.water`, `waters`, `waterAt`): 37 maps have some.
+
+**A surfer** (`src/game/surffall.js`): 84 kg, in straps that let go, on a leash that pulls, and breaks at 1900 N. The board
+stops and they go on over it, or the lip has them. The water of the wave goes where the wave's own sums say it goes, with
+the roller on top, and it is what takes them under and holds them there. A big wave surfer's vest is what brings them up.
+
+**The splash** (`src/render/splash.js`) is as high as the energy the water takes out of whatever hits it in a tenth of a
+second, and leans the way it went. The lens has the waterline, the foam and the bubbles over it, at the depth it is at. The
+surfer's own picture goes down with them for up to 1.2 s and then out the back.
+
+**The picture after a fall** stays until they have been up for 0.6 s, and 6.9 s at the most: a wave holds people down for
+as long as it does. The key for the next wave is as it was, after 0.6.
+
+What went wrong on the way:
+
+- Still water was pushing things along at 11 m/s. The nearest piece of a wave's surface was looked for from wherever it was
+  last, and out on the flat that search stopped half way up the back of the wave. It starts from the water straight over the
+  place now (`depth` in `src/maps/surf/wave.js` says which column that is). Found because a quad's own speed read 47 km/h.
+- The first falls turned at eight turns a second and hung from the leash. A person bends: each pad has a most it passes on.
+- The surfer lay under foam that is not in the sums. White water is heaped up in the shader, and the sea behind a wave is
+  drawn in long flat pieces. Both are worked out for the few that float and they are drawn on top (`heap` in `sea.js`).
+
+**`check:surf` measures a fall another way**, and this is why. A body has its feet hanging, so "up again" is their head and
+not their board; it is asked for until the picture goes, which is no longer 3.9 s for everybody. "Under" was the least of all
+the falls, 0.8 m, when every one was the same throw. Now one in twenty slides off over the back lying on top, so it is that
+85 in a hundred go more than 0.8 m under (54 of 56 do). How fast they may be turned over is as it was, 9 rad/s, and it failed
+three times until they bent as a person does (8.7). Two cuts are allowed the lens instead of one.
+
+`npm run check:water` is new: the bodies in Node (the water never gives back more than it took, over 400 ways in; how fast
+they sink; harder is bigger), and a quad dropped in the water of five maps, or all with `-- --maps=all`.
+
+Latency: flying over a map with water, one look at how high it is a frame, under a thousandth of a millisecond, measured in
+the page; on a map with none, one test. No draw call more until something is in the water, and then one or two for the
+splash and one for the lens, with fewer corners on Low. Their programs are made while the map loads. The plant, its step and
+the input path are not touched. Counted and timed on a processor alone: there is no GPU here.
+
+Checks on this tree, joined with the release branch at ec85fcd3: `check:surf` 128 of 128, `check:water` (all 37 maps on Low by
+hand before it was written, seven of them on High to look at; five of them in the check), `check:surfsolids` all at the eight real spots,
+`minigames-check --only=surf,surffilm,surfsave,surftouch,hands-surf` 162 of 162, `together-shots --only=surfroom` all,
+`lint:frame`, `lint:reset`, `lint:quality`, `lint:boot`, `lint:memory` and `lint:preload` all. `npm run verify` was not run.
+`check:surfsolids` waits now for what is in the sea to be put back, which is a second and a half later than it was.
+
+**Found and not touched**: `check:surfsolids -- --only=surf`, the made up spot, which the check leaves out unless it is asked,
+stops a quad 1.4 m inside its hills on the middle one of forty, and 4 m at the worst. It does the same on the release branch
+without this.
+The light under the water goes down further with the sky now: on the dock at dusk it was brighter than the sky it came from.
+That is a colour and was changed after the checks above, so it was looked at on the dock and in the pool, with `check:water -- --maps=dock`
+run again after it and the others not.

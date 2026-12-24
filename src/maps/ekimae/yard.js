@@ -60,7 +60,7 @@ export const CAR_SPEED = 24;
  * it starts, metres along the course from its first node. The chase car
  * first, the lead last. The game reads the same list.
  */
-const GAP = 8.5;
+const GAP = 14;
 export const GROUPS = [
   { name: 'Tandem', cars: [['e82', 5], ['r32', 5]], at: 30 },
   { name: 'Tandem', cars: [['r32', 6], ['e82', 6]], at: 370 },

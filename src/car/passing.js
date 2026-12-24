@@ -1,7 +1,8 @@
 /*
- * A CAR GOING BY, for the film a pilot made of them (../game/reel.js): the
- * nearest one to the lens, in its own engine's voice, louder and to the
- * side it is on, its note up as it comes and down as it goes.
+ * A CAR GOING BY: the nearest one to the lens, in its own engine's voice and
+ * with its own tyres howling, louder and to the side it is on, its note up as
+ * it comes and down as it goes. For the film a pilot made of them
+ * (../game/reel.js), and for the pilot while they make it (Flypast).
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -17,22 +18,40 @@
  * You should have received a copy of the GNU General Public License
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
-import { CarSound } from './carsound.js';
+import { CarSound, ready } from './carsound.js';
+import { P } from './drawncar.js';
 
 export class PassingCar {
   /* `who(k)`: { voice, redline } of the kth car. */
-  constructor(audio, who) {
+  constructor(audio, who, level = 0.5) {
+    this.level = level;
     this.audio = audio;
     this.who = who;
+    /* one for each engine there is, made once: the pair that goes by is two
+     * of them, and the nearer changes from bend to bend */
+    this.sounds = new Map();
     this.sound = null;
-    this.voice = '';
     this.d = 0;
     this.h = {
       rpm: 900, load: 0, v: 0, howl: 0, cut: 0, near: 0, side: 0, closing: 0,
     };
   }
 
-  /* `near`: { k, d metres, v m/s, revs 0 to 1, throttle 0 to 1, side }. */
+  /* The engine of the kth car. */
+  of(k) {
+    const { voice, redline } = this.who(k);
+    let s = this.sounds.get(voice);
+    if (!s) {
+      s = new CarSound(this.audio, {
+        voice, redline, lite: true, level: this.level,
+      });
+      this.sounds.set(voice, s);
+    }
+    return s;
+  }
+
+  /* `near`: { k, d metres, v m/s, revs 0 to 1, throttle 0 to 1, side, and
+   * slide 0 to 1 for one that drifts }. */
   frame(dtMs, near, quiet) {
     if (near.k < 0) {
       if (this.sound) {
@@ -40,33 +59,151 @@ export class PassingCar {
       }
       return;
     }
-    const { voice, redline } = this.who(near.k);
-    if (voice !== this.voice) {
+    const sound = this.of(near.k);
+    if (sound !== this.sound) {
       if (this.sound) {
-        this.sound.dispose();
+        this.sound.frame(dtMs, this.h, true);
       }
-      this.sound = new CarSound(this.audio, {
-        voice, redline, lite: true, level: 0.5,
-      });
-      this.voice = voice;
+      this.sound = sound;
       this.d = near.d;
     }
     const H = this.h;
     const to = dtMs > 0 ? ((this.d - near.d) * 1000) / dtMs : 0;
     this.d = near.d;
     H.closing += (Math.max(-60, Math.min(60, to)) - H.closing) * 0.2;
-    H.rpm = near.revs * redline;
+    H.rpm = near.revs * sound.redline;
     H.load = near.throttle;
     H.v = near.v;
+    H.howl = near.slide > 0 ? 2 + 8 * near.slide : 0;
     H.near = 1 / (1 + (near.d / 16) ** 1.5);
     H.side = near.side || 0;
     this.sound.frame(dtMs, H, quiet || near.d > 220);
   }
 
   dispose() {
-    if (this.sound) {
-      this.sound.dispose();
-      this.sound = null;
+    for (const s of this.sounds.values()) {
+      s.dispose();
     }
+    this.sounds.clear();
+    this.sound = null;
+  }
+}
+
+/* As far as one is heard, and how often it is asked where it is: thirty times
+ * a second is all an ear wants, and a frame in flight has better to do. */
+const HEARD = 200;
+const EVERY = 33;
+
+/*
+ * The cars a map drives round, heard from the quad that films them. `dh` is the
+ * map's `downhill`: its cars (`bikes`, the drift cars' film or the race's) and
+ * whose voice is whose (`passing`). Main calls it once a frame and it answers
+ * most of them with one comparison.
+ */
+export class Flypast {
+  constructor(dh) {
+    this.dh = dh;
+    this.car = null;
+    this.cars = [];
+    this.wait = 0;
+    this.seen = 0;
+    this.todo = null;
+    this.near = {
+      k: -1, d: 0, v: 0, revs: 0, throttle: 0, side: 0, slide: 0,
+    };
+  }
+
+  /* Everything on the road, as { on, pose }: friends' cars too, and there are
+   * more of those when somebody comes. */
+  cast() {
+    const { set, guests, bikes } = this.dh.bikes;
+    const n = set ? set.drawn.length + guests.list.length : bikes.length;
+    if (n !== this.cars.length) {
+      this.cars = set ? [...set.drawn.map((c) => ({ is: c, pose: c.drawn.pose })), ...guests.list.map((g) => ({ is: g, pose: g.car.pose }))]
+        : bikes.map((b) => ({ is: b, pose: b.pose }));
+    }
+    return this.cars;
+  }
+
+  hear(audio, dtMs, camera, quiet) {
+    this.wait += dtMs;
+    if (this.wait < EVERY || !audio || !audio.ctx || !audio.preMaster) {
+      return;
+    }
+    const dt = this.wait;
+    this.wait = 0;
+    const cars = this.cast();
+    if (!this.car) {
+      this.car = this.dh.passing(audio, 0.8);
+      this.todo = cars.map((c, k) => k);
+    }
+    if (this.todo.length) {
+      /* the engines are made before one is heard, a piece at a time: all at
+       * once is a frame or two, and somebody may be flying by then */
+      if (!ready(audio.ctx, this.car.who(this.todo[0]).voice)) {
+        this.car.of(this.todo.shift());
+      }
+      return;
+    }
+    if (audio.ctx.state !== 'running') {
+      return;
+    }
+    const N = this.near;
+    if (quiet) {
+      if (N.k >= 0) {
+        this.car.frame(dt, N, true);
+        N.k = -1;
+      }
+      return;
+    }
+    const e = camera.matrixWorld.elements;
+    let best = HEARD * HEARD;
+    let k = -1;
+    for (let i = 0; i < cars.length; i += 1) {
+      if (cars[i].is.on) {
+        const { pose } = cars[i];
+        const x = pose[P.x] - e[12];
+        const y = pose[P.y] - e[13];
+        const z = pose[P.z] - e[14];
+        /* the one that is heard stays it till another is well nearer: a pair
+         * side by side is not two engines taking turns */
+        const d = (x * x + y * y + z * z) * (i === N.k ? 0.6 : 1);
+        if (d < best) {
+          best = d;
+          k = i;
+        }
+      }
+    }
+    if (k < 0) {
+      if (N.k >= 0) {
+        this.car.frame(dt, N, true);
+        N.k = -1;
+      }
+      return;
+    }
+    const { pose } = cars[k];
+    const x = pose[P.x] - e[12];
+    const y = pose[P.y] - e[13];
+    const z = pose[P.z] - e[14];
+    if (k !== N.k) {
+      /* another car: how fast it comes is asked of it from here on */
+      this.car.d = Math.sqrt(x * x + y * y + z * z);
+    }
+    N.k = k;
+    N.d = Math.sqrt(x * x + y * y + z * z);
+    N.v = pose[P.speed];
+    N.revs = pose[P.revs];
+    N.throttle = pose[P.throttle];
+    N.slide = this.dh.kind === 'drift' ? Math.max(pose[P.smokeL], pose[P.smokeR]) : 0;
+    N.side = (x * e[0] + y * e[1] + z * e[2]) / (N.d || 1);
+    this.car.frame(dt, N, false);
+  }
+
+  dispose() {
+    if (this.car) {
+      this.car.dispose();
+      this.car = null;
+    }
+    this.near.k = -1;
   }
 }

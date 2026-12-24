@@ -1,0 +1,210 @@
+/*
+ * filmed.js: the race a pilot films at a GT circuit, played by the clock.
+ *
+ * It was raced: by the game's own cars, drivers and contacts, with nobody in a
+ * hurry to be anywhere (scripts/gt-film.js), and film/ID.js is where everybody
+ * was five times a second, for a whole number of laps with no join in it. So
+ * two cars that meet here met, and leaned on one another, and nobody goes
+ * through anybody. They used to run on five lines round the lap that crossed
+ * each other, and one was inside another for half of it.
+ *
+ * What it is here is a curve through those places: a pose is a function of the
+ * clock and of nothing else, the same on every machine to the bit, with + - * /
+ * and square roots alone, and there is nothing to look up but where in the
+ * race the clock is. The craft meets them as ./driven.js says.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+import { roadHeight, nearest, ring } from './course.js';
+import { boxesOf } from './driven.js';
+import { CAR, FIELD } from './movers.js';
+
+/* How often a place is kept, a second; a place is to the centimetre and a
+ * heading to a two thousandth. */
+export const HZ = 5;
+const SPAN = 1000 / HZ;
+const UNIT = [100, 100, 2000, 2000];
+
+/* `log` is a list of [x, z, hx, hz] for each car. What is kept is how far each
+ * number is from where the two before it were taking it, which is nearly
+ * always one byte. */
+export function encode(log) {
+  const out = [];
+  for (const A of log) {
+    for (let j = 0; j < 4; j += 1) {
+      let a = 0;
+      let b = 0;
+      for (let i = 0; i < A.length; i += 1) {
+        const v = Math.round(A[i][j] * UNIT[j]);
+        const e = v - (i > 1 ? 2 * b - a : b);
+        let u = e < 0 ? -2 * e - 1 : 2 * e;
+        while (u > 127) {
+          out.push((u % 128) + 128);
+          u = Math.floor(u / 128);
+        }
+        out.push(u);
+        a = b;
+        b = v;
+      }
+    }
+  }
+  let s = '';
+  for (const c of out) {
+    s += String.fromCharCode(c);
+  }
+  return btoa(s);
+}
+
+function decode({ n, text }) {
+  const s = atob(text);
+  let at = 0;
+  return FIELD.map(() => {
+    const T = [];
+    for (let j = 0; j < 4; j += 1) {
+      const V = new Float64Array(n);
+      let a = 0;
+      let b = 0;
+      for (let i = 0; i < n; i += 1) {
+        let u = 0;
+        let m = 1;
+        let c = s.charCodeAt(at);
+        at += 1;
+        while (c > 127) {
+          u += (c - 128) * m;
+          m *= 128;
+          c = s.charCodeAt(at);
+          at += 1;
+        }
+        u += c * m;
+        const v = (u % 2 ? -(u + 1) / 2 : u / 2) + (i > 1 ? 2 * b - a : b);
+        V[i] = v / UNIT[j];
+        a = b;
+        b = v;
+      }
+      T.push(V);
+    }
+    return T;
+  });
+}
+
+/*
+ * `data` is film/ID.js's. What it returns is what ./driven.js does, for the
+ * same callers, and `loop`, how long it is till it comes round, ms.
+ */
+export function filmedOf(data, slots) {
+  const R = ring();
+  const { n } = data;
+  const loop = n * SPAN;
+  const cars = decode(data).map(([x, z, hx, hz], slot) => {
+    /* the road's height under it, and how far it has come */
+    const y = new Float64Array(n);
+    const gone = new Float64Array(n + 1);
+    const h = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };
+    for (let i = 0; i < n; i += 1) {
+      if (nearest(x[i], z[i], h.at, h) || nearest(x[i], z[i], -1, h)) {
+        y[i] = roadHeight(R, h.i, h.j, h.t, h.d);
+      } else {
+        y[i] = i ? y[i - 1] : 0;
+      }
+      const q = (i + 1) % n;
+      gone[i + 1] = gone[i] + Math.sqrt((x[q] - x[i]) * (x[q] - x[i]) + (z[q] - z[i]) * (z[q] - z[i]));
+    }
+    return { slot, x, z, hx, hz, y, gone, length: CAR.length, width: CAR.width, height: CAR.height };
+  });
+
+  function pose(c, clock, o) {
+    const laps = Math.floor(clock / loop);
+    const f = (clock - laps * loop) / SPAN;
+    const i = Math.min(n - 1, Math.floor(f));
+    const u = f - i;
+    const a = i ? i - 1 : n - 1;
+    const b = i + 1 < n ? i + 1 : 0;
+    const e = b + 1 < n ? b + 1 : 0;
+    /* a curve that goes through every one of them, and how fast along it */
+    const u2 = u * u;
+    const u3 = u2 * u;
+    const wa = (2 * u2 - u3 - u) * 0.5;
+    const wi = (3 * u3 - 5 * u2 + 2) * 0.5;
+    const wb = (4 * u2 - 3 * u3 + u) * 0.5;
+    const we = (u3 - u2) * 0.5;
+    const ga = (4 * u - 3 * u2 - 1) * 0.5 * HZ;
+    const gi = (9 * u2 - 10 * u) * 0.5 * HZ;
+    const gb = (8 * u - 9 * u2 + 1) * 0.5 * HZ;
+    const ge = (3 * u2 - 2 * u) * 0.5 * HZ;
+    const { x, z, y } = c;
+    o.on = true;
+    o.x = x[a] * wa + x[i] * wi + x[b] * wb + x[e] * we;
+    o.z = z[a] * wa + z[i] * wi + z[b] * wb + z[e] * we;
+    o.y = y[i] + (y[b] - y[i]) * u;
+    const vx = x[a] * ga + x[i] * gi + x[b] * gb + x[e] * ge;
+    const vz = z[a] * ga + z[i] * gi + z[b] * gb + z[e] * ge;
+    let hx = c.hx[a] * wa + c.hx[i] * wi + c.hx[b] * wb + c.hx[e] * we;
+    let hz = c.hz[a] * wa + c.hz[i] * wi + c.hz[b] * wb + c.hz[e] * we;
+    const m = 1 / Math.sqrt(hx * hx + hz * hz);
+    hx *= m;
+    hz *= m;
+    const dx = c.hx[a] * ga + c.hx[i] * gi + c.hx[b] * gb + c.hx[e] * ge;
+    const dz = c.hz[a] * ga + c.hz[i] * gi + c.hz[b] * gb + c.hz[e] * ge;
+    const speed = Math.sqrt(vx * vx + vz * vz);
+    o.hx = hx;
+    o.hz = hz;
+    const slow = speed < 1;
+    o.tx = slow ? hx : vx / speed;
+    o.tz = slow ? hz : vz / speed;
+    /* a turn about up, for a model built nose along -z */
+    const cs = -hz;
+    const w = Math.sqrt(Math.max(0, (1 + cs) / 2));
+    const q = Math.sqrt(Math.max(0, (1 - cs) / 2));
+    o.qx = 0;
+    o.qy = hx > 0 ? -q : q;
+    o.qz = 0;
+    o.qw = w;
+    o.vx = vx;
+    o.vy = (y[b] - y[i]) * HZ;
+    o.vz = vz;
+    o.speed = speed;
+    o.distance = laps * c.gone[n] + c.gone[i] + (c.gone[i + 1] - c.gone[i]) * u;
+    o.yawRate = (hz * dx - hx * dz) * m;
+    o.curvature = o.yawRate / (speed > 4 ? speed : 4);
+    /* how far round its tail is, as ./driven.js carries it */
+    o.slip = (o.tz * hx - o.tx * hz) / (1 + o.tx * hx + o.tz * hz + 1e-9);
+    return o;
+  }
+
+  const boxes = boxesOf(cars, pose, slots);
+  return {
+    ...boxes,
+    loop,
+    hits: data.hits,
+    /* Put away, all of them, while somebody from the room is driving here:
+     * their own page has none of these, so their car went through them. */
+    away: false,
+    poses(clock, out) {
+      for (let m = 0; m < out.length; m += 1) {
+        out[m].on = false;
+      }
+      if (this.away) {
+        return;
+      }
+      for (const c of cars) {
+        pose(c, clock, out[c.slot]);
+      }
+    },
+    seat(clock, x, y, z, out) {
+      return this.away ? 0 : boxes.seat(clock, x, y, z, out);
+    },
+  };
+}

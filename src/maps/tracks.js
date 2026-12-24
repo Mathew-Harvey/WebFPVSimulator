@@ -77,28 +77,28 @@ export const TRACKS = Object.freeze({
   ],
   drift: [
     {
-      id: 'drhoshi', map: 'drhoshi', name: 'Hoshizaka Drift Park', level: 'Easy', facts: ['540 m', '6 corners'], run: ['The Wall and the Bowl', 48, 330], line: 'Drop off the hill, throw it in past the wall and climb back up for another go. Start here.',
+      id: 'drhoshi', map: 'drhoshi', name: 'Hoshizaka Drift Park', level: 'Easy', facts: ['540 m', '6 corners'], run: ['The whole lap', 48, Infinity], line: 'Drop off the hill, throw it in past the wall and climb back up for another go. Start here.',
     },
     {
-      id: 'drkiri', map: 'drkiri', name: 'Kirigaoka Circuit', level: 'Medium', facts: ['1.0 km', '9 corners'], run: ['The Judged Run', 730, 1304], line: 'One long left at the end of the straight, then throw it the other way. The place to learn to link bends.',
+      id: 'drkiri', map: 'drkiri', name: 'Kirigaoka Circuit', level: 'Medium', facts: ['1.0 km', '9 corners'], run: ['The whole lap', 730, Infinity], line: 'One long left at the end of the straight, then throw it the other way. The place to learn to link bends.',
     },
     {
-      id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], run: ['The Full Run', 640, 1358], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',
+      id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], run: ['The whole lap', 640, Infinity], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',
     },
     {
-      id: 'drfuta', map: 'drfuta', name: 'Futamine Circuit', level: 'Hard', facts: ['2.1 km', '7 corners'], run: ['The Judged Run', 110, 760], line: 'Fast in, sideways round the hairpin by the moat, then a last right that never seems to end.',
+      id: 'drfuta', map: 'drfuta', name: 'Futamine Circuit', level: 'Hard', facts: ['2.1 km', '7 corners'], run: ['The whole lap', 110, Infinity], line: 'Fast in, sideways round the hairpin by the moat, then a last right that never seems to end.',
     },
     {
-      id: 'drmomi', map: 'drmomi', name: 'Momijisawa Circuit', level: 'Medium', facts: ['1.8 km', '13 corners'], run: ['The Judged Run', 270, 700], line: 'Half a kilometre flat out, a flick left, then hold it right round the hairpin and on into the maples.',
+      id: 'drmomi', map: 'drmomi', name: 'Momijisawa Circuit', level: 'Medium', facts: ['1.8 km', '13 corners'], run: ['The whole lap', 270, Infinity], line: 'Half a kilometre flat out, a flick left, then hold it right round the hairpin and on into the maples.',
     },
     {
-      id: 'drharbor', map: 'drharbor', name: 'Port Calista', level: 'Hard', facts: ['3.2 km', 'City streets'], run: ['The Arena Run', 2440, 2960], line: 'A wall on both sides, palms over your head, and a hairpin by the beach to finish.',
+      id: 'drharbor', map: 'drharbor', name: 'Port Calista', level: 'Hard', facts: ['3.2 km', 'City streets'], run: ['The whole lap', 2440, Infinity], line: 'A wall on both sides, palms over your head, and a hairpin by the beach to finish.',
     },
     {
-      id: 'drclay', map: 'drclay', name: 'Copper Hollow', level: 'Medium', facts: ['4.1 km', 'Red hills'], run: ['Down to the Bridge', 3440, 4070], line: 'Down the long straight between the pines, left and right through the dip, and up under the bridge.',
+      id: 'drclay', map: 'drclay', name: 'Copper Hollow', level: 'Medium', facts: ['4.1 km', 'Red hills'], run: ['The whole lap', 3440, Infinity], line: 'Down the long straight between the pines, left and right through the dip, and up under the bridge.',
     },
     {
-      id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], run: ['The Five Hairpins', 2620, 3440], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
+      id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], run: ['The whole road', 0, Infinity], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
     },
     {
       id: 'drift', map: 'drift', name: 'Drift Matsuri', level: 'Easy', facts: [], art: 'assets/gate/road-drift.jpg', line: 'Wide and fast, under the cherry trees.',
@@ -194,7 +194,7 @@ const YARD = { id: 'built', map: 'built', name: 'Hibari Yard' };
 export function listsOf(game) {
   const out = (TRACKS[game] || []).map((t) => ({
     id: LIST_OF[t.id] || t.id, map: t.map, name: t.name, part: t.run ? t.run[0] : '', track: t.id,
-    ...(t.run ? { run: `${t.id}:${t.run[1]}-${t.run[2]}` } : null),
+    ...(t.run ? { run: t.run[2] === Infinity ? `${t.id}:lap` : `${t.id}:${t.run[1]}-${t.run[2]}` } : null),
   }));
   return (game === 'drift' ? [...out, { ...YARD, track: YARD.id }] : out).map((l) => ({
     ...l, game, marks: JUDGED.includes(game), free: l.track === FREE[game] || l.track === YARD.id,

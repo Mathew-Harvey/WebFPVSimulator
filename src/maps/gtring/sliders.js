@@ -44,8 +44,10 @@ const WIDE = 78;
 const TIGHT = 19;
 const LEAST = 0.3;
 const MOST = 0.8;
-/* From nose to nose, m, and how much nearer the inside the chaser is. */
-const GAP = 6.6;
+/* From nose to nose, m, with how much longer that is for every m/s; and how
+ * much nearer the inside the chaser is. */
+const GAP = 5.6;
+const MORE = 0.06;
 const DOOR = 0.75;
 const NAMES = ['Kaito', 'Sumi', 'Rento', 'Noa', 'Daichi', 'Yui', 'Asahi', 'Mei'];
 /* Which car and which of its four paints, in the order they run. */
@@ -114,7 +116,7 @@ export const slidersOf = perRing((R) => {
       length += Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) + (b.z - a.z) * (b.z - a.z));
     }
     roads.push({
-      index: q, points, closed: true, element: `${R.id}-line-${q}`, lane: 0, reverse: false, length, modulePoints: points.length, line: null, slide, gone: R.gone || null,
+      index: q, points, closed: true, element: `${R.id}-line-${q}`, lane: 0, reverse: false, length, modulePoints: points.length, line: null, slide, gone: R.gone || null, after: q ? { road: 0, gap: GAP, more: MORE } : null,
     });
   }
   const vehicles = [];
@@ -124,10 +126,10 @@ export const slidersOf = perRing((R) => {
     for (const q of [0, 1]) {
       const k = g * 2 + q;
       const kit = KITS[k % KITS.length] % DRIFT_KITS;
-      const at = (from + (g * lap) / pairs - q * GAP) / R.length;
+      const at = (from + (g * lap) / pairs) / R.length;
       const element = `${R.id}-car-${k}`;
       vehicles.push({
-        slot: k, road: q, offset: (at - Math.floor(at)) * roads[q].length, topSpeed: TOP, lateral: LATERAL, drift: 1, length: 4.4, width: 1.84, height: 1.28, clearance: 0, kind: 'train', style: kitCar(kit)[0], variant: 1 + kitCar(kit)[1], seed: k + 1, element, name: NAMES[k],
+        slot: k, road: q, offset: (at - Math.floor(at)) * roads[0].length, topSpeed: TOP, lateral: LATERAL, drift: 1, length: 4.4, width: 1.84, height: 1.28, clearance: 0, kind: 'train', style: kitCar(kit)[0], variant: 1 + kitCar(kit)[1], seed: k + 1, element, name: NAMES[k],
       });
       riders.push({
         slot: k, group: g, number: k + 1, name: NAMES[k], car: kitCar(kit)[0], livery: kitCar(kit)[1], kit, element,

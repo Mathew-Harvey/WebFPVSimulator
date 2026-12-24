@@ -6,8 +6,9 @@
  * two dozen flat colours in the same outline, all of a square's in one mesh.
  * A square is one or the other, so nothing is worked out a tree at a time
  * and what a frame does is look at how far off some hundreds of squares are.
- * At a drift place, on Medium and High, the second one is the first one's own
+ * The second one is mostly not seen: what is drawn is the first one's own
  * picture (./crowns.js), and the flat colours are left to throw its shadow.
+ * Only a drift place on Low still draws them.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -195,7 +196,11 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
       }], material, low)[0].geometry));
     }
   }
-  const crowns = pictures && !low && Object.keys(shapes).length ? paintCrowns(pictures, Object.fromEntries(Object.entries(shapes).map(([kind, looks]) => [kind, looks.map((l) => l[0])])), { size: tier === 'high' ? 320 : 224, tall: TALL, anisotropy: tier === 'high' ? 4 : 2 }) : null;
+  const crowns = pictures && Object.keys(shapes).length ? paintCrowns(pictures, Object.fromEntries(Object.entries(shapes).map(([kind, looks]) => [kind, looks.map((l) => l[0])])), { size: { low: 160, medium: 224 }[tier] ?? 320, tall: TALL, anisotropy: tier === 'high' ? 4 : 2 }) : null;
+  if (crowns) {
+    /* (wet leaves are dark ones, near and far) */
+    crowns.material.color.copy(material.color);
+  }
   const paged = () => ({ pos: [], card: [], col: [], idx: [], n: 0 });
   const pagesOf = (c) => ({
     position: new THREE.Float32BufferAttribute(c.pos, 3), aCard: new THREE.Float32BufferAttribute(c.card, 4), color: new THREE.Float32BufferAttribute(c.col, 3),

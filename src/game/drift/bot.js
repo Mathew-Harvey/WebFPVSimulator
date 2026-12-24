@@ -73,6 +73,24 @@ export const HELPER = {
  * again, and until then is driven by the numbers above.
  */
 export const LEVELS = {
+  /* the whole laps, which is what a run is */
+  'drhoshi:lap 540': [[0.48, 0.9, 0.2], [0.6, 1.07, 0.2], [0.8, 1.2, 0.8]],
+  'drkiri:lap 1019': [[0.48, 0.9, 0.2], [0.6, 1.07, 0.2], [0.9, 1.13, 0.7]],
+  'drbowl:lap 708': [[0.48, 0.9, 0.2], [0.6, 0.88, 0.6], [0.84, 0.98, 0.8]],
+  'drfuta:lap 2121': [[0.58, 0.9, 0.3], [0.66, 0.98, 0.6], [0.84, 1.1, 0.9]],
+  'drmomi:lap 1757': [[0.42, 0.98, 0.3], [0.7, 0.98, 0.8], [0.84, 1.1, 0.9]],
+  'drclay:lap 4087': [[0.47, 1.05, 0.5], [0.66, 0.98, 0.6], [0.78, 1.01, 1]],
+  'drharbor:lap 3211': [[0.54, 0.88, 0.3], [0.6, 1.07, 0.2], [0.84, 0.98, 0.8]],
+  'drtoge:lap 3790': [[0.54, 0.88, 0.3], [0.6, 0.96, 0.5], [0.84, 1.1, 0.9]],
+  'gtring:lap 2574': [[0.5, 0.95, 0.4], [0.56, 0.94, 0.5], [0.84, 0.98, 0.8]],
+  'gtparco:lap 5789': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.78, 0.96, 1]],
+  'gtridge:lap 3596': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.84, 1.1, 0.9]],
+  'gtreiho:lap 4555': [[0.5, 0.95, 0.4], [0.66, 0.98, 0.6], [0.7, 1.16, 1.3]],
+  'gteifelgp:lap 5128': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.84, 0.98, 0.8]],
+  'gtmount:lap 6188': [[0.58, 0.9, 0.3], [0.62, 0.98, 0.8], [0.84, 1.1, 0.9]],
+  'gtardennes:lap 6993': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.78, 1.01, 1]],
+  'gtnuit:lap 13619': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.84, 1.1, 0.9]],
+  'gteifel:lap 20775': [[0.5, 0.95, 0.4], [0.56, 1.05, 0.8], [0.84, 1.01, 1]],
   'drift 731': [[0.42, 0.98, 0.3], [0.6, 1.07, 0.2], [0.9, 1.13, 0.7]],
   'dock 759': [[0.54, 0.88, 0.3], [0.6, 0.88, 0.6], [0.8, 1.2, 0.8]],
   'm:trk-1b4a7d00 292': [[0.5, 0.95, 0.4], [0.56, 0.94, 0.5], [0.8, 1.2, 0.8]],
@@ -443,7 +461,7 @@ const WAIT = 0.3;
  * it, some way back, and a long way back; how much less it hangs out a long way
  * back; and how much slower than it means to be it may be, m/s, and still pull
  * the lever, which would only cost it the car ahead. */
-export const CH = { see: 0.6, hard: 1.6, near: 1.1, mid: 0.06, far: 0.16, less: 0.75, slow: 0.8 };
+export const CH = { see: 0.9, hard: 2.5, near: 1.1, mid: 0.06, far: 0.16, less: 0.75, slow: 0.8 };
 
 export class DriftBot {
   constructor(course, plan, seed = 1) {
@@ -549,7 +567,11 @@ export class DriftBot {
       /* A long way back it hangs the car out less, which is how anybody closes
        * a gap: a car half way round is a slow one, and nobody is paid for an
        * angle that far behind. */
-      want *= 1 - CH.less * clamp((gap - 11) / 9, 0, 1);
+      /* Left further than that, by a wall or a spin, it drives the road by its
+       * own plan again: hurried all the way down a pass, one wall was twenty
+       * eight of them. */
+      const sees = 1 - clamp((gap - 34) / 14, 0, 1);
+      want *= 1 - CH.less * clamp((gap - 11) / 9, 0, 1) * sees;
       const turn = Math.sign(want);
       d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * 0.3;
       const room = gap - car.spec.length - S.gap;
@@ -558,7 +580,11 @@ export class DriftBot {
        * room is what will be left of it, not what there is */
       const left = room - Math.max(0, v - lv) * CH.see;
       const follow = Math.max(4, lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9));
-      pace *= CH.near + CH.mid * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1);
+      /* and hurried less where there is less road to be wrong on: a pass is six
+       * metres wide, and its fast bends are not for catching up in; nor while it
+       * is running wide of where it means to be */
+      const keeps = clamp((C.half - 2.6) / 1.4, 0.3, 1) * (1 - clamp((-turn * (on.d - d) - 1) / 1.4, 0, 1));
+      pace *= 1 + keeps * (CH.near - 1 + CH.mid * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1)) * sees;
       if (follow < pace) {
         /* how the plan loses speed is nothing to a car that is under it: at the
          * start of a short road, braking for its bend, it sat where it was */

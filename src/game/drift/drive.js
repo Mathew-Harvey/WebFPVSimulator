@@ -120,6 +120,9 @@ const DOWN_MS = 9000;
  * heard. All four games on the ground are held to that beside each other by
  * scripts/loud-check.js. */
 const LOUD = 0.33;
+/* and how much of itself the record is under them: the car and its tyres come
+ * first (../../render/music.js) */
+const UNDER = 0.5;
 const COUNT_MS = 3000;
 /* how often a room is told which car this is and what it has scored */
 const TELL_MS = 6000;
@@ -707,6 +710,9 @@ export class Drive {
     }
     if (this[slot]) {
       this[slot].dispose();
+    }
+    if (slot === 'sound' && audio.music && audio.music.setUnder) {
+      audio.music.setUnder(UNDER);
     }
     this[slot] = new CarSound(audio, { voice, redline, ...(slot === 'sound' ? { level: LOUD } : { lite: true, level: LOUD * 0.85 }) });
   }
@@ -3045,7 +3051,7 @@ export class Drive {
     H.cut = c.cut > 0 ? 1 : 0;
     H.gear = c.gear;
     H.v = c.speed;
-    H.howl = Math.max(W[2].load > 200 ? W[2].speed : 0, W[3].load > 200 ? W[3].speed : 0, (W[0].speed + W[1].speed) * 0.4);
+    H.howl = Math.max(W[2].load > 200 ? W[2].slide : 0, W[3].load > 200 ? W[3].slide : 0, (W[0].slide + W[1].slide) * 0.4);
     H.loose = W[2].kind === 'tarmac' ? 0 : 1;
     H.scrape = e.scrape || 0;
     H.pop = c.throttleAt < 0.1 && c.rpm > c.spec.redline * 0.55 && (c.boost > 0.25 || c.blow > 0.2);
@@ -3506,6 +3512,9 @@ export class Drive {
     this.group.removeFromParent();
     if (this.sound) {
       this.sound.dispose();
+      if (this.env.audio.music && this.env.audio.music.setUnder) {
+        this.env.audio.music.setUnder(1);
+      }
     }
     if (this.sound2) {
       this.sound2.dispose();

@@ -370,6 +370,7 @@ export class Drive {
     this.fx = dh.fxFor(this.lite ? 200 : 700);
     this.group.add(this.fx.group);
     this.fx.roads = dh.tyres ? () => dh.tyres().ground : null;
+    this.fx.digs = true;
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
     this.take = new Take(this);
@@ -2692,11 +2693,14 @@ export class Drive {
     const t = Math.tan((SIT_FOV / 360) * Math.PI);
     const across = t * (window.innerWidth / Math.max(1, window.innerHeight));
     const from = this.beside();
-    const r = clamp(SIT_LONG / ((1 - from) * 2 * across), 5.6, 11);
+    /* what stands off to one side of a lens is drawn longer than in the middle
+     * of it: without that the tail was under the page in a small window */
+    const off = across * from;
+    const r = clamp((SIT_LONG * (1 + off * off)) / ((1 - from) * 2 * across), 5.6, 11);
     C[0] = p[0] + Math.cos(a) * r;
     C[1] = p[1] + 0.55 + r * 0.14;
     C[2] = p[2] + Math.sin(a) * r;
-    const k = r * across * from;
+    const k = r * off * 0.95;
     C[3] = p[0] + Math.sin(a) * -k;
     C[4] = p[1] + 0.62;
     C[5] = p[2] + Math.cos(a) * k;
@@ -3225,7 +3229,8 @@ export class Drive {
     if ((h.pop || (e.car.limitT > 0 && e.car.throttleAt > 0.6)) && e.popT <= 0) {
       e.popT = 0.06 + 0.1 * Math.random();
       const [x, z] = body.pipe;
-      this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
+      /* down a hill the end of the pipe is high, and up one it is low */
+      this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.3 + p[P.pitch] * x - p[P.roll] * z, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
     }
   }
 

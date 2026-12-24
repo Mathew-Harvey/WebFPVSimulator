@@ -646,9 +646,7 @@ function pergola(B, R, K, ground, course, leg) {
           const z = last.p.z + (p.z - last.p.z) * u - p.hx * d;
           const long = 0.5 + 0.75 * Math.abs(e) + R.range(0, 0.25);
           const m = i % 3 ? 'dhWisteria' : 'dhWisteriaPale';
-          for (let q = 0; q < 3; q += 1) {
-            B.ball(m, x, y + 0.15 - (q + 0.5) * (long / 3), z, 0.2 - q * 0.05, 1.3 + long * 0.4);
-          }
+          B.ball(m, x, y + 0.15 - long / 2, z, 0.2, long / 0.4);
         }
       });
     }
@@ -905,7 +903,15 @@ function hall(B, R, K, ground, course, leg) {
       if (look.stalls) {
         /* a stall: a cloth to the floor, a board, boxes of what is sold */
         rect(['dhNorenIndigo', 'dhWhite', 'dhNorenRed'][Math.floor(pick * 3)], s, s + 2.0, d2 + 0.12, d3, base, top + 0.78, { name: 'stall' });
-        rect('dhTimber', s - 0.06, s + 2.06, d2 + 0.04, d3, top + 0.78, top + 0.84, { solid: false });
+        rect('dhTimber', s - 0.06, s + 2.06, sd > 0 ? d2 + 0.04 : d2, sd > 0 ? d3 : d3 + 0.08, top + 0.78, top + 0.84, { solid: false });
+        /* a second cloth hung in points over the first, and what is sold
+         * painted on it: a bare box of one colour reads as a crate */
+        const hem = ['dhWhite', 'dhNorenRed', 'dhYellow'][Math.floor(pick * 3)];
+        for (let k = 0; k < 5; k += 1) {
+          rect(hem, s + k * 0.4 + 0.02, s + k * 0.4 + 0.38, sd > 0 ? d2 + 0.1 : d2, sd > 0 ? d3 : d3 + 0.02, top + 0.6 - (k % 2) * 0.05, top + 0.78, { solid: false, fine: true });
+        }
+        const [sx, sz] = P(s - a + 1, sd > 0 ? d2 + 0.12 : d3);
+        B.prints.push({ c: [sx, sz], face: [-az * sd, ax * sd], print: ['fruit', 'flower', 'cup'][Math.floor(pick * 3)], y: top + 0.3, w: 0.42, h: 0.42, d: 0.012 });
         B.dress(() => {
           for (let k = 0; k < 3; k += 1) {
             const m = [['dhRed', 'dhLime', 'dhOrange'], ['dhYellow', 'dhRed', 'dhPurple'], ['dhOrange', 'dhLime', 'dhYellow']][Math.floor(pick * 3)][k];
@@ -916,10 +922,24 @@ function hall(B, R, K, ground, course, leg) {
           }
         });
       } else if (pick < 0.42) {
-        rect('dhWhite', s, s + 1.7, d2, d3, base, top + 0.62, { name: 'ice' });
-        rect('dhPlasterBlue', s + 0.12, s + 1.5, d2 + 0.1, d3 - 0.1, top + 0.62, top + 1.24, { name: 'ice' });
+        /* the catch on ice, in foam boxes: each has a lid that stands proud,
+         * a strap over it and the market's fish on the side the bikes pass,
+         * because a bare white block reads as a part nobody finished */
+        const foam = (m, s0, s1, e0, e1, y0, y1) => {
+          rect(m, s0, s1, e0, e1, y0, y1, { name: 'ice' });
+          rect('dhWhite', s0 - 0.03, s1 + 0.03, e0 - 0.03, e1 + 0.03, y1 - 0.15, y1 + 0.01, { solid: false, fine: true });
+          const mid = (s0 + s1) / 2;
+          for (const u of [-0.32, 0.32]) {
+            const c = mid + u * (s1 - s0);
+            rect('dhTeal', c - 0.035, c + 0.035, e0 - 0.04, e1 + 0.04, Math.max(y0, y1 - 0.62), y1 + 0.02, { solid: false, fine: true });
+          }
+          const [x, z] = P(mid - a, sd > 0 ? e0 : e1);
+          B.prints.push({ c: [x, z], face: [-az * sd, ax * sd], print: 'fish', y: y1 - 0.36, w: 0.4, h: 0.4, d: 0.012 });
+        };
+        foam('dhWhite', s, s + 1.7, d2, d3, base, top + 0.62);
+        foam('dhPlasterBlue', s + 0.12, s + 1.5, d2 + 0.1, d3 - 0.1, top + 0.62, top + 1.24);
         if (R.chance(0.6)) {
-          rect('dhWhite', s + 0.3, s + 1.1, d2 + 0.2, d3 - 0.2, top + 1.24, top + 1.8, { name: 'ice' });
+          foam('dhWhite', s + 0.3, s + 1.1, d2 + 0.2, d3 - 0.2, top + 1.24, top + 1.8);
         }
       } else if (pick < 0.8) {
         rect('dhTimber', s, s + 0.95, d2 + 0.1, d3 - 0.1, base, top + 0.6, { name: 'crates' });
@@ -998,9 +1018,25 @@ function hall(B, R, K, ground, course, leg) {
     const q = K.legBox(course, leg, dir < 0 ? a - 0.12 : b, dir < 0 ? a : b + 0.12, -2.1, 2.1);
     B.box(look.board, q.x0, y - 0.55, q.z0, q.x1, y + 0.55, q.z1, { name: `${look.name} board` });
     B.prints.push({ c: [c[0], c[1]], face: [ax * dir, az * dir], print: 'word2', y, w: 4, h: 1, d: 0.02 });
+    /* and its back, which is what a rider sees all the way through */
+    const back = P(dir < 0 ? 0 : L, 0);
+    B.prints.push({ c: back, face: [-ax * dir, -az * dir], print: 'send', y, w: 4, h: 1, d: 0.02 });
     for (const sd of [-1, 1]) {
-      const v = K.legBox(course, leg, dir < 0 ? a - 0.06 : b, dir < 0 ? a : b + 0.06, Math.min(sd * 2.4, sd * w), Math.max(sd * 2.4, sd * w));
-      B.box(sd > 0 ? 'dhNorenIndigo' : 'dhNorenRed', v.x0, eave - 1.7, v.z0, v.x1, eave - 0.1, v.z1, { solid: false });
+      /* in four widths on a rod, the way such a cloth is cut to walk through,
+       * and the house's crest across the middle two, seen from both ends */
+      const m = sd > 0 ? 'dhNorenIndigo' : 'dhNorenRed';
+      const s0 = dir < 0 ? a - 0.06 : b;
+      const wide = (w - 2.4) / 4;
+      for (let k = 0; k < 4; k += 1) {
+        const e0 = sd * (2.4 + k * wide + 0.03);
+        const e1 = sd * (2.4 + (k + 1) * wide - 0.03);
+        rect(m, s0, s0 + 0.06, Math.min(e0, e1), Math.max(e0, e1), eave - 1.7 - (k % 2) * 0.05, eave - 0.1, { solid: false });
+      }
+      rect('dhCedarDark', s0 - 0.02, s0 + 0.08, Math.min(sd * 2.3, sd * w), Math.max(sd * 2.3, sd * w), eave - 0.16, eave - 0.06, { solid: false, fine: true });
+      const m0 = P(s0 + 0.03 - a, sd * (2.4 + 2 * wide));
+      for (const f of [-1, 1]) {
+        B.prints.push({ c: m0, face: [ax * f, az * f], print: sd > 0 ? 'fish' : 'flower', y: eave - 0.92, w: 1.1, h: 1.1, d: 0.045 });
+      }
     }
   }
 }

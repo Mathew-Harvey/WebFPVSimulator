@@ -81605,7 +81605,8 @@ What there is now:
 - **What bends is what was hit.** `dents.js` has the hit's own height and way, so a roof goes down where it landed; parts come off
   through the same `loose.js` as the race cars' (0 on Low, 2 on Medium, 8 on High). It changes nothing in how the car drives.
   `src/game/drift/crashes.js` keeps the list, and the film plays it back bent bit for bit as it was live.
-- **`src/car/belly.js`**: a car that goes over shows its underneath, which it never had. Built the first time one goes over.
+- **`src/car/belly.js`**: a car that goes over shows its underneath, which it never had, and its tail is shut, which it was not:
+  the crowd showed through it. Built the first time one goes over.
 - **Friends' cars** roll and bend from what the wire says of them. A wire that hangs for half a second is not a crash.
 - **The chase camera** (`cams.js`): with a wall behind the car the lens came in to a metre from the middle, which is inside it. It
   goes up and over now, 2.2 m off a rolling car at the least. The sight asked of a circuit is of upright boxes, and a slanting

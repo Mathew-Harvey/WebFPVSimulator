@@ -192,17 +192,8 @@ export function drivenOf(traffic, slots) {
     }
     return o;
   }
-  const at = {};
-  const NEAR = 14;
-  const PER = 3;
   return {
     lap,
-    count: cars.length,
-    base: slots - 2 * PER,
-    slots: 2 * PER,
-    doubles: 9,
-    /* the lens asks the cars themselves how near they are (map.carGap) */
-    gapAt: () => Infinity,
     poses(clock, out) {
       for (let m = 0; m < out.length; m += 1) {
         out[m].on = false;
@@ -211,6 +202,24 @@ export function drivenOf(traffic, slots) {
         pose(c, clock, out[c.slot]);
       }
     },
+    ...boxesOf(cars, pose, slots),
+  };
+}
+
+/* How the craft meets cars that are placed by the clock, wherever `pose` has
+ * them (./filmed.js has its own): the two nearest of them as three boxes each,
+ * in the last of the module's slots. */
+export function boxesOf(cars, pose, slots) {
+  const at = {};
+  const NEAR = 14;
+  const PER = 3;
+  return {
+    count: cars.length,
+    base: slots - 2 * PER,
+    slots: 2 * PER,
+    doubles: 9,
+    /* the lens asks the cars themselves how near they are (map.carGap) */
+    gapAt: () => Infinity,
     seat(clock, x, y, z, out) {
       let n = 0;
       for (let q = 0; q < cars.length && n < 2 * PER; q += 1) {

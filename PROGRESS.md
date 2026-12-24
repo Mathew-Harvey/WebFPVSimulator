@@ -82032,3 +82032,54 @@ end early / in both car games i should be more obviouse how to turn assits up or
 wheel and pedals set up , i can't see it there like in the drift game. / fix all these push to test an di'll re try"
 
 Five threads have them: surf, bikes, menus, GT and drift. They join here and go to `test` in one push.
+
+## 2026-12-24: the race car's cockpit drawn again, and filmed races that are races
+
+The owner, 06:30Z: "in the gt racing the cock pit view is terrible, this should be much much beter like a proper manga cartoon not
+like roblox". 06:38Z: "when filming the gt race cars they are cliping through each other and overlapping not colliding or crashing
+as they should". 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the
+issues i pointed out, but then when you test , also putt a critical eye on like i have and generate your own improvements".
+
+**The cockpit.** It was boxes in one colour with beads for fingers. It is drawn on one sheet now (`src/game/gt/cockart.js`):
+gloves that close round the rim, a wheel with its lights, dials and a badge, the car's own colours on the cage, the door and the
+strip across the glass, a stitched dash, a switch panel, a road in the mirrors. All of it goes round, leans and lights as before.
+Six draws, as before. From the seat the gear and speed that were laid over the dash are small and in the corner, since the wheel
+has them. Looked at in all four cars, by day, at dusk and at night, on Low, Medium and High, at 1280x800, 1366x657, 1600x900 and
+1920x1080, with the wheel turned both ways. The mirrors are a painting and not what is behind: a real one draws the world twice.
+
+**Filmed races.** The cars a quad films ran on rails, each on a line of its own and blind to the others: on every one of the nine
+circuits some two of them were inside one another for 39 to 66 in every 100 moments. They are a recording of a real race now
+(`scripts/gt-film.js`, `npm run film:gt -- ID`, one file a circuit in `src/maps/gtring/film/`): the same cars, tyres, bots and
+contacts as a race that is driven, joined to itself so it goes round for ever. Inside one another: none, 0.06 m at the most. They
+race cleanly, lean on each other in the bends and a touch moves both. While a friend drives there, the recording is put away.
+**A change to the car, the tyres or the bots means the nine are recorded again.** What went wrong on the way: the join slid cars
+sideways in bends, three of them off the road, so it is laid along the way the car points and kept to the road.
+
+**What a critical eye found, and is put right.**
+- **The headlights lit nothing at night, on Medium and High.** Turn Light to Night in the garage and the road was dark on every
+  circuit that opens by day. A driven car has a pen of its own, a copy made when the seat is taken, and the lamps went on the
+  other one. The check was green because it draws on Low, which has no pen. It runs on High as well now, and fails on 9d233263
+  (road 34 to 34) and passes here (34 to 118).
+- One wheel on the grass threw up a single brown lump like a boulder. Dust waits for the wheel to stay there.
+- The far trees at the eight real circuits were eggs on sticks. They are the drawn pictures the free one has, on every tier.
+- The mark for a car alongside was a bare yellow strip, and is an arrow.
+- The name of a corner lay over the running order in a low window, and the plan of the track over the car in a square one.
+
+**A check changed, and argued for.** `check:gt` asked that the filmed cars "stay on the road" within 0.1 m. That was written for
+cars on rails, whose line was the road's own; a car that is raced uses the kerb and now and then puts two wheels past it. It asks
+now that none ever has all four off, 2 m past the edge, which is the racing rule. The widest of the nine is 1.32 m. Beside it there
+are new ones the rails would have failed: nobody goes through another, and they do race.
+
+**Left, and known.** A touch between two filmed cars has no sparks, dent or sound for the quad: the recording has the moments, but
+drawing them costs a draw and a hitch in flight, which is the owner's word. No person has driven it and no real graphics card has
+drawn it. Cars parked far off are plain boxes.
+
+CHECKS on this tree: minigames-check gt, gtwheel, gtfilm, gthours, gtload, gttrack, gtquad, gtcup, gtsound, gttouch, gtcrash and
+fit, all passed; lint:preload. `check:gt` on all nine passed with these recordings, before the last changes to dust, trees, lamps
+and page, none of which it can see. Not run: verify (no physics, module or build). lint:catalog, lint:nouns and lint:shell fail
+the same on the base.
+
+LATENCY: no rise found, by proxies, no graphics card here. From the seat: six draws as before, 8,134 triangles to 10,870 on Low and 13,768 on
+Medium and High; script a frame 0.2 to 0.3 ms before and after on all three. Filming from a quad: the cars' script is 4 to 16 us a frame, 4 to 14
+before, with no more draws. Trees: 4 to 8 in 100 fewer triangles, the same draws, the same time drawn in software. Loading a
+circuit takes 10 to 45 ms more. The lamps at night cost Medium and High what they were always meant to: they were not being drawn.

@@ -61,6 +61,7 @@ export class TrackFx {
      * on Medium */
     this.loose = new Loose(scene, { low: 0, medium: 2 }[quality] ?? 8);
     this.dust = new Map();
+    this.out = new Map();
     this.eye = null;
     this.turn = 0;
     this.stood = [0, 1, 2, 3].map(() => ({ kind: 'tarmac' }));
@@ -153,6 +154,13 @@ export class TrackFx {
     const stones = kind === 'gravel';
     const wide = body.wheel.width;
     let t = (this.dust.get(slot) || 0) - dt;
+    /* How long it has been off this time. A wheel dropped over the edge of
+     * the kerb and brought back throws turf up and leaves a rut: the cloud is
+     * for one that stays out there, or three puffs come out of it on their
+     * own and lie on the road like boulders. */
+    const o = this.out.get(slot) || this.out.set(slot, { at: 0, long: 0 }).get(slot);
+    o.long = this.clock - o.at < 0.12 ? o.long + dt : 0;
+    o.at = this.clock;
     let puffs = 0;
     for (let k = 0; k < 2; k += 1) {
       const w = W[2 + k];
@@ -183,7 +191,7 @@ export class TrackFx {
       }
       puffs += 1;
     }
-    if (v < 4 || !puffs) {
+    if (v < 4 || !puffs || o.long < (stones ? 0.08 : 0.3)) {
       this.dust.set(slot, Math.max(t, 0));
       return;
     }

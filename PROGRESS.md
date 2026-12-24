@@ -83985,3 +83985,7 @@ read of the same drawing, 1.8 times as fine (`MARKS` in
 src/maps/downhill/real/paint.js): no more work a pixel. Far off the cliff's
 drawing still takes over, so it does not turn into courses of brick. Low reads
 the cliff's at every distance and is as it was.
+
+**18:55Z, the bikes: a puddle under a grey sky.** On Plan du Loup a puddle was a white sheet lying on the track, seen in a still for the new covers:
+the water gave the sky back at its own full light, and the light line round its edge could not be told from it. Water gives back less than it is
+given and least from above, so it is darker now and more of its mud shows (`real/puddles.js`, the same work a pixel).

@@ -2437,8 +2437,14 @@ async function sceneDrive() {
     check('the film starts with a whole car and ends with the same bent one', crash.whole === 0 && crash.filmN === crash.n && crash.film === crash.live && crash.belly, JSON.stringify(crash));
     check('and the next run is in a whole one', crash.again);
     /* tandem: both halves and the verdict on the two of them */
+    await ev("const m = await import('/src/game/minievents.js'); window.__told = []; m.onMini((e) => { if (e.kind === 'battle') window.__told.push(e.win); }); return 1;");
     const one = JSON.parse(await ev(drive('battle')));
     check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));
+    /* ahead at half way was told as a battle won, and its trophy came up over
+     * the second run of one that was lost */
+    check('and half way is not a battle won', await ev(`${R} const was = r.score; const at = r.round; const say = (a, b) => { r.score = [[{ total: a[0] }, { total: a[1] }], b && [{ total: b[0] }, { total: b[1] }]]; r.round = b ? 1 : 0; return r.tally(); };
+      const half = say([42.3, 42]); const lost = say([42.3, 42], [9.8, 64.4]); const won = say([30, 40], [60, 41]); r.score = was; r.round = at;
+      return window.__told.length === 0 && !half.won && !half.last && !lost.won && lost.last && won.won;`));
     const led = await ev(`${R} return r.leading;`);
     /* a key in the first moments of a page is the end of the run's, not its answer */
     await sleep(400);

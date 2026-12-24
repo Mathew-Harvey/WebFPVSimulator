@@ -83358,3 +83358,18 @@ that ran without one.
 
 Latency: a mark every bend (eleven in 95 s on Hoshizaka) and two small drawings on the map's canvas; nothing each frame but one comparison.
 Checked: minigames-check drive 71, drivecircuit 18, lint:i18n, lint:preload.
+
+## 2026-12-24, drift, the night's eighth round: driven badly
+
+A battle lost, walls met, everything let go of, and the first second of the game looked at frame by frame.
+
+- A TROPHY FOR A BATTLE THAT WAS LOST. "Win a drift battle" was judged on each run of the two: 42.3 to 42.0 at half way gave it, over
+  the start of a second run that ended 52 to 106. It is by both runs now, the sum the results show (`tally()` in `drive.js`), and a
+  dead heat waits for the run that settles it. A check in minigames-check holds it.
+- THE CHASER WAS IN THE LENS: at two to four metres back, which is what it is there for, its roof was the bottom of the leader's
+  picture. The lens comes in ahead of its nose, and out again (`crowded()` in `cams.js`).
+- THE START GANTRY at Hoshizaka stood eight metres past the line, so its board and lattice, cut by the top of the picture, were the first
+  second of the game. Thirty metres now: the name is whole on the line and goes over at 65 km/h. The other seven have nothing there.
+- "Keep it sliding" is not said to a car rolling to a stop with nothing held. It asks for the gas.
+
+Latency: none of it is in the hands or the drawing beyond a few numbers a frame. Checked: minigames-check drive 72, drivecircuit 18.

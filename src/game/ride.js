@@ -338,6 +338,9 @@ export class Ride {
     this.lensAt = [0, 0, 0];
     this.pull = 1;
     this.camPos = null;
+    /* the trail a moment on, and the way from the rider to it */
+    this.onAt = { x: 0, y: 0, z: 0 };
+    this.way = [0, 0, 0];
     this.look = { yaw: 0, pitch: 0, roll: 0, sag: 0, sagV: 0, t: 0, ready: false };
     /* a room's: whoever is filming, by id, the one V has picked, and the
      * moment a round's gate drops, on performance.now()'s clock */
@@ -2136,7 +2139,8 @@ export class Ride {
     const wx = p.x - bx * back;
     const wy = p.y + 1.72 + 1.5 * tight - L.fall * back * 0.75;
     const wz = p.z - bz * back;
-    if (!this.camPos) {
+    const fresh = !this.camPos;
+    if (fresh) {
       this.camPos = [wx, wy, wz];
       this.tip = 0;
     } else if (!paused) {
@@ -2175,13 +2179,16 @@ export class Ride {
     cam[3] = p.x + bx * 2.5;
     cam[4] = p.y + 1.05 + L.fall * 1.3 - L.sag * jar * 0.5;
     cam[5] = p.z + bz * 2.5;
-    if (tight > 0.01 && this.onAt) {
-      /* and past them to the trail itself, which is lower than they are */
-      const to = this.onAt;
-      const k = 0.34 * tight;
-      cam[3] += (to.x - cam[3]) * k;
-      cam[4] += (Math.max(p.y - 3, Math.min(p.y + 1, to.y)) + 0.6 - cam[4]) * k;
-      cam[5] += (to.z - cam[5]) * k;
+    /* and past them to the trail itself, which is lower than they are. The
+     * lens comes round to it: a step in the trail there, or where the rider
+     * lands, was four degrees in one picture. */
+    const way = this.way;
+    const y = Math.max(p.y - 3, Math.min(p.y + 1, this.onAt.y)) + 0.6;
+    const k = 0.34 * tight;
+    for (let i = 0; i < 3; i += 1) {
+      const to = (i ? (i > 1 ? this.onAt.z : y) : this.onAt.x) - cam[3 + i];
+      way[i] = fresh ? to : way[i] + (to - way[i]) * (1 - Math.exp(-dt * 9));
+      cam[3 + i] += way[i] * k;
     }
   }
 
@@ -2189,12 +2196,12 @@ export class Ride {
    * from +x to +z: most of the way to where the trail is a second and a bit
    * on, and nothing for a bend too slight to hide its own way out. */
   swing(v, p) {
+    const at = (this.edit ? this.editS : this.model.s) || 0;
+    const q = pointAt(this.course, at + 4 + v * 0.75, this.onAt);
+    q.y = this.course.surf(at + 4 + v * 0.75);
     if (p.air || v < 1) {
       return this.look.swing || 0;
     }
-    const at = this.edit ? this.editS : this.model.s;
-    const q = pointAt(this.course, at + 4 + v * 0.75, this.onAt || (this.onAt = {}));
-    q.y = this.course.surf(at + 4 + v * 0.75);
     const dx = q.x - p.x;
     const dz = q.z - p.z;
     if (dx * dx + dz * dz < 9) {

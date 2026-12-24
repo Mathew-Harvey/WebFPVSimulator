@@ -38,6 +38,7 @@
 import * as THREE from 'three';
 import { celMaterial, outlineHull, updateCelTime } from './celmat.js';
 import { QUADS, RANGE, rng } from '../game/quadtrap.js';
+import { mergeStatic } from './trapmerge.js';
 
 /* How much fatter than its hit radius a quad is drawn. */
 const FAT = 2.2;
@@ -58,20 +59,70 @@ const KIND_COLOUR = {
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
+/* A painted sky: a deep blue at the top to a warm cream at the horizon, the
+ * way the comic's skies run. The sun is a disc in the world (see sunDisc). */
 function sky() {
   const c = document.createElement('canvas');
   c.width = 4;
   c.height = 256;
   const g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#5aa8ff');
-  grad.addColorStop(0.55, '#a9d8ff');
-  grad.addColorStop(0.82, '#fff0d2');
-  grad.addColorStop(1, '#ffe2b4');
+  grad.addColorStop(0, '#3f86f0');
+  grad.addColorStop(0.45, '#82c0ff');
+  grad.addColorStop(0.74, '#d6ecff');
+  grad.addColorStop(0.9, '#ffe9c4');
+  grad.addColorStop(1, '#ffd49a');
   g.fillStyle = grad;
   g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/* The grass, painted once: soft blotches of lighter and darker green, and
+ * a scatter of flowers. No hatching: the owner has said it was too much. */
+function grassTexture() {
+  const S = 1024;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const g = c.getContext('2d');
+  g.fillStyle = '#86b25c';
+  g.fillRect(0, 0, S, S);
+  const rand = rng(4242);
+  const blotch = (n, col, a, rmin, rmax) => {
+    for (let i = 0; i < n; i += 1) {
+      const x = rand() * S;
+      const y = rand() * S;
+      const r = rmin + rand() * (rmax - rmin);
+      for (const ox of [-S, 0, S]) {
+        for (const oy of [-S, 0, S]) {
+          const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+          gr.addColorStop(0, `rgba(${col},${a})`);
+          gr.addColorStop(1, `rgba(${col},0)`);
+          g.fillStyle = gr;
+          g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+        }
+      }
+    }
+  };
+  blotch(70, '120,168,70', 0.55, 60, 150);
+  blotch(60, '168,206,104', 0.5, 40, 120);
+  blotch(40, '96,140,62', 0.45, 30, 90);
+  /* Flowers: cream, sakura and amber dots, a few. */
+  const cols = ['#fff7e6', '#f4a6c0', '#ffc24a'];
+  for (let i = 0; i < 90; i += 1) {
+    g.fillStyle = cols[i % 3];
+    g.beginPath();
+    g.arc(rand() * S, rand() * S, 2 + rand() * 2.5, 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(26, 26);
+  t.anisotropy = 4;
   return t;
 }
 
@@ -81,40 +132,68 @@ function box(w, h, d, mat, x, y, z) {
   return m;
 }
 
+/* The way the sun lies: low, to the left of the line and a little downrange,
+ * so the houses are side lit and the shadows run toward the pilot's right. */
+const SUN_DIR = new THREE.Vector3(-0.78, 0.5, 0.38).normalize();
+
 export class TrapView {
   constructor() {
     this.scene = new THREE.Scene();
     this.scene.background = sky();
-    this.scene.fog = new THREE.Fog(0xdde8d6, 160, 560);
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 700);
+    this.scene.fog = new THREE.Fog(0xf0e4c8, 180, 600);
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 800);
     this.camera.rotation.order = 'YXZ';
     this.group = new THREE.Group();
     this.scene.add(this.group);
     this.scene.add(this.camera);
 
-    const sun = new THREE.DirectionalLight(0xfff0cf, 2.4);
-    sun.position.set(-60, 90, -30);
-    this.scene.add(sun);
-    this.scene.add(new THREE.HemisphereLight(0xbfe0ff, 0x6d7f4c, 1.15));
+    /* Lighting is most of the look: a warm low sun, a cool sky for the
+     * shade, and a shadow map over the field only. */
+    const sun = new THREE.DirectionalLight(0xffd9a0, 3.1);
+    sun.target.position.set(0, 0, 42);
+    sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 150);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = -78;
+    sc.right = 78;
+    sc.top = 78;
+    sc.bottom = -78;
+    sc.near = 20;
+    sc.far = 340;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.06;
+    this.scene.add(sun, sun.target);
+    this.sun = sun;
+    this.scene.add(new THREE.HemisphereLight(0xaed0ff, 0x7d8f4c, 0.95));
 
     this.mats = {
-      grass: celMaterial({ color: 0x86b25c, comic: 'ground' }),
-      grass2: celMaterial({ color: 0x74a14e, comic: 'ground' }),
+      grass: celMaterial({ color: 0xffffff, map: grassTexture(), key: 'trap-grass' }),
       pad: celMaterial({ color: 0xd8d2c4 }),
       line: celMaterial({ color: 0xfff7e6 }),
+      dirt: celMaterial({ color: 0xb9a57a }),
       wood: celMaterial({ color: 0xb5835a }),
+      woodDark: celMaterial({ color: 0x8a5e3c }),
+      woodLight: celMaterial({ color: 0xd2a173 }),
       roofRed: celMaterial({ color: 0xe0574f }),
       roofBlue: celMaterial({ color: 0x4f86e0 }),
       roofAmber: celMaterial({ color: 0xf2b84a }),
+      cream: celMaterial({ color: 0xfff1d6 }),
       dark: celMaterial({ color: 0x2a3140 }),
-      leaf: celMaterial({ color: 0x4f8f4a, comic: 'foliage' }),
+      leaf: celMaterial({ color: 0x5a9a4a, comic: 'foliage' }),
       leaf2: celMaterial({ color: 0x3f7a42, comic: 'foliage' }),
+      leaf3: celMaterial({ color: 0x74b25a, comic: 'foliage' }),
+      sakura: celMaterial({ color: 0xf6a9c4, comic: 'foliage' }),
+      sakura2: celMaterial({ color: 0xffc9db, comic: 'foliage' }),
       trunk: celMaterial({ color: 0x7a5238 }),
       hill: celMaterial({ color: 0x93b36a }),
       hill2: celMaterial({ color: 0x7e9e6b }),
+      hill3: celMaterial({ color: 0x6f9a78 }),
       cloud: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
+      cloudUnder: new THREE.MeshBasicMaterial({ color: 0xf3dcd0, fog: false }),
       steel: celMaterial({ color: 0x59606e }),
       stock: celMaterial({ color: 0x8a5a38 }),
+      orange: celMaterial({ color: 0xff8a3d }),
     };
     this.buildRange();
     this.buildQuads();
@@ -128,80 +207,189 @@ export class TrapView {
     this.time = 0;
   }
 
+  /* A cloud: flat white tops, a peach belly, so it has a lit side. */
+  cloud(x, y, z, sc, rand) {
+    const c = new THREE.Group();
+    c.position.set(x, y, z);
+    for (let k = 0; k < 5; k += 1) {
+      const r = (11 + rand() * 9) * sc;
+      const top = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 7), this.mats.cloud);
+      top.position.set((k - 2) * 15 * sc, rand() * 4 * sc, rand() * 8 * sc);
+      top.scale.y = 0.55;
+      c.add(top);
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(r * 0.96, 10, 7), this.mats.cloudUnder);
+      belly.position.set(top.position.x, top.position.y - r * 0.2, top.position.z);
+      belly.scale.y = 0.4;
+      c.add(belly);
+    }
+    c.lookAt(0, y, 0);
+    return c;
+  }
+
+  /* A broad leaf tree: a trunk and three overlapping puffs, two tones. */
+  roundTree(x, z, h, rand, blossom) {
+    const m = this.mats;
+    const t = new THREE.Group();
+    t.position.set(x, 0, z);
+    t.add(box(0.5 * (h / 8), h * 0.45, 0.5 * (h / 8), m.trunk, 0, h * 0.22, 0));
+    const tones = blossom ? [m.sakura, m.sakura2] : [m.leaf, m.leaf3];
+    for (let i = 0; i < 3; i += 1) {
+      const r = h * (0.3 + rand() * 0.1);
+      const p = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), tones[i % 2]);
+      p.position.set((rand() - 0.5) * h * 0.4, h * (0.55 + i * 0.12), (rand() - 0.5) * h * 0.4);
+      t.add(outlineHull(p, 1.05, INK));
+    }
+    return t;
+  }
+
+  pineTree(x, z, h, rand) {
+    const m = this.mats;
+    const t = new THREE.Group();
+    t.position.set(x, 0, z);
+    t.add(box(0.45 * (h / 8), h * 0.3, 0.45 * (h / 8), m.trunk, 0, h * 0.15, 0));
+    for (let i = 0; i < 3; i += 1) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(h * (0.38 - i * 0.08), h * 0.4, 7), rand() < 0.5 ? m.leaf2 : m.leaf);
+      cone.position.y = h * (0.42 + i * 0.22);
+      t.add(outlineHull(cone, 1.06, INK));
+    }
+    return t;
+  }
+
+  /* A trap house: boarded walls, a gabled roof with a chimney, a striped
+   * awning over the slot, the throwing arm, crates and a flag. */
+  trapHouse(h, i) {
+    const m = this.mats;
+    const roofs = [m.roofRed, m.roofAmber, m.roofBlue];
+    const g = new THREE.Group();
+    g.position.set(h.x, 0, h.z);
+    g.rotation.y = -h.x * 0.012;
+    /* Walls, as boards. */
+    const walls = new THREE.Group();
+    for (let b = 0; b < 8; b += 1) {
+      const board = box(0.4, 1.7, 3.2, b % 2 ? m.wood : m.woodLight, -1.4 + b * 0.4, 0.85, 0);
+      walls.add(board);
+    }
+    walls.add(box(3.3, 0.14, 3.3, m.woodDark, 0, 0.07, 0));
+    g.add(walls);
+    const hull = box(3.2, 1.7, 3.2, m.wood, 0, 0.85, 0);
+    outlineHull(hull, 1.035, INK);
+    hull.visible = true;
+    hull.material = m.wood;
+    hull.scale.setScalar(0.999);
+    g.add(hull);
+    /* The gable: a triangle extruded the length of the house. */
+    const tri = new THREE.Shape();
+    tri.moveTo(-2.1, 0);
+    tri.lineTo(2.1, 0);
+    tri.lineTo(0, 1.5);
+    tri.closePath();
+    const gable = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: 3.7, bevelEnabled: false }), roofs[i]);
+    gable.position.set(0, 1.72, -1.85);
+    g.add(outlineHull(gable, 1.03, INK));
+    g.add(box(0.5, 1.1, 0.5, m.woodDark, 1.0, 2.7, 0.6));
+    /* The slot and its awning, on the side facing the line. */
+    g.add(box(1.7, 0.7, 0.14, m.dark, 0, 0.95, -1.64));
+    for (let a = 0; a < 6; a += 1) {
+      const stripe = box(0.3, 0.06, 0.9, a % 2 ? m.cream : roofs[(i + 1) % 3], -0.75 + a * 0.3, 1.5, -2.0);
+      stripe.rotation.x = 0.35;
+      g.add(stripe);
+    }
+    /* The throwing arm, and a quad set in it, waiting. */
+    const arm = box(0.12, 0.12, 2.3, m.steel, 0.9, 0.85, -2.2);
+    arm.rotation.y = -0.25;
+    g.add(arm);
+    g.add(box(0.5, 0.1, 0.5, m.orange, 1.3, 0.93, -3.15));
+    /* Crates and a flag. */
+    g.add(outlineHull(box(0.7, 0.7, 0.7, m.woodLight, -2.3, 0.35, -1.0), 1.05, INK));
+    g.add(outlineHull(box(0.55, 0.55, 0.55, m.wood, -2.35, 0.97, -0.95), 1.05, INK));
+    g.add(box(0.07, 2.4, 0.07, m.steel, 1.5, 3.1, 1.4));
+    g.add(box(0.8, 0.45, 0.04, roofs[(i + 2) % 3], 1.92, 4.1, 1.4));
+    return g;
+  }
+
   buildRange() {
     const m = this.mats;
     const rand = rng(77);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(520, 40), m.grass);
+    const statics = new THREE.Group();
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(560, 48), m.grass);
     ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
     this.group.add(ground);
-    /* Mown stripes down the field, the way a range is kept. */
-    for (let i = -4; i <= 4; i += 2) {
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 170), m.grass2);
-      s.rotation.x = -Math.PI / 2;
-      s.position.set(i * 6, 0.02, 90);
-      this.group.add(s);
+    /* A worn dirt pad where people stand and a track down the middle. */
+    const dirt = new THREE.Mesh(new THREE.CircleGeometry(4.6, 28), m.dirt);
+    dirt.rotation.x = -Math.PI / 2;
+    dirt.position.set(0, 0.03, -1);
+    dirt.scale.set(1.5, 1, 1);
+    statics.add(dirt);
+    /* The firing line: five station pads, a painted line and a bench. */
+    for (let i = -2; i <= 2; i += 1) {
+      statics.add(box(2.4, 0.08, 2.4, i % 2 ? m.pad : m.cream, i * 2.7, 0.06, 0));
     }
-    /* The firing line: a concrete pad, a painted line, and a bench. */
-    this.group.add(box(14, 0.08, 6, m.pad, 0, 0.04, -1));
-    this.group.add(box(14, 0.09, 0.22, m.line, 0, 0.05, 1.7));
-    this.group.add(box(2.4, 0.5, 0.6, m.wood, -4.5, 0.3, -2.8));
-    this.group.add(box(0.2, 1.6, 0.2, m.wood, 6.6, 0.8, -1));
-    /* Trap houses. */
-    const roofs = [m.roofRed, m.roofAmber, m.roofBlue];
-    RANGE.houses.forEach((h, i) => {
-      const g = new THREE.Group();
-      g.position.set(h.x, 0, h.z);
-      const body = outlineHull(box(3.2, 1.7, 3.2, m.wood, 0, 0.85, 0), 1.03, INK);
-      g.add(body);
-      const roof = outlineHull(box(3.6, 0.3, 3.6, roofs[i], 0, 1.85, 0), 1.04, INK);
-      g.add(roof);
-      /* The throwing slot, a dark mouth on the side facing the line. */
-      g.add(box(1.5, 0.6, 0.12, m.dark, 0, 1.0, -1.62));
-      /* A flag. */
-      g.add(box(0.07, 2.4, 0.07, m.steel, 1.5, 2.7, 1.4));
-      g.add(box(0.7, 0.4, 0.04, roofs[(i + 1) % 3], 1.85, 3.7, 1.4));
-      this.group.add(g);
-    });
-    /* Trees in a ring, with a gap down the field where the quads fly. */
-    for (let i = 0; i < 130; i += 1) {
+    statics.add(box(14, 0.09, 0.2, m.line, 0, 0.1, 1.8));
+    statics.add(outlineHull(box(2.6, 0.5, 0.7, m.wood, -5.5, 0.3, -2.6), 1.04, INK));
+    statics.add(outlineHull(box(0.12, 1.7, 0.12, m.woodDark, 7.2, 0.85, -1), 1.04, INK));
+    statics.add(outlineHull(box(1.6, 0.9, 0.08, m.cream, 7.2, 1.7, -1), 1.04, INK));
+    RANGE.houses.forEach((h, i) => statics.add(this.trapHouse(h, i)));
+    /* A rope fence down both sides of the field. */
+    for (const sx of [-34, 34]) {
+      for (let z = 6; z <= 102; z += 6) {
+        statics.add(box(0.16, 1.1, 0.16, m.woodDark, sx, 0.55, z));
+        if (z < 102) {
+          statics.add(box(0.05, 0.05, 6, m.cream, sx, 0.95, z + 3));
+        }
+      }
+    }
+    /* Trees in a ring, a gap down the field. Broad leaf, pine and a few
+     * blossom, as the comic's parks have. */
+    for (let i = 0; i < 70; i += 1) {
       const ang = rand() * Math.PI * 2;
-      const r = 150 + rand() * 120;
+      const r = 58 + rand() * 150;
       const x = Math.sin(ang) * r;
       const z = Math.cos(ang) * r;
-      if (z > 30 && Math.abs(x) < 50) {
+      if ((z > 6 && Math.abs(x) < 40) || (Math.abs(x) < 20 && z > -10)) {
         continue;
       }
-      const h = 5 + rand() * 6;
-      const t = new THREE.Group();
-      t.position.set(x, 0, z);
-      t.add(box(0.6, h * 0.35, 0.6, m.trunk, 0, h * 0.17, 0));
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(h * 0.38, h * 0.85, 7), rand() < 0.5 ? m.leaf : m.leaf2);
-      cone.position.y = h * 0.6;
-      t.add(outlineHull(cone, 1.06, INK));
-      this.group.add(t);
+      const h = 6 + rand() * 6;
+      const roll = rand();
+      statics.add(roll < 0.2 ? this.roundTree(x, z, h, rand, true) : (roll < 0.62 ? this.roundTree(x, z, h, rand, false) : this.pineTree(x, z, h, rand)));
     }
-    /* Hills, far off, two tones. */
-    for (let i = 0; i < 9; i += 1) {
-      const ang = (i / 9) * Math.PI * 2 + 0.3;
-      const r = 420;
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(70 + rand() * 50, 14, 8), i % 2 ? m.hill : m.hill2);
+    /* Hills, far off, three tones. */
+    for (let i = 0; i < 10; i += 1) {
+      const ang = (i / 10) * Math.PI * 2 + 0.3;
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(70 + rand() * 50, 14, 8), [m.hill, m.hill2, m.hill3][i % 3]);
       hill.scale.y = 0.45;
-      hill.position.set(Math.sin(ang) * r, -6, Math.cos(ang) * r);
-      this.group.add(hill);
+      hill.position.set(Math.sin(ang) * 430, -6, Math.cos(ang) * 430);
+      statics.add(hill);
     }
-    /* Clouds: flat and white. */
-    for (let i = 0; i < 12; i += 1) {
-      const c = new THREE.Group();
-      const ang = rand() * Math.PI * 2;
-      c.position.set(Math.sin(ang) * 300, 90 + rand() * 40, Math.cos(ang) * 300);
-      for (let k = 0; k < 4; k += 1) {
-        const p = new THREE.Mesh(new THREE.SphereGeometry(14 + rand() * 10, 10, 6), m.cloud);
-        p.position.set(k * 16 - 24, rand() * 5, rand() * 8);
-        p.scale.y = 0.55;
-        c.add(p);
-      }
-      this.group.add(c);
+    this.group.add(statics);
+    mergeStatic(statics, { cast: true, receive: true });
+    /* Clouds are not merged: unlit and few. */
+    for (let i = 0; i < 9; i += 1) {
+      /* Most of them down the field, where the pilot looks. */
+      const ang = i < 6 ? (rand() - 0.5) * 2.6 : rand() * Math.PI * 2;
+      this.group.add(this.cloud(Math.sin(ang) * 320, 95 + rand() * 40, Math.cos(ang) * 320, 0.8 + rand() * 0.6, rand));
     }
+    /* The sun itself, a disc and a halo, where the light comes from. */
+    const sd = SUN_DIR.clone().multiplyScalar(520);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(20, 28), new THREE.MeshBasicMaterial({ color: 0xfff4c8, fog: false }));
+    /* The glow: a radial fade, so it has no edge to be cut by the screen. */
+    const gc = document.createElement('canvas');
+    gc.width = 128;
+    gc.height = 128;
+    const gg = gc.getContext('2d');
+    const gr = gg.createRadialGradient(64, 64, 4, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,236,170,0.75)');
+    gr.addColorStop(0.35, 'rgba(255,220,150,0.28)');
+    gr.addColorStop(1, 'rgba(255,220,150,0)');
+    gg.fillStyle = gr;
+    gg.fillRect(0, 0, 128, 128);
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(170, 170), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, fog: false, depthWrite: false }));
+    for (const o of [disc, halo]) {
+      o.position.copy(sd);
+      o.lookAt(0, 0, 0);
+      this.group.add(o);
+    }
+    halo.position.addScaledVector(SUN_DIR, 1);
   }
 
   /* A quad: frame, four arms, four props and a core, built once. */
@@ -243,6 +431,7 @@ export class TrapView {
       tail.frustumCulled = false;
       this.group.add(tail);
       tail.visible = false;
+      g.traverse((o) => { o.castShadow = true; });
       this.group.add(g);
       this.quadMeshes.push({
         g, body, core, halo, props, pm, tail, tailGeo, tailMat, kind: '', trail: new Float32Array(TAIL * 3), trailN: 0, spin: 0, tumble: 0, wasDown: false,
@@ -302,7 +491,7 @@ export class TrapView {
     g.add(fl);
     this.gunFlash = fl;
     this.gun = g;
-    g.scale.setScalar(0.55);
+    g.scale.setScalar(0.42);
     this.gunHome = new THREE.Vector3(0.16, -0.17, -0.42);
     g.position.copy(this.gunHome);
     this.camera.add(g);

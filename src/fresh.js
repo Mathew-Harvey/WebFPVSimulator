@@ -992,6 +992,7 @@
     'src/render/tracks.js',
     'src/render/trails.js',
     'src/render/trapfly.js',
+    'src/render/trapmerge.js',
     'src/render/trapview.js',
     'src/render/voice.js',
     'src/render/vram.js',

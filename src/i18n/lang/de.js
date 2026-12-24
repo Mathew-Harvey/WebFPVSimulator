@@ -2503,6 +2503,12 @@ export default {
 "asgq25": "Volle Größe",
 "ko8ozz": "Volle Größe: Das Bild wird mit jedem Pixel deines Bildschirms gezeichnet, 8,3 Millionen auf einem 4K-Bildschirm gegenüber etwa 2 Millionen bei Standardgröße. Das schärfste Bild und das schwerste: Eine langsamere Grafikkarte zeichnet jedes Bild später, und ein später gezeichnetes Bild ist Verzögerung vom Stick bis zum Bildschirm. Renderskalierung und automatische Grafik senken es weiterhin.",
 "ujdmu7": "Schärfer: mindestens 1440p, 3,7 Millionen Pixel, auf einem größeren Bildschirm. Schärfer als die Standardgröße bei etwa doppeltem Zeichenaufwand, ein Bild kann also auf einer leistungsschwachen Karte bis zu doppelt so lange dauern.",
+"8ht25c": "Er bremst, du lenkst.",
+"inxzhg": "Schnellere Gegner",
+"ci0qrk": "Langsamere Gegner",
+"177vyfg": "Bronze-Runde",
+"18zwqf1": "Silber-Runde",
+"1wpkmvy": "Gold-Runde",
 "1hoydon": "Standardgröße: Das Bild wird mit etwa 2 Millionen Pixeln gezeichnet, egal wie groß der Bildschirm ist, und dann gestreckt. Die geringste Verzögerung, auf einem 4K-Bildschirm aber weich. Schärfer und Volle Größe zeichnen mehr, das kostet Bildzeit und damit Verzögerung. Text und Menüs bleiben in beiden Fällen scharf.",
 "8gid2f": "Flüssigeres Bild: Schärfer",
 "nlj6tm": "Flüssigeres Bild: Standardgröße",
@@ -7509,5 +7515,8 @@ export default {
 "ynj9nn": "Hol eine Downhill-Medaille mit Fahrhilfen auf Manuell.",
 "u17r4v": "Hol 12 Punkte in einem Durchgang mit Fahrhilfen auf Manuell.",
 "6tuork": "Das war ein Drift. Stell Fahrhilfen auf Halbe Hilfe, wenn du mehr Winkel willst und die Punkte dafür.",
-"1jkvlmt": "Das hast du selbst gehalten. Stell Fahrhilfen auf Manuell, und alles gehört dir."
+"1jkvlmt": "Das hast du selbst gehalten. Stell Fahrhilfen auf Manuell, und alles gehört dir.",
+"81ybit": "Noch {0} bis Note {1}.",
+"1vz7qkv": "Am meisten ist in Kurve {0} zu holen: die Nase an den Pfosten auf der Innenseite.",
+"fkruj5": "Am meisten ist in Kurve {0} zu holen: das Heck über die rosa Farbe auf der Außenseite."
 };

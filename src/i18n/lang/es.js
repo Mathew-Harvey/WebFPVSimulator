@@ -2503,6 +2503,12 @@ export default {
 "asgq25": "Tamaño completo",
 "ko8ozz": "Tamaño completo: la imagen se dibuja con cada píxel de tu pantalla, 8,3 millones en una pantalla 4K frente a unos 2 millones en tamaño estándar. La imagen más nítida y la más pesada: una tarjeta gráfica más lenta dibuja cada fotograma más tarde, y un fotograma más tarde es retardo del stick a la pantalla. La escala de render y los gráficos automáticos aún pueden bajarla.",
 "ujdmu7": "Más nítida: al menos 1440p, 3,7 millones de píxeles, en una pantalla mayor que eso. Más nítida que el tamaño estándar por más o menos el doble de dibujo, así que un fotograma puede tardar hasta el doble en una tarjeta justa de potencia.",
+"8ht25c": "El coche frena, tú giras.",
+"inxzhg": "Rivales más rápidos",
+"ci0qrk": "Rivales más lentos",
+"177vyfg": "Vuelta de bronce",
+"18zwqf1": "Vuelta de plata",
+"1wpkmvy": "Vuelta de oro",
 "1hoydon": "Tamaño estándar: la imagen se dibuja con unos 2 millones de píxeles, sea cual sea el tamaño de la pantalla, y luego se estira para encajar. El menor retardo, y algo suave en una pantalla 4K. Más nítida y Tamaño completo dibujan más, lo que cuesta tiempo de fotograma y por tanto retardo. El texto y los menús se ven nítidos en ambos casos.",
 "8gid2f": "Imagen más fluida: Más nítida",
 "nlj6tm": "Imagen más fluida: Tamaño estándar",
@@ -7509,5 +7515,8 @@ export default {
 "ynj9nn": "Gana una medalla de descenso con las Ayudas en Manual.",
 "u17r4v": "Saca 12 en una manga con las Ayudas en Manual.",
 "6tuork": "Eso ha sido un derrape. Pon Ayudas en A medias cuando quieras más ángulo y los puntos que da.",
-"1jkvlmt": "Lo has sujetado tú. Pon Ayudas en Manual y será todo tuyo."
+"1jkvlmt": "Lo has sujetado tú. Pon Ayudas en Manual y será todo tuyo.",
+"81ybit": "{0} más para la nota {1}.",
+"1vz7qkv": "Donde más puedes ganar es en la curva {0}: pon el morro junto al poste de dentro.",
+"fkruj5": "Donde más puedes ganar es en la curva {0}: saca la trasera sobre la pintura rosa de fuera."
 };

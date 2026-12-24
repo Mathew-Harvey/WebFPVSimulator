@@ -60,6 +60,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-tyres { position: absolute; left: -58px; bottom: 6px; width: 40px; height: 70px; padding: 5px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; background: var(--k); border: 3px solid var(--p); box-shadow: 0 0 0 4px var(--k); box-sizing: border-box; }
 .gt-tyres i { background: var(--mint); border-radius: 2px; } .gt-tyres i.is-cold { background: #7fd0ff; } .gt-tyres i.is-warm { background: var(--amber); } .gt-tyres i.is-hot { background: #ff5a48; }
 .gt:not(.has-touch) .gt-dash.is-seat { transform: rotate(-2.5deg) scale(.6); transform-origin: 100% 100%; } .gt:not(.has-touch) .gt-dash.is-seat :is(.gt-gear, .gt-speed, .gt-revs, .gt-pedals) { display: none; }
+.is-watched > :is(.gt-dash, .gt-map, .gt-where, .gt-side) { visibility: hidden; }
 .gt-map { position: absolute; left: 26px; bottom: 24px; width: 214px; height: 150px; overflow: visible; }
 .gt-map path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .gt-map circle { stroke: var(--k); stroke-width: 2.5; }
@@ -384,6 +385,14 @@ export class Hud {
   }
 
   /* From the driver's seat, with its own screen lit, or from anywhere else. */
+  /* A shot nobody is driving in has no use for a rev counter. */
+  watched(on) {
+    if (this.away !== on) {
+      this.away = on;
+      this.race.classList.toggle('is-watched', on);
+    }
+  }
+
   seated(on) {
     if (this.seat !== on) {
       this.seat = on;
@@ -429,6 +438,13 @@ export class Hud {
       r.c.style.background = colourOf(colour);
     }
     this.flag(`m${i}`, r.r, 'is-me', me);
+  }
+
+  /* What was being said, not said over the next page or the next race. */
+  hush() {
+    this.callMs = Math.min(this.callMs, 1);
+    this.noteMs = Math.min(this.noteMs, 1);
+    this.deltaMs = Math.min(this.deltaMs, 1);
   }
 
   say(text, ms = 1300, tone = '') {

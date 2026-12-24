@@ -50,8 +50,10 @@ const CSS = `
 /* a finger wants more to press; and there Pause has two buttons beside it */
 @media (pointer: coarse) { .ac { top: 66px; right: max(12px, env(safe-area-inset-right)); } .ac button { min-width: 44px; min-height: 44px; } .ac button em { font-size: 22px; } .ac small { display: none; } }
 @media (max-height: 480px) { .ac { padding: 3px 6px 4px; } .ac span { display: none; } .ac b { min-width: 78px; font-size: 13px; } }
+/* in a room the room's chip has this corner (src/net/together.js): under it */
+.has-roomchip .ac { top: 152px; }
 /* a narrow window beside something else: over the dial, clear of the score */
-@media (max-width: 700px) and (orientation: portrait) { .ac { top: auto; bottom: 262px; } }
+@media (max-width: 700px) and (orientation: portrait) { .ac, .has-roomchip .ac { top: auto; bottom: 262px; } }
 @media (max-width: 700px) and (orientation: portrait) and (pointer: coarse) { /* over the thumb that steers: at the top there is no room left */ .ac { top: auto; right: auto; left: 12px; bottom: 196px; padding: 3px 6px 4px; } .ac span { display: none; } .ac b { min-width: 74px; font-size: 13px; } }
 `;
 

@@ -86,7 +86,7 @@ TONES.gteifelgp = { ...TONES.gteifel, tar: 0x85878b, pave: 0x9d9b97, turf: [0x6e
  * over (../../game/gt/cockart.js). */
 export function landOf() {
   const { turf, leaf, tar } = TONES[circuit().id] || TONES.gteifel;
-  return { turf: turf[0], leaf: leaf[0], tar };
+  return { turf: turf[0], leaf, tar };
 }
 
 /* The letters as a list the shader counts into. */

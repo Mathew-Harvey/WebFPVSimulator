@@ -15,6 +15,10 @@
  * or round, because it costs a run and nobody is asked to spend theirs. Who
  * never needed it is told of it at the end, on the card that says that is all.
  *
+ * AND THEN IT GOES. A move that is not made is up for eight seconds and leaves
+ * the top of the picture to the road; it is back as soon as it is begun, and
+ * now and then until it is learnt.
+ *
  * The card is the surf's own, by its own classes, and stands where the surf's
  * does. It is written to when the move, the hands or a step of the ring is
  * another, and with the lesson done there is none of it on the page.
@@ -44,6 +48,13 @@ const clamp = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
  * card does, s. */
 const SHOWN = 1.1;
 const BYE = 4.5;
+/* How long a move that is not being made stays up, s, and then how long the
+ * road has the top of the picture to itself before it is said again, and for
+ * how long. It is back at once when the move is begun, for the ring to fill. */
+const UP = 8;
+const AWAY = 26;
+const AGAIN = 6;
+const BEGUN = 3;
 /* How long one that asks for no driving stays up unanswered, s. */
 const TOLD = 9;
 /* How long whoever is stuck or round is offered the way back, s. */
@@ -286,6 +297,8 @@ export class Lesson {
     this.from = 0;
     this.gear = 0;
     this.told = 0;
+    this.seen = UP;
+    this.quiet = 0;
     this.up = false;
     this.down = false;
     this.ring = 0;
@@ -300,6 +313,12 @@ export class Lesson {
   /* Whether a move is one of this lesson's, with what is picked. */
   has(m, g) {
     return !(m.skip && m.skip(g)) && (!m.when || this.done.has(m.id) || this.now === m);
+  }
+
+  /* Whether there is a card to be read: a line that has been up for as long as
+   * it takes to read it twice is in the way of the road. */
+  get said() {
+    return Boolean(this.now) && (this.seen > 0 || this.tick > 0);
   }
 
   get over() {
@@ -399,6 +418,18 @@ export class Lesson {
       return true;
     }
     const r = m.made ? clamp(m.made(g, this, dt)) : 0;
+    if (r > this.ring + 0.01 && r > 0.06) {
+      this.seen = Math.max(this.seen, BEGUN);
+    }
+    if (this.seen > 0) {
+      this.seen -= dt;
+      this.quiet = 0;
+    } else {
+      this.quiet += dt;
+      if (this.quiet > AWAY) {
+        this.seen = AGAIN;
+      }
+    }
     /* up at once, and back down as slowly as a hand has it again */
     this.ring = r > this.ring ? r : this.ring + (r - this.ring) * Math.min(1, dt * 5);
     if (r >= 1) {
@@ -423,6 +454,7 @@ export class Lesson {
 
   /* The end of a run with some of it still to learn. */
   ran() {
+    this.seen = UP;
     this.P.lesson = (this.P.lesson || 0) + 1;
     if (this.P.lesson >= RUNS) {
       this.finish();
@@ -467,6 +499,10 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('pointerdown', at, { capture: true, passive: true });
 }
 
+/* Whether whoever is here got here by the keys or the mouse, and that since
+ * `at`. */
+export const byDesk = (at = -Infinity) => desk > at && performance.now() - desk < DESK_MS;
+
 /* What the player is holding, to be named on the card. A pad or a radio that
  * is there and a keyboard nobody has touched is the pad or the radio; whoever
  * pressed Drive with a key or the mouse is told the keys, though a pad is
@@ -480,7 +516,7 @@ export function handsNow(L, who, rig, touch, keyboard) {
   }
   if ((!who || who === 'keys') && !L.keyed) {
     if (L.desk === undefined) {
-      L.desk = performance.now() - desk < DESK_MS;
+      L.desk = byDesk();
     }
     return rig.pad.on ? (L.desk ? 'keys' : 'pad') : (keyboard ? 'keys' : 'radio');
   }
@@ -694,7 +730,7 @@ export class LessonCard {
 
   /* `cap(key)` names a key as it is on what they are holding. */
   show(L, g, cap, on = true) {
-    const m = on ? L.now : null;
+    const m = on && L.said ? L.now : null;
     const up = Boolean(m);
     if (this.up !== up) {
       this.up = up;

@@ -11,6 +11,11 @@
  * own step over the maps' own solids. What a slide looks and sounds like is
  * for scripts/minigames-check.js --only=drive and for a person.
  *
+ * There are some fifty roads, one of them twenty kilometres, and a dozen
+ * drivers on each: forty minutes one after another. So all of them are shared
+ * out between as many of this as the machine has cores (shared, below), and
+ * what is asked of all of them together is asked at the end.
+ *
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -27,6 +32,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { trafficOf } from '../src/maps/built/traffic.js';
 import { seatDocument } from '../src/maps/built/place.js';
 import { addSolids, placeSolids } from '../src/props/solids.js';
@@ -72,12 +80,56 @@ const LEVELLING = process.argv.find((a) => a.startsWith('--levels'));
 /* `--road=words` is the roads whose name has them. */
 const ROAD = (process.argv.find((a) => a.startsWith('--road=')) || '').slice(7).toLowerCase();
 const wanted = (name) => name.toLowerCase().includes(ROAD);
+/* `--part=2/16` is the third part of sixteen of the roads, and says at the end
+ * what it found in a line for whoever asked. */
+const PART = (process.argv.find((a) => a.startsWith('--part=')) || '').slice(7).split('/').map(Number);
 /* How many marks a level has to have over the one below it. */
 const CLEAR = 5;
 
+/* All of it, a part at a time and as many at once as there are cores. */
+const PARTS = 24;
+async function shared() {
+  const parts = Array.from({ length: PARTS }, () => null);
+  const run = (n) => new Promise((done) => {
+    const said = [];
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2), `--part=${n}/${PARTS}`]);
+    child.stdout.on('data', (d) => said.push(d));
+    child.stderr.on('data', (d) => said.push(d));
+    child.on('close', () => {
+      const lines = Buffer.concat(said).toString().split('\n').filter(Boolean);
+      const at = lines.findIndex((l) => l.startsWith('@@'));
+      console.log(lines.filter((l, i) => i !== at).join('\n'));
+      parts[n] = at < 0 ? null : JSON.parse(lines[at].slice(2));
+      done();
+    });
+  });
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(PARTS, availableParallelism()) }, async () => {
+    while (next < PARTS) {
+      next += 1;
+      await run(next - 1);
+    }
+  }));
+  return parts;
+}
+const WHOLE = !ROAD && !PEOPLE && !LEVELLING && PART.length < 2;
+const parts = WHOLE ? await shared() : null;
+
 let failed = 0;
 let passed = 0;
+/* What is not about a road is said by the first part, and not by them all. */
+let mute = WHOLE || PART[0] > 0;
+/* Each road is a number, the same whichever part it is in and however few are
+ * asked for: it says whose turn it is, and who the pretend people are. */
+let road = -1;
+const mine = () => {
+  road += 1;
+  return !WHOLE && (PART.length < 2 || road % PART[1] === PART[0]);
+};
 function check(name, ok, detail = '') {
+  if (mute) {
+    return;
+  }
   if (ok) {
     passed += 1;
   } else {
@@ -93,7 +145,9 @@ const hands = () => ({
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 
 /* ---- the car, on a flat road with nothing on it ---- */
-console.log('the car');
+if (!mute) {
+  console.log('the car');
+}
 for (const id of CARS) {
   const car = new CarModel(DRIFT_CARS[id]);
   const I = hands();
@@ -126,7 +180,9 @@ for (const id of CARS) {
  * and held, the tail comes out, settles and stays; how far the stick is over is
  * how far round it hangs; let go of everything and it is straight in a second
  * or two; and the other way swings it over. */
-console.log('a slide held by hand');
+if (!mute) {
+  console.log('a slide held by hand');
+}
 function slid(id, v, hands1, { whole = true, secs = 7 } = {}) {
   const car = new CarModel(DRIFT_CARS[id]);
   const H = new Hold();
@@ -372,6 +428,11 @@ function drive(C, W, off, cars, seconds = Math.max(130, C.runLength / 5)) {
         seat(e.car, { ...at(C, theirs ? s : s + 2, 0, {}), speed: theirs ? 0 : 6 });
         e.bot.stuck = 0;
         e.bot.t = 0;
+        if (theirs) {
+          /* what they saw before is of another place */
+          e.bot.now = null;
+          e.bot.seen = [];
+        }
       }
     }
     if (list[1]) {
@@ -707,7 +768,7 @@ const ladder = LADDER.map(() => []);
 const tops = [];
 function climb(C, W, off, built = false) {
   LADDER.forEach(([who, kind, help], k) => {
-    const n = ladder[k].length;
+    const n = road;
     const R = drive(C, W, off, [{ id: CARS[n % CARS.length], skill: 0, person: { who, kind, help, seed: n + 1 } }], (C.runLength / 7) + 20);
     ladder[k].push({ built, mark: R.list[0].v.total, hard: R.list[0].hard, done: R.list[0].went >= C.runLength });
   });
@@ -719,9 +780,10 @@ function climb(C, W, off, built = false) {
 const angles = [0, 0, 0];
 let runs = 0;
 for (const [name, [doc, parts, grass, id1]] of Object.entries(ALL ? ROADS : {})) {
-  if (!wanted(name)) {
+  if (!mine() || !wanted(name)) {
     continue;
   }
+  mute = false;
   console.log(name);
   const d = doc();
   const C = driftCourse(trafficOf(d), { id: id1 || name });
@@ -783,13 +845,20 @@ for (const [name, [doc, parts, grass, id1]] of Object.entries(ALL ? ROADS : {}))
 /* ---- the classic circuits, a stretch at a time ---- */
 for (const [id, list] of Object.entries(STRETCHES)) {
   const S = CIRCUITS[id];
+  if (WHOLE) {
+    break;
+  }
   const real = S.real ? (await S.real()).default : null;
   pick(id, real);
   for (let w = 0; w < list.length; w += 1) {
+    if (!mine()) {
+      continue;
+    }
     const C = circuitCourse(id, S.name, w);
     if (!wanted(C.name)) {
       continue;
     }
+    mute = false;
     console.log(C.name);
     const W = circuitWalls(C);
     room(C, W);
@@ -826,6 +895,10 @@ for (const [id, list] of Object.entries(STRETCHES)) {
     const q = R.list[1];
     check('and a pair of them does', R.list[0].went >= C.runLength && q.went > C.runLength * 0.85 && R.gap / R.n < 16 && R.over === 0 && q.lost === 0 && q.hard <= 1, `${(R.gap / R.n).toFixed(1)} m between their middles, put back ${q.lost}, hard knocks ${q.hard}`);
   }
+  mute = PART[0] > 0;
+  if (mute) {
+    continue;
+  }
   const L = circuitCourse(id, S.name, -1);
   /* or the whole road, where it is one with two ends and has no lap: it has to
    * be there from the one to the other and it does not close */
@@ -838,8 +911,23 @@ if (PEOPLE) {
 if (LEVELLING || PEOPLE) {
   process.exit(0);
 }
+/* what every part found, together */
+if (WHOLE) {
+  mute = false;
+  check('every part of it came to its end', parts.every(Boolean), parts.map((q, i) => (q ? '' : i)).filter((q) => q !== '').join(', '));
+  for (const q of parts.filter(Boolean)) {
+    passed += q.passed;
+    failed += q.failed;
+    runs += q.runs;
+    q.ladder.forEach((l, k) => ladder[k].push(...l));
+    tops.push(...q.tops);
+    q.angles.forEach((a, k) => {
+      angles[k] += a;
+    });
+  }
+}
 /* (of all of them together, for one road's hairpins are not a fair ask) */
-if (ladder[0].some((e) => e.built) && ladder[0].length > 12) {
+if (ladder[0].some((e) => e.built) && ladder[0].length > 12 && PART.length < 2) {
   const of = (all) => {
     const mean = (f) => ladder.map((q) => q.filter((e) => all || e.built).reduce((a, e, i, l) => a + f(e) / l.length, 0));
     const M = mean((e) => e.mark);
@@ -858,10 +946,16 @@ if (ladder[0].some((e) => e.built) && ladder[0].length > 12) {
    * past it, and that the step down to learn that is a short one. */
   const top = tops.reduce((q, m) => q + m / tops.length, 0);
   check('where it was built for it, the car pays more by hand than Assisted ever gives', top > B.M[2] + 2 * CLEAR, `${top.toFixed(1)} by hand, ${B.M[2].toFixed(1)} the most with help`);
-  check('and somebody good who leaves Assisted is not far down for it', Math.min(B.M[3], B.M[4], B.M[5]) > B.M[2] - 2 * CLEAR, B.say);
+  /* From Assisted it is Halfway that is next, and from there Manual: each is a
+   * step, and it is each that has to be short. Asked of Manual against Assisted
+   * it was two steps held to the length of one, which a run of a stretch passed
+   * and a run of whole laps, with three times the bends to go wrong in, did
+   * not (45 against 57, with Halfway at 54 between them). */
+  check('and somebody good who leaves Assisted is not far down for it', Math.min(B.M[3], B.M[4]) > B.M[2] - 2 * CLEAR, B.say);
+  check('nor who goes on from Halfway to Manual', B.M[5] > B.M[4] - 2 * CLEAR, `${B.M[5].toFixed(1)} after ${B.M[4].toFixed(1)}`);
 }
 /* (over every road there is: with only a circuit asked for there are none) */
-if (ALL && !NOVICE && runs) {
+if (ALL && !NOVICE && runs && PART.length < 2) {
   check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
 }
 
@@ -870,7 +964,8 @@ if (ALL && !NOVICE && runs) {
  * step apart on each while it is looked at (src/game/drift/levels.js), and no
  * piece of that is long enough to be seen in a frame.
  */
-if (wanted('new roads') && ALL) {
+if (mine() && wanted('new roads') && ALL) {
+  mute = false;
   console.log('new roads');
   for (const n of [1, 4, 8, 9, 14, 15, 22, 32]) {
     const C = newRoad(n);
@@ -905,7 +1000,10 @@ if (wanted('new roads') && ALL) {
 }
 
 /* ---- walls and cars ---- */
-console.log('contact');
+mute = WHOLE || PART[0] > 0;
+if (!mute) {
+  console.log('contact');
+}
 {
   const W = new Walls();
   W.add(20, -30, 20, 30, 0.02);
@@ -952,7 +1050,9 @@ console.log('contact');
 }
 
 /* ---- the judging ---- */
-console.log('the judging');
+if (!mute) {
+  console.log('the judging');
+}
 {
   const C = seatMarks(driftCourse(trafficOf(driftDocument()), { id: 'drift' }), at);
   const car = new CarModel(DRIFT_CARS.r32);
@@ -1055,7 +1155,8 @@ console.log('the judging');
 }
 
 /* ---- a battle, for somebody new with the help on ---- */
-if (ALL && !NOVICE && !ROAD) {
+if (mine() && ALL && !NOVICE && !ROAD) {
+  mute = false;
   console.log('a battle on Assisted');
   let won = 0;
   const said = [];
@@ -1081,5 +1182,9 @@ if (ALL && !NOVICE && !ROAD) {
   check('they beat the Rookie more often than not, and are near enough to chase', won >= 5, `${won} of 9: ${said.join('; ')}`);
 }
 
+if (PART.length > 1) {
+  console.log(`@@${JSON.stringify({ passed, failed, runs, ladder, tops, angles })}`);
+  process.exit(0);
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

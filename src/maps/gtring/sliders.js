@@ -95,18 +95,33 @@ function slideOf(R) {
   return out;
 }
 
+/* The two lines a pair runs, a car's middle on each, metres across from the
+ * road's own middle: the chaser a door's width nearer the inside while they
+ * slide. Theirs to drive, and ./rubber.js's to draw the marks of. */
+export const linesOf = perRing((R) => {
+  const slide = slideOf(R);
+  const across = [0, 1].map((q) => {
+    const D = new Float64Array(R.n);
+    for (let i = 0; i < R.n; i += 1) {
+      const most = R.half[i] - 1.15;
+      const d = R.lineD[i] - (slide[i] / MOST) * DOOR * (q ? 1 : -0.4);
+      D[i] = d > most ? most : (d < -most ? -most : d);
+    }
+    return D;
+  });
+  return { slide, across };
+});
+
 /* ./movers.js's answer for a drift place: `pairs` of them, spread round it,
  * the first coming at `from` when the map opens. */
 export const slidersOf = perRing((R) => {
-  const slide = slideOf(R);
+  const { slide, across } = linesOf();
   const { pairs = 3, from = R.startS } = circuit().slide || {};
   const roads = [];
   for (const q of [0, 1]) {
     const points = [];
     for (let i = 0; i < R.n; i += 1) {
-      const most = R.half[i] - 1.15;
-      let d = R.lineD[i] - (slide[i] / MOST) * DOOR * (q ? 1 : -0.4);
-      d = d > most ? most : (d < -most ? -most : d);
+      const d = across[q][i];
       points.push({ x: R.x[i] - R.hz[i] * d, y: roadHeight(R, i, (i + 1) % R.n, 0, d), z: R.z[i] + R.hx[i] * d });
     }
     let length = 0;
@@ -191,7 +206,7 @@ export function buildSliders({
     car.visible = false;
     group.add(car.root);
     return {
-      k, slot: r.slot, name: r.name, car, drawn: car, body: car.body, mesh: car.root, on: false, guest: -1, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, lift: 0, at: 0, pose: car.pose,
+      k, slot: r.slot, name: r.name, car, drawn: car, body: car.body, mesh: car.root, on: false, guest: -1, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, lift: 0, at: 0, far: false, pose: car.pose,
     };
   });
   const fx = new CarFx({
@@ -291,8 +306,12 @@ export function buildSliders({
       p[P.vx] = (hx * cs - hz * sn) * v;
       p[P.vz] = (hz * cs + hx * sn) * v;
       b.on = true;
+      /* one that is not to be seen (frame() below) is not posed, and is put
+       * right in the frame it comes back in */
       b.car.visible = true;
-      b.car.put(p, 1);
+      if (!b.far) {
+        b.car.put(p, 1);
+      }
       fx.from(b.k, p, B, dt);
     }
   }
@@ -386,6 +405,8 @@ export function buildSliders({
   };
 
   const FAR = low ? 260 : 460;
+  /* m behind the lens: past the length of a car's shadow at sundown */
+  const BEHIND = 25;
   return {
     group,
     bikes,
@@ -407,7 +428,9 @@ export function buildSliders({
       const s = DRIFT_CARS[movers.riders[Math.max(0, k) % movers.riders.length].car];
       return { voice: s.voice, redline: s.redline };
     },
-    frame(eye) {
+    /* `ahead` is the way the lens looks. One that is well behind it, or
+     * past where any is drawn, is not drawn and not posed. */
+    frame(eye, reach, ahead) {
       for (const b of bikes) {
         if (!b.on) {
           continue;
@@ -415,7 +438,13 @@ export function buildSliders({
         const dx = b.x - eye.x;
         const dz = b.z - eye.z;
         const d2 = dx * dx + dz * dz;
-        b.car.root.visible = d2 < FAR * FAR;
+        const front = dx * ahead.x + (b.y - eye.y) * ahead.y + dz * ahead.z;
+        const far = d2 >= FAR * FAR || front < -BEHIND;
+        if (b.far && !far) {
+          b.car.put(b.pose, 1);
+        }
+        b.far = far;
+        b.car.root.visible = !far;
         b.car.wheels.visible = d2 < 170 * 170;
         b.car.shade.visible = d2 < 130 * 130;
         b.car.shell.castShadow = !low && d2 < (tier === 'high' ? 80 * 80 : 50 * 50);

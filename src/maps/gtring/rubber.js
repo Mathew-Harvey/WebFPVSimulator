@@ -28,6 +28,7 @@
 
 import { circuit, perRing } from './course.js';
 import { rng } from '../northpole/frame.js';
+import { linesOf } from './sliders.js';
 
 /* How wide a road the picture holds, m, and how many places it has across. */
 export const ACROSS = 20;
@@ -114,6 +115,25 @@ export const rubberOf = perRing((R) => {
     const n = Math.round((s.n || 60) * tracks);
     for (let q = 0; q < n; q += 1) {
       slide(s);
+    }
+  }
+  /* and what the pairs that go round to be filmed (./sliders.js) leave under
+   * their own back tyres. They run the same two lines every lap, so their
+   * marks are drawn here with the rest and cost a frame nothing */
+  const L = linesOf();
+  for (const across of L.across) {
+    for (let y = 0; y < H; y += 1) {
+      const s = y / per;
+      const slip = at(L.slide, s);
+      const much = Math.min(1, Math.max(0, (Math.abs(slip) - 0.14) / 0.42));
+      if (much === 0) {
+        continue;
+      }
+      const d = at(across, s) + 1.3 * Math.sin(slip);
+      const cb = 0.785 * Math.cos(slip);
+      const k = (0.3 + 0.2 * Math.sin(s * 0.21) * Math.sin(s * 0.083)) * much;
+      touch(y, d - cb, 0.11 * wide, k);
+      touch(y, d + cb, 0.11 * wide, k);
     }
   }
   /* what everybody leaves, everywhere: a grey the width of a car where most

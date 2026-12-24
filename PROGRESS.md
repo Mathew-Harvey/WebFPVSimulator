@@ -83209,3 +83209,72 @@ Checked on the tree joined with the release branch: `check:ride` 567 over all te
 whose trees come into it on the way down, and that the clouds are over the sky), ridebreaks, rideedges, ridetouch, ridetrack, film, downhill,
 lesson-ride, lesson-ride-touch, and `together-shots --only=downhill`. rideedges failed once beside eleven others (a 50 ms frame) and passed
 alone. `npm run verify` was not run. Nobody has ridden it. Covers and teasers still show the sky without its clouds: shot again after round C.
+
+## 2026-12-24, drifting, the night's fourth round: the same picture for less
+
+Measured first, then only what could be measured was changed. No GPU here: all of it is the processor's time, or a picture drawn by
+the processor, and only a card can say what it comes to on one.
+
+- WHAT STANDS STILL ON A CIRCUIT IS NOT PLACED AGAIN FOR EVERY PICTURE. Of the 391 things in a drift place 203 never move, and on the
+  biggest race circuit 2462 of 2655, and each was worked out again each frame. Placing the scene: Eifelwald 0.319 to 0.009 ms, Mount
+  Banksia 0.113 to 0.016, Yamagiri Pass 0.036 to 0.016, Hoshizaka 0.017 to 0.014 on High. The race and the drift games both have it.
+- THE SEAT IS DRAWN FIRST. The cabin fills the lower half of the picture and was drawn after the trees, the crowd and the cars, which
+  were painted and then painted over. The world's pass from the seat, timed in turn with the old order in one page: 8 to 10 in 100 less
+  on Low over three runs (none at all on Kirigaoka, one run), 9 and 14 on High over two. Not one dot of the picture differs. The GT
+  thread's idea, from its own cabin. The same for the cars seen from behind was tried and gave nothing, so it is not in.
+- THE SCORE, THE SPEED AND THE ANGLE are made into words when they change and not with every picture: painting the HUD 0.093 to 0.073 ms.
+- LOADING: the picture of a track's ground is made with nothing thrown away on the way, 99 to 20 ms, and a car's skin welds its
+  corners by a number and not a string, 72 to 46. Every shape and every picture was hashed on five tracks and is the same.
+
+A frame's own script on Hoshizaka, two runs in turn with the last version, before the other games' newest work was joined: 3.17 to
+3.02 ms, 3.21 to 3.12. A small track gains little; the big race circuits are where it tells.
+
+Tried and left out: not asking for the shaders' logs while loading (the wait moves to the next call, 6.8 s either way), and the order of
+the cars.
+
+New checks: every still thing on nine race circuits, two drift tracks and a circuit two cars have been on is worked out by hand and held
+to where it is drawn (a moved wall and something hung under a still one were both caught), and the seat is before all it hides.
+
+What went wrong: the first timing of the seat's order said 30 in 100 on Low. Four more said 5 to 10. The first is not to be quoted.
+
+Latency: less, nowhere more. Checked with the numbers above.
+
+Checked: minigames-check drive 64, drivecircuit 18, gtload 36, gt 61. verify was not run.
+
+## 2026-12-24: GT, night round D: tyres in a hard stop, the seat first, a race begun at once, and less worked out twice
+
+HEARD. The release thread measured three seconds of full braking on the owner's machine: one decibel in all of it. A race car's tyres
+are now heard from 0.8 of their grip and all there at 1.22 (0.86 and 1.61 before), louder, with the engine a third down behind them and
+the squeal cut 13 times a second while the brakes let go and take again. Rendered offline from 51 m/s, full brakes, "Race car
+only" help, against 0.7 throttle just before: 1 to 4 kHz up 6.9, 4.2, 5.3 and 6.8 dB for the four cars, the whole of it up 1.9 to 3.4, peaks
+0.74 at most. An ordinary bend with grip to spare says as little as it did. The drift cars, which share the file, are not touched: all of
+it is behind `slick`. New in gtsound: the band, the bites, and the whole of it. "No tyre is ever heard with Full help" was not so in
+a simulated lap here (somewhere heard for 27 to 41% of it), so nothing was done about that alone.
+
+THE SEAT IS DRAWN FIRST, before the road it covers half of: the draws are the same. Drawn by the processor here, in turn, 5 to 6% less
+for a picture from the seat on High; on Low the middle of eight runs was level, so nothing is claimed there. No GPU timing.
+
+RACE PRESSED 0.2 s AFTER THE GARAGE OPENS stood still for 113 to 186 ms on that machine: eight programs of the seat linked in one frame. They
+are asked for on the garage's first picture now, all side by side, and a Race pressed before they are ready waits for them in the
+garage, 0.7 s at the very most. Another car's seat is let go only when the next has asked for the same programs. Not timed on a card yet;
+gtload holds the order of it.
+
+WORKED OUT ONCE. What stands still is not placed again for every picture: drift's thread had done the same to the same file an hour
+before, so theirs is kept, and the flags, fences, lamps, wire and ground are in its list too, with the 22 hidden cloud cards of every sky.
+The matrix walk is 0.031 ms a frame, 0.052 to 0.086 before (a busy machine). A long track's ground is made in 300 to 385 ms and not
+745 (Eifelwald), 160 to 180 and not 400 (Grande Nuit): the far squares are named by the points of the line and not asked of every
+one, and what is inside one is not given a height that is then written over. A hash of all that is laid out is the same for all 17 tracks.
+Tried and left out, because no saving could be measured: a quicker `nearest`, and a quicker copy of the drawn surfaces.
+
+RIVALS on the results: quicker is offered in the first three only, slower only past the middle of the field.
+HANDS: holding on to 95 degrees of wheel was tried and taken back, because an arm came within five degrees of the road
+(gtwheel says no more than seven, and the line was not moved).
+The eight teasers are filmed again with the night's skies and seat.
+
+LATENCY. Down, by proxies: no draw or pass more, less matrix work a frame, eight programs fewer in the first frame of a race. The sound adds
+no node.
+
+CHECKS on the joined tree: gtload, drivecircuit, gtshots passed. Before the join: gt, gtshots, gtload, gtwheel, gtcup, gttrack, gtfilm,
+gtsound, gtcrash, gttouch, gthours, gtquad, drivesound, fit, check:loud, lint:preload and lint:i18n passed. drivering fails twice (the Stretch
+row says "The whole lap" where it asks for a named one) and does so at 413e3187 too: with drift's thread. verify was not run, nor
+check:gt, for no car, tyre, rival or road changed.

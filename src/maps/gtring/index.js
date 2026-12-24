@@ -40,7 +40,6 @@
 
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
-import { uploadTraffic } from '../built/traffic.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sendAll } from '../../render/sendall.js';
 import { applyLook } from '../../render/look.js';
@@ -81,6 +80,7 @@ import { treeMeshes } from './trees.js';
 import { woodMeshes } from './woods.js';
 import { moversOf } from './movers.js';
 import { drivenOf } from './driven.js';
+import { filmedOf } from './filmed.js';
 import { venueWorks } from './venue.js';
 import { litCars } from './venuenight.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
@@ -339,7 +339,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   });
   const leaves = leafy();
   const leavesFar = leafy();
-  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, ...(V ? { square: V.square, ...set.woods.reach?.[tier], pictures: shell.renderer, tops: B.tops } : {}) }) : null;
+  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, pictures: V && low ? null : shell.renderer, ...(V ? { square: V.square, ...set.woods.reach?.[tier], tops: B.tops } : {}) }) : null;
   const woods = wood ? wood.group : new THREE.Group();
   woods.name = 'woods';
   if (!wood) {
@@ -428,14 +428,11 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.scene.add(cars.group);
   map.traffic = M.traffic;
   map.restKeepOut = null;
-  if (set.real) {
-    /* too long for the module's own roads: see ./driven.js */
-    map.driven = drivenOf(M.traffic, MOVER_SLOTS);
-    map.sails = map.driven;
-    map.uploadTraffic = () => ({ vehicles: map.driven.count, problems: [] });
-  } else {
-    map.uploadTraffic = (sim) => uploadTraffic(sim, M.traffic);
-  }
+  /* placed here by the clock, and not by the physics module: the race that was
+   * run for the camera (./filmed.js), or a drift place's pairs (./driven.js) */
+  map.driven = V ? drivenOf(M.traffic, MOVER_SLOTS) : filmedOf((await set.film()).default, MOVER_SLOTS);
+  map.sails = map.driven;
+  map.uploadTraffic = () => ({ vehicles: map.driven.count, problems: [] });
   map.chaseCars = () => [];
   map.poseCars = (prev, curr, alpha, now) => cars.place(prev, curr, alpha, now);
   map.carTick = (n, poses) => cars.emit(n, poses);
@@ -612,6 +609,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   };
   let asked = false;
   let gone = false;
+  let busyAt = -1e9;
   const clear = sightOf(parts, G);
   map.downhill = {
     /* which cars are driven here: the race's, or the drift cars
@@ -666,6 +664,14 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       cars.guestSweep(now);
       if (this.drifters) {
         this.drifters.sweep(now);
+      }
+      if (!V) {
+        /* a friend has the road: the race that is filmed is put away, and for
+         * a few seconds after, for one who is only changing cars */
+        if (cars.guests.some((g) => g.on) || (this.drifters && this.drifters.guests.list.some((g) => g.on))) {
+          busyAt = now;
+        }
+        map.driven.away = now - busyAt < 4000;
       }
     },
     drifters: null,

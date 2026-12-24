@@ -2259,7 +2259,9 @@ export class GtGame {
     cam[1] = p[P.y] + 1.35 + 0.25 * Math.sin(this.spinAt * 0.11);
     cam[2] = p[P.z] + dz * r;
     cam[3] = p[P.x];
-    cam[4] = p[P.y] + 0.62;
+    /* (lower in a window that is nearly square, where the plan of the track
+     * would lie over the half of it) */
+    cam[4] = p[P.y] + (window.innerWidth > window.innerHeight * 1.72 ? 0.62 : 1.14);
     cam[5] = p[P.z];
     this.useQuat = false;
     this.shift = 0.4;
@@ -2398,6 +2400,11 @@ export class GtGame {
       if (on) {
         dress(this.cockpit);
       }
+    }
+    /* its own screen says the gear and the speed, till the wheel is turned over
+     * it: on the glass they are small, and off the car's own name */
+    if (this.hud) {
+      this.hud.flag('seat', this.hud.dash, 'is-seat', on && this.cockpit.screen.visible);
     }
   }
 

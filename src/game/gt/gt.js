@@ -1352,7 +1352,8 @@ export class GtGame {
           c.wrong = 0;
           this.rescue(true);
         }
-        if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H) {
+        /* (not to someone who has just been into a wall) */
+        if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H && m.speed > 12 && Math.abs(c.d) < this.R.half[at.i]) {
           this.steerSaid = true;
           H.tell('Steer into the bends yourself to go faster', 3200);
         }

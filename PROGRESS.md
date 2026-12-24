@@ -84172,3 +84172,63 @@ check looks for the advice where it is now. `npm run verify` was not run. Nobody
 - **What went wrong**: I had only ever counted the smoke at speed, so a doubled
   cost in the first two seconds of every run went by for eight rounds. The count
   is taken from the line as well now.
+
+## 2026-12-24 18:45Z: the room pages and "Pick your quad" grow at 4K (asked by the release thread)
+
+- AT 4K "PICK YOUR QUAD" AND THE ROOM PAGES were small pages in the middle of large ones, on the way into every mini game (Film it, Drive with
+  friends). They grow by `--ui-k` like the rest: compared at 3840x2160 halved against 1920x1080, they match. What lies over a flight (chip,
+  banners, talk, overview, pit, standings) does not grow. A big screen's own rules in the room's stylesheet now stop at 1920 wide, so 1440p is
+  the 1080p page grown and not both. Faces and lettered titles on a page are painted finer to match.
+- THE PILOT MAKER'S LAST TAB, "Tag", was off the side at 1080p, 1440p, 900 and 720 with no scroll bar, so a mouse could not reach it. The tabs
+  draw in as their column narrows; all seven show from 390 wide up.
+- LEFT, SEEN: the map library (Fly solo's maps and the picker "Host a room" opens) is still its 1080p pixel size at 4K. It is the maps' own page
+  and not a room's.
+- Latency: none in flight. Page layout on a change of size; at 4K a face on a page is painted with four times the pixels, once, when the page
+  is drawn. The canvases over a flight are as they were.
+- Checked: together-shots gate, lobby, shelf pass; keys failed once ("reading 'skin'" after the tattoo step) and passed on a re-run.
+  minigames-check fit, menu, film pass; lint:preload, lint:i18n pass; lint:shell has the same 7 as before these changes.
+
+## 2026-12-24, 19:02Z: the night's twenty first version on `test`
+
+27b23dc5: GT rounds I to K, the drift's 19 and 20, the surf's round 7 with the last covers (board 435c4b1). CHECKS: verify 18 of 18 on 27b23dc5
+(check 1 cannot run) and on 3a629eee; on 27b23dc5 minigames-check surf, surffilm, surftouch, surfsave, rideloads, tracks, gtshots, gtfilm, gtcup, fit,
+driftbots, film, together-shots surfroom and drift, check:water, check:surf, check:surfsolids, check:lists, check:padnav; on 3a629eee also drive,
+drivetouch, drivecircuit, gt, gtsound, gtload, gttouch, together-shots gt, check:gt, check:filmed, check:venues, check:loud. LATENCY: a quad over
+a map with water asks how high the water is once every 60 ms, for the number on its screen. Ardennes with its spray is the same on the real card
+(GPU median within 0.02 ms on High and Medium), from the grid; behind rivals is still to be timed.
+
+## 2026-12-24, Every map: a digit on a quad's screen no longer restyles the page
+
+Found while the surf's seventh round was timed: flying a quad, the page spent five times as long on working out styles as on the game's own
+script. A trace named it. `html:has(...) .frame-top`, a rule for the pages of a mini game picked through the map cards, is asked of every page
+at all times, so the browser has to ask it again whenever anything arrives anywhere under html, and `textContent` makes a digit that changes
+an arrival. Each one, sixteen times a second, had the style of 118 things worked out again.
+
+- The rule stands behind a class that is on html only while such a game is picked (`is-gamepicking`, set where `is-gamepick` was).
+- `Ui.text` changes the text node there is, as it already did in the other languages, and does not put a new one in.
+- `lint:boot` reads the page and the modules for a rule that asks html, body or #ui ":has()" with no class before it, and fails on the old page.
+
+Latency: DOWN, on every map and every preset. On Low, 640 by 360, 400 frames, by the page's own counters: style 0.35 ms a frame to 0.02, the
+main thread's whole work 2.74 to 2.24 ms at Ryujin Point (three runs before, two after) and 2.36 to 2.09 in the town (one of each). The rule by itself is
+0.35 to 0.03, so the other games' screens have it too. No GPU here, but this is not the GPU's work: it is on the thread that reads the sticks.
+
+Checked: `minigames-check` menu, frontdoor, goats, ribbon, dogfight, touch, fit, surffilm (one line of surffilm, a wait of three seconds, ran
+out with two browsers up and passed alone), lints boot 11, preload, quality, frame, reset, i18n. `npm run verify` was not run.
+
+## 2026-12-24, 18:58Z: GT, night round L: scrapes that never arrived, the mountain over the first bend, and half a sky not drawn
+
+- SCRAPES WENT MISSING. The paint of a car that is hit is sent up a patch at a time (`src/car/dents.js` send). When the renderer had that paint in
+  its first place already it left its hand on whatever other place it last used, so the patch went into another picture, or nowhere with a warning
+  nobody read. The hand is put on the first place before anything is asked. The drift cars have the same file, so theirs are mended too. The new
+  check in `minigames-check` gtcrash counts where every patch goes: none of 4 on the paint on the base, all now.
+- A RACE WITH FOUR HARD HITS, A CHANGE OF SEAT AND THE FILM on all nine circuits, at High and Medium, to hear what the card complains of: nothing now.
+- RYUSEI'S MOUNTAIN was the very colour of the clouds behind it from the first bend, haze and cloud both cream with the sun behind. The air there is a
+  little clearer (fog far 1.7 to 2.5 of the track's own, `SKIES.gtring`): rock is rock, and still pale.
+- "STEER INTO THE BENDS YOURSELF" was said to somebody who had just hit a wall. It waits until the car is on the road and going.
+- CLOUDS go all the way round the sky and all of them were drawn: 32 of about 200 thousand triangles on Low. Only the heaps in view are now, with the
+  surf's own `skyInView`. The same picture with all of them and with those in view, six headings on three circuits: not a pixel of sky differs.
+
+Latency: down a little on every setting: about 26 thousand triangles fewer a frame on Low and 30 on High, no draw more but a run or two within one. A
+proxy, no GPU here. The rest is none: one word to the card per scrape sent, two comparisons in the tip.
+Checked on the tree joined with the release branch: `minigames-check` gtcrash (one new), gtshots (one new), gtload (one new on eleven tracks), gthours,
+gtfilm, gtquad, drive, `lint:preload`. Not run: `npm run verify`.

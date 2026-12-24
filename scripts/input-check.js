@@ -2027,18 +2027,16 @@ async function keyboardPage(page) {
    *    Both halves: the spring now lands on the measured hover, and the
    *    pilot can choose a throttle that does not spring at all.
    * ------------------------------------------------------------------ */
-  /* The front page's whoop card says its pack the way the five inch's
-   * says 6S. See 8b below for the OSD. The cards' fact pills went on
-   * 2026-10-20 (no pills, the picture takes the room), so it is the blurb
-   * that says it now. */
+  /* Neither of the front page's cards says the other's pack. They named
+   * 1S and 6S till units left what a player reads (0fbcacea). */
   const whoopCard = await ev(`ui.firstRun = false; ui.craftGate = true; ui.show('title'); ui.turnGate('solo');
     const it = ui.items().find((x) => x && x.card === 'race-whoop65');
     const five = ui.items().find((x) => x && x.card === 'race-5inch');
     const out = JSON.stringify({ whoop: it && it.blurb, five: five && five.blurb });
     ui.craftGate = false;
     return out;`).then(JSON.parse);
-  check('the front page whoop card says 1S, as the five inch card says 6S',
-    /\b1S\b/.test(whoopCard.whoop || '') && !/\b6S\b/.test(whoopCard.whoop || '') && /\b6S\b/.test(whoopCard.five || ''),
+  check('the front page cards are there, and neither says the other quad\'s pack',
+    Boolean(whoopCard.whoop) && Boolean(whoopCard.five) && !/\b6S\b/.test(whoopCard.whoop) && !/\b1S\b/.test(whoopCard.five),
     JSON.stringify(whoopCard));
 
   /* A browser that CAN show a radio, with none plugged in, is told what it

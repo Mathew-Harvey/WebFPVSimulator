@@ -1279,7 +1279,7 @@ async function sceneRideEdges() {
       await tap('ArrowDown', 'ArrowDown', 40);
     }
     check('and Ride again is one of them', await pick() === 'Ride again', await pick());
-    /* the shared page's order: Ride again, Set up, the film, the way out */
+    /* the shared page's order: Ride again, Film it, Set up, the film */
     for (let k = 0; k < 3 && await pick() !== 'Watch your film'; k += 1) {
       await hold({ steer: 1 });
     }
@@ -3333,7 +3333,9 @@ async function sceneSurf() {
     const lit = () => ev("const b = document.querySelector('.surf-res .is-pick'); return b ? b.textContent : '';");
     check('a pad is on Surf again first', await lit() === 'Surf again', await lit());
     await hit(15);
-    check('and one along is the set up page', await lit() === 'Set up', await lit());
+    check('and one along is Film it', await lit() === 'Film it', await lit());
+    await hit(15);
+    check('then the set up page, on the row under them', await lit() === 'Set up', await lit());
     await hit(15);
     check('and the next is the film', await lit() === 'Watch your film', await lit());
     await page.tap('KeyG');

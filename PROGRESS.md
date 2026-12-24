@@ -82205,3 +82205,9 @@ Done:
 
 Latency: no change to the flight loop or the input path. Labels, CSS and one class toggle when the OSD's state
 changes.
+- A pad or keys on the results: right from "Film it", at the end of the first row, stopped there, where the full
+  width go button before it had walked on. At a row's end right and left now go on as the page reads
+  (`walkWay` in src/ui/padkeys.js). Found by `minigames-check --only=film`.
+
+Checks: `minigames-check --only=ride,drive,film,gt,gtfilm,gttouch,menu,afterpause,driftbots,downhill,gtquad,surffilm,surf,surfsave,surftouch`
+passed, and `overpause,fit,ridetouch,drivetouch` passed in the run before the pad fix.

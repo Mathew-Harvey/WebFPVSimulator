@@ -83600,3 +83600,20 @@ Checked on the tree joined with the release branch: `check:downhill` 253, `ride-
 `check:crowd`, `lint:quality`, `lint:preload`, `minigames-check` ride, rideloads, ridebreaks, rideedges, ridetouch, ridetrack, film,
 downhill, lesson-ride, lesson-ride-touch, `together-shots --only=downhill`; `check:ride` 567 over all ten just before the join, and 104 with
 its four new ones on Sakamichi Steps after. `npm run verify` was not run. Nobody has ridden it.
+
+## 2026-12-24, 16:39Z: the night's seventeenth version on `test`: bikes, GT, drift and menus together
+
+Joined at 15e9128f: the menus' round 5 (8c8b62fc), the bikes' round C part one (ce2abd46), drift's rounds 9 and 10 (8653d089), GT's
+round D (7a524695). Mine: on a phone the ride's results had to be scrolled by 3 to 7 pixels after the join, because "Add your flag" is
+wider than "No flag" and "Post when it answers" beside it went to two lines; the two are a size smaller there. `check:lists` looked for Try
+again among the small buttons, and it is the page's big one now.
+
+CHECKS. On 15e9128f: verify 18 of 18 (check 1 cannot run, no emcc), check:gt, filmed, venues, lists, loud, driverview; minigames-check
+drive, drivering, drivetouch, drivecircuit, driftbots, gt, gtsound, gtfilm, gtcrash, gtload, gtwheel, gttrack, gttouch, gtcup, gtshots, menu,
+tracks, fit, film; together-shots drive, gt, drivecircuit. On dcbd2eb3, without GT and drift's last: check:ride, downhill, crowd, logos, rides,
+achievements; minigames-check ride, rideedges, rideloads, ridetrack, ridebreaks, lesson-ride, downhill, surffilm, afterpause, overpause, gtquad,
+frontdoor; together-shots downhill, host. ridetouch failed there and passed with the fix above. together-shots door fails beside others and
+passes alone, as before.
+
+LATENCY: as each entry above. OPEN: the bikes' patches of sun are said to take 1 to 4 percent of a Medium frame in software drawing, which
+Medium may not pay; their thread is winning it back.

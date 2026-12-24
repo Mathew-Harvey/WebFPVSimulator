@@ -38,6 +38,7 @@ import { uploadTraffic } from '../src/maps/built/traffic.js';
 import { courseOf, pointAt, legAt, takeCourse } from '../src/maps/downhill/course.js';
 import { takeGround } from '../src/maps/downhill/ground.js';
 import { realCourse } from '../src/maps/downhill/real/course.js';
+import { paintRange } from '../src/maps/downhill/real/peaks.js';
 import { sightOf } from '../src/maps/downhill/sight.js';
 import { Tumble } from '../src/maps/downhill/tumble.js';
 import { LEAD, REST, RIDERS, WHO, ridersOf } from '../src/maps/downhill/riders.js';
@@ -348,6 +349,26 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     }
   }
   check('nothing solid stands where the riders ride', hit === '', hit);
+  if (a.I.range) {
+    /* the picture at the end of the valley: a skyline that is one, whole from
+     * foot to top, and as light as it is dark or there is no shape in it */
+    const [W, H] = [512, 128];
+    const { data, top } = paintRange(a.I.range, W, H);
+    let holes = 0;
+    const seen = [];
+    for (let i = 0; i < W; i += 1) {
+      for (let q = 0; q < top[i] * H; q += 1) {
+        const k = (q * W + i) * 4;
+        holes += data[k + 3] === 255 ? 0 : 1;
+        seen.push(data[k] + data[k + 1] + data[k + 2]);
+      }
+    }
+    const high = Math.max(...top);
+    const mean = seen.reduce((v, k) => v + k, 0) / seen.length;
+    const lit = seen.filter((v) => v > mean + 25).length / seen.length;
+    const dark = seen.filter((v) => v < mean - 25).length / seen.length;
+    check('the high range is painted whole, under the top of its sheet, in light and in shade', holes === 0 && high > 0.8 && high < 0.995 && lit > 0.15 && dark > 0.15, `top ${high.toFixed(2)}, ${(lit * 100).toFixed(0)} in 100 light and ${(dark * 100).toFixed(0)} dark, ${holes} holes`);
+  }
   if (spec) {
     /* its boards are turned to a trail that runs any way it likes, so what is
      * behind one is a row of small boxes: they were looked at instead */
@@ -377,6 +398,10 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
   const sees = sightOf([rail, trunk, crown, wall], { floor: () => 0 });
   check('a lens sees past a rail, and through the corner of the box round one', sees([-1, 1.5, 1], [4, 1.5, 2]) && sees([0.2, 1.5, 2.8], [1, 2.5, 2.5]));
   check('and not through a trunk, a wall or a crown, and past the side of each', !sees([8, 1.5, 0], [12, 1.5, 0]) && sees([8, 1.5, 0.5], [12, 1.5, 0.5]) && !sees([18, 1.5, 0], [23, 1.5, 0]) && !sees([24, 10, 0], [36, 10, 0]) && sees([26, 5, 4.5], [26, 5.5, 5.5]));
+  /* a crown is drawn half as wide again as it is solid, and a lens that is
+   * put somewhere for a shot is not put in its leaves (2026-12-24: one was) */
+  const leafy = sightOf([{ solid: true, kind: 'canopy', name: 'tree', t: 'cap', a: [0, 6, 0], b: [0, 8, 0], r: 2 }], { floor: () => 0 });
+  check('a shot is not taken from in among the leaves, and a chase is not stopped by them', !leafy([2.6, 7, -4], [2.6, 7, 6], true) && leafy([2.6, 7, -4], [2.6, 7, 6]) && leafy([3.4, 7, -4], [3.4, 7, 6], true));
   const near = sees.around(1.5, 1.5, 4);
   const T = new Tumble();
   T.boxes = near;

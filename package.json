@@ -120,6 +120,7 @@
     "check:timerpace": "node scripts/timerpace-check.js",
     "check:perfwatch": "node scripts/perfwatch-check.js",
     "check:perfoffer": "node scripts/perfoffer-check.js",
+    "check:picturesize": "node scripts/picturesize-check.js",
     "check:autolow": "node scripts/autolow-check.js --shell",
     "check:bounce": "node scripts/bounce-check.js",
     "check:dirtair": "node scripts/dirt-air-check.js",

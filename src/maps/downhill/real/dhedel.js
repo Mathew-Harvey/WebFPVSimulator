@@ -128,10 +128,10 @@ export const SPEC = {
     fog: { color: 0xc2d6ea },
     sky: { top: 0x1f6fd0, mid: 0x80c0f0, haze: 0xf4efdc, cloud: 0xffffff },
     hills: { far: 0xc6cbd8, near: 0x9fb0bc },
-    grade: { shadowTint: 0xb0c2ea, lightTint: 0xfffaea, saturation: 1.1, warmth: 0.015 },
+    grade: { shadowTint: 0xb0c2ea, lightTint: 0xfffaea, saturation: 1.05, warmth: 0.015 },
   },
   look: {
-    grass: [0x5a9a42, 0x7cae4c], dry: 0x9cb45a, flower: [0xffffff, 0xf7dc4a], flowers: 1,
+    grass: [0x629648, 0x84aa54], dry: 0x9cb45a, flower: [0xffffff, 0xf7dc4a], flowers: 1,
     floor: [0x5c4a34, 0x4f7236], moss: 0x7aa24a,
     rock: [0xb4b0ac, 0xd9d4ca], dirt: 0xc3b69c, loose: 0xd9cfba, worn: 0xa08f73, loam: 0x614b37,
     stone: 0xcac5ba, slab: 0xc0bbb0, gravel: 0xd2ccbe,

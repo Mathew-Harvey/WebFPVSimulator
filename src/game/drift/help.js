@@ -50,6 +50,7 @@
  * fall from forty marks to nothing. The angle and the line are the driver's.
  * It brakes for a bend that is being gone into far too fast, and when the car
  * is on its way round it takes the gas off and winds the wheels against it.
+ * A car that is not sliding and is on its way off the road is steered back on.
  */
 
 import { DriftBot, HELPER, planOf } from './bot.js';
@@ -83,20 +84,23 @@ const ASKS = 0.45;
  * is eased and before it is braked for, m/s; and the angle at which a slide
  * that is still going round is a spin, rad */
 const EASY = 0;
-const HOT = 1.2;
+const HOT = 0.6;
 const GOING = 0.98;
 /* what a bend is slid at down the middle of the road, and what is braked for
  * it, m/s2: a judge pays for no more than the first, and who has no line yet
  * cannot use the room a quicker one needs */
-const MIDDLE = 8.2;
+const MIDDLE = 7;
 const BRAKES = 5;
-/* how far ahead a car running wide is seen, s, how much of the road's edge it
- * is kept off, m, and how much further round going wide hangs it out, and less
- * cutting in, rad */
+/* how far ahead a car running wide is seen, s, and further ahead on Halfway,
+ * how much of the road's edge it is kept off, m, and how much further round
+ * going wide hangs it out, and less cutting in, rad */
 const SOON = 0.6;
-const ROOM = 1.6;
+const LATER = 1;
+const ROOM = 2.6;
 const MORE = 0.3;
 const LESS = 0.35;
+/* Halfway: how far round is not a slide yet, rad */
+const GRIPS = 0.4;
 /* with all of the help, how far inside the road's edge going over it is seen, m,
  * and how much brake that is worth */
 const VERGE = 1.2;
@@ -234,7 +238,7 @@ export class Help {
     const a = Math.abs(car.slip);
     const angle = -car.slip * bend;
     /* where it is going to be, how far past the last of the road */
-    const to = on.d + (-car.vx * w.hz + car.vz * w.hx) * SOON;
+    const to = on.d + (-car.vx * w.hz + car.vz * w.hx) * LATER;
     const past = clamp((Math.abs(to) - C.half + ROOM) / ROOM, 0, 1) * (v > 7 ? 1 : 0);
     const wide = -Math.sign(to) * bend > 0;
     const lane = bend && a > 0.15 ? bend * past * (wide ? MORE : -LESS) : 0;
@@ -247,7 +251,11 @@ export class Help {
      * somebody new steers away from, and here it is what is saving them */
     const hands = wide && past > 0.3 && ask.steer * bend < 0 ? { ...ask, steer: 0 } : ask;
     const steer = hold.step(dt, car, hands, whole, stays ? bend : 0, lane);
-    out.steer = steer;
+    /* not sliding, and on its way off the road: it is steered back on. Slower
+     * was not enough. Somebody new holds the key down until the nose looks
+     * right, and by then it was in the wall, on a straight as often as not */
+    const back = this.free ? 0 : past * clamp((GRIPS - a) / 0.2, 0, 1);
+    out.steer = steer + (-Math.sign(to) - steer) * back;
     out.hand = ask.hand;
     /* HELD INTO A BEND AND NOT COMING ROUND, it is thrown in for them: a car
      * that is only steered at a bend this fast goes straight on */
@@ -265,7 +273,7 @@ export class Help {
     }
     /* on its way off the road: some brake, while there is road, but not where
      * hanging out further does it, or the wheels are asked for both */
-    const stop = Math.max(clamp((over - HOT) * 0.22, 0, 0.7), past * (angle > 0.2 ? 0.1 : 0.35));
+    const stop = Math.max(clamp((over - HOT) * 0.22, 0, 0.7), past * (angle > 0.2 ? 0.1 : 0.6));
     out.brake = pull ? 0 : Math.max(ask.brake, stop);
     out.throttle = out.brake > 0.2 && ask.brake < 0.05 ? Math.min(ask.throttle, 0.25) : ask.throttle * (1 - 0.6 * Math.max(clamp((over - EASY) / 2, 0, 1), wide ? past : 0));
     /* further round than it can be held, or on its way there */

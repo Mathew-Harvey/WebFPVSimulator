@@ -155,7 +155,7 @@ export default {
     along(-36, 43, -16, 55, 9, 0.8, 0.1);
     along(72, 9, 92, 13, 6, 1, 0.2);
 
-    return { x: 66, z: 20, deg: -152 };
+    return { x: 66, z: 20, deg: -40 };
   },
 };
 

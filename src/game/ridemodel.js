@@ -94,6 +94,8 @@ const LINE_HOLD = 0.72;
  * just as far over the other way. */
 const LINE_EASE = 0.45;
 const LINE_BACK = 0.24;
+/* and how far out a bend takes who does nothing about it, of that */
+const RUN_WIDE = 0.4;
 /* And how long before a bend it begins to lean for it, and after one it is
  * still coming up, s: from one corner over into the next is a movement. */
 const TURN_IN = 0.15;
@@ -265,9 +267,14 @@ function gripOf(leg, side) {
   return GRIP + berm;
 }
 
-/* How rough a leg rides, 0 to 1, for the camera's shake and the rumble,
- * and what it sounds of. */
-export function surfaceOf(course, leg, ramp) {
+const ROUGH = {
+  rock: 0.42, cobble: 0.34, dirt: 0.24, loam: 0.2, grass: 0.18, hard: 0.14, wood: 0.1,
+};
+/* How rough it rides at s, 0 to 1, for the camera's shake and the rumble,
+ * and what it sounds of. On a hill copied from a real one the ground changes
+ * where it does and not where a bend begins, so there it is asked at s: by
+ * the leg, a wall of boards was the loam before it and gave dust. */
+export function surfaceOf(course, leg, ramp, s) {
   if (ramp) {
     return { rough: 0.12, kind: 'wood' };
   }
@@ -275,8 +282,8 @@ export function surfaceOf(course, leg, ramp) {
     return { rough: 1, kind: 'stairs' };
   }
   if (course.open) {
-    const k = course.groundAt(leg.at === undefined ? leg.s0 : leg.at);
-    return { rough: 0.2, kind: k };
+    const k = course.groundAt(s === undefined ? leg.s0 : s);
+    return { rough: ROUGH[k] || 0.22, kind: k };
   }
   if (course.id === 'dhridge') {
     return leg.rocks ? { rough: 0.8, kind: 'rock' } : (leg.slab ? { rough: 0.25, kind: 'rock' } : { rough: 0.4, kind: 'dirt' });
@@ -551,6 +558,7 @@ export class RideModel {
     this.wobble = 0;
     this.still = 0;
     this.trust = 0;
+    this.wide = 0;
     this.carry = 0;
     this.from = s;
     this.early = false;
@@ -970,9 +978,22 @@ export class RideModel {
         const wide = (open ? trail : half) * 0.92;
         const most = hold * LINE_HOLD;
         const crossing = -this.v * sinp;
-        const to = -this.bar * wide - this.d;
+        const turn = this.bendAbout(this.s, this.v * TURN_IN);
+        /* LEFT ALONE IN A BEND IT RUNS WIDE, as a bike does, and not over the
+         * edge: the bars say how tight, from the first of them on. With the
+         * middle kept for nothing a hairpin was ridden for the rider. */
+        const held = this.bar < 0 ? -this.bar : this.bar;
+        const load = ((turn < 0 ? -turn : turn) * v2) / G;
+        let slack = Math.max(0, 1 - held * 2) * Math.min(1, Math.max(0, (load - 0.25) / 0.35));
+        if (slack > 0 && this.lips.some((f) => f.s > this.s && f.s - this.s < this.v)) {
+          /* and squared up for a jump that is at the end of one */
+          slack = 0;
+        }
+        this.wide += ((turn < 0 ? -slack : slack) * RUN_WIDE - this.wide) * Math.min(1, h * (3 + 24 * held));
+        const aim = this.wide - this.bar;
+        const to = aim * wide - this.d;
         const far = to < 0 ? -to : to;
-        const asked = this.bar < 0 ? -this.bar : this.bar;
+        const asked = aim < 0 ? -aim : aim;
         /* wider of the middle than the bars ask for: on the way back in */
         const past = (this.d < 0 ? -this.d : this.d) / wide - asked;
         let part = Math.max(asked, Math.min(LINE_BACK, past * 2));
@@ -982,7 +1003,7 @@ export class RideModel {
         const fast = Math.min(LINE_V, far * LINE_K, Math.sqrt(2 * LINE_EASE * part * most * v2 * far));
         let k1 = (((to < 0 ? -fast : fast) - crossing) * -LINE_A) / v2;
         k1 = k1 > most * part ? most * part : (k1 < -most * part ? -most * part : k1);
-        ask = this.bendAbout(this.s, this.v * TURN_IN) * along * cosp + k1;
+        ask = turn * along * cosp + k1;
         /* never asked for a slide: the line gives way before the corner */
         ask = ask > hold ? hold : (ask < -hold ? -hold : ask);
       } else {

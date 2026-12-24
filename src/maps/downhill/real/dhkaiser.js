@@ -222,67 +222,14 @@ function bulbs(B, a, b, sag = 1, step = 1.5) {
  * much smaller, so that it takes the piece of sky it takes in life. */
 const SKYLINE = [[-2.2, 0], [-1.95, 0.24], [-1.7, 0.36], [-1.5, 0.32], [-1.34, 0.5], [-1.22, 0.47], [-1.12, 0.66], [-1.05, 0.88], [-1.0, 0.8], [-0.94, 0.62], [-0.88, 0.74], [-0.83, 0.93], [-0.78, 0.84], [-0.72, 0.68], [-0.64, 0.72], [-0.6, 0.9], [-0.46, 0.95], [-0.4, 0.89], [-0.34, 0.99], [-0.2, 1.0], [-0.14, 0.92], [-0.06, 0.94], [0.04, 0.985], [0.16, 0.93], [0.21, 0.84], [0.28, 0.88], [0.44, 0.9], [0.5, 0.8], [0.56, 0.66], [0.62, 0.74], [0.78, 0.76], [0.86, 0.62], [0.94, 0.5], [1.08, 0.58], [1.2, 0.46], [1.36, 0.36], [1.6, 0.42], [1.85, 0.26], [2.2, 0]];
 function massif(B, K) {
-  const { R } = K;
   const eye = K.at(0, 0);
-  const aim = unit(-0.4, -0.916);
-  const across = left(aim);
-  const far = 6400;
-  const c = [eye.x + aim[0] * far, eye.z + aim[1] * far];
-  const span = 2050;
-  const foot = -300;
-  const top = 1720;
-  const tall = (u) => {
-    let k = 0;
-    while (k + 2 < SKYLINE.length && SKYLINE[k + 1][0] < u) {
-      k += 1;
-    }
-    const [a, b] = [SKYLINE[k], SKYLINE[k + 1]];
-    return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])));
+  B.range = {
+    skyline: SKYLINE, sheer: 1, spurs: 6, deep: 1, snow: 0.06, sun: -1, haze: [0.55, 0.1],
+    tones: {
+      snow: 0xffe4d0, snowDark: 0xc99ab8, rock: 0xffa27e, rockDark: 0xa8608e, foot: 0x7a5478, ink: 0x4a2850, air: 0xd98a98,
+    },
+    eye: { x: eye.x, z: eye.z }, aim: unit(-0.4, -0.916), far: 6400, span: 2050, foot: -300, high: 1950, lean: 1300,
   };
-  const cols = 132;
-  /* how far up the wall each row is and how far out it stands: screes to the
-   * middle, then nearly sheer, a ledge, and sheer again */
-  const rows = [[0, 1], [0.22, 0.62], [0.42, 0.34], [0.53, 0.2], [0.68, 0.15], [0.74, 0.09], [0.88, 0.055], [1, 0]];
-  const pts = rows.map(([t, o], j) => {
-    const line = [];
-    for (let i = 0; i <= cols; i += 1) {
-      const u = -2.2 + (4.4 * i) / cols;
-      const h = tall(u);
-      const edge = j === 0 || j === rows.length - 1;
-      const rib = [0.5, -0.35, 0.1, 0.45, -0.5, 0.2, -0.15][i % 7];
-      const up = Math.max(0, h * (t + (edge ? 0 : R.range(-0.025, 0.025))));
-      const out = o * 1700 * (0.4 + h * 0.6) + (edge ? 0 : rib * 48);
-      const w = -(u * span) + (edge ? 0 : R.range(-8, 8));
-      line.push([c[0] + across[0] * w - aim[0] * out, foot + (top - foot) * up, c[1] + across[1] * w - aim[1] * out, t]);
-    }
-    return line;
-  });
-  const lots = { dhPlasterPink: [], dhPlaster: [], dhStone: [], dhPineDeep: [] };
-  const face = (a, b, d) => {
-    const t = (a[3] + b[3] + d[3]) / 3 + R.range(-0.05, 0.05);
-    const m = t < 0.24 ? 'dhPineDeep' : (t < 0.48 ? 'dhStone' : (R.chance(0.55) ? 'dhPlasterPink' : 'dhPlaster'));
-    lots[m].push(...a.slice(0, 3), ...b.slice(0, 3), ...d.slice(0, 3));
-  };
-  for (let j = 0; j + 1 < rows.length; j += 1) {
-    for (let i = 0; i < cols; i += 1) {
-      const [a, b, d, e] = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]];
-      if ((i + j) % 2) {
-        face(a, b, d);
-        face(a, d, e);
-      } else {
-        face(a, b, e);
-        face(b, d, e);
-      }
-    }
-  }
-  /* near is measured to the box round the whole of it, so a pebble lies deep
-   * under either end of the track: it is seen from all of it */
-  for (const [x, z] of [[-1100, -900], [1100, 900]]) {
-    lots.dhStone.push(x, foot, z, x + 1, foot, z, x, foot, z + 1);
-  }
-  for (const [m, pos] of Object.entries(lots)) {
-    B.raws.push({ m, pos, chunk: 'np-massif', fine: false });
-  }
 }
 
 /* The lips: of the kicker in the first woods, the jump under the cables,

@@ -83,6 +83,7 @@ export const KEEPS = [
 ];
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+const smooth = (t) => (t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t)));
 const damped = (v) => (DAMP * v) / (1 + (v < 0 ? -v : v) / DAMP_V);
 
 /* A wheel's rim at so far either side of the axle, metres under level. */
@@ -120,6 +121,26 @@ export function beneath(course, s, d, y, pitch, out) {
   return out;
 }
 
+/*
+ * READY FOR A LIP: how far down on the bike a rider gets for the jump they are
+ * coming to, 0 to 1, and -1 with none near. Down into the face of it and up
+ * again before the wheel is off, whoever is riding, because that is how
+ * anybody leaves the ground. `flights` are a course's, { a, b } in order.
+ */
+export function primed(flights, s, v) {
+  for (let i = 0; i < flights.length; i += 1) {
+    const f = flights[i];
+    if (f.a >= s) {
+      const t = (f.a - s) / Math.max(4, v);
+      if (t > 0.75 || f.b - f.a < 3) {
+        return -1;
+      }
+      return smooth((0.62 - t) / 0.24) * (1 - smooth((0.2 - t) / 0.14));
+    }
+  }
+  return -1;
+}
+
 export class Shocks {
   constructor() {
     for (const k of KEEPS) {
@@ -145,6 +166,10 @@ export class Shocks {
     this.sChestX = 0;
     this.sChestZ = 0;
     this.vy = 0;
+    this.aloft = 0;
+    this.calm = 1;
+    this.high = 0;
+    this.near = 0;
     this.owed = 0;
     this.fresh = true;
     this.left = 0;
@@ -190,19 +215,36 @@ export class Shocks {
     const roll1 = roll < 0 ? -roll : roll;
     const fast = clamp((o.v - 9) / 7, 0, 1);
     const brake = air ? 0 : o.brake;
-    const pedal = air || brake > 0.1 || roll1 > 0.3 ? 0 : o.pedal;
+    const pedal = air || this.calm < 0.4 || brake > 0.1 || roll1 > 0.3 ? 0 : o.pedal;
     this.sway += ((pedal ? clamp(1.25 - fast, 0.25, 1) : 0) - this.sway) * Math.min(1, dt * 5);
     const low = clamp(o.load * 1.05 + (air ? 0.5 : 0.8) * roll1 + fast * (1 - this.sway) * 0.4 + brake * 0.3, 0, 1.15);
     /* coming down to land the legs go out to meet it, and going up they bring
      * the bike with them */
-    const meet = air ? clamp(1 - o.down / 1.6, 0, 1) * (o.vy < 0 ? 1 : 0) : 0;
-    const float = air ? 1 - meet : 0;
+    /* A JUMP IS THREE THINGS: long off the lip, with the bike pushed away from
+     * them; then the knees and the elbows fold and it comes up under them; and
+     * the legs go out again to be long when the ground gets there. How soon
+     * that is goes by how fast the ground is coming. */
+    if (air) {
+      const near = clamp((this.high - o.down) / Math.max(1e-4, dt), 0, 14);
+      this.near += (near - this.near) * Math.min(1, dt * 20);
+      this.aloft += dt;
+    } else {
+      this.near = 0;
+      this.calm = this.aloft > 0.22 ? 0 : this.calm + dt;
+      this.aloft = 0;
+    }
+    this.high = o.down;
+    const meet = air && o.vy < 0 && this.near > 0.4 ? smooth(1.3 - o.down / (this.near * 0.34)) : 0;
+    /* less of it by far for eyes that are in that helmet: the bars would come
+     * up in front of the landing */
+    const float = air ? smooth(this.aloft / 0.34) * (1 - meet) * (this.inside ? 0.35 : 1) : 0;
+    const off = air ? (1 - smooth(this.aloft / 0.26)) * (1 - meet) : 0;
     const turned = o.flip ? 1 : 0;
     const steep = clamp(o.pitch, -0.75, 0.5);
-    const hipX = -0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * 0.36 - 0.03 * float + 0.02 * meet;
-    const hipY = -0.15 * low - 0.05 * brake + 0.07 * this.sway - 0.03 * float + 0.1 * meet - 0.1 * turned;
-    const chestX = 0.03 * low - 0.07 * brake + 0.05 * this.sway + steep * 0.24 - 0.04 * float - 0.05 * turned;
-    const chestY = -0.17 * low - 0.03 * brake + 0.05 * this.sway - 0.02 * float + 0.07 * meet - 0.08 * turned;
+    const hipX = -0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off;
+    const hipY = -0.15 * low - 0.05 * brake + 0.07 * this.sway - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned;
+    const chestX = 0.03 * low - 0.07 * brake + 0.05 * this.sway + steep * (air ? 0.14 : 0.24) + 0.02 * float - 0.03 * meet - 0.05 * turned;
+    const chestY = -0.17 * low - 0.03 * brake + 0.05 * this.sway - 0.3 * float + 0.1 * meet + 0.12 * off - 0.08 * turned;
     const rock = Math.sin(this.crank) * this.sway;
     /* THE BIKE LEANS AND THE RIDER DOES NOT, or not as far: it is pushed down
      * under them into the corner, and they stay up over the tyres. So on the
@@ -274,7 +316,7 @@ export class Shocks {
       /* THE LEGS, THE BACK, THE ARMS */
       const dh = this.hipY - this.heave - hipY;
       const vh = this.vHip - this.vHeave;
-      const L = -LEG_K * dh - LEG_C * (vh > 0 ? 1.7 : 1) * vh;
+      const L = -LEG_K * dh - LEG_C * (air ? 0.55 : (vh > 0 ? 1.7 : 1)) * vh;
       const ds = this.chestY - this.hipY - (chestY - hipY);
       const S = -BACK_K * ds - BACK_C * (this.vChest - this.vHip);
       const bar = this.heave + this.tilt * 0.45;
@@ -376,7 +418,8 @@ export class Shocks {
    * one on the inside, which is the one that would touch. */
   turn(dt, went, pedals, roll = 0) {
     const TAU = 6.283185307179586;
-    if (pedals && went > 0 && went < 3) {
+    /* nobody pedals out of a landing until they are up off it again */
+    if (pedals && this.calm > 0.4 && went > 0 && went < 3) {
       this.crank += went * 1.15;
     } else {
       const drop = clamp(-roll * 1.3, -0.62, 0.62);

@@ -425,7 +425,8 @@ const LAND = (T, C) => (I) => `
       }`}
       c = mix( c, k, pad );
       if ( pad > 0.5 ) {
-        m = vec3( ${I.paving.at}, ${I.paving.k}, ${I.paving.ink} * 0.4 );
+        /* (slabs where people walk, and none on the tar the cars go down) */
+        m = vec3( ${I.paving.at}, ${I.paving.k}, ${I.paving.ink} * 0.4 )${ring().measured ? '' : ' * ( 1.0 - step( 211.4, vDhP.z ) * step( vDhP.z, 219.8 ) )'};
         far = 0.0;
       }
     }

@@ -692,6 +692,14 @@ export class CarModel {
       w.load = load;
       w.nx = o.nx;
       w.nz = o.nz;
+      if (o.ny < 0.85) {
+        /* no road is this steep: a bank, and somebody has gone into it. What
+         * holds a car up there is a share more than its weight, and without
+         * that share a bank threw a car higher than it had the speed for. */
+        const all = 1 + (1 / o.ny - 1) * Math.min(1, (0.85 - o.ny) * 10);
+        w.nx *= all;
+        w.nz *= all;
+      }
       loose += o.drag * load;
       if (load > 0) {
         onGround += 1;

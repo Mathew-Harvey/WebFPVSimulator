@@ -514,6 +514,14 @@ function peopleSay() {
  * (Some of these hills are long, and it may be on its way down one yet.)
  */
 function thrown(C, W, off) {
+  /* what it has in it, going, turning and high, in shares of 30 m/s of it */
+  const going = (c) => {
+    const s = c.spec;
+    const T = c.tumble.on ? c.tumble : null;
+    const own = (i) => T.w[0] * T.r[i] + T.w[1] * T.r[i + 1] + T.w[2] * T.r[i + 2];
+    const [a, b, d] = T ? [own(0), own(3), own(6)] : [c.vRoll, c.yawRate, c.vPitch];
+    return (s.mass * (c.vx ** 2 + c.vz ** 2 + c.vHeave ** 2) + s.inertiaR * a * a + s.inertia * b * b + s.inertiaP * d * d + 2 * s.mass * 9.81 * (T ? T.c[1] : c.y)) / (s.mass * 900);
+  };
   let seed = 11;
   const R = () => {
     seed = (seed * 16807) % 2147483647;
@@ -545,23 +553,28 @@ function thrown(C, W, off) {
     let was = mid();
     let went = false;
     let quiet = 0;
+    let from = was;
     let struck = false;
     for (let n = 0; n < 480 * 12; n += 1) {
-      const had = Math.hypot(car.vx, car.vz, car.vHeave);
+      const had = going(car);
       car.step(CAR_STEP, I);
       if (n % 2 === 0) {
         hit.v = 0;
         contact.car1(car, hit);
         struck = struck || hit.v > 1;
       }
-      const has = Math.hypot(car.vx, car.vz, car.vHeave);
-      most = Math.max(most, has - had);
+      most = Math.max(most, going(car) - had);
       went = went || Math.abs(car.roll) > 1.2;
       if (n % 24 === 0) {
         const [x, z] = was;
         const now = mid();
-        quiet = car.tumble.on && !car.tumble.down && car.speed < 1 ? quiet + 0.05 : 0;
-        if (quiet > 3) {
+        /* not at rest, and not going anywhere either */
+        if (!car.tumble.on || car.tumble.down || Math.hypot(now[0] - from[0], now[1] - from[1]) > 0.4) {
+          quiet = 0;
+          from = now;
+        }
+        quiet += 0.05;
+        if (quiet > 3 && car.tumble.on) {
           bad = bad || `throw ${k} shakes where it lies`;
         }
         W.each(car.x, car.z, (i) => {
@@ -584,7 +597,7 @@ function thrown(C, W, off) {
     over += went ? 1 : 0;
     lie += car.tumble.on ? 1 : 0;
   }
-  check('thrown at everything beside it, a car gets through none of it, and lies still where it stops', !through && !bad && most < 6, `${hits} of ${N} hit something, ${over} went over, ${lie} ended that way${through ? `, through: ${through}` : ''}${bad ? `, ${bad}` : ''}, at most ${most.toFixed(1)} m/s gained in a step`);
+  check('thrown at everything beside it, a car gets through none of it, and lies still where it stops', !through && !bad && most < 0.05, `${hits} of ${N} hit something, ${over} went over, ${lie} ended that way${through ? `, through: ${through}` : ''}${bad ? `, ${bad}` : ''}, at most ${(most * 100).toFixed(1)}% gained in a step`);
 }
 
 function novices(C, W, off) {

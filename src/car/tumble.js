@@ -56,9 +56,30 @@ export function bounceOf(v) {
   return 0.04 + 0.32 * Math.exp(-v / 6);
 }
 
+/* Slower into it than this, m/s, it is leaning and not hitting. */
+const LEANS = 0.4;
+
 /* Bodywork along a wall or another car, and on the road. */
 export const RUB = 0.3;
 const RUB_ROAD = 0.45;
+
+/* A car's own rates of turn are about its own three axes, a turn to the right
+ * the plus one: as a turn of the world's, and back. A car that leans hands
+ * over the same turn it had. */
+function turnOf(w, car, r) {
+  const a = car.vRoll || 0;
+  const b = -(car.yawRate || 0);
+  const d = car.vPitch || 0;
+  w[0] = r[0] * a + r[3] * b + r[6] * d;
+  w[1] = r[1] * a + r[4] * b + r[7] * d;
+  w[2] = r[2] * a + r[5] * b + r[8] * d;
+}
+
+function turnTo(car, w, r) {
+  car.vRoll = w[0] * r[0] + w[1] * r[1] + w[2] * r[2];
+  car.yawRate = -(w[0] * r[3] + w[1] * r[4] + w[2] * r[5]);
+  car.vPitch = w[0] * r[6] + w[1] * r[7] + w[2] * r[8];
+}
 
 /*
  * A car as a rigid body, read off a CarModel and written back to it: where
@@ -98,12 +119,7 @@ class Body {
       v[0] = car.vx;
       v[1] = car.vHeave || 0;
       v[2] = car.vz;
-      const wx = car.vRoll || 0;
-      const wz = car.vPitch || 0;
-      const wy = -(car.yawRate || 0);
-      w[0] = car.hx * wx - car.hz * wz;
-      w[1] = wy;
-      w[2] = car.hz * wx + car.hx * wz;
+      turnOf(w, car, r);
     }
     this.m = car.push ? 1 / s.mass : 0;
     if (this.m) {
@@ -123,14 +139,16 @@ class Body {
     if (T && T.on) {
       T.v.set(v);
       T.w.set(w);
+      if (T.still > SLEEPS) {
+        /* it was let lie, and has been hit */
+        T.still = 0;
+      }
       return;
     }
     car.vx = v[0];
     car.vHeave = v[1];
     car.vz = v[2];
-    car.vRoll = w[0] * car.hx + w[2] * car.hz;
-    car.yawRate = -w[1];
-    car.vPitch = -w[0] * car.hz + w[2] * car.hx;
+    turnTo(car, w, this.r);
   }
 
   /* how easily it gives to a push along n at a place `a` from its middle */
@@ -302,7 +320,7 @@ export class Blows {
       k[e + 8] = tz;
       k[e + 9] = a.gives(ax, ay, az, nx, ny, nz) + (two ? b.gives(bx, by, bz, nx, ny, nz) : 0);
       k[e + 10] = l > 1e-6 ? a.gives(ax, ay, az, tx, ty, tz) + (two ? b.gives(bx, by, bz, tx, ty, tz) : 0) : 0;
-      k[e + 11] = vn < 0 ? -vn * bounceOf(-vn) : 0;
+      k[e + 11] = vn < -LEANS ? -vn * bounceOf(-vn) : 0;
       k[e + 12] = 0;
       k[e + 13] = 0;
       if (-vn > this.hard) {
@@ -401,6 +419,8 @@ const ROLLS = 0.12;
 const STOOD = 0.12;
 /* Lying still this long, s, it is at rest. */
 const STILL = 0.6;
+const SLEEPS = 1.5;
+const BANK = 0.68;
 
 export class Tumble {
   /* `walls`, if there are any: near(x, z, visit, y) with visit(ax, az, bx, bz,
@@ -415,6 +435,7 @@ export class Tumble {
     this.stood = 0;
     this.r = new Float64Array(9);
     this.c = new Float64Array(3);
+    this.lay = new Float64Array(3);
     this.v = new Float64Array(3);
     this.w = new Float64Array(3);
     this.i = new Float64Array(9);
@@ -477,9 +498,7 @@ export class Tumble {
     v[0] = car.vx;
     v[1] = car.vHeave;
     v[2] = car.vz;
-    w[0] = car.hx * car.vRoll - car.hz * car.vPitch;
-    w[1] = -car.yawRate;
-    w[2] = car.hz * car.vRoll + car.hx * car.vPitch;
+    turnOf(w, car, r);
     toQuat(this.q, r);
     this.on = true;
     this.still = 0;
@@ -493,6 +512,13 @@ export class Tumble {
 
   step(dt) {
     const { car, r, c, v, w, q } = this;
+    if (this.still > SLEEPS) {
+      /* until something hits it (Body.write) */
+      v.fill(0);
+      w.fill(0);
+      this.tell(dt);
+      return;
+    }
     const s = car.spec;
     v[1] -= G * dt;
     /* the air: a body side on or upside down is no wing, only a drag */
@@ -529,11 +555,31 @@ export class Tumble {
     this.tell(dt);
 
     const turn = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
-    this.still = V < 0.35 && turn < 0.3 ? this.still + dt : 0;
+    if (V < 1.2 && turn < 1.5 && (this.body.n || feet)) {
+      /* the last of it goes in bent metal: no car rocks for long */
+      const k = 1 - 4 * dt;
+      for (let i = 0; i < 3; i += 1) {
+        v[i] *= V < 0.4 ? k : 1;
+        w[i] *= k;
+      }
+    }
+    /* at rest is not having gone anywhere: a car wedged on a bank may tremble
+     * where it lies, and once it has lain there it is let lie */
+    const { lay } = this;
+    const x = c[0] - lay[0];
+    const y = c[1] - lay[1];
+    const z = c[2] - lay[2];
+    if (V > 0.6 || turn > 1 || x * x + y * y + z * z > 0.02) {
+      lay.set(c);
+      this.still = 0;
+    }
+    this.still += dt;
     /* on its wheels, and not on its way over again */
     const lean = Math.sqrt(Math.max(0, 1 - this.level() * this.level()));
     this.stood = feet >= 3 && lean < 0.3 && Math.abs(w[0]) + Math.abs(w[2]) < 2.4 ? this.stood + dt : 0;
-    if (this.stood > STOOD) {
+    /* (a bank steeper than the springs can say is stood on as it is) */
+    const { roll, pitch } = car;
+    if (this.stood > STOOD && roll < BANK && roll > -BANK && pitch < BANK && pitch > -BANK) {
       this.back();
     }
   }
@@ -637,8 +683,8 @@ export class Tumble {
       const along = vx * lx + vy * ly + vz * lz;
       const over = vx * sx + vy * sy + vz * sz;
       const most = TYRE * (o.grip || 1) * F * dt;
-      const ja = clamp(-along * s.mass * 0.2, -most * ROLLS, most * ROLLS);
-      const js = clamp(-over * s.mass * 0.2, -most, most);
+      const ja = clamp(-along * s.mass * 0.07, -most * ROLLS, most * ROLLS);
+      const js = clamp(-over * s.mass * 0.07, -most, most);
       const jn = F * dt;
       this.shove(ax, ay, az, nx * jn + lx * ja + sx * js, ny * jn + ly * ja + sy * js, nz * jn + lz * ja + sz * js);
       W.omega = along / R;
@@ -911,6 +957,7 @@ export class Tumble {
     this.on = false;
     this.still = 0;
     this.stood = 0;
+    turnTo(car, this.w, this.r);
     car.pitch = clamp(Math.tan(car.pitch), -STEEP, STEEP);
     car.roll = clamp(Math.tan(car.roll), -STEEP, STEEP);
     for (const W of car.wheels) {

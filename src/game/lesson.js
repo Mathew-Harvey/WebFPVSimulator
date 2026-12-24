@@ -759,7 +759,7 @@ export class LessonCard {
     const r = Math.round(L.ring * 48);
     if (this.at !== r) {
       this.at = r;
-      this.ring.style.setProperty('--r', `${r * 7.5}deg`);
+      this.ring.style.setProperty('--r', `${r / 0.48}%`);
     }
     const t = L.tick > 0;
     if (this.ticked !== t) {

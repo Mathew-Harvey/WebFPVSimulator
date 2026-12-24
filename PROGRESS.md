@@ -83363,3 +83363,41 @@ film has them, at a few frames a second) and passed alone. check:drive passed 26
 here was stopped half way, with nothing red, to give the machine to verify, and is being run again by itself.
 
 LATENCY: as the two entries above say, less or level by proxies.
+
+## 2026-12-24, 16:00Z: GT night round D, second part: raced badly on purpose, and what that found
+
+The owner at 14:57Z: "keep critically reviewing your work and improving". So the round was driven as somebody who does not like the game
+yet: four races lost on purpose, the wall, the gravel, the wrong way round, the gas not touched, last place, and the film of it. The ten
+worst things were written down and mended from the top.
+
+- LOST AND NOT TOLD. Dug in along a fence at a walk, nothing was said: standing still was the only thing counted. `Nowhere` in help.js counts
+  by the place moved; Full help puts the car back, the rest are told which key. The wrong way round says so and then says what to do. The gas
+  not touched shows what to press again. Put back, it says "Back on the track"; reverse says "Reverse gear" and its R is in a blue box.
+- A CAR STOPPED IN THE ROAD WAS DRIVEN THROUGH, up to 63 passes in a race, and the gaps to whoever was behind it had the wrong sign.
+  Rivals see it at distance, turn out, queue and back up (driver.js `ROOM`, `boxed`), and `gapOf` counts from who is in front.
+- THE GRID AND THE FLAG WERE NOTHING. The race is named on the grid, the flag has a chequered band and, for the first three, paper.
+- THE RIVALS NEVER LOOKED WRONG. They pass (7 in the 160 seconds after the first 40), run side by side for 30 to 60 s and defend 5 to 20 bends a race, all
+  counted; a mistake could not be seen. Now one under pressure stands on it: front wheels stopped, smoke off them, 1 to 8 m wide of the
+  line, 2 to 9 times in a race of four minutes. `LOCKS` in driver.js, `locked` in trackfx.js, no new draw.
+- THE TYRES IN A HARD STOP were one decibel in what came out of the speakers on the owner's PC, where this container's check said five.
+  THE CHECK WAS WRONG: it started from seven tenths of the gas and listened at the car's own wire. From flat, at the end of the game's own
+  chain, it says 1.6 in the page and 3.1 to 6.2 by car, and failed two of the four. Level 1.45 to 2.02, the engine under it by 0.55 and not 0.34, the bites
+  less deep: 4 in the page and 5.0 to 8.2 by car, the whole 2 to 3.8 louder, peaks 0.95.
+- PARKED CARS WERE THREE BOXES, up to 110 to a car park beside the grid. Saloons, hatchbacks and estates now (places.js, quay.js), rims,
+  lamps, plate and the sky in the screen near the camera and never on Low.
+- ONE SHOT OF THE FILM WAS HELD 15.8 s at Ardennes. No more than 300 m of road to a shot (`HELD`): 9.0 s the longest on nine tracks.
+- THE CAR WAS A MODEL ON A PLINTH from behind. Its springs give 0.6 of a degree at two g, which is true and is not seen. Shown nearly three
+  times over from outside, 2.3 degrees at the most, never from its own seat, and the lens gives more in a stop. The physics is untouched.
+- WHAT IS WRONG IS SAID LARGER: 25 px for 15, the furniture a sixth larger from 1800 px wide, and a tip never lies under a warning.
+- Results: Bronze, Silver and Gold drawn as the bikes draw them. The set up page on a phone held upright has its buttons in two rows, not three.
+
+LOOKED AND LEFT: ramming pays on Beginner, where nobody is punished for anything. The hills and the far crowd are flat layers: more of them is
+more to draw on Low. Tyre marks in sand and grass were asked for and are there already (trackfx.js).
+
+WHAT WENT WRONG: the scripted checks read the page's words sooner than it writes them, ten times a second by the wall clock, three times over. The first
+parked cars at Ryusei Ring were 3.5 thousand triangles more on Low; four sided wheels made it 1.5.
+
+LATENCY, by proxies, for there is no GPU here: no draw call added anywhere (98 on the grid at Ryusei Ring and 75 at Ardennes, both ways). Triangles on Low from
+273.2 to 274.7 thousand on the grid at Ryusei Ring, 174.6 to 175.2 at Ardennes. Script a frame 0.62 and 0.65 ms, inside the noise. Nothing reads the
+stick later. The words, the band and the paper are page elements, on the grid or after the flag.
+CHECKED on this tree: see the hand over's own line below.

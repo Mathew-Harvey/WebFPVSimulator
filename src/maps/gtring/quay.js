@@ -47,11 +47,11 @@ function parked(B, x, y, z, m) {
   const h = hatch ? 1.47 : 1.4;
   /* clockwise with z to the right, or the other way about if it is turned */
   const line = (q) => (k > 0 ? q : [...q].reverse()).map(([v, t]) => [z + v * k, y + t]);
-  B.prism(m, 'x', line([[-2.14, 0.88], [-1.5, 0.94], [1, 0.94], [2.08, 0.7], [2.12, 0.24], [-2.08, 0.28]]), x - 0.86, x + 0.86);
+  B.prism(m, 'x', line([[-2.12, 0.92], [1, 0.95], [2.08, 0.7], [2.12, 0.24], [-2.06, 0.28]]), x - 0.86, x + 0.86);
   B.prism('dhWindow', 'x', line([[foot, 0.93], [rb, h], [0.26, h], [0.98, 0.93]]), x - 0.75, x + 0.75);
   B.prism(m, 'x', line([[rb - 0.05, h - 0.03], [rb + 0.03, h + 0.05], [0.2, h + 0.05], [0.32, h - 0.03]]), x - 0.77, x + 0.77);
   for (const v of [1.32, -1.3]) {
-    B.prism('dhIron', 'x', line([[v - 0.33, 0.14], [v - 0.22, 0.62], [v + 0.22, 0.62], [v + 0.33, 0.14], [v + 0.2, 0], [v - 0.2, 0]]), x - 0.89, x + 0.89);
+    B.prism('dhIron', 'x', line([[v - 0.32, 0], [v - 0.22, 0.62], [v + 0.22, 0.62], [v + 0.32, 0]]), x - 0.89, x + 0.89);
   }
   B.dress(() => {
     const at = (u, v0, v1, y0, y1, w, c) => B.box(c, x + u - w, y + y0, Math.min(z + v0 * k, z + v1 * k), x + u + w, y + y1, Math.max(z + v0 * k, z + v1 * k));

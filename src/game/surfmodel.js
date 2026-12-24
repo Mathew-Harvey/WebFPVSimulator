@@ -1604,8 +1604,11 @@ export class SurfModel {
      * hand on the rail most of the way. */
     const did = Math.min(PARTS, this.moves + (this.hands > 0.4 * this.ride ? 1 : 0));
     this.made = clean && this.z > this.brk.zOut - 70 && did > 0;
-    if (this.made) {
-      this.score('made', 'All the way', 0.2 * did);
+    /* Being carried there is worth a little all the same: somebody who held on
+     * for half a minute, the length of a wave three storeys high, was told
+     * nought. It is still the least a wave can be worth. */
+    if (this.made || (clean && this.z > this.brk.zOut - 70)) {
+      this.score('made', 'All the way', Math.max(0.5, 0.2 * did));
     }
     this.event = 'out';
     this.downMs = 0;

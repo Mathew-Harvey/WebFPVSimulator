@@ -558,11 +558,11 @@ void main() {
   white = min( white, in_ * 3.0 + 0.02 );
   float body = in_ + 0.1 > 0.0 ? web - 0.2 - 0.022 * s - 0.6 * gone : 0.0;
   /* the hollow a wake digs on the side it is climbing from */
-  float dark = vA.x > 0.0 && in_ < 0.0 && in_ > -( 0.03 + 0.014 * min( s, 10.0 ) ) * smoothstep( 1.0, 4.0, s ) * ( 0.25 + 1.6 * k.b ) && k.g > 0.3 + 1.3 * old ? 1.0 : 0.0;
+  float dark = vA.x > 0.0 && in_ < 0.0 && in_ > -( 0.03 + 0.014 * min( s, 10.0 ) ) * smoothstep( 1.0, 4.0, s ) * ( 0.25 + 1.6 * k.b ) && k.g > 0.3 + 2.4 * old ? 1.0 : 0.0;
   if ( white <= 0.0 && body <= 0.0 && dark < 0.5 ) discard;
   vec3 pale = mix( uFoamShade, mix( uTeal, uGreen, 0.45 + 0.5 * vB.y ), 0.5 + 0.4 * smoothstep( 0.05, 0.5, old ) );
   vec3 col = pale;
-  if ( dark > 0.5 ) col = uNavy * 0.6;
+  if ( dark > 0.5 ) col = mix( uNavy, uTeal, 0.3 ) * 0.8;
   /* its lower lip is in the shade of the rest */
   if ( white > 0.0 ) col = mix( mix( uFoamShade, pale, 0.3 + 0.5 * gone ), uFoam, step( 0.1 + 0.06 * min( s, 6.0 ) * ( 1.0 - 0.5 * arm ), white ) );
   gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
@@ -709,7 +709,9 @@ void main() {
       const c = F[i < T.fans ? i : T.fans - 1];
       if (i < T.fans) {
         raw.drift(D, T.k, c.u, c.z, t);
-        c.u = Math.min(C_CREST + 4, c.u + D.v * dt);
+        if (c.at < t) {
+          c.u = Math.min(C_CREST + 4, c.u + D.v * dt);
+        }
       }
       for (let j = 0; j < TALL; j += 1) {
         lay[o] = c.u;
@@ -752,6 +754,11 @@ void main() {
       for (let i = 0; i < n; i += 1) {
         raw.drift(D, T.k, u[i], z[i], t);
         m[i] = D.m;
+        if (T.at[i] >= t) {
+          /* laid down this moment, under the board: carried up a frame's worth
+           * already it began a foot above the tail */
+          continue;
+        }
         const to = u[i] + D.v * dt;
         u[i] = to < C_CREST + 4 ? to : C_CREST + 4;
       }

@@ -15618,6 +15618,10 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.driveOwn = Boolean(view && view.downhill && view.downhill.own && !view.downhill.films);
     if (view && view.downhill) {
       rideRoom();
+      if (view.downhill.past) {
+        /* the cars that are filmed, heard as they go by (src/car/passing.js) */
+        view.downhill.past.hear(audio, dt, shell.camera, Boolean(rideGame) || mode !== 'flight' || ui.screen !== 'flight');
+      }
     }
     if (rideGame || ui.rideAsk) {
       rideTick(dt);

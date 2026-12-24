@@ -11,8 +11,9 @@
  * it in Node. drawBarriers draws the vinyl: one mesh a course on one page of
  * prints drawn here in code, so one draw call, whatever its length.
  *
- * The prints are this game's own words and marks. No sponsor's name is on
- * them.
+ * Half the prints are this game's own words and marks, and half are the
+ * partners', in their own artwork (../../art/partnerboard.js): the barriers,
+ * and every second board there is that would have said the track's name again.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -30,18 +31,21 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { paintBoard, sharesOf, signOf } from '../../art/partnerboard.js';
 import { pointAt, legAt } from './course.js';
 
 const H = 1.02;
 const STEP = 2;
 
-/* The prints, in the order they lie on the page. A panel is 4 m by 1 m. */
-const PRINTS = ['word', 'sim', 'stripe', 'send', 'brakes', 'petal', 'check', 'bolt', 'chevR', 'chevL', 'finish', 'arrow', 'word2', 'dots', 'wave', 'hold', 'pictA', 'pictB', 'flags', 'line'];
+/* The prints, in the order they lie on the page. A panel is 4 m by 1 m. 'p0' to
+ * 'p8' are the partners', whoever is shown here, in the roster's order. */
+const PRINTS = ['word', 'sim', 'send', 'brakes', 'word2', 'hold', 'stripe', 'check', 'chevR', 'chevL', 'finish', 'line', 'pictA', 'pictB', 'flags', 'p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
+const PARTNER_CELLS = 9;
 /* Four pictures a panel, for the shops' signs, and the bunting's colours. */
 const PICTS = ['fruit', 'fish', 'cup', 'flower', 'bread', 'bowl', 'book', 'bike'];
 const FLAGS = 5;
-const RUN_TOWN = ['word', 'stripe', 'sim', 'petal', 'send', 'word2', 'wave', 'brakes', 'check', 'sim', 'dots', 'hold'];
-const RUN_RIDGE = ['word', 'bolt', 'sim', 'stripe', 'send', 'word2', 'arrow', 'brakes', 'wave', 'sim', 'check', 'hold'];
+/* What a barrier says, panel by panel, a partner's and then one of ours. */
+const RUN = ['word', 'p0', 'sim', 'p1', 'send', 'p2', 'stripe', 'p3', 'word2', 'p4', 'brakes', 'p5', 'sim', 'p6', 'check', 'p7', 'hold', 'p8'];
 
 /*
  * Where the vinyl goes. Returns runs: { pts: [{ x, y, z }], side, print or
@@ -196,7 +200,7 @@ function pict(g, name, x, INK) {
   g.restore();
 }
 
-function drawPrints(id, K = 1, called = '') {
+function drawPrints(id, K = 1, called = '', { list = [], art = new Map() } = {}) {
   const rows = Math.ceil(PRINTS.length / COLS);
   const c = document.createElement('canvas');
   /* K times the size it is laid out at: a rider passes a panel at arm's
@@ -237,37 +241,6 @@ function drawPrints(id, K = 1, called = '') {
     g.lineTo(x - lean, PH);
     g.fill();
   };
-  const petal = (x, y, r, fill) => {
-    g.fillStyle = fill;
-    for (let k = 0; k < 5; k += 1) {
-      g.save();
-      g.translate(x, y);
-      g.rotate((k / 5) * Math.PI * 2);
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.bezierCurveTo(r * 0.7, -r * 0.4, r * 0.5, -r * 1.05, r * 0.12, -r);
-      g.lineTo(0, -r * 0.84);
-      g.lineTo(-r * 0.12, -r);
-      g.bezierCurveTo(-r * 0.5, -r * 1.05, -r * 0.7, -r * 0.4, 0, 0);
-      g.fill();
-      g.restore();
-    }
-    g.fillStyle = GOLD;
-    g.beginPath();
-    g.arc(x, y, r * 0.17, 0, Math.PI * 2);
-    g.fill();
-  };
-  const bolt = (x, y, s, fill) => {
-    g.fillStyle = fill;
-    g.strokeStyle = INK;
-    g.lineWidth = 7;
-    g.lineJoin = 'round';
-    g.beginPath();
-    [[8, -50], [-26, 8], [-4, 8], [-14, 50], [28, -12], [6, -12], [22, -50]].forEach(([a, b], i) => (i ? g.lineTo(x + a * s, y + b * s) : g.moveTo(x + a * s, y + b * s)));
-    g.closePath();
-    g.stroke();
-    g.fill();
-  };
   const chevrons = (dir) => {
     g.fillStyle = A;
     g.fillRect(0, 0, PW, PH);
@@ -291,15 +264,10 @@ function drawPrints(id, K = 1, called = '') {
     stripe: () => { [A, INK, Bc, GOLD].forEach((f, i) => slash(120 + i * 74, 46, f, 46)); },
     send: () => { slash(-40, 96, GOLD); word('SEND IT', PW / 2 + 36, PH / 2 + 4, 86, Bc); },
     brakes: () => { word('NO BRAKES?', PW / 2, PH / 2 + 4, 72, INK); g.fillStyle = A; g.fillRect(40, 108, PW - 80, 9); },
-    petal: () => { petal(76, 64, 46, PINK); petal(256, 70, 52, PINK); petal(438, 60, 44, PINK); petal(166, 36, 20, A); petal(346, 98, 20, A); },
     check: () => { for (let i = 0; i < 16; i += 1) { for (let j = 0; j < 4; j += 1) { if ((i + j) % 2) { g.fillStyle = INK; g.fillRect(i * 32, j * 32, 32, 32); } } } },
-    bolt: () => { g.fillStyle = Bc; g.fillRect(0, 0, PW, PH); bolt(80, 64, 0.95, GOLD); bolt(256, 64, 1.05, GOLD); bolt(432, 64, 0.95, GOLD); },
     chevR: () => chevrons(1),
     chevL: () => chevrons(-1),
     finish: () => { for (let i = 0; i < 16; i += 1) { for (let j = 0; j < 4; j += 1) { if ((i + j) % 2) { g.fillStyle = INK; g.fillRect(i * 32, j * 32, 32, 32); } } } g.fillStyle = A; g.fillRect(96, 22, PW - 192, 84); word('FINISH', PW / 2, PH / 2 + 4, 74, PAPER); },
-    arrow: () => { g.fillStyle = INK; [60, 210, 360].forEach((x) => { g.beginPath(); [[0, 44], [58, 44], [58, 20], [108, 64], [58, 108], [58, 84], [0, 84]].forEach(([a, b], i) => (i ? g.lineTo(x + a, b) : g.moveTo(x + a, b))); g.fill(); }); },
-    dots: () => { for (let i = 0; i < 26; i += 1) { for (let j = 0; j < 7; j += 1) { const r = 9 * (1 - i / 26); g.fillStyle = A; g.beginPath(); g.arc(i * 20 + (j % 2) * 10, j * 20 + 4, Math.max(0.1, r), 0, 7); g.fill(); } } word('FLY', PW - 110, PH / 2 + 4, 88, INK, { line: PAPER, lw: 14 }); },
-    wave: () => { for (let r = 0; r < 3; r += 1) { for (let i = -1; i < 10; i += 1) { const x = i * 58 + (r % 2) * 29; const y = 74 + r * 32; for (const [q, f] of [[34, Bc], [26, PAPER], [18, Bc], [10, PAPER]]) { g.fillStyle = f; g.beginPath(); g.arc(x, y, q, Math.PI, 0); g.fill(); } } } },
     hold: () => { g.fillStyle = MINT; g.fillRect(0, 0, PW, PH); word('HOLD THE LINE', PW / 2, PH / 2 + 4, 62, PAPER); },
   };
   draw.pictA = () => PICTS.slice(0, 4).forEach((n, i) => pict(g, n, i * PH, INK));
@@ -317,7 +285,14 @@ function drawPrints(id, K = 1, called = '') {
     g.clip();
     g.fillStyle = PAPER;
     g.fillRect(0, 0, PW, PH);
-    draw[name]();
+    const p = /^p\d$/.test(name) ? list[Number(name[1])] : null;
+    if (p) {
+      /* the mud of a season comes after, and stops at the foot of it: nothing
+       * is thrown over a partner's logo */
+      paintBoard(g, p, art.get(p.slug), 0, 0, PW, PH, PW / PH, Math.max(1, Math.floor(PW / PH / signOf(p) + 0.25)));
+    } else if (draw[name]) {
+      draw[name]();
+    }
     if (name === 'pictA' || name === 'pictB' || name === 'flags' || name === 'line') {
       g.restore();
       return;
@@ -332,7 +307,7 @@ function drawPrints(id, K = 1, called = '') {
     for (let k = 0; k < 15; k += 1) {
       const x = R(-10, PW);
       const w = R(18, 70);
-      const h = R(8, 40);
+      const h = R(8, 40) * (p ? 0.36 : 1);
       g.fillStyle = town ? `rgba(58,48,54,${R(0.2, 0.5)})` : `rgba(104,66,34,${R(0.35, 0.75)})`;
       g.beginPath();
       g.moveTo(x, PH);
@@ -341,7 +316,7 @@ function drawPrints(id, K = 1, called = '') {
       }
       g.lineTo(x + w, PH);
       g.fill();
-      for (let q = 0; q < 3; q += 1) {
+      for (let q = 0; q < 3 && !p; q += 1) {
         g.beginPath();
         g.arc(x + R(0, w), PH - h - R(2, 30), R(0.8, 3.2), 0, 7);
         g.fill();
@@ -357,7 +332,7 @@ function drawPrints(id, K = 1, called = '') {
       g.lineTo(x + q * w, y - c * w);
       g.fill();
     };
-    for (let k = 0; k < 4; k += 1) {
+    for (let k = 0; k < 4 && !p; k += 1) {
       const x = R(10, PW - 10);
       const y = R(16, PH - 16);
       const t = R(-0.6, 0.6);
@@ -393,14 +368,23 @@ function drawPrints(id, K = 1, called = '') {
 
 /* Returns { mesh, dispose() }. `cel`, `worn` and `THREE` are handed in, so this
  * file still loads in Node without either. */
-export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2, called = '') {
+export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2, called = '', sell = { list: [], art: new Map() }) {
+  const list = sell.list.slice(0, PARTNER_CELLS);
+  const shares = sharesOf(list);
+  /* how many boards each of them has here, for the checks */
+  const had = list.map(() => 0);
+  const theirs = (k) => {
+    had[k] += 1;
+    return `p${k}`;
+  };
   const runs = I.barriers;
   const pos = [];
   const nor = [];
   const uv = [];
   const idx = [];
   const rows = Math.ceil(PRINTS.length / COLS);
-  const order = id === 'dhsteps' ? RUN_TOWN : RUN_RIDGE;
+  /* everybody who is shown, one after the other, and ours between them */
+  const order = RUN.map((name) => (/^p\d$/.test(name) ? (list.length ? `p${Number(name[1]) % list.length}` : 'word2') : name));
   const cut = low ? 1 : 4;
   let panel = 0;
   const push = (x, y, z, nx, nz, u, v) => {
@@ -431,6 +415,9 @@ export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2, called = '
       const stub = half === 0 && i + 2 >= P.length;
       const name = run.print || (stub ? 'check' : order[panel % order.length]);
       const k = PRINTS.indexOf(name);
+      if (half === 0 && /^p\d$/.test(name)) {
+        theirs(Number(name[1]));
+      }
       const u0 = (k % COLS) / COLS;
       const v1 = 1 - Math.floor(k / COLS) / rows;
       const v0 = v1 - 1 / rows;
@@ -459,8 +446,15 @@ export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2, called = '
     }
     panel += 1;
   }
-  /* THE SIGNS AND BOARDS: one quad each, a hair off what they hang on. */
+  /* THE SIGNS AND BOARDS: one quad each, a hair off what they hang on. The ones
+   * either side of the finish are a partner's each, and every second one that
+   * has the track's name on it. */
+  let nth = 0;
   for (const q of I.prints) {
+    let { print } = q;
+    if (list.length && Math.abs(q.w / q.h - PW / PH) < 0.2 && (print === 'word2' || (print === 'word' && (nth += 1) % 2 === 0))) {
+      print = theirs(shares.next(PW / PH));
+    }
     let c = q.c;
     let fx;
     let fz;
@@ -470,8 +464,8 @@ export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2, called = '
     } else {
       [fx, fz] = q.face;
     }
-    const pk = PICTS.indexOf(q.print);
-    const k = PRINTS.indexOf(pk >= 0 ? (pk < 4 ? 'pictA' : 'pictB') : q.print);
+    const pk = PICTS.indexOf(print);
+    const k = PRINTS.indexOf(pk >= 0 ? (pk < 4 ? 'pictA' : 'pictB') : print);
     let u0 = (k % COLS) / COLS;
     let u1 = u0 + 1 / COLS;
     if (pk >= 0) {
@@ -537,7 +531,7 @@ export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2, called = '
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  const tex = new THREE.CanvasTexture(drawPrints(id, low ? 1 : sharp, called));
+  const tex = new THREE.CanvasTexture(drawPrints(id, low ? 1 : sharp, called, { list, art: sell.art }));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = low ? 1 : 8;
   const mat = cel({
@@ -563,6 +557,7 @@ export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2, called = '
   mesh.receiveShadow = true;
   return {
     mesh,
+    sold: Object.fromEntries(list.map((p, k) => [p.slug, had[k]])),
     triangles: idx.length / 3,
     dispose() {
       g.dispose();

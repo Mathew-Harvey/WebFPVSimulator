@@ -4,7 +4,8 @@
  * walls are made of when nothing is printed on them: steel rail, concrete,
  * concrete painted white, and the belt that ties a stack of tyres.
  *
- * Every maker here is ours. A board is eight metres of wall, so each is laid
+ * The makers here are ours, and most of what is sold is not theirs but the
+ * partners', in their own artwork (../../art/partnerboard.js). A board is eight metres of wall, so each is laid
  * out for one near seven times as wide as it is high and squashed into its
  * cell, and comes out of it in proportion.
  *
@@ -24,6 +25,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { CELL, paintBoard, signOf } from '../../art/partnerboard.js';
 import { circuit } from './course.js';
 
 const PW = 512;
@@ -34,14 +36,17 @@ const DW = 868;
  * for a board thirteen times as wide as it is high. */
 const LONG = ['ring', 'webfpv', 'grid', 'one', 'two'];
 const SHORT = [
-  'tengu', 'shiden', 'raiko', 'okami', 'fly', 'ringS', 'bolt', 'hoshi', 'kitsune', 'matsuri', 'neko', 'tanuki', 'kumo', 'kaze', 'tsubame', 'daikon', 'oni',
+  'tengu', 'shiden', 'raiko', 'okami', 'fly', 'ringS', 'bolt', 'oni', 'p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8',
   'petal', 'stripe', 'wave', 'check', 'chevR', 'chevL', 'white', 'concrete', 'rail', 'belt', 'boards',
 ];
 const ROWS = LONG.length + SHORT.length / 2;
-/* The makers, in the order they are sold round a lap. */
-export const MAKERS = [
-  'tengu', 'hoshi', 'fly', 'kitsune', 'shiden', 'neko', 'ringS', 'kaze', 'raiko', 'matsuri', 'tanuki', 'okami', 'tsubame', 'bolt', 'oni', 'daikon', 'kumo', 'petal', 'wave',
-];
+/* Ours, in the order they are sold round a lap. Two runs of boards in three are
+ * a partner's and not one of these (./swept.js); 'p0' to 'p8' are theirs, each
+ * in a cell of its own shape (../../art/partnerboard.js). */
+export const MAKERS = ['tengu', 'fly', 'shiden', 'ringS', 'raiko', 'okami', 'oni', 'bolt', 'petal', 'wave'];
+/* What a board that was put somewhere by hand may be sold over. */
+export const SPARE = new Set(['tengu', 'shiden', 'raiko', 'okami', 'oni', 'bolt', 'petal', 'wave', 'stripe']);
+export const PARTNER_CELLS = 9;
 
 /* { u0, u1, v0, v1 } of a print. `rail0` to `rail2` are three lengths of one
  * beam of rail, `post` a hand of plain steel and `cap` the top of a wall. */
@@ -78,8 +83,9 @@ const NAVY = '#223a70';
 const TEAL = '#1f8f86';
 const PINK = '#f2a0b6';
 
-/* `belt` is the two colours a stack of tyres is tied with here. */
-export function drawPrints(K, belt) {
+/* `belt` is the two colours a stack of tyres is tied with here, and the third
+ * who the boards are sold to, and their pictures. */
+export function drawPrints(K, belt, { list = [], art = new Map() } = {}) {
   const W = circuit().words;
   const c = document.createElement('canvas');
   c.width = Math.round(PW * 2 * K);
@@ -162,23 +168,7 @@ export function drawPrints(K, belt) {
     shiden: (x, y, s, f) => poly(x, y, s, f, [[8, -46], [-28, 8], [-4, 8], [-14, 46], [30, -12], [6, -12], [22, -46]]),
     raiko: (x, y, s, f) => { g.fillStyle = f; for (let k = 0; k < 3; k += 1) { g.save(); g.translate(x, y); g.rotate((k / 3) * Math.PI * 2); g.beginPath(); g.arc(0, -20 * s, 19 * s, Math.PI * 0.75, Math.PI * 2.1); g.lineTo(26 * s, 2 * s); g.fill(); g.restore(); } },
     okami: (x, y, s, f) => poly(x, y, s, f, [[-42, -40], [-14, -20], [14, -20], [42, -40], [36, 6], [12, 24], [0, 44], [-12, 24], [-36, 6]]),
-    /* a star with a drop of oil in it */
-    hoshi: (x, y, s, f, f2) => { poly(x, y, s, f, Array.from({ length: 10 }, (u, k) => { const r = k % 2 ? 21 : 48; const a = (k / 10) * Math.PI * 2 - Math.PI / 2; return [r * Math.cos(a), r * Math.sin(a)]; })); poly(x, y + 3 * s, s, f2, [[0, -20], [9, -2], [10, 8], [5, 15], [-5, 15], [-10, 8], [-9, -2]]); },
-    /* a fox's face */
-    kitsune: (x, y, s, f, f2) => { poly(x, y, s, f, [[-44, -46], [-18, -20], [18, -20], [44, -46], [40, -4], [0, 44], [-40, -4]]); poly(x, y, s, f2, [[-34, 0], [-6, 8], [0, 36]]); poly(x, y, s, f2, [[34, 0], [6, 8], [0, 36]]); },
-    /* a cat, head on */
-    neko: (x, y, s, f, f2) => { disc(x, y + 6 * s, 34 * s, f); poly(x, y, s, f, [[-34, 0], [-32, -42], [-6, -26]]); poly(x, y, s, f, [[34, 0], [32, -42], [6, -26]]); disc(x - 13 * s, y + 2 * s, 5 * s, f2); disc(x + 13 * s, y + 2 * s, 5 * s, f2); poly(x, y, s, f2, [[-6, 14], [6, 14], [0, 21]]); },
-    /* a spanner across a leaf */
-    tanuki: (x, y, s, f, f2) => { poly(x, y, s, f, [[0, -46], [28, -22], [36, 10], [0, 46], [-36, 10], [-28, -22]]); g.save(); g.translate(x, y); g.rotate(0.7); g.fillStyle = f2; g.fillRect(-6 * s, -26 * s, 12 * s, 52 * s); g.restore(); disc(x + 19 * s, y - 22 * s, 13 * s, f2); disc(x + 24 * s, y - 28 * s, 7 * s, f); },
-    /* three blades */
-    kaze: (x, y, s, f) => { for (let k = 0; k < 3; k += 1) { g.save(); g.translate(x, y); g.rotate((k / 3) * Math.PI * 2); g.fillStyle = f; g.beginPath(); g.moveTo(-5 * s, 0); g.bezierCurveTo(-22 * s, -20 * s, -14 * s, -48 * s, 6 * s, -48 * s); g.bezierCurveTo(12 * s, -30 * s, 6 * s, -14 * s, 5 * s, 0); g.fill(); g.restore(); } disc(x, y, 9 * s, f); },
-    /* a swallow */
-    tsubame: (x, y, s, f) => poly(x, y, s, f, [[-54, -30], [-8, -10], [30, -34], [14, 0], [52, 8], [10, 14], [-14, 44], [-10, 10], [-30, -4]]),
-    /* a paper lantern */
-    matsuri: (x, y, s, f, f2) => { disc(x, y, 38 * s, f); g.fillStyle = f; g.fillRect(x - 16 * s, y - 48 * s, 32 * s, 96 * s); g.fillStyle = f2; for (const k of [-24, -8, 8, 24]) { g.fillRect(x - 38 * s, y + k * s - 1.6 * s, 76 * s, 3.2 * s); } },
-    kumo: (x, y, s, f) => { disc(x - 22 * s, y + 8 * s, 20 * s, f); disc(x + 4 * s, y - 8 * s, 28 * s, f); disc(x + 30 * s, y + 10 * s, 18 * s, f); g.fillStyle = f; g.fillRect(x - 22 * s, y + 6 * s, 52 * s, 22 * s); },
     oni: (x, y, s, f, f2) => { poly(x, y, s, f, [[-38, -10], [-34, -48], [-16, -26], [16, -26], [34, -48], [38, -10], [26, 34], [-26, 34]]); poly(x, y, s, f2, [[-26, -8], [-6, 2], [-22, 8]]); poly(x, y, s, f2, [[26, -8], [6, 2], [22, 8]]); poly(x, y, s, f2, [[-14, 18], [14, 18], [10, 34], [6, 22], [-6, 22], [-10, 34]]); },
-    daikon: (x, y, s, f, f2) => { poly(x, y, s, f, [[-44, 6], [-20, -16], [36, -14], [50, 0], [36, 14], [-20, 22]]); poly(x, y, s, f2, [[36, -12], [70, -38], [54, -8], [78, -2], [54, 6], [66, 30], [36, 12]]); },
   };
   const two = (a, b, x, y, size, fa, fb, wa, wb) => {
     g.font = `italic 900 ${size}px Inter, "Arial Black", Arial, sans-serif`;
@@ -202,15 +192,6 @@ export function drawPrints(K, belt) {
     fly: () => { field(PAPER); slash(DW - 110, 170, PINK); slash(-60, 120, PINK); two('Web', 'FPV', DW / 2, 62, 100, INK, RED, 220, 230); },
     ringS: () => { field(NAVY); comet(120, 64, 42, GOLD); word(W.short, DW / 2 + 40, 64, 98, PAPER, { max: 540 }); g.fillStyle = GOLD; g.fillRect(0, 112, DW, 7); },
     bolt: () => { field(TEAL); slash(20, 24, GOLD); slash(66, 24, GOLD); slash(DW - 90, 24, GOLD); slash(DW - 44, 24, GOLD); word('FULL THROTTLE', DW / 2, 64, 76, PAPER, { max: 620 }); },
-    hoshi: () => { field('#c9302a'); mark.hoshi(120, 62, 1, GOLD, '#c9302a'); two('HOSHI', 'OIL', DW / 2 + 50, 63, 100, PAPER, GOLD, 330, 170); },
-    kitsune: () => { field('#26242f'); mark.kitsune(116, 62, 1, '#f08a2c', PAPER); two('KITSUNE', 'TYRES', DW / 2 + 60, 63, 84, '#f08a2c', PAPER, 330, 230); },
-    matsuri: () => { field('#f4efe2'); mark.matsuri(108, 62, 1, RED, '#f4efe2'); two('MATSURI', 'COLA', DW / 2 + 60, 63, 90, RED, INK, 350, 210); },
-    neko: () => { field('#ffd23f'); mark.neko(112, 60, 1.05, INK, '#ffd23f'); two('NEKO', 'NOODLES', DW / 2 + 60, 63, 84, INK, RED, 220, 340); },
-    tanuki: () => { field('#2f7d4f'); mark.tanuki(108, 62, 1, GOLD, '#2f7d4f'); two('TANUKI', 'TOOLS', DW / 2 + 60, 63, 86, PAPER, GOLD, 300, 240); },
-    kumo: () => { field('#8ec8ea'); mark.kumo(112, 58, 1.1, PAPER); two('KUMO', 'CELLS', DW / 2 + 50, 63, 92, NAVY, PAPER, 260, 260); },
-    kaze: () => { field('#e9eef2'); mark.kaze(112, 64, 1.05, '#2873c4'); mark.kaze(DW - 70, 64, 0.8, '#2873c4'); two('KAZE', 'PROPS', DW / 2 + 30, 63, 92, '#2873c4', INK, 230, 270); },
-    tsubame: () => { field('#1f4f9c'); mark.tsubame(118, 64, 1.05, PAPER); g.fillStyle = RED; g.fillRect(0, 0, DW, 10); g.fillRect(0, 110, DW, 10); two('TSUBAME', 'AIR', DW / 2 + 60, 62, 86, PAPER, '#ffc93c', 380, 140); },
-    daikon: () => { field('#efe6d2'); mark.daikon(104, 62, 1, PAPER, '#3f9a56'); g.lineWidth = 5; two('DAIKON', 'FREIGHT', DW / 2 + 70, 63, 80, '#3f9a56', INK, 290, 310); },
     oni: () => { field('#17151f'); mark.oni(112, 64, 1, RED, PAPER); two('ONI', 'BRAKES', DW / 2 + 30, 63, 96, RED, PAPER, 180, 320); slash(DW - 60, 100, RED); },
     petal: () => { field('#f7dfe4'); [[84, 62, 46], [250, 78, 36], [420, 52, 48], [600, 76, 40], [770, 56, 46]].forEach(([x, y, r]) => petal(x, y, r, '#ea7f9c')); },
     stripe: () => { field(PAPER); [RED, INK, NAVY, GOLD, TEAL].forEach((f2, i) => slash(170 + i * 110, 70, f2, 46)); },
@@ -343,6 +324,15 @@ export function drawPrints(K, belt) {
        * plain stuffs */
       ['200', '150', '100'].forEach((t, k) => { g.fillStyle = PAPER; g.fillRect(k * 128, 0, 128, 128); g.fillStyle = RED; g.fillRect(k * 128, 0, 128, 12); g.fillRect(k * 128, 116, 128, 12); g.save(); g.translate(k * 128 + 64, 68); g.scale(1.25, 1); word(t, 0, 0, 62, INK, { max: 96 }); g.restore(); });
       ['#767c88', '#c2bcb4', '#f1ece2'].forEach((f2, k) => { g.fillStyle = f2; g.fillRect(384 + k * (128 / 3), 0, 128 / 3 + 1, 128); });
+    } else if (/^p\d$/.test(name)) {
+      /* a partner's: clean, but for the shade of its own hem */
+      const p = list[Number(name[1])];
+      if (p) {
+        paintBoard(g, p, art.get(p.slug), 0, 0, PW, PH, CELL * signOf(p));
+        g.fillStyle = 'rgba(29,26,43,.14)';
+        g.fillRect(0, 0, PW, 4);
+        g.fillRect(0, PH - 7, PW, 7);
+      }
     } else {
       g.scale(PW / DW, 1);
       draw[name]();

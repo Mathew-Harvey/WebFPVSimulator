@@ -68,7 +68,7 @@ const TONES = {
     tar: 0x707a82, pave: 0x7f868c, turf: [0x3f7a47, 0x346b40], dry: 0x6c8c4c, meadow: [0x427646, 0x5d8a4c], under: [0x355a3c, 0x465238], sand: 0xcbbda2, leaf: [0x235343, 0x4c8048, 0x133539], inks: { y: 0xf4d24a, r: 0xdb3d3a },
   },
   gtreiho: {
-    tar: 0x80858d, pave: 0x908e8c, turf: [0xc2ae6a, 0xb0a05c], dry: 0xd8c488, meadow: [0xb4a45e, 0xcab878], under: [0x8a8450, 0x9c8654], sand: 0xc9b890, leaf: [0x6a7a4c, 0xa89a62, 0x46543c], inks: { g: 0x3a9a70, d: 0xc8b47a },
+    tar: 0x80858d, pave: 0x908e8c, turf: [0xb0aa82, 0x9a9a6c], dry: 0xc8bc90, meadow: [0x9f9c68, 0xbab080], under: [0x8a8450, 0x9c8654], sand: 0xc9b890, leaf: [0x6a7a4c, 0xa89a62, 0x46543c], inks: { g: 0x3a9a70, d: 0xc8b47a },
   },
   gtmount: {
     tar: 0x706f6e, pave: 0x8c877c, turf: [0xb0a062, 0x9b9154], dry: 0xcfb670, meadow: [0xa09e58, 0xcdb46e], under: [0x7f7c44, 0xa38f52], sand: 0xdcc79c, leaf: [0x5c7a4a, 0x93a25a, 0x3a5444],
@@ -86,7 +86,7 @@ TONES.gteifelgp = { ...TONES.gteifel, tar: 0x85878b, pave: 0x9d9b97, turf: [0x6e
  * over (../../game/gt/cockart.js). */
 export function landOf() {
   const { turf, leaf, tar } = TONES[circuit().id] || TONES.gteifel;
-  return { turf: turf[0], leaf: leaf[0], tar };
+  return { turf: turf[0], leaf, tar };
 }
 
 /* The letters as a list the shader counts into. */

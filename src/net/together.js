@@ -3146,7 +3146,7 @@ export function createTogether(shell) {
         /* A smaller face than a door card's, so the list and Got it fit a
          * 600 high window without a scroll. */
         h('div.state-row', { style: { gridTemplateColumns: '120px 1fr' } }, h('div.who', null, bust(store.avatar, 'hello', 160)),
-          h('div.say', { text: play ? 'Everybody here sees you, and you see them. This is how you talk to them.' : 'Everybody here sees your quad, and you see theirs. This is how you talk to them.' })),
+          h('div.say', { text: play || (r && r.game === 'drift') ? 'Everybody here sees you, and you see them. This is how you talk to them.' : 'Everybody here sees your quad, and you see theirs. This is how you talk to them.' })),
         h('div.teach', null, rows.filter(Boolean).map(([keys, what]) => h('div.tline', null, h('span.k', null, ...keys), h('span', { text: what })))),
         h('div.btnrow', null, btn('Got it', '', done, { 'data-k': 'taught', 'data-autofocus': true }))));
     }, { back: done });
@@ -4177,7 +4177,7 @@ export function createTogether(shell) {
             f.listed && !f.streamer ? tagPicker(f, again) : null))),
         /* A streamer's next page is the invite, for the stream's link;
          * everybody else is in the air from this button. */
-        h('div.footer-row', null, btn(only ? 'Save' : (f.streamer || playFor(entry) ? 'Open room' : 'Open room and fly'), '', openRoom, { 'data-k': only ? 'save' : 'open', 'data-autofocus': true }),
+        h('div.footer-row', null, btn(only ? 'Save' : (f.streamer || playFor(entry) || (entry.game === 'drift' && !entry.rules) ? 'Open room' : 'Open room and fly'), '', openRoom, { 'data-k': only ? 'save' : 'open', 'data-autofocus': true }),
           h('span.note', { text: only ? 'Kept on this computer for the rooms you open from now on.' : `${after}${next}` }))));
     }, {
       replace: opts.replace,
@@ -5508,6 +5508,8 @@ export function createTogether(shell) {
      * the picker: frame() says which screen is up. Kept while the page is
      * getting back into the room, when its bars say so. */
     chip.hidden = !r || lastScreen === 'other';
+    /* what else wants this corner keeps clear of it (src/ui/assistchip.js) */
+    document.body.classList.toggle('has-roomchip', !chip.hidden);
     if (!r) {
       return;
     }
@@ -5821,6 +5823,7 @@ export function createTogether(shell) {
 
   function clearOverlays() {
     chip.hidden = true;
+    document.body.classList.remove('has-roomchip');
     talk.hidden = true;
     qbar.hidden = true;
     roster.hidden = true;
@@ -6914,6 +6917,7 @@ export function createTogether(shell) {
       lastScreen = screen;
       const r = room();
       chip.hidden = !heldRoom() || screen === 'other';
+      document.body.classList.toggle('has-roomchip', !chip.hidden);
       if (screen !== 'flight') {
         qbar.hidden = true;
         roster.hidden = true;

@@ -311,3 +311,78 @@ export function horizonMesh(o, r, sky, low) {
     },
   };
 }
+
+/*
+ * A heap's puffs are plain balls, and hung this near and this wide they read
+ * as eggs. Here every one is swelled into billows, once, as the map is made:
+ * a corner goes out along its own normal by how near it is to the nearest of
+ * a crowd of points, which is what the edge of a real one looks like. The cut
+ * base is left flat. The same triangles are drawn as before.
+ */
+const BILLOW = 23;
+function billows(geo) {
+  const P = geo.attributes.position;
+  const N = geo.attributes.normal;
+  const h = (x, y, z) => {
+    const n = Math.imul(x * 374761393 + y * 668265263 + z * 1274126177 ^ 0x5bd1e995, 1540483477);
+    return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+  };
+  const cells = new Map();
+  const cell = (x, y, z) => {
+    const k = (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
+    let c = cells.get(k);
+    if (!c) {
+      c = [x + h(x, y, z), y + h(y, z, x + 7), z + h(z, x, y + 13)];
+      cells.set(k, c);
+    }
+    return c;
+  };
+  for (let i = 0; i < P.count; i += 1) {
+    const ny = N.getY(i);
+    if (ny < -0.75) {
+      continue;
+    }
+    const x = P.getX(i) / BILLOW;
+    const y = P.getY(i) / BILLOW;
+    const z = P.getZ(i) / BILLOW;
+    const [a, b, c] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+    let near = 1;
+    for (let p = a - 1; p <= a + 1; p += 1) {
+      for (let q = b - 1; q <= b + 1; q += 1) {
+        for (let r = c - 1; r <= c + 1; r += 1) {
+          const o = cell(p, q, r);
+          near = Math.min(near, (o[0] - x) ** 2 + (o[1] - y) ** 2 + (o[2] - z) ** 2);
+        }
+      }
+    }
+    const out = (0.55 - near) * 0.27 * BILLOW * Math.min(1, (ny + 0.75) * 1.6);
+    P.setXYZ(i, P.getX(i) + N.getX(i) * out, P.getY(i) + ny * out, P.getZ(i) + N.getZ(i) * out);
+  }
+  geo.computeVertexNormals();
+}
+
+/*
+ * THE SKY OVER A TRACK: its heaped clouds, and its high ones. The light has
+ * the dome painted after everything that stands in front of it, the clouds
+ * write no depth, and so every heap there was went under the dome and no
+ * track had one. They go after it, at its distance, so that every hill is in
+ * front of them. `turn` is a track's own way round, so that no two of them
+ * have the one sky. The high cloud is told to end in points.
+ */
+export function skyOver(scene, camera, { turn = 0, lift = 0 } = {}) {
+  const far = ((camera.far / 1.8) * 0.985).toFixed(1);
+  scene.traverse((o) => {
+    const m = o.material;
+    if (o.name === 'comicCumulus') {
+      billows(o.geometry);
+      o.renderOrder = 4;
+      m.vertexShader = m.vertexShader.replace('gl_Position = projectionMatrix * mv;', `gl_Position = projectionMatrix * vec4( mv.xyz * ( ${far} / length( mv.xyz ) ), 1.0 );`);
+      m.needsUpdate = true;
+      o.rotation.y = turn;
+      o.position.y = lift;
+    } else if (m && m.uniforms && m.uniforms.uStreak) {
+      m.defines = { ...m.defines, CIRRUS_TAPER: 1 };
+      m.needsUpdate = true;
+    }
+  });
+}

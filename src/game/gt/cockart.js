@@ -77,7 +77,76 @@ export const DIALS = [[-0.066, -0.064, 0.0145, 'red', 0.5], [-0.077, 0, 0.0125, 
 /* And on the box of switches, across and down from the middle of its head. */
 export const SWITCHES = [-0.087, -0.029, 0.029, 0.087];
 /* What a mirror looks back over where nobody has said: grass, trees, tar. */
-const LAND = { turf: 0x6aa84f, leaf: 0x3f7a5c, tar: 0x6b6478 };
+const LAND = { turf: 0x6aa84f, leaf: [0x3f7a5c, 0x82b24c, 0x24504a], tar: 0x6b6478 };
+
+/*
+ * WHAT A MIRROR SHOWS: the road just driven, with the edges it has, between
+ * the walls and the trees of the place. `at` is a point of it, `s` metres to
+ * the side, `d` behind and `h` over the road, by the same glass ./cockpit.js
+ * stands the cars behind in, so a car is on this road and not over it.
+ */
+function lookBack(P, { turf, leaf, tar }) {
+  const at = (s, d, h = 0) => [0.74 + (s * 2) / d, 0.52 + ((h - 1) * 2) / d];
+  const FOOT = 3.6;
+  const END = 260;
+  const strip = (a, b, colour, d0 = FOOT, d1 = END, h = 0) => P.fill([at(a, d0, h), at(b, d0, h), at(b, d1, h), at(a, d1, h)], colour, null);
+  let r = 7;
+  const rnd = () => {
+    r = (r * 16807) % 2147483647;
+    return r / 2147483647;
+  };
+  P.view(ART.mirror);
+  P.rect(0, 0, 1.5, 1, '#a9d3ec', 'paint');
+  P.rect(0, 0.5, 1.5, 0.68, '#d9eef8', null);
+  for (const [x, y, q] of [[0.98, 0.83, 1], [0.46, 0.76, 0.7]]) {
+    for (const [dx, dy, k] of [[-0.12, 0, 0.055], [0, 0.03, 0.085], [0.13, 0, 0.06]]) {
+      P.disc(x + dx * q, y + dy * q, k * q, '#fdf6ec', null);
+    }
+  }
+  P.fill([[0, 0.6], [0.2, 0.64], [0.42, 0.58], [0.7, 0.6], [1, 0.57], [1.24, 0.63], [1.5, 0.59], [1.5, 0.4], [0, 0.4]], shade(leaf[2], 0.3), null);
+  P.rect(0, 0, 1.5, 0.52, shade(turf, 0), null);
+  /* the trees, the far ones first, each in its ink */
+  for (let d = 150; d > 15; d *= 0.8) {
+    for (const side of [-1, 1]) {
+      const s = side * (15 + rnd() * 7);
+      const tall = 6 + rnd() * 4;
+      const q = 2 / d;
+      const [x, y] = at(s, d, tall);
+      P.fill([at(s - 0.35, d), at(s + 0.35, d), at(s + 0.25, d, tall), at(s - 0.25, d, tall)], INK, null);
+      const c = leaf[Math.floor(rnd() * 3)];
+      const lumps = [[-1.9, -1.1, 2.1], [1.8, -0.9, 2.2], [0, 0.8, 2.7]];
+      for (const [a, b, k] of lumps) {
+        P.disc(x + a * q, y + b * q, k * q + 0.009, INK, null);
+      }
+      for (const [a, b, k] of lumps) {
+        P.disc(x + a * q, y + b * q, k * q, shade(c, -0.1), null);
+      }
+      for (const [a, b, k] of lumps) {
+        P.disc(x + (a - 0.4) * q, y + (b + 0.5) * q, k * q * 0.66, shade(c, 0.12), null);
+      }
+    }
+  }
+  for (const side of [-1, 1]) {
+    const s = side * 11;
+    P.fill([at(s, 5), at(s, END), at(s, END, 1.05), at(s, 5, 1.05)], '#e9dfcf', null);
+    P.line([at(s, 5, 1.05), at(s, END, 1.05)], 0.02, INK, null);
+    P.line([at(s, 5), at(s, END)], 0.012, INK, null);
+  }
+  strip(-6.6, 6.6, shade(tar, -0.08));
+  /* the way everybody goes, blacker than the rest */
+  strip(-1.15, -0.55, shade(tar, -0.34));
+  strip(0.55, 1.15, shade(tar, -0.34));
+  for (const side of [-1, 1]) {
+    strip(side * 5.35, side * 5.6, CREAM);
+    let red = true;
+    for (let d = 6; d < 120; d *= 1.24) {
+      strip(side * 5.7, side * 6.7, red ? '#d6342c' : CREAM, d, d * 1.24);
+      red = !red;
+    }
+  }
+  P.fill([[0.1, 1], [0.3, 1], [0.02, 0.45], [0, 0.45], [0, 0.8]], '#ffffff', null, 0.3);
+  P.line([[0, 0], [1.5, 0], [1.5, 1], [0, 1]], 0.13, INK, 'matte', true);
+}
 
 /*
  * The whole sheet for a body and a livery. `size` is its width: 2048 for a
@@ -195,9 +264,9 @@ export function paintCockpit(B, L, size = 2048, land = LAND) {
     P.fill([[s * 0.4, 0], [s * 0.45, 0], [s * 0.49, 0.0882], [s * 0.44, 0.0882]], B3[0], null);
     P.fill([[s * 0.47, 0], [s * 0.6, 0], [s * 0.6, 0.0882], [s * 0.51, 0.0882]], B3[0], null);
   }
-  P.text('WEBFPV', 0, 0.036, 0.05, CREAM, { ink: 0.006, wide: 0.95, skew: -0.18 });
-  P.text(name, -0.28, 0.036, 0.042, B3[0], { wide: 0.85 });
-  P.text(name, 0.28, 0.036, 0.042, B3[0], { wide: 0.85 });
+  P.text('WEBFPV', 0, 0.031, 0.05, CREAM, { ink: 0.006, wide: 0.72, skew: -0.18 });
+  P.text(name, -0.35, 0.031, 0.044, B3[0], { wide: 0.68 });
+  P.text(name, 0.28, 0.031, 0.044, B3[0], { wide: 0.68 });
   P.rect(-0.6, 0, 0.6, 0.0055, INK, 'matte');
 
   /* THE DOOR, its foot at 0 and the car's nose to the right */
@@ -347,16 +416,7 @@ export function paintCockpit(B, L, size = 2048, land = LAND) {
     P.line([[x, 0], [x, 1]], 0.26, INK, null);
   }
 
-  /* WHAT A MIRROR SHOWS: sky, a far line of trees, the road going away */
-  P.view(ART.mirror);
-  P.rect(0, 0, 1.5, 1, '#a9d3ec', 'paint');
-  P.fill([[0, 0.72], [0.4, 0.8], [0.9, 0.7], [1.5, 0.84], [1.5, 1], [0, 1]], '#d9eef8', null);
-  P.fill([[0, 0.62], [0.2, 0.68], [0.42, 0.58], [0.7, 0.6], [1, 0.57], [1.24, 0.66], [1.5, 0.6], [1.5, 0.4], [0, 0.4]], shade(land.leaf, 0), null);
-  P.rect(0, 0, 1.5, 0.52, shade(land.turf, 0), null);
-  P.fill([[0.68, 0.52], [0.8, 0.52], [1.5, 0.1], [1.5, 0], [0.1, 0]], shade(land.tar, -0.08), null);
-  P.line([[0.68, 0.52], [0.1, 0]], 0.035, CREAM, null);
-  P.fill([[0.1, 1], [0.3, 1], [0.02, 0.45], [0, 0.45], [0, 0.8]], '#ffffff', null, 0.35);
-  P.line([[0, 0], [1.5, 0], [1.5, 1], [0, 1]], 0.13, INK, 'matte', true);
+  lookBack(P, land);
   /* and who is in it, laid over it by ./cockpit.js as they come: a dozen
    * faces, small, so a few big shapes and the eyes */
   REAR.forEach((V, i) => {

@@ -59,6 +59,7 @@ import { realGround } from './ground.js';
 import { cellAt } from './shore.js';
 import { unwire } from './wire.js';
 import { buildSpray } from './spray.js';
+import { SeaPast } from '../../game/surfsound.js';
 import { GUESTS, RIDERS, buildSurfers } from './surfers.js';
 import { DOING, NAMES } from './takes.js';
 import { BED } from './place.js';
@@ -587,6 +588,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   };
   const baseDispose = map.dispose;
   map.dispose = () => {
+    map.downhill.past.dispose();
     if (skin) {
       skin.dispose();
     }
@@ -792,6 +794,8 @@ export async function buildBreak(def, shell, onProgress, options) {
       }
     },
     clock,
+    /* the sea, for a quad */
+    past: new SeaPast(() => brk, clock),
     /* where a quad takes off, which is where the film's long lens stands */
     spawn: place.spawn,
     setSize,

@@ -59,7 +59,7 @@ import { GOALS, SurfGoals } from './surfgoals.js';
 import { SHOTS, planEdit } from './surfedit.js';
 import { bodyButtons, kindName } from './lesson.js';
 import { MOVES, SurfLesson } from './surflesson.js';
-import { SurfSound } from './surfsound.js';
+import { SurfSound, whereSea } from './surfsound.js';
 import { KITS } from '../maps/surf/surfer.js';
 import {
   DOING, HZ, NAMES, WIDE, takeAt,
@@ -2524,19 +2524,15 @@ export class Surf {
     const cam = this.cam;
     H.v = q.rel || 0;
     H.high = q.h || 8;
-    H.near = clamp(1.15 - Math.abs((q.ph === undefined ? -3 : q.ph) - 0.6) * 0.24, 0, 1) * (this.edit ? 0.7 : 1);
     H.lean = q.lean;
     H.tube = S.tube;
     H.air = S.state === DOING.air;
     H.down = S.state === DOING.down;
-    /* the lip is up the line behind them: which side of the lens that is */
-    if (S.on) {
-      const lx = S.x - 4 - cam[0];
-      const lz = S.z - 14 * this.at.brk.dir - cam[2];
-      const ax = cam[3] - cam[0];
-      const az = cam[5] - cam[2];
-      H.side = clamp((ax * lz - az * lx) / (Math.hypot(ax, az) * Math.hypot(lx, lz) + 0.01), -1, 1);
-    }
+    /* what is heard is where the lens is, and not where the surfer is */
+    const ax = cam[3] - cam[0];
+    const az = cam[5] - cam[2];
+    const al = Math.hypot(ax, az) || 1;
+    whereSea(this.at.brk, this.at.clock.t, cam[0], cam[1], cam[2], -az / al, ax / al, H);
     let c = 0;
     for (const p of this.at.crowds) {
       const dx = p.x - cam[0];

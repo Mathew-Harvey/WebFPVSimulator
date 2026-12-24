@@ -589,6 +589,43 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
     check(`${size}: and is worth more than hitting every key`, best > mean + 1.5, `${best.toFixed(1)} and ${mean.toFixed(1)}`);
   }
   check('no move is learnt by waiting', waited === 0, String(waited));
+  /* A card nobody follows is in the way of the wave, and goes for a while. One
+   * somebody is doing is waited for: a barrel takes ten seconds to come to
+   * whoever has slowed down for it. */
+  {
+    const asked = (done, over) => {
+      const Q = new SurfLesson(done);
+      const m = {
+        state: 'ride', tube: 0, ph: -3, high: 0.9, climb: 0, load: 0, lift: 9, run: 0, over: 0, turn: { yaw: 0 },
+      };
+      Q.look(1 / 60, m, 0.9, []);
+      const id = Q.now;
+      let i = 0;
+      for (; i < 60 * 14 && Q.now === id; i += 1) {
+        over(m, i / 60);
+        Q.look(1 / 60, m, 0.9, []);
+      }
+      return [id, i / 60];
+    };
+    const left = asked(['rope'], () => {});
+    const kept = asked(['rope', 'down', 'up', 'turn', 'pump'], (m, t) => { m.ph = -3 + 0.24 * t; });
+    check('a card nobody follows goes away, and one being done is waited for', left[0] === 'down' && left[1] > 7 && left[1] < 11 && kept[0] === 'tube' && kept[1] > 13, `${left[0]} ${left[1].toFixed(0)} s, ${kept[0]} ${kept[1].toFixed(0)} s and more`);
+    const Z = makeBreak('heavy');
+    const on = [0, 1, 2].map((k) => {
+      const m = new SurfModel(Z, 'assist');
+      const c = new WaveCard();
+      let t = atRope(Z, k);
+      m.reset(k, t);
+      for (let i = 0; i < 240 * 70 && m.state !== 'down' && m.state !== 'out'; i += 1) {
+        m.step(SURF_STEP, NONE, t);
+        t += SURF_STEP;
+        for (const q of m.tricks) c.add(q);
+        m.tricks.length = 0;
+      }
+      return c.mark();
+    });
+    check('and somebody who only holds on, all the way in, has a mark for it, a small one', on.every((q) => q > 0.2 && q < 1), on.map((q) => q.toFixed(1)).join(', '));
+  }
   /* All that are asked for there. Running ahead of the white water is taught
    * where that is what is scored, and so is asked of the same hands there. */
   const here = MOVES.filter((m) => !m.runs);

@@ -83015,3 +83015,11 @@ gtcrash and fit; `loud-check` for the race three times; `lint:preload`. `npm run
 
 LEFT: dust off the grass dies as a string of small balls (the smoke is being redrawn in `src/car/fx.js` by the drift thread). The teasers
 of the eight show the sky without its clouds.
+
+## 2026-12-24: the eleventh version on `test`: skies, the seat, the driver's own smoke
+
+Joined ed735ef1 (drift) and 79996ccb (GT). On 91a7cddd: verify 18 of 18 (check 1 cannot run here), check:gt, drift, driftroom, filmed,
+venues, logos, loud; fifteen scenes of minigames-check; together-shots drive, gt and drivecircuit; lint:preload, lint:i18n. All passed. The
+board has the nine new covers and passes its npm test. On a real card (RTX 5080, High at 1918x1079): drift script 0.5 to 0.6 ms a frame, card
+2.9 to 3.0 ms (the card idles at its lowest clock, so that second number is an upper bound and not for comparing). Not measured yet:
+a camera inside a cloud. Latency: no draw or pass more; as the parts' own entries say.

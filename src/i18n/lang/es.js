@@ -2511,6 +2511,7 @@ export default {
 "18zwqf1": "Vuelta de plata",
 "1wpkmvy": "Vuelta de oro",
 "1hoydon": "Tamaño estándar: la imagen se dibuja con unos 2 millones de píxeles, sea cual sea el tamaño de la pantalla, y luego se estira para encajar. El menor retardo, y algo suave en una pantalla 4K. Más nítida y Tamaño completo dibujan más, lo que cuesta tiempo de fotograma y por tanto retardo. El texto y los menús se ven nítidos en ambos casos.",
+"j4dpzi": "sobre el agua",
 "4l3nbx": "Espuma",
 "8gid2f": "Imagen más fluida: Más nítida",
 "nlj6tm": "Imagen más fluida: Tamaño estándar",

@@ -963,6 +963,16 @@ export class Surf {
     this.showHeat();
   }
 
+  /* Whether the note is up. What to do about a fall is said once they are up
+   * out of the water and sat on the board: over the fall it hid the fall, and
+   * nobody reads while they are thrown about. Whoever is back on the rope
+   * before that is told there, once the name of the wave has gone. */
+  noteUp() {
+    const m = this.model;
+    return this.noteMs > 0 && !(this.state === 'over' && this.fell && m.state === 'down' && !(m.upS > 0.3 || m.downMs > 5200))
+      && !(this.state === 'tow' && this.flashMs > 0);
+  }
+
   /* Goals done by that, kept for the panel and said under the marks. */
   won(kind, what) {
     const got = this.goals.tell(kind, what);
@@ -2174,7 +2184,9 @@ export class Surf {
         }
       }
       this.did.length = 0;
-      this.noteMs -= dtMs;
+      if (this.noteUp()) {
+        this.noteMs -= dtMs;
+      }
       this.buzz();
     }
     if (this.state !== 'rival') {
@@ -2275,7 +2287,7 @@ export class Surf {
       if (this.leaveAt < 0 && seenOut(m)) {
         this.leaveAt = this.overMs + 700;
       }
-      if ((this.leaveAt > 0 && this.overMs > this.leaveAt) || hurry) {
+      if ((this.leaveAt > 0 && this.overMs > this.leaveAt && !(this.fell && this.noteMs > 1200)) || hurry) {
         this.wave += 1;
         if (this.wave >= WAVES) {
           this.finish();
@@ -3529,7 +3541,7 @@ export class Surf {
       flag('mixed', H.learn, 'is-wrong', Q.wrong);
     }
     flag('taught', H.box, 'is-taught', Boolean(move));
-    put('note', H.note, this.noteMs > 0 ? this.note : '');
+    put('note', H.note, this.noteUp() ? this.note : '');
     const show = this.flashMs > 0 ? this.flash : '';
     if (L.flash !== show) {
       L.flash = show;

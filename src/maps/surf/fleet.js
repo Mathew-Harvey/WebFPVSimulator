@@ -502,27 +502,33 @@ function coarse(g, cell) {
   const P = g.attributes.position;
   const N = g.attributes.normal;
   const K = g.attributes.color;
+  /* a square by its number and not its name: names were most of the time a
+   * fleet took to make */
   const mid = new Map();
-  const out = new Map();
+  const out = [];
   const of = [];
+  const at = (v) => Math.round(v / cell) + 4096;
   for (let i = 0; i < P.count; i += 1) {
-    const at = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)}`;
-    let m = mid.get(at);
+    const x = P.getX(i);
+    const y = P.getY(i);
+    const z = P.getZ(i);
+    const n = (at(x) * 8192 + at(y)) * 8192 + at(z);
+    let m = mid.get(n);
     if (!m) {
-      m = { x: 0, y: 0, z: 0, n: 0 };
-      mid.set(at, m);
+      m = { x: 0, y: 0, z: 0, n: 0, of: new Map() };
+      mid.set(n, m);
     }
-    m.x += P.getX(i);
-    m.y += P.getY(i);
-    m.z += P.getZ(i);
+    m.x += x;
+    m.y += y;
+    m.z += z;
     m.n += 1;
-    const key = `${at}:${K.getX(i).toFixed(2)},${K.getY(i).toFixed(2)},${K.getZ(i).toFixed(2)}`;
-    let v = out.get(key);
+    const c = [K.getX(i), K.getY(i), K.getZ(i)];
+    const key = (Math.round(c[0] * 100) * 1024 + Math.round(c[1] * 100)) * 1024 + Math.round(c[2] * 100);
+    let v = m.of.get(key);
     if (!v) {
-      v = {
-        i: out.size, m, x: 0, y: 0, z: 0, c: [K.getX(i), K.getY(i), K.getZ(i)],
-      };
-      out.set(key, v);
+      v = { i: out.length, m, x: 0, y: 0, z: 0, c };
+      out.push(v);
+      m.of.set(key, v);
     }
     v.x += N.getX(i);
     v.y += N.getY(i);
@@ -531,22 +537,28 @@ function coarse(g, cell) {
   }
   const idx = [];
   const had = new Set();
-  const n = g.index ? g.index.count : P.count;
+  const G = g.index;
+  const n = G ? G.count : P.count;
+  const many = out.length;
   for (let t = 0; t < n; t += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => of[g.index ? g.index.getX(t + k) : t + k]);
+    const a = of[G ? G.getX(t) : t];
+    const b = of[G ? G.getX(t + 1) : t + 1];
+    const c = of[G ? G.getX(t + 2) : t + 2];
     if (a.m === b.m || b.m === c.m || c.m === a.m) {
       continue;
     }
-    const key = [a.i, b.i, c.i].sort((u, v) => u - v).join();
+    const lo = Math.min(a.i, b.i, c.i);
+    const hi = Math.max(a.i, b.i, c.i);
+    const key = (lo * many + (a.i + b.i + c.i - lo - hi)) * many + hi;
     if (!had.has(key)) {
       had.add(key);
       idx.push(a.i, b.i, c.i);
     }
   }
-  const pos = new Float32Array(out.size * 3);
-  const nor = new Float32Array(out.size * 3);
-  const col = new Float32Array(out.size * 3);
-  for (const v of out.values()) {
+  const pos = new Float32Array(out.length * 3);
+  const nor = new Float32Array(out.length * 3);
+  const col = new Float32Array(out.length * 3);
+  for (const v of out) {
     const l = Math.hypot(v.x, v.y, v.z) || 1;
     pos.set([v.m.x / v.m.n, v.m.y / v.m.n, v.m.z / v.m.n], v.i * 3);
     nor.set([v.x / l, v.y / l, v.z / l], v.i * 3);
@@ -557,7 +569,7 @@ function coarse(g, cell) {
   f.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   f.setAttribute('color', new THREE.BufferAttribute(col, 3));
   if (g.attributes.uv) {
-    f.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.size * 2), 2));
+    f.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.length * 2), 2));
   }
   f.setIndex(idx);
   return f;

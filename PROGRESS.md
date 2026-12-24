@@ -84088,3 +84088,33 @@ real card: 4K pages cost nothing, GT the same or a step lower.
 Latency: none in a race. The film gets up to some 30 small puffs more behind one car, out of the same pool in the same draw.
 Checked on the tree joined with the release branch: `minigames-check` gtshots (one new at six window sizes, fails on the base at two of them, and the
 wet one now asks for the film too), gtfilm, gttouch, gtcup, fit, `lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, The surf, the night's seventh round: filmed from a quad, and what was on top of the picture
+
+The same ask. A surfer was filmed from a quad over whole waves at four spots, the surf was looked at through their own eyes at four and close
+up along the beaches at four, and a fall was watched to the end.
+
+- THE HEIGHT on a quad's screen went down to the sea bed, so out over the surf it said 15 m on the way into the water. It is the height over
+  the water where there is some under the quad, and says so, on every map with water (`waterUnder` in `src/main.js`, `waterTop` in
+  `src/maps/surf/build.js`), one new string in nine languages. In a barrel it is over the trough and not the lip.
+- A FILMING ROUND had "No gates here. Fly where you like" over the surfer: not in rounds. Its clock ran on beside "Round over": it stops. The
+  viewfinder's lower corners stood across the volts and the height: they are outside the instruments, on every map that is filmed.
+- THE ADVICE AFTER A FALL lay over the whole of the fall (the release thread, on the real card). It comes once they are up out of the
+  water, and stays two and a half seconds; pressing on takes it along to the next rope.
+- THE LESSON went to the card about jumps and back when a step in the face at Devil's Stair threw them. It stays on what it asked for.
+- LOADING: the paint a coast is laid out from, a fleet seen from afar and the people on a shore are made in a third to a half of the time
+  (about 0.1 s of a 6 s load here). Every texture and every shape handed to the card was hashed before and after and is the same.
+- All 27 covers, thumbs and gates of the nine spots were taken again: the surfer has shorts now.
+
+What went wrong: the two shared drawings of the bikes (`skin.js`, `foliage.js`) looked like the slowest loops of the load. Written to move two
+bytes at once they took as long: the time is the canvas handing its picture over. Put back. And on the dock and in the town the floor a quad is
+told of is the water itself, which the new check caught: it still said ground there.
+
+Latency: nothing in input or the frame's order, no draw more. The water is asked for its height sixteen times a second, as often as the number
+is written, about 0.0005 ms each. On Low at Ryujin Point, in turn with the release branch three times: riding, script 0.074, 0.073, 0.064 ms
+before and 0.071, 0.069, 0.065 after; flying a quad there 0.069, 0.065, 0.068 before and 0.074, 0.064, 0.065 after. No GPU here: proxies.
+
+Checked on the tree joined with the release branch: `check:surf` 135 (one new), `check:water` body, and page on its five maps (one new check a
+place; dock and city again after their fix), `check:surfsolids`, `check:loud --only=surf`, `minigames-check` surf, surffilm, surftouch, surfsave,
+hands-surf, tracks, driftbots, `together-shots --only=surfroom`, `achievements-check`, lints preload, boot, quality, frame, reset, i18n. The phone
+check looks for the advice where it is now. `npm run verify` was not run. Nobody has surfed it.

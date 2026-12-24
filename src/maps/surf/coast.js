@@ -470,9 +470,23 @@ function coverTexture(C, anisotropy, half) {
   if (lanes) {
     one[4] = [0, 0, 0, 128];
   }
+  /* what a place with nine alike round it comes to, which is nearly all of
+   * them: worked out one by one they were a tenth of a second */
+  const all = one.map((v) => Uint8Array.from([v[0], v[1], v[2] * 0.8 + v[2] * 4 * 0.05, v[3]]));
   for (let j = 0; j < nz; j += 1) {
     for (let i = 0; i < nx; i += 1) {
       const o = (j * nx + i) * 4;
+      const m = j * nx + i;
+      const q = k[m];
+      if (i > 0 && j > 0 && i < nx - 1 && j < nz - 1 && k[m - 1] === q && k[m + 1] === q
+        && k[m - nx] === q && k[m - nx - 1] === q && k[m - nx + 1] === q && k[m + nx] === q && k[m + nx - 1] === q && k[m + nx + 1] === q) {
+        const v = all[q];
+        d[o] = v[0];
+        d[o + 1] = v[1];
+        d[o + 2] = lanes ? Math.max(lanes[m], v[2]) : v[2];
+        d[o + 3] = v[3];
+        continue;
+      }
       for (let c = 0; c < 4; c += 1) {
         /* a road keeps its width, the rest are softened by their neighbours */
         if (c === 2) {

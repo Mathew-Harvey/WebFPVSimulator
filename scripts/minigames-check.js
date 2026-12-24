@@ -4635,7 +4635,9 @@ async function sceneHands(map, card, verb) {
       }
       await H.way('down');
       check(`down is Start again, ${by}`, await lit() === 'Start again', await lit());
-      const near = await ev("const u = window.__ui; const i = u.items().findIndex((q) => q && q.label === 'Leave'); const e = [...document.querySelectorAll('.menu .row, .menu [role=menuitem], .menu button')].find((q) => /^Leave/.test(q.textContent.trim())); const b = e && e.getBoundingClientRect(); return i > 0 && i < 4 && Boolean(b) && b.bottom <= innerHeight && b.top >= 0;");
+      /* (in the first of its two groups, over While you play: it was the
+       * fourth row until Change track came in above it, 2026-12-24) */
+      const near = await ev("const u = window.__ui; const at = (w) => u.items().findIndex((q) => q && q.label === w); const i = at('Leave'); const e = [...document.querySelectorAll('.menu .row, .menu [role=menuitem], .menu button')].find((q) => /^Leave/.test(q.textContent.trim())); const b = e && e.getBoundingClientRect(); return i > 0 && i < at('Camera') && i - at('Change track') === 1 && Boolean(b) && b.bottom <= innerHeight && b.top >= 0;");
       check(`and Leave is in sight on it without scrolling, ${by}`, near);
       await H.go();
       check(`which starts again, ${by}`, await until(`return ${S} === 'flight';`, 5000));

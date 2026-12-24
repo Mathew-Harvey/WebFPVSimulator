@@ -120,6 +120,9 @@ const DOWN_MS = 9000;
  * heard. All four games on the ground are held to that beside each other by
  * scripts/loud-check.js. */
 const LOUD = 0.33;
+/* and how much of itself the record is under them: the car and its tyres come
+ * first (../../render/music.js) */
+const UNDER = 0.5;
 const COUNT_MS = 3000;
 /* how often a room is told which car this is and what it has scored */
 const TELL_MS = 6000;
@@ -707,6 +710,9 @@ export class Drive {
     }
     if (this[slot]) {
       this[slot].dispose();
+    }
+    if (slot === 'sound' && audio.music && audio.music.setUnder) {
+      audio.music.setUnder(UNDER);
     }
     this[slot] = new CarSound(audio, { voice, redline, ...(slot === 'sound' ? { level: LOUD } : { lite: true, level: LOUD * 0.85 }) });
   }
@@ -3506,6 +3512,9 @@ export class Drive {
     this.group.removeFromParent();
     if (this.sound) {
       this.sound.dispose();
+      if (this.env.audio.music && this.env.audio.music.setUnder) {
+        this.env.audio.music.setUnder(1);
+      }
     }
     if (this.sound2) {
       this.sound2.dispose();

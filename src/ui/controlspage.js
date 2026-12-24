@@ -159,6 +159,13 @@ body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibi
   .ct-kinds { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 7px; overflow: visible; margin-top: 0; padding: 10px 14px 13px; } .ct .ct-kind { min-height: 74px; padding: 9px 2px 6px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .ct .ct-kind span { display: none; } .ct .ct-kind b { align-self: center; font-size: 12px; letter-spacing: -.01em; } .ct .ct-kind svg { height: 34px; } .ct-kind em { top: -11px; right: -3px; padding: 3px 5px; font-size: 11px; }
   .ct-body { display: flex; flex-direction: column; } .ct.is-ask .ct-live { order: 2; border: 0; border-top: 4px solid var(--i); } .ct-live { gap: 9px; padding: 11px 14px; } .ct-live h3 { font-size: 18px; } .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 104px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 62px; } .ct:not(.is-ask) .ct-boards { display: none; }
 }
+/* and a small one: the buttons are what somebody came for, and the foot of it
+ * and the picture had left them no room at all */
+@media (max-width: 820px) and (min-height: 521px) and (max-height: 760px) {
+  .ct-head { padding: 9px 14px 4px; } .ct-tag { font-size: 12px; padding: 5px 9px; } .ct-head h2 { font-size: 21px; } .ct .ct-kind { min-height: 62px; padding-top: 6px; } .ct .ct-kind svg { height: 28px; }
+  .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 78px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 40px; } .ct-live { gap: 6px; padding: 8px 14px; } .ct-board i { height: 21px; } .ct-last { min-height: 0; padding: 5px 9px; font-size: 12px; } .ct .ct-tabs button { padding: 10px 6px 8px; }
+  .ct-foot { gap: 6px 14px; padding: 7px 14px 8px; justify-content: space-between; } .ct .ct-foot button.is-go { padding: 9px 20px; font-size: 17px; } .ct-foot p { order: 3; flex: 1 1 100%; font-size: 12px; } .ct-foot p span { margin-right: 10px; }
+}
 /* a phone on its side: the five on one line, and the rest of it the page's */
 @media (max-height: 520px) and (min-width: 560px) {
   .ct { padding: 0; } .ct-sheet { display: grid; height: 100%; overflow: hidden; border-width: 0; box-shadow: none; } .ct:not(.is-peek) .ct-sheet { grid-template-rows: auto minmax(0, 1fr) auto; } .ct:not(.is-peek) .ct-head { display: none; } .ct.is-peek .ct-head { padding: 7px 14px; } .ct.is-peek .ct-head h2 { font-size: 20px; }
@@ -166,6 +173,7 @@ body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibi
   .ct-body { display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); border-width: 3px 0; } .ct-live { padding: 9px 12px; gap: 7px; overflow: auto; border-right: 4px solid var(--i); border-bottom: 0; } .ct-page { padding: 9px 14px; overflow: auto; } .ct .ct-tabs button { padding: 9px 4px 7px; font-size: 13px; }
   .ct-live h3 { font-size: 17px; } .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 96px; } .ct-feet { gap: 4px; } .ct-feet div { min-width: 34px; font-size: 10px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 56px; } .ct-big { margin: 2px 0 4px; font-size: 24px; } .ct-do { font-size: 16px; } .ct-page p { margin-bottom: 7px; } .ct-steps { margin-bottom: 8px; } .ct-acts { margin-top: 8px; }
   .ct-foot { position: static; flex-wrap: nowrap; padding: 5px 14px; border-top: 0; } .ct .ct-foot button.is-go { padding: 9px 18px; font-size: 16px; } .ct .ct-foot p { flex: 1 1 0; }
+  .ct-board, .ct-board div { gap: 3px; } .ct-board i { height: 19px; border-width: 2px; font-size: 9px; letter-spacing: -.03em; } .ct-feet.is-flat { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; } .ct-feet.is-flat div { min-width: 0; grid-template-columns: max-content minmax(0, 1fr); } .ct-feet.is-flat em { display: none; } .ct-feet.is-flat u { height: 12px; }
   .ct.is-peek { place-items: stretch end; } .ct.is-peek .ct-sheet { width: 46%; height: 100%; border-width: 0 0 0 5px; } .ct.is-peek .ct-body { grid-template-columns: minmax(0, 1fr); }
 }
 `;
@@ -1039,7 +1047,9 @@ export function openControls(root, {
       lost = rig.bind(kind, id, b, at);
     }
     if (lost) {
-      tell(`${tr(nameOf(lost, game))}: ${tr('nothing is on it now.')}`);
+      /* what is left to it, where it had two */
+      const has = kind === 'keys' || kind === 'pad' ? rig.word(lost.id, kind) : '';
+      tell(`${tr(nameOf(lost, game))}: ${tr(has || 'nothing is on it now.')}`);
     } else {
       tell(b ? 'Saved.' : 'Cleared.');
     }

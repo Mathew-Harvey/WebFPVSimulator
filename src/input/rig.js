@@ -332,7 +332,7 @@ export function steerOf(v, b, dead, curve) {
 export function plainName(id) {
   const s = String(id || '')
     .replace(/#\d+$/, '')
-    .replace(/\(?\s*(STANDARD GAMEPAD|Vendor:).*$/i, '')
+    .replace(/\(?\s*(XInput\s+)?(STANDARD GAMEPAD|Vendor:).*$/i, '')
     .replace(/^[0-9a-f]{3,4}-[0-9a-f]{3,4}-/i, '')
     .replace(/[()]+$/, '')
     .trim();

@@ -35,7 +35,7 @@
 
 import { holdPadRow, standardPad } from '../ui/padkeys.js';
 import {
-  bindName, padSources, steerOf, theRig, valueOf,
+  bindName, isSony, padSources, steerOf, theRig, valueOf,
 } from './rig.js';
 
 /* The presses, and the bit each is in what take() answers. */
@@ -48,8 +48,9 @@ const NOTHING = Object.freeze([]);
  * was not found it is looked for again, ms. */
 const WHIPS = 0.25;
 const LOOK_MS = 500;
-/* What the surf has always called these two, in a ring with room for no more. */
-const SHORT = { 6: 'LT', 7: 'RT' };
+/* What the surf has always called these, in a ring with room for no more. */
+const SHORT = { 4: 'LB', 5: 'RB', 6: 'LT', 7: 'RT' };
+const SHORT_SONY = { 4: 'L1', 5: 'R1', 6: 'L2', 7: 'R2' };
 const STICK_WAYS = { 0: ['Stick left', 'Stick right'], 2: ['Right stick left', 'Right stick right'] };
 
 /* How far down the furthest of `list` is on a pad, nought to one. */
@@ -427,7 +428,7 @@ export class BodyHands {
       return '';
     }
     if (kind === 'pad') {
-      return SHORT[b.button] || rig.word(id, kind);
+      return (isSony(this.wordsOf) ? SHORT_SONY : SHORT)[b.button] || rig.word(id, kind);
     }
     /* one lever for both, which is what nearly every joystick is */
     if (b.axis === 1 && b.hat === undefined) {

@@ -199,6 +199,72 @@ function openShell(B, f, s0, hx) {
   return open;
 }
 
+/* The road behind, for the mirrors: flat shapes and an ink line, in the air's
+ * own colours. */
+function roadBehind({ uCarSky, uCarLow }) {
+  const cv = document.createElement('canvas');
+  cv.width = 768;
+  cv.height = 192;
+  const c = cv.getContext('2d');
+  const [W, H] = [cv.width, cv.height];
+  const hor = H * 0.54;
+  const mix = (a, hex, u) => `#${a.clone().lerp(new THREE.Color(hex), u).getHexString()}`;
+  const sky = uCarSky.value;
+  const air = c.createLinearGradient(0, 0, 0, hor);
+  air.addColorStop(0, mix(sky, 0xffffff, 0));
+  air.addColorStop(1, mix(sky, 0xffffff, 0.5));
+  c.fillStyle = air;
+  c.fillRect(0, 0, W, hor);
+  let seed = 5;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const ink = mix(sky, 0x14121f, 0.92);
+  /* hills, and trees before them */
+  c.fillStyle = mix(sky, 0x3d5a52, 0.55);
+  c.beginPath();
+  c.moveTo(0, hor);
+  for (let x = 0; x <= W; x += 24) {
+    c.lineTo(x, hor - 26 - 15 * Math.sin(x * 0.011) - 7 * Math.sin(x * 0.037));
+  }
+  c.lineTo(W, hor);
+  c.fill();
+  for (let x = -10; x < W + 20; x += 15 + rnd() * 13) {
+    const gap = Math.abs(x - W / 2) < 34;
+    const r = gap ? 5 : 9 + rnd() * 13;
+    const y = hor - r * 0.75;
+    c.fillStyle = ink;
+    c.beginPath();
+    c.arc(x, y, r + 1.8, 0, 7);
+    c.fill();
+    c.fillStyle = mix(sky, [0x2f5a35, 0x3c6d34, 0x274b3a][Math.floor(rnd() * 3)], 0.86);
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+    c.fill();
+  }
+  /* the ground, and the road down the middle of it to where it goes */
+  c.fillStyle = mix(uCarLow.value, 0x5f7a35, 0.75);
+  c.fillRect(0, hor, W, H - hor);
+  const band = (a, b, fill) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.moveTo(W / 2 + a * 5, hor);
+    c.lineTo(W / 2 + b * 5, hor);
+    c.lineTo(W / 2 + b * 175, H);
+    c.lineTo(W / 2 + a * 175, H);
+    c.fill();
+  };
+  band(-1.12, 1.12, ink);
+  band(-1.08, 1.08, mix(uCarLow.value, 0xf3ead6, 0.85));
+  band(-0.98, 0.98, mix(uCarLow.value, 0x4b4658, 0.8));
+  band(-0.5, -0.3, 'rgba(20,18,31,.45)');
+  band(0.18, 0.4, 'rgba(20,18,31,.45)');
+  c.fillStyle = ink;
+  c.fillRect(0, hor - 1, W, 2);
+  return cv;
+}
+
 export class Cabin {
   constructor(car) {
     this.car = car;
@@ -417,37 +483,25 @@ export class Cabin {
     this.group.add(this.panel);
   }
 
-  /* The mirrors: a picture of road, trees and sky that is always the same.
-   * A second look at the world would cost a second world. [x, y, z, half
-   * across, height or half of it] */
+  /* The mirrors: a drawing of a road running away between trees, always the
+   * same one, because a second look at the world would cost a second world.
+   * It is wider than the glass, and what is in the glass goes across it as the
+   * tail comes round (set), which is all of a mirror anybody driving sees.
+   * [x, y, z, half across, height or half of it] */
   glass(car, list) {
-    const { uCarSky, uCarLow } = car.material.userData.car;
     const at = [];
-    const col = [];
+    const uv = [];
     const ix = [];
-    const road = new THREE.Color(0x4a4560);
-    const far = new THREE.Color(0x39506a);
-    const c = new THREE.Color();
-    const line = (y, k) => {
-      c.copy(k);
-      return [y, c.r, c.g, c.b];
-    };
-    const rows = [line(0, road), line(0.36, uCarLow.value.clone().lerp(road, 0.6)), line(0.37, far), line(0.5, far), line(0.52, uCarSky.value.clone().lerp(new THREE.Color(1, 1, 1), 0.45)), line(1, uCarSky.value)];
-    /* the picture's bands, and between them whatever the round corners need */
-    const V = [...new Set([0, 0.015, 0.05, 0.12, 0.24, 0.76, 0.88, 0.95, 0.985, ...rows.map((q) => q[0])])].sort((a, b) => a - b);
-    const colour = (v) => {
-      const i = Math.max(1, rows.findIndex((q) => q[0] >= v));
-      const [a, b] = [rows[i - 1], rows[i]];
-      const u = (v - a[0]) / (b[0] - a[0]);
-      return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * u);
-    };
+    /* where the round corners need a corner */
+    const V = [0, 0.015, 0.05, 0.12, 0.24, 0.5, 0.76, 0.88, 0.95, 0.985, 1];
     list.forEach(([x, y, z, w, h], n) => {
       const h0 = n ? -h : 0;
       const hh = n ? h * 2 : h;
       V.forEach((v, i) => {
         for (const s of [-1, 1]) {
-          at.push(x, y + h0 + v * hh, z + s * w * mirrorWide(v, n ? 3.4 : 9));
-          col.push(...colour(v));
+          const q = s * mirrorWide(v, n ? 3.4 : 9);
+          at.push(x, y + h0 + v * hh, z + w * q);
+          uv.push(0.5 - q * (n ? 0.15 : 0.2), n ? v : 0.22 + 0.6 * v);
         }
         if (i) {
           const o = at.length / 3 - 4;
@@ -457,10 +511,14 @@ export class Cabin {
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(ix);
     this.mine.push(g);
-    this.silver = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.behind = new THREE.CanvasTexture(roadBehind(car.material.userData.car));
+    this.behind.colorSpace = THREE.SRGBColorSpace;
+    this.behind.generateMipmaps = false;
+    this.behind.minFilter = THREE.LinearFilter;
+    this.silver = new THREE.MeshBasicMaterial({ map: this.behind, side: THREE.DoubleSide });
     const m = new THREE.Mesh(g, this.silver);
     m.name = 'cabin:mirrors';
     m.frustumCulled = false;
@@ -614,6 +672,8 @@ export class Cabin {
     /* a turn of the rim to the right is clockwise to the driver, who looks
      * along +x: +y goes to +z */
     this.wheel.rotation.x = rim;
+    /* the road behind runs back the way the car came, not the way it looks */
+    this.behind.offset.x = clamp(-0.43 * p[20] * Math.min(1, p[21] / 5), -0.3, 0.3);
 
     const turn = (k, u) => {
       this.needles[k].rotation.z = -(SWEEP[0] + (SWEEP[1] - SWEEP[0]) * clamp(u, 0, 1));
@@ -723,6 +783,7 @@ export class Cabin {
     this.red.dispose();
     this.face.dispose();
     this.silver.dispose();
+    this.behind.dispose();
     this.tex.dispose();
   }
 }

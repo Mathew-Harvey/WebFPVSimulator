@@ -58,6 +58,7 @@
 
 import { courseOf, pointAt, sc } from './course.js';
 import { groundOf } from './ground.js';
+import { lineOf } from './line.js';
 
 /* A rider's top speed, m/s (about 50 km/h), and the most it corners at,
  * m/s/s: a 10 m bend at 8.4 m/s. The module pulls away at its own fixed
@@ -94,6 +95,9 @@ export const ROLL = 8;
 
 /* How deep under the hill the way back runs, metres. */
 const UNDER = 30;
+
+/* How far before a lip the turn that throws a whip begins, metres. */
+const CARVE = 4.5;
 
 /* A fixed integer hash to [0, 1). */
 export function hash01(a, b, c) {
@@ -413,7 +417,13 @@ export function ridersOf(id) {
   /* At a lip the line is the lip's top, not the hole's floor under it: the
    * nearer side of a sheer face. */
   const P = course.open ? marked(course) : course.points;
-  const line = P.map((p) => ({ x: p.x, y: Math.max(course.rideLine(p.s), course.rideLine(p.s - 1e-6)), z: p.z }));
+  /* and down the line a rider takes, not the middle of the trail (./line.js) */
+  const L = lineOf(course);
+  const line = P.map((p) => {
+    const d = L.at(p.s);
+    const up = course.riseAt ? course.riseAt(p.s, d) : 0;
+    return { x: p.x + p.hz * d, y: Math.max(course.rideLine(p.s), course.rideLine(p.s - 1e-6)) + up, z: p.z - p.hx * d };
+  });
   const NC = line.length;
   /*
    * As long a way back as it takes for one rider to be under the hill for all
@@ -544,6 +554,21 @@ export function ridersOf(id) {
    */
   const flights = course.flights;
   const at = {};
+  /* THE NOSE, by what is under the two wheels: a bike goes over an edge a
+   * wheel at a time. And one that has landed lies as the landing does, however
+   * steeply it came down to it. */
+  function lieOf(s) {
+    let from = -1e9;
+    for (let i = 0; i < flights.length; i += 1) {
+      if (flights[i].b <= s && s < flights[i].b + 1) {
+        from = flights[i].b + 0.02;
+      }
+    }
+    const a = Math.max(from, s - 0.75);
+    const b = Math.max(from, s - 0.35);
+    const up = course.rideH(s + 0.35) + course.rideH(s + 0.75) - course.rideH(a) - course.rideH(b);
+    return Math.atan(up / (2 * s + 1.1 - a - b));
+  }
   function rideAt(slot, distance, speed, curvature, out) {
     const lap = Math.floor(distance / loop);
     const into = distance - lap * loop;
@@ -570,8 +595,10 @@ export function ridersOf(id) {
     }
     out.s = s;
     pointAt(course, s, at);
-    out.x = at.x;
-    out.z = at.z;
+    const d = L.at(s);
+    out.d = d;
+    out.x = at.x + at.hz * d;
+    out.z = at.z - at.hx * d;
     out.hx = at.hx;
     out.hz = at.hz;
     out.on = true;
@@ -585,49 +612,93 @@ export function ridersOf(id) {
     } else {
       out.y = y;
     }
-    const ya = course.rideH(s - 0.6);
-    const yb = course.rideH(s + 0.6);
-    out.pitch = Math.atan((yb - ya) / 1.2);
+    out.pitch = lieOf(s);
     out.air = 0;
     out.style = STYLE_CLEAN;
     out.yaw = 0;
-    let lean = Math.atan((speed * speed * curvature) / 9.81);
+    /* THE LEAN, for the turn there is a moment on: a bike is leaned and then
+     * it turns. It is the line's own bend that is asked, run over by the length
+     * of a bike and a bit, for the module's is of three points and shivers. */
+    const on = speed * 0.1;
+    const wide1 = 1.2 + speed * 0.12;
+    const turning = (L.bend(s + on - wide1) + 2 * L.bend(s + on) + L.bend(s + on + wide1)) / 4;
+    let lean = Math.atan((speed * speed * turning) / 9.81);
     lean = lean > 0.8 ? 0.8 : (lean < -0.8 ? -0.8 : lean);
-    out.roll = -lean;
+    out.roll = lean * 1.18;
+    out.whip = 0;
+    out.lay = 0;
+    /* a leaned bike turns by itself: the bars go a little way in, and in the
+     * air they are held to where it is going */
+    let bars = Math.atan(1.1 * turning);
+    bars = bars > 0.4 ? 0.4 : (bars < -0.4 ? -0.4 : bars);
+    out.load = 0;
+    if (course.riseAt) {
+      out.y += course.riseAt(s, d);
+    }
     for (let i = 0; i < flights.length; i += 1) {
       const f = flights[i];
-      if (s > f.a && s < f.b) {
-        const t = (s - f.a) / (f.b - f.a);
-        out.air = t;
-        const pick = hash01(slot + 1, lap + 3, i + 7);
-        const style = pick < 0.3 ? STYLE_CLEAN : (pick < 0.6 ? STYLE_WHIP : (pick < 0.85 ? STYLE_TABLE : STYLE_TUCK));
-        out.style = style;
-        const side = hash01(slot + 5, lap + 11, i + 13) < 0.5 ? -1 : 1;
-        /* the trick swells to the middle of the flight and is put away for
-         * the landing */
-        const swell = t < 0.15 ? t / 0.15 : (t > 0.7 ? (1 - t) / 0.3 : 1);
-        const k = swell * swell * (3 - 2 * swell);
-        if (style === STYLE_WHIP) {
-          out.yaw = side * 0.75 * k;
-          out.roll += side * 0.35 * k;
-        } else if (style === STYLE_TABLE) {
-          out.roll += side * 1.05 * k;
-          out.yaw = side * 0.2 * k;
-        } else if (style === STYLE_TUCK) {
-          out.pitch -= 0.15 * k;
+      if (s <= f.a - CARVE || s >= f.b) {
+        continue;
+      }
+      const pick = hash01(slot + 1, lap + 3, i + 7);
+      const style = pick < 0.22 ? STYLE_CLEAN : (pick < 0.7 ? STYLE_WHIP : (pick < 0.88 ? STYLE_TABLE : STYLE_TUCK));
+      /* thrown the way the trail goes next, if it goes anywhere */
+      const next = L.bend(f.b + 9) + L.bend(f.b + 14);
+      const side = next > 0.05 || next < -0.05 ? Math.sign(next) : (hash01(slot + 5, lap + 11, i + 13) < 0.5 ? -1 : 1);
+      if (s <= f.a) {
+        /* down on the bike up the face of it, and up off the lip */
+        out.load = Math.min(1, Math.max(0, (CARVE - (f.a - s)) / 2.6)) * Math.min(1, (f.a - s) / 0.7);
+      }
+      /* a hop is no place for one, nor a lip with the last landing at its foot */
+      const foot = i > 0 ? f.a - flights[i - 1].b : CARVE;
+      const big = Math.min(1, Math.max(0, (f.b - f.a - 3.5) / 6)) * (foot < CARVE ? 0 : 1);
+      if (s <= f.a) {
+        /* carved up the lip, which is where a whip comes from */
+        const c = 1 - (f.a - s) / CARVE;
+        if (style === STYLE_WHIP || style === STYLE_TABLE) {
+          out.roll += side * 0.32 * big * c * c * (3 - 2 * c);
         }
-        /* the nose follows the arc, a little behind it */
-        const da = course.rideH(s - 0.5);
-        const db = course.rideH(s + 0.5);
-        out.pitch = Math.atan(db - da) * 0.8 + out.pitch * 0.2;
         break;
       }
+      const t = (s - f.a) / (f.b - f.a);
+      out.air = t;
+      out.style = style;
+      /* out on what it was thrown with, hung there, and home for the ground */
+      const k = big * (t < 0.42 ? Math.sin((Math.PI / 2) * (t / 0.42)) : (t < 0.94 ? 0.5 + 0.5 * Math.cos((Math.PI * (t - 0.42)) / 0.52) : 0));
+      const off = side * 0.32 * big * Math.max(0, 1 - t * 4);
+      if (style === STYLE_WHIP) {
+        const far = 0.8 + 0.45 * hash01(slot + 9, lap + 2, i + 3);
+        out.whip = -side * far * k;
+        out.yaw = side * far * k;
+        out.lay = side * far * 0.72 * k;
+        out.roll += out.lay + off;
+      } else if (style === STYLE_TABLE) {
+        out.whip = -side * 0.35 * k;
+        out.yaw = side * 0.35 * k;
+        out.lay = side * 1.15 * k;
+        out.roll += out.lay + off;
+      }
+      /* the bars from the turn it left in to straight at the landing, and to
+       * the turn it lands in */
+      const hold = Math.min(1, t * 5, (1 - t) * 5);
+      bars += (-out.yaw * 0.45 - bars) * hold * hold * (3 - 2 * hold);
+      /* the nose follows the arc, a little behind it, and is brought to the
+       * way the landing lies by the time it is there: both wheels at once */
+      const da = course.rideH(s - 0.5);
+      const db = course.rideH(s + 0.5);
+      const arc = Math.atan(db - da) * 0.8 + (out.pitch - (style === STYLE_TUCK ? 0.6 * k : 0)) * 0.2;
+      const down = lieOf(f.b);
+      const m = t < 0.45 ? 0 : (t - 0.45) / 0.55;
+      const to = arc + (down - 0.05 - arc) * m * m * (3 - 2 * m);
+      out.pitch += (to - out.pitch) * Math.min(1, t * 6);
+      break;
     }
+    out.steer = bars;
     return out;
   }
 
   const ride = {
-    on: false, lap: 0, s: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, pitch: 0, roll: 0, yaw: 0, air: 0, style: 0, still: false,
+    on: false, lap: 0, s: 0, d: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, pitch: 0, roll: 0, yaw: 0, whip: 0, lay: 0, steer: 0, load: 0, air: 0, style: 0, still: false,
   };
   function rideOf(slot, pose, out) {
     if (!pose || !pose.on) {

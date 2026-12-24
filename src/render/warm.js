@@ -93,15 +93,17 @@ export async function warmPrograms(renderer, scene, camera, target) {
  * AND FOR WHAT A GAME HAS HUNG IN A WORLD SINCE IT WAS BUILT: the programs of
  * its smoke and its cars, and their pictures, which would otherwise be sent on
  * the first frame that shows them. Asked for where a late frame is not felt
- * (on the grid, before the clock), and cheap when nothing is new.
+ * (on the set up page, or on the grid before the clock), and cheap when
+ * nothing is new. `only` is the game's own group in it, for when the rest has
+ * been sent before.
  */
-export function warmScene(renderer, scene, camera, target) {
+export function warmScene(renderer, scene, camera, target, only = null) {
   const send = (t) => {
     if (t && t.isTexture && t.image && !t.isRenderTargetTexture && !(renderer.properties.get(t).__version === t.version)) {
       renderer.initTexture(t);
     }
   };
-  scene.traverse((o) => {
+  (only || scene).traverse((o) => {
     for (const m of o.material ? [o.material].flat() : []) {
       Object.values(m).forEach(send);
       for (const u of Object.values(m.uniforms || {})) {
@@ -113,7 +115,7 @@ export function warmScene(renderer, scene, camera, target) {
    * piece at a time through the first lap of it, up to a megabyte in a frame */
   return warmPrograms(renderer, scene, camera, target).then(() => {
     if (target && scene.children.length) {
-      sendAll(renderer, scene, camera, target, null, true);
+      sendAll(renderer, scene, camera, target, only, true);
     }
   }).catch((e) => {
     console.warn('warmScene: what is new will be sent as it is met', e);

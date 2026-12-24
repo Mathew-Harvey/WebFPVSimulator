@@ -497,6 +497,10 @@ function stake(q, x, y0, y1, z, r, hex) {
 
 const RAILS = [[0, 0.42], [0.045, 0.47], [0.045, 0.53], [0.005, 0.58], [0.005, 0.6], [0.045, 0.65], [0.045, 0.71], [0, 0.76]];
 
+/* Half a fence's rail: as thick as its posts, because the shadow of a thinner
+ * one falls between the shadow map's points and lies on the road in stitches. */
+const RAIL = 0.046;
+
 const DRAW = {
   armco(q, w, few) {
     const { pts } = w;
@@ -591,8 +595,8 @@ const DRAW = {
     }
     along(w.pts, (a, b, n) => {
       for (const y of w.high > 1.6 && !few ? [0.12, w.high] : [w.high]) {
-        for (const [o, k] of [[0.025, 1], [-0.025, 1]]) {
-          const v = [[a.x + n[0] * o, a.y + y - 0.025, a.z + n[1] * o], [b.x + n[0] * o, b.y + y - 0.025, b.z + n[1] * o], [b.x + n[0] * o, b.y + y + 0.025, b.z + n[1] * o], [a.x + n[0] * o, a.y + y + 0.025, a.z + n[1] * o]];
+        for (const [o, k] of [[RAIL, 1], [-RAIL, 1]]) {
+          const v = [[a.x + n[0] * o, a.y + y - RAIL, a.z + n[1] * o], [b.x + n[0] * o, b.y + y - RAIL, b.z + n[1] * o], [b.x + n[0] * o, b.y + y + RAIL, b.z + n[1] * o], [a.x + n[0] * o, a.y + y + RAIL, a.z + n[1] * o]];
           quad(q, ...(o > 0 ? v : [v[1], v[0], v[3], v[2]]), w.colour || 0x9aa39c, k);
         }
       }

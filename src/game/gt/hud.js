@@ -58,6 +58,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-pedals i { height: 6px; background: #17131faa; position: relative; } .gt-pedals i::after { content: ''; position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(var(--v, 0)); } .gt-pedals i + i::after { background: #ff5a48; }
 .gt-tyres { position: absolute; left: -58px; bottom: 6px; width: 40px; height: 70px; padding: 5px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; background: var(--k); border: 3px solid var(--p); box-shadow: 0 0 0 4px var(--k); box-sizing: border-box; }
 .gt-tyres i { background: var(--mint); border-radius: 2px; } .gt-tyres i.is-cold { background: #7fd0ff; } .gt-tyres i.is-warm { background: var(--amber); } .gt-tyres i.is-hot { background: #ff5a48; }
+.gt:not(.has-touch) .gt-dash.is-seat { transform: rotate(-2.5deg) scale(.6); transform-origin: 100% 100%; }
 .gt-map { position: absolute; left: 26px; bottom: 24px; width: 214px; height: 150px; overflow: visible; }
 .gt-map path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .gt-map circle { stroke: var(--k); stroke-width: 2.5; }
@@ -66,8 +67,9 @@ body.is-gt .df-hud { display: none !important; }
 .gt-call.is-bad { color: #ff7a62; } .gt-call.is-good { color: var(--mint); }
 .gt-note { position: absolute; left: 50%; top: 128px; transform: translateX(-50%); padding: 8px 15px; background: var(--p); color: var(--k); border: 4px solid var(--k); font: 900 15px/1.2 var(--ui-font); white-space: nowrap; }
 .gt-note.is-bad { background: #ff8d78; }
-.gt-side { position: absolute; top: 34%; height: 34%; width: 15px; background: var(--amber); border: 4px solid var(--k); opacity: 0; }
-.gt-side.on { opacity: .95; } .gt-side.is-l { left: 256px; transform: skewY(-24deg); } .gt-side.is-r { right: 60px; transform: skewY(24deg); }
+.gt-side { position: absolute; top: calc(52% - 66px); height: 132px; width: 58px; background: var(--k); clip-path: polygon(0 0, 44% 0, 100% 50%, 44% 100%, 0 100%, 52% 50%); opacity: 0; }
+.gt-side::after { content: ''; position: absolute; inset: 7px 9px 7px 11px; background: var(--amber); clip-path: polygon(0 0, 36% 0, 100% 50%, 36% 100%, 0 100%, 62% 50%); }
+.gt-side.on { opacity: .95; } .gt-side.is-l { left: 256px; transform: scaleX(-1); } .gt-side.is-r { right: 40px; }
 .gt-lights { position: absolute; left: 50%; top: 15%; transform: translateX(-50%) rotate(-1deg); display: flex; gap: 12px; padding: 14px 18px; background: var(--k); border: 5px solid var(--p); box-shadow: 0 0 0 5px var(--k); }
 .gt-lights i { width: clamp(34px, 4.4vw, 60px); aspect-ratio: 1; border-radius: 50%; background: #3a2030; border: 4px solid #000; }
 .gt-lights i.on { background: radial-gradient(circle at 38% 34%, #ffb9a0, #ff3a2c 42%, #c3121a); box-shadow: 0 0 26px #ff3a2caa; }
@@ -117,17 +119,17 @@ body.is-gt .df-hud { display: none !important; }
   /* a board that is not answering says so beside the button and not under it:
      the line under it pushed the page past the fold (2026-12-24) */
   .gt-list .ride-b-post ~ p { flex: 1 1 150px; margin: 0; font-size: 11.5px; line-height: 1.2; } }
-@media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 20px; } }
+@media (max-height: 760px) { .gt-where { left: 256px; bottom: 44px; } .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 20px; } }
 @media (max-height: 715px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' 1fr 'acts acts' auto / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 19px; } .gt-list .ride-b-post ~ p { flex-basis: 100%; font-size: 11px; } }
 @media (max-height: 640px) and (min-width: 521px) {
-  .gt-map { width: 150px; height: 106px; } .gt-where { bottom: 138px; } .gt-plan { display: none; } }
+  .gt-map { width: 150px; height: 106px; } .gt-where { left: 192px; bottom: 34px; } .gt-plan { display: none; } }
 @media (max-width: 520px) { .gt-table div { grid-template-columns: 20px 7px minmax(0, 1fr) 54px 66px; gap: 6px; font-size: 12.5px; } }
 @media (max-height: 480px) { .gt .gs.is-setup .gs-row { grid-template-columns: 60px 44px minmax(0, 1fr) 44px; } .gt-res { width: min(740px, 86vw); } .gt-res .gs-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 2px 12px; margin: 4px 0 5px; font-size: 10.5px; line-height: 1.15; } .gt-res .gs-facts b { font-size: 17px; white-space: nowrap; } .gt-res .gs-title { font-size: 24px; margin: 2px 0 0; } .gt-res .gs-acts { margin-top: 6px; } .gt-res .gs-acts button { padding: 3px; min-height: 38px; font-size: 12.5px; word-break: keep-all; } .gt-res .gs-acts button.gs-go { min-height: 42px; font-size: 19px; } .gt-acts { position: sticky; bottom: 0; background: var(--cream); } .gt-table div { height: 19px; font-size: 13px; grid-template-columns: 22px 7px 1fr 62px 72px; gap: 7px; }
-  .gt-slip { left: 16px; top: 52px; border-width: 3px; box-shadow: 4px 4px 0 var(--k); } .gt-pos { min-width: 46px; font-size: 27px; } .gt-time { padding: 5px 12px 5px 9px; min-width: 96px; } .gt-time b { font-size: 25px; } .gt-time span { font-size: 11px; line-height: 1.35; } .gt-tower { left: 16px; top: 128px; width: 160px; } .gt-map { width: 128px; height: 90px; bottom: 12px; } .gt-where { bottom: 108px; font-size: 18px; } }
+  .gt-slip { left: 16px; top: 52px; border-width: 3px; box-shadow: 4px 4px 0 var(--k); } .gt-pos { min-width: 46px; font-size: 27px; } .gt-time { padding: 5px 12px 5px 9px; min-width: 96px; } .gt-time b { font-size: 25px; } .gt-time span { font-size: 11px; line-height: 1.35; } .gt-tower { left: 16px; top: 128px; width: 160px; } .gt-map { width: 128px; height: 90px; bottom: 12px; } .gt-where { left: 168px; bottom: 26px; font-size: 18px; } }
 @media (max-width: 1100px) { .gt-plan { display: none; } .gt:not(.has-touch) .gt-tip { left: auto; right: 312px; bottom: 26px; transform: none; max-width: calc(100vw - 500px); padding: 6px 12px; font-size: 12px; line-height: 1.42; border-width: 3px; } }
 @media (max-width: 900px) { .gt-side.is-l { left: 208px; } }
 /* (upright, clear of the table: past it is the middle of the road) */
-@media (max-width: 520px) { .gt-side { top: 40%; height: 24%; width: 11px; border-width: 3px; } .gt-side.is-l { left: 7px; } .gt-side.is-r { right: 7px; } }
+@media (max-width: 520px) { .gt-side { top: calc(52% - 44px); height: 88px; width: 38px; } .gt-side.is-l { left: 6px; } .gt-side.is-r { right: 6px; } }
 /* A phone held upright: the pedals have the bottom to themselves, and the
  * speed is over them. */
 @media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-slip { top: 68px; } .gt.has-touch .gt-tower { top: 172px; } .gt.has-touch .gt-lights { top: 324px; } .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip, .gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: auto; bottom: 262px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; } }
@@ -199,6 +201,7 @@ export class Hud {
     }
     this.last = {};
     this.shown = 0;
+    this.seat = false;
     this.fitting = () => this.fit();
     window.addEventListener('resize', this.fitting);
     this.root = root;
@@ -335,12 +338,23 @@ export class Hud {
     this.last = {};
   }
 
+  /* From the driver's seat, with its own screen lit, or from anywhere else. */
+  seated(on) {
+    if (this.seat !== on) {
+      this.seat = on;
+      this.dash.classList.toggle('is-seat', on);
+      this.fit();
+    }
+  }
+
   /* How many rows of the order there is the height for. */
   fit() {
     const h = window.innerHeight;
     /* (a phone held upright has the lamps under the first five) */
     const most = this.box.classList.contains('has-touch') && window.innerWidth < Math.min(701, h) ? 5 : h < 480 ? (this.box.classList.contains('has-touch') ? 5 : 4) : (h < 640 ? 7 : 99);
-    this.shown = Math.min(this.rows.length, most);
+    /* from the seat it ends over the mirror on that side, which has whoever is
+     * behind in it: all twelve on a tall screen, and those round you on a laptop's */
+    this.shown = Math.min(this.rows.length, most, this.seat ? Math.max(4, Math.floor((h * 0.48 - 180) / 26)) : 99);
     this.rows.forEach((r, i) => {
       r.r.hidden = i >= this.shown;
     });

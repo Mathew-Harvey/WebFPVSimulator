@@ -38,6 +38,8 @@ import { uploadTraffic } from '../src/maps/built/traffic.js';
 import { courseOf, pointAt, legAt, takeCourse } from '../src/maps/downhill/course.js';
 import { takeGround } from '../src/maps/downhill/ground.js';
 import { realCourse } from '../src/maps/downhill/real/course.js';
+import { sightOf } from '../src/maps/downhill/sight.js';
+import { Tumble } from '../src/maps/downhill/tumble.js';
 import { LEAD, REST, RIDERS, WHO, ridersOf } from '../src/maps/downhill/riders.js';
 import { Film, gradeOf } from '../src/game/film.js';
 import { HILL_IDS } from '../src/maps/registry.js';
@@ -196,6 +198,70 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
   const gapMs = drops[1] - overs[0];
   check('the hill is empty only as long as it takes to fly back up it', gapMs > REST * 1000 && gapMs < REST * 1000 + 6000, `${(gapMs / 1000).toFixed(1)} s`);
   check('the next one down is somebody else', said[0] !== said[1] && said.every((n) => n >= 0 && n < WHO.length), said.map((n) => WHO[n][0]).join(', '));
+  /*
+   * WHICH WAY THEY LEAN. The owner, 2026-12-24: "whem filming the bike game,
+   * the rider leans the wrong way into corners and there is no flow feeling".
+   * Down the whole of a run: wherever the way the bike goes bends, it is over
+   * to that side, and it takes the corners by the line a rider would and not
+   * down the middle; and nothing about how it is turned ever jumps.
+   */
+  {
+    const q = {};
+    const p = {};
+    let bends = 0;
+    let wrong = 0;
+    let across = 0;
+    let jerk = 0;
+    let where = '';
+    let whips = 0;
+    let flown = 0;
+    const lapM = R.traffic.roads[0].points.reduce((a, b, i, P) => {
+      const n = P[(i + 1) % P.length];
+      return a + Math.hypot(b.x - n.x, b.y - n.y, b.z - n.z);
+    }, 0);
+    const G = {};
+    for (const lap of [1, 2, 3]) {
+      let d0 = null;
+      for (let u = 0; u < lapM; u += 0.15) {
+        R.rideAt(0, lap * lapM + u, 9, 0, q);
+        if (!q.on || q.still || q.s < 12 || q.s > c.finishS) {
+          d0 = null;
+          continue;
+        }
+        if (d0 !== null) {
+          /* at nine metres a second, how fast each turns, rad/s */
+          const most = Math.max(...['roll', 'pitch', 'yaw'].map((k) => Math.abs(q[k] - p[k]) * 60));
+          if (most > jerk) {
+            jerk = most;
+            where = `at ${q.s.toFixed(0)} of lap ${lap}`;
+          }
+        }
+        if (q.air > 0) {
+          flown = p.air > 0 ? flown : flown + 1;
+          whips += p.air < 0.4 && q.air >= 0.4 && Math.abs(q.whip) > 0.35 ? 1 : 0;
+        } else if (lap === 1) {
+          /* the way it goes, from where it was to where it will be */
+          const w = 2.2;
+          const [a, b, z] = [-w, 0, w].map((e) => {
+            R.rideAt(0, lap * lapM + u + e + 0.6, 9, 0, G);
+            return [G.x, G.z, G.air];
+          });
+          const turn = ((b[0] - a[0]) * (z[1] - b[1]) - (b[1] - a[1]) * (z[0] - b[0])) / (w * w * w);
+          if (Math.abs(turn) > 0.06 && !(a[2] > 0) && !(z[2] > 0)) {
+            bends += 1;
+            /* right is positive in `turn` and left in a rider's roll */
+            wrong += turn * q.roll < 0 ? 0 : 1;
+          }
+        }
+        across = Math.max(across, Math.abs(q.d));
+        Object.assign(p, q);
+        d0 = q.d;
+      }
+    }
+    check('and leans into every corner, never out of one', bends > 60 && wrong / bends < 0.02, `${wrong} of ${bends} places in a bend`);
+    check('they use the width of the track, and turn, pitch and lean without a jump', across > 0.45 && jerk < 14, `${across.toFixed(1)} off the middle at most, ${jerk.toFixed(1)} rad/s ${where}`);
+    check('and there are whips in it', whips >= 3, `${whips} in ${flown} jumps`);
+  }
   check('the rider stays on the course', maxOff < 0.5, `${maxOff.toFixed(2)} m outside at worst`);
 
   /* FILMED FROM BEHIND the whole way: one in the picture is all there ever
@@ -296,6 +362,31 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     return boxes.some((p) => p.lo[0] <= x && p.hi[0] >= x && p.lo[1] <= q.y && p.hi[1] >= q.y && p.lo[2] <= z && p.hi[2] >= z);
   }));
   check('every sign has something behind it', a.I.prints.length > 20 && loose.length === 0, `${loose.length} of ${a.I.prints.length} ${loose.slice(0, 3).map((q) => `${q.print} at ${q.c.map((v) => v.toFixed(1))}`).join(' | ')}`);
+}
+
+/*
+ * WHAT STANDS THERE IS WHAT IT IS, and not the box round it: a rail down a
+ * hillside was a block as big as a car to the lens and to a rider who came
+ * off. (2026-12-24: the camera jumped to the rider's back in the hairpins.)
+ */
+{
+  const rail = { solid: true, name: 'fence cap', t: 'cap', a: [0, 0.6, 0], b: [3, 2.8, 3], r: 0.042 };
+  const trunk = { solid: true, name: 'tree', t: 'cap', a: [10, 0, 0], b: [10, 6, 0], r: 0.3 };
+  const crown = { solid: true, name: 'tree cap', t: 'cap', a: [30, 9, 0], b: [30, 12, 0], r: 5 };
+  const wall = { solid: true, name: 'house', t: 'box', lo: [20, 0, -4], hi: [21, 5, 4] };
+  const sees = sightOf([rail, trunk, crown, wall], { floor: () => 0 });
+  check('a lens sees past a rail, and through the corner of the box round one', sees([-1, 1.5, 1], [4, 1.5, 2]) && sees([0.2, 1.5, 2.8], [1, 2.5, 2.5]));
+  check('and not through a trunk, a wall or a crown, and past the side of each', !sees([8, 1.5, 0], [12, 1.5, 0]) && sees([8, 1.5, 0.5], [12, 1.5, 0.5]) && !sees([18, 1.5, 0], [23, 1.5, 0]) && !sees([24, 10, 0], [36, 10, 0]) && sees([26, 5, 4.5], [26, 5.5, 5.5]));
+  const near = sees.around(1.5, 1.5, 4);
+  const T = new Tumble();
+  T.boxes = near;
+  T.floor = () => -50;
+  const at = (x, y, z) => {
+    T.p[0] = x; T.p[1] = y; T.p[2] = z;
+    T.q[0] = x; T.q[1] = y; T.q[2] = z;
+    return T.lands(0, 0);
+  };
+  check('and a rider who comes off meets the rail and not its box', near.length === 1 && at(1.5, 1.74, 1.55) && !at(0.4, 2.4, 2.6) && !at(2.6, 0.9, 0.4));
 }
 
 /* the menu knows both maps */

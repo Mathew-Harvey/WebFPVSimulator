@@ -41,7 +41,7 @@ export const SHINE = {
   disc: 0.3, tail: 0.4, lamp: 0.48, matte: 0.6, paint: 0.8, glass: 1,
 };
 
-const INK = '#17131f';
+export const INK = '#17131f';
 
 /* A colour string from a hex and a share of black, or of white. */
 export function shade(hex, k) {
@@ -85,9 +85,10 @@ export class Painter {
     return `rgb(${v},${v},${v})`;
   }
 
-  /* From here on, metres on this view, and nothing past its edges. */
+  /* From here on, metres on this view, and nothing past its edges. A view of
+   * the car's by its name, or one of a sheet of another kind's own. */
   view(name) {
-    const V = ATLAS[name];
+    const V = typeof name === 'string' ? ATLAS[name] : name;
     this.at = V;
     const px = V.x * this.w;
     const py = V.y * this.h;
@@ -402,5 +403,6 @@ export function carMaterial(map, {
   };
   m.customProgramCacheKey = () => `carPaint:${cheap ? 0 : 1}`;
   m.userData.car = u;
+  m.userData.cheap = cheap;
   return m;
 }

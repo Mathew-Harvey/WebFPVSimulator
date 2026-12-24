@@ -64,6 +64,7 @@ import {
 } from '../../car/seatview.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
+import { AssistChip } from '../../ui/assistchip.js';
 import { SetupSheet, make, resultActs } from '../../ui/gamesheet.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress, theRig,
@@ -135,6 +136,9 @@ const FILMER_GONE_MS = 600;
 const ROADS = 'webfpv.drive.roads.v1';
 const ROADS_KEPT = 60;
 const SETTLE_MS = 3;
+/* how long the set up page stands still before the next run is made ready, ms:
+ * somebody going through the paints is not made to wait at each */
+const READY_MS = 350;
 const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -170,6 +174,14 @@ const HELPS = [
   [false, 'Manual', 'The slide is yours to hold, and to lose.', 'The slide is yours'],
 ];
 const helpOf = (h) => HELPS.find((q) => q[0] === h) || HELPS[0];
+/* One more of it or one fewer, as far as there is; and how many of how many. */
+const moreHelp = (h, d) => HELPS[clamp(HELPS.indexOf(h) - Math.sign(d), 0, HELPS.length - 1)];
+/* What a run is, on the page: a lap and how many of them, or a stretch. */
+const longOf = (C) => {
+  const n = C.corners.length;
+  return C.runLength >= 1000 ? `${C.laps > 1 ? `${C.laps} laps` : `${n} bends`}, ${(C.runLength / 1000).toFixed(1)} km` : `${n} ${n === 1 ? 'bend' : 'bends'}, ${Math.round(C.runLength / 10) * 10} m`;
+};
+const assistsOf = (h) => [HELPS.length - 1 - HELPS.indexOf(h), HELPS.length - 1];
 /* A mark out of a hundred, as it is shown. */
 const mark = (n) => (Number(n) || 0).toFixed(1);
 
@@ -391,6 +403,10 @@ export class Drive {
     }
     this.hud = root ? new DriveHud(root) : null;
     if (this.hud) {
+      this.hud.assists = new AssistChip(this.hud.box, (d) => this.assist(d));
+      this.hud.play.push(this.hud.assists.box);
+    }
+    if (this.hud) {
       this.mountTouch();
     }
     this.sound = null;
@@ -452,6 +468,18 @@ export class Drive {
         .map((t) => near.find((q) => q.id === t.map) || { id: t.map, name: t.name, parts: null, best: [t.id] });
     }
     return this.trackList;
+  }
+
+  /* Change track, from the pause or the results: the set up page with its
+   * track page over it, locked ones and their film among them. A room's road
+   * is the host's, and a player's own map has none of ours to offer. */
+  canChangeTrack() {
+    return !this.dh.own && !this.friends() && Boolean(this.env.toTrack && this.env.pickTrack);
+  }
+
+  changeTrack() {
+    this.toGarage();
+    this.pickTrack();
   }
 
   /* The page they are picked on, over the garage. */
@@ -785,7 +813,7 @@ export class Drive {
       go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.begin() },
       more: [
         ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
-        ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : []),
+        ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film it', act: () => this.env.onFilm() }] : []),
       ],
       lists: { list: (away ? null : BOARDS[this.C.id]) || (listFor(away ? away.id : this.C.id) || {}).id || FREE.drift, way: this.willHelp() ? 'assist' : 'manual' },
       keys: this.help(),
@@ -966,7 +994,7 @@ export class Drive {
       rows.push(this.dh.own ? this.wayRow(free, n, i) : {
         name: 'Stretch',
         value: this.C.part,
-        small: free ? `${(this.C.length / 1000).toFixed(1)} km, from ${this.parts[i]}` : `${this.C.corners.length} ${this.C.corners.length === 1 ? 'bend' : 'bends'}, ${Math.round(this.C.length / 10) * 10} m`,
+        small: free ? `${(this.C.length / 1000).toFixed(1)} km, from ${this.parts[i]}` : longOf(this.C),
         turn: (d) => {
           f.part = { ...f.part, [this.dh.id]: (i + d + n) % n };
           this.relay();
@@ -985,11 +1013,13 @@ export class Drive {
     }
     const h = helpOf(f.help);
     rows.push({
-      name: 'Help',
+      name: 'Assists',
       value: h[1],
+      level: assistsOf(h),
       small: h[2],
+      keep: true,
       turn: (d) => {
-        f.help = HELPS[(HELPS.indexOf(h) + (d || 1) + HELPS.length) % HELPS.length][0];
+        [f.help] = moreHelp(h, d);
         this.recall();
       },
     }, {
@@ -1130,7 +1160,7 @@ export class Drive {
   help() {
     const { rig } = this;
     const kind = drivenWith(rig, this.wheel);
-    const on = rig.hints(kind, 'hand', 'clutch', 'view', 'restart', 'help', 'steady', 'ghost', 'pause');
+    const on = rig.hints(kind, 'hand', 'clutch', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'pause');
     if (kind === 'stick' || (OWN[kind] && rig.changed(kind))) {
       return `${tr(OWN[kind])}\n${on}`;
     }
@@ -1147,9 +1177,9 @@ export class Drive {
       return `${tr('Triggers for gas and brake, left stick steers.')}\n${on}`;
     }
     if (rig.cfg.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
-      return 'Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. R restart, V camera, M help, L gears, G ghost.';
+      return 'Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. R restart, V camera, M and N assists, L gears, G ghost.';
     }
-    return 'W gas, S brake, A and D steer, Space hand brake,\nShift clutch. R restart, V camera, M help, L gears, G ghost.';
+    return 'W gas, S brake, A and D steer, Space hand brake,\nShift clutch. R restart, V camera, M and N assists, L gears, G ghost.';
   }
 
   /* ---------------------------------------------------------------- */
@@ -1339,6 +1369,7 @@ export class Drive {
     closePadRow(H.panel);
     H.credit.textContent = '';
     H.playing(true);
+    this.chipped();
     H.last.on = null;
     H.slide.classList.remove('is-on');
     H.vs.hidden = !duel;
@@ -1720,15 +1751,12 @@ export class Drive {
       line(`Filmed by ${[...this.take.by].join(', ')}`);
     }
     /* another road is one press from here, where Set up and its first row are two */
-    const other = !this.friends() && this.tracks().length > 1;
     this.acts = resultActs(N, {
       go,
       setUp: () => this.toGarage(),
       film: () => this.take.watch(),
-      extra: other ? ['Change track', () => {
-        this.toGarage();
-        this.pickTrack();
-      }] : null,
+      extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
+      quad: this.env.onFilm ? [this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film it', () => this.env.onFilm()] : null,
     });
     N.append(two, this.acts.foot);
     N.hidden = false;
@@ -2001,6 +2029,11 @@ export class Drive {
         this.held = false;
       }
     }
+    if (h.src !== this.chipFor) {
+      /* the chip has the buttons of what is in their hands now */
+      this.chipFor = h.src;
+      this.chipped();
+    }
     I.steer = steer;
     I.throttle = gas;
     I.brake = brake;
@@ -2146,7 +2179,10 @@ export class Drive {
         this.toggleGhost();
         return true;
       case 'KeyM':
-        this.toggleMode();
+        this.assist(1);
+        return true;
+      case 'KeyN':
+        this.assist(-1);
         return true;
       case 'KeyL':
         this.toggleSteady();
@@ -2179,8 +2215,23 @@ export class Drive {
     }
   }
 
+  /* The pause's row goes round them. */
   toggleMode() {
-    const h = HELPS[(HELPS.indexOf(helpOf(this.prefs.help)) + 1) % HELPS.length];
+    this.setHelp(HELPS[(HELPS.indexOf(helpOf(this.prefs.help)) + 1) % HELPS.length]);
+  }
+
+  /* One more assist or one fewer, on the road. */
+  assist(d) {
+    const was = helpOf(this.prefs.help);
+    const h = moreHelp(was, d);
+    if (h === was) {
+      this.say(h[1], d > 0 ? 'That is all the assists there are' : 'Every assist is off already', 'good', 1100);
+      return;
+    }
+    this.setHelp(h);
+  }
+
+  setHelp(h) {
     [this.prefs.help] = h;
     this.aid.reset();
     this.hold.reset();
@@ -2194,6 +2245,16 @@ export class Drive {
       this.ghostRun = this.state === 'wait' && this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
     }
     this.say(h[1], h[3], 'good', 1000);
+    this.chipped();
+  }
+
+  /* What the chip on the road says (src/ui/assistchip.js). */
+  chipped() {
+    if (this.hud) {
+      const h = helpOf(this.prefs.help);
+      const who = this.inHand();
+      this.hud.assists.set(...assistsOf(h), h[1], who === 'touch' ? ['', ''] : ['less', 'help'].map((id) => this.rig.word(id, who === 'other' ? 'keys' : who)));
+    }
   }
 
   /* The pause's second row that only changes a setting is the gearbox here. */
@@ -2385,6 +2446,7 @@ export class Drive {
     if (this.state === 'done' || this.state === 'film') {
       this.take.play(paused ? 0 : dt);
       if (this.state === 'done') {
+        this.ready(dt);
         this.settle();
       }
       if (!paused) {
@@ -2394,6 +2456,7 @@ export class Drive {
     }
     if (this.state === 'garage') {
       this.sit(paused ? 0 : dt);
+      this.ready(dt);
       this.settle();
       return;
     }
@@ -3098,22 +3161,56 @@ export class Drive {
   }
 
   /*
-   * Before a run: the seat, the smoke and the cars, made and sent to the card
-   * while the car stands on the line. Left to the first slide or the first
-   * look from the seat, each is a late frame in the middle of it. Once for a
-   * car, its paint and who else is on the road.
+   * THE NEXT RUN, MADE READY WHILE THE SET UP PAGE IS UP: the seat, the smoke
+   * and the cars, made and sent to the card. Left to the first slide or the
+   * first look from the seat, each is a late frame in the middle of it, and
+   * left to the press of Drive (as it was) they are one frame of a fifth of a
+   * second at the start of the run, on a fast card too. So it is done when the
+   * page has stood still a moment, and at once under the results, where the
+   * run after the first best one has a ghost to draw. The start still asks,
+   * for whoever is quicker than the page.
    */
-  warm() {
-    const key = `${this.me.id} ${this.prefs.livery} ${this.mode === 'battle'} ${this.ghostRun !== null}`;
+  ready(dt) {
+    const f = this.prefs;
+    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.skill} ${f.ghost} ${this.C.id} ${f.help}`;
+    if (now !== this.asked) {
+      this.asked = now;
+      this.askedMs = this.sentAll && this.state !== 'done' ? READY_MS : 0;
+      this.isReady = false;
+    }
+    this.askedMs -= dt;
+    if (this.isReady || this.askedMs > 0 || !this.env.warm) {
+      return;
+    }
+    this.isReady = true;
+    const mode = this.state === 'done' ? this.mode : f.mode;
+    const ghost = mode === 'run' && f.ghost && !this.friends() ? this.readGhost() : null;
+    if (mode === 'battle' && this.state === 'garage') {
+      this.rival();
+      this.drawn.them.visible = false;
+    }
+    this.warm(mode, ghost);
+  }
+
+  warm(mode = this.mode, ghost = this.ghostRun) {
+    const key = `${this.me.id} ${this.prefs.livery} ${mode === 'battle' ? this.prefs.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
     if (this.warmed === key || !this.env.warm) {
       return;
     }
+    /* all there is, the once, and after that only what this game hung in it */
+    const all = !this.sentAll;
     this.warmed = key;
     this.seated();
-    if (this.ghostRun) {
-      this.race();
+    if (ghost) {
+      this.ghostCar(ghost);
     }
-    this.env.warm();
+    /* and the shapes a first knock bends, a copy of the car's own */
+    this.drawn.me.brace();
+    if (mode === 'battle' && this.drawn.them) {
+      this.drawn.them.brace();
+    }
+    this.env.warm(all ? null : this.group);
+    this.sentAll = true;
   }
 
   unseat() {
@@ -3234,9 +3331,30 @@ export class Drive {
       }
     }
     H.put(L);
-    if (this.mode === 'run' && this.state === 'run' && this.C.laps > 1 && !(this.underMs > 0)) {
+    if ((this.mode === 'run' || this.mode === 'battle') && this.state === 'run' && this.C.corners.length > 1) {
+      /* the end is said before it comes: a run that only stopped was one that
+       * "seems to end early" (the owner, 2026-12-24) */
+      const { corners, laps, length, startS } = this.C;
+      const last = corners[corners.length - 1];
+      const at = this.C.closed ? (laps - 1) * length + ((last.s0 - startS + length) % length) : last.s0 - startS;
+      if (me.went < 20) {
+        this.warned = false;
+      } else if (!this.warned && me.went > at - 25) {
+        this.warned = true;
+        this.say('Last bend!', '', 'good', 1300);
+      }
+    }
+    if ((this.mode === 'run' || this.mode === 'battle') && this.state === 'run' && this.C.laps > 1 && !(this.underMs > 0)) {
       const lap = Math.min(this.C.laps, 1 + Math.floor(me.went / this.C.length));
-      H.text('under', H.under, `Lap ${lap} of ${this.C.laps}${this.best && this.best.total ? `, best ${mark(this.best.total)}` : ''}`);
+      if (lap !== this.onLap) {
+        /* over the line: they are told, or a lap is only a small number that
+         * changed in a corner of the screen */
+        if (lap > 1 && lap > this.onLap) {
+          this.say(lap === this.C.laps ? 'Last lap!' : `Lap ${lap}`, `${big(me.judge.points)} points`, 'good', 1300);
+        }
+        this.onLap = lap;
+      }
+      H.text('under', H.under, `Lap ${lap} of ${this.C.laps}${this.mode === 'run' && this.best && this.best.total ? `, best ${mark(this.best.total)}` : ''}`);
     }
   }
 
@@ -3255,13 +3373,13 @@ export class Drive {
     }
   }
 
-  race() {
-    const g = this.ghostRun;
-    if (!g || this.state === 'out') {
-      this.hideGhost();
-      return;
-    }
-    const kind = `${g.car} ${g.livery}`;
+  ghostOf(g) {
+    return `${g.car} ${g.livery}`;
+  }
+
+  /* The car the ghost is drawn as, out of sight until it is raced. */
+  ghostCar(g) {
+    const kind = this.ghostOf(g);
     if (this.drawn.ghost && this.ghostKind !== kind) {
       /* the best run is another car's since */
       this.drawn.ghost.dispose();
@@ -3277,10 +3395,20 @@ export class Drive {
         m.userData.ghost = true;
       }
       c.shade.visible = false;
+      c.visible = false;
       this.drawn.ghost = c;
       this.ghostPose = new Float32Array(POSE);
       this.group.add(c.root);
     }
+  }
+
+  race() {
+    const g = this.ghostRun;
+    if (!g || this.state === 'out') {
+      this.hideGhost();
+      return;
+    }
+    this.ghostCar(g);
     const D = g.at;
     const t = this.runMs;
     const n = D.length / 7;

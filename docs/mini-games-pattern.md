@@ -31,7 +31,7 @@ Card, first question, set up page, play, results, film. Every game, in that orde
 | Yellow button, set up | Ride | Surf | Drive | Race |
 | Yellow button, results | Ride again | Surf again | Drive again | Race again |
 
-White buttons on the results, in this order: **Set up**, **Watch your film**, **Leave**; the **Leaderboard** is beside the lists (`src/share/rides.js`). On the set up page: any other way to play (Practice), then **Leaderboard** (`lists` in the page's read; `src/ui/gamesheet.js` puts it there), then **Film from a quad**, then **Leave**. The pause has **Resume**, **Start again**, **Set up** and **Leave** first, then what is set while playing, with **Film from a quad** and **Settings** last. The help row is **Help** with **Assisted** or **Manual** where there are two, and says what each does under it. Gears are **Gears**, **Automatic** or **Manual**.
+**Film it** is beside the yellow button on the results, a third of its width. White buttons under them, in this order: **Set up**, **Watch your film**, **Change track**, **Leave**; the **Leaderboard** is beside the lists (`src/share/rides.js`). On the set up page: any other way to play (Practice), then **Leaderboard** (`lists` in the page's read; `src/ui/gamesheet.js` puts it there), then **Film it**, then **Leave**. The pause has **Resume**, **Start again**, **Set up**, **Film it**, **Change track** and **Leave** first, then what is set while playing, with **Settings** last. The help row is **Help** with **Assisted** or **Manual** where there are two, and says what each does under it. Gears are **Gears**, **Automatic** or **Manual**.
 
 One word for one thing, on every page:
 
@@ -47,7 +47,7 @@ One word for one thing, on every page:
 | Set up | the page of rows | Garage, Options, Change car |
 | track | the place, in all four games | course, hill, spot, circuit, road |
 | Watch your film | the film of the run just made | Replay, The edit |
-| Film from a quad | get off and fly the camera | Spectate, Fly it |
+| Film it | get off and fly the camera | Film from a quad, Spectate, Fly it |
 | Leaderboard | the world's list and your own | Ranking, Board, Times |
 | Your best beside you | the ghost | Ghost |
 
@@ -179,7 +179,7 @@ and whether each is within its limits.
   `src/game/rideround.js` works it out from the map's `downhill` (`laps` and the
   length for a circuit, the heat for a break, the hill for the bikes). It ends
   when everybody in it is home, out or gone. Without `kind` it is a film take.
-- A friend lands on the game's set up page, where Film from a quad is a button.
+- A friend lands on the game's set up page, where Film it is a button.
   A round counted in takes the page down by itself (`gate`).
 - `stillOut(ride)` says whether this player has still to finish, and
   `reading(ride)` whether one of the game's pages is up. A game with a new state

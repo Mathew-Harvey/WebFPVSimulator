@@ -282,6 +282,13 @@ export function hoursOf({
     }
     pen.needsUpdate = inks;
     grade.needsUpdate = true;
+    /* A car is driven with a pen of its own, made from this one as it stood
+     * when the seat was taken (flatPen in ../../render/comic.js). So the light
+     * turned to night in the garage had no lamps in the pen that drew it, and
+     * the road was dark: it is made again from what this one is now. */
+    if (inks && post.lie && post.ink.quad.material === post.lie) {
+      post.flatPen(true);
+    }
   };
   /* a window says of itself whether there is a light on in it: four more on
    * what kind it is (../downhill/windows.js) */

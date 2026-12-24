@@ -1207,6 +1207,9 @@ export class Surf {
     }
     const acts = resultActs(P, {
       go: ['Surf again', () => this.restart()], setUp: () => this.setUp(), film: this.edit ? () => this.watch() : null,
+      /* another of the surf's own spots, without going out through the menus */
+      extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
+      quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
     });
     P.replaceChildren(make('span', 'gs-tag', listOf(this.course.name, r.size, MODE_NAMES[r.mode])), big, rows, board, facts, goals, acts.foot);
     P.hidden = false;
@@ -1342,6 +1345,21 @@ export class Surf {
     window[on ? 'addEventListener' : 'removeEventListener']('keydown', this.onEscape, true);
   }
 
+  /* Change track, from the pause or the results: the set up page with its
+   * track page over it, locked ones and their film among them. A room's sea
+   * is the host's. */
+  canChangeTrack() {
+    return !this.shared && Boolean(this.env.toTrack && this.env.pickTrack);
+  }
+
+  changeTrack() {
+    this.setUp();
+    const row = this.setup ? this.page().rows.find((r) => r.name === 'Track') : null;
+    if (row && row.open) {
+      row.open();
+    }
+  }
+
   page() {
     const id = this.at.brk.size.id;
     const best = this.bests[this.bestKey(this.spot)] || 0;
@@ -1400,7 +1418,7 @@ export class Surf {
         ...(this.hasTouch && !standardPad() ? [] : [controlsRow(this.rig, null, () => this.controls(), this.hands.kind() === 'keys' && !this.rig.cfg.use && Boolean(this.env.keyboard) && !this.env.keyboard())]),
       ],
       go: { label: shut ? LOCKED_GO : 'Surf', act: () => this.surf() },
-      more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
+      more: this.env.onFilm ? [{ label: 'Film it', act: () => this.env.onFilm() }] : [],
       keys: this.controlsSaid(),
       howto: this.howTo(shut),
     };

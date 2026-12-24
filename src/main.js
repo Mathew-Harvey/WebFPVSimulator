@@ -3225,8 +3225,18 @@ export async function boot({ loading, bootStart, mapId }) {
         onChangeTrack: () => ui.changeTrack(ui.roomGround()),
         onWatch: () => reelStart(),
         /* A room's Leave leaves the room, back on the Mini games page, as
-         * its pause's Quit to title does. */
-        onLeave: () => ui.act(fightGame && fightGame.room ? 'room-title' : 'fight-leave'),
+         * its pause's Quit to title does. On a ground game's track Leave is
+         * the way out of the game too, as it is on that game's results: Fly
+         * on is beside it for flying alone. */
+        onLeave: () => {
+          if (fightGame && fightGame.room) {
+            ui.act('room-title');
+          } else if (fightExtra.tracks && fightExtra.tracks()) {
+            pageShell.leave();
+          } else {
+            ui.act('fight-leave');
+          }
+        },
       });
     }
     fightHud = fightHuds[kind];

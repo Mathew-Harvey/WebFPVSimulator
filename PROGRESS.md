@@ -82682,3 +82682,21 @@ LATENCY: no change. Only in a picture that carries a scrape, and then some numbe
 
 RUN: minigames-check gtcrash (red before, green after), gtfilm; check:carcrash 36 of 36; lint:preload. minigames-check drive failed once in the same run, on "a pad turns the
 garage's rows", and passed twice alone right after: that check times a pad's press on a busy machine, and nothing here touches a menu. Not run again: verify (18 of 18 at 4d9e8aba).
+
+## 2026-12-24: overnight menu round 1, the four ground games walked end to end
+
+The owner, 2026-12-24 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting, the menu logic, then make th ecode faster an dmore efficient etc etc". This thread's part is the menu logic. All four games walked from their Mini games card to results and out again, and the filming route, on the joined 210b97bc at 1366 by 768.
+
+FIXED.
+- Escape on a set up page left the game at once, so a set up asked for from the pause in the middle of a go was one press from out. It now lights Leave, and the second press goes, as on the results (`src/ui/gamesheet.js`, which also draws the Esc and B letters on Leave).
+- A set up page asked for from the pause was measured while the pause still hid it, so it kept one column with half its rows behind the buttons. It is measured again when it comes into sight.
+- "Leave" on a filming round's table only dropped the bots, where "Leave" on every other results page leaves the game. On a ground game's track it now does too (Fly on, beside it, is flying alone). The pause still says "Leave the round" and "Back to Mini games".
+- One word for one setting. Bikes and surfing called the driver aids "Help" and the cars called them "Assists", with "set Help to Manual" in the cars' own lines and achievements. All say "Assists" now (rows, pause, the M key's name, four achievement descriptions, two drift lines), with the nine languages.
+- The surf spot page over a set up said "Pick this track" under "Pick your wave". It says "Pick this wave".
+- Backing out of the quad page after setting a filming round left the round's rules behind (`this.dogfight`), so a later pause could show the round's rows. They go with the pick.
+
+LATENCY: no change. Words, a key press on a menu, a ResizeObserver on a set up page that is closed while riding, and one branch on a button press. Nothing on the flight or input path.
+
+NOTE FOR STEAM: `src/game/minilist.js` changed four descriptions, so the repack's achievements want generating again after its next subtree pull.
+
+RUN: minigames-check ride, drive, film, gt, gtfilm, gttouch, menu, afterpause, overpause, fit, ridetouch, drivetouch, surf, surfsave, surftouch, driftbots, downhill, gtquad, surffilm, tracks, ridetrack, rideedges, lesson-gt, lesson-drift, lesson-ride, achievements: one failure, a lesson row still asking the drift cars' Controls page for "Help on and off" (it has said More and Fewer assists since f046b75f), put right and rerun green. lint:i18n, lint:preload passed; lint:shell has the same 7 problems it had on the release head. Not run: verify (nothing near physics), together-shots (two words changed in it).

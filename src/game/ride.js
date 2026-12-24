@@ -1029,7 +1029,7 @@ export class Ride {
           },
         },
         {
-          name: 'Help',
+          name: 'Assists',
           value: MODE_NAMES[this.mode],
           small: this.mode === 'assist' ? 'It brakes for the corners. You pick the line.' : 'The brakes and the line are both yours.',
           turn: () => this.takeMode(this.mode === 'assist' ? 'manual' : 'assist'),

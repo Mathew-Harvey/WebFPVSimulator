@@ -54,7 +54,7 @@ export const MINI_LIST = Object.freeze([
   { group: 'car', id: 'GT_FINISH', name: 'Chequered Flag', desc: 'Finish a GT race.', glyph: 'gtflag' },
   { group: 'car', id: 'GT_PODIUM', name: 'Top Three', desc: 'Finish on the podium of a GT race with at least three rivals.', glyph: 'gtpodium' },
   { group: 'car', id: 'GT_WIN', name: 'Race Winner', desc: 'Win a GT race.', glyph: 'gtwin' },
-  { group: 'car', id: 'GT_MANUAL', name: 'No Aids', desc: 'Win a GT race with Help set to Manual.', glyph: 'gtmanual' },
+  { group: 'car', id: 'GT_MANUAL', name: 'No Aids', desc: 'Win a GT race with Assists set to Manual.', glyph: 'gtmanual' },
   { group: 'car', id: 'GT_GOLD_LAP', name: 'Gold Lap', desc: 'Drive a gold medal lap.', glyph: 'gtgold' },
   { group: 'car', id: 'GT_ELITE', name: 'Alien Pace', desc: 'Win a GT race against Elite or Alien rivals.', glyph: 'gtelite' },
   {
@@ -71,7 +71,7 @@ export const MINI_LIST = Object.freeze([
   { group: 'drift', id: 'DRIFT_B', name: 'Getting Sideways', desc: 'Score a B or better in a drift run.', glyph: 'drb' },
   { group: 'drift', id: 'DRIFT_A', name: 'Smoke Show', desc: 'Score an A or better in a drift run.', glyph: 'dra' },
   { group: 'drift', id: 'DRIFT_S', name: 'Perfect Drift', desc: 'Score an S in a drift run.', glyph: 'drs' },
-  { group: 'drift', id: 'DRIFT_MANUAL', name: 'Hands Off the Help', desc: 'Score an A or better with Help set to Manual.', glyph: 'drmanual' },
+  { group: 'drift', id: 'DRIFT_MANUAL', name: 'Hands Off the Help', desc: 'Score an A or better with Assists set to Manual.', glyph: 'drmanual' },
   { group: 'drift', id: 'DRIFT_CLEAN', name: 'Clean Line', desc: 'Score a B or better with no spin and no wall touched.', glyph: 'drclean' },
   { group: 'drift', id: 'DRIFT_BATTLE', name: 'Tandem Winner', desc: 'Win a drift battle.', glyph: 'drbattle' },
   {
@@ -84,7 +84,7 @@ export const MINI_LIST = Object.freeze([
   { group: 'bike', id: 'BIKE_MEDAL', name: 'On the Podium', desc: 'Win a medal on a downhill track.', glyph: 'bkmedal' },
   { group: 'bike', id: 'BIKE_GOLD', name: 'Gold Run', desc: 'Win a gold medal on a downhill track.', glyph: 'bkgold' },
   { group: 'bike', id: 'BIKE_CLEAN', name: 'Smooth Rider', desc: 'Finish a downhill run without a crash.', glyph: 'bkclean' },
-  { group: 'bike', id: 'BIKE_MANUAL', name: 'Your Own Brakes', desc: 'Win a downhill medal with Help set to Manual.', glyph: 'bkmanual' },
+  { group: 'bike', id: 'BIKE_MANUAL', name: 'Your Own Brakes', desc: 'Win a downhill medal with Assists set to Manual.', glyph: 'bkmanual' },
   {
     group: 'bike', steam: true, id: 'BIKE_TOUR', name: 'Ten Hills', desc: 'Finish a run on every downhill track.', glyph: 'bktour',
     stat: { id: 'bike_tracks', min: 0, max: 10 },
@@ -100,7 +100,7 @@ export const MINI_LIST = Object.freeze([
   { group: 'surf', id: 'SURF_SOLID', name: 'Solid Ride', desc: 'Ride a wave worth 6 or more.', glyph: 'sfsolid' },
   { group: 'surf', id: 'SURF_PERFECT', name: 'Perfect Ten', desc: 'Ride a wave worth 9.5 or more.', glyph: 'sfperfect' },
   { group: 'surf', id: 'SURF_WIN', name: 'Heat Winner', desc: 'Win a heat against friends in the water.', glyph: 'sfwin' },
-  { group: 'surf', id: 'SURF_MANUAL', name: 'All Hands', desc: 'Score 12 in a heat with Help set to Manual.', glyph: 'sfmanual' },
+  { group: 'surf', id: 'SURF_MANUAL', name: 'All Hands', desc: 'Score 12 in a heat with Assists set to Manual.', glyph: 'sfmanual' },
   { group: 'surf', id: 'SURF_BIG', name: 'Giant Day', desc: 'Finish a heat on the biggest waves there are.', glyph: 'sfbig' },
   {
     group: 'surf', steam: true, id: 'SURF_TOUR', name: 'Nine Breaks', desc: 'Finish a heat at every surf spot.', glyph: 'sftour',

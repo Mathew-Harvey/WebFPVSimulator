@@ -50,6 +50,10 @@ const TICK_MS = 83;
 const SHIRT = 0xffffff;
 const PANTS = 0x0000ff;
 const HAIR = 0x00ff00;
+/* and hair that only some of them have: who has not has it folded away into
+ * their head by the vertex shader (LONG, below), so a person is the same one
+ * in every pose of theirs */
+const FALL = 0x00ff80;
 const SKIN = 0xff0000;
 const SHOE = 0x2a2a34;
 const PHONE = 0x20222c;
@@ -137,7 +141,7 @@ function brolly(P, ha, lite) {
 }
 
 /* One person, feet at the origin, facing +x, 1.72 m tall. */
-function person(pose, lite) {
+function person(pose, lite, low = false) {
   const P = new Parts();
   if (lite) {
     /* the same person in a few hundred triangles, for further off and for
@@ -163,8 +167,9 @@ function person(pose, lite) {
   P.tube(PANTS, [at(0, 0.8, 0), at(0, 0.9, 0)], [0.132, 0.128], { ...o, round: 12, along: 1, flat: 0.7 });
   /* a chest over a waist: wide at the shoulder, in at the belt, the hem
    * out over it. The hem stands clear of the legs all round, at six sides
-   * as at fourteen, or a leg comes through it and it reads as torn */
-  P.tube(SHIRT, [at(0, 0.83, 0), at(0, 0.93, 0), at(0.012, 1.13, 0), at(0.012, 1.28, 0), at(-0.004, 1.385, 0), at(-0.012, 1.45, 0)], [0.168, 0.142, 0.16, 0.19, 0.178, 0.084], { round: 14, along: 9, flat: 0.66, caps: 2 });
+   * as at fourteen, and is open below: a round end to it had both legs
+   * through it, and it read as torn */
+  P.tube(SHIRT, [at(0, 0.83, 0), at(0, 0.93, 0), at(0.012, 1.13, 0), at(0.012, 1.28, 0), at(-0.004, 1.385, 0), at(-0.012, 1.45, 0)], [0.17, 0.142, 0.16, 0.188, 0.172, 0.084], { round: 14, along: 9, flat: 0.66, caps: 0 });
   P.tube(SKIN, [at(-0.012, 1.4, 0), at(0.012, 1.51, 0)], [0.056, 0.05], { ...o, along: 1 });
   /* the collar, turned up */
   P.tube(SHIRT, [at(-0.014, 1.44, 0), at(-0.01, 1.486, 0)], [0.077, 0.07], { ...o, round: 12, along: 1, caps: 1, keep: true });
@@ -196,6 +201,12 @@ function person(pose, lite) {
   }
   if (pose.cape) {
     cape(P, pose, lite);
+  } else if (!low) {
+    /* long hair, down the back and before each shoulder */
+    P.tube(FALL, [[hx - 0.05, 1.68, 0], [hx - 0.1, 1.56, 0], [hx - 0.105, 1.38, 0.006]], [0.084, 0.088, 0.034], { round: lite ? 6 : 10, along: lite ? 2 : 5, caps: 1, keep: true });
+    for (const s of [-1, 1]) {
+      P.tube(FALL, [[hx + 0.012, 1.705, s * 0.062], [hx + 0.006, 1.6, s * 0.104], [hx - 0.004, 1.47, s * 0.108], [hx + 0.014, 1.35, s * 0.094]], [0.034, 0.03, 0.032, 0.007], { round: lite ? 4 : 7, along: lite ? 2 : 6, caps: 1, keep: true });
+    }
   }
   /* the eyes, the brows and a shut mouth are the shader's (FACE, below) */
   if (pose.shout) {
@@ -207,7 +218,7 @@ function person(pose, lite) {
     const sh = at(0, 1.368, s * 0.168);
     const el = at(a.e[0], a.e[1], s * a.e[2]);
     const ha = at(a.h[0], a.h[1], s * a.h[2]);
-    P.tube(pose.cape ? CAPE : SHIRT, [at(0, 1.4, s * 0.09), sh, [(sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2, (sh[2] + el[2]) / 2 + s * 0.008], el], [0.062, 0.078, 0.063, 0.056], { ...o, along: 6 });
+    P.tube(pose.cape ? CAPE : SHIRT, [at(0, 1.4, s * 0.09), sh, [(sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2, (sh[2] + el[2]) / 2 + s * 0.008], el], [0.06, 0.072, 0.06, 0.054], { ...o, along: 6 });
     P.tube(SKIN, [el, [(el[0] + ha[0]) / 2, (el[1] + ha[1]) / 2, (el[2] + ha[2]) / 2], ha], [0.042, 0.044, 0.031], { ...o, along: 3 });
     P.tube(SKIN, [ha, [ha[0] + (ha[0] - el[0]) * 0.22, ha[1] + (ha[1] - el[1]) * 0.22, ha[2] + (ha[2] - el[2]) * 0.22]], [0.043, 0.048], { ...o, along: 2 });
     if (a.hold === 'brolly') {
@@ -331,8 +342,11 @@ const RAIN = [
   { shout: true, cap: true, arms: [{ e: [0.02, 1.52, 0.29], h: [0.06, 1.78, 0.27] }, under] },
 ];
 
-const DECL = `
-vec3 dhPick( vec3 c, vec3 own, float h ) {
+/* who has long hair: the top of a draw out of one */
+const LONG = `
+#define LONG 0.56
+`;
+const DECL = `${LONG}vec3 dhPick( vec3 c, vec3 own, float h ) {
   if ( c.r > 0.98 && c.g > 0.98 && c.b > 0.98 ) return own;
   if ( c.r > 0.98 && c.b > 0.98 && c.g < 0.02 ) return own;
   if ( c.b > 0.98 && c.r < 0.02 ) return h < 0.4 ? vec3( 0.03, 0.045, 0.11 ) : ( h < 0.7 ? vec3( 0.29, 0.22, 0.14 ) : vec3( 0.05, 0.05, 0.06 ) );
@@ -366,34 +380,60 @@ const LOOK = `
      * armpits in, and pulled across the waist */
     c *= 1.0 - 0.45 * body * ( 1.0 - dhAt( vDhL.y - 0.8 ) );
     float az = abs( vDhL.z );
-    float crease = dhPen( vDhL.y - 1.3 + ( az - 0.17 ) * ( az - 0.17 ) * 9.0 + az * 0.35, 0.0055 ) * dhAt( az - 0.06 ) * body;
+    float crease = dhPen( vDhL.y - 1.3 + ( az - 0.17 ) * ( az - 0.17 ) * 9.0 + az * 0.35, 0.005 ) * dhAt( az - 0.115 ) * body;
     crease = max( crease, dhPen( vDhL.y - 0.935 - 0.022 * sin( vDhL.z * 34.0 + vDhOwn * 40.0 ), 0.005 ) * dhAt( sin( vDhL.z * 17.0 + vDhOwn * 25.0 ) - 0.1 ) );
     crease = max( crease, dhPen( vDhL.y - 1.0 + vDhL.z * 0.55 * sign( vDhOwn - 0.5 ), 0.0045 ) * dhAt( 0.055 - abs( vDhL.z - 0.05 * sign( vDhOwn - 0.5 ) ) ) );
     c = mix( c, c * vec3( 0.1, 0.08, 0.13 ), crease );
     diffuseColor.rgb = c;
-  } else if ( vDhWho > 1.5 && vDhWho < 2.5 && vDhL.y > 1.5 ) {
-    /* the face */
+  } else if ( vDhWho > 1.5 && vDhWho < 2.5 && vDhL.y > 1.5 && abs( vDhL.z ) < 0.12 && vDhL.x < vDhHx + 0.14 ) {
+    /* THE FACE, as a comic draws one: a heavy lid with the eye hung under it
+     * and the iris cut by it, brows that mean something, the shade of the
+     * fringe and of the jaw, and no line that is not one of those. Two round
+     * whites with a dot in each were a puppet's. */
     vec2 p = vec2( abs( vDhL.z ), vDhL.y );
     float front = step( 0.045, vDhL.x - vDhHx );
+    float lng = step( LONG, fract( vDhOwn * 41.0 ) );
+    float mood = fract( vDhOwn * 53.0 );
     vec3 c = diffuseColor.rgb;
-    c = mix( c, c * vec3( 1.12, 0.62, 0.52 ), 0.55 * front * dhAt( 0.016 - length( ( p - vec2( 0.056, 1.592 ) ) * vec2( 1.0, 1.4 ) ) ) );
-    c = mix( c, vec3( 0.95, 0.92, 0.88 ), front * dhAt( 0.0168 - length( ( p - vec2( 0.035, 1.627 ) ) * vec2( 1.0, 0.82 ) ) ) );
-    float eye = dhAt( 0.0105 - length( ( p - vec2( 0.033, 1.626 ) ) * vec2( 1.0, 0.72 ) ) );
-    float spark = dhAt( 0.0046 - length( vec2( vDhL.z - sign( vDhL.z ) * 0.034 - 0.004, vDhL.y - 1.6325 ) ) );
-    float brow = dhAt( 0.0042 - abs( p.y - 1.659 + ( p.x - 0.034 ) * ( p.x - 0.034 ) * 9.0 ) ) * dhAt( 0.019 - abs( p.x - 0.036 ) );
-    float smile = dhAt( 0.0034 - abs( p.y - 1.568 - p.x * p.x * 14.0 ) ) * dhAt( 0.03 - p.x );
-    c = mix( c, vec3( 0.03, 0.02, 0.03 ), front * max( eye, max( brow * 0.85, smile * 0.8 ) ) );
-    c = mix( c, vec3( 1.0 ), front * spark );
-    /* hollows and a jaw in ink, a beard on some, one shape of it and
-     * never strokes, and on others the
-     * things people bring to a race: dark glasses, or a scarf pulled up */
+    vec3 shade = c * vec3( 0.66, 0.5, 0.56 );
+    c = mix( c, shade, max( dhAt( 1.535 - p.y - p.x * 0.25 ), front * dhAt( p.y - 1.672 + 0.006 * sin( vDhL.z * 95.0 + vDhOwn * 30.0 ) ) ) );
+    c = mix( c, c * vec3( 1.06, 0.76, 0.7 ), 0.4 * front * dhAt( 0.013 - length( ( p - vec2( 0.055, 1.594 ) ) * vec2( 1.0, 1.7 ) ) ) );
+    float e = p.x - 0.035;
+    float lid = 1.6375 - e * e * 17.0 + e * 0.06;
+    float white = dhAt( 1.0 - length( vec2( e / 0.0185, ( p.y - 1.6265 ) / 0.0135 ) ) ) * dhAt( lid - p.y );
+    c = mix( c, vec3( 0.95, 0.93, 0.9 ), front * white );
+    vec2 i = vec2( vDhL.z - sign( vDhL.z ) * 0.034, vDhL.y - 1.6275 );
+    vec3 iris = mood < 0.5 ? vec3( 0.16, 0.07, 0.035 ) : ( mood < 0.75 ? vec3( 0.07, 0.22, 0.4 ) : vec3( 0.09, 0.26, 0.13 ) );
+    float r = length( i * vec2( 1.0, 0.8 ) );
+    c = mix( c, mix( iris, vec3( 0.02, 0.015, 0.025 ), max( dhAt( 0.0052 - r ), dhAt( r - 0.0083 ) ) ), front * white * dhAt( 0.0102 - r ) );
+    c = mix( c, vec3( 1.0 ), front * white * dhAt( 0.0031 - length( i - vec2( 0.0036, 0.0035 ) ) ) );
+    float ink = dhPen( p.y - lid, 0.0027 + 0.0012 * lng ) * dhAt( 0.0205 + 0.004 * lng - abs( e - 0.002 * lng ) );
+    ink = max( ink, 0.55 * dhPen( p.y - 1.6135 - e * e * 8.0, 0.0012 ) * dhAt( 0.009 - abs( e - 0.004 ) ) );
+    ink = max( ink, dhAt( 0.0046 - 0.0016 * lng - abs( p.y - 1.6565 - e * mix( 0.42, -0.1, mood ) + e * e * 6.0 ) - max( 0.0, e ) * 0.12 ) * dhAt( 0.021 - abs( e ) ) );
+    float bow = p.x * p.x * 15.0;
+    /* a beard on some, one shape of it and never strokes, */
     float w = fract( vDhOwn * 29.0 );
-    c = mix( c, c * 0.42, front * dhPen( p.y - 1.6 + p.x * 0.9 - 0.045, 0.003 ) * dhAt( 0.012 - abs( p.x - 0.058 ) ) );
-    c = mix( c, c * 0.5, front * dhPen( p.y - 1.542 - p.x * p.x * 7.0, 0.0028 ) * dhAt( 0.022 - p.x ) );
-    if ( w < 0.26 ) c = mix( c, c * vec3( 0.5, 0.44, 0.48 ), dhAt( 1.574 - p.y + p.x * 0.42 + 0.003 * sin( vDhL.z * 190.0 ) ) * ( 1.0 - front * dhAt( 0.0075 - abs( p.y - 1.567 - p.x * p.x * 14.0 ) ) * dhAt( 0.026 - p.x ) ) );
-    else if ( w < 0.46 ) c = mix( c, mix( vec3( 0.02, 0.02, 0.035 ), vec3( 0.75, 0.86, 0.95 ), dhAt( 0.0055 - abs( vDhL.y - 1.628 - abs( vDhL.z ) * 0.9 + 0.028 ) ) * front ), dhAt( 0.019 - abs( p.y - 1.627 ) ) * dhAt( vDhL.x - vDhHx - 0.0 ) * dhAt( 0.078 - abs( p.x - 0.0 ) + ( 1.0 - front ) * 0.02 ) );
-    else if ( w < 0.6 ) c = mix( c, mix( vec3( 0.55, 0.06, 0.06 ), vec3( 0.9, 0.86, 0.78 ), dhAt( 0.007 - length( fract( vec2( vDhL.z, vDhL.y ) * 26.0 ) / 26.0 - 0.019 ) ) ), dhAt( 1.594 - p.y - p.x * 0.12 ) );
+    if ( w < 0.24 && lng < 0.5 ) c = mix( c, mix( diffuseColor.rgb, vec3( 0.05, 0.025, 0.02 ), 0.78 ), dhAt( 1.579 - p.y + max( 0.0, p.x - 0.03 ) * 1.1 ) * dhAt( p.y - 1.512 ) );
+    /* a mouth shut and pleased, or a grin with teeth in it, */
+    float grin = step( 0.55, mood ) * dhAt( 0.023 - p.x ) * dhAt( 1.5735 - p.y ) * dhAt( p.y - 1.557 - bow );
+    c = mix( c, vec3( 0.95, 0.92, 0.87 ), front * grin );
+    ink = max( ink, dhPen( p.y - ( mood < 0.55 ? 1.565 : 1.557 ) - bow, 0.0026 ) * dhAt( ( mood < 0.55 ? 0.027 : 0.0235 ) - p.x ) );
+    ink = max( ink, step( 0.55, mood ) * dhPen( p.y - 1.5735, 0.0022 ) * dhAt( 0.0245 - p.x ) );
+    c = mix( c, vec3( 0.03, 0.02, 0.03 ), front * ink );
+    /* and on others the things people bring to a race: dark glasses, or a
+     * scarf pulled up */
+    if ( w > 0.24 && w < 0.44 ) {
+      vec3 lens = mood < 0.34 ? vec3( 0.95, 0.36, 0.06 ) : ( mood < 0.67 ? vec3( 0.05, 0.3, 0.55 ) : vec3( 0.04, 0.035, 0.06 ) );
+      lens = mix( lens, lens * 0.35, dhAt( 1.628 - p.y ) );
+      lens = mix( lens, vec3( 0.92, 0.96, 1.0 ), dhAt( 0.0042 - abs( fract( ( vDhL.z * 1.0 - ( vDhL.y - 1.628 ) * 0.7 ) / 0.075 + 0.3 ) * 0.075 - 0.02 ) ) );
+      float edge = 0.0185 - 0.09 * max( 0.0, 0.02 - p.x ) * step( p.y, 1.622 ) - abs( p.y - 1.629 );
+      c = mix( c, mix( vec3( 0.02, 0.02, 0.03 ), lens, dhAt( edge - 0.0036 ) * front ), dhAt( edge ) * dhAt( vDhL.x - vDhHx ) );
+    } else if ( w > 0.44 && w < 0.56 ) c = mix( c, dhScarf( vDhOwn, vDhL ), dhAt( 1.594 - p.y - p.x * 0.12 ) );
     diffuseColor.rgb = c;
+  } else if ( vDhWho < 0.5 && abs( vDhL.z ) < 0.03 && vDhL.y > 1.53 && vDhL.y < 1.59 && vDhL.x > vDhHx + 0.06 ) {
+    /* a mouth that shouts, under the scarf of who has one */
+    float w = fract( vDhOwn * 29.0 );
+    if ( w > 0.44 && w < 0.56 ) diffuseColor.rgb = dhScarf( vDhOwn, vDhL );
   } else if ( vDhWho > 2.5 && vDhWho < 3.5 ) {
     /* trousers: folds behind the knee and where they gather on the boot */
     float fold = dhPen( vDhL.y - 0.46 - vDhL.x * 0.7, 0.006 );
@@ -448,23 +488,41 @@ flat varying float vDhHx;`)
           vColor = dhPick( color, instanceColor, fract( instanceMatrix[ 3 ].x * 3.17 + instanceMatrix[ 3 ].z * 5.71 ) );
         #else
           vColor = color;
-        #endif`);
+        #endif`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          /* THEIR OWN BUILD: some broader, some slighter, and those with long
+           * hair narrower at the shoulder */
+          float lng = step( LONG, fract( vDhOwn * 41.0 ) );
+          float low = 1.0 - smoothstep( 1.38, 1.5, position.y );
+          transformed.z *= 1.0 + low * ( 0.2 * ( fract( vDhOwn * 23.0 ) - 0.5 ) - 0.09 * lng * smoothstep( 0.9, 1.2, position.y ) );
+          transformed.x *= 1.0 + low * 0.26 * ( fract( vDhOwn * 23.0 ) - 0.5 ) * step( position.y, 1.36 );
+          if ( color.g > 0.98 && color.r < 0.02 && color.b > 0.05 && lng < 0.5 ) transformed = vec3( 0.0, 1.64, 0.0 );
+        }`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
+      .replace('#include <common>', `#include <common>${LONG}
 varying vec3 vDhL;
 flat varying float vDhWho;
 flat varying float vDhOwn;
 flat varying float vDhHx;
 float dhAt( float v ) { float w = max( fwidth( v ), 1e-4 ) * 0.7; return smoothstep( -w, w, v ); }
 /* a line, r either side of nought, gone where it would be under a pixel */
-float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1.0 - smoothstep( r - w * 0.5, r + w * 0.7, abs( v ) ) ) * min( 1.0, r * 2.5 / w ); }`)
+float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1.0 - smoothstep( r - w * 0.5, r + w * 0.7, abs( v ) ) ) * min( 1.0, r * 2.5 / w ); }
+/* a scarf's cloth: one of three, a pale band under its edge, two folds */
+vec3 dhScarf( float own, vec3 l ) {
+  float k = fract( own * 61.0 );
+  vec3 c = k < 0.4 ? vec3( 0.04, 0.09, 0.2 ) : ( k < 0.7 ? vec3( 0.36, 0.05, 0.05 ) : vec3( 0.04, 0.2, 0.17 ) );
+  float top = 1.594 - abs( l.z ) * 0.12 - l.y;
+  c = mix( c, vec3( 0.86, 0.82, 0.72 ), dhAt( 0.0035 - abs( top - 0.011 ) ) );
+  return c * ( 1.0 - 0.8 * max( dhPen( top - 0.0015, 0.0018 ), max( dhPen( top - 0.028 - l.z * 0.3, 0.002 ) * dhAt( l.z + 0.01 ), dhPen( top - 0.043 + l.z * 0.4, 0.002 ) * dhAt( 0.02 - l.z ) ) ) );
+}`)
       .replace('#include <color_fragment>', `#include <color_fragment>${LOOK}`);
   };
   mat.customProgramCacheKey = () => 'dhCrowd';
 
   /* the first six are drawn whole and stand close, the rest are the light
    * ones, past CLOSE; Low has only those */
-  const geos = low ? poses.map((p) => person(p, true)) : [...poses.map((p) => person(p, false)), ...poses.map((p) => person(p, true))];
+  const geos = low ? poses.map((p) => person(p, true, true)) : [...poses.map((p) => person(p, false)), ...poses.map((p) => person(p, true))];
   const far = low ? 0 : POSES.length;
   const meshes = geos.map((g, k) => {
     const m = new THREE.InstancedMesh(g, mat, most);

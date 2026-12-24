@@ -2511,6 +2511,7 @@ export default {
 "18zwqf1": "Vuelta de plata",
 "1wpkmvy": "Vuelta de oro",
 "1hoydon": "Tamaño estándar: la imagen se dibuja con unos 2 millones de píxeles, sea cual sea el tamaño de la pantalla, y luego se estira para encajar. El menor retardo, y algo suave en una pantalla 4K. Más nítida y Tamaño completo dibujan más, lo que cuesta tiempo de fotograma y por tanto retardo. El texto y los menús se ven nítidos en ambos casos.",
+"4l3nbx": "Espuma",
 "8gid2f": "Imagen más fluida: Más nítida",
 "nlj6tm": "Imagen más fluida: Tamaño estándar",
 "6wzw4i": "Un tamaño de imagen menor se dibuja más rápido. Ajustes lo devuelve.",
@@ -7530,5 +7531,8 @@ export default {
 "1ppa1is": "Igual que tu mejor",
 "167wpwa": "Curva a curva",
 "1ismejn": "Filmar otra vez",
-"1h6xxd3": "Añade tu bandera"
+"1h6xxd3": "Añade tu bandera",
+"8swm3j": "Tris, tras",
+"o141km": "Por equipos",
+"1njpaoz": "Pilla-pilla"
 };

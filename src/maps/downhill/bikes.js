@@ -397,10 +397,13 @@ export function buildRiders(look, R, low = false, light = {}) {
   /* Where the middle of a rider who is off their bike is, or null. */
   const fallen = (k) => (bikes[k].fell ? bikes[k].tumble : null);
 
-  /* The pilot's own seen from inside its rider's helmet, or from outside. */
-  function inside(on) {
+  /* The pilot's own seen from inside its rider's helmet, or from outside, and
+   * how far the bike is over under it, 0 to 1, by a whip or by anything. */
+  function inside(on, over = 0, flung = 0) {
     bikes[own - 1].springs.inside = on;
+    bikes[own - 1].springs.over = over;
     bikes[own - 1].mesh.inside = on;
+    bikes[own - 1].mesh.flung = flung > 0.3;
   }
 
   /*

@@ -2511,6 +2511,7 @@ export default {
 "18zwqf1": "Tour d'argent",
 "1wpkmvy": "Tour d'or",
 "1hoydon": "Taille standard: l'image est dessinée avec environ 2 millions de pixels, quelle que soit la taille de l'écran, puis étirée pour s'ajuster. Le plus faible retard, et un peu floue sur un écran 4K. Plus nette et Pleine taille dessinent davantage, ce qui coûte du temps d'image et donc du retard. Le texte et les menus restent nets dans les deux cas.",
+"4l3nbx": "Mousse",
 "8gid2f": "Image plus fluide: Plus nette",
 "nlj6tm": "Image plus fluide: Taille standard",
 "6wzw4i": "Une taille d'image plus petite se dessine plus vite. Les réglages la rétablissent.",
@@ -7530,5 +7531,8 @@ export default {
 "1ppa1is": "À égalité avec ton record",
 "167wpwa": "Virage par virage",
 "1ismejn": "Filmer à nouveau",
-"1h6xxd3": "Ajoutez votre drapeau"
+"1h6xxd3": "Ajoutez votre drapeau",
+"8swm3j": "Coupe, coupe",
+"o141km": "Sport d'équipe",
+"1njpaoz": "Jeu du chat"
 };

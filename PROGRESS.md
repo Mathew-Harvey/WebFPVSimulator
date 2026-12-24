@@ -83977,7 +83977,7 @@ two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at i
   empty stands. crowd-check is the crowd's sound and cannot see it.
 - The film's high lens is a third longer, the rider was a speck in it.
 
-## 2026-12-24, the bikes: rock at a rider's elbow (18:45Z)
+## 2026-12-24, the bikes: rock at a rider's elbow (18:35Z)
 
 The rock of the copied hills was drawn with a boulder's planes, a yard across,
 and a cutting ridden past at arm's length was a few soft facets. The same one

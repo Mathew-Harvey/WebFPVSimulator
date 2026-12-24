@@ -202,7 +202,7 @@ const VERT = /* glsl */ `
         lift = mix( 0.66, 1.0, dense ) / thick;
         /* gone before the lens: the nearest are the largest by far, and a haze
          * nobody sees is paid for at every pixel it is laid over */
-        thick *= ( 1.0 - smoothstep( 0.6, 1.0, u ) ) * smoothstep( 1.7, 2.9, near );
+        thick *= ( 1.0 - smoothstep( 0.6, 1.0, u ) ) * smoothstep( GONE, GONE + 1.2, near );
         if ( thick < 0.05 ) r = 0.0;
         /* and its edges narrow: a wide one in front of another puff is a halo
          * round every one of them */
@@ -442,7 +442,11 @@ export class CarFx {
     g.instanceCount = most;
     this.sends = [this.born, this.go, this.look, this.tint];
     this.map = cloud();
+    /* how far off the lens the driver's own smoke is gone, m. The last metre
+     * is the largest on the screen by far, and Low has not the pixels for it */
+    const GONE = this.apart > 0.04 ? '2.6' : '2.1';
     this.material = new THREE.ShaderMaterial({
+      defines: { GONE },
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
         uMap: { value: this.map },
@@ -466,7 +470,7 @@ export class CarFx {
       uniforms: this.material.uniforms,
       vertexShader: VERT,
       fragmentShader: FRAG,
-      defines: { CORE: 1, THIN },
+      defines: { CORE: 1, THIN, GONE },
       fog: true,
       transparent: true,
       depthWrite: true,
@@ -586,7 +590,7 @@ export class CarFx {
   smoke(x, y, z, vx, vz, much, tint = null, other = false) {
     const h = rand();
     /* not as long on Low, where there are fewer of them to hang there */
-    const life = (1.2 + 1.9 * much * (0.7 + 0.6 * h)) * (this.apart > 0.04 ? 0.75 : 1);
+    const life = (1.2 + 1.9 * much * (0.7 + 0.6 * h)) * (this.apart > 0.04 ? 0.7 : 1);
     /* a tyre that has only begun to let go gives a wisp and not a ball of
      * cloud on its own */
     /* a few big ones among the small, as much cloud between them as if they

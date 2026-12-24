@@ -82653,3 +82653,15 @@ circuit, beside the pits. Racing: a frame of script 0.25 ms before and after. Wh
 
 
 Joined with the GT thread's 4d9e8aba (its cockpit on `inkkit.js`, `CarModel` holding the blower's four numbers). It had not run check:drive on that: 2489 passed, 0 failed on the joined tree, with minigames-check drive, gt and gtfilm, check:feel, check:filmed and check:carcrash.
+
+## 2026-12-24: the second round of bikes, drift and GT joined and checked together
+
+Joined 7322eb43 (bikes), f38a012d and 9808ddf3 (drift) and 4d9e8aba (GT). Run on c52bef99, whose src and scripts are the same as this
+tree's: check:gt 266, check:drift, check:filmed; minigames-check gt, gtfilm, gtwheel, gttouch, drive, drivewheel, drivecircuit, fit;
+together-shots gt and drive; lint:preload, lint:i18n. All passed. Run on 496a6f54, before GT: minigames-check ride, rideedges and film.
+The room check for GT failed once at the results table on a crowded machine and has passed twice since. Not run: verify, the bikes' own
+checks after the join (their thread ran them), Steam.
+
+Ridden and filmed on a PC with a graphics card at a true 3840x2160: the bikes hold 6.1 ms (99th 6.2) on five tracks. Sent back for a third
+round: arms standing straight out, trees hiding the filmed rider on Plan du Loup, plain spectators close up, the first person view
+tipping too far, one to four frames of 30 to 48 ms in a ride (the old version has them too). Latency: nothing changed by this entry.

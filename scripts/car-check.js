@@ -57,7 +57,9 @@ import {
 } from '../src/game/drift/bot.js';
 import { Help, eased } from '../src/game/drift/help.js';
 import { Hold, MOST } from '../src/game/drift/hold.js';
-import { Judge, seatMarks } from '../src/game/drift/judge.js';
+import {
+  Judge, gradeOf, nextGrade, seatMarks,
+} from '../src/game/drift/judge.js';
 import { STRETCHES, circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
 import { pick } from '../src/maps/gtring/course.js';
@@ -1083,6 +1085,25 @@ if (!mute) {
   const deep = run(0.75);
   check('straight down the middle is worth next to nothing', straight.points === 0 && straight.angle === 0 && straight.total < 20, `${straight.total}`);
   check('more angle is worth more', deep.points > small.points * 1.4 && deep.angle > small.angle, `${small.points} and ${deep.points}`);
+  /* where the most is to be had is a bend that was driven by, counted from the
+   * start, and one that was met is not it */
+  const hugged = (keep) => {
+    J.reset();
+    C.marks.forEach((_, i) => {
+      J.paid[i] = 0;
+      J.sum[i] = i === keep ? 0.1 : 0.9;
+    });
+    return J.verdict(1).worst;
+  };
+  const told = C.marks.map((m, i) => ({ m, w: hugged(i) }));
+  const bends = told.map((q) => q.w.bend);
+  check('the verdict names the bend with the most left in it', told.every(({ m, w }) => w.kind === m.kind) && Math.min(...bends) === 1 && Math.max(...bends) === C.corners.length && bends.every((b, i) => i === 0 || b >= bends[i - 1]), bends.join(' '));
+  J.reset();
+  check('and none that was never reached', J.verdict(1).worst === null);
+  check('the next grade is as far off as it is said to be', [0, 12.3, 37.9, 54, 79.9, 89.9].every((n) => {
+    const up = nextGrade(n);
+    return gradeOf(n + up.more) === up.grade && gradeOf(n + up.more - 0.2) === gradeOf(n);
+  }) && nextGrade(94) === null);
   /* behind a friend's car in a room: on their door pays into the slide, and
    * the hundred, which is the road's, is what it would be with nobody there */
   const tandem = run(0.75, 0, { slip: -0.75, gap: 2 });

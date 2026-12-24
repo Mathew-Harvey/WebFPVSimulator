@@ -92,8 +92,10 @@ body.is-gt .df-hud { display: none !important; }
 .gt-note { position: absolute; left: 50%; top: 128px; transform: translateX(-50%); padding: 8px 15px; background: var(--p); color: var(--k); border: 4px solid var(--k); font: 900 15px/1.2 var(--ui-font); white-space: nowrap; }
 .gt-note.is-bad { background: #ff8d78; }
 /* read from a chair with the eyes on the road, and from a sofa: what is wrong
-   is as large as the gap is */
+   is as large as the gap is. A long word is set smaller where a card at the
+   right would lie over its end: a newcomer's first lap wins one */
 @media (min-width: 1101px) and (min-height: 621px) { .gt-note { font-size: 19px; } .gt-note.is-bad { font: 900 italic 25px/1.1 var(--ui-font); padding: 9px 18px 10px; box-shadow: 5px 5px 0 var(--k); } .gt .gt-tip { font-size: 17px; } .gt-flag { font-size: 20px; } .gt-note { top: 134px; } }
+@media (min-width: 1101px) and (max-width: 1600px) { .gt-note.is-long:not(.is-bad) { font-size: 15px; } }
 .gt-side { position: absolute; top: calc(52% - 66px); height: 132px; width: 58px; background: var(--k); clip-path: polygon(0 0, 44% 0, 100% 50%, 44% 100%, 0 100%, 52% 50%); opacity: 0; }
 .gt-side::after { content: ''; position: absolute; inset: 7px 9px 7px 11px; background: var(--amber); clip-path: polygon(0 0, 36% 0, 100% 50%, 36% 100%, 0 100%, 62% 50%); }
 .gt-side.on { opacity: .95; } .gt-side.is-l { left: 256px; transform: scaleX(-1); } .gt-side.is-r { right: 40px; }
@@ -553,6 +555,7 @@ export class Hud {
   tell(text, ms = 2200, bad = false) {
     write(this.note, text);
     this.note.classList.toggle('is-bad', bad);
+    this.note.classList.toggle('is-long', text.length > 40);
     this.note.hidden = false;
     this.noteMs = ms;
     this.under();

@@ -84176,3 +84176,19 @@ Latency: down a little on every setting: about 26 thousand triangles fewer a fra
 proxy, no GPU here. The rest is none: one word to the card per scrape sent, two comparisons in the tip.
 Checked on the tree joined with the release branch: `minigames-check` gtcrash (one new), gtshots (one new), gtload (one new on eleven tracks), gthours,
 gtfilm, gtquad, drive, `lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, 19:20Z: GT, night round M: a ghost that was a black net, a button that did nothing, and numbers read from behind
+
+- THE GHOST OF A BEST LAP was cut full of small holes so the road showed through it, and the pen drew a line round every hole: on Medium and High a
+  black net drove in front. It is one flat mint car seen through now, its near side put down first with no colour so what lies behind is not
+  counted twice, with one line round the whole of it. It is made with the rest of what a race needs in the garage (`ghostMake`), not as the first
+  lap ends, and another car's ghost goes on the same two programs.
+- "LAP 1 ... POST IT FROM BEST LAPS" ran under the card a newcomer's first clean lap wins, at 1280 wide. Broken over two lines it then lay under
+  "Bronze lap!", which a picture showed at once. So a long word is set smaller up to 1600 wide, and ends before the card.
+- A PAD'S A after the flag did nothing: the results waited, or wanted a key. When it goes down it brings them; held from the race it does not.
+- THE BRAKING BOARDS showed their number backwards from behind. They have a steel back.
+- FOUND AND PASSED ON: a faded puff of tyre smoke still wrote its depth, so the pen drew black rings round nothing in the windscreen. The file is the
+  drift cars' (`src/car/fx.js`); the change and its pictures are with that thread.
+
+Latency: none in a race. In practice with a ghost on the road, one draw more of one car's body (it was one draw, now two), and two programs made in
+the garage instead of one at the line. One quad more a braking board. No GPU here.

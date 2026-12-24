@@ -1155,6 +1155,7 @@ export class GtGame {
       this.chipped();
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
+      H.named(this.opening ? this.R.name : '', this.opening ? this.raced() : []);
       /* a first drive has the lesson and not these */
       const told = this.lesson && !room;
       H.tip.hidden = Boolean(told);
@@ -1341,7 +1342,9 @@ export class GtGame {
       if (this.driving && !away && this.prefs.help === 0 && R.phase === 'race') {
         const { at } = c;
         assist(I, m, at.i, this.speeds, this.R.n, this.R.step, c.d - this.R.lineD[at.i], I.rim === null ? this.wheel.alone : 0);
-        if (this.nowhere.step(I, m, dt)) {
+        if (this.nowhere.step(I, m, dt) || c.wrong > 9) {
+          /* against something, or the wrong way round and no sign of knowing */
+          c.wrong = 0;
           this.rescue(true);
         }
         if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H) {
@@ -1349,6 +1352,8 @@ export class GtGame {
           H.tell('Steer into the bends yourself to go faster', 3200);
         }
         mind(I, c, R.cars, R.L);
+      } else if (this.driving && !away && R.phase === 'race') {
+        this.nowhere.step(I, m, dt);
       }
       this.reverse(I, m, dt);
       if (this.driving) {
@@ -1764,12 +1769,15 @@ export class GtGame {
     this.driving = false;
     this.endAt = this.t + 5.2;
     this.flagAt = this.t;
+    this.toSay = true;
     /* first over the line has won if there is nothing to be added to it, and
      * in a room when the others have had the time to say when they were */
     const first = c.place === 1 && !c.penalty;
     this.claim = first && this.inRoom ? this.t + 3.2 : 0;
     if (this.hud) {
       this.hud.say(first && !this.inRoom ? 'You win!' : 'Finish!', this.inRoom ? 1800 : 2600, c.place <= 3 ? 'good' : '');
+      this.hud.named('', []);
+      this.hud.flagged(c.penalty ? 0 : c.place);
       if (c.penalty) {
         this.hud.tell(`${c.penalty} seconds to add for track limits`, 4000, true);
       }
@@ -2037,6 +2045,11 @@ export class GtGame {
     return place === 1 ? 'You win!' : `You came ${ordinal(place)}`;
   }
 
+  /* How far, against whom and with how much help. */
+  raced() {
+    return [`${this.laps} lap${this.laps === 1 ? '' : 's'}`, this.inRoom ? '' : LEVELS[this.level].name, modeOf(this.prefs.help) === 'manual' ? 'Manual' : 'Assisted'].filter(Boolean);
+  }
+
   results() {
     const H = this.hud;
     if (!H) {
@@ -2048,7 +2061,7 @@ export class GtGame {
     this.shut();
     const N = make('div', 'gs is-wide gt-res');
     const left = N.appendChild(make('div', 'gt-said'));
-    const raced = `${this.R.name}, ${this.laps} lap${this.laps === 1 ? '' : 's'}${this.inRoom ? '' : `, ${LEVELS[this.level].name}`}, ${modeOf(this.prefs.help) === 'manual' ? 'Manual' : 'Assisted'}`;
+    const raced = [this.R.name, ...this.raced()].join(', ');
     left.append(make('span', 'gs-tag', this.cup ? `Cup, race ${this.cup.at} of ${CUP_RACES}` : raced));
     const h = make('h2', 'gs-title');
     this.titled = h.appendChild(make('span', '', this.titleOf()));
@@ -3287,7 +3300,9 @@ export class GtGame {
     if (!paused) {
       H.tick(dtMs);
       if (this.tipMs > 0) {
-        this.tipMs -= dtMs;
+        /* (read on the grid, and off the wheel and the road by the time it is
+         * going at any speed: it lay over the rev counter to the first bend) */
+        this.tipMs = R.phase === 'race' && !R.practice && c.speed > 24 ? Math.min(this.tipMs, 1) : this.tipMs - dtMs;
         if (this.tipMs <= 0) {
           H.tip.hidden = true;
         }
@@ -3341,12 +3356,30 @@ export class GtGame {
       this.wavedAt = wave ? now : this.wavedAt;
       H.wave(wave);
     }
-    if (c.wrong > 1.2) {
+    /* and where that was, once the word has been read */
+    if (this.toSay && this.flagAt && this.t > this.flagAt + 1.5 && !this.claim) {
+      this.toSay = false;
+      if (this.state === 'race' && !(c.place === 1 && !c.penalty)) {
+        H.say(`P${c.place}`, 2000, c.place <= 3 ? 'good' : '');
+      }
+    }
+    /* told what is wrong, and then, if it goes on, what to do about it */
+    const how = c.wrong > 4 && c.wrong % 5 > 2.5;
+    if (c.wrong > 1.2 && !how) {
       H.tell('Wrong way', 400, true);
     }
-    /* stood still with the race on: against a wall, or in the gravel */
+    /* stood still with the race on: against a wall, or in the gravel, and one
+     * that is digging its way through that at a walk */
     this.still = R.clock > 4 && !c.done && c.speed < 1.5 ? (this.still || now) : 0;
-    if (this.still && now - this.still > 2500) {
+    /* on the road, pointed down it, and nobody has touched the gas: it is what
+     * to press that is wanted, and not a way back to where it is already */
+    if (R.phase === 'race' && R.clock > 2.5 && !c.done && !this.lesson && m.gear > 0 && m.throttleAt < 0.05 && c.speed < 3 && !(c.wrong > 0) && Math.abs(c.d) < R.R.half[c.at.i]) {
+      if (H.tip.hidden) {
+        H.tip.textContent = says(this.tips());
+        H.tip.hidden = false;
+      }
+      this.tipMs = Math.max(this.tipMs, 1500);
+    } else if (how || (this.still && now - this.still > 2500) || (R.clock > 4 && !c.done && this.nowhere.t > 2.5)) {
       const { who } = this.hands;
       H.tell(who === 'touch' ? 'Tap Reset to get back' : (this.rig.hints(who === 'radio' ? 'keys' : who, 'restart') || 'R: back on the track'), 400, true);
     }

@@ -4108,8 +4108,12 @@ async function sceneGtShots() {
     await run(12);
     const grid = await see();
     check('a race begins with the car from the front', grid.ahead > 3 && grid.shell && grid.dash === 'hidden' && grid.phase === 'grid', JSON.stringify(grid));
+    const plate = "const v = (e) => !e.hidden && getComputedStyle(e).visibility === 'visible'; return [v(r.hud.plate), v(r.hud.tip), r.hud.plate.textContent].join('|');";
+    const named = [await ev(`${GR} ${plate}`)];
     await run(125);
     const seat = await see();
+    named.push(await ev(`${GR} ${plate}`));
+    check('the race is named over that, and what to press is said from the seat', /^true\|false\|Ryusei Ring\d laps?[A-Z]\w+Assisted$/.test(named[0]) && /^false\|true/.test(named[1]), named.join(' '));
     check('and the seat is the driver\'s well before the lights are out', seat.ahead < 1 && seat.far < 1.5 && seat.phase === 'grid' && seat.t < 2.4 && seat.dash === 'visible', JSON.stringify(seat));
     await run(260);
     /* a race that is over a hundred metres on */
@@ -4117,13 +4121,20 @@ async function sceneGtShots() {
     check('over the line', over.flag > 0 && over.end > over.flag + 3 && over.home === true, JSON.stringify(over));
     await run(20);
     const still = await see();
-    await run(210);
+    const word = "const h = r.hud; const d = r.player; return { word: h.call.textContent, band: Boolean(h.band && h.band.isConnected), off: h.band ? h.band.classList.contains('is-off') : null, under: h.band ? Boolean(h.band.compareDocumentPosition(h.race) & 4) : false, paper: Boolean(h.paper), place: d.place, first: d.place <= 3 && !d.penalty };";
+    const flags = [await ev(`${GR} ${word}`)];
+    await run(90);
+    flags.push(await ev(`${GR} ${word}`));
+    await run(120);
+    flags.push(await ev(`${GR} ${word}`));
     const round = await see();
     check('the lens stays a moment and then goes round to the front of it', still.ahead < 1 && round.ahead > 3 && round.shell && round.state === 'race' && round.dash === 'hidden', `${JSON.stringify(still)} ${JSON.stringify(round)}`);
     await snap(page, 'gt-flag');
     await ev(`${GR} r.endAt = r.t + 60; r.prefs.next = -1; r.suggest = () => { r.prefs.next = 3; }; const w = r.race; const home = w.runHome.bind(w); w.runHome = () => { const l = home().filter((q) => q !== r.player); l.splice(1, 0, r.player); r.player.place = 2; return l; }; r.key('Enter'); return 1;`);
     await run(4);
+    check('and the band is not over the results', await ev(`${GR} return !r.hud.band && !document.querySelector('.gt-band, .gt-paper');`));
     const res = await ev(`${GR} const b = document.querySelector('.gt-res .gs-next'); return { state: r.state, said: b ? b.textContent : '', in: b ? b.getBoundingClientRect().right <= document.querySelector('.gt-res').getBoundingClientRect().right : false, lit: (document.querySelector('.gt-res .is-pick') || {}).textContent, call: document.querySelector('.gt-call').classList.contains('on') };`);
+    check('the flag is out over the road, with the place on it and paper in the air for one of the first three', flags[0].band && flags[0].under && !flags[0].off && /Finish!|You win!/.test(flags[0].word) && flags.every((q) => q.paper === q.first) && (flags[0].word === 'You win!' || flags[1].word === `P${flags[1].place}`) && flags[2].off, JSON.stringify(flags));
     check('a press is the results there and then, with nothing left on the road', res.state === 'done' && !res.call, JSON.stringify(res));
     check('and quicker rivals are offered, by name, with Race again still under the finger', res.said === 'Quicker rivalsState' && res.in && /^Race again/.test(res.lit), JSON.stringify(res));
     await snap(page, 'gt-next');
@@ -4138,6 +4149,33 @@ async function sceneGtShots() {
       const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; r.result = { place: ${place}, list: { length: 12 } }; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
       check(`${place} of 12 at ${level} that says ${next} is offered ${said || 'nobody else'}`, b === said, b);
     }
+    /* Lost: dug in along a fence at a walk, which is not standing still and was
+     * told nothing, and the wrong way round. With all of the help they are put
+     * back; the rest are told, by what is in their hands. */
+    const lost = await ev(`${GR} const read = r.hands.read.bind(r.hands); const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); const go = (n) => { for (let i = 0; i < n; i += 1) window.__go(1000 / 60, null, false); };
+      const said = async () => { await wait(130); go(1); return r.hud.box.textContent; }; const out = [];
+      r.hands.read = (...a) => Object.assign(read(...a), { throttle: 1, brake: 0, steer: 0, hand: 0 });
+      for (const help of [0, 3]) {
+        r.prefs.help = help; r.prefs.rivals = 0; r.lesson = null; r.start(true); r.laps = 9; for (let i = 0; i < 900 && r.race.phase === 'grid'; i += 1) go(1); go(300);
+        const c = r.player; const m = c.model; const R = r.R; let backs = 0; const back = r.rescue; r.rescue = (own) => { backs += own ? 1 : 0; };
+        /* on the road with the gas not touched it is told what to press */
+        const gas = r.hands.read; r.hands.read = (...a) => Object.assign(gas(...a), { throttle: 0 }); r.race.placeCar(c, c.s, R.lineD[c.at.i], 0); r.hud.tip.hidden = true; r.tipMs = 0; r.hud.hush(); go(200); await wait(130); go(1); const go1 = r.hud.tip.hidden ? 'no tip' : r.hud.tip.textContent; await said(); const none = !r.hud.note.hidden; r.hands.read = gas; go(120); const gone = r.hud.tip.hidden;
+        out.push(/to go/.test(go1) && !none && gone ? true : [go1, none, gone].join('~'));
+        const crawl = async (secs, at) => { const x = m.x; const z = m.z; for (let i = 0; i < secs * 60; i += 1) { at(i); go(1); } };
+        const [x, z] = [m.x, m.z]; const [hx, hz] = [m.hx, m.hz];
+        /* a walk: seven metres there in five seconds, and shaken as it goes */
+        await crawl(4, (i) => m.reset({ x: x + (hx * i * 1.3) / 60, z: z + (hz * i * 1.3) / 60, hx, hz, speed: i % 3 ? 1 : 2.4 }));
+        const dug = /Back on the track/.test(await said()); const early = backs;
+        await crawl(2, (i) => m.reset({ x: x + (hx * (240 + i) * 1.3) / 60, z: z + (hz * (240 + i) * 1.3) / 60, hx, hz, speed: 1 })); const dugBack = backs; backs = 0;
+        await crawl(0.2, () => m.reset({ x, z, hx, hz, speed: 20 }));
+        const k = c.at.i; const wrong = [];
+        for (let i = 0; i < 60 * 9.5; i += 1) { c.wrong = i / 60; m.reset({ x, z, hx: -R.hx[k], hz: -R.hz[k], speed: 12 }); go(1); if (i === 120) { wrong.push(/Wrong way/.test(await said())); } if (i === 60 * 8) { wrong.push(/Back on the track/.test(await said())); } }
+        out.push([help, dug, early, dugBack, ...wrong, backs].join()); r.rescue = back;
+      }
+      r.hands.read = read; return out;`);
+    check('dug in or the wrong way round, all of the help puts them back', /^0,true,0,1,true,true,[1-9]/.test(lost[1]), lost[1]);
+    check('and with less of it they are told how', /^3,true,0,0,true,true,0/.test(lost[3]), lost[3]);
+    check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

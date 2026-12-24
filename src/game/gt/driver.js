@@ -101,6 +101,9 @@ const BEHIND_IN = 9;
 /* The middle of the road to the furthest across it a car can be, metres, where
  * two abreast have no bend left between them. */
 const NARROW = 3.4;
+/* Behind one that has stopped: how far back it goes to have the room to turn
+ * out, from its middle to the other's, metres. */
+const ROOM = 11;
 /* How tight, metres, a bend is that two do not go round nose to tail. */
 const TIGHT = 14.5;
 /* Of the bends taken with somebody right behind, how many go wrong for the
@@ -214,6 +217,8 @@ export class Driver {
     this.target = null;
     this.cover = 0;
     this.boxed = false;
+    this.shut = false;
+    this.round = false;
     this.rescue = false;
     this.tries = 0;
     this.back = 0;
@@ -445,9 +450,12 @@ export class Driver {
     let want = 0;
 
     /* nose to tail with it there is no turning out: it backs off first */
-    this.boxed = Boolean(front && stopped(front) && front.speed < 1.5 && gapF < 8 && v < 2.5);
+    this.boxed = Boolean(front && stopped(front) && front.speed < 1.5 && gapF < (this.back > 0 ? ROOM : 8) && Math.abs(front.d - me.d) < 2.3 && v < 2.5);
+    this.shut = gapB < 6.2;
     const parked = front && stopped(front) && gapF < 40 + v * 2.4;
-    if (this.away > 0 && !parked) {
+    /* round one that stands there, near enough to have to turn for it */
+    this.round = Boolean(parked && gapF < 16 && v < 10);
+    if (this.away > 0 && !parked && !(this.pass > 0 && this.target && stopped(this.target))) {
       /* off the line: straight on in the row it stood in, for a while */
       this.away -= v * dt;
       want = this.row - lineD;
@@ -600,7 +608,10 @@ export class Driver {
       const g = wrap(o.s - me.s, R.length);
       if (g > 0 && (o === c || (g < 40 && wrap(o.s - c.s, R.length) > 0))) {
         const most = R.half[o.at.i] - 1.05;
-        to = Math.max(to, side * (clamp(o.d + side * 2.7, -most, most) - R.lineD[o.at.i]));
+        /* (and well wide of it to begin with: a path that comes level just as
+         * the road does is still half behind it when it gets there) */
+        const by = g > 3 && g < 16 && (me.d - o.d) * side < 2.2 ? 3.6 : 2.7;
+        to = Math.max(to, side * (clamp(o.d + side * by, -most, most) - R.lineD[o.at.i]));
       }
     }
     return to > -Infinity ? side * to : this.want;
@@ -653,7 +664,7 @@ export class Driver {
     const v = car.speed;
     const { i } = this.at;
     /* across the road a little at a time, quicker when it is quick */
-    const most = (0.7 + v * 0.055) * dt;
+    const most = (this.round ? 2.6 : 0.7 + v * 0.055) * dt;
     this.off += clamp(this.want - this.off, -most, most);
 
     if (held) {
@@ -667,7 +678,7 @@ export class Driver {
     input.clutch = 0;
 
     /* the place ahead it steers for */
-    const ahead = AIM + v * AIM_T;
+    const ahead = this.round ? Math.min(AIM + v * AIM_T, 5 + v * 0.3) : AIM + v * AIM_T;
     const q = Math.round(ahead / R.step);
     const a = (i + q) % n;
     const room = R.half[a] - 0.85;
@@ -802,7 +813,7 @@ export class Driver {
       input.shift = car.gear > -1 && car.shiftT <= 0 ? -1 : 0;
       input.throttle = car.gear < 0 ? 0.5 : 0;
       input.steer = this.boxed ? 0 : (turn > 0 ? -1 : 1);
-      if (this.back <= 0 || (face > 0.8 && !this.boxed)) {
+      if (this.back <= 0 || (face > 0.8 && !this.boxed) || (this.boxed && this.shut)) {
         this.back = 0;
         car.shift(1);
         input.shift = 0;
@@ -815,14 +826,15 @@ export class Driver {
       input.brake = 0;
       input.steer = face > 0.5 ? input.steer : (turn > 0 ? 1 : -1);
       if (v < 0.8 && this.stuck > (this.boxed ? 1.3 : 2.4)) {
-        this.back = 1.8;
+        this.back = this.boxed ? 3.6 : 1.8;
         this.stuck = 1.3;
         this.tries = (this.tries || 0) + 1;
       }
     }
     /* bogged in the gravel it is not getting out of there: sooner */
-    /* (and sooner still where there is no rail to have kept it near) */
-    if (this.stuck > (Math.abs(this.at.d) > R.half[i] + 3 ? (circuit().touch ? 2.5 : 5) : 9) || this.tries > 2) {
+    /* (and sooner still where there is no rail to have kept it near; one
+     * waiting its turn round a car that stands there is not stuck at all) */
+    if (this.stuck > (Math.abs(this.at.d) > R.half[i] + 3 ? (circuit().touch ? 2.5 : 5) : (this.round ? 24 : 9)) || this.tries > 2) {
       this.rescue = true;
       this.tries = 0;
       this.stuck = 0;

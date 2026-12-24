@@ -67,6 +67,24 @@ body.is-gt .df-hud { display: none !important; }
 .gt-call { position: absolute; left: 0; right: 0; top: 23%; text-align: center; font: 900 italic clamp(34px, 6vw, 84px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--k); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--k); transform: rotate(-3deg) scale(.7); opacity: 0; }
 .gt-call.on { opacity: 1; transform: rotate(-3deg); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
 .gt-call.is-bad { color: #ff7a62; } .gt-call.is-good { color: var(--mint); }
+/* THE FLAG: a band of ink across the road behind the word, chequered along
+ * both edges, in from the left; and for the first three, paper in the air.
+ * Only once the car is nobody's to drive, and only ever moved, never drawn
+ * again. */
+.gt-band { position: absolute; left: -6%; right: -6%; top: calc(23% - clamp(14px, 2vw, 29px)); height: clamp(64px, 10vw, 142px); transform: rotate(-3deg); overflow: hidden; }
+.gt-band canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; animation: gt-band .34s cubic-bezier(.2,.9,.3,1) both; }
+.gt-band.is-off canvas { animation: gt-band-off .3s ease-in both; }
+@keyframes gt-band { from { transform: translateX(-101%); } } @keyframes gt-band-off { to { transform: translateX(101%); } }
+.gt-paper { position: absolute; inset: 0; overflow: hidden; } .gt-paper i { position: absolute; top: -26px; width: 13px; height: 20px; border: 2px solid var(--k); animation: gt-paper 3.4s linear both; }
+@keyframes gt-paper { to { transform: translate3d(var(--x), 112vh, 0) rotate3d(1, .6, .3, var(--r)); } }
+@media (prefers-reduced-motion: reduce) { .gt-band canvas { animation: none; } .gt-paper { display: none; } }
+/* What race this is, along the bottom of the first look at the car. */
+.gt-plate { position: absolute; left: 0; bottom: 44px; padding: 12px 34px 13px 26px; background: var(--p); color: var(--k); border: 5px solid var(--k); border-left: 0; box-shadow: 7px 7px 0 var(--k); transform: rotate(-1.5deg); transform-origin: 0 100%; visibility: hidden; }
+.gt-plate b { display: block; font: 900 italic clamp(26px, 3.4vw, 50px)/1.05 var(--ui-font); } .gt-plate span { display: inline-block; margin: 7px 6px 0 0; padding: 3px 10px; background: var(--red, #e8433f); color: var(--p); font: 800 italic clamp(12px, 1.2vw, 17px)/1.2 var(--ui-font); }
+/* (what to press is read from the seat, and not over this) */
+.is-watched:has(> .gt-plate.on) ~ .gt-tip { visibility: hidden; }
+.is-watched > .gt-plate.on { visibility: visible; animation: gt-plate .3s cubic-bezier(.2,.9,.3,1) both; } @keyframes gt-plate { from { transform: rotate(-1.5deg) translateX(-104%); } }
+.gt.has-touch .gt-plate { bottom: 14px; } @media (max-width: 1100px) { .gt-plate { bottom: 18px; padding: 8px 20px 9px 16px; border-width: 4px; border-left: 0; } }
 .gt-note { position: absolute; left: 50%; top: 128px; transform: translateX(-50%); padding: 8px 15px; background: var(--p); color: var(--k); border: 4px solid var(--k); font: 900 15px/1.2 var(--ui-font); white-space: nowrap; }
 .gt-note.is-bad { background: #ff8d78; }
 .gt-side { position: absolute; top: calc(52% - 66px); height: 132px; width: 58px; background: var(--k); clip-path: polygon(0 0, 44% 0, 100% 50%, 44% 100%, 0 100%, 52% 50%); opacity: 0; }
@@ -233,6 +251,28 @@ const svg = (tag, set) => {
   return e;
 };
 
+/* The band the flag is, drawn the once: ink, and two rows of squares along the
+ * top of it and along the bottom. */
+function chequers() {
+  const c = document.createElement('canvas');
+  c.width = 1600;
+  c.height = 200;
+  const g = c.getContext('2d');
+  g.fillStyle = '#17131f';
+  g.fillRect(0, 0, 1600, 200);
+  g.fillStyle = '#fbf3e2';
+  g.fillRect(0, 5, 1600, 38);
+  g.fillRect(0, 157, 1600, 38);
+  g.fillStyle = '#17131f';
+  for (let i = 0; i < 64; i += 1) {
+    for (const y of [5, 157]) {
+      g.fillRect(i * 25, y + (i % 2) * 19, 25, 19);
+    }
+  }
+  return c;
+}
+const PAPER = ['#ffc83d', '#7fe3c4', '#ff7a62', '#fbf3e2', '#f39ac0', '#5db8ff'];
+
 /* How many rows of the running order are on the glass at once. */
 const ROWS = 6;
 
@@ -293,7 +333,13 @@ export class Hud {
     this.flagAt.hidden = true;
     this.waved = '';
     this.map = this.drawMap();
-    this.race.append(this.slip, this.tower, this.delta, this.flagAt, this.dash, this.map, this.corner, this.sideL, this.sideR, this.note);
+    this.plate = el('div', 'gt-plate');
+    this.plateB = this.plate.appendChild(el('b'));
+    this.plateN = this.plate.appendChild(el('div'));
+    this.band = null;
+    this.bandMs = 0;
+    this.paper = null;
+    this.race.append(this.plate, this.slip, this.tower, this.delta, this.flagAt, this.dash, this.map, this.corner, this.sideL, this.sideR, this.note);
     this.lights = el('div', 'gt-lights');
     this.lamps = Array.from({ length: 5 }, () => this.lights.appendChild(el('i')));
     this.lights.hidden = true;
@@ -442,6 +488,7 @@ export class Hud {
 
   /* What was being said, not said over the next page or the next race. */
   hush() {
+    this.clear();
     this.callMs = Math.min(this.callMs, 1);
     this.noteMs = Math.min(this.noteMs, 1);
     this.deltaMs = Math.min(this.deltaMs, 1);
@@ -451,6 +498,43 @@ export class Hud {
     write(this.call, text);
     this.call.className = `gt-call on${tone ? ` is-${tone}` : ''}`;
     this.callMs = ms;
+  }
+
+  /* What race this is, for the look at the car before it; '' and it is gone. */
+  named(name, what) {
+    write(this.plateB, name);
+    this.plateN.replaceChildren(...what.map((w) => el('span', '', w)));
+    this.plate.classList.toggle('on', Boolean(name));
+  }
+
+  /* The flag is out: the band behind the word, and paper in the air for one of
+   * the first three. */
+  flagged(place) {
+    this.clear();
+    this.bandMs = 3300;
+    this.band = el('div', 'gt-band');
+    this.band.append(chequers());
+    /* (behind the running order, which everybody looks for then) */
+    this.box.insertBefore(this.band, this.race);
+    if (place > 0 && place <= 3) {
+      this.paper = el('div', 'gt-paper');
+      for (let i = 0; i < 44; i += 1) {
+        const p = el('i');
+        const r = (k) => (Math.sin(i * k) + 1) / 2;
+        p.style.cssText = `left:${(r(12.9) * 104 - 2).toFixed(1)}%;background:${PAPER[i % PAPER.length]};--x:${Math.round(r(4.7) * 240 - 120)}px;--r:${Math.round(500 + r(7.1) * 900)}deg;animation-delay:${(r(3.3) * 1.5).toFixed(2)}s`;
+        this.paper.append(p);
+      }
+      this.box.insertBefore(this.paper, this.call);
+    }
+  }
+
+  clear() {
+    for (const k of ['band', 'paper']) {
+      if (this[k]) {
+        this[k].remove();
+        this[k] = null;
+      }
+    }
   }
 
   tell(text, ms = 2200, bad = false) {
@@ -505,6 +589,12 @@ export class Hud {
       this.callMs -= dt;
       if (this.callMs <= 0) {
         this.call.className = 'gt-call';
+      }
+    }
+    if (this.bandMs > 0) {
+      this.bandMs -= dt;
+      if (this.bandMs <= 0 && this.band) {
+        this.band.classList.add('is-off');
       }
     }
     if (this.noteMs > 0) {

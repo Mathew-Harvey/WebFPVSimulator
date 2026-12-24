@@ -488,7 +488,9 @@ export class Race {
       this.thinkT += 1 / 30;
       for (const c of this.cars) {
         /* how long it has been standing there, with a race going on */
-        c.still = !held && c.speed < 4 ? (c.still || 0) + 1 / 30 : 0;
+        /* (one that has not gone when the lights did is seen for it at once:
+         * the row behind is on it in two seconds) */
+        c.still = !held && c.speed < 4 ? (c.still || 0) + (this.clock < 3 && !this.practice ? 1 / 12 : 1 / 30) : 0;
       }
     }
     for (let i = 0; i < this.cars.length; i += 1) {
@@ -803,8 +805,19 @@ export class Race {
   /* Back on the road where it left it. Whoever is coming goes through it for
    * three seconds: a pack twenty metres behind has no way round. */
   bringBack(c) {
-    const i = c.at.i;
-    this.placeCar(c, c.s, this.R.lineD[i] * 0.6, 14);
+    const { i } = c.at;
+    let d = this.R.lineD[i] * 0.6;
+    if (c.bot) {
+      /* and beside one that is standing there, not through the middle of it */
+      const most = this.R.half[i] - 1.05;
+      for (const o of this.cars) {
+        const g = o === c || !o.on || o.speed > 2 ? 0 : wrap(o.s - c.s, this.L);
+        if (g > 0 && g < 26 && Math.abs(o.d - d) < 2.6) {
+          d = Math.max(-most, Math.min(most, o.d + (o.d > 0 ? -3 : 3)));
+        }
+      }
+    }
+    this.placeCar(c, c.s, d, 14);
     this.letGo(c);
     this.say('back', c);
   }
@@ -1022,13 +1035,23 @@ export class Race {
 
   /* How far `b` is behind `a`, seconds; ahead is less than none. As it is
    * timed at a track: when each went by the same place, which is the last
-   * one the one behind has got to. */
+   * one the one behind has got to. And how long since the one in front was at
+   * the next one, for as long as the one behind has not come to it: a car that
+   * stands there went by its last before those who have since gone by it, and
+   * was told they were behind. */
   gapOf(a, b) {
     const m = Math.min(a.mark, b.mark);
     if (m < 0 || Math.max(a.mark, b.mark) - m > 255) {
       return (a.dist - b.dist) / 40;
     }
-    return b.marks[m & 255] - a.marks[m & 255];
+    const far = b.dist > a.dist;
+    const front = far ? b : a;
+    let g = (far ? a : b).marks[m & 255] - front.marks[m & 255];
+    if (front.mark > m) {
+      g = Math.max(g, this.clock - front.marks[(m + 1) & 255]);
+    }
+    g = Math.max(0, g);
+    return far ? -g : g;
   }
 
   /* What a car is called in a room: this page's own by who this page is. */

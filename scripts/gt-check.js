@@ -890,9 +890,17 @@ async function parked() {
     const race = new Race({ laps: 9, level: 6, bots: 11, seed: 3, player: { car: 'shiden', slot } });
     const p = race.player;
     let hard = 0;
+    let through = 0;
     let put = at === 0;
     while (race.t < 66) {
       race.step(1 / 60);
+      for (const c of race.cars) {
+        const x = c.x - p.x;
+        const z = c.z - p.z;
+        if (put && c !== p && Math.abs(x * p.hx + z * p.hz) < 3.2 && Math.abs(z * p.hx - x * p.hz) < 1.3) {
+          through += 1;
+        }
+      }
       if (!put && race.t > 7) {
         put = true;
         race.placeCar(p, at, R.lineD[Math.round(at / R.step)], 0);
@@ -905,6 +913,8 @@ async function parked() {
       race.events.length = 0;
     }
     const waiting = race.cars.filter((c) => c !== p && c.speed < 3 && Math.abs(c.s - p.s) < 40).length;
+    check(`nobody is timed behind it who is in front, ${name}`, race.cars.every((c) => c === p || (race.gapOf(p, c) < 0) === (c.dist > p.dist)) && race.gapOf(p, race.order[0]) < -30, `${race.gapOf(p, race.order[0]).toFixed(1)} s to the first`);
+    check(`and nobody goes through it, ${name}`, through === 0, `${through} did`);
     check(`a car stopped ${name} is driven round`, hard < (at ? 18 : 8) && waiting === 0, `hardest touch ${hard.toFixed(1)} m/s, ${waiting} waiting behind it`);
   }
 }

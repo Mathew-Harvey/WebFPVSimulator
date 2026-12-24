@@ -62,6 +62,11 @@ const FIRST = ['rope', 'down', 'up', 'turn'];
 const SHOWN = 1.1;
 /* How long in front of the white water is having done it, s. */
 const RUN_S = 2;
+/* A card that has been up this long and not been done is in the way: it goes,
+ * and is not back for a good part of a wave, s. The bikes and the cars have
+ * the same rule (./lesson.js). */
+const ASKED = 9;
+const LET_BE = 25;
 
 export class SurfLesson {
   constructor(done = []) {
@@ -69,6 +74,8 @@ export class SurfLesson {
     this.now = null;
     this.ring = 0;
     this.tick = 0;
+    this.asked = 0;
+    this.rest = new Map();
     /* whether these waves are ones to run ahead of, and whether the white water
      * is still too far behind for that */
     this.runs = false;
@@ -89,7 +96,7 @@ export class SurfLesson {
 
   /* What to ask for, where the surfer is now. */
   next(m, pit) {
-    const left = (id) => !this.done.has(id);
+    const left = (id) => !this.done.has(id) && !this.rest.has(id);
     if (m.state === 'tow') {
       return left('rope') ? 'rope' : null;
     }
@@ -143,10 +150,23 @@ export class SurfLesson {
         return learnt;
       }
     }
+    for (const [k, s] of this.rest) {
+      if (s > dt) {
+        this.rest.set(k, s - dt);
+      } else {
+        this.rest.delete(k);
+      }
+    }
     const id = this.next(m, pit);
     if (id !== this.now) {
       this.now = id;
       this.ring = 0;
+      this.asked = 0;
+    }
+    /* (the rope has its own end, and what is half done is not taken away) */
+    this.asked += dt;
+    if (id && id !== 'rope' && this.asked > ASKED && this.ring < 0.5) {
+      this.rest.set(id, LET_BE);
     }
     if (!id) {
       return learnt;

@@ -159,11 +159,11 @@ function readPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     return {
-      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), taught: Number(p.taught) || 0, ghost: p.ghost === true, cam: p.cam === 'chase' ? 'chase' : 'helmet', kit: Number.isInteger(p.kit) ? p.kit : 0,
+      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), taught: Number(p.taught) || 0, ghost: p.ghost === true, cam: p.cam === 'helmet' ? 'helmet' : 'chase', kit: Number.isInteger(p.kit) ? p.kit : 0,
       ...lessonPrefs(p),
     };
   } catch (e) {
-    return { mode: 'assist', steady: false, taught: 0, ghost: false, cam: 'helmet', kit: 0 };
+    return { mode: 'assist', steady: false, taught: 0, ghost: false, cam: 'chase', kit: 0 };
   }
 }
 function writePrefs(p) {
@@ -968,7 +968,7 @@ export class Ride {
       } else if (n < 5) {
         const split = c.querySelector('.ride-split');
         split.textContent = n === 3 ? '-0.42' : '+0.42';
-        split.classList.add(n === 3 ? 'is-up' : 'is-down');
+        split.classList.add(...(n === 3 ? ['is-up', 'is-odd'] : ['is-down', 'is-even']));
       } else if (n === 5) {
         c.classList.add('is-push');
         c.querySelector('b').textContent = '48';
@@ -1090,7 +1090,8 @@ export class Ride {
           name: 'Assists',
           value: MODE_NAMES[this.mode],
           small: this.mode === 'assist' ? 'It brakes for the corners. You pick the line.' : 'The brakes and the line are both yours.',
-          turn: () => this.takeMode(this.mode === 'assist' ? 'manual' : 'assist'),
+          level: [this.mode === 'assist' ? 1 : 0, 1],
+          turn: (d) => this.takeMode(d > 0 ? 'assist' : 'manual'),
         },
         {
           name: 'Camera',
@@ -1249,6 +1250,7 @@ export class Ride {
     }
     this.armGhost();
     this.gi = 0;
+    this.beepMs = 0;
     this.held = true;
     if (this.hud) {
       this.hud.panel.hidden = true;
@@ -1468,6 +1470,24 @@ export class Ride {
     }
   }
 
+  /* THE START BEEPS, as at any race: four a second apart and a long one, for
+   * as long as somebody stands there. Nobody waits for them: the clock starts
+   * when the bike does, as it does on the hill. */
+  beeps(dt) {
+    if (this.state !== 'wait' || this.held || this.gateUntil || this.turns.held) {
+      this.beepMs = 0;
+      return;
+    }
+    const was = this.beepMs || 0;
+    this.beepMs = was + dt;
+    for (let i = 0; i < 5; i += 1) {
+      const at = 900 + i * 1000;
+      if (was < at && this.beepMs >= at && this.sound) {
+        this.sound.event('beep', i === 4 ? 1 : 0);
+      }
+    }
+  }
+
   frame(dtMs, ch, paused) {
     this.countdown();
     const st = this.read(ch);
@@ -1502,6 +1522,7 @@ export class Ride {
     }
     const m = this.model;
     if (!paused) {
+      this.beeps(dt);
       this.acc += dt / 1000;
       while (this.acc >= RIDE_STEP) {
         this.acc -= RIDE_STEP;
@@ -1618,6 +1639,8 @@ export class Ride {
       H.split.textContent = `${tr(this.marks[i].name)} ${was ? delta(this.clockMs - was) : fmt(this.clockMs, 2)}`;
       H.split.classList.toggle('is-up', Boolean(was) && this.clockMs < was);
       H.split.classList.toggle('is-down', Boolean(was) && this.clockMs >= was);
+      H.split.classList.toggle('is-odd', Boolean(was) && i % 2 === 1);
+      H.split.classList.toggle('is-even', Boolean(was) && i % 2 === 0);
     }
     if (this.sound) {
       this.sound.event('split', !was || this.clockMs < was ? 1 : 0);
@@ -1655,7 +1678,19 @@ export class Ride {
       if (this.sound) {
         this.sound.event('land', 0.8);
       }
+      this.jolt = 1;
       this.rumble(0.7, 0.9, 260);
+    } else if (what === 'brush') {
+      /* the boards: a knock through the bars, and the scrape goes on for as
+       * long as they are leant on */
+      this.say(trf('{0}!', tr(m.course.id === 'dhridge' ? 'Off the line' : 'Into the wall')), 600);
+      this.small = true;
+      this.jolt = 0.8;
+      L.sagV += 0.9;
+      if (this.sound) {
+        this.sound.event('thud', 0.7);
+      }
+      this.rumble(0.8, 0.6, 160);
     } else if (what === 'pump') {
       /* a "+" where the eyes are, and no more: it is one of forty */
       this.say('+', 360);
@@ -1947,7 +1982,10 @@ export class Ride {
     this.cam[0] = this.v3.x;
     this.cam[1] = this.v3.y;
     this.cam[2] = this.v3.z;
-    this.e.set(L.pitch + flip + sy * 1.4 - L.dive * (this.steady ? 0.012 : 0.034), yaw + L.into - Math.PI / 2, L.roll + sr);
+    /* a knock: the head goes with it, and is back in a third of a second */
+    this.jolt = this.jolt > 0.02 ? this.jolt * Math.exp(-dt * 8) : 0;
+    const jar = this.jolt * (this.steady ? 0.3 : 1);
+    this.e.set(L.pitch + flip + sy * 1.4 - L.dive * (this.steady ? 0.012 : 0.034) + jar * 0.045 * Math.sin(this.jolt * 9), yaw + L.into - Math.PI / 2, L.roll + sr + jar * 0.075 * Math.sin(this.jolt * 14));
     this.quat.setFromEuler(this.e);
     /* THE ARMS COME IN FROM BESIDE THE EYE, wherever the lean has put it:
      * shoulders kept to the bike went through the lens in a corner */
@@ -2341,6 +2379,7 @@ export class Ride {
     /* a medal not had before is the news, and then a best */
     const won = medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0);
     this.say(won ? trf('{0}!', tr(MEDALS[medals - 1])) : (pb && was ? 'New best!' : 'Finish!'), 1700);
+    this.gain = `${fmt(ms, 2)}${was ? `  ${delta(ms - was.ms)}` : ''}`;
     if (this.sound) {
       if (won) {
         this.sound.event('medal', medals);

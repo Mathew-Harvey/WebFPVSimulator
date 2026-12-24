@@ -3060,8 +3060,15 @@
       .is-bike .ride-best { white-space: pre-line; line-height: 1.3; margin-top: 3px; }
       .ride-split { font: 900 italic 15px/1.3 var(--ui-font); }
       .ride-split:empty { display: none; }
-      .ride-split.is-up { color: #0c7a56; }
-      .ride-split.is-down { color: #b3292a; }
+      /* the split as the television has it: a tag in green or in red, that
+         jumps up as it comes and settles under the clock */
+      .ride-split.is-up, .ride-split.is-down { width: max-content; margin: 5px 0 1px -4px; padding: 2px 10px 3px 8px; color: var(--cream); background: #0c7a56; transform-origin: 0 0; }
+      .ride-split.is-down { background: #b3292a; }
+      .ride-split.is-odd { animation: ride-split-a 1.5s both; }
+      .ride-split.is-even { animation: ride-split-b 1.5s both; }
+      @keyframes ride-split-a { 0% { transform: scale(.6); } 10%, 72% { transform: scale(1.55); } 100% { transform: none; } }
+      @keyframes ride-split-b { 0% { transform: scale(.6); } 10%, 72% { transform: scale(1.55); } 100% { transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .ride-split.is-odd, .ride-split.is-even { animation: none; } }
       .ride-gauge { position: absolute; right: 30px; bottom: 26px; text-align: right; color: var(--cream); transform: rotate(-3deg); }
       .ride-gauge b { font: 900 italic 84px/.8 var(--ui-font); font-variant-numeric: tabular-nums; -webkit-text-stroke: 8px var(--ri); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ri); }
       .ride-gauge span, .ride-gauge em { font: 900 italic 20px/1 var(--ui-font); -webkit-text-stroke: 5px var(--ri); paint-order: stroke fill; margin-left: 8px; }

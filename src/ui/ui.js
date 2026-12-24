@@ -294,7 +294,7 @@ import { FREE, TRACKS } from '../maps/tracks.js';
 import { cardBests } from '../share/ridelists.js';
 import { driveOptions } from '../share/driveoptions.js';
 import { locked, offerOpen } from '../share/steamlock.js';
-import { nextThatWay, padArrows } from './padkeys.js';
+import { nextThatWay, padArrows, standardPad } from './padkeys.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
 import { mountPidsPanel } from './pidspanel.js';
@@ -19947,6 +19947,12 @@ export class Ui {
       this.screenSeq = (this.screenSeq || 0) + 1;
     }
     this.closeDrop();
+    /* A mini game is paused by its pad's own Start, which the game reads and
+     * not this page. Held down as the page opens, it is whose hands these are. */
+    if (screen === 'paused' && standardPad()?.buttons.some((b) => b.pressed)) {
+      this.lastInput = 'pad';
+      this.navPad = true;
+    }
     /* A flight is the only thing that moves a mini game's best, and the
      * title is where the panels show them: read again on the next draw. */
     if (screen === 'flight' || screen === 'title') {
@@ -24577,7 +24583,7 @@ export class Ui {
     this.root.style.setProperty('--bar-bot', '52px');
 
     this.crumb.textContent = '';
-    const trail = this.crumbTrail();
+    const trail = this.gameCrumb() || this.crumbTrail();
     trail.forEach((part, i) => {
       if (i) {
         this.crumb.append(el('span', 'crumb-sep', '/'));
@@ -24592,22 +24598,7 @@ export class Ui {
       this.frameContext.append(node);
     }
 
-    this.frameLegend.textContent = '';
-    for (const hint of this.legendFor()) {
-      /* A legend entry that carries an action is a BUTTON, not a label: the
-       * key it names has to be pressable by whoever is not holding a
-       * keyboard. The rest stay <i>, because a legend that looks entirely
-       * clickable and mostly is not is worse than one that is not. */
-      const i = hint.action ? btn('legend-act', '') : el('i', null);
-      for (const k of hint.keys) {
-        i.append(el('span', this.lastInput === 'pad' ? 'kbd pad' : 'kbd', k));
-      }
-      i.append(document.createTextNode(` ${hint.text}`));
-      if (hint.action) {
-        i.addEventListener('click', () => this.act(hint.action));
-      }
-      this.frameLegend.append(i);
-    }
+    this.paintLegend();
 
     /* The way back to the room: see roomDoorUp. */
     const door = this.roomDoorUp();
@@ -24756,6 +24747,58 @@ export class Ui {
    * is read off the same pointers back() reads, in the same order; CRUMBS is
    * the trail when the room was reached from its home.
    */
+  /* The line along the foot: the keys that work here, in the words of whoever
+   * pressed last. */
+  paintLegend() {
+    this.frameLegend.textContent = '';
+    for (const hint of this.legendFor()) {
+      /* A legend entry that carries an action is a BUTTON, not a label: the
+       * key it names has to be pressable by whoever is not holding a
+       * keyboard. The rest stay <i>, because a legend that looks entirely
+       * clickable and mostly is not is worse than one that is not. */
+      const i = hint.action ? btn('legend-act', '') : el('i', null);
+      for (const k of hint.keys) {
+        i.append(el('span', this.lastInput === 'pad' ? 'kbd pad' : 'kbd', k));
+      }
+      i.append(document.createTextNode(` ${hint.text}`));
+      if (hint.action) {
+        i.addEventListener('click', () => this.act(hint.action));
+      }
+      this.frameLegend.append(i);
+    }
+  }
+
+  /* Whose hands the last press was from. A pilot who puts the keyboard down
+   * for the pad is told the pad's buttons at once, not on the next screen. */
+  heard(kind) {
+    if (this.lastInput === kind) {
+      return;
+    }
+    this.lastInput = kind;
+    if (this.screen !== 'flight') {
+      this.paintLegend();
+    }
+  }
+
+  /* A mini game's pause, or a filming round's on one of its tracks, says
+   * which game and which track was stopped. The bar said Paused over the
+   * card's own lettered Paused, and nothing on the page named the track. */
+  gameCrumb() {
+    if (this.screen !== 'paused' || !(this.riding || (this.dogfight && this.dogfight.game === 'drift'))) {
+      return null;
+    }
+    const map = this.settings.map;
+    const kind = groundGame(map, this.driveCars);
+    const game = GROUND_GAME.get(map) || (kind === 'gt' ? 'car' : kind);
+    if (!GROUND_NAMES[game]) {
+      return null;
+    }
+    const track = TRACKS[game].find((t) => t.map === map);
+    const own = (map === 'built' && this.sharedMap) || (map === 'custom' && activeCourseSummary()) || null;
+    const name = track ? track.name : own?.name;
+    return name ? [tr(GROUND_NAMES[game]), name] : [tr(GROUND_NAMES[game])];
+  }
+
   crumbTrail() {
     const here = SCREEN_TITLES[this.screen] || this.screen;
     let from = null;
@@ -27597,7 +27640,7 @@ export class Ui {
         return true;
       }
     }
-    this.lastInput = 'key';
+    this.heard('key');
     /* Fly again's key, on the gate only (syncGateTools). */
     if (code === 'KeyF' && this.onGate() && this.flyAgainBtn && !this.flyAgainBtn.hidden) {
       this.flyAgain();
@@ -27714,8 +27757,8 @@ export class Ui {
       return;
     }
     if (nav.up || nav.down || nav.left || nav.right || nav.select || nav.back) {
-      this.lastInput = 'pad';
       this.navPad = Boolean(nav.gamepad);
+      this.heard('pad');
     }
     const now = {
       up: Boolean(nav.up),
@@ -27943,7 +27986,7 @@ export class Ui {
       if (arrow) {
         this.dpadPrev = { ...nav.dpad };
         this.handleKey(arrow);
-        this.lastInput = 'pad';
+        this.heard('pad');
         this.padPrev = now;
         return;
       }

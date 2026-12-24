@@ -878,7 +878,8 @@ export function createPicker(host, opts = {}) {
     const s = called(shelfOf(state.shelf));
     const count = state.entries.filter((e) => e.shelf === s.id).length;
     const n = PICKER_SHELVES.findIndex((q) => q.id === s.id) + 1;
-    kick.textContent = count ? `Chapter 0${n} · ${count} ${s.word}` : `Chapter 0${n}`;
+    const word = count === 1 ? s.word.replace(/s$/, '') : s.word;
+    kick.textContent = count ? `Chapter 0${n} · ${count} ${word}` : `Chapter 0${n}`;
     const w = root.clientWidth || 1000;
     const sig = `${s.id}|${w > 760}|${s.label}`;
     if (sig === titleSig) {

@@ -294,21 +294,17 @@ function draw(S, number) {
       second(g, fill([...top, ...under]));
       ink(g, 3, line(top));
       ink(g, 3, line([top[4], ...under]));
-      /* THE BACK OF IT, which is what a chase looks at all day: the crown's
-       * stripe down the seam to a tail, and under the strap one stack of
-       * slots across the middle. Two vents and two numbers either side of
-       * the seam were a mouth and a pair of eyes looking back. */
+      /* THE BACK OF IT, which is what a chase looks at all day: one stripe
+       * over the crown and down the seam to the rim, and nothing else. Two
+       * vents and two numbers either side of it were a mouth and a pair of
+       * eyes looking back, and so was a stripe that stopped over some slots. */
       const back = (k) => m + s * (256 - k);
-      second(g, fill([[back(0), 0], [back(40), 0], [back(26), h * 0.36], [back(12), h * 0.47], [back(0), h * 0.47]]));
-      ink(g, 3, line([[back(40), 0], [back(26), h * 0.36], [back(12), h * 0.47], [back(0), h * 0.47]]));
-      ink(g, 2, line([[back(0), h * 0.9], [back(30), h * 0.88], [back(46), h * 0.66]]));
+      second(g, fill([[back(0), 0], [back(40), 0], [back(27), h * 0.4], [back(24), h], [back(0), h]]));
+      ink(g, 3, line([[back(40), 0], [back(27), h * 0.4], [back(24), h]]));
       g.save();
       g.globalCompositeOperation = 'lighter';
       g.fillStyle = INK;
       word(g, number, m + s * 162, h * 0.3, 34, {});
-      for (const [y, k] of [[0.67, 30], [0.745, 25], [0.82, 20]]) {
-        fill([[back(0), h * y], [back(k), h * (y - 0.012)], [back(k - 4), h * (y + 0.028)], [back(0), h * (y + 0.036)]])(g);
-      }
       /* vents over the ear */
       for (const [x, y, a, b] of [[88, 0.2, 26, 9], [96, 0.32, 24, 8]]) {
         g.beginPath();

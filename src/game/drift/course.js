@@ -54,6 +54,12 @@ const DRIFT_STYLES = new Set(['r32', 'e82']);
 const CORNER_R = 60;
 const OPEN_R = 95;
 const CORNER_TURN = 0.5;
+/* AND A FAST ONE, on a road that says it has some (`fast`): wide enough that
+ * nothing above calls it a bend, and far enough round that it is the best slide
+ * of the lap. Futamine's last corner is one, 200 m of it before the straight,
+ * and without it the last 900 m of a run had nothing to do in them. m, m,
+ * and how far from any other bend. `fast` is how far round it has to go, rad. */
+const FAST = { radius: 100, open: 125, clear: 30 };
 /* A run is at least this long, m, and a loop is not run more than this. */
 const RUN_MIN = 1500;
 const LAPS_MAX = 5;
@@ -105,7 +111,7 @@ export function driftCourse(traffic, opts = {}) {
 
 /* A course from any line of world points { x, z }. */
 export function courseOf(pts, {
-  id = '', name = '', closed = true, half = 6, road = -1, grip = 0.62, start = null, laps = 0,
+  id = '', name = '', closed = true, half = 6, road = -1, grip = 0.62, start = null, laps = 0, fast = 0,
 } = {}) {
   const P = closed ? [...pts, pts[0]] : pts;
   const S = [0];
@@ -155,7 +161,21 @@ export function courseOf(pts, {
     const span = closed ? 2 * w * ds : Math.max(ds, (b - a) * ds);
     C.k[i] = Math.atan2(cross, dot) / span;
   }
-  corners(C);
+  C.corners = [];
+  corners(C, CORNER_R, OPEN_R, CORNER_TURN);
+  if (fast) {
+    const tight = C.corners;
+    C.corners = [];
+    corners(C, FAST.radius, FAST.open, fast);
+    const near = (a, b) => wrapS(C, a.s0 - b.s1) < FAST.clear || wrapS(C, b.s0 - a.s1) < FAST.clear || wrapS(C, a.s0 - b.s0) < b.length || wrapS(C, b.s0 - a.s0) < a.length;
+    for (const c of C.corners) {
+      if (!tight.some((t) => near(c, t))) {
+        tight.push(Object.assign(c, { fast: true }));
+      }
+    }
+    C.corners = tight;
+    number(C);
+  }
   C.startS = start === null ? startOf(C) : start;
   C.laps = closed ? (laps || Math.min(LAPS_MAX, Math.max(1, Math.ceil(RUN_MIN / length)))) : 1;
   C.runLength = closed ? C.laps * length : length - C.startS - 6;
@@ -163,10 +183,9 @@ export function courseOf(pts, {
   return C;
 }
 
-function corners(C) {
+function corners(C, radius, open, turned) {
   const { n, k, ds, closed, wrap } = C;
-  C.corners = [];
-  const inA = (i) => Math.abs(k[wrap(i)]) > 1 / OPEN_R;
+  const inA = (i) => Math.abs(k[wrap(i)]) > 1 / open;
   /* begin where the road is straight, so no corner is cut in two */
   let first = 0;
   if (closed) {
@@ -205,7 +224,7 @@ function corners(C) {
       }
       e += 1;
     }
-    if (most > 1 / CORNER_R && turn > CORNER_TURN) {
+    if (most > 1 / radius && turn > turned) {
       /* the tightest: the middle of what is as tight as it gets */
       let a = -1;
       let b = -1;
@@ -229,6 +248,10 @@ function corners(C) {
     }
     i = Math.max(last + 1, i + 1);
   }
+  number(C);
+}
+
+function number(C) {
   C.corners.sort((a, b) => a.s0 - b.s0);
   C.corners.forEach((c, q) => {
     c.i = q;
@@ -262,6 +285,17 @@ export function fromStart(C, s) {
   return C.closed ? ((d % C.length) + C.length) % C.length : d;
 }
 
+/* How far into a run its last bend begins, m. The corners are in the order of
+ * the lap, and a lap's line is anywhere on it: the last of the list was the
+ * first one met on half the circuits. */
+export function lastBend(C) {
+  let far = 0;
+  for (const c of C.corners) {
+    far = Math.max(far, fromStart(C, c.s0));
+  }
+  return (C.closed ? (C.laps - 1) * C.length : 0) + far;
+}
+
 /* What is judged, in the order it is met. */
 function marks(C) {
   C.marks = [];
@@ -284,6 +318,12 @@ function marks(C) {
     const len = Math.max(12, Math.min(24, c.length * 0.5));
     const from = late ? c.s1 - len * 0.45 : c.s0 - len * 0.75;
     const wide = Math.min(3, half * 0.5);
+    if (c.fast) {
+      /* and where it is thrown in, which is what one this fast is about */
+      C.marks.push({
+        kind: 'zone', corner: c.i, s: wrapS(C, c.s0 + len * 0.7), s0: wrapS(C, c.s0 + len * 0.2), len, d: -c.dir * (half - wide / 2 - 0.25), side: -c.dir, wide,
+      });
+    }
     C.marks.push({
       kind: 'zone', corner: c.i, s: wrapS(C, from + len / 2), s0: wrapS(C, from), len, d: -c.dir * (half - wide / 2 - 0.25), side: -c.dir, wide,
     });

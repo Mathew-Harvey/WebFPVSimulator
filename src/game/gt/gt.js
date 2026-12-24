@@ -40,6 +40,7 @@ import {
 import { HOURS } from '../../maps/gtring/hours.js';
 import { blink } from '../../maps/gtring/cars.js';
 import { landOf } from '../../maps/gtring/paint.js';
+import { lookAgain } from './cockart.js';
 import { BOT_ID_FIRST } from '../../net/roombots.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
 import { AssistChip } from '../../ui/assistchip.js';
@@ -854,6 +855,7 @@ export class GtGame {
     if (h) {
       h.set(this.prefs.hour);
       this.fx.lit(1 - 0.72 * h.sky.night, h.sky.fog.color);
+      this.behind();
     }
   }
 
@@ -1155,6 +1157,7 @@ export class GtGame {
       this.chipped();
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
+      H.named(this.opening ? this.R.name : '', this.opening ? this.raced() : []);
       /* a first drive has the lesson and not these */
       const told = this.lesson && !room;
       H.tip.hidden = Boolean(told);
@@ -1341,7 +1344,9 @@ export class GtGame {
       if (this.driving && !away && this.prefs.help === 0 && R.phase === 'race') {
         const { at } = c;
         assist(I, m, at.i, this.speeds, this.R.n, this.R.step, c.d - this.R.lineD[at.i], I.rim === null ? this.wheel.alone : 0);
-        if (this.nowhere.step(I, m, dt)) {
+        if (this.nowhere.step(I, m, dt) || c.wrong > 9) {
+          /* against something, or the wrong way round and no sign of knowing */
+          c.wrong = 0;
           this.rescue(true);
         }
         if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H) {
@@ -1349,6 +1354,8 @@ export class GtGame {
           H.tell('Steer into the bends yourself to go faster', 3200);
         }
         mind(I, c, R.cars, R.L);
+      } else if (this.driving && !away && R.phase === 'race') {
+        this.nowhere.step(I, m, dt);
       }
       this.reverse(I, m, dt);
       if (this.driving) {
@@ -1764,12 +1771,15 @@ export class GtGame {
     this.driving = false;
     this.endAt = this.t + 5.2;
     this.flagAt = this.t;
+    this.toSay = true;
     /* first over the line has won if there is nothing to be added to it, and
      * in a room when the others have had the time to say when they were */
     const first = c.place === 1 && !c.penalty;
     this.claim = first && this.inRoom ? this.t + 3.2 : 0;
     if (this.hud) {
       this.hud.say(first && !this.inRoom ? 'You win!' : 'Finish!', this.inRoom ? 1800 : 2600, c.place <= 3 ? 'good' : '');
+      this.hud.named('', []);
+      this.hud.flagged(c.penalty ? 0 : c.place);
       if (c.penalty) {
         this.hud.tell(`${c.penalty} seconds to add for track limits`, 4000, true);
       }
@@ -2037,6 +2047,11 @@ export class GtGame {
     return place === 1 ? 'You win!' : `You came ${ordinal(place)}`;
   }
 
+  /* How far, against whom and with how much help. */
+  raced() {
+    return [`${this.laps} lap${this.laps === 1 ? '' : 's'}`, this.inRoom ? '' : LEVELS[this.level].name, modeOf(this.prefs.help) === 'manual' ? 'Manual' : 'Assisted'].filter(Boolean);
+  }
+
   results() {
     const H = this.hud;
     if (!H) {
@@ -2048,7 +2063,7 @@ export class GtGame {
     this.shut();
     const N = make('div', 'gs is-wide gt-res');
     const left = N.appendChild(make('div', 'gt-said'));
-    const raced = `${this.R.name}, ${this.laps} lap${this.laps === 1 ? '' : 's'}${this.inRoom ? '' : `, ${LEVELS[this.level].name}`}, ${modeOf(this.prefs.help) === 'manual' ? 'Manual' : 'Assisted'}`;
+    const raced = [this.R.name, ...this.raced()].join(', ');
     left.append(make('span', 'gs-tag', this.cup ? `Cup, race ${this.cup.at} of ${CUP_RACES}` : raced));
     const h = make('h2', 'gs-title');
     this.titled = h.appendChild(make('span', '', this.titleOf()));
@@ -2071,11 +2086,19 @@ export class GtGame {
     fact(up < 0 ? 'Places lost' : 'Places made', String(Math.abs(up)));
     fact('Contacts', String(c.hits));
     const ideal = this.here ? 0 : idealOf(this.prefs.car);
-    const next = ideal && targetsFor(ideal)[this.best ? reached(this.best.t, ideal) : 0];
-    if (next) {
-      fact(`${next.name} lap`, fmt(next.t, 1));
-    }
     left.append(facts);
+    /* the three laps to beat, the ones there have been filled in, drawn as
+     * the bikes' are (index.html) */
+    if (ideal) {
+      const won = this.best ? reached(this.best.t, ideal) : 0;
+      const row = make('div', 'ride-medals');
+      targetsFor(ideal).forEach((q, i) => {
+        const m = el('span', `is-m${i}${i < won ? ' is-won' : ''}`);
+        m.append(el('i'), make('b', '', q.name), fmt(q.t, 1));
+        row.append(m);
+      });
+      left.append(row);
+    }
     const right = N.appendChild(make('div', 'gt-list'));
     this.list = this.tableOf();
     right.append(this.list);
@@ -2173,6 +2196,8 @@ export class GtGame {
     if (this.hud) {
       this.hud.black.classList.add('on');
       requestAnimationFrame(() => requestAnimationFrame(() => this.hud && this.hud.black.classList.remove('on')));
+      /* it is one frame of black and a car that has moved a little: said */
+      this.hud.tell('Back on the track', 1600);
     }
   }
 
@@ -2300,6 +2325,21 @@ export class GtGame {
   /* The lens                                                          */
   /* ---------------------------------------------------------------- */
 
+  /* How much of the window's width the page takes, from the left: measured
+   * twice a second, for its size is the player's window's and language's. */
+  pageTo(dt) {
+    const S = this.pageAt || (this.pageAt = { to: 0.4, in: 0 });
+    S.in -= dt;
+    if (S.in <= 0) {
+      S.in = 0.5;
+      const e = this.sheet && this.sheet.el;
+      const w = window.innerWidth;
+      const right = e ? e.getBoundingClientRect().right / w : 0.4;
+      S.to = right > 0.75 ? 0.4 : right;
+    }
+    return S.to;
+  }
+
   showroom(dt) {
     if (this.peek) {
       this.peekSeat(dt);
@@ -2327,17 +2367,20 @@ export class GtGame {
     const dx = fx * c - fz * s;
     const dz = fz * c + fx * s;
     const cam = this.cam;
-    const r = 7.3;
+    /* as far off as shows the whole of it beside the page: with the page over
+     * its nose half of what is being chosen was not to be seen */
+    const page = this.pageTo(dt);
+    const r = clamp(4.55 / (1.84 * (1 - page) * Math.tan(0.3316) * (window.innerWidth / window.innerHeight)), 7.3, 11);
     cam[0] = p[P.x] + dx * r;
     cam[1] = p[P.y] + 1.35 + 0.25 * Math.sin(this.spinAt * 0.11);
     cam[2] = p[P.z] + dz * r;
     cam[3] = p[P.x];
-    /* (lower in a window that is nearly square, where the plan of the track
-     * would lie over the half of it) */
-    cam[4] = p[P.y] + (window.innerWidth > window.innerHeight * 1.72 ? 0.62 : 1.14);
+    /* (lower in a window that is nearly square, or half full of the page, where the
+     * plan of the track would lie over the half of it) */
+    cam[4] = p[P.y] + (page > 0.5 ? 1.3 : (window.innerWidth > window.innerHeight * 1.72 ? 0.62 : 1.14));
     cam[5] = p[P.z];
     this.useQuat = false;
-    this.shift = 0.4;
+    this.shift = Math.max(0.4, page);
     this.fov = 38;
     this.fx.frame(null, null, dt);
     if (this.dh.hours) {
@@ -2456,6 +2499,7 @@ export class GtGame {
     const m = c.model;
     const b = this.cars.bikes[this.me];
     const p = this.steady(b.pose);
+    b.car.sat = false;
     this.shift = 0;
     if (this.peek) {
       this.peekSeat(0.016);
@@ -2496,6 +2540,7 @@ export class GtGame {
       return;
     }
     if (inside || mode === 'bonnet') {
+      b.car.sat = true;
       this.seat(dt, paused, inside, m, b.pose, b);
     } else {
       this.chase(dt, paused, mode === 'far', m, p);
@@ -2571,8 +2616,19 @@ export class GtGame {
       this.cockpit = null;
     }
     if (!this.cockpit) {
-      this.cockpit = new Cockpit(this.cars.bikes[this.me].car, landOf());
+      this.cockpit = new Cockpit(this.cars.bikes[this.me].car, landOf(this.dh.hours && this.dh.hours.sky));
       this.cockpitOf = this.me;
+      this.cockpitHour = this.dh.hours && this.dh.hours.hour;
+    }
+  }
+
+  /* The hour has been turned with the seat made: its mirrors look back at the
+   * new one. In the garage, where the light is changed. */
+  behind() {
+    const h = this.dh.hours;
+    if (this.cockpit && this.cockpitHour !== h.hour) {
+      this.cockpitHour = h.hour;
+      lookAgain(this.cockpit.art, landOf(h.sky));
     }
   }
 
@@ -2655,7 +2711,7 @@ export class GtGame {
     d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
     const near = (k) => (paused ? 0 : 1 - Math.exp(-dt * k));
     L.yaw += d * near(6.5 + v * 0.07);
-    L.pull += (clamp((L.fore || 0) * 0.34, -0.55, 0.42) - L.pull) * near(4);
+    L.pull += (clamp((L.fore || 0) * 0.4, -0.72, 0.5) - L.pull) * near(3.4);
     L.up += (p[1] - L.up) * near(14);
     /* whoever is on your tail, or behind you on the grid, is where the lens
      * would be, and the foot of the picture is their bonnet: it comes in over
@@ -2683,7 +2739,7 @@ export class GtGame {
     const jx = q * Math.sin(t * 61);
     const jy = q * Math.sin(t * 73 + 1);
     cam[0] = p[0] - hx * back + jx * hz;
-    cam[1] = L.up + high - fast * 0.16 + jy;
+    cam[1] = L.up + high - fast * 0.16 - L.pull * 0.22 + jy;
     cam[2] = p[2] - hz * back + jx * hx;
     if (this.here) {
       this.closeIn(p, cam);
@@ -3287,7 +3343,9 @@ export class GtGame {
     if (!paused) {
       H.tick(dtMs);
       if (this.tipMs > 0) {
-        this.tipMs -= dtMs;
+        /* (read on the grid, and off the wheel and the road by the time it is
+         * going at any speed: it lay over the rev counter to the first bend) */
+        this.tipMs = R.phase === 'race' && !R.practice && c.speed > 24 ? Math.min(this.tipMs, 1) : this.tipMs - dtMs;
         if (this.tipMs <= 0) {
           H.tip.hidden = true;
         }
@@ -3341,12 +3399,40 @@ export class GtGame {
       this.wavedAt = wave ? now : this.wavedAt;
       H.wave(wave);
     }
-    if (c.wrong > 1.2) {
+    /* and where that was, once the word has been read */
+    if (this.toSay && this.flagAt && this.t > this.flagAt + 1.5 && !this.claim) {
+      this.toSay = false;
+      if (this.state === 'race' && !(c.place === 1 && !c.penalty)) {
+        H.say(`P${c.place}`, 2000, c.place <= 3 ? 'good' : '');
+      }
+    }
+    /* told what is wrong, and then, if it goes on, what to do about it */
+    const how = c.wrong > 4 && c.wrong % 5 > 2.5;
+    if (c.wrong > 1.2 && !how) {
       H.tell('Wrong way', 400, true);
     }
-    /* stood still with the race on: against a wall, or in the gravel */
+    /* the brake held at a stop is reverse, and nobody who has not driven one
+     * of these knows why they are going backwards */
+    if (m.gear < 0 && !(this.backing > 0)) {
+      if (H.note.hidden && !this.prefs.manual) {
+        H.tell('Reverse gear', 1300);
+      }
+      this.backing = 1;
+    } else if (m.gear > 0) {
+      this.backing = 0;
+    }
+    /* stood still with the race on: against a wall, or in the gravel, and one
+     * that is digging its way through that at a walk */
     this.still = R.clock > 4 && !c.done && c.speed < 1.5 ? (this.still || now) : 0;
-    if (this.still && now - this.still > 2500) {
+    /* on the road, pointed down it, and nobody has touched the gas: it is what
+     * to press that is wanted, and not a way back to where it is already */
+    if (R.phase === 'race' && R.clock > 2.5 && !c.done && !this.lesson && m.gear > 0 && m.throttleAt < 0.05 && c.speed < 3 && !(c.wrong > 0) && Math.abs(c.d) < R.R.half[c.at.i]) {
+      if (H.tip.hidden) {
+        H.tip.textContent = says(this.tips());
+        H.tip.hidden = false;
+      }
+      this.tipMs = Math.max(this.tipMs, 1500);
+    } else if (how || (this.still && now - this.still > 2500) || (R.clock > 4 && !c.done && this.nowhere.t > 2.5)) {
       const { who } = this.hands;
       H.tell(who === 'touch' ? 'Tap Reset to get back' : (this.rig.hints(who === 'radio' ? 'keys' : who, 'restart') || 'R: back on the track'), 400, true);
     }

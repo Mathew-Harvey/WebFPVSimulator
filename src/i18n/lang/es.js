@@ -2506,6 +2506,7 @@ export default {
 "8ht25c": "El coche frena, tú giras.",
 "inxzhg": "Rivales más rápidos",
 "ci0qrk": "Rivales más lentos",
+"6r77sg": "Marcha atrás",
 "177vyfg": "Vuelta de bronce",
 "18zwqf1": "Vuelta de plata",
 "1wpkmvy": "Vuelta de oro",
@@ -7527,5 +7528,7 @@ export default {
 "5xl2so": "{0} por encima de tu mejor",
 "1iwrmw3": "{0} por debajo de tu mejor",
 "1ppa1is": "Igual que tu mejor",
-"167wpwa": "Curva a curva"
+"167wpwa": "Curva a curva",
+"1ismejn": "Filmar otra vez",
+"1h6xxd3": "Añade tu bandera"
 };

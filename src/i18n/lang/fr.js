@@ -2506,6 +2506,7 @@ export default {
 "8ht25c": "Elle freine, vous tournez.",
 "inxzhg": "Rivaux plus rapides",
 "ci0qrk": "Rivaux plus lents",
+"6r77sg": "Marche arrière",
 "177vyfg": "Tour de bronze",
 "18zwqf1": "Tour d'argent",
 "1wpkmvy": "Tour d'or",
@@ -7527,5 +7528,7 @@ export default {
 "5xl2so": "{0} d'avance sur ton record",
 "1iwrmw3": "{0} de retard sur ton record",
 "1ppa1is": "À égalité avec ton record",
-"167wpwa": "Virage par virage"
+"167wpwa": "Virage par virage",
+"1ismejn": "Filmer à nouveau",
+"1h6xxd3": "Ajoutez votre drapeau"
 };

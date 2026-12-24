@@ -890,9 +890,17 @@ async function parked() {
     const race = new Race({ laps: 9, level: 6, bots: 11, seed: 3, player: { car: 'shiden', slot } });
     const p = race.player;
     let hard = 0;
+    let through = 0;
     let put = at === 0;
     while (race.t < 66) {
       race.step(1 / 60);
+      for (const c of race.cars) {
+        const x = c.x - p.x;
+        const z = c.z - p.z;
+        if (put && c !== p && Math.abs(x * p.hx + z * p.hz) < 3.2 && Math.abs(z * p.hx - x * p.hz) < 1.3) {
+          through += 1;
+        }
+      }
       if (!put && race.t > 7) {
         put = true;
         race.placeCar(p, at, R.lineD[Math.round(at / R.step)], 0);
@@ -905,8 +913,52 @@ async function parked() {
       race.events.length = 0;
     }
     const waiting = race.cars.filter((c) => c !== p && c.speed < 3 && Math.abs(c.s - p.s) < 40).length;
+    check(`nobody is timed behind it who is in front, ${name}`, race.cars.every((c) => c === p || (race.gapOf(p, c) < 0) === (c.dist > p.dist)) && race.gapOf(p, race.order[0]) < -30, `${race.gapOf(p, race.order[0]).toFixed(1)} s to the first`);
+    check(`and nobody goes through it, ${name}`, through === 0, `${through} did`);
     check(`a car stopped ${name} is driven round`, hard < (at ? 18 : 8) && waiting === 0, `hardest touch ${hard.toFixed(1)} m/s, ${waiting} waiting behind it`);
   }
+}
+
+/* A driver under pressure asks too much of the brakes now and then: the front
+ * wheels stop, the car runs on past where it meant to turn, and there is a
+ * place for whoever was behind. A slip, and not an accident. */
+async function locks() {
+  const R = ring();
+  const seen = [];
+  let left = 0;
+  for (const seed of [1, 2, 3]) {
+    const race = new Race({ laps: 9, level: 4, bots: 11, seed, player: { car: 'shiden', slot: 11 } });
+    race.player.on = false;
+    const now = new Map();
+    while (race.t < 260) {
+      race.step(1 / 60);
+      race.events.length = 0;
+      for (const c of race.cars) {
+        if (!c.bot) {
+          continue;
+        }
+        if (c.bot.lock > 0 && !now.has(c)) {
+          now.set(c, { t: race.t, front: 1, wide: 0, out: -99 });
+        }
+        const e = now.get(c);
+        if (e) {
+          const [a, b] = c.model.wheels;
+          e.front = Math.min(e.front, (Math.min(a.omega, b.omega) * c.spec.tyreR) / Math.max(5, c.speed));
+          e.wide = Math.max(e.wide, Math.abs(c.d - R.lineD[c.at.i]));
+          e.out = Math.max(e.out, Math.abs(c.d) - R.half[c.at.i]);
+          if (race.t > e.t + 4) {
+            left += c.model.aids.abs === 1 ? 0 : 1;
+            seen.push(e);
+            now.delete(c);
+          }
+        }
+      }
+    }
+  }
+  const off = seen.filter((e) => e.out > 4).length;
+  check('now and then one under pressure locks up, and not in every bend', seen.length >= 1 && seen.length < 60, `${seen.length} in three races of four minutes and a bit`);
+  check('and its front wheels do stop, and are its own again after', seen.every((e) => e.front < 0.35) && left === 0, `${seen.map((e) => e.front.toFixed(2)).join(' ')}; ${left} still without their help`);
+  check('it runs wide, and hardly ever off', off <= Math.ceil(seen.length * 0.25), `${seen.map((e) => e.wide.toFixed(1)).join(' ')} m from the line; ${off} well off the road`);
 }
 
 async function duel() {
@@ -987,7 +1039,7 @@ async function first() {
 
 /* One step of rival, over a few races: the same seeds and the same names at
  * every step, so what is between two of them is the step and not the draw. */
-async function bots(level) {
+async function bots(level, seeds = SEEDS) {
   let passes = 0;
   let walls = 0;
   let backs = 0;
@@ -995,7 +1047,7 @@ async function bots(level) {
   const spans = [];
   const laps = [];
   let best = Infinity;
-  for (const seed of SEEDS) {
+  for (const seed of seeds) {
     const race = new Race({
       laps: RACE, level, bots: 11, seed: seed * 13, shuffle: seed * 3,
     });
@@ -1017,7 +1069,7 @@ async function bots(level) {
       laps.push(Number.isFinite(c.best) ? c.best : c.last);
     }
   }
-  const n = SEEDS.length;
+  const n = seeds.length;
   const { name } = LEVELS[level];
   laps.sort((a, b) => a - b);
   check(`${name}: all eleven get home`, home === 11 * n, `${home} of ${11 * n}, ${backs} put back`);
@@ -1027,11 +1079,15 @@ async function bots(level) {
   return { best, mid: laps[laps.length >> 1] };
 }
 const SEEDS = [2, 3, 4, 5, 6, 7, 8, 9];
+/* The quickest are the most alike, and one of their races has ten passes and
+ * the next has none: twice as many of them are counted. (Over 32 at Golden
+ * Ridge it is 5.2 a race; the eight above alone are 2.6 of it.) */
+const MANY = [...SEEDS, 10, 11, 12, 13, 14, 15, 16, 17];
 
 async function rivals() {
   const all = [];
   for (let l = 0; l < LEVELS.length; l += 1) {
-    all.push(await bots(l));
+    all.push(await bots(l, l === LEVELS.length - 1 ? MANY : SEEDS));
   }
   const mid = all.map((a) => a.mid);
   const best = all.map((a) => a.best);
@@ -2033,6 +2089,10 @@ async function film() {
     why = e.message;
   }
   check('it is cut like a broadcast', Boolean(cuts) && cuts.length >= 6 && cuts.length < 60, cuts ? `${cuts.length} shots` : why);
+  /* and nobody goes to sleep on one: from the first cut to the last, no shot
+   * is held for twelve seconds (one was, for fifteen and more) */
+  const held = (cuts || []).slice(1).map((c, n) => (c - cuts[n]) / 1000);
+  check('and no shot of it is held too long', held.length > 4 && Math.max(...held) < 12, `the longest ${Math.max(...held).toFixed(1)} s, ${(held.reduce((a, b) => a + b, 0) / held.length).toFixed(1)} on the whole`);
   /* a lens on a pole sees over the hoardings, from both ends of its shot */
   const { rigs } = new Director(() => true);
   const q = {};
@@ -2051,6 +2111,17 @@ async function film() {
   const W = buildLayout();
   const lens = lensOf(W.B, sightOf(W.parts, W.G));
   const D = new Director(null, W.G.floor, () => lens);
+  /* one kind of shot is not cut to another of its own kind */
+  let same = 0;
+  let before = null;
+  for (let s = 0; s < ring().length; s += 5) {
+    const S = D.shot(s, 0);
+    if (before && S.key !== before.key && S.kind === before.kind && S.kind !== 'pole') {
+      same += 1;
+    }
+    before = { key: S.key, kind: S.kind };
+  }
+  check('and it never cuts from a shot to the same shot', same === 0, `${same}`);
   const shut = [];
   for (const r of D.rigs) {
     let hid = 0;
@@ -2296,7 +2367,7 @@ function thrown() {
 /* ------------------------------------------------------------------ */
 
 const PARTS = {
-  thrown, gravel, tyres, road, place, cars, hands, plans, parked, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  thrown, gravel, tyres, road, place, cars, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

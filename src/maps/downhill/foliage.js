@@ -518,6 +518,11 @@ void dhLight( vec3 p, vec3 n, vec3 q, float f, float depth ) {
 }
 `;
 
+/* A STEM IS ROUND, in the shade as well, where it was one flat brown from edge
+ * to edge: lighter round toward the sun and darker away from it, and darker
+ * again where it turns out of sight. Worked out a corner at a time. */
+const ROUND = (n, p) => `( mix( 0.56, 1.34, 0.5 + 0.5 * dot( normalize( ${n}.xz + 1e-4 ), normalize( uDhSun.xz + 1e-4 ) ) ) * mix( 0.72, 1.12, abs( dot( normalize( ${n}.xz + 1e-4 ), normalize( cameraPosition.xz - ${p}.xz + 1e-4 ) ) ) ) )`;
+
 const VERT = `
 attribute vec4 dhLeaf;
 uniform float uDhTime;
@@ -650,6 +655,7 @@ void main() {
   bool leaf = dhLeaf.z < ${(LAYER.bark - 0.5).toFixed(1)};
   /* a tuft asks once, for its middle, and stands clear of its own shadow */
   vec3 q = dhLeaf.w > 0.0 ? ( instanceMatrix * vec4( position, 1.0 ) ).xyz + uDhSun * dhLeaf.w * dhK * ( dhLeaf.z > ${(LAYER.hang - 0.5).toFixed(1)} ? 1.5 : 0.62 ) : dhAt + ( leaf ? uDhSun * dhK * 2.0 : n * 0.1 );
+  if ( ! leaf ) vDhLf.z *= ${ROUND('n', 'dhAt')};
   vDhLeast = leaf ? ${LEAST('( dhLeaf.w > 0.0 ? dhLeaf.w * dhK : 2.5 )')} : 0.0;
   dhLight( dhAt, n, q, leaf ? dhK * 5.0 : 0.0, - mv.z );
 }`);
@@ -694,6 +700,7 @@ void main() {
     vDhHue = mix( vec3( 0.09, 0.055, 0.045 ), vec3( 0.7, 0.65, 0.57 ), fract( dhCut.w ) ) * mix( 0.5, 1.0, p.y * 2.0 );
   }
   vec3 n = normalize( x * p.x * 2.1 + vec3( f.x, 0.0, f.y ) * 0.6 + vec3( 0.0, 0.18 + 0.5 * p.y, 0.0 ) );
+  if ( stem > 0.5 ) vDhLf.z = ${ROUND('n', 'dhPut')};
   vec3 at = dhPut.xyz + dhBig * ( x * p.x * wide + vec3( 0.0, p.y * dhPut.w, 0.0 ) );
   at.xz -= f * stem * dhPut.w * 0.012;
   vec4 mv = viewMatrix * vec4( at, 1.0 );

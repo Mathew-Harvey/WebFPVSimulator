@@ -137,6 +137,8 @@ const CSS = `
 /* three white buttons across it: the longest word ran out over the edge of its own */
 @media (max-width: 480px) { .gs .gs-more button { padding-inline: 2px; font-size: clamp(11.5px, 3.3vw, 15px); } }
 /* four white buttons across a phone cut the word on the third */
+/* six of them on a phone held upright were three rows deep under the yellow one */
+@media (max-width: 480px) { .gs.is-setup .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gs.is-setup .gs-more:has(> button:nth-child(5)) button { font-size: clamp(11.5px, 3.1vw, 14px); overflow-wrap: anywhere; } }
 @media (max-width: 480px) { .gs.is-wide:not(.is-setup) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; } }
 @media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } .gs .gs-more button { font-size: 12px; padding-inline: 1px; } }
 /* The results of all four games are one row of four under the go button: a

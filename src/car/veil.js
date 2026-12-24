@@ -45,7 +45,7 @@ export function veilInk(post, fx) {
   if (!mat.userData.veiled) {
     const F = mat.fragmentShader;
     if (AT.test(F)) {
-      mat.fragmentShader = F.replace(AT, 'edge *= mix( 0.06, 1.0, smoothstep( 0.1, 0.4, dhG ) );');
+      mat.fragmentShader = F.replace(AT, 'edge *= mix( 0.04, 1.0, smoothstep( 0.38, 0.7, dhG ) );');
     } else if (F.includes(TRACK)) {
       mat.fragmentShader = F.replace(TRACK, `edge *= smoothstep(0.1, 0.7, base.a);\n      ${TRACK}`);
     } else {

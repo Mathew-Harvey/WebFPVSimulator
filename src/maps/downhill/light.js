@@ -361,6 +361,9 @@ const vertBody = (tier) => `
     vec2 dhC = dhW4.xz - dhW4.y * uDhLean;
     vDhFar.w = sin( dhC.x * 0.026 + uDhDrift ) * sin( dhC.y * 0.021 - uDhDrift * 0.6 )
       + 0.5 * sin( dhC.x * 0.047 - dhC.y * 0.036 + uDhDrift * 1.7 );
+    /* and not on the far hills: their corners are further apart than the
+     * clouds are, so one corner in the shade was a smudge on a ridge */
+    vDhFar.w += 0.005 * max( 0.0, - mvPosition.z - 260.0 );
   }
 `;
 
@@ -594,12 +597,17 @@ const FLECK_AXES = `vec3 dhFx = normalize( cross( vec3( 0.0, 1.0, 0.0 ), uDhSun 
  * `plain` any material, because this is in no picture. */
 export function fleckMesh(from, plain) {
   const pos = [];
+  /* each corner once: this is drawn every frame, nine times over */
+  const index = [];
   for (const ring of flecksOf().spots) {
+    const n = pos.length / 3;
+    ring.forEach((q) => pos.push(...q, 0));
     for (let k = 1; k < ring.length - 1; k += 1) {
-      pos.push(...ring[0], 0, ...ring[k], 0, ...ring[k + 1], 0);
+      index.push(n, n + k, n + k + 1);
     }
   }
   const g = new THREE.BufferGeometry();
+  g.setIndex(index);
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, depthFunc: THREE.AlwaysDepth });
   depth.onBeforeCompile = (shader) => {

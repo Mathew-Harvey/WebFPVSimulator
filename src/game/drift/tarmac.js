@@ -131,11 +131,15 @@ const FRAG = /* glsl */ `
     vec2 piece = floor( at * 0.42 );
     float broke = step( 0.86, fract( sin( dot( piece, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) );
     float patchy = texture2D( uMap, at * vec2( 0.031, 0.027 ) + 0.37 ).g;
-    float streak = texture2D( uMap, vec2( at.x * 0.11, at.y * 0.016 ) ).b;
-    /* a tyre either side of the line, wider where the cars go sideways */
+    /* a tyre either side of the line, wider where the cars go sideways, and
+     * all of it drawn out the way they go and not the way the road does. Over
+     * the soft grey of it, the lines of single tyres: black, with an edge */
     float off = at.x - vRoad.z;
+    float streak = texture2D( uMap, vec2( off * 0.115, at.y * 0.014 ) ).b;
     float wide = 0.75 + 1.5 * vRoad.w;
-    float rub = exp( -off * off / ( wide * wide ) ) * ( 0.22 + 0.62 * vRoad.w ) * ( 0.25 + 0.95 * streak );
+    float in1 = exp( -off * off / ( wide * wide ) );
+    float line = smoothstep( 0.56, 0.6, streak ) * smoothstep( 0.02, 0.3, in1 ) * ( 0.08 + 0.4 * vRoad.w );
+    float rub = in1 * ( 0.2 + 0.4 * vRoad.w ) * ( 0.5 + 0.5 * streak ) + line;
     /* two flat tones of worn road, as it would be painted */
     float worn = smoothstep( 0.44, 0.47, patchy ) * 0.075 + smoothstep( 0.6, 0.62, patchy ) * 0.07;
     float edge = smoothstep( uHalf - 0.9, uHalf, abs( at.x ) ) * 0.12;

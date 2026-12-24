@@ -201,6 +201,7 @@ export class Hud {
     }
     this.last = {};
     this.shown = 0;
+    this.seat = false;
     this.fitting = () => this.fit();
     window.addEventListener('resize', this.fitting);
     this.root = root;
@@ -337,12 +338,23 @@ export class Hud {
     this.last = {};
   }
 
+  /* From the driver's seat, with its own screen lit, or from anywhere else. */
+  seated(on) {
+    if (this.seat !== on) {
+      this.seat = on;
+      this.dash.classList.toggle('is-seat', on);
+      this.fit();
+    }
+  }
+
   /* How many rows of the order there is the height for. */
   fit() {
     const h = window.innerHeight;
     /* (a phone held upright has the lamps under the first five) */
     const most = this.box.classList.contains('has-touch') && window.innerWidth < Math.min(701, h) ? 5 : h < 480 ? (this.box.classList.contains('has-touch') ? 5 : 4) : (h < 640 ? 7 : 99);
-    this.shown = Math.min(this.rows.length, most);
+    /* from the seat it ends over the mirror on that side, which has whoever is
+     * behind in it: all twelve on a tall screen, and those round you on a laptop's */
+    this.shown = Math.min(this.rows.length, most, this.seat ? Math.max(4, Math.floor((h * 0.48 - 180) / 26)) : 99);
     this.rows.forEach((r, i) => {
       r.r.hidden = i >= this.shown;
     });

@@ -274,8 +274,10 @@ export class GtGame {
     this.filmers = new Map();
     this.friend = 0;
     this.camPos = null;
+    /* (all of what any lens asks of it: one of them missing, by whatever way
+     * the seat is come to, is a picture of nothing) */
     this.look = {
-      yaw: 0, dip: 0, dipV: 0, lean: 0, t: 0, ready: false,
+      yaw: 0, dip: 0, dipV: 0, lean: 0, into: 0, nod: 0, fore: 0, over: 0, pull: 0, up: 0, t: 0, ready: false,
     };
     this.sent = {
       x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false, backs: 0,
@@ -2427,7 +2429,7 @@ export class GtGame {
     /* its own screen says the gear and the speed, till the wheel is turned over
      * it: on the glass they are small, and off the car's own name */
     if (this.hud) {
-      this.hud.flag('seat', this.hud.dash, 'is-seat', on && this.cockpit.screen.visible);
+      this.hud.seated(Boolean(on && this.cockpit.screen.visible));
     }
   }
 

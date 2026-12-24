@@ -82414,3 +82414,16 @@ changes.
 
 Checks: `minigames-check --only=ride,drive,film,gt,gtfilm,gttouch,menu,afterpause,driftbots,downhill,gtquad,surffilm,surf,surfsave,surftouch`
 passed, and `overpause,fit,ridetouch,drivetouch` passed in the run before the pad fix.
+
+## 2026-12-24: the running order is off the mirror
+
+A third time round, a real race of twelve at six circuits, looked at from the seat and the bonnet with everything on the glass.
+
+- From the driver's seat on a laptop's window the running order hung over the left mirror, so the cars now drawn in it could not be
+  seen in a race. From the seat it is as many rows as end above the mirror, those round you: six at 720 high, all twelve on a tall
+  screen. From outside the car nothing is changed.
+- The lens has every number it reads from the start. Put in the seat by a way that skipped its reset, one was missing and the
+  picture was blank. Only this round's own test came that way: the camera key, the garage and the film all reset it.
+
+CHECKS: minigames-check gt, gtwheel (a new check on the rows), gttouch, fit, all passed; lint:preload. verify not run.
+LATENCY: none added. Six fewer rows are written from the seat, and nothing here runs in quad flight.

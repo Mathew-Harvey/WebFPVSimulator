@@ -84151,3 +84151,4 @@ given and least from above, so it is darker now and more of its mud shows (`real
 locks of hair were spikes that came up through the head, two of them behind, and near to, their ends showed on the crown as dark holes. The locks lie along
 the head now, from the crown out, over the brow from a parting and down the back (`crowd.js`, `person`). Nine pieces where there were twelve near to, two where
 there were four far off. GT's nearest people have it too: they are this file's. Looked at in front, behind and from above.
+On Low, and far off on the rest, a cap was a gnome's hat: a tube's end there is one cone, as tall as the end is wide. It comes in before it ends now.

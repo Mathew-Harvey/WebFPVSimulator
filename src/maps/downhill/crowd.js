@@ -184,7 +184,9 @@ function person(pose, lite, low = false) {
     /* a fringe under the hood */
     P.tube(HAIR, [[hx + 0.036, 1.69, -0.076], [hx + 0.066, 1.722, -0.024], [hx + 0.066, 1.72, 0.03], [hx + 0.036, 1.684, 0.078]], [0.02, 0.04, 0.038, 0.018], { round: 7, along: 5, keep: true });
   } else if (pose.cap) {
-    P.tube(HAIR, [[hx - 0.012, 1.65, 0], [hx - 0.014, 1.70, 0], [hx - 0.012, 1.728, 0]], [0.107, 0.103, 0.082], { round: 14, along: 3 });
+    /* far off and on Low an end is shut with a cone as tall as it is wide,
+     * which on a wide one is a gnome's hat, so it comes in first */
+    P.tube(HAIR, [[hx - 0.012, 1.65, 0], [hx - 0.014, 1.70, 0], ...(lite ? [[hx - 0.012, 1.745, 0], [hx - 0.012, 1.784, 0]] : [[hx - 0.012, 1.728, 0]])], lite ? [0.107, 0.103, 0.078, 0.012] : [0.107, 0.103, 0.082], { round: 14, along: 3 });
     P.tube(HAIR, [[hx + 0.05, 1.672, 0], [hx + 0.205, 1.648, 0]], [0.082, 0.062], { ...o, along: 2, flat: 0.16 });
     P.tube(HAIR, [[hx - 0.06, 1.55, 0], [hx - 0.065, 1.65, 0]], [0.066, 0.078], { ...o, along: 1 });
   } else {
@@ -192,7 +194,7 @@ function person(pose, lite, low = false) {
      * brow from a parting, and down the back. Spikes that came up through the
      * head and stood off it were a cat's ears from a film's height, and their
      * ends came out of the crown as holes */
-    P.tube(HAIR, [[hx - 0.034, 1.565, 0], [hx - 0.03, 1.665, 0], [hx - 0.006, 1.712, 0]], [0.08, 0.104, 0.084], { round: 14, along: 4 });
+    P.tube(HAIR, [[hx - 0.034, 1.565, 0], [hx - 0.03, 1.665, 0], ...(lite ? [[hx - 0.012, 1.735, 0], [hx - 0.006, 1.785, 0]] : [[hx - 0.006, 1.712, 0]])], lite ? [0.08, 0.104, 0.088, 0.012] : [0.08, 0.104, 0.084], { round: 14, along: 4 });
     const on = (turn, up, k) => {
       const [a, e] = [turn * Math.PI / 180, up * Math.PI / 180];
       return [hx - 0.012 + 0.1 * k * Math.cos(e) * Math.cos(a), 1.7 + 0.09 * k * Math.sin(e), 0.1 * k * Math.cos(e) * Math.sin(a)];

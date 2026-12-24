@@ -81855,3 +81855,19 @@ Left: the outer 0.4 m of an eave on a house that stands askew, and the corners o
 Latency: right beside a house, a rock or a cliff the three questions asked of the solids come to 0.2 to 0.8 thousandths of a millisecond more
 (median of 60 runs in turn, 4,000 places, in node on a machine with no GPU), at Ryujin Point the most. No draw, no pass, no
 triangle more, and loading is no longer.
+
+Later the same day, second half of the sweep:
+
+- **Builder Back to the simulator landed on the menu behind the gate.** Its link (`simulatorLink`, `?map=&craft=`) seats the
+  canvas and, since a `craft` link skips the gate, opened the old title list, which no other way reaches. It now adds
+  `&from=builder`, and `ui.js` opens the front page for that (`linkParam`), still seated on the canvas's world and aircraft.
+  `check:builder` expectations updated for the new address.
+- My times and Clubs walked by hand: each opens from Fly solo and Escape returns to Fly solo, then the front page. Quad racing's
+  times are My times plus Standings on a course card; no dead end found.
+- `lint:shell`'s eight reds are its pixel baselines (scrolling lists measured taller than recorded), the same on the branch base.
+  The freestyle "0 of 45 rows seen" was checked on a screenshot at 1600x900: the picker is drawn and fine. Not re-recorded, since
+  that is a threshold and the owner's to say.
+- `check:builder` was run on the merged tree: two reds ("passes by touch" waiting for focusedPass sq-29, and the Nationals
+  qualifier's "Spiral down" button), in the builder's pieces and not near this change; not run against the base, so not proven
+  older.
+- The Steam half, My films, is in the repack's PROGRESS.md.

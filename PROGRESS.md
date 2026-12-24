@@ -82632,3 +82632,20 @@ circuit, beside the pits. Racing: a frame of script 0.25 ms before and after. Wh
 100 on a twisty track, 0.04 ms more. The cabin is six draws as it was. The trap's half millisecond is gone from every game with these cars.
 
 Joined with the GT thread's 4d9e8aba (its cockpit on `inkkit.js`, `CarModel` holding the blower's four numbers). It had not run check:drive on that: 2489 passed, 0 failed on the joined tree, with minigames-check drive, gt and gtfilm, check:feel, check:filmed and check:carcrash.
+
+## 2026-12-24: a car that went black for one picture as it hit something
+
+Found by the GT thread while looking at the drift thread's new smoke in the race car's chase view (High, 9808ddf3): in one picture just after a hit on a
+wall the player's whole car had no paint, and in the next it had it back. It is older than both rounds, and any car that breaks can do it, drift's too.
+
+WHY. A scrape is sent to the graphics card from inside the picture, just before the car is drawn (`src/car/dents.js` `send`), and three.js lets go of the
+paint when that is done. If what it drew last wears the same paint, a mirror or a wing that broke off or the car's own belly, it takes the paint to
+be on still and does not look again. So the car was drawn with none. That is most likely in the very moment a part flies between the car and the lens.
+
+NOW it is told to look again, by being given the target it already has. A check in `minigames-check --only=gtcrash` draws a broken part and then the car
+as a scrape is sent, and holds that picture beside the next: 2779 of 5257 lit points were wrong before on Low, and none on High or Low after.
+
+LATENCY: no change. Only in a picture that carries a scrape, and then some numbers of the renderer's own; no draw and no pass.
+
+RUN: minigames-check gtcrash (red before, green after), gtfilm; check:carcrash 36 of 36; lint:preload. minigames-check drive failed once in the same run, on "a pad turns the
+garage's rows", and passed twice alone right after: that check times a pad's press on a busy machine, and nothing here touches a menu. Not run again: verify (18 of 18 at 4d9e8aba).

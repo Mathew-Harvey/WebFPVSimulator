@@ -4029,6 +4029,23 @@ async function sceneGtCrash() {
       check('its splitter came off', front.gone.includes('splitter'));
       check('the others of its make are as they were', front.other);
       check('the paint is scraped off, a patch and not the whole picture', await ev("const p = window.__car().dents.patches; const m = window.__car().map.image; return p.length > 0 && p.every((q) => q.w * q.h < m.width * m.height * 0.05) && window.__sum(m.data) !== window.__was[0];"));
+      /* The scrape is sent from inside the picture, just before the car is
+       * drawn. What broke off it wears the same paint, and drawn just before
+       * the car it left the renderer thinking that paint was still on: the
+       * whole car went black for that one picture. */
+      const sent = await ev(`const T = await import('three'); const c = window.__car(); const w = new T.WebGLRenderer({ antialias: false }); w.setSize(320, 180, false);
+        const s = new T.Scene(); s.add(new T.HemisphereLight(0xffffff, 0xffffff, 3)); const cam = new T.PerspectiveCamera(50, 16 / 9, 0.1, 50); const home = c.root.parent; s.add(c.root); c.root.updateMatrixWorld(true);
+        const at = new T.Vector3().setFromMatrixPosition(c.lean.matrixWorld); cam.position.set(at.x - 6, at.y + 2, at.z - 1); cam.lookAt(at.x, at.y + 0.5, at.z);
+        const bit = new T.Mesh(c.partOf('mirrorL').geometry, c.material); bit.position.copy(cam.position).lerp(at, 0.3); bit.position.y -= 0.8; s.add(bit);
+        const order = []; bit.onBeforeRender = () => order.push('bit');
+        const draw = () => { w.render(s, cam); const g = w.getContext(); const p = new Uint8Array(320 * 180 * 4); g.readPixels(0, 0, 320, 180, g.RGBA, g.UNSIGNED_BYTE, p); return p; };
+        for (let i = 0; i < 20 && c.dents.post.length; i += 1) draw();
+        draw(); c.bump({ x: -2.2, z: 0.2, nx: 1, nz: 0, hard: 2, scrape: 12 }); const posts = c.dents.post.length; order.length = 0;
+        const hook = c.shell.onBeforeRender; c.shell.onBeforeRender = function go(...a) { order.push('car'); hook.apply(this, a); };
+        const one = draw(); const left = c.dents.post.length; for (let i = 0; i < 20 && c.dents.post.length; i += 1) draw(); const two = draw();
+        let lit = 0; let off = 0; for (let i = 0; i < one.length; i += 4) { const a = one[i] + one[i + 1] + one[i + 2]; const b = two[i] + two[i + 1] + two[i + 2]; if (b > 60) { lit += 1; if (Math.abs(a - b) > 90) off += 1; } }
+        home.add(c.root); w.dispose(); return { posts, left, order: order.slice(0, 2).join(), lit, off };`);
+      check('the picture a scrape is sent with has the car in its paint', sent.posts > 0 && sent.left === sent.posts - 1 && sent.order === 'bit,car' && sent.lit > 1500 && sent.off < sent.lit * 0.05, JSON.stringify(sent));
       const side = await ev("return [window.__hit({ x: 0.3, z: 1, nx: 0, nz: -1, hard: 4, scrape: 30 }), window.__hit({ x: -2.2, z: 0.6, nx: 1, nz: 0, hard: 5, scrape: 0 }), window.__car().dents.parts.wing, window.__hit({ x: -2.2, z: -0.4, nx: 1, nz: 0, hard: 5, scrape: 0 })];");
       check('a mirror goes with a knock on its own side', side[0].join() === 'mirrorR', JSON.stringify(side));
       check('a wing hangs after one from behind, and is gone after another', side[1].length === 0 && side[2] === 1 && side[3].join() === 'wing');

@@ -76,7 +76,7 @@ const { VENUES } = await import('../src/maps/gtring/venues.js');
 const { buildLayout } = await import('../src/maps/gtring/layout.js');
 const { circuitGround } = await import('../src/maps/gtring/ground.js');
 const KNOWN = [...readFileSync(new URL('../src/maps/gtring/woods.js', import.meta.url), 'utf8').matchAll(/^ {2}(\w+): \{ n: /gm)].map((m) => m[1]);
-const { tideMesh, venueLand, venueRoad } = await import('../src/maps/gtring/venuemesh.js');
+const { tideMesh, treeLine, venueLand, venueRoad } = await import('../src/maps/gtring/venuemesh.js');
 
 let failed = 0;
 let passed = 0;
@@ -284,6 +284,18 @@ for (const [id, set] of Object.entries(VENUES)) {
   check('every paint it asks for is one there is', !bare.length, bare.join(', '));
   const odd = [...new Set(L.B.trees.map((t) => t.kind))].filter((k) => !KNOWN.includes(k));
   check('its trees are kinds the woods can draw far off', !odd.length, odd.join(', ') || [...new Set(L.B.trees.map((t) => t.kind))].join(', '));
+  /* the skyline's trees are three triangles each: from beside one it is a slab */
+  let by = Infinity;
+  for (const low of [true, false]) {
+    const tops = [];
+    treeLine(null, low, tops);
+    for (const t of tops) {
+      for (let i = 0; i < R.n; i += 1) {
+        by = Math.min(by, Math.hypot(R.x[i] - t.x, R.z[i] - t.z));
+      }
+    }
+  }
+  check('no tree of the skyline stands by the road', by > 80, Number.isFinite(by) ? `the nearest is ${by.toFixed(0)} m off` : 'it has none');
   console.log(`        ${L.parts.length} parts, ${L.B.trees.length} trees`);
 }
 console.log(`\n${passed} passed, ${failed} failed`);

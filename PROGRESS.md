@@ -84052,6 +84052,31 @@ Latency: nothing added on a desktop. On a phone held upright a wider lens has mo
   empty stands. crowd-check is the crowd's sound and cannot see it.
 - The film's high lens is a third longer, the rider was a speck in it.
 
+## 2026-12-24, 18:46Z, drifting, rounds 21 to 23: what stood beside the road
+
+- **Round 23, the mountain pass on Low.** A flat green slab as tall as a house
+  stood at the inside of a bend, with giant cones beside it. They were the
+  skyline's trees (`treeLine` in `src/maps/gtring/venuemesh.js`): three
+  triangles each, placed along the edges of the hills as seen from the middle
+  of the place, and never held against the road. One stood 2 m from it. None
+  now stands within 90 m of a road. New check in `check:venues`, "no tree of
+  the skyline stands by the road": on the code before it fails on six of the
+  eight tracks (2 to 55 m), and passes on all eight now. The first guess was
+  wrong, the squares of real trees that wait to be close before they get
+  leaves, and a ray through the slab named the right mesh in a minute.
+- **Round 22, trees at middle distance.** They have a third of the leaves of a
+  near one, each larger, and those stood clear of the crown, so a tree in
+  shade looked broken. `lie` in `trees.js` bends them down onto it. Same
+  triangles. Near trees are untouched.
+- **Round 21, smoke.** The middle of a puff is no longer eaten through, which
+  drew little rings of ink inside the cloud, and a slip has to be a little
+  more of one before the first crumbs of smoke. Random presses for 52,000
+  frames on three tracks: no error, nothing stuck.
+- **Latency.** Fewer triangles on every level (the skyline trees by the road
+  are gone), no new draw. Smoke covers the same share of the screen as before
+  within the noise: High 0.126 to 0.130, Low 0.132 to 0.129. Counts, not a
+  GPU's time: there is none here.
+
 ## 2026-12-24, 18:20Z: GT, night round J: a phone's results, and the car a little lower
 
 - On a phone the end of the results is behind the buttons, and whoever came home eighth or later was not in them. A second and a half after they come
@@ -84062,6 +84087,19 @@ Latency: nothing added on a desktop. On a phone held upright a wider lens has mo
 Latency: none, one timer on the results.
 Checked on the tree joined with the release branch: `minigames-check` gttouch (one new at three sizes; the first of it failed for asking at the row's
 tilted edge), gtsound, gt, gtfilm, gtshots, gtload, `check:loud --only=gt`, `lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, 18:36Z: the night's twentieth version on `test`
+
+157aad46: drift rounds 16 to 18, GT F to H, the bikes' two pieces after round C, the surf's round 6, the menus' second critic round and the 4K
+leftovers. CHECKS: verify 18 of 18 on 00ac7882 (check 1 cannot run); on 157aad46 minigames-check drive, drivetouch, gt, gthours, gtload, gtshots,
+gttrack, ride, film, downhill, surffilm, menu, tracks, controls, achievements, together-shots drift, downhill and gt, check:filmed,
+check:venues, check:downhill, check:surf, check:steamlock, check:loud, lint:quality; on 00ac7882 also rideloads (stopped before its
+end on 157aad46), rideedges, ridebreaks, ridetrack, ridetouch,
+gtwheel, fit, check:gt. `surf` and `surffilm` failed lines beside eight other browsers and pass alone. check:loud failed once on 00ac7882: the GT car
+11.0 dB over a hovering quad where it may be 10; their next round takes the whole car down by 1.5.
+LATENCY, by the threads' own proxies: bikes 8 to 11 percent less drawing on Low, 4 on Medium; the drift's own smoke in a long slide colours more of
+the screen (High 0.21 to 0.27 of it, Low 0.12 to 0.15), which the owner asked for ("get lost in the smoke") and needs his word before main. On the
+real card: 4K pages cost nothing, GT the same or a step lower.
 
 ## 2026-12-24, 18:35Z: GT, night round K: after dark, one's own film in the wet, and all twelve in the results
 
@@ -84075,6 +84113,51 @@ tilted edge), gtsound, gt, gtfilm, gtshots, gtload, `check:loud --only=gt`, `lin
 Latency: none in a race. The film gets up to some 30 small puffs more behind one car, out of the same pool in the same draw.
 Checked on the tree joined with the release branch: `minigames-check` gtshots (one new at six window sizes, fails on the base at two of them, and the
 wet one now asks for the film too), gtfilm, gttouch, gtcup, fit, `lint:preload`. Not run: `npm run verify`.
+
+## 2026-12-24, The surf, the night's seventh round: filmed from a quad, and what was on top of the picture
+
+The same ask. A surfer was filmed from a quad over whole waves at four spots, the surf was looked at through their own eyes at four and close
+up along the beaches at four, and a fall was watched to the end.
+
+- THE HEIGHT on a quad's screen went down to the sea bed, so out over the surf it said 15 m on the way into the water. It is the height over
+  the water where there is some under the quad, and says so, on every map with water (`waterUnder` in `src/main.js`, `waterTop` in
+  `src/maps/surf/build.js`), one new string in nine languages. In a barrel it is over the trough and not the lip.
+- A FILMING ROUND had "No gates here. Fly where you like" over the surfer: not in rounds. Its clock ran on beside "Round over": it stops. The
+  viewfinder's lower corners stood across the volts and the height: they are outside the instruments, on every map that is filmed.
+- THE ADVICE AFTER A FALL lay over the whole of the fall (the release thread, on the real card). It comes once they are up out of the
+  water, and stays two and a half seconds; pressing on takes it along to the next rope.
+- THE LESSON went to the card about jumps and back when a step in the face at Devil's Stair threw them. It stays on what it asked for.
+- LOADING: the paint a coast is laid out from, a fleet seen from afar and the people on a shore are made in a third to a half of the time
+  (about 0.1 s of a 6 s load here). Every texture and every shape handed to the card was hashed before and after and is the same.
+- All 27 covers, thumbs and gates of the nine spots were taken again: the surfer has shorts now.
+
+What went wrong: the two shared drawings of the bikes (`skin.js`, `foliage.js`) looked like the slowest loops of the load. Written to move two
+bytes at once they took as long: the time is the canvas handing its picture over. Put back. And on the dock and in the town the floor a quad is
+told of is the water itself, which the new check caught: it still said ground there.
+
+Latency: nothing in input or the frame's order, no draw more. The water is asked for its height sixteen times a second, as often as the number
+is written, about 0.0005 ms each. On Low at Ryujin Point, in turn with the release branch three times: riding, script 0.074, 0.073, 0.064 ms
+before and 0.071, 0.069, 0.065 after; flying a quad there 0.069, 0.065, 0.068 before and 0.074, 0.064, 0.065 after. No GPU here: proxies.
+
+Checked on the tree joined with the release branch: `check:surf` 135 (one new), `check:water` body, and page on its five maps (one new check a
+place; dock and city again after their fix), `check:surfsolids`, `check:loud --only=surf`, `minigames-check` surf, surffilm, surftouch, surfsave,
+hands-surf, tracks, driftbots, `together-shots --only=surfroom`, `achievements-check`, lints preload, boot, quality, frame, reset, i18n. The phone
+check looks for the advice where it is now. `npm run verify` was not run. Nobody has surfed it.
+
+## 2026-12-24 18:45Z: the room pages and "Pick your quad" grow at 4K (asked by the release thread)
+
+- AT 4K "PICK YOUR QUAD" AND THE ROOM PAGES were small pages in the middle of large ones, on the way into every mini game (Film it, Drive with
+  friends). They grow by `--ui-k` like the rest: compared at 3840x2160 halved against 1920x1080, they match. What lies over a flight (chip,
+  banners, talk, overview, pit, standings) does not grow. A big screen's own rules in the room's stylesheet now stop at 1920 wide, so 1440p is
+  the 1080p page grown and not both. Faces and lettered titles on a page are painted finer to match.
+- THE PILOT MAKER'S LAST TAB, "Tag", was off the side at 1080p, 1440p, 900 and 720 with no scroll bar, so a mouse could not reach it. The tabs
+  draw in as their column narrows; all seven show from 390 wide up.
+- LEFT, SEEN: the map library (Fly solo's maps and the picker "Host a room" opens) is still its 1080p pixel size at 4K. It is the maps' own page
+  and not a room's.
+- Latency: none in flight. Page layout on a change of size; at 4K a face on a page is painted with four times the pixels, once, when the page
+  is drawn. The canvases over a flight are as they were.
+- Checked: together-shots gate, lobby, shelf pass; keys failed once ("reading 'skin'" after the tattoo step) and passed on a re-run.
+  minigames-check fit, menu, film pass; lint:preload, lint:i18n pass; lint:shell has the same 7 as before these changes.
 
 ## 2026-12-24, 19:15Z: GT, night round L: scrapes that never arrived, the mountain over the first bend, and half a sky not drawn
 
@@ -84092,4 +84175,4 @@ wet one now asks for the film too), gtfilm, gttouch, gtcup, fit, `lint:preload`.
 Latency: down a little on every setting: about 26 thousand triangles fewer a frame on Low and 30 on High, no draw more but a run or two within one. A
 proxy, no GPU here. The rest is none: one word to the card per scrape sent, two comparisons in the tip.
 Checked on the tree joined with the release branch: `minigames-check` gtcrash (one new), gtshots (one new), gtload (one new on eleven tracks), gthours,
-gtfilm, gtquad, driftcrash where there is one, `lint:preload`. Not run: `npm run verify`.
+gtfilm, gtquad, drift, `lint:preload`. Not run: `npm run verify`.

@@ -516,6 +516,11 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
     const right = Q.wrong;
     Q.look(1 / 60, m, 0, ['down'], up);
     check('the lesson says no to the other key held, not to a tap of it, and a drop called for is a drop done', !tap && held && !right && Q.done.has('down'));
+    /* thrown off a step on the way down: no jump of theirs, so not the card for one */
+    const S = new SurfLesson(['rope']);
+    S.look(1 / 60, m, 0, []);
+    S.look(1 / 60, { ...m, state: 'air' }, 0, []);
+    check('off a step in the face, the lesson stays on what it had asked for', S.now === 'down', S.now);
     const c = new WaveCard();
     c.add({ kind: 'run', name: 'Long run', pts: 1, secs: 5, at: 9 });
     const none = c.tube;

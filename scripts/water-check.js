@@ -147,12 +147,16 @@ async function onMap(id) {
         window.__placeCraft(${p.x}, ${p.y} + ${surf ? 7 : 3}, ${p.z});
         for (let i = 0; i < 200; i += 1) {
           window.__stick(0, 0, 0, 0); await C.step(1, 1000 / 30); const d = window.__dunk();
+          const said = [...document.querySelectorAll('.osd-alt > span')].filter((e) => !e.hidden && getComputedStyle(e).display !== 'none').map((e) => e.textContent).join('');
+          if (!d && !o.frames) { o.said = said; } else if (!d) { o.after = said; }
           if (d) { o.frames += 1; o.deep = Math.max(o.deep, d.level - d.y); o.made = Math.max(o.made, d.wet ? d.size : 0); o.spin = d.spin; } else if (o.frames) break;
         }
         const f = window.__frameFault; o.fault = f ? f.message : null; o.landed = window.__craftState().landed; o.mode = window.__craftState().mode;
         await C.step(5, 1000 / 30); o.again = Boolean(window.__dunk()); return o;`);
       n += 1;
       check(`it goes in, throws up a splash, sinks and is back (${n})`, r.frames > 30 && r.frames < 110 && r.made > 0.8 && r.made < 4 && r.deep > 0.3 && r.landed && !r.again && r.mode === 'flight' && !r.fault, JSON.stringify(r));
+      /* it said 15 m up, down to the sand, on the way into the sea */
+      check('and the height on the screen was over the water all the way in', /above the water/.test(r.said) && parseFloat(r.said) < 3, r.said);
     }
     if (id === 'dock') {
       /* what stands over the water is dry */

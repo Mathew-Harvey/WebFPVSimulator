@@ -278,6 +278,15 @@ const VERT = /* glsl */ `
           vHaze = mix( vHaze, 0.45, close );
         }
       }
+      /* A WISP IS A WISP. What a tyre leaves that only half lets go was a small
+       * cloud as white and as whole as a big one, and a row of those is cotton
+       * balls on a road. How much a puff opens says how much it is of. */
+      if ( aLook.w < 0.5 ) {
+        float real = smoothstep( 0.9, 2.5, aLook.y );
+        thick *= 0.5 + 0.5 * real;
+        tear += 0.16 * ( 1.0 - real );
+        vSoft += 0.12 * ( 1.0 - real );
+      }
       float shy = smoothstep( 0.5, uSee > 0.0 ? 1.7 : CLEAR, -mvPosition.z - r );
       /* and gone before it is a little ball on its own in front of a car */
       r *= shy * ( uSee > 0.0 ? 1.0 : smoothstep( 0.3, 0.7, shy ) );

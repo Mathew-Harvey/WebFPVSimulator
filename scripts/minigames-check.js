@@ -1563,11 +1563,13 @@ async function sceneRideLoads() {
       url: `/index.html?map=${map}&fly=1&unlock=1`,
       /* the ridge is the Steam edition's */
       seed: [...(map === 'dhsteps' ? [] : [STEAM_SEED]), `localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false }));
+        window.__linked = [];
         window.__made = [];
         for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D', 'bufferData']) {
           const real = WebGL2RenderingContext.prototype[k];
           WebGL2RenderingContext.prototype[k] = function (...a) {
             window.__made.push(k + ' ' + (window.__ride && window.__ride() ? window.__ride().state + ' ' + window.__ride().model.s.toFixed(0) : ''));
+            if (k === 'linkProgram') window.__linked.push([this, a[0]]);
             return real.apply(this, a);
           };
         }`],
@@ -1626,6 +1628,10 @@ async function sceneRideLoads() {
       check('nor for the ghost in the next run', two.length === 0 && await ev(`${R} return Boolean(r.ghost);`), `${two.length} ${two.slice(0, 6).join(', ')}`);
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+      /* a shader that does not build says nothing on a player's page and what
+       * it draws is not there: once a whole crowd, and the stands empty */
+      const built = await ev('let bad = 0; for (const [gl, p] of window.__linked) if (gl.isProgram(p) && !gl.getProgramParameter(p, gl.LINK_STATUS)) bad += 1; return [window.__linked.length, bad];');
+      check('every shader of it builds', built[0] > 20 && built[1] === 0, JSON.stringify(built));
     } finally {
       await page.close();
     }

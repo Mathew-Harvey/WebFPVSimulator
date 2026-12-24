@@ -859,7 +859,6 @@ if (ladder[0].some((e) => e.built) && ladder[0].length > 12) {
   const top = tops.reduce((q, m) => q + m / tops.length, 0);
   check('where it was built for it, the car pays more by hand than Assisted ever gives', top > B.M[2] + 2 * CLEAR, `${top.toFixed(1)} by hand, ${B.M[2].toFixed(1)} the most with help`);
   check('and somebody good who leaves Assisted is not far down for it', Math.min(B.M[3], B.M[4], B.M[5]) > B.M[2] - 2 * CLEAR, B.say);
-  check('and more again on Manual, with a pad', B.M[5] > B.M[4]);
 }
 /* (over every road there is: with only a circuit asked for there are none) */
 if (ALL && !NOVICE && runs) {

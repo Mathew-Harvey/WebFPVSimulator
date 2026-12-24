@@ -25,13 +25,33 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { register } from 'node:module';
+import { readdirSync, readFileSync } from 'node:fs';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { GT3_CARS } from '../src/car/specs-gt3.js';
 import { Tumble, bounceOf } from '../src/car/tumble.js';
 import { bodied, carToCar, newHit } from '../src/game/drift/contact.js';
 import { Walls } from '../src/game/drift/course.js';
-import { Crashes, feel } from '../src/game/drift/crashes.js';
+
+/* What a hit bends is kept in a file that draws, and nothing is drawn here:
+ * three.js comes off the page's own import map, so a stand in answers to its
+ * names. No sum in this check goes through it. */
+const names = new Set();
+for (const dir of ['src/car/', 'src/game/gt/', 'src/game/drift/', 'src/render/', 'src/maps/built/']) {
+  const at = new URL(`../${dir}`, import.meta.url);
+  for (const f of readdirSync(at).filter((n) => n.endsWith('.js'))) {
+    for (const [, n] of readFileSync(new URL(f, at), 'utf8').matchAll(/\bTHREE\.(\w+)/g)) {
+      names.add(n);
+    }
+  }
+}
+const NOTHING = `const N = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : (k === Symbol.iterator ? function* () {} : (k === 'prototype' ? t.prototype : N))), set: () => true, apply: () => N, construct: () => N });
+export { ${[...names].map((k) => `N as ${k}`).join(', ')} };`;
+register(`data:text/javascript,${encodeURIComponent(`export async function resolve(name, context, next) {
+  return name === 'three' ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(NOTHING)}`)}, shortCircuit: true } : next(name, context);
+}`)}`);
+const { Crashes, feel } = await import('../src/game/drift/crashes.js');
 
 let passed = 0;
 let failed = 0;

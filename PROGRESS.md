@@ -81855,3 +81855,7 @@ Left: the outer 0.4 m of an eave on a house that stands askew, and the corners o
 Latency: right beside a house, a rock or a cliff the three questions asked of the solids come to 0.2 to 0.8 thousandths of a millisecond more
 (median of 60 runs in turn, 4,000 places, in node on a machine with no GPU), at Ryujin Point the most. No draw, no pass, no
 triangle more, and loading is no longer.
+
+**The owner's word on that rise.** Asked on 2026-12-24 at 03:12Z whether the solid roofs, rocks and cliffs at the surf spots may add under
+0.001 ms a frame right beside one, at four spots, timed without a graphics card, the owner answered at 04:01Z: "yes". It covers that rise
+and nothing else. Main is still on hold until all the mini games are complete and the owner says so.

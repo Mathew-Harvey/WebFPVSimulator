@@ -82098,6 +82098,33 @@ And at 06:41Z: "i want each mini game to feel like a polished aaa experience, ke
 out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing, you can
 use this computer if that tmakes it better".
 
+## 2026-12-24, drift: the next run made ready on the set up page, and whose keys the lesson names
+
+Measured on the owner's PC by the release thread: a drift run has one or two
+frames of 160 to 200 ms. Two things were found from here, without a card.
+
+- THE PRESS OF DRIVE made the cabin, the smoke, the ghost and the car's crash
+  shell and sent them, all in one go: 186 ms of script in this container at
+  Hoshizaka on High (seat 71, warm 61, crash shell 39). `Drive.ready` does it on
+  the set up page now, once the page has stood still for 0.35 s, and under the
+  results for the ghost a first run leaves. The press of Drive is 1 to 2 ms after
+  it, and a battle's too if the page had Battle on it. After the first time only
+  the game's own group is sent again, not the whole place.
+- THE ONE IN THE MIDDLE OF A RUN (12.5 s in) is NOT found. Every program, first
+  draw, texture and large buffer was logged through real time runs at Hoshizaka
+  and Drift Matsuri, chase, bonnet and seat, and none is new after the start.
+  What was flagged at first (the sun's rays, one depth program) had been drawn
+  under the loading screen, before the log was switched on. It is on the graphics
+  side, on Low too, and wants the PC.
+
+The lesson said "Left stick" to somebody at a keyboard with a pad plugged in as
+well. Whoever pressed Drive with a real key or a mouse is told the keys now, until
+the pad is what moves.
+
+Latency: nothing is added to a flight or a driven frame. Checked by timing the
+press of Drive before and after; no graphics card here. Checks:
+`minigames-check --only=drive` 56, with three new ones for this.
+
 ## 2026-12-24, drift and both car games: the owner's notes after a drive, and a critical round of our own
 
 The owner, 06:30Z: "in both car games i should be more obviouse how to turn assits up or down", "in the gt racing game there should be a wheel and pedals set up , i can't see it there like in the drift game", "the driftt game seems to end early". 06:38Z: "when filming the gt race cars they are cliping through each other" (the GT thread's; the drift pairs are here). 06:40Z: "when i started the drifting game as a driver , hit escape and click film it there there is no smoke from the drift cars tyres". 06:41Z: "i want each mini game to feel like a polished aaa experience, keep iterating and self verifying on the issues i pointed out, but then when you test , also putt a critical eye on like i have and generate your own improvements that need fixing".

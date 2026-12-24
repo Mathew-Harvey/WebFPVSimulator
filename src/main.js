@@ -13033,9 +13033,9 @@ export async function boot({ loading, bootStart, mapId }) {
         scene: at.scene,
         wear: at.wearLight,
         /* what the game has made, sent and linked now and not mid run */
-        warm: () => {
+        warm: (only = null) => {
           const p = at.post;
-          return warmScene(shell.renderer, at.scene, shell.camera, p ? (p.rtScene || (p.composer && p.composer.renderTarget1) || null) : null);
+          return warmScene(shell.renderer, at.scene, shell.camera, p ? (p.rtScene || (p.composer && p.composer.renderTarget1) || null) : null, only);
         },
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',

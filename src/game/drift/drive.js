@@ -136,6 +136,9 @@ const FILMER_GONE_MS = 600;
 const ROADS = 'webfpv.drive.roads.v1';
 const ROADS_KEPT = 60;
 const SETTLE_MS = 3;
+/* how long the set up page stands still before the next run is made ready, ms:
+ * somebody going through the paints is not made to wait at each */
+const READY_MS = 350;
 const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -2434,6 +2437,7 @@ export class Drive {
     if (this.state === 'done' || this.state === 'film') {
       this.take.play(paused ? 0 : dt);
       if (this.state === 'done') {
+        this.ready(dt);
         this.settle();
       }
       if (!paused) {
@@ -2443,6 +2447,7 @@ export class Drive {
     }
     if (this.state === 'garage') {
       this.sit(paused ? 0 : dt);
+      this.ready(dt);
       this.settle();
       return;
     }
@@ -3147,22 +3152,56 @@ export class Drive {
   }
 
   /*
-   * Before a run: the seat, the smoke and the cars, made and sent to the card
-   * while the car stands on the line. Left to the first slide or the first
-   * look from the seat, each is a late frame in the middle of it. Once for a
-   * car, its paint and who else is on the road.
+   * THE NEXT RUN, MADE READY WHILE THE SET UP PAGE IS UP: the seat, the smoke
+   * and the cars, made and sent to the card. Left to the first slide or the
+   * first look from the seat, each is a late frame in the middle of it, and
+   * left to the press of Drive (as it was) they are one frame of a fifth of a
+   * second at the start of the run, on a fast card too. So it is done when the
+   * page has stood still a moment, and at once under the results, where the
+   * run after the first best one has a ghost to draw. The start still asks,
+   * for whoever is quicker than the page.
    */
-  warm() {
-    const key = `${this.me.id} ${this.prefs.livery} ${this.mode === 'battle'} ${this.ghostRun !== null}`;
+  ready(dt) {
+    const f = this.prefs;
+    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.skill} ${f.ghost} ${this.C.id} ${f.help}`;
+    if (now !== this.asked) {
+      this.asked = now;
+      this.askedMs = this.sentAll && this.state !== 'done' ? READY_MS : 0;
+      this.isReady = false;
+    }
+    this.askedMs -= dt;
+    if (this.isReady || this.askedMs > 0 || !this.env.warm) {
+      return;
+    }
+    this.isReady = true;
+    const mode = this.state === 'done' ? this.mode : f.mode;
+    const ghost = mode === 'run' && f.ghost && !this.friends() ? this.readGhost() : null;
+    if (mode === 'battle' && this.state === 'garage') {
+      this.rival();
+      this.drawn.them.visible = false;
+    }
+    this.warm(mode, ghost);
+  }
+
+  warm(mode = this.mode, ghost = this.ghostRun) {
+    const key = `${this.me.id} ${this.prefs.livery} ${mode === 'battle' ? this.prefs.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
     if (this.warmed === key || !this.env.warm) {
       return;
     }
+    /* all there is, the once, and after that only what this game hung in it */
+    const all = !this.sentAll;
     this.warmed = key;
     this.seated();
-    if (this.ghostRun) {
-      this.race();
+    if (ghost) {
+      this.ghostCar(ghost);
     }
-    this.env.warm();
+    /* and the shapes a first knock bends, a copy of the car's own */
+    this.drawn.me.brace();
+    if (mode === 'battle' && this.drawn.them) {
+      this.drawn.them.brace();
+    }
+    this.env.warm(all ? null : this.group);
+    this.sentAll = true;
   }
 
   unseat() {
@@ -3325,13 +3364,13 @@ export class Drive {
     }
   }
 
-  race() {
-    const g = this.ghostRun;
-    if (!g || this.state === 'out') {
-      this.hideGhost();
-      return;
-    }
-    const kind = `${g.car} ${g.livery}`;
+  ghostOf(g) {
+    return `${g.car} ${g.livery}`;
+  }
+
+  /* The car the ghost is drawn as, out of sight until it is raced. */
+  ghostCar(g) {
+    const kind = this.ghostOf(g);
     if (this.drawn.ghost && this.ghostKind !== kind) {
       /* the best run is another car's since */
       this.drawn.ghost.dispose();
@@ -3347,10 +3386,20 @@ export class Drive {
         m.userData.ghost = true;
       }
       c.shade.visible = false;
+      c.visible = false;
       this.drawn.ghost = c;
       this.ghostPose = new Float32Array(POSE);
       this.group.add(c.root);
     }
+  }
+
+  race() {
+    const g = this.ghostRun;
+    if (!g || this.state === 'out') {
+      this.hideGhost();
+      return;
+    }
+    this.ghostCar(g);
     const D = g.at;
     const t = this.runMs;
     const n = D.length / 7;

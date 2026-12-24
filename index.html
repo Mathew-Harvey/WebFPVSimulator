@@ -7057,13 +7057,20 @@
        * lint:shell measures this screen's menu, nor on a phone, whose
        * layout below has its own sizes.
        */
-      @media (max-height: 800px) and (min-width: 861px) {
+      @media (max-height: 899px) and (min-width: 861px) {
         .screen-results .menu {
           max-height: 160px; overflow-y: auto; overscroll-behavior: contain;
           scrollbar-width: thin;
           scrollbar-color: rgba(232, 168, 184, 0.45) rgba(16, 22, 17, 0.55);
         }
         .screen-results .results-hero-time { font-size: clamp(44px, min(9vw, 11vh), 112px); }
+      }
+      /* From there the menu stands whole, seven or eight rows of it now, so
+       * the number alone gives the note its line back: at 1600 by 900 the
+       * last row was cut and the best line was under the fold, on a bigger
+       * screen than the ones above, which show both. */
+      @media (min-height: 900px) and (max-height: 1000px) and (min-width: 861px) {
+        .screen-results .results-hero-time { font-size: clamp(44px, min(9vw, 7.2vh), 112px); }
       }
       @keyframes results-rise {
         from { opacity: 0; transform: translateY(12px); }

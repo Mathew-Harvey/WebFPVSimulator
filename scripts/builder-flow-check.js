@@ -2508,6 +2508,10 @@ kase('passes by touch', async () => {
     check('the touched card names the pass it is about and says how often the piece is flown, with no row of chips',
       new RegExp(`Flown 6 times, this is pass ${third.number}`).test(said) && !(await page.evaluate("!!document.querySelector('#tb-card .tb-card-passes')")), said);
 
+    /* The strip is the way to another pass, so the card is never over it. */
+    const lies = await json(page, `(() => { const c = document.getElementById('tb-card'); const k = c.getBoundingClientRect(); const s = document.querySelector('.tb-strip').getBoundingClientRect(); const x = c.querySelector('.tb-card-x').getBoundingClientRect(); return { foot: k.bottom, strip: s.top, top: k.top, close: x.top, all: c.scrollHeight, seen: c.clientHeight }; })()`);
+    check('the card stands clear of the strip, with its close button on it, however much is on it', lies.foot <= lies.strip && lies.close >= lies.top && lies.seen >= 200, JSON.stringify(lies));
+
     /* Another pass of the piece is a tap on its chip on the strip, and the card turns to it. */
     const fifth = pole.passes[4];
     const fifthChip = await settled(page, chipOf(fifth.seqId), { scroll: true });
@@ -3732,6 +3736,16 @@ kase('five inch: a hurdle, an up gate and Fly order', async () => {
     check('a click on the hurdle with Fly order adds another pass over it, a waypoint above its middle', wps.length === 2 && (await passes(page)).length === n + 1);
     await key(page, 'Backspace');
     check('Backspace takes the last pass off', (await passes(page)).length === n);
+    /* And on the plan, with the tool still in hand: it is on the palette there as well. */
+    await page.evaluate("window.trackBuilder.setMode('2d'), 1");
+    await page.sleep(400);
+    const gate = (await placed(page)).find((e) => e.type === 'gate');
+    const onPlan = await screenOf(page, 'view2d', gate.x, gate.y);
+    await click(page, onPlan.x, onPlan.y);
+    const more = await passes(page);
+    check('on the 2D plan a click on the gate with Fly order is another pass through it too', (await app('a.armed')) === 'route' && more.length === n + 1 && more[n].el === gate.id, JSON.stringify(more.slice(-2)));
+    await click(page, onPlan.x + 90, onPlan.y + 40);
+    check('and a click on the bare ground is nothing', (await passes(page)).length === n + 1);
     check('the page reported no error of its own', ownErrors(page).length === 0, ownErrors(page).join(' | '));
   } finally {
     await page.close();
@@ -4110,8 +4124,8 @@ kase('five inch: the Nationals qualifier, built from an empty canvas', async () 
     /* The tool flies the first bay away from where the course comes from; the plan goes round the flag on its end
      * first, so it is turned round, and entered round that flag with no spiral. */
     await card('Reverse');
-    await card('Spiral down', 'Into it');
-    await card('Right', 'Into it');
+    await card('Flat', 'How');
+    await card('Right', 'Into it round the flag');
     await key(page, 'Escape');
     did();
     await stand('Waypoint', 16, 45);
@@ -4127,7 +4141,7 @@ kase('five inch: the Nationals qualifier, built from an empty canvas', async () 
       await card('Reverse');
     }
     /* Round the north flag, the left hand one as it is flown, spiralling down again. */
-    await card('Spiral down', 'Round the flag');
+    await card('Spiral down', 'How');
     await card('Left', 'Round the flag');
     await key(page, 'Escape');
     did();
@@ -4231,18 +4245,18 @@ kase('five inch: the Nationals qualifier, built from an empty canvas', async () 
     await pick("(e) => e.type === 'flaggedGate' && Math.abs(e.position.x - 30) < 0.01 && Math.abs(e.position.y - 35) < 0.01");
     await page.sleep(400);
     check('the east gate\'s card says what is in front of it: a spiral down round the right hand flag',
-      (await row('Round the flag'))?.join() === 'None,Left,Right*,Spiral down*', (await row('Round the flag'))?.join());
+      `${await row('Round the flag')} ${await row('How')}` === 'None,Left,Right* Spiral down*,Spiral up,Flat', `${await row('Round the flag')} ${await row('How')}`);
     await pick('(e) => e.group && e.flagSide');
     await page.sleep(400);
     check('and the wall\'s, that it is entered round the flag on its end with no spiral, and that its other end has none to go round',
-      (await row('Into it round the flag'))?.join() === 'None,Left-,Right*,Spiral down', (await row('Into it round the flag'))?.join());
+      `${await row('Into it round the flag')} ${await row('How')}` === 'None,Left-,Right* Spiral down,Flat*', `${await row('Into it round the flag')} ${await row('How')}`);
     const wps = () => app("a.doc.elements.filter((e) => e.type === 'waypoint').length");
     const before = await wps();
     await cardClick(page, 'None', 'Into it');
     await page.sleep(300);
     /* With nothing there, Spiral down is what the next press makes, which the west gate left on. */
     check('None takes the turn round the flag off, and the row says so', (await wps()) === before - 2
-      && (await row('Into it round the flag'))?.join() === 'None*,Left-,Right,Spiral down*', `${before} then ${await wps()}, ${(await row('Into it round the flag'))?.join()}`);
+      && `${await row('Into it round the flag')} ${await row('How')}` === 'None*,Left-,Right Spiral down*,Flat', `${before} then ${await wps()}, ${await row('Into it round the flag')} ${await row('How')}`);
     await key(page, 'KeyZ', 2);
     await page.sleep(300);
     check('and Undo puts it back', (await wps()) === before);

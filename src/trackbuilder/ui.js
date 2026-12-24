@@ -2857,7 +2857,19 @@ export class Panels {
     return true;
   }
 
+  /* Drawn again for the same pieces, a card that had been scrolled stays where it was: a press on a choice draws it
+   * again, and the choice must not jump away from under the finger. */
   renderCard() {
+    const card = this.nodes.card;
+    const was = card ? card.scrollTop : 0;
+    const of = this.cardPinKey;
+    this.drawCard();
+    if (was && !card.hidden && of === this.cardPinKey) {
+      card.scrollTop = was;
+    }
+  }
+
+  drawCard() {
     const card = this.nodes.card;
     if (!card) {
       return;

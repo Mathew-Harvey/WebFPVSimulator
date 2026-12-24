@@ -2272,7 +2272,20 @@
         background: var(--panel);
         border: 1px solid var(--edge);
         box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+        /* Never over the strip and the lap bar at the foot, whose chips are the
+         * way to another pass of this very piece: a card with more on it than
+         * there is room for scrolls inside itself. A flag's card on a tablet had
+         * grown to 504 px and lay over six chips (2026-12-24). 62 px is the 52 a
+         * floating card stands clear of the foot by (placeCard) and 10 at the top. */
+        box-sizing: border-box;
+        max-height: max(220px, calc(100% - var(--tb-bar-h, 90px) - 62px));
+        overflow-y: auto;
+        overscroll-behavior: contain;
       }
+      /* The heading, which has its close button and is its handle, and the buttons
+       * stay where they are while what is between them scrolls. */
+      #tb-card > .tb-card-head { position: sticky; top: calc(-1 * var(--s3)); z-index: 2; margin-top: calc(-1 * var(--s3)); padding-top: var(--s3); background: var(--panel); }
+      #tb-card > .tb-card-actions { position: sticky; bottom: calc(-1 * var(--s4)); z-index: 1; margin-bottom: calc(-1 * var(--s4)); padding: var(--s2) 0 var(--s4); background: var(--panel); }
       /* Docked to the foot of the stage where there is no room to float it, and
          always on a narrow window. */
       #tb-card.docked { left: var(--s4); right: auto; top: auto; bottom: calc(44px + var(--tb-bar-h, 90px)); }
@@ -2439,6 +2452,12 @@
         #tb-palette .tb-tool { min-height: 44px; }
         .tb-card-actions .tb-btn, #tb-lapbar .tb-btn { min-height: 44px; }
         .tb-card-x { min-width: 44px; min-height: 44px; }
+        /* Its buttons are finger sized, so everything on it is taller, and it is
+         * over the track it is for: under half of the room, and the rest of it
+         * scrolls (lint:devices has always asked for that). */
+        #tb-card { max-height: max(220px, min(45%, calc(100% - var(--tb-bar-h, 90px) - 62px))); }
+        #tb-card > .tb-card-head { margin-bottom: var(--s2); }
+        #tb-card > .tb-card-actions { margin-top: var(--s2); }
         /* The card's choices (faces, flags, round the flag, a wall's weave and bay) are fingers too, and wrap where five words do
          * not fit on one line of a tablet's card. */
         .tb-seg.tb-seg-card { flex-wrap: wrap; }

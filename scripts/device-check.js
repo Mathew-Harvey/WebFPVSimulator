@@ -403,6 +403,9 @@ const WHOOP_PROBE = `(async () => {
   const more = [...card.querySelectorAll('button')].find((x) => x.textContent === 'More');
   if (more) { more.click(); }
   await new Promise((r) => setTimeout(r, 500));
+  /* It slides in, and on a busy machine half a second can be over before the
+   * slide has drawn its first frame. Where it comes to rest is the question. */
+  for (const a of document.getElementById('tb-side').getAnimations()) { a.finish(); }
   const side = box(document.getElementById('tb-side'));
   if (side.r > innerWidth + 1 || side.b > innerHeight + 1 || side.l < 0) { bad.push('the drawer runs off the screen'); }
   const fields = [...document.querySelectorAll('#tb-inspector input')].filter((n) => n.getBoundingClientRect().width > 2);
@@ -422,9 +425,13 @@ const WHOOP_PROBE = `(async () => {
  * the copy, the note leads with the best line and its first line is above
  * that fold too, and the kicker is clear of the status bar.
  */
-const RESULTS_WINDOWS = [[1280, 720], [1600, 900]];
+const RESULTS_WINDOWS = [[1280, 720], [1366, 820], [1600, 900]];
 
 const RESULTS_PROBE = `(async () => {
+  /* A freestyle map, which is where this page is drawn. The shell opens on a
+   * race track, and there the manga page is off and its four bests go in the
+   * list instead, so the probe was measuring eight rows of the wrong page. */
+  window.__ui.setBest(null, 'freestyle');
   const m = await window.__lettering.demo();
   window.__lettering.results(m.demoSummary('full'));
   await new Promise((r) => setTimeout(r, 600));

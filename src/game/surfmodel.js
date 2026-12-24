@@ -1608,7 +1608,7 @@ export class SurfModel {
      * for half a minute, the length of a wave three storeys high, was told
      * nought. It is still the least a wave can be worth. */
     if (this.made || (clean && this.z > this.brk.zOut - 70)) {
-      this.score('made', 'All the way', 0.5 + 0.1 * did);
+      this.score('made', 'All the way', Math.max(0.5, 0.2 * did));
     }
     this.event = 'out';
     this.downMs = 0;

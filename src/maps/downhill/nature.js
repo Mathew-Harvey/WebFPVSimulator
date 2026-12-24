@@ -407,6 +407,42 @@ function heapOf(n, salt) {
   return g;
 }
 
+/* A ROPE OF WISTERIA, two high and one to its side, drawn out long by who
+ * hangs it: full at the shoulder, a point at its foot, and blossoms all round
+ * it, each a folded petal that looks out and a little down, to whoever rides
+ * under. Three smooth balls in a string were aubergines, and four times the
+ * triangles. */
+function ropeOf(n) {
+  const wide = (t) => (t < 0.18 ? 0.55 + 2.5 * t : 1 - 0.92 * ((t - 0.18) / 0.82));
+  const core = new THREE.CylinderGeometry(0.46, 0.04, 1.8, 5, 1).toNonIndexed();
+  const pos = [...core.attributes.position.array];
+  const nor = [...core.attributes.normal.array];
+  core.dispose();
+  for (let k = 0; k < n; k += 1) {
+    /* closer together toward the foot, where there is less to go round */
+    const t = ((k + 0.5) / n) ** 0.8;
+    const a = k * 2.399963;
+    const [c, q] = [Math.cos(a), Math.sin(a)];
+    const out = wide(t) * (0.66 + 0.22 * hash2(k, 3, 7));
+    const size = 0.2 + 0.26 * wide(t);
+    const at = [c * out, 1 - 2 * t, q * out];
+    /* drawn out to some two and a half times as long as wide, so a petal is
+     * made that much shorter here */
+    const P = (x, y, z) => [at[0] + (-q * x + c * z) * size, at[1] + (y - 0.3 * z) * size * 0.42, at[2] + (c * x + q * z) * size];
+    const four = [P(-1, 0.25, 0.1), P(0, -0.95, 0.75), P(1, 0.25, 0.1), P(0, 0.8, 0.25)];
+    for (const i of [0, 2, 1, 0, 3, 2]) {
+      pos.push(...four[i]);
+      nor.push(c * 0.9, 0.35 - 0.5 * t, q * 0.9);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setIndex([...Array(pos.length / 3).keys()]);
+  return g;
+}
+
 /*
  * `list` is B.balls: { m, x, y, z, r, sy, fine, near }. A small one is a
  * round ball. A big one, a tree's crown, is a clump: a ball of leaves with
@@ -418,6 +454,7 @@ export function drawBalls(kit, list, low, cellOf) {
   const heaps = low ? [heapOf(14, 1)] : [heapOf(30, 1), heapOf(30, 3)];
   /* a pot's leaves and flowers */
   const heaped = new Set(['dhPlant', 'dhPlantDark', 'dhBougain', 'dhRed', 'dhYellow']);
+  const rope = ropeOf(low ? 22 : 44);
   const big = new THREE.SphereGeometry(1, low ? 10 : 16, low ? 7 : 11);
   /* A TREE'S CROWN HAS AN EDGE OF LEAVES: a round lump with a line round it is
    * a balloon on a stick. So many stand off each one, a hand of petals each. */
@@ -430,7 +467,7 @@ export function drawBalls(kit, list, low, cellOf) {
     kit.begin(0, 0, 0, 0, cellOf(b, b.x, b.z));
     if (b.r < 1) {
       m4.makeScale(b.r, b.r * b.sy, b.r).setPosition(b.x, b.y, b.z);
-      kit.add(b.m, heaped.has(b.m) && b.r > 0.12 ? heaps[Math.floor(hash2(Math.round(b.x * 9), Math.round(b.z * 9), 6) * heaps.length)] : small[b.r < 0.17 || low ? 0 : 1], m4.clone());
+      kit.add(b.m, b.m === 'dhWisteria' || b.m === 'dhWisteriaPale' ? rope : heaped.has(b.m) && b.r > 0.12 ? heaps[Math.floor(hash2(Math.round(b.x * 9), Math.round(b.z * 9), 6) * heaps.length)] : small[b.r < 0.17 || low ? 0 : 1], m4.clone());
       continue;
     }
     const g = big.clone();
@@ -462,5 +499,6 @@ export function drawBalls(kit, list, low, cellOf) {
   small[0].dispose();
   small[1].dispose();
   heaps.forEach((g) => g.dispose());
+  rope.dispose();
   big.dispose();
 }

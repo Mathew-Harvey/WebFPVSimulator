@@ -1622,6 +1622,18 @@ async function sceneRideLoads() {
         }
         return Math.round((1000 * good) / n) / 10;`);
       check('the film of it has the rider in it, to be seen, for 95 in a hundred of it', film >= 95, `${film}`);
+      /* and the bike with them: a lens stood low behind a banner filmed a
+       * helmet going along the top of it, a quarter of the time in the town */
+      const sheet = await ev(`${R} const runs = r.dh.banners; let n = 0; let hid = 0;
+        for (const z of r.course.zones) {
+          const c = r.sideShot(z); if (!c) continue;
+          for (let i = 0; i < 20; i += 1) {
+            const t = r.over(z.s0 + ((z.s1 - z.s0) * (i + 0.5)) / 20); const [dx, dz] = [t[0] - c[0], t[2] - c[2]]; n += 1;
+            hid += runs.some((pts) => pts.some((b, k) => { if (!k) return false; const a = pts[k - 1]; const [ex, ez] = [b.x - a.x, b.z - a.z]; const w = dx * ez - dz * ex; if (Math.abs(w) < 1e-6) return false; const u = ((a.x - c[0]) * ez - (a.z - c[2]) * ex) / w; const v = ((a.x - c[0]) * dz - (a.z - c[2]) * dx) / w; return u > 0 && u < 1 && v >= 0 && v <= 1 && c[1] + (t[1] - 0.6 - c[1]) * u < a.y + (b.y - a.y) * v + 1; })) ? 1 : 0;
+          }
+        }
+        return [runs.length, n, Math.round((100 * hid) / n)];`);
+      check('and no lens beside the track films the back of a banner', sheet[0] > 0 && sheet[1] >= 100 && sheet[2] <= 6, JSON.stringify(sheet));
       await sleep(2500);
       const one = await ev('return window.__made;');
       check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);

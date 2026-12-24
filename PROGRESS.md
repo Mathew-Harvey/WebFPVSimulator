@@ -84302,7 +84302,7 @@ On Low, and far off on the rest, a cap was a gnome's hat: a tube's end there is 
 **19:00Z, the bikes: words on the crash pads.** The pads strapped to the trees were the plainest things left beside a track. The middle cushion has a race's own
 words on it (`furniture.js`, `pad`), a quad each in the banners' one draw, and none of a partner's, so their shares are as they were.
 
-**19:20Z, the bikes: only the clouds in view.** GT's find, done here: the heaped clouds stand all the way round the sky and every one was drawn every frame.
+**19:15Z, the bikes: only the clouds in view.** GT's find, done here: the heaped clouds stand all the way round the sky and every one was drawn every frame.
 `skyInView` draws those the lens is on. One page with its clock stopped, the same view with all of them and with those in view, four hills, six ways each: the same
 picture to the pixel on 22 of 24. The other two are the first view on two hills, taken as the page was still settling. 9 to 23 thousand triangles
 fewer a frame. The covers and cards of all ten tracks are new, with the crowd's new hair in them.
@@ -84457,3 +84457,15 @@ check:downhill, lint:quality. LATENCY: no draw, pass or buffer more; the box is 
 Joined after it, for the twenty fifth: the pause names the pad's own buttons and its game and track; GT rounds N and O (clouds no longer tear when the
 lens is by a wall, tyre lines on the road, a yellow flag only for a car that has stood); drift 28 and 29 (smoke in the mirrors, the first lesson's
 words inside their card on a small phone); surf's signs by their size in the picture.
+
+**19:35Z, the bikes: two things found by looking again.** THE VIEW IN A BEND. The lens looks round a corner so that the way out of a hairpin is in the picture
+(`swing` in ride.js), and it did so by nearly as much in an open bend that hides nothing: 17 degrees at Raijin Ridge's long right hander. The bike was leaning
+right and going where it should, and its front wheel stood out to the left of the picture, so it read as steering out of the corner it leans into. It comes in later and
+steeper now: 8 degrees there, and a hairpin's as before, looked at on Steinbock and Pic de l'Ours. THE WISTERIA over Sakamichi's lane was three smooth eggs on
+a string. It is ropes of petals (`ropeOf` in nature.js), at a quarter of the triangles. Low has none, as before.
+
+**19:55Z, the bikes: the film's lenses and the banners.** Two stills in sixteen of a whole film of Raijin Ridge were the back of a banner with a helmet going along
+the top. A fixed lens asks whether the solids let it see the rider (`sideShot` in ride.js), and all that is solid in a barrier is two rails, which hide nothing. It
+asks about the banner between them now, down to the bike's axles (`behindBanner`), and a place behind one counts against it as somebody's head does. How
+often the bike was behind one, of 20 places along each stretch: Sakamichi 25 in 100 before and 3 after, Raijin 23 and 1, the eight copies 0 to 3 both.
+It is asked once a stretch, in a film, so nothing is asked while riding. rideloads has a check of it on each hill it loads.

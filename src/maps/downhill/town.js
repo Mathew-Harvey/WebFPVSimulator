@@ -646,9 +646,7 @@ function pergola(B, R, K, ground, course, leg) {
           const z = last.p.z + (p.z - last.p.z) * u - p.hx * d;
           const long = 0.5 + 0.75 * Math.abs(e) + R.range(0, 0.25);
           const m = i % 3 ? 'dhWisteria' : 'dhWisteriaPale';
-          for (let q = 0; q < 3; q += 1) {
-            B.ball(m, x, y + 0.15 - (q + 0.5) * (long / 3), z, 0.2 - q * 0.05, 1.3 + long * 0.4);
-          }
+          B.ball(m, x, y + 0.15 - long / 2, z, 0.2, long / 0.4);
         }
       });
     }

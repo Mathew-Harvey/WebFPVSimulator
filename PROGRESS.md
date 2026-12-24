@@ -83452,3 +83452,13 @@ film has them, at a few frames a second) and passed alone. check:drive passed 26
 here was stopped half way, with nothing red, to give the machine to verify, and is being run again by itself.
 
 LATENCY: as the two entries above say, less or level by proxies.
+
+## 2026-12-24, 16:00Z: the night's sixteenth version on `test`: drift's rounds 6 to 8
+
+Joined at 75bf2216: drift 75e7fae3. (Times in the two entries above are 10 to 15 minutes ahead of the clock.) CHECKS: verify 18 of 18 on
+4306b905, which has all but the last 116 lines of it; on 75bf2216 itself minigames-check drive, drivering, driftbots, menu, together-shots
+drive, check:filmed and venues; and on 4306b905 drivecircuit, drivetouch, drivesound, gt, gtfilm, film, tracks, together-shots gt,
+check:lists, loud, achievements. together-shots door fails two lines when three browsers run beside it (the room does not open again within
+30 s of the board coming back) and passes alone, as before. check:drive (2654) passed on 22af65bb, the version before.
+
+LATENCY: the drift's own entry: fewer shaded pixels in the thickest smoke.

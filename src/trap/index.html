@@ -1,0 +1,156 @@
+<!doctype html>
+<!--
+  Quad Trap: clay shooting with quads for clays. The page is a shell around
+  the pure game (src/game/quadtrap.js) and its view (src/render/trapview.js):
+  mouse, touch and pad make the aim, the game does the rest.
+
+  This file is part of WebFPVSimulator.
+
+  WebFPVSimulator is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or (at
+  your option) any later version.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>WebFPV, Quad Trap</title>
+    <!--
+      THE SCRIPTS OF THE DEPLOY THIS PAGE CAME FROM, ALWAYS: see src/fresh.js.
+      The page's first module is range.js, beside this file.
+    -->
+    <script>
+      (() => {
+        const t = Date.parse(document.lastModified);
+        const stamp = t > 0 && Math.abs(Date.now() - t) > 5000 ? Math.round(t / 1000).toString(36) : '';
+        document.write(`<script src="../fresh.js${stamp ? `?d=${stamp}` : ''}" data-entry="src/trap/range.js"><\/script>`);
+      })();
+    </script>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --ink: #0b1116; --paper: #f7f0dc; --sakura: #f4a6c0; --amber: #ffc24a; --mint: #8fe3c0; --slate: #8a97a8;
+      }
+      html, body {
+        margin: 0; width: 100%; height: 100%; overflow: hidden; background: #a9d8ff;
+        font: 600 15px/1.4 system-ui, sans-serif; color: var(--paper);
+        touch-action: none; user-select: none; -webkit-user-select: none;
+      }
+      #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      .hud { position: fixed; inset: 0; pointer-events: none; }
+      .hud[hidden], .card[hidden], .btn[hidden] { display: none; }
+      /* The lettering: ink strokes round cream letters, as the comic's. */
+      .ink {
+        color: var(--paper); font-weight: 900; letter-spacing: 0.02em;
+        -webkit-text-stroke: 0.14em var(--ink); paint-order: stroke fill;
+        text-shadow: 0 0.08em 0 var(--ink);
+      }
+      #score { position: absolute; top: 14px; left: 18px; font-size: 34px; }
+      #score small { display: block; font-size: 14px; color: var(--amber); }
+      #calls { position: absolute; top: 14px; right: 18px; font-size: 20px; text-align: right; }
+      #calls small { display: block; font-size: 13px; color: var(--mint); }
+      #shells { position: absolute; bottom: 20px; left: 18px; display: flex; gap: 5px; }
+      #shells i {
+        width: 12px; height: 34px; border-radius: 4px; background: var(--sakura);
+        border: 3px solid var(--ink); box-sizing: border-box; display: block;
+      }
+      #shells i.is-spent { background: transparent; border-color: #0b111666; }
+      #shells b { align-self: center; margin-left: 10px; font-size: 14px; color: var(--amber); }
+      #cross {
+        position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+        border: 3px solid var(--ink); border-radius: 50%; box-sizing: border-box;
+        box-shadow: 0 0 0 2px var(--paper) inset;
+      }
+      #cross::after {
+        content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px;
+        background: var(--ink); border-radius: 50%;
+      }
+      #cross.is-hit { border-color: var(--amber); transform: scale(1.4); transition: transform 90ms; }
+      #banner {
+        position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: clamp(48px, 12vw, 120px);
+        opacity: 0; transform: scale(0.8) rotate(-3deg); transition: opacity 120ms, transform 160ms;
+      }
+      #banner.is-up { opacity: 1; transform: scale(1) rotate(-3deg); }
+      #banner.is-count { color: var(--amber); }
+      .pop {
+        position: absolute; font-size: 26px; color: var(--amber); transform: translate(-50%, -50%);
+        animation: rise 900ms ease-out forwards;
+      }
+      @keyframes rise { to { transform: translate(-50%, -140px); opacity: 0; } }
+      .card {
+        position: fixed; inset: 0; display: grid; place-items: center; background: #0b111688; pointer-events: auto;
+        padding: 12px; box-sizing: border-box;
+      }
+      .sheet {
+        background: var(--paper); color: var(--ink); border: 5px solid var(--ink); border-radius: 6px;
+        padding: 18px 22px; width: min(560px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box;
+        box-shadow: 8px 8px 0 var(--ink);
+      }
+      .sheet h1 { margin: 0 0 4px; font-size: 40px; line-height: 1; color: var(--ink); -webkit-text-stroke: 0; text-shadow: 3px 3px 0 var(--sakura); }
+      .sheet p { margin: 4px 0 12px; font-weight: 500; }
+      .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; align-items: center; }
+      .row > span { width: 78px; font-weight: 800; font-size: 13px; text-transform: uppercase; color: #3a4658; }
+      .row button {
+        font: inherit; font-weight: 800; padding: 6px 12px; border: 3px solid var(--ink); background: #fff;
+        color: var(--ink); border-radius: 4px; cursor: pointer;
+      }
+      .row button[aria-pressed='true'] { background: var(--amber); }
+      .btn {
+        font: inherit; font-weight: 900; font-size: 20px; padding: 10px 22px; border: 4px solid var(--ink);
+        background: var(--sakura); color: var(--ink); border-radius: 5px; cursor: pointer; box-shadow: 4px 4px 0 var(--ink);
+        pointer-events: auto;
+      }
+      .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+      .help { font-size: 13px; color: #3a4658; font-weight: 500; }
+      .help b { color: var(--ink); }
+      #result dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 18px; margin: 8px 0 14px; font-weight: 700; }
+      #result dd { margin: 0; text-align: right; }
+      #grade { font-size: 84px; line-height: 0.9; float: right; color: var(--sakura); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+      #touch { position: fixed; inset: 0; pointer-events: none; }
+      #touch .btn { position: absolute; bottom: 24px; width: 92px; height: 92px; border-radius: 50%; font-size: 17px; padding: 0; }
+      #fire { right: 22px; } #reload { right: 130px; bottom: 36px; width: 68px; height: 68px; background: var(--mint); }
+      #paused { position: absolute; left: 0; right: 0; top: 55%; text-align: center; font-size: 22px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div class="hud" id="hud" hidden>
+      <div id="score" class="ink"><span id="scoreN">0</span><small id="streak"></small></div>
+      <div id="calls" class="ink"><span id="callsN"></span><small id="brokenN"></small></div>
+      <div id="shells"></div>
+      <div id="cross"></div>
+      <div id="banner" class="ink"></div>
+      <div id="paused" class="ink" hidden>Paused. Click to go on.</div>
+    </div>
+    <div id="touch" hidden>
+      <button class="btn" id="fire" type="button">FIRE</button>
+      <button class="btn" id="reload" type="button">LOAD</button>
+    </div>
+    <div class="card" id="setup">
+      <div class="sheet">
+        <h1>QUAD TRAP</h1>
+        <p>Clay shooting, except the clays are quads. Call <b>Pull!</b> and break them as they fly off across the field.</p>
+        <div class="row" data-key="quads"><span>Quads</span>
+          <button type="button" data-v="mixed">Mixed</button><button type="button" data-v="five">Five inch</button>
+          <button type="button" data-v="whoop">Whoops</button><button type="button" data-v="cine">Cinewhoops</button><button type="button" data-v="free">Freestyle</button></div>
+        <div class="row" data-key="skill"><span>Quads fly</span>
+          <button type="button" data-v="rookie">Rookie</button><button type="button" data-v="pilot">Pilot</button><button type="button" data-v="ace">Ace</button></div>
+        <div class="row" data-key="round"><span>Round</span>
+          <button type="button" data-v="short">12 calls</button><button type="button" data-v="full">25 calls</button></div>
+        <p class="help"><b>Mouse</b> aim, <b>click</b> fire, <b>R</b> reload, <b>E</b> pump (faster next shot). <b>Touch</b> drag to aim, FIRE and LOAD. <b>Pad</b> right stick aim, RT fire, X reload. Six shells; the gun reloads itself when it is empty. A pair or a trio broken together pays more, and a streak builds the multiplier.</p>
+        <button class="btn" id="start" type="button">Start</button>
+        <div class="help" id="best"></div>
+      </div>
+    </div>
+    <div class="card" id="result" hidden>
+      <div class="sheet">
+        <div id="grade" class="ink">A</div>
+        <h1 id="resultTitle">ROUND OVER</h1>
+        <dl id="resultList"></dl>
+        <button class="btn" id="again" type="button">Again</button>
+        <button class="btn" id="setupBtn" type="button" style="background:var(--paper)">Change setup</button>
+      </div>
+    </div>
+  </body>
+</html>

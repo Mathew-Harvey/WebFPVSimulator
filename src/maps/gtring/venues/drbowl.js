@@ -212,9 +212,21 @@ function stand(K) {
       const u1 = ((b + 1) * L) / 6 - 1;
       F.box(SEAT[b], u0, y, v + 1.1, u1, y + 0.4, v + 1.66, { solid: false });
       F.box(SEAT[b], u0, y + 0.4, v + 1.52, u1, y + 0.86, v + 1.66, { solid: false });
+      /* race night, and nearly every seat sold: the two front tiers are
+       * people, and those behind them strips of the drawn sheet (../fans.js),
+       * two triangles for as many as sit together */
       for (let u = u0 + 0.5; u < u1; u += R.range(0.9, 6.5)) {
-        const p = F.p(u, y, v + 0.75);
-        K.person(p[0], p[1], p[2], R.chance(0.35));
+        const cheer = R.chance(0.35);
+        if (j < 2) {
+          K.person(...F.p(u, y, v + 0.75), cheer);
+        }
+      }
+      for (let u = u0 + R.range(0.1, 0.8); u < u1 - 1.4;) {
+        const seats = Math.min(Math.floor((u1 - u) / 0.66), 3 + Math.floor(R.range(0, 9)));
+        const [x0, , z0] = F.p(u, 0, v + (j < 2 ? 1.3 : 1));
+        const [x1, , z1] = F.p(u + seats * 0.66, 0, v + (j < 2 ? 1.3 : 1));
+        K.B.fans.push({ x0, z: z0, x1, z1, y: F.y + y + 0.02 });
+        u += seats * 0.66 + R.range(0.2, 1.9);
       }
     }
   }

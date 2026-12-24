@@ -171,11 +171,19 @@ function blob(key, feet) {
   return B.tex;
 }
 
-/* How much further the tail is shown to go down under power than it does, and
- * the most of it, rad: the springs give half a degree, and a drift car is seen
- * to squat. */
-const SQUAT = 4;
-const SQUAT_MOST = 0.036;
+/* How much further a drift car's body is shown to move on its springs than it
+ * does, and the most of it, rad: down at the back under power, down at the
+ * front on the brakes and off the gas, and over in a slide. Its springs are
+ * so hard that they give half a degree each way, which nobody sees, and the
+ * weight going from one side to the other is what a change of direction is.
+ * It comes to its most gently: a hard stop there is a body that knocks. */
+const SQUAT = 4.4;
+const SQUAT_MOST = 0.042;
+const DIVE = 3.4;
+const DIVE_MOST = 0.03;
+const SWAY = 3.2;
+const SWAY_MOST = 0.062;
+const shown = (x, k, most) => (x * k) / Math.sqrt(1 + ((x * k) / most) ** 2);
 /* It turns about a place this far behind its middle, m, so that the nose comes
  * up more than the tail goes down over the tyres. */
 const SQUAT_AT = 0.6;
@@ -361,8 +369,14 @@ export class DrawnCar {
     const up = p[5] + (p[8] + p[9] - p[10] - p[11]) / (2 * (B.axleF - B.axleR));
     const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
     const sit = p[5] - up;
-    this.lean.rotation.set(over + (p[6] - over) * more, 0, up + (sit > 0 && this.fat > 1 ? Math.min(Math.max(SQUAT_MOST, sit), sit * SQUAT) : sit * more), 'XYZ');
-    this.lean.position.y = this.fat > 1 ? Math.max(0, this.lean.rotation.z - up) * SQUAT_AT : 0;
+    const drifts = this.fat > 1;
+    this.lean.rotation.set(
+      over + (drifts ? shown(p[6] - over, SWAY, SWAY_MOST) : (p[6] - over) * more),
+      0,
+      up + (drifts ? shown(sit, sit > 0 ? SQUAT : DIVE, sit > 0 ? SQUAT_MOST : DIVE_MOST) : sit * more),
+      'XYZ',
+    );
+    this.lean.position.y = drifts ? Math.max(0, this.lean.rotation.z - up) * SQUAT_AT : 0;
     /* Each wheel turned about y, then x, then its own axle, z: three's
      * makeRotationFromEuler of a 'YXZ', written out where it goes, because
      * every car on a map has four of them in every frame. A wheel is one

@@ -593,30 +593,47 @@ export function buildCars({
   }
 
   /*
-   * THE GHOST of a best lap (../../game/gt/gt.js): a car in one flat mint cut
-   * full of holes, seen through with nothing blended. Made the first time
-   * there is a lap to chase.
+   * THE GHOST of a best lap (../../game/gt/gt.js): a car in one flat mint,
+   * seen through. It was cut full of holes instead, and the pen drew round
+   * every hole: on Medium and High it was a black net. So its nearest side is
+   * put down first with no colour, and the mint goes on that once, however many
+   * sides lie behind it, with the pen's line round the whole of it. Made
+   * with the rest of what a race needs (gt.js make), and out of sight: made as
+   * the first lap ended, its two programs were a late frame at the line.
    */
   let ghost = null;
-  function ghostPut(k, pose) {
-    if (!ghost || ghost.k !== k) {
-      ghostDrop();
-      const flat = new THREE.MeshBasicMaterial({ color: 0x5cf0b4 });
+  function ghostMake(k) {
+    const shell = bikes[k].car.shapes.shell;
+    if (!ghost) {
+      const flat = new THREE.MeshBasicMaterial({ color: 0x5cf0b4, transparent: true, opacity: 0.46, depthWrite: false });
       flat.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
           .replace('#include <project_vertex>', '#include <project_vertex>\n  vGhost = 0.5 + 0.5 * normalize( normalMatrix * normal ).y;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
           .replace('#include <color_fragment>', `#include <color_fragment>
-  vec2 gd = mod( vec2( gl_FragCoord.x + gl_FragCoord.y, gl_FragCoord.x - gl_FragCoord.y ), 6.0 ) - 3.0;
-  if ( dot( gd, gd ) > 4.6 ) discard;
   diffuseColor.rgb *= vGhost > 0.45 ? 1.0 : 0.55;`);
       };
       flat.customProgramCacheKey = () => 'gtGhost';
-      const mesh = new THREE.Mesh(bikes[k].car.shapes.shell, flat);
+      const first = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
+      const mesh = new THREE.Mesh(shell, flat);
+      mesh.name = 'ghost';
+      mesh.visible = false;
       mesh.frustumCulled = false;
+      mesh.renderOrder = 5.6;
+      const side = new THREE.Mesh(mesh.geometry, first);
+      side.frustumCulled = false;
+      side.renderOrder = 5.5;
+      side.matrixAutoUpdate = false;
+      mesh.add(side);
       group.add(mesh);
-      ghost = { k, mesh, flat };
+      ghost = { mesh, side, flat, first };
     }
+    /* another car's, on the same two programs */
+    ghost.mesh.geometry = shell;
+    ghost.side.geometry = shell;
+  }
+  function ghostPut(k, pose) {
+    ghostMake(k);
     const m = ghost.mesh;
     m.position.set(pose[0], pose[1], pose[2]);
     m.rotation.set(0, Math.atan2(-pose[4], pose[3]), 0);
@@ -631,6 +648,7 @@ export function buildCars({
     if (ghost) {
       ghost.mesh.removeFromParent();
       ghost.flat.dispose();
+      ghost.first.dispose();
       ghost = null;
     }
   }
@@ -721,6 +739,7 @@ export function buildCars({
     hide,
     park,
     hero,
+    ghostMake,
     ghostPut,
     ghostHide,
     frame,

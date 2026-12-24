@@ -156,7 +156,11 @@ export function judge(ev, mem) {
     }
   } else if (ev.game === 'drift' && ev.kind === 'run' && !ev.late) {
     done('drift');
-    u('DRIFT_FIRST');
+    /* the gas held and nothing else goes round on Assisted, and is no slide.
+     * An older page says nothing of it, and is believed */
+    if (ev.slide === undefined || ev.slide >= 150) {
+      u('DRIFT_FIRST');
+    }
     const total = Number(ev.total) || 0;
     if (total >= 68) {
       u('DRIFT_B');

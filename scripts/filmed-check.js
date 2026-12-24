@@ -218,5 +218,101 @@ for (const [name, order] of [['a driver\'s, made before the frame is asked for',
   check(name, missing === 0 && road === 0, `${missing} of ${most} pictures without the newest puff, ${road} without the newest mark on the road`);
 }
 
+/*
+ * IN AND OUT OF A CLOUD. The smoke round the lens is laid over the picture once,
+ * as deep as it is there, and a lens at the speed of a car is in and out of a
+ * puff in a tenth of a second: filmed on the owner's computer the picture was
+ * grey, and not, and grey again from one frame to the next. It has to gather
+ * and to thin, and still be thick enough to be lost in.
+ */
+{
+  const { P: AT, POSE } = await import('../src/car/drawncar.js');
+  const pose = new Float32Array(POSE);
+  for (const [k, v] of Object.entries({
+    hx: 1, slip: 0.6, speed: 13, vx: 13, smokeL: 1, smokeR: 1,
+  })) {
+    pose[AT[k]] = v;
+  }
+  const body = { axleR: -1.3, axleF: 1.3, wheel: { width: 0.25, r: 0.3 } };
+  /* a slide past the middle, and a lens that follows it, crosses its smoke, or
+   * stands in the road while it comes over */
+  const lenses = {
+    'close behind it': (x) => [x - 6, 1.8, 0.4],
+    'low through the trail': (x, t) => [x - 11, 0.9, 1.6 * Math.sin(t * 2.4)],
+    'across it, fast': (x, t) => [x - 14 + 6 * Math.sin(t * 3), 1.2, 11 * Math.sin(t * 2.1)],
+    'stood in the road': () => [24, 1.1, 0.6],
+  };
+  for (const [name, where] of Object.entries(lenses)) {
+    const fx = new CarFx({ most: 520, skids: true });
+    const veil = { value: 0 };
+    fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil } };
+    const lens = { matrixWorld: { elements: new Float32Array(16) } };
+    const put = (...at) => lens.matrixWorld.elements.set(at, 12);
+    let x = 0;
+    let was = 0;
+    let step = 0;
+    let most = 0;
+    let turns = 0;
+    let up = 0;
+    let again = 0;
+    for (let n = 0; n < 480; n += 1) {
+      const t = n / 60;
+      x += 13 / 60;
+      pose[AT.x] = x;
+      fx.from(1, pose, body, 1 / 60);
+      fx.frame(1000 + t * 1000);
+      put(...where(x, t));
+      fx.inside(lens);
+      const by = veil.value;
+      /* the same picture drawn twice is the same picture */
+      fx.inside(lens);
+      again += veil.value === by ? 0 : 1;
+      if (n > 0) {
+        step = Math.max(step, Math.abs(by - was));
+        const way = Math.abs(by - was) < 0.004 ? up : Math.sign(by - was);
+        turns += up && way !== up ? 1 : 0;
+        up = way;
+      }
+      most = Math.max(most, by);
+      was = by;
+    }
+    check(`${name}, the smoke comes over the lens and goes from it a little at a time`, step < 0.04 && again === 0, `at most ${(step * 100).toFixed(1)}% of the picture in a frame, ${turns} times back or forth in 8 s`);
+    check(`${name}, it is thick enough to be lost in`, most > 0.5, `${(most * 100).toFixed(0)}% at its thickest`);
+    /* and a cut is a cut: no smoke of the last shot in the next */
+    put(400, 30, 0);
+    fx.inside(lens);
+    check(`${name}, and none of it is left after a cut`, veil.value === 0, `${veil.value}`);
+  }
+}
+
+/* And whoever is DRIVING sees their car and the bend: their own smoke is never
+ * laid over it, and a rival's never takes the half of it. */
+for (const [slot, whose, least, limit] of [[0, 'their own', 0, 0], [1, 'a rival\'s', 0.15, 0.4]]) {
+  const { P: AT, POSE } = await import('../src/car/drawncar.js');
+  const pose = new Float32Array(POSE);
+  for (const [k, v] of Object.entries({
+    hx: 1, slip: 0.6, speed: 13, vx: 13, smokeL: 1, smokeR: 1,
+  })) {
+    pose[AT[k]] = v;
+  }
+  const fx = new CarFx({ most: 520, skids: true });
+  const veil = { value: 0 };
+  fx.material = { uniforms: { uNow: { value: 0 }, uSee: { value: 0 }, uVeil: veil, uCar: { value: { set() {} } }, uWay: { value: { set() {} } } } };
+  const lens = { matrixWorld: { elements: new Float32Array(16) } };
+  let most = 0;
+  for (let n = 0; n < 480; n += 1) {
+    const x = (n * 13) / 60;
+    pose[AT.x] = x;
+    fx.from(slot, pose, { axleR: -1.3, axleF: 1.3, wheel: { width: 0.25, r: 0.3 } }, 1 / 60);
+    const eye = [x - 6, 1.75, 0.3];
+    fx.clearOf(x, 0, 0, 1, 0, eye);
+    fx.frame(1000 + n * (1000 / 60));
+    lens.matrixWorld.elements.set(eye, 12);
+    fx.inside(lens);
+    most = Math.max(most, veil.value);
+  }
+  check(`from behind the car they drive, ${whose} smoke leaves the road to be seen`, most >= least && most <= limit, `${(most * 100).toFixed(0)}% of the picture at the most`);
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

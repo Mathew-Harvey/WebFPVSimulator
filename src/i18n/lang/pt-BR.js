@@ -7519,5 +7519,10 @@ export default {
 "1jkvlmt": "Você segurou sozinho. Ponha as Assistências em Manual e é tudo seu.",
 "81ybit": "Mais {0} para a nota {1}.",
 "1vz7qkv": "Onde há mais a ganhar é na curva {0}: põe o nariz perto do poste de dentro.",
-"fkruj5": "Onde há mais a ganhar é na curva {0}: leva a traseira sobre a tinta rosa de fora."
+"fkruj5": "Onde há mais a ganhar é na curva {0}: leva a traseira sobre a tinta rosa de fora.",
+"1bxffn3": "Vire à direita, agora!",
+"151wsn0": "Vire à esquerda, agora!",
+"1mx53ob": "Segure {0} e continue acelerando",
+"n7r15o": "Segure assim e continue acelerando",
+"1qwdjcb": "Termine uma volta de drift com pelo menos uma derrapagem."
 };

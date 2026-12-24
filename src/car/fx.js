@@ -445,6 +445,11 @@ const THIN = '0.88';
 const RIBS = 1400;
 /* how far a car goes between two of the small puffs at a tyre, m */
 const ROOT = 0.62;
+/* how a cloud comes over the lens and goes from it again, s, and the most of
+ * the picture it may take or give back in a second */
+const GATHERS = 0.1;
+const THINS = 0.18;
+const VEILS = 2.2;
 const rand = (() => {
   let s = 0x2f6e2b1;
   return () => {
@@ -581,6 +586,8 @@ export class CarFx {
     this.until = -1;
     this.puffT = [];
     this.rootM = [];
+    /* how deep in it each lens is drawn, and where and when that was */
+    this.veils = new WeakMap();
 
     if (skids) {
       const s = new THREE.BufferGeometry();
@@ -664,6 +671,15 @@ export class CarFx {
    * and whoever flies or drives into a cloud is in one. The driver's own is not
    * counted while their own car is what is looked at: their lens hangs in it
    * for all of a slide.
+   *
+   * IT GATHERS AND IT THINS. A lens at the speed of a car is in and out of a
+   * puff in a tenth of a second, and laid on as deep as it is there and then
+   * the whole picture was grey, and not, and grey again from one frame to the
+   * next (filmed on the owner's computer, 2026-12-24). So the amount goes after
+   * what it is asked for, and no faster than all of it in four tenths of a second:
+   * four steps of brightness a frame where there were fifty. By the clock the
+   * smoke is drawn at, one amount to a lens, for a mirror is another; and a
+   * lens that is somewhere else altogether is a cut, and starts as it is.
    */
   inside(camera) {
     const U = this.material.uniforms;
@@ -692,7 +708,28 @@ export class CarFx {
         deep += (1 - Math.sqrt(d) / r) * Math.min(1, (1 - u) * 3);
       }
     }
-    U.uVeil.value = (driving ? 0.4 : 0.88) * (1 - Math.exp(-1.6 * deep));
+    const to = (driving ? 0.4 : 0.88) * (1 - Math.exp(-1.6 * deep));
+    let V = this.veils.get(camera);
+    if (!V) {
+      V = {
+        now: -1e6, x: 0, y: 0, z: 0, by: 0,
+      };
+      this.veils.set(camera, V);
+    }
+    const moved = Math.abs(e[12] - V.x) + Math.abs(e[13] - V.y) + Math.abs(e[14] - V.z);
+    /* a lens that is flown about with the clock stopped still goes by frames */
+    const dt = now === V.now && moved > 0 ? 1 / 60 : now - V.now;
+    if (dt < 0 || dt > 0.5 || moved > 2 + dt * 160) {
+      V.by = to;
+    } else {
+      const by = (to - V.by) * (1 - Math.exp(-dt / (to > V.by ? GATHERS : THINS)));
+      V.by += Math.max(-VEILS * dt, Math.min(VEILS * dt, by));
+    }
+    V.now = now;
+    V.x = e[12];
+    V.y = e[13];
+    V.z = e[14];
+    U.uVeil.value = V.by;
   }
 
   /* One quad into the ring. */

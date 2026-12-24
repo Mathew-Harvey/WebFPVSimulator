@@ -67,7 +67,7 @@ export const MINI_LIST = Object.freeze([
   },
 
   /* Drifting. */
-  { group: 'drift', id: 'DRIFT_FIRST', name: 'First Slide', desc: 'Finish a drift run.', glyph: 'drfirst' },
+  { group: 'drift', id: 'DRIFT_FIRST', name: 'First Slide', desc: 'Finish a drift run with a slide in it.', glyph: 'drfirst' },
   { group: 'drift', id: 'DRIFT_B', name: 'Getting Sideways', desc: 'Score a B or better in a drift run.', glyph: 'drb' },
   { group: 'drift', id: 'DRIFT_A', name: 'Smoke Show', desc: 'Score an A or better in a drift run.', glyph: 'dra' },
   { group: 'drift', id: 'DRIFT_S', name: 'Perfect Drift', desc: 'Score an S in a drift run.', glyph: 'drs' },

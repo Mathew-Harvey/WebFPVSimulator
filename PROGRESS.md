@@ -83241,6 +83241,40 @@ Latency: less, nowhere more. Checked with the numbers above.
 
 Checked: minigames-check drive 64, drivecircuit 18, gtload 36, gt 61. verify was not run.
 
+## 2026-12-24, drift, after the night's fourth round: a big slide for anybody, and a cloud that comes and goes
+
+Three things found by playing the game on the owner's own computer (the release thread).
+
+**The first thing anybody does.** On Assisted a tap of the lever with the stick held over gave thirteen degrees: every
+robot here goes by the bends, and none had ever simply held it over. It is a big slide now, `fling()` in
+`src/game/drift/help.js`: thrown on the lever, hung out for as long as there is road, swung home before the edge, and
+handed back straight. Full steer for three seconds and a quarter second of lever, at 224 places on the eight roads both
+ways and in two cars: 30 degrees or more at 24 of 224 before, at about 396 of 448 now, with 18 hard knocks where there
+were 21. `car-check.js` has it on every road (`flung`), compared with the same drive without the lever.
+
+**Steering into a bend is a real slide too.** A whole stick hangs it out further (`FULLER`), and what was once asked for
+is kept to through the bend (`EASES`): somebody new who taps and looks and taps gets past 30 degrees in 49 of 118 bends
+where it was 19. If two bends are let go by with no slide in them the next is called by name, "Steer right, now!", and
+on which key; never again once there has been one. And First Slide is given for a slide: finishing a run without one gave
+it before. Its words changed with it, so the Steam side has to be made again.
+
+What went wrong: with `FULLER` at 0.9 everywhere check:drive failed eleven, ten of them a heavy car leaned on the wall
+outside a bend, lap after lap at the same one. It is by the room there now (`fuller()`): all of it where the wall stands
+off, the old half where it is under three and a half metres from the road. That kept 49 of the 52 bends. The last two
+were older than tonight and only came up by chance: wheels over the edge on the way out of Fox Bend, all of the gas, and
+the car ran on along the verge until there was a wall to lean on. Less gas till it is back (`OVERRUN`).
+
+**The smoke round the lens came and went in one frame.** It is laid over the picture once, as deep as it is there, and a
+lens at the speed of a car is in and out of a puff in a tenth of a second. Now it gathers and thins (`inside()` in
+`src/car/fx.js`): never more than all of it in four tenths of a second, one amount to a lens, a cut starts as it is.
+`check:filmed` flies four lenses through a slide: 21 to 45 percent of the picture in one frame before, 3.7 now, and as
+thick as it was at its thickest (88 percent). Frame by frame on the page, a lens close behind a filmed car: 32 steps of
+brightness between two pictures before, 11 now. From behind the car somebody drives their own smoke is never laid over
+the picture and a rival's never more than two fifths of it, and that is checked too.
+
+Latency: a few lines of script a frame, nothing more drawn and no shader changed; no GPU here, so that is by reading.
+Checked: check:drive 2654 of 2654, check:filmed 49, achievements-check 11, minigames-check drive 66. Not run: verify.
+
 ## 2026-12-24: GT, night round D: tyres in a hard stop, the seat first, a race begun at once, and less worked out twice
 
 HEARD. The release thread measured three seconds of full braking on the owner's machine: one decibel in all of it. A race car's tyres
@@ -83292,3 +83326,40 @@ running (Try again after the board came back) and passed alone. drivering failed
 the whole lap now; its thread has mended the check in the next join.
 
 LATENCY: as each part's own entry above. The guard is one look at an answer, on the results page only.
+
+Joined with the other games' work the same hour, and after it: check:filmed 49, lint:i18n, lint:preload, achievements-check 11,
+minigames-check drivering 12, drivecircuit 18, drivetouch 18, drivewheel 30, drivesound 17, tracks 67. `drivering` had failed two
+since a run became whole laps: the check asked for the first stretch where the whole lap is what opens now. It was the check that
+was out of date; it asks for the lap, and then for the stretches by turning the row. check:drive was run before the join, not after.
+
+### 2026-12-24, the surf, the night's fourth round: less work for the same picture
+
+Asked for by the owner at 11:53Z ("then make th ecode faster an dmore efficient"). Nothing seen or felt was to change, and what could not be
+measured was left out.
+
+- THE CLOUDS IN VIEW. The heaped clouds are one mesh all the way round, sent whole. `skyInView` (`src/render/inview.js`, the drawn worlds
+  have had it) now cuts them to the lens at the surf spots too: Ryujin Point on Low from 44.7 to 30.8 thousand triangles while riding, 8 to
+  30 thousand fewer over ten headings at two spots.
+- WHAT STANDS STILL. three works out where all of a scene's 267 parts are before every picture, and 200 of them never move. `leaveStill` in
+  `src/maps/surf/build.js` places them once. The walk is 165 down to 108 microseconds a frame in a profile of this container.
+- COVERS. All nine drawn again with the inked surfer. Foghorn Ledge's is stood nearer, so the surfer is whole and under the lip.
+
+What went wrong: a count of parts in the new check was a guess (more than 40), and Hundred Mile Bank, which is a ship and a few rocks, has 32.
+It now asks the real question, whether any house or piece of land is still being placed, and holds at all nine.
+Looked for and not found: work done every few frames on Low. Twenty frames in a row send the same 21 draws and the same triangles.
+Memory a frame is 93 kB in the first seconds and 55 kB after, mostly numbers the engine boxes until it has compiled the code. Left alone.
+
+Latency: a fall, by proxy (no GPU here). Pictures from ten places at Ryujin Point on Low and ten at Cannon Reef on High are the same to the
+last bit before and after `leaveStill`. In turn, three times: script 0.072, 0.070, 0.066 ms before and 0.072, 0.063, 0.061 after.
+Checked: `check:surf` 132, `check:surfsolids` at all nine, `check:water --only=body`, `check:loud --only=surf`, `minigames-check` surf, surfsave,
+tracks, surffilm, surftouch, hands-surf, `together-shots --only=surfroom`, lints preload, boot, quality, frame, reset, i18n.
+
+## 2026-12-24, 15:30Z: the night's fifteenth version on `test`: drift's first run and its veil, the surf's round D
+
+Joined at 5582b58d: drift d11a9590 and the surf's f9ac1548. CHECKS on it: verify 18 of 18 (check 1 cannot run, no emcc). check:filmed, surf,
+surfsolids, lists, achievements. minigames-check drive, drivering, drivetouch, drivewheel, driftbots, film, surf, surfsave, surffilm,
+surftouch, tracks, menu. together-shots surfroom, door, and drive, which failed once in a crowd (the filmed friend 4 m from where the
+film has them, at a few frames a second) and passed alone. check:drive passed 2654 on the drift's own branch before the join; a run
+here was stopped half way, with nothing red, to give the machine to verify, and is being run again by itself.
+
+LATENCY: as the two entries above say, less or level by proxies.

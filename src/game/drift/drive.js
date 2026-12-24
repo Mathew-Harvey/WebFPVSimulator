@@ -1330,6 +1330,9 @@ export class Drive {
     this.aid.free = this.mode === 'free';
     this.aid.reset();
     this.helped = false;
+    this.urged = {
+      ms: 0, bend: 0, gone: 0, over: false,
+    };
     this.passed = false;
     this.passedMs = 0;
     this.late = false;
@@ -1567,7 +1570,7 @@ export class Drive {
       const part = this.parts ? this.part() : 0;
       const T = this.tonight;
       mini({
-        game: 'drift', kind: 'run', track: C.id, mode: this.aided ? 'assist' : 'manual', total: v.total, grade: v.grade, spins: v.spins, hits: v.hits, pb, late: Boolean(this.late),
+        game: 'drift', kind: 'run', track: C.id, mode: this.aided ? 'assist' : 'manual', total: v.total, grade: v.grade, spins: v.spins, hits: v.hits, slide: v.best, pb, late: Boolean(this.late),
       });
       this.tonight = { best: T.part === part ? Math.max(T.best, v.total) : v.total, last: v.total, part, aided: this.aided };
       this.tellRoom();
@@ -2493,6 +2496,44 @@ export class Drive {
     this.show(dt / 1000, paused);
     if (this.lesson && this.ask) {
       this.teach(paused ? 0 : dt / 1000);
+    }
+    if (!paused) {
+      this.urge(dt);
+    }
+  }
+
+  /*
+   * NOBODY GOES ROUND WITHOUT A SLIDE. On Assisted the gas alone drives the
+   * road, gripping, and a first timer held it for three laps under a card that
+   * asked for the other thing, finished, and had not drifted. Two bends let go
+   * by with no slide yet, and each one after is called as it comes, in the
+   * middle of the screen: which way, and on what.
+   */
+  urge(dt) {
+    const U = this.urged;
+    if (this.state !== 'run' || this.prefs.help !== true || this.mode === 'free' || U.over) {
+      return;
+    }
+    const J = this.me.judge;
+    if (J.best >= 150 || J.pot >= 150) {
+      U.over = true;
+      return;
+    }
+    U.ms -= dt;
+    if (U.ms > 0) {
+      return;
+    }
+    U.ms = 100;
+    const bend = this.aid.bot.bendAt(this.me.car);
+    if (U.bend && !bend) {
+      U.gone += 1;
+    }
+    const came = bend && bend !== U.bend;
+    U.bend = bend;
+    if (came && U.gone >= 2 && !J.sliding) {
+      const who = handsNow(this.lesson || {}, this.hands.src, this.rig, this.hasTouch, !this.env.keyboard || this.env.keyboard());
+      const key = who === 'keys' || who === 'radio' ? tr(this.rig.word(bend > 0 ? 'right' : 'left', 'keys')) : '';
+      this.say(bend > 0 ? 'Steer right, now!' : 'Steer left, now!', key ? trf('Hold {0} and stay on the gas', key) : tr('Hold it over and stay on the gas'), 'good', 1500);
     }
   }
 

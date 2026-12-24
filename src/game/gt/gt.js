@@ -634,7 +634,7 @@ export class GtGame {
     };
     const clock = this.here && !this.here.race;
     const alone = { label: seat ? 'Get on the road' : (clock ? 'Drive' : 'Practice'), act: () => this.begin(true) };
-    const film = this.env.onFilm ? [{ label: this.here ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : [];
+    const film = this.env.onFilm ? [{ label: this.here ? 'Fly the quad' : 'Film it', act: () => this.env.onFilm() }] : [];
     /* the drift cars know these roads too (../drift/circuit.js) */
     if (this.env.swap) {
       /* but on the web only the drift game's own free place is theirs, so
@@ -2037,6 +2037,7 @@ export class GtGame {
         saveCup(null);
         this.garage();
       }] : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
+      quad: this.env.onFilm ? [this.here ? 'Fly the quad' : 'Film it', () => this.env.onFilm()] : null,
     });
     row.foot.classList.add('gt-acts');
     N.append(row.foot);

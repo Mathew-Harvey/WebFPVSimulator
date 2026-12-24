@@ -140,6 +140,11 @@ const CSS = `
 .gs .gs-foot.is-results .gs-more button { font-size: 13.5px; padding-inline: 3px; }
 @media (max-width: 480px) { .gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { gap: 6px; } .gs .gs-foot.is-results .gs-more button { font-size: 12px; padding-inline: 1px; } }
 @media (max-height: 480px) { .gs .gs-foot.is-results .gs-more button { font-size: 12px; } }
+/* another go and Film it, side by side: two thirds and a third */
+.gs .gs-foot.is-results .gs-first { grid-auto-flow: row; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.gs .gs-foot.is-results .gs-first button.gs-go { grid-column: auto; }
+.gs .gs-foot.is-results .gs-first button:not(.gs-go) { font: 900 italic 18px/1.1 var(--ui-font); }
+@media (max-width: 480px) { .gs .gs-foot.is-results .gs-first button.gs-go { font-size: 19px; } .gs .gs-foot.is-results .gs-first button:not(.gs-go) { font-size: 15px; } }
 /* a phone held upright: under the two buttons the shell keeps in the corner,
    which lay over the name of the place */
 @media (max-width: 640px) and (min-height: 481px) {
@@ -209,7 +214,7 @@ export function press(text, act, cls = '') {
 
 /* The same words in every game (docs/mini-games-pattern.md). */
 export const WORDS = Object.freeze({
-  setUp: 'Set up', film: 'Watch your film', list: 'Leaderboard', leave: 'Leave', quad: 'Film from a quad',
+  setUp: 'Set up', film: 'Watch your film', list: 'Leaderboard', leave: 'Leave', quad: 'Film it',
 });
 
 /*
@@ -218,6 +223,8 @@ export const WORDS = Object.freeze({
  * a way out on it, so what a player learned in one was no use in the next.
  *
  *   go    [the words, what it does]: the yellow one, another go
+ *   quad  [the words, what it does]: Film it, beside the yellow one, off the
+ *         wheel and onto the quad (the owner, 2026-12-24, who did not find it)
  *   setUp, film   what those two do; without a film there is no button
  *   extra [the words, what it does]: a button only one of them has, or none
  *   pedal true where a radio's pitch is the pedal, as padkeys.js has it
@@ -232,13 +239,17 @@ export const WORDS = Object.freeze({
  * keys and the pad once it is up.
  */
 export function resultActs(panel, {
-  go, setUp, film = null, extra = null, pedal = false,
+  go, setUp, film = null, extra = null, quad = null, pedal = false,
 }) {
   const first = make('div', 'gs-acts');
   const more = make('div', 'gs-acts gs-more');
   const again = press(tr(go[0]), go[1], 'gs-go');
   again.dataset.key = 'R';
   first.append(again);
+  if (quad) {
+    first.classList.add('gs-first');
+    first.append(press(tr(quad[0]), quad[1]));
+  }
   const room = Boolean(pageShell.room());
   const keys = { KeyR: again };
   const put = (text, code, letter, act) => {

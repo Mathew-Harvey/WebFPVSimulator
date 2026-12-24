@@ -4754,7 +4754,7 @@ async function sceneDownhill() {
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('the pause menu is a rider\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad', 'Next start'].every((x) => rows.includes(x)), rows.join(', '));
+    check('the pause menu is a rider\'s in a room', ['Start again', 'Camera', 'Help', 'Film it', 'Next start'].every((x) => rows.includes(x)), rows.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
     check('off the bike, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
@@ -5028,7 +5028,7 @@ async function sceneSurf(map = 'surf') {
     check('and a new one is called out', await page.until(`/Kite Runner: 8.8/.test(${R}.note)`, 20000).then(() => true, () => false), await page.evaluate(`${R}.note`));
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('the pause menu is a surfer\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad'].every((x) => rows.includes(x)) && !rows.includes('Waves'), rows.join(', '));
+    check('the pause menu is a surfer\'s in a room', ['Start again', 'Camera', 'Help', 'Film it'].every((x) => rows.includes(x)) && !rows.includes('Waves'), rows.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
     check('off the board, the friend hears a quad again', await until(() => hearing() && !them.me.ride, 20000));
@@ -5267,7 +5267,7 @@ async function sceneGt() {
     /* (the whole page: most of the race cars' rows are behind More) */
     const page1 = "(() => { const m = document.querySelector('.gs.is-setup .is-more button'); if (m && /^More/.test(m.textContent)) m.click(); const s = document.querySelector('.gs.is-setup'); return [...s.querySelectorAll('.gs-row > span'), ...s.querySelectorAll('.gs-acts button')].map((e) => e.textContent).join(', '); })()";
     const rows = await page.evaluate(page1);
-    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Controls, Driver\u2019s view, How to play, Get on the road, Drift cars, Leaderboard, Film from a quad, Leave', rows);
+    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Controls, Driver\u2019s view, How to play, Get on the road, Drift cars, Leaderboard, Film it, Leave', rows);
     await wait(700);
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));
@@ -5313,7 +5313,7 @@ async function sceneGt() {
     await wait(1500);
     check('the race does not stop for a menu', await page.evaluate(`(${R}).race.clock`) > at + 0.4);
     const pause = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('and the menu is a driver\'s, in a room', ['Camera', 'Help', 'Film from a quad'].every((x) => pause.includes(x)), pause.join(', '));
+    check('and the menu is a driver\'s, in a room', ['Camera', 'Help', 'Film it'].every((x) => pause.includes(x)), pause.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('resume'); return 1; })()");
     check('over the line, the table', await page.until(`(${R}).table === true`, 180000).then(() => true, () => false));
@@ -5770,7 +5770,7 @@ async function sceneRounds() {
       check(`${which}: with nobody else here yet, the yellow button puts the host on the road to practise`, await yes(host, `${R}.state === 'race' && ${R}.race.practice`, 8000) && /Nobody else is here yet/.test(await host.evaluate("(document.querySelector('#tg .toast') || {}).textContent || ''")));
     }
     await joinByCode(friend, code);
-    check(`${which}: the friend lands in the garage, with the choice to film`, await yes(friend, `Boolean(${R}) && ${R}.state === 'garage' && [...document.querySelectorAll('.gs button')].some((b) => b.textContent === 'Film from a quad')`, 90000));
+    check(`${which}: the friend lands in the garage, with the choice to film`, await yes(friend, `Boolean(${R}) && ${R}.state === 'garage' && [...document.querySelectorAll('.gs button')].some((b) => b.textContent === 'Film it')`, 90000));
     await wait(600);
     if (alone) {
       await host.tap('KeyG');

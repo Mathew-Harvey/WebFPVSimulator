@@ -83755,7 +83755,7 @@ Checked: `minigames-check` gt 61, gtload 39, gtshots 26, gthours 13, gttouch 34,
 Latency: none. The paint is drawn once at load, and the box is asked for when the page comes and when it goes: no draw and no pass more.
 The covers of the tracks still show the old paint, where no name can be read at their size.
 
-## 2026-12-24, 18:30Z: GT, night round G: the car moves on its springs where a player can see it, its tyres are louder again
+## 2026-12-24, 17:35Z: GT, night round G: the car moves on its springs where a player can see it, its tyres are louder again
 
 From the release thread's drive on the owner's machine: from 200 to 99 km/h the back of the car stayed where it was in every still, the tyres
 were 2.5 dB up in the whole game's sound and not four, and no words came for the wrong way.

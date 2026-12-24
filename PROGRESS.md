@@ -81965,3 +81965,7 @@ Every scene of `minigames-check` and of `together-shots` was run as well. The su
 sliding in on a slow machine; the check waits for them to stop now.
 
 LATENCY: none added. All of it is on the results, in the menus, in an idle turn after a lap or at a reset.
+
+**The owner's word on that rise.** Asked on 2026-12-24 at 03:12Z whether the solid roofs, rocks and cliffs at the surf spots may add under
+0.001 ms a frame right beside one, at four spots, timed without a graphics card, the owner answered at 04:01Z: "yes". It covers that rise
+and nothing else. Main is still on hold until all the mini games are complete and the owner says so.

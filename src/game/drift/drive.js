@@ -454,6 +454,18 @@ export class Drive {
     return this.trackList;
   }
 
+  /* Change track, from the pause or the results: the set up page with its
+   * track page over it, locked ones and their film among them. A room's road
+   * is the host's, and a player's own map has none of ours to offer. */
+  canChangeTrack() {
+    return !this.dh.own && !this.friends() && Boolean(this.env.toTrack && this.env.pickTrack);
+  }
+
+  changeTrack() {
+    this.toGarage();
+    this.pickTrack();
+  }
+
   /* The page they are picked on, over the garage. */
   async pickTrack() {
     const to = await this.env.pickTrack('drift', { at: this.track || this.dh.id, sheet: this.sheet });
@@ -1720,15 +1732,11 @@ export class Drive {
       line(`Filmed by ${[...this.take.by].join(', ')}`);
     }
     /* another road is one press from here, where Set up and its first row are two */
-    const other = !this.friends() && this.tracks().length > 1;
     this.acts = resultActs(N, {
       go,
       setUp: () => this.toGarage(),
       film: () => this.take.watch(),
-      extra: other ? ['Change track', () => {
-        this.toGarage();
-        this.pickTrack();
-      }] : null,
+      extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
     });
     N.append(two, this.acts.foot);
     N.hidden = false;

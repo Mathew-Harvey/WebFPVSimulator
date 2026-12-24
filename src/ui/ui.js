@@ -5336,6 +5336,11 @@ function groundExit(kind, room, roomsOn) {
   };
 }
 
+/* The row that picks another of a ground game's tracks (Ui.changeTrack). */
+function trackRowItem(kind) {
+  return { label: 'Change track', action: `track-${kind}`, note: 'Another of this game\'s tracks.' };
+}
+
 function groundItems(kind, room = false, now = null, exit = null, own = false) {
   const G = GROUND[kind];
   /* A car driven with something else has no use for the keys' own letters, and
@@ -5363,6 +5368,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
   return [
     row(room && G.againRoom ? 'Back on the road' : 'Start again', 'ride-restart', (room && G.againRoom) || G.again),
     row('Set up', 'ride-garage', (room && G.setUpRoom) || G.setUp),
+    ...(room ? [] : [row('Change track', 'ride-track', 'Another of this game\'s tracks.')]),
     exit,
     { label: 'While you play', section: true },
     row('Camera', 'ride-cam', room ? G.camRoom : G.cam),
@@ -5372,7 +5378,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
     /* B is a room's key: alone it is no key at all, and the row said it was */
     row(own ? 'Fly the quad' : 'Film from a quad', 'ride-stop', room ? `${G.stop} B does the same.` : G.stop),
-  ].filter((r) => r && (r.action !== 'ride-garage' || !now || now['ride-garage'] !== false));
+  ].filter((r) => r && ((r.action !== 'ride-garage' && r.action !== 'ride-track') || !now || now[r.action] !== false));
 }
 
 /*
@@ -5787,10 +5793,24 @@ function roomExitRows(r) {
   ];
 }
 
-function miniGamePauseItems(s, game, flightKey, roomsOn, quadRow = null) {
+/* A filming round that is over puts nothing in front of the pilot, so its
+ * table and its film are here (src/ui/drifthud.js). */
+function filmRows(done) {
+  if (!done) {
+    return [];
+  }
+  return [
+    { label: 'Results', value: done.line, action: 'fight-results', note: 'The round\'s table, over the flying. F does the same.' },
+    ...(done.film ? [{ label: 'Watch your film', action: 'fight-film' }] : []),
+  ];
+}
+
+function miniGamePauseItems(s, game, flightKey, roomsOn, quadRow = null, done = null, ground = []) {
   const g = MINI_GAME_PAUSE[game] || MINI_GAME_PAUSE.dogfight;
   return [
     { label: 'Resume', action: 'resume', primary: true },
+    ...filmRows(done),
+    ...ground,
     { label: `Restart the ${g.noun}`, action: 'restart' },
     { label: `Change the ${g.noun}`, action: 'fight-change', note: g.change },
     ...(g.extra || []),
@@ -6950,6 +6970,9 @@ export class Ui {
     this.dogfight = null;
     this.input = null;
     this.onFight = null;
+    /* A filming round's table and film, over for the pause (main.js). */
+    this.onFilmNow = null;
+    this.onFilm = null;
     /* The downhill courses' ride mode (src/game/ride.js): whether the
      * pilot is on a bike, whether they asked to be, and the shell's hand. */
     this.riding = false;
@@ -6960,6 +6983,8 @@ export class Ui {
     /* and it is a map a pilot made, with no battles on it to film: out of
      * the car is only back on the quad. */
     this.driveOwn = false;
+    /* see filmFrom */
+    this.filmOf = '';
     /* (a link may have asked already: linkedRide, above) */
     this.rideAsk = Boolean(this.rideAsk);
     this.onRide = null;
@@ -13012,6 +13037,7 @@ export class Ui {
         ...dogfightRoomItems(r),
         ...goatsRoomItems(r),
         ...infectedRoomItems(r),
+        ...(r.drift && !this.riding && this.onFilmNow ? filmRows(this.onFilmNow()) : []),
         ...driftRoomItems(r, s.map, this.riding, this.driveCars, this.onRideNow && this.onRideNow()),
         ...ballRoomItems(r),
         roomRow(r),
@@ -13044,7 +13070,12 @@ export class Ui {
       ];
     }
     if (this.screen === 'paused' && this.dogfight) {
-      return miniGamePauseItems(s, this.dogfight.game, this.flightModeKey(), this.roomsOn, this.quadSwapItem());
+      /* a filming round on a ground game's track has the wheel and the
+       * game's other tracks beside it, as the flight after it does */
+      const film = this.dogfight.game === 'drift';
+      const kind = film ? groundGame(s.map, this.driveCars) : '';
+      return miniGamePauseItems(s, this.dogfight.game, this.flightModeKey(), this.roomsOn, this.quadSwapItem(),
+        film && this.onFilmNow ? this.onFilmNow() : null, kind ? [...groundStart(kind), trackRowItem(kind)] : []);
     }
     if (this.screen === 'paused') {
       /* Resume is the button. The conditional Edit a copy that used to
@@ -13086,11 +13117,15 @@ export class Ui {
        */
       const stickRow = padTroubleItem(this.padInfo, this.stickPlatform);
       const trouble = stickRow ? { ...stickRow, action: 'stickhelp' } : null;
+      /* Filming a game on the ground, its tracks and its own way out stand
+       * where Change map (every map there is) and Quit to title would be. */
+      const filming = this.filmingGame();
       return [
         { label: 'Resume', action: 'resume', primary: true },
         { label: 'Restart run', action: 'restart' },
         ...groundStart(groundGame(s.map, this.driveCars)),
-        ...(this.changeMapItem() ? [this.changeMapItem()] : []),
+        ...(filming ? [trackRowItem(filming), groundExit(filming, false, this.roomsOn)] : []),
+        ...(!filming && this.changeMapItem() ? [this.changeMapItem()] : []),
         ...(builder ? [builder] : []),
         ...this.ghostItems(),
         ...(trouble ? [trouble] : []),
@@ -13165,7 +13200,7 @@ export class Ui {
            * right. The rows that still restart a run carry it themselves. */
           note: 'Your name, your radio, graphics and sound.',
         },
-        { label: 'Quit to title', action: 'title' },
+        ...(filming ? [] : [{ label: 'Quit to title', action: 'title' }]),
       ];
     }
     if (this.screen === 'results') {
@@ -15705,19 +15740,80 @@ export class Ui {
 
   /* The same page over a garage, which wants a track and nothing else. Null
    * for the one it had. */
-  async trackOver(game, { at = '', sheet }) {
+  async trackOver(game, { at = '', sheet = null, only = false }) {
     if (this.gameDooring || !this.nameDialog.hidden) {
       return null;
     }
     this.gameDooring = true;
     try {
       const pages = await import('./trackpage.js');
-      return await pages.askTrack(this, { letterHeading }, game, { at, riding: sheet });
+      return await pages.askTrack(this, { letterHeading }, game, { at, riding: sheet, only });
     } catch (e) {
       console.warn('garage: the track page did not load', e);
       return null;
     } finally {
       this.gameDooring = false;
+    }
+  }
+
+  /*
+   * THE GROUND GAME THIS FLIGHT IS FILMING, or ''. The owner, 2026-12-24:
+   * "a way to return to the change map, but it should be the maps assocaited
+   * with tha tmini game only then anoher menu to leave the mini game". Set
+   * where a pilot leaves the wheel for the quad (or a filming round for flying
+   * alone), and only true while that game's track is the map that is up, so a
+   * map picked from anywhere else is an ordinary flight again.
+   */
+  /* The ground game of the map a game's room is on, or ''. */
+  roomGround() {
+    return groundGame(this.settings.map, this.driveCars);
+  }
+
+  filmFrom() {
+    this.filmOf = groundGame(this.settings.map, this.driveCars);
+  }
+
+  filmingGame() {
+    return this.filmOf && this.filmOf === groundGame(this.settings.map, this.driveCars) ? this.filmOf : '';
+  }
+
+  /*
+   * CHANGE TRACK, from any pause in a game on the ground: that game's tracks
+   * and no others. At the wheel it is the game's own set up page with its
+   * track page over it (src/main.js onRide 'track'). On the quad it is that
+   * track page over the pause, and Back is the pause as it was.
+   */
+  async changeTrack(kind) {
+    const game = kind === 'gt' ? 'car' : kind;
+    if (this.riding && !this.roomInfo) {
+      this.act('resume');
+      if (this.onRide) {
+        this.onRide('track');
+      }
+      return;
+    }
+    const to = await this.trackOver(game, { at: this.settings.map, only: true });
+    if (!to || (this.screen !== 'paused' && this.screen !== 'flight')) {
+      return;
+    }
+    if (to.map === this.settings.map) {
+      this.act('resume');
+      return;
+    }
+    if (this.roomInfo) {
+      /* a room moves by a vote of everybody in it (together.js proposeMove) */
+      if (this.onFlyTogether) {
+        this.onFlyTogether({
+          map: to.map, name: mapById(to.map).name, way: 'freestyle', whoop: this.settings.airframe === 'whoop65', move: true,
+        });
+      }
+      return;
+    }
+    this.mode = 'freestyle';
+    this.rideAsk = false;
+    this.seatMap(to.map);
+    if (this.onFlySeated) {
+      this.onFlySeated();
     }
   }
 
@@ -17620,6 +17716,8 @@ export class Ui {
   }
 
   pickerAction(id, entry, ev) {
+    /* a map picked is a new choice: see filmFrom */
+    this.filmOf = '';
     if (this.onUiSound) {
       this.onUiSound('select');
     }
@@ -18108,7 +18206,19 @@ export class Ui {
 
   /* The pause rows of a dogfight, and the results' Change the fight. */
   async fightAction(action) {
+    /* the table comes over the flying, so the menu goes first */
+    if (action === 'fight-results' || action === 'fight-film') {
+      this.act('resume');
+      if (this.onFilm) {
+        this.onFilm(action === 'fight-film' ? 'film' : 'results');
+      }
+      return;
+    }
     if (action === 'fight-leave') {
+      /* flying on alone on a ground game's track is still that game */
+      if (this.dogfight && this.dogfight.game === 'drift') {
+        this.filmFrom();
+      }
       this.dogfight = null;
       if (this.onFight) {
         this.onFight('leave');
@@ -18146,6 +18256,12 @@ export class Ui {
   }
 
   pickRoomWorld(way, { move = false, game = '', page = '' } = {}) {
+    /* a ground game's room moves among that game's tracks only */
+    const tracks = move && this.roomInfo && this.roomInfo.drift ? this.roomGround() : '';
+    if (tracks) {
+      this.changeTrack(tracks);
+      return;
+    }
     const shelf = { freestyle: 'maps', '5inch': 'five', whoop: 'whoop' }[way] || 'maps';
     this.mapGamePick = false;
     /* move: the host of a room taking it to another map, from the pause
@@ -26151,7 +26267,17 @@ export class Ui {
       this.playMapGame('moto', action.endsWith('-room'));
       return;
     }
+    if (action === 'ride-track' || action.startsWith('track-')) {
+      this.changeTrack(action === 'ride-track' ? groundGame(this.settings.map, this.driveCars) || 'bike' : action.slice(6));
+      return;
+    }
     if (action.startsWith('ride-')) {
+      /* out of the seat and onto the quad: still this game */
+      if (action === 'ride-stop') {
+        this.filmFrom();
+      } else if (action === 'ride-start') {
+        this.filmOf = '';
+      }
       if (this.onRide) {
         this.onRide(action.slice(5));
       }
@@ -27126,9 +27252,13 @@ export class Ui {
     /* (and out of a car, off a bike or a board: a friend's link, Try again and
      * the pause of a map all put a rider on one without that page) */
     const ridden = Boolean(this.riding && this.ridingCard);
+    const filmed = !ridden && Boolean(this.filmingGame() && this.ridingCard);
     const fromGame = action === 'title' && (from === 'paused' || from === 'flight' || from === 'results')
-      && this.roomsOn && (Boolean(this.dogfight) || Boolean(this.quitToGames) || ridden
+      && this.roomsOn && (Boolean(this.dogfight) || Boolean(this.quitToGames) || ridden || filmed
         || (this.gatePage === 'games' && Boolean(this.gameLast)));
+    if (action === 'title') {
+      this.filmOf = '';
+    }
     if (action === 'title' && this.dogfight && (from === 'paused' || from === 'flight' || from === 'results')) {
       this.dogfight = null;
       this.fightArmed = false;
@@ -27143,7 +27273,7 @@ export class Ui {
       this.mode = null;
       this.craftGate = true;
       this.gatePage = 'games';
-      if (ridden) {
+      if (ridden || filmed) {
         this.gameLast = this.ridingCard;
       }
       this.gateTurn = 'back';

@@ -95,6 +95,10 @@ const CSS = `
 .gs-more { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
 .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gs:is(.is-wide, .is-two) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* The results of all four games are one row of four under the go button,
+   wherever there is the width for it: a second row of two pushed what the run
+   had to say off the bottom of a short window */
+@media (min-width: 481px) { .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .gs-foot.is-results .gs-more button { font-size: 13.5px; padding-inline: 3px; } }
 .gs-foot:has(+ .gs-keys) { padding-bottom: 12px; } .gs-foot + .gs-keys { margin: 0 0 18px; }
 .gs-foot button::after { display: inline-block; margin-left: 8px; padding: 2px 5px; font: 900 11px/1.1 var(--ui-font); font-style: normal; vertical-align: 1px; color: var(--cream); background: var(--i); }
 @media (hover: hover) { .gs:not(.is-padded) .gs-foot button[data-key]::after { content: attr(data-key); } }
@@ -254,7 +258,7 @@ export function resultActs(panel, {
   leave.dataset.key = 'Esc';
   leave.dataset.pad = padFaces(standardPad()).b;
   leave.hidden = !pageShell.leave;
-  const foot = make('div', 'gs-foot');
+  const foot = make('div', 'gs-foot is-results');
   foot.append(first, more);
   return {
     foot,

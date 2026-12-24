@@ -2284,8 +2284,6 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     return view && view.filmGame ? view.filmGame.film.view() : null;
   };
-  /* The take's card is a button for a pilot with no R key. */
-  ui.filmHud.onReset = () => reset();
   window.__filmCut = () => {
     if (view && view.filmGame && view.filmGame.film.running) {
       view.filmGame.film.finish(simTimeMs, 'cut');
@@ -3223,6 +3221,7 @@ export async function boot({ loading, bootStart, mapId }) {
           }
         },
         onChange: () => ui.act('fight-change'),
+        onChangeTrack: () => ui.changeTrack(ui.roomGround()),
         onWatch: () => reelStart(),
         /* A room's Leave leaves the room, back on the Mini games page, as
          * its pause's Quit to title does. */
@@ -3232,6 +3231,7 @@ export async function boot({ loading, bootStart, mapId }) {
     fightHud = fightHuds[kind];
     fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame && !rideFilm()) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
     fightExtra.film = () => Boolean(filmTape && filmTape.ms > 3000 && view && filmTape.bikes === (view.downhill && view.downhill.bikes));
+    fightExtra.tracks = () => fightKind === 'drift' && Boolean(ui.roomGround());
     fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
     fightFor = view;
     fightBest = readFightBest();
@@ -3723,8 +3723,10 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     }
     /* After the table's time a solo fight starts its next round, and a
-     * room's table is put away: its next round is the host's to start. */
-    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS && !rideFilm()) {
+     * room's table is put away: its next round is the host's to start. Not
+     * the filming rounds: theirs waits for the pilot, who may be flying on
+     * and filming nothing (src/ui/drifthud.js). */
+    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS && !rideFilm() && fightKind !== 'drift') {
       fightNewRound();
     }
     const t = feedFraction(ahead);
@@ -5431,6 +5433,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * is loaded: true when the shell could (ui.flyRoomWorld). */
     flyWorld: (map, craft) => ui.flyRoomWorld(map, craft),
     pickWorld: (way, opts) => ui.pickRoomWorld(way, opts),
+    roomGround: () => ui.roomGround(),
     pickDone: () => ui.endMovePick(),
     gameBack: () => ui.leaveMapGamePick(),
     /* The look editor closed: the front screen's pilot panel shows it. */
@@ -12418,6 +12421,11 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.key(code);
       return;
     }
+    /* F opens the table of a filming round that is over, and puts it away. */
+    if (code === 'KeyF' && ui.screen === 'flight' && filmRoundHud()) {
+      filmRoundHud().toggleResults();
+      return;
+    }
     /* Flight only keys. */
     if (code === 'KeyR') {
       /* Reset to Last gate, when the pilot picked it: see retryFromGate.
@@ -13051,7 +13059,10 @@ export async function boot({ loading, bootStart, mapId }) {
             ui.handleKey(code, false);
           }
         },
-        onFilm: () => rideStop(),
+        onFilm: () => {
+          ui.filmFrom();
+          rideStop();
+        },
         /* another kind of car on the same road: this one is got out of and
          * the other is there to be set up */
         swap: (wheels) => {
@@ -13178,6 +13189,23 @@ export async function boot({ loading, bootStart, mapId }) {
       },
     });
   }
+  /* The filming round's table, while there is one to open. */
+  function filmRoundHud() {
+    return fightKind === 'drift' && fightGame && fightHud && fightHud.isOver && fightHud.isOver(fightGame) ? fightHud : null;
+  }
+  /* What the pause says of it: the line, and whether there is a film. */
+  ui.onFilmNow = () => {
+    const hud = filmRoundHud();
+    const sum = hud && hud.summary(fightGame);
+    return sum ? { line: sum.line, film: Boolean(fightExtra.film && fightExtra.film()) } : null;
+  };
+  ui.onFilm = (what) => {
+    if (what === 'film') {
+      reelStart();
+    } else if (filmRoundHud()) {
+      filmRoundHud().openResults();
+    }
+  };
   ui.onRide = (what) => {
     if (what === 'start') {
       rideStart();
@@ -13191,6 +13219,8 @@ export async function boot({ loading, bootStart, mapId }) {
       } else if (rideGame.garage) {
         rideGame.garage();
       }
+    } else if (rideGame && what === 'track' && rideGame.changeTrack) {
+      rideGame.changeTrack();
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
     } else if (rideGame && what === 'controls' && rideGame.controls) {
@@ -13225,6 +13255,9 @@ export async function boot({ loading, bootStart, mapId }) {
     /* the letters its lines name, where they have been moved */
     on: rideGame.rig ? rideGame.rig.pauseKeys() : null,
     'ride-garage': rideGame.setUp || rideGame.garage ? '' : false,
+    /* Change track, where there is another to go to: not on a player's own
+     * road or in a cup, and a room's is the host's (together.js). */
+    'ride-track': rideGame.canChangeTrack && rideGame.canChangeTrack() ? '' : false,
   };
   /* A bot's quad this page flies, to the ride as one more camera: its lens
    * is its nose, so a turn from its forward and up is all there is. */
@@ -16530,6 +16563,15 @@ export async function boot({ loading, bootStart, mapId }) {
          * (syncScoreVisible in src/ui/ui.js, Infected's points are the
          * game's strip), so it promises no count it will not show. */
         second = '\nNo clock and no gates. Fly the whole school.';
+      } else if (race.freestyle && ui.filmingGame()) {
+        /* Out of the seat to film a ground game: how to get back in, in the
+         * words the pause has, and not a freestyle promise. */
+        second = `\n${{
+          gt: 'Chase the cars, or pause and pick Race it yourself.',
+          drift: 'Chase the cars, or pause and pick Drive it yourself.',
+          bike: 'Chase the riders, or pause and pick Ride it yourself.',
+          surf: 'Chase the surfers, or pause and pick Surf it yourself.',
+        }[ui.filmingGame()]}`;
       } else if (race.freestyle && view.downhill && view.downhill.flyTip) {
         second = `\n${view.downhill.flyTip(Boolean(touch) && !input.firstGamepad())}`;
       } else if (race.freestyle) {

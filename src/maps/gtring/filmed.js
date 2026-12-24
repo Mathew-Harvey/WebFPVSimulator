@@ -37,6 +37,14 @@ import { CAR, FIELD } from './movers.js';
 export const HZ = 5;
 const SPAN = 1000 / HZ;
 const UNIT = [100, 100, 2000, 2000];
+/* What a touch does to a car on its springs: it is rocked at the rate they
+ * have, 1/s, so far for each m/s of the hit across it and along it, and is
+ * still again by GONE, ms. */
+const ROCK = 13;
+const FADES = 3.2;
+const SWAY = 0.022;
+const NOD = 0.008;
+const GONE = 1500;
 
 /* `log` is a list of [x, z, hx, hz] for each car. What is kept is how far each
  * number is from where the two before it were taking it, which is nearly
@@ -184,11 +192,45 @@ export function filmedOf(data, slots) {
     return o;
   }
 
+  /* THE TOUCHES in it, by who was in them: how far a car is rocked by the last
+   * of its own, over to its right and nose up, radians, from the hit's own
+   * speed and side. Read off the clock like the rest, so it is the same on
+   * every page and costs a look at a list of three. `hard` is the hit's, while
+   * it is new. */
+  const mine = cars.map(({ slot }) => (data.hits || []).filter((h) => h[1] === slot || h[2] === slot)
+    .map(([t, a, , hard, , , , nx, nz]) => ({ t, hard, nx: a === slot ? nx : -nx, nz: a === slot ? nz : -nz })));
+  const knock = { sway: 0, nod: 0, hard: 0, age: 0 };
+  function knocked(slot, clock, hx, hz) {
+    knock.sway = 0;
+    knock.nod = 0;
+    knock.hard = 0;
+    const L = mine[slot];
+    if (L) {
+      for (let i = 0; i < L.length; i += 1) {
+        const h = L[i];
+        let age = (clock - h.t) % loop;
+        age = age < 0 ? age + loop : age;
+        if (age < GONE) {
+          const t = age / 1000;
+          const w = h.hard * Math.exp(-FADES * t) * Math.sin(ROCK * t) * (1 - age / GONE);
+          knock.sway += w * SWAY * (h.nz * hx - h.nx * hz);
+          knock.nod += w * NOD * (h.nx * hx + h.nz * hz);
+          if (age < 260 && h.hard > knock.hard) {
+            knock.hard = h.hard;
+            knock.age = age;
+          }
+        }
+      }
+    }
+    return knock;
+  }
+
   const boxes = boxesOf(cars, pose, slots);
   return {
     ...boxes,
     loop,
     hits: data.hits,
+    knocked,
     /* Put away, all of them, while somebody from the room is driving here:
      * their own page has none of these, so their car went through them. */
     away: false,

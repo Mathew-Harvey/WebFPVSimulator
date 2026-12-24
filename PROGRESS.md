@@ -82603,3 +82603,49 @@ LATENCY, by proxy, no GPU here, the same four moments: High 0.06 to 0.09 screens
 Yamagiri was driven top to bottom with the pictures looked at: a survey tool of this thread's had shown places under the hill, and the tool was wrong, not the road.
 
 CHECKS on this tree: check:filmed 35, lint:preload, minigames-check drive 58, drivetouch 18, drivecircuit 17, fit 11, gt 60, gtfilm 27, all passed. The rest were not run again: only the smoke's shader and two sizes in the drift page changed since they passed. verify not run.
+
+## 2026-12-24: the race car, a fourth round: hands, a head, fewer cards, and a trap in the car's own sums
+
+The owner, 09:29Z: "keep refining the animation and movement and graphics make it perfect". Filmed, looked at, put right, and
+looked at again, with what the release thread found on his PC.
+
+- **Hands** (`src/car/wheelhands.js`). They slid off the wheel past about seventy degrees. Now one at a time lets go and takes a new
+  hold, the elbows follow, and a forefinger pulls the paddle at each change of gear.
+- **A head on a neck** (`src/car/neck.js`). The seat view had three sways of its own. It is one spring now, moved by what the car
+  really does: brakes, bends, kerbs and hits. A 5 m/s knock moves it 5 to 6 cm and it is over in half a second.
+- **Mirror.** A large one over the middle of the glass, read in the same way as the small ones. Legs, boots and pedals below.
+- **Said once.** From the seat the speed, gear, revs and pedals are the wheel's to show and are off the glass.
+- **Fewer cards.** The running order is six rows, the leader and those round you. The lesson's card goes after
+  eight seconds, by the drift thread's change to `src/game/lesson.js`; one of this round's own did the same and was dropped for it. On 1440p and 4K screens the race's display is drawn larger; it was a quarter of the size.
+- **Chase view.** With a car on one's tail, and on every grid, its bonnet filled the foot of the picture. The lens comes in and up.
+- **The freeze on his PC**, 182 ms once a run: the speed lines were a cone gradient of 220 of the screen's width behind a mask, first
+  painted in the race. They are a small picture now, and what is first shown mid race is painted once on the grid, too faint to
+  see. That this was the cause is a guess until it is timed there again.
+- **Filmed cars that touch** rock on their springs, brake, and are heard from the quad, by the recorded hit. No sparks or dents: they
+  would be a draw more in flight.
+- **Pits** have team colours, painted floors, lights, boards and crews. **Faces**: the beards were stripes, which is hatching.
+
+THE TRAP, found by timing against the last hand over. `CarModel.step` looked up `s.boost.from` through the spec, half the cars
+have no blower, and Chrome's compiler could take that look up for one it knew nothing of: it threw the step away and made it again,
+over and over, and every car in the race cost seven times the time (0.25 to 0.75 ms of script a frame for twelve). It was in the
+code before, and which race it struck was chance: this round's hands made it strike at five circuits from the seat. The numbers
+are now on the car, put there by `setSpec`. Seven cars over 40000 steps are the same to the last bit in both, so no line, time or
+film changes. `check:gt` reads the step for it.
+
+Counted for the PC's fifth point, seat against chase on Low: the same passes at the same size, 83 draws a frame against 69. So 10.7 ms
+against 4.6 there is not passes; most likely the card had clocked down. To be read again there.
+
+Joined with the drift thread's 688385f3 at the end: its see through smoke is this game's too and was looked at here, and the cockpit's
+pens and shapes are now the shared `src/car/inkkit.js`, 300 lines fewer in `cockpit.js` and `cockart.js`, with the sheet and every
+shape the same to the byte on Low and High.
+
+What went wrong: a first go at the hands lifted an arm over the glass and let two hands meet on one grip; both were caught by checks and
+the moves changed, not the limits. The first timing pass of this round was read as noise, and was not.
+
+CHECKS: `check:gt` on all nine circuits, `check:carrig` 212, `check:feel` 164, `check:carcrash` 36, `bench:gt` 103; minigames-check gt,
+gtwheel, gtfilm, gthours, gtload, gttrack, gtquad, gtcup, gtsound, gttouch, gtcrash, fit, scale, lesson-gt, lesson-gt-touch, getin-dhsteps,
+getin-gtring, ride; lint:preload, lint:i18n; `npm run verify` 18 of 18, with check 1 not run, there being no compiler here.
+
+LATENCY, by proxies, no graphics card here. Quad flight: no draw more; pits and crews add about 9000 triangles of 800000 on High at a
+circuit, beside the pits. Racing: a frame of script 0.25 ms before and after. While a hand moves on the wheel, some 6 frames in
+100 on a twisty track, 0.04 ms more. The cabin is six draws as it was. The trap's half millisecond is gone from every game with these cars.

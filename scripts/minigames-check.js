@@ -4275,6 +4275,11 @@ async function sceneGtShots() {
     /* a best lap says by how much, and what is counted from it waits */
     const gap = await ev(`${GR} r.race.phase = 'race'; r.best = { t: 90, splits: [30, 60], by: [1, 2] }; r.lapGhost = []; r.marks = [1, 2]; r.player.lap = 2; r.player.lapStart = r.race.clock; r.hud.deltaMs = 0; r.race.events.push({ kind: 'lap', car: r.player, n: 1, time: 85, ok: true, splits: [28, 56] }); const out = []; for (let i = 0; i < 40; i += 1) { window.__go(1000 / 60, null, false); if (i % 13 === 12) { await new Promise((q) => setTimeout(q, 260)); out.push(document.querySelector('.gt-delta').textContent); } } return out;`);
     check('the gap to the last best stays to be read', gap.length === 3 && gap.every((q) => /5\.00/.test(q)), gap.join(' '));
+    /* a word about steering is for the road, not for the sand by a wall */
+    const word2 = await ev(`${GR} const m = r.player.model; const R = r.R; const n = (r.player.at.i + 40) % R.n; const tell = r.hud.tell; const said = []; r.hud.tell = (t) => said.push(t); r.driving = true; r.race.phase = 'race'; Object.defineProperty(r.wheel, 'alone', { configurable: true, get: () => 1, set: () => {} });
+      const at = (d, v) => { r.steerSaid = true; m.reset({ x: R.x[n] - R.hz[n] * d, z: R.z[n] + R.hx[n] * d, hx: R.hx[n], hz: R.hz[n], speed: v }); window.__go(1000 / 60, null, false); r.steerSaid = false; said.length = 0; for (let i = 0; i < 2; i += 1) window.__go(1000 / 60, null, false); return said.some((q) => /Steer into/.test(q)); };
+      const out = [at(0, 30), at(R.half[n] + 4, 30), at(0, 4)]; r.hud.tell = tell; delete r.wheel.alone; r.wheel.alone = 0; return out;`);
+    check('to steer into the bends is said to a car on the road and going, not to one in the sand', word2.join() === 'true,false,false', word2.join());
     for (const [next, level, place, said] of [[1, 3, 9, 'Slower rivalsClub'], [1, 3, 4, ''], [4, 3, 3, 'Quicker rivalsNational'], [4, 3, 10, ''], [3, 3, 1, ''], [-1, 3, 1, '']]) {
       const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; r.result = { place: ${place}, list: { length: 12 } }; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
       check(`${place} of 12 at ${level} that says ${next} is offered ${said || 'nobody else'}`, b === said, b);
@@ -4431,6 +4436,14 @@ async function sceneGtCrash() {
         let lit = 0; let off = 0; for (let i = 0; i < one.length; i += 4) { const a = one[i] + one[i + 1] + one[i + 2]; const b = two[i] + two[i + 1] + two[i + 2]; if (b > 60) { lit += 1; if (Math.abs(a - b) > 90) off += 1; } }
         home.add(c.root); w.dispose(); return { posts, left, order: order.slice(0, 2).join(), lit, off };`);
       check('the picture a scrape is sent with has the car in its paint', sent.posts > 0 && sent.left === sent.posts - 1 && sent.order === 'bit,car' && sent.lit > 1500 && sent.off < sent.lit * 0.05, JSON.stringify(sent));
+      /* and it goes on the paint, whatever the renderer had in its hand */
+      const onto = await ev(`const T = await import('three'); const c = window.__car(); const w = new T.WebGLRenderer({ antialias: false }); w.setSize(320, 180, false); const g = w.getContext();
+        while (c.dents.post.length) c.dents.send(w); c.bump({ x: -2.2, z: -0.5, nx: 1, nz: 0, hard: 2, scrape: 12 }); const posts = c.dents.post.length;
+        w.initTexture(c.map); const tex = w.properties.get(c.map).__webglTexture; const up = g.texSubImage2D.bind(g); let on = 0; let off = 0;
+        g.texSubImage2D = (...a) => { if (g.getParameter(g.TEXTURE_BINDING_2D) === tex) on += 1; else off += 1; return up(...a); };
+        while (c.dents.post.length) { w.state.bindTexture(g.TEXTURE_2D, tex, g.TEXTURE0); w.state.activeTexture(g.TEXTURE3); c.dents.send(w); }
+        const bad = g.getError(); w.dispose(); return { posts, on, off, bad };`);
+      check('and every scrape goes on the paint, none beside it', onto.posts > 0 && onto.on === onto.posts * 4 && onto.off === 0 && onto.bad === 0, JSON.stringify(onto));
       const side = await ev("return [window.__hit({ x: 0.3, z: 1, nx: 0, nz: -1, hard: 4, scrape: 30 }), window.__hit({ x: -2.2, z: 0.6, nx: 1, nz: 0, hard: 5, scrape: 0 }), window.__car().dents.parts.wing, window.__hit({ x: -2.2, z: -0.4, nx: 1, nz: 0, hard: 5, scrape: 0 })];");
       check('a mirror goes with a knock on its own side', side[0].join() === 'mirrorR', JSON.stringify(side));
       check('a wing hangs after one from behind, and is gone after another', side[1].length === 0 && side[2] === 1 && side[3].join() === 'wing');
@@ -4519,6 +4532,19 @@ async function sceneGtLoad() {
         return Boolean(dome && heaps && heaps.visible && heaps.parent.visible) && [dome.renderOrder, heaps.renderOrder];`) : null;
       stood('what stands still is where it is drawn', up ? await asks(page).ev(STILL) : null);
       check('its clouds are drawn after its sky', Boolean(sky) && sky[1] > sky[0], JSON.stringify(sky));
+      /* and no more of them than the lens is on: all the way round, they were
+       * one triangle in six on Low */
+      const some = up ? await asks(page).ev(`let o = null; window.__mapScene().traverse((q) => { if (q.name === 'comicCumulus') o = q; }); const { PerspectiveCamera, Vector3 } = await import('three');
+        const { starts, heaps } = o.userData.puffs; const ix = o.geometry.index.array; const P = o.geometry.attributes.position; const v = new Vector3();
+        const cam = new PerspectiveCamera(60, 16 / 9, 0.1, 9000); const was = { ...o.geometry.drawRange }; let least = 1; let lost = 0; const [x, y, z] = o.matrixWorld.elements.slice(12, 15);
+        for (let k = 0; k < 6; k += 1) {
+          cam.position.set(x, y, z); cam.lookAt(x + Math.cos(k * 1.047) * 9, y + 2, z + Math.sin(k * 1.047) * 9); cam.updateMatrixWorld(true);
+          const seen = new Set(); for (let i = 0; i < heaps.length; i += 1) for (let n = starts[i]; n < starts[i + 1] && !seen.has(heaps[i]); n += 7) { v.fromBufferAttribute(P, ix[n]).applyMatrix4(o.matrixWorld).project(cam); if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) seen.add(heaps[i]); }
+          const all = new Set(heaps).size; least = Math.min(least, seen.size / all);
+          o.geometry.drawRange.count = -5; o.onBeforeRender({ info: { render: { frame: 0 } } }, null, cam); if (seen.size && o.geometry.drawRange.count <= 0) lost += 1; if (o.geometry.drawRange.count >= ix.length) lost += 1;
+        }
+        Object.assign(o.geometry.drawRange, was); return { least, lost };`) : null;
+      check('and only those the lens is on', Boolean(some) && some.lost === 0 && some.least > 0 && some.least < 0.5, JSON.stringify(some));
     } finally {
       await page.close();
     }

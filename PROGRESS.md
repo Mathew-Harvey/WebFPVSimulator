@@ -84185,3 +84185,21 @@ main thread's whole work 2.74 to 2.24 ms at Ryujin Point (three runs before, two
 
 Checked: `minigames-check` menu, frontdoor, goats, ribbon, dogfight, touch, fit, surffilm (one line of surffilm, a wait of three seconds, ran
 out with two browsers up and passed alone), lints boot 11, preload, quality, frame, reset, i18n. `npm run verify` was not run.
+
+## 2026-12-24, 18:58Z: GT, night round L: scrapes that never arrived, the mountain over the first bend, and half a sky not drawn
+
+- SCRAPES WENT MISSING. The paint of a car that is hit is sent up a patch at a time (`src/car/dents.js` send). When the renderer had that paint in
+  its first place already it left its hand on whatever other place it last used, so the patch went into another picture, or nowhere with a warning
+  nobody read. The hand is put on the first place before anything is asked. The drift cars have the same file, so theirs are mended too. The new
+  check in `minigames-check` gtcrash counts where every patch goes: none of 4 on the paint on the base, all now.
+- A RACE WITH FOUR HARD HITS, A CHANGE OF SEAT AND THE FILM on all nine circuits, at High and Medium, to hear what the card complains of: nothing now.
+- RYUSEI'S MOUNTAIN was the very colour of the clouds behind it from the first bend, haze and cloud both cream with the sun behind. The air there is a
+  little clearer (fog far 1.7 to 2.5 of the track's own, `SKIES.gtring`): rock is rock, and still pale.
+- "STEER INTO THE BENDS YOURSELF" was said to somebody who had just hit a wall. It waits until the car is on the road and going.
+- CLOUDS go all the way round the sky and all of them were drawn: 32 of about 200 thousand triangles on Low. Only the heaps in view are now, with the
+  surf's own `skyInView`. The same picture with all of them and with those in view, six headings on three circuits: not a pixel of sky differs.
+
+Latency: down a little on every setting: about 26 thousand triangles fewer a frame on Low and 30 on High, no draw more but a run or two within one. A
+proxy, no GPU here. The rest is none: one word to the card per scrape sent, two comparisons in the tip.
+Checked on the tree joined with the release branch: `minigames-check` gtcrash (one new), gtshots (one new), gtload (one new on eleven tracks), gthours,
+gtfilm, gtquad, drive, `lint:preload`. Not run: `npm run verify`.

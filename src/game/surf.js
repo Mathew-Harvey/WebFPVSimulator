@@ -305,6 +305,10 @@ const RIVALS = [0.78, 0.94, 1.08];
 const METER_FROM = -3.6;
 const METER_TO = 2.9;
 const SHUTS = 2.35;
+/* Where the wave only crumbles: from where being chased is paid for, and where
+ * the white water has them. */
+const RUN_FROM = -0.1;
+const CATCHES = 0.5;
 /* A key held since before the wave is a key pressed after this long, s. */
 const MEANT_S = 1.5;
 /* What a frame behind the set up page gives to working out who is out there. */
@@ -514,8 +518,16 @@ export class Surf {
     /* where the lip is, against the surfer: the one thing to steer by */
     const meter = el('div', 'surf-meter');
     const share = (a, b) => `${((b - a) / (METER_TO - METER_FROM)) * 100}%`;
-    for (const [w, from, to] of [['Shoulder', METER_FROM, -1.2], ['Pocket', -1.2, 0.35], ['Barrel', 0.35, SHUTS], ['Shut', SHUTS, METER_TO]]) {
-      const part = el('span', '', w);
+    /* and over again for a part of the wave that only crumbles: there is no
+     * barrel to be behind the lip in there, and what is paid for is how close
+     * in front of the white water they are. Said to be a barrel, it was where
+     * they were caught. */
+    for (const [w, from, to, cls] of [
+      ['Shoulder', METER_FROM, -1.2, 'is-a'],
+      ['Pocket', -1.2, 0.35, 'is-b is-pit'], ['Barrel', 0.35, SHUTS, 'is-c is-pit'], ['Shut', SHUTS, METER_TO, 'is-d is-pit'],
+      ['Pocket', -1.2, RUN_FROM, 'is-b is-soft'], ['', RUN_FROM, CATCHES, 'is-c is-soft'], ['White water', CATCHES, METER_TO, 'is-d is-soft'],
+    ]) {
+      const part = el('span', cls, w);
       part.style.width = share(from, to);
       meter.append(part);
     }
@@ -1104,7 +1116,7 @@ export class Surf {
       row(tr('Nothing yet'), '');
     }
     if (lost >= 0.3) {
-      row(tr('Lost on repeats'), `-${mark(lost)}`, 'is-lost');
+      row(tr('Lost on repeats'), mark(lost), 'is-lost');
     }
     /* somebody who has just come off is told why, over this, and one thing
      * at a time is enough */
@@ -2154,7 +2166,7 @@ export class Surf {
       this.pumpMs -= dtMs;
       if (!this.lesson.over) {
         const m = this.model;
-        if (this.lesson.look(dt, m, m.brk.lineAt(m.k, m.z + 24)[2], this.did)) {
+        if (this.lesson.look(dt, m, m.brk.lineAt(m.k, m.z + 24)[2], this.did, st)) {
           this.learnt();
           if (this.sound) {
             this.sound.event('tick');
@@ -2475,6 +2487,11 @@ export class Surf {
       }
       if (row.flips) {
         this.did.push('flip');
+      }
+      /* down the face and called for it: asked to drop down it next, from the
+       * bottom, is what the lesson did for three waves at the tallest spots */
+      if (row.kind === 'drop') {
+        this.did.push('down');
       }
       plus += row.plus;
       if (!top || row.plus > top.plus) {
@@ -3457,7 +3474,12 @@ export class Surf {
     flag('hot', H.meter, 'is-hot', m.tube > 0 && m.ph < SHUTS - 0.5 && !(m.due > 0.3));
     /* coming down on them, or about to shut on them, or in a barrel that is
      * about to end with them in it, which is not to be seen from in there */
-    flag('now', H.meter, 'is-now', m.tube > 0 ? m.ph >= SHUTS - 0.5 || m.due > 0.3 : m.ph >= 0.25);
+    if (this.state === 'tow' || this.state === 'ride') {
+      const pit = m.brk.lineAt(m.k, m.z + 8)[2];
+      this.soft = m.tube > 0 ? false : (this.soft ? pit < 0.55 : pit < 0.35);
+    }
+    flag('soft', H.meter, 'is-soft', Boolean(this.soft));
+    flag('now', H.meter, 'is-now', m.tube > 0 ? m.ph >= SHUTS - 0.5 || m.due > 0.3 : m.ph >= (this.soft ? 0.4 : 0.25));
     /* the white water that wipes one wave off and the next one on */
     /* sitting out the back in a room, the wave is still to come: the sea is
      * seen till the last half second before it */
@@ -3504,6 +3526,7 @@ export class Surf {
         H.ring.style.setProperty('--r', `${ring * 100}%`);
       }
       flag('ticked', H.learn, 'is-done', Q.tick > 0);
+      flag('mixed', H.learn, 'is-wrong', Q.wrong);
     }
     flag('taught', H.box, 'is-taught', Boolean(move));
     put('note', H.note, this.noteMs > 0 ? this.note : '');

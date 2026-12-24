@@ -503,6 +503,25 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
   const idle = new SurfModel(makeBreak('heavy'), 'assist');
   for (let i = 0; i < 600; i += 1) L.look(1 / 60, idle, 0, []);
   const waited = L.done.size;
+  {
+    /* told to drop, and going up: the card says no, and not to a tap of it */
+    const Q = new SurfLesson(['rope']);
+    const m = { state: 'ride', tube: 0, high: 0.7, climb: 0, load: 0, turn: { yaw: 0 }, ph: -1 };
+    const up = { steer: 1, drive: 0, stall: 0 };
+    for (let i = 0; i < 10; i += 1) Q.look(1 / 60, m, 0, [], up);
+    const tap = Q.wrong;
+    for (let i = 0; i < 20; i += 1) Q.look(1 / 60, m, 0, [], up);
+    const held = Q.wrong;
+    Q.look(1 / 60, m, 0, [], { ...up, steer: -1 });
+    const right = Q.wrong;
+    Q.look(1 / 60, m, 0, ['down'], up);
+    check('the lesson says no to the other key held, not to a tap of it, and a drop called for is a drop done', !tap && held && !right && Q.done.has('down'));
+    const c = new WaveCard();
+    c.add({ kind: 'run', name: 'Long run', pts: 1, secs: 5, at: 9 });
+    const none = c.tube;
+    c.add({ kind: 'tube', name: 'Barrel', pts: 1, secs: 2, at: 19 });
+    check('seconds in front of the white water are not seconds in a barrel', none === 0 && c.tube === 2, `${none} and ${c.tube}`);
+  }
   const B = makeBreak('heavy');
   for (let k = 0; k < 9 && !L.over; k += 1) {
     const m = new SurfModel(B, 'assist');

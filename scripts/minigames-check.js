@@ -2438,7 +2438,7 @@ async function sceneDrive() {
     /* HOW IT STANDS AGAINST THE BEST, bend by bend, while there is a run to save */
     const split = JSON.parse(await ev(`${R} const kept = (r.best.at || []).length; const S = r.splits; const o = { kept, places: S.places.length, held: Boolean(S.best) }; const H = r.hud; const under = () => [H.under.className, H.under.textContent];
       r.begin('run'); r.held = false; r.countSaid = 0; r.state = 'run'; o.first = under(); const b = S.best.slice(); S.best = b.map(() => 99); r.me.went = S.places[0] + 1; r.frame(16.7, null, false); o.down = under();
-      S.best = b.map(() => -5); r.me.went = S.places[1] + 1; r.frame(16.7, null, false); o.up = under(); for (let i = 0; i < 170; i += 1) r.frame(16.7, null, false); o.after = under();
+      S.best = b.map(() => -5); r.me.went = S.places[1] + 1; r.frame(16.7, null, false); o.up = under(); for (let i = 0; i < 216; i += 1) r.frame(16.7, null, false); o.after = under();
       const ink = () => { const c = H.mapG.canvas; const d = H.mapG.getImageData(0, 0, c.width, c.height).data; let q = 0; for (let i = 0; i < d.length; i += 4) q = (q * 31 + d[i] * 3 + d[i + 1]) | 0; return q; };
       H.fresh(); const bare = ink(); H.mark(0, 1); const lit = ink(); H.fresh(); o.map = [bare !== lit, ink() === bare]; r.held = true; r.grid(); return JSON.stringify(o);`));
     check('the best keeps how it stood at every bend', split.places > 1 && split.kept === split.places && split.held, JSON.stringify(split));

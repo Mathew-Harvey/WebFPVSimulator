@@ -3387,7 +3387,7 @@ export class Surf {
     if (this.lead && (this.state === 'tow' || this.state === 'ride')) {
       put('split', H.split, this.lead);
     } else {
-      word('split', H.split, this.marks.length ? `Best ${COUNT} so far: ${mark(h.total)}` : `${this.at.brk.size.name}, ${MODE_NAMES[this.mode]}`);
+      word('split', H.split, this.marks.length ? `Best ${COUNT} so far: ${mark(h.total)}` : (this.state === 'ride' ? '' : `${this.at.brk.size.name}, ${MODE_NAMES[this.mode]}`));
     }
     put('speed', H.speed, String(Math.round(m.speed * 3.6)));
     if (m.tube > 0) {

@@ -592,7 +592,9 @@ export class Moves {
      * What they feel is on the board's own way up, and one g of it is standing.
      */
     const push = clamp(q.ext + 0.55 * Math.abs(q.over), -12, 26);
-    const give2 = clamp(push * 0.0075, -0.09, 0.13) + 0.1 * clamp(q.crouch, 0, 1) * (1 - clamp(q.dig, 0, 1));
+    /* (the rope let go of, the board drops away under them: they are not
+     * squashed on to it) */
+    const give2 = clamp(push * 0.0075, -0.09, 0.13) * (0.25 + 0.75 * q.free) + 0.1 * clamp(q.crouch, 0, 1) * (1 - clamp(q.dig, 0, 1));
     const deep = Math.max(0, T[HIP + 1] - 0.31);
     const sink = Math.min(give2, deep);
     T[HIP + 1] -= sink;
@@ -713,6 +715,8 @@ export class Moves {
     if (q.tube) {
       to -= 0.24 * soft(q.bank, 0.5, 1.1);
     }
+    /* the first of it off the rope is a drop, stood square over the board */
+    to *= 0.3 + 0.7 * q.free;
     const has = Math.atan2(T[CHEST + 2], T[CHEST + 1]);
     const by = clamp(to - has, -0.6, 0.75);
     const about = (at, a) => {
@@ -731,7 +735,7 @@ export class Moves {
     about(HAND, by * 0.8);
     about(HAND + 3, by * 0.8);
     /* and back over the tail on the way down, or on over the nose for speed */
-    const on = clamp(Math.atan2(GRAVITY * sky[0] + q.on, Math.max(2.5, gy)), -0.7, 0.7) * (q.tube ? 0.3 : 0.62);
+    const on = clamp(Math.atan2(GRAVITY * sky[0] + q.on, Math.max(2.5, gy)), -0.7, 0.7) * (q.tube ? 0.3 : 0.62) * (0.4 + 0.6 * q.free);
     const c = Math.cos(on);
     const s = Math.sin(on);
     for (const [at, k] of LIES) {
@@ -739,6 +743,27 @@ export class Moves {
       const y = T[at + 1];
       T[at] = x + (x * c + y * s - x) * k;
       T[at + 1] = y + (y * c - x * s - y) * k;
+    }
+    /*
+     * AND NOBODY IS UPSIDE DOWN IN A TURN. However hard it is they lie out no
+     * further than all but level: past that it was somebody falling off, their
+     * head under their own feet and hung there.
+     */
+    {
+      const l = Math.sqrt(T[CHEST] ** 2 + T[CHEST + 1] ** 2 + T[CHEST + 2] ** 2) || 1;
+      const low = 0.42 - (T[CHEST] * sky[0] + T[CHEST + 1] * sky[1] + T[CHEST + 2] * sky[2]) / l;
+      const lift = 0.6 * (low + Math.sqrt(low * low + 0.012));
+      if (lift > 0.02) {
+        for (const [at, k] of LIES) {
+          const [x, y, z] = [T[at], T[at + 1], T[at + 2]];
+          const r = Math.sqrt(x * x + y * y + z * z);
+          const [a, b, e] = [x + sky[0] * lift * r * k, y + sky[1] * lift * r * k, z + sky[2] * lift * r * k];
+          const m = r / (Math.sqrt(a * a + b * b + e * e) || 1);
+          T[at] = a * m;
+          T[at + 1] = b * m;
+          T[at + 2] = e * m;
+        }
+      }
     }
     /* the hand on the inside is on the water, wherever that is from there */
     const wet = soft(Math.abs(q.lean), 0.45, 0.9) * soft(Math.abs(q.bank), 0.25, 0.6);

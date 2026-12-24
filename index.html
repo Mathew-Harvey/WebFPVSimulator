@@ -3086,8 +3086,8 @@
       html:not([lang="en"]) .ride-t-hop, html:not([lang="en"]) .ride-t-brake, html:not([lang="en"]) .ride-t-pedal { padding: 0; font-size: 14px; }
       .ride-t-again { left: 50%; top: 16px; transform: translateX(-50%); padding: 9px 14px; }
       /* the surf game (src/game/surf.js), in the ride's own clothes */
-      .surf-hud .ride-top { min-width: 190px; }
-      .surf-hud .ride-time { font-size: 58px; line-height: .95; }
+      .surf-hud .ride-top { min-width: 158px; } .surf-hud .ride-split:empty { display: none; }
+      .surf-hud .ride-time { font-size: 46px; line-height: .95; }
       .surf-flow { position: relative; height: 18px; margin: 5px 0 4px; border: 3px solid var(--ri); background: #cfe0ea; overflow: hidden; }
       .surf-flow i { position: absolute; inset: 0; background: #2bc3a4; transform: scaleX(0); transform-origin: 0 50%; }
       .surf-flow.is-full i { background: var(--amber); }
@@ -3109,12 +3109,12 @@
         /* after a fall: what it was, what to do about it, and whoever fell, one under the other */
         .surf-hud.is-over .ride-flash { top: 5%; font-size: clamp(28px, 3.8vw, 56px); } .surf-hud.is-over .surf-note { top: 18%; } }
       /* a move to learn: its key in a ring that fills as it is made */
-      .surf-learn { position: absolute; left: 50%; top: 16px; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 14px; max-width: min(520px, 46vw); padding: 9px 14px 9px 10px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); }
+      .surf-learn { position: absolute; left: 50%; top: 16px; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 11px; max-width: min(470px, 42vw); padding: 5px 12px 5px 6px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); }
       .surf-learn[hidden] { display: none; }
-      .surf-ring { --r: 0deg; flex: none; display: grid; place-items: center; min-width: 74px; height: 74px; border-radius: 37px; padding: 7px; box-sizing: border-box; background: conic-gradient(#2bc3a4 var(--r), #cdd6da 0); }
-      .surf-ring b { display: grid; place-items: center; min-width: 100%; height: 100%; padding: 0 10px; box-sizing: border-box; border-radius: 30px; background: #fff; border: 3px solid var(--ri); font: 900 italic 19px/1.05 var(--ui-font); text-align: center; }
-      .surf-learn-says { font: 900 italic 19px/1.2 var(--ui-font); }
-      .surf-dots { display: flex; gap: 6px; margin-top: 7px; } .surf-dots i { width: 11px; height: 11px; box-sizing: border-box; border: 3px solid var(--ri); border-radius: 50%; } .surf-dots i.is-done { background: #2bc3a4; }
+      .surf-ring { --r: 0deg; flex: none; display: grid; place-items: center; min-width: 56px; height: 56px; border-radius: 28px; padding: 5px; box-sizing: border-box; background: conic-gradient(#2bc3a4 var(--r), #cdd6da 0); }
+      .surf-ring b { display: grid; place-items: center; min-width: 100%; height: 100%; padding: 0 10px; box-sizing: border-box; border-radius: 30px; background: #fff; border: 3px solid var(--ri); font: 900 italic 17px/1.05 var(--ui-font); text-align: center; }
+      .surf-learn-says { font: 900 italic 17px/1.2 var(--ui-font); }
+      .surf-dots { display: flex; gap: 5px; margin-top: 5px; } .surf-dots i { width: 9px; height: 9px; box-sizing: border-box; border: 3px solid var(--ri); border-radius: 50%; } .surf-dots i.is-done { background: #2bc3a4; }
       .surf-learn.is-done { background: var(--amber); } .surf-learn.is-done .surf-ring b { background: #2bc3a4; }
       .surf-skip { align-self: flex-start; pointer-events: auto; padding: 5px 8px; background: none; border: 0; color: var(--ri); font: 800 13px/1 var(--ui-font); text-decoration: underline; cursor: pointer; }
       /* the four parts of the wave, each as wide as it is long (surf.js) */

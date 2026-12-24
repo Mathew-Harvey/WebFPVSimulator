@@ -83974,7 +83974,7 @@ Latency, by count and not by a clock (no GPU here): smoke coloured pixels as a s
 one bend at Hoshizaka in turn with the build before. Low 0.145 to 0.132, most 0.365 to 0.298. High 0.108 to 0.126, most
 0.272 to 0.277. No draw, pass or texture added.
 
-## 2026-12-24, 18:15Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
+## 2026-12-24, 17:55Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
 
 Mat's "keep critically reviewing your work and improving". Races watched from behind, from the seat and on Low, on nine circuits between them.
 
@@ -83990,6 +83990,24 @@ Latency: no draw, pass or shader more. The shade is a uniform's value, the mirro
 the driver's own car leaves twice the puffs on Medium and High, out of the same fixed number of them; on Low as many as before.
 Checked on the tree joined with the release branch: `minigames-check` gt, gthours, gtfilm, gtwheel, gtcrash, gtload, gtshots (one new: dust off
 two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at in stills.
+
+## 2026-12-24, 18:15Z: GT, night round I: spray at Ardennes, a friend's true gap, and rubber on the walls
+
+- ARDENNES IS WET and no car lifted a drop. What a near rival's back tyres throw hangs low behind it now for the most of a second, paler than smoke.
+  Not the driver's own: from the chase camera that was a row of balls coming at the lens.
+- RACING WITH FRIENDS, looked at page by page. A friend who drove about while the others got in kept the marks they had gone by, so five seconds
+  into the race the order said "-14.9" beside a car two lengths off. And where word of their flag came before they were seen over the line, which is
+  most times, their last lap had no time in the results (`src/game/gt/race.js` guest and told).
+- THE WALLS had rubber on them as single black blots, which looked along were kites. It is a tyre's own ribs now, a few thin lines that run out one
+  after another (`src/maps/gtring/prints.js` smears). The drift's circuits have the same walls.
+
+What went wrong: the first spray was as white and as tall as a burnout, and hid the car that made it.
+
+Latency: the spray is on one circuit, on Medium and High, and none on Low: up to some 30 small see-through puffs for each car within 40 m (Medium) or
+70 m (High), out of the same fixed pool in the same draw. So no draw more, and some pixels more behind another car there: a proxy, no GPU here. Script
+for the whole race 0.226 ms a frame there on High. The rest is none: a sheet painted before the race, and two sums a friend.
+Checked: `check:gt --map=gtring` 280 (two new, both fail on the base), `minigames-check` gtshots (one new), gtload, `together-shots --only=gt`.
+Not run: `npm run verify`.
 
 - ACHIEVEMENTS SAID "0 of 45" on a tab that shows one game's nine: each game's heading now has its own count.
 - AT 4K THE CONTROLS PAGE, THE STEAM OFFER, "SET THE SHOOT" AND THE NAME BOX OVER A RIDE were still their 1080p sizes: they grow with the
@@ -84016,3 +84034,14 @@ two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at i
   in the vertex shader and not in the fragment's, and nothing said so but the
   empty stands. crowd-check is the crowd's sound and cannot see it.
 - The film's high lens is a third longer, the rider was a speck in it.
+
+## 2026-12-24, 18:40Z: GT, night round J: a phone's results, and the car a little lower
+
+- On a phone the end of the results is behind the buttons, and whoever came home eighth or later was not in them. A second and a half after they come
+  up the page goes down as far as one's own line, unless it has been moved by hand, and at once with reduced motion.
+- `check:loud` on the release branch found the car at the limit, 11.0 and 9.5 dB over a hovering quad since its tyres were made louder. Everything of it
+  is 1.5 dB lower (LOUD, `src/game/gt/gt.js`), engine and tyres alike: 7.7 here. The limit is what it was.
+
+Latency: none, one timer on the results.
+Checked on the tree joined with the release branch: `minigames-check` gttouch (one new at three sizes; the first of it failed for asking at the row's
+tilted edge), gtsound, gt, gtfilm, gtshots, gtload, `check:loud --only=gt`, `lint:preload`. Not run: `npm run verify`.

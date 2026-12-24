@@ -4322,8 +4322,12 @@ async function sceneGtShots() {
       const [smoke, add, lift] = [T.fx.smoke, T.fx.add, T.fx.lift]; const at = []; const bits = []; T.fx.smoke = (x, y, z) => at.push(z); T.fx.add = (x, y, z, a, b, c, d, e, f, g, h, i, j, k) => bits.push([z, j > i && j > k]);
       const W = ['tarmac', 'grass', 'kerb', 'grass'].map((kind) => ({ kind })); T.out.delete(0); T.dust.delete(0);
       for (let i = 0; i < 60; i += 1) { T.clock += 1 / 60; T.dig(0, p, body, W, 'grass', 1 / 60); }
-      Object.assign(T.fx, { smoke, add, lift }); T.fx.clear(); return { puffs: at.length, bits: bits.length, wrong: [...at, ...bits.map((q) => q[0])].filter((z) => z < 0.4).length, green: bits.some((q) => q[1]) };`);
+      const road = { ...r.cars.bikes[r.me], x: r.cam[0], z: r.cam[2], pose: p }; const mist = [];
+      for (const [wet, slot, v] of [[70, 2, 50], [70, 0, 50], [70, 2, 9]]) { const n = bits.length; T.wet = wet; T.mist.delete(slot); p[P.vx] = v; p[P.speed] = v; for (let i = 0; i < 60; i += 1) { T.clock += 1 / 60; T.spray(slot, road, p, 1 / 60); } mist.push(bits.length - n); }
+      bits.length -= mist[0] + mist[1] + mist[2]; T.dye(1); T.turn = 0;
+      Object.assign(T.fx, { smoke, add, lift }); T.fx.clear(); return { mist, dry: !T.wet, puffs: at.length, bits: bits.length, wrong: [...at, ...bits.map((q) => q[0])].filter((z) => z < 0.4).length, green: bits.some((q) => q[1]) };`);
     check('two wheels on the grass raise dust, and the two on the road none', wide.puffs > 20 && wide.bits > 10 && wide.wrong === 0 && wide.green, JSON.stringify(wide));
+    check('where it is wet a car at speed trails spray, not the driver\'s own nor a slow one, and none where it is dry', wide.mist[0] > 25 && wide.mist[0] < 60 && wide.mist[1] === 0 && wide.mist[2] === 0 && wide.dry, wide.mist.join());
     check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
@@ -4887,6 +4891,8 @@ async function sceneGtTouch() {
       const f = await fits();
       await snap(page, `gt-touch-results-${w}`);
       check('the results are on the glass too', f.on && f.scroll && !f.small, JSON.stringify(f));
+      const mine = "const [a, b] = ['b', 'span:last-child'].map((q) => document.querySelector(`.gt-table .is-me ${q}`).getBoundingClientRect()); return [a, b].every((r) => document.elementFromPoint(r.left + 4, r.top + r.height / 2)?.closest('.is-me'));";
+      check('and one\'s own line in them is not left behind the buttons', await until(mine, 9000), await ev("return document.querySelector('.gt-res .gs-title').textContent;"));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {

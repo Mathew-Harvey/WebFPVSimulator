@@ -733,6 +733,9 @@ export class Race {
     if (fresh || this.phase === 'grid') {
       c.dist = wrap(((c.s % this.L) + this.L) % this.L - this.R.startS, this.L);
       c.start = c.dist;
+      /* and the marks it went by on the way to the grid are not this race's:
+       * with them it was fifteen seconds up the road five seconds in */
+      c.mark = Math.floor(c.dist / MARK);
     }
     return fresh;
   }
@@ -967,6 +970,16 @@ export class Race {
       return;
     }
     const first = !c.done;
+    /* word of it is often here before the car is seen over the line, and then
+     * its last lap was never counted: the table had none beside its name */
+    const lap = time - c.lapStart;
+    if (first && c.lap === n && n > 0 && c.lapOk && c.sector >= 2 && lap > 0) {
+      c.last = lap;
+      c.best = Math.min(c.best, lap);
+      if (!this.fastest || lap < this.fastest.time) {
+        this.fastest = { car: c, time: lap };
+      }
+    }
     c.told = true;
     c.done = true;
     c.finLap = n;

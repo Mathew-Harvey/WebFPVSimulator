@@ -1316,6 +1316,9 @@ function place({ low, coast }) {
 
   /* ---- who is in the channel ---- */
   const fleet = [
+    /* two on the way (../fleet.js CLOSE), lifted over the shoulder ahead of whoever is on it */
+    { kind: 'mark', x: -44, z: 2, yaw: 0.6, close: true },
+    { kind: 'mark', x: 88, z: 84, yaw: 0.6, close: true },
     { kind: 'mark', x: 196, z: 250, yaw: 0.9 },
     { kind: 'mark', x: 240, z: 250, yaw: 0.1 },
     { kind: 'cruiser', x: 262, z: 262, yaw: 3.9, paint: 0 },

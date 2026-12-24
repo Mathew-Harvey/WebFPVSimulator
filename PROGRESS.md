@@ -83231,3 +83231,30 @@ Latency: a fall, by proxy (no GPU here). Pictures from ten places at Ryujin Poin
 last bit before and after `leaveStill`. In turn, three times: script 0.072, 0.070, 0.066 ms before and 0.072, 0.063, 0.061 after.
 Checked: `check:surf` 132, `check:surfsolids` at all nine, `check:water --only=body`, `check:loud --only=surf`, `minigames-check` surf, surfsave,
 tracks, surffilm, surftouch, hands-surf, `together-shots --only=surfroom`, lints preload, boot, quality, frame, reset, i18n.
+
+## 2026-12-24, The surf, the night's fifth round: played badly on purpose, and the partners in sight
+
+Asked for by the owner at 14:57Z: "keep critically reviewing your work and improving". Whole heats were ridden with hands that cannot surf, at
+two spots, and what was worst was mended first.
+
+- A FALL. Go held down skipped being held under and coming up: it takes a fresh press now. Going under was one white frame: the lens
+  is in dark water with foam and bubbles from the first (`src/render/splash.js`, so for a quad that goes in too). The splash is a ring of torn
+  sheets where it was a ring of puffs. An end of a strip of spray with nothing in it was thrown outside the picture, and drew a pale bar
+  across all of it: it is shut instead. The score stood twice and the words lay on the fall: down the left now.
+- CUTBACKS were never named, and on Assisted the board turned back to the foam and never out again. A top turn waits up to a second to see
+  whether the nose goes round before it is called; Assisted brings the board back out. The marks are what they were.
+- THE SURFER. Board shorts over the suit, since from behind they were one round red shape. Riding straight they pump harder and less evenly,
+  the board shivers with the chop, the rail throws a little water, and every few seconds they look back over the shoulder at the lip.
+- THROUGH THEIR EYES the lens was up to a metre from the head, because the drawn figure leans away from the point the ride is worked out
+  for. It is in the head, off the wall, and off what is near it.
+- PARTNERS. No partner was in sight during a wave. Two marks a spot (`close: true`) float ahead of the rider, by the take off and down the
+  line, and lift over the wave as it comes. One at Cannon Reef stood in the way of the end of the wave and was moved out.
+- The page after a wave no longer stands on the surfer where the wave breaks to the other side. Banshee Head's dry rock has a rim of foam.
+  The Assists row is minus and plus, as in the car games.
+
+What went wrong: the first cutback counted twice, at the top and at the foot. The first bigger splash, in puffs, was a cloud. The foam rim
+as a rule for all spots drew a slab at Motu Mana, so it is Banshee Head's own number. Two marks were first put where the rider goes.
+
+Latency: no rise that can be seen by proxy (no GPU here), the numbers are in the entry's checks. On Low nothing is added to the surfer: the
+shorts are paint there. The marks are the one draw the others were in, two more of them, sent only while in the picture, and the sea is asked
+where they float (about 0.0005 ms each, each second frame). The sea's shader has one min and one add more.

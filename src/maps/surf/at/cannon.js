@@ -695,6 +695,9 @@ function place({ low, coast }) {
 
   /* ---- who is out: the pack on the shoulder, and two skis past them ---- */
   const fleet = [
+    /* two on the way (../fleet.js CLOSE), lifted over the shoulder ahead of whoever is on it */
+    { kind: 'mark', x: -41, z: -5, yaw: 0.45, close: true },
+    { kind: 'mark', x: 0, z: -62, yaw: 0.45, close: true },
     { kind: 'mark', x: 10, z: -130, yaw: 0.2 },
     { kind: 'mark', x: -40, z: -90, yaw: 1.3 },
     { kind: 'ski', x: -6, z: -96, roam: { r: 22, speed: 5 }, paint: 0 },

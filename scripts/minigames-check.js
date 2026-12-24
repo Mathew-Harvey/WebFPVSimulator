@@ -1570,6 +1570,17 @@ async function sceneRideLoads() {
        * minute of a slow machine */
       await ev(`${R} window.__made.length = 0; r.held = false; r.read = () => Object.assign(r.sticks, { pedal: r.edit ? 0 : 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 12; i += 1) f(16.67, ch, false); }; return 1;`);
       check('down the whole hill', await until(`${R} return r.state === 'done';`, 240000));
+      /* and the film of it has the rider in it: past the hill, the walls and
+       * the heads, and a tenth of the picture tall at the least. A lens in the
+       * middle of a hundred metres had a quarter of a run without */
+      const film = await ev(`${R} const end = r.edit.end - 300; const H = r.dh.heads; let n = 0; let good = 0;
+        while (r.edit.t < end) {
+          r.frame(16.67, null, false); n += 1; const p = r.pose; const c = r.cam.slice(0, 3); const y = p.y + 0.95; const [dx, dy, dz] = [p.x - c[0], y - c[1], p.z - c[2]]; const far = Math.hypot(dx, dy, dz); const l2 = dx * dx + dz * dz || 1;
+          const head = H.some((q) => { const u = ((q.x - c[0]) * dx + (q.z - c[2]) * dz) / l2; if (u < 0 || u > 0.97 || Math.hypot(c[0] + dx * u - q.x, c[2] + dz * u - q.z) > 0.3) return false; const h = c[1] + dy * u - q.y; return h > 0 && h < 1.8; });
+          if (!head && 1.8 / (2 * far * Math.tan(r.fov / 114.6)) > 0.1 && r.env.clear(c, [p.x, y, p.z], true)) good += 1;
+        }
+        return Math.round((1000 * good) / n) / 10;`);
+      check('the film of it has the rider in it, to be seen, for 95 in a hundred of it', film >= 95, `${film}`);
       await sleep(2500);
       const one = await ev('return window.__made;');
       check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);

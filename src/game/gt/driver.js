@@ -109,6 +109,9 @@ const TIGHT = 14.5;
 /* Of the bends taken with somebody right behind, how many go wrong for the
  * driver with no head at all. */
 const SLIPS = 0.6;
+/* And of those, how many stand on it: the front wheels stop, there is smoke off
+ * them, and it goes on the way it was going till the foot comes up. */
+const LOCKS = 0.6;
 /* What more of the car the one with no fear at all uses to get by. */
 const DARE = 0.07;
 
@@ -211,6 +214,8 @@ export class Driver {
     this.rest = 0;
     this.spare = 0;
     this.moved = 0;
+    this.toLock = false;
+    this.lock = 0;
     this.slip = 0;
     this.lost = 0;
     this.lostTo = 0;
@@ -440,6 +445,7 @@ export class Driver {
       if (behind && gapB < 13 && v > 14 && !calm && !beside && this.rand() < SLIPS * (1 - who.head)) {
         this.lost = 3;
         this.lostTo = -dir * 2.2;
+        this.toLock = this.rand() < LOCKS;
       }
     }
     const W = this.car.wheels;
@@ -768,6 +774,20 @@ export class Driver {
     this.spare += (free - this.spare) * Math.min(1, dt * 2);
     input.throttle += clamp(thr - input.throttle, -14 * dt, 7 * dt);
     input.brake += clamp(brk - input.brake, -7.4 * dt, 7.4 * dt);
+    if (this.toLock && brk > 0.5 && v > 18) {
+      /* the bend was nearer than it thought */
+      this.toLock = false;
+      this.lock = 0.5 + (1 - this.who.head) * 1.1;
+    }
+    if (this.lock > 0) {
+      this.lock -= dt;
+      if (v < 13 || wide) {
+        this.lock = 0;
+      }
+      car.aids.abs = this.lock > 0 ? 0 : 1;
+      input.brake = this.lock > 0 ? 1 : input.brake;
+      input.throttle = 0;
+    }
     /* going nowhere, or round the wrong way: it gets itself pointed down the
      * road again, forwards on full lock if it is facing that way at all and
      * backwards if it is not, and after a while a marshal does it */

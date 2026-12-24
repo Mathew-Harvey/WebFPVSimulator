@@ -79681,3 +79681,20 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 
 - Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
 - Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.
+
+## 2026-12-24: "Fly this" on a phone held sideways
+
+The owner tapped "Put it live now" at 09:27Z on the card "Put the phone "Fly this" fix on the live site now, or with
+the mini games?" ("Only this menu layout fix goes to web main. The mini games stay held"). It covers this entry only.
+
+- FIXED: on a phone on its side, the freestyle maps page's "Fly this" ran out of the chosen card's panel, and on one
+  667 or 740 wide off the edge of the screen, where nothing scrolls to it. The quad's badge joined a row that was
+  written as one line without it (11 November). On its side the badge is now its drawing and Change, under 760 wide
+  Change alone, and at 568 the row takes two lines. Upright, "Change to whoop" stood 17 px out of the panel: fixed.
+- THE CHECK: lint:shell holds every button of the chosen card inside its panel at five phone windows, on both rooms.
+  Main as it stood fails eight of those lines and this tree none. It also measured the freestyle page by the menu
+  under the cards and not by the cards, so it said no map was in sight over a window full of them.
+- Run on this tree: `lint:preload`, `lint:boot`, and `lint:shell`, which is still red on 11 lines that main had
+  before this: seven recorded list lengths and four about the gate's cards. Not run: verify (no physics or build).
+
+Latency: no change. Page layout only, on a menu page; nothing in flight reads these rules.

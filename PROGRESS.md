@@ -83339,3 +83339,22 @@ What went wrong: the first version was 0.62 of the screen where it had been 0.28
 bright ones behind it, so there was a brown hole in the cloud. Creases drawn between the rolls were a football again.
 
 Latency: less, by count of shaded pixels; no GPU here to time it. Checked: minigames-check drive 66, gt 61, drivecircuit 18, check:filmed 49.
+
+## 2026-12-24, drift, the night's seventh round: a reason to press Drive again
+
+A run was a minute and a half with one number at the end of it. Nothing between told a driver whether this was the one.
+
+- AT THE END OF EVERY BEND the marks a run would have if it stopped there are held against the best run's at the same place:
+  "2.1 up on your best", mint, or down, coral, under the score for two and a half seconds (`src/game/drift/splits.js`; the best keeps
+  its own in `at`). Not in a battle, not once the assists are changed on the way, and not against a best from before tonight, which
+  has none to compare.
+- THE MAP LIGHTS UP: a post or a painted zone that was met goes mint, one that was not goes white, and a new lap starts bare.
+- THE RESULTS SHOW EVERY BEND by its number, as full as what it gave, with the one the advice speaks of ringed. That advice is of the bend
+  that gave the least now, where it had been the one post that did: the ring and the words could have named two bends.
+- "Wrong way" is said to who drives on after a spin the way they came. The race had it, the drift had nothing.
+
+What went wrong: the first of it took the HUD before the grid had made it, and no run began at all. The page said so and not a check here
+that ran without one.
+
+Latency: a mark every bend (eleven in 95 s on Hoshizaka) and two small drawings on the map's canvas; nothing each frame but one comparison.
+Checked: minigames-check drive 71, drivecircuit 18, lint:i18n, lint:preload.

@@ -395,16 +395,28 @@ export class Judge {
       line += Math.min(1, this.sum[i] / laps);
     }
     line = n ? line / n : clamp(this.slideT / Math.max(1, this.cornerT), 0, 1);
-    /* where the most of it is still to be had: the bend, counted from the
-     * start as a driver counts them, whose post or paint was met least. Only
-     * what was driven by, or a run cut short is told of a bend it never saw */
-    let worst = null;
-    let left = 0.25;
+    /* each bend by its number, of all it had: null for one never reached */
+    const by = new Map();
     for (let i = 0; i < n; i += 1) {
+      const b = this.bendOf(this.C.marks[i].corner);
+      const w = by.get(b) || { bend: b, sum: 0, n: 0, met: false };
+      w.sum += Math.min(1, this.sum[i] / laps);
+      w.n += 1;
+      w.met = w.met || this.paid[i] >= 0;
+      by.set(b, w);
+    }
+    const bends = [...by.values()].sort((a, b) => a.bend - b.bend).map((w) => ({ bend: w.bend, q: w.met ? w.sum / w.n : null }));
+    /* where the most of it is still to be had: the bend that gave the least, and
+     * of its posts and paint the one met least. Only what was driven by, or a
+     * run cut short is told of a bend it never saw */
+    let worst = null;
+    const low = bends.reduce((w, d) => (d.q !== null && d.q < (w ? w.q : 0.75) ? d : w), null);
+    let left = 0;
+    for (let i = 0; low && i < n; i += 1) {
       const lost = 1 - Math.min(1, this.sum[i] / laps);
-      if (this.paid[i] >= 0 && lost > left) {
+      if (this.paid[i] >= 0 && lost > left && this.bendOf(this.C.marks[i].corner) === low.bend) {
         left = lost;
-        worst = { kind: this.C.marks[i].kind, bend: this.bendOf(this.C.marks[i].corner) };
+        worst = { kind: this.C.marks[i].kind, bend: low.bend };
       }
     }
     const T = Math.max(0.5, this.cornerT);
@@ -423,7 +435,7 @@ export class Judge {
     const F = tenth(fine);
     const total = tenth(clamp(L + A + S - F, 0, 100));
     return {
-      total, worst, line: L, angle: A, style: S, fine: F, share: k, grade: gradeOf(total), points: this.points, best: this.best, topAngle: this.topAngle, topSpeed: this.topSpeed, longest: this.longest, links: this.links, door: this.doorT, spins: this.spins, hits: Math.floor(this.hits),
+      total, worst, bends, line: L, angle: A, style: S, fine: F, share: k, grade: gradeOf(total), points: this.points, best: this.best, topAngle: this.topAngle, topSpeed: this.topSpeed, longest: this.longest, links: this.links, door: this.doorT, spins: this.spins, hits: Math.floor(this.hits),
     };
   }
 

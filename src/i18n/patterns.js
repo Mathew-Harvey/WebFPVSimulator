@@ -675,5 +675,7 @@ export default [
 "{0} more for grade {1}.",
 "Most to gain at bend {0}: put the nose by the post on the inside of it.",
 "Most to gain at bend {0}: hang the tail over the pink paint on the outside of it.",
-"Hold {0} and stay on the gas"
+"Hold {0} and stay on the gas",
+"{0} up on your best",
+"{0} down on your best"
 ];

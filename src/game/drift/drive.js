@@ -52,6 +52,7 @@ import {
   CABINET, Help, cabinetPull, eased, rimAsks, stopAt,
 } from './help.js';
 import { Hold, MOST, foot } from './hold.js';
+import { Splits } from './splits.js';
 import { Levels, roadKey } from './levels.js';
 import {
   Judge, nextGrade, seatMarks, SLIDE, tenth,
@@ -590,6 +591,10 @@ export class Drive {
     this.best = read(BEST + this.list(aided), null);
     const b = [this.best, read(BEST + this.list(!aided), null)].map((q) => (q && Number.isFinite(q.beat) ? q.beat : -1));
     this.wins = Math.max(...b);
+    /* before the first bend: another list's best is another run to beat */
+    if (this.splits && !this.splits.at.length) {
+      this.splits.start(this.best && this.best.at);
+    }
   }
 
   /* Onto another road, when what was turned on the set up page asks for one. */
@@ -1326,6 +1331,12 @@ export class Drive {
     }
     this.putDown();
     me.judge.reset();
+    if (!this.splits || this.splits.C !== C) {
+      this.splits = new Splits(C);
+    }
+    this.splits.start(null);
+    this.splitMs = 0;
+    this.hud.fresh();
     this.hold.reset();
     this.aid.free = this.mode === 'free';
     this.aid.reset();
@@ -1339,6 +1350,7 @@ export class Drive {
     this.toldLate = false;
     this.homeMs = 0;
     this.noseMs = 0;
+    this.wrongMs = 0;
     this.aided = false;
     this.recall();
     if (duel) {
@@ -1563,7 +1575,9 @@ export class Drive {
       };
       this.best = { ...old, ...top, beat: this.wins };
       if (pb) {
-        Object.assign(this.best, { total: v.total, grade: v.grade, points: Math.max(v.points, old.points || 0) });
+        Object.assign(this.best, {
+          total: v.total, grade: v.grade, points: Math.max(v.points, old.points || 0), at: this.late ? null : this.splits.at,
+        });
         this.take.ghost(GHOST + this.list(this.aided), v.total);
       }
       write(BEST + this.list(this.aided), this.best);
@@ -1588,6 +1602,26 @@ export class Drive {
     if (this.sound) {
       this.sound.cheer(true);
     }
+  }
+
+  /* Every bend that has marks, by its number, as full as what it gave: where
+   * the next run is to be won. Not for a whole lap of a long circuit, which
+   * has seventy. */
+  bends(v) {
+    if (v.bends.length < 2 || v.bends.length > 16) {
+      return null;
+    }
+    const B = el('div', 'dr-bends');
+    B.append(el('span', '', tr('Bend by bend')));
+    for (const { bend, q } of v.bends) {
+      const b = el('b', q === null ? 'is-off' : (q > 0.7 ? 'is-good' : (q > 0.35 ? '' : 'is-bad')), String(bend));
+      b.style.setProperty('--q', `${Math.round(100 * (q || 0))}%`);
+      if (v.worst && v.worst.bend === bend) {
+        b.classList.add('is-worst');
+      }
+      B.append(b);
+    }
+    return B;
   }
 
   /* A film was closed: back to the verdict, or to the road. */
@@ -1696,6 +1730,10 @@ export class Drive {
       }
       line(this.advice(v));
       right.append(three);
+      const got = this.bends(v);
+      if (got) {
+        three.append(got);
+      }
       if (this.friends()) {
         this.tonightAt = el('div', 'dr-room');
         this.roomTable(this.tonightAt);
@@ -2267,6 +2305,8 @@ export class Drive {
         this.hideGhost();
       }
       this.ghostRun = this.state === 'wait' && this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
+    } else if (this.splits) {
+      this.splits.best = null;
     }
     this.say(h[1], h[3], 'good', 1000);
     this.chipped();
@@ -2788,6 +2828,16 @@ export class Drive {
       this.nosing = false;
       this.hideTip();
     }
+    /* and round the wrong way, where a spin leaves them: nothing is paid there
+     * and nothing said so. Driving that way, and not backing out of a wall */
+    const { on } = this.me;
+    const along = car.vx * on.hx + car.vz * on.hz;
+    const wrong = along < -4 && car.hx * on.hx + car.hz * on.hz < -0.4 && !car.tumble.on;
+    this.wrongMs = wrong ? this.wrongMs + dt : 0;
+    if (this.wrongMs > 1200) {
+      this.wrongMs = -1300;
+      this.say('Wrong way', '', 'bad', 1500);
+    }
   }
 
   /* The car ahead, as a driver behind it is told of it (./bot.js). */
@@ -3000,12 +3050,18 @@ export class Drive {
           S && S.event('link');
           break;
         case 'clip':
+          if (this.hud) {
+            this.hud.mark(e.i, e.q);
+          }
           if (e.q > 0.55) {
             this.say(e.q > 0.9 ? 'Perfect clip!' : 'Clip!', '', 'good', 750);
             S && S.event('good');
           }
           break;
         case 'zone':
+          if (this.hud) {
+            this.hud.mark(e.i, e.q);
+          }
           if (e.q > 0.55) {
             this.say(e.q > 0.85 ? 'Zone filled!' : 'Zone!', '', 'good', 750);
             S && S.event('good');
@@ -3411,13 +3467,27 @@ export class Drive {
         this.say('Last bend!', '', 'good', 1300);
       }
     }
-    if ((this.mode === 'run' || this.mode === 'battle') && this.state === 'run' && this.C.laps > 1 && !(this.underMs > 0)) {
+    /* and at the end of every bend, how it stands against the best */
+    if (this.mode === 'run' && this.state === 'run') {
+      const Q = this.splits.pass(me.went, me.judge);
+      if (Q && Q.by !== null) {
+        this.splitMs = 2600;
+        H.split(Q.by, Q.by === 0 ? tr('Level with your best') : trf(Q.by > 0 ? '{0} up on your best' : '{0} down on your best', mark(Math.abs(Q.by))));
+      } else if (this.splitMs > 0) {
+        this.splitMs -= ms;
+        if (this.splitMs <= 0) {
+          H.split(null, this.underLine());
+        }
+      }
+    }
+    if ((this.mode === 'run' || this.mode === 'battle') && this.state === 'run' && this.C.laps > 1 && !(this.underMs > 0) && !(this.splitMs > 0)) {
       const lap = Math.min(this.C.laps, 1 + Math.floor(me.went / this.C.length));
       if (lap !== this.onLap) {
         /* over the line: they are told, or a lap is only a small number that
          * changed in a corner of the screen */
         if (lap > 1 && lap > this.onLap) {
           this.say(lap === this.C.laps ? 'Last lap!' : `Lap ${lap}`, `${big(me.judge.points)} points`, 'good', 1300);
+          H.fresh();
         }
         this.onLap = lap;
       }

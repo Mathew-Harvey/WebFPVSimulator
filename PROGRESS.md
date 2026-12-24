@@ -82861,3 +82861,27 @@ page paints makes the browser build a pipeline, 130 to 180 ms in which nothing e
 lesson card's ring, .surf-ring; in GT also the first red start light. Hiding only that piece, or giving it a flat colour, took the
 slow frame away. Both are flat now: the ring fills from the left, the lights have a drawn shine. Surf and the bikes share the ring. Latency:
 one late frame fewer at the start of each game, nothing added. To be timed again on that card.
+
+## 2026-12-24, Drift: one cloud and not a pile of balls, a clean shadow, and Port Calista dressed
+
+The night's second round, graphics and lighting. What the release thread wrote back about the first: the smoke seen from outside was "a pile of cotton wool balls", each
+with its own whole outline, standing on the road and stopping dead at both ends.
+
+SMOKE (`src/car/fx.js`, the race cars' too). The pen is only for what is a top, more the higher in the cloud it is, so the heap has one line round it and what is under
+runs into what is behind. A puff is drawn out along the way it was thrown, drifts off on a wind, and is torn from its edges in as it goes; one in three stays down, wide
+and low, for a skirt. Sizes go from half to one and a half. The scene's own sun is found once: its colour is a fifth of the smoke's, and an edge with the sun behind it
+is alight. A small puff has no line and none shrinks as it dies, for the GT thread's dust, which ended as beads on a string.
+
+SHADOW. The car's own had stairs along it. `light.js` has had a smooth reading of the near map since the bikes asked for one, the same four reads weighed
+differently; the circuits ask for it now, and their near map covers 60 m and not 76, so a texel is 2.9 cm on High. GT's circuits as well: they share the file.
+
+PORT CALISTA AND COPPER HOLLOW. Palms are fronds with a comb of leaves (8 of the 14 left out on Low), the street walls are painted on both sides of every straight, and
+people stand along the long straights, by cars pulled up to the rail at Copper Hollow.
+
+What went wrong: a first go let the smoke's core go where it thins at the road, and the ink pen drew that cut as a straight black line under every puff.
+
+LATENCY, by proxies, no graphics card here, against the round before. Smoke, screens in colour: driving 0.09 to 0.19 (was 0.08 to 0.17) on High and 0.04 to 0.08 (0.03
+to 0.08) on Low; filmed from beside 0.45 and 0.53 (0.43 and 0.77), and in a cloud the same: level. Shadow: no read more, some twenty sums a pixel in the near map on Medium
+and High, nothing on Low. Port Calista: Low 53 draws and 186 k triangles (52 and 188), High 91 and about 510 k (90 and 463). Copper Hollow, Low: 52 and 182 k (59 and 181).
+
+RUN: check:venues 80, check:filmed 35, minigames-check drive 60, drivesound, drivetouch, drivecircuit, gt 61, gtfilm 27, together-shots drive, lint:preload. Not run: verify, check:drive.

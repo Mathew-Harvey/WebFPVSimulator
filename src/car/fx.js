@@ -157,7 +157,7 @@ const VERT = /* glsl */ `
       float carried = aGo.w * ( u - 0.5 * u * u );
       /* it opens, and goes by letting more and more through; a flame by
        * getting small */
-      float r = aLook.x * ( 1.0 + aLook.y * open ) * ( 1.0 - ( aLook.w > 0.5 ? 1.0 : 0.25 ) * smoothstep( 0.5, 1.0, u ) );
+      float r = aLook.x * ( 1.0 + aLook.y * open ) * ( 1.0 - ( aLook.w > 0.5 ? 1.0 : 0.0 ) * smoothstep( 0.5, 1.0, u ) );
       at += vec3( aGo.x, 0.0, aGo.z ) * carried;
       vec2 flat2 = vec2( 1.0 );
       /* one in three never gets up: it is the skirt of the cloud, wide and low */
@@ -259,7 +259,8 @@ const VERT = /* glsl */ `
          * a top, more the higher in the cloud it is, and what is under or
          * inside runs into what is behind it */
         vec3 sun = ( viewMatrix * vec4( uSun, 0.0 ) ).xyz;
-        vPen = out2.y;
+        /* a small one has none: a line of those is a string of beads */
+        vPen = out2.y * smoothstep( 0.2, 0.5, r );
         vGlow = dot( out2, normalize( sun.xy + vec2( 1e-3 ) ) ) * smoothstep( -0.3, 0.75, -sun.z );
       }
       vHigh = vOwn > 0.5 ? 0.3 + 0.5 * out2.y : ( at.y - aBorn.y + out2.y * r ) / 2.6;

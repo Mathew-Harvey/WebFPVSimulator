@@ -3045,7 +3045,7 @@ export class Drive {
     H.cut = c.cut > 0 ? 1 : 0;
     H.gear = c.gear;
     H.v = c.speed;
-    H.howl = Math.max(W[2].load > 200 ? W[2].speed : 0, W[3].load > 200 ? W[3].speed : 0, (W[0].speed + W[1].speed) * 0.4);
+    H.howl = Math.max(W[2].load > 200 ? W[2].slide : 0, W[3].load > 200 ? W[3].slide : 0, (W[0].slide + W[1].slide) * 0.4);
     H.loose = W[2].kind === 'tarmac' ? 0 : 1;
     H.scrape = e.scrape || 0;
     H.pop = c.throttleAt < 0.1 && c.rpm > c.spec.redline * 0.55 && (c.boost > 0.25 || c.blow > 0.2);

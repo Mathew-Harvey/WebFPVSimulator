@@ -4745,7 +4745,7 @@ async function sceneLessonTouch(name) {
       await sleep(300);
       const seen = [];
       const over = [];
-      const moves = await ev(`${R} return r.lesson.moves.filter((m) => r.lesson.has(m, r)).map((m) => m.id).concat('again');`);
+      const moves = await ev(`${R} return r.lesson.moves.filter((m) => r.lesson.has(m, r)).map((m) => m.id).concat(r.lesson.moves.filter((m) => m.id === 'again' && m.says).map((m) => m.id));`);
       for (const id of moves) {
         /* the card as it is on that move, held there for a look */
         const o = await ev(`${R} const L = r.lesson; const look = L.look; L.look = () => false; L.now = L.moves.find((m) => m.id === '${id}'); const c = document.querySelector('.surf-learn.is-lesson'); for (let q = 0; q < 200 && c.dataset.move !== '${id}'; q += 1) await new Promise((f) => setTimeout(f, 20));

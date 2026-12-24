@@ -236,8 +236,8 @@ export const RIDE_MOVES = [
   {
     id: 'again',
     key: 'restart',
+    /* never asked for on a hill, only told of */
     when: () => false,
-    says: () => 'This starts you again from the top',
     bye: 'That is all of it. This starts you again from the top',
   },
 ];

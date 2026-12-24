@@ -82000,5 +82000,11 @@ and takes a picture, with a pretend gamepad where the pad matters.
   is told which tabs to leave out now (`setOff`). A game being set up against bots has no Rooms tab either.
 - With the board down, a shelf of other pilots' builds said "No pilot has shared one on this shelf yet" and the line under it
   said only the town and your own map were listed, which on that page neither was. Both say the board is not answering now.
+- A results page said "Back to title" for the press every pause menu calls "Quit to title". It says "Quit to title".
+
+Played through on this tree and found sound: every mini game from its card to the game, its pause menu and back to Mini games
+on its own card; freestyle and racing pause, change map or track, and quit; a results page; a hosted room on a board on this
+machine, its pause menu and Leave room; Find a room, Join with a code, Your pilot; My times, Clubs, Maps and Tracks; the
+builder and its way back.
 
 LATENCY: no change. Menu pages only; nothing here runs in flight.

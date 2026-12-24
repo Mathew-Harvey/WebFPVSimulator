@@ -66,6 +66,7 @@ import { LOCKED_GO, locked, offer, tracksOf } from '../share/steamlock.js';
 import { tr, translating, trf } from '../i18n/i18n.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make, resultActs, sheetLook } from '../ui/gamesheet.js';
+import { mini } from './minievents.js';
 import {
   closePadRow, padFaces, padRowKey, standardPad,
 } from '../ui/padkeys.js';
@@ -874,6 +875,9 @@ export class Surf {
     }
     const steered = m.hands > 0.15;
     this.steered = this.steered || steered;
+    mini({
+      game: 'surf', kind: 'wave', track: this.course.id, mark: v, tube: this.card.tube, fell, made: m.made, size: this.at.brk.size.id, mode: this.mode,
+    });
     this.won('on', {
       list: this.card.list, mark: v, tube: this.card.tube, fell, made: m.made, full: this.filled, size: this.at.brk.size.id, mode: this.mode, steered,
     });
@@ -1089,6 +1093,9 @@ export class Surf {
     this.result = {
       total: h.total, counted: h.counted, was, pb, place, mode: this.mode, best: this.bests[key] || 0, sizeId: this.at.brk.size.id, size: this.at.brk.size.name, top: this.top || 0, tube: this.tubeS || 0,
     };
+    mini({
+      game: 'surf', kind: 'heat', track: this.course.id, total: h.total, place, pb, size: this.at.brk.size.id, mode: this.mode, falls: this.falls, tube: this.tubeS || 0, alone: !this.shared,
+    });
     this.won('heat', {
       total: h.total, place, alone: !this.shared, falls: this.falls, size: this.at.brk.size.id, mode: this.mode, steered: this.steered,
     });

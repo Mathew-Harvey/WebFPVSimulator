@@ -156,6 +156,7 @@ import { clearPidsFor, PID_AXES, pidCliKey, pidsDiffFor, SLIDER_KEYS, SLIDERS } 
 import { cliMap, composeConfig, moduleDump, moduleGet, RATES_KEEP, ratesFromDump, readFcDump, tuneBody, writeFcDump } from './fc/dump.js';
 import { GATE_SCALE, MICRO_SCALE } from './game/track.js';
 import { YardRace, inAskZone } from './game/yardrace.js';
+import { mini } from './game/minievents.js';
 import { setLifeScale } from './ui/scorehud.js';
 import { drawn } from './render/whendrawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
@@ -2330,6 +2331,15 @@ export async function boot({ loading, bootStart, mapId }) {
           } catch {
             /* A private window keeps it for the session only. */
           }
+        }
+      }
+      for (const e of evs) {
+        /* Said to whoever counts it (src/game/minievents.js): a take that
+         * ended, by the clock or by a crash, with what it was worth. */
+        if ((e.type === 'cut' || e.type === 'crash') && e.summary) {
+          mini({
+            game: '', kind: 'film', track: '', map: view.id, mark: e.summary.score, grade: e.summary.grade, money: e.summary.money || 0, smoke: e.summary.smoke || 0, seconds: e.summary.seconds, reason: e.type,
+          });
         }
       }
       ui.filmHud.events(evs);

@@ -4589,24 +4589,38 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       await page.tap('Escape');
       r = await shut();
       check(`${game}: and Escape shuts that too, the track page still up`, r[0] && r[1], JSON.stringify(r));
-      /* every key is the page's own while it is up: an Enter on its Back
-       * started the game under it, and the arrows walked the page below */
-      await ev(`${btn}.focus(); return 1;`);
+      /* With the page open the keys are its own: nothing gets through to the
+       * track page under it, where Enter means drive. */
+      const where = () => ev(`const e = document.activeElement; return [Boolean(e && e.closest('.mp-page')), e ? e.textContent.slice(0, 30) : ''];`);
+      const openByEnter = async () => {
+        await ev(`${btn}.focus(); return 1;`);
+        await page.tap('Enter');
+        await until(`return Boolean(${MP});`, 10000);
+      };
+      await openByEnter();
+      await page.tap('ArrowRight');
+      await sleep(120);
+      let f = await where();
+      check(`${game}: an arrow stays on the page, on a tab`, f[0] && f[1] === 'All', JSON.stringify(f));
+      await page.tap('ArrowRight');
       await page.tap('Enter');
-      await until(`return Boolean(${MP});`, 10000);
-      const under = await ev("return document.querySelector('.tp-card.is-at') ? document.querySelector('.tp-card.is-at').textContent : '';");
-      const walked = [];
-      for (const k of ['ArrowDown', 'ArrowRight', 'Enter', 'KeyG']) {
-        await page.tap(k);
-        await sleep(100);
-        walked.push(await ev(`return Boolean(${MP}) && ${MP}.contains(document.activeElement) ? document.activeElement.textContent : 'away';`));
-      }
-      check(`${game}: the arrows walk its tabs and Enter turns to one`, !walked.includes('away') && await ev("return document.querySelector('.mp-tab.is-on').textContent === document.activeElement.textContent;"), walked.join(' / '));
-      check(`${game}: and nothing reached the page under it`, await ev("return document.querySelector('.tp-card.is-at') ? document.querySelector('.tp-card.is-at').textContent : '';") === under && await inPage());
+      await sleep(250);
+      f = await ev("const t = document.querySelector('.mp-tab.is-on'); return [t ? t.textContent : '', document.activeElement === t];");
+      check(`${game}: Enter on a tab turns to it, and stays on it`, f[0] === 'Driving' && f[1], JSON.stringify(f));
+      await page.tap('ArrowLeft');
+      await page.tap('Enter');
+      await sleep(250);
+      const scrolled = () => ev("return document.querySelector('.mp-list').scrollTop;");
+      await page.tap('ArrowDown');
+      await sleep(200);
+      const down = await scrolled();
+      await page.tap('ArrowUp');
+      await sleep(200);
+      check(`${game}: down and up scroll the list`, down > 0 && await scrolled() < down, `${down} then ${await scrolled()}`);
       await ev("document.querySelector('.mp-back').focus(); return 1;");
       await page.tap('Enter');
       r = await shut();
-      check(`${game}: Enter on Back shuts it and starts nothing`, r[0] && r[1] && await ev("return !(window.__ride && window.__ride());"), JSON.stringify(r));
+      check(`${game}: Enter on Back shuts it and starts no game`, r[0] && r[1] && r[2] === 'Achievements', JSON.stringify(r));
       /* a pad: A on the focused button, B to shut */
       await ev('window.__plugPad(); await new Promise((r) => setTimeout(r, 1200)); return 1;');
       await ev(`${btn}.focus(); return 1;`);
@@ -4615,13 +4629,23 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       await pad(1);
       r = await shut();
       check(`${game}: B shuts it without leaving the track page`, r[0] && r[1], JSON.stringify(r));
+      /* the d-pad: right is button 15, A picks, and A on Back is only Back */
       await ev(`${btn}.focus(); return 1;`);
       await pad(0);
       await until(`return Boolean(${MP});`, 10000);
+      await sleep(400);
+      await pad(15);
+      f = await where();
+      check(`${game}: the d-pad walks its tabs`, f[0] && f[1] === 'All', JSON.stringify(f));
+      await pad(0);
+      await sleep(200);
+      f = await ev("const t = document.querySelector('.mp-tab.is-on'); return t ? t.textContent : '';");
+      check(`${game}: and A turns to one`, f === 'All', f);
       await ev("document.querySelector('.mp-back').focus(); return 1;");
+      await sleep(300);
       await pad(0);
       r = await shut();
-      check(`${game}: A on Back shuts it and starts nothing`, r[0] && r[1], JSON.stringify(r));
+      check(`${game}: A on Back shuts it and starts no game`, r[0] && r[1] && r[2] === 'Achievements', JSON.stringify(r));
       await ev(`${btn}.focus(); return 1;`);
       await pad(0);
       await until(`return Boolean(${MP});`, 10000);
@@ -5385,8 +5409,10 @@ try {
   if (wanted('anywhere')) await sceneAnywhere();
   if (wanted('anynight')) await sceneNightCars();
   if (wanted('tracks')) await sceneTracks();
+  /* Both names are asked every time, so each is one the list below knows. */
+  const prizes = wanted('achievements');
   for (const g of ['car', 'drift', 'bike', 'surf']) {
-    if (wanted('achievements') || picked(`achievements-${g}`)) await sceneAchievements([g]);
+    if (wanted(`achievements-${g}`) || prizes) await sceneAchievements([g]);
   }
   if (wanted('gt')) await sceneGt();
   if (wanted('gtsound')) await sceneGtSound();

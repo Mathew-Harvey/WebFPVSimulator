@@ -32,9 +32,6 @@ import { MINI_GROUPS } from '../game/minilist.js';
 import { keeper } from '../share/minikeep.js';
 import { TRACKS_UNLOCKED } from '../steam/edition.js';
 import { miniSvg } from './miniart.js';
-import {
-  closePadRow, holdPadRow, nextThatWay, openPadKeys,
-} from './padkeys.js';
 
 const CSS = `
 .mp-wrap { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(11,17,22,.72); font-family: var(--ui-font, system-ui, sans-serif); }
@@ -112,13 +109,13 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
       b.type = 'button';
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(g === on));
-      b.dataset.tab = g;
-      b.addEventListener('click', () => {
+      b.addEventListener('click', (e) => {
         on = g;
         paint();
-        body.scrollTop = 0;
-        /* painted again: the light stays on the tab that was pressed */
-        tabs.querySelector(`[data-tab="${g}"]`).focus({ preventScroll: true });
+        /* a key or a pad (no click count) stays on the tab it chose */
+        if (!e.detail) {
+          tabs.querySelector('.is-on').focus({ preventScroll: true });
+        }
       });
       tabs.append(b);
     }
@@ -164,8 +161,6 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
       return;
     }
     window.removeEventListener('keydown', key, true);
-    closePadRow(page);
-    holdPadRow(null);
     wrap.remove();
     style.remove();
     up = null;
@@ -173,47 +168,28 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
       onClose();
     }
   };
-  /*
-   * A key, or a pad's press as the key it stands for. All of them are this
-   * page's while it is up: the track page under it hears keys on the document,
-   * and an Enter on Back here started the game there. Left and right walk the
-   * buttons, up and down turn the list once there is no button that way.
-   */
-  const WAY = {
-    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
-  };
-  function press(k) {
-    const all = [...page.querySelectorAll('button')];
-    const at = all.includes(document.activeElement) ? document.activeElement : null;
-    if (k === 'Escape' || k === 'Backspace') {
-      close();
-    } else if (k === 'Enter' || k === 'NumpadEnter' || k === ' ') {
-      (at || back).click();
-    } else if (k === 'Tab' || k === 'TabBack') {
-      all[(all.indexOf(at) + (k === 'Tab' ? 1 : -1) + all.length) % all.length].focus();
-    } else if (WAY[k]) {
-      const step = k === 'ArrowDown' ? 1 : (k === 'ArrowUp' ? -1 : 0);
-      if (step < 0 && body.scrollTop > 0) {
-        body.scrollBy(0, -160);
-        return;
-      }
-      const to = nextThatWay(all, at || back, WAY[k]);
-      if (to) {
-        to.focus({ preventScroll: true });
-      } else if (step) {
-        body.scrollBy(0, 160 * step);
-      }
-    }
-  }
-  /* on the window, in the capture phase, before anything */
+  /* On the window, in the capture phase, before anything, and every key
+   * stops here: the page under this one takes Enter as drive and the arrows
+   * as its own, and a pad's presses arrive as those keys. Left and right
+   * walk Back and the tabs, up and down turn the pages. */
   function key(e) {
-    e.stopImmediatePropagation();
-    if (e.ctrlKey || e.metaKey || e.altKey || /^F\d|^Page|^Home$|^End$/.test(e.key || '')) {
+    if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key || '')) {
       return;
     }
     e.preventDefault();
-    if (!e.repeat || WAY[e.key]) {
-      press(e.key === 'Tab' && e.shiftKey ? 'TabBack' : e.key);
+    e.stopImmediatePropagation();
+    const stops = [back, ...tabs.children];
+    const at = stops.indexOf(document.activeElement);
+    const step = { ArrowLeft: -1, ArrowRight: 1, Tab: e.shiftKey ? -1 : 1 }[e.key];
+    const turn = { ArrowUp: -0.6, ArrowDown: 0.6, PageUp: -0.9, PageDown: 0.9 }[e.key];
+    if (e.key === 'Escape') {
+      close();
+    } else if (step) {
+      stops[at < 0 ? 0 : (at + step + stops.length) % stops.length].focus({ preventScroll: true });
+    } else if (turn) {
+      body.scrollTop += turn * body.clientHeight;
+    } else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && at >= 0) {
+      stops[at].click();
     }
   }
   back.addEventListener('click', close);
@@ -226,7 +202,5 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
   document.head.append(style);
   document.body.append(wrap);
   up = { close };
-  /* and the pad over a garage, which is not read as keys (pollPadRow) */
-  holdPadRow(() => openPadKeys(page, press));
   back.focus({ preventScroll: true });
 }

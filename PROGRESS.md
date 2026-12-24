@@ -81477,15 +81477,15 @@ it.
 - LATENCY: no change to flight. The keeper judges at the end of a run, lap, wave or take and writes its record after a zero timeout; the toast module loads on the first unlock. The page is fetched by its button.
 - Page check, `minigames-check --only=achievements` (new `sceneAchievements`), run for all four games, one at a time: the track page has an Achievements button before Back; a real mouse press, the arrows plus Enter, and a pad's A each open the page on the game's own tab; Escape and a pad's B shut it with the track page still up and the button under the finger; B on the track page still leaves it afterwards; nothing of the page is fetched before the button is pressed. Then an achievement earned by playing each game the way its own scene does (a GT practice lap with the bot driver, a drift run finished, the bike's line crossed, a surf heat by the bot): the keeper holds it in `webfpv.mini.v1` and the toast shows. No page error. What was not done: a person at a wheel or a pad; the Steam build's window.
 
+<<<<<<< HEAD
 ## 2026-12-24: the bug sweep before the four games go to main, first part
 
 The owner, 2026-12-24 01:23Z: "fire up a new agent to do a full bug sweep and test coverage". The base is the release branch.
 Every check in `package.json` was run on it with coverage, and the new shared code was read. Found and put right, each with a
 check that fails without its fix unless it says otherwise:
 
-- **The Achievements page let its keys through.** Enter, or a pad's A, on its Back started the race or the ride underneath, and
-  the arrows walked the track page below. It takes every key and the pad while it is up (`src/ui/minipage.js`,
-  `minigames-check --only=achievements-bike`).
+- **The Achievements page let its keys through**, and Enter on its Back started the race underneath. The achievements work found
+  the same thing in the same hour (634bca6f) and theirs is the one kept.
 - **A pad could go dead on the pause.** The pause lets go of its pad while a game's Controls page is over it, and only that page
   shutting gave it back. A page that never arrived (a file lost on the way) left every menu deaf to a pad until a reload.
   `controls()` in `src/game/gt/gt.js` and `src/game/drift/drive.js` answers in every case, and getting out clears it
@@ -81507,6 +81507,11 @@ Checks that had gone stale, and so could not catch anything:
   outgrown on main as well. They are NOT recorded again here: that is a threshold, and the owner's to say.
 - `check:realrow` wanted a best lap's key to end where it did before a track's own name was put in it (4d94bb7a).
   `check:hostwhoop` counted Copy link as a second way to fly. `lint:memory` did not know Sunnyfield's inked water.
-- `minigames-check` failed every run that asked for one game's achievements by name, for want of knowing the name.
 
 LATENCY: none added. Nothing here runs in flight; boot fetches one small file less.
+=======
+## 2026-12-24: self verification of the joined release tree (Mat: "we good, do a self verfication run")
+
+Run on cff92679 plus 0675f052. Found: `src/fresh.js` as joined was missing achievement modules, so `lint:preload` and `check:fresh` (25 passed, 2 failed) failed there and passed on the tree before the achievements. Those modules would load at their bare address and a browser could keep an old copy across a deploy. Regenerated with `node scripts/gen-preload.js`: `lint:preload` passes and `check:fresh` is 27 of 27.
+Second find, serious: with the Achievements page open, only Escape stayed on it. Every other key went to the track page under it, so Enter on the page's own Back button, or a pad's A, started a game behind the page, and a pad could not change tab or scroll at all. The first page check passed because it only asked how the page closes. `minipage.js` now keeps every key: left and right walk Back and the tabs, up and down scroll, Enter and Space press what has the focus. Six new checks in `sceneAchievements` (five failed on the old code for the car's page) and the four games pass. The per game names `--only=achievements-<game>` are also registered, which the joined script's scene list needed. Latency: no change, the handler exists only while the page is open.
+>>>>>>> origin/claude/project-thread-fi3bjk

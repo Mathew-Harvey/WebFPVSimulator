@@ -46,12 +46,19 @@ export const rubberOf = perRing((R) => {
     const i = Math.floor(u) % R.n;
     return V[i] + (V[(i + 1) % R.n] - V[i]) * (u - Math.floor(u));
   };
-  /* a touch of dark, `r` places either way across, soft at its edges */
-  const touch = (row, d, half, k) => {
+  /*
+   * A TOUCH OF DARK, `half` places either way across. `over` is how far, m,
+   * the line has gone sideways since the row before: its edge is as soft as
+   * that, because a row is a quarter of a metre of road and more, and a line
+   * that crosses it with a hard edge comes out on the tar as a flight of steps.
+   */
+  const touch = (row, d, half, k, over = 0) => {
     const c = (d + ACROSS / 2) * wide;
     const y = ((row % H) + H) % H;
-    for (let x = Math.max(0, Math.floor(c - half - 1)); x <= Math.min(W - 1, Math.ceil(c + half + 1)); x += 1) {
-      const e = Math.min(1, Math.max(0, half + 0.5 - Math.abs(x + 0.5 - c)));
+    const soft = Math.max(1, Math.abs(over) * wide * 2);
+    const far = half + soft / 2;
+    for (let x = Math.max(0, Math.floor(c - far)); x <= Math.min(W - 1, Math.ceil(c + far)); x += 1) {
+      const e = Math.min(1, Math.max(0, (far - Math.abs(x + 0.5 - c)) / soft));
       const o = (y * W + x) * 2;
       D[o] += (255 - D[o]) * k * e;
     }
@@ -84,6 +91,7 @@ export const rubberOf = perRing((R) => {
     const y0 = Math.floor(s0 * per);
     const y1 = Math.ceil(s1 * per);
     let gone = 0;
+    let was = NaN;
     for (let y = y0; y <= y1; y += 1) {
       const s = y / per;
       const room = at(R.half, s) - 1.3;
@@ -97,6 +105,8 @@ export const rubberOf = perRing((R) => {
       const sb = b - (b * b * b) / 6;
       const cb = 1 - (b * b) / 2;
       const back = -1.3 * sb;
+      const over = d + back - was || 0;
+      was = d + back;
       /* a tyre skips, and what it skipped is gone for a metre or two */
       if (rand.next() < 0.006) {
         gone = Math.floor(rand.range(2, 9));
@@ -108,8 +118,8 @@ export const rubberOf = perRing((R) => {
       if (dark < 0.004) {
         continue;
       }
-      touch(y, d + back - 0.76 * cb, tyre * (1 + 0.5 * Math.abs(sb)), dark);
-      touch(y, d + back + 0.76 * cb, tyre * (1 + 0.5 * Math.abs(sb)), dark);
+      touch(y, d + back - 0.76 * cb, tyre * (1 + 0.5 * Math.abs(sb)), dark, over);
+      touch(y, d + back + 0.76 * cb, tyre * (1 + 0.5 * Math.abs(sb)), dark, over);
     }
   };
   for (const s of slides) {
@@ -133,8 +143,9 @@ export const rubberOf = perRing((R) => {
       const d = at(across, s) + 1.3 * Math.sin(slip);
       const cb = 0.785 * Math.cos(slip);
       const k = (0.3 + 0.2 * Math.sin(s * 0.21) * Math.sin(s * 0.083)) * much;
-      touch(y, d - cb, 0.11 * wide, k);
-      touch(y, d + cb, 0.11 * wide, k);
+      const over = at(across, s) - at(across, s - 1 / per);
+      touch(y, d - cb, 0.11 * wide, k, over);
+      touch(y, d + cb, 0.11 * wide, k, over);
     }
   }
   /*
@@ -175,12 +186,12 @@ export const rubberOf = perRing((R) => {
     let d = rand.range(-room, room);
     let lean = 0;
     for (let y = 0; y < rows; y += 1) {
-      lean = lean * 0.8 + rand.range(-0.09, 0.09);
+      /* it wanders along the road, and never sets off straight across it */
+      lean = Math.max(-0.3 / per, Math.min(0.3 / per, lean * 0.86 + rand.range(-0.2, 0.2) / per));
       if (Math.abs(d + lean) > room) {
         break;
       }
-      /* as wide as it goes over by, or it is a row of dashes */
-      touch(Math.floor(s0 * per) + y, d + lean / 2, (0.022 + Math.abs(lean) / 2) * wide, 0.8);
+      touch(Math.floor(s0 * per) + y, d, 0.026 * wide, 0.8, lean);
       d += lean;
     }
   }

@@ -83704,6 +83704,32 @@ Joined at e82c2d96: the surf's 1d1cc6b0. CHECKS on it: verify 18 of 18 (check 1 
 lists, minigames-check surf, surfsave, surffilm, surftouch, hands-surf, rumble-surf, tracks, fit, film, menu, drive, gt, ridetouch,
 together-shots surfroom. LATENCY: the surf's own entry, no rise by proxy.
 
+## 2026-12-24, Drift round 16: lost in the smoke, and a split you can read
+
+From the first look on a real graphics card (the release thread's, on the version before): the smoke of a long slide was four to six round
+clouds beside the tyres, never over the horizon, so nobody could be lost in it, which the owner asked for twice; and the up or down on your
+best was missed at speed.
+
+- A LONG SLIDE CLOSES IN (`src/car/fx.js`, `pall`, `uPall`). The driver's own smoke was held under the sill for the whole of a bend. Now, over a
+  second and a half of real sliding, its banks rise over the roof and the horizon on both sides, some of it lies in the middle and comes up
+  the car's tail, and it goes along with the air behind the car, so it is not all behind the lens in a third of a second. What stands before
+  the car is let through more (about half), so the car and its angle are always seen. It blows away as slowly as it came.
+- FROM THE SEAT the smoke the head is in stood between the hands and the wheel. It stands outside the windscreen now, the cabin is clear, and
+  the car ahead is seen through it (at most 70 in 100 of the picture where it was 88).
+- THE RIVAL'S first puffs were a string of small balls. They are born larger, and are seen through when chasing. At speed the driver's own
+  come by the metre and not only by the clock.
+- THE SPLIT at each bend is twice as large for a second and a half (a third larger on a phone), then the small card it was.
+- THE ROAD'S CRACKS AND SKID MARKS were flights of steps: a line that crosses the road went over by more than its own width from one row
+  of the picture to the next. Its edge is as soft as it goes over, now, and cracks wander along the road (`src/maps/gtring/rubber.js`).
+
+What went wrong: the first version left a lane swept clean behind the car, because every puff went out to the side. The drive check waited
+2.8 s for a card that now stays 3.4 s; it waits 3.6 s. That is the length of the card and not a threshold.
+
+LATENCY: smoke is more of the picture in a long slide, so this is a small rise on the graphics card while sliding, and none otherwise. Counted, not
+timed (no GPU here): the driver's own smoke, coloured pixels as a share of the screen, mean of twelve moments of one long slide at
+Hoshizaka, High 0.21 before and 0.27 after, Low 0.12 before and 0.15 after (Low closes in by a third as much, and lets go of it further from the
+lens). It is still one sheet, coloured once. From the seat it is less than before, because the cabin hides it.
+
 ## 2026-12-24, 17:15Z: a hand still playing no longer picks a button on the results
 
 The long session on the real graphics card found Enter on the drift and the surf results going off to fly the quad instead of another run. Two
@@ -83717,6 +83743,7 @@ Checked on the tree joined with the release branch: `check:gt` film and rivals p
 `minigames-check` gt 61, gtfilm 27, gtload 39, gtshots 26, gthours 13, gtquad 31, gtwheel 33, `lint:preload`, `lint:i18n`. New in
 `check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
 changed). Nobody has watched it but by stills.
+
 
 ## 2026-12-24, 17:00Z: taller than 1080, the games' pages and HUDs grow with the window
 
@@ -83752,6 +83779,105 @@ surftouch, together-shots drift and gt, check:padnav, check:lists; on 16c50506 a
 drivering, drivecircuit, gtload, gtshots, gtfilm, rideedges, together-shots surfroom. `lint:input` failed nine lines beside eight browsers (a poll
 rate of 8 Hz) and is run alone next. LATENCY: GT and drift down on High and Medium (41 thousand triangles for the sun at Hoshizaka where it was
 235 thousand, a proxy), nothing on Low; the pages above 1080p paint more at 4K only, being timed on the real card.
+
+## 2026-12-24, 17:05Z: the night's eighteenth version on `test`: the surf's round 5
+
+Joined at e82c2d96: the surf's 1d1cc6b0. CHECKS on it: verify 18 of 18 (check 1 cannot run, no emcc), check:surf, surfsolids, water, loud,
+lists, minigames-check surf, surfsave, surffilm, surftouch, hands-surf, rumble-surf, tracks, fit, film, menu, drive, gt, ridetouch,
+together-shots surfroom. LATENCY: the surf's own entry, no rise by proxy.
+
+## 2026-12-24, 17:15Z: a hand still playing no longer picks a button on the results
+
+The long session on the real graphics card found Enter on the drift and the surf results going off to fly the quad instead of another run. Two
+faults, both in `src/ui/padkeys.js`. The quiet moment after a page comes up (300 ms, for the Enter or the jump of the last strides) had never
+worked: it asked whether a list was there and not whether it had anything in it, so every page was taken for one in place of another. And an
+arrow tapped to steer as the page came up walked the light from "again" to "Film it", which the next Enter pressed. Now the quiet is real for
+the keys and for a pad's A and B, and arrows do nothing on a page of results until it has been up for 0.7 s.
+`npm run check:padnav` has the four checks; they fail on the base. LATENCY: none, no page is up in flight.
+
+Checked on the tree joined with the release branch: `check:gt` film and rivals parts on all nine, `check:venues` 80, `check:filmed`,
+`minigames-check` gt 61, gtfilm 27, gtload 39, gtshots 26, gthours 13, gtquad 31, gtwheel 33, `lint:preload`, `lint:i18n`. New in
+`check:gt`: a film's lens never ends up inside a rival. Not run: `npm run verify`, `check:steamlock`, the whole of `check:gt` (no car, rival or road
+changed). Nobody has watched it but by stills.
+
+## 2026-12-24, 18:00Z: the second critic round, small ones
+
+The leaderboard looked at with a real board and times (`check:lists --shots`) and every page of the four games on an upright phone. Both read
+well. Three small things were wrong:
+
+- SEVEN OF THE TWELVE MINI GAMES SAID "NEW!", so none of them was news. Only the four ground games say it now; Ribbon cutting says "Snip
+  snip", Quad Ball "Team sport", Infected "Tag game", in all nine languages.
+- A TRACK LOOKED UP ON THE LEADERBOARD WAS FORGOTTEN: Back landed on the track page with the old one still picked. It is now picked, with the
+  go button lit, so going at those times is one press (`openLists` resolves with the track). A check holds it for all four games.
+- A 720 HIGH WINDOW lost the chosen panel's tag ("New! Race it") though the words that once needed the room had gone.
+
+Latency: none. Words, one menu style and a choice made when a page shuts.
+
+## 2026-12-24, 17:30Z: GT, the names on the cars can be read, and the car in front of the page has a clean shadow
+
+All twelve paints looked at from the side, the front, the back and above. On nine of them the name along the door was cut in half by the sill,
+ran over the door's shut or sat under the tail lamp, and the bonnet number of five lay under the vents. The names stand at one height now
+(`named` in `src/car/cars-gt3.js`), on a band made tall enough for them; the numbers stand in front of the vents; two names that no place was
+big enough for are gone. On Medium the shadow of the car beside the set up page was a comb, a texel of the sharp shadow being six centimetres
+there: the set up page now asks for the sharp shadows' box to go 14 m round and not 30, by `reach` in `light.js`, which the drift cars' page
+made an hour earlier and which took the place of the same thing written here. The race has the box it had.
+
+Checked: `minigames-check` gt 61, gtload 39, gtshots 26, gthours 13, gttouch 34, fit 11, drift 7, driftbots 28, `lint:preload`, `lint:i18n`. Not run: `npm run verify`.
+Latency: none. The paint is drawn once at load, and the box is asked for when the page comes and when it goes: no draw and no pass more.
+The covers of the tracks still show the old paint, where no name can be read at their size.
+
+## 2026-12-24, 17:35Z: GT, night round G: the car moves on its springs where a player can see it, its tyres are louder again
+
+From the release thread's drive on the owner's machine: from 200 to 99 km/h the back of the car stayed where it was in every still, the tyres
+were 2.5 dB up in the whole game's sound and not four, and no words came for the wrong way.
+
+- THE LEAN. A race car's springs give a third of a degree on the brakes. It was shown nearly three times over, which is still under a degree. It is
+  now shown six times over, never past two degrees and a bit, and it turns about its front axle on the brakes, so its tail comes 9 cm up off
+  its wheels, which is what whoever sits behind it sees. In a bend it leans 1.9 degrees for 0.75. On the picture only (`drawncar.js`): the
+  car's own lean, what is felt in the wheel and what is seen from the seat are what they were.
+- THE TYRES. They were at the top of what may come out, so louder was not to be had by turning them up. The three voices now go through one
+  soft top, as the engine does: a fifth off the peak, 0.78 at most for 0.95, and the room it left spent on them. The grit sits higher, where
+  they are heard, and the two rivals that are heard stand back by a third while one's own tyres are at it, for the whole field is on the power
+  as the first car brakes. At the end of the game's own chain, the driven car alone, from 185: 5.0 dB up over three seconds between 1 and 4 kHz, where
+  it was 4.4, and 5.9 to 8.7 on the bench for the four cars.
+- THE WRONG WAY. Tried with keys: S to a stop and then S with A is not turned round, it is backed across the road into the barrier, and
+  with Full help the W after it brings the car straight again, so there was nothing to say. Turned round for true, the words come and stay. They come
+  0.4 s sooner now, 1.3 s from standing.
+
+What went wrong: the first soft top took the brakes' bites out of the sound with the peaks, so what is let go between two of them is deeper.
+
+Latency: no draw and no pass more, a few sums a car. One more node in the sound, on its own thread, for the driven car.
+Checked: `minigames-check` gt 61, gtfilm 27, gtsound 30, gtshots 28 (two new: the tail off its wheels, the words from standing), `check:loud --only=gt`.
+Not run: `npm run verify`. Heard and seen by nobody but in numbers and stills.
+
+## 2026-12-24, The surf, the night's sixth round: the meter tells the wave, and white water is not a barrel
+
+The same ask ("keep critically reviewing your work and improving"). Whole heats at all nine spots, on High, Medium and Low, with hands that
+can surf and hands that cannot.
+
+- A FAULT IN THE MARKS' BOOKS. Running ahead of the white water was added to the seconds in the barrel (`src/game/surfjudge.js`), so Forte
+  Grande, where the wave only crumbles, gave the barrel achievement and its goals with no barrel. Marks themselves are what they were.
+- THE METER showed Barrel where the wave has none, and it stood on the place where they are caught. It has two sets of parts now, and shows
+  Barrel only from where the wave a few metres on throws: so it also tells of a barrel a moment before it comes.
+- THE LESSON asked for a drop down the face straight after one, for three waves at the tallest spots. And the other key held was answered
+  with nothing at all: the card shakes its head once and the key asked for goes red (not with reduced motion).
+- "Lost on repeats" was written as a minus and added up to nothing on the page: it is a note under the sum, small.
+- AFTER A WAVE the surfer stood with their arms out like a statue. They sit astride the board, legs in the water, and look back out.
+- On Low the back of the head was bald. The same rings are laid further round: no more triangles. Hair hangs when nothing blows.
+
+What went wrong: the first sitting surfer sank with the board to the waist.
+
+Left, and looked for: a weave of about 8 px over the wave face near a low sun, High only, 4 parts in 255. It is there with the sea one flat
+colour, and with each of these off, one at a time: the ink pass, fxaa, the shade pass, its corners' shade, the glow, its sky and its shafts.
+It is not seen without turning the contrast up.
+
+Latency: nothing in input or the frame's order, no draw more. In turn with the release branch, three times, on Low at Ryujin Point: script
+0.079, 0.076, 0.073 ms before, 0.077, 0.073, 0.075 after. The shake of the lesson's card restyles the page for a third of a second (0.025 ms
+a frame over the first wave of a lesson); nothing outside a lesson does. No GPU here: these are proxies.
+
+Checked on the tree joined with the release branch: `check:surf` 134 (two new), `check:surfsolids` at all nine, `check:water --only=body,page`
+27, `check:loud --only=surf`, `minigames-check` surf, surffilm, surfsave, surftouch, hands-surf, tracks, `together-shots --only=surfroom`,
+`achievements-check` 11, lints preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody has surfed it.
 
 ## 2026-12-24, The bikes, the next round: the view from behind, the finish, the film, and what a frame costs
 
@@ -83811,6 +83937,23 @@ From a look at the last push on a real PC, by the thread that has one.
 - **What went wrong.** rideedges had not been run on the joined tree, and failed
   there: the results page now has the quiet moment it always said it had
   (5670f986), and the check pressed Enter inside it. The check waits 400 ms.
+
+## 2026-12-24, 18:15Z: GT, night round H: yellow stays yellow in the shade, mirrors that stay mirrors, and running wide
+
+Mat's "keep critically reviewing your work and improving". Races watched from behind, from the seat and on Low, on nine circuits between them.
+
+- A WARM PAINT'S SHADE. The shade of every car was the hour's violet, and yellow under violet is olive: the driven car was a green one at
+  Mount Banksia. A yellow, an orange, a red and partly a green have a warm shade of their own now (`shadeOf`, `src/maps/gtring/cars.js`).
+- THE MIRRORS WENT WHITE. Their pane was drawn as paint, so it took the sun's highlight, and flat as it is it took it all over at once:
+  a white card with nobody in it, a third of a lap at Golden Ridge. Matte now, and so are the cars in it.
+- TWO WHEELS ON THE GRASS raised dust off all four, the two on the road too, and it was a row of balls. It is off the wheels that are in it,
+  and hangs behind them as one cloud. What is thrown up is the ground's own colour (dark green leaves flew off Reiho's gold grass), dimmer after
+  dark, and at Ardennes, where it has rained, what hangs there is spray.
+
+Latency: no draw, pass or shader more. The shade is a uniform's value, the mirror one number in a sheet painted before the race. On the grass
+the driver's own car leaves twice the puffs on Medium and High, out of the same fixed number of them; on Low as many as before.
+Checked on the tree joined with the release branch: `minigames-check` gt, gthours, gtfilm, gtwheel, gtcrash, gtload, gtshots (one new: dust off
+two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at in stills.
 
 ## 2026-12-24, the bikes: the people at the tape have faces (18:20Z)
 

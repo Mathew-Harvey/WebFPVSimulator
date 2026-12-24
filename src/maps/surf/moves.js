@@ -276,6 +276,26 @@ const P = {
     elbow: [[0.9, -0.2, -0.7], [-0.9, -0.2, 0.7]],
     look: [0.95, 0.3, 0.3],
   }),
+  /* AND SAT DOWN after it, astride the board with their legs in the water and
+   * their hands on it in front of them, looking back out at what is coming */
+  sit: row({
+    hip: [-0.1, 0.17, 0],
+    chest: [-0.06, 0.56, 0.02],
+    hips: 88,
+    turn: 78,
+    up: [0.1, 1, 0.04],
+    arch: 0.03,
+    knee: [[0.7, 0.75, -0.6], [0.7, 0.75, 0.6]],
+    hand: [[0.27, 0.2, -0.13], [0.24, 0.2, 0.14]],
+    point: [[0.6, -0.75, 0.1], [0.6, -0.75, -0.1]],
+    back: [[0.6, 0.7, 0], [0.6, 0.7, 0]],
+    shut: [0.1, 0.1],
+    elbow: [[-0.3, -0.5, -0.9], [-0.3, -0.5, 0.9]],
+    look: [0.5, 0.04, 0.86],
+    foot: [[0.24, -0.33, -0.33], [0.2, -0.33, 0.33]],
+    toes: [96, 84],
+    heel: [20, 20],
+  }),
   /* ON THE ROPE: sat back against it with both arms out straight */
   rope: row({
     hip: [-0.34, 0.6, -0.08],
@@ -366,6 +386,8 @@ const KEPT = [[HIP, 0.2], [CHEST, 0.24], [HAND, 0.02], [HAND + 3, 0.02]];
 const LIES = [[HIP, 0.7], [CHEST, 1], [UP, 0.9], [HAND, 0.8], [HAND + 3, 0.8]];
 /* The longest a spring is asked to go in one step, s. */
 const STEP = 1 / 90;
+/* How long they stand there once the wave has gone, before they sit down, s. */
+const SITS = 1.1;
 
 /* What is asked of a body, for whoever has one to fill in. Every way here is on
  * the board, with the wave on its right: over to the wave is +. */
@@ -430,9 +452,17 @@ export class Moves {
     this.hang = 0;
     /* how long they have asked for what the board is not doing, s */
     this.vain = 0;
+    /* and since the wave went on without them, s */
+    this.idle = 0;
+  }
+
+  /* how far down on the board they have sat, nought to one */
+  get sat() {
+    return soft(this.idle, SITS, SITS + 0.9);
   }
 
   reset() {
+    this.idle = 0;
     this.vain = 0;
     this.ready = false;
     this.loose = false;
@@ -452,6 +482,7 @@ export class Moves {
        * have it is not somebody stood on it looking over their shoulder. */
       const off = Math.abs(clamp(q.want, -1, 1) - q.lean);
       this.vain = clamp(this.vain + (off > 0.35 ? dt : -3 * dt), 0, 1.2);
+      this.idle = q.state === 'out' ? this.idle + dt : 0;
       this.aim(q, t);
     }
     if (!this.ready || !(dt > 0) || dt > 0.25) {
@@ -491,7 +522,7 @@ export class Moves {
       const g = q.grab ? 1 : 0;
       all(AT.grab, g);
       all(AT.air, 1 - g);
-    } else if (q.claim) {
+    } else if (q.claim && this.idle < SITS + 1.6) {
       all(AT.claim, 1);
     } else if (state === 'ride') {
       const barrel = q.tube ? 1 : 0;
@@ -539,14 +570,16 @@ export class Moves {
       }
       arms = 1 - 0.25 * barrel;
     }
-    if (state === 'out') {
+    if (state === 'out' && !(q.claim && this.idle < SITS + 1.6)) {
       /* it has gone on without them: they come up out of their crouch, and
        * stand there on what is left of it getting their breath */
-      give(AT.claim, SHOULDERS, 0.12);
-      give(AT.reach, WAIST, 0.35);
-      give(AT.reach, LEGS, 0.35);
+      const down = this.sat;
+      give(AT.claim, SHOULDERS, 0.12 * (1 - down));
+      give(AT.reach, WAIST, 0.35 * (1 - down));
+      give(AT.reach, LEGS, 0.35 * (1 - down));
+      all(AT.sit, down);
       free = 1;
-      arms = 0.8;
+      arms = 0.8 * (1 - down);
     }
     /* what they stand in between them, and no more than one of anybody */
     for (let part = 0; part < 6; part += 1) {
@@ -702,8 +735,9 @@ export class Moves {
       }
     }
     /* hair goes with the wind of it, and flies on when the head stops */
-    T[HAIR] = 0.1 * Math.sin(t * 7.3 + q.who) + clamp(q.fast, 0, 1) * 0.08;
-    T[HAIR + 1] = 0.12 * Math.sin(t * 5.1 + 2 * q.who) + clamp(d[TURN] * 0.09, -0.5, 0.5);
+    const still = this.sat;
+    T[HAIR] = (0.1 * Math.sin(t * 7.3 + q.who) + clamp(q.fast, 0, 1) * 0.08) * (1 - 0.8 * still) - 0.42 * still;
+    T[HAIR + 1] = 0.12 * (1 - 0.7 * still) * Math.sin(t * 5.1 + 2 * q.who) + clamp(d[TURN] * 0.09, -0.5, 0.5);
   }
 
   /*

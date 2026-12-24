@@ -82683,6 +82683,39 @@ LATENCY: no change. Only in a picture that carries a scrape, and then some numbe
 RUN: minigames-check gtcrash (red before, green after), gtfilm; check:carcrash 36 of 36; lint:preload. minigames-check drive failed once in the same run, on "a pad turns the
 garage's rows", and passed twice alone right after: that check times a pad's press on a busy machine, and nothing here touches a menu. Not run again: verify (18 of 18 at 4d9e8aba).
 
+## 2026-12-24: night round A, the race cars: heard for the first time, red when they are red, and made before Race is pressed
+
+The owner, 11:39Z: "motor sports is dominated by the car and tyre noises". And 11:53Z: "keep interating all night and keep making it better".
+
+THE TYRES HAD NOTHING TO SAY. `carsound.js` was given each wheel's `speed`, which `carmodel.js` calls the speed of the rubber over the road and is
+the speed of the WHEEL over the road. So every tyre howled at full from 40 km/h up, in 84 of 100 frames of a lap, straight or sliding, one steady
+note, in both car games since the first version. The checks handed the sound a made up slide and so never saw it. Measured over a lap of
+Eifelwald Short (`before`, loudness of each part, dB): flat out the engine was at -24.0, the hiss of the road at -21.5, over it; the music, as it ships, about
+-24.5, as loud as the engine.
+
+NOW. A tyre is heard by how much of its grip is asked for and how fast it slides: grit first, then a squeal that is never still, with a chirp as it
+comes on, one voice for the front pair and one for each back tyre; a wheel that only spins is grit. The engine has the hole and the bang of a change up and the
+blip of a change down. From the seat the gears whine and the exhaust is behind you. Same lap: engine -20.5 flat out, road -28.9; over
+the grip the tyres are at -24.6 and the engine -26.3; music at half (`Music.setUnder`, the drift thread's), about 10 dB under. `heardOf(model, h)` is the one place a
+car's sound is read from its model, for both games. Filmed cars are heard further off, and lean on their tyres in a bend.
+NOBODY HAS HEARD IT: it was measured and looked at as pictures of its notes. The same lap before and after is in the project's files.
+
+A RED CAR WAS PINK. The sky in the paint was laid over it as it is, half of it at a low angle, which is where the chase lens looks from. It is taken in the
+paint's own colour now; glass and white give it back as before. The shader is no longer: a matrix product and a square root went out for a
+product and a sum.
+
+PRESSING RACE was 262 ms of script in one frame here: the seat's drawing, the sheets that bend, the finer picture, the engines, the programs. It is 21 now: they
+are made in the garage while the car is looked at, one thing a frame. After that Race makes no program and no picture
+(minigames-check gtload). The new tyre loops would have added 50 ms to it; they take 8 and 5 and are made in the garage as well.
+
+LATENCY, by proxies. Racing: script a frame for the sounds the same (0.02 ms), the sound's own thread 14 in 100 less than before (two runs of noise
+where there were six, filters worked out once in 128 samples). No draw, pass or picture more. Quad flight: nothing of it runs beside a quad but
+the filmed car's sound, which is one squeal and one scrub in place of one howl.
+
+RUN: minigames-check gtsound (four new checks of the balance), drivesound, gtload (new), gt, gtcup, gtcrash, gtwheel, gtquad, gttouch, lesson-gt, drive, gtfilm (failed once beside
+three other browsers, on a wait of three seconds, passed twice alone); check:gt gtring 266 of 266, bench:gt 103 of 103, loud-check gtring 9.1 dB over a quad, lint:preload.
+Not run: verify.
+
 ## 2026-12-24, Drift: smoke to get lost in, tyres heard for what they slide, and a verdict that says what was weak
 
 The owner, 2026-12-24: "i should still be able to get lost in the smoke of drifting , but it should be slightly transparent", "motor sports is dominated by the car and tyre
@@ -82820,6 +82853,48 @@ Joined ca98eed4 (surf). Run on adee2e1c: verify 18 of 18 (check 1 cannot run her
 minigames-check surf, surffilm, surfsave, surftouch, hands-surf, tracks, film, ride; together-shots surfroom; lint:preload, lint:i18n. All
 passed. Latency: a quad at a surf spot asks the sea where it is ten times a second, about 0.0005 ms each (the surf thread's own measure),
 which is a rise in flight and waits for the owner's yes before main, with the filmed cars' sound. Not yet timed on a real card.
+
+## 2026-12-24: the freeze at the start of the car games, named and taken out
+
+A trace on a real card (another PC of the owner's, RTX 5080, Chrome's Graphite painter) named it: the first conic or radial gradient the
+page paints makes the browser build a pipeline, 130 to 180 ms in which nothing else is drawn. In drift and GT, 0.16 s after Enter, it was the
+lesson card's ring, .surf-ring; in GT also the first red start light. Hiding only that piece, or giving it a flat colour, took the
+slow frame away. Both are flat now: the ring fills from the left, the lights have a drawn shine. Surf and the bikes share the ring. Latency:
+one late frame fewer at the start of each game, nothing added. To be timed again on that card.
+
+## 2026-12-24, Drift: one cloud and not a pile of balls, a clean shadow, and Port Calista dressed
+
+The night's second round, graphics and lighting. What the release thread wrote back about the first: the smoke seen from outside was "a pile of cotton wool balls", each
+with its own whole outline, standing on the road and stopping dead at both ends.
+
+SMOKE (`src/car/fx.js`, the race cars' too). The pen is only for what is a top, more the higher in the cloud it is, so the heap has one line round it and what is under
+runs into what is behind. A puff is drawn out along the way it was thrown, drifts off on a wind, and is torn from its edges in as it goes; one in three stays down, wide
+and low, for a skirt. Sizes go from half to one and a half. The scene's own sun is found once: its colour is a fifth of the smoke's, and an edge with the sun behind it
+is alight. A small puff has no line and none shrinks as it dies, for the GT thread's dust, which ended as beads on a string.
+
+SHADOW. The car's own had stairs along it. `light.js` has had a smooth reading of the near map since the bikes asked for one, the same four reads weighed
+differently; the circuits ask for it now, and their near map covers 60 m and not 76, so a texel is 2.9 cm on High. GT's circuits as well: they share the file.
+
+PORT CALISTA AND COPPER HOLLOW. Palms are fronds with a comb of leaves (8 of the 14 left out on Low), the street walls are painted on both sides of every straight, and
+people stand along the long straights, by cars pulled up to the rail at Copper Hollow.
+
+What went wrong: a first go let the smoke's core go where it thins at the road, and the ink pen drew that cut as a straight black line under every puff.
+
+LATENCY, by proxies, no graphics card here, against the round before. Smoke, screens in colour: driving 0.09 to 0.19 (was 0.08 to 0.17) on High and 0.04 to 0.08 (0.03
+to 0.08) on Low; filmed from beside 0.45 and 0.53 (0.43 and 0.77), and in a cloud the same: level. Shadow: no read more, some twenty sums a pixel in the near map on Medium
+and High, nothing on Low. Port Calista: Low 53 draws and 186 k triangles (52 and 188), High 91 and about 510 k (90 and 463). Copper Hollow, Low: 52 and 182 k (59 and 181).
+
+RUN: check:venues 80, check:filmed 35, minigames-check drive 60, drivesound, drivetouch, drivecircuit, gt 61, gtfilm 27, together-shots drive, lint:preload. Not run: verify, check:drive.
+
+## 2026-12-24: the ninth version on `test`: smoke to get lost in, engines and tyres, no freeze at the start of the cars
+
+Joined 4d02d2a6 (drift) and ca3308f9 (GT). On 3eeccea4: verify 18 of 18 (check 1 cannot run here), check:drift, driftroom, filmed,
+carcrash, gt, loud, twelve car scenes of minigames-check, together-shots drivecircuit and gt. On 69116a81: minigames-check gt, gtload,
+gtsound, gtfilm, lesson-gt, drive, drivesound, surf, ride; together-shots drive and gt; check:filmed; the lints. Passed, with two notes:
+together-shots drive failed once on a crowded machine (the film cut from a friend's camera) and passed alone; check:loud read the race
+0.2 dB over its limit once (10.2) and 5.5 the next time, so that reading swings with what the cars do. Handed back to the race's thread.
+Latency: one late frame fewer at the start of the car games and the race made in pieces (their threads' numbers above); smoke costs about
+one more full screen of blending while a camera is inside a cloud, to be timed on a card.
 
 ## 2026-12-24, The bikes, round A of the night: arms, a race's crowd, and the long freeze
 

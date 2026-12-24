@@ -227,36 +227,56 @@ const dice = (seed) => {
 /* Rubber that sticks and lets go: a note with its own overtones, each coming
  * and going as the tread does, none of it still for a tenth of a second. */
 export const SQUEAL = 760;
+/* Half the rate the rest is made at, for there is nothing in either over 6 kHz,
+ * and what wanders is asked where it is every `STEP` of those. */
+const RUBBER = 24000;
+const STEP = 32;
 const squealOf = (ctx) => kept(ctx, 'squeal', () => {
-  const rate = ctx.sampleRate;
-  const n = Math.round(rate * 2.9);
-  const buf = ctx.createBuffer(1, n, rate);
+  const m = 2176;
+  const n = m * STEP;
+  const buf = ctx.createBuffer(1, n, RUBBER);
   const d = buf.getChannelData(0);
   const rnd = dice(5077);
-  const slow = wander(n, 17, rnd);
-  const fast = wander(n, 171, rnd);
-  const parts = [0.8, 1, 0.62, 0.4, 0.3, 0.16, 0.1].map((level, i) => ({ level, on: wander(n, 34 + i * 13, rnd) }));
-  const breath = wander(n, 120, rnd);
+  const slow = wander(m, 17, rnd);
+  const fast = wander(m, 171, rnd);
+  const levels = [0.8, 1, 0.62, 0.4, 0.3, 0.16, 0.1];
+  const on = levels.map((level, i) => wander(m, 34 + i * 13, rnd));
+  const breath = wander(m, 120, rnd);
   /* a whole number of turns, or the loop has a seam */
-  let turns = 0;
-  for (let i = 0; i < n; i += 1) {
-    turns += (SQUEAL / rate) * (1 + 0.035 * slow(i) + 0.022 * fast(i));
-  }
-  const fit = Math.round(turns) / turns;
-  let at = 0;
+  const pace = Float64Array.from({ length: m }, (_, i) => (SQUEAL / RUBBER) * (1 + 0.035 * slow(i) + 0.022 * fast(i)));
+  const turns = pace.reduce((a, v) => a + v * STEP, 0);
+  const fit = (Math.round(turns) / turns) * 2 * Math.PI;
+  const level = new Float64Array(levels.length);
+  const next = levels.map((v, k) => v * (0.55 + 0.45 * on[k](0)));
+  level.set(next);
+  let w = 0;
   let low = 0;
   let top = 0;
-  for (let i = 0; i < n; i += 1) {
-    at += fit * (SQUEAL / rate) * (1 + 0.035 * slow(i) + 0.022 * fast(i));
-    const w = 2 * Math.PI * (at % 1);
-    let x = 0;
-    for (let k = 0; k < parts.length; k += 1) {
-      x += parts[k].level * (0.55 + 0.45 * parts[k].on(i)) * Math.sin(w * (k + 1) + k);
+  for (let i = 0, j = 0; i < m; i += 1) {
+    const turn = pace[i] * fit;
+    const b = breath(i);
+    for (let k = 0; k < levels.length; k += 1) {
+      next[k] = (levels[k] * (0.55 + 0.45 * on[k]((i + 1) % m)) - level[k]) / STEP;
     }
-    low += (rnd() - low) * 0.3;
-    x = x * (0.8 + 0.2 * breath(i)) + 1.1 * low * (0.6 + 0.4 * breath(i));
-    d[i] = x;
-    top = Math.max(top, Math.abs(x));
+    for (let q = 0; q < STEP; q += 1, j += 1) {
+      w += turn;
+      /* each overtone from the two before it: one sine and one cosine */
+      const c = 2 * Math.cos(w);
+      let s0 = 0;
+      let s1 = Math.sin(w);
+      let x = 0;
+      for (let k = 0; k < 7; k += 1) {
+        level[k] += next[k];
+        x += k & 1 ? level[k] * s1 : -level[k] * s1;
+        const s2 = c * s1 - s0;
+        s0 = s1;
+        s1 = s2;
+      }
+      low += (rnd() - low) * 0.5;
+      x = x * (0.8 + 0.2 * b) + 1.1 * low * (0.6 + 0.4 * b);
+      d[j] = x;
+      top = Math.max(top, Math.abs(x));
+    }
   }
   for (let i = 0; i < n; i += 1) {
     d[i] /= top;
@@ -267,52 +287,44 @@ const squealOf = (ctx) => kept(ctx, 'squeal', () => {
 /* And rubber that is worn off on the road before that: a grain at a time, some
  * hundred and forty of them a second, no two alike. */
 const scrubOf = (ctx) => kept(ctx, 'scrub', () => {
-  const rate = ctx.sampleRate;
-  const n = Math.round(rate * 2.3);
-  const buf = ctx.createBuffer(1, n, rate);
+  const m = 1728;
+  const n = m * STEP;
+  const buf = ctx.createBuffer(1, n, RUBBER);
   const d = buf.getChannelData(0);
   const rnd = dice(9311);
-  const much = wander(n, 29, rnd);
-  const fade = Math.exp(-1 / (rate * 0.0042));
-  let next = 0;
+  const much = wander(m, 29, rnd);
+  const fade = Math.exp(-1 / (RUBBER * 0.0042));
   let grain = 0;
+  let next = 0;
   let low = 0;
   let deep = 0;
   let top = 0;
-  /* twice round, and the second one kept: no seam */
-  const last = [];
-  for (let pass = 0; pass < 2; pass += 1) {
-    next = 0;
-    for (let i = 0, g = 0; i < n; i += 1) {
-      if (i >= next) {
-        if (!pass) {
-          last.push([0.45 + 0.55 * Math.abs(rnd()), (rate / 140) * (1 + 0.7 * rnd())]);
-        }
-        grain += last[g][0];
-        next = i + last[g][1];
-        g += 1;
-      }
-      grain *= fade;
-      const x = rnd() * (0.25 + grain) * (0.8 + 0.2 * much(i));
-      low += (x - low) * 0.34;
-      deep += (low - deep) * 0.02;
-      if (pass) {
-        d[i] = low - deep;
-        top = Math.max(top, Math.abs(d[i]));
-      }
+  for (let i = 0; i < n; i += 1) {
+    if (i >= next) {
+      grain += 0.45 + 0.55 * Math.abs(rnd());
+      next = i + (RUBBER / 140) * (1 + 0.7 * rnd());
     }
+    grain *= fade;
+    low += (rnd() * (0.25 + grain) - low) * 0.56;
+    deep += (low - deep) * 0.04;
+    d[i] = low - deep;
+    top = Math.max(top, Math.abs(d[i]));
   }
   /* the odd grain that stands over all the rest is pressed down to them: it
    * would be what the whole of it is turned down for */
-  for (let i = 0; i < n; i += 1) {
-    d[i] = Math.tanh((3.4 * d[i]) / top);
+  for (let i = 0, b = 0; i < n; i += 1) {
+    if (i % STEP === 0) {
+      b = (3.4 * (0.8 + 0.2 * much(i / STEP))) / top;
+    }
+    d[i] = Math.tanh(d[i] * b);
   }
   return buf;
 });
 
 /* The next thing a car with this voice will want that is not made yet, made:
- * one a call, for a moment when nobody is flying. False when it is all there. */
-export function ready(ctx, name) {
+ * one a call, for a moment when nobody is flying. False when it is all there.
+ * `whole` for the one that is driven, which has an idle too. */
+export function ready(ctx, name, whole = false) {
   const all = made.get(ctx);
   if (!all || !all.has('noise')) {
     noiseOf(ctx);
@@ -326,7 +338,7 @@ export function ready(ctx, name) {
     scrubOf(ctx);
     return true;
   }
-  const rpm = LAYERS.slice(1).find((q) => !all.has(`${name}:${q}`));
+  const rpm = LAYERS.slice(whole ? 0 : 1).find((q) => !all.has(`${name}:${q}`));
   if (rpm) {
     loopOf(ctx, name, rpm);
   }

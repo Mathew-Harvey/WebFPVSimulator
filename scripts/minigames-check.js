@@ -4173,6 +4173,21 @@ async function sceneGtLoad() {
       await page.close();
     }
   }
+  /* Pressing Race made the seat, the pictures, what bends and the engines, all
+   * in one frame of a quarter of a second. It is made in the garage, a thing a
+   * frame, while the car is looked at. */
+  const { page, ev } = await garaged({ width: 480, height: 270 });
+  try {
+    const made = await ev(`${GR} const go = (n) => { for (let i = 0; i < n; i += 1) r.frame(1000 / 60, null, false); };
+      r.prefs.rivals = 11; go(150); await new Promise((ok) => setTimeout(ok, 1500));
+      const left = r.toMake ? r.toMake.length : -1; const seat = r.cockpit; const a = window.__gpuMemory(); const { ready } = await import('/src/car/carsound.js'); const A = window.__audio;
+      const more = A && A.ctx ? ready(A.ctx, 'gt8') : false;
+      r.start(false); go(120); await new Promise((ok) => setTimeout(ok, 1500)); const b = window.__gpuMemory(); return { left, more, same: seat === r.cockpit, programs: [a.programs, b.programs], pictures: [a.textures, b.textures] };`);
+    check('looked at for two seconds, a car is all made', made.left === 0 && !made.more, JSON.stringify(made));
+    check('and Race then makes no program and no picture', made.same && made.programs[0] === made.programs[1] && made.pictures[0] === made.pictures[1]);
+  } finally {
+    await page.close();
+  }
 }
 
 async function sceneGtWheel() {

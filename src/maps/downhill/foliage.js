@@ -1110,13 +1110,14 @@ export function treeShape(k, h, fine) {
 
 /* The card a far tree is on, and which part of which drawing one is:
  * [left, how much of the page, how wide it stands, layer]. */
-export function farCard() {
+export function farCard(low) {
   const g = new THREE.InstancedBufferGeometry();
   /* A stem, and the crown in front of it: which is told by the normal. The
    * crown is cut close, because the empty corners of a card are painted too:
    * `position` is how one of the conifers is cut and `uv` a broad one. */
-  const cone = [[0, 1], [0.36, 0.88], [0.7, 0.54], [1, 0.07]];
-  const round = [[0.34, 0.5], [0.5, 1], [0.84, 1], [1, 0.52]];
+  /* a corner is where the light is worked out, so on Low there are fewer */
+  const cone = low ? [[0, 1], [0.45, 0.82], [1, 0.07]] : [[0, 1], [0.36, 0.88], [0.7, 0.54], [1, 0.07]];
+  const round = low ? [[0.34, 0.7], [0.62, 1], [1, 0.62]] : [[0.34, 0.5], [0.5, 1], [0.84, 1], [1, 0.52]];
   const pos = [-0.5, 0, 0, 0.5, 0, 0, -0.32, 0.5, 0, 0.32, 0.5, 0];
   const uv = [0, 0, 0, 0, 0, 0, 0, 0];
   const nor = [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0];

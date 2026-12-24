@@ -780,6 +780,31 @@ console.log('\nturns');
   check('no time yet is a rider with the first medal to win', nextMedal('dhridge', 'manual', 0).name === 'Bronze' && nextMedal('dhridge', 'manual', 30000) === null && medalsOf('nowhere', 'assist', 1000) === 0);
 }
 
+/* THROWN BY TWO PLACES BY TURNS: each keeps its own count, or a rider who falls
+ * at one, then at the one before it, then at the first again is never put past
+ * either. Hands that press anything found it (scripts/ride-monkey.js): twenty
+ * falls and more at one place, on five hills. */
+for (const id of HILLS_ASKED) {
+  const c = courseOf(id);
+  const m = new RideModel(c, 'manual');
+  const legs = c.legs.filter((l) => l.s0 > 60 && l.s1 < c.finishS - 60);
+  const two = [legs[2], legs[3]];
+  let n = 0;
+  let past = false;
+  for (; n < 20 && !past; n += 1) {
+    m.s = (two[n % 2].s0 + two[n % 2].s1) / 2;
+    m.crash('Off the line');
+    m.respawn();
+    past = m.past;
+  }
+  check(`${id}: two places that throw a rider by turns are got past`, past && n <= 7 && m.s > two[0].s1, `after ${n} falls`);
+  m.fresh();
+  m.s = (two[0].s0 + two[0].s1) / 2;
+  m.crash('Off the line');
+  m.respawn();
+  check(`${id}: and a new run has none of them against it`, !m.past && m.falls === 1);
+}
+
 /*
  * OFF IT (src/maps/downhill/tumble.js): every cause there is, slow and fast,
  * at places all down the track, on the ground that is there. A rider and a bike

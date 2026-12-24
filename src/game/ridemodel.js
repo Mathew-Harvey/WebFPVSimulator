@@ -146,8 +146,8 @@ const PUMP_BEND = 0.05;
  * corner to one who leans into it: the share of the hold it brakes down to. */
 const SHARE_PEDAL = 0.66;
 const SHARE_LEAN = 0.92;
-/* Thrown by the same place this many times running, a rider is put down on
- * the far side of it: it has cost them far more than it takes to ride. */
+/* Thrown by the same place this many times, whatever else throws them between
+ * two of them, a rider is put down on the far side of it: it has cost them far more than it takes to ride. */
 const FALLS_MOST = 4;
 /* and sooner on a real hill, which has fifty corners where a drawn one has
  * eight: four falls at each was a quarter of an hour to the bottom */
@@ -267,6 +267,8 @@ export class RideModel {
     this.mode = mode;
     /* the jumps already paid for this run */
     this.sent = new Set();
+    /* the falls at each leg, by where it starts */
+    this.fallsAt = new Map();
     this.ground = wheelGround(course);
     this.style = 0;
     /* a real hill says where its gaps are itself: read off the flights
@@ -365,6 +367,7 @@ export class RideModel {
     this.sent = new Set();
     this.fell = -1;
     this.falls = 0;
+    this.fallsAt.clear();
     this.back = null;
     this.reset();
     this.style = 0;
@@ -465,6 +468,7 @@ export class RideModel {
     this.past = this.falls >= (this.course.open ? FALLS_OPEN : FALLS_MOST);
     if (this.past) {
       c = { s: Math.min(this.fellTo + 0.5, this.course.finishS - 6), v: 8 };
+      this.fallsAt.delete(this.fell);
       this.falls = 0;
       this.fell = -1;
       /* and from here on, not back in front of it */
@@ -474,6 +478,15 @@ export class RideModel {
     }
     this.reset(c.s);
     this.v = Math.min(c.v, this.cornerSpeed(c.s, 12));
+  }
+
+  /* One more on this leg's own count. A count that began again at every other
+   * leg never got there for a rider who fell at two of them by turns. */
+  thrown(leg) {
+    this.falls = (this.fallsAt.get(leg.s0) || 0) + 1;
+    this.fallsAt.set(leg.s0, this.falls);
+    this.fell = leg.s0;
+    this.fellTo = leg.s1;
   }
 
   /* Not down, but not clean either: some speed gone and the bars shaking. */
@@ -503,9 +516,7 @@ export class RideModel {
     this.down = ms;
     this.why = why;
     const leg = legAt(this.course, this.s);
-    this.falls = this.fell === leg.s0 ? this.falls + 1 : 1;
-    this.fell = leg.s0;
-    this.fellTo = leg.s1;
+    this.thrown(leg);
     this.event = 'crash';
     this.hit = this.v;
     this.air = false;
@@ -859,9 +870,7 @@ export class RideModel {
       if (this.still > STUCK_S) {
         this.still = 0;
         this.why = '';
-        this.falls = this.fell === leg.s0 ? this.falls + 1 : 1;
-        this.fell = leg.s0;
-        this.fellTo = leg.s1;
+        this.thrown(leg);
         this.respawn();
         this.event = 'respawn';
         return;

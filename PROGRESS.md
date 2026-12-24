@@ -83312,3 +83312,8 @@ CHECKS on the joined tree: gtload, drivecircuit, gtshots passed. Before the join
 gtsound, gtcrash, gttouch, gthours, gtquad, drivesound, fit, check:loud, lint:preload and lint:i18n passed. drivering fails twice (the Stretch
 row says "The whole lap" where it asks for a named one) and does so at 413e3187 too: with drift's thread. verify was not run, nor
 check:gt, for no car, tyre, rival or road changed.
+
+Joined with the other games' work the same hour, and after it: check:filmed 49, lint:i18n, lint:preload, achievements-check 11,
+minigames-check drivering 12, drivecircuit 18, drivetouch 18, drivewheel 30, drivesound 17, tracks 67. `drivering` had failed two
+since a run became whole laps: the check asked for the first stretch where the whole lap is what opens now. It was the check that
+was out of date; it asks for the lap, and then for the stretches by turning the row. check:drive was run before the join, not after.

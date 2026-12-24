@@ -2176,7 +2176,11 @@ async function sceneDriveRing() {
     for (let i = 0; i < 5 && await row('Track') !== 'Parco Veloce'; i += 1) {
       await turn('Track');
     }
-    check('the Track row turns, and its stretches are that circuit\'s', await row('Track') === 'Parco Veloce' && await row('Stretch') === 'Chestnut Bend', `${was}, then ${await row('Stretch')}`);
+    /* a run is whole laps until a stretch is picked (the owner, 2026-12-24:
+     * "the drift game seems to end early") */
+    check('the Track row turns, and a run there is the whole lap', await row('Track') === 'Parco Veloce' && was === 'The whole lap' && await row('Stretch') === was, `${was}, then ${await row('Stretch')}`);
+    await turn('Stretch');
+    check('until one of that circuit\'s own stretches is picked', await row('Stretch') === 'Chestnut Bend', await row('Stretch'));
     await turn('Stretch');
     check('and nothing is loaded for looking', await ev("return window.__map().id === 'gtring'"));
     await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");

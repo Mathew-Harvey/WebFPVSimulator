@@ -33,6 +33,7 @@
  */
 
 import * as THREE from 'three';
+import { skyInView } from '../../render/inview.js';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
@@ -370,6 +371,10 @@ export async function buildBreak(def, shell, onProgress, options) {
     }
   }
   cloudsLast(map.scene, shell.camera, def.clouds);
+  /* and only the heaps the lens is on: they are all the way round the sky, and
+   * were four in ten of all the triangles there are on Low */
+  map.scene.updateMatrixWorld(true);
+  skyInView(shell.renderer, map.scene);
   await step(0.56, 'Painting the cliffs');
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };

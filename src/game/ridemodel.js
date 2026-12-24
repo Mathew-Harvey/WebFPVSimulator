@@ -147,6 +147,12 @@ const WOBBLE_S = 0.7;
 /* How long a rider pedals without moving before they are put back, s. */
 const STUCK_S = 1.6;
 const BRUSH = 0.16;
+/* The bars' end along the boards: what the first of it takes, a share of the
+ * speed, what leaning on them goes on taking, m/s2, and how long clear of them
+ * before the next is a knock again, s. */
+const KNOCK = 0.09;
+const LEANT = 2.6;
+const CLEAR_S = 0.5;
 const CROOKED = 0.95;
 const SHORT_M = 1.3;
 /* OPEN GROUND (../maps/downhill/real/course.js). A rider's legs take up this
@@ -573,6 +579,7 @@ export class RideModel {
     this.held = 0;
     this.grip = this.gripAt(s);
     this.scrape = 0;
+    this.boards = 0;
     this.braking = 0;
     this.pedalling = 0;
     this.load = 0;
@@ -951,7 +958,8 @@ export class RideModel {
       if (loose) {
         this.driftMs += h * 1000;
       } else if (this.driftMs > 0 && this.drift < 0.3) {
-        if (this.driftMs > 420) {
+        /* ridden out of: one held to a standstill is a skid, and was paid */
+        if (this.driftMs > 420 && this.v > DRIFT_V - 0.6) {
           this.paid('Drift', Math.round(Math.min(1600, this.driftMs) * 0.16));
           this.stunts += 1;
           this.link();
@@ -1083,6 +1091,30 @@ export class RideModel {
         }
         this.v -= Math.min(this.v, 3.5 * h);
         this.scrape = 1;
+      }
+      /* ALONG THE BOARDS. By hand at a glance; and on Assisted, whose line
+       * never quite reaches them, with the bars held over at them where no
+       * corner asks for it: they slid by a hand away and nothing was felt. */
+      let rub = !open && this.scrape > 0;
+      let shoved = false;
+      if (assist && !open && c.id !== 'dhridge' && !rub && this.v > 3 && this.d * this.bar < 0 && Math.abs(this.bar) > 0.6 && Math.abs(this.d) > half * 0.84) {
+        /* none there, none coming and none just behind */
+        shoved = !(bend * this.bar > 0) && !(this.bendAbout(this.s + this.v * 0.1, this.v * 0.9) * this.bar > 0.004);
+        rub = shoved;
+        this.scrape = rub ? 1 : 0;
+      }
+      if (rub) {
+        if (this.boards <= 0 && this.wobble <= 0 && this.v > 3) {
+          this.v *= shoved ? 1 - KNOCK : 1;
+          this.event = 'brush';
+          this.hit = this.v;
+          this.flow = shoved ? 1 : this.flow;
+          this.flowMs = shoved ? 0 : this.flowMs;
+        }
+        this.boards = CLEAR_S;
+        this.v -= Math.min(this.v, shoved ? LEANT * h : 0);
+      } else if (this.boards > 0) {
+        this.boards -= h;
       }
       this.cornered(leg, half, ds);
       if (this.flowMs > 0) {

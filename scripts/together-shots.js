@@ -4714,10 +4714,9 @@ async function sceneDownhill() {
     await shot('count');
     check('and lets them go at GO', await page.until(`${R}.state === 'run'`, 30000).then(() => true, () => false));
     await page.until(`${R}.model.s > 60`, 90000).catch(() => {});
-    await shot('helmet');
+    await shot('behind');
     await page.tap('KeyV');
-    await page.tap('KeyV');
-    check('V twice is the friend\'s camera', await page.evaluate(`${R}.camMode`) === 'friend');
+    check('V is the friend\'s camera, from behind the rider', await page.evaluate(`${R}.camMode`) === 'friend');
     await wait(1200);
     await shot('friends-camera');
     await page.tap('KeyV');

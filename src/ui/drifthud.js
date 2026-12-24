@@ -68,7 +68,22 @@ const NOTE_CSS = `
 .df-result:has(.df-row.is-many) { width: min(880px, 94vw); }
 .df-result .df-row.is-many { gap: 10px; }
 .df-result .df-row.is-many .df-btn { font-size: 14px; letter-spacing: .05em; padding: 11px 12px; }
-@media (max-width: 900px) { .df-result .df-row.is-many .df-btn { font-size: 12px; letter-spacing: .02em; padding: 9px 9px; } }
+/* a ground game's table is two rows as its results are: again and get in,
+ * then the rest, each row sharing the width */
+.df-result .df-row.is-split .df-btn { flex: 1 1 auto; }
+.df-result .df-row.is-split .df-btn.is-go, .df-result .df-row.is-split .df-btn.is-self { flex-basis: 40%; font-size: 17px; padding: 13px 12px; }
+.df-result .df-row.is-split .df-break { flex-basis: 100%; height: 0; }
+@media (max-width: 900px) { .df-result .df-row.is-many .df-btn { font-size: 12px; letter-spacing: .02em; padding: 9px 9px; } .df-result .df-row.is-split .df-btn.is-go, .df-result .df-row.is-split .df-btn.is-self { font-size: 14px; padding: 11px 9px; } }
+/* a phone on its side: the whole table fits, where its head was off the top */
+@media (max-height: 520px) {
+  .df-result { max-height: calc(100vh - 12px); overflow: auto; }
+  .df-result h2 { padding: 5px 14px; font-size: 20px; } .df-result h2 small { margin-bottom: 0; }
+  .df-result .df-cols { padding: 7px 12px; gap: 10px; }
+  .df-result table { font-size: 13px; } .df-result th { padding: 2px 8px; } .df-result td { padding: 2px 8px; }
+  .df-result .df-row { padding: 7px 12px 10px; gap: 8px; }
+  .df-result .df-row.is-split .df-btn.is-go, .df-result .df-row.is-split .df-btn.is-self { flex-basis: auto; font-size: 12px; padding: 9px 9px; }
+  .df-result .df-row.is-split .df-break { display: none; }
+}
 `;
 
 
@@ -97,6 +112,7 @@ export class DriftHud extends DogfightHud {
     this.touch.remove();
     this.onWatch = opts.onWatch || null;
     this.onChangeTrack = opts.onChangeTrack || null;
+    this.onSelf = opts.onSelf || null;
     const gl = el('div', 'df-lbl');
     this.placeText = el('em', null, '-');
     gl.append(el('span', null, 'YOUR PLACE'), this.placeText);
@@ -441,7 +457,7 @@ export class DriftHud extends DogfightHud {
       act('Watch your film', () => this.onWatch && this.onWatch());
     }
     if (!g.room || g.host) {
-      act('Again', () => this.onAgain && this.onAgain());
+      act('Film again', () => this.onAgain && this.onAgain());
     }
     this.note.replaceChildren(head, el('p', null, sum ? sum.line : ''), acts);
   }
@@ -501,7 +517,7 @@ export class DriftHud extends DogfightHud {
     const cols = el('div', 'df-cols');
     cols.append(table, medals);
     const row = el('div', 'df-row');
-    const again = el('button', 'df-btn is-go', 'Again');
+    const again = el('button', 'df-btn is-go', 'Film again');
     const change = el('button', 'df-btn', 'Change the round');
     const leave = el('button', 'df-btn', 'Leave');
     again.type = 'button';
@@ -513,11 +529,10 @@ export class DriftHud extends DogfightHud {
     const keys = el('span', 'df-keys', '');
     this.resultKeys = keys;
     /* the pilot's own take, watched back, where the map keeps one */
-    if (extra.film && extra.film()) {
-      const watch = el('button', 'df-btn', 'Watch your film');
+    const watch = extra.film && extra.film() ? el('button', 'df-btn', 'Watch your film') : null;
+    if (watch) {
       watch.type = 'button';
       watch.addEventListener('click', () => this.onWatch && this.onWatch());
-      row.append(watch);
     }
     /* Fly on puts the table away, and the note with it: they asked to fly. */
     const fly = el('button', 'df-btn', 'Fly on');
@@ -532,8 +547,22 @@ export class DriftHud extends DogfightHud {
     if (g.room) {
       /* The room's next round is the host's, its rules are on the host's
        * pause menu, and leaving is leaving the room. */
-      row.append(...(g.host ? [again, fly] : [fly]), keys);
+      row.append(...(g.host ? [again, watch, fly] : [watch, fly]).filter(Boolean), keys);
     } else {
+      /* Getting in is offered here as "Film it" is offered on the game's
+       * results: the same switch, the other way. */
+      const label = extra.self && extra.self();
+      const self = label ? el('button', 'df-btn is-self', label) : null;
+      if (self) {
+        self.type = 'button';
+        self.addEventListener('click', () => {
+          this.closeResults();
+          this.noteShut = true;
+          if (this.onSelf) {
+            this.onSelf();
+          }
+        });
+      }
       /* On a ground game's track the results offer its other tracks, as the
        * other three games' results do. */
       const other = extra.tracks && extra.tracks() ? el('button', 'df-btn', 'Change track') : null;
@@ -541,8 +570,9 @@ export class DriftHud extends DogfightHud {
         other.type = 'button';
         other.addEventListener('click', () => this.onChangeTrack && this.onChangeTrack());
       }
-      row.classList.toggle('is-many', Boolean(other));
-      row.append(...[again, change, other, leave, fly, keys].filter(Boolean));
+      row.classList.toggle('is-many', Boolean(other || self));
+      row.classList.toggle('is-split', Boolean(self));
+      row.append(...[again, self, self && el('i', 'df-break'), change, watch, other, leave, fly, keys].filter(Boolean));
     }
     this.result.replaceChildren(h, cols, row);
   }

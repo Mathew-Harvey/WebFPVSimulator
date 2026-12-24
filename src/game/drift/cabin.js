@@ -541,6 +541,15 @@ export class Cabin {
     this.open.frustumCulled = false;
     this.mine.push(this.open.geometry);
     this.group.add(this.open);
+    /* FIRST OF ALL THAT IS DRAWN. It fills the lower half of the picture, and
+     * drawn after the trees, the crowd and the cars it had each of them painted
+     * and then painted over, a tenth of all the painting there is. Nothing here
+     * is seen through, so the picture is the same to the dot. */
+    this.group.traverse((o) => {
+      if (o.isMesh) {
+        o.renderOrder = -12;
+      }
+    });
     car.lean.add(this.group);
     this.angle = 0;
     this.gear = 1;

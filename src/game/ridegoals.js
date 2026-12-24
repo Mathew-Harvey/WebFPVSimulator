@@ -78,5 +78,5 @@ export function coach(id, r) {
   if (!next) {
     return 'Gold. Only your own time left to beat.';
   }
-  return `${trf('{0} to {1}.', ((r.ms - next.ms) / 1000).toFixed(2), tr(next.name))} ${tr(tip)}`;
+  return `${trf('{0} to {1}.', `${((r.ms - next.ms) / 1000).toFixed(2)} s`, tr(next.name))} ${tr(tip)}`;
 }

@@ -106,11 +106,12 @@ const VERT = /* glsl */ `
     vGlow = 0.0;
     #ifdef CORE
     /* what is nearly gone holds nothing back from being seen behind it */
-    if ( aLook.w > 0.5 || u > THIN ) u = 1.0;
+    if ( aLook.w > 0.5 || u > ( uSee > 0.0 && aLook.w > -0.5 ? 0.76 : THIN ) ) u = 1.0;
     #endif
     if ( aLook.w > 2.5 ) {
       /* the cloud the lens itself is in: all of the picture, as thick as it is
-       * there (inside(), below) */
+       * there (inside(), below). Eight corners hold all four of the screen's */
+      corner *= 1.45;
       #ifdef CORE
       gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
       #else
@@ -199,6 +200,11 @@ const VERT = /* glsl */ `
            * the tyres and opens; and beside the car it is as high as it likes */
           vec4 sill = ( vec4( own.y - up.y * 0.16 ) + vec4( nose.y + door.y, nose.y - door.y, -nose.y + door.y, -nose.y - door.y ) ) / deep;
           float foot = min( min( sill.x, sill.y ), min( sill.z, sill.w ) ) * far;
+          /* a tyre's smoke rolls OUT as it comes back: two of them on the line
+           * to the lens are two balls on a string, and a slide's is a plume as
+           * wide as the road */
+          float back = see - far;
+          mvPosition.x += clamp( ( mvPosition.x - 0.5 * ( lo + hi ) ) / 0.7, -1.0, 1.0 ) * PLUME * smoothstep( 0.9, 3.4, back );
           vec3 road = mvPosition.xyz - up * high;
           float room = max( 0.0, foot - road.y );
           float past = max( lo - road.x, road.x - hi );
@@ -227,13 +233,13 @@ const VERT = /* glsl */ `
          * is seen through one as through the next: it thins toward the lens by
          * there being fewer of them. Thinned by letting more through, the
          * near ones were a flat grey with no drawing in it. */
-        thick = 0.76 * ( 1.0 - smoothstep( 0.7, 1.0, u ) );
+        thick = 0.76 * ( 1.0 - smoothstep( 0.72, 1.0, u ) );
         lift = 1.17;
         vSoft = 0.07;
         vHaze = 0.2;
         /* and the last of them are gone before the lens: the nearest are the
          * largest by far, and are paid for at every pixel */
-        float few = smoothstep( GONE, uSee - 1.4, near );
+        float few = smoothstep( GONE, uSee - 2.4, near );
         float mine = 0.4 * fract( aLook.z * 5.13 );
         /* and what is left of the last of them is eaten away from its edges,
          * so the cloud ends in rags behind the car and not in a round ball */
@@ -267,7 +273,7 @@ const VERT = /* glsl */ `
         /* and the driver's own, close to and low, has half the light round it */
         vGlow = dot( out2, normalize( sun.xy + vec2( 1e-3 ) ) ) * smoothstep( -0.3, 0.75, -sun.z ) * ( vOwn > 0.5 ? 0.55 : 1.0 );
       }
-      vHigh = vOwn > 0.5 ? 0.3 + 0.5 * out2.y : ( at.y - aBorn.y + out2.y * r ) / 2.6;
+      vHigh = vOwn > 0.5 ? 0.18 + 0.5 * out2.y : ( at.y - aBorn.y + out2.y * r ) / 2.6;
       vFoot = ( at.y - aBorn.y + out2.y * r ) / max( 0.05, r * 0.4 );
       mvPosition.xy += out2 * r;
       /* and it is torn, not only faded, as it goes: eaten from its edges in */
@@ -330,6 +336,9 @@ const FRAG = /* glsl */ `
         float edge = 1.0 - smoothstep( vCut + vSoft * 0.35, vCut + vSoft * 1.25 + 0.05, m.r );
         float pen = edge * smoothstep( 0.0, 0.55, vPen ) * ( 0.35 + 0.65 * smoothstep( 0.35, 0.75, vHigh ) ) * ( 1.0 - 0.6 * vHaze );
         col = mix( col, mix( vDark, uInk, 0.6 ), pen );
+        /* and every roll of it is round, in the light too: the nearest are as
+         * wide as the car, and had nothing drawn in them */
+        col = mix( col, vDark, ( 1.0 - 0.7 * vHaze ) * ( 0.55 * ( 1.0 - smoothstep( 0.3, 0.7, m.g ) ) + 0.1 * m.b ) );
         /* and where the sun stands behind it, its edge is alight */
         float thin = 1.0 - smoothstep( vCut, vCut + vSoft + 0.3, m.r );
         col = mix( col, uGlow, 0.85 * thin * smoothstep( 0.15, 0.8, vGlow ) );
@@ -349,10 +358,19 @@ const FRAG = /* glsl */ `
  * which is what it is eaten away by, green how lit, blue the pen.
  */
 function cloud() {
-  const n = 128;
+  const n = 256;
   const all = n * 2;
   const d = new Uint8Array(all * all * 4);
-  const noise = (x, y) => 0.5 + 0.25 * Math.sin(x * 21 + 3 * Math.sin(y * 13)) + 0.25 * Math.sin(y * 24 + 3 * Math.sin(x * 11));
+  const top = new Float32Array(n * n);
+  const next = new Float32Array(n * n);
+  const lit = new Float32Array(n * n);
+  const deep = new Float32Array(n * n);
+  /* how uneven it goes, by the pixel: the same down every column, but for
+   * what the row adds to it */
+  const sway = new Float32Array(n);
+  for (let y = 0; y < n; y += 1) {
+    sway[y] = 3 * Math.sin(((y + 0.5) / n) * 13);
+  }
   for (let q = 0; q < 4; q += 1) {
     const L = [[0.48, 0.52, 0.3], [0.62, 0.42, 0.2]];
     const m = 7 + (q % 3);
@@ -362,41 +380,62 @@ function cloud() {
       const o = 0.46 - r;
       L.push([0.5 + Math.cos(a) * o * 0.92, 0.5 + Math.sin(a) * o * 0.86, r + 0.02]);
     }
-    const Z = L.map((l, i) => (i * 0.37 + q * 0.21) % 0.12);
-    for (let y = 0; y < n; y += 1) {
-      for (let x = 0; x < n; x += 1) {
-        const u = (x + 0.5) / n;
-        const v = (y + 0.5) / n;
-        let top = -1;
-        let next = -1;
-        let lit = 0;
-        let deep = 0;
-        for (let i = 0; i < L.length; i += 1) {
-          const [a, b, r] = L[i];
-          const dx = (u - a) / r;
-          const dy = (v - b) / r;
+    /* and a few small ones on the face of it, no two sheets' alike: without
+     * them a cloud as near as the driver's own is four balloons */
+    for (let i = 0; i < 6; i += 1) {
+      const a = i * 2.4 + q * 0.9;
+      const o = 0.1 + 0.05 * i;
+      L.push([0.5 + Math.cos(a) * o, 0.5 + Math.sin(a) * o, 0.075 + 0.045 * Math.abs(Math.sin(i * 3.1 + q))]);
+    }
+    top.fill(-1);
+    next.fill(1);
+    deep.fill(0);
+    /* a lump at a time, and only where it is */
+    for (let i = 0; i < L.length; i += 1) {
+      const [a, b, r] = L[i];
+      /* the lower stand in front of the higher, each whole: by how far it
+       * bulges they met along straight lines, and that is a football */
+      const Z = 1 - b + i * 0.001;
+      const x0 = Math.max(0, Math.floor((a - r) * n));
+      const x1 = Math.min(n, Math.ceil((a + r) * n));
+      const y1 = Math.min(n, Math.ceil((b + r) * n));
+      for (let y = Math.max(0, Math.floor((b - r) * n)); y < y1; y += 1) {
+        const dy = ((y + 0.5) / n - b) / r;
+        for (let x = x0; x < x1; x += 1) {
+          const dx = ((x + 0.5) / n - a) / r;
           const e = 1 - dx * dx - dy * dy;
           if (e <= 0) {
             continue;
           }
-          const z = Math.sqrt(e) * r + Z[i];
-          deep = Math.max(deep, Math.min(1, (1 - Math.sqrt(dx * dx + dy * dy)) * r * 5.2));
-          if (z > top) {
-            next = top;
-            top = z;
-            lit = -0.5 * dx + 0.72 * dy + 0.48 * Math.sqrt(e);
-          } else if (z > next) {
-            next = z;
+          const k = y * n + x;
+          const up = Math.sqrt(e);
+          deep[k] = Math.max(deep[k], Math.min(1, (1 - Math.sqrt(1 - e)) * r * 5.2));
+          if (Z > top[k]) {
+            next[k] = top[k] > 0 ? up : 1;
+            top[k] = Z;
+            lit[k] = -0.5 * dx + 0.72 * dy + 0.48 * up;
           }
         }
+      }
+    }
+    for (let y = 0; y < n; y += 1) {
+      const v = (y + 0.5) / n;
+      for (let x = 0; x < n; x += 1) {
+        const p = y * n + x;
         const i = ((y + (q > 1 ? n : 0)) * all + x + (q % 2 ? n : 0)) * 4;
-        const out = Math.hypot(u - 0.5, v - 0.5) * 2;
-        /* the middle goes last, and never evenly */
-        const k = deep > 0 ? Math.min(1, deep * 1.6) * (0.62 + 0.38 * noise(u, v)) * (1 - 0.35 * out * out) + 0.06 : 0;
-        d[i] = Math.round(255 * Math.min(1, k));
-        d[i + 1] = Math.round(255 * Math.max(0, Math.min(1, lit * 0.62 + 0.36)));
-        d[i + 2] = next > 0 && top - next < 0.007 ? 255 : 0;
         d[i + 3] = 255;
+        if (!(deep[p] > 0)) {
+          continue;
+        }
+        const u = (x + 0.5) / n;
+        const out = 4 * ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5));
+        const noise = 0.5 + 0.25 * Math.sin(u * 21 + sway[y]) + 0.25 * Math.sin(v * 24 + 3 * Math.sin(u * 11));
+        /* the middle goes last, and never evenly */
+        const k = Math.min(1, deep[p] * 1.6) * (0.74 + 0.26 * noise) * (1 - 0.35 * out) + 0.06;
+        d[i] = Math.round(255 * Math.min(1, k));
+        d[i + 1] = Math.round(255 * Math.max(0, Math.min(1, lit[p] * 0.62 + 0.36)));
+        /* and the rim of a roll that stands in front of another */
+        d[i + 2] = Math.round(255 * Math.max(0, 1 - next[p] / 0.5));
       }
     }
   }
@@ -442,9 +481,15 @@ const SKID_FRAG = /* glsl */ `
  * most of them, so it is no dearer than the solid cloud it was.
  */
 const THIN = '0.88';
+const PLUME = '1.3';
 const RIBS = 1400;
 /* how far a car goes between two of the small puffs at a tyre, m */
 const ROOT = 0.62;
+/* how a cloud comes over the lens and goes from it again, s, and the most of
+ * the picture it may take or give back in a second */
+const GATHERS = 0.1;
+const THINS = 0.18;
+const VEILS = 2.2;
 const rand = (() => {
   let s = 0x2f6e2b1;
   return () => {
@@ -483,8 +528,11 @@ export class CarFx {
     this.group = new THREE.Group();
     this.group.name = 'carFx';
     const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
+    /* EIGHT CORNERS AND NOT FOUR. A puff is round, and the four corners of a
+     * square round it were a sixth of all that was shaded, for nothing */
+    const c = Math.tan(Math.PI / 8);
+    g.setAttribute('position', new THREE.Float32BufferAttribute([1, -c, 0, 1, c, 0, c, 1, 0, -c, 1, 0, -1, c, 0, -1, -c, 0, -c, -1, 0, c, -1, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7]);
     const at = (n) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array((most + 1) * n), n);
       a.setUsage(THREE.DynamicDrawUsage);
@@ -506,11 +554,11 @@ export class CarFx {
     this.map = cloud();
     /* how far off the lens the driver's own smoke is gone, m. The last metre
      * is the largest on the screen by far, and Low has not the pixels for it */
-    const GONE = this.apart > 0.04 ? '2.4' : '1.9';
+    const GONE = this.apart > 0.04 ? '3.2' : '2.5';
     /* and how near a filmed car's puffs are whole */
     const CLEAR = this.apart > 0.04 ? '8.0' : '6.0';
     this.material = new THREE.ShaderMaterial({
-      defines: { GONE, CLEAR },
+      defines: { GONE, CLEAR, PLUME },
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
         uMap: { value: this.map },
@@ -539,7 +587,7 @@ export class CarFx {
       vertexShader: VERT,
       fragmentShader: FRAG,
       defines: {
-        CORE: 1, THIN, GONE, CLEAR,
+        CORE: 1, THIN, GONE, CLEAR, PLUME,
       },
       fog: true,
       transparent: true,
@@ -581,6 +629,8 @@ export class CarFx {
     this.until = -1;
     this.puffT = [];
     this.rootM = [];
+    /* how deep in it each lens is drawn, and where and when that was */
+    this.veils = new WeakMap();
 
     if (skids) {
       const s = new THREE.BufferGeometry();
@@ -664,6 +714,15 @@ export class CarFx {
    * and whoever flies or drives into a cloud is in one. The driver's own is not
    * counted while their own car is what is looked at: their lens hangs in it
    * for all of a slide.
+   *
+   * IT GATHERS AND IT THINS. A lens at the speed of a car is in and out of a
+   * puff in a tenth of a second, and laid on as deep as it is there and then
+   * the whole picture was grey, and not, and grey again from one frame to the
+   * next (filmed on the owner's computer, 2026-12-24). So the amount goes after
+   * what it is asked for, and no faster than all of it in four tenths of a second:
+   * four steps of brightness a frame where there were fifty. By the clock the
+   * smoke is drawn at, one amount to a lens, for a mirror is another; and a
+   * lens that is somewhere else altogether is a cut, and starts as it is.
    */
   inside(camera) {
     const U = this.material.uniforms;
@@ -692,7 +751,28 @@ export class CarFx {
         deep += (1 - Math.sqrt(d) / r) * Math.min(1, (1 - u) * 3);
       }
     }
-    U.uVeil.value = (driving ? 0.4 : 0.88) * (1 - Math.exp(-1.6 * deep));
+    const to = (driving ? 0.4 : 0.88) * (1 - Math.exp(-1.6 * deep));
+    let V = this.veils.get(camera);
+    if (!V) {
+      V = {
+        now: -1e6, x: 0, y: 0, z: 0, by: 0,
+      };
+      this.veils.set(camera, V);
+    }
+    const moved = Math.abs(e[12] - V.x) + Math.abs(e[13] - V.y) + Math.abs(e[14] - V.z);
+    /* a lens that is flown about with the clock stopped still goes by frames */
+    const dt = now === V.now && moved > 0 ? 1 / 60 : now - V.now;
+    if (dt < 0 || dt > 0.5 || moved > 2 + dt * 160) {
+      V.by = to;
+    } else {
+      const by = (to - V.by) * (1 - Math.exp(-dt / (to > V.by ? GATHERS : THINS)));
+      V.by += Math.max(-VEILS * dt, Math.min(VEILS * dt, by));
+    }
+    V.now = now;
+    V.x = e[12];
+    V.y = e[13];
+    V.z = e[14];
+    U.uVeil.value = V.by;
   }
 
   /* One quad into the ring. */
@@ -854,7 +934,7 @@ export class CarFx {
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
           this.smoke(x - vx * back - hx * 0.25, foot + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0);
-          t += (slot ? Math.max(0.038, this.apart) : this.apart) + 0.05 * (1 - much);
+          t += Math.max(slot ? 0.038 : (this.apart > 0.04 ? 0.085 : 0.05), this.apart) + 0.05 * (1 - much);
         }
         t = Math.max(t, 0);
       } else {

@@ -135,6 +135,10 @@ console.log('rides: a board that is not well');
       say(200, '<html>a sign in page</html>', 'text/html');
     } else if (req.url.startsWith('/old')) {
       say(404, '{"error":"Nothing at that address."}');
+    } else if (req.url.startsWith('/empty')) {
+      say(200, '[]');
+    } else if (req.url.startsWith('/half')) {
+      say(200, '{"world":[],"total":0}');
     } else if (req.url.startsWith('/no')) {
       say(429, '{"error":"That is a lot of runs. Try again in a few minutes."}');
     } else {
@@ -156,6 +160,12 @@ console.log('rides: a board that is not well');
   check('so is one that answers with a page', away.test(page), page);
   check('and one that is not there', away.test(off), off);
   check('and one from before there were rides', away.test(old), old);
+  /* It was handed on, and the results card stopped in the middle of painting
+   * itself with "Reading the list" on it for good. */
+  const empty = await said(fetchRides({ course: 'dhridge', mode: 'assist' }, `${at}/empty`));
+  check('and one whose answer has no list in it', away.test(empty), empty);
+  const half = await fetchRides({ course: 'dhridge', mode: 'assist' }, `${at}/half`);
+  check('a list with no country half is a list still', Array.isArray(half.world) && Array.isArray(half.local));
   check('a refusal is said as the board wrote it', no === 'That is a lot of runs. Try again in a few minutes.', no);
   check('a name it will not print is said, with what to do', words === 'That name has a word in it that cannot go on the board. Pick another.', words);
   held.forEach((r) => r.destroy());

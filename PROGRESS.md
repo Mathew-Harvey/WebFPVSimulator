@@ -83210,7 +83210,7 @@ whose trees come into it on the way down, and that the clouds are over the sky),
 lesson-ride, lesson-ride-touch, and `together-shots --only=downhill`. rideedges failed once beside eleven others (a 50 ms frame) and passed
 alone. `npm run verify` was not run. Nobody has ridden it. Covers and teasers still show the sky without its clouds: shot again after round C.
 
-### 2026-12-24, the surf, the night's fourth round: less work for the same picture
+## 2026-12-24, The surf, the night's fourth round: less work for the same picture
 
 Asked for by the owner at 11:53Z ("then make th ecode faster an dmore efficient"). Nothing seen or felt was to change, and what could not be
 measured was left out.

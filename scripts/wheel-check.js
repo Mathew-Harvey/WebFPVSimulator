@@ -27,6 +27,7 @@
  */
 
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
+import { CABINET, cabinetPull, rimAsks, stopAt } from '../src/game/drift/help.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { Wheel, speaker, layout } from '../src/input/wheel.js';
 import { Learn, LearnTurn } from '../src/input/learn.js';
@@ -282,6 +283,48 @@ for (const fps of [30, 60, 144]) {
   }
   const k = (car.rim - a) / 0.02;
   ok('how it changes with the angle is told right', k < 0 && Math.abs(k / car.rimK - 1) < 0.35, `${k.toFixed(0)} against ${car.rimK.toFixed(0)}`);
+}
+
+console.log('with all the help: a cabinet');
+for (const fps of [30, 60, 144]) {
+  const R = rig('simagic', { nm: 12 });
+  await R.wheel.wake();
+  let lock = 700;
+  const go = async (ms) => {
+    const seen = [];
+    let next = 0;
+    for (let t = 0; t < ms; t += 1) {
+      R.time.t += 1;
+      R.base.tick();
+      await null;
+      await null;
+      if (t >= next) {
+        next += 1000 / fps;
+        lock = stopAt(lock, CABINET * DEG, 1000 / fps);
+        R.wheel.setLock(lock);
+        const { angle } = R.wheel.read();
+        const o = cabinetPull(angle, 20, 0);
+        R.wheel.push(o.nm, o.k, 0.5);
+        seen.push([R.base.angle * DEG, Math.abs(R.base.force * R.base.nm)]);
+      }
+    }
+    return seen;
+  };
+  /* 300 degrees over when the help is turned on: carried home, not thrown */
+  R.base.angle = 300 / DEG;
+  R.base.hands = (b) => (300 / DEG - b.angle) * 60 - b.rate * 2;
+  await go(400);
+  R.base.hands = null;
+  const back = await go(3000);
+  const quick = Math.max(...back.slice(1).map(([a], i) => Math.abs(a - back[i][0]) * fps));
+  ok(`${fps} a second: turned on with the rim most of a turn over, it is carried home and not thrown`, quick < 900 && Math.abs(back.at(-1)[0]) < 4, `${quick.toFixed(0)} degrees a second, ${Math.max(...back.map((r) => r[1])).toFixed(1)} Nm`);
+  R.base.hands = (b) => (90 / DEG - b.angle) * 60 - b.rate * 2;
+  const [a, held] = (await go(1200)).at(-1);
+  ok(`${fps} a second: a quarter round is held with a light hand`, held > 0.8 && held < 3.4 && rimAsks(a / DEG) > 0.6, `${held.toFixed(1)} Nm, asks ${rimAsks(a / DEG).toFixed(2)}`);
+  R.base.hands = null;
+  const home = (await go(1500)).map((r) => r[0]);
+  const late = home.slice(-Math.round(fps * 0.5));
+  ok(`${fps} a second: let go, it comes home and does not shake`, Math.max(...late) - Math.min(...late) < 3 && Math.abs(late.at(-1)) < 4 && Math.min(...home) > -25, `${late.at(-1).toFixed(1)} degrees, ${Math.min(...home).toFixed(0)} past`);
 }
 
 console.log('letting go');

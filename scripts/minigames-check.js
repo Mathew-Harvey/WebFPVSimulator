@@ -2282,8 +2282,21 @@ async function sceneDriveWheel() {
     await sleep(500);
     await ev('window.__to = 0; window.__base.pedals[0] = 1; return 1;');
     check('the pedal drives it off', await until(`${R} return r.state === 'run' && r.hands.src === 'wheel' && r.me.car.speed > 9;`, 40000));
+    await ev('window.__to = 0.9; return 1;');
+    check('Assisted has a wheel too: the rim asks, the help drives, and it is pushed home lightly', await until(`${R} return r.prefs.help === true && r.helped === true && r.me.input.rim === null && r.ask.steer > 0.3 && r.wheel.live && r.wheel.sent < -0.03 && r.wheel.sent > -0.3;`, 15000), JSON.stringify(await ev(`${R} return [r.prefs.help, r.helped, r.me.input.rim, r.ask.steer, r.wheel.sent];`)));
+    /* a rim held into every bend, and the gas: the whole run, as they are told */
+    await ev(`${R} window.__base.pedals[0] = 0; r.restart(); return 1;`);
+    await sleep(500);
+    await ev(`${R} window.__base.pedals[0] = 1; window.__turn = setInterval(() => { window.__to = r.state === 'run' ? r.aid.bot.bendAt(r.me.car) * 2 : 0; }, 16); return 1;`);
+    await until(`${R} return r.runMs > 30000 || r.state === 'done';`, 60000);
+    const round = await ev(`${R} clearInterval(window.__turn); window.__to = 0; const { judge } = r.me; return { state: r.state, went: r.me.went, spins: judge.spins, slid: judge.angleT, s: r.runMs / 1000, pot: judge.pot };`);
+    check('half a minute of the gas and a rim turned into every bend slides and does not spin', round.went > 250 && round.spins === 0 && round.slid > 2, JSON.stringify(round));
+    await ev(`${R} window.__base.pedals = [0, 0, 0]; r.restart(); return 1;`);
+    await sleep(400);
+    await ev(`${R} r.prefs.help = false; window.__base.pedals[0] = 1; return 1;`);
+    await until(`${R} return r.state === 'run' && r.me.car.speed > 9;`, 40000);
     await ev('window.__to = 0.7; return 1;');
-    check('the front wheels are where the rim is, and it is pushed back to the left', await until(`${R} const c = r.me.car; return r.wheel.live && Math.abs(c.steerAt * c.rack() - r.wheel.angle) < 0.15 && r.wheel.angle > 0.4 && r.wheel.sent < -0.03;`, 15000), JSON.stringify(await ev(`${R} return [r.me.car.steerAt * r.me.car.rack(), r.wheel.angle, r.wheel.sent, window.__base.angle];`)));
+    check('on Manual the front wheels are where the rim is, and it is pushed back to the left', await until(`${R} const c = r.me.car; return r.wheel.live && Math.abs(c.steerAt * c.rack() - r.wheel.angle) < 0.15 && r.wheel.angle > 0.4 && r.wheel.sent < -0.03;`, 15000), JSON.stringify(await ev(`${R} return [r.me.car.steerAt * r.me.car.rack(), r.wheel.angle, r.wheel.sent, window.__base.angle];`)));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     check('the pause lets go of the wheel', await until('return !window.__base.playing && window.__base.force === 0;', 3000));
     await ev("window.__ui.act('resume'); return 1;");
@@ -2677,7 +2690,7 @@ async function sceneDriveCircuit() {
     check('the Stretch row is another one', await ev(`${R} return r.C.part !== '${first}' && Math.hypot(r.me.car.x - r.C.x[0], r.me.car.z - r.C.z[0]) < 12;`), await ev(`${R} return r.C.part;`));
     const run = JSON.parse(await ev(`${R}
       const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
-      r.prefs.cam = 'seat'; r.begin('run'); r.held = false; r.count = 0; r.countSaid = 0;
+      r.prefs.cam = 'seat'; r.prefs.help = false; r.begin('run'); r.held = false; r.count = 0; r.countSaid = 0;
       const bot = new DriftBot(r.C, planOf(r.C, 1), 3);
       ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
       let n = 0; let off = 0; let seat = 0; const T = [];

@@ -45,7 +45,9 @@ import { Contact, carToCar, newHit } from './contact.js';
 import {
   DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
 } from './bot.js';
-import { Help, eased } from './help.js';
+import {
+  CABINET, Help, cabinetPull, eased, rimAsks, stopAt,
+} from './help.js';
 import { Hold, MOST, foot } from './hold.js';
 import { Levels, roadKey } from './levels.js';
 import { Judge, seatMarks, SLIDE, tenth } from './judge.js';
@@ -97,6 +99,7 @@ const HOME_MS = 5000;
 /* The steering damper a rim is given, N m for a radian a second: less than a race
  * car's 1.4, because a rim has to run round by itself into a slide. */
 const OIL = 0.5;
+const DEGREES = 180 / Math.PI;
 /* The brake held at a stop is reverse after this long, s. */
 const BACK_S = 0.22;
 /* Stood still on the gas for this long, ms, it is said how to back out. */
@@ -167,7 +170,7 @@ const TIPS = {
   keys: ['Hold W all the way round.\nSteer into each bend with A and D and the car slides through it.', 'Hold W to go. Going into a bend, steer and tap Space to throw the tail out,\nthen hold A or D for more angle and let it go for less.'],
   pad: ['Hold the right trigger all the way round.\nSteer into each bend with the left stick and the car slides through it.', 'Right trigger to go. Going into a bend, steer and press A to throw the tail out,\nthen the further over the stick, the more angle.'],
   touch: ['Hold Gas all the way round.\nSteer into each bend and the car slides through it.', 'Hold Gas to go. Going into a bend, steer and tap Hand to throw the tail out,\nthen the further you drag, the more angle.'],
-  wheel: ['', 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'],
+  wheel: ['Hold the gas all the way round.\nSteer into each bend and the car slides through it.', 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'],
   other: ['Hold the gas all the way round.\nSteer into each bend and the car slides through it.', 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen the further over the stick, the more angle.'],
 };
 /* and how to get a car off a wall it has its nose in */
@@ -517,7 +520,12 @@ export class Drive {
   }
 
   willHelp() {
-    return Boolean(this.prefs.help) && this.hands.src !== 'wheel';
+    return Boolean(this.prefs.help);
+  }
+
+  /* With all the help a real wheel only asks, as a stick does: ./help.js. */
+  cabinet() {
+    return this.prefs.help === true;
   }
 
   recall(aided = this.willHelp()) {
@@ -1008,7 +1016,7 @@ export class Drive {
       return `${tr(MOUSE_SAYS)}\n${on}`;
     }
     if (kind === 'wheel') {
-      return `${tr('Turn in, pull the hand brake, let the wheel run round into the slide and catch it with the gas.')}\n${rig.hints(kind, 'up', 'view', 'restart', 'pause')}`;
+      return `${tr(this.cabinet() ? TIPS.wheel[0] : 'Turn in, pull the hand brake, let the wheel run round into the slide and catch it with the gas.')}\n${rig.hints(kind, 'up', 'view', 'restart', 'pause')}`;
     }
     if (this.hasTouch) {
       return 'Drag on the left to steer. Hold Gas on the right.\nHold Hand to throw the tail out, then steer the way you slide.';
@@ -1153,6 +1161,7 @@ export class Drive {
     this.putDown();
     me.judge.reset();
     this.hold.reset();
+    this.aid.free = this.mode === 'free';
     this.aid.reset();
     this.helped = false;
     this.passed = false;
@@ -1740,7 +1749,11 @@ export class Drive {
     if (h.src === 'wheel') {
       const { car } = this.me;
       steer = W.steer;
-      I.rim = steer * car.rack() * car.spec.lock;
+      if (this.cabinet()) {
+        steer = rimAsks(W.angle);
+      } else {
+        I.rim = steer * car.rack() * car.spec.lock;
+      }
       gas = W.gas;
       brake = W.brake;
       clutch = W.clutch;
@@ -1880,7 +1893,8 @@ export class Drive {
       return;
     }
     const { car } = this.me;
-    w.setLock((car.rack() * car.spec.lock * 180) / Math.PI);
+    this.rimLock = stopAt(this.rimLock, (this.cabinet() ? CABINET : car.rack() * car.spec.lock) * DEGREES, dt);
+    w.setLock(this.rimLock);
     /* and what is under the front pair, as the race cars have it (push() in
      * src/game/gt/gt.js): the ribs of a kerb, loose ground, a front wheel
      * locked, each quicker than the rim's own torque says, and the oil in the
@@ -1890,7 +1904,12 @@ export class Drive {
     const kerb = of('kerb', 'kerb');
     const lock = Math.max(L.slide, R.slide) > 1.4 && this.me.input.brake > 0.3 ? 1 : 0;
     const buzz = (kerb * 0.55 + of('gravel', 'grass') * 0.35 + lock * 0.5) * clamp(car.speed / 22, 0, 1);
-    w.push(car.rim + this.jolt, car.rimK, OIL * Math.min(1, car.speed / 30), buzz, kerb ? 170 : 120);
+    if (this.cabinet()) {
+      const o = cabinetPull(w.angle, car.speed, car.slip);
+      w.push(o.nm + this.jolt, o.k, OIL, buzz, kerb ? 170 : 120);
+    } else {
+      w.push(car.rim + this.jolt, car.rimK, OIL * Math.min(1, car.speed / 30), buzz, kerb ? 170 : 120);
+    }
     w.lights(car.rpm / car.spec.redline);
     this.jolt *= Math.exp(-dt / 45);
   }
@@ -2377,12 +2396,13 @@ export class Drive {
     /* What the hands ask for, and what the car is given for it. A real wheel is
      * the driver's own; anything else holds an angle (./hold.js), and what help
      * there is stands behind that (./help.js). Backing up is only ever steered. */
-    const own = I.rim !== null || me.car.gear < 0;
-    const help = this.state === 'run' && !own ? this.prefs.help : false;
-    I.most = own || help === true ? 0 : MOST;
+    const rim = typeof I.rim === 'number';
+    const help = this.state === 'run' && me.car.gear >= 0 ? this.prefs.help : false;
+    const own = (rim && !help) || me.car.gear < 0;
+    I.most = rim || own || help === true ? 0 : MOST;
     /* A key, a trigger or a thumb cannot feel a wheel lock, and one that has
      * locked does not steer: the brake into a bend took the car straight on.
-     * A real pedal is the driver's own. */
+     * A real pedal is the driver's own, unless there is help with it. */
     me.car.aids.abs = own ? 0 : 1;
     if (help) {
       this.aided = true;
@@ -2393,7 +2413,7 @@ export class Drive {
     });
     A.throttle = I.throttle;
     A.brake = I.brake;
-    A.steer = I.steer;
+    A.steer = rim ? rimAsks(I.rim) : I.steer;
     A.hand = I.hand;
     while (this.acc >= CAR_STEP) {
       this.acc -= CAR_STEP;

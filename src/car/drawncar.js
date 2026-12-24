@@ -290,6 +290,10 @@ export class DrawnCar {
     /* The wheels' own, though it is the same paint: a material that is on one
      * drawn thing and on four at once is two programs, and the renderer works
      * out which from nothing, twice a frame for every car there is. */
+    /* A body is open in places nobody sees, behind the bumpers and along the
+     * floor, and drawn into the shade by its far side only, which is the way it
+     * is done, the sun came out of those as bright bars on the road behind it. */
+    this.material.shadowSide = THREE.DoubleSide;
     this.rims = carMaterial(this.map, light, this.material.userData.car);
     this.root = new THREE.Group();
     this.root.name = `drift:${this.body.id}`;

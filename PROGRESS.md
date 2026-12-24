@@ -84158,3 +84158,12 @@ check looks for the advice where it is now. `npm run verify` was not run. Nobody
   is drawn. The canvases over a flight are as they were.
 - Checked: together-shots gate, lobby, shelf pass; keys failed once ("reading 'skin'" after the tattoo step) and passed on a re-run.
   minigames-check fit, menu, film pass; lint:preload, lint:i18n pass; lint:shell has the same 7 as before these changes.
+
+## 2026-12-24, 19:02Z: the night's twenty first version on `test`
+
+27b23dc5: GT rounds I to K, the drift's 19 and 20, the surf's round 7 with the last covers (board 435c4b1). CHECKS: verify 18 of 18 on 27b23dc5
+(check 1 cannot run) and on 3a629eee; on 27b23dc5 minigames-check surf, surffilm, surftouch, surfsave, rideloads, tracks, gtshots, gtfilm, gtcup, fit,
+driftbots, film, together-shots surfroom and drift, check:water, check:surf, check:surfsolids, check:lists, check:padnav; on 3a629eee also drive,
+drivetouch, drivecircuit, gt, gtsound, gtload, gttouch, together-shots gt, check:gt, check:filmed, check:venues, check:loud. LATENCY: a quad over
+a map with water asks how high the water is once every 60 ms, for the number on its screen. Ardennes with its spray is the same on the real card
+(GPU median within 0.02 ms on High and Medium), from the grid; behind rivals is still to be timed.

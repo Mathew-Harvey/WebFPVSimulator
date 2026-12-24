@@ -40,8 +40,11 @@
  */
 import { CarModel, CAR_STEP } from '../../car/carmodel.js';
 import { hitWalls, hitCars, HIT } from '../../car/carcontact.js';
+import { Tumble } from '../../car/tumble.js';
 import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
-import { circuit, ring, nearest } from '../../maps/gtring/course.js';
+import {
+  circuit, ring, nearest, roadHeight,
+} from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import {
   Driver, DRIVERS, mulberry, revsFor, TOW,
@@ -50,6 +53,14 @@ import { speedsFor } from './line.js';
 import { Tyres } from './tyres.js';
 
 /* A GT3 car from above, metres. */
+/* s a car lies on its roof before it is put back, and the longest it can be
+ * on its way over */
+const LIES = 2.2;
+const OVER_MOST = 9;
+/* m past the wall with its middle, and s of that, before it is put back */
+const OUTSIDE = 1;
+const OUT_MOST = 1.6;
+const WHERE = { d: 0, nx: 0, nz: 0, top: 0 };
 export const SIZE = { long: 4.62, wide: 1.98 };
 export const GRID_GAP = 8.4;
 /*
@@ -146,6 +157,7 @@ export function slotIn(ids, you, n) {
 }
 
 /* How far inside the wall a place is, for the contact. */
+const WALL_TOP = 1.15;
 export function wallsOf() {
   const R = ring();
   const q = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };
@@ -179,6 +191,9 @@ export function wallsOf() {
     out.d *= l;
     out.nx = nx;
     out.nz = nz;
+    /* it stands on the ground where it is, which a run off can have taken a
+     * metre up or down from the road; nobody asks until they are at it */
+    out.top = out.d < 0.5 ? roadHeight(R, q.i, q.j, q.t, sg * e) + WALL_TOP : Infinity;
     return true;
   };
   return walls;
@@ -336,6 +351,10 @@ export class Race {
         c.model = new CarModel(c.spec, { ground });
         c.tyres = new Tyres(c.model);
         c.heatT = 0;
+      }
+      if (c.model) {
+        /* hit hard enough, or low enough, it goes over */
+        c.model.tumble = new Tumble(c.model, c.walls || circuit().walls);
       }
       this.toGrid(c);
     }
@@ -517,9 +536,12 @@ export class Race {
       if (c.model) {
         const hard = c.walls ? hitWalls(c.model, SIZE, c.walls) : circuit().touch(c.model);
         if (hard > 0) {
-          c.wall = this.clock;
+          if (!HIT.road) {
+            c.wall = this.clock;
+          }
           this.knock(c, null, hard);
         }
+        this.lies(c, h);
       }
     }
     /* nobody leans on anybody before the lights are out: a friend who gets in
@@ -632,12 +654,28 @@ export class Race {
     }
     if (!c.stand) {
       c.stand = {
-        spec: { mass: 1e7, inertia: 1e7 }, x: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yawRate: 0, push() {},
+        spec: {
+          mass: 1e7, inertia: 1e7, inertiaP: 1e7, inertiaR: 1e7, cg: 0.39,
+        },
+        x: 0,
+        y: 0,
+        z: 0,
+        hx: 1,
+        hz: 0,
+        vx: 0,
+        vz: 0,
+        yawRate: 0,
+        push() {},
       };
     }
     const b = c.stand;
     b.x = c.x;
+    b.y = c.y;
     b.z = c.z;
+    b.vHeave = 0;
+    b.vRoll = 0;
+    b.vPitch = 0;
+    b.yawRate = 0;
     b.hx = c.hx;
     b.hz = c.hz;
     b.vx = c.vx;
@@ -733,8 +771,33 @@ export class Race {
     a.knockT = this.t;
     a.hits += 1;
     this.say('hit', a, {
-      other: b, hard, x: HIT.x, z: HIT.z, scrape: HIT.scrape,
+      other: b, hard, x: HIT.x, y: HIT.y, z: HIT.z, scrape: HIT.scrape, push: HIT.push, nx: HIT.nx, nz: HIT.nz, road: HIT.road,
     });
+  }
+
+  /* A car that went over is left where it ends for long enough to be seen,
+   * and then it is put back; so is one still sliding down a hill on its roof
+   * when everybody has seen enough of that. */
+  lies(c, h) {
+    /* and one that went over the wall is not coming back by itself */
+    const T = c.model.tumble;
+    const mid = !c.walls ? 0 : (T && T.on ? (c.walls(c.x, c.z, WHERE) ? WHERE.d : 0) : HIT.mid);
+    c.outT = mid < -OUTSIDE ? (c.outT || 0) + h : 0;
+    if (c.outT > OUT_MOST) {
+      c.outT = 0;
+      this.bringBack(c);
+      return;
+    }
+    if (!T || !T.on) {
+      c.overT = 0;
+      c.liesT = 0;
+      return;
+    }
+    c.overT = (c.overT || 0) + h;
+    c.liesT = c.model.speed < 1.5 ? (c.liesT || 0) + h : 0;
+    if (c.liesT > LIES || c.overT > OVER_MOST) {
+      this.bringBack(c);
+    }
   }
 
   /* Back on the road where it left it. Whoever is coming goes through it for

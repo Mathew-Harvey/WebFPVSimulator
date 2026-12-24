@@ -138,6 +138,7 @@ export class Take {
     };
     this.plan();
     this.cut();
+    this.D.crashes.mend();
     this.D.fx.clear();
   }
 
@@ -394,6 +395,8 @@ export class Take {
     this.friends(i, k, u, s);
     D.clock += dt;
     D.posts.frame(s);
+    D.crashes.play(now);
+    D.loose.frame(s);
     D.tell(p);
     const by = this.shoot(p, i, k, u, s);
     /* after the lens: at a cut it is this lens's smoke and not the last's */

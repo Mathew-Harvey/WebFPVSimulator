@@ -228,6 +228,9 @@ export class Ground {
       if (from === from || !car) {
         most = Math.max(from === from ? from : -1e9, land) + REACH + KERB;
         from = NaN;
+      } else if (car.tumble && car.tumble.on) {
+        /* over, it asks for each part of itself at the height that part is */
+        most = car.tumble.high + REACH;
       } else {
         hx = car.hx;
         hz = car.hz;
@@ -241,7 +244,8 @@ export class Ground {
         const t = G.top(x, z, most, land);
         on = t > land;
         y = t;
-        for (let q = 0; q < 4; q += 1) {
+        const rolls = !(car && car.tumble && car.tumble.on);
+        for (let q = 0; rolls && q < 4; q += 1) {
           const px = x + hx * ALONG[q];
           const pz = z + hz * ALONG[q];
           const h = G.top(px, pz, most, land) - LIFT[q];
@@ -459,6 +463,14 @@ export class Sides extends Walls {
       return !(x > K.ax[b] && x < K.bx[b] && z > K.az[b] && z < K.bz[b]);
     }
     return true;
+  }
+
+  /* Whether (x, z) is over the box whose side wall i is: seen from up there it
+   * is an edge and no wall. */
+  inner(i, x, z) {
+    const b = this.own[i];
+    const { K } = this;
+    return b >= 0 && x > K.ax[b] && x < K.bx[b] && z > K.az[b] && z < K.bz[b];
   }
 
   each(x, z, visit) {

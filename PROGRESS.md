@@ -84469,3 +84469,12 @@ check:downhill, lint:quality. LATENCY: no draw, pass or buffer more; the box is 
 Joined after it, for the twenty fifth: the pause names the pad's own buttons and its game and track; GT rounds N and O (clouds no longer tear when the
 lens is by a wall, tyre lines on the road, a yellow flag only for a car that has stood); drift 28 and 29 (smoke in the mirrors, the first lesson's
 words inside their card on a small phone); surf's signs by their size in the picture.
+
+## 2026-12-24 20:20Z, the drift game, round 31: the smoke of a standing start
+
+- The high clouds of a burnout were all one white, so all there was of them was thin rings where one stood before another. The lit side of every puff has a
+  half tone now, between its light and its shade (`src/car/fx.js`, for GT's smoke too). Looked at by day, at dusk and at night, on High and Low, beside the
+  same moments before.
+
+Latency: none added that can be told by proxies: one mix and one smoothstep in a pixel of smoke, no draw, no texture, no more pixels. No GPU here.
+Checked: `check:filmed` 54, the rest on the joined tree in the hand over. Not run: `npm run verify`.

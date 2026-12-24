@@ -411,6 +411,9 @@ const FRAG = /* glsl */ `
       float lit = vKind < 0.5 ? mix( m.g, 0.62, 0.6 * vHaze ) * 0.4 + 0.16 + 0.62 * clamp( vHigh, 0.0, 0.8 ) + 0.1 * vGlow : m.g;
       col = mix( vDark, vFill, vKind < 0.5 ? smoothstep( 0.42 - 0.2 * vHaze, 0.5 + 0.2 * vHaze, lit ) : smoothstep( 0.43, 0.49, lit ) );
       if ( vKind < 0.5 ) {
+        /* and a half tone between the two: the clouds of a burnout stand high,
+         * where all of a puff is lit, and were rings drawn on nothing */
+        col = mix( col, vDark, 0.26 * ( 1.0 - smoothstep( 0.6 - 0.08 * vHaze, 0.66 + 0.12 * vHaze, lit ) ) );
         float edge = 1.0 - smoothstep( vCut + vSoft * 0.35, vCut + vSoft * 1.25 + 0.05, m.r );
         float pen = edge * smoothstep( 0.0, 0.55, vPen ) * ( 0.35 + 0.65 * smoothstep( 0.35, 0.75, vHigh ) ) * ( 1.0 - 0.6 * vHaze );
         col = mix( col, mix( vDark, uInk, 0.6 ), pen );

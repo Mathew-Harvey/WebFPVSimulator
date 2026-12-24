@@ -2266,8 +2266,12 @@ export class Ride {
       return this.look.swing || 0;
     }
     const a = Math.atan2(p.hx * dz - p.hz * dx, p.hx * dx + p.hz * dz);
-    const past = Math.max(0, Math.abs(a) - 0.16);
-    return Math.sign(a) * Math.min(0.85, past * 0.8);
+    /* A HAIRPIN'S WHOLE, AND LITTLE OF A BEND'S: seventeen degrees of it in an
+     * open one that hides nothing had the front wheel out to the left of the
+     * picture in a right hander, which is a bike steering out of the corner
+     * that it leans into. */
+    const t = Math.max(0, Math.min(1, (Math.abs(a) - 0.3) / 0.95));
+    return Math.sign(a) * 0.85 * t * t * (3 - 2 * t);
   }
 
   /* How far right of the middle the middle of what a page leaves is, of half

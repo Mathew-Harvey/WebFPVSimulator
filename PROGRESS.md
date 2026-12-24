@@ -84230,3 +84230,9 @@ words on it (`furniture.js`, `pad`), a quad each in the banners' one draw, and n
 `skyInView` draws those the lens is on. One page with its clock stopped, the same view with all of them and with those in view, four hills, six ways each: the same
 picture to the pixel on 22 of 24. The other two are the first view on two hills, taken as the page was still settling. 9 to 23 thousand triangles
 fewer a frame. The covers and cards of all ten tracks are new, with the crowd's new hair in them.
+
+**19:45Z, the bikes: two things found by looking again.** THE VIEW IN A BEND. The lens looks round a corner so that the way out of a hairpin is in the picture
+(`swing` in ride.js), and it did so by nearly as much in an open bend that hides nothing: 17 degrees at Raijin Ridge's long right hander. The bike was leaning
+right and going where it should, and its front wheel stood out to the left of the picture, so it read as steering out of the corner it leans into. It comes in later and
+steeper now: 8 degrees there, and a hairpin's as before, looked at on Steinbock and Pic de l'Ours. THE WISTERIA over Sakamichi's lane was three smooth eggs on
+a string. It is ropes of petals (`ropeOf` in nature.js), at a quarter of the triangles. Low has none, as before.

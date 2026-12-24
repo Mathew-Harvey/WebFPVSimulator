@@ -83896,7 +83896,7 @@ the driver's own car leaves twice the puffs on Medium and High, out of the same 
 Checked on the tree joined with the release branch: `minigames-check` gt, gthours, gtfilm, gtwheel, gtcrash, gtload, gtshots (one new: dust off
 two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at in stills.
 
-## 2026-12-24, 18:40Z: GT, night round I: spray at Ardennes, a friend's true gap, and rubber on the walls
+## 2026-12-24, 18:15Z: GT, night round I: spray at Ardennes, a friend's true gap, and rubber on the walls
 
 - ARDENNES IS WET and no car lifted a drop. What a near rival's back tyres throw hangs low behind it now for the most of a second, paler than smoke.
   Not the driver's own: from the chase camera that was a row of balls coming at the lens.

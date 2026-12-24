@@ -582,6 +582,7 @@ paintSetup();
 /* For the checks. */
 window.__trap = {
   view,
+  renderer,
   game: () => game,
   settings: () => settings,
   start: startRound,

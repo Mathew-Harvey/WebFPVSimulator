@@ -82071,3 +82071,19 @@ LATENCY: no change. Menu pages only; nothing here runs in flight.
   `node scripts/trap-check.js` 12, `node scripts/trap-fly-check.js` on the park map (real shell, real plant) 10 passed,
   `npm run lint:preload`. Not run: `npm run verify`, the menu checks (no menu touched), `check:ball` (the loader chain it shares
   was edited by one branch), a fly on a GPU, a phone, a pad, a headset.
+
+## 2026-12-24: Quad Trap, art pass (coordinator's go, 06:24Z)
+
+- Look: a low warm sun with a shadow map over the field (the range page only; the flying shell's lights are the map's), a cool
+  sky for the shade, a painted sky and sun with a soft glow, painted grass (blotches and a few flowers: NO hatching, the owner
+  said it was too much), gabled trap houses with boarded walls, awning, throwing arm and crates, a rope fence, broad leaf, pine and
+  sakura trees, clouds with a lit top and a peach belly. The FLY gunners are bigger headed, with a wide hat, a feather, a scarf and
+  boots, drawn on any map in the map's own light.
+- What went wrong: my first page drew about 400 separate meshes (130 trees of three parts) while the PR said "about 40 draw
+  calls". `src/render/trapmerge.js` bakes the static scenery into one mesh a material (outline hulls by colour), a gunner into a
+  handful. Measured now, headless: 109 draw calls and 39 k triangles in the range with the shadow pass counted (so about half
+  that on screen); proxy, no GPU.
+- Checks on this tree: `trap-selftest` 60, `trap-check` 12, `trap-fly-check` 10, `check:ball` (selftest 57 plus the shell run, all
+  passed), `npm run verify` 18 of 18 that can run here (build-clean skipped: no emcc), `lint:preload`.
+- LATENCY: still none for the flight loop. The shadow map is on the range page only. FLY adds about 3 draw calls a gunner
+  while a round runs.

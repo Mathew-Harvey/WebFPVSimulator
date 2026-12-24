@@ -2851,6 +2851,13 @@
       #ui.on-grown :is(.frame-top, .frame-bot, .music-dock, .bug-chip),
       .is-riding :is(.frame-top, .frame-bot, .music-dock, .bug-chip) { zoom: var(--ui-k, 1); }
       .screen-title.is-gate { --bar-bot: calc(44px * var(--ui-k, 1)); }
+      /* The map library, Fly solo's maps and tracks and the picker that Host
+         a room opens, grows the same way, and so does a track's own page,
+         Before you fly. */
+      .screen-courses > :is(.room-picker, .board-note, .menu-stage),
+      .screen-launch > * { zoom: var(--ui-k, 1); }
+      /* the page leaves its grown bars that much more */
+      .screen-courses, .screen-launch { --bar-top: calc(48px * var(--ui-k, 1)); --bar-bot: calc(52px * var(--ui-k, 1)); }
       .gate-cards {
         --gc-ink: #0b1116;
         --gc-paper: #f7f0dc;

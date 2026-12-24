@@ -84142,3 +84142,15 @@ check looks for the advice where it is now. `npm run verify` was not run. Nobody
 - THE CHECK was counting seconds (3) where a loaded machine can take longer to draw. It now counts frames: up by the third after the round is
   over, which is tighter, and says what it saw when it fails. The surf scene also now checks that its second take ended its round at all, which
   it waited for and did not ask. The failure seen twice was not reproduced, so this says why it could happen, not that it cannot again.
+
+## 2026-12-24 19:20Z: the map library and a track's page grow at 4K (asked by the release thread)
+
+- AT 4K THE MAP LIBRARY (Fly solo's maps and tracks, and the picker "Host a room" opens) and a track's own page, Before you fly, were their
+  1080p pixel sizes. They grow by `--ui-k` with their bars. Compared at 3840x2160 halved against 1920x1080 (top, scrolled, search, tracks,
+  Before you fly) they match; 1440p is the 1080p page grown. Card pictures are 960x540 and stay sharp at the sizes drawn. Lettered titles in a
+  grown box are painted finer (src/picker/picker.js, which the board copies: a page that is not zoomed paints as before).
+- AT 1080p AND UNDER every element is where it was: positions and type sizes dumped before and after at 1920x1080, 1366x768 and 844x390 touch
+  differ only in the spinning quad drawing's frame of its animation.
+- Latency: none in flight; layout on a change of size. At 4K the titles on these pages are painted with up to four times the pixels, once.
+- Checked: together-shots gate, shelf, track; minigames-check fit, menu, tracks; check:steamlock; lint:preload pass. lint:shell has the same 7
+  with the same numbers.

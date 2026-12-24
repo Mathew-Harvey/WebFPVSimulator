@@ -756,5 +756,20 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     return made;
   };
   await walk(map, shell, C, step);
+  /* WHAT STANDS STILL IS LEFT ALONE. Some three hundred and ninety places were
+   * worked out again for every picture, and all but forty of them had not
+   * moved since the map was made: a scene that recomposes makes every thing in
+   * it do so (freezeStill, ../city/bake.js, says why). What moves, which is the
+   * cars, the sky that goes with the lens and the lights, is not in this list,
+   * and scripts/minigames-check.js --only=drivecircuit,gt looks for one that is */
+  for (const root of [...still, crowd.group, fans.mesh, glass.mesh].filter(Boolean)) {
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      o.matrixAutoUpdate = false;
+      o.matrixWorldAutoUpdate = false;
+      o.userData.still = true;
+    });
+  }
+  map.scene.matrixAutoUpdate = false;
   return map;
 }

@@ -36,9 +36,10 @@ const CSS = `
 .dr-score { position: absolute; left: 24px; top: 58px; min-width: 176px; padding: 9px 20px 9px 14px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(-1.5deg); }
 .dr-score b { display: block; font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .dr-score span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; }
-.dr-score .is-split { margin: 3px -6px 0; padding: 3px 9px; border: 3px solid var(--i); background: var(--mint); font-weight: 900; font-size: 15px; animation: dr-split .3s cubic-bezier(.2,1.9,.4,1); }
+.dr-score .is-split { margin: 3px -6px 0; padding: 3px 9px; border: 3px solid var(--i); background: var(--mint); font-weight: 900; font-size: 15px; width: max-content; min-width: 100%; box-sizing: content-box; position: relative; z-index: 1; transform-origin: 0 0; animation: dr-split 1.9s cubic-bezier(.3,0,.3,1); }
 .dr-score .is-down { background: #ff8d7d; }
-@keyframes dr-split { 0% { transform: scale(1.35); } 100% { transform: none; } }
+/* a card this size in a corner is not read at speed: it is twice as large while it is news */
+@keyframes dr-split { 0% { transform: scale(calc(var(--news, 1.95) * 1.2)); } 9%, 74% { transform: scale(var(--news, 1.95)); } 100% { transform: none; } }
 .dr-slide { position: absolute; left: 50%; top: 9%; width: 460px; margin-left: -230px; text-align: center; opacity: 0; transition: opacity .18s; }
 .dr-slide.is-on { opacity: 1; }
 .dr-pot { font-size: 58px; letter-spacing: .03em; line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 10px; text-shadow: 5px 5px 0 var(--i); }
@@ -106,6 +107,7 @@ const CSS = `
 .dr-touch :is(.dr-t-again, .dr-t-cam) { right: 104px; top: 12px; height: 44px; border-radius: 0; border-width: 3px; font-style: normal; padding: 0 13px; background: var(--cream); } .dr-touch .dr-t-again { right: 206px; }
 @media (pointer: coarse) { .dr-map { bottom: auto; top: 130px; } .dr-dial { left: 50%; right: auto; margin-left: -104px; bottom: 12px; transform: scale(.62); transform-origin: 50% 100%; } .dr-tip { bottom: auto; top: 86px; } .dr-vs { top: 14px; } }
 /* a phone on its side: the verdict is two columns, and what is over the road is smaller */
+@media (max-height: 480px), (max-width: 560px) { .dr-score { --news: 1.3; } }
 @media (max-height: 480px) {
   .gs.dr-panel { width: min(780px, calc(100vw - 130px)); }
   .dr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; align-items: start; } .dr-two > div { display: block; min-width: 0; }

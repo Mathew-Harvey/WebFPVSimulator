@@ -83682,3 +83682,29 @@ preload, boot, quality, frame, reset, i18n. `npm run verify` was not run. Nobody
 Joined at e82c2d96: the surf's 1d1cc6b0. CHECKS on it: verify 18 of 18 (check 1 cannot run, no emcc), check:surf, surfsolids, water, loud,
 lists, minigames-check surf, surfsave, surffilm, surftouch, hands-surf, rumble-surf, tracks, fit, film, menu, drive, gt, ridetouch,
 together-shots surfroom. LATENCY: the surf's own entry, no rise by proxy.
+
+## 2026-12-24, Drift round 16: lost in the smoke, and a split you can read
+
+From the first look on a real graphics card (the release thread's, on the version before): the smoke of a long slide was four to six round
+clouds beside the tyres, never over the horizon, so nobody could be lost in it, which the owner asked for twice; and the up or down on your
+best was missed at speed.
+
+- A LONG SLIDE CLOSES IN (`src/car/fx.js`, `pall`, `uPall`). The driver's own smoke was held under the sill for the whole of a bend. Now, over a
+  second and a half of real sliding, its banks rise over the roof and the horizon on both sides, some of it lies in the middle and comes up
+  the car's tail, and it goes along with the air behind the car, so it is not all behind the lens in a third of a second. What stands before
+  the car is let through more (about half), so the car and its angle are always seen. It blows away as slowly as it came.
+- FROM THE SEAT the smoke the head is in stood between the hands and the wheel. It stands outside the windscreen now, the cabin is clear, and
+  the car ahead is seen through it (at most 70 in 100 of the picture where it was 88).
+- THE RIVAL'S first puffs were a string of small balls. They are born larger, and are seen through when chasing. At speed the driver's own
+  come by the metre and not only by the clock.
+- THE SPLIT at each bend is twice as large for a second and a half (a third larger on a phone), then the small card it was.
+- THE ROAD'S CRACKS AND SKID MARKS were flights of steps: a line that crosses the road went over by more than its own width from one row
+  of the picture to the next. Its edge is as soft as it goes over, now, and cracks wander along the road (`src/maps/gtring/rubber.js`).
+
+What went wrong: the first version left a lane swept clean behind the car, because every puff went out to the side. The drive check waited
+2.8 s for a card that now stays 3.4 s; it waits 3.6 s. That is the length of the card and not a threshold.
+
+LATENCY: smoke is more of the picture in a long slide, so this is a small rise on the graphics card while sliding, and none otherwise. Counted, not
+timed (no GPU here): the driver's own smoke, coloured pixels as a share of the screen, mean of twelve moments of one long slide at
+Hoshizaka, High 0.21 before and 0.27 after, Low 0.12 before and 0.15 after (Low closes in by a third as much, and lets go of it further from the
+lens). It is still one sheet, coloured once. From the seat it is less than before, because the cabin hides it.

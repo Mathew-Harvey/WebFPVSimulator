@@ -1289,9 +1289,12 @@ async function sceneRideEdges() {
     await sleep(300);
     await hold({ brake: 1 });
     check('the brake is back out of it', await until(`${R} return !r.screen && !r.hud.panel.hidden;`, 5000));
-    await hold({ steer: 1 });
-    await hold({ pedal: 1 }, `${R} return Boolean(r.sheet);`);
-    check('and the one before it is the set up page', await until(`${R} return Boolean(r.sheet) && r.state === 'wait';`, 5000), await ev(`${R} return r.mode + ' ' + r.state;`));
+    for (let k = 0; k < 7 && await pick() !== 'Set up'; k += 1) {
+      await hold({ steer: k < 2 ? -1 : 1 });
+    }
+    check('and the bars come to Set up', await pick() === 'Set up', await pick());
+    await hold({ pedal: 1 }, 'const q = window.__ride(); return Boolean(q && q.sheet);');
+    check('which is the set up page', await until(`${R} return Boolean(r.sheet) && r.state === 'wait';`, 5000), await ev(`${R} return r.mode + ' ' + r.state;`));
     await ev(`${R} r.setDown(); r.read = window.__real; return 1;`);
 
     /* THE HELMET STAYS OVER THE TRAIL: the inside of every corner held, and

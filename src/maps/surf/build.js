@@ -622,7 +622,7 @@ export async function buildBreak(def, shell, onProgress, options) {
       far.position.set(shell.camera.position.x, def.horizon && !far.userData.rides ? 0 : shell.camera.position.y, shell.camera.position.z);
     }
     if (fleet) {
-      fleet.frame(brk, clock.t, shell.camera.position);
+      fleet.frame(brk, clock.t, shell.camera);
     }
     if (place.frame) {
       place.frame(map, clock.t, shell.camera);

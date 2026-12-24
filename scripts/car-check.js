@@ -43,7 +43,7 @@ import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import {
   Walls, at, driftCourse, find, room,
 } from '../src/game/drift/course.js';
-import { Contact, carToCar, newHit } from '../src/game/drift/contact.js';
+import { bodied, carToCar, newHit } from '../src/game/drift/contact.js';
 import {
   DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
 } from '../src/game/drift/bot.js';
@@ -307,7 +307,7 @@ function drive(C, W, off, cars, seconds = 130) {
     car.auto = true;
     seat(car, { ...at(C, C.startS - k * 9, 0, {}) });
     return {
-      car, bot: own || new DriftBot(C, told ? planOf(C, skill) : chaseOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
+      car, bot: own || new DriftBot(C, told ? planOf(C, skill) : chaseOf(C, skill), 3 + k), contact: bodied(car, W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
     };
   });
   const sum = {
@@ -394,7 +394,7 @@ function battle(C, W, off, id, skill) {
       const car = new CarModel(DRIFT_CARS[car1], world(C, off));
       seat(car, { ...at(C, C.startS - back, 0, {}) });
       return {
-        car, contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: -back, last: null, said: {},
+        car, contact: bodied(car, W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: -back, last: null, said: {},
       };
     };
     const me = make(id, leading ? 0 : 9);
@@ -764,7 +764,7 @@ if (wanted('new roads') && ALL) {
     const L = new Levels(C, (id) => {
       const car = new CarModel(DRIFT_CARS[id], world(C, off));
       return {
-        car, contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0,
+        car, contact: bodied(car, W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0,
         seat(s, d) {
           seat(car, at(C, s, d, {}));
           find(C, car.x, car.z, this.on, true);
@@ -794,7 +794,7 @@ console.log('contact');
   W.add(20, -30, 20, 30, 0.02);
   for (const a of [0, 0.5, 1.1]) {
     const car = new CarModel(DRIFT_CARS.r32);
-    const c = new Contact(W);
+    const c = bodied(car, W);
     const hit = newHit();
     car.reset({
       x: 12, z: -6, hx: Math.cos(a), hz: Math.sin(a), speed: 24,

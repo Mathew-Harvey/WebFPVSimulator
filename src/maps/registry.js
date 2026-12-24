@@ -623,6 +623,14 @@ export const MAPS = [
    * pen, crowns drawn as the town's clumps.
    */
   {
+    id: 'earth',
+    name: 'High Street, Fremantle',
+    mode: 'freestyle',
+    note: 'A real street, building for building: ride the balconies, thread the arches and drop off the parapets of Fremantle\'s West End.',
+    buildMs: MAP_BUILD_MS.earth,
+    load: () => import('./earth/index.js'),
+  },
+  {
     id: 'sqbando',
     name: 'Squadding Quads Bando',
     mode: 'freestyle',
@@ -795,6 +803,7 @@ export const WORLD_ADDED = {
   school: '2026-11-08T10:25:00Z',
   northpole: '2026-12-06T06:01:00Z',
   sqbando: '2026-12-15T09:44:00Z',
+  earth: '2026-12-24T09:00:00Z',
   sqtrees: '2026-12-15T09:44:00Z',
 };
 

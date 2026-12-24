@@ -36,6 +36,7 @@
     "check:ekimae": "node scripts/ekimae-check.js",
     "check:arctic": "node scripts/arctic-check.js",
     "check:northpole": "node scripts/northpole-check.js",
+    "check:earth": "node scripts/earth-check.js",
     "check:squad": "node scripts/squad-check.js",
     "check:fest": "node scripts/fest-check.js",
     "check:concert": "node scripts/concert-check.js",

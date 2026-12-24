@@ -1363,6 +1363,9 @@ function trianglesOf(root) {
  *           document holds under it, and the structure is not in the
  *           document, so a pad on its roof arrives here on the paving.
  *
+ * `sunAt`, a map option, is where that map's sun stands, [x, y, z] from the
+ * middle, in place of its hour's: a real place's sun is its own (../earth/).
+ *
  * Two more of a map's options are for the new art style alone. `indoor`,
  * 'home' or 'works', says the map is mostly rooms, and whether anybody keeps
  * them (`indoorsOf` in ../../render/drawn.js). `sunLook` is whatever of its
@@ -1584,7 +1587,7 @@ export async function buildMap(shell, onProgress, options) {
   if (sunLook) {
     paintSun({ sun, hemi }, sunLook);
   }
-  const SUN_OFFSET = new THREE.Vector3(...(sunLook ? sunLook.dir : T.sun.at)).setLength(sunBack);
+  const SUN_OFFSET = new THREE.Vector3(...(sunLook ? sunLook.dir : opts.sunAt ?? T.sun.at)).setLength(sunBack);
   const FILL_OFFSET = new THREE.Vector3(...T.fill.at);
   const BOUNCE_OFFSET = new THREE.Vector3(...T.bounce.at);
 

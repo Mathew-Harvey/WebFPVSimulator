@@ -45,6 +45,7 @@ import * as PARK from './park.js';
 import * as ARCTIC from './arctic.js';
 import * as NORTHPOLE from './northpole.js';
 import * as SQUAD from './squad.js';
+import * as EARTH from './earth.js';
 import * as DOCK from './dock.js';
 import * as FACTORY from './factory.js';
 import * as ALPINE from './alpine.js';
@@ -172,6 +173,7 @@ const FAMILIES = {
   arctic: ARCTIC,
   northpole: NORTHPOLE,
   squad: SQUAD,
+  earth: EARTH,
   fest: FEST,
   haikyo: HAIKYO,
   yume: YUME,

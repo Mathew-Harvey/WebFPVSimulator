@@ -79681,3 +79681,23 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 
 - Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
 - Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.
+
+## 2026-12-24: fly anywhere on Earth, first place: High Street, Fremantle
+
+The owner, 04:52Z to 06:04Z: type an address or scroll the world, click fly, "everywhere!! like anywhere on earth", new areas as you fly, and "start the fly the earth project, except i change my mind, i want buildings to resemble real life". This is the first step of it: one real place, taken as far as open data goes, on the branch only. No suburb was named, so it is central Fremantle.
+
+- `scripts/earth-place.py` writes a place file from Overture Maps (footprints, heights, storeys, roads) and OpenStreetMap (trees, lamps, grass, pavement edges): 248 buildings, 73 KB. Both are ODbL and need their credit where a pilot can see it before this ships.
+- `src/maps/earth/facade.js` draws a real front from a short recipe (storeys, windows, arches, bands, parapets, verandahs, iron lace); `looks/fremantle.js` is 28 of them, written by looking at Creative Commons photographs. No photograph is in the game or the repository. `styles.js` is the district's book for the other 220, which have the true footprint and height and a front that belongs to the street but is not theirs.
+- `plan.js` turns the place into triangles and solids with no Three and no DOM, so it can run in a worker later, which is what flying on into new streets will need.
+- `sun.js` puts the sun where it stands over that place at that moment.
+- `src/maps/built/index.js` takes one new option, `sunAt`; without it nothing there is different.
+- Measured, 1280 by 720, parked at four places on the street and over it: High with New art style 56 to 74 calls and 0.69 to 0.86 M triangles, High without 93 to 109 and 1.34 to 1.56 M, Medium 44 to 61 and 0.69 to 0.88 M, Low 36 to 55 and 0.49 to 0.70 M. The town is 421 to 666 calls and 1.0 to 1.37 M on High, 214 to 440 and 0.30 to 0.38 M on Low. So calls are far under and Low's triangles are over: Low has work to do. Counts, not a graphics card.
+- LATENCY: none for any other map (nothing of this is fetched until it is picked). On this one, above. Nothing is built or fetched in flight.
+
+What went wrong
+- Google's 3D city was the first idea and is out: its terms forbid storing it, tracing it or making models from it.
+- The sun stood in the south, as on every map here, and the grand side of the street is lit from the north. Hence `sun.js`.
+- 1.39 M triangles in the first picture. The glazing bars, balusters and iron lace are now drawn only near the camera.
+- The new check found a pilot could fly through the top 0.6 m of a party wall, and through the ceiling of a loggia, and that slanted walls stood up to 0.4 m off their solids. All three fixed. A solid step's length now follows how slanted the wall is, which kept the count at 27,675 of 49,152.
+
+Checks this turn, all pass: `npm run check:earth` (new), `lint:preload`, `lint:boot`, `lint:quality`, `lint:frame`, `lint:i18n`. It boots on Low, Medium and High with no page error. `npm run verify` was not run: no physics, module or build change. Not flown by a person.

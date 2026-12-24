@@ -84151,3 +84151,30 @@ main thread's whole work 2.74 to 2.24 ms at Ryujin Point (three runs before, two
 
 Checked: `minigames-check` menu, frontdoor, goats, ribbon, dogfight, touch, fit, surffilm (one line of surffilm, a wait of three seconds, ran
 out with two browsers up and passed alone), lints boot 11, preload, quality, frame, reset, i18n. `npm run verify` was not run.
+
+## 2026-12-24, The surf, the night's ninth round: a partner's mark with the lens's nose on it
+
+Looked at a whole heat page by page at two spots, 1080p and 768. The set up,
+the mark after a wave, a rival's wave and the results read well. Behind the
+results at Motu Mana the picture was half a word: the camera had come up to one
+of the two near partners' marks, which stand in the wave's way on purpose so
+that they are seen by whoever is surfing.
+
+Measured over a heat and the results after it, pictures with a near mark within
+fourteen metres of the lens and ahead of it: Motu Mana 11 in a rival's wave and
+49 behind the results, Foghorn Ledge 19 on the player's own and 42 behind the
+results. After: none at either.
+
+A near mark goes down under the water as the surf camera comes from 27 m to 15,
+and is up again when it has gone by (`SHY` in `src/maps/surf/fleet.js`). It is
+read ahead of the rider as it was. Only while the surf game has the lens: for a
+quad it stands, for a quad can fly into it. `check:surfsolids` holds both.
+
+LATENCY: two marks a spot, one square root each a picture and only while
+surfing. Nothing in free flight but one test of a flag a boat. No draw, no
+shader and no texture more. By reading, and not timed: it is under what the
+page's counters can tell.
+
+What went wrong: the first run of the measuring asked for four spots in one
+go and ran out of its time after one. Niho Nui and the rest were not measured,
+only held by the check, which ran on all nine.

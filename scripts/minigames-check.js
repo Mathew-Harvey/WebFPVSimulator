@@ -2217,7 +2217,7 @@ async function sceneDrive() {
       c.reset({ x: p.x, z: p.z, y: p.y, hx: -p.hz * side, hz: p.hx * side, speed: 22 }); go(50);
       const D = r.drawn.me; const sum = () => { let q = 0; const A = D.shell.geometry.attributes.position.array; for (let i = 0; i < A.length; i += 1) q = (q * 31 + Math.round(A[i] * 1e5)) | 0; return q; };
       const o = { d, hits: D.dents ? D.dents.blows.length : 0, hard: D.dents ? D.dents.blows[0] && D.dents.blows[0].hard : 0, v: c.speed, on: r.loose.bits.length, live: sum() };
-      c.reset({ x: p.x, z: p.z, y: (p.y || 0) + 1.6, hx: p.hx, hz: p.hz, speed: 4 }); c.roll = Math.PI; c.tumble.take(true); go(40);
+      c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx, hz: p.hz, speed: 4 }); c.roll = Math.PI; c.y += 2.4; c.tumble.take(true); go(50);
       o.over = c.tumble.on && D.over && D.belly.visible && !D.shade.visible; o.roof = D.dents.blows.some((b) => b.top); { const P = D.dents.near.base.attributes.position.array; const M = D.dents.near.moved; o.down = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > 1.15) o.down = Math.min(o.down, M[i + 1]); } o.live = sum(); o.n = D.dents.blows.length;
       r.done(); go(2); o.whole = D.dents.blows.length; const e = r.take.edit; e.t = e.end - 60; go(5); o.film = sum(); o.filmN = D.dents.blows.length; o.belly = D.belly.visible;
       r.readHands = hands; r.held = true; r.grid(); o.again = D.shell.geometry === D.shapes.shell; return JSON.stringify(o);`));

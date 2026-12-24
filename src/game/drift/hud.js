@@ -36,6 +36,9 @@ const CSS = `
 .dr-score { position: absolute; left: 24px; top: 58px; min-width: 176px; padding: 9px 20px 9px 14px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(-1.5deg); }
 .dr-score b { display: block; font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .dr-score span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; }
+.dr-score .is-split { margin: 3px -6px 0; padding: 3px 9px; border: 3px solid var(--i); background: var(--mint); font-weight: 900; font-size: 15px; animation: dr-split .3s cubic-bezier(.2,1.9,.4,1); }
+.dr-score .is-down { background: #ff8d7d; }
+@keyframes dr-split { 0% { transform: scale(1.35); } 100% { transform: none; } }
 .dr-slide { position: absolute; left: 50%; top: 9%; width: 460px; margin-left: -230px; text-align: center; opacity: 0; transition: opacity .18s; }
 .dr-slide.is-on { opacity: 1; }
 .dr-pot { font-size: 58px; letter-spacing: .03em; line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 10px; text-shadow: 5px 5px 0 var(--i); }
@@ -80,6 +83,9 @@ const CSS = `
 .dr-grade:is(.is-b, .is-c) { background: var(--amber); } .dr-grade:is(.is-d, .is-e) { background: var(--sakura); }
 .gs.dr-panel .ride-b-tabs button.is-on:not(.is-pick) { outline: none; }
 .dr-bars[hidden] { display: none; }
+.dr-bars .dr-bends { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 10px 0 2px; font: 900 13px/1 var(--ui-font); } .dr-bends span { width: 88px; margin-right: 3px; }
+.dr-bends b { --c: var(--amber); display: grid; place-items: center; min-width: 27px; height: 27px; border: 3px solid var(--i); background: linear-gradient(0deg, var(--c) var(--q), #fff var(--q)); font: 900 14px/1 var(--ui-font); }
+.dr-bends .is-good { --c: var(--mint); } .dr-bends .is-bad { --c: #ff8d7d; } .dr-bends .is-off { opacity: .4; } .dr-bends .is-worst { outline: 3px solid var(--sakura); outline-offset: 1px; }
 .dr-bars div { display: grid; grid-template-columns: 88px 1fr 72px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }
 .dr-bars s { position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px; background: var(--i); }
@@ -309,6 +315,52 @@ export class DriveHud {
       g.fill();
     }
     this.map.append(c);
+    this.mapG = g;
+    /* as it is with nothing met yet, for the next lap to begin from */
+    this.mapBare = document.createElement('canvas');
+    this.mapBare.width = c.width;
+    this.mapBare.height = c.height;
+    this.mapBare.getContext('2d').drawImage(c, 0, 0);
+    this.mapMarks = C.marks;
+    this.lit = 0;
+  }
+
+  /* A post or a painted zone went by: on the map it is lit if it was met, and
+   * a ring if it was not, till the lap is new. */
+  mark(i, q) {
+    const m = this.mapMarks && this.mapMarks[i];
+    if (!m) {
+      return;
+    }
+    const g = this.mapG;
+    this.lit += 1;
+    g.beginPath();
+    g.arc(m.x * this.mapAt.s + this.mapAt.x, m.z * this.mapAt.s + this.mapAt.z, 4.4, 0, Math.PI * 2);
+    g.fillStyle = q > 0.55 ? '#43d9a3' : '#fff6e0';
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = '#1d1a2b';
+    g.stroke();
+  }
+
+  /* A new run or a new lap: every one of them is to be had again. */
+  fresh() {
+    if (this.lit) {
+      const g = this.mapG;
+      this.lit = 0;
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+      g.drawImage(this.mapBare, 0, 0);
+      g.restore();
+    }
+  }
+
+  /* How the run stands against the best, under the score: `by` up or down,
+   * or null, and then `text` is what is always there. */
+  split(by, text) {
+    this.text('under', this.under, text);
+    this.under.className = by === null ? '' : `is-split ${by < 0 ? 'is-down' : 'is-up'}`;
   }
 
   /* Who is where: [{ x, z, kind }], kind '' for the driver. */

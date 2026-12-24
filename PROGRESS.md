@@ -83363,3 +83363,102 @@ film has them, at a few frames a second) and passed alone. check:drive passed 26
 here was stopped half way, with nothing red, to give the machine to verify, and is being run again by itself.
 
 LATENCY: as the two entries above say, less or level by proxies.
+
+## 2026-12-24, drift, the night's sixth round: the driver's own smoke is a plume
+
+Looked at as somebody who does not like it yet, the worst thing in the picture was the driver's own smoke: two round balls on
+a string behind the tyres, in every slide, however big. All of it was kept low on the line between the lens and the car, and
+gone a metre and a half behind the bumper.
+
+- It rolls OUT now as it comes back (`PLUME` in `src/car/fx.js`), to either side of the wedge the car fills, where it may stand
+  as high as it likes: a slide has a bank of smoke on both sides and the car and the road ahead are as clear as they were.
+- THE CLOUD ITSELF IS DRAWN AGAIN: twice the size a side in no more time to make (75 ms cold, 83 before), and the rolls of it
+  stand one in front of another, each whole. By how far each bulged they met along straight lines, and a cloud near the lens
+  was a football. Every roll is shaded in the light too.
+- The lens hangs a metre further back in a whole slide (`SWEEP` in `cams.js`), and the low camera stands a hand higher: from
+  behind the V8 it saw the car and nothing of the bend.
+- PAID FOR: a puff is eight corners and not four, a sixth less shaded for nothing, and the driver's own are half as many now they are
+  bigger. Shaded pixels as shares of the screen at the thickest moment of the same slide: driving, High 0.33 to 0.18 and Low 0.16 to
+  0.10; filmed, High 3.9 to 2.7 and Low 2.3 to 1.7.
+
+What went wrong: the first version was 0.62 of the screen where it had been 0.28, and an old puff on its way out held back the
+bright ones behind it, so there was a brown hole in the cloud. Creases drawn between the rolls were a football again.
+
+Latency: less, by count of shaded pixels; no GPU here to time it. Checked: minigames-check drive 66, gt 61, drivecircuit 18, check:filmed 49.
+
+## 2026-12-24, drift, the night's seventh round: a reason to press Drive again
+
+A run was a minute and a half with one number at the end of it. Nothing between told a driver whether this was the one.
+
+- AT THE END OF EVERY BEND the marks a run would have if it stopped there are held against the best run's at the same place:
+  "2.1 up on your best", mint, or down, coral, under the score for two and a half seconds (`src/game/drift/splits.js`; the best keeps
+  its own in `at`). Not in a battle, not once the assists are changed on the way, and not against a best from before tonight, which
+  has none to compare.
+- THE MAP LIGHTS UP: a post or a painted zone that was met goes mint, one that was not goes white, and a new lap starts bare.
+- THE RESULTS SHOW EVERY BEND by its number, as full as what it gave, with the one the advice speaks of ringed. That advice is of the bend
+  that gave the least now, where it had been the one post that did: the ring and the words could have named two bends.
+- "Wrong way" is said to who drives on after a spin the way they came. The race had it, the drift had nothing.
+
+What went wrong: the first of it took the HUD before the grid had made it, and no run began at all. The page said so and not a check here
+that ran without one.
+
+Latency: a mark every bend (eleven in 95 s on Hoshizaka) and two small drawings on the map's canvas; nothing each frame but one comparison.
+Checked: minigames-check drive 71, drivecircuit 18, lint:i18n, lint:preload.
+
+
+## 2026-12-24, drift, the night's eighth round: driven badly
+
+A battle lost, walls met, everything let go of, and the first second of the game looked at frame by frame.
+
+- A TROPHY FOR A BATTLE THAT WAS LOST. "Win a drift battle" was judged on each run of the two: 42.3 to 42.0 at half way gave it, over
+  the start of a second run that ended 52 to 106. It is by both runs now, the sum the results show (`tally()` in `drive.js`), and a
+  dead heat waits for the run that settles it. A check in minigames-check holds it.
+- THE CHASER WAS IN THE LENS: at two to four metres back, which is what it is there for, its roof was the bottom of the leader's
+  picture. The lens comes in ahead of its nose, and out again (`crowded()` in `cams.js`).
+- THE START GANTRY at Hoshizaka stood eight metres past the line, so its board and lattice, cut by the top of the picture, were the first
+  second of the game. Thirty metres now: the name is whole on the line and goes over at 65 km/h. The other seven have nothing there.
+- "Keep it sliding" is not said to a car rolling to a stop with nothing held. It asks for the gas.
+
+Latency: none of it is in the hands or the drawing beyond a few numbers a frame. Checked: minigames-check drive 72, drivecircuit 18.
+
+### 2026-12-24, the surf, the night's fourth round: less work for the same picture
+
+Asked for by the owner at 11:53Z ("then make th ecode faster an dmore efficient"). Nothing seen or felt was to change, and what could not be
+measured was left out.
+
+- THE CLOUDS IN VIEW. The heaped clouds are one mesh all the way round, sent whole. `skyInView` (`src/render/inview.js`, the drawn worlds
+  have had it) now cuts them to the lens at the surf spots too: Ryujin Point on Low from 44.7 to 30.8 thousand triangles while riding, 8 to
+  30 thousand fewer over ten headings at two spots.
+- WHAT STANDS STILL. three works out where all of a scene's 267 parts are before every picture, and 200 of them never move. `leaveStill` in
+  `src/maps/surf/build.js` places them once. The walk is 165 down to 108 microseconds a frame in a profile of this container.
+- COVERS. All nine drawn again with the inked surfer. Foghorn Ledge's is stood nearer, so the surfer is whole and under the lip.
+
+What went wrong: a count of parts in the new check was a guess (more than 40), and Hundred Mile Bank, which is a ship and a few rocks, has 32.
+It now asks the real question, whether any house or piece of land is still being placed, and holds at all nine.
+Looked for and not found: work done every few frames on Low. Twenty frames in a row send the same 21 draws and the same triangles.
+Memory a frame is 93 kB in the first seconds and 55 kB after, mostly numbers the engine boxes until it has compiled the code. Left alone.
+
+Latency: a fall, by proxy (no GPU here). Pictures from ten places at Ryujin Point on Low and ten at Cannon Reef on High are the same to the
+last bit before and after `leaveStill`. In turn, three times: script 0.072, 0.070, 0.066 ms before and 0.072, 0.063, 0.061 after.
+Checked: `check:surf` 132, `check:surfsolids` at all nine, `check:water --only=body`, `check:loud --only=surf`, `minigames-check` surf, surfsave,
+tracks, surffilm, surftouch, hands-surf, `together-shots --only=surfroom`, lints preload, boot, quality, frame, reset, i18n.
+
+## 2026-12-24, 15:30Z: the night's fifteenth version on `test`: drift's first run and its veil, the surf's round D
+
+Joined at 5582b58d: drift d11a9590 and the surf's f9ac1548. CHECKS on it: verify 18 of 18 (check 1 cannot run, no emcc). check:filmed, surf,
+surfsolids, lists, achievements. minigames-check drive, drivering, drivetouch, drivewheel, driftbots, film, surf, surfsave, surffilm,
+surftouch, tracks, menu. together-shots surfroom, door, and drive, which failed once in a crowd (the filmed friend 4 m from where the
+film has them, at a few frames a second) and passed alone. check:drive passed 2654 on the drift's own branch before the join; a run
+here was stopped half way, with nothing red, to give the machine to verify, and is being run again by itself.
+
+LATENCY: as the two entries above say, less or level by proxies.
+
+## 2026-12-24, 16:00Z: the night's sixteenth version on `test`: drift's rounds 6 to 8
+
+Joined at 75bf2216: drift 75e7fae3. (Times in the two entries above are 10 to 15 minutes ahead of the clock.) CHECKS: verify 18 of 18 on
+4306b905, which has all but the last 116 lines of it; on 75bf2216 itself minigames-check drive, drivering, driftbots, menu, together-shots
+drive, check:filmed and venues; and on 4306b905 drivecircuit, drivetouch, drivesound, gt, gtfilm, film, tracks, together-shots gt,
+check:lists, loud, achievements. together-shots door fails two lines when three browsers run beside it (the room does not open again within
+30 s of the board coming back) and passes alone, as before. check:drive (2654) passed on 22af65bb, the version before.
+
+LATENCY: the drift's own entry: fewer shaded pixels in the thickest smoke.

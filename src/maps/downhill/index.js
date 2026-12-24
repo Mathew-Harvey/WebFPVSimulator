@@ -514,7 +514,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   /* THE BARRIERS' VINYL, one mesh, and THE CROWD near the camera. */
   const vinyl = drawBarriers(THREE, cel, wornOf, I, id, low, qid === 'medium' ? 1.5 : 2, real ? name : '', { list: sellers, art: await logos });
   map.scene.add(vinyl.mesh);
-  const crowd = I.people.length ? buildCrowd(I.people, course, low, real && tier === 'medium' ? 110 : undefined) : null;
+  const crowd = I.people.length ? buildCrowd(I.people, course, low, real && tier === 'medium' ? 110 : undefined, Boolean(real && course.spec.rain)) : null;
   if (crowd) {
     map.scene.add(crowd.group);
   }

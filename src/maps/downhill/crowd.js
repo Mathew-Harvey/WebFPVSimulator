@@ -39,7 +39,7 @@
 
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
-import { Parts, block } from './shape.js';
+import { Parts, block, paint } from './shape.js';
 
 const MAX = 230;
 const MAX_LOW = 52;
@@ -54,8 +54,87 @@ const SKIN = 0xff0000;
 const SHOE = 0x2a2a34;
 const PHONE = 0x20222c;
 const BELL = 0xe0a63c;
+/* this person's own colour and nothing drawn on it: a cape, a brolly */
+const CAPE = 0xff00ff;
+const BROLLY = [CAPE, 0xf2ead8];
 
+/* and what is white in the sun is not brought to a race in the rain */
+const WET = new THREE.Color(0x4ab4c4);
 const SHIRTS = [0xf07a2a, 0x26346a, 0x2aa49a, 0xf4cc3a, 0xf6f0e2, 0x9ad43a, 0x7a4ab8, 0xd23c3a, 0xf6a8bc, 0x3a8acb].map((h) => new THREE.Color(h));
+
+/*
+ * FOR A RACE IN THE RAIN. A cape from the neck to the knee, hung in folds that
+ * open towards the hem and lifted by whichever arm is up, with its hood round
+ * the head; and an umbrella, a dome of eight cloths between ribs whose tips
+ * hang lower than what is stretched between them, held by the stick by the
+ * hand that is up. They are the person's and go where the person does: stood in
+ * the map by themselves they were boxes, and floated over nobody.
+ */
+function sheet(P, hex, rows, cols, at, shut = true) {
+  const pos = [];
+  const idx = [];
+  const n = shut ? cols : cols + 1;
+  for (let i = 0; i <= rows; i += 1) {
+    for (let j = 0; j < n; j += 1) {
+      pos.push(...at(i / rows, (j / cols) * Math.PI * 2));
+    }
+  }
+  for (let i = 0; i < rows; i += 1) {
+    for (let j = 0; j < cols; j += 1) {
+      const a = i * n + j;
+      const b = i * n + ((j + 1) % n);
+      idx.push(a, a + n, b, b, a + n, b + n);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  P.add(paint(g, hex));
+}
+function cape(P, pose, lite) {
+  const lean = pose.lean || 0;
+  /* how far each side is held up by its arm */
+  const held = pose.arms.map((a) => Math.max(0, Math.min(1, (a.e[1] - 1.1) / 0.4)));
+  const fold = (u, a) => {
+    const side = Math.sin(a);
+    const up = side > 0 ? held[1] * side : -held[0] * side;
+    const y = 1.462 - 0.86 * u ** 0.9 + 0.34 * up * u;
+    const out = (0.082 + 0.235 * Math.min(1, u / 0.28) ** 0.6 + 0.07 * u) * (1 + 0.095 * u * u * Math.sin(a * 7 + 1.1) + 0.05 * u * Math.sin(a * 3 + 0.4));
+    return [Math.cos(a) * out * 0.78 + lean * (y - 0.85), y, side * (out + 0.05 * up * u)];
+  };
+  sheet(P, CAPE, lite ? 4 : 8, lite ? 14 : 35, (u, a) => fold(u, -a));
+  /* and the inside of it, which is in the dark */
+  sheet(P, 0x23243a, 1, lite ? 14 : 35, (u, a) => {
+    const [x, y, z] = fold(1 - 0.35 * u, -a);
+    return [x * (0.985 - 0.3 * u), y, z * (0.985 - 0.3 * u)];
+  });
+  /* the hood: round the back of the head and over it, open to the face, with
+   * the dark inside it round the edge */
+  const hx = 0.015 + lean * 0.75;
+  const hood = (t, a, k) => [hx - 0.022 + Math.cos(t) * 0.132 * k + 0.02 * Math.sin(t) * Math.sin(a), 1.633 + Math.sin(t) * Math.sin(a) * 0.152 * k, Math.sin(t) * Math.cos(a) * 0.126 * k];
+  sheet(P, CAPE, lite ? 3 : 7, lite ? 9 : 18, (u, a) => hood(1.02 + (Math.PI - 1.02) * Math.min(0.999, u), -a, 1));
+  sheet(P, 0x23243a, 1, lite ? 9 : 18, (u, a) => hood(1.02 + 0.5 * (1 - u), -a, 0.955));
+  P.tube(CAPE, [[hx - 0.03, 1.43, 0], [hx - 0.032, 1.545, 0]], [0.094, 0.1], { round: 12, along: 1, caps: 1, keep: true });
+}
+function brolly(P, ha, lite) {
+  const c = [ha[0] - 0.09, ha[2] * 0.45];
+  const top = 2.2;
+  const r = 0.56;
+  const dome = (u, a, down) => {
+    /* a cloth is tight between two ribs, and its edge is a bow */
+    const k = Math.cos(((a / (Math.PI / 4)) % 1) * Math.PI * 2) * 0.5 + 0.5;
+    const o = r * u * (0.91 + 0.09 * k);
+    return [c[0] + Math.cos(a) * o + 0.05 * u * u, top - 0.27 * u * u * (0.86 + 0.14 * k) - 0.05 * Math.cos(a) * u - down, c[1] + Math.sin(a) * o];
+  };
+  const rows = lite ? 2 : 5;
+  for (let q = 0; q < 8; q += 1) {
+    const cols = lite ? 2 : 4;
+    sheet(P, BROLLY[q % 2], rows, cols, (u, a) => dome(0.02 + 0.98 * u, (q - a / (Math.PI * 2)) * (Math.PI / 4) + Math.PI / 4, 0), false);
+  }
+  sheet(P, 0x3a3548, lite ? 1 : 2, lite ? 8 : 32, (u, a) => dome(0.02 + 0.98 * u, a, 0.012));
+  P.tube(SHOE, [[ha[0], ha[1] - 0.12, ha[2]], [c[0], top + 0.05, c[1]]], 0.011, { round: 5, along: 1, caps: 1, keep: true });
+}
 
 /* One person, feet at the origin, facing +x, 1.72 m tall. */
 function person(pose, lite) {
@@ -96,7 +175,10 @@ function person(pose, lite) {
   for (const s of lite ? [] : [-1, 1]) {
     P.tube(SKIN, [[hx - 0.004, 1.628, s * 0.09], [hx - 0.01, 1.598, s * 0.088]], [0.021, 0.014], { round: 6, along: 1, caps: 2 });
   }
-  if (pose.cap) {
+  if (pose.cape) {
+    /* a fringe under the hood */
+    P.tube(HAIR, [[hx + 0.036, 1.69, -0.076], [hx + 0.066, 1.722, -0.024], [hx + 0.066, 1.72, 0.03], [hx + 0.036, 1.684, 0.078]], [0.02, 0.04, 0.038, 0.018], { round: 7, along: 5, keep: true });
+  } else if (pose.cap) {
     P.tube(HAIR, [[hx - 0.012, 1.65, 0], [hx - 0.014, 1.70, 0], [hx - 0.012, 1.728, 0]], [0.107, 0.103, 0.082], { round: 14, along: 3 });
     P.tube(HAIR, [[hx + 0.05, 1.672, 0], [hx + 0.205, 1.648, 0]], [0.082, 0.062], { ...o, along: 2, flat: 0.16 });
     P.tube(HAIR, [[hx - 0.06, 1.55, 0], [hx - 0.065, 1.65, 0]], [0.066, 0.078], { ...o, along: 1 });
@@ -112,6 +194,9 @@ function person(pose, lite) {
       lock(y, z, dx, dy, dz, r);
     }
   }
+  if (pose.cape) {
+    cape(P, pose, lite);
+  }
   /* the eyes, the brows and a shut mouth are the shader's (FACE, below) */
   if (pose.shout) {
     P.tube(0x4a1018, [[hx + 0.079, 1.556, -0.019], [hx + 0.086, 1.553, 0], [hx + 0.079, 1.556, 0.019]], [0.011, 0.018, 0.011], { round: 8, along: 4, keep: true });
@@ -122,10 +207,12 @@ function person(pose, lite) {
     const sh = at(0, 1.368, s * 0.168);
     const el = at(a.e[0], a.e[1], s * a.e[2]);
     const ha = at(a.h[0], a.h[1], s * a.h[2]);
-    P.tube(SHIRT, [at(0, 1.4, s * 0.09), sh, [(sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2, (sh[2] + el[2]) / 2 + s * 0.008], el], [0.062, 0.078, 0.063, 0.056], { ...o, along: 6 });
+    P.tube(pose.cape ? CAPE : SHIRT, [at(0, 1.4, s * 0.09), sh, [(sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2, (sh[2] + el[2]) / 2 + s * 0.008], el], [0.062, 0.078, 0.063, 0.056], { ...o, along: 6 });
     P.tube(SKIN, [el, [(el[0] + ha[0]) / 2, (el[1] + ha[1]) / 2, (el[2] + ha[2]) / 2], ha], [0.042, 0.044, 0.031], { ...o, along: 3 });
     P.tube(SKIN, [ha, [ha[0] + (ha[0] - el[0]) * 0.22, ha[1] + (ha[1] - el[1]) * 0.22, ha[2] + (ha[2] - el[2]) * 0.22]], [0.043, 0.048], { ...o, along: 2 });
-    if (a.hold === 'phone') {
+    if (a.hold === 'brolly') {
+      brolly(P, ha, lite);
+    } else if (a.hold === 'phone') {
       P.tube(PHONE, [[ha[0] + 0.05, ha[1] - 0.01, ha[2] - 0.05], [ha[0] + 0.05, ha[1] + 0.12, ha[2] - 0.05]], 0.05, { round: 4, along: 1, flat: 0.25 });
     } else if (a.hold === 'bell') {
       P.tube(BELL, [[ha[0], ha[1] + 0.05, ha[2]], [ha[0], ha[1] + 0.19, ha[2]]], [0.035, 0.075], { round: 10, along: 2 });
@@ -149,10 +236,22 @@ const POSES = [
   { shout: true, cap: true, arms: [{ e: [0.1, 1.12, 0.24], h: [0.24, 1.0, 0.2] }, { e: [0.05, 1.5, 0.27], h: [0.1, 1.74, 0.22], hold: 'bell' }], lean: 0.12 },
   { shout: true, arms: [down, { e: [0.04, 1.53, 0.26], h: [0.06, 1.8, 0.24], hold: 'flag' }] },
 ];
+/* The same six by number for a race in the rain, or a person would change
+ * clothes when they cheered: the frame below goes between 0, 1 and 3. */
+const under = { e: [0.1, 1.12, 0.22], h: [0.2, 1.3, 0.12], hold: 'brolly' };
+const RAIN = [
+  { cape: true, arms: [down, { e: [0.04, 1.12, 0.21], h: [0.16, 1.02, 0.1] }] },
+  { cape: true, shout: true, arms: [{ e: [0.02, 1.5, 0.29], h: [0.03, 1.76, 0.25] }, { e: [0.02, 1.52, 0.29], h: [0.03, 1.78, 0.25] }] },
+  POSES[2],
+  { cape: true, shout: true, arms: [{ e: [0.13, 1.17, 0.2], h: [0.27, 1.27, 0.05] }, { e: [0.13, 1.17, 0.2], h: [0.27, 1.27, 0.05] }], lean: 0.06 },
+  { arms: [down, under] },
+  { shout: true, cap: true, arms: [{ e: [0.02, 1.52, 0.29], h: [0.06, 1.78, 0.27] }, under] },
+];
 
 const DECL = `
 vec3 dhPick( vec3 c, vec3 own, float h ) {
   if ( c.r > 0.98 && c.g > 0.98 && c.b > 0.98 ) return own;
+  if ( c.r > 0.98 && c.b > 0.98 && c.g < 0.02 ) return own;
   if ( c.b > 0.98 && c.r < 0.02 ) return h < 0.4 ? vec3( 0.03, 0.045, 0.11 ) : ( h < 0.7 ? vec3( 0.29, 0.22, 0.14 ) : vec3( 0.05, 0.05, 0.06 ) );
   if ( c.g > 0.98 && c.r < 0.02 ) { float k = fract( h * 7.0 ); return k < 0.4 ? vec3( 0.018, 0.015, 0.022 ) : ( k < 0.65 ? vec3( 0.13, 0.05, 0.02 ) : ( k < 0.85 ? vec3( 0.5, 0.09, 0.07 ) : vec3( 0.72, 0.5, 0.16 ) ) ); }
   if ( c.r > 0.98 && c.g < 0.02 ) { float k = fract( h * 13.0 ); return k < 0.55 ? vec3( 0.84, 0.55, 0.36 ) : ( k < 0.8 ? vec3( 0.61, 0.33, 0.18 ) : vec3( 0.26, 0.12, 0.07 ) ); }
@@ -229,9 +328,10 @@ const LOOK = `
 /*
  * `people` is [{ x, y, z, cheer }], `course` the line they watch. Returns
  * { group, frame(eye, riders, now, ahead), stats(), dispose() }: `riders` a list of
- * { on, x, z } the crowd warms to.
+ * { on, x, z } the crowd warms to. In the `rain` they have come dressed for it.
  */
-export function buildCrowd(people, course, low = false, cap = MAX) {
+export function buildCrowd(people, course, low = false, cap = MAX, rain = false) {
+  const poses = rain ? RAIN : POSES;
   const most = low ? MAX_LOW : cap;
   const reach = low ? 2 : 4;
   const group = new THREE.Group();
@@ -255,7 +355,7 @@ flat varying float vDhHx;`)
         vDhL = position;
         vDhOwn = 0.0;
         vDhHx = 0.015;
-        vDhWho = color.r > 0.98 && color.g > 0.98 ? 1.0 : ( color.r > 0.98 && color.g < 0.02 ? 2.0 : ( color.b > 0.98 && color.r < 0.02 ? 3.0 : ( color.g > 0.98 && color.r < 0.02 ? 4.0 : 0.0 ) ) );
+        vDhWho = color.r > 0.98 && color.g > 0.98 ? 1.0 : ( color.r > 0.98 && color.g < 0.02 && color.b < 0.02 ? 2.0 : ( color.b > 0.98 && color.r < 0.02 ? 3.0 : ( color.g > 0.98 && color.r < 0.02 ? 4.0 : 0.0 ) ) );
         #ifdef USE_INSTANCING
           vDhOwn = fract( instanceMatrix[ 3 ].x * 3.17 + instanceMatrix[ 3 ].z * 5.71 );
         #endif
@@ -280,7 +380,7 @@ float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1
 
   /* the first six are drawn whole and stand close, the rest are the light
    * ones, past CLOSE; Low has only those */
-  const geos = low ? POSES.map((p) => person(p, true)) : [...POSES.map((p) => person(p, false)), ...POSES.map((p) => person(p, true))];
+  const geos = low ? poses.map((p) => person(p, true)) : [...poses.map((p) => person(p, false)), ...poses.map((p) => person(p, true))];
   const far = low ? 0 : POSES.length;
   const meshes = geos.map((g, k) => {
     const m = new THREE.InstancedMesh(g, mat, most);
@@ -301,6 +401,7 @@ float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1
     const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
     return v - Math.floor(v);
   };
+  const own = (i) => (rain && i === 4 ? WET : SHIRTS[i]);
   const list = people.map((p) => {
     let best = Infinity;
     let face = 0;
@@ -316,7 +417,7 @@ float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1
     }
     const h = hash(p.x, p.z, 1);
     return {
-      ...p, face: face + (hash(p.x, p.z, 2) - 0.5) * 0.5, h, size: 0.9 + 0.17 * hash(p.x, p.z, 3), shirt: SHIRTS[Math.floor(hash(p.x, p.z, 4) * SHIRTS.length) % SHIRTS.length], pose: Math.floor(hash(p.x, p.z, 5) * 6),
+      ...p, face: face + (hash(p.x, p.z, 2) - 0.5) * 0.5, h, size: 0.9 + 0.17 * hash(p.x, p.z, 3), shirt: own(Math.floor(hash(p.x, p.z, 4) * SHIRTS.length) % SHIRTS.length), pose: Math.floor(hash(p.x, p.z, 5) * 6),
     };
   });
   /* filed by 16 m squares, so the people near the camera are a few lists */
@@ -396,7 +497,7 @@ float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1
         let pose = p.pose;
         if (heat > 0.4 && pose !== 2) {
           pose = beat > -0.2 ? (p.pose === 0 ? 1 : p.pose) : (p.pose === 1 ? 3 : p.pose);
-        } else if (heat <= 0.4 && (pose === 1 || pose === 5) && p.h > 0.35) {
+        } else if (heat <= 0.4 && (pose === 1 || (pose === 5 && !rain)) && p.h > 0.35) {
           pose = 0;
         }
         const ex = p.x - eye.x;

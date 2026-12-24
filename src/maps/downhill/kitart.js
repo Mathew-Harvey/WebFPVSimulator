@@ -223,8 +223,9 @@ function draw(S, number) {
     const m = w / 2;
     second(g, fill([[0, 0], [w, 0], [w, h * 0.16], [m, h * 0.34], [0, h * 0.16]]));
     ink(g, 2.6, line([[0, h * 0.16], [m, h * 0.34], [w, h * 0.16]]));
-    second(g, fill([[0, h * 0.7], [m, h * 0.62], [w, h * 0.7], [w, h * 0.78], [m, h * 0.7], [0, h * 0.78]]));
-    second(g, fill([[0, h * 0.83], [m, h * 0.75], [w, h * 0.83], [w, h * 0.87], [m, h * 0.79], [0, h * 0.87]]));
+    /* one thin band over the cuff. Two wide chevrons up the forearm were all
+     * there was to see from the helmet, where an arm is a foot from the eye */
+    second(g, fill([[0, h * 0.885], [w, h * 0.885], [w, h * 0.915], [0, h * 0.915]]));
     second(g, (q) => word(q, 'WEBFPV', m, h * 0.49, 34, { turn: -Math.PI / 2 }));
     shade(g, -0.2, (q) => {
       q.lineWidth = 8;

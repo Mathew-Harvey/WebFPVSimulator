@@ -15,6 +15,9 @@
  *   l.clear() l.dispose()
  *
  * `floor(x, z, y)` is how high the ground is there, y being where it was.
+ * `l.walls` is whoever knows where the walls are, as ./carcontact.js has it,
+ * walls(x, z, out) with out.d how far this side of one it is and out.nx, nz
+ * the way off it; null and there are none.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -39,6 +42,8 @@ import { P } from './drawncar.js';
 const LIES = 14;
 const GOES = 0.35;
 const G = 9.81;
+/* how high a wall is, m: what is thrown higher goes over it */
+const WALL = 1.2;
 
 const M = new THREE.Matrix4();
 const V = new THREE.Vector3();
@@ -53,6 +58,8 @@ export class Loose {
     this.group.name = 'loose';
     this.bits = [];
     this.n = 0;
+    this.walls = null;
+    this.at = { d: 0, nx: 0, nz: 0 };
     if (scene && most > 0) {
       scene.add(this.group);
     }
@@ -139,6 +146,18 @@ export class Loose {
       at.z += b.vz * dt;
       E.set(b.wx * dt, b.wy * dt, b.wz * dt);
       b.hold.quaternion.multiply(Q.setFromEuler(E));
+      const w = this.at;
+      if (this.walls && at.y < b.y0 + WALL && this.walls(at.x, at.z, w) && w.d < 0 && w.d > -4) {
+        /* off the wall, most of it left there */
+        const into = b.vx * w.nx + b.vz * w.nz;
+        at.x -= w.nx * w.d;
+        at.z -= w.nz * w.d;
+        if (into < 0) {
+          b.vx = (b.vx - into * w.nx * 1.3) * 0.75;
+          b.vz = (b.vz - into * w.nz * 1.3) * 0.75;
+          b.wy = -b.wy * 0.6;
+        }
+      }
       const y = (b.floor ? b.floor(at.x, at.z, b.y0) : b.y0) + b.thin;
       if (at.y < y) {
         at.y = y;

@@ -21,7 +21,7 @@
 
 import * as THREE from 'three';
 import { CarFx } from '../../car/fx.js';
-import { P } from '../../car/drawncar.js';
+import { P, isOver } from '../../car/drawncar.js';
 import { Loose } from '../../car/loose.js';
 import { nearest, ring } from '../../maps/gtring/course.js';
 
@@ -99,7 +99,12 @@ export class TrackFx {
             }
           }
         }
-        if (!off) {
+        if (isOver(p)) {
+          /* no tyre of it is doing anything */
+          for (let i = 0; i < 4; i += 1) {
+            this.fx.lift(slot * 8 + i);
+          }
+        } else if (!off) {
           this.fx.from(slot, p, b.car.body, dt);
         } else {
           this.dig(slot, p, b.car.body, W, kind, dt);
@@ -203,7 +208,7 @@ export class TrackFx {
     const p = b.pose;
     const side = Math.sin(e.t * 91) > 0 ? 1 : -1;
     const there = e.x !== undefined;
-    this.fx.sparks(there ? e.x : p[0] - p[4] * side * 0.95, p[1] + 0.35, there ? e.z : p[2] + p[3] * side * 0.95, p[P.vx], p[P.vz], n);
+    this.fx.sparks(there ? e.x : p[0] - p[4] * side * 0.95, there && e.y ? e.y : p[1] + 0.35, there ? e.z : p[2] + p[3] * side * 0.95, p[P.vx], p[P.vz], n);
   }
 
   clear() {

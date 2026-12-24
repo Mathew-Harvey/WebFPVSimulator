@@ -62,13 +62,14 @@ export const DENT = 1.6;
 export const HANG = 4;
 export const OFF = 7.5;
 const MIRROR = 2.2;
+const SNAP = 12;
 
 /* How far in the bodywork can ever go, m: at the ends there is a car's nose to
  * give, along the flanks there are tyres and a door behind it. */
 const ENDS = 0.34;
 const FLANKS = 0.085;
-/* and the roof, over what the flanks can: there are heads under it */
-const ROOF = 0.08;
+/* a roof has a cage under it, and heads under that */
+const CROWN = 0.13;
 /* and past this many patches a car is as scraped as it gets */
 export const PATCHES = 40;
 
@@ -112,24 +113,26 @@ export function blowOf(body, hit, n) {
   /* the way it was pushed, if that is known: a nose put into a wall at an
    * angle goes in at that angle, and the metal with it */
   let ix = l > 0 ? (-Math.sign(a) * ka) / l : 0;
+  let iy = 0;
   let iz = l > 0 ? (-Math.sign(b) * kb) / l : 0;
-  if (hit.nx || hit.nz || hit.ny) {
-    ix = hit.nx;
-    iz = hit.nz;
+  if (hit.nx || hit.ny || hit.nz) {
+    ix = hit.nx || 0;
+    iy = hit.ny || 0;
+    iz = hit.nz || 0;
   }
   /* a car that is over is hit up on its glass and its roof, `y` over the road
    * it stood on, and that goes in downward (`ny`) */
-  const top = hit.y > 0.95;
+  const top = hit.y > 0.95 || iy < -0.5;
   return {
     n,
     x,
-    y: top ? hit.y : 0.48,
+    y: top ? hit.y ?? 1.2 : 0.48,
     z,
     top,
-    iy: top ? hit.ny || 0 : 0,
     hard,
     scrape: hit.scrape || 0,
     ix,
+    iy: top ? iy : 0,
     iz,
     deep: hard > DENT ? clamp(0.04 + (hard - DENT) * 0.028, 0, ENDS) : 0,
     reach: clamp(0.52 + hard * 0.035, 0.52, 1),
@@ -146,7 +149,8 @@ export function give(blow, x, y, z, out) {
     return false;
   }
   const w = 1 - d;
-  /* a barrier is as high as a bonnet: the glass and the roof stay up */
+  /* a barrier is as high as a bonnet: the glass and the roof stay up, but for
+   * a car that has come down on them */
   const under = blow.top ? ease(0.5, 0.8, y) : 1 - ease(0.84, 1.08, y);
   if (under <= 0) {
     return false;
@@ -167,7 +171,7 @@ export function give(blow, x, y, z, out) {
 
 /* All the blows a place has had, no further in than there is room for. */
 function settle(out, x, y) {
-  const most = FLANKS + (ENDS - FLANKS) * ease(1.45, 2.15, Math.abs(x)) + ROOF * ease(1.08, 1.2, y);
+  const most = FLANKS + (ENDS - FLANKS) * ease(1.45, 2.15, Math.abs(x)) + (CROWN - FLANKS) * ease(0.95, 1.15, y);
   const l = Math.sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
   if (l > most) {
     out[0] *= most / l;
@@ -579,7 +583,7 @@ function halve({ data, width, height }) {
 function facesOf(body, blow) {
   const out = [];
   if (blow.top) {
-    /* slid along on its roof */
+    /* come down on its roof or its bonnet, and slid along on it */
     return [['top', blow.x, 1, blow.z]];
   }
   const flank = Math.max(Math.abs(blow.iz), Math.abs(blow.z) - 0.4);
@@ -680,13 +684,21 @@ export class Dents {
         blow.hung = true;
       }
     };
-    if (blow.ix > 0.55) {
+    if (blow.iy < -0.6) {
+      /* upside down it is the highest thing on the car, and so it lands first */
+      drop('wing', DENT, HANG);
+    } else if (blow.ix > 0.55) {
       drop('wing', HANG, OFF);
-    } else if (blow.ix < -0.55) {
+    } else if (blow.hard > SNAP) {
+      /* stopped as dead as that, what stands up at the back breaks its own
+       * necks with its own weight */
+      drop('wing', SNAP, SNAP * 1.5);
+    }
+    if (blow.ix < -0.55) {
       drop('splitter', HANG, OFF);
     }
     const m = blow.z > 0 ? 'mirrorR' : 'mirrorL';
-    if (Math.abs(blow.iz) > 0.5 && this.has(m) && Math.abs(blow.x - middleOf(this.near.base, m).at[0]) < 1.15) {
+    if ((Math.abs(blow.iz) > 0.5 || blow.top) && this.has(m) && Math.abs(blow.x - middleOf(this.near.base, m).at[0]) < 1.15) {
       drop(m, MIRROR, MIRROR);
     }
     return gone;
@@ -707,7 +719,7 @@ export class Dents {
         const j = noise(blow.n * 3.7 + i * 11, i * 5.3, 9);
         const ra = along ? 0.2 + 0.5 * slid + 0.2 * k : 0.16 + 0.24 * k;
         const rb = 0.045 + 0.05 * k + 0.035 * j;
-        const p = scuff(img.data, img.width, img.height, view, a + (j - 0.5) * 0.3, b === undefined ? 0.42 + i * 0.17 + j * 0.13 : b + i * 0.17 + (j - 0.5) * 0.2, ra, rb, blow.n * 5 + i * 3);
+        const p = scuff(img.data, img.width, img.height, view, a + (j - 0.5) * 0.3, b === undefined ? 0.42 + i * 0.17 + j * 0.13 : b + (i - 0.5) * 0.3, ra, rb, blow.n * 5 + i * 3);
         if (p) {
           this.patches.push(p);
           this.post.push(p);

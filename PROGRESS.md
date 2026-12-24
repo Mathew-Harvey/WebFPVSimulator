@@ -81477,6 +81477,17 @@ it.
 - LATENCY: no change to flight. The keeper judges at the end of a run, lap, wave or take and writes its record after a zero timeout; the toast module loads on the first unlock. The page is fetched by its button.
 - Page check, `minigames-check --only=achievements` (new `sceneAchievements`), run for all four games, one at a time: the track page has an Achievements button before Back; a real mouse press, the arrows plus Enter, and a pad's A each open the page on the game's own tab; Escape and a pad's B shut it with the track page still up and the button under the finger; B on the track page still leaves it afterwards; nothing of the page is fetched before the button is pressed. Then an achievement earned by playing each game the way its own scene does (a GT practice lap with the bot driver, a drift run finished, the bike's line crossed, a surf heat by the bot): the keeper holds it in `webfpv.mini.v1` and the toast shows. No page error. What was not done: a person at a wheel or a pad; the Steam build's window.
 
+## 2026-12-24: GT crashes, by the hit and not by a script
+
+- The owner, 01:01Z: "2, yes" to crash damage for looks (GT first, then shared with drift), and 01:12Z: "crashing should be true to phyiscs, not a canned animation - for all mini games". Split with the drift thread: they wrote the body that rolls (`src/car/tumble.js`), this side the dents, what comes off, and the race.
+- A HIT IS ANSWERED AT EVERY CORNER AT ONCE (`src/car/carcontact.js`, `Blows` in tumble.js): walls and cars both. Before, one corner was answered and then the next, and a square hit at 20 m/s gave 17.9 at one corner and 8.6 at the other, so the car spun off a wall it had met flat. Now it stops dead and stays straight.
+- CARS GO OVER: every car in a race, bots too, has a `Tumble`. 1,728 made up hits, 10 to 80 m/s at 18 angles and 12 ways round: 252 went over, none under 30 m/s, most of them steep and sideways. One that lies still 2.2 s, or has been over 9 s, is put back on the road like any other.
+- DENTS (`dents.js`), PARTS (`loose.js`), THE LOG OF THEM (`src/game/gt/knocks.js`): place, way and depth from the hit's own push, speed and normal, in the car's own frame whichever way up it is. A roof goes in as far as its cage lets it (0.13 m), the wing is the first to land. The film keeps the hits and plays them again, and turns an overturned car the short way between two samples. A friend's car in a room is judged from what it lost of its speed, down as well as along.
+- THE LENS: the chase keeps the way the car pointed when it went over, the seat goes over with the car, and a lens behind a wall is lifted over it, because a crash leaves the tail there.
+- WHAT WENT WRONG: the wall's top was first taken from the road's height. A run off that climbs is a metre up by the wall, so there was no wall there, and at Ardennes a car drove through it and off across the fields for 400 s. Found by "the go key held gets home", not by looking. The top is now the ground's where the wall stands, a car past a wall is put back after 1.6 s, and `check:gt` has a new part, `thrown`: 60 throws at the walls of each circuit.
+- TWO CHECKS NOW COUNT DIFFERENTLY, no threshold moved. (1) `check:gt`'s "walls" counted a nose and the car's side a tenth of a second later as two; they are one touch. Mount Banksia on keys with Some help went from 3 to 6 on one seed; over ten seeds it is 2.2 a run now and 2.4 before, so the cars do not hit more. (2) `bench:gt`'s rim with nobody's hands on it was read for 1 s, all of it while bouncing off a wall. A second after a hit is left out and the car is put back, so it is the bends that are read. That leaves few bends with Some help (6 readings), which is thin.
+- LATENCY: no change on the input path. Per physics step a car asks once where its walls are, as before, and `tips()` compares two numbers. A hit costs 0.4 ms at the 1024 paint and 1 ms at 2048, once, with one patch sent a frame. On Low nothing flies off and nothing more is drawn. The dents are the car's own copy of its shape, made on the grid.
+- NOT DONE: nobody has driven it, and the sound of a car on its roof is the sound of a hit. Drivers do not get out. Damage does not slow a car: he asked for looks only.
 
 
 ## 2026-12-24: self verification of the joined release tree (Mat: "we good, do a self verfication run")
@@ -81526,11 +81537,19 @@ LATENCY: no change to a quad's flight, its input or its physics. The boards are 
 more on any track; a wall cut into several logos is a few hundred triangles more over a whole circuit. Surf's marks are one
 draw more, a few hundred triangles, only while one is in the picture. The lesson and the controls are read where they were.
 Counted, not timed: there is no GPU here.
+Counted against the version `test` had before (79acf6d3) on Low and Medium, a pass at a time: gtring, drhoshi, drtoge,
+dhsteps, surf and surfmotu draw the same number of things with the same programs, triangles within the noise of a camera
+that moves.
 
-## 2026-12-24: self verification of the joined release tree (Mat: "we good, do a self verfication run")
+Checks: every scene of `minigames-check` for the four games (53), the ones that failed on the way mended and run again;
+`together-shots` for the rooms of all four (live, gt, drive, drivecircuit, surfroom, rounds, ridemove, downhill, groundpad);
+`check:steamlock`, `check:logos --all`, `check:ride`, `check:surf`, `check:rig`, `check:wheel`, `check:rides`,
+`check:achievements`, `check:fresh`, `check:loud` (gtring fell short once beside eight other programs and passed twice alone),
+`check:downhill` for two hills, `lint:i18n`, `lint:preload`, `lint:fc`, `lint:presets`, `npm run
+verify` (18 of 18 that can run here). ONE RED, left: `check:drive`, "where it was built for it, somebody good gets more on Halfway than Assisted gives
+them" (50.5 against 56.6 on keys), since Assisted was made better on 24 December. It is a matter of balance and is with the
+drift thread. No person has played any of it, on a wheel, a pad or a Steam Deck.
 
-Run on cff92679 plus 0675f052. Found: `src/fresh.js` as joined was missing achievement modules, so `lint:preload` and `check:fresh` (25 passed, 2 failed) failed there and passed on the tree before the achievements. Those modules would load at their bare address and a browser could keep an old copy across a deploy. Regenerated with `node scripts/gen-preload.js`: `lint:preload` passes and `check:fresh` is 27 of 27.
-Second find, serious: with the Achievements page open, only Escape stayed on it. Every other key went to the track page under it, so Enter on the page's own Back button, or a pad's A, started a game behind the page, and a pad could not change tab or scroll at all. The first page check passed because it only asked how the page closes. `minipage.js` now keeps every key: left and right walk Back and the tabs, up and down scroll, Enter and Space press what has the focus. Six new checks in `sceneAchievements` (five failed on the old code for the car's page) and the four games pass. The per game names `--only=achievements-<game>` are also registered, which the joined script's scene list needed. Latency: no change, the handler exists only while the page is open.
 ## 2026-12-24: the bug sweep before the four games go to main, first part
 
 The owner, 2026-12-24 01:23Z: "fire up a new agent to do a full bug sweep and test coverage". The base is the release branch.

@@ -173,6 +173,8 @@ export function circuitHere(site, i) {
       return planOf(road, site.name, R.corners.length);
     },
     tyres: () => site.tyres().ground,
+    /* for one that is over, which finds them itself (../../car/tumble.js) */
+    walls: contact,
     /* A car against what stands there. How hard, m/s. */
     touch(car) {
       hit.n = 0;
@@ -183,12 +185,14 @@ export function circuitHere(site, i) {
         return 0;
       }
       HIT.x = hit.x;
+      HIT.y = hit.y;
       HIT.z = hit.z;
+      HIT.road = hit.road;
       HIT.hard = hit.v;
       HIT.scrape = hit.rub;
-      HIT.push = (hit.push || hit.v * 1.15 * car.spec.mass);
-      HIT.nx = hit.nx || 0;
-      HIT.nz = hit.nz || 0;
+      HIT.push = hit.push;
+      HIT.nx = hit.nx;
+      HIT.nz = hit.nz;
       return hit.v;
     },
   };

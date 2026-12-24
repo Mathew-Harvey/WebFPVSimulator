@@ -590,6 +590,7 @@ function person({
   let spun = false;
   let over = false;
   let wary = 1;
+  let struck = -9;
   for (let f = 0; f < 60 * 420 * LONG && !over; f += 1) {
     past.push([m.x, m.z, m.hx, m.hz, m.speed, c.at.i, m.yawRate]);
     const o = past[Math.max(0, past.length - 12)];
@@ -673,7 +674,10 @@ function person({
       }
       out.offs += e.kind === 'off' ? 1 : 0;
       if (e.kind === 'hit' && !e.other && e.hard > 3) {
-        out.walls += 1;
+        /* the nose and then the side of the car, a tenth of a second after
+         * it, are the one time that it hit the wall */
+        out.walls += race.clock - struck > 0.5 ? 1 : 0;
+        struck = race.clock;
         wary = Math.max(0.8, wary * WARY);
       }
       over = over || e.kind === 'finish';
@@ -2165,10 +2169,64 @@ function gravel() {
   }
 }
 
+/* Into the walls all the way round, at every angle and as fast as a car goes:
+ * some go over. A wall is as high as it stands on the ground where it is and
+ * not over the road, which on a run off that climbs was no wall at all: a car
+ * went through one there and drove off across the fields for ever. Whoever
+ * does clear one, or lies on their roof, is put back. */
+function thrown() {
+  const R = ring();
+  const race = new Race({
+    laps: 2, practice: true, bots: 0, level: 0, seed: 4, player: { car: 'shiden' },
+  });
+  const c = race.player;
+  const m = c.model;
+  const walls = wallsOf();
+  const at = {};
+  const I = {
+    throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+  };
+  const n = 60;
+  let over = 0;
+  let lost = 0;
+  let longest = 0;
+  let lying = 0;
+  let bad = 0;
+  let steady = 0;
+  for (let k = 0; k < n; k += 1) {
+    const i = Math.floor((k * R.n) / n);
+    const a = Math.atan2(R.hz[i], R.hx[i]) + (k % 2 ? 1 : -1) * [0.35, 0.7, 1.1, 1.5][k % 4];
+    c.ground.forget();
+    m.reset({
+      x: R.x[i], z: R.z[i], hx: Math.cos(a), hz: Math.sin(a), speed: [30, 45, 60][k % 3],
+    });
+    let out = 0;
+    let lie = 0;
+    let went = false;
+    for (let f = 0; f < 60 * 12; f += 1) {
+      race.step(1 / 60, I);
+      race.events.length = 0;
+      went = went || m.tumble.on;
+      out = walls(m.x, m.z, at) && at.d < -1 ? out + 1 / 60 : 0;
+      lie = m.tumble.on ? lie + 1 / 60 : 0;
+      longest = Math.max(longest, out);
+      lying = Math.max(lying, lie);
+      bad += Number.isFinite(m.x + m.y + m.z + m.roll + m.pitch) ? 0 : 1;
+    }
+    over += went ? 1 : 0;
+    lost += out > 0 ? 1 : 0;
+    steady += m.tumble.on ? 1 : 0;
+  }
+  check(`thrown at the walls in ${n} places, some go over and most do not`, over > 0 && over < n / 3, `${over} of ${n}`);
+  check('nobody is left on the wrong side of one', lost === 0 && longest < 2, `${longest.toFixed(1)} s at the longest`);
+  check('or on their roof', steady === 0 && lying < 9.5, `${lying.toFixed(1)} s at the longest`);
+  check('and every number is a number', bad === 0);
+}
+
 /* ------------------------------------------------------------------ */
 
 const PARTS = {
-  gravel, tyres, road, place, cars, hands, plans, parked, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  thrown, gravel, tyres, road, place, cars, hands, plans, parked, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

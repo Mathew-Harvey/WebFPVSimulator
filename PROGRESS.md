@@ -83511,3 +83511,26 @@ What went wrong: a smaller wordmark at 720 high was tried and dropped. The lette
 art did not, and it then lay over the chips under it.
 
 Latency: none. Every change is menu style and words, or runs on a press; nothing is added while somebody rides or flies.
+
+## 2026-12-24, drift, the night's rounds 11 to 15: the set up page, the start of a slide, a leaner shadow
+
+- THE CAR STANDS WHOLE BESIDE THE SET UP PAGE (`beside()`, `sit()` in `drive.js`). It was moved aside by the same metre and a third whatever the
+  page took: half of it was behind the paper, and on a phone there was no car. Its distance and its place come from the page's own edge now.
+- ITS SHADOW HAS CLEAN EDGES. The near shadow picture went thirty metres each way, for a race. `reach()` in `../maps/downhill/light.js` lets a game
+  say how far: 9 m in the garage, 15 on the road. As many texels, over less ground.
+- ONLY THE TREES WHOSE SHADE FALLS IN THE PICTURE ARE DRAWN INTO IT (`castFew` in `woods.js`, the car race has it too): at Hoshizaka on High
+  41,000 triangles for the sun where there were about 235,000. Two pictures of the same moments before and after: only the crowd and the
+  flags moved.
+- A SLIDE BEGINS AS A TRAIL. Its first puffs were a metre apart with nothing round them, a few cotton balls on the road. For half a second there are
+  more of them, smaller and sooner gone, and what comes off the tyre is as thick as the tyre.
+- THE WEAVE ON THE SMALL PUFFS IS GONE (High). `veil.js` was to keep the shade that lies in corners off the smoke and looked for it by the
+  name it has in `comic.js`; on High it comes from a picture of its own (`shade.js`), by another name, so it never was.
+- The verdict: a road of ten bends or more has them in one row. Four of Momijisawa's were under the buttons, and Yamagiri's nineteen were not shown.
+- On a phone in a battle the rival's card had the handbrake button on it. It is over the score. What a slide was worth is no longer on the car.
+
+What went wrong: `shadows` was put on the map's own object and not on the one the drift game is handed (`circuit.js`), so the first pictures were as
+before and looked like a fault in the shader. And the weave was looked for in the smoke, the pen and the texture before the pass that made it.
+
+Latency: less on High and Medium by triangles, above, and by the script (3.77 ms a frame before and 3.50 after, in a battle, on this machine, 5% noise).
+The driver's own smoke is 0.02 of a screen more by count (0.145 to 0.169 on High, 0.072 to 0.09 on Low, over 12 moments of a slide, and
+the count is noisy). No GPU here.

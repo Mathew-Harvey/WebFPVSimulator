@@ -4653,7 +4653,16 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       check(`${game}: the track page is up`, await until(`return Boolean(${P});`, 30000));
       await sleep(500);
       const label = await ev("return [...document.querySelectorAll('.tp-page .qp-head .qp-btn')].map((b) => b.textContent).join(' / ');");
-      check(`${game}: it has an Achievements button beside its title`, label === 'Achievements', label);
+      check(`${game}: it has a Leaderboard and an Achievements button beside its title`, label === 'Leaderboard / Achievements', label);
+      /* the lists, from the same place and before a run: its own game's, on
+       * the track that is lit, and the track page still there after */
+      await ev("[...document.querySelectorAll('.tp-page .tp-board')][0].click(); return 1;");
+      check(`${game}: the Leaderboard opens from here`, await until("return Boolean(document.querySelector('.gl-body .gl-head span')) && document.querySelector('.gl-body .gl-head').textContent.length > 3;", 10000));
+      const lit = await ev("return document.querySelector('.tp-card.is-at > b').textContent;");
+      const head = await ev("return document.querySelector('.gl-body .gl-head').textContent;");
+      check(`${game}: on the track that is lit`, Boolean(lit) && (lit.includes(head) || head.includes(lit)), `${head} / ${lit}`);
+      await page.tap('Escape');
+      check(`${game}: and Escape shuts it onto the track page`, await until(`return !document.querySelector('.gl-body') && Boolean(${P}) && Boolean(${P}.offsetParent) && document.activeElement.textContent === 'Leaderboard';`, 5000), await ev("return document.activeElement ? document.activeElement.textContent : '';"));
       /* nothing of the page is fetched until the button is pressed */
       check(`${game}: nothing of the page is fetched before it is asked for`, await ev("return performance.getEntriesByType('resource').filter((e) => /minipage|miniart/.test(e.name)).length;") === 0);
       const btn = "[...document.querySelectorAll('.tp-page .qp-btn')].find((b) => b.textContent === 'Achievements')";

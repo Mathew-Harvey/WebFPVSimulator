@@ -81619,3 +81619,11 @@ the Steam edition, into the Videos folder; a "My films" door needs the Steam she
 `lint:noun` fail identically on the branch base (67 lines of shell output, the same before and after).
 
 Not flown. LATENCY: none. Menus only; nothing runs in flight, the leaderboard page is fetched on the press.
+
+## 2026-12-24: the Leaderboard on every track page, joined
+
+- The menu thread's button (f3ab09b4) went in the bar at the bottom, where the Achievements button had pushed Back off a phone
+  held sideways an hour before. Both are beside the title now, a podium and a cup on a phone held upright, reached by going up
+  from the cards. `minigames-check --only=tracks,achievements`: the button opens its own game's list on the track that is lit,
+  and Escape shuts it onto the page.
+- LATENCY: none. The list is fetched on the press.

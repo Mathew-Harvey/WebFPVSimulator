@@ -83994,3 +83994,18 @@ two wheels and not four), `lint:preload`. Not run: `npm run verify`. Looked at i
 - ACHIEVEMENTS SAID "0 of 45" on a tab that shows one game's nine: each game's heading now has its own count.
 - AT 4K THE CONTROLS PAGE, THE STEAM OFFER, "SET THE SHOOT" AND THE NAME BOX OVER A RIDE were still their 1080p sizes: they grow with the
   window now. The quad picker that "Film it" passes through is the quad's own page and is left as it was.
+
+## 2026-12-24 18:45Z: the room pages and "Pick your quad" grow at 4K (asked by the release thread)
+
+- AT 4K "PICK YOUR QUAD" AND THE ROOM PAGES were small pages in the middle of large ones, on the way into every mini game (Film it, Drive with
+  friends). They grow by `--ui-k` like the rest: compared at 3840x2160 halved against 1920x1080, they match. What lies over a flight (chip,
+  banners, talk, overview, pit, standings) does not grow. A big screen's own rules in the room's stylesheet now stop at 1920 wide, so 1440p is
+  the 1080p page grown and not both. Faces and lettered titles on a page are painted finer to match.
+- THE PILOT MAKER'S LAST TAB, "Tag", was off the side at 1080p, 1440p, 900 and 720 with no scroll bar, so a mouse could not reach it. The tabs
+  draw in as their column narrows; all seven show from 390 wide up.
+- LEFT, SEEN: the map library (Fly solo's maps and the picker "Host a room" opens) is still its 1080p pixel size at 4K. It is the maps' own page
+  and not a room's.
+- Latency: none in flight. Page layout on a change of size; at 4K a face on a page is painted with four times the pixels, once, when the page
+  is drawn. The canvases over a flight are as they were.
+- Checked: together-shots gate, lobby, shelf pass; keys failed once ("reading 'skin'" after the tattoo step) and passed on a re-run.
+  minigames-check fit, menu, film pass; lint:preload, lint:i18n pass; lint:shell has the same 7 as before these changes.

@@ -2929,8 +2929,9 @@ async function sceneRumbleSurf() {
     await ev(`${R} window.__shook.length = 0; const m = r.model; const step = m.step; m.step = function (...a) { delete m.step; const v = step.apply(m, a); m.wipe('buried'); return v; }; return 1;`);
     check('a wipeout is asked for, hard', await until('return window.__shook.some((q) => q.s > 0.75);', 6000), JSON.stringify(await ev('return window.__shook.slice(0, 4);')));
     check('and the sea holds on to them after it', await until('return window.__shook.length > 3;', 4000), String(await shaken()));
-    /* in the middle of one, and not between two */
-    await ev(`${R} window.__stopped = 0; for (let i = 0; i < 400 && r.hands.calm; i += 1) await new Promise((k) => requestAnimationFrame(k)); window.__ui.act('pause'); window.__ui.show('paused'); return 1;`);
+    /* in the middle of a long one, asked for here: how soon the sea lets go of
+     * them is the wave's own business, and on a slow machine it had */
+    await ev(`${R} window.__stopped = 0; r.hands.rumble(0.5, 0.5, 900); window.__ui.act('pause'); window.__ui.show('paused'); return 1;`);
     await sleep(120);
     const n = await shaken();
     const cut = await ev('return window.__stopped;');

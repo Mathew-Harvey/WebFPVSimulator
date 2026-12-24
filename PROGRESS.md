@@ -81476,3 +81476,39 @@ it.
 - `npm run check:achievements` (10 checks, Node, a second). Seen in headless Chromium: the toast over the cover and the page on its Driving tab, no page error. Not clicked: the track page's button. Not played.
 - LATENCY: no change to flight. The keeper judges at the end of a run, lap, wave or take and writes its record after a zero timeout; the toast module loads on the first unlock. The page is fetched by its button.
 - Page check, `minigames-check --only=achievements` (new `sceneAchievements`), run for all four games, one at a time: the track page has an Achievements button before Back; a real mouse press, the arrows plus Enter, and a pad's A each open the page on the game's own tab; Escape and a pad's B shut it with the track page still up and the button under the finger; B on the track page still leaves it afterwards; nothing of the page is fetched before the button is pressed. Then an achievement earned by playing each game the way its own scene does (a GT practice lap with the bot driver, a drift run finished, the bike's line crossed, a surf heat by the bot): the keeper holds it in `webfpv.mini.v1` and the toast shows. No page error. What was not done: a person at a wheel or a pad; the Steam build's window.
+
+## 2026-12-24: the partners in all four mini games, a first lesson in every one, and every button yours to move
+
+The owner asked, 2026-12-23 23:43Z: "before i do, check: 1. is there full controller super 2. is there full steam deck
+control support 3. Does each mini game have a persistent score board , for each track etc? 4. Does each mini game teach you
+how to play and all the options avilable to you when you start it? 5. Does each mini game have the sponsors logos
+somewhere?" Three answers were short, and he was asked whether to mend them. 23:47Z: "yes".
+
+**The partners** (`src/art/partnerboard.js`, new). Every GT circuit, drift track and downhill track has had its made up
+makers bought out: two runs of board in three, half the barriers' panels, the finish arches, every second board that said
+the track's name again. The mountain pass had no boards at all and has banners on its walls now. Out at sea there are
+contest marks (`src/maps/surf/marks.js`), three sided, blown up and moored beside the boats, two or three a spot. Who is on
+them comes from the roster, so a partner added there is in all four games, and `shownOn` keeps whoever has asked for maps of
+their own to those. The artwork is laid down as it is: never stretched, never cut, never recoloured, and whoever has had
+the least is next, by the metre. Nobody's logo has mud over it. `npm run check:logos` (`--all` for every one) asks that of
+the sums and of the places. All 36 new places pass; the three older maps that are drifted on too keep the marks they had.
+
+**A first lesson** in GT, drift and downhill (`src/game/lesson.js`), one move at a time and named for what is in your
+hands, as surf has had. It goes away after three finished runs, or when it is told to. "How to play" on every set up page
+shows the whole of the controls for each kind of hand and starts the lesson again.
+
+**Buttons in downhill and surf** can be moved, on the page the cars have (`src/input/bodyhands.js`, two rigs more in
+`rig.js`), kept a game each. Surf rumbles: the drop, the lip, a landing, a fall. How hard was set on waves the bot rode, not
+by anybody's hand.
+
+**174 lines** more in nine languages, the new achievements among them. Machine drafts, like the rest.
+
+What went wrong. Joining the lesson and the remapping, each knew the buttons and neither knew the other: the lesson said
+the button you used to have. It asks the rig now. The achievements' Portuguese for drifting was the English "Drift", and a
+word the catalogue has given out is never looked up again, so every "Drift" in Portuguese went back to English until
+`lint:i18n` said so.
+
+LATENCY: no change to a quad's flight, its input or its physics. The boards are cells of pages that were there, so no draw
+more on any track; a wall cut into several logos is a few hundred triangles more over a whole circuit. Surf's marks are one
+draw more, a few hundred triangles, only while one is in the picture. The lesson and the controls are read where they were.
+Counted, not timed: there is no GPU here.

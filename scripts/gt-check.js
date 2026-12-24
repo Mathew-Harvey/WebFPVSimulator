@@ -1039,7 +1039,7 @@ async function first() {
 
 /* One step of rival, over a few races: the same seeds and the same names at
  * every step, so what is between two of them is the step and not the draw. */
-async function bots(level) {
+async function bots(level, seeds = SEEDS) {
   let passes = 0;
   let walls = 0;
   let backs = 0;
@@ -1047,7 +1047,7 @@ async function bots(level) {
   const spans = [];
   const laps = [];
   let best = Infinity;
-  for (const seed of SEEDS) {
+  for (const seed of seeds) {
     const race = new Race({
       laps: RACE, level, bots: 11, seed: seed * 13, shuffle: seed * 3,
     });
@@ -1069,7 +1069,7 @@ async function bots(level) {
       laps.push(Number.isFinite(c.best) ? c.best : c.last);
     }
   }
-  const n = SEEDS.length;
+  const n = seeds.length;
   const { name } = LEVELS[level];
   laps.sort((a, b) => a - b);
   check(`${name}: all eleven get home`, home === 11 * n, `${home} of ${11 * n}, ${backs} put back`);
@@ -1079,11 +1079,15 @@ async function bots(level) {
   return { best, mid: laps[laps.length >> 1] };
 }
 const SEEDS = [2, 3, 4, 5, 6, 7, 8, 9];
+/* The quickest are the most alike, and one of their races has ten passes and
+ * the next has none: twice as many of them are counted. (Over 32 at Golden
+ * Ridge it is 5.2 a race; the eight above alone are 2.6 of it.) */
+const MANY = [...SEEDS, 10, 11, 12, 13, 14, 15, 16, 17];
 
 async function rivals() {
   const all = [];
   for (let l = 0; l < LEVELS.length; l += 1) {
-    all.push(await bots(l));
+    all.push(await bots(l, l === LEVELS.length - 1 ? MANY : SEEDS));
   }
   const mid = all.map((a) => a.mid);
   const best = all.map((a) => a.best);

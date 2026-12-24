@@ -2323,6 +2323,21 @@ export class GtGame {
   /* The lens                                                          */
   /* ---------------------------------------------------------------- */
 
+  /* How much of the window's width the page takes, from the left: measured
+   * twice a second, for its size is the player's window's and language's. */
+  pageTo(dt) {
+    const S = this.pageAt || (this.pageAt = { to: 0.4, in: 0 });
+    S.in -= dt;
+    if (S.in <= 0) {
+      S.in = 0.5;
+      const e = this.sheet && this.sheet.el;
+      const w = window.innerWidth;
+      const right = e ? e.getBoundingClientRect().right / w : 0.4;
+      S.to = right > 0.75 ? 0.4 : right;
+    }
+    return S.to;
+  }
+
   showroom(dt) {
     if (this.peek) {
       this.peekSeat(dt);
@@ -2350,17 +2365,20 @@ export class GtGame {
     const dx = fx * c - fz * s;
     const dz = fz * c + fx * s;
     const cam = this.cam;
-    const r = 7.3;
+    /* as far off as shows the whole of it beside the page: with the page over
+     * its nose half of what is being chosen was not to be seen */
+    const page = this.pageTo(dt);
+    const r = clamp(4.55 / (1.84 * (1 - page) * Math.tan(0.3316) * (window.innerWidth / window.innerHeight)), 7.3, 11);
     cam[0] = p[P.x] + dx * r;
     cam[1] = p[P.y] + 1.35 + 0.25 * Math.sin(this.spinAt * 0.11);
     cam[2] = p[P.z] + dz * r;
     cam[3] = p[P.x];
-    /* (lower in a window that is nearly square, where the plan of the track
-     * would lie over the half of it) */
-    cam[4] = p[P.y] + (window.innerWidth > window.innerHeight * 1.72 ? 0.62 : 1.14);
+    /* (lower in a window that is nearly square, or half full of the page, where the
+     * plan of the track would lie over the half of it) */
+    cam[4] = p[P.y] + (page > 0.5 ? 1.3 : (window.innerWidth > window.innerHeight * 1.72 ? 0.62 : 1.14));
     cam[5] = p[P.z];
     this.useQuat = false;
-    this.shift = 0.4;
+    this.shift = Math.max(0.4, page);
     this.fov = 38;
     this.fx.frame(null, null, dt);
     if (this.dh.hours) {

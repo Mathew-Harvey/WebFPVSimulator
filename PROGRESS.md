@@ -83400,4 +83400,11 @@ parked cars at Ryusei Ring were 3.5 thousand triangles more on Low; four sided w
 LATENCY, by proxies, for there is no GPU here: no draw call added anywhere (98 on the grid at Ryusei Ring and 75 at Ardennes, both ways). Triangles on Low from
 273.2 to 274.7 thousand on the grid at Ryusei Ring, 174.6 to 175.2 at Ardennes. Script a frame 0.62 and 0.65 ms, inside the noise. Nothing reads the
 stick later. The words, the band and the paper are page elements, on the grid or after the flag.
-CHECKED on this tree: see the hand over's own line below.
+- THE GARAGE HID THE CAR IT WAS SHOWING. At 1280x720 the page lay over the nose of it on every track. The lens now reads how wide the page is,
+  twice a second, and stands as far off as shows the whole car beside it (`pageTo`, `showroom`). At 1024x768 the page takes four fifths of
+  the window and it is still cut.
+- A CHECK THAT DREW EIGHT RACES. "Alien: they pass one another" failed at Golden Ridge, 2.63 for a limit of 3. Over 32 races it is 5.2 a race, and
+  3.4 before tonight, one race with ten passes and the next with none. The limit stands; at the quickest level sixteen races are counted now.
+- `nearest`, asked six thousand times a second by the cars, no longer divides to find its nine neighbours. The same bits come out of it.
+
+CHECKED on this tree: @@

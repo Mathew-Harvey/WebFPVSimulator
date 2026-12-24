@@ -4214,7 +4214,9 @@ async function sceneGtShots() {
     /* a race car dives by half a degree: from behind it is shown as one that
      * moves on its springs, and to its own driver as it is */
     const sprung = await ev(`${GR} const { car } = r.cars.bikes[r.me]; const { POSE } = await import('/src/car/drawncar.js'); const was = car.sat; const p = new Float32Array(POSE); p[3] = 1;
-      const at = (sat, dive, roll) => { car.sat = sat; p[5] = dive; p[6] = roll; car.put(p); return [car.lean.rotation.z, car.lean.rotation.x].map((v) => +((v * 180) / Math.PI).toFixed(2)); };
+      const B = car.body;
+      /* (the road level under it, so that all of it is the springs') */
+      const at = (sat, dive, roll) => { car.sat = sat; p[5] = dive; p[6] = roll; const a = (-(B.axleF - B.axleR) * dive) / 2; const b = (roll * (car.track[0] + car.track[1])) / 2; p.set([a - b, a + b, -a - b, b - a], 8); car.put(p); return [car.lean.rotation.z, car.lean.rotation.x].map((v) => +((v * 180) / Math.PI).toFixed(2)); };
       const out = { dive: at(false, -0.0105, 0), most: at(false, -0.2, 0.3), roll: at(false, 0, 0.013), seat: at(true, -0.0105, 0.013) }; car.sat = was; return out;`);
     check('its springs are seen from outside, and are not a boat\'s', sprung.dive[0] < -1.1 && sprung.dive[0] > -1.9 && sprung.roll[1] > 1.2 && sprung.most[0] > -2.2 && sprung.most[1] < 2.8 && Math.abs(sprung.seat[0] + 0.78) < 0.03, JSON.stringify(sprung));
     check('put back on the track, it says so', words.back === 'Back on the track', JSON.stringify(words));

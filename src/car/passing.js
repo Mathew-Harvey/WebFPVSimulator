@@ -110,6 +110,7 @@ export class Flypast {
     this.wait = 0;
     this.seen = 0;
     this.todo = null;
+    this.made = false;
     this.near = {
       k: -1, d: 0, v: 0, revs: 0, throttle: 0, side: 0, slide: 0,
     };
@@ -129,7 +130,7 @@ export class Flypast {
 
   hear(audio, dtMs, camera, quiet) {
     this.wait += dtMs;
-    if (this.wait < EVERY || !audio || !audio.ctx || !audio.preMaster) {
+    if (this.wait < (this.made ? EVERY : 33) || !audio || !audio.ctx || !audio.preMaster) {
       return;
     }
     const dt = this.wait;
@@ -144,6 +145,7 @@ export class Flypast {
        * once is a frame or two, and somebody may be flying by then */
       if (!ready(audio.ctx, this.car.who(this.todo[0]).voice)) {
         this.car.of(this.todo.shift());
+        this.made = !this.todo.length;
       }
       return;
     }

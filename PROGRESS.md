@@ -82862,6 +82862,30 @@ lesson card's ring, .surf-ring; in GT also the first red start light. Hiding onl
 slow frame away. Both are flat now: the ring fills from the left, the lights have a drawn shine. Surf and the bikes share the ring. Latency:
 one late frame fewer at the start of each game, nothing added. To be timed again on that card.
 
+## 2026-12-24, Drift: one cloud and not a pile of balls, a clean shadow, and Port Calista dressed
+
+The night's second round, graphics and lighting. What the release thread wrote back about the first: the smoke seen from outside was "a pile of cotton wool balls", each
+with its own whole outline, standing on the road and stopping dead at both ends.
+
+SMOKE (`src/car/fx.js`, the race cars' too). The pen is only for what is a top, more the higher in the cloud it is, so the heap has one line round it and what is under
+runs into what is behind. A puff is drawn out along the way it was thrown, drifts off on a wind, and is torn from its edges in as it goes; one in three stays down, wide
+and low, for a skirt. Sizes go from half to one and a half. The scene's own sun is found once: its colour is a fifth of the smoke's, and an edge with the sun behind it
+is alight. A small puff has no line and none shrinks as it dies, for the GT thread's dust, which ended as beads on a string.
+
+SHADOW. The car's own had stairs along it. `light.js` has had a smooth reading of the near map since the bikes asked for one, the same four reads weighed
+differently; the circuits ask for it now, and their near map covers 60 m and not 76, so a texel is 2.9 cm on High. GT's circuits as well: they share the file.
+
+PORT CALISTA AND COPPER HOLLOW. Palms are fronds with a comb of leaves (8 of the 14 left out on Low), the street walls are painted on both sides of every straight, and
+people stand along the long straights, by cars pulled up to the rail at Copper Hollow.
+
+What went wrong: a first go let the smoke's core go where it thins at the road, and the ink pen drew that cut as a straight black line under every puff.
+
+LATENCY, by proxies, no graphics card here, against the round before. Smoke, screens in colour: driving 0.09 to 0.19 (was 0.08 to 0.17) on High and 0.04 to 0.08 (0.03
+to 0.08) on Low; filmed from beside 0.45 and 0.53 (0.43 and 0.77), and in a cloud the same: level. Shadow: no read more, some twenty sums a pixel in the near map on Medium
+and High, nothing on Low. Port Calista: Low 53 draws and 186 k triangles (52 and 188), High 91 and about 510 k (90 and 463). Copper Hollow, Low: 52 and 182 k (59 and 181).
+
+RUN: check:venues 80, check:filmed 35, minigames-check drive 60, drivesound, drivetouch, drivecircuit, gt 61, gtfilm 27, together-shots drive, lint:preload. Not run: verify, check:drive.
+
 ## 2026-12-24: the ninth version on `test`: smoke to get lost in, engines and tyres, no freeze at the start of the cars
 
 Joined 4d02d2a6 (drift) and ca3308f9 (GT). On 3eeccea4: verify 18 of 18 (check 1 cannot run here), check:drift, driftroom, filmed,
@@ -82871,3 +82895,67 @@ together-shots drive failed once on a crowded machine (the film cut from a frien
 0.2 dB over its limit once (10.2) and 5.5 the next time, so that reading swings with what the cars do. Handed back to the race's thread.
 Latency: one late frame fewer at the start of the car games and the race made in pieces (their threads' numbers above); smoke costs about
 one more full screen of blending while a camera is inside a cloud, to be timed on a card.
+
+## 2026-12-24: overnight menu round 1, the four ground games walked end to end
+
+The owner, 2026-12-24 11:53Z: "keep interating all night and keep making it better an dbetter, the graphics, the game play, the lighting, the menu logic, then make th ecode faster an dmore efficient etc etc". This thread's part is the menu logic. All four games walked from their Mini games card to results and out again, and the filming route, on the joined 210b97bc at 1366 by 768.
+
+FIXED.
+- Escape on a set up page left the game at once, so a set up asked for from the pause in the middle of a go was one press from out. It now lights Leave, and the second press goes, as on the results (`src/ui/gamesheet.js`, which also draws the Esc and B letters on Leave).
+- A set up page asked for from the pause was measured while the pause still hid it, so it kept one column with half its rows behind the buttons. It is measured again when it comes into sight.
+- "Leave" on a filming round's table only dropped the bots, where "Leave" on every other results page leaves the game. On a ground game's track it now does too (Fly on, beside it, is flying alone). The pause still says "Leave the round" and "Back to Mini games".
+- One word for one setting. Bikes and surfing called the driver aids "Help" and the cars called them "Assists", with "set Help to Manual" in the cars' own lines and achievements. All say "Assists" now (rows, pause, the M key's name, four achievement descriptions, two drift lines), with the nine languages.
+- The surf spot page over a set up said "Pick this track" under "Pick your wave". It says "Pick this wave".
+- Backing out of the quad page after setting a filming round left the round's rules behind (`this.dogfight`), so a later pause could show the round's rows. They go with the pick.
+
+LATENCY: no change. Words, a key press on a menu, a ResizeObserver on a set up page that is closed while riding, and one branch on a button press. Nothing on the flight or input path.
+
+NOTE FOR STEAM: `src/game/minilist.js` changed four descriptions, so the repack's achievements want generating again after its next subtree pull.
+
+RUN: minigames-check ride, drive, film, gt, gtfilm, gttouch, menu, afterpause, overpause, fit, ridetouch, drivetouch, surf, surfsave, surftouch, driftbots, downhill, gtquad, surffilm, tracks, ridetrack, rideedges, lesson-gt, lesson-drift, lesson-ride, achievements: one failure, a lesson row still asking the drift cars' Controls page for "Help on and off" (it has said More and Fewer assists since f046b75f), put right and rerun green. lint:i18n, lint:preload passed; lint:shell has the same 7 problems it had on the release head. Not run: verify (nothing near physics), together-shots (two words changed in it).
+
+## 2026-12-24, The bikes, round A of the night: arms, a race's crowd, and the long freeze
+
+From the release thread's rides on the owner's PC at a true 4K, and the owner, 11:39Z: "dh mtb should be cow bell and cheering
+as i pass groups and hooters etc etc like a real race".
+
+- THE LONG FREEZE, one frame of 380 to 485 ms in the first fast stretch, on every quality. The speed lines were two sheets of
+  conic gradient, each over twice the screen's longer side, under a radial mask, and the first round gradient a page paints makes
+  Chrome build a shader. Found by the release thread with a trace. They are two small pictures now (src/ui/speedlines.js), drawn as
+  the ride is made and away from the graphics card. `minigames-check --only=ride` holds the ride's screen to no round gradient.
+  Everything else that pops up in a run (a trick's name, a split, the lesson card) is painted once behind the set up page, by the
+  drift's rehearse.js.
+- THE CROWD IS HEARD WHERE IT STANDS (src/game/ridecrowd.js). It was one hiss, the same from everywhere. Each group is heard
+  coming: bells first, then it goes up, it is loud at the shoulder it stands at, and it drops away behind a shade lower. Some
+  have bells, some have a horn, let off once as the rider comes; which is from where they stand, so a track sounds the same way
+  twice. A jump cleared is cheered by whoever is in hearing and by nobody where there is nobody. Real recordings, all CC0
+  (NOTICE), cut into one file of 210 kB by scripts/crowd-sound.py, fetched when a ride is set up. Also in the film. Rendered
+  without a sound card over a whole run of Plan du Loup: the crowd is under the bike six tenths of the way and over it where
+  people stand. `npm run check:crowd`. NOBODY HAS HEARD IT.
+- ARMS. The elbows stood out level with the shoulders, a scarecrow from behind. The upper arm hangs 30 to 43 degrees under
+  level now (11 to 24 before), the elbow is over the grip (6 cm outside it before), the wrist is on the grip to the
+  millimetre at every step of every track, as it was. In check:ride.
+- FROM THE HELMET the horizon tips 8 degrees at the most in the hardest corner, where it was 20, and the sleeves are plain but
+  for a band at the cuff.
+- PLAN DU LOUP. The crowd has come dressed for rain, in capes and under umbrellas with eight cloths and a hand on the stick,
+  drawn as people like the rest: they were boxes with loose pieces beside them. The puddles and the threads of water are the
+  shape of water. The rider "hidden behind logs" when filmed was a lens under the ground: from behind on a slope that steep, a
+  fixed height is in the hill. At 1.6 m over the trail the rider is in sight at 821 of 826 places.
+
+What went wrong: `rehearse` was first called without being imported, and no ride opened at all; a hood was first drawn inside
+out; the first crowd was over the bike four fifths of the way, which is a stadium and not a hill; and one horn recording that
+was named for a can of air was somebody doing the noise with their mouth, seen in its picture.
+
+Latency: down where it matters, the long frame above. The sound's script is 0.040 ms a frame against 0.037 before, by proxy: the
+levels go thirty times a second instead of every frame, which pays for the crowd. No draw is added; the rain's people are drawn by
+the same instanced draws as every crowd. Timing here is without a graphics card, so the PC has the last word.
+
+## 2026-12-24: the tenth version on `test`: the bikes' race sounds and arms, the menus' first round, one torn cloud
+
+Joined a09530ec (drift), 9c47758a (menus) and da1598e0 (bikes). On 8b9a13f8: verify 18 of 18 (check 1 cannot run here), check:ride on all ten,
+crowd, loud, downhill, lists, rounds; seventeen scenes of minigames-check over all four games; together-shots downhill and surfroom.
+On a09530ec: check:filmed, venues, logos, seven car scenes, together-shots drive and gt. All passed but one: rideedges found two ride HUDs
+where there should be one, because the box the bikes' pop ups are painted in stayed 600 ms even when they had been painted before. It
+goes at once now, and rideedges passes. Timed on a real card on 69116a81: drift has no frame over 30 ms from Enter to 45 s (11 of 12
+fresh runs, one 89 ms not traced); GT none when Race is pressed after three seconds, one of 115 to 176 ms behind the start lights when it is
+pressed at once (a shader linked; being named). Latency: as the parts' own entries say, the bikes lower.

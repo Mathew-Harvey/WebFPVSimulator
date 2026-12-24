@@ -773,7 +773,7 @@ export class Drive {
     }
     /* The lists the results have are fetched here, where nobody is driving, and
      * not as the verdict opens: its page came up without them and then grew. */
-    if (this.mode === 'run' && this.env.board && BOARDS[this.C.id]) {
+    if (this.env.board && BOARDS[this.C.id]) {
       import('../../share/rides.js').catch(() => {});
     }
   }
@@ -1791,10 +1791,10 @@ export class Drive {
      * the next step down and never two */
     const good = v.total >= 60 && !v.spins && v.hits < 2 && this.mode !== 'battle';
     if (good && this.helped === true) {
-      return 'That was a drift. Set Help to Halfway when you want more angle, and the points that come with it.';
+      return 'That was a drift. Set Assists to Halfway when you want more angle, and the points that come with it.';
     }
     if (good && this.helped === 'half') {
-      return 'You held that yourself. Set Help to Manual, and it is all yours.';
+      return 'You held that yourself. Set Assists to Manual, and it is all yours.';
     }
     const miss = [
       [40 - v.line, 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'],

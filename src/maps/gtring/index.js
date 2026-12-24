@@ -384,8 +384,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     mist: sky.mist ?? (set.real ? 0.2 : 0.14),
     follow: set.real ? 520 : 0,
     sunAir: sky.air,
-    nearHalf: 38,
-    nearAhead: 30,
+    soft: true,
+    nearHalf: 30,
+    nearAhead: 23,
   });
   /* at a place kilometres long (./venues.js `wide`) Low has a few squares like
    * that too, further out: ./venue.js draw */

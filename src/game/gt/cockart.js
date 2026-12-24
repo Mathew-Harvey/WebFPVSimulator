@@ -85,7 +85,9 @@ const LAND = { turf: 0x6aa84f, leaf: [0x3f7a5c, 0x82b24c, 0x24504a], tar: 0x6b64
  * the side, `d` behind and `h` over the road, by the same glass ./cockpit.js
  * stands the cars behind in, so a car is on this road and not over it.
  */
-function lookBack(P, { turf, leaf, tar }) {
+function lookBack(P, {
+  turf, leaf, tar, sky,
+}) {
   const at = (s, d, h = 0) => [0.74 + (s * 2) / d, 0.52 + ((h - 1) * 2) / d];
   const FOOT = 3.6;
   const END = 260;
@@ -96,11 +98,13 @@ function lookBack(P, { turf, leaf, tar }) {
     return r / 2147483647;
   };
   P.view(ART.mirror);
-  P.rect(0, 0, 1.5, 1, '#a9d3ec', 'paint');
-  P.rect(0, 0.5, 1.5, 0.68, '#d9eef8', null);
+  const over = (k, was) => (sky && sky[k] !== undefined ? shade(sky[k], 0.12) : was);
+  P.rect(0, 0, 1.5, 1, over('mid', '#a9d3ec'), 'paint');
+  P.rect(0, 0.5, 1.5, 0.68, over('haze', '#d9eef8'), null);
+  const cloud = over('cloud', '#fdf6ec');
   for (const [x, y, q] of [[0.98, 0.83, 1], [0.46, 0.76, 0.7]]) {
     for (const [dx, dy, k] of [[-0.12, 0, 0.055], [0, 0.03, 0.085], [0.13, 0, 0.06]]) {
-      P.disc(x + dx * q, y + dy * q, k * q, '#fdf6ec', null);
+      P.disc(x + dx * q, y + dy * q, k * q, cloud, null);
     }
   }
   P.fill([[0, 0.6], [0.2, 0.64], [0.42, 0.58], [0.7, 0.6], [1, 0.57], [1.24, 0.63], [1.5, 0.59], [1.5, 0.4], [0, 0.4]], shade(leaf[2], 0.3), null);
@@ -146,6 +150,32 @@ function lookBack(P, { turf, leaf, tar }) {
   }
   P.fill([[0.1, 1], [0.3, 1], [0.02, 0.45], [0, 0.45], [0, 0.8]], '#ffffff', null, 0.3);
   P.line([[0, 0], [1.5, 0], [1.5, 1], [0, 1]], 0.13, INK, 'matte', true);
+}
+
+/* The mirrors of a sheet that is made already, painted again for another
+ * hour: that corner of it and no more. */
+export function lookAgain(tex, land) {
+  const { data, width, height } = tex.image;
+  const P = new Painter(width);
+  lookBack(P, land);
+  const { x, y, w, h } = ART.mirror;
+  const x0 = Math.ceil(x * width);
+  const y0 = Math.ceil(y * height);
+  const wide = Math.floor(w * width) - 1;
+  const tall = Math.floor(h * height) - 1;
+  const from = P.c.getImageData(x0, y0, wide, tall).data;
+  for (let r = 0; r < tall; r += 1) {
+    /* (the sheet's first row is its bottom one) */
+    const to = ((height - 1 - y0 - r) * width + x0) * 4;
+    for (let i = 0; i < wide * 4; i += 4) {
+      data[to + i] = from[r * wide * 4 + i];
+      data[to + i + 1] = from[r * wide * 4 + i + 1];
+      data[to + i + 2] = from[r * wide * 4 + i + 2];
+    }
+  }
+  P.c.canvas.width = 0;
+  P.m.canvas.width = 0;
+  tex.needsUpdate = true;
 }
 
 /*

@@ -185,6 +185,10 @@ const DIVE = 3.4;
 const DIVE_MOST = 0.03;
 const SWAY = 3.2;
 const SWAY_MOST = 0.062;
+/* A race car's springs are four times as stiff, and at two g its nose goes down
+ * by less than a degree: true, and from behind it is a model on a plinth. It is
+ * shown nearly three times over, and never more than two degrees and a bit. */
+const RACE = { sway: 2.7, swayMost: 0.04, dive: 3, diveMost: 0.031, squat: 3.4, squatMost: 0.03 };
 const shown = (x, k, most) => (x * k) / Math.sqrt(1 + ((x * k) / most) ** 2);
 /* It turns about a place this far behind its middle, m, so that the nose comes
  * up more than the tail goes down over the tyres. */
@@ -317,6 +321,10 @@ export class DrawnCar {
     this.pen = null;
     this.dents = null;
     this.away = false;
+    /* a race car, and one whose own driver is looking out of it: from the seat
+     * its true lean is the one to see */
+    this.race = false;
+    this.sat = false;
     this.beam = null;
     if (beam && light.night > 0.2 && !light.lamps) {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
@@ -372,10 +380,11 @@ export class DrawnCar {
     const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
     const sit = p[5] - up;
     const drifts = this.fat > 1;
+    const race = this.race && !this.sat;
     this.lean.rotation.set(
-      over + (drifts ? shown(p[6] - over, SWAY, SWAY_MOST) : (p[6] - over) * more),
+      over + (drifts ? shown(p[6] - over, SWAY, SWAY_MOST) : (race ? shown(p[6] - over, RACE.sway, RACE.swayMost) : (p[6] - over) * more)),
       0,
-      up + (drifts ? shown(sit, sit > 0 ? SQUAT : DIVE, sit > 0 ? SQUAT_MOST : DIVE_MOST) : sit * more),
+      up + (drifts ? shown(sit, sit > 0 ? SQUAT : DIVE, sit > 0 ? SQUAT_MOST : DIVE_MOST) : (race ? shown(sit, sit > 0 ? RACE.squat : RACE.dive, sit > 0 ? RACE.squatMost : RACE.diveMost) : sit * more)),
       'XYZ',
     );
     this.lean.position.y = drifts ? Math.max(0, this.lean.rotation.z - up) * SQUAT_AT : 0;

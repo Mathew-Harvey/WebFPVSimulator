@@ -107,6 +107,7 @@ export class TrackFx {
           }
         } else if (!off) {
           this.fx.from(slot, p, b.car.body, dt);
+          this.locked(slot, p, b.car.body, dt);
         } else {
           this.dig(slot, p, b.car.body, W, kind, dt);
         }
@@ -114,6 +115,27 @@ export class TrackFx {
     }
     this.fx.frame(this.clock * 1000);
     this.loose.frame(dt);
+  }
+
+  /* A front wheel stood on till it stops smokes too, and it is how a mistake
+   * at the end of a straight is seen from three cars back. A puff from either
+   * side in turn, small ones, and never under the lens of who did it: from
+   * their own seat it was two clouds in front of the bend they had just made
+   * harder. */
+  locked(slot, p, body, dt) {
+    const much = p[P.smokeF];
+    if (!slot || much < 0.4 || p[P.speed] < 9) {
+      return;
+    }
+    let t = (this.dust.get(-slot) || 0) - dt;
+    if (t <= 0) {
+      this.turn += 1;
+      const side = (this.turn % 2 ? 1 : -1) * body.track[0];
+      const y = p[P.y] + p[P.pitch] * body.axleF - p[P.roll] * side + p[P.comp];
+      this.fx.smoke(p[P.x] + p[P.hx] * body.axleF - p[P.hz] * side, y + 0.05, p[P.z] + p[P.hz] * body.axleF + p[P.hx] * side, p[P.vx], p[P.vz], 0.36 * much, null, true);
+      t = 0.05;
+    }
+    this.dust.set(-slot, t);
   }
 
   toss(car, name, h) {

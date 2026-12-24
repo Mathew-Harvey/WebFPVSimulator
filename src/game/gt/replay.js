@@ -208,6 +208,10 @@ function rigs(clear, lens) {
 }
 
 const MOVING = ['quad', 'back', 'sky', 'nose', 'low'];
+/* How much road one of them has at the most, or nearly, metres: a race car is
+ * over it in five or six seconds, and one shot held for fifteen is a camera
+ * somebody left running. */
+const HELD = 300;
 /* The one in the air: how far behind the car, over it and to its right. */
 const SKY = [17, 15, 11];
 
@@ -271,7 +275,16 @@ export class Director {
     while (k < this.rigs.length && this.rigs[k].from < s) {
       k += 1;
     }
-    let kind = MOVING[(k + lap * 2) % MOVING.length];
+    /* and which share of it, for a long one is more than one shot */
+    const n0 = this.rigs.length;
+    let part = 0;
+    if (n0) {
+      const a = this.rigs[(k + n0 - 1) % n0].to;
+      const long = (((this.rigs[k % n0].from - a) % L) + L) % L || L;
+      const n = Math.max(1, Math.round(long / HELD));
+      part = Math.min(n - 1, Math.floor((((((s - a) % L) + L) % L) / long) * n));
+    }
+    let kind = MOVING[(k + part + lap * 2) % MOVING.length];
     if (kind === 'sky') {
       let open = this.ways.get(k);
       if (open === undefined) {
@@ -281,7 +294,7 @@ export class Director {
       }
       kind = open ? kind : 'quad';
     }
-    return { kind, key: `m${k}:${lap}` };
+    return { kind, key: `m${k}.${part}:${lap}` };
   }
 
   /* p: the car's pose, by drawncar.js's places. */
@@ -327,8 +340,8 @@ export class Director {
       look[1] = y + 0.7 + p[5] * 28;
       look[2] = z + hz * 30;
     } else if (S.kind === 'low') {
-      to = [x - hx * 3.6 - rx * 1.7, y + 0.55, z - hz * 3.6 - rz * 1.7];
-      fov = 62;
+      to = [x - hx * 5.1 - rx * 2.1, y + 0.6, z - hz * 5.1 - rz * 2.1];
+      fov = 58;
       rate = 60;
       look[0] += hx * 7;
       look[2] += hz * 7;

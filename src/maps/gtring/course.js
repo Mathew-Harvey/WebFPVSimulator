@@ -1663,15 +1663,18 @@ export function nearest(x, z, hint, out) {
   let best = Infinity;
   let at = -1;
   if (hint >= 0) {
-    for (let q = -4; q <= 4; q += 1) {
-      const i = (hint + q + n) % n;
-      const dx = x - R.x[i];
-      const dz = z - R.z[i];
+    const X = R.x;
+    const Z = R.z;
+    let i = hint < 4 ? hint - 4 + n : hint - 4;
+    for (let q = 0; q < 9; q += 1) {
+      const dx = x - X[i];
+      const dz = z - Z[i];
       const e = dx * dx + dz * dz;
       if (e < best) {
         best = e;
         at = i;
       }
+      i = i + 1 === n ? 0 : i + 1;
     }
     /* the nearest of the nine is the last of them: it is further on yet, as
      * it is right across the outside of a hairpin */

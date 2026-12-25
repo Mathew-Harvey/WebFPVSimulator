@@ -4302,6 +4302,30 @@ async function sceneDriveTouch() {
       check('a drag right steers right, with Gas held', await until(`${R} return r.touch.steer > 0.5 && r.touch.gas;`, 5000));
       await touch('touchEnd', []);
       check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.gas;`, 5000));
+      /* one thumb has the gas and the hand brake to work, and the one is
+       * wanted with the other: it rolls */
+      const has = () => ev(`${R} await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q))); const T = r.touch; return ['gas', 'hand', 'brake'].filter((k) => T[k]).join() + ' ' + [...document.querySelectorAll('.dr-touch .is-down')].map((b) => b.textContent).join();`);
+      const seen = [];
+      await touch('touchStart', [{ x: at.gas.x, y: at.gas.y, id: 4 }]);
+      seen.push(await has());
+      for (const to of ['hand', 'gas', 'brake', 'hand']) {
+        await touch('touchMove', [{ x: (at.gas.x + at[to].x) / 2, y: (at.gas.y + at[to].y) / 2, id: 4 }]);
+        await touch('touchMove', [{ x: at[to].x, y: at[to].y, id: 4 }]);
+        seen.push(await has());
+      }
+      await touch('touchEnd', []);
+      seen.push(await has());
+      check('a thumb rolls from Gas on to the hand brake with the gas still down, back, and on to the brake with it let go', seen.join('|') === 'gas Gas|gas,hand Gas,Hand|gas Gas|brake Brake|hand Hand| ', seen.join('|'));
+      const knocks = await ev(`${R} const own = navigator.vibrate; const said = []; navigator.vibrate = (n) => { said.push(n); return true; };
+        const { car } = r.me; const was = [car.slip, car.speed, r.touch.used, r.frame]; r.frame = () => {}; r.touch.used = true; Object.defineProperty(car, 'slip', { value: 0, writable: true, configurable: true }); Object.defineProperty(car, 'speed', { value: 15, writable: true, configurable: true });
+        r.felt.reset(); for (const slip of [0, 0, 0.5, 0.6, 0.6, 0.6, 0.05, 0.05]) { car.slip = slip; r.buzz(60); } const n = said.length;
+        r.touch.used = false; for (const slip of [0.5, 0.05]) { car.slip = slip; r.buzz(60); }
+        delete car.slip; delete car.speed; [, , r.touch.used, r.frame] = was; try { [car.slip, car.speed] = was; } catch (e) { /* read only there */ } navigator.vibrate = own; return [n, said.length, ...said];`);
+      check('a phone knocks once as the tail lets go and once as it comes back, and only one that is driven by thumbs', knocks[0] === 2 && knocks[1] === 2 && knocks.slice(2).every((n) => n > 8 && n < 60), knocks.join());
+      await touch('touchStart', [{ x: at.steer.x + 40, y: at.steer.y - 30, id: 6 }]);
+      const nub = await ev("const b = document.querySelector('.dr-steer i').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];");
+      check('and the stick is under the thumb wherever it lands', Math.hypot(nub[0] - at.steer.x - 40, nub[1] - at.steer.y + 30) < 6, `${nub} for ${at.steer.x + 40},${at.steer.y - 30}`);
+      await touch('touchEnd', []);
       await touch('touchStart', [{ x: at.hand.x, y: at.hand.y, id: 5 }]);
       await until(`${R} return r.touch.hand;`, 3000);
       await ev("document.querySelector('.dr-t-hand').dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 5 })); return 1;");

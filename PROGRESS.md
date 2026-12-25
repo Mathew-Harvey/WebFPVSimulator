@@ -87813,3 +87813,20 @@ measures the results' buttons of all four games in nine languages at four sizes 
 and surf pass; GT fails two of its own, told). Not looked at: whether the translations read well.
 
 Latency: styles only.
+
+## 2026-12-25 15:22Z, drift, round 42: three buttons and one thumb
+
+A drift is the hand brake pulled with the gas on, and on a phone both belong to the right thumb. It had to leave Gas,
+find Hand, press it and come back, and a thumb that slid across was still on Gas because the button held on to it. Now a
+thumb rolls: from Gas on to Hand with the gas still down and back, or on to Brake with the gas let go. What is pressed
+turns mint, which nothing showed before, and the stick comes to the thumb wherever on that side it lands instead of
+standing still somewhere else. A phone that can (Android; an iPhone has no such thing for a page) knocks once as the tail
+lets go, once as it comes back, and for a wall or a clip.
+
+Where the buttons are is asked as a thumb comes down and never as it moves, so a move costs three distances.
+
+Checked: drivetouch, with real touches, for the rolling, the stick and the knocks. Went wrong: the first of those passed
+once and failed once, because a move is handed to the page with the next frame and the check asked before it. It waits two
+frames now. Not tried: a real phone.
+
+Latency: none added. A press is the same one line it was, and there is nothing in a frame but one comparison.

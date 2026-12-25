@@ -1307,7 +1307,7 @@ async function sceneRide() {
     await page.tap('KeyG');
     const b1 = await who();
     await page.tap('KeyG');
-    check('and on the hill G is your own best run beside you or nobody', [b0, b1, await who()].join(', ') === 'false false Off, true true On, false false Off', [b0, b1, await who()].join(', '));
+    check('and on the hill G is your own best run beside you or nobody', [b0, b1, await who()].join(', ') === 'false false Nobody, true true Your best run, false false Nobody', [b0, b1, await who()].join(', '));
     check('the splits are against the next medal until there is none to win', await ev(`${R} return r.versus.length === r.marks.length && r.versus.every((v, i) => i === 0 || v > r.versus[i - 1]);`));
     await page.tap('KeyR');
     check('R is the top of the hill again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden && !r.sheet;`, 5000));
@@ -3903,6 +3903,19 @@ async function sceneDriveCircuit() {
       const one = go(300); const two = go(2600); const words = r.hud.box.querySelector('.dr-meet').textContent; const map = r.hud.box.querySelectorAll('.dr-meet canvas').length; go(600); const p = r.me.pose; const back = [r.meet.on, Math.hypot(c[0] - p[0], c[2] - p[2]), r.state]; r.prefs.mode = was; r.toGarage();
       return JSON.stringify({ unknown, one, two, words, map, back });`));
     check('a track is seen from above before the first run on it, and then the lens is behind the car', !seen.unknown && Math.hypot(seen.one[0] - 10, seen.one[2] - 10) < 8 && Math.hypot(seen.two[0] - seen.one[0], seen.two[2] - seen.one[2]) > 8 && /Hoshizaka/.test(seen.words) && seen.map === 1 && !seen.back[0] && seen.back[1] < 12 && seen.back[2] === 'wait', JSON.stringify(seen));
+    /* COMPANY on a free drive: follow, and past them lead */
+    const pal = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const hands = r.readHands; let stop = false; const set = (q) => Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0, steer: 0 }, q);
+      const { DriftBot, planOf, SKILLS } = await import('/src/game/drift/bot.js'); let B = null; r.readHands = () => { if (stop) { set({ brake: 1 }); return; } const q = B.drive(0.033, r.me.car); set({ throttle: Math.max(0.2, q.throttle * 0.8), brake: q.brake, steer: q.steer, hand: q.hand }); };
+      const go = (ms, each = null) => { for (let t = 0; t < ms; t += 33) { r.frame(33, null, false); if (each) each(); } };
+      r.prefs.mode = 'free'; r.prefs.help = false; r.prefs.pal = 0; r.toGarage(); r.relay(); r.begin('free'); B = new DriftBot(r.C, planOf(r.C, SKILLS[0]), 5); const alone = [r.pair, r.drawn.them ? r.drawn.them.visible : false, r.hud.vs.hidden];
+      const closed = r.C.closed && !r.C.none; r.prefs.pal = 2; r.toGarage(); const row = r.rows().find((q) => q.name === 'Company'); stop = true; r.begin('free'); go(1500); const still = [r.pair, r.state, r.them.car.speed, r.leading, r.count]; stop = false; let far = 0; go(25000, () => { far = Math.max(far, r.apart); }); const follow = [r.leading, far, r.them.car.speed > 1, r.runMs > 20000];
+      const s = r.them.on.s + 25; r.me.seat(s, 0, 9); go(1500); const lead = [r.leading, !r.hud.mir.hidden, r.hud.vsName.textContent, r.bot.plan === r.bot.behind];
+      stop = true; let hit = 0; let past = false; go(16000, () => { hit = Math.max(hit, r.me.car.speed > 1.5 && r.idleMs > 2500 ? r.me.car.speed : 0); past = past || !r.leading; }); const idle = [past, hit];
+      const film = r.take.ready && r.take.them.length === r.take.me.length; r.begin('run'); const run = [r.pair, r.drawn.them.visible, r.hud.vs.hidden, r.leading]; r.readHands = hands; set({}); Object.assign(r.prefs, was); r.toGarage(); r.relay();
+      return JSON.stringify({ closed, alone, row: row && row.value, still, follow, lead, idle, film, run, skill: r.skill });`));
+    check('company on a free drive waits for you to go, and is never lost while you follow', pal.closed && !pal.alone[0] && !pal.alone[1] && pal.alone[2] && pal.row === 'Pro' && pal.still[0] && pal.still[1] === 'wait' && pal.still[2] < 1 && !pal.still[3] && pal.still[4] === 0 && !pal.follow[0] && pal.follow[1] < 90 && pal.follow[2] && pal.follow[3], JSON.stringify(pal));
+    check('once you are past they chase, and a car standing still is gone round and not run into', pal.lead[0] && pal.lead[1] && /chasing/.test(pal.lead[2]) && pal.lead[3] && pal.idle[0] && pal.idle[1] < 2, JSON.stringify([pal.lead, pal.idle]));
+    check('and nobody of it is left for a run, but in the film', pal.film && !pal.run[0] && !pal.run[1] && pal.run[2] && pal.run[3], JSON.stringify([pal.film, pal.run]));
     /* A CUP: the three of them one after another, one lost on the way, and
      * put down half way through and taken up again */
     const cup = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const kept = r.cups; const V = (t) => ({ total: t, line: 20, angle: 20, style: 20, points: 9000, best: 4000, topAngle: 0.9, topSpeed: 30, door: 2, fine: 0, bends: [], worst: null, run: t / 2, close: 20, copy: 15, spins: 0, hits: 0, grade: 'B' });

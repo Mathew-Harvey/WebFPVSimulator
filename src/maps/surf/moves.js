@@ -517,6 +517,9 @@ export const asks = () => ({
   /* sat out here from the start, and how much they are shouting for somebody */
   sat: false,
   hoot: 0,
+  /* a hand up at whoever has a lens on them, and which way they are, on the board */
+  hail: 0,
+  to: [1, 0, 0],
   /* somebody else than the next one, so that no two are ever the same */
   who: 0,
   /* where the figure is in the world, for limbs with nobody holding them */
@@ -540,6 +543,8 @@ export class Moves {
     this.ends = new Float64Array(24);
     this.loose = false;
     this.ready = false;
+    /* the arm that is waved, 0 the front one */
+    this.hand = 0;
     this.hang = 0;
     /* how long they have asked for what the board is not doing, s */
     this.vain = 0;
@@ -852,10 +857,41 @@ export class Moves {
         T[h + 2] = T[CHEST + 2] + z * c + x * n;
       }
     }
+    if (q.hail > 0.01) {
+      this.wave(q, t);
+    }
     /* hair goes with the wind of it, and flies on when the head stops */
     const still = this.sat;
     T[HAIR] = (0.1 * Math.sin(t * 7.3 + q.who) + clamp(q.fast, 0, 1) * 0.08) * (1 - 0.8 * still) - 0.42 * still;
     T[HAIR + 1] = 0.12 * (1 - 0.7 * still) * Math.sin(t * 5.1 + 2 * q.who) + clamp(d[TURN] * 0.09, -0.5, 0.5);
+  }
+
+  /*
+   * HELLO TO THE CAMERA: the head and the shoulders round to it, as far as the
+   * hips let them, and the arm on that side up and waved, over their head, where
+   * it is to be seen from.
+   */
+  wave(q, t) {
+    const k = q.hail;
+    const { sky, to } = q;
+    const about = Math.atan2(to[2], to[0]);
+    const turn = Math.atan2(Math.sin(about - T[HIPS]), Math.cos(about - T[HIPS]));
+    T[TURN] += (T[HIPS] + clamp(turn, -1.1, 1.1) - T[TURN]) * 0.55 * k;
+    for (let i = 0; i < 3; i += 1) {
+      T[LOOK + i] += (to[i] - T[LOOK + i]) * k;
+    }
+    /* across the way they are looking, level: what a wave is waved along */
+    const a = [sky[1] * to[2] - sky[2] * to[1], sky[2] * to[0] - sky[0] * to[2], sky[0] * to[1] - sky[1] * to[0]];
+    const swing = 0.34 * Math.sin(t * 10.5);
+    const h = 3 * this.hand;
+    const r = [0, 1, 2].map((i) => 0.95 * sky[i] + 0.3 * to[i] + swing * a[i]);
+    const l = 0.6 / (Math.hypot(...r) || 1);
+    for (let i = 0; i < 3; i += 1) {
+      T[HAND + h + i] += (T[CHEST + i] + 0.08 * to[i] + r[i] * l - T[HAND + h + i]) * k;
+      T[POINT + h + i] += (r[i] - T[POINT + h + i]) * k;
+      T[BACK + h + i] += (-to[i] - T[BACK + h + i]) * k;
+    }
+    T[SHUT + this.hand] *= 1 - k;
   }
 
   /*

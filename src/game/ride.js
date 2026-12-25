@@ -1258,7 +1258,8 @@ export class Ride {
     return {
       'ride-cam': f ? f.name : (this.camMode === 'chase' ? 'The bot quad' : 'Your helmet'),
       'ride-mode': MODE_NAMES[this.mode],
-      'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
+      /* as the set up page says it */
+      'ride-ghost': !this.prefs.ghost ? 'Nobody' : (this.rival ? this.rival.name : 'Your best run'),
       'ride-steady': this.steady ? 'On' : 'Off',
     };
   }

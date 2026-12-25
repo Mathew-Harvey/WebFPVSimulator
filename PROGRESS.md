@@ -86710,6 +86710,17 @@ over the same metres. And closing in evenly left a spike on the wide tracks, so 
 Latency: none. The lens is in the film, not in a run nor in flight; the trail's end is numbers at corners that were there
 already, with no triangle, draw or line of shader more, and one mesh less at Timber Hollow.
 
+## 2026-12-25 11:01Z, drift, Christmas round 23: company on a free drive
+
+What a player sees. Free drive has a new row, Company: Nobody, Rookie, Pro or Legend. Whoever it is stands on the line ahead of you and goes when you go. Follow and they lead, slide and all, and ease off till you are with them again. Get past and they chase you, with the mirror and the card changed over. Stop for donuts and they go round you. It pays on their door as a battle does, there is no clock and nobody wins, and the film has both cars in it.
+
+- `src/game/drift/drive.js`: `company`, `pair` (another car that this page drives, which is a battle or company) where it said battle and meant two cars, and `beside2`, which changes places after 0.8 s past and gives up to half the pace away over the sixty metres after the first twelve. It is the battle's rival in every other way: the same car, driver, manners and physics.
+- Measured with the check's pretend keys driver on Assisted: behind Rookie 0 to 42 m, Legend 9 to 61 m, and never lost. In a battle nothing of it is in use, so a battle is what it was.
+- Free drive said "0.5 km, from The whole lap" on a track with one stretch. The length alone now.
+- From high behind, a score landed on the car. It is under it now.
+- Latency: nothing for anybody who leaves it on Nobody, which it is until it is changed. With somebody it is what a battle draws and works out, one car more, by the player's own choice.
+- What went wrong: the pilots of a room were already called `mates` in there, and a rename took them along; found by looking at every line of it before it ran.
+
 ## 2026-12-25: achievements and leaderboard pages fit an upright phone
 
 Menus thread. From a track page on an upright phone, the Achievements page
@@ -86747,3 +86758,62 @@ room page with "Map, Ryusei Ring, Freestyle" on its card. From the games it
 now says "Track" (or "Wave" at the surf) and no "Freestyle"
 (src/ui/ui.js, src/net/together.js; rooms from the map picker are as
 before). Seen at 390x844. Latency: none (words on a menu).
+
+## 2026-12-25: the surf keeps "Track" in its rows
+
+Menus thread. The surf's set up page and pause both say "Track" ("Change
+track"), so its Leaderboard row and its room card say "Track" again, not
+"Wave" as earlier today. The track page's headline still says "Pick your
+wave". Latency: none.
+
+## 2026-12-25 Surf, round nine: filming with a quad, played as somebody new
+
+- **A surfer who sees you waves.** A lens that has kept within sixteen metres of a surfer for a second is looked round at
+  and waved at, once a wave (`hello` in src/maps/surf/surfers.js, `wave` in moves.js). It is in the picture for a hundred
+  points and "Hello, camera!". Only the riders out there do it, never a pilot's body or a friend's.
+- **A wipeout caught on film pays 150** ("What a wipeout!"). Nothing was said of the best thing there is to film.
+- **"Lost the shot" was said when the surfer had finished.** One who has gone home was not lost: "Got it all! Find the next
+  one". The judge (src/game/film.js) takes `fell` and `hail` off a pose, and a map whose poses have neither is as it was.
+- **The back of a wave scored.** Held behind the wave, looking at a wall of water with a surfer on the other side of it, a
+  quad made 2060 points in twenty seconds. The judge asks the map whether there is anything in the way (`setSight`); a lip
+  is looked through, so a barrel still counts. A bot's film is not asked: they never film from behind.
+- **A sheet of white paper stood along the crest from behind**, twelve metres of it with a ruled edge. It was the wind's
+  veil off the top (spray.js, the strips), solid down to its foot. Threads now, foot and all.
+- **The focus box was round the board's tail and not the surfer.** It goes by where they are drawn.
+- **The first flight's tip was written across the surfer.** With somebody in the picture for half a second it is gone.
+- `ride-monkey --end=1` only came to the results on the four free tracks: nobody had hands for the rest
+  (scripts/lib/runout.js). A track's game says whose they are now.
+
+What went wrong: the new list in the judge was made by `setCars`, which a bot's film never calls, so a round against bots
+stopped the simulator dead. A picture of one showed it, and check:driftroom sees it. The sheet of paper took three goes: the
+wake and then the sheet a turn throws were mended first on a guess. Hiding one thing at a time found it in one.
+
+Checked: check:surf 167 passed (four new), check:drift, driftroom, downhill, minigames surf and surffilm, ride-monkey
+surfbank and surfcannon. Not flown.
+
+Latency: nothing in the input path. While a surfer is in the picture the judge asks for nine heights of the sea, about a
+hundredth of a millisecond, sixteen times a second. The veil off a crest has a few sums more to a dot and is mostly not
+there. No draw added. Not timed on a GPU.
+
+## 2026-12-25: a new medal is stamped on the track page
+
+Menus thread. Coming back to a game's track page after winning a medal (or a
+better drift grade), the card and the big picture stamp it on, once
+(src/ui/trackpage.js; off with reduced motion). Checked: seeded Silver
+between two visits stamps, a third visit does not; minigames-check tracks
+all passed. Latency: none (a CSS transform on a menu).
+
+## 2026-12-25: GT's cup words and drift's "Company" in nine languages
+
+Menus thread. The GT thread's new cup lines (what wins it, the points gap,
+"As it stands...") and drift's "Company" row, with patterns for the ones that
+carry a name. Checked: lint:i18n ok (7646 strings, 687 patterns); run through
+tr() in German and Japanese. Latency: none (words).
+
+## 2026-12-25: the bike's pause says who is beside you as its set up does
+
+Menus thread. "Beside you" on the bike's pause read On or Off where the set
+up page reads Nobody, Your best run or a rider's name. It says the same now.
+The four pause menus were seen side by side mid run: same rows, same order.
+Checked: minigames-check ride all passed (the one expected string updated).
+Latency: none (a menu value).

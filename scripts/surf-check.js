@@ -2435,6 +2435,79 @@ console.log('how it is drawn');
   check('a whale is seen over the shoulder from the rope, at every spot', whales.every((q) => Number(q.split(' ')[1]) > 60) && !beside2 && close > 35, `${whales.join(', ')}, ${close.toFixed(0)} m at the nearest`);
   check('and a barrel spits, once they are out of it, and never in the way of them', spat.length > 5 && spat.every(([, n, l]) => n >= 12 && !l) && faced < 0.06 * spat.reduce((q, [, n]) => q + n, 0), `${spat.map(([id, n, l]) => `${id} ${n}${l ? ` (${l} of them early or late)` : ''}`).join(', ')}, ${faced} in the way`);
 
+  /*
+   * A CAMERA IS SEEN. A quad that has kept beside a surfer for a second is
+   * waved at, once a wave, and one that is thirty metres off is not. And what
+   * happens to them in the picture is on film: the wave of a hand, a fall, and
+   * a ride that is over is not a shot that was lost.
+   */
+  const waved = [];
+  let twice = 0;
+  let shouted = 0;
+  for (const id of ['surf', ...Object.keys(SPOTS)]) {
+    const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+    let n = 0;
+    for (const off of id === 'surf' ? [6, 30] : [6]) {
+      let t = 3 * B.period;
+      const E = { x: 0, y: 0, z: 0 };
+      const people = buildSurfers({ brk: B, spray: null, now: () => t, eye: () => E }, true);
+      people.self.on = false;
+      people.learn();
+      const was = new Map();
+      for (let i = 0; i < 60 * 40; i += 1, t += 1 / 60) {
+        const one = people.all.find((f, j) => j < people.SELF && f.on && f.state === 1);
+        if (one) {
+          E.x = one.x + off;
+          E.y = one.y + 2;
+          E.z = one.z;
+        }
+        people.frame(t);
+        people.all.forEach((f, j) => {
+          const up = j < people.SELF && f.hail > 0 && was.get(j) !== f.k;
+          if (up) {
+            was.set(j, f.k);
+            if (off === 6) n += 1;
+            else shouted += 1;
+          }
+          twice += j >= people.SELF && f && f.hail > 0 ? 1 : 0;
+        });
+      }
+    }
+    waved.push(`${id} ${n}`);
+  }
+  check('a surfer waves at a quad beside them, at every spot, and at none that is not', waved.every((q) => Number(q.split(' ')[1]) > 0) && !shouted && !twice, `${waved.join(', ')}, ${shouted} from thirty metres`);
+  {
+    const { FELL_POINTS, FILM_EVERY, Film, HAIL_POINTS } = await import('../src/game/film.js');
+    const shoot = (does, away, sees = null) => {
+      const f = new Film();
+      f.setSight(sees);
+      f.setLens(1, 1.78);
+      f.setCars([{ slot: 0, group: 0, height: 1.6, label: 'Tama' }]);
+      f.setGroups([{ name: 'Tama', size: 1 }]);
+      const cam = { x: -6, y: 1, z: 0, fx: away ? -1 : 1, fy: 0, fz: 0, ux: 0, uy: 1, uz: 0, rx: 0, ry: 0, rz: away ? -1 : 1, p: 0, q: 0, r: 0 };
+      const got = [];
+      for (let ms = 0; ms <= 9000; ms += FILM_EVERY) {
+        const p = { on: true, x: 0, y: 0, z: 0, hx: 1, hz: 0, slip: 0, fell: false, hail: false };
+        does(p, ms);
+        f.step(ms, cam, [p], false);
+        got.push(...(f.drainEvents() || []).filter((e) => e.type !== 'action'));
+      }
+      return { got, score: f.score };
+    };
+    const plain = shoot(() => {});
+    const fall = (p, ms) => { p.fell = ms > 4000 && ms < 6000; };
+    const wave = (p, ms) => { p.hail = ms > 4000 && ms < 5500; };
+    const fell = shoot(fall);
+    const hail = shoot(wave);
+    const missed = shoot((p, ms) => { fall(p, ms); wave(p, ms); }, true);
+    const gone = shoot((p, ms) => { p.on = ms < 5000; });
+    const only = (q, type) => q.got.length === 1 && q.got[0].type === type;
+    check('a fall and a wave of the hand are caught on film, once, by whoever has them in the picture', only(fell, 'fell') && only(hail, 'hail') && hail.got[0].name === 'Tama' && Math.abs(fell.score - plain.score - FELL_POINTS) < 1 && Math.abs(hail.score - plain.score - HAIL_POINTS) < 1 && !missed.got.length && !missed.score, `${(fell.score - plain.score).toFixed(0)} and ${(hail.score - plain.score).toFixed(0)} points`);
+    const wall = shoot((p, ms) => { fall(p, ms); wave(p, ms); }, false, () => false);
+    check('and nothing is filmed of somebody with the wave in the way', !wall.got.length && wall.score === 0);
+    check('and a ride that is over is not a shot that was lost', only(gone, 'lost') && gone.got[0].over === true);
+  }
+
   /* AND FROM ON THE BOARD, where the picture is a head and heads go round only
    * so fast: a board coming down tail first turned the lot about in one, and so
    * did a nose that went straight up a wall. */

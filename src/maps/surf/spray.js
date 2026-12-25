@@ -80,6 +80,11 @@ void main() {
     vec4 b = texture2D( uPat, vec2( h * 0.14 - vS.y * 1.7 + 0.3, z * mix( 0.29, 0.11, crest ) + 0.6 ) );
     float loud = texture2D( uPat, vec2( 0.13 - vS.y * 0.2, vP.x * 0.017 + s ) ).g;
     d = mix( a.b * 0.75 + b.b * 0.4 + 0.5 * loud - 0.3, a.a * 0.5 + b.a * 0.4 + b.b * 0.25 + 1.1 * loud - 0.78, crest ) - h - ( 1.0 - vS.z );
+    /* WHAT THE WIND TAKES IS THREADS, at its foot as at its end: solid down to
+     * the crest it had all of it one ruled edge, and from behind the wave that
+     * was a sheet of white paper stood along it (filmed with a quad, 2026-12-25) */
+    float foot = 1.0 - smoothstep( 0.0, 0.5, h + 0.7 * ( b.a - 0.5 ) );
+    d -= crest * ( 0.75 * foot + 0.55 * ( 1.0 - a.b ) * ( 1.0 - 0.6 * loud ) );
     if ( d < 0.0 ) discard;
     n = vec2( ( a.a - 0.5 ) * 1.4, b.a - 0.55 + 0.5 * h );
     knob = 0.3 * crest + 0.14;

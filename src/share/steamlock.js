@@ -35,7 +35,7 @@
 import { ALL_MAPS, lockedMap, mapById } from '../maps/registry.js';
 import { FREE, TRACKS } from '../maps/tracks.js';
 import { TRACKS_UNLOCKED, wishlistAllowed } from '../steam/edition.js';
-import { closePadRow, holdPadRow, openPadRow } from '../ui/padkeys.js';
+import { closePadRow, holdPadRow, openPadRow, pageShell } from '../ui/padkeys.js';
 import { STEAM_LABEL, openWishlist } from './patreon.js';
 
 const rowOf = (game, track) => (TRACKS[game] || []).find((t) => t.id === track || t.map === track) || null;
@@ -85,7 +85,7 @@ const WORDS = {
 
 const CSS = `
 .sl { position: fixed; inset: 0; z-index: 2147482000; display: grid; place-items: center; padding: 16px; background: rgba(20,18,31,.78); --i: #1d1a2b; }
-.sl-box { box-sizing: border-box; width: min(780px, 100%, calc((100vh - 250px) * 1.78)); min-width: min(100%, 440px); max-height: 100%; overflow: auto; color: var(--i); background: var(--cream, #fff6e0); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); zoom: var(--ui-k, 1); }
+.sl-box { animation: sl-in .18s cubic-bezier(.2, 1.2, .4, 1); box-sizing: border-box; width: min(780px, 100%, calc((100vh - 250px) * 1.78)); min-width: min(100%, 440px); max-height: 100%; overflow: auto; color: var(--i); background: var(--cream, #fff6e0); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); zoom: var(--ui-k, 1); }
 .sl-pic { position: relative; aspect-ratio: 16 / 9; background: #2b2740 center / cover; border-bottom: 5px solid var(--i); overflow: hidden; }
 .sl-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
 .sl-pic video.is-on { opacity: 1; }
@@ -104,7 +104,8 @@ const CSS = `
   .sl-pic { border-bottom: 0; border-right: 5px solid var(--i); align-self: stretch; aspect-ratio: auto; min-height: 200px; }
   .sl-say { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 14px; } .sl-say h2 { font-size: 26px; } .sl-say p { margin-top: 5px; font-size: 14px; } .sl-row { gap: 8px; margin-top: 8px; } .sl-row button { padding: 8px 12px; font-size: 15px; }
 }
-@media (prefers-reduced-motion: reduce) { .sl-pic video { transition: none; } }
+@keyframes sl-in { from { opacity: 0; transform: translateY(10px) scale(.94); } }
+@media (prefers-reduced-motion: reduce) { .sl-pic video { transition: none; } .sl-box { animation: none; } }
 `;
 
 const el = (tag, cls, text) => {
@@ -241,11 +242,13 @@ export function offer({ game, track, free = true } = {}) {
       row.append(b);
       return b;
     };
-    const go = put('is-go', STEAM_LABEL, () => openWishlist('track'));
+    /* It clicks as the other pages of the games do. */
+    const go = put('is-go', STEAM_LABEL, () => { pageShell.sound('select'); openWishlist('track'); });
     if (free && own) {
-      put('', `${words[2]} ${own.name}`, () => close('free'));
+      put('', `${words[2]} ${own.name}`, () => { pageShell.sound('select'); close('free'); });
     }
-    put('', 'Back', () => close(''));
+    const out = () => { pageShell.sound('back'); close(''); };
+    put('', 'Back', out);
     tell.append(el('h2', '', lent ? 'Drift the circuits' : t.name), el('p', '', lent ? 'Slide a drift car round the race circuits, bend by bend or the whole lap.' : t.line));
     if (all.length > 2) {
       tell.append(el('p', '', `Get webFPV on Steam and all ${all.length} ${words[1]} are yours.`));
@@ -257,7 +260,7 @@ export function offer({ game, track, free = true } = {}) {
     page.append(box);
     page.addEventListener('pointerdown', (e) => {
       if (e.target === page) {
-        close('');
+        out();
       }
     });
     /* It owns the keyboard while it is up, before anything under it hears:
@@ -270,9 +273,10 @@ export function offer({ game, track, free = true } = {}) {
       if (step) {
         e.preventDefault();
         keys[(at + step + keys.length) % keys.length].focus();
+        pageShell.sound('move');
       } else if (e.key === 'Escape' || e.key === 'Backspace') {
         e.preventDefault();
-        close('');
+        out();
       } else if ((e.key === 'Enter' || e.key === ' ') && at < 0) {
         e.preventDefault();
         go.focus();

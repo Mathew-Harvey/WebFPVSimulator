@@ -86315,3 +86315,9 @@ Checked: minigames-check gt all passed.
 - "New best lap" was the only one of the four without the amount. It reads "New best, -0.42" when there was a best before, as the bikes' does; the first ever stays "New best lap".
 
 Checked: minigames-check gt all passed (its film check failed once on the first run and passed on the next two, one of them without this change); lint:i18n. Latency: none.
+
+## 2026-12-25: the locked track's Steam page clicks and pops in
+
+- The offer a locked track opens was the one page of the games still silent and still appearing with no movement. Its moves, choices and Back sound as on the other pages, and the card pops in (off for reduced motion).
+
+Checked: check:steamlock all pass; walked with keys at 1280x720 and 390x844 (sounds counted: select, move, move, back). Latency: none, the offer is a menu page.

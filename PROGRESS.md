@@ -86950,3 +86950,136 @@ now asks four drivers a road, in turn in each car, and the bar is the same ten. 
 close to the bar, and a pretend driver on Manual does still hit something hard two or three times a run.
 
 Latency: one test a step of a rival's own reckoning, nothing drawn. No car's physics moved.
+
+## 2026-12-25, a radio rider's results went away half a second after they came up
+
+On the downhill a pushed pedal stick presses the lit button on the results, after 0.45 s, so a radio with no button to
+spare can use the page. It counted from the moment the page came up, and what a rider crossing the line has on their
+stick is the pedal: held on, it pressed "Ride again" and the time, the medals and the film were gone. The stick now has
+to be let go of first, and one push is one press. Added to the rideedges check, which failed on the old code (the
+results were gone, and every step after that) and passes now. Only the downhill has a pedal press: the other three
+games' results take a switch or a button.
+
+Checks: minigames-check --only=rideedges all passed with the fix, 9 failed without it.
+Latency: none, two assignments on the results page.
+
+## 2026-12-25, the downhill results on a phone, and drift's horn
+
+**Five buttons in one row on an upright phone.** Under "Ride again" the downhill's results kept five across, 53 px each,
+and in Russian the words ran out of them. Three across now, like the surf, GT and drift. Added to the ride check, which
+fails on the old style (every one of the five under 80 px) and passes now.
+
+**Horn**, the drift car's new key (the drift thread's `01189c80`), put in the nine languages ahead of its merge.
+
+Checks: minigames-check --only=ride all passed, lint:i18n ok. Latency: none.
+
+## 2026-12-25, and the same results on a phone held sideways
+
+"Ride again" broke into "Ride / agai" in Russian there: seven buttons in one line, none wide enough. Ride again and Film
+it now sit over the other five, as GT and drift do. Held by a second line in the ride check, which fails on the old style.
+
+Checks: minigames-check --only=ride all passed on the second run (the first had one unrelated wait, "W rolls it over the
+start", time out under load). Latency: none.
+
+## 2026-12-25, bikes: Christmas Day round 17, the middle of the picture
+
+**What you landed is called under the clock.** "Sent it!" with its points came up large across the middle on every
+landing, over the next bend and over the lesson that says to brake for it. While a run is on every word is beside the
+time now, smaller, on a phone too (`is-aside`, from `say()` in `src/game/ride.js`). The middle keeps the countdown and
+the finish. The rehearsal behind the set up page draws those sizes, so that the first one costs no more than the rest.
+**Woods across a valley are crowns.** They were noise laid flat on the hill, and on a slope seen from the other side that
+read as marble. Rows of rounded crowns now, light on top and dark at the foot, each row in front of the one above
+(`FAR` in `real/paint.js`), and one tone where they are too small to tell apart.
+**The wheel tracks curve.** Where they wander was read off the paint once a metre and they went in straight pieces with
+corners. It is four long waves (`land.js`).
+**A mountain two kilometres off showed the tile it is painted with**, a faint weave behind Edelweiss Park. The small read is
+turned and bent by the wide one, for nothing.
+
+What went wrong: the crowns took five tries. Noise by height was marble again, and one even row of them was fish scales:
+it is the uneven sizes and the patches of light that make it a wood. A hill seen along its side still streaks a little.
+
+Latency: none in the flight loop. By proxy, the far hills read the paint two times fewer a pixel and do some thirty plain
+sums more, and the trail reads it once less a corner. No graphics card here to time it.
+
+## 2026-12-25, GT: Christmas Day, the fourteenth and fifteenth lists
+
+The fourteenth, how rivals read a car that is not racing. Bad drivers were put in front of them over nine tracks, six races each:
+
+- **A car standing across the road was hit as if it were a point.** A slow car is as wide as it lies now (`lying()` in
+  src/game/gt/driver.js), and is judged by where the racing line goes past it. Hard knocks on one: 50 before, 1 after.
+- **Somebody coming the wrong way** was seen as a car in front that was slow. They ease off, take one side as a place on
+  the road and keep to it. 138 hard knocks before, 41 after: there is not always a side left.
+- **A queue at a stopped car was a row of stopped cars**, each gone round by the next. A car waiting is not stopped.
+- src/maps/gtring/film/gtardennes.js is filmed again (seed 13 as before); the other eight films come out byte for byte.
+
+The fifteenth:
+
+- **A lap to qualify**, the fourth choice of Starting grid (src/game/gt/quali.js). One flying lap against the times the rivals
+  will race with (`gridLap` in race.js), your place counted live; one that does not count gets one more go; then the race
+  from there. Begin again keeps the lap, a new race asks for a new one.
+- **Every lap on the results**, with the place over the line each time.
+- **A rival minds being driven into** (`cross()` in race.js, `sore` in driver.js), for a minute, when it was the player's
+  doing. The bold want the place back and shut every door; the others leave the inside open; and the car says which, once.
+  A player who does nothing but ram, five races on two tracks: 6.4 knocks a race, 6.8 before.
+
+What went wrong. The first rule for a car lying across the road took a crooked slow one just off the lights for one too, and a
+beginner on two keys was put against a wall by the car that braked beside them: only the full check on Mount Banksia saw
+it. `cross()` stopped a race with nobody driving at its first knock, which is every filmed race: running the films again
+found it, and a check has it now. And ride-monkey found an older one: Beside you, pressed on the pause over the garage before
+there was a race, stopped on the race there was not (list nine's). Every row of the pause was then pressed in the garage, at
+the lights, in a race, in qualifying and on the results.
+
+Checked: gt-check on all nine tracks (new parts `astray` and `sore`; the old driver fails `astray` on every one);
+minigames-check gt, gtshots, gtcup, gtquali (new), gttouch, gtload, gtwheel; together-shots gt; ride-monkey seeds 71 and
+72; the nine films run again and the same; lint:i18n, lint:preload. lint:shell has the same seven problems as before.
+`npm run verify` not run: no change to the plant, the ABI or the build. Not driven.
+
+Latency: in the drive, a rival near a car under walking pace asks which way it points, a few sums; nothing drawn more, and
+nothing in the input path. By reading and by the seeded race's own clock, not on a GPU.
+
+## 2026-12-25, the random tester's find: the pause over the GT garage
+
+A tester that presses random things went round all 36 tracks to the end of a run (`scripts/ride-monkey.js`, seed 41, 30 s each). 35 came through. On `gtreiho` the pause was opened over the garage, where there is no lap and no race, and changing "Beside you" there threw (`goal()` read `this.race.practice` of nothing). With the next medal's car picked already, opening that page threw by itself. `goal()` answers nothing when there is no race. The gt scene of `scripts/minigames-check.js` asks for the pause's words from the garage with that picked, and turns the row. Latency: none, one comparison on a lap, nothing in a quad's flight.
+
+## 2026-12-25, the surf's results on a phone held sideways
+
+"Surf again" was 86 px wide in Russian there and broke over two lines, beside the other six in one line. It is sized by
+its word now, the five behind it get the rest in a smaller face, and everything is one line. Held by the surf check in
+Russian words, which fails on the old style (86 px).
+
+Checks: minigames-check --only=surf all passed. Latency: none.
+
+## 2026-12-25, one layout for the four games' results on a phone held sideways
+
+Drift had the same squeeze as the surf ("Ride again" 86 px in Russian, two lines), and GT without a next step cut
+"Set up". The surf's own rules are now one rule in the sheet for all four: Ride again and Film it as wide as their words,
+the rest share what is left, smaller when there are five. The downhill's and GT's sheets are narrower, so theirs put
+Ride again and Film it over the other five, as GT already did with a next step beside them.
+
+Checks: minigames-check --only=ride,surf,gt,drive all passed (284), and every game measured in Russian at 844x390.
+Latency: none.
+
+## 2026-12-25, the bikes' results fit a phone again
+
+Five buttons in two rows (the menus' change of today, which made them readable) left the results 16 to 37 px taller than the
+glass at 844 x 390, 740 x 360, 390 x 844 and 360 x 640: `ridetouch` said so. On a phone on its side the splits are two
+columns, so all six show where the last was cut. Held up, the time and its badge share a line, and on the shortest
+phones the track's name goes, which is on the gate behind it. Latency: none, the results' styles only.
+
+## 2026-12-25, the set up pages on a phone held sideways, in long words
+
+GT's set up there had "Leave" off the edge of the sheet in Russian (five buttons beside "Race", each as wide as its word),
+and every game's "Assists" label was half under its minus button. Race now gives the five the room it can, they are
+smaller, and the label column is wider with a face that also holds in French, Russian and Portuguese, which had their own
+larger size. Held by a check in the gt scene with Russian words, which failed on the old style (Leave off, labels
+clipped) and passes now.
+
+Checks: minigames-check --only=gt all passed; the other three set up pages measured at 844x390 in Russian. Latency: none.
+
+## 2026-12-25, GT's qualifying and rival words in nine languages
+
+Ahead of the GT thread's merge: the lap to qualify (set up, on the road, pole, the start position with its time) and the
+two lines about a rival you have driven into. "On pole" added for the ghost's name, because "Pole" already means a gate
+pole in the catalogue (German "Stange"); the GT thread was asked to use it.
+
+Checks: lint:i18n ok (7668 strings), the lines translated in German and Japanese by the game's translator. Latency: none.

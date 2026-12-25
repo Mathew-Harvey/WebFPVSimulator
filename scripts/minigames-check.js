@@ -4859,7 +4859,7 @@ async function sceneSurfTouch() {
         /* the longest there is to say at once, in the middle of a wave, at the
          * sizes glass comes in: put up and measured in one go, by nobody's clock */
         const lie = [];
-        for (const [a, b] of [[360, 640], [390, 844], [820, 1180], [1024, 1366], [1180, 820], [667, 375], [740, 360], [844, 390]]) {
+        for (const [a, b] of [[360, 640], [390, 844], [820, 1180], [1024, 1366], [1180, 820], [667, 375], [740, 360], [320, 568], [568, 320], [844, 390]]) {
           await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: a, height: b, deviceScaleFactor: 1, mobile: true }, page.sessionId);
           await sleep(250);
           lie.push(...await ev(`${R} const H = r.hud; const was = [H.best, H.split, H.tip, H.note, H.words, H.cap].map((e) => [e, e.textContent, e.hidden]); const had = H.box.className; const off = H.learn.hidden; const out = [];

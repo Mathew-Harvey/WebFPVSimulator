@@ -3450,6 +3450,15 @@
         .surf-heat { flex-direction: column; gap: 6px; width: calc(100vw - 66px); bottom: 150px; padding: 8px 10px; }
         .surf-mark { display: flex; align-items: center; gap: 12px; } .surf-mark b { font-size: 40px; } .surf-mark span { margin: 0; } .surf-rows { min-width: 0; width: 100%; } .surf-heat > div:last-child { width: 100%; } .surf-made { max-width: none; }
       }
+      /* the smallest phones there are, and the ones set to show everything
+         bigger, are as wide as that: what is on the wave a sixth smaller, or a
+         thumb's button is on the speed and the lesson is on the score */
+      @media (pointer: coarse) and (max-width: 344px), (pointer: coarse) and (max-width: 639px) and (max-height: 344px) {
+        .surf-hud > :is(.ride-top, .surf-learn, .ride-tip, .surf-note, .surf-meter, .ride-gauge, .surf-heat), .surf-hud .ride-touch :is(.ride-t-pedal, .ride-t-brake, .ride-t-hop) { zoom: .84; }
+        .surf-hud { --ui-k: .84; } .surf-res .surf-rows > div { grid-template-columns: 14px minmax(48px, 1fr) repeat(3, 30px) 40px; padding: 0 6px; }
+      }
+      @media (pointer: coarse) and (max-width: 344px) { .surf-learn { top: 70px; } .surf-heat { width: calc(119vw - 66px); } .surf-meter { width: 90vw; } }
+      @media (pointer: coarse) and (max-width: 639px) and (max-height: 344px) { .surf-heat { max-width: calc(119vw - 268px); } .surf-learn { left: 14px; transform: rotate(-.6deg); max-width: calc(119vw - 348px); } .surf-hud:not(.is-over) .ride-flash { top: 238px; font-size: 21px; } .surf-hud .surf-res { width: calc(119vw - 130px); } .surf-meter { width: 38vw; } }
       /* ten splits down a short window push the buttons off it: two columns */
       @media (max-height: 760px) { .ride-done .ride-p-splits { columns: 2; column-gap: 24px; font-size: 12px; } .ride-p-splits div { break-inside: avoid; } }
       @media (max-height: 560px) { .ride-p-splits:not(.is-race) { display: none; } .ride-p-time { font-size: 48px; } }

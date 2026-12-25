@@ -88375,3 +88375,32 @@ the owner and not a fault.
 What went wrong: the odd film was found by a robot that ends a heat in a way no player does, and I nearly put it down to
 the robot. Two new checks (one in check:surf over 72 cut waves, 9 of which stopped it before; one in minigames-check).
 Latency: nothing in a frame; one look through the film so far at the start of a wave.
+
+## 2026-12-25, surf round nineteen: small screens, and a room's awkward moments
+
+Faults only. Found and mended, each with a check that was run on the old tree and fails there:
+
+- In a window 761 to 900 wide the word for the next wave lay on the corner of the marks. It stands in the corner, and the
+  marks stand over it.
+- On a phone 667 or 740 wide, held sideways, the names on the marks between waves were a letter each or were cut, beside a
+  wide slip ("Kaia's best wave"). The columns of figures are as wide as a figure now, and the names have what is left.
+- On the results of the same phone the fourth of four, who may be the player, was half under Add your flag and Post.
+- On the loading page of all four games "Step 2 of 3" was written over the end of a tip two lines long, on a phone held
+  upright. It has a line of its own under the tip on anything up to 820 wide (`src/ui/ridecover.js`).
+- On the smallest phones (320 by 568, which is also what a newer one set to show everything bigger is wide, and 568 by
+  320) Pop lay on the speed, Stall on the meter and the lesson on the score. What is on the wave and its pages are a sixth
+  smaller there and nowhere else.
+
+Looked at and nothing found: two whole heats from the title page on a phone each way up, with the World list, the manga
+page and the film between them; whole heats at 3840 by 2160, 3440 by 1440, 2560 by 1440, 2560 by 1080, 1024 by 768, 900 by
+1440 and on a tablet; and a room of three on the page a stranger has: a round that starts while Set up is open, the host
+stopping and starting it in the middle of a wave, the friend whose camera is being looked through leaving, then the host
+leaving. The heat starts over when it should, goes on when it should, and ends alone with the right marks.
+
+Seen and left alone: for a fifth of a second the lens goes through white water behind a rival who has come out of a wave
+(it is eased through on purpose, where a cut was worse); and on a phone 568 by 320 the page to pick a wave runs off the
+right, which is the menus' page and not this one's.
+
+What went wrong: the check for the loading page passed on the old tree at first, because it put the class on and not the
+page's own styles, which come and go with it. It asks `dressLoading` for the page now.
+Latency: style sheet only, nothing in a frame.

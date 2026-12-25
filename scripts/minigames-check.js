@@ -4457,10 +4457,9 @@ async function sceneSurf() {
   const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1', seed: [PAD_SEED] });
   const { ev, until } = asks(page);
   const hit = async (i) => {
-    const set = (on) => ev(`const b = window.__pad.buttons[${i}]; b.pressed = ${on}; b.value = ${on ? 1 : 0}; window.__pad.timestamp += 1; return new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => k(1)))));`);
-    await set(false);
-    await set(true);
-    await set(false);
+    /* down, a frame or two and up in one go: held while the answer came back,
+     * a busy machine's five frames were a button held, and one step was two */
+    await ev(`const b = window.__pad.buttons[${i}]; const set = async (on) => { b.pressed = on; b.value = on ? 1 : 0; window.__pad.timestamp += 1; for (let n = 0; n < 2; n += 1) { await new Promise((k) => requestAnimationFrame(k)); } }; await set(false); await set(true); await set(false); return 1;`);
   };
   const R = 'const r = window.__ride();';
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
@@ -6612,6 +6611,9 @@ async function sceneHands(map, card, verb) {
   const S = 'window.__ui.screen';
   try {
     await until("return Boolean(window.__shellReady && window.__ui.onGate())", 120000);
+    /* a machine this slow is offered a smaller picture in the pause, a row of
+     * its own between two that are counted here */
+    await ev("Object.defineProperty(window.__ui, 'perfOffer', { get: () => null, set() {} }); return 1;");
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 8000);
     await sleep(900);
@@ -7787,6 +7789,51 @@ async function sceneWords() {
     }
   } finally {
     await page.close();
+  }
+  console.log('words: a long word on a phone stays inside its tile and its button, and is whole');
+  /* the words of each thing against the edges of it */
+  const OUT = (sel) => `return [...document.querySelectorAll('${sel}')].filter((e) => e.offsetParent).flatMap((e) => {
+    const box = (e.closest('button') || e).getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(e);
+    return [...r.getClientRects()].some((t) => t.right > box.right + 3 || t.left < box.left - 3) ? [e.textContent.trim()] : [];
+  });`;
+  for (const [lang, width, height] of [['de', 390, 844], ['ru', 390, 844], ['es', 844, 390]]) {
+    const p = await openPage({ root: ROOT, width, height, url: `/index.html?unlock=1&edition=steam&lang=${lang}` });
+    const q = asks(p);
+    try {
+      await q.until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+      await q.ev("window.__ui.act('gate-games'); return 1;");
+      await sleep(600);
+      await q.ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
+      await q.until("return Boolean(document.querySelector('.tp-page .tp-card > b'));", 60000);
+      await sleep(1200);
+      if (lang !== 'es') {
+        const tiles = await q.ev(OUT('.tp-page .tp-card > b'));
+        check(`the tracks' names are inside their tiles (${lang})`, tiles.length === 0, tiles.join(', '));
+      }
+      if (lang !== 'de') {
+        await q.ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+        await q.until("return Boolean(document.querySelector('.gs.is-setup .gs-go'));", 150000);
+        await sleep(1200);
+        await q.ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+        await sleep(8000);
+      }
+      if (lang === 'ru') {
+        await q.ev('window.__ride().finish(); return 1;');
+        await q.until("return Boolean(document.querySelector('.gs-foot.is-results'));", 60000);
+        await sleep(1200);
+        const out = await q.ev(OUT('.gs-foot.is-results button'));
+        check('the buttons under the results keep their words (ru)', out.length === 0, out.join(', '));
+      }
+      if (lang === 'es') {
+        await p.tap('Escape');
+        await q.until("return window.__ui.screen === 'paused';", 15000);
+        await sleep(800);
+        const cut = await q.ev("return [...document.querySelectorAll('.screen-paused .row-value')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.textContent);");
+        check('the pause\'s answers are whole on a phone held sideways (es)', cut.length === 0, cut.join(', '));
+      }
+    } finally {
+      await p.close();
+    }
   }
 }
 

@@ -111,6 +111,8 @@ const CSS = `
 .gs-acts button { min-height: 44px; padding: 8px 6px; font: 900 15px/1.1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); cursor: pointer; }
 .gs-acts button.gs-go { grid-column: 1 / -1; min-height: 56px; font: 900 italic 24px/1 var(--ui-font); background: var(--amber); border-width: 4px; }
 .gs-acts + .gs-acts { margin-top: 10px; }
+/* said over every width's own columns, a game's own among them */
+.gs .gs-foot.is-results.is-results .gs-acts.gs-more.is-two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gs-acts button { position: relative; } .gs-acts .sl-slip { position: absolute; right: -8px; top: -13px; padding: 3px 6px; border-width: 2px; font-size: 11px; transform: rotate(4deg); }
 .gs button:hover { background: var(--sakura); }
 .gs button:focus { outline: none; }
@@ -363,21 +365,46 @@ export function resultActs(panel, {
   leave.hidden = !pageShell.leave;
   const foot = make('div', 'gs-foot is-results');
   foot.append(first, more);
+  /* Four in a row is narrower than a long word on an upright phone (Russian
+   * for Set up ran out over its button): there they go two and two. */
+  const roomFor = () => {
+    if (!foot.isConnected) {
+      window.removeEventListener('resize', roomFor);
+      return;
+    }
+    more.classList.remove('is-two-up');
+    /* by where the letters are: a word centred on its button spills out of
+     * both sides of it, which the button's own width does not say */
+    const spills = (b) => {
+      const box = b.getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(b);
+      return [...words.getClientRects()].some((r) => r.right > box.right + 1 || r.left < box.left - 1);
+    };
+    if ([...more.querySelectorAll('button')].some((b) => !b.hidden && spills(b))) {
+      more.classList.add('is-two-up');
+    }
+  };
   return {
     foot,
-    open: () => openPadRow(panel, {
-      cls: 'is-pick',
-      pedal,
-      first: again,
-      keys,
-      back: () => {
-        if (litNow() === leave) {
-          leave.click();
-        } else {
-          lightNow(leave);
-        }
-      },
-    }),
+    open: () => {
+      openPadRow(panel, {
+        cls: 'is-pick',
+        pedal,
+        first: again,
+        keys,
+        back: () => {
+          if (litNow() === leave) {
+            leave.click();
+          } else {
+            lightNow(leave);
+          }
+        },
+      });
+      /* measured once the page's translator has had it */
+      requestAnimationFrame(roomFor);
+      window.addEventListener('resize', roomFor);
+    },
   };
 }
 

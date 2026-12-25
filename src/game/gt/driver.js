@@ -93,6 +93,16 @@ const MUST = 0.983;
 const HOLD = 0.972;
 /* m/s over what it should be doing that a lifted foot is enough for. */
 const LIFTED = 0.47;
+/* A foot is not a switch. Told thirty times a second how fast it may go behind
+ * somebody, it was on the brake and off it and on it again up to forty eight
+ * times a minute, and a whole pack's lamps with it. So it stays down for DOWN
+ * seconds, with LIGHT of the pedal if there is no need of more, and once up
+ * for UP seconds it waits for DABBED m/s behind somebody, and for less than
+ * that where it is the road that asks. */
+const DOWN = 0.5;
+const UP = 0.4;
+const LIGHT = 0.04;
+const DABBED = 1.5;
 /* The slip angle the throttle starts to come up at, radians, and how far past
  * its peak the back axle may go under brakes. */
 const SLIDE = 0.055;
@@ -329,6 +339,8 @@ export class Driver {
     this.passSide = 0;
     this.rest = 0;
     this.spare = 0;
+    this.downT = 0;
+    this.upT = 0;
     /* the bend it has made its one move for, and the one it is letting the one
      * in front get wrong */
     this.held = -1;
@@ -1127,7 +1139,8 @@ export class Driver {
     const used = Math.min(0.97, Math.max(Math.abs(car.accY), Math.abs(need)) / (hold * HOLD));
     this.used = used;
     let brk = 0;
-    if (err < -LIFTED) {
+    const down = input.brake > 0.02;
+    if (err < (down ? 0 : (this.upT > 0 ? -(this.limit <= target ? DABBED : LIFTED * 1.7) : -LIFTED))) {
       /* the foot goes down for what the road ahead asks to be shed, and a
        * little more or less for being quicker or slower than that */
       const drop = Math.max(0, (V[(i + lead) % n] - V[(i + lead + 3) % n]) / (3 * R.step)) * v * this.edge;
@@ -1136,6 +1149,18 @@ export class Driver {
       const most = (hold * s.stopX * Math.sqrt(1 - used * used)) / pedal;
       brk = clamp((drop * 0.9 - air) / pedal + (-LIFTED - err) * 0.2, 0, Math.min(1, most));
       thr = 0;
+    }
+    if (brk > 0) {
+      this.downT = down ? this.downT - dt : DOWN;
+      this.upT = UP;
+      brk = Math.max(brk, LIGHT);
+    } else if (this.downT > 0 && err < 0.8) {
+      this.downT -= dt;
+      brk = LIGHT;
+      thr = 0;
+    } else {
+      this.downT = 0;
+      this.upT -= dt;
     }
     /* a right foot: less of it while the car is turning, or sliding */
     const slide = Math.abs(car.slip);
@@ -1157,7 +1182,12 @@ export class Driver {
     /* how much of its foot is kept back for whoever is in front */
     const free = V[(i + lead) % n] * e - v > 1 && this.limit < v + 1 && brk === 0 ? 1 - thr : 0;
     this.spare += (free - this.spare) * Math.min(1, dt * 2);
-    input.throttle += clamp(thr - input.throttle, -14 * dt, 7 * dt);
+    /* (behind somebody the right foot follows too, and does not twitch) */
+    if (brk === 0 && this.limit <= target) {
+      input.throttle += (thr - input.throttle) * Math.min(1, dt * 9);
+    } else {
+      input.throttle += clamp(thr - input.throttle, -14 * dt, 7 * dt);
+    }
     input.brake += clamp(brk - input.brake, -7.4 * dt, 7.4 * dt);
     if (this.snap > 0 && v > 12) {
       /* on the way out, on more gas than the back of it holds, with nothing

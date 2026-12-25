@@ -476,7 +476,8 @@ export class DrawnCar {
       }
     }
     const u = this.material.userData.car;
-    u.uBrake.value = clamp(p[16] * 3, 0, 1);
+    /* (the lamp of a real one is a switch: lit by a toe on the pedal) */
+    u.uBrake.value = clamp(p[16] * 12, 0, 1);
     u.uHot.value = p[25];
   }
 
@@ -523,7 +524,7 @@ export class DrawnCar {
     }
     this.wheels.instanceMatrix.needsUpdate = true;
     const u = this.material.userData.car;
-    u.uBrake.value = clamp(p[16] * 3, 0, 1);
+    u.uBrake.value = clamp(p[16] * 12, 0, 1);
     u.uHot.value = p[25];
   }
 

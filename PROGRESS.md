@@ -85700,6 +85700,26 @@ Also: the lens inside the barrel for the manga page is tighter, so the surfer is
 
 **Checks.** check:surf 151 of 151; minigames-check surf, surffilm and surftouch; ride-monkey on surf; lint:frame, preload, boot and i18n. Not run: `npm run verify`, nothing here touches the plant. Not flown.
 
+## 2026-12-25 06:40Z, drift, Christmas round 9: donuts
+
+What Mat would try within the first minute of free drive, and could not do.
+
+- `src/game/drift/donut.js`: nearly stopped, gas, all of the steering and the hand brake, and the car goes round and
+  round; ease the stick and it opens out; let the gas go and it stops. Only in free drive (a run has no use for it) and
+  only offered where the road is wide enough. The turns are counted, "Donut x3", and the best is kept.
+- The chase lens stands still for one and looks at the middle of the ring (`cams.js`, `spinning`): going round with the
+  car it was a picture of a car standing still in a storm.
+- `src/game/drift/win.js`: a battle won is ten seconds of the same behind the results, driven by the same hands on the
+  same road, with the rival parked and looking on, and then the best slide as before. It is not of the run, so it is not
+  in the run's film. A road finds its own place for it, near the line; Yamagiri's six metres have none and show the slide.
+- Went wrong: the first one on a mountain road put its nose in the rail and sat there spinning its wheels for as long as
+  the gas was held. It is given up after 1.6 s now, and not offered there. The first try at the winner's lens hung on
+  how drive.js finds its cars, which nothing in Node can load, so the car is asked for (`spare`, `posed`) and
+  `check:swing` can drive it on all eight roads.
+- Checked: check:swing 16 passed, lint:preload, lint:i18n, no undefined names. The browser scenes are in the next entry.
+- LATENCY: no change in a run. In free drive one branch a step. Behind the results the winner's three seconds of run up
+  are 3 to 10 ms of steps once, 62 the very first time, measured in Node, with nobody driving.
+
 ## 2026-12-25: a film closed from a pad at its end stopped the game
 
 - Walking the results with a pad: B on the "Cut!" card of the bikes' or the surf's film, or of drift's, put up "The game stopped. Something in it broke". The press is heard inside the film screen's own frame, which takes the screen down, and the line after it asked that screen whether the film had run out. All three ask whether it is still there first. GT and the reel were never in it.
@@ -85712,3 +85732,5 @@ Checked: minigames-check --only=film, with a new step that lets a ride's film ru
 - Added ahead of their code joining: the 24 short lines drift's four rivals say in a battle, each kept in its character, and GT's "Catching {0}" and "{0} is catching you".
 
 Checked: lint:i18n (7537 strings, 663 patterns); the two GT patterns and two of the battle lines looked up in German, Japanese, Russian and Chinese. Not read by a native speaker. Latency: none.
+- Joined with the release and GT branches at 06:45Z and checked in the browser on that tree: minigames-check drive (81), drivetouch (19) and
+  anywhere (38), together-shots drive, ride-monkey on Hoshizaka seeds 41 and 42, all passed. verify not run: no quad physics here.

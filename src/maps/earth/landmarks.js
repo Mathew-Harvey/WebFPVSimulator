@@ -594,7 +594,7 @@ export function landmarksNear(world, box) {
   return marksOf(world).filter((m) => m.c[0] + m.wide > box[0] && m.c[0] - m.wide < box[2] && m.c[1] + m.wide > box[1] && m.c[1] - m.wide < box[3]);
 }
 
-/* Is a line, or a building's outline, part of a great bridge built here? */
+/* Is a building's outline part of a great bridge built here? */
 export function onSpan(marks, line) {
   return marks.some(({ span, o }) => {
     if (!span) {
@@ -609,6 +609,56 @@ export function onSpan(marks, line) {
     });
     return along.length > 0 && along.every((p) => Math.abs((p[1] - a[1]) * u[0] - (p[0] - a[0]) * u[1]) < o.wide / 2 + 22);
   });
+}
+
+/*
+ * What of a bridge's line is not part of a great one built here: pieces,
+ * each { line, ends }. An end where it meets the great deck is { deck }, the
+ * metres over the sea it has to be at, or the approach would come down to
+ * the water beside a deck that stops in the air.
+ */
+export function offSpan(marks, line, ends) {
+  let left = [{ line, ends }];
+  for (const { span, o } of marks) {
+    if (!span) {
+      continue;
+    }
+    const [a, b] = span;
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+    const side = o.side ?? d * 0.35;
+    const [lo, hi] = [-side + 1, d + side - 1];
+    const s = (p) => (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
+    const on = (p) => s(p) > lo && s(p) < hi && Math.abs((p[1] - a[1]) * u[0] - (p[0] - a[0]) * u[1]) < o.wide / 2 + 26;
+    left = left.flatMap((piece) => {
+      const out = [];
+      let run = null;
+      for (let i = 0; i + 1 < piece.line.length; i += 1) {
+        const [p, q] = [piece.line[i], piece.line[i + 1]];
+        const at = (t) => (t <= 0 ? p : t >= 1 ? q : [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+        const cuts = [0, ...[lo, hi].map((v) => (v - s(p)) / (s(q) - s(p) || 1e-9)).filter((t) => t > 1e-4 && t < 1 - 1e-4).sort((x, y) => x - y), 1];
+        for (let k = 0; k + 1 < cuts.length; k += 1) {
+          const [m, n] = [at(cuts[k]), at(cuts[k + 1])];
+          if (on(at((cuts[k] + cuts[k + 1]) / 2))) {
+            if (run) {
+              run.ends[1] = { deck: o.deck };
+            }
+            run = null;
+          } else if (run) {
+            run.line.push(n);
+          } else {
+            run = { line: [m, n], ends: [i || k ? { deck: o.deck } : piece.ends[0], ''] };
+            out.push(run);
+          }
+        }
+      }
+      if (run) {
+        run.ends[1] = piece.ends[1];
+      }
+      return out;
+    });
+  }
+  return left;
 }
 
 /* All of them in a world's own frame, worked out once. */

@@ -37,7 +37,7 @@ function rise(world, b) {
   }
   const long = run[run.length - 1];
   const lift = LIFT * Math.max(1, b.over);
-  const end = (p, kind) => world.ground(...p) + (kind === 'cut' ? CUT : kind === 'join' ? lift : 0.12);
+  const end = (p, kind) => (kind.deck ? kind.deck - world.sea : world.ground(...p) + (kind === 'cut' ? CUT : kind === 'join' ? lift : 0.12));
   const [h0, h1] = [end(b.line[0], b.ends[0]), end(b.line[b.line.length - 1], b.ends[1])];
   const spot = (s) => {
     let i = 1;

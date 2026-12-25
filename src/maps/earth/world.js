@@ -34,7 +34,7 @@ import { settle } from './yards.js';
 import { regionOf } from './books.js';
 import { climateOf } from './climate.js';
 import { seeded } from './styles.js';
-import { marksOf, onSpan } from './landmarks.js';
+import { marksOf, offSpan, onSpan } from './landmarks.js';
 
 const RAD = Math.PI / 180;
 /* A leaf of the world: the smallest square, and how many times it doubles. */
@@ -391,9 +391,8 @@ export class World {
       if (line.length < 2) {
         continue;
       }
-      const known = onSpan(marks, line);
-      if (!known) {
-        T.bridges.push({ ...o, line, ends: r.ends, box: grown(boxOf(line), o.w / 2 + 2) });
+      for (const p of offSpan(marks, line, r.ends)) {
+        T.bridges.push({ ...o, line: p.line, ends: p.ends, box: grown(boxOf(p.line), o.w / 2 + 2) });
       }
     }
     return true;

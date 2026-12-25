@@ -6908,7 +6908,11 @@ async function sceneTracks() {
       /* locked: looked at, offered, and let go of */
       await press(ev, 'mg-gtring');
       await up(at);
+      const moving = "[...document.querySelectorAll('.tp-pic img, .tp-pic h3')].map((e) => e.getAnimations().length).join()";
+      const came = await ev(`return ${moving};`);
       await page.tap('ArrowRight');
+      /* the next track settles in: its name at once, its picture as it loads */
+      check('the next track arrives, where the first came with the page', came === '0,0' && await until(`return ${moving} === '1,1';`, 2000) && await until(`return ${moving} === '0,0';`, 3000), came);
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
       const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);

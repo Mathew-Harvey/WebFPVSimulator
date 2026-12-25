@@ -32,7 +32,11 @@ import { Banter, SAID } from '../src/game/drift/banter.js';
 import { DriftBot, planOf } from '../src/game/drift/bot.js';
 import { bodied, newHit } from '../src/game/drift/contact.js';
 import { Donut } from '../src/game/drift/donut.js';
+import { Felt } from '../src/game/drift/felt.js';
 import { Help, eased } from '../src/game/drift/help.js';
+import {
+  RAINBOW, SMOKES, dyeOf, rivalDye, saidOf, toldOf,
+} from '../src/game/drift/smokes.js';
 import { Win } from '../src/game/drift/win.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
 import { circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
@@ -453,6 +457,55 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
   run1(9000, true, 0, 40, 1);
   say(early === 0 && heard.join() === 'Boo!,Too late, even for me.,I will get you in the next bend!', `a rival talks, each thing once and with a rest between: ${heard.join(' ')}`);
   say(SAID.length === 24 && new Set(SAID).size === 24 && SAID.every((l) => l.length < 36), 'and every line is short enough to read at speed');
+}
+
+/* a room is told the colour of the smoke in numbers it already passes on
+ * (../src/game/drift/smokes.js), and a rival never has the driver's own */
+{
+  let same = true;
+  for (let smoke = 0; smoke < SMOKES.length; smoke += 1) {
+    for (const [best, last, part, aided] of [[71.4, 64, 0, false], [100, 3, 7, true], [-1, -1, 0, true]]) {
+      const m = saidOf(best, last, part, aided, smoke);
+      const t = toldOf(m);
+      const ran = best >= 0;
+      same = same && m.length <= 3 && m.every((q) => Number.isInteger(q) && q >= 0 && q <= 1000)
+        && t.smoke === smoke && t.best === (ran ? Math.round(best) : -1) && t.part === (ran ? part : -1) && t.aided === (ran && aided);
+    }
+  }
+  const hues = [0, 650, 1300, 1950].map((t) => ({ ...dyeOf(RAINBOW, t) }));
+  say(new Set(hues.map((h) => `${h.r.toFixed(1)} ${h.g.toFixed(1)} ${h.b.toFixed(1)}`)).size === 4 && hues.every((h) => Math.max(h.r, h.g, h.b) <= 1 && Math.min(h.r, h.g, h.b) > 0.3), 'rainbow smoke goes round the colours, and none of it is dark');
+  const own = SMOKES.every((q, smoke) => [1, 2].every((k) => rivalDye(k, smoke) && rivalDye(k, smoke) !== q[2]));
+  say(same && saidOf(-1, -1, 0, false, 0).length === 0 && toldOf(undefined).smoke === 0 && own, 'the colour of your smoke reaches the friends in a room, and no rival comes in it');
+}
+
+/* what a pad's shake says (../src/game/drift/felt.js): nothing while the tyres
+ * have hold, a thump as the tail goes and as it comes back, more the deeper it
+ * is, and most when it is on its way round */
+{
+  const car = { slip: 0, speed: 15, gear: 2, wheels: [true, true, false, false].map((front) => ({ front, slipR: 0.02, rough: 0 })) };
+  const F = new Felt();
+  const at0 = (slip, n = 1, paint = false) => {
+    let f = null;
+    let thumps = 0;
+    for (let i = 0; i < n; i += 1) {
+      car.slip = slip;
+      f = F.step(0.05, car, 0.8, 0, paint);
+      thumps += f.thump ? 1 : 0;
+    }
+    return { all: f.strong + f.weak + f.left + f.right, thumps };
+  };
+  const still = at0(0.06, 20);
+  const go = at0(0.4, 10);
+  const deep = at0(0.8, 10);
+  const purr = at0(0.8, 10, true);
+  let round = 0;
+  for (let a = 0.8; a < 1.4; a += 0.12) {
+    round = Math.max(round, at0(a).all);
+  }
+  at0(0.6, 5);
+  const home = at0(0.05, 10);
+  say(still.all === 0 && go.thumps === 1 && home.thumps === 1 && home.all === 0 && go.all > 0 && deep.all > go.all * 2 && purr.all > deep.all && round > purr.all * 2,
+    `a pad says what changes: still ${still.all}, a slide ${go.all.toFixed(2)}, a deep one ${deep.all.toFixed(2)}, over the paint ${purr.all.toFixed(2)}, on its way round ${round.toFixed(2)}`);
 }
 console.log(`\n${run - bad} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

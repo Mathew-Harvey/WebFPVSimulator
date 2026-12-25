@@ -235,6 +235,7 @@ export function press(text, act, cls = '') {
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     b.blur();
+    pageShell.sound('select');
     act();
   });
   return b;
@@ -719,6 +720,7 @@ export class SetupSheet {
     if (this.s.rows[i].rest) {
       return;
     }
+    pageShell.sound('adjust');
     if (this.turned) {
       this.turned();
     }
@@ -752,6 +754,7 @@ export class SetupSheet {
           this.at = (this.at + (down ? 1 : this.n - 1)) % this.n;
         } while (!this.shown(this.at));
       }
+      pageShell.sound('move');
       this.draw();
       const on = this.el.querySelector('.gs-row.is-on, button.is-on');
       if (on) {
@@ -762,16 +765,19 @@ export class SetupSheet {
         this.turn(this.at, right ? 1 : -1);
       } else {
         this.at = Math.max(g, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
+        pageShell.sound('move');
         this.draw();
       }
     } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {
       const row = this.s.rows[this.at];
+      pageShell.sound('select');
       if (row && row.open) {
         row.open();
       } else {
         (this.at > g ? this.s.more[this.at - g - 1] : this.s.go).act();
       }
     } else if (code === 'Escape') {
+      pageShell.sound('back');
       if (this.listing) {
         this.turnOver(false);
         return true;

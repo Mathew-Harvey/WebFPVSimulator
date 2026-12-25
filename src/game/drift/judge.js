@@ -109,6 +109,8 @@ export class Judge {
     /* backing up: from reverse being taken until it rolls forwards again */
     this.backing = false;
     this.open = -1;
+    /* the tail is over a zone's paint, in a slide (./felt.js) */
+    this.paint = false;
     /* the boxes down a straight (`sways`): the one it is over and how much of
      * it was met, and how many were in a row, and since where */
     this.box = -1;
@@ -324,6 +326,7 @@ export class Judge {
     const along = !this.backing && car.vx * on.hx + car.vz * on.hz > -0.5;
     const hl = car.spec.length / 2;
     const hw = car.spec.width / 2;
+    this.paint = false;
     for (let i = 0; i < C.marks.length; i += 1) {
       const m = C.marks[i];
       if (m.kind === 'clip') {
@@ -372,6 +375,7 @@ export class Judge {
           const tail = on.d - sx * hl * 0.8;
           const deep = clamp(1 - (Math.abs(tail - m.d) - m.wide / 2 - 0.2) / 2.2, 0, 1);
           this.now[i] += (dt * Math.max(1, car.speed) / m.len) * deep * (a > SLIDE ? 1 : 0.2);
+          this.paint = this.paint || (deep > 0.6 && a > SLIDE);
         } else if (this.met[i] === 1) {
           this.close(i, clamp(this.now[i] * 1.15, 0, 1));
         }

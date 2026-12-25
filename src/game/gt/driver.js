@@ -318,7 +318,23 @@ export function revsFor(car, much) {
 }
 
 /* Standing on the road, and not only slow to get off the grid. */
-const stopped = (c) => (c.speed < 1.2 && (c.still || 0) > 1.5) || (c.speed < 2.5 && (c.still || 0) > 4);
+const stopped = (c) => !(c.bot && c.bot.queue) && ((c.speed < 1.2 && (c.still || 0) > 1.5) || (c.speed < 2.5 && (c.still || 0) > 4));
+
+/* How much more of the road one that is standing takes for the way it lies:
+ * across it, a car is its length wide and not its width. The rivals left it
+ * the width of one that points down the road, so whoever's line went by half
+ * a metre clear of that was into the end of it at full speed. */
+const LIES = 1.35;
+const lying = (c) => {
+  if (c.speed > 8) {
+    return 0;
+  }
+  const R = ring();
+  const j = c.at.i;
+  const more = 2.45 * Math.abs(c.hz * R.hx[j] - c.hx * R.hz[j]) + Math.abs(c.hx * R.hx[j] + c.hz * R.hz[j]) - 1;
+  /* (and a corner of a car is worse to find than a side of one) */
+  return more * LIES;
+};
 
 export class Driver {
   constructor(spec, who, pace, seed, wits = 0.6) {
@@ -348,6 +364,12 @@ export class Driver {
     /* where across the road it is heading for: off the line, metres */
     this.want = 0;
     this.off = 0;
+    this.shy = null;
+    this.shySide = 0;
+    this.shyD = 0;
+    this.shyWas = null;
+    this.jam = 0;
+    this.queue = false;
     this.phase = this.rand() * 6.28;
     this.clock = 0;
     /* a good few corners and a bad few: where its form is, where it is going,
@@ -652,11 +674,21 @@ export class Driver {
     let limit = 999;
     let onL = 0;
     let onR = 0;
+    /* and whoever is coming the other way, round after a spin or for the fun
+     * of it. All that was read of them was how fast, and at eighteen metres a
+     * second towards this one that was somebody driving off */
+    let coming = null;
+    let gapC = 190;
     for (const c of cars) {
       if (c === me || !c.on) {
         continue;
       }
       let g = wrap(c.s - me.s, L);
+      if (g > 4 && g < gapC && c.speed > 3 && c.vx * R.hx[c.at.i] + c.vz * R.hz[c.at.i] < -3) {
+        coming = c;
+        gapC = g;
+        continue;
+      }
       if (g < 40 && g > -26) {
         /* metres round the lap are shorter than metres on the inside of a
          * bend, and a car is as long there as anywhere: inside a hairpin of
@@ -672,6 +704,7 @@ export class Driver {
        * not where this car is across the road now */
       const slow = c.speed < 12 && g > 12;
       const across = c.d - (slow ? clamp(this.line((i + Math.round(g / R.step)) % R.n) + this.off, -room, room) : me.d);
+      const lies = lying(c);
       const his = c.bot ? c.bot.lane : 0;
       const apart = this.lane !== 0 && his === -this.lane && this.laneAt !== null && c.bot.laneAt !== null && across * his > 1.9;
       /* beside, and for a moment before and after: longer when the two are
@@ -720,10 +753,15 @@ export class Driver {
       if (g > 0) {
         /* (coming up on one fast, half beside it is behind it, unless this one
          * is on its way by) */
-        let mine = Math.abs(across) < (dv > 4 && g > 6 && c.speed > 12 && !(this.pass > 0 && c === this.target) ? 3.1 : 2.15) || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
+        let mine = Math.abs(across) < (dv > 4 && g > 6 && c.speed > 12 && !(this.pass > 0 && c === this.target) ? 3.1 : 2.15 + lies) || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
         /* a lot slower, on a road with no more than room for the two: it has
          * been in trouble, and wherever it is now it may be anywhere by then */
         mine = mine || (room < 3.8 && dv > 8 && g > 8 && !(this.pass > 0 && c === this.target));
+        /* and one that has stopped, by where the line itself goes: how far off
+         * it this one is just now is over by then, and it was seen as clear of
+         * the car till thirty metres from it */
+        mine = mine || (slow && stopped(c) && !(this.pass > 0 && c === this.target && Math.abs(this.off - this.want) < 0.6)
+          && Math.abs(c.d - clamp(this.line((i + Math.round(g / R.step)) % n), -room, room)) < 2.15 + lies);
         if (!mine && g > 8 && dv > 1) {
           /* not in the way now, and it may be where the two of them meet:
            * the line crosses the road and so does everybody on it */
@@ -740,11 +778,16 @@ export class Driver {
           const own = me.vz * R.hx[i] - me.vx * R.hz[i];
           mine = Math.abs(across + (his - own) * Math.min(1.2, Math.max(0, g - 4.7) / dv)) < 2;
         }
-        if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1) {
+        const by = Math.abs(across);
+        if (mine && lies > 0 && stopped(c) && c === this.target && this.pass > 0 && by > 1.9 + lies / LIES && by > (across > 0 ? room + c.d : room - c.d) - 0.3) {
+          /* there is just the road for it, and it is on all of that: by it at
+           * a walk. It stood there, waiting for more than there was */
+          limit = Math.min(limit, Math.max(5, Math.sqrt(25 + 12 * Math.max(0, g - 14))));
+        } else if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1 + lies) {
           /* round a car that has stopped, at a walk by the time it is there
            * (it was at a walk from seventy metres off) until it is clear, and
            * slower than that while its own nose is not past the other's side */
-          limit = Math.min(limit, (g < 10 && Math.abs(across) < 2.1 ? 3 : Math.sqrt(49 + 12 * Math.max(0, g - 16))) + c.speed);
+          limit = Math.min(limit, (g < 10 && Math.abs(across) < 2.1 + lies ? 3 : Math.sqrt(49 + 12 * Math.max(0, g - 16))) + c.speed);
         } else if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 7) {
           /* turning out from behind it, at a walk: creeping, it comes out by
            * a hand's breadth at a time with ten more waiting behind */
@@ -764,7 +807,7 @@ export class Driver {
           const safe = Math.max(0, soon) + (space > 0 ? Math.min(space * 0.9, Math.sqrt(left * space)) : space * 2.4);
           limit = Math.min(limit, safe);
         }
-        if (g < (c.speed < 12 ? Math.max(gapF, gapS) : gapF) && Math.abs(across) < 4.4) {
+        if (g < (c.speed < 12 ? Math.max(gapF, gapS) : gapF) && Math.abs(across) < 4.4 + lies) {
           gapS = 0;
           front = c;
           gapF = g;
@@ -822,9 +865,23 @@ export class Driver {
     let want = 0;
 
     /* nose to tail with it there is no turning out: it backs off first */
-    this.boxed = Boolean(front && stopped(front) && front.speed < 1.5 && gapF < (this.back > 0 ? ROOM : 8) && Math.abs(front.d - me.d) < 2.3 && v < 2.5);
+    this.boxed = Boolean(front && stopped(front) && front.speed < 1.5 && gapF < (this.back > 0 ? ROOM : 8) && Math.abs(front.d - me.d) < 2.3 + lying(front) && v < 2.5);
     this.shut = gapB < 6.2;
     const parked = front && stopped(front) && gapF < 40 + v * 2.4;
+    /* IN THE QUEUE to go round one that stands there, and not one that stands
+     * there itself: it was gone round in its turn, by the other side, and
+     * what was one car across the road was three. (For five seconds without
+     * getting anywhere, and then it is.) */
+    this.jam = v > 1.5 ? 0 : this.jam + dt;
+    if (this.jam > 9) {
+      this.jam = 0;
+    }
+    this.queue = Boolean(front && this.jam < 5 && !this.boxed && !(this.back > 0) && ((stopped(front) && gapF < 34) || (front.bot && front.bot.queue && gapF < 16)));
+    if (parked && this.pass > 0 && this.target && this.target !== front && !stopped(this.target)) {
+      /* the one it was on its way round has gone on, and there stands what
+       * that one was waiting for: it is that it has to go round now */
+      this.pass = 0;
+    }
     /* round one that stands there, near enough to have to turn for it */
     this.round = Boolean(parked && gapF < 16 && v < 10);
     if (this.away > 0 && !parked && !(this.pass > 0 && this.target && stopped(this.target))) {
@@ -887,11 +944,21 @@ export class Driver {
         const inside = dir || 1;
         const roomIn = inside > 0 ? room - front.d : room + front.d;
         const roomOut = inside > 0 ? room + front.d : room - front.d;
-        const need = 2.9 - 0.5 * who.nerve;
+        let need = 2.9 - 0.5 * who.nerve + (parked ? lying(front) : 0);
+        if (parked && Math.max(roomIn, roomOut) <= need) {
+          /* on a narrow road there may be no more than just enough */
+          need = 1.9 + lying(front) / LIES;
+        }
         let side = 0;
         if (parked && Math.max(roomIn, roomOut) > need) {
-          /* round one that has stopped it is the side with the more road */
+          /* round one that has stopped it is the side with the more road, but
+           * for whoever's own line goes by on the other with room for it: that
+           * one was across the front of the car at full speed to get there */
           side = roomIn >= roomOut ? inside : -inside;
+          const by = clamp(this.line(front.at.i), -room, room) - front.d;
+          if (by * side < -1.2 && (by > 0 ? room - front.d : room + front.d) > need) {
+            side = -side;
+          }
         } else if (roomIn > need) {
           side = inside;
         } else if (roomOut > need && toCorner > v * 1.8) {
@@ -958,10 +1025,49 @@ export class Driver {
     } else if (this.wideT > 0 && this.pass <= 0) {
       want = this.wide * (0.6 + SPILL);
     }
-    if (this.laneAt && !parked) {
+    if (this.queue && front.bot && front.bot.queue && this.pass <= 0) {
+      /* in the queue it stays behind the one in front, and does not go back
+       * to its line and across the one that stands there */
+      want = front.d - lineD;
+    } else if (this.laneAt && !parked) {
       /* its half of the road is its place in it */
       want = this.lost > 0 ? this.lostTo * 0.2 : 0;
     }
+
+    if (coming) {
+      /* Where they will meet, and which side of them this car's own line is
+       * there: the line goes from one side of the road to the other in a bend
+       * quicker than `off` does, so a side taken from the line here is no
+       * side at all by then. */
+      const c = coming;
+      const j = c.at.i;
+      const over = c.vz * R.hx[j] - c.vx * R.hz[j];
+      const t = gapC / Math.max(6, v + c.speed);
+      const at = (i + Math.round((v * t) / R.step)) % n;
+      const wide = R.half[at] - 1.05;
+      const his = clamp(c.d + over * Math.min(0.8, t), -wide, wide);
+      const line = this.line(at);
+      /* one side, the one it is on if there is road there, and kept to for
+       * as long as there is */
+      if (this.shy !== c) {
+        this.shySide = line + this.off > his ? 1 : -1;
+      }
+      if (wide - this.shySide * his < 2.8 && t > 0.7) {
+        this.shySide = his > 0 ? -1 : 1;
+      }
+      /* and no nearer to them than it is already: somebody the wrong way
+       * round may do anything */
+      this.shyD = clamp(this.shySide * Math.max(this.shySide * his + 3.6, this.shySide * me.d), -wide, wide);
+      want = this.shyD - lineD;
+      /* and no faster than leaves it time to be there */
+      const left = Math.max(0, 2.7 - (me.d - c.d) * this.shySide);
+      if (left > 0) {
+        limit = Math.min(limit, Math.max(2.5, ((gapC - 6) * 2.2) / left - c.speed));
+      }
+      limit = Math.min(limit, 18 + gapC * 0.16);
+      this.pass = 0;
+    }
+    this.shy = coming;
 
     /* never across somebody who is there */
     let to = clamp(lineD + want, -room, room);
@@ -1041,7 +1147,7 @@ export class Driver {
         const most = R.half[o.at.i] - 1.05;
         /* (and well wide of it to begin with: a path that comes level just as
          * the road does is still half behind it when it gets there) */
-        const by = g > 3 && g < 16 && (me.d - o.d) * side < 2.2 ? 3.6 : 2.7;
+        const by = (g > 3 && g < 16 && (me.d - o.d) * side < 2.2 + lying(o) ? 3.6 : 2.7) + lying(o);
         to = Math.max(to, side * (clamp(o.d + side * by, -most, most) - R.lineD[o.at.i]));
       }
     }
@@ -1095,8 +1201,18 @@ export class Driver {
     const v = car.speed;
     const { i } = this.at;
     /* across the road a little at a time, quicker when it is quick */
-    const most = (this.round ? 2.6 : 0.7 + v * 0.055) * dt;
-    this.off += clamp(this.want - this.off, -most, most);
+    const most = (this.round ? 2.6 : (this.shy ? 1.4 + v * 0.13 : 0.7 + v * 0.055)) * dt;
+    if (this.shy) {
+      /* a place on the road to be, and not one beside the line: the line is
+       * off to the other side of it at the next bend, and took it along */
+      const at = this.line(i + Math.round((AIM + v * AIM_T) / R.step));
+      const was = this.shyWas === null ? this.off : this.shyWas - at;
+      this.off = was + clamp(this.shyD - at - was, -most, most);
+      this.shyWas = this.off + at;
+    } else {
+      this.shyWas = null;
+      this.off += clamp(this.want - this.off, -most, most);
+    }
 
     if (held) {
       input.brake = 1;

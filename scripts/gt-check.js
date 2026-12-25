@@ -1240,6 +1240,75 @@ async function parked() {
   }
 }
 
+/* Somebody in the wrong place altogether, as anybody is who has just spun:
+ * standing across the road, and then coming back along it the wrong way at
+ * sixty odd km/h on everybody's own line. The rivals took the one for as wide
+ * as a car that points down the road, and the other for somebody driving off
+ * at that speed, and were into both of them flat out, more than once a race. */
+async function astray() {
+  const R = ring();
+  const seen = { across: [], back: [] };
+  let through = 0;
+  const seeds = [1, 2, 3, 4, 5, 6];
+  for (const kind of ['across', 'back']) {
+    for (const seed of seeds) {
+      const race = new Race({ laps: 9, level: 3, bots: 11, seed: seed * 37, goIn: 0.3, player: { car: 'shiden', slot: 4 } });
+      const p = race.player;
+      const m = p.model;
+      const input = { steer: 0, throttle: 0, brake: 0, clutch: 0, hand: 0, shift: 0 };
+      m.auto = true;
+      Object.assign(m.aids, AIDS[0]);
+      const last = new Map();
+      const by = new Set();
+      let put = false;
+      while (race.t < (kind === 'across' ? 100 : 62)) {
+        if (!put && race.t > 12) {
+          put = true;
+          const s = (p.s + 300 + seed * 170) % R.length;
+          const k = Math.floor(s / R.step) % R.n;
+          race.placeCar(p, s, kind === 'back' ? R.lineD[k] : 0, 0);
+          m.reset({
+            x: m.x, z: m.z, hx: kind === 'back' ? -R.hx[k] : -R.hz[k], hz: kind === 'back' ? -R.hz[k] : R.hx[k], speed: kind === 'back' ? 15 : 0,
+          });
+        }
+        /* it follows the road at a car's pace, on the line, whichever way */
+        const way = put && kind === 'back' ? -1 : 1;
+        const j = (p.at.i + way * Math.round(Math.max(8, m.speed * 0.6) / R.step) + R.n) % R.n;
+        const x = R.x[j] - R.hz[j] * R.lineD[j] - m.x;
+        const z = R.z[j] + R.hx[j] * R.lineD[j] - m.z;
+        input.steer = Math.max(-1, Math.min(1, ((z * m.hx - x * m.hz) / Math.sqrt(x * x + z * z)) * 3));
+        const stand = put && kind === 'across';
+        input.throttle = !stand && m.speed < (put ? 18 : 30) ? 0.7 : 0;
+        input.brake = stand ? 1 : 0;
+        race.step(1 / 60, input);
+        for (const e of race.events) {
+          if (put && e.kind === 'hit' && e.other && (e.car === p || e.other === p)) {
+            const o = e.car === p ? e.other : e.car;
+            if (e.hard > 9 && race.t - (last.get(o) || -9) > 1.2) {
+              seen[kind].push(e.hard);
+              last.set(o, race.t);
+            }
+          }
+        }
+        race.events.length = 0;
+        if (put) {
+          for (const c of race.cars) {
+            const g = c.s - p.s - Math.round((c.s - p.s) / R.length) * R.length;
+            if (c !== p && g > 6 && g < 200) {
+              by.add(c);
+            }
+          }
+        }
+      }
+      through += kind === 'across' && by.size < 9 ? 1 : 0;
+    }
+  }
+  const told = (a) => `${a.length} hard knocks in ${seeds.length} races, ${a.map((h) => h.toFixed(0)).join(' ')} m/s`;
+  check('a car standing across the road is not driven into at speed', seen.across.length <= 2, told(seen.across));
+  check('and they all get by it', through === 0, `not in ${through} of them`);
+  check('somebody coming the wrong way is given a side of the road', seen.back.length <= 9, told(seen.back));
+}
+
 /* A driver under pressure asks too much of the brakes now and then: the front
  * wheels stop, the car runs on past where it meant to turn, and there is a
  * place for whoever was behind. A slip, and not an accident. */
@@ -3111,7 +3180,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

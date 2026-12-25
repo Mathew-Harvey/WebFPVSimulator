@@ -490,14 +490,16 @@ export class Drive {
     return !this.dh.own && !this.friends() && Boolean(this.env.toTrack && this.env.pickTrack);
   }
 
-  changeTrack() {
+  /* From the pause the road is picked already (Ui.changeTrack), and the set up
+   * page comes with it chosen. From the results it is asked over it. */
+  changeTrack(picked = null) {
     this.toGarage();
-    this.pickTrack();
+    this.pickTrack(picked);
   }
 
   /* The page they are picked on, over the garage. */
-  async pickTrack() {
-    const to = await this.env.pickTrack('drift', { at: this.track || this.dh.id, sheet: this.sheet });
+  async pickTrack(picked = null) {
+    const to = picked || await this.env.pickTrack('drift', { at: this.track || this.dh.id, sheet: this.sheet });
     if (!to || !this.sheet) {
       return;
     }

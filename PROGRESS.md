@@ -84632,3 +84632,13 @@ all. Looked through at eight places each: the surfer is in the first second of
 every one. `check:steamlock -- --teasers --only=teasers` passed. Files only, so
 nothing for latency. Before and now pictures and two clips of the surf are in
 the project's files and not here.
+
+## 2026-12-24 22:40Z: Change track, then Back, is the pause again (menus)
+
+Seen while taking the night's stills, and asked for by the release thread: from a ride's pause, Change track gave the run up for the set up page before a track had been picked (GT left its race as the row was pressed), so Back landed on set up with nothing to go back to. Ui.changeTrack now opens the list over the pause, as a filming round's table always has: Back is the pause with the run as it was, the track already underfoot drives on, and only another track, or another stretch of the same road, ends the run, on its set up page with that one chosen. Each game's changeTrack() takes the pick. Change track on the results is unchanged.
+
+A GT pause in the first seconds showed the race's title card at full strength over the pause: the card asks to be visible, which a child may do whatever hides its page. `.gt.is-paused .gt-plate.on` hides it.
+
+New scene `minigames-check --only=pausetrack`, all four games: 13 fails before the change, passes after (with a pad's B on GT and the drift stretch added to it). Also pass: ride, ridetrack, overpause, gttrack, menu, tracks, drive, surf, film, gt, lint:preload, lint:i18n; lint:shell the same 7 as before. Not flown, not tried with a real pad. Web only. Held on the branch until Mat has played tonight's version.
+
+Latency: none in flight. A menu path and one style rule.

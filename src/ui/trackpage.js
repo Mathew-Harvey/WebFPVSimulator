@@ -726,6 +726,8 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       }
     };
     const leave = (how, t, part = -1) => {
+      /* another piece of the same road, asked before it is kept */
+      const restretched = part >= 0 && part !== driftPart(t.id);
       if (!riding) {
         rememberTrack(game, t.id);
         if (part >= 0) {
@@ -733,7 +735,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         }
       }
       done({
-        how, track: t.id, map: t.map, wheels: G.wheels ? G.wheels(t) : '', part, code: '',
+        how, track: t.id, map: t.map, wheels: G.wheels ? G.wheels(t) : '', part, restretched, code: '',
       });
     };
     function go(how) {

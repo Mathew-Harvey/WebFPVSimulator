@@ -368,9 +368,20 @@ export class GtGame {
     return !this.here && !this.cup && Boolean(this.env.toTrack && this.env.pickTrack) && !(this.env.seat && this.env.seat());
   }
 
-  changeTrack() {
+  /* From the pause the circuit is picked already (Ui.changeTrack), and the set
+   * up page comes with it chosen. From the results it is asked over it. */
+  changeTrack(picked = null) {
     this.garage();
-    const row = this.sheet ? this.sheet.s.rows.find((r) => r.name === 'Track') : null;
+    if (!this.sheet) {
+      return;
+    }
+    if (picked) {
+      this.prefs.track = picked.map;
+      this.changed();
+      this.sheet.draw();
+      return;
+    }
+    const row = this.sheet.s.rows.find((r) => r.name === 'Track');
     if (row && row.open) {
       row.open();
     }

@@ -85687,3 +85687,9 @@ Also: the lens inside the barrel for the manga page is tighter, so the surfer is
 - Escape, the mouse and touch were never affected: they are not heard inside that frame.
 
 Checked: minigames-check --only=film, with a new step that lets a ride's film run out and closes it from the pad; a throwaway that does the same in all four games. Latency: none.
+
+## 2026-12-25: drift's battle lines and GT's two gap notes in nine languages
+
+- Added ahead of their code joining: the 24 short lines drift's four rivals say in a battle, each kept in its character, and GT's "Catching {0}" and "{0} is catching you".
+
+Checked: lint:i18n (7537 strings, 663 patterns); the two GT patterns and two of the battle lines looked up in German, Japanese, Russian and Chinese. Not read by a native speaker. Latency: none.

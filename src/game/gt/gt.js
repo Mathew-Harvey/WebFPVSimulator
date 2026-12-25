@@ -2662,6 +2662,11 @@ export class GtGame {
       facts.append(d);
     };
     fact('Best lap', c.best < 1e6 ? fmt(c.best) : 'None');
+    /* slower than the best there is: by how much, as the hill's results say
+     * it. A new one has its badge over this instead */
+    if (!this.newBest && this.best && c.best < 1e6 && c.best > this.best.t) {
+      fact('To your best', `+${(c.best - this.best.t).toFixed(2)}`);
+    }
     fact('Top speed', `${Math.round(this.top * 3.6)} km/h`);
     const up = c.slot + 1 - place;
     fact(up < 0 ? 'Places lost' : 'Places made', String(Math.abs(up)));

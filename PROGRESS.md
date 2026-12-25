@@ -86694,3 +86694,32 @@ What a player sees. Free drive has a new row, Company: Nobody, Rookie, Pro or Le
 - From high behind, a score landed on the car. It is under it now.
 - Latency: nothing for anybody who leaves it on Nobody, which it is until it is changed. With somebody it is what a battle draws and works out, one car more, by the player's own choice.
 - What went wrong: the pilots of a room were already called `mates` in there, and a rename took them along; found by looking at every line of it before it ran.
+
+## 2026-12-25: achievements and leaderboard pages fit an upright phone
+
+Menus thread. From a track page on an upright phone, the Achievements page
+was as tall as its grid row, which was sized by all 45 cards (1332 px of a
+844 px screen), so it hung 250 px down and its last cards could not be
+scrolled to (src/ui/minipage.js: the row is now the window's own). The
+Leaderboard sheet took the set up sheet's 90 px phone drop and ran 50 px off
+the bottom with "Your best here" (src/ui/listpage.js). Also the surf's
+leaderboard says "Wave", as its track page does.
+Checked: minigames-check achievements all passed, with two new phone checks
+that fail on the old code (247 to 1117 of 844). Not flown.
+Latency: none (two menu style rules).
+
+### 2026-12-25 10:57Z, release thread: the GT results on a phone, measured where they stop
+
+gttouch failed once in a crowd: the results hung 5 px off an 844 by 390 glass, 33 37 603 395, which is the sheet on its
+way in. Alone it lies at 15 5 621 385, on the glass. The check waits for the pop in to end before it measures. Latency:
+none, a check.
+
+## 2026-12-25: GT results say how far off your best you were; two flags to a row
+
+Menus thread. A GT finish that did not beat your best lap now says by how
+much it missed, "To your best +1.63", as Downhill's results do. Seen in
+German at 1280x720, 844x390 and 390x844, all on the screen. The flag
+picker on an upright phone shows two countries to a row (it was one, about
+12000 px of thumbing).
+Checked: minigames-check gt all passed; lists-check all passed (flags).
+Latency: none (results page and a style rule).

@@ -5853,7 +5853,9 @@ async function sceneGtTouch() {
       await touch('touchEnd', []);
       await ev(`${GR} r.prefs.rivals = 9; r.prefs.level = 0; r.start(false); r.laps = 1; r.race.laps = 1; window.__stopAt = null; await window.__lapAt(200, 0.93); return 1;`);
       await until("return Boolean(document.querySelector('.gt-res'))", 5000);
+      /* (once it has popped in: on its way it is a little off its place) */
       await sleep(300);
+      await until("return document.querySelector('.gt .gs').getAnimations().every((a) => a.playState !== 'running');", 5000);
       const f = await fits();
       await snap(page, `gt-touch-results-${w}`);
       check('the results are on the glass too', f.on && f.scroll && !f.small, JSON.stringify(f));
@@ -6236,6 +6238,15 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       const lit = await ev("return document.querySelector('.tp-card.is-at > b').textContent;");
       const head = await ev("return document.querySelector('.gl-body .gl-head').textContent;");
       check(`${game}: on the track that is lit`, Boolean(lit) && (lit.includes(head) || head.includes(lit)), `${head} / ${lit}`);
+      /* and on an upright phone: it took the set up sheet's 90 px drop and
+       * hung off the bottom */
+      const size = (width, height) => page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await size(390, 844);
+      await sleep(300);
+      const sheet = await ev("const r = document.querySelector('.gl .gs').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight];");
+      check(`${game}: on an upright phone the list is all on the screen`, sheet[0] >= 0 && sheet[1] <= sheet[2], sheet.join(' '));
+      await size(1280, 720);
+      await sleep(300);
       await page.tap('Escape');
       check(`${game}: and Escape shuts it onto the track page`, await until(`return !document.querySelector('.gl-body') && Boolean(${P}) && Boolean(${P}.offsetParent) && document.activeElement.textContent === 'Leaderboard';`, 5000), await ev("return document.activeElement ? document.activeElement.textContent : '';"));
       /* and a track looked at there is the one picked when it shuts */
@@ -6258,6 +6269,14 @@ async function sceneAchievements(only = ['car', 'drift', 'bike', 'surf']) {
       await snap(page, `achievements-${game}`);
       const cards = await ev("return document.querySelectorAll('.mp-card').length;");
       check(`${game}: with its cards`, cards >= 7, String(cards));
+      /* on an upright phone the whole page is on the screen, Back and the end
+       * of the list with it: it hung 250 px below, sized by all its cards */
+      await size(390, 844);
+      await sleep(300);
+      const fit = await ev(`const r = ${MP}.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight];`);
+      check(`${game}: on an upright phone it is all on the screen`, fit[0] >= 0 && fit[1] <= fit[2], fit.join(' '));
+      await size(1280, 720);
+      await sleep(300);
       await page.tap('Escape');
       let r = await shut();
       check(`${game}: Escape shuts it and the track page is still there, the button under the finger`, r[0] && r[1] && r[2] === 'Achievements', JSON.stringify(r));

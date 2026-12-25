@@ -85773,3 +85773,31 @@ sent of a bike is where it is and how it is turned.
 Latency: with no pad nothing. With a pad that shakes, one more ask of the
 browser about eight times a second, as the surf and the drift do, none of it
 between a hand and the picture. No draw is added. Timed as script only.
+
+## 2026-12-25, the bikes, round 7 of Christmas Day: nobody in the lens, a row that goes up for a trick, and a film's length
+
+- **Nobody stands in the lens.** A whole run of each of nine hills was gone down with
+  nothing drawn, asking who comes how near the lens that follows the bike. At
+  Plan du Loup, where the trail is half as wide, 24 people came nearer than two
+  metres, one at 0.9, a face as big as the clock. A watcher there steps back
+  till they are 3.4 m from the middle, if the ground has room (`CLEAR`,
+  `stepBack` in real/build.js): 8 now, and 22 nearer than three at Mont Boreal
+  where it was 169. The dice are thrown as they were, so no tree moves.
+- **The crowd goes up for a trick that was landed**, over, sideways or a hand
+  off, behind the rider too, for two and a half seconds. It is read off the
+  bike as it is drawn (`bike.wow`), so it is for you, a friend, whoever you
+  film and the film of any of them. No draw more.
+- **A place's name** on the track line at the right keeps clear of the diamond.
+- **A film saved without its length.** The release thread asked about a check
+  that failed once in a crowd, "its length in the front: -1". It was no check's
+  fault: the front of the file was taken from the first piece the recorder
+  hands over, and on a machine with too much to do that is two dozen bytes. The
+  front is put together from as many pieces as it takes now (`frontOf`), and
+  put back over as many (`putFront`). A player on a slow PC had a film that
+  says it is no seconds long.
+
+What went wrong: the first check of the cheering had a row that cheered for
+somebody who was down, 34 m off, where a fall is not looked at: mended.
+
+Checked: check:crowd, check:downhill on three hills, minigames-check film.
+Latency: nothing in the flight loop but two comparisons a bike a frame.

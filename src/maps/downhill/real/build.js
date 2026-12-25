@@ -605,16 +605,21 @@ function tape(B, K) {
  * A STEP BACK UP THE BANK. Off the trail's level a watcher at the tape is at a
  * rider's shoulder, but on the high side their boots are at the rider's eye:
  * from the helmet they were giants cut off at the waist by the picture's edge.
+ * And where the trail is narrow they stood in the lens that follows the bike,
+ * a face as big as the clock (Plan du Loup, 24 of them nearer than two metres):
+ * nobody is nearer the middle of the trail than CLEAR if there is room.
  * p is where one stands and is moved out as far as the ground there lets it.
  */
+const CLEAR = 3.4;
 function stepBack(K, s, side, off, p) {
   const { at, course, ground } = K;
   const up = p.y - course.surf(s);
-  if (up < 0.3) {
+  const far = Math.max(up < 0.3 ? 0 : 1.5 * Math.min(1, up / 0.8), CLEAR - course.halfAt(s) - off);
+  if (far < 0.1) {
     return;
   }
-  for (const more of [1.5, 1, 0.5]) {
-    const d = off + more * Math.min(1, up / 0.8);
+  for (const share of [1, 2 / 3, 1 / 3]) {
+    const d = off + far * share;
     const q = at(s, side * (course.halfAt(s) + d));
     const y = ground.floor(q.x, q.z);
     const flat = [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([i, j]) => Math.abs(ground.floor(q.x + i, q.z + j) - y) <= 0.4);

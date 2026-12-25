@@ -4329,6 +4329,14 @@ async function sceneFilm() {
         const d = await ev("const D = window.__desk; const H = D.head; let ms = -1; if (H) { const v = new DataView(H.buffer, H.byteOffset); for (let i = 0; i + 40 < H.length; i += 1) { if (v.getUint32(i) === 0x6d766864) { ms = v.getUint8(i + 4) === 1 ? 1000 * Number(v.getBigUint64(i + 28)) / v.getUint32(i + 24) : 1000 * v.getUint32(i + 20) / v.getUint32(i + 16); break; } } } return { ms, bytes: D.bytes, open: D.calls[0], writes: D.calls.filter((c) => c === 'write').length };");
         check('with a picture in it, in pieces, under the run\'s own name', d.bytes > 60000 && d.writes > 1 && /^open webFPV Raijin Ridge .*\.(mp4|webm)$/.test(d.open), JSON.stringify(d));
         check('and its length in the front', !/mp4$/.test(d.open) || (d.ms > 2000 && d.ms < 60000), String(d.ms));
+        /* the recorder's first piece is a few bytes on a machine with too much
+         * to do, and the place for the length comes in the second */
+        const front = await ev(`const F = await import('/src/share/filmsave.js'); const all = new Uint8Array(40000).map((_, i) => i % 251); const v = new DataView(all.buffer);
+          v.setUint32(60, 0x6d766864); v.setUint32(64, 0); v.setUint32(76, 1000); v.setUint32(80, 0);
+          const out = []; for (const cuts of [[40000], [24, 39976], [24, 50, 100, 20000, 19826]]) { let at = 0; let head = null; const parts = cuts.map((n) => { const b = all.slice(at, at + n); at += n; head = F.frontOf(head, b); return b; });
+            const ok = F.writeMp4Duration(head, 4321); F.putFront(parts, head); const file = new Uint8Array(await new Blob(parts).arrayBuffer()); let odd = 0; for (let i = 0; i < all.length; i += 1) { odd += file[i] === all[i] || (i >= 80 && i < 84) ? 0 : 1; }
+            out.push([ok, new DataView(file.buffer).getUint32(80), odd, head.length]); } return out;`);
+        check('however small the pieces are that it came in', front.every(([ok, ms, odd, n]) => ok && ms === 4321 && odd === 0 && n === 16384), JSON.stringify(front));
         check('the end of it says where', await until("const e = document.querySelector('.fs-end'); return !e.hidden && /Film saved/.test(e.textContent) && /Videos/.test(e.textContent) && !/Try again|Save film/.test(e.textContent);", 5000));
         await ev(press('Show in folder'));
         check('and opens the folder', await until("return window.__desk.calls.some((c) => /^show .*film\\.mp4$/.test(c))", 3000));

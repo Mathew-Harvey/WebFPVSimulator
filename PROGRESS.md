@@ -88087,6 +88087,29 @@ over the end of the name on seven of the drift tiles. The tags are smaller on a 
 room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
 (new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.
 
+## 2026-12-25, GT: Christmas Day, the twentieth list: words on a phone, and what was looked at
+
+Faults only. **Mended:** on a phone what a race says lay on what else it said: the call on the order of the cars, the lap's
+gap on the flag, the driving tip on the note about the start, worst held upright and in Russian. An upright phone has a
+place for each (src/game/gt/hud.js), a tip waits while a call or a note is where it would be, and a phone on its side
+shows four of the field where the fifth was under the steering thumb. minigames-check gttouch has a new line: nothing said
+on the road lies on anything, at 844x390, 667x375, 1024x768, 390x844 and 390x664, in English and Russian, from the lights to
+the race. It fails at all five on the page as it was and passes now.
+
+**Mended:** with everybody else home, a slow driver was told in the order that they were sixteen laps ahead in a race of three,
+and was shown a blue flag for cars that had finished, because those roll round and round until the last is in. A car that
+is home did its laps and no more (`went` in race.js), and nobody who is home is waved by. gt-check part `counts` has a line
+for it, which fails without the mend (blue flag, 13 laps, 900 s) and passes with it. A seeded race is what it was to the bit,
+so the films stand.
+
+**Looked at, and nothing found:** 40 whole races on 20 maps and tracks that players built (two of the twenty three have no
+room for a lap and say so, one has no ground, one is indoors); the player standing in the road, crawling, parked beside it and
+braking hard in front of all eleven, at Ryusei Ring, the mountain and Golden Ridge (nobody over, nobody thrown, all of
+them past); the longest race of five tracks, eight to twelve laps where a track has them, with the tyres and the fuel going down;
+races by night on six tracks, from the seat and as films; whole races at two phone sizes in Russian by night.
+
+Checks: minigames-check gttouch, gtshots, gtquali, anywhere passed, gt-check whole on Ryusei Ring 381 passed. Latency: none, styles and the words a phone shows.
+`npm run verify` was not run (no plant, ABI or build change).
 ## 2026-12-25 16:26Z, the button presser drives the wharf and the station street
 
 `ride-monkey --end=1` runs each game to its results first, but Kamome Wharf and Ekimae were not in its list and were

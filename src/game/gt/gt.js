@@ -4824,7 +4824,7 @@ export class GtGame {
     const rows = [];
     for (let i = 0; i < H.shown; i += 1) {
       const q = list[i ? from + i : 0];
-      rows.push(q === c || q.done || Math.trunc((q.dist - c.dist) / L) || R.phase === 'grid' ? 0 : R.gapOf(c, q));
+      rows.push(q === c || q.done || Math.trunc((R.went(q) - R.went(c)) / L) || R.phase === 'grid' ? 0 : R.gapOf(c, q));
     }
     inOrder(rows, Math.max(0, list.indexOf(c) - from));
     for (let i = 0; i < H.shown; i += 1) {
@@ -4834,7 +4834,7 @@ export class GtGame {
       if (q !== c && q.done && c.done) {
         gap = signed(q.time + q.penalty - c.time - c.penalty, 1);
       } else if (q !== c && R.phase !== 'grid') {
-        const laps = Math.trunc((q.dist - c.dist) / L);
+        const laps = Math.trunc((R.went(q) - R.went(c)) / L);
         gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(q.done ? R.gapOf(c, q) : rows[i], 1).replace('-0.0', '0.0').replace('+0.0', '0.0');
       }
       H.row(i, n + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c, q === this.foe);

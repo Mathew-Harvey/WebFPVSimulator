@@ -133,9 +133,9 @@ const GRIPS = 0.4;
 /* Halfway on a real wheel (catches): how much of the way to where the car is
  * going the front wheels are taken for the hands, how much of its coming round
  * is steered against, s, and how far they are turned back on to the road, rad */
-const CATCH = 0.5;
+const CATCH = 0.45;
 const CALMS = 0.2;
-const BRINGS = 0.5;
+const BRINGS = 0.7;
 /* with all of the help, how far inside the road's edge going over it is seen, m,
  * and how much brake that is worth; and going out over it by as much again, how
  * far round is not much of a slide yet, rad */
@@ -398,7 +398,7 @@ export class Help {
   /* A REAL WHEEL ON HALFWAY is the driver's own, and that was all it was: the
    * pedals were helped, and somebody new to one spun it at every bend, where on
    * a pad or on keys an angle is held for them (./hold.js). So the front wheels
-   * go half the way from where the hands have them to where the car is going,
+   * go near half the way from where the hands have them to where the car is going,
    * less what it is coming round too fast: caught late, it is caught. The rim's
    * own pull is what the front tyres say, and it says the same thing. `back` is
    * the steering back on to the road, which the hands have none of. */

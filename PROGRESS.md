@@ -84642,3 +84642,13 @@ A GT pause in the first seconds showed the race's title card at full strength ov
 New scene `minigames-check --only=pausetrack`, all four games: 13 fails before the change, passes after (with a pad's B on GT and the drift stretch added to it). Also pass: ride, ridetrack, overpause, gttrack, menu, tracks, drive, surf, film, gt, lint:preload, lint:i18n; lint:shell the same 7 as before. Not flown, not tried with a real pad. Web only. Held on the branch until Mat has played tonight's version.
 
 Latency: none in flight. A menu path and one style rule.
+
+## 2026-12-25 01:20Z: the mini games' words read through, five of the nine languages (menus)
+
+Mat, 2026-12-25 00:35Z: "do 1 to 6". Six is every word the four mini games added, read through in the nine Steam languages. 2,149 strings in release b8138718 that are not on main, read in the order a player meets them, not one by one. This piece: German (53 lines changed), Spanish (about 20), Portuguese (39), French (35), Russian (100). Hindi, Japanese, Korean and Chinese are next.
+
+What was wrong, in kind: a sentence naming a button by another word than the button has; "heat" (surfing) given the word for a drift run; "you" formal in one line and informal everywhere else; drag on the left read as drift; the bike's Hop button given the word for a small hill (Russian); "Cut!" and "Controller" read in the wrong sense. All machine drafts still: no native reader.
+
+The catalogue has 136 ids written twice in every language; the second wins. Each change is on the one that wins.
+
+lint:i18n passes. Not looked at on screen yet. Steam only, so nothing on the web and nothing for latency.

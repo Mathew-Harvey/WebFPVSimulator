@@ -152,6 +152,8 @@ export class Shocks {
     this.idle = 0;
     this.rock = 0;
     this.kick = 0;
+    this.free = 0;
+    this.foot = 0;
     this.lean = 1;
     for (const k of KEEPS) {
       this[k] = 0;
@@ -167,6 +169,8 @@ export class Shocks {
     }
     this.rock = 0;
     this.kick = 0;
+    this.free = 0;
+    this.foot = 0;
     this.vHeave = 0;
     this.vTilt = 0;
     this.vFront = 0;
@@ -280,17 +284,25 @@ export class Shocks {
     this.idle += dt;
     this.kick = ease1(this.kick, 0.2 * pose, dt * 9);
     const find = air ? pose * 1.1 : (1 - this.sway) * clamp(o.v / 8, 0, 1) * (Math.sin(this.idle * 1.9) + 0.7 * Math.sin(this.idle * 3.7 + 1));
-    const hipX = -0.06 * tuck - 0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off;
-    const hipY = -0.07 * tuck - 0.15 * low - 0.05 * brake + 0.06 * this.sway + 0.022 * hard * Math.cos(this.crank * 2) - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned;
-    const chestX = 0.05 * tuck + 0.03 * low - 0.07 * brake + 0.09 * this.sway + steep * (air ? 0.14 : 0.24) + 0.02 * float - 0.03 * meet - 0.05 * turned;
-    const chestY = -0.12 * tuck - 0.17 * low - 0.03 * brake - 0.07 * this.sway - 0.3 * float + 0.1 * meet + 0.12 * off - 0.08 * turned;
+    /* HANDS OFF, OR A FOOT: it is as far out as the run says, sat up and back
+     * with the arms wide, or over to the side the other foot is on */
+    this.free = o.stunt > 0 ? smooth(o.stunt) : 0;
+    if (o.stunt < 0) {
+      this.foot = (this.foot ? this.foot > 0 : o.whip > 0) ? smooth(-o.stunt) : -smooth(-o.stunt);
+    } else {
+      this.foot = 0;
+    }
+    const hipX = -0.06 * tuck - 0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off + 0.06 * this.free;
+    const hipY = -0.07 * tuck - 0.15 * low - 0.05 * brake + 0.06 * this.sway + 0.022 * hard * Math.cos(this.crank * 2) - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned + 0.06 * this.free;
+    const chestX = 0.05 * tuck + 0.03 * low - 0.07 * brake + 0.09 * this.sway + steep * (air ? 0.14 : 0.24) + 0.02 * float - 0.03 * meet - 0.05 * turned - 0.2 * this.free;
+    const chestY = -0.12 * tuck - 0.17 * low - 0.03 * brake - 0.07 * this.sway - 0.3 * float + 0.1 * meet + 0.12 * off - 0.08 * turned + 0.2 * this.free;
     /* THE BIKE LEANS AND THE RIDER DOES NOT, or not as far: it is pushed down
      * under them into the corner, and they stay up over the tyres. So on the
      * bike, whose way up this is measured in, they are to the outside of it. In
      * the air it is the same, and a whip is the bike laid over under a rider
      * who goes straight on. */
     const stay = roll / (1 + 0.5 * roll1) + this.rock;
-    const hipZ = -0.3 * stay + 0.022 * find;
+    const hipZ = -0.3 * stay + 0.022 * find + 0.07 * this.foot;
     const chestZ = -0.2 * stay + 0.03 * find;
 
     /* the ground, turned up under a corner taken fast, is heavier */

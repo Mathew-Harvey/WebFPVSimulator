@@ -1465,7 +1465,7 @@ console.log('the other three');
   const spot = (id) => (id === 'surf' ? RYUJIN : SPOTS[id]);
   const of = [];
   const three = (each, seed, mine, id = 'surf', slow = false) => {
-    const f = new Field(makeBreak('heavy', spot(id)), [seed % 6, (seed + 2) % 6, (seed + 3) % 6], each, [0.78, 0.94, 1.08], seed);
+    const f = new Field(makeBreak('heavy', spot(id)), [seed % 6, (seed + 2) % 6, (seed + 3) % 6], each, [0.77, 0.91, 1.04], seed);
     for (let n = 1; n <= 3; n += 1) {
       while (!f.learn(n, mine.slice(0, n - 1), slow ? 0 : Infinity));
     }
@@ -1480,7 +1480,12 @@ console.log('the other three');
   const best = (R) => heatOf(R.marks).total / 2;
   const by = [3, 5, 7].map((e) => all.filter((R) => R.each === e));
   const got = by.map((l) => mean(l.map(best)));
-  check('they are about as good as whoever they are up against, the less and the more', got.every((v, i) => Math.abs(v - 0.93 * [3, 5, 7][i]) < 0.8) && got[0] < got[1] - 1 && got[1] < got[2] - 1, got.map((v, i) => `${v.toFixed(1)} beside ${[3, 5, 7][i]}`).join(', '));
+  check('they are about as good as whoever they are up against, the less and the more', got.every((v, i) => Math.abs(v - 0.91 * [3, 5, 7][i]) < 0.8) && got[0] < got[1] - 1 && got[1] < got[2] - 1, got.map((v, i) => `${v.toFixed(1)} beside ${[3, 5, 7][i]}`).join(', '));
+  /* AND THEIR WAVES ARE WAVES. A third of those beside somebody new came to
+   * nothing much, six of nine in one heat that was watched (2026-12-25): one
+   * in six stands as it fell, and the rest have had another go. */
+  const poor = by.map((l) => l.flatMap((R) => R.marks).filter((v) => v < 1.5).length / (l.length * 3));
+  check('and a wave of theirs that comes to nothing is one in a few beside the least of them, and hardly ever beside the rest', poor[0] < 0.25 && poor[1] < 0.1 && poor[2] < 0.06, poor.map((v) => `${Math.round(100 * v)}%`).join(', '));
   const lets = all.flatMap((R) => R.let);
   check('they come in on the waves they came for, and let the others go by', lets.every((v) => v >= 0) && lets.filter((v) => v > 0).length > 0.25 * lets.length && all.every((R) => R.at < R.brk.set.length), `${lets.filter((v) => v > 0).length} of ${lets.length} waited for`);
   const eyed = all.filter((R) => R.skill > 0.3);
@@ -1754,14 +1759,15 @@ console.log('how it is drawn');
       const hands = [(m, t) => good.think(m, SURF_STEP, t), (m, t) => (m.state === 'tow' ? (m.ph > -1.9 ? LET_GO : ROPE) : poor(m, t)), none][k % 3];
       let a = null;
       let b = null;
-      /* The two cuts there are: under with them, once the water has their head,
-       * and then out the back. A lens that is somewhere else at any other time
+      /* The cuts there are: to the water in front, for a fall the lens has lost
+       * them in, under with them, once the water has their head, and then out the
+       * back. A lens that is somewhere else at any other time
        * is thrown. */
       let shot = 'front';
       let cut = 0;
       drawn(B, k, hands, (e, s, cam, m, t, G) => {
-        const is = G.lensLevel !== null ? 'under' : (G.behind ? 'behind' : 'front');
-        if (is !== shot && m.state === 'down' && m.wet && is !== 'front') {
+        const is = G.lensLevel !== null ? 'under' : (G.behind ? 'behind' : (G.front ? 'ahead' : 'front'));
+        if (is !== shot && m.state === 'down' && (m.wet || is === 'ahead') && is !== 'front') {
           cut = 2;
         }
         shot = is;
@@ -1769,7 +1775,8 @@ console.log('how it is drawn');
         /* (what it is now against how it was going) */
         const off = (i) => Math.hypot(...[0, 1, 2].map((j) => c[i + j] - 2 * b[i + j] + a[i + j]));
         if (a) {
-          if (off(12) > put) {
+          /* (and in front they come down the outside of it) */
+          if (cut === 0 && off(12) > put) {
             put = off(12);
             where = `${id}, wave ${k + 1}, ${m.ride.toFixed(1)} s in`;
           }
@@ -1807,6 +1814,56 @@ console.log('how it is drawn');
   check('and the lens is never thrown, and is as good as never in the water', kick < 2 && wet < 0.01 * seen, `${kick.toFixed(1)} m, and ${wet} of ${seen} pictures`);
   check('the whole of them is in the picture, from the board to the hair', cropped < 0.004 * seen, `cut off in ${cropped} of ${seen}`);
   /*
+   * GOING OVER IS SEEN. The lip was between them and the lens from the moment it
+   * took them till the water had them, for more than half of all of it: so there
+   * is a cut to the water in front of the wave, and how much of a fall they are
+   * in the picture for, with no water between, is counted. Sixty-odd falls, by
+   * somebody who turns up into the lip or down in front of it.
+   */
+  {
+    let fall = 0;
+    let has = 0;
+    let least = 9;
+    let from = 0;
+    for (const id of ['surf', ...Object.keys(SPOTS)]) {
+      const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+      for (let n = 0; n < 12; n += 1) {
+        const bot = new SurfBot(0.8, n + 3, STYLES[n % STYLES.length], 0.7);
+        const hands = (m, t) => {
+          const o = bot.think(m, SURF_STEP, t);
+          if (m.state === 'ride' && m.ride > 2 + (n % 5)) {
+            return n % 2 ? { steer: -1, drive: 1, stall: 0, pop: true } : { steer: 1, drive: 1, stall: 0, pop: m.high < 0.8 };
+          }
+          return o;
+        };
+        let ahead = 0;
+        drawn(B, n % 6, hands, (e, s, cam, m, t, G) => {
+          if (m.state !== 'down') return false;
+          if (G.lensLevel !== null || G.behind || (m.why !== 'falls' && m.why !== 'over')) return true;
+          const S = G.people.self;
+          const Q = G.people.middle ? G.people.middle([0, 0, 0]) : [S.x + S.nx, S.y + S.ny, S.z + S.nz];
+          const way = Q.map((v, i) => v - cam[i]);
+          const to = [0, 1, 2].map((i) => cam[3 + i] - cam[i]);
+          let clear = way.reduce((q, v, i) => q + v * to[i], 0) / (Math.hypot(...way) * Math.hypot(...to)) > 0.88;
+          let water = 0;
+          for (let i = 1; i < 20; i += 1) {
+            water += B.depth(cam[0] + (way[0] * i) / 20, cam[1] + (way[1] * i) / 20, cam[2] + (way[2] * i) / 20, t).wet ? 1 : 0;
+          }
+          clear = clear && water < 3;
+          fall += 1;
+          has += clear ? 1 : 0;
+          ahead += G.front ? 1 : 0;
+          return false;
+        });
+        if (ahead) {
+          from += 1;
+          least = Math.min(least, ahead / 60);
+        }
+      }
+    }
+    check('whoever goes over the falls is seen to, for most of it', fall > 1000 && has > 0.7 * fall, `${Math.round((100 * has) / fall)}% of ${(fall / 60).toFixed(0)} s, ${from} of them from in front, ${least.toFixed(2)} s at the least`);
+  }
+  /*
    * COMING UP IS SEEN. The lens stayed in front of the wave, and all there was
    * of a wipeout was the white of it, with whoever had fallen behind that until
    * the picture went. So: somewhere before it goes, they are on top of the
@@ -1818,6 +1875,7 @@ console.log('how it is drawn');
   let shows = 0;
   let longest = 0;
   const lost = [];
+  let [over, sunk, gazes, finds] = [0, 0, 0, 0];
   for (const id of ['surf', ...Object.keys(SPOTS)]) {
     const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
     for (let k = 0; k < 6; k += 1) {
@@ -1829,9 +1887,23 @@ console.log('how it is drawn');
       let down = false;
       drawn(B, k, stop, (e, s, cam, m, t, G) => {
         down = down || m.state === 'down';
+        /* (for who has asked for less movement they do not look about) */
+        G.still = G.lensLevel === null;
         if (G.lensLevel !== null) {
           dark += 1 / 60;
           longest = Math.max(longest, dark);
+          const Q = m.fall && m.fall.board;
+          if (dark > 0.7 && Q && !m.fall.snapped) {
+            /* the middle of their board, from where their eyes are */
+            const o = [Q.x - cam[0], Q.y - cam[1], Q.z - cam[2]];
+            const l = [0, 1, 2].map((i) => cam[3 + i] - cam[i]);
+            gazes += 1;
+            finds += o.reduce((n, v, i) => n + v * l[i], 0) / (Math.hypot(...o) * Math.hypot(...l)) > Math.cos(0.75) ? 1 : 0;
+          }
+        } else if (m.state === 'down' && !G.behind) {
+          const D = B.depth(cam[0], cam[1], cam[2], t);
+          over += 1;
+          sunk += D.wet && D.top - cam[1] < 2 ? 1 : 0;
         }
         out = out || Boolean(G.behind);
         /* (it is wiped off over the last six tenths) */
@@ -1859,6 +1931,10 @@ console.log('how it is drawn');
       }
     }
   }
+  /* the sea from under it is nothing at all, and for a third of a second as they
+   * went down that was the lower half of the picture (2026-12-25) */
+  check('till then the lens stays on top of the water they go down through', over > 300 && sunk < 0.06 * over, `${sunk} of ${over} pictures`);
+  check('and down there they look for their board, at the other end of the leash', gazes > 60 && finds > 0.75 * gazes, `${finds} of ${gazes}`);
   check('a wipeout is gone down into, for a second and no more, and then seen from outside', dives > 20 && shows === dives && longest < 1.3, `${dives} times under, ${longest.toFixed(1)} s at the most, ${shows} from outside`);
   check('whoever comes off is seen to come up, for most of half a second at the least', fell > 20 && shown > 0.9 * fell, `${shown} of ${fell}${lost.length ? `, not ${lost.join(', ')}` : ''}`);
   /*

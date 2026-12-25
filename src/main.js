@@ -3180,7 +3180,7 @@ export async function boot({ loading, bootStart, mapId }) {
     } else if (roomGame === 'goats') {
       fightGame = new fightMods.GoatRoom(world, { seed, pen: view.goatGame });
     } else if (roomGame === 'drift') {
-      fightGame = new fightMods.DriftRoom(world, { seed, pen: { film: view.filmGame.film, floor: view.filmGame.floor, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) } });
+      fightGame = new fightMods.DriftRoom(world, { seed, pen: { film: view.filmGame.film, floor: view.filmGame.floor, words: view.filmGame.words, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) } });
     } else if (roomGame === 'ball') {
       fightGame = new fightMods.BallRoom(world, { seed, pen: view.ballGame });
     } else if (roomGame === 'infected') {
@@ -3192,7 +3192,7 @@ export async function boot({ loading, bootStart, mapId }) {
       fightGame = new Game(world, rules, seed, view.infectedGame);
       infectedSerial = -1;
     } else if (kind === 'drift') {
-      fightGame = new Game(world, rules, seed, { film: view.filmGame.film, floor: view.filmGame.floor, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) });
+      fightGame = new Game(world, rules, seed, { film: view.filmGame.film, floor: view.filmGame.floor, words: view.filmGame.words, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) });
     } else if (kind === 'ball') {
       fightGame = new Game(world, rules, seed, view.ballGame);
     } else {
@@ -4517,6 +4517,8 @@ export async function boot({ loading, bootStart, mapId }) {
         sky: fog ? fog.color : null,
         low: ui.settings.graphics === 'low',
         alpha: view.downhill && view.downhill.code ? view.downhill.code : 1,
+        /* where somebody goes under with their own arms in front of them */
+        self: onWave(view.id),
       });
       view.scene.add(view.splash.group);
       view.splash.warm(shell.renderer);
@@ -16017,7 +16019,7 @@ export async function boot({ loading, bootStart, mapId }) {
           view.splash.dry();
         }
         if (over !== null || ((fpvLens || rideGame) && (dunk || view.splash.running))) {
-          view.splash.drawLens(shell.renderer, shell.camera, over !== null ? over : (dunk ? dunk.level : null));
+          view.splash.drawLens(shell.renderer, shell.camera, over !== null ? over : (dunk ? dunk.level : null), over !== null ? rideGame.lensSees : null);
         }
       }
       gpuGate.submitted(performance.now());

@@ -533,6 +533,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   /* What the surfers read of the sea, whichever day it is. */
   const water = {
     heap: (P, k, u, z, t) => sea.heap(P, k, u, z, t),
+    proud: (P, k, u, z, t) => sea.proud(P, k, u, z, t),
     get brk() { return brk; }, spray: null, now: () => clock.t, eye: () => shell.camera.position,
   };
   water.spray = buildSpray(brk, sea, { low, fine });

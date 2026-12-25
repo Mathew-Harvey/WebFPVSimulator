@@ -1191,9 +1191,14 @@ export function buildSea(brk, sky, {
       brk.raw.point(EB, k0, cols[i], P.z, t);
       const w = Math.abs(EB.x - EA.x) > 1e-3 ? (P.x - EA.x) / (EB.x - EA.x) : 0;
       const flat = w > 0 && w < 1 ? EA.y + (EB.y - EA.y) * w - P.y : 0;
+      return flat + P.ny * this.proud(P, k0, u, z, t);
+    },
+    /* and how far the heaps stand out from the water there, straight off it, m:
+     * on the front of a fall that is out over the flat, and not up */
+    proud(P, k0, u, z, t) {
       const foam = P.foam * smooth(0.06, 0.42, P.big);
       if (foam < 0.55 || u > 90) {
-        return flat;
+        return 0;
       }
       const pat = uniforms.uPat.value.image;
       heaps = heaps || heapsOf(pat.data, pat.width);
@@ -1202,7 +1207,7 @@ export function buildSea(brk, sky, {
       const front = smooth(-0.1, 0.3, P.nx);
       const roll = 0.62 * (P.x - brk.crestX(k0, t) + bowAt(P.z)) - 0.78 * P.y - ROLL * (t - k0 * brk.period);
       const up = heaps(P.run * 0.034, z * 0.037) * (1 - front) + heaps(roll * 0.05, z * 0.045) * front;
-      return flat + P.ny * k * (up * 3.4 - 1.35) * Math.min(1, P.h * 0.12);
+      return k * (up * 3.4 - 1.35) * Math.min(1, P.h * 0.12);
     },
     blob(i, x, y, z, r) {
       const e = uniforms.uBlobs.value.elements;

@@ -50,6 +50,9 @@ import {
 } from './bot.js';
 import { Mirror } from './mirror.js';
 import { MANNERS, Wits, mannered } from './wits.js';
+import { Banter } from './banter.js';
+import { Donut } from './donut.js';
+import { Win } from './win.js';
 import {
   CABINET, Help, cabinetPull, eased, rimAsks, stopAt,
 } from './help.js';
@@ -189,6 +192,12 @@ const SAID = {
   v8: 'Big, heavy and no turbo. It pulls the moment you ask.',
 };
 
+/* How wide a road has to be, from its middle, for a donut to be offered on, m:
+ * on a pass it is a nose in the rail. */
+const DONUT_ROOM = 4.4;
+/* What of a judge's a rival has something to say about (./banter.js). */
+const YOURS = ['spin', 'off', 'hit', 'bang'];
+
 const MODES = [
   ['run', 'Judged run', 'Line, angle and style, out of 100'],
   ['battle', 'Tandem battle', 'Lead one, chase one, against a bot'],
@@ -286,6 +295,7 @@ function prefs() {
     /* how often what a straight is for has been said: twice at most, and not
      * to whoever has done it */
     swung: clamp(Math.round(p.swung) || 0, 0, 2),
+    donuts: clamp(Math.round(p.donuts) || 0, 0, 999),
     ...lessonPrefs(p),
   };
 }
@@ -326,6 +336,10 @@ class Entry {
     this.went = 0;
     this.touchT = 0;
     this.C = C;
+  }
+
+  posed() {
+    poseOf(this.car, this.input, this.pose);
   }
 
   /* At s along and d across, or at `where`, a place of its own off the end of
@@ -585,6 +599,7 @@ export class Drive {
     seatMarks(C, at);
     this.aid = new Help(C);
     this.hold = new Hold();
+    this.donut = new Donut();
     /* what the road takes somebody in no hurry, s, and so what a run may */
     const P1 = this.aid.plan;
     let par = 0;
@@ -965,6 +980,33 @@ export class Drive {
     this.prefs.swung += 1;
     write(PREFS, this.prefs);
     this.say('A long straight!', 'Hand brake, then steer left, right, left', '', 3200);
+  }
+
+  /* ROUND AND ROUND ON THE SPOT (./donut.js), in free drive: counted out loud,
+   * and offered to whoever stops and has never done one. */
+  donuts(dt) {
+    const D = this.donut;
+    const n = D.rounds;
+    if (n > 0 && n !== this.rounds) {
+      this.say(n === 1 ? 'Donut!' : `Donut x${n}`, '', 'good', 1100);
+      if (this.sound) {
+        this.sound.event('good');
+        this.cheer(n % 3 === 0);
+      }
+    }
+    if (this.rounds && !D.on && this.rounds > this.prefs.donuts) {
+      if (this.rounds > 1 && this.prefs.donuts > 0) {
+        this.say(`Donut x${this.rounds}`, 'New best!', 'good', 1900);
+      }
+      this.prefs.donuts = this.rounds;
+      write(PREFS, this.prefs);
+    }
+    this.rounds = D.on ? n : 0;
+    this.stopped = this.me.car.speed < 1.5 ? (this.stopped || 0) + dt : Math.min(0, this.stopped || 0);
+    if (this.stopped > 1.2 && !this.prefs.donuts && !this.lesson && !D.on && this.C.half > DONUT_ROOM) {
+      this.stopped = -25;
+      this.say('Try a donut', 'Gas, steer all the way and pull the hand brake', '', 3600);
+    }
   }
 
   /*
@@ -1490,6 +1532,8 @@ export class Drive {
     this.splitMs = 0;
     this.hud.fresh();
     this.hold.reset();
+    this.donut.reset();
+    this.stopped = 0;
     this.aid.free = this.mode === 'free';
     this.aid.reset();
     this.helped = false;
@@ -1577,7 +1621,10 @@ export class Drive {
     if (duel) {
       H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
       H.gapBar.hidden = false;
+      this.banter = this.banter || new Banter();
+      this.banter.start(MANNERS[this.manner].id);
     }
+    H.says('');
     H.tip.textContent = duel
       ? `${tr(this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')}\n${tr(MANNERS[this.manner].says)}`
       : this.tip();
@@ -1591,7 +1638,10 @@ export class Drive {
     const who = this.inHand();
     const kind = drivenWith(this.rig, this.wheel);
     const moved = (who === 'keys' || who === 'pad') && this.rig.changed(who);
-    const how = tr(TIPS[moved ? 'other' : who][this.prefs.help === true && who !== 'wheel' ? 0 : 1]);
+    let how = tr(TIPS[moved ? 'other' : who][this.prefs.help === true && who !== 'wheel' ? 0 : 1]);
+    if (this.mode === 'free' && this.C.half > DONUT_ROOM) {
+      how += `\n${tr('From a stop: gas, all of the steering and the hand brake is a donut.')}`;
+    }
     if (who === 'touch') {
       return `${how}\n${tr('Hand is the hand brake. Camera and Restart are at the top.')}`;
     }
@@ -1836,9 +1886,16 @@ export class Drive {
     }
   }
 
+  /* A car of the same kind as the one in the seat, for what is not the run. */
+  spare(id) {
+    return new Entry(id, this);
+  }
+
   done() {
     this.state = 'done';
     this.take.start();
+    const won = this.mode === 'battle' && !this.late ? this.tally() : null;
+    this.win = won && won.last && won.won && !won.tie ? new Win(this) : null;
     if (this.hud) {
       this.rounding = false;
       this.hud.box.classList.remove('is-line');
@@ -2736,7 +2793,15 @@ export class Drive {
       this.hud.box.classList.toggle('is-paused', paused);
     }
     if (this.state === 'done' || this.state === 'film') {
-      this.take.play(paused ? 0 : dt);
+      if (this.win && (this.state !== 'done' || this.take.screen || !this.take.edit || (!this.take.paged && !this.win.play(paused ? 0 : dt)))) {
+        this.win = null;
+        if (this.take.edit && !this.take.screen) {
+          this.take.top();
+        }
+      }
+      if (!this.win || this.take.paged) {
+        this.take.play(paused ? 0 : dt);
+      }
       if (this.state === 'done') {
         this.ready(dt);
         this.settle();
@@ -2766,6 +2831,9 @@ export class Drive {
       this.teach(paused ? 0 : dt / 1000);
     } else if (!paused && this.state === 'run') {
       this.swings(dt / 1000);
+      if (this.mode === 'free') {
+        this.donuts(dt / 1000);
+      }
     }
     if (!paused) {
       this.urge(dt);
@@ -3034,7 +3102,9 @@ export class Drive {
       this.acc -= CAR_STEP;
       this.n += 1;
       if (!own && this.n % 2 === 0) {
-        if (!help) {
+        if (this.mode === 'free' && this.state === 'run' && this.donut.step(CAR_STEP * 2, me.car, A, I)) {
+          I.most = MOST;
+        } else if (!help) {
           I.steer = this.hold.step(CAR_STEP * 2, me.car, A, this.hands.whole);
         } else {
           const o = help === true
@@ -3273,7 +3343,10 @@ export class Drive {
     this.runMs += dt * 1000;
     this.mind(dt);
     const gap = Math.abs(me.car.slip) > SLIDE ? this.tail(me.car) : 9;
-    me.judge.step(dt, me.car, me.on, me.hit, gap, lead, me.went);
+    /* round and round on the spot is nobody's spin */
+    if (!this.donut.on) {
+      me.judge.step(dt, me.car, me.on, me.hit, gap, lead, me.went);
+    }
     if (duel) {
       const L = this.lead2 || (this.lead2 = {});
       L.slip = me.car.slip;
@@ -3332,16 +3405,32 @@ export class Drive {
   heardJudge() {
     const J = this.me.judge;
     const S = this.sound;
+    const B = this.mode === 'battle' ? this.banter : null;
     for (const e of J.events) {
+      if (B && YOURS.includes(e.kind)) {
+        B.hear('yours');
+      } else if (B && ((e.kind === 'clip' && e.q > 0.9) || (e.kind === 'bank' && e.n > 2500))) {
+        B.hear('wow');
+      }
       switch (e.kind) {
-        case 'link':
+        case 'start':
+          this.swungN = 0;
+          break;
+        case 'link': {
           if (e.free && this.prefs.swung < 2) {
             this.prefs.swung = 2;
             write(PREFS, this.prefs);
           }
-          this.say(e.free ? 'Side to side!' : e.n > 2 ? `Link x${e.n}` : 'Linked!', '', '', 700);
+          /* swung down a straight it is counted, on the first and every third:
+           * it was a dozen of the same three words in half a minute */
+          this.swungN = e.free ? (this.swungN || 0) + 1 : 0;
+          const n = e.free ? this.swungN : e.n;
+          if (!e.free || n === 1 || n % 3 === 0) {
+            this.say(e.free && n === 1 ? 'Side to side!' : n > 2 ? `Link x${n}` : 'Linked!', '', '', 700);
+          }
           S && S.event('link');
           break;
+        }
         case 'clip':
           if (this.hud) {
             this.hud.mark(e.i, e.q);
@@ -3550,6 +3639,7 @@ export class Drive {
     if (round) {
       this.cams.round(p, dt, clamp((SLOW_MS - this.outMs) / (SLOW_MS - 350), 0, 1), near);
     } else {
+      this.cams.still = this.donut.on;
       this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
     }
     const from = round || BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
@@ -3788,6 +3878,9 @@ export class Drive {
       }
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
       H.text('vsLine', H.vsLine, this.apart === undefined ? '' : (this.passed && !this.leading ? 'Drop back behind them' : `${Math.round(this.apart)} m ${this.leading ? (this.passed ? 'ahead' : 'behind you') : 'ahead'}`));
+      if (this.state === 'run' && this.countSaid === 0) {
+        H.says(this.banter.frame(ms, this.leading, near, this.passed ? 0 : this.apart || 0, this.bot.wits.slips));
+      }
     } else if (this.mate && this.state === 'run') {
       const near = clamp(1 - (this.lead.gap - 0.9) / 8, 0, 1);
       this.mateMs = 1200;

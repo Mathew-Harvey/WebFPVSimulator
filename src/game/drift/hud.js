@@ -72,6 +72,11 @@ const CSS = `${MIRROR_CSS}
 .dr-map i { position: absolute; will-change: transform; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }
 .dr-vs { position: absolute; right: 26px; top: 182px; padding: 9px 14px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(1.2deg); font: 800 14px/1.5 var(--ui-font); min-width: 168px; }
+/* what whoever is on the card says, in a balloon off it */
+.dr-quip { position: absolute; right: -4px; top: calc(100% + 20px); width: max-content; max-width: 210px; padding: 8px 14px 9px; quotes: none; color: var(--i); background: #fffdf6; border: 4px solid var(--i); border-radius: 22px; font: 900 italic 19px/1.12 var(--ui-font); text-align: center; transform: rotate(-2.4deg); transform-origin: 70% -16px; animation: dr-quip .24s cubic-bezier(.2,1.8,.4,1); }
+.dr-quip::before, .dr-quip::after { content: ''; position: absolute; right: 46px; bottom: 100%; width: 26px; height: 20px; background: var(--i); clip-path: polygon(0 100%, 100% 100%, 72% 0); }
+.dr-quip::after { right: 52px; width: 14px; height: 13px; margin-bottom: -4px; background: #fffdf6; }
+@keyframes dr-quip { 0% { transform: rotate(5deg) scale(.4); } 100% { transform: rotate(-2.4deg); } }
 .dr.is-room .dr-vs { top: 236px; } .dr-vs b { display: block; font: 900 italic 22px/1.05 var(--ui-font); }
 .dr-gap { height: 12px; margin-top: 6px; border: 3px solid var(--i); background: #fff; position: relative; }
 .dr-gap i { position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(0); }
@@ -118,6 +123,8 @@ const CSS = `${MIRROR_CSS}
 @media (pointer: coarse) { .dr-map { bottom: auto; top: 130px; } .dr-dial { left: 50%; right: auto; margin-left: -104px; bottom: 12px; transform: scale(.62); transform-origin: 50% 100%; } .dr-tip { bottom: auto; top: 86px; } .dr-vs { top: 14px; } }
 /* a phone on its side: the verdict is two columns, and what is over the road is smaller */
 @media (max-height: 480px), (max-width: 560px) { .dr-score { --news: 1.3; } }
+/* the card is on the left of a small screen, and so is what it says */
+@media (max-height: 480px), (pointer: coarse) and (orientation: portrait) and (max-width: 560px) { .dr-quip { right: auto; left: -4px; top: calc(100% + 11px); max-width: none; white-space: nowrap; padding: 4px 10px 5px; border-width: 3px; font-size: 14px; } .dr-quip::before { right: auto; left: 34px; height: 13px; } .dr-quip::after { display: none; } }
 @media (max-height: 480px) {
   .gs.dr-panel { width: min(780px, calc(100vw - 130px)); }
   .dr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; align-items: start; } .dr-two > div { display: block; min-width: 0; }
@@ -144,7 +151,7 @@ const CSS = `${MIRROR_CSS}
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 560px) {
   .dr-dial { left: auto; right: 14px; bottom: auto; top: 64px; margin-left: 0; transform: scale(.52); transform-origin: 100% 0; }
   .dr-tip { top: 268px; max-width: calc(100vw - 44px); box-sizing: border-box; }
-  .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; }
+  .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; } .dr-quip { left: auto; right: -4px; } .dr-quip::before { left: auto; right: 34px; }
   .dr-map { transform: scale(.68); transform-origin: 0 0; } .dr-score { min-width: 96px; }
   .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr.is-led .dr-slide { top: 36%; } .dr-x { left: 50%; margin-left: 74px; }
   .dr-flash { top: 44%; }
@@ -232,7 +239,10 @@ export class DriveHud {
     gap.append(this.gapFill);
     this.mir = el('div', 'dr-mir');
     this.mir.hidden = true;
-    this.vs.append(this.vsName, this.vsLine, this.mir, gap);
+    /* what they say to you (./banter.js) */
+    this.quip = el('q', 'dr-quip');
+    this.quip.hidden = true;
+    this.vs.append(this.vsName, this.vsLine, this.mir, gap, this.quip);
     this.gapBar = gap;
     this.vs.hidden = true;
 
@@ -415,6 +425,18 @@ export class DriveHud {
       /* the page's own translator does not hear a word that is changed while
        * somebody drives (src/i18n/i18n.js, flightText) */
       write(node, tr(text));
+    }
+  }
+
+  /* What the rival says, and nothing where they say nothing. */
+  says(line) {
+    if (this.last.quip !== line) {
+      this.last.quip = line;
+      this.quip.hidden = true;
+      if (line) {
+        write(this.quip, tr(line));
+        this.quip.hidden = false;
+      }
     }
   }
 

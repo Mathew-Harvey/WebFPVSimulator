@@ -182,11 +182,13 @@ function writeJson(key, v) {
   }
 }
 
-/* The lenses, vertical degrees, and where the bot quad hangs, metres off the
- * surfer: out from the face, up, and back down the line. */
-/* How long a tip is up, and how long before the same one is said again, s. */
+/* How long a tip is up, how long before the same one is said again, and how
+ * long before another may take its place, s. */
 const TIP_READ = 3.2;
 const TIP_REST = 14;
+const TIP_HELD = 0.9;
+/* The lenses, vertical degrees, and where the bot quad hangs, metres off the
+ * surfer: out from the face, up, and back down the line. */
 const FOV = 66;
 const FOV_FAST = 9;
 const FOV_BOARD = 90;
@@ -250,6 +252,8 @@ const AFTER_S = 2.2;
 /* and before that, if it has them under, it goes down with them: from when, and
  * for how long at the most, s. The splash is seen from outside first. */
 const DOWN_FROM = 0.25;
+/* (and sooner from in front, where they have gone in and there is only the hole) */
+const DOWN_SOON = 0.08;
 const DOWN_S = 1.15;
 const LEAD_S = 0.3;
 /* How fast a head goes round, on the board, rad/s. */
@@ -264,6 +268,26 @@ const RISE_S = 0.38;
 const OUT_S = 0.2;
 const SINK_S = 1.1;
 const DRY = 0.9;
+/* and over the top of the heaps of it, m. */
+const HEAPS = 1.7;
+/* how fast it goes up for that, m/s: quick, and never a cut */
+const RAISES = 20;
+/*
+ * WHERE ELSE A FALL IS SEEN FROM: out from them, along the line, and over the
+ * water there, m. Hung behind somebody going over with the lip, the lens has
+ * the lip between them: over 160 falls it had them in sight 44 parts in a
+ * hundred. Low down the line and looking back at it is where a photographer in
+ * the water would be, with the whole of the wave coming down behind them.
+ */
+const FRONTS = [[9, 8, 1.7], [13, 5, 1.9], [4, 9, 1.9], [13, -3, 2.4], [1, 9, 3]];
+/* and how long they are out of sight before it is seen from there, s. */
+const LOST_S = 0.07;
+/* And from there it is let run slowly, from so long before they hit, for so long
+ * at the most, s, and at so much of its own speed. There is nothing to steer
+ * then, and at full speed half of these were a third of a second long. */
+const HITS_IN = 0.4;
+const EASED_S = 1.3;
+const EASED = 0.4;
 /* and how far it goes up for that before it comes in closer instead, m. */
 const CLOSER = 1.4;
 /* and never nearer to them than this: with the last of a wave coming down on
@@ -313,7 +337,7 @@ const RUNS_PAY = 2;
  * for a little under it, one about there, and one to chase. */
 const FIRST_HEAT = 6;
 const LAST = 3;
-const RIVALS = [0.78, 0.94, 1.08];
+const RIVALS = [0.77, 0.91, 1.04];
 /* The meter: which phases of the wave it runs from and to, and where the
  * barrel shuts on whoever is in it (surfmodel.js danger()). */
 const METER_FROM = -3.6;
@@ -463,6 +487,11 @@ export class Surf {
     /* how high the water is over a lens that is in it, m, or null */
     this.lensLevel = null;
     this.gone = false;
+    /* where a fall is seen from in front from, how long they have been out of
+     * sight, s, and how fast the sea is being let run */
+    this.front = null;
+    this.lostS = 0;
+    this.eased = 1;
     this.fov = FOV;
     this.saidAt = new Map();
     this.give = 0;
@@ -740,16 +769,15 @@ export class Surf {
       }
       /* the end of a barrel is not to be seen from inside one, and a big one
        * takes a second or two to get out of: said when it is time to go */
-      if (m.due > 0.3) {
+      if (this.ending) {
         const line = trf('Get out now: hold {0}.', this.said('go'));
-        if (!this.ending) {
+        if (this.ending === 1) {
           /* however lately it was said on the way in */
-          this.ending = true;
+          this.ending = 2;
           this.saidAt.delete(line);
         }
         return line;
       }
-      this.ending = false;
       return trf('You are in the barrel. {0} if it closes in, {1} if you are getting out in front.', this.said('go'), this.said('back'));
     }
     /* with a barrel there it is what they are waiting for, till it is over
@@ -786,9 +814,27 @@ export class Surf {
   /*
    * A line is read once and then it is in the way: it is up for as long as it
    * takes to read, and the same one is not said again for a while. What to
-   * press for the next wave stays, because nothing else is going on.
+   * press for the next wave stays, because nothing else is going on. And one
+   * that came up is up for long enough to be seen, for as long as they are
+   * where it was said: in and out by a hair at the end of a barrel two of them
+   * took turns, three in a tenth of a second.
    */
   brief(text) {
+    const m = this.model;
+    const at = this.state === 'ride' ? m.state + (m.tube > 0) : '';
+    const L = this.hud.last;
+    if (at && at === L.tipIn && L.tip && text !== L.tip && this.t - L.tipAt < TIP_HELD && this.t >= L.tipAt && !this.ending) {
+      return L.tip;
+    }
+    const line = this.once(text);
+    if (line !== L.tip) {
+      L.tipAt = this.t;
+      L.tipIn = at;
+    }
+    return line;
+  }
+
+  once(text) {
     const R = this.saidAt;
     if (!text || this.state !== 'ride') {
       return text;
@@ -907,6 +953,9 @@ export class Surf {
 
   /* The wave after this one, or in a room the next to come. */
   nextWave(first = false) {
+    this.front = null;
+    this.people.outside(false);
+    this.eased = 1;
     const B = this.at.brk;
     /* On the rope long enough to look at it the first time, and by the second
      * wave of a heat they have: what there is to do then is let go. */
@@ -1082,7 +1131,13 @@ export class Surf {
     /* the player goes last on each wave of the set, so what it takes is what it
      * takes: against marks still to come it was a promise nobody kept */
     const n = this.marks.length + 1;
-    const top = Math.max(0, ...(this.shared ? this.mates.map((r) => r.marks.map((v) => v / 10)) : this.rivals.map((r) => r.marks.slice(0, n))).map((l) => heatOf(l).total));
+    let [top, who] = [0, ''];
+    for (const r of this.shared ? this.mates : this.rivals) {
+      const { total } = heatOf(this.shared ? r.marks.map((v) => v / 10) : r.marks.slice(0, n));
+      if (total > top) {
+        [top, who] = [total, r.name];
+      }
+    }
     const mine = heatOf(this.marks).total;
     if (!top) {
       return '';
@@ -1091,7 +1146,9 @@ export class Surf {
       return trf('You lead by {0}', mark(mine - top));
     }
     const need = top - Math.max(...this.marks) + 0.1;
-    return need <= 10 ? trf('You need {0} to lead', mark(need)) : '';
+    /* and by whom: they went before this one, and the last table had them under
+     * the player */
+    return need <= 10 ? trf('{0} leads. You need {1}', who, mark(need)) : '';
   }
 
   /* The heat as it stands, after each wave. */
@@ -2355,6 +2412,27 @@ export class Surf {
     this.paint();
   }
 
+  /* How fast the sea goes, of its own speed: all of it, but for a fall that is
+   * being seen from in front, till they are in. Never in a room, where it is everybody's. */
+  ease(dt) {
+    const Q = this.front;
+    const m = this.model;
+    let to = 1;
+    if (Q && !this.shared && m.state === 'down' && this.lensLevel === null && !this.gone && Q[7] < EASED_S && !(m.wet && m.wetS > 0.05)) {
+      const b = m.fall.body;
+      const fall = b.y - this.at.brk.depth(b.x, b.y, b.z, this.t).under;
+      if (m.wet || Q[7] > 0 || fall < Math.max(1, -b.vy) * HITS_IN) {
+        to = EASED;
+        Q[7] += dt;
+      }
+    }
+    this.eased += (to - this.eased) * (1 - Math.exp(-dt * 14));
+    if (to === 1 && this.eased > 0.98) {
+      this.eased = 1;
+    }
+    return this.eased;
+  }
+
   /* The sea goes on by dt, and the surfer with it. */
   advance(dt, st) {
     if (this.shared) {
@@ -2379,6 +2457,7 @@ export class Surf {
       }
     }
     const m = this.model;
+    dt *= this.ease(dt);
     const from = this.t;
     this.t += dt;
     if (this.state === 'sit') {
@@ -2905,17 +2984,28 @@ export class Surf {
      */
     if (kind === 'down' && m.wet) {
       if (this.going()) {
+        this.people.outside(false);
         this.down(dt);
         return;
       }
       this.lensLevel = null;
       if (this.gone) {
+        this.people.outside(false);
         this.after(dt, S, h);
         return;
       }
     } else {
       this.gone = false;
       this.lensLevel = null;
+    }
+    if (kind !== 'down') {
+      if (this.front) {
+        this.people.outside(false);
+      }
+      this.front = null;
+      this.lostS = 0;
+    } else if (this.fromFront(dt, S, h)) {
+      return;
     }
     if (this.behind) {
       this.behind = null;
@@ -2957,10 +3047,27 @@ export class Surf {
     spring(this.off, this.offV, 1, ty, T, dt);
     spring(this.off, this.offV, 2, tz, T, dt);
     const cam = this.cam;
+    /* and it hangs from the top of the water once they are down through it: it
+     * went down after them, and for a third of a second the whole foot of the
+     * picture was the sea from underneath, which is nothing at all */
+    const sy = kind === 'down' && m.wet ? Math.max(S.y, m.sea - 0.5) : S.y;
     cam[0] = S.x + this.off[0];
-    cam[1] = S.y + this.off[1];
+    cam[1] = sy + this.off[1];
     cam[2] = S.z + this.off[2] * B.dir;
     this.dry(cam, S, kind === 'tube', cut ? -1 : dt);
+    if (kind === 'down') {
+      /* and clear of the heaps the white water is drawn in, which are no part of
+       * where the water is said to be: a step at a time, for out of a barrel it
+       * comes from under them */
+      this.lift += (HEAPS - this.lift) * (1 - Math.exp(-dt * 10));
+      const D = B.depth(cam[0], cam[1], cam[2], this.t);
+      const up = clamp((D.wet ? D.top : D.under) + this.lift - cam[1], 0, 4);
+      this.raised = cut ? up : Math.min(up, this.raised + dt * RAISES);
+      cam[1] += this.raised;
+    } else {
+      this.lift = 0.3;
+      this.raised = 0;
+    }
     /* looking past them down the line: at the shoulder in the open, at the
      * way out in a barrel */
     /* and where the nose is about to be, which is right of it by the turn */
@@ -2973,7 +3080,7 @@ export class Surf {
     spring(this.look, this.lookV, 1, ly, LOOK_S, dt);
     spring(this.look, this.lookV, 2, lz, LOOK_S, dt);
     cam[3] = S.x + this.look[0];
-    cam[4] = S.y + this.look[1];
+    cam[4] = sy + this.look[1];
     cam[5] = S.z + this.look[2] * B.dir;
     const fast = clamp((m.rel - 10) / 14, 0, 1);
     const want = FOV + FOV_FAST * fast + (kind === 'tube' ? 9 : 0);
@@ -2997,6 +3104,84 @@ export class Surf {
       cam[4] += to * (Math.tan(clamp(at + lift, -1.3, 1.3)) - Math.tan(at));
     }
     this.jolt(dt, cam, S.tube ? clamp((m.ph - 1) / 1.2, 0, 1) * 0.35 : 0);
+  }
+
+  /* How much water there is between a place and them, of nine looks along it. */
+  hidden(x, y, z, drop) {
+    const [to, high, on] = this.mid;
+    const up = high - drop;
+    let n = 0;
+    for (let i = 0; i < 9; i += 1) {
+      n += this.at.brk.depth(x + ((to - x) * i) / 9, y + ((up - y) * i) / 9, z + ((on - z) * i) / 9, this.t).wet ? 1 : 0;
+    }
+    return n;
+  }
+
+  /*
+   * GOING OVER, FROM IN FRONT OF IT: a cut, for somebody the lens has lost
+   * behind the lip, to the first of FRONTS that has them in sight now and two
+   * metres further down. It goes along with them from there and stays low, and
+   * the next cut is the one to their own eyes. Whether it has them is only
+   * asked while they fall. True if it is there.
+   */
+  fromFront(dt, S, h) {
+    const m = this.model;
+    const { dir } = this.at.brk;
+    const B = this.at.brk;
+    const cam = this.cam;
+    this.mid = this.people.middle(this.mid || [0, 0, 0]);
+    let Q = this.front;
+    const over = (x, z) => {
+      const D = B.depth(x, S.y, z, this.t);
+      return D.wet ? D.top : D.under;
+    };
+    if (!Q) {
+      const at = [0, 1, 2].map((i) => this.mid[i] - cam[i]);
+      const to = [0, 1, 2].map((i) => cam[3 + i] - cam[i]);
+      const aim = (at[0] * to[0] + at[1] * to[1] + at[2] * to[2]) / (Math.hypot(...at) * Math.hypot(...to) + 1e-6);
+      this.lostS = this.off && (aim < 0.88 || this.hidden(cam[0], cam[1], cam[2], 0) > 0) ? this.lostS + dt : 0;
+      /* (a barrel that has shut is as white from in front as from in it) */
+      if (this.lostS < LOST_S || m.wet || m.why === 'shut') {
+        return false;
+      }
+      let least = 3;
+      const big = 0.8 + 0.018 * h;
+      for (const [x, z, y] of FRONTS) {
+        const [ax, az] = [S.x + x * big, S.z + z * big * dir];
+        const ay = over(ax, az) + y;
+        const n = this.hidden(ax, ay, az, 0) + this.hidden(ax, ay, az, 2);
+        if (n < least) {
+          least = n;
+          Q = [x * big, ay, z * big * dir, y, ...this.mid, 0, 0];
+        }
+      }
+      if (!Q) {
+        this.lostS = -0.1;
+        return false;
+      }
+      this.front = Q;
+      this.people.outside(true);
+    }
+    const k = 1 - Math.exp(-dt * 9);
+    cam[0] = S.x + Q[0];
+    cam[2] = S.z + Q[2];
+    const up = over(cam[0], cam[2]);
+    Q[1] = Math.max(Q[1] + (up + Q[3] - Q[1]) * k, up + 0.7);
+    cam[1] = Q[1];
+    /* (they are put out in front of it a picture after it is) */
+    Q[8] += 1;
+    for (let i = 0; i < 3; i += 1) {
+      Q[4 + i] += (this.mid[i] - Q[4 + i]) * (Q[8] < 4 ? 1 : k);
+    }
+    /* them a little over the middle of it: the card comes up at the foot */
+    cam[3] = Q[4];
+    cam[4] = Q[5] - 0.6;
+    cam[5] = Q[6];
+    /* as big in it from any of them */
+    const far = Math.hypot(cam[3] - cam[0], cam[4] - cam[1], cam[5] - cam[2]);
+    this.fov = clamp((360 / Math.PI) * Math.atan(6 / Math.max(far, 1)), 32, 60);
+    this.jolt(dt, cam, 0);
+    return true;
   }
 
   /* From out the back, low over the wash and coming down to them: it goes with
@@ -3054,14 +3239,20 @@ export class Surf {
     const cut = this.lensLevel === null;
     const D = cut ? (this.dive = [m.fx, m.fy, m.fz, 0]) : this.dive;
     const k = this.still || cut ? 0 : 1 - Math.exp(-dt * 3.5);
-    D[0] += (R[0] - D[0]) * k;
-    D[1] += (R[3] - D[1]) * k;
-    D[2] += (R[6] - D[2]) * k;
     D[3] += dt;
     const cam = this.cam;
     cam[0] = b.x + R[1] * 0.84;
     cam[1] = b.y + R[4] * 0.84;
     cam[2] = b.z + R[7] * 0.84;
+    /* thrown about to begin with, and then they look for the way up, which is
+     * the way their leash goes: at the board, or at the light if it has broken */
+    const find = clamp((D[3] - 0.15) / 0.45, 0, 0.85);
+    const { board: o, snapped } = m.fall;
+    const [ux, uy, uz] = snapped ? [R[0], 1.2, R[6]] : [o.x - cam[0], o.y - cam[1], o.z - cam[2]];
+    const l = Math.hypot(ux, uy, uz) || 1;
+    D[0] += (R[0] + (ux / l - R[0]) * find - D[0]) * k;
+    D[1] += (R[3] + (uy / l - R[3]) * find - D[1]) * k;
+    D[2] += (R[6] + (uz / l - R[6]) * find - D[2]) * k;
     /* never straight up or down, where there is no telling which way is up */
     const flat = Math.hypot(D[0], D[2]);
     cam[3] = cam[0] + (flat > 0.05 ? D[0] : 0.05);
@@ -3072,10 +3263,20 @@ export class Surf {
     this.fov = 82;
   }
 
+  /* What they see down there but the water: ../render/splash.js draws it. */
+  get lensSees() {
+    const Q = this.sees || (this.sees = { at: new Float64Array(9), kit: null, tied: true, s: 0 });
+    this.people.leash(Q.at);
+    Q.kit = this.people.wearing;
+    Q.tied = !(this.model.fall && this.model.fall.snapped);
+    [, , , Q.s] = this.dive;
+    return Q;
+  }
+
   /* Whether it is with them down there now. */
   going() {
     const m = this.model;
-    if (this.gone || !m.fall || m.wetS < DOWN_FROM) {
+    if (this.gone || !m.fall || m.wetS < (this.front ? DOWN_SOON : DOWN_FROM)) {
       return false;
     }
     const under = m.fall.headUp() < (this.lensLevel === null ? -0.15 : 0.1);
@@ -3539,7 +3740,8 @@ export class Surf {
     }
     if (this.screen) {
       this.screen.frame(e.t * 1000, credit || tr(head ? 'Board cam' : 'Filmed by the bot quad'));
-      if (e.t >= e.end && e.rate > 0) {
+      /* a pad's B or Close is heard inside frame, and takes the screen */
+      if (this.screen && e.t >= e.end && e.rate > 0) {
         this.screen.over();
       }
     } else if (e.t >= e.end + 1) {
@@ -3784,7 +3986,10 @@ export class Surf {
       L.u = u;
       H.dot.style.transform = `translateX(${u}%)`;
     }
-    flag('hot', H.meter, 'is-hot', m.tube > 0 && m.ph < SHUTS - 0.5 && !(m.due > 0.3));
+    /* once it is time to go it is, till there is time to spare: at the very
+     * edge of it the word and the colours went on and off */
+    this.ending = this.state === 'ride' && m.tube > 0 && m.due > (this.ending ? 0.05 : 0.3) ? this.ending || 1 : 0;
+    flag('hot', H.meter, 'is-hot', m.tube > 0 && m.ph < SHUTS - 0.5 && !this.ending);
     /* coming down on them, or about to shut on them, or in a barrel that is
      * about to end with them in it, which is not to be seen from in there */
     if (this.state === 'tow' || this.state === 'ride') {
@@ -3793,7 +3998,7 @@ export class Surf {
     }
     flag('soft', H.meter, 'is-soft', Boolean(this.soft));
     flag('told', H.meter, 'is-told', Boolean(this.pit) && this.flashMs > 0);
-    flag('now', H.meter, 'is-now', m.tube > 0 ? m.ph >= SHUTS - 0.5 || m.due > 0.3 : m.ph >= (this.soft ? 0.4 : 0.25));
+    flag('now', H.meter, 'is-now', m.tube > 0 ? m.ph >= SHUTS - 0.5 || this.ending > 0 : m.ph >= (this.soft ? 0.4 : 0.25));
     /* the white water that wipes one wave off and the next one on */
     /* sitting out the back in a room, the wave is still to come: the sea is
      * seen till the last half second before it */
@@ -3818,7 +4023,8 @@ export class Surf {
     /* the one that cannot wait, and is read out of the corner of an eye */
     flag('out', H.tip, 'is-now', Boolean(sit && this.ending && m.tube > 0));
     const Q = this.lesson;
-    const move = this.state === 'tow' || this.state === 'ride' ? Q.now : null;
+    /* (nobody going over the falls is told how to turn) */
+    const move = this.state === 'tow' || (this.state === 'ride' && m.state !== 'down') ? Q.now : null;
     /* another pair of hands picked up mid lesson has its own key said */
     const wet = m.state !== 'air';
     const said = move && `${move} ${wet} ${Q.far} ${this.mode} ${this.hand('go')}`;

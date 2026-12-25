@@ -48,6 +48,7 @@
     "check:lists": "node scripts/lists-check.js",
     "check:surf": "node scripts/surf-check.js",
     "check:water": "node scripts/water-check.js",
+    "check:surfsound": "node scripts/surf-sound-check.js",
     "check:surfsolids": "node scripts/surf-solids-check.js",
     "check:gt": "node scripts/gt-check.js",
     "wits:gt": "node scripts/gt-wits.js",

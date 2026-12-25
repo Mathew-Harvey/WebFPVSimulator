@@ -2641,6 +2641,8 @@ export class Surf {
     H.tube = S.tube;
     H.air = S.state === DOING.air;
     H.down = S.state === DOING.down;
+    /* (the lens goes down with them for a second: the ear with it) */
+    H.under = this.lensLevel !== null;
     /* what is heard is where the lens is, and not where the surfer is */
     const ax = cam[3] - cam[0];
     const az = cam[5] - cam[2];

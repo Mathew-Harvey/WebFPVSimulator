@@ -84727,3 +84727,25 @@ Hindi (101 lines), Japanese (69), Korean (106) and Chinese (37) after the first 
 Then set up, play, pause and results of all four games pictured in every language at 1920x1080 and 960x600 (the desktop window's smallest). Found and mended: the surf's "Surf" button stayed English in Spanish and French, and French "Bonnet" (the camera on the car's bonnet) read as the beanie, because another line's translation is that very word and tr() takes it as already said; "Race" read as "races" in Spanish and Russian; in Portuguese "Assistências" ran into its minus button. Drift's four new battle lines (wits.js, on its way from the drift thread) are in the nine catalogues.
 
 Still machine drafts with no native reader, least sure of Korean, Hindi and Japanese. lint:i18n passes. Steam only but the one CSS line: no latency effect.
+
+## 2026-12-25: the big wave is heard from real waves
+
+Mat's list of six, the first of them: sound. "Surfing is the roar of the waves crashing" (2026-12-24 11:39Z).
+
+MEASURED FIRST. Fifteen recordings of waves breaking and of the sea from under it, all from freesound.org, against what the game makes, both rendered to a file and read an octave at a time. Real ones, five of them on rock and wall: 125 Hz to 1 kHz about level with one another, then 2 kHz at -9 to -14 dB of the whole, 4 kHz at -12 to -20, and 10 to 15 dB between their quiet and their loud. Ours: 2 kHz at -15.5, 3 to 7 dB short from 1 kHz up on the wave and up to 15 short from the channel, too much under 60 Hz, 6.7 dB between quiet and loud. In the barrel it was the same sound a little louder; under the water it was the same sound.
+
+WHAT IT IS NOW. `src/game/surfsound.js` plays water: `assets/surf/sea.mp3`, 328 kB, made by `scripts/surf-sound.py` from six of the fifteen, every one Creative Commons 0 (NOTICE has them). Six stretches of lip coming down, never the same twice running, slower the bigger the wave; broken water that goes round, twice at two speeds and one to each ear; foam, which is also a rail through the wall and the spit of a barrel; and the sea from under it. In the barrel the echo of a roof is joined up, it is louder all round and dark; with an ear under the water there is the deep and nothing over it, and back up at once. It is fetched when a wave is set up, or when a quad is on the sea's own map, and never before; till it is in, or if it never comes, a roar of noise stands in.
+
+| | before | now | real |
+|---|---|---|---|
+| on the wave, 1 k / 2 k / 4 k, dB of the whole | -10.5 / -15.5 / -16.5 | -9.0 / -10.9 / -13.8 | -6 to -10 / -9 to -14 / -12 to -20 |
+| from quiet to loud over a ride | 6.7 dB | 11.0 dB | 8 to 15 dB |
+| a wave going by, 1 k / 2 k / 4 k | -20.4 / -26.3 / -31.5 | -8.8 / -10.9 / -16.6 | the same |
+| the barrel over the ride round it | 2.4 dB | 4.5 dB, 3 dB darker at 8 k | |
+| under the water, from 1.4 kHz up | the same as over it | 30 dB less | next to nothing |
+
+CHECKS. New: `npm run check:surfsound`, twelve seconds, which holds it to the recordings an octave at a time. check:loud has surf at 7.9 dB over a hovering quad, inside its 2 to 10.
+
+LATENCY: nothing on the main thread but less of it: made in 3 ms where it was 8 to 12 (it no longer works out nine seconds of noise), and 14 us a frame where it was 16. The audio's own thread, 15.8 ms a second against 17.0 (offline, the median of 15; no sound card here). The file is decoded by another thread.
+
+WHAT WENT WRONG. It came out 7 dB hotter than the old one at first, and the barrel was no louder than outside it, because the lip coming down beside an ear was most of what there was in both: the new check said so. Under the water the crashes still came through from the waist down. NOBODY HAS HEARD IT: before and now clips for Mat are with the release thread's evidence.

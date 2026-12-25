@@ -51,7 +51,9 @@ import {
 import {
   btn, el, page, sayHands, show,
 } from './dogfightpages.js';
-import { closePadRow, holdPadRow, openPadKeys } from './padkeys.js';
+import {
+  closePadRow, holdPadRow, openPadKeys, pageShell,
+} from './padkeys.js';
 import { TRACK_PLANS } from './trackplans.js';
 
 /* ------------------------------------------------- what each game knows */
@@ -226,6 +228,9 @@ export function rememberTrack(game, id) {
 const CSS = `
 .name-dialog-box.qp-page.df-page.tp-page { --i: var(--ink-line); width: min(1560px, calc(100vw - 32px)); height: min(960px, calc(100vh - 32px)); max-height: none; }
 .tp-page button { font-family: var(--ui-font); }
+.name-dialog-box.qp-page.df-page.tp-page { animation: tp-in .18s cubic-bezier(.2,1.4,.4,1); }
+@keyframes tp-in { from { scale: .96; translate: 0 10px; } }
+@media (prefers-reduced-motion: reduce) { .name-dialog-box.qp-page.df-page.tp-page { animation: none; } }
 .tp-page [hidden] { display: none !important; }
 .tp-page .qp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; column-gap: 22px; }
 .tp-tops { grid-column: 3; grid-row: 1 / 3; align-self: center; display: flex; gap: 10px; } .tp-page .tp-tops .qp-btn { flex: none; min-height: 0; padding: 7px 13px; font-size: 14px; box-shadow: none; }
@@ -308,6 +313,8 @@ const CSS = `
   .tp-tops { gap: 6px; } .tp-page .tp-tops .qp-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 0; } .tp-tops .qp-btn::before { content: ''; display: block; width: 28px; height: 28px; margin: auto; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2319171e' stroke-width='2.6' stroke-linejoin='round'%3E%3Cpath d='M7 3h10v7a5 5 0 0 1-10 0z' fill='%23ffc53d'/%3E%3Cpath d='M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 15v4M7.5 21h9'/%3E%3C/svg%3E") center / contain no-repeat; } .tp-tops .tp-board::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2319171e' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M2.5 12.5h6V21h-6z' fill='%23fff'/%3E%3Cpath d='M15.5 15h6v6h-6z' fill='%23fff'/%3E%3Cpath d='M8.5 5h7v16h-7z' fill='%23ffc53d'/%3E%3C/svg%3E"); }
   .tp { gap: 13px; padding: 12px 12px 15px; } .tp-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 1fr) auto; border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right: 0; border-bottom: 4px solid var(--i); }
   .tp-pic h3 { left: 12px; right: 12px; bottom: 10px; font-size: clamp(21px, 6.6vw, 30px); -webkit-text-stroke-width: 6px; } .tp-pic .tp-level { font-size: 14px; } .tp-pic .sl-slip { font-size: 13px; }
+  /* on a narrow picture the medal lay over the track's name: up in the other corner */
+  .tp-pic .tp-medal { top: 8px; right: 9px; bottom: auto; font-size: 18px; padding: 5px 9px; }
   .tp-info { padding: 9px 12px 10px; } .tp-info.is-plain p { font-size: 15px; } .tp-info:not(.is-plain) { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 6px 13px; padding: 9px 12px 10px; } .tp-plan { grid-row: 1 / 4; height: 88px; align-self: center; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 19px; } .tp-info p { font-size: 13.5px; line-height: 1.28; } .tp-best { padding: 4px 8px; font-size: 14px; } .tp-best.is-none { margin-left: 0; padding: 0; border: 0; font-size: 13px; }
   .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: minmax(62px, max-content) 44px minmax(0, 1fr) 44px; min-height: 44px; } .tp-row > b { font-size: 15px; } .tp-row button { height: 40px; }
@@ -697,6 +704,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         r.setAttribute('role', 'group');
         r.setAttribute('aria-label', `${tr(label)}: ${value}`);
         r.turn = (d) => {
+          pageShell.sound('adjust');
           turn(d);
           paint();
         };
@@ -891,9 +899,13 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
           return false;
         }
         move(dx, dy);
+        if (document.activeElement !== on) {
+          pageShell.sound('move');
+        }
         return true;
       }
       if (k === 'Escape') {
+        pageShell.sound('back');
         if (typing && code.value) {
           code.value = '';
           code.classList.remove('is-bad');
@@ -906,10 +918,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       if (k === 'Enter' || (k === ' ' && !typing)) {
         if (!e.repeat) {
           if (typing) {
+            pageShell.sound('select');
             joinIt();
           } else if (ways().includes(on)) {
             on.click();
           } else {
+            pageShell.sound('select');
             go('self');
           }
         }
@@ -927,6 +941,14 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       return trackOnly;
     }
     const close = show(ui, kit, p, body, key, resolve);
+    /* a click says what the title's menu says for one; a row's own arrows
+     * say it where the row turns */
+    p.box.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b && !b.closest('.tp-row')) {
+        pageShell.sound(b === back ? 'back' : (b.classList.contains('tp-card') ? 'move' : 'select'));
+      }
+    }, true);
     if (riding) {
       const told = (k) => {
         sayHands(p.box, p.box.classList.contains('is-padded'));

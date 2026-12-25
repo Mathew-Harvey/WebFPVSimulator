@@ -29,6 +29,7 @@
 
 import { mapById } from '../../maps/registry.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
+import { carsAt } from '../../maps/gtring/venue.js';
 import { VENUES } from '../../maps/gtring/venues.js';
 import { CarFx, rubber, smokeIn } from '../../car/fx.js';
 import { driftersOf } from './attach.js';
@@ -39,6 +40,41 @@ import {
 
 /* How high what stands along the road is, with a hand's width over it. */
 const BOARD = 1.45;
+
+/*
+ * THE LIGHT IT IS DRIVEN IN, picked on the set up page: the hours a circuit
+ * has (../../maps/gtring/hours.js), with a full moon for a night, which shows
+ * a road to somebody who is alone on it. `list` is what there is here: a place
+ * that is only flown after dark has that for its own, and not twice. `set`
+ * turns the place to one and says what a car is lit by in it and what its
+ * smoke is coloured.
+ */
+const HOURS = ['own', 'midday', 'overcast', 'dusk', 'moonlit'];
+const SAME = { floodlit: 'dusk', moonlit: 'moonlit' };
+const DUSK = { light: 0xf0cdb8, shade: 0x84709e, ink: 0x2a2438 };
+function hoursFor(dh, own) {
+  if (!dh.hours) {
+    return null;
+  }
+  const home = (VENUES[dh.id] || {}).hour || 'own';
+  return {
+    list: HOURS.filter((h) => h !== SAME[home]),
+    /* a race may have left it in its own */
+    now: dh.hours.hour === home ? 'own' : '',
+    set(hour) {
+      this.now = hour;
+      dh.hours.set(hour === 'own' ? home : hour);
+      const T = dh.hours.sky;
+      if (hour === 'own') {
+        return { light: own, smoke: smokeIn(own.night) };
+      }
+      return {
+        light: carsAt(T),
+        smoke: hour === 'dusk' ? DUSK : smokeIn(T.coat ? 2.2 : 0),
+      };
+    },
+  };
+}
 
 /* A circuit's `map.downhill`, as the drift game asks for one. */
 export function driftOf(dh, map) {
@@ -68,6 +104,7 @@ export function driftOf(dh, map) {
     return true;
   };
   const { tones = {}, behind } = VENUES[dh.id] || {};
+  const own = map.light || { sky: map.sky.mid, low: 0x5d5a74, sun: 0xfff0cf };
   return {
     kind: 'drift',
     /* what is round it, for the drawing in the driver's mirrors */
@@ -76,9 +113,8 @@ export function driftOf(dh, map) {
     course: { name },
     map,
     quality: dh.quality,
-    light: {
-      ...(map.light || { sky: map.sky.mid, low: 0x5d5a74, sun: 0xfff0cf }), cheap: low,
-    },
+    light: { ...own, cheap: low },
+    hours: hoursFor(dh, own),
     /* the race's own cars are out of the way while this one is out */
     carSet: { hide: (on) => dh.bikes.race(on, -1, []) },
     guests: driftersOf(dh, map).guests,
@@ -87,7 +123,7 @@ export function driftOf(dh, map) {
     shadows: dh.shadows,
     fxFor: (most) => {
       const fx = new CarFx({
-        ...smokeIn(map.light && map.light.night), most, skids: true, ribs: rubber(most),
+        ...smokeIn(own.night), most, skids: true, ribs: rubber(most),
       });
       if (dh.veil) {
         dh.veil(fx);

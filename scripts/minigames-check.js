@@ -1462,6 +1462,9 @@ async function sceneRideEdges() {
     await tap('w', 'KeyW', 87);
     await sleep(500);
     check('W on the results leaves them up', await ev(`${R} return !r.hud.panel.hidden && r.state === 'done' && Boolean(r.edit);`));
+    /* the mark is put on by the page's own next picture, which on a crowded
+     * machine is not there yet when half a second is up */
+    await until("return Boolean(document.querySelector('.ride-done .gs-acts .is-pick'));", 6000);
     const from = await pick();
     await tap('ArrowDown', 'ArrowDown', 40);
     const next = await pick();
@@ -3649,6 +3652,22 @@ async function sceneRumbleRide() {
     check('stairs are felt, softly and not every frame', stairs.length > 2 && stairs.length < 16 && most > 0.1 && most < 0.65, `${stairs.length} in a second and a half, at most ${most.toFixed(2)}`);
     check('smooth stone much less', mean(stone) < mean(stairs) * 0.4, `${mean(stone).toFixed(2)} and ${mean(stairs).toFixed(2)}`);
     check('and the air not at all', air.length === 0, String(air.length));
+    /* A HAND OFF, IN A ROOM: what is sent of a bike is a place and three
+     * bits, and in the air and down at once is a trick. A friend's bike is put
+     * as the wire would have it, and it is the hands, or a foot with the bike
+     * laid over, back on again after, and never a fall */
+    const wired = await ev(`${R} const m = r.model; const out = []; for (const [air, down, stunt] of [[true, 0, 0], [true, 0, 1], [false, 900, 0], [false, 0, 0]]) { const w = Object.assign(Object.create(Object.getPrototypeOf(m)), m, { air, down, stunt }); r.model = w; r.place(100); out.push((r.wire().air ? 1 : 0) + (r.wire().down ? 2 : 0)); } r.model = m; return out;`);
+    check('a hand off is sent as in the air and down, which nobody is', JSON.stringify(wired) === '[1,3,2,0]', JSON.stringify(wired));
+    /* the springs go by the page's clock and not by the one a put is given:
+     * both are the same here, or how much of it was seen went by how fast this
+     * machine ran the loop. And at eight pictures a second as well as sixty */
+    for (const step of [16, 120]) {
+      const seen = await ev(`const d = window.__downhill(); const { x, y, z } = window.__ride().pose; const own = performance.now; let now = performance.now(); const out = []; const id = 77 + ${step};
+        const put = (ms, ride, lay) => { for (let t = 0; t < ms; t += ${step}) { now += ${step}; d.guest(id, { spinning: false, ride, flags: 0, resets: 0, clock: 0, px: x + 3 + (now % 1000) * 1e-4, py: y + 4, pz: z, qx: Math.sin(lay / 2), qy: 0, qz: 0, qw: Math.cos(lay / 2) }, 'Aki', now); } const g = d.bikes.guests.find((q) => q.id === id); const S = d.bikes.springsOf(g.k); out.push([S.free > 0.8 ? 1 : 0, Math.abs(S.foot) > 0.8 ? 1 : 0, g.down ? 1 : 0, S.free + Math.abs(S.foot) < 0.05 ? 1 : 0]); };
+        performance.now = () => now;
+        try { put(640, 0x60, 0); put(640, 0xE0, 0); put(960, 0x60, 0); put(640, 0xE0, 0.4); put(960, 0x60, 0.4); d.sweep(now + 1000); } finally { performance.now = own; } return out;`);
+      check(`and a friend is seen to do it, a picture every ${step} ms: hands off, back on, a foot off in a whip, back on, and never a fall`, JSON.stringify(seen) === '[[0,0,0,1],[1,0,0,0],[0,0,0,1],[0,1,0,0],[0,0,0,1]]', JSON.stringify(seen));
+    }
     await ev("window.__at = { s: window.__kind('stairs') || 40, air: false }; window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     await sleep(300);
     const n = await ev('return window.__shook.length;');
@@ -3820,6 +3839,12 @@ async function sceneDriveCircuit() {
     const first = await ev(`${R} return r.C.part;`);
     await turn('Stretch');
     check('the Stretch row is another one', await ev(`${R} return r.C.part !== '${first}' && Math.hypot(r.me.car.x - r.C.x[0], r.me.car.z - r.C.z[0]) < 12;`), await ev(`${R} return r.C.part;`));
+    /* the light: everything that is lit turns with it, and all the way back */
+    const lights = JSON.parse(await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Light');
+      const is = () => { const u = r.drawn.me.material.userData.car; const f = r.fx.material.uniforms; r.neon(); return [u.uNight.value, u.uCarSky.value.getHexString(), u.uCarSun.value.getHexString(), f.uShade.value.getHexString(), r.dh.map.scene.fog.color.getHexString(), r.drawn.me.tube && r.drawn.me.tube.visible ? 'neon' : 'shade'].join(' '); };
+      const saw = []; for (let k = 0; k < r.dh.hours.list.length; k += 1) { saw.push([r.rows()[i].value, is()]); r.sheet.turn(i, 1); } saw.push([r.rows()[i].value, is()]); return JSON.stringify(saw);`));
+    check('the light it is driven in is picked, and the car, the smoke and the air are in it', lights.length === 6 && new Set(lights.map((q) => q[1])).size === 5 && lights[4][0] === 'Night' && lights[4][1].startsWith('2.2 ') && lights.every((q) => q[1].endsWith('neon') === /^(Night|Dusk)$/.test(q[0])), JSON.stringify(lights));
+    check('and its own is again what it was', lights[5].join() === lights[0].join() && lights[0][1].startsWith('0 '), JSON.stringify([lights[0], lights[5]]));
     const run = JSON.parse(await ev(`${R}
       const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
       r.prefs.cam = 'seat'; r.prefs.help = false; r.begin('run'); r.held = false; r.count = 0; r.countSaid = 0;
@@ -5666,7 +5691,7 @@ async function sceneGtHours() {
     await ev(`${GR} r.prefs.hour = 'night'; r.changed(); return 1;`);
     check('it is kept', await ev("return JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')).hour") === 'night');
     await ev(`${GR} [...document.querySelectorAll('.gs.is-setup .gs-acts button')].find((b) => b.textContent === 'Drift cars').click(); return 1;`);
-    check('the drift cars, who have no lamps out here, get the day', await until("return window.__downhill().wheels === 'drift' && window.__downhill().hours.hour === 'own';", 60000));
+    check('the drift cars get the light they were last driven in, and not that of the race', await until("return window.__downhill().wheels === 'drift' && window.__downhill().hours.hour === 'own';", 60000));
     const errs = pageErrors(page);
     check('no errors on the page, nor from a shader', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

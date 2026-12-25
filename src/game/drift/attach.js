@@ -253,6 +253,7 @@ class Guests {
     p[P.vx] = g.vx;
     p[P.vz] = g.vz;
     g.car.put(p, 1);
+    g.car.neon(this.light, g.dye);
     const hit = feel(g, dt, now);
     if (hit) {
       g.car.bump(hit);
@@ -262,6 +263,18 @@ class Guests {
     }
     this.fx.from(20 + this.list.indexOf(g), p, g.body, dt > 0 && dt < 0.2 ? dt : 0, g.dye);
     return true;
+  }
+
+  /* Another hour of the day: `light` is the paint's and `smoke` the smoke's. */
+  lit(light, smoke) {
+    this.light = { ...light };
+    this.smoke = smoke;
+    for (const g of this.list) {
+      g.car.lit(light);
+    }
+    if (this.fx) {
+      this.fx.hour(smoke);
+    }
   }
 
   build(kit) {
@@ -507,7 +520,7 @@ export function driftersOf(dh, map) {
     const fxOf = () => {
       if (!fx) {
         fx = new CarFx({
-          ...smokeIn(map.light && map.light.night), most: dh.quality === 'low' ? 130 : 240, skids: false,
+          ...(guests.smoke || smokeIn(map.light && map.light.night)), most: dh.quality === 'low' ? 130 : 240, skids: false,
         });
         if (dh.veil) {
           dh.veil(fx);

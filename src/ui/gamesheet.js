@@ -64,6 +64,19 @@ const CSS = `
 .gs-badge { animation: gs-stamp .3s .35s cubic-bezier(.3,1.5,.5,1) both; }
 @keyframes gs-stamp { from { transform: rotate(-9deg) scale(2.6); opacity: 0; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gs-badge { animation: none; } }
+/* A page arrives as the title's pages turn, a beat of movement, on the scale
+   and translate of their own so it lies over whatever tilt each has. And on
+   the results what was earned lands in turn: the bars fill, the grade and
+   the medals are stamped. */
+.gs { animation: gs-in .18s cubic-bezier(.2,1.4,.4,1); }
+@keyframes gs-in { from { scale: .94; translate: 0 10px; } }
+.gs .dr-bars u i { animation: gs-fill .55s .12s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes gs-fill { from { scale: 0 1; } }
+.gs .dr-grade { animation: gs-stamp .3s .6s cubic-bezier(.3,1.5,.5,1) both; }
+.gs .ride-medals .is-won i { animation: gs-stamp .3s .3s cubic-bezier(.3,1.5,.5,1) both; }
+.gs .ride-medals .is-won.is-m1 i { animation-delay: .45s; }
+.gs .ride-medals .is-won.is-m2 i { animation-delay: .6s; }
+@media (prefers-reduced-motion: reduce) { .gs, .gs .dr-bars u i, .gs .dr-grade, .gs .ride-medals .is-won i { animation: none; } }
 .gs-line { margin: 0 0 10px; font: 800 14px/1.4 var(--ui-font); }
 .gs-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 12px; font: 800 12px/1.25 var(--ui-font); }
 .gs-facts b { display: block; font: 900 italic 21px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -189,7 +202,7 @@ const CSS = `
   .gs-line { margin: 0 0 4px; font-size: 13px; }
   .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
   .gs-row { grid-template-columns: 68px 40px minmax(0, 1fr) 40px; gap: 5px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
-  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: clamp(12.5px, 1.95vw, 15px); } .gs .gs-row button.gs-open { height: auto; min-height: 34px; font-size: clamp(11.5px, 1.75vw, 14px); padding: 2px 3px; } .gs-row small { display: none; }
+  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: clamp(12.5px, 1.95vw, 15px); } .gs .gs-row button.gs-open, .gs.is-tight .gs-row button.gs-open { height: auto; min-height: 34px; font-size: clamp(11.5px, 1.75vw, 14px); padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-row button, .gs.is-tight .gs-row button { height: 44px; }
   .gs .gs-row.is-more.is-more button { min-height: 44px; padding: 2px 6px; font-size: 12px; } .gs.is-short .gs-row > span { font-size: 12px; }
@@ -198,6 +211,9 @@ const CSS = `
   .gs-foot:not(:has(.gs-more > :nth-child(3))) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
   .gs.is-wide .gs-foot.is-results:has(.gs-next) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .gs .is-results:has(.gs-next) .gs-acts button.gs-go, .gs .is-results:has(.gs-next) .gs-first button:not(.gs-go) { font-size: 13.5px; } .gs .is-results:has(.gs-next) .gs-more button { font-size: 11px; } .gs-next small { margin-top: 1px; font-size: 10.5px; } .gs.is-wide .gs-foot.is-results .gs-first button:not(.gs-go) { font-size: 13.5px; }
   .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 2px; font-size: 12.5px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
+  /* a next step and five beside it (GT in the longer languages) is too many for
+   * one line: each was 48 wide and its word cut. Two lines, the words whole. */
+  .gs.is-wide .gs-foot.is-results:has(.gs-next):has(.gs-more > :nth-child(5)) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .gs-more:has(> button:nth-child(4)), .gs.is-wide .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* five of them in one line, as GT's set up has: each as wide as its word, or
      Leaderboard read Leaderboar */
@@ -238,6 +254,7 @@ export function press(text, act, cls = '') {
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     b.blur();
+    pageShell.sound('select');
     act();
   });
   return b;
@@ -724,6 +741,11 @@ export class SetupSheet {
       this.draw();
       return;
     }
+    /* a click for a setting that changed: held right at the end of its run,
+     * a pad clicked six times a second at nothing */
+    const said = (r) => (r ? `${r.value}|${r.level ? r.level[0] : ''}|${r.paint ?? ''}` : '');
+    const name = this.s.rows[i].name;
+    const was = said(this.s.rows[i]);
     this.s.rows[i].turn(d);
     if (this.s.rows[i].rest) {
       return;
@@ -732,6 +754,9 @@ export class SetupSheet {
       this.turned();
     }
     this.draw();
+    if (!this.s || said(this.s.rows.find((r) => r.name === name)) !== was) {
+      pageShell.sound('adjust');
+    }
   }
 
   /* A key, or a pad's press by the key it stands for. True if it was one of
@@ -761,6 +786,7 @@ export class SetupSheet {
           this.at = (this.at + (down ? 1 : this.n - 1)) % this.n;
         } while (!this.shown(this.at));
       }
+      pageShell.sound('move');
       this.draw();
       const on = this.el.querySelector('.gs-row.is-on, button.is-on');
       if (on) {
@@ -770,17 +796,23 @@ export class SetupSheet {
       if (this.at < g) {
         this.turn(this.at, right ? 1 : -1);
       } else {
+        const was = this.at;
         this.at = Math.max(g, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
+        if (this.at !== was) {
+          pageShell.sound('move');
+        }
         this.draw();
       }
     } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {
       const row = this.s.rows[this.at];
+      pageShell.sound('select');
       if (row && row.open) {
         row.open();
       } else {
         (this.at > g ? this.s.more[this.at - g - 1] : this.s.go).act();
       }
     } else if (code === 'Escape') {
+      pageShell.sound('back');
       if (this.listing) {
         this.turnOver(false);
         return true;

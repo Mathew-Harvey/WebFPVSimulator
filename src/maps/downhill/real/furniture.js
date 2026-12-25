@@ -236,8 +236,11 @@ export function over(B, K, s, { h = 3.4, w = 3, len = 0, m = 'dhTimber', rail = 
 
 /* A TUNNEL over the track from s0 to s1: two walls, a roof, a face of stone
  * or concrete at each end, `h` high inside. What goes over it is the
- * hill's, the road's or the piste's; the roof is `thick`. */
-export function tunnel(B, K, s0, s1, { h = 2.9, m = 'dhConcrete', face = 'dhConcrete', thick = 0.7, out = 0.35, wing = 2.5 } = {}) {
+ * hill's, the road's or the piste's; the roof is `thick`. `art` is what is
+ * hung along both walls, a print a stretch: arrows the way the track goes,
+ * and `art` itself on every third. Bare, it was four grey sides and the
+ * plainest second and a half of the run. */
+export function tunnel(B, K, s0, s1, { h = 2.9, m = 'dhConcrete', face = 'dhConcrete', thick = 0.7, out = 0.35, wing = 2.5, art = null } = {}) {
   const n = Math.max(1, Math.round((s1 - s0) / 2.5));
   for (let k = 0; k < n; k += 1) {
     const a = s0 + ((s1 - s0) * k) / n;
@@ -250,6 +253,13 @@ export function tunnel(B, K, s0, s1, { h = 2.9, m = 'dhConcrete', face = 'dhConc
     for (const v of [half + 0.2, -half - 0.2]) {
       const q = spot([c.x, c.z], way, 0, v);
       B.slab(m, q[0], low - 0.6, q[1], way, b - a + 0.1, y - low + h + 0.6, 0.4, { name: 'tunnel' });
+      if (art) {
+        const on = v > 0 ? 1 : -1;
+        const w = b - a;
+        B.prints.push({
+          c: q, face: left(way).map((u) => -u * on), print: k % 3 === (on > 0 ? 1 : 2) ? art : (on > 0 ? 'chevR' : 'chevL'), y: y + 1.05 + w / 8, w, h: w / 4, d: 0.215,
+        });
+      }
     }
     /* a footing along each wall, where it meets the ground */
     B.dress(() => {

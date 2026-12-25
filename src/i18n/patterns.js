@@ -691,4 +691,5 @@ export default [
 "{0} cuts back under out of slow bends: early on the power",
 "{0} is bold: leave them room beside you",
 "Lap {0} did not count: {1}",
+"Go {0}",
 ];

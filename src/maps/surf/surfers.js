@@ -118,6 +118,23 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 
 /* What is remembered of a figure for that: when it was, the wave it was on, its
  * place, how it was moving, its nose and deck; and what is left over of each. */
+/* How fast somebody else is walked out to where they are seen, m/s. */
+const WALK = 24;
+/* and how far through is looked, in lots of 0.75 m: a multiple of four. */
+const THROUGH = 24;
+/* How far out of where the sum has them somebody is drawn (`heaped`), and
+ * their board: nowhere, and asked for the first time. */
+const stand = () => ({ up: 0, x: 0, t: NaN, to: 0, out: 0, wets: 0, next: 1, turn: false, far: false, other: false });
+/* And stood where they are at t, for whoever is walked out from there. */
+const stood = (H, t) => {
+  H.up = 0;
+  H.x = 0;
+  H.to = 0;
+  H.out = 0;
+  H.wets = 0;
+  H.next = 1;
+  H.t = t;
+};
 const fresh = () => ({
   t: -1e9, k: NaN, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx: 1, fy: 0, fz: 0, nx: 0, ny: 1, nz: 0, moved: 0, o: new Float64Array(3), ov: new Float64Array(3), r: new Float64Array(3), rv: new Float64Array(3), left: 0,
 });
@@ -230,7 +247,7 @@ export function buildSurfers(at, low = false) {
     mesh.onAfterShadow = (r, o, camera, shadow, g) => all_(r, null, camera, g);
     group.add(loose);
     return {
-      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, x: 0, t: NaN }, { up: 0, x: 0, t: NaN }], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
+      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [stand(), stand()], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -335,7 +352,26 @@ export function buildSurfers(at, low = false) {
    * `H.x` and `H.up` are how much, out and up. With `H.far` it is all the way
    * through to the outside of whatever is in front of them (`outside`).
    */
+  /* (eased there, and somebody else no faster than anything goes down there:
+   * a wall that was ten metres through from one picture to the next had them
+   * a metre and a half on in one) */
+  const walked = (H, dt) => {
+    const by = ease(H.x, H.out, 7, dt) - H.x;
+    H.up = ease(H.up, H.to, 7, dt);
+    H.x += H.other ? clamp(by, -WALK * dt, WALK * dt) : by;
+    return H.up;
+  };
   const heaped = (H, x, y, z, t) => {
+    const dt = t - H.t;
+    const on = dt >= 0 && dt < 0.2;
+    H.t = t;
+    /* SOMEBODY ELSE is out through all of it for as long as they fall, for
+     * there is somebody in front of it with a camera on them. Asked every other
+     * time, and of a sixth of the way through at a time, and it comes to no more than
+     * it did: how far through is a bit for each place that is wet. */
+    if (H.other && on && (H.turn = !H.turn)) {
+      return walked(H, dt);
+    }
     WS.k = NaN;
     WS.at(at.brk.raw, x, y, z * dir, t, WO);
     const off = WO.top - y;
@@ -350,24 +386,30 @@ export function buildSurfers(at, low = false) {
       to = to * (1 - wall) + by * WS.P.ny;
     }
     if (H.far) {
-      let far = 0;
-      for (let i = 1; i <= 18; i += 1) {
+      const whole = !H.other || !on;
+      const from = whole ? 1 : H.next;
+      for (let i = from; i < from + (whole ? THROUGH : 4); i += 1) {
         /* (and what they are lying behind the edge of) */
-        far = at.brk.depth(x + i * 0.75, y, z, t).wet || at.brk.depth(x + i * 0.75, y - 0.7, z, t).wet ? i : far;
+        const wet1 = at.brk.depth(x + i * 0.75, y, z, t).wet || at.brk.depth(x + i * 0.75, y - 0.7, z, t).wet;
+        H.wets = wet1 ? H.wets | (1 << i) : H.wets & ~(1 << i);
       }
+      H.next = whole || from + 4 > THROUGH ? 1 : from + 4;
+      const far = Math.max(0, 31 - Math.clz32(H.wets));
       /* (wet all the way is somebody under the flat in front of it) */
-      if (far > 0 && far < 18) {
+      if (far > 0 && far < THROUGH) {
         WS.k = NaN;
         WS.at(at.brk.raw, x + far * 0.75 + 0.4, y, z * dir, t, WO);
         out = Math.max(out, far * 0.75 + 0.9 + Math.max(0, at.proud ? at.proud(WS.P, WS.k, WS.u, z, t) : 0));
       }
     }
-    const dt = t - H.t;
-    const on = dt >= 0 && dt < 0.2;
-    H.up = on ? ease(H.up, to, 7, dt) : to;
-    H.x = on ? ease(H.x, out, 7, dt) : out;
-    H.t = t;
-    return H.up;
+    H.to = to;
+    H.out = out;
+    if (on) {
+      return walked(H, dt);
+    }
+    H.up = to;
+    H.x = out;
+    return to;
   };
   function apart(f, b, t) {
     f.loose.visible = Boolean(b);
@@ -744,7 +786,16 @@ export function buildSurfers(at, low = false) {
       q.y + Y.y * up - q.ny * bury + (X.y - q.fy) * swing + (q.state === DOING.out ? 0.02 - 0.09 * f.moves.sat : 0),
       q.z + Y.z * up - q.nz * bury + (X.z - q.fz) * swing,
     );
-    if (down) {
+    if (i !== SELF) {
+      for (const H of f.heap) {
+        H.far = true;
+        H.other = true;
+        if (!down) {
+          stood(H, t);
+        }
+      }
+    }
+    if (down && !f.far) {
       M.elements[13] += heaped(f.heap[0], q.x + Y.x * WAIST, q.y + Y.y * WAIST, q.z + Y.z * WAIST, t);
       M.elements[12] += f.heap[0].x;
     }
@@ -1027,6 +1078,76 @@ export function buildSurfers(at, low = false) {
     towed += 1;
   }
 
+  /*
+   * AND IT COMES BACK FOR THEM, `self.pick` seconds after somebody saw they
+   * were done: in from the channel with its rail in the water, round the back
+   * of them, and off the gas beside them. It was a picture of somebody floating
+   * about, till that cut to the next wave: nobody ever came. The sled behind it
+   * is for whoever has fallen. The same ski, the same draw.
+   */
+  const BACK_S = 2.4;
+  const BACK_M = 44;
+  const whereSki = (o, s, q, t) => {
+    const left = 1 - Math.min(s, BACK_S) / BACK_S;
+    const far = 3.7 + BACK_M * left ** 2.1;
+    /* (whoever fell is looked at from out the back of them, and it goes on past
+     * between them and the wave; whoever rode in, from the land) */
+    const a = q.state === DOING.down ? 0.75 - 1.5 * left : 0.12 - 0.95 * left;
+    o.x = q.x + Math.sin(a) * far;
+    o.z = q.z + dir * Math.cos(a) * far;
+    o.y = at.brk.depth(o.x, 60, o.z, t).under;
+    return o;
+  };
+  const K0 = {};
+  const K1 = {};
+  function fetch(q, t) {
+    if (towed >= MOST) {
+      return;
+    }
+    const s = Math.min(q.pick, BACK_S);
+    whereSki(K0, s, q, t);
+    /* the way it goes: at the end of it, the way it was going */
+    const s0 = Math.min(s, BACK_S - 0.3);
+    whereSki(K1, s0 + 0.04, q, t);
+    X.set(K1.x, 0, K1.z);
+    whereSki(K1, s0, q, t);
+    X.x -= K1.x;
+    X.z -= K1.z;
+    const v = X.length() / 0.04;
+    X.normalize();
+    /* over the water it is on, nose up on the gas and down as it comes off it,
+     * and over into the turn */
+    const nose = at.brk.depth(K0.x + X.x * 1.3, 60, K0.z + X.z * 1.3, t).under;
+    const tail = at.brk.depth(K0.x - X.x * 1.3, 60, K0.z - X.z * 1.3, t).under;
+    const gas = clamp(v / 26, 0, 1);
+    const ended = q.pick - BACK_S;
+    X.y = (nose - tail) / 2.6 + 0.2 * gas - (ended > -0.5 ? 0.09 * Math.exp(-3 * Math.abs(ended)) : 0);
+    X.normalize();
+    Y.set(0, 1, 0);
+    Z.set(-X.z, 0, X.x).normalize();
+    const heel = 0.55 * Math.min(1, v / 14) * dir;
+    Y.addScaledVector(Z, -heel).addScaledVector(X, -X.dot(Y)).normalize();
+    Z.crossVectors(X, Y).normalize();
+    M.makeBasis(X, Y, Z);
+    const y = (nose + tail) / 2 + 0.1 + 0.22 * gas + 0.05 * Math.sin(t * 3.1);
+    M.setPosition(K0.x, y, K0.z);
+    skis.setMatrixAt(towed, M);
+    towed += 1;
+    tug.x = K0.x;
+    tug.y = y;
+    tug.z = K0.z;
+    tug.t = t;
+    if (at.spray && v > 3) {
+      const n = low ? 1 : 3;
+      for (let i = 0; i < n; i += 1) {
+        /* a sheet of it off the outside of the turn */
+        const w = Math.random();
+        const out = -dir * (2 + 5 * w) * gas;
+        at.spray.put(t, K0.x - X.x * (0.6 + 1.6 * w), y + 0.1, K0.z - X.z * (0.6 + 1.6 * w), Z.x * out + X.x * v * 0.25, (2 + 4.5 * Math.random()) * gas, Z.z * out + X.z * v * 0.25, 0.14 + 0.4 * Math.random(), 0.8, Math.random() < 0.5);
+      }
+    }
+  }
+
   /* THE ONES OUT THERE */
   /* The rides of each size of wave, kept: the same swell makes the same ones. */
   const known = new Map();
@@ -1254,6 +1375,9 @@ export function buildSurfers(at, low = false) {
       pose(SELF, self, t);
       wet(SELF, self, t);
       ski(self, t, all[SELF]);
+      if (self.pick >= 0) {
+        fetch(self, t);
+      }
     } else {
       hide(SELF);
     }
@@ -1270,7 +1394,7 @@ export function buildSurfers(at, low = false) {
 
   /* The pilot's own, filled by src/game/surf.js; `on` says it is drawn. */
   const self = {
-    on: false, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, nx: 0, ny: 1, nz: 0, vx: 0, vy: 0, vz: 0, crouch: 0, lean: 0, yaw: 0, state: DOING.tow, tube: false, grab: 0, claim: false, rel: 0, k: 0, since: -1, z0: undefined, u: 45,
+    on: false, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, nx: 0, ny: 1, nz: 0, vx: 0, vy: 0, vz: 0, crouch: 0, lean: 0, yaw: 0, state: DOING.tow, tube: false, grab: 0, claim: false, rel: 0, k: 0, since: -1, z0: undefined, u: 45, pick: -1,
   };
 
   /*
@@ -1495,9 +1619,7 @@ export function buildSurfers(at, low = false) {
       for (const H of f.heap) {
         H.far = true;
         if (f.state !== DOING.down) {
-          H.up = 0;
-          H.x = 0;
-          H.t = t;
+          stood(H, t);
         }
       }
       const up = f.state === DOING.down ? heaped(f.heap[0], f.x + Y.x * WAIST, f.y + Y.y * WAIST, f.z + Y.z * WAIST, t) : 0;
@@ -1698,9 +1820,7 @@ export function buildSurfers(at, low = false) {
       for (const H of all[SELF].heap) {
         if (t !== undefined) {
           H.far = on;
-          H.up = 0;
-          H.x = 0;
-          H.t = t;
+          stood(H, t);
           continue;
         }
         if (Boolean(H.far) !== on) {

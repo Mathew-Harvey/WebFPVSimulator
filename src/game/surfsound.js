@@ -386,9 +386,10 @@ export class SurfSound extends RideSound {
    * THE SKI: `near` (0 to 1) of it, `side`, and `pull`, how long ago the rope
    * was let go of, s, less than nothing while it is held. It works hard with
    * somebody on the rope, harder the nearer they are to being on the wave, and
-   * sings up when they let go of it. There only while it can be heard.
+   * sings up when they let go of it; and `idle` (0 to 1) is how far off the gas it
+   * is, come back for them. There only while it can be heard.
    */
-  ski(near, side, pull, deep) {
+  ski(near, side, pull, deep, idle) {
     if (near > 0.03 && !this.tow) {
       const g = this.goes(this.folk, SKI, 1, 'lowpass', 2600, 0.4, this.out);
       const pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
@@ -422,9 +423,9 @@ export class SurfSound extends RideSound {
     /* over the chop it comes out of the water and bites again */
     const bite = 0.035 * Math.sin(this.age * 8.3) * Math.sin(this.age * 3.1);
     const rev = pull < 0 ? 1.04 + 0.12 * clamp(1 + pull / 3, 0, 1) : 1.16 + 0.26 * clamp(pull / 0.5, 0, 1) - 0.2 * clamp((pull - 1) / 2, 0, 1);
-    this.to(T.n.playbackRate, rev + bite, 0.09);
+    this.to(T.n.playbackRate, (rev + bite) * (1 - 0.42 * idle), 0.09);
     this.to(T.f.frequency, (900 + 5200 * near) * (deep ? 0.08 : 1), 0.08);
-    this.to(T.g.gain, TOW * near * (deep ? 0.3 : 1), 0.1);
+    this.to(T.g.gain, TOW * near * (deep ? 0.3 : 1) * (1 - 0.35 * idle), 0.1);
     if (T.pan) {
       this.to(T.pan.pan, 0.7 * side, 0.12);
     }
@@ -511,7 +512,7 @@ export class SurfSound extends RideSound {
    * Once a frame or less often. `r` is { v, near (0 to 1, how near the lip
    * that is landing is), side, behind, piece and hard (whereSea), high (the
    * wave, metres), lean, tube, air, down, under (the ear is), crowd }, and
-   * from whoever surfs { folk, ski, skiSide and pull }.
+   * from whoever surfs { folk, ski, skiSide, pull and idle }.
    */
   frame(dtMs, r, quiet) {
     if (!this.on) {
@@ -564,7 +565,7 @@ export class SurfSound extends RideSound {
       this.to(this.stand.g.gain, 0.1 + 0.9 * loud, 0.1);
     }
     if (this.folk) {
-      this.ski(r.ski, r.skiSide, r.pull, deep);
+      this.ski(r.ski, r.skiSide, r.pull, deep, r.idle || 0);
     }
     this.since += dtMs;
     if (r.piece !== this.last) {

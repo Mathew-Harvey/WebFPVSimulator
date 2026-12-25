@@ -4658,6 +4658,31 @@ async function sceneSurfTouch() {
       check('a drag right on the left half steers right, with Speed held', await until(`${R} return r.touch.steer > 0.5 && r.touch.drive;`, 5000));
       await touch('touchEnd', []);
       check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.drive;`, 5000));
+      if (w === 844) {
+        /* the longest there is to say at once, in the middle of a wave, at the
+         * sizes glass comes in: put up and measured in one go, by nobody's clock */
+        const lie = [];
+        for (const [a, b] of [[360, 640], [390, 844], [820, 1180], [1024, 1366], [1180, 820], [667, 375], [740, 360], [844, 390]]) {
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: a, height: b, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+          await sleep(250);
+          lie.push(...await ev(`${R} const H = r.hud; const was = [H.best, H.split, H.tip, H.note, H.words, H.cap].map((e) => [e, e.textContent, e.hidden]); const had = H.box.className; const off = H.learn.hidden; const out = [];
+            const at = (e) => { if (!e || e.hidden || !e.offsetParent || !e.textContent || getComputedStyle(e).opacity === '0') return null; const q = e.getBoundingClientRect(); return { left: q.left + 5, right: q.right - 5, top: q.top + 5, bottom: q.bottom - 5 }; };
+            H.best.textContent = 'Wave 3 of 3, The west bowl'; H.split.textContent = 'Bodhi leads. You need 4.8'; H.note.textContent = 'Start the flip as soon as you leave the lip, and let Stall go once you are round.'; H.words.textContent = 'Jump off the lip again, then lean back in the air'; H.cap.textContent = 'Pop + Right';
+            for (const taught of [true, false]) for (const eyes of [false, true]) {
+              H.tip.textContent = taught ? 'Let go of Stall now, and ride it.' : 'You are in the barrel. Speed if it closes in, Stall if you are getting out in front.'; H.tip.hidden = false; H.learn.hidden = !taught;
+              for (const [c, on] of [['is-busy', true], ['is-over', false], ['is-rival', false], ['is-taught', taught], ['is-eyes', eyes]]) H.box.classList.toggle(c, on);
+              /* (the advice from a fall and a tip are never up together) */
+              for (const less of [H.note, H.tip]) { const all = ['.surf-learn', '.surf-hud .ride-top', '.surf-note', '.surf-hud .ride-tip', '.ride-t-again', '.ride-t-cam', '.touch-pause', '.ride-t-hop', '.ride-t-brake', '.ride-t-pedal', '.surf-meter'].map((c) => [c, document.querySelector(c)]).filter((q) => q[1] !== less).map((q) => [q[0], at(q[1])]).filter((q) => q[1]);
+                for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [m, p] = [all[i][1], all[j][1]]; if (m.left < p.right && p.left < m.right && m.top < p.bottom && p.top < m.bottom) out.push('${a}x${b} ' + all[i][0] + ' and ' + all[j][0] + (eyes ? ' from the board' : '')); } }
+            }
+            H.box.className = had; H.learn.hidden = off; for (const [e, t, h] of was) { e.textContent = t; e.hidden = h; } r.hud.last = {}; return [...new Set(out)];`));
+        }
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+        await sleep(250);
+        check('in the middle of a wave nothing said lies on anything else, on any glass', lie.length === 0, lie.join(', '));
+        const early = await ev("const M = await import('/src/ui/minitoast.js'); const L = await import('/src/game/minilist.js'); M.showMiniToast(L.miniById('FILM_FIRST')); await new Promise((k) => setTimeout(k, 600)); return [Boolean(document.querySelector('.surf-hud.is-busy')), Boolean(document.querySelector('.mini-toast'))].join();");
+        check('and an achievement waits for the wave to be over', early === 'true,false', early);
+      }
       /* fallen off, with the marks up, what to do next time (once they are up
        * out of the water) and the way on */
       await ev(`${R} const real = r.read; r.read = () => Object.assign(r.sticks, { steer: 0, drive: r.model.state === 'tow' ? 1 : 0, stall: r.model.state === 'ride' ? 1 : 0, pop: false }); let n = 0; while (r.state !== 'over' && n < 6000) { r.frame(1000 / 60, null, false); n += 1; } for (let i = 0; i < 75 || (i < 420 && r.state === 'over' && !r.noteUp()); i += 1) r.frame(1000 / 60, null, false); r.read = real; return n;`);
@@ -4673,6 +4698,9 @@ async function sceneSurfTouch() {
           break;
         }
         was = now;
+      }
+      if (w === 844) {
+        check('which is when it is said', await until("return Boolean(document.querySelector('.mini-toast'));", 6000));
       }
       const mess = await ev("const m = (c) => { const e = document.querySelector(c); if (!e || !e.offsetParent || !e.textContent || getComputedStyle(e).opacity === '0') return null; const b = e.getBoundingClientRect(); return { left: b.left + 5, right: b.right - 5, top: b.top + 5, bottom: b.bottom - 5 }; }; const all = ['.surf-heat', '.surf-note', '.ride-tip', '.surf-hud .ride-top', '.ride-t-again', '.ride-t-cam', '.ride-t-hop', '.ride-t-brake'].map((c) => [c, m(c)]).filter((q) => q[1]); const out = []; for (const [c, b] of all) if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) out.push(c + ' off the glass'); for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [a, b] = [all[i][1], all[j][1]]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(all[i][0] + ' on ' + all[j][0]); } return { up: all.map((q) => q[0]), out };");
       check('between waves the marks, the advice and the way on are up, and apart', ['.surf-heat', '.surf-note', '.ride-tip'].every((c) => mess.up.includes(c)) && mess.out.length === 0, JSON.stringify(mess));

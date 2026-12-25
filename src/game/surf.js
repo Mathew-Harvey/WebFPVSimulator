@@ -4426,6 +4426,7 @@ export class Surf {
     flag('rival', H.box, 'is-rival', Boolean(this.rival));
     flag('sit', H.box, 'is-sat', !page && this.state === 'sit');
     flag('eyes', H.box, 'is-eyes', this.camMode === 'board' || (this.state === 'sit' && !this.shared));
+    flag('busy', H.box, 'is-busy', !page && (this.state === 'tow' || this.state === 'ride'));
     flag('over', H.box, 'is-over', !page && (this.state === 'over' || !H.heat.hidden));
     const own = this.setup && this.ridden && this.ridden.take.mine ? this.ridden.take : null;
     if (L.own !== own) {

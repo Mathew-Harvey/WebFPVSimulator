@@ -86516,3 +86516,9 @@ ABI or the build.
 
 What went wrong: a method called `changed` took the place of the garage's own of that name, and the arrows no longer
 stood the picked car there. The check of the keys caught it.
+
+## 2026-12-25: a new best is stamped onto its Mini games card
+
+- Beat your time, leave, and the card stamps it down as you watch. Only one that changed; nothing on the first look; off for reduced motion.
+
+Checked: walked with a stored best changed between visits (only that card is marked fresh); minigames-check menu all passed. Latency: none (a menu page's style).

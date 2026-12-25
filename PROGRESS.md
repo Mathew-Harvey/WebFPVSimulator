@@ -87492,3 +87492,8 @@ Filmed with a quad on Ryujin Point and Forte Grande at Giant, as somebody who pi
 
 Two new checks. Latency: the look through the water is asked ten times a second while filming, as it was, and stops at
 the first water it meets; a second line of it only when the first is shut. Nothing in the input path or drawn.
+
+Against last night's version (c0390f3d0), counted on the page over a bot's ride at Ryujin Point: 35.3 draws a frame on
+Low for 36.5, 39.2 for 40.8 on Medium, 49.2 for 50.8 on High; 69.3 thousand triangles for 69.5, 193.5 for 197.3 and
+194.8 for 198.5. Script a frame on Low the same (0.047 ms, three runs each, taken in turn), style half (0.027 for
+0.055 ms). Proxies: there is no GPU here.

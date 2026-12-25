@@ -7434,5 +7434,12 @@ export default {
 "1gl9tf5": "Tu as cligné des yeux en premier.",
 "1fdcktw": "Rien ne presse. Je suis juste derrière toi.",
 "4hk4bv": "J'ai attendu ton erreur. Elle n'est jamais venue.",
-"jh0mh2": "Il ne me fallait qu'une erreur. Merci."
+"jh0mh2": "Il ne me fallait qu'une erreur. Merci.",
+"16nbkyq": "Page manga",
+"fz38ab": "{0} ferme l'intérieur : passe dehors ou croise dessous",
+"rwieg8": "{0} laisse l'intérieur ouvert : fonce",
+"18arua5": "{0} craque sous la pression : reste tout près",
+"g489f3": "{0} freine tard : couvre l'intérieur",
+"1ptnzmp": "{0} croise en sortie de virage lent : remets les gaz tôt",
+"1iim437": "{0} ose tout : laisse de la place à côté de toi"
 };

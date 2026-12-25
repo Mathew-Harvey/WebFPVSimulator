@@ -7434,5 +7434,12 @@ export default {
 "1gl9tf5": "Du hast zuerst gezuckt.",
 "1fdcktw": "Keine Eile. Ich bin direkt hinter dir.",
 "4hk4bv": "Ich hab auf deinen Fehler gewartet. Er kam nie.",
-"jh0mh2": "Ich brauchte nur einen Fehler. Danke."
+"jh0mh2": "Ich brauchte nur einen Fehler. Danke.",
+"16nbkyq": "Manga-Seite",
+"fz38ab": "{0} macht innen zu: außen herum oder unten zurückkreuzen",
+"rwieg8": "{0} lässt innen offen: rein da",
+"18arua5": "{0} patzt unter Druck: dranbleiben",
+"g489f3": "{0} bremst spät: innen zumachen",
+"1ptnzmp": "{0} kreuzt nach langsamen Kurven unten zurück: früh ans Gas",
+"1iim437": "{0} ist forsch: lass neben dir Platz"
 };

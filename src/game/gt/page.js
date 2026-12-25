@@ -1,0 +1,233 @@
+/*
+ * page.js: a race as a page of manga (../../ui/runpage.js, which draws it).
+ * The film of the race is where every car was, twenty times a second
+ * (./replay.js), so three moments of it are put back and looked at through
+ * lenses of their own: the best pass, the hardest the car was thrown about,
+ * and the nearest somebody else came. Whoever that was has something to say.
+ *
+ * It is all asked for by a press on the results, with nobody driving, and
+ * this file is not fetched before that.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { tr } from '../../i18n/i18n.js';
+import { SFX } from '../../ui/lettering.js';
+import { openPage } from '../../ui/runpage.js';
+import { HEAD, duelAt } from './replay.js';
+
+/* What a rival says of it, by whether they came home behind you or in front:
+ * whose it is goes by who they are, so one of them always says the same. */
+export const SAID = [
+  ['That was my line', 'I know where you brake now', 'Next time I brake later'],
+  ['My mirrors were full of you', 'You were quick. I was quicker', 'Come back when your tyres are warm'],
+];
+/* the three are not to be of the same few seconds, ms */
+const APART = 4000;
+/* how much is played unseen before a picture, for its smoke and its dust */
+const LEAD = 1200;
+/* where a car's x, z, and the way it points are, in its share of a sample */
+const [X, Z, HX, HZ] = [1, 3, 4, 5];
+
+/* Three moments of the race: [{ t, k }] with `k` the other car in it. */
+export function moments(log, me, stride, pass) {
+  const D = log.data;
+  const w = log.stride;
+  const cars = Math.round((w - HEAD) / stride);
+  const at = (i, k, j) => D[i * w + HEAD + k * stride + j];
+  const near = [];
+  const hard = [];
+  for (let i = 0; i < log.n; i += 1) {
+    const a = Math.max(0, i - 2);
+    const b = Math.min(log.n - 1, i + 2);
+    const s = Math.max(0.05, (D[b * w] - D[a * w]) / 1000);
+    const v = Math.hypot(at(b, me, X) - at(a, me, X), at(b, me, Z) - at(a, me, Z)) / s;
+    /* how quickly it is being turned, times how fast it goes */
+    const turn = Math.abs(at(a, me, HX) * at(b, me, HZ) - at(a, me, HZ) * at(b, me, HX)) / s;
+    hard.push(v > 12 && v < 95 ? Math.min(1.5, turn) * v : 0);
+    let k = -1;
+    let d = 30;
+    for (let q = 0; q < cars; q += 1) {
+      if (q !== me && at(i, q, 0)) {
+        const e = Math.hypot(at(i, q, X) - at(i, me, X), at(i, q, Z) - at(i, me, Z));
+        if (e < d) {
+          d = e;
+          k = q;
+        }
+      }
+    }
+    near.push(v > 12 && k >= 0 ? { k, d } : null);
+  }
+  const got = [];
+  const best = (worth) => {
+    let top = -1;
+    let most = 0;
+    for (let i = 0; i < log.n; i += 1) {
+      const u = worth(i);
+      if (u > most && got.every((g) => Math.abs(g.t - D[i * w]) > APART)) {
+        most = u;
+        top = i;
+      }
+    }
+    return top;
+  };
+  const add = (i, k) => {
+    got.push(i < 0 ? { t: got.length ? got[0].t : log.ms / 2, k: got.length ? got[0].k : -1 } : { t: D[i * w], k });
+  };
+  const close = (not) => best((i) => (near[i] ? (1 / (3 + near[i].d)) * (near[i].k === not ? 0.6 : 1) : 0));
+  if (pass) {
+    got.push({ t: pass.at + 250, k: pass.k });
+  } else {
+    const i = close(-1);
+    add(i, i < 0 ? -1 : near[i].k);
+  }
+  const c = close(got[0].k);
+  add(c, c < 0 ? -1 : near[c].k);
+  add(best((i) => hard[i]), -1);
+  /* (the page has the wheel second and the other car last) */
+  return [got[0], got[2], got[1]];
+}
+
+/* The lens of panel `k`: [eye, at, fov], and nothing solid in the way. */
+function lensOf(G, k, p, q) {
+  const [x, y, z, hx, hz] = p;
+  const put = (u, o, h) => [x + hx * u - hz * o, y + h, z + hz * u + hx * o];
+  let tries;
+  let at;
+  let fov;
+  if (k === 1) {
+    /* a back wheel at work, from beside it */
+    at = put(-1.0, 0.5, 0.55);
+    tries = [[-2.6, 3.3, 0.7], [-2.6, -3.3, 0.7], [0.8, 3.5, 0.8], [0.8, -3.5, 0.8]];
+    fov = 42;
+  } else if (q && Math.hypot(q[0] - x, q[2] - z) < 26) {
+    const [u, o, h] = duelAt(p, q);
+    const m = k === 0 ? 0.35 : 0.5;
+    at = [x + (q[0] - x) * m, y + (q[1] - y) * m + 0.75, z + (q[2] - z) * m];
+    if (k === 0) {
+      tries = [[u - 4, o * 1.3, 0.75], [u - 4, -o * 1.3, 0.75], [u - 2, 0, 1.6], [u, 0, 2.4]];
+      fov = 31;
+    } else {
+      tries = [[u - 4, o * 2.4, 3], [u - 4, -o * 2.4, 3], [u - 1, o, h + 1.6], [-9, o, 3.2]];
+      fov = 40;
+    }
+  } else {
+    at = put(0, 0, 0.6);
+    tries = [[5.4, 2.6, 0.9], [5.4, -2.6, 0.9], [-6, 2.4, 2.2]];
+    fov = 42;
+  }
+  /* a phone held upright has the height and not the width: a panel is as wide
+   * all the same, and is cut from the middle of it */
+  const shape = G.env.canvas.width / G.env.canvas.height;
+  const wide = [1.9, 1.15, 1.6][k];
+  if (shape < wide) {
+    fov = Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
+  }
+  const free = (e) => G.dh.clear(e, [x, y + 0.9, z]) && G.cars.gapAt(e[0], e[1], e[2], 0.7) >= 0.7 && e[1] > G.dh.ground.floor(e[0], e[2]) + 0.35;
+  const eyes = tries.map(([u, o, h]) => put(u, o, h));
+  return [eyes.find(free) || eyes[eyes.length - 1], at, fov];
+}
+
+/* Where `q` is in the picture, 0 to 1 across and down, or null. */
+function placeOf(eye, at, fov, q, w, h) {
+  const f = at.map((v, i) => v - eye[i]);
+  const l = Math.hypot(...f);
+  const [fx, fy, fz] = f.map((v) => v / l);
+  const n = Math.hypot(fx, fz) || 1;
+  const d = [q[0] - eye[0], q[1] + 1 - eye[1], q[2] - eye[2]];
+  const deep = (d[0] * fx + d[1] * fy + d[2] * fz) * 2 * Math.tan((fov * Math.PI) / 360);
+  if (deep < 0.5) {
+    return null;
+  }
+  return [0.5 + (((-d[0] * fz + d[2] * fx) / n / deep) * h) / w, 0.5 - (-d[0] * fx * fy / n + d[1] * n - d[2] * fz * fy / n) / deep];
+}
+
+/* The page of `G`'s race, over its results; `back` when it is put away. */
+export function racePage(G, back) {
+  const pass = G.finestPass();
+  const looks = moments(G.log, G.me, G.cars.FILM_STRIDE, pass);
+  const { place } = G.result;
+  const other = G.race.cars.find((c) => c.k === looks[2].k);
+  const won = other && other.place > place;
+  const no = other ? [...other.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 3 : 0;
+  const words = {
+    place: G.R.name,
+    call: `${Math.round(G.top * 3.6)} km/h`,
+    big: `P${place}`,
+    badge: '',
+    line: [...G.raced(), G.player.spec.name].map(tr).join(' \u00b7 '),
+    said: other && other.bot ? tr(SAID[won ? 0 : 1][no]) : '',
+    sound: SFX.tail,
+  };
+  const was = { ...G.reel };
+  /* one of them: put there, a second of what the tyres made of it played
+   * unseen, a lens for it, and the frame that is drawn next */
+  G.still = null;
+  const snapped = () => {
+    const { k, done } = G.still;
+    const { k: them } = looks[k];
+    const t = Math.min(looks[k].t, G.log.ms - 60);
+    const r = G.reel;
+    Object.assign(r, {
+      t: Math.max(0, t - LEAD), i: 0, last: 0, rate: 1, pass: null, view: 0,
+    });
+    G.fx.clear();
+    while (r.t < t - 1) {
+      G.playReel(Math.min(0.04, (t - r.t) / 1000), true);
+    }
+    const p = G.cars.bikes[G.me].pose;
+    const q = them >= 0 ? G.cars.bikes[them].pose : null;
+    const [eye, at, fov] = lensOf(G, k, p, q);
+    for (let i = 0; i < 3; i += 1) {
+      G.cam[i] = eye[i];
+      G.cam[3 + i] = at[i];
+    }
+    G.fov = fov;
+    G.useQuat = false;
+    r.rate = 0;
+    G.still = null;
+    /* it is drawn when this frame's work is done, and still there after it */
+    queueMicrotask(() => {
+      const from = G.env.canvas;
+      const h = from.height;
+      const w = Math.min(from.width, Math.round(h * 2));
+      const u = Math.min(1, 1300 / w);
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * u);
+      c.height = Math.round(h * u);
+      c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+      if (k === 2 && q) {
+        c.mark = placeOf(eye, at, fov, q, w, h);
+      }
+      done(c);
+    });
+  };
+  return openPage(G.env.root || G.hud.root, {
+    take: (k) => new Promise((done) => {
+      G.still = { k, done, snapped };
+    }),
+    words,
+    file: `webfpv-${G.R.id}-p${place}`,
+    back: () => {
+      G.still = null;
+      if (G.reel) {
+        Object.assign(G.reel, was, { i: 0 });
+        G.fx.clear();
+      }
+      back();
+    },
+  });
+}

@@ -6,7 +6,9 @@
  * paint, so there is nothing to make, nothing to send and no shader that has
  * not been seen. It is thrown the way the car was going, turns over, bounces,
  * lies where it stops for a while and is gone. FOR LOOKS ONLY: it is driven
- * through, and no car, lens or judge knows it is there.
+ * through, and no car, lens or judge knows it is there. The one thing it does
+ * not go through is the car it came off, which is slower than it at once: a
+ * wing goes over the roof and a mirror along the door.
  *
  *   const l = new Loose(scene, 6)      the most there can be; 0 is none ever
  *   l.toss(car, 'wing', hit, floor)    off a DrawnCar, where it is now
@@ -17,7 +19,9 @@
  * `floor(x, z, y)` is how high the ground is there, y being where it was.
  * `l.walls` is whoever knows where the walls are, as ./carcontact.js has it,
  * walls(x, z, out) with out.d how far this side of one it is and out.nx, nz
- * the way off it; null and there are none.
+ * the way off it; null and there are none. `l.eye` is where the picture is
+ * taken from, [x, y, z], or null: what is as near to that as it is long is not
+ * drawn, since from the seat of a car it is a black sheet over everything.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -36,7 +40,7 @@
  */
 
 import * as THREE from 'three';
-import { P } from './drawncar.js';
+import { P, isOver } from './drawncar.js';
 
 /* s it lies there, and how long it takes to go */
 const LIES = 14;
@@ -44,6 +48,15 @@ const GOES = 0.35;
 const G = 9.81;
 /* how high a wall is, m: what is thrown higher goes over it */
 const WALL = 1.2;
+/* The car it came off, m: half as wide as it is, how high its bonnet and its
+ * roof are, and how far behind the nose the glass begins. For this long, s. */
+const HALF = 0.95;
+const BONNET = 0.85;
+const ROOF = 1.28;
+const GLASS = 1.5;
+const CLEARS = 2;
+/* and how much nearer than its own length a thing may be to the eye, m */
+const NEAR = 0.4;
 
 const M = new THREE.Matrix4();
 const V = new THREE.Vector3();
@@ -59,6 +72,7 @@ export class Loose {
     this.bits = [];
     this.n = 0;
     this.walls = null;
+    this.eye = null;
     this.at = { d: 0, nx: 0, nz: 0 };
     if (scene && most > 0) {
       scene.add(this.group);
@@ -103,6 +117,8 @@ export class Loose {
     const turn = (free * over) / Math.max(0.25, part.reach);
     this.bits.push({
       hold,
+      car,
+      reach: part.reach,
       thin: part.thin,
       floor,
       y0: p[P.y],
@@ -119,8 +135,46 @@ export class Loose {
     });
   }
 
+  /* Out of the car it came off, by the nearer of its top and its side. */
+  off(b) {
+    const { pose: p, body } = b.car;
+    if (isOver(p)) {
+      return;
+    }
+    const at = b.hold.position;
+    const dx = at.x - p[P.x];
+    const dz = at.z - p[P.z];
+    const x = dx * p[P.hx] + dz * p[P.hz];
+    const z = dz * p[P.hx] - dx * p[P.hz];
+    const top = p[P.y] + (x > body.nose - GLASS ? BONNET : ROOF) - at.y;
+    const side = HALF - Math.abs(z);
+    if (x > body.nose || x < body.tail || side <= 0 || top <= 0) {
+      return;
+    }
+    if (top < side) {
+      at.y += top;
+      b.vy = Math.max(b.vy, 0.5);
+    } else {
+      const s = z < 0 ? -side : side;
+      at.x -= p[P.hz] * s;
+      at.z += p[P.hx] * s;
+    }
+  }
+
   frame(dt) {
-    if (!this.bits.length || !(dt > 0)) {
+    if (!this.bits.length) {
+      return;
+    }
+    this.fly(dt);
+    const { eye } = this;
+    for (const { hold, reach } of this.bits) {
+      const at = hold.position;
+      hold.visible = !eye || Math.hypot(at.x - eye[0], at.y - eye[1], at.z - eye[2]) > reach + NEAR;
+    }
+  }
+
+  fly(dt) {
+    if (!(dt > 0)) {
       return;
     }
     for (let i = this.bits.length - 1; i >= 0; i -= 1) {
@@ -157,6 +211,9 @@ export class Loose {
           b.vz = (b.vz - into * w.nz * 1.3) * 0.75;
           b.wy = -b.wy * 0.6;
         }
+      }
+      if (b.t < CLEARS) {
+        this.off(b);
       }
       const y = (b.floor ? b.floor(at.x, at.z, b.y0) : b.y0) + b.thin;
       if (at.y < y) {

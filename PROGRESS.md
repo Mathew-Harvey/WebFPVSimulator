@@ -85220,3 +85220,27 @@ not run here. Not run: verify, surftouch, hands-surf.
 What went wrong: the lenses first looked a metre out along the water's own way up, and a surfer low on a steep wave stands
 nowhere near that, so one was behind their own balloon. They look between the board and the eyes as drawn. And the new
 check looked for a red suit in a heat that had drawn the purple one.
+
+## 2026-12-25: two small faults in the manga pages, found after joining
+
+After the release branch was joined in (drift and surf rounds), walking the pages again:
+
+- GT's manga page set `c.mark` while the shared page now reads `marks` (changed with drift's balloon), so the rival's balloon fell back to its default place and its tail pointed at nobody in particular. GT now hands over the speaker's place and the player's.
+- Drift's page printed the rival's skill name ("Rookie") in English beside their score in every language.
+
+Checked: GT's page after a driven race against three, in German (the tail goes to the rival); drift's battle page in Russian before the second fix. lint:i18n and lint:preload passed after the join. Not flown. Latency: no change.
+
+
+## 2026-12-25 04:08Z: GT, the third list of its own
+
+PLAYED at night and by day, from the seat and from behind, thrown at walls, and 36 races driven by a pilot with a pilot's faults (gt-check's own `person`, every knock written down with who was behind).
+
+- THE BLACK SHAPE. Seen once, from the seat, on Medium: near black from the wheel to the mirror. Two hunts for it were on Low, which throws no pieces (trackfx.js, `most` 0), and so proved nothing; on High a car's own mirror came within 0.42 m of the eye and its wing within a metre. What comes off goes on at the speed the car had, and the car is what slows, so it flew through the cabin. `Loose.off` puts it over the roof or along the door of the car it came off, and `l.eye` keeps anything as near as it is long from being drawn. Shared with drift: `eye` is null there and only the first half applies. gtcrash has two checks, a dozen throws.
+- FULL HELP'S BRAKE for the car in front (`mind`, help.js) began when the two speeds were already apart. Within 0.45 s behind it brakes with 0.7 of what the one in front sheds. All of it lost a tester a place or two a race; 0.7 did not (18 races: mean place 3.8 without, 3.9 with all, 3.4 with 0.7; hard knocks 35, 26, 26). It also looks at where the two will be ACROSS the road, so pulling out to pass is not braked.
+- TRACK LIMITS: no warning for somebody knocked, or in the wall, within 1.5 s of leaving the road.
+- The arrows, the order of the gaps, the shard over a front wheel (a flare's top, 4 cm proud of the wing it is on), "Time to find" larger. gt-film.js refuses a race with a car all four wheels over the edge; Golden Ridge is seed 33 now.
+- The freeze the menus thread mended (`still` was two things): scene gt ends a race with the car stood still, and one a second old, plays the film, makes the page, saves it and goes back. With the old name put back it fails.
+
+CHECKS on this tree: check:gt rules, counts and steps at gtring 53 passed; hands, duel, first and plans on six tracks, all passed; the whole of gtridge 273 passed; scenes gt, gtshots, gttouch, gtwheel, gtfilm, gtcrash and drift all passed (each after the last change to what it reads, but for the track limits rule, which gt-check reads). gtshots failed once beside two others, a panel not yet there, and passed alone. The whole of check:gt on all nine tracks is running as this is written, and its result is told to the release thread. NOT RUN: verify.
+
+LATENCY: none measurable. `mind` is a few more sums a frame with Full help only; the loose pieces are none on Low and two at the most on Medium, for two seconds after a crash. No new draw and no new shader. By reading, not by a clock on a real machine.

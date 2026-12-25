@@ -4502,6 +4502,39 @@ async function sceneGt() {
     const pen = await ev(`${GR} r.start(false); r.player.place = 1; r.player.penalty = 5; r.over({ car: r.player, time: 100 }); const t = [document.querySelector('.gt-call').textContent, document.querySelector('.gt-note').textContent]; r.player.penalty = 0; r.over({ car: r.player, time: 100 }); t.push(document.querySelector('.gt-call').textContent); r.garage(); return t;`);
     check('nobody has won with a penalty still to add', pen[0] === 'Finish!' && /^5 seconds to add/.test(pen[1]) && pen[2] === 'You win!', pen.join(' / '));
     check('which says the best lap in this car', await ev(`${GR} const b = JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car)); return document.querySelector('.gs.is-setup').textContent.includes(b.t.toFixed(3).slice(-3));`));
+    /* the arrow for a car alongside: for one that is not in the picture, on the
+     * side it is on, and not over one that is */
+    const arrows = JSON.parse(await ev(`${GR} r.start(false); r.lesson = null; const f = r.frame; r.frame = () => {}; const c = r.player; const q = r.race.cars.find((e) => e !== c); const cam = r.prefs.cam; const out = [];
+      for (const [view, ahead] of [['cockpit', 4], ['cockpit', 0], ['cockpit', -4], ['chase', 1], ['chase', -4]]) for (const side of [2.6, -2.6]) {
+        r.prefs.cam = view; for (const e of r.race.cars) if (e !== c && e !== q) r.race.placeCar(e, c.s + 200 + e.slot * 12, 0, 0);
+        r.race.placeCar(c, 400, 0, 30); r.race.placeCar(q, 400 + ahead, side, 30); r.slowAt = 0; r.paint(16, performance.now(), false); out.push([view, ahead, side, r.hud.sideL.classList.contains('on'), r.hud.sideR.classList.contains('on')]);
+      } r.prefs.cam = cam; r.frame = f; return JSON.stringify(out);`));
+    check('an arrow for a car alongside, unless it is there to be seen', arrows.every(([view, ahead, side, l, rr]) => (view === 'cockpit' ? ahead < 1 : ahead < -3) ? (side < 0 ? l && !rr : rr && !l) : !l && !rr), JSON.stringify(arrows));
+    /* A race called before it was over, as a room's is when everybody else is
+     * home: with the car stood still, which once stopped the game on every
+     * frame of the film, and with next to nothing driven. The film goes, the
+     * page is drawn and put away, and the game is there after it. */
+    for (const [how, secs] of [['with the car stood still', 9], ['a second after the lights', 1]]) {
+      await ev(`${GR} r.start(false); r.lesson = null; const I = { steer: 0, throttle: 0, brake: 1, hand: 0 }; for (let i = 0; i < 1800 && !(r.race.phase === 'race' && r.race.clock > ${secs}); i += 1) { r.race.step(1 / 60, I); r.heed(); r.log.put((r.race.clock + 2.5) * 1000, null); } return 1;`);
+      await sleep(900);
+      const stood = await ev(`${GR} const s = r.still; r.finish(); return { s: Boolean(s), v: r.player.speed };`);
+      const goes = async () => {
+        const at = () => ev(`${GR} return r && r.reel ? r.reel.t : -1;`);
+        const was = await at();
+        await sleep(700);
+        const is = await at();
+        return was >= 0 && is >= 0 && is !== was;
+      };
+      const film = await goes();
+      await ev("document.querySelector('.gt-res .gt-page').click(); return 1;");
+      const drawn = await until(`${GR} return Boolean(r && r.paged && r.paged.ready);`, 20000);
+      const saved = await ev("const go = HTMLAnchorElement.prototype.click; let n = 0; HTMLAnchorElement.prototype.click = function click() { n += this.download ? 1 : 0; }; const b = document.querySelector('.rp button'); b.click(); await new Promise((d) => setTimeout(d, 1500)); HTMLAnchorElement.prototype.click = go; return [b.textContent, n].join(' ');");
+      await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
+      const back = await until(`${GR} return !r.paged && !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res'));`, 5000) && await goes();
+      check(`a race called ${how} has its film, its page and the game after them`, (secs < 5 || stood.s) && film && drawn && back && pageErrors(page).length === 0, JSON.stringify({ ...stood, film, drawn, saved, back, errs: pageErrors(page).slice(0, 1) }));
+    }
+    await press(page, 'KeyG', 'g', 71);
+    await until(`${GR} return r.state === 'garage';`, 5000);
     await row('ride-stop');
     check('Film it is out of the car', await until('return window.__ride() === null && !document.body.classList.contains("is-riding") && !document.body.classList.contains("is-gt")', 5000));
     /* twenty friends and twelve bodies, the far ones there first */
@@ -4822,6 +4855,22 @@ async function sceneGtCrash() {
       check('a wing hangs after one from behind, and is gone after another', side[1].length === 0 && side[2] === 1 && side[3].join() === 'wing');
       const flies = await ev(`${GR} const c = window.__car(); const n = r.fx.loose.bits.length; r.fx.toss(c, 'wing', { vx: 30, vz: 0, w: 1, hard: 6, nx: 1, nz: 0 }); const b = r.fx.loose.bits[n]; if (!b) return { n: 0 }; const y = b.hold.position.y; let top = y; const x = b.hold.position.x; for (let i = 0; i < 480 && !b.still; i += 1) { r.fx.loose.frame(1 / 60); top = Math.max(top, b.hold.position.y); } const o = { n: 1, up: top - y, on: b.hold.position.x - x, still: b.still, share: b.hold.children[0].geometry.attributes.position === c.shapes.shell.attributes.position && b.hold.children[0].material === c.material }; for (let i = 0; i < 900; i += 1) r.fx.loose.frame(1 / 60); o.left = r.fx.loose.bits.length; return o;`);
       check(gfx === 'low' ? 'on Low nothing more is drawn for it' : 'it goes on the way the car was going, comes to rest and is cleared away', gfx === 'low' ? flies.n === 0 : flies.on > 5 && flies.still && flies.share && flies.left === 0, JSON.stringify(flies));
+      if (gfx === 'high') {
+        /* the car stopped dead and what came off it going on at forty: through
+         * the cabin it was a black sheet over the whole picture */
+        const clear = await ev(`${GR} const c = window.__car(); const p = c.pose; const L = r.fx.loose; const was = L.eye;
+          const eye = [p[0] - 0.35 * p[3] + 0.35 * p[4], p[1] + 1.1, p[2] - 0.35 * p[4] - 0.35 * p[3]]; const out = [];
+          for (const name of ['wing', 'mirrorL', 'mirrorR', 'splitter']) { for (const turn of [-0.5, 0, 0.5]) { L.clear(); L.eye = eye;
+            const vx = 40 * (p[3] * Math.cos(turn) - p[4] * Math.sin(turn)); const vz = 40 * (p[4] * Math.cos(turn) + p[3] * Math.sin(turn));
+            r.fx.toss(c, name, { vx, vz, w: 0, hard: 8, nx: -1, nz: 0 }); const b = L.bits[0]; let near = 99; let seen = 99; let inside = 0;
+            for (let i = 0; i < 90 && b; i += 1) { L.frame(1 / 60); const q = b.hold.position; const d = Math.hypot(q.x - eye[0], q.y - eye[1], q.z - eye[2]); near = Math.min(near, d); if (b.hold.visible) seen = Math.min(seen, d - b.reach);
+              const x = (q.x - p[0]) * p[3] + (q.z - p[2]) * p[4]; const z = (q.z - p[2]) * p[3] - (q.x - p[0]) * p[4]; if (x < c.body.nose - 0.05 && x > c.body.tail + 0.05 && Math.abs(z) < 0.9 && q.y - p[1] < 0.8 && q.y - p[1] > 0.35) inside += 1; }
+            out.push([name, turn, near, seen, inside]); } }
+          L.clear(); L.eye = was; return out;`);
+        const worst = Math.min(...clear.map((q) => q[3]));
+        check('what comes off a car goes over it or round it, not through the seat', clear.length === 12 && clear.every((q) => q[4] === 0), JSON.stringify(clear.filter((q) => q[4])));
+        check('and none of it is drawn across the driver\'s eyes', worst >= 0.4, `${worst.toFixed(2)} m from the eye to the near end of one at least`);
+      }
       const again = await ev("const c = window.__car(); const d = c.dents; const H = [{ x: 2, z: 1, nx: -0.7, nz: -0.7, hard: 8, scrape: 12 }, { x: 1.9, z: 0.8, nx: -1, nz: 0, hard: 6, scrape: 1 }, { x: 0, z: -1, nx: 0, nz: 1, hard: 1, scrape: 40 }]; const go = () => { c.mend(); for (const h of H) c.bump(h); return [window.__sum(c.shell.geometry.attributes.position.array), window.__sum(c.shell.geometry.attributes.normal.array), window.__sum(c.map.image.data)].join(); }; const one = go(); const two = go(); c.mend(); return { same: one === two, whole: c.shell.geometry === c.shapes.shell, paint: window.__sum(c.map.image.data) === window.__was[0], none: d.patches.length === 0 };");
       check('the same knocks are the same dents, to the bit', again.same);
       check('and mended it is as it was, paint and all', again.whole && again.paint && again.none, JSON.stringify(again));

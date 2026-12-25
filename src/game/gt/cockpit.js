@@ -536,7 +536,10 @@ export class Cockpit {
       Z.set(hx - x, this.eye.y - y, SEAT - z).normalize();
       const gone = max(at.getX(ix[i]), at.getX(ix[i + 1]), at.getX(ix[i + 2])) < hx - 0.75 || Y.dot(Z) < -0.25;
       const inside = x < s0 - 0.02 && x > hx - 0.75 && Math.abs(z) < f.cabin(Math.min(x, hx + 0.3)) - 0.02 && y > f.belt(x) - 0.16;
-      if (!inside && !gone) {
+      /* nor the top of a flare over a front wheel, which stands a finger clear
+       * of the wing it is bolted to: from in here, a blade with the road under it */
+      const proud = x > s0 + 0.2 && Math.abs(z) > 0.8 && y > f.belt(x) + 0.012;
+      if (!inside && !gone && !proud) {
         keep.push(ix[i], ix[i + 1], ix[i + 2]);
       }
     }

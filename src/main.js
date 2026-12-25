@@ -13128,6 +13128,8 @@ export async function boot({ loading, bootStart, mapId }) {
         canvas: shell.renderer.domElement,
         scene: at.scene,
         wear: at.wearLight,
+        /* on the same map as a moment ago, built again */
+        again: rideAgain,
         /* what the game has made, sent and linked now and not mid run */
         warm: (only = null) => {
           const p = at.post;

@@ -88399,3 +88399,57 @@ Also looked at, nothing found: seven changes of track in one sitting. One shadow
 the memory holds.
 
 Latency: no change. Where words stand, in rules of the page; nothing runs in a frame that did not.
+## 2026-12-25, surf round eighteen: what happens round a heat, and not in it
+
+Faults only. Found and mended:
+
+- A graphics setting changed on the pause, in the middle of a heat, threw the heat away: the map is built again for it,
+  and the surfer was on the Set up page with no marks. `main.js` says so to the game that comes up (`env.again`, the same
+  flag that already kept the page away in the other games) and `surf.js` goes on with the heat it left: the marks, the
+  rivals with theirs, the film so far, and the wave they were on from its start. Any other way into the game drops it.
+- A wave with a single moment of film in it stopped the results from coming up: `planEdit` found no shot for it and threw.
+  It took a wave left half way to get one, which the Set up page in a room does. It gets a shot now, and a wave that is
+  surfed again from its start is in the film once and not twice.
+
+Looked at and nothing found: whole heats as sheets of pictures at all nine spots, three sizes, both cameras, hands from
+poor to good, on Low, Medium and High; another tab and back; a phone turned round on a wave; a lost and restored picture;
+a browser that refuses to save anything; no sounds, no pictures and no manga page from the server. In each the heat goes
+on, and nothing is thrown.
+
+Seen and left alone: from the surfer's own eyes the nose of the board is in the picture for 3 to 13 in a hundred of a
+ride. It was chosen (a drop was a picture of a lap, with the wave off the top of it), and it is a question of taste for
+the owner and not a fault.
+
+What went wrong: the odd film was found by a robot that ends a heat in a way no player does, and I nearly put it down to
+the robot. Two new checks (one in check:surf over 72 cut waves, 9 of which stopped it before; one in minigames-check).
+Latency: nothing in a frame; one look through the film so far at the start of a wave.
+
+## 2026-12-25 18:15Z, the first lesson's card on phones in drift, GT and surf
+
+The bikes' thread found its own lesson card cut and covered in long languages
+and said nobody had looked at the other three. A scan of every move in ten
+languages at five phone sizes found:
+
+- surf: in French, Recommencer lay over the card and Skip was under it (a dead
+  button on every phone held sideways). German and Russian Skip ran off the
+  card, held upright too.
+- GT: long Reset words (Zurücksetzen, Réinitialiser, Restablecer, Redefinir)
+  lay under the card on every phone held sideways. German and Russian Skip ran
+  out of the card under it.
+- drift: Skip ran out of the card in German, Russian, French, Spanish and
+  Portuguese, and in English at 640 by 360.
+
+The bikes' mend (2c1321b7), built on here, held for bikes but broke the drift
+and GT cards in English too: its least width for the words (200 and 180 px)
+reached all four games while only the bikes' card was widened, so the words ran
+out over Restart. That least width is now the bikes' alone.
+
+Mended: the card ends where a car's Restart or Reset begins (src/game/lesson.js
+clearOfRestart, src/game/surf.js clearOfRestart), Skip stands beside the dots,
+and where that leaves it crowded the score or clock moves down under the card
+and the map or tower waits for the lesson to end. Card layout only: it is read
+once when the card's words change, nothing per frame, no latency change.
+
+Check: minigames-check --only=cardwords (new): 13 failures without the mend,
+all pass with it. Also run and passing: ridewords, drivetouch, surftouch,
+lesson-gt-touch, lesson-drift-touch, lint:i18n. Not flown, and no real phone.

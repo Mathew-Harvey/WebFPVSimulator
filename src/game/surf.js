@@ -175,6 +175,10 @@ const PREF_KEY = 'webfpv.surf.v1';
 /* Between two spots: the heat was asked for on the page of the last one, so
  * it is not asked for again when the next is up. */
 let straight = false;
+/* A heat that was on when its map was taken down, for the same map built again
+ * a moment later: a graphics setting changed on the pause. Two good waves and
+ * the set up page in their place is what that was. */
+let kept = null;
 const BEST_KEY = 'webfpv.surf.best.v1';
 function readJson(key) {
   try {
@@ -596,7 +600,11 @@ export class Surf {
     this.newHeat();
     this.lens(0, true);
     /* a room's sea does not wait for anybody to read a page */
-    if (!this.shared && !straight) {
+    const was = kept;
+    kept = null;
+    if (env.again && was && was.key === this.heatKey()) {
+      this.carryOn(was);
+    } else if (!this.shared && !straight) {
       this.setUp();
     } else {
       this.opens();
@@ -744,6 +752,7 @@ export class Surf {
     const again = el('button', 'ride-t-again', 'Restart');
     again.type = 'button';
     again.addEventListener('click', () => this.restart());
+    this.againButton = again;
     const view = el('button', 'ride-t-cam', 'Camera');
     view.type = 'button';
     view.addEventListener('click', () => this.toggleCam());
@@ -966,6 +975,23 @@ export class Surf {
     this.nextWave(true);
   }
 
+  /* The heat that was on, on the map it was on, built again: the marks so far,
+   * whoever it is against, and the wave they were on from its start. */
+  heatKey() {
+    return [this.course.id, this.at.brk.size.id, this.mode, Boolean(this.shared)].join();
+  }
+
+  carryOn(was) {
+    Object.assign(this, was.heat);
+    this.wave = this.marks.length;
+    if (!this.shared) {
+      this.field.brk = this.at.brk;
+      this.rivals = this.field.all;
+      this.k = this.at.brk.set.length + this.wave;
+    }
+    this.nextWave(true);
+  }
+
   /*
    * WHO IS IN THE NEXT HEAT, and the first wave of each of them. Behind the set
    * up page it is worked out `ms` at a time, so nothing waits for it at the
@@ -1052,6 +1078,11 @@ export class Surf {
       this.rival = null;
       this.wear(this.prefs.kit);
       this.people.filmCut();
+    }
+    /* one that was left half way, for the set up page in a room or a setting, is
+     * surfed again from its start, and the film has it once */
+    if (this.take.some((q) => q.w === this.wave)) {
+      this.take = this.take.filter((q) => q.w !== this.wave);
     }
     this.model.on(B);
     this.model.reset(this.k, this.startAt);
@@ -1802,6 +1833,26 @@ export class Surf {
       keys: this.controlsSaid(),
       howto: this.howTo(shut),
     };
+  }
+
+  /* Restart's word is a long one in some languages (Recommencer), and on a
+   * phone held sideways the card ran under it, its Skip with it. */
+  clearOfRestart() {
+    const c = this.hud.learn;
+    const b = this.againButton;
+    if (!b) {
+      return;
+    }
+    c.style.right = '';
+    if (c.hidden) {
+      return;
+    }
+    const card = c.getBoundingClientRect();
+    const r = b.getBoundingClientRect();
+    const over = card.right - r.left + 10;
+    if (r.width && over > 0 && card.top < r.bottom) {
+      c.style.right = `${Math.ceil(parseFloat(getComputedStyle(c).right) + over)}px`;
+    }
   }
 
   /* Every button there is, and the lesson from its first card again, a press
@@ -4556,7 +4607,8 @@ export class Surf {
     const move = this.state === 'tow' || (this.state === 'ride' && m.state !== 'down') ? Q.now : null;
     /* another pair of hands picked up mid lesson has its own key said */
     const wet = m.state !== 'air';
-    const said = move && `${move} ${wet} ${Q.far} ${this.mode} ${this.hand('go')}`;
+    /* the width too, for a phone turned over while a card is up */
+    const said = move && `${move} ${wet} ${Q.far} ${this.mode} ${this.hand('go')} ${window.innerWidth}`;
     if (L.move !== said) {
       L.move = said;
       const all = MOVES.find((x) => x.id === move);
@@ -4568,6 +4620,7 @@ export class Surf {
         H.cap.textContent = this.said(w.key) + (w.then ? ` + ${this.said(w.then)}` : '');
         H.words.textContent = tr(hand || w.says);
       }
+      this.clearOfRestart();
     }
     if (move) {
       const ring = Math.round(Q.ring * 48) / 48;
@@ -4593,6 +4646,11 @@ export class Surf {
   }
 
   dispose() {
+    const { marks, notes, falls, got, steered, top, tubeS, take, field } = this;
+    kept = this.setup || this.edit || this.result || marks.length >= WAVES ? null : {
+      key: this.heatKey(),
+      heat: { marks, notes, falls, got, steered, top, tubeS, field, take },
+    };
     this.hands.dispose();
     if (this.screen) {
       this.screen.dispose();

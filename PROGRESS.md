@@ -80191,3 +80191,15 @@ rainforest, the primids the red sea , hawaii".
   showed through a house: a wall with a neighbour within 2.5 m was left out up to the neighbour's roof, though the two
   need not touch. A plain wall stands there now (plan.js, live places only), two triangles each.
 - check:live and check:earth pass. Not run: verify.
+
+### 25 December, late night: the starts, timed on the owner's PC
+
+- RTX 5080 on Low, from Perth, before and after a start stopped waiting: Positano 22.6 and 17.6 s against 8.6 and 8.6;
+  Shibuya 24.7 and 24.5 against 11.9 and 10.9; Paris 26.0 and 29.8 against 13.4 and 14.3. Paris on the AMD at High 26.3.
+- The trees took 3 to 7 s to answer from there and often ran into their own limit of 6, which would have left Perth
+  without its real trees for good. Nothing waits for them now, so they have 25 s, the houses 20 and the pictures 15.
+- The whole start shares one wait of 2 s, where each ring of tiles had its own of 1.5. Here: ready in 12.0 and 12.3 s.
+- In flight a tile waits 5 s at most and is mended after, as at the start.
+- While a square is held twice the detail is not cut for want of room. Holding it up for as long as any square was still
+  to be mended was tried: on High the pieces ran out and 75% of the street 100 m ahead was fine where it had been 97.
+- check:live and lint:boot pass. Not run: verify.

@@ -64,9 +64,13 @@ const untold = (list) => {
  * From Australia the slowest of them held up a start for half a minute, so
  * at the start they are waited for this long and no longer: what is late is
  * put in once the pilot is flying (`mend`), and the squares drawn again.
- * In flight a tile is asked for long before it is seen, and waits for all.
+ * All the tiles of a start share the one wait, or each ring of them would
+ * have its own. In flight a tile is asked for long before it is seen, and
+ * waits longer; what is later still is put in the same way.
  */
-const HURRY = 1500;
+const HURRY = 2000;
+const LONG = 5000;
+let began = 0;
 let flying = false;
 const late = [];
 /* how long each took to come, for whoever wants to know: ms */
@@ -105,7 +109,7 @@ const tile = async (i, j) => {
     layers[name] = v;
   });
   const done = Promise.all(all);
-  await (flying ? done : Promise.race([done, new Promise((yes) => setTimeout(yes, HURRY))]));
+  await Promise.race([done, new Promise((yes) => setTimeout(yes, flying ? LONG : Math.max(0, began + HURRY - performance.now())))]);
   if (here === all.length) {
     return layers;
   }
@@ -164,6 +168,7 @@ async function ready(box) {
 
 async function start({ lat, lon, look, gfx: g }) {
   gfx = g;
+  began = performance.now();
   world = new World(lat, lon);
   near = new Relief(lat, lon, 12);
   far = new Relief(lat, lon, 9);

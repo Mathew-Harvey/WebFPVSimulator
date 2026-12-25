@@ -29,7 +29,8 @@
 
 const FILE = 'https://data.source.coop/tge-labs/meta-chm-v2/chm/';
 const ZOOM = 14;
-const PATIENCE = 6000;
+/* Nothing waits for them, so a slow line has time to bring them. */
+const PATIENCE = 25000;
 /* Pixels to a side: of a piece, and of a tile of the map at half size. */
 const PIECE = 512;
 export const SIDE = 1024;

@@ -37,8 +37,8 @@ import { readTile } from './live.js';
 const LIST = 'https://stac.overturemaps.org/catalog.json';
 const FILE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/RELEASE/buildings.pmtiles';
 const ZOOM = 14;
-/* How long a square waits for its houses before it goes without. */
-const PATIENCE = 6000;
+/* No square waits this long for its houses: they are put in when they come. */
+const PATIENCE = 20000;
 
 const part = async (url, from, size) => {
   const r = await fetch(url, { headers: { range: `bytes=${from}-${from + size - 1}` }, signal: AbortSignal.timeout(PATIENCE) });

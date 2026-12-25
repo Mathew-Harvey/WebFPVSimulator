@@ -479,7 +479,9 @@ export class Stream {
       this.news = true;
     }
     if (this.stats.starved > short) {
-      if (now - this.eased > 400) {
+      /* a square held twice while it is made again is soon over, and no
+       * reason to draw the city coarser */
+      if (!swaps && now - this.eased > 400) {
         this.fit = Math.max(0.25, this.fit * 0.85);
         this.eased = now;
       }

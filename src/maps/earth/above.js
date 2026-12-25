@@ -31,7 +31,7 @@
 
 import { seeded } from './styles.js';
 
-const PATIENCE = 5000;
+const PATIENCE = 15000;
 /* Dots across a tile of the map, at the most. */
 const FINE = 1024;
 

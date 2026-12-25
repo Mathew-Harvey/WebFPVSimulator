@@ -5422,9 +5422,16 @@ async function sceneDrive() {
     const wants = JSON.stringify(wanted);
     kite.s.link.raceSend({ t: 'drMark', marks: [71, 64, 0], kit: theirs });
     check('and in the car and the paint they are in', await page.until(`JSON.stringify([${G}[0].car.body.id, ${G}[0].car.livery.name]) === ${JSON.stringify(wants)} && ${G}[0].body === ${G}[0].car.body && Boolean(${G}[0].car.root.parent)`, 15000).then(() => true, () => false), wants);
-    await wait(1500);
-    const seen = JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { y: g.y, v: q[21], slip: q[20], smoke: q[22], dist: g.dist }; })())`));
-    check('sliding, smoking and with its wheels turning', Math.abs(seen.slip) > 0.3 && seen.smoke > 0.2 && seen.dist > 2 && seen.v > 5, JSON.stringify(seen));
+    // Until it is so, as on the circuit below: a busy machine's guest is still
+    // getting up to speed when a set wait ends.
+    const see = async () => JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { y: g.y, v: q[21], slip: q[20], smoke: q[22], dist: g.dist }; })())`));
+    const slides = (q) => Math.abs(q.slip) > 0.3 && q.smoke > 0.2 && q.dist > 2 && q.v > 5;
+    let seen = await see();
+    for (let n = 0; n < 40 && !slides(seen); n += 1) {
+      await wait(300);
+      seen = await see();
+    }
+    check('sliding, smoking and with its wheels turning', slides(seen), JSON.stringify(seen));
     await page.evaluate(`(() => { const g = ${G}[0]; window.__rideShot = setInterval(() => { window.__setCam(g.x + g.hx * 6 + g.hz * 4, 1.4, g.z + g.hz * 6 - g.hx * 4, g.x, 0.7, g.z); }, 16); return 1; })()`);
     await wait(1500);
     await shot('friend-drives');
@@ -5555,9 +5562,16 @@ async function sceneDriveCircuit() {
     await landsIn(page);
     check('the friend is drawn as a drift car', await yes(page.until(`${G}.some((g) => g.on && g.car.visible && g.name === 'Kite Runner')`, 30000)));
     check('and not as a race car too', !(await page.evaluate(raced)));
-    await wait(1200);
-    const seen = JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { off: +(g.y - ${DH}.ground.floor(g.x, g.z)).toFixed(2), slip: +q[20].toFixed(2), smoke: q[22] }; })())`));
-    check('on the road, sliding and smoking', Math.abs(seen.off) < 0.4 && Math.abs(seen.slip) > 0.3 && seen.smoke > 0.2, JSON.stringify(seen));
+    // Looked at until it is so, not once after a set wait: with other browsers
+    // on the machine the guest's car was still turning into the slide at 1.2 s.
+    const see = async () => JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { off: +(g.y - ${DH}.ground.floor(g.x, g.z)).toFixed(2), slip: +q[20].toFixed(2), smoke: q[22] }; })())`));
+    const slides = (q) => Math.abs(q.off) < 0.4 && Math.abs(q.slip) > 0.3 && q.smoke > 0.2;
+    let seen = await see();
+    for (let n = 0; n < 40 && !slides(seen); n += 1) {
+      await wait(300);
+      seen = await see();
+    }
+    check('on the road, sliding and smoking', slides(seen), JSON.stringify(seen));
     await page.evaluate(`(() => { const g = ${G}[0]; window.__rideShot = setInterval(() => { window.__setCam(g.x + g.hx * 6 + g.hz * 4, g.y + 1.4, g.z + g.hz * 6 - g.hx * 4, g.x, g.y + 0.7, g.z); }, 16); return 1; })()`);
     await wait(1200);
     await shot('friend-drifts');

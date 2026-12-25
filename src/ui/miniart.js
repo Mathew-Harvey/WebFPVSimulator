@@ -88,6 +88,8 @@ const GLYPHS = {
   gtpodium: mini('car', '3', 'sakura', 13),
   gtwin: mini('car', '1', 'gold', 13),
   gtmanual: mini('car', 'M', 'mint', 12),
+  gtpole: mini('car', 'P1', 'gold', 10),
+  gtnose: mini('car', '.01', 'mint', 8),
   gtgold: mini('car', '*', 'gold', 12),
   gtelite: mini('car', 'E', 'sakura', 12),
   gttour: mini('car', '9', 'cream', 13),

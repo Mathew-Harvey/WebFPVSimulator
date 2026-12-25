@@ -71,7 +71,7 @@ import {
 } from '../../share/rideghosts.js';
 import { pacer } from './pacer.js';
 import {
-  AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, Wheel, assist, mind, setCar, setOf,
+  AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, WING_MOST, Wheel, assist, mind, setCar, setOf, winged,
 } from './help.js';
 import { Hands, padFeel } from './hands.js';
 import {
@@ -138,6 +138,10 @@ const TRACKS = Object.keys(GT_RINGS).filter((id) => mapById(id).id === id);
 const PASS_FROM = 2600;
 const PASS_TO = 1900;
 const PASS_RATE = 0.5;
+/* Over the last line this near to another car, in seconds, is a photo finish:
+ * the film behind the results is of that, and slower still as they cross. */
+const NOSE = 0.1;
+const NOSE_RATE = 0.12;
 /* What was asked for on a circuit that was not up yet: 'race', 'practice' or 'cup',
  * kept here while its map is built (toTrack in src/main.js). */
 let then = '';
@@ -319,7 +323,7 @@ const MIDDLE = 0.42;
  *
  * The browser makes a function quick by watching it run, and throws that away
  * the first time it meets something new: a wheel that slides, a car alongside,
- * a corner. All of that is new in the seconds after the lights go out, which
+ * a corner, a lap that ends. All of that is new in the seconds after the lights go out, which
  * is when a late frame is felt the most: the first race on a page took three
  * times the time of the second for its first ten seconds, with one frame of
  * eleven thousandths of a second in it. So the first race is this one. It is
@@ -329,7 +333,7 @@ const MIDDLE = 0.42;
  * Says true while there is more of it to do.
  */
 const TRIED = { race: null, n: 0 };
-const TRY_STEPS = 900;
+const TRY_STEPS = 3000;
 
 export function rehearse(ms) {
   const T = TRIED;
@@ -338,7 +342,7 @@ export function rehearse(ms) {
   }
   if (!T.race) {
     T.race = new Race({
-      laps: 3, bots: 11, level: 5, seed: 1, goIn: 0.3, wear: true, player: { slot: 11 },
+      laps: 3, bots: 11, level: 5, seed: 1, goIn: 0.3, wear: true, match: true, player: { slot: 11 },
     });
     T.hands = {
       throttle: 0.2, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
@@ -348,6 +352,7 @@ export function rehearse(ms) {
   const till = performance.now() + ms;
   do {
     T.race.step(1 / 60, T.hands);
+    T.race.events.length = 0;
     T.n += 1;
   } while (T.n < TRY_STEPS && performance.now() < till);
   if (T.n >= TRY_STEPS) {
@@ -697,6 +702,7 @@ export class GtGame {
       ['tc', 'Traction control', 'Less lets the back slide on the power'],
       ['abs', 'ABS', 'Without it a stamp on the pedal locks the wheels'],
       ['bias', 'Brake balance', 'Back turns in better, forward is steadier'],
+      ['wing', 'Rear wing', 'More holds in fast bends, less is quicker on the straights'],
     ] : []).map(([id, name, small]) => ({
       name, value: this.setSaid(id), small, turn: (d) => this.turnSet(id, d),
     })), {
@@ -1536,12 +1542,13 @@ export class GtGame {
     m.auto = !p.manual;
     this.hands.car = m;
     this.helpWith(m);
-    this.speeds = speedsFor(m.spec, 0.94);
+    this.speeds = speedsFor(this.player.spec, 0.94);
     this.passes = [];
+    this.nosed = null;
     /* and the hardest each of the others has been met, and the times off */
     this.met = new Map();
     this.offs = 0;
-    this.coach = this.here ? null : new Coach(m.spec);
+    this.coach = this.here ? null : new Coach(this.player.spec);
     this.toFind = 0;
     this.drill = null;
     this.recall();
@@ -1558,7 +1565,7 @@ export class GtGame {
       this.drill.best = b > bend.ideal * 0.9 ? b : 0;
       this.drill.path = null;
     }
-    this.pacers = practice && !first && !room && this.coach ? this.paced(m.spec, bend) : null;
+    this.pacers = practice && !first && !room && this.coach ? this.paced(this.player.spec, bend) : null;
     if (bend) {
       this.fromTop();
     }
@@ -1569,7 +1576,7 @@ export class GtGame {
     this.fx.loose.eye = this.cam;
     this.rail = circuit().touch ? null : wallsOf();
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
-    const lap = speedsFor(m.spec, 1).time;
+    const lap = speedsFor(this.player.spec, 1).time;
     this.log = new Log(this.cars, practice ? Math.max(420, lap * 1.8) : this.laps * lap * 1.45 + 60);
     this.line.show(p.line && p.help < MANUAL);
     if (this.hud) {
@@ -1759,9 +1766,13 @@ export class GtGame {
     if (id === 'abs') {
       q.abs = !q.abs;
     } else {
-      q[id] = id === 'tc' ? clamp(q.tc + d, 0, TC_MOST) : clamp(q.bias + d, -BIAS_MOST, BIAS_MOST);
+      const [least, most] = { tc: [0, TC_MOST], bias: [-BIAS_MOST, BIAS_MOST], wing: [-WING_MOST, WING_MOST] }[id];
+      q[id] = clamp((q[id] || 0) + d, least, most);
     }
     this.prefs.sets[this.prefs.car] = q;
+    if (id === 'wing') {
+      return;
+    }
     /* and it comes up on the dash, as it does in the real ones */
     this.setNow = id;
     this.setTill = performance.now() + 1700;
@@ -1785,6 +1796,9 @@ export class GtGame {
     if (id === 'tc') {
       return q.tc ? `${q.tc} / ${TC_MOST}` : 'Off';
     }
+    if (id === 'wing') {
+      return `${(q.wing || 0) + WING_MOST + 1} / ${2 * WING_MOST + 1}`;
+    }
     return id === 'abs' ? (q.abs ? 'On' : 'Off') : `${Math.round((GT3_CARS[this.prefs.car].bias * 100) + q.bias)}% front`;
   }
 
@@ -1795,6 +1809,7 @@ export class GtGame {
     }
     Object.assign(m.aids, AIDS[this.prefs.help]);
     setCar(m, this.prefs.help === MANUAL ? this.set : null);
+    this.player.wear.built(winged(this.player.spec, this.prefs.help === MANUAL ? this.set.wing : 0));
     /* with all of it on the tyres hold as they do at their best, and a foot
      * that is flat before the lights go out is as good a start as any */
     this.player.easy = this.prefs.help === 0;
@@ -2330,6 +2345,7 @@ export class GtGame {
           if (mine) {
             this.over(e);
           }
+          this.byANose();
           break;
         default:
       }
@@ -2438,6 +2454,11 @@ export class GtGame {
     if (over) {
       this.raceAt = this.t + (Q.lap ? 5 : 3.6);
       this.qualified = { t: Q.lap, on: this.R.id + this.prefs.car };
+      if (Q.place === 1) {
+        mini({
+          game: 'car', kind: 'pole', track: this.R.id, cars: Q.rivals.length + 1,
+        });
+      }
     }
     if (H && !over) {
       H.tell('That lap did not count. One more', 4200, true);
@@ -2544,6 +2565,35 @@ export class GtGame {
     }
   }
 
+  /* Over the last line with another car beside it: said as soon as both of them
+   * are, whichever was first. Among friends each page has its own idea of the
+   * others' hundredths, and nothing is said. */
+  byANose() {
+    const c = this.player;
+    const R = this.race;
+    if (this.nosed || !c || !c.done || c.penalty || this.inRoom || R.practice) {
+      return;
+    }
+    const near = R.cars.filter((o) => o !== c && o.done && !o.penalty && o.finLap === c.finLap && Math.abs(o.time - c.time) < NOSE);
+    if (!near.length) {
+      return;
+    }
+    const q = near.reduce((a, b) => (Math.abs(b.time - c.time) < Math.abs(a.time - c.time) ? b : a));
+    const by = q.time - c.time;
+    this.nosed = { k: q.k, by };
+    this.passes.push({
+      at: (Math.max(q.time, c.time) + 2.5) * 1000, k: q.k, to: 0, nose: true,
+    });
+    if (this.hud) {
+      const s = Math.max(0.01, Math.abs(by)).toFixed(2);
+      if (!this.rockets) {
+        this.hud.say('Photo finish!', 2200, by > 0 ? 'good' : '');
+        this.claim = c.place === 1 ? this.t + 2.3 : 0;
+      }
+      this.hud.tell(by > 0 ? `You beat ${q.name} by ${s} s` : `${q.name} beat you by ${s} s`, 4200);
+    }
+  }
+
   /* The best of them: for the highest place, and the last of those. */
   finestPass() {
     return (this.passes || []).reduce((a, b) => (!a || b.to <= a.to ? b : a), null);
@@ -2601,7 +2651,7 @@ export class GtGame {
     const list = R.runHome().slice();
     this.result = { list, place: this.player.place };
     mini({
-      game: 'car', kind: 'race', track: this.R.id, place: this.player.place, cars: list.length, laps: this.laps, practice: Boolean(R.practice), level: this.inRoom ? '' : LEVELS[this.level].id, mode: modeOf(this.prefs.help), room: Boolean(this.inRoom),
+      game: 'car', kind: 'race', track: this.R.id, place: this.player.place, cars: list.length, laps: this.laps, practice: Boolean(R.practice), level: this.inRoom ? '' : LEVELS[this.level].id, mode: modeOf(this.prefs.help), room: Boolean(this.inRoom), nose: Boolean(this.nosed && this.nosed.by > 0),
     });
     this.state = 'done';
     this.table = false;
@@ -3470,7 +3520,7 @@ export class GtGame {
     S.in -= dt;
     if (S.in <= 0) {
       S.in = 0.5;
-      const e = this.sheet && this.sheet.el;
+      const e = this.sheet ? this.sheet.el : (this.state === 'done' && this.titled ? this.titled.closest('.gt-res') : null);
       const w = window.innerWidth;
       const box = e ? e.getBoundingClientRect() : null;
       const right = box ? box.right / w : 0.4;
@@ -4254,6 +4304,7 @@ export class GtGame {
       t: pass && from > 0 ? from : 0, i: 0, rate: pass && from > 0 ? PASS_RATE : 1, view: 0, lap: 0, last: 0, hint: 0, pass: from > 0 ? pass : null,
     };
     this.director.key = '';
+    this.pageAt = null;
   }
 
   playReel(dt, quiet = false) {
@@ -4261,6 +4312,10 @@ export class GtGame {
     const T = this.log;
     const D = T.data;
     const w = T.stride;
+    if (r.pass && r.pass.nose && r.rate > 0) {
+      /* (slower and slower up to the line, and away from it again) */
+      r.rate = NOSE_RATE + (PASS_RATE - NOSE_RATE) * clamp((Math.abs(r.t - r.pass.at) - 120) / 500, 0, 1);
+    }
     r.t += dt * 1000 * r.rate;
     if (r.pass && r.t > r.pass.at + PASS_TO) {
       /* that was the best of it, and now all of it */
@@ -4285,6 +4340,8 @@ export class GtGame {
     const a = r.i * w;
     const b = Math.min(T.n - 1, r.i + 1) * w;
     const u = D[b] > D[a] ? clamp((r.t - D[a]) / (D[b] - D[a]), 0, 1) : 0;
+    /* (two cars side by side stood half of them behind the results) */
+    this.shift = this.screen || this.paged ? 0 : this.pageTo(dt);
     const eye = this.cam;
     this.cars.filmShow(D, a + HEAD, b + HEAD, u, r.t, eye);
     this.knocks.play(r.t);

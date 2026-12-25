@@ -54,7 +54,9 @@ export const MINI_LIST = Object.freeze([
   { group: 'car', id: 'GT_FINISH', name: 'Chequered Flag', desc: 'Finish a GT race.', glyph: 'gtflag' },
   { group: 'car', id: 'GT_PODIUM', name: 'Top Three', desc: 'Finish on the podium of a GT race with at least three rivals.', glyph: 'gtpodium' },
   { group: 'car', id: 'GT_WIN', name: 'Race Winner', desc: 'Win a GT race.', glyph: 'gtwin' },
-  { group: 'car', id: 'GT_MANUAL', name: 'No Aids', desc: 'Win a GT race with Assists set to Manual.', glyph: 'gtmanual' },
+  { group: 'car', id: 'GT_MANUAL', name: 'No Aids', desc: 'Win a GT race with Assists on Race car only.', glyph: 'gtmanual' },
+  { group: 'car', id: 'GT_POLE', name: 'Pole Position', desc: 'Set the quickest lap to qualify, with at least three rivals.', glyph: 'gtpole' },
+  { group: 'car', id: 'GT_NOSE', name: 'By a Nose', desc: 'Win a photo finish in a GT race.', glyph: 'gtnose' },
   { group: 'car', id: 'GT_GOLD_LAP', name: 'Gold Lap', desc: 'Drive a gold medal lap.', glyph: 'gtgold' },
   { group: 'car', id: 'GT_ELITE', name: 'Alien Pace', desc: 'Win a GT race against Elite or Alien rivals.', glyph: 'gtelite' },
   {

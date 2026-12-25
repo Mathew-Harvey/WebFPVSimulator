@@ -1716,6 +1716,33 @@ console.log('how it is drawn');
   globalThis.document = globalThis.document || { createElement: still, addEventListener() {}, documentElement: { style: {} }, head: still() };
   const { buildSurfers } = await import('../src/maps/surf/surfers.js');
   const { Surf } = await import('../src/game/surf.js');
+  {
+    /* A PAD PULLED OUT IN THE MIDDLE OF A WAVE: the board went on with nobody's
+     * hands on it and nobody told (2026-12-25). */
+    const seat = (more = {}) => {
+      const q = Object.assign(Object.create(Surf.prototype), {
+        hands: { from: 'pad' }, env: { keyboard: () => true, pause: () => { q.stopped += 1; } }, stopped: 0, state: 'ride', shared: null, keyHands: false, lead: '', leadMs: 0, unplugged: false, note: '', noteMs: 0, ...more,
+      });
+      q.go = (n, paused = false) => { for (let i = 0; i < n; i += 1) q.leadOut(16, paused); return q; };
+      return q;
+    };
+    const out = (q) => { q.go(10).hands.from = ''; return q; };
+    const blink = out(seat()).go(8);
+    blink.hands.from = 'pad';
+    blink.go(8).hands.from = '';
+    blink.go(20);
+    const gone = out(seat()).go(32);
+    const early = gone.note;
+    gone.go(30, true).go(2);
+    const room = out(seat({ shared: () => 0 })).go(60);
+    const keys = seat().go(10);
+    keys.keyHands = true;
+    keys.go(20).hands.from = '';
+    keys.keyHands = false;
+    keys.go(60);
+    check('a pad pulled out on a wave stops it once and says who surfs now', gone.stopped === 1 && !early && gone.noteMs > 0 && gone.keyHands && gone.go(200).stopped === 1);
+    check('a room is only told, and a pad that blinks or was put down is nothing', !room.stopped && room.noteMs > 0 && !blink.stopped && !blink.noteMs && !keys.stopped && !keys.noteMs);
+  }
   const { Matrix4, Quaternion, Vector3 } = await import('./lib/threemaths.js');
 
   /* A wave of B's, k, drawn: `hands(m, t)` on the sticks and `see(e, s, cam, m,

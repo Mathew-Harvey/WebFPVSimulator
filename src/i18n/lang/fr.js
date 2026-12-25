@@ -2595,6 +2595,7 @@ export default {
 "9q0hqt": "Tu as battu {0} de {1} s",
 "ti1zo7": "{0} te bat de {1} s",
 "1o1lwe0": "Avec une lampe sur le guidon.",
+"sge6ip": "Manette débranchée. Tu surfes au clavier maintenant",
 "avm18j": "Propre. Maintenant avec moi à ta portière.",
 "1xvqu9o": "Les deux autres sont battus. Moi, je suis là.",
 "16qzmv6": "Nous trois, l'un après l'autre. Ce soir ?",

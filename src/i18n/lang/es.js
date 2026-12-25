@@ -2595,6 +2595,7 @@ export default {
 "9q0hqt": "Has ganado a {0} por {1} s",
 "ti1zo7": "{0} te ha ganado por {1} s",
 "1o1lwe0": "Con un foco en el manillar.",
+"sge6ip": "Mando desconectado. Ahora surfeas con el teclado",
 "avm18j": "Limpio. Ahora conmigo pegado a tu puerta.",
 "1xvqu9o": "Ganaste a los otros dos. Yo sigo aquí.",
 "16qzmv6": "Los tres, uno tras otro. ¿Esta noche?",

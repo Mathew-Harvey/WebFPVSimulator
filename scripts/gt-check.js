@@ -59,8 +59,8 @@ import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
 import { Driver, DRIVERS, bendOf, habitOf, laned, nothingKnown, rememberedBy, soreOf } from '../src/game/gt/driver.js';
 import { Hands, padFeel } from '../src/game/gt/hands.js';
-import { BIAS_MOST, SET, setCar,
-  AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
+import {
+  AIDS, BIAS_MOST, SET, WING_MOST, setCar, winged, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
 } from '../src/game/gt/help.js';
 import { racePath, speedsFor } from '../src/game/gt/line.js';
 import { ADVICE, Coach } from '../src/game/gt/coach.js';
@@ -528,8 +528,7 @@ async function cars() {
     }
     const stop = m.x - x0;
     /* the most it holds in a corner, slow and fast */
-    const holds = [];
-    for (const v of [20, 50]) {
+    const mostAt = (v) => {
       m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed: v });
       I.brake = 0;
       let most = 0;
@@ -539,8 +538,24 @@ async function cars() {
         m.step(CAR_STEP, I);
         most = Math.max(most, m.speed > v * 0.8 ? Math.abs(m.speed * m.yawRate) / 9.81 : 0);
       }
-      holds.push(most);
-    }
+      return most;
+    };
+    const holds = [20, 50].map(mostAt);
+    /* its wing: nothing till it is moved, and then a bargain */
+    const wings = [-WING_MOST, WING_MOST].map((n) => {
+      m.spec = winged(spec, n);
+      const held = mostAt(50);
+      m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed: 66 });
+      I.steer = 0;
+      I.throttle = 1;
+      for (t = 0; t < 40; t += CAR_STEP) {
+        m.step(CAR_STEP, I);
+      }
+      return [held, m.speed * 3.6];
+    });
+    m.spec = spec;
+    check(`${spec.name} with more wing holds more in a quick bend and is slower flat out`, winged(spec, 0) === spec && wings[1][0] > wings[0][0] + 0.06 && wings[0][1] > wings[1][1] + 8,
+      `${wings.map(([g, v]) => `${two(g)} g and ${v.toFixed(0)} km/h`).join(' down, up ')}`);
     /* what its driver sets for themselves on Race car only, and that a car
      * nobody has set is the car it was, to the last digit */
     const stopWith = (q, turned = 0) => {

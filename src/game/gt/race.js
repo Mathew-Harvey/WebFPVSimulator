@@ -484,7 +484,7 @@ export class Race {
       offPlace: 0, offSpeed: 0, moved: false, seenBack: undefined, est: false, easy: false, stirred: -99,
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
-      lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
+      lapStart: 0, legs: 0, legT: 0, part: null, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
       off: 0, hits: 0, bumps: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, struck: -99, wrong: 0, free: 0, freeT: 0, backs: 0, told: false, slowAt: null,
       ...c,
     };
@@ -1117,8 +1117,8 @@ export class Race {
         c.sector += 1;
       }
     }
-    if (this.match && c.dist >= (c.legs || 0) * this.leg) {
-      c.legs = (c.legs || 0) + 1;
+    if (this.match && c.dist >= c.legs * this.leg) {
+      c.legs += 1;
       if (c.legs > 1) {
         this.settle(c, c.legs - 1, tNow - c.legT);
       }
@@ -1377,7 +1377,7 @@ export class Race {
     this.settled = to;
     this.hunt = hunt;
     /* those who are part of the way over this one already do it at two paces */
-    this.settledOn = Math.max(n, ...this.cars.map((q) => (q.on && (q.bot || q === me) ? q.legs || 0 : 0)));
+    this.settledOn = Math.max(n, ...this.cars.map((q) => (q.on && (q.bot || q === me) ? q.legs : 0)));
     for (const q of this.cars) {
       if (q.bot && q !== me) {
         q.bot.paceTo = Math.min(1, paceFor(this.R.id, q.worth * (1 + to + hunt)));

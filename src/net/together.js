@@ -68,7 +68,7 @@ import { RoomRace, RACE_LAPS_MAX } from './roomrace.js';
 import { TOGETHER_CSS } from './togetherstyle.js';
 import {
   CODE_RE, addressInRoom, addressOutOfRoom, craftForRoom, isBuiltInWorld, normaliseCode, readRoomAddress,
-  roomUrl, takeJoinToken, writeJoinToken,
+  roomUrl, takeJoinToken, takePastedLink, writeJoinToken,
 } from './roomlinks.js';
 import {
   ACC_ORDER, EXPRESSIONS, EYE_COLOURS, EYE_ORDER, HAIR_COLOURS, HAIR_ORDER, HAIR_STYLE_ORDER, LIVERIES, PART_NAMES, SKINS, SKIN_ORDER, WEARS,
@@ -3786,6 +3786,7 @@ export function createTogether(shell) {
         id: 'tg-code-only', value: lobbyCode, placeholder: 'CODE', maxLength: 7, 'aria-label': 'Room code', autocomplete: 'off',
         'data-k': 'code', 'data-osk': 'code', 'data-enter': 'code-go', 'data-autofocus': true,
       });
+      takePastedLink(input);
       input.addEventListener('input', () => {
         input.value = input.value.toUpperCase();
         input.classList.remove('bad');
@@ -3819,6 +3820,7 @@ export function createTogether(shell) {
       const codeInput = h('input.input', {
         id: 'tg-code', value: lobbyCode, placeholder: 'CODE', maxLength: 7, 'aria-label': 'Room code', autocomplete: 'off', 'data-k': 'code', 'data-osk': 'code', 'data-enter': 'code-go',
       });
+      takePastedLink(codeInput);
       codeInput.addEventListener('input', () => {
         codeInput.value = codeInput.value.toUpperCase();
         codeInput.classList.remove('bad');

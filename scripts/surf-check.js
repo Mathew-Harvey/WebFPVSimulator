@@ -38,7 +38,7 @@ import {
   makeBreak, SIZES, PERIOD, SET, Z_IN, Z_OUT, X_IN, RYUJIN, C_FACE, C_WALL, C_ROOF, C_TIP,
 } from '../src/maps/surf/wave.js';
 import { SPOTS } from '../src/maps/surf/spots.js';
-import { DOING, rideSteps, promise, takesOf } from '../src/maps/surf/takes.js';
+import { DOING, rideSteps, promise, takeAt, takesOf } from '../src/maps/surf/takes.js';
 import { toWire, unwire } from '../src/maps/surf/wire.js';
 import {
   SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand, seenOut,
@@ -1716,6 +1716,77 @@ console.log('how it is drawn');
   globalThis.document = globalThis.document || { createElement: still, addEventListener() {}, documentElement: { style: {} }, head: still() };
   const { buildSurfers } = await import('../src/maps/surf/surfers.js');
   const { Surf } = await import('../src/game/surf.js');
+  {
+    /*
+     * A PLAYER'S OWN BEST WAVE, put by and surfed again behind the Set up page:
+     * the same line to a hand's breadth, on the wave it was ridden on, and not
+     * at all on a wave that has been changed since.
+     */
+    const { keepMine, myWave, unpackWave } = await import('../src/game/surfmine.js');
+    const box = new Map();
+    const had = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => (box.has(k) ? box.get(k) : null), setItem: (k, v) => box.set(k, v) } });
+    let off = 0;
+    let looked = 0;
+    let big = 0;
+    let wrong = 0;
+    for (const id of ['surf', ...Object.keys(SPOTS)]) {
+      const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+      const T = takesOf(B).find((q) => q.made);
+      const k = 2 * B.set.length + T.k;
+      const tape = [];
+      const q = {};
+      for (let t = k * B.period + T.from + 0.01; ; t += 1 / 29.6) {
+        if (!takeAt(T, B, k, t, q).on) break;
+        tape.push({ ...q, x: q.x - B.crestX(k, t), t, k });
+      }
+      const kept = keepMine(id, tape, B, 7.2);
+      const less = keepMine(id, tape, B, 5);
+      big = Math.max(big, (box.get(`webfpv.surf.mine.v1.${id}`) || '').length);
+      const M = unpackWave(myWave(id), B);
+      wrong += !kept || less || !M || M.mark !== 7.2 || unpackWave(myWave(id), makeBreak('giant', id === 'surf' ? RYUJIN : SPOTS[id])) || unpackWave({ ...myWave(id), word: 'another' }, B) ? 1 : 0;
+      const a = {};
+      for (let s = T.go + 1; M && s < T.go + 12; s += 0.21) {
+        const t = k * B.period + s;
+        if (takeAt(T, B, k, t, q).on && takeAt(M, B, k, t, a).on) {
+          looked += 1;
+          off = Math.max(off, Math.hypot(a.x - q.x, a.y - q.y, a.z - q.z), 2 * Math.hypot(a.lean - q.lean, a.crouch - q.crouch));
+        }
+      }
+    }
+    globalThis.localStorage = had;
+    check('a player\'s best wave at every spot is kept and surfed again as it was', !wrong && looked > 300 && off < 0.25 && big < 60000, `${(off * 100).toFixed(0)} cm out at the most in ${looked} looks, ${(big / 1000).toFixed(0)} KB the biggest${wrong ? `, ${wrong} not kept` : ''}`);
+  }
+  {
+    /* A PAD PULLED OUT IN THE MIDDLE OF A WAVE: the board went on with nobody's
+     * hands on it and nobody told (2026-12-25). */
+    const seat = (more = {}) => {
+      const q = Object.assign(Object.create(Surf.prototype), {
+        hands: { from: 'pad' }, env: { keyboard: () => true, pause: () => { q.stopped += 1; } }, stopped: 0, state: 'ride', shared: null, keyHands: false, withWhat: '', withoutMs: 0, unplugged: false, lead: 'You lead by 1.2', note: '', noteMs: 0, ...more,
+      });
+      q.go = (n, paused = false) => { for (let i = 0; i < n; i += 1) q.leadOut(16, paused); return q; };
+      return q;
+    };
+    const out = (q) => { q.go(10).hands.from = ''; return q; };
+    const blink = out(seat()).go(8);
+    blink.hands.from = 'pad';
+    blink.go(8).hands.from = '';
+    blink.go(20);
+    const gone = out(seat()).go(32);
+    const early = gone.note;
+    gone.go(30, true).go(2);
+    const room = out(seat({ shared: () => 0 })).go(60);
+    const keys = seat().go(10);
+    keys.keyHands = true;
+    keys.go(20).hands.from = '';
+    keys.keyHands = false;
+    keys.go(60);
+    /* (and the line about who leads the heat is another matter: for an hour the
+     * two had one name, and each second wave stopped for nothing) */
+    const none = seat({ hands: { from: '' } }).go(100);
+    check('a pad pulled out on a wave stops it once and says who surfs now', gone.stopped === 1 && !early && gone.noteMs > 0 && gone.keyHands && gone.go(200).stopped === 1);
+    check('a room is only told, and a pad that blinks or was put down is nothing', !room.stopped && room.noteMs > 0 && !blink.stopped && !blink.noteMs && !keys.stopped && !keys.noteMs && !none.stopped && !none.noteMs && none.lead);
+  }
   const { Matrix4, Quaternion, Vector3 } = await import('./lib/threemaths.js');
 
   /* A wave of B's, k, drawn: `hands(m, t)` on the sticks and `see(e, s, cam, m,

@@ -84,6 +84,11 @@ const CSS = `
 .fs-title span { display: inline-block; margin-top: 14px; padding: 8px 14px; background: var(--i); font: 900 italic 18px/1.1 var(--ui-font); }
 .fs-end { box-sizing: border-box; position: absolute; left: 50%; top: 50%; width: min(620px, calc(100vw - 36px)); max-height: 86vh; overflow: auto; transform: translate(-50%, -50%) rotate(-1deg); padding: 24px 28px; color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); }
 .fs-end[hidden], .fs [hidden] { display: none; }
+/* the card lands, as the results sheet does (its own transform is the start
+ * point: a scale of its own would slide it in from a corner) */
+.fs-end { animation: fs-in .2s cubic-bezier(.2,1.4,.4,1); }
+@keyframes fs-in { from { transform: translate(-50%, -50%) rotate(-1deg) scale(.92); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fs-end { animation: none; } }
 .fs-end h2 { margin: 0 0 4px; font: 900 italic 42px/1 var(--ui-font); }
 .fs-end p { margin: 8px 0 0; font: 800 16px/1.45 var(--ui-font); }
 .fs-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }

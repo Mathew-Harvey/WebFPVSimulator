@@ -3283,6 +3283,10 @@
       .surf-heat { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%) rotate(-1deg); display: flex; align-items: center; gap: 22px; padding: 14px 20px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 9px 9px 0 var(--ri); animation: surf-in .22s cubic-bezier(.2,1.6,.4,1); }
       @keyframes surf-in { from { transform: translateX(-50%) translateY(60px) rotate(3deg); } }
       .surf-mark { text-align: center; min-width: 130px; }
+      /* whose wave that is, behind the Set up page */
+      .surf-mine { position: absolute; right: 26px; bottom: 30px; display: flex; align-items: center; gap: 14px; padding: 10px 16px 11px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); transform: rotate(-1.5deg); font: 900 italic 15px/1.15 var(--ui-font); }
+      .surf-mine b { font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; }
+      @media (max-width: 860px), (max-height: 420px) { .surf-mine { display: none; } }
       /* the judges' cards, up one at a time, and the mark down on them after */
       .surf-judges { display: flex; gap: 7px; margin: 0 0 8px; }
       .surf-judges b { position: relative; flex: 1 1 0; padding: 7px 0 6px; background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); font: 900 italic 22px/1 var(--ui-font); font-variant-numeric: tabular-nums; text-align: center; animation: surf-card .2s cubic-bezier(.2,1.8,.4,1) var(--at) both; }

@@ -87628,6 +87628,11 @@ Filmed with a quad on Ryujin Point and Forte Grande at Giant, as somebody who pi
 Two new checks. Latency: the look through the water is asked ten times a second while filming, as it was, and stops at
 the first water it meets; a second line of it only when the first is shut. Nothing in the input path or drawn.
 
+Against last night's version (c0390f3d0), counted on the page over a bot's ride at Ryujin Point: 35.3 draws a frame on
+Low for 36.5, 39.2 for 40.8 on Medium, 49.2 for 50.8 on High; 69.3 thousand triangles for 69.5, 193.5 for 197.3 and
+194.8 for 198.5. Script a frame on Low the same (0.047 ms, three runs each, taken in turn), style half (0.027 for
+0.055 ms). Proxies: there is no GPU here.
+
 ## 2026-12-25, the four results pages alike on a phone, and seconds in the player's language
 
 Walked all four games by touch at 844x390, 667x375 and 390x844. Drift's and the surf's results had seven buttons on one
@@ -87653,6 +87658,37 @@ by the front wing, and rocks from side to side as if it could hardly wait.
 Checked: three new checks in drivecircuit (a controller taken up, pulled out, and what is said after), and pictures.
 
 Latency: three comparisons a frame. Nothing drawn, nothing on the way from the hands to the car.
+
+## 2026-12-25 14:44Z, drift, rounds 38 and 39: what a day of additions weighs
+
+The camera quad was lost against autumn trees: amber on amber. It has green hoops on those two tracks, and lamps of its
+own once the sun is down (`glow`). Written first without a value for daytime places, it came out black there; a picture
+found that, and the check asks it both ways now.
+
+Then the whole day was weighed. Nine rounds of a run, a battle, a free drive and the set up page in one visit: the same
+194 shapes, 39 pictures and 53 programs after every one, and the same number of things on the page. Script a frame in a
+run at Hoshizaka on Low, instrumented, against this morning's b8138718: 85 microseconds then, 104 with the quad as it
+was first written, 99 now. Its propellers made about 200 small arrays a frame and sent their corners to the card every
+frame; they make none and go one frame in three. What is left is the quad's own flying (4), petals and dust (2), the
+charm and stickers (1), and the lens (2).
+
+Latency: script is up by about a hundredth of a millisecond a frame on this machine since this morning. The draws a
+frame are down by 0.3 to 4.9 on Low (round 36), and each costs the processor something of the same order, so the two are
+taken to about cancel out. That is reasoned from counts and not measured as one number.
+
+## 2026-12-25 14:59Z, drift, round 40: a slip onto Tab
+
+The random hands came to a set up page that Escape would not leave. Tab lies beside a driver's left hand and lights a
+button of the page, and Space, the hand brake, then pressed it: the form for a bug came up, the next keys were typed
+into it, and Escape rightly does not throw away a form with words in it. On the road any key of the car's lets go of a
+lit button as it goes down now. First it was done where the hand brake is read, once a frame, and a tap shorter than a
+frame still got through: a check found that, so it is on the key. On the set up page a lit button outside it is what
+Space and Enter press, and not the page's own choice as well.
+
+Checked: a new check in drivecircuit with real keys, for the form's button and Pause, and the same random hands again.
+They discard a form they have opened themselves now (`scripts/ride-monkey.js`): Escape keeping it is meant.
+
+Latency: nothing a frame.
 
 ## 2026-12-25, bikes: Christmas Day round 24, the light
 
@@ -87699,6 +87735,30 @@ button that changes the camera. A small "Camera" stands by it now, left off smal
 
 Checks: minigames-check --only=film passed; lint:i18n ok. Latency: none.
 
+And from GT's note of the same day: a pad, joystick or radio that goes away in the middle of a wave (a lead pulled out,
+a battery run down) stops it, as Esc does, and once it goes on the page says "Controller unplugged. The keys surf now"
+and the lesson asks for keys. A room waits for nobody and is only told. Half a second away counts, a blink does not.
+Played on the page with a pad taken away and put back; two new checks. Latency: a comparison of two strings a frame.
+
+## 2026-12-25, a whole invite link pasted into a code box
+
+A friend's link pasted into Friend's code (a track page) or either room code box was cut at seven letters to
+"https:/". The code out of the link goes in instead. A check in the tracks scene pastes one.
+
+Checks: minigames-check --only=tracks passed; check:rooms 238 passed, 0 failed; lint:preload ok. Latency: none.
+
+## 2026-12-25, GT's garage and achievement words
+
+"Rear wing" and its line, "Pole Position", "By a Nose" and the reworded No Aids line are in the nine languages.
+lint:i18n ok (7757). Latency: none.
+
+## 2026-12-25, the next track arrives on a game's page
+
+Moving along a game's tracks, the big picture and the track's name were simply there the next instant, a cut where the rest
+of the menus move. The picture now settles in as it loads and the name slides to its place (220 and 200 ms,
+transform and opacity only, none under reduced motion, none for the first, which comes with the page).
+Checks: minigames-check tracks all passed, with a line for it. Latency: none in flight, a menu only.
+
 ## 2026-12-25, bikes: Christmas Day round 25, what there is on a hill at night
 
 The night was dark and empty. `src/maps/downhill/night.js` puts three things in it, at dusk and after:
@@ -87734,6 +87794,42 @@ through the trees before there is a bike to see, as bright as it is looked into 
 rides sees none of it. It is drawn with the flares, in the same draw: up to eight more points, and the few numbers of
 where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
 plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.
+
+Later in the same round:
+
+- YOUR OWN BEST WAVE. The Set up page has always had somebody surfing behind it in the player's colours. Once there is
+  a wave of theirs of 3 or better at that spot, it is that one, first, with "Your best wave here" and its mark in the
+  corner. The heat's own tape is made into a ride like the lineup's as the page is turned (`src/game/surfmine.js`):
+  thirty moments a second in whole numbers, 52 KB at the most, one a spot, on this machine only, and not shown on a
+  wave whose shape has been changed since.
+- The lesson went on asking for a turn up to the lip after an air off it, on a long low shoulder. A jump counts.
+- What went wrong: the lead of a pad and the line that says who leads the heat had one name, `this.lead`. For an hour of
+  this branch (da52a10ba to here) every second wave stopped half a second in, for nothing. My own pictures of the
+  unplugged pad were all of a first wave. A clip of a whole heat for the other thing found it; the check has the line in it now.
+
+Three new checks. Latency: nothing while anybody surfs; the wave is packed once, as the page is turned.
+
+## 2026-12-25, a way past the drift rival card on a phone
+
+The card that introduces a rival (and a track, the first time) ends on the gas or the brake, and while it is up the phone's
+pedals are not drawn, so a player on glass had no way past it that the screen showed. A press anywhere on the card ends it
+now, and it says Skip in its corner, as the surfing lesson does. Keys and pads are as before.
+Checks: minigames-check drivecircuit all passed, with a line for it; seen at 844x390. Latency: none, one listener on a
+card that is up before the start.
+
+## 2026-12-25, a two line banner in another language
+
+Getting out to film a race in Chinese (or any Steam language) showed "Hold W to take off" and "Chase the cars, or pause
+and pick Race it yourself" half in English: the banner is one string of two lines, and the pattern "Hold {0}" took the
+second line into its hole. The banner and the screen reader's line are now said line by line (src/ui/ui.js).
+Checks: minigames-check words (new, both lines fail on the old code), lint:i18n ok. Latency: none, the words are built
+once when the banner changes.
+
+## 2026-12-25, the achievements page and the film's card arrive too
+
+The track page, the set up sheet and the results settle in as they come; the achievements page and the film's end card
+were simply there the next frame. They arrive the same way now (scale and fade only, none under reduced motion).
+Checks: minigames-check film and achievements all passed. Latency: none, menus.
 
 **The animals beside the tracks were statues.** Cows on two hills, sheep on one, deer on one: capsules that never
 moved. `src/maps/downhill/herd.js` draws them again as one mesh a hill, a body, a neck, a head, four legs and a tail

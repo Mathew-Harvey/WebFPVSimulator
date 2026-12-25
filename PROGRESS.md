@@ -88062,3 +88062,14 @@ minigames-check words, fails before, passes after. Latency: none.
 `ride-monkey --end=1` runs each game to its results first, but Kamome Wharf and Ekimae were not in its list and were
 handed the surf game's driver, so it came to their results by luck or not at all (the same seed passed and then failed).
 They are drift's now. Checked: both, and Kirigaoka and Yamagiri, all passed. Latency: none, a tool.
+
+## 2026-12-25 16:52Z, drift: the graphics changed in the middle of a Cup
+
+A graphics setting changed on the pause builds the place again and puts the driver back at the start line. In a Cup it put
+them in a battle that was not the Cup's: the race they had got to was still kept, and nothing on the road said so. It is
+the same race of the same Cup now. A line in the ring scene, which failed with the mend half made (the race lost).
+
+Also driven, and nothing found: whole Cups and a judged run by thumb alone on a page the size of a phone, with every
+assist, half of them and none. `npm run check:drive` whole after the join: 2,907 lines, 0 failed.
+
+Latency: none.

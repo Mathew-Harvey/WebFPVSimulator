@@ -4773,6 +4773,8 @@ async function sceneGt() {
     check('and the word of it ends before a card at the right begins', /Post it/.test(lapSaid.text) && lapSaid.right < lapSaid.of * 0.675, JSON.stringify(lapSaid));
     /* seen through, and one car: cut full of holes, it was a black net under
      * the pen */
+    /* (it fades in, by the page's clock) */
+    await until(`${GHOST} return Boolean(g && g.material.opacity > 0.2);`, 4000);
     const seen = await ev(`${GHOST} const f = g && g.children[0]; return g && { through: g.material.transparent && g.material.opacity, cut: /discard/.test(g.material.onBeforeCompile), first: Boolean(f && f.renderOrder < g.renderOrder && f.material.depthWrite && !f.material.colorWrite && f.geometry === g.geometry) };`);
     check('a car seen through, with nothing cut out of it and its near side put down first', Boolean(seen && seen.through > 0.2 && seen.through < 0.8 && !seen.cut && seen.first), JSON.stringify(seen));
     /* the best goes by beside this lap from its first hundred metres, not

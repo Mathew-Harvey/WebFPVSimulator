@@ -2527,6 +2527,7 @@ export default {
 "1h36qkp": "Gana una medalla de oro en un circuito de descenso.",
 "12x0rcv": "Rider fino",
 "1rjnwrl": "Termina una bajada sin caerte.",
+"dc64ez": "Quién rueda a tu lado en práctica: tu mejor vuelta o un coche con el tiempo de una medalla.",
 "lrkrp6": "Tus propios frenos",
 "1fvizcm": "Gana una medalla de descenso con la Ayuda en Manual.",
 "g3qjp0": "Diez montañas",

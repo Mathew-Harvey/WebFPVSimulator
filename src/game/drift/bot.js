@@ -772,7 +772,7 @@ export class DriftBot {
     input.brake = this.hold ? 1 : brake;
 
     if (this.wits) {
-      this.wits.hands(input, v);
+      this.wits.hands(input, v, car, on, o);
     }
     const p = o;
     /* against something, or facing the wrong way at a standstill */

@@ -278,6 +278,9 @@ function prefs() {
      * both car games' (src/car/seatview.js) */
     glance: Number.isFinite(p.glance) ? clamp(p.glance, 0, 1) : 0.5,
     sat: p.sat === true,
+    /* how often what a straight is for has been said: twice at most, and not
+     * to whoever has done it */
+    swung: clamp(Math.round(p.swung) || 0, 0, 2),
     ...lessonPrefs(p),
   };
 }
@@ -937,6 +940,26 @@ export class Drive {
     this.lesson = this.friends() || this.mode === 'battle' ? null
       : lessonFor(this.prefs.help === true && this.inHand() !== 'wheel' ? DRIFT_MOVES : DRIFT_OWN_MOVES, this.prefs, drove);
     return Boolean(this.lesson);
+  }
+
+  /* A LONG STRAIGHT is not a rest: what can be done with one is said on the
+   * first two of them, once the lesson is over, to whoever has not done it. */
+  swings(dt) {
+    this.swingT = (this.swingT || 0) - dt;
+    const { me, C } = this;
+    if (this.swingT > 0 || this.prefs.swung > 1 || this.lesson || this.mode === 'battle' || me.judge.sliding || me.car.speed < 14 || C.half < 4) {
+      return;
+    }
+    this.swingT = 0.5;
+    for (let q = 0; q < 170; q += 4) {
+      if (Math.abs(C.k[C.wrap(Math.round((me.on.s + q) / C.ds))]) > 0.005) {
+        return;
+      }
+    }
+    this.swingT = 25;
+    this.prefs.swung += 1;
+    write(PREFS, this.prefs);
+    this.say('A long straight!', 'Hand brake, then steer left, right, left', '', 3200);
   }
 
   teach(dt) {
@@ -2653,6 +2676,8 @@ export class Drive {
     this.show(dt / 1000, paused);
     if (this.lesson && this.ask) {
       this.teach(paused ? 0 : dt / 1000);
+    } else if (!paused && this.state === 'run') {
+      this.swings(dt / 1000);
     }
     if (!paused) {
       this.urge(dt);
@@ -3222,7 +3247,11 @@ export class Drive {
     for (const e of J.events) {
       switch (e.kind) {
         case 'link':
-          this.say(e.n > 2 ? `Link x${e.n}` : 'Linked!', '', '', 700);
+          if (e.free && this.prefs.swung < 2) {
+            this.prefs.swung = 2;
+            write(PREFS, this.prefs);
+          }
+          this.say(e.free ? 'Side to side!' : e.n > 2 ? `Link x${e.n}` : 'Linked!', '', '', 700);
           S && S.event('link');
           break;
         case 'clip':

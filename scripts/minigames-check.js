@@ -33,6 +33,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -958,6 +959,11 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     await ev('window.__stick(0, 0, 0, 0.62); return 1;');
     check('taking off starts the round', await until(`${G} return g.startedMs >= 0;`, 20000));
     check('the viewfinder stays up under the round\'s HUD', await until("return !document.querySelector('.df-hud').classList.contains('is-off') && !document.querySelector('.film-hud').classList.contains('is-off')", 5000));
+    /* the slate is a card clear of the song's name, with every tag on it to
+     * be read: ink on ink and under the song, both were once */
+    const slate = await ev(`const q = (e) => document.querySelector(e); const r = q('.film-slate').getBoundingClientRect(); const d = q('.music-dock').getBoundingClientRect(); const chips = [...document.querySelectorAll('.film-chip')].map((c) => getComputedStyle(c));
+      return { clear: d.width === 0 || r.top >= d.bottom - 1 || r.left >= d.right, on: r.width > 100 && q('.film-slate').contains(q('.film-tc')), plain: chips.every((c) => c.textShadow === 'none' && c.color !== c.backgroundColor), place: q('.df-me-panel').offsetWidth > 0 };`);
+    check('its slate is clear of the song, its tags are plain, and with bots there is a place to have', slate.clear && slate.on && slate.plain && slate.place, JSON.stringify(slate));
     /* Twenty seconds of the round's own clock: the bots on their cars. */
     await until(`${G} return g.clockMs - g.startedMs > 20000;`, 400000);
     const nearest = () => ev(`${G} const P = g.pen.poses(); const out = []; for (let i = 1; i <= 3; i += 1) { const c = g.dCar[i]; if (c < 0) { out.push(-1); continue; } const p = P[g.film.cars[c].slot]; out.push(Math.hypot(p.x - g.x[i], p.z - g.z[i])); } return out;`);
@@ -1013,6 +1019,32 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     check('and no new round starts on its own', await ev(`${G} return g.over;`));
     await page.tap('KeyF');
     check('F opens it again', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
+    {
+      /* A pad works the table: the D-pad walks it, B puts it away, and the
+       * sticks are left to the quad. The button is held until it is seen,
+       * however long this machine takes to draw a frame. */
+      const off = "document.querySelector('.df-result').classList.contains('is-off')";
+      const lit = "document.querySelector('.df-result .df-btn.is-pad')";
+      const hold = async (i, done) => {
+        await ev(`window.__pad.buttons[${i}] = { pressed: true, touched: true, value: 1 }; window.__pad.timestamp = performance.now(); return 1;`);
+        const ok = await until(done, 8000);
+        await ev(`window.__pad.buttons[${i}] = { pressed: false, touched: false, value: 0 }; window.__pad.timestamp = performance.now(); return 1;`);
+        await sleep(600);
+        return ok;
+      };
+      await page.tap('KeyF');
+      await until(`return ${off}`, 3000);
+      await ev(`${readFileSync(new URL('./fakepad-page.js', import.meta.url), 'utf8')}; window.__plugPad(); return 1;`);
+      await sleep(600);
+      await page.tap('KeyF');
+      check('with a pad the table lights Film again', await until(`return Boolean(${lit}) && ${lit}.textContent === 'Film again'`, 8000));
+      await sleep(600);
+      check('and the D-pad walks its buttons', await hold(15, `return Boolean(${lit}) && ${lit}.textContent !== 'Film again'`));
+      check('and B puts it away', await hold(1, `return ${off}`));
+      await ev("Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [null, null, null, null] }); return 1;");
+      await page.tap('KeyF');
+      await until(`return !${off}`, 3000);
+    }
     await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Film again').click(); return 1;");
     check('Film again starts a fresh take', await until(`${G} return !g.over && g.pops[1] === 0 && !g.film.done;`, 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
@@ -1334,8 +1366,8 @@ async function sceneRideFall() {
       /* A FILM'S OWN SHOT GOES BLIND while they are down, which leaves the lens
        * nowhere: it starts again from where it would like to be. It stopped the
        * game (the monkey's find) */
-      const cut = await ev(`const r = window.__ride(); const m = r.model; let far = 0; for (const s of [60, 200, 340]) { m.reset(s); m.v = 9; r.state = 'run'; for (let k = 0; k < 30; k += 1) window.__step(); if (!(m.down > 0)) m.crash('Washed out'); window.__step();
-          for (let k = 0; k < 60 && r.bikes.fallen(r.k); k += 1) { if (k % 7 === 3) r.camPos = null; window.__step(); const T = r.bikes.fallen(r.k); if (T && k > 3) { const [x, y, z] = T.middle(); far = Math.max(far, Math.hypot(r.cam[0] - x, r.cam[1] - y, r.cam[2] - z)); } } } return far;`).catch((e) => String(e).slice(0, 200));
+      const cut = await ev(`const r = window.__ride(); const m = r.model; let far = 0; for (let s = 60; s < r.course.finishS - 40; s += (r.course.finishS - 100) / 12) { m.reset(s); m.v = 9; r.state = 'run'; for (let k = 0; k < 30; k += 1) window.__step(); if (!(m.down > 0)) m.crash('Washed out'); window.__step();
+          for (let k = 0; k < 60 && r.bikes.fallen(r.k); k += 1) { if (k % 7 === 3) { r.camPos = null; r.fallFrom = null; r.look.fallAsk = 0; } window.__step(); const T = r.bikes.fallen(r.k); if (T && k > 3) { const [x, y, z] = T.middle(); far = Math.max(far, Math.hypot(r.cam[0] - x, r.cam[1] - y, r.cam[2] - z)); } } } return far;`).catch((e) => String(e).slice(0, 200));
       check('and a cut to them while they are down finds them', cut > 1 && cut < 9, String(cut));
     } finally {
       await page.close();
@@ -4390,7 +4422,15 @@ async function sceneGt() {
     await ev(`${GR} const at = r.sheet.at; document.querySelector('.gs.is-setup .is-more button').click(); r.sheet.at = at; r.sheet.draw(); return 1;`);
     const said = await ev(labels);
     check('the wheel and the pedals are set up from here, in words', /Wheel, pad, joystick or keys/.test(await ev("return document.querySelector('.gs.is-setup').textContent;")));
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Starting grid, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
+    /* a lap of your own is a place on the grid, and none is the back of it */
+    const grids = await ev(`${GR} const p = r.prefs; const at = 'webfpv.gt.best.v1.' + p.car + (p.help >= 3 ? '.raw' : ''); const own = localStorage.getItem(at); const was = p.grid; const said = [];
+      const at0 = r.sheet.at; const look = () => { r.sheet.draw(); const L = [...document.querySelectorAll('.gs.is-setup .gs-row')]; r.sheet.at = L.findIndex((e) => e.firstElementChild.textContent === 'Starting grid'); r.sheet.draw(); said.push([r.gridAt(11), document.querySelector('.gs.is-setup').textContent]); };
+      localStorage.removeItem(at); p.grid = 0; look(); p.grid = 1; look();
+      for (const t of [62, 72, 90]) { localStorage.setItem(at, JSON.stringify({ t, splits: [t * 0.3, t * 0.65] })); look(); }
+      p.grid = 2; look(); p.grid = was; r.sheet.at = at0; if (own) { localStorage.setItem(at, own); } else { localStorage.removeItem(at); } r.sheet.draw(); return said;`);
+    check('the grid is in the pack, where your own best lap puts you, or at the back', grids[0][0] === 7 && /In the pack/.test(grids[0][1]) && grids[1][0] === 11 && /No lap yet: you start last/.test(grids[1][1])
+      && grids[2][0] < grids[3][0] && grids[3][0] < grids[4][0] && /You start \d/.test(grids[3][1]) && grids[5][0] === 11 && /At the back/.test(grids[5][1]), JSON.stringify(grids.map((g) => [g[0], (/(No lap yet|You start).{0,16}/.exec(g[1]) || [''])[0]])));
     await ev(`${GR} document.querySelector('.gs.is-setup .is-more button').click(); r.page(); return 1;`);
     check('and Less puts them away again', await ev(labels) === short);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
@@ -4563,6 +4603,14 @@ async function sceneGt() {
     check('the race is a page of manga when it is asked for', await until(`${GR} return Boolean(r.paged && r.paged.ready);`, 20000));
     const page1 = JSON.parse(await ev(`${GR} const c = r.paged.canvas; const x = c.getContext('2d'); const z = c.width / 1080; const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a * z, b * z, w * z, h * z).data; const has = new Set(); for (let i = 0; i < d.length; i += 4 * 97) has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return has.size; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label') });`));
     check('three pictures of it, with the place on them', page1.seen.every((n) => n > 60) && page1.says.includes(`P${res.place}`), JSON.stringify(page1));
+    /* two cars abreast a hand from the wall, all the way round and on both
+     * sides: a panel was once nothing but the wall between them and the lens */
+    const eyes = JSON.parse(await ev(`${GR} return (async () => { const P = await import('/src/game/gt/page.js'); const { wallsOf } = await import('/src/game/gt/race.js'); const C = await import('/src/maps/gtring/course.js'); const R = C.ring(); const walls = wallsOf(); const o = { d: 0 }; let n = 0; const bad = [];
+      for (let i = 0; i < R.n; i += Math.floor(R.n / 40)) for (const side of [0, 1]) { const g = side ? 1 : -1; const d = g * (R.edge[side][i] - 1.4);
+        const put = (e, u) => [R.x[i] - R.hz[i] * e + R.hx[i] * u, R.y[i], R.z[i] + R.hx[i] * e + R.hz[i] * u, R.hx[i], R.hz[i]];
+        for (const [me, them] of [[put(d, 0), put(d - g * 5, 2)], [put(d - g * 5, 0), put(d, 2)]]) for (let k = 0; k < 3; k += 1) { const [e] = P.lensOf(r, k, me, k === 1 ? null : them); n += 1; if (!walls(e[0], e[2], o) || o.d < 0.5) bad.push([i, side, k, o.d.toFixed(1)].join('/')); } }
+      return JSON.stringify({ n, bad }); })();`));
+    check('no lens of a page is the other side of a wall', eyes.n > 200 && eyes.bad.length === 0, `${eyes.bad.length} of ${eyes.n}: ${eyes.bad.slice(0, 8).join(' ')}`);
     await snap(page, 'gt-manga');
     await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
     check('and Back is the results, with their film going on', await until(`${GR} return !r.paged && !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res')) && r.reel.rate > 0;`, 5000));
@@ -4596,11 +4644,18 @@ async function sceneGt() {
     /* the arrow for a car alongside: for one that is not in the picture, on the
      * side it is on, and not over one that is */
     const arrows = JSON.parse(await ev(`${GR} r.start(false); r.lesson = null; const f = r.frame; r.frame = () => {}; const c = r.player; const q = r.race.cars.find((e) => e !== c); const cam = r.prefs.cam; const out = [];
-      for (const [view, ahead] of [['cockpit', 4], ['cockpit', 0], ['cockpit', -4], ['chase', 1], ['chase', -4]]) for (const side of [2.6, -2.6]) {
+      for (const [view, ahead] of [['cockpit', 4], ['cockpit', 1.6], ['cockpit', 0], ['cockpit', -4], ['chase', 1], ['chase', -4]]) for (const side of [2.6, -2.6]) {
         r.prefs.cam = view; for (const e of r.race.cars) if (e !== c && e !== q) r.race.placeCar(e, c.s + 200 + e.slot * 12, 0, 0);
         r.race.placeCar(c, 400, 0, 30); r.race.placeCar(q, 400 + ahead, side, 30); r.slowAt = 0; r.paint(16, performance.now(), false); out.push([view, ahead, side, r.hud.sideL.classList.contains('on'), r.hud.sideR.classList.contains('on')]);
       } r.prefs.cam = cam; r.frame = f; return JSON.stringify(out);`));
     check('an arrow for a car alongside, unless it is there to be seen', arrows.every(([view, ahead, side, l, rr]) => (view === 'cockpit' ? ahead < 1 : ahead < -3) ? (side < 0 ? l && !rr : rr && !l) : !l && !rr), JSON.stringify(arrows));
+    /* what a race car's driver sets with the car moving, and only of a race car */
+    const set = await ev(`${GR} const was = [r.prefs.help, JSON.stringify(r.prefs.sets)]; r.start(false); r.lesson = null; const m = r.player.model; const own = m.spec.bias; const out = [];
+      const look = () => { r.helpWith(m); out.push([Math.round((m.bias - own) * 100), Math.round(m.aids.tc * 100), document.querySelector('.gt-note').textContent]); };
+      r.prefs.sets = {}; r.prefs.help = 3; look(); r.does('Digit3'); r.does('Digit3'); look(); r.does('Digit2'); look(); for (let i = 0; i < 12; i += 1) r.does('Digit1'); look();
+      r.prefs.help = 1; look(); r.does('Digit4'); look(); r.prefs.help = was[0]; r.prefs.sets = JSON.parse(was[1]); r.save(); r.garage(); return out;`);
+    check('traction control and brake balance are set from the wheel, on the car itself', set[0][0] === 0 && set[0][1] === 55 && set[1][0] === -2 && /^Brake balance: \d\d% front$/.test(set[1][2]) && set[2][1] === 66 && set[3][1] === 0 && /Off$/.test(set[3][2]), JSON.stringify(set));
+    check('and with help on the car is its own again, and says why', set[4][0] === 0 && set[4][1] === 100 && set[5][0] === 0 && /Race car only/.test(set[5][2]), JSON.stringify(set.slice(4)));
     /* A race called before it was over, as a room's is when everybody else is
      * home: with the car stood still, which once stopped the game on every
      * frame of the film, and with next to nothing driven. The film goes, the

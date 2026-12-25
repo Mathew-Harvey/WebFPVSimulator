@@ -50,7 +50,7 @@ import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { FREE } from '../../maps/tracks.js';
 import { locked, offer, slip } from '../../share/steamlock.js';
 import {
-  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, stepFor, wallsOf,
+  Race, LEVELS, LEVELS_WERE, gridOf, inOrder, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
@@ -60,7 +60,7 @@ import { Driver, DRIVERS, habitOf } from './driver.js';
 import { racePath, speedsFor } from './line.js';
 import { ADVICE, Coach } from './coach.js';
 import {
-  AIDS, HELP_WERE, MANUAL, Nowhere, Wheel, assist, mind,
+  AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, Wheel, assist, mind, setCar, setOf,
 } from './help.js';
 import { Hands } from './hands.js';
 import {
@@ -105,6 +105,13 @@ export const STAND = {
 const LAPS = [1, 2, 3, 5, 8, 12];
 const FAR = 50;
 const RIVALS = [3, 5, 7, 9, 11];
+/* Where the grid has you: with half a dozen to pass, where your own best lap
+ * of the circuit would have put you, or last. */
+const GRIDS = ['In the pack', 'By your best lap', 'At the back'];
+/* What sets the car while it is driven (src/input/rig.js has the buttons). */
+const SET_KEYS = {
+  Digit1: ['tc', -1, 'Traction control'], Digit2: ['tc', 1, 'Traction control'], Digit3: ['bias', -1, 'Brake balance'], Digit4: ['bias', 1, 'Brake balance'],
+};
 /* The circuits, as the garage turns through them: every one there is, in the
  * registry's own order. */
 const TRACKS = Object.keys(GT_RINGS).filter((id) => mapById(id).id === id);
@@ -176,11 +183,13 @@ function readPrefs(id) {
     v: PREF_V,
     track: id,
     lapsOn: p.lapsOn && typeof p.lapsOn === 'object' ? p.lapsOn : {},
+    sets: Object.fromEntries(GT3_ORDER.filter((c) => p.sets && p.sets[c]).map((c) => [c, setOf(p.sets[c])])),
     car: GT3_ORDER.includes(p.car) ? p.car : 'shiden',
     livery: int(p.livery, 3, 0),
     rivals: int(p.rivals, RIVALS.length, 4),
     level: step(p.level, LEVELS_WERE, LEVELS.length),
     help: step(p.help, HELP_WERE, HELP.length),
+    grid: int(p.grid, GRIDS.length, 0),
     next: old ? -1 : int(p.next, LEVELS.length, -1),
     manual: p.manual === true,
     line: p.line !== false,
@@ -539,6 +548,16 @@ export class GtGame {
         },
       });
     }
+    if (!seat && race && !this.here) {
+      rows.push({
+        name: 'Starting grid',
+        value: GRIDS[p.grid],
+        small: this.gridSaid(),
+        turn: (d) => {
+          p.grid = turn(GRIDS, p.grid, d);
+        },
+      });
+    }
     if (this.dh.hours) {
       rows.push({
         name: 'Light',
@@ -558,7 +577,13 @@ export class GtGame {
       turn: (d) => {
         p.help = clamp(p.help - Math.sign(d), 0, HELP.length - 1);
       },
-    }, {
+    }, ...(p.help === MANUAL ? [
+      ['tc', 'Traction control', 'Less lets the back slide on the power'],
+      ['abs', 'ABS', 'Without it a stamp on the pedal locks the wheels'],
+      ['bias', 'Brake balance', 'Back turns in better, forward is steadier'],
+    ] : []).map(([id, name, small]) => ({
+      name, value: this.setSaid(id), small, turn: (d) => this.turnSet(id, d),
+    })), {
       name: 'Gears',
       value: p.manual ? 'By hand' : 'Automatic',
       turn: () => {
@@ -639,6 +664,29 @@ export class GtGame {
       return;
     }
     this.start(false, null, c);
+  }
+
+  /* The place on a grid with `n` rivals of `level`, from 0. Whoever is to
+   * stand where their own lap puts them and has not done one stands last. */
+  gridAt(n) {
+    const p = this.prefs;
+    if (this.here || !p.grid) {
+      return Math.round(n * 0.65);
+    }
+    const best = p.grid === 1 ? bestOf(p.car, p.help) : null;
+    return best ? gridOf(p.level, n, best.t / idealOf(p.car)) : n;
+  }
+
+  gridSaid() {
+    const p = this.prefs;
+    if (p.grid !== 1) {
+      return '';
+    }
+    if (!bestOf(p.car, p.help, p.track)) {
+      return 'No lap yet: you start last';
+    }
+    /* (another circuit's road is not up to be reckoned with) */
+    return p.track === this.R.id ? `You start ${ordinal(this.gridAt(this.many) + 1)}` : '';
   }
 
   /* What the row that picks the rivals can say of the ones picked. */
@@ -1113,7 +1161,7 @@ export class GtGame {
       field: field.map((k, i) => ({ car: this.cars.entries[k].car, k, ...(room ? room.bots[i] : null) })),
       shuffle: seed % DRIVERS.length,
       player: {
-        car: p.car, slot: room ? room.slot : Math.round((n - 1) * 0.65), livery: p.livery,
+        car: p.car, slot: room ? room.slot : (cup ? Math.round((n - 1) * 0.65) : this.gridAt(n - 1)), livery: p.livery,
       },
       ...(room ? { goIn: Math.max(0.05, room.goIn), you: room.you } : null),
     });
@@ -1288,12 +1336,36 @@ export class GtGame {
     return `Level ${level + 1} of ${LEVELS.length}${next < 0 ? '' : (next === level ? '. About right for you' : `. Your last race says ${LEVELS[next].name}`)}`;
   }
 
+  /* What this car's driver has set it to: ./help.js. */
+  get set() {
+    return this.prefs.sets[this.prefs.car] || SET;
+  }
+
+  turnSet(id, d) {
+    const q = { ...this.set };
+    if (id === 'abs') {
+      q.abs = !q.abs;
+    } else {
+      q[id] = id === 'tc' ? clamp(q.tc + d, 0, TC_MOST) : clamp(q.bias + d, -BIAS_MOST, BIAS_MOST);
+    }
+    this.prefs.sets[this.prefs.car] = q;
+  }
+
+  setSaid(id) {
+    const q = this.set;
+    if (id === 'tc') {
+      return q.tc ? `${q.tc} / ${TC_MOST}` : 'Off';
+    }
+    return id === 'abs' ? (q.abs ? 'On' : 'Off') : `${Math.round((GT3_CARS[this.prefs.car].bias * 100) + q.bias)}% front`;
+  }
+
   helpWith(m) {
     if (this.player.bot) {
       /* past the line, and driven home for them: that hand has aids of its own */
       return;
     }
     Object.assign(m.aids, AIDS[this.prefs.help]);
+    setCar(m, this.prefs.help === MANUAL ? this.set : null);
     /* with all of it on the tyres hold as they do at their best, and a foot
      * that is flat before the lights go out is as good a start as any */
     this.player.easy = this.prefs.help === 0;
@@ -3608,19 +3680,20 @@ export class GtGame {
     }
     /* An arrow is for whoever is there and not to be seen: in the picture
      * already, it was one more thing in front of them. From the seat that is
-     * until its tail is by the driver's shoulder, and from behind the car,
-     * where it is all in the picture alongside, until it is well back. */
+     * until its tail is by the driver's shoulder, or on their own side, where
+     * it fills the window, its nose; and from behind the car, where it is all
+     * in the picture alongside, until it is well back. */
     let l = false;
     let r = false;
     const L = this.R.length;
-    const seen = this.prefs.cam === 'chase' || this.prefs.cam === 'far' ? -3 : 2.6;
+    const back = this.prefs.cam === 'chase' || this.prefs.cam === 'far';
     R.cars.forEach((q, i) => {
       H.spot(i, q.x, q.z);
       if (q !== c) {
         let g = q.s - c.s;
         g -= Math.round(g / L) * L;
         const d = q.d - c.d;
-        if (g < seen && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
+        if (g < (back ? -3 : (d < 0 ? 0.2 : 1)) && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
           l = l || d < 0;
           r = r || d > 0;
         }
@@ -3806,6 +3879,15 @@ export class GtGame {
     }
     if (code === 'KeyL') {
       this.toggleSteady();
+      return true;
+    }
+    const set = SET_KEYS[code];
+    if (set && this.race) {
+      if (this.prefs.help === MANUAL) {
+        this.turnSet(set[0], set[1]);
+        this.save();
+      }
+      this.hud.tell(this.prefs.help === MANUAL ? `${set[2]}: ${this.setSaid(set[0])}` : 'Only with assists at Race car only', 1600);
       return true;
     }
     if (code === 'KeyM' || code === 'KeyN') {

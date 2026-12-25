@@ -21906,6 +21906,7 @@ export class Ui {
     if (this.osdFilm !== film) {
       this.osdFilm = film;
       this.osd.classList.toggle('is-filming', film);
+      this.root.classList.toggle('is-camera', film);
     }
     /* Before the first gate there is no lap to time, so the clock reads
      * zero and dims rather than showing a row of dashes. */

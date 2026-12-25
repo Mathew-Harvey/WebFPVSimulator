@@ -103,6 +103,9 @@ body.is-gt .df-hud { display: none !important; }
    is as large as the gap is. A long word is set smaller where a card at the
    right would lie over its end: a newcomer's first lap wins one */
 @media (min-width: 1101px) and (min-height: 621px) { .gt-note { font-size: 19px; } .gt-note.is-bad { font: 900 italic 25px/1.1 var(--ui-font); padding: 9px 18px 10px; box-shadow: 5px 5px 0 var(--k); } .gt .gt-tip { font-size: 17px; } .gt-flag { font-size: 20px; } .gt-note { top: 134px; } }
+/* from the seat it is on the dark over the screen: lower it lay on the mirror,
+   and what it says is often to look in it */
+.gt:not(.has-touch) .is-inside:not(:has(> .gt-flag:not([hidden]))) > .gt-note { top: 74px; }
 @media (min-width: 1101px) and (max-width: 1600px) { .gt-note.is-long:not(.is-bad) { font-size: 15px; } }
 .gt-side { position: absolute; top: calc(52% - 66px); height: 132px; width: 58px; background: var(--k); clip-path: polygon(0 0, 44% 0, 100% 50%, 44% 100%, 0 100%, 52% 50%); opacity: 0; }
 .gt-side::after { content: ''; position: absolute; inset: 7px 9px 7px 11px; background: var(--amber); clip-path: polygon(0 0, 36% 0, 100% 50%, 36% 100%, 0 100%, 62% 50%); }
@@ -135,7 +138,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-find { margin-top: 14px; padding: 8px 12px 9px; border: 3px solid var(--k); background: #fff; box-shadow: 4px 4px 0 var(--k); }
 .gt-find > b { display: block; font: 800 12px/1.3 var(--ui-font); }
 .gt-find p { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; margin: 4px 0 0; }
-.gt-find p b { font: 900 italic 17px/1.15 var(--ui-font); } .gt-find p i { font: 900 italic 17px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; } .gt-find p span { grid-column: 1 / span 2; font: 700 12.5px/1.25 var(--ui-font); }
+.gt-find p b { font: 900 italic 17px/1.15 var(--ui-font); } .gt-find p i { font: 900 italic 17px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; } .gt-find p span { grid-column: 1 / span 2; font: 700 12.5px/1.25 var(--ui-font); text-wrap: balance; }
 @media (min-width: 1101px) and (min-height: 681px) { .gt-find { padding: 10px 16px 12px; border-width: 4px; } .gt-find > b { font: 900 italic 16px/1.2 var(--ui-font); } .gt-find p { margin-top: 7px; } .gt-find p b, .gt-find p i { font-size: 21px; line-height: 1.05; } .gt-find p i { color: #d9302c; } .gt-find p span { font-size: 15px; } }
 @media (min-width: 1101px) and (min-height: 811px) { .gt-find p b, .gt-find p i { font-size: 25px; } .gt-find p span { font-size: 16.5px; } }
 @media (min-width: 521px) and (min-height: 811px) { .gt-res .gt-table div { height: 25px; } }
@@ -500,6 +503,7 @@ export class Hud {
     if (this.seat !== on) {
       this.seat = on;
       this.dash.classList.toggle('is-seat', on);
+      this.race.classList.toggle('is-inside', on);
       this.fit();
     }
   }

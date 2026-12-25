@@ -952,7 +952,7 @@ export class Drive {
   swings(dt) {
     this.swingT = (this.swingT || 0) - dt;
     const { me, C } = this;
-    if (this.swingT > 0 || this.prefs.swung > 1 || this.lesson || this.mode === 'battle' || me.judge.sliding || me.car.speed < 14 || C.half < 4) {
+    if (this.swingT > 0 || this.sweep.on || this.sweep.saidMs > 0 || this.prefs.swung > 1 || this.lesson || this.mode === 'battle' || me.judge.sliding || me.car.speed < 14 || C.half < 4) {
       return;
     }
     this.swingT = 0.5;
@@ -965,6 +965,58 @@ export class Drive {
     this.prefs.swung += 1;
     write(PREFS, this.prefs);
     this.say('A long straight!', 'Hand brake, then steer left, right, left', '', 3200);
+  }
+
+  /*
+   * THE FAST ONES (`fast` in ./course.js) look like more straight from the
+   * driver's seat, and are the best slide of a lap for whoever throws the car in
+   * before they come. So each is called ahead, the first two times it is met,
+   * and what it was gone round at is said on the way out.
+   */
+  sweeps(dt) {
+    const Q = this.sweep;
+    const { C, me } = this;
+    Q.saidMs -= dt;
+    Q.ms -= dt;
+    if (Q.ms > 0 || this.state !== 'run' || this.mode === 'free' || !me.on || (this.mode === 'battle' && !this.leading)) {
+      return;
+    }
+    Q.ms = 60;
+    const v = me.car.speed;
+    const J = me.judge;
+    let on = null;
+    for (const c of C.corners) {
+      if (!c.fast) {
+        continue;
+      }
+      const to = C.closed ? wrapS(C, c.s0 - me.on.s) : c.s0 - me.on.s;
+      const in0 = C.closed ? wrapS(C, me.on.s - c.s0) : me.on.s - c.s0;
+      if (in0 >= 0 && in0 < c.length + 12) {
+        on = c;
+      } else if (to > v * 0.9 && to < v * 1.9 && v > 14 && !J.sliding && Q.near !== c && (Q.told[c.i] || 0) < 2) {
+        Q.near = c;
+        Q.told[c.i] = (Q.told[c.i] || 0) + 1;
+        this.say(c.dir > 0 ? 'Fast right!' : 'Fast left!', 'Throw it in early and stay on the gas', 'good', 1700);
+      }
+    }
+    if (on && J.sliding && Math.abs(me.car.slip) > 0.3) {
+      Q.held += 0.06;
+      Q.top = Math.max(Q.top, v);
+    }
+    if (!on && Q.on) {
+      if (Q.held > 0.9 && Q.top > 25) {
+        Q.said = trf('Sideways at {0} km/h', Math.round(Q.top * 3.6));
+        Q.saidMs = 1500;
+        this.say(Q.said, '', 'good', 1500);
+        if (this.sound) {
+          this.cheer(true);
+        }
+      }
+      Q.held = 0;
+      Q.top = 0;
+      Q.near = null;
+    }
+    Q.on = on;
   }
 
   teach(dt) {
@@ -1443,6 +1495,10 @@ export class Drive {
     this.helped = false;
     this.urged = {
       ms: 0, bend: 0, gone: 0, over: false,
+    };
+    /* what is known of the fast bends: those called, and the one it is in */
+    this.sweep = {
+      ms: 0, told: (this.sweep && this.sweep.C === this.C && this.sweep.told) || [], C: this.C, near: null, on: null, held: 0, top: 0, said: '', saidMs: 0,
     };
     this.passed = false;
     this.passedMs = 0;
@@ -2713,6 +2769,7 @@ export class Drive {
     }
     if (!paused) {
       this.urge(dt);
+      this.sweeps(dt);
     }
   }
 
@@ -3303,6 +3360,10 @@ export class Drive {
             S && S.event('good');
           }
           break;
+        case 'box':
+          this.say(`+${big(e.n)}`, '', e.row ? 'good' : '', 650);
+          S && S.event('good');
+          break;
         case 'brush':
           this.say('Wall kiss!', '', '', 850);
           S && this.cheer(false);
@@ -3315,7 +3376,15 @@ export class Drive {
           /* and the best of a run so far whatever it came to, or somebody new
            * holds their first slide and is told nothing */
           if (e.n > 900 || (e.n > 150 && e.n >= J.best)) {
-            this.say(`+${big(e.n)}`, e.x > 1 ? `x${Math.floor(e.x)}` : '', '', 950);
+            /* a fast bend's own word is on the screen as often as not, or about
+             * to be, and one is not to wipe the other off it */
+            const Q = this.sweep;
+            const fast = Q.saidMs > 0 ? Q.said : (Q.held > 0.9 && Q.top > 25 ? trf('Sideways at {0} km/h', Math.round(Q.top * 3.6)) : '');
+            this.say(`+${big(e.n)}`, fast || (e.x > 1 ? `x${Math.floor(e.x)}` : ''), '', fast ? 1700 : 950);
+            if (fast) {
+              Q.held = 0;
+              Q.saidMs = 0;
+            }
             S && S.event('bank');
             S && this.cheer(e.n > 6000);
           }

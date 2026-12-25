@@ -85381,6 +85381,19 @@ leaving it: "How was Ryusei Ring?" opened 0.7 s later over whatever had loaded, 
 next grid. Found by the GT thread. Not asked on the way to another track now, and asked when they do leave.
 `check:rateask` has a line for it, which fails on the code before. Latency: none.
 
+## 2026-12-25 05:42Z, drift, Christmas round 7: the big tracks have something to drift on
+
+- Measured first: pretend beginners on Assisted were sideways 5 s in 100 at Copper Hollow, 11 at Port Calista and 16 at Futamine, against 34 at Hoshizaka. The long fast bends of Copper Hollow (four, the last bend of the lap among them) and Yamagiri Pass (four) were not bends at all to course.js: the survey wavers by the metre and `FAST` looked for a radius over 4 m. It looks over 18 m each way now, and on an open road too (the test for a near neighbour wrapped round and threw all of them out). `SWEEPS.drclay` had asked for this since 2026-12-24 and found one.
+- bot.js: a fast bend is come to at the speed that goes with it (`quicker`, up to 9 m/s over the usual) and slid no further round than `widest`. LEVELS found again for the laps of drclay, drfuta and drtoge and for the pieces with such a bend in them. A piece of a lap that ends in the middle of one leaves it out: a beginner on a wheel met the wall there.
+- drive.js `sweeps`: the bend is called ahead twice, and its speed said on the way out, or beside the points if they are banked at that moment.
+- `C.sways`: amber boxes down a straight of 300 m or more, a side at a time, painted in the same mesh as the zones (no draw call more). Steered over, 50 points; swung through, 100, 200, 300 and on while none is missed. Points only, no part of the hundred.
+- help.js: with no bend near and road to spare, more of the wheel is the driver's on Assisted. Held for a second it moved the car half a metre.
+- runpage.js (shared): panels as they are taken, Save grey until done, a balloon's tail capped. The release thread's asks.
+- Films: drclay and drfuta driven again. drtoge's new one was 311 s with cars 1.8 m in one another, so it keeps the old.
+- Went wrong: the boxes were first at the road's edge and 52 m apart, where a beginner got over half of them. Nearer the middle and 62 m apart it is 77 in 100.
+- Checked: check:drive 2730, check:swing 9 (five of them new), check:filmed 62, minigames-check drive and drivecircuit, together-shots --only=drive. Not run: verify (no quad physics touched).
+- Latency: per frame, a walk of the bends every 60 ms and of at most a few dozen boxes at the judge's rate, in the drift game only. No draw call, no texture but one 128 dots taller.
+
 
 
 ## 2026-12-25: filming menus on a phone (list four), and more words
@@ -85485,6 +85498,39 @@ CHECKS: the whole of check:gt on all nine tracks, on e270fc70 (after it: the che
 
 LATENCY: none to measure. Ten times a second, one subtraction and a clamp for each rival. No draw.
 
+## 2026-12-25 06:05Z: GT, the fifth list: somebody in the car, and what a driver sets
+
+Mat's word of 01:09Z today ("use this time to polish and keep generating improvement lists and doing them"). Toured the last four
+circuits on High and raced from the seat at 1920 by 1080, picture by picture.
+
+- Behind the glass of a rival was a smudge. `src/car/cars-gt3.js` paints a driver now: helmet in the brighter of the car's own
+  colours, visor, belts, hands on the rim, in the screen and in the side windows, with the reflections over them. It is paint in the
+  livery's own sheet: no draw, no triangle, no program. Drift's `helmet` and `pane` are as they were.
+- Car 12 read as 712: the door handle ended against the number's board. Shorter, and up under the glass.
+- From the seat a note lay on the mirror, "cover the inside" among them. It is on the dark above the screen, unless a flag is there.
+- The arrow for a car alongside lit while the car filled the side window. It waits until its nose is by the shoulder (0.2 m ahead on
+  the driver's side, 1 m on the other; it was 2.6 on both).
+- A row in the garage, Grid: in the pack (as it was), by your best lap, or at the back. `gridOf` in `race.js` counts the rivals of the
+  field who are quicker than the lap; a driver's own best is 1.009 to 1.023 of the one worked out for the car on four circuits, driven
+  alone at a pace of 1, so 1.013 of it is taken out. A cup and a room have the grids they had.
+- What a GT3 driver sets, on Race car only: traction control 0 to 9, ABS on or off, brake balance six points either way. In the garage,
+  and the first and the last while driving, on the keys 1 to 4 or on anything a wheel or a pad has (`src/input/rig.js`, group "Race
+  car only"). Kept for each car. `carmodel.js` reads the balance from `this.bias`, which `setSpec` puts at the spec's own. Measured
+  on the flat from 200 km/h with the pedal stamped on: 88 m with ABS and 104 without (Shiden); on the brakes in a bend 25.1 degrees
+  turned in a second and a half with the balance six back and 19.1 with it six forward. A car nobody has set is the car it was: a
+  seventy second race of twelve at one seed is the same to the micrometre on the commit before and after, so the nine films stand.
+- The first picture of a manga page was once nothing but the pit wall. What the map calls in the way of a lens leaves out barriers, on
+  purpose, for a film sees over them. The page's lens asks the walls the cars are stopped by as well, and round a tight bend comes
+  nearer. The new check (two cars abreast by the wall, all the way round) had 14 of 492 the wrong side with the first half of the mend
+  and none with both.
+
+Latency: no change on the road. Nothing is drawn, uploaded or asked for in a frame that was not; the brake balance is one field read
+for another; the player's aids are two numbers more written a frame. Checked by what is in the change and by the race that is the same
+race; no GPU here.
+Checks: `check:gt` whole on all nine circuits, 2,642 of 2,642 (at 8fecd27e; what came after is the page's lens and words),
+the random presses to the end of a race with two seeds, `check:rig`, `lint:i18n`, `lint:preload`, minigames-check gt, gtshots,
+controls, fit. `npm run verify` not run: no physics of the quad, ABI or build is touched.
+
 ### 2026-12-25 05:27Z, release: the same lens, one place earlier
 
 The bikes' new search for a place that sees a fallen rider asks how far the lens is from each, and on a cut to somebody
@@ -85496,3 +85542,91 @@ caught it at Raijin Ridge. It counts from where the lens would be. Latency: none
 - Filming a mini game (and goat herding, Infected's kind, a fight) asks how the round goes, then which quad. Back from the quad left the game altogether. It is the set up page again now, with what was picked, and Back from there is the track page or the Mini games page as before.
 
 Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots kept, Back to the tracks, then flown with those rules); minigames-check menu, with the new step for goat herding. Latency: none.
+
+## 2026-12-25: list seven, surf's track page on a phone
+
+- "Pick your wave" was half translated: the word had no line of its own. It has one in nine languages.
+- A wave's facts could not wrap, so a long one ran off the card's edge in German. They wrap now, and on a short phone the little chart gives them room.
+- Left: in Russian on a 360 by 640 phone the four rows of buttons still squeeze the facts. Languages are the Steam edition's, which is not flown on a phone.
+
+Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on 360x640 in German, Russian and English. Latency: none (words and CSS).
+
+### 2026-12-25 05:55Z, release: the filming display in the games' own paper
+
+A walk round all four games as the quad found the one display that had been left behind. The two tags for what a shot is
+worth more for (Tandem, and the place's) were ink letters inside an ink outline and could not be read at all; the song's
+name lay over REC for the first seconds; and on a 4K window everything a pilot reads while filming was a stamp in the
+corners.
+
+- `src/ui/filmhud.js` and the `.film-` rules in `index.html`: the slate is a paper card as the games' own are, REC and the
+  clock the strip along its head, below the song's name, the tags stuck on over its foot so it never changes height.
+- Over 1080 high the slate, the round's clock, the callouts, the volts, the height, the sticks and the tips grow with the
+  window while a map is being filmed (`--ui-k`). At 1080 and under nothing moves, and flying anywhere else is as it was.
+- Alone, there is nobody to be ahead of: BEST REEL, TOP YOU and YOUR PLACE are not up, nor "1 of 1" in the note and on the
+  table. With bots or friends they are.
+- On a phone on its side the round's clock is up beside the volts, out of the picture.
+
+`minigames-check`'s rounds with bots hold the slate clear of the song and its tags plain. Looked at: GT, drift, the bikes
+and the surf at 1280x720 before, drift at 1600x900 and on a phone's glass, GT at 3840x2160 after. Latency: the outlines
+round every letter, painted again thirty times a second with the clock, are gone, and one count of who is in the round is
+new; no draw of the world's is touched. By reading, not timed.
+
+## 2026-12-25, the bikes, round 5 of Christmas Day: unlike jumps, the stretch to find, and lenses clear of banners
+
+Mat: "use this time to polish and keep generating improvement lists and doing
+them". From another ride through with a critical eye:
+
+- **No jump is dead straight, and no two are alike.** In the air the rider
+  stays loose: a little of the bike's roll and turn, a different way for each
+  place on the hill, eased in after the lip and out before the ground. Drawn
+  only: the model, the medals and the filmed riders are what they were.
+- **The results mark the stretch with the most to find.** Against the ghost,
+  the split that lost the most stands out in the list with how much, and the
+  coach's line is about it when there were no falls. Under 0.3 s it says
+  nothing.
+- **A film's fixed lens is no longer set just over a banner**, which put the
+  grey back of the sheet across half of the picture. Four of the 21 at
+  Sakamichi were so, and none is now.
+- **The manga page ends on the rider.** Its last panel was taken from high
+  behind, with them tiny in it, and its balloon had a tail the height of the
+  picture that pointed at nobody (the release thread's find): the bikes put
+  their mark where the page no longer looked. The panel is near now and from
+  in front, the tail goes to their head and is 120 at the longest, and with
+  nobody in the picture there is none, in every game that has a page.
+- **Rolling on out of the finish By hand stopped the game** (the monkey's
+  find, dhstein seed 21): the look ahead for the next corner read past the end
+  of the hill. It is let have the last of it. In a run it reads what it did.
+
+What went wrong: ridefall was run once in round 4 and passed with a cut to a
+fall by luck, because it cut in three places where nothing was in the way. It
+cuts in thirteen now, each time with the search made to ask, and the old code
+fails it. The first try at the lenses kept them a stride and a half from every
+banner, which only moved the grey to the bottom of the picture and tipped the
+shot down at the ground: the question was what is between, not how near.
+
+Latency: none. Nothing between a hand and the picture is touched, no draw is
+added, and the search for a lens is made as the film is cut. By reading, not
+timed.
+
+## 2026-12-25: list nine, the filming table on a game pad
+
+- The table at the end of a filming round could not be worked from a pad: no button was lit and the D-pad did nothing. The D-pad walks it now, A presses and B puts it away. The sticks and the keys are left to the quad.
+- The "Round over" note said to press F with a pad in the hand. It shows the pad's menu button, and the pause that button opens lights Results.
+- Filming pages at 3840 by 2160: the pickers and the table grow with the window, nothing to mend.
+
+Checked: a filming round walked on a fake pad to the table and Film again; minigames-check driftbots with three new steps for the pad, menu and overpause. Latency: a D-pad read a frame while that table is up, after the round is over; nothing while flying a take.
+
+## 2026-12-25: GT's set up words and drift's four lines in nine languages
+
+- Added ahead of their code joining: GT's grid, traction control, ABS and brake balance lines and its four controls, and drift's fast bend calls.
+- GT's "4 of 9" would read "4 9" in German, as that pattern is a trick's: asked GT to write it as 4 / 9, which needs no words.
+
+Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russian and Chinese. Latency: none.
+
+
+## 2026-12-25: list ten, GT's new set up rows
+
+- Walked on 844x390, 390x844 and 1280x720, assists off and on: the new rows fit, and scroll under the buttons on a phone on its side as the others do.
+- GT's "Grid" row read "Raster" in German (the builder's snapping grid): it is "Starting grid" now, with its own words.
+
+Checked: lint:i18n, minigames-check gt. Latency: none.

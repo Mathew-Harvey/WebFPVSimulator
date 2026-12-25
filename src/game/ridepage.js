@@ -115,9 +115,11 @@ export function lensOf(kind, k, p, floor, sees, shape) {
     tries = [[0.8, 5, 0.9], [-0.8, 5, 0.9], [0.2, 5.4, 1.2], [1.6, 5, 1.2], [-1.6, 5, 1.2], [2.8, 5.5, 1.8]];
     fov = 44;
   } else {
-    /* the hill in it: from behind and over them, and down the track */
-    tries = [[2.75 * out, 4.4, 1.1], [-2.75 * out, 4.4, 1.1], [Math.PI, 4.6, 1.6], [0.35, 6, 0.4]];
-    fov = 56;
+    /* the page's last word is theirs: near, their face in it, coming at you
+     * with the hill behind them */
+    at[1] = p.y + 0.95;
+    tries = [[0.55 * out, 3.1, -0.1], [-0.55 * out, 3.1, -0.1], [0.95 * out, 3.2, 0], [-0.95 * out, 3.2, 0], [0.3, 3.8, 0.6], [2.7 * out, 3.2, 0.7], [-2.7 * out, 3.2, 0.7]];
+    fov = 46;
   }
   /* a phone held upright has the height and not the width */
   const wide = [1.9, 1.15, 1.6][k];
@@ -137,4 +139,17 @@ export function lensOf(kind, k, p, floor, sees, shape) {
     }
   }
   return [eye, at, fov];
+}
+
+/* Where a point is in a picture taken by such a lens, from its top left corner
+ * as shares of its width and height. */
+export function placeOf(eye, at, fov, to, shape) {
+  const f = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]];
+  const q = [to[0] - eye[0], to[1] - eye[1], to[2] - eye[2]];
+  const flat = Math.hypot(f[0], f[2]) || 1;
+  const long = Math.hypot(flat, f[1]);
+  const on = (q[0] * f[0] + q[2] * f[2]) / flat;
+  const deep = Math.max(0.1, (on * flat + q[1] * f[1]) / long);
+  const tall = 2 * deep * Math.tan((fov * Math.PI) / 360);
+  return [0.5 + (q[2] * f[0] - q[0] * f[2]) / flat / tall / shape, 0.5 - (q[1] * flat - on * f[1]) / long / tall];
 }

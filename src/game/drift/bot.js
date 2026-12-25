@@ -77,11 +77,11 @@ export const LEVELS = {
   'drhoshi:lap 540': [[0.48, 0.9, 0.2], [0.6, 1.07, 0.2], [0.8, 1.2, 0.8]],
   'drkiri:lap 1019': [[0.48, 0.9, 0.2], [0.6, 1.07, 0.2], [0.9, 1.13, 0.7]],
   'drbowl:lap 708': [[0.48, 0.9, 0.2], [0.6, 0.88, 0.6], [0.84, 0.98, 0.8]],
-  'drfuta:lap 2121': [[0.58, 0.9, 0.3], [0.66, 0.98, 0.6], [0.84, 1.1, 0.9]],
+  'drfuta:lap 2121': [[0.5, 0.95, 0.4], [0.66, 0.98, 0.6], [0.78, 1.08, 1]],
   'drmomi:lap 1757': [[0.42, 0.98, 0.3], [0.7, 0.98, 0.8], [0.84, 1.1, 0.9]],
-  'drclay:lap 4087': [[0.47, 1.05, 0.5], [0.66, 0.98, 0.6], [0.78, 1.01, 1]],
+  'drclay:lap 4087': [[0.58, 0.9, 0.3], [0.6, 0.96, 0.5], [0.9, 1.13, 0.7]],
   'drharbor:lap 3211': [[0.54, 0.88, 0.3], [0.6, 1.07, 0.2], [0.84, 0.98, 0.8]],
-  'drtoge:lap 3790': [[0.54, 0.88, 0.3], [0.6, 0.96, 0.5], [0.84, 1.1, 0.9]],
+  'drtoge:lap 3790': [[0.54, 0.88, 0.3], [0.66, 0.9, 0.7], [0.78, 1.08, 1]],
   'gtring:lap 2574': [[0.5, 0.95, 0.4], [0.56, 0.94, 0.5], [0.84, 0.98, 0.8]],
   'gtparco:lap 5789': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.78, 0.96, 1]],
   'gtridge:lap 3596': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.84, 1.1, 0.9]],
@@ -104,7 +104,7 @@ export const LEVELS = {
   'drhoshi:40-420 381': [[0.48, 0.9, 0.2], [0.6, 1.07, 0.2], [0.8, 1.2, 0.8]],
   'drhoshi:48-330 283': [[0.42, 0.98, 0.3], [0.62, 0.98, 0.8], [0.8, 1.2, 0.8]],
   'drkiri:290-508 217': [[0.46, 0.82, 0.5], [0.6, 1.07, 0.2], [0.78, 0.96, 1]],
-  'drtoge:2620-3440 821': [[0.42, 0.88, 0.1], [0.6, 0.88, 0.6], [0.8, 1.2, 0.8]],
+  'drtoge:2620-3440 821': [[0.42, 0.88, 0.1], [0.54, 0.86, 0.4], [0.8, 1.2, 0.8]],
   'drbowl:640-1358 718': [[0.48, 0.9, 0.2], [0.6, 0.88, 0.6], [0.84, 0.98, 0.8]],
   'drbowl:296-592 295': [[0.42, 0.98, 0.3], [0.56, 0.94, 0.5], [0.84, 1.01, 1]],
   'drbowl:480-720 239': [[0.54, 0.88, 0.3], [0.6, 0.96, 0.5], [0.7, 1.16, 1.3]],
@@ -123,8 +123,10 @@ export const LEVELS = {
   'drfuta:760-1110 350': [[0.47, 1.05, 0.5], [0.66, 0.9, 0.7], [0.84, 1.1, 0.9]],
   'drtoge:220-710 489': [[0.54, 0.95, 0.6], [0.7, 0.98, 0.8], [0.9, 1.13, 0.7]],
   'drtoge:740-1236 495': [[0.5, 0.95, 0.4], [0.66, 0.98, 0.6], [0.78, 1.08, 1]],
-  'drtoge:1840-2360 519': [[0.54, 0.88, 0.3], [0.6, 0.96, 0.5], [0.78, 1.08, 1]],
+  'drtoge:1840-2360 519': [[0.48, 0.9, 0.2], [0.6, 0.96, 0.5], [0.84, 1.01, 1]],
   'drtoge:1000-1236 236': [[0.48, 0.9, 0.2], [0.56, 0.94, 0.5], [0.84, 0.98, 0.8]],
+  'drclay:3440-4070 630': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.9, 1.13, 0.7]],
+  'drclay:1920-2340 420': [[0.5, 0.95, 0.4], [0.66, 0.9, 0.7], [0.9, 1.13, 0.7]],
   'gtardennes:6690-6975 286': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.84, 1.1, 0.9]],
   'gtreiho:1880-2140 260': [[0.58, 0.9, 0.3], [0.6, 0.96, 0.5], [0.78, 0.96, 1]],
   'drkiri:48-330 281': [[0.54, 0.88, 0.3], [0.6, 1.07, 0.2], [0.9, 1.13, 0.7]],
@@ -364,17 +366,33 @@ export function planOf(C, skill) {
   const place = lineOf(C, pulls, lo, hi, H.rest0);
   const line = bends(C, place);
 
-  /* where it is to be sideways, and how far round */
+  /* where it is to be sideways, and how far round; and how much quicker than
+   * into any other bend it is come to there, m/s */
+  const up = new Float32Array(n);
   for (const c of C.corners) {
     const size = clamp(c.turn / 1.3, 0.7, 1);
     /* thrown in and brought home by the clock and not by the metre */
     const v = Math.min(S.top, Math.sqrt(H.lat * c.radius));
+    /* a wide one is only slid at the speed that goes with it: slower, the car
+     * hung out would be over the inside before the bend had come */
+    let quick = 0;
+    if (c.fast) {
+      let bank = 0;
+      for (let s = 0; s < c.length; s += ds) {
+        bank += C.lean ? (c.dir * G * C.lean[wrap(Math.round(wrapS(C, c.s0 + s) / ds))] * ds) / c.length : 0;
+      }
+      quick = clamp(Math.sqrt((H.lat + Math.max(0, bank)) * (c.length / c.turn)) - S.top, 0, H.quicker);
+    }
+    for (let s = quick ? -LEGS.before : 1; s <= c.length; s += ds) {
+      const i = wrap(Math.round(wrapS(C, c.s0 + s) / ds));
+      up[i] = Math.max(up[i], quick);
+    }
     const lead = Math.max(5, v * H.lead);
     const home = Math.max(6, v * H.end);
     for (let s = -lead; s <= c.length + 3; s += ds) {
       const ease = clamp((s + lead) / lead, 0, 1) * clamp((c.length + 3 - s) / home, 0, 1);
       const i = wrap(Math.round(wrapS(C, c.s0 + s) / ds));
-      const a = c.dir * S.angle * size * ease;
+      const a = c.dir * (c.fast ? Math.min(S.angle, H.widest) : S.angle * size) * ease;
       if (Math.abs(a) > Math.abs(want[i])) {
         want[i] = a;
       }
@@ -412,7 +430,7 @@ export function planOf(C, skill) {
     tight[i] = k;
     const bank = C.lean ? G * C.lean[i] * Math.sign(C.k[i]) * H.bank : 0;
     banked[i] = bank;
-    speed[i] = Math.min(S.top + legs[i] + Math.max(0, bank) * 1.5, Math.sqrt(Math.max(3, lat + bank) / Math.max(k, 0.001)));
+    speed[i] = Math.min(S.top + Math.max(legs[i], up[i]) + Math.max(0, bank) * 1.5, Math.sqrt(Math.max(3, lat + bank) / Math.max(k, 0.001)));
   }
   for (let pass = 0; pass < (C.closed ? 2 : 1); pass += 1) {
     for (let i = n - 1; i >= 0; i -= 1) {
@@ -475,7 +493,7 @@ export const HANDS = {
   front: 0.016, mend: 0.07, yaw: 0.42, see: 3.341, seeV: 0.2, tau: 0.3058, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, drop: 1.8, low: 0.1906, share: 0.3235, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.75, near: 0.5,
   mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, slow: 2.5, run: 0.642, keep: 1.6, go: 0.9951, lift: 0.1602, push: 0.32,
   reach: 4, crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002775, rest0: 0.000002, bound: 0.004, smooth: 6.5, lead: 0.5, end: 0.5, home: 0.7,
-  lat: 9.6, bank: 0.9, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,
+  lat: 9.6, bank: 0.9, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2, quicker: 9, widest: 0.66,
 };
 
 /* How much of its pace one that waits gives up (waitFor), by level; how far

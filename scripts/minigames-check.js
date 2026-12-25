@@ -2056,11 +2056,12 @@ const RIDE_WORDS = `const r = window.__ride(); const H = r.hud; const was = [H.b
   r.state = 'run'; H.split.className = 'ride-split is-up'; H.split.textContent = 'Slide scar +12.18'; const L = (b) => [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)];
   for (const taught of [true, false]) { H.box.classList.toggle('is-taught', taught);
     for (const say of [() => r.scored([{ name: 'Sent it', pts: 1420, flow: 3 }]), () => r.scored([{ name: 'Air', pts: 120, flow: 2 }]), () => r.say('Rolling again, from just above', 2000)]) {
-      say(); r.flashMs = 5000; await new Promise((q) => setTimeout(q, 260)); const g = document.createRange(); g.selectNodeContents(H.flash); const b = g.getBoundingClientRect(); const w = innerWidth; const h = innerHeight;
+      say(); r.flashMs = 5000; await new Promise((q) => setTimeout(q, 260)); const w = innerWidth; const h = innerHeight;
+      const t = document.createTreeWalker(H.flash, NodeFilter.SHOW_TEXT); while (t.nextNode()) { const g = document.createRange(); g.selectNodeContents(t.currentNode); const b = g.getBoundingClientRect();
       const on = [...document.querySelectorAll('.ride-top, .surf-learn, .ride-touch button, .ride-gauge')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => [e.className, e.getBoundingClientRect()]);
       if (w > h) on.push(['the middle', { left: w * 0.42, right: w * 0.58, top: h * 0.2, bottom: h * 0.8 }]);
       if (!b.width || b.left < 0 || b.bottom > h) bad.push('not on the screen ' + L(b));
-      for (const [n, o] of on) if (o.width !== 0 && b.left < o.right && b.right > o.left && b.top < o.bottom - 3 && b.bottom > o.top + 3) bad.push((taught ? 'taught ' : '') + H.flash.textContent + ' ' + L(b) + ' on ' + n + ' ' + L(o)); } }
+      for (const [n, o] of on) if (o.width !== 0 && b.left < o.right && b.right > o.left && b.top < o.bottom - 3 && b.bottom > o.top + 3) bad.push((taught ? 'taught ' : '') + H.flash.textContent + ' ' + L(b) + ' on ' + n + ' ' + L(o)); } } }
   H.box.classList.toggle('is-taught', was[0]); H.split.textContent = was[1]; H.split.className = was[2]; r.state = was[3]; r.flashMs = 0; return bad.slice(0, 4).join(' | ');`;
 
 /* The ride on the glass: the drag that steers and the two pads. */

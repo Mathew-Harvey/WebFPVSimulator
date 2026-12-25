@@ -86,6 +86,18 @@ export const LEVELS = [
 });
 /* The lap of whoever is `u` of the way down a field, 0 the best of it. */
 const lapAt = (l, u) => (u < 0.5 ? l.lap + (l.mid - l.lap) * u * 2 : l.mid + (l.last - l.mid) * (u * 2 - 1));
+/* A driver's own best lap of a circuit is this much of the one worked out for
+ * the car: 1.009 to 1.023 on four of them, driven alone at a pace of 1. */
+const DRIVEN = 1.013;
+/* Where a lap `share` of the one worked out for the car would stand on a grid
+ * with `n` rivals of `level`: how many of them are quicker. */
+export function gridOf(level, n, share) {
+  let k = 0;
+  for (let i = 0; i < n; i += 1) {
+    k += lapAt(LEVELS[level], (i + 0.5) / n) * DRIVEN < share ? 1 : 0;
+  }
+  return k;
+}
 /* Where the four there used to be are now: by the laps they did, and not by
  * what they were called. */
 export const LEVELS_WERE = [1, 4, 6, 7];
@@ -1116,9 +1128,11 @@ export class Race {
    */
   company() {
     const me = this.player;
-    if (!me || this.practice || this.phase !== 'race' || this.cars.some((c) => c.guest)) {
+    if (!me || this.practice || this.phase !== 'race') {
       return;
     }
+    /* (among friends it is nobody's race more than anybody's) */
+    const ours = !me.done && !this.cars.some((c) => c.guest);
     const at = this.order.indexOf(me);
     for (let i = 0; i < this.order.length; i += 1) {
       const c = this.order[i];
@@ -1126,7 +1140,7 @@ export class Race {
         const n = Math.abs(i - at) - 1;
         const gap = Math.abs(c.dist - me.dist) / Math.max(18, me.speed);
         const far = (gap - (i < at ? NEAR_AHEAD : NEAR_BEHIND)) / COMES;
-        c.bot.keep = n < KEEPS.length && !me.done ? KEEPS[n] * Math.max(0, Math.min(1, far)) * (i < at ? -1 : 1) : 0;
+        c.bot.keep = ours && n < KEEPS.length ? KEEPS[n] * Math.max(0, Math.min(1, far)) * (i < at ? -1 : 1) : 0;
       }
     }
   }

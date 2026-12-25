@@ -1327,7 +1327,37 @@ export class GtGame {
   /* The race                                                          */
   /* ---------------------------------------------------------------- */
 
+  /* The light panels by the road, ten times a second: what they are for is
+   * the race's to say, and a colour is sent only when one of them changes. */
+  panels(flag) {
+    const P = this.dh.panels;
+    if (!P) {
+      return;
+    }
+    const R = this.race;
+    if (this.litFor !== R) {
+      this.litFor = R;
+      this.lit = P.list.map(() => null);
+      this.stood = [];
+    }
+    if (R.practice || R.phase !== 'race') {
+      P.rest();
+      return;
+    }
+    R.troubles(this.stood);
+    P.list.forEach((p, k) => {
+      const what = R.panelFor(p.s, this.stood, flag, this.lit[k]);
+      if (what === 'yellow') {
+        this.lit[k] = R.clock;
+      }
+      P.show(k, what);
+    });
+  }
+
   leaveRace() {
+    if (this.dh.panels) {
+      this.dh.panels.rest();
+    }
     this.unwatch(true);
     this.dropCard();
     this.shut();
@@ -4217,6 +4247,9 @@ export class GtGame {
     this.knocks.mend();
     const pass = this.finestPass();
     const from = pass ? pass.at - PASS_FROM : 0;
+    if (this.dh.panels) {
+      this.dh.panels.rest();
+    }
     this.reel = {
       t: pass && from > 0 ? from : 0, i: 0, rate: pass && from > 0 ? PASS_RATE : 1, view: 0, lap: 0, last: 0, hint: 0, pass: from > 0 ? pass : null,
     };
@@ -4676,6 +4709,7 @@ export class GtGame {
       this.wavedAt = wave ? now : this.wavedAt;
       H.wave(wave);
     }
+    this.panels(wave);
     /* and where that was, once the word has been read */
     if (this.toSay && this.flagAt && this.t > this.flagAt + 1.5 && !this.claim) {
       this.toSay = false;

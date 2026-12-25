@@ -1360,6 +1360,52 @@ async function sore() {
   check('with nobody driving, nobody minds', !none.player && none.cars.every((c) => !c.bot.sore));
 }
 
+/* The light panels before the bends: beside the road and not on it, one to a
+ * stretch, and lit for what has happened after them and for nothing else. */
+async function lit() {
+  const { Panels, SHOWS } = await import('../src/maps/gtring/panels.js');
+  const R = ring();
+  const { panels } = buildLayout().B;
+  const near = {};
+  const over = panels.filter((p) => nearest(p.x, p.z, -1, near) && Math.abs(near.d) < R.edge[near.d < 0 ? 0 : 1][near.i] + 0.2);
+  const gaps = panels.map((p, k) => (panels[(k + 1) % panels.length].s - p.s + R.length) % R.length);
+  check('light panels stand before the bends, off the road, one to a stretch', panels.length >= 5 && !over.length && Math.min(...gaps) > 120, `${panels.length} for ${R.corners.length} bends`);
+  const race = new Race({ laps: 9, level: 2, bots: 3, seed: 5, goIn: 0.1, player: { car: 'shiden', slot: 3 } });
+  const list = [];
+  const quiet = [race.troubles(list).length, race.panelFor(100, [], '', null)];
+  while (race.phase !== 'race' || race.clock < 9) {
+    race.step(1 / 60);
+  }
+  const o = race.cars.find((c) => c.bot);
+  race.cars.forEach((c) => {
+    c.on = c === o || c === race.player;
+  });
+  race.placeCar(o, 700, 0, 0);
+  race.placeCar(race.player, 200, 0, 30);
+  o.on = true;
+  o.free = 0;
+  const first = race.troubles(list).length;
+  race.clock += 1.6;
+  o.speed = 0;
+  const then = race.troubles(list).slice();
+  const at = (s, flag, was = null, phase = 0.1) => {
+    race.clock = Math.ceil(race.clock / 0.8) * 0.8 + phase;
+    return race.panelFor((s + R.length) % R.length, then, flag, was === null ? null : race.clock - was);
+  };
+  check('a car that has stopped is yellow on the ones before it, on and off, and nowhere else', first === 0 && then.length === 1 && at(500, '') === 'yellow' && at(500, '', null, 0.6) === 'off' && at(300, '') === 'off' && at(720, '') === 'off', `${quiet[0]} ${first} ${then.map((v) => v.toFixed(0))}`);
+  then.length = 0;
+  check('and green for a moment when it is over, and at the off', at(500, '', 2) === 'green' && at(500, '', 6) === 'off' && quiet[0] === 0 && quiet[1] === 'green');
+  check('blue is for who is to let somebody by, on the ones they come to', at(300, 'blue') === 'blue' && at(700, 'blue') === 'off' && at(100, 'blue') === 'off');
+  const sent = [];
+  const P = new Panels([{}, {}], [0, 4], { setXYZ: (i, r) => sent.push([i, r]) });
+  P.show(1, 'yellow');
+  P.show(1, 'yellow');
+  const once = sent.length;
+  P.dusk(1);
+  P.show(1, 'yellow');
+  check('a colour is sent when it changes and not again, and is a lamp in the dark', once === 4 && sent[0][0] === 4 && P.now.join() === 'off,yellow' && sent[sent.length - 1][1] > SHOWS.yellow[0] * 3);
+}
+
 /* The mirror: a rival on the brakes with somebody coming up on it who will not
  * stop in time lets off for them, no further than its bend holds, and brakes
  * as ever when nobody is there. */
@@ -3355,7 +3401,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, mirror, rolls, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, mirror, lit, rolls, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

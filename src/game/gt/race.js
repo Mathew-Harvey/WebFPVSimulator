@@ -69,6 +69,8 @@ export const GRID_GAP = 8.4;
  * there. Every circuit is straight for as far back as the last of twelve. */
 export const ROLL = 23;
 const ROLL_FROM = 128;
+/* How much of the road after a light panel it speaks for, metres. */
+const PAST = 330;
 const ROLL_GO = 5.2;
 /*
  * HOW QUICK THE OTHERS ARE, in nine steps, each as many parts in a hundred
@@ -1414,6 +1416,58 @@ export class Race {
     return !this.practice && this.cars.every((c) => c.done || !c.on || c.late);
   }
 
+  /* Whether a car is what a yellow flag is for: stopped, for a second and
+   * more, or facing the wrong way, on the road or beside it. */
+  stands(o) {
+    const { R } = this;
+    const e = o.at.i;
+    if (o.speed >= 7) {
+      o.slowAt = null;
+    } else if (o.slowAt === null || o.slowAt > this.clock) {
+      o.slowAt = this.clock;
+    }
+    const along = o.hx * R.hx[e] + o.hz * R.hz[e];
+    return (along < 0.2 || (o.slowAt !== null && this.clock - o.slowAt > 1.2)) && Math.abs(o.d) < R.half[e] + 2.5;
+  }
+
+  /*
+   * THE LIGHT PANELS by the road (src/maps/gtring/panels.js): what the one at
+   * `s` shows. Yellow for a car standing anywhere in the PAST metres after it,
+   * blue for whoever is at the wheel and has to let somebody by, green at the
+   * off and for a while when a yellow is over. `lit` is when it was last
+   * yellow, and is kept by whoever asks. Asked ten times a second.
+   */
+  panelFor(s, troubles, flag, lit) {
+    const { L } = this;
+    for (const at of troubles) {
+      const g = wrap(at - s, L);
+      if (g > -8 && g < PAST) {
+        return this.clock % 0.8 < 0.45 ? 'yellow' : 'off';
+      }
+    }
+    if (this.clock < 3.5 || (lit !== null && this.clock - lit < 4)) {
+      return 'green';
+    }
+    if (flag === 'blue') {
+      const g = wrap(s - this.player.s, L);
+      return g > -10 && g < 240 && this.clock % 0.8 < 0.45 ? 'blue' : 'off';
+    }
+    return 'off';
+  }
+
+  /* and where they are standing now, metres round the lap */
+  troubles(out) {
+    out.length = 0;
+    if (this.phase === 'race' && !this.practice && this.clock > 8) {
+      for (const o of this.cars) {
+        if (o.on && !o.late && !o.done && !(o.free > 0) && this.stands(o)) {
+          out.push(o.s);
+        }
+      }
+    }
+    return out;
+  }
+
   /*
    * THE FLAGS, for whoever is at the wheel: 'blue' when somebody a lap ahead
    * is close behind and wants by, 'yellow' when a car is stopped or facing the
@@ -1425,7 +1479,7 @@ export class Race {
     if (this.practice || this.phase !== 'race' || c.done || !(this.clock > 8)) {
       return '';
     }
-    const { R, L } = this;
+    const { L } = this;
     let blue = false;
     for (let i = 0; i < this.cars.length; i += 1) {
       const o = this.cars[i];
@@ -1434,14 +1488,7 @@ export class Race {
       }
       const g = wrap(o.s - c.s, L);
       if (g > 4 && g < 60 + c.speed * 3) {
-        const e = o.at.i;
-        const along = o.hx * R.hx[e] + o.hz * R.hz[e];
-        if (o.speed >= 7) {
-          o.slowAt = null;
-        } else if (o.slowAt === null || o.slowAt > this.clock) {
-          o.slowAt = this.clock;
-        }
-        if ((along < 0.2 || (o.slowAt !== null && this.clock - o.slowAt > 1.2)) && Math.abs(o.d) < R.half[e] + 2.5) {
+        if (this.stands(o)) {
           return 'yellow';
         }
       } else if (g < 0 && g > -55 && o.dist - c.dist > L * 0.5 && o.speed > c.speed - 6) {

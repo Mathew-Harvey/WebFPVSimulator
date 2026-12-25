@@ -85860,3 +85860,24 @@ Checked: minigames-check ride, rideedges, surf without the change: one fail, "fr
 - At 1280x720 the third score bar stood under the buttons by 20 to 28 pixels in German and Russian. The results pack closer under 760 high, German's "Watch your film" and Russian's and its "Take on" are shorter.
 
 Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es and hi: nothing under the buttons. lint:i18n (7549 strings). Latency: none.
+
+## 2026-12-25 07:45Z, drift, Christmas round 12: the slide shown whole, and the results on time
+
+- The chase lenses hung behind a mix of where the car points and where it goes, so thirty degrees looked like twenty. They
+  hang behind where it is going now and look a quarter of the way to the nose, which is where the road goes next
+  (`cams.js`, `share` and `inside`).
+- The release thread timed the results at 80 to 100 ms on Mat's card at 4K, the one hitch left in the flow. Half of it was
+  ours: the whole film was cut into shots before the page opened, places to stand looked for by the hundred, 36 to 50 ms
+  here, for a film nobody had asked for. It is cut 2 ms a picture behind the results now, and at once if somebody asks to
+  see it (`take.js`, `planned`). The next run's ghost car, 27 ms, waits till the page is open. The frame that opens the
+  results: 68 ms before and 25 now the first time, 52 and 7 the second.
+- The manga page was painted at twice the size it is shown on a 4K screen, three times over. It is painted as large as it
+  is shown, and the poster when somebody saves it. The look for a black picture read a whole 4K picture back; it reads
+  thirty six dots.
+- "You win" sat on the rival's car when they crossed right ahead. Over the line there is nothing else on the picture, so
+  the word goes up into the sky.
+- Draws on High, counted at Hoshizaka: a run 78 (80 last night), a battle 76 (79).
+- LATENCY: lower at the results, no change in a run.
+- Checked: minigames-check drive 81 and drivetouch 19, together-shots drive (two failures while check:tandem and the monkey
+  had the machine, none on its own), check:tandem as it should be, ride-monkey Hoshizaka seeds 61 and 62, lint:preload.
+  verify not run.

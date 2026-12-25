@@ -6900,6 +6900,13 @@ async function sceneTracks() {
         look(); });`));
       check('from the press to the next page none of the maps screen is drawn', seen.next && seen.looked > 0 && seen.shown.length === 0, JSON.stringify(seen));
       check('and the hiding lets go by itself', await until("return !document.documentElement.classList.contains('is-gamepassing');", 8000));
+      /* and back: looked at before every paint, for the Mini games page
+       * drawn with no track page on it */
+      await ev("window.__bare = 0; window.__back = 0; const look = () => { const tp = document.querySelector('.tp-page'); if (window.__ui.screen === 'title' && !tp) window.__bare += 1; if (window.__ui.screen === 'title' && tp) window.__back = 1; else requestAnimationFrame(look); }; requestAnimationFrame(look); return 1;");
+      await page.tap('Escape');
+      const back = await until('return window.__back === 1;', 20000);
+      const bare = await ev('return window.__bare;');
+      check('Back from it is the track page, with no frame of Mini games on its own first', back && bare === 0, `${back} ${bare}`);
     } finally {
       await page.close();
     }

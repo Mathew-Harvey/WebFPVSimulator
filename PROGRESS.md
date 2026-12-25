@@ -80250,7 +80250,8 @@ rainforest, the primids the red sea , hawaii".
 - The start with only the neighbourhood waited for, timed on the owner's PC from Perth: Shibuya 6.8 and 6.8 s from 8.5
   and 8.6, Paris 6.9 and 7.2 from 9.1 and 8.8, Positano 4.9 as before; Paris on High on the AMD 12.0 from 17.8. The
   card's time is the same within its noise. The street's trees come a little after the start.
-- check:live (nine new lines), check:earth, lint:boot and lint:preload pass. Not run: verify.
+- check:live (nine new lines), check:earth and lint:boot pass. lint:preload was stale at this commit (books.js now reads
+  above.js) and is put right in the next. Not run: verify.
 
 ### 26 December, small hours (Perth): domes and minarets
 
@@ -80308,4 +80309,5 @@ rainforest, the primids the red sea , hawaii".
 - Cost: Graz, Nuremberg and Portland draw the same triangles to within 4 in a hundred on Low close up, and less in two of
   three views. There are up to 30 in a hundred more solids in Graz, where a sloped wing was one slab. A flight over
   Nuremberg on Low: 99th tick 1.2 ms against 1.1 to 1.3 before, no holes in either.
-- check:live (nine new lines), check:earth, lint:boot and lint:preload pass. Not run: verify.
+- check:live (nine new lines), check:earth and lint:boot pass. lint:preload was stale at this commit (books.js now reads
+  above.js) and is put right in the next. Not run: verify.

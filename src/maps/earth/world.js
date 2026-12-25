@@ -42,6 +42,8 @@ import { RANK, useOf } from './uses.js';
 import { marksOf, offSpan, onSpan } from './landmarks.js';
 
 const RAD = Math.PI / 180;
+/* How high a tree is that only a picture shows, in metres. */
+const LEAFY = 5.5;
 /* A leaf of the world: the smallest square, and how many times it doubles. */
 export const LEAF = 120;
 export const LEVELS = 4;
@@ -534,7 +536,7 @@ export class World {
     /* and those in the picture that the heights have nothing of */
     const leaf = (layers.crowns && layers.above?.leaves) || [];
     for (let k = 0; k < leaf.length; k += 2) {
-      crown(leaf[k], leaf[k + 1], 5.5, 8);
+      crown(leaf[k], leaf[k + 1], LEAFY, 8);
     }
     this.told(T, layers.poi || []);
     for (const f of layers.aeroway || []) {
@@ -1292,7 +1294,9 @@ export class World {
     const marks = marksOf(this).filter((m) => !m.span && holds(grown(box, m.reach), ...m.c));
     const walled = (x, y) => houses.some((b) => holds(grown(b.box, 1), x, y) && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => inRing(b.p, x + p, y + q)));
     const free = (x, y) => !walled(x, y) && !lines.some((w) => holds(w.box, x, y) && near(w, x, y, w.clear ?? 0.9)) && !marks.some((m) => Math.hypot(m.c[0] - x, m.c[1] - y) < m.reach);
+    const crops = this.fields(box);
     const out = [];
+    let none = 0;
     for (const { c: [x, y, h], n } of best.values()) {
       /* a tree of a wood has some hundred square metres to itself */
       if (full && n * 110 < step * step * 0.3) {
@@ -1304,12 +1308,18 @@ export class World {
          * forest */
         continue;
       }
+      if (h === LEAFY && crops.some((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y)))) {
+        /* a dark green crop is taken for leaves too, in a picture: a field in
+         * Kansas was an orchard. What was measured to be a tree is one. */
+        none += 1;
+        continue;
+      }
       const spot = (full ? [[0, 0]] : NUDGE).map(([p, q]) => [x + p, y + q]).find((p) => holds(box, ...p) && free(...p) && !wet(...p));
       if (spot) {
         out.push([...spot, seeded(name, 4), h]);
       }
     }
-    if (!full && best.size * step * step > (box[2] - box[0]) * (box[3] - box[1]) * 0.24) {
+    if (!full && (best.size - none) * step * step > (box[2] - box[0]) * (box[3] - box[1]) * 0.24) {
       /* A deep wood: only its tallest show from above, so between them stand
        * the ones they hide. */
       for (let i = Math.floor(box[0] / step); i * step < box[2]; i += 1) {

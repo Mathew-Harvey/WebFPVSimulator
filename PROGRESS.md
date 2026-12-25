@@ -80365,3 +80365,5 @@ rainforest, the primids the red sea , hawaii".
   thousand triangles a frame, Ireland 83 to 105, among Tuscany's vines 116 to 146 and 147 to 164. The budget is 300 and more.
   Flights over Tuscany and Iowa: no holes, nothing starved, 99th tick 0.7 and 0.4 ms.
 - check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+- Then a field in Kansas was an orchard on High: a dark green crop is taken for leaves in a sharp picture. A tree that only
+  the picture shows is not planted on a field now. One the map of heights measured still is.

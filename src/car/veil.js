@@ -38,6 +38,28 @@ const SHADE = 'comicAo( vUv, aoP, aoN )';
 const SHADED = 'texture2D( tShade, vUv ).r';
 const OFF = 'max( step( abs( veilOf.a - 0.1 ), 0.0025 ), smoothstep( 0.58, 0.85, veilOf.a ) )';
 
+/* THE PEN OF EVERY OTHER BUILT MAP, and of a player's own (../render/comic.js):
+ * its alpha is spoken for. Leaves have a number each from a quarter up, and
+ * what the sun is on is over eight tenths, so smoke that only thinned what was
+ * there would pass for leaves. It writes a number of its own instead, under
+ * all of those: how thick it is, of this much. */
+const CODE = 0.24;
+const PLAIN = '      edge *= uStrength;';
+const CENTRE = 'vec4 comicCentre = texture2D( tDiffuse, vUv );';
+const THICK = (a) => `float veilK = ${a} < 0.245 ? smoothstep( 0.15, 0.44, ${a} * ${(1 / CODE).toFixed(3)} ) : 0.0;`;
+
+function veilPlain(F) {
+  const own = F.includes(CENTRE);
+  if (!F.includes(PLAIN) || !(own || F.includes(COL))) {
+    return null;
+  }
+  return (own ? F.replace(CENTRE, `${CENTRE}\n      ${THICK('comicCentre.a')}`)
+    : F.replace(COL, `vec4 veilOf = texture2D( tDiffuse, vUv );\n      vec3 col = veilOf.rgb;\n      ${THICK('veilOf.a')}`))
+    .replace(PLAIN, `${PLAIN}\n      edge *= 1.0 - 0.96 * veilK;`)
+    .replace(SHADE, `mix( ${SHADE}, 1.0, veilK )`)
+    .replace(SHADED, `mix( ${SHADED}, 1.0, veilK )`);
+}
+
 /* `post` the map's, `fx` a CarFx. False where there is no such ink (Low),
  * and the smoke is left as it was. */
 export function veilInk(post, fx) {
@@ -47,7 +69,11 @@ export function veilInk(post, fx) {
   }
   if (!mat.userData.veiled) {
     const F = mat.fragmentShader;
-    if (AT.test(F)) {
+    const plain = AT.test(F) || F.includes(TRACK) ? null : veilPlain(F);
+    if (plain) {
+      mat.fragmentShader = plain;
+      mat.userData.veilCode = true;
+    } else if (AT.test(F)) {
       mat.fragmentShader = F.replace(AT, 'edge *= mix( 0.04, 1.0, smoothstep( 0.56, 0.85, dhG ) );');
     } else if (F.includes(TRACK)) {
       mat.fragmentShader = F.replace(TRACK, `edge *= smoothstep(0.1, 0.7, base.a);\n      ${TRACK}`);
@@ -60,7 +86,7 @@ export function veilInk(post, fx) {
      * all over. The same look at the picture as it takes anyway. What grass
      * writes there (../maps/downhill/light.js GRASS_CODE) is as low as smoke,
      * and keeps its corners: it is that number and no other. */
-    mat.fragmentShader = mat.fragmentShader
+    mat.fragmentShader = plain || mat.fragmentShader
       .replace(COL, 'vec4 veilOf = texture2D( tDiffuse, vUv );\n      vec3 col = veilOf.rgb;')
       .replace(SHADE, `mix( 1.0, ${SHADE}, ${OFF} )`)
       .replace(SHADED, `mix( 1.0, ${SHADED}, ${OFF} )`);
@@ -73,6 +99,11 @@ export function veilInk(post, fx) {
   m.blendDst = THREE.OneMinusSrcAlphaFactor;
   m.blendSrcAlpha = THREE.ZeroFactor;
   m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  if (mat.userData.veilCode) {
+    m.blendSrcAlpha = THREE.ConstantAlphaFactor;
+    m.blendDstAlpha = THREE.ZeroFactor;
+    m.blendAlpha = CODE;
+  }
   m.needsUpdate = true;
   return true;
 }

@@ -85732,3 +85732,5 @@ Checked: minigames-check --only=film, with a new step that lets a ride's film ru
 - Added ahead of their code joining: the 24 short lines drift's four rivals say in a battle, each kept in its character, and GT's "Catching {0}" and "{0} is catching you".
 
 Checked: lint:i18n (7537 strings, 663 patterns); the two GT patterns and two of the battle lines looked up in German, Japanese, Russian and Chinese. Not read by a native speaker. Latency: none.
+- Joined with the release and GT branches at 06:45Z and checked in the browser on that tree: minigames-check drive (81), drivetouch (19) and
+  anywhere (38), together-shots drive, ride-monkey on Hoshizaka seeds 41 and 42, all passed. verify not run: no quad physics here.

@@ -2091,7 +2091,15 @@ export class Drive {
       this.ditchMs = 0;
     }
     this.ditchMs += dt * 1000;
-    const ditched = this.ditchMs > DITCH_MS;
+    /* and between the edge and a wall, nearer than that, one that leans on the
+     * wall with the wheel hard over spins and stays: gas or brake on, and
+     * nowhere for as long */
+    if (this.state !== 'run' || this.mode === 'free' || car.speed > 1.5 || Math.abs(on.d) < this.C.half) {
+      this.leanMs = 0;
+    } else if (me.input.throttle > 0.3 || me.input.brake > 0.3) {
+      this.leanMs = (this.leanMs || 0) + dt * 1000;
+    }
+    const ditched = this.ditchMs > DITCH_MS || this.leanMs > DITCH_MS;
     this.footMs = this.mode === 'free' && this.state === 'run' && car.speed < 3 && this.spent() ? (this.footMs || 0) + dt * 1000 : 0;
     if (this.footMs > FOOT_MS && !this.friends()) {
       this.footMs = 0;
@@ -2112,6 +2120,7 @@ export class Drive {
         this.stuckMs = 0;
         this.overMs = 0;
         this.ditchMs = 0;
+        this.leanMs = 0;
         this.cams.cut();
         if (ditched) {
           this.say('Back on the track', '', '', 1200);

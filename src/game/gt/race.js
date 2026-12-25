@@ -1116,9 +1116,11 @@ export class Race {
    */
   company() {
     const me = this.player;
-    if (!me || this.practice || this.phase !== 'race' || this.cars.some((c) => c.guest)) {
+    if (!me || this.practice || this.phase !== 'race') {
       return;
     }
+    /* (among friends it is nobody's race more than anybody's) */
+    const ours = !me.done && !this.cars.some((c) => c.guest);
     const at = this.order.indexOf(me);
     for (let i = 0; i < this.order.length; i += 1) {
       const c = this.order[i];
@@ -1126,7 +1128,7 @@ export class Race {
         const n = Math.abs(i - at) - 1;
         const gap = Math.abs(c.dist - me.dist) / Math.max(18, me.speed);
         const far = (gap - (i < at ? NEAR_AHEAD : NEAR_BEHIND)) / COMES;
-        c.bot.keep = n < KEEPS.length && !me.done ? KEEPS[n] * Math.max(0, Math.min(1, far)) * (i < at ? -1 : 1) : 0;
+        c.bot.keep = ours && n < KEEPS.length ? KEEPS[n] * Math.max(0, Math.min(1, far)) * (i < at ? -1 : 1) : 0;
       }
     }
   }

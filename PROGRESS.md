@@ -85381,6 +85381,25 @@ leaving it: "How was Ryusei Ring?" opened 0.7 s later over whatever had loaded, 
 next grid. Found by the GT thread. Not asked on the way to another track now, and asked when they do leave.
 `check:rateask` has a line for it, which fails on the code before. Latency: none.
 
+
+
+## 2026-12-25: filming menus on a phone (list four), and more words
+
+Walked Film it on a phone, upright in German and on its side in Russian, from the track page to the round's table. Mended:
+
+- The round's table pushed its notes off the side of an upright phone: they go under the table now.
+- The pause's two quads lay over the word "Quad" on an upright phone: under it now. A long tune name on a sideways phone goes to a second line.
+- The quad picker on a sideways phone: the Recommended stamp covered the end of a long quad name.
+- English in other languages: "Restart / Leave the round, match, fight", "Ends the round.", the takeoff and radio lines with "left" or "right" in them, "Best take N", "{name} in frame", the drift course's section names and a few others. Each left and right has its own line, so no English word is left in a hole.
+- The friend's code box cut its words on small phones (shorter wording in four languages, a smaller line, a wider box), and the shortest sideways phones cut the top of the track page's panel.
+- The surf's first colour swatch touched its arrow (the surf thread saw it).
+
+Words for drift's long straight, GT's eight new rival lines, and one Russian surf word ("MADE IT" was in the masculine).
+
+Left: a course's corner names stay as they are, like proper names. The film HUD's top left crowds on an upright phone, which the game asks to be turned.
+
+Checked: the walks again after the mends; lint:i18n (7472 strings), lint:preload, minigames-check fit, menu, overpause, driftbots passed; lint:shell the same 7 as before. Not flown. Latency: none (words, CSS, and one string now put in its language where the name changes, never per frame).
+
 ## 2026-12-25: a phone held either way up, and dolphins that are dolphins
 
 A whole heat was looked at on a phone, on Low, held both ways.
@@ -85409,18 +85428,20 @@ minigames-check surftouch, which now passes at all four of its sizes.
 
 ## 2026-12-25: filming menus on a phone (list four), and more words
 
-Walked Film it on a phone, upright in German and on its side in Russian, from the track page to the round's table. Mended:
 
-- The round's table pushed its notes off the side of an upright phone: they go under the table now.
-- The pause's two quads lay over the word "Quad" on an upright phone: under it now. A long tune name on a sideways phone goes to a second line.
-- The quad picker on a sideways phone: the Recommended stamp covered the end of a long quad name.
-- English in other languages: "Restart / Leave the round, match, fight", "Ends the round.", the takeoff and radio lines with "left" or "right" in them, "Best take N", "{name} in frame", the drift course's section names and a few others. Each left and right has its own line, so no English word is left in a hole.
-- The friend's code box cut its words on small phones (shorter wording in four languages, a smaller line, a wider box), and the shortest sideways phones cut the top of the track page's panel.
-- The surf's first colour swatch touched its arrow (the surf thread saw it).
 
-Words for drift's long straight, GT's eight new rival lines, and one Russian surf word ("MADE IT" was in the masculine).
+## 2026-12-25 05:07Z: GT, the fourth list: somebody to race
 
-Left: a course's corner names stay as they are, like proper names. The film HUD's top left crowds on an upright phone, which the game asks to be turned.
+ASKED by the release thread, who watched a race on a real card: from 35 seconds on it was "a time trial with a leaderboard". MEASURED with a throwaway: six circuits, eight drivers from 1.3 laps of the ideal to 1.05, four seeds, 192 races, from 25 s to the flag.
+
+| driver, level | ahead within 40 m | alone (90 m in front, 60 behind) | place |
+| --- | --- | --- | --- |
+| 1.30, Beginner | 45 to 88 | 11 to 0 | 11.6 to 11.8 |
+| 1.20, Beginner | 44 to 64 | 23 to 2 | 8.2 to 8.2 |
+| 1.15, Beginner | 50 to 69 | 17 to 3 | 6.8 to 6.9 |
+| 1.15, State | 36 to 75 | 23 to 1 | 12.0 to 11.9 |
+| 1.12, Regional | 72 to 79 | 5 to 1 | 8.2 to 8.1 |
+| 1.05, Elite | 78 to 84 | 2 to 1 | 10.8 to 10.9 |
 
 Checked: the walks again after the mends; lint:i18n (7472 strings), lint:preload, minigames-check fit, menu, overpause, driftbots passed; lint:shell the same 7 as before. Not flown. Latency: none (words, CSS, and one string now put in its language where the name changes, never per frame).
 
@@ -85451,3 +85472,15 @@ LATENCY: nothing on the way from hand to picture, no draw more. Two sines a ride
 
 CHECKS: check:ride on all ten, check:downhill, check:crowd (one new), minigames-check ridefall (new: dhsteps, dhridge, dhrenard), ride, film, rideloads, ride-monkey --end=1 at three seeds, lint:i18n, lint:preload, lint:quality.
 Verify was not run. Nobody has ridden it.
+
+(in a hundred; the second numbers are over four of the six circuits, so this is a direction and a size and not a third figure.)
+
+HOW. A rival has always had good minutes and bad ones, FORM either side of what they are worth, and when was a draw. `Race.company` says when, for the three nearest in front of the player and the three nearest behind: the bad ones when they are getting away, the good ones when they are being left. Never beyond FORM, some seconds to come round to it, nothing inside a third of a second, nothing in a room with friends in it, nothing in a filmed race, which has no player. The slow half of Beginner is nearly three in a hundred of a lap from one driver to the next, which no form bridged: theirs goes as wide as that now. A check in `rules`.
+
+ALSO: the manga page's rival speaks of the race (`remark`, a check that twelve races get twelve lines); the cup's five tracks under its table (a check in gtcup); practice's next medal; the arrow; gtshots waits for the row with Post in it, which had failed it twice on a busy machine.
+
+FOUND AND HANDED ON: the stars for a map over the next race's grid (ui.js, the release thread's).
+
+CHECKS: the whole of check:gt on all nine tracks, on e270fc70 (after it: the check for company, and none of it once a friend is in the room; rules run again, 24 passed). gt, gtcup, gtshots, gttouch, together-shots --only=gt against the board, ride-monkey --end=1 --map=gtring seeds 11 and 12: all passed. verify was not run.
+
+LATENCY: none to measure. Ten times a second, one subtraction and a clamp for each rival. No draw.

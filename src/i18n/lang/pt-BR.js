@@ -2591,6 +2591,7 @@ export default {
 "1v23ls": "OCUPADO",
 "1q2sgw6": "Eu vi. Corre comigo?",
 "1opm4gj": "Controle desconectado. Agora as teclas dirigem",
+"1o1lwe0": "Com um farol no guidão.",
 "avm18j": "Caprichado. Agora comigo colado na sua porta.",
 "1xvqu9o": "Você passou os outros dois. Eu continuo aqui.",
 "16qzmv6": "Nós três, um atrás do outro. Hoje à noite?",

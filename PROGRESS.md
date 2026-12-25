@@ -86569,3 +86569,16 @@ Checked: minigames-check tracks, menu, gt all passed. Not flown.
 Also the drift thread's eight new rival lines in nine languages
 (lint:i18n ok). Latency: none (menus and one saved field, written when a
 lap is set or a page is opened).
+
+## 2026-12-25: achievements and leaderboard pages fit an upright phone
+
+Menus thread. From a track page on an upright phone, the Achievements page
+was as tall as its grid row, which was sized by all 45 cards (1332 px of a
+844 px screen), so it hung 250 px down and its last cards could not be
+scrolled to (src/ui/minipage.js: the row is now the window's own). The
+Leaderboard sheet took the set up sheet's 90 px phone drop and ran 50 px off
+the bottom with "Your best here" (src/ui/listpage.js). Also the surf's
+leaderboard says "Wave", as its track page does.
+Checked: minigames-check achievements all passed, with two new phone checks
+that fail on the old code (247 to 1117 of 844). Not flown.
+Latency: none (two menu style rules).

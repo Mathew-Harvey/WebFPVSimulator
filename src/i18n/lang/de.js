@@ -2489,7 +2489,6 @@ export default {
 "15petx9": "Brauchte {0} und ging aufs Ganze",
 "jds4qw": "Hast du die gesehen?",
 "dnczz8": "Ließ {0} Wellen durch und wartete auf diese",
-"1lwsf8t": "{0} passa você",
 "1qp1fo": "Ließ eine durch und wartete auf diese",
 "m12f26": "{0} führt. Du brauchst {1}",
 "1ayjucs": "Heb ab, um deinen Take zu starten.",

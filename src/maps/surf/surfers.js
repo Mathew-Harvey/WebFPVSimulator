@@ -902,6 +902,9 @@ export function buildSurfers(at, low = false) {
     f.last = q.state;
   }
 
+  /* where the pilot's own ski was last, and when: for whoever hears it */
+  const tug = { x: 0, y: 0, z: 0, t: -1 };
+
   /*
    * THE SKI, for a surfer on the rope or not long off it. Ahead of them down
    * the line and higher on the swell; let go, it runs on over the back.
@@ -928,6 +931,12 @@ export function buildSurfers(at, low = false) {
     const bob = Math.sin(t * 7 + q.k) * 0.05;
     M.setPosition(S.x + Y.x * 0.08, S.y + Y.y * 0.08 + bob, S.z + Y.z * 0.08);
     skis.setMatrixAt(towed, M);
+    if (q === self) {
+      tug.x = S.x;
+      tug.y = S.y;
+      tug.z = S.z;
+      tug.t = t;
+    }
     if (at.spray && Math.random() < (low ? 0.25 : 0.7)) {
       const r = Math.random;
       at.spray.put(t, S.x - X.x * 2, S.y + 0.2, S.z - X.z * 2, brk.speed * 0.75 + (r() - 0.5) * 2, 2.5 + 3.5 * r(), dir * (2 + 3 * r()), 0.16 + 0.34 * r(), 0.7, r() < 0.5);
@@ -1360,6 +1369,7 @@ export function buildSurfers(at, low = false) {
     all,
     SELF,
     self,
+    tug,
     now,
     guests,
     guestPut,

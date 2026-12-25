@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-surf-sound.py: the one file the big wave is heard from.
+surf-sound.py: the two files the big wave is heard from.
 
     python3 -I scripts/surf-sound.py FOLDER
 
 FOLDER holds the recordings NOTICE names, each as its number on freesound.org
 (376794.mp3 and so on). They are cut, levelled and laid end to end into
-assets/surf/sea.mp3, and the places of the pieces are printed as
-src/game/surfsound.js has them. Needs numpy, scipy and ffmpeg, once, here:
+assets/surf/sea.mp3, and whoever is out there with a surfer, the ski that tows
+them in and the boats' horns and people, into assets/surf/folk.mp3. The places
+of the pieces are printed as src/game/surfsound.js has them. Needs numpy, scipy and ffmpeg, once, here:
 nothing in the game reads this.
 
 What goes round is laid with its own end before it and its own beginning after
@@ -40,13 +41,20 @@ SR = 44100
 PAD = 0.12
 GAP = 0.08
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(HERE, 'assets', 'surf', 'sea.mp3')
+OUT = os.path.join(HERE, 'assets', 'surf')
 
 # A stretch of lip coming down, six real ones, and none of them twice running:
 # [recording, from, seconds]. Bright ones on rock, and deep ones on a wall.
 BREAKS = [
     ('376794', 25.42, 3.5), ('376794', 45.5, 3.3), ('384360', 87.5, 3.3),
     ('384359', 33.9, 3.0), ('376794', 40.1, 3.0), ('384359', 68.3, 3.3),
+]
+
+# Boats that sound off for a good one, and the people on them: [recording,
+# from, seconds, how quickly it comes up].
+FOLK = [
+    ('horn0', '441223', 16.7, 2.3, 0.03), ('horn1', '162350', 8.55, 3.1, 0.03), ('horn2', '441223', 10.0, 1.2, 0.03),
+    ('cheer0', '264377', 9.3, 3.4, 0.16), ('cheer1', '264377', 1.2, 3.0, 0.16), ('cheer2', '264377', 14.6, 3.4, 0.16),
 ]
 
 
@@ -76,7 +84,7 @@ def round_(x, run=0.9):
     return x[:-m]
 
 
-def main(folder):
+def sea(folder):
     pieces = []
     # broken water, tons of it, that never stops: two shores at once, one with
     # the weight and one with the top
@@ -101,6 +109,27 @@ def main(folder):
         # as loud as one another where they are loudest
         top = np.sqrt(uniform_filter1d(x ** 2, int(0.3 * SR))).max()
         pieces.append((f'break{i}', x * (10 ** (-12 / 20) / top), False))
+    write('sea.mp3', pieces)
+
+
+def folk(folder):
+    # a ski under load, one long steady pull of it
+    s = read(folder, '212441', 7.4, 10.9)
+    pieces = [('ski', level(even(round_(s, 0.7), 0.9), -19), True)]
+    for name, rec, at, secs, up in FOLK:
+        x = level(read(folder, rec, at, at + secs), -20)
+        k = int(up * SR)
+        m = int(0.45 * secs * SR)
+        x[:k] *= np.linspace(0, 1, k)
+        x[-m:] *= np.linspace(1, 0, m) ** 1.4
+        top = np.sqrt(uniform_filter1d(x ** 2, int(0.3 * SR))).max()
+        pieces.append((name, x * (10 ** (-14 / 20) / top), False))
+    write('folk.mp3', pieces)
+
+
+def write(file, pieces):
+    print(file)
+    out = os.path.join(OUT, file)
     line = [np.zeros(int(GAP * SR))]
     at = len(line[0])
     for name, x, goes in pieces:
@@ -113,9 +142,10 @@ def main(folder):
         at += len(x) + len(line[-1])
     y = np.concatenate(line)
     y = np.where(np.abs(y) > 0.7, np.sign(y) * (0.7 + 0.28 * np.tanh((np.abs(y) - 0.7) / 0.28)), y)
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-codec:a', 'libmp3lame', '-b:a', '64k', '-map_metadata', '-1', OUT], input=y.astype('f4').tobytes(), check=True)
-    print(f'{len(y) / SR:.1f} s, {os.path.getsize(OUT)} bytes')
+    os.makedirs(OUT, exist_ok=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-codec:a', 'libmp3lame', '-b:a', '64k', '-map_metadata', '-1', out], input=y.astype('f4').tobytes(), check=True)
+    print(f'{len(y) / SR:.1f} s, {os.path.getsize(out)} bytes')
 
 
-main(sys.argv[1])
+sea(sys.argv[1])
+folk(sys.argv[1])

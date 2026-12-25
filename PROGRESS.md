@@ -86937,3 +86937,11 @@ larger size. Held by a check in the gt scene with Russian words, which failed on
 clipped) and passes now.
 
 Checks: minigames-check --only=gt all passed; the other three set up pages measured at 844x390 in Russian. Latency: none.
+
+## 2026-12-25, GT's qualifying and rival words in nine languages
+
+Ahead of the GT thread's merge: the lap to qualify (set up, on the road, pole, the start position with its time) and the
+two lines about a rival you have driven into. "On pole" added for the ghost's name, because "Pole" already means a gate
+pole in the catalogue (German "Stange"); the GT thread was asked to use it.
+
+Checks: lint:i18n ok (7668 strings), the lines translated in German and Japanese by the game's translator. Latency: none.

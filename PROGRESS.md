@@ -88381,6 +88381,24 @@ for the count, then leaving the last stride up one frame longer) still failed, b
 `rideloads` now rides Kaiserhang on Low as well. It failed there before this and passes with it, and so do Timber
 Hollow and Pic de l'Ours. Latency: no change in a run, and up to three loads fewer in the middle of one.
 
+### GT list 24: a window half a screen wide, on keys (2026-12-25, 18:20Z)
+
+A browser beside another window is 500 to 900 wide and has no touch, so none of the phone's rules reached it. At 500 the
+first tip was a column one word wide down the middle of the road, and at 500, 683 and 800 the start lights stood on the
+clock and the order, and a big call lay on the order. Now the lights hang beside the order, what is said goes under it,
+the first tip lies along the window over the dash, and at 560 and less the small map is left out and the gap to the car
+ahead stands on the right. On a full screen a big call lay up to 23 pixels into a note above it (1280 by 720): it starts
+lower there.
+
+The phone's check, "nothing said on the road lies on anything", is one piece of page now (`GT_LIES`) and scene `gtshots`
+asks it on keys at six sizes, 500 by 850 to 1920 by 1080, in English and Russian. With the old HUD it fails at five of
+them. **Went wrong:** the first run failed for words nobody can see: the rehearsal in the garage leaves notes drawn at
+one hundredth of their strength (`is-dry`), and the check counted them. It takes the class off before it looks.
+
+Also looked at, nothing found: seven changes of track in one sitting. One shadow map stays behind and no second one, and
+the memory holds.
+
+Latency: no change. Where words stand, in rules of the page; nothing runs in a frame that did not.
 ## 2026-12-25, surf round eighteen: what happens round a heat, and not in it
 
 Faults only. Found and mended:

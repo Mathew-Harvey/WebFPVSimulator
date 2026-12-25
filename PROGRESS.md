@@ -86901,3 +86901,11 @@ fails on the old style (every one of the five under 80 px) and passes now.
 **Horn**, the drift car's new key (the drift thread's `01189c80`), put in the nine languages ahead of its merge.
 
 Checks: minigames-check --only=ride all passed, lint:i18n ok. Latency: none.
+
+## 2026-12-25, and the same results on a phone held sideways
+
+"Ride again" broke into "Ride / agai" in Russian there: seven buttons in one line, none wide enough. Ride again and Film
+it now sit over the other five, as GT and drift do. Held by a second line in the ride check, which fails on the old style.
+
+Checks: minigames-check --only=ride all passed on the second run (the first had one unrelated wait, "W rolls it over the
+start", time out under load). Latency: none.

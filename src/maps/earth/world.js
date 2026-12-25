@@ -34,7 +34,7 @@ import { AROUND, CELL, snowLine } from './land.js';
 import { COURT, Z, WIDE, area2, grain, inRing, ribbon, tidy } from './live.js';
 import { settle, Taken } from './yards.js';
 import { lotsOf, polesOf } from './gardens.js';
-import { regionOf, reach, risen } from './books.js';
+import { regionOf, reach, risen, ruined, tiled } from './books.js';
 import { climateOf } from './climate.js';
 import { seeded } from './styles.js';
 import { lieOf } from './plan.js';
@@ -1075,11 +1075,16 @@ export class World {
       const works = this.find('works', box).map((f) => f.rings[0]);
       const buildings = this.mapped(box, 60);
       const close = this.close(box, buildings, lived.length > 0);
-      b = close || (this.unseen(box) && (lived.length || works.length)) ? settle({
+      /* nobody's house is made up on the Registan, or in Pompeii */
+      const mid = this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK);
+      const kept = tiled(mid) || ruined(mid);
+      b = !kept && (close || (this.unseen(box) && (lived.length || works.length))) ? settle({
         close: close ? box : null,
         region: regionOf(this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK)), seed: 'w', ways: this.find('ways', wide), paths: this.find('paths', wide), rails: this.find('rails', wide), buildings,
         water: this.find('water', wide).map((f) => f.rings), green: this.find('green', wide), lived, works, most: Infinity, ribbon, inside: (p) => holds(box, ...p),
       }) : { houses: [], fences: [], sheds: [], pools: [], trees: [], cars: [] };
+      const squares = this.find('squares', wide);
+      b.houses = b.houses.filter((h) => !squares.some((f) => inRing(f.rings[0], (h.p[0][0] + h.p[2][0]) / 2, (h.p[0][1] + h.p[2][1]) / 2)));
       const rise = this.tiles.get(this.tileAt((i + 0.5) * BLOCK, (j + 0.5) * BLOCK).join())?.rise;
       for (const h of b.houses) {
         h.box = boxOf(h.p);

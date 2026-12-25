@@ -485,17 +485,52 @@ const RUINS = [
   [19.692, -98.844, 1100], [20.683, -88.5686, 500], [17.222, -89.6237, 600], [27.329, 68.1386, 600], [34.0725, -5.555, 500], [32.638, 14.29, 700],
   [30.329, 35.444, 800], [37.927, 29.128, 450], [-13.5095, -71.9817, 300], [20.3587, -87.4527, 300],
 ];
-export const ruined = ([lat, lon]) => RUINS.some(([a, b, r]) => Math.hypot((lat - a) * 111200, (lon - b) * 111200 * Math.cos(a / 57.2958)) < r);
+const within = (list, [lat, lon]) => list.some(([a, b, r]) => Math.hypot((lat - a) * 111200, (lon - b) * 111200 * Math.cos(a / 57.2958)) < r);
+export const ruined = (at) => within(RUINS, at);
 
 function ruin(b, r) {
   const wall = pick(['ewStone', 'ewStone', 'ewBuff', 'ewSandWall', 'ewCliff'], r(2));
   return { asis: true, work: true, ruin: true, wall, trim: wall, frame: 'ewDark', roof: 'flat', deck: pick(['ewPath', 'ewMeadow', 'ewTurf'], r(3)), floors: [{ h: 0.35, rep: [blank(4)], course: 0 }], cornice: false, parapet: { h: 1 + r(4) ** 2 * 3, face: wall, m: wall } };
 }
 
+/*
+ * The tiled squares of Samarkand, Bukhara, Isfahan and the rest, [lat, lon,
+ * how far round in metres]: a gate is a slab of brick as high as an office,
+ * and was drawn as one, in glass. It has one great pointed door, a band of
+ * tile over it, and the domes are turquoise.
+ */
+const TILED = [
+  [39.6547, 66.9758, 170], [39.6608, 66.9795, 170], [39.6628, 66.988, 220], [39.6484, 66.9693, 110], [39.7758, 64.4145, 170], [39.7733, 64.4205, 220],
+  [41.3783, 60.36, 420], [32.6575, 51.6777, 330], [32.6697, 51.6854, 170], [31.9013, 54.3686, 130], [36.288, 59.6157, 380], [34.343, 62.1964, 170],
+  [43.2979, 68.2712, 150], [36.7087, 67.1109, 170], [38.0737, 46.2932, 90], [29.6096, 52.5433, 110],
+];
+export const tiled = (at) => within(TILED, at);
+
+function iwan(b, r, area) {
+  const wall = pick(['ewBuff', 'ewSandWall', 'ewBuff'], r(2));
+  const long = Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]);
+  const base = { asis: true, proud: true, wall, trim: 'ewIvory', frame: 'ewBlueTile', roof: 'flat', cornice: false, plain: false };
+  const band = { rep: [], course: 0.3 };
+  if (b.p.length > 8 && b.h > 1.4 * Math.sqrt(area)) {
+    /* a minaret, ringed with tile */
+    const h = b.h / 6;
+    return { ...base, dome: 'ewTurquoise', parapet: null, floors: Array.from({ length: 6 }, (_, k) => ({ ...band, h, wall: k % 2 ? 'ewTurquoise' : null })) };
+  }
+  if (b.h > 14) {
+    const door = Math.min(long * 0.52, b.h * 0.5);
+    return { ...base, parapet: { h: 0.8 }, floors: [
+      { h: b.h * 0.82, rep: [arch(door, b.h * 0.7, 0.1, { bay: Math.max(5, long * 0.8), dress: false })], course: 0.4 }, { ...band, h: b.h * 0.12, wall: 'ewTurquoise' }, { ...band, h: b.h * 0.06, wall: 'ewBlueTile' },
+    ] };
+  }
+  const n = Math.max(1, Math.round(b.h / 5.2));
+  return { ...base, parapet: { h: 0.9 }, floors: Array.from({ length: n }, () => ({ h: b.h / n, rep: [arch(2.6, (b.h / n) * 0.74, 0.3, { bay: 4.6, dress: false })], course: 0.35 })) };
+}
+
 /* The recipe for one building of a live place. */
 export function bookFor(place) {
   const isle = isles(place.at);
   const dead = ruined(place.at);
+  const blue = tiled(place.at);
   /* flat roofs and small windows, as over the water */
   const region = isle ? 'desert' : regionOf(place.at);
   const book = (full, area) => {
@@ -504,6 +539,9 @@ export function bookFor(place) {
     const r = (k) => seeded(b.id, k);
     if (dead && !b.low && !['church', 'shop', 'food', 'fuel'].includes(full.use) && area < 6000 && b.h < 14) {
       return ruin(b, r);
+    }
+    if (blue && (b.h > 8.5 || b.domed) && !b.spire && !['shop', 'food', 'fuel'].includes(full.use)) {
+      return b.domed ? domeOf({ asis: true, wall: 'ewBuff', trim: 'ewIvory', frame: 'ewBlueTile', cornice: false }, { ...b, top: 'ewTurquoise' }, area, r) : iwan(b, r, area);
     }
     const tall = b.h > (region === 'japan' || region === 'china' ? 34 : 26);
     let R = full.work ? works(b, area, r) : tall ? (!['japan', 'china', 'america', 'south'].includes(region) && slim(b, area, WALLS[region]?.old) ? belfry(b, r, WALLS[region] || DIM, area) : tower(b, r, WALLS[region] || DIM)) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);

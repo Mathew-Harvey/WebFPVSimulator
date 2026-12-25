@@ -850,7 +850,9 @@ export function layout(place, looks, only = null) {
         }
       }
       if (f.kind === 'party') {
-        if (place.live) {
+        /* a gate has its great door whatever leans on it (books.js, `iwan`) */
+        const gate = R.proud && f.nb < H - 3;
+        if (place.live && !gate) {
           /* a neighbour near enough to hide this wall need not touch it, or
            * stand along all of it: left out, a street could be seen through
            * the house. Two triangles, and unseen where they do touch. */
@@ -860,12 +862,14 @@ export function layout(place, looks, only = null) {
           /* what stands clear of a lower neighbour has its windows too */
           let from = 0;
           let k = 0;
-          while (k < R.floors.length - 1 && from + 0.5 < f.nb) {
+          while (!gate && k < R.floors.length - 1 && from + 0.5 < f.nb) {
             from += R.floors[k].h;
             k += 1;
           }
           const r = plain(R, place.live);
-          W.rect(R.wall, 0, f.len, Math.max(0, f.nb - 0.4), from);
+          if (!gate) {
+            W.rect(R.wall, 0, f.len, Math.max(0, f.nb - 0.4), from);
+          }
           const up = { ...r, from, floors: r.floors.slice(k), parapet: null };
           S.lod = 'ff';
           S.keep = b.far;

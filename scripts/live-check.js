@@ -869,6 +869,14 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(dead.ruin && dead.floors.length === 1 && dead.floors[0].h < 1 && dead.parapet.h >= 1 && dead.roof === 'flat' && !near.ruin, 'a house in Pompeii is its walls, and one down the road has a roof');
 }
 
+/* THE TILED SQUARES: a gate is brick and tile, with its door on every side. */
+{
+  const gate = { id: 'o1', p: [[0, 0], [30, 0], [30, 7], [0, 7]], area: 210, h: 32, holes: [], box: [0, 0, 30, 7] };
+  const [here, away] = [[39.6547, 66.9758], [39.64, 66.95]].map((at) => bookFor({ at })(gate, 210));
+  say(here.proud && plain(here, true) === here && here.floors[0].rep[0].holes[0].h > 20 && here.floors.some((f) => f.wall === 'ewTurquoise') && Math.abs(here.floors.reduce((t, f) => t + f.h, 0) - 32) < 0.01, 'the gates of the Registan are gates');
+  say(!away.proud, 'and a tower across town is an office');
+}
+
 /* HOW HIGH A CITY STANDS where nobody has written it down. */
 {
   const [x, y] = sampleOf(6.2476, -75.5658);

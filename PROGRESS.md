@@ -80412,3 +80412,12 @@ rainforest, the primids the red sea , hawaii".
 - Cost, Low, before and after, this container: start at Medellin 7.2 and 7.4 s, at Kyoto 10.7 and 11.8 s, which now also fills
   its room and brings the detail in by 15% as crowded cities do. Ticks at the 99th unchanged, 0.7 to 1.0 ms. No holes.
 - check:live (five new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:40 AM (Perth): the tiled squares
+
+- Samarkand's three gates were glass offices, being slabs over 26 m. `TILED` (books.js) is sixteen such places, from Bukhara to
+  Isfahan: a gate is brick with one great pointed door and bands of tile, a dome is turquoise (one new paint), and the long
+  walls are arcades. `proud` keeps the door on a face a lower wing leans on, where a neighbour's recipe is plain windows.
+- Nobody's house is made up in a mapped square, on such a place or in a ruin: the Registan had three in the middle of it.
+- Seen right this round: Chongqing (its towers came with the survey), Havana, Valparaiso, Varanasi, Las Vegas, Dubrovnik.
+- check:live (two new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

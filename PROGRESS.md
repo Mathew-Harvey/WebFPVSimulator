@@ -86263,6 +86263,34 @@ other two are numbers that were there already.
 - Went wrong: the ring was first a metre and a fifth of light at full strength, and from behind the car stood in a pool.
 - LATENCY: a draw for a draw, and only after dark; one texture of 128 by 72 for all of them.
 
+## 2026-12-25 09:20Z, drift, Christmas round 17: cameras in the stands, and the stands heard
+
+- The people beside the eight drift tracks have not made a sound since round 4 gave them voices: `src/game/drift/circuit.js`
+  hands a circuit's things on to the game one by one, and `crowds` was never one of them. The check of that round built the
+  stands itself, so it was green. They are handed on now and drivecircuit asks the run itself. Rendered round a lap of four
+  tracks at full slide: 21 to 25 dB down beside a full stand, 40 to 60 down away from one.
+- Cameras go off in the stands for a car that is sideways (`src/game/drift/bulbs.js`): four points, a tenth of a second, three
+  quads each in the smoke's own batch, more after dark and all together for a big link. In the film of the run too.
+- Went wrong: four looks at pictures with nothing in them were my own script dropping an argument, not the game.
+- LATENCY: no draw more beside smoke; with no smoke in the air the batch is drawn while a glint lasts. At the most a scan of
+  the seats 26 times a second. The crowd's file, 214 KB, is fetched as a run begins, as the bikes' is.
+
+## 2026-12-25 09:36Z, drift, Christmas round 18: a cup
+
+- Mode has a fourth: Cup, which is Rookie, Pro and Legend one after another on the road that is up. A lost battle is driven
+  again; a cup with none lost is gold and any other silver. It is kept with the best of that road (`cup` beside `beat`), and
+  one put down half way is taken up where it was (`prefs.cup`). `this.skill` is who there is to beat, a cup's next or the one
+  picked, and is what everything asks now instead of the setting.
+- The light goes down with it, on High and where no light was picked: the place's own, dusk, night.
+- The cup stands on the roof of the car (`src/game/drift/trophy.js`) through the donuts behind the last results and on that
+  road's set up page from then on. Never while anybody drives.
+- The donuts' smoke had a pen line round its foot: the depth of a puff reached the road where its colour was gone, and the pen
+  drew the corner between the two. Beside a car that is only looked at the depth stops where the colour is still thick
+  (`CarFx.leans`), and the smoke goes up and down the road with it.
+- Went wrong: three tries at that line by lifting, tilting and putting aside the smoke, before the depth was looked at.
+- LATENCY: nothing on Low and Medium. On High a cup's second and third battle cost what Dusk and Night do, unless a light was
+  picked. The smoke's depth pass has one uniform more to compare with.
+
 ## 2026-12-25 Surf, round six: the ski comes for you, a fall is seen by whoever is filming it, and rivals as good at every spot
 
 - **Nobody came for you.** After the ride of your life, or a fall, there was the sea and a card. The ski comes in now
@@ -86396,3 +86424,29 @@ Checked: minigames-check gt, fit and menu all passed; lint:i18n; lint:preload; w
 - "Next on the list" and the lines around racing a lap off the track's list, with a pilot's name kept as typed, are in all nine languages (three patterns added).
 
 Checked: lint:i18n; lint:preload; the lines run through tr() in German and Japanese. Latency: none.
+
+## 2026-12-25 Surf, round seven: a barrel spits, a whale, and a rival who goes past you
+
+Out of "use this time to polish and keep generating improvement lists and doing them". What a player sees:
+
+- **A barrel spits.** Somebody who comes out of one they were in for over 1.1 s has the air of it blow past them in long
+  white lines for half a second, and the view shakes. Round puffs were drawn first and looked like popcorn. The lines
+  are three a go on Low and fourteen elsewhere.
+- **"Deep barrel!" is left up.** "Shutting down!" went over it a picture later: what held it back read `gain`, which is
+  cleared as soon as it is written up. `given` is kept with the words.
+- **A whale**, fourteen metres of it, leaps over the shoulder of the last wave of every other heat while the player is on
+  the rope, and is heard going back in (src/maps/surf/whale.js). The first place it was given, out in front of the wave,
+  was off the side of the picture; it was moved on what a picture showed. A check holds it in the picture at all nine spots.
+- **A phone.** On its side the big words were under the steering circle, and held upright they were over the surfer and
+  the marks were over their head. The words moved, and the lens tilts to keep the head out from under the marks. Very
+  high and very close it can still be behind them for a moment, since the board is kept over the meter first.
+- **A rival who goes past you** is the wave that is shown next, and it says so ("{0} passes you"). It was the best wave of
+  anybody not seen yet, under a table that said somebody else had just gone by.
+
+What went wrong on the way: the first whale check failed at two spots because it asked the stub scene whether the whale
+was visible, and a stub answers yes to anything; it asks the whale now. `nextRival` took a rival with no `seen` on them
+as seen, which stopped check:surf; a number is what says seen now.
+
+Latency: nothing in the input path. The spit goes into the pool of drops that is already drawn. The whale is one draw for
+three and a half seconds on the rope, in the place of the surfers who would be sat out there. The lens on a phone is a few
+sums a picture. Not timed on a GPU.

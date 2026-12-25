@@ -32,6 +32,7 @@
  */
 
 import { CAR_STEP } from '../../car/carmodel.js';
+import { P } from '../../car/drawncar.js';
 import { at, wrapS } from './course.js';
 import { Donut } from './donut.js';
 import { MOST } from './hold.js';
@@ -153,6 +154,8 @@ export class Win {
     const [me, them] = mine ? [this.car, this.other] : [this.other, this.car];
     D.fx.from(0, me.pose, D.drawn.me.body, s, D.dye);
     D.fx.from(1, them.pose, D.drawn.them.body, s, D.theirs);
+    const p = this.car.pose;
+    D.fx.leans(p[P.hx], p[P.hz], p[P.roll], p[P.pitch]);
     D.clock += s * 1000;
     D.fx.frame(D.clock);
   }
@@ -173,6 +176,7 @@ export class Win {
     const me = this.mine ? p : other.pose;
     D.drawn.me.put(me, D.sway);
     D.drawn.them.put(this.mine ? other.pose : p, D.sway);
+    D.crown(D.cupWon);
     D.posts.frame(dt);
     D.paper.frame(dt, D.cams.cam);
     D.tell(me);

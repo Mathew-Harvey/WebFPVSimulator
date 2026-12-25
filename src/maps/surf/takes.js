@@ -325,6 +325,9 @@ export function takeAt(T, brk, k, t, out) {
     out.loose[0] += brk.crestX(k, t);
     out.board = out.loose;
   }
+  /* and no ski on its way to them: whoever was looked at last may have had one,
+   * and it sat under a rival in the middle of their best wave */
+  out.pick = -1;
   out.k = k;
   out.since = t - k * brk.period - T.go;
   /* and where they are about to lean, which their shoulders know already */

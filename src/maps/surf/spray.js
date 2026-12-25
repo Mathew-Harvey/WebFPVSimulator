@@ -265,8 +265,10 @@ uniform vec3 uRun;      /* how fast whoever throws it is going */
 void main() {
   float age = uNow - aFrom.w;
   float k = age / aKind.x;
-  /* a streak of any size is a sheet torn off the rail, and a small one a drop */
-  float sheet = aKind.y > 1.0 && aWay.w > 0.17 ? 1.0 : 0.0;
+  /* a streak of any size is a sheet torn off the rail, and a small one a drop;
+   * and from 2 up it is what a barrel blows out, a long line of it */
+  float blown = step( 2.0, aKind.y );
+  float sheet = aKind.y > 1.0 && aWay.w > 0.17 ? 1.0 - blown : 0.0;
   vS = vec4( fract( aKind.y ), k, 0.1, aKind.y > 1.0 ? 2.0 + sheet : 0.0 );
   vP = corner;
   vW = vec3( 0.0 );
@@ -286,7 +288,7 @@ void main() {
     vec3 way = aWay.xyz * exp( -1.1 * age ) - vec3( 0.0, 8.8 * age, 0.0 ) - uRun;
     vec2 w = vec2( dot( way, cx ), dot( way, cy ) );
     w /= max( 0.01, length( w ) );
-    off = mix( ( cx * w.x + cy * w.y ) * corner.y * size * 2.6 + ( cx * w.y - cy * w.x ) * corner.x * size * 0.42,
+    off = mix( ( cx * w.x + cy * w.y ) * corner.y * size * mix( 2.6, 3.8, blown ) + ( cx * w.y - cy * w.x ) * corner.x * size * mix( 0.42, 0.2, blown ),
       ( cx * w.x + cy * w.y ) * ( corner.y + 0.8 ) * size * 1.25 + ( cx * w.y - cy * w.x ) * corner.x * size * 1.25, sheet );
   } else {
     off = ( cx * corner.x + cy * corner.y ) * size;
@@ -378,7 +380,7 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
     next = (next + 1) % N;
     from.setXYZW(i, x, y, z, t - base);
     way.setXYZW(i, vx, vy, vz, size);
-    kind.setXY(i, life, rnd() * 0.98 + (streak ? 1.01 : 0));
+    kind.setXY(i, life, rnd() * 0.98 + (streak ? 0.01 + Number(streak) : 0));
     last = t;
     from.needsUpdate = true;
     way.needsUpdate = true;

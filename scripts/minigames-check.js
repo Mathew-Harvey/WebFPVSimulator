@@ -4498,6 +4498,14 @@ async function sceneGt() {
     check('the race is a page of manga when it is asked for', await until(`${GR} return Boolean(r.paged && r.paged.ready);`, 20000));
     const page1 = JSON.parse(await ev(`${GR} const c = r.paged.canvas; const x = c.getContext('2d'); const z = c.width / 1080; const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a * z, b * z, w * z, h * z).data; const has = new Set(); for (let i = 0; i < d.length; i += 4 * 97) has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return has.size; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label') });`));
     check('three pictures of it, with the place on them', page1.seen.every((n) => n > 60) && page1.says.includes(`P${res.place}`), JSON.stringify(page1));
+    /* two cars abreast a hand from the wall, all the way round and on both
+     * sides: a panel was once nothing but the wall between them and the lens */
+    const eyes = JSON.parse(await ev(`${GR} return (async () => { const P = await import('/src/game/gt/page.js'); const { wallsOf } = await import('/src/game/gt/race.js'); const C = await import('/src/maps/gtring/course.js'); const R = C.ring(); const walls = wallsOf(); const o = { d: 0 }; let n = 0; const bad = [];
+      for (let i = 0; i < R.n; i += Math.floor(R.n / 40)) for (const side of [0, 1]) { const g = side ? 1 : -1; const d = g * (R.edge[side][i] - 1.4);
+        const put = (e, u) => [R.x[i] - R.hz[i] * e + R.hx[i] * u, R.y[i], R.z[i] + R.hx[i] * e + R.hz[i] * u, R.hx[i], R.hz[i]];
+        for (const [me, them] of [[put(d, 0), put(d - g * 5, 2)], [put(d - g * 5, 0), put(d, 2)]]) for (let k = 0; k < 3; k += 1) { const [e] = P.lensOf(r, k, me, k === 1 ? null : them); n += 1; if (!walls(e[0], e[2], o) || o.d < 0.5) bad.push([i, side, k, o.d.toFixed(1)].join('/')); } }
+      return JSON.stringify({ n, bad }); })();`));
+    check('no lens of a page is the other side of a wall', eyes.n > 200 && eyes.bad.length === 0, `${eyes.bad.length} of ${eyes.n}: ${eyes.bad.slice(0, 8).join(' ')}`);
     await snap(page, 'gt-manga');
     await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
     check('and Back is the results, with their film going on', await until(`${GR} return !r.paged && !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res')) && r.reel.rate > 0;`, 5000));

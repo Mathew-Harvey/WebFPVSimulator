@@ -553,7 +553,7 @@ const BED_COLOUR = `
    * and a step lighter: over sand the whole foot of a barrel was one flat green */
   float pull = mark + 0.6 * grain;
   float ep = soft( pull, 0.003, 0.1 );
-  col *= 1.0 + face * cut( 0.1, clear ) * ( 0.17 * step2( 0.12, pull, ep ) - 0.15 * ( 1.0 - step2( -0.1, pull, ep ) ) );
+  col *= 1.0 + max( face, 0.7 * hand ) * cut( 0.1, clear ) * ( 0.17 * step2( 0.12, pull, ep ) - 0.15 * ( 1.0 - step2( -0.1, pull, ep ) ) );
   /* light run together on the bottom by the waves over it */
   col *= 1.0 + 0.3 * cut( 0.7, m.r ) * cut( 0.4, clear ) * near;
 `;
@@ -650,7 +650,7 @@ void main() {
   vec4 b = wide;
   float face = 0.0;
   float hand = 1.0 - smoothstep( 24.0, 95.0, dist );
-  ${far ? '' : `face = smoothstep( 16.0, 25.0, vU.w ) * ( 1.0 - smoothstep( ${f(C_CREST + 4)}, ${f(C_CREST + 8)}, vU.w ) );
+  ${far ? '' : `face = smoothstep( 16.0, 25.0, vU.w ) * ( 1.0 - smoothstep( ${f(C_CREST + 6.5)}, ${f(C_CREST + 9.5)}, vU.w ) );
   /* the lip once it is thrown, till it is a heap like the rest of it */
   float sheet = smoothstep( ${f(C_TIP - 4)}, ${f(C_TIP - 1)}, vU.w ) * face * ( 1.0 - smoothstep( 1.2, 2.0, vU.z ) );`}
   /* and past where its marks are a pixel wide the slow one is all there is */
@@ -691,7 +691,7 @@ void main() {
    * face and come to a point. In a barrel they are the ribs of light the roof
    * has on it, and count for twice as much, or half the picture is one dark.
    */
-  float t = mix( 0.2 + 0.1 * lit + mark * 0.24 + grain * 0.05,
+  float t = mix( 0.2 + 0.1 * lit + mark * 0.24 + grain * 0.12,
     0.058 + 0.31 * smoothstep( -0.05, 1.0, hi ) + 0.56 * through + 0.08 * lit + mark * ( 0.17 + 0.2 * shade + 0.16 * thin ) + grain * 0.06 + slow * 0.08, face );
   float ew = soft( t, 0.0015, 0.12 );
   vec3 col = mix( uDeep, uNavy, step2( 0.1, t, ew ) );

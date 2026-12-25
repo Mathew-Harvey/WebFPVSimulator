@@ -226,6 +226,7 @@
     "ribbons:selftest": "node scripts/ribbons-selftest.js",
     "check:rounds": "node scripts/rounds-check.js",
     "check:crowd": "node scripts/crowd-check.js",
+    "check:bikesound": "node scripts/bikesound-check.js",
     "check:loud": "node scripts/loud-check.js",
     "check:monkey": "node scripts/ride-monkey.js",
     "check:pagemonkey": "node scripts/page-monkey.js",

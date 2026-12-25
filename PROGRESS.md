@@ -84833,6 +84833,8 @@ LATENCY: no draw more. The crowd is up to four recorded loops on the audio's own
 
 ## 2026-12-25, 03:10Z: bikes: riders who read the track, and the run of somebody on the list to ride against
 
+## 2026-12-25, 02:15Z: bikes: riders who read the track, and the run of somebody on the list to ride against
+
 The owner, 2026-12-25 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports". The bikes' share was the riders you film, ghosts
 from the list, and the bike's own sound, which comes next.
 
@@ -84884,3 +84886,41 @@ film, ride, downhill, ridetrack and rideloads, together-shots downhill and check
 lint:quality 79 of 79. Two of the game's checks had asked for a ghost of a run that was put down just above the finish line; that is no whole run and
 is no ghost any more, so they make a whole one. The board: npm test with Postgres, all passed. `npm run verify` was not run, and nobody has
 ridden it.
+
+## 2026-12-25, 02:34Z: bikes: the bike's own sound, from recordings of real ones
+
+The owner's list for the day, its first line: sound, "like a real race". The people were done on the 24th from recordings. The bike was one band of
+noise a surface, with a click for a freewheel.
+
+WHAT A BIKE SOUNDS OF, off nineteen free recordings, all measured (levels by octave, how much of the loudness beats at 2 to 100 a second, how far
+the peaks stand over the level): a tyre is thousands of small knocks and not a hiss, its middle at 1.5 to 2.5 kHz with peaks 23 to 39 dB over it,
+where ours was a smooth band under 800 Hz. A hub's clicks are at 8 to 12 kHz and come as fast as the teeth go by, 48 to a turn, 250 a second at
+race speed, which is a buzz: ours was a click at 3.9 kHz and never more than 38 a second. A bike in the air has no tyre at all. A chain is thrown
+when the springs are.
+
+NOW: `assets/bike/ride.mp3`, 258 KB, seven CC0 recordings cut by `scripts/bike-sound.py` (NOTICE), fetched when the first ride is set up. Three tyres
+mixed by the ground, quicker and higher with speed, level by about the 1.4 power of it; a held wheel as far as the back slides; the disc in its pads;
+a hub in three speeds that is still while the drawn cranks turn; a chain and a knock when a drawn spring goes in fast. Until the file is in, or
+without it, the noise stands in. Levels are sent only when they have moved, where every one was sent thirty times a second before.
+
+A rider's legs no longer go round faster than legs do, 110 a minute, and stop at 13 m/s: a rider holding the pedal down on Assisted pedalled all the way
+down the hill, at 160 a minute at the bottom. That is drawing and sound only, the push is what it was.
+
+The cheering was louder than the bike for most of a run at Kaiserhang, one crowd after another. It falls away sooner now and is 2 dB down; bells and
+hooters are where they were.
+
+MEASURED over whole rides, before and now: how much of the loudness beats at 20 to 100 a second 17 in a hundred and 31 (real gravel: 40 to 55); in the
+air 23 dB under the ground before, which was nearly silence, and 6 to 12 now, the hub; the slope with speed 9 dB for twice the speed.
+Loudness beside a hovering quad: 7 to 9 dB over, inside check:loud's 2 to 10.
+
+`npm run check:bikesound` is new, 13 checks: the tyre stops in the air, the hub ticks at the teeth's own rate and is still under power, every ground
+is its own, a cut in a film throws no chain, and a ride goes on without the file. Its first run found the hub drowning the jump's silence and soft
+earth as sharp as rock.
+
+WHAT WENT WRONG: the first test for the loops compared the end and the beginning of a hub sample by sample and failed on every one: a click coded twice is
+never twice the same. It asks now for no step bigger than the piece's own level, which is what an ear would get.
+
+Sources and what each is are in NOTICE. Nobody has listened to any of this.
+
+LATENCY: nothing on the way from hand to picture. Eight buffers going round on the audio's own thread where four noises did; the script sends fewer
+levels than before. The file is decoded off the main thread.

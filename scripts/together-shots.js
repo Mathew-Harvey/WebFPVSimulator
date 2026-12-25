@@ -4691,6 +4691,9 @@ async function sceneDownhill() {
     await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
     await landsIn(page);
     check('the friend on a bike is drawn on one, and not as a quad', await page.until(`${DH}.bikes.guests.some((g) => g.on && g.name === 'Kite Runner')`, 30000).then(() => true, () => false));
+    /* waited for, here and below: a page beside two others can take seconds
+     * over a frame, and what is asked is that it comes, not that it is quick */
+    await page.until(`${DH}.bikes.guests[0].dist > 0.5`, 20000).catch(() => {});
     const wheels = await page.evaluate(`JSON.stringify((() => { const b = ${DH}.bikes; const g = b.guests[0]; return { on: b.bikes[g.k].on, seen: b.bikes[g.k].mesh.visible, y: g.y, vx: g.vx, vz: g.vz, dist: g.dist }; })())`);
     check('standing on the course with their wheels rolling', JSON.parse(wheels).seen && JSON.parse(wheels).dist > 0.5, wheels);
     check('and the page\'s judge has them as a subject', await page.until(`(() => { const g = window.__dogfight && window.__dogfight(); if (!g || !g.pen) return false; const p = g.pen.poses(); return g.film.cars.some((c) => c.friend && p[c.slot] && p[c.slot].on); })()`, 60000).then(() => true, () => false));
@@ -4703,7 +4706,8 @@ async function sceneDownhill() {
     hands = 'film';
     await page.tap('KeyB');
     check('B puts the page on a bike', await page.until(`Boolean(${R})`, 30000).then(() => true, () => false));
-    check('and the friend hears a bike', await until(() => hearing() && (me.ride & 0x20) === 0x20, 10000));
+    check('and the friend hears a bike', await until(() => hearing() && (me.ride & 0x20) === 0x20, 40000));
+    await until(() => Math.abs(me.py - course.rideH(0.5)) < 1.5, 20000);
     check('the page\'s own quad is no longer said', Math.abs(me.py - course.rideH(0.5)) < 1.5, `${me.py.toFixed(2)} by ${course.rideH(0.5).toFixed(2)}`);
     check('the friend is a camera on the ride', await page.until(`${R}.live().some((f) => f.name === 'Kite Runner' && !f.bot)`, 10000).then(() => true, () => false));
     await shot('at-the-gate');
@@ -4717,11 +4721,11 @@ async function sceneDownhill() {
     await page.until(`${R}.model.s > 60`, 90000).catch(() => {});
     await shot('behind');
     await page.tap('KeyV');
-    check('V is the friend\'s camera, from behind the rider', await page.evaluate(`${R}.camMode`) === 'friend');
+    check('V is the friend\'s camera, from behind the rider', await page.until(`${R}.camMode === 'friend'`, 10000).then(() => true, () => false));
     await wait(1200);
     await shot('friends-camera');
     await page.tap('KeyV');
-    check('and once more the helmet', await page.evaluate(`${R}.camMode`) === 'helmet');
+    check('and once more the helmet', await page.until(`${R}.camMode === 'helmet'`, 10000).then(() => true, () => false));
     await page.until(`${R}.model.s > 110`, 90000).catch(() => {});
     const took = await page.evaluate(`JSON.stringify((() => { const t = ${R}.take; return { n: t.length, f: t.filter((q) => q.f).length, s: ${R}.model.s }; })())`);
     check('the run keeps what the friend\'s camera saw', JSON.parse(took).f > JSON.parse(took).n / 3, took);

@@ -88500,3 +88500,43 @@ failed four rides that had nothing wrong with them. They were ridden again and p
 
 Latency: no change. A search of the gaps (seven at the most) on the one step that a wheel comes down, and nothing in
 the frame.
+
+## 2026-12-25, the room check for two riders waits for what it asks after
+
+`together-shots downhill` failed in a crowd twice, on different lines each time (V is the friend's camera; the friend's
+wheels rolling, the friend hears a bike), and passed alone. Each of them read a page once, right after a press or an
+arrival, and a page beside two others here takes seconds over a frame. They wait for the thing now, up to a limit, so one
+that never comes still fails. No game code. Latency: none.
+
+## 2026-12-25, surf round nineteen: small screens, and a room's awkward moments
+
+Faults only. Found and mended, each with a check that was run on the old tree and fails there:
+
+- In a window 761 to 900 wide the word for the next wave lay on the corner of the marks. It stands in the corner, and the
+  marks stand over it.
+- On a phone 667 or 740 wide, held sideways, the names on the marks between waves were a letter each or were cut, beside a
+  wide slip ("Kaia's best wave"). The columns of figures are as wide as a figure now, and the names have what is left.
+- On the results of the same phone the fourth of four, who may be the player, was half under Add your flag and Post.
+- On the loading page of all four games "Step 2 of 3" was written over the end of a tip two lines long, on a phone held
+  upright. It has a line of its own under the tip on anything up to 820 wide (`src/ui/ridecover.js`).
+- On the smallest phones (320 by 568, which is also what a newer one set to show everything bigger is wide, and 568 by
+  320) Pop lay on the speed, Stall on the meter and the lesson on the score. What is on the wave and its pages are a sixth
+  smaller there and nowhere else.
+- When the first thing there was to see was somebody coming off (a page over a film that opens on a fall, straight from
+  the surfer's own eyes) the lens was no place at all, and the picture was empty until they were up. `ride-monkey` found it
+  at Banshee Head on seed 202. How far the lens is kept over the heaps is set with the rest of a cut now, and check:surf
+  has such a fall at every spot.
+
+Looked at and nothing found: two whole heats from the title page on a phone each way up, with the World list, the manga
+page and the film between them; whole heats at 3840 by 2160, 3440 by 1440, 2560 by 1440, 2560 by 1080, 1024 by 768, 900 by
+1440 and on a tablet; and a room of three on the page a stranger has: a round that starts while Set up is open, the host
+stopping and starting it in the middle of a wave, the friend whose camera is being looked through leaving, then the host
+leaving. The heat starts over when it should, goes on when it should, and ends alone with the right marks.
+
+Seen and left alone: for a fifth of a second the lens goes through white water behind a rival who has come out of a wave
+(it is eased through on purpose, where a cut was worse); and on a phone 568 by 320 the page to pick a wave runs off the
+right, which is the menus' page and not this one's.
+
+What went wrong: the check for the loading page passed on the old tree at first, because it put the class on and not the
+page's own styles, which come and go with it. It asks `dressLoading` for the page now.
+Latency: style sheet only, nothing in a frame.

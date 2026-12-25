@@ -10,6 +10,9 @@
 # is five values: its name, which `where` it is in, latitude and longitude in
 # thousandths of a degree from the square's corner, and its size, 0 to 7.
 #
+# names/ has the same towns again by the first two letters of their names,
+# with whole degrees, so typing three letters fetches one small file.
+#
 # This file is part of WebFPVSimulator.
 #
 # WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -25,7 +28,7 @@
 # You should have received a copy of the GNU General Public License
 # along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
 import json, sys, os
-import csv, json, os, sys
+import csv, json, os, sys, unicodedata
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "towns")
 SIZES = [1000, 5000, 15000, 50000, 200000, 1000000, 5000000]
@@ -51,4 +54,17 @@ for r in rows:
 for (a, b), some in squares.items():
     write(f"{a}_{b}", some, a * 10 - 90, b * 10 - 180)
 write("big", [r for r in rows if r[0] >= BIG], 0, 0, squares=sorted(f"{a}_{b}" for a, b in squares))
+
+def first(name):
+    """The first two letters, as src/world/towns.js reads them off a name."""
+    flat = "".join(c for c in unicodedata.normalize("NFD", name) if not 0x300 <= ord(c) <= 0x36F).lower()
+    return "".join(c if "a" <= c <= "z" else "_" for c in flat[:2].ljust(2))
+
+os.makedirs(os.path.join(OUT, "names"), exist_ok=True)
+letters = {}
+for r in rows:
+    letters.setdefault(first(r[1]), []).append(r)
+for k, some in letters.items():
+    write(f"names/{k}", some, 0, 0)
+print(len(letters), "files of names")
 print(len(rows), "towns in", len(squares), "squares")

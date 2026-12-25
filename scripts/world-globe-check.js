@@ -112,8 +112,15 @@ say('a click finds the town it is on, on every side of the world', [
   ...await near('Mandurah', -32.529, 115.723), ...await near('Reykjavík', 64.135, -21.895),
   ...await near('Ushuaia', -54.811, -68.316), ...await near('Quito', -0.23, -78.525)]);
 say('a town is listed once', [...towns.here()].map((t) => `${t.name} ${t.lat} ${t.lon} ${t.where}`).filter((t, i, all) => i && t === all[i - 1]).slice(0, 5));
-say('typing finds a town without its accents, by its start, with its region', [
-  ['reykjav', 'Reykjavík'], ['sao pau', 'São Paulo'], ['mandurah, west', 'Mandurah']].filter(([q, name]) => (towns.find(q, 3)[0] || {}).name !== name).map(([q]) => q));
+const typed = [];
+for (const [q, name] of [['reykjav', 'Reykjavík'], ['sao pau', 'São Paulo'], ['mandurah, west', 'Mandurah'], ['rockingham, w', 'Rockingham'], ['ålesund', 'Ålesund']]) {
+  const fresh = new Towns();
+  await fresh.called(q);
+  if ((fresh.find(q, 3)[0] || {}).name !== name) {
+    typed.push(q);
+  }
+}
+say('typing finds a town, large or small, without its accents, by its start, with its region', typed);
 
 console.log(failed ? `${failed} failed` : `all pass, ${homes.length} homes`);
 process.exit(failed ? 1 : 0);

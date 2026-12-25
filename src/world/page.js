@@ -309,7 +309,7 @@ async function start() {
   /* THE CARD. */
   const card = $('#card');
   let searched = false;
-  const creditOf = () => ['Map data: Natural Earth.', towns.known ? 'Towns: GeoNames.' : '', searched ? 'Search: © OpenStreetMap contributors.' : ''].filter(Boolean).join(' ');
+  const creditOf = () => ['Map data: Natural Earth.', towns.known || towns.names.size ? 'Towns: GeoNames.' : '', searched ? 'Search: © OpenStreetMap contributors.' : ''].filter(Boolean).join(' ');
   function pick(pin) {
     if (chosen) {
       chosen.b.classList.remove('on');
@@ -530,11 +530,15 @@ async function start() {
     found.replaceChildren();
     stick(asPlace(t));
   }));
-  const offer = () => found.replaceChildren(...rowsOf(ours()), ...famous(), ...named());
+  const offer = () => {
+    found.replaceChildren(...rowsOf(ours()), ...famous(), ...named());
+    $('#credit').textContent = creditOf();
+  };
   ask.addEventListener('input', () => {
     offer();
-    if (!towns.known && ask.value.trim().length > 1) {
-      towns.world().then((ok) => ok && ask.value && !diving && !chosen && offer());
+    if (ask.value.trim().length > 1) {
+      const words = ask.value;
+      towns.called(words).then((ok) => ok && ask.value === words && !diving && document.activeElement === ask && offer());
     }
     if (!asked && ask.value.trim().length > 2) {
       askPilots().then(() => ask.value && !diving && !chosen && offer());

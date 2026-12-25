@@ -80085,3 +80085,12 @@ rainforest, the primids the red sea , hawaii".
 - Cost on Medium over North Quay: 105 thousand triangles and 26 calls. Flown at 25 m/s on Low there and on High in
   Rotterdam: nothing late, nothing starved, ticks 0.4 and 0.7 ms at the 99th.
 - Checks run: check:live (four new lines), check:earth, lint:preload, all pass.
+
+### 25 December, night: the way in at the size of a phone
+
+- Title page, globe, a town typed, its card, the quad page and the first seconds of flight, by touch at 844 by 390 and
+  390 by 844. All of it works. Mended on the way: "Rocking" offered nothing, because only towns over 100,000 were known
+  before Find was pressed, so every town is now listed by its first two letters too (`assets/towns/names`, 9 MB in 537
+  files, one of them fetched at a time: usually 5 to 90 KB zipped, "sa" 211); and the map credit lay over the buttons of
+  the quad page, so it is under every menu now, and clear of the words over an upright phone.
+- Checks run: check:world-globe, check:live, lint:preload, lint:boot, lint:i18n, all pass. No real phone has been tried.

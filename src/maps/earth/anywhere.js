@@ -55,8 +55,14 @@ function creditLine() {
   const p = document.createElement('p');
   p.id = 'earthCredit';
   p.textContent = CREDIT;
-  p.style.cssText = 'position:fixed;right:10px;bottom:6px;margin:0;z-index:3;font:600 10.5px/1.2 system-ui,sans-serif;color:#f3ead4;text-shadow:0 0 3px #141226,0 0 3px #141226;pointer-events:none';
-  document.body.append(p);
+  p.style.cssText = 'position:fixed;right:10px;bottom:6px;margin:0;font:600 10.5px/1.2 system-ui,sans-serif;color:#f3ead4;text-shadow:0 0 3px #141226,0 0 3px #141226;pointer-events:none';
+  /* on the picture and under every menu */
+  const view = document.getElementById('view');
+  if (view) {
+    view.after(p);
+  } else {
+    document.body.append(p);
+  }
   return p;
 }
 

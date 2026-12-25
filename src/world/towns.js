@@ -4,8 +4,9 @@
  * scripts/world-towns.py writes the files: big.json has the largest towns in
  * the world and the names of the squares, and each ten degree square has all
  * of its own. Nothing is fetched until the globe page asks. A square that is
- * here answers for its ground, and the big list answers for the rest. The
- * list is GeoNames' (CC BY 4.0).
+ * here answers for its ground, and the big list answers for the rest. names/
+ * has them all again by their first two letters, for typing. The list is
+ * GeoNames' (CC BY 4.0).
  *
  * This file is part of WebFPVSimulator.
  *
@@ -26,6 +27,8 @@
 const FROM = new URL('../../assets/towns/', import.meta.url);
 const RAD = Math.PI / 180;
 const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/* the first two letters, as scripts/world-towns.py names its files */
+const lettersOf = (words) => plain(words.trim()).slice(0, 2).padEnd(2).replace(/[^a-z]/g, '_');
 const squareOf = (lat, lon) => `${Math.min(17, Math.floor((lat + 90) / 10))}_${Math.floor(((((lon + 180) % 360) + 360) % 360) / 10)}`;
 
 async function read(name) {
@@ -51,6 +54,21 @@ export class Towns {
     this.big = [];
     this.known = null;
     this.asked = new Map();
+    this.names = new Map();
+  }
+
+  /* Every town whose name starts as `words` does. Two letters that start no
+   * town have no file, which is an answer too. */
+  called(words) {
+    const k = lettersOf(words);
+    return this.once(`names/${k}`, async () => {
+      this.names.set(k, await read(`names/${k}`).then((d) => unpack(d, 0, 0), (err) => {
+        if (/404/.test(err.message)) {
+          return [];
+        }
+        throw err;
+      }));
+    });
   }
 
   /* One file, once. A failure is forgotten, so the next look asks again. */
@@ -122,7 +140,7 @@ export class Towns {
   find(words, many) {
     const [q, ...rest] = plain(words).split(',').map((w) => w.trim());
     const hits = [];
-    for (const t of q ? this.here() : []) {
+    for (const t of q ? this.names.get(lettersOf(q)) || this.here() : []) {
       t.plain ||= plain(t.name);
       const at = t.plain.indexOf(q);
       if ((at === 0 || (at > 0 && t.plain[at - 1] === ' ')) && rest.every((w) => plain(t.where).includes(w))) {

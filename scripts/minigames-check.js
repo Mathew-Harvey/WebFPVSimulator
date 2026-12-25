@@ -5825,7 +5825,9 @@ async function sceneGtTouch() {
       await touch('touchEnd', []);
       await ev(`${GR} r.prefs.rivals = 9; r.prefs.level = 0; r.start(false); r.laps = 1; r.race.laps = 1; window.__stopAt = null; await window.__lapAt(200, 0.93); return 1;`);
       await until("return Boolean(document.querySelector('.gt-res'))", 5000);
+      /* (once it has popped in: on its way it is a little off its place) */
       await sleep(300);
+      await until("return document.querySelector('.gt .gs').getAnimations().every((a) => a.playState !== 'running');", 5000);
       const f = await fits();
       await snap(page, `gt-touch-results-${w}`);
       check('the results are on the glass too', f.on && f.scroll && !f.small, JSON.stringify(f));

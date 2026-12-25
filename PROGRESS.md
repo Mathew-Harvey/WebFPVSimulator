@@ -86686,3 +86686,9 @@ leaderboard says "Wave", as its track page does.
 Checked: minigames-check achievements all passed, with two new phone checks
 that fail on the old code (247 to 1117 of 844). Not flown.
 Latency: none (two menu style rules).
+
+### 2026-12-25 10:57Z, release thread: the GT results on a phone, measured where they stop
+
+gttouch failed once in a crowd: the results hung 5 px off an 844 by 390 glass, 33 37 603 395, which is the sheet on its
+way in. Alone it lies at 15 5 621 385, on the glass. The check waits for the pop in to end before it measures. Latency:
+none, a check.

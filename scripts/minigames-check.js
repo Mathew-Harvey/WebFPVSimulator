@@ -2174,6 +2174,16 @@ async function sceneOverPause() {
       const up = await until("return Boolean(document.querySelector('.ct'));", 15000).catch(() => false);
       if (up) {
         check('while the page is up the pause has let go of it', await ev('return window.__ui.overPage === true;'));
+        await sleep(600);
+        const tap = async (i) => {
+          await ev(`window.__pad.buttons[${i}] = { pressed: true, value: 1 }; window.__pad.timestamp += 1; return 1;`);
+          await sleep(600);
+          await ev(`window.__pad.buttons[${i}] = { pressed: false, value: 0 }; window.__pad.timestamp += 1; return 1;`);
+          await sleep(600);
+        };
+        await tap(13);
+        await tap(13);
+        check('and the pad walks the page itself', await ev("return Boolean(document.querySelector('.ct .is-pad'));"));
       }
       await ev("window.__ui.onRide('stop'); return 1;");
       await sleep(600);

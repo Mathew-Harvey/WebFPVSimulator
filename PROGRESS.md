@@ -88092,3 +88092,11 @@ room for, past an edge or under a tag, is set smaller until it has (src/ui/track
 `ride-monkey --end=1` runs each game to its results first, but Kamome Wharf and Ekimae were not in its list and were
 handed the surf game's driver, so it came to their results by luck or not at all (the same seed passed and then failed).
 They are drift's now. Checked: both, and Kirigaoka and Yamagiri, all passed. Latency: none, a tool.
+
+## 2026-12-25, a pad can walk a game's Controls from its pause
+
+Opened from the pause of any of the four games, the Controls page could be left with a held B and nothing else: the D-pad
+moved no light, because the menu's poll stood down for the page over it and nothing else read the pad for that page's row.
+The menu's poll now walks that row while such a page is up (src/ui/ui.js, pollPad; the same for GT's Best laps). Checks:
+minigames-check overpause, a new line that fails before and passes after; seen on GT and surf, B back to the pause and B
+again to the game. Latency: none, the row is polled only while that page is over the pause.

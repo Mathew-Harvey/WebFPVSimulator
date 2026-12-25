@@ -2170,19 +2170,45 @@ console.log('how it is drawn');
    * second before to half a second after is asked whether they are in it, over
    * the card, with no water between.
    */
+  let hidden = 0;
+  let shownFor = 0;
+  let deep = 0;
+  let deepFor = 0;
+  /* (and there they were stood through the roof of it: 281 pictures of 303) */
+  let inThere = 0;
+  let inRoof = 0;
+  const eyes = [0, 0, 0];
+  const blind = [];
   let offs = 0;
   let sawIt = 0;
   let skied = 0;
   const missed = [];
   for (const id of ['surf', ...Object.keys(SPOTS)]) {
     const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+    /* a dozen who cannot surf it, for the falls, and the three of a heat with
+     * somebody who can, for the barrels */
+    const takes = [];
     for (let n = 0; n < 12; n += 1) {
-      const k = n % 6;
-      const go = rideSteps(B, k, k, 0.05, 60 + n, 1);
+      const go = rideSteps(B, n % 6, n % 6, 0.05, 60 + n, 1);
       let got = go.next();
       while (!got.done) got = go.next();
-      const take = got.value;
-      if (take.made) continue;
+      if (!got.value.made) takes.push([n % 6, got.value]);
+    }
+    for (const [i, who] of [[0, 2, 4], [1, 3, 5]].entries()) {
+      const F = new Field(B, who, 6, RIVALS, 7 + i);
+      for (let n = 1; n <= 3; n += 1) while (!F.learn(n, [6, 6, 6].slice(0, n - 1)));
+      for (const r of F.all) takes.push(...r.rides.map((take) => [take.k, take]));
+    }
+    /* AND TWO IN THERE AS DEEP AS THERE IS, at the spot whose wall leans out over
+     * them, counted by themselves: the wave shuts on both, so there is white at
+     * the end of either and it is what comes before it that is asked for */
+    for (const [who, each, seed, by, k] of id === 'surffog' ? [[[3, 5, 0], 2, 3, 0, 1], [[1, 3, 4], 4, 7, 1, 3]] : []) {
+      const F = new Field(B, who, each, RIVALS, seed);
+      for (let n = 1; n <= 3; n += 1) while (!F.learn(n, [each, each, each].slice(0, n - 1)));
+      const take = F.all.find((r) => r.who === by).rides.find((r) => r.k === k);
+      takes.push([k, take, true]);
+    }
+    for (const [k, take, far] of takes) {
       let t = 0;
       const sea = { brk: B, spray: null, now: () => t, eye: null };
       const people = buildSurfers(sea, true);
@@ -2197,11 +2223,38 @@ console.log('how it is drawn');
       G.showRival();
       let all = 0;
       let ok = 0;
+      let shut = 0;
+      let most = 0;
       for (let i = 0; i < 900 && !G.done; i += 1) {
         G.playRival(1 / 60, { drive: 0, pop: false });
         t = G.t;
         skied += people.self.pick >= 0 && !G.done ? 1 : 0;
-        const since = G.t - G.rival.falls;
+        const since = G.t - (G.rival.falls || 1e9);
+        if (since < 0) {
+          /* AND BEFORE THAT, their best few seconds: the lens was outside of the
+           * curtain of the barrel they were in, and that was two seconds of
+           * white with a mark of 6.1 on it (Foghorn Ledge, 2026-12-25) */
+          const S = people.self;
+          let water = 0;
+          for (let j = 1; j < 40; j += 1) {
+            water += B.depth(...[S.x + S.nx * 0.9, S.y + S.ny * 0.9, S.z + S.nz * 0.9].map((q, h) => G.cam[h] + ((q - G.cam[h]) * j) / 41), t).wet ? 1 : 0;
+          }
+          if (far) {
+            deepFor += 1;
+            deep += water ? 1 : 0;
+            if (S.tube) {
+              people.frame(t);
+              people.eyes(eyes);
+              inThere += 1;
+              inRoof += B.depth(S.x + eyes[0], S.y + eyes[1], S.z + eyes[2], t).wet ? 1 : 0;
+            }
+            continue;
+          }
+          shownFor += 1;
+          hidden += water ? 1 : 0;
+          shut = water ? shut + 1 : 0;
+          most = Math.max(most, shut);
+        }
         if (since > -1 && since < 0.5) {
           const S = people.self;
           const { cam } = G;
@@ -2216,12 +2269,17 @@ console.log('how it is drawn');
         }
       }
       people.dispose();
+      if (most > 45) blind.push(`${id} ${k + 1}: ${(most / 60).toFixed(1)} s`);
+      if (take.made || far) continue;
       offs += 1;
       sawIt += all > 60 && ok > 0.7 * all ? 1 : 0;
       if (!(all > 60 && ok > 0.7 * all)) missed.push(`${id} ${k + 1}: ${ok} of ${all}`);
     }
   }
   check('a rival who comes off is seen to', offs > 10 && sawIt > 0.85 * offs, `${sawIt} of ${offs}${missed.length ? `, not ${missed.join(', ')}` : ''}`);
+  check('and is seen through what they did before that, barrels and all', shownFor > 5000 && hidden < 0.05 * shownFor && blind.length < 4, `behind water in ${hidden} of ${shownFor} pictures${blind.length ? `, longest ${blind.join(', ')}` : ''}`);
+  check('and the deepest of them until the wave shuts on them', deepFor > 250 && deep < 0.4 * deepFor, `behind water in ${deep} of ${deepFor} pictures`);
+  check('and whoever is as far in as that lies out from the wall, under its roof', inThere > 250 && inRoof < 0.5 * inThere, `their head in the water in ${inRoof} of ${inThere} pictures`);
   check('and no ski comes for them in the middle of it', offs > 10 && !skied, `${skied} pictures of one`);
   check('the board is on the water, the whole length of it', at(gaps[1], 0.5) < 5 && at(gaps[0], 0.5) < 5 && at(gaps[2], 0.5) < 5.5 && Math.max(at(gaps[0], 0.9), at(gaps[2], 0.9)) < 9, `${gaps.map((g) => `${at(g, 0.5).toFixed(1)} (${at(g, 0.9).toFixed(1)})`).join(', ')} cm of nose, feet and tail, and nine pictures in ten`);
 
@@ -2515,6 +2573,11 @@ console.log('how it is drawn');
   let from = '';
   let under = 0;
   let looks = 0;
+  /* and in a barrel, how many pictures there are of them with their own head in
+   * the wall of it, which goes on round over them */
+  let inside = 0;
+  let roofed = 0;
+  const head = [0, 0, 0];
   for (const id of ['surf', ...Object.keys(SPOTS)]) {
     const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
     for (let k = 0; k < 6; k += 1) {
@@ -2534,11 +2597,18 @@ console.log('how it is drawn');
           looks += 1;
           under += B.depth(cam[0], cam[1], cam[2], t).wet ? 1 : 0;
         }
+        const S = G.people.self;
+        if (S.tube && m.state === 'ride') {
+          G.people.eyes(head);
+          inside += 1;
+          roofed += B.depth(S.x + head[0], S.y + head[1], S.z + head[2], t).wet ? 1 : 0;
+        }
         return m.state === 'down' || m.state === 'out';
       }, 'board');
     }
   }
   check('and from on the board the picture goes round no faster than a head does', round > 1 && round < 12, `${round.toFixed(1)} degrees in a picture at the most, at ${from}`);
+  check('and whoever is in a barrel has their head in it and not in its roof', inside > 1000 && roofed < 0.01 * inside, `in the water in ${roofed} of ${inside} pictures`);
   check('nor are their eyes in the wall they lean on', looks > 5000 && under < 0.01 * looks, `${under} of ${looks} pictures`);
 
   /*

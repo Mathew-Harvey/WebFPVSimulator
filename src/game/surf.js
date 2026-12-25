@@ -334,6 +334,16 @@ const UNDER = 0.26;
 const OVER_METER = 0.34;
 /* A rival's best wave, between two of the player's: how long, s. */
 const RIVAL_S = 5;
+/* where a lens fits in a barrel in front of whoever is in it, off them: out from
+ * the wave, up, and on down the line; the one with the most to see first, and
+ * under them last, for somebody high on a wall that leans out over them, m */
+const IN_THERE = [
+  [2.4, 0.55, 7], [1.6, 0.55, 7], [2.4, 0.55, 5.2], [1.6, 0.5, 5.2], [0.8, 0.5, 5.2],
+  [2.4, 0.5, 4], [1.6, 0.5, 4], [0.8, 0.45, 4], [0.1, 0.45, 5.2], [0.1, 0.4, 4],
+  [3, 0.4, 3], [2, 0.4, 3], [0.8, 0.4, 3], [0.1, 0.4, 3],
+  [3.2, -0.6, 5], [2, -0.6, 5], [3.2, -0.8, 3.4], [2, -0.8, 3.4], [1, -0.8, 3.4],
+  [3.2, -1.6, 4], [2, -1.6, 4], [3.2, -1.8, 2.6], [2, -1.6, 2.6], [1.2, -1.2, 2.6], [2.4, -0.4, 2.2], [1.4, -0.3, 2.2],
+];
 /* And one they came off: what there is before it and after it, s of the sea's
  * own time, and the moment itself let run slowly, from a little before they go
  * to where they have hit. */
@@ -1932,12 +1942,81 @@ export class Surf {
     cam[1] += (3 + 0.45 * this.at.brk.size.h) * this.sunk;
     cam[2] += 4 * this.sunk * this.at.brk.dir;
     this.dry(cam, S, false, cut ? -1 : dt);
+    const into = this.within(S, cam, cut ? -1 : dt);
     cam[3] = S.x;
     /* above the card that says who it is, where there is one */
     const w = fell > 0 ? 0.3 * Math.min(1, fell / 0.5) : 0;
     cam[4] = S.y * (0.7 + w) + this.off[1] * (0.3 - w) + (this.state === 'rival' ? -1.8 : 1.4);
     cam[5] = S.z - this.at.brk.dir;
-    this.fov = 48;
+    /* (in there it is their middle, over the card) */
+    cam[4] += (S.y + S.ny * 0.9 + (this.state === 'rival' ? -0.5 : 0.1) - cam[4]) * into;
+    this.fov = 48 + 20 * into;
+  }
+
+  /*
+   * IN THERE WITH THEM. The mouth of a barrel is where it is looked into from,
+   * and somebody four metres inside of one is behind the curtain from there: the
+   * best wave of a heat, a six second barrel, was two seconds of white water
+   * with a mark on it (Foghorn Ledge, 2026-12-25). So while there is water in
+   * the way the lens is in under the lip in front of them, wherever of these
+   * there is room for it and nothing between, and it is out again as they are.
+   * How much of the way in it is comes back, 0 to 1.
+   */
+  within(S, cam, dt) {
+    const cut = dt < 0;
+    const I = this.inn || (this.inn = { k: 0, to: -1, blind: 0, ask: -1, at: [0, 0, 0] });
+    if (cut) {
+      I.k = 0;
+      I.to = -1;
+      I.blind = 0;
+    }
+    const sees = (x, y, z, room) => {
+      const B = this.at.brk;
+      if (room && (B.depth(x, y - 0.2, z, this.t).wet || B.depth(x, y + 0.2, z, this.t).wet)) {
+        return false;
+      }
+      const dx = S.x + S.nx * 0.9 - x;
+      const dy = S.y + S.ny * 0.9 - y;
+      const dz = S.z + S.nz * 0.9 - z;
+      for (let j = 1; j < 11; j += 1) {
+        if (B.depth(x + (dx * j) / 11.5, y + (dy * j) / 11.5, z + (dz * j) / 11.5, this.t).wet) {
+          return false;
+        }
+      }
+      return true;
+    };
+    const { dir } = this.at.brk;
+    const at = (q) => sees(S.x + q[0], S.y + q[1], S.z + q[2] * dir, true);
+    if (S.tube) {
+      I.blind = sees(cam[0], cam[1], cam[2], false) ? Math.max(0, I.blind - Math.abs(dt)) : I.blind + (cut ? 1 : dt);
+      if (I.blind > 0.08 && !(I.to >= 0 && at(IN_THERE[I.to]))) {
+        /* (a few of them a picture, for they are asked of the sea; and where
+         * there is none it stays where it was: the lip is down) */
+        for (let n = cut ? IN_THERE.length : 5; n > 0; n -= 1) {
+          I.ask = (I.ask + 1) % IN_THERE.length;
+          if (at(IN_THERE[I.ask])) {
+            I.to = I.ask;
+            I.ask = -1;
+            break;
+          }
+        }
+      }
+    }
+    const want = S.tube && I.to >= 0 && I.blind > 0 ? 1 : 0;
+    if (I.to >= 0) {
+      const q = IN_THERE[I.to];
+      const by = cut || I.k < 0.01 ? 1 : 1 - Math.exp(-dt * 5);
+      for (let i = 0; i < 3; i += 1) {
+        I.at[i] += (q[i] - I.at[i]) * by;
+      }
+    }
+    I.k = cut ? want : I.k + (want - I.k) * (1 - Math.exp(-dt * (want ? 9 : 3.5)));
+    if (I.k > 0.002) {
+      cam[0] += (S.x + I.at[0] - cam[0]) * I.k;
+      cam[1] += (S.y + I.at[1] - cam[1]) * I.k;
+      cam[2] += (S.z + I.at[2] * dir - cam[2]) * I.k;
+    }
+    return I.k;
   }
 
   /* ---------------------------------------------------------------- */

@@ -85909,3 +85909,32 @@ And in the same round, four that the release thread sent:
   before at the four hills looked at).
 
 Latency: a dozen sines a rider a frame, no draw. By reading, not timed.
+
+## 2026-12-25, the bikes, round 8 of Christmas Day: lines under the dust, and a friend's hands
+
+- **Black lines right across the trail on a landing**, thin and dotted, one a
+  bump, on the eight real hills at Medium and High. The pen leaves out the
+  small crests of a trail by a number the dirt writes in the picture's alpha
+  (`DIRT_CODE`, light.js), and a puff of dust over it takes its share of that
+  number, so under every cloud the ground was dirt no more. It goes by "dirt's
+  number or less, and somewhere neither dirt's nor grass's" there now. Found
+  by looking at one landing twice as big, and then by taking the hill's parts
+  off one kind at a time until the lines went.
+- **A friend in a room sees a hand or a foot come off.** In the air and down
+  at once is nobody's bike, so the two bits that were sent already say it, and
+  the friend's own page works out which from how far over the bike is. Not a
+  byte more, and `main.js` is as it was. rumble-ride has both ends of it.
+- **Looked for and not there**: what a long evening leaves behind. Nine rides in
+  a row on one track end with the pictures, the shapes, the listeners and the
+  page's parts of the second, and five changes of track end with 29, 28, 30, 28 and
+  30 pictures held by the card itself. three.js counts one or two more each
+  time and is wrong.
+- Looked at a filmed rider with both hands off from three metres: up, wide, and
+  back on the bars before the ground.
+
+What went wrong: took the lines for the dust itself first, as they went when it
+was hidden.
+
+Latency: a few sums more on a pixel that the pen was going to draw a line on
+near dirt, none anywhere else, Medium and High only. Not timed on a graphics
+card: a rise by reading, a very small one.

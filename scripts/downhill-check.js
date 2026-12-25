@@ -67,6 +67,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
 }`)}`);
 const { buildCourse } = await import('../src/maps/downhill/build.js');
 const { lanesOf } = await import('../src/maps/downhill/runners.js');
+const { HighFive } = await import('../src/game/highfive.js');
 const { buildReal } = await import('../src/maps/downhill/real/build.js');
 const { LOOK } = await import('../src/maps/downhill/real/paint.js');
 
@@ -134,6 +135,35 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
    * THE RIDERS, off the runs that were recorded of them (film/ID.js), as the
    * shell asks for them: a pose a step, by the clock.
    */
+  /* A HAND OUT TO THE TAPE (src/game/highfive.js): along the outside there are
+   * hands to meet on every track, on the side they stand on; down the middle, in
+   * the air, on the ground and flat out there are none, and the bike never
+   * hears of it */
+  {
+    const { I } = first || buildCourse(id);
+    const F = new HighFive(I.people, c);
+    const half = (s) => (c.halfAt ? c.halfAt(s) : legAt(c, s).half);
+    const down = (side, v, more = {}) => {
+      F.fresh();
+      let wrong = 0;
+      let most = 0;
+      for (let t = 0, s = 0; s < c.finishS; t += 1000 / 60, s += v / 60) {
+        const m = Object.freeze({ s, d: side * Math.max(0, half(s) - 0.4), v, air: false, down: 0, ...more });
+        const before = F.value;
+        F.step(m, c.surf(s), 1000 / 60, t);
+        most = Math.max(most, Math.abs(F.value - before));
+        if (F.value && Math.sign(F.value) !== side) {
+          wrong += 1;
+        }
+      }
+      return { met: F.met, wrong, most };
+    };
+    const l = down(-1, 8);
+    const r = down(1, 8);
+    const none = [down(0, 8), down(1, 8, { air: true }), down(1, 8, { down: 1 }), down(1, 20), down(1, 2)].map((q) => q.met);
+    check('there are hands to meet along the tape, on their own side, and none from the middle, the air or the ground', l.met + r.met >= 12 && l.wrong + r.wrong === 0 && none.every((n) => n === 0), `${l.met} on one side, ${r.met} on the other, then ${none.join(' ')}`);
+    check('and the arm goes out and back without a jump', Math.max(l.most, r.most) < 0.1, Math.max(l.most, r.most).toFixed(3));
+  }
   /* THE FAN WHO RUNS ALONG (runners.js) runs where nobody stands and nothing is,
    * never on the trail, on the ground, and there are some on every track */
   {

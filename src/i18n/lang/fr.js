@@ -2595,6 +2595,7 @@ export default {
 "l9kin3": "Signe le meilleur tour des qualifications, face à au moins trois rivaux.",
 "hfroxq": "Pole position",
 "1uaeuui": "D'un cheveu",
+"1cmpo2f": "Tope là",
 "2o1ydj": "Gagne une course GT à la photo-finish.",
 "rma91y": "Gagne une course GT avec les Aides sur La voiture seule.",
 "xj69me": "Aileron arrière",

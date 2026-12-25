@@ -728,6 +728,12 @@ export class RiderKit {
     }
   }
 
+  /* How muddy it is: 1 as somebody is who has ridden the hill, 0 out of the
+   * wash. A number the paint has anyway, so it costs nothing to change. */
+  grubby(k = 1) {
+    this.material.userData.uniforms.uMud.value = (this.paint.wet ? 0.95 : 0.62) * k;
+  }
+
   /* The same paint with another number on it, for a rider who stands beside
    * others: on a picture half the size, made once a number, at a page and
    * never in a run. */

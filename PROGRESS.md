@@ -85845,3 +85845,10 @@ GT's thread found its first race three times dearer than its second. Drift's fir
   moved by hand: 0.1 to 0.2 ms of script a picture here (0.3 before the ground was only asked after near the ground).
 - Checked: check:swing 16; minigames-check drive 81, drivetouch 19, anywhere 38; together-shots drive; ride-monkey Hoshizaka
   seed 51; lint:preload; all passed (the last cut to paper.js came after them, and was looked at). verify not run.
+
+## 2026-12-25: drift's donut lines, and the light after a film, tried and left
+
+- The five donut lines in nine languages.
+- Tried: closing a film or the manga page puts the light back on the button that opened it. Taken out again: the shipped way is the run-again button, so one press after the film is the next run, and the ride and surf checks hold it.
+
+Checked: minigames-check ride, rideedges, surf without the change: one fail, "from behind, the way out of every corner is in the picture" (rideedges), which fails on the release branch alone too. lint:i18n (7548 strings), lint:preload. Latency: none.

@@ -7568,5 +7568,10 @@ export default {
 "1xn426r": "Ich kann warten.",
 "rlrdbn": "Geschmeidig.",
 "10ln7iz": "Du holst {0} ein: noch {1} s",
-"1dxyafn": "{0} holt dich ein: {1} s dahinter"
+"1dxyafn": "{0} holt dich ein: {1} s dahinter",
+"zb0z0q": "Donut!",
+"dabu0b": "Donut x{0}",
+"1ro1uk1": "Probier einen Donut",
+"1oeklcb": "Gas, voll einlenken, Handbremse ziehen",
+"ebkaps": "Aus dem Stand: Gas, voll eingelenkt und Handbremse ergibt einen Donut."
 };

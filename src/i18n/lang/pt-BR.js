@@ -7568,5 +7568,10 @@ export default {
 "1xn426r": "Posso esperar.",
 "rlrdbn": "Lisinho.",
 "10ln7iz": "Chegando em {0}: faltam {1} s",
-"1dxyafn": "{0} está chegando: {1} s atrás"
+"1dxyafn": "{0} está chegando: {1} s atrás",
+"zb0z0q": "Zerinho!",
+"dabu0b": "Zerinho x{0}",
+"1ro1uk1": "Tente um zerinho",
+"1oeklcb": "Acelere, vire tudo e puxe o freio de mão",
+"ebkaps": "Parado: acelerar, virar tudo e puxar o freio de mão dá um zerinho."
 };

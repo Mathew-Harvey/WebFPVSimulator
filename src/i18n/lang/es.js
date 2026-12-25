@@ -7568,5 +7568,10 @@ export default {
 "1xn426r": "Puedo esperar.",
 "rlrdbn": "Qué fino.",
 "10ln7iz": "Alcanzando a {0}: quedan {1} s",
-"1dxyafn": "{0} te está alcanzando: a {1} s"
+"1dxyafn": "{0} te está alcanzando: a {1} s",
+"zb0z0q": "¡Dónut!",
+"dabu0b": "Dónut x{0}",
+"1ro1uk1": "Prueba un dónut",
+"1oeklcb": "Gas, volante a tope y freno de mano",
+"ebkaps": "Desde parado: gas, volante a tope y freno de mano hacen un dónut."
 };

@@ -728,6 +728,14 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   };
   say(Math.abs(high(shaft) - 50) < 0.1 && Math.abs(high(cap) - 13) < 0.1 && book(shaft, 64).belfry && book(cap, 64).wall === book(shaft, 64).wall, 'each is as high as it is said to be, and all of one stone', `${high(shaft)} and ${high(cap)} m`);
   say(!book({ ...part('office', 0, 0, 20, 0, 90) }, 1600).belfry && !bookFor({ at: [40.75, -73.98] })(part('pencil', 0, 0, 5, 0, 90), 100).belfry, 'an office is no bell tower, nor is a thin one in a new country');
+  const nave = part('nave', 0, 24, 20, 0, 40);
+  const west = part('west', 12, 0, 7, 0, 68);
+  const spike = part('spike', -12, 0, 5, 0, 90);
+  const shop = part('shop', 0, -60, 10, 0, 18);
+  World.prototype.stacked({ buildings: [nave, west, spike, shop] });
+  const of = (b) => book(b, b.area);
+  say([nave, west, spike].every((b) => b.minster === 'spike' && of(b).wall === of(spike).wall) && !shop.minster, 'what is joined to a high spire is one great church, of one stone, and the shop over the way is not');
+  say(of(spike).roof === 'hip' && of(west).roof === 'flat' && [nave, west, spike].every((b) => high(b) <= b.h + 0.1), 'its thin tower has a spire and its broad one ends flat');
   /* a circle with most of its corners on one side, as maps have them */
   const disc = (id, r, low, h, turns = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.4, 1.9, 2.4, 2.9, 3.4, 3.9, 4.4, 4.9, 5.4, 5.9]) => ({ ...part(id, 0, 0, r, low, h), p: turns.map((t) => [Math.cos(t) * r, Math.sin(t) * r]), area: Math.PI * r * r });
   const hall = part('hall', 0, 0, 25, 0, 40);

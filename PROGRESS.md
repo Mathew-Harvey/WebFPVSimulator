@@ -80276,3 +80276,16 @@ rainforest, the primids the red sea , hawaii".
   worse than the line. Taken out. And Minsk's palace, a wide hall of eight sides, had taken Florence's dome: one that
   stands on the ground has to be 2.8 times its reach high for it.
 - check:live, check:earth and lint:boot pass. Not run: verify.
+
+### 26 December, 2 AM (Perth): great churches
+
+- All that is joined to a spire of 55 m or more is one great church (`stacked`, world.js): one stone, tall windows between
+  buttresses, steep roofs, a spire on a thin tower and a flat top on a broad one, as at Notre-Dame. Only in the old
+  countries. Cologne had a glass tower and Vienna's nave was an office. A drum drawn from the ground through the roof it
+  stands on begins at the roof, so the Dome of the Rock is a dome, and gold.
+- Close up it draws the same or less: Cologne 1881 thousand triangles over 36 squares on Low from 1929, Vienna 1457 from
+  1481, Notre-Dame 1957 from 1923.
+- Looked into and left: since a start waits only for the neighbourhood, the land past 1200 m can be missing for the first
+  2 to 4 s (Cologne, with this change and without). Seen from 60 m up in the first second it is a line of green at the
+  horizon that is not there yet. A pilot starts on the ground.
+- check:live (two new lines), check:earth and lint:boot pass. Not run: verify.

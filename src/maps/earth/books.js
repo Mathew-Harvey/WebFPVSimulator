@@ -32,7 +32,7 @@ import { sash, arch, shop, door, blank } from './facade.js';
 import { seeded, westEnd } from './styles.js';
 import { climateOf, isles } from './climate.js';
 import { dress } from './uses.js';
-import { roundOf } from './plan.js';
+import { lieOf, roundOf } from './plan.js';
 
 const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
 
@@ -136,13 +136,39 @@ function spireOf(R, b, area, east) {
 }
 
 /* A dome as high as it is said to be, on as much drum as that leaves. */
-function domeOf(R, b, area, r) {
+/* Those everybody knows are gold: Jerusalem, the Invalides, St Isaac's. */
+const GOLD = [[31.778, 35.2354], [48.855, 2.3125], [59.9341, 30.3062]];
+function domeOf(R, b, area, r, gold) {
   const rad = Math.sqrt(area / Math.PI);
   /* one that stands on the ground has its dome in its height, drawn up to a
    * point as the great ones are */
   const rise = b.low ? Math.min(b.h - 0.4, rad * 1.05) : Math.min(b.h * 0.5, rad * 1.6);
   const h = b.h - rise;
-  return { ...R, roof: 'flat', parapet: null, dome: b.top || pick(['ewSlate', 'ewGreenRoof', 'ewIronRoof', 'ewIvory'], r(42)), rise, floors: [{ h, rep: h > 2.6 ? [arch(1.1, h * 0.55, h * 0.2, { bay: 3 })] : [], course: 0.3 }] };
+  return { ...R, roof: 'flat', parapet: null, dome: gold ? 'ewYellow' : b.top || pick(['ewSlate', 'ewGreenRoof', 'ewIronRoof', 'ewIvory'], r(42)), rise, floors: [{ h, rep: h > 2.6 ? [arch(1.1, h * 0.55, h * 0.2, { bay: 3 })] : [], course: 0.3 }] };
+}
+
+/* A great church, all of it: tall windows between buttresses, steep roofs,
+ * and towers that end in a spire. `key` is the same for every part. */
+function minster(b, area, r, walls) {
+  const q = (k) => seeded(b.minster, k);
+  const wall = pick(['ewStone', 'ewBuff', 'ewIvory', 'ewStone'], q(1));
+  const cover = pick(['ewSlate', 'ewSlate', 'ewGreenRoof', 'ewIronRoof'], q(2));
+  if (b.h > 2.1 * Math.sqrt(area)) {
+    /* a broad one ends flat, as the pair at Notre-Dame and at York do */
+    const flat = b.h < 6 * Math.sqrt(area);
+    return { ...belfry(flat ? { ...b, under: true } : b, r, walls, area), wall, cover, dome: null };
+  }
+  const steep = !b.under && b.p.length < 11 && area < 1800 && !b.holes.length;
+  const lie = steep ? lieOf(b.p, area) : null;
+  const rise = lie ? Math.min(6.5, lie.b * 1.1, b.h * 0.4) : 0;
+  const k = Math.max(1, Math.round((b.h - rise) / 13));
+  const h = (b.h - rise) / k;
+  const rep = h > 4 ? [arch(Math.min(1.7, h * 0.3), h * 0.64, h * 0.16, { bay: 4.8 })] : [];
+  return {
+    wall, cover, trim: 'ewIvory', frame: 'ewDark', dome: null, cornice: false, plain: false,
+    ...(lie ? { roof: 'hip', gabled: true, pitch: rise / lie.b, eaves: 0.3, parapet: null } : { roof: 'flat', deck: cover, parapet: { h: 1 } }),
+    floors: stack(k, { h, rep, course: 0.4, pil: h > 4 ? { w: 0.6 } : null }, () => ({ h, rep, course: 0.3, pil: { w: 0.6 } })),
+  };
 }
 
 const BOOKS = {
@@ -434,6 +460,10 @@ export function bookFor(place) {
       R.floors = R.floors.map(() => R.floors[Math.min(1, R.floors.length - 1)]).map((f) => ({ ...f, wall: null, rep: f.rep.filter((x) => !(x.holes ?? [])[0]?.door) }));
       Object.assign(R, { porch: null, awning: null, sign: null, boards: null });
     }
+    const great = full.minster && WALLS[region]?.old && !full.work && !(full.home && !tall);
+    if (great) {
+      R = minster(b, area, r, WALLS[region]);
+    }
     const stem = b.stem ? book(b.stem, b.stem.area) : null;
     const paint = paintOf(b.tint) || stem?.wall;
     if (paint) {
@@ -449,7 +479,10 @@ export function bookFor(place) {
      * hall with eight sides is no dome, nor is a round office */
     const slope = tall && WALLS[region]?.old && area > 260 && !full.under ? b.h / roundOf(b).rad : 0;
     if (b.domed || (slope > 2.8 && slope < 4.6)) {
-      return domeOf(R, b, area, r);
+      return domeOf(R, b, area, r, GOLD.some(([lat, lon]) => Math.abs(lat - place.at[0]) < 0.0015 && Math.abs(lon - place.at[1]) < 0.0015));
+    }
+    if (great) {
+      return R;
     }
     roofed(R, b, area, tall);
     /* as tall as it is said to be */

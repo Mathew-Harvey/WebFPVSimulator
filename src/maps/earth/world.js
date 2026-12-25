@@ -558,6 +558,14 @@ export class World {
    * as itself was given the tower's height: its own is not known.
    */
   stacked(T) {
+    /* a drum drawn from the ground through the roof it stands on begins there */
+    for (const b of T.buildings) {
+      if (!b.low && b.h > 12 && b.p.length > 10 && b.area > 60 && b.area < 2000) {
+        const [x, y] = [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2];
+        const o = T.buildings.find((c) => c.h > 3 && c.h < b.h - 3 && c.area > b.area * 1.5 && holds(c.box, x, y) && inRing(c.p, x, y));
+        b.low = o && Math.abs(b.area / ((b.box[2] - b.box[0]) * (b.box[3] - b.box[1])) - 0.77) < 0.06 ? o.h : 0;
+      }
+    }
     const parts = T.buildings.filter((b) => b.low).sort((a, b) => a.low - b.low);
     const thin = T.buildings.filter((b) => b.h > 25 && b.area < 260);
     const mid = (b) => [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2];
@@ -591,6 +599,23 @@ export class World {
       const [w, d] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
       const tall = (b.h - b.low) / (w / 2);
       b.domed = Boolean(b.low) && !b.under && !b.spire && b.p.length > 10 && b.area > 60 && tall > 0.35 && tall < 2.2 && Math.abs(w - d) < 0.15 * w && Math.abs(b.area / (w * d) - 0.77) < 0.06;
+    }
+    /* a great church is all that is joined to a high spire: one stone */
+    for (const s of thin.sort((a, b) => b.h - a.h)) {
+      if (s.h < 55 || s.minster) {
+        continue;
+      }
+      const near = T.buildings.filter((b) => !b.minster && Math.hypot(mid(b)[0] - mid(s)[0], mid(b)[1] - mid(s)[1]) < 110);
+      const joined = [s];
+      for (const a of joined) {
+        a.minster = s.id;
+        for (const b of near) {
+          if (!b.minster && (b.low || b.h > 14) && meet(grown(a.box, 0.3), b.box) && (a.p.some((p) => on(b, p)) || b.p.some((p) => on(a, p)))) {
+            b.minster = s.id;
+            joined.push(b);
+          }
+        }
+      }
     }
     for (const b of T.buildings) {
       if (b.h > 30 && b.area > 600 && !b.low && thin.some((o) => o.h > b.h * 0.75 && o.area < b.area / 5 && on(b, mid(o)))) {

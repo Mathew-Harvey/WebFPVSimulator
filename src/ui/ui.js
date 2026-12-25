@@ -15921,6 +15921,11 @@ export class Ui {
     return this.filmOf && this.filmOf === groundGame(this.settings.map, this.driveCars) ? this.filmOf : '';
   }
 
+  /* The game this map is, whoever is in the air over it: gt, drift, bike, surf or nothing. */
+  groundHere() {
+    return groundGame(this.settings.map, this.driveCars);
+  }
+
   /*
    * CHANGE TRACK, from any pause in a game on the ground: that game's tracks
    * and no others. At the wheel it is the game's own set up page with its

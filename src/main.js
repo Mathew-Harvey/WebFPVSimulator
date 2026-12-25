@@ -11725,8 +11725,10 @@ export async function boot({ loading, bootStart, mapId }) {
       return '';
     }
     /* "Fly where you like" is for somebody with nothing to do, and it stood
-     * over the surfer in the middle of a filming round. */
-    if (step === 1 && kind === 'freestyle' && fightRoundOn()) {
+     * over the surfer in the middle of a filming round. And before the round:
+     * a take waits for whoever is to be filmed (film.waits), and that is what
+     * there is to do. */
+    if (step === 1 && kind === 'freestyle' && (fightRoundOn() || (view.filmGame && fightGame))) {
       return '';
     }
     /* And how to move is known by whoever has somebody in their picture: it
@@ -16667,17 +16669,19 @@ export async function boot({ loading, bootStart, mapId }) {
          * (syncScoreVisible in src/ui/ui.js, Infected's points are the
          * game's strip), so it promises no count it will not show. */
         second = '\nNo clock and no gates. Fly the whole school.';
-      } else if (race.freestyle && ui.filmingGame()) {
-        /* Out of the seat to film a ground game: how to get back in, in the
-         * words the pause has, and not a freestyle promise. */
+      } else if (race.freestyle && view.downhill && view.downhill.flyTip && !ui.filmingGame()) {
+        second = `\n${view.downhill.flyTip(Boolean(touch) && !input.firstGamepad())}`;
+      } else if (race.freestyle && (ui.filmingGame() || (view.downhill && view.filmGame && ui.groundHere()))) {
+        /* Out of the seat to film a ground game, or flown to one from a link
+         * or the list of maps: there is somebody to chase, and how to get in
+         * is in the words the pause has. It was the freestyle promise of no
+         * clock and no gates over a race track, and only the surf said. */
         second = `\n${{
           gt: 'Chase the cars, or pause and pick Race it yourself.',
           drift: 'Chase the cars, or pause and pick Drive it yourself.',
           bike: 'Chase the riders, or pause and pick Ride it yourself.',
           surf: 'Chase the surfers, or pause and pick Surf it yourself.',
-        }[ui.filmingGame()]}`;
-      } else if (race.freestyle && view.downhill && view.downhill.flyTip) {
-        second = `\n${view.downhill.flyTip(Boolean(touch) && !input.firstGamepad())}`;
+        }[ui.filmingGame() || ui.groundHere()]}`;
       } else if (race.freestyle) {
         /* The counter counts the lines in every position (decision 2), so
          * even Lines only has something to promise now. With Manga and
@@ -16712,7 +16716,9 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     } else if (guidedText) {
       ui.noteGuideShown();
-      ui.setBanner(guidedText);
+      /* on their own card too, small: in the shell's amber it was a third of
+       * the picture, over whoever was in it */
+      ui.setBanner(guidedText, false, Boolean(race.freestyle && view.filmGame && view.downhill));
     } else if (lapFlash) {
       ui.setBanner(lapFlash);
     } else {

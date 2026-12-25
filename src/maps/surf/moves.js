@@ -510,6 +510,8 @@ export const asks = () => ({
   /* 'ride' | 'tow' | 'air' | 'down' | 'out' */
   state: 'ride',
   tube: false,
+  /* how much of the room over them they have to stand up in, 0 to 1 */
+  room: 1,
   grab: 0,
   claim: false,
   /* how much of a fist is up for the barrel they have just come out of */
@@ -913,11 +915,12 @@ export class Moves {
     /* and in a barrel there is a roof on that side: they keep out from it */
     if (q.tube) {
       to -= 0.24 * soft(q.bank, 0.5, 1.1);
+      to = Math.min(to, to * q.room - 0.8 * (1 - q.room));
     }
     /* the first of it off the rope is a drop, stood square over the board */
     to *= 0.3 + 0.7 * q.free;
     const has = Math.atan2(T[CHEST + 2], T[CHEST + 1]);
-    const by = clamp(to - has, -0.6, 0.75);
+    const by = clamp(to - has, -0.6 - 0.4 * (1 - q.room), 0.75);
     const about = (at, a) => {
       const c = Math.cos(a);
       const s = Math.sin(a);
@@ -950,7 +953,7 @@ export class Moves {
      */
     {
       const l = Math.sqrt(T[CHEST] ** 2 + T[CHEST + 1] ** 2 + T[CHEST + 2] ** 2) || 1;
-      const low = 0.42 - (T[CHEST] * sky[0] + T[CHEST + 1] * sky[1] + T[CHEST + 2] * sky[2]) / l;
+      const low = 0.42 * q.room - (T[CHEST] * sky[0] + T[CHEST + 1] * sky[1] + T[CHEST + 2] * sky[2]) / l;
       const lift = 0.6 * (low + Math.sqrt(low * low + 0.012));
       if (lift > 0.02) {
         for (const [at, k] of LIES) {

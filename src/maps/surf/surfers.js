@@ -33,7 +33,7 @@ import {
 } from './surfer.js';
 import {
   BONES, FEET, FORES, SHINS, THIGHS, UPPERS, WIDE as POSE, WRISTS,
-  FW, HEAD,
+  FW, HANDS as HANDS_AT, HEAD,
 } from './body.js';
 import { asks, Moves } from './moves.js';
 import {
@@ -59,6 +59,9 @@ const HANDS = [0.275, 0.985, 0.02];
 /* A surfer is drawn a size up, as a comic draws its hero against a sea. */
 const FIGURE = 1.18;
 const BIG = new THREE.Vector3(FIGURE, FIGURE, FIGURE);
+/* somebody's eyes from where they are, while a figure is being drawn */
+const H0 = [0, 0, 0];
+const H1 = [0, 0, 0];
 
 /*
  * WHAT IS DRAWN NEVER JUMPS. Where a surfer is comes from the model, and there
@@ -78,6 +81,8 @@ const WHIRL = 8.2;
 /* As much as a landing, or a throw, changes how fast they go, m/s. */
 const THROWN = 14;
 /* The deepest a landing puts the board, m. */
+/* nobody goes faster than this, m/s, whatever a first picture says */
+const FASTEST = 90;
 const SINKS = 0.12;
 /* The board on the water: how far fore and aft it is felt, m, how much the
  * rocker lifts each of those clear of a flat, and how far it is lifted at most
@@ -255,7 +260,7 @@ export function buildSurfers(at, low = false) {
     mesh.onAfterShadow = (r, o, camera, shadow, g) => all_(r, null, camera, g);
     group.add(loose);
     return {
-      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [stand(), stand()], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, tubed: 0, tubeAt: 0, spit: -9, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, hail: 0, met: NaN, hello: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
+      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [stand(), stand()], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, tubed: 0, tubeAt: 0, spit: -9, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, hail: 0, met: NaN, hello: 0, free: 1, room: 1, state0: 0, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -585,6 +590,14 @@ export function buildSurfers(at, low = false) {
         H.o[2] += ez;
         H.left = 1;
         H.moved += 1;
+      } else if (H.moved === 0 && ex * ex + ey * ey + ez * ez > (SLOP + FASTEST * dt) ** 2) {
+        /* THE FIRST PICTURE OF A WAVE WAS OF SOMEWHERE ELSE, a page still being
+         * turned: that is not how fast they go. It was six thousand metres a
+         * second once, and they came in from two hundred metres off, over a third
+         * of a second, on the wrong side of their own wave (2026-12-25). */
+        H.vx = q.vx;
+        H.vy = q.vy;
+        H.vz = q.vz;
       } else {
         H.vx = (q.x - H.x) / dt;
         H.vy = (q.y - H.y) / dt;
@@ -742,6 +755,23 @@ export function buildSurfers(at, low = false) {
      */
     const riding = q.state === DOING.ride || tow;
     const wall = riding ? clamp(Z.y, -0.9, 0.9) : 0;
+    /*
+     * ROOM FOR THEIR HEAD. The wall of a barrel goes on round over whoever is on
+     * it, and somebody stood upright on the side of one had their head in it, up
+     * to the chest where it leans out (2026-12-25). So in there where their head
+     * was drawn is asked for: while that is water they are laid out from the
+     * wall, where the hole is, and they come up again as there is room.
+     */
+    if (riding && q.tube && f.state0 === 1) {
+      headOf(f, H0);
+      const [hx, hy, hz] = [q.x + H0[0], q.y + H0[1], q.z + H0[2]];
+      const { brk } = at;
+      const n = brk.depth(hx - q.nx * 0.12, hy - q.ny * 0.12 + 0.12, hz - q.nz * 0.12, t).wet ? -5 : (brk.depth(hx - q.nx * 0.4, hy - q.ny * 0.4 + 0.25, hz - q.nz * 0.4, t).wet ? 0 : 1.5);
+      f.room = clamp(f.room + n * dt, 0, 1);
+    } else {
+      f.room = Math.min(1, f.room + 2 * dt);
+    }
+    f.state0 = riding ? 1 : 0;
     /* the rope let go of, the first of it is a drop, square over the board */
     f.free = tow ? 0 : Math.min(1, f.free + dt / 0.8);
     let to = 0;
@@ -758,6 +788,10 @@ export function buildSurfers(at, low = false) {
        * a rail in the side of it and not hung out from it by their feet) */
       const most = into ? ROLL_IN + 1.1 * clamp(0.5 - Y.y, 0, 1) : ROLL_OUT;
       to = most * Math.tanh(to / most);
+      if (into && f.room < 1) {
+        /* (and no lower than level, their head no lower than their feet) */
+        to = dir * Math.max(Math.abs(to) * f.room, Math.min(Math.abs(to), 0.12 - Math.atan2(Y.y, Math.abs(Z.y) + 1e-3)));
+      }
       if (!into) {
         /* the lowest they lie is not quite level */
         const flat2 = Math.atan2(Math.max(0, Y.y - 0.27), Math.abs(Z.y) + 1e-3);
@@ -789,7 +823,9 @@ export function buildSurfers(at, low = false) {
      * it, and the rest of the board out here, with room for their knees) */
     const sheer = clamp((0.6 - q.ny) * 2.2, 0, 1);
     const bury = roll * dir > 0 ? f.grip * (0.09 - 0.14 * sheer) * Math.sin(Math.min(1.57, Math.abs(roll))) : 0;
-    const swing = 0.8 * f.grip;
+    /* (with the roof on them it is swung about where they are: about its tail it
+     * was half a metre further up into it) */
+    const swing = 0.8 * f.grip * f.room;
     M.makeBasis(X, Y, Z).scale(BIG);
     M.setPosition(
       q.x + Y.x * up - q.nx * bury + (X.x - q.fx) * swing,
@@ -851,10 +887,11 @@ export function buildSurfers(at, low = false) {
     A.ext = f.ext;
     A.on = f.on2;
     A.over = f.over * dir;
-    A.crouch = q.crouch || 0;
+    A.crouch = Math.max(q.crouch || 0, 1 - f.room);
     A.dig = f.dig;
     A.stall = q.stall || 0;
     A.drive = q.drive || 0;
+    A.room = f.room;
     A.tube = Boolean(q.tube) && riding;
     A.grab = q.grab || 0;
     A.claim = Boolean(q.claim);
@@ -887,6 +924,32 @@ export function buildSurfers(at, low = false) {
       dress(f);
     }
     apart(f, down ? q.board : null, t);
+  }
+
+  /* Where somebody's eyes are from where they are, as they were last drawn. */
+  function headOf({ mesh, moves, from }, out) {
+    const e = mesh.matrix.elements;
+    const o = HEAD * FW;
+    const { F } = moves;
+    const x = F[o] + 0.09 * F[o + 9] + 0.02 * F[o + 6];
+    const y = F[o + 1] + 0.09 * F[o + 10] + 0.02 * F[o + 7];
+    const z = (F[o + 2] + 0.09 * F[o + 11] + 0.02 * F[o + 8]) * (dir < 0 ? -1 : 1);
+    for (let i = 0; i < 3; i += 1) {
+      out[i] = from[i] + e[i] * x + e[4 + i] * y + e[8 + i] * z;
+    }
+    return out;
+  }
+
+  /* And the hand behind them. */
+  function handOf({ mesh, moves, from }, out) {
+    const e = mesh.matrix.elements;
+    const o = (HANDS_AT + 1) * FW;
+    const { F } = moves;
+    const z = F[o + 2] * (dir < 0 ? -1 : 1);
+    for (let i = 0; i < 3; i += 1) {
+      out[i] = from[i] + e[i] * F[o] + e[4 + i] * F[o + 1] + e[8 + i] * z;
+    }
+    return out;
   }
 
   /*
@@ -1028,6 +1091,23 @@ export function buildSurfers(at, low = false) {
     }
     if (t - f.spit < SPIT_S && t >= f.spit && !f.far) {
       spits(f, q, t);
+    }
+    if (q.tube && q.state === DOING.ride && !f.far) {
+      /* THE HAND IN THE WALL. It is held where the water is (`tube` in
+       * ./moves.js), and nothing came of it: what it cuts comes off the wall in
+       * a feather, out over the board and back past them. */
+      handOf(f, H1);
+      const n = low ? 2 : 6;
+      for (let k = 0; k < n; k += 1) {
+        /* (spread over the time since the last of it, or it goes by in puffs; and
+         * the wave comes on as fast as they do, so it is thrown ahead of that and
+         * left behind down the line alone, or the wall had it back at once) */
+        const a = ((k + r()) / n) * 0.03;
+        const sheet = k % 3 === 0;
+        const out = sheet ? 1.2 + 1.2 * r() : 1.6 + 3 * r();
+        spray.put(t, q.x + H1[0] - q.nx * 0.12 - q.vx * a, q.y + H1[1] - q.ny * 0.12 - q.vy * a, q.z + H1[2] - q.nz * 0.12 - q.vz * a,
+          Math.max(q.vx, brk.speed) * 1.18 + q.nx * out, q.vy * 0.7 + q.ny * out + 1.4 + 1.8 * r(), q.vz * (0.55 + 0.3 * r()) + q.nz * out, sheet ? 0.22 + 0.16 * r() : 0.09 + 0.08 * r(), sheet ? 0.3 + 0.12 * r() : 0.3 + 0.25 * r(), !sheet);
+      }
     }
     if (hard > 0.04) {
       /* and the drops that come off the top of it */
@@ -1793,6 +1873,11 @@ export function buildSurfers(at, low = false) {
       if (at.spray) {
         at.spray.clear();
       }
+      /* and nobody is brought from where they were in the last one to where
+       * they are in this (steady) */
+      for (const f of all) {
+        f.still.k = NaN;
+      }
     },
     filmOn(on) {
       filming = on;
@@ -1891,17 +1976,7 @@ export function buildSurfers(at, low = false) {
     /* Where the pilot's own eyes are from where they are, in the world's own
      * directions, as they were last drawn; into `out` (three numbers). */
     eyes(out) {
-      const { mesh, moves, from } = all[SELF];
-      const e = mesh.matrix.elements;
-      const o = HEAD * FW;
-      const { F } = moves;
-      const x = F[o] + 0.09 * F[o + 9] + 0.02 * F[o + 6];
-      const y = F[o + 1] + 0.09 * F[o + 10] + 0.02 * F[o + 7];
-      const z = (F[o + 2] + 0.09 * F[o + 11] + 0.02 * F[o + 8]) * (dir < 0 ? -1 : 1);
-      for (let i = 0; i < 3; i += 1) {
-        out[i] = from[i] + e[i] * x + e[4 + i] * y + e[8 + i] * z;
-      }
-      return out;
+      return headOf(all[SELF], out);
     },
     /* What the pilot's own surfer has on, and is on. */
     get wearing() {

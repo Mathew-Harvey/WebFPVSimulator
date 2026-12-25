@@ -86,6 +86,20 @@ export class Fireworks {
     });
   }
 
+  /* For a picture (take.js): four of them open at once over a car at `at`, the
+   * lens looking `way`, two a little before the others. `wait(s)` lets time by. */
+  still(at, way, wait) {
+    const far = 62;
+    [[-0.36, 21], [0.12, 27], [-0.14, 25], [0.37, 20]].forEach(([a, high], k) => {
+      this.open({
+        x: at[0] + Math.cos(way + a) * far, y: at[1] + high, z: at[2] + Math.sin(way + a) * far, far, hx: -Math.sin(way), hz: Math.cos(way),
+      });
+      if (k % 2) {
+        wait(k === 1 ? 0.35 : 0.5);
+      }
+    });
+  }
+
   open(r) {
     const { fx, dyes } = this;
     this.n += 1;

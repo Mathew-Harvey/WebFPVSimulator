@@ -127,7 +127,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-time b { display: block; font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gt-time.is-void b { color: #d9302c; }
 .gt-time span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
-.gt-time span:has(+ .gt-cupn:not(:empty)), .gt-time .gt-cupn { display: inline-block; } .gt-time .gt-cupn:not(:empty) { margin-left: 9px; padding: 0 6px; background: var(--k); color: var(--p); } .gt-time .gt-cupn.is-first { color: var(--amber); }
+.gt-time span:has(+ .gt-cupn:not(:empty)), .gt-time .gt-cupn { display: inline-block; } .gt-time .gt-cupn:empty { display: none; } .gt-time .gt-cupn:not(:empty) { margin-left: 9px; padding: 0 6px; background: var(--k); color: var(--p); } .gt-time .gt-cupn.is-first { color: var(--amber); }
 .gt-time .gt-goal:not(:empty)::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .4em; border: 2px solid var(--k); border-radius: 50%; background: var(--medal, transparent); }
 .gt-tower { position: absolute; left: 24px; top: 170px; width: 216px; background: var(--k); border: 3px solid var(--k); box-shadow: 4px 4px 0 #17131f66; }
 .gt-delta { position: absolute; left: 50%; top: 24px; transform: translateX(-50%) rotate(-2deg); padding: 7px 14px; font: 900 italic 24px/1 var(--ui-font); color: var(--k); background: var(--mint); border: 4px solid var(--k); font-variant-numeric: tabular-nums; }
@@ -168,6 +168,8 @@ body.is-gt .df-hud { display: none !important; }
 .gt-rounds svg { width: 100%; height: 30px; fill: none; stroke: #17131f66; stroke-width: 7; stroke-linejoin: round; } .gt-rounds b { font: 900 italic 14px/1 var(--ui-font); color: #17131f99; max-width: 100%; text-align: center; }
 .gt-rounds .is-run { border-color: var(--k); } .gt-rounds .is-run svg { stroke: var(--k); } .gt-rounds .is-run b { color: var(--k); } .gt-rounds .is-next { flex-grow: 1.9; background: var(--amber); border-color: var(--k); } .gt-rounds .is-next svg { stroke: var(--k); } .gt-rounds .is-next b { color: var(--k); }
 @media (max-height: 480px) { .gt-rounds svg { height: 22px; } }
+.gt-ran { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; margin: 0; padding: 6px 4px 0; border-top: 2px solid #17131f22; font: 800 12px/1.3 var(--ui-font); font-variant-numeric: tabular-nums; } .gt-ran b { overflow: visible; } .gt-ran i { font: 900 italic 12px/1 var(--ui-font); margin-left: 4px; opacity: .7; } .gt-ran .is-best { color: #7b2fc4; } .gt-ran .is-void { text-decoration: line-through; opacity: .6; }
+@media (max-height: 640px), (max-width: 520px) { .gt-ran { display: none; } }
 .gt-table .is-me { background: var(--amber); } .gt-table .is-fast span:last-child { color: #7b2fc4; font-weight: 900; }
 .gt-plan { position: absolute; right: 24px; top: 104px; padding: 12px 18px 14px; color: var(--k); background: var(--cream, #fbf3e2); border: 5px solid var(--k); box-shadow: 8px 8px 0 var(--k); transform: rotate(1deg); }
 .gt-plan svg { display: block; width: 264px; height: 172px; overflow: visible; } .gt-plan path { fill: none; stroke-linejoin: round; }
@@ -210,7 +212,8 @@ body.is-gt .df-hud { display: none !important; }
 /* A phone held upright: the pedals have the bottom to themselves, and the
  * speed is over them. */
 @media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-slip { top: 68px; } .gt.has-touch .gt-tower { top: 172px; } .gt.has-touch .gt-lights { top: 324px; } .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip, .gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: auto; bottom: 262px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; } }
-@media (max-height: 480px) { .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; }
+/* (under the word in the middle, which is as far down a low window as that) */
+@media (max-height: 480px) { .gt-note { top: 150px; } .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
   .gt-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .gt-slip, .gt-tower { left: max(16px, env(safe-area-inset-left)); } .gt-side.is-l { left: calc(192px + max(16px, env(safe-area-inset-left))); } .gt-side.is-r { right: max(60px, env(safe-area-inset-right)); } }
 /* what is read at a glance is 1.17 times on a 1080p window, and taller than
@@ -488,7 +491,9 @@ export class Hud {
     }
     this.spots = list.map((c) => {
       const s = svg('circle', { r: c.player ? 7 : 5, fill: c.player ? '#ffc83d' : colourOf(c.colour) });
-      this.spotsOf.append(s);
+      if (!c.off) {
+        this.spotsOf.append(s);
+      }
       return s;
     });
     /* the player's own on top */

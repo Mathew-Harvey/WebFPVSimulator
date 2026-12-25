@@ -129,7 +129,7 @@ class Player {
     const { P, hands } = this;
     this.t += dt;
     if (P.person) {
-      return hands.drive(dt, car);
+      return hands.drive(dt, car, lead);
     }
     this.next -= dt;
     this.left -= dt;
@@ -188,8 +188,11 @@ function half(C, W, {
   const you = make(CARS[seed % CARS.length], leads ? 0 : 9, new Player(C, kind, seed));
   const them = make(CARS[(seed + 1) % CARS.length], leads ? 9 : 0, rivalOf(C, skill, 3 + skill + seed * 5, !leads, manner));
   const [a, b] = leads ? [you, them] : [them, you];
+  if (!leads && you.hands.hands.help) {
+    you.hands.hands.help.chase(them.hands.plan);
+  }
   const M = {
-    t: 0, near: 0, slides: 0, gap: 0, pairs: [], swaps: [], taps: 0, bangs: 0, dips: 0, dipT: 0, over: 0, cpu: 0, steps: 0, best: 99, passed: 0, door: 0, off: 0, offT: 0, flicks: 0, saws: 0, turned: 0, wasSteer: 0, wasTurn: 0, gaps: [], hung: [], kicks: [], kickT: 0, far: 0,
+    t: 0, near: 0, slides: 0, gap: 0, pairs: [], swaps: [], taps: 0, bangs: 0, dips: 0, dipT: 0, over: 0, cpu: 0, steps: 0, best: 99, passed: 0, door: 0, off: 0, offT: 0, flicks: 0, saws: 0, turned: 0, wasSteer: 0, wasTurn: 0, gaps: [], hung: [], kicks: [], kickT: 0, far: 0, led: 0,
   };
   const tell = (e) => {
     const { car, on, said } = e;
@@ -212,7 +215,7 @@ function half(C, W, {
       tell(a);
       tell(b);
       if (!leads) {
-        them.hands.waitFor(apart, skill);
+        them.hands.waitFor(you.went > them.went ? 0 : apart, skill);
       }
       you.hands.drive(CAR_STEP * 2, you.car, leads ? null : them.said);
       const t0 = performance.now();
@@ -321,7 +324,8 @@ function half(C, W, {
        * and thrown the other way before a bend */
       const st = them.hands.input.steer;
       if (n % 96 === 0) {
-        M.gaps.push(apart);
+        M.gaps.push(you.went > them.went ? 0 : apart);
+        M.led += you.went > them.went + 3 ? 1 : 0;
         if (Math.abs(sa) > 0.2) {
           M.hung.push(Math.abs(sa));
         }
@@ -417,7 +421,7 @@ async function road(id) {
             kind, skill, seed, leads, manner,
           });
           out.push({
-            road: id, kind, skill, seed, manner, leads, t: R.t, slides: R.slides, gap: R.gap, door: R.door, near: R.near, pairs: R.pairs, swaps: R.swaps, taps: R.taps, bangs: R.bangs, dips: R.dips, lead: R.lead.total, chase: R.chase.total, close: R.chase.close, copy: R.chase.copy, lost: R.lost, youLost: R.youLost, spins: R.spins, gaps: R.gaps, hung: R.hung, kicks: R.kicks, saws: R.saws, off: R.off, flicks: R.wits ? R.wits.flicks || 0 : 0, sways: R.wits ? R.wits.sways || 0 : 0, passed: R.passed, cpu: R.cpu, steps: R.steps, slips: R.wits ? R.wits.slips : 0, caught: R.wits ? R.wits.caught : 0,
+            road: id, kind, skill, seed, manner, leads, t: R.t, slides: R.slides, gap: R.gap, door: R.door, near: R.near, pairs: R.pairs, swaps: R.swaps, taps: R.taps, bangs: R.bangs, dips: R.dips, lead: R.lead.total, chase: R.chase.total, close: R.chase.close, copy: R.chase.copy, lost: R.lost, youLost: R.youLost, spins: R.spins, gaps: R.gaps, led: R.led, hung: R.hung, kicks: R.kicks, saws: R.saws, off: R.off, flicks: R.wits ? R.wits.flicks || 0 : 0, sways: R.wits ? R.wits.sways || 0 : 0, passed: R.passed, cpu: R.cpu, steps: R.steps, slips: R.wits ? R.wits.slips : 0, caught: R.wits ? R.wits.caught : 0,
           });
         }
       }
@@ -477,7 +481,7 @@ function ahead(l) {
   const min = total(l, 't') / 60;
   return {
     mark: total(l, 'lead') / l.length, dips: total(l, 'dips') / min, taps: total(l, 'taps') / min, bangs: total(l, 'bangs') / min, lost: total(l, 'lost') / min, spins: total(l, 'spins') / min, gap: total(l, 'gap') / total(l, 'slides'), door: (100 * total(l, 'door')) / total(l, 'slides'), slips: total(l, 'slips') / min, caught: (100 * total(l, 'caught')) / Math.max(1, total(l, 'slips')),
-    near: part(l.flatMap((q) => q.gaps), 0.1), far: part(l.flatMap((q) => q.gaps), 0.9), moves: total(l.map((q) => ({ m: part(q.gaps, 0.9) - part(q.gaps, 0.1) })), 'm') / l.length, hung: deg(part(l.flatMap((q) => q.hung), 0.5)), most: deg(part(l.flatMap((q) => q.hung), 0.9)), saws: total(l, 'saws') / total(l, 'slides'), off: total(l, 'off') / min, flicks: total(l, 'flicks') / min, sways: total(l, 'sways') / min, kick: deg(part(l.flatMap((q) => q.kicks), 0.5)),
+    led: (100 * total(l, 'led')) / Math.max(1, l.flatMap((q) => q.gaps).length), near: part(l.flatMap((q) => q.gaps), 0.1), far: part(l.flatMap((q) => q.gaps), 0.9), moves: total(l.map((q) => ({ m: part(q.gaps, 0.9) - part(q.gaps, 0.1) })), 'm') / l.length, hung: deg(part(l.flatMap((q) => q.hung), 0.5)), most: deg(part(l.flatMap((q) => q.hung), 0.9)), saws: total(l, 'saws') / total(l, 'slides'), off: total(l, 'off') / min, flicks: total(l, 'flicks') / min, sways: total(l, 'sways') / min, kick: deg(part(l.flatMap((q) => q.kicks), 0.5)),
   };
 }
 const row = (name, o) => console.log(`${name.padEnd(24)}${Object.values(o).map((v) => f(v, 2)).join(' ')}`);
@@ -539,6 +543,12 @@ if (!TABLE) {
    * it then on these roads */
   const slow = [0, 1, 2].map((q) => ahead(A.filter((w) => w.skill === q && w.kind === 'slow')));
   say(slow[2].far > slow[1].far && slow[1].far > slow[0].far && slow[0].far > 16 && slow[0].far < 45, `somebody slow is left, and less by one who is easy: nine tenths of the way they are within ${three(slow, 'far', 0)} m (was 9, 13, 41)`);
+  /* and people: with all of the help they are where a chase is, and with half
+   * of it a Pro was 200 m away and there was no battle */
+  const of = (k, q) => ahead(A.filter((w) => w.kind === k && w.skill === q));
+  const near = [0, 1].map((q) => of('helped', q));
+  const lone = of('halfway', 1);
+  say(near.every((q) => q.far < 26 && q.led < 4) && lone.far < 125 && lone.mark > 24, `somebody new on Assisted is on them all the way, within ${three(near, 'far', 0)} m, and on Halfway a Pro strolls till they are back: ${n(lone.far, 0)} m (was 206), and is marked ${n(lone.mark, 0)} (was 35)`);
   say(led[0].kick > 7 && led[1].kick > 7 && led[0].flicks > 1, `they throw it away from a bend before they throw it in: ${three(led, 'flicks')} times a minute, ${three(led, 'kick', 0)} degrees (was never)`);
   say(led[0].slips > 0.7 && led[0].slips < 4 && led[0].slips > led[2].slips && led[1].slips > 0.3, `they get it wrong, less the better they are: ${three(led, 'slips', 2)} times a minute`);
   say(led.every((q) => q.caught > 90), `and catch it: ${three(led, 'caught', 0)} in a hundred`);

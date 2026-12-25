@@ -482,13 +482,13 @@ attribute vec4 aOn;
 attribute vec4 aAt;
 uniform vec4 uTrail[ 4 ];   /* its wave's place in the set, that wave's time, and whether it is there */
 varying vec4 vA;
-varying vec2 vB;
+varying vec3 vB;
 varying vec3 vW;
 ${SEA_AT}
 void main() {
   vec4 T = uTrail[ int( position.y + 0.5 ) ];
   vA = vec4( position.x, aAt.xyz );
-  vB = vec2( aAt.w, 0.0 );
+  vB = vec3( aAt.w, 0.0, 0.0 );
   vW = vec3( 0.0 );
   gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
   if ( T.z < 0.5 ) return;
@@ -501,7 +501,7 @@ void main() {
     d.y -= 4.4 * a * a * min( 1.0, 2.5 * h );
     d += w.n * max( 0.0, 0.05 + 0.04 * h - dot( d, w.n ) );
     vA = vec4( h, aOn.z, aOn.w, aAt.w );
-    vB = vec2( -1.0, w.thin );
+    vB = vec3( -1.0, w.thin, 0.0 );
     vW = w.p + d;
     gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 );
     return;
@@ -518,13 +518,14 @@ void main() {
   /* the cloth is straight between its corners and this is between its own */
   vW = q.p + q.n * ${low ? '0.09' : '0.05'};
   vB.y = q.thin;
+  vB.z = 1.0 - smoothstep( 0.3, 0.8, abs( q.n.y ) );
   gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 );
   gl_Position.z -= 0.0005 * gl_Position.w;
 }`,
     fragmentShader: `
 precision highp float;
 varying vec4 vA;   /* across, uphill +; along; metres behind the board; age */
-varying vec2 vB;   /* half its width; the light through the water there */
+varying vec3 vB;   /* half its width; the light through the water there; how steep that is */
 varying vec3 vW;
 uniform sampler2D uPat;
 uniform vec3 uFoam, uFoamShade, uTeal, uGreen, uNavy;
@@ -547,17 +548,25 @@ void sheet() {
 void main() {
   if ( vB.x < 0.0 ) { sheet(); return; }
   float x = abs( vA.x ) * vB.x;
-  float s = vA.z;
-  float old = vA.w;
+  /* A WALL PULLS IT OUT: the water goes up it as fast as they go down, and the
+   * track is as long again. With the paint pulled out as far it was a white
+   * beam with ruled edges from the board to the lip: so on a wall there is more
+   * of a tear to a metre of it, and it comes apart in half the time. */
+  float up = vB.z;
+  float s = vA.z * ( 1.0 + 0.6 * up );
+  float old = min( 1.0, vA.w * ( 1.0 + 0.45 * up ) );
+  /* (one or the other and nothing between: it is metres from where they let go
+   * of the rope, and so much more for so much steeper laid it in herringbone) */
+  float on = vA.y * ( up > 0.5 ? 1.8 : 1.0 );
   if ( old > 0.98 ) discard;
   float gone = smoothstep( 0.2, 0.95, old );
-  float rag = 0.14 + 0.05 * min( s, 14.0 );
+  float rag = ( 0.14 + 0.05 * min( s, 14.0 ) ) * ( 1.0 + 0.5 * up );
   float e = max( vB.x * 0.4, vB.x - 0.55 * rag );
   /* FINGERS: the pattern's strokes laid back from the way the board went and
    * out from it, as water thrown aside lies. They are what the edge is torn by */
-  vec4 k = texture2D( uPat, vec2( x * 0.05 - vA.y * 0.1, x * 0.16 + vA.y * 0.062 + 0.31 * sign( vA.x ) ) );
+  vec4 k = texture2D( uPat, vec2( x * 0.05 - on * 0.1, x * 0.16 + on * 0.062 + 0.31 * sign( vA.x ) ) );
   /* LACE, drawn out along the line: the holes in it */
-  vec4 l = texture2D( uPat, vec2( vA.y * 0.1, vA.x * vB.x * 0.24 + 0.4 ) );
+  vec4 l = texture2D( uPat, vec2( on * 0.1, vA.x * vB.x * 0.24 + 0.4 ) );
   float in_ = e - x + ( k.b - 0.45 ) * min( rag, vB.x );
   /* HOW MUCH OF IT IS WHITE: all of it at the fins, and then the two arms keep
    * theirs while the water between them opens up, first in holes and then in

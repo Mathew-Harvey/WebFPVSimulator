@@ -1731,7 +1731,7 @@ console.log('how it is drawn');
     blink.hands.from = 'pad';
     blink.go(8).hands.from = '';
     blink.go(20);
-    const gone = out(seat()).go(60);
+    const gone = out(seat()).go(32);
     const early = gone.note;
     gone.go(30, true).go(2);
     const room = out(seat({ shared: () => 0 })).go(60);

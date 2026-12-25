@@ -29,6 +29,7 @@
  */
 
 import { LUSH, lab, paintFor } from './above.js';
+import { ACRE, cropsOf, fieldsOf, fill } from './fields.js';
 import { AROUND, CELL, snowLine } from './land.js';
 import { COURT, Z, WIDE, area2, grain, inRing, ribbon, tidy } from './live.js';
 import { settle, Taken } from './yards.js';
@@ -429,6 +430,7 @@ export class World {
     const cm = (p) => p.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
     const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], squares: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [], pumps: [] };
     T.lush = layers.above?.green || null;
+    T.land = layers.above?.land || null;
     const marks = marksOf(this);
     (layers.building || []).forEach((f, k) => {
       if (f.tags.hide_3d || f.type !== 3) {
@@ -574,7 +576,8 @@ export class World {
     };
     fields('water', (t) => t.brunnel !== 'tunnel' && (t.class === 'river' ? 'river' : 'water'), T.water);
     this.shore(T);
-    fields('landcover', (t) => GREEN[t.class], T.green);
+    /* hay is a crop: a meadow's edges are in the picture as a field's are */
+    fields('landcover', (t) => (t.subclass === 'meadow' ? 'farm' : GREEN[t.class]), T.green);
     fields('landuse', (t) => (['cemetery', 'pitch', 'playground', 'stadium'].includes(t.class) ? 'grass' : ''), T.green);
     /* a town's square. The map's own `park` layer is not asked: it is what the
      * law protects, and that is every old town of the World Heritage. */
@@ -810,6 +813,52 @@ export class World {
       }
     }
     return out;
+  }
+
+  /*
+   * The farmland in a box, a field at a time, small ones first: [{ crop,
+   * rings, box }]. A tile's are worked out off its picture the first time
+   * one of its squares is drawn. There are none without a road: that is
+   * wild country, whatever colours it has.
+   */
+  fields(box) {
+    return this.tilesOf(box).flatMap(([i, j]) => {
+      const T = this.tiles.get(`${i},${j}`);
+      if (!T) {
+        return [];
+      }
+      T.fields ??= this.farmed(T);
+      return T.fields.filter((f) => meet(f.box, box));
+    });
+  }
+
+  farmed(T) {
+    const land = T.land;
+    T.land = null;
+    const mid = this.flat(T.i, T.j, [[0.5, 0.5]]).map((p) => this.site(...p))[0];
+    const [lat, lon] = this.where(...mid);
+    /* the rice countries have a dry season, and are green in it */
+    const climate = lat < 28 && lat > -11 && lon > 88 && lon < 127 ? 'rain' : climateOf([lat, lon]);
+    const farm = T.green.some((f) => f.kind === 'farm');
+    const roads = T.ways.reduce((t, w) => t + (w.bays ? 0 : Math.hypot(w.box[2] - w.box[0], w.box[3] - w.box[1])), 0);
+    if (!land || climate === 'ice' || climate === 'tundra' || (!farm && roads < 1500)) {
+      return [];
+    }
+    const out = new Uint8Array(ACRE * ACRE);
+    const at = ([x, y]) => {
+      const [e, n] = this.east(x, y);
+      return [(e / this.m + this.X - T.i) * ACRE, (this.Y - T.j - n / this.m) * ACRE];
+    };
+    const mark = (f) => fill(out, f.rings.map((r) => r.map(at)));
+    [T.water, T.lived, T.works, T.aprons, T.green.filter((f) => f.kind !== 'farm')].flat().forEach(mark);
+    for (const b of T.buildings) {
+      const [x0, y0, x1, y1] = grown(b.box, 18);
+      mark({ rings: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]] });
+    }
+    return fieldsOf(cropsOf(land, out, climate)).reverse().map((f) => {
+      const rings = f.rings.map((r) => this.flat(T.i, T.j, r.map(([x, y]) => [x / ACRE, y / ACRE])).map((p) => this.site(...p)));
+      return { crop: f.crop, rings: rings.map((r, k) => ((area2(r) > 0) === !k ? r : r.reverse())), box: boxOf(rings[0]) };
+    });
   }
 
   /* Is a point of the plan this tile's own, and not its margin's? */

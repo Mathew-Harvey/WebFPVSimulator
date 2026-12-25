@@ -37,12 +37,13 @@ import { seatDocument } from '../src/maps/built/place.js';
 import { normalize } from '../src/trackbuilder/model.js';
 import { settle } from '../src/maps/earth/yards.js';
 import { World, LEAF } from '../src/maps/earth/world.js';
-import { make } from '../src/maps/earth/make.js';
+import { make, pieces } from '../src/maps/earth/make.js';
+import { ACRE, CROPS, cropsOf, fieldsOf, fill } from '../src/maps/earth/fields.js';
 import { earsOf, lieOf, roundOf, topside, within, wings } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
 import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
-import { LUSH, greens, leaves, light, likely, roofOf, steep } from '../src/maps/earth/above.js';
+import { LUSH, greens, land, leaves, light, likely, roofOf, steep } from '../src/maps/earth/above.js';
 import { pitches } from '../src/maps/earth/beach.js';
 import { bands, parasols } from '../src/maps/earth/terrace.js';
 import { moored } from '../src/maps/earth/boats.js';
@@ -774,6 +775,42 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(close(cairo, 0.03, 0, 0.1, true) && !close(cairo, 0.03, 0, 0.4, true) && !close(cairo, 0.01, 0, 0.1, true) && !close(paris, 0.03, 0, 0.1, true) && close(cairo, 0, 0.03, 0.1, false) && !close(cairo, 0, 0.03, 0.01, false), 'which is where lanes are close and houses few, and not a suburb, a park or a city whose houses are all drawn');
   const highs = Array.from({ length: 40 }, (_, k) => reach({ id: `c${k}`, area: 120 }, cairo));
   say(Math.min(...highs) > 9 && Math.max(...highs) < 21 && reach({ id: 'a', area: 120 }, paris) === 0 && reach({ id: 'a', area: 20 }, cairo) === 0, 'a house nobody has measured in Cairo has three to six floors');
+}
+
+/* FARMLAND off its picture: which field is which, where its edges are, and
+ * no lake on it. */
+{
+  const n = ACRE * ACRE;
+  /* four fields, a hedge's width of noise on them, and a pond in one */
+  const colour = (x, y) => (y < 72 ? (x < 72 ? [30, -14, 16] : [46, -14, 18]) : x < 72 ? [36, 12, 18] : [62, 12, 26]);
+  const paint = (of) => Float32Array.from({ length: n * 3 }, (_, o) => {
+    const k = Math.floor(o / 3);
+    return of(k % ACRE, Math.floor(k / ACRE))[o % 3] + ((k * 7919) % 5) - 2;
+  });
+  const out = new Uint8Array(n);
+  fill(out, [[[20, 20], [40, 20], [40, 40], [20, 40]]]);
+  say(out.reduce((t, v) => t + v, 0) === 400 && out[30 * ACRE + 30] === 1 && !out[30 * ACRE + 40], 'a pond takes the squares it lies on and no more');
+  const crops = cropsOf(paint(colour), out);
+  const at = (x, y) => CROPS[crops[y * ACRE + x]];
+  const got = [at(60, 60), at(110, 30), at(30, 110), at(110, 110), at(30, 30)];
+  say(got[0] !== got[1] && /Crop/.test(got[0]) && /Crop/.test(got[1]) && got[2] === 'ewSoil' && /Wheat|Stubble/.test(got[3]) && got[4] === '', 'four fields of four colours are four crops, and a pond is none', got.join(', '));
+  const fields = fieldsOf(crops);
+  const area = (r) => r.reduce((t, a, i) => t + a[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * a[1], 0) / 2;
+  const sum = fields.reduce((t, f) => t + f.rings.reduce((u, r) => u + area(r), 0), 0);
+  say(fields.length === 4 && Math.abs(sum - (n - 400)) < n * 0.02 && fields.every((f) => f.rings.every((r) => r.length < 14)), 'each with straight edges, and a hole for the pond', `${fields.length} fields, ${fields.map((f) => f.rings.map((r) => r.length).join(' + ')).join(', ')} corners`);
+  const one = cropsOf(paint(() => [30, -14, 16]), new Uint8Array(n));
+  say(new Set(one).size === 1, 'a field a mile wide is one field, however it is ploughed');
+  const sand = cropsOf(paint(() => [70, 14, 34]), new Uint8Array(n), 'desert');
+  say(sand.every((v) => !v), 'and a desert is no field');
+  const side = 256;
+  const rgb = Uint8Array.from({ length: side * side * 4 }, (_, k) => [232, 196, 140, 255][k % 4]);
+  const [, a, b] = land({ rgb, side }, { low: [60, 73, 59], by: 1.4 }, true);
+  say(a > 3 && b > 15, 'whose sand is not green for being bright', `${a.toFixed(0)}, ${b.toFixed(0)}`);
+  /* a real ditch round a farm in Holland: a square of the land cuts it in two,
+   * and the two are joined along the square's edge by nothing at all */
+  const ditch = [[-17, 855], [-17, 851], [46, 828], [52, 823], [50, 814], [-253, -10], [-262, -31], [-262, -35], [-259, -37], [-214, 90], [28, 746], [58, 824], [97, 809], [191, 775], [227, 761], [214, 723], [97, 408], [-10, 115], [-76, -64], [-73, -64], [-50, -2], [193, 660], [221, 731], [230, 757], [233, 763]];
+  const wet = pieces({ rings: [ditch] }, [-160, 320, 0, 480], 0).reduce((t, r) => t + Math.abs(area(r)), 0);
+  say(wet < 1500, 'a ditch cut by the edge of a square is a ditch, and not a lake on the farm beside it', `${wet.toFixed(0)} square metres`);
 }
 
 /* AN OLD TOWN: its square, its bell tower part by part, and the palace that

@@ -29,6 +29,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { ACRE } from './fields.js';
 import { seeded } from './styles.js';
 
 const PATIENCE = 15000;
@@ -302,6 +303,43 @@ export function greens({ rgb, side }, { low }) {
   });
 }
 
+/*
+ * The colour of the land by squares, ACRE to a side, as l, a, b (./fields.js).
+ * The darkest thing in a picture of a town is a shadow. In one of nothing but
+ * wheat it is the wheat, and the Nile's fields came out as grey as a road: so
+ * the air is taken for no thicker than it ever is.
+ */
+const AIR = [24, 46, 38];
+export function land({ rgb, side }, air, space) {
+  const least = Math.min(...air.low);
+  const low = air.low.map((v, k) => Math.min(v, space ? AIR[k] : least + 12));
+  const by = space ? Math.max(2, Math.min(3.2, air.by)) : air.by;
+  const out = new Float32Array(ACRE * ACRE * 3);
+  const q = side / ACRE;
+  for (let y = 0; y < ACRE; y += 1) {
+    for (let x = 0; x < ACRE; x += 1) {
+      const c = [0, 0, 0];
+      let n = 0;
+      for (let v = Math.floor(y * q); v < (y + 1) * q; v += 1) {
+        for (let u = Math.floor(x * q); u < (x + 1) * q; u += 1) {
+          const p = (v * side + u) * 4;
+          c[0] += rgb[p];
+          c[1] += rgb[p + 1];
+          c[2] += rgb[p + 2];
+          n += 1;
+        }
+      }
+      const lit = c.map((v, k) => (v / n - low[k]) * by);
+      /* sand is brighter than there is room for: dimmed, and not cut off, or
+       * the red goes first and a desert is a lawn */
+      const over = Math.max(1, Math.max(...lit) / 250);
+      lab(lit[0] / over, lit[1] / over, lit[2] / over, LAB);
+      out.set(LAB, (y * ACRE + x) * 3);
+    }
+  }
+  return out;
+}
+
 /* The leaves in a sharp picture: spots, in parts of the tile, where a square
  * as wide as a small tree is dark and green nearly all over. A lawn is green
  * and light. For the trees that a map of heights leaves out. */
@@ -353,7 +391,7 @@ function spot({ rgb, side }, x, y) {
   return lab(...[0, 1, 2].map((c) => at.reduce((t, p) => t + rgb[p + c], 0) / 4));
 }
 
-/* The colours of a tile of the map: { by, roof, green, leaves }, a reader of roofs,
+/* The colours of a tile of the map: { by, roof, land, green, leaves }, a reader of roofs,
  * (ring, id) to { top, seen } (roofOf), with the ring in parts of the tile, and where
  * the picture is sharp how green the ground is. Null where nothing was to be
  * had, and it never throws. */
@@ -370,7 +408,7 @@ export async function above(i, j) {
       const p = await photo(src, x, j);
       const lit = light(p);
       if (lit) {
-        return { by: src.by, roof: (ring) => roofOf(p, lit, ring), green: greens(p, lit), leaves: leaves(p, lit) };
+        return { by: src.by, roof: (ring) => roofOf(p, lit, ring), land: land(p, lit), green: greens(p, lit), leaves: leaves(p, lit) };
       }
     } catch (e) {
       if (!e.none) {
@@ -380,13 +418,14 @@ export async function above(i, j) {
   }
   try {
     const p = await photo(SPACE, x, j);
+    const lit = light(p);
     const roof = (ring, id) => {
       const c = [0, 1].map((k) => (Math.min(...ring.map((q) => q[k])) + Math.max(...ring.map((q) => q[k]))) / 2);
       const seen = spot(p, ...c);
       /* cloud, or a hole in the picture */
       return { top: seen[0] > 96 || seen[0] < 3 ? '' : likely(seen, id) };
     };
-    return { by: SPACE.by, roof };
+    return { by: SPACE.by, roof, land: lit && land(p, lit, true) };
   } catch {
     return null;
   }

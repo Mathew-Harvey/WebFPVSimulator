@@ -340,7 +340,7 @@ export class Stream {
     const now = performance.now();
     const shown = [];
     const todo = [];
-    /* what is there and could be better: one square at a time, since both
+    /* what is there and could be better: a few squares at a time, since both
      * are kept while the new one comes, and only when nothing is missing */
     const stale = [];
     let swaps = 0;
@@ -511,8 +511,12 @@ export class Stream {
       const toward = (cx * this.going[0] + cz * this.going[1]) / l;
       return (q.d * (1.35 - 0.35 * toward)) / q.s - q.level * 0.2 + (this.heard && !q.core ? 100 : 0);
     };
-    if (!todo.length && stale.length && !swaps) {
-      todo.push(stale.reduce((a, b) => (need(b) < need(a) ? b : a)));
+    /* one at a time at speed, when the squares ahead come first, or where room
+     * is short, and a few while a pilot hangs about: a start whose pictures
+     * came late has a whole valley to paint */
+    const few = this.speed < 12 && this.pages.free > this.seen.pieces * 0.4 ? 3 : 1;
+    if (!todo.length && stale.length && swaps < few) {
+      todo.push(...stale.sort((a, b) => need(a) - need(b)).slice(0, few - swaps));
     }
     while (this.asked < ASK && todo.length) {
       let best = 0;

@@ -306,7 +306,7 @@ function ripples(world, box) {
 }
 
 /* A field with holes, the part in the box, as convex pieces. */
-function pieces(f, box, by) {
+export function pieces(f, box, by) {
   const outer = clipTo(thinned(f.rings[0], by), box);
   if (outer.length < 3) {
     return [];
@@ -315,7 +315,41 @@ function pieces(f, box, by) {
   if (!holes.length && outer.length === 4) {
     return whole(outer);
   }
-  return earsOf(outer, holes);
+  /* a canal that touches itself, or a hole cut off by the box, has no ears to
+   * cut, and what came out was a lake a hundred metres wide lying on a farm */
+  const ears = earsOf(outer, holes);
+  const size = (r) => Math.abs(r.reduce((t, a, i) => t + a[0] * r[(i + 1) % r.length][1] - a[1] * r[(i + 1) % r.length][0], 0)) / 2;
+  const all = size(outer) - holes.reduce((t, r) => t + size(r), 0);
+  return Math.abs(ears.reduce((t, r) => t + size(r), 0) - all) < 2 + all * 0.01 ? ears : slices([outer, ...holes]);
+}
+
+/* What is inside some rings, cut across at every corner of them: more pieces
+ * than there need be, and right whatever the rings do. */
+function slices(rings) {
+  const rows = [...new Set(rings.flat().map((p) => Math.round(p[1] * 100) / 100))].sort((a, b) => a - b);
+  const out = [];
+  for (let k = 0; k + 1 < rows.length; k += 1) {
+    const [low, high] = [rows[k], rows[k + 1]];
+    const mid = (low + high) / 2;
+    const cut = [];
+    for (const r of rings) {
+      for (let i = 0; i < r.length; i += 1) {
+        const [a, b] = [r[i], r[(i + 1) % r.length]];
+        if ((a[1] > mid) !== (b[1] > mid)) {
+          const at = (y) => a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
+          cut.push([at(low), at(mid), at(high)]);
+        }
+      }
+    }
+    cut.sort((a, b) => a[1] - b[1]);
+    for (let i = 0; i + 1 < cut.length; i += 2) {
+      const [p, q] = [cut[i], cut[i + 1]];
+      if (q[1] - p[1] > 0.05) {
+        out.push([[p[0], low], [q[0], low], [q[2], high], [p[2], high]]);
+      }
+    }
+  }
+  return out;
 }
 
 /* The parts of a shore, water on the left, that are not the edge of a yard. */
@@ -351,11 +385,21 @@ function groundOf(world, level, x0, y0) {
   const by = [0, 3, 12, 30][level];
   const layers = [];
   const of = { sand: 'ewSand', farm: 'ewMeadow', wood: wild === 'ewSnow' ? 'ewSnow' : 'ewGrass', ice: 'ewSnow', rock };
-  /* a yard is hard ground, under whatever grows on it */
-  layers.push(['ewPave', world.find('works', box).flatMap((f) => pieces(f, box, by))]);
+  const snow = world.snow(...mid);
   const top = (f) => ({ farm: 1, sand: 3, ice: 3, rock: 3 }[f.kind] ?? 2);
   const grown = world.find('green', box).sort((a, b) => top(a) - top(b));
   const lawns = (list) => list.forEach((f) => layers.push([of[f.kind] || 'ewGrass', pieces(f, box, by)]));
+  /* the farms, and their fields on them, but none on a mountain's side */
+  lawns(grown.filter((f) => f.kind === 'farm'));
+  const lies = (p) => {
+    const c = [0, 1].map((k) => p.reduce((t, q) => t + q[k], 0) / p.length);
+    return patch.up(...c)[1] > 0.95 && patch.at(...c) + world.sea < snow;
+  };
+  for (const f of world.fields(box).reverse()) {
+    layers.push([f.crop, pieces(f, box, by).filter(lies)]);
+  }
+  /* a yard is hard ground, under whatever grows on it */
+  layers.push(['ewPave', world.find('works', box).flatMap((f) => pieces(f, box, by))]);
   /* a square lies on its park, and the beds and lawns lie on the square */
   lawns(grown.filter((f) => f.park));
   /* paved under the houses in it too: each stands on its hole, and a hole cut
@@ -365,7 +409,7 @@ function groundOf(world, level, x0, y0) {
   if (level === 0) {
     layers.push(['ewPave', bands(world, box).flatMap((l) => ribbon(l, 0.45)).flatMap(whole)]);
   }
-  lawns(grown.filter((f) => !f.park));
+  lawns(grown.filter((f) => !f.park && f.kind !== 'farm'));
   for (const f of world.find('water', box)) {
     layers.push(['ewWater', pieces(f, box, by / 2)]);
   }
@@ -431,7 +475,6 @@ function groundOf(world, level, x0, y0) {
   if (level === 0 && world.find('water', box).length) {
     bins.put('ewLine', patch.drape(ripples(world, box).flatMap(whole), 'ewLine', 0.02));
   }
-  const snow = world.snow(...mid);
   /* a dome of red rock is bare at half the slope a green hill is */
   const bare = rock === 'ewRock' ? 0.955 : 0.76;
   const dry = ['ewSand', 'ewScrub', 'ewTurf', 'ewEarth'].includes(wild);
@@ -440,7 +483,7 @@ function groundOf(world, level, x0, y0) {
     return yard === 'paved' && (wild !== 'ewSand' || world.lush(x, y) !== null) ? 'ewPave' : yard === 'green' && dry ? 'ewGrass' : wild;
   };
   const kind = (up, x, y, h) => (h + world.sea > snow ? 'ewSnow' : up < bare ? rock : up < 0.95 ? wild : town(x, y));
-  for (const [mat, t] of patch.ground(kind, [0.015, 0.5, 2, 6][level])) {
+  for (const [mat, t] of patch.ground(kind, [0.1, 0.5, 2, 6][level])) {
     bins.put(mat, t);
   }
   for (const [mat, t] of patch.skirt([2, 6, 18, 50][level], kind)) {

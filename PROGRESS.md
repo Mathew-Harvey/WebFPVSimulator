@@ -80291,7 +80291,7 @@ rainforest, the primids the red sea , hawaii".
   horizon that is not there yet. A pilot starts on the ground.
 - check:live (two new lines), check:earth and lint:boot pass. Not run: verify.
 
-### 26 December, 3 AM (Perth): the right roof on the right house
+### 26 December, 2 AM (Perth): the right roof on the right house
 
 - Measured first. The map notes the shape of a few roofs in a hundred, thousands in some cities, so what we draw was held
   against 11,000 of them in 29 cities with the picture from above for each. In Europe one flat roof in ten was drawn flat,
@@ -80312,7 +80312,7 @@ rainforest, the primids the red sea , hawaii".
 - check:live (nine new lines), check:earth and lint:boot pass. lint:preload was stale at this commit (books.js now reads
   above.js) and is put right in the next. Not run: verify.
 
-### 26 December, 5 AM (Perth): old quarters whose houses touch
+### 26 December, 3 AM (Perth): old quarters whose houses touch
 
 - Ten crowded cities looked at. Rio, Medellin, Kathmandu, Dhaka, Hanoi and Kibera were right. Old Cairo was sand with lanes
   through it: houses there are on the map where a machine told them apart from the air, and it cannot where they touch.
@@ -80329,3 +80329,24 @@ rainforest, the primids the red sea , hawaii".
 - Cost: Cairo 275 thousand triangles a frame on Low from 45 m up, inside what a city has. Nuremberg and Paris draw a little
   less close up than they did. Two flights over Cairo on Low: no holes, nothing starved, 99th tick 0.8 and 1.0 ms.
 - check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify.
+
+### 26 December, 4 AM (Perth): farmland is fields
+
+- From the air every farm on Earth was one green. `fields.js` reads the picture of the place by squares some fifteen metres
+  wide, calms each field to one colour, calls it one of six crops and gives its outline. Arabia has its round fields in the
+  sand, the Nile its green valley, Tuscany and Kansas their patchwork. Above (above.js) hands over `land` for it.
+- A tile's fields are worked out in the worker the first time a square of it is drawn, 15 to 30 ms once. None where there is
+  no road and no farm on the map, none on a steep side or over the snow line, none in woods, water, towns or yards. In a
+  desert only what is green is a field.
+- The edges and the colours are the picture's. Which crop it is, is a guess from the colour, and the space picture is a
+  mosaic of 2016. Inside one tile the greens are told apart against each other, so a field can change green at a tile's edge.
+- What went wrong. The first go took the darkest dot for the air, as roofs do, and in a tile of nothing but wheat that is
+  the wheat: the Nile was grey. Bright sand ran out of red first and came out green. Colours were ragged from above where
+  the floor lay 15 mm under them, nearer than a depth buffer can tell at 150 m: it is 100 mm down now.
+- A fault older than this: a ditch cut in two by a square's edge has no ears to clip, and what came out was blue triangles a
+  hundred metres wide on farms in Holland and Vietnam. `pieces` checks the size of what it cut and slices it if it is wrong.
+- Pictures that come after take off are painted in three squares at a time while a pilot goes slowly, one at speed as before.
+- Cost on Low, from 60 m: Punjab 56 to 79 thousand triangles a frame, Ireland 79 to 106, Tuscany 103 to 120, Napa the
+  same, up to three more calls. The budget is 300 and more. Six flights over Devon: 99th tick 0.8 to 0.9 ms against 0.7 to
+  0.9 before. One of the first ones had 1.3 in a hundred of its frames with a gap somewhere in sight, not seen again in six.
+- check:live (seven new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

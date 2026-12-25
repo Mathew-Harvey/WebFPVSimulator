@@ -77,6 +77,13 @@ export const MATERIALS = {
   ewSand: { c: 0xe6c98c, tint: 0x8a6c78, noCast: true },
   ewEarth: { c: 0xc4754a, tint: 0x6c4050, noCast: true },
   ewMeadow: { c: 0xa3b866, tint: 0x55695c, noCast: true },
+  /* a farm's fields */
+  ewSoil: { c: 0xb58a58, tint: 0x64483e, noCast: true },
+  ewWheat: { c: 0xd9bf6e, tint: 0x7c645c, noCast: true },
+  ewStubble: { c: 0xe6d6a4, tint: 0x847270, noCast: true },
+  ewCropPale: { c: 0xbdcb74, tint: 0x5f7460, noCast: true },
+  ewCrop: { c: 0x93b352, tint: 0x4a6652, noCast: true },
+  ewCropDeep: { c: 0x74994a, tint: 0x3c5a4c, noCast: true },
   ewSnow: { c: 0xf2f5fa, tint: 0x8f9cc8, noCast: true },
   /* plane trees and pines */
   ewLeaf: { c: 0x7fa648, tint: 0x3a5a4c },

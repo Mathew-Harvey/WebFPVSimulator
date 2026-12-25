@@ -86365,3 +86365,26 @@ here, not timed on a graphics card.
 minigames-check --only=gt failed one line, the order of the pause's rows, which still asked for "Your best" where the row
 is "Beside you" since ca15c27d. The words in the check are the row's now; nothing it asks for is looser. Run again: all
 passed. Latency: none, a check.
+
+## 2026-12-25 10:04Z, drift, Christmas round 19: rockets for the Cup, and a light on in the window
+
+What a player sees. Win the Cup and after the donuts the car stops with its nose to the lens, the lens comes in low, and rockets go up over it: a ball, a ring, a willow, in gold or in silver, each with its thump as far behind its light as it is off. After dark the windows of the buildings beside a drift road have somebody in: the big hotel at Port Calista most of all. On a small or low window the rival's speech sits on the card and not over the rev counter or the side mirror.
+
+- `src/game/drift/fireworks.js`, new, played by `win.js` for a cup and nothing less. The stars are sparks of `src/car/fx.js` with a drag on them (`aLook.y` over a half); a spark off a wall is as it was.
+- `src/maps/downhill/skin.js`: `night`, a uniform. Three paints a hair off the old two (`dhPane`, `dhCityGlass`, `dhCityNavy`) are glass with a room behind it.
+- The neon under a car is a fifth weaker: it was paint on Port Calista's pale concrete.
+- Latency: nothing in a run. The rockets are only behind the results after a cup, in the smoke's own draw. The windows are one comparison a pixel on the buildings of the eight drift places by day and a few lines on a pane by night, no draw, no texture. By reading the shader and the draw counts; no GPU here.
+- What went wrong. The first rockets were eight metres wide and behind the trees and the smoke, so nobody would have seen one: hence the lens that comes down and looks up. The first check of them asked a cup nobody had driven, which has no film and so no bow.
+- Checks: drivecircuit all passed with a new one (rockets for a cup, none for one battle, the car stopped, the lens low). The rest at the hand over below.
+
+## 2026-12-25 10:22Z, drift, Christmas rounds 20 and 21: petals, and rivals with a memory
+
+What a player sees. Blossom at Hoshizaka and red and gold leaves at Momijisawa lie by the road and are thrown up by a car that slides over them, and a few come down past the lens; fewer at Yamagiri and Kirigaoka. A rival remembers the battles before: "So close last time. Not today." is said on the line, the set up page says how many you have won and they have, and the manner that beat you is tried on you once more while one that did not is left. The Cup's three rivals drive at three levels again. The Cup's last picture comes round to the car's nose and stays there.
+
+- `src/car/fx.js`: `litter`, a turning petal in slots of its own behind the smoke's, so it takes none of the smoke's. `src/maps/gtring/venues.js` says where there is any. GT sets none and has none.
+- `src/game/drift/rivalry.js`, new, kept in the browser under `webfpv.drive.rivals.v1` and nowhere else.
+- FAULT, mine, from round 18: `rival()` in `drive.js` read the level off the set up page and not off the Cup, so all three of the Cup drove as whichever was picked. drivecircuit asks now that the last one of a Cup is the third.
+- FAULT: the lens went on round after the car had stopped, and the last seconds of a Cup were the side of a car. It turns toward the nose, whichever side it is. check:swing drives the end of a Cup on every road with the room and asks for the nose and the rockets.
+- `src/car/pose.js`, new: where in a pose each thing is, out of `drawncar.js`, because check:swing runs with no picture and could not read `win.js` for wanting three.
+- Latency: petals are in the smoke's own draw. On Low and Medium they are there only while there is smoke, so never a draw more. **On High and above, on the four tracks with trees, there is one draw more at the moments with no smoke in the air. For Mat's word before main.** The smoke's depth pass is left out when there is no smoke, which is one draw less at a burnout's sparks. Counted, not timed: no GPU here.
+- What went wrong: the first petals came off the tail straight into the lens, and the second lot pushed smoke out of its ring.

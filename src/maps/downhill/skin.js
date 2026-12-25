@@ -1109,6 +1109,30 @@ varying vec3 vDhP;
 varying vec3 vDhN;
 `;
 /*
+ * A LIGHT ON IN A WINDOW. A town's glass goes round a building in one long
+ * band, so what is a window in it is told here: from PANE up, a vertex's
+ * number is no surface but whose band it is, and every couple of metres along
+ * one is a room, with a post between it and the next, that has its light on or
+ * has not. A house's window (WHOLE and up) is one room. Only for a place that asks
+ * (`night` of skinOf), and nothing but one comparison there by day.
+ */
+const PANE = 100;
+const WHOLE = 175;
+const PANE_HUES = [[0x2c3445, PANE], [0x26346b, PANE], [0x2c3446, WHOLE]];
+const fragPane = `
+  if ( uDhNight > 0.0 && vDhPat > ${(PANE - 0.5).toFixed(1)} ) {
+    float along = abs( vDhN.x ) > abs( vDhN.z ) ? vDhP.z : vDhP.x;
+    float house = step( ${(WHOLE - 0.5).toFixed(1)}, vDhPat );
+    float room = along / 2.3 + floor( vDhPat + 0.5 ) * 0.37;
+    float who = fract( sin( floor( room ) * 12.99 * ( 1.0 - house ) + floor( vDhPat + 0.5 ) * 78.23 ) * 437.58 );
+    float fine = 1.0 - smoothstep( 0.2, 0.7, fwidth( room ) );
+    float post = smoothstep( 0.05, 0.05 + fwidth( room ) + 0.001, abs( fract( room ) - 0.5 ) * -1.0 + 0.5 );
+    float on = mix( mix( 0.36, step( who, 0.42 ) * post, fine ), step( who, 0.55 ), house ) * min( uDhNight, 1.0 );
+    vec3 lamp = who < 0.07 ? vec3( 0.62, 0.86, 1.0 ) : ( who < 0.24 ? vec3( 1.2, 0.74, 0.34 ) : vec3( 1.25, 0.95, 0.52 ) );
+    outgoingLight = mix( outgoingLight, lamp * ( 0.62 + 0.7 * fract( who * 41.0 ) ), on );
+  }
+#include <opaque_fragment>`;
+/*
  * The surface's place on its texture is the world's: a floor by x and z, a
  * wall by its long axis and its height, a slope (a roof, a ramp) with v
  * running down it, which is the way tiles and boards are laid.
@@ -1120,7 +1144,7 @@ varying vec3 vDhN;
  */
 const fragBody = (wide) => `
   {
-    int dhL = int( vDhPat + 0.5 );
+    int dhL = vDhPat > ${(PANE - 0.5).toFixed(1)} ? 0 : int( vDhPat + 0.5 );
     vec4 dhS = uDhSurf[ dhL ];
     vec3 dhA = abs( vDhN );
     vec2 dhUv = dhA.y > 0.55 * length( vDhN )
@@ -1179,10 +1203,11 @@ export function wornOf(mat, name = 'gear', amount = 1) {
  * their colours on the vertices read each vertex's own; one of a single
  * colour is that colour's surface all over. Materials are cloned, because
  * the kit shares them with other maps. `over` is { surface: [metres, ink] }
- * for a map that wants one drawn at another size. Returns { apply(object),
+ * for a map that wants one drawn at another size, and `night` a uniform for a
+ * town whose windows light up, nought to one. Returns { apply(object),
  * dispose() }.
  */
-export function skinOf(root, { low = false, anisotropy = 1, over = {} } = {}) {
+export function skinOf(root, { low = false, anisotropy = 1, over = {}, night = null } = {}) {
   shared = shared || drawnTexture();
   shared.anisotropy = Math.max(shared.anisotropy, anisotropy);
   users += 1;
@@ -1193,6 +1218,7 @@ export function skinOf(root, { low = false, anisotropy = 1, over = {} } = {}) {
       byHex.set(spec.c, LAYER[surface]);
     }
   }
+  PANE_HUES.forEach(([hex, kind]) => (night ? byHex.set(hex, kind) : null));
   const surf = SURFACE_NAMES.map((n) => new THREE.Vector4(1 / (over[n] ? over[n][0] : SURFACES[n].m), over[n] ? over[n][1] : SURFACES[n].ink, SURFACES[n].far ? 1 / SURFACES[n].far : 0.057, SURFACES[n].far ? LAYER.cliff : 0));
   const uniforms = { uDhInk: { value: shared }, uDhSurf: { value: surf } };
   const made = new Map();
@@ -1221,8 +1247,14 @@ export function skinOf(root, { low = false, anisotropy = 1, over = {} } = {}) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>${decl}`)
         .replace('#include <color_fragment>', `#include <color_fragment>${body}`);
+      if (night) {
+        shader.uniforms.uDhNight = night;
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float uDhNight;')
+          .replace('#include <opaque_fragment>', fragPane);
+      }
     };
-    look.customProgramCacheKey = () => `${key}|dhSkin${wide ? 2 : 1}`;
+    look.customProgramCacheKey = () => `${key}|dhSkin${wide ? 2 : 1}${night ? 'n' : ''}`;
     look.userData = { ...m.userData };
     look.name = m.name;
     made.set(m, look);
@@ -1242,13 +1274,22 @@ export function skinOf(root, { low = false, anisotropy = 1, over = {} } = {}) {
       const a = col.array;
       let last = -1;
       let lay = 0;
+      let run = 0;
+      let band = 0;
       for (let i = 0; i < n; i += 1) {
         const hex = (a[i * 3] << 16) | (a[i * 3 + 1] << 8) | a[i * 3 + 2];
         if (hex !== last) {
           last = hex;
           lay = byHex.get(hex) || 0;
         }
-        pat[i] = lay;
+        /* six corners to a length of glass (venuekit.js, face) */
+        if (lay >= PANE) {
+          if (run % 6 === 0) {
+            band = lay + ((run / 6) * 53) % (WHOLE - PANE);
+          }
+          run += 1;
+        }
+        pat[i] = lay >= PANE ? band : lay;
         any = any || lay > 0;
       }
     } else if (m.color) {

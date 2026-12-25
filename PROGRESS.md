@@ -87908,6 +87908,49 @@ asks whether the group is shown as well. Nothing drawn is different. Checks: min
 none.
 
 
+## 2026-12-25 15:33Z, drift, round 43: what you drew on the road
+
+Behind the results the best slide is played at under half speed from beside the car, and then it cut to the start of the
+film. Now it stands still at the end of the slide, smoke and all, and the lens goes up ahead of the car and looks back
+down at the whole of it: the car at the foot of the picture, its smoke and its black lines behind it round the bend. Two
+seconds up, two to look. `over()` finds the place once, tried from four sides against what is solid, and where none is
+clear it cuts to the film as before.
+
+It was first tried from beside the road, and the car went out of the picture behind nothing at all while the lens looked
+at an empty bend. From ahead the free half of the page, which is taller than wide, is the shape of the thing.
+
+Checked: a line in the drive scene (still, more than 8 m up, then the film from its start, and nothing left standing when
+the film is opened in the middle of it), the hands scene, and pictures at Hoshizaka, Copper Hollow and Port Calista.
+
+Latency: nothing in a drive. The results only.
+
+## 2026-12-25 16:10Z, drift: looking for faults, and the one that was found
+
+The owner, 15:25Z: "ensure the new mini games are bug free, production ready". A pretend player drove whole Cups, judged
+runs and free drives on every drift track while the page was watched on each step: who stands still, what is not a
+number, a car under or over the road, two cars in one place, a camera behind something solid or in the ground, a state
+that never ends. Keys, controller and wheel; Assisted, Halfway and Manual; day, dusk and night; all five views.
+
+**Found:** a free drive down Yamagiri Pass ended at its foot with nowhere to go. The road ends there, R put the car back
+where it stood, and the top is only reached by leaving. There R is the top of the road again, and so is standing there for
+six seconds with nobody else about (`spent()`, `FOOT_MS` in src/game/drift/drive.js). Line in the circuit scene, and it
+fails without it.
+
+**Looked at, and nothing found:** Cups at Hoshizaka, Kirigaoka, Yamagiri, Palmera, Futamine, Momijisawa, Port Calista,
+Copper Hollow, Drift Matsuri, Kamome Wharf and Ekimae; on four maps and a track of pilots' own (town, levels, main road,
+the 2023 GQ). Judged runs with no help at Hoshizaka, Futamine, Copper Hollow, Momijisawa, Matsuri and on the figure of
+eight. Free drives with somebody along at Hoshizaka, Port Calista, Palmera and the wharf. The scores' lists. A friend who
+is gone from one second to the next in the middle of a tandem: card, car and camera go too and the driving goes on, which
+is a line in together-shots now.
+
+**Left:** a car driven a hundred metres off the road at the wharf with no help on can be wedged in the stores there, and R
+is the way out. At one spot in Hoshizaka's infield, behind a building, the view from behind has the building in it.
+
+What went wrong: two of the first things "found" were the tool's own, a pretend player who could not back up on Assisted
+and one who was made to do a judged run in a hall that offers only a free drive.
+
+Latency: one comparison a step on a free drive.
+
 ## 2026-12-25, a whole run of each game with nothing to stop it, looked for on keys and on a pad
 
 For a quarter of an hour `test` held a surf heat whose second and third waves paused themselves half a second in, and none
@@ -87966,6 +88009,23 @@ The hand brake ends it now, on its own edge: the car is held on the line with th
 a shared edge would have stopped the gas from ending it. Checks: minigames-check drivecircuit all passed, with a line for
 it; Space pressed on the real card. Latency: none, before the start.
 
+## 2026-12-25, GT: Christmas Day, the nineteenth list: faults only
+
+Mat, 15:25Z: "And ensure the new mini games are bug free, production ready". No new features from here. A robot drove whole races in the page itself, every frame of them looked at by a program: is any number not one, is a car in a car, does a rival stand still for seven seconds, is the lens in something solid or in a car, is a word cut or off the window, do the laps add up. All nine tracks, each with a race on keys on Full help, practice by touch, a lap to qualify and the race after it on a pad, a rolling start by touch, and Race car only on a wheel; and four whole cups, two of them with a lap to qualify before each race. Then the film of each race, three cameras, three laps' worth.
+
+Found and mended, each with a check that fails without the mend:
+
+- THE PICTURE BEFORE LAST. A manga page or a magazine cover is made of the frame drawn next. A frame cap, or a card that is behind, leaves out a frame's drawing, and what was on the canvas then was the film behind the page: the cover for a cup had a rival in the middle and its winner small at the edge, about one time in six here. The shell says on the canvas whether this frame was drawn (`canvas.missed`, main.js, one boolean a frame) and `grab` in `src/ui/runpage.js` hands back an empty picture when it was not, which the page already knew to ask for again. All four games use it. gtcup's cover is taken with the frames capped at 8 a second now: 19 and 22 yellow dots of 1020 without the mend, 73 and 76 with it.
+- A FILM UNDER THE ROAD. The low lens behind the car (`RIDES.low`, replay.js) was at the car's own height and a bit, and down a hill the road behind is the higher: 2.6 seconds from inside the hill at Mount Banksia and 4.7 at Eifelwald. It lies along the road, and never within 0.4 m of it. `film` in gt-check asks it of every lens that goes with the car, every five metres of each lap.
+- A FILM IN A WALL. With the car along a wall, the lens beside it was in the wall. The rest of that shot is the quad's, as it is for a rival going by. And the quad goes up for whoever is close behind.
+- The results stood 52 pixels past a 1280 by 585 window with all they can say, 72 in Spanish. They are 790 wide in a low one, each of the tag, the badge and the four numbers on one line, and fit. Buttons cut in Russian, German, French and Japanese on a phone hold their words (nine languages at 390, 360, 412 and 320 wide, and 667 by 375).
+- `look.over` had no value until the chase camera had been stood once. No way to it was found from the keys or the garage; it has one now.
+
+Looked at and nothing found: every race's order, laps and times, all four cups' points and trophies, a friend who leaves in the middle of a race (they are Out at the foot of the table and the race, the table and the next race go on), twelve cars never in each other, no rival stood still, no word cut.
+
+Latency: no change. One boolean a frame in the shell; the rest is the results' style sheet and a film's camera, neither of which is there while anybody drives.
+
+Not run: `npm run verify`. Nobody has driven it.
 ## 2026-12-25, surf round fifteen: sat out there, watching it come
 
 - In a room the sea is everybody's and waits for nobody, so there are up to eleven seconds between a surfer's waves. It
@@ -88013,3 +88073,30 @@ and 360x640. Latency: none, menus only.
 The nine language read also found Spanish "Encendido" cut to "Encen..." in the pause on a phone held sideways, beside a
 long name. The answer now keeps its longest word whole and the name wraps (index.html, the game pause only). Check:
 minigames-check words, fails before, passes after. Latency: none.
+
+## 2026-12-25, a track's arrival is counted as it starts
+
+`minigames-check tracks` looked for the next track's picture and name in the middle of a fifth of a second's movement, and on
+a busy machine it was over between two looks. It counts the two as they start now. Checks: tracks passed with a random
+tester and the packed Steam build running beside it. Latency: none, a check.
+
+## 2026-12-25, a medal does not lie across a track's name
+
+A tenth visit: every track with a best and a medal. On a small phone held sideways (667x375 and 844x390) the medal tag lay
+over the end of the name on seven of the drift tiles. The tags are smaller on a short screen, and a name its tile has no
+room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
+(new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.
+
+## 2026-12-25 16:26Z, the button presser drives the wharf and the station street
+
+`ride-monkey --end=1` runs each game to its results first, but Kamome Wharf and Ekimae were not in its list and were
+handed the surf game's driver, so it came to their results by luck or not at all (the same seed passed and then failed).
+They are drift's now. Checked: both, and Kirigaoka and Yamagiri, all passed. Latency: none, a tool.
+
+## 2026-12-25, a pad can walk a game's Controls from its pause
+
+Opened from the pause of any of the four games, the Controls page could be left with a held B and nothing else: the D-pad
+moved no light, because the menu's poll stood down for the page over it and nothing else read the pad for that page's row.
+The menu's poll now walks that row while such a page is up (src/ui/ui.js, pollPad; the same for GT's Best laps). Checks:
+minigames-check overpause, a new line that fails before and passes after; seen on GT and surf, B back to the pause and B
+again to the game. Latency: none, the row is polled only while that page is over the pause.

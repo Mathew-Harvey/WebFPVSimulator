@@ -50,7 +50,7 @@ import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { FREE } from '../../maps/tracks.js';
 import { locked, offer, slip } from '../../share/steamlock.js';
 import {
-  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, stepFor, wallsOf,
+  Race, LEVELS, LEVELS_WERE, gridOf, inOrder, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
@@ -105,6 +105,9 @@ export const STAND = {
 const LAPS = [1, 2, 3, 5, 8, 12];
 const FAR = 50;
 const RIVALS = [3, 5, 7, 9, 11];
+/* Where the grid has you: with half a dozen to pass, where your own best lap
+ * of the circuit would have put you, or last. */
+const GRIDS = ['In the pack', 'By your best lap', 'At the back'];
 /* The circuits, as the garage turns through them: every one there is, in the
  * registry's own order. */
 const TRACKS = Object.keys(GT_RINGS).filter((id) => mapById(id).id === id);
@@ -181,6 +184,7 @@ function readPrefs(id) {
     rivals: int(p.rivals, RIVALS.length, 4),
     level: step(p.level, LEVELS_WERE, LEVELS.length),
     help: step(p.help, HELP_WERE, HELP.length),
+    grid: int(p.grid, GRIDS.length, 0),
     next: old ? -1 : int(p.next, LEVELS.length, -1),
     manual: p.manual === true,
     line: p.line !== false,
@@ -539,6 +543,16 @@ export class GtGame {
         },
       });
     }
+    if (!seat && race && !this.here) {
+      rows.push({
+        name: 'Grid',
+        value: GRIDS[p.grid],
+        small: this.gridSaid(),
+        turn: (d) => {
+          p.grid = turn(GRIDS, p.grid, d);
+        },
+      });
+    }
     if (this.dh.hours) {
       rows.push({
         name: 'Light',
@@ -639,6 +653,29 @@ export class GtGame {
       return;
     }
     this.start(false, null, c);
+  }
+
+  /* The place on a grid with `n` rivals of `level`, from 0. Whoever is to
+   * stand where their own lap puts them and has not done one stands last. */
+  gridAt(n) {
+    const p = this.prefs;
+    if (this.here || !p.grid) {
+      return Math.round(n * 0.65);
+    }
+    const best = p.grid === 1 ? bestOf(p.car, p.help) : null;
+    return best ? gridOf(p.level, n, best.t / idealOf(p.car)) : n;
+  }
+
+  gridSaid() {
+    const p = this.prefs;
+    if (p.grid !== 1) {
+      return '';
+    }
+    if (!bestOf(p.car, p.help, p.track)) {
+      return 'No lap yet: you start last';
+    }
+    /* (another circuit's road is not up to be reckoned with) */
+    return p.track === this.R.id ? `You start ${ordinal(this.gridAt(this.many) + 1)}` : '';
   }
 
   /* What the row that picks the rivals can say of the ones picked. */
@@ -1113,7 +1150,7 @@ export class GtGame {
       field: field.map((k, i) => ({ car: this.cars.entries[k].car, k, ...(room ? room.bots[i] : null) })),
       shuffle: seed % DRIVERS.length,
       player: {
-        car: p.car, slot: room ? room.slot : Math.round((n - 1) * 0.65), livery: p.livery,
+        car: p.car, slot: room ? room.slot : (cup ? Math.round((n - 1) * 0.65) : this.gridAt(n - 1)), livery: p.livery,
       },
       ...(room ? { goIn: Math.max(0.05, room.goIn), you: room.you } : null),
     });

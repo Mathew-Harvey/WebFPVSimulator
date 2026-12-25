@@ -85485,6 +85485,12 @@ CHECKS: the whole of check:gt on all nine tracks, on e270fc70 (after it: the che
 
 LATENCY: none to measure. Ten times a second, one subtraction and a clamp for each rival. No draw.
 
+### 2026-12-25 05:27Z, release: the same lens, one place earlier
+
+The bikes' new search for a place that sees a fallen rider asks how far the lens is from each, and on a cut to somebody
+who is already down there is no lens: the mend of 04:40Z stood a few lines below it. `minigames-check --only=ridefall`
+caught it at Raijin Ridge. It counts from where the lens would be. Latency: none.
+
 ## 2026-12-25: list six, Back from the quad is one step
 
 - Filming a mini game (and goat herding, Infected's kind, a fight) asks how the round goes, then which quad. Back from the quad left the game altogether. It is the set up page again now, with what was picked, and Back from there is the track page or the Mini games page as before.

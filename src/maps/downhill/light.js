@@ -1343,6 +1343,16 @@ export function lightOf(map, renderer, opts) {
    * stands still is drawn into the far map again (`roots`, as bake). `disc` is
    * what is seen of it, 'sun', 'moon' or nothing: whoever painted the sky anew
    * painted over the one that was there. */
+  /* THE CARD CAN BE TAKEN AWAY AND GIVEN BACK, by a lid closed or a new
+   * driver, and what was drawn once and kept is empty then: every still thing
+   * went without its shadow for the rest of the visit. It is drawn again in
+   * the next frame. */
+  let still = null;
+  let lost = false;
+  const onRestore = () => {
+    lost = true;
+  };
+  renderer.domElement.addEventListener('webglcontextrestored', onRestore);
   const strong = sun.intensity;
   const turn = function turn(T, roots, disc = '') {
     toSun.set(...T.sun.at).normalize();
@@ -1390,6 +1400,14 @@ export function lightOf(map, renderer, opts) {
     },
     reach,
     aim(target, camera, out) {
+      if (lost) {
+        lost = false;
+        if (walks) {
+          walks.now(renderer, camera.position);
+        } else if (still) {
+          this.bake(still);
+        }
+      }
       if (walks) {
         walks.step(renderer, camera);
       }
@@ -1416,6 +1434,7 @@ export function lightOf(map, renderer, opts) {
       if (!farRt) {
         return;
       }
+      still = roots;
       const cam = farRt.userData.cam;
       const mat = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
       const scene = new THREE.Scene();
@@ -1457,6 +1476,7 @@ export function lightOf(map, renderer, opts) {
       return seen.length;
     },
     dispose() {
+      renderer.domElement.removeEventListener('webglcontextrestored', onRestore);
       for (const m of own) {
         m.removeEventListener('dispose', gone);
         if (PLAIN.has(m) && PLAIN.get(m).by === own) {

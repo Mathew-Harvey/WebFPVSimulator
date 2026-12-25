@@ -257,6 +257,10 @@ body.is-gt .df-hud { display: none !important; }
 @media (min-width: 901px) and (min-height: 521px) { .gt:not(.has-touch) .gt-call { top: max(23%, 212px); } }
 @media (min-width: 901px) and (max-width: 1100px) and (min-height: 521px) { .gt:not(.has-touch) .gt-call { font-size: 46px; } .gt:not(.has-touch) .gt-note { margin-left: 14px; } }
 @media (max-width: 1100px) and (max-height: 520px) { .gt:not(.has-touch) .gt-call { top: 100px; font-size: 38px; } }
+@media (min-width: 640px) and (max-width: 900px) and (min-height: 521px) and (max-height: 640px) { .gt:not(.has-touch) .gt-note { left: 256px; top: 290px !important; transform: none; max-width: calc(100vw - 280px); } }
+/* and clear of the picture of the tyres, which only some of the help has */
+@media (min-width: 901px) and (max-width: 1100px), (max-width: 1100px) and (max-height: 520px) { .gt:not(.has-touch):has(.gt-tyres:not([hidden])) .gt-tip { right: 402px; max-width: calc(100vw - 590px); } }
+@media (min-width: 1101px) and (max-width: 1400px) { .gt:not(.has-touch):has(.gt-tyres:not([hidden])) .gt-tip { max-width: calc(100vw - 840px); } }
 @media (max-width: 560px) { .gt:not(.has-touch) .gt-map { display: none; } .gt:not(.has-touch) .gt-lights { top: 198px; } .gt:not(.has-touch) .gt-delta { left: auto; right: 24px; top: 100px; transform: rotate(-2deg); } }
 @media (orientation: portrait) and (max-width: 700px) and (max-height: 719px) { .gt.has-touch { --said: 264px; } .gt.has-touch .gt-lights { top: 262px; } .gt.has-touch .gt-note { top: 304px; font-size: 13.5px; padding-block: 6px; } .gt.has-touch .gt-call { font-size: 28px; top: 269px; } .gt.has-touch:has(.gt-note:not([hidden])) .gt-tip { visibility: hidden; } }
 /* how to steer waits for the word in the middle, and goes under the line that

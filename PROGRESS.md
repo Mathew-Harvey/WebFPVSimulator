@@ -87142,3 +87142,21 @@ pause has (no new strings). A first flight there is told how to move on the game
 third of the picture wide, over the rider (seen by the bikes' thread), and "Fly where you like" is not said while a take
 waits for its rider. The check on the see through car puts it at full strength before it asks how strong it is: where the
 last frame left it was by chance. Latency: none in the air; a lookup by name a frame while parked on one of these maps.
+
+## 2026-12-25, bikes: Christmas Day round 19, shadows of trees and Steinbock's finish
+
+**A tree's shadow has boughs.** What casts it was drawn as fans from one corner, which filled the notches between its
+points in, and a sunlit trail was crossed by blocks with straight sides and square corners. The low boughs, which are the
+ones that reach a trail, have twelve points each now, no two as long, and the big holes the sun comes through have a
+ragged edge (`rag`, `shadeShape` in `foliage.js`, `flecksOf` in `light.js`). The points are paid for by fewer boughs high
+up and fewer of the smallest holes.
+**Steinbock's line is ten metres sooner.** The track stopped three metres past it, so the run was cut off on the line:
+no rolling out, no arm in the air, and a film with no last shot, where the other nine tracks have twelve metres or more.
+Its medals are 0.8 s sooner each, which is what those ten metres took every rider in `check:ride` (157.025 to 156.233,
+154.887 to 154.217, 153.692 to 152.887). Nobody outside the test version has a time there.
+
+What went wrong: three things were redrawn before the right one was, because a shadow under a cloud looks like paint. The
+first version of the new shapes cost up to 3.2 thousand triangles a frame more on Medium, and that is not allowed.
+
+Latency: none, by proxy. On Medium, frames that draw a shadow, before and now: Steinbock 449.7 to 447.5, 363.2 to 361.5,
+410.9 to 409.6 thousand triangles, Timber Hollow 495.6 to 492.6, 439.2 to 434.7, 482.8 to 479.0. Low has no such map.

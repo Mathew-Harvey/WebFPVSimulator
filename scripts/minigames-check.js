@@ -1456,6 +1456,13 @@ async function sceneRideEdges() {
       await sleep(260);
     };
     const pick = () => ev("const b = document.querySelector('.ride-done .gs-acts .is-pick'); return b ? b.textContent : '';");
+    /* the pedal that ran the course is still forward when the page comes up:
+     * held on, it must press nothing until it has been let go of */
+    await ev(`Object.assign(window.__st, { pedal: 1 }); window.__radio.axes[1] = 1; window.__radio.timestamp += 1; ${R} r.showPanel(); return 1;`);
+    await sleep(1400);
+    check('a pedal held over the line leaves the results up', await ev(`${R} return !r.hud.panel.hidden && r.state === 'done' && Boolean(r.edit);`));
+    await ev("Object.assign(window.__st, { pedal: 0 }); window.__radio.axes[1] = 0; window.__radio.timestamp += 1; return 1;");
+    await sleep(300);
     /* W is what a rider crossing the line is holding: it moves the mark and
      * never throws the results away */
     const tap = (key, code, n) => ev(`for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { key: '${key}', code: '${code}', keyCode: ${n}, bubbles: true })); return 1;`);

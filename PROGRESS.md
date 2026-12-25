@@ -87457,6 +87457,38 @@ waves, when nobody is riding. The ink on the hand is 390 triangles, in the one d
 the board, on High and Ultra: first in the list and left off the front of it for everybody else, so nothing on Low or Medium.
 Not timed on a GPU.
 
+## 2026-12-25 14:16Z, drift, round 36: a camera quad flies with you
+
+This is a game of quads, and nobody was up while you drove. A camera quad comes out to the start, waits over the front
+wing, goes when you go, and films the car from beside it, from in front and from the other side, a shot for four and a
+half seconds each; on a straight it goes on ahead to be there first; and it rolls right over when the stands cheer.
+`src/game/drift/wingman.js`. It is flown: it pushes for a place as hard as a quad can, and leans the way it pushes and
+against the air. From the seat and the bonnet it is further on, so it is in the windscreen. It is not up in the bot
+quad's own picture, beside a friend who films with a quad of their own, after the run, or on maps that did not pay.
+
+What went wrong on the way: the first one was small, dark and pink and could not be found against trees, flags and
+cherry blossom. It has hoops now, amber in front and cream behind, and is as large as a thing in a comic is.
+
+Paid for: the fences' wire and what is strung between poles are one thing to draw and not two
+(`src/maps/gtring/venuemesh.js`), on the four tracks that have both; and all eight set the card up every frame for
+start lights they have none of (`startLights([])` in `swept.js`), a program changed for nothing, which they do not now.
+
+Checked: three new checks in drivecircuit (never further than 16 m from the car, never under a metre over it, clear of
+the lens, no jump, right way up but for the roll; at home where it should be; what paid for it), the drive scene,
+check:venues 88, and pictures by day, dusk, cloud and moonlight on six tracks, Low, Medium and High, from behind, low
+and the seat.
+
+And what stands beside these roads was cut into more pieces than it was worth: a square with a handful of parked cars or
+one stack of tyres is drawn with the rest of what stands there now, and a square of next to nothing with the next one's
+(`Bins.fold`). The same triangles, in the same paint.
+
+Latency: down a little. Draws a frame on Low, both trees driven by the same bot for forty seconds, before and now with
+the quad up, mean and most: Hoshizaka 51.5 and 75, now 50.7 and 70; Kirigaoka 53.1 and 80, now 51.1 and 76; Yamagiri
+89.1 and 140, now 85.0 and 133; Palmera 51.2 and 97, now 50.9 and 80; Futamine 65.9 and 103, now 61.0 and 96;
+Momijisawa 64.6 and 102, now 60.5 and 94; Port Calista 58.0 and 96, now 57.1 and 95; Copper Hollow 49.9 and 80, now
+49.5 and 69. Medium, on Port Calista alone: 51.5 and 68, now 51.7 and 69. The quad is about 900 triangles. Counts, not
+times: there is no card here to time it on.
+
 ## 2026-12-25 Surf, round thirteen: a heat that is one, and falls seen from in front
 
 Four whole heats on giant and clean waves (Hundred Mile Bank, Devil's Stair, Forte Grande, Motu Mana), two in Manual.
@@ -87579,3 +87611,45 @@ What went wrong: the steps' own flag in bikes.js had the name of a function ther
 Latency: none in a run and none on the input path. On the results page, for fifteen seconds after a race day ended in the
 first three: two more bikes and the steps, and a picture of half the usual size for each number, made then. One number of
 the rig more to blend a rider by, nought in a run. Three lines more in `minigames-check --only=rideday`.
+
+## 2026-12-25, surfing round fourteen: filming the giant ones
+
+Filmed with a quad on Ryujin Point and Forte Grande at Giant, as somebody who picks it on the page and presses Film it.
+
+- NOBODY WAS SURFING, for the whole round. The rides of a size of wave are worked out a little a frame while its page
+  stands, and only there: whoever left inside a second took a sea with no rides in it. What is left is now learnt as
+  the page shuts (`learnRest` in surfers.js), six milliseconds at a go behind the count in, half a second in all.
+- A LIP IN THE WAY WAS LOOKED THROUGH, so a picture of nothing but the outside of a barrel made 455 points in four
+  seconds, "In the barrel" and all. `sees` in wave.js asks for the head or the hips with no water between, but for the
+  last stride. From beside a surfer it sees them 3865 times in 3872, as before; through the roof of a barrel 1 in 877.
+- What went wrong: I called a `clamp` build.js does not have. The node try had handed it one, so only the page knew,
+  and it stood still with no word of why. The check imports the real one now.
+
+Two new checks. Latency: the look through the water is asked ten times a second while filming, as it was, and stops at
+the first water it meets; a second line of it only when the first is shut. Nothing in the input path or drawn.
+
+## 2026-12-25, the four results pages alike on a phone, and seconds in the player's language
+
+Walked all four games by touch at 844x390, 667x375 and 390x844. Drift's and the surf's results had seven buttons on one
+line where GT and the bikes put another go and Film it over the rest; at 381 px of height or more all four do that now
+(below it, drift and surf keep one line, or their advice and goals go under the buttons). Surf's goals close up there.
+A check in surftouch holds it: it failed on the old sheet (another go 104 wide) and passes. The downhill "s to Bronze"
+line and the manga pages built "1.2 s" and "km/h" inside longer strings, which the catalogue never saw: they are said
+through it now.
+
+Checks: minigames-check --only=surftouch and fit passed; ride-check --only=dhsteps 122/0; lint:i18n ok; lint:preload
+ok. Looked at all four results in Russian at 844x390. Latency: none.
+
+## 2026-12-25 14:29Z, drift, round 37: a controller unplugged
+
+A lead pulled out or a flat battery in the middle of a run left the car rolling on with nobody's hands on it. It waits
+now, as it does for Esc, and when it goes on it says that the keys drive: the GT thread's part (`rig.gone`,
+`src/input/rig.js`) and the GT race's own words. At the lights, where nothing runs, and in a room, which waits for
+nobody, it is only said.
+
+And the camera quad at the lights was at the height of the lens, so it was seen edge on and was a line. It waits lower,
+by the front wing, and rocks from side to side as if it could hardly wait.
+
+Checked: three new checks in drivecircuit (a controller taken up, pulled out, and what is said after), and pictures.
+
+Latency: three comparisons a frame. Nothing drawn, nothing on the way from the hands to the car.

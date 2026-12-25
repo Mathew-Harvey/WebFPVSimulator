@@ -65,7 +65,9 @@ import { GUESTS, RIDERS, buildSurfers } from './surfers.js';
 import { DOING, NAMES } from './takes.js';
 import { BED } from './place.js';
 import { surfDocument } from './yard.js';
-import { SIZES, Z_LINE, makeBreak } from './wave.js';
+import {
+  SIZES, Z_LINE, makeBreak, sees,
+} from './wave.js';
 import { buildSea } from './sea.js';
 
 const WORDS = {
@@ -708,17 +710,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   film.setZones(Array.from({ length: RIDERS + 1 }, () => ({
     name: 'IN THE BARREL', x: 0, z: 9999, r: 7,
   })));
-  /* how much water there is between a lens and somebody: a lip is looked
-   * through, and round, and the wave is not */
-  film.setSight((cam, p) => {
-    const d = Math.hypot(p.x - cam.x, p.y + 0.8 - cam.y, p.z - cam.z);
-    let wet = 0;
-    for (let j = 1; j < 10; j += 1) {
-      const k = j / 10;
-      wet += brk.depth(cam.x + (p.x - cam.x) * k, cam.y + (p.y + 0.8 - cam.y) * k, cam.z + (p.z - cam.z) * k, clock.t).wet ? 1 : 0;
-    }
-    return wet * d < 22;
-  });
+  film.setSight((cam, p) => sees(brk, cam, p, clock.t));
   const people = Array.from({ length: MOST }, () => ({
     on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, tx: 1, tz: 0, vx: 0, vy: 0, vz: 0, speed: 0, distance: 0, yawRate: 0, curvature: 0, slip: 0, fell: false, hail: false,
   }));

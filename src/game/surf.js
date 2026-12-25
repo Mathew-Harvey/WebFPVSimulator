@@ -4386,6 +4386,7 @@ export class Surf {
     P.with(null);
     P.filmCut();
     P.wear(0);
+    P.learnRest();
     this.shutPages();
     this.at.clock.from = null;
     this.at.clock.t = this.t;

@@ -1,5 +1,6 @@
 /*
- * filmed.js: the race a pilot films at a GT circuit, played by the clock.
+ * filmed.js: the race a pilot films at a GT circuit, and the pairs at a drift
+ * place, played by the clock.
  *
  * It was raced: by the game's own cars, drivers and contacts, with nobody in a
  * hurry to be anywhere (scripts/gt-film.js), and film/ID.js is where everybody
@@ -35,7 +36,6 @@ import { CAR, FIELD } from './movers.js';
 /* How often a place is kept, a second; a place is to the centimetre and a
  * heading to a two thousandth. */
 export const HZ = 5;
-const SPAN = 1000 / HZ;
 const UNIT = [100, 100, 2000, 2000];
 /* What a touch does to a car on its springs: it is rocked at the rate they
  * have, 1/s, so far for each m/s of the hit across it and along it, and is
@@ -76,10 +76,13 @@ export function encode(log) {
   return btoa(s);
 }
 
-function decode({ n, text }) {
+/* Where everybody was: x, z, hx and hz of each car, `n` of each. */
+export function placesOf(data) {
+  const { n, text } = data;
+
   const s = atob(text);
   let at = 0;
-  return FIELD.map(() => {
+  return Array.from({ length: data.cars || FIELD.length }, () => {
     const T = [];
     for (let j = 0; j < 4; j += 1) {
       const V = new Float64Array(n);
@@ -111,12 +114,20 @@ function decode({ n, text }) {
 /*
  * `data` is film/ID.js's. What it returns is what ./driven.js does, for the
  * same callers, and `loop`, how long it is till it comes round, ms.
+ *
+ * A drift place's pairs (scripts/drift-film.js) say more: `cars` how many, `hz`
+ * how often, and on a road that is no lap `on`, from which place to which each
+ * is there to be seen. `size` is theirs, and the bend they are told by is that
+ * of the way they go, since the way they look swings to and fro on it.
  */
-export function filmedOf(data, slots) {
+export function filmedOf(data, slots, size = CAR) {
   const R = ring();
   const { n } = data;
+  const HERTZ = data.hz || HZ;
+  const SPAN = 1000 / HERTZ;
+  const pairs = Boolean(data.hz);
   const loop = n * SPAN;
-  const cars = decode(data).map(([x, z, hx, hz], slot) => {
+  const cars = placesOf(data).map(([x, z, hx, hz], slot) => {
     /* the road's height under it, and how far it has come */
     const y = new Float64Array(n);
     const gone = new Float64Array(n + 1);
@@ -130,7 +141,9 @@ export function filmedOf(data, slots) {
       const q = (i + 1) % n;
       gone[i + 1] = gone[i] + Math.sqrt((x[q] - x[i]) * (x[q] - x[i]) + (z[q] - z[i]) * (z[q] - z[i]));
     }
-    return { slot, x, z, hx, hz, y, gone, length: CAR.length, width: CAR.width, height: CAR.height };
+    return {
+      slot, x, z, hx, hz, y, gone, on: data.on ? data.on[slot] : null, length: size.length, width: size.width, height: size.height,
+    };
   });
 
   function pose(c, clock, o) {
@@ -148,12 +161,13 @@ export function filmedOf(data, slots) {
     const wi = (3 * u3 - 5 * u2 + 2) * 0.5;
     const wb = (4 * u2 - 3 * u3 + u) * 0.5;
     const we = (u3 - u2) * 0.5;
-    const ga = (4 * u - 3 * u2 - 1) * 0.5 * HZ;
-    const gi = (9 * u2 - 10 * u) * 0.5 * HZ;
-    const gb = (8 * u - 9 * u2 + 1) * 0.5 * HZ;
-    const ge = (3 * u2 - 2 * u) * 0.5 * HZ;
+    const ga = (4 * u - 3 * u2 - 1) * 0.5 * HERTZ;
+    const gi = (9 * u2 - 10 * u) * 0.5 * HERTZ;
+    const gb = (8 * u - 9 * u2 + 1) * 0.5 * HERTZ;
+    const ge = (3 * u2 - 2 * u) * 0.5 * HERTZ;
     const { x, z, y } = c;
-    o.on = true;
+    /* (inside of its two ends by one: the curve is drawn by four places) */
+    o.on = !c.on || (c.on[0] < c.on[1] ? i > c.on[0] && i < c.on[1] - 1 : i > c.on[0] || i < c.on[1] - 1);
     o.x = x[a] * wa + x[i] * wi + x[b] * wb + x[e] * we;
     o.z = z[a] * wa + z[i] * wi + z[b] * wb + z[e] * we;
     o.y = y[i] + (y[b] - y[i]) * u;
@@ -181,12 +195,23 @@ export function filmedOf(data, slots) {
     o.qz = 0;
     o.qw = w;
     o.vx = vx;
-    o.vy = (y[b] - y[i]) * HZ;
+    o.vy = (y[b] - y[i]) * HERTZ;
     o.vz = vz;
     o.speed = speed;
     o.distance = laps * c.gone[n] + c.gone[i] + (c.gone[i + 1] - c.gone[i]) * u;
     o.yawRate = (hz * dx - hx * dz) * m;
-    o.curvature = o.yawRate / (speed > 4 ? speed : 4);
+    if (pairs) {
+      const la = 2 - 3 * u;
+      const li = 9 * u - 5;
+      const lb = 4 - 9 * u;
+      const le = 3 * u - 1;
+      const ax = (x[a] * la + x[i] * li + x[b] * lb + x[e] * le) * HERTZ * HERTZ;
+      const az = (z[a] * la + z[i] * li + z[b] * lb + z[e] * le) * HERTZ * HERTZ;
+      const V = speed > 4 ? speed : 4;
+      o.curvature = (vz * ax - vx * az) / (V * V * V);
+    } else {
+      o.curvature = o.yawRate / (speed > 4 ? speed : 4);
+    }
     /* how far round its tail is, as ./driven.js carries it */
     o.slip = (o.tz * hx - o.tx * hz) / (1 + o.tx * hx + o.tz * hz + 1e-9);
     return o;

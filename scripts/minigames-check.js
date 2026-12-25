@@ -2020,10 +2020,18 @@ async function sceneDriveSound() {
         let turns = 0;
         for (let i = 61; i < cuts.length; i += 1) turns += cuts[i] !== cuts[i - 1] ? 1 : 0;
         const parts = []; for (let i = RATE; i < lim.length - 900; i += 882) parts.push(rms(lim, i, i + 882));
+        /* WHAT A TYRE SAYS when it is thrown sideways, and nothing else: how far
+         * under the loudest third of an octave of it the others are, dB */
+        const tyre = { ...steady, load: 0, rpm: 600, v: 0, boost: 0, howl: undefined, pushF: 0, skidF: 0, pushL: 4.5, skidL: 11, pushR: 4, skidR: 10, spin: 6 };
+        const cry = await play(spec, 2.6, () => tyre);
+        const band = (hz) => { let q = 0; for (let f = hz * 0.95; f < hz * 1.05; f += 11) for (let i = 0; i < 6; i += 1) q += at(cry, 22050 + i * 14000, 8192, f) ** 2 / Math.ceil(hz * 0.1 / 11); return 10 * Math.log10(q); };
+        let top = -999; let f0 = 0;
+        for (let hz = 450; hz < 1300; hz *= 1.05) { const q = band(hz); if (q > top) { top = q; f0 = hz; } }
+        const choir = [0.5, 0.7, 1.4, 2, 4].map((k) => Math.round(top - Math.max(band(f0 * k * 0.95), band(f0 * k), band(f0 * k * 1.05))));
         const slide = await play(spec, 1, () => ({ ...steady, load: 0.3, howl: 11 }));
         const quiet = await play(spec, 1, () => ({ ...steady, load: 0.3 }));
         let peak = 0; for (const q of [d, lim, slide]) for (const x of q) { if (!(Math.abs(x) <= peak)) peak = Math.abs(x); }
-        out[id] = { voice: spec.voice, redline: spec.redline, cyl, fire, low: +(low / F).toFixed(2), turns, swing: +(Math.max(...parts) / Math.min(...parts)).toFixed(1), slide: +(rms(slide, 20000, 44000) / rms(quiet, 20000, 44000)).toFixed(2), peak: +(peak * 0.6).toFixed(2) };
+        out[id] = { choir, f0: Math.round(f0), voice: spec.voice, redline: spec.redline, cyl, fire, low: +(low / F).toFixed(2), turns, swing: +(Math.max(...parts) / Math.min(...parts)).toFixed(1), slide: +(rms(slide, 20000, 44000) / rms(quiet, 20000, 44000)).toFixed(2), peak: +(peak * 0.6).toFixed(2) };
       }
       return JSON.stringify(out);`));
     const all = Object.values(said);
@@ -2036,6 +2044,8 @@ async function sceneDriveSound() {
       }
       const out = outBy(on);
       check(`${id}: from its rumble to its hiss it has what a real one through an open pipe has`, out.every((v) => v === 0), `${on[1].octaves.map((v) => v.toFixed(0)).join(' ')}${out.some((v) => v) ? `, out by ${out.map((v) => v.toFixed(1)).join(' ')}` : ''}`);
+      const [under, below, above, octave, high] = q.choir;
+      check(`${id}: its tyres are a choir and not a hiss`, q.f0 > 600 && q.f0 < 1150 && under >= 15 && below >= 9 && above >= 9 && octave >= 5 && octave <= 20 && high >= 14, `round ${q.f0} Hz, and under that by ${q.choir.join(', ')} dB at a half, 0.7, 1.4, 2 and 4 of it`);
       check(`${id}: the limiter stutters`, q.turns > 12 && q.swing > 1.6, `${q.turns} times in a second, ${q.swing} to 1`);
       check(`${id}: a slide is heard over the engine`, q.slide > 1.15, `${q.slide} to 1`);
       check(`${id}: under full scale, as loud as the game plays it`, q.peak < 0.95, String(q.peak));

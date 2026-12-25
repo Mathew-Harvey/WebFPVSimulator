@@ -85784,3 +85784,6 @@ GT's thread found its first race three times dearer than its second. Drift's fir
   the word goes up into the sky.
 - Draws on High, counted at Hoshizaka: a run 78 (80 last night), a battle 76 (79).
 - LATENCY: lower at the results, no change in a run.
+- Checked: minigames-check drive 81 and drivetouch 19, together-shots drive (two failures while check:tandem and the monkey
+  had the machine, none on its own), check:tandem as it should be, ride-monkey Hoshizaka seeds 61 and 62, lint:preload.
+  verify not run.

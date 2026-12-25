@@ -223,6 +223,9 @@ for (const id of HILLS_ASKED) {
       }
     }
   }
+  /* rolling on out of the finish, By hand looks further than there is hill */
+  const past = new RideModel(c, 'manual');
+  check('a look ahead past the end of the hill is let have', [c.finishS, c.length, c.length + 60, 1e5].every((q) => past.cornerSpeed(q || c.finishS, 32, 0.8, 5.5) > 0), String(past.cornerSpeed(1e5, 32, 0.8, 5.5)));
   check('the bike is drawn where it is between the steps', worst < 0.012, `${(worst * 1000).toFixed(1)} mm at worst`);
 
   /* THE RIDER'S EYES, a metre and a half up a bike that pitches and leans:

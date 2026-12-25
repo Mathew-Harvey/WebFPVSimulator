@@ -85504,3 +85504,40 @@ Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots ke
 - Left: in Russian on a 360 by 640 phone the four rows of buttons still squeeze the facts. Languages are the Steam edition's, which is not flown on a phone.
 
 Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on 360x640 in German, Russian and English. Latency: none (words and CSS).
+
+## 2026-12-25, the bikes, round 5 of Christmas Day: unlike jumps, the stretch to find, and lenses clear of banners
+
+Mat: "use this time to polish and keep generating improvement lists and doing
+them". From another ride through with a critical eye:
+
+- **No jump is dead straight, and no two are alike.** In the air the rider
+  stays loose: a little of the bike's roll and turn, a different way for each
+  place on the hill, eased in after the lip and out before the ground. Drawn
+  only: the model, the medals and the filmed riders are what they were.
+- **The results mark the stretch with the most to find.** Against the ghost,
+  the split that lost the most stands out in the list with how much, and the
+  coach's line is about it when there were no falls. Under 0.3 s it says
+  nothing.
+- **A film's fixed lens is no longer set just over a banner**, which put the
+  grey back of the sheet across half of the picture. Four of the 21 at
+  Sakamichi were so, and none is now.
+- **The manga page ends on the rider.** Its last panel was taken from high
+  behind, with them tiny in it, and its balloon had a tail the height of the
+  picture that pointed at nobody (the release thread's find): the bikes put
+  their mark where the page no longer looked. The panel is near now and from
+  in front, the tail goes to their head and is 120 at the longest, and with
+  nobody in the picture there is none, in every game that has a page.
+- **Rolling on out of the finish By hand stopped the game** (the monkey's
+  find, dhstein seed 21): the look ahead for the next corner read past the end
+  of the hill. It is let have the last of it. In a run it reads what it did.
+
+What went wrong: ridefall was run once in round 4 and passed with a cut to a
+fall by luck, because it cut in three places where nothing was in the way. It
+cuts in thirteen now, each time with the search made to ask, and the old code
+fails it. The first try at the lenses kept them a stride and a half from every
+banner, which only moved the grey to the bottom of the picture and tipped the
+shot down at the ground: the question was what is between, not how near.
+
+Latency: none. Nothing between a hand and the picture is touched, no draw is
+added, and the search for a lens is made as the film is cut. By reading, not
+timed.

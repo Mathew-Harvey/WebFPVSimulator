@@ -4448,11 +4448,13 @@ async function sceneGt() {
     check('everybody is in it, in the order of their times', res.rows >= grid.cars && res.sorted);
 
     /* the film behind them opens on the best pass, and goes on to all of it */
-    const film = JSON.parse(await ev(`${GR} const c = r.player; const q = r.race.cars.find((e) => e !== c); const T = r.log; const at = T.ms * 0.6;
+    const film = JSON.parse(await ev(`${GR} const c = r.player; const T = r.log; const w = r.cars.FILM_STRIDE; const y = (i, k, j) => T.data[i * T.stride + 2 + k * w + j];
+      /* when somebody was near, which a pass has to have */
+      let at = 0; let q = null; let near = 1e9; for (let i = 300; i < T.n - 300; i += 1) for (const e of r.race.cars) if (e !== c && y(i, e.k, 0)) { const d = Math.hypot(y(i, e.k, 1) - y(i, r.me, 1), y(i, e.k, 3) - y(i, r.me, 3)); if (d < near) { near = d; q = e; at = T.data[i * T.stride]; } }
       r.passes = [{ at: at - 9000, k: q.k, to: 4 }, { at, k: q.k, to: 2 }, { at: at + 5000, k: q.k, to: 3 }]; r.startReel();
       const from = at - r.reel.t; const slow = r.reel.rate; const go = (n) => { for (let i = 0; i < n; i += 1) r.playReel(1 / 30, true); };
       go(2); const p = r.cars.bikes[r.me].pose; const front = (r.cam[0] - p[0]) * p[3] + (r.cam[2] - p[2]) * p[4]; const back = (r.cam[3] - r.cam[0]) * p[3] + (r.cam[5] - r.cam[2]) * p[4];
-      const best = r.finestPass().to; go(400); return JSON.stringify({ from, slow, front, back, best, then: r.reel.pass, t: r.reel.t, at });`));
+      const best = r.finestPass().to; go(400); return JSON.stringify({ from, slow, front, back, best, near, then: r.reel.pass, t: r.reel.t, at });`));
     check('the film behind the results opens on the best pass, slowed, from the road in front of it', film.best === 2 && film.from > 1500 && film.from < 4000 && film.slow < 0.8 && film.front > 8 && film.back < 0, JSON.stringify(film));
     check('and then it is the film of the race', film.then === null && film.t < film.at, JSON.stringify(film));
     /* the race as a page of manga */

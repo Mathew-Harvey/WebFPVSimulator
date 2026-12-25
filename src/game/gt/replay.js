@@ -317,7 +317,9 @@ export class Director {
 
   /* p: the car's pose, by drawncar.js's places. `q` the pose of whoever it is
    * passing, where `want` is 'duel': the two of them from the road in front. */
-  frame(p, s, lap, dt, want = null, q = null) {
+  frame(p, s, lap, dt, wanted = null, q = null) {
+    /* (two who are not together are not to be had in one picture) */
+    const want = wanted === 'duel' && !(q && (q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2 < 900) ? null : wanted;
     const S = want ? { kind: want, key: want } : this.shot(s, lap);
     /* A lens that rides beside the car is where a rival goes by, and the
      * picture was the inside of a door. Once one has come that near, the rest

@@ -85947,3 +85947,21 @@ module or the build moved.
 - Checked: check:swing 19 (four of them new), together-shots drive with the colour in it, the results at 1280x720, 667x375
   and 390x844. verify not run: no quad physics here.
 - LATENCY: nothing more in a picture of driving. Fewer triangles in a wheel at speed and two masks fewer while you lead.
+
+## 2026-12-25 08:23Z: drift, Christmas Day, the battle's tenth of a millisecond
+
+The release thread timed 0.1 ms more a picture on a real card in every battle
+since the mirror came (d575f0a7), and took it down to one thing: the mirror
+having been MADE, not anything it does each picture. Script time is the same
+before and after, measured here on a quiet machine (0.09 to 0.15 ms a frame
+late in a run on both), so nothing in our own loops was looked for further.
+
+The mirror kept a sheet of 27 pictures of the rival, 2328 by 810, as a canvas
+on the page, a layer of its own on the card. Now the sheet is plain memory
+(mirror.js, offCard), and the page has one picture of it, 388 by 162, painted
+again when it is another, a few times a second. The road, the smoke, the seat's
+drawing of the road behind and its dials are kept off the card the same way.
+The picture on the page is the same: looked at beside the old one.
+
+What went wrong: I measured script for an hour with other checks running, and
+the readings were noise twice as large as what I was looking for.

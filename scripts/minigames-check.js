@@ -1462,6 +1462,9 @@ async function sceneRideEdges() {
     await tap('w', 'KeyW', 87);
     await sleep(500);
     check('W on the results leaves them up', await ev(`${R} return !r.hud.panel.hidden && r.state === 'done' && Boolean(r.edit);`));
+    /* the mark is put on by the page's own next picture, which on a crowded
+     * machine is not there yet when half a second is up */
+    await until("return Boolean(document.querySelector('.ride-done .gs-acts .is-pick'));", 6000);
     const from = await pick();
     await tap('ArrowDown', 'ArrowDown', 40);
     const next = await pick();

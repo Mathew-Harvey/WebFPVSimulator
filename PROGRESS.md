@@ -85143,3 +85143,27 @@ Not run: verify, surftouch, hands-surf.
 What went wrong: a probe that set the heat's marks by hand made films with the wrong wave last, and it looked for a while as
 if nobody threw their arms up; the real reason was that the edit leaves out whatever is after the ride, which is now a
 held shot when it is a winner's.
+
+## 2026-12-25, the surf: a heat as a page of manga
+
+The other three games had it on their results and this one did not. "Manga page" is beside Watch your film, before Leave, as
+theirs is: the longest barrel, or the foot of the drop where there was none; the best air, or the hardest turn off the
+top; and how it ended, with something said. `src/game/surfpage.js`, which is fetched by the press, picks the three out of
+the film behind the results (`moments`), plays the 1.3 s before each unseen so that its spray is there, and has a few
+lenses for each, of which the first with no water in its way is the one. The page itself is the shared
+`src/ui/runpage.js`. Three lines in ten languages: "Did you see that one?", "The wave started it", "One more wave. Just
+one".
+
+Five buttons in that row wrapped Leave to a line of its own and put it over the goals on a phone on its side; they are five
+across, and three on a phone held upright.
+
+Latency: none. Nothing of it runs or is fetched before the press, which is on the results with nobody surfing.
+
+Looked at: a page at each of the nine spots, lefts and rights, with a win, a fall and a third place, High and Low, and an
+upright phone. minigames-check surf (four new checks) and surffilm, check:surf 146 of 146, and the preload, boot, i18n
+and frame lints pass. The same buttons check over all games (`pages`) had no place for the new button and has now; it was
+not run here. Not run: verify, surftouch, hands-surf.
+
+What went wrong: the lenses first looked a metre out along the water's own way up, and a surfer low on a steep wave stands
+nowhere near that, so one was behind their own balloon. They look between the board and the eyes as drawn. And the new
+check looked for a red suit in a heat that had drawn the purple one.

@@ -3851,7 +3851,7 @@ async function sceneSurf() {
     const panel = await ev(`${R} return r.hud.panel.textContent;`);
     check('with the heat on them, and the way to the film', /Watch your film/.test(panel) && /Surf again/.test(panel), panel.slice(0, 200));
     const acts = await ev("return [...document.querySelectorAll('.surf-res .gs-acts button')].map((b) => b.textContent).join();");
-    check('and the buttons every game has, in their order', acts === 'Surf again,Film it,Set up,Watch your film,Change track,Leave', acts);
+    check('and the buttons every game has, in their order', acts === 'Surf again,Film it,Set up,Watch your film,Change track,Manga page,Leave', acts);
     /* all of what the heat did over the buttons, in the window of a small
      * laptop and on a phone on its side: it was under them, and nothing said so */
     const under = [];
@@ -3879,6 +3879,15 @@ async function sceneSurf() {
     check('G is the set up page, over the film of that heat', await until(`${R} return Boolean(r.setup) && Boolean(r.edit) && r.hud.panel.hidden;`, 5000));
     await page.tap('Escape');
     check('Escape is back on the results and not the pause', await until(`${R} return !r.setup && !r.hud.panel.hidden && window.__ui.screen === 'flight';`, 5000));
+    /* the heat as a page of manga: three pictures of it, the surfer in
+     * the red suit in each, and the film going on after */
+    await ev(`${R} r.people.wear(0); document.querySelector('.surf-res .surf-page').click(); return 1;`);
+    check('the heat is a page of manga when it is asked for', await until(`${R} return Boolean(r.paged && r.paged.ready);`, 30000));
+    const manga = JSON.parse(await ev(`${R} const c = r.paged.canvas; const x = c.getContext('2d'); const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a, b, w, h).data; const has = new Set(); let suit = 0; for (let i = 0; i < d.length; i += 4 * 7) { has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); suit += d[i] > 90 && d[i] > 2 * d[i + 1] && d[i] > 1.6 * d[i + 2] ? 1 : 0; } return [has.size, suit]; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label'), place: r.result.place, total: r.result.total.toFixed(1) });`));
+    check('three pictures of it, with them in every one, and the marks', manga.seen.every(([n, suit]) => n > 60 && suit > 40) && manga.says.includes(`P${manga.place}`) && manga.says.includes(manga.total), JSON.stringify(manga));
+    await snap(page, 'surf-manga');
+    await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
+    check('and Back is the results, with the film going on', await until(`${R} return !r.paged && !document.querySelector('.rp') && !r.hud.panel.hidden && r.edit.rate > 0;`, 5000));
     await page.tap('KeyF');
     check('the film is up', await until("return Boolean(document.querySelector('.fs'));", 5000));
     const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => b.textContent === 'Save film') };");
@@ -5584,7 +5593,7 @@ async function sceneHands(map, card, verb) {
       await sleep(500);
       const go = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-go')].find((q) => q.offsetParent).textContent;");
       const has = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent).map((q) => q.textContent).join();");
-      check(`the same buttons in the same order, ${by}`, /^[^,]+,Film it,Set up,Watch your film,(Leaderboard,)?(Change track,)?Leave$/.test(has), has);
+      check(`the same buttons in the same order, ${by}`, /^[^,]+,Film it,Set up,Watch your film,(Leaderboard,)?(Change track,)?(Manga page,)?Leave$/.test(has), has);
       if (H === PAD && map === 'gtring') {
         /* the windows a laptop's browser leaves: twelve cars and the Post
          * button over the yellow one, which stood on top of it */

@@ -85029,3 +85029,11 @@ prompt names the device the lesson names (drift already did), so an unmoved pad
 is not told R. Looked at: surf set up and pause by a pad headless, ring and row
 as described; the GT prompt was not seen on screen. Latency: none (CSS, one menu
 row, one prompt's wording).
+
+## 2026-12-25 03:25Z: GT's results, practice and manga page words, and the bikes' "Flat out" (menus)
+
+Added to source.json and the nine catalogues: GT's "Time to find" box and its
+four advices, the practice line ("Most to find: NAME, 1.2 s", a new pattern),
+the six balloon lines, and "Flat out" as a move's name. Balloon lines kept short;
+drift's were already in. lint:i18n ok, 7426 strings. Not looked at on screen yet.
+Latency: none.

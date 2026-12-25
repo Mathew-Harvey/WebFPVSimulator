@@ -7505,5 +7505,6 @@ export default {
 "6ck8mo": "A quarta dupla",
 "13v7w17": "O caminho do parque",
 "1d1vshx": "A estrada da serra",
-"g5vfap": "{0} de {1}"
+"g5vfap": "{0} de {1}",
+"1b5gmok": "onda"
 };

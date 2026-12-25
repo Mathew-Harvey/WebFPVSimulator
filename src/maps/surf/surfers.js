@@ -763,6 +763,9 @@ export function buildSurfers(at, low = false) {
     A.tube = Boolean(q.tube) && riding;
     A.grab = q.grab || 0;
     A.claim = Boolean(q.claim);
+    A.proud = q.proud || 0;
+    A.sat = Boolean(q.sat);
+    A.hoot = q.hoot || 0;
     A.who = i;
     A.at = f.hung;
     f.hung.m = M.elements;
@@ -1044,6 +1047,109 @@ export function buildSurfers(at, low = false) {
     return q;
   }
 
+  /*
+   * THE OTHERS OF A HEAT, while one of them is on a wave: sat on their boards on
+   * the shoulder of it. Whoever is surfing comes at them down the line, they go
+   * up the face a few metres in front with both arms in the air, and over the
+   * back of it. One at a time, and then the next. They are the figures of the
+   * ones on the other waves, whom nobody on this one ever sees, so there are as
+   * many drawn as there were, or fewer.
+   *
+   * Where one is waiting is settled COMES s before the wave has them, by where
+   * the surfer will be by then if they go on with the lip as they are; and they
+   * come up from under it, as anybody does who has just gone through a wave.
+   */
+  const COMES = 3.2;
+  const CLEARS = 7;
+  let mates = null;
+  const mateOf = Array.from({ length: RIDERS }, () => ({
+    on: false, k: NaN, at: 0, sat: true, state: DOING.out, since: 99, tube: false, hoot: 0, duck: 0, t: 0, x: 0, y: 0, z: 0, u: 0, lean: 0, crouch: 0, vx: 0, vy: 0, vz: 0, rel: 0,
+  }));
+  /* the wave they are out on, whose turn it is, when, and when it was last */
+  const turn = { k: NaN, i: 0, at: 0, t: 0 };
+  function comes(t) {
+    const { raw } = at.brk;
+    const { k } = self;
+    if (turn.k !== k || t < turn.t || t > turn.t + 0.5) {
+      turn.k = k;
+      turn.at = t + 0.6;
+      for (const q of mateOf) {
+        q.k = NaN;
+      }
+    }
+    turn.t = t;
+    const tow = self.state === DOING.tow;
+    if (t < turn.at || !(tow || self.state === DOING.ride || self.state === DOING.air)) {
+      return;
+    }
+    const q = mateOf[turn.i];
+    const then = t + COMES;
+    const lip = Math.min(-0.2, raw.phaseAt(k, self.z * dir, t));
+    const z = Math.max(raw.peelZ(k, then - lip * raw.fall) + CLEARS + (tow ? ROPE + 4 : 0), raw.peelZ(k, then + 1.3 * raw.fall));
+    if (z > raw.zOut - 4) {
+      return;
+    }
+    q.k = k;
+    q.at = then;
+    q.z = z * dir;
+    q.x = raw.crestX(k, then) - raw.bow(z);
+    q.duck = 1;
+    q.on = false;
+    turn.i = (turn.i + 1) % RIDERS;
+    turn.at = then + 0.4;
+  }
+  function mate(i, t) {
+    const { brk } = at;
+    const q = mateOf[i];
+    const was = q.on;
+    q.on = false;
+    /* (over the back of it, and gone) */
+    if (q.k !== self.k || t > q.at + 1.4) {
+      return q;
+    }
+    /* which column of the slice they are on: it only ever goes up, and from
+     * one picture to the next mostly by a few of them at most */
+    const top = C_CREST + 16;
+    let a = was && t >= q.t && t - q.t < 0.06 ? q.u : 0;
+    let b = a ? Math.min(top, a + 5) : top;
+    const most = b;
+    for (let n = a ? 5 : 0; n < 10; n += 1) {
+      const u = 0.5 * (a + b);
+      brk.point(S, q.k, u, q.z, t);
+      if (S.x > q.x) {
+        a = u;
+      } else {
+        b = u;
+      }
+      if (n === 9 && b === most && most < top) {
+        /* over the top of it, where they are close together */
+        b = top;
+        n = 0;
+      }
+    }
+    q.on = true;
+    q.u = a;
+    /* and nobody is run into: whoever is about to be goes under it */
+    const near = self.state !== DOING.tow && (self.x - q.x) ** 2 + (self.z - q.z) ** 2 < 30;
+    const dt = was ? clamp(t - q.t, 0, 0.1) : 0;
+    q.duck = clamp(q.duck + (near ? 5 : -1.4) * dt, 0, 1);
+    const y = S.y - 1.7 * q.duck * q.duck + (1 - q.duck) * 0.05 * Math.sin(1.3 * t + 2 * i);
+    q.vy = dt > 0 ? (y - q.y) / dt : 0;
+    q.y = y;
+    q.t = t;
+    q.nx = S.nx;
+    q.ny = S.ny;
+    q.nz = S.nz;
+    /* the nose out to sea, over what is coming, and round to the wave a bit */
+    const l = Math.hypot(1, 0.35);
+    const n = (-S.nx - 0.35 * dir * S.nz) / l;
+    q.fx = -1 / l - n * S.nx;
+    q.fy = -n * S.ny;
+    q.fz = (-0.35 * dir) / l - n * S.nz;
+    q.hoot = self.state === DOING.ride || self.state === DOING.air ? clamp((t - q.at + 1.9) * 3, 0, 1) : 0;
+    return q;
+  }
+
   /* A frame of the sea's clock: whoever is out there, where they are. */
   function frame(t) {
     if (filming) {
@@ -1054,10 +1160,22 @@ export function buildSurfers(at, low = false) {
     }
     towed = 0;
     held = 0;
+    const heat = mates && self.on && !alone;
+    if (heat) {
+      comes(t);
+    }
     for (let i = 0; i < RIDERS; i += 1) {
-      const q = rider(i, t);
+      const q = heat ? mate(i, t) : rider(i, t);
       if (!q.on) {
         hide(i);
+        continue;
+      }
+      if (q.sat) {
+        const g = kitOf(mates[i]);
+        if (all[i].mesh.geometry !== g) {
+          all[i].mesh.geometry = g;
+        }
+        pose(i, q, t);
         continue;
       }
       /* the kit goes with the rider and not with the slot */
@@ -1448,6 +1566,7 @@ export function buildSurfers(at, low = false) {
     learnSome,
     learnt,
     rider,
+    mate: (i) => mateOf[i],
     waveOf,
     /* the wave the pilot has to themselves, or null; and nobody else at all */
     keep(k) {
@@ -1455,6 +1574,10 @@ export function buildSurfers(at, low = false) {
     },
     alone(on) {
       alone = on;
+    },
+    /* the suits of whoever sits out on the shoulder and watches, or null */
+    with(kits) {
+      mates = kits;
     },
     /* the lens is in the pilot's own head, or it is not */
     inside(on) {

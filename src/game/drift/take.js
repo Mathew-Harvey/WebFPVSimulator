@@ -31,6 +31,7 @@ import {
   P, POSE, lerpPose, poseOf,
 } from '../../car/drawncar.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
+import { PARTNER_CELLS, cellOf } from '../../maps/gtring/prints.js';
 import { at, find } from './course.js';
 
 const EVERY_MS = 33;
@@ -52,6 +53,23 @@ const VIEWS = ['The edit', 'Chase cam', 'In car'];
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+/* Where something is in a lens's picture, from its middle, by its height: or
+ * null for what is behind it. */
+function lens(eye, at, fov) {
+  const f = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]];
+  const l = Math.hypot(...f);
+  const [fx, fy, fz] = f.map((v) => v / l);
+  const n = Math.hypot(fx, fz) || 1;
+  const wide = 2 * Math.tan((fov * Math.PI) / 360);
+  return (x, y, z) => {
+    const a = x - eye[0];
+    const b = y - eye[1];
+    const c = z - eye[2];
+    const deep = (a * fx + b * fy + c * fz) * wide;
+    return deep > 0.5 ? [(-a * fz + c * fx) / n / deep, -(-a * fx * fy / n + b * n - c * fz * fy / n) / deep] : null;
+  };
+}
 
 export class Take {
   constructor(D) {
@@ -344,8 +362,9 @@ export class Take {
       c.height = Math.round(h * u);
       c.getContext('2d').drawImage(from2, (from2.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
       if (mark) {
-        /* where the other car is in it, 0 to 1 across and down */
-        c.mark = [0.5 + (mark[0] * from2.height) / w, 0.5 + mark[1]];
+        /* where the other car is in it and where this one is, 0 to 1 across
+         * and down */
+        c.marks = mark.map((m) => m && [0.5 + (m[0] * from2.height) / w, 0.5 + m[1]]);
       }
       snap.done(c);
     });
@@ -380,7 +399,7 @@ export class Take {
         const h = 2 + 0.12 * r;
         tries = [[go + out * 0.55, r, 2], [go - out * 0.55, r, 2], [go, r, 2.4], [go + out * 0.55, r, h + 2], [go - out * 0.55, r, h + 2], [go + Math.PI, r, h + 1]];
       } else {
-        tries = [[go + Math.PI + out * 0.9, 7, 5.4], [go + Math.PI - out * 0.9, 7, 5.4], [go, 7, 5.4]];
+        tries = [[go + Math.PI + out * 0.95, 6.4, 2.5], [go + Math.PI - out * 0.95, 6.4, 2.5], [go, 6.6, 3.2]];
       }
       fov = 44;
     } else {
@@ -393,15 +412,24 @@ export class Take {
     if (shape < wide) {
       fov = Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
     }
+    /* the first that sees them, and that cuts nobody's board in two at its
+     * edge, or the one that cuts the least */
     let eye = null;
-    for (const [a, r, y] of tries) {
+    let least = Infinity;
+    for (const [a, r, y] of tries.flatMap(([u, v, w]) => [[u, v, w], [u + 0.14, v, w], [u - 0.14, v, w]])) {
       const to = [at[0] + Math.cos(a) * r, at[1] + y, at[2] + Math.sin(a) * r];
       eye = eye || to;
       /* (low on the doors: a rail lets a roof be seen over it) */
       const both = k === 2 && q && tries.length > 3 ? [p, q] : [null];
       if (both.every((c) => dh.clear(c ? [c[0], c[1] + 0.45, c[2]] : [at[0], at[1] + 0.6, at[2]], to))) {
-        eye = to;
-        break;
+        const cut = this.cuts(to, at, fov, wide / 2.36);
+        if (cut < least) {
+          least = cut;
+          eye = to;
+        }
+        if (!cut) {
+          break;
+        }
       }
     }
     [cam[0], cam[1], cam[2]] = eye;
@@ -412,14 +440,51 @@ export class Take {
     if (k !== 2 || !q) {
       return null;
     }
-    /* the other car's place in the picture, by the height of it */
-    const f = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]];
-    const l = Math.hypot(...f);
-    const [fx, fy, fz] = f.map((v) => v / l);
-    const n = Math.hypot(fx, fz) || 1;
-    const d = [q[0] - eye[0], q[1] + 1 - eye[1], q[2] - eye[2]];
-    const deep = (d[0] * fx + d[1] * fy + d[2] * fz) * 2 * Math.tan((fov * Math.PI) / 360);
-    return deep > 0.5 ? [(-d[0] * fz + d[2] * fx) / n / deep, -(-d[0] * fx * fy / n + d[1] * n - d[2] * fz * fy / n) / deep] : null;
+    const see = lens(eye, at, fov);
+    return [see(q[0], q[1] + 1, q[2]), see(p[0], p[1] + 1, p[2])];
+  }
+
+  /* How much of the partners' boards round a road is cut in two by the sides
+   * of a panel, `half` of its height each way. Found once, from what is drawn. */
+  cuts(eye, at, fov, half) {
+    if (!this.boards) {
+      this.boards = [];
+      const cells = Array.from({ length: PARTNER_CELLS }, (_, i) => cellOf(`p${i}`));
+      this.D.dh.map.scene.traverse((m) => {
+        if (m.name !== 'walls' || !m.geometry || !m.geometry.attributes.uv || !m.geometry.attributes.position.array) {
+          return;
+        }
+        const { uv, position: o } = m.geometry.attributes;
+        for (let i = 0; i + 3 < uv.count; i += 4) {
+          const u = (uv.getX(i) + uv.getX(i + 2)) / 2;
+          const v = (uv.getY(i) + uv.getY(i + 2)) / 2;
+          if (cells.some((c) => u > c.u0 && u < c.u1 && v > c.v0 && v < c.v1)) {
+            this.boards.push([0, 1, 2].flatMap((k) => [o.getX(i + k) + m.position.x, o.getY(i + k) + m.position.y, o.getZ(i + k) + m.position.z]));
+          }
+        }
+      });
+    }
+    const see = lens(eye, at, fov);
+    let cut = 0;
+    for (const [x0, y0, z0, x1, , z1, , y1] of this.boards) {
+      if (Math.hypot(x0 - eye[0], z0 - eye[2]) > 45) {
+        continue;
+      }
+      const mid = (y0 + y1) / 2;
+      const a = see(x0, mid, z0);
+      const b = see(x1, mid, z1);
+      if (!a && !b) {
+        continue;
+      }
+      const tall = Math.abs(y1 - y0) / 2;
+      const inside = [a, b].map((q) => (q && Math.abs(q[0]) < half && Math.abs(q[1]) < 0.5 ? 1 : 0));
+      const [up, down] = [see(x0, mid + tall, z0), see(x0, mid - tall, z0)];
+      const size = up && down ? Math.abs(up[1] - down[1]) : 0.2;
+      if (inside[0] !== inside[1] && size > 0.03) {
+        cut += size;
+      }
+    }
+    return cut;
   }
 
   cut() {

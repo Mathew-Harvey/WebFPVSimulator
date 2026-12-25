@@ -94,6 +94,8 @@ export const RIVALS = [0.79, 0.96, 1.12];
 const WORTH = 1.5;
 const GOES = 5;
 const STANDS = 0.16;
+/* And how much over what they are good for the best of luck makes it. */
+const LUCK = 1.5;
 
 export class Field {
   /*
@@ -171,9 +173,16 @@ export class Field {
        * than three, and the ones that were next to nothing are nobody's to
        * watch: so they have another go, and now and then it is what it was */
       const worth = this.rnd() < STANDS ? 0 : Math.max(WORTH, 0.55 * R.aim);
-      for (let go = 0; go < GOES && ride.mark < worth; go += 1) {
-        const next = yield* rideSteps(this.brk, k, R.who, R.skill, 1 + Math.floor(this.rnd() * 1e6), want[i]);
-        ride = next.mark > ride.mark ? next : ride;
+      /* NOR IS IT A HEAT WHEN ONE OF THEM IS IN ANOTHER. Hands that are worth a
+       * two came out of two barrels with a nine now and then, up against
+       * somebody on their first wave, and that was the heat (one wave in nine
+       * at some spots, 2026-12-25). Luck is let have this much. */
+      const most = LUCK * R.aim + 0.9;
+      const off = (v) => Math.max(worth - v, v - most, 0);
+      for (let go = 0; go < GOES && off(ride.mark) > 0; go += 1) {
+        const less = ride.mark > most ? 0.2 * (go + 1) : 0;
+        const next = yield* rideSteps(this.brk, k, R.who, R.skill - less, 1 + Math.floor(this.rnd() * 1e6), want[i]);
+        ride = off(next.mark) < off(ride.mark) ? next : ride;
       }
       R.let.push(k - R.at - 1);
       R.push.push(want[i]);

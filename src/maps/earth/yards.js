@@ -45,7 +45,7 @@ const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
 
 /* Things filed by the 20 m square they touch. */
 const SQ = 20;
-class Taken {
+export class Taken {
   constructor() {
     this.g = new Map();
   }
@@ -67,14 +67,14 @@ class Taken {
 
   /* does a convex quad touch any of them? (separating axes: a hollow in a
    * mapped outline counts as house, which errs on the empty side) */
-  hits(p) {
+  hits(p, but = null) {
     const xs = p.map((q) => q[0]);
     const ys = p.map((q) => q[1]);
     const seen = new Set();
     for (let i = Math.floor(Math.min(...xs) / SQ); i <= Math.floor(Math.max(...xs) / SQ); i += 1) {
       for (let j = Math.floor(Math.min(...ys) / SQ); j <= Math.floor(Math.max(...ys) / SQ); j += 1) {
         for (const o of this.g.get(`${i},${j}`) || []) {
-          if (!seen.has(o)) {
+          if (o !== but && !seen.has(o)) {
             seen.add(o);
             if (!apart(p, o) && !apart(o, p)) {
               return true;

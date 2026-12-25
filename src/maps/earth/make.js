@@ -28,7 +28,7 @@
  */
 
 import { layout, earsOf, SOLID_KINDS } from './plan.js';
-import { Sheet } from './facade.js';
+import { Sheet, Wall } from './facade.js';
 import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
 import { treesOf } from './trees.js';
@@ -37,6 +37,7 @@ import { ribbon } from './live.js';
 import { seeded } from './styles.js';
 import { CELL, Patch } from './land.js';
 import { LEAF, clipTo } from './world.js';
+import { gardens } from './gardens.js';
 import { Mason, buildLandmark, landmarksNear } from './landmarks.js';
 import { spans } from './spans.js';
 import { indexTops } from '../built/tops.js';
@@ -344,6 +345,7 @@ function groundOf(world, level, x0, y0) {
     };
     layers.push(['ewPath', pools.map((q) => rim(q, 1.35))], ['ewWater', pools]);
     layers.push(['ewPath', ribbons(world.find('paths', wide))]);
+    layers.push(['ewPave', world.blocksOf(wide).flatMap((b) => b.lots.drives).filter((q) => q.some(([x, y]) => x > wide[0] && x < wide[2] && y > wide[1] && y < wide[3])).flatMap(whole)]);
   }
   if (level < 3) {
     layers.push(['ewBrown', ribbons(world.find('rails', wide))]);
@@ -375,7 +377,7 @@ function groundOf(world, level, x0, y0) {
   const snow = world.snow(...mid);
   /* a dome of red rock is bare at half the slope a green hill is */
   const bare = rock === 'ewRock' ? 0.955 : 0.76;
-  const town = houses > 0.24 && wild !== 'ewSand' ? 'ewPave' : wild;
+  const town = level < 2 && world.paved(...mid) && wild !== 'ewSand' ? 'ewPave' : wild;
   const kind = (up, x, y, h) => (h + world.sea > snow ? 'ewSnow' : up < bare ? rock : up < 0.95 ? wild : town);
   for (const [mat, t] of patch.ground(kind, [0.015, 0.5, 2, 6][level])) {
     bins.put(mat, t);
@@ -694,6 +696,11 @@ function part(world, box, gfx, flat = Infinity) {
       car(S, I, c.x, c.y, c.deg, world.ground(c.x, c.y), seeded(`${Math.round(c.x)}.${Math.round(c.y)}`, 9));
     }
   }
+  const wild = climateOf(at);
+  gardens({
+    S, I, Wall, lots: blocksHere.map((b) => b.lots), poles: blocksHere.flatMap((b) => b.poles).filter((p) => world.off(p.x, p.y)), ground: (x, y) => world.ground(x, y), inside,
+    leaf: wild === 'desert' ? 'ewScrub' : ['red', 'savanna', 'steppe'].includes(wild) ? 'ewGum' : 'ewLeafDeep', spare: gfx.spare,
+  });
   stand(world, S, I, inside, 0, box);
   wilds(world, S, I, box, gfx.spare);
   const bins = [...S.bins.values()];

@@ -615,6 +615,10 @@ export function layout(place, looks, only = null) {
     loops.forEach((loop) => loop.forEach((p, i) => {
       const q = loop[(i + 1) % loop.length];
       const f = facing(b, loop, i, near, roads, steps);
+      if (b.home && f.kind !== 'party' && f.len > 0.4) {
+        const out = ((p[1] - q[1]) * b.home[0] + (q[0] - p[0]) * b.home[1]) / f.len;
+        f.kind = out > 0.85 && f.len > 2.5 ? 'street' : 'side';
+      }
       if (f.len < 0.4) {
         return;
       }

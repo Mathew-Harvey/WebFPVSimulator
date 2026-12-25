@@ -31,7 +31,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { readTile, askedFor } from '../src/maps/earth/live.js';
+import { readTile, askedFor, inRing, ribbon } from '../src/maps/earth/live.js';
 import { documentOf } from '../src/maps/earth/start.js';
 import { seatDocument } from '../src/maps/built/place.js';
 import { normalize } from '../src/trackbuilder/model.js';
@@ -168,6 +168,18 @@ const w = town([40.6, 14.5]);
   say(all.length > 20 && !all.some((b) => b.h === 50), 'an outline that has its parts mapped is left to them', `${all.length} buildings`);
   const ways = w.find('ways', [-500, -500, 500, 500]);
   say(ways.length > 0 && !ways.some((v) => v.line.some(([x, y]) => Math.hypot(x, y) < 1e-6)) && w.find('water', [-500, -500, 500, 500]).length === 1, 'the streets and the pond', `${ways.length} streets`);
+}
+/* A house set back from its street has a lot, and nothing of it stands in
+ * the road or in somebody else's house. */
+{
+  const lots = w.blocksOf([-480, -480, 480, 480]);
+  const all = w.mapped([-480, -480, 480, 480], 40).concat(lots.flatMap((b) => b.houses));
+  const solid = lots.flatMap((b) => [...b.fences.map((f) => [(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2]), ...b.poles.map((p) => [p.x, p.y]), ...b.lots.bins.map((p) => [p.x, p.y])]);
+  const inHouse = solid.filter(([x, y]) => all.some((h) => x > h.box[0] && x < h.box[2] && y > h.box[1] && y < h.box[3] && inRing(h.p, x, y))).length;
+  const ways = w.find('ways', [-480, -480, 480, 480]);
+  const inRoad = solid.filter(([x, y]) => ways.some((v) => ribbon(v.line, v.w - 0.4).some((q) => inRing(q, x, y)))).length;
+  const drives = lots.reduce((t, b) => t + b.lots.drives.length, 0);
+  say(drives > 0 && solid.length > 10 && !inHouse && !inRoad, 'a house has its drive, and no fence, pole or bin is in the road or a house', `${drives} drives, ${solid.length} things, ${inHouse} in a house, ${inRoad} in the road`);
 }
 /* Nothing grows out of a street, and the start faces what it is told to. */
 {

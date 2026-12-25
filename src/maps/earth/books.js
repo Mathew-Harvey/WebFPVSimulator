@@ -30,6 +30,7 @@
 
 import { sash, arch, shop, door, blank } from './facade.js';
 import { seeded, westEnd } from './styles.js';
+import { climateOf } from './climate.js';
 
 const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
 
@@ -149,8 +150,10 @@ const BOOKS = {
     };
   },
   /* Walk ups in brick and stone, and board houses with a porch. */
-  america(b, area, r) {
-    const n = storeys(b, 3.4, area < 220 ? 1 + Math.round(r(1)) : area > 1200 ? 1 : 2);
+  america(b, area, r, at) {
+    /* the south west builds low and wide */
+    const low = b.home && at[0] < 37.5 && at[1] < -100;
+    const n = storeys(b, 3.4, low ? 1 + Math.round(r(1) * 0.7) : area < 220 ? 1 + Math.round(r(1)) : area > 1200 ? 1 : 2);
     if (n <= 2 && area < 260) {
       const wall = pick(['ewWhite', 'ewBlue', 'ewIvory', 'ewGrey', 'ewMint', 'ewCream', 'ewRed', 'ewOlive', 'ewBuff'], r(2));
       return {
@@ -169,8 +172,8 @@ const BOOKS = {
   },
   /* Australia and New Zealand: the West End's shops, and iron roofed houses. */
   south(b, area, r) {
-    const n = storeys(b, 3.4, 1);
-    if (n > 1 || area > 700) {
+    const n = storeys(b, 3.4, b.home && r(5) < 0.2 ? 2 : 1);
+    if (!(b.home && n < 3) && (n > 1 || area > 700)) {
       return b.h && n > 1 ? westEnd(b, area) : {
         ...westEnd({ ...b, f: 1 }, area), cover: pick(['ewIronRoof', 'ewRedRoof', 'ewGreenRoof'], r(1)), eaves: 0.3,
       };
@@ -178,7 +181,7 @@ const BOOKS = {
     const wall = pick(['ewRed', 'ewCream', 'ewWhite', 'ewBuff', 'ewClay', 'ewStone', 'ewOlive', 'ewMint', 'ewIvory'], r(2));
     return {
       wall, trim: 'ewWhite', frame: 'ewWhite', roof: 'hip', pitch: 0.55, eaves: 0.5, cover: pick(['ewIronRoof', 'ewRedRoof', 'ewGreenRoof', 'ewTile', 'ewIronRoof'], r(3)),
-      floors: [{ h: 3, rep: [sash(1.5, 1.5, 0.8, { bay: 3.4, panes: 2, tw: 0.12 }), door(1, 2.2, { bay: 2.2 })], course: 0 }],
+      floors: stack(n, { h: 3, rep: [sash(1.5, 1.5, 0.8, { bay: 3.4, panes: 2, tw: 0.12 }), door(1, 2.2, { bay: 2.2 })], course: 0 }, () => ({ h: 2.8, rep: [sash(1.5, 1.3, 0.8, { bay: 3.6, panes: 2, tw: 0.12 })], course: 0.14 })),
       cornice: false, parapet: null, porch: r(4) < 0.75 ? { floors: 1, deck: 2.55, d: 2.4, post: 'ewWhite', iron: 'ewWhite', roof: 'ewIronRoof' } : null,
     };
   },
@@ -231,7 +234,7 @@ const BOOKS = {
     const wall = pick(['ewYellow', 'ewBlush', 'ewWhite', 'ewMint', 'ewBlue', 'ewPink', 'ewCream', 'ewOrange', 'ewGrey', 'ewClay'], r(2));
     return {
       wall, trim: pick(['ewWhite', 'ewCream', 'ewClay'], r(3)), frame: pick(['ewTimber', 'ewDark', 'ewGreen', 'ewSignBlue'], r(4)), roof: 'flat', deck: 'ewStone',
-      floors: stack(n, { h: 3.4, rep: r(5) < 0.55 ? [shop({ bay: 3.4, h: 2.5, y: 0.1, glass: 'ewShade' })] : [door(1.2, 2.3, { bay: 2.8 }), sash(1.3, 1.4, 0.9, { bay: 2.9, panes: 2 })], course: 0.24 }, () => ({ h: 3.1, rep: [sash(1.3, 1.5, 0.7, { bay: 3, panes: 2 }), door(1, 2.2, { bay: 2.4 })], course: 0.16, balcony: r(6) < 0.6 ? { d: 1.2, m: pick(['ewWhite', wall], r(7)) } : null })),
+      floors: stack(n, { h: 3.4, rep: !b.home && r(5) < 0.55 ? [shop({ bay: 3.4, h: 2.5, y: 0.1, glass: 'ewShade' })] : [door(1.2, 2.3, { bay: 2.8 }), sash(1.3, 1.4, 0.9, { bay: 2.9, panes: 2 })], course: 0.24 }, () => ({ h: 3.1, rep: [sash(1.3, 1.5, 0.7, { bay: 3, panes: 2 }), door(1, 2.2, { bay: 2.4 })], course: 0.16, balcony: r(6) < 0.6 ? { d: 1.2, m: pick(['ewWhite', wall], r(7)) } : null })),
       cornice: false, parapet: { h: 1.1, face: wall }, awning: r(8) < 0.5 ? { d: 1.8, y: 2.8, h: 0.2, rise: 0.3, face: 'ewIronRoof', roof: pick(['ewSignBlue', 'ewIronRoof', 'ewRedRoof'], r(9)) } : null,
       sign: r(10) < 0.35 ? { m: pick(SIGNS, r(11)), rim: 'ewDark', n: 1, more: [] } : null,
     };
@@ -245,7 +248,7 @@ const BOOKS = {
     const tall = sash(1.1, 2.1, 0.4, { bay: 2.8, hood: r(4) < 0.4 ? 'flat' : null, shut: r(5) < 0.35 ? pick(['ewGreen', 'ewTimber', 'ewWhite'], r(6)) : null });
     return {
       wall, trim: 'ewWhite', frame: pick(['ewTimber', 'ewGreen', 'ewWhite', 'ewDark'], r(7)), roof: tile ? 'hip' : 'flat', pitch: 0.42, eaves: 0.5, cover: pick(['ewTile', 'ewTile', 'ewClay'], r(8)), deck: 'ewStone',
-      floors: stack(n, { h: 3.7, rep: r(9) < 0.4 ? [shop({ bay: 4, h: 2.7, y: 0.1 }), door(1.3, 2.7, { bay: 2.6 })] : [door(1.3, 2.7, { bay: 2.8, arch: r(10) < 0.4 }), tall], course: 0.3 }, () => ({ h: 3.4, rep: [tall], course: 0.2, balcony: r(11) < 0.5 ? { d: 0.8, m: 'ewIron', thin: true } : null })),
+      floors: stack(n, { h: 3.7, rep: !b.home && r(9) < 0.4 ? [shop({ bay: 4, h: 2.7, y: 0.1 }), door(1.3, 2.7, { bay: 2.6 })] : [door(1.3, 2.7, { bay: 2.8, arch: r(10) < 0.4 }), tall], course: 0.3 }, () => ({ h: 3.4, rep: [tall], course: 0.2, balcony: r(11) < 0.5 ? { d: 0.8, m: 'ewIron', thin: true } : null })),
       cornice: { h: 0.3, out: 0.25 }, parapet: tile ? null : { h: 0.8, face: wall },
     };
   },
@@ -256,7 +259,7 @@ const BOOKS = {
     const flat = n > 1 && r(3) < 0.6;
     return {
       wall, trim: pick(['ewWhite', wall, 'ewBrown'], r(4)), frame: pick(['ewDark', 'ewTimber', 'ewSignBlue', 'ewGreen'], r(5)), roof: flat ? 'flat' : 'hip', pitch: 0.36, eaves: 0.7, cover: pick(['ewIronRoof', 'ewIronRoof', 'ewRedRoof', 'ewClay', 'ewGreenRoof'], r(6)),
-      floors: stack(n, { h: 3.2, rep: r(7) < 0.4 ? [shop({ bay: 3.8, h: 2.4, y: 0.1, glass: 'ewShade', frame: pick(SIGNS, r(8)) })] : [door(1.1, 2.2, { bay: 2.8 }), sash(1.2, 1.2, 1, { bay: 3, panes: 2 })], course: 0.12 }, () => ({ h: 3.1, rep: [sash(1.3, 1.4, 0.8, { bay: 3.2, panes: 2 })], course: 0.12, balcony: r(9) < 0.5 ? { d: 1.2, m: 'ewWhite' } : null })),
+      floors: stack(n, { h: 3.2, rep: !b.home && r(7) < 0.4 ? [shop({ bay: 3.8, h: 2.4, y: 0.1, glass: 'ewShade', frame: pick(SIGNS, r(8)) })] : [door(1.1, 2.2, { bay: 2.8 }), sash(1.2, 1.2, 1, { bay: 3, panes: 2 })], course: 0.12 }, () => ({ h: 3.1, rep: [sash(1.3, 1.4, 0.8, { bay: 3.2, panes: 2 })], course: 0.12, balcony: r(9) < 0.5 ? { d: 1.2, m: 'ewWhite' } : null })),
       cornice: false, parapet: flat ? { h: 0.9, face: wall } : null, awning: r(10) < 0.5 ? { d: 2.2, y: 2.7, h: 0.16, rise: 0.4, face: 'ewIronRoof', roof: pick(['ewIronRoof', 'ewRedRoof', 'ewSignBlue'], r(11)), posts: 'ewTimber' } : null,
     };
   },
@@ -267,7 +270,7 @@ const BOOKS = {
     const tin = n < 3 && r(3) < 0.65;
     return {
       wall, trim: 'ewWhite', frame: pick(['ewDark', 'ewTimber', 'ewWhite', 'ewGreen'], r(4)), roof: tin ? 'hip' : 'flat', pitch: 0.5, eaves: 0.6, cover: pick(['ewIronRoof', 'ewRedRoof', 'ewTile', 'ewGreenRoof'], r(5)),
-      floors: stack(n, { h: 3.3, rep: r(6) < 0.6 ? [shop({ bay: 4, h: 2.5, y: 0.1, glass: 'ewShade' })] : [door(1.2, 2.4, { bay: 2.6 }), sash(1.4, 1.4, 0.9, { bay: 3, dress: false, panes: 2 })], course: 0.2 }, () => ({ h: 3.1, rep: [sash(1.5, 1.6, 0.6, { bay: 3.2, dress: false, panes: 2 })], course: 0.1, balcony: r(7) < 0.45 ? { d: 1.1, m: 'ewWhite' } : null })),
+      floors: stack(n, { h: 3.3, rep: !b.home && r(6) < 0.6 ? [shop({ bay: 4, h: 2.5, y: 0.1, glass: 'ewShade' })] : [door(1.2, 2.4, { bay: 2.6 }), sash(1.4, 1.4, 0.9, { bay: 3, dress: false, panes: 2 })], course: 0.2 }, () => ({ h: 3.1, rep: [sash(1.5, 1.6, 0.6, { bay: 3.2, dress: false, panes: 2 })], course: 0.1, balcony: r(7) < 0.45 ? { d: 1.1, m: 'ewWhite' } : null })),
       cornice: false, parapet: tin ? null : { h: 0.9, face: wall }, awning: r(8) < 0.7 ? { d: 2, y: 2.8, h: 0.2, rise: 0.4, face: 'ewIronRoof', roof: pick(['ewIronRoof', 'ewRedRoof', 'ewSignBlue'], r(9)) } : null,
       sign: r(10) < 0.3 ? { m: pick(SIGNS, r(11)), rim: 'ewDark', n: 1, more: [] } : null,
     };
@@ -330,6 +333,10 @@ export function regionOf([lat, lon]) {
   return hit ? hit[0] : 'tropic';
 }
 
+/* What a house set back from its street is taken to be the size of, so that
+ * a big one is a big house and not a row of shops. */
+const SMALL = { europe: 115, britain: 150, nordic: 165, china: 170, latin: 200 };
+
 /* The recipe for one building of a live place. */
 export function bookFor(place) {
   const region = regionOf(place.at);
@@ -338,7 +345,14 @@ export function bookFor(place) {
     const b = full.low ? { ...full, h: full.h - full.low } : full;
     const r = (k) => seeded(b.id, k);
     const tall = b.h > (region === 'japan' || region === 'china' ? 34 : 26);
-    const R = full.work ? works(b, area, r) : tall ? tower(b, r, WALLS[region] || DIM) : BOOKS[region](b, area, r, place.at);
+    const R = full.work ? works(b, area, r) : tall ? tower(b, r, WALLS[region] || DIM) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);
+    if (full.home && !tall && !full.work) {
+      Object.assign(R, { sign: null, boards: null }, region === 'europe' ? { awning: null } : null);
+      if (region === 'america' && climateOf(place.at) === 'desert') {
+        /* stucco under tile, where it hardly rains */
+        Object.assign(R, { wall: pick(['ewBuff', 'ewStone', 'ewIvory', 'ewSandWall', 'ewCream', 'ewBlush'], r(2)), cover: pick(['ewTile', 'ewClay', 'ewBrown', 'ewTile'], r(3)), pitch: 0.42 });
+      }
+    }
     if (b.low) {
       R.floors = R.floors.map(() => R.floors[Math.min(1, R.floors.length - 1)]).map((f) => ({ ...f, wall: null, rep: f.rep.filter((x) => !(x.holes ?? [])[0]?.door) }));
       Object.assign(R, { porch: null, awning: null, sign: null, boards: null });

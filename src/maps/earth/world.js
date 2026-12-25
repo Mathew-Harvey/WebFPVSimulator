@@ -30,7 +30,8 @@
 
 import { AROUND, CELL, snowLine } from './land.js';
 import { COURT, Z, WIDE, area2, grain, inRing, ribbon, tidy } from './live.js';
-import { settle } from './yards.js';
+import { settle, Taken } from './yards.js';
+import { lotsOf, polesOf } from './gardens.js';
 import { regionOf } from './books.js';
 import { climateOf } from './climate.js';
 import { seeded } from './styles.js';
@@ -625,6 +626,23 @@ export class World {
       }
       /* how much of the block is house: a town centre is paved */
       b.built = [...buildings.filter((h) => holds(box, h.box[0], h.box[1]) && !h.low), ...b.houses].reduce((t, h) => t + h.area, 0) / (BLOCK * BLOCK);
+      const lane = this.find('ways', wide);
+      const taken = new Taken();
+      const streets = new Taken();
+      [...buildings, ...b.houses].forEach((h) => taken.add(h.p));
+      b.pools.forEach((q) => taken.add(q));
+      b.sheds.forEach((h) => taken.add(h.p));
+      [...lane, ...this.find('rails', wide)].forEach((w) => ribbon(w.line, w.w + 1).forEach((q) => streets.add(q)));
+      const region = regionOf(this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK));
+      const made = new Set(b.houses);
+      const own = [...buildings, ...b.houses].filter((h) => holds(box, (h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2));
+      b.lots = lotsOf({ region, houses: own, made, ways: lane, lived, inRing, taken, streets, out: b });
+      /* most of it houses with ground round them: gardens and no paving */
+      b.green = own.filter((h) => h.home).length > own.length * 0.4;
+      b.poles = b.built < 0.02 ? [] : polesOf({
+        region, name: key, ways: lane.filter((w) => meet(w.box, box)),
+        free: (p, w) => holds(box, ...p) && !taken.hits([[p[0] - 0.4, p[1] - 0.4], [p[0] + 0.4, p[1] - 0.4], [p[0] + 0.4, p[1] + 0.4], [p[0] - 0.4, p[1] + 0.4]]) && !lane.some((o) => o !== w && holds(grown(o.box, 2), ...p) && near(o, ...p, 0.4)),
+      });
       this.blocks.set(key, b);
     }
     return b;
@@ -647,6 +665,12 @@ export class World {
 
   built(x, y) {
     return this.block(Math.floor(x / BLOCK), Math.floor(y / BLOCK)).built;
+  }
+
+  /* A town centre, paved from wall to wall. */
+  paved(x, y) {
+    const b = this.block(Math.floor(x / BLOCK), Math.floor(y / BLOCK));
+    return b.built > 0.24 && !b.green;
   }
 
   /* What is asked of a box before anything is put down in it by hand. */

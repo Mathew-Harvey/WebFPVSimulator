@@ -79913,3 +79913,15 @@ rainforest, the primids the red sea , hawaii".
   sums a pixel on the far hills only.
 - **On a phone sized screen** the map's credit sat under the right thumb. It is over the pads there.
 - Medium over Soho: fine underfoot 94.9 percent, no hole, ticks 2.1 ms at the 99th in 100 on this container.
+
+### 25 December, evening: a street somebody lives on
+
+- Mat asked whether a pilot sees their own street and house "reasonably well represented". Twelve suburbs looked at
+  from the kerb: the right streets and outlines, and bare. New `gardens.js`: a drive to each house and a garage door on
+  it, a wall or hedge along the front, letterbox, bins, bushes, back fences, and poles with wires where that part of the
+  world has them. All of it solid, wires too, and all of it told by the house's own name, so it is the same each visit.
+- A building set back from its street is now a house (`home`), whatever its size, and its front faces that street.
+  Large American and Australian houses had come out as brick shops, and a suburb of houses close together as paving.
+- Cost, Low then High, the same view before and after: a Pennsylvania suburb 157 to 163 thousand triangles and 436 to
+  480; a south London one 213 to 224 and 845 to 903. Calls the same to within 8. Flown past at 30 m/s: ticks at the
+  99th in 100 the same (0.8 and 1.1 ms), nothing late.

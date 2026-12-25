@@ -3,14 +3,15 @@
  *
  * Behind the results of any other run is its best slide. Behind a battle won the
  * car goes round and round on the road by the line, in its own smoke, with the
- * rival parked and looking on, and then the slide.
+ * rival parked and looking on, and then the slide. Behind one lost it is the
+ * rival who goes round, and the player's own car that has to look on.
  *
  * IT IS DRIVEN. A car of its own, on this road and against its walls, by the
  * hands that do it for a player in free drive (./donut.js). It is not of the run,
  * and so it is not in the run's film. Where the road has no room for it within
  * reach, as a mountain pass has not, there is none and the slide is first.
  *
- *   W = new Win(D)
+ *   W = new Win(D, mine)        whose it was: the player's, or the rival's
  *   W.ok                        whether there is somewhere to do it
  *   W.play(ms)                  a picture's worth of it, false once it is over
  *
@@ -53,8 +54,9 @@ const HIGH = 1.5;
 const GOES = 0.09;
 
 export class Win {
-  constructor(D) {
+  constructor(D, mine = true) {
     this.D = D;
+    this.mine = mine;
     this.t = 0;
     this.n = 0;
     this.acc = 0;
@@ -66,7 +68,7 @@ export class Win {
     const { C } = D;
     const r = at(C, s, 0, {});
     this.dir = 1;
-    this.car = D.spare(D.prefs.car);
+    this.car = D.spare(mine ? D.prefs.car : D.them.id);
     this.car.seat(s - ALONG * 0.3, -FROM * this.dir);
     this.car.car.auto = true;
     this.car.car.aids.abs = 1;
@@ -75,7 +77,7 @@ export class Win {
     };
     this.donut = new Donut();
     /* whoever lost, on the far side of it, with its nose this way */
-    const other = D.spare(D.them.id);
+    const other = D.spare(mine ? D.them.id : D.prefs.car);
     other.seat(s + ALONG * 1.35, C.half * 0.55);
     const o = other.car;
     const l = Math.hypot(r.x - o.x, r.z - o.z) || 1;
@@ -97,7 +99,7 @@ export class Win {
       this.smoke(1 / 30);
     }
     this.ok = this.donut.on && this.donut.turned > 2;
-    if (this.ok) {
+    if (this.ok && mine) {
       D.paper.rain(...this.mid);
     }
     this.t = 0;
@@ -147,9 +149,10 @@ export class Win {
   }
 
   smoke(s) {
-    const { D, car, other } = this;
-    D.fx.from(0, car.pose, D.drawn.me.body, s, D.dye);
-    D.fx.from(1, other.pose, D.drawn.them.body, s);
+    const { D, mine } = this;
+    const [me, them] = mine ? [this.car, this.other] : [this.other, this.car];
+    D.fx.from(0, me.pose, D.drawn.me.body, s, D.dye);
+    D.fx.from(1, them.pose, D.drawn.them.body, s);
     D.clock += s * 1000;
     D.fx.frame(D.clock);
   }
@@ -167,12 +170,13 @@ export class Win {
     mid[0] += (p[0] - mid[0]) * dt * 0.5;
     mid[1] += (p[1] - mid[1]) * dt * 0.5;
     mid[2] += (p[2] - mid[2]) * dt * 0.5;
-    D.drawn.me.put(p, D.sway);
-    D.drawn.them.put(other.pose, D.sway);
+    const me = this.mine ? p : other.pose;
+    D.drawn.me.put(me, D.sway);
+    D.drawn.them.put(this.mine ? other.pose : p, D.sway);
     D.posts.frame(dt);
     D.paper.frame(dt, D.cams.cam);
-    D.tell(p);
-    D.inside(false, p, dt);
+    D.tell(me);
+    D.inside(false, me, dt);
     const { cams } = D;
     const { cam } = cams;
     const a = this.a + this.t * GOES;
@@ -185,8 +189,10 @@ export class Win {
     cams.useQuat = false;
     cams.roll = 0;
     cams.fov = 46;
+    D.take.plan(2);
     D.take.thin(p);
     this.smoke(dt);
+    /* (its sound is a car's of the player's kind, whoever's it is) */
     D.take.hear(ms, p);
     return true;
   }

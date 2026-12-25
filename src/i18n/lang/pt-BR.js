@@ -2488,6 +2488,8 @@ export default {
 "j4dpzi": "acima da água",
 "15petx9": "Precisava de {0} e foi com tudo",
 "jds4qw": "Você viu essa?",
+"dnczz8": "Deixou passar {0} ondas para esperar esta",
+"1qp1fo": "Deixou passar uma para esperar esta",
 "m12f26": "{0} lidera. Você precisa de {1}",
 "1ayjucs": "Decole para começar sua tomada.",
 "fnvpjy": "Vale mais no Pocket",
@@ -2496,14 +2498,12 @@ export default {
 "31k1eh": "Mais uma onda. Só uma",
 "sb6g57": "Mais uma!",
 "a3x4v9": "CONSEGUIU",
-"92k1do": "Deixou passar {0} ondas para esperar esta",
 "1b72843": "Disponível a partir da sua próxima melhor descida.",
 "xxuwkv": "{0}. Transparente, no mesmo cronômetro.",
 "16ufhjm": "A toda",
 "1s1q49f": "Essa descida não carregou. Escolha outra.",
 "equ2pn": "A lista não responde.",
 "1uzkm5h": "Ninguém da lista deixou uma descida ainda.",
-"1llbwfw": "Deixou passar uma para esperar esta",
 "k0i5g0": "Sem mãos",
 "1suvqq2": "Um pé fora",
 "vyha04": "Ainda não voltou",
@@ -7574,5 +7574,7 @@ export default {
 "1ro1uk1": "Tente um zerinho",
 "1oeklcb": "Acelere, vire tudo e puxe o freio de mão",
 "ebkaps": "Parado: acelerar, virar tudo e puxar o freio de mão dá um zerinho.",
-"1939c8f": "no total"
+"1939c8f": "no total",
+"f1llo7": "Vire um pouco antes em cada curva e segure até a pista ficar reta.",
+"4em7gx": "Certeza? Encerrar"
 };

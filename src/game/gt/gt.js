@@ -53,7 +53,7 @@ import {
   Race, LEVELS, LEVELS_WERE, gridOf, inOrder, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
-  CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
+  CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
 } from './keep.js';
 import { Heard, Teller } from './tell.js';
 import { Driver, DRIVERS, habitOf } from './driver.js';
@@ -62,7 +62,7 @@ import { ADVICE, Coach } from './coach.js';
 import {
   AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, Wheel, assist, mind, setCar, setOf,
 } from './help.js';
-import { Hands } from './hands.js';
+import { Hands, padFeel } from './hands.js';
 import {
   Hud, Plan, colourOf, el, fmt, lapLong, roundsOf, signed, says,
 } from './hud.js';
@@ -77,6 +77,8 @@ import { DriveLine } from './driveline.js';
 import { TrackFx, smoking } from './trackfx.js';
 import { Knocks } from './knocks.js';
 import { PLANS } from './plans.js';
+import { trophy } from './trophy.js';
+import { tr } from '../../i18n/i18n.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
 } from '../../input/rig.js';
@@ -427,8 +429,17 @@ export class GtGame {
   }
 
   /* From the pause the circuit is picked already (Ui.changeTrack), and the set
-   * up page comes with it chosen. From the results it is asked over it. */
+   * up page comes with it chosen. From the results it is asked over them, so
+   * Back is the results, and only another circuit ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('car', { at: this.R.id, sheet: {} }).then((to) => {
+        if (to && to.map !== this.R.id && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.garage();
     if (!this.sheet) {
       return;
@@ -1757,15 +1768,14 @@ export class GtGame {
     this.rumbleT = (this.rumbleT || 0) - dt;
     if (this.rumbleT <= 0) {
       this.rumbleT = 0.1;
-      const lock = m.wheels.reduce((a, w) => Math.max(a, w.slide), 0);
-      const a = this.kerb ? 0.45 : (this.loose ? 0.5 : 0);
-      const b = clamp((lock - 1) * 0.35, 0, 0.6);
+      const { input } = this.hands;
+      const F = padFeel(m, input.brake, input.throttle);
       const shift = m.gear !== this.wasGear;
       this.wasGear = m.gear;
-      if (shift && m.speed > 6 && !a) {
+      if (shift && m.speed > 6 && F.strong < 0.3) {
         this.hands.rumble(0.35, 0.2, 90);
-      } else if ((a || b) && m.speed > 6) {
-        this.hands.rumble(a, Math.max(a * 0.5, b), 110);
+      } else if (F.strong > 0.03 || F.weak > 0.03 || F.left > 0.03 || F.right > 0.03) {
+        this.hands.rumble(F.strong, F.weak, 110, F.left, F.right);
       }
     }
   }
@@ -2111,6 +2121,9 @@ export class GtGame {
       this.cup.races[this.cup.at].place = this.player.place;
       this.cupOver = cupRun(this.cup, list.map((c) => c.name));
       saveCup(this.cupOver ? null : this.cup);
+      if (this.cupOver) {
+        this.shelf = trophies(cupTable(this.cup).findIndex((q) => q.name === this.player.name) + 1);
+      }
     }
     this.startReel();
     this.results();
@@ -2345,6 +2358,13 @@ export class GtGame {
     left.append(make('span', 'gs-tag', this.cup ? `Cup, race ${this.cup.at} of ${CUP_RACES}` : raced));
     const h = make('h2', 'gs-title');
     this.titled = h.appendChild(make('span', '', this.titleOf()));
+    if (this.cupOver) {
+      const won = cupTable(this.cup).findIndex((q) => q.name === c.name) + 1;
+      if (won <= 3) {
+        h.prepend(trophy(won));
+        h.classList.add('has-cup');
+      }
+    }
     if (this.newBest) {
       h.append(make('span', 'gs-badge', 'New best lap'));
     }
@@ -2400,10 +2420,8 @@ export class GtGame {
       next: this.nearer(),
       setUp: () => this.garage(),
       film: () => this.showFilm(),
-      extra: this.cup && !this.cupOver ? ['End the cup', () => {
-        saveCup(null);
-        this.garage();
-      }] : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
+      extra: this.cup && !this.cupOver ? ['End the cup', () => this.endCup(row.foot)]
+        : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
       quad: this.env.onFilm ? [this.here ? 'Fly the quad' : 'Film it', () => this.env.onFilm()] : null,
     });
     row.foot.classList.add('gt-acts');
@@ -2453,7 +2471,36 @@ export class GtGame {
     tabs.append(press('Race', () => show(0)), press('Cup', () => show(1)));
     right.prepend(tabs);
     right.append(cup, roundsOf(this.cup));
+    if (this.cupOver && this.shelf) {
+      /* and all there have ever been, on a shelf of their own */
+      const shelf = el('div', 'gt-shelf');
+      this.shelf.forEach((n, i) => {
+        if (n) {
+          const d = el('div');
+          d.append(trophy(i + 1, 200), n > 1 ? el('b', '', `\u00d7${n}`) : '');
+          shelf.append(d);
+        }
+      });
+      right.append(shelf);
+    }
     show(this.cupOver ? 1 : 0);
+  }
+
+  /* A cup is five races, and its button stands among the others, one press of
+   * a pad from any of them: it goes on the second. */
+  endCup(foot) {
+    const b = [...foot.querySelectorAll('button')].find((q) => q.textContent === tr('End the cup') || q.dataset.sure);
+    if (b && !b.dataset.sure) {
+      b.dataset.sure = '1';
+      b.textContent = tr('Sure? End it');
+      setTimeout(() => {
+        delete b.dataset.sure;
+        b.textContent = tr('End the cup');
+      }, 5000);
+      return;
+    }
+    saveCup(null);
+    this.garage();
   }
 
   /* The race as a page of manga, to keep, beside the film of it. */
@@ -3758,7 +3805,7 @@ export class GtGame {
         let g = q.s - c.s;
         g -= Math.round(g / L) * L;
         const d = q.d - c.d;
-        if (g < (back ? -3 : (d < 0 ? 0.2 : 1)) && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
+        if (g < (back ? -3.7 : (d < 0 ? 0.2 : 1)) && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
           l = l || d < 0;
           r = r || d > 0;
         }

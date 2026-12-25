@@ -179,6 +179,10 @@ const SIT_LONG = 5.4;
 /* how long the set up page stands still before the next run is made ready, ms:
  * somebody going through the paints is not made to wait at each */
 const READY_MS = 350;
+/* the style, of thirty, of a run with every bend slid from end to end with all
+ * of the help: 14 to 19 for somebody new, 19 to 25 for whoever has the hang */
+const SLID_ALL = 20;
+const READ_MS = 900;
 const PAINT_MS = 900;
 const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
@@ -564,8 +568,17 @@ export class Drive {
   }
 
   /* From the pause the road is picked already (Ui.changeTrack), and the set up
-   * page comes with it chosen. From the results it is asked over it. */
+   * page comes with it chosen. From the results it is asked over them, so Back
+   * is the results, and only another road or stretch of it ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('drift', { at: this.dh.id, sheet: {} }).then((to) => {
+        if (to && (to.map !== this.dh.id || to.restretched) && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.toGarage();
     this.pickTrack(picked);
   }
@@ -1934,8 +1947,8 @@ export class Drive {
     this.state = 'done';
     this.paper.clear();
     this.take.start();
-    const won = this.mode === 'battle' && !this.late ? this.tally() : null;
-    this.win = won && won.last && won.won && !won.tie ? new Win(this) : null;
+    const T = this.mode === 'battle' && !this.late ? this.tally() : null;
+    this.win = T && T.last && !T.tie ? new Win(this, T.won) : null;
     if (this.hud) {
       this.rounding = false;
       this.hud.box.classList.remove('is-line');
@@ -2163,12 +2176,20 @@ export class Drive {
   advice(v) {
     /* by the help this run HAD, not by what the row is turned to since, and to
      * the next step down and never two */
-    const good = v.total >= 60 && !v.spins && v.hits < 2 && this.mode !== 'battle';
-    if (good && this.helped === true) {
+    const clean = !v.spins && v.hits < 2 && this.mode !== 'battle';
+    const good = v.total >= 60 && clean;
+    /* WITH ALL OF THE HELP the line round a bend is the help's: somebody good
+     * gets 43 to 58 for it by the road, as somebody does in their first hour,
+     * and was sent to a post they could not steer for. What is theirs is when,
+     * and once every bend is a slide the next thing is Halfway. */
+    if (this.helped === true && clean && (good || v.style >= SLID_ALL)) {
       return 'That was a drift. Set Assists to Halfway when you want more angle, and the points that come with it.';
     }
     if (good && this.helped === 'half') {
       return 'You held that yourself. Set Assists to Manual, and it is all yours.';
+    }
+    if (this.helped === true && !v.spins && v.hits < 2) {
+      return 'Steer into every bend a little sooner, and hold it there until the road is straight.';
     }
     const miss = [
       [40 - v.line, !v.worst ? 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'
@@ -3744,8 +3765,8 @@ export class Drive {
    * first look from the seat, each is a late frame in the middle of it, and
    * left to the press of Drive (as it was) they are one frame of a fifth of a
    * second at the start of the run, on a fast card too. So it is done when the
-   * page has stood still a moment, and at once under the results, where the
-   * run after the first best one has a ghost to draw. The start still asks,
+   * page has stood still a moment, and a moment after the results are open, where
+   * the run after the first best one has a ghost to draw. The start still asks,
    * for whoever is quicker than the page.
    */
   ready(dt) {
@@ -3758,7 +3779,8 @@ export class Drive {
     const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${f.skill} ${f.ghost} ${this.C.id} ${f.help}`;
     if (now !== this.asked) {
       this.asked = now;
-      this.askedMs = this.sentAll && this.state !== 'done' ? READY_MS : 0;
+      /* (under the results it waits till they are open and being read) */
+      this.askedMs = this.state === 'done' ? READ_MS : (this.sentAll ? READY_MS : 0);
       this.isReady = false;
     }
     this.askedMs -= dt;

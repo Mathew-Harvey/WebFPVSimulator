@@ -33,7 +33,9 @@ import { DOING } from '../maps/surf/takes.js';
  * the trough while they come down the wall at it, and `whole` hangs back up the
  * line and over it, with the wave in front of it and the land beyond. `land` is
  * a long lens on a tripod where the quads take off: the whole height of the
- * wave with somebody crossing it, from where people stand to look at it. `low` is
+ * wave with somebody crossing it, from where people stand to look at it. `fall`
+ * is where the game itself looks at a fall from, down the line and low, with
+ * all of the wave coming down behind them. `low` is
  * how far up the wave, of its height, the lens is let go at most: a jump filmed
  * from as high as it goes is somebody on the sky with a line of water under
  * them. `ease` is how many seconds of their going up and down the
@@ -52,6 +54,7 @@ export const SHOTS = {
   mouth: { at: [5.2, 0.2, 8.8], fov: 46, look: [1, 1.2, -1], ease: 0.2 },
   under: { at: [15, 1, 8], fov: 58, look: [-1, 1.5, -1], ease: 0.8, low: 0.12 },
   whole: { at: [15, 3.4, -15], fov: 54, look: [-1, 1.2, 5], ease: 1.1, low: 0.5 },
+  fall: { at: [11, 1.6, 9], fov: 46, look: [0, 0.8, 0], ease: 0.3, low: 0.14 },
   land: { at: null, fov: 10, look: [0, 0, 0], ease: 0.9, land: true },
 };
 /* Between the moments, in turn. */
@@ -59,7 +62,7 @@ const BETWEEN = ['chase', 'ahead', 'land', 'side', 'whole', 'chase', 'ahead', 'h
 /* The drop, by which wave of the film it is. */
 const DROPS = ['boat', 'under', 'boat'];
 const OTHER = {
-  lip: 'wing', wing: 'lip', side: 'high', mouth: 'tube', ahead: 'side', high: 'side', whole: 'high', land: 'high',
+  lip: 'wing', wing: 'lip', side: 'high', mouth: 'tube', ahead: 'side', high: 'side', whole: 'high', land: 'high', fall: 'side',
 };
 /* A shot with nothing in it to wait for, and the shortest there is. */
 const SHOT_S = 3.2;
@@ -163,7 +166,7 @@ export function planEdit(F, by = new Set(), land = () => false) {
         hold(back(i, at(i) - 0.5), n - 1, 'ahead');
         break;
       } else if (q.state === DOING.down) {
-        hold(back(i, at(i) - 0.7), n - 1, 'side');
+        hold(back(i, at(i) - 0.7), n - 1, 'fall');
         drag(i, on(i, at(i) + 0.8), SLOW.down);
         break;
       }
@@ -175,7 +178,7 @@ export function planEdit(F, by = new Set(), land = () => false) {
         tops.push(i);
       }
     }
-    if (!held.some((h) => h[2] !== 'side') && tops.length) {
+    if (!held.some((h) => h[2] !== 'fall') && tops.length) {
       const i = tops.reduce((a, b) => (Math.abs(W[b].lean) * W[b].rel > Math.abs(W[a].lean) * W[a].rel ? b : a));
       if (!held.length || on(i, at(i) + 1) < held[0][0]) {
         held.unshift([back(i, at(i) - 1), on(i, at(i) + 1), 'lip']);

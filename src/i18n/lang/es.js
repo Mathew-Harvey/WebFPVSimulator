@@ -2488,6 +2488,8 @@ export default {
 "j4dpzi": "sobre el agua",
 "15petx9": "Necesitaba {0} y fue a por todas",
 "jds4qw": "¿Viste esa?",
+"dnczz8": "Dejó pasar {0} olas para esperar esta",
+"1qp1fo": "Dejó pasar una para esperar esta",
 "m12f26": "{0} va en cabeza. Necesitas {1}",
 "1ayjucs": "Despega para empezar tu toma.",
 "fnvpjy": "Vale más en el Pocket",
@@ -2496,14 +2498,12 @@ export default {
 "31k1eh": "Una ola más. Solo una",
 "sb6g57": "¡Una más!",
 "a3x4v9": "¡LO LOGRASTE!",
-"92k1do": "Dejó pasar {0} olas para esperar esta",
 "1b72843": "Disponible a partir de tu próxima mejor bajada.",
 "xxuwkv": "{0}. Transparente, con el mismo cronómetro.",
 "16ufhjm": "A tope",
 "1s1q49f": "Esa bajada no se pudo cargar. Elige otra.",
 "equ2pn": "La lista no responde.",
 "1uzkm5h": "Nadie de la lista ha dejado una bajada todavía.",
-"1llbwfw": "Dejó pasar una para esperar esta",
 "k0i5g0": "Sin manos",
 "1suvqq2": "Un pie fuera",
 "vyha04": "Aún sin agarrarte",
@@ -7574,5 +7574,7 @@ export default {
 "1ro1uk1": "Prueba un dónut",
 "1oeklcb": "Gas, volante a tope y freno de mano",
 "ebkaps": "Desde parado: gas, volante a tope y freno de mano hacen un dónut.",
-"1939c8f": "en total"
+"1939c8f": "en total",
+"f1llo7": "Entra en cada curva un poco antes y aguanta hasta que la carretera vuelva a ser recta.",
+"4em7gx": "¿Seguro? Acabar"
 };

@@ -767,6 +767,7 @@ export function buildFleet(all0, low = false, sell = undefined) {
    * metres off filled that as well.
    */
   const SHY = [12, 21];
+  const STEEP = [0.26, 0.55];
   const WIDE = Math.tan(35 * Math.PI / 180);
   let shy = false;
   const frame = (brk, t, lens) => {
@@ -825,7 +826,10 @@ export function buildFleet(all0, low = false, sell = undefined) {
         q.setFromRotationMatrix(basis);
         pos.set(px, b.fly ? b.fly + (b.still ? 0.6 * Math.sin(t * 0.5) : Math.sin(t * 0.4 + b.i)) : (h0 + h1) / 2, pz);
         if (eye && b.kind === 'mark') {
-          const u = Math.max(0, Math.min(1, (SHY[1] - Math.hypot(px - eye.x, pz - eye.z) * near) / (SHY[1] - SHY[0])));
+          /* and one the face has got to ducks under it, as anything moored
+           * there does: it stood out of the wall beside whoever was riding it,
+           * over on its side, and was read long before that or not at all */
+          const u = Math.max(0, Math.min(1, Math.max((SHY[1] - Math.hypot(px - eye.x, pz - eye.z) * near) / (SHY[1] - SHY[0]), (Math.abs(h0 - h1) / (2 * l) - STEEP[0]) / (STEEP[1] - STEEP[0]))));
           pos.y -= u * u * (3 - 2 * u) * b.size[2] * big.y * 1.15;
         }
         b.m.compose(pos, q, b.close ? big : one);

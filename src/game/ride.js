@@ -1169,8 +1169,17 @@ export class Ride {
   }
 
   /* From the pause the track is picked already (Ui.changeTrack), and the set
-   * up page comes with it chosen. From the results it is asked over it. */
+   * up page comes with it chosen. From the results it is asked over them, so
+   * Back is the results, and only another track ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('bike', { at: this.course.id, sheet: {} }).then((to) => {
+        if (to && to.map !== this.course.id && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.setUp();
     if (!this.sheet) {
       return;

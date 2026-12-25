@@ -85814,7 +85814,7 @@ A barrel that has shut keeps the view it had, for from in front it was as white.
 
 **Checks.** check:surf 152 of 152, with a new one: for 86% of 48 s of falls they are in the picture with no water between, and on the tree before it was 63%, which fails. minigames-check surf and surffilm, ride-monkey surf, lints. Pictures at all nine spots, and two clips. Not flown.
 
-## 2026-12-25 07:15Z, drift, Christmas round 10: the first ten seconds
+## 2026-12-25 06:50Z, drift, Christmas round 10: the first ten seconds
 
 GT's thread found its first race three times dearer than its second. Drift's first battle was the same, in two parts.
 
@@ -85830,7 +85830,7 @@ GT's thread found its first race three times dearer than its second. Drift's fir
   it is the word GO, the lens and the sound each made for the first time, and was left.
 - LATENCY: lower, as above. The set up page gives 3 ms a picture for about a second or two.
 
-## 2026-12-25 07:20Z, drift, Christmas round 11: paper, and out of the ditch
+## 2026-12-25 07:00Z, drift, Christmas round 11: paper, and out of the ditch
 
 - `src/game/drift/paper.js`: beat your best or win a battle and two tubes of coloured paper go off at the sides of the
   road as you cross the line, at their own pace while the time slows, and it comes down round the car. The winner's donuts
@@ -85860,6 +85860,34 @@ Checked: minigames-check ride, rideedges, surf without the change: one fail, "fr
 - At 1280x720 the third score bar stood under the buttons by 20 to 28 pixels in German and Russian. The results pack closer under 760 high, German's "Watch your film" and Russian's and its "Take on" are shorter.
 
 Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es and hi: nothing under the buttons. lint:i18n (7549 strings). Latency: none.
+
+## 2026-12-25 07:20Z, drift, Christmas round 12: the slide shown whole, and the results on time
+
+- The chase lenses hung behind a mix of where the car points and where it goes, so thirty degrees looked like twenty. They
+  hang behind where it is going now and look a quarter of the way to the nose, which is where the road goes next
+  (`cams.js`, `share` and `inside`).
+- The release thread timed the results at 80 to 100 ms on Mat's card at 4K, the one hitch left in the flow. Half of it was
+  ours: the whole film was cut into shots before the page opened, places to stand looked for by the hundred, 36 to 50 ms
+  here, for a film nobody had asked for. It is cut 2 ms a picture behind the results now, and at once if somebody asks to
+  see it (`take.js`, `planned`). The next run's ghost car, 27 ms, waits till the page is open. The frame that opens the
+  results: 68 ms before and 25 now the first time, 52 and 7 the second.
+- The manga page was painted at twice the size it is shown on a 4K screen, three times over. It is painted as large as it
+  is shown, and the poster when somebody saves it. The look for a black picture read a whole 4K picture back; it reads
+  thirty six dots.
+- "You win" sat on the rival's car when they crossed right ahead. Over the line there is nothing else on the picture, so
+  the word goes up into the sky.
+- Draws on High, counted at Hoshizaka: a run 78 (80 last night), a battle 76 (79).
+- LATENCY: lower at the results, no change in a run.
+- Checked: minigames-check drive 81 and drivetouch 19, together-shots drive (two failures while check:tandem and the monkey
+  had the machine, none on its own), check:tandem as it should be, ride-monkey Hoshizaka seeds 61 and 62, lint:preload.
+  verify not run.
+
+## 2026-12-25: list fourteen, a film on a phone held upright
+
+- Every film's winding strip was about 30 pixels wide between the buttons on a 390 wide screen, too small to wind with. Under 480 wide it has a line of its own over the buttons.
+- Results at 1280x720 in German and Russian for the bikes, the surf, GT and a judged drift run: nothing under the buttons, nothing to mend.
+
+Checked: the film screen looked at at 390x844 after a driven battle. Latency: none.
 
 ## 2026-12-25, the bikes, round 7 of Christmas Day: nobody in the lens, a row that goes up for a trick, and a film's length
 
@@ -85909,6 +85937,114 @@ And in the same round, four that the release thread sent:
   before at the four hills looked at).
 
 Latency: a dozen sines a rider a frame, no draw. By reading, not timed.
+
+## 2026-12-25 07:32Z, drift, Christmas round 13: what the help can and cannot be better at
+
+- Measured, twenty seven kinds of hands (new, an hour in, good; keys, pad, mouse, wheel; each amount of help): with all of
+  it somebody good gets what somebody gets in their first hour, 43 to 65 by the road, because the line round a bend is the
+  help's. That is as it was meant (the way up is Halfway), but the results sent them to "the post on the inside of bend 2",
+  which nothing in their hands could do. They are told what is theirs now: when to steer in. And a run with every bend
+  slid end to end is told of Halfway, where before it took 60, which most roads do not give.
+- Tried and taken out: the stick moving the car across the road in a slide, towards the post or the paint, six settings
+  over seven tracks. The line was worth 13.4 to 15 of 40 with and without it, and it cost up to three marks in faults.
+- A battle lost: the rival goes round and round behind the results now, with your car parked and looking on (`win.js`).
+- Went wrong: the first measure of the ladder was read as "no difference at all" off one short track; over seven there is
+  ten to fifteen between somebody new and an hour in.
+- LATENCY: no change.
+
+## 2026-12-25: GT, the seventh list
+
+Mat, 01:09Z: "use this time to polish and keep generating improvement lists and doing them". Branch
+`claude/project-thread-e02isz`, on 6dc8799b of the release branch.
+
+- `src/game/gt/hands.js`: `padFeel(m, brake, throttle)` says what a pad does, and `rumble` takes the two triggers where a
+  browser has `trigger-rumble`. It buzzed in 82 to 92 frames of a hundred of a clean lap, and does in 1 to 12: a tyre near
+  its limit, a wheel that locks or spins, a kerb. `gt-check` has a part for it, `pad`.
+- `src/car/body.js`: `buildWheel(W, true)` is the wheel as an eye has it at speed, rings with a streak in each and no
+  spokes, and `drawncar.js` puts it on over 17 m/s and takes it off under 15, for a car whose wheel has `blur: true`, which
+  is the five race cars. Drift's have none and are as they were, but there are two more flats (`spun`, `spin`) for them.
+- `src/game/gt/trophy.js`, `cover.js`: a cup that ends in the first three. The trophies are kept in
+  `webfpv.gt.trophies.v1`. `openPage` (drift's `runpage.js`) takes a `draw` and a number of `panels` for it.
+- The arrow for a car alongside is for one 3.7 m back and more, not 3: at 3 it is half in the picture.
+
+Latency: no change while driving. A wheel at speed is the same draw with another shape of 670 triangles for 690, the same
+three attributes and no new program; each of the five is 20 KB sent once. The trophy and the cover are made on the
+results, with nobody driving. Proxies only: there is no graphics card here.
+
+What went wrong: the first fast wheel was three fat blocks of two colours that read as a hazard sign, and was drawn again
+as rings. The check on it asked the car's seat in the list for its shape, which only the drawn car has. Joining drift's
+newer `runpage.js`, which draws the poster only when it is saved, had both of us in the same ten lines: the poster goes
+through `draw` too.
+
+Run on the joined tree: minigames gt, gtfilm, gtcup, gtshots, gttouch, gtload, gtwheel, gtcrash, controls, fit, drift,
+driftbots, drive; together-shots gt; `gt-check --only=pad,film` on gtring and gtnuit; check:rig; lint:preload; ride-monkey
+seeds 61 and 62 on gtring, and 40 to 57 two to a track on the tree before the wheels. A seeded race is the same to the
+last bit as before the list, so the rest of gt-check was not run again. `npm run verify` was not: nothing in the plant, the
+module or the build moved.
+
+## 2026-12-25: judges, and a wave that goes by under you
+
+A nine was watched as a player sees it, and all it had was a sum, a louder cheer and advice on doing better.
+
+- **Five judges** hold up their cards for a wave of six or more, one at a time; the highest and the lowest are struck out, and then the mark comes down with the beach (`judgesOf` in `src/game/surfjudge.js`, `cardUp` in `surf.js`, `.surf-judges` in `index.html`). The other three always come to the mark: checked for every mark there is. No advice under one of those. Three quarters of a second longer on the page, and a press still skips on.
+- **The end of a ride.** The wave went through whoever had ridden it: `glide1` held everybody to five metres a second going up, which is for white water, and a clean wave goes up at ten. So it was up to 5.2 m over their heads, and then they hung in the air behind it. They ride up it and over the back now, board laid to the water. And the lens goes up over it with them, and in on them as it does.
+
+**What went wrong.** The lens was mended first, for a surfer who was out of sight, and it went twelve metres up to look for them; they were inside the wave. Measured, then mended where it was. The card's knock threw it off the left of the page, where it is placed another way: `translate` and `rotate` of their own now. One more name in `surf.js` that was already taken (`held`) stopped the game at the first card; the class was looked through for others and there are none.
+
+**Latency.** Nothing while riding. After a wave, a few looks at the sea a picture from the script, and an animation of a transform on a card of the page. By reading and counting, no GPU here.
+
+**Checks.** check:surf 154 of 154, with two new ones; the one for the end of a ride fails on the tree before (5.2 m, in sight for 96.1%, now 0.6 m and 99.4%). minigames-check surf. Pictures at 1280 x 720, 844 x 390 and 390 x 844. Not flown.
+
+## 2026-12-25: the back of the wave is drawn
+
+Seen by the release run at Forte Grande: at the end of a ride a third of the picture was one plain green shape under one plain blue one, next to a face with a thousand strokes in it. The strokes stopped four columns past the crest and nothing took over till the flat; they go on to nine and a half, most of the way down the back (`face` in `src/maps/surf/sea.js`). By the lens the small marks on flat water count for more, and over a pale bottom they are drawn a step darker and a step lighter as they are up a face. At ten and a half columns the strokes went in elbows at the foot of it, where the mesh is long, so they stop short of that.
+
+Latency: three numbers and one `max` in a sum that was there, no read of a texture, no pass, no triangle. As many pixels take one read as before, some of them the other one. By reading, no GPU here. Seen at Forte Grande and Ryujin Point on High and Hundred Mile Bank on Low.
+
+## 2026-12-25 The film of a heat shows your falls, board and all
+
+Looked at because the falls had just been put in sight while playing and nobody had looked at them in the film. Three
+things were wrong with it, and one of them had been since the film was made.
+
+- **There was no board.** The take wrote down where a surfer was and never where their board had gone, so whoever fell
+  in the film had none; or, if the heat had ended with a fall, was tied by the leash to the one that fall had left, half
+  a bay away: a red and white pole across the picture. The take keeps its nine numbers now while somebody is down (`board`
+  in `record`, from the crest as the surfer is), and the film mixes two of them like the rest.
+- **The lip was in front of them.** The film goes in front of a fall now (`fall` in surfedit.js, where the game itself
+  looks at one from), and whoever falls comes down the outside of the wave, walked there from where they were and not
+  put there, for there is no cut to do it on. A room's film does the same.
+- **Then a second and a half of foam.** The film leaves a quarter of a second after the water has them.
+
+One check holds all three (check:surf, "and in the film of it"): sixteen films, in sight for 83% of the falling, the
+board never missing and never further off than it was on the day and two metres. I first wrote seven metres there, a
+guess, and it was 7.1; the leash on the day was measured at 5.6 and the line is that and what the two of them can be
+drawn apart. What went wrong: my first picture of it was of the wrong thing, a tool that moved the heat on by hand and
+made an opening of somebody else's fall; and I took the pole for the tow rope and read that code first.
+
+Also from playing the first half minute as somebody who never has: a partner's mark stood out of the face beside the
+rider, over on its side. It ducks under now once the face it is on is steep (`STEEP` in fleet.js), as moored things do,
+and it has been read on the flat long before. And "Let 2 waves go by to wait for this one", about a rival, read as
+something to do: it says "They let".
+
+Checks: check:surf 155 of 155 (before the mark and the words), minigames-check surffilm, ride-monkey seed 23,
+check:surfsolids, lints frame, preload, boot and i18n. Latency: nothing in a frame of riding but one division for each
+near mark; nine numbers copied thirty times a second while somebody is falling; the film plays after the heat. Not
+timed on a GPU.
+
+## 2026-12-25: list fifteen, Change track from the results, and Back
+
+- From the results, Change track took the run away for the set up page and laid the track page over that, so Back landed on set up. It asks over the results now, in all four games, as the pause and a filming round's table do: Back or the same track is the results as they were, another one is its set up page.
+- Leaving a won battle's donuts by set up, Change track and the next round: nothing stays behind.
+- One new drift line of advice in nine languages.
+
+Checked: minigames-check ride, surf, pausetrack, gt, gttrack, drive, with a new step in ride that fails before the change; a throwaway that opens the list from the results, backs out by pad and Escape and picks another, in all four games. lint:i18n, lint:preload. Latency: none.
+
+## 2026-12-25: list sixteen, ending a GT cup asks first
+
+- "End the cup" sat among the results buttons and dropped a five race cup on one press. It says "Sure? End it" first, and goes on the second; left alone for five seconds it is itself again.
+- The GT cup walked to its end in German: fits, the trophy and the cover are right.
+
+Checked: minigames-check gtcup with a new step, lint:i18n, lint:preload. Latency: none.
 
 ## 2026-12-25, the bikes, round 8 of Christmas Day: lines under the dust, and a friend's hands
 

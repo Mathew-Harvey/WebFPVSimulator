@@ -19,6 +19,8 @@
  *               marks and who they are, one line under them, what somebody
  *               says in the last panel, and the number lettered in the first
  *     file      the saved picture's name, without its end
+ *     draw, panels   a page of another make: how it is drawn, as drawPage
+ *               below, and off how many pictures
  *     back()    called when it has closed itself
  *
  * This file is part of WebFPVSimulator.
@@ -358,12 +360,14 @@ const el = (tag, cls = '', text = '') => {
   return e;
 };
 
-/* Nothing in it at all, looked for in a handful of its pixels. */
+/* Nothing in it at all, looked for in a handful of its pixels. (Made small on
+ * the card, like the picture, and only those asked back: asked for in memory,
+ * all eight million of a 4K picture come back first.) */
 function blank(pic) {
   const c = document.createElement('canvas');
   c.width = 6;
   c.height = 6;
-  const g = c.getContext('2d', { willReadFrequently: true });
+  const g = c.getContext('2d');
   g.drawImage(pic, 0, 0, 6, 6);
   const d = g.getImageData(0, 0, 6, 6).data;
   for (let i = 0; i < d.length; i += 4) {
@@ -374,7 +378,9 @@ function blank(pic) {
   return true;
 }
 
-export function openPage(root, { take, words, file, back }) {
+export function openPage(root, {
+  take, words, file, back, draw = drawPage, panels = PANELS.length,
+}) {
   if (!document.getElementById('rp-css')) {
     const s = el('style');
     s.id = 'rp-css';
@@ -399,8 +405,10 @@ export function openPage(root, { take, words, file, back }) {
   root.append(box);
   const canvas = el('canvas');
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', [words.place, words.big, words.badge, words.line].filter(Boolean).join('. '));
+  canvas.setAttribute('aria-label', [words.title, words.place, words.big, words.badge, words.line].filter(Boolean).join('. '));
   let open = true;
+  let kept = [];
+  let times = 1;
   const it = {
     box,
     canvas,
@@ -413,6 +421,11 @@ export function openPage(root, { take, words, file, back }) {
       closePadRow(side);
       box.remove();
       canvas.width = 0;
+      for (const p of kept) {
+        if (p) {
+          p.width = 0;
+        }
+      }
       back();
     },
   };
@@ -420,7 +433,9 @@ export function openPage(root, { take, words, file, back }) {
   save.addEventListener('click', async () => {
     save.disabled = true;
     try {
-      const url = URL.createObjectURL(await new Promise((f, no) => canvas.toBlob((b) => (b ? f(b) : no(new Error('no picture'))), 'image/jpeg', 0.9)));
+      const poster = draw(el('canvas'), kept, words, times);
+      const url = URL.createObjectURL(await new Promise((f, no) => poster.toBlob((b) => (b ? f(b) : no(new Error('no picture'))), 'image/jpeg', 0.9)));
+      poster.width = 0;
       const a = el('a');
       a.href = url;
       a.download = `${file}.jpg`;
@@ -437,8 +452,7 @@ export function openPage(root, { take, words, file, back }) {
   openPadRow(side, { cls: 'is-pick', first: done, back: () => it.close() });
   (async () => {
     const pics = [];
-    let times = 1;
-    for (let k = 0; k < PANELS.length && open; k += 1) {
+    for (let k = 0; k < panels && open; k += 1) {
       let pic = await take(k, grab);
       /* A frame cap, or a card that is behind, leaves out a frame's drawing,
        * and a picture taken of that one is black: another, then. */
@@ -452,13 +466,16 @@ export function openPage(root, { take, words, file, back }) {
       /* each panel is on the page as it is taken: on a slow computer the three
        * are seconds, and an empty sheet stood there for all of them */
       times = Math.max(times, sizeFor((pic && pic.tall) || 0));
-      const last = k === PANELS.length - 1;
-      drawPage(canvas, pics, last ? words : { ...words, said: '' }, times);
+      const last = k === panels - 1;
       if (k === 0) {
         wait.remove();
         page.append(canvas);
         page.classList.add('is-in');
       }
+      /* no more dots than it is shown with: the poster is made for whoever
+       * saves it */
+      const shown = Math.ceil(((canvas.clientHeight * (window.devicePixelRatio || 1)) / PAGE_H) * 8) / 8;
+      draw(canvas, pics, last ? words : { ...words, said: '' }, Math.max(1, Math.min(times, shown || times)));
       if (pic && !far.dataset.on) {
         /* a few dozen dots of the first of them, drawn large, is out of focus
          * and costs nothing */
@@ -470,11 +487,7 @@ export function openPage(root, { take, words, file, back }) {
         g.drawImage(pic, 0, 0, 48, 27);
       }
     }
-    for (const p of pics) {
-      if (p) {
-        p.width = 0;
-      }
-    }
+    kept = pics;
     save.disabled = false;
     it.ready = true;
     openPadRow(side, { cls: 'is-pick', first: save, back: () => it.close() });

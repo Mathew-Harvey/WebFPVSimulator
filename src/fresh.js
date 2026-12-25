@@ -1150,6 +1150,7 @@
     'src/ui/rehearse.js',
     'src/ui/ribbonhud.js',
     'src/ui/ridecover.js',
+    'src/ui/runpage.js',
     'src/ui/scorehud.js',
     'src/ui/speedlines.js',
     'src/ui/stickhelp.js',

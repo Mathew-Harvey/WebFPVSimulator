@@ -79,6 +79,8 @@ const CSS = `${MIRROR_CSS}
 .dr-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: max-content; max-width: min(640px, 56vw); padding: 11px 18px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); font: 800 15px/1.45 var(--ui-font); text-align: center; white-space: pre-line; }
 .dr-credit { position: absolute; right: 26px; bottom: 24px; font-size: 19px; }
 .gs.dr-panel { --ri: #1d1a2b; width: min(520px, calc(100vw - 36px)); }
+.gs.dr-panel .dr-page:not(.is-pick) { background: var(--mint); }
+.gs.dr-panel .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } @media (max-width: 480px) { .gs.dr-panel .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dr-touch button { font: 900 15px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); padding: 9px 8px; cursor: pointer; box-shadow: 3px 3px 0 var(--i); }
 .dr-two > div { display: contents; }
 .gs.dr-panel .is-won, .gs.dr-panel .is-lost { width: max-content; margin: 10px 0 8px -10px; padding: 7px 16px 8px 12px; background: var(--mint); border: 4px solid var(--i); transform: rotate(-1.5deg); } .gs.dr-panel .is-lost { background: var(--sakura); }

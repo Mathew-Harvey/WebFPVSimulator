@@ -80011,3 +80011,15 @@ rainforest, the primids the red sea , hawaii".
 - What went wrong: the first reader took one file's layout for every file's and read rubbish over London. It reads each
   file's own directory now. The rainforest came out thinner than the dealt one, since only the tallest crowns show from
   above, so a deep wood has the trees between them put back.
+
+### 25 December, night: timed on real cards, and the pen on trees
+
+- The owner's PC, headless and at 1920 by 1080, on cc3dd90e (before the real trees). The card's own time a frame at the
+  middle: RTX 5080, Low 0.5 to 0.9 ms and High 1.4 to 2.6; the processor's built in AMD graphics, Low 2.1 to 3.1,
+  Medium 6.7 to 8.2, High 13 to 21. Low was 4.95 there on the old static place. Nothing starved, every square at full
+  reach, multi draw on both. Frames that copy geometry cost what other frames do, so the pages are paid for.
+- Two things to run down: single frames of 915 ms on the AMD at High over Croydon and York, and of 44 and 74 ms on the
+  RTX at High.
+- The pen drew the facets of every lump of leaves close up, like wire. A lump now signs its pixels with a number, as the
+  town's canopies do, and the pen leaves a line alone when both its sides are the same lump. One read on a pixel that
+  lies on a line, which it did before only on small creases, and four more on a signed one.

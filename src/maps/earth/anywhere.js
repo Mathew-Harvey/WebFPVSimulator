@@ -151,9 +151,11 @@ function farLook(map, sunAt, dome, sea) {
  * So the ground signs its pixels in the one channel nothing else reads, the
  * scene's alpha, as a canopy's blobs do (FRAG_TAIL, src/render/comic.js),
  * and the pen leaves a crease alone where both its sides are signed. make.js
- * leaves the last byte of the ground's tint at nought. A crest with the next hill far behind it is a real line, so where
- * the depth jumps the pen still draws. One compare a pixel, and five reads
- * on the few that lie on a line.
+ * leaves the last byte of the ground's tint at nought. A crest with the next
+ * hill far behind it is a real line, so where the depth jumps the pen still
+ * draws. A tree's lumps of leaves sign with a number each, and the facets of
+ * one lump are never a line, however near: the pen goes round it. One read
+ * on a pixel that lies on a line, and four more where it is signed.
  */
 const LAND = '0.2';
 /* the jump in depth that is a crest and not a fold */
@@ -169,8 +171,11 @@ function groundUninked(look, post) {
     shader.fragmentShader = shader.fragmentShader
       .replace('varying vec3 vSfTint;', 'varying vec3 vSfTint;\nvarying float vLand;')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-  if (vLand < 0.5) {
+  if (vLand < 0.1) {
     gl_FragColor.a = ${LAND};
+  } else if (vLand < 0.9) {
+    /* a lump of leaves: its facets are no lines (BLOB_GLSL, comic.js) */
+    gl_FragColor.a = vLand;
   }`);
   };
   look.customProgramCacheKey = () => 'earthPalette';
@@ -178,12 +183,16 @@ function groundUninked(look, post) {
   const ink = post && post.ink && post.ink.mat;
   if (ink) {
     const at = '      // let the background dissolve into the haze';
-    ink.fragmentShader = ink.fragmentShader.replace(at, `      if ( edge > 0.0 && convex + concave < ${JUMP} ) {
+    ink.fragmentShader = ink.fragmentShader.replace(at, `      if ( edge > 0.0 ) {
         ivec2 s = textureSize( tDiffuse, 0 );
         ivec2 p = ivec2( vUv * vec2( s ) );
-        ivec2 o = ivec2( ceil( t * vec2( s ) ) );
-        #define LAND( q ) step( abs( texelFetch( tDiffuse, clamp( q, ivec2( 0 ), s - 1 ), 0 ).a - ${LAND} ), 0.01 )
-        edge *= 1.0 - LAND( p ) * LAND( p + ivec2( o.x, 0 ) ) * LAND( p - ivec2( o.x, 0 ) ) * LAND( p + ivec2( 0, o.y ) ) * LAND( p - ivec2( 0, o.y ) );
+        #define SIGN( q ) texelFetch( tDiffuse, clamp( q, ivec2( 0 ), s - 1 ), 0 ).a
+        float c = SIGN( p );
+        if ( c < 0.8 && ( c > 0.21 || convex + concave < ${JUMP} ) ) {
+          ivec2 o = ivec2( ceil( t * vec2( s ) ) );
+          vec4 by = vec4( SIGN( p + ivec2( o.x, 0 ) ), SIGN( p - ivec2( o.x, 0 ) ), SIGN( p + ivec2( 0, o.y ) ), SIGN( p - ivec2( 0, o.y ) ) );
+          edge *= any( greaterThan( abs( by - c ), vec4( 0.0015 ) ) ) ? 1.0 : 0.0;
+        }
       }
 ${at}`);
     ink.needsUpdate = true;

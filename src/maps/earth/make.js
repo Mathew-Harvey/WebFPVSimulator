@@ -114,10 +114,15 @@ function rounds(I, far) {
     b.nor.push(...n);
   };
   for (const o of I.balls) {
-    const b = bins.of(o.m);
+    const b = bins.of(`${o.m}.`);
+    b.mat = o.m;
+    b.code ||= [];
+    /* which lump it is, so the pen leaves its facets alone */
+    const code = 64 + Math.abs(Math.round(o.x * 37 + o.y * 53 + o.z * 71)) % 128;
     const c = o.crown || [o.x, o.y, o.z];
     const sy = o.crownSy || o.sy;
     for (const tri of ball) {
+      b.code.push(code);
       for (const [x, y, z] of tri) {
         const p = [o.x + x * o.r, o.y + y * o.r * o.sy, o.z + z * o.r];
         /* a lump is lit as part of its crown, as the kit's are */
@@ -216,8 +221,8 @@ export function pack(bins, [ox, oz]) {
         tint[o] = t[0];
         tint[o + 1] = t[1];
         tint[o + 2] = t[2];
-        /* the land itself, for the pen (groundUninked, ./anywhere.js) */
-        tint[o + 3] = b.land ? 0 : 255;
+        /* the land itself, or a lump of leaves, for the pen (./anywhere.js) */
+        tint[o + 3] = b.land ? 0 : b.code ? b.code[i / 9] : 255;
       }
     }
     at += p.length / 3;

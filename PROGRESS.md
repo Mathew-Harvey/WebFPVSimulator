@@ -85307,3 +85307,10 @@ same presses pass with it. Latency: none.
 
 Also of this join: `together-shots` gt and surf each failed once with fourteen browsers on this machine (a car half
 way round after four minutes, a heat a minute late) and passed alone.
+
+### 2026-12-25 04:50Z, release: the stars over the lights
+
+Changing track inside a mini game goes by the title for a moment, and after two minutes on a place that counted as
+leaving it: "How was Ryusei Ring?" opened 0.7 s later over whatever had loaded, which between two races of a cup is the
+next grid. Found by the GT thread. Not asked on the way to another track now, and asked when they do leave.
+`check:rateask` has a line for it, which fails on the code before. Latency: none.

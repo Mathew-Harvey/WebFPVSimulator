@@ -78,7 +78,10 @@ const LAND = {
   tundra: ['ewTurf', 'ewCliff', [0x9aa06a, 0x55685c, 0xa89e94, 0x585a80]],
   ice: ['ewSnow', 'ewCliff', [0xe6ecf4, 0x8c9cc8, 0xa89e94, 0x585a80]],
 };
+/* The Greek islands: whitewash and blue domes (./books.js), on straw. */
+export const isles = ([lat, lon]) => lat > 34.7 && lat < 37.68 && lon > 23.5 && lon < 27.35;
+
 export function landOf(at) {
-  const [wild, rock, far] = LAND[climateOf(at)];
+  const [wild, rock, far] = LAND[isles(at) ? 'steppe' : climateOf(at)];
   return { wild: Math.abs(at[0]) > 72 ? 'ewSnow' : wild, rock, far };
 }

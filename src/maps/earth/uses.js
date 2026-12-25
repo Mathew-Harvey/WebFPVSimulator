@@ -183,6 +183,9 @@ export function crown(M, R, L, g) {
       const q = box(0, 0, s);
       M.solid(Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), h0, Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1])), h1);
     }
+    if (o.alone) {
+      return;
+    }
     const [a, b] = [o.end * (L.a - 1.6), L.b - 1.6];
     const high = top + o.h * 1.3 + 7;
     M.prism(R.wall, ring(a, b, 1.15, 8), g - 1, high, { into: ring(a, b, 0.95, 8), solid: 1 });

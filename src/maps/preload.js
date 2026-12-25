@@ -1664,6 +1664,7 @@ export const MAP_PRELOAD = {
     'maps/earth/make.js',
     'maps/earth/wilds.js',
     'maps/earth/beach.js',
+    'maps/earth/terrace.js',
     'maps/earth/boats.js',
     'maps/earth/docks.js',
     'maps/earth/spans.js',

@@ -426,6 +426,24 @@ function anyRoof(S, I, b, R, H, step) {
     ring(b.p, lid, cover);
     return;
   }
+  if (R.belfry) {
+    /* a spire: every wall of the tower drawn in to one point */
+    const c = [b.p.reduce((t, q) => t + q[0], 0) / b.p.length, b.p.reduce((t, q) => t + q[1], 0) / b.p.length];
+    const h = (Math.sqrt(b.area) / 2) * R.pitch;
+    const at = (q, k) => [c[0] + (q[0] - c[0]) * k, c[1] + (q[1] - c[1]) * k];
+    b.p.forEach((q, i) => {
+      const [u, v] = [at(q, 1.05), at(b.p[(i + 1) % b.p.length], 1.05)];
+      S.tri(cover, [u[0], lid, -u[1]], [v[0], lid, -v[1]], [c[0], lid + h, -c[1]]);
+    });
+    ring(b.p.map((q) => at(q, 1.05)), lid, R.trim);
+    const n = Math.max(2, Math.min(8, Math.round(h / 2)));
+    for (let i = 0; i < n; i += 1) {
+      const box = b.p.map((q) => at(q, (1 - (i + 0.5) / n) * 0.9));
+      const [xs, ys] = [box.map((q) => q[0]), box.map((q) => q[1])];
+      I.hidden(Math.min(...xs), lid + (h * i) / n, -Math.max(...ys), Math.max(...xs), lid + (h * (i + 1)) / n, -Math.min(...ys), 'wall', 'roof');
+    }
+    return;
+  }
   const L = lieOf(b.p, b.area);
   const slope = R.pitch ?? 0.5;
   const e = R.eaves ?? 0.4;

@@ -548,7 +548,8 @@ function gable(W, g, y, solids) {
 /* A storey's bays, stretched or repeated to fill the wall. */
 function baysOf(st, len) {
   let row = st.bays ?? [];
-  if (st.rep) {
+  /* none to repeat is a blank wall, and not endless bays of no width */
+  if (st.rep?.length) {
     const w = st.rep.reduce((t, b) => t + (b.w ?? 3), 0);
     const n = Math.max(1, Math.round(len / w));
     row = [];

@@ -80220,3 +80220,34 @@ rainforest, the primids the red sea , hawaii".
   buildings spread over it would stand 14 m high is paved between them, but for the parks the map draws (`bulk`,
   world.js). Fourteen places measured: Lyon 3, Barcelona and the West Village 6 to 12, Manhattan and the Loop 30 to 56.
 - check:live, check:earth, lint:boot and lint:preload pass. Not run: verify. Not yet timed on the owner's PC.
+
+### 26 December, small hours (Perth): old towns get their squares, their towers and their whitewash
+
+- Eight more places looked at first: Santorini, Varanasi, Kibera, Rocinha, Cusco, Bruges, Zermatt, Giethoorn. Then the
+  old towns the faults were in: Krakow, Siena, Venice, Prague, Marrakesh, Ghent, Munich, Toledo, Seville, Ronda, Mykonos.
+- **Bruges was one big park.** The tiles' `park` layer is what the law protects, and that is every old town of the World
+  Heritage: lawns to every door, and trees dealt over it. The layer is not asked now. A city's parks come with the land
+  cover, which has them all.
+- **Squares.** The tiles outline a town's square as a pedestrian area, and only lines were read. They are paved now, in
+  bands nine metres apart on the nearest squares, with cafe parasols along the fronts (terrace.js), none within 14 m of
+  the start.
+- **Bell towers.** Anything over 26 m was an office: the Campanile in Venice was glass. In Europe one under 260 square
+  metres and 3.2 times as high as wide is a belfry: slits, open arches at the top, a spire. What is mapped part by part
+  is read as one tower (`stacked`, world.js): one stone, no gaps where the tile left a part out, one spire on the last.
+- **The palace in Siena was 87 m high**, its tower's height. An outline with a tower in it as high as itself has no known
+  height of its own.
+- **The Greek islands** are white with blue domes, on straw. Southern Spain, Sicily and Cyprus are out of the desert's
+  mud brick.
+- What went wrong: a spire has no windows, and a storey with none to repeat divided its wall by nothing and laid bays
+  for ever, so Bruges, Siena and Krakow never drew. The trap was there before: any raised part whose only opening was a
+  door. It is guarded where the bays are laid (facade.js), and check:live has the case. Parasols in the squares further
+  out were tried and cost Venice 7 thousand triangles for dots.
+- Cost, counted: the nearest squares 1 to 3% more triangles over Venice, Krakow and Bruges, none over Lyon. A frame on Low
+  over Krakow 351 thousand from 311, because one sheet of park had covered its ground; Venice 315 from 296. Both are
+  inside Low's 380. High 635 from 631 and 661 from 639, draw calls the same within four. Flown over Krakow at 25 m/s on
+  Low: nothing late, ticks 1.1 ms at the 99th against 1.3 before. In one flight of seven a square of land up to 1200 m
+  ahead was still to come for 3% of the way (1.6% in the one flight of the version before): far off, and there soon.
+- The start with only the neighbourhood waited for, timed on the owner's PC from Perth: Shibuya 6.8 and 6.8 s from 8.5
+  and 8.6, Paris 6.9 and 7.2 from 9.1 and 8.8, Positano 4.9 as before; Paris on High on the AMD 12.0 from 17.8. The
+  card's time is the same within its noise. The street's trees come a little after the start.
+- check:live (nine new lines), check:earth, lint:boot and lint:preload pass. Not run: verify.

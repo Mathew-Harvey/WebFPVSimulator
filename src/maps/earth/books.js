@@ -30,7 +30,7 @@
 
 import { sash, arch, shop, door, blank } from './facade.js';
 import { seeded, westEnd } from './styles.js';
-import { climateOf } from './climate.js';
+import { climateOf, isles } from './climate.js';
 import { dress } from './uses.js';
 
 const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
@@ -100,6 +100,36 @@ function tower(b, r, walls) {
     sign: walls.signs && r(36) < 0.8 ? { m: pick(SIGNS, r(37)), rim: 'ewDark', n: 3, more: [pick(SIGNS, r(38)), pick(SIGNS, r(39))] } : null,
     boards: walls.signs && r(40) < 0.6 ? pick(SIGNS, r(41)) : null,
   };
+}
+
+/* A bell tower: walls nearly blank, a slit to each stage, open arches where
+ * the bells hang and a spire on the lot, all within the height it is said to
+ * be. Offices are never as thin as this in an old country. */
+const slim = (b, area) => area < 260 && b.h > 3.2 * Math.sqrt(area);
+function belfry(b, r, walls, area) {
+  const side = Math.sqrt(area);
+  const round = b.p.length > 8;
+  const spire = round || b.under ? 0 : Math.min(b.h * 0.24, side * (0.7 + r(43) * 1.3));
+  const k = Math.max(4, Math.min(9, Math.round((b.h - spire) / 9)));
+  const h = (b.h - spire) / k;
+  const wall = pick(['ewRed', 'ewStone', 'ewClay', 'ewBuff', 'ewIvory'], r(32));
+  const slit = [arch(0.7, Math.min(2.4, h * 0.4), h * 0.35, { bay: Math.max(4, side), dress: false })];
+  const bells = [arch(side * 0.2, h * 0.68, h * 0.12, { bay: side * 0.32 })];
+  return {
+    wall, trim: 'ewIvory', frame: 'ewDark', dome: round ? pick(walls.old, r(42)) : null,
+    ...(spire ? { roof: 'hip', pitch: spire / (side / 2), eaves: 0.2, gabled: false } : { roof: 'flat' }), cover: pick(walls.old, r(42)), belfry: true,
+    floors: stack(k, { h, rep: [door(1.6, 3, { bay: Math.max(4, side) })], course: 0.3 }, (i) => ({ h, rep: i === k - 1 ? bells : slit, course: i > k - 3 ? 0.4 : 0 })),
+    cornice: false, parapet: spire ? null : { h: 1 }, plain: false,
+  };
+}
+
+/* The last part of a thin tower: a spire as high as it is said to be, or a
+ * slab with one on it, since the map often leaves the slope out. */
+function spireOf(R, b, area) {
+  const half = Math.sqrt(area) / 2;
+  const whole = b.h > half * 1.6;
+  const h = whole ? 0.5 : b.h;
+  return { ...R, roof: 'hip', gabled: false, pitch: whole ? (b.h - h) / half : 2.6, eaves: 0.15, parapet: null, dome: null, belfry: true, floors: [{ h, rep: [], course: 0 }] };
 }
 
 const BOOKS = {
@@ -320,6 +350,7 @@ const WAYS = [
   ['japan', 30, 46, 129.4, 146], ['japan', 24, 30, 123, 131],
   ['nordic', 59, 72, -56, -11], ['nordic', 55, 72, 4.5, 31.6], ['nordic', 60.5, 72, 31, 45], ['nordic', 72, 84, -75, 40],
   ['britain', 49.8, 61, -11, 1.8],
+  ['europe', 35.97, 37.2, -9.2, -1.5], ['europe', 36.5, 37.2, 12.2, 15.5], ['europe', 34.5, 35.75, 32.2, 34.6],
   ['desert', 27, 37.2, -14, 45], ['desert', 12, 37.2, 34.5, 61], ['desert', 36.4, 42, 26.5, 45], ['desert', 12, 27, -18, 34.5],
   ['europe', 34.5, 72, -11, 45], ['europe', 42, 75, 45, 87], ['europe', 50, 75, 87, 180], ['europe', 42, 50, 130, 146],
   ['desert', 24, 45, 45, 68], ['desert', 34, 47, 60, 97],
@@ -361,13 +392,15 @@ function roofed(R, b, area, tall) {
 
 /* The recipe for one building of a live place. */
 export function bookFor(place) {
-  const region = regionOf(place.at);
-  return (full, area) => {
+  const isle = isles(place.at);
+  /* flat roofs and small windows, as over the water */
+  const region = isle ? 'desert' : regionOf(place.at);
+  const book = (full, area) => {
     /* a part that begins above the ground is as tall as itself */
-    const b = full.low ? { ...full, h: full.h - full.low } : full;
+    const b = { ...full, h: full.h - (full.low || 0), top: isle ? '' : full.top };
     const r = (k) => seeded(b.id, k);
     const tall = b.h > (region === 'japan' || region === 'china' ? 34 : 26);
-    let R = full.work ? works(b, area, r) : tall ? tower(b, r, WALLS[region] || DIM) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);
+    let R = full.work ? works(b, area, r) : tall ? (WALLS[region]?.old && slim(b, area) ? belfry(b, r, WALLS[region], area) : tower(b, r, WALLS[region] || DIM)) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);
     if (full.use && !full.work && (!tall || !['shop', 'food'].includes(full.use))) {
       R = dress(R, b, area, region);
     } else if (full.home && !tall && !full.work) {
@@ -377,21 +410,39 @@ export function bookFor(place) {
         Object.assign(R, { wall: pick(['ewBuff', 'ewStone', 'ewIvory', 'ewSandWall', 'ewCream', 'ewBlush'], r(2)), cover: pick(['ewTile', 'ewClay', 'ewBrown', 'ewTile'], r(3)), pitch: 0.42 });
       }
     }
+    if (isle && !tall && !full.work) {
+      const white = r(2) < 0.86 ? 'ewWhite' : pick(['ewIvory', 'ewCream', 'ewBlush'], r(44));
+      Object.assign(R, { wall: white, trim: 'ewWhite', frame: pick(['ewSignBlue', 'ewBlue', 'ewTimber', 'ewSignBlue'], r(7)), deck: 'ewWhite', parapet: R.parapet && { ...R.parapet, face: white } });
+      if (full.use === 'church') {
+        Object.assign(R, { wall: 'ewWhite', roof: 'flat', faith: { h: R.faith.h, dome: pick(['ewSignBlue', 'ewSignBlue', 'ewBlue', 'ewWhite'], r(8)), alone: true } });
+      }
+    }
     if (b.low) {
       R.floors = R.floors.map(() => R.floors[Math.min(1, R.floors.length - 1)]).map((f) => ({ ...f, wall: null, rep: f.rep.filter((x) => !(x.holes ?? [])[0]?.door) }));
       Object.assign(R, { porch: null, awning: null, sign: null, boards: null });
     }
-    const paint = paintOf(b.tint);
+    const stem = b.stem ? book(b.stem, b.stem.area) : null;
+    const paint = paintOf(b.tint) || stem?.wall;
     if (paint) {
       R.wall = paint;
+    }
+    if (b.low && b.under) {
+      Object.assign(R, { roof: 'flat', parapet: null, dome: null });
+    }
+    if (b.spire) {
+      return spireOf({ ...R, cover: stem?.cover ?? 'ewSlate' }, b, area);
     }
     roofed(R, b, area, tall);
     /* as tall as it is said to be */
     const sum = R.floors.reduce((t, f) => t + f.h, 0);
-    if (b.h > 2 && !tall && !R.work && !R.asis) {
-      const k = Math.max(0.72, Math.min(1.5, b.h / sum));
+    if ((b.h > 2 || b.low) && !tall && !R.work && !R.asis) {
+      const k = b.low ? b.h / sum : Math.max(0.72, Math.min(1.5, b.h / sum));
+      if (k < 0.72) {
+        R.floors.forEach((f) => { f.rep = []; });
+      }
       R.floors = R.floors.map((f) => ({ ...f, h: f.h * k }));
     }
     return R;
   };
+  return book;
 }

@@ -43,6 +43,7 @@ import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
 import { LUSH, greens, leaves, light, likely, roofOf } from '../src/maps/earth/above.js';
 import { pitches } from '../src/maps/earth/beach.js';
+import { bands, parasols } from '../src/maps/earth/terrace.js';
 import { moored } from '../src/maps/earth/boats.js';
 import { tankers, berths, docks, quays } from '../src/maps/earth/docks.js';
 import { bookFor, regionOf } from '../src/maps/earth/books.js';
@@ -704,6 +705,46 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(mix([50, 9, 20]) > mix([50, -4, 8]) + 60 && likely([50, 9, 20], 'q') === likely([50, 9, 20], 'q'), 'from space a red district has more red roofs, the same ones every time');
   const dressed = (b) => bookFor({ at: [-31.95, 115.86] })({ id: 'h1', h: 0, home: true, tint: '', p: ring(boxes[0]), ...b }, 160);
   say(dressed({ top: 'ewTile' }).cover === 'ewTile' && dressed({ shape: 'flat' }).roof === 'flat' && dressed({ shape: 'gabled', top: 'ewSlate' }).gabled === true, 'a house wears the roof it is said to have');
+}
+
+/* AN OLD TOWN: its square, its bell tower part by part, and the palace that
+ * was given the tower's height. */
+{
+  const ring = (x, y, r) => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
+  const part = (id, x, y, r, low, h) => ({ id, p: ring(x, y, r), holes: [], low, h, tint: '', area: 4 * r * r, box: [x - r, y - r, x + r, y + r] });
+  const shaft = part('shaft', 0, 0, 4, 0, 50);
+  const belfry = part('belfry', 0, 0, 4.5, 55, 62);
+  const cap = part('cap', 0, 0, 4, 62, 75);
+  const palace = part('palace', 10, 0, 25, 0, 78);
+  const deck = { ...part('deck', 90, 0, 4, 40, 44), p: [[60, -2], [120, -2], [120, 2], [60, 2]], area: 240, box: [60, -2, 120, 2] };
+  World.prototype.stacked({ buildings: [cap, palace, deck, belfry, shaft] });
+  say(belfry.low === 50 && belfry.under && cap.spire && cap.stem === shaft && !shaft.spire, 'a tower drawn part by part has no gap in it, and one spire, on top');
+  say(palace.h === 0 && shaft.h === 50, 'a palace is not as high as the tower that stands in it');
+  say(deck.low === 40 && !deck.spire, 'and a bridge between two roofs hangs where it is');
+  const book = bookFor({ at: [45.43, 12.34] });
+  const high = (b) => {
+    const R = book(b, b.area);
+    return R.floors.reduce((t, f) => t + f.h, 0) + (R.roof === 'flat' ? 0 : (Math.sqrt(b.area) / 2) * R.pitch);
+  };
+  say(Math.abs(high(shaft) - 50) < 0.1 && Math.abs(high(cap) - 13) < 0.1 && book(shaft, 64).belfry && book(cap, 64).wall === book(shaft, 64).wall, 'each is as high as it is said to be, and all of one stone', `${high(shaft)} and ${high(cap)} m`);
+  say(!book({ ...part('office', 0, 0, 20, 0, 90) }, 1600).belfry && !bookFor({ at: [40.75, -73.98] })(part('pencil', 0, 0, 5, 0, 90), 100).belfry, 'an office is no bell tower, nor is a thin one in a new country');
+  say(book({ ...cap, h: 70 }, 64).floors.every((f) => !f.rep.length), 'a spire has no windows, which once took for ever to draw');
+
+  const w = new World(45.4341, 12.3388);
+  w.tall = () => 2;
+  const [i, j] = w.tilesOf([-1, -1, 1, 1])[0];
+  w.face(0);
+  const sq = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const T = w.give(i, j, { park: [{ type: 3, tags: { class: 'protected_site' }, lines: [sq] }], transportation: [{ type: 3, tags: { class: 'path', subclass: 'pedestrian' }, lines: [sq] }] });
+  say(T.squares.length === 1 && T.green.length === 0, 'a town square is paved, and what the law protects is not a park');
+  w.tilesOf([-900, -900, 900, 900]).filter((t) => String(t) !== `${i},${j}`).forEach((t) => w.give(...t, {}));
+  w.begin();
+  const house = part('house', 0, 0, 12, 0, 12);
+  const at = { find: (k, b) => (k === 'squares' ? [{ box: [-60, -60, 60, 60], rings: [ring(0, 0, 60)] }] : []), buildings: () => Array.from({ length: 6 }, (_, k) => ({ ...house, id: `h${k}` })), where: () => [45, 12], ground: () => 0, spawn: { x: 500, y: 0 }, wet: () => false };
+  const out = [[-60, -60, 0, 60], [0, -60, 60, 60]].flatMap((b) => parasols(at, b));
+  say(out.length > 5 && out.every(({ p }) => Math.max(...p.map(Math.abs)) > 15 && Math.max(...p.map(Math.abs)) < 24), 'cafes sit out on a square, clear of the walls', `${out.length} parasols`);
+  const lines = bands(at, [-20, -20, 20, 20]);
+  say(lines.length > 6 && lines.flat().every((p) => p.every((v) => Math.abs(v) <= 60.01)), 'and it is laid out in bands that stop at its edge', `${lines.length} bands`);
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

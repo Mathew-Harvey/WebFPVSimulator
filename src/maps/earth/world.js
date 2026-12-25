@@ -385,7 +385,7 @@ export class World {
   give(i, j, layers) {
     const site = (p) => p.map(([e, n]) => this.site(e, n));
     const cm = (p) => p.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
-    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [], pumps: [] };
+    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], squares: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [], pumps: [] };
     T.lush = layers.above?.green || null;
     const marks = marksOf(this);
     (layers.building || []).forEach((f, k) => {
@@ -518,7 +518,7 @@ export class World {
           }
           if (area2(p) < 0) {
             const ring = site(p.reverse());
-            last = { kind, rings: [ring], box: boxOf(ring) };
+            last = { kind, rings: [ring], box: boxOf(ring), park: f.tags.subclass === 'park' };
             into.push(last);
           } else if (last) {
             last.rings.push(site(p));
@@ -530,7 +530,9 @@ export class World {
     this.shore(T);
     fields('landcover', (t) => GREEN[t.class], T.green);
     fields('landuse', (t) => (['cemetery', 'pitch', 'playground', 'stadium'].includes(t.class) ? 'grass' : ''), T.green);
-    fields('park', () => 'park', T.green);
+    /* a town's square. The map's own `park` layer is not asked: it is what the
+     * law protects, and that is every old town of the World Heritage. */
+    fields('transportation', (t) => (t.class === 'path' && t.subclass !== 'platform' && !t.brunnel ? 'square' : ''), T.squares);
     fields('landuse', (t) => (['residential', 'suburb', 'neighbourhood'].includes(t.class) ? 'home' : ''), T.lived);
     fields('landuse', (t) => (t.class === 'industrial' ? 'work' : ''), T.works);
     fields('aeroway', (t) => (['runway', 'taxiway', 'apron'].includes(t.class) ? 'apron' : ''), T.aprons);
@@ -543,8 +545,54 @@ export class World {
         b.work = round ? 'tank' : b.use ? undefined : 'shed';
       }
     }
+    this.stacked(T);
     this.tiles.set(`${i},${j}`, T);
     return T;
+  }
+
+  /*
+   * What is mapped part by part: a bell tower is a shaft, a belfry and a
+   * spire, each its own outline. A part knows what it stands on (`stem`, for
+   * its paint), whether anything stands on it (`under`), and the last of a
+   * thin one is its spire. And a palace whose outline holds a tower as high
+   * as itself was given the tower's height: its own is not known.
+   */
+  stacked(T) {
+    const parts = T.buildings.filter((b) => b.low).sort((a, b) => a.low - b.low);
+    const thin = T.buildings.filter((b) => b.h > 25 && b.area < 260);
+    const mid = (b) => [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2];
+    const on = (b, [x, y]) => holds(b.box, x, y) && inRing(b.p, x, y);
+    for (const b of parts) {
+      const at = mid(b);
+      const round = T.buildings.filter((o) => o !== b && o.h < b.h && on(o, at));
+      const slender = b.area < 260 && b.h > 25;
+      if (slender) {
+        /* what the tile left out between two parts, or under them all: it
+         * rests on the last one, or on the ground. A bridge between two
+         * roofs is long and no tower, and hangs where it is. */
+        const [w, d] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
+        const top = Math.max(0, ...round.filter((o) => o.area < 400).map((o) => o.h));
+        if (top > 25 ? top < b.low : !round.length && b.h > 2.5 * Math.sqrt(b.area) && Math.min(w, d) > 0.6 * Math.max(w, d)) {
+          b.low = top > 25 ? top : 0;
+        }
+      }
+      b.stem = round.filter((o) => !o.low && o.area > b.area * 0.5).sort((c, d) => c.area - d.area)[0];
+      for (const o of round) {
+        o.under = o.under || (o.h > b.low - 1.5 && b.area > o.area * 0.3);
+      }
+    }
+    for (const b of parts) {
+      b.spire = Boolean(b.low) && !b.under && b.h > 25 && b.area < 260 && b.stem?.area < 400;
+      if (b.spire) {
+        /* the ring of a crown, filled in */
+        b.holes = [];
+      }
+    }
+    for (const b of T.buildings) {
+      if (b.h > 30 && b.area > 600 && !b.low && thin.some((o) => o.h > b.h * 0.75 && o.area < b.area / 5 && on(b, mid(o)))) {
+        b.h = 0;
+      }
+    }
   }
 
   /* A tile given again with more in it: what was worked out from it is
@@ -871,7 +919,7 @@ export class World {
       const buildings = this.mapped(box, 60);
       b = this.unseen(box) && (lived.length || works.length) ? settle({
         region: regionOf(this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK)), seed: 'w', ways: this.find('ways', wide), paths: this.find('paths', wide), rails: this.find('rails', wide), buildings,
-        water: this.find('water', wide).map((f) => f.rings), green: this.find('green', wide).map((f) => (f.kind === 'park' ? { ...f, kind: 'grass' } : f)), lived, works, most: Infinity, ribbon, inside: (p) => holds(box, ...p),
+        water: this.find('water', wide).map((f) => f.rings), green: this.find('green', wide), lived, works, most: Infinity, ribbon, inside: (p) => holds(box, ...p),
       }) : { houses: [], fences: [], sheds: [], pools: [], trees: [], cars: [] };
       for (const h of b.houses) {
         h.box = boxOf(h.p);
@@ -990,9 +1038,8 @@ export class World {
         if (!holds(box, x, y) || this.built(x, y) > 0.06 || wet(x, y) || homes(x, y) || taken(x, y, clear)) {
           continue;
         }
-        const on = green.filter((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !(f.kind === 'park' && f.box[2] - f.box[0] > 1200)).map((f) => f.kind);
-        /* a park kilometres wide is a mountain with a fence, not a lawn */
-        if (!on.some((o) => o === 'park' || o === 'farm' || o === 'ice') && Math.hypot(x - this.spawn.x, y - this.spawn.y) > 12) {
+        const on = green.filter((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y)).map((f) => f.kind);
+        if (!on.some((o) => o === 'farm' || o === 'ice') && Math.hypot(x - this.spawn.x, y - this.spawn.y) > 12) {
           out.push([x, y, k, name]);
         }
       }
@@ -1013,6 +1060,7 @@ export class World {
     }
     const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
     const wild = { rain: 0.8, boreal: 0.45, temperate: 0.05, dry: 0.05, savanna: 0.1, red: 0.03, steppe: 0.02 }[climateOf(this.where(...mid))] || 0;
+    const squares = this.find('squares', box);
     const { green, wet, taken, homes } = this.open(box, step);
     if (!green.length && !wild) {
       return [];
@@ -1035,7 +1083,8 @@ export class World {
             : on.includes('farm') ? 0.004
               : on.length ? 0.09
                 : homes(x, y) ? 0 : wild;
-        if (chance > much * thin || wet(x, y) || taken(x, y)) {
+        /* nobody guesses a tree into the middle of a square */
+        if (chance > much * thin || wet(x, y) || taken(x, y) || squares.some((f) => inside(f, x, y))) {
           continue;
         }
         out.push([x, y, seeded(name, 4)]);

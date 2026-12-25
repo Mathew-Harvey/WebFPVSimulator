@@ -34,6 +34,7 @@ import { climateOf, landOf } from './climate.js';
 import { treesOf } from './trees.js';
 import { wilds } from './wilds.js';
 import { beach } from './beach.js';
+import { bands, terraces } from './terrace.js';
 import { boats } from './boats.js';
 import { docks } from './docks.js';
 import { inRing, ribbon } from './live.js';
@@ -349,13 +350,22 @@ function groundOf(world, level, x0, y0) {
   const patch = new Patch(world, x0, y0, LEAF / CELL, cell);
   const by = [0, 3, 12, 30][level];
   const layers = [];
-  const of = { sand: 'ewSand', farm: 'ewMeadow', wood: wild === 'ewSnow' ? 'ewSnow' : 'ewGrass', ice: 'ewSnow', rock, park: wild === 'ewSnow' ? 'ewSnow' : climateOf(at) === 'red' || climateOf(at) === 'desert' ? wild : 'ewGrass' };
+  const of = { sand: 'ewSand', farm: 'ewMeadow', wood: wild === 'ewSnow' ? 'ewSnow' : 'ewGrass', ice: 'ewSnow', rock };
   /* a yard is hard ground, under whatever grows on it */
   layers.push(['ewPave', world.find('works', box).flatMap((f) => pieces(f, box, by))]);
-  const top = (f) => ({ park: 0, farm: 1, sand: 3, ice: 3, rock: 3 }[f.kind] ?? 2);
-  for (const f of world.find('green', box).sort((a, b) => top(a) - top(b))) {
-    layers.push([of[f.kind] || 'ewGrass', pieces(f, box, by)]);
+  const top = (f) => ({ farm: 1, sand: 3, ice: 3, rock: 3 }[f.kind] ?? 2);
+  const grown = world.find('green', box).sort((a, b) => top(a) - top(b));
+  const lawns = (list) => list.forEach((f) => layers.push([of[f.kind] || 'ewGrass', pieces(f, box, by)]));
+  /* a square lies on its park, and the beds and lawns lie on the square */
+  lawns(grown.filter((f) => f.park));
+  /* paved under the houses in it too: each stands on its hole, and a hole cut
+   * round every house is most of what a square would cost */
+  const broad = world.find('squares', box).filter((f) => !level || (f.box[2] - f.box[0]) * (f.box[3] - f.box[1]) > 700 * level);
+  layers.push(['ewPath', broad.flatMap((f) => pieces({ rings: [f.rings[0]] }, box, level ? by * 1.6 : 0.4))]);
+  if (level === 0) {
+    layers.push(['ewPave', bands(world, box).flatMap((l) => ribbon(l, 0.45)).flatMap(whole)]);
   }
+  lawns(grown.filter((f) => !f.park));
   for (const f of world.find('water', box)) {
     layers.push(['ewWater', pieces(f, box, by / 2)]);
   }
@@ -549,7 +559,7 @@ function blocks(world, S, box, level, gfx) {
     const holes = level > 1 ? [] : b.holes;
     const V = (q, h) => [q[0], h, -q[1]];
     /* a band a storey, or one to several where it is tall */
-    const bands = R.work ? 0 : Math.min(bandsMost + (H > 50 ? 2 : 0), level === 1 ? Math.min(12, Math.max(1, Math.round(H / (H > 40 ? 7 : 3.4)))) : level === 2 && H > 14 ? Math.min(6, Math.round(H / 9)) : 0);
+    const bands = R.work || R.belfry ? 0 : Math.min(bandsMost + (H > 50 ? 2 : 0), level === 1 ? Math.min(12, Math.max(1, Math.round(H / (H > 40 ? 7 : 3.4)))) : level === 2 && H > 14 ? Math.min(6, Math.round(H / 9)) : 0);
     const step = H / Math.max(1, bands);
     const upright = seeded(b.id, 77);
     const glass = H > 40 && upright < 0.3 ? ['ewBlue', 'ewGlass', 'ewSlate'][Math.floor(upright * 10)] ?? 'ewGlass' : R.frame === 'ewGrey' ? 'ewGlass' : 'ewShade';
@@ -559,6 +569,13 @@ function blocks(world, S, box, level, gfx) {
       const wall = (m, h0, h1) => S.quad(m, V(a, h0), V(c, h0), V(c, h1), V(a, h1));
       if (!bands || l < 3.5) {
         wall(R.wall, foot, y + H);
+        if (R.belfry && level < 3 && l > 3.5) {
+          /* the openings where the bells hang, a hand proud of the wall */
+          const o = [(0.06 * (c[1] - a[1])) / l, (0.06 * (a[0] - c[0])) / l];
+          const at = (t) => [a[0] + (c[0] - a[0]) * t + o[0], a[1] + (c[1] - a[1]) * t + o[1]];
+          const [low, high] = [y + H * (1 - 0.88 / R.floors.length), y + H * (1 - 0.2 / R.floors.length)];
+          S.quad('ewShade', V(at(0.2), low), V(at(0.8), low), V(at(0.8), high), V(at(0.2), high));
+        }
         return;
       }
       if (H > 40 && upright < 0.88) {
@@ -611,7 +628,7 @@ function blocks(world, S, box, level, gfx) {
       const [s0, s1, t0, t1] = [Math.min(...s), Math.max(...s), Math.min(...t), Math.max(...t)];
       const Q = (a, c, h) => [a * u[0] - c * u[1], h, -(a * u[1] + c * u[0])];
       const m = (t0 + t1) / 2;
-      const top = lid + Math.min(5, ((t1 - t0) / 2) * (R.pitch ?? 0.5));
+      const top = lid + Math.min(R.belfry ? 60 : 5, ((t1 - t0) / 2) * (R.pitch ?? 0.5));
       const e = Math.min((s1 - s0) * 0.35, (t1 - t0) / 2);
       const cover = R.cover ?? 'ewIronRoof';
       S.quad(cover, Q(s0, t0, lid), Q(s1, t0, lid), Q(s1 - e, m, top), Q(s0 + e, m, top));
@@ -724,6 +741,7 @@ function stand(world, S, I, inside, level, box) {
     docks(M, world, box);
     boats(M, world, box);
     beach(M, world, box);
+    terraces(M, world, box);
   }
   if (level < 3) {
     /* the spires a town is known by, and where it fills up */

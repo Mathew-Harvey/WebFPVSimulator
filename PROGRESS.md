@@ -87965,3 +87965,21 @@ A finger's natural way past a card is Space or A, and both are the drift car's h
 The hand brake ends it now, on its own edge: the car is held on the line with the hand brake on while the card is up, and
 a shared edge would have stopped the gas from ending it. Checks: minigames-check drivecircuit all passed, with a line for
 it; Space pressed on the real card. Latency: none, before the start.
+
+## 2026-12-25, surf round fifteen: sat out there, watching it come
+
+- In a room the sea is everybody's and waits for nobody, so there are up to eleven seconds between a surfer's waves. It
+  was a picture of water with nobody in it. They are sat on their board where the rope will be now, up and over whatever
+  comes, with the meter and the speed put away till there is something for them to say.
+- The first heat of a visit alone opens with five seconds of the same, from their own eyes: the spot's name across the
+  page, then the horizon, and the first wave standing up in it till it is all there is. How big it is had never been
+  seen from the water, because every heat began on the rope with the wave already up. Go or a jump skips it, that press
+  is spent on the skip, and whoever surfs again goes straight to the wave. The other three's surfing is worked out in
+  those seconds too, so there is less of it left for the rope.
+- The eight locked spots' films are drawn again, as the game looks now.
+- What went wrong: the first press that skipped it also let go of the rope, in the same frame. Found with a key on the
+  page. And my first check looked at the surfer after the figure was drawn, which rides on a spring, and called that
+  0.7 m of water: it looks before now, at where they are put.
+
+Three new checks in surf-check (nine spots, three sizes, alone and in a room) and two on the page. Latency: nothing while
+anybody surfs; one more figure in a room's wait, where there was no figure, and the same frame as a ride in the opening.

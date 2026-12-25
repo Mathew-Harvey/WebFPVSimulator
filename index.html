@@ -3277,7 +3277,7 @@
       .surf-meter.is-now .ride-dot { background: #ff6f5e; animation: surf-now .22s steps(2) infinite; }
       @keyframes surf-now { 50% { transform: rotate(45deg) scale(1.7); } }
       .surf-hud.is-rival .ride-top { display: none; }
-      .ride-hud.is-edit :is(.surf-meter, .surf-heat, .surf-note, .surf-learn), .ride-hud.is-over :is(.surf-meter, .ride-gauge) { display: none; } .surf-hud.is-over .ride-tip { bottom: 8px; }
+      .ride-hud.is-edit :is(.surf-meter, .surf-heat, .surf-note, .surf-learn), :is(.ride-hud.is-over, .surf-hud.is-sat) :is(.surf-meter, .ride-gauge) { display: none; } .surf-hud.is-over .ride-tip { bottom: 8px; }
       .surf-note { position: absolute; left: 50%; top: 36%; transform: translateX(-50%) rotate(-1deg); max-width: min(620px, 82vw); padding: 9px 16px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 5px 5px 0 var(--ri); font: 800 16px/1.35 var(--ui-font); text-align: center; }
       .surf-note:empty { display: none; }
       .surf-heat { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%) rotate(-1deg); display: flex; align-items: center; gap: 22px; padding: 14px 20px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 9px 9px 0 var(--ri); animation: surf-in .22s cubic-bezier(.2,1.6,.4,1); }

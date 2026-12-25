@@ -88013,3 +88013,10 @@ and 360x640. Latency: none, menus only.
 The nine language read also found Spanish "Encendido" cut to "Encen..." in the pause on a phone held sideways, beside a
 long name. The answer now keeps its longest word whole and the name wraps (index.html, the game pause only). Check:
 minigames-check words, fails before, passes after. Latency: none.
+
+## 2026-12-25, a medal does not lie across a track's name
+
+A tenth visit: every track with a best and a medal. On a small phone held sideways (667x375 and 844x390) the medal tag lay
+over the end of the name on seven of the drift tiles. The tags are smaller on a short screen, and a name its tile has no
+room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
+(new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.

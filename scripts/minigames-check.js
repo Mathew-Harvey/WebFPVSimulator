@@ -7835,6 +7835,28 @@ async function sceneWords() {
       await p.close();
     }
   }
+  console.log('words: a medal on a tile does not lie across its name, on a small phone on its side');
+  const seed = `(() => { for (const id of ['drhoshi','drkiri','drbowl','drfuta','drmomi','drharbor','drclay','drtoge']) localStorage.setItem('webfpv.drive.best.v1.' + id + ':0', JSON.stringify({ total: 98.7, grade: 'S', beat: 2 })); })();`;
+  const m = await openPage({ root: ROOT, width: 667, height: 375, url: '/index.html?unlock=1&edition=steam', seed: [seed] });
+  const n = asks(m);
+  try {
+    await n.until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+    await n.ev("window.__ui.act('gate-games'); return 1;");
+    await sleep(600);
+    await n.ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
+    await n.until("return Boolean(document.querySelector('.tp-page .tp-medal'));", 60000);
+    await sleep(1200);
+    const over = await n.ev(`return [...document.querySelectorAll('.tp-card')].filter((c) => {
+      const tag = c.querySelector('.tp-medal'); const name = c.querySelector('b');
+      if (!tag || !name) return false;
+      const a = tag.getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(name);
+      return [...r.getClientRects()].some((k) => Math.min(k.right, a.right) - Math.max(k.left, a.left) > 2 && Math.min(k.bottom, a.bottom) - Math.max(k.top, a.top) > 2);
+    }).map((c) => c.querySelector('b').textContent);`);
+    const tagged = await n.ev("return document.querySelectorAll('.tp-card .tp-medal').length;");
+    check('every tile name is clear of its medal', tagged > 0 && over.length === 0, `${tagged} medals; under one: ${over.join(', ')}`);
+  } finally {
+    await m.close();
+  }
 }
 
 try {

@@ -88000,3 +88000,16 @@ Mat, 15:25Z: "And ensure the new mini games are bug free, production ready". Loo
   pause's rows from Start again, and a machine this slow is offered a smaller picture between them: the offer is off there.
 
 Checks: minigames-check surf and hands-gtring passed with three browsers at once. Latency: none, checks.
+
+## 2026-12-25, a long word stays in its tile and its button on an upright phone
+
+Every menu word of the four games read in nine languages at three shapes: two ran out. German "Rennstrecken" over its tile
+on the track page, and Russian "Подготовка" over its button under the results (four buttons in one row). The tile's name is
+now set smaller until it fits (src/ui/trackpage.js), and the results' second row goes two and two when a word is wider than
+its button (src/ui/gamesheet.js), measured by where the letters are, since a centred word spills both sides and the button's
+own width does not say. Checks: minigames-check words (both fail before, pass after), tracks, fit, lint:i18n; seen at 390x844
+and 360x640. Latency: none, menus only.
+
+The nine language read also found Spanish "Encendido" cut to "Encen..." in the pause on a phone held sideways, beside a
+long name. The answer now keeps its longest word whole and the name wraps (index.html, the game pause only). Check:
+minigames-check words, fails before, passes after. Latency: none.

@@ -292,8 +292,10 @@
       /* half as wide on a sideways phone, a row gives its words the margins */
       @media (max-height: 480px) {
         .screen.screen-paused .menu.is-game .row { padding-left: 13px; padding-right: 11px; }
-        /* and a long value goes on to a second line, not to three dots */
-        .screen.screen-paused .menu.is-game .row-value { max-width: 70%; white-space: normal; line-height: 1.15; }
+        /* and a long value goes on to a second line, not to three dots. Nor
+           is one word of it cut where the row's name is long (Encendido beside
+           "Tu mejor marca a tu lado"): the name gives way, it wraps. */
+        .screen.screen-paused .menu.is-game .row-value { max-width: 70%; min-width: min-content; white-space: normal; line-height: 1.15; }
       }
       .screen.screen-paused .menu.is-game .row.on { background: #fff; box-shadow: inset 0 0 0 3px var(--i); }
       .screen.screen-paused .menu.is-game :is(.row-value, .row-link::after) { color: #b3221f; font-style: italic; font-weight: 900; }

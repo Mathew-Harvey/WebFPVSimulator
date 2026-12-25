@@ -7790,6 +7790,51 @@ async function sceneWords() {
   } finally {
     await page.close();
   }
+  console.log('words: a long word on a phone stays inside its tile and its button, and is whole');
+  /* the words of each thing against the edges of it */
+  const OUT = (sel) => `return [...document.querySelectorAll('${sel}')].filter((e) => e.offsetParent).flatMap((e) => {
+    const box = (e.closest('button') || e).getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(e);
+    return [...r.getClientRects()].some((t) => t.right > box.right + 3 || t.left < box.left - 3) ? [e.textContent.trim()] : [];
+  });`;
+  for (const [lang, width, height] of [['de', 390, 844], ['ru', 390, 844], ['es', 844, 390]]) {
+    const p = await openPage({ root: ROOT, width, height, url: `/index.html?unlock=1&edition=steam&lang=${lang}` });
+    const q = asks(p);
+    try {
+      await q.until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+      await q.ev("window.__ui.act('gate-games'); return 1;");
+      await sleep(600);
+      await q.ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
+      await q.until("return Boolean(document.querySelector('.tp-page .tp-card > b'));", 60000);
+      await sleep(1200);
+      if (lang !== 'es') {
+        const tiles = await q.ev(OUT('.tp-page .tp-card > b'));
+        check(`the tracks' names are inside their tiles (${lang})`, tiles.length === 0, tiles.join(', '));
+      }
+      if (lang !== 'de') {
+        await q.ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+        await q.until("return Boolean(document.querySelector('.gs.is-setup .gs-go'));", 150000);
+        await sleep(1200);
+        await q.ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+        await sleep(8000);
+      }
+      if (lang === 'ru') {
+        await q.ev('window.__ride().finish(); return 1;');
+        await q.until("return Boolean(document.querySelector('.gs-foot.is-results'));", 60000);
+        await sleep(1200);
+        const out = await q.ev(OUT('.gs-foot.is-results button'));
+        check('the buttons under the results keep their words (ru)', out.length === 0, out.join(', '));
+      }
+      if (lang === 'es') {
+        await p.tap('Escape');
+        await q.until("return window.__ui.screen === 'paused';", 15000);
+        await sleep(800);
+        const cut = await q.ev("return [...document.querySelectorAll('.screen-paused .row-value')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.textContent);");
+        check('the pause\'s answers are whole on a phone held sideways (es)', cut.length === 0, cut.join(', '));
+      }
+    } finally {
+      await p.close();
+    }
+  }
 }
 
 try {

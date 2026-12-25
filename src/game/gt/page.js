@@ -30,6 +30,9 @@ import { openPage } from '../../ui/runpage.js';
 import { circuit } from '../../maps/gtring/course.js';
 import { wallsOf } from './race.js';
 import { HEAD, duelAt } from './replay.js';
+import { cupTable } from './keep.js';
+import { PLANS } from './plans.js';
+import { drawCover } from './cover.js';
 
 /* What the rival in the last picture has to say of it, off what there was
  * between the two of them: `f` is { ahead, whether they came home in front;
@@ -69,6 +72,8 @@ export function remark(f, odd) {
 }
 /* the three are not to be of the same few seconds, ms */
 const APART = 4000;
+/* which lens a cover is taken through */
+const COVER = 3;
 /* how much is played unseen before a picture, for its smoke and its dust */
 const LEAD = 1200;
 /* where a car's x, z, and the way it points are, in its share of a sample */
@@ -146,7 +151,8 @@ function within(walls, e, x, z) {
   return true;
 }
 
-/* The lens of panel `k`: [eye, at, fov], and nothing solid in the way. */
+/* The lens of panel `k`, or of a cover, which is the fourth: [eye, at, fov],
+ * and nothing solid in the way. */
 export function lensOf(G, k, p, q) {
   const [x, y, z, hx, hz] = p;
   const put = (u, o, h) => [x + hx * u - hz * o, y + h, z + hz * u + hx * o];
@@ -158,6 +164,11 @@ export function lensOf(G, k, p, q) {
     at = put(-1.0, 0.5, 0.55);
     tries = [[-2.6, 3.3, 0.7], [-2.6, -3.3, 0.7], [0.8, 3.5, 0.8], [0.8, -3.5, 0.8]];
     fov = 42;
+  } else if (k === COVER) {
+    /* low in front of the car, with the sky over it for the title */
+    at = put(0.2, 0, 1.5);
+    tries = [[7.2, 3.6, 0.75], [7.2, -3.6, 0.75], [8, 1.4, 0.8], [8, -1.4, 0.8], [-7.5, 3, 1.1], [-7.5, -3, 1.1]];
+    fov = 43;
   } else if (q && Math.hypot(q[0] - x, q[2] - z) < 26) {
     const [u, o, h] = duelAt(p, q);
     const m = k === 0 ? 0.35 : 0.5;
@@ -177,7 +188,7 @@ export function lensOf(G, k, p, q) {
   /* a phone held upright has the height and not the width: a panel is as wide
    * all the same, and is cut from the middle of it */
   const shape = G.env.canvas.width / G.env.canvas.height;
-  const wide = [1.9, 1.15, 1.6][k];
+  const wide = [1.9, 1.15, 1.6, 1.09][k];
   if (shape < wide) {
     fov = Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
   }
@@ -218,13 +229,30 @@ function between(G, o) {
   };
 }
 
+/* The front of a magazine, for a cup that ended in the first three places:
+ * what is on it, or null. */
+export function coverOf(G) {
+  const place = G.cupOver ? cupTable(G.cup).findIndex((q) => q.name === G.player.name) + 1 : 0;
+  if (place < 1 || place > 3) {
+    return null;
+  }
+  return {
+    place,
+    title: tr(G.titleOf()),
+    line: [...G.raced().slice(1), G.player.spec.name].map(tr).join(' \u00b7 '),
+    races: G.cup.races.map((r) => ({ name: PLANS[r.id].name, place: r.place, plan: PLANS[r.id] })),
+  };
+}
+
 /* The page of `G`'s race, over its results; `back` when it is put away. */
 export function racePage(G, back) {
+  const cover = coverOf(G);
   const pass = G.finestPass();
-  const looks = moments(G.log, G.me, G.cars.FILM_STRIDE, pass);
+  /* (a cover is of the car as it comes over the last line) */
+  const looks = cover ? [{ t: (G.player.time + 2.5) * 1000 + 200, k: -1 }] : moments(G.log, G.me, G.cars.FILM_STRIDE, pass);
   const { place } = G.result;
-  const other = G.race.cars.find((c) => c.k === looks[2].k);
-  const words = {
+  const other = cover ? null : G.race.cars.find((c) => c.k === looks[2].k);
+  const words = cover || {
     place: G.R.name,
     call: `${Math.round(G.top * 3.6)} km/h`,
     big: `P${place}`,
@@ -251,7 +279,7 @@ export function racePage(G, back) {
     }
     const p = G.cars.bikes[G.me].pose;
     const q = them >= 0 ? G.cars.bikes[them].pose : null;
-    const [eye, at, fov] = lensOf(G, k, p, q);
+    const [eye, at, fov] = lensOf(G, cover ? COVER : k, p, q);
     for (let i = 0; i < 3; i += 1) {
       G.cam[i] = eye[i];
       G.cam[3 + i] = at[i];
@@ -275,7 +303,8 @@ export function racePage(G, back) {
       G.shooting = { k, done, grab, snapped };
     }),
     words,
-    file: `webfpv-${G.R.id}-p${place}`,
+    ...(cover ? { draw: drawCover, panels: 1 } : {}),
+    file: cover ? `webfpv-cup-p${cover.place}` : `webfpv-${G.R.id}-p${place}`,
     back: () => {
       G.shooting = null;
       if (G.reel) {

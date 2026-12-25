@@ -77,6 +77,7 @@ import { DriveLine } from './driveline.js';
 import { TrackFx, smoking } from './trackfx.js';
 import { Knocks } from './knocks.js';
 import { PLANS } from './plans.js';
+import { trophy } from './trophy.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
 } from '../../input/rig.js';
@@ -2344,6 +2345,13 @@ export class GtGame {
     left.append(make('span', 'gs-tag', this.cup ? `Cup, race ${this.cup.at} of ${CUP_RACES}` : raced));
     const h = make('h2', 'gs-title');
     this.titled = h.appendChild(make('span', '', this.titleOf()));
+    if (this.cupOver) {
+      const won = cupTable(this.cup).findIndex((q) => q.name === c.name) + 1;
+      if (won <= 3) {
+        h.prepend(trophy(won));
+        h.classList.add('has-cup');
+      }
+    }
     if (this.newBest) {
       h.append(make('span', 'gs-badge', 'New best lap'));
     }

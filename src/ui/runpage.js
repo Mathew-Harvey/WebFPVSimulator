@@ -19,6 +19,8 @@
  *               marks and who they are, one line under them, what somebody
  *               says in the last panel, and the number lettered in the first
  *     file      the saved picture's name, without its end
+ *     draw, panels   a page of another make: how it is drawn, as drawPage
+ *               below, and off how many pictures
  *     back()    called when it has closed itself
  *
  * This file is part of WebFPVSimulator.
@@ -374,7 +376,9 @@ function blank(pic) {
   return true;
 }
 
-export function openPage(root, { take, words, file, back }) {
+export function openPage(root, {
+  take, words, file, back, draw = drawPage, panels = PANELS.length,
+}) {
   if (!document.getElementById('rp-css')) {
     const s = el('style');
     s.id = 'rp-css';
@@ -399,7 +403,7 @@ export function openPage(root, { take, words, file, back }) {
   root.append(box);
   const canvas = el('canvas');
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', [words.place, words.big, words.badge, words.line].filter(Boolean).join('. '));
+  canvas.setAttribute('aria-label', [words.title, words.place, words.big, words.badge, words.line].filter(Boolean).join('. '));
   let open = true;
   const it = {
     box,
@@ -438,7 +442,7 @@ export function openPage(root, { take, words, file, back }) {
   (async () => {
     const pics = [];
     let times = 1;
-    for (let k = 0; k < PANELS.length && open; k += 1) {
+    for (let k = 0; k < panels && open; k += 1) {
       let pic = await take(k, grab);
       /* A frame cap, or a card that is behind, leaves out a frame's drawing,
        * and a picture taken of that one is black: another, then. */
@@ -452,8 +456,8 @@ export function openPage(root, { take, words, file, back }) {
       /* each panel is on the page as it is taken: on a slow computer the three
        * are seconds, and an empty sheet stood there for all of them */
       times = Math.max(times, sizeFor((pic && pic.tall) || 0));
-      const last = k === PANELS.length - 1;
-      drawPage(canvas, pics, last ? words : { ...words, said: '' }, times);
+      const last = k === panels - 1;
+      draw(canvas, pics, last ? words : { ...words, said: '' }, times);
       if (k === 0) {
         wait.remove();
         page.append(canvas);

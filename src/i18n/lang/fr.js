@@ -7576,5 +7576,6 @@ export default {
 "ebkaps": "À l’arrêt : les gaz, braquage à fond et frein à main, et c’est un donut.",
 "1939c8f": "au total",
 "f1llo7": "Braque un peu plus tôt à chaque virage, et tiens jusqu’à la ligne droite.",
-"4em7gx": "Sûr ? Arrêter"
+"4em7gx": "Sûr ? Arrêter",
+"9lbcbx": "{0} connaît ton coup ici : passe dehors ou croise dessous"
 };

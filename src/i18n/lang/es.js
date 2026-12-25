@@ -7576,5 +7576,6 @@ export default {
 "ebkaps": "Desde parado: gas, volante a tope y freno de mano hacen un dónut.",
 "1939c8f": "en total",
 "f1llo7": "Entra en cada curva un poco antes y aguanta hasta que la carretera vuelva a ser recta.",
-"4em7gx": "¿Seguro? Acabar"
+"4em7gx": "¿Seguro? Acabar",
+"9lbcbx": "{0} ya se sabe tu jugada aquí: ve por fuera o haz la tijera"
 };

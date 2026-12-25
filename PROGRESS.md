@@ -85997,3 +85997,9 @@ Checked: minigames-check ride, surf, pausetrack, gt, gttrack, drive, with a new 
 - The GT cup walked to its end in German: fits, the trophy and the cover are right.
 
 Checked: minigames-check gtcup with a new step, lint:i18n, lint:preload. Latency: none.
+
+## 2026-12-25: GT's notes about rivals stayed English in every language
+
+- "Marek brakes late: cover the inside" and its five sisters, and "Lap 2 did not count", are built with a name in them and written straight to the page. The words were in all nine languages and nothing matched the line with a name in it: they are patterns now. GT's new "{0} knows your move here" added with them.
+
+Checked: lint:i18n (7552 strings, 671 patterns); each line looked up in German with a name. Latency: none.

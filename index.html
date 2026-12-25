@@ -5949,6 +5949,8 @@
            take the two column grid like every other page, and the odd one
            out, Mini games, takes the whole last row. */
         .gate-page-mpway .gate-card:last-child { grid-column: 1 / -1; }
+        /* and Mini games' odd one out, the same */
+        .gate-page-games .gate-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
         .gate-card { grid-area: auto; box-shadow: 5px 5px 0 var(--gc-ink); }
         .gate-card-career { grid-column: 1 / -1; }
         .gate-card-chips { display: none; }

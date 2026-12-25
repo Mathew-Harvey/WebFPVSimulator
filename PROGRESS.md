@@ -87838,3 +87838,8 @@ buttons did nothing at all. A track's card lifts with a pink edge, the page's an
 the achievements tabs turn pink. Behind `(hover: hover)`, so a finger leaves nothing stuck lit.
 Checks: minigames-check tracks and achievements-car all passed; a mouse was switched on in headless Chrome to see the
 two on the track page move. Latency: none, CSS on menus.
+
+## 2026-12-25, Mini games' last card on an upright phone
+
+Eleven cards two across left the eleventh alone beside a hole. It takes the whole row, as Multiplayer's odd one does.
+Checks: minigames-check fit all passed; seen at 390x844 and 360x640. Latency: none, CSS on a menu.

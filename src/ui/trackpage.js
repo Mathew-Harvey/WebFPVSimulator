@@ -42,6 +42,7 @@ import { PLANS } from '../game/gt/plans.js';
 import { MEDALS, medalsOf } from '../game/ridegoals.js';
 import { tr, trf } from '../i18n/i18n.js';
 import { lockedMap, onRing, onVenue } from '../maps/registry.js';
+import { takePastedLink } from '../net/roomlinks.js';
 import { FREE, listsOf } from '../maps/tracks.js';
 import { hasLists } from '../share/ridelists.js';
 import { STEAM_EDITION } from '../steam/edition.js';
@@ -644,6 +645,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     code.autocomplete = 'off';
     code.spellcheck = false;
     code.dataset.osk = 'code';
+    takePastedLink(code);
     const joinBtn = btn('qp-btn', tr('Join'));
     join.append(code, joinBtn);
     bar.append(...(trackOnly ? [] : [say('span', 'tp-ask', 'How do you want to play?')]), goBtn, ...(trackOnly ? [] : [...(rooms ? [friends] : []), film, ...(rooms ? [join] : [])]), back);

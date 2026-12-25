@@ -63,10 +63,12 @@ import { boardArt, boardPartners } from '../../art/partnerboard.js';
 import { drawBarriers } from './barriers.js';
 import { liftOver, sightOf } from './sight.js';
 import { buildConfetti } from './confetti.js';
+import { buildPodium, podiumAt } from './podium.js';
 import { buildCrowd } from './crowd.js';
 import { buildRunner } from './runners.js';
 import { RidePast } from '../../game/ridesound.js';
 import { buildGrowth } from './growth.js';
+import { buildHours } from './hours.js';
 import { drawWindows } from './windows.js';
 import { forestMeshes } from './real/forest.js';
 import { LandBins, landPaint } from './land.js';
@@ -474,7 +476,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   const woods = !real && I.trees.length ? forestMeshes(I.trees, {
     low, tier, near: 0.75,
   }) : null;
-  const stands = real ? real.stands({ low, tier, anisotropy }) : { still: woods ? [woods.group] : [], near: [], wear: woods ? woods.wear : null };
+  const stands = real ? real.stands({ low, tier, anisotropy }) : { still: woods ? [woods.group] : [], near: [], wear: woods ? woods.wear : null, trees: woods };
   if (stands.still.length) {
     map.scene.add(...stands.still, ...stands.near);
     /* the trees cast before anything else does, because the holes in a wood's
@@ -592,6 +594,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   map.scene.add(confetti.mesh);
   const ahead = new THREE.Vector3();
   const dome = real ? map.scene.children.filter((o) => o.material && o.material.isShaderMaterial && o.material.uniforms.uTop) : [];
+  let hours = null;
   const crowdFrame = () => {
     const t = performance.now();
     time.behind += (t - time.last) * (1 - time.pace);
@@ -612,6 +615,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     }
     shell.camera.getWorldDirection(ahead);
     growth.frame(shell.camera.position, now, ahead);
+    if (hours) {
+      hours.frame(shell.camera);
+    }
     if (runner) {
       /* a rider who stands at the gate or on the set up page: who could run
        * beside them, and how that is drawn, a millisecond a frame */
@@ -646,6 +652,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       skin.dispose();
     }
     vinyl.dispose();
+    map.downhill.podium(null);
     light.dispose();
     if (first) {
       first.dispose();
@@ -801,6 +808,24 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   }
   light.wear(riders.group, 0.9, 0, 0.9);
   riders.lit(light.uniforms);
+  riders.wearWith((mesh) => light.wear(mesh, 0.9, 0, 0.9));
+  /* THE STEPS, made when they are first wanted and shown for as long as they
+   * are; and paper off the arch, by the hill's own clock */
+  let podium = null;
+  map.downhill.podiumAt = (s) => podiumAt(course, ground, s);
+  map.downhill.podium = (at) => {
+    if (podium && (!at || podium.for !== at)) {
+      podium.dispose();
+      podium = null;
+    }
+    if (at && !podium) {
+      podium = buildPodium(at);
+      podium.for = at;
+      light.wear(podium.mesh, 0.5);
+      map.scene.add(podium.mesh);
+    }
+  };
+  map.downhill.paper = () => confetti.fire(performance.now() - time.behind);
   if (crowd) {
     light.wear(crowd.group, 0.6, 0, 0.9);
   }
@@ -826,7 +851,13 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     }
   };
   await step(0.84, 'Setting the sun');
-  light.bake([props, vinyl.mesh, earth, ...stands.still].filter(Boolean));
+  const still = [props, vinyl.mesh, earth, ...stands.still].filter(Boolean);
+  light.bake(still);
+  /* and the other hours it can be ridden at, picked on the set up page */
+  hours = buildHours({
+    map, light, tier, base: sky, roots: still, glass, riders, range: stands.range, pools: stands.pools, trees: stands.trees ? [stands.trees] : [],
+  });
+  map.downhill.hours = hours;
   await step(0.88, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   await walk(map, shell, course, step);

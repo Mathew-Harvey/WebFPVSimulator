@@ -56,7 +56,8 @@
 
 import * as THREE from 'three';
 import { pointAt, legAt } from '../maps/downhill/course.js';
-import { WHO } from '../maps/downhill/riders.js';
+import { NUMBERS, WHO } from '../maps/downhill/riders.js';
+import { HOURS } from '../maps/downhill/hours.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideSound } from './ridesound.js';
 import { earOf } from './ridecrowd.js';
@@ -164,15 +165,28 @@ function writeStyle(id, n) {
     /* the most of the session */
   }
 }
+/* The light a track is ridden in (../maps/downhill/hours.js), and what its own
+ * is called. One whose own is as good as one of the others has not that one
+ * as well, and the one in the rain is never in the sun. */
+const HOUR_NAMES = {
+  midday: 'Midday', overcast: 'Overcast', dusk: 'Dusk', night: 'Night',
+};
+const OWN_HOUR = {
+  dhsteps: 'Golden hour', dhridge: 'Golden hour', dhboreal: 'Midday', dhkaiser: 'Sundown', dhedel: 'After the rain',
+  dhloup: 'Overcast', dhstein: 'Late afternoon', dhours: 'Midday', dhrenard: 'Golden hour', dhhollow: 'Morning',
+};
+const hoursAt = (id) => HOURS.filter((h) => HOUR_NAMES[h] !== OWN_HOUR[id] && !(id === 'dhloup' && h === 'midday'));
+const hourAt = (id, h) => (hoursAt(id).includes(h) ? h : 'own');
+
 function readPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     return {
-      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), taught: Number(p.taught) || 0, ghost: p.ghost === true, cam: p.cam === 'helmet' ? 'helmet' : 'chase', kit: Number.isInteger(p.kit) ? p.kit : 0,
+      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), taught: Number(p.taught) || 0, ghost: p.ghost === true, cam: p.cam === 'helmet' ? 'helmet' : 'chase', hour: HOURS.includes(p.hour) ? p.hour : 'own', kit: Number.isInteger(p.kit) ? p.kit : 0,
       ...lessonPrefs(p),
     };
   } catch (e) {
-    return { mode: 'assist', steady: false, taught: 0, ghost: false, cam: 'chase', kit: 0 };
+    return { mode: 'assist', steady: false, taught: 0, ghost: false, cam: 'chase', hour: 'own', kit: 0 };
   }
 }
 function writePrefs(p) {
@@ -293,6 +307,10 @@ const CALL_IN = 2300;
 const CALL_ON = 1300;
 /* and how near the lens they come, m */
 const CALL_NEAR = 3.1;
+/* The first three stay on the steps so long, ms, and that many times paper goes
+ * up. */
+const STEPS_MS = 15000;
+const PAPER = [150, 1500, 3100, 6500];
 /* the track whose race day was asked for while another one was up */
 let dayAt = '';
 /* How long a radio's stick is held forward to press what is picked, ms. */
@@ -433,6 +451,7 @@ export class Ride {
     /* a race day, { F, lead, place } (./raceday.js), or null */
     this.day = null;
     this.calling = null;
+    this.steps = null;
     this.armGhost();
     this.gp = {};
     this.dress(this.prefs.kit);
@@ -986,6 +1005,7 @@ export class Ride {
   /* They are gone, or something else is wanted on the page: whoever waits for
    * them is told. */
   callEnd() {
+    this.stepsEnd();
     const c = this.calling;
     if (!c) {
       return;
@@ -1027,6 +1047,96 @@ export class Ride {
     this.camPos = null;
     this.paint();
     return true;
+  }
+
+  /*
+   * ON THE STEPS (src/maps/downhill/podium.js): a race day ended in the first
+   * three is seen, the three of them across the run out with the arch behind.
+   * Answers whether there is a place to see it from, `all` being the day's
+   * table.
+   */
+  stepUp(all) {
+    const { edit: e, course, dh } = this;
+    if (!e || this.screen || this.paged || !dh.podiumAt) {
+      return false;
+    }
+    const spare = WHO.map((_, i) => i).filter((i) => !all.slice(0, 3).some((q) => q.name === WHO[i][0]));
+    const list = all.slice(0, 3).map((q) => {
+      const who = WHO.findIndex((w) => w[0] === q.name);
+      return q.you ? { you: true } : (who < 0 ? { who: spare.shift(), number: String(17 + (q.name.length * 7 + q.name.charCodeAt(1)) % 60) } : { who, number: NUMBERS[who] });
+    });
+    const banners = dh.banners || [];
+    for (const on of [7, 5.5, 8.5, 4.5, 10]) {
+      const s = course.finishS + on;
+      if (s > course.length - 1.5) {
+        continue;
+      }
+      const at = dh.podiumAt(s);
+      const c = at[0];
+      for (const [f, side, up] of [[6.6, 1.1, 1], [6.6, -1.1, 1], [6.6, 2.4, 1.3], [6.6, -2.4, 1.3], [5.6, 0, 1.5]]) {
+        const [x, z] = [c.x + c.hx * f + c.hz * side, c.z + c.hz * f - c.hx * side];
+        const eye = [x, Math.max(c.y + up, dh.ground.floor(x, z) + 0.7), z];
+        const see = at.flatMap((q) => [[q.x, q.y + 0.2, q.z], [q.x, q.y + 1.8, q.z]]);
+        if (see.every((t) => (!this.env.clear || this.env.clear(eye, t, true)) && !behindBanner(eye, t, banners))) {
+          this.steps = { t: 0, at, eye, side, paper: 0 };
+          dh.podium(at);
+          this.bikes.stageOn(list.map((q, i) => ({ ...q, ...at[i] })));
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  stepsEnd() {
+    if (this.steps) {
+      this.steps = null;
+      this.bikes.stageOff();
+      this.dh.podium(null);
+      if (this.edit) {
+        this.edit.shot = -1;
+        this.camPos = null;
+      }
+    }
+  }
+
+  playSteps(dtMs) {
+    const S = this.steps;
+    S.t += dtMs;
+    if (S.t > STEPS_MS) {
+      this.stepsEnd();
+      return false;
+    }
+    this.dh.time.pace = 1;
+    while (S.paper < PAPER.length && S.t > PAPER[S.paper]) {
+      S.paper += 1;
+      this.dh.paper();
+    }
+    this.useQuat = false;
+    this.bikes.inside(false);
+    this.bikes.stageGo(S.t / 1000);
+    const { cam } = this;
+    const c = S.at[0];
+    /* across in front of them as slowly as somebody with a camera walks */
+    const w = (S.side < 0 ? 1 : -1) * 0.9 * (S.t / STEPS_MS);
+    const near = 1 - 0.06 * (S.t / STEPS_MS);
+    cam[0] = c.x + (S.eye[0] - c.x) * near + c.hz * w;
+    cam[1] = S.eye[1];
+    cam[2] = c.z + (S.eye[2] - c.z) * near - c.hx * w;
+    [cam[3], cam[4], cam[5]] = [c.x, c.y + 0.62, c.z];
+    this.fov = this.wideOf(4.8, Math.sqrt((cam[0] - c.x) ** 2 + (cam[2] - c.z) ** 2));
+    this.editV = 0;
+    this.editAir = false;
+    this.paint();
+    return true;
+  }
+
+  /* The view up and down, degrees, that has `w` metres `far` off in it across
+   * what the results leave free of the picture. */
+  wideOf(w, far) {
+    const { innerWidth: x, innerHeight: y } = window;
+    const free = x / y > 1.2 ? 0.46 : 0.94;
+    return Math.max(18, Math.min(66, (2 * Math.atan(Math.max(1.55, (w / free) * (y / x) * 0.5) / Math.max(1, far)) * 180) / Math.PI));
   }
 
   noDay() {
@@ -1208,6 +1318,7 @@ export class Ride {
     this.camPos = null;
     this.sheetMs = 0;
     this.track = this.course.id;
+    this.setLight();
     this.sheet = new SetupSheet(this.hud.box, () => said(this.sheetSays()), {
       turned: () => {
         if (this.sound) {
@@ -1359,6 +1470,19 @@ export class Ride {
     }
   }
 
+  /* To the quad, in the light that was picked. */
+  filmIt() {
+    this.filming = true;
+    this.env.onFilm();
+  }
+
+  /* The hour picked, on the hill that is up: another's comes with it. */
+  setLight(own = false) {
+    if (this.dh.hours && (own || this.track === this.course.id)) {
+      this.dh.hours.set(own ? 'own' : hourAt(this.course.id, this.prefs.hour));
+    }
+  }
+
   sheetSays() {
     const P = this.prefs;
     const away = this.track !== this.course.id;
@@ -1401,6 +1525,17 @@ export class Ride {
             writePrefs(P);
           },
         },
+        {
+          name: 'Light',
+          value: HOUR_NAMES[hourAt(this.track, P.hour)] || OWN_HOUR[this.track],
+          small: P.hour === 'night' || P.hour === 'dusk' ? 'With a lamp on your bars.' : '',
+          turn: (d) => {
+            const all = hoursAt(this.track);
+            P.hour = all[(all.indexOf(hourAt(this.track, P.hour)) + d + all.length) % all.length];
+            writePrefs(P);
+            this.setLight();
+          },
+        },
         this.besideRow(),
         ...(this.hasTouch && !this.hands.pad() ? [] : [controlsRow(this.rig, null, () => this.controls(), !pad && !this.rig.cfg.use && Boolean(this.env.keyboard) && !this.env.keyboard())]),
       ],
@@ -1418,7 +1553,7 @@ export class Ride {
             }
           },
         }] : []),
-        ...(this.env.onFilm ? [{ label: 'Film it', act: () => this.env.onFilm() }] : []),
+        ...(this.env.onFilm ? [{ label: 'Film it', act: () => this.filmIt() }] : []),
       ],
       howto: this.howTo(away),
       keys: this.hasTouch
@@ -1688,6 +1823,24 @@ export class Ride {
     return true;
   }
 
+  /* The lead came out, or the battery is flat: the run waits, as it does for
+   * Esc, and says what rides when it goes on. In a room, which waits for
+   * nobody, it is only said. */
+  unplugged(dt, st) {
+    if (this.lost) {
+      this.lost = false;
+      if (!this.hands.pad()) {
+        this.say('Controller unplugged. The keys drive now', 4000);
+      }
+    }
+    if (this.hands.pulled(dt, st.keys) && !this.edit) {
+      this.lost = true;
+      if (this.env.pause && !(this.env.room && this.env.room())) {
+        this.env.pause();
+      }
+    }
+  }
+
   /* The pad's own buttons, on the bike and off a page. */
   padPresses(dt) {
     const hits = this.hands.take();
@@ -1832,6 +1985,7 @@ export class Ride {
     }
     if (!paused) {
       this.padPresses(dt);
+      this.unplugged(dt, st);
     } else if (this.hands.take() & HIT.pause && this.env.menu && !this.hands.paging) {
       /* a button of the rider's own that paused it goes on again */
       this.env.menu('Escape');
@@ -2233,6 +2387,8 @@ export class Ride {
 
   place(dist) {
     const p = this.pose;
+    /* on the set up page they stand astride it, and at the gate they are ready */
+    p.park = this.sheet && !this.edit ? 1 : 0;
     this.bikes.poseBike(this.k, p.x, p.z, p.hx, p.hz, p, dist, p.steer || 0);
     this.dust();
     /* OFF IT: whoever looks at the rider looks where they are now */
@@ -2999,7 +3155,7 @@ export class Ride {
     const acts = resultActs(P, {
       go: r.day ? ['Race again', () => this.raceDay()] : ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
-      quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
+      quad: this.env.onFilm ? ['Film it', () => this.filmIt()] : null,
     });
     if (this.edit && this.env.canvas) {
       const b = sheetNode('button', 'ride-page', 'Manga page');
@@ -3071,7 +3227,12 @@ export class Ride {
         /* and the film behind it goes back to the line for a winner: the arm
          * up, the paper and the crowd */
         const e = this.edit;
-        if (own === 1 && e && e.glory && !this.screen && !this.paged) {
+        if (own === 1) {
+          this.numbered();
+        }
+        if (own <= 3 && this.stepUp(all)) {
+          /* and on the steps first, whoever is on them */
+        } else if (own === 1 && e && e.glory && !this.screen && !this.paged) {
           e.t = e.glory.t0;
           e.i = 0;
           e.shot = -1;
@@ -3602,7 +3763,7 @@ export class Ride {
   playCut(dtMs) {
     const e = this.edit;
     this.flashMs -= dtMs;
-    if (this.calling && this.playCall(dtMs)) {
+    if ((this.calling && this.playCall(dtMs)) || (this.steps && this.playSteps(dtMs))) {
       return;
     }
     /* the helmet's own is as it was ridden, and so is what a picture is taken of */
@@ -3917,6 +4078,10 @@ export class Ride {
     closePadRow();
     this.dh.time.pace = 1;
     this.dh.self.on = false;
+    if (!this.filming) {
+      this.setLight(true);
+    }
+    this.stepsEnd();
     this.bikes.callOver();
     this.bikes.solo(-1);
     this.bikes.wear('27');

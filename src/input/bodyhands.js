@@ -111,6 +111,10 @@ export class BodyHands {
      * 'pad', 'stick' or '' */
     this.at = null;
     this.from = '';
+    /* whether a hand has been on it since the keys were, and how long it has
+     * not been there, ms (pulled) */
+    this.had = false;
+    this.without = 0;
     this.rested = [false, false];
     this.was = PRESSES.map(() => false);
     this.hits = 0;
@@ -296,6 +300,33 @@ export class BodyHands {
     }
     this.from = p ? 'pad' : '';
     return p ? this.readPad(p) : null;
+  }
+
+  /*
+   * PULLED OUT, once: the pad or joystick that was being used has not been
+   * there for half a second. A battery run down left the bike rolling on with
+   * nobody's hands on it and nobody told. Asked once a frame after read();
+   * `keys` is whether the keys are what is used, and whoever takes them up
+   * with the pad still plugged in has only changed their mind. A browser
+   * leaves a pad out for a frame now and then, so one frame is nothing.
+   */
+  pulled(dt, keys) {
+    if (keys) {
+      this.had = this.had && !this.from;
+    }
+    if (this.from) {
+      const o = this.out;
+      this.had = this.had || (!keys && (o.gas > 0.1 || o.stop > 0.1 || o.hand || o.x > 0.3 || o.x < -0.3));
+      this.without = 0;
+      return false;
+    }
+    this.without = this.had ? this.without + dt : 0;
+    if (this.without < 500) {
+      return false;
+    }
+    this.had = false;
+    this.without = 0;
+    return true;
   }
 
   readPad(p) {

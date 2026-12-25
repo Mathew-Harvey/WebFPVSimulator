@@ -939,3 +939,29 @@ export function makeBreak(sizeId = 'heavy', spot = RYUJIN) {
   B.raw = B;
   return R.dir < 0 ? mirrored(B) : B;
 }
+
+/*
+ * Whether a lens can see somebody on a wave: their head, or their hips, with no
+ * water in the way. A lip used to be looked through, and a quad outside a barrel
+ * with the lip across the whole of its picture made four hundred points of
+ * paint (2026-12-25). The last stride of it does not count: they are up against
+ * a wall, and a hand in it hides nobody.
+ */
+export function sees(brk, cam, p, t) {
+  for (const up of [1.5, 0.8]) {
+    const x = p.x - cam.x;
+    const y = p.y + up - cam.y;
+    const z = p.z - cam.z;
+    const d = Math.hypot(x, y, z);
+    const n = Math.min(14, Math.max(3, Math.ceil(d)));
+    let clear = true;
+    for (let j = 1; j < n && clear; j += 1) {
+      const k = ((d - 1.3) * j) / (d * n);
+      clear = k <= 0 || !brk.depth(cam.x + x * k, cam.y + y * k, cam.z + z * k, t).wet;
+    }
+    if (clear) {
+      return true;
+    }
+  }
+  return false;
+}

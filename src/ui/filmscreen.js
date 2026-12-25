@@ -61,6 +61,7 @@ const CSS = `
 .fs-foot { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); right: max(3.4vw, env(safe-area-inset-right)); bottom: 0; height: var(--low); display: flex; align-items: center; gap: 14px; transition: opacity .25s; }
 .fs-foot .fs-play { min-width: 84px; }
 .fs-time { font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fs-cam { margin-right: -6px; font: 900 11px/1 var(--ui-font); letter-spacing: .12em; text-transform: uppercase; color: #fff6e0; opacity: .7; white-space: nowrap; }
 .fs-strip { position: relative; flex: 1; height: 34px; cursor: pointer; touch-action: none; }
 .fs-strip::before { content: ''; position: absolute; left: 0; right: 0; top: 13px; height: 8px; background: #fff6e044; }
 .fs-strip i { position: absolute; left: 0; top: 13px; height: 8px; width: 100%; background: var(--amber); transform-origin: 0 50%; transform: scaleX(0); }
@@ -95,7 +96,7 @@ const CSS = `
 @media (max-width: 1180px) { .fs-keys { white-space: normal; max-width: 350px; text-align: right; } }
 @media (max-width: 760px), (max-height: 480px), (pointer: coarse) { .fs-keys { display: none; } .fs-x { margin-left: auto !important; } }
 @media (max-width: 760px), (max-height: 480px) {
-  .fs { --bar: 58px; } .fs-name, .fs-time { display: none; } .fs button { padding: 6px 10px; font-size: 13px; } .fs-foot { gap: 9px; } .fs-foot .fs-play { min-width: 68px; }
+  .fs { --bar: 58px; } .fs-name, .fs-time, .fs-cam { display: none; } .fs button { padding: 6px 10px; font-size: 13px; } .fs-foot { gap: 9px; } .fs-foot .fs-play { min-width: 68px; }
   .fs-by { font-size: 16px; } .fs-mark { font-size: 15px; } .fs-title b { -webkit-text-stroke-width: 10px; }
   .fs-end h2 { font-size: 30px; } .fs-end { padding: 14px 18px; } .fs-end p { font-size: 14px; } .fs-row { margin-top: 12px; }
   .fs-steam { margin-top: 14px; padding: 10px 12px 12px; } .fs-steam b { font-size: 19px; } .fs-steam p { margin-top: 4px; }
@@ -186,8 +187,10 @@ export class FilmScreen {
     this.time = el('span', 'fs-time', '');
     foot.append(this.play, this.strip, this.time);
     if (film.views && film.views.length > 1) {
+      /* named for what pressing it changes: the camera's own name on a
+       * button by the clock did not say it was one */
       this.viewBtn = this.button(film.views[this.view], () => this.nextView());
-      foot.append(this.viewBtn);
+      foot.append(el('span', 'fs-cam', 'Camera'), this.viewBtn);
     }
     if (STEAM_EDITION && film.canvas) {
       this.saveBtn = this.button('Save film', () => this.save());

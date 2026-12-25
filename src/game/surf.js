@@ -96,6 +96,8 @@ const CAM_NAMES = { chase: 'Bot quad', board: 'Your own eyes' };
 const KIT_NAMES = ['Sunrise', 'Plum', 'Tangerine', 'Blossom', 'Lemon', 'Paper'];
 /* Which way round a hand is said on a wave that breaks to the left. */
 const OTHER = { left: 'right', right: 'left' };
+/* How long a pad has to be away to be unplugged, ms. */
+const LEAD_MS = 500;
 /* A hand of the lesson's: what it is on the glass, on a radio, and by the name
  * the Controls page has for it (src/input/rig.js). */
 const ON_GLASS = {
@@ -510,6 +512,11 @@ export class Surf {
     this.W = {};
     this.people = at.bikes;
     this.hands = new BodyHands('surf');
+    /* what they were surfing with, how long it has been gone, and whether they
+     * are still to be told so */
+    this.lead = '';
+    this.leadMs = 0;
+    this.unplugged = false;
     /* the shell leaves a surfer's own keys to them by this (main.js) */
     this.rig = this.hands.rig;
     this.sticks = {
@@ -2314,6 +2321,40 @@ export class Surf {
     }
   }
 
+  /*
+   * THE LEAD CAME OUT, or the battery ran down: the wave waits, as it does for
+   * Esc, and once it goes on it is said who has the board. It used to go on with
+   * nobody's hands on it and nobody told. A room waits for nobody, and there it
+   * is only said. Whoever has taken up the keys has only changed their mind, and
+   * a browser leaves a pad out for a frame now and then, so one frame is nothing.
+   */
+  leadOut(dtMs, paused) {
+    const from = this.hands.from || (this.stickSeen && this.env.keyboard && !this.env.keyboard() ? 'radio' : '');
+    if (this.keyHands || from) {
+      this.lead = this.keyHands ? '' : from;
+      this.leadMs = 0;
+    } else if (this.lead) {
+      this.leadMs += dtMs;
+      if (this.leadMs > LEAD_MS) {
+        this.lead = '';
+        this.unplugged = this.state !== 'done';
+        if (this.unplugged && !paused && !this.setup && !this.edit && !this.shared && (this.state === 'tow' || this.state === 'ride') && this.env.pause) {
+          this.env.pause();
+          return;
+        }
+      }
+    }
+    if (this.unplugged && !paused && (this.state === 'tow' || this.state === 'ride')) {
+      this.unplugged = false;
+      if (!from) {
+        /* and what is asked of them is asked in keys */
+        this.keyHands = !this.hasTouch;
+        this.note = tr('Controller unplugged. The keys surf now');
+        this.noteMs = 5000;
+      }
+    }
+  }
+
   /* Its buttons that are a press: the camera, and the heat again for Y held.
    * One that was down when a page went is not one. */
   padPress(dtMs, off) {
@@ -2542,6 +2583,7 @@ export class Surf {
     }
     this.water(dtMs);
     this.padPress(dtMs, paused || Boolean(this.edit || this.setup) || this.busy());
+    this.leadOut(dtMs, paused);
     if (this.edit) {
       if (this.snap) {
         this.snap.snapped();
@@ -4386,6 +4428,7 @@ export class Surf {
     P.with(null);
     P.filmCut();
     P.wear(0);
+    P.learnRest();
     this.shutPages();
     this.at.clock.from = null;
     this.at.clock.t = this.t;

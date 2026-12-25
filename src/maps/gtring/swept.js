@@ -67,6 +67,45 @@ export class Bins {
     return q;
   }
 
+  /* Its squares with fewer than `least` triangles in them go into `to`'s, of
+   * the same paint and laid out the same, wherever their middle is, and with
+   * no `to` into the nearest of their own: a thing to draw costs what it costs,
+   * and a handful of parked cars is not worth one. */
+  fold(least, to = null) {
+    for (const [key, q] of this.map) {
+      if (q.idx.length >= least * 3) {
+        continue;
+      }
+      const [i, j] = key.split(',').map(Number);
+      let big = to && to.of((i + 0.5) * this.size - 700, (j + 0.5) * this.size - 525);
+      if (!to) {
+        let near = 2.3;
+        for (const [other, b] of this.map) {
+          const [x, z] = other.split(',').map(Number);
+          const d = Math.hypot(x - i, z - j);
+          if (b !== q && d < near) {
+            near = d;
+            big = b;
+          }
+        }
+        if (!big) {
+          continue;
+        }
+      }
+      const from = big.pos.length / 3;
+      for (const k of ['pos', 'nor', ...this.names.map((n) => n[0])]) {
+        for (const v of q[k]) {
+          big[k].push(v);
+        }
+      }
+      for (const v of q.idx) {
+        big.idx.push(from + v);
+      }
+      big.n = big.pos.length / 3;
+      this.map.delete(key);
+    }
+  }
+
   meshes(material, name, o = {}) {
     const out = [];
     for (const q of this.map.values()) {
@@ -1326,6 +1365,8 @@ export function startLights(list) {
   const m = new THREE.InstancedMesh(disc, mat, list.length * 2);
   m.name = 'start lights';
   m.frustumCulled = false;
+  /* a place with none has nothing to make ready for the card every frame */
+  m.visible = list.length > 0;
   const M = new THREE.Matrix4();
   const OFF = new THREE.Color(0x3a1518);
   const ON = new THREE.Color(3.2, 0.24, 0.16);

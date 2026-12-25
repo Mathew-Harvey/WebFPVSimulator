@@ -1352,6 +1352,27 @@ export function buildSurfers(at, low = false, inked = false) {
   }
   /* All of them known, for whoever is learning them a little at a time. */
   const learnt = () => book().done;
+  /*
+   * THE REST OF THEM, a breath at a time, for whoever comes next. The page
+   * learns a new size of wave while somebody is looking at it, so a pilot who
+   * picked Giant and pressed Film it inside a second flew out over a sea with
+   * nobody on it, and there was nobody on it for the whole round.
+   */
+  let going = false;
+  function learnRest() {
+    if (going || learnt()) {
+      return;
+    }
+    going = true;
+    const some = () => {
+      learnSome(6);
+      going = !learnt();
+      if (going) {
+        setTimeout(some, 0);
+      }
+    };
+    setTimeout(some, 0);
+  }
   /* Which wave rider slot i is on at t: each wave of the set has one, and a
    * ride is under three waves long, so three of them never meet. */
   function waveOf(i, t) {
@@ -1959,6 +1980,7 @@ export function buildSurfers(at, low = false, inked = false) {
     hide,
     learn,
     learnSome,
+    learnRest,
     learnt,
     rider,
     mate: (i) => mateOf[i],

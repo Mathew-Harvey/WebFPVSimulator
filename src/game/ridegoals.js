@@ -96,5 +96,5 @@ export function coach(id, r) {
   if (!next) {
     return r.find ? `${tr('Gold. Only your own time left to beat.')} ${findLine(r.find)}` : 'Gold. Only your own time left to beat.';
   }
-  return `${trf('{0} to {1}.', `${((r.ms - next.ms) / 1000).toFixed(2)} s`, tr(next.name))} ${r.find && r.find.s >= 0.5 && !r.crashes ? findLine(r.find) : tr(tip)}`;
+  return `${trf('{0} to {1}.', trf('{0} s', ((r.ms - next.ms) / 1000).toFixed(2)), tr(next.name))} ${r.find && r.find.s >= 0.5 && !r.crashes ? findLine(r.find) : tr(tip)}`;
 }

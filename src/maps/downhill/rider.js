@@ -712,9 +712,11 @@ export class RiderKit {
     this.colours = new Map();
     this.made = [this.shape];
     this.bones = [];
-    this.material = riderMaterial(this.picture, {
+    this.paint = {
       sky, under, sun, dust, wet, low,
-    });
+    };
+    this.material = riderMaterial(this.picture, this.paint);
+    this.others = new Map();
     this.shadow = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   }
 
@@ -724,6 +726,20 @@ export class RiderKit {
       this.number = number;
       renumber(this.picture, number);
     }
+  }
+
+  /* The same paint with another number on it, for a rider who stands beside
+   * others: on a picture half the size, made once a number, at a page and
+   * never in a run. */
+  numbered(number) {
+    let m = this.others.get(number);
+    if (!m) {
+      const picture = kitPicture({ low: true, number });
+      m = riderMaterial(picture, this.paint);
+      m.userData.picture = picture;
+      this.others.set(number, m);
+    }
+    return m;
   }
 
   /* The two sets of colours of a livery, kept once made. */
@@ -801,6 +817,10 @@ export class RiderKit {
     }
     this.picture.dispose();
     this.material.dispose();
+    for (const m of this.others.values()) {
+      m.userData.picture.dispose();
+      m.dispose();
+    }
     this.shadow.dispose();
   }
 }

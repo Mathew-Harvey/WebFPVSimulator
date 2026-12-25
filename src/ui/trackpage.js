@@ -326,7 +326,7 @@ const CSS = `
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 17px; } .tp-info p { font-size: 12.5px; line-height: 1.25; } .tp-best { padding: 3px 8px; font-size: 13px; border-width: 2px; } .tp-best.is-none { font-size: 12px; }
   .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: minmax(58px, max-content) 44px minmax(0, 1fr) 44px; min-height: 40px; padding: 0 3px; border-width: 2px; font-size: 12px; } .tp-row > b { font-size: 14px; } .tp-row button { height: 34px; }
   .tp-info.is-two .tp-rows { grid-template-columns: 1fr 1fr; } .tp-info.is-two .tp-row { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 4px; } .tp-info.is-two .tp-row > span { display: none; } .tp-info.is-two .tp-row > b { font-size: 12.5px; }
-  .tp-cards { gap: 9px; } .tp-card, .tp-cards.is-few .tp-card { height: 44px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-card > b { left: 6px; right: 4px; bottom: 4px; font-size: 13px; } .tp-card .tp-level { display: none; } .tp-card .sl-slip { top: -6px; right: -4px; padding: 2px 5px; font-size: 9px; border-width: 2px; } .tp-card .tp-medal { top: -6px; right: -4px; padding: 2px 5px; font-size: 10px; border-width: 2px; }
+  .tp-cards { gap: 9px; } .tp-card, .tp-cards.is-few .tp-card { height: 44px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-card > b { left: 6px; right: 4px; bottom: 4px; font-size: 13px; } .tp-card .tp-level { display: none; } .tp-card .sl-slip { top: -8px; right: -4px; padding: 1px 4px; font-size: 9px; border-width: 2px; } .tp-card .tp-medal { top: -8px; right: -4px; padding: 0 4px; font-size: 9.5px; line-height: 1.25; border-width: 2px; }
   .tp-page .qp-caption { flex-wrap: nowrap; gap: 9px; padding: 6px 12px; } .tp-page .qp-btn { min-height: 40px; padding: 6px 10px; font-size: 13px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-page .qp-btn.qp-fly { min-width: 0; flex: 1 1 150px; padding: 6px 10px; font-size: 16px; } .tp-code { width: 118px; } .tp-page .tp-join .qp-btn { padding: 6px 9px; }
 }
 /* and one held upright */
@@ -1013,6 +1013,34 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     }
     paint();
     focus(n > 1 ? tiles[at] : goBtn);
+    /* A name its tile has no room for is set smaller until it has: it ran out
+     * over the tile's edge (Rennstrecken on an upright phone), or a medal lay
+     * across it (a small phone on its side). Measured after the page's
+     * translator has had it. */
+    const fitNames = () => {
+      if (!p.box.isConnected) {
+        window.removeEventListener('resize', fitNames);
+        return;
+      }
+      for (const name of cards.querySelectorAll('.tp-card > b')) {
+        name.style.fontSize = '';
+        let px = parseFloat(getComputedStyle(name).fontSize);
+        const tags = [...name.parentElement.querySelectorAll('.tp-medal, .sl-slip')].filter((t) => t.offsetParent);
+        const words = document.createRange();
+        words.selectNodeContents(name);
+        const crowded = () => name.scrollWidth > name.clientWidth || tags.some((t) => {
+          const a = t.getBoundingClientRect();
+          return [...words.getClientRects()].some((k) => Math.min(k.right, a.right) - Math.max(k.left, a.left) > 2
+            && Math.min(k.bottom, a.bottom) - Math.max(k.top, a.top) > 2);
+        });
+        while (px > 9 && crowded()) {
+          px -= 0.5;
+          name.style.fontSize = `${px}px`;
+        }
+      }
+    };
+    requestAnimationFrame(fitNames);
+    window.addEventListener('resize', fitNames);
   });
 }
 

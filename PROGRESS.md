@@ -87748,6 +87748,11 @@ Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement
 
 **Latency:** no change to the input path or to what is drawn in a race; the garage does what it did for longer. By
 reading the change and by `race.step` in node; no card here.
+**Checks:** gt-check on all nine circuits (347 to 378 passed each, 0 failed; the arrow and the cards came after it and
+are of the page only), and on the joined branch minigames gt, gtshots, gtquali, gtcup, gttouch, gtload, gtwheel,
+achievements and words; check:achievements 11 passed; ride-monkey seeds 77 and 78; the nine films are the seeds they were; a seeded race
+is the same to the last digit; lint:i18n and lint:preload. gtshots failed once: a race in it ended in a real photo
+finish, and the check knew two ways for a race to end. `npm run verify` was not run: no plant, ABI or build change.
 ## 2026-12-25, the next track arrives on a game's page
 
 Moving along a game's tracks, the big picture and the track's name were simply there the next instant, a cut where the rest

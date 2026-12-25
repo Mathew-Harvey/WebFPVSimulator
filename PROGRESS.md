@@ -87294,6 +87294,47 @@ which failed on the old code (cursor on GT) and passes now.
 Checks: minigames-check --only=menu all passed; check:rooms 238 passed, 0 failed after the Rooms shelf change. Latency:
 none, one localStorage read on turning to the page.
 
+## 2026-12-25 13:28Z, drift, round 32: called out
+
+A battle, the Cup, the stickers and everything else won against somebody were behind one arrow of one row of the set
+up page. Whoever only pressed Drive and Drive again never met a rival at all. Now after a judged run worth something
+(over eight marks) one of them has been watching: a horn from beside the road, and their helmet and what they have to
+say on the results page, with one press to the battle. It is the first of the three not beaten yet, and once all have
+been, all three with the Cup. After a best, and otherwise one run in three, never in a room and never on a phone on
+its side, where there is no room for it. The words are in `src/game/drift/rivalry.js` (CALLS), the row in `called()`
+of `drive.js`. Whoever asks is whoever is met: the helmet is the same.
+
+Their car is made while the page is read, as a Cup's next rival is, so the press makes nothing.
+
+What went wrong: at 720 lines high the row pushed the bends under the buttons, so what to do better gives way to it on
+low windows and is back at the next run. A check of the greetings holds them to 36 letters because of the card they
+stand on; the calls stand in a bubble that wraps, so they are a list of their own and that check is as it was.
+
+Latency: nothing while driving. A rival's car is made on the results page when one asks, once a rival.
+
+Checked: a new check in drivecircuit (who asks, how often, one press is the battle, with the one who asked), drive,
+check:swing, names, a monkey on Hoshizaka; seen at 1280 by 720, 1920 by 1080 before the last tidy, and 390 by 844.
+
+## 2026-12-25 13:35Z, drift, rounds 33 and 34: a clear car in the cloud, and a horn friends hear
+
+33. In the rival's smoke the whole picture was one sheet of pale grey, the driver's own car the flattest thing in it.
+The sheet the lens is in (`src/car/fx.js`, the quad that was there already) is thick here and thin there now, by the
+rolls that only tinted it before, and stands off the driver's own car, so the edges close in and the car reads. As
+much is hidden ahead as was: the owner wants to be able to get lost in it. A few sums a pixel in a quad that is drawn
+only from inside a cloud; no texture read, no draw.
+
+34. A friend in a room hears your horn, and you theirs, each with a horn of their own by who they are, quieter the
+further off, and the word for it on the card when they are the one you are on. It was left yesterday because a room has
+no word for it. It needs none: what a driver says of themselves is three whole numbers the board passes on without
+reading (`src/game/drift/smokes.js`), and the best mark has nought to a hundred in a number that may be a thousand, so
+which of four horns it was goes in its two hundreds. No change to the board. It is told again half a second on, since a
+room takes only so many words a second. What was pressed before you came in is not heard.
+
+Checked: check:swing (every mark, smoke and horn there and back, all in the board's limits), together-shots drive with
+a horn each way between two players, pictures from inside the cloud at Copper Hollow. Not run: verify.
+
+Latency: none while flying. A press of the horn in a room is one short message, twice.
+
 ## 2026-12-25, the note under a word on a low window
 
 `gtquali` failed on the joined tree by 12 px: on a phone on its side the note started at 150 where the word above it, which

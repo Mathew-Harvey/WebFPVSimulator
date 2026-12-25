@@ -541,7 +541,15 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
       const t = toldOf(m);
       const ran = best >= 0;
       same = same && m.length <= 3 && m.every((q) => Number.isInteger(q) && q >= 0 && q <= 1000)
-        && t.smoke === smoke && t.best === (ran ? Math.round(best) : -1) && t.part === (ran ? part : -1) && t.aided === (ran && aided);
+        && t.horn === 0 && t.smoke === smoke && t.best === (ran ? Math.round(best) : -1) && t.part === (ran ? part : -1) && t.aided === (ran && aided);
+    }
+  }
+  /* and the horn beside it, which changes neither */
+  for (const horn of [1, 2, 3, 4]) {
+    for (const best of [-1, 0, 100]) {
+      const m = saidOf(best, 40, 3, true, 5, horn);
+      const t = toldOf(m);
+      same = same && m.every((q) => Number.isInteger(q) && q >= 0 && q <= 1000) && t.horn === horn && t.smoke === 5 && t.best === best;
     }
   }
   const hues = [0, 650, 1300, 1950].map((t) => ({ ...dyeOf(RAINBOW, t) }));

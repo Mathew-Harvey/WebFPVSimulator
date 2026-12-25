@@ -86728,3 +86728,11 @@ Menus thread. The surf's set up page and pause both say "Track" ("Change
 track"), so its Leaderboard row and its room card say "Track" again, not
 "Wave" as earlier today. The track page's headline still says "Pick your
 wave". Latency: none.
+
+## 2026-12-25: a new medal is stamped on the track page
+
+Menus thread. Coming back to a game's track page after winning a medal (or a
+better drift grade), the card and the big picture stamp it on, once
+(src/ui/trackpage.js; off with reduced motion). Checked: seeded Silver
+between two visits stamps, a third visit does not; minigames-check tracks
+all passed. Latency: none (a CSS transform on a menu).

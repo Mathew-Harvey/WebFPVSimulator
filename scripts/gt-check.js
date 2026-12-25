@@ -1360,6 +1360,61 @@ async function sore() {
   check('with nobody driving, nobody minds', !none.player && none.cars.every((c) => !c.bot.sore));
 }
 
+/* The mirror: a rival on the brakes with somebody coming up on it who will not
+ * stop in time lets off for them, no further than its bend holds, and brakes
+ * as ever when nobody is there. */
+function mirror() {
+  const R = ring();
+  const go = (gap) => {
+    const race = new Race({ laps: 9, level: 1, bots: 11, seed: 5, goIn: 0.1, player: { car: 'shiden', slot: 11 } });
+    while (race.phase !== 'race') {
+      race.step(1 / 60);
+    }
+    const o = race.cars.find((c) => c.bot);
+    const p = race.player;
+    race.cars.forEach((c) => {
+      c.on = c === o || c === p;
+    });
+    const V = o.bot.speeds.v;
+    /* the bend that asks for the most */
+    let i = 0;
+    for (let k = 0, most = 0; k < R.n; k += 1) {
+      const d = V[k] - V[(k + Math.round(40 / R.step)) % R.n];
+      if (d > most) {
+        most = d;
+        i = k;
+      }
+    }
+    const e = Math.sqrt(o.bot.edge);
+    const s0 = (R.s ? R.s[i] : i * R.step) - 12;
+    const s = ((s0 % race.L) + race.L) % race.L;
+    race.placeCar(o, s, R.lineD[i], V[i] * e);
+    race.placeCar(p, (s - gap + race.L) % race.L, R.lineD[i], V[i] * e + 4);
+    const v = [];
+    let eased = 0;
+    let past = 0;
+    for (let k = 0; k < 45; k += 1) {
+      race.step(1 / 60, {
+        steer: 0, throttle: 0, brake: 0, clutch: 0, hand: 0, shift: 0,
+      });
+      if (p.hits + o.hits) {
+        break;
+      }
+      eased += o.bot.near > 0 ? 1 : 0;
+      past = Math.max(past, o.speed - V[o.at.i]);
+      v.push(o.speed);
+    }
+    return { v, eased, past };
+  };
+  const alone = go(200);
+  const seen = go(11);
+  /* (sampled where the two are furthest apart: alone it is done braking
+   * sooner, and comes back to the same speed) */
+  const more = Math.max(...seen.v.map((v, k) => v - alone.v[k]));
+  check('a rival about to be run into on the brakes lets off a little', alone.eased === 0 && seen.eased > 5 && more > 0.3 && more < 6, `${more.toFixed(1)} m/s`);
+  check('and no more than its bend holds', seen.past < Math.max(1.5, alone.past + 1.5), `${seen.past.toFixed(1)}, ${alone.past.toFixed(1)}`);
+}
+
 /* Somebody in the wrong place altogether, as anybody is who has just spun:
  * standing across the road, and then coming back along it the wrong way at
  * sixty odd km/h on everybody's own line. The rivals took the one for as wide
@@ -3300,7 +3355,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, rolls, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, mirror, rolls, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

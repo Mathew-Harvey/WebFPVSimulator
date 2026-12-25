@@ -33,7 +33,7 @@ import { AROUND, CELL, snowLine } from './land.js';
 import { COURT, Z, WIDE, area2, grain, inRing, ribbon, tidy } from './live.js';
 import { settle, Taken } from './yards.js';
 import { lotsOf, polesOf } from './gardens.js';
-import { regionOf } from './books.js';
+import { regionOf, reach } from './books.js';
 import { climateOf } from './climate.js';
 import { seeded } from './styles.js';
 import { lieOf } from './plan.js';
@@ -107,6 +107,8 @@ const GREEN = { wood: 'wood', grass: 'grass', farmland: 'farm', sand: 'sand', we
 /* A parking bay: how far from the middle of its lane it begins and ends,
  * and how wide it is. */
 export const BAY = [2.9, 7.8, 2.6];
+/* Metres of lane to a square metre of an old quarter. */
+const CLOSE = 0.02;
 /* How far a roof speaks for the next, in metres. */
 const ALIKE = 60;
 const STREAM = { river: 16, canal: 9, stream: 3 };
@@ -505,6 +507,9 @@ export class World {
       this.trace(T, layers.traced, marks, layers.above?.roof);
       this.alike(T);
     }
+    T.buildings.filter((b) => !b.h && !b.low).forEach((b) => {
+      b.h = reach(b, this.where(b.box[0], b.box[1]));
+    });
     /* the trees that are there, by squares: a tile has thousands */
     T.crowns = layers.crowns ? new Map() : null;
     const crown = (u, v, h, room) => {
@@ -972,9 +977,34 @@ export class World {
     if (!near.every((T) => T?.traced)) {
       return true;
     }
-    const street = near.flatMap((T) => T.ways.filter((w) => ['minor', 'tertiary'].includes(w.cls) && meet(w.box, box)).flatMap((w) => w.line.slice(1).map((q, k) => [w.line[k], q])))
+    return this.mapped(box).length < this.street(box) / 90;
+  }
+
+  /* How long the streets in a box are, put end to end, and with `alleys` the
+   * ways too narrow to be called one, or with `paths` all there is. */
+  street(box, alleys = false, paths = false) {
+    return this.tilesOf(box).map(([i, j]) => this.tiles.get(`${i},${j}`)).filter(Boolean)
+      .flatMap((T) => [...T.ways.filter((w) => ['minor', 'tertiary'].includes(w.cls) || (alleys && w.cls === 'service' && !w.bays)), ...(paths ? T.paths : [])].filter((w) => meet(w.box, box)).flatMap((w) => w.line.slice(1).map((q, k) => [w.line[k], q])))
       .filter(([a, b]) => holds(box, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)).reduce((t, [a, b]) => t + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
-    return this.mapped(box).length < street / 90;
+  }
+
+  /*
+   * An old quarter where the houses touch, in the countries whose houses are
+   * on the map only where a machine could tell them apart from the air: it
+   * cannot where they touch, and Cairo came out as sand with lanes through
+   * it. Lanes every fifty metres and hardly a house between them say it.
+   */
+  close(box, buildings, lived) {
+    if (!['desert', 'india', 'africa'].includes(regionOf(this.where((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)))) {
+      return false;
+    }
+    const wide = grown(box, 60);
+    const size = (wide[2] - wide[0]) * (wide[3] - wide[1]);
+    const built = buildings.reduce((t, h) => t + (holds(box, h.box[0], h.box[1]) ? h.area : 0), 0) / ((box[2] - box[0]) * (box[3] - box[1]));
+    const lanes = this.street(wide, true) / size;
+    /* most of these countries' towns nobody has marked as lived in. In a
+     * medina the lanes are footpaths, and so they are in a park */
+    return built < 0.3 && ((lanes > CLOSE && (lived || built > 0.1 || lanes > CLOSE * 1.5)) || (built > 0.06 && this.street(wide, true, true) > size * CLOSE * 1.3));
   }
 
   /* A block's houses that nobody has mapped, and what is round them. */
@@ -987,13 +1017,16 @@ export class World {
       const lived = this.find('lived', box).map((f) => f.rings[0]);
       const works = this.find('works', box).map((f) => f.rings[0]);
       const buildings = this.mapped(box, 60);
-      b = this.unseen(box) && (lived.length || works.length) ? settle({
+      const close = this.close(box, buildings, lived.length > 0);
+      b = close || (this.unseen(box) && (lived.length || works.length)) ? settle({
+        close: close ? box : null,
         region: regionOf(this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK)), seed: 'w', ways: this.find('ways', wide), paths: this.find('paths', wide), rails: this.find('rails', wide), buildings,
         water: this.find('water', wide).map((f) => f.rings), green: this.find('green', wide), lived, works, most: Infinity, ribbon, inside: (p) => holds(box, ...p),
       }) : { houses: [], fences: [], sheds: [], pools: [], trees: [], cars: [] };
       for (const h of b.houses) {
         h.box = boxOf(h.p);
         h.area = Math.abs(area2(h.p)) / 2;
+        h.h ||= reach(h, this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK));
       }
       /* how much of the block is house: a town centre is paved */
       const stand = [...buildings.filter((h) => holds(box, h.box[0], h.box[1]) && !h.low), ...b.houses];
@@ -1012,7 +1045,8 @@ export class World {
       const own = [...buildings, ...b.houses].filter((h) => holds(box, (h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2));
       b.lots = lotsOf({ region, houses: own, made, ways: lane, lived, inRing, taken, streets, out: b });
       /* most of it houses with ground round them: gardens and no paving */
-      b.green = own.filter((h) => h.home).length > own.length * 0.4;
+      b.green = !close && own.filter((h) => h.home).length > own.length * 0.4;
+      b.close = close;
       b.poles = b.built < 0.02 ? [] : polesOf({
         region, name: key, ways: lane.filter((w) => meet(w.box, box)),
         free: (p, w) => holds(box, ...p) && !taken.hits([[p[0] - 0.4, p[1] - 0.4], [p[0] + 0.4, p[1] - 0.4], [p[0] + 0.4, p[1] + 0.4], [p[0] - 0.4, p[1] + 0.4]]) && !lane.some((o) => o !== w && holds(grown(o.box, 2), ...p) && near(o, ...p, 0.4)),
@@ -1057,7 +1091,7 @@ export class World {
     if (lush === null) {
       /* close built, or built high with room between, as on the avenues of
        * Ulaanbaatar and Minsk: suburbs come to 1 or 2 */
-      return (b.built > 0.24 || (b.built > 0.12 && b.bulk > 2.5)) && !b.green ? 'paved' : '';
+      return b.close || ((b.built > 0.24 || (b.built > 0.12 && b.bulk > 2.5)) && !b.green) ? 'paved' : '';
     }
     if (b.bulk > TOWERS && b.built > 0.3 && !b.green) {
       /* from the air their glass and their shade are green: no lawns, then,
@@ -1212,6 +1246,11 @@ export class World {
         continue;
       }
       const name = `c${Math.round(x)}.${Math.round(y)}`;
+      if (this.block(Math.floor(x / BLOCK), Math.floor(y / BLOCK)).close && seeded(name, 5) > 0.15) {
+        /* roofs crowded together are taken for leaves: Lahore came out as a
+         * forest */
+        continue;
+      }
       const spot = (full ? [[0, 0]] : NUDGE).map(([p, q]) => [x + p, y + q]).find((p) => holds(box, ...p) && free(...p) && !wet(...p));
       if (spot) {
         out.push([...spot, seeded(name, 4), h]);
@@ -1225,7 +1264,7 @@ export class World {
           const name = `u${i}.${j}`;
           const [x, y] = [(i + 0.1 + seeded(name, 1) * 0.8) * step, (j + 0.1 + seeded(name, 2) * 0.8) * step];
           const key = (a, b) => (i + a) * 65536 + j + b;
-          if (best.has(key(0, 0)) || !holds(box, x, y)) {
+          if (best.has(key(0, 0)) || !holds(box, x, y) || this.block(Math.floor(x / BLOCK), Math.floor(y / BLOCK)).close) {
             continue;
           }
           const by = ROUND.map(([a, b]) => best.get(key(a, b))).filter(Boolean);

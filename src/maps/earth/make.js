@@ -833,8 +833,13 @@ function part(world, box, gfx, flat = Infinity) {
   stand(world, S, I, inside, 0, box);
   wilds(world, S, I, box, gfx.spare);
   const bins = [...S.bins.values()];
-  if (flat === Infinity && bins.reduce((t, b) => t + (b.fine || b.far ? 0 : b.pos.length), 0) > gfx.crowd * 9) {
+  const laid = bins.reduce((t, b) => t + (b.fine || b.far ? 0 : b.pos.length), 0) / 9;
+  if (flat === Infinity && laid > gfx.crowd) {
     return part(world, box, gfx, gfx.flat);
+  }
+  if (flat === gfx.flat && laid > gfx.crowd * 2.5) {
+    /* Cairo: no house is tall, and there are forty to a part */
+    return part(world, box, gfx, gfx.flat * 0.6);
   }
   const base = bins.filter((b) => !b.fine && !b.far && b.chunk.startsWith('ew'));
   /* nine numbers a solid: its kind, box or not, two corners or ends, r */

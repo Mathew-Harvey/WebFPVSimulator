@@ -35,6 +35,7 @@ import { readTile, askedFor, inRing, ribbon } from '../src/maps/earth/live.js';
 import { documentOf } from '../src/maps/earth/start.js';
 import { seatDocument } from '../src/maps/built/place.js';
 import { normalize } from '../src/trackbuilder/model.js';
+import { settle } from '../src/maps/earth/yards.js';
 import { World, LEAF } from '../src/maps/earth/world.js';
 import { make } from '../src/maps/earth/make.js';
 import { earsOf, lieOf, roundOf, topside, within, wings } from '../src/maps/earth/plan.js';
@@ -46,7 +47,7 @@ import { pitches } from '../src/maps/earth/beach.js';
 import { bands, parasols } from '../src/maps/earth/terrace.js';
 import { moored } from '../src/maps/earth/boats.js';
 import { tankers, berths, docks, quays } from '../src/maps/earth/docks.js';
-import { bookFor, regionOf } from '../src/maps/earth/books.js';
+import { bookFor, regionOf, reach } from '../src/maps/earth/books.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
 import { SIDE, canopy, crownsOf, layoutOf } from '../src/maps/earth/canopy.js';
 import { deflateSync, gzipSync } from 'node:zlib';
@@ -753,6 +754,26 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const T = { buildings: [0, 1, 2, 3].map((k) => ({ ...house(plain.p.map(([x, y]) => [x + k * (k === 3 ? 200 : 16), y])), id: `n${k}`, ...(k === 1 ? { shape: 'gabled' } : {}) })) };
   World.prototype.alike(T);
   say(T.buildings[0].near > 0.4 && T.buildings[2].gables > 0.3 && T.buildings[3].near === undefined && T.buildings[1].near === undefined, 'a roof speaks for the next two and not for the next street');
+}
+
+/* AN OLD QUARTER whose houses touch, so that no machine could tell them apart
+ * from the air: filled along its lanes, and only where the lanes are close. */
+{
+  const lanes = [0, 45, 90].map((y) => ({ w: 6.5, cls: 'minor', line: [[-60, y], [60, y]] }));
+  const old = { id: 'm', p: [[-10, 5.5], [8, 5.5], [8, 18], [-10, 18]] };
+  const fill = (close, o) => settle({ region: 'desert', seed: 'w', ways: lanes, paths: [], rails: [], buildings: [old], water: [], green: [], lived: [[[-80, -80], [80, -80], [80, 160], [-80, 160]]], works: [], most: Infinity, ribbon, inside: (p) => Math.abs(p[0]) < 60 && p[1] > -40 && p[1] < 130, close: close ? [-60, -40, 60, 130] : null, ...o }).houses;
+  const size = (l) => l.reduce((t, { p }) => t + Math.abs(p.reduce((u, a, i) => u + a[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * a[1], 0)) / 2, 0);
+  const [tight, loose] = [fill(true), fill(false)];
+  const mid = ({ p }) => [0, 1].map((k) => p.reduce((t, q) => t + q[k], 0) / p.length);
+  const clear = tight.every((h) => !lanes.some((w) => h.p.some((q) => Math.abs(q[1] - w.line[0][1]) < w.w / 2)) && !inRing(old.p, ...mid(h)) && tight.every((o) => o === h || !inRing(o.p, ...mid(h))));
+  say(size(tight) > size(loose) * 1.5 && clear, 'an old quarter is filled wall to wall, off its lanes and round what is there', `${size(tight).toFixed(0)} against ${size(loose).toFixed(0)} square metres`);
+  const footpaths = fill(true, { ways: [], paths: lanes.map((w) => ({ ...w, w: 2, cls: 'path' })), lived: [] });
+  say(footpaths.length > 15, 'and a medina along its footpaths');
+  const close = (at, street, paths, built, lived) => World.prototype.close.call({ where: () => at, street: (b, alleys, all) => ((all ? street + paths : street) * (b[2] - b[0]) * (b[3] - b[1])) }, [0, 0, 100, 100], [{ box: [10, 10, 20, 20], area: built * 1e4 }], lived);
+  const [cairo, paris] = [[30.05, 31.26], [48.86, 2.34]];
+  say(close(cairo, 0.03, 0, 0.1, true) && !close(cairo, 0.03, 0, 0.4, true) && !close(cairo, 0.01, 0, 0.1, true) && !close(paris, 0.03, 0, 0.1, true) && close(cairo, 0, 0.03, 0.1, false) && !close(cairo, 0, 0.03, 0.01, false), 'which is where lanes are close and houses few, and not a suburb, a park or a city whose houses are all drawn');
+  const highs = Array.from({ length: 40 }, (_, k) => reach({ id: `c${k}`, area: 120 }, cairo));
+  say(Math.min(...highs) > 9 && Math.max(...highs) < 21 && reach({ id: 'a', area: 120 }, paris) === 0 && reach({ id: 'a', area: 20 }, cairo) === 0, 'a house nobody has measured in Cairo has three to six floors');
 }
 
 /* AN OLD TOWN: its square, its bell tower part by part, and the palace that

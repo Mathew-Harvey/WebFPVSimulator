@@ -80311,3 +80311,21 @@ rainforest, the primids the red sea , hawaii".
   Nuremberg on Low: 99th tick 1.2 ms against 1.1 to 1.3 before, no holes in either.
 - check:live (nine new lines), check:earth and lint:boot pass. lint:preload was stale at this commit (books.js now reads
   above.js) and is put right in the next. Not run: verify.
+
+### 26 December, 5 AM (Perth): old quarters whose houses touch
+
+- Ten crowded cities looked at. Rio, Medellin, Kathmandu, Dhaka, Hanoi and Kibera were right. Old Cairo was sand with lanes
+  through it: houses there are on the map where a machine told them apart from the air, and it cannot where they touch.
+- `close` (world.js): in the desert, India and Africa, lanes every fifty metres and houses on less than three tenths of the
+  ground mean an old quarter. `settle` then fills it: wall to wall on its lanes, rows behind, and what is left in the crooks
+  of the alleys. A medina's lanes are footpaths (Fez). It is paved, and of the trees the map of heights sees there one in
+  seven is kept: it takes crowded roofs for leaves, and Lahore was a forest. These houses are made up, as in any place
+  whose houses nobody has mapped.
+- `reach` (books.js): three to six floors in the Nile's cities and in old Sana'a where nobody has measured.
+- What went wrong: the first fill of the crooks took over a second a block and left a flight over Cairo with nothing under
+  it for thirteen seconds. The lanes are filed by thirty metres now and `Taken` looks at boxes before edges: 65 to 110 ms a
+  block, once, in the worker (10 to 30 before, with nothing to fill). Then Cairo was so full that Low ran out of room and
+  drew the houses underfoot plainly. A part past two and a half times its crowd now lays its windows on from a lower height.
+- Cost: Cairo 275 thousand triangles a frame on Low from 45 m up, inside what a city has. Nuremberg and Paris draw a little
+  less close up than they did. Two flights over Cairo on Low: no holes, nothing starved, 99th tick 0.8 and 1.0 ms.
+- check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify.

@@ -440,6 +440,15 @@ function roofed(R, b, area, tall, region) {
   R.gabled = b.shape && !flat ? b.shape === 'gabled' : Math.abs(b.gables || 0) > 0.3 ? b.gables > 0 : R.gabled ?? seeded(b.id, 43) < often;
 }
 
+/* How high a house is that nobody has measured, in metres, where a city is
+ * known for it, or 0. The Nile's are brick and concrete, five floors on every
+ * lane, and old Sana'a's are towers of mud. */
+export function reach(b, [lat, lon]) {
+  const nile = lat > 23.9 && lat < 31.7 && lon > 29.6 && lon < 33;
+  const sanaa = Math.abs(lat - 15.355) < 0.012 && Math.abs(lon - 44.213) < 0.012;
+  return (nile || sanaa) && b.area > 45 ? (3 + Math.round(seeded(b.id, 1) * 3.4)) * 3.2 : 0;
+}
+
 /* The recipe for one building of a live place. */
 export function bookFor(place) {
   const isle = isles(place.at);

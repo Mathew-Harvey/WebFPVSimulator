@@ -90,7 +90,8 @@ export class Take {
     this.f = [];
     /* the friends in cars who were there, each look at it */
     this.g = [];
-    this.shots = [];
+    this.cutUp = [];
+    this.cutting = null;
     this.by.clear();
     this.edit = null;
   }
@@ -160,7 +161,7 @@ export class Take {
     this.edit = {
       t: 0, t0, end: this.t[this.n - 1] - t0, i: 0, shot: null, view: 0, rate: 1,
     };
-    this.plan();
+    this.cutting = this.planned();
     this.D.crashes.mend();
     this.edit.fine = this.finest();
     this.top();
@@ -485,9 +486,29 @@ export class Take {
     this.eye = null;
   }
 
-  /* The film cut into shots: a friend's wherever they had the car, and the
-   * rest between lenses that stand by the road and lenses that move. */
-  plan() {
+  /* The film cut into shots, or what there is of it once somebody asks. */
+  get shots() {
+    if (this.cutting) {
+      this.plan(Infinity);
+    }
+    return this.cutUp;
+  }
+
+  /* So many ms of the cutting. Places to stand are looked for by the hundred,
+   * and all of them at once was a late picture of forty ms as the results
+   * opened, for a film nobody had asked for yet. */
+  plan(ms) {
+    const till = performance.now() + ms;
+    while (this.cutting && performance.now() < till) {
+      if (this.cutting.next().done) {
+        this.cutting = null;
+      }
+    }
+  }
+
+  /* A friend's wherever they had the car, and the rest between lenses that
+   * stand by the road and lenses that move. */
+  * planned() {
     const T = this.t;
     const { C } = this.D;
     const { clear } = this.D.dh;
@@ -498,6 +519,7 @@ export class Take {
       return f && clear([f.x, f.y, f.z], [p[0], p[1] + 1, p[2]]);
     };
     const shots = [];
+    this.cutUp = shots;
     let turn = 0;
     let road = 0;
     let rest = 0;
@@ -546,7 +568,7 @@ export class Take {
       }
       const S = { kind: want, i0: i, i1: j };
       if (want === 'stand') {
-        const spot = this.spot(i, j, on.s);
+        const spot = yield* this.spot(i, j, on.s);
         if (spot) {
           S.at = spot;
         } else {
@@ -561,8 +583,8 @@ export class Take {
       S.ahead = S.kind === 'high' && Boolean(last) && last.kind === 'high' && !last.ahead;
       shots.push(S);
       i = j;
+      yield;
     }
-    this.shots = shots;
   }
 
   /* A friend's car as it was at one look, or null. */
@@ -642,7 +664,7 @@ export class Take {
    * off either edge of the road, kneeling or on a box, wherever the car is
    * in plain sight the whole way and comes toward the lens for most of it.
    */
-  spot(i, j, s) {
+  * spot(i, j, s) {
     const { C, dh } = this.D;
     const looks = [0, 0.12, 0.25, 0.37, 0.5, 0.62, 0.75, 0.87, 1].map((u) => this.me[Math.min(this.n - 1, Math.round(i + (j - 1 - i) * u))]);
     const p = {};
@@ -685,6 +707,7 @@ export class Take {
             }
           }
         }
+        yield;
       }
     }
     return most > 3 ? best : null;
@@ -737,6 +760,7 @@ export class Take {
       }
       return;
     }
+    this.plan(2);
     const fine = !this.screen && !e.fined;
     const dt = dtMs * e.rate * (fine ? FINE_RATE : 1);
     e.t = Math.min(e.end + (this.screen ? 0 : 900), e.t + dt);
@@ -986,6 +1010,8 @@ export class Take {
       D.hud.text('credit', D.hud.credit, '');
       D.hud.box.classList.add('is-film');
     }
+    /* all of it cut, and so all who had a hand in it known */
+    this.plan(Infinity);
     const by = [...this.by];
     const names = by.length > 1 ? trf('{0} and {1}', by.slice(0, -1).join(', '), by[by.length - 1]) : by[0];
     this.screen = new FilmScreen(D.env.root || D.root, {

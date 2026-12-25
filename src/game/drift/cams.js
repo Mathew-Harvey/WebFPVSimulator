@@ -55,8 +55,8 @@ export const CAM_NAMES = {
   chase: 'Chase camera', low: 'Low camera', bonnet: 'Bonnet camera', seat: 'Driver\u2019s seat', quad: 'Bot quad camera',
 };
 export const RIG = {
-  chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.72, ease: 7.5 },
-  low: { back: 4.7, up: 0.95, look: 0.9, ahead: 1.6, fov: 64, wide: 15, share: 0.76, ease: 8.5 },
+  chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.96, inside: 0.24, ease: 7.5 },
+  low: { back: 4.7, up: 0.95, look: 0.9, ahead: 1.6, fov: 64, wide: 15, share: 0.96, inside: 0.2, ease: 8.5 },
 };
 
 /* how much further back the lens hangs in a whole slide, m */
@@ -100,6 +100,7 @@ export class Cams {
     this.mid = [0, 0];
     this.ringed = new Float32Array(POSE);
     this.over = 0;
+    this.turn = 0;
     this.shake = 0;
     this.t = 0;
     this.q = null;
@@ -369,9 +370,18 @@ export class Cams {
     C[0] = at[0] + (to2[0] - at[0]) * this.pull + Math.sin(n) * 0.09 * s;
     C[1] = Math.max(this.floor(to2[0], to2[2]) + 0.35, at[1] + (to2[1] - at[1]) * this.pull + this.lift + Math.sin(n * 1.3 + 2) * 0.1 * s);
     C[2] = at[2] + (to2[2] - at[2]) * this.pull + Math.cos(n * 0.9) * 0.09 * s;
-    C[3] = p[0] + cx * ahead;
+    /* It hangs behind where the car is GOING, so that a car forty degrees
+     * round is seen forty degrees round, and looks a little to where the nose
+     * points, which is where the road goes next. */
+    const nose = clamp(wrap(Math.atan2(p[4], p[3]) - this.yaw), -1, 1) * R.inside * this.slide * (1 - calm);
+    this.turn += (nose - this.turn) * (1 - Math.exp(-dt * 5));
+    const lx = p[0] + cx * ahead - C[0];
+    const lz = p[2] + cz * ahead - C[2];
+    const ct = Math.cos(this.turn);
+    const st = Math.sin(this.turn);
+    C[3] = C[0] + lx * ct - lz * st;
     C[4] = p[1] + R.look + 0.3 * this.rise + this.hill * ahead;
-    C[5] = p[2] + cz * ahead;
+    C[5] = C[2] + lx * st + lz * ct;
     this.useQuat = false;
     this.fov = R.fov + R.wide * fast;
     this.roll = clamp(p[6] * 0.35, -0.03, 0.03);

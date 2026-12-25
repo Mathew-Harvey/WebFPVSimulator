@@ -75,6 +75,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-map circle { stroke: var(--k); stroke-width: 2.5; }
 .gt-call { position: absolute; left: 0; right: 0; top: 23%; text-align: center; font: 900 italic clamp(34px, 6vw, 84px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--k); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--k); transform: rotate(-3deg) scale(.7); opacity: 0; }
 .gt-call.on { opacity: 1; transform: rotate(-3deg); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
+@media (min-height: 481px) { .gt-call { top: max(23%, 184px); } }
 .gt-call.is-bad { color: #ff7a62; } .gt-call.is-good { color: var(--mint); }
 /* THE FLAG: a band of ink across the road behind the word, chequered along
  * both edges, in from the left; and for the first three, paper in the air.
@@ -122,6 +123,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-time b { display: block; font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gt-time.is-void b { color: #d9302c; }
 .gt-time span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.gt-time .gt-goal:not(:empty)::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .4em; border: 2px solid var(--k); border-radius: 50%; background: var(--medal, transparent); }
 .gt-tower { position: absolute; left: 24px; top: 170px; width: 216px; background: var(--k); border: 3px solid var(--k); box-shadow: 4px 4px 0 #17131f66; }
 .gt-delta { position: absolute; left: 50%; top: 24px; transform: translateX(-50%) rotate(-2deg); padding: 7px 14px; font: 900 italic 24px/1 var(--ui-font); color: var(--k); background: var(--mint); border: 4px solid var(--k); font-variant-numeric: tabular-nums; }
 .gt-delta.is-slow { background: #ff8d78; }
@@ -143,6 +145,10 @@ body.is-gt .df-hud { display: none !important; }
 .gt-table { margin: 6px 0 4px; font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gt-table div { display: grid; grid-template-columns: 26px 9px 1fr 76px 84px; gap: 9px; align-items: center; height: 22.5px; border-top: 2px solid #17131f22; padding-right: 6px; }
 .gt-table u { align-self: stretch; margin: 3px 0; box-shadow: 0 0 0 1px var(--k); } .gt-table i { font: 900 italic 15px/1 var(--ui-font); text-align: right; } .gt-table b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gt-table span { text-align: right; }
+.gt-rounds { display: flex; gap: 6px; margin-top: 9px; } .gt-rounds div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 5px 4px; border: 2px solid #17131f44; }
+.gt-rounds svg { width: 100%; height: 30px; fill: none; stroke: #17131f66; stroke-width: 7; stroke-linejoin: round; } .gt-rounds b { font: 900 italic 14px/1 var(--ui-font); color: #17131f99; max-width: 100%; text-align: center; }
+.gt-rounds .is-run { border-color: var(--k); } .gt-rounds .is-run svg { stroke: var(--k); } .gt-rounds .is-run b { color: var(--k); } .gt-rounds .is-next { flex-grow: 1.9; background: var(--amber); border-color: var(--k); } .gt-rounds .is-next svg { stroke: var(--k); } .gt-rounds .is-next b { color: var(--k); }
+@media (max-height: 480px) { .gt-rounds svg { height: 22px; } }
 .gt-table .is-me { background: var(--amber); } .gt-table .is-fast span:last-child { color: #7b2fc4; font-weight: 900; }
 .gt-plan { position: absolute; right: 24px; top: 104px; padding: 12px 18px 14px; color: var(--k); background: var(--cream, #fbf3e2); border: 5px solid var(--k); box-shadow: 8px 8px 0 var(--k); transform: rotate(1deg); }
 .gt-plan svg { display: block; width: 264px; height: 172px; overflow: visible; } .gt-plan path { fill: none; stroke-linejoin: round; }
@@ -338,9 +344,10 @@ export class Hud {
     this.timeN = el('b');
     this.posOf = el('span');
     this.timeB = el('span');
+    this.timeC = el('span', 'gt-goal');
     this.delta = el('div', 'gt-delta');
     this.delta.hidden = true;
-    this.time.append(this.timeN, this.posOf, this.timeB);
+    this.time.append(this.timeN, this.posOf, this.timeB, this.timeC);
     this.slip.append(this.pos, this.time);
     this.corner = el('div', 'gt-where');
     this.cornerMs = 0;
@@ -399,6 +406,15 @@ export class Hud {
     if (this.last[key] !== text) {
       this.last[key] = text;
       write(node, text);
+    }
+  }
+
+  /* the time a lap is for, with its medal beside it: { name, colour, t } */
+  goal(q) {
+    if (this.last.goal !== q) {
+      this.last.goal = q;
+      write(this.timeC, q ? `${q.name}: ${fmt(q.t, 1)}` : '');
+      this.timeC.style.setProperty('--medal', q ? q.colour : 'transparent');
     }
   }
 
@@ -772,6 +788,21 @@ export class Hud {
 
 /* How long a lap is, and how many corners there are in it. */
 export const lapLong = (p) => `${p.km < 1 ? `${Math.round(p.km * 100) * 10} m` : `${p.km.toFixed(1)} km`}, ${p.turns} ${p.turns === 1 ? 'corner' : 'corners'}`;
+
+/* The races of a cup, each its circuit from above: the place you came in the
+ * ones that are run, and the one that is next by name. */
+export function roundsOf(cup) {
+  const box = el('div', 'gt-rounds');
+  cup.races.forEach((r, i) => {
+    const p = PLANS[r.id];
+    const d = el('div', i < cup.at ? 'is-run' : (i === cup.at ? 'is-next' : ''));
+    const s = svg('svg', { viewBox: `-8 -8 ${p.w + 16} ${p.h + 16}`, 'aria-hidden': 'true' });
+    s.append(svg('path', { d: p.d }));
+    d.append(s, el('b', '', i < cup.at ? (r.place ? `P${r.place}` : '') : (i === cup.at ? p.name : String(i + 1))));
+    box.append(d);
+  });
+  return box;
+}
 
 /* The circuit that is picked, from above, beside the car in the garage. */
 export class Plan {

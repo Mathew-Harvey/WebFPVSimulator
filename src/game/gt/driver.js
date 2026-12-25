@@ -322,6 +322,7 @@ export class Driver {
     this.formTo = this.rand() * 2 - 1;
     this.formT = 12 + this.rand() * 24;
     this.swing = 0.01;
+    this.keep = 0;
     this.turn = -1;
     this.dived = -1;
     this.pass = 0;
@@ -741,7 +742,9 @@ export class Driver {
       this.formT = 14 + this.rand() * 26;
       this.formTo = this.rand() * 2 - 1;
     }
-    this.form += (this.formTo - this.form) * dt * 0.25;
+    /* (and whose minutes those are: ./race.js, company) */
+    const { keep } = this;
+    this.form += (this.formTo * (1 - Math.abs(keep)) + keep - this.form) * dt * 0.25;
     if (this.lost > 0) {
       this.lost -= dt;
     } else if (turn >= 0 && turn !== this.turn && toCorner < 6 + v * 0.5) {

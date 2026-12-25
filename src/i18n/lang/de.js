@@ -3449,7 +3449,6 @@ export default {
 "j38fai": "Folge, oder bleib hier.",
 "18stqj0": "Der Host wechselt die Karte",
 "gj6ju7": "NACH {0} FOLGEN?",
-"1u3t3bz": "{0} nimmt den Raum dorthin mit. Bleib, und du fliegst hier mit allen weiter, die auch bleiben.",
 "5ebtoe": "Folgen (Y)",
 "12h7nv4": "Folgen",
 "18jczo1": "Bleiben (N)",
@@ -3921,7 +3920,6 @@ export default {
 "1bwehe": "{0} ZIEHT WEITER",
 "1ym8o1a": "Das gibt es in webFPV auf Steam.",
 "xyq7kg": "In deinem Spiel fehlt das.",
-"14c88kp": "Du fliegst hier mit allen weiter, die bleiben.",
 "21pmuo": "{0} startet das nächste.",
 "1u5zkcb": "{0} schnellste Runden",
 "1mxk1dw": "schnellste Runde",
@@ -7452,5 +7450,7 @@ export default {
 "1ahzsu5": "Du hingst ständig im Spiegel",
 "tesy56": "Du warst schnell. Ich schneller",
 "16jw3sz": "Komm mit warmen Reifen wieder",
-"16ufhjm": "Vollgas"
+"16ufhjm": "Vollgas",
+"1g7pxdb": "{0} nimmt den Raum dorthin mit. Bleib, und du machst hier mit allen weiter, die auch bleiben.",
+"z6hgfd": "Du machst hier mit allen weiter, die bleiben."
 };

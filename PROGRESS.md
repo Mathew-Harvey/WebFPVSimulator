@@ -85126,3 +85126,11 @@ film and the game stopped. The page's one is `shooting` now. The forced finish
 in the probe threw before and ran after. Phone upright: GT's five result buttons
 three and two, as drift's (German was cut at both ends). Seen headless at
 390x844 in German and English. Latency: none.
+
+## 2026-12-25 04:20Z: the second person in a GT room; the move card's words (menus)
+
+Two headless pages and a local board: join mid drive, pause, leave, come back
+by code, the host changes track. All held. Mended: the card asking a guest to
+follow said "you keep flying here", in a car room; it says "you carry on here"
+now, in nine languages. Looked at and left: a car that left stays at the foot of
+GT's tower, as a car that stopped does. Latency: none (words).

@@ -286,7 +286,8 @@ export function buildRiders(look, R, low = false, light = {}) {
     /* a flip turns about the middle of rider and bike, and the wheels with
      * it, not about where the tyres touch */
     const flip = rd.flip || 0;
-    E.set(-rd.roll, yaw, rd.pitch + flip, 'YZX');
+    /* (a friend's own roll comes with it in) */
+    E.set(-rd.roll + (rd.rocked ? 0 : bike.springs.rock), yaw, rd.pitch + flip, 'YZX');
     Q.setFromEuler(E);
     const on = flip ? FLIP_AXIS * Math.sin(flip) : 0;
     /* and laid over in the air it goes under the rider, who goes straight on */
@@ -779,6 +780,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   const GQ = new THREE.Quaternion();
   const GN = {};
   const grd = {
+    rocked: true,
     y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, s: -1, d: 0,
   };
   /* Whether somebody in the room is on a bike: the hill is theirs, and the

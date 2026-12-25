@@ -1038,6 +1038,43 @@ for (const id of HILLS_ASKED) {
 }
 {
   /*
+   * NOBODY HOLDS STILL. Seen from behind on the first straight of Sakamichi,
+   * a rider with level feet was a statue on wheels: over any second and a half
+   * of it the bike goes over and back under them, the hips the other way and
+   * the knees give and take, and for eyes in that helmet hardly any of it.
+   */
+  const go = (inside) => {
+    const S = new Shocks();
+    S.inside = inside;
+    const o = {
+      v: 12.5, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: -0.1, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, stunt: 0,
+    };
+    const rows = [];
+    for (let i = 0; i < 720; i += 1) {
+      S.go(1 / 60, o);
+      if (i >= 120) {
+        rows.push([S.rock, S.hipZ, S.chestZ, S.hipY - S.heave]);
+      }
+    }
+    const least = [9, 9, 9, 9];
+    const most = [0, 0, 0, 0];
+    for (let a = 0; a + 90 <= rows.length; a += 15) {
+      for (let k = 0; k < 4; k += 1) {
+        const q = rows.slice(a, a + 90).map((r) => r[k]);
+        const w = Math.max(...q) - Math.min(...q);
+        least[k] = Math.min(least[k], w);
+        most[k] = Math.max(most[k], w);
+      }
+    }
+    return { least, most };
+  };
+  const out = go(false);
+  const eyes = go(true);
+  check('on a straight with level feet they never hold still: the bike works under them, and the hips, the shoulders and the knees with it', out.least[0] > 0.08 && out.least[1] > 0.04 && out.least[2] > 0.02 && out.least[3] > 0.015 && out.most[0] < 0.4 && out.most[1] < 0.3, `${out.least.map((q) => q.toFixed(3)).join(', ')} at the least, ${out.most.map((q) => q.toFixed(3)).join(', ')} at the most`);
+  check('and hardly any of it for eyes that are in that helmet', eyes.most[0] < 0.1, eyes.most[0].toFixed(3));
+}
+{
+  /*
    * A JUMP WITH THE WHOLE BODY. The owner, 2026-12-24: "keep refining the
    * animation and movement". Down on the bike before the lip and up off it,
    * long legs as it leaves, the bike pulled up under them on the way over,

@@ -2278,6 +2278,24 @@ console.log('how it is drawn');
   }
   check('a rival who comes off is seen to', offs > 10 && sawIt > 0.85 * offs, `${sawIt} of ${offs}${missed.length ? `, not ${missed.join(', ')}` : ''}`);
   check('and is seen through what they did before that, barrels and all', shownFor > 5000 && hidden < 0.05 * shownFor && blind.length < 4, `behind water in ${hidden} of ${shownFor} pictures${blind.length ? `, longest ${blind.join(', ')}` : ''}`);
+  {
+    /* THE FIRST PICTURE OF A WAVE IS OF SOMEWHERE ELSE, now and then: a page
+     * still being turned. They came in from two hundred metres off after it,
+     * over a third of a second, behind their own wave (2026-12-25). */
+    const B = makeBreak('heavy', RYUJIN);
+    const people = buildSurfers({ brk: B, spray: null, now: () => 0, eye: null }, true);
+    const S = people.self;
+    let off = 0;
+    for (let i = 0; i < 30; i += 1) {
+      Object.assign(S, { on: true, k: 7, state: 1, x: i ? -99 + i * 0.15 : 96, y: 6, z: 50, vx: 9, vy: 0, vz: 0, fx: 1, fy: 0, fz: 0, nx: 0, ny: 1, nz: 0 });
+      const { x } = S;
+      people.steady(S, 100 + i / 60);
+      off = Math.max(off, Math.abs(S.x - x));
+      if (i === 0) people.frame(100);
+    }
+    people.dispose();
+    check('nobody comes flying in to the start of a wave', off < 0.5, `${off.toFixed(2)} m from where they are at the most`);
+  }
   check('and the deepest of them until the wave shuts on them', deepFor > 250 && deep < 0.4 * deepFor, `behind water in ${deep} of ${deepFor} pictures`);
   check('and whoever is as far in as that lies out from the wall, under its roof', inThere > 250 && inRoof < 0.5 * inThere, `their head in the water in ${inRoof} of ${inThere} pictures`);
   check('and no ski comes for them in the middle of it', offs > 10 && !skied, `${skied} pictures of one`);

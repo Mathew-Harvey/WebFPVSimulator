@@ -50,6 +50,7 @@ import {
 } from './bot.js';
 import { Mirror } from './mirror.js';
 import { MANNERS, Wits, mannered } from './wits.js';
+import { Banter } from './banter.js';
 import {
   CABINET, Help, cabinetPull, eased, rimAsks, stopAt,
 } from './help.js';
@@ -188,6 +189,9 @@ const SAID = {
   e82: 'Short and light. Quick to swap sides.',
   v8: 'Big, heavy and no turbo. It pulls the moment you ask.',
 };
+
+/* What of a judge's a rival has something to say about (./banter.js). */
+const YOURS = ['spin', 'off', 'hit', 'bang'];
 
 const MODES = [
   ['run', 'Judged run', 'Line, angle and style, out of 100'],
@@ -1577,7 +1581,10 @@ export class Drive {
     if (duel) {
       H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
       H.gapBar.hidden = false;
+      this.banter = this.banter || new Banter();
+      this.banter.start(MANNERS[this.manner].id);
     }
+    H.says('');
     H.tip.textContent = duel
       ? `${tr(this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')}\n${tr(MANNERS[this.manner].says)}`
       : this.tip();
@@ -3332,16 +3339,32 @@ export class Drive {
   heardJudge() {
     const J = this.me.judge;
     const S = this.sound;
+    const B = this.mode === 'battle' ? this.banter : null;
     for (const e of J.events) {
+      if (B && YOURS.includes(e.kind)) {
+        B.hear('yours');
+      } else if (B && ((e.kind === 'clip' && e.q > 0.9) || (e.kind === 'bank' && e.n > 2500))) {
+        B.hear('wow');
+      }
       switch (e.kind) {
-        case 'link':
+        case 'start':
+          this.swungN = 0;
+          break;
+        case 'link': {
           if (e.free && this.prefs.swung < 2) {
             this.prefs.swung = 2;
             write(PREFS, this.prefs);
           }
-          this.say(e.free ? 'Side to side!' : e.n > 2 ? `Link x${e.n}` : 'Linked!', '', '', 700);
+          /* swung down a straight it is counted, on the first and every third:
+           * it was a dozen of the same three words in half a minute */
+          this.swungN = e.free ? (this.swungN || 0) + 1 : 0;
+          const n = e.free ? this.swungN : e.n;
+          if (!e.free || n === 1 || n % 3 === 0) {
+            this.say(e.free && n === 1 ? 'Side to side!' : n > 2 ? `Link x${n}` : 'Linked!', '', '', 700);
+          }
           S && S.event('link');
           break;
+        }
         case 'clip':
           if (this.hud) {
             this.hud.mark(e.i, e.q);
@@ -3788,6 +3811,9 @@ export class Drive {
       }
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
       H.text('vsLine', H.vsLine, this.apart === undefined ? '' : (this.passed && !this.leading ? 'Drop back behind them' : `${Math.round(this.apart)} m ${this.leading ? (this.passed ? 'ahead' : 'behind you') : 'ahead'}`));
+      if (this.state === 'run' && this.countSaid === 0) {
+        H.says(this.banter.frame(ms, this.leading, near, this.passed ? 0 : this.apart || 0, this.bot.wits.slips));
+      }
     } else if (this.mate && this.state === 'run') {
       const near = clamp(1 - (this.lead.gap - 0.9) / 8, 0, 1);
       this.mateMs = 1200;

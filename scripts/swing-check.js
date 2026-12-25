@@ -28,6 +28,7 @@
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { at, find, room, wrapS } from '../src/game/drift/course.js';
+import { Banter, SAID } from '../src/game/drift/banter.js';
 import { DriftBot, planOf } from '../src/game/drift/bot.js';
 import { Help, eased } from '../src/game/drift/help.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
@@ -200,6 +201,62 @@ function round(C, id) {
   return C.corners.filter((c) => c.fast).map((c) => got.get(c) || { a: 0, v: 0 });
 }
 
+/*
+ * A LAP BY SOMEBODY WHO ONLY TOUCHES THE KEY: a quarter of it, for each bend and
+ * nothing more, on Assisted. How far round the car was in each bend, rad. With
+ * `against`, halfway round a bend of any length they steer the other way for a
+ * second and more, as everybody does who sees the nose point at the inside: how far round
+ * it still is at the end of that, for each time.
+ */
+function leaning(C, id, against) {
+  const car = new CarModel(DRIFT_CARS[id], { ground: tyreGround() });
+  car.auto = true;
+  if (car.world.ground.forget) {
+    car.world.ground.forget();
+  }
+  car.reset(at(C, C.startS, 0, {}));
+  const help = new Help(C);
+  const on = { i: -1, s: 0, d: 0 };
+  const got = new Map();
+  const kept = [];
+  const ask = {
+    throttle: 1, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+  };
+  let input = ask;
+  let gone = 0;
+  let other = 0;
+  let last = null;
+  for (let n = 0; n < 480 * 200 && gone < C.runLength - 10; n += 1) {
+    if (n % 2 === 0) {
+      const dt = CAR_STEP * 2;
+      find(C, car.x, car.z, on);
+      const c = C.corners.find((q) => wrapS(C, on.s - q.s0 + 12) < q.length + 12);
+      let to = c ? 0.25 * c.dir : 0;
+      if (c) {
+        got.set(c, Math.max(got.get(c) || 0, -car.slip * c.dir));
+        if (against && c !== last && c.length > 45 && wrapS(C, on.s - c.s0) < c.length && wrapS(C, on.s - c.s0) > c.length * 0.35 && -car.slip * c.dir > 0.4) {
+          last = c;
+          other = 1.3;
+        }
+      }
+      if (other > 0) {
+        other -= dt;
+        to = -last.dir * 0.8;
+        if (other <= 0) {
+          kept.push(-car.slip * last.dir);
+        }
+      }
+      ask.steer += clamp(to - ask.steer, -6 * dt, 6 * dt);
+      input = help.step(dt, car, ask);
+    }
+    car.step(CAR_STEP, input);
+    gone += car.speed * CAR_STEP;
+  }
+  return against ? kept : [...got.values()];
+}
+
+const leant = [];
+const stood = [];
 const all = [];
 const boxes = [];
 const fast = {};
@@ -226,6 +283,8 @@ for (const id of ['drclay', 'drharbor', 'drfuta', 'drmomi', 'drtoge']) {
   if (id === 'drtoge') {
     continue;
   }
+  leant.push(...leaning(C, 'r32', false));
+  stood.push(...leaning(C, 'e82', true));
   const s0 = straight(C);
   for (let q = 0; q < 60; q += 1) {
     all.push(one(C, s0, Object.keys(DRIFT_CARS)[q % 3]));
@@ -251,6 +310,36 @@ say(share > 0.7, `somebody who only steers for them on Assisted gets over ${(100
 for (const [id, want] of [['drclay', 4], ['drfuta', 1], ['drtoge', 3]]) {
   const F = fast[id];
   say(F.length >= want && F.every((q) => q.a > 0.2 && q.v > 23), `the fast bends of ${id} are bends, and a rival is sideways in each: ${F.map((q) => `${Math.round(q.a * 57.3)} degrees, up to ${Math.round(q.v * 3.6)} km/h`).join('; ')}`);
+}
+const mid = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] * 57.3;
+say(mid(leant) > 28 && leant.filter((a) => a > 0.35).length > 0.75 * leant.length, `somebody who only touches the key is sideways in most bends: ${mid(leant).toFixed(0)} degrees in the middle one of ${leant.length}, ${Math.round((100 * leant.filter((a) => a > 0.35).length) / leant.length)} in a hundred past twenty`);
+say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length, `and a second of the other way is not the end of a slide: ${stood.filter((a) => a > 0.2).length} of ${stood.length} still there`);
+
+/* what a rival says (../src/game/drift/banter.js): seldom, never twice, and
+ * about what has happened */
+{
+  const B = new Banter('late');
+  const heard = [];
+  let was = '';
+  const run1 = (ms, ...a) => {
+    for (let t = 0; t < ms; t += 16) {
+      const l = B.frame(16, ...a);
+      if (l && l !== was) {
+        heard.push(l);
+      }
+      was = l;
+    }
+  };
+  run1(3000, true, 1, 1, 0);
+  const early = heard.length;
+  run1(20000, true, 0.9, 1, 0);
+  run1(2000, true, 0.2, 9, 1);
+  B.hear('yours');
+  run1(9000, true, 0.2, 9, 1);
+  run1(9000, true, 0, 40, 1);
+  run1(9000, true, 0, 40, 1);
+  say(early === 0 && heard.join() === 'Boo!,Too late, even for me.,I will get you in the next bend!', `a rival talks, each thing once and with a rest between: ${heard.join(' ')}`);
+  say(SAID.length === 24 && new Set(SAID).size === 24 && SAID.every((l) => l.length < 36), 'and every line is short enough to read at speed');
 }
 console.log(`\n${run - bad} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

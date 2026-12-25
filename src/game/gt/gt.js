@@ -267,6 +267,48 @@ const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 /* a car's middle, m over the road it stands on */
 const MIDDLE = 0.42;
 
+/*
+ * A RACE NOBODY SEES, run while its car is still being chosen.
+ *
+ * The browser makes a function quick by watching it run, and throws that away
+ * the first time it meets something new: a wheel that slides, a car alongside,
+ * a corner. All of that is new in the seconds after the lights go out, which
+ * is when a late frame is felt the most: the first race on a page took three
+ * times the time of the second for its first ten seconds, with one frame of
+ * eleven thousandths of a second in it. So the first race is this one. It is
+ * worked a few thousandths of a second at a time, it is nobody's, and what it
+ * does is seen by nothing: a race made after it runs as it would have.
+ *
+ * Says true while there is more of it to do.
+ */
+const TRIED = { race: null, n: 0 };
+const TRY_STEPS = 900;
+
+export function rehearse(ms) {
+  const T = TRIED;
+  if (T.n >= TRY_STEPS) {
+    return false;
+  }
+  if (!T.race) {
+    T.race = new Race({
+      laps: 3, bots: 11, level: 5, seed: 1, goIn: 0.3, wear: true, player: { slot: 11 },
+    });
+    T.hands = {
+      throttle: 0.2, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+    };
+    return true;
+  }
+  const till = performance.now() + ms;
+  do {
+    T.race.step(1 / 60, T.hands);
+    T.n += 1;
+  } while (T.n < TRY_STEPS && performance.now() < till);
+  if (T.n >= TRY_STEPS) {
+    T.race = null;
+  }
+  return T.n < TRY_STEPS;
+}
+
 export class GtGame {
   constructor(dh, root, env = {}) {
     this.dh = dh;
@@ -1197,6 +1239,10 @@ export class GtGame {
     this.wornSaid = false;
     this.habits = new Set();
     this.habitAt = 0;
+    this.trendAt = -1;
+    this.trend = null;
+    this.news = '';
+    this.setTill = 0;
     this.steerSaid = false;
     this.wheel = new Wheel();
     this.nowhere = new Nowhere();
@@ -1349,6 +1395,22 @@ export class GtGame {
       q[id] = id === 'tc' ? clamp(q.tc + d, 0, TC_MOST) : clamp(q.bias + d, -BIAS_MOST, BIAS_MOST);
     }
     this.prefs.sets[this.prefs.car] = q;
+    /* and it comes up on the dash, as it does in the real ones */
+    this.setNow = id;
+    this.setTill = performance.now() + 1700;
+  }
+
+  /* What the dash shows of the one just turned: its short name and where it is. */
+  get dashSet() {
+    if (!(performance.now() < this.setTill)) {
+      return null;
+    }
+    const q = this.set;
+    const id = this.setNow;
+    if (id === 'bias') {
+      return ['BB', String(Math.round((GT3_CARS[this.prefs.car].bias * 100) + q.bias))];
+    }
+    return id === 'tc' ? ['TC', String(q.tc)] : ['ABS', q.abs ? '1' : '0'];
   }
 
   setSaid(id) {
@@ -2691,7 +2753,9 @@ export class GtGame {
       ];
     }
     /* (one that says true has more of it to do) */
-    if (this.toMake.length && !this.toMake[0]()) {
+    if (!this.toMake.length) {
+      rehearse(3);
+    } else if (!this.toMake[0]()) {
       this.toMake.shift();
     }
   }
@@ -3146,6 +3210,7 @@ export class GtGame {
       D.place = !c || this.race.practice ? '' : `P${c.place}`;
       D.lap = !c || this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
       D.said = '';
+      D.set = this.dashSet;
       this.cockpit.set(m.steerAt, D, performance.now());
       this.cockpit.behind(b, this.cars.bikes);
     }
@@ -3771,7 +3836,7 @@ export class GtGame {
         gap = signed(q.time + q.penalty - c.time - c.penalty, 1);
       } else if (q !== c && R.phase !== 'grid') {
         const laps = Math.trunc((q.dist - c.dist) / L);
-        gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(q.done ? R.gapOf(c, q) : rows[i], 1);
+        gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(q.done ? R.gapOf(c, q) : rows[i], 1).replace('-0.0', '0.0').replace('+0.0', '0.0');
       }
       H.row(i, n + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
     }
@@ -3788,6 +3853,7 @@ export class GtGame {
     if (R.practice || c.done || R.clock < 25 || c.lap < 1) {
       return;
     }
+    this.trends(c, list[i - 1], list[i + 1], now);
     const near = (q, ahead) => (q && q.bot && !q.done && Math.abs(R.gapOf(c, q)) < (ahead ? 0.9 : 0.6) ? q : null);
     const a = near(list[i - 1], true);
     const b = near(list[i + 1], false);
@@ -3805,6 +3871,34 @@ export class GtGame {
         this.hud.tell(said, 3600);
         return;
       }
+    }
+    if (this.news && now < this.newsTill) {
+      this.hud.tell(this.news, 3000);
+      this.news = '';
+    }
+  }
+
+  /* AND HOW IT IS GOING. The gaps are in the running order, and which way they
+   * are going is not: at each timing line the car in front and the one behind
+   * are looked at against the last one, and a gap that is closing is said, on
+   * the next straight. A part of a lap that shut a third of a second or more. */
+  trends(c, a, b, now) {
+    const at = c.lap * 4 + c.sector;
+    if (at === this.trendAt) {
+      return;
+    }
+    this.trendAt = at;
+    const was = this.trend || [];
+    const look = (q) => (q && !q.done ? { q, g: Math.abs(this.race.gapOf(c, q)) } : null);
+    this.trend = [look(a), look(b)];
+    const [to, by] = this.trend.map((e, k) => (e && was[k] && was[k].q === e.q && was[k].g - e.g >= 0.3 ? e : null));
+    this.newsTill = now + 14000;
+    if (by && by.g > 0.5 && by.g < 2.5) {
+      this.news = `${by.q.name} is catching you: ${by.g.toFixed(1)} s behind`;
+    } else if (to && to.g > 0.8 && to.g < 9) {
+      this.news = `Catching ${to.q.name}: ${to.g.toFixed(1)} s to go`;
+    } else {
+      this.news = '';
     }
   }
 

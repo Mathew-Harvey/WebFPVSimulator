@@ -85551,6 +85551,25 @@ Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots ke
 
 Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on 360x640 in German, Russian and English. Latency: none (words and CSS).
 
+## 2026-12-25 06:12Z, drift: round eight, sideways for whoever only touches the key
+
+WHAT WAS WRONG. Assisted says "Hold the gas and steer into the bend". Measured (somebody new on keys, seven tracks, two cars, every bend): the middle bend was slid at twenty degrees, Copper Hollow's at fifteen, and between one and eighteen seconds in a hundred were sideways. Only whoever held the key right over had a drift. Two reasons, both in the help.
+
+- The slide it starts from was 26 degrees and 18 in a small bend (HELPER in bot.js), and holding the key over added nine tenths (FULLER). It starts from forty in every bend now (`least: 1`) and the key adds a quarter, so the MOST there is of it is what it was, and what a key held down is worth.
+- The other way, held for half a second, was read as the end of the slide. It is what everybody does when the nose points at the inside. While the bend goes on it is TRIM shallower, till it has been held for ENDS.
+
+WHAT WENT WRONG ON THE WAY. The first full check:drive had nine failures: eight at Mount Banksia, whose walls stand at the road's edge, so by a wall the slide is WALLED shallower and not only the key's part of it; and one in the V8 at Kirigaoka, thrown in late out of the bend before and off the outside. Its first mend (hung out less) did nothing, because a slide cannot be steered back that has hardly begun: with little angle on and going out over the edge it is steered like a car (LATE).
+
+One page check drove three laps of the Drift Matsuri with the help and stopped waiting for the finish at 7,000 pictures; the lap is 1% longer sideways (7,034 pictures before, 7,103 now, timed on both trees), and it waits for 8,000. What it asks of the run is as it was.
+
+BANTER (banter.js, new): in a battle the rival talks, off their card. Six things to talk about for each of the four manners, once each, seven seconds between them at the least. It reads what is there already (how near, how far, the judge's events, how many mistakes their wits have made) and nothing reads it.
+
+ALSO: a swing down a straight is said once and then counted by threes.
+
+CHECKS: check:drive whole, no failures. check:swing has four more, and the two about the help were run on the tree before this and fail there (25 degrees and 6 of 20 slides still there, against 32 and 21 of 21). minigames-check drive, drivetouch, together-shots --only=drive, ride-monkey --end=1 --map=drhoshi: see the hand over. verify was not run: no quad physics in this.
+
+LATENCY: none to measure. The help does a dozen more sums a step for the one car, the balloon is a line of text written when it changes. No draw, no download but one small file.
+
 ### 2026-12-25 05:55Z, release: the filming display in the games' own paper
 
 A walk round all four games as the quad found the one display that had been left behind. The two tags for what a shot is
@@ -85630,3 +85649,66 @@ Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russ
 - GT's "Grid" row read "Raster" in German (the builder's snapping grid): it is "Starting grid" now, with its own words.
 
 Checked: lint:i18n, minigames-check gt. Latency: none.
+
+## 2026-12-25: a heat on a pad, and a first flight with the surfers
+
+A heat was played with a pad's sticks and triggers and nothing else, and a
+filming round flown by somebody who only pushes the throttle.
+
+- At the end of a barrel two tips took turns, three in a tenth of a second,
+  because the time to go was asked for at one number (0.3) in both
+  directions. Once it is time to go it is, till there is time to spare
+  (`ending`), and a tip that came up is up for nine tenths of a second.
+- "You need 0.3 to lead" stood under a table that had the player first: the
+  others go before them on each wave. It says who: "Noa leads. You need 0.3".
+- Filming alone, a sea and a hillside were told to film the battles in the
+  zones. They say their own words now (bikes too, by the same line).
+- First of one is no place: "Your place" is up only with somebody else there.
+- The arrow to a surfer out of the picture says how far, by fives.
+- A long name beside an arrow left its end behind on the glass (the patch that
+  was wiped was 88 wide whatever the words were).
+
+Latency: nothing in the flight loop. The arrow's words are put together when
+the number changes, and not each frame.
+Checked: minigames-check surffilm with three new checks in it.
+
+## 2026-12-25: under the water with your own two hands, a lens that keeps its head up, and rivals worth racing
+
+Three pieces of the surf games, from the fourth list of the day.
+
+**The moment a wipeout goes under.** The lens followed the surfer down and for a third of a second the lower half of the picture was the sea from below, which is nothing at all. It now rides on top of what they go through, heaps of white water included, until the cut. The first mend put it there at once and threw it 3.4 m between two pictures, which check:surf caught; it is eased at 20 m/s now and the worst is 1.4 m. The new check counts the pictures with the lens in or skimming the water: 303 of 2461 before, 130 now.
+
+**Held down.** It was bubbles and murk. Now it is bubbles, murk, your own two hands reaching, the leash, and your board at the other end of it, in the colours your surfer has on, drawn by `SELF` in `src/render/splash.js` inside the one full screen draw that was already there. The look goes from the tumble to the board, or to the light if the leash broke. Somebody who has asked for less movement keeps a still view. Backticks in a comment inside the GLSL ended the string and took the page down; there are none now.
+
+**The other three.** The release run watched a heat where the rivals' waves came to 0.2, 0.2, 0.3, 0.6 and 0.7. Over 126 heats at nine spots beside a player worth three a wave, 30% of rival waves on Heavy were under 1.5, 12% of them ridden to the end. A rival now goes again, unseen, at a wave that came to less than somebody that good would have made of it, up to five times, and one in six stands however it went. The marks are still the panel's for a ride that was ridden. Now it is 15%, and 8% ridden to the end; beside five and seven a wave it is 2% and none. `RIVALS` came down a little (0.77, 0.91, 1.04) because fewer noughts made them harder to beat.
+
+| Player, a wave | Player wins, before | now | The last wave changes who leads, before | now |
+|---|---|---|---|---|
+| 3, Heavy | 52% | 48% | 31% | 30% |
+| 5, Heavy | 61% | 68% | 40% | 40% |
+| 7, Heavy | 52% | 68% | 44% | 53% |
+| 5, Giant | 61% | 59% | 42% | 37% |
+| 7, Giant | 53% | 51% | 40% | 45% |
+
+126 heats each, 180 for Giant before, so a figure is good to about nine points. Rivals a twentieth better took 7 on Heavy from 68% to 48% and 7 on Giant from 51% to 38%, so they were left. Still weak: Cannon Reef and Motu Mana beside a player of three, where a wave ridden to the end is worth under 1.5 one time in three and one in seven.
+
+Also: the lens inside the barrel for the manga page is tighter, so the surfer is not a speck in the main picture.
+
+**What went wrong.** The new check that you look for your board failed on the good tree, 25 of 1397: the check's own rig runs with less movement asked for, in which nobody looks about. It lets them now while they are under, and it is 1335 of 1397. The three new checks fail on the tree before this (31%, 303, none).
+
+**Latency.** No draw, no pass and no shader compile added while riding. The under water program is longer on the surf maps and runs only while you are held under, a second a wipeout. The rivals' extra goes come out of the same slice of a frame the working out already had, so it takes more frames, not longer ones. Proxies, no GPU here.
+
+**Checks.** check:surf 151 of 151; minigames-check surf, surffilm and surftouch; ride-monkey on surf; lint:frame, preload, boot and i18n. Not run: `npm run verify`, nothing here touches the plant. Not flown.
+
+## 2026-12-25: a film closed from a pad at its end stopped the game
+
+- Walking the results with a pad: B on the "Cut!" card of the bikes' or the surf's film, or of drift's, put up "The game stopped. Something in it broke". The press is heard inside the film screen's own frame, which takes the screen down, and the line after it asked that screen whether the film had run out. All three ask whether it is still there first. GT and the reel were never in it.
+- Escape, the mouse and touch were never affected: they are not heard inside that frame.
+
+Checked: minigames-check --only=film, with a new step that lets a ride's film run out and closes it from the pad; a throwaway that does the same in all four games. Latency: none.
+
+## 2026-12-25: drift's battle lines and GT's two gap notes in nine languages
+
+- Added ahead of their code joining: the 24 short lines drift's four rivals say in a battle, each kept in its character, and GT's "Catching {0}" and "{0} is catching you".
+
+Checked: lint:i18n (7537 strings, 663 patterns); the two GT patterns and two of the battle lines looked up in German, Japanese, Russian and Chinese. Not read by a native speaker. Latency: none.

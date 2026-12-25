@@ -88451,3 +88451,34 @@ ridewords failed on the joined build at 667 by 375 (Momijisawa Circuit): the
 set up page rule for 661 to 700 wide (6f2cf2d4) set 11.5px over the bikes' 10.5px
 on the same button. Now 11px, a shade tighter. ridewords and words pass. CSS
 only, no latency change.
+
+### A gap fallen short of, and the helmet at a narrow alley (2026-12-25, whole runs, seeds 81 to 107)
+
+New riders over the ten tracks found two faults that the first thirty odd had not.
+
+**Lifted out of a gap.** A rider who came to the waterfall on Raijin Ridge at 6.8 m/s fell all the way into it, and
+on its floor, a metre short of the far wall, was put up on the landing seven metres above with the word for a hand
+short. That rule (2026-12-23, "Cased it", a knock and not a crash) asked how far off the edge was and never how far
+up, so on every deep gap it only ever happened on the floor: 2.3 to 12.8 metres of lift on the two drawn tracks. It
+now asks both. Wheels less than 1.3 m under the edge are knocked and ride on, which includes meeting the face that
+near the top (that used to be a crash), and anything deeper is a crash. My first go took the rule off the floor of a
+gap altogether, and the weaving rider on Assisted came off twice at Timber Hollow, whose gaps are shallow: kept there.
+`ride-check` has a new line for each track with gaps: every gap, 57 speeds, both modes, and no step up over 1.4 m. On the
+code before it Raijin Ridge fails that with 6.75 m. All ten tracks pass the riding check, and the marks and medals of the
+eight real tracks come out the same with it and without. The filmed riders are recordings and are as they were.
+
+**The helmet view into a narrow alley.** Ridden wide out of a corner into a street a metre narrower, the eye came in
+over the trail and then jumped 0.9 m back over the bike in one picture. It was held to the trail by the model's place,
+which is put inside the narrow street at once, and not by where the bike is drawn, which is paid over a fifth of a
+second. It goes by the drawn place now, and comes in at a steady 8 m/s and not a third of the way in the first
+picture. `rideedges` rides both sides into the alley: at most 0.28 m a picture.
+
+**One finding was the check's own.** "Harbour stairs +8.79" was said to lie over "Finish!". In the picture they are well
+apart: the check took the whole row that a second line has to itself for the width of the letters. It measures the
+letters now.
+
+What else went wrong: ten thousand browser profiles left in /tmp by three days of my own checks filled the disk and
+failed four rides that had nothing wrong with them. They were ridden again and passed.
+
+Latency: no change. A search of the gaps (seven at the most) on the one step that a wheel comes down, and nothing in
+the frame.

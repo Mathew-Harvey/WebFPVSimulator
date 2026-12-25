@@ -139,11 +139,18 @@ export function judge(ev, mem) {
     if (ev.medal === 3) {
       u('GT_GOLD_LAP');
     }
+  } else if (ev.game === 'car' && ev.kind === 'pole') {
+    if (ev.cars >= 4) {
+      u('GT_POLE');
+    }
   } else if (ev.game === 'car' && ev.kind === 'race' && !ev.practice) {
     done('car');
     u('GT_FINISH');
     if (ev.cars >= 4 && ev.place >= 1 && ev.place <= 3) {
       u('GT_PODIUM');
+    }
+    if (ev.nose) {
+      u('GT_NOSE');
     }
     if (ev.cars >= 3 && ev.place === 1) {
       u('GT_WIN');

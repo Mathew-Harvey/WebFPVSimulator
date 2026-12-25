@@ -87612,6 +87612,39 @@ Latency: none in a run and none on the input path. On the results page, for fift
 first three: two more bikes and the steps, and a picture of half the usual size for each number, made then. One number of
 the rig more to blend a rider by, nought in a run. Three lines more in `minigames-check --only=rideday`.
 
+## 2026-12-25, surfing round fourteen: filming the giant ones
+
+Filmed with a quad on Ryujin Point and Forte Grande at Giant, as somebody who picks it on the page and presses Film it.
+
+- NOBODY WAS SURFING, for the whole round. The rides of a size of wave are worked out a little a frame while its page
+  stands, and only there: whoever left inside a second took a sea with no rides in it. What is left is now learnt as
+  the page shuts (`learnRest` in surfers.js), six milliseconds at a go behind the count in, half a second in all.
+- A LIP IN THE WAY WAS LOOKED THROUGH, so a picture of nothing but the outside of a barrel made 455 points in four
+  seconds, "In the barrel" and all. `sees` in wave.js asks for the head or the hips with no water between, but for the
+  last stride. From beside a surfer it sees them 3865 times in 3872, as before; through the roof of a barrel 1 in 877.
+- What went wrong: I called a `clamp` build.js does not have. The node try had handed it one, so only the page knew,
+  and it stood still with no word of why. The check imports the real one now.
+
+Two new checks. Latency: the look through the water is asked ten times a second while filming, as it was, and stops at
+the first water it meets; a second line of it only when the first is shut. Nothing in the input path or drawn.
+
+Against last night's version (c0390f3d0), counted on the page over a bot's ride at Ryujin Point: 35.3 draws a frame on
+Low for 36.5, 39.2 for 40.8 on Medium, 49.2 for 50.8 on High; 69.3 thousand triangles for 69.5, 193.5 for 197.3 and
+194.8 for 198.5. Script a frame on Low the same (0.047 ms, three runs each, taken in turn), style half (0.027 for
+0.055 ms). Proxies: there is no GPU here.
+
+## 2026-12-25, the four results pages alike on a phone, and seconds in the player's language
+
+Walked all four games by touch at 844x390, 667x375 and 390x844. Drift's and the surf's results had seven buttons on one
+line where GT and the bikes put another go and Film it over the rest; at 381 px of height or more all four do that now
+(below it, drift and surf keep one line, or their advice and goals go under the buttons). Surf's goals close up there.
+A check in surftouch holds it: it failed on the old sheet (another go 104 wide) and passes. The downhill "s to Bronze"
+line and the manga pages built "1.2 s" and "km/h" inside longer strings, which the catalogue never saw: they are said
+through it now.
+
+Checks: minigames-check --only=surftouch and fit passed; ride-check --only=dhsteps 122/0; lint:i18n ok; lint:preload
+ok. Looked at all four results in Russian at 844x390. Latency: none.
+
 ## 2026-12-25 14:29Z, drift, round 37: a controller unplugged
 
 A lead pulled out or a flat battery in the middle of a run left the car rolling on with nobody's hands on it. It waits
@@ -87656,3 +87689,108 @@ Checked: a new check in drivecircuit with real keys, for the form's button and P
 They discard a form they have opened themselves now (`scripts/ride-monkey.js`): Escape keeping it is meant.
 
 Latency: nothing a frame.
+
+## 2026-12-25, bikes: Christmas Day round 24, the light
+
+**Every track had one hour of the day.** The set up page has a row for it now, as the circuits' has: midday, overcast,
+dusk and night, and the hour the track was made in, which is what is picked unless somebody turns it. After sunset every
+rider has a lamp on the bars and the windows of Sakamichi are lit. Filming a rider from here keeps the light that was
+picked, a race day and a film of your run are in it too, and leaving puts the track's own back.
+
+It is the circuits' own code (`src/maps/gtring/hours.js`): the sun is moved, the numbers the shaders have already are
+turned, and what stands still is drawn into the far shadow map again, 2 to 5 ms of script when the row is turned.
+`src/maps/downhill/hours.js` is what a hill has besides: trees, whose light is summed at their corners and was read once
+(`relight` in `foliage.js`), the painted range, the puddles and the dust. A hill is red earth and leaves already, so its
+dusk is paler than a circuit's, and its night is the drift road's full moon, so the wood stands up out of the dark.
+`hoursOf` takes two things more, `made` and `inside`; a circuit gives neither and is as it was.
+
+Not every hour on every track: one whose own is midday has no other midday, and Plan du Loup, where it rains, is never in
+the sun.
+
+A full moon with grey seas stands where the moonlight comes from, over a sky of drawn stars. Making it showed that turning
+the hour painted the sky over the sun and nobody put it back, on the circuits as well: with midday or dusk picked, or the
+circuit's own hour picked again, there was light and no sun. `disc` in `hours.js` says what is seen: the sun, the moon,
+or nothing under cloud, a stadium's lights, and at night on the circuits, which are as they were.
+
+What went wrong: at first the trees were lit as at noon in the middle of the night. The lamp was turned with the bike, so
+laid over in a bend it lit the bank and left the trail dark: it is level now and looks a little round the bend, as a
+rider does. And in the helmet the ground nearer than two metres was cut out of the beam along a straight line, which in a
+car is the dashboard.
+
+Latency: none unless it is picked, and nothing by day whichever is: the same draws, the same shaders, 0.05 thousandths of
+a millisecond a frame to see that there is no lamp. Dusk and night add the circuits' beam to one pass a pixel, three lamps
+on Medium and two on Low, and half a thousandth of a millisecond of script. That is a rise for whoever picks them, the
+same the circuits have; it is off until then. Counted and timed here, never on a card. The stars are in the sky's
+pixels and at night only. Three new checks in `minigames-check --only=ride`.
+
+**A controller that goes flat** in the middle of a run left the bike to itself. The run pauses now, as the GT race does,
+and says that the keys ride when it goes on; in a room, which waits for nobody, it is only said. It is `pulled` in
+`src/input/bodyhands.js`, which the surf's hands are too. Four lines in `minigames-check --only=ride`.
+
+## 2026-12-25, the film screen's camera button, and the bikes' lamp line
+
+The film's camera button showed only the camera's name by the clock ("The broadcast"), which did not say it was a
+button that changes the camera. A small "Camera" stands by it now, left off small screens. The bikes' new set up line
+"With a lamp on your bars." is in the nine languages.
+
+Checks: minigames-check --only=film passed; lint:i18n ok. Latency: none.
+
+And from GT's note of the same day: a pad, joystick or radio that goes away in the middle of a wave (a lead pulled out,
+a battery run down) stops it, as Esc does, and once it goes on the page says "Controller unplugged. The keys surf now"
+and the lesson asks for keys. A room waits for nobody and is only told. Half a second away counts, a blink does not.
+Played on the page with a pad taken away and put back; two new checks. Latency: a comparison of two strings a frame.
+
+## 2026-12-25, a whole invite link pasted into a code box
+
+A friend's link pasted into Friend's code (a track page) or either room code box was cut at seven letters to
+"https:/". The code out of the link goes in instead. A check in the tracks scene pastes one.
+
+Checks: minigames-check --only=tracks passed; check:rooms 238 passed, 0 failed; lint:preload ok. Latency: none.
+
+## 2026-12-25, GT's garage and achievement words
+
+"Rear wing" and its line, "Pole Position", "By a Nose" and the reworded No Aids line are in the nine languages.
+lint:i18n ok (7757). Latency: none.
+
+## 2026-12-25, the next track arrives on a game's page
+
+Moving along a game's tracks, the big picture and the track's name were simply there the next instant, a cut where the rest
+of the menus move. The picture now settles in as it loads and the name slides to its place (220 and 200 ms,
+transform and opacity only, none under reduced motion, none for the first, which comes with the page).
+Checks: minigames-check tracks all passed, with a line for it. Latency: none in flight, a menu only.
+
+## 2026-12-25, bikes: Christmas Day round 25, what there is on a hill at night
+
+The night was dark and empty. `src/maps/downhill/night.js` puts three things in it, at dusk and after:
+
+- **Flares** in the grass at the crowd's feet, one to a group, 40 to 60 a track, with a red light on the ground round
+  them that is never quite still. The rows of red say where the track goes next, which is what they are for on a real one.
+- **Fireflies** over the grass beside the track, in places, coming and going. None in the town.
+- **Fireworks** over the finish for whoever comes over the line, with the paper off the arch, and for a podium: nine
+  shells, some ahead of the rider and some behind the crowd for the film that looks back, and each is heard.
+
+What went wrong: the first shells went off so high that nobody riding could see them; `pointAt` gives no height, and
+the fireworks stood nowhere at all until that was looked for; and on Kaiserhang the light on the ground at dusk was cut
+into squares, because a tree's shadow came from further off than the near map looks. The hills' dusk has the sun at 24
+degrees now, which is what Kaiserhang was made with.
+
+Latency: nothing by day, where it is neither made nor drawn. At dusk and night it is three draws, a fourth for nine
+seconds at the finish, all worked out on the card from a clock, nothing sent and nothing made in a run: it is built on the
+set up page when the light is turned, 15 to 25 ms once. For whoever picks it, and off until then. A check in
+`minigames-check --only=ride`.
+
+**A hill had no sound of its own.** With nobody riding there was the crowd and nothing else, and at Plan du Loup it
+rained in silence. `src/game/rideplace.js`: a bush warbler in the town, finches and cow bells on the high meadows, a
+cuckoo at Pic de l'Ours and Mont Renard, the bird with two notes in the American woods, rain on the leaves where it
+rains, and at night crickets and an owl. Loudest on the set up page and at the gate, back a little in the air and in a
+slow corner, and under the wind at speed. It is worked out and not a file: nothing to fetch, twenty seconds made a bird
+at a time while the set up page is up (40 to 90 ms in all, 5 to 20 at once), and then one buffer going round and one
+level sent with the others. Only for whoever rides: from a quad the motors have it. Looked at as spectrograms and
+measured in `check:bikesound`, three lines; nobody has listened to it.
+
+**A rider who came at the lens at night had no lamp.** Watching films of runs at dusk and at night: the beam was on the
+ground in front of the bike and there was nothing it came from. Now it is seen from in front, a light coming down
+through the trees before there is a bike to see, as bright as it is looked into and not there from behind, so whoever
+rides sees none of it. It is drawn with the flares, in the same draw: up to eight more points, and the few numbers of
+where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
+plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.

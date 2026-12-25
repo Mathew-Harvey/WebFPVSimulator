@@ -57,6 +57,7 @@
 import * as THREE from 'three';
 import { pointAt, legAt } from '../maps/downhill/course.js';
 import { NUMBERS, WHO } from '../maps/downhill/riders.js';
+import { HOURS } from '../maps/downhill/hours.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideSound } from './ridesound.js';
 import { earOf } from './ridecrowd.js';
@@ -164,15 +165,28 @@ function writeStyle(id, n) {
     /* the most of the session */
   }
 }
+/* The light a track is ridden in (../maps/downhill/hours.js), and what its own
+ * is called. One whose own is as good as one of the others has not that one
+ * as well, and the one in the rain is never in the sun. */
+const HOUR_NAMES = {
+  midday: 'Midday', overcast: 'Overcast', dusk: 'Dusk', night: 'Night',
+};
+const OWN_HOUR = {
+  dhsteps: 'Golden hour', dhridge: 'Golden hour', dhboreal: 'Midday', dhkaiser: 'Sundown', dhedel: 'After the rain',
+  dhloup: 'Overcast', dhstein: 'Late afternoon', dhours: 'Midday', dhrenard: 'Golden hour', dhhollow: 'Morning',
+};
+const hoursAt = (id) => HOURS.filter((h) => HOUR_NAMES[h] !== OWN_HOUR[id] && !(id === 'dhloup' && h === 'midday'));
+const hourAt = (id, h) => (hoursAt(id).includes(h) ? h : 'own');
+
 function readPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     return {
-      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), taught: Number(p.taught) || 0, ghost: p.ghost === true, cam: p.cam === 'helmet' ? 'helmet' : 'chase', kit: Number.isInteger(p.kit) ? p.kit : 0,
+      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), taught: Number(p.taught) || 0, ghost: p.ghost === true, cam: p.cam === 'helmet' ? 'helmet' : 'chase', hour: HOURS.includes(p.hour) ? p.hour : 'own', kit: Number.isInteger(p.kit) ? p.kit : 0,
       ...lessonPrefs(p),
     };
   } catch (e) {
-    return { mode: 'assist', steady: false, taught: 0, ghost: false, cam: 'chase', kit: 0 };
+    return { mode: 'assist', steady: false, taught: 0, ghost: false, cam: 'chase', hour: 'own', kit: 0 };
   }
 }
 function writePrefs(p) {
@@ -446,7 +460,8 @@ export class Ride {
     this.rig = this.hands.rig;
     this.sheet = null;
     this.againMs = 0;
-    this.sound = env.audio ? new RideSound(env.audio, dh.crowds) : null;
+    this.sound = env.audio ? new RideSound(env.audio, dh.crowds, false, dh.course.id) : null;
+    dh.night.bang = (hard) => this.sound && this.sound.event('boom', hard);
     this.hud = root ? this.mountHud(root) : null;
     this.e = new THREE.Euler(0, 0, 0, 'YXZ');
     this.v3 = new THREE.Vector3();
@@ -1304,6 +1319,7 @@ export class Ride {
     this.camPos = null;
     this.sheetMs = 0;
     this.track = this.course.id;
+    this.setLight();
     this.sheet = new SetupSheet(this.hud.box, () => said(this.sheetSays()), {
       turned: () => {
         if (this.sound) {
@@ -1455,6 +1471,19 @@ export class Ride {
     }
   }
 
+  /* To the quad, in the light that was picked. */
+  filmIt() {
+    this.filming = true;
+    this.env.onFilm();
+  }
+
+  /* The hour picked, on the hill that is up: another's comes with it. */
+  setLight(own = false) {
+    if (this.dh.hours && (own || this.track === this.course.id)) {
+      this.dh.hours.set(own ? 'own' : hourAt(this.course.id, this.prefs.hour));
+    }
+  }
+
   sheetSays() {
     const P = this.prefs;
     const away = this.track !== this.course.id;
@@ -1497,6 +1526,17 @@ export class Ride {
             writePrefs(P);
           },
         },
+        {
+          name: 'Light',
+          value: HOUR_NAMES[hourAt(this.track, P.hour)] || OWN_HOUR[this.track],
+          small: P.hour === 'night' || P.hour === 'dusk' ? 'With a lamp on your bars.' : '',
+          turn: (d) => {
+            const all = hoursAt(this.track);
+            P.hour = all[(all.indexOf(hourAt(this.track, P.hour)) + d + all.length) % all.length];
+            writePrefs(P);
+            this.setLight();
+          },
+        },
         this.besideRow(),
         ...(this.hasTouch && !this.hands.pad() ? [] : [controlsRow(this.rig, null, () => this.controls(), !pad && !this.rig.cfg.use && Boolean(this.env.keyboard) && !this.env.keyboard())]),
       ],
@@ -1514,7 +1554,7 @@ export class Ride {
             }
           },
         }] : []),
-        ...(this.env.onFilm ? [{ label: 'Film it', act: () => this.env.onFilm() }] : []),
+        ...(this.env.onFilm ? [{ label: 'Film it', act: () => this.filmIt() }] : []),
       ],
       howto: this.howTo(away),
       keys: this.hasTouch
@@ -1784,6 +1824,24 @@ export class Ride {
     return true;
   }
 
+  /* The lead came out, or the battery is flat: the run waits, as it does for
+   * Esc, and says what rides when it goes on. In a room, which waits for
+   * nobody, it is only said. */
+  unplugged(dt, st) {
+    if (this.lost) {
+      this.lost = false;
+      if (!this.hands.pad()) {
+        this.say('Controller unplugged. The keys drive now', 4000);
+      }
+    }
+    if (this.hands.pulled(dt, st.keys) && !this.edit) {
+      this.lost = true;
+      if (this.env.pause && !(this.env.room && this.env.room())) {
+        this.env.pause();
+      }
+    }
+  }
+
   /* The pad's own buttons, on the bike and off a page. */
   padPresses(dt) {
     const hits = this.hands.take();
@@ -1928,6 +1986,7 @@ export class Ride {
     }
     if (!paused) {
       this.padPresses(dt);
+      this.unplugged(dt, st);
     } else if (this.hands.take() & HIT.pause && this.env.menu && !this.hands.paging) {
       /* a button of the rider's own that paused it goes on again */
       this.env.menu('Escape');
@@ -2295,6 +2354,8 @@ export class Ride {
     H.down = replay ? this.pose.down > 0 : m.down > 0;
     H.crowd = this.crowdAt(this.pose.x, this.pose.z);
     earOf(H.ear, this.cam, this.useQuat ? this.quat : null);
+    H.dark = this.dh.night.group.visible;
+    H.still = Boolean(this.sheet) || this.state === 'wait';
     H.walls = leg.hall ? 1 : (leg.arcade ? 0.85 : (leg.alley ? 0.5 : 0));
     return H;
   }
@@ -3097,7 +3158,7 @@ export class Ride {
     const acts = resultActs(P, {
       go: r.day ? ['Race again', () => this.raceDay()] : ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
-      quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
+      quad: this.env.onFilm ? ['Film it', () => this.filmIt()] : null,
     });
     if (this.edit && this.env.canvas) {
       const b = sheetNode('button', 'ride-page', 'Manga page');
@@ -4019,7 +4080,11 @@ export class Ride {
     }
     closePadRow();
     this.dh.time.pace = 1;
+    this.dh.night.bang = null;
     this.dh.self.on = false;
+    if (!this.filming) {
+      this.setLight(true);
+    }
     this.stepsEnd();
     this.bikes.callOver();
     this.bikes.solo(-1);

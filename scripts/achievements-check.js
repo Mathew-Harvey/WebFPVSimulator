@@ -49,8 +49,8 @@ const fresh = () => createKeeper({ storage: store() });
 const feed = (k, ...evs) => evs.forEach((e) => k.mini(e));
 
 await test('the list is whole: unique ids, a picture each, a group each, bars on stats that exist', () => {
-  assert.equal(MINI_LIST.length, 45);
-  assert.equal(new Set(MINI_IDS).size, 45);
+  assert.equal(MINI_LIST.length, 47);
+  assert.equal(new Set(MINI_IDS).size, 47);
   const groups = MINI_GROUPS.map(([g]) => g);
   for (const a of MINI_LIST) {
     assert.ok(groups.includes(a.group), a.id);
@@ -74,7 +74,8 @@ await test('every id the judge unlocks exists, and every one can be earned', () 
   const seen = new Set();
   const evs = [
     { game: 'car', kind: 'lap', ok: true, medal: 3 },
-    { game: 'car', kind: 'race', track: 'gtring', place: 1, cars: 8, mode: 'manual', level: 'alien' },
+    { game: 'car', kind: 'race', track: 'gtring', place: 1, cars: 8, mode: 'manual', level: 'alien', nose: true },
+    { game: 'car', kind: 'pole', track: 'gtring', cars: 8 },
     { game: 'drift', kind: 'run', track: 'drhoshi', total: 95, spins: 0, hits: 0, mode: 'manual' },
     { game: 'drift', kind: 'battle', win: true },
     { game: 'bike', kind: 'run', track: 'dhsteps', medals: 3, crashes: 0, mode: 'manual' },
@@ -124,8 +125,9 @@ await test('practice, a run out of time, a fall and a crash take nothing they sh
     { kind: 'film', map: 'nowhere', seconds: 40, grade: 'S' },
     { game: 'bike', kind: 'run', track: 'dhsteps', medals: 0, crashes: 3 },
     { game: 'car', kind: 'lap', ok: false },
+    { game: 'car', kind: 'pole', track: 'gtring', cars: 2 },
   );
-  for (const id of ['GT_FINISH', 'DRIFT_FIRST', 'SURF_TUBE', 'FILM_FIRST', 'FILM_S', 'BIKE_MEDAL', 'BIKE_CLEAN', 'GT_FIRST_LAP']) {
+  for (const id of ['GT_FINISH', 'DRIFT_FIRST', 'SURF_TUBE', 'FILM_FIRST', 'FILM_S', 'BIKE_MEDAL', 'BIKE_CLEAN', 'GT_FIRST_LAP', 'GT_POLE', 'GT_NOSE']) {
     assert.ok(!k.unlocked(id), id);
   }
   assert.ok(k.unlocked('BIKE_FIRST'));
@@ -166,7 +168,7 @@ await test('the whole paddock comes with the last of the others, and the toast i
   feed(k, { game: 'car', kind: 'lap', ok: true }, { game: 'car', kind: 'lap', ok: true });
   assert.deepEqual(told, ['GT_FIRST_LAP', 'MINI_EVERYTHING']);
   assert.ok(!MINI_ALL.includes('MINI_EVERYTHING'));
-  assert.deepEqual(k.counts(), { got: 45, all: 45 });
+  assert.deepEqual(k.counts(), { got: 47, all: 47 });
 });
 
 await test('it survives a restart, a stranger\'s save, and tells a late listener what was earned', async () => {
@@ -206,7 +208,7 @@ await test('two tabs do not take each other\'s, and a save with a part missing i
   const st2 = store();
   st2.setItem(KEEP_KEY, JSON.stringify({ v: 1, unlocked: {} }));
   const d = createKeeper({ storage: st2 });
-  assert.equal(d.list().length, 45);
+  assert.equal(d.list().length, 47);
   feed(d, { game: 'car', kind: 'lap', ok: true });
   assert.ok(d.unlocked('GT_FIRST_LAP'));
   assert.equal(tidyMem({ played: ['car', 'car', 'bike', 'surf'] }).played.length, 3);

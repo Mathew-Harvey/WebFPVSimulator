@@ -49,12 +49,40 @@ export const HELP_WERE = [0, 2, 3];
  * balance further back is half a degree more turned in a second and a half on
  * the brakes in a bend; and six further forward are three metres longer.
  */
-export const SET = Object.freeze({ tc: 5, abs: true, bias: 0 });
+export const SET = Object.freeze({
+  tc: 5, abs: true, bias: 0, wing: 0,
+});
 export const TC_MOST = 9;
 export const BIAS_MOST = 6;
+/*
+ * And the rear wing, set in the garage and not on the move: a step of it is so
+ * much more of the push on the back axle, some on the front with it, and
+ * what it costs in the air, near enough four of the one for one of the other as a
+ * wing at that angle has it. So it is worth something on a road of quick
+ * bends and costs on one of straights. The same driver, a lap each way: three
+ * steps up is six tenths quicker round Golden Ridge and a quarter of a second at
+ * Mount Banksia, three down is nine tenths at Grande Nuit and four at Parco Veloce.
+ */
+export const WING_MOST = 3;
+const WING = { downR: 0.07, downF: 0.045, cda: 0.055 };
+const WINGED = new Map();
+export function winged(spec, n) {
+  if (!n) {
+    return spec;
+  }
+  const key = `${spec.id}:${n}`;
+  if (!WINGED.has(key)) {
+    const w = { ...spec };
+    for (const k of Object.keys(WING)) {
+      w[k] = spec[k] * (1 + WING[k] * n);
+    }
+    WINGED.set(key, w);
+  }
+  return WINGED.get(key);
+}
 export function setOf(q) {
   const whole = (v, a, b, or) => (Number.isInteger(v) && v >= a && v <= b ? v : or);
-  return q && typeof q === 'object' ? { tc: whole(q.tc, 0, TC_MOST, SET.tc), abs: q.abs !== false, bias: whole(q.bias, -BIAS_MOST, BIAS_MOST, SET.bias) } : SET;
+  return q && typeof q === 'object' ? { tc: whole(q.tc, 0, TC_MOST, SET.tc), abs: q.abs !== false, bias: whole(q.bias, -BIAS_MOST, BIAS_MOST, SET.bias), wing: whole(q.wing, -WING_MOST, WING_MOST, SET.wing) } : SET;
 }
 /* Onto the car: `q` one of these, or null for the car's own balance and the
  * aids it has been given. */

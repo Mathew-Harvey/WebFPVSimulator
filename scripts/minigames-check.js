@@ -1173,9 +1173,9 @@ async function sceneRide() {
       return 1;`);
     check('no question about a quad on the way', await ev("return !document.querySelector('.name-dialog-box') && !window.__ui.settings.realPhysicsTold && !window.__ui.settings.mode3dSure;"));
     /* THE SET UP PAGE, before the first ride and by the keys alone. */
-    check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 7;`));
+    check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 8;`));
     const sheet = await ev("const e = window.__ride().sheet.el; return e ? e.textContent : '';");
-    check('with the track, the kit, the help, the camera, the ghost, which starts off, what it is ridden with and every button, then Ride and the quad', /Track.*Kit.*Assists.*Camera.*Beside you.*Nobody.*Controls.*How to play.*Ride.*Film it/s.test(sheet), sheet);
+    check('with the track, the kit, the help, the camera, the light, the ghost, which starts off, what it is ridden with and every button, then Ride and the quad', /Track.*Kit.*Assists.*Camera.*Light.*Beside you.*Nobody.*Controls.*How to play.*Ride.*Film it/s.test(sheet), sheet);
     /* Escape on a set up page lights Leave and only a second press goes: a
      * set up asked for in the middle of a go was one press from out */
     await page.tap('Escape');
@@ -1193,6 +1193,25 @@ async function sceneRide() {
     const w1 = await wore();
     check('the arrows change the kit, on the rider and on your own sleeves', w1[0] !== w0[0] && w1.slice(1).some((v, i) => v !== w0[i + 1]), `${w0} then ${w1}`);
     check('and it is kept for next time', await ev(`${R} return r.prefs.kit === (${k0} + 1) % r.bikes.kits.length && JSON.parse(localStorage.getItem('webfpv.downhill.ride')).kit === r.prefs.kit;`), await ev("return localStorage.getItem('webfpv.downhill.ride');"));
+    /* THE LIGHT: the row's own four, the lamps with the last two, and round
+     * again to the light it was made in, as it was. */
+    const lit = () => ev(`${R} const H = r.dh.hours; const g = H.map.post.grade.mat; let sun = null; H.map.scene.traverse((o) => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; }); return [H.hour, sun.color.getHexString() + ' ' + sun.intensity.toFixed(2), g.fragmentShader.includes('gtLit'), document.querySelectorAll('.ride-hud .gs-row')[4].textContent, r.dh.night.stats()];`);
+    await page.tap('ArrowDown');
+    await page.tap('ArrowDown');
+    await page.tap('ArrowDown');
+    const light0 = await lit();
+    const turned = [];
+    for (let i = 0; i < 5; i += 1) {
+      await page.tap('ArrowRight');
+      turned.push(await lit());
+    }
+    check('the light is turned by the arrows: midday, overcast, dusk, night and its own again', turned.map((q) => q[0]).join(' ') === 'midday overcast dusk night own', turned.map((q) => q.join(' ')).join(', '));
+    check('with a lamp on the bars for the last two and not a word of one by day', light0[2] === false && turned.map((q) => (q[2] ? 1 : 0)).join('') === '00110', turned.map((q) => q[2]).join(' '));
+    check('flares, and what flies and goes off over the finish, are there with the lamps and not by day', !light0[4].on && !light0[4].made && turned.map((q) => (q[4].on ? 1 : 0)).join('') === '00110' && turned[3][4].flares > 5 && await ev(`${R} const N = r.dh.night; const t = performance.now(); N.fire(t); const day = N.stats().firing; r.dh.hours.set('night'); for (let i = 0; i < 4; i += 1) { await new Promise((q) => requestAnimationFrame(q)); } const lamp = N.stats().lamps > 0; let bangs = 0; const was = N.bang; N.bang = () => { bangs += 1; }; N.frame(t); N.fire(t); N.frame(t + 100); const up = N.stats().firing; for (let q = 200; q < 9900; q += 100) { N.frame(t + q); } N.bang = was; const out = N.stats().firing; r.dh.hours.set('own'); return !day && up && !out && bangs === 9 && lamp;`), JSON.stringify(turned.map((q) => q[4])));
+    check('and its own is what it was', turned[4][1] === light0[1] && new Set(turned.map((q) => q[1])).size === 5, `${light0[1]}: ${turned.map((q) => q[1]).join(', ')}`);
+    for (let i = 0; i < 3; i += 1) {
+      await page.tap('ArrowUp');
+    }
     const spill = await ev("const s = window.__ride().sheet.el; const p = s.getBoundingClientRect(); return [...s.querySelectorAll('button, .gs-paints i')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < p.left || b.right > p.right; }).length;");
     check('every arrow and every paint is inside the page', spill === 0, String(spill));
     await page.cdp.send('Input.dispatchKeyEvent', {
@@ -1248,6 +1267,18 @@ async function sceneRide() {
     await row('ride-steady');
     check('Steady cam is on', await ev(`${R} return r.steady;`));
     await row('ride-steady');
+    /* a controller that goes flat on the way down: the run waits and says what
+     * rides now. A frame without it, which browsers do, is nothing, and one put
+     * down for the keys is not one that went. */
+    await ev(`${R} r.restart(); r.held = false; r.lesson = null; window.__pads = navigator.getGamepads; const p = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; navigator.getGamepads = () => [p, null, null, null]; await new Promise((k) => setTimeout(k, 400)); Object.assign(p.buttons[7], { pressed: true, value: 1 }); return 1;`);
+    check('a controller rides it', await until(`${R} return r.state === 'run' && r.model.v > 1 && r.hands.had;`, 15000), await ev(`${R} return [r.state, r.model.v, r.hands.had, r.hands.from].join(' ');`));
+    const blink = await ev(`const { BodyHands } = await import('/src/input/bodyhands.js'); const h = { had: true, without: 0, from: 'pad', out: { gas: 1, stop: 0, x: 0, hand: false } }; const go = (from, keys, ms) => { h.from = from; return Number(BodyHands.prototype.pulled.call(h, ms, keys)); }; const one = [go('', false, 100), go('pad', false, 100)]; const put = [go('pad', true, 100), go('', true, 9000)]; go('pad', false, 16); const out = [go('', false, 300), go('', true, 300), go('', false, 9000)]; return [one, put, out].map((q) => q.join('')).join(' ');`);
+    check('one gone for a moment or put down is not one that went, and that is told once', blink === '00 00 010', blink);
+    await ev('navigator.getGamepads = () => [null, null, null, null]; return 1;');
+    check('and when it goes flat the run waits', await until("return window.__ui.screen === 'paused';", 5000));
+    await ev("window.__ui.act('resume'); return 1;");
+    check('and says that the keys ride now', await until(`${R} return /unplugged/i.test(r.flash) && r.flashMs > 0 && window.__ui.screen === 'flight';`, 5000));
+    await ev('navigator.getGamepads = window.__pads; return 1;');
     /* the finish: put just above it, pedalling */
     await ev(`${R} r.restart(); r.held = false; r.model.reset(r.course.finishS - 18); r.model.v = 9; r.state = 'run'; r.clockMs = 151000; return 1;`);
     check('over the line the run ends', await until(`${R} return r.state === 'out' || r.state === 'done';`, 30000));
@@ -4527,6 +4558,16 @@ async function sceneSurfTouch() {
       }
       const mess = await ev("const m = (c) => { const e = document.querySelector(c); if (!e || !e.offsetParent || !e.textContent || getComputedStyle(e).opacity === '0') return null; const b = e.getBoundingClientRect(); return { left: b.left + 5, right: b.right - 5, top: b.top + 5, bottom: b.bottom - 5 }; }; const all = ['.surf-heat', '.surf-note', '.ride-tip', '.surf-hud .ride-top', '.ride-t-again', '.ride-t-cam', '.ride-t-hop', '.ride-t-brake'].map((c) => [c, m(c)]).filter((q) => q[1]); const out = []; for (const [c, b] of all) if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) out.push(c + ' off the glass'); for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [a, b] = [all[i][1], all[j][1]]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(all[i][0] + ' on ' + all[j][0]); } return { up: all.map((q) => q[0]), out };");
       check('between waves the marks, the advice and the way on are up, and apart', ['.surf-heat', '.surf-note', '.ride-tip'].every((c) => mess.up.includes(c)) && mess.out.length === 0, JSON.stringify(mess));
+      if (w === 844) {
+        /* the heat's results: another go and Film it are a line over the
+         * rest, as in the other three games, with the goals above them (by
+         * their middles: the sheet lies a little askew) */
+        await ev(`${R} r.finish(); return 1;`);
+        const two = "const f = document.querySelector('.surf-res .gs-foot.is-results'); if (!f || !f.offsetParent) return null; const go = f.querySelector('.gs-go').getBoundingClientRect(); const rest = [...f.querySelectorAll('.gs-more button')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect()); const goals = document.querySelector('.surf-goals').getBoundingClientRect(); return JSON.stringify({ rest: rest.length, under: rest.every((b) => b.top + b.height / 2 >= go.bottom), wide: Math.round(go.width), clear: goals.bottom <= go.top + 2 });";
+        await until(`${two.replace('return JSON.stringify', 'return Boolean').replace('return null', 'return false')}`, 15000);
+        const got = JSON.parse(await ev(two) || '{}');
+        check('on its results another go has a line over the rest, and the goals are clear of it', got.rest >= 3 && got.under && got.wide > 300 && got.clear, JSON.stringify(got));
+      }
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {
@@ -6126,6 +6167,15 @@ async function sceneGtQuali() {
     check('pulled out, the race waits', await until("return window.__ui.screen === 'paused';", 15000));
     await ev("window.__ui.act('resume'); return 1;");
     check('and says who drives when it goes on', await until("const n = document.querySelector('.gt-note'); return Boolean(n && !n.hidden && /unplugged/i.test(n.textContent)) && window.__ui.screen === 'flight';", 15000));
+    /* two cars over the last line together: said, and the film behind the
+     * results is of that, slowed down, with both of them clear of the page */
+    await ev(`${DRIVE} ${GR} r.prefs.laps = 1; r.prefs.rivals = 5; r.prefs.level = 3; r.start(false); r.lesson = null; r.laps = 1; r.race.laps = 1; window.__said = ''; for (const k of ['say', 'tell']) { const f = r.hud[k].bind(r.hud); r.hud[k] = (t, ...as) => { window.__said += t + '|'; return f(t, ...as); }; }
+      window.__stopAt = (g) => { const c = g.player; if (!window.__beside && c.dist > g.R.length - 90) { const q = g.race.cars.filter((o) => o !== c).sort((x, y) => Math.abs(x.dist - c.dist) - Math.abs(y.dist - c.dist))[0]; q.bot.put(c.s + 3, c.d > 0 ? c.d - 2.7 : c.d + 2.7, c.speed); q.hint = -1; window.__beside = q.name; } return false; }; await window.__lapAt(300, 0.93); window.__stopAt = null; return 1;`);
+    const nose = await ev(`${GR} const f = r.frame.bind(r); r.frame = () => {}; const q = r.reel; let slow = 1; let n = 0; while (q.pass && q.t < q.pass.at && n < 2000) { f(1000 / 60, null, false); slow = Math.min(slow, q.rate); n += 1; }
+      const cam = window.__downhill().hours.map.post.camera; r.aim(cam); cam.position.set(r.cam[0], r.cam[1], r.cam[2]); cam.lookAt(r.cam[3], r.cam[4], r.cam[5]); r.aim(cam); cam.updateMatrixWorld(true); const x = (k) => { const v = cam.position.clone(); const p = r.cars.bikes[k].pose; v.set(p[0], p[1] + 0.5, p[2]).project(cam); return (v.x + 1) / 2; };
+      const out = { said: window.__said, by: r.nosed && r.nosed.by, name: window.__beside, pass: q.pass && q.pass.nose, slow, page: document.querySelector('.gt-res').getBoundingClientRect().right / window.innerWidth, at: r.nosed ? [x(r.me), x(r.nosed.k)] : [] }; r.frame = f; delete r.frame; return out;`);
+    check('two cars over the line together is a photo finish, said with who and by how much', /Photo finish!/.test(nose.said) && nose.said.includes(nose.name) && Math.abs(nose.by) < 0.1, JSON.stringify([nose.said, nose.by, nose.name]));
+    check('and the film behind the results is of it, slowed, both cars clear of the page', nose.pass && nose.slow < 0.15 && nose.at.every((x) => x > nose.page && x < 1), JSON.stringify([nose.slow, nose.page, nose.at]));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -6870,7 +6920,11 @@ async function sceneTracks() {
       /* locked: looked at, offered, and let go of */
       await press(ev, 'mg-gtring');
       await up(at);
+      const moving = "[...document.querySelectorAll('.tp-pic img, .tp-pic h3')].map((e) => e.getAnimations().length).join()";
+      const came = await ev(`return ${moving};`);
       await page.tap('ArrowRight');
+      /* the next track settles in: its name at once, its picture as it loads */
+      check('the next track arrives, where the first came with the page', came === '0,0' && await until(`return ${moving} === '1,1';`, 2000) && await until(`return ${moving} === '0,0';`, 3000), came);
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
       const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);
@@ -6881,6 +6935,8 @@ async function sceneTracks() {
       check('and Escape is the page again, on the same card', await until(`return !document.querySelector('.sl') && Boolean(${P});`, 5000) && await ev(card) === shut.name);
       /* a code, typed from anywhere on it */
       await ev('window.__joined = []; window.__ui.onJoinCode = (c) => window.__joined.push(c); return 1;');
+      const pasted = await ev("const c = document.querySelector('.tp-code'); const d = new DataTransfer(); d.setData('text', 'Come and race: https://webfpv.org/sim/?map=gtring&room=XYZ789'); c.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); const v = c.value; c.value = ''; return v;");
+      check('a whole invite link pasted into the box leaves its code there', pasted === 'XYZ789', pasted);
       await ev("document.querySelector('.tp-code').focus(); return 1;");
       await page.cdp.send('Input.insertText', { text: 'abc234' }, page.sessionId);
       await page.tap('Enter');

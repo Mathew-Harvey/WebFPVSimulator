@@ -7533,5 +7533,6 @@ export default {
 "1atvyys": "Schnelle Rechts!",
 "ognntn": "Schnelle Links!",
 "1iqjhud": "Früh reinwerfen und auf dem Gas bleiben",
-"juhfcs": "Quer mit {0} km/h"
+"juhfcs": "Quer mit {0} km/h",
+"2myd6n": "Startplatz"
 };

@@ -7533,5 +7533,6 @@ export default {
 "1atvyys": "빠른 우회전!",
 "ognntn": "빠른 좌회전!",
 "1iqjhud": "일찍 던지고 가속 유지",
-"juhfcs": "{0} km/h로 옆으로"
+"juhfcs": "{0} km/h로 옆으로",
+"2myd6n": "출발 위치"
 };

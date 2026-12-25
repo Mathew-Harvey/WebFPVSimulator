@@ -7533,5 +7533,6 @@ export default {
 "1atvyys": "高速右弯！",
 "ognntn": "高速左弯！",
 "1iqjhud": "提早甩进去，别松油门",
-"juhfcs": "以 {0} km/h 侧滑"
+"juhfcs": "以 {0} km/h 侧滑",
+"2myd6n": "发车位置"
 };

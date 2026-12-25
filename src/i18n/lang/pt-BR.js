@@ -7533,5 +7533,6 @@ export default {
 "1atvyys": "Direita rápida!",
 "ognntn": "Esquerda rápida!",
 "1iqjhud": "Jogue cedo e continue acelerando",
-"juhfcs": "De lado a {0} km/h"
+"juhfcs": "De lado a {0} km/h",
+"2myd6n": "Largada"
 };

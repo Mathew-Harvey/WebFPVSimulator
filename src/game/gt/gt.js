@@ -550,7 +550,7 @@ export class GtGame {
     }
     if (!seat && race && !this.here) {
       rows.push({
-        name: 'Grid',
+        name: 'Starting grid',
         value: GRIDS[p.grid],
         small: this.gridSaid(),
         turn: (d) => {

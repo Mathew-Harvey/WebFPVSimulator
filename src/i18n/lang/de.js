@@ -2513,6 +2513,8 @@ export default {
 "1hoydon": "Standardgröße: Das Bild wird mit etwa 2 Millionen Pixeln gezeichnet, egal wie groß der Bildschirm ist, und dann gestreckt. Die geringste Verzögerung, auf einem 4K-Bildschirm aber weich. Schärfer und Volle Größe zeichnen mehr, das kostet Bildzeit und damit Verzögerung. Text und Menüs bleiben in beiden Fällen scharf.",
 "j4dpzi": "über dem Wasser",
 "15petx9": "Brauchte {0} und ging aufs Ganze",
+"sb6g57": "Noch einer!",
+"a3x4v9": "GESCHAFFT",
 "92k1do": "Ließ {0} Wellen durch und wartete auf diese",
 "1llbwfw": "Ließ eine durch und wartete auf diese",
 "4l3nbx": "Weißwasser",

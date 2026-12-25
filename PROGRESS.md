@@ -84712,3 +84712,38 @@ CHECKS. New in check:surf: "the whole of them is in the picture" and "a rival wh
 LATENCY: no rise found. The lens 4.4 and 5.6 us a frame against 5.4 and 6.5 before (node, two goes each, turn about, 222,268 pictures: the difference is noise). No draw call, no shader. The audio's own thread has one more voice while a ski is near, about eight seconds a wave. A cheer is made only when there is one.
 
 WHAT WENT WRONG. The first cheer could not be heard: beside a breaking lip it added a fifth of a decibel. The first check of a rival's fall had not a number in it: the page always shows a ride behind the set up page first, and what it leaves behind was what the next one started from. A cut starts clean now.
+
+## 2026-12-25, the surf: the other three are in the water with you, and nobody stands like a sign
+
+Four things a player sees, from a hard look at a whole heat (the release thread's on a real card, and my own list).
+
+- **The other three are out there.** They were a page between waves with one small figure on it. Now, on your own wave,
+  they sit on their boards on the shoulder; you come at them down the line, they go up the face a few metres in front
+  with both arms in the air, and over the back. `comes()` and `mate()` in `src/maps/surf/surfers.js`: where one waits is
+  settled 3.2 s before the wave has them, by where the surfer will be if they go on with the lip as they are, and
+  whoever is about to be surfed into goes under it. They are the three figures that were on the other waves, whom nobody
+  on this one could see. The first go had each at a fixed place on the wave: they were thirty metres off and twelve
+  pixels high.
+- **Off a turn a body has more than one way to stand**: folded up small when it is quick, a hand laid on the wall, stood up
+  easy with the arms down, and the arms out only some of the time (`tuck`, `touch`, `easy` in `moves.js`). In eight
+  pictures of eleven the arms were out.
+- **A fist goes up** out of a barrel of 2.2 s or more, if the hands are not wanted for a turn; a take that was ridden before
+  works out when from its own rows. And **the winner has both arms up** at the end of their film (`startEdit`,
+  `planEdit`), which is what is behind the results.
+- **Words**: a wave under 2 that was ridden to the end is MADE IT and not PADDLE BACK, and with three seconds of a wave
+  left and room to use them it says "One more!".
+
+And a slow frame: the others' next rides are worked out a little a frame, "2 ms", but it only stopped for breath every
+quarter of a second of a ride, so a frame could be six. It stops four times as often and has 1 ms.
+
+Latency: down. Fewer figures are drawn in a ride (1.22 of the others a picture on average, where it was 1.90, each a
+skinned draw and its shadow); no new draw call, texture or shader; `frame()` of everybody on a board 15.7 us where it was
+14.2, in node; the longest piece of the others' working out 1.7 ms from 5.1 in the third wave's (node, no card here).
+
+`npm run check:surf` has three more: the other three are met on 27 of 27 rides at nine spots, nobody is surfed through, and
+no one way to stand has half of the pictures off a turn. minigames-check surf and surffilm and check:surfsound pass.
+Not run: verify, surftouch, hands-surf.
+
+What went wrong: a probe that set the heat's marks by hand made films with the wrong wave last, and it looked for a while as
+if nobody threw their arms up; the real reason was that the edit leaves out whatever is after the ride, which is now a
+held shot when it is a winner's.

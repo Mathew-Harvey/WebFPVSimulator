@@ -2513,6 +2513,8 @@ export default {
 "1hoydon": "Tamanho padrão: a imagem é desenhada com cerca de 2 milhões de pixels, qualquer que seja o tamanho da tela, e depois esticada para caber. O menor atraso, e suave em uma tela 4K. Mais nítida e Tamanho total desenham mais, o que custa tempo de quadro e, portanto, atraso. O texto e os menus ficam nítidos de qualquer forma.",
 "j4dpzi": "acima da água",
 "15petx9": "Precisava de {0} e foi com tudo",
+"sb6g57": "Mais uma!",
+"a3x4v9": "CONSEGUIU",
 "92k1do": "Deixou passar {0} ondas para esperar esta",
 "1llbwfw": "Deixou passar uma para esperar esta",
 "4l3nbx": "Espuma",

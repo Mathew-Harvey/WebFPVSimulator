@@ -93,6 +93,9 @@ const CSS = `${MIRROR_CSS}${MEET_CSS}
 .dr-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
 .dr-flash.is-bad { color: #ff6a5c; } .dr-flash.is-good { color: var(--mint); }
 .dr-flash small { display: inline-block; margin: 0 0 0 .5em; font-size: .5em; color: var(--cream); -webkit-text-stroke-width: 8px; }
+/* beside a rival's card there is that much less room, and a long line of small
+ * words goes under the big ones and not over it */
+@media (min-width: 701px) and (min-height: 481px) { .dr-vs:not([hidden]) ~ .dr-flash { left: 286px; right: 286px; } .dr-vs:not([hidden]) ~ .dr-flash small { margin-inline: .25em; } }
 .dr-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: max-content; max-width: min(640px, 56vw); padding: 11px 18px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); font: 800 15px/1.45 var(--ui-font); text-align: center; white-space: pre-line; }
 .dr-credit { position: absolute; right: 26px; bottom: 24px; font-size: 19px; }
 .gs.dr-panel { --ri: #1d1a2b; width: min(520px, calc(100vw - 36px)); }

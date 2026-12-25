@@ -86470,3 +86470,24 @@ Checked: minigames-check menu, fit and tracks all passed; lint:i18n; lint:preloa
 gthours failed "its seat is made in the garage, not when Race is pressed". The seat was made: what says whose it is has
 held the car and its paint since the paint shop, and the check compared it with the car alone. It asks the game's own
 seatFor now. Run again: all passed. Latency: none, a check.
+
+## 2026-12-25, bikes: Christmas Day round 12, the town's bare walls
+
+**Sakamichi Steps, looked at from top to bottom.** The front of a house by the track had always had its doors, shops and
+balconies. The side of it, and the house behind, had windows from the first floor up and under them four metres of one
+colour that met the paving in a line, which reads as a box. A side that somebody on the track can see (within 26 m, ahead
+of them, turned to them, no house between: `streets()` in `facade.js`) has a stone foot, a band over the ground floor, a
+door and windows now. The noodle hall and the ice house, one colour inside from end to end, have posts, a rail, and a
+race banner or the house's own picture in every bay. The nets and the shop curtains have what they sell on them.
+
+What went wrong: the first form was 25,000 triangles and two draws more in a frame on Medium for some 700 small boxes.
+Set dressing (`B.dress`) is filed by the sixty metre cell it stands in, and a door on a street behind made those cells
+twenty metres wider, so they came into view sooner with everything in them. The new boxes are filed with the house's own
+walls. And what is fixed flat on a wall is drawn without the face that lies in the wall now (`hug`, `src/props/kit.js`,
+which only the downhill town asks for), and a shutter has three boards where it had four. The script that measured it
+had looked at one place only, with a fault behind it; it was mended and measures four.
+
+Latency: none more. Proxies, counted at four places down the track on Medium, before and after: 692.6k and 692.5k
+triangles, 742.3k and 744.3k, 399.5k and 400.2k, 737.3k and 737.5k, the draws the same to one; the whole town holds
+23,000 triangles fewer. On Low 330.6k and 330.5k, 59 draws and 59. Not timed on a graphics card. No solid moved: the
+10,882 of them are the same to the last number, and so are the people.

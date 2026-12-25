@@ -47,14 +47,16 @@ function on(B, f, m, u0, y0, d0, u1, y1, d1, opts) {
   const b = f.at + f.sign * d1;
   const lo = Math.min(a, b);
   const hi = Math.max(a, b);
-  if (f.n === 'x') {
-    B.box(m, lo, y0, u0, hi, y1, u1, opts);
-  } else {
-    B.box(m, u0, y0, lo, u1, y1, hi, opts);
+  const p = f.n === 'x' ? B.box(m, lo, y0, u0, hi, y1, u1, opts) : B.box(m, u0, y0, lo, u1, y1, hi, opts);
+  /* what lies flat on the wall has a face nobody sees (../../props/kit.js) */
+  if (opts.flush && p) {
+    p.hug = (f.n === 'x' ? 0 : 4) + (f.sign > 0 ? 1 : 0);
   }
 }
 const DECO = { solid: false };
 const FLAT = { solid: false, cast: false };
+/* the same, and flat on the wall or on what is */
+const FLUSH = { ...FLAT, flush: true };
 
 /* The point u along a face, d out of it. */
 export function atFace(f, u, d) {
@@ -98,14 +100,14 @@ export function coach(B, ax, lo, hi, c, half, y0, y1, { colour, line, roof, name
   const across = ax === 'x' ? 'z' : 'x';
   for (const sd of [-1, 1]) {
     const f = { n: across, at: c + sd * half, sign: sd, a0: lo, a1: hi };
-    on(B, f, 'dhWhite', lo, belt, 0, hi, y1 - 0.12, 0.02, FLAT);
-    on(B, f, line, lo, belt - 0.16, 0, hi, belt - 0.02, 0.03, FLAT);
-    on(B, f, 'dhIron', lo + 0.1, y0 - 0.3, -0.1, hi - 0.1, y0 + 0.06, 0.03, FLAT);
-    on(B, f, roof, lo, y1 - 0.12, 0, hi, y1, 0.07, FLAT);
+    on(B, f, 'dhWhite', lo, belt, 0, hi, y1 - 0.12, 0.02, FLUSH);
+    on(B, f, line, lo, belt - 0.16, 0, hi, belt - 0.02, 0.03, FLUSH);
+    on(B, f, 'dhIron', lo + 0.1, y0 - 0.3, -0.1, hi - 0.1, y0 + 0.06, 0.03, FLUSH);
+    on(B, f, roof, lo, y1 - 0.12, 0, hi, y1, 0.07, FLUSH);
     /* three doors, and windows between them */
     const doors = [lo + 1.5, mid, hi - 1.5];
     for (const u of doors) {
-      on(B, f, line, u - 0.62, y0 + 0.08, 0, u + 0.62, y1 - 0.2, 0.04, FLAT);
+      on(B, f, line, u - 0.62, y0 + 0.08, 0, u + 0.62, y1 - 0.2, 0.04, FLUSH);
       for (const s of [-1, 1]) {
         B.panes.push({
           m: 'dhWindow', f, u0: u + s * 0.3 - 0.21, y0: belt - 0.3, u1: u + s * 0.3 + 0.21, y1: y1 - 0.42, d: 0.06,
@@ -129,13 +131,13 @@ export function coach(B, ax, lo, hi, c, half, y0, y1, { colour, line, roof, name
   }
   for (const sd of [-1, 1]) {
     const f = { n: ax, at: sd < 0 ? lo : hi, sign: sd, a0: c - half, a1: c + half };
-    on(B, f, 'dhWhite', c - half, belt, 0, c + half, y1 - 0.12, 0.03, FLAT);
-    on(B, f, line, c - half, belt - 0.16, 0, c + half, belt - 0.02, 0.04, FLAT);
+    on(B, f, 'dhWhite', c - half, belt, 0, c + half, y1 - 0.12, 0.03, FLUSH);
+    on(B, f, line, c - half, belt - 0.16, 0, c + half, belt - 0.02, 0.04, FLUSH);
     on(B, f, 'dhIron', c - half * 0.86, y0 - 0.1, 0, c + half * 0.86, y0 + 0.18, 0.16, DECO);
     B.panes.push({
       m: 'dhWindow', f, u0: c - half * 0.74, y0: belt + 0.1, u1: c + half * 0.74, y1: y1 - 0.62, d: 0.05, bare: { trim: 'dhIron', shutter: null },
     });
-    on(B, f, 'dhWindowLit', c - half * 0.5, y1 - 0.44, 0, c + half * 0.5, y1 - 0.2, 0.06, FLAT);
+    on(B, f, 'dhWindowLit', c - half * 0.5, y1 - 0.44, 0, c + half * 0.5, y1 - 0.2, 0.06, FLUSH);
     for (const s of [-1, 1]) {
       ballOn(B, f, 'dhWindowLit', c + s * half * 0.66, y0 + tall * 0.22, 0.03, 0.13, 1);
     }
@@ -174,30 +176,32 @@ function windowAt(B, f, u, y, st, o = {}) {
     const t = 0.11;
     /* the surround, four stones proud of the wall */
     on(B, f, st.trim, u - w - t, y + h, 0, u + w + t, y + h + t + 0.03, 0.09, DECO);
-    on(B, f, st.trim, u - w - t, y, 0, u - w, y + h, 0.08, FLAT);
-    on(B, f, st.trim, u + w, y, 0, u + w + t, y + h, 0.08, FLAT);
+    on(B, f, st.trim, u - w - t, y, 0, u - w, y + h, 0.08, FLUSH);
+    on(B, f, st.trim, u + w, y, 0, u + w + t, y + h, 0.08, FLUSH);
     on(B, f, st.trim, u - w - 0.2, y - 0.1, 0, u + w + 0.2, y, 0.2, DECO);
     if (st.kind === 'lattice') {
       const n = 7;
       for (let k = 1; k < n; k += 1) {
         const x = u - w + (2 * w * k) / n;
-        on(B, f, 'dhCedarDark', x - 0.025, y, 0.05, x + 0.025, y + h, 0.12, FLAT);
+        on(B, f, 'dhCedarDark', x - 0.025, y, 0.05, x + 0.025, y + h, 0.12, FLUSH);
       }
-      on(B, f, 'dhCedarDark', u - w, y + h * 0.5 - 0.03, 0.05, u + w, y + h * 0.5 + 0.03, 0.13, FLAT);
+      on(B, f, 'dhCedarDark', u - w, y + h * 0.5 - 0.03, 0.05, u + w, y + h * 0.5 + 0.03, 0.13, FLUSH);
       /* its own little roof */
       on(B, f, 'dhTileGrey', u - w - 0.25, y + h + 0.16, 0, u + w + 0.25, y + h + 0.25, 0.42, DECO);
       return;
     }
-    on(B, f, st.trim, u - 0.03, y, 0.05, u + 0.03, y + h, 0.09, FLAT);
-    on(B, f, st.trim, u - w, y + h * 0.62, 0.05, u + w, y + h * 0.62 + 0.05, 0.09, FLAT);
+    on(B, f, st.trim, u - 0.03, y, 0.05, u + 0.03, y + h, 0.09, FLUSH);
+    on(B, f, st.trim, u - w, y + h * 0.62, 0.05, u + w, y + h * 0.62 + 0.05, 0.09, FLUSH);
     if (st.kind === 'shutter') {
       const sw = w + 0.02;
       for (const s of [-1, 1]) {
         const a = shut ? (s < 0 ? u - w : u) : (s < 0 ? u - w - t - sw : u + w + t);
         on(B, f, st.shutter, a, y - 0.02, shut ? 0.09 : 0.02, a + (shut ? w : sw), y + h + 0.02, shut ? 0.14 : 0.08, DECO);
-        for (let k = 0; k < 4; k += 1) {
-          const q = y + 0.12 + (k * (h - 0.2)) / 4;
-          on(B, f, st.shutter, a + 0.07, q, 0.08, a + (shut ? w : sw) - 0.07, q + 0.08, shut ? 0.17 : 0.11, FLAT);
+        /* (three boards, and it was four: what that saves is what the doors
+         * and the stone feet of street() are paid with) */
+        for (let k = 0; k < 3; k += 1) {
+          const q = y + 0.14 + (k * (h - 0.2)) / 3;
+          on(B, f, st.shutter, a + 0.07, q, 0.08, a + (shut ? w : sw) - 0.07, q + 0.1, shut ? 0.17 : 0.11, FLUSH);
         }
       }
     }
@@ -281,8 +285,8 @@ function door(B, f, u, y, st) {
   on(B, f, st.trim, u - 0.72, y + 2.5, 0, u + 0.72, y + 2.66, 0.18, DECO);
   B.dress(() => {
     for (const [a, b] of [[0.18, 0.92], [1.06, 1.9]]) {
-      on(B, f, leaf, u - 0.34, y + a, 0.05, u - 0.04, y + b, 0.075, FLAT);
-      on(B, f, leaf, u + 0.04, y + a, 0.05, u + 0.34, y + b, 0.075, FLAT);
+      on(B, f, leaf, u - 0.34, y + a, 0.05, u - 0.04, y + b, 0.075, FLUSH);
+      on(B, f, leaf, u + 0.04, y + a, 0.05, u + 0.34, y + b, 0.075, FLUSH);
     }
     ballOn(B, f, 'dhMetal', u + 0.38, y + 1.0, 0.09, 0.035);
     on(B, f, 'dhStone', u - 0.75, y - 0.4, 0, u + 0.75, y + 0.05, 0.45, DECO);
@@ -389,9 +393,96 @@ function climber(B, f, y1, st) {
 }
 
 /*
+ * THE SIDE OF A HOUSE THAT STANDS OPEN TO THE TRACK, down at the street. Its
+ * windows begin a storey up, and under them was four metres of one colour that
+ * met the paving in a line: a box. A stone foot, a band over the ground floor,
+ * a door and a window each side of it. No die of F's is thrown for it, or
+ * every house after it would be another.
+ */
+function street(B, f, first, st, at) {
+  const span = f.a1 - f.a0;
+  const lo = Math.min(at(f.a0, 0.3), at(f.a1, 0.3));
+  const hi = Math.max(at(f.a0, 0.3), at(f.a1, 0.3));
+  if (hi - lo > 2.2 || first < hi + 2.75) {
+    return;
+  }
+  const odd = Math.abs(Math.floor(f.at * 7.3 + f.a0 * 3.1)) % 3;
+  const u = f.a0 + span * [0.3, 0.5, 0.7][odd];
+  const y = at(u, 0.25);
+  /* Four boxes and two triangles a window, and nothing on Low. `fine` and not
+   * B.dress: dressing is filed by the near cell it stands in, and a door on a
+   * street behind made those cells twenty metres wider, so they came into view
+   * sooner with all they hold (25,000 triangles a frame for 730 boxes). Filed
+   * with the house's own walls they are drawn when the house is. */
+  const only = { ...FLUSH, fine: true };
+  on(B, f, 'dhWallStone', f.a0, lo - 0.3, 0, f.a1, hi + 0.5, 0.05, only);
+  on(B, f, st.trim, f.a0, first - 0.32, 0, f.a1, first - 0.18, 0.05, only);
+  on(B, f, st.trim, u - 0.64, y, 0, u + 0.64, y + 2.24, 0.07, only);
+  on(B, f, ['dhCedar', 'dhShutter', 'dhShutterBlue'][odd], u - 0.5, y, 0, u + 0.5, y + 2.1, 0.09, only);
+  for (let c = f.a0 + 1.15; c < f.a1 - 0.9; c += 2.4) {
+    if (Math.abs(c - u) > 1.35) {
+      B.panes.push({
+        m: 'dhWindow', f, u0: c - 0.5, y0: hi + 1.2, u1: c + 0.5, y1: hi + 2.4, d: 0.05, dress: true, bare: { trim: st.trim, shutter: null, built: false },
+      });
+    }
+  }
+}
+
+/*
+ * Of all the sides that were put down for one (`B.sides`), the ones somebody
+ * on the track sees: ahead of them, within some twenty five metres, turned to them
+ * and with no house (`B.homes`) between. That is one in three. The rest look
+ * into the next house's wall, and every one of them was a triangle more in
+ * every frame.
+ */
+export function streets(B, course) {
+  const P = course.points;
+  const cuts = (h, x0, z0, x1, z1) => {
+    let a = 0;
+    let b = 1;
+    for (const [p, d, lo, hi] of [[x0, x1 - x0, h[0], h[2]], [z0, z1 - z0, h[1], h[3]]]) {
+      if (Math.abs(d) < 1e-9) {
+        if (p < lo || p > hi) {
+          return false;
+        }
+        continue;
+      }
+      const t0 = (lo - p) / d;
+      const t1 = (hi - p) / d;
+      a = Math.max(a, Math.min(t0, t1));
+      b = Math.min(b, Math.max(t0, t1));
+    }
+    return a < b;
+  };
+  let n = 0;
+  for (const { f, first, st, at } of B.sides) {
+    const [x, z] = atFace(f, (f.a0 + f.a1) / 2, 0.3);
+    const [nx, nz] = f.n === 'x' ? [f.sign, 0] : [0, f.sign];
+    const near = B.homes.filter((h) => x > h[0] - 34 && x < h[2] + 34 && z > h[1] - 34 && z < h[3] + 34);
+    let seen = false;
+    for (let k = 0; k < P.length && !seen; k += 2) {
+      const dx = P[k].x - x;
+      const dz = P[k].z - z;
+      const d2 = dx * dx + dz * dz;
+      const out = dx * nx + dz * nz;
+      const on1 = P[Math.min(P.length - 1, k + 2)];
+      if (d2 < 26 * 26 && out > 0 && out * out > 0.09 * d2 && dx * (on1.x - P[k].x) + dz * (on1.z - P[k].z) < 0) {
+        seen = !near.some((h) => cuts(h, x, z, P[k].x, P[k].z));
+      }
+    }
+    if (seen) {
+      street(B, f, first, st, at);
+      n += 1;
+    }
+  }
+  return n;
+}
+
+/*
  * DRESS A FACE. `f` the face, `y0` the street under its middle, `y1` the
  * eave. `o`: { near: it stands by the line and gets the lot, front: it is
- * the face to the line, shop, room: how far to the course's edge }.
+ * the face to the line, shop, room: how far to the course's edge, seen: a side
+ * that is not `near` and stands open to it }.
  */
 export function dressFace(B, ground, f, y0, y1, st, o) {
   const span = f.a1 - f.a0;
@@ -416,25 +507,28 @@ export function dressFace(B, ground, f, y0, y1, st, o) {
     }
     row += 1;
   }
-  if (!o.near) {
-    return;
-  }
   const at = (u, d) => {
     const p = atFace(f, u, d);
     return ground.floor(p[0], p[1]);
   };
+  if (!o.near) {
+    if (o.seen && span > 4) {
+      B.sides.push({ f, first, st, at });
+    }
+    return;
+  }
   const lo = Math.min(at(f.a0, 0.3), at(f.a1, 0.3));
   const hi = Math.max(at(f.a0, 0.3), at(f.a1, 0.3));
   B.dress(() => {
     /* the wall's stone foot, a band at each floor, a pipe down a corner */
-    on(B, f, 'dhWallStone', f.a0, lo - 0.6, 0, f.a1, Math.min(hi + 0.45, y0 + 0.95), 0.05, FLAT);
+    on(B, f, 'dhWallStone', f.a0, lo - 0.6, 0, f.a1, Math.min(hi + 0.45, y0 + 0.95), 0.05, FLUSH);
     for (let y = first - 0.55; y + 1 < y1; y += STOREY * 2) {
-      on(B, f, st.trim, f.a0, y, 0, f.a1, y + 0.14, 0.05, FLAT);
+      on(B, f, st.trim, f.a0, y, 0, f.a1, y + 0.14, 0.05, FLUSH);
     }
     const pu = f.a0 + 0.18;
     cylOn(B, f, 'dhMetal', pu, y1 - 0.2, 0.09, pu, at(pu, 0.2), 0.09, 0.05, 7);
     for (let y = y1 - 1.4; y > lo + 1; y -= 2.6) {
-      on(B, f, 'dhMetal', pu - 0.08, y, 0, pu + 0.08, y + 0.06, 0.15, FLAT);
+      on(B, f, 'dhMetal', pu - 0.08, y, 0, pu + 0.08, y + 0.06, 0.15, FLUSH);
     }
   });
   if (F.chance(0.22) && y1 - y0 > 6) {

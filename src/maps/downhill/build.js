@@ -392,6 +392,8 @@ export function buildCourse(id, options = {}) {
   B.rocks = [];
   B.panes = [];
   B.prints = [];
+  B.homes = [];
+  B.sides = [];
   B.bunting = [];
   const R = rng(id === 'dhsteps' ? 41 : 73);
 

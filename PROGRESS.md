@@ -84788,3 +84788,27 @@ says after a battle. Gold already stands for the medal (金牌 in Chinese), so
 the colour is added as Golden and drift is asked to use that word. Machine
 drafts written to avoid saying who is a man or a woman. lint:i18n ok, 7401
 strings. Not looked at on screen. Latency: none, catalogue text only.
+
+## 2026-12-25 05:00Z: six menu problems on phones and small windows (menus)
+
+From a walk of every menu of the four games at 1280x720 with keys and 844x390
+by touch (the list is mini-games-evidence/improvement-list-menus.md).
+
+1. A surf heat on a phone hid the player's own row under the flag and Post
+   buttons, which stay over the foot of the page: the marks are now the list's
+   own size there, and all four rows show.
+2. An achievement note lay over the standings and pause menu in a window under
+   1210 px or on a phone on its side: there it is now a narrow card to the
+   right, with the picture and the name.
+3. Settings from a game's pause opened on 3D mode and the camera angle. From a
+   ride it now leaves out what only a quad has (QUAD_ONLY in ui.js).
+4. GT set up on a phone cut Leaderboard to "Leaderboar": five buttons in a
+   line are now each as wide as its word.
+5. The pause when filming a game said Restart run; it says Start again.
+6. The quad pictures in the pause on a phone lay over the heading above: the
+   row is never shorter than they are.
+
+Checked: the probe pictured each at 844x390 and 960x600; minigames-check
+--only=fit,menu,quadswap,overpause passed (89); lint:preload, lint:i18n pass;
+lint:shell has the same 7 problems as the commit before. Latency: none, menu
+CSS and rows only; nothing runs in flight.

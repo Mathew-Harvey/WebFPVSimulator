@@ -1197,7 +1197,7 @@ export class CarFx {
       let t = (this.puffT[key] || 0) - dt;
       /* two cotton balls behind a car that has all but stopped sliding were the
        * end of every slide of the driver's own */
-      const from = slot ? 0.15 : 0.25;
+      const from = slot && !pair ? 0.15 : 0.25;
       /* A SLIDE BEGINS AS A TRAIL. Its first puffs were a metre apart with
        * nothing round them, so what every slide began with was a few cotton
        * balls on the road, and all there was to see of a tyre that slipped for
@@ -1205,7 +1205,8 @@ export class CarFx {
        * is smaller and sooner gone, and they are one thing as they open. */
       const on = much > from ? Math.min(1, (this.onT[key] || 0) + dt * 1.8) : Math.max(0, (this.onT[key] || 0) - dt * 1.2);
       this.onT[key] = on;
-      if (much > from) {
+      /* (a rival's first are the small ones at the tyre alone, below) */
+      if (much > from && !(pair && on < 0.4)) {
         /* as many as were due, each back where the wheel was: a slow screen
          * has the same cloud as a fast one */
         for (let i = 0; t <= 0 && i < 5; i += 1) {

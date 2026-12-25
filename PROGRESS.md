@@ -85108,3 +85108,82 @@ four advices, the practice line ("Most to find: NAME, 1.2 s", a new pattern),
 the six balloon lines, and "Flat out" as a move's name. Balloon lines kept short;
 drift's were already in. lint:i18n ok, 7426 strings. Not looked at on screen yet.
 Latency: none.
+
+## 2026-12-25, the surf: the other three are in the water with you, and nobody stands like a sign
+
+Four things a player sees, from a hard look at a whole heat (the release thread's on a real card, and my own list).
+
+- **The other three are out there.** They were a page between waves with one small figure on it. Now, on your own wave,
+  they sit on their boards on the shoulder; you come at them down the line, they go up the face a few metres in front
+  with both arms in the air, and over the back. `comes()` and `mate()` in `src/maps/surf/surfers.js`: where one waits is
+  settled 3.2 s before the wave has them, by where the surfer will be if they go on with the lip as they are, and
+  whoever is about to be surfed into goes under it. They are the three figures that were on the other waves, whom nobody
+  on this one could see. The first go had each at a fixed place on the wave: they were thirty metres off and twelve
+  pixels high.
+- **Off a turn a body has more than one way to stand**: folded up small when it is quick, a hand laid on the wall, stood up
+  easy with the arms down, and the arms out only some of the time (`tuck`, `touch`, `easy` in `moves.js`). In eight
+  pictures of eleven the arms were out.
+- **A fist goes up** out of a barrel of 2.2 s or more, if the hands are not wanted for a turn; a take that was ridden before
+  works out when from its own rows. And **the winner has both arms up** at the end of their film (`startEdit`,
+  `planEdit`), which is what is behind the results.
+- **Words**: a wave under 2 that was ridden to the end is MADE IT and not PADDLE BACK, and with three seconds of a wave
+  left and room to use them it says "One more!".
+
+And a slow frame: the others' next rides are worked out a little a frame, "2 ms", but it only stopped for breath every
+quarter of a second of a ride, so a frame could be six. It stops four times as often and has 1 ms.
+
+Latency: down. Fewer figures are drawn in a ride (1.22 of the others a picture on average, where it was 1.90, each a
+skinned draw and its shadow); no new draw call, texture or shader; `frame()` of everybody on a board 15.7 us where it was
+14.2, in node; the longest piece of the others' working out 1.7 ms from 5.1 in the third wave's (node, no card here).
+
+`npm run check:surf` has three more: the other three are met on 27 of 27 rides at nine spots, nobody is surfed through, and
+no one way to stand has half of the pictures off a turn. minigames-check surf and surffilm and check:surfsound pass.
+Not run: verify, surftouch, hands-surf.
+
+What went wrong: a probe that set the heat's marks by hand made films with the wrong wave last, and it looked for a while as
+if nobody threw their arms up; the real reason was that the edit leaves out whatever is after the ride, which is now a
+held shot when it is a winner's.
+
+## 2026-12-25, 03:43Z: a rival in front who drives their own race, and the manga page's faults (drift)
+
+Watched on a real card by the release thread, the rival in front "reads as if on a rope" and was "too clean".
+
+- OFF THE ROPE. `waitFor` (`src/game/drift/bot.js`) gave up a third of the leader's pace within eleven metres of gap. A Rookie gives up at most a fifth now, from twelve metres on and over twenty four more, a Pro a tenth from twenty eight, a Legend nothing, and it comes on over a second or two. Each bend is driven a little quicker or slower than the last, by dice. Behind somebody at seven tenths of the pace, nine tenths of the way they were within 9, 13 and 41 m by level, and are within 16, 26 and 40.
+- THEY THROW IT AWAY FROM A BEND FIRST. Mostly the bold and the late one, hardly ever the tidy one: a third of a second of wheel the other way with the gas eased, ten degrees of nose by the median, and then in. Not on the pass, which is three metres either side.
+- HANDS THAT WORK, more angle (in front the bold one asks for a quarter more, a Rookie of any manner a sixth), an angle that goes in and out, and a new mistake: a back wheel run off the edge of the road.
+- A MISTAKE IS A CHANCE. For two seconds after one the leader is up to a third slower. Two and a half a minute for a Rookie, 0.6 for a Legend, 96 in a hundred of them driven out of.
+- The Legend sees the car ahead a fiftieth of a second sooner, see below.
+- THE MANGA PAGE. The balloon goes in the corner that hides the least of either car and its tail goes to the rival. A battle's page has your marks as large as a judged run's, and the rival's beside them. The third picture is from three metres up and not from six. A lens that would cut a partner's board in two at the side of a panel is passed over for one a little further round. Saving is an ordinary download, which the Steam game asks a place for (its `will-download`), as it does for a share card.
+- A rival's slide begins with the small smoke at the tyre and not with two balls beside the car (High).
+
+WHAT WENT WRONG. `tandem-check` drove a free lap and not the judged one, so LEVELS, which is found on the judged lap, was never what it measured: on the lap a battle is really on, the Legend went over 0.55 s after the car ahead, and the check asks for less than that. The driver was mended (0.12 to 0.1 s of seeing) and not the check. The first flick was a quarter of a second at a third of the wheel: the count said it was there and the pictures showed nothing, 1.5 degrees of it. One that was strong enough took the Legend from 54 marks to 36, by throwing it at the edge it was already beside, so it is done only from where there is road to do it on, and seldom by a Legend. And 7e97ec9b lost a line of `solid` that only a room with a friend runs: together-shots is run on every piece that touches drive.js from now on, and TS2663 is in the undefined name pass.
+
+CHECKS: check:tandem 14 of 14 on 960 halves (two new: a slow one is left, and thrown away from a bend first; both fail on 3b5376ff), check:drive 2730 passed, scenes `drive`, `drivering`, `gtfilm`, `drivetouch` all passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2. Looked at: the flick at Futamine, Kirigaoka and Momijisawa, six pages. Not run: verify.
+
+LATENCY: none to the picture. The rival's driver is 1.3 us a step where it was 1.2, by the check's own clock, 240 steps a second. The page is made with nobody driving.
+
+## 2026-12-25 03:45Z: drift's manga page walked; "Film it" on a short results card (menus)
+
+Drift's page at 1280x800, 844x390 and 390x844, German (?edition=steam&lang=de)
+and English, by pad and keys: page, balloon, Save and Back right. Mended: on a
+phone on its side the fifth button beside them squeezed Film it onto two lines
+(German "Filmen" cut); it now keeps its word's width. Seen headless at 844x390
+in both. Latency: none (CSS).
+
+## 2026-12-25 04:00Z: GT's page walked; a freeze and cut buttons mended (menus)
+
+GT kept the manga page's still and the car's stood-still clock in one name,
+`still`. A results page reached with the clock set (a finish forced, or a room's
+table while your car stands) called a number as a function on every frame of the
+film and the game stopped. The page's one is `shooting` now. The forced finish
+in the probe threw before and ran after. Phone upright: GT's five result buttons
+three and two, as drift's (German was cut at both ends). Seen headless at
+390x844 in German and English. Latency: none.
+
+## 2026-12-25 04:20Z: the second person in a GT room; the move card's words (menus)
+
+Two headless pages and a local board: join mid drive, pause, leave, come back
+by code, the host changes track. All held. Mended: the card asking a guest to
+follow said "you keep flying here", in a car room; it says "you carry on here"
+now, in nine languages. Looked at and left: a car that left stays at the foot of
+GT's tower, as a car that stopped does. Latency: none (words).

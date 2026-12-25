@@ -6910,6 +6910,8 @@ async function sceneTracks() {
       check('and Escape is the page again, on the same card', await until(`return !document.querySelector('.sl') && Boolean(${P});`, 5000) && await ev(card) === shut.name);
       /* a code, typed from anywhere on it */
       await ev('window.__joined = []; window.__ui.onJoinCode = (c) => window.__joined.push(c); return 1;');
+      const pasted = await ev("const c = document.querySelector('.tp-code'); const d = new DataTransfer(); d.setData('text', 'Come and race: https://webfpv.org/sim/?map=gtring&room=XYZ789'); c.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); const v = c.value; c.value = ''; return v;");
+      check('a whole invite link pasted into the box leaves its code there', pasted === 'XYZ789', pasted);
       await ev("document.querySelector('.tp-code').focus(); return 1;");
       await page.cdp.send('Input.insertText', { text: 'abc234' }, page.sessionId);
       await page.tap('Enter');

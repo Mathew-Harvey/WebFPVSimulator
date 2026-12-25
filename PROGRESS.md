@@ -87698,3 +87698,10 @@ button that changes the camera. A small "Camera" stands by it now, left off smal
 "With a lamp on your bars." is in the nine languages.
 
 Checks: minigames-check --only=film passed; lint:i18n ok. Latency: none.
+
+## 2026-12-25, a whole invite link pasted into a code box
+
+A friend's link pasted into Friend's code (a track page) or either room code box was cut at seven letters to
+"https:/". The code out of the link goes in instead. A check in the tracks scene pastes one.
+
+Checks: minigames-check --only=tracks passed; check:rooms 238 passed, 0 failed; lint:preload ok. Latency: none.

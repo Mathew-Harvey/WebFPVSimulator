@@ -86736,3 +86736,10 @@ better drift grade), the card and the big picture stamp it on, once
 (src/ui/trackpage.js; off with reduced motion). Checked: seeded Silver
 between two visits stamps, a third visit does not; minigames-check tracks
 all passed. Latency: none (a CSS transform on a menu).
+
+## 2026-12-25: GT's cup words and drift's "Company" in nine languages
+
+Menus thread. The GT thread's new cup lines (what wins it, the points gap,
+"As it stands...") and drift's "Company" row, with patterns for the ones that
+carry a name. Checked: lint:i18n ok (7646 strings, 687 patterns); run through
+tr() in German and Japanese. Latency: none (words).

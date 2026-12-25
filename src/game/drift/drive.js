@@ -63,6 +63,7 @@ import { Levels, roadKey } from './levels.js';
 import {
   Judge, nextGrade, seatMarks, SLIDE, tenth,
 } from './judge.js';
+import { Paper } from './paper.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
@@ -125,6 +126,10 @@ const STUCK_MS = 1300;
 const LIES_MS = 2200;
 /* And the longest anybody has to watch one slide down a hill on its roof. */
 const DOWN_MS = 9000;
+/* So far past the edge, m, for so long and getting nowhere along the road, and
+ * a car is put back on it as well. */
+const DITCH = 2;
+const DITCH_MS = 5000;
 /* How loud the cars are: over a quad by enough to be the star and not by so
  * much that a pilot reaches for the volume, with the music under it still
  * heard. All four games on the ground are held to that beside each other by
@@ -155,6 +160,10 @@ const OUT_MS = 1700;
  * the car was doing, and not on it rolling to a stop. */
 const SLOWED = 0.2;
 const SLOW_MS = 2100;
+/* and the paper that is thrown there, so much of time as it is */
+const PAPER = 0.95;
+/* which is where the car will be when it comes down, m on */
+const PAPERED = 7;
 /* where a steering wheel's set up is kept: src/input/wheel.js */
 const WHEEL = 'fpv.wheel.v1';
 const FILMER_GONE_MS = 600;
@@ -614,9 +623,12 @@ export class Drive {
     }
     this.limitMs = 1000 * PAR * (4 + (par * C.runLength) / C.length);
     if (this.posts) {
+      this.paper.dispose();
       this.posts.dispose();
     }
     this.posts = new Posts(C, this.floor);
+    this.paper = new Paper(this.posts.mat, this.floor);
+    this.posts.group.add(this.paper.mesh);
     this.group.add(this.posts.group);
     /* a road nobody can see the stones of is a road at no speed; a circuit's
      * own has them */
@@ -847,6 +859,7 @@ export class Drive {
     this.state = 'garage';
     this.recall();
     this.spin = this.spin ?? 0.7;
+    this.paper.clear();
     this.fx.clear();
     this.me.seat(this.C.startS, 0);
     this.me.judge.reset();
@@ -1577,6 +1590,7 @@ export class Drive {
     this.crashes.start(duel ? [0, 1] : [0]);
     /* the road keeps what was laid on it by the runs before */
     this.fx.clear();
+    this.paper.clear();
     this.cams.cut();
     this.take.clear();
     if (this.dh.back) {
@@ -1736,7 +1750,16 @@ export class Drive {
      * the road again. */
     this.stuckMs = car.tumble.on && car.speed < 1.5 ? (this.stuckMs || 0) + dt * 1000 : 0;
     this.overMs = car.tumble.on ? (this.overMs || 0) + dt * 1000 : 0;
-    if (this.stuckMs > LIES_MS || this.overMs > DOWN_MS || (dh.gone && dh.gone(car))) {
+    /* and down a bank with its wheels spinning it gets nowhere either */
+    const { on } = me;
+    const out = this.state === 'run' && this.mode !== 'free' && !car.tumble.on && Math.abs(on.d) > this.C.half + DITCH;
+    if (!out || Math.abs(me.went - this.ditchAt) > 12) {
+      this.ditchAt = me.went;
+      this.ditchMs = 0;
+    }
+    this.ditchMs += dt * 1000;
+    const ditched = this.ditchMs > DITCH_MS;
+    if (this.stuckMs > LIES_MS || this.overMs > DOWN_MS || ditched || (dh.gone && dh.gone(car))) {
       if (this.mode === 'free' && dh.back) {
         this.putBack();
       } else {
@@ -1749,7 +1772,11 @@ export class Drive {
         }
         this.stuckMs = 0;
         this.overMs = 0;
+        this.ditchMs = 0;
         this.cams.cut();
+        if (ditched) {
+          this.say('Back on the track', '', '', 1200);
+        }
       }
     }
   }
@@ -1842,8 +1869,14 @@ export class Drive {
         this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
       }
     }
+    const D = duel ? this.tally() : null;
+    const proud = !this.late && (duel ? D.last && D.won && !D.tie : this.result.pb);
+    if (proud) {
+      at(C, wrapS(C, me.on.s + PAPERED), 0, this.lineAt || (this.lineAt = {}));
+      this.paper.burst(this.lineAt, Math.min(C.half + 0.7, 5.5));
+    }
     if (this.sound) {
-      this.cheer(true, 0.5);
+      this.cheer(true, proud ? 1 : 0.5);
     }
   }
 
@@ -1899,6 +1932,7 @@ export class Drive {
 
   done() {
     this.state = 'done';
+    this.paper.clear();
     this.take.start();
     const won = this.mode === 'battle' && !this.late ? this.tally() : null;
     this.win = won && won.last && won.won && !won.tie ? new Win(this) : null;
@@ -2801,6 +2835,7 @@ export class Drive {
     if (this.state === 'done' || this.state === 'film') {
       if (this.win && (this.state !== 'done' || this.take.screen || !this.take.edit || (!this.take.paged && !this.win.play(paused ? 0 : dt)))) {
         this.win = null;
+        this.paper.clear();
         if (this.take.edit && !this.take.screen) {
           this.take.top();
         }
@@ -3597,6 +3632,8 @@ export class Drive {
         this.trail(1, them, this.drawn.them.body, dt);
       }
       this.posts.frame(dt);
+      /* paper comes down at its own pace, whatever the time does over the line */
+      this.paper.frame(lens * PAPER, this.cams.cam);
       this.loose.frame(dt);
       this.race();
     }
@@ -4087,6 +4124,7 @@ export class Drive {
     }
     this.fx.dispose();
     this.loose.dispose();
+    this.paper.dispose();
     this.posts.dispose();
     if (this.tarmac) {
       this.tarmac.dispose();

@@ -85750,3 +85750,17 @@ GT's thread found its first race three times dearer than its second. Drift's fir
   less, and the pictures over 4 ms after the start gone. At Kirigaoka the worst one is no better (12 to 19 either way):
   it is the word GO, the lens and the sound each made for the first time, and was left.
 - LATENCY: lower, as above. The set up page gives 3 ms a picture for about a second or two.
+
+## 2026-12-25 07:20Z, drift, Christmas round 11: paper, and out of the ditch
+
+- `src/game/drift/paper.js`: beat your best or win a battle and two tubes of coloured paper go off at the sides of the
+  road as you cross the line, at their own pace while the time slows, and it comes down round the car. The winner's donuts
+  have it raining on them. 340 pieces in one mesh, in the paint of the marker posts, and an instanced mesh of one as the
+  posts are, so there is no program for a card to build. It is not drawn until it goes off, never while a run is timed.
+- Down the bank at Yamagiri with the back wheels spinning a car stayed there, 14 s and counting with the gas held. Two
+  metres past the edge for five seconds and no further along the road, it is put back on it, at the price of any other
+  put back, and told so ("Back on the track", GT's own words).
+- Went wrong: the first paper flew 11 m up and past the car, and nobody would have seen it from behind; and a piece right
+  before the lens was a yellow wall, so near ones are smaller. Half the colours went to the side behind the lens.
+- LATENCY: no change in a run: nothing of it is drawn or stepped before the line. After it, one draw of 1,360 corners
+  moved by hand, counted, 0.05 ms of script here.

@@ -4967,7 +4967,7 @@ async function sceneGtShots() {
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     await sleep(400);
     check('the car in the garage has its wing clear of the plan of the track', hidden === 0, clear.join(', '));
-    await ev(`${GR} const f = r.frame.bind(r); window.__go = f; r.frame = () => {}; r.prefs.cam = 'cockpit'; r.prefs.laps = 1; r.prefs.level = 1; r.prefs.next = -1; r.lesson = null; r.start(false); return 1;`);
+    await ev(`${GR} const f = r.frame.bind(r); window.__go = f; r.frame = () => {}; r.prefs.cam = 'cockpit'; r.prefs.laps = 1; r.prefs.level = 1; r.prefs.next = -1; r.prefs.match = false; r.lesson = null; r.start(false); return 1;`);
     await run(12);
     const grid = await see();
     check('a race begins with the car from the front', grid.ahead > 3 && grid.shell && grid.dash === 'hidden' && grid.phase === 'grid', JSON.stringify(grid));
@@ -5044,6 +5044,12 @@ async function sceneGtShots() {
     for (const [next, level, place, said] of [[1, 3, 9, 'Slower rivalsClub'], [1, 3, 4, ''], [4, 3, 3, 'Quicker rivalsNational'], [4, 3, 10, ''], [3, 3, 1, ''], [-1, 3, 1, '']]) {
       const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; r.result = { place: ${place}, list: { length: 12 } }; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
       check(`${place} of 12 at ${level} that says ${next} is offered ${said || 'nobody else'}`, b === said, b);
+    }
+    /* and Match me goes with them by itself */
+    for (const [next, place, said] of [[4, 2, 'Race quicker rivals/Same rivalsRegional/4'], [1, 11, 'Race slower rivals/Same rivalsRegional/1'], [4, 9, 'Race again//2']]) {
+      const b = await ev(`${GR} r.prefs.match = true; r.level = 2; r.prefs.level = 2; r.prefs.next = ${next}; r.result = { place: ${place}, list: r.race.rank().slice() }; if (r.fits()) r.prefs.level = r.prefs.next; const n = r.nearer(); r.results(); const go = document.querySelector('.gt-res .gs-go').textContent; const o = [go.replace(/R$/, ''), n ? n[0] + n[1] : '', r.prefs.level].join('/'); r.prefs.match = false; return o;`);
+      check(`with Match me, ${place} of 12 that says ${next} is ${said}`, b === said, b);
+      await snap(page, `gt-match${next}-${place}`);
     }
     /* Lost: dug in along a fence at a walk, which is not standing still and was
      * told nothing, and the wrong way round. With all of the help they are put

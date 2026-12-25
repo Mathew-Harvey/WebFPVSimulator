@@ -1614,7 +1614,7 @@ function steps() {
   const worst = Math.max(...LEVELS.map((l) => Math.abs(1 - paceFor('gtring', 1 + (l.lap - 1)) - (1 - paceFor('gtring', l.lap)))));
   check('a pace is a pace', worst === 0 && paceFor('gtring', 1) === 1 && paceFor('somewhere else', 1.1) < 1);
   check('winning is the next step up', stepFor(2, 100, 100) === 3 && stepFor(LEVELS.length - 1, 100, 100) === LEVELS.length - 1);
-  check('winning by a mile is two', stepFor(2, 95, 100) === 4);
+  check('winning by a mile is two, and by the length of a straight three', stepFor(2, 95, 100) === 4 && stepFor(2, 92, 100) === 5);
   check('a place in the middle is the right step', stepFor(3, 101.4, 100) === 3, String(stepFor(3, 101.4, 100)));
   {
     /* a lap no rival of the field does is the front of its grid and one they

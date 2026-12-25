@@ -209,6 +209,9 @@ function readPrefs(id) {
     help: step(p.help, HELP_WERE, HELP.length),
     grid: int(p.grid, GRIDS.length, 0),
     next: old ? -1 : int(p.next, LEVELS.length, -1),
+    /* the rivals go with the driver: whoever the last race says, unless one of
+     * the nine is picked by hand */
+    match: p.match !== false,
     manual: p.manual === true,
     line: p.line !== false,
     /* who is beside you in practice: nobody, your best lap, a car on the next
@@ -623,10 +626,16 @@ export class GtGame {
     if ((!seat || seat.host) && race) {
       rows.push({
         name: 'How quick',
-        value: LEVELS[p.level].name,
-        small: this.levelSaid(p.level) + (this.placeSaid(p.level) ? `. ${this.placeSaid(p.level)}` : ''),
+        value: p.match ? 'Match me' : LEVELS[p.level].name,
+        small: p.match ? trf('{0} now, and quicker or slower as you are', tr(LEVELS[p.level].name)) : this.levelSaid(p.level) + (this.placeSaid(p.level) ? `. ${this.placeSaid(p.level)}` : ''),
         turn: (d) => {
-          p.level = turn(LEVELS, p.level, d);
+          /* (the first of the ten, and the nine by name after it) */
+          const n = LEVELS.length + 1;
+          const to = ((p.match ? 0 : p.level + 1) + Math.sign(d) + n) % n;
+          p.match = to === 0;
+          if (to) {
+            p.level = to - 1;
+          }
         },
       });
     }
@@ -2521,10 +2530,15 @@ export class GtGame {
   /* Which of the rivals to race next, off how this one went. */
   suggest() {
     const { race, player: c } = this;
-    const w = race.winner;
+    /* (the quickest of the others: whoever won it is not a mile in front of
+     * themselves, and went up one at a time) */
+    const w = this.result.list.find((q) => q !== c);
     const was = LEVELS.indexOf(race.level);
     if (!this.inRoom && w && c.done && race.cars.length > 3 && was >= 0) {
       this.prefs.next = stepFor(was, (c.time + c.penalty) / c.finLap, (w.time + w.penalty) / w.finLap);
+      if (this.prefs.match && !this.cup) {
+        this.prefs.level = this.fits() ? this.prefs.next : this.level;
+      }
       this.save();
     }
   }
@@ -2688,7 +2702,7 @@ export class GtGame {
     }
     const seat = this.inRoom && this.env.seat ? this.env.seat() : null;
     const row = resultActs(N, {
-      go: [this.cup ? (this.cupOver ? 'Another cup' : 'Next race') : !seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again()],
+      go: [this.cup ? (this.cupOver ? 'Another cup' : 'Next race') : !seat ? (this.matched() ? (this.prefs.level > this.level ? 'Race quicker rivals' : 'Race slower rivals') : 'Race again') : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again()],
       next: this.nearer(),
       setUp: () => this.garage(),
       film: () => this.showFilm(),
@@ -3825,14 +3839,16 @@ export class GtGame {
    * "Race again" is the same rivals, for whoever wants those.
    */
   nearer() {
-    const { next } = this.prefs;
-    if (this.inRoom || this.cup || this.race.practice || next < 0 || next === this.level) {
-      return null;
+    const { next, match, level } = this.prefs;
+    if (this.matched()) {
+      /* they are the ones Race again is against: these are the way back */
+      return ['Same rivals', LEVELS[this.level].name, () => {
+        this.prefs.level = this.level;
+        this.save();
+        this.start(false);
+      }];
     }
-    /* a lap may be quick enough and the race still lost: nobody who came
-     * tenth is asked if they would like it harder, or who came third easier */
-    const { list, place } = this.result;
-    if (next > this.level ? place > 3 : place <= list.length / 2) {
+    if ((match && level === this.level) || !this.fits()) {
       return null;
     }
     return [next > this.level ? 'Quicker rivals' : 'Slower rivals', LEVELS[next].name, () => {
@@ -3840,6 +3856,23 @@ export class GtGame {
       this.save();
       this.start(false);
     }];
+  }
+
+  /* Whether the ones the last race says would be more of a race. */
+  fits() {
+    const { next } = this.prefs;
+    if (this.inRoom || this.cup || this.race.practice || next < 0 || next === this.level) {
+      return false;
+    }
+    /* a lap may be quick enough and the race still lost: nobody who came
+     * tenth is asked if they would like it harder, or who came third easier */
+    const { list, place } = this.result;
+    return next > this.level ? place <= 3 : place > list.length / 2;
+  }
+
+  /* Whether they already are the next ones, for whoever goes by Match me. */
+  matched() {
+    return this.prefs.match && !this.inRoom && !this.cup && !this.race.practice && this.prefs.level !== this.level;
   }
 
   startReel() {

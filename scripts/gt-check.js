@@ -1244,8 +1244,10 @@ async function parked() {
  * or much too slow, has somebody to race before the end of a long one; and
  * without it the rivals are who they were. */
 async function settle() {
+  /* (a lap of the long ones is minutes) */
+  const laps = ring().length > 9000 ? 4 : 7;
   const run = (pace, level, match) => {
-    const race = new Race({ laps: 7, level, bots: 11, seed: 11, goIn: 0.1, match, player: { car: 'shiden', slot: 8 } });
+    const race = new Race({ laps, level, bots: 11, seed: 11, goIn: 0.1, match, player: { car: 'shiden', slot: 8 } });
     const c = race.player;
     const d = new Driver(c.spec, { ...DRIVERS[1], name: 'x' }, pace, 5);
     d.put(c.s, c.d, c.speed);
@@ -1254,10 +1256,10 @@ async function settle() {
     const was = race.cars.filter((q) => q !== c).map((q) => q.bot.pace);
     let alone = 0;
     let of = 0;
-    while (!c.done && race.clock < 900) {
+    while (!c.done && race.clock < 3600) {
       race.step(1 / 60);
       race.events.length = 0;
-      if (c.lap === 7) {
+      if (c.lap === laps) {
         of += 1;
         alone += Math.min(...race.cars.map((q) => (q === c ? 1e9 : Math.abs(q.dist - c.dist)))) / Math.max(20, c.speed);
       }

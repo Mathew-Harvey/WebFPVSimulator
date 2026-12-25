@@ -85589,3 +85589,11 @@ Checked: a filming round walked on a fake pad to the table and Film again; minig
 - GT's "4 of 9" would read "4 9" in German, as that pattern is a trick's: asked GT to write it as 4 / 9, which needs no words.
 
 Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russian and Chinese. Latency: none.
+
+
+## 2026-12-25: list ten, GT's new set up rows
+
+- Walked on 844x390, 390x844 and 1280x720, assists off and on: the new rows fit, and scroll under the buttons on a phone on its side as the others do.
+- GT's "Grid" row read "Raster" in German (the builder's snapping grid): it is "Starting grid" now, with its own words.
+
+Checked: lint:i18n, minigames-check gt. Latency: none.

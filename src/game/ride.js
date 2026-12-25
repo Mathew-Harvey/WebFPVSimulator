@@ -2036,8 +2036,11 @@ export class Ride {
     w.qy = this.fq.y;
     w.qz = this.fq.z;
     w.qw = this.fq.w;
+    /* in the air AND down is nobody's bike, so the two together are how the
+     * room is told of a hand or a foot off: not a byte more is sent for it */
+    const off = m.air && m.stunt > 0.35;
     w.air = Boolean(m.air);
-    w.down = m.down > 0;
+    w.down = m.down > 0 || off;
     const S = this.dh.self;
     S.on = true;
     S.x = p.x;

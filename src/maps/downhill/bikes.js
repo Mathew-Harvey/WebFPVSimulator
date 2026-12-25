@@ -802,7 +802,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   const GN = {};
   const grd = {
     rocked: true,
-    y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, s: -1, d: 0,
+    y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, s: -1, d: 0, stunt: 0, whip: 0,
   };
   /* Whether somebody in the room is on a bike: the hill is theirs, and the
    * page's own rider stays off it. */
@@ -825,7 +825,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       }
       const n = guests.length;
       g = {
-        id: -1, k: bikes.length, name: '', on: false, seen: 0, dist: 0, yaw: 0, steer: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0, at: 0, down: false, air: false,
+        id: -1, k: bikes.length, name: '', on: false, seen: 0, dist: 0, yaw: 0, steer: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0, at: 0, down: false, air: false, off: 0,
       };
       bikes.push(build({
         slot: -1, element: `guest-${n}`, number: 0, name: '', livery: GUEST_LIVERIES[n % GUEST_LIVERIES.length],
@@ -873,11 +873,19 @@ export function buildRiders(look, R, low = false, light = {}) {
     g.hz = hz;
     g.at = now;
     g.air = Boolean(pose.ride & 0x40);
-    g.down = Boolean(pose.ride & 0x80);
+    /* both at once is a hand off, or a foot if the bike is over on its side
+     * (ride.js, where it is sent) */
+    const trick = (pose.ride & 0xC0) === 0xC0;
+    g.down = Boolean(pose.ride & 0x80) && !trick;
     grd.y = pose.py;
     grd.pitch = GE.z;
     grd.roll = -GE.x;
     grd.air = g.air ? 0.5 : 0;
+    g.kind = trick ? g.kind || (Math.abs(GE.x) > 0.2 ? -1 : 1) : 0;
+    g.off += (g.kind - g.off) * (fresh || !(dt > 0) ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 11));
+    grd.stunt = Math.abs(g.off) > 0.01 ? g.off : 0;
+    /* (a whip lays the bike over the other way) */
+    grd.whip = g.air ? -grd.roll / 0.72 : 0;
     /* THE WIRE says that they fell and not how: the rest is worked out here,
      * from the way they were going */
     if (g.down && !g.fell) {

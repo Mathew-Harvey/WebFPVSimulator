@@ -87,8 +87,17 @@ export function assist(I, m, i, speeds, n, step, d, alone = 0) {
  * And the brake worked for the car in front, when it is about to be driven
  * into: all the help only. `c` the driver's own, `cars` everybody, `L` the
  * lap. A car beside, or one being passed, is not in front.
+ *
+ * The one in front has a brake pedal too. Coming to a bend behind it there is
+ * nothing between the two speeds and then, all at once, all there is: so near
+ * behind it is braked with, and not after it. (It was after it, and somebody
+ * on their first go was into the back of somebody at every bend.)
  */
+const HARD = 15;
+/* s behind it that its brake lights are this one's business */
+const LIGHTS = 0.45;
 export function mind(I, c, cars, L) {
+  const v = c.speed;
   let most = 0;
   for (let i = 0; i < cars.length; i += 1) {
     const o = cars[i];
@@ -97,16 +106,24 @@ export function mind(I, c, cars, L) {
     }
     let g = o.s - c.s;
     g -= Math.round(g / L) * L;
-    const close = c.speed - o.speed;
-    if (g < 2 || g > 45 || close < 1.5 || Math.abs(o.d - c.d) > 1.9) {
+    const close = v - o.speed;
+    if (g < 2 || g > 45 || v < 4 || close < -1) {
       continue;
     }
     const left = Math.max(0.5, g - 5.2);
-    most = Math.max(most, (close * close) / (2 * left) / 15);
+    /* where it will be across the road from this one by the time they meet:
+     * who is on the way out from behind it is on the way by */
+    const t = Math.min(0.5, left / Math.max(1, close));
+    const over = o.d - c.d + ((o.vz * c.vx - o.vx * c.vz) / v) * t;
+    if (Math.abs(over) > 2 || Math.abs(o.d - c.d) > 3) {
+      continue;
+    }
+    const slows = o.model && left < v * LIGHTS ? Math.max(0, -o.model.accX) : 0;
+    most = Math.max(most, (close > 0 ? (close * close) / (2 * left) : 0) + (close > 1.5 || left < 3 ? slows : 0));
   }
-  if (most > 0.55) {
+  if (most > 0.55 * HARD) {
     I.throttle = 0;
-    I.brake = Math.max(I.brake, Math.min(1, most));
+    I.brake = Math.max(I.brake, Math.min(1, most / HARD));
     return true;
   }
   return false;

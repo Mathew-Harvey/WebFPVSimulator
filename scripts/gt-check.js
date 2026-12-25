@@ -1403,6 +1403,17 @@ async function rules() {
     const apart = race.gapOf(race.cars[0], race.cars[1]);
     check('the gap between two is when each went by', Math.abs(apart - (race.cars[1].time - race.cars[0].time)) < 1.2 * Math.max(1, LONG / 2) && apart < 0 && race.gapOf(race.cars[1], race.cars[0]) === -apart, `${two(apart)} s, home ${two(race.cars[1].time - race.cars[0].time)} apart`);
     check('and no car further up the order is shown as nearer', inOrder([-3.2, -0.4, -0.5, 0, 0.3, 0.2, 1], 3).join() === '-3.2,-0.5,-0.5,0,0.3,0.3,1' && inOrder([0, 0.2], 0).join() === '0,0.2' && signed(inOrder([0, 0], 1)[0], 1) === '-0.0');
+    /* Full help's brake for the car in front: with it and not after it, and
+     * never for one that is being gone by */
+    const told = (gap, d, his, drift, own = 50) => {
+      const I = { throttle: 1, brake: 0 };
+      const me = { s: 5, d: 0, speed: own, vx: own, vz: 0, on: true };
+      const it = { s: 5 + gap, d, speed: his[0], vx: his[0], vz: drift, on: true, model: { accX: his[1] } };
+      mind(I, me, [me, it], 4000);
+      return I.brake;
+    };
+    check('Full help brakes with the car in front, and not after it', told(14, 0, [48, -12], 0) > 0.75 && told(14, 0, [50, 0], 0) === 0 && told(40, 0, [48, -12], 0) === 0 && told(30, 0, [12, 0], 0) > 0.9);
+    check('and not for one it is on the way by', told(9, 1.9, [46, -3], 1.5) === 0 && told(9, 3.2, [40, -12], 0) === 0 && told(9, 1.7, [44, -12], 4) === 0);
     const g1 = laps.filter((l) => l[0] === 'g1');
     check('a lap is the road\'s length at the car\'s speed', g1.length === 2 && g1.every((l) => Math.abs(l[2] - L / 50) < 0.05 && l[3]), g1.map((l) => l[2].toFixed(3)).join(', '));
     check('with two sector times in each', sectors === 4, `${sectors}`);

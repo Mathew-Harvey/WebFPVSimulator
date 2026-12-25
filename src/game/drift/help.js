@@ -130,6 +130,12 @@ const MORE = 0.3;
 const LESS = 0.35;
 /* Halfway: how far round is not a slide yet, rad */
 const GRIPS = 0.4;
+/* Halfway on a real wheel (catches): how much of the way to where the car is
+ * going the front wheels are taken for the hands, how much of its coming round
+ * is steered against, s, and how far they are turned back on to the road, rad */
+const CATCH = 0.5;
+const CALMS = 0.2;
+const BRINGS = 0.5;
 /* with all of the help, how far inside the road's edge going over it is seen, m,
  * and how much brake that is worth; and going out over it by as much again, how
  * far round is not much of a slide yet, rad */
@@ -258,7 +264,7 @@ export class Help {
     this.spent = false;
     this.lent = 0;
     /* what the car was last given, for the page and the checks */
-    this.out = { throttle: 0, brake: 0, steer: 0, hand: 0 };
+    this.out = { throttle: 0, brake: 0, steer: 0, hand: 0, rim: null };
   }
 
   /* The car ahead is a rival of this plan: null for a run on its own. */
@@ -385,7 +391,26 @@ export class Help {
       out.hand *= 1 - gone;
       out.steer += (Math.sign(car.slip) - out.steer) * gone;
     }
+    out.rim = typeof ask.rim === 'number' ? this.catches(car, ask.rim, a, v, -Math.sign(to) * back) : null;
     return out;
+  }
+
+  /* A REAL WHEEL ON HALFWAY is the driver's own, and that was all it was: the
+   * pedals were helped, and somebody new to one spun it at every bend, where on
+   * a pad or on keys an angle is held for them (./hold.js). So the front wheels
+   * go half the way from where the hands have them to where the car is going,
+   * less what it is coming round too fast: caught late, it is caught. The rim's
+   * own pull is what the front tyres say, and it says the same thing. `back` is
+   * the steering back on to the road, which the hands have none of. */
+  catches(car, rim, a, v, back) {
+    const rack = car.rack();
+    const { lock } = car.spec;
+    const mine = clamp(rim / rack, -lock, lock);
+    const s = CATCH * clamp((a - 0.1) / 0.15, 0, 1) * clamp((v - 4) / 3, 0, 1) * (car.u > 0 ? 1 : 0);
+    const goes = Math.atan2(car.v + car.yawRate * car.a, Math.max(car.u, 1.5));
+    const to = clamp(goes - (car.yawRate - car.held / Math.max(v, 4)) * CALMS, -lock, lock);
+    const f = mine + (to - mine) * s;
+    return (f + (Math.sign(back) * BRINGS - f) * Math.abs(back)) * rack;
   }
 
   /* How long till the road turns the other way than `dir`, s, 2.4 at most. */

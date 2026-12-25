@@ -2724,6 +2724,9 @@
         .screen-title.is-gate .brand-chips { flex-wrap: wrap; }
       }
       @media (pointer: coarse), (max-width: 480px), (max-height: 480px) { .screen-paused .menu .row { box-sizing: border-box; min-height: 44px; } }
+      /* but never shorter than the quad's pictures, or in the two columns of a
+       * phone on its side they lay over the heading above */
+      .screen.screen-paused .menu .row.row-cards { min-height: min-content; }
       /* A finger needs 44 px and this row has 28: the stamps answer that much
          further out than they are drawn, so the cards keep their height. */
       @media (pointer: coarse), (max-width: 560px), (max-height: 480px) {
@@ -3248,6 +3251,9 @@
       @media (max-height: 480px) {
         .surf-hud .surf-res { width: min(600px, calc(100vw - 130px)); padding-bottom: 0; }
         .surf-res .surf-rows { font-size: 13px; line-height: 1.45; margin: 3px 0 4px; padding-top: 3px; }
+        /* the marks in the list's own size, or the player's own row is under the
+           flag and Post buttons, which stay over the foot of the page */
+        .surf-res .surf-rows em { font-size: 14px; line-height: inherit; }
         .surf-res .gs-facts { margin: 5px 0; }
       }
       /* a window that is not tall enough for all of it, which is most small

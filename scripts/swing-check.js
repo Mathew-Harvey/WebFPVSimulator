@@ -30,7 +30,10 @@ import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { at, find, room, wrapS } from '../src/game/drift/course.js';
 import { Banter, SAID } from '../src/game/drift/banter.js';
 import { DriftBot, planOf } from '../src/game/drift/bot.js';
+import { bodied, newHit } from '../src/game/drift/contact.js';
+import { Donut } from '../src/game/drift/donut.js';
 import { Help, eased } from '../src/game/drift/help.js';
+import { Win } from '../src/game/drift/win.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
 import { circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
@@ -314,6 +317,115 @@ for (const [id, want] of [['drclay', 4], ['drfuta', 1], ['drtoge', 3]]) {
 const mid = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] * 57.3;
 say(mid(leant) > 28 && leant.filter((a) => a > 0.35).length > 0.75 * leant.length, `somebody who only touches the key is sideways in most bends: ${mid(leant).toFixed(0)} degrees in the middle one of ${leant.length}, ${Math.round((100 * leant.filter((a) => a > 0.35).length) / leant.length)} in a hundred past twenty`);
 say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length, `and a second of the other way is not the end of a slide: ${stood.filter((a) => a > 0.2).length} of ${stood.length} still there`);
+
+/* ROUND ON THE SPOT (../src/game/drift/donut.js): every car, both ways, from a
+ * stop and rolling, with the lever let go again: three times round and more in
+ * twelve seconds, and in no more room than a road has. And with its nose in a
+ * wall it is given up. */
+{
+  let least = 99;
+  let room1 = 0;
+  for (const id of Object.keys(DRIFT_CARS)) {
+    for (const way of [1, -1]) {
+      for (const speed of [0, 6]) {
+        const car = new CarModel(DRIFT_CARS[id], {});
+        car.auto = true;
+        car.reset({
+          x: 0, y: 0, z: 0, hx: 0, hz: 1, speed,
+        });
+        const D = new Donut();
+        const ask = { throttle: 1, brake: 0, steer: way, hand: 1 };
+        const I = {
+          throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, most: 1,
+        };
+        for (let n = 0; n < 480 * 12; n += 1) {
+          if (n % 2 === 0) {
+            ask.hand = n < 240 ? 1 : 0;
+            D.step(CAR_STEP * 2, car, ask, I);
+          }
+          car.step(CAR_STEP, I);
+          room1 = Math.max(room1, Math.abs(car.x), Math.abs(car.z));
+        }
+        least = Math.min(least, D.on ? D.turned / (2 * Math.PI) : 0);
+      }
+    }
+  }
+  say(least > 2.7 && room1 < 8, `a donut in every car, either way: ${least.toFixed(1)} times round in twelve seconds at the least, never ${room1.toFixed(1)} m from where it began`);
+  const D = new Donut();
+  const held = { speed: 0.1, slip: 0, yawRate: 0 };
+  const ask = { throttle: 1, brake: 0, steer: 1, hand: 1 };
+  let t = 0;
+  while (D.step(0.004, held, ask, {}) && t < 10) {
+    t += 0.004;
+  }
+  say(t > 1 && t < 3 && !D.step(0.004, held, ask, {}), `and with its nose in a wall it is given up, after ${t.toFixed(1)} s, till the lever is pulled again`);
+}
+
+/* A BATTLE WON (../src/game/drift/win.js): on every road with the room for it,
+ * in every car, the whole ten seconds are gone round and nobody is touched. A
+ * mountain pass has no room, and there there is none. */
+{
+  const nil = () => {};
+  const without = [];
+  let least = 9;
+  let near = 99;
+  let all = true;
+  for (const id of Object.keys(CIRCUITS).filter((k) => k.startsWith('dr'))) {
+    const S = CIRCUITS[id];
+    pick(id, S.real ? (await S.real()).default : null);
+    const C = circuitCourse(id, S.name, 0);
+    const walls = circuitWalls(C);
+    room(C, walls);
+    for (const kind of Object.keys(DRIFT_CARS)) {
+      const w = new Win({
+        C,
+        prefs: { car: kind },
+        them: { id: 'v8' },
+        clock: 0,
+        take: { thin: nil, hear: nil },
+        cams: { cam: [] },
+        drawn: { me: { put: nil }, them: { put: nil } },
+        posts: { frame: nil },
+        fx: { clear: nil, from: nil, frame: nil },
+        tell: nil,
+        inside: nil,
+        spare(as) {
+          const car = new CarModel(DRIFT_CARS[as], { ground: tyreGround() });
+          return {
+            car,
+            hit: newHit(),
+            contact: bodied(car, walls),
+            pose: [0, 0, 0],
+            input: {
+              throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, most: 0,
+            },
+            posed() {
+              this.pose = [car.x, car.y, car.z];
+            },
+            seat(s, d, speed = 0, where = null) {
+              if (car.world.ground.forget) {
+                car.world.ground.forget();
+              }
+              car.reset({ ...(where || at(C, s, d, {})), speed });
+            },
+          };
+        },
+      });
+      if (!w.car) {
+        without.push(id);
+        break;
+      }
+      let t = 0;
+      while (w.play(1000 / 30) && t < 20) {
+        t += 1 / 30;
+        near = Math.min(near, Math.hypot(w.car.car.x - w.other.car.x, w.car.car.z - w.other.car.z));
+      }
+      all = all && w.ok && t > 9.5;
+      least = Math.min(least, w.donut.turned / (2 * Math.PI));
+    }
+  }
+  say(all && least > 3 && near > 5 && without.join() === 'drtoge', `a battle won is ten seconds of donuts on every road with the room: ${least.toFixed(1)} times round at the least, never nearer than ${near.toFixed(1)} m to the rival's car`);
+}
 
 /* what a rival says (../src/game/drift/banter.js): seldom, never twice, and
  * about what has happened */

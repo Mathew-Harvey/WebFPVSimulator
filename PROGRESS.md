@@ -85699,3 +85699,23 @@ Also: the lens inside the barrel for the manga page is tighter, so the surfer is
 **Latency.** No draw, no pass and no shader compile added while riding. The under water program is longer on the surf maps and runs only while you are held under, a second a wipeout. The rivals' extra goes come out of the same slice of a frame the working out already had, so it takes more frames, not longer ones. Proxies, no GPU here.
 
 **Checks.** check:surf 151 of 151; minigames-check surf, surffilm and surftouch; ride-monkey on surf; lint:frame, preload, boot and i18n. Not run: `npm run verify`, nothing here touches the plant. Not flown.
+
+## 2026-12-25 06:40Z, drift, Christmas round 9: donuts
+
+What Mat would try within the first minute of free drive, and could not do.
+
+- `src/game/drift/donut.js`: nearly stopped, gas, all of the steering and the hand brake, and the car goes round and
+  round; ease the stick and it opens out; let the gas go and it stops. Only in free drive (a run has no use for it) and
+  only offered where the road is wide enough. The turns are counted, "Donut x3", and the best is kept.
+- The chase lens stands still for one and looks at the middle of the ring (`cams.js`, `spinning`): going round with the
+  car it was a picture of a car standing still in a storm.
+- `src/game/drift/win.js`: a battle won is ten seconds of the same behind the results, driven by the same hands on the
+  same road, with the rival parked and looking on, and then the best slide as before. It is not of the run, so it is not
+  in the run's film. A road finds its own place for it, near the line; Yamagiri's six metres have none and show the slide.
+- Went wrong: the first one on a mountain road put its nose in the rail and sat there spinning its wheels for as long as
+  the gas was held. It is given up after 1.6 s now, and not offered there. The first try at the winner's lens hung on
+  how drive.js finds its cars, which nothing in Node can load, so the car is asked for (`spare`, `posed`) and
+  `check:swing` can drive it on all eight roads.
+- Checked: check:swing 16 passed, lint:preload, lint:i18n, no undefined names. The browser scenes are in the next entry.
+- LATENCY: no change in a run. In free drive one branch a step. Behind the results the winner's three seconds of run up
+  are 3 to 10 ms of steps once, 62 the very first time, measured in Node, with nobody driving.

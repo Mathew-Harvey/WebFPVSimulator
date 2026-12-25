@@ -50,7 +50,7 @@ import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { FREE } from '../../maps/tracks.js';
 import { locked, offer, slip } from '../../share/steamlock.js';
 import {
-  Race, LEVELS, LEVELS_WERE, slotIn, stepFor, wallsOf,
+  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
@@ -1175,6 +1175,7 @@ export class GtGame {
     this.finer();
     this.knocks.brace([this.me, ...field]);
     this.fx.loose.walls = circuit().touch ? null : wallsOf();
+    this.fx.loose.eye = this.cam;
     this.rail = circuit().touch ? null : wallsOf();
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     const lap = speedsFor(m.spec, 1).time;
@@ -3648,6 +3649,15 @@ export class GtGame {
     /* where there is not the height for everybody, the ones round the player */
     const from = clamp(list.indexOf(c) - (H.shown >> 1), 0, list.length - H.shown);
     H.flag('cut', H.tower, 'is-cut', from > 0);
+    /* The gaps are timed at a place on the road, and two who have changed
+     * places since the last of those are the other way about by it: whoever is
+     * further up the list is never shown as nearer. */
+    const rows = [];
+    for (let i = 0; i < H.shown; i += 1) {
+      const q = list[i ? from + i : 0];
+      rows.push(q === c || q.done || Math.trunc((q.dist - c.dist) / L) || R.phase === 'grid' ? 0 : R.gapOf(c, q));
+    }
+    inOrder(rows, Math.max(0, list.indexOf(c) - from));
     for (let i = 0; i < H.shown; i += 1) {
       const n = i ? from + i : 0;
       const q = list[n];
@@ -3656,7 +3666,7 @@ export class GtGame {
         gap = signed(q.time + q.penalty - c.time - c.penalty, 1);
       } else if (q !== c && R.phase !== 'grid') {
         const laps = Math.trunc((q.dist - c.dist) / L);
-        gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(R.gapOf(c, q), 1);
+        gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(q.done ? R.gapOf(c, q) : rows[i], 1);
       }
       H.row(i, n + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
     }

@@ -49,7 +49,7 @@ import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
 import {
-  Race, LEVELS, LEVELS_WERE, slotIn, wallsOf, paceFor, stepFor,
+  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepFor,
 } from '../src/game/gt/race.js';
 import { CUP_RACES, FLOOR, POINTS, TARGETS, cupRun, cupTable, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
@@ -63,7 +63,7 @@ import {
 import { racePath, speedsFor } from '../src/game/gt/line.js';
 import { ADVICE, Coach } from '../src/game/gt/coach.js';
 import { DEVICES, drive } from './gt-hands.js';
-import { fmt } from '../src/game/gt/hud.js';
+import { fmt, signed } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
 import { Wear, biteOf, leftOf } from '../src/game/gt/wear.js';
 import { Log, cutsOf, Director, overWalls, RIDES } from '../src/game/gt/replay.js';
@@ -1402,6 +1402,7 @@ async function rules() {
     const L = race.L;
     const apart = race.gapOf(race.cars[0], race.cars[1]);
     check('the gap between two is when each went by', Math.abs(apart - (race.cars[1].time - race.cars[0].time)) < 1.2 * Math.max(1, LONG / 2) && apart < 0 && race.gapOf(race.cars[1], race.cars[0]) === -apart, `${two(apart)} s, home ${two(race.cars[1].time - race.cars[0].time)} apart`);
+    check('and no car further up the order is shown as nearer', inOrder([-3.2, -0.4, -0.5, 0, 0.3, 0.2, 1], 3).join() === '-3.2,-0.5,-0.5,0,0.3,0.3,1' && inOrder([0, 0.2], 0).join() === '0,0.2' && signed(inOrder([0, 0], 1)[0], 1) === '-0.0');
     const g1 = laps.filter((l) => l[0] === 'g1');
     check('a lap is the road\'s length at the car\'s speed', g1.length === 2 && g1.every((l) => Math.abs(l[2] - L / 50) < 0.05 && l[3]), g1.map((l) => l[2].toFixed(3)).join(', '));
     check('with two sector times in each', sectors === 4, `${sectors}`);

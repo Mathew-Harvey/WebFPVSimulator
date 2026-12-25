@@ -4812,6 +4812,22 @@ async function sceneGtCrash() {
       check('a wing hangs after one from behind, and is gone after another', side[1].length === 0 && side[2] === 1 && side[3].join() === 'wing');
       const flies = await ev(`${GR} const c = window.__car(); const n = r.fx.loose.bits.length; r.fx.toss(c, 'wing', { vx: 30, vz: 0, w: 1, hard: 6, nx: 1, nz: 0 }); const b = r.fx.loose.bits[n]; if (!b) return { n: 0 }; const y = b.hold.position.y; let top = y; const x = b.hold.position.x; for (let i = 0; i < 480 && !b.still; i += 1) { r.fx.loose.frame(1 / 60); top = Math.max(top, b.hold.position.y); } const o = { n: 1, up: top - y, on: b.hold.position.x - x, still: b.still, share: b.hold.children[0].geometry.attributes.position === c.shapes.shell.attributes.position && b.hold.children[0].material === c.material }; for (let i = 0; i < 900; i += 1) r.fx.loose.frame(1 / 60); o.left = r.fx.loose.bits.length; return o;`);
       check(gfx === 'low' ? 'on Low nothing more is drawn for it' : 'it goes on the way the car was going, comes to rest and is cleared away', gfx === 'low' ? flies.n === 0 : flies.on > 5 && flies.still && flies.share && flies.left === 0, JSON.stringify(flies));
+      if (gfx === 'high') {
+        /* the car stopped dead and what came off it going on at forty: through
+         * the cabin it was a black sheet over the whole picture */
+        const clear = await ev(`${GR} const c = window.__car(); const p = c.pose; const L = r.fx.loose; const was = L.eye;
+          const eye = [p[0] - 0.35 * p[3] + 0.35 * p[4], p[1] + 1.1, p[2] - 0.35 * p[4] - 0.35 * p[3]]; const out = [];
+          for (const name of ['wing', 'mirrorL', 'mirrorR', 'splitter']) { for (const turn of [-0.5, 0, 0.5]) { L.clear(); L.eye = eye;
+            const vx = 40 * (p[3] * Math.cos(turn) - p[4] * Math.sin(turn)); const vz = 40 * (p[4] * Math.cos(turn) + p[3] * Math.sin(turn));
+            r.fx.toss(c, name, { vx, vz, w: 0, hard: 8, nx: -1, nz: 0 }); const b = L.bits[0]; let near = 99; let seen = 99; let inside = 0;
+            for (let i = 0; i < 90 && b; i += 1) { L.frame(1 / 60); const q = b.hold.position; const d = Math.hypot(q.x - eye[0], q.y - eye[1], q.z - eye[2]); near = Math.min(near, d); if (b.hold.visible) seen = Math.min(seen, d - b.reach);
+              const x = (q.x - p[0]) * p[3] + (q.z - p[2]) * p[4]; const z = (q.z - p[2]) * p[3] - (q.x - p[0]) * p[4]; if (x < c.body.nose - 0.05 && x > c.body.tail + 0.05 && Math.abs(z) < 0.9 && q.y - p[1] < 0.8 && q.y - p[1] > 0.35) inside += 1; }
+            out.push([name, turn, near, seen, inside]); } }
+          L.clear(); L.eye = was; return out;`);
+        const worst = Math.min(...clear.map((q) => q[3]));
+        check('what comes off a car goes over it or round it, not through the seat', clear.length === 12 && clear.every((q) => q[4] === 0), JSON.stringify(clear.filter((q) => q[4])));
+        check('and none of it is drawn across the driver\'s eyes', worst >= 0.4, `${worst.toFixed(2)} m from the eye to the near end of one at least`);
+      }
       const again = await ev("const c = window.__car(); const d = c.dents; const H = [{ x: 2, z: 1, nx: -0.7, nz: -0.7, hard: 8, scrape: 12 }, { x: 1.9, z: 0.8, nx: -1, nz: 0, hard: 6, scrape: 1 }, { x: 0, z: -1, nx: 0, nz: 1, hard: 1, scrape: 40 }]; const go = () => { c.mend(); for (const h of H) c.bump(h); return [window.__sum(c.shell.geometry.attributes.position.array), window.__sum(c.shell.geometry.attributes.normal.array), window.__sum(c.map.image.data)].join(); }; const one = go(); const two = go(); c.mend(); return { same: one === two, whole: c.shell.geometry === c.shapes.shell, paint: window.__sum(c.map.image.data) === window.__was[0], none: d.patches.length === 0 };");
       check('the same knocks are the same dents, to the bit', again.same);
       check('and mended it is as it was, paint and all', again.whole && again.paint && again.none, JSON.stringify(again));

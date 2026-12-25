@@ -245,6 +245,19 @@ const FREE_MOST = 9;
 export const TICK = 0.005;
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 
+/* The gaps down a running order, seconds, with `me` whose they are to: none
+ * further from there is nearer than one between them, and one in front is in
+ * front by something. Changed in place. */
+export function inOrder(gaps, me) {
+  for (let i = me - 1; i >= 0; i -= 1) {
+    gaps[i] = Math.min(gaps[i], gaps[i + 1], -1e-3);
+  }
+  for (let i = me + 1; i < gaps.length; i += 1) {
+    gaps[i] = Math.max(gaps[i], gaps[i - 1]);
+  }
+  return gaps;
+}
+
 export class Race {
   /*
    * { laps, level, player: { car, slot }, bots, seed, guests: [{ id, name,

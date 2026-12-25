@@ -85381,6 +85381,19 @@ leaving it: "How was Ryusei Ring?" opened 0.7 s later over whatever had loaded, 
 next grid. Found by the GT thread. Not asked on the way to another track now, and asked when they do leave.
 `check:rateask` has a line for it, which fails on the code before. Latency: none.
 
+## 2026-12-25 05:42Z, drift, Christmas round 7: the big tracks have something to drift on
+
+- Measured first: pretend beginners on Assisted were sideways 5 s in 100 at Copper Hollow, 11 at Port Calista and 16 at Futamine, against 34 at Hoshizaka. The long fast bends of Copper Hollow (four, the last bend of the lap among them) and Yamagiri Pass (four) were not bends at all to course.js: the survey wavers by the metre and `FAST` looked for a radius over 4 m. It looks over 18 m each way now, and on an open road too (the test for a near neighbour wrapped round and threw all of them out). `SWEEPS.drclay` had asked for this since 2026-12-24 and found one.
+- bot.js: a fast bend is come to at the speed that goes with it (`quicker`, up to 9 m/s over the usual) and slid no further round than `widest`. LEVELS found again for the laps of drclay, drfuta and drtoge and for the pieces with such a bend in them. A piece of a lap that ends in the middle of one leaves it out: a beginner on a wheel met the wall there.
+- drive.js `sweeps`: the bend is called ahead twice, and its speed said on the way out, or beside the points if they are banked at that moment.
+- `C.sways`: amber boxes down a straight of 300 m or more, a side at a time, painted in the same mesh as the zones (no draw call more). Steered over, 50 points; swung through, 100, 200, 300 and on while none is missed. Points only, no part of the hundred.
+- help.js: with no bend near and road to spare, more of the wheel is the driver's on Assisted. Held for a second it moved the car half a metre.
+- runpage.js (shared): panels as they are taken, Save grey until done, a balloon's tail capped. The release thread's asks.
+- Films: drclay and drfuta driven again. drtoge's new one was 311 s with cars 1.8 m in one another, so it keeps the old.
+- Went wrong: the boxes were first at the road's edge and 52 m apart, where a beginner got over half of them. Nearer the middle and 62 m apart it is 77 in 100.
+- Checked: check:drive 2730, check:swing 9 (five of them new), check:filmed 62, minigames-check drive and drivecircuit, together-shots --only=drive. Not run: verify (no quad physics touched).
+- Latency: per frame, a walk of the bends every 60 ms and of at most a few dozen boxes at the judge's rate, in the drift game only. No draw call, no texture but one 128 dots taller.
+
 
 
 ## 2026-12-25: filming menus on a phone (list four), and more words

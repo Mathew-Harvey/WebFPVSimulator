@@ -88657,3 +88657,12 @@ Latency: none in play. It runs once, when a film is made, about forty depth look
 the light asks its canvas now when the graphics card comes back (it is given one). The other read the ink of the fall before
 as the ink of this one on a slow machine, since that runs by the real clock (it is put away first). No game code. Latency:
 none.
+
+## 2026-12-25, the load check waits until the fan who runs beside you is ready
+
+`minigames-check rideloads` failed beside other browsers at "nothing is made at the press of Ride": two or three of the
+running fan's strides were still to come, on other tracks each time. They are found and drawn a millisecond a frame while
+the rider stands, and a busy machine has few frames in the three seconds the check gave it. What is late is made at the
+gate, and nobody runs before it is, so a player has nothing of it in a run. The check waits for the runner to say so
+(`ready` in its `stats()`, src/maps/downhill/runners.js, read by checks alone). All five tracks of it passed beside three
+other browsers. Latency: none.

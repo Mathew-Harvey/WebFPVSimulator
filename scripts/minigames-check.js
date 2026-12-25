@@ -1954,6 +1954,11 @@ async function sceneRideLoads() {
       /* the page before the ride, a kit picked on it, and the gate */
       await ev(`${R} r.sheet.turn(r.sheet.s.rows.findIndex((q) => q.name !== 'Track' && q.turn), 1); return 1;`);
       await sleep(600);
+      /* who runs beside a rider is found and drawn a millisecond a frame while
+       * they stand, and a machine that is busy with two other pages has few
+       * frames. (Whoever goes sooner has the rest made at the gate, and nobody
+       * runs before they are.) */
+      await until(`${R} return !r.dh.runner || r.dh.runner.stats().ready;`, 60000).catch(() => {});
       check('and there was plenty to make', await ev('return window.__made.length > 100;'), String(await ev('return window.__made.length;')));
       await ev(`${R} window.__made.length = 0; r.setDown(); return 1;`);
       await sleep(1500);

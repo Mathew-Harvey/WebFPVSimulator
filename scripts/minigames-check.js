@@ -6558,7 +6558,7 @@ async function sceneHands(map, card, verb) {
       await sleep(500);
       const go = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-go')].find((q) => q.offsetParent).textContent;");
       const has = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent).map((q) => q.textContent).join();");
-      check(`the same buttons in the same order, ${by}`, /^[^,]+,Film it,Set up,Watch your film,(Leaderboard,)?(Change track,)?(Manga page,)?Leave$/.test(has), has);
+      check(`the same buttons in the same order, ${by}`, /^[^,]+,(Same rivals[^,]*,)?Film it,Set up,Watch your film,(Leaderboard,)?(Change track,)?(Manga page,)?Leave$/.test(has), has);
       if (H === PAD && map === 'gtring') {
         /* the windows a laptop's browser leaves: twelve cars and the Post
          * button over the yellow one, which stood on top of it */

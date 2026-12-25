@@ -313,9 +313,9 @@ const CATCHES = 0.5;
 /* A key held since before the wave is a key pressed after this long, s. */
 const MEANT_S = 1.5;
 /* What a frame behind the set up page gives to working out who is out there, and
- * what one between two waves gives to the next wave of the other three. */
+ * what one on the rope or after a wave gives to the next of the other three. */
 const DEMO_MS = 5;
-const HEAT_MS = 3;
+const HEAT_MS = 2;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -817,7 +817,7 @@ export class Surf {
     /* Three riders, about as good as this player has been: a heat is a race
      * whoever is in it. From there on it is their own surfing (./surfheat.js). */
     this.people.learn();
-    this.meet();
+    this.meet(DEMO_MS);
     this.rivals = this.shared ? [] : this.field.all;
     for (const R of this.rivals) {
       R.seen = false;
@@ -882,10 +882,6 @@ export class Surf {
   /* The wave after this one, or in a room the next to come. */
   nextWave(first = false) {
     const B = this.at.brk;
-    /* (they have all surfed theirs before the player is on this one) */
-    if (!this.shared) {
-      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks);
-    }
     /* On the rope long enough to look at it the first time, and by the second
      * wave of a heat they have: what there is to do then is let go. */
     const rope = this.shared ? TOW_FROM : (first ? TOW_FROM - (this.old ? 0 : 0.5) : ROPE_NEXT);
@@ -955,6 +951,10 @@ export class Surf {
     const m = this.model;
     const v = this.card.mark();
     this.marks.push(v);
+    if (!this.shared) {
+      /* (the others' is long worked out: this is for a machine that has not) */
+      this.field.learn(this.marks.length, this.marks);
+    }
     this.tellMs = 0;
     this.falls = (this.falls || 0) + (m.state === 'down' ? 1 : 0);
     const best = this.card.best();
@@ -2213,6 +2213,11 @@ export class Surf {
       this.paint();
       return;
     }
+    /* THE OTHERS' NEXT WAVE, a little of it a frame while nobody is surfing:
+     * once a wave is well over, and till this player lets go of the rope. */
+    if (!this.shared && (this.state === 'tow' || this.state === 'rival' || (this.state === 'over' && this.overMs > 900))) {
+      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, HEAT_MS);
+    }
     if (this.state === 'rival') {
       if (!paused) {
         this.playRival(dt, st);
@@ -2338,10 +2343,6 @@ export class Surf {
       const hurry = this.overMs > (this.fell ? 600 : 1300) && this.letGo && st.drive > 0.4;
       if (this.leaveAt < 0 && seenOut(m)) {
         this.leaveAt = this.overMs + 700;
-      }
-      /* and the others are on their next wave by then, a little of it a frame */
-      if (!this.shared && this.marks.length && this.marks.length < WAVES && this.overMs > 900) {
-        this.field.learn(this.marks.length + 1, this.marks, HEAT_MS);
       }
       if ((this.leaveAt > 0 && this.overMs > this.leaveAt && !(this.fell && this.noteMs > 1200)) || hurry) {
         this.wave += 1;

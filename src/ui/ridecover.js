@@ -243,6 +243,9 @@ const CSS = `
 #loading.is-ride .loading-joke { order: 2; margin: 8px 0 0; padding: 0; min-height: 2.9em; max-width: 46em; border: 0; background: none; text-align: left; font-size: clamp(14px, 1.3vw, 19px); }
 #loading.is-ride .loading-joke::before, #loading.is-ride .loading-joke::after { display: none; }
 #loading.is-ride .loading-meta { position: absolute; right: clamp(20px, 5vw, 84px); bottom: clamp(18px, 3.4vh, 38px); margin: 0; }
+/* on a phone the step of how many goes on a line of its own under the tip,
+ * which on two lines ran into it in the corner */
+@media (max-width: 820px) { #loading.is-ride .loading-meta { position: static; order: 3; justify-content: flex-end; min-height: 1.2em; margin: 4px 0 0; } }
 #loading.is-surf { background: #14507c; }
 #loading.is-surf .rc-name i { background: #f1b53a; color: var(--ink-line); }
 #loading.is-surf .loading-fill { background: radial-gradient(circle, rgba(11,17,22,.25) 0 1px, transparent 1.6px) 0 0 / 5px 5px, linear-gradient(90deg, #1f6fb0, #2bc3a4); }

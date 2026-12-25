@@ -2389,9 +2389,9 @@ async function sceneRideWords() {
   }
 }
 
-/* The first lesson's card in the drift, GT and surf games, on phones both ways up: every move of it, in all ten languages, with
+/* The first lesson's card in the drift, GT and surf games, on phones and tablets both ways up: every move of it, in all ten languages, with
  * the game's own buttons beside it. Long German and French words ran out of it, over Restart, and took Skip under Restart. */
-const PHONES = [[640, 360], [667, 375], [844, 390], [375, 667], [390, 844]];
+const PHONES = [[640, 360], [667, 375], [844, 390], [375, 667], [390, 844], [768, 1024], [1024, 768]];
 /* every word of the card inside it, Skip to be hit and on no word or dot, and no button under the card */
 const CARD_FITS = `const card = [...document.querySelectorAll('.surf-learn')].find((c) => !c.hidden && c.getBoundingClientRect().width); if (!card) return 'no card';
   const b = card.getBoundingClientRect(); const bad = [];
@@ -2402,13 +2402,13 @@ const CARD_FITS = `const card = [...document.querySelectorAll('.surf-learn')].fi
   const skip = card.querySelector('.surf-skip'); const k = skip.getBoundingClientRect(); const hit = document.elementFromPoint(k.left + k.width / 2, k.top + k.height / 2);
   if (hit !== skip) bad.push('Skip is under ' + (hit && (hit.className || hit.tagName)));
   const t = rects(skip)[0]; for (const e of parts.filter((q) => q !== skip)) if ((e.matches('.surf-dots i, .surf-ring b') ? [e.getBoundingClientRect()] : rects(e)).some((q) => over(t, q, 2))) { bad.push('Skip on ' + (e.className || 'the dots')); break; }
-  for (const e of document.querySelectorAll('.dr-t-again, .dr-t-cam, .gt-t-back, .gt-t-cam, .ride-t-again, .ride-t-cam, .touch-pause')) { const q = e.getBoundingClientRect(); if (q.width && over(b, q, 2)) bad.push('the card on ' + e.className); }
+  for (const e of document.querySelectorAll('.dr-t-again, .dr-t-cam, .gt-t-back, .gt-t-cam, .ride-t-again, .ride-t-cam, .touch-pause, .ac')) { const q = e.getBoundingClientRect(); if (q.width && over(b, q, 2)) bad.push('the card on ' + e.className); }
   if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1) bad.push('off the screen');
   return bad.join(', ');`;
 
 async function sceneCardWords() {
   for (const [game, map] of [['drift', 'drift'], ['gt', 'gtring'], ['surf', 'surf']]) {
-    console.log(`cardwords: the ${game} lesson's card on phones, in ten languages`);
+    console.log(`cardwords: the ${game} lesson's card on phones and tablets, in ten languages`);
     const page = await openPage({ root: ROOT, width: 667, height: 375, touch: true, url: `/index.html?map=${map}&fly=1&unlock=1&edition=steam&lang=fr` });
     const { ev, until } = asks(page);
     try {
@@ -4731,6 +4731,22 @@ async function sceneSurf() {
       const all = ['.surf-learn', '.ride-top', '.surf-note', '.ride-tip', '.ride-flash'].map((c) => [c, at(document.querySelector('.surf-hud ' + c))]); const out = [];
       for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [m, p] = [all[i][1], all[j][1]]; if (m.left < p.right && p.left < m.right && m.top < p.bottom && p.top < m.bottom) out.push(all[i][0] + ' and ' + all[j][0]); }
       H.box.className = had; H.learn.hidden = off; H.flash.className = how; H.flash.style.transition = ''; for (const [e, t, h] of was) { e.textContent = t; e.hidden = h; } r.hud.last = {}; return out;`);
+    /* and between waves: the card of four and the word for the next wave, which
+     * lay on its corner in a window 800 wide */
+    const between = [];
+    for (const [width, height] of [[800, 600], [800, 500], [1024, 600]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await sleep(150);
+      between.push(...await ev(`const root = document.querySelector('.surf-hud'); const had = root.className; root.classList.remove('is-busy', 'is-taught'); root.classList.add('is-over');
+        const card = document.createElement('div'); card.className = 'surf-heat'; card.style.animation = 'none';
+        card.innerHTML = '<div class="surf-mark"><b>10.0</b><span>Bodhi</span></div><div><div class="surf-made" style="width:360px;height:150px"></div></div>'; root.append(card);
+        const tip = root.querySelector('.ride-tip'); const was = [tip.textContent, tip.hidden]; tip.textContent = 'W para la siguiente ola'; tip.hidden = false;
+        const a = card.getBoundingClientRect(), b = tip.getBoundingClientRect(); const out = [];
+        if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push('on each other at ' + innerWidth + ' x ' + innerHeight);
+        if (b.right > innerWidth || a.top < 0) out.push('off the glass at ' + innerWidth + ' x ' + innerHeight);
+        card.remove(); [tip.textContent, tip.hidden] = was; root.className = had; return out;`));
+    }
+    check('and between waves the word for the next one is clear of the card', between.length === 0, between.join(', '));
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     check('and in a small window, in long words, nothing said on a wave lies on anything else', long.length === 0, long.join(', '));
     /* a whole heat, by the ride's own frames and a bot's hands */
@@ -4923,7 +4939,7 @@ async function sceneSurfTouch() {
         /* the longest there is to say at once, in the middle of a wave, at the
          * sizes glass comes in: put up and measured in one go, by nobody's clock */
         const lie = [];
-        for (const [a, b] of [[360, 640], [390, 844], [820, 1180], [1024, 1366], [1180, 820], [667, 375], [740, 360], [844, 390]]) {
+        for (const [a, b] of [[360, 640], [390, 844], [820, 1180], [1024, 1366], [1180, 820], [667, 375], [740, 360], [320, 568], [568, 320], [844, 390]]) {
           await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: a, height: b, deviceScaleFactor: 1, mobile: true }, page.sessionId);
           await sleep(250);
           lie.push(...await ev(`${R} const H = r.hud; const was = [H.best, H.split, H.tip, H.note, H.words, H.cap].map((e) => [e, e.textContent, e.hidden]); const had = H.box.className; const off = H.learn.hidden; const out = [];
@@ -4937,6 +4953,17 @@ async function sceneSurfTouch() {
                 for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [m, p] = [all[i][1], all[j][1]]; if (m.left < p.right && p.left < m.right && m.top < p.bottom && p.top < m.bottom) out.push('${a}x${b} ' + all[i][0] + ' and ' + all[j][0] + (eyes ? ' from the board' : '')); } }
             }
             H.box.className = had; H.learn.hidden = off; for (const [e, t, h] of was) { e.textContent = t; e.hidden = h; } r.hud.last = {}; return [...new Set(out)];`));
+          /* the marks of the heat while a rival is on theirs: whose they are was one
+           * letter each on a small phone, beside a wide slip */
+          lie.push(...await ev(`const box = document.querySelector('.surf-hud'); const had = box.className; box.classList.remove('is-busy', 'is-taught'); box.classList.add('is-over'); const card = document.createElement('div'); card.className = 'surf-heat'; card.style.animation = 'none';
+            card.innerHTML = '<div class="surf-mark"><b>10.0</b><span>Bodhi\\'s best wave</span></div><div><div class="surf-rows">' + ['Kaia', 'Tama', 'Bodhi', 'You'].map((n, i) => '<div><b>' + (i + 1) + '</b><span>' + n + '</span><i class="is-in">10.0</i><i class="is-in">10.0</i><i>9.9</i><em>20.0</em></div>').join('') + '</div></div>';
+            box.append(card); const out = []; for (const e of card.querySelectorAll('.surf-rows span, .surf-rows i, .surf-rows em')) if (e.scrollWidth > e.clientWidth + 1) out.push('${a}x${b} ' + e.textContent + ' is cut'); const q = card.getBoundingClientRect(); if (q.left < 0 || q.right > innerWidth) out.push('${a}x${b} the card is off the glass'); card.remove(); box.className = had; return [...new Set(out)];`));
+          /* and the page a spot comes up under: how many steps there are of it was
+           * written over the end of a tip two lines long */
+          lie.push(...await ev(`const { dressLoading } = await import('/src/ui/ridecover.js'); const L = document.getElementById('loading'); const hid = L.hidden; const up = { root: L, follow() {} }; dressLoading(up, 'surf'); L.hidden = false; const j = L.querySelector('.loading-joke'), s = L.querySelector('.loading-step'); const said = [j.textContent, s.textContent]; const out = [];
+            s.textContent = 'Step 2 of 3'; for (const t of ['Go from one move straight into the next. While the flow bar is up, everything is worth more.', 'Go from one move straight into the next. While the flow bar is up, everything that you do on the wave is worth more, and the next wave as well.']) { j.textContent = t; const g = document.createRange(); g.selectNodeContents(j); const q = s.getBoundingClientRect();
+              for (const m of g.getClientRects()) if (m.left < q.right && q.left < m.right && m.top + 2 < q.bottom && q.top + 2 < m.bottom) out.push('${a}x${b} the step is on the tip'); if (q.bottom > innerHeight) out.push('${a}x${b} the step is off the glass'); }
+            [j.textContent, s.textContent] = said; L.hidden = hid; up.undress(); return [...new Set(out)];`));
         }
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
         await sleep(250);
@@ -4969,11 +4996,17 @@ async function sceneSurfTouch() {
         /* the heat's results: another go and Film it are a line over the
          * rest, as in the other three games, with the goals above them (by
          * their middles: the sheet lies a little askew) */
-        await ev(`${R} r.finish(); return 1;`);
+        await ev(`${R} r.marks = [4.3, 2.4, 2.8]; r.finish(); return 1;`);
         const two = "const f = document.querySelector('.surf-res .gs-foot.is-results'); if (!f || !f.offsetParent) return null; const go = f.querySelector('.gs-go').getBoundingClientRect(); const rest = [...f.querySelectorAll('.gs-more button')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect()); const goals = document.querySelector('.surf-goals').getBoundingClientRect(); return JSON.stringify({ rest: rest.length, under: rest.every((b) => b.top + b.height / 2 >= go.bottom), wide: Math.round(go.width), clear: goals.bottom <= go.top + 2 });";
         await until(`${two.replace('return JSON.stringify', 'return Boolean').replace('return null', 'return false')}`, 15000);
         const got = JSON.parse(await ev(two) || '{}');
         check('on its results another go has a line over the rest, and the goals are clear of it', got.rest >= 3 && got.under && got.wide > 300 && got.clear, JSON.stringify(got));
+        /* and on the smallest phone held sideways the fourth of four, who may be
+         * the player, is over the buttons and not half under them */
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+        await sleep(400);
+        const four = JSON.parse(await ev("const rows = document.querySelector('.surf-res .surf-rows'); const was = rows.innerHTML; rows.innerHTML = [1, 2, 3, 4].map((n) => '<div><b>' + n + '</b><span>Bodhi</span><i class=\"is-in\">2.5</i><i>0.4</i><i>2.1</i><em>4.9</em></div>').join(''); const sheet = document.querySelector('.surf-res'); sheet.scrollTop = 0; const last = rows.lastElementChild.querySelector('span').getBoundingClientRect(); const foot = sheet.querySelector('.ride-b-post, .gs-foot').getBoundingClientRect(); const at = document.elementFromPoint(last.left + 8, last.bottom - 3); const out = { last: last.bottom, foot: foot.top, clear: rows.contains(at), over: at && at.className }; rows.innerHTML = was; return JSON.stringify(out);"));
+        check('and all four of a heat are over the buttons on the smallest phone', four.clear, JSON.stringify(four));
       }
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
@@ -5803,6 +5836,21 @@ async function sceneGtShots() {
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     await sleep(400);
     check('the car in the garage has its wing clear of the plan of the track', hidden === 0, clear.join(', '));
+    /* and on keys in a window half a screen wide nothing that is said lies on
+     * anything: the lamps were on the clock, and the first tip one word a line */
+    await ev(`${GR} r.lesson = null; r.start(false); r.lesson = null; r.frame(16, null, false); r.__hold = r.frame; r.frame = () => {}; return 1;`);
+    for (const [w, h] of [[500, 850], [683, 650], [800, 600], [1000, 620], [1280, 720], [1920, 1080]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await until(`return innerWidth === ${w};`, 5000);
+      await sleep(250);
+      const lies = await ev(GT_LIES);
+      const tall = await ev(`${GR} const t = r.hud.tip; const was = t.hidden; t.hidden = false; t.textContent = 'W to go, S to brake, A and D to steer.'; const n = t.getBoundingClientRect().height; t.hidden = was; return n;`);
+      check(`nothing said on the road lies on anything on keys at ${w} by ${h}`, lies === '' && tall < 90, `${lies} ${Math.round(tall)}`);
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(400);
+    await ev(`${GR} delete r.frame; if (r.frame !== r.__hold) r.frame = r.__hold; r.garage(); return 1;`);
+    await sleep(400);
     await ev(`${GR} const f = r.frame.bind(r); window.__go = f; r.frame = () => {}; r.prefs.cam = 'cockpit'; r.prefs.laps = 1; r.prefs.level = 1; r.prefs.next = -1; r.prefs.match = false; r.lesson = null; r.start(false); return 1;`);
     await run(12);
     const grid = await see();
@@ -6701,6 +6749,22 @@ async function sceneGtLamps() {
   }
 }
 
+/* What a race says, all of it at once, and what of it lies on what. */
+const GT_LIES = `${GR} const H = r.hud; H.fit(); document.querySelector('.gt').classList.remove('is-dry'); const out = [];
+          const words = [['Last lap!', 'Marlow brakes late: cover the inside', 'Drag on the left to steer. Go and Brake are on the right.', 'The car is yours at GO!'],
+            ['\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u043a\u0440\u0443\u0433!', 'Marlow \u0442\u043e\u0440\u043c\u043e\u0437\u0438\u0442 \u043f\u043e\u0437\u0434\u043d\u043e: \u043f\u0440\u0438\u043a\u0440\u043e\u0439 \u0432\u043d\u0443\u0442\u0440\u0435\u043d\u043d\u044e\u044e', '\u0412\u0435\u0434\u0438 \u043f\u0430\u043b\u044c\u0446\u0435\u043c \u0441\u043b\u0435\u0432\u0430, \u0447\u0442\u043e\u0431\u044b \u0440\u0443\u043b\u0438\u0442\u044c. \u0413\u0430\u0437 \u0438 \u0442\u043e\u0440\u043c\u043e\u0437 \u0441\u043f\u0440\u0430\u0432\u0430.', '\u041d\u0430 GO! \u043c\u0430\u0448\u0438\u043d\u0430 \u0442\u0432\u043e\u044f!']];
+          const see = ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-call.on', '.gt-note', '.gt-tip', '.gt-delta', '.gt-gear', '.gt-speed b', '.ac', '.gt-t-cam', '.gt-t-back', '.gt-t-gas', '.gt-t-brake'];
+          const box = (e) => { if (e.matches('.gt-call, .gt-speed b')) { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); } return e.getBoundingClientRect(); };
+          const look = (when) => { const on = see.map((c) => document.querySelector('.gt ' + c)).filter((e) => e && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width); const at = on.map(box);
+            for (let i = 0; i < on.length; i += 1) { if (at[i].left < -2 || at[i].right > innerWidth + 2 || at[i].bottom > innerHeight + 2) out.push(when + ': off, ' + on[i].className); for (let j = i + 1; j < on.length; j += 1) { const [a, b] = [at[i], at[j]]; const x = Math.min(a.right, b.right) - Math.max(a.left, b.left); const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (x > 5 && y > 5) out.push(when + ': ' + on[i].className + ' on ' + on[j].className + ' ' + Math.round(x) + 'x' + Math.round(y)); } } };
+          for (const [call, note, tip, yours] of words) {
+            H.lights.hidden = false; H.call.className = 'gt-call'; H.delta.hidden = true; H.note.hidden = true; H.tip.hidden = false; H.tip.textContent = tip; look('lights');
+            H.lights.hidden = true; H.note.hidden = false; H.note.className = 'gt-note'; H.note.textContent = yours; look('rolling');
+            H.call.className = 'gt-call on'; H.call.style.transition = 'none'; H.call.textContent = call; H.note.hidden = true; look('go');
+            H.tip.hidden = true; H.note.hidden = false; H.note.textContent = note; H.delta.hidden = false; H.delta.textContent = '+0.61'; look('race');
+          }
+          H.call.className = 'gt-call'; H.call.style.transition = ''; H.note.hidden = true; H.delta.hidden = true; return out.join(', ');`;
+
 async function sceneGtTouch() {
   for (const [w, h] of [[844, 390], [1024, 768], [390, 844]]) {
     console.log(`gttouch: the race car on the glass at ${w} by ${h}`);
@@ -6736,20 +6800,7 @@ async function sceneGtTouch() {
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: pw, height: ph, deviceScaleFactor: 1, mobile: true }, page.sessionId);
         await until(`return innerWidth === ${pw} && innerHeight === ${ph};`, 5000);
         await sleep(250);
-        const lies = await ev(`${GR} const H = r.hud; H.fit(); const out = [];
-          const words = [['Last lap!', 'Marlow brakes late: cover the inside', 'Drag on the left to steer. Go and Brake are on the right.', 'The car is yours at GO!'],
-            ['\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u043a\u0440\u0443\u0433!', 'Marlow \u0442\u043e\u0440\u043c\u043e\u0437\u0438\u0442 \u043f\u043e\u0437\u0434\u043d\u043e: \u043f\u0440\u0438\u043a\u0440\u043e\u0439 \u0432\u043d\u0443\u0442\u0440\u0435\u043d\u043d\u044e\u044e', '\u0412\u0435\u0434\u0438 \u043f\u0430\u043b\u044c\u0446\u0435\u043c \u0441\u043b\u0435\u0432\u0430, \u0447\u0442\u043e\u0431\u044b \u0440\u0443\u043b\u0438\u0442\u044c. \u0413\u0430\u0437 \u0438 \u0442\u043e\u0440\u043c\u043e\u0437 \u0441\u043f\u0440\u0430\u0432\u0430.', '\u041d\u0430 GO! \u043c\u0430\u0448\u0438\u043d\u0430 \u0442\u0432\u043e\u044f!']];
-          const see = ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-call.on', '.gt-note', '.gt-tip', '.gt-delta', '.gt-gear', '.gt-speed b', '.ac', '.gt-t-cam', '.gt-t-back', '.gt-t-gas', '.gt-t-brake'];
-          const box = (e) => { if (e.matches('.gt-call, .gt-speed b')) { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); } return e.getBoundingClientRect(); };
-          const look = (when) => { const on = see.map((c) => document.querySelector('.gt ' + c)).filter((e) => e && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width); const at = on.map(box);
-            for (let i = 0; i < on.length; i += 1) { if (at[i].left < -2 || at[i].right > innerWidth + 2 || at[i].bottom > innerHeight + 2) out.push(when + ': off, ' + on[i].className); for (let j = i + 1; j < on.length; j += 1) { const [a, b] = [at[i], at[j]]; const x = Math.min(a.right, b.right) - Math.max(a.left, b.left); const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (x > 5 && y > 5) out.push(when + ': ' + on[i].className + ' on ' + on[j].className + ' ' + Math.round(x) + 'x' + Math.round(y)); } } };
-          for (const [call, note, tip, yours] of words) {
-            H.lights.hidden = false; H.call.className = 'gt-call'; H.delta.hidden = true; H.note.hidden = true; H.tip.hidden = false; H.tip.textContent = tip; look('lights');
-            H.lights.hidden = true; H.note.hidden = false; H.note.className = 'gt-note'; H.note.textContent = yours; look('rolling');
-            H.call.className = 'gt-call on'; H.call.style.transition = 'none'; H.call.textContent = call; H.note.hidden = true; look('go');
-            H.tip.hidden = true; H.note.hidden = false; H.note.textContent = note; H.delta.hidden = false; H.delta.textContent = '+0.61'; look('race');
-          }
-          H.call.className = 'gt-call'; H.call.style.transition = ''; H.note.hidden = true; H.delta.hidden = true; return out.join(', ');`);
+        const lies = await ev(GT_LIES);
         check(`nothing said on the road lies on anything at ${pw} by ${ph}`, lies === '', lies);
       }
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);

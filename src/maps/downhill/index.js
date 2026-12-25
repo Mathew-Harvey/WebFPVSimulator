@@ -58,7 +58,7 @@ import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf, wornOf } from './skin.js';
 import { cel } from '../city/vendored/core/toon.js';
-import { drawBalls, drawHill, drawRocks, paintNoise } from './nature.js';
+import { drawBalls, drawHill, drawLedges, drawRocks, paintNoise } from './nature.js';
 import { boardArt, boardPartners } from '../../art/partnerboard.js';
 import { drawBarriers } from './barriers.js';
 import { liftOver, sightOf } from './sight.js';
@@ -410,6 +410,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       } else {
         drawHill(kit, ground, paint.hill, [{ x: from.x, z: from.z, hx: -from.hx, hz: -from.hz }, to], hillBins);
         drawSlab(kit, course, ground, paint, trailBins);
+        drawLedges(I.ledges, ground, paint.hill, qid, hillBins);
       }
       drawIsle(kit, Object.assign(Object.create(I), { balls: [] }), low);
       drawBalls(kit, I.balls, low, cellOf);

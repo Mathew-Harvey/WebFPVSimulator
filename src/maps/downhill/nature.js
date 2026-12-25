@@ -90,7 +90,7 @@ export function drawHill(kit, ground, paint, ends, into) {
     }
     for (const t of ground.trenches) {
       if (x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && h < t.floor + 0.5 && h > t.floor - 0.6) {
-        return t.water ? 'water' : 'road';
+        return t.water ? 'water' : (/road/.test(t.name) || ground.style.rim <= 0 ? 'road' : 'worn');
       }
     }
     return null;
@@ -129,7 +129,12 @@ export function drawHill(kit, ground, paint, ends, into) {
     const mz = (a.p[2] + b.p[2] + c.p[2]) / 3;
     const t = trenchOf(mx, mz, (a.p[1] + b.p[1] + c.p[1]) / 3);
     /* faced up: seen from above, counter clockwise */
-    if (t) {
+    if (t === 'worn') {
+      /* under a jump with no road through it: the hill, trodden bare in
+       * patches. A square of road colour lay there on the meadow */
+      const bare = (v) => ({ p: v.p, n: v.n, a: [Math.min(0.3, v.a[0]), Math.max(0.42, v.a[1])] });
+      into.tri(bare(a), bare(c), bare(b), mx, mz);
+    } else if (t) {
       const q = bins.of(chunkOf(mx, mz), paint.trench(t));
       for (const v of [a, c, b]) {
         q.pos.push(...v.p);
@@ -333,6 +338,101 @@ export function drawRocks(kit, list, low, sized = null) {
     kit.add(k.m, g);
   }
   balls.forEach((g) => g.dispose());
+}
+
+/*
+ * THE LEDGES: the rock either side of a hole in the mountain (`B.ledges`, a
+ * piece of wall each: { alongX, u0, u1, front, sd, y0, y1 }, `front` its face
+ * to the hole and `sd` the way it goes back from it, 4.8 m). Its solid is a
+ * box, and this is drawn inside the box and never far from it: a face broken
+ * in courses that stand a hand or two behind each other, an edge that is worn
+ * off and a top that is not level. Pieces side by side are one ledge, and it
+ * steps down inside the higher one. Each block of it is lit as one plane, and
+ * all of it is painted with the hill (`into`, its LandBins), so the top is the
+ * meadow where the ground behind it is meadow, and rock where that is cliff.
+ */
+const LEDGE_DEEP = 4.8;
+export function drawLedges(list, ground, paint, tier, into) {
+  /* how many courses the face is broken in, and how long a block is */
+  const [courses, long] = { low: [1, 4], medium: [2, 3] }[tier] || [3, 2];
+  const runs = [];
+  for (const q of [...list].sort((a, b) => a.alongX - b.alongX || a.sd - b.sd || a.front - b.front || a.u0 - b.u0)) {
+    const last = runs[runs.length - 1];
+    const p = last && last[last.length - 1];
+    if (p && p.alongX === q.alongX && p.sd === q.sd && p.front === q.front && Math.abs(p.u1 - q.u0) < 0.01) {
+      last.push(q);
+    } else {
+      runs.push([q]);
+    }
+  }
+  for (const run of runs) {
+    const { alongX, front, sd } = run[0];
+    const from = run[0].u0;
+    const to = run[run.length - 1].u1;
+    const n = Math.max(1, Math.round((to - from) / long));
+    const salt = Math.round(front * 7 + sd * 3 + (alongX ? 50 : 0));
+    const topAt = (u) => run.reduce((y, q) => (u > q.u0 - 0.9 && u < q.u1 + 0.9 ? Math.min(y, q.y1) : y), Infinity);
+    const at = (u, d, y) => (alongX ? [u, y, front + sd * d] : [front + sd * d, y, u]);
+    const cols = [];
+    for (let i = 0; i <= n; i += 1) {
+      const own = i === 0 || i === n;
+      const u = from + ((to - from) * (i + (own ? 0 : (hash2(i, salt, 3) - 0.5) * 0.6))) / n;
+      const top = topAt(u);
+      const { y0 } = run[0];
+      const r = (k) => hash2(i, salt + k, 11);
+      const c = [at(u, 0.05, y0)];
+      const worn = 0.3 + 0.5 * r(1);
+      for (let k = 1; k < courses; k += 1) {
+        c.push(at(u, 0.05 + 0.4 * r(k + 4), y0 + (top - worn - y0) * ((k + 0.7 * (r(k + 8) - 0.5)) / courses)));
+      }
+      c.push(at(u, 0.05 + 0.25 * r(2), top - worn));
+      c.push(at(u, 0.4 + 0.7 * r(3), top - 0.04 - 0.2 * r(9)));
+      c.push(at(u, LEDGE_DEEP - 0.05, top - 0.04 - 0.3 * r(10)));
+      c.push(at(u, LEDGE_DEEP - 0.05, Math.max(y0, top - 3)));
+      cols.push(c);
+    }
+    /* a flat block of it, turned to look the way `out` does */
+    const block = (steep, pts, u, out) => {
+      const [a, b, c] = pts;
+      const d = pts[3] || a;
+      const e = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const f = [d[0] - b[0], d[1] - b[1], d[2] - b[2]];
+      const v = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+      const l = (Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1) * (v[0] * out[0] + v[1] * out[1] + v[2] * out[2] < 0 ? -1 : 1);
+      const w = v.map((k) => k / l);
+      const mid = at(u, 2, 0);
+      /* no meadow on a block that itself lies steep */
+      const lie = Math.max(steep, Math.sqrt(w[0] * w[0] + w[2] * w[2]) / Math.max(0.2, w[1]));
+      const q = pts.map((p) => ({ p, n: w, a: paint.fields(lie, p[1], p[0], p[2]) }));
+      const tri = (x, y, z) => (l > 0 ? into.tri(x, y, z, mid[0], mid[2]) : into.tri(x, z, y, mid[0], mid[2]));
+      tri(q[0], q[1], q[2]);
+      if (q.length > 3) {
+        tri(q[0], q[2], q[3]);
+      }
+    };
+    /* how steep the hill is behind it */
+    const behind = (u) => {
+      const p = at(u, LEDGE_DEEP + 0.8, 0);
+      const q = at(u, LEDGE_DEEP + 4.8, 0);
+      return Math.abs(ground.hill(q[0], q[2]) - ground.hill(p[0], p[2])) / 4;
+    };
+    const w0 = at(0, 0, 0);
+    const dir = (q) => [q[0] - w0[0], q[1] - w0[1], q[2] - w0[2]];
+    const face = dir(at(0, -1, 0.2));
+    const back = dir(at(0, 1, 0.2));
+    for (let i = 0; i < n; i += 1) {
+      const last = cols[i].length - 2;
+      for (let k = 0; k <= last; k += 1) {
+        const u = from + ((to - from) * (i + 0.5)) / n;
+        block(k === last - 1 ? behind(u) : 3, [cols[i][k], cols[i + 1][k], cols[i + 1][k + 1], cols[i][k + 1]], u, k === last ? back : (k === last - 1 ? [0, 1, 0] : face));
+      }
+    }
+    for (const [c, u] of [[cols[0], from], [cols[n], to]]) {
+      for (let k = 1; k + 1 < c.length; k += 1) {
+        block(3, [c[0], c[k], c[k + 1]], u, dir(at(u === from ? -1 : 1, 0, 0)));
+      }
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */

@@ -5339,6 +5339,12 @@ async function sceneGt() {
     }, 15000);
     check('and the bots\' as well', apart.length === 3 && apart.every((q) => Math.abs(q[1]) < 1e-6), apart.map((q) => `${q[0]} ${q[1].toFixed(3)}`).join(', '));
     await shot('table');
+    check('no points for the room after one race', await page.evaluate("document.querySelector('.gt-night').hidden"));
+    /* the same race told as another is a second one */
+    await page.evaluate(`(() => { const g = ${R}; const was = g.race; g.race = Object.assign(Object.create(Object.getPrototypeOf(was)), was); g.tonight(); g.race = was; return 1; })()`);
+    const night = await page.evaluate("[...document.querySelectorAll('.gt-night:not([hidden]) p')].map((p) => `${p.textContent}${p.className ? ' me' : ''}`).join(', ')");
+    check('and after two, everybody\'s, the most first', /^1 {2}\D+\d*50/.test(night) && night.split(' me').length === 2 && /36/.test(night), night);
+    await shot('night');
     /* The friend is home, and says so as a page does (DriftRoom.tell), or the
      * host would be asked whether to start over the top of them. */
     kite.s.link.raceSend({ t: 'drReel', n: await page.evaluate('window.__dogfight().state.n'), score: 0, done: true });

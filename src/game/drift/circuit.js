@@ -59,7 +59,8 @@ function hoursFor(dh, own) {
   const home = (VENUES[dh.id] || {}).hour || 'own';
   return {
     list: HOURS.filter((h) => h !== SAME[home]),
-    now: 'own',
+    /* a race may have left it in its own */
+    now: dh.hours.hour === home ? 'own' : '',
     set(hour) {
       this.now = hour;
       dh.hours.set(hour === 'own' ? home : hour);

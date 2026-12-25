@@ -3105,6 +3105,7 @@ export class Drive {
     const p = this.me.draw(0);
     p[P.steer] = 0.42;
     this.drawn.me.put(p);
+    this.neon();
     const C = this.cam;
     const a = this.spin;
     /* IT STANDS IN WHAT THE PAGE LEAVES FREE, and as far off as it takes to be
@@ -3734,6 +3735,7 @@ export class Drive {
       this.rivalPose = them.draw(ahead);
       this.drawn.them.put(this.rivalPose, this.sway);
     }
+    this.neon();
     if (!paused) {
       this.trail(0, me, this.drawn.me.body, dt);
       if (duel) {
@@ -3751,6 +3753,16 @@ export class Drive {
     this.noise(lens * 1000, paused);
     if (this.hud && !paused) {
       this.paint(lens * 1000);
+    }
+  }
+
+  /* After dark there is a light under both cars, in the colour of their smoke,
+   * or of their second paint where that is white. */
+  neon() {
+    const { light } = this.dh;
+    this.drawn.me.neon(light, this.dye);
+    if (this.drawn.them) {
+      this.drawn.them.neon(light, this.theirs);
     }
   }
 

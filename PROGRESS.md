@@ -86252,3 +86252,13 @@ other two are numbers that were there already.
   stand. verify not run: no quad physics, ABI or build here.
 - LATENCY: no change. Rivals compare a few numbers thirty times a second; the bend's clock is one comparison a frame, in
   practice only; no draw or pass added.
+
+## 2026-12-25 08:54Z, drift, Christmas round 16: neon
+
+- After dark there is a light under each car in the colour of its smoke, or of its second paint where the smoke is white: the
+  driver's, the rival's and any friend's, in the garage too, and round the colours for whoever has the rainbow. It is one quad
+  drawn in place of the car's shade and not beside it (`DrawnCar.neon`): the ring is added, the shade in the middle of it is
+  as dark as it was, and what the pen reads in the picture's alpha is left alone.
+- gthours found a real one in round 15: a race left at Night handed its light to the drift cars, whose row said Golden hour.
+- Went wrong: the ring was first a metre and a fifth of light at full strength, and from behind the car stood in a pool.
+- LATENCY: a draw for a draw, and only after dark; one texture of 128 by 72 for all of them.

@@ -291,6 +291,46 @@ function beams(B, night, brake) {
   return mesh;
 }
 
+/*
+ * NEON UNDER IT, after dark: the shade a car has on the road with a ring of
+ * light round it, in the one drawn thing the shade is already. The colour is
+ * light and is added, the shade is as dark as it was, and the light goes out
+ * in two flats as everything lit does here. The picture is a hand wider each
+ * way than the shade's own, and one for every car there is.
+ */
+const NEON = [1.14, 1.28];
+const PAINT = new THREE.Color();
+let ring = null;
+function neonRing() {
+  if (!ring) {
+    const w = 128;
+    const h = 72;
+    const d = new Uint8Array(w * h * 4);
+    const step = (x, a, b) => {
+      const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const px = Math.abs((x + 0.5) / w - 0.5) * 5.6 * NEON[0] - 1.75;
+        const pz = Math.abs((y + 0.5) / h - 0.5) * 2.9 * NEON[1] - 0.5;
+        /* m out from under the sills, round at the corners */
+        const out = Math.sqrt(Math.max(0, px) ** 2 + Math.max(0, pz) ** 2) + Math.min(0, Math.max(px, pz));
+        const lit = 0.17 * (1 - step(out, 0.98, 1.16)) + 0.34 * (1 - step(out, 0.68, 0.78)) + 0.25 * (1 - step(out, 0.44, 0.52));
+        const dark = 1 - step(out, -0.1, 0.36);
+        const v = Math.round(255 * Math.sqrt(lit * (1 - 0.7 * dark)));
+        d.set([v, v, v, Math.round(190 * dark)], (y * w + x) * 4);
+      }
+    }
+    ring = new THREE.DataTexture(d, w, h, THREE.RGBAFormat);
+    ring.colorSpace = THREE.SRGBColorSpace;
+    ring.minFilter = THREE.LinearFilter;
+    ring.magFilter = THREE.LinearFilter;
+    ring.needsUpdate = true;
+  }
+  return ring;
+}
+
 const M = new THREE.Matrix4();
 const E = new THREE.Euler(0, 0, 0, 'YXZ');
 const M3 = new THREE.Matrix4();
@@ -362,6 +402,7 @@ export class DrawnCar {
      * its true lean is the one to see */
     this.race = false;
     this.sat = false;
+    this.tube = null;
     this.beam = null;
     if (beam && light.night > 0.2 && !light.lamps) {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
@@ -389,6 +430,36 @@ export class DrawnCar {
     u.uCarSky.value.set(light.sky);
     u.uCarLow.value.set(light.low);
     u.uCarSun.value.set(light.sun);
+  }
+
+  /* What is lit under it by `light`: after dark { r, g, b }, or its own second
+   * paint for null, and by day the shade alone. */
+  neon(light, dye) {
+    const on = light.night > 0.5;
+    if (on || this.tube) {
+      this.underlit(on ? dye || PAINT.setHex(this.livery.accent, THREE.LinearSRGBColorSpace) : null);
+    }
+  }
+
+  underlit(dye) {
+    const { shade } = this;
+    if (dye && !this.tube) {
+      this.tube = new THREE.Mesh(new THREE.PlaneGeometry(5.6 * NEON[0], 2.9 * NEON[1]), new THREE.MeshBasicMaterial({
+        map: neonRing(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+        blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      }));
+      this.tube.name = 'neon';
+      this.tube.renderOrder = 1;
+      shade.add(this.tube);
+    }
+    if (this.tube) {
+      this.tube.visible = Boolean(dye);
+      shade.material.visible = !dye;
+      if (dye) {
+        this.tube.material.color.setRGB(dye.r * dye.r, dye.g * dye.g, dye.b * dye.b);
+      }
+    }
   }
 
   /* `lean` is how much more the body is shown to move than it does: at
@@ -744,6 +815,10 @@ export class DrawnCar {
     this.wheels.dispose();
     this.shade.geometry.dispose();
     this.shade.material.dispose();
+    if (this.tube) {
+      this.tube.geometry.dispose();
+      this.tube.material.dispose();
+    }
     if (this.beam) {
       this.beam.geometry.dispose();
       this.beam.material.dispose();

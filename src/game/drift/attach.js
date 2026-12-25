@@ -253,6 +253,7 @@ class Guests {
     p[P.vx] = g.vx;
     p[P.vz] = g.vz;
     g.car.put(p, 1);
+    g.car.neon(this.light, g.dye);
     const hit = feel(g, dt, now);
     if (hit) {
       g.car.bump(hit);

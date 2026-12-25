@@ -88148,6 +88148,35 @@ Wharf and a judged run with no help at Hoshizaka. Nothing found.
 
 Latency: none, one rule of the page.
 
+## 2026-12-25 16:48Z, drift: off the edge, against a wall, with the gas on
+
+On Yamagiri Pass a pretend player with Halfway help stood for five minutes on the grass between the kerb and the wall.
+With the wheel straight the car drives out; with it hard over, which is all a key can ask, the nose leans on the wall and
+the back wheels spin. A car in a ditch is fetched after five seconds, but only from two metres past the edge, and this
+strip is narrower than that. Now one that is off the road at all, with gas or brake on and under 1.5 m/s for five seconds
+together, is put on the road again too, with "Back on the track" and the same mark lost. Not on a free drive (R does it
+there), not with the pedals up, not on the road. A line in the circuit scene holds all four; the same run that stood 63
+times over stands once now.
+
+Looked into and left: with no help on, the same tool stood across the road there with its tail on the rail. Gas gets it
+out with the wheel either way; the tool only ever backed up. And "4.8 m over the road" at Copper Hollow is a car that
+rolled down a bank and was put back.
+
+Latency: two comparisons a step.
+
+## 2026-12-25 16:59Z, drift: the race circuits, and every start line
+
+Drift is driven on the nine race circuits too, and those had not been watched yet. Cups at Ryusei Ring, Golden Ridge,
+Eifelwald Short, Parco Veloce, Grande Nuit and Reiho, judged runs at Mount Banksia, Ardennes and round the whole of the
+Eifelwald: nothing found. Judged runs with no help at Kirigaoka, Yamagiri, Palmera, Port Calista, Ekimae and the wharf:
+the new rescue is seen at work on Yamagiri, and nothing else. Every start line measured with the gas held through the
+count, sixteen of them: at most five degrees and a third of a metre off straight at GO.
+
+What went wrong: at Ryusei the pretend player left the line sideways. It had held the gas behind the introduction card for
+six seconds, where the game takes a press as Skip and a player cannot.
+
+Latency: none, nothing changed.
+
 ## 2026-12-25, a pad's B out of Career goes back one page
 
 B out of Career closed it and the menu under it, which had not been read while Career was up, took the same press and turned
@@ -88195,6 +88224,21 @@ menu under it only asks for that row while the page is up (src/ui/ui.js pollPad)
 a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
 before and pass after. Latency: none, title pages only.
 
+## 2026-12-25, the site did not open in a browser that keeps nothing
+
+A browser told to keep nothing for a site (cookies off) throws at the very name of `localStorage`. The keeper of the games'
+own achievements (src/share/minikeep.js, since 24 December) asked for it as a parameter's default, outside every `try`,
+at the top of main.js: there the whole site stopped at "could not start". Main does not have the keeper and opens. It asks
+inside a `try` now. The same in src/input/rig.js, where `typeof localStorage` throws as well, so none of the three driving
+and riding games opened; and in the career's record and its title (src/career/progress.js, titles.js), which main has too.
+Every other use of the storage in src was read for the same and is inside a `try`.
+
+minigames-check has a scene for it, `nostore`: both storages throw, and each of the four games is opened, set up and gone out
+in. Without the mend the site opens on none of the four, with it all sixteen lines pass. Also driven: a whole race and a lap to
+qualify with nothing kept, a race with every one of GT's saved settings damaged, and one with the disk full: nothing found.
+Latency: none, once at boot.
+
+And in GT's garage the plan of the track is the small one in a window 768 or 800 high too, clear of the car's wing.
 ## 2026-12-25, the check on the bikes' edges takes its pad out of the rider's hand first
 
 `minigames-check rideedges` failed two times in three beside other browsers, at Enter on "Watch your film", and passed
@@ -88203,6 +88247,34 @@ pad is taken away just before a whole run is stepped in one go, the game pauses 
 play later, as it should (`BodyHands.pulled`, with its own check), and on a slow machine that half second fell inside the
 stepped run, so the pause lay over the results. The check puts the pad down first now, and waits as briefly as before.
 Three at once beside the rest: all passed. No game code. Latency: none.
+
+## 2026-12-25, surf round seventeen: a long sitting, full rooms and long words
+
+Faults only. Found and mended:
+
+- Every results page and every Change track page of a sitting was kept by the window until somebody next sized it: 11
+  buttons and 88 pieces a results page, 48 and 142 for each look at Change track, in all four games. `resultActs` in
+  `src/ui/gamesheet.js` and `src/ui/trackpage.js` each added a resize listener that took itself off at the next resize and
+  not before. One listens at a time now. Four heats on, the page holds what it held after one.
+- A full room. The card between two waves listed everybody, so with thirty it ran 118 pixels off the top at 1280 by 720
+  and 1,400 on a phone on its side. It lists the best and always the player with the place they have: five there, eight on
+  the results. A long name ends in dots and not on a second line. On a tablet the card stands over what is said of the
+  next wave, which lay on the totals.
+- The results in a room said "Best in the water" for good. A friend still surfing could beat it, the list under it said so
+  and the badge did not. It follows the list. And there is no 21th.
+- In a window 1024 wide, in Spanish, Russian and the rest, what is said on a wave lay on the corner of the score, and a
+  shout touched the tip under it at every size. Both have room.
+
+Looked at and nothing found: the Set up, how to, results, Change track and film pages in all nine languages at four
+sizes (no word cut, none out of its button, no English but the spots' names, which are names); eight monkeys over eight
+spots with the results in it; the film, the manga page and Set up opened and shut again and again (nothing kept).
+
+What went wrong: my check first shut the Change track page before it takes a press, which it does not for a moment after it
+opens, and then blamed the light the pad is on. And my room of thirty handed the game the same marks it had, changed
+under it, so nothing had moved.
+
+Four new checks in minigames-check (surf), each failing on the page as it was. Latency: nothing in a frame. Less for the
+collector in a long sitting, and thirty rows fewer built between two waves.
 
 ### 2026-12-25, bikes, round 28: hands at the tape, and mud
 

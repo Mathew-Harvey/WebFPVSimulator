@@ -1001,23 +1001,21 @@ const ones = new Map();
 export function theRig(game = '') {
   const own = isBody(game) ? game : '';
   if (!ones.has(own)) {
-    const has = typeof localStorage !== 'undefined';
     const key = KEPT[own] || KEPT_RIG;
     ones.set(own, new Rig({
       get() {
         try {
-          return has ? JSON.parse(localStorage.getItem(key) || 'null') : null;
+          return JSON.parse(localStorage.getItem(key) || 'null');
         } catch (e) {
           return null;
         }
       },
       set(o) {
         try {
-          if (has) {
-            localStorage.setItem(key, JSON.stringify(o));
-          }
+          localStorage.setItem(key, JSON.stringify(o));
         } catch (e) {
-          /* private, or full: it lasts the session */
+          /* private, or full, or none: it lasts the session. (A browser told
+           * to keep nothing throws at the very name of it, `typeof` too.) */
         }
       },
     }, own ? { game: own, shaken: theRig() } : {}));

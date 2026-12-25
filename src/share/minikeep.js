@@ -52,12 +52,23 @@ function read(storage) {
   return { v: 1, unlocked: {}, stats: {}, mem: null };
 }
 
+/* A browser told to keep nothing throws at the very asking for its storage,
+ * and this is asked for as the page starts: the whole game did not open there
+ * (2026-12-25). It plays, and what is earned lasts the session. */
+function store() {
+  try {
+    return globalThis.localStorage || null;
+  } catch (e) {
+    return null;
+  }
+}
+
 /*
  * A keeper made from a storage, so the Node checks can drive one with a fake.
  * `toast` is told each new unlock, once, as the list's entry.
  */
 export function createKeeper({
-  storage = globalThis.localStorage, toast = null, now = () => Date.now(),
+  storage = store(), toast = null, now = () => Date.now(),
 } = {}) {
   const rec = read(storage);
   const listeners = new Set();

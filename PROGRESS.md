@@ -87720,3 +87720,31 @@ Checks: minigames-check --only=tracks passed; check:rooms 238 passed, 0 failed; 
 
 "Rear wing" and its line, "Pole Position", "By a Nose" and the reworded No Aids line are in the nine languages.
 lint:i18n ok (7757). Latency: none.
+
+## 2026-12-25, GT: Christmas Day, the eighteenth list
+
+Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+1. **What a race does is learnt before it counts.** Measured in node, `race.step` with twelve cars is 0.17 ms at the
+   median and 0.9 at the 99th hundredth, and that second number had doubled since the seventh list. It is not work: every
+   slow frame is one where V8 threw a function away on meeting something for the first time (a first place lost, a first
+   lap ended) and ran it slowly until it had it again, some thirty frames in a row as lap one ended. The unseen race in
+   the garage (`rehearse`) ran fifteen seconds and never saw a lap end. It runs fifty now, still three thousandths a frame
+   and never after Race is pressed, and three fields that cars were given in mid race are there from the start. Over two
+   tracks, three runs each, with two at a time on a busy machine: about a fifth fewer frames over 0.6 ms, and the runs
+   differ by nearly that among themselves. Tried and left out: setting every whole number in a car to a fraction
+   beforehand, which made everything slower.
+2. **A photo finish.** Four races in twenty four had somebody within a tenth of a second of the player at the flag. It is
+   said, with who and by how much, and the film behind the results is of it, at an eighth of the speed as they cross. On
+   the way: in every film of a pass, half of the other car was behind the results. The view is put by where the page ends.
+3. **A rear wing**, on Race car only, seven steps, set in the garage. `winged` in `help.js`: push on both axles against
+   drag. One driver, a lap each way: three up is 0.65 s at Golden Ridge, three down 0.85 at Grande Nuit and 0.4 at Parco
+   Veloce. The first numbers gave the front too little and the car only pushed wide: the new check in `cars` caught it.
+   Nobody who leaves it alone has a different car, to the last digit.
+4. **Two more achievements**: pole, and a photo finish won. "No Aids" asked for Assists on Manual, which GT has no step
+   called. And both cars on those cards were one small hatchback: a race car with a wing now, and one that slides.
+5. **From the seat the arrow for a car beside you lay over the door's mirror**, which is what shows it. It is under it.
+6. Measured, nothing to mend: the lens from behind, the bonnet and the seat, frame to frame, at 60, 100 and 144 a second.
+
+**Latency:** no change to the input path or to what is drawn in a race; the garage does what it did for longer. By
+reading the change and by `race.step` in node; no card here.

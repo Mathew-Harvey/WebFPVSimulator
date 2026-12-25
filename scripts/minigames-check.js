@@ -1339,8 +1339,8 @@ async function sceneRideFall() {
       /* A FILM'S OWN SHOT GOES BLIND while they are down, which leaves the lens
        * nowhere: it starts again from where it would like to be. It stopped the
        * game (the monkey's find) */
-      const cut = await ev(`const r = window.__ride(); const m = r.model; let far = 0; for (const s of [60, 200, 340]) { m.reset(s); m.v = 9; r.state = 'run'; for (let k = 0; k < 30; k += 1) window.__step(); if (!(m.down > 0)) m.crash('Washed out'); window.__step();
-          for (let k = 0; k < 60 && r.bikes.fallen(r.k); k += 1) { if (k % 7 === 3) r.camPos = null; window.__step(); const T = r.bikes.fallen(r.k); if (T && k > 3) { const [x, y, z] = T.middle(); far = Math.max(far, Math.hypot(r.cam[0] - x, r.cam[1] - y, r.cam[2] - z)); } } } return far;`).catch((e) => String(e).slice(0, 200));
+      const cut = await ev(`const r = window.__ride(); const m = r.model; let far = 0; for (let s = 60; s < r.course.finishS - 40; s += (r.course.finishS - 100) / 12) { m.reset(s); m.v = 9; r.state = 'run'; for (let k = 0; k < 30; k += 1) window.__step(); if (!(m.down > 0)) m.crash('Washed out'); window.__step();
+          for (let k = 0; k < 60 && r.bikes.fallen(r.k); k += 1) { if (k % 7 === 3) { r.camPos = null; r.fallFrom = null; r.look.fallAsk = 0; } window.__step(); const T = r.bikes.fallen(r.k); if (T && k > 3) { const [x, y, z] = T.middle(); far = Math.max(far, Math.hypot(r.cam[0] - x, r.cam[1] - y, r.cam[2] - z)); } } } return far;`).catch((e) => String(e).slice(0, 200));
       check('and a cut to them while they are down finds them', cut > 1 && cut < 9, String(cut));
     } finally {
       await page.close();

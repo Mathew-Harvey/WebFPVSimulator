@@ -62,8 +62,9 @@ const AWAY = [6.4, 3, 2.7];
 /* m: from the seat or the bonnet it is as much further on, and lower, or it is
  * over the roof and nobody sees it */
 const INSIDE = [4.6, -0.35];
-/* and at the lights, by the front wing, looking at who drives */
-const WAITS = [4.2, 2.6, 1.9];
+/* and at the lights, by the front wing and no higher, looking at who drives:
+ * at the height of the lens it is seen edge on and is a line */
+const WAITS = [1.7, 2.9, 0.95];
 
 const INK = '#2b2338';
 const DARK = '#473c5c';
@@ -245,12 +246,13 @@ export class Wingman {
     const k = wait ? 1 : this.busy;
     const mix = (i) => (AWAY[i] + (S[i] - AWAY[i]) * k) * (i === 2 ? 1 : 1 - 0.75 * this.near);
     const on = mix(0) + (inside ? INSIDE[0] : 0);
-    /* it hangs in the air as one does, never quite still */
-    const off = mix(1) * (this.out[0] < 0 ? -1 : 1) * max(0.35, abs(this.out[0])) + 0.22 * sin(this.t * 1.1);
+    /* it hangs in the air as one does, never quite still, and at the lights it
+     * can hardly wait */
+    const off = mix(1) * (this.out[0] < 0 ? -1 : 1) * max(0.35, abs(this.out[0])) + (wait ? 0.42 * sin(this.t * 2.3) : 0.22 * sin(this.t * 1.1));
     const high = mix(2) + (inside ? INSIDE[1] : 0) + 0.12 * sin(this.t * 1.7);
     const wantX = p[0] + fx * on - fz * off;
     const wantZ = p[2] + fz * on + fx * off;
-    const wantY = max(p[1], this.floor ? this.floor(wantX, wantZ) : p[1]) + high;
+    const wantY = max(p[1], this.floor && !wait ? this.floor(wantX, wantZ) : p[1]) + high;
     if (!this.on || hypot(wantX - this.at[0], wantZ - this.at[2]) > 45) {
       this.on = true;
       this.at.set([wantX, wantY, wantZ]);

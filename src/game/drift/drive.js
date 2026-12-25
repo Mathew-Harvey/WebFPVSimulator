@@ -2733,6 +2733,24 @@ export class Drive {
     }
   }
 
+  /* The lead came out, or the battery ran down (rig.gone): the car waits, as it
+   * does for Esc, and once it goes on it is said who has it. A room waits for
+   * nobody, and there it is said at once. */
+  unplugged(now, src) {
+    if (this.leadOut) {
+      this.leadOut = false;
+      if (src === 'keys') {
+        this.say('Controller unplugged. The keys drive now', '', 'told', 4500);
+      }
+    }
+    if (now && (this.state === 'run' || this.state === 'wait')) {
+      this.leadOut = true;
+      if (this.state === 'run' && !this.friends()) {
+        this.act('pause');
+      }
+    }
+  }
+
   readHands(ch, dt) {
     const I = this.me.input;
     const h = this.hands;
@@ -2745,10 +2763,12 @@ export class Drive {
     const grab = Boolean(W && W.on && (W.gas > 0.1 || W.brake > 0.1 || W.clutch > 0.2 || (h.src !== 'wheel' && Math.abs(W.angle - (h.rim || 0)) > 0.5)));
     const was = h.src;
     h.src = rig.whose(was, W, grab);
+    const lead = rig.gone(h.src, W, dt);
     if (!h.src || (h.src === 'keys' && !Q.moved && rig.cfg.use !== 'keys' && !rig.pad.on && !rig.stick.on)) {
       /* nobody in particular: the shell knows whether that is a radio */
       h.src = this.env.keyboard && this.env.keyboard() ? 'keys' : 'radio';
     }
+    this.unplugged(lead, h.src);
     if (h.src === 'wheel' && !this.prefs.sat) {
       /* the first time a real wheel is turned, the seat is where to be */
       this.prefs.sat = true;

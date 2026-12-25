@@ -4163,6 +4163,15 @@ async function sceneDriveCircuit() {
     check('a camera quad flies with the car, near it and over it, clear of the lens, and never jumps', wing.first && wing.far < 16 && wing.low > 1 && wing.lens > 1.6 && wing.least > 0.45 && wing.gap < 1.2 && wing.shots > 1 && wing.busy > 0.8, JSON.stringify(wing));
     check('it rolls right over when the stands cheer, and is not up in its own picture, beside a friend\'s quad, or after the run', wing.over < -0.8 && wing.still === 0 && !wing.own && !wing.friend && wing.back && !wing.after && !wing.home, JSON.stringify(wing));
     check('something else is no longer drawn for it, and where nothing was it stays at home', wing.paid.join() === '1,wire,28,0,false,true' && wing.wired === false, JSON.stringify([wing.paid, wing.wired]));
+    /* a controller's lead pulled out mid run: the car waits, and says who has it */
+    await ev(`${R} r.begin('run'); r.held = false; r.state = 'run'; window.__pads = navigator.getGamepads; const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+      navigator.getGamepads = () => [pad, null, null, null]; await new Promise((k) => setTimeout(k, 300)); pad.buttons[7] = { pressed: true, touched: true, value: 1 }; return 1;`);
+    check('a controller is taken up on the road', await until(`${R} return r.hands.src === 'pad' && r.rig.had === 'pad';`, 15000));
+    await ev('navigator.getGamepads = () => [null, null, null, null]; return 1;');
+    check('pulled out, the run waits', await until("return window.__ui.screen === 'paused';", 15000));
+    await ev("window.__ui.act('resume'); return 1;");
+    check('and says who drives when it goes on', await until(`${R} return /unplugged/i.test(r.hud.flashBox.textContent) && r.hud.flashBox.classList.contains('is-on') && window.__ui.screen === 'flight';`, 15000), await ev(`${R} return [r.hands.src, r.state, r.hud.flashBox.textContent, window.__ui.screen].join();`));
+    await ev(`${R} navigator.getGamepads = window.__pads; r.toGarage(); return 1;`);
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */

@@ -87611,3 +87611,17 @@ What went wrong: the steps' own flag in bikes.js had the name of a function ther
 Latency: none in a run and none on the input path. On the results page, for fifteen seconds after a race day ended in the
 first three: two more bikes and the steps, and a picture of half the usual size for each number, made then. One number of
 the rig more to blend a rider by, nought in a run. Three lines more in `minigames-check --only=rideday`.
+
+## 2026-12-25 14:29Z, drift, round 37: a controller unplugged
+
+A lead pulled out or a flat battery in the middle of a run left the car rolling on with nobody's hands on it. It waits
+now, as it does for Esc, and when it goes on it says that the keys drive: the GT thread's part (`rig.gone`,
+`src/input/rig.js`) and the GT race's own words. At the lights, where nothing runs, and in a room, which waits for
+nobody, it is only said.
+
+And the camera quad at the lights was at the height of the lens, so it was seen edge on and was a line. It waits lower,
+by the front wing, and rocks from side to side as if it could hardly wait.
+
+Checked: three new checks in drivecircuit (a controller taken up, pulled out, and what is said after), and pictures.
+
+Latency: three comparisons a frame. Nothing drawn, nothing on the way from the hands to the car.

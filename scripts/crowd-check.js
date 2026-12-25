@@ -171,6 +171,20 @@ try {
   check('nobody jumps for it, and it draws no more than before', hurt[1].high < 0.03 && hurt[1].draws <= hurt[0].draws, JSON.stringify(hurt));
   check('and when the rider is up again they are too', hurt[2].aghast === 0 && hurt[2].high > 0.12, JSON.stringify(hurt[2]));
 
+  /* A TRICK LANDED, by a rider who is by them already, thirty metres on: up
+   * again for it, for as long as it lasts, and never for one who is down */
+  const wow = await ev(`const THREE = await import('three'); const { buildCrowd } = await import('/src/maps/downhill/crowd.js');
+    const people = Array.from({ length: 24 }, (_, i) => ({ x: i * 0.8 - 9, y: 0, z: 0, face: 0 }));
+    const out = {}; const M = new THREE.Matrix4(); const eye = new THREE.Vector3(0, 1, 12); const ahead = new THREE.Vector3(0, 0, -1);
+    for (const [k, r, from] of [['none', {}, 0], ['now', { wow: 1e5 }, 0], ['later', { wow: 1e5 }, 3000], ['fell', { wow: 1e5, fell: {} }, 1000], ['far', { wow: 1e5, x: 80 }, 0]]) {
+      const c = buildCrowd(people, { points: [{ x: 0, z: 6, hx: 1, hz: 0 }] }); let top = 0; let draws = 0;
+      for (let t = 0; t < 2000; t += 90) { c.frame(eye, [{ on: true, x: 34, z: 6, ...r }], 1e5 + from + t, ahead); draws = 0;
+        c.group.traverse((m) => { if (m.isInstancedMesh && m.visible) { draws += 1; for (let i = 0; i < m.count; i += 1) { m.getMatrixAt(i, M); top = Math.max(top, M.elements[13]); } } }); }
+      out[k] = [Math.round(top * 1000) / 1000, draws]; c.dispose();
+    } return out;`);
+  check('a trick landed and the row goes up for it, behind the rider too', wow.now[0] > 0.2 && wow.none[0] < 0.1 && wow.later[0] < 0.1 && wow.far[0] < 0.1, JSON.stringify(wow));
+  check('and nobody does for one who is down', wow.fell[0] < 0.12, JSON.stringify(wow));
+
   /* HOW THEY CHEER, a rider in front of sixty of them: not one row of people
    * with both arms up */
   const ways = await ev(`const THREE = await import('three'); const { buildCrowd } = await import('/src/maps/downhill/crowd.js');

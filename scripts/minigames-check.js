@@ -1240,6 +1240,13 @@ async function sceneRide() {
     check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d s to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
     check('and the ways on, the ride first', ways === 'Ride again, Film it, Set up, Watch your film, Change track, Manga page, Leave', ways);
+    /* Change track from the results is over them, and Back is the results:
+     * it went to the set up page, with the run behind it and gone */
+    await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Change track').click(); return 1;");
+    check('Change track is over the results', await until(`${R} return Boolean(document.querySelector('.tp-page')) && r.state === 'done' && !r.sheet;`, 20000));
+    await sleep(600);
+    await page.tap('Escape');
+    check('and Back is the results as they were', await until(`${R} return !document.querySelector('.tp-page') && r.state === 'done' && !r.hud.panel.hidden && !r.sheet;`, 5000));
     /* Ten splits down a short window pushed the last buttons off the panel's
      * foot (2026-12-23, the longer tracks). */
     await page.cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -4329,6 +4336,14 @@ async function sceneFilm() {
         const d = await ev("const D = window.__desk; const H = D.head; let ms = -1; if (H) { const v = new DataView(H.buffer, H.byteOffset); for (let i = 0; i + 40 < H.length; i += 1) { if (v.getUint32(i) === 0x6d766864) { ms = v.getUint8(i + 4) === 1 ? 1000 * Number(v.getBigUint64(i + 28)) / v.getUint32(i + 24) : 1000 * v.getUint32(i + 20) / v.getUint32(i + 16); break; } } } return { ms, bytes: D.bytes, open: D.calls[0], writes: D.calls.filter((c) => c === 'write').length };");
         check('with a picture in it, in pieces, under the run\'s own name', d.bytes > 60000 && d.writes > 1 && /^open webFPV Raijin Ridge .*\.(mp4|webm)$/.test(d.open), JSON.stringify(d));
         check('and its length in the front', !/mp4$/.test(d.open) || (d.ms > 2000 && d.ms < 60000), String(d.ms));
+        /* the recorder's first piece is a few bytes on a machine with too much
+         * to do, and the place for the length comes in the second */
+        const front = await ev(`const F = await import('/src/share/filmsave.js'); const all = new Uint8Array(40000).map((_, i) => i % 251); const v = new DataView(all.buffer);
+          v.setUint32(60, 0x6d766864); v.setUint32(64, 0); v.setUint32(76, 1000); v.setUint32(80, 0);
+          const out = []; for (const cuts of [[40000], [24, 39976], [24, 50, 100, 20000, 19826]]) { let at = 0; let head = null; const parts = cuts.map((n) => { const b = all.slice(at, at + n); at += n; head = F.frontOf(head, b); return b; });
+            const ok = F.writeMp4Duration(head, 4321); F.putFront(parts, head); const file = new Uint8Array(await new Blob(parts).arrayBuffer()); let odd = 0; for (let i = 0; i < all.length; i += 1) { odd += file[i] === all[i] || (i >= 80 && i < 84) ? 0 : 1; }
+            out.push([ok, new DataView(file.buffer).getUint32(80), odd, head.length]); } return out;`);
+        check('however small the pieces are that it came in', front.every(([ok, ms, odd, n]) => ok && ms === 4321 && odd === 0 && n === 16384), JSON.stringify(front));
         check('the end of it says where', await until("const e = document.querySelector('.fs-end'); return !e.hidden && /Film saved/.test(e.textContent) && /Videos/.test(e.textContent) && !/Try again|Save film/.test(e.textContent);", 5000));
         await ev(press('Show in folder'));
         check('and opens the folder', await until("return window.__desk.calls.some((c) => /^show .*film\\.mp4$/.test(c))", 3000));
@@ -5484,6 +5499,10 @@ async function sceneGtCup() {
     const inside = await ev("const a = document.querySelector('.gt-rounds').getBoundingClientRect(); const b = document.querySelector('.gt-res .gt-acts').getBoundingClientRect(); return a.bottom <= b.top + 1;");
     check('with its five circuits: your place in the one that is run, and the next by name', rounds.length === 5 && /^is-run:P\d+$/.test(rounds[0]) && /^is-next:Golden Ridge$/.test(rounds[1]) && rounds[4] === ':5' && inside, `${rounds.join(' | ')} ${inside}`);
     await snap(page, 'gt-cup');
+    /* five races: a press of a pad away from the other buttons, and it asks */
+    await button('End the cup');
+    const asked = await ev("return [...document.querySelectorAll('.gt-res button')].some((b) => b.textContent === 'Sure? End it' && b.offsetParent)");
+    check('ending the cup asks first, and keeps it', asked && (await cup()).at === 1, String(asked));
     await button('Set up');
     const garage = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent).join()");
     check('and the garage has it to go on with', /Cup, race 2 of 5/.test(garage), garage);

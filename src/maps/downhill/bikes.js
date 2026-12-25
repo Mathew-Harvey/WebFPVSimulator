@@ -276,7 +276,18 @@ export function buildRiders(look, R, low = false, light = {}) {
   }
   function poseOn(bike, x, z, hx, hz, rd, distance, steer) {
     if (rd.down > 0 && rd.fell && tumbled(bike, rd, distance, x, z, hx, hz)) {
+      bike.did = 0;
       return;
+    }
+    /* WHAT THE CROWD JUMPS FOR (./crowd.js): something done in the air, all
+     * the way over, well sideways or a hand off, and then a landing */
+    if (rd.air > 0) {
+      bike.did = Math.max(bike.did || 0, Math.abs(rd.flip || 0) / 3, Math.abs(rd.whip || 0) / 0.5, Math.abs(rd.stunt || 0));
+    } else if (bike.did) {
+      if (bike.did >= 1 && !(rd.down > 0)) {
+        bike.wow = performance.now();
+      }
+      bike.did = 0;
     }
     bike.fell = null;
     bike.on = true;

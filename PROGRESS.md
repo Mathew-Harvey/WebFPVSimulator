@@ -87728,6 +87728,56 @@ of the menus move. The picture now settles in as it loads and the name slides to
 transform and opacity only, none under reduced motion, none for the first, which comes with the page).
 Checks: minigames-check tracks all passed, with a line for it. Latency: none in flight, a menu only.
 
+## 2026-12-25, bikes: Christmas Day round 25, what there is on a hill at night
+
+The night was dark and empty. `src/maps/downhill/night.js` puts three things in it, at dusk and after:
+
+- **Flares** in the grass at the crowd's feet, one to a group, 40 to 60 a track, with a red light on the ground round
+  them that is never quite still. The rows of red say where the track goes next, which is what they are for on a real one.
+- **Fireflies** over the grass beside the track, in places, coming and going. None in the town.
+- **Fireworks** over the finish for whoever comes over the line, with the paper off the arch, and for a podium: nine
+  shells, some ahead of the rider and some behind the crowd for the film that looks back, and each is heard.
+
+What went wrong: the first shells went off so high that nobody riding could see them; `pointAt` gives no height, and
+the fireworks stood nowhere at all until that was looked for; and on Kaiserhang the light on the ground at dusk was cut
+into squares, because a tree's shadow came from further off than the near map looks. The hills' dusk has the sun at 24
+degrees now, which is what Kaiserhang was made with.
+
+Latency: nothing by day, where it is neither made nor drawn. At dusk and night it is three draws, a fourth for nine
+seconds at the finish, all worked out on the card from a clock, nothing sent and nothing made in a run: it is built on the
+set up page when the light is turned, 15 to 25 ms once. For whoever picks it, and off until then. A check in
+`minigames-check --only=ride`.
+
+**A hill had no sound of its own.** With nobody riding there was the crowd and nothing else, and at Plan du Loup it
+rained in silence. `src/game/rideplace.js`: a bush warbler in the town, finches and cow bells on the high meadows, a
+cuckoo at Pic de l'Ours and Mont Renard, the bird with two notes in the American woods, rain on the leaves where it
+rains, and at night crickets and an owl. Loudest on the set up page and at the gate, back a little in the air and in a
+slow corner, and under the wind at speed. It is worked out and not a file: nothing to fetch, twenty seconds made a bird
+at a time while the set up page is up (40 to 90 ms in all, 5 to 20 at once), and then one buffer going round and one
+level sent with the others. Only for whoever rides: from a quad the motors have it. Looked at as spectrograms and
+measured in `check:bikesound`, three lines; nobody has listened to it.
+
+**A rider who came at the lens at night had no lamp.** Watching films of runs at dusk and at night: the beam was on the
+ground in front of the bike and there was nothing it came from. Now it is seen from in front, a light coming down
+through the trees before there is a bike to see, as bright as it is looked into and not there from behind, so whoever
+rides sees none of it. It is drawn with the flares, in the same draw: up to eight more points, and the few numbers of
+where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
+plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.
+
+Later in the same round:
+
+- YOUR OWN BEST WAVE. The Set up page has always had somebody surfing behind it in the player's colours. Once there is
+  a wave of theirs of 3 or better at that spot, it is that one, first, with "Your best wave here" and its mark in the
+  corner. The heat's own tape is made into a ride like the lineup's as the page is turned (`src/game/surfmine.js`):
+  thirty moments a second in whole numbers, 52 KB at the most, one a spot, on this machine only, and not shown on a
+  wave whose shape has been changed since.
+- The lesson went on asking for a turn up to the lip after an air off it, on a long low shoulder. A jump counts.
+- What went wrong: the lead of a pad and the line that says who leads the heat had one name, `this.lead`. For an hour of
+  this branch (da52a10ba to here) every second wave stopped half a second in, for nothing. My own pictures of the
+  unplugged pad were all of a first wave. A clip of a whole heat for the other thing found it; the check has the line in it now.
+
+Three new checks. Latency: nothing while anybody surfs; the wave is packed once, as the page is turned.
+
 ## 2026-12-25, a way past the drift rival card on a phone
 
 The card that introduces a rival (and a track, the first time) ends on the gas or the brake, and while it is up the phone's

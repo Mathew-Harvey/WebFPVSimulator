@@ -87830,3 +87830,10 @@ once when the banner changes.
 The track page, the set up sheet and the results settle in as they come; the achievements page and the film's end card
 were simply there the next frame. They arrive the same way now (scale and fade only, none under reduced motion).
 Checks: minigames-check film and achievements all passed. Latency: none, menus.
+
+## 2026-12-25, the fireworks over a finish are up only when they are seen
+
+`stats().firing` in src/maps/downhill/night.js said they were up while the frame or two that warms them was still owed,
+though the group they are in was hidden by day: on a slow machine the ride's own check read that as fireworks by day. It
+asks whether the group is shown as well. Nothing drawn is different. Checks: minigames-check ride passed alone. Latency:
+none.

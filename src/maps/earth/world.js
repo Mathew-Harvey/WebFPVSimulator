@@ -173,7 +173,7 @@ export class World {
   grainOf(list) {
     const rings = [];
     for (const [i, j, layers] of list) {
-      for (const f of layers.building || []) {
+      for (const f of [...(layers.building || []), ...(layers.traced || [])]) {
         for (const l of f.lines) {
           const p = this.flat(i, j, l);
           if (Math.hypot(...p[0]) < 330 && area2(p) < 0) {
@@ -183,6 +183,97 @@ export class World {
       }
     }
     return rings.length ? grain(rings) : 0;
+  }
+
+  /* Has a raw tile streets with nothing on them? Every 45 m of a street is
+   * looked at, both sides, against the 25 m squares that hold a building,
+   * and one bare corner of the tile is enough: it is somebody's street. */
+  bare(i, j, layers) {
+    const S = 25 / this.m;
+    const held = new Set();
+    for (const l of (layers.building || []).flatMap((f) => f.lines)) {
+      const b = boxOf(l);
+      for (let x = Math.floor(b[0] / S); x <= b[2] / S; x += 1) {
+        for (let y = Math.floor(b[1] / S); y <= b[3] / S; y += 1) {
+          held.add(x * 4096 + y);
+        }
+      }
+    }
+    const at = (x, y) => {
+      for (let a = Math.floor(x / S - 0.5); a <= x / S + 0.5; a += 1) {
+        for (let b = Math.floor(y / S - 0.5); b <= y / S + 0.5; b += 1) {
+          if (held.has(a * 4096 + b)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+    const none = new Uint16Array(25);
+    const all = new Uint16Array(25);
+    for (const f of layers.transportation || []) {
+      for (const l of f.type === 2 && ['minor', 'tertiary'].includes(f.tags.class) ? f.lines : []) {
+        let run = 0;
+        for (let k = 0; k + 1 < l.length; k += 1) {
+          const [a, b] = [l[k], l[k + 1]];
+          const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const [u, v] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+          for (; run < long; run += 45 / this.m) {
+            for (const s of [18 / this.m, -18 / this.m]) {
+              const [x, y] = [a[0] + u * run - v * s, a[1] + v * run + u * s];
+              if (x > 0 && x < 1 && y > 0 && y < 1) {
+                const k5 = Math.floor(x * 5) * 5 + Math.floor(y * 5);
+                all[k5] += 1;
+                none[k5] += at(x, y) ? 0 : 1;
+              }
+            }
+          }
+          run -= long || 0;
+        }
+      }
+    }
+    return none.some((v, k) => v > 7 && v > all[k] * 0.3);
+  }
+
+  /* The outlines traced from the air, where nobody has drawn a building and
+   * no street runs; and how high those that were drawn are, where the map
+   * did not say. */
+  trace(T, list, marks) {
+    const drawn = new Taken();
+    const roads = new Taken();
+    T.buildings.forEach((b) => drawn.add(b.p));
+    [...T.ways, ...T.rails].forEach((w) => ribbon(w.line, w.w).forEach((q) => roads.add(q)));
+    const untold = T.buildings.filter((b) => !b.h && !b.low);
+    for (const f of list) {
+      const l = f.lines[0];
+      if (f.type !== 3 || !l || f.tags.is_underground) {
+        continue;
+      }
+      const raw = this.flat(T.i, T.j, l);
+      const area = Math.abs(area2(raw)) / 2;
+      const p = tidy((area2(raw) < 0 ? raw.reverse() : raw).map(([e, n]) => this.site(e, n).map((v) => Math.round(v * 100) / 100)));
+      if (area < 18 || p.length < 3) {
+        continue;
+      }
+      const box = boxOf(p);
+      const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+      /* a height is to the ridge, and a wall stops short of it */
+      const top = f.tags.height > 2 ? Math.max(3, f.tags.height - (area < 450 ? 1.4 : 0)) : 0;
+      const small = p.map((q) => [x + (q[0] - x) * 0.82, y + (q[1] - y) * 0.82]);
+      if (drawn.hits(small)) {
+        const b = top && untold.find((o) => !o.h && holds(o.box, x, y) && inRing(o.p, x, y));
+        if (b) {
+          b.h = top;
+        }
+        continue;
+      }
+      if (roads.hits(small) || marks.some((m) => Math.hypot(m.c[0] - x, m.c[1] - y) < m.reach) || onSpan(marks, p)) {
+        continue;
+      }
+      drawn.add(p);
+      T.buildings.push({ id: `t${f.tags.id}`, p, holes: [], h: top, low: 0, tint: '', area, box, own: false });
+    }
+    T.traced = true;
   }
 
   /* A tile's layers, read into the frame once. */
@@ -263,6 +354,9 @@ export class World {
       }
     }
     this.joined(T);
+    if (layers.traced) {
+      this.trace(T, layers.traced, marks);
+    }
     for (const f of layers.aeroway || []) {
       const w = { runway: 45, taxiway: 16 }[f.tags.class];
       for (const l of w && f.type === 2 ? f.lines : []) {
@@ -606,6 +700,19 @@ export class World {
     return [...seen.values()].filter((b) => holds(B, (b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2));
   }
 
+  /* May a block have houses that nobody has seen? Not where the pictures
+   * from the air were looked at and show some: a gap there is a real one. An
+   * estate with streets and next to no houses is newer than its picture. */
+  unseen(box) {
+    const near = this.tilesOf(box).map(([i, j]) => this.tiles.get(`${i},${j}`));
+    if (!near.every((T) => T?.traced)) {
+      return true;
+    }
+    const street = near.flatMap((T) => T.ways.filter((w) => ['minor', 'tertiary'].includes(w.cls) && meet(w.box, box)).flatMap((w) => w.line.slice(1).map((q, k) => [w.line[k], q])))
+      .filter(([a, b]) => holds(box, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)).reduce((t, [a, b]) => t + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
+    return this.mapped(box).length < street / 90;
+  }
+
   /* A block's houses that nobody has mapped, and what is round them. */
   block(i, j) {
     const key = `${i},${j}`;
@@ -616,7 +723,7 @@ export class World {
       const lived = this.find('lived', box).map((f) => f.rings[0]);
       const works = this.find('works', box).map((f) => f.rings[0]);
       const buildings = this.mapped(box, 60);
-      b = lived.length || works.length ? settle({
+      b = this.unseen(box) && (lived.length || works.length) ? settle({
         region: regionOf(this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK)), seed: 'w', ways: this.find('ways', wide), paths: this.find('paths', wide), rails: this.find('rails', wide), buildings,
         water: this.find('water', wide).map((f) => f.rings), green: this.find('green', wide).map((f) => (f.kind === 'park' ? { ...f, kind: 'grass' } : f)), lived, works, most: Infinity, ribbon, inside: (p) => holds(box, ...p),
       }) : { houses: [], fences: [], sheds: [], pools: [], trees: [], cars: [] };

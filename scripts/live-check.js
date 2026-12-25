@@ -39,6 +39,8 @@ import { World, LEAF } from '../src/maps/earth/world.js';
 import { make } from '../src/maps/earth/make.js';
 import { earsOf } from '../src/maps/earth/plan.js';
 import { regionOf } from '../src/maps/earth/books.js';
+import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
+import { gzipSync } from 'node:zlib';
 import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
 
 let failed = 0;
@@ -316,6 +318,95 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   down = false;
   await hills.need([-50, -50, 50, 50]);
   say(first === 'threw' && hills.at(0, 0) === 700, 'heights that did not come are not taken for sea level, and are asked for again');
+}
+
+/* THE HOUSES TRACED FROM THE AIR. A little archive of the real kind, one
+ * tile in it, asked for by its pieces; then a suburb with its streets on the
+ * map and three houses, and the pictures' outlines for the rest. */
+{
+  const ints = (...v) => v.flatMap((n) => {
+    const out = [];
+    for (; n > 127; n = Math.floor(n / 128)) {
+      out.push((n % 128) + 128);
+    }
+    return [...out, n];
+  });
+  const sheet = (list) => gzipSync(new Uint8Array(ints(list.length, ...list.map((q, k) => q.id - (k ? list[k - 1].id : 0)), ...list.map((q) => q.run), ...list.map((q) => q.size), ...list.map((q) => q.at + 1))));
+  const [ti, tj] = [13467, 9726];
+  const id = number(14, ti, tj);
+  say([number(0, 0, 0), number(1, 0, 0), number(1, 0, 1), number(1, 1, 1), number(1, 1, 0), number(2, 0, 0)].join() === '0,1,2,3,4,5' && id > (4 ** 14 - 1) / 3 && id < (4 ** 15 - 1) / 3, 'tiles are numbered along the curve');
+  const d = { id: [3, 9, 20] };
+  say([2, 3, 8, 9, 25].map((v) => entry(d, v)).join() === '-1,0,0,1,2', 'and found by their number');
+
+  const plot = (x, y, w, h, tags) => ({ type: 3, tags, lines: [box(x, y, w, h)] });
+  const seen = [];
+  for (let x = -380; x < 380; x += 20) {
+    seen.push(plot(x, 122, 12, 10, { id: `n${x}`, height: 5 }), plot(x, 88, 12, 10, { id: `s${x}` }));
+  }
+  /* one on the road, one over a house that is drawn and tells its height,
+   * one under the ground, and a kennel */
+  seen.push(plot(-100, 105, 12, 10, { id: 'road' }), plot(200.5, 150.5, 12, 10, { id: 'twice', height: 9 }), plot(300, 200, 12, 10, { id: 'cellar', is_underground: true }), plot(320, 200, 3, 3, { id: 'kennel' }));
+  const tile = gzipSync(new Uint8Array(layer('building', seen)));
+  const leaf = sheet([{ id: id - 4, run: 2, size: 5, at: 0 }, { id, run: 1, size: tile.length, at: 5 }]);
+  const root = sheet([{ id: id - 9, run: 0, size: leaf.length, at: 0 }]);
+  const file = new Uint8Array(20000);
+  const view = new DataView(file.buffer);
+  [[8, 127], [16, root.length], [40, 17000], [56, 18000]].forEach(([o, v]) => view.setBigUint64(o, BigInt(v), true));
+  file.set(root, 127);
+  file.set(leaf, 17000);
+  file.set(tile, 18005);
+  say(directory(new Uint8Array(ints(2, 5, 3, 1, 1, 10, 20, 1, 0))).at.join() === '0,10', 'a piece that says nought follows the one before it');
+
+  const real = globalThis.fetch;
+  let bytesAsked = 0;
+  let whole = false;
+  globalThis.fetch = async (url, o = {}) => {
+    if (url.endsWith('catalog.json')) {
+      return new Response(JSON.stringify({ links: [{ rel: 'child', href: 'https://x/2026-01-01.0/catalog.json' }, { rel: 'child', href: 'https://x/2026-02-01.0/catalog.json' }] }));
+    }
+    if (whole) {
+      return new Response(file, { status: 200 });
+    }
+    if (url.includes('2026-02')) {
+      return new Response('', { status: 404 });
+    }
+    const [a, b] = o.headers.range.slice(6).split('-').map(Number);
+    bytesAsked += b + 1 - a;
+    return new Response(file.slice(a, b + 1), { status: 206 });
+  };
+  whole = true;
+  const never = await traced(ti, tj);
+  whole = false;
+  const got = await traced(ti, tj);
+  const [gone, other] = [await traced(ti + 40, tj), (await opened()).url.includes('2026-01')];
+  globalThis.fetch = real;
+  say(never === null && other, 'a service that sends the lot is let go of, and a release not out yet falls to the last');
+  say(got.length === seen.length && gone.length === 0 && bytesAsked < 17000 + tile.length, 'a tile of houses is read by its own piece of the file', `${got.length} outlines`);
+
+  const drawn = [plot(200, 150, 12, 10, { render_height: 5 }), plot(-380, 60, 12, 10, { render_height: 5 }), plot(0, 160, 12, 10, { render_height: 7 })];
+  const roads = [street('minor', [-400, 110], [400, 110])];
+  const lived = [{ type: 3, tags: { class: 'residential' }, lines: [box(-420, 40, 840, 160)] }];
+  const read = (list) => readTile(new Uint8Array([...layer('building', drawn), ...layer('transportation', roads), ...layer('landuse', lived), ...layer('traced', list)]), ['building', 'transportation', 'landuse', 'traced']);
+  const suburb = (list) => {
+    const n = 2 ** 14;
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (tj + 0.5)) / n))) * 180) / Math.PI;
+    const s = new World(lat, ((ti + 0.5) / n) * 360 - 180);
+    const L = read(list);
+    if (!list.length) {
+      delete L.traced;
+    }
+    const wants = s.bare(ti, tj, L);
+    s.tilesOf([-900, -900, 900, 900]).forEach(([i, j]) => s.give(i, j, i === ti && j === tj ? L : { traced: [] }));
+    return { s, wants, all: s.buildings([-700, -700, 700, 700]) };
+  };
+  const [before, after] = [suburb([]), suburb(seen)];
+  const kind = (q, c) => q.all.filter((b) => String(b.id)[0] === c).length;
+  say(before.wants && kind(before, 'g') > 20, 'a street with nothing on it asks, and has made up houses without an answer', `${kind(before, 'g')} made up`);
+  const has = (n) => after.all.some((b) => b.id === `t${n}`);
+  say(kind(after, 'g') === 0 && kind(after, 't') === 76 && !has('road') && !has('twice') && !has('cellar') && !has('kennel'), 'with an answer it has those and no made up one, none on the road or on another', `${kind(after, 't')} traced, ${kind(after, 'g')} made up`);
+  say(after.all.some((b) => b.id[0] === 'o' && Math.abs(b.h - 7.6) < 0.01), 'and a drawn house learns its height from them');
+  drawn.push(...seen.slice(0, 76));
+  say(!suburb([]).wants, 'a street with its houses drawn asks for nothing');
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

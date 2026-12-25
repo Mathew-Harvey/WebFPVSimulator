@@ -31,6 +31,7 @@ import { World, BLOCK, LEAF } from './world.js';
 import { CELL, Relief, fan, fetched } from './land.js';
 import { make } from './make.js';
 import { landOf } from './climate.js';
+import { opened, traced } from './traced.js';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 const LAYERS = ['building', 'transportation', 'water', 'waterway', 'landcover', 'landuse', 'park', 'aeroway'];
@@ -48,7 +49,11 @@ let made = 0;
 const tile = async (i, j) => {
   const n = world.n;
   const file = await fetched(shape.replace('{z}', 14).replace('{x}', ((i % n) + n) % n).replace('{y}', j));
-  return file ? readTile(new Uint8Array(file), LAYERS) : {};
+  const layers = file ? readTile(new Uint8Array(file), LAYERS) : {};
+  if (world.bare(i, j, layers)) {
+    layers.traced = await traced(i, j);
+  }
+  return layers;
 };
 
 /* Every tile and height a box of the plan needs, or it throws. */
@@ -82,6 +87,8 @@ async function start({ lat, lon, look, gfx: g }) {
   near = new Relief(lat, lon, 12);
   far = new Relief(lat, lon, 9);
   world.tall = (e, n) => near.at(e, n);
+  /* asked for while the map is, since most places want it */
+  opened().catch(() => {});
   [shape] = JSON.parse(new TextDecoder().decode(await fetched(SOURCE))).tiles;
   const first = await Promise.all(world.tilesOf([-480, -480, 480, 480]).map(async ([i, j]) => [i, j, await tile(i, j)]));
   world.face(world.grainOf(first));

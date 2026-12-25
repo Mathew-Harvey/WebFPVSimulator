@@ -378,6 +378,7 @@
     'src/maps/earth/stream.js',
     'src/maps/earth/styles.js',
     'src/maps/earth/sun.js',
+    'src/maps/earth/traced.js',
     'src/maps/earth/trees.js',
     'src/maps/earth/wilds.js',
     'src/maps/earth/world.js',

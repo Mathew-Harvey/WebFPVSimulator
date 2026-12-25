@@ -79925,3 +79925,22 @@ rainforest, the primids the red sea , hawaii".
 - Cost, Low then High, the same view before and after: a Pennsylvania suburb 157 to 163 thousand triangles and 436 to
   480; a south London one 213 to 224 and 845 to 903. Calls the same to within 8. Flown past at 30 m/s: ticks at the
   99th in 100 the same (0.8 and 1.1 ms), nothing late.
+
+### 25 December, later: the houses that are really there
+
+- Mat: "we should look at the google earth or equivilent data for any unmapped street to build the map". Google Earth's
+  own terms rule it out. Overture Maps' buildings hold what Microsoft and Google traced from aerial and satellite
+  pictures, under ODbL and CC BY 4.0, both of which allow a game that is sold, with credit (NOTICE has a section now,
+  which the map data should have had from the start).
+- `traced.js` reads one tile of their 180 GB file by its own bytes: a directory, a leaf, a tile, about 150 to 300 kB for
+  an ordinary suburb and over 1 MB for the densest cities. Only a tile with bare streets asks (`World.bare`), so central
+  Tokyo asks for nothing. If it does not answer in time the square has made up houses as before.
+- Within 240 m of the start, made up houses before and after: Bayswater 60 to 0, Croydon 289 to 0, Phoenix 49 to 0,
+  Kibera 45 to 0, Lagos 40 to 28, Manila 52 to 52 (its tiles are well mapped and do not ask). Manaus went from streets
+  with no houses on them at all to 307.
+- What went wrong: the first `bare` looked at a feature's first outline, and the map packs many houses into one feature,
+  so Tokyo looked empty and asked for 5 MB. And a share of the whole tile hid a bare corner in Croydon.
+- Cost, no GPU here so by proxy: 36 squares of Bayswater, 962 to 958 thousand triangles and 43 to 64 thousand solids,
+  for 298 to 423 houses. Flown at 30 m/s: nothing late, no holes, ticks at the 99th 0.9 and 1.5 ms (one run each).
+- Owed before a launch: the file is Overture's own, only the last two releases are kept, and they say it is not made for
+  production. A copy of our own of just the traced houses is a hosting decision for the owner.

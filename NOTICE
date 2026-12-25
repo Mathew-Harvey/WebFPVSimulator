@@ -349,6 +349,24 @@ in words wherever a page says what the control loop is, because that is a
 fact about the code and the attribution the licence asks for. The owner
 keeps the message itself.
 
+## Map data: fly anywhere on Earth
+
+    Files       none: fetched while flying, by src/maps/earth/ (live.js, land.js, traced.js)
+    Streets     OpenStreetMap contributors, Open Database Licence (ODbL) 1.0,
+                as vector tiles from OpenFreeMap in the OpenMapTiles schema (CC BY 4.0)
+    Buildings   the same, and Overture Maps Foundation's buildings (ODbL 1.0,
+                https://docs.overturemaps.org/attribution), which hold outlines from
+                Microsoft's Global ML Building Footprints (ODbL), Google Open Buildings
+                (CC BY 4.0), Esri Community Maps contributors (CC BY 4.0), BTN 2024
+                from ign.es (CC BY 4.0), Qian Shi and others (CC BY 4.0,
+                doi 10.5281/zenodo.8174931) and the City of Vancouver (Open
+                Government Licence, Vancouver)
+    Heights     Mapterhorn, https://mapterhorn.com/attribution
+    Changed     yes: simplified, turned, given walls, roofs and gardens
+
+The credit is on screen whenever a place on Earth is flown (`CREDIT` in
+src/maps/earth/live.js).
+
 ## Music, and an open question
 
     Files       assets/music/, fourteen titles as mp3 and webm

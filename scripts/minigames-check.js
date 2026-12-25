@@ -6562,7 +6562,13 @@ async function sceneHands(map, card, verb) {
       await (H === PAD ? H.back() : H.go());
       check(`from where it is carried on, ${by}`, await until(`return ${S} === 'flight';`, 5000));
       /* the results */
+      /* whole, and nobody but the player stops it: every second and third wave
+       * of a heat paused itself for a quarter of an hour on 2026-12-25, and a
+       * run of a few seconds never saw one */
+      await ev("const { env } = window.__ride(); window.__stops = []; if (!window.__waits) { window.__waits = env.pause; env.pause = (...a) => { const g = window.__ride(); window.__stops.push(`${g.state} ${Number(g.t).toFixed(2)}`); return window.__waits.apply(env, a); }; } return 1;");
       check(`a run is run, ${by}`, await ev(RUN_OUT(map)) === 'done');
+      const stops = await ev('return window.__stops.join();');
+      check(`and nothing paused it from the start to the end, ${by}`, stops === '', stops);
       if (!check(`and its results are up, ${by}`, await up('.gs:not(.is-setup) .gs-go'))) {
         return;
       }

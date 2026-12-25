@@ -87871,3 +87871,11 @@ though the group they are in was hidden by day: on a slow machine the ride's own
 asks whether the group is shown as well. Nothing drawn is different. Checks: minigames-check ride passed alone. Latency:
 none.
 
+
+## 2026-12-25, a whole run of each game with nothing to stop it, looked for on keys and on a pad
+
+For a quarter of an hour `test` held a surf heat whose second and third waves paused themselves half a second in, and none
+of the page's checks saw it: they surf the first wave, or start and stop. The `hands` scenes already run a whole run of each
+of the four by the game's own bot, once on the keyboard and once on a pad, and now count every pause the game asks for from
+the start to the end. Tried on the version with the fault (surf on the keyboard: paused once, on the rope) and on this one:
+none in any of the four, on keys or on a pad. Latency: none, a check.

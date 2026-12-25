@@ -87974,3 +87974,7 @@ now set smaller until it fits (src/ui/trackpage.js), and the results' second row
 its button (src/ui/gamesheet.js), measured by where the letters are, since a centred word spills both sides and the button's
 own width does not say. Checks: minigames-check words (both fail before, pass after), tracks, fit, lint:i18n; seen at 390x844
 and 360x640. Latency: none, menus only.
+
+The nine language read also found Spanish "Encendido" cut to "Encen..." in the pause on a phone held sideways, beside a
+long name. The answer now keeps its longest word whole and the name wraps (index.html, the game pause only). Check:
+minigames-check words, fails before, passes after. Latency: none.

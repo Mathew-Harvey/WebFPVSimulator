@@ -86995,3 +86995,10 @@ Ride again and Film it over the other five, as GT already did with a next step b
 
 Checks: minigames-check --only=ride,surf,gt,drive all passed (284), and every game measured in Russian at 844x390.
 Latency: none.
+
+## 2026-12-25, the bikes' results fit a phone again
+
+Five buttons in two rows (the menus' change of today, which made them readable) left the results 16 to 37 px taller than the
+glass at 844 x 390, 740 x 360, 390 x 844 and 360 x 640: `ridetouch` said so. On a phone on its side the splits are two
+columns, so all six show where the last was cut. Held up, the time and its badge share a line, and on the shortest
+phones the track's name goes, which is on the gate behind it. Latency: none, the results' styles only.

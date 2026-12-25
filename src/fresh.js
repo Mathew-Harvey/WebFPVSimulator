@@ -363,6 +363,7 @@
     'src/maps/earth/books.js',
     'src/maps/earth/facade.js',
     'src/maps/earth/index.js',
+    'src/maps/earth/land.js',
     'src/maps/earth/live.js',
     'src/maps/earth/looks/fremantle.js',
     'src/maps/earth/plan.js',

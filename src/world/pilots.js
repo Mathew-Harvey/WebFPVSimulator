@@ -36,6 +36,17 @@ export const ISLES = [
 const EACH = 58;
 const NAME = 'Pilot Islands';
 
+/*
+ * CLUBS whose field is public and whose owner of record here asked for
+ * their courses to stand on it: the West Coast Multirotor Club flies at
+ * Thomas Oval in Medina, by its own site and the City of Kwinana's. A
+ * course is the club's by its name, or by id where the name does not say.
+ */
+export const CLUBS = [
+  { at: [-32.2332, 115.7967], where: 'West Coast Multirotor Club, Medina, Western Australia', name: /\bwcmrc\b|west coast multirotor/i, ids: ['trk-5269c909'] },
+];
+const clubOf = (m) => CLUBS.find((c) => c.name.test(m.name) || c.ids.includes(m.id));
+
 /* The coast of island k, as land.json writes a ring: [lon, lat, ...] x 100. */
 export function coastOf([lat, lon], k, size = 2.9) {
   return Array.from({ length: 30 }, (_, i) => {
@@ -50,23 +61,31 @@ export function pilotHomes({ maps = [], tracks = [] }, board = '') {
   const all = [...maps.map((m) => ({ ...m, kind: 'map' })), ...tracks.map((t) => ({ ...t, kind: 'track' }))]
     .filter((m) => m && m.id && m.name)
     .sort((a, b) => String(a.publishedUtc).localeCompare(String(b.publishedUtc)) || (a.id < b.id ? -1 : 1));
-  return all.slice(0, ISLES.length * EACH).map((m, i) => {
+  const pin = (m, lat, lon, where) => ({
+    id: m.id,
+    pilot: true,
+    name: String(m.name),
+    note: `Built by ${m.author || 'a pilot'}.`,
+    thumb: m.hasThumb ? `${board}/api/${m.kind}s/${encodeURIComponent(m.id)}/thumb?v=${encodeURIComponent(m.thumbUtc || '')}` : '',
+    lat,
+    lon,
+    where,
+    link: m.kind === 'map' ? { map: 'built', mapshare: m.id } : { map: 'custom', share: m.id },
+  });
+  /* a club's first course is on its field and the rest fan out inland */
+  const club = CLUBS.flatMap((c) => all.filter((m) => clubOf(m) === c).map((m, n) => {
+    const r = 0.25 * Math.sqrt(n);
+    const a = ((n * 0.618) % 1 - 0.5) * 2.6;
+    return pin(m, c.at[0] + Math.sin(a) * r, c.at[1] + Math.cos(a) * r, c.where);
+  }));
+  const rest = all.filter((m) => !clubOf(m)).slice(0, ISLES.length * EACH).map((m, i) => {
     const [lat, lon] = ISLES[Math.floor(i / EACH)];
     const n = i % EACH;
     const r = 0.3 * Math.sqrt(n);
     const a = n * 2.39996;
-    return {
-      id: m.id,
-      pilot: true,
-      name: String(m.name),
-      note: `Built by ${m.author || 'a pilot'}.`,
-      thumb: m.hasThumb ? `${board}/api/${m.kind}s/${encodeURIComponent(m.id)}/thumb?v=${encodeURIComponent(m.thumbUtc || '')}` : '',
-      lat: lat + Math.sin(a) * r,
-      lon: lon + Math.cos(a) * r,
-      where: NAME,
-      link: m.kind === 'map' ? { map: 'built', mapshare: m.id } : { map: 'custom', share: m.id },
-    };
+    return pin(m, lat + Math.sin(a) * r, lon + Math.cos(a) * r, NAME);
   });
+  return [...club, ...rest];
 }
 
 /* Is a point on one of the islands that are ours? */

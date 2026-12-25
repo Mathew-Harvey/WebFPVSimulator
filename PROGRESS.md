@@ -79794,3 +79794,21 @@ What went wrong
 - Paris went past the world's limit on solids. A place too tight now gets rougher solids until it fits, so a slanted wall there can be solid up to a metre from where it is drawn.
 
 Not done: hills (every place is flat), flying on past the edge of a live place, courtyards, bridges, water you splash in, multiplayer in a live place, a real landmark drawn as itself.
+
+### Hills under every place, and homes for the club, Nick and Heads
+
+- `src/maps/earth/land.js`: the ground of a live place is the real one, from Mapterhorn's height tiles (open data, no key, bare earth without the roofs, credited on screen). One lattice answers what is drawn, what is stood on and what is landed on. Roads, lawns and water are cut out of it, so no two sheets lie on each other and nothing flickers. A town with less than 2.5 m from its lowest to its highest stays flat and costs what it did.
+- Houses have their ground floor at the street and a stone foot with windows down the slope. The start is a level pad. Past the town the real mountains stand out to eighteen kilometres, in two flat tones by the sun, with snow by latitude.
+- The owner, 03:10 to 03:11Z: "the west coast multirotor club tracks are at medina WA", "at the soccar club", "you can find it on the website". The club's own site gives Thomas Kelly Pavilion, Kwinana, and the City of Kwinana lists that at the Thomas Oval complex in Medina. Seven published tracks stand round Thomas Oval. The state championship one does not carry the club's initials and is there by guess.
+- The owner, 03:10Z: "not sure what state heads and nick are in, search the internet, if you can otherwise guess". A search found no state either gives in public. A guess at a state would be printed as a fact about a real person, so the guess is the country: both houses and the goats stand mid United States and the card says only that.
+- On a hill the ground costs triangles, so there are fewer houses (`HILLY` in `index.js`), and Low has no kerbs and no footpaths far off. By count at one camera, two for some: Low, Shibuya 0.39 M, San Francisco 0.26 M, against 0.54 to 0.76 M before the trim; High, Shibuya 1.08 to 1.38 M, San Francisco 1.14 to 1.16 M. The town is 0.30 to 0.38 M and 1.0 to 1.37 M, so Shibuya sits at the very top of both. Midtown Manhattan is still over, 0.45 M and 1.48 M, and is owed work. Counts, not a graphics card.
+- LATENCY: none on any other map. Here all of it is fetched and built behind the loading screen, and nothing in flight.
+
+What went wrong
+- The first cut tore the roads to ribbons: each painted dash split the asphalt round it, and Shibuya on Low doubled. Paint now lies 4 cm over the road and cuts nothing, and quads are cut whole instead of as two triangles.
+- The floor that closes the seams was 40 cm down, and the ink found an edge in every pinhole and peppered the pavement with dots. It is 4 to 24 cm down now. `check:live` knew that floor by its 40 cm and failed, so it was taught the new depth; a piece sunk by mistake still shows as ground missing from the sum.
+- The land past 600 m was hidden behind the sky dome, a white band under the mountains. They are drawn just inside the dome.
+
+Seen and left: a faint dotted seam on the open sea off Positano, and a cream sliver on a kiosk roof in Shibuya.
+
+Not done: flying on past the edge of a live place, courtyards, bridges, water you splash in, a pilot choosing where their map stands.

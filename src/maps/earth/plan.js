@@ -493,7 +493,7 @@ function facing(b, i, near, roads, steps) {
       if (hit) {
         if (d < 2.5) {
           party += 1;
-          nb = Math.max(nb, hit.H);
+          nb = Math.max(nb, hit.H + hit.y - b.y);
         }
         break;
       }
@@ -504,6 +504,64 @@ function facing(b, i, near, roads, steps) {
     }
   }
   return { len, dir: COMPASS[(Math.round(Math.atan2(n[1], n[0]) / (Math.PI / 4)) + 8) % 8], kind: party >= 2 ? 'party' : street >= 2 ? 'street' : 'back', nb };
+}
+
+/* Everything fn draws and makes solid, raised by y: a building is laid out
+ * on the level and stood where the ground is. */
+function lifted(S, I, y, fn) {
+  if (!y) {
+    fn();
+    return;
+  }
+  const had = new Map([...S.bins.values()].map((b) => [b, b.pos.length]));
+  const [np, nc, nb] = [I.P.list.length, I.cyls.length, I.balls.length];
+  fn();
+  for (const b of S.bins.values()) {
+    for (let k = (had.get(b) ?? 0) + 1; k < b.pos.length; k += 3) {
+      b.pos[k] += y;
+    }
+  }
+  for (const p of I.P.list.slice(np)) {
+    for (const v of p.t === 'box' ? [p.lo, p.hi] : [p.a, p.b]) {
+      v[1] += y;
+    }
+  }
+  for (const c of I.cyls.slice(nc)) {
+    c.a = [c.a[0], c.a[1] + y, c.a[2]];
+    c.b = [c.b[0], c.b[1] + y, c.b[2]];
+  }
+  for (const b of I.balls.slice(nb)) {
+    b.y += y;
+    if (b.crown) {
+      b.crown = [b.crown[0], b.crown[1] + y, b.crown[2]];
+    }
+  }
+}
+
+/*
+ * Where a building's ground floor is on a slope: level with the street at
+ * the middle of its longest street wall, and never more than BURIED under
+ * the ground at its back. Under it, down to the lowest ground it touches
+ * (`foot`, from the floor), it stands on a wall of stone.
+ */
+const BURIED = 3;
+function footing(b, land, roads) {
+  const G = b.p.map((p) => land.at(...p));
+  let [long, y] = [0, G.reduce((t, g) => t + g, 0) / G.length];
+  b.p.forEach((p, i) => {
+    const q = b.p[(i + 1) % b.p.length];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l];
+    if (l > long && [2, 4.5, 7.5, 11].some((d) => {
+      const [x, z] = [m[0] + n[0] * d, m[1] + n[1] * d];
+      return roads(x, z).some((a) => inArea(a, x, z));
+    })) {
+      [long, y] = [l, land.at(...m)];
+    }
+  });
+  b.y = Math.max(y, Math.max(...G) - BURIED);
+  b.foot = Math.min(0, Math.min(...G) - b.y);
 }
 
 /*
@@ -525,20 +583,27 @@ export function layout(place, looks, only = null) {
     const xs = b.p.map((p) => p[0]);
     const ys = b.p.map((p) => p[1]);
     return {
-      ...b, area, R, known: Boolean(looks[b.id]), H: R.floors.reduce((t, f) => t + f.h, 0),
+      ...b, area, R, y: 0, foot: 0, known: Boolean(looks[b.id]), H: R.floors.reduce((t, f) => t + f.h, 0),
       box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
     };
   });
   const near = place.live ? gridOf(all, (o) => o.box) : () => all;
   const roads = place.live ? gridOf(place.road, (a) => boxOfRing(a[0])) : () => place.road;
   const steps = place.live ? [0.4, 1.2, 2.2, 3.2, 4.5, 6, 7.5, 9, 11, 13.5, 16] : [0.4, 1.2, 2.2, 3.2, 4.5, 6, 7.5, 9];
+  const { land } = place;
+  if (land) {
+    all.forEach((b) => footing(b, land, roads));
+  }
   for (const b of all) {
+    lifted(S, I, b.y, () => build(b));
+  }
+  function build(b) {
     const { R, H } = b;
     const step = !place.live ? STEP : (b.far ? 1.2 : 0.5) * rough;
     const cx = (b.box[0] + b.box[2]) / 2;
     const cz = -(b.box[1] + b.box[3]) / 2;
     if (only && !only(cx, cz)) {
-      continue;
+      return;
     }
     S.chunk = chunkName(cx, cz);
     const layers = [];
@@ -550,6 +615,29 @@ export function layout(place, looks, only = null) {
       }
       const W = new Wall(S, [p[0], -p[1]], [q[0], -q[1]]);
       S.near = nearName((p[0] + q[0]) / 2, -(p[1] + q[1]) / 2);
+      if (b.foot < -0.05) {
+        const ends = [land.at(...p) - b.y, land.at(...q) - b.y];
+        /* where the ground falls a storey or more away there are rooms
+         * down there, and they have windows */
+        const n = f.kind === 'party' || f.len < 2 ? 0 : Math.max(0, Math.floor((-0.4 - Math.max(...ends)) / 3));
+        S.keep = true;
+        W.rect('ewStone', 0, f.len, Math.min(...ends) - 0.6, n ? -3 * n : 0.01);
+        S.keep = false;
+        if (n) {
+          const r = plain(R, true);
+          const st = r.floors[Math.min(1, r.floors.length - 1)];
+          const down = { ...r, from: -3 * n, parapet: null, floors: Array.from({ length: n }, () => ({ ...st, h: 3 })) };
+          S.lod = 'ff';
+          S.keep = Boolean(b.far);
+          front(W, down, NONE);
+          S.lod = 'mm';
+          S.keep = false;
+          if (!b.far) {
+            front(W, down, NONE);
+          }
+          S.lod = '';
+        }
+      }
       if (f.kind === 'party') {
         if (place.live && f.nb < H - 3) {
           /* what stands clear of a lower neighbour has its windows too */
@@ -638,7 +726,7 @@ export function layout(place, looks, only = null) {
     for (let k = 0; k + 1 < ys.length; k += 1) {
       const cuts = layers.filter((l) => l.y0 < ys[k + 1] - 0.01 && l.y1 > ys[k] + 0.01).map((l) => l.r);
       for (const [x0, y0, x1, y1] of boxesOf(b.p, cuts, step)) {
-        I.hidden(x0, k ? ys[k] : -0.5, -y1, x1, ys[k + 1], -y0, 'wall', b.id);
+        I.hidden(x0, k ? ys[k] : b.foot - 0.5, -y1, x1, ys[k + 1], -y0, 'wall', b.id);
       }
     }
     if (place.live) {
@@ -664,15 +752,17 @@ export function layout(place, looks, only = null) {
   for (const [x, y] of place.trees) {
     /* its size is drawn from the run of numbers either way */
     const size = clear(x, y) ? r.range(6.5, 10.5) : 0;
-    if (size && palms) {
-      palm(S, I, x, -y, size, r);
-    } else if (size && (!only || only(x, -y))) {
-      plane(I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r);
-    }
+    lifted(S, I, land ? land.at(x, y) : 0, () => {
+      if (size && palms) {
+        palm(S, I, x, -y, size, r);
+      } else if (size && (!only || only(x, -y))) {
+        plane(I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r);
+      }
+    });
   }
   for (const [x, y] of place.lamps) {
     if (clear(x, y) && (!only || only(x, -y))) {
-      lamp(S, I, x, -y);
+      lifted(S, I, land ? land.at(x, y) : 0, () => lamp(S, I, x, -y));
     }
   }
   return { S, I, buildings: all };

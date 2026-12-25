@@ -1631,6 +1631,7 @@ export const MAP_PRELOAD = {
     'maps/earth/looks/fremantle.js',
     'maps/earth/ahead.js',
     'maps/earth/live.js',
+    'maps/earth/land.js',
   ],
   sqtrees: [
     'maps/sqtrees/index.js',

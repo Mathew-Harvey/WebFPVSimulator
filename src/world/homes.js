@@ -43,10 +43,16 @@ export const ISLAND = { at: [-12, -128], name: 'Pilot Island' };
 /* Homes and shops that belong to real people. */
 export const PRIVATE = ['house', 'heads', 'bardwell', 'warehouse', 'goats'];
 
-/* The state or province a pilot gives in public, at its middle. */
+/* The state or province a pilot gives in public, at its middle. Nick Burns
+ * and Heads give none that could be found, so by the owner's word (2026-12-25,
+ * "otherwise guess") they are in the middle of the country and it is all the
+ * card says: a guessed state would be a claim about where they live. */
 export const STATES = {
   bardwell: [36, -86, 'Tennessee'],
   warehouse: [50, -86, 'Ontario'],
+  house: [41, -99, 'United States'],
+  heads: [38, -97, 'United States'],
+  goats: [38, -97, 'United States'],
 };
 
 export const HOMES = {

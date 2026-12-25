@@ -37,6 +37,7 @@ import { LOOKS } from './looks/fremantle.js';
 import { Ahead, SIZE } from './ahead.js';
 import { CREDIT, askedFor, livePlace, ribbon } from './live.js';
 import { regionOf } from './books.js';
+import { mountains, snowLine } from './land.js';
 
 /* How far off glazing bars and iron lace are still drawn. */
 const NEAR_R = { medium: 55, high: 75 };
@@ -53,13 +54,20 @@ const SPAWN = { x: -48, z: -3, deg: -90 };
  * how near a front is drawn whole. A town can be any size, so it is cut to
  * what each preset can draw, from the start outward. */
 const LIVE = {
-  low: { whole: 90, all: 330, trees: 70, r: 30 },
+  low: { whole: 80, all: 300, trees: 60, r: 30 },
   medium: { whole: 150, all: 600, trees: 130, r: 50 },
   high: { whole: 190, all: 900, trees: 230, r: 60 },
 };
+/* On a hill the ground itself costs something, and the houses pay for it. */
+const HILLY = {
+  low: { ...LIVE.low, whole: 36, all: 210 },
+  medium: { ...LIVE.medium, whole: 115, all: 480 },
+  high: { ...LIVE.high, whole: 140, all: 740 },
+};
 
 function fit(place, id) {
-  const L = LIVE[id] || LIVE.high;
+  const of = place.land ? HILLY : LIVE;
+  const L = of[id] || of.high;
   const d = (x, y) => Math.hypot(x - place.spawn.x, y - place.spawn.y);
   place.trees = place.trees.sort((a, b) => d(...a) - d(...b)).slice(0, L.trees);
   place.buildings = place.buildings.slice(0, L.all);
@@ -76,17 +84,19 @@ function documentOf(place, start) {
   const [px, py] = planOf(start.x, start.z);
   const rows = [['startPads', px, py, start.deg, { pads: 4, spacing: 1.5, padSize: 0.9 }]];
   /* parked along the north kerb, as they are in every photograph */
-  const at = (x, z, deg, variant) => {
+  const at = (x, z, deg, variant, y = 0) => {
     const [u, v] = planOf(x, z);
-    rows.push(['car', u, v, deg, { variant }]);
+    rows.push(['car', u, v, deg, { variant }, y]);
   };
   if (place.live) {
-    place.cars.forEach((c, i) => at(c.x, -c.y, c.deg, i * 7 + 2));
+    const { land } = place;
+    /* a car is modelled level, so none is parked on a steep street */
+    place.cars.filter((c) => !land || land.near.up(c.x, c.y)[1] > 0.998).forEach((c, i) => at(c.x, -c.y, c.deg, i * 7 + 2, land ? land.at(c.x, c.y) : 0));
   } else {
     [-120, -113, -98, -33, -26, 31, 38, 52, 66, 73, 87, 112, 120, 133, 150].forEach((x, i) => at(x, -8.2, 0, i * 7 + 2));
   }
-  const elements = rows.map(([type, x, y, deg, dims], i) => ({
-    id: `el-${i + 1}`, type, name: '', position: { x, y, z: 0 }, yaw: (deg * Math.PI) / 180, pitch: 0, yawOverridden: false, dims,
+  const elements = rows.map(([type, x, y, deg, dims, z = 0], i) => ({
+    id: `el-${i + 1}`, type, name: '', position: { x, y, z }, yaw: (deg * Math.PI) / 180, pitch: 0, yawOverridden: false, dims,
   }));
   return {
     schemaVersion: 3, id: DOC_ID, name: place.name,
@@ -178,16 +188,26 @@ function streets(kit, place) {
   }
 }
 
-/* Quads and areas of the plan as one flat shape. */
-function sheetOf(quads, y) {
+/* Quads of the plan as triangles, and triangles as they are. */
+const halves = (quads) => quads.flatMap(([a, b, c, d]) => (d ? [[a, b, c], [a, c, d]] : [[a, b, c]]));
+
+/* A quad in one piece, if no bend has folded it. */
+function whole(q) {
+  const turns = q.map((a, i) => {
+    const [b, c] = [q[(i + 1) % q.length], q[(i + 2) % q.length]];
+    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+  });
+  return turns.every((v) => v > 1e-6) || turns.every((v) => v < -1e-6) ? [q] : halves([q]);
+}
+
+/* Triangles of the plan as one flat shape, each faced up: a tight bend can
+ * fold a quad over. */
+function levelled(tris, y) {
   const pos = [];
-  for (const [a, b, c, d] of quads) {
-    /* a tight bend can fold a quad over: either half may face down */
-    for (const t of [[a, b, c], [a, c, d]]) {
-      const up = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]) > 0;
-      for (const q of up ? t : [t[0], t[2], t[1]]) {
-        pos.push(q[0], y, -q[1]);
-      }
+  for (const t of tris) {
+    const up = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]) > 0;
+    for (const q of up ? t : [t[0], t[2], t[1]]) {
+      pos.push(q[0], y, -q[1]);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -212,25 +232,41 @@ function groundOf(place) {
   return town ? 'ewPave' : 'ewMeadow';
 }
 
+/* Triangles already in the world, with their own normals. */
+function shaped({ pos, nor }) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+
+/* A plan area with holes, as triangles of the plan. */
+function trisOf(rings) {
+  const [outer, ...holes] = rings.map((r) => r.map(([a, b]) => new THREE.Vector2(a, b)));
+  const pts = [outer, ...holes].flat();
+  return THREE.ShapeUtils.triangulateShape(outer, holes).map((t) => t.map((i) => [pts[i].x, pts[i].y]));
+}
+
 /* The streets of a live place: green, water, paths, then the roads with a
- * kerb under them, each a few millimetres over the last. */
-function liveStreets(kit, place) {
+ * kerb under them, each a few millimetres over the last. On a
+ * hill they are cut out of one another instead. */
+function liveStreets(kit, place, low) {
   kit.begin(0, 0, 0, 0, 'ewGround');
-  const land = new THREE.PlaneGeometry(2400, 2400, 4, 4);
-  land.rotateX(-Math.PI / 2);
-  kit.add(groundOf(place), land);
+  const { land } = place;
+  /* What lies on the ground, the lowest first: [material, height over it
+   * where the ground is flat, plan quads or triangles]. */
+  const layers = [];
   const of = { sand: 'ewSand', farm: 'ewMeadow', ice: 'ewSnow', rock: 'ewStone' };
-  for (const f of place.green) {
-    kit.add(of[f.kind] || 'ewGrass', flat(f.rings, f.kind === 'farm' ? 0.012 : 0.02));
+  /* a beach shows through the park it is mapped inside */
+  const top = (f) => (['sand', 'ice', 'rock'].includes(f.kind) ? 1 : 0);
+  for (const f of [...place.green].sort((a, b) => top(a) - top(b))) {
+    layers.push([of[f.kind] || 'ewGrass', f.kind === 'farm' ? 0.012 : 0.02, trisOf(f.rings)]);
   }
   for (const rings of place.water) {
-    kit.add('ewWater', flat(rings, 0.03));
+    layers.push(['ewWater', 0.03, trisOf(rings)]);
   }
   const lay = (mat, list, y, more = 0) => {
-    const q = list.flatMap((w) => ribbon(w.line, w.w + more));
-    if (q.length) {
-      kit.add(mat, sheetOf(q, y));
-    }
+    layers.push([mat, y, list.flatMap((w) => ribbon(w.line, w.w + more))]);
   };
   lay('ewPath', place.paths, 0.04);
   lay('ewBrown', place.rails, 0.045);
@@ -256,8 +292,51 @@ function liveStreets(kit, place) {
       dashes.push(...ribbon([[c[0] - a * 1.8, c[1] - b * 1.8], [c[0] + a * 1.8, c[1] + b * 1.8]], 0.48));
     }
   }
-  if (dashes.length) {
-    kit.add('ewLine', sheetOf(dashes, 0.09));
+  if (!land) {
+    const level = new THREE.PlaneGeometry(2400, 2400, 4, 4);
+    level.rotateX(-Math.PI / 2);
+    kit.add(groundOf(place), level);
+    for (const [mat, y, quads] of [...layers, ['ewLine', 0.09, dashes]]) {
+      const tris = halves(quads);
+      if (tris.length) {
+        kit.add(mat, levelled(tris, y));
+      }
+    }
+    return;
+  }
+  /* on a hill the top layer takes its piece of the land first and the rest
+   * get what is left, so no two sheets lie one on the other */
+  for (const [mat, , list] of layers.reverse()) {
+    /* Low has no kerbs on a hill, and no footpaths far off: each piece
+     * there is several, one for every fold of the ground */
+    if (low && mat === 'ewKerb') {
+      continue;
+    }
+    const far = low && (mat === 'ewPath' || mat === 'ewBrown') ? 300 : Infinity;
+    const t = land.drape((far < Infinity ? list.filter(([a]) => Math.hypot(...a) < far) : list).flatMap((q) => whole(q)));
+    if (t.pos.length) {
+      kit.add(mat, shaped(t));
+    }
+  }
+  /* but the paint, which would cut the road to ribbons */
+  const paint = land.drape(dashes.filter(([a]) => Math.hypot(a[0] - place.spawn.x, a[1] - place.spawn.y) < (low ? 160 : 260)).flatMap((q) => whole(q)), 0.04);
+  if (paint.pos.length) {
+    kit.add('ewLine', shaped(paint));
+  }
+  const town = groundOf(place);
+  const wild = town === 'ewPave' ? 'ewMeadow' : town;
+  const snow = snowLine(place.at[0]);
+  const kind = (up, high, far) => {
+    if (far && Math.abs(high) < 0.4) {
+      return 'ewWater';
+    }
+    if (high > snow) {
+      return 'ewSnow';
+    }
+    return up < 0.76 ? 'ewStone' : up < 0.95 || far ? wild : town;
+  };
+  for (const [mat, t] of land.ground(kind)) {
+    kit.add(mat, shaped(t));
   }
 }
 
@@ -272,6 +351,100 @@ function creditLine() {
   p.style.cssText = 'position:fixed;right:10px;bottom:6px;margin:0;z-index:3;font:600 10.5px/1.2 system-ui,sans-serif;color:#f3ead4;text-shadow:0 0 3px #141226,0 0 3px #141226;pointer-events:none';
   document.body.append(p);
   return () => p.remove();
+}
+
+/*
+ * The hills on the horizon where they really are (mountains, ./land.js), in
+ * place of the pipeline's made up ones. They stand kilometres past the far
+ * plane, so each point is drawn on its own line of sight, just inside the
+ * sky's dome and so behind everything that is really there: the picture is the true one from wherever the camera is, and a
+ * near hill slides over a far one. Two flat tones by the sun, snow over the
+ * snow line, and paler the further off.
+ */
+function horizon(map, place, sunAt, low) {
+  const old = map.scene.getObjectByName('backdrop');
+  if (!old || !place.horizon) {
+    return null;
+  }
+  old.visible = false;
+  const { pos, nor, index } = mountains(place.horizon, place.turn, place.sea, low ? 180 : 360, low ? 20 : 30);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(index);
+  /* the dome is at 600 or so, and what is past it cannot be seen */
+  let dome = 600;
+  map.scene.traverse((o) => {
+    if (o.isMesh && o.geometry.type === 'SphereGeometry' && o.geometry.parameters.radius > 300) {
+      dome = o.geometry.parameters.radius * o.scale.x;
+    }
+  });
+  const dry = regionOf(place.at) === 'desert';
+  const tone = (hex) => ({ value: new THREE.Color(hex) });
+  const m = new THREE.ShaderMaterial({
+    name: 'earthHorizon',
+    uniforms: {
+      uSun: { value: new THREE.Vector3(...sunAt).normalize() },
+      uAir: { value: map.scene.fog.color },
+      uSnow: { value: snowLine(place.at[0]) },
+      uSea: { value: place.sea },
+      uLand: tone(dry ? 0xd9b078 : 0x99b45f),
+      uLandDark: tone(dry ? 0x9a6f68 : 0x4d7560),
+      uRock: tone(dry ? 0xc98f62 : 0xb3a08c),
+      uRockDark: tone(dry ? 0x7f5560 : 0x5a5680),
+      uWater: tone(0x4fa3cf),
+    },
+    vertexShader: `
+      uniform float uSea;
+      varying vec3 vN;
+      varying float vHigh;
+      varying float vAway;
+      void main() {
+        vec3 at = position - cameraPosition;
+        vAway = length(position.xz);
+        vHigh = position.y + uSea + vAway * vAway / 12742000.0;
+        vN = normal;
+        float away = length(at);
+        /* a little nearer or further as it is, so near hides far */
+        float r = ${(dome * 0.93).toFixed(1)} + ${(dome * 0.05).toFixed(1)} * clamp(away / 18000.0, 0.0, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + at * (r / away), 1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 uSun;
+      uniform vec3 uAir;
+      uniform vec3 uLand;
+      uniform vec3 uLandDark;
+      uniform vec3 uRock;
+      uniform vec3 uRockDark;
+      uniform vec3 uWater;
+      uniform float uSnow;
+      varying vec3 vN;
+      varying float vHigh;
+      varying float vAway;
+      void main() {
+        vec3 n = normalize(vN);
+        float lit = step(0.52, dot(n, uSun));
+        float steep = step(n.y, 0.8);
+        vec3 c = mix(mix(uLandDark, uLand, lit), mix(uRockDark, uRock, lit), max(steep, step(uSnow * 0.8, vHigh)));
+        /* the snow hangs lower where it is flat */
+        float white = step(uSnow, vHigh + (n.y - 0.8) * 900.0);
+        c = mix(c, mix(vec3(0.36, 0.46, 0.8), vec3(1.0), lit), white);
+        c = mix(uWater, c, step(0.6, vHigh));
+        float haze = 0.15 + 0.5 * (1.0 - exp(-max(vAway - 600.0, 0.0) / 7000.0));
+        gl_FragColor = vec4(mix(c, uAir, haze), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = 'skyline';
+  mesh.renderOrder = -8;
+  mesh.frustumCulled = false;
+  map.scene.add(mesh);
+  return () => {
+    g.dispose();
+    m.dispose();
+  };
 }
 
 /*
@@ -359,13 +532,13 @@ export async function buildMap(shell, onProgress, options) {
     el: { id: 'earth', type: 'earth' },
     parts: flying ? [] : I.P.list,
     draw: (kit) => {
-      (place.live ? liveStreets : streets)(kit, place);
+      (place.live ? liveStreets : streets)(kit, place, low);
       drawSheet(kit, S, low, flying ? 'mmhome' : null);
       if (!flying) {
         drawIsle(kit, I, low);
       }
     },
-    floor: () => 0,
+    floor: place.land ? (x, z) => place.land.at(x, -z) : () => 0,
     chunkOf: (x, z) => chunkName(x, z),
   };
   const sunAt = sunOffset(place.live ? afternoon(place.at) : sunOver(...place.at, new Date(WHEN)), place.turn);
@@ -383,6 +556,13 @@ export async function buildMap(shell, onProgress, options) {
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
   const near = props && !low && !flying ? nearCull(props, NEAR_R[qualityFor(options && options.quality).id] || NEAR_R.high) : null;
   const lod = props && !flying ? lodSwap(props, place.live ? (LIVE[qualityFor(options && options.quality).id] || LIVE.high).r : WHOLE_R[qualityFor(options && options.quality).id] || WHOLE_R.high) : null;
+  const unhill = horizon(map, place, sunAt, low);
+  if (place.land) {
+    /* a hillside is worth seeing across; the houses stop where they did */
+    map.scene.fog.near = 120;
+    map.scene.fog.far = 3500;
+    map.setCullRadius(700);
+  }
   let ahead = null;
   if (flying) {
     let look = null;
@@ -431,18 +611,25 @@ export async function buildMap(shell, onProgress, options) {
     lod.to(shell.camera.position);
   }
   const stats = map.stats;
-  map.stats = () => ({ ...(stats ? stats() : {}), palette, planMs, near: near ? near.stats() : null, lod: lod ? lod.stats() : null, buildings: buildings.length, known: buildings.filter((b) => b.known).length });
+  map.stats = () => ({ ...(stats ? stats() : {}), palette, planMs, range: place.range, ground: (x, z) => (place.land ? place.land.at(x, -z) : 0), near: near ? near.stats() : null, lod: lod ? lod.stats() : null, buildings: buildings.length, known: buildings.filter((b) => b.known).length });
   const uncredit = creditLine();
   const drop = map.dispose;
   map.dispose = (...a) => {
     uncredit();
+    if (unhill) {
+      unhill();
+    }
     drop.apply(map, a);
   };
   map.attract = { path: [[-140, 6, -4], [-70, 5, -4], [0, 7, -4], [80, 5, -4], [150, 9, -4], [110, 22, 20], [0, 26, 34], [-110, 22, 20]].map(([x, y, z]) => ({ x, y, z })), speed: 9, lookAhead: 20, aimDrop: 3 };
   if (place.live) {
     /* round the start, above the roofs */
     const high = 14 + Math.min(40, Math.max(0, ...buildings.filter((b) => !b.far).map((b) => b.H)) * 0.7);
-    map.attract = { path: [0, 1, 2, 3, 4, 5].map((k) => ({ x: Math.max(-200, Math.min(200, start.x + Math.cos(k * 1.047) * 70)), y: high, z: Math.max(-200, Math.min(200, start.z + Math.sin(k * 1.047) * 70)) })), speed: 9, lookAhead: 20, aimDrop: 8 };
+    map.attract = { path: [0, 1, 2, 3, 4, 5].map((k) => {
+      const x = Math.max(-200, Math.min(200, start.x + Math.cos(k * 1.047) * 70));
+      const z = Math.max(-200, Math.min(200, start.z + Math.sin(k * 1.047) * 70));
+      return { x, y: high + (place.land ? Math.max(0, place.land.at(x, -z)) : 0), z };
+    }), speed: 9, lookAhead: 20, aimDrop: 8 };
   }
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   map.cardLens = place.live ? { eye: [start.x, 12, start.z], at: [start.x + 30, 8, start.z] } : { eye: [-78, 9, -2], at: [-40, 6, 8] };

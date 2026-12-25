@@ -30,8 +30,9 @@
  */
 
 import { seeded } from './styles.js';
+import { Land, landAt } from './land.js';
 
-export const CREDIT = '© OpenStreetMap contributors, OpenMapTiles, OpenFreeMap';
+export const CREDIT = '© OpenStreetMap contributors, OpenMapTiles, OpenFreeMap, Mapterhorn';
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 const Z = 14;
 const AROUND = 40075016.686;
@@ -290,8 +291,9 @@ function clip(ring, r) {
   return p;
 }
 
-/* The place, from tiles already read: [{ x, y, layers }]. Pure. */
-export function placeFrom(lat, lon, name, tiles) {
+/* The place, from tiles already read: [{ x, y, layers }], and the height of
+ * its ground if it is known, { near, far } of ./land.js. Pure. */
+export function placeFrom(lat, lon, name, tiles, tall = null) {
   const n = 2 ** Z;
   const X = ((lon + 180) / 360) * n;
   const Y = ((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * n;
@@ -396,6 +398,12 @@ export function placeFrom(lat, lon, name, tiles) {
     ...fields('park', () => 'grass'),
   ];
 
+  /* the ground, turned as the place is; none where it is as good as flat */
+  let land = tall && new Land((x, y) => tall.near(x * c - y * s, x * s + y * c));
+  const range = land ? land.range : 0;
+  const sea = land ? land.near.at(0, 0) : 0;
+  land = land && !land.flat ? land : null;
+
   /* THE START: on the nearest open bit of street, looking along it. */
   const boxes = found.map((b) => [Math.min(...b.p.map((q) => q[0])) - 2, Math.min(...b.p.map((q) => q[1])) - 2, Math.max(...b.p.map((q) => q[0])) + 2, Math.max(...b.p.map((q) => q[1])) + 2]);
   const free = (x, y) => !boxes.some((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3]) && !water.some((r) => inRing(r[0], x, y));
@@ -411,7 +419,8 @@ export function placeFrom(lat, lon, name, tiles) {
       for (let k = 3; k < l - 2; k += 4) {
         const x = a[0] + ((b[0] - a[0]) * k) / l;
         const y = a[1] + ((b[1] - a[1]) * k) / l;
-        const cost = Math.hypot(x, y) + (w.w < 5 ? 40 : 0) + (l < 30 ? 15 : 0);
+        const steep = land ? 1 - land.near.up(x, y)[1] : 0;
+        const cost = Math.hypot(x, y) + (w.w < 5 ? 40 : 0) + (l < 30 ? 15 : 0) + steep * 4000;
         if (cost < least && Math.abs(x) < 180 && Math.abs(y) < 180 && free(x, y)) {
           least = cost;
           const back = (b[0] - a[0]) * x + (b[1] - a[1]) * y > 0 ? 180 : 0;
@@ -421,6 +430,9 @@ export function placeFrom(lat, lon, name, tiles) {
     }
   }
   spawn = spawn || { x: 0, y: 0, deg: 0 };
+  if (land) {
+    land.settle(spawn, (x, y) => water.some((r) => inRing(r[0], x, y)));
+  }
 
   /* ZEBRAS where a footway crosses a road. */
   const zebras = [];
@@ -506,7 +518,9 @@ export function placeFrom(lat, lon, name, tiles) {
     }
   }
   return {
-    id: 'live', live: true, name, at: [lat, lon], turn, radius: REACH, credit: CREDIT, buildings: found, spawn, ways, paths, rails, water, green, trees, lamps, cars, zebras,
+    id: 'live', live: true, name, at: [lat, lon], turn, radius: REACH, credit: CREDIT, buildings: found, spawn, land, range, sea: land ? land.sea : sea,
+    horizon: tall && tall.far ? tall : null,
+    ways, paths, rails, water, green, trees, lamps, cars, zebras,
     road: ways.filter((w) => w.w >= 5).flatMap((w) => ribbon(w.line, w.w).map((q) => [q])), grass: [], streets: [],
   };
 }
@@ -528,13 +542,14 @@ export async function livePlace(lat, lon, name) {
   const Y = ((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * n;
   const r = STREETS / ((AROUND * Math.cos(lat * RAD)) / n);
   const jobs = [];
+  const ground = landAt(lat, lon);
   for (let x = Math.floor(X - r); x <= Math.floor(X + r); x += 1) {
     for (let y = Math.floor(Y - r); y <= Math.floor(Y + r); y += 1) {
       const url = shape.replace('{z}', Z).replace('{x}', ((x % n) + n) % n).replace('{y}', y);
       jobs.push(ask(url).then((a) => a.arrayBuffer()).then((b) => ({ x, y, layers: readTile(new Uint8Array(b), LAYERS) })));
     }
   }
-  return placeFrom(lat, lon, name, await Promise.all(jobs));
+  return placeFrom(lat, lon, name, await Promise.all(jobs), await ground);
 }
 
 /* ?at=lat,lon&place=name, or null. */

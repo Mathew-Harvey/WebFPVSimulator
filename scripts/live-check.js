@@ -27,9 +27,10 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { readTile, placeFrom, askedFor } from '../src/maps/earth/live.js';
+import { readTile, placeFrom, askedFor, ribbon } from '../src/maps/earth/live.js';
 import { layout, earsOf } from '../src/maps/earth/plan.js';
 import { regionOf } from '../src/maps/earth/books.js';
+import { mountains } from '../src/maps/earth/land.js';
 
 let failed = 0;
 const say = (ok, what, detail = '') => {
@@ -105,12 +106,12 @@ const layers = readTile(bytes, ['building', 'transportation', 'water', 'landcove
 say(layers.building.length === houses.length && layers.transportation.length === 5, 'the reader reads what was written', `${layers.building.length} buildings`);
 say(layers.building.at(-4).tags.render_height === 90 && layers.building.at(-4).tags.colour === 'beige', 'numbers and words with it');
 
-const where = (lat, lon) => {
+const where = (lat, lon, tall = null) => {
   const n = 2 ** 14;
   const X = Math.floor(((lon + 180) / 360) * n) + 0.5;
   const Y = Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n) + 0.5;
   const back = [(Math.atan(Math.sinh(Math.PI * (1 - (2 * Y) / n))) * 180) / Math.PI, (X / n) * 360 - 180];
-  return placeFrom(...back, 'Somewhere', [{ x: Math.floor(X), y: Math.floor(Y), layers }]);
+  return placeFrom(...back, 'Somewhere', [{ x: Math.floor(X), y: Math.floor(Y), layers }], tall);
 };
 const SPOTS = { japan: [35.66, 139.7], britain: [53.8, -1.5], europe: [48.9, 2.3], america: [44, -121], south: [-32, 115.8], desert: [29.2, 25.5], tropic: [1.3, 103.8] };
 for (const [region, at] of Object.entries(SPOTS)) {
@@ -140,6 +141,58 @@ const empty = placeFrom(0, -30, 'The sea', [{ x: 0, y: 0, layers: {} }]);
 const sea = layout(empty, {});
 say(sea.buildings.length === 0 && Number.isFinite(empty.spawn.x), 'nowhere at all is still a place to fly');
 say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => askedFor(q) === null) && askedFor('?at=1.5,-2').lat === 1.5, 'only a place on Earth can be asked for');
+
+/* THE SAME TOWN ON A HILL: one that leans a fifth, with a knoll on it. */
+const hill = (e, n) => 300 + e * 0.2 - n * 0.07 + 18 * Math.exp(-((e - 90) ** 2 + (n - 40) ** 2) / 6000);
+const steep = where(40.6, 14.5, { near: hill, far: hill });
+const { land } = steep;
+say(Boolean(land) && !where(40.6, 14.5, { near: () => 12, far: () => 12 }).land, 'a hill has land under it, and the level does not', `${steep.range.toFixed(0)} m from the lowest to the highest`);
+say(land.at(steep.spawn.x, steep.spawn.y) === 0 && [0, 1, 2, 3].every((k) => Math.abs(land.at(steep.spawn.x + Math.cos(k * 1.57) * 4, steep.spawn.y + Math.sin(k * 1.57) * 4)) < 1e-9), 'the start is level, at nought');
+const plan = steep.ways.flatMap((w) => ribbon(w.line, w.w).flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]));
+const laid = [land.drape(plan), land.drape(plan), ...land.ground(() => 'x').values()];
+let off = 0;
+let down = 0;
+let all = 0;
+for (const { pos } of laid) {
+  for (let i = 0; i < pos.length; i += 9) {
+    const under = [0, 3, 6].map((k) => land.at(pos[i + k], -pos[i + k + 2]) - pos[i + k + 1]);
+    if (under[0] > 0.039 && under[0] < 0.241 && under.every((u) => Math.abs(u - under[0]) < 0.001)) {
+      continue; /* the floor under the pieces: a piece sunk by mistake is missed from the sum below */
+    }
+    off = Math.max(off, ...under.map(Math.abs));
+    const a = ((pos[i + 5] - pos[i + 2]) * (pos[i + 6] - pos[i]) - (pos[i + 3] - pos[i]) * (pos[i + 8] - pos[i + 2])) / 2;
+    down += a < 0 ? 1 : 0;
+    all += a;
+  }
+}
+const whole = (1080 * 2) ** 2;
+say(off < 1e-4 && down === 0, 'the ground drawn is the ground landed on', `${off.toExponential(1)} m apart at most, ${down} faced down`);
+say(laid[1].pos.length === 0 && Math.abs(all - whole) < whole * 1e-4, 'the ground is covered once, all of it', `${all.toFixed(0)} of ${whole} square metres, ${laid.map((l) => l.pos.length / 9)} pieces`);
+{
+  const { I, S, buildings } = layout(steep, {});
+  const boxes = I.P.list.filter((p) => p.lo && p.hi);
+  let open = 0;
+  let bare = 0;
+  for (const b of buildings) {
+    b.p.forEach((p, i) => {
+      const q = b.p[(i + 1) % b.p.length];
+      /* half a metre in from the middle of each wall, at the ground */
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const x = (p[0] + q[0]) / 2 - ((q[1] - p[1]) / l) * 0.6;
+      const y = (p[1] + q[1]) / 2 + ((q[0] - p[0]) / l) * 0.6;
+      const g = land.at(x, y);
+      open += l > 3 && !boxes.some((s) => x >= s.lo[0] && x <= s.hi[0] && -y >= s.lo[2] && -y <= s.hi[2] && s.lo[1] < g && s.hi[1] > g + 0.1) ? 1 : 0;
+    });
+    bare += b.foot + b.y > Math.min(...b.p.map((p) => land.at(...p))) + 1e-9 ? 1 : 0;
+  }
+  let holes = 0;
+  for (const b of S.bins.values()) {
+    holes += b.pos.reduce((n, v) => n + (Number.isFinite(v) ? 0 : 1), 0);
+  }
+  say(open === 0 && bare === 0 && holes === 0, 'no house on the hill has a gap under it', `${buildings.length} houses, ${open} gaps, ${bare} short, ${holes} missing numbers`);
+}
+const far = mountains({ near: hill, far: hill }, 0, 300, 24, 6);
+say(far.pos.every(Number.isFinite) && far.nor.every(Number.isFinite) && far.index.length === 24 * 6 * 6, 'the mountains are whole');
 
 console.log(failed ? `${failed} failed` : 'all pass');
 process.exit(failed ? 1 : 0);

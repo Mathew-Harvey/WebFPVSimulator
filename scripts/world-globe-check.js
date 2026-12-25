@@ -26,7 +26,7 @@
 
 import { existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
-import { ISLES, pilotHomes } from '../src/world/pilots.js';
+import { CLUBS, ISLES, pilotHomes } from '../src/world/pilots.js';
 import { MAPS } from '../src/maps/registry.js';
 import { HOMES, COPIES, PRIVATE, STATES, ISLAND, homesOf } from '../src/world/homes.js';
 
@@ -86,6 +86,9 @@ const placed = pilotHomes({ maps: made.slice(0, 250), tracks: made.slice(250) })
 say('a pilot\'s map with no place picked is on an island, never on real ground', placed.filter((h) => dry(h.lat, h.lon) || h.where !== 'Pilot Islands').map((h) => h.id));
 const later = pilotHomes({ maps: made.slice(0, 249), tracks: made.slice(250) });
 say('a new map moves nobody', later.slice(0, 249).filter((h, i) => h.lat !== placed[i].lat || h.lon !== placed[i].lon).map((h) => h.id));
+
+const club = pilotHomes({ tracks: [...Array.from({ length: 12 }, (_, i) => ({ id: `w${i}`, name: `WCMRC Round ${i}`, publishedUtc: `2026-02-${10 + i}` })), { id: 'x', name: 'Another club', publishedUtc: '2026-01-01' }] });
+say('a club\'s courses stand round its field, on land, and nobody else\'s do', club.filter((h) => (h.id === 'x') === (h.where === CLUBS[0].where) || (h.id !== 'x' && (!dry(h.lat, h.lon) || Math.hypot(h.lat - CLUBS[0].at[0], h.lon - CLUBS[0].at[1]) > 1))).map((h) => h.id));
 
 console.log(failed ? `${failed} failed` : `all pass, ${homes.length} homes`);
 process.exit(failed ? 1 : 0);

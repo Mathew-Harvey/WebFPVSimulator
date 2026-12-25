@@ -25,7 +25,7 @@
 
 import { Globe } from './globe.js';
 import { homesOf, ISLAND } from './homes.js';
-import { ISLES, coastOf, pilotHomes } from './pilots.js';
+import { CLUBS, ISLES, coastOf, pilotHomes } from './pilots.js';
 import { boardOrigin } from '../share/board.js';
 import { MAPS } from '../maps/registry.js';
 import { paintTitle, letterCanvas } from '../ui/lettering.js';
@@ -106,7 +106,7 @@ async function start() {
     const kept = [];
     /* a crowd of dots is only worth drawing from near */
     const near = globe.far < 2.3;
-    if (near && !asked && ISLES.some(([lat, lon]) => Math.hypot(globe.want.lat - lat, ((((globe.want.lon - lon) % 360) + 540) % 360) - 180) < 24)) {
+    if (near && !asked && [...ISLES, ...CLUBS.map((c) => c.at)].some(([lat, lon]) => Math.hypot(globe.want.lat - lat, ((((globe.want.lon - lon) % 360) + 540) % 360) - 180) < 24)) {
       askPilots();
     }
     for (const p of order) {

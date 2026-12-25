@@ -9,7 +9,7 @@
  *
  *   node scripts/minigames-check.js [--only=menu,ride,gt]
  *   node scripts/minigames-check.js --only=hands-surf   (or -dhsteps, -drhoshi, -gtring; --only=hands is all four)
- *   node scripts/minigames-check.js --only=keys-ride,keys-surf,rumble-surf   (what a bike and a board are ridden with, and the pad's shake)
+ *   node scripts/minigames-check.js --only=keys-ride,keys-surf,rumble-ride,rumble-surf   (what a bike and a board are ridden with, and the pad's shake)
  *
  * The scenes are the wanted() names at the foot of this file.
  *
@@ -1741,9 +1741,9 @@ async function sceneRideLoads() {
       await sleep(1500);
       const gate = await ev('return window.__made;');
       check('nothing is made at the press of Ride', gate.length === 0, `${gate.length} ${gate.slice(0, 6).join(', ')}`);
-      /* the ride a dozen steps to a drawn frame, so the hill goes by in a
+      /* the ride two dozen steps to a drawn frame, so the hill goes by in a
        * minute of a slow machine */
-      await ev(`${R} window.__made.length = 0; r.held = false; r.read = () => Object.assign(r.sticks, { pedal: r.edit ? 0 : 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 12; i += 1) f(16.67, ch, false); }; return 1;`);
+      await ev(`${R} window.__made.length = 0; r.held = false; r.read = () => Object.assign(r.sticks, { pedal: r.edit ? 0 : 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 24; i += 1) f(16.67, ch, false); }; return 1;`);
       check('down the whole hill', await until(`${R} return r.state === 'done';`, 240000));
       /* and the film of it has the rider in it: past the hill, the walls and
        * the heads, and a tenth of the picture tall at the least. A lens in the
@@ -3596,6 +3596,57 @@ async function sceneKeys(game) {
     const leg = await given();
     await down(0, 0);
     check('and what was shown to it is what drives', stick[0] === 1 && steer > 0.9 && leg[1] === true && leg[0] === 0, JSON.stringify([stick, steer, leg]));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/*
+ * THE GROUND IN THE HANDS: a pad that can shake is asked to by stairs more
+ * than by planks, by nothing in the air, on the set up page or while the game
+ * is paused, and a landing is felt over it.
+ */
+async function sceneRumbleRide() {
+  console.log('rumble-ride: the ground in the pad');
+  const page = await openPage({
+    root: ROOT, width: 640, height: 360, url: '/index.html?map=dhsteps&fly=1&unlock=1', seed: [PAD_SEED, LOW_SEED, BODY_SEED, SHAKES],
+  });
+  const { ev, until } = asks(page);
+  const R = 'const r = window.__ride();';
+  const mean = (l) => l.reduce((n, q) => n + q.s + q.w, 0) / Math.max(1, l.length);
+  try {
+    if (!check('its set up page is up', await mounted(page, BODY.ride))) {
+      return;
+    }
+    await sleep(900);
+    check('and nothing shakes on it', await ev('return window.__shook.length;') === 0);
+    await page.tap('Enter');
+    await until(`${R} return !r.setup;`, 8000);
+    /* held at a place and a speed: what is asked for there, a second of it */
+    await ev(`${R} r.keyHands = false; const { surfaceOf } = await import('/src/game/ridemodel.js'); const { legAt } = await import('/src/maps/downhill/course.js'); r.held = false; r.state = 'run'; const m = r.model;
+      window.__kind = (k) => { for (let s = 40; s < r.course.finishS - 60; s += 1) if (surfaceOf(r.course, legAt(r.course, s), m.onRamp(s), s).kind === k) return s; return 0; };
+      window.__at = { s: 40, air: false }; m.step = () => { m.s = window.__at.s += 0.04; m.v = 11; m.air = window.__at.air; m.down = 0; m.slip = 0; m.event = ''; }; return 1;`);
+    const on = async (kind, air = false) => {
+      await ev(`window.__at = { s: window.__kind('${kind}') || 40, air: ${air} }; return 1;`);
+      await sleep(400);
+      await ev('window.__shook.length = 0; return 1;');
+      await sleep(1500);
+      return ev('return window.__shook;');
+    };
+    const stairs = await on('stairs');
+    const stone = await on('stone');
+    const air = await on('stairs', true);
+    const most = Math.max(0, ...stairs.map((q) => Math.max(q.s, q.w)));
+    check('stairs are felt, softly and not every frame', stairs.length > 2 && stairs.length < 16 && most > 0.1 && most < 0.65, `${stairs.length} in a second and a half, at most ${most.toFixed(2)}`);
+    check('smooth stone much less', mean(stone) < mean(stairs) * 0.4, `${mean(stone).toFixed(2)} and ${mean(stairs).toFixed(2)}`);
+    check('and the air not at all', air.length === 0, String(air.length));
+    await ev("window.__at = { s: window.__kind('stairs') || 40, air: false }; window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    await sleep(300);
+    const n = await ev('return window.__shook.length;');
+    await sleep(900);
+    check('nor while it is paused', await ev('return window.__shook.length;') === n);
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -6616,8 +6667,8 @@ const LESSONS = {
     waits: "r.state === 'wait'",
     play: `const m = r.model; const b = m.bendAbout(m.s + m.v * 0.25, 1); set('KeyW', true); set('KeyD', w === 'steer' && b > 0.02); set('KeyA', w === 'steer' && b < -0.02);
       const hot = w === 'brake' && m.cornerSpeed(m.s, 14) < 30 && m.v > 3; set('KeyS', hot); if (hot) set('KeyW', false);
-      set('Space', (w === 'jump' && !m.air && m.load < 0.9) || (w === 'pump' && !m.air && !(m.load > 0.4 && m.hollow(m.s) > 0.05)));`,
-    order: ['go', 'steer', 'brake', 'jump', 'pump', 'view'],
+      set('Space', (w === 'jump' && !m.air && m.load < 0.9) || (w === 'pump' && !m.air && !(m.load > 0.4 && m.hollow(m.s) > 0.05)) || (w === 'stunt' && m.air && m.airMs > 60));`,
+    order: ['go', 'steer', 'brake', 'jump', 'pump', 'stunt', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
     keys: ['Pedal', 'Brake', 'Steer left', 'Steer right', 'Jump, and pump the dips', 'Backflip, in the air', 'Whip left', 'Whip right', 'Camera', 'Start again', 'Assists on and off', 'Your best beside you', 'Steady cam', 'Pause'],
@@ -6843,6 +6894,7 @@ try {
   for (const game of ['ride', 'surf']) {
     if (wanted(`keys-${game}`)) await sceneKeys(game);
   }
+  if (wanted('rumble-ride')) await sceneRumbleRide();
   if (wanted('rumble-surf')) await sceneRumbleSurf();
   if (wanted('drivecircuit')) await sceneDriveCircuit();
   if (wanted('drivering')) await sceneDriveRing();

@@ -325,7 +325,9 @@ export function stand(M, p, steer = 0, roll = 0) {
     /* the foot behind lies toes down a little and the one in front heel down */
     const lie = heel * (0.5 + 0.9 * clamp((v0[0] * s) / CRANK, -1, 1) * s) + 0.12;
     turned(M, at(BONE.pedalR + i), v0[0], v0[1], v0[2], 0, lie, 0);
-    turned(M, at(BONE.footR + i), v0[0], v0[1], v0[2], -s * 0.07, lie, 0);
+    /* off it and out to the side, the toes with it */
+    const kick = p.foot && (p.foot < 0) === (i === 0) ? Math.abs(p.foot) : 0;
+    turned(M, at(BONE.footR + i), v0[0] - kick * 0.2, v0[1] + kick * 0.2, v0[2] + s * kick * 0.52, -s * (0.07 + 0.5 * kick), lie - 0.3 * kick, 0);
     over(M, at(BONE.footR + i), ANKLE[0], ANKLE[1], s * ANKLE[2], ank[i]);
   }
   /* THE HANDS, on the grips */
@@ -333,6 +335,13 @@ export function stand(M, p, steer = 0, roll = 0) {
     const s = i ? -1 : 1;
     turned(A, 0, GRIP[0], GRIP[1], s * GRIP[2], s * 0.12, -0.5 + p.elbows * 0.1, s * 0.1);
     times(M, at(BONE.handR + i), M, S, A, 0);
+    if (p.free > 0) {
+      /* off them, up and out wide */
+      const H = at(BONE.handR + i) + 12;
+      M[H] += (0.02 - M[H]) * p.free;
+      M[H + 1] += (1.62 - M[H + 1]) * p.free;
+      M[H + 2] += (s * 0.78 - M[H + 2]) * p.free;
+    }
     over(M, at(BONE.handR + i), WRIST[0], WRIST[1], s * WRIST[2], wri[i]);
   }
 
@@ -360,7 +369,7 @@ export function stand(M, p, steer = 0, roll = 0) {
       const dz = hz + (i ? -HIP_Z : HIP_Z) - a[2];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const soft = (THIGH + SHIN) * 0.86;
-      if (d > soft) {
+      if (d > soft && !(p.foot && (p.foot < 0) === (i === 0))) {
         const k = 1 - outTo(d, soft, (THIGH + SHIN) * 0.985) / d;
         hx -= dx * k;
         hy -= dy * k;
@@ -381,7 +390,7 @@ export function stand(M, p, steer = 0, roll = 0) {
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const soft = (UPPER + FORE) * 0.86;
       if (d > soft) {
-        const k = 1 - outTo(d, soft, (UPPER + FORE) * 0.975) / d;
+        const k = (1 - outTo(d, soft, (UPPER + FORE) * 0.975) / d) * (p.free > 0 ? 1 - p.free : 1);
         cx += dx * k;
         cy += dy * k;
       } else if (d < 0.25) {

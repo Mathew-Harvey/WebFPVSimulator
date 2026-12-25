@@ -85650,6 +85650,32 @@ Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russ
 
 Checked: lint:i18n, minigames-check gt. Latency: none.
 
+## 2026-12-25: GT, the sixth list
+
+- **The first race on a page was the browser's first.** It makes a function quick by watching it run and throws that away at the first
+  new thing it meets, and all of that is new in the seconds after the lights go out. In Chromium, twelve cars, one page: 0.67 to 0.71 ms
+  a frame of race code in seconds 5 to 10 of the first race and 0.26 to 0.27 of the second, and one frame of 10 to 18 ms. A race nobody
+  sees is run in the garage once all the rest is made (`rehearse`, `src/game/gt/gt.js`): 900 steps, 3 ms a frame, 0.5 s of work in all.
+  First race after it: 0.27 to 0.32 ms, worst frame 1.5 ms. gt-check runs a race with another beside it and it is the race it would have been.
+- **A pack's brake lamps flickered**, off and on again inside 0.3 s 27 to 48 times a car a minute: behind somebody a driver is told
+  thirty times a second how fast it may go, and its foot was a switch. A foot is down for half a second and up for 0.4 (`DOWN`, `UP`,
+  `LIGHT`, `DABBED` in `driver.js`), the right one follows whoever is in front, and the lamp is lit by a twelfth of the pedal
+  (`drawncar.js`, drift's cars too). 5 to 10 a minute. Nine seeds each on four tracks: 15 touches before and 19 after, the mean
+  distance in 150 s within 0.2 parts in a hundred.
+- The dash shows TC, ABS or BB and its number on yellow for 1.7 s as it is turned. A gap that closed by 0.3 s since the last timing
+  line is told of on the next straight (`trends`). A car on the tail read as "-0.0".
+- Fourteen races in a row on two tracks: programs, textures, geometries, the page's elements and the time a frame stay as they were.
+
+The nine filmed races are recorded again with these drivers, the best of 24 each: gtring 24, gteifel 15, gteifelgp 2, gtparco 2,
+gtardennes 13, gtreiho 12, gtmount 8, gtridge 19, gtnuit 5 (`--seeds=1 --from=`). 24 to 54 passes, 1 to 7 touches, nobody put back.
+
+What went wrong: keeping the brake on until it was no longer needed (one threshold on, another off) took only a third of the flicker
+away, because most of it was the car in front and not the bend. A profile said 146 ms were spent building the grid of the road in a
+race: it was the profiler's own first sample, and counting the builds showed one, at load.
+
+Latency: lower. 0.4 ms a frame less in the first ten seconds of the first race and its late frame gone, measured headless, so a ratio;
+0.5 s more work in the garage, 3 ms a frame, where nothing is flown or driven. The dash is drawn as often as it was.
+
 ## 2026-12-25: a heat on a pad, and a first flight with the surfers
 
 A heat was played with a pad's sticks and triggers and nothing else, and a
@@ -85737,6 +85763,61 @@ Checked: lint:i18n (7537 strings, 663 patterns); the two GT patterns and two of 
 
 ## 2026-12-25 06:50Z, drift, Christmas round 10: the first ten seconds
 
+## 2026-12-25, the bikes, round 6 of Christmas Day: hands off, a foot off, and the ground in the pad
+
+Mat: "keep generating improvement lists and doing them".
+
+- **Something to do with a long jump.** Hop pressed again in the air, and held,
+  takes both hands off the bars, or a foot off its pedal if the bike is being
+  whipped. Let go of it and they come back. It pays by how long it was held,
+  less than a flip and with one. Assisted puts them back in time; on Manual a
+  landing without is a wobble and pays nothing. A press too near the ground is
+  the next hop being thought of and does nothing, and so does a button held
+  since before the lip. There is a card for it in the lesson, after the pump,
+  and a tip while the hill loads.
+- **What it is worth**, 13 to 17 jumps of it: 3.8 s at Sakamichi and 2.0 s at
+  Edelweiss off a run with nothing else in it, where flips are 4.8 s and 3.8 s.
+  No medal is won by it that flips did not win, so the times stay.
+- **The filmed riders do it too**, a foot off on the two jumps two of them whip
+  the furthest, no hands off the last big jump every other run of some others.
+  It is worked out from the recordings, which are as they were.
+- **The ground is felt in a pad that can shake**: stones and stairs by how
+  rough they are and how fast they go by, the brakes, a tyre that let go. None
+  in the air. It is the surf's way of doing it: about eight a second, off with
+  the same Shake setting, and landings are felt over it.
+- "Hop" in Russian was the word for a slide in a playground. It is a jump now.
+
+What went wrong: with the trick held to the ground the assist brought the bike
+straight before the hands, so a foot was paid as no hands: it is settled now
+when it begins. The loading check ran out of time at Edelweiss, twice, once
+alone: nine hundred frames at four a second is all of its four minutes on this
+machine. It draws one step in 24 now and not one in 12, and the time it is let
+have is the same. The bike's script was timed for something to take out and
+there was nothing: the whole of a run's own code is 0.1 ms a frame here.
+
+Known and left: a friend in a room does not see the hand come off, as what is
+sent of a bike is where it is and how it is turned.
+
+Latency: with no pad nothing. With a pad that shakes, one more ask of the
+browser about eight times a second, as the surf and the drift do, none of it
+between a hand and the picture. No draw is added. Timed as script only.
+
+## 2026-12-25: going over the falls, seen from the water in front
+
+Falls were watched at all nine spots. Going over with the lip, the lens hung behind the surfer had the lip between them: half a second of blue or of white with nobody in it, two seconds at the worst. So a fall the lens has lost for seven hundredths of a second is a cut to the water in front of the wave, down the line and low, looking back at all of it (`fromFront`, `FRONTS` in `src/game/surf.js`). A grid of 120 places was scored over 160 falls to find where that is. The sea runs at four tenths of its speed from just before they hit till they are in (`ease`), never in a room, where the clock is everybody's. The next cut is the one to their own eyes.
+
+They were not in the first pictures of it. The foam stands up to two metres out from where the sum has the water, and what puts a swimmer on top of it (`heaped` in `src/maps/surf/surfers.js`) only ever went up, which on a wall is nowhere. It goes straight off the water now (`proud` in `sea.js`), and while the lens is in front they come down the outside of the wave, however far in it the sum has them (`outside`): put there on the cut, so nobody sees it. It is only drawn: who is where is still the sum's, and marks, films and rooms read that.
+
+A barrel that has shut keeps the view it had, for from in front it was as white. And nobody going over the falls is told how to turn: the lesson's card is put away while they fall.
+
+**What went wrong.** The first measure said 77% and the pictures had nobody in them: it asked the sea and not the drawing. It asks where they are drawn now. Slow motion ran on for most of a second after they were in, at Foghorn Ledge, looking at the hole they had left; it stops as they hit. Two of the new names were already something else's in that class, and one of those broke the page panel in the check before anything was looked at.
+
+**Latency.** Nothing while riding: no draw, no program, no work. In a fall, nine to twenty looks at the wave a picture, on the script's side, while nobody has a hand on anything; the slow motion is only then too, so no stick is ever read later. By reading and counting, no GPU here.
+
+**Checks.** check:surf 152 of 152, with a new one: for 86% of 48 s of falls they are in the picture with no water between, and on the tree before it was 63%, which fails. minigames-check surf and surffilm, ride-monkey surf, lints. Pictures at all nine spots, and two clips. Not flown.
+
+## 2026-12-25 07:15Z, drift, Christmas round 10: the first ten seconds
+
 GT's thread found its first race three times dearer than its second. Drift's first battle was the same, in two parts.
 
 - One late picture on the word GO itself. The dial's numbers were `toLocaleString`, and the first of those on a page wakes
@@ -85768,6 +85849,23 @@ GT's thread found its first race three times dearer than its second. Drift's fir
   seed 51; lint:preload; all passed (the last cut to paper.js came after them, and was looked at). verify not run.
 
 ## 2026-12-25 07:20Z, drift, Christmas round 12: the slide shown whole, and the results on time
+
+## 2026-12-25: drift's donut lines, and the light after a film, tried and left
+
+- The five donut lines in nine languages.
+- Tried: closing a film or the manga page puts the light back on the button that opened it. Taken out again: the shipped way is the run-again button, so one press after the film is the next run, and the ride and surf checks hold it.
+
+Checked: minigames-check ride, rideedges, surf without the change: one fail, "from behind, the way out of every corner is in the picture" (rideedges), which fails on the release branch alone too. lint:i18n (7548 strings), lint:preload. Latency: none.
+
+## 2026-12-25: list twelve, a won battle's results
+
+- Walked a whole drift battle driven by the bot, English and German: the donuts behind the results, the film and the manga page all work.
+- "together" under a battle's totals was English in every language.
+- At 1280x720 the third score bar stood under the buttons by 20 to 28 pixels in German and Russian. The results pack closer under 760 high, German's "Watch your film" and Russian's and its "Take on" are shorter.
+
+Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es and hi: nothing under the buttons. lint:i18n (7549 strings). Latency: none.
+
+## 2026-12-25 07:45Z, drift, Christmas round 12: the slide shown whole, and the results on time
 
 - The chase lenses hung behind a mix of where the car points and where it goes, so thirty degrees looked like twenty. They
   hang behind where it is going now and look a quarter of the way to the nose, which is where the road goes next

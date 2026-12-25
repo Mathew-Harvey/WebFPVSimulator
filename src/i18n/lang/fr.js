@@ -2504,6 +2504,12 @@ export default {
 "equ2pn": "La liste ne répond pas.",
 "1uzkm5h": "Personne dans la liste n'a encore laissé de descente.",
 "1llbwfw": "Une vague laissée passer pour attendre celle-ci",
+"k0i5g0": "Sans les mains",
+"1suvqq2": "Un pied dehors",
+"vyha04": "Pas encore remis",
+"93pd4t": "Maintiens-le encore en l'air : sans les mains. Relâche pour atterrir",
+"16i7t5a": "Maintiens encore Espace en l'air : les mains quittent le guidon, ou un pied si le vélo est de travers. Relâche avant d'atterrir.",
+"r8ym6p": "Maintiens encore Saut en l'air : les mains quittent le guidon, ou un pied si le vélo est de travers. Relâche avant d'atterrir.",
 "4l3nbx": "Mousse",
 "8gid2f": "Image plus fluide : Plus nette",
 "nlj6tm": "Image plus fluide : Taille standard",
@@ -7562,5 +7568,11 @@ export default {
 "1xn426r": "Je peux attendre.",
 "rlrdbn": "Tout en douceur.",
 "10ln7iz": "Tu reviens sur {0} : encore {1} s",
-"1dxyafn": "{0} revient sur toi : à {1} s"
+"1dxyafn": "{0} revient sur toi : à {1} s",
+"zb0z0q": "Donut !",
+"dabu0b": "Donut x{0}",
+"1ro1uk1": "Tente un donut",
+"1oeklcb": "Les gaz, braque à fond, tire le frein à main",
+"ebkaps": "À l’arrêt : les gaz, braquage à fond et frein à main, et c’est un donut.",
+"1939c8f": "au total"
 };

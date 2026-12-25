@@ -2504,6 +2504,12 @@ export default {
 "equ2pn": "La lista no responde.",
 "1uzkm5h": "Nadie de la lista ha dejado una bajada todavía.",
 "1llbwfw": "Dejó pasar una para esperar esta",
+"k0i5g0": "Sin manos",
+"1suvqq2": "Un pie fuera",
+"vyha04": "Aún sin agarrarte",
+"93pd4t": "Mantenlo otra vez en el aire: sin manos. Suelta para aterrizar",
+"16i7t5a": "Mantén Espacio otra vez en el aire: fuera las manos del manillar, o un pie si la bici va de lado. Suelta antes de aterrizar.",
+"r8ym6p": "Mantén Salto otra vez en el aire: fuera las manos del manillar, o un pie si la bici va de lado. Suelta antes de aterrizar.",
 "4l3nbx": "Espuma",
 "8gid2f": "Imagen más fluida: Más nítida",
 "nlj6tm": "Imagen más fluida: Tamaño estándar",
@@ -7562,5 +7568,11 @@ export default {
 "1xn426r": "Puedo esperar.",
 "rlrdbn": "Qué fino.",
 "10ln7iz": "Alcanzando a {0}: quedan {1} s",
-"1dxyafn": "{0} te está alcanzando: a {1} s"
+"1dxyafn": "{0} te está alcanzando: a {1} s",
+"zb0z0q": "¡Dónut!",
+"dabu0b": "Dónut x{0}",
+"1ro1uk1": "Prueba un dónut",
+"1oeklcb": "Gas, volante a tope y freno de mano",
+"ebkaps": "Desde parado: gas, volante a tope y freno de mano hacen un dónut.",
+"1939c8f": "en total"
 };

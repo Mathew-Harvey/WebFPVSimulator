@@ -251,6 +251,12 @@ export const RIDE_MOVES = [
     says: () => 'Hold it, and let go in a dip: it pushes you on',
     made: (g) => (g.model.air ? 0 : 0.8 * g.model.load),
   },
+  {
+    id: 'stunt',
+    key: 'hand',
+    says: () => 'Hold it again in the air: hands off. Let go to land',
+    made: (g) => g.model.stunt || 0,
+  },
   { id: 'view', key: 'view', says: () => 'See it from another camera' },
   {
     id: 'again',

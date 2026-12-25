@@ -59,7 +59,7 @@ export function momentsOf(T) {
       for (let k = i; k < j; k += 1) {
         /* the middle of it, or wherever the bike is furthest round */
         const u = (T[k].t - T[i].t) / Math.max(1, ms);
-        air[k] = ms > 250 ? ms / 1000 * (0.3 + 4 * u * (1 - u)) + 2.5 * Math.min(1.1, Math.abs(T[k].whip)) : 0;
+        air[k] = ms > 250 ? ms / 1000 * (0.3 + 4 * u * (1 - u)) + 2.5 * Math.min(1.1, Math.abs(T[k].whip)) + 1.5 * Math.abs(T[k].stunt || 0) : 0;
       }
     }
     i = Math.max(j, i + 1);

@@ -184,6 +184,13 @@ const FALLS_MOST = 4;
 /* and sooner on a real hill, which has fifty corners where a drawn one has
  * eight: four falls at each was a quarter of an hour to the bottom */
 const FALLS_OPEN = 2;
+/* Hands or a foot off it in the air: how fast they go and come back, 1/s, how
+ * long the flight has to have left to begin, s, how long they are out before it
+ * is a trick, ms, and how far off is not back on. */
+const STUNT_V = 5.5;
+const STUNT_AIR = 0.42;
+const STUNT_MS = 60;
+const STUNT_OFF = 0.35;
 /* A hop: how long it takes to load, s, what it is worth let go at once and
  * loaded full, m/s, and how near a lip it has to be let go to be a good one. */
 const LOAD_S = 0.3;
@@ -280,7 +287,8 @@ export function surfaceOf(course, leg, ramp, s) {
  * step(sticks) advances one RIDE_STEP. sticks { pedal, brake, steer, whip,
  * hop, flip, keys }, the first two 0..1, steer and whip -1..1 with right
  * positive, hop true while a hop is being loaded, flip 0..1 the bars pulled
- * back, keys true when the hands are a keyboard's. `pop` is for a rider who
+ * back, keys true when the hands are a keyboard's, trick true while hop is
+ * held by a person, for what is done with it in the air. `pop` is for a rider who
  * is not a person: off every lip as a decent one would.
  */
 export class RideModel {
@@ -573,6 +581,11 @@ export class RideModel {
     this.flipV = 0;
     this.flipArm = false;
     this.flipAuto = false;
+    this.stunt = 0;
+    this.stuntKind = 1;
+    this.stuntArm = false;
+    this.stuntMs = 0;
+    this.stuntLeft = 0;
     this.tricks = this.tricks || [];
     this.tricks.length = 0;
     this.down = 0;
@@ -735,6 +748,39 @@ export class RideModel {
       }
     }
     return 4;
+  }
+
+  /*
+   * LET GO OF IT: hop pressed again in the air, afresh, and the hands come off
+   * the bars, or a foot off its pedal if the bike is being whipped by then, for
+   * as long as it is held. They have to be back on before the ground is. The
+   * assist sees to that, and by hand a landing without is a wobble and nothing
+   * paid. Pressed too near the ground it is the next hop being thought of, and
+   * nothing comes off.
+   */
+  letGo(st, h) {
+    const asks = Boolean(st.trick);
+    if (!asks) {
+      this.stuntArm = true;
+    }
+    let out = asks && this.stuntArm;
+    if (out) {
+      this.stuntLeft = this.stunt === 0 ? this.airLeft() : this.stuntLeft - h;
+      if (this.stunt === 0) {
+        out = this.stuntLeft > STUNT_AIR;
+        if (out) {
+          this.stuntKind = this.whip > 0.12 || this.whip < -0.12 || st.whip > 0.3 || st.whip < -0.3 ? -1 : 1;
+        }
+      } else if (this.mode === 'assist') {
+        out = this.stuntLeft > 1 / STUNT_V + 0.05;
+      }
+    }
+    if (out) {
+      this.stunt = Math.min(1, this.stunt + h * STUNT_V);
+      this.stuntMs += this.stunt > 0.8 ? h * 1000 : 0;
+    } else {
+      this.stunt = Math.max(0, this.stunt - h * STUNT_V);
+    }
   }
 
   /* Off the ground by the rider's own legs. */
@@ -1214,6 +1260,9 @@ export class RideModel {
       /* a bike is leaned by turning the bars the other way first */
       this.counter += ((this.lean - leant) / h - this.counter) * Math.min(1, h * 30);
       this.whip += (0 - this.whip) * Math.min(1, h * 9);
+      this.stuntArm = false;
+      this.stuntMs = 0;
+      this.stunt = this.stunt > h * STUNT_V ? this.stunt - h * STUNT_V : 0;
       /* and all the way back: a flip begins from nought, and what was left of
        * one that came down short never quite got there, so on Assisted there
        * was not another for the rest of the run */
@@ -1239,6 +1288,7 @@ export class RideModel {
       if (wa > this.whipPeak) {
         this.whipPeak = wa;
       }
+      this.letGo(st, h);
       /* THE FLIP: the bars pulled back, afresh since the wheels left, so a
        * brake still held off a drop is only a brake */
       const pull = st.flip || 0;
@@ -1309,6 +1359,9 @@ export class RideModel {
         if (wa > LAND_LEAN) {
           this.shaken(0.22, 'Landed sideways');
         }
+        if (this.stunt > STUNT_OFF) {
+          this.shaken(0.26, 'Not back on yet');
+        }
         const off = wrap(this.flip);
         if (Math.abs(off) > FLIP_OFF) {
           this.y = under;
@@ -1342,13 +1395,17 @@ export class RideModel {
           if (this.whipPeak > 0.35) {
             this.paid('Whip', Math.round(this.whipPeak * 250) + (turns > 0 ? 0 : pts));
           }
-          if (!turns && this.whipPeak <= 0.35) {
+          const trick = this.stuntMs > STUNT_MS;
+          if (trick) {
+            this.paid(this.stuntKind > 0 ? 'No hander' : 'One footer', Math.round(90 + Math.min(260, this.stuntMs * 0.45)) + (turns > 0 || this.whipPeak > 0.35 ? 0 : pts));
+          }
+          if (!turns && this.whipPeak <= 0.35 && !trick) {
             this.paid(this.landed > 900 ? 'Sent it' : 'Air', pts);
           }
           if (this.goodPop) {
             this.paid('Good pop', 60);
           }
-          if (turns > 0 || this.whipPeak > 0.35 || this.goodPop) {
+          if (turns > 0 || trick || this.whipPeak > 0.35 || this.goodPop) {
             this.stunts += 1;
             this.link();
           }
@@ -1406,12 +1463,14 @@ export class RideModel {
     out.load = this.load;
     out.brake = this.braking || 0;
     out.pedal = this.pedalling > 0;
+    out.stunt = this.stunt * this.stuntKind;
     out.flip = this.flip + (this.air ? this.flipV * lead * (this.flip > 0 && this.flip < TAU ? 1 : 0) : 0);
     out.tuck = this.air ? 0 : Math.max(this.load, this.push > 0 ? 0.45 : 0);
     out.steer = -this.bar * 0.32 * (this.v < 4 ? 1.4 : 1) + (this.air ? this.whip * 0.5 : 0) - (this.air ? 0 : Math.min(0.2, Math.max(-0.2, (this.bend || 0) * 0.9)) - Math.min(0.2, Math.max(-0.2, this.counter * 0.05)));
     if (this.down > 0) {
       /* where on the trail the run is: what is drawn is the fall's own */
       out.tuck = 0;
+      out.stunt = 0;
       out.flip = 0;
       out.pitch = 0;
       out.roll = 0;

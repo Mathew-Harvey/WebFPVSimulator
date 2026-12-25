@@ -96,6 +96,8 @@ const CSS = `${MIRROR_CSS}
 .dr-grade { display: grid; place-items: center; width: 66px; height: 66px; font: 900 italic 44px/1 var(--ui-font); background: var(--mint); border: 5px solid var(--i); transform: rotate(5deg); }
 .dr-grade:is(.is-b, .is-c) { background: var(--amber); } .dr-grade:is(.is-d, .is-e) { background: var(--sakura); }
 .gs.dr-panel .ride-b-tabs button.is-on:not(.is-pick) { outline: none; }
+/* a 720 window, in the longer languages: the third bar stood under the buttons */
+@media (max-height: 760px) { .gs.dr-panel .is-won, .gs.dr-panel .is-lost { margin-block: 4px; } .dr-said { margin: 4px 0 2px; } .dr-bars div { line-height: 1.65; } }
 .dr-bars[hidden] { display: none; }
 .dr-bars .dr-bends { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 10px 0 2px; font: 900 13px/1 var(--ui-font); } .dr-bends span { width: 88px; margin-right: 3px; }
 .dr-bends b { --c: var(--amber); display: grid; place-items: center; min-width: 27px; height: 27px; border: 3px solid var(--i); background: linear-gradient(0deg, var(--c) var(--q), #fff var(--q)); font: 900 14px/1 var(--ui-font); }

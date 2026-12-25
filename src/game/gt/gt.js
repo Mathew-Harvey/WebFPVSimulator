@@ -2469,7 +2469,7 @@ export class GtGame {
       this.shelf.forEach((n, i) => {
         if (n) {
           const d = el('div');
-          d.append(trophy(i + 1, 200), el('b', '', `\u00d7${n}`));
+          d.append(trophy(i + 1, 200), n > 1 ? el('b', '', `\u00d7${n}`) : '');
           shelf.append(d);
         }
       });

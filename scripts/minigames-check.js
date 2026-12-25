@@ -1992,6 +1992,70 @@ async function sceneRideLoads() {
 }
 
 /*
+ * WHAT LIVES BESIDE A TRACK (src/maps/downhill/herd.js): nobody ever meets the
+ * stag that goes over it, it is there in a first run and again in the film of
+ * it, everything else takes notice, and with a quad up nothing moves, because
+ * its solid does not.
+ */
+async function sceneRideHerd() {
+  for (const [map, stag] of [['dhhollow', true], ['dhours', false], ['dhrenard', false]]) {
+    console.log(`rideherd: ${map}`);
+    const page = await openPage({
+      root: ROOT, width: 320, height: 180, url: `/index.html?map=${map}&fly=1&unlock=1`,
+      seed: [STEAM_SEED, "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false }));"],
+    });
+    const { ev, until } = asks(page);
+    const R = 'const r = window.__ride(); const h = r.dh.herd;';
+    try {
+      await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 150000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight' && getComputedStyle(document.getElementById('loading')).display === 'none'", 60000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until('return Boolean(window.__ride())', 20000);
+      await sleep(1500);
+      const still = await ev(`${R} r.held = true; const a = h.mesh.instanceMatrix.array; const was = a.join(); const g = h.mesh.geometry.attributes; const eye = { x: a[12] + 9, y: a[13] + 3, z: a[14] }; const to = { x: -1, y: 0, z: 0 }; let same = true; let stag = 0;
+        for (let t = 0; t < 8000; t += 50) { h.frame(eye, to, null, t); same = same && a.join() === was && g.aGait.array.every((v, i) => (i % 4 === 1 ? true : Math.abs(v) < 1e-6)) && h.stats().all.every((q) => q.d === 0 && q.yaw === 0); }
+        const s = h.stats(); for (let i = 0; i < s.n; i += 1) stag += a[i * 16] === 0 && a[i * 16 + 2] === 0 ? 1 : 0; return { same, stag, s };`);
+      check('with a quad up they stand where their solids are, and there is no stag', still.same && still.stag === (stag ? 1 : 0), JSON.stringify([still.same, still.stag]));
+      check('and those that run have somewhere to', map === 'dhrenard' ? still.s.ways === 0 : still.s.ways >= still.s.n * 0.7, `${still.s.ways} of ${still.s.n}`);
+      /* down past them as a rider goes, and how near anybody comes to one */
+      const run = await ev(`${R} r.lesson = null; r.setDown(); r.restart(); r.held = false; r.frame = () => {}; const { riderSticks } = await import('/src/game/ridemodel.js'); const F = Object.getPrototypeOf(r).frame; r.read = () => { riderSticks(r.model, 0.95, r.sticks); if (r.__k === 0.3 && r.model.v > 5.5) Object.assign(r.sticks, { pedal: 0, brake: 0.7 }); if (r.__k === 1) Object.assign(r.sticks, { pedal: 1, brake: 0 }); return r.sticks; };
+        const out = []; const M = h.mesh.instanceMatrix.array; const G = h.mesh.geometry.attributes.aGait.array;
+        const tries = h.stats().wild ? h.stats().across.flatMap((s) => [[s, 0.95], [s, 1], [s, 0.3]]) : [[${map === 'dhours' ? 806 : 128}, 0.95]];
+        for (const [s, k] of tries) {
+          r.restart(); r.held = false; h.run(Math.max(0, h.stats().across.indexOf(s)));
+          r.__k = k; for (let i = 0; i < 20; i += 1) F.call(r, 16.67, null, false); r.model.reset(s - 85); r.runMs = 0;
+          let near = 99; let high = 0; let t = 900000 + out.length * 60000; let turned = 0; let up = 0; let bad = 0; const from = h.stats().ran;
+          for (let i = 0; i < 2400 && r.model.s < s + 45; i += 1) {
+            F.call(r, 16.67, null, false); t += 16.67; const p = r.pose; const b = r.bikes.bikes[r.k];
+            h.frame({ x: p.x, y: p.y, z: p.z }, { x: b.hx, y: 0, z: b.hz }, { on: true, x: p.x, z: p.z, v: r.model.v }, t); const q = h.stats();
+            for (let j = 0; j < q.n; j += 1) { const o = j * 16; bad += Number.isFinite(M[o + 12]) ? 0 : 1; if (M[o] || M[o + 2]) near = Math.min(near, Math.hypot(M[o + 12] - p.x, M[o + 14] - p.z)); high = Math.max(high, G[j * 4 + 3]); }
+            turned = Math.max(turned, ...q.all.map((w) => Math.abs(w.yaw))); up = Math.max(up, q.all.filter((w) => w.neck < 0.3).length);
+          }
+          out.push({ s, k, near: +near.toFixed(1), high: +high.toFixed(2), ran: h.stats().ran - from, turned: +turned.toFixed(2), up, bad, at: +r.model.s.toFixed(0) });
+        }
+        r.restart(); const t0 = performance.now(); const b = r.bikes.bikes[r.k]; for (let i = 0; i < 4000; i += 1) h.frame({ x: M[12] + 5, y: M[13], z: M[14] }, { x: -1, y: 0, z: 0 }, { on: true, x: M[12] + 12, z: M[14], v: 9 }, i * 16.67); r.__us = (performance.now() - t0) / 4;
+        return { us: +r.__us.toFixed(2), out, n: h.stats().n, wild: h.stats().wild };`);
+      const all = run.out;
+      console.log(`        ${run.us} thousandths of a millisecond a frame, with one at hand`);
+      check('a rider goes by all of them, and never within two metres of one', all.length === (stag ? all.length : 1) && all.every((q) => q.near > 2 && !q.bad && q.at > q.s + 40), JSON.stringify(all));
+      if (stag) {
+        check('the stag goes over the track before them, quick or slow', all.length === 9 && all.every((q) => q.ran > 0 && q.high > 1.6), JSON.stringify(all.map((q) => [q.s, q.k, q.near, q.high])));
+      } else if (map === 'dhours') {
+        check('the sheep get out of the way', all[0].ran >= 5, JSON.stringify(all));
+      } else {
+        check('the cows look up, and round', all[0].up >= 6 && all[0].turned > 1, JSON.stringify(all));
+      }
+      check('and they are back where they were for the next run', await ev(`${R} r.restart(); return h.stats().all.every((q) => q.d === 0 && q.v === 0);`));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+/*
  * WHEN A GAME BREAKS, or does not come. A fault in the middle of one was a
  * still picture with a row of words over it that nobody saw, a module that
  * never arrived was a quad on the deck with none at all, and the pedal still
@@ -4115,9 +4179,11 @@ async function sceneDriveCircuit() {
       r.press(); const again = r.meet.on; r.prefs.skill = 2; r.press(); const next = r.meet.on; go(600); gas = 1; const cut = go(66); const barred = [r.held, r.me.car.speed]; gas = 0; r.nextRound(); const half = r.meet.on;
       r.met = null; r.press(); const on = r.meet.on; r.restart(); const back = [on, r.meet.on, r.hud.box.classList.contains('is-meet')];
       r.toGarage(); r.prefs.mode = 'battle'; r.met = null; r.press(); const card = r.hud.box.querySelector('.dr-meet'); const way = card ? [card.querySelector('.dr-skip').textContent, getComputedStyle(card).pointerEvents] : []; if (card) card.querySelector('.dr-skip').click(); const tap = [...way, go(66)[0], r.meet.on, r.hud.box.querySelectorAll('.dr-meet').length];
-      r.readHands = hands; Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0 }); Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ told, first, second, after, left, again, next, cut, barred, half, back, lens1, lens2, tap });`));
+      r.toGarage(); r.met = null; r.readHands = () => { Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0 }); }; r.press(); go(400); r.readHands = () => { Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 1 }); }; const ab = [go(66)[0], r.meet.on]; r.readHands = () => { r.me.input.hand = 0; };
+      r.readHands = hands; Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0 }); Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ told, first, second, after, left, again, next, cut, barred, half, back, lens1, lens2, tap, ab });`));
     check('a rival is met before the count, from in front, and then your own car, and nobody twice', met.told === 'Pro' && met.first.join() === 'them,3000' && met.second.join() === 'me,3000' && met.after[0] === '' && met.after[1] < 3000 && met.left === 0 && !met.again && met.next && !met.half && [met.lens1, met.lens2].every(([f, d, up]) => f > 2 && d < 8 && up > 0.3), JSON.stringify(met));
     check('a press on the card ends it too, and it says Skip: a phone has no pedals drawn while it is up', met.tap.join() === 'Skip,auto,,false,0', JSON.stringify(met.tap));
+    check('and the hand brake, which is Space and a pad\'s A', met.ab.join() === ',false', JSON.stringify(met.ab));
     check('the gas ends it, and starts the count and not the car; so does going back to the line', met.cut[0] === '' && met.cut[1] > 2900 && met.barred[0] === true && met.barred[1] < 1 && met.back.join() === 'true,false,false', JSON.stringify([met.cut, met.barred, met.back]));
     const seen = JSON.parse(await ev(`${R} const V = { eye: [10, 60, 10], at: [80, 20, 40] }; const was = r.prefs.mode; r.toGarage(); r.prefs.mode = 'run'; r.press(); const unknown = r.meet.on;
       r.meet.track(V, r.hud.picture(), { kicker: 'Easy', name: 'Hoshizaka Drift Park', says: 'Start here.', tally: '540 m' }); const c = r.cams.cam; const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); return [...c]; };
@@ -4404,10 +4470,9 @@ async function sceneSurf() {
   const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1', seed: [PAD_SEED] });
   const { ev, until } = asks(page);
   const hit = async (i) => {
-    const set = (on) => ev(`const b = window.__pad.buttons[${i}]; b.pressed = ${on}; b.value = ${on ? 1 : 0}; window.__pad.timestamp += 1; return new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => k(1)))));`);
-    await set(false);
-    await set(true);
-    await set(false);
+    /* down, a frame or two and up in one go: held while the answer came back,
+     * a busy machine's five frames were a button held, and one step was two */
+    await ev(`const b = window.__pad.buttons[${i}]; const set = async (on) => { b.pressed = on; b.value = on ? 1 : 0; window.__pad.timestamp += 1; for (let n = 0; n < 2; n += 1) { await new Promise((k) => requestAnimationFrame(k)); } }; await set(false); await set(true); await set(false); return 1;`);
   };
   const R = 'const r = window.__ride();';
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
@@ -4446,6 +4511,11 @@ async function sceneSurf() {
     await until(`${R} return r.at.brk.size.id === 'heavy';`, 10000);
     await page.tap('Enter');
     check('Enter is away', await until(`${R} return !r.setup && !document.querySelector('.gs.is-setup');`, 5000));
+    check('first a look at it coming, sat out there', await until(`${R} return r.state === 'sit' && r.people.self.sat && r.hud.tip.textContent.startsWith('The next wave is coming') && r.startAt - r.t < 4.5;`, 10000));
+    await key('keyDown', 'KeyW');
+    check('a press skips that, and does not let go of the rope as well', await until(`${R} return r.state !== 'sit';`, 1500) && await ev(`${R} return r.state === 'tow' && r.model.state === 'tow' && r.t - r.startAt < 1.4;`));
+    await key('keyUp', 'KeyW');
+    await sleep(200);
     check('on the rope, on the first wave', await until(`${R} return r.state === 'tow' && r.wave === 0;`, 30000));
     await key('keyDown', 'KeyW');
     check('W lets go of it', await until(`${R} return r.state === 'ride' || r.model.state === 'ride';`, 30000));
@@ -6421,6 +6491,13 @@ async function sceneFit() {
     await sleep(1500);
     const over = await ev(`const out = []; for (const c of document.querySelectorAll('.gate-page-games .gate-card')) { const k = c.querySelector('.gate-card-kicker'); const n = c.querySelector('.gate-card-name'); if (!k || !n || !k.offsetParent) continue; const a = k.getBoundingClientRect(); for (const e of [n, ...n.querySelectorAll('canvas')]) { const b = e.getBoundingClientRect(); /* the lettering's canvas has a margin of its own round the ink */ const top = e === n ? b.top : b.top + b.height * 0.12; if (top < a.bottom - 1) { out.push(n.textContent + ' ' + Math.round(a.bottom - top)); break; } } } return { cards: document.querySelectorAll('.gate-page-games .gate-card').length, out };`);
     check('no name is over its card\'s tag at 360 by 640', over.cards > 5 && over.out.length === 0, `${over.cards} cards: ${over.out.join(', ')}`);
+    /* on its side, the longest track's name lay the music over Controls */
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(900);
+    const dock = await ev(`const d = document.querySelector('.music-dock'); if (!d || d.offsetParent === null) return 'no dock'; d.querySelector('.music-title').textContent = 'Neon Gate Take 2 (the long one)'; const a = d.getBoundingClientRect(); return [...document.querySelectorAll('.gate-tool, .gate-head button, .screen-title .title-tools button')].filter((e) => e.offsetParent).concat([...document.querySelectorAll('button')].filter((e) => /^(Settings|Controls)$/i.test(e.textContent.trim()) && e.offsetParent)).filter((e) => { const b = e.getBoundingClientRect(); return !(b.right <= a.left || b.left >= a.right || b.bottom <= a.top || b.top >= a.bottom); }).map((e) => e.textContent.trim()).join() || 'clear ' + Math.round(a.top);`);
+    check('the music is over nothing that can be pressed, on a phone on its side', /^clear /.test(dock), dock);
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(600);
     const stick = await ev("const u = window.__ui; u.act('controls'); await new Promise((q) => setTimeout(q, 300)); let r = u.items().find((i) => i.label === 'Choose joystick'); if (!r) { u.show('pilot'); r = u.items().find((i) => i.label === 'Choose joystick'); } return r ? r.note : u.screen;");
     check('a wheel on the desk is named beside Choose joystick', /^MOZA R9 Base is for driving\./.test(stick), stick);
     const list = await ev("const u = window.__ui; u.show('title'); u.act('way-freestyle-5inch'); for (let i = 0; i < 60 && !u.pickerLib; i += 1) await new Promise((q) => setTimeout(q, 250)); return u.pickerLib ? u.pickerLib.sortShelf(u.pickerEntries(), 'maps', 'rated').official.map((e) => e.item.action.slice(4)) : [u.screen];");
@@ -6547,6 +6624,9 @@ async function sceneHands(map, card, verb) {
   const S = 'window.__ui.screen';
   try {
     await until("return Boolean(window.__shellReady && window.__ui.onGate())", 120000);
+    /* a machine this slow is offered a smaller picture in the pause, a row of
+     * its own between two that are counted here */
+    await ev("Object.defineProperty(window.__ui, 'perfOffer', { get: () => null, set() {} }); return 1;");
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 8000);
     await sleep(900);
@@ -6620,14 +6700,20 @@ async function sceneHands(map, card, verb) {
       await (H === PAD ? H.back() : H.go());
       check(`from where it is carried on, ${by}`, await until(`return ${S} === 'flight';`, 5000));
       /* the results */
+      /* whole, and nobody but the player stops it: every second and third wave
+       * of a heat paused itself for a quarter of an hour on 2026-12-25, and a
+       * run of a few seconds never saw one */
+      await ev("const { env } = window.__ride(); window.__stops = []; if (!window.__waits) { window.__waits = env.pause; env.pause = (...a) => { const g = window.__ride(); window.__stops.push(`${g.state} ${Number(g.t).toFixed(2)}`); return window.__waits.apply(env, a); }; } return 1;");
       check(`a run is run, ${by}`, await ev(RUN_OUT(map)) === 'done');
+      const stops = await ev('return window.__stops.join();');
+      check(`and nothing paused it from the start to the end, ${by}`, stops === '', stops);
       if (!check(`and its results are up, ${by}`, await up('.gs:not(.is-setup) .gs-go'))) {
         return;
       }
       await sleep(500);
       const go = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-go')].find((q) => q.offsetParent).textContent;");
       const has = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent).map((q) => q.textContent).join();");
-      check(`the same buttons in the same order, ${by}`, /^[^,]+,Film it,Set up,Watch your film,(Leaderboard,)?(Change track,)?(Manga page,)?Leave$/.test(has), has);
+      check(`the same buttons in the same order, ${by}`, /^[^,]+,(Same rivals[^,]*,)?Film it,Set up,Watch your film,(Leaderboard,)?(Change track,)?(Manga page,)?Leave$/.test(has), has);
       if (H === PAD && map === 'gtring') {
         /* the windows a laptop's browser leaves: twelve cars and the Post
          * button over the yellow one, which stood on top of it */
@@ -7717,6 +7803,51 @@ async function sceneWords() {
   } finally {
     await page.close();
   }
+  console.log('words: a long word on a phone stays inside its tile and its button, and is whole');
+  /* the words of each thing against the edges of it */
+  const OUT = (sel) => `return [...document.querySelectorAll('${sel}')].filter((e) => e.offsetParent).flatMap((e) => {
+    const box = (e.closest('button') || e).getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(e);
+    return [...r.getClientRects()].some((t) => t.right > box.right + 3 || t.left < box.left - 3) ? [e.textContent.trim()] : [];
+  });`;
+  for (const [lang, width, height] of [['de', 390, 844], ['ru', 390, 844], ['es', 844, 390]]) {
+    const p = await openPage({ root: ROOT, width, height, url: `/index.html?unlock=1&edition=steam&lang=${lang}` });
+    const q = asks(p);
+    try {
+      await q.until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+      await q.ev("window.__ui.act('gate-games'); return 1;");
+      await sleep(600);
+      await q.ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
+      await q.until("return Boolean(document.querySelector('.tp-page .tp-card > b'));", 60000);
+      await sleep(1200);
+      if (lang !== 'es') {
+        const tiles = await q.ev(OUT('.tp-page .tp-card > b'));
+        check(`the tracks' names are inside their tiles (${lang})`, tiles.length === 0, tiles.join(', '));
+      }
+      if (lang !== 'de') {
+        await q.ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+        await q.until("return Boolean(document.querySelector('.gs.is-setup .gs-go'));", 150000);
+        await sleep(1200);
+        await q.ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+        await sleep(8000);
+      }
+      if (lang === 'ru') {
+        await q.ev('window.__ride().finish(); return 1;');
+        await q.until("return Boolean(document.querySelector('.gs-foot.is-results'));", 60000);
+        await sleep(1200);
+        const out = await q.ev(OUT('.gs-foot.is-results button'));
+        check('the buttons under the results keep their words (ru)', out.length === 0, out.join(', '));
+      }
+      if (lang === 'es') {
+        await p.tap('Escape');
+        await q.until("return window.__ui.screen === 'paused';", 15000);
+        await sleep(800);
+        const cut = await q.ev("return [...document.querySelectorAll('.screen-paused .row-value')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.textContent);");
+        check('the pause\'s answers are whole on a phone held sideways (es)', cut.length === 0, cut.join(', '));
+      }
+    } finally {
+      await p.close();
+    }
+  }
 }
 
 try {
@@ -7735,6 +7866,7 @@ try {
   if (wanted('rideday')) await sceneRideDay();
   if (wanted('rideedges')) await sceneRideEdges();
   if (wanted('ridefall')) await sceneRideFall();
+  if (wanted('rideherd')) await sceneRideHerd();
   if (wanted('rideloads')) await sceneRideLoads();
   if (wanted('ridebreaks')) await sceneRideBreaks();
   if (wanted('overpause') || ['gtring', 'drift'].map((id) => picked(`overpause-${id}`)).some(Boolean)) await sceneOverPause();

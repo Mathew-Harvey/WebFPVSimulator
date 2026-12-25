@@ -98,27 +98,7 @@ function chalet(B, K, x, z, way, len = 13, wide = 11, { wall = 'dhCedarDark', ro
 
 /* A COW, brown and white, her nose the way `way` points, or in the grass. */
 function cow(B, K, x, z, way, graze, m = 'dhCedar') {
-  const y = K.ground.land(x, z);
-  const P = (u, v, h) => {
-    const [a, b] = spot(x, z, way, u, v);
-    return [a, y + h, b];
-  };
-  B.cap(m, P(-0.62, 0, 1.0), P(0.55, 0, 1.06), 0.38, { name: 'cow' });
-  B.cap('dhWhite', P(-0.3, 0, 0.86), P(0.3, 0, 0.86), 0.32, { name: 'cow' });
-  const nose = graze ? P(1.36, 0, 0.24) : P(1.42, 0, 1.24);
-  const poll = graze ? P(1.12, 0, 0.62) : P(1.05, 0, 1.46);
-  B.cap(m, P(0.6, 0, 1.12), poll, 0.2, { name: 'cow' });
-  B.cap('dhWhite', poll, nose, 0.15, { name: 'cow' });
-  B.dress(() => {
-    for (const [u, v] of [[0.48, 0.2], [0.48, -0.2], [-0.6, 0.2], [-0.6, -0.2]]) {
-      const g = K.ground.land(P(u, v, 0)[0], P(u, v, 0)[2]) - y;
-      B.cyl('dhWhite', P(u, v, g - 0.05), P(u, v, 0.85), 0.075, 6);
-    }
-    for (const v of [1, -1]) {
-      B.cyl('dhFrame', [poll[0], poll[1] + 0.08, poll[2]], P(graze ? 1.1 : 1.02, v * 0.26, graze ? 0.86 : 1.76), 0.03, 5);
-    }
-    B.cyl('dhBannerYellow', P(0.86, 0, graze ? 0.6 : 0.98), P(0.86, 0, graze ? 0.42 : 0.8), 0.09, 8);
-  });
+  B.beast('cow', x, K.ground.land(x, z), z, way, !graze, m);
 }
 
 /* A FLAG on a pole `h` tall, three upright bands of it, out on the wind. */

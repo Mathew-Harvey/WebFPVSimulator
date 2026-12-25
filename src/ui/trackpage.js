@@ -295,6 +295,9 @@ const CSS = `
 .tp-medal.is-fresh { animation: tp-stamp .55s cubic-bezier(.3,.9,.4,1) .3s both; }
 @media (prefers-reduced-motion: reduce) { .tp-medal.is-fresh { animation: none; } }
 .tp-card.is-at { border-color: var(--amber, #ffb03a); box-shadow: 0 0 0 4px var(--i), 6px 6px 0 4px var(--i); }
+/* a mouse over a track, its row or the trophies says they can be pressed */
+.tp-card { transition: transform .1s ease-out; }
+@media (hover: hover) { .tp-card:hover { transform: translate(-2px, -2px); } .tp-card:not(.is-at):hover { border-color: var(--sakura, #f39ab8); } .tp-row button:hover { background: var(--sakura, #f39ab8); } }
 .tp-page :is(.tp-card, .tp-row, .qp-btn, .tp-row button, .tp-code):focus { outline: 5px solid var(--sakura, #f39ab8); outline-offset: 2px; }
 .tp-card.is-at:focus { outline-offset: 4px; }
 .tp-page .qp-caption { flex-wrap: wrap; gap: 12px 13px; }
@@ -1010,6 +1013,25 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     }
     paint();
     focus(n > 1 ? tiles[at] : goBtn);
+    /* A name its tile is too narrow for, as Rennstrecken is on an upright
+     * phone, is set smaller until it fits: it ran out over the tile's edge.
+     * Measured after the page's translator has had it. */
+    const fitNames = () => {
+      if (!p.box.isConnected) {
+        window.removeEventListener('resize', fitNames);
+        return;
+      }
+      for (const name of cards.querySelectorAll('.tp-card > b')) {
+        name.style.fontSize = '';
+        let px = parseFloat(getComputedStyle(name).fontSize);
+        while (name.scrollWidth > name.clientWidth && px > 8) {
+          px -= 0.5;
+          name.style.fontSize = `${px}px`;
+        }
+      }
+    };
+    requestAnimationFrame(fitNames);
+    window.addEventListener('resize', fitNames);
   });
 }
 

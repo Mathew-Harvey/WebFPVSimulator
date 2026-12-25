@@ -3597,7 +3597,8 @@ export class Drive {
     if (this.meet && this.meet.on) {
       const I = this.me.input;
       const { who } = this.meet;
-      if (this.meet.frame(dt, Math.max(I.throttle, I.brake))) {
+      /* the hand brake too: Space and a pad's A, what a finger goes to to get past a card */
+      if (this.meet.frame(dt, Math.max(I.throttle, I.brake), I.hand)) {
         if (this.meet.who !== who) {
           /* and the stands are yours */
           this.cheer(true, 0.4);

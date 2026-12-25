@@ -688,6 +688,8 @@ const CSS = `
 @media (max-height: 480px) { :is(.gt, .dr) .surf-learn.is-lesson { max-width: calc(100vw - var(--lesson-right, 302px) - 210px); } :is(.gt, .dr) .surf-learn.is-lesson .surf-learn-says { min-width: 176px; }
   :is(.gt, .dr) .surf-learn.is-lesson .surf-dots { gap: 2px; margin-top: 9px; } :is(.gt, .dr) .surf-learn.is-lesson .surf-dots i { width: 10px; height: 10px; } :is(.gt, .dr) .surf-learn.is-lesson .surf-dots i.is-done::after { width: 3px; height: 6px; }
   :is(.gt, .dr).is-crowded .surf-learn.is-lesson { max-width: calc(100vw - var(--lesson-right, 302px) - 16px); } .gt.is-taught.is-crowded .gt-tower, .dr.is-taught.is-crowded .dr-map { display: none; } .gt.is-taught.is-crowded .gt-slip { top: 92px; } .dr.is-taught.is-crowded .dr-score { top: 96px; } }
+/* on a tablet the card runs on to the right edge (index.html's rule for the surf, the same class), so the Assists chip waits under it */
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1100px) and (min-height: 481px) { :is(.gt, .dr).is-taught .ac { top: 186px; } }
 @media not all and (pointer: coarse) { @media (max-width: 760px) and (min-height: 481px) { .gt.is-taught .gt-tower { display: none; } } @media (max-width: 560px) and (min-height: 700px) { .ride-hud.is-bike.is-taught .ride-strip { top: 310px; height: 32%; } } }
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 700px) {
   .surf-learn.is-lesson { top: 62px; left: 12px; right: 16px; transform: none; max-width: none; }

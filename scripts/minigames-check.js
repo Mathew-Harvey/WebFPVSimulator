@@ -1697,6 +1697,18 @@ async function sceneRideEdges() {
       }
       r.restart(); return [worst, n];`);
     check('the helmet never looks from past the edge of the trail', eye[1] > 200 && eye[0] < -0.1, eye.map((q) => q.toFixed(2)).join(' '));
+    /* and out wide into the narrow alley it comes over with the bike, not back
+     * to it in one picture (2026-12-25: 0.90 of a metre at 60 a second) */
+    const slid = await ev(`${R} r.takeMode('assist'); r.restart(); r.held = false; r.camMode = 'helmet'; const m = r.model; const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });
+      const out = [];
+      try { for (const side of [1, -1]) { m.reset(296); m.v = 9; r.state = 'run'; r.runMs = 1000; let was = null; let most = 0; let n = 0;
+        for (let i = 0; i < 200 && m.s < 316; i += 1) {
+          if (m.s < 309.6) { m.d = side * 2.3; }
+          r.frame(1000 / 60, null, false); const p = r.pose; const d = (r.cam[0] - p.x) * p.hz - (r.cam[2] - p.z) * p.hx;
+          if (was !== null && m.s > 304) { most = Math.max(most, Math.abs(d - was)); n += 1; } was = d;
+        } out.push(+most.toFixed(3), n); } } finally { r.read = real; r.restart(); }
+      return out;`);
+    check('nor does it jump back over the bike where a street narrows', slid[1] > 20 && slid[3] > 20 && slid[0] < 0.3 && slid[2] < 0.3, slid.join(' '));
 
     /* A PAD: the triggers, the stick, the shoulder and a held Y. */
     await ev("window.__pad = { id: 'Xbox Wireless Controller', connected: true, mapping: 'standard', index: 0, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.__pad]; return 1;");
@@ -2377,9 +2389,9 @@ async function sceneRideWords() {
   }
 }
 
-/* The first lesson's card in the drift, GT and surf games, on phones both ways up: every move of it, in all ten languages, with
+/* The first lesson's card in the drift, GT and surf games, on phones and tablets both ways up: every move of it, in all ten languages, with
  * the game's own buttons beside it. Long German and French words ran out of it, over Restart, and took Skip under Restart. */
-const PHONES = [[640, 360], [667, 375], [844, 390], [375, 667], [390, 844]];
+const PHONES = [[640, 360], [667, 375], [844, 390], [375, 667], [390, 844], [768, 1024], [1024, 768]];
 /* every word of the card inside it, Skip to be hit and on no word or dot, and no button under the card */
 const CARD_FITS = `const card = [...document.querySelectorAll('.surf-learn')].find((c) => !c.hidden && c.getBoundingClientRect().width); if (!card) return 'no card';
   const b = card.getBoundingClientRect(); const bad = [];
@@ -2390,13 +2402,13 @@ const CARD_FITS = `const card = [...document.querySelectorAll('.surf-learn')].fi
   const skip = card.querySelector('.surf-skip'); const k = skip.getBoundingClientRect(); const hit = document.elementFromPoint(k.left + k.width / 2, k.top + k.height / 2);
   if (hit !== skip) bad.push('Skip is under ' + (hit && (hit.className || hit.tagName)));
   const t = rects(skip)[0]; for (const e of parts.filter((q) => q !== skip)) if ((e.matches('.surf-dots i, .surf-ring b') ? [e.getBoundingClientRect()] : rects(e)).some((q) => over(t, q, 2))) { bad.push('Skip on ' + (e.className || 'the dots')); break; }
-  for (const e of document.querySelectorAll('.dr-t-again, .dr-t-cam, .gt-t-back, .gt-t-cam, .ride-t-again, .ride-t-cam, .touch-pause')) { const q = e.getBoundingClientRect(); if (q.width && over(b, q, 2)) bad.push('the card on ' + e.className); }
+  for (const e of document.querySelectorAll('.dr-t-again, .dr-t-cam, .gt-t-back, .gt-t-cam, .ride-t-again, .ride-t-cam, .touch-pause, .ac')) { const q = e.getBoundingClientRect(); if (q.width && over(b, q, 2)) bad.push('the card on ' + e.className); }
   if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1) bad.push('off the screen');
   return bad.join(', ');`;
 
 async function sceneCardWords() {
   for (const [game, map] of [['drift', 'drift'], ['gt', 'gtring'], ['surf', 'surf']]) {
-    console.log(`cardwords: the ${game} lesson's card on phones, in ten languages`);
+    console.log(`cardwords: the ${game} lesson's card on phones and tablets, in ten languages`);
     const page = await openPage({ root: ROOT, width: 667, height: 375, touch: true, url: `/index.html?map=${map}&fly=1&unlock=1&edition=steam&lang=fr` });
     const { ev, until } = asks(page);
     try {
@@ -5791,6 +5803,21 @@ async function sceneGtShots() {
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     await sleep(400);
     check('the car in the garage has its wing clear of the plan of the track', hidden === 0, clear.join(', '));
+    /* and on keys in a window half a screen wide nothing that is said lies on
+     * anything: the lamps were on the clock, and the first tip one word a line */
+    await ev(`${GR} r.lesson = null; r.start(false); r.lesson = null; r.frame(16, null, false); r.__hold = r.frame; r.frame = () => {}; return 1;`);
+    for (const [w, h] of [[500, 850], [683, 650], [800, 600], [1000, 620], [1280, 720], [1920, 1080]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await until(`return innerWidth === ${w};`, 5000);
+      await sleep(250);
+      const lies = await ev(GT_LIES);
+      const tall = await ev(`${GR} const t = r.hud.tip; const was = t.hidden; t.hidden = false; t.textContent = 'W to go, S to brake, A and D to steer.'; const n = t.getBoundingClientRect().height; t.hidden = was; return n;`);
+      check(`nothing said on the road lies on anything on keys at ${w} by ${h}`, lies === '' && tall < 90, `${lies} ${Math.round(tall)}`);
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(400);
+    await ev(`${GR} delete r.frame; if (r.frame !== r.__hold) r.frame = r.__hold; r.garage(); return 1;`);
+    await sleep(400);
     await ev(`${GR} const f = r.frame.bind(r); window.__go = f; r.frame = () => {}; r.prefs.cam = 'cockpit'; r.prefs.laps = 1; r.prefs.level = 1; r.prefs.next = -1; r.prefs.match = false; r.lesson = null; r.start(false); return 1;`);
     await run(12);
     const grid = await see();
@@ -6689,6 +6716,22 @@ async function sceneGtLamps() {
   }
 }
 
+/* What a race says, all of it at once, and what of it lies on what. */
+const GT_LIES = `${GR} const H = r.hud; H.fit(); document.querySelector('.gt').classList.remove('is-dry'); const out = [];
+          const words = [['Last lap!', 'Marlow brakes late: cover the inside', 'Drag on the left to steer. Go and Brake are on the right.', 'The car is yours at GO!'],
+            ['\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u043a\u0440\u0443\u0433!', 'Marlow \u0442\u043e\u0440\u043c\u043e\u0437\u0438\u0442 \u043f\u043e\u0437\u0434\u043d\u043e: \u043f\u0440\u0438\u043a\u0440\u043e\u0439 \u0432\u043d\u0443\u0442\u0440\u0435\u043d\u043d\u044e\u044e', '\u0412\u0435\u0434\u0438 \u043f\u0430\u043b\u044c\u0446\u0435\u043c \u0441\u043b\u0435\u0432\u0430, \u0447\u0442\u043e\u0431\u044b \u0440\u0443\u043b\u0438\u0442\u044c. \u0413\u0430\u0437 \u0438 \u0442\u043e\u0440\u043c\u043e\u0437 \u0441\u043f\u0440\u0430\u0432\u0430.', '\u041d\u0430 GO! \u043c\u0430\u0448\u0438\u043d\u0430 \u0442\u0432\u043e\u044f!']];
+          const see = ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-call.on', '.gt-note', '.gt-tip', '.gt-delta', '.gt-gear', '.gt-speed b', '.ac', '.gt-t-cam', '.gt-t-back', '.gt-t-gas', '.gt-t-brake'];
+          const box = (e) => { if (e.matches('.gt-call, .gt-speed b')) { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); } return e.getBoundingClientRect(); };
+          const look = (when) => { const on = see.map((c) => document.querySelector('.gt ' + c)).filter((e) => e && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width); const at = on.map(box);
+            for (let i = 0; i < on.length; i += 1) { if (at[i].left < -2 || at[i].right > innerWidth + 2 || at[i].bottom > innerHeight + 2) out.push(when + ': off, ' + on[i].className); for (let j = i + 1; j < on.length; j += 1) { const [a, b] = [at[i], at[j]]; const x = Math.min(a.right, b.right) - Math.max(a.left, b.left); const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (x > 5 && y > 5) out.push(when + ': ' + on[i].className + ' on ' + on[j].className + ' ' + Math.round(x) + 'x' + Math.round(y)); } } };
+          for (const [call, note, tip, yours] of words) {
+            H.lights.hidden = false; H.call.className = 'gt-call'; H.delta.hidden = true; H.note.hidden = true; H.tip.hidden = false; H.tip.textContent = tip; look('lights');
+            H.lights.hidden = true; H.note.hidden = false; H.note.className = 'gt-note'; H.note.textContent = yours; look('rolling');
+            H.call.className = 'gt-call on'; H.call.style.transition = 'none'; H.call.textContent = call; H.note.hidden = true; look('go');
+            H.tip.hidden = true; H.note.hidden = false; H.note.textContent = note; H.delta.hidden = false; H.delta.textContent = '+0.61'; look('race');
+          }
+          H.call.className = 'gt-call'; H.call.style.transition = ''; H.note.hidden = true; H.delta.hidden = true; return out.join(', ');`;
+
 async function sceneGtTouch() {
   for (const [w, h] of [[844, 390], [1024, 768], [390, 844]]) {
     console.log(`gttouch: the race car on the glass at ${w} by ${h}`);
@@ -6724,20 +6767,7 @@ async function sceneGtTouch() {
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: pw, height: ph, deviceScaleFactor: 1, mobile: true }, page.sessionId);
         await until(`return innerWidth === ${pw} && innerHeight === ${ph};`, 5000);
         await sleep(250);
-        const lies = await ev(`${GR} const H = r.hud; H.fit(); const out = [];
-          const words = [['Last lap!', 'Marlow brakes late: cover the inside', 'Drag on the left to steer. Go and Brake are on the right.', 'The car is yours at GO!'],
-            ['\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u043a\u0440\u0443\u0433!', 'Marlow \u0442\u043e\u0440\u043c\u043e\u0437\u0438\u0442 \u043f\u043e\u0437\u0434\u043d\u043e: \u043f\u0440\u0438\u043a\u0440\u043e\u0439 \u0432\u043d\u0443\u0442\u0440\u0435\u043d\u043d\u044e\u044e', '\u0412\u0435\u0434\u0438 \u043f\u0430\u043b\u044c\u0446\u0435\u043c \u0441\u043b\u0435\u0432\u0430, \u0447\u0442\u043e\u0431\u044b \u0440\u0443\u043b\u0438\u0442\u044c. \u0413\u0430\u0437 \u0438 \u0442\u043e\u0440\u043c\u043e\u0437 \u0441\u043f\u0440\u0430\u0432\u0430.', '\u041d\u0430 GO! \u043c\u0430\u0448\u0438\u043d\u0430 \u0442\u0432\u043e\u044f!']];
-          const see = ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-call.on', '.gt-note', '.gt-tip', '.gt-delta', '.gt-gear', '.gt-speed b', '.ac', '.gt-t-cam', '.gt-t-back', '.gt-t-gas', '.gt-t-brake'];
-          const box = (e) => { if (e.matches('.gt-call, .gt-speed b')) { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); } return e.getBoundingClientRect(); };
-          const look = (when) => { const on = see.map((c) => document.querySelector('.gt ' + c)).filter((e) => e && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width); const at = on.map(box);
-            for (let i = 0; i < on.length; i += 1) { if (at[i].left < -2 || at[i].right > innerWidth + 2 || at[i].bottom > innerHeight + 2) out.push(when + ': off, ' + on[i].className); for (let j = i + 1; j < on.length; j += 1) { const [a, b] = [at[i], at[j]]; const x = Math.min(a.right, b.right) - Math.max(a.left, b.left); const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (x > 5 && y > 5) out.push(when + ': ' + on[i].className + ' on ' + on[j].className + ' ' + Math.round(x) + 'x' + Math.round(y)); } } };
-          for (const [call, note, tip, yours] of words) {
-            H.lights.hidden = false; H.call.className = 'gt-call'; H.delta.hidden = true; H.note.hidden = true; H.tip.hidden = false; H.tip.textContent = tip; look('lights');
-            H.lights.hidden = true; H.note.hidden = false; H.note.className = 'gt-note'; H.note.textContent = yours; look('rolling');
-            H.call.className = 'gt-call on'; H.call.style.transition = 'none'; H.call.textContent = call; H.note.hidden = true; look('go');
-            H.tip.hidden = true; H.note.hidden = false; H.note.textContent = note; H.delta.hidden = false; H.delta.textContent = '+0.61'; look('race');
-          }
-          H.call.className = 'gt-call'; H.call.style.transition = ''; H.note.hidden = true; H.delta.hidden = true; return out.join(', ');`);
+        const lies = await ev(GT_LIES);
         check(`nothing said on the road lies on anything at ${pw} by ${ph}`, lies === '', lies);
       }
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);

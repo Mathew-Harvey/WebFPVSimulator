@@ -259,7 +259,7 @@ const CSS = `
    has fifty pixels, and was cut at both ends */
 @media (max-height: 480px) and (max-width: 660px) { .gs.is-setup .gs-row > b > button.gs-open.gs-open { padding-inline: 0; font-size: 10.5px; letter-spacing: -.03em; } .gs.is-setup .gs-row { grid-template-columns: 65px 40px minmax(0, 1fr) 40px; } }
 @media (min-height: 481px) and (max-width: 380px) { .gs.is-setup .gs-row > b > button.gs-open.gs-open { padding-inline: 2px; font-size: 15px; letter-spacing: -.02em; } }
-@media (max-height: 480px) and (min-width: 661px) and (max-width: 700px) { .gs.is-setup.is-two .gs-row > b > button.gs-open.gs-open { padding-inline: 0; font-size: 11.5px; letter-spacing: -.02em; } }
+@media (max-height: 480px) and (min-width: 661px) and (max-width: 700px) { .gs.is-setup.is-two .gs-row > b > button.gs-open.gs-open { padding-inline: 0; font-size: 11px; letter-spacing: -.03em; } }
 /* A phone of the usual size on its side has the height for another go and
    Film it over the rest, the same in all four games (GT and the bikes had it,
    drift and the surf had seven buttons in one line) */

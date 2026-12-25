@@ -88650,3 +88650,10 @@ Checked: the new check in `scripts/surf-check.js` fails on the code before it wi
 filmed and played back at Niho Nui, Ryujin Point and Cannon Reef.
 
 Latency: none in play. It runs once, when a film is made, about forty depth lookups a wave won.
+
+## 2026-12-25, two lines of the check on the bikes' edges
+
+`minigames-check rideedges` failed in the last sweep. One line gives the light a pretend renderer, which had no canvas, and
+the light asks its canvas now when the graphics card comes back (it is given one). The other read the ink of the fall before
+as the ink of this one on a slow machine, since that runs by the real clock (it is put away first). No game code. Latency:
+none.

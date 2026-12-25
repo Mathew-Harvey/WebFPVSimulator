@@ -1809,8 +1809,10 @@ async function sceneRideEdges() {
     /* AND THEY ARE SEEN TO LIE THERE. On a real PC they were a smudge a
      * sixtieth of the picture wide and then, in one cut, back at speed: the
      * lens comes in as they come to rest, and ink goes over the picture before
-     * the bike is put back, with the model's own time for it no longer. */
-    const lie = await ev(`${R} ${steps} try { r.restart(); r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; go(4); r.model.psi = 0.6; r.model.crash('Off the line'); const W = r.hud.wipe; let tall = 99, ink = 0, n = 0, early = 0; while (r.model.down > 0 && n < 400) { go(1); n += 1; const T = r.bikes.fallen(r.k); if (T) { const m = T.middle(); tall = 2 * Math.hypot(...[0, 1, 2].map((k) => r.cam[k] - m[k])) * Math.tan(r.fov * Math.PI / 360); } if (W.getAnimations().length && !ink) { ink = r.model.down; } } const most = r.model.fell1.ms; go(1); return [tall, ink, n * 16, most, r.wiped, W.getAnimations().length]; } finally { performance.now = pn; r.read = real; }`);
+     * the bike is put back, with the model's own time for it no longer. (The
+     * ink of the fall before this one runs by the real clock, and on a slow
+     * machine it is still going.) */
+    const lie = await ev(`${R} ${steps} try { r.restart(); r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; go(4); r.model.psi = 0.6; r.model.crash('Off the line'); const W = r.hud.wipe; W.getAnimations().forEach((q) => q.cancel()); let tall = 99, ink = 0, n = 0, early = 0; while (r.model.down > 0 && n < 400) { go(1); n += 1; const T = r.bikes.fallen(r.k); if (T) { const m = T.middle(); tall = 2 * Math.hypot(...[0, 1, 2].map((k) => r.cam[k] - m[k])) * Math.tan(r.fov * Math.PI / 360); } if (W.getAnimations().length && !ink) { ink = r.model.down; } } const most = r.model.fell1.ms; go(1); return [tall, ink, n * 16, most, r.wiped, W.getAnimations().length]; } finally { performance.now = pn; r.read = real; }`);
     check('the lens comes in on a rider who is down', lie[0] > 1.6 && lie[0] < 2.9, `${lie[0].toFixed(2)} m of hill from top to bottom of the picture`);
     check('and a sweep of ink covers putting them back on the bike, and costs them no time', lie[1] > 0 && lie[1] < 180 && lie[2] < lie[3] + 34 && !lie[4], JSON.stringify(lie));
     /* A WHIP, thrown off the first lips as a hand throws one: its words in the
@@ -1839,7 +1841,7 @@ async function sceneRideEdges() {
      * the map goes. */
     const paint = await ev(`const THREE = await import('three'); const { lightOf } = await import('/src/maps/downhill/light.js');
       const scene = new THREE.Scene(); const sun = new THREE.DirectionalLight(); sun.position.set(40, 60, 20); scene.add(sun);
-      const light = lightOf({ scene }, { capabilities: { isWebGL2: true } }, { tier: 'medium', shadows: false, points: [], low: 0, high: 40, mist: 0.2 });
+      const light = lightOf({ scene }, { domElement: document.createElement('canvas'), capabilities: { isWebGL2: true } }, { tier: 'medium', shadows: false, points: [], low: 0, high: 40, mist: 0.2 });
       const m = new THREE.MeshToonMaterial(); const car = new THREE.Group(); car.add(new THREE.Mesh(new THREE.BufferGeometry(), m));
       const was = []; const now = () => was.push(m.customProgramCacheKey().includes('dhLight') ? 'lit' : 'plain');
       light.wear(car, 0.5); now(); m.dispose(); now(); light.wear(car, 0.5); now(); light.dispose(); now(); return was.join();`);

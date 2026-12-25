@@ -650,6 +650,55 @@ export class World {
     return this.block(Math.floor(x / BLOCK), Math.floor(y / BLOCK)).built;
   }
 
+  /* What is asked of a box before anything is put down in it by hand. */
+  open(box, reach) {
+    const wide = grown(box, reach);
+    const has = (l) => l.map((f) => [f.box, f.rings[0]]);
+    const homes = [...has(this.find('lived', wide)), ...has(this.find('works', wide))];
+    const water = this.find('water', wide);
+    const lines = [...this.find('ways', wide), ...this.find('paths', wide), ...this.find('rails', wide), ...this.find('streams', wide), ...this.find('strips', wide), ...this.find('bridges', wide)];
+    const houses = this.buildings(box, 30).map((b) => grown(b.box, 2.2));
+    const inside = (f, x, y) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y));
+    return {
+      green: this.find('green', wide),
+      wet: (x, y) => water.some((f) => inside(f, x, y)),
+      homes: (x, y) => homes.some(([b, r]) => holds(b, x, y) && inRing(r, x, y)),
+      taken: (x, y, more = 0) => houses.some((b) => holds(more ? grown(b, more) : b, x, y)) || lines.some((w) => holds(more ? grown(w.box, more) : w.box, x, y) && near(w, x, y, w.clear + more)),
+    };
+  }
+
+  /*
+   * THE WILDS: spots of one grid over the Earth where nobody has built or
+   * planted, [x, y, a number of its own, its name], for what lies about.
+   * `clear` is how far from a road or a wall it has to be, and `most` the
+   * highest number worth asking about.
+   */
+  wild(box, step, what, clear, most) {
+    const key = `${box}|${this.tiles.size}`;
+    const { green, wet, taken, homes } = this.opened?.box === key ? this.opened : (this.opened = { box: key, ...this.open(box, 20) });
+    const out = [];
+    for (let i = Math.floor(box[0] / step); i * step < box[2]; i += 1) {
+      for (let j = Math.floor(box[1] / step); j * step < box[3]; j += 1) {
+        const name = `${what}${i}.${j}`;
+        const k = seeded(name, 3);
+        if (k > most) {
+          continue;
+        }
+        const x = (i + 0.05 + seeded(name, 1) * 0.9) * step;
+        const y = (j + 0.05 + seeded(name, 2) * 0.9) * step;
+        if (!holds(box, x, y) || this.built(x, y) > 0.06 || wet(x, y) || homes(x, y) || taken(x, y, clear)) {
+          continue;
+        }
+        const on = green.filter((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !(f.kind === 'park' && f.box[2] - f.box[0] > 1200)).map((f) => f.kind);
+        /* a park kilometres wide is a mountain with a fence, not a lawn */
+        if (!on.some((o) => o === 'park' || o === 'farm' || o === 'ice') && Math.hypot(x - this.spawn.x, y - this.spawn.y) > 12) {
+          out.push([x, y, k, name]);
+        }
+      }
+    }
+    return out;
+  }
+
   /*
    * THE WOODS: trees dealt from one grid over the Earth, `step` apart, in
    * the box: [x, y, a number of its own]. A wood is full of them, a park
@@ -659,16 +708,10 @@ export class World {
   woods(box, step, thin = 1) {
     const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
     const wild = { rain: 0.8, boreal: 0.45, temperate: 0.05, dry: 0.05, savanna: 0.1, red: 0.03, steppe: 0.02 }[climateOf(this.where(...mid))] || 0;
-    const wide = grown(box, step);
-    const green = this.find('green', wide);
-    const has = (l) => l.map((f) => [f.box, f.rings[0]]);
-    const homes = [...has(this.find('lived', wide)), ...has(this.find('works', wide))];
-    const water = this.find('water', wide);
+    const { green, wet, taken, homes } = this.open(box, step);
     if (!green.length && !wild) {
       return [];
     }
-    const lines = [...this.find('ways', wide), ...this.find('paths', wide), ...this.find('rails', wide), ...this.find('streams', wide), ...this.find('strips', wide), ...this.find('bridges', wide)];
-    const houses = this.buildings(box, 30).map((b) => grown(b.box, 2.2));
     const inside = (f, x, y) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y));
     const out = [];
     for (let i = Math.floor(box[0] / step); i * step < box[2]; i += 1) {
@@ -681,12 +724,13 @@ export class World {
           continue;
         }
         const on = green.filter((f) => inside(f, x, y)).map((f) => f.kind);
-        const much = on.some((k) => k === 'sand' || k === 'ice' || k === 'rock') ? 0
+        const high = this.ground(x, y) + this.sea > this.snow(x, y) - 700;
+        const much = high || on.some((k) => k === 'sand' || k === 'ice' || k === 'rock') ? 0
           : on.includes('wood') ? 0.95
             : on.includes('farm') ? 0.004
               : on.length ? 0.09
-                : homes.some(([b, r]) => holds(b, x, y) && inRing(r, x, y)) ? 0 : wild;
-        if (chance > much * thin || water.some((f) => inside(f, x, y)) || houses.some((b) => holds(b, x, y)) || lines.some((w) => holds(w.box, x, y) && near(w, x, y, w.clear))) {
+                : homes(x, y) ? 0 : wild;
+        if (chance > much * thin || wet(x, y) || taken(x, y)) {
           continue;
         }
         out.push([x, y, seeded(name, 4)]);

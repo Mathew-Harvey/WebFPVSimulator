@@ -69,7 +69,7 @@ const DRY = [0xd9b078, 0x9a6f68, 0xc98f62, 0x7f5560];
 const LAND = {
   rain: ['ewGrass', 'ewCliff', [0x7fae4e, 0x3a6a50, 0xa3a080, 0x50586e]],
   savanna: ['ewScrub', 'ewCliff', [0xbdb167, 0x6f7050, 0xb99a78, 0x6a566c]],
-  desert: ['ewSand', 'ewCliff', DRY],
+  desert: ['ewSand', 'ewSandWall', DRY],
   red: ['ewEarth', 'ewRock', [0xc98a58, 0x7f5058, 0xc4674a, 0x70405a]],
   steppe: ['ewScrub', 'ewCliff', [0xbcab6c, 0x75705c, 0xb59a80, 0x665670]],
   dry: ['ewTurf', 'ewCliff', [0xa3a862, 0x58705a, 0xbba68c, 0x655a7c]],

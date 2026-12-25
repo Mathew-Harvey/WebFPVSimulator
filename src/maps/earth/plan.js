@@ -816,9 +816,14 @@ export function layout(place, looks, only = null) {
   }
   const r = rng(6160);
   const clear = (x, y) => !all.some((o) => x > o.box[0] - 0.8 && x < o.box[2] + 0.8 && y > o.box[1] - 0.8 && y < o.box[3] + 0.8 && within(o.p, x, y));
+  if (place.live) {
+    /* the last building's name is not the trees' when there is no building */
+    S.chunk = chunkName(0, 0);
+    S.lod = '';
+  }
   for (const [x, y] of place.trees) {
     /* its size is drawn from the run of numbers either way */
-    const size = clear(x, y) ? (only && place.live ? 6.5 + 4 * seeded(`${Math.round(x * 9)}.${Math.round(y * 9)}`, 3) : r.range(6.5, 10.5)) : 0;
+    const size = clear(x, y) ? (only && place.live ? (6.5 + 4 * seeded(`${Math.round(x * 9)}.${Math.round(y * 9)}`, 3)) * (place.tall ?? 1) : r.range(6.5, 10.5)) : 0;
     lifted(S, I, land ? land.at(x, y) : 0, () => {
       if (size && mix) {
         if (mix.length && (!only || only(x, -y))) {

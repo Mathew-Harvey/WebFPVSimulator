@@ -32,6 +32,7 @@ import { Sheet } from './facade.js';
 import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
 import { treesOf } from './trees.js';
+import { wilds } from './wilds.js';
 import { ribbon } from './live.js';
 import { seeded } from './styles.js';
 import { CELL, Patch } from './land.js';
@@ -49,11 +50,12 @@ export const PARTS = 2;
  * one may be and still have windows cut into its walls and not laid on them
  * where a square is crowded (`flat`, past `crowd` triangles a part), how
  * many trees in a part make it a thick wood of plainer ones, and
- * the most triangles the buildings of a larger square may come to. */
+ * the most triangles the buildings of a larger square may come to. `spare`
+ * is how much of the small wild things there is. */
 const GFX = {
-  low: { wood: 15, small: 90, flat: 16, crowd: 4000, thick: 7, most: [0, 4000, 5000, 4000] },
-  medium: { wood: 12, small: 50, flat: 24, crowd: 11000, thick: 10, most: [0, 6500, 9000, 7000] },
-  high: { wood: 10, small: 30, flat: 30, crowd: 22000, thick: 14, most: [0, 10000, 14000, 11000] },
+  low: { spare: 0.5, wood: 15, small: 90, flat: 16, crowd: 4000, thick: 7, most: [0, 4000, 5000, 4000] },
+  medium: { spare: 0.8, wood: 12, small: 50, flat: 24, crowd: 11000, thick: 10, most: [0, 6500, 9000, 7000] },
+  high: { spare: 1, wood: 10, small: 30, flat: 30, crowd: 22000, thick: 14, most: [0, 10000, 14000, 11000] },
 };
 
 const bytes = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
@@ -553,6 +555,9 @@ const dealt = (mix, k) => {
   }) || mix[0])[0];
 };
 
+/* How much taller a tree grows in a wood than in a street. */
+const TALL = { rain: 1.9, boreal: 1.5, temperate: 1.35 };
+
 /* A wood from far off: crowns run together, six sides each. */
 function crowns(world, bins, box, level) {
   const step = [0, 24, 42, 80][level];
@@ -560,13 +565,14 @@ function crowns(world, bins, box, level) {
   if (!mix.length) {
     return;
   }
+  const tall = Math.max(1, (TALL[climateOf(world.where(box[0], box[1]))] || 1.2) * 0.8);
   for (const [x, y, k] of world.woods(box, step)) {
     const kind = dealt(mix, k);
     const pointed = /fir|cypress/.test(kind);
     const tone = CROWN[kind];
     const b = bins.of(tone[Math.floor(k * 97) % tone.length]);
     const r = step * (0.62 + (k * 7 % 1) * 0.2) * (pointed ? 0.8 : 1);
-    const h = (pointed ? 13 : 10) + (k * 13 % 1) * 5;
+    const h = ((pointed ? 13 : 10) + (k * 13 % 1) * 5) * tall;
     const g = world.ground(x, y) - 1.5;
     const P = (a, o, up) => [x + Math.cos(a) * r * o, g + h * up, -(y + Math.sin(a) * r * o)];
     const N = (a, up) => {
@@ -643,7 +649,7 @@ function part(world, box, gfx, flat = Infinity) {
   const clear = (l) => l.filter(([x, y]) => inside(x, y) && world.off(x, y));
   const woods = world.woods(box, gfx.wood);
   const place = {
-    live: true, thick: woods.length > gfx.thick, at, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
+    live: true, at, thick: woods.length > gfx.thick, tall: woods.length > gfx.thick ? TALL[climateOf(at)] || 1.2 : 1, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
     land: { at: (x, y) => world.ground(x, y) },
     road: world.find('ways', wide).filter((w) => w.w >= 5).flatMap((w) => ribbon(w.line, w.w).map((q) => [q])),
     trees: [...woods, ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],
@@ -664,6 +670,7 @@ function part(world, box, gfx, flat = Infinity) {
     }
   }
   stand(world, S, I, inside, 0, box);
+  wilds(world, S, I, box, gfx.spare);
   const bins = [...S.bins.values()];
   if (flat === Infinity && bins.reduce((t, b) => t + (b.fine || b.far ? 0 : b.pos.length), 0) > gfx.crowd * 9) {
     return part(world, box, gfx, gfx.flat);
@@ -696,6 +703,9 @@ export function make(world, level, i, j, preset) {
     const S = new Sheet();
     blocks(world, S, box, level, gfx);
     stand(world, S, null, (x, y) => x >= box[0] && x < box[2] && y >= box[1] && y < box[3], level, box);
+    if (level === 1) {
+      wilds(world, S, null, box);
+    }
     const bins = new Bins();
     crowns(world, bins, box, level);
     out.tiers.g = pack([...g.bins, ...S.bins.values(), ...bins.list()], o);

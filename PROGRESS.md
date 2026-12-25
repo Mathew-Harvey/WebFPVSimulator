@@ -86686,3 +86686,13 @@ leaderboard says "Wave", as its track page does.
 Checked: minigames-check achievements all passed, with two new phone checks
 that fail on the old code (247 to 1117 of 844). Not flown.
 Latency: none (two menu style rules).
+
+## 2026-12-25: GT results say how far off your best you were; two flags to a row
+
+Menus thread. A GT finish that did not beat your best lap now says by how
+much it missed, "To your best +1.63", as Downhill's results do. Seen in
+German at 1280x720, 844x390 and 390x844, all on the screen. The flag
+picker on an upright phone shows two countries to a row (it was one, about
+12000 px of thumbing).
+Checked: minigames-check gt all passed; lists-check all passed (flags).
+Latency: none (results page and a style rule).

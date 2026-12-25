@@ -38,13 +38,14 @@ import {
   makeBreak, SIZES, PERIOD, SET, Z_IN, Z_OUT, X_IN, RYUJIN, C_FACE, C_WALL, C_ROOF, C_TIP,
 } from '../src/maps/surf/wave.js';
 import { SPOTS } from '../src/maps/surf/spots.js';
-import { takesOf } from '../src/maps/surf/takes.js';
+import { promise, takesOf } from '../src/maps/surf/takes.js';
 import { toWire, unwire } from '../src/maps/surf/wire.js';
 import {
   SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand, seenOut,
 } from '../src/game/surfmodel.js';
-import { SurfBot } from '../src/game/surfbot.js';
+import { STYLES, SurfBot } from '../src/game/surfbot.js';
 import { SHOUTS, WaveCard, heatOf } from '../src/game/surfjudge.js';
+import { Field } from '../src/game/surfheat.js';
 import { GOALS, SurfGoals } from '../src/game/surfgoals.js';
 import { SHOTS, planEdit } from '../src/game/surfedit.js';
 import { MOVES, SurfLesson } from '../src/game/surflesson.js';
@@ -1456,16 +1457,53 @@ console.log('what a mark is made of');
   check('Assisted at its thinnest is not Manual', thin > hand * 1.5 && full >= thin - 1 && last('assist', 0) > 20, `${full.toFixed(0)}, ${thin.toFixed(0)} and ${hand.toFixed(0)} s on the one key`);
 }
 
+console.log('the other three');
+{
+  /* A heat against people about as good as you, at all nine and at a few sizes
+   * of good. `mine` is a player who does what they do as a rule. */
+  const spot = (id) => (id === 'surf' ? RYUJIN : SPOTS[id]);
+  const of = [];
+  const three = (each, seed, mine, id = 'surf', slow = false) => {
+    const f = new Field(makeBreak('heavy', spot(id)), [seed % 6, (seed + 2) % 6, (seed + 3) % 6], each, [0.78, 0.94, 1.08], seed);
+    for (let n = 1; n <= 3; n += 1) {
+      while (!f.learn(n, mine.slice(0, n - 1), slow ? 0 : Infinity));
+    }
+    return f;
+  };
+  Object.keys(LIKE).forEach((id, i) => [3, 5, 7].forEach((each) => {
+    of.push([each, three(each, 31 + i * 5 + each, [each, each, each], id)]);
+  }));
+  const all = of.flatMap(([each, f]) => f.all.map((R) => ({ ...R, each, brk: f.brk })));
+  /* THE MARK IS FOR THE RIDE, which till 2026-12-25 was somebody else's */
+  check('each is marked for the ride there is of them, by the panel that marks the player', all.every((R) => R.rides.every((r, n) => r.who === R.who && r.mark === R.marks[n] && Math.abs(r.list.reduce((v, q) => v + q.plus, 0) - r.mark) < 0.051 && r.n > 60)), `${all.length * 3} rides`);
+  const best = (R) => heatOf(R.marks).total / 2;
+  const by = [3, 5, 7].map((e) => all.filter((R) => R.each === e));
+  const got = by.map((l) => mean(l.map(best)));
+  check('they are about as good as whoever they are up against, the less and the more', got.every((v, i) => Math.abs(v - 0.93 * [3, 5, 7][i]) < 0.8) && got[0] < got[1] - 1 && got[1] < got[2] - 1, got.map((v, i) => `${v.toFixed(1)} beside ${[3, 5, 7][i]}`).join(', '));
+  const lets = all.flatMap((R) => R.let);
+  check('they come in on the waves they came for, and let the others go by', lets.every((v) => v >= 0) && lets.filter((v) => v > 0).length > 0.25 * lets.length && all.every((R) => R.at < R.brk.set.length), `${lets.filter((v) => v > 0).length} of ${lets.length} waited for`);
+  const eyed = all.filter((R) => R.skill > 0.3);
+  const gain = eyed.flatMap((R) => R.rides.map((r) => promise(R.brk, r.k, STYLES[R.who])));
+  const any = eyed.flatMap((R) => R.brk.set.map((w, k) => promise(R.brk, k, STYLES[R.who])));
+  check('and those are better waves than the set is, to somebody who can tell', mean(gain) > mean(any) * 1.05, `${mean(gain).toFixed(2)} against ${mean(any).toFixed(2)}`);
+  /* WHAT THEY NEED: the same three, and a player out in front or nowhere */
+  const need = [1, 9.5].map((v) => mean(Array.from({ length: 12 }, (_, i) => three(6, 200 + i, [v, v, v])).flatMap((f) => f.all.map((R) => R.push[2]))));
+  check('with one wave left they go for it as much as they have to', need[1] > need[0] + 0.12, `${need.map((v) => v.toFixed(2)).join(' in front, ')} behind`);
+  const same = [false, true].map((slow) => three(5, 77, [4, 5, 6], 'surf', slow).all.map((R) => [R.marks, R.let, R.rides.map((r) => r.n)]));
+  check('and worked out a little at a time it is the same heat', JSON.stringify(same[0]) === JSON.stringify(same[1]));
+}
+
 console.log('the film');
 {
-  /* A heat of three as the page records it, by a bot that jumps. */
+  /* A heat of three as the page records it, by a bot that jumps: the flyer,
+   * going for it, since somebody with nothing to win stays on the face. */
   const B = makeBreak('heavy');
   const film = (filmed) => {
     const F = [];
     let clock = 0;
     for (let k = 0; k < 3; k += 1) {
       const m = new SurfModel(B, 'assist');
-      const bot = new SurfBot(0.95, 40 + k);
+      const bot = new SurfBot(0.95, 40 + k, STYLES[3], 0.7);
       const from = atRope(B, k);
       let t = from;
       m.reset(k, t);

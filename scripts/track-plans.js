@@ -96,7 +96,7 @@ const W = 200;
 const H = 116;
 /* Ryujin Point's land is worked out by the file that builds what stands on it,
  * which asks for three.js and wants none of it to say where the ground is. */
-const NAMES = 'Euler CatmullRomCurve3 BufferGeometry Float32BufferAttribute BufferAttribute Matrix4 Vector3 Quaternion Color mergeGeometries mergeVertices';
+const NAMES = 'ShaderChunk Euler CatmullRomCurve3 BufferGeometry Float32BufferAttribute BufferAttribute Matrix4 Vector3 Quaternion Color mergeGeometries mergeVertices';
 const NOTHING = `const n = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : n), construct: () => n, apply: () => n, set: () => true });
 export { ${NAMES.split(' ').map((k) => `n as ${k}`).join(', ')} };`;
 registerHooks({

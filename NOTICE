@@ -557,6 +557,24 @@ the kind of thing that is discovered by somebody else.
 CC0 asks for no credit. They are named because it is right, and so that the
 next person can find where a sound came from.
 
+## The big wave
+
+    File        assets/surf/sea.mp3
+    Made by     scripts/surf-sound.py, from the six recordings below
+    Source      freesound.org
+    Licence     Creative Commons 0 (public domain), each checked on its own
+                page on 2026-12-25
+
+    376794      Crashing Waves into Rocks 3, amholma
+    384359      Waves Crashing Against Wall/Breakwater.wav, Ali_6868
+    384360      Waves Crashing Against Wall/Break Water 2, Ali_6868
+    412308      Big waves hit land.wav, straget
+    372181      Ocean Noise - Surf, amholma
+    261002      UnderWater.wav, Sclolex
+
+CC0 asks for no credit. They are named because it is right, and so that the
+next person can find where a sound came from.
+
 ## Fractal65 whoop model
 
     File        assets/whoop/fractal65.bin

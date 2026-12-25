@@ -61,44 +61,79 @@ const WAY = {
 
 /*
  * AND WHO IS SURFING IT. Six of them on one wave went up and down it like six
- * of the same: to the same tenth of the wall, off the same foot of it. Nobody
- * surfs like anybody else, and from a boat it is how they are told apart, so
- * each of the lineup (NAMES in ../maps/surf/takes.js, in that order) has their
- * own; nobody in particular has PLAIN.
+ * of the same: to the same tenth of the wall, off the same foot of it. And with
+ * a way of standing each they still SURFED it alike (2026-12-25, measured over
+ * nine spots): the one who was there for the barrels had as long in them as
+ * everybody else, and the one who was there for the air had fewer than the one
+ * who was not. So what somebody has of their own is what they WANT, and the
+ * wave is read for it. Each of the lineup (NAMES in ../maps/surf/takes.js, in
+ * that order) has theirs; nobody in particular has PLAIN.
  *   aim    how straight up it they go, and `rail` how hard they lean on it to
  *   top    how much higher they take a turn, of the wall
  *   foot   how low they go for one
- *   jump   how much oftener they go off the lip than the wave asks for, `run`
- *          how much oftener in front of the white water
- *   back   how much sooner they come back to it, seconds of the lip, once they
- *          are out in front
- *   deep   how much further back in a barrel they sit
+ *   pock   where they like to turn, seconds of the lip ahead of it
+ *   out    how far out in front they let it get before they come back to it
+ *   tube   how long a barrel has to be to be worth it to them, of what is worth
+ *          it there
+ *   sit    how far out in front of a barrel they will stand and wait for it,
+ *          seconds of the lip: somebody else has done a turn by then
+ *   deep   how much further back in one they sit
+ *   late   how much later off the rope
+ *   likes  what they would sooner do with a wall, of the moves there are
  */
+const MOVES = ['snap', 'carve', 'slide', 'round', 'air', 'run'];
 const PLAIN = {
-  aim: 1, rail: 1, top: 0, foot: 0.3, jump: 1, run: 1, back: 0, deep: 0,
+  aim: 1, rail: 1, top: 0, foot: 0.28, sit: 1.8, pock: -0.45, out: -9, tube: 1, deep: 0, late: 0,
+  likes: { snap: 1, carve: 0.8, slide: 0.5, round: 0.8, air: 0.5, run: 0.7 },
 };
 export const STYLES = [
   /* long lines drawn slowly, and never the top of it when the middle will do */
-  { ...PLAIN, aim: 0.72, rail: 0.7, top: -0.13, foot: 0.24, jump: 0.3, run: 1.5 },
-  /* all the way down and straight up at it */
-  { ...PLAIN, aim: 1.35, top: 0.03, foot: 0.17, jump: 0.5, run: 0.6 },
-  /* there for the barrels */
-  { ...PLAIN, aim: 0.9, foot: 0.32, jump: 0.5, run: 0.5, back: 0.5, deep: 0.12 },
+  { ...PLAIN, aim: 0.8, rail: 0.75, top: -0.12, foot: 0.24, pock: -0.6, out: -2.2, likes: { snap: 0.2, carve: 1.7, slide: 0, round: 1.3, air: 0.05, run: 1.1 } },
+  /* power: all the way down, all of the rail, and straight up at the lip */
+  { ...PLAIN, aim: 1.35, top: 0.05, foot: 0.13, pock: -0.35, tube: 1.6, likes: { snap: 2, carve: 0.7, slide: 0.35, round: 1.2, air: 0.04, run: 0.35 } },
+  /* there for the barrels, and saving themselves for the next one */
+  { ...PLAIN, aim: 0.85, rail: 0.85, top: -0.05, foot: 0.34, pock: -0.4, tube: 0.45, sit: 1.9, deep: 0.08, late: 0.35, likes: { snap: 0.5, carve: 0.8, slide: 0.05, round: 0.5, air: 0.05, run: 1.3 } },
   /* there for the air */
-  { ...PLAIN, aim: 1.2, top: 0.02, foot: 0.27, jump: 2.4, run: 0.7 },
-  /* out on the shoulder and back again */
-  { ...PLAIN, aim: 0.85, rail: 0.85, top: -0.05, back: 0.8, jump: 0.6 },
-  /* quick, high on the wall, and never at the bottom of it */
-  { ...PLAIN, aim: 1.1, top: 0.02, foot: 0.44, back: 0.2, jump: 1.3 },
+  { ...PLAIN, aim: 1.2, top: 0.03, foot: 0.26, pock: -0.65, tube: 1.4, likes: { snap: 0.6, carve: 0.2, slide: 0.9, round: 0.35, air: 3.2, run: 0.3 } },
+  /* out on the shoulder and all the way back again */
+  { ...PLAIN, aim: 0.9, rail: 0.95, foot: 0.22, pock: -0.8, out: -1.5, tube: 1.1, likes: { snap: 0.5, carve: 0.9, slide: 0.15, round: 2.6, air: 0.15, run: 0.5 } },
+  /* quick, high on the wall, and the tail let go at the top of it */
+  { ...PLAIN, aim: 1.1, top: 0.03, foot: 0.4, pock: -0.4, tube: 1.2, likes: { snap: 0.8, carve: 0.15, slide: 2.4, round: 0.3, air: 1.1, run: 0.4 } },
 ];
 
 /* How far ahead of where it will be a hand is, seconds. */
 const AHEAD = 0.7;
+/* and how long before the top of the wall they think of where the lip will be
+ * by the time they are there. */
+const RISE = 0.7;
+/* How far down the line anybody reads a wave, m: the worst of them and the
+ * best. What is past it comes as a surprise. */
+const SIGHT = [30, 105];
+const STEP = 3;
+/* How much of the rail they give for being early or late to it. */
+const TILT = 0.45;
+/* When a board in the air is thrown round, seconds before the water. */
+const SPIN_AT = 0.8;
+/* What somebody with no eye for it at all is wrong by, about when the lip goes,
+ * phases of it; and how much too far back in a barrel the greediest go. */
+const OFF = 3;
+const GREED = 1.8;
+/* The same move again is worth less to a panel, and is duller to do. */
+const STALE = 0.5;
+/* and what can go wrong, which somebody taking no chances leaves alone */
+const CHANCY = { air: 1, slide: 1, round: 1 };
+/* How high up it each is done, of the wall. */
+const TOPS = { snap: 0.9, slide: 0.88, carve: 0.74, round: 0.8 };
 
 export class SurfBot {
-  constructor(skill = 0.8, seed = 1, style = PLAIN) {
+  /* `push`, 0 to 1, is how much they want from this wave: half is a wave like
+   * any other to somebody who is out there to surf, 1 is one they win the heat
+   * on or lose it, and with none of it nobody is trying anything: they surf it
+   * and come in, which is what says whether a wave can be surfed at all. */
+  constructor(skill = 0.8, seed = 1, style = PLAIN, push = 0) {
     this.skill = skill;
     this.style = style;
+    this.push = push;
     this.seed = (seed * 2654435761) >>> 0 || 1;
     this.st = {
       steer: 0, drive: 0, stall: 0, pop: false,
@@ -111,17 +146,43 @@ export class SurfBot {
     return this.seed / 4294967296;
   }
 
+  /* How wrong somebody is about something, -1 to 1 and mostly little; a good
+   * eye is less wrong. */
+  wrong() {
+    return ((this.rnd() + this.rnd() + this.rnd()) / 1.5 - 1) * Math.max(0, 1.05 - this.skill) ** 1.5 * Math.min(1, 2 * this.push);
+  }
+
   reset() {
     this.what = 'go';
     this.for = 0;
     this.goAt = -2.4 + 0.7 * this.rnd() * this.skill;
     this.flair = this.rnd();
-    this.sent = false;
-    this.puffed = false;
     this.wait = 0;
     this.bored = 0;
     this.was = -3;
     this.gain = 0;
+    /* what they have done on it, and what they are about to */
+    this.done = {};
+    this.move = 'carve';
+    this.sent = false;
+    /* how they are today, a little: nobody has the one ride in them */
+    this.mood = {};
+    for (const q of MOVES) {
+      this.mood[q] = 0.65 + 0.7 * this.rnd();
+    }
+    this.eye = 1 + this.wrong();
+    this.off = this.wrong();
+    this.dare = this.greed();
+    this.next = 1e3;
+    this.long = 0;
+    this.seen = 0;
+  }
+
+  /* How much further back in this barrel than can be got out of: as a rule no
+   * further, and now and then a lot. That is how somebody good falls, and
+   * somebody who has misread how much of it there is. */
+  greed() {
+    return (1 + GREED * 2 * this.push * this.rnd() ** 4) * (1 + 2 * Math.max(0, this.eye - 1.1));
   }
 
   /* How this wave is surfed. */
@@ -134,9 +195,79 @@ export class SurfBot {
   }
 
   to(what) {
+    if (what === 'tube') {
+      this.dare = this.greed();
+    }
     this.what = what;
     this.for = 0;
     this.flair = this.rnd();
+  }
+
+  /*
+   * WHAT IS COMING, down the line and as far as they can see: how far off the
+   * next of it that will throw is, and how much of that there is, which is a
+   * guess and theirs.
+   */
+  read(m) {
+    const B = m.brk;
+    const far = Math.min(SIGHT[0] + (SIGHT[1] - SIGHT[0]) * this.skill, B.zOut - m.z);
+    let d = STEP;
+    while (d < far && B.lineAt(m.k, m.z + d)[2] < 0.6) {
+      d += STEP;
+    }
+    this.next = d < far ? d : 1e3;
+    const from = d;
+    while (d < far && B.lineAt(m.k, m.z + d)[2] >= 0.6) {
+      d += STEP;
+    }
+    this.long = d < far ? (d - from) * this.eye : 1e3;
+  }
+
+  /*
+   * AT THE FOOT OF IT, WITH A WALL IN FRONT: what to do with it. A move wants
+   * the lip where it is good (a snap right under it, an air a moment before, a
+   * cutback with room to come round in), a panel wants another than the last,
+   * and they have what they would sooner do. The best of those is done.
+   */
+  choose(m, W, ph, pit) {
+    const { style, skill } = this;
+    const lead = ph + clamp(this.gain, -0.6, 0.6) * RISE;
+    const near = Math.exp(-(((lead + 0.4) / 0.6) ** 2));
+    const end = m.z > m.brk.zOut - W.last;
+    const last = end && !this.sent && skill > 0.5;
+    const good = {
+      snap: 0.25 + 0.9 * near,
+      carve: 0.75,
+      slide: skill > 0.45 ? 0.15 + near : 0,
+      round: lead < -0.75 ? 1.25 : 0.12,
+      air: skill > 0.4 && pit < 0.55 && m.rel > 12 ? 1.5 * Math.sqrt(W.jump) * (last ? 1.6 : 1) * Math.exp(-(((lead + 0.75) / 0.45) ** 2)) : 0,
+      run: pit < 0.4 && this.next > 24 && lead > -1.5 && !end ? W.run * 2.4 : 0,
+    };
+    let best = 'carve';
+    let most = 0;
+    for (const q of MOVES) {
+      const v = good[q] * style.likes[q] * this.mood[q] * STALE ** (this.done[q] || 0) * (0.75 + 0.5 * this.rnd()) * (CHANCY[q] ? 2 * this.push : 1);
+      if (v > most) {
+        most = v;
+        best = q;
+      }
+    }
+    this.done[best] = (this.done[best] || 0) + 1;
+    this.sent = this.sent || (best === 'air' && last);
+    return best;
+  }
+
+  /* The rail that points the board the way it is going over the water it will
+   * come down on, or with `way` -1 the other way round. */
+  along(m, way) {
+    const { S } = m;
+    const ax = way * (m.vx - m.brk.speed - S.q * S.tx);
+    const ay = way * (m.vy - S.q * S.ty - 3);
+    const az = way * m.vz;
+    const rx = m.fy * m.nz - m.fz * m.ny;
+    const ry = m.fz * m.nx - m.fx * m.nz;
+    const rz = m.fx * m.ny - m.fy * m.nx;
+    return clamp(1.5 * Math.atan2(ax * rx + ay * ry + az * rz, ax * m.fx + ay * m.fy + az * m.fz), -1, 1);
   }
 
   /* The sticks, for a model at sea time t. */
@@ -153,7 +284,7 @@ export class SurfBot {
     st.stall = 0;
     st.pop = false;
     if (m.state === 'tow') {
-      st.drive = m.ph > this.goAt + W.late ? 1 : 0;
+      st.drive = m.ph > this.goAt + W.late + style.late + 0.5 * Math.max(0, this.push - 0.5) ? 1 : 0;
       this.what = 'drop';
       this.for = 0;
       this.gain = 0;
@@ -163,60 +294,82 @@ export class SurfBot {
       return st;
     }
     if (m.state === 'air') {
-      /* a hand on the board while there is air under it */
-      st.pop = this.flair > 0.35 && this.flair < 0.85 && m.airMs > 160 && m.airLeft() > 0.36;
-      st.steer = this.spinTo && Math.abs(m.spun) < this.spinTo - 0.5 ? -1 : 0;
-      if (m.airMs < 100) {
-        this.over = this.flair > 0.8 && m.airLeft() > 1.05 && skill > 0.6;
+      /* What there is time for, which is known as they leave the lip: over
+       * once, round once, or a hand on the board and nothing else. Somebody
+       * with less of an eye for it goes for one there is not the time for. */
+      if (!this.up) {
+        this.up = true;
+        const left = m.airLeft() * (1 + 0.5 * this.wrong()) + 0.2 * (this.push - 0.5);
+        const try_ = this.what === 'air' && skill > 0.5;
+        this.over = try_ && this.flair > 0.7 && left > 1.15;
+        this.spinTo = try_ && !this.over && this.flair > 0.3 && left > 0.95 ? Math.PI : 0;
+        this.touch = 1 + 0.35 * this.wrong();
+        this.hold = left > 0.8 && !this.over && this.flair < 0.85;
+      }
+      st.pop = this.hold && m.airMs > 160 && m.airLeft() > (this.spinTo ? SPIN_AT : 0.36);
+      /* A board let go of half way round comes back to the way it is going, so
+       * it is thrown late, to be round as the water gets there, and from half
+       * way on it is steered: tail first down the hill it will land on. */
+      if (this.spinTo && m.airLeft() < SPIN_AT * this.touch) {
+        st.steer = Math.abs(m.spun) < 1.7 ? -1 : this.along(m, -1);
+      } else if (!this.spinTo && !this.hold && !this.over && m.airLeft() < 0.6) {
+        st.steer = this.along(m, 1);
       }
       if (this.over) {
-        /* over once, and the weight off it as the board comes round */
-        st.pop = false;
-        st.steer = 0;
-        st.stall = m.over < 5.9 ? 1 : 0;
+        /* and the weight off it as the board comes round */
+        st.stall = m.over < 6.285 ? 1 : 0;
+        st.steer = st.stall ? 0 : this.along(m, 1);
       }
       return st;
     }
+    this.up = false;
     if (m.state !== 'ride') {
       return st;
     }
     const pit = B.lineAt(m.k, m.z + 9)[2];
-    const far = B.lineAt(m.k, m.z + W.look)[2];
-    const { ph } = m;
+    this.seen -= dt;
+    if (this.seen <= 0) {
+      this.seen = 0.12;
+      this.read(m);
+    }
+    /* a barrel there is enough of to be worth it, to them */
+    const open = this.next < 12 && this.long > W.look * style.tube;
+    /* where the lip is, as they see it */
+    const ph = m.ph + OFF * this.off;
     const end = m.z > B.zOut - W.end;
     /* somewhere to be: how near the lip, for what it is doing */
     if (this.what === 'drop' && (m.high < 0.16 || this.for > W.drop)) {
       this.to('up');
     }
-    if (this.what !== 'tube' && this.what !== 'drop' && pit > 0.62 && far > 0.6 && ph > -1.8 && !end && this.bored <= 0) {
+    if (this.what !== 'tube' && this.what !== 'drop' && pit > 0.62 && open && ph > -style.sit && !end && this.bored <= 0) {
       this.to('tube');
     }
-    if ((this.what === 'up' || this.what === 'down') && pit > 0.62 && far > 0.6 && ph <= -1.8 && ph > -3.2 && m.high > 0.3 && !end) {
+    if ((this.what === 'up' || this.what === 'down') && pit > 0.62 && open && ph <= -style.sit && ph > -3.2 && m.high > 0.3 && !end) {
       /* a barrel behind it and not over it: turned back to, and not waited
        * for standing still */
       this.to('cut');
     }
-    if (this.what === 'tube' && (m.left < 9 || (far < 0.6 && m.tube === 0))) {
+    if (this.what === 'tube' && (m.left * this.eye < 9 || (!open && m.tube === 0))) {
       this.to('out');
     }
     /* a barrel that has not come is let go, and the face used, for a bit */
     this.bored -= dt;
     this.wait = this.what === 'tube' && m.tube === 0 ? this.wait + dt : 0;
-    if (this.wait > 7) {
+    if (this.wait > 7 && ph < -0.3) {
       this.bored = 5;
       this.to('down');
     }
-    if (this.what === 'run' && (pit > 0.45 || this.for > 6 || end)) {
+    if (this.what === 'run' && (pit > 0.45 || this.for > 4 + 7 * W.run * style.likes.run || end)) {
       this.to('away');
     }
-    if (this.what === 'away' && (ph < -0.45 || (this.for > 4 && ph < 0.25))) {
+    if (this.what === 'away' && (ph < -0.45 || (this.for > 1 && ph < 0.25))) {
       /* clear of it, and a turn is worth making */
       this.to('down');
     }
     if (this.what === 'out' && ph < 0.05) {
       this.to('down');
     }
-    if ((this.what === 'up' || this.what === 'down') && ph < W.turn + style.back && m.fz > 0) {
+    if ((this.what === 'up' || this.what === 'down') && ph < Math.max(W.turn, style.out) && m.fz > 0) {
       this.to('cut');
     }
     switch (this.what) {
@@ -225,10 +378,14 @@ export class SurfBot {
         st[W.drop < 1 ? 'stall' : 'drive'] = 1;
         break;
       case 'up': {
-        const top = ph > 0.05 ? 0.6 : 0.84 + 0.08 * skill + W.top + style.top;
-        st.steer = style.rail * m.trim(1.3 * style.aim, 0);
-        if (m.high > top - m.climb * (W.lead ? Math.min(0.045, W.lead / m.h) : 0.045)) {
-          this.to('down');
+        const top = ph > 0.05 ? 0.6 : TOPS[this.move] - 0.06 * (1 - skill) + W.top + style.top + 0.04 * (this.push - 0.5);
+        /* out in front they go up it steeper, which lets the wave come, and
+         * with it on them flatter, which is quicker along it */
+        const late = clamp((style.pock - ph - clamp(this.gain, -0.6, 0.6) * RISE) * TILT, -0.3, 0.55);
+        st.steer = style.rail * m.trim(1.3 * style.aim, late);
+        st.drive = late < -0.1 ? 1 : 0;
+        if (m.high > top - m.climb * (W.lead ? Math.min(0.045, 0.82 * W.lead / m.h) : 0.045)) {
+          this.to(this.move === 'round' ? 'cut' : 'down');
         }
         break;
       }
@@ -236,33 +393,39 @@ export class SurfBot {
         /* off the lip: up, crouched, and let go where it is steepest */
         st.steer = m.trim(1.6, 0.1);
         st.pop = m.high < 0.74;
-        this.spinTo = this.flair > 0.6 ? Math.PI : 0;
-        if (this.for > 1.8 || m.high > 0.8) {
+        if (this.for > 1.8 || m.high > 0.82) {
           this.to('down');
         }
         break;
       case 'down':
-        st.steer = m.trim(0.05, 0);
-        st.drive = ph > -1 ? 1 : 0.3;
+        /* the turn at the top is all of the rail or as much as they care for,
+         * and with the back foot down the tail goes. Down a mountain it is a
+         * line across it: straight down one is thirty metres a second at the
+         * foot, and nobody turns a board at that */
+        st.steer = m.trim(0.05, 0.3 * clamp((m.h - 17) / 5, 0, 1)) * (this.move === 'carve' && m.high > 0.5 ? 0.8 : 1);
+        st.drive = ph > 0 ? 1 : 0;
+        if (this.move === 'slide' && this.for < 0.8 && m.high > 0.5) {
+          st.steer = -1;
+          st.stall = m.lean < -0.35 ? 1 : 0;
+          st.drive = 0;
+        }
         /* down in a crouch, and out of it along the wave at the bottom,
          * and not on the way up, where letting go of one is a jump */
         st.pop = skill > 0.55 && ph > -1.1 && m.rel < 17 && m.high < 0.52 && m.climb < 3;
         if (m.high < style.foot || (this.for > 1.6 && m.high < style.foot + 0.15)) {
-          /* the last of the wave is there to be hit */
-          const last = m.z > B.zOut - W.last && !this.sent && skill > 0.5;
-          const jump = ph < -0.7 && pit < 0.5 && skill > 0.4 && (last || this.rnd() < W.jump * style.jump);
-          this.sent = this.sent || (jump && last);
-          /* one run and then a turn: running all the way is one thing done */
-          const run = !jump && !this.puffed && pit < 0.4 && far < 0.5 && ph > -2 && this.rnd() < W.run * style.run;
-          this.puffed = run;
           /* with the white water at its back there is no going up */
-          const shut = !jump && !run && ph > 0.25 && pit < 0.5;
-          this.to(jump ? 'air' : (run ? 'run' : (shut ? 'away' : 'up')));
+          if (ph > 0.25 && pit < 0.5) {
+            this.to('away');
+          } else {
+            this.off = this.wrong();
+            this.move = this.choose(m, W, ph, pit);
+            this.to(this.move === 'air' || this.move === 'run' ? this.move : 'up');
+          }
         }
         break;
       case 'cut':
         st.steer = -1;
-        if (m.fz < -0.35 || ph > -1.4) {
+        if (m.fz < -0.35 || ph > -0.6 || (this.for > 0.5 && m.high < 0.2)) {
           this.to('back');
         }
         break;
@@ -280,10 +443,11 @@ export class SurfBot {
          * lip is over them who has not seen it coming. (`safe` is what somebody
          * who has to be told gets out of, and the good ones dare a bit more:
          * kept to it, they sat in the mouth of a big barrel and a clock that
-         * looked at nothing got deeper.)
+         * looked at nothing got deeper. Where a spot is already surfed from far
+         * back there is little further to go, and nobody got out of it.)
          */
-        const deep = Math.min(0.7 + 0.65 * skill + W.deep + style.deep, m.safe * (0.9 + 0.35 * skill));
-        const at = ph + clamp(this.gain, -0.6, 0.6) * AHEAD;
+        const deep = Math.min(0.7 + 0.65 * skill + W.deep + style.deep * (W.deep > 0 ? 0.3 : 1) + 0.2 * (this.push - 0.5), m.safe * (0.9 + 0.35 * skill) * this.dare);
+        const at = m.ph + clamp(this.gain, -0.6, 0.6) * AHEAD;
         /* a small wave is waited for by all but stopping; a big one runs over
          * anybody who does */
         const big = B.size.h > 14;
@@ -293,6 +457,12 @@ export class SurfBot {
         st.stall = m.rel > (ph < -0.6 ? slow : least) ? clamp(want * (big ? 1.6 : 2), 0, 1) : 0;
         st.drive = clamp(-want * 3, 0, 1);
         st.steer = m.trim(ph > 0 ? 0.3 : 0.4, 0);
+        /* (come to it from the top of the wall, down first: slowing down up
+         * there is over the back of it with the barrel still to come) */
+        if (m.high > 0.72 && m.tube === 0) {
+          st.stall = 0;
+          st.steer = m.trim(0.1, 0);
+        }
         break;
       }
       case 'run': {

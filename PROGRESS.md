@@ -85860,3 +85860,10 @@ Checked: minigames-check ride, rideedges, surf without the change: one fail, "fr
 - At 1280x720 the third score bar stood under the buttons by 20 to 28 pixels in German and Russian. The results pack closer under 760 high, German's "Watch your film" and Russian's and its "Take on" are shorter.
 
 Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es and hi: nothing under the buttons. lint:i18n (7549 strings). Latency: none.
+
+## 2026-12-25: list fourteen, a film on a phone held upright
+
+- Every film's winding strip was about 30 pixels wide between the buttons on a 390 wide screen, too small to wind with. Under 480 wide it has a line of its own over the buttons.
+- Results at 1280x720 in German and Russian for the bikes, the surf, GT and a judged drift run: nothing under the buttons, nothing to mend.
+
+Checked: the film screen looked at at 390x844 after a driven battle. Latency: none.

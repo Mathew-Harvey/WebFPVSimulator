@@ -86566,6 +86566,12 @@ eight seconds at every help setting, and missed on Mount Banksia with no help at
 second the car slid once by 22 degrees, touched two cars and was past 125 km/h at 14 s: not the trap. So there it is asked
 whether it gets over 100 at all within 14 s, and the other three settings are asked what they were. It fails on the
 code before this on all three tracks tried, with the car held at 22, 23 and 33 km/h.
+
+Checked: check:gt on all nine tracks on the eleventh list's code (one miss, the one above), then its first race part again
+on all nine with the check as it now stands and the echo in; minigames-check gt, gtshots, gttouch, gtwheel, gtload, gtcup,
+gtsound and drift; together-shots gt; check:loud (before the merge of the release branch); ride-monkey 69 and 70;
+lint:preload; lint:i18n; a seeded race is the same as before, so the filmed ones stand. `npm run verify` not run: no change
+to the plant, the ABI or the build. Nobody has listened to the echo: it is measured, not heard.
 ## 2026-12-25: a new best is stamped onto its Mini games card
 
 - Beat your time, leave, and the card stamps it down as you watch. Only one that changed; nothing on the first look; off for reduced motion.

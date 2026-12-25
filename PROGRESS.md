@@ -86891,3 +86891,13 @@ games' results take a switch or a button.
 
 Checks: minigames-check --only=rideedges all passed with the fix, 9 failed without it.
 Latency: none, two assignments on the results page.
+
+## 2026-12-25, the downhill results on a phone, and drift's horn
+
+**Five buttons in one row on an upright phone.** Under "Ride again" the downhill's results kept five across, 53 px each,
+and in Russian the words ran out of them. Three across now, like the surf, GT and drift. Added to the ride check, which
+fails on the old style (every one of the five under 80 px) and passes now.
+
+**Horn**, the drift car's new key (the drift thread's `01189c80`), put in the nine languages ahead of its merge.
+
+Checks: minigames-check --only=ride all passed, lint:i18n ok. Latency: none.

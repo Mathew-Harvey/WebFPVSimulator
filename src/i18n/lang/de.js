@@ -2560,6 +2560,7 @@ export default {
 "lplsem": "Platz {0} oder besser holt den Pokal",
 "jzupr6": "Platz {0} oder besser holt den Pokal",
 "bf5qhb": "R Neustart, V Kamera, M und N Fahrhilfen, L Schaltung, G Ghost.",
+"b54uw0": "Hupe",
 "du2ecx": "V Kamera, C Blick zurück, R zurück auf die Strecke, M und N Fahrhilfen, G Ghost.",
 "13zhesg": "{0}, weniger",
 "crjad4": "{0}, mehr",

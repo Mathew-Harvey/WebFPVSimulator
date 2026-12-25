@@ -985,5 +985,38 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(lines.length > 6 && lines.flat().every((p) => p.every((v) => Math.abs(v) <= 60.01)), 'and it is laid out in bands that stop at its edge', `${lines.length} bands`);
 }
 
+/* what two tiles both have is one building, and what one tile has twice too */
+{
+  const make = (order) => {
+    const w = new World(-31.95, 115.86);
+    w.tall = () => 2;
+    w.face(0);
+    const [i, j] = w.tileAt(0, 0);
+    const sheet = (list) => ({ building: list.map(([h, ...ring]) => ({ id: 7, type: 3, tags: { render_height: h }, lines: [ring] })) });
+    const sq = (h, x0, y0, x1, y1) => [h, ...[[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [x / 4096, y / 4096])];
+    /* over the edge between the two: a house, a neighbour that shares its
+     * wall, a hall one tile has only a part of, and a great one both cut */
+    const left = sheet([sq(9, 4060, 100, 4110, 140), sq(9, 4060, 140, 4110, 180), sq(14, 4040, 300, 4160, 380), sq(20, 3900, 600, 4160, 700),
+      /* and in one tile: a tower in the corner of a hall, and a shed all in it */
+      sq(12, 1000, 1000, 1200, 1100), sq(60, 1000, 1000, 1060, 1060), sq(8, 1100, 1020, 1200, 1060)]);
+    const right = sheet([sq(20, -64, 600, 300, 700), sq(14, -56, 300, 90, 380), sq(9, -36, 140, 14, 180), sq(9, -36, 100, 14, 140)]);
+    const tiles = [[i, j, left], [i + 1, j, right]];
+    (order ? tiles : tiles.reverse()).forEach((t) => w.give(...t));
+    const near = (u, v, r) => {
+      const [x, y] = w.site(...w.flat(i, j, [[u / 4096, v / 4096]])[0]);
+      return w.mapped([x - r, y - r, x + r, y + r]);
+    };
+    return { edge: near(4085, 140, 40), hall: near(4100, 340, 60), great: near(4128, 650, 130), tower: near(1100, 1050, 70), unit: w.m / 4096 };
+  };
+  const [a, b] = [make(true), make(false)];
+  say(a.edge.length === 2 && new Set(a.edge.map((h) => h.id)).size === 2, 'a house on the edge of two tiles is drawn once, and so is the one next door');
+  say(a.hall.length === 1 && Math.abs(a.hall[0].area / a.unit ** 2 - 146 * 80) < 200, 'of a hall that one tile cuts short, the other tile\'s is drawn');
+  say(a.great.length === 1 && Math.abs(a.great[0].area / a.unit ** 2 - 496 * 100) < 600 && a.great[0].p.length === 4, 'a great one that both cut is joined on the edge', `${a.great.length} of ${a.great.map((g) => Math.round(g.area / a.unit ** 2))}`);
+  const same = (p, q) => JSON.stringify(p.map((h) => [h.id, h.p]).sort()) === JSON.stringify(q.map((h) => [h.id, h.p]).sort());
+  say(same(a.edge, b.edge) && same(a.hall, b.hall) && same(a.great, b.great), 'whichever of the tiles came first');
+  const [hall, tower] = [...a.tower].sort((p, q) => q.area - p.area);
+  say(a.tower.length === 2 && tower.h === 60 && tower.box[0] - hall.box[0] > 0.15 && hall.box[3] - tower.box[3] > 0.15, 'a tower stands just inside the wall it shares with its hall, and what is all in the hall is not drawn', `${a.tower.length}`);
+}
+
 console.log(failed ? `${failed} failed` : 'all pass');
 process.exit(failed ? 1 : 0);

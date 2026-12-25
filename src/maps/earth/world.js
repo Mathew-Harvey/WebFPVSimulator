@@ -47,6 +47,9 @@ const LEAFY = 5.5;
 /* A leaf of the world: the smallest square, and how many times it doubles. */
 export const LEAF = 120;
 export const LEVELS = 4;
+/* A tile's own measure, and how much it has over its edge. */
+const GRID = 4096;
+const MARGIN = 64;
 /* Houses nobody has mapped are settled a block at a time. */
 export const BLOCK = 480;
 /* A block of towers, by its bulk: measured, Lyon's houses are 3, Barcelona
@@ -69,6 +72,42 @@ const boxOf = (p) => {
 const meet = (p, q) => p[0] < q[2] && p[2] > q[0] && p[1] < q[3] && p[3] > q[1];
 const grown = (b, by) => [b[0] - by, b[1] - by, b[2] + by, b[3] + by];
 const holds = (b, x, y) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
+
+/*
+ * Which of some buildings a point is in, in the order they came: a function
+ * of (x, y). A city's tile has nine thousand of them and as many shops to
+ * put in one, and asking each of all of them took half a second a tile.
+ */
+const PLOT = 40;
+function under(list) {
+  const plots = new Map();
+  for (const b of list) {
+    const [x0, y0, x1, y1] = b.box.map((v) => Math.floor(v / PLOT));
+    for (let i = x0; i <= x1; i += 1) {
+      for (let j = y0; j <= y1; j += 1) {
+        const key = i * 65536 + j;
+        const had = plots.get(key);
+        if (had) {
+          had.push(b);
+        } else {
+          plots.set(key, [b]);
+        }
+      }
+    }
+  }
+  return (x, y) => (plots.get(Math.floor(x / PLOT) * 65536 + Math.floor(y / PLOT)) || []).filter((b) => holds(b.box, x, y) && inRing(b.p, x, y));
+}
+
+/* A ring drawn in by so much, its corners kept. */
+function within(p, by) {
+  return p.map((c, k) => {
+    const [a, b] = [p[(k + p.length - 1) % p.length], p[(k + 1) % p.length]];
+    const [l, m] = [Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, Math.hypot(b[0] - c[0], b[1] - c[1]) || 1];
+    const [u, v] = [[(a[1] - c[1]) / l, (c[0] - a[0]) / l], [(c[1] - b[1]) / m, (b[0] - c[0]) / m]];
+    const t = by / Math.max(0.5, 1 + u[0] * v[0] + u[1] * v[1]);
+    return [c[0] + (u[0] + v[0]) * t, c[1] + (u[1] + v[1]) * t];
+  });
+}
 
 /* The part of a ring inside a box (Sutherland, Hodgman). */
 export function clipTo(ring, b) {
@@ -321,7 +360,7 @@ export class World {
         continue;
       }
       drawn.add(p);
-      T.buildings.push({ id: `t${f.tags.id}`, p, holes: [], h: top, low: 0, tint: '', area, box, own: false, ...(roofs?.(l, `t${f.tags.id}`) || { top: '' }), ...said });
+      T.buildings.push({ id: `t${f.tags.id}`, p, holes: [], h: top, low: 0, tint: '', area, box, ...(roofs?.(l, `t${f.tags.id}`) || { top: '' }), ...said });
     }
     T.traced = true;
   }
@@ -368,6 +407,8 @@ export class World {
    * the least building round it, and one that is mapped part by part, a
    * cathedral, is left as it is drawn. */
   told(T, list) {
+    const at = list.length ? under(T.buildings) : null;
+    const gone = new Set();
     for (const f of list) {
       const use = f.type === 1 && f.lines[0] ? useOf(f.tags) : '';
       if (!use) {
@@ -377,11 +418,11 @@ export class World {
       if (!this.mine(T, x, y)) {
         continue;
       }
-      const round = T.buildings.filter((b) => holds(b.box, x, y) && inRing(b.p, x, y));
+      const round = at(x, y).filter((b) => !gone.has(b));
       if (use === 'fuel') {
         const b = round.length === 1 && round[0].area < 700 ? round[0] : null;
         if (b) {
-          T.buildings.splice(T.buildings.indexOf(b), 1);
+          gone.add(b);
         }
         if (b || !round.length) {
           T.pumps.push({ x, y, p: b ? b.p : null, area: b ? b.area : 0, box: b ? b.box : [x - 9, y - 9, x + 9, y + 9], name: `f${Math.round(x)}.${Math.round(y)}` });
@@ -394,6 +435,9 @@ export class World {
         /* a shop on a trading estate is a shop, and not a shed */
         b.work = undefined;
       }
+    }
+    if (gone.size) {
+      T.buildings = T.buildings.filter((b) => !gone.has(b));
     }
   }
 
@@ -433,20 +477,20 @@ export class World {
   give(i, j, layers) {
     const site = (p) => p.map(([e, n]) => this.site(e, n));
     const cm = (p) => p.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
-    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], squares: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [], pumps: [] };
+    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], squares: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [], pumps: [], brim: new Map(), over: [] };
     T.lush = layers.above?.green || null;
     T.land = layers.above?.land || null;
     /* how high the street stands, for who has no height: (lat, lon) to m */
     T.rise = layers.rise || null;
     const marks = marksOf(this);
-    (layers.building || []).forEach((f, k) => {
+    (layers.building || []).forEach((f) => {
       if (f.tags.hide_3d || f.type !== 3) {
         return;
       }
       const top = f.tags.render_height || 0;
       const low = f.tags.render_min_height || 0;
       let into = null;
-      f.lines.forEach((l, o) => {
+      f.lines.forEach((l) => {
         /* y runs down in a tile, so an outline is the one way round and a
          * courtyard the other */
         const p = this.flat(i, j, l);
@@ -471,7 +515,10 @@ export class World {
         if (ring.length > 2) {
           /* five metres to the digit is the tile's way of saying nobody
            * knows */
-          into = { id: `o${f.id || `${i}.${j}.${k}`}.${o}`, p: ring, holes: [], h: top === 5 && low <= 1.5 ? 0 : top, low: low > 1.5 ? low : 0, tint: f.tags.colour || '', area: -a / 2, box: boxOf(ring), own: !f.id };
+          const raw = this.corners(i, j, l);
+          const [x0, y0] = boxOf(raw);
+          into = { id: `o${x0}.${y0}.${Math.abs(area2(raw))}.${low}`, p: ring, holes: [], h: top === 5 && low <= 1.5 ? 0 : top, low: low > 1.5 ? low : 0, tint: f.tags.colour || '', area: -a / 2, box: boxOf(ring) };
+          this.brim(T, into, raw, `${low},${top}`);
           Object.assign(into, layers.above?.roof(l, into.id) || { top: '' });
           T.buildings.push(into);
         }
@@ -617,11 +664,12 @@ export class World {
    * as itself was given the tower's height: its own is not known.
    */
   stacked(T) {
+    const all = under(T.buildings);
     /* a drum drawn from the ground through the roof it stands on begins there */
     for (const b of T.buildings) {
       if (!b.low && b.h > 12 && b.p.length > 10 && b.area > 60 && b.area < 2000) {
         const [x, y] = [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2];
-        const o = T.buildings.find((c) => c.h > 3 && c.h < b.h - 3 && c.area > b.area * 1.5 && holds(c.box, x, y) && inRing(c.p, x, y));
+        const o = all(x, y).find((c) => c.h > 3 && c.h < b.h - 3 && c.area > b.area * 1.5);
         b.low = o && Math.abs(b.area / ((b.box[2] - b.box[0]) * (b.box[3] - b.box[1])) - 0.77) < 0.06 ? o.h : 0;
       }
     }
@@ -631,7 +679,7 @@ export class World {
     const on = (b, [x, y]) => holds(b.box, x, y) && inRing(b.p, x, y);
     for (const b of parts) {
       const at = mid(b);
-      const round = T.buildings.filter((o) => o !== b && o.h < b.h && on(o, at));
+      const round = all(...at).filter((o) => o !== b && o.h < b.h);
       const slender = b.area < 260 && b.h > 25;
       if (slender) {
         /* what the tile left out between two parts, or under them all: it
@@ -680,6 +728,57 @@ export class World {
       if (b.h > 30 && b.area > 600 && !b.low && thin.some((o) => o.h > b.h * 0.75 && o.area < b.area / 5 && on(b, mid(o)))) {
         b.h = 0;
       }
+    }
+    this.apart(T, all);
+  }
+
+  /*
+   * A tower and the hall it stands in are two outlines with one wall, or
+   * three, and what is drawn twice in one place flickers. The lesser of them
+   * stands a hand's breadth inside the other, which hides it. One that is
+   * all inside another, and no higher, is not there at all.
+   */
+  apart(T, all) {
+    const order = new Map(T.buildings.map((b, k) => [b, k]));
+    const steps = new Map();
+    const lost = new Set();
+    const shares = (b, c) => c !== b && (c.area > b.area || (c.area === b.area && order.get(c) < order.get(b))) && Math.min(b.h || 99, c.h || 99) - Math.max(b.low, c.low) > 1;
+    for (const b of [...T.buildings].sort((c, d) => d.area - c.area || order.get(c) - order.get(d))) {
+      if (Math.min(b.box[2] - b.box[0], b.box[3] - b.box[1]) < 3) {
+        continue;
+      }
+      let step = 0;
+      const inside = new Map();
+      let asked = 0;
+      for (let k = 0; k < b.p.length; k += 1) {
+        const [p, q] = [b.p[k], b.p[(k + 1) % b.p.length]];
+        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const [nx, ny] = [((p[1] - q[1]) / l) * 0.3, ((q[0] - p[0]) / l) * 0.3];
+        for (const t of l < 1.5 ? [] : [0.2, 0.5, 0.8]) {
+          const [mx, my] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+          asked += 1;
+          for (const c of all(mx + nx, my + ny)) {
+            if (shares(b, c)) {
+              inside.set(c, (inside.get(c) || 0) + 1);
+              if (!inRing(c.p, mx - nx, my - ny)) {
+                step = Math.max(step, (steps.get(c) || 0) + 1);
+              }
+            }
+          }
+        }
+      }
+      if (b.h && [...inside].some(([c, n]) => n === asked && c.h >= b.h && c.low <= b.low && !c.holes.length)) {
+        lost.add(b);
+      } else if (step) {
+        steps.set(b, step);
+      }
+    }
+    if (lost.size) {
+      T.buildings = T.buildings.filter((b) => !lost.has(b));
+    }
+    for (const [b, step] of steps) {
+      b.p = within(b.p, Math.min(6, step) * 0.2);
+      b.box = boxOf(b.p);
     }
   }
 
@@ -1058,19 +1157,140 @@ export class World {
     return 1 / Math.hypot(a, b, 1);
   }
 
-  /* The mapped buildings whose middle is in the box. One that two tiles
-   * hold is cut by the edge between them: the larger piece is it. */
+  /*
+   * A BUILDING ON THE EDGE OF A TILE. Each tile has what lies up to MARGIN
+   * over its edge, so a building there comes with two of them, or with four,
+   * and the number a tile gives it is only its place in a heap of a
+   * thousand: it says nothing of which it is. Taken for two, both were drawn
+   * in one place, each with its own windows, and flickered through each
+   * other. So a building is known by where its corners are, which both tiles
+   * have on the one grid, and that is its name and the seed of its looks too.
+   *
+   * The outline on the grid of the whole Earth.
+   */
+  corners(i, j, l) {
+    const at = ((i % this.n) + this.n) % this.n;
+    return l.map(([x, y]) => [at * GRID + Math.round(x * GRID), j * GRID + Math.round(y * GRID)]);
+  }
+
+  /* Notes a building near the edge by its walls. Two that share a wall run
+   * along it opposite ways, and one that is two runs the same way. `cut` is
+   * one that goes on past what this tile has of it. */
+  brim(T, b, raw, high) {
+    const at = [((T.i % this.n) + this.n) % this.n, T.j].map((v) => v * GRID);
+    const [x0, y0, x1, y1] = boxOf(raw).map((v, k) => v - at[k % 2]);
+    if (Math.min(x0, y0) >= MARGIN && Math.max(x1, y1) <= GRID - MARGIN) {
+      return;
+    }
+    const over = ([x, y], [u, v]) => [[x - at[0], u - at[0]], [y - at[1], v - at[1]]].some(([p, q]) => p === q && (p <= -MARGIN || p >= GRID + MARGIN));
+    b.walls = [];
+    b.corners = [];
+    raw.forEach((p, k) => {
+      const q = raw[(k + 1) % raw.length];
+      if (over(p, q)) {
+        b.cut = true;
+      } else if (p[0] !== q[0] || p[1] !== q[1]) {
+        const wall = `${p},${q},${high}`;
+        b.walls.push(wall);
+        T.brim.set(wall, b);
+      }
+      /* and by its corners, for one with no wall that is all there */
+      const o = raw[(k + raw.length - 1) % raw.length];
+      if (!over(p, q) && !over(o, p)) {
+        const corner = { key: `${p},${high}`, b, turns: [Math.atan2(p[1] - o[1], p[0] - o[0]), Math.atan2(q[1] - p[1], q[0] - p[0])] };
+        b.corners.push(corner);
+        T.brim.set(corner.key, [...(T.brim.get(corner.key) || []), corner]);
+      }
+    });
+    if (b.cut) {
+      b.raw = raw;
+      /* a long hall has no corner that both have: where it goes over the
+       * edge is what they share, to a digit of the grid or two */
+      b.over = [0, 1].flatMap((k) => [at[k], at[k] + GRID].map((edge) => {
+        const on = raw.flatMap((p, m) => {
+          const q = raw[(m + 1) % raw.length];
+          return p[k] < edge !== q[k] < edge ? [p[1 - k] + ((q[1 - k] - p[1 - k]) * (edge - p[k])) / (q[k] - p[k])] : [];
+        });
+        return on.length && { k, edge, on: on.sort((x, y) => x - y), high };
+      })).filter(Boolean);
+      T.over.push(b);
+    }
+  }
+
+  /* What a building near an edge is, of all that the tiles have of it: this
+   * one, null if another tile's is the one to draw, or the two halves of a
+   * great one, joined on the edge. */
+  whole(T, b) {
+    const others = new Map();
+    for (let k = 0; k < 9; k += 1) {
+      const o = k === 4 ? null : this.tiles.get(`${T.i + (k % 3) - 1},${T.j + Math.floor(k / 3) - 1}`);
+      const same = o && o.brim.size && (b.walls.map((w) => o.brim.get(w)).find(Boolean)
+        || b.corners.flatMap((c) => (o.brim.get(c.key) || []).filter((d) => c.turns.every((v, m) => Math.cos(v - d.turns[m]) > 0.94))).map((c) => c.b)[0]
+        || (b.cut && o.over.find((h) => h.over.some((p) => b.over.some((q) => p.k === q.k && p.edge === q.edge && p.high === q.high && p.on.length === q.on.length && p.on.every((v, m) => Math.abs(v - q.on[m]) < 3))))));
+      if (same) {
+        others.set(o, same);
+      }
+    }
+    if (!others.size) {
+      return b;
+    }
+    const mine = (t, h) => this.mine(t, (h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2);
+    /* the one that is all there, then the one whose tile it stands on, then
+     * the larger: the same whichever of them asks */
+    const first = ([t, h], [u, g]) => !h.cut - !g.cut || mine(t, h) - mine(u, g) || h.area - g.area || u.i - t.i || u.j - t.j;
+    const all = [[T, b], ...others];
+    const [t, best] = all.reduce((p, q) => (first(q, p) > 0 ? q : p));
+    if (best.cut && all.length === 2) {
+      const [[u, other]] = all.filter(([o]) => o !== t);
+      if (best.half !== other) {
+        best.half = other;
+        best.joined = this.join(t, best, u, other);
+      }
+      if (best.joined) {
+        return best.joined;
+      }
+    }
+    return best === b ? b : null;
+  }
+
+  /* Two halves of one building made one, if the edge between their tiles
+   * crosses it once. */
+  join(T, a, O, b) {
+    const k = T.j === O.j ? 0 : 1;
+    if (T.i !== O.i && T.j !== O.j) {
+      return null;
+    }
+    const n = this.n * GRID;
+    const seam = (k ? Math.max(T.j, O.j) : ((Math.max(T.i, O.i) % this.n) + this.n) % this.n) * GRID;
+    const up = (k ? T.j < O.j : T.i < O.i) ? 1 : -1;
+    const side = (raw, s) => {
+      const p = clipTo(raw, k ? [-1, s > 0 ? -1 : seam, n * 2, s > 0 ? seam : n * 2] : [s > 0 ? -1 : seam, -1, s > 0 ? seam : n * 2, n * 2]);
+      const on = p.flatMap((c, m) => (c[k] === seam && p[(m + 1) % p.length][k] === seam ? [m] : []));
+      /* from the seam round to the seam again */
+      return on.length === 1 && p.filter((c) => c[k] === seam).length === 2 ? [...p.slice(on[0] + 1), ...p.slice(0, on[0] + 1)] : null;
+    };
+    const [p, q] = [side(a.raw, up), side(b.raw, -up)];
+    if (!p || !q) {
+      return null;
+    }
+    const ring = [...p, ...q.slice(1, -1)].map(([x, y]) => [x / GRID - T.i, y / GRID - T.j]);
+    const flat = this.flat(T.i, T.j, ring).reverse();
+    const line = tidy(flat.map((c) => this.site(...c)).map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]));
+    const area = area2(line) / 2;
+    return area > a.area && line.length > 2 ? { ...a, p: line, area, box: boxOf(line), holes: [...a.holes, ...b.holes.filter((h) => !a.holes.some((g) => inRing(g, ...h[0]) || inRing(h, ...g[0])))] } : null;
+  }
+
+  /* The mapped buildings whose middle is in the box. */
   mapped(box, slack = 0) {
     const seen = new Map();
     const round = grown(box, 60);
     for (const [i, j] of this.tilesOf(round)) {
       const T = this.tiles.get(`${i},${j}`);
-      for (const b of T ? T.buildings : []) {
-        if (!meet(b.box, round) || (b.own && !this.mine(T, (b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2))) {
-          continue;
-        }
-        const was = seen.get(b.id);
-        if (!was || b.area > was.area) {
+      for (const one of T ? T.buildings : []) {
+        const b = meet(one.box, round) && (one.walls ? this.whole(T, one) : one);
+        const was = b && seen.get(b.id);
+        /* one outline drawn twice in one tile is as high as the higher */
+        if (b && (!was || b.area > was.area || (b.area === was.area && b.h > was.h))) {
           seen.set(b.id, b);
         }
       }

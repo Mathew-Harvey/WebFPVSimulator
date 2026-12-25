@@ -80461,3 +80461,23 @@ rainforest, the primids the red sea , hawaii".
 - Not mended: a wall the sun meets a little squarer still has stepped edges to a long shadow (the Giralda in Seville, from near).
 - Seen in Halifax, Seville, York and Osaka on High, Halifax on Low.
 - check:live, check:earth, lint:boot, lint:preload pass. None of them can see a shadow. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:31 AM (Perth): every building once
+
+- Seen in Osaka: walls in two colours flickering through each other. The map comes in tiles that each have a strip of the next,
+  and a building in the strip was told apart by the number the tile gave it, which is only its place in a heap of a thousand.
+  So it was built twice, in two colours, with twice the triangles: 112 of 1211 near the start in Osaka, 35 of 307 in Perth.
+  And two that had one number by chance lost one of them. Now a building is known by its corners on the grid all tiles share
+  (`corners`, `brim`, `whole`, world.js), and one so long that both tiles cut it is joined on the edge (`join`).
+- Its name was also the seed of its looks, and changed with each week's map. A house now keeps its colours from week to week.
+  All buildings have been dealt new ones by this.
+- A tower and the hall it stands in share a wall: the lesser stands 20 cm inside, and what is all inside another and no higher
+  is not built (`apart`). Walls in one plane near the start, before and after: Osaka 60,791 to 0 square metres, New York 114,608
+  to 2,483, Soho 38,945 to 0, Perth 37,031 to 0.
+- Reading a tile asked every building about every shop. It asks those on the plot (`under`): four tiles of Osaka 1.8 to 0.9 s, of
+  Midtown 1.4 to 1.05 s, with the new work in it, in the worker.
+- Went wrong: walls that both tiles have were not enough to know a great hall by, then corners were not either. The last word is
+  where it crosses the edge.
+- Flown on Low by the rig over Midtown and Osaka, old and new at once: no holes, nothing starved, ticks at the 99th the same.
+- The shadow rule of 6:20 is a little narrower (0.32 to 0.36), so a wall at 65 degrees keeps its neighbour's shadow.
+- check:live (five new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

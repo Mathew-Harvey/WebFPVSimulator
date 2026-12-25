@@ -176,7 +176,7 @@ function groundUninked(look, post) {
      * which this game has none of. Such a wall is in the sun, and that is all. */
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
       /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( directionalShadowMap[^;]*\)) : 1\.0;/,
-      'directLight.color *= ( directLight.visible && receiveShadow ) ? mix( 1.0, $1, smoothstep( 0.4, 0.44, dot( geometryNormal, directLight.direction ) ) ) : 1.0;',
+      'directLight.color *= ( directLight.visible && receiveShadow ) ? mix( 1.0, $1, smoothstep( 0.32, 0.36, dot( geometryNormal, directLight.direction ) ) ) : 1.0;',
     ));
     shader.vertexShader = shader.vertexShader
       .replace('attribute vec3 sfTint;', 'attribute vec4 sfTint;\nvarying float vLand;')

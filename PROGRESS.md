@@ -85541,3 +85541,42 @@ shot down at the ground: the question was what is between, not how near.
 Latency: none. Nothing between a hand and the picture is touched, no draw is
 added, and the search for a lens is made as the film is cut. By reading, not
 timed.
+
+## 2026-12-25, the bikes, round 6 of Christmas Day: hands off, a foot off, and the ground in the pad
+
+Mat: "keep generating improvement lists and doing them".
+
+- **Something to do with a long jump.** Hop pressed again in the air, and held,
+  takes both hands off the bars, or a foot off its pedal if the bike is being
+  whipped. Let go of it and they come back. It pays by how long it was held,
+  less than a flip and with one. Assisted puts them back in time; on Manual a
+  landing without is a wobble and pays nothing. A press too near the ground is
+  the next hop being thought of and does nothing, and so does a button held
+  since before the lip. There is a card for it in the lesson, after the pump,
+  and a tip while the hill loads.
+- **What it is worth**, 13 to 17 jumps of it: 3.8 s at Sakamichi and 2.0 s at
+  Edelweiss off a run with nothing else in it, where flips are 4.8 s and 3.8 s.
+  No medal is won by it that flips did not win, so the times stay.
+- **The filmed riders do it too**, a foot off on the two jumps two of them whip
+  the furthest, no hands off the last big jump every other run of some others.
+  It is worked out from the recordings, which are as they were.
+- **The ground is felt in a pad that can shake**: stones and stairs by how
+  rough they are and how fast they go by, the brakes, a tyre that let go. None
+  in the air. It is the surf's way of doing it: about eight a second, off with
+  the same Shake setting, and landings are felt over it.
+- "Hop" in Russian was the word for a slide in a playground. It is a jump now.
+
+What went wrong: with the trick held to the ground the assist brought the bike
+straight before the hands, so a foot was paid as no hands: it is settled now
+when it begins. The loading check ran out of time at Edelweiss, twice, once
+alone: nine hundred frames at four a second is all of its four minutes on this
+machine. It draws one step in 24 now and not one in 12, and the time it is let
+have is the same. The bike's script was timed for something to take out and
+there was nothing: the whole of a run's own code is 0.1 ms a frame here.
+
+Known and left: a friend in a room does not see the hand come off, as what is
+sent of a bike is where it is and how it is turned.
+
+Latency: with no pad nothing. With a pad that shakes, one more ask of the
+browser about eight times a second, as the surf and the drift do, none of it
+between a hand and the picture. No draw is added. Timed as script only.

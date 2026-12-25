@@ -275,6 +275,8 @@ const unread = () => ({ rows: [], read: false, reading: false, why: '' });
 const SPLIT_LINES = 6;
 /* How long a radio's stick is held forward to press what is picked, ms. */
 const PRESS_MS = 450;
+/* one asking of the pad to shake with the ground */
+const BUZZ_MS = 120;
 /* The first runs are told more, by hand where to brake: this many, and how
  * much too fast is too fast, m/s. */
 const TAUGHT = 3;
@@ -1443,11 +1445,13 @@ export class Ride {
       st.hop = false;
       this.held = true;
       st.flip = 0;
+      st.trick = false;
       /* and what is pressed on it is not a press for the hill after it */
       H.take();
       return st;
     }
     st.flip = st.brake;
+    st.trick = st.hop;
     /* a restart held on the pedal waits for the foot to come up first, so
      * a rider who finished pedalling does not drop straight back in */
     if (this.held) {
@@ -1712,6 +1716,9 @@ export class Ride {
     this.place(m.distance + m.v * this.acc);
     this.race();
     this.lens(dt, paused);
+    if (!paused) {
+      this.buzz();
+    }
     if (this.sound) {
       this.sound.frame(dt, this.heard(false, dt), paused);
     }
@@ -1737,7 +1744,7 @@ export class Ride {
     if (!last || this.runMs - last.t >= this.takeMs) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
+        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, stunt: p.stunt || 0, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
       });
     }
   }
@@ -1914,6 +1921,32 @@ export class Ride {
   rumble(strong, weak, ms) {
     if (!this.keyHands) {
       this.hands.rumble(strong, weak, ms);
+    }
+  }
+
+  /*
+   * THE GROUND, in the hands: stones, roots and stairs by how rough it is and
+   * how fast it goes by, more of it as the springs are pushed in, the brakes
+   * dragging, and a tyre that has let go. No two stones are the same size. It
+   * is quiet, so that a landing is felt over it, there is none of it in the
+   * air, which is how a jump is felt, and it waits for whatever was asked for
+   * last to be over: ten a second at the most, and none without a pad.
+   */
+  buzz() {
+    const H = this.hands;
+    const m = this.model;
+    if (this.keyHands || !H.live || !H.calm || this.state !== 'run' || m.air || m.down > 0) {
+      return;
+    }
+    const fast = Math.min(1, m.v / 13);
+    const P = this.bikes.springsOf(this.k);
+    const stone = 0.55 + 0.45 * Math.sin(m.s * 2.3) * Math.sin(m.s * 0.71);
+    const rough = surfaceOf(this.course, legAt(this.course, m.s), m.onRamp(m.s), m.s).rough * fast * stone;
+    const slip = Math.min(1, m.slip || 0) * Math.min(1, m.v / 5);
+    const weak = 0.34 * rough + 0.3 * slip + 0.1 * (m.braking || 0) * fast + (m.scrape > 0 ? 0.25 : 0);
+    const strong = rough > 0.25 ? 0.24 * rough * (0.6 + 4 * Math.max(0, P.fork)) : 0;
+    if (strong + weak > 0.03) {
+      H.rumble(Math.min(0.6, strong), Math.min(0.6, weak), BUZZ_MS);
     }
   }
 
@@ -3132,6 +3165,7 @@ export class Ride {
     p.steer = mix('steer');
     p.air = a.air;
     p.tuck = mix('tuck');
+    p.stunt = a.stunt * b.stunt < 0 ? 0 : mix('stunt');
     p.s = s;
     p.d = d;
     p.v = mix('v');

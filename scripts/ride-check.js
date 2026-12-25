@@ -83,6 +83,9 @@ function run(id, mode, hands = null, skill = 0.8) {
     if (m.event === 'crash') {
       out.crashes.push(`${m.why} at ${m.s.toFixed(0)}`);
     }
+    if (m.event === 'wobble' && m.why === 'Not back on yet') {
+      out.wobbles = (out.wobbles || 0) + 1;
+    }
     for (const q of m.tricks) {
       out.tricks.push(q.name);
     }
@@ -183,6 +186,27 @@ for (const id of HILLS_ASKED) {
     st.flip = st.brake;
   });
   check('a brake held off a lip is not a flip', !drag.crashes.some((w) => /rotated/.test(w)) && !drag.tricks.includes('Backflip'), drag.crashes.join(', '));
+
+  /* HANDS OFF, AND A FOOT: held in the air, afresh, by a person */
+  const off = (m, st) => {
+    st.trick = m.air && m.airMs > 60;
+  };
+  const free = run(id, 'assist', off);
+  const nf = free.tricks.filter((q) => q === 'No hander').length;
+  check('hands off is a trick on Assisted, and they are back on by the ground', free.crashes.length === 0 && free.m.falls === 0 && nf >= (c.open ? 1 : 3) && !free.wobbles, `${nf} of them, ${free.wobbles || 0} wobbles`);
+  const foot = run(id, 'assist', (m, st) => {
+    off(m, st);
+    st.whip = m.air && m.airMs < 500 ? 0.8 : 0;
+    st.trick = st.trick && m.airMs > 160;
+  });
+  check('and with the bike sideways it is a foot', foot.tricks.includes('One footer'), `${foot.tricks.filter((q) => q === 'One footer').length}`);
+  const never = run(id, 'manual', off);
+  check('by hand, never let go, it is a wobble and pays nothing', never.wobbles > 0 && !never.crashes.some((w) => /back on/.test(w)) && !never.tricks.includes('No hander'), `${never.wobbles} wobbles`);
+  const still = run(id, 'assist', (m, st) => {
+    st.trick = true;
+    st.hop = m.air ? st.hop : false;
+  });
+  check('and a button held since before the lip does nothing', !still.tricks.includes('No hander') && still.ms === plain.assist.ms, `${still.ms} and ${plain.assist.ms}`);
 
   /* STYLE IS SPEED */
   check('a run with flips in it is a faster one', flips.ms < plain.assist.ms, `${((plain.assist.ms - flips.ms) / 1000).toFixed(2)} s`);

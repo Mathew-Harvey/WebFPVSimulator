@@ -309,6 +309,26 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
         }
       }
     }
+    /* what they do for the camera: a whole trick or none, and back on it
+     * before the ground is there */
+    const pic = {};
+    let [hands, feet, unready, hurt] = [0, 0, 0, 0];
+    R.runs.forEach((r, i) => {
+      for (const [t0, t1] of r.air) {
+        let most = 0;
+        for (let t = t0 + 10; t < t1; t += 40) {
+          R.ride({ on: true, run: i, t }, pic);
+          most = Math.abs(pic.stunt) > Math.abs(most) ? pic.stunt : most;
+          unready += t > t1 - 120 && pic.stunt !== 0 ? 1 : 0;
+        }
+        R.ride({ on: true, run: i, t: t1 + 30 }, pic);
+        unready += pic.stunt !== 0 ? 1 : 0;
+        hands += most > 0.9 ? 1 : 0;
+        feet += most < -0.9 ? 1 : 0;
+        hurt += most !== 0 && r.falls.some((f) => f[0] > t0 && f[0] < t1 + 500) ? 1 : 0;
+      }
+    });
+    check('a few of the jumps are for the camera, and nobody lands with a hand off', feet >= 4 && feet <= 8 && hands <= 5 && unready === 0 && hurt === 0, `${hands} with no hands, ${feet} with a foot out`);
     check('no two riders ride alike, and nobody the same run twice', near > 0.16 && own > 0.07, `${near.toFixed(2)} and ${own.toFixed(2)}`);
   }
   /* AND SOLID: the box the craft meets is where the bike is drawn */

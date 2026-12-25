@@ -2486,6 +2486,8 @@ export default {
 "j4dpzi": "sobre el agua",
 "15petx9": "Necesitaba {0} y fue a por todas",
 "jds4qw": "¿Viste esa?",
+"fnvpjy": "Vale más en el Pocket",
+"shc81g": "Algo nuevo vale más",
 "1a2w6oh": "Empezó la ola",
 "31k1eh": "Una ola más. Solo una",
 "sb6g57": "¡Una más!",

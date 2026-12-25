@@ -3902,6 +3902,9 @@ async function sceneSurf() {
     await ev("const p = window.__pad; p.buttons[7].value = 1; p.buttons[7].pressed = true; p.axes[0] = 0.9; p.timestamp += 1; return 1;");
     check('the right trigger lets go of the rope, and the left stick steers', await until(`${R} return r.model.state === 'ride' && r.sticks.steer > 0.6 && r.sticks.drive > 0.9 && !r.sticks.pop;`, 30000));
     check('and the card says it in the pad\'s words', await ev(`${R} return r.hand('go') === 'RT' && r.hand('crouch') === 'A';`));
+    /* a turn that was worth next to nothing says why, on the meter too */
+    const why = JSON.parse(await ev(`${R} r.whyAt = -99; r.scored([{ kind: 'turn', name: 'Carve', pts: 0.15, ph: -2, part: 0, at: r.model.ride, secs: 0 }]); const said = [r.flash, r.gain]; let lit = false; for (let i = 0; i < 12 && !lit; i += 1) { await new Promise((k) => requestAnimationFrame(k)); lit = Boolean(document.querySelector('.surf-meter.is-told')); } said.push(lit, r.state, r.model.state, r.flash, Math.round(r.flashMs)); return JSON.stringify(said);`));
+    check('a turn out on the shoulder says where it is worth more', why.slice(0, 3).join() === 'Carve!,Worth more in the pocket,true', why.join());
     await ev("const p = window.__pad; p.buttons[7].value = 0; p.buttons[7].pressed = false; p.axes[0] = 0; p.timestamp += 1; return 1;");
     const cam = await ev(`${R} return r.camMode;`);
     await hit(5);

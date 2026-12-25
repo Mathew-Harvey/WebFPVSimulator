@@ -320,6 +320,8 @@ const SHUTS = 2.35;
 /* Where the wave only crumbles: from where being chased is paid for, and where
  * the white water has them. */
 const RUN_FROM = -0.1;
+/* Out past this is the shoulder: the meter says so, and so does a turn on it. */
+const SHOULDER = -1.2;
 const CATCHES = 0.5;
 /* A key held since before the wave is a key pressed after this long, s. */
 const MEANT_S = 1.5;
@@ -547,9 +549,9 @@ export class Surf {
      * in front of the white water they are. Said to be a barrel, it was where
      * they were caught. */
     for (const [w, from, to, cls] of [
-      ['Shoulder', METER_FROM, -1.2, 'is-a'],
-      ['Pocket', -1.2, 0.35, 'is-b is-pit'], ['Barrel', 0.35, SHUTS, 'is-c is-pit'], ['Shut', SHUTS, METER_TO, 'is-d is-pit'],
-      ['Pocket', -1.2, RUN_FROM, 'is-b is-soft'], ['', RUN_FROM, CATCHES, 'is-c is-soft'], ['White water', CATCHES, METER_TO, 'is-d is-soft'],
+      ['Shoulder', METER_FROM, SHOULDER, 'is-a'],
+      ['Pocket', SHOULDER, 0.35, 'is-b is-pit'], ['Barrel', 0.35, SHUTS, 'is-c is-pit'], ['Shut', SHUTS, METER_TO, 'is-d is-pit'],
+      ['Pocket', SHOULDER, RUN_FROM, 'is-b is-soft'], ['', RUN_FROM, CATCHES, 'is-c is-soft'], ['White water', CATCHES, METER_TO, 'is-d is-soft'],
     ]) {
       const part = el('span', cls, w);
       part.style.width = share(from, to);
@@ -799,6 +801,7 @@ export class Surf {
     this.flash = text;
     this.flashMs = ms;
     this.gain = gain;
+    this.pit = false;
   }
 
   /* ---------------------------------------------------------------- */
@@ -2652,6 +2655,7 @@ export class Surf {
   scored(list) {
     let top = null;
     let plus = 0;
+    let out = false;
     for (const q of list) {
       const row = this.card.add(q);
       if (row.kind === 'turn' || row.kind === 'air') {
@@ -2671,6 +2675,7 @@ export class Surf {
       plus += row.plus;
       if (!top || row.plus > top.plus) {
         top = row;
+        out = q.ph < SHOULDER;
       }
     }
     if (!this.filled && this.card.full >= 1) {
@@ -2679,6 +2684,21 @@ export class Surf {
       if (this.state === 'ride' && this.model.state !== 'out') {
         this.say(tr('In the flow!'), 1100, tr('Every move is worth more'));
         this.cheers(true);
+        return;
+      }
+    }
+    /*
+     * A good turn that was worth next to nothing, and why: a whole wave can be
+     * carved out on the shoulder, turn after turn, for a mark and a half, and
+     * all it said was the name of them, or not even that. The place is one of
+     * those on the meter, which shows it for as long as this is up.
+     */
+    if (top && top.kind === 'turn' && plus < 0.15 && !(Math.abs(this.t - this.whyAt) < 8)) {
+      const why = out ? tr('Worth more in the pocket') : (top.whole > 2.5 * top.plus ? tr('Something new is worth more') : '');
+      if (why) {
+        this.whyAt = this.t;
+        this.say(trf('{0}!', moveOf(top.name)), 1600, why);
+        this.pit = out;
         return;
       }
     }
@@ -3734,6 +3754,7 @@ export class Surf {
       this.soft = m.tube > 0 ? false : (this.soft ? pit < 0.55 : pit < 0.35);
     }
     flag('soft', H.meter, 'is-soft', Boolean(this.soft));
+    flag('told', H.meter, 'is-told', Boolean(this.pit) && this.flashMs > 0);
     flag('now', H.meter, 'is-now', m.tube > 0 ? m.ph >= SHUTS - 0.5 || m.due > 0.3 : m.ph >= (this.soft ? 0.4 : 0.25));
     /* the white water that wipes one wave off and the next one on */
     /* sitting out the back in a room, the wave is still to come: the sea is

@@ -2486,6 +2486,8 @@ export default {
 "j4dpzi": "über dem Wasser",
 "15petx9": "Brauchte {0} und ging aufs Ganze",
 "jds4qw": "Hast du die gesehen?",
+"fnvpjy": "In der Pocket zählt es mehr",
+"shc81g": "Etwas Neues zählt mehr",
 "1a2w6oh": "Die Welle hat angefangen",
 "31k1eh": "Noch eine Welle. Nur eine",
 "sb6g57": "Noch einer!",

@@ -2377,9 +2377,9 @@ async function sceneRideWords() {
   }
 }
 
-/* The first lesson's card in the drift, GT and surf games, on phones both ways up: every move of it, in all ten languages, with
+/* The first lesson's card in the drift, GT and surf games, on phones and tablets both ways up: every move of it, in all ten languages, with
  * the game's own buttons beside it. Long German and French words ran out of it, over Restart, and took Skip under Restart. */
-const PHONES = [[640, 360], [667, 375], [844, 390], [375, 667], [390, 844]];
+const PHONES = [[640, 360], [667, 375], [844, 390], [375, 667], [390, 844], [768, 1024], [1024, 768]];
 /* every word of the card inside it, Skip to be hit and on no word or dot, and no button under the card */
 const CARD_FITS = `const card = [...document.querySelectorAll('.surf-learn')].find((c) => !c.hidden && c.getBoundingClientRect().width); if (!card) return 'no card';
   const b = card.getBoundingClientRect(); const bad = [];
@@ -2390,13 +2390,13 @@ const CARD_FITS = `const card = [...document.querySelectorAll('.surf-learn')].fi
   const skip = card.querySelector('.surf-skip'); const k = skip.getBoundingClientRect(); const hit = document.elementFromPoint(k.left + k.width / 2, k.top + k.height / 2);
   if (hit !== skip) bad.push('Skip is under ' + (hit && (hit.className || hit.tagName)));
   const t = rects(skip)[0]; for (const e of parts.filter((q) => q !== skip)) if ((e.matches('.surf-dots i, .surf-ring b') ? [e.getBoundingClientRect()] : rects(e)).some((q) => over(t, q, 2))) { bad.push('Skip on ' + (e.className || 'the dots')); break; }
-  for (const e of document.querySelectorAll('.dr-t-again, .dr-t-cam, .gt-t-back, .gt-t-cam, .ride-t-again, .ride-t-cam, .touch-pause')) { const q = e.getBoundingClientRect(); if (q.width && over(b, q, 2)) bad.push('the card on ' + e.className); }
+  for (const e of document.querySelectorAll('.dr-t-again, .dr-t-cam, .gt-t-back, .gt-t-cam, .ride-t-again, .ride-t-cam, .touch-pause, .ac')) { const q = e.getBoundingClientRect(); if (q.width && over(b, q, 2)) bad.push('the card on ' + e.className); }
   if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1) bad.push('off the screen');
   return bad.join(', ');`;
 
 async function sceneCardWords() {
   for (const [game, map] of [['drift', 'drift'], ['gt', 'gtring'], ['surf', 'surf']]) {
-    console.log(`cardwords: the ${game} lesson's card on phones, in ten languages`);
+    console.log(`cardwords: the ${game} lesson's card on phones and tablets, in ten languages`);
     const page = await openPage({ root: ROOT, width: 667, height: 375, touch: true, url: `/index.html?map=${map}&fly=1&unlock=1&edition=steam&lang=fr` });
     const { ev, until } = asks(page);
     try {

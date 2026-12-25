@@ -175,9 +175,9 @@ export function racePage(G, back) {
   const was = { ...G.reel };
   /* one of them: put there, a second of what the tyres made of it played
    * unseen, a lens for it, and the frame that is drawn next */
-  G.still = null;
+  G.shooting = null;
   const snapped = () => {
-    const { k, done } = G.still;
+    const { k, done } = G.shooting;
     const { k: them } = looks[k];
     const t = Math.min(looks[k].t, G.log.ms - 60);
     const r = G.reel;
@@ -198,7 +198,7 @@ export function racePage(G, back) {
     G.fov = fov;
     G.useQuat = false;
     r.rate = 0;
-    G.still = null;
+    G.shooting = null;
     /* it is drawn when this frame's work is done, and still there after it */
     queueMicrotask(() => {
       const from = G.env.canvas;
@@ -217,12 +217,12 @@ export function racePage(G, back) {
   };
   return openPage(G.env.root || G.hud.root, {
     take: (k) => new Promise((done) => {
-      G.still = { k, done, snapped };
+      G.shooting = { k, done, snapped };
     }),
     words,
     file: `webfpv-${G.R.id}-p${place}`,
     back: () => {
-      G.still = null;
+      G.shooting = null;
       if (G.reel) {
         Object.assign(G.reel, was, { i: 0 });
         G.fx.clear();

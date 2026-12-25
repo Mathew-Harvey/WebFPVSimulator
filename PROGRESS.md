@@ -85116,3 +85116,13 @@ and English, by pad and keys: page, balloon, Save and Back right. Mended: on a
 phone on its side the fifth button beside them squeezed Film it onto two lines
 (German "Filmen" cut); it now keeps its word's width. Seen headless at 844x390
 in both. Latency: none (CSS).
+
+## 2026-12-25 04:00Z: GT's page walked; a freeze and cut buttons mended (menus)
+
+GT kept the manga page's still and the car's stood-still clock in one name,
+`still`. A results page reached with the clock set (a finish forced, or a room's
+table while your car stands) called a number as a function on every frame of the
+film and the game stopped. The page's one is `shooting` now. The forced finish
+in the probe threw before and ran after. Phone upright: GT's five result buttons
+three and two, as drift's (German was cut at both ends). Seen headless at
+390x844 in German and English. Latency: none.

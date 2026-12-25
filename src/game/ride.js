@@ -83,7 +83,7 @@ export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
 /* Whether somebody stood at q has their head, or the hands over it, between a
  * lens and what it looks at, or is so near the lens as to fill it. */
-function inWay(lens, to, q) {
+export function inWay(lens, to, q) {
   const dx = to[0] - lens[0];
   const dz = to[2] - lens[2];
   const l2 = dx * dx + dz * dz || 1;
@@ -98,7 +98,7 @@ function inWay(lens, to, q) {
  * own lines, their feet, and a banner is a metre high. The solids there are
  * two rails, which hide nothing, so a lens set down low behind one had a
  * helmet going along the top of a sheet for its picture. */
-function behindBanner(lens, to, runs) {
+export function behindBanner(lens, to, runs) {
   const [ax, az] = [lens[0], lens[2]];
   const [dx, dz] = [to[0] - ax, to[2] - az];
   for (const pts of runs) {
@@ -215,6 +215,10 @@ const SHOULDERS = [0.27, -0.46, 0.06];
 const FOV_FAST = 9;
 /* how far to the side of a rider who has come off the lens stays, m */
 const FALL_BESIDE = 2.8;
+/* How badly each thing between it and them hides them: a wall, a banner or a
+ * gate's leg, somebody watching. */
+const FALL_HID = [40, 14, 9];
+const FALL_ROUND = Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)]);
 const FOV_CHASE = 68;
 /* a little nearer to somebody who is down: they lie flat, and at the wide end
  * they were a smudge in the grass */
@@ -2427,6 +2431,8 @@ export class Ride {
       this.fallAt = [x, y, z];
       this.fallFov = this.fov;
       this.pull = 1;
+      this.fallFrom = null;
+      L.fallAsk = 0;
       /* the side with more room beside it */
       const open = (s) => (this.env.clear ? [0, 5, 10].filter((d) => this.env.clear([x + p.hx * (d - 2.6) - p.hz * 1.7 * s, y + 1.5, z + p.hz * (d - 2.6) + p.hx * 1.7 * s], [x + p.hx * d, y + 1.2, z + p.hz * d])).length : 0);
       this.fallSide = open(1) >= open(-1) ? 1 : -1;
@@ -2452,18 +2458,62 @@ export class Ride {
      * over, and the tape across it. As high as the heads it goes between. */
     const s = Math.max(-FALL_BESIDE, Math.min(FALL_BESIDE, left - to));
     const gone = Math.max(0, Math.abs(left - to) - FALL_BESIDE);
-    const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.75 + Math.min(1, gone) * 0.8, A[2] - p.hz * 2.4 + p.hx * s];
+    const up = Math.min(1, gone) * 0.8;
+    const put = [-p.hx * 2.4 - p.hz * s, 1.75 + up, -p.hz * 2.4 + p.hx * s];
+    /* AND WHERE IT CAN SEE THEM: over the banner they lie against, round the
+     * leg of a gate, beside the stairs they went off. Asked ten times a second,
+     * and only when there is something in the way is anywhere else looked at:
+     * all round them at three heights, and the one that sees the most from
+     * nearest to where it would have been. */
+    L.fallAsk = (L.fallAsk || 0) - dt;
+    if (L.fallAsk <= 0) {
+      L.fallAsk = 0.1;
+      const near = (q, d) => (q.x - A[0]) ** 2 + (q.z - A[2]) ** 2 < d * d;
+      const by = (this.dh.heads || []).filter((q) => near(q, 6));
+      const runs = (this.dh.banners || []).filter((pts) => pts.some((q) => near(q, 25)));
+      const { clear } = this.env;
+      const hid = (eye, b) => (clear && !clear(eye, b) ? FALL_HID[0] : 0)
+        + (behindBanner(eye, [b[0], b[1] + 0.3, b[2]], runs) || (clear && !clear.small(eye, b)) ? FALL_HID[1] : 0)
+        + (by.some((q) => inWay(eye, b, q)) ? FALL_HID[2] : 0);
+      /* where they are, and where they are sliding to */
+      const bad = (q) => {
+        const eye = [A[0] + q[0], A[1] + q[1], A[2] + q[2]];
+        eye[1] = Math.max(eye[1], this.dh.ground.floor(eye[0], eye[2]) + 1.2);
+        return hid(eye, [A[0], A[1] + 0.4, A[2]]) + hid(eye, [x + (x - A[0]) * 3, y + 0.4, z + (z - A[2]) * 3]);
+      };
+      if (bad(put) === 0) {
+        this.fallFrom = null;
+      } else if (!this.fallFrom || bad(this.fallFrom) > 0) {
+        let least = Infinity;
+        for (let i = 0; i < 48; i += 1) {
+          const [ch, sh] = FALL_ROUND[i % 16];
+          const far = [3.1, 2.7, 1.9][i >> 4];
+          const q = [ch * far, [1.5, 2.6, 3.4][i >> 4], sh * far];
+          const c = this.camPos;
+          const cost = bad(q) + Math.sqrt((q[0] - put[0]) ** 2 + (q[1] - put[1]) ** 2 + (q[2] - put[2]) ** 2)
+            + 0.6 * Math.sqrt((A[0] + q[0] - c[0]) ** 2 + (A[1] + q[1] - c[1]) ** 2 + (A[2] + q[2] - c[2]) ** 2);
+          if (cost < least) {
+            least = cost;
+            this.fallFrom = q;
+          }
+        }
+      }
+    }
+    const from = this.fallFrom || put;
+    const w = [A[0] + from[0], A[1] + from[1], A[2] + from[2]];
     const a = 1 - Math.exp(-dt * 9);
     for (let k = 0; k < 3; k += 1) {
       this.camPos[k] += (w[k] - this.camPos[k]) * a;
     }
     const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1.2 + Math.min(1, gone) * 1.2;
-    this.camPos[1] = Math.max(this.camPos[1], floor);
+    /* and over them, not through them, on its way round */
+    const off = (this.camPos[0] - A[0]) ** 2 + (this.camPos[2] - A[2]) ** 2;
+    this.camPos[1] = Math.max(this.camPos[1], floor, off < 2.9 ? A[1] + Math.sqrt(2.9 - off) : -Infinity);
     let u = 1;
     if (this.env.clear && L.fallT > 0.2) {
-      const from = [A[0], A[1] + 0.4, A[2]];
+      const them = [A[0], A[1] + 0.4, A[2]];
       for (; u > 0.3; u -= 0.17) {
-        if (this.env.clear(from.map((q, k) => q + (this.camPos[k] - q) * (u + 0.06)), from)) {
+        if (this.env.clear(them.map((q, k) => q + (this.camPos[k] - q) * (u + 0.06)), them)) {
           break;
         }
       }
@@ -2472,9 +2522,17 @@ export class Ride {
     for (let k = 0; k < 3; k += 1) {
       const q = A[k] + (k === 1 ? 0.4 : 0);
       cam[k] = q + (this.camPos[k] - q) * this.pull;
-      /* mostly the rider, and a little of where their bike has got to */
-      cam[3 + k] = A[k] + Math.max(-1.2, Math.min(1.2, (T.bike[12 + k] - A[k]) * 0.22));
     }
+    /* mostly the rider, and a little of where their bike has got to: never so
+     * much of it that they are out toward the edge of the picture, which gets
+     * narrower as they come to rest */
+    const b = T.bike;
+    const [bx, by, bz] = [(b[12] - A[0]) * 0.22, (b[13] - A[1]) * 0.22, (b[14] - A[2]) * 0.22];
+    const most = 0.2 * Math.sqrt((cam[0] - x) ** 2 + (cam[1] - y) ** 2 + (cam[2] - z) ** 2) * Math.tan((this.fov * Math.PI) / 360) * 2;
+    const some = Math.min(1, most / Math.max(0.01, Math.sqrt(bx * bx + by * by + bz * bz)));
+    cam[3] = A[0] + bx * some;
+    cam[4] = A[1] + by * some;
+    cam[5] = A[2] + bz * some;
     const e = Math.min(1, L.fallT / 0.4);
     this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
     this.quat.slerp(this.fallQ, 1 - e * e * (3 - 2 * e));

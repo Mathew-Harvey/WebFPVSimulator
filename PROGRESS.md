@@ -85307,3 +85307,24 @@ same presses pass with it. Latency: none.
 
 Also of this join: `together-shots` gt and surf each failed once with fourteen browsers on this machine (a car half
 way round after four minutes, a heat a minute late) and passed alone.
+
+## 2026-12-25: The downhill bikes, improvement round 4
+
+The first three of its list came from the release thread's look on a real graphics card.
+
+- THE LENS ON A FALL. It looked at the bike as well as the rider, by up to 1.2 metres, while the picture narrowed to twenty degrees: whoever slid away from their bike was off the edge of it,
+  for 7 frames in a hundred at Sakamichi. The bike's share is held to what leaves the rider well inside (`thrown()` in `ride.js`). And it stood where it stood whatever was between: a banner in 9 frames of a
+  hundred, the red leg of a gate from beside the stairs. Now it asks ten times a second whether it sees them, and when it does not, looks from 48 places round them for the nearest that does.
+  `clear.small()` in `sight.js` is what the other sight test lets through (a gate's leg, crates). 0 off the edge, 2 behind a banner for as long as it takes to go over it. `minigames-check --only=ridefall`, forty falls a hill,
+  and a cut to somebody already down, which had stopped the game (the release thread's mend).
+- A RIDER ON THE STRAIGHTS STOOD LIKE A POST. Past 47 km/h they stopped pedalling and stood up, and nothing else moved. Now half a dozen strokes with the bike rocking under them, away from the foot that pushes, and then down over the bars
+  with their weight never quite still (`rock`, `tuck`, `find` in `shocks.js`). From the helmet a fifth of the rocking. A friend's bike comes with its roll already in it.
+- THE CROWD: a fist up and the other arm bent, clapping, bells, flags, phones, and three shapes among the people behind, where every arm in the row was straight up. The same meshes, so the same draws.
+
+WHAT WENT WRONG: the first tuck was put in the same number that folds a landing, and check:ride found the landing a centimetre shallower and the elbows level with the shoulders. The tuck waits half a second after a landing now, and the elbows hang.
+The release thread saw the lens "under the stairs". It was beside them, 2.4 m down, looking at the gate's leg.
+
+LATENCY: nothing on the way from hand to picture, no draw more. Two sines a rider a step; the 48 places are only looked at while somebody is down with something in the way.
+
+CHECKS: check:ride on all ten, check:downhill, check:crowd (one new), minigames-check ridefall (new: dhsteps, dhridge, dhrenard), ride, film, rideloads, ride-monkey --end=1 at three seeds, lint:i18n, lint:preload, lint:quality.
+Verify was not run. Nobody has ridden it.

@@ -195,6 +195,13 @@ export class Matrix4 {
     this.elements = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   }
 
+  fromArray(a) {
+    for (let i = 0; i < 16; i += 1) {
+      this.elements[i] = a[i];
+    }
+    return this;
+  }
+
   copy(m) {
     this.elements = [...m.elements];
     return this;

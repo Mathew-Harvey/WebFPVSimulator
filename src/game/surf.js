@@ -67,7 +67,7 @@ import {
   earns, proud,
   DOING, HZ, NAMES, WIDE, takeAt,
 } from '../maps/surf/takes.js';
-import { OFF_SEA, toWire } from '../maps/surf/wire.js';
+import { OFF_SEA, satWire, toWire } from '../maps/surf/wire.js';
 import { SIZES, C_TIP } from '../maps/surf/wave.js';
 import { LOCKED_GO, locked, offer, tracksOf } from '../share/steamlock.js';
 import { tr, translating, trf } from '../i18n/i18n.js';
@@ -2560,6 +2560,20 @@ export class Surf {
       w.air = m.state === 'air';
       w.down = m.state === 'down';
       w.grab = m.state === 'air' && m.gripped;
+      /* Sat waiting, they are where they sit, off the crest that is nearest:
+       * a friend saw them stood on their next wave, a long way out, all the
+       * while. (src/maps/surf/surfers.js guestPut() has them sit.) */
+      const S = this.people.self;
+      if (this.state === 'sit' && S.sat) {
+        w.x = satWire(this.at.brk, m.k, S.x, this.t);
+        w.y = S.y;
+        w.z = S.z;
+        this.fq.setFromRotationMatrix(this.fm.fromArray(this.basis(S)));
+        w.qx = this.fq.x;
+        w.qy = this.fq.y;
+        w.qz = this.fq.z;
+        w.qw = this.fq.w;
+      }
     }
     /* with a page up, or looking at their film, there is nobody on that wave:
      * they are sent from under the sea, where nobody is drawn */

@@ -109,6 +109,9 @@ function gtBest(t) {
 const DRIFT_BEST = 'webfpv.drive.best.v1.';
 const DRIFT_PREFS = 'webfpv.drive.prefs.v1';
 const RIVALS = ['Rookie', 'Pro', 'Legend'];
+/* each card's medal as the page last had it, by game and track, for as long
+ * as the tab is up */
+const medalsSeen = new Map();
 function driftBest(...lists) {
   let top = null;
   let beat = -1;
@@ -286,6 +289,10 @@ const CSS = `
 .tp-medal.is-t1 { background: #d89a62; }
 .tp-medal.is-t2 { background: #dde3ee; }
 .tp-medal.is-t3 { background: #ffc83d; }
+/* won since the page was last looked at: stamped on, once */
+@keyframes tp-stamp { 0% { transform: rotate(-9deg) scale(3); opacity: 0; } 65% { transform: rotate(6deg) scale(.9); opacity: 1; } 100% { transform: rotate(4deg) scale(1); opacity: 1; } }
+.tp-medal.is-fresh { animation: tp-stamp .55s cubic-bezier(.3,.9,.4,1) .3s both; }
+@media (prefers-reduced-motion: reduce) { .tp-medal.is-fresh { animation: none; } }
 .tp-card.is-at { border-color: var(--amber, #ffb03a); box-shadow: 0 0 0 4px var(--i), 6px 6px 0 4px var(--i); }
 .tp-page :is(.tp-card, .tp-row, .qp-btn, .tp-row button, .tp-code):focus { outline: 5px solid var(--sakura, #f39ab8); outline-offset: 2px; }
 .tp-card.is-at:focus { outline-offset: 4px; }
@@ -566,6 +573,8 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     stage.append(pic, info);
 
     const cards = el('div', 'tp-cards');
+    /* the cards with a medal new since the page was last up */
+    const stamped = new Set();
     const n = all.length;
     cards.style.setProperty('--n', String(n <= 6 ? Math.max(4, n) : Math.ceil(n / 2)));
     cards.style.setProperty('--up', n <= 4 ? '2' : (n <= 6 ? '3' : '4'));
@@ -594,9 +603,17 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       } else if (kind === 'track') {
         const b = G.best(t);
         /* the medal where there is one, else the figure to beat: which
-         * tracks have been done is read off the cards at a glance */
+         * tracks have been done is read off the cards at a glance. A medal
+         * that was not there last time the page was up is stamped on */
+        const key = `${game}:${t.id}`;
+        const got = (b && b.medal) || '';
+        const fresh = got && medalsSeen.has(key) && medalsSeen.get(key) !== got;
+        medalsSeen.set(key, got);
+        if (fresh) {
+          stamped.add(i);
+        }
         if (b && (b.medal || b.short)) {
-          c.append(el('span', b.medal ? `tp-medal is-t${b.tier || 0}` : 'tp-medal is-time', b.medal || b.short));
+          c.append(el('span', b.medal ? `tp-medal is-t${b.tier || 0}${fresh ? ' is-fresh' : ''}` : 'tp-medal is-time', b.medal || b.short));
         }
       }
       c.addEventListener('focus', () => pick(i));
@@ -667,7 +684,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       const has = kind === 'made' || off ? null : G.best(t, Math.max(0, i), list && list.length ? list : null);
       medal.hidden = !(has && has.medal);
       medal.textContent = (has && has.medal) || '';
-      medal.className = `tp-medal is-t${(has && has.tier) || 0}`;
+      medal.className = `tp-medal is-t${(has && has.tier) || 0}${stamped.has(at) ? ' is-fresh' : ''}`;
       const P = kind === 'made' ? null : G.plan(t);
       drawPlan(plan, P, i >= 0 ? list[i] : null);
       facts.replaceChildren(...factsOf(t, P).map((f) => el('b', '', f)));

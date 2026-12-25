@@ -276,6 +276,8 @@ async function bike(r, set) {
     }
   }
   jumps.sort((a, b) => b.long - a.long);
+  /* how fast it goes is this film's to say */
+  r.edit.even = true;
   return {
     path,
     seek: (t) => {

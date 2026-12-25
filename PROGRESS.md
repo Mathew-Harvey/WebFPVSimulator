@@ -86710,6 +86710,17 @@ over the same metres. And closing in evenly left a spike on the wide tracks, so 
 Latency: none. The lens is in the film, not in a run nor in flight; the trail's end is numbers at corners that were there
 already, with no triangle, draw or line of shader more, and one mesh less at Timber Hollow.
 
+## 2026-12-25 11:01Z, drift, Christmas round 23: company on a free drive
+
+What a player sees. Free drive has a new row, Company: Nobody, Rookie, Pro or Legend. Whoever it is stands on the line ahead of you and goes when you go. Follow and they lead, slide and all, and ease off till you are with them again. Get past and they chase you, with the mirror and the card changed over. Stop for donuts and they go round you. It pays on their door as a battle does, there is no clock and nobody wins, and the film has both cars in it.
+
+- `src/game/drift/drive.js`: `company`, `pair` (another car that this page drives, which is a battle or company) where it said battle and meant two cars, and `beside2`, which changes places after 0.8 s past and gives up to half the pace away over the sixty metres after the first twelve. It is the battle's rival in every other way: the same car, driver, manners and physics.
+- Measured with the check's pretend keys driver on Assisted: behind Rookie 0 to 42 m, Legend 9 to 61 m, and never lost. In a battle nothing of it is in use, so a battle is what it was.
+- Free drive said "0.5 km, from The whole lap" on a track with one stretch. The length alone now.
+- From high behind, a score landed on the car. It is under it now.
+- Latency: nothing for anybody who leaves it on Nobody, which it is until it is changed. With somebody it is what a battle draws and works out, one car more, by the player's own choice.
+- What went wrong: the pilots of a room were already called `mates` in there, and a rename took them along; found by looking at every line of it before it ran.
+
 ## 2026-12-25: achievements and leaderboard pages fit an upright phone
 
 Menus thread. From a track page on an upright phone, the Achievements page
@@ -86783,3 +86794,76 @@ surfbank and surfcannon. Not flown.
 Latency: nothing in the input path. While a surfer is in the picture the judge asks for nine heights of the sea, about a
 hundredth of a millisecond, sixteen times a second. The veil off a crest has a few sums more to a dot and is mostly not
 there. No draw added. Not timed on a GPU.
+
+## 2026-12-25: a new medal is stamped on the track page
+
+Menus thread. Coming back to a game's track page after winning a medal (or a
+better drift grade), the card and the big picture stamp it on, once
+(src/ui/trackpage.js; off with reduced motion). Checked: seeded Silver
+between two visits stamps, a third visit does not; minigames-check tracks
+all passed. Latency: none (a CSS transform on a menu).
+
+## 2026-12-25: GT's cup words and drift's "Company" in nine languages
+
+Menus thread. The GT thread's new cup lines (what wins it, the points gap,
+"As it stands...") and drift's "Company" row, with patterns for the ones that
+carry a name. Checked: lint:i18n ok (7646 strings, 687 patterns); run through
+tr() in German and Japanese. Latency: none (words).
+
+## 2026-12-25: the bike's pause says who is beside you as its set up does
+
+Menus thread. "Beside you" on the bike's pause read On or Off where the set
+up page reads Nobody, Your best run or a rider's name. It says the same now.
+The four pause menus were seen side by side mid run: same rows, same order.
+Checked: minigames-check ride all passed (the one expected string updated).
+Latency: none (a menu value).
+
+## 2026-12-25: more achievements on an upright phone
+
+Menus thread. The Achievements page head and tabs took most of a phone
+screen. Back now sits beside the title (in German it still wraps) and the
+tabs are two rows, so six cards show where four did (src/ui/minipage.js,
+under 480 px wide only). Checked: minigames-check achievements all passed.
+Latency: none (menu styles).
+
+## 2026-12-25, bikes: Christmas Day round 15, the big jumps in slow motion
+
+**In the film of a run the biggest jumps go into slow motion.** Three at most, nine seconds apart at the least, the longest
+in the air, and one with a turn over, a whip or a hand off before one that only went far (`big()` in `src/game/ride.js`).
+Each leaves the lip at the speed it was ridden, runs at a third of it through the middle (`pace()`) and comes back to
+full speed for the landing, and one lens beside it has the whole of it: there was a cut in the middle of some. A jump
+that ended in a fall is not one of them, and the helmet's own film is as it was ridden. The whole hill goes as slowly:
+people, leaves, springs and dust run by the hill's own clock now (`time` in `src/maps/downhill/index.js`), which is the
+page's clock in every run and in flight. The film's length on its strip is the run's, and the strip goes slowly too.
+**A square slab in a cliff.** The slow motion showed one at Raijin Ridge: the rock across the end of a gap was one block as
+wide as the gap and as high as the highest of the hill behind, stood a house's height in front of a cliff. It is in
+pieces now, each as high as the hill behind it, and where the mountain goes on up behind, solid and drawing climb with it
+(`ledgeTop` in `ground.js`). A quad has a little more room there than it had, and nowhere less.
+**A check for it** in `minigames-check` rideloads: three at most, one lens each, slow in the middle, full speed at the end,
+and the hill's clock back at its own pace in the next run.
+
+What went wrong: the first go at the slab climbed with the hill and still stood three metres proud, because its top was
+the highest of three places across the whole gap.
+
+Latency: none. In a run and in flight the clock is one subtraction and one addition a frame on numbers that were there;
+the slow motion is in the film alone. No triangle more to speak of, no draw, no shader line.
+
+## 2026-12-25, bikes: Christmas Day round 16, over the line
+
+**A best, or a medal not had before, puts an arm in the air.** The rider sits up and raises a hand as they cross
+(`glad()` in `src/game/ride.js`, `fist` in `shocks.js` and `rig.js`), seen from behind in the run itself and kept in its
+film. A rider you film who came down without a fall does it too.
+**The results come up over the end of the run and not the start of it.** The rider over the line from in front, with the
+arch, the stands and the paper behind them, slowly and slower, for about three seconds, and then the film from the top
+(`gloryShot()`). It is the last shot of the film too. Nothing waits for it: the results are there as soon as they were.
+**A stretch with no good place for a lens** was looked at again every frame of it, and the camera that stood in for it was
+put back to its first place every time. It is looked at once.
+
+What went wrong: the first picture beside the results was one frame of another shot, because the film began a moment
+before the shot did. The manga page hung the game: it plays the film up
+to a moment by what is left of the way there, and in slow motion a third of what is left is never all of it. The page's own
+check found that before anybody did. And the check for the slow jumps counted two lenses where there was one: that scene runs two dozen
+steps to a frame.
+
+Latency: none. Over the line it is two numbers more for the rider's one skeleton; on the way down one test that is false.
+

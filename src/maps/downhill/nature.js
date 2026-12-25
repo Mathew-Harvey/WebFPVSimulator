@@ -34,7 +34,9 @@
 
 import * as THREE from 'three';
 import { chunkOf } from '../northpole/frame.js';
-import { hash2, noise, outOf } from './ground.js';
+import {
+  hash2, noise, outOf, LEDGE_DEEP, ledgeTop,
+} from './ground.js';
 
 /* Bins of triangles, one a chunk a material, handed to the kit at the end. */
 class Bins {
@@ -351,7 +353,6 @@ export function drawRocks(kit, list, low, sized = null) {
  * all of it is painted with the hill (`into`, its LandBins), so the top is the
  * meadow where the ground behind it is meadow, and rock where that is cliff.
  */
-const LEDGE_DEEP = 4.8;
 export function drawLedges(list, ground, paint, tier, into) {
   /* how many courses the face is broken in, and how long a block is */
   const [courses, long] = { low: [1, 4], medium: [2, 3] }[tier] || [3, 2];
@@ -371,13 +372,14 @@ export function drawLedges(list, ground, paint, tier, into) {
     const to = run[run.length - 1].u1;
     const n = Math.max(1, Math.round((to - from) / long));
     const salt = Math.round(front * 7 + sd * 3 + (alongX ? 50 : 0));
-    const topAt = (u) => run.reduce((y, q) => (u > q.u0 - 0.9 && u < q.u1 + 0.9 ? Math.min(y, q.y1) : y), Infinity);
+    const topAt = (u, d) => run.reduce((y, q) => (u > q.u0 - 0.9 && u < q.u1 + 0.9 ? Math.min(y, ledgeTop(q, d)) : y), Infinity);
     const at = (u, d, y) => (alongX ? [u, y, front + sd * d] : [front + sd * d, y, u]);
     const cols = [];
     for (let i = 0; i <= n; i += 1) {
       const own = i === 0 || i === n;
       const u = from + ((to - from) * (i + (own ? 0 : (hash2(i, salt, 3) - 0.5) * 0.6))) / n;
-      const top = topAt(u);
+      const top = topAt(u, 0);
+      const crest = topAt(u, LEDGE_DEEP);
       const { y0 } = run[0];
       const r = (k) => hash2(i, salt + k, 11);
       const c = [at(u, 0.05, y0)];
@@ -386,9 +388,10 @@ export function drawLedges(list, ground, paint, tier, into) {
         c.push(at(u, 0.05 + 0.4 * r(k + 4), y0 + (top - worn - y0) * ((k + 0.7 * (r(k + 8) - 0.5)) / courses)));
       }
       c.push(at(u, 0.05 + 0.25 * r(2), top - worn));
-      c.push(at(u, 0.4 + 0.7 * r(3), top - 0.04 - 0.2 * r(9)));
-      c.push(at(u, LEDGE_DEEP - 0.05, top - 0.04 - 0.3 * r(10)));
-      c.push(at(u, LEDGE_DEEP - 0.05, Math.max(y0, top - 3)));
+      const set = 0.4 + 0.7 * r(3);
+      c.push(at(u, set, topAt(u, set) - 0.04 - 0.2 * r(9)));
+      c.push(at(u, LEDGE_DEEP - 0.05, crest - 0.04 - 0.3 * r(10)));
+      c.push(at(u, LEDGE_DEEP - 0.05, Math.max(y0, crest - 3)));
       cols.push(c);
     }
     /* a flat block of it, turned to look the way `out` does */

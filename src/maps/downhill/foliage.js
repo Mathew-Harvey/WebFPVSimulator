@@ -923,16 +923,22 @@ class Shape {
     this.idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
   }
 
-  /* A tuft's outline, cut out: `n` points, every other one drawn in. */
+  /* A tuft's outline, cut out: `n` points, every other one drawn in, so its
+   * tips are points and between them is daylight. No two tips are as long or
+   * as far apart: a fan of the lot filled the notches in, and the shadow of a
+   * tree was a heap of blocks. */
   rag(p, size, n, layer, r) {
     const base = this.n;
     for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * TAU;
-      const k = (i % 2 ? 0.33 : 0.48) * (0.86 + 0.28 * r(i));
+      const a = ((i + (i % 2 ? 0 : 0.7) * (r(i + 40) - 0.5)) / n) * TAU;
+      const k = i % 2 ? 0.3 + 0.07 * r(i) : 0.4 + 0.2 * r(i);
       this.put(p, [0, 1, 0], [0, 0, 0], 0.5 + Math.cos(a) * k, 0.5 + Math.sin(a) * k, layer, size);
     }
-    for (let i = 1; i + 1 < n; i += 1) {
-      this.idx.push(base, base + i, base + i + 1);
+    for (let i = 0; i < n; i += 2) {
+      this.idx.push(base + i, base + i + 1, base + ((i + n - 1) % n));
+    }
+    for (let i = 3; i + 2 < n; i += 2) {
+      this.idx.push(base + 1, base + i, base + i + 2);
     }
   }
 
@@ -1088,12 +1094,13 @@ export function shadeShape(k, h) {
     /* thinner than the stem it is for, or the sunny side of every trunk is in
      * its own shade */
     q.stem([[0, -0.6, 0, w * 0.95], [0, h * (from + 0.1), 0, w * 0.6]], 4, dark);
-    const n = 11;
+    /* the low boughs are what falls across a trail: theirs are the points */
+    const n = 10;
     for (let i = 0; i < n; i += 1) {
       const u = 1 - (1 - i / n) ** 1.3;
       const r = h * k.wide * 1.36 * (1 - u) ** 0.74 + h * 0.016;
       const a = i * 2.39996 + R(1) * TAU;
-      q.rag([Math.cos(a) * r * 0.22, h * (from + (0.97 - from) * u) - r * 0.2, Math.sin(a) * r * 0.22], r * 2, 12, LAYER.hang, (j) => hash(k.seed, i, j));
+      q.rag([Math.cos(a) * r * 0.22, h * (from + (0.97 - from) * u) - r * 0.2, Math.sin(a) * r * 0.22], r * 2, i < 5 ? 24 : 8, LAYER.hang, (j) => hash(k.seed, i, j));
     }
   } else {
     const rx = h * k.wide;
@@ -1102,12 +1109,12 @@ export function shadeShape(k, h) {
       const w = h * 0.016 + 0.08;
       q.stem([[0, -0.6, 0, w * 0.95], [0, h * 0.6, 0, w * 0.5]], 4, dark);
     }
-    const n = flat ? 5 : 13;
+    const n = flat ? 4 : 9;
     for (let i = 0; i < n; i += 1) {
       const dy = 0.94 - (i / (n - 1)) * 1.6;
       const e = Math.sqrt(Math.max(0, 1 - dy * dy));
       const a = i * 2.39996 + R(4) * TAU;
-      q.rag([Math.cos(a) * e * rx * 0.74, h * (flat ? 0.5 + 0.34 * dy : 0.65 + 0.26 * dy), Math.sin(a) * e * rx * 0.74], rx * (flat ? 1.1 : 0.94), 12, LAYER.leaf, (j) => hash(k.seed, i, j));
+      q.rag([Math.cos(a) * e * rx * 0.74, h * (flat ? 0.5 + 0.34 * dy : 0.65 + 0.26 * dy), Math.sin(a) * e * rx * 0.74], rx * (flat ? 1.1 : 1.02), 16, LAYER.leaf, (j) => hash(k.seed, i, j));
     }
   }
   return q.done();

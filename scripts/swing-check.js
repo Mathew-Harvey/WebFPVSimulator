@@ -497,8 +497,10 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
   run1(9000, true, 0.2, 9, 1);
   run1(9000, true, 0, 40, 1);
   run1(9000, true, 0, 40, 1);
-  say(early === 0 && heard.join() === 'Boo!,Too late, even for me.,I will get you in the next bend!', `a rival talks, each thing once and with a rest between: ${heard.join(' ')}`);
-  say(SAID.length === 24 && new Set(SAID).size === 24 && SAID.every((l) => l.length < 36), 'and every line is short enough to read at speed');
+  run1(9000, false, 0, 40, 1);
+  run1(9000, false, 0, 90, 1);
+  say(early === 0 && heard.join() === 'Boo!,Too late, even for me.,I will get you in the next bend!,Where did you go?', `a rival talks, each thing once and with a rest between: ${heard.join(' ')}`);
+  say(SAID.length === 28 && new Set(SAID).size === 28 && SAID.every((l) => l.length < 36), 'and every line is short enough to read at speed');
 }
 
 /* and remembers: what beat you is tried once more, what did not is dropped, and

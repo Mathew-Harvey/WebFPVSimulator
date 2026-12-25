@@ -86464,3 +86464,9 @@ Checked: lint:i18n; lint:preload; lines run through tr() in Japanese and German.
 - "Best lap", "Best heat" and "Best ride" on those cards were half English in the Steam languages (three patterns added).
 
 Checked: minigames-check menu, fit and tracks all passed; lint:i18n; lint:preload; seen at 1280x720 in English, German and Japanese. Latency: none (a menu page's styles).
+
+## 2026-12-25: a new best is stamped onto its Mini games card
+
+- Beat your time, leave, and the card stamps it down as you watch. Only one that changed; nothing on the first look; off for reduced motion.
+
+Checked: walked with a stored best changed between visits (only that card is marked fresh); minigames-check menu all passed. Latency: none (a menu page's style).

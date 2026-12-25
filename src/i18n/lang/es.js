@@ -7575,5 +7575,6 @@ export default {
 "1oeklcb": "Gas, volante a tope y freno de mano",
 "ebkaps": "Desde parado: gas, volante a tope y freno de mano hacen un dónut.",
 "1939c8f": "en total",
-"f1llo7": "Entra en cada curva un poco antes y aguanta hasta que la carretera vuelva a ser recta."
+"f1llo7": "Entra en cada curva un poco antes y aguanta hasta que la carretera vuelva a ser recta.",
+"4em7gx": "¿Seguro? Acabar"
 };

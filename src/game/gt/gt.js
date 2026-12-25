@@ -78,6 +78,7 @@ import { TrackFx, smoking } from './trackfx.js';
 import { Knocks } from './knocks.js';
 import { PLANS } from './plans.js';
 import { trophy } from './trophy.js';
+import { tr } from '../../i18n/i18n.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
 } from '../../input/rig.js';
@@ -2419,10 +2420,8 @@ export class GtGame {
       next: this.nearer(),
       setUp: () => this.garage(),
       film: () => this.showFilm(),
-      extra: this.cup && !this.cupOver ? ['End the cup', () => {
-        saveCup(null);
-        this.garage();
-      }] : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
+      extra: this.cup && !this.cupOver ? ['End the cup', () => this.endCup(row.foot)]
+        : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
       quad: this.env.onFilm ? [this.here ? 'Fly the quad' : 'Film it', () => this.env.onFilm()] : null,
     });
     row.foot.classList.add('gt-acts');
@@ -2485,6 +2484,23 @@ export class GtGame {
       right.append(shelf);
     }
     show(this.cupOver ? 1 : 0);
+  }
+
+  /* A cup is five races, and its button stands among the others, one press of
+   * a pad from any of them: it goes on the second. */
+  endCup(foot) {
+    const b = [...foot.querySelectorAll('button')].find((q) => q.textContent === tr('End the cup') || q.dataset.sure);
+    if (b && !b.dataset.sure) {
+      b.dataset.sure = '1';
+      b.textContent = tr('Sure? End it');
+      setTimeout(() => {
+        delete b.dataset.sure;
+        b.textContent = tr('End the cup');
+      }, 5000);
+      return;
+    }
+    saveCup(null);
+    this.garage();
   }
 
   /* The race as a page of manga, to keep, beside the film of it. */

@@ -7575,5 +7575,6 @@ export default {
 "1oeklcb": "Gas, voll einlenken, Handbremse ziehen",
 "ebkaps": "Aus dem Stand: Gas, voll eingelenkt und Handbremse ergibt einen Donut.",
 "1939c8f": "zusammen",
-"f1llo7": "Lenk in jede Kurve etwas früher ein und halte, bis die Straße gerade ist."
+"f1llo7": "Lenk in jede Kurve etwas früher ein und halte, bis die Straße gerade ist.",
+"4em7gx": "Sicher? Beenden"
 };

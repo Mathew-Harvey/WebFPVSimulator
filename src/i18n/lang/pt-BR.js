@@ -7575,5 +7575,6 @@ export default {
 "1oeklcb": "Acelere, vire tudo e puxe o freio de mão",
 "ebkaps": "Parado: acelerar, virar tudo e puxar o freio de mão dá um zerinho.",
 "1939c8f": "no total",
-"f1llo7": "Vire um pouco antes em cada curva e segure até a pista ficar reta."
+"f1llo7": "Vire um pouco antes em cada curva e segure até a pista ficar reta.",
+"4em7gx": "Certeza? Encerrar"
 };

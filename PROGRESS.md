@@ -85814,7 +85814,7 @@ A barrel that has shut keeps the view it had, for from in front it was as white.
 
 **Checks.** check:surf 152 of 152, with a new one: for 86% of 48 s of falls they are in the picture with no water between, and on the tree before it was 63%, which fails. minigames-check surf and surffilm, ride-monkey surf, lints. Pictures at all nine spots, and two clips. Not flown.
 
-## 2026-12-25 07:15Z, drift, Christmas round 10: the first ten seconds
+## 2026-12-25 06:50Z, drift, Christmas round 10: the first ten seconds
 
 GT's thread found its first race three times dearer than its second. Drift's first battle was the same, in two parts.
 
@@ -85830,7 +85830,7 @@ GT's thread found its first race three times dearer than its second. Drift's fir
   it is the word GO, the lens and the sound each made for the first time, and was left.
 - LATENCY: lower, as above. The set up page gives 3 ms a picture for about a second or two.
 
-## 2026-12-25 07:20Z, drift, Christmas round 11: paper, and out of the ditch
+## 2026-12-25 07:00Z, drift, Christmas round 11: paper, and out of the ditch
 
 - `src/game/drift/paper.js`: beat your best or win a battle and two tubes of coloured paper go off at the sides of the
   road as you cross the line, at their own pace while the time slows, and it comes down round the car. The winner's donuts
@@ -85861,7 +85861,7 @@ Checked: minigames-check ride, rideedges, surf without the change: one fail, "fr
 
 Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es and hi: nothing under the buttons. lint:i18n (7549 strings). Latency: none.
 
-## 2026-12-25 07:45Z, drift, Christmas round 12: the slide shown whole, and the results on time
+## 2026-12-25 07:20Z, drift, Christmas round 12: the slide shown whole, and the results on time
 
 - The chase lenses hung behind a mix of where the car points and where it goes, so thirty degrees looked like twenty. They
   hang behind where it is going now and look a quarter of the way to the nose, which is where the road goes next
@@ -85937,3 +85937,17 @@ And in the same round, four that the release thread sent:
   before at the four hills looked at).
 
 Latency: a dozen sines a rider a frame, no draw. By reading, not timed.
+
+## 2026-12-25 07:32Z, drift, Christmas round 13: what the help can and cannot be better at
+
+- Measured, twenty seven kinds of hands (new, an hour in, good; keys, pad, mouse, wheel; each amount of help): with all of
+  it somebody good gets what somebody gets in their first hour, 43 to 65 by the road, because the line round a bend is the
+  help's. That is as it was meant (the way up is Halfway), but the results sent them to "the post on the inside of bend 2",
+  which nothing in their hands could do. They are told what is theirs now: when to steer in. And a run with every bend
+  slid end to end is told of Halfway, where before it took 60, which most roads do not give.
+- Tried and taken out: the stick moving the car across the road in a slide, towards the post or the paint, six settings
+  over seven tracks. The line was worth 13.4 to 15 of 40 with and without it, and it cost up to three marks in faults.
+- A battle lost: the rival goes round and round behind the results now, with your car parked and looking on (`win.js`).
+- Went wrong: the first measure of the ladder was read as "no difference at all" off one short track; over seven there is
+  ten to fifteen between somebody new and an hour in.
+- LATENCY: no change.

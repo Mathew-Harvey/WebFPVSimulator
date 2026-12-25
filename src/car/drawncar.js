@@ -224,7 +224,7 @@ function shapesOf(B, cabin) {
   if (!s) {
     const a = buildShell(B, { cabin });
     const w = buildWheel(B.wheel);
-    s = { shell: a.shell, wheel: w.wheel, far: null, bits: {}, triangles: a.triangles + w.triangles * 4, use: 0 };
+    s = { shell: a.shell, wheel: w.wheel, quick: B.wheel.blur ? buildWheel(B.wheel, true).wheel : null, far: null, bits: {}, triangles: a.triangles + w.triangles * 4, use: 0 };
     SHAPES.set(key, s);
   }
   s.use += 1;
@@ -357,6 +357,7 @@ export class DrawnCar {
     this.pen = null;
     this.dents = null;
     this.away = false;
+    this.quick = false;
     /* a race car, and one whose own driver is looking out of it: from the seat
      * its true lean is the one to see */
     this.race = false;
@@ -434,6 +435,15 @@ export class DrawnCar {
      * like. The back ones are fatter along their own axle, the third column. */
     const R = B.wheel.r;
     const W = this.wheels.instanceMatrix.array;
+    /* and past sixty kilometres an hour, where it has a wheel for that, it is
+     * the one whose spokes have run together, its arcs going round at a pace
+     * that can be seen: a twentieth, so that a hundred turns, where the count
+     * of them starts again, are five */
+    const quick = Boolean(this.shapes.quick) && p[21] > (this.quick ? 15 : 17);
+    if (quick !== this.quick) {
+      this.quick = quick;
+      this.wheels.geometry = quick ? this.shapes.quick : this.shapes.wheel;
+    }
     const lock = Math.sin(p[7]);
     const open = Math.cos(p[7]);
     for (let i = 0; i < 4; i += 1) {
@@ -446,7 +456,7 @@ export class DrawnCar {
       const cx = Math.cos(tilt);
       const cy = front ? side * open : side;
       const sy = front ? -side * lock : 0;
-      const roll = -side * p[12 + i];
+      const roll = -side * p[12 + i] * (quick ? 0.05 : 1);
       const cz = Math.cos(roll);
       const sz = Math.sin(roll);
       const f = front ? 1 : this.fat;
@@ -505,6 +515,10 @@ export class DrawnCar {
   thrown(p) {
     const B = this.body;
     const L = this.lean;
+    if (this.quick) {
+      this.quick = false;
+      this.wheels.geometry = this.shapes.wheel;
+    }
     L.rotation.set(p[6], 0, p[5], 'YZX');
     L.position.y = 0;
     M3.makeRotationFromEuler(L.rotation);
@@ -738,6 +752,9 @@ export class DrawnCar {
       }
       this.shapes.shell.dispose();
       this.shapes.wheel.dispose();
+      if (this.shapes.quick) {
+        this.shapes.quick.dispose();
+      }
       if (this.shapes.belly) {
         this.shapes.belly.dispose();
       }

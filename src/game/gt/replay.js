@@ -230,6 +230,16 @@ export function duelAt(p, q) {
   return [Math.max(0, along) + 11.5, across > 0 ? -1.7 : 1.7, 1.5];
 }
 
+/* Whether x, z, at about `s` along, is in the wall there, or past it: where a
+ * lens beside a car is when the car is along the wall. */
+const kerbside = {};
+function beyond(x, z, s) {
+  const R = ring();
+  const m = pointAt(s, 0, kerbside);
+  const off = -(x - m.x) * m.hz + (z - m.z) * m.hx;
+  return Math.abs(off) > R.edge[off > 0 ? 1 : 0][Math.round((((s % R.length) + R.length) % R.length) / R.step) % R.n] - 0.3;
+}
+
 export class Director {
   /* `clear` the map's sight of what is solid, `floor` its ground, `lens` a
    * function that makes its sight of what is drawn (../../maps/gtring/
@@ -322,13 +332,16 @@ export class Director {
     const want = wanted === 'duel' && !(q && (q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2 < 900) ? null : wanted;
     const S = want ? { kind: want, key: want } : this.shot(s, lap);
     /* A lens that rides beside the car is where a rival goes by, and the
-     * picture was the inside of a door. Once one has come that near, the rest
-     * of that shot is the quad's, which is over them all. */
+     * picture was the inside of a door; and with the car along a wall it is the
+     * wall's. Once one has come that near, the rest of that shot is the quad's,
+     * which is over them all. */
     if (S.key !== this.shy) {
       this.shy = '';
       if (this.gap && (RIDES[S.kind] || (q && S.kind === 'duel'))) {
         const [u, o, h] = RIDES[S.kind] || duelAt(p, q);
-        if (this.gap(p[0] + p[3] * u - p[4] * o, p[1] + h, p[2] + p[4] * u + p[3] * o, ROOM) < ROOM) {
+        const ex = p[0] + p[3] * u - p[4] * o;
+        const ez = p[2] + p[4] * u + p[3] * o;
+        if (this.gap(ex, p[1] + h, ez, ROOM) < ROOM || (S.kind !== 'duel' && beyond(ex, ez, s + u))) {
           this.shy = S.key;
         }
       }

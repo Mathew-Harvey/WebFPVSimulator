@@ -2968,7 +2968,11 @@ async function film() {
     let there = 9;
     const E = new Director(null, null, null, (x, y, z, reach) => Math.min(reach, there));
     const P = new Float32Array(40);
-    P[3] = 1;
+    const stood = (d, s = 0) => {
+      pointAt(s, d, q);
+      P.set([q.x, 0, q.z, q.hx, q.hz]);
+    };
+    stood(0);
     E.shot = () => ({ kind: 'flank', key: 'm1' });
     const eye = () => E.frame(P, 0, 0, 1 / 60).slice(0, 3);
     const beside = eye();
@@ -2978,6 +2982,18 @@ async function film() {
     const after = eye();
     E.shot = () => ({ kind: 'flank', key: 'm2' });
     const next = eye();
+    /* and not inside of the wall, with the car along it: flank is on the right
+     * of the car and low on its left */
+    const hug = [['flank', 1], ['low', 0]].map(([kind, side]) => {
+      /* (where the wall runs as the road does) */
+      const { edge, n, step } = ring();
+      const k = Math.ceil(8 / step);
+      const at = edge[side].findIndex((e, i) => i > k && i < n - k && edge[side].slice(i - k, i + k).every((v) => Math.abs(v - e) < 0.1));
+      stood((side ? 1 : -1) * (edge[side][at] - 1.2), at * step);
+      E.shot = () => ({ kind, key: `w${kind}` });
+      return E.frame(P, at * step, 0, 1 / 60)[1];
+    });
+    check('or in a wall the car is along', hug.every((y) => y > 2.4), hug.map((y) => y.toFixed(2)).join(', '));
     /* (its own height is read from the shot, so raising the camera is not taken
      * for a rival) */
     const at = (v) => Math.abs(v[1] - RIDES.flank[2]) < 0.05;

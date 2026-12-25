@@ -1299,7 +1299,8 @@ export class GtGame {
   }
 
   frame(dtMs, ch, paused) {
-    const dt = Math.min(0.1, dtMs / 1000);
+    /* (a clock put back is a frame of nothing, and not one of less) */
+    const dt = clamp(dtMs / 1000, 0, 0.1);
     const now = performance.now();
     const H = this.hud;
     /* the pause is the shell's, and a rim and a joystick walk it too */

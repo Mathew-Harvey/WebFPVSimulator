@@ -84959,3 +84959,30 @@ CHECKS. New in check:surf: "the whole of them is in the picture" and "a rival wh
 LATENCY: no rise found. The lens 4.4 and 5.6 us a frame against 5.4 and 6.5 before (node, two goes each, turn about, 222,268 pictures: the difference is noise). No draw call, no shader. The audio's own thread has one more voice while a ski is near, about eight seconds a wave. A cheer is made only when there is one.
 
 WHAT WENT WRONG. The first cheer could not be heard: beside a breaking lip it added a fifth of a decibel. The first check of a rival's fall had not a number in it: the page always shows a ride behind the set up page first, and what it leaves behind was what the next one started from. A cut starts clean now.
+
+## 2026-12-25 05:00Z: GT, two lists of its own after Mat's six
+
+Mat's "keep generating improvement lists and doing them" (01:09Z). List one: the tyre box is a little race car from above
+with its four tyres and brakes (it had read as two letters H, and the litres were behind the driver's hand); a pack that is
+filmed is heard as its two nearest cars and not one, at about the cost of one, since the second is looked for every third
+asking and the asking is 117 ms apart where it was 95; the nine filmed races were driven again by the rivals as they are
+now (40 seeds a track, 26 to 60 passes and 4 to 7 touches in each); five seconds behind a rival says once what to do about
+them, off the numbers they are driven by (`habitOf`, driver.js); and a corner's name is over the map and not the driver's
+arm. A clumsy driver (lifts, stamps, swerves, goes wide) was put in the pack on four tracks: about 1,300 silly things and 12
+touches from behind, nearly all straight after a swerve. Nothing was changed for that.
+
+List two: `src/game/gt/coach.js`. The lap is cut into a stretch for every bend and each is laid against the next medal's own
+pace, so the results name the two bends with the most time in them and which of four things to do; practice says it after
+each lap. Two comparisons a frame, and the rest is done over the line. The film behind the results opens on the best pass,
+at half speed, from the road in front of the two cars (`duelAt`, replay.js), and the race can be had as a page of manga
+(`page.js`, on drift's `runpage.js`, fetched on the press and not before).
+
+What went wrong: the check of the coach first walked a lap along the middle of the road at the racing line's speed, and the
+line is shorter than the middle in a bend, so a perfect lap had half a second to find in it. The check was wrong and not the
+coach. The lens in front of the pass first trailed after the cars as the quad does and was run over at 200 km/h; it rides
+with them now, and is kept over the road where the one passing has a wheel on the edge. And a page's test that set its clock
+back ninety seconds stopped the game on a sound that was not a number: no browser does that, and a clock put back is now a
+frame of nothing.
+
+Latency: no draw is added and nothing to the way from the hands to the screen. The coach is two comparisons a frame; the
+rest runs over the finish line, on the results or on a press.

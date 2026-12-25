@@ -709,6 +709,22 @@ async function sceneMenu() {
     check('and its Back button is back on the page, not the map cards', await until(onPage('mg-ball'), 5000));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    /* A pilot back another day finds the cursor on the game they last
+     * chose here, as each game's track page keeps its track. */
+    await page.cdp.send('Page.navigate', { url: `${page.origin}/index.html?unlock=1` }, page.sessionId);
+    await sleep(1500);
+    await until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000);
+    await ev("window.__ui.act('gate-games'); return 1;");
+    await until("return window.__ui.gatePageNow() === 'games'", 5000);
+    await sleep(500);
+    await ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-surf')); u.select(); return 1;");
+    await until("return Boolean(document.querySelector('.tp-page'))", 30000);
+    await page.cdp.send('Page.reload', {}, page.sessionId);
+    await sleep(1500);
+    await until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000);
+    await ev("window.__ui.act('gate-games'); return 1;");
+    check('after a reload, Mini games starts on the game last chosen', await until(onPage('mg-surf'), 8000),
+      await ev("const u = window.__ui; return `${u.gatePageNow()} ${(u.items()[u.cursor] || {}).card}`;"));
   } finally {
     await page.close();
   }
@@ -5880,6 +5896,15 @@ async function sceneGtQuali() {
     check('the others are on the board by their laps, and yours where it is on for', on.length === 6 && times.every((t, i) => !i || t >= times[i - 1]) && said.pos === `P${me.n}` && said.of === 'Qualifying', `${on.map((q) => `${q.n} ${q.who} ${q.t}`).join(', ')} ${JSON.stringify(said)}`);
     check('with somebody to beat, and nobody on the drawing who is not on the road', /: \d+:\d\d\.\d$/.test(said.goal) && said.dots === 1);
     await snap(page, 'gt-quali');
+    /* and on a phone on its side: an empty line in the card had pushed the
+     * last of it under the running order, and a word lay on its note */
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(500);
+    const low = await ev(`${GR} const at = (e) => e.getBoundingClientRect(); const H = r.hud; const skip = [...document.querySelectorAll('.surf-learn button')].find((e) => e.textContent === 'Skip'); if (skip) { skip.click(); } H.say('Pole position!', 900, 'good'); H.tell('1:54.317. You start 1st', 900); await new Promise((k) => setTimeout(k, 200)); const call = document.querySelector('.gt-call'); const out = { under: Math.round(at(H.tower).top - at(H.timeC).bottom), note: Math.round(Math.max(at(H.note).top - at(call).bottom, at(call).top - at(H.note).bottom)), said: H.timeC.textContent, shown: !H.note.hidden }; return out;`);
+    await snap(page, 'gt-quali-low');
+    check('on a phone on its side every line of the card is above the running order, and a word is clear of its note', low.said && low.shown && low.under >= 0 && low.note >= 0, JSON.stringify(low));
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(300);
     await ev(`${GR} window.__stopAt = (g) => g.quali.place; await window.__lapAt(200, 0.9); return 1;`);
     const lap = await ev(`${GR} const q = r.quali; return { place: q.place, lap: q.lap, on: ${times[on.indexOf(me)]}, names: q.rivals.map((k) => k.name).join(), want: q.rivals.filter((k) => k.t < q.lap).length + 1 };`);
     check('what it was on for is near what it was', lap.place === lap.want && Math.abs(lap.on - lap.lap) < lap.lap * 0.025, JSON.stringify(lap));
@@ -5898,6 +5923,20 @@ async function sceneGtQuali() {
     /* and what is picked next in the garage has nothing to do with it */
     await ev(`${GR} r.garage(); r.prefs.grid = 0; r.drive(false); return 1;`);
     check('and a race without one is as it was', await ev(`${GR} return !r.quali && !r.race.practice && r.player.slot === 7 && !r.stakes;`));
+    /* each race of a cup has its own, among the cup's rivals, and it stands for
+     * that race however often it is begun again */
+    await ev(`${GR} r.garage(); r.prefs.grid = 3; const names = new URLSearchParams(location.search).get('map'); r.env.toTrack = (id) => { window.__sentTo = id; }; r.startCup(); return 1;`);
+    const cup = await ev(`${GR} const C = JSON.parse(localStorage.getItem('webfpv.gt.cup') || 'null'); return { cup: Boolean(r.cup), q: Boolean(r.quali && r.quali.cup), n: r.quali ? r.quali.rivals.length : 0, sent: window.__sentTo || '' };`);
+    check('a race of the cup starts with a lap to qualify too', !cup.cup && cup.q && cup.n === 11, JSON.stringify(cup));
+    await ev(`${GR} r.restart(); return 1;`);
+    check('and that lap can be begun again', await ev(`${GR} return Boolean(r.quali && r.quali.cup) && r.race.practice && !r.quali.gone;`));
+    const board = await ev(`${GR} window.__stopAt = (g) => g.quali.place; await window.__lapAt(200, 0.97); return { place: r.quali.place, names: r.quali.rivals.map((q) => q.name).join() };`);
+    check('then the race of the cup', await until(`${GR} return r.state === 'race' && Boolean(r.cup) && !r.race.practice && r.race.cars.length === 12;`, 30000));
+    const slots = `${GR} const list = r.race.cars.slice().sort((a, b) => a.slot - b.slot); return { place: r.player.slot + 1, names: list.filter((c) => c !== r.player).map((c) => c.name).join() };`;
+    const first = await ev(slots);
+    await ev(`${GR} r.restart(); return 1;`);
+    const second = await ev(slots);
+    check('from the place it won, and again from there', JSON.stringify(first) === JSON.stringify(board) && JSON.stringify(second) === JSON.stringify(board), JSON.stringify([board, first, second]));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

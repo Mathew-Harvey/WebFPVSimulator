@@ -50,6 +50,7 @@
  */
 
 import { uiScale } from './uiscale.js';
+import { tr } from '../i18n/i18n.js';
 
 const INK = '#0b1116';
 const PAPER = '#f7f0dc';
@@ -572,11 +573,17 @@ function burst(cx, cy, r1, r2, n, fill, word, rot = -12, seed = 3) {
     const r = i % 2 ? r2 * (0.92 + rand() * 0.14) : r1;
     pts.push(`${f1(cx + Math.cos(a) * r)},${f1(cy + Math.sin(a) * r)}`);
   }
-  const px = r2 * 0.62;
+  /* The word is drawn into the picture, which the Steam edition's
+   * translator never reads, so it is asked for here. A longer word than
+   * "NEW!" is drawn smaller, to stay on its burst: a Chinese or Japanese
+   * character is as wide as it is tall, a letter about two thirds. */
+  const said = tr(word);
+  const wide = [...said].reduce((w, c) => w + (c.charCodeAt(0) > 0x2e7f ? 1 : 0.65), 0);
+  const px = r2 * 0.62 * Math.min(1, 2.7 / wide);
   return `<g transform="rotate(${rot} ${cx} ${cy})">`
     + `<polygon points="${pts.join(' ')}" fill="${INK}" transform="translate(4 5)"/>`
     + `<polygon points="${pts.join(' ')}" fill="${fill}" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/>`
-    + `<text x="${cx}" y="${f1(cy + px * 0.36)}" text-anchor="middle" font-family='${HAND}' font-weight="900" font-style="italic" font-size="${f1(px)}" fill="${INK}">${word}</text></g>`;
+    + `<text x="${cx}" y="${f1(cy + px * 0.36)}" text-anchor="middle" font-family='${HAND}' font-weight="900" font-style="italic" font-size="${f1(px)}" fill="${INK}">${said}</text></g>`;
 }
 
 /* A sound effect in the lettering's manner: heavy italic capitals in

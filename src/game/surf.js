@@ -344,6 +344,8 @@ const IN_THERE = [
   [3.2, -0.6, 5], [2, -0.6, 5], [3.2, -0.8, 3.4], [2, -0.8, 3.4], [1, -0.8, 3.4],
   [3.2, -1.6, 4], [2, -1.6, 4], [3.2, -1.8, 2.6], [2, -1.6, 2.6], [1.2, -1.2, 2.6], [2.4, -0.4, 2.2], [1.4, -0.3, 2.2],
 ];
+/* How far up the picture they are at the most, 0 its middle and 1 its top. */
+const HIGHEST = 0.24;
 /* And one they came off: what there is before it and after it, s of the sea's
  * own time, and the moment itself let run slowly, from a little before they go
  * to where they have hit. */
@@ -1961,6 +1963,12 @@ export class Surf {
     const w = fell > 0 ? 0.3 * Math.min(1, fell / 0.5) : 0;
     cam[4] = S.y * (0.7 + w) + this.off[1] * (0.3 - w) + (this.state === 'rival' ? -1.8 : 1.4);
     cam[5] = S.z - this.at.brk.dir;
+    if (this.state === 'rival') {
+      /* and no further up than that: at the foot of a tall wave they were
+       * against the top of it, over half a picture of dark water */
+      const mid = Math.atan2(S.y + S.ny * 0.9 - cam[1], Math.hypot(S.x + S.nx * 0.9 - cam[0], S.z - cam[2])) - Math.atan(HIGHEST * Math.tan((24 * Math.PI) / 180));
+      cam[4] = Math.max(cam[4], cam[1] + Math.tan(mid) * Math.hypot(cam[3] - cam[0], cam[5] - cam[2]));
+    }
     /* (in there it is their middle, over the card) */
     cam[4] += (S.y + S.ny * 0.9 + (this.state === 'rival' ? -0.5 : 0.1) - cam[4]) * into;
     this.fov = 48 + 20 * into;
@@ -4203,7 +4211,8 @@ export class Surf {
     }
     put('speed', H.speed, String(Math.round(m.speed * 3.6)));
     if (m.tube > 0) {
-      put('style', H.style, `${tr('Barrel')} +${mark(now - this.card.score)}`);
+      const more = mark(now - this.card.score);
+      put('style', H.style, more > 0 ? `${tr('Barrel')} +${more}` : tr('Barrel'));
     } else {
       word('style', H.style, this.pumpMs > 0 ? 'Pump' : '');
     }

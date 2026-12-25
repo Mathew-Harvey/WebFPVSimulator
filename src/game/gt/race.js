@@ -128,14 +128,27 @@ const KEEPS = [1, 1, 0.7];
 const NEAR_AHEAD = 0.35;
 const NEAR_BEHIND = 0.35;
 const COMES = 0.5;
-/* And for how long, seconds, one the player has gone by has its best minutes
- * and wants the place back, with how much of them the least of them finds. */
 /* How hard the player has to drive into somebody for them to mind, m/s, and how
  * long they do, seconds. */
 const CROSS = 2.4;
 const SORE = 60;
+/* And for how long, seconds, one the player has gone by has its best minutes
+ * and wants the place back, with how much of them the least of them finds. */
 const STIRS = 40;
 const SPIRIT = 0.45;
+/* MATCH ME, IN THE RACE: how much quicker the field gets in one go and how much
+ * slower, in laps, and how far it goes either way altogether. See settle(). */
+const FINDS = 0.04;
+const GIVES = 0.015;
+const MOST = [-0.12, 0.06];
+/* And how much more than that while there is nobody near: the most of it, in
+ * laps, and the seconds of empty road where it begins and is all there. And how
+ * much of a long lap is looked at in one go, metres; and how far in front, seconds, somebody made
+ * too quick has gone. */
+const HUNT = 0.016;
+const LEG = 1700;
+const GONE = 3;
+const ALONE = [1.5, 5];
 /* Of where a driver stands on the grid, how much is luck. */
 const LUCK = 0.6;
 /* The pace of a lap `lap` of the best one, on the circuit `id`. */
@@ -171,6 +184,12 @@ export function stepFor(was, mine, best) {
     }
   }
   return to;
+}
+/* And which step a field is that has come round to somebody (settle), `by` how
+ * much of a lap from what step `was` is. */
+export function stepAt(was, by) {
+  const lap = LEVELS[was].mid * (1 + by);
+  return LEVELS.reduce((to, l, i) => (Math.abs(l.mid - lap) < Math.abs(LEVELS[to].mid - lap) - 1e-9 ? i : to), was);
 }
 export const SECTORS = [0.3, 0.655];
 
@@ -324,6 +343,15 @@ export class Race {
     this.cars = [];
     /* what there is to know of the player, from the race before too */
     this.known = o.known || nothingKnown();
+    /* whether the rivals come round to the player's pace, how far they have, in
+     * laps (less is quicker), and the last lap that says anything of it */
+    this.match = Boolean(o.match) && !o.practice;
+    /* (not a lap at a time but LEG of the road: a lap may be eight minutes, or
+     * a race three of them) */
+    this.leg = this.L / Math.max(1, Math.round(this.L / LEG));
+    this.settled = 0;
+    this.hunt = 0;
+    this.settledOn = 0;
     this.known.seen.forEach((_, turn) => this.known.seen.set(turn, 0));
     const n = (o.bots || 0) + (o.guests ? o.guests.length : 0) + (o.player ? 1 : 0);
     const slots = [];
@@ -375,7 +403,8 @@ export class Race {
       const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
       const own = o.field && o.field[i];
       const spec = GT3_CARS[own ? own.car : GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
-      const pace = Math.min(1, paceFor(this.R.id, lapAt(level, worth[i])));
+      const lap = lapAt(level, worth[i]);
+      const pace = Math.min(1, paceFor(this.R.id, lap));
       const [a, b] = WORTH[this.R.id] || WORTH.gtring;
       const slot = slots.shift();
       const c = this.add({
@@ -386,6 +415,7 @@ export class Race {
        * further from the same twice than anybody) */
       const swing = Math.max(FORM, worth[i] > 0.5 ? (2.2 * (level.last - level.mid)) / order.length : 0);
       c.bot.known = this.known;
+      c.worth = lap;
       c.bot.swing = Math.min(0.04, swing) / (a + 2 * b * (1 - pace));
       c.model = c.bot.car;
       c.tyres = new Tyres(c.model);
@@ -1031,6 +1061,13 @@ export class Race {
         c.sector += 1;
       }
     }
+    if (this.match && c.dist >= (c.legs || 0) * this.leg) {
+      c.legs = (c.legs || 0) + 1;
+      if (c.legs > 1) {
+        this.settle(c, c.legs - 1, tNow - c.legT);
+      }
+      c.legT = tNow;
+    }
     if (lapNow >= c.lap) {
       /* over the line; what is left of the step after it is taken off */
       const over = Math.max(0, into) / Math.max(5, c.speed);
@@ -1204,6 +1241,91 @@ export class Race {
         if (ours && i === at + 1 && c.stirred > this.clock) {
           c.bot.keep = Math.max(c.bot.keep, SPIRIT + (1 - SPIRIT) * c.bot.wits);
         }
+      }
+    }
+  }
+
+  /*
+   * MATCH ME, WHILE IT IS ON. Off the last race the next one is right, but the
+   * first is a guess, and in a long one whoever had the place by lap three
+   * drove the other seven alone: ten minutes with nobody nearer than nine
+   * seconds. So for every LEG of the road but the first, where it is all queues,
+   * the player's time over it is put beside the rivals'. Quicker than the best
+   * of them, they all find what is missing, and the best is as quick as the
+   * player; slower than the last few, they give it. Anywhere between is a race,
+   * and nothing is done. And with seconds of empty road behind a leader, or in
+   * front of the last, it is a shade more than that for as long as it is empty,
+   * or a lead of seven seconds was seven seconds to the flag. It is what
+   * they are worth that changes, over some seconds, as another step of How
+   * quick would have, and never where they are.
+   */
+  settle(c, on, took) {
+    const me = this.player;
+    c.part = { n: on, t: took };
+    if (!me || on < 2 || !me.part || me.part.n <= this.settledOn || me.done) {
+      return;
+    }
+    const { n, t } = me.part;
+    const times = [];
+    let near = 1e9;
+    let of = 0;
+    for (const q of this.cars) {
+      if (q.bot && q !== me && q.on) {
+        of += 1;
+        near = Math.min(near, Math.abs(q.dist - me.dist));
+        if (q.part && q.part.n === n) {
+          times.push(q.part.t);
+        }
+      }
+    }
+    const had = times.length;
+    if (n < 2 || had < Math.min(3, of) || !of) {
+      return;
+    }
+    /* (the first three to come are the quick ones) */
+    times.sort((a, b) => a - b);
+    const best = times[0];
+    near /= this.leg / t;
+    /* (as quick as the last of them is still nobody to race for whoever has
+     * been left by them: as quick as the third from there is) */
+    const last = times[near > ALONE[0] ? Math.max(0, had - 3) : had - 1];
+    /* (what they are worth, without the shade there is on it) */
+    const quick = 1 - (t * (1 + this.hunt)) / best;
+    const slow = (t * (1 + this.hunt)) / last - 1;
+    /* (a spin, or a while in the gravel, is no pace. Over the road's edge is
+     * somebody's all the same: who does it every lap won alone every time) */
+    if (slow > 0.2) {
+      this.settledOn = n;
+      return;
+    }
+    let by = 0;
+    if (quick > 0.002) {
+      by = -Math.min(FINDS, quick);
+    } else if (this.settled < 0 && quick < -0.004 && (this.order[0].dist - me.dist) / this.leg * t > GONE) {
+      /* they have been made too quick, and one is getting away: nobody is to
+       * lose by driving well */
+      by = Math.min(GIVES, -quick, -this.settled);
+    } else if (had === of && slow > 0.002) {
+      by = Math.min(GIVES, slow);
+    } else if (had < of) {
+      return;
+    }
+    this.settledOn = n;
+    const at = this.order.filter((q) => q.on).indexOf(me);
+    const shade = HUNT * Math.max(0, Math.min(1, (near - ALONE[0]) / (ALONE[1] - ALONE[0])));
+    const hunt = at === 0 ? -shade : (at === of ? shade : 0);
+    const to = Math.max(MOST[0], Math.min(MOST[1], this.settled + by));
+    if (Math.abs(to + hunt - this.settled - this.hunt) < 1e-3) {
+      return;
+    }
+    this.settled = to;
+    this.hunt = hunt;
+    /* those who are part of the way over this one already do it at two paces */
+    this.settledOn = Math.max(n, ...this.cars.map((q) => (q.on && (q.bot || q === me) ? q.legs || 0 : 0)));
+    for (const q of this.cars) {
+      if (q.bot && q !== me) {
+        q.bot.paceTo = Math.min(1, paceFor(this.R.id, q.worth * (1 + to + hunt)));
+        q.pace = q.bot.paceTo;
       }
     }
   }

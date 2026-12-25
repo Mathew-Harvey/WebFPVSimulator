@@ -230,6 +230,7 @@
     "check:bikesound": "node scripts/bikesound-check.js",
     "check:loud": "node scripts/loud-check.js",
     "check:monkey": "node scripts/ride-monkey.js",
+    "check:monkeyend": "node scripts/ride-monkey.js --end=1 --s=90",
     "check:pagemonkey": "node scripts/page-monkey.js",
     "check:anyhands": "node scripts/ride-fuzz.js",
     "check:minigames": "node scripts/minigames-check.js",

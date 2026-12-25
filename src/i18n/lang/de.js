@@ -2485,6 +2485,9 @@ export default {
 "1hoydon": "Standardgröße: Das Bild wird mit etwa 2 Millionen Pixeln gezeichnet, egal wie groß der Bildschirm ist, und dann gestreckt. Die geringste Verzögerung, auf einem 4K-Bildschirm aber weich. Schärfer und Volle Größe zeichnen mehr, das kostet Bildzeit und damit Verzögerung. Text und Menüs bleiben in beiden Fällen scharf.",
 "j4dpzi": "über dem Wasser",
 "15petx9": "Brauchte {0} und ging aufs Ganze",
+"jds4qw": "Hast du die gesehen?",
+"1a2w6oh": "Die Welle hat angefangen",
+"31k1eh": "Noch eine Welle. Nur eine",
 "sb6g57": "Noch einer!",
 "a3x4v9": "GESCHAFFT",
 "92k1do": "Ließ {0} Wellen durch und wartete auf diese",
@@ -7454,5 +7457,8 @@ export default {
 "16jw3sz": "Komm mit warmen Reifen wieder",
 "16ufhjm": "Vollgas",
 "1g7pxdb": "{0} nimmt den Raum dorthin mit. Bleib, und du machst hier mit allen weiter, die auch bleiben.",
-"z6hgfd": "Du machst hier mit allen weiter, die bleiben."
+"z6hgfd": "Du machst hier mit allen weiter, die bleiben.",
+"3x6lyt": "Hin und her!",
+"mtyv0b": "Eine lange Gerade!",
+"3z1qrx": "Handbremse, dann links, rechts, links"
 };

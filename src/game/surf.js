@@ -1319,6 +1319,11 @@ export class Surf {
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
       quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
     });
+    if (this.edit && this.env.canvas) {
+      const more = acts.foot.lastChild;
+      more.insertBefore(this.pageButton(), more.lastChild);
+    }
+    this.acts = acts;
     P.replaceChildren(make('span', 'gs-tag', listOf(this.course.name, r.size, MODE_NAMES[r.mode])), big, rows, board, facts, goals, acts.foot);
     P.hidden = false;
     P.scrollTop = 0;
@@ -1333,8 +1338,50 @@ export class Surf {
     }
   }
 
+  /* The heat as a page of manga, to keep, beside the film of it. */
+  pageButton() {
+    const b = make('button', 'surf-page', 'Manga page');
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      if (this.paged || !this.edit || this.screen) {
+        return;
+      }
+      this.paged = true;
+      const over = () => {
+        const on = Boolean(this.paged);
+        this.paged = null;
+        if (on && this.state === 'done' && this.acts && this.hud && !this.hud.panel.hidden) {
+          this.acts.open();
+        }
+      };
+      import('./surfpage.js').then((m) => {
+        if (this.paged === true && this.edit) {
+          this.paged = m.heatPage(this, over);
+        }
+      }).catch((e) => {
+        console.warn('surf: the page did not load', e);
+        over();
+      });
+    });
+    return b;
+  }
+
+  modeName(mode) {
+    return MODE_NAMES[mode];
+  }
+
+  bestMove() {
+    return this.notes[this.result.counted[0]] || '';
+  }
+
   /* Whatever page is up is put away. */
   shutPages() {
+    if (this.paged && this.paged.close) {
+      const it = this.paged;
+      this.paged = null;
+      it.close();
+    }
+    this.paged = null;
     this.hands.shut();
     if (this.setup) {
       this.setup.close();
@@ -2235,7 +2282,11 @@ export class Surf {
     this.water(dtMs);
     this.padPress(dtMs, paused || Boolean(this.edit || this.setup) || this.busy());
     if (this.edit) {
-      this.playEdit(paused ? 0 : dt);
+      if (this.still) {
+        this.still.snapped();
+      } else {
+        this.playEdit(paused ? 0 : dt);
+      }
       this.hear(dtMs, paused || this.edit.rate === 0);
       this.paint();
       return;
@@ -3292,7 +3343,7 @@ export class Surf {
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
     }
-    if (this.hud && (this.setup || (this.edit && !this.hud.panel.hidden)) && camera.aspect > 1.2) {
+    if (this.hud && (this.setup || (this.edit && !this.paged && !this.hud.panel.hidden)) && camera.aspect > 1.2) {
       /* the page is on the left: the surfer goes in the middle of what it
        * leaves, however much of a phone it takes */
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * this.beside()));

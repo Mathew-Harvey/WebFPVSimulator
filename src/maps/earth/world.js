@@ -662,7 +662,7 @@ export class World {
       green: this.find('green', wide),
       wet: (x, y) => water.some((f) => inside(f, x, y)),
       homes: (x, y) => homes.some(([b, r]) => holds(b, x, y) && inRing(r, x, y)),
-      taken: (x, y, more = 0) => houses.some((b) => holds(more ? grown(b, more) : b, x, y)) || lines.some((w) => holds(more ? grown(w.box, more) : w.box, x, y) && near(w, x, y, w.clear + more)),
+      taken: (x, y, more = 0) => houses.some((b) => holds(more ? grown(b, more) : b, x, y)) || lines.some((w) => holds(more ? grown(w.box, more) : w.box, x, y) && near(w, x, y, (w.clear ?? 1.6) + more)),
     };
   }
 
@@ -796,12 +796,19 @@ export class World {
   /*
    * THE START: on the nearest open bit of street to the middle, looking
    * along it; where there is no street, on the nearest level dry ground;
-   * and at sea, on a raft (`raft`).
+   * and at sea, on a raft (`raft`). It faces `look`, [lat, lon], or the
+   * nearest famous thing, where no house stands close in front of it.
    */
-  begin() {
+  begin(look = null) {
     const box = [-420, -420, 420, 420];
     const houses = this.buildings([-190, -190, 190, 190], 60).map((b) => grown(b.box, 2));
     const free = (x, y) => !houses.some((b) => holds(b, x, y)) && !this.wet(x, y);
+    const marks = marksOf(this).filter((m) => Math.hypot(...m.c) < 2500).sort((a, b) => Math.hypot(...a.c) - Math.hypot(...b.c));
+    const to = look ? this.plan(...look) : marks.length ? marks[0].c : null;
+    const seen = (x, y) => {
+      const l = to ? Math.hypot(to[0] - x, to[1] - y) : 0;
+      return l > 20 && Array.from({ length: 12 }, (_, k) => 4 + k * 5).every((k) => k > l || !houses.some((b) => holds(b, x + ((to[0] - x) * k) / l, y + ((to[1] - y) * k) / l)));
+    };
     let least = Infinity;
     let spawn = null;
     for (const w of [...this.find('ways', box), ...this.find('paths', box)]) {
@@ -814,7 +821,7 @@ export class World {
           if (Math.abs(x) > 180 || Math.abs(y) > 180) {
             continue;
           }
-          const cost = Math.hypot(x, y) + (w.w < 5 ? 40 : 0) + (l < 30 ? 15 : 0) + (1 - this.slope(x, y)) * 4000;
+          const cost = Math.hypot(x, y) + (w.w < 5 ? 40 : 0) + (l < 30 ? 15 : 0) + (1 - this.slope(x, y)) * 4000 + (to && !seen(x, y) ? 70 : 0);
           if (cost < least && free(x, y)) {
             least = cost;
             const back = (b[0] - a[0]) * x + (b[1] - a[1]) * y > 0 ? 180 : 0;
@@ -831,6 +838,9 @@ export class World {
     }
     spawn = spawn || { x: 0, y: 0, deg: 90 };
     spawn.raft = this.wet(spawn.x, spawn.y);
+    if (to && seen(spawn.x, spawn.y)) {
+      spawn.deg = Math.atan2(to[1] - spawn.y, to[0] - spawn.x) / RAD;
+    }
     this.sea = this.node(Math.round(spawn.x / CELL), Math.round(spawn.y / CELL));
     this.spawn = spawn;
     return spawn;

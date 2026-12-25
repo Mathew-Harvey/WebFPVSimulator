@@ -79,7 +79,7 @@ function creditLine() {
  * nothing about it, so the pilot goes back to the globe, where the place is
  * still pinned and one press tries it again. */
 function backToGlobe(asked) {
-  const q = new URLSearchParams({ at: `${asked.lat},${asked.lon}`, place: asked.name, lost: '1' });
+  const q = new URLSearchParams({ at: `${asked.lat},${asked.lon}`, place: asked.name, ...(asked.look ? { look: asked.look.join() } : {}), lost: '1' });
   window.location.replace(`./world.html?${q}`);
   return new Promise(() => {});
 }
@@ -151,13 +151,59 @@ function farLook(map, sunAt, dome, sea) {
   });
 }
 
+/*
+ * NO WIRES ON THE GROUND. The pen inks every crease it finds in the depth,
+ * and rolling ground is all creases: seen along a slope from up high, each
+ * fold of a sand hill was a black line, like cables strung over the beach.
+ * So the ground signs its pixels in the one channel nothing else reads, the
+ * scene's alpha, as a canopy's blobs do (FRAG_TAIL, src/render/comic.js),
+ * and the pen leaves a crease alone where both its sides are signed. make.js
+ * leaves the last byte of the ground's tint at nought. A crest with the next hill far behind it is a real line, so where
+ * the depth jumps the pen still draws. One compare a pixel, and five reads
+ * on the few that lie on a line.
+ */
+const LAND = '0.2';
+/* the jump in depth that is a crest and not a fold */
+const JUMP = '0.25';
+function groundUninked(look, post) {
+  const was = look.onBeforeCompile;
+  const own = was && 'comicUser' in was ? was.comicUser : was;
+  look.onBeforeCompile = function earthPalette(shader, renderer) {
+    own.call(this, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('attribute vec3 sfTint;', 'attribute vec4 sfTint;\nvarying float vLand;')
+      .replace('sfLinear(sfTint)', 'sfLinear(sfTint.xyz);\n  vLand = sfTint.w');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('varying vec3 vSfTint;', 'varying vec3 vSfTint;\nvarying float vLand;')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+  if (vLand < 0.5) {
+    gl_FragColor.a = ${LAND};
+  }`);
+  };
+  look.customProgramCacheKey = () => 'earthPalette';
+  look.needsUpdate = true;
+  const ink = post && post.ink && post.ink.mat;
+  if (ink) {
+    const at = '      // let the background dissolve into the haze';
+    ink.fragmentShader = ink.fragmentShader.replace(at, `      if ( edge > 0.0 && convex + concave < ${JUMP} ) {
+        ivec2 s = textureSize( tDiffuse, 0 );
+        ivec2 p = ivec2( vUv * vec2( s ) );
+        ivec2 o = ivec2( ceil( t * vec2( s ) ) );
+        #define LAND( q ) step( abs( texelFetch( tDiffuse, clamp( q, ivec2( 0 ), s - 1 ), 0 ).a - ${LAND} ), 0.01 )
+        edge *= 1.0 - LAND( p ) * LAND( p + ivec2( o.x, 0 ) ) * LAND( p - ivec2( o.x, 0 ) ) * LAND( p + ivec2( 0, o.y ) ) * LAND( p - ivec2( 0, o.y ) );
+      }
+${at}`);
+    ink.needsUpdate = true;
+  }
+}
+
 /* At sea a pilot starts from a raft this high off the water. */
 const RAFT = 0.6;
 const raftOf = (s) => [s.x - 5, 0, s.z - 5, s.x + 5, RAFT, s.z + 5];
 
 export async function buildAnywhere(shell, onProgress, options, asked) {
   const level = qualityFor(options && options.quality).id;
-  const stream = new Stream(asked.lat, asked.lon, level);
+  const stream = new Stream(asked.lat, asked.lon, level, asked.look);
   let began = null;
   try {
     began = await stream.start;
@@ -213,6 +259,7 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
       look = o.material;
     }
   });
+  groundUninked(look, map.post);
   const group = new THREE.Group();
   group.name = 'ahead';
   map.scene.add(group);

@@ -257,12 +257,13 @@ export const inRing = (ring, x, y) => {
   return c;
 };
 
-/* ?at=lat,lon&place=name, or null. */
+/* ?at=lat,lon&place=name, and &look=lat,lon for what to face, or null. */
 export function askedFor(search) {
   const q = new URLSearchParams(search || '');
   const [lat, lon] = (q.get('at') || '').split(',').map(Number);
   if (!q.get('at') || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 84 || Math.abs(lon) > 180) {
     return null;
   }
-  return { lat, lon, name: (q.get('place') || 'Somewhere on Earth').slice(0, 60) };
+  const look = (q.get('look') || '').split(',').map(Number);
+  return { lat, lon, look: look.length === 2 && look.every(Number.isFinite) ? look : null, name: (q.get('place') || 'Somewhere on Earth').slice(0, 60) };
 }

@@ -76,7 +76,7 @@ async function ready(box) {
   await Promise.all(jobs);
 }
 
-async function start({ lat, lon, gfx: g }) {
+async function start({ lat, lon, look, gfx: g }) {
   gfx = g;
   world = new World(lat, lon);
   near = new Relief(lat, lon, 12);
@@ -87,7 +87,7 @@ async function start({ lat, lon, gfx: g }) {
   world.face(world.grainOf(first));
   first.forEach((t) => world.give(...t));
   await ready([-420, -420, 420, 420]);
-  const spawn = world.begin();
+  const spawn = world.begin(look);
   const high = world.buildings([-80, -80, 80, 80]).reduce((t, b) => Math.max(t, b.h), 0);
   return { spawn, turn: world.turn, sea: world.sea, high, snow: world.snow(0, 0), far: landOf(world.at).far, scale: 1 / (world.m * world.n) };
 }

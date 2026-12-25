@@ -241,7 +241,7 @@ async function start() {
       diving.gone = true;
       const { home } = diving;
       const q = home.found
-        ? new URLSearchParams({ map: 'earth', at: `${home.lat.toFixed(5)},${home.lon.toFixed(5)}`, place: home.name, fly: '1' })
+        ? new URLSearchParams({ map: 'earth', at: `${home.lat.toFixed(5)},${home.lon.toFixed(5)}`, place: home.name, ...(home.look ? { look: home.look.join() } : {}), fly: '1' })
         : new URLSearchParams({ ...(home.link || { map: home.id }), fly: '1' });
       window.location.href = `./index.html?${q}`;
     }
@@ -363,9 +363,9 @@ async function start() {
   const famous = () => {
     const q = ask.value.trim().toLowerCase();
     return FAMOUS.filter(([name, where]) => [name, where, tr(name), tr(where)].join(' ').toLowerCase().includes(q)).slice(0, q ? 5 : 99)
-      .map(([name, where, lat, lon]) => row(tr(name), tr(where), () => {
+      .map(([name, where, lat, lon, look]) => row(tr(name), tr(where), () => {
         found.replaceChildren();
-        stick({ lat, lon, name: tr(name), where: tr(where) });
+        stick({ lat, lon, look, name: tr(name), where: tr(where) });
       }));
   };
   const offer = () => found.replaceChildren(...rowsOf(ours()), ...famous());
@@ -462,7 +462,7 @@ async function start() {
   const [lat, lon] = (back.get('at') || '').split(',').map(Number);
   if (back.get('lost') && Math.abs(lat) <= 84 && Math.abs(lon) <= 180) {
     window.history.replaceState(null, '', './world.html');
-    stick({ lat, lon, name: (back.get('place') || 'Somewhere on Earth').slice(0, 60), where: 'Somewhere on Earth', note: 'This place did not load. Check your connection, or give it a minute, then press Fly here again.' });
+    stick({ lat, lon, look: back.get('look') ? back.get('look').split(',') : undefined, name: (back.get('place') || 'Somewhere on Earth').slice(0, 60), where: 'Somewhere on Earth', note: 'This place did not load. Check your connection, or give it a minute, then press Fly here again.' });
   }
   window.__world = { globe, pins, askPilots, pick, dive, stick };
 }

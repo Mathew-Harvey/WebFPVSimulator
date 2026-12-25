@@ -76,7 +76,7 @@ const sizeOf = (level) => LEAF * 2 ** level;
 const keyOf = (level, i, j) => (level * 65536 + i + 32768) * 65536 + j + 32768;
 
 export class Stream {
-  constructor(lat, lon, level) {
+  constructor(lat, lon, level, look = null) {
     this.seen = SEEN[level] || SEEN.high;
     this.worker = new Worker(new URL('./builder.js', import.meta.url), { type: 'module' });
     this.nodes = new Map();
@@ -113,7 +113,7 @@ export class Stream {
       };
       this.worker.onerror = (e) => no(new Error(e.message || 'the world could not be built'));
     });
-    this.worker.postMessage({ start: { lat, lon, gfx: level } });
+    this.worker.postMessage({ start: { lat, lon, look, gfx: level } });
   }
 
   /* The card's side of it: `look` the maps' one material for coloured

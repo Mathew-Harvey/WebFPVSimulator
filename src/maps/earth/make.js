@@ -213,6 +213,8 @@ export function pack(bins, [ox, oz]) {
         tint[o] = t[0];
         tint[o + 1] = t[1];
         tint[o + 2] = t[2];
+        /* the land itself, for the pen (groundUninked, ./anywhere.js) */
+        tint[o + 3] = b.land ? 0 : 255;
       }
     }
     at += p.length / 3;
@@ -380,6 +382,10 @@ function groundOf(world, level, x0, y0) {
   }
   for (const [mat, t] of patch.skirt([2, 6, 18, 50][level], kind)) {
     bins.put(mat, t);
+  }
+  /* a crag is drawn by its creases, and everything softer without */
+  for (const b of bins.list()) {
+    b.land = b.mat !== rock;
   }
   return { bins: bins.list(), nodes: patch.nodes() };
 }

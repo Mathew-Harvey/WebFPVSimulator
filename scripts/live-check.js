@@ -166,6 +166,27 @@ const w = town([40.6, 14.5]);
   const ways = w.find('ways', [-500, -500, 500, 500]);
   say(ways.length > 0 && !ways.some((v) => v.line.some(([x, y]) => Math.hypot(x, y) < 1e-6)) && w.find('water', [-500, -500, 500, 500]).length === 1, 'the streets and the pond', `${ways.length} streets`);
 }
+/* Nothing grows out of a street, and the start faces what it is told to. */
+{
+  const lone = town([40.6, 14.5]);
+  const box = [-460, -460, -60, 460];
+  const ways = lone.find('ways', box);
+  const on = (x, y) => ways.some((v) => v.line.some((a, i) => {
+    const b = v.line[i + 1];
+    if (!b) {
+      return false;
+    }
+    const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l2));
+    return Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - y) < v.w / 2;
+  }));
+  const grown = [...lone.woods(box, 10), ...lone.wild(box, 4.5, 'tuft', 0.6, 1)];
+  const wrong = grown.filter(([x, y]) => on(x, y)).length;
+  say(ways.length > 0 && grown.length > 100 && wrong === 0, 'nothing grows out of a street', `${grown.length} plants, ${wrong} on the road`);
+  const { spawn } = lone;
+  lone.begin(lone.where(spawn.x + 900, spawn.y));
+  say(Math.abs(((lone.spawn.deg + 540) % 360) - 180) < 12, 'the start faces what it is told to', `${lone.spawn.deg.toFixed(0)} degrees`);
+}
 /* Two squares side by side have one line of ground between them, and the
  * four that a larger one is cut into stand on the ground it stood on. */
 {

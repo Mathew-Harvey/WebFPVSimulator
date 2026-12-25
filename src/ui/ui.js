@@ -9697,6 +9697,7 @@ export class Ui {
       const clean = new URL(window.location.href);
       clean.searchParams.delete('at');
       clean.searchParams.delete('place');
+      clean.searchParams.delete('look');
       href = String(clean.href).slice(0, 300);
     } catch (e) {
       href = '';

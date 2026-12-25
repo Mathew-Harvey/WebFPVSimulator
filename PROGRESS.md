@@ -86743,3 +86743,11 @@ Menus thread. The GT thread's new cup lines (what wins it, the points gap,
 "As it stands...") and drift's "Company" row, with patterns for the ones that
 carry a name. Checked: lint:i18n ok (7646 strings, 687 patterns); run through
 tr() in German and Japanese. Latency: none (words).
+
+## 2026-12-25: the bike's pause says who is beside you as its set up does
+
+Menus thread. "Beside you" on the bike's pause read On or Off where the set
+up page reads Nobody, Your best run or a rider's name. It says the same now.
+The four pause menus were seen side by side mid run: same rows, same order.
+Checked: minigames-check ride all passed (the one expected string updated).
+Latency: none (a menu value).

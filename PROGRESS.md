@@ -87441,3 +87441,28 @@ Latency: nothing in the input path. The gull is two draws in a paint that is the
 waves, when nobody is riding. The ink on the hand is 390 triangles, in the one draw of the pilot's own figure, from on
 the board, on High and Ultra: first in the list and left off the front of it for everybody else, so nothing on Low or Medium.
 Not timed on a GPU.
+
+## 2026-12-25 14:16Z, drift, round 36: a camera quad flies with you
+
+This is a game of quads, and nobody was up while you drove. A camera quad comes out to the start, waits over the front
+wing, goes when you go, and films the car from beside it, from in front and from the other side, a shot for four and a
+half seconds each; on a straight it goes on ahead to be there first; and it rolls right over when the stands cheer.
+`src/game/drift/wingman.js`. It is flown: it pushes for a place as hard as a quad can, and leans the way it pushes and
+against the air. From the seat and the bonnet it is further on, so it is in the windscreen. It is not up in the bot
+quad's own picture, beside a friend who films with a quad of their own, after the run, or on maps that did not pay.
+
+What went wrong on the way: the first one was small, dark and pink and could not be found against trees, flags and
+cherry blossom. It has hoops now, amber in front and cream behind, and is as large as a thing in a comic is.
+
+Paid for: the fences' wire and what is strung between poles are one thing to draw and not two
+(`src/maps/gtring/venuemesh.js`), on the four tracks that have both; and all eight set the card up every frame for
+start lights they have none of (`startLights([])` in `swept.js`), a program changed for nothing, which they do not now.
+
+Checked: three new checks in drivecircuit (never further than 16 m from the car, never under a metre over it, clear of
+the lens, no jump, right way up but for the roll; at home where it should be; what paid for it), the drive scene,
+check:venues 88, and pictures by day, dusk, cloud and moonlight on six tracks, Low, Medium and High, from behind, low
+and the seat.
+
+Latency: four tracks draw the same number of things as before. The other four draw one more, of about 900 triangles in
+paint already in use, and set up one program less, so about the same work for the processor and a very little more for
+the card. Proxies, by count: there is no card here to time it on.

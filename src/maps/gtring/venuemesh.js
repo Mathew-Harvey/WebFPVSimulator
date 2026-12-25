@@ -859,40 +859,45 @@ export function kerbsideMeshes(B, coat, low) {
     }
   }
   const meshes = [...bins.meshes(coat, 'kerbside', { cast: !low }), ...cars.meshes(coat, 'parked', { cast: !low }), ...tyres.meshes(coat, 'tyres', { cast: !low })];
+  /* The fences' wire and what hangs between the poles are ONE thing to draw:
+   * the strings come after the wire in the same row, and which a line is, is
+   * told by how far down the row it stands. */
+  const first = wire.length / 3;
+  for (const v of strung) {
+    wire.push(v);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
-  /* Neither writes its depth, or the pen draws a line round every line. A
+  /* It does not write its depth, or the pen draws a line round every line. A
    * fence thins out with distance, as one does: its wires stay a pixel wide
-   * and the holes between them do not, and at sixty metres it was a wall. */
+   * and the holes between them do not, and at sixty metres it was a wall. A
+   * string is a string however far it is. */
   const mat = new THREE.LineBasicMaterial({
     color: 0x5c6470, transparent: true, opacity: 0.6, depthWrite: false,
   });
   mat.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= mix( 1.0, 0.1, smoothstep( 9.0, 58.0, 1.0 / gl_FragCoord.w ) );');
+    s.uniforms.uStrung = { value: first };
+    s.uniforms.uString = { value: new THREE.Color(0x2a2836) };
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uStrung;\nvarying float vStrung;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vStrung = step( uStrung, float( gl_VertexID ) );');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uString;\nvarying float vStrung;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor = vStrung > 0.5 ? vec4( uString, 0.85 ) : vec4( diffuseColor.rgb, diffuseColor.a * mix( 1.0, 0.1, smoothstep( 9.0, 58.0, 1.0 / gl_FragCoord.w ) ) );');
   };
-  mat.customProgramCacheKey = () => 'gvWire';
+  mat.customProgramCacheKey = () => 'gvWire2';
   const lines = new THREE.LineSegments(g, mat);
   lines.name = 'wire';
   lines.matrixAutoUpdate = false;
-  const h = new THREE.BufferGeometry();
-  h.setAttribute('position', new THREE.Float32BufferAttribute(strung, 3));
-  const ink = new THREE.LineBasicMaterial({
-    color: 0x2a2836, transparent: true, opacity: 0.85, depthWrite: false,
-  });
-  const strings = new THREE.LineSegments(h, ink);
-  strings.name = 'strings';
-  strings.matrixAutoUpdate = false;
   return {
     meshes,
-    lines: [lines, strings].filter((o) => o.geometry.attributes.position.count > 0),
+    lines: first + strung.length ? [lines] : [],
     dispose() {
       for (const m of meshes) {
         m.geometry.dispose();
       }
       g.dispose();
       mat.dispose();
-      h.dispose();
-      ink.dispose();
     },
   };
 }

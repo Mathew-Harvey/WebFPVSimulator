@@ -1321,6 +1321,8 @@ export function startLights(list) {
   const m = new THREE.InstancedMesh(disc, mat, list.length * 2);
   m.name = 'start lights';
   m.frustumCulled = false;
+  /* a place with none has nothing to make ready for the card every frame */
+  m.visible = list.length > 0;
   const M = new THREE.Matrix4();
   const OFF = new THREE.Color(0x3a1518);
   const ON = new THREE.Color(3.2, 0.24, 0.16);

@@ -3065,6 +3065,13 @@ async function sceneDrive() {
     check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));
     /* from the seat, who is behind is in the car's own mirrors: on the side they
      * are on, larger as they come, and not there for whoever chases */
+    /* what hangs from the mirror: straight down at rest and at speed, out to
+     * the outside of a bend, still again after it, and nowhere for a car that
+     * was picked up and put down; and the needles are one thing to draw */
+    const lucky = JSON.parse(await ev(`${R} r.seated(); const C = r.cabin; const S = C.sway; const p = new Float64Array(29); const go = (vx, vz, hx, hz, n = 1) => { p[27] = vx; p[28] = vz; p[3] = hx; p[4] = hz; for (let i = 0; i < n; i += 1) C.dangle(p, 1 / 60); return [S.side, S.on].map((q) => Math.round(q * 100) / 100); };
+      const rest = go(20, 0, 1, 0, 900); let far = 0; for (let i = 0; i < 90; i += 1) { const a = i / 90; far = go(20 * Math.cos(a), 20 * Math.sin(a), Math.cos(a), Math.sin(a))[0]; } const still = go(20 * Math.cos(1), 20 * Math.sin(1), Math.cos(1), Math.sin(1), 900); const put = go(-40, 9, 1, 0); const n = []; C.panel.traverse((o) => { if (o.isMesh) n.push(o); });
+      return JSON.stringify({ rest, far, still, put, needles: n.length, red: n.filter((o) => o.material === C.red).length });`));
+    check('the little quad on the mirror hangs still on a straight and swings out in a bend', lucky.rest.every((q) => Math.abs(q) < 0.03) && lucky.far < -0.5 && lucky.still.every((q) => Math.abs(q) < 0.03) && lucky.put.every((q) => Math.abs(q) < 0.05) && lucky.red === 1, JSON.stringify(lucky));
     const glazed = JSON.parse(await ev(`${R} r.seated(); const C = r.cabin; const U = C.seen.uThem.value; const me = { x: 0, z: 0, hx: 1, hz: 0 }; C.behind.offset.x = 0; const see = (x, z) => { C.chased(r.mirror, me, { x, z, hx: 1, hz: 0 }); return [U[0], U[2], U[3]].map((n) => Math.round(n * 100) / 100); };
       const o = { near: see(-6, 0), far: see(-30, 0), right: see(-10, 3), ahead: see(9, 0) }; C.chased(null); o.none = U[3]; const P = r.posts.lean[0].m; const by = [P.x + 3, 1, P.z]; o.post = r.take.behindPost(by, [[P.x - 9, 0, P.z]]); o.clear = r.take.behindPost([P.x + 3, 1, P.z + 500], [[P.x + 9, 0, P.z + 500]]); return JSON.stringify(o);`));
     check('from the seat, whoever chases is in the mirrors, and nobody else is', glazed.near[2] > 0.5 && glazed.near[1] > glazed.far[1] * 1.8 && glazed.right[0] < glazed.near[0] - 0.05 && glazed.ahead[2] === 0 && glazed.none === 0, JSON.stringify(glazed));
@@ -6887,6 +6894,40 @@ async function sceneTracks() {
       check('with no second page behind it', await ev(`return !${P} && !${sheet};`));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+
+  console.log('tracks: no flash of the maps cards on the way out of a page');
+  {
+    /* the cards are how a one map game is flown, and the gap before its next
+     * page showed them for a moment */
+    const at = await open('/index.html?unlock=1');
+    const { page, ev, until } = at;
+    try {
+      await press(ev, 'mg-gtring');
+      await up(at);
+      /* looked at every few milliseconds from the press to the page it asks
+       * for, because it is a flash that is being looked for */
+      const seen = JSON.parse(await ev(`return new Promise((done) => { const shown = new Set(); let looked = 0; const from = performance.now();
+        [...document.querySelectorAll('.tp-page .qp-btn')].find((b) => b.textContent === 'Film it').click();
+        const look = () => {
+          const next = window.__ui.screen === 'freestyle' && document.querySelector('.qp-page');
+          if (window.__ui.screen === 'freestyle') { looked += 1; }
+          if (!next) for (const e of document.querySelectorAll('.screen-freestyle > *, .screen-courses > *')) if (e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden') shown.add(e.className);
+          if (next || performance.now() - from > 20000) done(JSON.stringify({ next: Boolean(next), looked, shown: [...shown] })); else setTimeout(look, 4);
+        };
+        look(); });`));
+      check('from the press to the next page none of the maps screen is drawn', seen.next && seen.looked > 0 && seen.shown.length === 0, JSON.stringify(seen));
+      check('and the hiding lets go by itself', await until("return !document.documentElement.classList.contains('is-gamepassing');", 8000));
+      /* and back: looked at before every paint, for the Mini games page
+       * drawn with no track page on it */
+      await ev("window.__bare = 0; window.__back = 0; const look = () => { const tp = document.querySelector('.tp-page'); if (window.__ui.screen === 'title' && !tp) window.__bare += 1; if (window.__ui.screen === 'title' && tp) window.__back = 1; else requestAnimationFrame(look); }; requestAnimationFrame(look); return 1;");
+      await page.tap('Escape');
+      const back = await until('return window.__back === 1;', 20000);
+      const bare = await ev('return window.__bare;');
+      check('Back from it is the track page, with no frame of Mini games on its own first', back && bare === 0, `${back} ${bare}`);
     } finally {
       await page.close();
     }

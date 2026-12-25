@@ -1486,6 +1486,10 @@ console.log('the other three');
    * in six stands as it fell, and the rest have had another go. */
   const poor = by.map((l) => l.flatMap((R) => R.marks).filter((v) => v < 1.5).length / (l.length * 3));
   check('and a wave of theirs that comes to nothing is one in a few beside the least of them, and hardly ever beside the rest', poor[0] < 0.25 && poor[1] < 0.1 && poor[2] < 0.06, poor.map((v) => `${Math.round(100 * v)}%`).join(', '));
+  /* NOR ANYBODY IN ANOTHER HEAT ALTOGETHER. Beside somebody on their first wave
+   * one of them had a 9.7 now and then, by luck, and that was that (2026-12-25). */
+  const luck = Object.keys(LIKE).flatMap((id) => [1, 2, 3, 4].flatMap((n) => three(2, 90 + n * 31, [2, 2, 2], id).all.flatMap((R, i) => R.marks.map((v) => v - 2 * 2 * RIVALS[i]))));
+  check('and nobody new is up against a nine that somebody fell into', luck.filter((v) => v > 1.5).length <= 0.01 * luck.length, `${luck.filter((v) => v > 1.5).length} of ${luck.length} waves`);
   /* AND AS GOOD AT ONE SPOT AS AT THE NEXT. At Cannon Reef they came in with a
    * two each beside somebody worth a four, and Forte Grande's with half as much
    * again as they were meant to (`COMES_TO` in surfheat.js). */
@@ -2181,6 +2185,7 @@ console.log('how it is drawn');
   const blind = [];
   const heard = [];
   let offs = 0;
+  let spoilt = 0;
   let sawIt = 0;
   let skied = 0;
   const missed = [];
@@ -2278,13 +2283,15 @@ console.log('how it is drawn');
       heard.push(told);
       people.dispose();
       if (most > 45) blind.push(`${id} ${k + 1}: ${(most / 60).toFixed(1)} s`);
-      if (take.made || far) continue;
+      /* (and a nine that ended in a fall is shown for the nine) */
+      spoilt += wave.falls && take.mark >= 5 ? 1 : 0;
+      if (!wave.falls || far) continue;
       offs += 1;
       sawIt += all > 60 && ok > 0.7 * all ? 1 : 0;
       if (!(all > 60 && ok > 0.7 * all)) missed.push(`${id} ${k + 1}: ${ok} of ${all}`);
     }
   }
-  check('a rival who comes off is seen to', offs > 10 && sawIt > 0.85 * offs, `${sawIt} of ${offs}${missed.length ? `, not ${missed.join(', ')}` : ''}`);
+  check('a rival who comes off is seen to', offs > 10 && sawIt > 0.85 * offs && !spoilt, `${sawIt} of ${offs}${missed.length ? `, not ${missed.join(', ')}` : ''}`);
   check('and nobody is told their mark before they have surfed for it, nor too late to read it', heard.length > 10 && heard.every((q) => q > 1.1 && q < 2.2), `${Math.min(...heard).toFixed(1)} to ${Math.max(...heard).toFixed(1)} s from the end`);
   check('and is seen through what they did before that, barrels and all', shownFor > 5000 && hidden < 0.05 * shownFor && blind.length < 4, `behind water in ${hidden} of ${shownFor} pictures${blind.length ? `, longest ${blind.join(', ')}` : ''}`);
   {

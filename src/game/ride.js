@@ -75,6 +75,7 @@ import { Turns } from './rideturns.js';
 import { dayOf, fieldOf, keepDay, leadOf, placeAt, rowsOf, tableOf } from './raceday.js';
 import { MEDALS, coach, medalTimes, medalsOf, mostToFind, nextMedal } from './ridegoals.js';
 import { closePadRow, litNow, padFaces, padRowKey } from '../ui/padkeys.js';
+import { HighFive } from './highfive.js';
 import { tr, trf } from '../i18n/i18n.js';
 import { mini } from './minievents.js';
 import { locked, tracksOf } from '../share/steamlock.js';
@@ -128,6 +129,11 @@ export function behindBanner(lens, to, runs) {
  * ridden on the old one, and nobody would ever beat it. */
 const BEST_KEY = 'webfpv.downhill.best2.';
 const PREF_KEY = 'webfpv.downhill.ride';
+/* How much of the hill is on a rider at the gate, at the line, and more for
+ * each time on the ground. */
+const CLEAN = 0.08;
+const DIRTY = 1.7;
+const FALLEN = 0.3;
 function readBest(id, mode, splits) {
   try {
     const key = `${BEST_KEY}${id}.${mode}`;
@@ -387,6 +393,7 @@ export class Ride {
     this.camMode = this.prefs.cam;
     this.steady = this.prefs.steady;
     this.model = new RideModel(dh.course, this.mode);
+    this.five = dh.people && dh.people.length ? new HighFive(dh.people, dh.course) : null;
     this.bikes = dh.bikes;
     this.k = dh.playerBike;
     this.sticks = {
@@ -429,6 +436,7 @@ export class Ride {
     this.runMs = 0;
     this.outMs = 0;
     this.crashes = 0;
+    this.mud = CLEAN;
     this.splits = [];
     this.flash = '';
     this.flashMs = 0;
@@ -764,6 +772,7 @@ export class Ride {
     this.flash = tr(text);
     this.flashMs = ms;
     this.small = false;
+    this.fiving = false;
     /* riding: under the clock, clear of the bend that comes next */
     this.aside = this.state === 'run';
   }
@@ -1700,9 +1709,14 @@ export class Ride {
     }
     /* the film's last picture may have had an arm up in it */
     this.pose.cheer = 0;
+    this.pose.slap = 0;
+    if (this.five) {
+      this.five.fresh();
+    }
     this.state = 'wait';
     this.clockMs = 0;
     this.crashes = 0;
+    this.mud = CLEAN;
     this.splits = [];
     this.camPos = null;
     this.look.ready = false;
@@ -2081,6 +2095,8 @@ export class Ride {
      * and that beat was a shiver in everything near */
     m.pose(this.pose, paused || this.state === 'wait' ? 0 : this.acc);
     this.pose.cheer = this.glad();
+    this.greet(paused ? 0 : dt);
+    this.soil(paused ? 0 : dt);
     this.place(m.distance + m.v * this.acc);
     this.race();
     this.lens(dt, paused);
@@ -2094,6 +2110,43 @@ export class Ride {
     if (this.lesson) {
       this.teach(paused ? 0 : dt / 1000, st);
     }
+  }
+
+  /* THE MUD: out of the wash at the gate, and by the line the hill is all over
+   * the kit and the bike. Each time on the ground is a good deal more of it.
+   * Only a number the paint has anyway. */
+  soil(ms) {
+    const m = this.model;
+    const to = Math.min(2.4, CLEAN + (DIRTY - CLEAN) * Math.min(1, m.s / this.course.finishS) + FALLEN * this.crashes);
+    this.mud += Math.max(0, to - this.mud) * Math.min(1, ms / 260);
+    this.bikes.grubby(this.mud);
+  }
+
+  /* A hand out to whoever stands at the tape within reach (./highfive.js). */
+  greet(ms) {
+    const F = this.five;
+    if (!F) {
+      return;
+    }
+    if (this.state !== 'run') {
+      F.out = 0;
+    } else if (ms && F.step(this.model, this.pose.y, ms, this.runMs)) {
+      if (this.sound) {
+        this.sound.event('five');
+        if (F.row % 4 === 1) {
+          this.sound.cheer(false, 0.6);
+        }
+      }
+      this.rumble(0.15, 0.4, 60);
+      /* over nothing that is still being said */
+      if (this.flashMs <= 0 || this.fiving) {
+        this.say(trf('{0}!', tr('High five')), 800);
+        this.small = true;
+        this.fiving = true;
+        this.gain = F.row > 1 ? `x${F.row}` : '';
+      }
+    }
+    this.pose.slap = F.value;
   }
 
   /* Over the line with a best, or a medal not had before: an arm goes up,
@@ -2118,7 +2171,7 @@ export class Ride {
     if (!last || this.runMs - last.t >= this.takeMs) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, stunt: p.stunt || 0, cheer: this.glad(), dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
+        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, stunt: p.stunt || 0, cheer: this.glad(), slap: this.five ? this.five.value : 0, mud: this.mud, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
       });
     }
   }
@@ -3803,6 +3856,8 @@ export class Ride {
     p.tuck = mix('tuck');
     p.stunt = a.stunt * b.stunt < 0 ? 0 : mix('stunt');
     p.cheer = mix('cheer');
+    p.slap = a.slap * b.slap < 0 ? 0 : mix('slap');
+    this.bikes.grubby(mix('mud'));
     p.s = s;
     p.d = d;
     p.v = mix('v');
@@ -4092,6 +4147,7 @@ export class Ride {
     this.bikes.callOver();
     this.bikes.solo(-1);
     this.bikes.wear('27');
+    this.bikes.grubby();
     this.bikes.ghostHide();
     this.bikes.hide(this.k);
     if (this.sound) {

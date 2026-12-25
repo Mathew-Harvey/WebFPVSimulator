@@ -1598,6 +1598,18 @@ async function sceneRideEdges() {
       try { for (let i = 0; i < 380; i += 1) r.frame(16, null, false); const beeps = heard.join(' '); const stood = r.state; pedal = 1; for (let i = 0; i < 9000 && tags.length < 2 && r.state !== 'done'; i += 1) { const n = r.splits.length; if (n === 1 && tags.length === 1) r.clockMs = 90000; r.frame(16, null, false); if (r.splits.length > n) tags.push([...r.hud.split.classList].join(' ')); if (tags.length === 1 && r.splits.length === 1) r.clockMs = 90000; } return { beeps, stood, tags }; } finally { r.read = real; r.sound = ear; r.restart(); if (page) r.setUp(); }`);
     check('four beeps and a long one at the gate, and nobody is held by them', race.beeps === 'beep0 beep0 beep0 beep0 beep1' && race.stood === 'wait', JSON.stringify(race));
     check('and a split is a tag in green or in red', race.tags.length === 2 && /is-(up|down)/.test(race.tags[0]) && /is-down/.test(race.tags[1]) && /is-even/.test(race.tags[0]) && /is-odd/.test(race.tags[1]), JSON.stringify(race.tags));
+    /* A HAND OUT TO THE TAPE: past three people who stand within reach the hand
+     * on their side comes off the bars, each is a clap and said, the film has it
+     * too, and the bike rides as it would have */
+    const five = await ev(`${R} const page = Boolean(r.sheet); const real = r.read; const ear = r.sound; const all = r.five.hands; const go = (some) => {
+        r.setDown(); r.restart(); r.held = false; const heard = []; r.sound = { event: (k) => heard.push(k), frame() {}, cheer() {} }; r.five.hands = [];
+        let most = 0; let said = ''; let put = false;
+        for (let i = 0; i < 700; i += 1) { r.frame(16, null, false); if (!put && some && r.state === 'run' && r.model.v > 5) { put = true; r.five.hands = [6, 8, 10].map((n) => ({ s: r.model.s + n, d: r.model.d - 1, y: r.course.surf(r.model.s + n) })); } if (Math.abs(r.pose.slap) > Math.abs(most)) most = r.pose.slap; if (/five/i.test(r.flash)) said = r.flash; }
+        return { claps: heard.filter((k) => k === 'five').length, most, said, film: r.take.some((f) => f.slap < -0.5), mud: r.take[0].mud < 0.15 && r.take[r.take.length - 1].mud > r.take[0].mud, end: [r.model.s, r.model.d, r.model.v].join(' ') }; };
+      r.read = () => Object.assign(r.sticks, { pedal: r.model.v < 7 ? 1 : 0, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });
+      try { const a = go(true); const b = go(false); return { ...a, same: a.end === b.end, none: b.claps + Math.abs(b.most) }; } finally { r.read = real; r.sound = ear; r.five.hands = all; r.restart(); if (page) r.setUp(); }`);
+    check('and the kit is clean at the gate and gathers mud from there, in the film too', five.mud, JSON.stringify(five.mud));
+    check('a hand goes out to people at the tape, once for each, it is in the film, and the bike rides the same', five.claps === 3 && five.most < -0.9 && five.said && five.film && five.same && five.none === 0, JSON.stringify(five));
     await ev('window.__ride().setDown(); return 1;');
 
     /* A SCREEN AT ANY RATE rides the same run. */
@@ -5489,7 +5501,7 @@ async function sceneGtShots() {
     await run(4);
     check('and the band is not over the results', await ev(`${GR} return !r.hud.band && !document.querySelector('.gt-band, .gt-paper');`));
     const res = await ev(`${GR} const b = document.querySelector('.gt-res .gs-next'); return { state: r.state, said: b ? b.textContent : '', in: b ? b.getBoundingClientRect().right <= document.querySelector('.gt-res').getBoundingClientRect().right : false, lit: (document.querySelector('.gt-res .is-pick') || {}).textContent, call: document.querySelector('.gt-call').classList.contains('on') };`);
-    check('the flag is out over the road, with the place on it and paper in the air for one of the first three', flags[0].band && flags[0].under && !flags[0].off && /Finish!|You win!/.test(flags[0].word) && flags.every((q) => q.paper === q.first) && (flags[0].word === 'You win!' || flags[1].word === `P${flags[1].place}`) && flags[2].off, JSON.stringify(flags));
+    check('the flag is out over the road, with the place on it and paper in the air for one of the first three', flags[0].band && flags[0].under && !flags[0].off && /^(Finish!|You win!|Photo finish!)$/.test(flags[0].word) && flags.every((q) => q.paper === q.first) && (flags[0].word === 'You win!' || flags[1].word === `P${flags[1].place}` || (flags[1].place === 1 && flags[1].word === 'You win!')) && flags[2].off, JSON.stringify(flags));
     check('a press is the results there and then, with nothing left on the road', res.state === 'done' && !res.call, JSON.stringify(res));
     check('and quicker rivals are offered, by name, with Race again still under the finger', res.said === 'Quicker rivalsState' && res.in && /^Race again/.test(res.lit), JSON.stringify(res));
     await snap(page, 'gt-next');

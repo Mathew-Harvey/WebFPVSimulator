@@ -87752,6 +87752,38 @@ Checks: minigames-check --only=tracks passed; check:rooms 238 passed, 0 failed; 
 "Rear wing" and its line, "Pole Position", "By a Nose" and the reworded No Aids line are in the nine languages.
 lint:i18n ok (7757). Latency: none.
 
+## 2026-12-25, GT: Christmas Day, the eighteenth list
+
+Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+1. **What a race does is learnt before it counts.** Measured in node, `race.step` with twelve cars is 0.17 ms at the
+   median and 0.9 at the 99th hundredth, and that second number had doubled since the seventh list. It is not work: every
+   slow frame is one where V8 threw a function away on meeting something for the first time (a first place lost, a first
+   lap ended) and ran it slowly until it had it again, some thirty frames in a row as lap one ended. The unseen race in
+   the garage (`rehearse`) ran fifteen seconds and never saw a lap end. It runs fifty now, still three thousandths a frame
+   and never after Race is pressed, and three fields that cars were given in mid race are there from the start. Over two
+   tracks, three runs each, with two at a time on a busy machine: about a fifth fewer frames over 0.6 ms, and the runs
+   differ by nearly that among themselves. Tried and left out: setting every whole number in a car to a fraction
+   beforehand, which made everything slower.
+2. **A photo finish.** Four races in twenty four had somebody within a tenth of a second of the player at the flag. It is
+   said, with who and by how much, and the film behind the results is of it, at an eighth of the speed as they cross. On
+   the way: in every film of a pass, half of the other car was behind the results. The view is put by where the page ends.
+3. **A rear wing**, on Race car only, seven steps, set in the garage. `winged` in `help.js`: push on both axles against
+   drag. One driver, a lap each way: three up is 0.65 s at Golden Ridge, three down 0.85 at Grande Nuit and 0.4 at Parco
+   Veloce. The first numbers gave the front too little and the car only pushed wide: the new check in `cars` caught it.
+   Nobody who leaves it alone has a different car, to the last digit.
+4. **Two more achievements**: pole, and a photo finish won. "No Aids" asked for Assists on Manual, which GT has no step
+   called. And both cars on those cards were one small hatchback: a race car with a wing now, and one that slides.
+5. **From the seat the arrow for a car beside you lay over the door's mirror**, which is what shows it. It is under it.
+6. Measured, nothing to mend: the lens from behind, the bonnet and the seat, frame to frame, at 60, 100 and 144 a second.
+
+**Latency:** no change to the input path or to what is drawn in a race; the garage does what it did for longer. By
+reading the change and by `race.step` in node; no card here.
+**Checks:** gt-check on all nine circuits (347 to 378 passed each, 0 failed; the arrow and the cards came after it and
+are of the page only), and on the joined branch minigames gt, gtshots, gtquali, gtcup, gttouch, gtload, gtwheel,
+achievements and words; check:achievements 11 passed; ride-monkey seeds 77 and 78; the nine films are the seeds they were; a seeded race
+is the same to the last digit; lint:i18n and lint:preload. gtshots failed once: a race in it ended in a real photo
+finish, and the check knew two ways for a race to end. `npm run verify` was not run: no plant, ABI or build change.
 ## 2026-12-25, the next track arrives on a game's page
 
 Moving along a game's tracks, the big picture and the track's name were simply there the next instant, a cut where the rest
@@ -87809,6 +87841,7 @@ Later in the same round:
 
 Three new checks. Latency: nothing while anybody surfs; the wave is packed once, as the page is turned.
 
+
 ## 2026-12-25, a way past the drift rival card on a phone
 
 The card that introduces a rival (and a track, the first time) ends on the gas or the brake, and while it is up the phone's
@@ -87831,6 +87864,13 @@ The track page, the set up sheet and the results settle in as they come; the ach
 were simply there the next frame. They arrive the same way now (scale and fade only, none under reduced motion).
 Checks: minigames-check film and achievements all passed. Latency: none, menus.
 
+## 2026-12-25, the fireworks over a finish are up only when they are seen
+
+`stats().firing` in src/maps/downhill/night.js said they were up while the frame or two that warms them was still owed,
+though the group they are in was hidden by day: on a slow machine the ride's own check read that as fireworks by day. It
+asks whether the group is shown as well. Nothing drawn is different. Checks: minigames-check ride passed alone. Latency:
+none.
+
 **The animals beside the tracks were statues.** Cows on two hills, sheep on one, deer on one: capsules that never
 moved. `src/maps/downhill/herd.js` draws them again as one mesh a hill, a body, a neck, a head, four legs and a tail
 turned about their joints in the vertex shader, and they notice who rides by: a cow takes her head out of the grass
@@ -87847,3 +87887,18 @@ one had no stag. Latency: script 0.005 to 0.012 ms a frame with an animal at han
 one draw while one of them is within 150 m and ahead, for triangles that were in the hill's own mesh before. That draw
 is a rise on four hills and is written down for the owner's word; the shadow of them is drawn on Medium and High as the
 old ones' was. Counted on a machine without a graphics card.
+
+### 2026-12-25, bikes, round 28: hands at the tape, and mud
+
+A rider who comes close along the tape holds a hand out to whoever stands there, one after another along a row
+(`src/game/highfive.js`): between 3 and 15 m/s, on the ground, within two arms' reach. It is drawn (`slap` in `rig.js`),
+heard, felt in the pad and said ("High five!", the one new word), it is in the film of the run, and the bike knows
+nothing of it. The kit is clean at the gate and gathers the hill's mud on the way down, more for each fall: a number the
+rider's paint had already (`uMud`), which until now was the same from the first metre to the last. In a narrow window
+with a mouse the progress line stood under the first run's tips; it stands below them.
+
+Went wrong: the first reach was the same up and down, and at Raijin Ridge the people stand a metre under the trail, so
+there were two hands on the whole hill; an arm that is up reaches that. The check of it in the game put three people
+beside the bike at the height the bike had then, and it was on a flight of stairs. Checks: two lines a track in
+`check:downhill`, two in minigames-check rideedges. Latency: no change to a draw, a pass or a shader; one more number
+sent with the paint and a walk along a sorted list, too little to read on this machine, which has no graphics card.

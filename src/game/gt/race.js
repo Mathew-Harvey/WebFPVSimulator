@@ -108,11 +108,12 @@ const WORTH = {
  * the whole race. */
 const FORM = 0.018;
 /* How much of it is kept for whoever is in the race, by how many places from
- * them, and the gaps in front of them and behind, seconds, where that begins:
- * see company(). */
-const KEEPS = [1, 0.9, 0.6];
-const NEAR_AHEAD = 0.5;
-const NEAR_BEHIND = 0.4;
+ * them, and the gaps in front of them and behind, seconds, where that begins
+ * and how much further off it is all there: see company(). */
+const KEEPS = [1, 1, 0.7];
+const NEAR_AHEAD = 0.35;
+const NEAR_BEHIND = 0.35;
+const COMES = 0.5;
 /* Of where a driver stands on the grid, how much is luck. */
 const LUCK = 0.6;
 /* The pace of a lap `lap` of the best one, on the circuit `id`. */
@@ -1124,7 +1125,7 @@ export class Race {
       if (c.bot && c !== me) {
         const n = Math.abs(i - at) - 1;
         const gap = Math.abs(c.dist - me.dist) / Math.max(18, me.speed);
-        const far = i < at ? (gap - NEAR_AHEAD) / 1.2 : (gap - NEAR_BEHIND) / 1.2;
+        const far = (gap - (i < at ? NEAR_AHEAD : NEAR_BEHIND)) / COMES;
         c.bot.keep = n < KEEPS.length && !me.done ? KEEPS[n] * Math.max(0, Math.min(1, far)) * (i < at ? -1 : 1) : 0;
       }
     }

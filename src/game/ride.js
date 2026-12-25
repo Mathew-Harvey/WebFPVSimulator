@@ -2489,7 +2489,8 @@ export class Ride {
           const [ch, sh] = FALL_ROUND[i % 16];
           const far = [3.1, 2.7, 1.9][i >> 4];
           const q = [ch * far, [1.5, 2.6, 3.4][i >> 4], sh * far];
-          const c = this.camPos;
+          /* a cut has no lens to go from, so nowhere is further than another */
+          const c = this.camPos || [A[0] + q[0], A[1] + q[1], A[2] + q[2]];
           const cost = bad(q) + Math.sqrt((q[0] - put[0]) ** 2 + (q[1] - put[1]) ** 2 + (q[2] - put[2]) ** 2)
             + 0.6 * Math.sqrt((A[0] + q[0] - c[0]) ** 2 + (A[1] + q[1] - c[1]) ** 2 + (A[2] + q[2] - c[2]) ** 2);
           if (cost < least) {
@@ -3038,6 +3039,7 @@ export class Ride {
       const won = medalsOf(this.course.id, r.mode, r.ms);
       const fell = got.some((g) => g.kind === 'fall');
       this.lensOf = P.lensOf;
+      this.placeOf = P.placeOf;
       this.paged = m.openPage(this.env.root || this.hud.box.parentNode, {
         take: (k) => (got[k] ? new Promise((done) => {
           this.snap = { k, ...got[k], done };
@@ -3095,7 +3097,8 @@ export class Ride {
       c.width = Math.round(w * u);
       c.height = Math.round(h * u);
       c.getContext('2d').drawImage(canvas, (canvas.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
-      c.mark = [0.5, 0.45];
+      /* their head, for what they say to come from */
+      c.marks = [this.placeOf(eye, at, fov, [p.x, p.y + (snap.kind === 'fall' ? 0.5 : 1.45), p.z], w / h)];
       snap.done(c);
     });
   }
@@ -3248,7 +3251,8 @@ export class Ride {
           const x = at.x + at.hz * off * side;
           const z = at.z - at.hx * off * side;
           const c = [x, Math.max(this.dh.ground.floor(x, z) + 1.4, y + up), z];
-          let lost = 0;
+          /* only just over a banner is its grey back across half the picture */
+          let lost = behindBanner(c, [see[0][0], see[0][1] - 1, see[0][2]], banners) ? 0.6 : 0;
           for (let k = 0; k < see.length && lost < least; k += 1) {
             if (this.env.clear && !this.env.clear(c, see[k], true)) {
               /* the middle of it is what the shot is of */

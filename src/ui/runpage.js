@@ -129,6 +129,9 @@ function fitted(ctx, text, px, room) {
   return w > room ? (px * room) / w : px;
 }
 
+/* how far a balloon's tail comes out of it, at the longest */
+const TAIL = 120;
+
 /* `at` is whoever says it, if they are in the picture: it stands on the side
  * they are not on, and points at them */
 function balloon(ctx, P, text, room, [at, mine]) {
@@ -151,7 +154,9 @@ function balloon(ctx, P, text, room, [at, mine]) {
   const tall = rows.length * 31 + 34;
   const L = Math.min(...P.map((p) => p[0])) + 78;
   const R = Math.max(...P.map((p) => p[0])) - 24;
-  const far = at || [L, 1300];
+  /* nobody in the picture to have said it, and it has no tail */
+  const seen = at && at[0] > L - 78 && at[0] < R + 24 && at[1] > P[1][1] && at[1] < P[2][1];
+  const far = seen ? at : [L, 1300];
   /* in the corner that hides the least of the two cars */
   const hides = (c, x, y, w, h) => (c ? Math.max(0, Math.min(x + wide, c[0] + w) - Math.max(x, c[0] - w))
     * Math.max(0, Math.min(y + tall, c[1] + h) - Math.max(y, c[1] - h)) : 0);
@@ -171,7 +176,8 @@ function balloon(ctx, P, text, room, [at, mine]) {
   const fx = cx + dx * out * 0.72;
   const fy = cy + dy * out * 0.72;
   const l = Math.hypot(dx, dy) || 1;
-  const go = Math.max(0, 1 - 46 / l);
+  /* and never a rope across the picture */
+  const go = Math.max(0, Math.min(1 - 46 / l, out + TAIL / l));
   const tail = () => {
     ctx.beginPath();
     ctx.moveTo(fx - (dy / l) * 21, fy + (dx / l) * 21);
@@ -189,7 +195,7 @@ function balloon(ctx, P, text, room, [at, mine]) {
   ctx.strokeStyle = INK;
   ctx.fillStyle = '#ffffff';
   for (const act of ['stroke', 'fill']) {
-    if (!inside) {
+    if (seen && !inside) {
       tail();
       ctx[act]();
     }

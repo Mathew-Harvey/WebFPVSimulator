@@ -2697,12 +2697,15 @@ async function sceneDrive() {
       const bot = new DriftBot(r.C, planOf(r.C, 1), 3); const q = r.readHands;
       ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
       const wx = r.fx.frame; let n = 0; const t = performance.now();
-      while (r.state !== 'done' && n < 9000) { r.frame(16.7, null, false); n += 1; if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0)); }
+      /* over the line time is slowed and the lens goes round to the front */
+      const line = { ms: 0, went: 0, side: 0, near: 99 }; const at = () => { const p = r.me.car; const c = r.cams.cam; const l = Math.hypot(c[0] - p.x, c[2] - p.z); line.near = Math.min(line.near, l); return ((c[0] - p.x) * p.hx + (c[2] - p.z) * p.hz) / l; };
+      while (r.state !== 'done' && n < 9000) { const was = [r.me.car.x, r.me.car.z]; r.frame(16.7, null, false); n += 1; if (r.state === 'out') { if (!line.ms) { line.from = at(); line.v = r.me.car.speed; } line.ms += 16.7; line.went += Math.hypot(r.me.car.x - was[0], r.me.car.z - was[1]); line.side = at(); } if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0)); }
       delete r.readHands; delete r.hold.step; r.held = true; r.fx.frame = wx;
-      return JSON.stringify({ state: r.state, n, ms: Math.round(performance.now() - t), total: r.result ? r.result.v.total : null, took: r.take.n, shots: r.take.shots.length, best: JSON.parse(localStorage.getItem('webfpv.drive.best.v1.drift') || 'null') });`;
+      return JSON.stringify({ line, state: r.state, n, ms: Math.round(performance.now() - t), total: r.result ? r.result.v.total : null, took: r.take.n, shots: r.take.shots.length, best: JSON.parse(localStorage.getItem('webfpv.drive.best.v1.drift') || 'null') });`;
     /* the board, as this page answers for it: what is asked and what is sent */
     const run = JSON.parse(await ev(drive('run')));
     check('a judged run reaches its verdict', run.state === 'done' && run.total > 30, JSON.stringify(run));
+    check('over the line time is slowed, and the lens goes round from behind the car to before it', run.line.ms > 1500 && run.line.ms < 2600 && run.line.went < run.line.v * run.line.ms * 0.0004 && run.line.from < -0.6 && run.line.side > 0.5 && run.line.near > 2.5, JSON.stringify(run.line));
     check('and is kept as the best', run.best && run.best.total === run.total, JSON.stringify(run.best));
     const panel = await ev(`${R} return r.hud.panel.hidden ? '' : r.hud.panel.textContent;`);
     check('on the Manual list, with the Assisted one as it was', await lists() === JSON.stringify([first.v.total, first.v.total, run.total]) && /Manual/.test(panel), await lists());
@@ -2728,7 +2731,7 @@ async function sceneDrive() {
      * one flat colour, and the results again when it is put away */
     const paged = await until(`${R} if (!r.take.paged) { document.querySelector('.dr-page').click(); } return Boolean(r.take.paged && r.take.paged.ready);`, 30000);
     const sheet = JSON.parse(await ev(`${R} const T = r.take; const p = T.paged; if (!p || !p.canvas) { return 'null'; } const g = p.canvas.getContext('2d'); const { PANELS } = await import('/src/ui/runpage.js');
-      const tones = PANELS.map((q) => { const x = q.reduce((a, c) => a + c[0], 0) / 4; const y = q.reduce((a, c) => a + c[1], 0) / 4; const d = g.getImageData(x - 150, y - 90, 300, 180).data; const n = new Set(); for (let i = 0; i < d.length; i += 40) n.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return n.size; });
+      const tones = PANELS.map((q) => { const x = q.reduce((a, c) => a + c[0], 0) / 4; const y = q.reduce((a, c) => a + c[1], 0) / 4; const z = p.canvas.width / 1080; const d = g.getImageData((x - 150) * z, (y - 90) * z, 300 * z, 180 * z).data; const n = new Set(); for (let i = 0; i < d.length; i += 40) n.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return n.size; });
       const at = T.stills.slice(); const posts = r.posts.mesh.visible; const b = [...document.querySelectorAll('.rp button')]; const words = b.map((q) => q.textContent); r.menuKey('Escape');
       return JSON.stringify({ tones, size: [p.canvas.width, p.box.isConnected], at: at.map((i) => Math.round(T.t[i])), posts, words, away: !T.paged && !document.querySelector('.rp'), back: r.state === 'done' && !r.hud.panel.hidden });`));
     check('the run is a page of manga: three moments of it, each a picture, and it goes away again', paged && sheet && sheet.tones.every((n) => n > 25) && Math.abs(sheet.at[0] - sheet.at[1]) > 3000 && Math.abs(sheet.at[0] - sheet.at[2]) > 3000 && sheet.posts && sheet.words.length === 2 && sheet.away && sheet.back && !sheet.size[1], JSON.stringify(sheet));
@@ -3953,7 +3956,7 @@ async function sceneSurf() {
      * the red suit in each, and the film going on after */
     await ev(`${R} r.people.wear(0); document.querySelector('.surf-res .surf-page').click(); return 1;`);
     check('the heat is a page of manga when it is asked for', await until(`${R} return Boolean(r.paged && r.paged.ready);`, 30000));
-    const manga = JSON.parse(await ev(`${R} const c = r.paged.canvas; const x = c.getContext('2d'); const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a, b, w, h).data; const has = new Set(); let suit = 0; for (let i = 0; i < d.length; i += 4 * 7) { has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); suit += d[i] > 90 && d[i] > 2 * d[i + 1] && d[i] > 1.6 * d[i + 2] ? 1 : 0; } return [has.size, suit]; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label'), place: r.result.place, total: r.result.total.toFixed(1) });`));
+    const manga = JSON.parse(await ev(`${R} const c = r.paged.canvas; const x = c.getContext('2d'); const z = c.width / 1080; const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a * z, b * z, w * z, h * z).data; const has = new Set(); let suit = 0; for (let i = 0; i < d.length; i += 4 * 7) { has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); suit += d[i] > 90 && d[i] > 2 * d[i + 1] && d[i] > 1.6 * d[i + 2] ? 1 : 0; } return [has.size, suit]; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label'), place: r.result.place, total: r.result.total.toFixed(1) });`));
     check('three pictures of it, with them in every one, and the marks', manga.seen.every(([n, suit]) => n > 60 && suit > 40) && manga.says.includes(`P${manga.place}`) && manga.says.includes(manga.total), JSON.stringify(manga));
     await snap(page, 'surf-manga');
     await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
@@ -3972,6 +3975,9 @@ async function sceneSurf() {
     await ev("const p = window.__pad; p.buttons[7].value = 1; p.buttons[7].pressed = true; p.axes[0] = 0.9; p.timestamp += 1; return 1;");
     check('the right trigger lets go of the rope, and the left stick steers', await until(`${R} return r.model.state === 'ride' && r.sticks.steer > 0.6 && r.sticks.drive > 0.9 && !r.sticks.pop;`, 30000));
     check('and the card says it in the pad\'s words', await ev(`${R} return r.hand('go') === 'RT' && r.hand('crouch') === 'A';`));
+    /* a turn that was worth next to nothing says why, on the meter too */
+    const why = JSON.parse(await ev(`${R} r.whyAt = -99; r.scored([{ kind: 'turn', name: 'Carve', pts: 0.15, ph: -2, part: 0, at: r.model.ride, secs: 0 }]); const said = [r.flash, r.gain]; let lit = false; for (let i = 0; i < 12 && !lit; i += 1) { await new Promise((k) => requestAnimationFrame(k)); lit = Boolean(document.querySelector('.surf-meter.is-told')); } said.push(lit, r.state, r.model.state, r.flash, Math.round(r.flashMs)); return JSON.stringify(said);`));
+    check('a turn out on the shoulder says where it is worth more', why.slice(0, 3).join() === 'Carve!,Worth more in the pocket,true', why.join());
     await ev("const p = window.__pad; p.buttons[7].value = 0; p.buttons[7].pressed = false; p.axes[0] = 0; p.timestamp += 1; return 1;");
     const cam = await ev(`${R} return r.camMode;`);
     await hit(5);
@@ -4539,7 +4545,7 @@ async function sceneGt() {
     /* the race as a page of manga */
     await ev("document.querySelector('.gt-res .gt-page').click(); return 1;");
     check('the race is a page of manga when it is asked for', await until(`${GR} return Boolean(r.paged && r.paged.ready);`, 20000));
-    const page1 = JSON.parse(await ev(`${GR} const c = r.paged.canvas; const x = c.getContext('2d'); const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a, b, w, h).data; const has = new Set(); for (let i = 0; i < d.length; i += 4 * 97) has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return has.size; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label') });`));
+    const page1 = JSON.parse(await ev(`${GR} const c = r.paged.canvas; const x = c.getContext('2d'); const z = c.width / 1080; const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a * z, b * z, w * z, h * z).data; const has = new Set(); for (let i = 0; i < d.length; i += 4 * 97) has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return has.size; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label') });`));
     check('three pictures of it, with the place on them', page1.seen.every((n) => n > 60) && page1.says.includes(`P${res.place}`), JSON.stringify(page1));
     await snap(page, 'gt-manga');
     await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
@@ -5303,6 +5309,9 @@ async function sceneGtCup() {
     const table = await ev("return [...document.querySelectorAll('.gt-res .gt-table')].filter((t) => t.offsetParent).map((t) => [...t.children].map((d) => d.lastChild.textContent).join())");
     const kept = await cup();
     check('the cup is points for places', table.length === 1 && /^25,18,15/.test(table[0]) && kept.at === 1, `${table.join(' | ')}`);
+    const rounds = await ev("return [...document.querySelectorAll('.gt-res .gt-rounds > div')].filter((d) => d.offsetParent).map((d) => [d.className, d.textContent].join(':'))");
+    const inside = await ev("const a = document.querySelector('.gt-rounds').getBoundingClientRect(); const b = document.querySelector('.gt-res .gt-acts').getBoundingClientRect(); return a.bottom <= b.top + 1;");
+    check('with its five circuits: your place in the one that is run, and the next by name', rounds.length === 5 && /^is-run:P\d+$/.test(rounds[0]) && /^is-next:Golden Ridge$/.test(rounds[1]) && rounds[4] === ':5' && inside, `${rounds.join(' | ')} ${inside}`);
     await snap(page, 'gt-cup');
     await button('Set up');
     const garage = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent).join()");

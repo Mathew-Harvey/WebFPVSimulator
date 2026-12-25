@@ -29,12 +29,42 @@ import { SFX } from '../../ui/lettering.js';
 import { openPage } from '../../ui/runpage.js';
 import { HEAD, duelAt } from './replay.js';
 
-/* What a rival says of it, by whether they came home behind you or in front:
- * whose it is goes by who they are, so one of them always says the same. */
-export const SAID = [
-  ['That was my line', 'I know where you brake now', 'Next time I brake later'],
-  ['My mirrors were full of you', 'You were quick. I was quicker', 'Come back when your tyres are warm'],
-];
+/* What the rival in the last picture has to say of it, off what there was
+ * between the two of them: `f` is { ahead, whether they came home in front;
+ * gap, the seconds there were in it; hit, the hardest the two met; passed, how
+ * often you went by them; offs, how often you were off the road; up, the
+ * places you made from the grid }, and `odd` one half of them or the other,
+ * so that two of them do not say the one thing. */
+export function remark(f, odd) {
+  if (!f.ahead) {
+    if (f.hit > 3) {
+      return 'You owe me a new bumper';
+    }
+    if (f.gap < 1) {
+      return 'One more lap and I had you';
+    }
+    if (f.passed > 0) {
+      return odd ? 'That was my line' : 'I know where you brake now';
+    }
+    return f.gap > 10 ? 'Leave some road for the rest of us' : 'Next time I brake later';
+  }
+  if (f.hit > 3) {
+    return 'I am not a brake, you know';
+  }
+  if (f.passed > 0) {
+    return 'You had me. I had you back';
+  }
+  if (f.gap < 1.5) {
+    return 'My mirrors were full of you';
+  }
+  if (f.offs > 1) {
+    return 'Quick, when you were on the road';
+  }
+  if (f.up > 3) {
+    return 'You came from a long way back';
+  }
+  return f.gap < 6 ? 'You were quick. I was quicker' : 'I looked for you in my mirrors';
+}
 /* the three are not to be of the same few seconds, ms */
 const APART = 4000;
 /* how much is played unseen before a picture, for its smoke and its dust */
@@ -155,21 +185,34 @@ function placeOf(eye, at, fov, q, w, h) {
   return [0.5 + (((-d[0] * fz + d[2] * fx) / n / deep) * h) / w, 0.5 - (-d[0] * fx * fy / n + d[1] * n - d[2] * fz * fy / n) / deep];
 }
 
+/* What there was between the player and `o`, for remark(). */
+function between(G, o) {
+  const me = G.player;
+  const home = (c) => (c.done || c.est ? c.time + c.penalty : 0);
+  const gap = home(o) && home(me) && o.finLap === me.finLap ? home(o) - home(me) : (o.place < me.place ? -99 : 99);
+  return {
+    ahead: o.place < me.place,
+    gap: Math.abs(gap),
+    hit: G.met.get(o) || 0,
+    passed: G.passes.filter((q) => q.k === o.k).length,
+    offs: G.offs,
+    up: me.slot + 1 - me.place,
+  };
+}
+
 /* The page of `G`'s race, over its results; `back` when it is put away. */
 export function racePage(G, back) {
   const pass = G.finestPass();
   const looks = moments(G.log, G.me, G.cars.FILM_STRIDE, pass);
   const { place } = G.result;
   const other = G.race.cars.find((c) => c.k === looks[2].k);
-  const won = other && other.place > place;
-  const no = other ? [...other.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 3 : 0;
   const words = {
     place: G.R.name,
     call: `${Math.round(G.top * 3.6)} km/h`,
     big: `P${place}`,
     badge: '',
     line: [...G.raced(), G.player.spec.name].map(tr).join(' \u00b7 '),
-    said: other && other.bot ? tr(SAID[won ? 0 : 1][no]) : '',
+    said: other && other.bot ? tr(remark(between(G, other), other.name.charCodeAt(0) % 2)) : '',
     sound: SFX.tail,
   };
   const was = { ...G.reel };
@@ -177,7 +220,7 @@ export function racePage(G, back) {
    * unseen, a lens for it, and the frame that is drawn next */
   G.shooting = null;
   const snapped = () => {
-    const { k, done } = G.shooting;
+    const { k, done, grab } = G.shooting;
     const { k: them } = looks[k];
     const t = Math.min(looks[k].t, G.log.ms - 60);
     const r = G.reel;
@@ -201,24 +244,17 @@ export function racePage(G, back) {
     G.shooting = null;
     /* it is drawn when this frame's work is done, and still there after it */
     queueMicrotask(() => {
-      const from = G.env.canvas;
-      const h = from.height;
-      const w = Math.min(from.width, Math.round(h * 2));
-      const u = Math.min(1, 1300 / w);
-      const c = document.createElement('canvas');
-      c.width = Math.round(w * u);
-      c.height = Math.round(h * u);
-      c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+      const c = grab(G.env.canvas);
       if (k === 2 && q) {
         /* who says it, then the player: the balloon keeps off both */
-        c.marks = [placeOf(eye, at, fov, q, w, h), placeOf(eye, at, fov, p, w, h)];
+        c.marks = [q, p].map((o) => placeOf(eye, at, fov, o, c.width, c.height));
       }
       done(c);
     });
   };
   return openPage(G.env.root || G.hud.root, {
-    take: (k) => new Promise((done) => {
-      G.shooting = { k, done, snapped };
+    take: (k, grab) => new Promise((done) => {
+      G.shooting = { k, done, grab, snapped };
     }),
     words,
     file: `webfpv-${G.R.id}-p${place}`,

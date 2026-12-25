@@ -87793,3 +87793,9 @@ and pick Race it yourself" half in English: the banner is one string of two line
 second line into its hole. The banner and the screen reader's line are now said line by line (src/ui/ui.js).
 Checks: minigames-check words (new, both lines fail on the old code), lint:i18n ok. Latency: none, the words are built
 once when the banner changes.
+
+## 2026-12-25, the achievements page and the film's card arrive too
+
+The track page, the set up sheet and the results settle in as they come; the achievements page and the film's end card
+were simply there the next frame. They arrive the same way now (scale and fade only, none under reduced motion).
+Checks: minigames-check film and achievements all passed. Latency: none, menus.

@@ -44,6 +44,12 @@ export const SHINE = {
 export const INK = '#17131f';
 
 /* A colour string from a hex and a share of black, or of white. */
+/* Two paints run together, `t` of the second, as an eye does it. */
+export function mixed(a, b, t) {
+  const f = (k) => Math.round(((a >> k) & 255) * (1 - t) + ((b >> k) & 255) * t);
+  return `rgb(${f(16)},${f(8)},${f(0)})`;
+}
+
 export function shade(hex, k) {
   const c = new THREE.Color(hex);
   const t = k < 0 ? 0 : 1;
@@ -316,6 +322,8 @@ export function paintCar(B, L, size = 2048) {
      * night: lit by itself, so a cabin after dark has a shape */
     glow: ['#54749c', 'lamp'],
     warm: ['#8a6248', 'lamp'],
+    /* spokes going round too fast to be told from what is behind them */
+    spun: [mixed(L.wheel ?? 0xd9a441, 0x25212f, 0.45), 'paint'],
   });
   return P.texture();
 }

@@ -57,7 +57,7 @@ export const ATLAS = {
   /* flat paints, sixteen across */
   flat: { x: 0, y: 0.9, w: 0.6, h: 0.09 },
 };
-export const FLATS = ['ink', 'dark', 'carbon', 'metal', 'steel', 'body', 'trim', 'accent', 'red', 'glass', 'white', 'lamp', 'tan', 'gold', 'rubber', 'brake', 'soot', 'flock', 'cloth', 'tread', 'glow', 'warm'];
+export const FLATS = ['ink', 'dark', 'carbon', 'metal', 'steel', 'body', 'trim', 'accent', 'red', 'glass', 'white', 'lamp', 'tan', 'gold', 'rubber', 'brake', 'soot', 'flock', 'cloth', 'tread', 'glow', 'warm', 'spun'];
 
 const CREASE = Math.cos((34 * Math.PI) / 180);
 
@@ -636,8 +636,14 @@ export function buildFar(B) {
  * A wheel, its hub at the middle and its face out along +z: tyre, dished rim,
  * spokes, nut, disc behind. Painted off the same picture, so a car's wheels
  * are its own material's.
+ *
+ * `quick` is the same wheel going round faster than an eye can follow: what the
+ * spokes and what is behind them come to, in three rings with an arc or two of
+ * the spokes' own paint in each. Drawn as they are at two hundred and eighty,
+ * the spokes stood still, or went backwards, in the side of the car alongside.
+ * It is no more to draw than the spokes are.
  */
-export function buildWheel(W) {
+export function buildWheel(W, quick = false) {
   const S = new Skin();
   const seg = W.seg ?? 28;
   const { r } = W;
@@ -674,6 +680,23 @@ export function buildWheel(W) {
   const dish = W.dish ?? 0.07;
   ring(rim + 0.012, w - 0.006, rim - 0.012, w + 0.002, 'steel', true);
   ring(rim - 0.012, w + 0.002, rim - 0.03, w - dish, 'metal', true);
+  if (quick) {
+    const at = [[rim - 0.03, w - dish, 'dark', 'spun'], [rim * 0.74, w - dish + 0.02, 'brake', 'spun'], [rim * 0.4, w - dish + 0.024, 'spun', face], [0.05, w - dish + 0.026]];
+    for (let k = 0; k < 3; k += 1) {
+      for (let i = 0; i < seg; i += 1) {
+        /* two arcs in each, and no two rings with theirs in the same place */
+        const j = (i + k * 7) % seg;
+        const lit = j < seg * (0.3 - k * 0.05) || (j > seg * 0.5 && j < seg * (0.62 + k * 0.06));
+        const t0 = (i / seg) * Math.PI * 2;
+        const t1 = ((i + 1) / seg) * Math.PI * 2;
+        const q = (e, t) => [Math.cos(t) * e[0], Math.sin(t) * e[0], e[1]];
+        S.quad(at[k][lit ? 3 : 2], q(at[k], t0), q(at[k], t1), q(at[k + 1], t1), q(at[k + 1], t0));
+      }
+    }
+    ring(0.055, w - dish + 0.02, 0.03, w - dish + 0.036, face, true);
+    ring(0.03, w - dish + 0.036, 0.0001, w - dish + 0.038, W.nut ?? 'red', true);
+    return { wheel: S.geometry(), triangles: S.triangles };
+  }
   ring(rim - 0.03, w - dish, 0.05, w - dish - 0.06, 'dark', true);
   /* the disc, seen between the spokes: its own paint, so it can glow */
   ring(rim * 0.72, w - dish - 0.045, rim * 0.34, w - dish - 0.045, 'brake', true);

@@ -3757,7 +3757,7 @@ export class GtGame {
         let g = q.s - c.s;
         g -= Math.round(g / L) * L;
         const d = q.d - c.d;
-        if (g < (back ? -3 : (d < 0 ? 0.2 : 1)) && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
+        if (g < (back ? -3.7 : (d < 0 ? 0.2 : 1)) && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
           l = l || d < 0;
           r = r || d > 0;
         }

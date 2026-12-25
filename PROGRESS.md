@@ -88035,3 +88035,11 @@ B out of Career closed it and the menu under it, which had not been read while C
 back again, past Fly solo to the cover. Escape and the Back button did not. The shell now rearms the menu's pad while
 Career has it, as it does for the Steam offer (src/main.js). Checks: career-ui-check, a new line that fails before and passes
 after, 104 and 105 passed (desktop, phone). Latency: none, one flag while Career is up.
+
+## 2026-12-25, a pad works the web's Browser or Steam page
+
+With a pad, A did nothing on the page "Get it on Steam" opens, its button included, and the D-pad walked the gate behind it.
+The page now holds a pad row of its own (the cross, the store's button, Keep flying free; src/share/steampage.js) and the
+menu under it only asks for that row while the page is up (src/ui/ui.js pollPad). Not checked: whether a real browser lets
+a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
+before and pass after. Latency: none, title pages only.

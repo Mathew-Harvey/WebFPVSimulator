@@ -1697,6 +1697,18 @@ async function sceneRideEdges() {
       }
       r.restart(); return [worst, n];`);
     check('the helmet never looks from past the edge of the trail', eye[1] > 200 && eye[0] < -0.1, eye.map((q) => q.toFixed(2)).join(' '));
+    /* and out wide into the narrow alley it comes over with the bike, not back
+     * to it in one picture (2026-12-25: 0.90 of a metre at 60 a second) */
+    const slid = await ev(`${R} r.takeMode('assist'); r.restart(); r.held = false; r.camMode = 'helmet'; const m = r.model; const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });
+      const out = [];
+      try { for (const side of [1, -1]) { m.reset(296); m.v = 9; r.state = 'run'; r.runMs = 1000; let was = null; let most = 0; let n = 0;
+        for (let i = 0; i < 200 && m.s < 316; i += 1) {
+          if (m.s < 309.6) { m.d = side * 2.3; }
+          r.frame(1000 / 60, null, false); const p = r.pose; const d = (r.cam[0] - p.x) * p.hz - (r.cam[2] - p.z) * p.hx;
+          if (was !== null && m.s > 304) { most = Math.max(most, Math.abs(d - was)); n += 1; } was = d;
+        } out.push(+most.toFixed(3), n); } } finally { r.read = real; r.restart(); }
+      return out;`);
+    check('nor does it jump back over the bike where a street narrows', slid[1] > 20 && slid[3] > 20 && slid[0] < 0.3 && slid[2] < 0.3, slid.join(' '));
 
     /* A PAD: the triggers, the stick, the shoulder and a held Y. */
     await ev("window.__pad = { id: 'Xbox Wireless Controller', connected: true, mapping: 'standard', index: 0, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.__pad]; return 1;");

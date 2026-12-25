@@ -1368,16 +1368,23 @@ export class RideModel {
       const under = (surf > g1 ? surf : g1);
       this.s = s1;
       if (y1 <= under) {
-        /* through a face in one step: hit it */
+        /* the face of a landing met this step, and how far below its edge */
+        const edge = this.holes.find((q) => s1 >= q.b && s1 < q.b + 0.5);
+        /* a hand short: the back wheel catches the landing's edge. By how far
+         * under it they are, and not only by how far off: that was asked on the
+         * floor of the gap, and lifted a rider the whole height of the far wall */
         if (under - y1 > 0.6) {
-          this.y = y1;
-          this.crash('Hit the lip');
-          return;
+          if (!edge || this.early || under - y1 > SHORT_M) {
+            /* through a face in one step: hit it */
+            this.y = y1;
+            this.crash(!edge ? 'Hit the lip' : this.early ? 'Too early' : 'Cased it');
+            return;
+          }
+          this.shaken(0.38, 'Cased it');
         }
         for (const hole of this.holes) {
           if (s1 > hole.a && s1 < hole.b) {
-            if (hole.b - s1 < SHORT_M && !this.early) {
-              /* a hand short: the back wheel catches the landing's edge */
+            if (hole.b - s1 < SHORT_M && !this.early && c.surf(hole.b + 0.05) - under < SHORT_M) {
               this.s = hole.b + 0.05;
               this.shaken(0.38, 'Cased it');
               break;

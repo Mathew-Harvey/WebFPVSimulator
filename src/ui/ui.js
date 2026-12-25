@@ -6710,6 +6710,16 @@ export class Ui {
     return Boolean(this.mapGamePickOn);
   }
 
+  /* The gap between choosing a game and its next page showed the cards for
+   * a moment (a film of the menus, 2026-12-25), so they are hidden through
+   * it as well, and for no longer than a page should take: one that never
+   * comes still leaves the cards. */
+  passCards() {
+    document.documentElement.classList.add('is-gamepassing');
+    clearTimeout(this.passTimer);
+    this.passTimer = setTimeout(() => document.documentElement.classList.remove('is-gamepassing'), 3000);
+  }
+
   set mapGamePick(on) {
     this.mapGamePickOn = Boolean(on);
     document.documentElement.classList.toggle('is-gamepicking', this.mapGamePickOn);
@@ -16027,6 +16037,7 @@ export class Ui {
     /* Before the shelf is built: Freestyle does not list the mini game
      * maps, and this is how the shelf knows the pilot came for one. */
     this.mapGamePick = true;
+    this.passCards();
     this.pickerShelfChosen('maps');
     /* The picker is fetched on its first visit (mountPicker), so the very
      * first game played from the page waits for it, on the map cards. */

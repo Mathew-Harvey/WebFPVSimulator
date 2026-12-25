@@ -6894,6 +6894,33 @@ async function sceneTracks() {
     }
   }
 
+  console.log('tracks: no flash of the maps cards on the way out of a page');
+  {
+    /* the cards are how a one map game is flown, and the gap before its next
+     * page showed them for a moment */
+    const at = await open('/index.html?unlock=1');
+    const { page, ev, until } = at;
+    try {
+      await press(ev, 'mg-gtring');
+      await up(at);
+      /* looked at every few milliseconds from the press to the page it asks
+       * for, because it is a flash that is being looked for */
+      const seen = JSON.parse(await ev(`return new Promise((done) => { const shown = new Set(); let looked = 0; const from = performance.now();
+        [...document.querySelectorAll('.tp-page .qp-btn')].find((b) => b.textContent === 'Film it').click();
+        const look = () => {
+          const next = window.__ui.screen === 'freestyle' && document.querySelector('.qp-page');
+          if (window.__ui.screen === 'freestyle') { looked += 1; }
+          if (!next) for (const e of document.querySelectorAll('.screen-freestyle > *, .screen-courses > *')) if (e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden') shown.add(e.className);
+          if (next || performance.now() - from > 20000) done(JSON.stringify({ next: Boolean(next), looked, shown: [...shown] })); else setTimeout(look, 4);
+        };
+        look(); });`));
+      check('from the press to the next page none of the maps screen is drawn', seen.next && seen.looked > 0 && seen.shown.length === 0, JSON.stringify(seen));
+      check('and the hiding lets go by itself', await until("return !document.documentElement.classList.contains('is-gamepassing');", 8000));
+    } finally {
+      await page.close();
+    }
+  }
+
   console.log('tracks: with a pad and nothing else');
   {
     const at = await open('/index.html?unlock=1');

@@ -87441,3 +87441,13 @@ Latency: nothing in the input path. The gull is two draws in a paint that is the
 waves, when nobody is riding. The ink on the hand is 390 triangles, in the one draw of the pilot's own figure, from on
 the board, on High and Ultra: first in the list and left off the front of it for everybody else, so nothing on Low or Medium.
 Not timed on a GPU.
+## 2026-12-25, no flash of the maps menu on the way from a game's page
+
+The cards are how a one map game is flown, and between choosing Film it, Race with friends or Race it yourself and the
+next page they were drawn for about half a second (filmed: the Freestyle maps shelf with its Fly this button). They are
+hidden through that gap now, with the key hints, by a class that lets go by itself after three seconds, so a page that
+never comes still leaves them. A new block in the tracks scene watches from the press to the next page; it failed with
+the fix taken out, naming the pieces it saw, and passes with it.
+
+Checks: minigames-check --only=tracks and menu,overpause all passed; check:rooms 238 passed, 0 failed. Latency: none,
+a class on the root element while a menu is up.

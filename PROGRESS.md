@@ -85338,3 +85338,12 @@ same presses pass with it. Latency: none.
 
 Also of this join: `together-shots` gt and surf each failed once with fourteen browsers on this machine (a car half
 way round after four minutes, a heat a minute late) and passed alone.
+
+## 2026-12-25 05:03Z, drift, Christmas round 6: who won, and who is behind you
+
+- The deciding half of a battle says who won as the car crosses the line in slow motion, with both marks. The dial, map, assists and rival's card fade for those two seconds (`.is-line`, hud.js). The results stamp it.
+- In the seat, while leading a battle, the rival is in the cabin's own three mirrors. The glass's shader draws it from the sheet the big mirror already makes (mirror.js `putInGlass`), so there is no draw call more. Cost, by counting and not by timing, as there is no graphics card here: one branch for each mirror pixel, in the seat only, and a 2 MB texture in a battle.
+- No roadside lens of the results stands with a clip post between it and the car (take.js `behindPost`).
+- Phones: the dial is off the car in landscape, and results under 480 high put the skill chips in a second column.
+- Went wrong: `ride-monkey --end=1 --map=drfuta` failed because `scripts/lib/runout.js` had no hands for that track, not because of the game. Any track of a game now uses the hands written for that game. A check's variable `glass` clashed with one already in the scene.
+- Checked: minigames-check drive (81, two of them new), drivetouch, drivecircuit, drivering, together-shots --only=drive, ride-monkey --end=1 on drhoshi and drfuta, lint:i18n, lint:preload. Not run: verify (no physics touched), check:drive (nothing it measures changed).

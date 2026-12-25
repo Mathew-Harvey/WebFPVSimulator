@@ -647,7 +647,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       b.coming = near && along < -7 && along > -14;
     }
     confetti.frame(now);
-    night.frame(now);
+    night.frame(now, hours && hours.lamps);
   };
   map.carTick = (step, poses) => riders.emit(step, poses);
   map.clearSmoke = () => riders.clear();

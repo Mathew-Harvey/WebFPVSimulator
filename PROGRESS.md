@@ -87645,3 +87645,10 @@ slow corner, and under the wind at speed. It is worked out and not a file: nothi
 at a time while the set up page is up (40 to 90 ms in all, 5 to 20 at once), and then one buffer going round and one
 level sent with the others. Only for whoever rides: from a quad the motors have it. Looked at as spectrograms and
 measured in `check:bikesound`, three lines; nobody has listened to it.
+
+**A rider who came at the lens at night had no lamp.** Watching films of runs at dusk and at night: the beam was on the
+ground in front of the bike and there was nothing it came from. Now it is seen from in front, a light coming down
+through the trees before there is a bike to see, as bright as it is looked into and not there from behind, so whoever
+rides sees none of it. It is drawn with the flares, in the same draw: up to eight more points, and the few numbers of
+where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
+plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.

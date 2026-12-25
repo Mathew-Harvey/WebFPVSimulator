@@ -3,6 +3,8 @@
  *
  *   flares     laid in the grass by the people at the tape, one to a group:
  *              a red light on the ground round it that is never quite still
+ *   lamps      of whoever rides, seen from in front: a light coming down
+ *              through the trees long before there is a bike to see
  *   fireflies  over the grass beside the track, coming and going, where
  *              there is grass: none in the town
  *   fireworks  over the finish for whoever comes down over the line, with the
@@ -44,9 +46,13 @@ const LIGHT = {
 /* How far apart two flares are at the least, and how far one's light goes. */
 const APART = 26;
 const POOL = 3.4;
+/* A flare is never quite still. */
+const FLICKER = '( 0.8 + 0.12 * sin( uT * 11.0 + aK * 2.4 ) + 0.08 * sin( uT * 23.0 + aK * 5.1 ) )';
 /* A round of fireworks: how many, how long till the last is out, s. */
 const SHELLS = 9;
 const SHOW = 9;
+/* As many riders' lamps as there is room for: they are drawn with the flares. */
+const LAMPS = 8;
 const HUES = [0xff5a4a, 0xffd34f, 0x7fd8ff, 0xff8fd0, 0x9cff9a, 0xfff2d8];
 
 /* a small round dice of its own, so a hill has the same night every time */
@@ -61,8 +67,8 @@ const diceOf = (seed) => {
 /*
  * `people` stand at the tape ({ x, y, z }), `course` and `ground` are the
  * hill's, `grass` whether anything flies over it. Returns { group, on(b),
- * fire(now), bang (a call for each shell as it goes off, or null), frame(now),
- * stats(), dispose() }.
+ * fire(now), bang (a call for each shell as it goes off, or null),
+ * frame(now, lamps), stats(), dispose() }.
  */
 export function buildNight({
   people, course, ground, grass, low,
@@ -80,6 +86,7 @@ export function buildNight({
    * at the finish */
   let warm = 4;
   const flares = [];
+  let flame = null;
 
   const add = (o, g, m) => {
     o.frustumCulled = false;
@@ -105,9 +112,53 @@ export function buildNight({
         }
       }
     }
-    if (!flares.length) {
-      return;
+    if (flares.length) {
+      layPools();
     }
+    const each = (one, k) => new THREE.Float32BufferAttribute([...flares.flatMap(one), ...new Array(LAMPS * k).fill(0)], k);
+    const g2 = new THREE.BufferGeometry();
+    g2.setAttribute('position', each((f) => [f.x, f.y + 0.16, f.z], 3).setUsage(THREE.DynamicDrawUsage));
+    g2.setAttribute('aK', each((f, k) => k, 1));
+    /* which way it shines, and nothing for what shines every way */
+    g2.setAttribute('aWay', each(() => [0, 0, 0], 3).setUsage(THREE.DynamicDrawUsage));
+    g2.setDrawRange(0, flares.length);
+    const m = new THREE.ShaderMaterial({
+      name: 'flare',
+      uniforms: { uT, uTall },
+      vertexShader: `attribute float aK;
+attribute vec3 aWay;
+uniform float uT, uTall;
+varying float vK;
+varying float vLamp;
+void main() {
+  vLamp = step( 0.5, dot( aWay, aWay ) );
+  vec3 to = normalize( cameraPosition - position );
+  /* a lamp is as bright as it is looked into, and from behind it is not there */
+  vK = mix( ${FLICKER}, smoothstep( 0.1, 0.8, dot( to, aWay ) ), vLamp );
+  /* and it stands in front of the number plate and the cables */
+  gl_Position = projectionMatrix * viewMatrix * vec4( position + 0.45 * vLamp * to, 1.0 );
+  gl_PointSize = clamp( mix( 0.62, 1.5, vLamp ) * vK * uTall * projectionMatrix[ 1 ][ 1 ] / gl_Position.w, uTall / 130.0, uTall * 0.3 );
+  if ( vK < 0.01 ) gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
+}`,
+      fragmentShader: `varying float vK;
+varying float vLamp;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = length( q );
+  float s = sqrt( abs( q.x ) ) + sqrt( abs( q.y ) );
+  float core = 1.0 - smoothstep( 0.2, 0.26, r * ( 1.0 + 0.5 * vLamp ) );
+  float rays = 1.0 - smoothstep( 0.78, 0.94, s );
+  vec3 c = mix( vec3( 1.0, 0.16, 0.1 ), vec3( 1.0, 0.78, 0.42 ), vLamp ) * ( 0.34 * ( 1.0 - smoothstep( 0.3, 0.98, r ) ) + 0.6 * rays ) + mix( vec3( 1.0, 0.8, 0.7 ), vec3( 1.0, 0.95, 0.82 ), vLamp ) * core;
+  gl_FragColor = vec4( c * vK, 1.0 );
+  #include <colorspace_fragment>
+}`,
+      ...LIGHT,
+    });
+    flame = add(new THREE.Points(g2, m), g2, m);
+    flame.renderOrder = 7;
+  }
+
+  function layPools() {
     const pos = [];
     const at = [];
     const idx = [];
@@ -135,7 +186,6 @@ export function buildNight({
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 3));
     g.setIndex(idx);
-    const FLICKER = '( 0.8 + 0.12 * sin( uT * 11.0 + aK * 2.4 ) + 0.08 * sin( uT * 23.0 + aK * 5.1 ) )';
     const pool = new THREE.ShaderMaterial({
       name: 'flarePool',
       uniforms: { uT },
@@ -161,34 +211,6 @@ void main() {
       ...LIGHT,
     });
     add(new THREE.Mesh(g, pool), g, pool).renderOrder = 5;
-    const g2 = new THREE.BufferGeometry();
-    g2.setAttribute('position', new THREE.Float32BufferAttribute(flares.flatMap((f) => [f.x, f.y + 0.16, f.z]), 3));
-    g2.setAttribute('aK', new THREE.Float32BufferAttribute(flares.map((f, k) => k), 1));
-    const flame = new THREE.ShaderMaterial({
-      name: 'flare',
-      uniforms: { uT, uTall },
-      vertexShader: `attribute float aK;
-uniform float uT, uTall;
-varying float vK;
-void main() {
-  vK = ${FLICKER};
-  gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 );
-  gl_PointSize = clamp( 0.62 * vK * uTall * projectionMatrix[ 1 ][ 1 ] / gl_Position.w, uTall / 130.0, uTall * 0.3 );
-}`,
-      fragmentShader: `varying float vK;
-void main() {
-  vec2 q = gl_PointCoord * 2.0 - 1.0;
-  float r = length( q );
-  float s = sqrt( abs( q.x ) ) + sqrt( abs( q.y ) );
-  float core = 1.0 - smoothstep( 0.2, 0.26, r );
-  float rays = 1.0 - smoothstep( 0.78, 0.94, s );
-  vec3 c = vec3( 1.0, 0.16, 0.1 ) * ( 0.34 * ( 1.0 - smoothstep( 0.3, 0.98, r ) ) + 0.6 * rays ) + vec3( 1.0, 0.8, 0.7 ) * core;
-  gl_FragColor = vec4( c * vK, 1.0 );
-  #include <colorspace_fragment>
-}`,
-      ...LIGHT,
-    });
-    add(new THREE.Points(g2, flame), g2, flame).renderOrder = 7;
   }
 
   function letFly() {
@@ -325,6 +347,25 @@ void main() {
     works.userData.bangs = Array.from({ length: SHELLS }, (_, k) => when[k * n * 3] + 0.22);
   }
 
+  /* Where the lamps are now: `lamps` is ./hours.js's. */
+  function carry(lamps) {
+    const { position, aWay } = flame.geometry.attributes;
+    let n = flares.length;
+    for (const l of lamps) {
+      if (l.on && n < flares.length + LAMPS) {
+        position.setXYZ(n, l.glass.x, l.glass.y, l.glass.z);
+        aWay.setXYZ(n, l.hx, l.pose[5], l.hz);
+        n += 1;
+      }
+    }
+    flame.geometry.setDrawRange(0, n);
+    for (const a of [position, aWay]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(flares.length * 3, LAMPS * 3);
+      a.needsUpdate = true;
+    }
+  }
+
   return {
     group,
     /* somebody to tell when a shell goes off, how loud it is, 0 to 1 */
@@ -349,11 +390,14 @@ void main() {
         works.visible = true;
       }
     },
-    frame(now) {
+    frame(now, lamps) {
       if (!group.visible) {
         return;
       }
       uT.value = (now / 1000) % 1000;
+      if (lamps) {
+        carry(lamps);
+      }
       if (works.visible) {
         const t = (now - t0) / 1000;
         works.material.uniforms.uT.value = t;
@@ -370,7 +414,7 @@ void main() {
         }
       }
     },
-    stats: () => ({ flares: flares.length, made: made.length / 2, on: group.visible, firing: Boolean(works && works.visible) }),
+    stats: () => ({ flares: flares.length, lamps: flame ? flame.geometry.drawRange.count - flares.length : 0, made: made.length / 2, on: group.visible, firing: Boolean(works && works.visible) }),
     dispose() {
       made.forEach((o) => o.dispose());
       group.removeFromParent();

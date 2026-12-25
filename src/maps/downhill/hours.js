@@ -55,6 +55,7 @@ const THROUGH = {
 };
 /* Where the lamp is on a bike, and which way it looks, in the bike's own. */
 const LAMP = new THREE.Vector3(0.62, 1.02, 0);
+const GLASS = new THREE.Vector3(0.66, 1.13, 0);
 const AIM = new THREE.Vector3(1, -0.13, 0);
 
 /*
@@ -102,7 +103,7 @@ export function buildHours({
       const all = riders.bikes;
       for (let i = lamps.length; i < all.length; i += 1) {
         lamps.push({
-          on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, far2: 0, pose: [0, 0, 0, 0, 0, 0], car: body,
+          on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, far2: 0, glass: new THREE.Vector3(), pose: [0, 0, 0, 0, 0, 0], car: body,
         });
       }
       for (let i = 0; i < lamps.length; i += 1) {
@@ -111,6 +112,8 @@ export function buildHours({
         L.on = Boolean(b && b.on && b.mesh.visible);
         if (L.on) {
           at.copy(LAMP).applyMatrix4(b.mesh.matrix);
+          /* the lamp itself, over the plate, as one sees it from in front */
+          L.glass.copy(GLASS).applyMatrix4(b.mesh.matrix);
           to.copy(AIM).transformDirection(b.mesh.matrix);
           if (!b.fell) {
             /* and a rider looks round the bend, level, however far over the
@@ -140,5 +143,7 @@ export function buildHours({
   hours = hoursOf({
     map, light, cars, tier, base, roots, made: HILL, inside: 1, windows: glass ? glass.mesh : { geometry: { attributes: { dhSz: { array: new Float32Array(0) } } } },
   });
+  /* and for whoever draws them as one sees them from in front (./night.js) */
+  hours.lamps = lamps;
   return hours;
 }

@@ -79963,3 +79963,12 @@ rainforest, the primids the red sea , hawaii".
   swap was 1.4 ms and at worst 6; now 0.3 at worst. This is which solids are handed over and not how any is met.
 - Not checked by any npm script: `pages.js` needs three.js and a card. The evidence is the pictures and the rigs above.
   What a page of 3 MB costs a real card when a part of it is written is the thing to time on one.
+
+### 25 December, evening: car parks
+
+- Six more cities looked at with the traced houses (Johannesburg, Mumbai, Lima, Auckland, Houston, Warsaw): no made up
+  house in any. Houston showed what was missing: a mall's car park was thin roads on a lawn. The map marks the lanes of a
+  car park, so each now has its tar, its bays in white and a third of them filled (`World.bays`), none on a wall, on
+  another lane or in two squares at once (check:live).
+- Cost: Houston High 256 to 287 thousand triangles, two views near one another and not the same one; on Low the worst of
+  four views is 224 thousand and 34 calls. Flown over a mall on Low: ticks 0.6 ms at the 99th, nothing late.

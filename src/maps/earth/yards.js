@@ -143,7 +143,7 @@ export function settle({ region, seed, ways, paths, rails, buildings, water, gre
   }, 0) > 0 ? p : [...p].reverse());
   const round = (p) => p.map((q) => q.map((v) => Math.round(v * 100) / 100));
   /* the streets nearest the start first, so a full town is full round it */
-  const lanes = ways.filter((w) => ['minor', 'tertiary', 'secondary', 'service'].includes(w.cls) && w.w > 3).map((w, i) => ({ ...w, i }))
+  const lanes = ways.filter((w) => ['minor', 'tertiary', 'secondary', 'service'].includes(w.cls) && w.w > 3 && !w.bays).map((w, i) => ({ ...w, i }))
     .sort((a, b) => Math.min(...a.line.map((p) => Math.hypot(...p))) - Math.min(...b.line.map((p) => Math.hypot(...p))));
   for (const w of lanes) {
     for (const side of [1, -1]) {

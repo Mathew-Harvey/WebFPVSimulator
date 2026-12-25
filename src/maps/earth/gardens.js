@@ -76,7 +76,7 @@ function foot(line, x, y) {
 export function lotsOf({ region, houses, made, ways, lived, inRing, taken, streets, out }) {
   const how = HOW[region] || HOW.tropic;
   const lots = { drives: [], garages: [], posts: [], bins: [], bushes: [] };
-  const lanes = ways.filter((w) => ['minor', 'tertiary', 'secondary', 'service'].includes(w.cls) && w.w > 3);
+  const lanes = ways.filter((w) => ['minor', 'tertiary', 'secondary', 'service'].includes(w.cls) && w.w > 3 && !w.bays);
   const walls = new Taken();
   for (const b of houses) {
     const c = [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2];

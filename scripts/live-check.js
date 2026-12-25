@@ -409,5 +409,25 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(!suburb([]).wants, 'a street with its houses drawn asks for nothing');
 }
 
+/* A CAR PARK: two lanes of it, a street at the end and a shop beside it. */
+{
+  const n = 2 ** 14;
+  const [X, Y] = [3860.5, 6766.5];
+  const w = new World((Math.atan(Math.sinh(Math.PI * (1 - (2 * Y) / n))) * 180) / Math.PI, (X / n) * 360 - 180);
+  const lane = (y) => ({ type: 2, tags: { class: 'service', service: 'parking_aisle' }, lines: [[[2060, y], [2150, y]]] });
+  const shop = { type: 3, tags: { render_height: 6 }, lines: [[[2060, 2088], [2150, 2088], [2150, 2110], [2060, 2110]]] };
+  const L = { building: [shop], transportation: [lane(2060), lane(2082), { type: 2, tags: { class: 'minor' }, lines: [[[2150, 2000], [2150, 2140]]] }] };
+  for (const f of [...L.building, ...L.transportation]) {
+    f.lines = f.lines.map((l) => l.map((p) => p.map((v) => v / 4096)));
+  }
+  w.tilesOf([-300, -300, 300, 300]).forEach(([i, j]) => w.give(i, j, i === Math.floor(X) && j === Math.floor(Y) ? L : {}));
+  const all = w.bays([-300, -300, 300, 300]);
+  const halves = [...w.bays([-300, -300, 21, 300]), ...w.bays([21, -300, 300, 300])];
+  const b = w.buildings([-300, -300, 300, 300])[0].box;
+  const bad = all.filter(({ p }) => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]).length;
+  const cars = w.kerbs([-300, -300, 300, 300]).cars.length;
+  say(all.length > 30 && !bad && halves.length === all.length && cars > all.length * 0.15 && cars < all.length * 0.5, 'a car park has its bays, none in the shop, and each in one square alone', `${all.length} bays, ${cars} cars`);
+}
+
 console.log(failed ? `${failed} failed` : 'all pass');
 process.exit(failed ? 1 : 0);

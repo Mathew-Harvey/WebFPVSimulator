@@ -92,6 +92,9 @@ const DEEP = [[36, 48.5, 46, 55], [29.5, 33.5, 35, 36], [35.5, 37, -117.5, -116]
 export const isDeep = ([lat, lon]) => DEEP.some(([a, b, c, d]) => lat > a && lat < b && lon > c && lon < d);
 
 const GREEN = { wood: 'wood', grass: 'grass', farmland: 'farm', sand: 'sand', wetland: 'grass', ice: 'ice', rock: 'rock' };
+/* A parking bay: how far from the middle of its lane it begins and ends,
+ * and how wide it is. */
+export const BAY = [2.9, 7.8, 2.6];
 const STREAM = { river: 16, canal: 9, stream: 3 };
 
 export class World {
@@ -342,14 +345,14 @@ export class World {
         continue;
       }
       const w = WIDE[cls];
-      const [into, o] = w ? [T.ways, { w: f.tags.ramp ? 6 : w, cls }] : cls === 'path' ? [T.paths, { w: f.tags.subclass === 'pedestrian' ? 6 : 2 }] : cls === 'rail' || cls === 'transit' ? [T.rails, { w: 3 }] : [null];
+      const [into, o] = w ? [T.ways, { w: f.tags.ramp ? 6 : w, cls, ...(f.tags.service === 'parking_aisle' ? { bays: true, clear: BAY[1] } : {}) }] : cls === 'path' ? [T.paths, { w: f.tags.subclass === 'pedestrian' ? 6 : 2 }] : cls === 'rail' || cls === 'transit' ? [T.rails, { w: 3 }] : [null];
       for (const l of into ? f.lines : []) {
         if (f.tags.brunnel === 'bridge' && this.bridge(T, l, { ...o, rail: into === T.rails, over: f.tags.layer || 1 }, marks)) {
           continue;
         }
         const line = cm(site(this.flat(i, j, l)));
         if (line.length > 1) {
-          into.push({ ...o, line, box: grown(boxOf(line), o.w / 2 + 2) });
+          into.push({ ...o, line, box: grown(boxOf(line), o.bays ? BAY[1] : o.w / 2 + 2) });
         }
       }
     }
@@ -871,6 +874,42 @@ export class World {
     return out;
   }
 
+  /* The bays each side of a car park's lanes: { p, the middle; a, b, the line
+   * down its near side; d, the way the lane runs; name }. None on a wall or
+   * across another lane. */
+  bays(box) {
+    const wide = grown(box, BAY[1]);
+    const ways = this.find('ways', wide);
+    if (!ways.some((w) => w.bays)) {
+      return [];
+    }
+    const houses = this.buildings(box, 30).map((b) => grown(b.box, 1));
+    const out = [];
+    for (const [i, j] of this.tilesOf(wide)) {
+      const T = this.tiles.get(`${i},${j}`);
+      for (const w of T ? T.ways : []) {
+        if (!w.bays || !meet(w.box, wide)) {
+          continue;
+        }
+        for (let k = 0; k + 1 < w.line.length; k += 1) {
+          const [a, b] = [w.line[k], w.line[k + 1]];
+          const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+          for (let run = 2; run + BAY[2] < l - 1; run += BAY[2]) {
+            for (const s of [1, -1]) {
+              const at = (t, r) => [a[0] + d[0] * r - d[1] * s * t, a[1] + d[1] * r + d[0] * s * t];
+              const p = at((BAY[0] + BAY[1]) / 2, run + BAY[2] / 2);
+              if (holds(box, ...p) && this.mine(T, ...p) && this.off(...p) && !houses.some((h) => holds(h, ...p)) && !ways.some((o) => o !== w && holds(o.box, ...p) && near(o, ...p, o.bays ? 3.4 : 2.4))) {
+                out.push({ p, a: at(BAY[0], run), b: at(BAY[1], run), d, name: `p${Math.round(p[0] * 2)}.${Math.round(p[1] * 2)}` });
+              }
+            }
+          }
+        }
+      }
+    }
+    return out;
+  }
+
   /* What stands along the streets in the box: trees, lamps, parked cars. */
   kerbs(box) {
     const out = { trees: [], lamps: [], cars: [] };
@@ -879,6 +918,12 @@ export class World {
     const free = (x, y) => !houses.some((b) => holds(b, x, y));
     const open = (x, y) => free(x, y) && !ways.some((w) => near(w, x, y, 1));
     const home = this.block(Math.floor(box[0] / BLOCK), Math.floor(box[1] / BLOCK)).built > 0.015;
+    /* a third full, and nose in */
+    for (const b of this.bays(box)) {
+      if (seeded(b.name, 1) < 0.32 && this.slope(...b.p) > 0.985) {
+        out.cars.push({ x: b.p[0], y: b.p[1], deg: Math.atan2(b.d[0], -b.d[1]) / RAD + (seeded(b.name, 2) < 0.3 ? 180 : 0) });
+      }
+    }
     if (!home) {
       return out;
     }

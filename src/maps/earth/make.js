@@ -36,7 +36,7 @@ import { wilds } from './wilds.js';
 import { ribbon } from './live.js';
 import { seeded } from './styles.js';
 import { CELL, Patch } from './land.js';
-import { LEAF, clipTo } from './world.js';
+import { BAY, LEAF, clipTo } from './world.js';
 import { gardens } from './gardens.js';
 import { Mason, buildLandmark, landmarksNear } from './landmarks.js';
 import { spans } from './spans.js';
@@ -361,8 +361,10 @@ function groundOf(world, level, x0, y0) {
   if (level < 2 && houses > 0.03) {
     layers.push(['ewPath', ribbons(ways.filter((w) => big(w) && w.cls !== 'motorway' && w.cls !== 'trunk'), 3.4)]);
   }
+  /* a car park, lane and bays */
+  layers.push(['ewAsphalt', level < 3 ? ribbons(world.find('ways', wide).filter((w) => w.bays).map((w) => ({ ...w, w: BAY[1] * 2 }))) : []]);
   if (level === 0 && houses > 0.015) {
-    layers.push(['ewKerb', ribbons(ways, 0.5)]);
+    layers.push(['ewKerb', ribbons(ways.filter((w) => !w.bays), 0.5)]);
   }
   const tar = (w) => !(w.cls === 'track' || (dirt && w.w < 10));
   layers.push(['ewPath', ribbons(ways.filter((w) => !tar(w)))]);
@@ -415,6 +417,9 @@ function paintOf(world, ways, box, wide) {
         }
       }
     }
+  }
+  for (const b of world.bays(box)) {
+    out.push(...ribbon([b.a, b.b], 0.12));
   }
   /* a runway's own middle line, and the bars at each end of it */
   for (const w of world.find('strips', wide).filter((v) => v.runway)) {

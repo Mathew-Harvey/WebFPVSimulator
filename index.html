@@ -284,6 +284,10 @@
         .screen.screen-paused .menu.is-game .row.row-primary { padding-top: 9px; padding-bottom: 9px; }
         .screen.screen-paused .menu.is-game .menu-section { margin-top: 8px; }
       }
+      /* half as wide on a sideways phone, a row gives its words the margins */
+      @media (max-height: 480px) {
+        .screen.screen-paused .menu.is-game .row { padding-left: 13px; padding-right: 11px; }
+      }
       .screen.screen-paused .menu.is-game .row.on { background: #fff; box-shadow: inset 0 0 0 3px var(--i); }
       .screen.screen-paused .menu.is-game :is(.row-value, .row-link::after) { color: #b3221f; font-style: italic; font-weight: 900; }
       .screen.screen-paused .menu.is-game .row-grey { color: rgba(29, 26, 43, 0.5); }

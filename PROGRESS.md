@@ -85196,3 +85196,10 @@ After the release branch was joined in (drift and surf rounds), walking the page
 - Drift's page printed the rival's skill name ("Rookie") in English beside their score in every language.
 
 Checked: GT's page after a driven race against three, in German (the tail goes to the rival); drift's battle page in Russian before the second fix. lint:i18n and lint:preload passed after the join. Not flown. Latency: no change.
+
+## 2026-12-25: mini game menus, list three
+
+- Every menu of the four games walked on a phone in German and Russian (390x844, 844x390, 360x740), looked over for cut and broken words. One found: a pause value cut by 2 px on a sideways phone ("full help" in Russian, GT). The sideways pause rows have narrower margins now.
+- A new best (or first go) badge on the results is stamped on a beat after the page, in the shared sheet, so all four games get it. Transform and opacity only, on a page and never in flight; off under reduced motion.
+
+Checked: the phone walk again after the fix; the badge's animation read on a bike's results; minigames-check fit, menu, overpause passed; lint:shell shows the same 7 problems as before. Not flown. Latency: none.

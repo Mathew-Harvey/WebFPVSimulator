@@ -19,6 +19,8 @@
  *               marks and who they are, one line under them, what somebody
  *               says in the last panel, and the number lettered in the first
  *     file      the saved picture's name, without its end
+ *     draw, panels   a page of another make: how it is drawn, as drawPage
+ *               below, and off how many pictures
  *     back()    called when it has closed itself
  *
  * This file is part of WebFPVSimulator.
@@ -376,7 +378,9 @@ function blank(pic) {
   return true;
 }
 
-export function openPage(root, { take, words, file, back }) {
+export function openPage(root, {
+  take, words, file, back, draw = drawPage, panels = PANELS.length,
+}) {
   if (!document.getElementById('rp-css')) {
     const s = el('style');
     s.id = 'rp-css';
@@ -401,7 +405,7 @@ export function openPage(root, { take, words, file, back }) {
   root.append(box);
   const canvas = el('canvas');
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', [words.place, words.big, words.badge, words.line].filter(Boolean).join('. '));
+  canvas.setAttribute('aria-label', [words.title, words.place, words.big, words.badge, words.line].filter(Boolean).join('. '));
   let open = true;
   let kept = [];
   let times = 1;
@@ -429,7 +433,7 @@ export function openPage(root, { take, words, file, back }) {
   save.addEventListener('click', async () => {
     save.disabled = true;
     try {
-      const poster = drawPage(el('canvas'), kept, words, times);
+      const poster = draw(el('canvas'), kept, words, times);
       const url = URL.createObjectURL(await new Promise((f, no) => poster.toBlob((b) => (b ? f(b) : no(new Error('no picture'))), 'image/jpeg', 0.9)));
       poster.width = 0;
       const a = el('a');
@@ -448,7 +452,7 @@ export function openPage(root, { take, words, file, back }) {
   openPadRow(side, { cls: 'is-pick', first: done, back: () => it.close() });
   (async () => {
     const pics = [];
-    for (let k = 0; k < PANELS.length && open; k += 1) {
+    for (let k = 0; k < panels && open; k += 1) {
       let pic = await take(k, grab);
       /* A frame cap, or a card that is behind, leaves out a frame's drawing,
        * and a picture taken of that one is black: another, then. */
@@ -462,7 +466,7 @@ export function openPage(root, { take, words, file, back }) {
       /* each panel is on the page as it is taken: on a slow computer the three
        * are seconds, and an empty sheet stood there for all of them */
       times = Math.max(times, sizeFor((pic && pic.tall) || 0));
-      const last = k === PANELS.length - 1;
+      const last = k === panels - 1;
       if (k === 0) {
         wait.remove();
         page.append(canvas);
@@ -471,7 +475,7 @@ export function openPage(root, { take, words, file, back }) {
       /* no more dots than it is shown with: the poster is made for whoever
        * saves it */
       const shown = Math.ceil(((canvas.clientHeight * (window.devicePixelRatio || 1)) / PAGE_H) * 8) / 8;
-      drawPage(canvas, pics, last ? words : { ...words, said: '' }, Math.max(1, Math.min(times, shown || times)));
+      draw(canvas, pics, last ? words : { ...words, said: '' }, Math.max(1, Math.min(times, shown || times)));
       if (pic && !far.dataset.on) {
         /* a few dozen dots of the first of them, drawn large, is out of focus
          * and costs nothing */

@@ -816,7 +816,7 @@ function profile(id, S) {
     /* no bumper behind the back tyres: they are what a race car sits on */
     open: { y: OPEN, z: 0.57 },
     track: [c.trackF / 2 - 0.02, c.trackR / 2 - 0.015],
-    wheel: { r: c.tyreR, width: 0.31, rim: 0.262, dish: 0.06, seg: 30, nut: 'red', tread: 'tread', ...S.wheel },
+    wheel: { r: c.tyreR, width: 0.31, rim: 0.262, dish: 0.06, seg: 30, nut: 'red', tread: 'tread', blur: true, ...S.wheel },
     liveries: LIVERIES[id],
     art: S.art,
     extras: S.extras,

@@ -26,6 +26,7 @@
 
 const CUP_KEY = 'webfpv.gt.cup.v1';
 const WINS_KEY = 'webfpv.gt.wins.v2';
+const SHELF_KEY = 'webfpv.gt.trophies.v1';
 
 const read = (key, or) => {
   try {
@@ -135,6 +136,18 @@ export function cupRun(cup, names) {
   cup.last = names;
   cup.at += 1;
   return cup.at >= CUP_RACES;
+}
+
+/* The trophies there are: how many of the first, the second and the third
+ * place. `won` is one more, for the place a cup has just ended in. */
+export function trophies(won = 0) {
+  const was = read(SHELF_KEY, []);
+  const all = [0, 1, 2].map((i) => (was && Number.isInteger(was[i]) && was[i] > 0 ? was[i] : 0));
+  if (won >= 1 && won <= 3) {
+    all[won - 1] += 1;
+    write(SHELF_KEY, all);
+  }
+  return all;
 }
 
 /* Everybody by their points: level, more wins is in front, and then whoever

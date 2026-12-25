@@ -713,6 +713,7 @@ export class Ride {
     this.flash = tr(text);
     this.flashMs = ms;
     this.small = false;
+    this.aside = false;
   }
 
   /* ---------------------------------------------------------------- */
@@ -1795,6 +1796,7 @@ export class Ride {
     if (what === 'crash') {
       this.crashes += 1;
       this.say(trf('{0}!', tr(m.why)), 1400);
+      this.aside = true;
       L.sagV += 1.4;
       if (this.sound) {
         this.sound.event('crash');
@@ -2385,7 +2387,8 @@ export class Ride {
      * lands, was four degrees in one picture. */
     const way = this.way;
     const y = Math.max(p.y - 3, Math.min(p.y + 1, this.onAt.y)) + 0.6;
-    const k = 0.34 * tight;
+    L.deep = (L.deep || 0) + ((this.deep || 0) - (L.deep || 0)) * (1 - Math.exp(-dt * 3.4));
+    const k = 0.34 * tight + 0.25 * L.deep;
     for (let i = 0; i < 3; i += 1) {
       const to = (i ? (i > 1 ? this.onAt.z : y) : this.onAt.x) - cam[3 + i];
       way[i] = fresh ? to : way[i] + (to - way[i]) * (1 - Math.exp(-dt * 9));
@@ -2412,11 +2415,16 @@ export class Ride {
     /* SOME OF A HAIRPIN AND LITTLE OF A BEND: seventeen degrees of it in an
      * open one that hides nothing had the front wheel out to the left of the
      * picture in a right hander, which is a bike steering out of the corner
-     * that it leans into. And of a hairpin a third as much as it was: at
+     * that it leans into. And of a hairpin half as much as it was: at
      * fifty degrees round, a bike hard over to the right had its front wheel
      * at the wall on the left. The way out is in the picture without it. */
     const t = Math.max(0, Math.min(1, (Math.abs(a) - 0.3) / 0.95));
-    return Math.sign(a) * 0.3 * t * t * (3 - 2 * t);
+    /* A SWITCHBACK IS MORE OF A BEND THAN A HAIRPIN: at Plan du Loup the way
+     * out was at the very edge of the picture. There it comes a little further
+     * round, and looks along the way out as well, which turns nobody's wheel. */
+    const u = Math.max(0, Math.min(1, (Math.abs(a) - 0.7) / 0.6));
+    this.deep = u * u * (3 - 2 * u);
+    return Math.sign(a) * (0.4 * t * t * (3 - 2 * t) + 0.2 * this.deep);
   }
 
   /* How far right of the middle the middle of what a page leaves is, of half
@@ -3420,6 +3428,9 @@ export class Ride {
       H.flash.textContent = show;
       H.flash.classList.toggle('is-on', Boolean(show));
       H.flash.classList.toggle('is-small', Boolean(this.small));
+      /* somebody in the air over their own bars is what there is to look at:
+       * the word for it is down in the corner and not across them */
+      H.flash.classList.toggle('is-aside', Boolean(this.aside));
       H.flash.classList.toggle('is-long', !this.small && wide(show) > 22);
       /* what it was worth, under the word that was called for it */
       if (show && this.gain) {

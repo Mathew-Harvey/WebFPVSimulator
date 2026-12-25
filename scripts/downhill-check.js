@@ -391,6 +391,14 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
   /* the place */
   const a = first || buildCourse(id);
   const b = spec ? raise() : buildCourse(id);
+  if (spec) {
+    /* NOBODY IN THE LENS that follows the bike, which on a trail three metres
+     * wide goes by where people stood: at Plan du Loup 24 of them came nearer
+     * to it than two metres. They stand back where there is ground to */
+    const q = {};
+    const close = a.I.people.filter((p) => a.ground.find(p.x, p.z, q) && Math.abs(q.d) < 3.1).length;
+    check('and the people beside it stand back out of the picture', close < a.I.people.length * 0.1, `${close} of ${a.I.people.length} within three metres of its middle`);
+  }
   check('the place is built the same twice', JSON.stringify(a.parts) === JSON.stringify(b.parts), `${a.parts.length} parts`);
   /* a measured hill is as wide as it is just there, and a rider's shoulders
    * are a hand wider than the wheels; the made up ones are as wide as their

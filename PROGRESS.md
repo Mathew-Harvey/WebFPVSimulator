@@ -85814,7 +85814,7 @@ A barrel that has shut keeps the view it had, for from in front it was as white.
 
 **Checks.** check:surf 152 of 152, with a new one: for 86% of 48 s of falls they are in the picture with no water between, and on the tree before it was 63%, which fails. minigames-check surf and surffilm, ride-monkey surf, lints. Pictures at all nine spots, and two clips. Not flown.
 
-## 2026-12-25 07:15Z, drift, Christmas round 10: the first ten seconds
+## 2026-12-25 06:50Z, drift, Christmas round 10: the first ten seconds
 
 GT's thread found its first race three times dearer than its second. Drift's first battle was the same, in two parts.
 
@@ -85830,7 +85830,7 @@ GT's thread found its first race three times dearer than its second. Drift's fir
   it is the word GO, the lens and the sound each made for the first time, and was left.
 - LATENCY: lower, as above. The set up page gives 3 ms a picture for about a second or two.
 
-## 2026-12-25 07:20Z, drift, Christmas round 11: paper, and out of the ditch
+## 2026-12-25 07:00Z, drift, Christmas round 11: paper, and out of the ditch
 
 - `src/game/drift/paper.js`: beat your best or win a battle and two tubes of coloured paper go off at the sides of the
   road as you cross the line, at their own pace while the time slows, and it comes down round the car. The winner's donuts
@@ -85861,7 +85861,7 @@ Checked: minigames-check ride, rideedges, surf without the change: one fail, "fr
 
 Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es and hi: nothing under the buttons. lint:i18n (7549 strings). Latency: none.
 
-## 2026-12-25 07:45Z, drift, Christmas round 12: the slide shown whole, and the results on time
+## 2026-12-25 07:20Z, drift, Christmas round 12: the slide shown whole, and the results on time
 
 - The chase lenses hung behind a mix of where the car points and where it goes, so thirty degrees looked like twenty. They
   hang behind where it is going now and look a quarter of the way to the nose, which is where the road goes next
@@ -85888,6 +85888,100 @@ Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es 
 - Results at 1280x720 in German and Russian for the bikes, the surf, GT and a judged drift run: nothing under the buttons, nothing to mend.
 
 Checked: the film screen looked at at 390x844 after a driven battle. Latency: none.
+
+## 2026-12-25, the bikes, round 7 of Christmas Day: nobody in the lens, a row that goes up for a trick, and a film's length
+
+- **Nobody stands in the lens.** A whole run of each of nine hills was gone down with
+  nothing drawn, asking who comes how near the lens that follows the bike. At
+  Plan du Loup, where the trail is half as wide, 24 people came nearer than two
+  metres, one at 0.9, a face as big as the clock. A watcher there steps back
+  till they are 3.4 m from the middle, if the ground has room (`CLEAR`,
+  `stepBack` in real/build.js): 8 now, and 22 nearer than three at Mont Boreal
+  where it was 169. The dice are thrown as they were, so no tree moves.
+- **The crowd goes up for a trick that was landed**, over, sideways or a hand
+  off, behind the rider too, for two and a half seconds. It is read off the
+  bike as it is drawn (`bike.wow`), so it is for you, a friend, whoever you
+  film and the film of any of them. No draw more.
+- **A place's name** on the track line at the right keeps clear of the diamond.
+- **A film saved without its length.** The release thread asked about a check
+  that failed once in a crowd, "its length in the front: -1". It was no check's
+  fault: the front of the file was taken from the first piece the recorder
+  hands over, and on a machine with too much to do that is two dozen bytes. The
+  front is put together from as many pieces as it takes now (`frontOf`), and
+  put back over as many (`putFront`). A player on a slow PC had a film that
+  says it is no seconds long.
+
+What went wrong: the first check of the cheering had a row that cheered for
+somebody who was down, 34 m off, where a fall is not looked at: mended.
+
+Checked: check:crowd, check:downhill on three hills, minigames-check film.
+Latency: nothing in the flight loop but two comparisons a bike a frame.
+
+And in the same round, four that the release thread sent:
+
+- **The way out of a corner** was past twenty degrees off the middle for 3.6 in a
+  hundred of Sakamichi (`rideedges`, not run after the change of 03:29 that
+  made the lens go less far round, which is what went wrong). It goes a little
+  further round again, 0.4 where it was 0.3 and once 0.85. The same measure
+  at Plan du Loup had the way out of its switchbacks 47 degrees off, which is
+  the edge of the picture: past forty degrees of bend it goes 0.2 more and looks
+  along the way out as well, which turns nobody's front wheel. 36 now.
+- **A rider with level feet was a statue from behind** on a fast straight. The
+  bike is let move under them, the hips go the other way and the shoulders after
+  them, and the knees give and take: less in a bend, hardly any from the helmet.
+- **"Into the wall!"** lay across whoever was in the air over their bars. It is
+  down in the left corner while they fall. On a phone it is where it was, as
+  the hands are there.
+- New checks: nobody still on a straight, and the people stand back (a tenth of
+  them within three metres of the middle at the most: 14 to 30 in a hundred
+  before at the four hills looked at).
+
+Latency: a dozen sines a rider a frame, no draw. By reading, not timed.
+
+## 2026-12-25 07:32Z, drift, Christmas round 13: what the help can and cannot be better at
+
+- Measured, twenty seven kinds of hands (new, an hour in, good; keys, pad, mouse, wheel; each amount of help): with all of
+  it somebody good gets what somebody gets in their first hour, 43 to 65 by the road, because the line round a bend is the
+  help's. That is as it was meant (the way up is Halfway), but the results sent them to "the post on the inside of bend 2",
+  which nothing in their hands could do. They are told what is theirs now: when to steer in. And a run with every bend
+  slid end to end is told of Halfway, where before it took 60, which most roads do not give.
+- Tried and taken out: the stick moving the car across the road in a slide, towards the post or the paint, six settings
+  over seven tracks. The line was worth 13.4 to 15 of 40 with and without it, and it cost up to three marks in faults.
+- A battle lost: the rival goes round and round behind the results now, with your car parked and looking on (`win.js`).
+- Went wrong: the first measure of the ladder was read as "no difference at all" off one short track; over seven there is
+  ten to fifteen between somebody new and an hour in.
+- LATENCY: no change.
+
+## 2026-12-25: GT, the seventh list
+
+Mat, 01:09Z: "use this time to polish and keep generating improvement lists and doing them". Branch
+`claude/project-thread-e02isz`, on 6dc8799b of the release branch.
+
+- `src/game/gt/hands.js`: `padFeel(m, brake, throttle)` says what a pad does, and `rumble` takes the two triggers where a
+  browser has `trigger-rumble`. It buzzed in 82 to 92 frames of a hundred of a clean lap, and does in 1 to 12: a tyre near
+  its limit, a wheel that locks or spins, a kerb. `gt-check` has a part for it, `pad`.
+- `src/car/body.js`: `buildWheel(W, true)` is the wheel as an eye has it at speed, rings with a streak in each and no
+  spokes, and `drawncar.js` puts it on over 17 m/s and takes it off under 15, for a car whose wheel has `blur: true`, which
+  is the five race cars. Drift's have none and are as they were, but there are two more flats (`spun`, `spin`) for them.
+- `src/game/gt/trophy.js`, `cover.js`: a cup that ends in the first three. The trophies are kept in
+  `webfpv.gt.trophies.v1`. `openPage` (drift's `runpage.js`) takes a `draw` and a number of `panels` for it.
+- The arrow for a car alongside is for one 3.7 m back and more, not 3: at 3 it is half in the picture.
+
+Latency: no change while driving. A wheel at speed is the same draw with another shape of 670 triangles for 690, the same
+three attributes and no new program; each of the five is 20 KB sent once. The trophy and the cover are made on the
+results, with nobody driving. Proxies only: there is no graphics card here.
+
+What went wrong: the first fast wheel was three fat blocks of two colours that read as a hazard sign, and was drawn again
+as rings. The check on it asked the car's seat in the list for its shape, which only the drawn car has. Joining drift's
+newer `runpage.js`, which draws the poster only when it is saved, had both of us in the same ten lines: the poster goes
+through `draw` too.
+
+Run on the joined tree: minigames gt, gtfilm, gtcup, gtshots, gttouch, gtload, gtwheel, gtcrash, controls, fit, drift,
+driftbots, drive; together-shots gt; `gt-check --only=pad,film` on gtring and gtnuit; check:rig; lint:preload; ride-monkey
+seeds 61 and 62 on gtring, and 40 to 57 two to a track on the tree before the wheels. A seeded race is the same to the
+last bit as before the list, so the rest of gt-check was not run again. `npm run verify` was not: nothing in the plant, the
+module or the build moved.
+
 
 ## 2026-12-25: list fifteen, Change track from the results, and Back
 

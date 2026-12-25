@@ -5,8 +5,11 @@
  *
  * Two rules, both the owner's of 2026-12-25:
  *   "don't dox anyone": a map of somebody's home or shop is not near it. It
- *   is on Pilot Island, which is ours and in the open sea (ISLAND). No home
- *   of a real person is ever given a region here, not even its country.
+ *   is on Pilot Island, which is ours and in the open sea (ISLAND), unless
+ *   its pilot says in public which state they are in. Then it is in the
+ *   middle of that state (STATES), at a whole degree and nowhere near a
+ *   town because of it: "put pilot tracks in basically the same state as
+ *   they are in" (the owner, the same day). Never anything finer.
  *   "the mtb tracks waves and race tracks should be correctly located": a
  *   copy of a real circuit, hill or wave is in its true part of the world,
  *   under our own name. Those are WHOLE DEGREES (COPIES): a degree is a
@@ -39,6 +42,12 @@ export const ISLAND = { at: [-12, -128], name: 'Pilot Island' };
 
 /* Homes and shops that belong to real people. */
 export const PRIVATE = ['house', 'heads', 'bardwell', 'warehouse', 'goats'];
+
+/* The state or province a pilot gives in public, at its middle. */
+export const STATES = {
+  bardwell: [36, -86, 'Tennessee'],
+  warehouse: [50, -86, 'Ontario'],
+};
 
 export const HOMES = {
   earth: [-32.06, 115.74, 'Western Australia'],
@@ -126,7 +135,7 @@ export function homesOf(maps) {
   const out = [];
   const taken = new Map();
   for (const m of maps) {
-    const home = PRIVATE.includes(m.id) ? [...ISLAND.at, ISLAND.name] : HOMES[m.id] || COPIES[m.id];
+    const home = PRIVATE.includes(m.id) ? STATES[m.id] || [...ISLAND.at, ISLAND.name] : HOMES[m.id] || COPIES[m.id];
     if (!home) {
       continue;
     }

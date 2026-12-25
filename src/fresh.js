@@ -360,8 +360,10 @@
     'src/maps/dunes/terrain.js',
     'src/maps/dunes/yard.js',
     'src/maps/earth/ahead.js',
+    'src/maps/earth/books.js',
     'src/maps/earth/facade.js',
     'src/maps/earth/index.js',
+    'src/maps/earth/live.js',
     'src/maps/earth/looks/fremantle.js',
     'src/maps/earth/plan.js',
     'src/maps/earth/styles.js',
@@ -809,6 +811,7 @@
     'src/world/globe.js',
     'src/world/homes.js',
     'src/world/page.js',
+    'src/world/pilots.js',
     'tests/lib/simmod.js',
   ];
   const PRELOAD = {

@@ -93,7 +93,15 @@ export function westEnd(b, area) {
 }
 
 /* The side and the back of anything: its own walls, plain windows. */
-export function plain(R) {
+export function plain(R, live = false) {
+  if (live) {
+    /* the same storeys, without the shop, the porch and the signs */
+    const tall = R.plain === false;
+    return {
+      wall: R.sides ?? R.wall, trim: R.trim, frame: R.frame, cornice: false, parapet: R.parapet,
+      floors: R.floors.map((f, i) => ({ h: f.h, wall: tall ? null : f.wall, course: tall ? f.course : 0, rep: tall ? R.floors[Math.min(1, R.floors.length - 1)].rep : [i ? sash(1, 1.4, 0.9, { bay: 4.4, tw: 0.1 }) : sash(1, 1.2, 1.1, { bay: 6, tw: 0.1 })] })),
+    };
+  }
   return {
     wall: R.sides ?? (R.wall === 'ewWhite' ? 'ewIvory' : R.wall), trim: R.trim, frame: R.frame, cornice: null, parapet: { h: 0.45, face: R.wall, m: R.trim },
     floors: R.floors.map((f, i) => ({ h: f.h, course: 0, rep: [i ? sash(1, 1.7, 1, { bay: 5, dress: false }) : blank(5)] })),

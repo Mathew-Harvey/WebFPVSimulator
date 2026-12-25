@@ -45,14 +45,16 @@ export class Sheet {
      * of it and 'ff' what is left of it from streets away. One of the two
      * shows, by how far the camera is from the cell (lodSwap, index.js) */
     this.lod = '';
+    /* a front drawn flat and always: a far building of a live place */
+    this.keep = false;
   }
 
   bin(mat) {
-    const chunk = this.fine ? this.near : this.lod + this.chunk;
+    const chunk = this.fine ? this.near : (this.keep ? '' : this.lod) + this.chunk;
     const key = `${this.fine ? 1 : 0}|${chunk}|${mat}`;
     let b = this.bins.get(key);
     if (!b) {
-      b = { mat, chunk, fine: this.fine, far: !this.fine && this.lod === 'ff', pos: [] };
+      b = { mat, chunk, fine: this.fine, far: !this.fine && !this.keep && this.lod === 'ff', pos: [] };
       this.bins.set(key, b);
     }
     return b.pos;
@@ -283,6 +285,12 @@ function dress(W, h, m, w = 0.18, out = 0.09) {
       W.S.quad(m, W.at(...b, out), W.at(...a, out), W.at(...a, 0), W.at(...b, 0));
     });
   }
+  if (h.shut) {
+    for (const k of [-1, 1]) {
+      const a = h.s + k * (h.w / 2 + w + h.w * 0.24);
+      W.box(h.shut, a - h.w * 0.23, a + h.w * 0.23, h.y, h.y + h.h, 0, 0.07);
+    }
+  }
   if (h.y > 0.4) {
     W.box(m, h.s - h.w / 2 - w, h.s + h.w / 2 + w, h.y - 0.16, h.y, 0, out + 0.07);
   }
@@ -436,6 +444,54 @@ function awning(W, a, solids) {
   }
 }
 
+/* A balcony the length of a storey: a slab and a rail, both solid. */
+function balcony(W, b, y, solids) {
+  const { d = 1.1, m = 'ewWhite', thin = false } = b;
+  const [s0, s1] = [0.25, W.len - 0.25];
+  if (s1 - s0 < 1.5) {
+    return;
+  }
+  W.block('ewIvory', s0, s1, y - 0.14, y, 0, d);
+  solids.box(W, s0, s1, y - 0.14, y, 0, d);
+  if (thin) {
+    lace(W, m, s0, s1, y, y + 0.95, d - 0.06);
+  } else {
+    W.block(m, s0, s1, y, y + 1, d - 0.1, d);
+    for (const s of [s0, s1 - 0.1]) {
+      W.block(m, s, s + 0.1, y, y + 1, 0, d - 0.1);
+    }
+  }
+  solids.box(W, s0, s1, y, y + 1, d - 0.12, d);
+}
+
+/* Signs standing out from the corner of a wall, one above another. No
+ * words on them: a real shop's name is not ours to paint. */
+function signs(W, g, top, solids) {
+  const n = g.n;
+  const lo = 3.7;
+  const h = (Math.min(top, 24) - 0.8 - lo) / n;
+  if (h < 1.2 || W.len < 3.5) {
+    return;
+  }
+  for (let i = 0; i < n; i += 1) {
+    const [y0, y1] = [lo + h * i + 0.08, lo + h * (i + 1) - 0.08];
+    W.block(g.rim, 0.5, 0.72, y0, y1, 0.12, 1.12);
+    const m = [g.m, ...g.more][i] ?? g.m;
+    for (const [s, k] of [[0.49, 1], [0.73, -1]]) {
+      const q = [W.at(s, y0 + 0.1, 0.22), W.at(s, y0 + 0.1, 1.02), W.at(s, y1 - 0.1, 1.02), W.at(s, y1 - 0.1, 0.22)];
+      W.S.quad(m, ...(k > 0 ? q : q.reverse()));
+      const e = [0.485, 0.735][k > 0 ? 0 : 1];
+      W.S.detail(() => {
+        for (let y = y1 - 0.45; y > y0 + 0.4; y -= 0.72) {
+          const p = [W.at(e, y - 0.42, 0.42), W.at(e, y - 0.42, 0.82), W.at(e, y, 0.82), W.at(e, y, 0.42)];
+          W.S.quad(m === 'ewWhite' || m === 'ewYellow' ? 'ewSignRed' : 'ewWhite', ...(k > 0 ? p : p.reverse()));
+        }
+      });
+    }
+    solids.box(W, 0.5, 0.72, y0, y1, 0, 1.12);
+  }
+}
+
 /* The gable shapes a parapet carries, as unit outlines, x -0.5 to 0.5. */
 const GABLES = {
   tri: [[-0.5, 0], [0.5, 0], [0.5, 0.12], [0, 1], [-0.5, 0.12]],
@@ -504,7 +560,8 @@ const RECESS = 2.2;
 export function front(W, R, solids) {
   const cuts = [];
   const trim = R.trim ?? 'ewIvory';
-  let y = 0;
+  /* `from` leaves out what a lower neighbour hides */
+  let y = R.from ?? 0;
   for (const st of R.floors) {
     const m = st.wall ?? R.wall ?? 'ewCream';
     const y1 = y + st.h;
@@ -616,6 +673,9 @@ export function front(W, R, solids) {
         W.box(st.quoins === true ? t : st.quoins, W.len - w, W.len, q0, q1, 0, 0.07);
       }
     }
+    if (st.balcony) {
+      balcony(W, st.balcony, y, solids);
+    }
     if (st.course !== 0) {
       W.box(t, 0, W.len, y1 - (st.course ?? 0.3), y1, 0, 0.2);
     }
@@ -640,7 +700,7 @@ export function front(W, R, solids) {
       });
     }
   }
-  const p = R.parapet ?? { h: 0.9 };
+  const p = R.parapet === undefined ? { h: 0.9 } : R.parapet;
   if (p) {
     const pm = p.m ?? trim;
     if (p.kind === 'balustrade') {
@@ -670,6 +730,20 @@ export function front(W, R, solids) {
   }
   if (R.verandah) {
     verandah(W, R.verandah, solids);
+  }
+  if (R.boards && W.len > 7) {
+    /* a hoarding across the front, over the shops */
+    const [a, b2, y0, y1] = [W.len * 0.16, W.len * 0.84, 6.2, Math.min(y - 1, 6.2 + Math.min(9, W.len * 0.4))];
+    W.block('ewDark', a, b2, y0, y1, 0.1, 0.45);
+    W.rect(R.boards, a + 0.25, b2 - 0.25, y0 + 0.25, y1 - 0.25, 0.47);
+    const c = (a + b2) / 2;
+    const h = y1 - y0;
+    W.S.quad(R.boards === 'ewWhite' ? 'ewSignRed' : 'ewWhite', W.at(a + 0.25, y0 + h * 0.18, 0.49), W.at(b2 - 0.25, y0 + h * 0.5, 0.49), W.at(b2 - 0.25, y0 + h * 0.66, 0.49), W.at(a + 0.25, y0 + h * 0.34, 0.49));
+    W.plate(R.boards === 'ewYellow' ? 'ewSignBlue' : 'ewYellow', Array.from({ length: 10 }, (_, i) => [c + Math.cos(i * 0.6283) * h * (i % 2 ? 0.15 : 0.32), y0 + h * 0.52 + Math.sin(i * 0.6283) * h * (i % 2 ? 0.15 : 0.32)]), 0.49, 0.55);
+    solids.box(W, a, b2, y0, y1, 0, 0.5);
+  }
+  if (R.sign) {
+    signs(W, R.sign, y, solids);
   }
   if (R.awning) {
     awning(W, R.awning, solids);

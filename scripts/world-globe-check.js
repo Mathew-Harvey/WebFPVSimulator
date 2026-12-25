@@ -2,8 +2,8 @@
  * world-globe-check.js: the homes of the maps on the globe (src/world/homes.js).
  *
  * What it holds, in Node and in a moment: every map in the registry has a
- * home; a map of somebody's house or shop has no place of its own anywhere
- * and is on Pilot Island; a copy of a real circuit, hill or wave is at a
+ * home; a map of somebody's house or shop is on Pilot Island, or at a
+ * whole degree in the middle of the state its pilot gives in public; a copy of a real circuit, hill or wave is at a
  * whole degree; no two pins share a point; and every pin has its picture.
  *
  *   npm run check:world-globe
@@ -25,8 +25,10 @@
  */
 
 import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { ISLES, pilotHomes } from '../src/world/pilots.js';
 import { MAPS } from '../src/maps/registry.js';
-import { HOMES, COPIES, PRIVATE, ISLAND, homesOf } from '../src/world/homes.js';
+import { HOMES, COPIES, PRIVATE, STATES, ISLAND, homesOf } from '../src/world/homes.js';
 
 let failed = 0;
 const say = (what, bad) => {
@@ -43,7 +45,9 @@ const byId = new Map(homes.map((h) => [h.id, h]));
 
 say('every map has a home', OURS.filter((m) => !byId.has(m.id)).map((m) => m.id));
 say('no real person\'s house or shop has a place written down', PRIVATE.filter((id) => HOMES[id] || COPIES[id]));
-say('they are all on Pilot Island, and nothing says otherwise', PRIVATE.map((id) => byId.get(id))
+say('a state is a whole degree, and only for a pilot\'s own map', Object.entries(STATES)
+  .filter(([id, c]) => !PRIVATE.includes(id) || !Number.isInteger(c[0]) || !Number.isInteger(c[1])).map(([id]) => id));
+say('the rest of them are on Pilot Island', PRIVATE.filter((id) => !STATES[id]).map((id) => byId.get(id))
   .filter((h) => h && (h.where !== ISLAND.name || Math.hypot(h.lat - ISLAND.at[0], h.lon - ISLAND.at[1]) > 1.5)).map((h) => h.id));
 say('nobody else\'s map is there', homes.filter((h) => h.where === ISLAND.name && !PRIVATE.includes(h.id)).map((h) => h.id));
 say('a copy of a real place is at a whole degree', Object.entries(COPIES)
@@ -61,6 +65,27 @@ for (const h of homes) {
 }
 say('no pin is on top of another', twins);
 say('every pin has its picture', OURS.filter((m) => !m.thumb && !existsSync(new URL(`../assets/world/${m.id}.jpg`, import.meta.url))).map((m) => m.id));
+
+/* the islands that are ours: open sea, and nobody else's ground */
+const land = JSON.parse(readFileSync(new URL('../src/world/land.json', import.meta.url), 'utf8')).land;
+const dry = (lat, lon) => land.some((ring) => {
+  let c = false;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const [xi, yi, xj, yj] = [ring[i] / 100, ring[i + 1] / 100, ring[j] / 100, ring[j + 1] / 100];
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+      c = !c;
+    }
+  }
+  return c;
+});
+const isles = [ISLAND.at, ...ISLES];
+say('no island of ours is on real land', isles.filter(([a, b]) => [-4, -2, 0, 2, 4].some((i) => [-4, -2, 0, 2, 4].some((j) => dry(a + i, b + j)))).map(String));
+say('and they are clear of each other', isles.filter((p, i) => isles.some((q, j) => j > i && Math.hypot(p[0] - q[0], p[1] - q[1]) < 6.5)).map(String));
+const made = Array.from({ length: 400 }, (_, i) => ({ id: `m${i}`, name: `Map ${i}`, author: 'a pilot', country: 'AU', publishedUtc: `2026-01-01T${String(i).padStart(6, '0')}` }));
+const placed = pilotHomes({ maps: made.slice(0, 250), tracks: made.slice(250) });
+say('a pilot\'s map with no place picked is on an island, never on real ground', placed.filter((h) => dry(h.lat, h.lon) || h.where !== 'Pilot Islands').map((h) => h.id));
+const later = pilotHomes({ maps: made.slice(0, 249), tracks: made.slice(250) });
+say('a new map moves nobody', later.slice(0, 249).filter((h, i) => h.lat !== placed[i].lat || h.lon !== placed[i].lon).map((h) => h.id));
 
 console.log(failed ? `${failed} failed` : `all pass, ${homes.length} homes`);
 process.exit(failed ? 1 : 0);

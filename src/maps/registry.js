@@ -53,6 +53,11 @@
 
 import { MAP_BUILD_MS } from './build-cost.js';
 
+function askedPlace() {
+  const q = new URLSearchParams(globalThis.location ? globalThis.location.search : '');
+  return q.get('at') && q.get('map') === 'earth' ? (q.get('place') || 'Somewhere on Earth').slice(0, 60) : '';
+}
+
 export const MAPS = [
   {
     id: 'custom',
@@ -624,9 +629,11 @@ export const MAPS = [
    */
   {
     id: 'earth',
-    name: 'High Street, Fremantle',
+    /* or any other real place, when the address asks for one (?at=, from
+     * the globe: src/world/page.js, read by src/maps/earth/live.js) */
+    name: askedPlace() || 'High Street, Fremantle',
     mode: 'freestyle',
-    note: 'A real street, building for building: ride the balconies, thread the arches and drop off the parapets of Fremantle\'s West End.',
+    note: askedPlace() ? 'A real place, drawn from its own streets and buildings.' : 'A real street, building for building: ride the balconies, thread the arches and drop off the parapets of Fremantle\'s West End.',
     buildMs: MAP_BUILD_MS.earth,
     load: () => import('./earth/index.js'),
   },

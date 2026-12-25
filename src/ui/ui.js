@@ -9692,7 +9692,12 @@ export class Ui {
     const real = realPhysicsFor(s, s.airframe);
     let href = '';
     try {
-      href = String(window.location.href || '').slice(0, 300);
+      /* Never where on Earth somebody is flying: it may be their own street
+       * (?at= and ?place=, src/maps/earth/live.js). */
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('at');
+      clean.searchParams.delete('place');
+      href = String(clean.href).slice(0, 300);
     } catch (e) {
       href = '';
     }

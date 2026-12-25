@@ -29,6 +29,7 @@
 import { Pole, rng } from '../northpole/frame.js';
 import { Sheet, Wall, front } from './facade.js';
 import { westEnd, plain, seeded } from './styles.js';
+import { bookFor, regionOf } from './books.js';
 
 const COMPASS = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'];
 
@@ -61,7 +62,7 @@ const inArea = (rings, x, y) => within(rings[0], x, y) && !rings.slice(1).some((
  * step's middle is on the wall.
  */
 const STEP = 0.3;
-export function boxesOf(ring, cuts = []) {
+export function boxesOf(ring, cuts = [], step = STEP) {
   const xs = new Set();
   for (let i = 0; i < ring.length; i += 1) {
     const [xa, ya] = ring[i];
@@ -70,7 +71,7 @@ export function boxesOf(ring, cuts = []) {
     const run = Math.abs(xb - xa);
     /* a wall within 12 cm of straight is straight to a quad */
     if (Math.abs(yb - ya) > 0.12 && run > 0.12) {
-      const n = Math.ceil(Math.min(run, Math.max(run / 4, Math.abs(yb - ya))) / STEP);
+      const n = Math.ceil(Math.min(run, Math.max(run / 4, Math.abs(yb - ya))) / step);
       for (let k = 1; k < n; k += 1) {
         xs.add(xa + ((xb - xa) * k) / n);
       }
@@ -132,13 +133,13 @@ const NONE = { box() {}, cap() {} };
 export const SOLID_KINDS = ['wall', 'tree', 'canopy', 'pole', 'obstacle'];
 
 /* Where a wall's solids go: boxes on the axes, stepped along a slant. */
-function solidsOf(I) {
+function solidsOf(I, grain = 0.42) {
   return {
     box(W, s0, s1, y0, y1, o0, o1) {
       /* long steps on a wall that is nearly straight, short on a slant: no
        * step's corner stands more than 0.3 m off the wall */
       const lean = Math.min(Math.abs(W.d[0]), Math.abs(W.d[1]));
-      const n = lean < 0.03 ? 1 : Math.max(1, Math.ceil(((s1 - s0) * lean) / 0.42));
+      const n = lean < 0.03 ? 1 : Math.max(1, Math.ceil(((s1 - s0) * lean) / grain));
       for (let i = 0; i < n; i += 1) {
         const a = s0 + ((s1 - s0) * i) / n;
         const b = s0 + ((s1 - s0) * (i + 1)) / n;
@@ -201,6 +202,212 @@ function roof(S, I, b, R, H) {
   }
 }
 
+/* A footprint as triangles (ear clipping). A roof made of strips has a seam
+ * at every step, and the pen finds each one. */
+export function earsOf(ring) {
+  const p = [...ring];
+  const out = [];
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let guard = p.length * p.length; p.length > 3 && guard > 0; guard -= 1) {
+    let cut = -1;
+    for (let i = 0; i < p.length && cut < 0; i += 1) {
+      const a = p[(i + p.length - 1) % p.length];
+      const b = p[i];
+      const c = p[(i + 1) % p.length];
+      if (cross(a, b, c) > 1e-6 && !p.some((q) => q !== a && q !== b && q !== c && cross(a, b, q) >= 0 && cross(b, c, q) >= 0 && cross(c, a, q) >= 0)) {
+        cut = i;
+        out.push([a, b, c]);
+      }
+    }
+    if (cut < 0) {
+      /* a line that crosses itself: drop the flattest corner and go on */
+      cut = p.reduce((m, b, i) => (Math.abs(cross(p[(i + p.length - 1) % p.length], b, p[(i + 1) % p.length])) < Math.abs(cross(p[(m + p.length - 1) % p.length], p[m], p[(m + 1) % p.length])) ? i : m), 0);
+    }
+    p.splice(cut, 1);
+  }
+  if (p.length === 3) {
+    out.push(p);
+  }
+  return out;
+}
+
+/* The smallest box round a footprint, on the lay of one of its own walls:
+ * { c: middle, u: its long way, a, b: half sizes, fill: how much is house }. */
+function lieOf(p, area) {
+  let best = null;
+  for (let i = 0; i < p.length; i += 1) {
+    const q = p[(i + 1) % p.length];
+    const l = Math.hypot(q[0] - p[i][0], q[1] - p[i][1]);
+    if (l < 1) {
+      continue;
+    }
+    const u = [(q[0] - p[i][0]) / l, (q[1] - p[i][1]) / l];
+    const s = p.map(([x, y]) => x * u[0] + y * u[1]);
+    const t = p.map(([x, y]) => y * u[0] - x * u[1]);
+    const [s0, s1, t0, t1] = [Math.min(...s), Math.max(...s), Math.min(...t), Math.max(...t)];
+    const size = (s1 - s0) * (t1 - t0);
+    if (!best || size < best.size) {
+      const [ms, mt] = [(s0 + s1) / 2, (t0 + t1) / 2];
+      best = { size, c: [ms * u[0] - mt * u[1], ms * u[1] + mt * u[0]], u, a: (s1 - s0) / 2, b: (t1 - t0) / 2 };
+    }
+  }
+  if (!best) {
+    return null;
+  }
+  if (best.b > best.a) {
+    best = { ...best, u: [-best.u[1], best.u[0]], a: best.b, b: best.a };
+  }
+  best.fill = area / best.size;
+  return best;
+}
+
+/*
+ * A roof for a footprint that lies any way it likes: hipped or gabled over
+ * one that is near enough a rectangle, and for the rest a slope in from
+ * every wall to a flat top. A flat one is a deck to land on.
+ */
+function anyRoof(S, I, b, R, H, step) {
+  const lid = H - 0.3;
+  const ring = (p, y, m) => {
+    for (const [q0, q1, q2] of earsOf(p)) {
+      S.tri(m, [q0[0], y, -q0[1]], [q1[0], y, -q1[1]], [q2[0], y, -q2[1]]);
+    }
+  };
+  const cover = R.cover ?? 'ewIronRoof';
+  /* a round tower wears a dome, taller than it is wide */
+  if (b.p.length > 7 && R.dome) {
+    const c = [b.p.reduce((t, q) => t + q[0], 0) / b.p.length, b.p.reduce((t, q) => t + q[1], 0) / b.p.length];
+    const rs = b.p.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1]));
+    const rad = Math.min(...rs);
+    if (rad > 1.5 && Math.max(...rs) < rad * 1.2) {
+      ring(b.p, lid, R.trim);
+      const at = (k, j) => {
+        const t = (j / 7) * 1.42;
+        const a = (k / 16) * 6.28319;
+        const o = rad * Math.cos(t) ** 0.8;
+        return [c[0] + Math.cos(a) * o, lid + rad * 1.35 * Math.sin(t), -(c[1] + Math.sin(a) * o)];
+      };
+      for (let j = 0; j < 7; j += 1) {
+        for (let k = 0; k < 16; k += 1) {
+          S.quad(R.dome, at(k, j), at(k + 1, j), at(k + 1, j + 1), at(k, j + 1));
+        }
+        const t = ((j + 0.5) / 7) * 1.42;
+        const o = rad * Math.cos(t) ** 0.8;
+        for (const [w, d] of [[0.92, 0.38], [0.707, 0.707], [0.38, 0.92]]) {
+          I.hidden(c[0] - o * w, at(0, j)[1], -c[1] - o * d, c[0] + o * w, at(0, j + 1)[1], -c[1] + o * d, 'wall', 'dome');
+        }
+      }
+      const top = lid + rad * 1.32;
+      I.cyl(R.dome, [c[0], top, -c[1]], [c[0], top + rad * 0.5, -c[1]], rad * 0.16, 8, rad * 0.1);
+      I.cap('ewIron', [c[0], top, -c[1]], [c[0], top + rad * 0.9, -c[1]], 0.08, { kind: 'pole', name: 'finial' });
+      return;
+    }
+  }
+  if (R.roof === 'flat') {
+    ring(b.p, lid, R.deck ?? 'ewGrey');
+    const L = lieOf(b.p, b.area);
+    /* the box the lift or the tank lives in */
+    if (L && L.fill > 0.7 && L.b > 4 && H > 8 && !b.far) {
+      const w = Math.min(2.6, L.b * 0.4);
+      const k = seeded(b.id, 41) < 0.5 ? 0.4 : -0.4;
+      const [x, y] = [L.c[0] + L.u[0] * L.a * k, L.c[1] + L.u[1] * L.a * k];
+      I.box('ewGrey', x - w, lid, -y - w, x + w, lid + 2.5, -y + w);
+    }
+    return;
+  }
+  const L = lieOf(b.p, b.area);
+  const slope = R.pitch ?? 0.5;
+  const e = R.eaves ?? 0.4;
+  const V = (o, x, y, z) => [o.c[0] + o.u[0] * x - o.u[1] * z, y, -(o.c[1] + o.u[1] * x + o.u[0] * z)];
+  if (L && L.fill > 0.86) {
+    const [A, B] = [L.a + e, L.b + e];
+    const h = Math.min(6.5, B * slope);
+    const top = lid + h;
+    const gabled = R.gabled ?? seeded(b.id, 43) < 0.45;
+    const r = gabled ? A : Math.max(0, A - B);
+    const y = lid - e * slope;
+    const q = [V(L, -A, y, -B), V(L, A, y, -B), V(L, A, y, B), V(L, -A, y, B)];
+    const [r0, r1] = [V(L, -r, top, 0), V(L, r, top, 0)];
+    S.quad(cover, q[0], q[1], r1, r0);
+    S.quad(cover, q[2], q[3], r0, r1);
+    if (gabled) {
+      const w = [V(L, -L.a, lid, -L.b), V(L, L.a, lid, -L.b), V(L, L.a, lid, L.b), V(L, -L.a, lid, L.b)];
+      const t = lid + L.b * (h / B);
+      S.tri(R.wall, w[1], w[2], V(L, L.a, t, 0));
+      S.tri(R.wall, w[3], w[0], V(L, -L.a, t, 0));
+    } else {
+      S.tri(cover, q[1], q[2], r1);
+      S.tri(cover, q[3], q[0], r0);
+    }
+    /* its underside, which a quad under the eaves sees */
+    S.quad('ewShade', q[3], q[2], q[1], q[0]);
+    const n = Math.max(1, Math.round(h / 0.8));
+    for (let i = 0; i < n; i += 1) {
+      const k = 1 - (i + 0.5) / n;
+      const w = gabled ? L.a : Math.min(L.a, r + (A - r) * k);
+      const p = [[-w, -L.b * k], [w, -L.b * k], [w, L.b * k], [-w, L.b * k]].map(([x, z]) => {
+        const v = V(L, x, 0, z);
+        return [v[0], -v[2]];
+      });
+      for (const [x0, y0, x1, y1] of boxesOf(p, [], Math.max(step, 0.9))) {
+        I.hidden(x0, lid + (h * i) / n, -y1, x1, lid + (h * (i + 1)) / n, -y0, 'wall', 'roof');
+      }
+    }
+    return;
+  }
+  /* in from every wall, along the middle of each corner */
+  const d = Math.min(3.2, (L ? L.b : 3) * 0.45);
+  const p = b.p;
+  const inner = p.map((v, i) => {
+    const a = p[(i + p.length - 1) % p.length];
+    const c = p[(i + 1) % p.length];
+    const la = Math.hypot(v[0] - a[0], v[1] - a[1]) || 1;
+    const lc = Math.hypot(c[0] - v[0], c[1] - v[1]) || 1;
+    const na = [-(v[1] - a[1]) / la, (v[0] - a[0]) / la];
+    const nc = [-(c[1] - v[1]) / lc, (c[0] - v[0]) / lc];
+    const m = [na[0] + nc[0], na[1] + nc[1]];
+    const k = d / Math.max(0.7, (m[0] * m[0] + m[1] * m[1]) / 2);
+    return [v[0] + m[0] * k, v[1] + m[1] * k];
+  });
+  if (areaOf(inner) < b.area * 0.12 || inner.some((v) => !within(p, ...v))) {
+    ring(p, lid, cover);
+    return;
+  }
+  const h = d * slope;
+  p.forEach((v, i) => {
+    const j = (i + 1) % p.length;
+    S.quad(cover, [v[0], lid, -v[1]], [p[j][0], lid, -p[j][1]], [inner[j][0], lid + h, -inner[j][1]], [inner[i][0], lid + h, -inner[i][1]]);
+  });
+  ring(inner, lid + h, cover);
+  for (const [x0, y0, x1, y1] of boxesOf(inner, [], Math.max(step, 0.6))) {
+    I.hidden(x0, lid, -y1, x1, lid + h, -y0, 'wall', 'roof');
+  }
+}
+
+/* A date palm: a leaning trunk and a burst of drooping fronds. */
+function palm(S, I, x, z, h, r) {
+  const a0 = r.range(0, 6.28);
+  const t = [x + Math.cos(a0) * h * 0.08, h, z + Math.sin(a0) * h * 0.08];
+  I.cyl('ewBark', [x, -0.1, z], t, 0.26, 7, 0.17);
+  I.cap('ewBark', [x, 0, z], t, 0.22, { kind: 'tree', name: 'trunk', draw: false });
+  const n = 13;
+  for (let k = 0; k < n; k += 1) {
+    const a = a0 + (k * 6.2832) / n + r.range(-0.15, 0.15);
+    const up = k % 2 ? 0.95 : 0.35;
+    const l = h * 0.2 + 1.5;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const at = (o, y, w) => [t[0] + c * o - s * w, t[1] + y, t[2] + s * o + c * w];
+    const m = k % 3 ? 'ewLeafDeep' : 'ewLeaf';
+    const [p, q, e] = [at(0.1, 0, 0), l * 0.5, l];
+    const [ml, mr, end] = [at(q, up, 0.42), at(q, up, -0.42), at(e, up - 1.5, 0)];
+    for (const f of [[p, ml, mr], [ml, end, mr]]) {
+      S.tri(m, ...f);
+      S.tri(m, f[0], f[2], f[1]);
+    }
+  }
+  I.P.cap('ewLeaf', [t[0], t[1] - 0.1, t[2]], [t[0], t[1] + 0.3, t[2]], 1.1, { draw: false, kind: 'canopy', name: 'crown' });
+}
+
 /* A street tree: a mottled trunk that forks, and a full crown of many
  * lumps shaded as one round mass. */
 function plane(I, x, z, h, r) {
@@ -246,7 +453,30 @@ function lamp(S, I, x, z) {
 
 /* Which side of a building looks at a street: the first thing out from its
  * middle is road, within `reach`. Returns 'street', 'party' or 'back'. */
-function facing(b, i, all, road) {
+const CELL = 24;
+const cellAt = (x, y) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+/* What stands in each 24 m of a live place, so a wall asks its own streets
+ * and not the town. */
+function gridOf(list, boxOf) {
+  const g = new Map();
+  for (const o of list) {
+    const [x0, y0, x1, y1] = boxOf(o);
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i += 1) {
+      for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j += 1) {
+        const k = `${i},${j}`;
+        if (!g.has(k)) {
+          g.set(k, []);
+        }
+        g.get(k).push(o);
+      }
+    }
+  }
+  return (x, y) => g.get(cellAt(x, y)) || NOBODY;
+}
+const NOBODY = [];
+const boxOfRing = (p) => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))];
+
+function facing(b, i, near, roads, steps) {
   const p = b.p[i];
   const q = b.p[(i + 1) % b.p.length];
   const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -256,10 +486,10 @@ function facing(b, i, all, road) {
   let street = 0;
   for (const t of [0.2, 0.5, 0.8]) {
     const m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-    for (const d of [0.4, 1.2, 2.2, 3.2, 4.5, 6, 7.5, 9]) {
+    for (const d of steps) {
       const x = m[0] + n[0] * d;
       const y = m[1] + n[1] * d;
-      const hit = all.find((o) => o !== b && x > o.box[0] && x < o.box[2] && y > o.box[1] && y < o.box[3] && within(o.p, x, y));
+      const hit = near(x, y).find((o) => o !== b && x > o.box[0] && x < o.box[2] && y > o.box[1] && y < o.box[3] && within(o.p, x, y));
       if (hit) {
         if (d < 2.5) {
           party += 1;
@@ -267,7 +497,7 @@ function facing(b, i, all, road) {
         }
         break;
       }
-      if (road.some((a) => inArea(a, x, y))) {
+      if (roads(x, y).some((a) => inArea(a, x, y))) {
         street += 1;
         break;
       }
@@ -285,10 +515,13 @@ function facing(b, i, all, road) {
 export function layout(place, looks, only = null) {
   const I = new Pole();
   const S = new Sheet();
-  const solids = solidsOf(I);
+  const rough = place.rough ?? 1;
+  const solids = solidsOf(I, place.live ? 0.8 * rough : 0.42);
+  const book = place.live ? bookFor(place) : westEnd;
+  const palms = place.live && ['desert', 'tropic'].includes(regionOf(place.at));
   const all = place.buildings.map((b) => {
     const area = Math.abs(areaOf(b.p));
-    const R = looks[b.id] ?? westEnd(b, area);
+    const R = looks[b.id] ?? book(b, area);
     const xs = b.p.map((p) => p[0]);
     const ys = b.p.map((p) => p[1]);
     return {
@@ -296,8 +529,12 @@ export function layout(place, looks, only = null) {
       box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
     };
   });
+  const near = place.live ? gridOf(all, (o) => o.box) : () => all;
+  const roads = place.live ? gridOf(place.road, (a) => boxOfRing(a[0])) : () => place.road;
+  const steps = place.live ? [0.4, 1.2, 2.2, 3.2, 4.5, 6, 7.5, 9, 11, 13.5, 16] : [0.4, 1.2, 2.2, 3.2, 4.5, 6, 7.5, 9];
   for (const b of all) {
     const { R, H } = b;
+    const step = !place.live ? STEP : (b.far ? 1.2 : 0.5) * rough;
     const cx = (b.box[0] + b.box[2]) / 2;
     const cz = -(b.box[1] + b.box[3]) / 2;
     if (only && !only(cx, cz)) {
@@ -307,21 +544,47 @@ export function layout(place, looks, only = null) {
     const layers = [];
     b.p.forEach((p, i) => {
       const q = b.p[(i + 1) % b.p.length];
-      const f = facing(b, i, all, place.road);
+      const f = facing(b, i, near, roads, steps);
       if (f.len < 0.4) {
         return;
       }
       const W = new Wall(S, [p[0], -p[1]], [q[0], -q[1]]);
       S.near = nearName((p[0] + q[0]) / 2, -(p[1] + q[1]) / 2);
       if (f.kind === 'party') {
-        if (f.nb < H - 0.05) {
+        if (place.live && f.nb < H - 3) {
+          /* what stands clear of a lower neighbour has its windows too */
+          let from = 0;
+          let k = 0;
+          while (k < R.floors.length - 1 && from + 0.5 < f.nb) {
+            from += R.floors[k].h;
+            k += 1;
+          }
+          const r = plain(R, place.live);
+          W.rect(R.wall, 0, f.len, Math.max(0, f.nb - 0.4), from);
+          const up = { ...r, from, floors: r.floors.slice(k), parapet: null };
+          S.lod = 'ff';
+          S.keep = b.far;
+          front(W, up, NONE);
+          S.lod = b.far ? '' : 'mm';
+          S.keep = false;
+          if (!b.far) {
+            front(W, up, NONE);
+          }
+          S.lod = '';
+        } else if (f.nb < H - 0.05) {
           W.rect(R.wall, 0, f.len, Math.max(0, f.nb - 0.4), H);
         }
         W.block(R.trim, 0, f.len, H, H + 0.3, -0.3, 0);
         solids.box(W, 0, f.len, H - 0.32, H + 0.3, -0.3, 0);
         return;
       }
-      let r = f.kind === 'street' ? { ...R, ...(R.faces?.[f.dir] ?? {}) } : plain(R);
+      let r = f.kind === 'street' ? { ...R, ...(R.faces?.[f.dir] ?? {}) } : plain(R, place.live);
+      if (f.kind === 'street' && R.porch) {
+        r = { ...r, verandah: f.len > 4.5 ? { ...R.porch } : null };
+      }
+      if (f.kind === 'street' && r.sign && f.len < 4) {
+        r = { ...r, sign: null };
+      }
       if (f.kind === 'street' && R.faces && !R.faces[f.dir]) {
         r = { ...r, gables: [], verandah: null };
       }
@@ -336,7 +599,13 @@ export function layout(place, looks, only = null) {
         r.gables = (r.gables ?? []).filter((g) => (g.w ?? 4) < f.len + 0.4);
       }
       S.lod = 'ff';
-      front(W, r, NONE);
+      S.keep = Boolean(b.far);
+      front(W, r, b.far && rough === 1 ? solids : NONE);
+      S.keep = false;
+      if (b.far) {
+        S.lod = '';
+        return;
+      }
       S.lod = 'mm';
       const cutsHere = front(W, r, solids);
       S.lod = '';
@@ -368,11 +637,15 @@ export function layout(place, looks, only = null) {
     const ys = [...new Set([0, H - 0.3, ...layers.flatMap((l) => [l.y0, Math.min(l.y1, H - 0.3)])])].sort((x, y) => x - y);
     for (let k = 0; k + 1 < ys.length; k += 1) {
       const cuts = layers.filter((l) => l.y0 < ys[k + 1] - 0.01 && l.y1 > ys[k] + 0.01).map((l) => l.r);
-      for (const [x0, y0, x1, y1] of boxesOf(b.p, cuts)) {
+      for (const [x0, y0, x1, y1] of boxesOf(b.p, cuts, step)) {
         I.hidden(x0, k ? ys[k] : -0.5, -y1, x1, ys[k + 1], -y0, 'wall', b.id);
       }
     }
-    roof(S, I, b, R, H);
+    if (place.live) {
+      anyRoof(S, I, b, R, H, step);
+    } else {
+      roof(S, I, b, R, H);
+    }
     if (R.drum) {
       const c = b.p[R.drum.corner];
       const x = c[0] + R.drum.r * 0.95;
@@ -391,7 +664,9 @@ export function layout(place, looks, only = null) {
   for (const [x, y] of place.trees) {
     /* its size is drawn from the run of numbers either way */
     const size = clear(x, y) ? r.range(6.5, 10.5) : 0;
-    if (size && (!only || only(x, -y))) {
+    if (size && palms) {
+      palm(S, I, x, -y, size, r);
+    } else if (size && (!only || only(x, -y))) {
       plane(I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r);
     }
   }

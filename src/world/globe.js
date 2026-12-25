@@ -434,7 +434,7 @@ export class Globe {
     this.lat += (this.want.lat - this.lat) * k;
     this.far += (this.want.far - this.far) * k;
     /* the clouds melt as the eye comes down, so they are never in the way */
-    this.uCloud.value = Math.max(0, Math.min(1, (this.far - 1.9) / 0.5));
+    this.uCloud.value = Math.max(0, Math.min(1, (this.far - 2.1) / 0.15));
     this.clouds.visible = this.uCloud.value > 0;
     this.clouds.rotation.y = now * 0.0000035;
     /* near the ground the eye leans, so the peaks stand up */

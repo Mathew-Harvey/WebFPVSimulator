@@ -47,6 +47,7 @@
       .pin b { position: absolute; left: 0; bottom: 74px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: 900; padding: 3px 8px; background: var(--paper); border: 2.5px solid var(--ink); }
       .pin.small img, .pin.small b { display: none; }
       .pin.small i { left: -5px; top: -5px; width: 10px; height: 10px; border-width: 2.5px; }
+      .pin.pilot i { background: var(--mint); }
       .pin:not(.small) { z-index: 2; }
       .pin b { display: none; }
       .pin.on, .pin:hover, .pin:focus-visible { z-index: 5; outline: none; }
@@ -73,6 +74,7 @@
       #card { position: fixed; right: 30px; top: 50%; width: 360px; transform: translateY(-50%) rotate(-1.2deg); z-index: 10; padding: 12px; }
       #card[hidden] { display: none; }
       #card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border: 4px solid var(--ink); }
+      #card img[hidden] { display: none; }
       #card h2 { margin: 12px 0 2px; font-size: 26px; line-height: 1.05; }
       #card .where { margin: 0; font-weight: 800; color: #8a3550; }
       #card .note { margin: 8px 0 12px; font-size: 14.5px; line-height: 1.45; max-height: 7.3em; overflow: auto; }

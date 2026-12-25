@@ -25,6 +25,8 @@
 
 import { Globe } from './globe.js';
 import { homesOf, ISLAND } from './homes.js';
+import { ISLES, coastOf, pilotHomes } from './pilots.js';
+import { boardOrigin } from '../share/board.js';
 import { MAPS } from '../maps/registry.js';
 import { paintTitle, letterCanvas } from '../ui/lettering.js';
 
@@ -51,6 +53,7 @@ async function start() {
   for (let i = 0; i < 9; i += 1) {
     data.woods.push(Math.round((ISLAND.at[1] + Math.cos(i * 2.4) * 2) * 100), Math.round((ISLAND.at[0] + Math.sin(i * 2.4) * 1.5) * 100), 80);
   }
+  ISLES.forEach((at, k) => data.land.push(coastOf(at, k)));
   const sky = $('#sky');
   const globe = new Globe(sky, data);
   const homes = homesOf([...MAPS, ...(window.__moreMaps || [])]);
@@ -59,10 +62,10 @@ async function start() {
   /* THE PINS. The first of a crowd wears its picture and the rest are
    * dots until there is room for them. */
   const box = $('#pins');
-  const pins = homes.map((home, i) => {
+  const pinFor = (home, i) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'pin small';
+    b.className = home.pilot ? 'pin small pilot' : 'pin small';
     b.style.setProperty('--tilt', `${((i * 37) % 9) - 4}deg`);
     const img = document.createElement('img');
     img.alt = '';
@@ -74,15 +77,43 @@ async function start() {
     box.append(b);
     const pin = { home, b, at: { x: 0, y: 0, front: false }, small: true };
     return pin;
-  });
+  };
+  const pins = homes.map(pinFor);
   const order = [...pins];
+
+  /* PILOTS' OWN MAPS. The list is asked for once, the first time their
+   * islands are looked at from near or a name is searched for. */
+  let asked = null;
+  function askPilots() {
+    if (asked) {
+      return asked;
+    }
+    const board = boardOrigin();
+    const list = (kind) => fetch(`${board}/api/${kind}?plans=0`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    asked = Promise.all([list('maps'), list('tracks')]).then(([m, t]) => {
+      const more = pilotHomes({ maps: m.maps, tracks: t.tracks }, board).map(pinFor);
+      pins.push(...more);
+      order.push(...more);
+      dirty = true;
+    });
+    return asked;
+  }
   let chosen = null;
   let dirty = true;
   let touched = 0;
 
   function lay() {
     const kept = [];
+    /* a crowd of dots is only worth drawing from near */
+    const near = globe.far < 2.3;
+    if (near && !asked && ISLES.some(([lat, lon]) => Math.hypot(globe.want.lat - lat, ((((globe.want.lon - lon) % 360) + 540) % 360) - 180) < 24)) {
+      askPilots();
+    }
     for (const p of order) {
+      if (p.home.pilot && !near && p !== chosen) {
+        p.b.hidden = true;
+        continue;
+      }
       globe.onScreen(p.home.lat, p.home.lon, p.at);
       const seen = p.at.front && p.at.x > -40 && p.at.y > -20 && p.at.x < globe.w + 40 && p.at.y < globe.h + 80;
       if (p.b.hidden === seen) {
@@ -100,7 +131,7 @@ async function start() {
         /* its little picture, the first time there is room for it */
         const img = !small && $('img', p.b);
         if (img && !img.src) {
-          img.src = p.home.thumb || `assets/world/${p.home.id}.jpg`;
+          img.src = p.home.thumb || (p.home.pilot ? '' : `assets/world/${p.home.id}.jpg`);
         }
         p.b.classList.toggle('small', small);
       }
@@ -124,13 +155,13 @@ async function start() {
     pin.b.classList.add('on');
     const { home } = pin;
     const img = $('img', card);
-    img.hidden = !home.id;
+    img.hidden = !home.id || (home.pilot && !home.thumb);
     img.src = home.id ? home.thumb || `assets/thumbs/${home.id}.jpg` : '';
     card.hidden = false;
     letter($('h2', card), home.name, 30, '#e8a8b8', 320);
     $('.where', card).textContent = home.where;
     $('.note', card).textContent = home.note;
-    $('.fly', card).hidden = !home.id;
+    $('.fly', card).hidden = !home.id && !home.found;
     touched = performance.now();
     globe.go(home.lat, home.lon, Math.min(globe.want.far, 1.85));
   }
@@ -187,7 +218,11 @@ async function start() {
     g.globalAlpha = 1;
     if (t === 1 && !diving.gone) {
       diving.gone = true;
-      window.location.href = `./index.html?map=${encodeURIComponent(diving.home.id)}&fly=1`;
+      const { home } = diving;
+      const q = home.found
+        ? new URLSearchParams({ map: 'earth', at: `${home.lat.toFixed(5)},${home.lon.toFixed(5)}`, place: home.name, fly: '1' })
+        : new URLSearchParams({ ...(home.link || { map: home.id }), fly: '1' });
+      window.location.href = `./index.html?${q}`;
     }
   }
   /* Back from the game, the page can be the one that was left. */
@@ -296,13 +331,18 @@ async function start() {
   };
   const ours = () => {
     const q = ask.value.trim().toLowerCase();
-    return q ? pins.filter((p) => p.home.id && `${p.home.name} ${p.home.where}`.toLowerCase().includes(q)).slice(0, 8) : [];
+    return q ? pins.filter((p) => p.home.id && `${p.home.name} ${p.home.where} ${p.home.pilot ? p.home.note : ''}`.toLowerCase().includes(q)).slice(0, 8) : [];
   };
   const rowsOf = (list) => list.map((p) => row(p.home.name, p.home.where, () => {
     found.replaceChildren();
     pick(p);
   }));
-  ask.addEventListener('input', () => found.replaceChildren(...rowsOf(ours())));
+  ask.addEventListener('input', () => {
+    found.replaceChildren(...rowsOf(ours()));
+    if (!asked && ask.value.trim().length > 2) {
+      askPilots().then(() => ask.value && !diving && !chosen && found.replaceChildren(...rowsOf(ours())));
+    }
+  });
   let asking = 0;
   $('.find').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -320,7 +360,7 @@ async function start() {
         const [first, ...rest] = String(p.display_name).split(', ');
         return row(first, rest.slice(-3).join(', '), () => {
           found.replaceChildren();
-          stick({ lat: Number(p.lat), lon: Number(p.lon), name: first, where: rest.slice(-2).join(', ') });
+          stick({ lat: Number(p.lat), lon: Number(p.lon), name: first, where: rest.filter((w) => !/^[\d -]+$/.test(w)).slice(-2).join(', ') });
         });
       });
       found.replaceChildren(...mine, ...rows, ...(mine.length + rows.length ? [] : [say('Nothing by that name. Try the town as well.')]));
@@ -329,7 +369,7 @@ async function start() {
       found.replaceChildren(...mine, say('The search did not answer. Try again in a moment.'));
     }
   });
-  /* A place nobody has built yet: a pin of its own while it is looked at. */
+  /* A place that was looked for: a pin of its own, and it can be flown. */
   function stick(place) {
     if (spot) {
       spot.b.remove();
@@ -344,7 +384,7 @@ async function start() {
     name.textContent = place.name;
     b.append(document.createElement('i'), name);
     box.append(b);
-    spot = { home: { id: '', note: 'Nobody has flown here yet. This place is not built.', ...place }, b, at: {}, small: true };
+    spot = { home: { id: '', found: true, note: 'A real place, drawn as you arrive: its own streets and buildings, in our style.', ...place }, b, at: {}, small: true };
     const mine = spot;
     b.addEventListener('click', () => pick(mine));
     pins.push(spot);
@@ -377,7 +417,7 @@ async function start() {
   setInterval(() => globe.light(), 60000);
   /* the first look: the side of the world the pilot is on */
   globe.go(18, -new Date().getTimezoneOffset() / 4, globe.w < 760 ? 5 : 3.5);
-  window.__world = { globe, pins, pick, dive, stick };
+  window.__world = { globe, pins, askPilots, pick, dive, stick };
 }
 
 start();

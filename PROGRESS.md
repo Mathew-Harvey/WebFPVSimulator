@@ -79768,3 +79768,29 @@ What went wrong
 - Close up the globe is still a drawing of a coast and not a place: going from there to the ground anywhere is the next piece.
 
 Not done: a way to it from the title page, the languages, pilots' own maps on it, building a place nobody has built.
+
+### Any place on Earth, built when it is asked for
+
+- `src/maps/earth/live.js` fetches the one to four OpenFreeMap vector tiles under a point (6 to 404 KB each, no key), reads them with a reader of its own, and hands `plan.js` a place in the shape `fremantle.json` has. Find a town on the globe, press Fly here, and it opens as map `earth` with `?at=lat,lon&place=name`.
+- True: footprints, streets, water, green, and the heights somebody has mapped. Dealt by a seed: fronts, trees, lamps, parked cars. `src/maps/earth/books.js` is an art book per region (Japan, Britain, Europe, North America, Australia and New Zealand, the dry lands, the tropics) and one for tall buildings. Region borders are thick pencil.
+- New in the pen: shutters, balconies, signs with no words, hoardings, domes, roofs that lie the way the house lies, date palms, zebras where a path crosses a road.
+- Each preset has a cap on what a place may hold (`LIVE` in `index.js`), counted from the start outward, because a town can be any size. Counts, not a graphics card, at two or fewer cameras a place: Low, Shibuya 57 to 70 calls and 0.35 to 0.36 M triangles, midtown Manhattan 82 and 0.41 M; High, Shibuya 0.94 to 0.96 M, Montmartre 0.88 to 1.24 M, Manhattan 1.39 to 1.51 M, Dubrovnik 0.34 to 0.37 M. The town is 0.30 to 0.38 M on Low and 1.0 to 1.37 M on High, so Manhattan is over on both and is owed work.
+- The map credit is on screen for as long as a real place is flown, High Street included, which had been owed.
+- LATENCY: none on any other map. On a live place everything is fetched and built behind the loading screen and nothing in flight.
+- A bug report no longer carries `?at=` and `?place=`: the address may be the pilot's own street.
+
+### Pilots' maps on the globe, and houses by state
+
+The owner, 02:44Z: "put pilot tracks in basically the same state as they are in, the internet weill tell you their state". 02:46Z: "if we collection location data on the author, then locate their map at an appropiote place that fits close to the authors location. ensure the tracks and such don't class with the auto generated maps".
+
+- Read as: the real pilots' houses go to their state. Joshua Bardwell's is in the middle of Tennessee (his company is registered there) and Thomas More's shop in the middle of Ontario (he says so in a podcast). No public source was found for Nick Burns or Heads, and none was dug for past a search, so theirs and the goats stay on Pilot Island until the owner says.
+- We hold NO location for authors. The board's `tracks` and `maps` have a name and an author and nothing else, and its countries are totals a day that are nobody's. So none is guessed. All 320 published maps and tracks stand on the Pilot Islands (`src/world/pilots.js`), made up land in open sea, which is also why they cannot clash with a generated place. A pilot choosing a place for their own map is the next step and needs a board change.
+- `check:world-globe` holds that no island is on real land, that a map with no place picked is on one even if a country came with it, and that a new map moves nobody.
+
+What went wrong
+- Flat roofs were strips and the pen drew every seam as speckle. They are cut as triangles now.
+- The first towers were twelve metres to a window and Montmartre's basilica was a grain silo.
+- The picture on a found place's card was a broken image.
+- Paris went past the world's limit on solids. A place too tight now gets rougher solids until it fits, so a slanted wall there can be solid up to a metre from where it is drawn.
+
+Not done: hills (every place is flat), flying on past the edge of a live place, courtyards, bridges, water you splash in, multiplayer in a live place, a real landmark drawn as itself.

@@ -7609,8 +7609,27 @@ async function sceneLessonTouch(name) {
   }
 }
 
+/* A banner is lines, each a sentence of its own. Said whole, the pattern
+ * "Hold {0}" took the line under it and left both half in English: the
+ * words a pilot sees getting out to film a race. The gate is enough for it. */
+async function sceneWords() {
+  console.log('words: a banner of two lines, in another language');
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?edition=steam&lang=zh-Hans' });
+  const { ev, until } = asks(page);
+  try {
+    await until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+    const said = await ev("const u = window.__ui; u.setBanner('Hold W to take off\\nChase the cars, or pause and pick Race it yourself.'); const out = [u.banner.textContent, u.announcer.textContent]; u.setBanner(''); return out;");
+    for (const [where, text] of [['banner', said[0]], ['screen reader\'s line', said[1]]]) {
+      check(`both lines of the ${where} are said, each its own`, text.split('\n').length === 2 && !/take off|Chase|pause/.test(text) && /W/.test(text), JSON.stringify(text));
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   if (wanted('pattern')) await scenePattern();
+  if (wanted('words')) await sceneWords();
   for (const [map, card, verb] of [['dhsteps', 'mg-dhsteps', 'Ride'], ['surf', 'mg-surf', 'Surf'], ['drhoshi', 'mg-drive', 'Drive'], ['gtring', 'mg-gtring', 'Race']]) {
     if ([wanted('hands'), picked(`hands-${map}`)].some(Boolean)) {
       await sceneHands(map, card, verb);

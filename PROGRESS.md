@@ -87735,3 +87735,11 @@ pedals are not drawn, so a player on glass had no way past it that the screen sh
 now, and it says Skip in its corner, as the surfing lesson does. Keys and pads are as before.
 Checks: minigames-check drivecircuit all passed, with a line for it; seen at 844x390. Latency: none, one listener on a
 card that is up before the start.
+
+## 2026-12-25, a two line banner in another language
+
+Getting out to film a race in Chinese (or any Steam language) showed "Hold W to take off" and "Chase the cars, or pause
+and pick Race it yourself" half in English: the banner is one string of two lines, and the pattern "Hold {0}" took the
+second line into its hole. The banner and the screen reader's line are now said line by line (src/ui/ui.js).
+Checks: minigames-check words (new, both lines fail on the old code), lint:i18n ok. Latency: none, the words are built
+once when the banner changes.

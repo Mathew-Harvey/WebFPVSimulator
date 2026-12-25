@@ -85489,3 +85489,35 @@ timed on a GPU.
 Looked at on Low, 24 pictures of a first wave at Niho Nui by hands that have never surfed: nothing to mend.
 
 Checks: minigames-check surf, all passed, with the new one. Latency: none, it is all after the heat.
+
+## 2026-12-25 Surf, round six: the ski comes for you, a fall is seen by whoever is filming it, and rivals as good at every spot
+
+- **Nobody came for you.** After the ride of your life, or a fall, there was the sea and a card. The ski comes in now
+  (`fetch` in surfers.js): from forty metres off, round in an arc of spray, and off the gas beside you, 3.7 m away at the
+  nearest. After a fall it starts while the water still has you, or it was not there before the picture went. It is the
+  ski that tows, so it is one draw that was there already, and its engine drops as it gets to you.
+- **Whoever a quad was filming was gone when they fell.** The surfer was drawn where the sum has them, in under the
+  foam. Anybody but the pilot is drawn walked out to the outside of it now, as the film at the end of a heat has had
+  since this morning, and the camera's frame and its marks go by where they are drawn. From straight in front of all nine
+  spots they are clear of the water for 65% of a fall that is not under the flat, where the sum has them for 55%, and that
+  does not count the foam standing out from it, which is what hid them. The rest is a lip in the way.
+- **Rivals as good at one spot as at the next.** What a rival's skill comes to was one line for all nine, and at Cannon
+  Reef one ridden wave in three was worth next to nothing. `COMES_TO` in surfheat.js is a line for each spot, from sixty
+  waves each. Beside a player worth 3, 5 and 7 a heat is won 47, 77 and 62 times in a hundred over 81 heats each, and
+  the last wave decides 47 to 65 in a hundred. `RIVALS` went from 0.77, 0.91, 1.04 to 0.79, 0.96, 1.12, for with better
+  waves from them the old ones lost more than they should. The check read its own copy of that; it reads the game's now.
+- The achievement card lay over the end of what is said about a crash, on a screen between 1210 and 1500 wide
+  (src/ui/minitoast.js, every mini game's). It is as wide as the card it is under there.
+- Giant, a heat of it watched at all nine spots: nothing to mend.
+
+What went wrong: `COMES` was taken already in surfers.js and no ride began till it was renamed. The first walk out took
+somebody a metre and a half in one picture when the wall in front of them went from nothing to ten metres, so it is no
+faster than 24 m/s. And the new check of it said 35% at first, because it counted seconds spent under the flat, where
+there is nothing to be in front of, and looked from inside the wave.
+
+Checks: check:surf 158 of 158 with three new ones (the ski, somebody else's fall, rivals at each of the nine),
+check:surfsound, minigames-check surf and surffilm, ride-monkey seeds 41 and 42, lints frame, preload, boot, i18n.
+Latency: nothing while riding. After a wave, three heights of the sea a frame and a few drops of spray. For somebody else
+falling near the lens: what was worked out every frame is every other frame, and the way out is looked for four steps at
+a time in it, about even (a height is 1.1 thousandths of a millisecond in node); one falling far off costs less than it
+did. Not timed on a GPU.

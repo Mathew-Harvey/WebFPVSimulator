@@ -85423,3 +85423,10 @@ Words for drift's long straight, GT's eight new rival lines, and one Russian sur
 Left: a course's corner names stay as they are, like proper names. The film HUD's top left crowds on an upright phone, which the game asks to be turned.
 
 Checked: the walks again after the mends; lint:i18n (7472 strings), lint:preload, minigames-check fit, menu, overpause, driftbots passed; lint:shell the same 7 as before. Not flown. Latency: none (words, CSS, and one string now put in its language where the name changes, never per frame).
+
+## 2026-12-25: list five, the lists and achievements on a phone
+
+- The achievements counts read "0 45" in German, "45 0" in Korean and "450" in Chinese: "{0} of {1}" is also a trick's "so much about an axis", and was translated for that. Counts have their own line now.
+- The Leaderboard and achievements pages on an upright phone otherwise held, and Back returns to the track page with its button lit.
+
+Checked: GT's track page walked into both pages on 390x844; achievements again in German after the mend; lint:i18n (7480 strings). Latency: none.

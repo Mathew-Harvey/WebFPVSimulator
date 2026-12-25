@@ -132,6 +132,10 @@ const COMES = 0.7;
 const ENOUGH = 0.55;
 const THROWN = 0.7;
 const SLIPS = 0.12;
+/* swung from side to side: how far round it has to be to be swung back, and how
+ * far round each is, rad */
+const SWINGS = 0.2;
+const SWAY = 0.62;
 /* when it is brought home: how near the edge of the road is the edge, m, how
  * long that takes, s, and what more of the road it wants for how fast the road
  * is going by sideways and for how far round it is; how soon the road goes the
@@ -231,6 +235,7 @@ export class Help {
     this.ready = true;
     this.deep = 0;
     this.home = false;
+    this.sways = false;
     this.spent = false;
     this.lent = 0;
     /* what the car was last given, for the page and the checks */
@@ -408,8 +413,20 @@ export class Help {
       this.loose = 0;
       this.home = false;
     }
+    /* AND PRESSED THE OTHER WAY OUT OF ONE, with the gas down, it goes over: the
+     * weight coming back throws it, and there is no lever in it. Left and right
+     * and left again is how a straight is driven sideways. */
+    if (this.flung && way === -this.flung && size > 0.4 && I.throttle > 0.3 && v > 9 && along > v * 0.6 && (!bend || bend === way) && -car.slip * this.flung > SWINGS && this.till(way, v) > TILL) {
+      this.flung = way;
+      this.flungT = 0;
+      this.loose = 0;
+      this.lent = 0;
+      this.home = false;
+      this.sways = true;
+    }
     const dir = this.flung;
     if (!dir) {
+      this.sways = false;
       return false;
     }
     /* what is left of the road on that side, and how fast it is being used up:
@@ -434,8 +451,12 @@ export class Help {
       this.home = true;
       this.lent = 0;
     }
-    let want = FLING * clamp(0.4 + 0.6 * size, 0, 1);
+    let want = (this.sways ? SWAY : FLING) * clamp(0.4 + 0.6 * size, 0, 1);
     let come = 2.8;
+    if (this.sways) {
+      /* less of it as the road runs out on the side it is going to */
+      want *= clamp((left - Math.max(0, u) * (0.8 + v * 0.01)) / 2.6, 0.25, 1);
+    }
     if (this.home) {
       /* brought back across, and only then let go of */
       want = -clamp(u * 0.135 - left * 0.01 - round * 0.02, -0.1, OVER);
@@ -447,7 +468,7 @@ export class Help {
     }
     const rate = (dir * car.held) / Math.max(v, 4) + clamp(want - a, -0.6, 0.6) * come;
     const held = clamp(0.16 + (rate - dir * car.yawRate) * 0.66 + (want - a) * 1.1, -1, 1);
-    const coming = !this.home && a < want * COMES && this.flungT < THROWN;
+    const coming = !this.home && !this.sways && a < want * COMES && this.flungT < THROWN;
     out.steer = dir * held;
     /* what it may turn in by, m/s2, to be at the edge by and by */
     const need = round + (2 * (left - u * SHARED)) / (SHARED * SHARED);

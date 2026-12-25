@@ -50,7 +50,7 @@ import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { FREE } from '../../maps/tracks.js';
 import { locked, offer, slip } from '../../share/steamlock.js';
 import {
-  Race, LEVELS, LEVELS_WERE, slotIn, stepFor, wallsOf,
+  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
@@ -1175,6 +1175,7 @@ export class GtGame {
     this.finer();
     this.knocks.brace([this.me, ...field]);
     this.fx.loose.walls = circuit().touch ? null : wallsOf();
+    this.fx.loose.eye = this.cam;
     this.rail = circuit().touch ? null : wallsOf();
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     const lap = speedsFor(m.spec, 1).time;
@@ -1335,8 +1336,11 @@ export class GtGame {
         this.menu(ch);
       }
       if (this.reel) {
-        if (this.still) {
-          this.still.snapped();
+        /* a picture being taken for the manga page. Not `still`: that is how
+         * long the car has stood, and a race that ended with it stood still
+         * called a number on every frame and froze */
+        if (this.shooting) {
+          this.shooting.snapped();
         } else {
           this.playReel(paused ? 0 : dt);
         }
@@ -3580,16 +3584,21 @@ export class GtGame {
         H.tell(`Most to find: ${q.name}, ${q.s.toFixed(1)} s${q.do ? `. ${ADVICE[q.do]}` : ''}`, 4200);
       }
     }
+    /* An arrow is for whoever is there and not to be seen: in the picture
+     * already, it was one more thing in front of them. From the seat that is
+     * until its tail is by the driver's shoulder, and from behind the car,
+     * where it is all in the picture alongside, until it is well back. */
     let l = false;
     let r = false;
     const L = this.R.length;
+    const seen = this.prefs.cam === 'chase' || this.prefs.cam === 'far' ? -3 : 2.6;
     R.cars.forEach((q, i) => {
       H.spot(i, q.x, q.z);
       if (q !== c) {
         let g = q.s - c.s;
         g -= Math.round(g / L) * L;
         const d = q.d - c.d;
-        if (Math.abs(g) < 5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 0.8 && c.speed > 4) {
+        if (g < seen && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 0.8 && c.speed > 4) {
           l = l || d < 0;
           r = r || d > 0;
         }
@@ -3650,6 +3659,15 @@ export class GtGame {
     /* where there is not the height for everybody, the ones round the player */
     const from = clamp(list.indexOf(c) - (H.shown >> 1), 0, list.length - H.shown);
     H.flag('cut', H.tower, 'is-cut', from > 0);
+    /* The gaps are timed at a place on the road, and two who have changed
+     * places since the last of those are the other way about by it: whoever is
+     * further up the list is never shown as nearer. */
+    const rows = [];
+    for (let i = 0; i < H.shown; i += 1) {
+      const q = list[i ? from + i : 0];
+      rows.push(q === c || q.done || Math.trunc((q.dist - c.dist) / L) || R.phase === 'grid' ? 0 : R.gapOf(c, q));
+    }
+    inOrder(rows, Math.max(0, list.indexOf(c) - from));
     for (let i = 0; i < H.shown; i += 1) {
       const n = i ? from + i : 0;
       const q = list[n];
@@ -3658,7 +3676,7 @@ export class GtGame {
         gap = signed(q.time + q.penalty - c.time - c.penalty, 1);
       } else if (q !== c && R.phase !== 'grid') {
         const laps = Math.trunc((q.dist - c.dist) / L);
-        gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(R.gapOf(c, q), 1);
+        gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(q.done ? R.gapOf(c, q) : rows[i], 1);
       }
       H.row(i, n + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
     }

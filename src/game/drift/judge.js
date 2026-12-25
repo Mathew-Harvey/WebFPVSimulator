@@ -51,6 +51,7 @@ const SPUN = 1.95;
 /* The angle that is all of the marks for angle, rad: about 48 degrees. */
 const FULL = 0.84;
 const MOST_X = 8;
+const FREE_X = 4;
 /* A hit this hard, m/s, ends a slide; under it, it is a rub. */
 const HARD = 2.6;
 /* How near a wall, m, a tail is for it to be called. */
@@ -193,8 +194,13 @@ export class Judge {
         /* over the other way without straightening up between */
         this.side = side;
         this.links += 1;
-        this.up(1);
-        this.say('link', { n: this.links });
+        /* down a straight it is for the fun of it, and paid for up to a point:
+         * a long one was worth more than all the bends of its lap */
+        const free = !this.cornerAt(on.s);
+        if (!free || this.x < FREE_X) {
+          this.up(1);
+        }
+        this.say('link', { n: this.links, free });
       }
       this.under = 0;
       this.slideMs += ms;

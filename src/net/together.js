@@ -5090,8 +5090,8 @@ export function createTogether(shell) {
         pic ? h('div.vpic', { style: { backgroundImage: `url("${pic}")` } }) : null,
         h('div.vwords', null, h('b', { text: v.mapName }),
           h('span', {
-            text: missing ? `${steam ? 'That one is in webFPV on Steam.' : 'Your copy does not have that one.'} You keep flying here with whoever else stays.`
-              : `${who} is taking the room there. Stay and you keep flying here with whoever else stays.`,
+            text: missing ? `${steam ? 'That one is in webFPV on Steam.' : 'Your copy does not have that one.'} You carry on here with whoever else stays.`
+              : `${who} is taking the room there. Stay and you carry on here with whoever else stays.`,
           }))),
       by === 'pad' ? null : h('div.btnrow', null,
         missing && !steam ? null : btn(keys ? `${goes}  (Y)` : goes, 'mint', () => answerVote(true), { 'data-k': 'vote-go' }),

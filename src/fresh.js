@@ -274,6 +274,7 @@
     'src/game/surfjudge.js',
     'src/game/surflesson.js',
     'src/game/surfmodel.js',
+    'src/game/surfpage.js',
     'src/game/surfsound.js',
     'src/game/track.js',
     'src/game/trackdoc.js',

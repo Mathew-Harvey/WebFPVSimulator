@@ -478,8 +478,11 @@ export const HANDS = {
   lat: 9.6, bank: 0.9, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,
 };
 
-/* how much of its pace one that waits gives up (waitFor) */
-const WAIT = 0.3;
+/* How much of its pace one that waits gives up (waitFor), by level; how far
+ * back somebody has to be before it does, m, and over how much more. */
+const WAIT = [0.2, 0.1, 0];
+const FROM = [12, 28, 1e9];
+const OVER = 24;
 
 /* Behind another car: how far ahead it looks at what it is gaining, seconds,
  * how hard it gives way, and how much faster than on its own it drives, near
@@ -500,7 +503,7 @@ export class DriftBot {
     /* what a rival makes of the other car (./wits.js); the help has none */
     this.wits = null;
     this.mind = {
-      want: 0, pace: 0, gain: 0, d: 0, shy: 0, short: 0,
+      want: 0, pace: 0, gain: 0, d: 0, shy: 0, short: 0, loose: 0,
     };
     this.on = { i: -1, s: 0, d: 0 };
     this.p = {};
@@ -512,11 +515,14 @@ export class DriftBot {
    * A ROOKIE WAITS for whoever is behind them, a Pro a little and a Legend for
    * nobody: `gap` is how far back the chaser is, m. Without it a chase was over
    * at the first bend for anybody who took it slower than the car ahead, and
-   * the rest of the road was driven at the back of nothing.
+   * the rest of the road was driven at the back of nothing. And no more than
+   * that: it gave up a third of its pace within eleven metres once, which is a
+   * rope, and was seen to be one. It looks back now and then, and not at a
+   * tape: what it does about it comes on over a second or two.
    */
   waitFor(gap, skill) {
-    const from = [3, 9, 1e9][skill];
-    this.wait = clamp((gap - from) / 8, 0, 1);
+    const to = WAIT[skill] * clamp((gap - FROM[skill]) / OVER, 0, 1);
+    this.wait += clamp(to - this.wait, -0.0004, 0.0004);
   }
 
   reset() {
@@ -582,7 +588,7 @@ export class DriftBot {
     if (car.spec.poise) {
       pace *= 1 - (1 - car.spec.poise) * (S.pace > 0.9 ? 1 : (S.pace > 0.85 ? 0.5 : 0));
     }
-    pace *= 1 - WAIT * this.wait;
+    pace *= 1 - this.wait;
     /* 1 with a car close ahead and too near it: no gas for the line's sake */
     let shy = 0;
     let d = plan.place[i0] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander + this.aside;
@@ -594,6 +600,7 @@ export class DriftBot {
       m.gain = gain;
       m.d = d;
       m.shy = 0;
+      m.loose = 0;
       m.short = -Math.min(0, (car.x - o.x) * o.hx + (car.z - o.z) * o.hz);
       if (lead) {
         this.chase = this.wits.chase(dt, car, on, lead, m, plan);
@@ -646,7 +653,7 @@ export class DriftBot {
       }
       this.chase = gap;
     }
-    const half = C.half - 1.2;
+    const half = C.half - 1.2 + (this.wits ? this.mind.loose : 0);
     d = clamp(d, -half, half);
 
     /*
@@ -765,7 +772,7 @@ export class DriftBot {
     input.brake = this.hold ? 1 : brake;
 
     if (this.wits) {
-      this.wits.hands(input, v);
+      this.wits.hands(input, v, car, on, o);
     }
     const p = o;
     /* against something, or facing the wrong way at a standstill */

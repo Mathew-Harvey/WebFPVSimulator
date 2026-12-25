@@ -25,6 +25,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { at, find, room, wrapS } from '../src/game/drift/course.js';
@@ -577,6 +578,19 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
   const home = at0(0.05, 10);
   say(still.all === 0 && go.thumps === 1 && home.thumps === 1 && home.all === 0 && go.all > 0 && deep.all > go.all * 2 && purr.all > deep.all && round > purr.all * 2,
     `a pad says what changes: still ${still.all}, a slide ${go.all.toFixed(2)}, a deep one ${deep.all.toFixed(2)}, over the paint ${purr.all.toFixed(2)}, on its way round ${round.toFixed(2)}`);
+}
+
+/* THE PEN LEAVES SMOKE ALONE on every map there is one, and it finds its place
+ * in the pen's own words (src/car/veil.js): were they changed, every puff on
+ * the station, the dock and a player's own map would have a hard ring round it
+ * again, and nothing would say so. */
+{
+  const text = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  const veil = text('car/veil.js');
+  const word = (n) => (veil.match(new RegExp(`const ${n} = '(.*)';`)) || [])[1] || 'no such word';
+  const missing = [['PLAIN', 'maps/city/vendored/core/post.js'], ['COL', 'maps/city/vendored/core/post.js'], ['CENTRE', 'render/comic.js'], ['SHADE', 'render/comic.js'], ['SHADED', 'render/shade.js'], ['TRACK', 'render/post.js']]
+    .filter(([n, p]) => !text(p).includes(word(n)));
+  say(missing.length === 0, `smoke finds its place in every map's pen${missing.length ? `: not ${missing.map((m) => m.join(' in ')).join(', ')}` : ''}`);
 }
 console.log(`\n${run - bad} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

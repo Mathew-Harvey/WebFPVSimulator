@@ -65,6 +65,9 @@ const CSS = `
 .mp-bar > i { display: block; height: 100%; background: var(--mint, #7fd3b4); }
 .mp-tab:focus, .mp-back:focus { outline: 5px solid var(--sakura, #f39ab8); outline-offset: 2px; }
 @media (max-width: 700px) { .mp-grid { grid-template-columns: 1fr; } .mp-head { flex-wrap: wrap; } }
+/* an upright phone: Back beside the title and smaller tabs, so more of the
+   list is on the screen */
+@media (max-width: 480px) { .mp-wrap { padding: 9px; } .mp-head { align-items: center; gap: 8px; padding: 10px 12px; } .mp-title { font-size: 25px; -webkit-text-stroke-width: 5px; } .mp-count { padding: 5px 8px; font-size: 14px; } .mp-back { padding: 6px 10px; font-size: 14px; } .mp-tabs { gap: 6px; padding: 8px 12px; } .mp-tab { padding: 5px 8px; font-size: 13.5px; } .mp-list { padding: 12px 12px 18px; } }
 .mp-page { zoom: var(--ui-k, 1); }
 `;
 

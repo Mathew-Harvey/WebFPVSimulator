@@ -87406,6 +87406,21 @@ tracks scene checks the card and both ways off it.
 
 Checks: minigames-check --only=tracks all passed. Latency: none.
 
+## 2026-12-25 13:49Z, drift, round 35: something on the mirror
+
+A little quad on a cord hangs from the mirror in the driver's seat, in the car's own colours, with a yellow tail. It
+is a weight on a string (`dangle()` in `src/game/drift/cabin.js`): pushed by what the car is doing, read from its pose
+as the needles are, so it hangs straight on a straight, stands out at forty five degrees in a bend taken at one g, and
+does the same in a film as it did in the run. It reads the pose and writes to nothing.
+
+It is one more thing to draw, so something had to go: the three needles of the dials were a draw each, of the same
+paint, and are one now, turned by hand in one small buffer. The seat draws one thing less than it did.
+
+Checked: a new check in the drive scene (still on a straight, out in a bend, still after, not thrown when the car is
+put down elsewhere, the needles one mesh), and pictures in all three cars, by day, dusk and moonlight, High and Low.
+
+Latency: one draw fewer from the seat, none anywhere else. Forty eight points and three steps of a pendulum a frame.
+
 The room switches' knob said ON and OFF in every language, because it is CSS text the catalogue cannot reach: a rule per
 language now. Seen in Russian at 844x390.
 
@@ -87441,6 +87456,26 @@ Latency: nothing in the input path. The gull is two draws in a paint that is the
 waves, when nobody is riding. The ink on the hand is 390 triangles, in the one draw of the pilot's own figure, from on
 the board, on High and Ultra: first in the list and left off the front of it for everybody else, so nothing on Low or Medium.
 Not timed on a GPU.
+
+## 2026-12-25 Surf, round thirteen: a heat that is one, and falls seen from in front
+
+Four whole heats on giant and clean waves (Hundred Mile Bank, Devil's Stair, Forte Grande, Motu Mana), two in Manual.
+
+- **Nobody new meets a nine that somebody fell into.** Rivals are picked to be about as good as the player, and a wave that
+  came to nothing got another go; one that came to far too much did not. Beside somebody on their first heat (two a wave)
+  as much as one wave in seven at some spots was over twice what it should be, 9.7 the most seen. It has another go now, by
+  hands a little less sure (`LUCK` in src/game/surfheat.js). 0 of 324, and it takes no longer to work out.
+- **A nine that ends in a fall is a nine.** "Kaia wipes out" beside 9.7. A mark is for all of a wave up to the fall, so five
+  and over is shown for the best of it and named for that (`spilt`), the player's own as well.
+- **A rival's fall is seen from in front of the wave.** The lens stopped where they went in, the wave did not, and it went
+  up through the lip: the last second was the back of it. It goes on ahead at the wave's speed, and the white water comes.
+
+Checked: the parts of check:surf these are in, 93 and 62 passed, one new and one with more in it. The whole of it before
+the hand over.
+
+Latency: nothing in the input path and nothing while somebody rides but the working out of the others' next wave, whose
+share of a frame is as it was.
+
 ## 2026-12-25, no flash of the maps menu on the way from a game's page
 
 The cards are how a one map game is flown, and between choosing Film it, Race with friends or Race it yourself and the
@@ -87483,3 +87518,41 @@ the nine films run again and the same; lint:i18n, lint:preload. `npm run verify`
 
 Latency: nothing in the input path but one comparison a frame for whether the pad is there. No draw call more on any preset. Ten times a second
 the panels are asked what they show; the spray has at most the 420 puffs it had, on Medium and High only.
+## 2026-12-25, words for the drift rivals' lines and GT's pulled controller
+
+The four lines a drift rival says on the results page and GT's "Controller unplugged. The keys drive now" are in the
+nine languages. lint:i18n ok (7746 strings). Latency: none.
+
+## 2026-12-25, and on the way back
+
+Back from the room, the shoot or the quad page drew the Mini games page on its own before the game's page came over it
+(two painted frames in the check's browser): asking import() for the page again takes a turn of its own. The module is
+kept once it has come, so both are drawn in the same turn. The new block in the tracks scene counts those frames; it
+failed with the old import (2) and passes with none.
+
+Checks: minigames-check --only=tracks all passed. Latency: none.
+
+## 2026-12-25, bikes: Christmas Day round 22, the fan who runs along
+
+**Nobody at the tape ever left their spot.** At every race there is somebody who runs beside a rider for as long as they
+can keep up. Now there is one here: where the track is slow a fan comes off the tape with a flag up, runs out in front
+shouting, and stops and jumps as the rider goes by. Two to five times a run on nine tracks, never within 24 seconds of the
+last one, and not at Plan du Loup, where it rains and they stand under capes. If the rider falls the runner stops and has
+their hands to their head like everybody else. `src/maps/downhill/runners.js`.
+
+Where somebody can run is found, not placed: from everybody at the tape, seventeen metres on along their own side, over
+ground a person can run on, with nothing solid, nobody else and no trail in the way. 7 to 19 places a track. It is looked
+for on the set up page, a millisecond a frame, and the eight poses of the stride are made and shown to the card there too,
+so nothing is built or sent up in a run. Only for somebody riding: a solid stays where the person stood, so with a quad in
+the air nobody runs.
+
+What went wrong: the shader tells one person from another by where their instance stands, so a runner moved the usual way
+would have changed shirts at every step: the mesh is moved and the instance is not. The first version set off so late that
+the rider was past before the arms were up. The search was held to a time by a clock, and a page whose clock is stood still
+(every one of our own films is) would have looked for ever: it counts as well. Also: one line of Race day in Russian reads
+right now (the menus thread).
+
+Latency: looking for places costs a millisecond a frame on the set up page and at the gate, and nothing in a run. While
+somebody runs, their own draw is made up for by the crowd, who only cheer and do not clap meanwhile: 118 draws before and
+118 with a runner on Low at Mont Renard, 230 and 229 on Medium at Timber Hollow, triangles within half a hundredth either
+way. Counted, not timed on a card. New checks: a line a track in `check:downhill`, two in `minigames-check --only=rideday`.

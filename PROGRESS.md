@@ -87983,3 +87983,63 @@ Looked at and nothing found: every race's order, laps and times, all four cups' 
 Latency: no change. One boolean a frame in the shell; the rest is the results' style sheet and a film's camera, neither of which is there while anybody drives.
 
 Not run: `npm run verify`. Nobody has driven it.
+## 2026-12-25, surf round fifteen: sat out there, watching it come
+
+- In a room the sea is everybody's and waits for nobody, so there are up to eleven seconds between a surfer's waves. It
+  was a picture of water with nobody in it. They are sat on their board where the rope will be now, up and over whatever
+  comes, with the meter and the speed put away till there is something for them to say.
+- The first heat of a visit alone opens with five seconds of the same, from their own eyes: the spot's name across the
+  page, then the horizon, and the first wave standing up in it till it is all there is. How big it is had never been
+  seen from the water, because every heat began on the rope with the wave already up. Go or a jump skips it, that press
+  is spent on the skip, and whoever surfs again goes straight to the wave. The other three's surfing is worked out in
+  those seconds too, so there is less of it left for the rope.
+- The eight locked spots' films are drawn again, as the game looks now.
+- What went wrong: the first press that skipped it also let go of the rope, in the same frame. Found with a key on the
+  page. And my first check looked at the surfer after the figure was drawn, which rides on a spring, and called that
+  0.7 m of water: it looks before now, at where they are put.
+
+Three new checks in surf-check (nine spots, three sizes, alone and in a room) and two on the page. Latency: nothing while
+anybody surfs; one more figure in a room's wait, where there was no figure, and the same frame as a ride in the opening.
+
+## 2026-12-25, ready to ship: what was looked at, and two checks that a slow machine failed
+
+Mat, 15:25Z: "And ensure the new mini games are bug free, production ready". Looked at besides the games themselves:
+
+- **As Render serves it.** A copy squeezed by `scripts/minify.js --in-place` (with RENDER set, on a worktree): whole runs of
+  the bikes, drift and surf on keys and on a pad, the track pages, the films, GT's hours, a surf heat, drift on a circuit
+  and `orbit-check` all pass on it.
+- **A pilot who comes from live main.** One profile on main's tree, then on this one, then back: every setting is the same,
+  no stored key is lost, each of the four opens, and neither tree throws.
+- **The board on a real Postgres 16,** main's schema brought up to the new one, twice over: the same tables, columns and
+  indexes as a new one. All of the board's own tests pass on it.
+- **Two checks a slow machine failed.** The surf scene held a pad's button down while its answer came back, which at five
+  frames a second is a button held, and one step was two. It is down for two frames now. The hands scenes counted the
+  pause's rows from Start again, and a machine this slow is offered a smaller picture between them: the offer is off there.
+
+Checks: minigames-check surf and hands-gtring passed with three browsers at once. Latency: none, checks.
+
+## 2026-12-25, a long word stays in its tile and its button on an upright phone
+
+Every menu word of the four games read in nine languages at three shapes: two ran out. German "Rennstrecken" over its tile
+on the track page, and Russian "Подготовка" over its button under the results (four buttons in one row). The tile's name is
+now set smaller until it fits (src/ui/trackpage.js), and the results' second row goes two and two when a word is wider than
+its button (src/ui/gamesheet.js), measured by where the letters are, since a centred word spills both sides and the button's
+own width does not say. Checks: minigames-check words (both fail before, pass after), tracks, fit, lint:i18n; seen at 390x844
+and 360x640. Latency: none, menus only.
+
+The nine language read also found Spanish "Encendido" cut to "Encen..." in the pause on a phone held sideways, beside a
+long name. The answer now keeps its longest word whole and the name wraps (index.html, the game pause only). Check:
+minigames-check words, fails before, passes after. Latency: none.
+
+## 2026-12-25, a track's arrival is counted as it starts
+
+`minigames-check tracks` looked for the next track's picture and name in the middle of a fifth of a second's movement, and on
+a busy machine it was over between two looks. It counts the two as they start now. Checks: tracks passed with a random
+tester and the packed Steam build running beside it. Latency: none, a check.
+
+## 2026-12-25, a medal does not lie across a track's name
+
+A tenth visit: every track with a best and a medal. On a small phone held sideways (667x375 and 844x390) the medal tag lay
+over the end of the name on seven of the drift tiles. The tags are smaller on a short screen, and a name its tile has no
+room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
+(new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.

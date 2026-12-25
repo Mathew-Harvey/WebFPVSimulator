@@ -4457,10 +4457,9 @@ async function sceneSurf() {
   const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1', seed: [PAD_SEED] });
   const { ev, until } = asks(page);
   const hit = async (i) => {
-    const set = (on) => ev(`const b = window.__pad.buttons[${i}]; b.pressed = ${on}; b.value = ${on ? 1 : 0}; window.__pad.timestamp += 1; return new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => k(1)))));`);
-    await set(false);
-    await set(true);
-    await set(false);
+    /* down, a frame or two and up in one go: held while the answer came back,
+     * a busy machine's five frames were a button held, and one step was two */
+    await ev(`const b = window.__pad.buttons[${i}]; const set = async (on) => { b.pressed = on; b.value = on ? 1 : 0; window.__pad.timestamp += 1; for (let n = 0; n < 2; n += 1) { await new Promise((k) => requestAnimationFrame(k)); } }; await set(false); await set(true); await set(false); return 1;`);
   };
   const R = 'const r = window.__ride();';
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
@@ -4499,6 +4498,11 @@ async function sceneSurf() {
     await until(`${R} return r.at.brk.size.id === 'heavy';`, 10000);
     await page.tap('Enter');
     check('Enter is away', await until(`${R} return !r.setup && !document.querySelector('.gs.is-setup');`, 5000));
+    check('first a look at it coming, sat out there', await until(`${R} return r.state === 'sit' && r.people.self.sat && r.hud.tip.textContent.startsWith('The next wave is coming') && r.startAt - r.t < 4.5;`, 10000));
+    await key('keyDown', 'KeyW');
+    check('a press skips that, and does not let go of the rope as well', await until(`${R} return r.state !== 'sit';`, 1500) && await ev(`${R} return r.state === 'tow' && r.model.state === 'tow' && r.t - r.startAt < 1.4;`));
+    await key('keyUp', 'KeyW');
+    await sleep(200);
     check('on the rope, on the first wave', await until(`${R} return r.state === 'tow' && r.wave === 0;`, 30000));
     await key('keyDown', 'KeyW');
     check('W lets go of it', await until(`${R} return r.state === 'ride' || r.model.state === 'ride';`, 30000));
@@ -6612,6 +6616,9 @@ async function sceneHands(map, card, verb) {
   const S = 'window.__ui.screen';
   try {
     await until("return Boolean(window.__shellReady && window.__ui.onGate())", 120000);
+    /* a machine this slow is offered a smaller picture in the pause, a row of
+     * its own between two that are counted here */
+    await ev("Object.defineProperty(window.__ui, 'perfOffer', { get: () => null, set() {} }); return 1;");
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 8000);
     await sleep(900);
@@ -7075,9 +7082,12 @@ async function sceneTracks() {
       await up(at);
       const moving = "[...document.querySelectorAll('.tp-pic img, .tp-pic h3')].map((e) => e.getAnimations().length).join()";
       const came = await ev(`return ${moving};`);
+      /* (counted as they start: a fifth of a second is over between two looks
+       * on a busy machine) */
+      await ev("window.__came = new Set(); const E = Element.prototype; const was = E.animate; E.animate = function (...a) { if (this.matches('.tp-pic img, .tp-pic h3')) { window.__came.add(this.tagName); } return was.apply(this, a); }; return 1;");
       await page.tap('ArrowRight');
       /* the next track settles in: its name at once, its picture as it loads */
-      check('the next track arrives, where the first came with the page', came === '0,0' && await until(`return ${moving} === '1,1';`, 2000) && await until(`return ${moving} === '0,0';`, 3000), came);
+      check('the next track arrives, where the first came with the page', came === '0,0' && await until('return window.__came.size === 2;', 4000) && await until(`return ${moving} === '0,0';`, 3000), came);
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
       const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);
@@ -7787,6 +7797,73 @@ async function sceneWords() {
     }
   } finally {
     await page.close();
+  }
+  console.log('words: a long word on a phone stays inside its tile and its button, and is whole');
+  /* the words of each thing against the edges of it */
+  const OUT = (sel) => `return [...document.querySelectorAll('${sel}')].filter((e) => e.offsetParent).flatMap((e) => {
+    const box = (e.closest('button') || e).getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(e);
+    return [...r.getClientRects()].some((t) => t.right > box.right + 3 || t.left < box.left - 3) ? [e.textContent.trim()] : [];
+  });`;
+  for (const [lang, width, height] of [['de', 390, 844], ['ru', 390, 844], ['es', 844, 390]]) {
+    const p = await openPage({ root: ROOT, width, height, url: `/index.html?unlock=1&edition=steam&lang=${lang}` });
+    const q = asks(p);
+    try {
+      await q.until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+      await q.ev("window.__ui.act('gate-games'); return 1;");
+      await sleep(600);
+      await q.ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
+      await q.until("return Boolean(document.querySelector('.tp-page .tp-card > b'));", 60000);
+      await sleep(1200);
+      if (lang !== 'es') {
+        const tiles = await q.ev(OUT('.tp-page .tp-card > b'));
+        check(`the tracks' names are inside their tiles (${lang})`, tiles.length === 0, tiles.join(', '));
+      }
+      if (lang !== 'de') {
+        await q.ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+        await q.until("return Boolean(document.querySelector('.gs.is-setup .gs-go'));", 150000);
+        await sleep(1200);
+        await q.ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+        await sleep(8000);
+      }
+      if (lang === 'ru') {
+        await q.ev('window.__ride().finish(); return 1;');
+        await q.until("return Boolean(document.querySelector('.gs-foot.is-results'));", 60000);
+        await sleep(1200);
+        const out = await q.ev(OUT('.gs-foot.is-results button'));
+        check('the buttons under the results keep their words (ru)', out.length === 0, out.join(', '));
+      }
+      if (lang === 'es') {
+        await p.tap('Escape');
+        await q.until("return window.__ui.screen === 'paused';", 15000);
+        await sleep(800);
+        const cut = await q.ev("return [...document.querySelectorAll('.screen-paused .row-value')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.textContent);");
+        check('the pause\'s answers are whole on a phone held sideways (es)', cut.length === 0, cut.join(', '));
+      }
+    } finally {
+      await p.close();
+    }
+  }
+  console.log('words: a medal on a tile does not lie across its name, on a small phone on its side');
+  const seed = `(() => { for (const id of ['drhoshi','drkiri','drbowl','drfuta','drmomi','drharbor','drclay','drtoge']) localStorage.setItem('webfpv.drive.best.v1.' + id + ':0', JSON.stringify({ total: 98.7, grade: 'S', beat: 2 })); })();`;
+  const m = await openPage({ root: ROOT, width: 667, height: 375, url: '/index.html?unlock=1&edition=steam', seed: [seed] });
+  const n = asks(m);
+  try {
+    await n.until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+    await n.ev("window.__ui.act('gate-games'); return 1;");
+    await sleep(600);
+    await n.ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
+    await n.until("return Boolean(document.querySelector('.tp-page .tp-medal'));", 60000);
+    await sleep(1200);
+    const over = await n.ev(`return [...document.querySelectorAll('.tp-card')].filter((c) => {
+      const tag = c.querySelector('.tp-medal'); const name = c.querySelector('b');
+      if (!tag || !name) return false;
+      const a = tag.getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(name);
+      return [...r.getClientRects()].some((k) => Math.min(k.right, a.right) - Math.max(k.left, a.left) > 2 && Math.min(k.bottom, a.bottom) - Math.max(k.top, a.top) > 2);
+    }).map((c) => c.querySelector('b').textContent);`);
+    const tagged = await n.ev("return document.querySelectorAll('.tp-card .tp-medal').length;");
+    check('every tile name is clear of its medal', tagged > 0 && over.length === 0, `${tagged} medals; under one: ${over.join(', ')}`);
+  } finally {
+    await m.close();
   }
 }
 

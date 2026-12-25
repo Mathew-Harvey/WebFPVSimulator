@@ -85187,3 +85187,12 @@ by code, the host changes track. All held. Mended: the card asking a guest to
 follow said "you keep flying here", in a car room; it says "you carry on here"
 now, in nine languages. Looked at and left: a car that left stays at the foot of
 GT's tower, as a car that stopped does. Latency: none (words).
+
+### 2026-12-25 04:15Z, release: the monkey comes to the results
+
+`scripts/ride-monkey.js --end=1` (`npm run check:monkeyend`): a bot runs each game to its results first, and again when
+the presses have been away from them for nine seconds. Forty five seconds of pressing never came to the end of a run, so
+the results, the film behind them and the manga page had never been pressed at random. The hands that run a game out
+were in `minigames-check.js` and are in `scripts/lib/runout.js` for both. Found so far: nothing in GT, drift and bikes
+(seed 1, 419 presses). It does NOT see the GT freeze mended in 3ec03b3c, which needs a race closed with the car stood
+still: scene gt has that one now. Latency: none, checks only.

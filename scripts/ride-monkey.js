@@ -4,6 +4,7 @@
  *
  *   node scripts/ride-monkey.js                    npm run check:monkey
  *   node scripts/ride-monkey.js --map=gtring --seed=7 --s=60
+ *   node scripts/ride-monkey.js --end=1            npm run check:monkeyend
  *
  * WHY THIS EXISTS. Every other check of these games does one thing at a time
  * and in the order it was meant to be done in. The bug sweep of 2026-12-24
@@ -14,6 +15,11 @@
  * after another, from a seed, so a run that finds something can be had again.
  * A pad is plugged in as well, and its buttons, triggers and sticks are pressed
  * among the rest, which is a player who puts one down and picks up the other.
+ *
+ * WITH --end=1 A BOT RUNS EACH GAME TO ITS RESULTS FIRST, and again whenever
+ * the presses have been away from them for a while. Three quarters of a minute
+ * of pressing never once came to the end of a run, so the results, the film
+ * behind them and the page to keep were pages it had never pressed (2026-12-25).
  *
  * WHAT IT HOLDS THEM TO, after every press: no error on the page, no frame
  * that faulted, no number of the game's own that stopped being one. And at the
@@ -39,12 +45,14 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openPage } from '../tests/lib/page.js';
+import { RUN_OUT } from './lib/runout.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, or) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || `--${name}=${or}`).slice(name.length + 3);
 const MAPS = arg('map', 'gtring,drhoshi,dhsteps,surf').split(',');
 const SECONDS = Number(arg('s', 45));
 const SEED = Number(arg('seed', 1));
+const END = arg('end', '0') === '1';
 
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);
@@ -111,13 +119,39 @@ async function monkey(map) {
     await page.until("window.__ride && window.__ride() && getComputedStyle(document.getElementById('loading')).display === 'none'", 170000);
     await ev("const u = window.__ui; if (u.told) { return 1; } u.told = true; const was = u.act; u.act = function act(a, ...r) { if (a === 'title') { window.__sent = `${this.screen}: ${new Error('sent').stack.split('\\n').slice(2, 7).map((l) => l.trim().replace(/https?:\\S*\\/src/, 'src')).join(' < ')}`; } return was.call(this, a, ...r); }; return 1;");
   };
+  /* to the results, off whatever page is up, and then a while of nobody
+   * touching anything, which is a car that has rolled to a stop */
+  let ends = 0;
+  const runOut = async () => {
+    const from = Date.now();
+    await ev("const u = window.__ui; if (u.screen === 'paused') { u.act('resume'); } const b = document.querySelector('.gs.is-setup .gs-go'); if (b) { b.click(); } return 1;");
+    await sleep(1500);
+    const at = await ev(RUN_OUT(map));
+    const fault = await ev("const r = window.__ride(); try { for (let i = 0; r && r.state === 'done' && i < 400; i += 1) { r.frame(1000 / 60, { roll: 0, pitch: 0, yaw: 0, throttle: 0 }, false); if (i % 100 === 0) { await new Promise((k) => setTimeout(k, 0)); } } } catch (e) { window.__frameFault = window.__frameFault || e; return e.message; } return '';");
+    ends += at === 'done' ? 1 : 0;
+    did.push(`(run to ${at}${fault ? `, ${fault}` : ''})`);
+    return Date.now() - from;
+  };
   try {
     await arrive();
     let end = Date.now() + SECONDS * 1000;
+    if (END) {
+      end += await runOut();
+    }
+    let away = Date.now();
     let lost = 0;
     let loads = 0;
     let bad = '';
     while (Date.now() < end && !bad) {
+      if (END) {
+        const at = await ev("const r = window.__ride(); return { done: Boolean(r && r.state === 'done'), out: Boolean(r) && window.__ui.screen === 'flight' && !document.querySelector('.ct, .gl, .fs, .gs.is-setup') };");
+        if (at.done) {
+          away = Date.now();
+        } else if (at.out && Date.now() - away > 9000) {
+          end += await runOut();
+          away = Date.now();
+        }
+      }
       const at = roll();
       if (at < 0.22) {
         const i = Math.floor(roll() * PADS.length);
@@ -185,7 +219,10 @@ async function monkey(map) {
         await sleep(500);
       }
     }
-    note(`${did.length} presses and nothing broke`, !bad, bad ? `${bad} AFTER ${did.slice(-24).join(', ')}` : `${lost} times out and back in, ${loads} other tracks`);
+    note(`${did.length} presses and nothing broke`, !bad, bad ? `${bad} AFTER ${did.slice(-24).join(', ')}` : `${lost} times out and back in, ${loads} other tracks${END ? `, ${ends} runs run out` : ''}`);
+    if (END) {
+      note('it came to the results', ends > 0);
+    }
     if (!bad) {
       /* and out: Escape until the pause is up, then its Leave. From the set
        * up page Escape is out by itself. */

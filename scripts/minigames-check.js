@@ -37,6 +37,7 @@ import { dirname, join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { answerQuadPicker, openPage as openOne } from '../tests/lib/page.js';
+import { RUN_OUT } from './lib/runout.js';
 import { ALL_MAPS } from '../src/maps/registry.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
 
@@ -5449,13 +5450,6 @@ const WATCH = `window.__pressed = []; window.addEventListener('click', (e) => { 
   window.__lit = () => { const u = window.__ui; if (u.screen === 'paused') return (u.items()[u.cursor] || {}).label;
     const q = [...document.querySelectorAll('.fs-end .is-pad, .fs-end:not([hidden]) .is-pad, .gs .is-pick, .gs.is-setup .gs-row.is-on, .gs.is-setup button.is-on')].filter((e) => e.offsetParent);
     const f = q.find((e) => e.closest('.fs')) || q[0]; return f ? (f.classList.contains('gs-row') ? 'row ' + f.firstChild.textContent : f.textContent) + (q.length > 1 && !q.find((e) => e.closest('.fs')) ? ' and ' + (q.length - 1) + ' more' : '') : ''; };`;
-const HANDS_RUN = {
-  dhsteps: 'r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); r.held = false;',
-  surf: "const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); r.read = () => b.think(r.model, 1 / 60, r.t);",
-  drhoshi: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.held = false; r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
-  gtring: "const m = await import('/src/game/gt/driver.js'); r.laps = 1; r.race.laps = 1; const c = r.player; const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d;",
-};
-const RUN_OUT = (map) => `const r = window.__ride(); ${HANDS_RUN[map]} let n = 0; while (r.state !== 'done' && n < 40000) { r.frame(1000 / 60, null, false); n += 1; if (n % 300 === 0) await new Promise((k) => setTimeout(k, 0)); } delete r.read; delete r.readHands; return r.state;`;
 
 async function sceneHands(map, card, verb) {
   console.log(`hands: every page of ${map} by a pad alone, then by the keys alone`);

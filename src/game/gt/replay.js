@@ -220,6 +220,16 @@ const ROOM = 0.5;
  * right, and up. */
 export const RIDES = { flank: [-1.95, 2.1, 1.3], low: [-5.1, -2.1, 0.6], back: [6.6, 1.1, 1.25] };
 
+/* In front of the pair of them, on the side of the one that is passing, along
+ * the car from its middle, out to its right, and up. */
+export function duelAt(p, q) {
+  const dx = q[0] - p[0];
+  const dz = q[2] - p[2];
+  const along = dx * p[3] + dz * p[4];
+  const across = -dx * p[4] + dz * p[3];
+  return [Math.max(0, along) + 11.5, across > 0 ? -1.7 : 1.7, 1.5];
+}
+
 export class Director {
   /* `clear` the map's sight of what is solid, `floor` its ground, `lens` a
    * function that makes its sight of what is drawn (../../maps/gtring/
@@ -305,16 +315,17 @@ export class Director {
     return { kind, key: `m${k}.${part}:${lap}` };
   }
 
-  /* p: the car's pose, by drawncar.js's places. */
-  frame(p, s, lap, dt, want = null) {
+  /* p: the car's pose, by drawncar.js's places. `q` the pose of whoever it is
+   * passing, where `want` is 'duel': the two of them from the road in front. */
+  frame(p, s, lap, dt, want = null, q = null) {
     const S = want ? { kind: want, key: want } : this.shot(s, lap);
     /* A lens that rides beside the car is where a rival goes by, and the
      * picture was the inside of a door. Once one has come that near, the rest
      * of that shot is the quad's, which is over them all. */
     if (S.key !== this.shy) {
       this.shy = '';
-      if (this.gap && RIDES[S.kind]) {
-        const [u, o, h] = RIDES[S.kind];
+      if (this.gap && (RIDES[S.kind] || (q && S.kind === 'duel'))) {
+        const [u, o, h] = RIDES[S.kind] || duelAt(p, q);
         if (this.gap(p[0] + p[3] * u - p[4] * o, p[1] + h, p[2] + p[4] * u + p[3] * o, ROOM) < ROOM) {
           this.shy = S.key;
         }
@@ -351,6 +362,31 @@ export class Director {
       rate = 3 + v * 0.09;
       look[0] += hx * 4;
       look[2] += hz * 4;
+    } else if (S.kind === 'duel' && q) {
+      /* it rides with them, and is let out and in and not thrown: left to come
+       * after them as the quad does, it was run over at 200 km/h */
+      const want3 = duelAt(p, q);
+      const D = this.key === this.duelKey && this.duel ? this.duel : want3;
+      const e = 1 - Math.exp(-dt * 2.5);
+      this.duelKey = this.key;
+      this.duel = D.map((v2, i) => v2 + (want3[i] - v2) * e);
+      const [u, o, h] = this.duel;
+      to = [x + hx * u + rx * o, y + h, z + hz * u + rz * o];
+      /* and stays over the road: the one passing may have a wheel on the edge
+       * of it, and beside that is a wall */
+      const R = ring();
+      const m = pointAt(s + u, 0, this.mid || (this.mid = {}));
+      const off = -(to[0] - m.x) * m.hz + (to[2] - m.z) * m.hx;
+      const half = R.half[Math.round((((s + u) % R.length) + R.length) % R.length / R.step) % R.n] - 1.2;
+      const back = Math.max(-half, Math.min(half, off)) - off;
+      to[0] -= m.hz * back;
+      to[2] += m.hx * back;
+      fov = 40;
+      rate = 1e3;
+      /* between the two, and nearer the one the film is about */
+      look[0] += (q[0] - x) * 0.4;
+      look[1] += (q[1] - y) * 0.4;
+      look[2] += (q[2] - z) * 0.4;
     } else if (S.kind === 'back') {
       const [u, o, h] = RIDES.back;
       to = [x + hx * u + rx * o, y + h, z + hz * u + rz * o];

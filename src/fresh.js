@@ -215,6 +215,7 @@
     'src/game/ghost.js',
     'src/game/goatroom.js',
     'src/game/goatround.js',
+    'src/game/gt/coach.js',
     'src/game/gt/cockart.js',
     'src/game/gt/cockpit.js',
     'src/game/gt/driveline.js',

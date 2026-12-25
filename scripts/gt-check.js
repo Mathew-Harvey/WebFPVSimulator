@@ -60,7 +60,8 @@ import { Hands } from '../src/game/gt/hands.js';
 import {
   AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
 } from '../src/game/gt/help.js';
-import { speedsFor } from '../src/game/gt/line.js';
+import { racePath, speedsFor } from '../src/game/gt/line.js';
+import { ADVICE, Coach } from '../src/game/gt/coach.js';
 import { DEVICES, drive } from './gt-hands.js';
 import { fmt } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
@@ -2419,6 +2420,74 @@ function thrown() {
 
 /* ------------------------------------------------------------------ */
 
+/* The word on which bend the time is in: laps with one thing wrong with them,
+ * and whether that is the thing said. */
+async function coach() {
+  const R = ring();
+  const L = R.length;
+  const spec = GT3_CARS.shiden;
+  const V = speedsFor(spec, 1);
+  const C = new Coach(spec);
+  const { S } = C;
+  check('the lap is cut into stretches with a named bend in each', S.length >= 5 && S.every((c, i) => c.name && c.low > c.from && c.to > c.low && (i + 1 === S.length ? c.to === L : c.to === S[i + 1].from)) && S[0].from === 0, `${S.length} of them`);
+  const whole = S.reduce((a, c) => a + c.tIn + c.tOut, 0);
+  check('which are all of it', Math.abs(whole - V.time) < 0.02 * V.time, `${whole.toFixed(2)} s of ${V.time.toFixed(2)}`);
+  const v = (s) => V.v[Math.floor((((s + R.startS) % L) + L) % L / R.step) % R.n];
+  /* a lap at `how(s)` of the speed there ought to be, a frame at a time: the
+   * racing line is shorter than the road's middle in a bend, by `ds` */
+  const { ds } = racePath();
+  const lap = (how, hz = 60) => {
+    const K = new Coach(spec);
+    let s = 0;
+    let t = 0;
+    K.begin();
+    while (s < L) {
+      const q = how(s);
+      s += (q / hz) * (R.step / ds[Math.floor((((s + R.startS) % L) + L) % L / R.step) % R.n]);
+      t += 1 / hz;
+      K.frame(Math.min(s, L), q, t);
+    }
+    K.lap(t, t, true, false);
+    return { K, t };
+  };
+  const plain = lap(v);
+  check('a perfect lap has nothing to be found in it', plain.K.say(V.time).length === 0, plain.K.say(V.time).map((e) => `${e.name} ${e.s.toFixed(2)}`).join(', '));
+  const wrong = [];
+  let tried = 0;
+  S.forEach((c, i) => {
+    /* one with a braking zone and a way out to be wrong in, and nothing before
+     * it or after it that is half a bend itself */
+    const reach = 45;
+    if (c.low - c.from < reach * 2.5 || c.to - c.low < reach * 2.5) {
+      return;
+    }
+    const slow = v(c.low);
+    for (const [want, how] of [
+      ['late', (s) => (s < c.low && s > c.from ? Math.min(v(s), Math.max(slow, v(Math.min(c.low, s + reach)))) : v(s))],
+      ['power', (s) => (s > c.low && s < c.to ? Math.min(v(s), Math.max(slow, v(Math.max(c.low, s - reach)))) : v(s))],
+      ['middle', (s) => (Math.abs(s - c.low) < reach ? Math.min(v(s), slow * 0.8) : v(s))],
+      ['early', (s) => (s < c.low && s > c.low - 90 ? v(s) * 1.12 : (s >= c.low && s < c.low + 60 ? Math.min(v(s), slow * 0.75) : v(s)))],
+    ]) {
+      const { K, t } = lap(how, i % 2 ? 60 : 144);
+      const said = K.say(Math.max(V.time, t * 0.9))[0];
+      tried += 1;
+      const lost = t - plain.t;
+      if (lost > 0.3 && !(said && said.name === c.name && said.do === want && Math.abs(said.s - lost) < 0.12 + lost * 0.1)) {
+        wrong.push(`${c.name}, ${want}, ${lost.toFixed(2)} s: ${said ? `${said.name} ${said.do} ${said.s.toFixed(2)}` : 'nothing'}`);
+      }
+    }
+  });
+  check('a bend got wrong is the bend that is named, and what was wrong with it is what is said', tried >= 8 && wrong.length === 0, `${tried} tried; ${wrong.slice(0, 6).join('; ')}`);
+  const half = S.reduce((a, c) => (c.to - c.low > a.to - a.low ? c : a));
+  const { K } = lap((s) => (s > half.from && s < half.low ? v(s) * 0.85 : v(s)));
+  check('and nobody is told about brakes that were worked for them', K.say(V.time, true).every((e) => !e.do || e.do === 'power') && Object.keys(ADVICE).length === 4);
+  const first = lap((s) => (s < S[0].to ? v(s) * 0.7 : v(s)));
+  first.K.best.first = true;
+  check('nor about getting away from the grid', !first.K.say(V.time).some((e) => e.name === S[0].name));
+}
+
+/* ------------------------------------------------------------------ */
+
 /* The rivals in a race of their own: whether a dozen of them get round the
  * first slow bend, whether a door is shut the once and on nobody, and whether
  * you could tell one of them from another. */
@@ -2541,7 +2610,7 @@ async function wear() {
 }
 
 const PARTS = {
-  wits, wear, thrown, gravel, tyres, road, place, cars, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

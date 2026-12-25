@@ -128,6 +128,14 @@ body.is-gt .df-hud { display: none !important; }
 .gt-where { position: absolute; left: 26px; bottom: 184px; font: 900 italic 24px/1 var(--ui-font); -webkit-text-stroke: 7px var(--k); paint-order: stroke fill; opacity: 0; transition: opacity .3s; }
 .gt-where.on { opacity: 1; transition: none; }
 .gt-res .ride-medals { --ri: var(--k); }
+.gt-find { margin-top: 14px; padding: 8px 12px 9px; border: 3px solid var(--k); background: #fff; box-shadow: 4px 4px 0 var(--k); }
+.gt-find > b { display: block; font: 800 12px/1.3 var(--ui-font); }
+.gt-find p { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; margin: 4px 0 0; }
+.gt-find p b { font: 900 italic 17px/1.15 var(--ui-font); } .gt-find p i { font: 900 italic 17px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; } .gt-find p span { grid-column: 1 / span 2; font: 700 12.5px/1.25 var(--ui-font); }
+@media (min-width: 521px) and (max-height: 1120px) and (min-height: 811px) { .gt-res .gt-table div { height: 25px; } }
+@media (min-width: 521px) and (min-height: 1121px) { .gt-find { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; } .gt-find > b { grid-column: 1 / span 2; } }
+@media (max-height: 480px), (max-width: 520px) { .gt-find { margin-top: 6px; padding: 4px 8px 5px; box-shadow: none; } .gt-find > b { font-size: 10.5px; } .gt-find p + p { display: none; } .gt-find p { margin: 0; } .gt-find p b, .gt-find p i { font-size: 14px; } .gt-find p span { font-size: 11px; } }
+@media (max-width: 520px) { .gt-find p { grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; } .gt-find p span { grid-area: 1 / 2; } .gt-find p i { grid-area: 1 / 3; } }
 @media (max-width: 480px) { .gt-res .gs-facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px; font-size: 11px; } .gt-res .gs-facts b { font-size: 17px; white-space: nowrap; } }
 .gt-table { margin: 6px 0 4px; font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gt-table div { display: grid; grid-template-columns: 26px 9px 1fr 76px 84px; gap: 9px; align-items: center; height: 22.5px; border-top: 2px solid #17131f22; padding-right: 6px; }
@@ -160,7 +168,7 @@ body.is-gt .df-hud { display: none !important; }
      the line under it pushed the page past the fold (2026-12-24) */
   .gt-list .ride-b-post ~ p { flex: 1 1 150px; margin: 0; font-size: 11.5px; line-height: 1.2; } }
 @media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 20px; } }
-@media (max-height: 810px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' 1fr 'acts acts' auto / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 19px; grid-template-columns: 22px 8px minmax(0, 1fr) 54px 66px; gap: 7px; } .gt-list .ride-b-post ~ p { flex-basis: 100%; font-size: 11px; } }
+@media (max-height: 1120px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' 1fr 'acts acts' auto / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 19px; grid-template-columns: 22px 8px minmax(0, 1fr) 54px 66px; gap: 7px; } .gt-list .ride-b-post ~ p { flex-basis: 100%; font-size: 11px; } }
 @media (max-height: 640px) and (min-width: 521px) {
   .gt-map { width: 150px; height: 106px; } .gt-where { bottom: 140px; } .gt-plan { display: none; } }
 @media (max-width: 520px) { .gt-table div { grid-template-columns: 20px 7px minmax(0, 1fr) 54px 66px; gap: 6px; font-size: 12.5px; } }

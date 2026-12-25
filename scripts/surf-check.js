@@ -38,7 +38,7 @@ import {
   makeBreak, SIZES, PERIOD, SET, Z_IN, Z_OUT, X_IN, RYUJIN, C_FACE, C_WALL, C_ROOF, C_TIP,
 } from '../src/maps/surf/wave.js';
 import { SPOTS } from '../src/maps/surf/spots.js';
-import { promise, takesOf } from '../src/maps/surf/takes.js';
+import { rideSteps, promise, takesOf } from '../src/maps/surf/takes.js';
 import { toWire, unwire } from '../src/maps/surf/wire.js';
 import {
   SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand, seenOut,
@@ -1734,6 +1734,15 @@ console.log('how it is drawn');
   let where = '';
   let wet = 0;
   let seen = 0;
+  let cropped = 0;
+  /* how far up a sixteen by nine picture a place is: -1 its bottom, 1 its top */
+  const high = (cam, fov, x, y, z) => {
+    const f = [cam[3] - cam[0], cam[4] - cam[1], cam[5] - cam[2]];
+    const d = [x - cam[0], y - cam[1], z - cam[2]];
+    const flat = Math.hypot(f[0], f[2]);
+    const on = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
+    return (d[1] * flat - ((d[0] * f[0] + d[2] * f[2]) / flat) * f[1]) / on / Math.tan((fov * Math.PI) / 360);
+  };
   const gaps = [[], [], []];
   for (const id of ['surf', ...Object.keys(SPOTS)]) {
     const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
@@ -1775,6 +1784,10 @@ console.log('how it is drawn');
         if (m.state === 'ride') {
           seen += 1;
           wet += B.depth(cam[0], cam[1], cam[2], t).wet ? 1 : 0;
+          const S = G.people.self;
+          /* (under what is written along the top of it, which is a tenth) */
+          const E = G.people.eyes([0, 0, 0]);
+          cropped += high(cam, G.fov, S.x, S.y, S.z) < -0.98 || high(cam, G.fov, S.x + E[0], S.y + E[1] + 0.2, S.z + E[2]) > 0.8 ? 1 : 0;
           /* the bottom of the board under the nose, the feet and the tail, and
            * the water that is nearest to each */
           [0.82, 0, -0.82].forEach((l, i) => {
@@ -1791,6 +1804,7 @@ console.log('how it is drawn');
   check('nobody is drawn anywhere but where they were going', put < 0.75, `${(100 * put).toFixed(0)} cm in a picture at the most, at ${where}`);
   check('nor turned further in one than anybody can see', nose < 60, `${nose.toFixed(0)} degrees`);
   check('and the lens is never thrown, and is as good as never in the water', kick < 2 && wet < 0.01 * seen, `${kick.toFixed(1)} m, and ${wet} of ${seen} pictures`);
+  check('the whole of them is in the picture, from the board to the hair', cropped < 0.004 * seen, `cut off in ${cropped} of ${seen}`);
   /*
    * COMING UP IS SEEN. The lens stayed in front of the wave, and all there was
    * of a wipeout was the white of it, with whoever had fallen behind that until
@@ -1846,6 +1860,60 @@ console.log('how it is drawn');
   }
   check('a wipeout is gone down into, for a second and no more, and then seen from outside', dives > 20 && shows === dives && longest < 1.3, `${dives} times under, ${longest.toFixed(1)} s at the most, ${shows} from outside`);
   check('whoever comes off is seen to come up, for most of half a second at the least', fell > 20 && shown > 0.9 * fell, `${shown} of ${fell}${lost.length ? `, not ${lost.join(', ')}` : ''}`);
+  /*
+   * AND A RIVAL WHO COMES OFF, shown between two waves for that and nothing
+   * else, was shown a white wall: the lens went up as they went down. The page
+   * plays it slowly over the moment itself; here every picture of it from a
+   * second before to half a second after is asked whether they are in it, over
+   * the card, with no water between.
+   */
+  let offs = 0;
+  let sawIt = 0;
+  const missed = [];
+  for (const id of ['surf', ...Object.keys(SPOTS)]) {
+    const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+    for (let n = 0; n < 12; n += 1) {
+      const k = n % 6;
+      const go = rideSteps(B, k, k, 0.05, 60 + n, 1);
+      let got = go.next();
+      while (!got.done) got = go.next();
+      const take = got.value;
+      if (take.made) continue;
+      let t = 0;
+      const sea = { brk: B, spray: null, now: () => t, eye: null };
+      const people = buildSurfers(sea, true);
+      people.alone(true);
+      sea.bikes = people;
+      const G = Object.assign(Object.create(Surf.prototype), {
+        at: sea, people, cam: [0, 0, 0, 0, 0, 0], state: 'rival', off: null, give: 0, pull: 1, shake: 0, fov: 48, sound: null, hud: null, k, marks: [1], field: { all: [] }, rivals: [{ name: 'Isla', kit: 2, marks: [take.mark], rides: [take], let: [0], push: [0], needs: [0] }], prefs: { kit: 0 }, wave: 0, nextWave() { this.done = true; },
+      });
+      G.showRival();
+      let all = 0;
+      let ok = 0;
+      for (let i = 0; i < 900 && !G.done; i += 1) {
+        G.playRival(1 / 60, { drive: 0, pop: false });
+        t = G.t;
+        const since = G.t - G.rival.falls;
+        if (since > -1 && since < 0.5) {
+          const S = people.self;
+          const { cam } = G;
+          const c = [S.x + S.nx * 0.9, S.y + S.ny * 0.9, S.z + S.nz * 0.9];
+          const v = high(cam, G.fov, ...c);
+          let clear = v < 0.95 && v > -0.3;
+          for (let j = 1; j < 11 && clear; j += 1) {
+            clear = !B.depth(...cam.slice(0, 3).map((q, h) => q + ((c[h] - q) * j) / 12), t).wet;
+          }
+          all += 1;
+          ok += clear ? 1 : 0;
+        }
+      }
+      people.dispose();
+      offs += 1;
+      sawIt += all > 60 && ok > 0.7 * all ? 1 : 0;
+      if (!(all > 60 && ok > 0.7 * all)) missed.push(`${id} ${k + 1}: ${ok} of ${all}`);
+    }
+  }
+  check('a rival who comes off is seen to', offs > 10 && sawIt > 0.85 * offs, `${sawIt} of ${offs}${missed.length ? `, not ${missed.join(', ')}` : ''}`);
   check('the board is on the water, the whole length of it', at(gaps[1], 0.5) < 5 && at(gaps[0], 0.5) < 5 && at(gaps[2], 0.5) < 5.5 && Math.max(at(gaps[0], 0.9), at(gaps[2], 0.9)) < 9, `${gaps.map((g) => `${at(g, 0.5).toFixed(1)} (${at(g, 0.9).toFixed(1)})`).join(', ')} cm of nose, feet and tail, and nine pictures in ten`);
 
   /* AND FROM ON THE BOARD, where the picture is a head and heads go round only

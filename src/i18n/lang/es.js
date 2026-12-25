@@ -7431,5 +7431,12 @@ export default {
 "1gl9tf5": "Tú pestañeaste primero.",
 "1fdcktw": "Sin prisa. Voy justo detrás de ti.",
 "4hk4bv": "Esperé tu error. Nunca llegó.",
-"jh0mh2": "Solo necesitaba un error. Gracias."
+"jh0mh2": "Solo necesitaba un error. Gracias.",
+"16nbkyq": "Página de manga",
+"fz38ab": "{0} cierra el interior: ve por fuera o haz la tijera",
+"rwieg8": "{0} deja abierto el interior: ¡métete!",
+"18arua5": "{0} falla con prisas: no te separes",
+"g489f3": "{0} frena tarde: cubre el interior",
+"1ptnzmp": "{0} hace la tijera al salir de curvas lentas: acelera pronto",
+"1iim437": "{0} va a por todas: deja hueco a tu lado"
 };

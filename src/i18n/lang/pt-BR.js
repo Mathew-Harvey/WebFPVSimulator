@@ -7431,5 +7431,12 @@ export default {
 "1gl9tf5": "Você piscou primeiro.",
 "1fdcktw": "Sem pressa. Estou bem atrás de você.",
 "4hk4bv": "Esperei o seu erro. Ele não veio.",
-"jh0mh2": "Só precisava de um erro. Valeu."
+"jh0mh2": "Só precisava de um erro. Valeu.",
+"16nbkyq": "Página de mangá",
+"fz38ab": "{0} fecha por dentro: vá por fora ou dê o X",
+"rwieg8": "{0} deixa a porta aberta por dentro: vai",
+"18arua5": "{0} erra sob pressão: fique perto",
+"g489f3": "{0} freia tarde: cubra por dentro",
+"1ptnzmp": "{0} dá o X na saída de curvas lentas: acelere cedo",
+"1iim437": "{0} não tem medo: deixe espaço do seu lado"
 };

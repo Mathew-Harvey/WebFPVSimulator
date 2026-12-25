@@ -112,6 +112,16 @@ function next() {
     return;
   }
   showing = true;
+  put();
+}
+
+/* Not over the advice to somebody in the middle of a wave: "Get out now" was
+ * under a picture of the barrel they were in. It is said with the wave's mark. */
+function put() {
+  if (document.querySelector('.surf-hud.is-busy')) {
+    setTimeout(put, 250);
+    return;
+  }
   const a = queue.shift();
   const box = document.createElement('div');
   box.className = 'mini-toast';

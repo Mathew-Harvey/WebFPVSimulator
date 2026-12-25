@@ -86156,3 +86156,48 @@ was hidden.
 Latency: a few sums more on a pixel that the pen was going to draw a line on
 near dirt, none anywhere else, Medium and High only. Not timed on a graphics
 card: a rise by reading, a very small one.
+
+## 2026-12-25: the four games' pages click like the title menu
+
+- The title menu clicks as the light moves, as a setting turns and on a choice. Pick your track, the set up page, the results, the film screen and the manga page were silent, by key, pad and mouse. They use the same click now (pageShell.sound, main.js), so the effects level in Sound turns them down with the rest.
+
+Checked: the calls counted on each page in the browser (tracks, set up, results); minigames-check film, menu, tracks, gttrack, gt, drive, ride, surf all passed. Not heard by a person. Latency: none in a run; it is a menu press.
+
+## 2026-12-25: the games' pages arrive, and the results land what you earned
+
+- Set up, results and Pick your track come in with a short pop, as the manga page does and the title menu's pages turn. The scale and translate are the pages' own, so each keeps its tilt.
+- On the results the drift bars fill, the grade is stamped a beat later, and the bike and GT medals you won are stamped one after another.
+- Off for whoever asks for less movement.
+
+Checked: minigames-check fit, menu, tracks, overpause, gt, drive, ride, surf, film all passed; drift results looked at as it arrived. Latency: none in a run; transforms on a menu page.
+
+## 2026-12-25, the bikes, round 9 of Christmas Day: every track two seconds at a time
+
+Eight whole tracks looked at from top to bottom, a picture every 2.1 seconds of
+the run, 576 of them, on Medium. What that showed:
+
+- **Where one ground becomes another the dirt ended in a straight cut** right
+  across the trail, on every real hill: a line worn in grass one side, a whole
+  bed of earth on the other. `kindAt` (real/terrain.js) lets one kind go over
+  into the next in about five metres and the paint, which was made for it,
+  makes a ragged edge of that. Paint only: what the wheels feel changes where
+  it did. Boards still end where they end.
+- **The four tunnels at Edelweiss were bare**, the plainest second and a half
+  of the run. Arrows the way the track goes and a banner every third stretch
+  along both walls: quads in the banners' own mesh, so no draw more.
+- **The trodden grass beside a worn line** was a loud yellow band at Mont
+  Renard. Paler now, Medium and High as before.
+- Looked at how long a hill takes to load, by a profile of Plan du Loup on
+  Medium: 8.6 s here, of which about 1.5 s is script and the rest the software
+  drawing. Nothing in it stands out; left.
+
+Two checks of mine were at the mercy of the machine and are not now: rideedges'
+picking by keys waits for the mark on the page, and rumble-ride's friend who
+takes a hand off gives the springs the same clock as the bike (they go by the
+page's own, so how much was seen went by how fast the loop ran). The release
+thread saw the second fail twice and asked if a friend's trick can really be
+missed on a slow machine. It cannot: the same is asked at eight pictures a
+second now, and passes.
+
+Latency: none. A few hundred corners more in one mesh at Edelweiss alone, the
+other two are numbers that were there already.

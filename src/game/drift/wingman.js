@@ -71,6 +71,9 @@ const DARK = '#473c5c';
 const CREAM = '#fbf3e2';
 const PINK = '#ff5fa2';
 const AMBER = '#ffc52e';
+/* and where the trees are amber themselves */
+const LIME = '#4df0c8';
+const AUTUMN = new Set(['drmomi', 'drclay']);
 const MINT = '#5ff0c0';
 const GLASS = '#8fd6ff';
 
@@ -81,6 +84,10 @@ const MOTORS = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => [x * ARM * 0
 /* a prop is two swept strokes, as one that turns is drawn */
 const STROKES = 2;
 const BITS = 5;
+/* a stroke's corners, inner and outer at one end and the other, and the two
+ * triangles of it seen from each side */
+const CORNER = new Float64Array(8);
+const ORDER = [0, 1, 3, 0, 3, 2, 0, 2, 3, 0, 3, 1];
 /* and the hoop round it: how many sides, how far out, how thick, from and to */
 const HOOP = 12;
 const RIM = 0.178;
@@ -90,7 +97,7 @@ const TOP = 0.078;
 
 /* The whole of it in its own metres: nose along x, up y. Returns the shape and
  * where in it the props begin, which are turned by hand. */
-function shape() {
+function shape(front) {
   const pos = [];
   const nor = [];
   const col = [];
@@ -118,7 +125,7 @@ function shape() {
   for (const [x, z] of MOTORS) {
     const a = Math.atan2(z, x);
     box([x * 0.5, 0, z * 0.5], [hypot(x, z) * 0.5, 0.013, 0.02], INK, a);
-    /* the hoop round the prop: amber in front and cream behind, so which way it
+    /* the hoop round the prop: amber in front, or green, and cream behind, so which way it
      * is pointing is told from across a bend */
     for (let i = 0; i < HOOP; i += 1) {
       const b = (i / HOOP) * PI * 2;
@@ -129,7 +136,7 @@ function shape() {
         tri(q[0], q[1], q[2], n, hex);
         tri(q[0], q[2], q[3], n, hex);
       };
-      const hue = x > 0 ? AMBER : CREAM;
+      const hue = x > 0 ? front : CREAM;
       flat([w(b, RIM, LOW), w(b, RIM, TOP), w(d, RIM, TOP), w(d, RIM, LOW)], [cos(e), 0, sin(e)], hue);
       flat([w(b, RIM - LIP, LOW), w(d, RIM - LIP, LOW), w(d, RIM - LIP, TOP), w(b, RIM - LIP, TOP)], [-cos(e), 0, -sin(e)], DARK);
       flat([w(b, RIM, TOP), w(b, RIM - LIP, TOP), w(d, RIM - LIP, TOP), w(d, RIM, TOP)], [0, 1, 0], '#ffffff');
@@ -168,9 +175,10 @@ function shape() {
 export class Wingman {
   /* `floor(x, z)` how high the ground is, `clear(a, b)` whether anything
    * stands between two places. */
-  constructor(mat, floor, clear) {
-    const { g, from } = shape();
+  constructor(mat, floor, clear, id = '') {
+    const { g, from } = shape(AUTUMN.has(id) ? LIME : AMBER);
     this.from = from;
+    this.lit = 1;
     this.floor = floor;
     this.clear = clear;
     /* one of a kind, and instanced as the posts are: ./paper.js says why */
@@ -186,6 +194,7 @@ export class Wingman {
     this.up = new THREE.Vector3(0, 1, 0);
     this.nose = new THREE.Vector3(1, 0, 0);
     this.side = new THREE.Vector3();
+    this.v3 = new THREE.Vector3();
     this.m = new THREE.Matrix4();
     this.q = new THREE.Quaternion();
     this.home();
@@ -205,6 +214,21 @@ export class Wingman {
     this.near = 0;
     this.lookT = 0;
     this.busy = 0;
+  }
+
+  /* `night` as the light has it, 0 by day. It has lamps of its own for when the
+   * sun is down: without them it was a dark thing against dark trees. */
+  glow(night = 0) {
+    const lit = 1 + 1.5 * clamp(night * 1.6, 0, 1);
+    if (abs(lit - this.lit) < 0.02) {
+      return;
+    }
+    const { color } = this.mesh.geometry.attributes;
+    for (let i = 0; i < color.array.length; i += 1) {
+      color.array[i] *= lit / this.lit;
+    }
+    color.needsUpdate = true;
+    this.lit = lit;
   }
 
   /* The stands are on their feet: so is it. */
@@ -306,7 +330,6 @@ export class Wingman {
     nose.normalize();
     side.crossVectors(nose, up).normalize();
     const X = this.mesh.position;
-    this.v3 = this.v3 || new THREE.Vector3();
     this.v3.crossVectors(up, side);
     this.m.makeBasis(this.v3, up, side);
     this.mesh.quaternion.setFromRotationMatrix(this.m);
@@ -325,42 +348,38 @@ export class Wingman {
     this.spin(dt);
   }
 
-  /* The props, turned by hand: two swept strokes each, thin at the tail. */
+  /* The props, turned by hand: two swept strokes each, thin at the tail. It is
+   * done every frame, so nothing is made for it: a stroke's four corners are
+   * worked out once in CORNER and laid down in ORDER, a side each. */
   spin(dt) {
     this.turn = (this.turn + dt * 47) % (PI * 2);
     const A = this.mesh.geometry.attributes.position;
     const { array } = A;
     let o = this.from * 3;
-    const put = (x, y, z) => {
-      array[o] = x;
-      array[o + 1] = y;
-      array[o + 2] = z;
-      o += 3;
-    };
     for (let m = 0; m < 4; m += 1) {
-      const [x, z] = MOTORS[m];
+      const x = MOTORS[m][0];
+      const z = MOTORS[m][1];
       const way = m === 0 || m === 3 ? 1 : -1;
       for (let s = 0; s < STROKES; s += 1) {
         const from = this.turn * way + m * 1.3 + (s * PI * 2) / STROKES;
         for (let i = 0; i < BITS; i += 1) {
-          const a = from + way * i * 0.3;
-          const b = from + way * (i + 1) * 0.3;
-          const r0 = PROP * (0.96 - 0.75 * (i / BITS));
-          const r1 = PROP * (0.96 - 0.75 * ((i + 1) / BITS));
-          const y = 0.052;
-          const p0 = [x + cos(a) * r0, z + sin(a) * r0];
-          const p1 = [x + cos(b) * r1, z + sin(b) * r1];
-          const e0 = [x + cos(a) * PROP, z + sin(a) * PROP];
-          const e1 = [x + cos(b) * PROP, z + sin(b) * PROP];
-          /* a face for each side, turned as it should be for that way round */
-          for (let f = 0; f < 2; f += 1) {
-            const [q0, q1, q2, q3] = (f === 0) === (way < 0) ? [p0, e0, e1, p1] : [p0, p1, e1, e0];
-            put(q0[0], y, q0[1]);
-            put(q1[0], y, q1[1]);
-            put(q2[0], y, q2[1]);
-            put(q0[0], y, q0[1]);
-            put(q2[0], y, q2[1]);
-            put(q3[0], y, q3[1]);
+          for (let e = 0; e < 2; e += 1) {
+            const a = from + way * (i + e) * 0.3;
+            const c = cos(a);
+            const n = sin(a);
+            const r = PROP * (0.96 - 0.75 * ((i + e) / BITS));
+            CORNER[e * 4] = x + c * r;
+            CORNER[e * 4 + 1] = z + n * r;
+            CORNER[e * 4 + 2] = x + c * PROP;
+            CORNER[e * 4 + 3] = z + n * PROP;
+          }
+          const turned = way < 0 ? 0 : 6;
+          for (let k = 0; k < 12; k += 1) {
+            const q = ORDER[(k + turned) % 12] * 2;
+            array[o] = CORNER[q];
+            array[o + 1] = 0.052;
+            array[o + 2] = CORNER[q + 1];
+            o += 3;
           }
         }
       }

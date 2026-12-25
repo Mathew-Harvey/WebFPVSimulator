@@ -690,7 +690,7 @@ export class Drive {
     this.paper = new Paper(this.posts.mat, this.floor);
     this.posts.group.add(this.paper.mesh);
     this.trophy = new Trophy(this.posts.mat);
-    this.wing = new Wingman(this.posts.mat, this.floor, (a, b) => this.dh.clear(a, b));
+    this.wing = new Wingman(this.posts.mat, this.floor, (a, b) => this.dh.clear(a, b), this.dh.id);
     this.posts.group.add(this.wing.mesh);
     this.group.add(this.posts.group);
     /* a road nobody can see the stones of is a road at no speed; a circuit's
@@ -1874,6 +1874,7 @@ export class Drive {
     this.count = battle ? COUNT_MS : 0;
     this.state = 'wait';
     this.wing.home();
+    this.wing.glow(this.dh.light.night);
     if (duel || this.friends()) {
       this.shadows(14, 9, 3);
     } else {

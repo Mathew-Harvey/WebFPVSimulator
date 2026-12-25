@@ -2670,9 +2670,11 @@ export class Ride {
       const rx = this.v3.x - p.x;
       const rz = this.v3.z - p.z;
       const out = rx * p.hz - rz * p.hx;
-      /* (where one street runs into another it is wider or narrower in a step) */
-      const wide = this.model.halfAt(m.s, legAt(this.course, m.s)) - EYE_IN;
-      L.edge = L.edge < 0 ? wide : L.edge + (wide - L.edge) * near(wide > L.edge ? 6 : 14);
+      /* (where one street runs into another it is wider or narrower in a step:
+       * a narrower one is come in for on the way to it) */
+      const next = m.s + m.v * 0.2;
+      const wide = Math.min(this.model.halfAt(m.s, legAt(this.course, m.s)), this.model.halfAt(next, legAt(this.course, next))) - EYE_IN;
+      L.edge = L.edge < 0 ? wide : L.edge + (wide - L.edge) * near(wide > L.edge ? 6 : 22);
       const edge = L.edge;
       const at = Math.max(-edge, Math.min(edge, m.d + out * EYE_LEAN)) - m.d;
       this.v3.x += p.hz * (at - out);

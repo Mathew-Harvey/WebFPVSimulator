@@ -1673,7 +1673,7 @@ async function sceneRideEdges() {
     await sleep(300);
     await hold({ brake: 1 });
     check('the brake is back out of it', await until(`${R} return !r.screen && !r.hud.panel.hidden;`, 5000));
-    for (let k = 0; k < 7 && await pick() !== 'Set up'; k += 1) {
+    for (let k = 0; k < 14 && await pick() !== 'Set up'; k += 1) {
       await hold({ steer: k < 2 ? -1 : 1 });
     }
     check('and the bars come to Set up', await pick() === 'Set up', await pick());

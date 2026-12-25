@@ -116,7 +116,8 @@ const CSS = `
   .dr-grade { width: 40px; height: 40px; font-size: 27px; border-width: 4px; }
   .dr-duel b { font-size: 32px; }
   .dr-slide { transform: scale(.7); transform-origin: 50% 0; top: 4%; }
-  .dr-vs { min-width: 0; padding: 5px 10px; top: 76px; font-size: 12px; }
+  /* (under the score: the assists have the other side) */
+  .dr-vs, .dr.is-room .dr-vs { min-width: 0; padding: 3px 10px 5px; top: 132px; right: auto; left: 24px; font-size: 12px; }
   .dr-vs b { font-size: 16px; }
   .dr-score { min-width: 0; padding: 5px 14px 5px 10px; box-shadow: 4px 4px 0 var(--i); } .dr-score b { font-size: 27px; }
   .dr-map { transform: scale(.7); transform-origin: 0 100%; }
@@ -124,7 +125,7 @@ const CSS = `
 }
 /* (what the slide is worth goes on the left of it here: on the right it stood
    under Restart) */
-@media (max-height: 480px) and (pointer: coarse) { .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } /* (over the score, where nothing is touched: under the assists it had the handbrake on it) */
+@media (max-height: 480px) and (pointer: coarse) { .dr-tip { left: calc(50% - 37px); max-width: calc(100vw - 340px); box-sizing: border-box; } .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } /* (over the score, where nothing is touched: under the assists it had the handbrake on it) */
   .dr-vs, .dr.is-room .dr-vs { top: 5px; right: auto; left: max(24px, env(safe-area-inset-left)); padding: 1px 9px 3px; line-height: 1.25; box-shadow: 4px 4px 0 var(--i); transform: none; } .dr-vs b { font-size: 14px; } .dr-gap { height: 9px; margin-top: 2px; border-width: 2px; } .dr-score { top: 58px; } .dr-map { top: 122px; } .dr-flash { top: 37%; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
   .dr-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .dr-score { left: max(24px, env(safe-area-inset-left)); } .dr-map { left: max(22px, env(safe-area-inset-left)); } }

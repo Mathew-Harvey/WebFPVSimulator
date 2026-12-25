@@ -84642,3 +84642,32 @@ A GT pause in the first seconds showed the race's title card at full strength ov
 New scene `minigames-check --only=pausetrack`, all four games: 13 fails before the change, passes after (with a pad's B on GT and the drift stretch added to it). Also pass: ride, ridetrack, overpause, gttrack, menu, tracks, drive, surf, film, gt, lint:preload, lint:i18n; lint:shell the same 7 as before. Not flown, not tried with a real pad. Web only. Held on the branch until Mat has played tonight's version.
 
 Latency: none in flight. A menu path and one style rule.
+
+## 2026-12-25, 01:25Z: the drift rivals read the other car, make mistakes, and are four kinds of driver
+
+The owner, 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports"; 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+WHAT A GOOD PERSON DOES THAT OURS DID NOT. A rival drove the road by its plan and kept a gap. Behind you it hung out as far as it would have alone, went over the other way when the road did, drove into a car that had spun, stood in the middle of the road when it ended up in front, and never once put a wheel wrong.
+
+`src/game/drift/wits.js` is what it makes of the other car, and only a rival has it (`bot.wits`): the help in the player's seat is the same `DriftBot` with none, and its path is the old one line for line (check:drive passes all 2730).
+- BEHIND: it sees your car as late as a person would (0.34, 0.22, 0.12 s by level) and takes its angle from yours; throws it in by the road and to as far round as you usually are; gives room when you slow where the road does not ask it; both feet on the brake and round the inside of somebody who has spun; and pulls over for you if it is past you.
+- IN FRONT: takes notice of who is on its door. It was never one to brake for nothing and is not now.
+- MISTAKES, asked of the pedals and never of the car: thrown in late, too much gas, a foot that comes off. Rolled once a bend, never where there is a wall to make them into.
+- MANNERS: bold, tidy, late, cool. Another one each battle, and the line at the start says which.
+
+MEASURED, `npm run check:tandem` (new, `scripts/tandem-check.js`): 960 halves of a battle against ten pretend players (who go shallow, go deep, drive slowly, lift, straighten, brake, spin) on the eight drift tracks, on seeds nothing was tuned on. Before, then now:
+- a change in your angle that is in theirs: 0.23, 0.39, 0.63 by level; now 0.46, 0.62, 0.59
+- degrees between the two behind somebody who hangs it out little: 12.3; now 6.8
+- on your door in a slide, of a hundred: 0, 15, 50; now 1, 25, 53
+- somebody who spins is hit hard 1.07 times a minute; now 0.39
+- in front they are marked 25.4, 42.8, 56.3; now 26.0, 42.7, 55.1, so a level is still a clear step
+
+WHAT WENT WRONG. The first version chased WORSE than none: gaps grew by a third and the switch came twice as late, because it copied an angle it had seen late, at the place it had then got to. When to throw it in is the road's to say; only how far is the other car's. And asked for that angle itself it was there half a second late, so while theirs is still going out it asks for 1.7 of it. The first dice were a poor pair (a low roll, then another low roll), so nearly every mistake was the same one.
+
+FOUND BY LOOKING: in a short window with a mouse the rival's card stood under the assists and could not be read, and on a phone the assists stood on the line at the start. Both moved.
+
+NEW WORDS (menus thread): the four `says` in wits.js.
+
+CHECKS: check:tandem, check:drive 2730, check:drift 29, bench:drift 78 of 78, minigames-check drive 72, lint:preload, lint:quality. Not run: verify (nothing of the plant).
+
+LATENCY: a rival thinks 0.6 us longer a step of 240 a second, 2 to 3 us a picture at 60. Nothing drawn. Two plans are made as a battle begins, 15 to 20 ms where the old ones were made on the page before; nothing in flight.

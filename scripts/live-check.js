@@ -3,11 +3,15 @@
  *
  * The map service is not asked. A tile is written here, byte by byte, with
  * a small town in it, and read back by src/maps/earth/live.js; then the
- * town is stood in every region the art books know and built. What it
- * holds: the reader gets back what was written; nothing drawn has a number
- * missing; every building is solid; the start is on a street and clear; the
- * same place is the same twice; and nothing that a pilot types can ask for
- * a place that is not one.
+ * town is stood on a hill in every region the art books know, and built a
+ * square at a time as the streets ahead of a pilot are. What it holds: the
+ * reader gets back what was written; nothing drawn has a number missing;
+ * every building is solid; the start is on a street and clear; squares meet
+ * without a step; the ground drawn is the ground landed on; the same square
+ * is the same twice, whichever way a pilot came to it; the famous things
+ * stand where they are; a busy or silent service is asked again, and what
+ * did not come is never taken for sea level; and nothing that a pilot types
+ * can ask for a place that is not one.
  *
  *   npm run check:live
  *
@@ -27,10 +31,12 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { readTile, placeFrom, askedFor, ribbon } from '../src/maps/earth/live.js';
-import { layout, earsOf } from '../src/maps/earth/plan.js';
+import { readTile, askedFor } from '../src/maps/earth/live.js';
+import { World, LEAF } from '../src/maps/earth/world.js';
+import { make } from '../src/maps/earth/make.js';
+import { earsOf } from '../src/maps/earth/plan.js';
 import { regionOf } from '../src/maps/earth/books.js';
-import { mountains } from '../src/maps/earth/land.js';
+import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
 
 let failed = 0;
 const say = (ok, what, detail = '') => {
@@ -106,93 +112,169 @@ const layers = readTile(bytes, ['building', 'transportation', 'water', 'landcove
 say(layers.building.length === houses.length && layers.transportation.length === 5, 'the reader reads what was written', `${layers.building.length} buildings`);
 say(layers.building.at(-4).tags.render_height === 90 && layers.building.at(-4).tags.colour === 'beige', 'numbers and words with it');
 
-const where = (lat, lon, tall = null) => {
+/* The town, in the middle of its tile, with bare land in the tiles round
+ * it, on a hill that leans, with a knoll on it. `order` is the order the
+ * tiles come in, which a service does not promise. */
+const knoll = (e, n) => 60 + e * 0.06 - n * 0.03 + 14 * Math.exp(-((e - 90) ** 2 + (n - 40) ** 2) / 9000);
+function town([lat, lon], hill = knoll, order = 1) {
   const n = 2 ** 14;
   const X = Math.floor(((lon + 180) / 360) * n) + 0.5;
   const Y = Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n) + 0.5;
-  const back = [(Math.atan(Math.sinh(Math.PI * (1 - (2 * Y) / n))) * 180) / Math.PI, (X / n) * 360 - 180];
-  return placeFrom(...back, 'Somewhere', [{ x: Math.floor(X), y: Math.floor(Y), layers }], tall);
-};
+  const w = new World((Math.atan(Math.sinh(Math.PI * (1 - (2 * Y) / n))) * 180) / Math.PI, (X / n) * 360 - 180);
+  w.tall = hill;
+  const tiles = w.tilesOf([-700, -700, 700, 700]).map(([i, j]) => [i, j, i === Math.floor(X) && j === Math.floor(Y) ? layers : {}]);
+  w.face(w.grainOf(tiles));
+  (order > 0 ? tiles : tiles.reverse()).forEach((t) => w.give(...t));
+  w.begin();
+  return w;
+}
+const boxesOf = (m) => m.solids.flatMap((s) => Array.from({ length: s.length / 9 }, (_, i) => s.subarray(i * 9, i * 9 + 9)).filter((p) => p[1]));
+const missing = (m) => Object.values(m.tiers).reduce((t, v) => t + [...v.pos].filter((x) => !Number.isFinite(x)).length, 0);
+const trisOf = (m) => Object.values(m.tiers).reduce((t, v) => t + v.n / 3, 0);
+
 const SPOTS = { japan: [35.66, 139.7], britain: [53.8, -1.5], europe: [48.9, 2.3], america: [44, -121], south: [-32, 115.8], desert: [29.2, 25.5], tropic: [1.3, 103.8] };
 for (const [region, at] of Object.entries(SPOTS)) {
-  const place = where(...at);
-  const { S, I, buildings } = layout(place, {});
-  let holes = 0;
-  for (const b of S.bins.values()) {
-    holes += b.pos.reduce((n, v) => n + (Number.isFinite(v) ? 0 : 1), 0);
+  const w = town(at);
+  const made = [];
+  for (const i of [-1, 0]) {
+    for (const j of [-1, 0]) {
+      made.push(make(w, 0, i, j, 'low'));
+    }
   }
-  const boxes = I.P.list.filter((p) => p.lo && p.hi);
-  const solid = (x, y, z) => boxes.some((p) => x >= p.lo[0] && x <= p.hi[0] && y >= p.lo[1] && y <= p.hi[1] && z >= p.lo[2] && z <= p.hi[2]);
-  const hollow = boxes.length ? buildings.filter((b) => {
+  const boxes = made.flatMap(boxesOf);
+  const solid = (x, y, z) => boxes.some((p) => x >= p[2] && x <= p[5] && y >= p[3] && y <= p[6] && z >= p[4] && z <= p[7]);
+  const here = w.buildings([-LEAF + 20, -LEAF + 20, LEAF - 20, LEAF - 20]).filter((b) => b.p.every(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < LEAF));
+  const hollow = here.filter((b) => {
     const [t] = earsOf(b.p);
-    return !solid((t[0][0] + t[1][0] + t[2][0]) / 3, 1.5, -(t[0][1] + t[1][1] + t[2][1]) / 3);
-  }).length : -1;
-  const { spawn } = place;
-  const inWay = [0, 2, 4, 6, 8].filter((k) => solid(spawn.x + Math.cos((spawn.deg * Math.PI) / 180) * k, 1, -(spawn.y + Math.sin((spawn.deg * Math.PI) / 180) * k))).length;
-  const again = layout(where(...at), {});
-  const same = again.I.P.list.length === I.P.list.length && again.S.count() === S.count();
-  say(regionOf(at) === region && holes === 0 && hollow === 0 && inWay === 0 && same && I.P.list.length < 47000, `a town in the ${region} book`, `${buildings.length} buildings, ${Math.round(S.count())} triangles, ${I.P.list.length} solids, ${hollow} hollow, ${holes} missing numbers, ${inWay} in the way of the start${same ? '' : ', NOT the same twice'}`);
+    const [x, y] = [0, 1].map((k) => (t[0][k] + t[1][k] + t[2][k]) / 3);
+    return !solid(x, w.ground(x, y) + 1.5, -y);
+  }).length;
+  const { spawn } = w;
+  const a = (spawn.deg * Math.PI) / 180;
+  const inWay = [0, 2, 4, 6, 8].filter((k) => {
+    const [x, y] = [spawn.x + Math.cos(a) * k, spawn.y + Math.sin(a) * k];
+    return solid(x, w.ground(x, y) + 1, -y);
+  }).length;
+  const bad = made.reduce((t, m) => t + missing(m), 0);
+  say(regionOf(at) === region && !bad && !hollow && !inWay && here.length > 10 && !spawn.raft, `a town in the ${region} book`, `${here.length} buildings, ${Math.round(made.reduce((t, m) => t + trisOf(m), 0))} triangles, ${boxes.length} boxes, ${hollow} hollow, ${bad} missing numbers, ${inWay} in the way of the start`);
 }
-const town = where(35.66, 139.7);
-say(!town.buildings.some((b) => b.h === 50), 'an outline that has its parts mapped is left to them');
-say(town.ways.length === 3 && town.paths.length === 1, 'a tunnel is not a street on top', `${town.ways.length} streets, ${town.paths.length} path`);
-say(town.zebras.length > 0 && town.water.length === 1, 'a crossing where a path meets a road, and the pond');
-const empty = placeFrom(0, -30, 'The sea', [{ x: 0, y: 0, layers: {} }]);
-const sea = layout(empty, {});
-say(sea.buildings.length === 0 && Number.isFinite(empty.spawn.x), 'nowhere at all is still a place to fly');
+
+const w = town([40.6, 14.5]);
+{
+  const all = w.buildings([-300, -300, 300, 300]);
+  say(all.length > 20 && !all.some((b) => b.h === 50), 'an outline that has its parts mapped is left to them', `${all.length} buildings`);
+  const ways = w.find('ways', [-500, -500, 500, 500]);
+  say(ways.length > 0 && !ways.some((v) => v.line.some(([x, y]) => Math.hypot(x, y) < 1e-6)) && w.find('water', [-500, -500, 500, 500]).length === 1, 'the streets and the pond', `${ways.length} streets`);
+}
+/* Two squares side by side have one line of ground between them, and the
+ * four that a larger one is cut into stand on the ground it stood on. */
+{
+  const n = LEAF / CELL;
+  let step = 0;
+  for (let i = -2; i < 2; i += 1) {
+    for (let j = -2; j < 2; j += 1) {
+      const [a, b, c] = [make(w, 0, i, j, 'low'), make(w, 0, i + 1, j, 'low'), make(w, 0, i, j + 1, 'low')].map((m) => m.nodes);
+      for (let k = 0; k <= n; k += 1) {
+        step = Math.max(step, Math.abs(a[k * (n + 1) + n] - b[k * (n + 1)]), Math.abs(a[n * (n + 1) + k] - c[k]));
+      }
+    }
+  }
+  say(step < 1e-6, 'squares meet without a step', `${step.toExponential(1)} m at most`);
+}
+/* The ground drawn is the ground landed on. The first tier of a square is
+ * its ground, in metres from the square's corner: every corner of a triangle
+ * that faces up lies on the ground a craft is held up by, or a hand over
+ * or under it (paint, water), but for the skirt that hangs down the edge. */
+{
+  let [least, most, many] = [Infinity, -Infinity, 0];
+  const m = make(w, 0, 0, 0, 'high');
+  const { pos, normal } = m.tiers.g;
+  for (let k = 0; k * 3 < pos.length; k += 1) {
+    const edge = [pos[k * 3], -pos[k * 3 + 2]].some((v) => v < 0.01 || v > LEAF - 0.01);
+    if (normal[k * 4 + 1] > 90 && !edge) {
+      const d = pos[k * 3 + 1] - w.ground(pos[k * 3], -pos[k * 3 + 2]);
+      [least, most, many] = [Math.min(least, d), Math.max(most, d), many + 1];
+    }
+  }
+  say(many > 300 && least > -0.3 && most < 0.12, 'the ground drawn is the ground landed on', `${many} corners, ${least.toFixed(3)} to ${most.toFixed(3)} m off it`);
+}
+/* The same square, however the pilot came to it. */
+{
+  const other = town([40.6, 14.5], knoll, -1);
+  make(other, 0, 2, 2, 'high');
+  make(other, 1, -1, -1, 'high');
+  const same = [[0, 0, 0], [0, -1, 0], [1, 0, 0], [2, -1, 0]].every((q) => {
+    const [a, b] = [make(w, ...q, 'high'), make(other, ...q, 'high')];
+    return Object.keys(a.tiers).every((k) => a.tiers[k].pos.length === b.tiers[k].pos.length && a.tiers[k].pos.every((v, i) => v === b.tiers[k].pos[i]))
+      && a.solids.every((s, k) => s.length === b.solids[k].length && s.every((v, i) => v === b.solids[k][i]));
+  });
+  say(same, 'a square is the same from whichever way a pilot comes to it');
+}
+/* Nowhere at all is still a place to fly; and what is famous stands. */
+{
+  const sea = new World(0, -30);
+  sea.tall = () => -4000;
+  sea.face(0);
+  sea.tilesOf([-700, -700, 700, 700]).forEach(([i, j]) => sea.give(i, j, {}));
+  sea.begin();
+  const m = make(sea, 0, 0, 0, 'low');
+  say(missing(m) === 0 && Number.isFinite(sea.spawn.x), 'the middle of the sea is still a place to fly');
+  const giza = new World(29.9792, 31.1342);
+  giza.tall = () => 60;
+  giza.face(0);
+  giza.tilesOf([-700, -700, 700, 700]).forEach(([i, j]) => giza.give(i, j, {}));
+  giza.begin();
+  let top = 0;
+  let boxes = 0;
+  for (const i of [-1, 0]) {
+    for (const j of [-1, 0]) {
+      const p = make(giza, 0, i, j, 'low');
+      boxes += boxesOf(p).length;
+      for (let k = 1; k < p.tiers.mm0.pos.length; k += 3) {
+        top = Math.max(top, p.tiers.mm0.pos[k]);
+      }
+    }
+  }
+  say(top > 100 && boxes > 50, 'the Great Pyramid stands where it is, and it is solid', `${top.toFixed(0)} m up, ${boxes} boxes`);
+}
 say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => askedFor(q) === null) && askedFor('?at=1.5,-2').lat === 1.5, 'only a place on Earth can be asked for');
 
-/* THE SAME TOWN ON A HILL: one that leans a fifth, with a knoll on it. */
-const hill = (e, n) => 300 + e * 0.2 - n * 0.07 + 18 * Math.exp(-((e - 90) ** 2 + (n - 40) ** 2) / 6000);
-const steep = where(40.6, 14.5, { near: hill, far: hill });
-const { land } = steep;
-say(Boolean(land) && !where(40.6, 14.5, { near: () => 12, far: () => 12 }).land, 'a hill has land under it, and the level does not', `${steep.range.toFixed(0)} m from the lowest to the highest`);
-say(land.at(steep.spawn.x, steep.spawn.y) === 0 && [0, 1, 2, 3].every((k) => Math.abs(land.at(steep.spawn.x + Math.cos(k * 1.57) * 4, steep.spawn.y + Math.sin(k * 1.57) * 4)) < 1e-9), 'the start is level, at nought');
-const plan = steep.ways.flatMap((w) => ribbon(w.line, w.w).flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]));
-const laid = [land.drape(plan), land.drape(plan), ...land.ground(() => 'x').values()];
-let off = 0;
-let down = 0;
-let all = 0;
-for (const { pos } of laid) {
-  for (let i = 0; i < pos.length; i += 9) {
-    const under = [0, 3, 6].map((k) => land.at(pos[i + k], -pos[i + k + 2]) - pos[i + k + 1]);
-    if (under[0] > 0.0149 && under[0] < 0.241 && under.every((u) => Math.abs(u - under[0]) < 0.001)) {
-      continue; /* the floor under the pieces: a piece sunk by mistake is missed from the sum below */
-    }
-    off = Math.max(off, ...under.map(Math.abs));
-    const a = ((pos[i + 5] - pos[i + 2]) * (pos[i + 6] - pos[i]) - (pos[i + 3] - pos[i]) * (pos[i + 8] - pos[i + 2])) / 2;
-    down += a < 0 ? 1 : 0;
-    all += a;
-  }
-}
-const whole = (1080 * 2) ** 2;
-say(off < 1e-4 && down === 0, 'the ground drawn is the ground landed on', `${off.toExponential(1)} m apart at most, ${down} faced down`);
-say(laid[1].pos.length === 0 && Math.abs(all - whole) < whole * 1e-4, 'the ground is covered once, all of it', `${all.toFixed(0)} of ${whole} square metres, ${laid.map((l) => l.pos.length / 9)} pieces`);
+/* THE SERVICE, on a bad day. */
 {
-  const { I, S, buildings } = layout(steep, {});
-  const boxes = I.P.list.filter((p) => p.lo && p.hi);
-  let open = 0;
-  let bare = 0;
-  for (const b of buildings) {
-    b.p.forEach((p, i) => {
-      const q = b.p[(i + 1) % b.p.length];
-      /* half a metre in from the middle of each wall, at the ground */
-      const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      const x = (p[0] + q[0]) / 2 - ((q[1] - p[1]) / l) * 0.6;
-      const y = (p[1] + q[1]) / 2 + ((q[0] - p[0]) / l) * 0.6;
-      const g = land.at(x, y);
-      open += l > 3 && !boxes.some((s) => x >= s.lo[0] && x <= s.hi[0] && -y >= s.lo[2] && -y <= s.hi[2] && s.lo[1] < g && s.hi[1] > g + 0.1) ? 1 : 0;
-    });
-    bare += b.foot + b.y > Math.min(...b.p.map((p) => land.at(...p))) + 1e-9 ? 1 : 0;
-  }
-  let holes = 0;
-  for (const b of S.bins.values()) {
-    holes += b.pos.reduce((n, v) => n + (Number.isFinite(v) ? 0 : 1), 0);
-  }
-  say(open === 0 && bare === 0 && holes === 0, 'no house on the hill has a gap under it', `${buildings.length} houses, ${open} gaps, ${bare} short, ${holes} missing numbers`);
+  const real = globalThis.fetch;
+  let asked = 0;
+  const answers = (...list) => {
+    asked = 0;
+    globalThis.fetch = async () => {
+      const a = list[Math.min(asked, list.length - 1)];
+      asked += 1;
+      if (a === 'down') {
+        throw new TypeError('Failed to fetch');
+      }
+      return { ok: a === 200, status: a, arrayBuffer: async () => new ArrayBuffer(3) };
+    };
+  };
+  const ask = () => fetched('x', [1, 1]).then((b) => (b ? b.byteLength : b), () => 'threw');
+  answers('down', 503, 200);
+  const late = [await ask(), asked];
+  answers(429);
+  const busy = [await ask(), asked];
+  answers(404);
+  const none = [await ask(), asked];
+  globalThis.fetch = real;
+  say(`${late},${busy},${none}` === '3,3,threw,3,,1', 'a busy or silent service is asked again, and a missing file is not');
+  let down = true;
+  const hills = new Relief(40, 14, 12, async () => {
+    if (down) {
+      throw new Error('down');
+    }
+    return { w: 512, h: new Float32Array(512 * 512).fill(700) };
+  });
+  const first = await hills.need([-50, -50, 50, 50]).then(() => 'came', () => 'threw');
+  down = false;
+  await hills.need([-50, -50, 50, 50]);
+  say(first === 'threw' && hills.at(0, 0) === 700, 'heights that did not come are not taken for sea level, and are asked for again');
 }
-const far = mountains({ near: hill, far: hill }, 0, 300, 24, 6);
-say(far.pos.every(Number.isFinite) && far.nor.every(Number.isFinite) && far.index.length === 24 * 6 * 6, 'the mountains are whole');
 
 console.log(failed ? `${failed} failed` : 'all pass');
 process.exit(failed ? 1 : 0);

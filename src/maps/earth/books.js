@@ -28,7 +28,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { sash, arch, pair, shop, door, blank } from './facade.js';
+import { sash, arch, shop, door, blank } from './facade.js';
 import { seeded, westEnd } from './styles.js';
 
 const pick = (list, r) => list[Math.floor(r * list.length) % list.length];

@@ -14622,7 +14622,7 @@ export async function boot({ loading, bootStart, mapId }) {
         ? shell.camera.position
         : (mode === 'title' ? shell.quad.position : pCurr);
       view.updateShadowFocus(focus);
-      /* A place that builds itself as it is flown (src/maps/earth/ahead.js)
+      /* A place that builds itself as it is flown (src/maps/earth/stream.js)
        * has refilled view.colliders: the plant gets the same solids, between
        * two frames and so between two steps. */
       if (view.solidTurn && view.solidTurn() !== solidTurnSeen) {

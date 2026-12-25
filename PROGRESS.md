@@ -79851,3 +79851,32 @@ LATENCY: nothing on any other map. In a live place the squares are made off the 
 For whoever joins this with the mini games: `assets/world/ID.jpg` is wanted for each of their maps, and the globe shows a broken picture until it is there.
 
 Run on this tree: `check:world-globe`, all pass. Not run since the endless world: check:earth, check:live, check:ahead, the lints, verify. Nobody has flown it.
+
+## 2026-12-25 (later still): the wilds, the way in, a bad day at the map service, and the old code gone
+
+The owner's order of the morning: "get this feature release ready", "every town and city on earth", "amazon
+rainforest, the primids the red sea , hawaii".
+
+- **Woods.** A thick wood's trees are a trunk and five lumps and stand as tall as the climate grows them. Crowded
+  squares are made sooner: `boxesOf` puts a wall only in the strips it spans, checked against the old one on 3,000
+  random shapes, and the worst square of the 60 random places went from 1,933 ms to 376 ms in the worker.
+- **The wilds** (`src/maps/earth/wilds.js`): outcrops, rocks, bushes, tufts and cactus by climate, all solid.
+- **Found on the way:** palm fronds were missing wherever no building stood, because the sheet's chunk was never set.
+  A great bridge's whole approach was dropped and its deck ended in mid air; only the part on the great span is cut
+  now. Towers from far off were striped like a zebra; they have ribs or glass.
+- **The way in.** "The world" is the fifth panel of the title page. The globe's search offers famous places before a
+  word is typed (`src/world/famous.js`) and finds them without asking anybody. The page and the panel are in the
+  nine languages of the Steam edition.
+- **A bad day at the map service.** Three faults. A request that hung was waited for without end, and held every
+  square that shares its tile. Heights that did not come were taken for nought, so a square made in that moment stood
+  at sea level among hills. A place that would not start left the pilot on the title page over another map. Now each
+  request has twelve seconds and two more goes, a height that did not come is asked for again, land that is late says
+  so in the credit line, and a place that will not start goes back to the globe with its pin and a word about it.
+  Tried in a browser with the service cut off at the start and in flight.
+- **Retired:** `ahead.js`, `worker.js`, `ahead-check.js` and the first live place's half of `index.js`, `live.js` and
+  `land.js`, about 1,100 lines. `check:live` is rewritten for the endless world: seven regions on a hill, squares meet
+  without a step, the drawn ground is the ground landed on, a square is the same from either way, the pyramid, the
+  sea, and the service on a bad day.
+- **Checks run:** check:live, check:earth, check:world-globe, check:props, lint:preload, lint:boot, lint:quality,
+  lint:i18n all pass. lint:shell (11) and lint:nouns (148) fail with the same lines on the main this branch is from.
+  Not run: verify. Not flown by a person, and the endless stream is not timed on a real card.

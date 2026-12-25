@@ -7542,5 +7542,9 @@ export default {
 "d8ppz0": "Dieser Rivale ist mutig: dicht dran und etwas wild.",
 "rqdrug": "Dieser Rivale fährt sauber: fast nie ein Fehler.",
 "1s66g6o": "Dieser Rivale stellt sein Auto spät quer.",
-"1i20omr": "Dieser Rivale lauert hinten und schlägt dann zu."
+"1i20omr": "Dieser Rivale lauert hinten und schlägt dann zu.",
+"4vmxly": "Vorderbremsen zu heiß: früher bremsen",
+"17jfs1l": "Vorderreifen halb runter: weniger lenken, mehr Geduld",
+"1dfq52x": "Hinterreifen halb runter: aus den Kurven sanft ans Gas",
+"1vu6pac": "ABS und Traktionskontrolle, wie beim echten. Reifen verschleißen, Bremsen lassen nach und Sprit wiegt, für alle."
 };

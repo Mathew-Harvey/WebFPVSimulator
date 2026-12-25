@@ -84804,3 +84804,12 @@ CHECKED, on the code before the join with drift's filmed pairs: `check:gt` on al
 WHAT WENT WRONG. The first sparks were wide and short and read as paint on the door. A rival leaning on the player's back wheel spun the player from third to ninth in one race of 24, found because check:gt failed on it. My own spark check first read the sheet before anything had been drawn.
 
 LATENCY: no draw more in flight or in a race (above). Script for a second of a twelve car race 6.7 to 7.2 ms with wear and without. One more filter for another car that is heard, on the sound's own thread. Proxies: there is no GPU here.
+
+## 2026-12-25, GT's four tyre and brake lines in nine languages (menus thread)
+
+The GT thread's wear and brake lines (its branch claude/project-thread-e02isz,
+src/game/gt/gt.js) added to scripts/i18n/source.json and all nine catalogues:
+the hot brakes call, the two worn tyre calls and the new end of the Race car
+only line. The old Race car only line stays until that code is on this branch.
+lint:i18n ok, 7385 strings. Not looked at on screen: the calls only show late
+in a race. Latency: none, catalogue text only.

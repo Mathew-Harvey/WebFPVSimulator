@@ -1301,6 +1301,39 @@ async function duel() {
  * the rivals, which is what the garage opens on. Holding the go key and nothing else used to
  * win it on the long circuits. */
 async function first() {
+  /* off the lights with the throttle flat and the car aimed at the line on two
+   * keys, a quarter of a second late, as somebody new does: to and fro at full
+   * lock it stayed at 22 km/h for as long as they did that */
+  {
+    const taps = [0, 1, 2, MANUAL].map((help) => [12, 15, 18].map((late) => {
+      const race = new Race({ laps: 2, bots: 11, level: 0, seed: 3, goIn: 0.3, player: { car: 'shiden', slot: 7 } });
+      const c = race.player;
+      const m = c.model;
+      const h = new Hands();
+      const W = new Wheel();
+      Object.assign(m.aids, AIDS[help]);
+      c.easy = help === 0;
+      c.tyres.steady = c.easy;
+      m.auto = true;
+      h.first = false;
+      const R = ring();
+      const seen = [];
+      while (race.clock < 8) {
+        const j = (c.at.i + Math.round(Math.max(9, m.speed * 0.8) / R.step)) % R.n;
+        const x = R.x[j] - R.hz[j] * R.lineD[j] - m.x;
+        const z = R.z[j] + R.hx[j] * R.lineD[j] - m.z;
+        seen.push(Math.atan2(z * m.hx - x * m.hz, x * m.hx + z * m.hz) - m.yawRate * 0.12);
+        const a = seen[Math.max(0, seen.length - late)];
+        const keys = race.phase === 'race' ? ['KeyW', ...(Math.abs(a) > 0.02 ? [a > 0 ? 'KeyD' : 'KeyA'] : [])] : [];
+        const I = h.read(1 / 60, new Set(keys), null, true, m.speed);
+        W.hold('keys', help, I, m, c, R, 1 / 60);
+        race.step(1 / 60, I);
+        race.events.length = 0;
+      }
+      return m.speed * 3.6;
+    }));
+    check('somebody a little late on two keys gets away from the start', taps.flat().every((v) => v > 75), taps.map((t) => t.map((v) => v.toFixed(0)).join(' ')).join(', '));
+  }
   const seeds = LONG > 5 ? [4] : [4, 9];
   const go = (o) => seeds.map((seed) => person({
     help: 0, who: 'keys', car: GT3_ORDER[seed % 4], practice: false, bots: 11, level: 0, laps: RACE, seed, ...o,

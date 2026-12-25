@@ -2657,7 +2657,7 @@ export class GtGame {
     fact('Top speed', `${Math.round(this.top * 3.6)} km/h`);
     const up = c.slot + 1 - place;
     fact(up < 0 ? 'Places lost' : 'Places made', String(Math.abs(up)));
-    fact('Contacts', String(c.hits));
+    fact('Contacts', String(c.bumps));
     const ideal = this.here ? 0 : idealOf(this.prefs.car);
     left.append(facts);
     /* the three laps to beat, the ones there have been filled in, drawn as

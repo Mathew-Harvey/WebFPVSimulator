@@ -760,6 +760,8 @@ export class Take {
       }
       return;
     }
+    /* (a cup won is on the roof behind the results, and not in the film) */
+    D.crown(this.screen ? 0 : D.cupWon);
     this.plan(2);
     const fine = !this.screen && !e.fined;
     const dt = dtMs * e.rate * (fine ? FINE_RATE : 1);
@@ -794,6 +796,8 @@ export class Take {
     D.posts.frame(s);
     D.crashes.play(now);
     D.loose.frame(s);
+    D.bulbs.frame(s, p, D.dh.self.show, D.dh.light.night > 0.5, D.cam);
+    D.fx.fall(s, D.cam, 0);
     D.tell(p);
     const by = this.shoot(p, i, k, u, s);
     /* after the lens: at a cut it is this lens's smoke and not the last's */

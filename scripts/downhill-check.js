@@ -411,6 +411,13 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     const close = a.I.people.filter((p) => a.ground.find(p.x, p.z, q) && Math.abs(q.d) < 3.1).length;
     check('and the people beside it stand back out of the picture', close < a.I.people.length * 0.1, `${close} of ${a.I.people.length} within three metres of its middle`);
   }
+  {
+    /* a cut runs out into the air where the hill falls away from under it:
+     * what was parked at its middle stood on nothing */
+    const parked = a.parts.filter((p) => p.t === 'box' && p.solid && /^(truck|lorry bed|tent table)$/.test(p.name || ''));
+    const hangs = parked.filter((p) => [[p.lo[0], p.lo[2]], [p.hi[0], p.lo[2]], [p.lo[0], p.hi[2]], [p.hi[0], p.hi[2]]].some(([x, z]) => p.lo[1] - a.ground.floor(x, z) > 1.1));
+    check('and nothing is parked in the air', hangs.length === 0, `${parked.length} parked, ${hangs.map((p) => p.name).join(', ') || 'all on the ground'}`);
+  }
   check('the place is built the same twice', JSON.stringify(a.parts) === JSON.stringify(b.parts), `${a.parts.length} parts`);
   /* a measured hill is as wide as it is just there, and a rider's shoulders
    * are a hand wider than the wheels; the made up ones are as wide as their

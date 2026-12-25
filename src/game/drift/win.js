@@ -32,8 +32,10 @@
  */
 
 import { CAR_STEP } from '../../car/carmodel.js';
+import { P } from '../../car/pose.js';
 import { at, wrapS } from './course.js';
 import { Donut } from './donut.js';
+import { Fireworks } from './fireworks.js';
 import { MOST } from './hold.js';
 
 /* the room it wants, m, from the middle of the road to whatever stands beside
@@ -52,6 +54,24 @@ const LASTS = 10;
 const FAR = 9.5;
 const HIGH = 1.5;
 const GOES = 0.09;
+/*
+ * AND FOR A CUP IT STOPS, with the cup on its roof: the lens comes in and down
+ * until it looks up past the car at the sky, which is where the rockets are.
+ * When, s, how long the lens takes over it, how far off and how high it ends
+ * up, how much higher it looks, and when that is over.
+ */
+const STOPS = 6.5;
+const COMES = 2.4;
+const NEAR = 7.4;
+const LOW = 0.6;
+const SKY = 1.75;
+const STAYS = 17;
+
+/* what goes up for a cup in silver, and for one in gold */
+const ROCKETS = {
+  1: [[0.82, 0.92, 1], [1, 1, 1], [0.44, 0.89, 0.72], [0.55, 0.74, 1]],
+  2: [[1, 0.74, 0.22], [1, 0.95, 0.72], [1, 0.42, 0.62], [1, 0.52, 0.2]],
+};
 
 export class Win {
   constructor(D, mine = true) {
@@ -102,6 +122,8 @@ export class Win {
     if (this.ok && mine) {
       D.paper.rain(...this.mid);
     }
+    this.way = 1; // which way the lens goes round
+    this.rockets = this.ok && D.cupWon ? new Fireworks(D.fx, D.sound, ROCKETS[D.cupWon], D.lite ? 0.5 : 1) : null;
     this.t = 0;
   }
 
@@ -138,7 +160,13 @@ export class Win {
       if (this.n % 2 === 0) {
         ask.hand = this.n < 300 ? 1 : 0;
         e.input.most = MOST;
-        donut.step(CAR_STEP * 2, e.car, ask, e.input);
+        if (this.still) {
+          Object.assign(e.input, {
+            throttle: 0, brake: 1, hand: 1, clutch: 1,
+          });
+        } else {
+          donut.step(CAR_STEP * 2, e.car, ask, e.input);
+        }
       }
       e.car.step(CAR_STEP, e.input);
       if (this.n % 2 === 0) {
@@ -153,6 +181,8 @@ export class Win {
     const [me, them] = mine ? [this.car, this.other] : [this.other, this.car];
     D.fx.from(0, me.pose, D.drawn.me.body, s, D.dye);
     D.fx.from(1, them.pose, D.drawn.them.body, s, D.theirs);
+    const p = this.car.pose;
+    D.fx.leans(p[P.hx], p[P.hz], p[P.roll], p[P.pitch]);
     D.clock += s * 1000;
     D.fx.frame(D.clock);
   }
@@ -161,9 +191,15 @@ export class Win {
     const { D, car, other } = this;
     const dt = Math.min(0.05, ms / 1000);
     this.t += dt;
-    if (!this.ok || !this.donut.on || this.t > LASTS) {
+    const { rockets } = this;
+    if (!this.ok || (rockets ? this.t > STAYS : !this.donut.on || this.t > LASTS)) {
       return false;
     }
+    /* as its nose comes round to the lens, or it is a side of a car */
+    const [x, z] = [this.D.cams.cam[0] - car.pose[0], this.D.cams.cam[2] - car.pose[2]];
+    const faces = (x * car.pose[P.hx] + z * car.pose[P.hz]) / (Math.hypot(x, z) || 1);
+    this.still = rockets && (this.still || !this.donut.on || this.t > STOPS + 4 || (this.t > STOPS && faces > 0.4 && faces > this.faced && faces < 0.8));
+    this.faced = faces;
     this.go(dt);
     const p = car.pose;
     const { mid } = this;
@@ -173,24 +209,42 @@ export class Win {
     const me = this.mine ? p : other.pose;
     D.drawn.me.put(me, D.sway);
     D.drawn.them.put(this.mine ? other.pose : p, D.sway);
+    D.crown(D.cupWon);
     D.posts.frame(dt);
     D.paper.frame(dt, D.cams.cam);
     D.tell(me);
     D.inside(false, me, dt);
     const { cams } = D;
     const { cam } = cams;
-    const a = this.a + this.t * GOES;
-    cam[0] = mid[0] + Math.cos(a) * FAR;
+    if (this.still) {
+      /* and on round toward the nose, whichever side of it that is */
+      this.toward = this.toward || Math.sign(x * car.pose[P.hz] - z * car.pose[P.hx]) || 1;
+      this.way += (this.toward - this.way) * Math.min(1, dt * 1.6);
+      this.down = Math.min(1, (this.down || 0) + dt / COMES);
+    }
+    this.a += dt * GOES * this.way;
+    const { a } = this;
+    const q = this.down || 0;
+    const k = q * q * (3 - 2 * q);
+    const far = FAR + (NEAR - FAR) * k;
+    cam[0] = mid[0] + Math.cos(a) * far;
+    cam[2] = mid[2] + Math.sin(a) * far;
     cam[1] = mid[1] + HIGH;
-    cam[2] = mid[2] + Math.sin(a) * FAR;
+    if (k) {
+      cam[1] += (Math.max(D.floor(cam[0], cam[2]), mid[1] - 0.6) + LOW - cam[1]) * k;
+    }
     cam[3] = mid[0];
-    cam[4] = mid[1] + 0.75;
+    cam[4] = mid[1] + 0.75 + SKY * k;
     cam[5] = mid[2];
     cams.useQuat = false;
     cams.roll = 0;
-    cams.fov = 46;
+    cams.fov = 46 + 6 * k;
     D.take.plan(2);
     D.take.thin(p);
+    if (rockets && this.t > STOPS - 1.5) {
+      rockets.frame(dt, mid, cam);
+    }
+    D.fx.fall(dt, cam, 0);
     this.smoke(dt);
     /* (its sound is a car's of the player's kind, whoever's it is) */
     D.take.hear(ms, p);

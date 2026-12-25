@@ -3878,6 +3878,32 @@ async function sceneDriveCircuit() {
       delete r.readHands; delete r.hold.step; r.held = true; T.sort((a, b) => a - b);
       return JSON.stringify({ state: r.state, n, off: +off.toFixed(2), total: r.result ? r.result.v.total : null, took: r.take.n, shots: r.take.shots.length, step: +T[T.length >> 1].toFixed(2) });`));
     check('a judged run on it reaches its verdict', run.state === 'done' && run.total > 30, JSON.stringify(run));
+    /* the people beside the road: handed on by the circuit, or nobody is heard
+     * and nobody has a camera, which is how it was for a day */
+    const folk = JSON.parse(await ev(`${R} const c = r.me.car; const S = r.bulbs.seats; const n = r.bulbs.gone; const cam = [S[0] + 30, S[1], S[2], S[0], S[1], S[2]];
+      r.bulbs.frame(1, [S[0] + 12, 0, S[2]], 1, true, cam); const all = r.bulbs.gone - n; const m = r.bulbs.gone; r.bulbs.frame(1, [S[0] + 12, 0, S[2]], 0, true, cam);
+      return JSON.stringify({ knots: r.stands.cells.length, seats: r.bulbs.n, all, idle: r.bulbs.gone - m });`));
+    check('who stands beside the road is there to be heard, and has a camera for a slide and none for a car going by', folk.knots > 3 && folk.seats > 50 && folk.all > 0 && folk.idle === 0, JSON.stringify(folk));
+    const air = JSON.parse(await ev(`${R} const { fx } = r; const c = r.cams.cam; const go = () => { const n = fx.petalAt || 0; for (let k = 0; k < 40; k += 1) fx.fall(0.05, c, 20); return ((fx.petalAt || 0) - n + fx.petals) % fx.petals; };
+      const kept = fx.litter; const { VENUES } = await import('/src/maps/gtring/venues.js'); fx.litter = { ...VENUES.drhoshi.litter, hues: [{ r: 1, g: 0.8, b: 0.9 }], always: false }; fx.clear(); fx.now = r.clock / 1000; const clean = go(); const alone = fx.until > fx.now; fx.smoke(c[3], c[4], c[5], 0, 0, 1); const was = [fx.until, fx.n]; const smoky = go(); const same = fx.until === was[0]; const apart = fx.n === was[1]; fx.clear(); fx.litter = kept;
+      return JSON.stringify({ none: kept === null, clean, alone, smoky, same, apart });`));
+    check('petals fall where there are trees for it, in the smoke\'s own draw and none of its room', air.none && air.clean === 0 && !air.alone && air.smoky > 0 && air.same && air.apart, JSON.stringify(air));
+    /* A CUP: the three of them one after another, one lost on the way, and
+     * put down half way through and taken up again */
+    const cup = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const kept = r.cups; const V = (t) => ({ total: t, line: 20, angle: 20, style: 20, points: 9000, best: 4000, topAngle: 0.9, topSpeed: 30, door: 2, fine: 0, bends: [], worst: null, run: t / 2, close: 20, copy: 15, spins: 0, hits: 0, grade: 'B' });
+      const go = () => r.hud.panel.querySelector('.is-go, .gs-go, button').textContent; const said = [];
+      const sky = []; const fight = (won) => { r.score = [[V(won ? 70 : 30), V(50)], null]; r.round = 1; r.leading = false; r.state = 'run'; r.score[1] = [V(won ? 70 : 30), V(50)]; r.done(); said.push([r.skill, r.hour(), r.hud.panel.querySelector('.gs-tag').textContent, r.hud.panel.querySelector('.gs-title').textContent, go()]); sky.push(r.win && r.win.ok ? Boolean(r.win.rockets) : null); };
+      r.prefs.mode = 'cup'; r.prefs.hour = 'own'; r.prefs.cup = null; r.toGarage(); const first = r.skill;
+      r.begin(); fight(true); r.begin(); fight(false); r.toGarage(); const back = [r.skill, r.rows().find((q) => q.name === 'Mode').value];
+      r.begin(); r.state = 'run'; r.restart(); const again = [r.skill, r.prefs.cup.lost]; fight(true); r.begin(); const top = [r.bot.seed - 3, r.bot.wits.skill ?? null]; const bare = !r.trophy.mesh || !r.trophy.mesh.visible; const hands = r.readHands; r.readHands = () => { r.me.input.throttle = 1; }; r.count = 0; r.countSaid = 0; for (let t = 0; t < 6000; t += 33) r.frame(33, null, false); r.readHands = hands; fight(true);
+      const w = r.win; for (let t = 0; t < 14000; t += 33) r.frame(33, null, false); const bow = [r.take.ready, w.rockets && w.rockets.n, w.still === true, w.car.car.speed < 0.3, r.cams.cam[1] < w.car.pose[1] + 1.2];
+      const won = [r.cupWon, r.prefs.cup]; r.toGarage(); r.frame(16.7, null, false); const roof = [r.cups, r.trophy.mesh.visible, r.trophy.mesh.parent === r.drawn.me.lean, r.trophy.mesh.position.y > 0.9];
+      r.begin(); r.frame(16.7, null, false); const off = !r.trophy.mesh.visible; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ first, said, back, again, bare, won, roof, off, sky, bow, top, met: [0, 1, 2].map((k) => r.rivalry.of(k)).map((q) => [q.won, q.lost]), high: r.dh.quality === 'high', kept });`));
+    check('a cup is Rookie, Pro and Legend, one after another, and a lost one is driven again', cup.first === 0 && cup.said.map((q) => q[0]).join() === '0,1,1,2' && cup.back[0] === 1 && /2 of 3/.test(cup.back[1]) && cup.again.join() === '1,2', JSON.stringify(cup));
+    check('it is won in silver when one was lost, and it is on the roof of the car, but not of one that is driven', cup.won[0] === 1 && cup.won[1] === null && cup.said[3][3].startsWith('You win the Cup!') && cup.roof.join() === '1,true,true,true' && cup.bare && cup.off, JSON.stringify(cup.roof));
+    check('whoever is met in it drives as well as they are said to, and remembers it', cup.top[0] === 2 && JSON.stringify(cup.met) === '[[1,0],[1,1],[1,0]]', JSON.stringify([cup.top, cup.met]));
+    check('rockets go up for a cup and for nothing less, and the car stops under them', cup.sky.join() === 'false,false,false,true' && cup.bow[1] > 5 && cup.bow[2] && cup.bow[3] && cup.bow[4], JSON.stringify([cup.sky, cup.bow]));
+    check('the light goes down with it on High and stays as it is on the rest', cup.said.map((q) => q[1]).join() === (cup.high ? 'own,dusk,dusk,moonlit' : 'own,own,own,own'), JSON.stringify(cup.said));
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */
@@ -4733,7 +4759,7 @@ async function sceneGt() {
     await sleep(700);
     check('the pause holds the clock', await ev(`${GR} return r.race.clock;`) === held);
     const items = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
-    check('and its rows are the ones every game has', PAUSE_ROWS.test(items) && /Set up.*Assists, Arrows on the road, Controls, (Your best|Beside you)/.test(items), items);
+    check('and its rows are the ones every game has', PAUSE_ROWS.test(items) && /Set up.*Assists, Arrows on the road, Controls, Beside you/.test(items), items);
     const cam = await ev(`${GR} return r.prefs.cam;`);
     await ev("window.__ui.act('ride-cam'); return 1;");
     check('Change the camera changes it', await ev(`${GR} return r.prefs.cam;`) !== cam);
@@ -5737,7 +5763,7 @@ async function sceneGtLamps() {
     const w = gl.drawingBufferWidth; const h = gl.drawingBufferHeight; const d = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
     let t = 0; let n = 0; for (let y = Math.floor(0.46 * h); y < 0.52 * h; y += 2) for (let x = Math.floor(0.43 * w); x < 0.57 * w; x += 2) { const i = (y * w + x) * 4; t += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n += 1; } return t / n; };`;
   try {
-    check('its seat is made in the garage, not when Race is pressed', await until(`${GR} return r.state === 'garage' && Boolean(r.cockpit) && r.cockpitOf === r.me && !r.cockpit.group.visible && r.cars.bikes[r.me].car.shell.visible;`, 20000));
+    check('its seat is made in the garage, not when Race is pressed', await until(`${GR} return r.state === 'garage' && Boolean(r.cockpit) && r.cockpitOf === r.seatFor && !r.cockpit.group.visible && r.cars.bikes[r.me].car.shell.visible;`, 20000));
     check('it is the pen of a car that draws', await ev('const p = window.__downhill().hours.map.post; return p.enabled.ink && Boolean(p.lie) && p.ink.quad.material === p.lie;'));
     await ev(`${GR} r.prefs.help = 0; r.prefs.rivals = 0; const i = r.rowsOf().findIndex((q) => q.name === 'Light'); for (let k = 0; k < 5 && r.prefs.hour !== 'night'; k += 1) r.sheet.turn(i, 1);
       r.start(true); r.race.placeCar(r.player, 300, 0, 50); r.camPos = null; r.look.ready = false; for (let k = 0; k < 20; k += 1) r.frame(1000 / 60, null, false); return 1;`);

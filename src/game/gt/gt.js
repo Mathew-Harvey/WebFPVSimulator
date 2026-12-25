@@ -4569,6 +4569,12 @@ export class GtGame {
     return false;
   }
 
+  /* Whether the set up page is what is up: the pause over it has no run to
+   * start again and no set up to go to. */
+  onSetUp() {
+    return this.state === 'garage';
+  }
+
   restart() {
     if (this.state === 'garage') {
       return;

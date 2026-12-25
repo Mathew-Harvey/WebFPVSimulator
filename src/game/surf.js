@@ -329,6 +329,9 @@ const CATCH_UP = 0.5;
 const SLOW_PAGE = 0.07;
 /* How much wider the lens is on a phone held upright. */
 const TALL = 1.18;
+/* Where the marks end and the meter begins there, of half the picture. */
+const UNDER = 0.26;
+const OVER_METER = 0.34;
 /* A rival's best wave, between two of the player's: how long, s. */
 const RIVAL_S = 5;
 /* And one they came off: what there is before it and after it, s of the sea's
@@ -860,6 +863,8 @@ export class Surf {
     this.flash = text;
     this.flashMs = ms;
     this.gain = gain;
+    /* (`gain` is gone once it is written up, a picture later) */
+    this.given = Boolean(gain);
     this.pit = false;
   }
 
@@ -985,10 +990,11 @@ export class Surf {
       this.t = this.startAt;
     }
     this.people.keep(this.k);
+    /* (and on the rope for the last wave of every other heat, a whale) */
     /* the dolphins are on the second wave of a heat, or the third if nobody was
      * up long enough on that one for them to have come */
     this.podDue = this.wave === 0 || (this.podDue && !this.people.met);
-    this.people.with(this.shared || !this.field ? null : this.field.all.map((R) => R.kit), this.wave > 0 && this.podDue);
+    this.people.with(this.shared || !this.field ? null : this.field.all.map((R) => R.kit), this.wave > 0 && this.podDue, this.wave === COUNT - 1 && this.prefs.heats % 2 === 0);
     if (this.rival) {
       this.rival = null;
       this.wear(this.prefs.kit);
@@ -1221,7 +1227,7 @@ export class Surf {
     H.heat.classList.toggle('is-judged', cards);
     H.box.classList.toggle('is-judged', cards);
     const big = el('div', 'surf-mark');
-    const word = el('span', '', R ? trf(R.take.made ? '{0}\'s best wave' : '{0} wipes out', R.name) : (table ? 'Heat so far' : (this.fell ? 'WIPEOUT' : (v < 2 && !this.toldWhy ? 'MADE IT' : markSays(v)))));
+    const word = el('span', '', R ? trf(R.passes ? '{0} passes you' : (R.take.made ? '{0}\'s best wave' : '{0} wipes out'), R.name) : (table ? 'Heat so far' : (this.fell ? 'WIPEOUT' : (v < 2 && !this.toldWhy ? 'MADE IT' : markSays(v)))));
     big.append(el('b', '', mark(v)));
     /* nobody is told that they are about to come off */
     if (!R || !R.falls || R.down) {
@@ -2059,6 +2065,12 @@ export class Surf {
     }
   }
 
+  /* Whether the set up page is what is up: the pause over it has no run to
+   * start again and no set up to go to. */
+  onSetUp() {
+    return Boolean(this.setup);
+  }
+
   restart() {
     this.hands.still();
     if (this.screen) {
@@ -2551,7 +2563,7 @@ export class Surf {
         }
         /* the end of the line, said to anybody it could shut on, and not over
          * what they have just been given for the barrel before it */
-        if (this.toldLast !== m.k && m.z > m.brk.last && m.ph > -0.9 && !(this.gain && this.flashMs > 250)) {
+        if (this.toldLast !== m.k && m.z > m.brk.last && m.ph > -0.9 && !(this.given && this.flashMs > 250)) {
           this.toldLast = m.k;
           this.say(tr('Shutting down!'), 1200, tr('Get out in front'));
         }
@@ -2611,6 +2623,14 @@ export class Surf {
     return this.busyS < 0.08 && (why === 'lip' || why === 'falls' || why === 'foam') ? 'still' : why;
   }
 
+  /* Whether r has gone by the player on this wave of the heat, who was in front
+   * of them after the one before it. */
+  passes(r) {
+    const n = this.marks.length;
+    const of = (l, k) => heatOf(l.slice(0, k)).total;
+    return n > 1 && of(r.marks, n - 1) <= of(this.marks, n - 1) && of(r.marks, n) > of(this.marks, n);
+  }
+
   /* Whose wave that is to be, and which of theirs. */
   nextRival() {
     let who = null;
@@ -2620,10 +2640,16 @@ export class Surf {
     }
     let most = 0;
     for (const r of this.rivals) {
-      for (let i = 0; i < this.marks.length && !r.seen; i += 1) {
+      /* the wave somebody went past the player on, whoever has been seen: the
+       * table had them in front, over the best wave of somebody who was not */
+      const last = this.marks.length - 1;
+      if (r.seen !== last && r.rides[last].made && this.passes(r) && r.marks[last] + 20 > most) {
+        [who, on, most] = [r, last, r.marks[last] + 20];
+      }
+      for (let i = 0; i < this.marks.length && !Number.isInteger(r.seen); i += 1) {
         /* a fall is worth more to look at than a mark, the wave it was, and one
          * of them a heat is enough: after it, somebody good */
-        const fell = i === this.marks.length - 1 && !r.rides[i].made && !this.rivals.some((q) => q.seen) ? 10 : 0;
+        const fell = i === this.marks.length - 1 && !r.rides[i].made && !this.rivals.some((q) => Number.isInteger(q.seen)) ? 10 : 0;
         if (!who || r.marks[i] + fell > most) {
           who = r;
           on = i;
@@ -2656,7 +2682,7 @@ export class Surf {
     if (!take) {
       return false;
     }
-    who.seen = true;
+    who.seen = on;
     let k = this.k + 1;
     while (this.nth(k) !== this.nth(take.k)) {
       k += 1;
@@ -2664,7 +2690,7 @@ export class Surf {
     const from = k * this.at.brk.period + take.from + bestOf(take);
     const falls = take.falls ? k * this.at.brk.period + take.from + take.falls : 0;
     this.rival = {
-      take, k, who, on, name: who.name, mark: who.marks[on], falls, down: false, end: falls ? falls + FALL_TO : from + RIVAL_S,
+      take, k, who, on, name: who.name, mark: who.marks[on], passes: on === this.marks.length - 1 && take.made && this.passes(who), falls, down: false, end: falls ? falls + FALL_TO : from + RIVAL_S,
     };
     this.state = 'rival';
     this.overMs = 0;
@@ -2801,6 +2827,7 @@ export class Surf {
       this.rumble(0.3, 0.55, 100);
     } else if (what === 'spat') {
       this.rumble(0.5, 0.7, 280);
+      this.shake = Math.max(this.shake, 0.4);
     }
     if (S) {
       const hard = what === 'land' ? clamp(m.hit / 12, 0, 1) : clamp(m.rel / 20, 0, 1);
@@ -2970,6 +2997,15 @@ export class Surf {
     H.crowd = Math.min(1, c);
     /* the ski, for as long as there is one: not in a film, whose surfers have
      * let go of it */
+    /* a whale going back in, a long way off */
+    const { fell } = this.people.whale;
+    if (fell !== this.whaled) {
+      if (this.whaled !== undefined && !this.edit) {
+        this.sound.event('whale');
+        this.cheers(false);
+      }
+      this.whaled = fell;
+    }
     const T = this.people.tug;
     H.ski = 0;
     if (!this.edit && S.on && Math.abs(this.t - T.t) < 0.1) {
@@ -3704,6 +3740,18 @@ export class Surf {
       const most = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * 0.3;
       const by = over / deep;
       camera.rotateY(Math.atan(clamp(by, -most, most)) - Math.atan(by));
+      /* and so that their head is out from under the marks, for as long as the
+       * board is over the meter: at the top of a turn it was nobody's */
+      const half = Math.tan((camera.fov * Math.PI) / 360);
+      const E = this.people.eyes(this.top3 || (this.top3 = [0, 0, 0]));
+      const h = (E[0] - S.nx * 0.9) * e[4] + (E[1] + 0.3 - S.ny * 0.9) * e[5] + (E[2] - S.nz * 0.9) * e[6];
+      const up = (x * e[4] + y * e[5] + z * e[6]) / deep;
+      const head = up + h / deep - UNDER * half;
+      const foot = up - 1.1 / deep + OVER_METER * half;
+      const by2 = clamp(head, 0, Math.max(0, foot));
+      if (by2 > 0 && this.state !== 'over' && this.state !== 'rival') {
+        camera.rotateX(Math.atan(up) - Math.atan(up - by2));
+      }
     }
   }
 

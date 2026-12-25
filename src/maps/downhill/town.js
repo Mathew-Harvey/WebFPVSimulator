@@ -30,7 +30,7 @@
  */
 
 import { pointAt } from './course.js';
-import { atFace, coach, dressFace, freshFacades, styleOf } from './facade.js';
+import { atFace, coach, dressFace, freshFacades, streets, styleOf } from './facade.js';
 
 const WALLS = ['dhPlaster', 'dhPlasterOchre', 'dhPlasterPink', 'dhPlasterBlue', 'dhPlaster', 'dhPlasterRust', 'dhPlasterGreen', 'dhPlasterOchre'];
 const ROOFS = ['dhTileBlue', 'dhTileTerra', 'dhTileGrey', 'dhTileTerra'];
@@ -101,6 +101,7 @@ function house(B, R, K, ground, x0, z0, x1, z1, o = {}) {
   const top = hi + storeys * STOREY + 0.5;
   const wall = o.wall ?? R.pick(WALLS);
   B.box(wall, x0, lo - 1.2, z0, x1, top, z1, { name: 'house' });
+  B.homes.push([x0, z0, x1, z1]);
   /* the cornice, a band a hand proud of the wall */
   B.deco('dhConcreteDark', x0 - 0.12, top - 0.3, z0 - 0.12, x1 + 0.12, top, z1 + 0.12);
   if (o.flat ?? R.chance(0.3)) {
@@ -132,7 +133,7 @@ function house(B, R, K, ground, x0, z0, x1, z1, o = {}) {
     const plain = !o.near || (o.front ? !front : K.clear(mid[0], mid[1]) > 9);
     const from = front ? ground.floor(mid[0], mid[1]) : (plain ? hi - Math.max(0, Math.floor((hi - foot) / STOREY)) * STOREY : hi);
     dressFace(B, ground, f, from, top, st, {
-      near: !plain, front, shop: front && o.shop, room: o.room ?? 3,
+      near: !plain, front, shop: front && o.shop, room: o.room ?? 3, seen: plain && K.clear(mid[0], mid[1]) < 16,
     });
   }
   return { top, lo, hi };
@@ -285,6 +286,9 @@ function strung(B, R, course, leg) {
           B.ball(['dhOrange', 'dhWhite', 'dhTeal'][i % 3], x, yy - 0.22, z, 0.2, 1.1);
           if (i % 2 === 0) {
             B.box('dhNet', x - 0.45 * Math.abs(lx) - 0.02, yy - 1.25, z - 0.45 * Math.abs(lz) - 0.02, x + 0.45 * Math.abs(lx) + 0.02, yy - 0.02, z + 0.45 * Math.abs(lz) + 0.02, { solid: false, fine: true });
+            for (const f of [-1, 1]) {
+              B.prints.push({ c: [x, z], face: [p.hx * f, p.hz * f], print: 'fish', y: yy - 0.68, w: 0.74, h: 0.74, d: 0.045 });
+            }
           }
         }
       }
@@ -298,6 +302,10 @@ function strung(B, R, course, leg) {
         const cz = p.z + lz * (w - 0.5) * sd;
         const cy = course.surf(s) + 3.1;
         B.box(R.chance(0.5) ? 'dhNorenRed' : 'dhNorenIndigo', cx - 0.5 * Math.abs(lx) - 0.02, cy - 0.7, cz - 0.5 * Math.abs(lz) - 0.02, cx + 0.5 * Math.abs(lx) + 0.02, cy, cz + 0.5 * Math.abs(lz) + 0.02, { solid: false });
+        /* with what they sell on it: a curtain with nothing on it is a card */
+        for (const f of [-1, 1]) {
+          B.prints.push({ c: [cx, cz], face: [p.hx * f, p.hz * f], print: sd > 0 ? 'bowl' : 'fish', y: cy - 0.35, w: 0.6, h: 0.6, d: 0.045 });
+        }
       }
     }
   });
@@ -887,6 +895,23 @@ function hall(B, R, K, ground, course, leg) {
       rect('dhCedar', s0, s1, d0, d1, eave - 0.3, eave, { name: `${look.name} wall` });
       for (const u of [0, 0.25, 0.5, 0.75]) {
         rect('dhCedar', s0 + u * bay, s0 + u * bay + 0.22, d0, d1, eave - 1.45, eave - 0.3, { name: `${look.name} wall` });
+      }
+    }
+    /* its walls inside, a post at every bay and a rail, and a race's banner in
+     * one and the house's own picture in the next: from end to end they were
+     * one colour, and a rider sees more of them than of anything else in here */
+    for (let k = 0; k <= bays; k += 1) {
+      const s0 = Math.min(a + k * bay, b - 0.16);
+      rect('dhCedarDark', s0, s0 + 0.16, sd * w - (sd > 0 ? 0.09 : 0), sd * w + (sd < 0 ? 0.09 : 0), course.surf(s0) + 0.55, eave - 0.3, { solid: false, fine: true });
+      if (k < bays) {
+        const c = P((k + 0.5) * bay, sd * w);
+        const wide = Math.min(4.6, bay - 0.5);
+        const flag = (k + (sd > 0 ? 1 : 0)) % 2 === 0;
+        const mid = (course.surf(s0) + course.surf(s0 + bay)) / 2;
+        rect('dhCedarDark', s0, s0 + bay, sd * w - (sd > 0 ? 0.05 : 0), sd * w + (sd < 0 ? 0.05 : 0), eave - 1.56, eave - 1.45, { solid: false, fine: true });
+        B.prints.push({
+          c: [c[0], c[1]], face: [-az * sd, ax * sd], print: flag ? ['send', 'hold', 'word', 'brakes', 'word'][k] : ['fish', 'flower', 'fish', 'cup', 'flower'][k], y: Math.min(eave - 2.15, mid + 1.95), w: flag ? wide : 1.5, h: flag ? wide / 4 : 1.5, d: 0.03,
+        });
       }
     }
     /* what is stacked along it: ice under straw, crates, tubs */
@@ -1503,5 +1528,5 @@ export function buildTown(B, course, ground, R, K) {
       houses += 1;
     }
   }
-  return { houses };
+  return { houses, streets: streets(B, course) };
 }

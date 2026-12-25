@@ -392,6 +392,8 @@ export function buildCourse(id, options = {}) {
   B.rocks = [];
   B.panes = [];
   B.prints = [];
+  B.homes = [];
+  B.sides = [];
   B.bunting = [];
   const R = rng(id === 'dhsteps' ? 41 : 73);
 
@@ -575,7 +577,13 @@ export function buildCourse(id, options = {}) {
    * the hill, and the hill's grid meets the cut in a slope a cell wide.
    * A retaining wall along both edges, from the bed to the bank, stands
    * over that slope, square and solid, which is what a street cut into a
-   * hill looks like and what the comic's ink wants. Never on the line. */
+   * hill looks like and what the comic's ink wants. Never on the line. On the
+   * mountain it is broken rock (./nature.js drawLedges), drawn inside the same
+   * solid: a row of square blocks beside a jump is a toy's. */
+  B.ledges = [];
+  const wallOf = (m, box, t, top) => (id === 'dhridge'
+    ? B.hidden(box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, 'wall', 'trench wall')
+    : B.box(m, box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, { name: 'trench wall' }));
   for (const t of ground.trenches) {
     const m = id === 'dhsteps' ? 'dhStone' : 'dhRockDark';
     const alongX = t.along === 'x';
@@ -603,7 +611,10 @@ export function buildCourse(id, options = {}) {
           top = h > top ? h : top;
         }
         if (top > t.floor + 0.5) {
-          B.box(m, box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, { name: 'trench wall' });
+          wallOf(m, box, t, top);
+          if (id === 'dhridge') {
+            B.ledges.push({ alongX, u0: u, u1: v, front: edge - sd * 0.3, sd, y0: t.floor - 1, y1: top + 0.15 });
+          }
         }
       }
     }
@@ -635,7 +646,10 @@ export function buildCourse(id, options = {}) {
         top = h > top ? h : top;
       }
       if (top > t.floor + 0.5) {
-        B.box(m, box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, { name: 'trench wall' });
+        wallOf(m, box, t, top);
+        if (id === 'dhridge') {
+          B.ledges.push({ alongX: !alongX, u0: v0, u1: v1, front: edge - sd * 0.3, sd, y0: t.floor - 1, y1: top + 0.15 });
+        }
         t.ends.push({ sd, at: edge - sd * 0.3, top });
       }
     }

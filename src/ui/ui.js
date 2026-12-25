@@ -5416,7 +5416,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     ...[...(room ? [] : G.solo || []), ...G.more].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
-  ].filter((r) => r && ((r.action !== 'ride-garage' && r.action !== 'ride-track') || !now || now[r.action] !== false));
+  ].filter((r) => r && (!['ride-restart', 'ride-garage', 'ride-track'].includes(r.action) || !now || now[r.action] !== false));
 }
 
 /*
@@ -11380,6 +11380,11 @@ export class Ui {
            * came up (show resets it), not on every call. */
           if (!this.gameBests) {
             this.gameBests = readGameBests();
+            /* the ones that have changed since they were last read, so that
+             * a new one is seen to be stamped on its card */
+            const seen = this.seenBests;
+            this.freshBests = new Set(seen ? Object.keys(this.gameBests).filter((k) => seen[k] !== this.gameBests[k]) : []);
+            this.seenBests = this.gameBests;
             this.gamesPlayed = groundPlayed();
           }
           const bests = this.gameBests;
@@ -15634,7 +15639,8 @@ export class Ui {
           /* The pilot's own best at this game, kept in this browser: a
            * stamp in the gold a record is printed in (readGameBests). */
           if (it.best) {
-            chips.append(el('span', 'gate-chip is-best', it.best));
+            const fresh = this.freshBests && this.freshBests.has(it.card);
+            chips.append(el('span', `gate-chip is-best${fresh ? ' is-fresh' : ''}`, it.best));
           }
           nm.append(chips);
         }

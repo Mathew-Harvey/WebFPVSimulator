@@ -86576,3 +86576,25 @@ over the same metres. And closing in evenly left a spike on the wide tracks, so 
 
 Latency: none. The lens is in the film, not in a run nor in flight; the trail's end is numbers at corners that were there
 already, with no triangle, draw or line of shader more, and one mesh less at Timber Hollow.
+
+## 2026-12-25, bikes: Christmas Day round 15, the big jumps in slow motion
+
+**In the film of a run the biggest jumps go into slow motion.** Three at most, nine seconds apart at the least, the longest
+in the air, and one with a turn over, a whip or a hand off before one that only went far (`big()` in `src/game/ride.js`).
+Each leaves the lip at the speed it was ridden, runs at a third of it through the middle (`pace()`) and comes back to
+full speed for the landing, and one lens beside it has the whole of it: there was a cut in the middle of some. A jump
+that ended in a fall is not one of them, and the helmet's own film is as it was ridden. The whole hill goes as slowly:
+people, leaves, springs and dust run by the hill's own clock now (`time` in `src/maps/downhill/index.js`), which is the
+page's clock in every run and in flight. The film's length on its strip is the run's, and the strip goes slowly too.
+**A square slab in a cliff.** The slow motion showed one at Raijin Ridge: the rock across the end of a gap was one block as
+wide as the gap and as high as the highest of the hill behind, stood a house's height in front of a cliff. It is in
+pieces now, each as high as the hill behind it, and where the mountain goes on up behind, solid and drawing climb with it
+(`ledgeTop` in `ground.js`). A quad has a little more room there than it had, and nowhere less.
+**A check for it** in `minigames-check` rideloads: three at most, one lens each, slow in the middle, full speed at the end,
+and the hill's clock back at its own pace in the next run.
+
+What went wrong: the first go at the slab climbed with the hill and still stood three metres proud, because its top was
+the highest of three places across the whole gap.
+
+Latency: none. In a run and in flight the clock is one subtraction and one addition a frame on numbers that were there;
+the slow motion is in the film alone. No triangle more to speak of, no draw, no shader line.

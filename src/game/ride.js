@@ -257,6 +257,14 @@ const SHOT_MS = 2700;
 /* how much trail a lens beside it holds, m */
 const SIDE_LONG = 27;
 const OPEN_S = 9;
+/* THE BIG ONES, in the film of a run: how many of its jumps are let run
+ * slowly, no nearer each other than this, the shortest worth it, and how
+ * slowly the middle of one goes. It leaves the lip and comes back to the
+ * ground at the speed it was ridden, so a landing still lands. */
+const BIG_MOST = 3;
+const BIG_APART_MS = 9000;
+const BIG_MS = 620;
+const BIG_PACE = 0.36;
 /* A shot shorter than this is a glitch and longer than that is dull. */
 const SHOT_MIN_MS = 1100;
 const SHOT_MAX_MS = 6500;
@@ -1629,6 +1637,7 @@ export class Ride {
     const st = this.read(ch);
     const dt = Math.min(100, dtMs);
     this.queue(dt);
+    this.dh.time.pace = 1;
     if (this.hud) {
       this.hud.box.classList.toggle('is-paused', paused);
     }
@@ -1974,7 +1983,7 @@ export class Ride {
     const s = replay ? this.editS || 0 : m.s;
     const leg = legAt(this.course, s);
     const S = surfaceOf(this.course, leg, m.onRamp(s), s);
-    H.v = replay ? this.editV || 0 : m.v;
+    H.v = replay ? (this.editV || 0) * this.dh.time.pace : m.v;
     H.air = replay ? this.editAir : m.air;
     H.surface = S.kind;
     H.braking = replay ? this.pose.brake || 0 : m.braking;
@@ -2822,6 +2831,7 @@ export class Ride {
     this.bikes.ghostHide();
     this.edit = { t: 0, end: this.take[this.take.length - 1].t, i: 0, shot: -1, rate: 1, view: 0 };
     this.footage();
+    this.big();
     this.plan();
     this.camPos = null;
     this.held = true;
@@ -2897,6 +2907,64 @@ export class Ride {
   }
 
   /*
+   * WHICH JUMPS ARE THE BIG ONES: the longest in the air, and one with a turn
+   * over, a whip or a hand off in it before one that only went far. q.big is
+   * the stretch a moment of one is in, { s0, s1, t0, t1 }, all of it held by
+   * one lens beside it where there is a place for one: no cut comes in the
+   * middle of it. A jump that ended in a fall is not one.
+   */
+  big() {
+    const T = this.take;
+    const all = [];
+    for (let i = 0; i < T.length; i += 1) {
+      T[i].big = null;
+    }
+    for (let i = 0; i < T.length; i += 1) {
+      if (T[i].air > 0 && !T[i].down) {
+        let j = i;
+        let show = 0;
+        while (j + 1 < T.length && T[j + 1].air > 0 && !T[j + 1].down) {
+          j += 1;
+          show = Math.max(show, Math.abs(T[j].flip) / 6, Math.abs(T[j].whip), Math.abs(T[j].stunt));
+        }
+        const ms = T[j].t - T[i].t;
+        const fell = T.slice(j, j + 20).some((q) => q.down > 0);
+        if (ms >= BIG_MS && !fell && T[j].s - T[i].s > 3) {
+          all.push({ i, j, worth: ms * (1 + show), s0: T[i].s - 5, s1: T[j].s + 3, t0: T[i].t, t1: T[j].t });
+        }
+        i = j;
+      }
+    }
+    all.sort((a, b) => b.worth - a.worth);
+    const kept = [];
+    for (const q of all) {
+      if (kept.length < BIG_MOST && kept.every((k) => Math.abs(k.t0 - q.t0) > BIG_APART_MS)) {
+        kept.push(q);
+        for (let k = q.i; k >= 0 && T[k].s >= q.s0 && T[k].t > q.t0 - 900; k -= 1) {
+          T[k].big = q;
+        }
+        for (let k = q.i; k < T.length && T[k].s <= q.s1 && T[k].t < q.t1 + 500; k += 1) {
+          T[k].big = q;
+        }
+      }
+    }
+    this.edit.big = kept;
+  }
+
+  /* How fast the film runs at t: 1, but for the middle of a big one. */
+  pace(t) {
+    for (const q of this.edit.big) {
+      if (t > q.t0 && t < q.t1) {
+        const a = Math.min(1, Math.max(0, (t - q.t0 - 60) / 170));
+        const b = Math.min(1, Math.max(0, (q.t1 - 50 - t) / 170));
+        const u = Math.min(a, b);
+        return 1 - (1 - BIG_PACE) * u * u * (3 - 2 * u);
+      }
+    }
+    return 1;
+  }
+
+  /*
    * THE BOT QUAD'S OWN SHOTS, one to every moment no friend was filming: the
    * drop in from in front, a hover beside each feature, and between those
    * the angles in SHOTS by turns, none of them held long enough to be dull.
@@ -2912,7 +2980,7 @@ export class Ride {
     let left = 0;
     for (let i = 0; i < T.length; i += 1) {
       const q = T[i];
-      const z = q.cut < 0 ? this.sideAt(q.s) : null;
+      const z = q.cut < 0 ? q.big || this.sideAt(q.s) : null;
       const what = q.cut >= 0 ? `f${q.cut}` : (z ? `z${z.s0}` : (q.s < OPEN_S ? 'open' : 'run'));
       if (what !== was) {
         set += 1;
@@ -2921,7 +2989,7 @@ export class Ride {
         if (what === 'run') {
           /* how long this stretch is, cut into even shots near SHOT_MS */
           let j = i;
-          while (j < T.length && T[j].cut < 0 && !this.sideAt(T[j].s)) {
+          while (j < T.length && T[j].cut < 0 && !T[j].big && !this.sideAt(T[j].s)) {
             j += 1;
           }
           const ms = T[j - 1].t - q.t;
@@ -3175,7 +3243,10 @@ export class Ride {
   playCut(dtMs) {
     const e = this.edit;
     this.flashMs -= dtMs;
-    dtMs *= e.rate;
+    /* the helmet's own is as it was ridden */
+    const pace = e.view === 1 ? 1 : this.pace(e.t);
+    this.dh.time.pace = pace;
+    dtMs *= e.rate * pace;
     e.t = this.screen ? Math.min(e.end, e.t + dtMs) : e.t + dtMs;
     const T = this.take;
     while (e.i + 1 < T.length && T[e.i + 1].t <= e.t) {
@@ -3217,7 +3288,7 @@ export class Ride {
     this.editAir = a.air > 0;
     this.place(mix('dist'));
     /* the shot: a feature gets the lens beside it, the rest the moving ones */
-    const zone = this.sideAt(s);
+    const zone = a.big || this.sideAt(s);
     const cam = this.cam;
     const head = e.view === 1;
     const credit = a.cut >= 0 && !head ? trf('Filmed by {0}', tr(a.f.name)) : '';
@@ -3475,6 +3546,7 @@ export class Ride {
       this.sheet = null;
     }
     closePadRow();
+    this.dh.time.pace = 1;
     this.dh.self.on = false;
     this.bikes.solo(-1);
     this.bikes.ghostHide();

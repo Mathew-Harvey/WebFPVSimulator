@@ -88666,3 +88666,10 @@ the rider stands, and a busy machine has few frames in the three seconds the che
 gate, and nobody runs before it is, so a player has nothing of it in a run. The check waits for the runner to say so
 (`ready` in its `stats()`, src/maps/downhill/runners.js, read by checks alone). All five tracks of it passed beside three
 other browsers. Latency: none.
+
+## 2026-12-25, the count of what a drift car leaves behind starts when the menu has drawn itself whole
+
+`minigames-check away` compared the second and the fourth time out of a drift car and failed now and then at 174 shapes
+against 175. Nine visits in a row, twice: 173, 175 and level to the end, then 174, 174, 175 and level to the end. Nothing
+piles up, a thing of the menu's world is drawn for the first time a visit or two late. The check goes six times now and
+holds the fourth to the sixth, as far apart as before and as strict. Latency: none.

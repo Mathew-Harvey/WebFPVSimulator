@@ -7542,5 +7542,9 @@ export default {
 "d8ppz0": "Este rival é ousado: vem colado e é meio doido.",
 "rqdrug": "Este rival é caprichoso: quase nunca erra.",
 "1s66g6o": "Este rival fica de lado bem tarde.",
-"1i20omr": "Este rival fica atrás e depois dá o bote."
+"1i20omr": "Este rival fica atrás e depois dá o bote.",
+"4vmxly": "Freios dianteiros quentes demais: freie mais cedo",
+"17jfs1l": "Pneus dianteiros na metade: menos volante, mais paciência",
+"1dfq52x": "Pneus traseiros na metade: pegue leve no acelerador na saída das curvas",
+"1vu6pac": "ABS e controle de tração, como no de verdade. Os pneus gastam, os freios perdem força e o combustível pesa, para todos."
 };

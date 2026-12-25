@@ -7542,5 +7542,9 @@ export default {
 "d8ppz0": "Ce rival est culotté : collé à toi, et un peu fou.",
 "rqdrug": "Ce rival est propre : il se trompe très rarement.",
 "1s66g6o": "Ce rival se met en travers tard.",
-"1i20omr": "Ce rival reste en retrait, puis fond sur toi."
+"1i20omr": "Ce rival reste en retrait, puis fond sur toi.",
+"4vmxly": "Freins avant trop chauds : freine plus tôt",
+"17jfs1l": "Pneus avant à moitié usés : moins de volant, plus de patience",
+"1dfq52x": "Pneus arrière à moitié usés : doucement sur les gaz en sortie de virage",
+"1vu6pac": "ABS et antipatinage, comme la vraie. Les pneus s'usent, les freins faiblissent et le carburant pèse, pour tout le monde."
 };

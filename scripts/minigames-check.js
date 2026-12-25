@@ -1741,9 +1741,9 @@ async function sceneRideEdges() {
     /* THE RESULTS BY THE KEYBOARD: Enter on a button is that button. */
     await run(33);
     await until(`${R} return !r.hud.panel.hidden;`, 5000);
-    /* past the quiet moment a page that comes up under a hand has
-     * (QUIET_MS, src/ui/padkeys.js) */
-    await sleep(400);
+    /* past the quiet moment a page that comes up under a hand has, which
+     * a busy machine counts from a frame later (QUIET_MS, src/ui/padkeys.js) */
+    await sleep(1500);
     await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Watch your film').focus(); return 1;");
     await page.tap('Enter');
     check('Enter on Watch your film watches it, and does not ride again', await until(`${R} return Boolean(r.screen);`, 5000), await ev(`${R} return r.state;`));

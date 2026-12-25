@@ -22,6 +22,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { tankers } from './docks.js';
 import { inRing } from './live.js';
 import { seeded } from './styles.js';
 
@@ -111,7 +112,12 @@ export function boats(M, world, box) {
   if (M.level > 1 || !world.find('jetties', wider(box, 20)).length) {
     return;
   }
+  /* no yacht ties up where the tankers do */
+  const big = tankers(world, wider(box, 450));
   for (const b of moored(world, wider(box, 16))) {
+    if (big.some((t) => Math.hypot(t.m[0] - b.p[0], t.m[1] - b.p[1]) < 430)) {
+      continue;
+    }
     boat(M, b, world.ground(b.p[0] + b.u[0] * 4, b.p[1] + b.u[1] * 4));
   }
 }

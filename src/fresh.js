@@ -361,6 +361,7 @@
     'src/maps/dunes/terrain.js',
     'src/maps/dunes/yard.js',
     'src/maps/earth/anywhere.js',
+    'src/maps/earth/beach.js',
     'src/maps/earth/boats.js',
     'src/maps/earth/books.js',
     'src/maps/earth/builder.js',

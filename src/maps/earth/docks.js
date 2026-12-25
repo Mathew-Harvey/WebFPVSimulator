@@ -105,7 +105,7 @@ function crane(M, c, q, g, name) {
 
 /* A ship alongside: a hull with a bow, containers in rows across her, and
  * the house her crew live in. m is her middle, h the water. */
-function ship(M, m, q, long, h, name) {
+function ship(M, m, q, long, h, name, tanker = false) {
   const wide = long * 0.145;
   const dir = seeded(name, 1) < 0.5 ? 1 : -1;
   /* s along her to the bow, d from her keel line, in plan, right handed */
@@ -119,8 +119,30 @@ function ship(M, m, q, long, h, name) {
   const box = (s0, s1, d0, d1) => [P(s0, d0), P(s1, d0), P(s1, d1), P(s0, d1)];
   const back = -l * 0.72;
   M.prism('ewWhite', box(back - 5, back + 6, -w * 0.86, w * 0.86), deck, deck + 17, { top: 'ewIvory' });
-  M.prism('ewShade', box(back + 6, back + 6.3, -w * 0.8, w * 0.8), deck + 13.4, deck + 15, { solid: 0 });
+  M.prism('ewShade', box(back - 3, back + 6.2, -w * 0.88, w * 0.88), deck + 13.4, deck + 15, { solid: 0 });
+  for (let k = 1; k < 5 && M.level < 2; k += 1) {
+    M.prism('ewSlate', box(back - 5.1, back + 6.1, -w * 0.87, w * 0.87), deck + k * 2.7, deck + k * 2.7 + 0.35, { solid: 0 });
+  }
   M.prism(paint, box(back - 14, back - 9, -3, 3), deck, deck + 20, { top: 'ewDark' });
+  if (tanker) {
+    /* pipes down the middle of her, a manifold amidships and two derricks */
+    const n = M.level > 1 ? 1 : 3;
+    for (let k = 0; k < n; k += 1) {
+      const d = (k - (n - 1) / 2) * 1.7;
+      M.beam(k % 2 ? 'ewClay' : 'ewGrey', [...P(back + 9, d), deck + 1.7], [...P(l * 0.74, d), deck + 1.7], 0.45);
+    }
+    M.beam('ewGrey', [...P(4, -w * 0.9), deck + 1.7], [...P(4, w * 0.9), deck + 1.7], 0.5);
+    for (const [s, turn] of [[-8, 1], [l * 0.4, -1]]) {
+      M.beam('ewWhite', [...P(s, 3.4), deck], [...P(s, 3.4), deck + 11], 0.7);
+      M.beam('ewWhite', [...P(s, 3.4), deck + 10], [...P(s + turn * 15, 3.4), deck + 12.5], 0.4);
+    }
+    for (let s = back + 18; M.level < 2 && s < l * 0.7; s += 22) {
+      for (const d of [-w * 0.55, w * 0.55]) {
+        M.prism('ewClay', box(s, s + 3, d - 1.5, d + 1.5), deck, deck + 1.3, { top: 'ewClay' });
+      }
+    }
+    return;
+  }
   for (let s = back + 9, k = 0; s + 12.2 < l * 0.72; s += 13.4, k += 1) {
     const rows = Math.floor((wide - 1.5) / 2.5);
     const step = M.level ? rows / 3 : 2;
@@ -154,6 +176,39 @@ export function berths(world, q) {
   return out;
 }
 
+/* Tankers at the long jetties that reach out from a yard: { m, q, long,
+ * name }. The two sides of one jetty, or a jetty the map holds twice, are
+ * one berth: of any that would touch, the first by name has it. A marina
+ * has no room for one. */
+const FAR = 260;
+export function tankers(world, box) {
+  const all = [];
+  const decks = world.find('jetties', wider(box, FAR * 2));
+  const marina = (x, y) => decks.some((d) => holds(d.box, x, y) && inRing(d.ring, x, y));
+  for (const { ring } of world.find('jetties', wider(box, FAR))) {
+    ring.forEach((b, i) => {
+      const a = ring[(i + 1) % ring.length];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < QUAY) {
+        return;
+      }
+      const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      const back = [u[1], -u[0]];
+      const at = (s, d) => [a[0] + u[0] * s + back[0] * d, a[1] + u[1] * s + back[1] * d];
+      const c = at(l / 2, 0);
+      const name = `tanker.${Math.round(c[0] / 4)}.${Math.round(c[1] / 4)}`;
+      const long = Math.min(200, l * 0.75) * (0.88 + seeded(name, 1) * 0.12);
+      const m = at(l / 2, -long * 0.0725 - 3);
+      const clear = [-0.55, -0.25, 0, 0.25, 0.55].every((t) => [-3, -long * 0.145 - 30, -150].every((d) => world.wet(...at(l / 2 + t * long, d)) && !marina(...at(l / 2 + t * long, d))));
+      const yard = world.find('works', [c[0] - 600, c[1] - 600, c[0] + 600, c[1] + 600]);
+      if (clear && yard.length) {
+        all.push({ m, q: { u, back, at }, long, name, rank: seeded(name, 9) });
+      }
+    });
+  }
+  return all.filter((t) => holds(box, ...t.m) && !all.some((o) => o.rank > t.rank && Math.hypot(o.m[0] - t.m[0], o.m[1] - t.m[1]) < FAR));
+}
+
 /* Containers, two rows of two, as high as the yard is busy. */
 function stacks(M, c, u, g, name, busy) {
   const [len, wide, tall] = [12.2, 2.44, 2.6];
@@ -183,6 +238,9 @@ function stacks(M, c, u, g, name, busy) {
 
 /* Everything of the kind with a piece in the box, put down by a Mason. */
 export function docks(M, world, box) {
+  for (const t of tankers(world, wider(box, 130))) {
+    ship(M, t.m, t.q, t.long, world.ground(...t.m), t.name, true);
+  }
   const near = wider(box, 90);
   if (!world.find('works', near).length) {
     return;

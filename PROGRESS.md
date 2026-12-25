@@ -80101,3 +80101,14 @@ rainforest, the primids the red sea , hawaii".
   ahead; a lone jetty is left for walking on. Hulls, masts, booms and stays are solid.
 - Hillarys on Low: 116 thousand triangles, 17 calls; flown at 25 m/s nothing late, ticks 0.5 ms at the 99th, 0.7 on High.
 - Checks run: check:live (two new lines), lint:preload, all pass.
+
+### 25 December, night: the long jetties, and beaches
+
+- `docks.js`: a tanker at a long jetty out from a yard (Kwinana's), one to a jetty. The first pictures had yachts tied
+  up along the refinery's jetty: none ties up now where the tankers do.
+- The turquoise shallows no longer run along a yard's quay. A ship's house has decks and windows on every side.
+- Flown at 25 m/s on Low and High: nothing late, ticks at most 0.6 ms at the 99th (headless, a proxy). check:live,
+  check:earth, lint:preload and lint:boot pass. Not run: verify.
+- New `beach.js`: umbrellas and towels where a town is behind the sand (Cottesloe, Waikiki, Copacabana looked at).
+- Window frames afloat in a picture of Brno were the camera inside a house, not a fault.
+- Eight more random places looked at, no faults: 53 so far.

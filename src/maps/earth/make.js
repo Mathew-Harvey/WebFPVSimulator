@@ -33,6 +33,7 @@ import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
 import { treesOf } from './trees.js';
 import { wilds } from './wilds.js';
+import { beach } from './beach.js';
 import { boats } from './boats.js';
 import { docks } from './docks.js';
 import { inRing, ribbon } from './live.js';
@@ -313,6 +314,25 @@ function pieces(f, box, by) {
   return earsOf(outer, holes);
 }
 
+/* The parts of a shore, water on the left, that are not the edge of a yard. */
+function beaches(line, works) {
+  const out = [];
+  let run = null;
+  for (let i = 0; i + 1 < line.length; i += 1) {
+    const [a, b] = [line[i], line[i + 1]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [x, y] = [(a[0] + b[0]) / 2 + ((b[1] - a[1]) / l) * 12, (a[1] + b[1]) / 2 - ((b[0] - a[0]) / l) * 12];
+    if (works.some((f) => x > f.box[0] && x < f.box[2] && y > f.box[1] && y < f.box[3] && inRing(f.rings[0], x, y))) {
+      run = null;
+    } else if (run) {
+      run.push(b);
+    } else {
+      out.push(run = [a, b]);
+    }
+  }
+  return out;
+}
+
 /* THE GROUND of a square: green, water, paths, then the roads with a kerb
  * under them, and what grows there wherever nothing is mapped. */
 function groundOf(world, level, x0, y0) {
@@ -340,10 +360,13 @@ function groundOf(world, level, x0, y0) {
   const strips = level < 3 ? world.find('strips', wide) : world.find('strips', wide).filter((w) => w.runway);
   layers.push(['ewPave', world.find('aprons', box).flatMap((f) => pieces(f, box, by))]);
   if (level < 3) {
-    /* the shallows, and the white line where it breaks */
+    /* the shallows, and the white line where it breaks: a quay with a yard on
+     * it has neither sand nor shallows, a ship lies there */
     const shores = world.find('shores', wide);
     const beside = (w) => shores.flatMap((f) => ribbon(offset(f.line, w / 2), w));
-    layers.push(['ewShoal', beside([11, 13, 18][level]).flatMap(whole)]);
+    const deep = world.find('works', wide);
+    const broad = [11, 13, 18][level];
+    layers.push(['ewShoal', shores.flatMap((f) => beaches(f.line, deep)).flatMap((l) => ribbon(offset(l, broad / 2), broad)).flatMap(whole)]);
     if (level < 2) {
       layers.push(['ewLine', beside([1.1, 1.8][level]).flatMap(whole)]);
     }
@@ -693,6 +716,7 @@ function stand(world, S, I, inside, level, box) {
   if (level < 3) {
     docks(M, world, box);
     boats(M, world, box);
+    beach(M, world, box);
   }
   if (level < 3) {
     /* the spires a town is known by, and where it fills up */

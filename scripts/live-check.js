@@ -41,8 +41,9 @@ import { earsOf, lieOf, topside, within } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
 import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
+import { pitches } from '../src/maps/earth/beach.js';
 import { moored } from '../src/maps/earth/boats.js';
-import { berths, docks, quays } from '../src/maps/earth/docks.js';
+import { tankers, berths, docks, quays } from '../src/maps/earth/docks.js';
 import { bookFor, regionOf } from '../src/maps/earth/books.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
 import { SIDE, canopy, crownsOf, layoutOf } from '../src/maps/earth/canopy.js';
@@ -624,6 +625,30 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const near = tips.filter((t, i) => tips.some((o, j) => j > i && all[i].u[1] * all[j].u[1] < 0 && Math.hypot(t[0] - o[0], t[1] - o[1]) < 2));
   say(all.length > 60 && !dry.length && !near.length && new Set(all.map((b) => b.name)).size === all.length, 'a marina has its boats, afloat, once each, with a way between the rows', `${all.length} boats`);
   say(moored(pool(five.slice(0, 1)), [-50, -30, 150, 170]).length < 8, 'and a jetty for walking on has hardly any');
+}
+
+/* A TANKER lies at a long jetty out from a yard, one to a jetty, off it. */
+{
+  const ring = [[0, 0], [300, 0], [300, 8], [0, 8]];
+  const sea = (list, yard) => ({ find: (kind) => (kind === 'jetties' ? list : yard), wet: () => true });
+  const pier = { ring, box: [0, 0, 300, 8] };
+  const halves = (w) => [-900, 0].flatMap((y) => tankers(w, [-900, y, 900, y + 900]));
+  const lone = halves(sea([pier, { ...pier }], [1]));
+  say(lone.length >= 1 && new Set(lone.map((t) => t.name)).size === 1 && lone.every((t) => t.m[1] < 0 || t.m[1] > 8), 'a long jetty by a yard has one tanker, beside it', `${Math.round(lone[0]?.long)} m`);
+  const rows = [0, 40, 80, 120, 160].map((y) => ({ ring: ring.map(([a, b]) => [a, b + y]), box: [0, y, 300, y + 8] }));
+  say(!halves(sea([pier], [])).length && halves(sea(rows, [1])).every((t) => t.m[1] < 0 || t.m[1] > 168), 'and there is none without a yard, or among the rows of a marina');
+}
+
+/* A TOWN'S BEACH has its umbrellas, on the sand; a lonely or cold one none. */
+{
+  const shore = (built, lat) => ({
+    find: (kind) => (kind === 'shores' ? [{ line: [[0, 0], [400, 0]] }] : [{ kind: 'sand', box: [0, -60, 400, 0], rings: [[[0, -60], [400, -60], [400, 0], [0, 0]]] }]),
+    built: () => built, wet: (x, y) => y > 0, where: () => [lat, 115.75],
+  });
+  const at = (w) => [-100, 200].flatMap((x) => pitches(w, [x, -100, x + 300, 100]));
+  const busy = at(shore(0.2, -32));
+  say(busy.length > 20 && busy.every(({ p, u }) => p[1] < -5 && p[1] > -40 && u[1] > 0.99) && new Set(busy.map((b) => b.name)).size === busy.length, 'a town has its umbrellas on the sand, facing the sea, once each', `${busy.length} pitches`);
+  say(!at(shore(0, -32)).length && !at(shore(0.2, 70)).length, 'and there are none on a lonely beach or a frozen one');
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

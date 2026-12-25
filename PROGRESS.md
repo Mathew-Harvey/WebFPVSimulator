@@ -87106,3 +87106,12 @@ Latency: nothing in the input path. A surfer in a barrel asks for one or two hei
 thousandths of a millisecond in node, and only in there. The lens in a barrel costs fourteen thousandths of a millisecond a
 picture, only while a rival's wave is played back, when nobody is riding. A few sums more to a dot of a board's track. No
 draw added. Not timed on a GPU.
+
+## 2026-12-25, a quad flown to one of the games: who there is to chase
+
+Flown from a link or the list of maps, a GT circuit, a drift track and a hill promised "No clock and no gates", as an empty
+field does; only the surf said there was somebody to film and how to get in yourself. All four say it now, in the words the
+pause has (no new strings). A first flight there is told how to move on the games' own card where it was amber letters a
+third of the picture wide, over the rider (seen by the bikes' thread), and "Fly where you like" is not said while a take
+waits for its rider. The check on the see through car puts it at full strength before it asks how strong it is: where the
+last frame left it was by chance. Latency: none in the air; a lookup by name a frame while parked on one of these maps.

@@ -387,16 +387,25 @@ class Rider {
      * late, and what the tyres have left has to do for the rest */
     this.mistakes = [];
     const wild = r() < M.wild;
-    const badly = wild && r() < 0.55 ? Math.floor(r() * W.corners.length) : -1;
+    /* one of the third of them that have to be braked for the hardest: a bend
+     * that can be taken flat out forgives everything */
+    const drop = (c) => Math.max(...this.V.subarray(Math.max(0, c.a - 30), c.a + 1)) - Math.min(...this.V.subarray(c.a, c.b + 1));
+    const tight = W.corners.map((c, i) => [drop(c), i]).sort((p, q) => q[0] - p[0]).slice(0, Math.ceil(W.corners.length / 3));
+    const badly = wild && r() < 0.55 && tight.length ? tight[Math.floor(r() * tight.length)][1] : -1;
     /* where that one is, and what it comes to if the tyres are asked for too
      * much there: see gone() */
-    const at = badly < 0 ? null : W.corners[badly];
-    this.edge = at && sharp ? { a: at.a, b: at.b, front: M.brake > 0.9, s: 0 } : null;
+    let at = badly < 0 ? null : W.corners[badly];
+    let worst = 0.4;
     for (const [q0, c] of W.corners.entries()) {
       const by = (q0 === badly ? 1.6 : 1) * M.big * (0.45 + 0.55 * r());
       if ((r() < M.slip / Math.max(8, W.corners.length) || q0 === badly) && sharp && c.a > 30) {
         const far = by * Math.sqrt(this.V[Math.max(0, c.a - 12)]);
         this.mistakes.push([c.a, by]);
+        if (badly < 0 && by > worst) {
+          /* a run with nothing wild in it has a worst moment all the same */
+          worst = by;
+          at = c;
+        }
         for (let i = c.a + 3; i > c.a - 34 && i > 8; i -= 1) {
           const u = i - far;
           const q = Math.floor(u);
@@ -406,6 +415,7 @@ class Rider {
         }
       }
     }
+    this.edge = at && sharp ? { a: at.a, b: at.b, front: M.brake > 0.9, s: 0 } : null;
     const need = needs(W);
     for (let i = 0; i < n; i += 1) {
       this.V[i] = Math.max(this.V[i], need[i]);

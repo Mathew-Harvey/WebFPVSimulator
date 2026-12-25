@@ -350,6 +350,22 @@ const el = (tag, cls = '', text = '') => {
   return e;
 };
 
+/* Nothing in it at all, looked for in a handful of its pixels. */
+function blank(pic) {
+  const c = document.createElement('canvas');
+  c.width = 6;
+  c.height = 6;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(pic, 0, 0, 6, 6);
+  const d = g.getImageData(0, 0, 6, 6).data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] + d[i + 1] + d[i + 2] > 6) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function openPage(root, { take, words, file, back }) {
   if (!document.getElementById('rp-css')) {
     const s = el('style');
@@ -414,7 +430,13 @@ export function openPage(root, { take, words, file, back }) {
   (async () => {
     const pics = [];
     for (let k = 0; k < PANELS.length && open; k += 1) {
-      pics.push(await take(k, grab));
+      let pic = await take(k, grab);
+      /* A frame cap, or a card that is behind, leaves out a frame's drawing,
+       * and a picture taken of that one is black: another, then. */
+      for (let n = 0; n < 20 && open && pic && blank(pic); n += 1) {
+        pic = await take(k, grab);
+      }
+      pics.push(pic);
     }
     if (!open) {
       return;

@@ -45,6 +45,9 @@ const MAX = 230;
 const MAX_LOW = 52;
 const CLOSE = 9;
 const TICK_MS = 83;
+/* A fall is seen from this far, squared, and who has seen it turns to it. */
+const SEEN = 30 * 30;
+const AGHAST = 6;
 
 /* Colours that stand for "this person's own", read by the shader. */
 const SHIRT = 0xffffff;
@@ -333,6 +336,7 @@ function throngOf(lots, own, mat, group, low) {
 }
 
 const down = { e: [-0.03, 1.12, 0.225], h: [0.05, 0.9, 0.225] };
+const aghast = { e: [0.17, 1.55, 0.29], h: [0.11, 1.745, 0.125] };
 const POSES = [
   { arms: [down, { e: [0.04, 1.12, 0.21], h: [0.16, 1.02, 0.1] }] },
   { shout: true, cap: true, arms: [{ e: [0.02, 1.52, 0.29], h: [0.03, 1.78, 0.25] }, { e: [0.02, 1.52, 0.29], h: [0.03, 1.79, 0.25] }] },
@@ -340,8 +344,10 @@ const POSES = [
   { shout: true, arms: [{ e: [0.13, 1.17, 0.2], h: [0.27, 1.27, 0.05] }, { e: [0.13, 1.17, 0.2], h: [0.27, 1.27, 0.05] }], lean: 0.06 },
   { shout: true, cap: true, arms: [{ e: [0.1, 1.12, 0.24], h: [0.24, 1.0, 0.2] }, { e: [0.05, 1.5, 0.27], h: [0.1, 1.74, 0.22], hold: 'bell' }], lean: 0.12 },
   { shout: true, arms: [down, { e: [0.04, 1.53, 0.26], h: [0.06, 1.8, 0.24], hold: 'flag' }] },
+  /* both hands to the head: somebody has come off in front of them */
+  { shout: true, arms: [aghast, aghast], lean: 0.1 },
 ];
-/* The same six by number for a race in the rain, or a person would change
+/* The same by number by number for a race in the rain, or a person would change
  * clothes when they cheered: the frame below goes between 0, 1 and 3. */
 const under = { e: [0.1, 1.12, 0.22], h: [0.2, 1.3, 0.12], hold: 'brolly' };
 const RAIN = [
@@ -351,6 +357,7 @@ const RAIN = [
   { cape: true, shout: true, arms: [{ e: [0.13, 1.17, 0.2], h: [0.27, 1.27, 0.05] }, { e: [0.13, 1.17, 0.2], h: [0.27, 1.27, 0.05] }], lean: 0.06 },
   { arms: [down, under] },
   { shout: true, cap: true, arms: [{ e: [0.02, 1.52, 0.29], h: [0.06, 1.78, 0.27] }, under] },
+  { cape: true, shout: true, arms: [aghast, aghast], lean: 0.1 },
 ];
 
 /* who has long hair: the top of a draw out of one */
@@ -531,7 +538,7 @@ vec3 dhScarf( float own, vec3 l ) {
   };
   mat.customProgramCacheKey = () => 'dhCrowd';
 
-  /* the first six are drawn whole and stand close, the rest are the light
+  /* the first of each are drawn whole and stand close, the rest are the light
    * ones, past CLOSE; Low has only those */
   const geos = low ? poses.map((p) => person(p, true, true)) : [...poses.map((p) => person(p, false)), ...poses.map((p) => person(p, true))];
   const far = low ? 0 : POSES.length;
@@ -636,6 +643,7 @@ vec3 dhScarf( float own, vec3 l ) {
       counts.fill(0);
       for (const p of near) {
         let heat = 0.18;
+        let hurt = null;
         for (let k = 0; k < riders.length; k += 1) {
           const r = riders[k];
           if (r.on) {
@@ -647,6 +655,21 @@ vec3 dhScarf( float own, vec3 l ) {
             if (r.show === undefined ? d2 < 900 : d2 < 700 + 900 * r.show) {
               heat = Math.max(heat, r.show === undefined ? 1 - d2 / 1100 : (0.42 + 0.58 * r.show) * (1 - d2 / 2000));
             }
+            /* SOMEBODY IS DOWN: nobody jumps for that. Their hands go to
+             * their heads and they lean out to see, and when the rider is up
+             * again the whole row goes up with them. */
+            if (r.fell && d2 < SEEN) {
+              hurt = r;
+            }
+          }
+        }
+        if (hurt || p.turned) {
+          /* turned to it over half a second, and back to the track after */
+          p.turned = hurt ? Math.min(1, (p.turned || 0) + 0.2) : Math.max(0, p.turned - 0.12);
+          if (hurt) {
+            const off = Math.atan2(-(hurt.z - p.z), hurt.x - p.x) - p.face;
+            p.to = Math.max(-1.7, Math.min(1.7, Math.atan2(Math.sin(off), Math.cos(off))));
+            heat = 0;
           }
         }
         const ph = p.h * 40;
@@ -659,6 +682,9 @@ vec3 dhScarf( float own, vec3 l ) {
         } else if (heat <= 0.4 && (pose === 1 || (pose === 5 && !rain)) && p.h > 0.35) {
           pose = 0;
         }
+        if (hurt && p.turned > 0.3 && p.h < 0.62) {
+          pose = AGHAST;
+        }
         const ex = p.x - eye.x;
         const ez = p.z - eye.z;
         if (ex * ex + ez * ez > CLOSE * CLOSE) {
@@ -667,7 +693,7 @@ vec3 dhScarf( float own, vec3 l ) {
         const m = meshes[pose];
         const at = counts[pose];
         counts[pose] += 1;
-        E.set(0, p.face, Math.sin(t * 2.1 + ph) * 0.03 + beat * 0.035 * heat);
+        E.set(0, p.face + (p.turned ? p.to * p.turned : 0), Math.sin(t * 2.1 + ph) * 0.03 + beat * 0.035 * heat);
         Q.setFromEuler(E);
         SC.set(p.size, p.size * (1 + (jump > 0.02 ? 0.03 : -0.015 * heat)), p.size);
         M.compose(POS.set(p.x, p.y + jump, p.z), Q, SC);

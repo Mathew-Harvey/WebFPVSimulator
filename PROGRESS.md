@@ -85302,3 +85302,39 @@ WHAT WENT WRONG. `let size` was in `drawPage` already when a parameter took the 
 CHECKS: scenes `drive` (79, one new: the slowed line and where the lens is), `gt` 74, `surf` 46, `drivesound`, `drivetouch`, `drivering`, `gtfilm` all passed, check:filmed 62 passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2, lint:i18n ok. Looked at: the line alone and in a battle; the page at 1280, 1920, 3840, a phone both ways, and GT's and surf's. Not run: verify, and check:drive again (nothing it measures was touched).
 
 LATENCY: none. The lens and the slowed time are after the run is over. While driving nothing is added.
+
+## 2026-12-25: The downhill bikes, improvement rounds 2 and 3
+
+- THE LOOK INTO A TIGHT BEND: the chase view swung 85 parts in a hundred of the way to where a hairpin comes out, and the bike looked as if it steered at the
+  outside wall. 30 now (`swing()` in `ride.js`).
+- YOUR RUN AS A PAGE OF MANGA, off the results as in the other games: the best flight, the best bend, and a fall or the fastest moment
+  (`src/game/ridepage.js`, drawn by the drift's `src/ui/runpage.js`). The results' small buttons are five in a row, as the drift's are, on a phone too.
+- A BLACK PICTURE IN THAT PAGE, in any of the games: a picture is copied when its frame is done, and a frame rate cap leaves out a frame's drawing. A
+  picture with nothing in it is taken again (`blank()` in `runpage.js`). Seen by luck in one run of minigames-check, and every time with a cap of 30.
+- A FALL IN FRONT OF PEOPLE: whoever is within thirty metres turns to it, hands to their heads, nobody jumps, and they cry out; and the row goes up again when
+  the rider does (`crowd.js`, `ridecrowd.js`). One more figure to draw and never a draw more: two shapes stand there where there were six.
+- RAIJIN RIDGE has a front wheel that washes out among its films. Its banked bends forgive nearly everything: one fall in fifty is not a whip, so the
+  search goes on for longer, and the bend a wild rider gets wrong is one that has to be braked for.
+- NOTHING TWITCHES. Every joint of the rider was measured from picture to picture over whole runs, which found what no still shows: a knee let go
+  dead straight came out of it ten centimetres in one picture, and a foot went eight when the pedals stopped. A limb slows down towards straight (`outTo()` in `rig.js`),
+  the cranks have a speed that they keep (`turn()` in `shocks.js`), and knees and backs get stiffer the further they fold instead of meeting a stop.
+- THE LANDING: the bike came down nose first through the ground for two pictures and was then thrown level, bars and all. It is brought level with what it is
+  coming down to, either wheel meets the ground when it gets there, and the body goes on down when the wheels stop.
+
+WHAT WENT WRONG: the first go at the wheels had them on the ground at the lip too, and check:ride's "one jump at thirty pictures a second or a hundred and
+forty four" found it. The row of small buttons was two rows at first, which ridetouch found 40 pixels too tall for a phone.
+
+LATENCY: nothing on the way from hand to picture, and no draw more. The springs have six more multiplications a step.
+
+CHECKS: check:ride on all ten (a new one: no knee or foot goes anywhere all at once, 3 to 6 cm where it was 10 to 11), check:crowd (six new), check:downhill 325,
+minigames-check ride (two new), ridetouch, film, lint:i18n, lint:preload, lint:quality. Verify was not run. Nobody has ridden or listened.
+
+### 2026-12-25 04:40Z, release: a bike film that was blind while the rider was down stopped the game
+
+Found by the random presses once they came to the results (`npm run check:monkeyend`, seed 1, Sakamichi Steps): a shot
+of the film with something between it and the rider gives its lens up and goes over to the chase, and the chase, with the
+rider thrown, goes to `thrown()`, which moved a lens that was not there. It starts from where it wants to be now. The
+same presses pass with it. Latency: none.
+
+Also of this join: `together-shots` gt and surf each failed once with fourteen browsers on this machine (a car half
+way round after four minutes, a heat a minute late) and passed alone.

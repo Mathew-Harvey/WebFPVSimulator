@@ -88210,3 +88210,11 @@ qualify with nothing kept, a race with every one of GT's saved settings damaged,
 Latency: none, once at boot.
 
 And in GT's garage the plan of the track is the small one in a window 768 or 800 high too, clear of the car's wing.
+## 2026-12-25, the check on the bikes' edges takes its pad out of the rider's hand first
+
+`minigames-check rideedges` failed two times in three beside other browsers, at Enter on "Watch your film", and passed
+alone. Two longer waits did not mend it, and the first of them went in on a guess. What it was: the check's own pretend
+pad is taken away just before a whole run is stepped in one go, the game pauses for a pad pulled out half a second of
+play later, as it should (`BodyHands.pulled`, with its own check), and on a slow machine that half second fell inside the
+stepped run, so the pause lay over the results. The check puts the pad down first now, and waits as briefly as before.
+Three at once beside the rest: all passed. No game code. Latency: none.

@@ -1736,14 +1736,17 @@ async function sceneRideEdges() {
     await press1(0);
     check('and A on Ride is at the gate', await until(`${R} return !r.sheet && r.state === 'wait';`, 4000));
     await ev("navigator.getGamepads = () => []; return 1;");
-    await ev(`${R} r.setMode('assist'); return 1;`);
+    /* a pad pulled out pauses a run half a second on, as it should
+     * (BodyHands.pulled), and has its own check: put down here, not pulled,
+     * or that pause lies over the results below on a busy machine */
+    await ev(`${R} r.hands.had = false; r.setMode('assist'); return 1;`);
 
     /* THE RESULTS BY THE KEYBOARD: Enter on a button is that button. */
     await run(33);
     await until(`${R} return !r.hud.panel.hidden;`, 5000);
-    /* past the quiet moment a page that comes up under a hand has, which
-     * a busy machine counts from a frame later (QUIET_MS, src/ui/padkeys.js) */
-    await sleep(1500);
+    /* past the quiet moment a page that comes up under a hand has
+     * (QUIET_MS, src/ui/padkeys.js) */
+    await sleep(400);
     await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Watch your film').focus(); return 1;");
     await page.tap('Enter');
     check('Enter on Watch your film watches it, and does not ride again', await until(`${R} return Boolean(r.screen);`, 5000), await ev(`${R} return r.state;`));

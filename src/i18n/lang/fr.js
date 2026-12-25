@@ -7546,5 +7546,21 @@ export default {
 "4vmxly": "Freins avant trop chauds : freine plus tôt",
 "17jfs1l": "Pneus avant à moitié usés : moins de volant, plus de patience",
 "1dfq52x": "Pneus arrière à moitié usés : doucement sur les gaz en sortie de virage",
-"1vu6pac": "ABS et antipatinage, comme la vraie. Les pneus s'usent, les freins faiblissent et le carburant pèse, pour tout le monde."
+"1vu6pac": "ABS et antipatinage, comme la vraie. Les pneus s'usent, les freins faiblissent et le carburant pèse, pour tout le monde.",
+"1lhyna": "Fumée",
+"u7yhom": "Blanc",
+"12rm1e5": "Rose",
+"1unmnf6": "Violet",
+"1ewmgko": "Je ne lève pas le pied. Et toi ?",
+"fg93d4": "Beau duel ! La prochaine fois, j'apporte plus de pneus.",
+"5frzbc": "Je t'avais dit que je ne lâcherais pas ta portière.",
+"xoo2rf": "J'ai compté deux erreurs. Une était la mienne.",
+"19t3dy6": "Pas une roue de travers. Chapeau.",
+"1okkgds": "Le propre bat le spectaculaire. À chaque fois.",
+"107kb4v": "Attends de voir comme j'entre tard la prochaine fois.",
+"1g3v58d": "Plus tard que moi ? Personne n'entre plus tard que moi !",
+"1gl9tf5": "Tu as cligné des yeux en premier.",
+"1fdcktw": "Rien ne presse. Je suis juste derrière toi.",
+"4hk4bv": "J'ai attendu ton erreur. Elle n'est jamais venue.",
+"jh0mh2": "Il ne me fallait qu'une erreur. Merci."
 };

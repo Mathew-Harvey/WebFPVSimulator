@@ -7546,5 +7546,21 @@ export default {
 "4vmxly": "Freios dianteiros quentes demais: freie mais cedo",
 "17jfs1l": "Pneus dianteiros na metade: menos volante, mais paciência",
 "1dfq52x": "Pneus traseiros na metade: pegue leve no acelerador na saída das curvas",
-"1vu6pac": "ABS e controle de tração, como no de verdade. Os pneus gastam, os freios perdem força e o combustível pesa, para todos."
+"1vu6pac": "ABS e controle de tração, como no de verdade. Os pneus gastam, os freios perdem força e o combustível pesa, para todos.",
+"1lhyna": "Fumaça",
+"u7yhom": "Branco",
+"12rm1e5": "Rosa",
+"1unmnf6": "Violeta",
+"1ewmgko": "Eu não tiro o pé. E você?",
+"fg93d4": "Bela disputa! Da próxima, trago mais pneus.",
+"5frzbc": "Falei que ia colar na sua porta.",
+"xoo2rf": "Contei dois erros. Um foi meu.",
+"19t3dy6": "Nem uma roda fora do lugar. Tenho que admitir.",
+"1okkgds": "Capricho vence barulho. Sempre.",
+"107kb4v": "Espera só ver como eu entro tarde da próxima vez.",
+"1g3v58d": "Mais tarde que eu? Ninguém entra mais tarde que eu!",
+"1gl9tf5": "Você piscou primeiro.",
+"1fdcktw": "Sem pressa. Estou bem atrás de você.",
+"4hk4bv": "Esperei o seu erro. Ele não veio.",
+"jh0mh2": "Só precisava de um erro. Valeu."
 };

@@ -84779,3 +84779,12 @@ the hot brakes call, the two worn tyre calls and the new end of the Race car
 only line. The old Race car only line stays until that code is on this branch.
 lint:i18n ok, 7385 strings. Not looked at on screen: the calls only show late
 in a race. Latency: none, catalogue text only.
+
+## 2026-12-25, drift's smoke colours and rival lines in nine languages (menus thread)
+
+The drift thread's new words (its branch claude/project-thread-rkda2f at
+7e97ec9b): Smoke, White, Pink, Violet, Golden and the twelve lines a rival
+says after a battle. Gold already stands for the medal (金牌 in Chinese), so
+the colour is added as Golden and drift is asked to use that word. Machine
+drafts written to avoid saying who is a man or a woman. lint:i18n ok, 7401
+strings. Not looked at on screen. Latency: none, catalogue text only.

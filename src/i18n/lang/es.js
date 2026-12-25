@@ -7546,5 +7546,21 @@ export default {
 "4vmxly": "Frenos delanteros muy calientes: frena antes",
 "17jfs1l": "Gomas delanteras medio gastadas: menos volante, más paciencia",
 "1dfq52x": "Gomas traseras medio gastadas: cuidado con el gas al salir de las curvas",
-"1vu6pac": "ABS y control de tracción, como el de verdad. Las gomas se gastan, los frenos pierden fuerza y la gasolina pesa, para todos."
+"1vu6pac": "ABS y control de tracción, como el de verdad. Las gomas se gastan, los frenos pierden fuerza y la gasolina pesa, para todos.",
+"1lhyna": "Humo",
+"u7yhom": "Blanco",
+"12rm1e5": "Rosa",
+"1unmnf6": "Violeta",
+"1ewmgko": "Yo no levanto el pie. ¿Y tú?",
+"fg93d4": "¡Buen duelo! La próxima traigo más gomas.",
+"5frzbc": "Te dije que no me despegaría de tu puerta.",
+"xoo2rf": "He contado dos errores. Uno era mío.",
+"19t3dy6": "Ni una rueda fuera de sitio. Te lo reconozco.",
+"1okkgds": "Lo limpio gana a lo vistoso. Siempre.",
+"107kb4v": "Espera a ver lo tarde que entro la próxima vez.",
+"1g3v58d": "¿Más tarde que yo? ¡Nadie entra más tarde que yo!",
+"1gl9tf5": "Tú pestañeaste primero.",
+"1fdcktw": "Sin prisa. Voy justo detrás de ti.",
+"4hk4bv": "Esperé tu error. Nunca llegó.",
+"jh0mh2": "Solo necesitaba un error. Gracias."
 };

@@ -7546,5 +7546,21 @@ export default {
 "4vmxly": "Vorderbremsen zu heiß: früher bremsen",
 "17jfs1l": "Vorderreifen halb runter: weniger lenken, mehr Geduld",
 "1dfq52x": "Hinterreifen halb runter: aus den Kurven sanft ans Gas",
-"1vu6pac": "ABS und Traktionskontrolle, wie beim echten. Reifen verschleißen, Bremsen lassen nach und Sprit wiegt, für alle."
+"1vu6pac": "ABS und Traktionskontrolle, wie beim echten. Reifen verschleißen, Bremsen lassen nach und Sprit wiegt, für alle.",
+"1lhyna": "Rauch",
+"u7yhom": "Weiß",
+"12rm1e5": "Pink",
+"1unmnf6": "Violett",
+"1ewmgko": "Ich geh nicht vom Gas. Und du?",
+"fg93d4": "Gutes Duell! Nächstes Mal bringe ich mehr Reifen mit.",
+"5frzbc": "Ich hab doch gesagt, ich klebe an deiner Tür.",
+"xoo2rf": "Ich habe zwei Fehler gezählt. Einer war meiner.",
+"19t3dy6": "Kein Rad daneben. Das muss man dir lassen.",
+"1okkgds": "Sauber schlägt laut. Jedes Mal.",
+"107kb4v": "Warte ab, wie spät ich nächstes Mal reinziehe.",
+"1g3v58d": "Später als ich? Niemand zieht später rein als ich!",
+"1gl9tf5": "Du hast zuerst gezuckt.",
+"1fdcktw": "Keine Eile. Ich bin direkt hinter dir.",
+"4hk4bv": "Ich hab auf deinen Fehler gewartet. Er kam nie.",
+"jh0mh2": "Ich brauchte nur einen Fehler. Danke."
 };

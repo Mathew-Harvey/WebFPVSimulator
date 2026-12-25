@@ -447,7 +447,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
    * place with no film of its own has them on two lines (./driven.js) */
   map.driven = played ? filmedOf(played, MOVER_SLOTS, V ? PAIR_CAR : undefined) : drivenOf(M.traffic, MOVER_SLOTS);
   if (!V) {
-    cars.touching(map.driven.knocked);
+    cars.touching(map.driven.knocked, map.driven.marks);
   }
   map.sails = map.driven;
   map.uploadTraffic = () => ({ vehicles: map.driven.count, problems: [] });

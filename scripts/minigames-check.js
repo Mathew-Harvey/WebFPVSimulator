@@ -6695,6 +6695,12 @@ async function sceneGtTouch() {
       check('the results are on the glass too', f.on && f.scroll && !f.small, JSON.stringify(f));
       const mine = "const [a, b] = ['b', 'span:last-child'].map((q) => document.querySelector(`.gt-table .is-me ${q}`).getBoundingClientRect()); return [a, b].every((r) => document.elementFromPoint(r.left + 4, r.top + r.height / 2)?.closest('.is-me'));";
       check('and one\'s own line in them is not left behind the buttons', await until(mine, 9000), await ev("return document.querySelector('.gt-res .gs-title').textContent;"));
+      /* on the smallest there is on its side, where it read Add your ... */
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await sleep(700);
+      check('and the button for a flag says all it has to', await ev("const b = document.querySelector('.gt-res .ride-b-flag'); return !b || (b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1);"), await ev("const b = document.querySelector('.gt-res .ride-b-flag'); return b ? [b.textContent, b.scrollWidth, b.clientWidth].join(' ') : 'none';"));
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await sleep(400);
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {

@@ -233,6 +233,9 @@ const CSS = `
   .gs.is-setup:is(.is-wide, .is-two) .gs-foot:has(.gs-more > :nth-child(5)) { grid-template-columns: minmax(max-content, .5fr) minmax(0, 2.5fr); gap: 7px; }
   .gs.is-setup:is(.is-wide, .is-two) .gs-foot:has(.gs-more > :nth-child(5)) .gs-more { gap: 5px; }
   .gs.is-setup:is(.is-wide, .is-two) .gs-foot:has(.gs-more > :nth-child(5)) .gs-more button { font-size: 11.5px; padding-inline: 1px; }
+  /* on two lines before it is cut: while the board is away the button beside
+     it says more, and this read Add your ... */
+  .gs .ride-b-foot .ride-b-flag { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.1; }
   /* four the same, as drift's has on the web; and six in two lines of three,
      where four and two left Leaderboard no room */
   .gs.is-setup .gs-more.gs-more:has(> button:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(max-content, 1fr)); gap: 6px; }

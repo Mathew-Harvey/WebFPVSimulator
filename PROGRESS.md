@@ -88043,3 +88043,20 @@ A tenth visit: every track with a best and a medal. On a small phone held sidewa
 over the end of the name on seven of the drift tiles. The tags are smaller on a short screen, and a name its tile has no
 room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
 (new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.
+
+## 2026-12-25, GT: Christmas Day, the twentieth list: words on a phone, and what was looked at
+
+Faults only. **Mended:** on a phone what a race says lay on what else it said: the call on the order of the cars, the lap's
+gap on the flag, the driving tip on the note about the start, worst held upright and in Russian. An upright phone has a
+place for each (src/game/gt/hud.js), a tip waits while a call or a note is where it would be, and a phone on its side
+shows four of the field where the fifth was under the steering thumb. minigames-check gttouch has a new line: nothing said
+on the road lies on anything, at 844x390, 667x375, 1024x768, 390x844 and 390x664, in English and Russian, from the lights to
+the race. It fails at all five on the page as it was and passes now.
+
+**Looked at, and nothing found:** 40 whole races on 20 maps and tracks that players built (two of the twenty three have no
+room for a lap and say so, one has no ground, one is indoors); the player standing in the road, crawling, parked beside it and
+braking hard in front of all eleven, at Ryusei Ring, the mountain and Golden Ridge (nobody over, nobody thrown, all of
+them past); races by night on six tracks, from the seat and as films; whole races at two phone sizes in Russian by night.
+
+Checks: minigames-check gttouch, gtshots, gtquali, anywhere passed. Latency: none, styles and the words a phone shows.
+`npm run verify` was not run (no plant, ABI or build change).

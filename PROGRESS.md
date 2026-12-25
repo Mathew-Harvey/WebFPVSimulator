@@ -85333,3 +85333,29 @@ same presses pass with it. Latency: none.
 
 Also of this join: `together-shots` gt and surf each failed once with fourteen browsers on this machine (a car half
 way round after four minutes, a heat a minute late) and passed alone.
+
+## 2026-12-25: a phone held either way up, and dolphins that are dolphins
+
+A whole heat was looked at on a phone, on Low, held both ways.
+
+- Held upright the surfer was half out of the picture, because what the lens
+  keeps in the middle is the wave ahead of them. `middle` in surf.js turns the
+  lens to them by as much as they are too far over, and it is a little wider
+  there (`TALL`), for the marks are over their head and not beside them.
+- Held on its side the marks lay under what there is to learn, a tip lay over
+  the surfer, and the speed ran into the meter. Each has a place of its own.
+- Between waves the tip is over (or beside) the one button it is about, and
+  the pads that do nothing then are gone, on a tablet as well.
+- The release thread said the dolphins read as swordfish from the side. The
+  beak is half as long, the forehead is round and over it, the back fin is
+  curved, and on High they smile. The eyes and the smile floated off the head
+  at first: a tube's radii are spaced evenly along it, not one to a point.
+
+What went wrong: the tip was given a bottom and the upright rule further down
+still gave it a top, so it was a card as tall as the page. The pictures found
+it. Then the tip lay on Pop on a tablet, which `surftouch` found.
+
+Latency: no draw, no program. A dolphin on Low has 958 triangles where it had
+932, for eight seconds a heat; the lens on an upright phone is one sum more.
+Checked in pictures at 844 x 390, 740 x 360 and 390 x 844 on Low, and with
+minigames-check surftouch, which now passes at all four of its sizes.

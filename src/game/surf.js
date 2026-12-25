@@ -294,6 +294,8 @@ const CATCH_UP = 0.5;
  * game, and at four a second a surfer was left behind for good, half a second
  * out from everybody else on that wave. */
 const SLOW_PAGE = 0.07;
+/* How much wider the lens is on a phone held upright. */
+const TALL = 1.18;
 /* A rival's best wave, between two of the player's: how long, s. */
 const RIVAL_S = 5;
 /* And one they came off: what there is before it and after it, s of the sea's
@@ -3377,9 +3379,39 @@ export class Surf {
     if (this.aside > 0.002) {
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * this.aside));
     }
-    if (Math.abs(camera.fov - this.fov) > 0.02) {
-      camera.fov = this.fov;
+    const tall = camera.aspect < 0.9 && !this.eyes && !this.setup && !this.edit;
+    const fov = this.fov * (tall ? TALL : 1);
+    if (Math.abs(camera.fov - fov) > 0.02) {
+      camera.fov = fov;
       camera.updateProjectionMatrix();
+    }
+    if (tall) {
+      this.middle(camera);
+    }
+  }
+
+  /*
+   * A PHONE HELD UPRIGHT is a third as wide as the picture the lens was set for,
+   * and whoever stood a third of the way over in that was half out of this one:
+   * it is turned to them by as much as they are too far over, and is a little
+   * wider, for the marks are over their head there and not beside them.
+   */
+  middle(camera) {
+    const S = this.people.self;
+    const e = camera.matrixWorld.elements;
+    if (!S.on) {
+      return;
+    }
+    const x = S.x + S.nx * 0.9 - camera.position.x;
+    const y = S.y + S.ny * 0.9 - camera.position.y;
+    const z = S.z + S.nz * 0.9 - camera.position.z;
+    camera.updateMatrixWorld();
+    const over = x * e[0] + y * e[1] + z * e[2];
+    const deep = -(x * e[8] + y * e[9] + z * e[10]);
+    if (deep > 1) {
+      const most = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * 0.3;
+      const by = over / deep;
+      camera.rotateY(Math.atan(clamp(by, -most, most)) - Math.atan(by));
     }
   }
 
@@ -3796,6 +3828,7 @@ export class Surf {
       const hand = this.mode === 'manual' && all && all.hand;
       const w = all && wet && all.first ? all.first : (all && all.far && Q.far ? all.far : all);
       H.learn.hidden = !w;
+      H.box.classList.toggle('is-taught', Boolean(w));
       if (w) {
         H.cap.textContent = this.said(w.key) + (w.then ? ` + ${this.said(w.then)}` : '');
         H.words.textContent = tr(hand || w.says);

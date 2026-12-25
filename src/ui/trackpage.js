@@ -249,7 +249,7 @@ const CSS = `
 .tp-plan .tp-sea { overflow: hidden; } .tp-plan .tp-reef { fill: #b3e0d6; } .tp-plan .tp-land { fill: #efdfae; } .tp-plan .tp-boat { fill: #fff; }
 .tp-plan text { font: 900 italic 10px var(--ui-font); fill: #d9302c; }
 .tp-facts { display: flex; flex-wrap: wrap; gap: 4px 22px; }
-.tp-facts b { font: 900 italic 25px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tp-facts b { font: 900 italic 25px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; }
 .tp-info p { margin: 0; font: 800 16px/1.38 var(--ui-font); }
 .tp-best { justify-self: start; padding: 7px 11px; font: 900 italic 16px/1.1 var(--ui-font); background: var(--mint, #7fd3b4); border: 3px solid var(--i); transform: rotate(-1deg); }
 .tp-best.is-none { margin-left: -3px; padding-left: 0; font-style: normal; font-weight: 800; font-size: 14px; background: none; border-color: transparent; transform: none; }
@@ -275,8 +275,8 @@ const CSS = `
 .tp-page .qp-btn.qp-fly { min-width: 226px; padding: 14px 24px; font-size: 21px; text-align: center; }
 .tp-page .qp-btn.is-off { visibility: hidden; }
 .tp-join { display: flex; margin-left: auto; }
-.tp-code { box-sizing: border-box; width: 142px; padding: 0 10px; font: 900 17px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--i); background: #fff; border: 3px solid var(--i); border-right: 0; border-radius: 0; }
-.tp-code::placeholder { font: 800 13px/1 var(--ui-font); letter-spacing: 0; text-transform: none; color: var(--qp-quiet); opacity: 1; }
+.tp-code { box-sizing: border-box; width: 142px; padding: 0 7px; font: 900 17px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--i); background: #fff; border: 3px solid var(--i); border-right: 0; border-radius: 0; }
+.tp-code::placeholder { font: 800 12px/1 var(--ui-font); letter-spacing: 0; text-transform: none; color: var(--qp-quiet); opacity: 1; }
 .tp-code.is-bad { background: #ffe4e0; } .tp-page .tp-join .qp-btn { padding: 12px 14px; }
 @media (min-width: 641px) { .tp-cards.is-odd .tp-card:last-child { grid-column: span 2; } }
 @media (max-width: 1180px) { .tp-tips, .tp-ask { display: none; } .tp-page .qp-btn.qp-fly { min-width: 200px; } }
@@ -327,10 +327,15 @@ const CSS = `
 @media (max-width: 420px) { .tp-card > b { font-size: 11px; letter-spacing: -.02em; } }
 /* a tall phone has room for three across, which is room for a long name */
 @media (max-width: 640px) and (min-height: 780px) { .tp-cards.is-many:not(:has(.is-made)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tp-cards.is-many:not(:has(.is-made)) .tp-card > b { font-size: 13px; letter-spacing: 0; } }
-@media (max-width: 790px) and (min-width: 641px) and (max-height: 520px) { .tp-page .qp-btn { padding: 6px 7px; font-size: 12px; } .tp-page .qp-btn.qp-fly { flex-basis: 120px; font-size: 14px; } .tp-code { width: 92px; padding: 0 6px; font-size: 14px; } .tp-code::placeholder { font-size: 11px; } .tp-page .qp-caption { gap: 7px; } }
+@media (max-width: 790px) and (min-width: 641px) and (max-height: 520px) { .tp-page .qp-btn { padding: 6px 7px; font-size: 12px; } .tp-page .qp-btn.qp-fly { flex-basis: 120px; font-size: 14px; } .tp-code { width: 102px; padding: 0 4px; font-size: 14px; } .tp-code::placeholder { font-size: 11px; } .tp-page .qp-caption { gap: 7px; } }
+/* the shortest phones on their side: the line about the track goes, or the
+ * panel is taller than its room and its top row is cut in half */
+@media (min-width: 641px) and (max-height: 380px) { .tp-info p { display: none; } }
 @media (max-width: 640px) and (max-height: 700px) {
   .tp-page .qp-kicker { display: none; } .tp-card, .tp-cards.is-few .tp-card { height: 44px; } .tp { gap: 11px; padding: 10px 11px 12px; }
   .tp-info p { display: none; } .tp-plan { height: 64px; } .tp-info:not(.is-plain) { gap: 3px 12px; padding: 6px 10px 7px; } .tp-facts b { font-size: 16px; }
+  /* a wave's facts are words, not two short numbers: its chart gives up room */
+  .tp-info.is-chart:not(.is-plain) { grid-template-columns: 84px minmax(0, 1fr); }
   .tp-pic h3 { font-size: 23px; bottom: 7px; -webkit-text-stroke-width: 5px; } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; }
   .tp-page .qp-caption { gap: 8px; padding: 8px 11px; } .tp-page .qp-btn.qp-fly { min-height: 46px; } .tp-page .qp-btn { min-height: 42px; padding-block: 5px; }
 }

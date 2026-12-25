@@ -46,6 +46,7 @@ import {
 import { carMaterial } from '../../car/paint.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { ART, PLAIN, SWITCHES, paintCabin } from './cabinart.js';
+import { inGlass, putInGlass, seen } from './mirror.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const near = (k, dt) => 1 - Math.exp(-k * dt);
@@ -756,7 +757,9 @@ export class Cabin {
         for (const s of [-1, 1]) {
           const q = s * mirrorWide(v, n ? 3.4 : 9);
           at.push(x, y + h0 + v * hh, z + w * q);
-          uv.push(0.5 - q * (n ? 0.15 : 0.2), n ? v : 0.22 + 0.6 * v);
+          /* (one on a door looks past the car's own side, so the road runs away
+           * at the edge of it that is nearer the driver) */
+          uv.push(0.5 - q * (n ? 0.15 : 0.2) - (n ? Math.sign(z) * 0.07 : 0), n ? v : 0.22 + 0.6 * v);
         }
         if (i) {
           const o = at.length / 3 - 4;
@@ -778,6 +781,9 @@ export class Cabin {
     this.behind.generateMipmaps = false;
     this.behind.minFilter = THREE.LinearFilter;
     this.silver = new THREE.MeshBasicMaterial({ map: this.behind, side: THREE.DoubleSide });
+    this.seen = seen();
+    this.seen.uSheet.value = this.behind;
+    inGlass(this.silver, this.seen);
     const m = new THREE.Mesh(g, this.silver);
     m.name = 'cabin:mirrors';
     m.frustumCulled = false;
@@ -883,6 +889,18 @@ export class Cabin {
     Z.crossVectors(X, Y);
     M.makeBasis(X, Y, Z);
     h.q.setFromRotationMatrix(M).premultiply(this.tilt.quaternion);
+  }
+
+  /* Whoever is behind, in the mirrors: `mirror` has the sheet of them
+   * (./mirror.js), null for nobody. */
+  chased(mirror, me, them) {
+    const tex = mirror ? mirror.texture : this.behind;
+    if (this.seen.uSheet.value !== tex) {
+      this.seen.uSheet.value = tex;
+      /* (where ../../render/warm.js looks for what there is to send) */
+      this.silver.sheet = tex;
+    }
+    putInGlass(this.seen, mirror, me, them, this.behind.offset.x, this.haze);
   }
 
   /* which of the four pictures of the road behind is in the mirrors */

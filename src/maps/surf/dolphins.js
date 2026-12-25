@@ -44,26 +44,36 @@ const OUT = 9;
 /* Lighter than one is: in their own blue they were nowhere to be seen. */
 const BACK = 0x8fa9c4;
 const PALE = 0xfff8ea;
+const INK = 0x14141c;
 
 /* One of them, two and a half metres, nose along +x, bent as it is in a leap. */
 export function dolphinGeometry(low) {
   const P = new Parts(low ? 0.5 : 1);
   const bent = (x, y = 0, z = 0) => [x, y - 0.13 * x * x, z];
-  const swim = (hex, down, thin) => P.tube(hex, [1.36, 1.12, 0.92, 0.45, -0.1, -0.65, -1.18].map((x) => bent(x, x > 1 ? -0.06 + down * 0.4 : down)), [0.05, 0.085, 0.2, 0.3, 0.31, 0.2, 0.08].map((r) => r * thin), { along: 14, round: 14 });
-  swim(BACK, 0, 1);
+  const swim = (hex, down, thin) => P.tube(hex, [1.13, 1.06, 0.92, 0.55, 0, -0.6, -1.18].map((x) => bent(x, x > 1 ? down * 0.6 : down)), [0.13, 0.26, 0.32, 0.33, 0.275, 0.17, 0.08].map((r) => r * thin), { along: 14, round: 14 });
+  swim(BACK, 0.015, 1);
   swim(PALE, -0.075, 0.94);
+  /* The beak is short and low, with the forehead round and well over it: a
+   * long thin one made a swordfish of them. And it smiles. */
+  P.tube(BACK, [bent(1.02, -0.05), bent(1.24, -0.075), bent(1.4, -0.07)], [0.13, 0.083, 0.05], { along: low ? 4 : 5, round: 10 });
+  if (!low) {
+    P.tube(PALE, [bent(1.02, -0.1), bent(1.22, -0.115), bent(1.36, -0.105)], [0.12, 0.075, 0.045], { along: 5, round: 10 });
+  }
   /* a fin is a tube squashed flat: across it (z) or from above (y) */
   const fin = (pts, rad, at, y, z) => {
-    const g = sweep(pts, rad, { along: low ? 3 : 6, round: low ? 6 : 10, caps: 2, hex: BACK });
+    const g = sweep(pts, rad, { along: low ? 3 : 6, round: low ? 5 : 10, caps: 2, hex: BACK });
     g.scale(1, y, z);
     g.translate(...at);
     P.add(g);
   };
-  fin([[0.14, 0, 0], [-0.06, 0.2, 0], [-0.3, 0.36, 0]], [0.2, 0.13, 0.02], bent(-0.08, 0.2), 1, 0.24);
+  fin([[0.2, 0, 0], [0.02, 0.24, 0], [-0.2, 0.4, 0], [-0.42, 0.44, 0]], [0.2, 0.15, 0.085, 0.015], bent(-0.1, 0.22), 1, 0.24);
   for (const s of [-1, 1]) {
     fin([[0.1, 0, 0], [-0.08, -0.5, s * 0.2], [-0.3, -1.1, s * 0.34]], [0.13, 0.09, 0.02], bent(0.42, -0.12, s * 0.2), 0.3, 1);
     fin([[0.1, 0, 0], [-0.06, 0, s * 0.2], [-0.3, 0, s * 0.42]], [0.12, 0.11, 0.02], bent(-1.2), 0.22, 1);
-    P.tube(0x14141c, [bent(0.9, 0.035, s * 0.17), bent(0.87, 0.035, s * 0.172)], 0.034, { along: 1, round: 8 });
+    P.tube(INK, [bent(0.83, 0.02, s * 0.225), bent(0.79, 0.02, s * 0.235)], 0.036, { along: 1, round: 8 });
+    if (!low) {
+      P.tube(INK, [bent(1.36, -0.085, s * 0.045), bent(1.18, -0.095, s * 0.09), bent(1.0, -0.06, s * 0.165)], 0.013, { along: 4, round: 4 });
+    }
   }
   return P.bake();
 }

@@ -57,6 +57,9 @@ const CSS = `${MIRROR_CSS}
 .dr-needle { position: absolute; left: 50%; top: 50%; width: 88px; height: 8px; margin: -4px 0 0 0; background: var(--sakura); border: 3px solid var(--i); transform-origin: 0 50%; clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%); }
 .dr-gear { position: absolute; left: 50%; top: 50%; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%; background: var(--cream); border: 5px solid var(--i); display: grid; place-items: center; font: 900 italic 50px/1 var(--ui-font); }
 .dr.is-seat :is(.dr-dial svg, .dr-needle) { display: none; }
+/* over the line the picture is of the car, and there is nothing to read but
+ * what it came to */
+.dr.is-line > :not(.dr-flash, .dr-panel, .dr-credit) { opacity: 0; transition: opacity .18s; }
 .dr-dial.is-red .dr-gear { background: #ff5a4d; color: #fff; }
 .dr-kmh { position: absolute; right: 6px; bottom: 2px; text-align: right; font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 9px; }
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }
@@ -83,7 +86,7 @@ const CSS = `${MIRROR_CSS}
 .gs.dr-panel .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } @media (max-width: 480px) { .gs.dr-panel .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dr-touch button { font: 900 15px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); padding: 9px 8px; cursor: pointer; box-shadow: 3px 3px 0 var(--i); }
 .dr-two > div { display: contents; }
-.gs.dr-panel .is-won, .gs.dr-panel .is-lost { width: max-content; margin: 10px 0 8px -10px; padding: 7px 16px 8px 12px; background: var(--mint); border: 4px solid var(--i); transform: rotate(-1.5deg); } .gs.dr-panel .is-lost { background: var(--sakura); }
+.gs.dr-panel .is-won, .gs.dr-panel .is-lost { width: max-content; margin: 10px 0 8px -10px; padding: 7px 16px 8px 12px; background: var(--mint); border: 4px solid var(--i); transform: rotate(-1.5deg); } .gs.dr-panel .is-won { transform-origin: 30% 50%; animation: gs-stamp .3s .35s cubic-bezier(.3,1.5,.5,1) both; } .gs.dr-panel .is-lost { background: var(--sakura); }
 .dr-grade { display: grid; place-items: center; width: 66px; height: 66px; font: 900 italic 44px/1 var(--ui-font); background: var(--mint); border: 5px solid var(--i); transform: rotate(5deg); }
 .dr-grade:is(.is-b, .is-c) { background: var(--amber); } .dr-grade:is(.is-d, .is-e) { background: var(--sakura); }
 .gs.dr-panel .ride-b-tabs button.is-on:not(.is-pick) { outline: none; }
@@ -131,7 +134,7 @@ const CSS = `${MIRROR_CSS}
 }
 /* (what the slide is worth goes on the left of it here: on the right it stood
    under Restart) */
-@media (max-height: 480px) and (pointer: coarse) { .dr-tip { left: calc(50% - 37px); max-width: calc(100vw - 340px); box-sizing: border-box; } .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } /* (over the score, where nothing is touched: under the assists it had the handbrake on it) */
+@media (max-height: 480px) and (pointer: coarse) { .dr-tip { left: calc(50% - 37px); max-width: calc(100vw - 340px); box-sizing: border-box; } .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { left: max(31%, 230px); transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } /* (between the thumb and the car: in the middle it stood on the car's own boot) */ /* (over the score, where nothing is touched: under the assists it had the handbrake on it) */
   .dr-vs, .dr.is-room .dr-vs { top: 5px; right: auto; left: max(24px, env(safe-area-inset-left)); padding: 1px 9px 3px; line-height: 1.25; box-shadow: 4px 4px 0 var(--i); transform: none; } .dr-vs b { font-size: 14px; } .dr-gap { height: 9px; margin-top: 2px; border-width: 2px; } .dr-score { top: 58px; } .dr-map { top: 122px; } .dr.is-led .dr-score { top: 86px; } .dr.is-led .dr-map { top: 150px; } .dr-flash { top: 37%; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
   .dr-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .dr-score { left: max(24px, env(safe-area-inset-left)); } .dr-map { left: max(22px, env(safe-area-inset-left)); } }
@@ -149,7 +152,7 @@ const CSS = `${MIRROR_CSS}
 /* taller than 1080 it grows with the window (src/ui/uiscale.js); the sheets
  * grow by their own --z (src/ui/gamesheet.js) */
 .dr > :not(.gs, .is-rehearsal), .dr > .is-rehearsal > * { zoom: var(--ui-k, 1); }
-@media (prefers-reduced-motion: reduce) { .dr-x.is-pop { animation: none; } .dr-flash.is-on { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dr-x.is-pop { animation: none; } .gs.dr-panel .is-won { animation: none; } .dr-flash.is-on { transition: none; } }
 `;
 
 export const el = (tag, cls, text) => {

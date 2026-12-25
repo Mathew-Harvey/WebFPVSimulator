@@ -2489,8 +2489,8 @@ export class Ride {
           const [ch, sh] = FALL_ROUND[i % 16];
           const far = [3.1, 2.7, 1.9][i >> 4];
           const q = [ch * far, [1.5, 2.6, 3.4][i >> 4], sh * far];
-          /* a cut has no lens to go from, so nowhere is further than another */
-          const c = this.camPos || [A[0] + q[0], A[1] + q[1], A[2] + q[2]];
+          /* (a cut to somebody already down has no lens yet: from where it would be) */
+          const c = this.camPos || [A[0] + put[0], A[1] + put[1], A[2] + put[2]];
           const cost = bad(q) + Math.sqrt((q[0] - put[0]) ** 2 + (q[1] - put[1]) ** 2 + (q[2] - put[2]) ** 2)
             + 0.6 * Math.sqrt((A[0] + q[0] - c[0]) ** 2 + (A[1] + q[1] - c[1]) ** 2 + (A[2] + q[2] - c[2]) ** 2);
           if (cost < least) {

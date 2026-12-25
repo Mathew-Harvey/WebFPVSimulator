@@ -18004,6 +18004,13 @@ export class Ui {
             if (this.fightPick && this.fightPick.door) {
               this.endFightPick();
               this.dogfight = null;
+            } else if (this.fightPick && this.fightArmed && this.fightPick.game !== 'cars') {
+              /* The quad came after the page that set the round up, so one
+               * Back is that page again, with what was picked on it. */
+              this.fightArmed = false;
+              this.dogfight = null;
+              this.armFight(id, entry, ev);
+              return;
             }
             /* A mini game's quad page: Back is the Mini games page. */
             this.leaveMapGamePick();

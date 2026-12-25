@@ -686,6 +686,13 @@ async function sceneMenu() {
     await sleep(450);
     await page.tap('Enter');
     await until("return Boolean(document.querySelector('.qp-page:not(.df-page)'))", 30000);
+    /* One Back from the quad is one step: the page that set the herd. */
+    await sleep(450);
+    await page.tap('Escape');
+    check('Back from the quad is Set the herd again', await until("return Boolean(document.querySelector('.df-page')) && !document.querySelector('.qp-page:not(.df-page)')", 30000));
+    await sleep(450);
+    await page.tap('Enter');
+    await until("return Boolean(document.querySelector('.qp-page:not(.df-page)'))", 30000);
     await sleep(450);
     await page.tap('Enter');
     check('goat herding flies from the page', await until("return window.__ui.screen === 'flight'", 150000));
@@ -2808,6 +2815,12 @@ async function sceneDrive() {
     await ev("const m = await import('/src/game/minievents.js'); window.__told = []; m.onMini((e) => { if (e.kind === 'battle') window.__told.push(e.win); }); return 1;");
     const one = JSON.parse(await ev(drive('battle')));
     check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));
+    /* from the seat, who is behind is in the car's own mirrors: on the side they
+     * are on, larger as they come, and not there for whoever chases */
+    const glazed = JSON.parse(await ev(`${R} r.seated(); const C = r.cabin; const U = C.seen.uThem.value; const me = { x: 0, z: 0, hx: 1, hz: 0 }; C.behind.offset.x = 0; const see = (x, z) => { C.chased(r.mirror, me, { x, z, hx: 1, hz: 0 }); return [U[0], U[2], U[3]].map((n) => Math.round(n * 100) / 100); };
+      const o = { near: see(-6, 0), far: see(-30, 0), right: see(-10, 3), ahead: see(9, 0) }; C.chased(null); o.none = U[3]; const P = r.posts.lean[0].m; const by = [P.x + 3, 1, P.z]; o.post = r.take.behindPost(by, [[P.x - 9, 0, P.z]]); o.clear = r.take.behindPost([P.x + 3, 1, P.z + 500], [[P.x + 9, 0, P.z + 500]]); return JSON.stringify(o);`));
+    check('from the seat, whoever chases is in the mirrors, and nobody else is', glazed.near[2] > 0.5 && glazed.near[1] > glazed.far[1] * 1.8 && glazed.right[0] < glazed.near[0] - 0.05 && glazed.ahead[2] === 0 && glazed.none === 0, JSON.stringify(glazed));
+    check('and no lens by the road stands with a post before it', glazed.post > 3 && glazed.clear === 0, JSON.stringify(glazed));
     /* ahead at half way was told as a battle won, and its trophy came up over
      * the second run of one that was lost */
     check('and half way is not a battle won', await ev(`${R} const was = r.score; const at = r.round; const say = (a, b) => { r.score = [[{ total: a[0] }, { total: a[1] }], b && [{ total: b[0] }, { total: b[1] }]]; r.round = b ? 1 : 0; return r.tally(); };
@@ -4377,7 +4390,15 @@ async function sceneGt() {
     await ev(`${GR} const at = r.sheet.at; document.querySelector('.gs.is-setup .is-more button').click(); r.sheet.at = at; r.sheet.draw(); return 1;`);
     const said = await ev(labels);
     check('the wheel and the pedals are set up from here, in words', /Wheel, pad, joystick or keys/.test(await ev("return document.querySelector('.gs.is-setup').textContent;")));
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Grid, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
+    /* a lap of your own is a place on the grid, and none is the back of it */
+    const grids = await ev(`${GR} const p = r.prefs; const at = 'webfpv.gt.best.v1.' + p.car + (p.help >= 3 ? '.raw' : ''); const own = localStorage.getItem(at); const was = p.grid; const said = [];
+      const at0 = r.sheet.at; const look = () => { r.sheet.draw(); const L = [...document.querySelectorAll('.gs.is-setup .gs-row')]; r.sheet.at = L.findIndex((e) => e.firstElementChild.textContent === 'Grid'); r.sheet.draw(); said.push([r.gridAt(11), document.querySelector('.gs.is-setup').textContent]); };
+      localStorage.removeItem(at); p.grid = 0; look(); p.grid = 1; look();
+      for (const t of [62, 72, 90]) { localStorage.setItem(at, JSON.stringify({ t, splits: [t * 0.3, t * 0.65] })); look(); }
+      p.grid = 2; look(); p.grid = was; r.sheet.at = at0; if (own) { localStorage.setItem(at, own); } else { localStorage.removeItem(at); } r.sheet.draw(); return said;`);
+    check('the grid is in the pack, where your own best lap puts you, or at the back', grids[0][0] === 7 && /In the pack/.test(grids[0][1]) && grids[1][0] === 11 && /No lap yet: you start last/.test(grids[1][1])
+      && grids[2][0] < grids[3][0] && grids[3][0] < grids[4][0] && /You start \d/.test(grids[3][1]) && grids[5][0] === 11 && /At the back/.test(grids[5][1]), JSON.stringify(grids.map((g) => [g[0], (/(No lap yet|You start).{0,16}/.exec(g[1]) || [''])[0]])));
     await ev(`${GR} document.querySelector('.gs.is-setup .is-more button').click(); r.page(); return 1;`);
     check('and Less puts them away again', await ev(labels) === short);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
@@ -4535,7 +4556,10 @@ async function sceneGt() {
     /* the film behind them opens on the best pass, and goes on to all of it */
     const film = JSON.parse(await ev(`${GR} const c = r.player; const T = r.log; const w = r.cars.FILM_STRIDE; const y = (i, k, j) => T.data[i * T.stride + 2 + k * w + j];
       /* when somebody was near, which a pass has to have */
-      let at = 0; let q = null; let near = 1e9; for (let i = 300; i < T.n - 300; i += 1) for (const e of r.race.cars) if (e !== c && y(i, e.k, 0)) { const d = Math.hypot(y(i, e.k, 1) - y(i, r.me, 1), y(i, e.k, 3) - y(i, r.me, 3)); if (d < near) { near = d; q = e; at = T.data[i * T.stride]; } }
+      /* (and nobody else, from when it opens: with a third car where the lens
+       * would ride it is seen from the quad, and who was near is the race's) */
+      const far = (i, e) => (y(i, e.k, 0) ? Math.hypot(y(i, e.k, 1) - y(i, r.me, 1), y(i, e.k, 3) - y(i, r.me, 3)) : 1e9);
+      let at = 0; let q = null; let near = 1e9; for (let i = 300; i < T.n - 300; i += 1) for (const e of r.race.cars) if (e !== c) { const d = far(i, e); if (d < near && r.race.cars.every((o) => o === c || o === e || (far(i, o) > 26 && far(i - 30, o) > 26 && far(i - 54, o) > 26))) { near = d; q = e; at = T.data[i * T.stride]; } }
       r.passes = [{ at: at - 9000, k: q.k, to: 4 }, { at, k: q.k, to: 2 }, { at: at + 5000, k: q.k, to: 3 }]; r.startReel();
       const from = at - r.reel.t; const slow = r.reel.rate; const go = (n) => { for (let i = 0; i < n; i += 1) r.playReel(1 / 30, true); };
       go(2); const p = r.cars.bikes[r.me].pose; const front = (r.cam[0] - p[0]) * p[3] + (r.cam[2] - p[2]) * p[4]; const back = (r.cam[3] - r.cam[0]) * p[3] + (r.cam[5] - r.cam[2]) * p[4];
@@ -4721,6 +4745,8 @@ async function sceneGtShots() {
     await snap(page, 'gt-next');
     /* all twelve above the buttons, with the offer up there too, whatever the
      * window: the last of them was under Post, on a common screen too */
+    /* (the row with Post in it is a file of its own, and comes when it comes) */
+    check('the row to post it from is there', await until("return Boolean(document.querySelector('.gt-res .ride-b-foot'));", 30000));
     const hid = [];
     for (const [w, h] of [[1280, 720], [1366, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);

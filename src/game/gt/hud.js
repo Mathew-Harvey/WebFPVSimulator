@@ -235,6 +235,19 @@ body.is-gt .df-hud { display: none !important; }
   .gt.has-touch :is(.gt-flag, .gt-call) { top: var(--said); } .gt.has-touch .gt-note { top: calc(var(--said) + 46px); } .gt.has-touch:has(> .gt-lights:not([hidden])) .gt-note { top: calc(var(--said) + 96px) !important; }
   .gt.has-touch .gt-delta { left: auto; right: 24px; top: 176px; transform: rotate(-2deg); }
   .gt.has-touch .ac { bottom: 252px; } .gt.has-touch:has(> .gt-tip:not([hidden])) .ac { visibility: hidden; } }
+/* A window half a screen wide, on keys: the lamps stood on the clock, what is
+ * said on the order, and the first tip beside the dash had room for one word a
+ * line. The lamps go beside the order, what is said under it, and the tip
+ * along the whole of it over the dash. */
+@media (max-width: 900px) and (min-height: 521px) {
+  .gt:not(.has-touch) .gt-lights { left: auto; right: 16px; top: 268px; margin: 0; transform: none; zoom: .72; }
+  .gt:not(.has-touch) :is(.gt-flag, .gt-call) { top: 346px; } .gt:not(.has-touch) .gt-call { font-size: 34px; } .gt:not(.has-touch) .gt-note { top: 394px !important; white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; }
+  .gt:not(.has-touch) .gt-tip { left: 16px; right: 16px; bottom: 172px; max-width: none; margin-inline: auto; }
+  .gt:not(.has-touch):has(> .gt-tip:not([hidden])) .ac { visibility: hidden; } .gt:not(.has-touch) .gt-call.on ~ .gt-tip { visibility: hidden; }
+}
+@media (min-width: 901px) and (min-height: 521px) { .gt:not(.has-touch) .gt-call { top: max(23%, 204px); } }
+@media (min-width: 901px) and (max-width: 1100px) and (min-height: 521px) { .gt:not(.has-touch) .gt-call { font-size: 46px; } }
+@media (max-width: 560px) { .gt:not(.has-touch) .gt-map { display: none; } .gt:not(.has-touch) .gt-lights { top: 198px; } .gt:not(.has-touch) .gt-delta { left: auto; right: 24px; top: 100px; transform: rotate(-2deg); } }
 @media (orientation: portrait) and (max-width: 700px) and (max-height: 719px) { .gt.has-touch { --said: 264px; } .gt.has-touch .gt-lights { top: 262px; } .gt.has-touch .gt-note { top: 304px; font-size: 13.5px; padding-block: 6px; } .gt.has-touch .gt-call { font-size: 28px; top: 269px; } .gt.has-touch:has(.gt-note:not([hidden])) .gt-tip { visibility: hidden; } }
 /* how to steer waits for the word in the middle, and goes under the line that
  * says when the car is one's own: it lay on both */

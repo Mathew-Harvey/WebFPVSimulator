@@ -372,6 +372,7 @@
     'src/maps/earth/live.js',
     'src/maps/earth/looks/fremantle.js',
     'src/maps/earth/make.js',
+    'src/maps/earth/pages.js',
     'src/maps/earth/plan.js',
     'src/maps/earth/spans.js',
     'src/maps/earth/start.js',

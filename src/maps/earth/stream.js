@@ -9,11 +9,12 @@
  *
  * The rule is the project's: a pilot must not be able to feel it. So:
  *   - every square is worked out in a worker (./builder.js);
- *   - every buffer is made before take-off, a fixed POOL of slots of two
- *     sizes, and in flight they are only written over, so nothing is
- *     allocated on the card and nothing is freed;
- *   - so many bytes (SEEN) are copied to the card a frame, one slot at a time,
- *     and a square is shown when all of it is there, never a part of one;
+ *   - every buffer is made before take-off, a fixed number of pages of
+ *     pieces (./pages.js), and in flight they are only written over, so
+ *     nothing is allocated on the card and nothing is freed;
+ *   - all of it is drawn in a call a page and not a call a square;
+ *   - so many bytes (SEEN) are copied to the card a frame, and a square is
+ *     shown when all of it is there, never a part of one;
  *   - a square gives way to finer ones only when all four are there, and
  *     they to it only when it is, so there is never a hole;
  *   - no material is made, so no shader is compiled.
@@ -41,28 +42,28 @@ import { SOLID_KINDS } from './plan.js';
 import { LEAF, LEVELS } from './world.js';
 import { PARTS } from './make.js';
 import { CELL, fanIndex } from './land.js';
+import { PIECE, Pages } from './pages.js';
 
-/* Vertices a slot holds, 24 bytes each. A whole number of triangles, or one
- * is cut in two at a slot's end and every wall after it is torn. */
-const BIG = 8190;
-const SMALL = 1638;
+/* A vertex's bytes. */
 const BYTES = 24;
 /* By preset: how near a square is before it is drawn as four, the leaves'
  * first; the bytes copied a frame; how far the squares go; how near a part's fronts are drawn whole,
- * and with their fine work; the slots; and the far land's spokes. */
+ * and with their fine work; the pieces there are to
+ * draw it all from (./pages.js); and the far land's spokes. */
 const SEEN = {
-  low: { bytes: 64 * 1024, split: [130, 330, 720], reach: 1500, mm: 38, nn: -1, big: 220, small: 360, fan: [180, 28] },
-  medium: { bytes: 96 * 1024, split: [170, 420, 900], reach: 2000, mm: 66, nn: 42, big: 300, small: 420, fan: [300, 36] },
-  high: { bytes: 128 * 1024, split: [215, 520, 1050], reach: 2300, mm: 100, nn: 58, big: 420, small: 520, fan: [360, 40] },
+  low: { bytes: 64 * 1024, split: [130, 330, 720], reach: 1500, mm: 38, nn: -1, pieces: 880, fan: [180, 28] },
+  medium: { bytes: 96 * 1024, split: [170, 420, 900], reach: 2000, mm: 66, nn: 42, pieces: 1152, fan: [300, 36] },
+  high: { bytes: 128 * 1024, split: [215, 520, 1050], reach: 2300, mm: 100, nn: 58, pieces: 1584, fan: [360, 40] },
 };
 /* Solids are kept this far round the craft, and gathered again each time it
- * has gone SOLID_STEP: at 50 m/s that is every half second, with a second
- * and a half of flight still in hand. */
-const SOLID_R = 90;
+ * has gone SOLID_STEP: at 50 m/s that is near four times a second, with most
+ * of a second of flight still in hand. Further out they cost a frame its
+ * time each swap (4,400 at 90 m in a Perth suburb) and nobody could hit one. */
+const SOLID_R = 60;
 const SOLIDS_A_FRAME = 600;
 /* What is wanted is worked out again every so many metres. */
 const WISH_STEP = 6;
-const SOLID_STEP = 22;
+const SOLID_STEP = 14;
 /* How far a craft goes before the far land is drawn again from there. */
 const FAN_STEP = 320;
 /* The builder is asked for this many at a time: one to do, two to follow. */
@@ -82,11 +83,10 @@ export class Stream {
     this.nodes = new Map();
     this.asked = 0;
     this.queue = [];
-    this.free = { big: [], small: [] };
     this.at = [Infinity, Infinity];
     this.going = [0, 0];
     this.news = true;
-    /* how much of the preset's reach the slots can pay for here: a city of
+    /* how much of the preset's reach the pieces can pay for here: a city of
      * ten thousand roofs is drawn fine a little less far than a village */
     this.fit = 1;
     this.eased = 0;
@@ -126,29 +126,7 @@ export class Stream {
     for (let i = 0; i < solid.count; i += 1) {
       this.kept.push([solid.kindName(solid.fkind[i]), solid.fbox[i], solid.fax[i], solid.fay[i], solid.faz[i], solid.fbx[i], solid.fby[i], solid.fbz[i], solid.fr[i]]);
     }
-    for (const [size, n, many] of [['big', BIG, this.seen.big], ['small', SMALL, this.seen.small]]) {
-      for (let i = 0; i < many; i += 1) {
-        const g = new THREE.BufferGeometry();
-        const put = (name, a, k, norm) => g.setAttribute(name, new THREE.BufferAttribute(a, k, norm).setUsage(THREE.DynamicDrawUsage));
-        put('position', new Float32Array(n * 3), 3, false);
-        put('normal', new Int8Array(n * 4), 4, true);
-        put('color', new Uint8Array(n * 4), 4, true);
-        put('sfTint', new Uint8Array(n * 4), 4, true);
-        g.setDrawRange(0, 0);
-        g.boundingSphere = new THREE.Sphere();
-        g.userData.gemToned = true;
-        const mesh = new THREE.Mesh(g, look);
-        mesh.name = 'aheadSlot';
-        mesh.receiveShadow = true;
-        /* never culled until it holds something, so its buffers are made in
-         * the frames before take-off */
-        mesh.frustumCulled = false;
-        mesh.matrixAutoUpdate = false;
-        mesh.userData.size = size;
-        group.add(mesh);
-        this.free[size].push(mesh);
-      }
-    }
+    this.pages = new Pages(this.seen.pieces, look, group);
   }
 
   hear(data) {
@@ -218,19 +196,17 @@ export class Stream {
       });
     }
     this.heard = null;
-    this.slots = this.group.children.map((m) => [m, m.visible, m.frustumCulled]);
     this.warm = 0;
   }
 
   /* Called once a frame, with the camera. */
   tick(eye) {
-    /* The first frame draws every slot, wherever the camera looks, so the
-     * card makes all their buffers then and none in flight. */
+    /* The first frame draws every page, if with nothing in it, so the card
+     * makes all their buffers then and none in flight. */
     if (this.warm !== 2) {
       this.warm += 1;
-      for (const [m, seen, culled] of this.slots) {
-        m.visible = this.warm === 1 || seen;
-        m.frustumCulled = this.warm === 2 && culled;
+      for (const p of this.pages.pages) {
+        p.mesh.visible = this.warm === 1 || p.live.length > 0;
       }
       return;
     }
@@ -398,6 +374,7 @@ export class Stream {
     for (const q of shown) {
       q.show = this.round;
     }
+    const drawn = [];
     for (const [key, q] of this.nodes) {
       const on = q.show === this.round;
       if (q.want !== this.round && !on && q.hold !== this.round) {
@@ -419,17 +396,20 @@ export class Stream {
         if (u.done) {
           const full = t[0] === 'f' ? q.up[MM[t[2]]] : null;
           const whole = full && full.done;
-          this.show(u, on && !whole);
+          if (on && !whole && u.src.n) {
+            drawn.push(u);
+          }
         }
       }
     }
+    this.pages.sort(eye, drawn);
     if (this.stats.starved > short) {
       if (now - this.eased > 400) {
         this.fit = Math.max(0.25, this.fit * 0.85);
         this.eased = now;
       }
       this.news = true;
-    } else if (this.fit < 1 && now - this.eased > 3000 && this.free.big.length > this.seen.big * 0.22 && this.free.small.length > this.seen.small * 0.2) {
+    } else if (this.fit < 1 && now - this.eased > 3000 && this.pages.free > this.seen.pieces * 0.22) {
       this.fit = Math.min(1, this.fit * 1.06);
       this.eased = now;
     }
@@ -512,7 +492,12 @@ export class Stream {
       }
       return true;
     }
-    g.to.build();
+    /* the plant reads them all again on the frame they are handed over
+     * (solidTurn, src/main.js), so they are sorted the frame before */
+    if (!g.to.built) {
+      g.to.build();
+      return true;
+    }
     Object.assign(this.solid, g.to);
     this.gather = null;
     this.turn += 1;
@@ -531,24 +516,15 @@ export class Stream {
       return;
     }
     const src = q.data.tiers[tier];
-    let big = Math.floor(src.n / BIG);
-    let small = Math.ceil((src.n - big * BIG) / SMALL);
-    if (small > 2 || this.free.small.length < small) {
-      big += small ? 1 : 0;
-      small = 0;
-    }
-    if (this.free.big.length < big) {
+    const many = Math.ceil(src.n / PIECE);
+    if (this.pages.free < many) {
       this.stats.starved += 1;
       return;
     }
-    const slots = [...(big ? this.free.big.splice(-big, big) : []), ...(small ? this.free.small.splice(-small, small) : [])];
-    let at = 0;
-    const from = slots.map((m) => {
-      const a = at;
-      at += m.userData.size === 'big' ? BIG : SMALL;
-      return a;
-    });
-    const u = { tier, src, slots, from, at: 0, s: 0, done: src.n === 0, q };
+    const pieces = Array.from({ length: many }, () => this.pages.take(q.x, q.z));
+    const b = src.box;
+    const z = q.z + q.s;
+    const u = { tier, src, pieces, at: 0, done: src.n === 0, q, box: [q.x + b[0], b[1], z + b[2], q.x + b[3], b[4], z + b[5]], casts: q.level === 0 && tier !== 'g' && !tier.startsWith('nn'), d: 0, pass: 0 };
     q.up[tier] = u;
     if (src.n) {
       this.queue.push(u);
@@ -561,16 +537,8 @@ export class Stream {
     if (!u.done) {
       this.queue = this.queue.filter((x) => x !== u);
     }
-    for (const m of u.slots) {
-      m.geometry.setDrawRange(0, 0);
-      m.visible = false;
-      this.free[m.userData.size].push(m);
-    }
-  }
-
-  show(u, yes) {
-    for (const m of u.slots) {
-      m.visible = yes;
+    for (const s of u.pieces) {
+      this.pages.give(s);
     }
   }
 
@@ -587,52 +555,23 @@ export class Stream {
         u = x;
       }
     }
-    const mesh = u.slots[u.s];
-    const room = mesh.userData.size === 'big' ? BIG : SMALL;
-    const from = u.at - u.from[u.s];
-    const n = Math.min(Math.floor(this.seen.bytes / BYTES), room - from, u.src.n - u.at);
-    const g = mesh.geometry;
-    for (const [name, src, k] of [['position', u.src.pos, 3], ['normal', u.src.normal, 4], ['color', u.src.color, 4], ['sfTint', u.src.tint, 4]]) {
-      const a = g.attributes[name];
-      a.array.set(src.subarray(u.at * k, (u.at + n) * k), from * k);
-      a.addUpdateRange(from * k, n * k);
-      a.needsUpdate = true;
+    let left = Math.floor(this.seen.bytes / BYTES);
+    while (left > 0 && u.at < u.src.n) {
+      const s = u.pieces[Math.floor(u.at / PIECE)];
+      const n = Math.min(left, PIECE - (u.at % PIECE), u.src.n - u.at);
+      this.pages.write(s, u.at % PIECE, u.src, u.at, n, u.q.x, u.q.z + u.q.s);
+      s.of = u;
+      s.n = (u.at % PIECE) + n;
+      u.at += n;
+      left -= n;
+      this.stats.bytes += n * BYTES;
     }
-    /* drawn with nothing in it, so the copy happens now and not on the
-     * frame it is first seen */
-    mesh.frustumCulled = false;
-    mesh.visible = true;
-    mesh.castShadow = false;
-    g.setDrawRange(0, 0);
-    this.stats.bytes += n * BYTES;
-    u.at += n;
-    if (from + n === room) {
-      u.s += 1;
-    }
-    if (u.at < u.src.n) {
-      return;
-    }
-    u.done = true;
-    this.news = true;
-    this.queue = this.queue.filter((x) => x !== u);
-    const { q } = u;
-    let [lo, hi] = [Infinity, -Infinity];
-    for (let i = 1; i < u.src.pos.length; i += 3) {
-      lo = Math.min(lo, u.src.pos[i]);
-      hi = Math.max(hi, u.src.pos[i]);
-    }
-    u.slots.forEach((m, k) => {
-      m.position.set(q.x, 0, q.z + q.s);
-      m.updateMatrix();
-      m.updateMatrixWorld(true);
-      m.geometry.boundingSphere.center.set(q.s / 2, (lo + hi) / 2, -q.s / 2);
-      m.geometry.boundingSphere.radius = Math.hypot(q.s * 0.75 + 20, (hi - lo) / 2);
-      m.geometry.setDrawRange(0, Math.min(m.userData.size === 'big' ? BIG : SMALL, u.src.n - u.from[k]));
-      m.frustumCulled = true;
+    if (u.at === u.src.n) {
       /* shown when the square is, by wish */
-      m.visible = false;
-      m.castShadow = q.level === 0 && u.tier !== 'g' && !u.tier.startsWith('nn');
-    });
+      u.done = true;
+      this.news = true;
+      this.queue = this.queue.filter((x) => x !== u);
+    }
   }
 
   /* THE FAR LAND: two of it, one drawn while the other is written. */
@@ -746,8 +685,8 @@ export class Stream {
 
   dispose() {
     this.worker.terminate();
-    for (const m of this.group ? this.group.children : []) {
-      m.geometry.dispose();
+    if (this.pages) {
+      this.pages.dispose();
     }
     for (const m of this.fan ? this.fan.pair : []) {
       m.geometry.dispose();

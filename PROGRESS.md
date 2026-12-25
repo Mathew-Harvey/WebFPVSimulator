@@ -79944,3 +79944,22 @@ rainforest, the primids the red sea , hawaii".
   for 298 to 423 houses. Flown at 30 m/s: nothing late, no holes, ticks at the 99th 0.9 and 1.5 ms (one run each).
 - Owed before a launch: the file is Overture's own, only the last two releases are kept, and they say it is not made for
   production. A copy of our own of just the traced houses is a hosting decision for the owner.
+
+### 25 December, later still: drawn in a few calls
+
+- Mat: "we want super high performant code to draw in real time". A profile of the main thread in flight said where the
+  time went: three.js setting up several hundred meshes of one material, one by one, three times a frame.
+- `pages.js`: the whole streamed world is now runs of 19 to 33 big buffers, and each buffer is one call for all of its
+  runs that the camera can see (WEBGL_multi_draw; without it, plain calls with nothing set up between, and the picture is
+  the same). Runs are culled by the box each part stands in, where a mesh was culled by its whole square's sphere.
+- Before and after, High, the same views: Perth 860 calls to 62 and 418 to 325 thousand triangles; Croydon 835 to 107 and
+  896 to 650 thousand. Croydon on Low is 31 calls. Under 0.03% of the picture's pixels differ.
+- Main thread work a frame, this container's processor: Perth Low 2.05 to 1.14 ms, of which drawing 1.79 to 0.47; Soho
+  High 4.94 to 2.7 and 3.75 to 1.4 (measured on the first cut of it). The software renderer's own frames came 16% faster
+  on Low too, which says nothing of a card.
+- Pieces are all one small size now, 2,730 vertices, since a piece more costs no call. The same memory holds more: Soho on
+  Low ran short 61 times in 15 seconds and drew at a third of its reach; now none, and at all of it.
+- Solids are gathered 60 m round the craft and not 90, and sorted the frame before the plant reads them. The frame of the
+  swap was 1.4 ms and at worst 6; now 0.3 at worst. This is which solids are handed over and not how any is met.
+- Not checked by any npm script: `pages.js` needs three.js and a card. The evidence is the pictures and the rigs above.
+  What a page of 3 MB costs a real card when a part of it is written is the thing to time on one.

@@ -220,7 +220,15 @@ export function pack(bins, [ox, oz]) {
     }
     at += p.length / 3;
   }
-  return { n, pos, normal, color, tint };
+  /* the box it stands in, so it is not drawn when that is out of sight */
+  const box = n ? [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] : [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < pos.length; i += 3) {
+    for (let k = 0; k < 3; k += 1) {
+      box[k] = Math.min(box[k], pos[i + k]);
+      box[k + 3] = Math.max(box[k + 3], pos[i + k]);
+    }
+  }
+  return { n, pos, normal, color, tint, box };
 }
 
 /* A quad in one piece, if no bend has folded it, and halved if one has. */

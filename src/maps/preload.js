@@ -1662,6 +1662,7 @@ export const MAP_PRELOAD = {
     'maps/earth/make.js',
     'maps/earth/wilds.js',
     'maps/earth/spans.js',
+    'maps/earth/pages.js',
   ],
   sqtrees: [
     'maps/sqtrees/index.js',

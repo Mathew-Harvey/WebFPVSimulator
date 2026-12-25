@@ -32,9 +32,7 @@ import { register } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { loadSim, SIM_OK } from '../tests/lib/simmod.js';
 import * as pw from '../src/game/plantworld.js';
-import { uploadTraffic } from '../src/maps/built/traffic.js';
 import { courseOf, pointAt, legAt, takeCourse } from '../src/maps/downhill/course.js';
 import { takeGround } from '../src/maps/downhill/ground.js';
 import { realCourse } from '../src/maps/downhill/real/course.js';
@@ -84,17 +82,14 @@ function check(name, ok, detail = '') {
   }
 }
 
-/* The plant path: course.js and ground.js make the floor the plant meets
- * and the road the module drives (riders.js takes its points from the
- * course; its own angles only lean and pitch the drawn bikes). */
-for (const f of ['course.js', 'ground.js']) {
+/* The plant path: course.js and ground.js make the floor the plant meets, and
+ * filmed.js and riders.js say where the riders it meets are. */
+for (const f of ['course.js', 'ground.js', 'filmed.js', 'riders.js']) {
   const src = await readFile(join(root, 'src/maps/downhill', f), 'utf8');
   const bad = src.split('\n').filter((l) => /Math\.(sin|cos|pow|tan|atan|exp|log)\b/.test(l) && !/^\s*(\*|\/\/)/.test(l));
   check(`${f} uses no engine trigonometry`, bad.length === 0, bad.slice(0, 2).join(' | '));
 }
 
-const W = await readFile(join(root, 'dist/sim.wasm'));
-const CONFIG = await readFile(join(root, 'tests/fixtures/config-baseline.diff'), 'utf8');
 
 /* Whether a point is inside a solid part. */
 function inside(p, x, y, z) {
@@ -134,56 +129,46 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
   /* a measured hill has what the real one has, which may be jumps alone */
   check('it has gaps, and the riders are in the air over each', c.flights.length >= 2 && gaps.length >= (spec ? 0 : 2) && gaps.every((f) => c.rideH((f.a + f.b) / 2) > c.surf((f.a + f.b) / 2) + (spec ? 0.5 : 1)), `${gaps.length}`);
 
-  /* the module drives the riders */
-  const R = ridersOf(id);
-  const sim = await loadSim(W);
-  sim.e.sim_set_airframe(0);
-  check('the plant starts', sim.init(CONFIG) === SIM_OK);
-  sim.reset();
-  pw.setWorldFrame(sim, 0, 0, 0, 0, 0);
-  const up = uploadTraffic(sim, R.traffic);
-  check('the riders\' road raises no problem', up.problems.length === 0 && up.roads === 1, up.problems.map((p) => p.message || p).join('; '));
-  check('two are driven, and only ever one of them is on the hill', up.vehicles === RIDERS && R.riders.length === RIDERS && RIDERS === 2, `${up.vehicles}`);
-  const modLen = pw.roadInfo(sim, 0).length;
-  check('the module\'s road is the length the riders are posed by', Math.abs(modLen - R.loop) < 0.01, `${modLen.toFixed(3)} and ${R.loop.toFixed(3)}`);
-
-  /* ONE RIDER AT A TIME (the owner, 2026-12-23), off the module's own clock
-   * for a lap and a half of it: who is where, when each drops in and is over
-   * the line, and that somebody is always to be seen at one end or between. */
+  /*
+   * THE RIDERS, off the runs that were recorded of them (film/ID.js), as the
+   * shell asks for them: a pose a step, by the clock.
+   */
+  const R = ridersOf(id, (await import(`../src/maps/downhill/film/${id}.js`)).default);
   const poses = pw.makeVehiclePoses();
+  check('two bikes to draw them with, and ten runs, two by each of five', R.riders.length === RIDERS && RIDERS === 2 && R.runs.length === 10 && WHO.every((_, w) => R.runs.filter((r) => r.who === w).length === 2), R.runs.map((r) => WHO[r.who][0]).join(', '));
+  check('nobody follows themselves down', R.runs.every((r, i) => r.who !== R.runs[(i + 1) % 10].who));
+
+  /* ONE RIDER AT A TIME (the owner, 2026-12-23), by the clock for three of
+   * them: who is where, when each drops in and is over the line, and that
+   * somebody is always to be seen at one end or between. */
   const ride = [{}, {}];
   const was = ['', ''];
   const drops = [];
   const overs = [];
   let two = 0;
   let empty = 0;
-  let maxOff = 0;
   let showing = '';
   const said = [];
-  for (let t = 0; t <= R.lapMs * 1.6; t += 20) {
-    pw.setVehicleClock(sim, t);
-    pw.readVehicles(sim, poses);
+  const threeMs = R.order()[2].from + R.runs[R.order()[2].run].len + 3000;
+  for (let t = 0; t <= threeMs; t += 20) {
+    R.driven.poses(t, poses);
     let on = 0;
     let any = 0;
     for (let k = 0; k < RIDERS; k += 1) {
-      const q = R.rideOf(k, poses[k], ride[k]);
-      const at = !q.on ? 'under' : (!q.still ? 'run' : (q.s > 0 ? 'arena' : 'gate'));
+      const q = R.ride(poses[k], ride[k]);
+      const at = !q.on ? 'away' : (!q.still ? 'run' : (q.s > c.finishS ? 'arena' : 'gate'));
       any += q.on ? 1 : 0;
       if (at === 'run') {
         on += 1;
-        if (q.s > 8) {
-          const p = pointAt(c, q.s, {});
-          maxOff = Math.max(maxOff, Math.hypot(p.x - poses[k].x, p.z - poses[k].z) - legAt(c, q.s).half);
-        }
         if (was[k] !== 'run') {
           drops.push(t);
-          said.push(R.who(k, q.lap));
+          said.push(q.who);
         }
         if (q.s >= c.finishS && overs.length < drops.length) {
           overs.push(t);
         }
       }
-      if (was[k] && at !== was[k] && !['gate>run', 'run>arena', 'arena>under', 'under>gate'].includes(`${was[k]}>${at}`)) {
+      if (was[k] && at !== was[k] && !['gate>run', 'run>arena', 'arena>away', 'away>gate'].includes(`${was[k]}>${at}`)) {
         showing = `${was[k]} to ${at} at ${t}`;
       }
       was[k] = at;
@@ -193,77 +178,147 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
   }
   check('never two of them on the track', two === 0, `${two} frames`);
   check('and never nobody to find: one is at the gate, riding, or in the arena', empty === 0, `${empty} frames`);
-  check('each goes from the gate to the arena and is next seen at the gate', showing === '' && overs.length >= 2, showing);
+  check('each goes from the gate to the arena and is next seen at the gate', showing === '' && overs.length === 3, showing);
   check(`the first drops in ${LEAD} seconds into the take`, Math.abs(drops[0] - LEAD * 1000) <= 40, `${drops[0]} ms`);
-  check('the take is that rider\'s whole run and a moment after it, and ends before the next one', overs[0] < R.takeMs && R.takeMs - overs[0] < 6000 && R.takeMs < drops[1], `over the line at ${overs[0]} ms, the take ${R.takeMs} ms, the next in at ${drops[1]} ms`);
+  check('the take is that rider\'s whole run and a moment after it, and ends before the next one', overs[0] < R.takeMs() && R.takeMs() - overs[0] < 6000 && R.takeMs() < drops[1], `over the line at ${overs[0]} ms, the take ${R.takeMs()} ms, the next in at ${drops[1]} ms`);
   const gapMs = drops[1] - overs[0];
-  check('the hill is empty only as long as it takes to fly back up it', gapMs > REST * 1000 && gapMs < REST * 1000 + 6000, `${(gapMs / 1000).toFixed(1)} s`);
+  check('the hill is empty only as long as it takes to fly back up it', gapMs > REST * 1000 && gapMs < REST * 1000 + 9000, `${(gapMs / 1000).toFixed(1)} s`);
   check('the next one down is somebody else', said[0] !== said[1] && said.every((n) => n >= 0 && n < WHO.length), said.map((n) => WHO[n][0]).join(', '));
+  /* and so is the next take's, which is as long as that one's run */
+  const takes = [];
+  for (let n = 0; n < 11; n += 1) {
+    R.turn(n);
+    R.driven.poses(LEAD * 1000 + 20000, poses);
+    const q = R.ride(poses.find((p) => p.on), {});
+    takes.push([q.who, q.run, R.takeMs()]);
+  }
+  R.turn(0);
+  const long = takes.map((t) => t[2]);
+  check('the next take is another run, ten of them till the first is back', new Set(takes.map((t) => t[1])).size === 10 && takes[10][1] === takes[0][1], takes.map((t) => t[1]).join(' '));
+  check('a take is a minute and a half to four, and none is half as long again as another', Math.min(...long) > 90000 && Math.max(...long) < 245000 && Math.max(...long) < Math.min(...long) * 1.12 && Math.max(...long) === R.longestMs, `${(Math.min(...long) / 1000).toFixed(0)} to ${(Math.max(...long) / 1000).toFixed(0)} s`);
+
   /*
-   * WHICH WAY THEY LEAN. The owner, 2026-12-24: "whem filming the bike game,
-   * the rider leans the wrong way into corners and there is no flow feeling".
-   * Down the whole of a run: wherever the way the bike goes bends, it is over
-   * to that side, and it takes the corners by the line a rider would and not
-   * down the middle; and nothing about how it is turned ever jumps.
+   * HOW THEY RIDE. The owner, 2026-12-24: "whem filming the bike game, the
+   * rider leans the wrong way into corners and there is no flow feeling"; and
+   * 2026-12-25: "really work at the ai smarts for all 4 sports". Down every
+   * run: whoever is in a bend is over to that side of it, nothing about how
+   * they are turned ever jumps, they are on the ground when they are on it, and
+   * no two of them are alike.
    */
   {
     const q = {};
     const p = {};
     let bends = 0;
     let wrong = 0;
-    let across = 0;
     let jerk = 0;
     let where = '';
     let whips = 0;
-    let flown = 0;
-    const lapM = R.traffic.roads[0].points.reduce((a, b, i, P) => {
-      const n = P[(i + 1) % P.length];
-      return a + Math.hypot(b.x - n.x, b.y - n.y, b.z - n.z);
-    }, 0);
-    const G = {};
-    for (const lap of [1, 2, 3]) {
-      let d0 = null;
-      for (let u = 0; u < lapM; u += 0.15) {
-        R.rideAt(0, lap * lapM + u, 9, 0, q);
-        if (!q.on || q.still || q.s < 12 || q.s > c.finishS) {
-          d0 = null;
-          continue;
-        }
-        if (d0 !== null) {
-          /* at nine metres a second, how fast each turns, rad/s */
-          const most = Math.max(...['roll', 'pitch', 'yaw'].map((k) => Math.abs(q[k] - p[k]) * 60));
+    let leapt = 0;
+    let out = 0;
+    let quick = 0;
+    let shove = 0;
+    let was = -1;
+    let sank = 0;
+    let falls = 0;
+    const lines = [];
+    const paces = [];
+    const m = (a, b) => a.reduce((t, v, i) => t + Math.abs(v - b[i]), 0) / a.length;
+    for (let run = 0; run < 10; run += 1) {
+      const line = [];
+      const pace = [];
+      let h0 = null;
+      let peak = 0;
+      was = -1;
+      p.on = false;
+      for (let t = 0; t < R.runs[run].over; t += 20) {
+        R.rideAt(run, t, q);
+        /* a fall is the physics' own (tumble.js), and not a lean */
+        const loose = q.down > 0;
+        falls += loose && !(p.down > 0) ? 1 : 0;
+        if (p.on && !loose && !(p.down > 0)) {
+          const most = Math.max(...['roll', 'pitch', 'yaw'].map((k) => Math.abs(q[k] - p[k]) * 50));
           if (most > jerk) {
             jerk = most;
-            where = `at ${q.s.toFixed(0)} of lap ${lap}`;
+            where = `at ${q.s.toFixed(0)} of run ${run}`;
           }
+          leapt = Math.max(leapt, Math.hypot(q.x - p.x, q.z - p.z) * 50 - Math.max(q.v, p.v));
         }
+        quick = Math.max(quick, q.v);
+        /* a tenth of a second of it, and not one with a landing in it: what it
+         * fell with a downslope turns into going. A pump is a push of up to a metre
+         * a second at once, on top of the slope */
+        if (t % 100 === 0) {
+          shove = Math.max(shove, was >= 0 && !loose ? (q.v - was) * 10 : 0);
+          was = loose || q.up > 0 || q.air > 0 ? -1 : q.v;
+        }
+        out = Math.max(out, Math.abs(q.d) - (spec ? c.halfAt(q.s) : legAt(c, q.s).half));
         if (q.air > 0) {
-          flown = p.air > 0 ? flown : flown + 1;
-          whips += p.air < 0.4 && q.air >= 0.4 && Math.abs(q.whip) > 0.35 ? 1 : 0;
-        } else if (lap === 1) {
-          /* the way it goes, from where it was to where it will be */
-          const w = 2.2;
-          const [a, b, z] = [-w, 0, w].map((e) => {
-            R.rideAt(0, lap * lapM + u + e + 0.6, 9, 0, G);
-            return [G.x, G.z, G.air];
-          });
-          const turn = ((b[0] - a[0]) * (z[1] - b[1]) - (b[1] - a[1]) * (z[0] - b[0])) / (w * w * w);
-          if (Math.abs(turn) > 0.06 && !(a[2] > 0) && !(z[2] > 0)) {
+          peak = Math.max(peak, Math.abs(q.whip));
+        } else {
+          whips += peak > 0.35 ? 1 : 0;
+          peak = 0;
+          sank = Math.max(sank, c.surf(q.s) - q.y - (c.riseAt ? Math.abs(c.riseAt(q.s, q.d)) + 0.3 : (legAt(c, q.s).f && legAt(c, q.s).f.kind === 'stairs' ? 0.12 : 0.02)));
+        }
+        /* the way it goes, a quarter of a second apart */
+        const h = [q.vx, q.vz];
+        if (h0 && t % 240 === 0) {
+          const a = Math.hypot(...h) * Math.hypot(...h0);
+          const turn = a > 9 ? (h0[0] * h[1] - h0[1] * h[0]) / a : 0;
+          if (Math.abs(turn) > 0.24 && !loose && q.air === 0 && p.air === 0) {
             bends += 1;
-            /* right is positive in `turn` and left in a rider's roll */
             wrong += turn * q.roll < 0 ? 0 : 1;
           }
         }
-        across = Math.max(across, Math.abs(q.d));
+        if (t % 240 === 0) {
+          h0 = q.air === 0 && !loose ? h : null;
+        }
+        while (line.length < Math.floor(q.s / 2)) {
+          line.push(q.d);
+          pace.push(q.v);
+        }
         Object.assign(p, q);
-        d0 = q.d;
+      }
+      lines.push(line);
+      paces.push(pace);
+    }
+    check('and leans into every corner, never out of one', bends > 100 && wrong / bends < 0.03, `${wrong} of ${bends} places in a bend`);
+    check('they use the width of the track, and stay on it', Math.max(...lines.flat().map(Math.abs)) > 0.9 && out < 0.35, `${Math.max(...lines.flat().map(Math.abs)).toFixed(1)} off the middle at most, ${out.toFixed(2)} past the edge`);
+    check('nobody turns, leans or goes anywhere in a jump', jerk < 15 && leapt < 1.5, `${jerk.toFixed(1)} rad/s ${where}, ${leapt.toFixed(2)} m/s`);
+    check('nor is faster than a bike is there', quick > 11 && quick < 24, `${quick.toFixed(1)} m/s`);
+    check('nor gains more than a hill gives', shove < 14, `${shove.toFixed(1)} m/s each second`);
+    check('nor in the ground', sank < 0.05, `${sank.toFixed(2)} m`);
+    check('and there are whips in it', whips >= 15, `${whips} in ten runs`);
+    check('two of the ten come off, and get up and ride on', falls >= 1 && falls <= 3, `${falls}`);
+    /* told apart: by line and by speed, a rider from another and from
+     * themselves the time before */
+    let near = Infinity;
+    let own = Infinity;
+    for (let a = 0; a < 10; a += 1) {
+      for (let b = a + 1; b < 10; b += 1) {
+        const n = Math.min(lines[a].length, lines[b].length);
+        const d = m(lines[a].slice(0, n), lines[b].slice(0, n)) + m(paces[a].slice(0, n), paces[b].slice(0, n)) * 0.3;
+        if (R.runs[a].who === R.runs[b].who) {
+          own = Math.min(own, d);
+        } else {
+          near = Math.min(near, d);
+        }
       }
     }
-    check('and leans into every corner, never out of one', bends > 60 && wrong / bends < 0.02, `${wrong} of ${bends} places in a bend`);
-    check('they use the width of the track, and turn, pitch and lean without a jump', across > 0.45 && jerk < 14, `${across.toFixed(1)} off the middle at most, ${jerk.toFixed(1)} rad/s ${where}`);
-    check('and there are whips in it', whips >= 3, `${whips} in ${flown} jumps`);
+    check('no two riders ride alike, and nobody the same run twice', near > 0.16 && own > 0.07, `${near.toFixed(2)} and ${own.toFixed(2)}`);
   }
-  check('the rider stays on the course', maxOff < 0.5, `${maxOff.toFixed(2)} m outside at worst`);
+  /* AND SOLID: the box the craft meets is where the bike is drawn */
+  {
+    const B = new Float64Array(9 * R.driven.slots);
+    let off = 0;
+    let missed = 0;
+    for (let t = 9000; t < R.takeMs(); t += 1370) {
+      const q = R.ride(R.driven.poses(t, poses) || poses[0], {});
+      const n = R.driven.seat(t, q.x + 0.3, q.y + 1, q.z, B);
+      missed += n >= 3 ? 0 : 1;
+      off = Math.max(off, Math.hypot(B[9] - q.x, B[11] - q.z), Math.abs(B[10] - 0.85 - q.y));
+    }
+    check('the craft meets a rider where they are drawn, and nobody where nobody is', missed === 0 && off < 0.01 && R.driven.seat(60000, 1e4, 0, 1e4, B) === 0, `${off.toFixed(3)} m`);
+  }
 
   /* FILMED FROM BEHIND the whole way: one in the picture is all there ever
    * is, so a money shot is one rider held over a feature. */
@@ -277,12 +332,11 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     }));
     film.setLens(Math.tan(0.6), 16 / 9);
     film.setAlone(alone);
-    film.setTake(R.takeMs);
+    film.setTake(R.takeMs());
     const cam = { p: 0, q: 0, r: 0 };
     let u = null;
-    for (let t = 0; t <= R.takeMs + 200 && !film.done; t += 20) {
-      pw.setVehicleClock(sim, t);
-      pw.readVehicles(sim, poses);
+    for (let t = 0; t <= R.takeMs() + 200 && !film.done; t += 20) {
+      R.driven.poses(t, poses);
       const seen = R.posed(poses);
       const p = seen[0];
       u = u ? { x: u.x + (p.hx - u.x) * 0.06, z: u.z + (p.hz - u.z) * 0.06 } : { x: p.hx, z: p.hz };
@@ -305,9 +359,9 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
   };
   const one = filmOf(true);
   const pair = filmOf(false);
-  check('followed all the way down it scores, and never as two', one.done && one.score > 2000 && one.tandemS === 0, `${one.score} points in ${(R.takeMs / 1000).toFixed(1)} s`);
+  check('followed all the way down it scores, and never as two', one.done && one.score > 2000 && one.tandemS === 0, `${one.score} points in ${(R.takeMs() / 1000).toFixed(1)} s`);
   check('with a money shot over the features, where a game of two asks for two', one.money >= 5 && pair.money === 0, `${one.money} and ${pair.money}`);
-  check('and the grade is a take as long as this one\'s', gradeOf(one.score, R.takeMs) !== 'D' && gradeOf(one.score * (60000 / R.takeMs), 60000) === gradeOf(one.score, R.takeMs), `${gradeOf(one.score, R.takeMs)}`);
+  check('and the grade is a take as long as this one\'s', gradeOf(one.score, R.takeMs()) !== 'D' && gradeOf(one.score * (60000 / R.takeMs()), 60000) === gradeOf(one.score, R.takeMs()), `${gradeOf(one.score, R.takeMs())}`);
 
   /* the place */
   const a = first || buildCourse(id);

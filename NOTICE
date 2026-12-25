@@ -559,8 +559,9 @@ next person can find where a sound came from.
 
 ## The big wave
 
-    File        assets/surf/sea.mp3
-    Made by     scripts/surf-sound.py, from the six recordings below
+    Files       assets/surf/sea.mp3, assets/surf/folk.mp3
+    Made by     scripts/surf-sound.py, from the ten recordings below: the
+                first six are the sea, the last four who is out on it
     Source      freesound.org
     Licence     Creative Commons 0 (public domain), each checked on its own
                 page on 2026-12-25
@@ -571,9 +572,31 @@ next person can find where a sound came from.
     412308      Big waves hit land.wav, straget
     372181      Ocean Noise - Surf, amholma
     261002      UnderWater.wav, Sclolex
+    212441      Jetski.wav, wjauch
+    264377      small crowd cheering, HowardV
+    441223      Boat Horn.aif, devy32
+    162350      Boat Horn, felix.blume
 
 CC0 asks for no credit. They are named because it is right, and so that the
 next person can find where a sound came from.
+
+## The downhill bike
+
+    File        assets/bike/ride.mp3
+    Made by     scripts/bike-sound.py, from the seven recordings below
+    Source      freesound.org
+    Licence     Creative Commons 0 (public domain), each checked on its own
+                page on 2026-12-25
+
+    321851      2015.09.11 Mountain bike on gravel.wav, GordoH
+    524115      bicycle tires on dirt road or gravel, Garuda1982
+    243719      140619_Bike_01_F.wav (out over cobbles), blaukreuz
+    524276      bicycle braking on dirt road or gravel, Garuda1982
+    791905      Disc brake, LePainMaudit
+    494328      freewheel.wav, stib
+    571321      chain slap.WAV, specrad1
+
+CC0 asks for no credit. They are named for the same two reasons as the crowd.
 
 ## Fractal65 whoop model
 

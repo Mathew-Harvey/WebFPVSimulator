@@ -87843,3 +87843,9 @@ two on the track page move. Latency: none, CSS on menus.
 
 Eleven cards two across left the eleventh alone beside a hole. It takes the whole row, as Multiplayer's odd one does.
 Checks: minigames-check fit all passed; seen at 390x844 and 360x640. Latency: none, CSS on a menu.
+
+## 2026-12-25, the music over Controls on a phone on its side
+
+At 667x375 the music dock, wide with a long track's name, lay over the title page's Settings and Controls buttons. On a
+short landscape window it sits in the corner above that row. Checks: minigames-check fit, with a new line that fails on the
+old page; seen at 667x375 to 932x430. Latency: none, CSS on the title.

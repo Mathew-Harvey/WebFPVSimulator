@@ -5573,6 +5573,11 @@
         .chip-rows-2 .screen:not(.screen-title) { padding-top: calc(2vh + var(--bar-top) + 76px); }
         .music-dock.on-title { display: none; }
       }
+      /* A phone on its side: a long track's name lay the dock over the title
+         page's Controls button. Up into the corner, clear of that row. */
+      @media (max-height: 480px) and (orientation: landscape) {
+        .music-dock.on-title:not(.under-chip) { top: max(6px, env(safe-area-inset-top)); }
+      }
       /* A short window spends its height on the curve and the rows: the
          lede is the one thing here that repeats what the row notes say, and
          the curve gives up the pixels the list needs to show all seven rows
@@ -6083,6 +6088,8 @@
           gap: 7px 9px;
         }
         .gate-page-games .gate-card-kicker { display: none; }
+        /* eleven, four a row: the last takes the empty place beside it */
+        .gate-page-games .gate-card:last-child:nth-child(4n + 3) { grid-column: span 2; }
         .gate-card, .gate-card-career { grid-area: auto; grid-column: auto; }
         .gate-head-title { font-size: 18px; }
         .gate-card-nm { left: calc(var(--gc-bleed) + 6px); right: calc(var(--gc-bleed) + 6px); bottom: 5px; }

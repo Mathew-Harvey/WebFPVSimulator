@@ -85761,8 +85761,6 @@ Checked: lint:i18n (7537 strings, 663 patterns); the two GT patterns and two of 
 - Joined with the release and GT branches at 06:45Z and checked in the browser on that tree: minigames-check drive (81), drivetouch (19) and
   anywhere (38), together-shots drive, ride-monkey on Hoshizaka seeds 41 and 42, all passed. verify not run: no quad physics here.
 
-## 2026-12-25 06:50Z, drift, Christmas round 10: the first ten seconds
-
 ## 2026-12-25, the bikes, round 6 of Christmas Day: hands off, a foot off, and the ground in the pad
 
 Mat: "keep generating improvement lists and doing them".
@@ -85816,7 +85814,7 @@ A barrel that has shut keeps the view it had, for from in front it was as white.
 
 **Checks.** check:surf 152 of 152, with a new one: for 86% of 48 s of falls they are in the picture with no water between, and on the tree before it was 63%, which fails. minigames-check surf and surffilm, ride-monkey surf, lints. Pictures at all nine spots, and two clips. Not flown.
 
-## 2026-12-25 07:15Z, drift, Christmas round 10: the first ten seconds
+## 2026-12-25 06:50Z, drift, Christmas round 10: the first ten seconds
 
 GT's thread found its first race three times dearer than its second. Drift's first battle was the same, in two parts.
 
@@ -85848,8 +85846,6 @@ GT's thread found its first race three times dearer than its second. Drift's fir
 - Checked: check:swing 16; minigames-check drive 81, drivetouch 19, anywhere 38; together-shots drive; ride-monkey Hoshizaka
   seed 51; lint:preload; all passed (the last cut to paper.js came after them, and was looked at). verify not run.
 
-## 2026-12-25 07:20Z, drift, Christmas round 12: the slide shown whole, and the results on time
-
 ## 2026-12-25: drift's donut lines, and the light after a film, tried and left
 
 - The five donut lines in nine languages.
@@ -85865,7 +85861,7 @@ Checked: minigames-check ride, rideedges, surf without the change: one fail, "fr
 
 Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es and hi: nothing under the buttons. lint:i18n (7549 strings). Latency: none.
 
-## 2026-12-25 07:45Z, drift, Christmas round 12: the slide shown whole, and the results on time
+## 2026-12-25 07:20Z, drift, Christmas round 12: the slide shown whole, and the results on time
 
 - The chase lenses hung behind a mix of where the car points and where it goes, so thirty degrees looked like twenty. They
   hang behind where it is going now and look a quarter of the way to the nose, which is where the road goes next

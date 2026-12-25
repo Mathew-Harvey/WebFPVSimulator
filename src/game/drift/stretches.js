@@ -52,7 +52,7 @@ const PIECES = {
   drclay: [['Down to the Bridge', 3440, 4070], ['The Far End', 1920, 2340]],
 };
 /* Whose lap has a fast bend that is judged, and how far round it goes, rad (`FAST` in ./course.js). */
-const SWEEPS = { drfuta: 1.4, drclay: 0.8 };
+const SWEEPS = { drfuta: 1.4, drclay: 0.6, drtoge: 0.55 };
 const LAP = 'The whole lap';
 const ROAD = 'The whole road';
 /* A road with two ends and no lap. */
@@ -112,7 +112,7 @@ export function circuitCourse(id, name, which, from = -1) {
   if ((which < 0 || judged) && R.gone) {
     /* a road with two ends: the whole of it is from the one to the other */
     const m = Math.floor(R.end / R.step) - 4;
-    const C = piece(R, 2, m, { id: `${id}:lap`, name, closed: false });
+    const C = piece(R, 2, m, { id: `${id}:lap`, name, closed: false, fast: SWEEPS[id] });
     C.part = ROAD;
     C.i0 = 2;
     C.m = m;
@@ -131,7 +131,7 @@ export function circuitCourse(id, name, which, from = -1) {
   const [part, a, b] = S[which % S.length];
   const i0 = Math.round(a / R.step);
   const m = Math.round((b - a) / R.step) + 1;
-  const C = piece(R, i0, m, { id: stretchId(id, S[which % S.length]), name: `${name} · ${part}`, closed: false });
+  const C = piece(R, i0, m, { id: stretchId(id, S[which % S.length]), name: `${name} · ${part}`, closed: false, fast: SWEEPS[id] });
   /* the road goes on behind it: where a room's cars line up */
   C.before = (back, d) => pointAt(a - back, d, {});
   C.part = part;

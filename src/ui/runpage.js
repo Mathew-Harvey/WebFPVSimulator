@@ -129,6 +129,7 @@ function fitted(ctx, text, px, room) {
   return w > room ? (px * room) / w : px;
 }
 
+const TAIL = 120;
 /* `at` is whoever says it, if they are in the picture: it stands on the side
  * they are not on, and points at them */
 function balloon(ctx, P, text, room, [at, mine]) {
@@ -171,7 +172,9 @@ function balloon(ctx, P, text, room, [at, mine]) {
   const fx = cx + dx * out * 0.72;
   const fy = cy + dy * out * 0.72;
   const l = Math.hypot(dx, dy) || 1;
-  const go = Math.max(0, 1 - 46 / l);
+  /* and no further than TAIL out of it, however far off they are: from one end
+   * of a panel to the other it was a spike */
+  const go = Math.max(0, Math.min(1 - 46 / l, out + TAIL / l));
   const tail = () => {
     ctx.beginPath();
     ctx.moveTo(fx - (dy / l) * 21, fy + (dx / l) * 21);
@@ -333,6 +336,7 @@ const CSS = `
 @keyframes rp-in { from { transform: rotate(3deg) scale(.92); } }
 .rp .gs { left: auto; top: auto; flex: none; width: 272px; transform: rotate(1deg); max-height: none; overflow: visible; }
 .rp .gs-acts { display: grid; grid-auto-flow: row; grid-template-columns: 1fr; margin-top: 16px; gap: 14px; } .rp .gs-acts button { min-height: 46px; font-size: 18px; } .rp .gs-acts button.gs-go { min-height: 60px; font-size: 21px; }
+.rp .gs-acts button:disabled { opacity: .5; filter: grayscale(1); box-shadow: none; }
 .rp-page p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; background: #f7f0dc; font: 900 italic 24px/1.2 var(--ui-font); color: #1d1a2b; }
 @media (max-width: 700px) and (orientation: portrait) { .rp { flex-direction: column; gap: 26px; } .rp-page { height: auto; width: min(94%, calc((100vh - 270px) * .8)); } .rp .gs { width: min(100%, 360px); padding: 14px 18px 18px; } .rp .gs-acts { margin-top: 12px; gap: 12px; } }
 @media (max-height: 480px) { .rp { padding-block: 8px; gap: 30px; } .rp-page { height: 92%; } .rp .gs { width: 190px; padding: 14px; } }
@@ -429,6 +433,7 @@ export function openPage(root, { take, words, file, back }) {
   openPadRow(side, { cls: 'is-pick', first: done, back: () => it.close() });
   (async () => {
     const pics = [];
+    let times = 1;
     for (let k = 0; k < PANELS.length && open; k += 1) {
       let pic = await take(k, grab);
       /* A frame cap, or a card that is behind, leaves out a frame's drawing,
@@ -436,30 +441,36 @@ export function openPage(root, { take, words, file, back }) {
       for (let n = 0; n < 20 && open && pic && blank(pic); n += 1) {
         pic = await take(k, grab);
       }
+      if (!open) {
+        return;
+      }
       pics.push(pic);
-    }
-    if (!open) {
-      return;
-    }
-    drawPage(canvas, pics, words, sizeFor(Math.max(...pics.map((p) => (p && p.tall) || 0))));
-    /* a few dozen dots of the first of them, drawn large, is out of focus and
-     * costs nothing */
-    const p0 = pics.find(Boolean);
-    if (p0) {
-      far.width = 48;
-      far.height = 27;
-      const g = far.getContext('2d');
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(p0, 0, 0, 48, 27);
+      /* each panel is on the page as it is taken: on a slow computer the three
+       * are seconds, and an empty sheet stood there for all of them */
+      times = Math.max(times, sizeFor((pic && pic.tall) || 0));
+      const last = k === PANELS.length - 1;
+      drawPage(canvas, pics, last ? words : { ...words, said: '' }, times);
+      if (k === 0) {
+        wait.remove();
+        page.append(canvas);
+        page.classList.add('is-in');
+      }
+      if (pic && !far.dataset.on) {
+        /* a few dozen dots of the first of them, drawn large, is out of focus
+         * and costs nothing */
+        far.dataset.on = '1';
+        far.width = 48;
+        far.height = 27;
+        const g = far.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(pic, 0, 0, 48, 27);
+      }
     }
     for (const p of pics) {
       if (p) {
         p.width = 0;
       }
     }
-    wait.remove();
-    page.append(canvas);
-    page.classList.add('is-in');
     save.disabled = false;
     it.ready = true;
     openPadRow(side, { cls: 'is-pick', first: save, back: () => it.close() });

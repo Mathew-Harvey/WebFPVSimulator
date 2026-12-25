@@ -69,6 +69,12 @@ const OTHER = 0.5;
  * and what it takes off it */
 const GIVE = 0.1;
 const PULL = 0.2;
+/* and with no bend for OPEN s, m of road to spare on that side and all of the
+ * car's grip in hand, it is worth YOURS: a key held down a straight moved the car
+ * half a metre in a second, and somebody steering for something painted there
+ * had gone by it before they were across */
+const OPEN = 0.9;
+const YOURS = 0.42;
 /* on a drive that nobody marks, how long the other way is held before it is
  * all the driver's, s */
 const OWN = 3;
@@ -556,7 +562,17 @@ export class Help {
     const against = way !== 0 && !into;
     this.own = clamp(this.own + (against ? dt / OWN : -dt / 0.4), 0, 1);
     const theirs = lost ? 1 : clamp((off - 2) / 3, this.free ? this.own : 0, 1);
-    out.steer = into ? q.steer : q.steer * (1 - theirs) * (1 - PULL * Math.abs(ask)) + ask * (GIVE + (1 - GIVE) * theirs);
+    let give = GIVE;
+    let less = PULL;
+    if (way && !into && !bend) {
+      const v = car.speed;
+      const spare = clamp((C.half - 1.3 - way * (bot.on.d + (-car.vx * w.hz + car.vz * w.hx) * 0.55)) / 1.4, 0, 1);
+      const open = clamp((Math.min(this.till(1, v), this.till(-1, v)) - OPEN) / 0.7, 0, 1) * spare * clamp((0.12 - Math.abs(car.slip)) / 0.05, 0, 1);
+      /* less of the wheel the faster it goes, or it is a lane at a touch */
+      give += (YOURS - GIVE) * open * Math.min(1, 20 / Math.max(1, v));
+      less += (0.75 - PULL) * open;
+    }
+    out.steer = into ? q.steer : q.steer * (1 - theirs) * (1 - less * Math.abs(ask)) + ask * (give + (1 - give) * theirs);
     out.hand = Math.max(I.hand, into && I.throttle > 0.1 ? q.hand : 0);
     out.brake = Math.max(I.brake, q.brake * (1 - theirs) * (I.throttle > 0.1 ? 1 : 0.5));
     let gas = I.throttle * (q.throttle + (1 - q.throttle) * theirs);

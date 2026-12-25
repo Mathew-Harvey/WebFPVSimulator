@@ -86068,3 +86068,14 @@ Checks: minigames-check surf, all passed, with the new one. Latency: none, it is
 - "Marek brakes late: cover the inside" and its five sisters, and "Lap 2 did not count", are built with a name in them and written straight to the page. The words were in all nine languages and nothing matched the line with a name in it: they are patterns now. GT's new "{0} knows your move here" added with them.
 
 Checked: lint:i18n (7552 strings, 671 patterns); each line looked up in German with a name. Latency: none.
+
+## 2026-12-25 08:20Z, the release: a cup's cover, and two room checks
+
+- The cup's cover wrote "Pundefined" under a race with no place kept, which a cup begun before today's version has. It
+  leaves the place out. Seen on a picture of the check's own cup, which skips to the last race.
+- together-shots, rooms drive and drivecircuit: the friend's car was looked at once after a set wait, and on a busy
+  machine it was still getting up to speed. It is looked at until it slides, twelve seconds at most; same numbers.
+- Joining surf's page: `G.still` in the heat's page was also the game's own word for reduced motion, so a page opened by
+  whoever asks for less movement never came. Surf had mended it as `G.snap`; both sides kept.
+
+Checked: minigames-check gtcup, together-shots drive and drivecircuit. Latency: none.

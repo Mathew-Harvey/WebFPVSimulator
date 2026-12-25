@@ -114,7 +114,8 @@ export function drawCover(canvas, [pic], words, times = 1) {
     ctx.fillStyle = INK;
     ctx.textAlign = 'center';
     ctx.font = `italic 900 44px ${FONT}`;
-    ctx.fillText(`P${r.place}`, x + wide / 2, y + 134);
+    /* (a cup begun before places were kept has races without one) */
+    ctx.fillText(r.place ? `P${r.place}` : '', x + wide / 2, y + 134);
     let s = 21;
     do {
       ctx.font = `800 ${s}px ${FONT}`;

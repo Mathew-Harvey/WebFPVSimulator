@@ -47,6 +47,12 @@ const only = new Set((process.argv.find((a) => a.startsWith('--only=')) || '--on
 const known = new Set();
 const picked = (name) => known.add(name) && only.has(name);
 const wanted = (name) => picked(name) || !only.size;
+/* A best run of the whole track to ride beside: the page's own finish here is a
+ * bike put down just above the line, and that is no run to keep a ghost of. */
+const BEST_BESIDE = `const { RideModel, RIDE_STEP, riderSticks } = await import('/src/game/ridemodel.js'); const { tapeOfTake, ghostOn } = await import('/src/share/rideghosts.js');
+  const gm = new RideModel(r.course, 'assist'); const gs = {}; const gp = {}; const take = []; let gt = 0;
+  for (let i = 0; gm.s < r.course.finishS && gt < 400; i += 1, gt += RIDE_STEP) { riderSticks(gm, 0.8, gs); gm.step(gs); if (i % 8 === 0) { gm.pose(gp); take.push({ t: gt * 1000, ...gp, down: gm.down }); } }
+  r.bestGhost = ghostOn(tapeOfTake(take, r.course, gt * 1000), r.course);`;
 
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);
@@ -1229,6 +1235,7 @@ async function sceneRide() {
     /* THE GHOST: one rider on a time trial, so it is off until it is asked
      * for, and then it is their own best run and nobody else's. */
     const who = () => ev(`${R} return [r.prefs.ghost, Boolean(r.ghost), r.pauseValues()['ride-ghost']].join(' ');`);
+    await ev(`${R} ${BEST_BESIDE} return 1;`);
     const b0 = await who();
     await page.tap('KeyG');
     const b1 = await who();
@@ -1644,7 +1651,7 @@ async function sceneRideLoads() {
       await sleep(2500);
       const one = await ev('return window.__made;');
       check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);
-      await ev(`${R} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
+      await ev(`${R} ${BEST_BESIDE} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
       await until(`${R} return r.state === 'run' && r.model.s > 60;`, 60000);
       /* THE CLOCK IS WRITTEN OVER, not taken out and put in: a node put in
        * works out the styles of the whole HUD again, a millisecond a frame */
@@ -2312,6 +2319,37 @@ async function sceneGtSound() {
         out[car] = { all: db(d, 1.3, 2.9) - db(d, 0.4, 1), tyres: db(b, 1.3, 2.9) - db(b, 0.4, 1), top, bites: Math.max(...[12, 12.5, 13, 13.5, 14].map(at)) };
       }
       return JSON.stringify(out);`));
+    /* Another car goes by, as 37 passes recorded at three circuits have it
+     * (Goodwood is freesound.org 462191, CC0): two seconds off its hiss is
+     * down by some fourteen decibels more than its rumble. It was one knob for all of
+     * it, and a car far off was a near one played quietly. The gears are in
+     * there too: a crack for one more, and bangs off the power. */
+    const by = JSON.parse(await ev(`
+      const { PassingCar } = await import('/src/car/passing.js');
+      const SR = 44100; const out = {};
+      const go = async (car, each) => {
+        const oc = new OfflineAudioContext(1, SR * 8, SR);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const P = new PassingCar({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0 } }, () => car, 0.8);
+        let shots = 0; P.of(0).shot = () => { shots += 1; };
+        P.d = each(0).d; P.frame(16, each(0), false);
+        for (let t = 0.095; t < 7.9; t += 0.095) oc.suspend(t).then(() => { P.frame(95, each(t), false); oc.resume(); });
+        const buf = await oc.startRendering();
+        const band = async (lo, hi) => { const c = new OfflineAudioContext(1, buf.length, SR); const s = c.createBufferSource(); s.buffer = buf; let n = s; for (const [k, f] of [['highpass', lo], ['highpass', lo], ['lowpass', hi], ['lowpass', hi]]) { const q = c.createBiquadFilter(); q.type = k; q.frequency.value = f; n.connect(q); n = q; } n.connect(c.destination); s.start(); const d = (await c.startRendering()).getChannelData(0); const at = (a, b) => { let q = 0; for (let i = Math.round(a * SR); i < Math.round(b * SR); i += 1) q += d[i] * d[i]; return 10 * Math.log10(q / ((b - a) * SR) + 1e-12); }; return +(at(3.8, 4.2) - at(1.8, 2.2)).toFixed(1); };
+        return { low: await band(125, 500), high: await band(4000, 8000), shots };
+      };
+      const past = (t) => { const x = (t - 4) * 45; const d = Math.hypot(x, 6); return { k: 0, d, v: 45, side: x / d, slide: 0 }; };
+      for (const [voice, redline] of [['gt10', 8650], ['gt8', 7200], ['gtflat', 9000], ['gt6t', 7000]]) {
+        const car = { voice, redline };
+        const steady = await go(car, (t) => ({ ...past(t), revs: 0.85, throttle: 1 }));
+        const gears = await go(car, (t) => ({ ...past(4), revs: 0.75 + 0.22 * ((t % 2) / 2), throttle: 1 }));
+        const lift = await go(car, (t) => ({ ...past(4), revs: 0.9 - 0.02 * t, throttle: 0 }));
+        out[voice] = { low: steady.low, high: steady.high, quiet: steady.shots, gears: gears.shots, lift: lift.shots };
+      }
+      return JSON.stringify(out);`));
+    const each = Object.values(by);
+    check('another car two seconds off has lost far more of its hiss than of its rumble', each.every((q) => q.high - q.low > 8), each.map((q) => `${q.low} and ${q.high} dB`).join('; '));
+    check('one more gear on the power is a crack, off it the pipe bangs, and flat out in one gear it does neither', each.every((q) => q.quiet === 0 && q.gears === 6 && q.lift > 12 && q.lift < 90), each.map((q) => `${q.gears}, ${q.lift}, ${q.quiet}`).join('; '));
     const say = (k) => Object.values(stop).map((q) => q[k].toFixed(2)).join(', ');
     check('hard on the brakes its tyres come up over the engine, by four decibels and more where they are heard', Object.values(stop).every((q) => q.tyres > 4), say('tyres'));
     check('in bites, as the brakes let go and take again', Object.values(stop).every((q) => q.bites > 0.12), say('bites'));
@@ -2586,6 +2624,10 @@ async function sceneDrive() {
     check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Drift angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
     check('and which bends to win it back at', /Bend by bend\s*1/.test(panel), panel.slice(0, 300));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
+    const fine = JSON.parse(await ev(`${R} const T = r.take; const E = T.edit; if (!E.fine) { return 'null'; } const { P } = await import('/src/car/drawncar.js'); T.top(); r.frame(16, null, false); const mean = (a, b) => { let n = 0, q = 0; for (let i = 0; i < T.n; i += 1) { const t = T.t[i] - E.t0; if (t >= a && t < b) { n += 1; q += Math.abs(T.me[i][P.slip]); } } return q / n; };
+      const o = { ms: E.fine.t1 - E.fine.t0, there: E.t >= E.fine.t0 && E.t < E.fine.t1, slip: mean(E.fine.t0, E.fine.t1), all: mean(0, 1e9), said: r.hud.credit.textContent, smoke: Boolean(T.n) };
+      E.t = E.fine.t1; r.frame(16, null, false); o.then = E.t; o.fined = E.fined; return JSON.stringify(o);`));
+    check('behind the verdict it opens on the finest slide of the run, and then plays from the start', fine && fine.ms > 2000 && fine.ms < 3000 && fine.there && fine.slip > 0.25 && fine.slip > fine.all && fine.said === 'Best slide' && fine.fined && fine.then < 100, JSON.stringify(fine));
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
     check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));
     /* A tandem's film was a wall of cloud with no car in it, a second at a
@@ -2613,6 +2655,15 @@ async function sceneDrive() {
     check('a run is told where it is down on it and where it is up, and then it is as it was', /is-down/.test(split.down[0]) && /down on your best/.test(split.down[1]) && /is-up/.test(split.up[0]) && /up on your best/.test(split.up[1]) && split.after[0] === '' && !/on your best/.test(split.after[1]), JSON.stringify(split));
     check('a post that is met is lit on the map till the lap is new', split.map[0] && split.map[1], split.map.join(' '));
     /* round the wrong way after a spin: it is said, and not to who backs out of a wall */
+    /* the tyres lit up on the line: with the gas down while a battle is
+     * counted in, with brake and gas before a run, and by a bold rival */
+    const burnt = JSON.parse(await ev(`${R} const kept = [r.readHands, r.manner, r.prefs.mode]; const o = {}; const spin = (e) => Math.max(e.car.wheels[2].omega, e.car.wheels[3].omega);
+      const line = (mode, gas, brake, manner) => { r.begin(mode); r.held = false; r.manner = manner; r.readHands = () => Object.assign(r.me.input, { throttle: gas, brake, steer: 0, hand: 0, clutch: 0, shift: 0 }); const x = r.me.car.x; const z = r.me.car.z; let me = 0; let them = 0; for (let i = 0; i < 160; i += 1) { r.frame(16.7, null, false); me = Math.max(me, spin(r.me)); them = Math.max(them, r.them && mode === 'battle' ? spin(r.them) : 0); } return [r.state, me, them, Math.hypot(r.me.car.x - x, r.me.car.z - z)]; };
+      o.battle = line('battle', 1, 0, 1); o.still = line('battle', 0, 0, 0); o.run = line('run', 1, 1, 0);
+      [r.readHands, r.manner, r.prefs.mode] = kept; r.begin('run'); return JSON.stringify(o);`));
+    check('the gas while a battle is counted in lights the tyres up, and the car waits', burnt.battle[0] === 'wait' && burnt.battle[1] > 40 && burnt.battle[2] < 2 && burnt.battle[3] < 2, JSON.stringify(burnt.battle));
+    check('a bold rival does it too, and whoever does nothing sits still', burnt.still[1] < 2 && burnt.still[2] > 40 && burnt.still[3] < 0.05, JSON.stringify(burnt.still));
+    check('brake and gas together do it before a run, which has not begun', burnt.run[0] === 'wait' && burnt.run[1] > 40 && burnt.run[3] < 2, JSON.stringify(burnt.run));
     const wrong = JSON.parse(await ev(`${R} const { at } = await import('/src/game/drift/course.js'); r.begin('run'); r.held = false; r.countSaid = 0; r.state = 'run'; const hands = r.readHands; r.readHands = () => Object.assign(r.me.input, { throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0 });
       const c = r.me.car; const told = []; const say = r.say; r.say = (t) => { told.push(t); }; const p = at(r.C, r.me.on.s + 30, 0, {});
       const go = (h, v) => { told.length = 0; c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx * h, hz: p.hz * h, speed: v }); for (let i = 0; i < 100; i += 1) r.frame(16.7, null, false); return told.includes('Wrong way'); };
@@ -2632,7 +2683,7 @@ async function sceneDrive() {
       const o = { d, hits: D.dents ? D.dents.blows.length : 0, hard: D.dents ? D.dents.blows[0] && D.dents.blows[0].hard : 0, v: c.speed, on: r.loose.bits.length, live: sum() };
       c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx, hz: p.hz, speed: 4 }); c.roll = Math.PI; c.y += 2.4; c.tumble.take(true); go(50);
       o.over = c.tumble.on && D.over && D.belly.visible && !D.shade.visible; o.roof = D.dents.blows.some((b) => b.top); { const P = D.dents.near.base.attributes.position.array; const M = D.dents.near.moved; o.down = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > 1.15) o.down = Math.min(o.down, M[i + 1]); } o.live = sum(); o.n = D.dents.blows.length;
-      r.done(); go(2); o.whole = D.dents.blows.length; const e = r.take.edit; e.t = e.end - 60; go(5); o.film = sum(); o.filmN = D.dents.blows.length; o.belly = D.belly.visible;
+      r.done(); go(2); o.whole = D.dents.blows.length; const e = r.take.edit; e.fined = true; e.t = e.end - 60; go(5); o.film = sum(); o.filmN = D.dents.blows.length; o.belly = D.belly.visible;
       r.readHands = hands; r.held = true; r.grid(); o.again = D.shell.geometry === D.shapes.shell; return JSON.stringify(o);`));
     check('a wall met square at eighty stops the car and bends it', crash.hits > 0 && crash.hard > 12 && crash.v < 8, JSON.stringify(crash));
     check('one on its roof is drawn on its roof, with an underneath and no shade', crash.over && crash.roof && crash.down < -0.01, JSON.stringify(crash));
@@ -4567,6 +4618,16 @@ async function sceneGtShots() {
       Object.assign(T.fx, { smoke, add, lift }); T.fx.clear(); return { mist, dry: !T.wet, puffs: at.length, bits: bits.length, wrong: [...at, ...bits.map((q) => q[0])].filter((z) => z < 0.4).length, green: bits.some((q) => q[1]) };`);
     check('two wheels on the grass raise dust, and the two on the road none', wide.puffs > 20 && wide.bits > 10 && wide.wrong === 0 && wide.green, JSON.stringify(wide));
     check('where it is wet a car at speed trails spray, not a slow one, and the driver\'s own in the film only; and none where it is dry', wide.mist[3] > 25 && wide.mist[0] > 25 && wide.mist[0] < 60 && wide.mist[1] === 0 && wide.mist[2] === 0 && wide.dry, wide.mist.join());
+    /* the cars that are flown over wear what their race did to them, and a race
+     * of one's own starts with everybody straight; and what burns is drawn with
+     * the shade it is under, or not at all */
+    const worn = await ev(`${GR} const C = r.cars; const mine = C.bikes.filter((b) => b.held).map((b) => b.k); const blows = () => C.bikes.reduce((n, b) => n + (b.car.dents ? b.car.dents.blows.length : 0), 0);
+      C.race(true, r.me, mine); const was = blows(); C.race(false); const flown = blows(); C.race(true, r.me, mine); const back = blows();
+      const b = C.bikes.find((q) => q.flecks); const f = b.flecks; const g = b.car.shade.geometry; const n = () => Math.min(g.index.count, g.drawRange.count); f.rest(); const rest = n(); const spot = { x: 0.4, z: 0.95, nx: 0, nz: -1, hard: 2 };
+      f.at(250, spot, 30, 30); const lit = n(); const A = [...g.attributes.position.array]; const ok = A.every(Number.isFinite) && Math.max(...A.map(Math.abs)) < 16 && Math.min(...A.filter((v, i) => i % 3 === 2)) > -0.2; f.at(900, spot, 30, 900); const out = n();
+      return { was, flown, back, rest, lit, out, ok, both: b.car.shade.material.side };`);
+    check('the cars that are filmed wear the marks of their race, and nobody on a grid does', worn.was === 0 && worn.flown > 0 && worn.back === 0, JSON.stringify(worn));
+    check('sparks and flames are drawn with the shade of a car, and are not there when nothing burns', worn.rest === 6 && worn.lit > 200 && worn.out === 6 && worn.ok && worn.both === 0);
     check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));

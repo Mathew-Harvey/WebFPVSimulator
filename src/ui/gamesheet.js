@@ -179,14 +179,14 @@ const CSS = `
   .gs-line { margin: 0 0 4px; font-size: 13px; }
   .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
   .gs-row { grid-template-columns: 68px 40px minmax(0, 1fr) 40px; gap: 5px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
-  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: 15px; } .gs .gs-row button.gs-open { height: auto; min-height: 34px; font-size: 14px; padding: 2px 3px; } .gs-row small { display: none; }
+  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: clamp(12.5px, 1.95vw, 15px); } .gs .gs-row button.gs-open { height: auto; min-height: 34px; font-size: clamp(11.5px, 1.75vw, 14px); padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-row button, .gs.is-tight .gs-row button { height: 44px; }
   .gs .gs-row.is-more.is-more button { min-height: 44px; padding: 2px 6px; font-size: 12px; } .gs.is-short .gs-row > span { font-size: 12px; }
   .gs .gs-note { min-height: 17px; margin-top: 2px; } .gs .gs-note .gs-bars { grid-template-columns: repeat(4, auto 1fr); gap: 6px; }
   .gs-foot, .gs.is-wide .gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 9px; margin-top: 6px; padding-block: 4px 10px; }
   .gs-foot:not(:has(.gs-more > :nth-child(3))) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
-  .gs.is-wide .gs-foot.is-results:has(.gs-next) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .gs .is-results:has(.gs-next) .gs-acts button.gs-go, .gs .is-results:has(.gs-next) .gs-first button:not(.gs-go) { font-size: 13.5px; } .gs .is-results:has(.gs-next) .gs-more button { font-size: 11px; } .gs-next small { margin-top: 1px; font-size: 10.5px; }
+  .gs.is-wide .gs-foot.is-results:has(.gs-next) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .gs .is-results:has(.gs-next) .gs-acts button.gs-go, .gs .is-results:has(.gs-next) .gs-first button:not(.gs-go) { font-size: 13.5px; } .gs .is-results:has(.gs-next) .gs-more button { font-size: 11px; } .gs-next small { margin-top: 1px; font-size: 10.5px; } .gs.is-wide .gs-foot.is-results .gs-first button:not(.gs-go) { font-size: 13.5px; }
   .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 2px; font-size: 12.5px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
   .gs-more:has(> button:nth-child(4)), .gs.is-wide .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* five of them in one line, as GT's set up has: each as wide as its word, or
@@ -537,7 +537,13 @@ export class SetupSheet {
         rows.append(row);
         return;
       }
-      const v = make('b', '', r.open ? '' : r.value);
+      const v = make('b', '', r.open || r.own ? '' : r.value);
+      if (r.own) {
+        /* somebody's name, which is the same in every language */
+        const who = make('span', '', r.value);
+        who.dataset.i18n = 'off';
+        v.append(who);
+      }
       const page = Boolean(r.open) && !r.turn;
       if (r.open) {
         const o = press(r.value, () => {

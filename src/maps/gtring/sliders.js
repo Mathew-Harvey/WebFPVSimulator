@@ -29,7 +29,7 @@
  */
 
 import * as THREE from 'three';
-import { DrawnCar, P } from '../../car/drawncar.js';
+import { DrawnCar, P, showOf } from '../../car/drawncar.js';
 import { kitCar, kitOf } from '../../car/cars-drift.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { CarFx, smokeIn } from '../../car/fx.js';
@@ -305,6 +305,7 @@ export function buildSliders({
       p[P.gear] = b.gear;
       p[P.revs] = Math.max(0.42, Math.min(0.99, (v * (1 + 0.45 * loose)) / REACH[b.gear]));
       p[P.slip] = slip;
+      b.show = showOf(b.v, slip);
       p[P.speed] = v;
       const much = v > 4 ? loose : 0;
       p[P.smokeL] = much;

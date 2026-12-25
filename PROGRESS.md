@@ -85504,3 +85504,23 @@ Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots ke
 - Left: in Russian on a 360 by 640 phone the four rows of buttons still squeeze the facts. Languages are the Steam edition's, which is not flown on a phone.
 
 Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on 360x640 in German, Russian and English. Latency: none (words and CSS).
+
+### 2026-12-25 05:55Z, release: the filming display in the games' own paper
+
+A walk round all four games as the quad found the one display that had been left behind. The two tags for what a shot is
+worth more for (Tandem, and the place's) were ink letters inside an ink outline and could not be read at all; the song's
+name lay over REC for the first seconds; and on a 4K window everything a pilot reads while filming was a stamp in the
+corners.
+
+- `src/ui/filmhud.js` and the `.film-` rules in `index.html`: the slate is a paper card as the games' own are, REC and the
+  clock the strip along its head, below the song's name, the tags stuck on over its foot so it never changes height.
+- Over 1080 high the slate, the round's clock, the callouts, the volts, the height, the sticks and the tips grow with the
+  window while a map is being filmed (`--ui-k`). At 1080 and under nothing moves, and flying anywhere else is as it was.
+- Alone, there is nobody to be ahead of: BEST REEL, TOP YOU and YOUR PLACE are not up, nor "1 of 1" in the note and on the
+  table. With bots or friends they are.
+- On a phone on its side the round's clock is up beside the volts, out of the picture.
+
+`minigames-check`'s rounds with bots hold the slate clear of the song and its tags plain. Looked at: GT, drift, the bikes
+and the surf at 1280x720 before, drift at 1600x900 and on a phone's glass, GT at 3840x2160 after. Latency: the outlines
+round every letter, painted again thirty times a second with the clock, are gone, and one count of who is in the round is
+new; no draw of the world's is touched. By reading, not timed.

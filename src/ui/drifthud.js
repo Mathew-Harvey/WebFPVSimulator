@@ -61,12 +61,15 @@ const NOTE_CSS = `
 .df-note:not(.is-small) .df-note-go { display: none; }
 .df-medal span + span { display: block; }
 /* a phone on its side: the callouts and the right thumb are lower down */
-@media (max-height: 560px) { .df-note { top: 70px; max-width: min(300px, 46vw); } }
+@media (max-height: 560px) { .df-note { top: 70px; max-width: min(300px, 46vw); } .is-take.is-alone > .df-score { top: 10px; } }
 /* and on a phone, between Pause and the round's score */
 @media (pointer: coarse) and (max-height: 560px) { .df-note { top: 46px; } }
 /* the filming round's table and its note grow with a tall window, as the
  * games' own pages do (src/ui/uiscale.js); the other games' tables do not */
-.df-result.is-film, .df-note.is-film { zoom: var(--ui-k, 1); }
+.df-result.is-film, .df-note.is-film, .is-take > :is(.df-score, .df-me-panel, .df-feed) { zoom: var(--ui-k, 1); }
+.df-hud.is-take { font-family: var(--ui-font); }
+/* nobody to be ahead of: the clock, and the slate has the rest */
+.is-take.is-alone > .df-me-panel, .is-take.is-alone > .df-score > :not(.df-clock) { display: none; }
 /* six buttons on the table want one row, so the card is wider and they closer */
 .df-result:has(.df-row.is-many) { width: min(880px, 94vw); }
 .df-result .df-row.is-many { gap: 10px; }
@@ -109,7 +112,7 @@ function el(tag, cls, text) {
 export class DriftHud extends DogfightHud {
   constructor(root, opts = {}) {
     super(root, opts);
-    this.root.classList.add('rb-hud');
+    this.root.classList.add('rb-hud', 'is-take');
     /* Nothing to fire: the touch buttons never show. The pilot's own
      * score is the viewfinder's, so the panel here says where they stand. */
     this.touch.remove();
@@ -169,7 +172,7 @@ export class DriftHud extends DogfightHud {
     const place = rows.findIndex((r) => r.slot === ME);
     const mine = g.pops[ME];
     const out = [];
-    if (place >= 0) {
+    if (place >= 0 && rows.length > 1) {
       out.push(translating() ? trf('{0} of {1}, a place', place + 1, rows.length) : `${place + 1} of ${rows.length}`);
     }
     if (mine) {
@@ -346,10 +349,17 @@ export class DriftHud extends DogfightHud {
       this.scoreBest.classList.toggle('is-off', !best);
     }
     let place = 1;
+    let rivals = 0;
     for (let i = 1; i < slots; i += 1) {
+      rivals += g.inFight[i] ? 1 : 0;
       if (g.inFight[i] && g.pops[i] > g.pops[ME]) {
         place += 1;
       }
+    }
+    const alone = !rivals && !g.room;
+    if (L.alone !== alone) {
+      L.alone = alone;
+      this.root.classList.toggle('is-alone', alone);
     }
     const mine = g.startedMs < 0 ? '-' : String(place);
     if (L.mine !== mine) {
@@ -515,7 +525,7 @@ export class DriftHud extends DogfightHud {
       }
     }
     const place = rows.findIndex((r) => r.slot === ME);
-    if (place >= 0) {
+    if (place >= 0 && rows.length > 1) {
       /* A place in a table is not a page of a book: other languages say the
        * two differently, so the place is looked up under its own name. */
       medal('Your place', translating() ? trf('{0} of {1}, a place', place + 1, rows.length) : `${place + 1} of ${rows.length}`);

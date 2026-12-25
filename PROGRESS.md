@@ -87827,6 +87827,42 @@ rides sees none of it. It is drawn with the flares, in the same draw: up to eigh
 where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
 plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.
 
+## 2026-12-25 15:18Z, drift, round 41: nine other languages, and a phone at the lights
+
+The Steam game is in ten languages and the drift screens had been looked at in one. Set up, a track's card, a rival's card,
+a battle and the results in German, French, Russian, Japanese and Hindi, on a desk and on phones both ways up:
+
+* At a battle's lights on a phone the advice lay on what the rival says and on the 3, 2, 1. In English too. It has a
+  place of its own now: beside the rival's card on a phone on its side, over the score and the map on one held upright.
+  On the smallest, which has no free place, the rival's words wait.
+* Restart is a longer word nearly everywhere and the first lesson's card lay on it, most of all in French.
+* On a phone 375 high five buttons of the results had 46 px each and cut their words in four languages. Two rows there
+  when the language is not English (`src/ui/gamesheet.js`, shared). Russian on a desk lost the end of one word.
+* "Best slide" stuck out from behind the results on a phone. Gone there.
+
+Checked: drivetouch measures the lights at three sizes (fails on the old styles at all three), and the hands scene
+measures the results' buttons of all four games in nine languages at four sizes (drift failed at one, passes now; bikes
+and surf pass; GT fails two of its own, told). Not looked at: whether the translations read well.
+
+Latency: styles only.
+
+## 2026-12-25 15:22Z, drift, round 42: three buttons and one thumb
+
+A drift is the hand brake pulled with the gas on, and on a phone both belong to the right thumb. It had to leave Gas,
+find Hand, press it and come back, and a thumb that slid across was still on Gas because the button held on to it. Now a
+thumb rolls: from Gas on to Hand with the gas still down and back, or on to Brake with the gas let go. What is pressed
+turns mint, which nothing showed before, and the stick comes to the thumb wherever on that side it lands instead of
+standing still somewhere else. A phone that can (Android; an iPhone has no such thing for a page) knocks once as the tail
+lets go, once as it comes back, and for a wall or a clip.
+
+Where the buttons are is asked as a thumb comes down and never as it moves, so a move costs three distances.
+
+Checked: drivetouch, with real touches, for the rolling, the stick and the knocks. Went wrong: the first of those passed
+once and failed once, because a move is handed to the page with the next frame and the check asked before it. It waits two
+frames now. Not tried: a real phone.
+
+Latency: none added. A press is the same one line it was, and there is nothing in a frame but one comparison.
+
 Later in the same round:
 
 - YOUR OWN BEST WAVE. The Set up page has always had somebody surfing behind it in the player's colours. Once there is

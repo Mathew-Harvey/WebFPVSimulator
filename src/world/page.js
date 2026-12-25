@@ -1,0 +1,383 @@
+/*
+ * page.js: the world page. The globe under it is globe.js; this puts a pin
+ * on it for every map with a home (homes.js), finds places by name, and
+ * dives.
+ *
+ * FINDING AN ADDRESS asks OpenStreetMap's own search, once, when Find is
+ * pressed and never while typing, which is what its rules ask for. Only the
+ * words typed are sent.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { Globe } from './globe.js';
+import { homesOf, ISLAND } from './homes.js';
+import { MAPS } from '../maps/registry.js';
+import { paintTitle, letterCanvas } from '../ui/lettering.js';
+
+const $ = (q, from = document) => from.querySelector(q);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function letter(el, text, px, fill, maxW) {
+  const c = letterCanvas();
+  paintTitle(c, [{ text, fill }], px, { maxW });
+  el.setAttribute('aria-label', text);
+  el.replaceChildren(c);
+}
+
+async function start() {
+  const res = await fetch(new URL('./land.json', import.meta.url));
+  const data = await res.json();
+  /* Pilot Island, drawn on: three lumps and a bay. */
+  data.land.push(Array.from({ length: 28 }, (_, i) => {
+    const a = (i / 28) * Math.PI * 2;
+    const r = 2.6 + Math.sin(a * 3 + 0.6) * 0.7 + Math.sin(a * 5) * 0.35;
+    return [Math.round((ISLAND.at[1] + Math.cos(a) * r * 1.35) * 100), Math.round((ISLAND.at[0] + Math.sin(a) * r) * 100)];
+  }).flat());
+  data.peaks.push(ISLAND.at[1] * 100 - 60, ISLAND.at[0] * 100 + 60, 70, ISLAND.at[1] * 100 + 90, ISLAND.at[0] * 100 + 110, 50);
+  for (let i = 0; i < 9; i += 1) {
+    data.woods.push(Math.round((ISLAND.at[1] + Math.cos(i * 2.4) * 2) * 100), Math.round((ISLAND.at[0] + Math.sin(i * 2.4) * 1.5) * 100), 80);
+  }
+  const sky = $('#sky');
+  const globe = new Globe(sky, data);
+  const homes = homesOf([...MAPS, ...(window.__moreMaps || [])]);
+  letter($('h1'), 'The world', 44, '#ffd45c');
+
+  /* THE PINS. The first of a crowd wears its picture and the rest are
+   * dots until there is room for them. */
+  const box = $('#pins');
+  const pins = homes.map((home, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pin small';
+    b.style.setProperty('--tilt', `${((i * 37) % 9) - 4}deg`);
+    const img = document.createElement('img');
+    img.alt = '';
+    img.addEventListener('error', () => img.remove());
+    const name = document.createElement('b');
+    name.textContent = home.name;
+    b.append(document.createElement('i'), img, name);
+    b.addEventListener('click', () => pick(pin));
+    box.append(b);
+    const pin = { home, b, at: { x: 0, y: 0, front: false }, small: true };
+    return pin;
+  });
+  const order = [...pins];
+  let chosen = null;
+  let dirty = true;
+  let touched = 0;
+
+  function lay() {
+    const kept = [];
+    for (const p of order) {
+      globe.onScreen(p.home.lat, p.home.lon, p.at);
+      const seen = p.at.front && p.at.x > -40 && p.at.y > -20 && p.at.x < globe.w + 40 && p.at.y < globe.h + 80;
+      if (p.b.hidden === seen) {
+        p.b.hidden = !seen;
+      }
+      if (!seen) {
+        continue;
+      }
+      const small = p !== chosen && kept.some((q) => Math.abs(q.at.x - p.at.x) < 74 && Math.abs(q.at.y - p.at.y) < 66);
+      if (!small) {
+        kept.push(p);
+      }
+      if (small !== p.small) {
+        p.small = small;
+        /* its little picture, the first time there is room for it */
+        const img = !small && $('img', p.b);
+        if (img && !img.src) {
+          img.src = p.home.thumb || `assets/world/${p.home.id}.jpg`;
+        }
+        p.b.classList.toggle('small', small);
+      }
+      p.b.style.transform = `translate(${p.at.x.toFixed(1)}px, ${p.at.y.toFixed(1)}px)`;
+    }
+  }
+
+  /* THE CARD. */
+  const card = $('#card');
+  function pick(pin) {
+    if (chosen) {
+      chosen.b.classList.remove('on');
+    }
+    chosen = pin;
+    order.sort((a, b) => (b === pin) - (a === pin));
+    dirty = true;
+    if (!pin) {
+      card.hidden = true;
+      return;
+    }
+    pin.b.classList.add('on');
+    const { home } = pin;
+    const img = $('img', card);
+    img.hidden = !home.id;
+    img.src = home.id ? home.thumb || `assets/thumbs/${home.id}.jpg` : '';
+    card.hidden = false;
+    letter($('h2', card), home.name, 30, '#e8a8b8', 320);
+    $('.where', card).textContent = home.where;
+    $('.note', card).textContent = home.note;
+    $('.fly', card).hidden = !home.id;
+    touched = performance.now();
+    globe.go(home.lat, home.lon, Math.min(globe.want.far, 1.85));
+  }
+  $('.shut', card).addEventListener('click', () => {
+    const was = chosen;
+    pick(null);
+    if (was) {
+      was.b.focus();
+    }
+  });
+  $('.fly', card).addEventListener('click', () => dive(chosen.home));
+
+  /* THE DIVE: down through the clouds, ink lines closing in, and the paper
+   * goes white where the map's own loading screen takes over. */
+  let diving = null;
+  function dive(home) {
+    if (diving) {
+      return;
+    }
+    diving = { home, from: performance.now(), far: globe.far };
+    const c = $('#dive');
+    c.width = innerWidth;
+    c.height = innerHeight;
+    c.classList.add('on');
+    globe.go(home.lat, home.lon);
+    box.style.opacity = 0;
+    card.hidden = true;
+  }
+  function diveFrame(now) {
+    const t = Math.min(1, (now - diving.from) / (calm ? 1 : 1500));
+    globe.want.far = diving.far + (1.012 - diving.far) * t * t;
+    globe.far = globe.want.far;
+    const c = $('#dive');
+    const g = c.getContext('2d');
+    const [w, h] = [c.width, c.height];
+    g.clearRect(0, 0, w, h);
+    const open = Math.hypot(w, h) * 0.62 * (1 - t * t * 0.85);
+    for (let i = 0; i < 90; i += 1) {
+      const a = (i / 90) * Math.PI * 2 + Math.sin(i * 7.3 + Math.floor(now / 50) * 1.7) * 0.05;
+      const r = open * (0.86 + 0.3 * Math.abs(Math.sin(i * 12.9 + Math.floor(now / 50))));
+      const wide = 0.012 + 0.014 * Math.abs(Math.sin(i * 3.1));
+      const R = Math.hypot(w, h);
+      g.fillStyle = i % 3 ? '#f7f0dc' : '#141226';
+      g.globalAlpha = Math.min(1, t * 2.4);
+      g.beginPath();
+      g.moveTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r);
+      g.lineTo(w / 2 + Math.cos(a - wide) * R, h / 2 + Math.sin(a - wide) * R);
+      g.lineTo(w / 2 + Math.cos(a + wide) * R, h / 2 + Math.sin(a + wide) * R);
+      g.fill();
+    }
+    g.globalAlpha = Math.max(0, (t - 0.8) / 0.2);
+    g.fillStyle = '#f7f0dc';
+    g.fillRect(0, 0, w, h);
+    g.globalAlpha = 1;
+    if (t === 1 && !diving.gone) {
+      diving.gone = true;
+      window.location.href = `./index.html?map=${encodeURIComponent(diving.home.id)}&fly=1`;
+    }
+  }
+  /* Back from the game, the page can be the one that was left. */
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && diving) {
+      diving = null;
+      $('#dive').classList.remove('on');
+      box.style.opacity = '';
+      globe.want.far = 2.4;
+      dirty = true;
+    }
+  });
+
+  /* TURNING IT: a drag moves the ground with the finger, at any height. */
+  const held = new Map();
+  let pinch = 0;
+  const reach = (far) => Math.max(1.18, Math.min(5.5, far));
+  sky.addEventListener('pointerdown', (e) => {
+    sky.setPointerCapture(e.pointerId);
+    held.set(e.pointerId, [e.clientX, e.clientY]);
+    sky.classList.add('held');
+    pinch = 0;
+  });
+  sky.addEventListener('pointermove', (e) => {
+    const was = held.get(e.pointerId);
+    if (!was || diving) {
+      return;
+    }
+    touched = performance.now();
+    if (held.size === 1) {
+      const deg = ((globe.far - 1) * Math.tan((globe.camera.fov * Math.PI) / 360) * 2 / globe.h) * (180 / Math.PI);
+      globe.go(globe.want.lat + (e.clientY - was[1]) * deg, globe.want.lon - ((e.clientX - was[0]) * deg) / Math.max(0.25, Math.cos((globe.want.lat * Math.PI) / 180)));
+    }
+    held.set(e.pointerId, [e.clientX, e.clientY]);
+    if (held.size === 2) {
+      const [a, b] = [...held.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) {
+        globe.want.far = reach(1 + (globe.want.far - 1) * (pinch / d));
+      }
+      pinch = d;
+    }
+    dirty = true;
+  });
+  for (const n of ['pointerup', 'pointercancel']) {
+    sky.addEventListener(n, (e) => {
+      held.delete(e.pointerId);
+      pinch = 0;
+      sky.classList.toggle('held', held.size > 0);
+    });
+  }
+  window.addEventListener('wheel', (e) => {
+    if (e.target.closest && e.target.closest('#found, #card')) {
+      return;
+    }
+    e.preventDefault();
+    if (!diving) {
+      touched = performance.now();
+      globe.want.far = reach(1 + (globe.want.far - 1) * Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0035));
+      dirty = true;
+    }
+  }, { passive: false });
+  sky.addEventListener('keydown', (e) => {
+    const step = 14 * (globe.want.far - 1);
+    const by = { ArrowLeft: [0, -step], ArrowRight: [0, step], ArrowUp: [step, 0], ArrowDown: [-step, 0] }[e.key];
+    if (by) {
+      globe.go(globe.want.lat + by[0], globe.want.lon + by[1]);
+    } else if (e.key === '+' || e.key === '=' || e.key === '-') {
+      globe.want.far = reach(1 + (globe.want.far - 1) * (e.key === '-' ? 1.3 : 1 / 1.3));
+    } else {
+      return;
+    }
+    e.preventDefault();
+    touched = performance.now();
+    dirty = true;
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && chosen) {
+      $('.shut', card).click();
+    }
+  });
+
+  /* FINDING. Our own maps as it is typed; anywhere else when asked. */
+  const ask = $('#ask');
+  const found = $('#found');
+  let spot = null;
+  const row = (title, sub, go) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    const t = document.createElement('b');
+    t.textContent = title;
+    const s = document.createElement('span');
+    s.textContent = sub;
+    b.append(t, s);
+    b.addEventListener('click', go);
+    li.append(b);
+    return li;
+  };
+  const say = (text) => {
+    const li = document.createElement('li');
+    const p = document.createElement('p');
+    p.textContent = text;
+    li.append(p);
+    return li;
+  };
+  const ours = () => {
+    const q = ask.value.trim().toLowerCase();
+    return q ? pins.filter((p) => p.home.id && `${p.home.name} ${p.home.where}`.toLowerCase().includes(q)).slice(0, 8) : [];
+  };
+  const rowsOf = (list) => list.map((p) => row(p.home.name, p.home.where, () => {
+    found.replaceChildren();
+    pick(p);
+  }));
+  ask.addEventListener('input', () => found.replaceChildren(...rowsOf(ours())));
+  let asking = 0;
+  $('.find').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = ask.value.trim();
+    if (!q || Date.now() - asking < 1100) {
+      return;
+    }
+    asking = Date.now();
+    const mine = rowsOf(ours());
+    found.replaceChildren(...mine, say('Looking...'));
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`);
+      const list = r.ok ? await r.json() : [];
+      const rows = list.map((p) => {
+        const [first, ...rest] = String(p.display_name).split(', ');
+        return row(first, rest.slice(-3).join(', '), () => {
+          found.replaceChildren();
+          stick({ lat: Number(p.lat), lon: Number(p.lon), name: first, where: rest.slice(-2).join(', ') });
+        });
+      });
+      found.replaceChildren(...mine, ...rows, ...(mine.length + rows.length ? [] : [say('Nothing by that name. Try the town as well.')]));
+      $('#credit').textContent = 'Map data: Natural Earth. Search: © OpenStreetMap contributors';
+    } catch (err) {
+      found.replaceChildren(...mine, say('The search did not answer. Try again in a moment.'));
+    }
+  });
+  /* A place nobody has built yet: a pin of its own while it is looked at. */
+  function stick(place) {
+    if (spot) {
+      spot.b.remove();
+      for (const list of [pins, order]) {
+        list.splice(list.indexOf(spot), 1);
+      }
+    }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pin small';
+    const name = document.createElement('b');
+    name.textContent = place.name;
+    b.append(document.createElement('i'), name);
+    box.append(b);
+    spot = { home: { id: '', note: 'Nobody has flown here yet. This place is not built.', ...place }, b, at: {}, small: true };
+    const mine = spot;
+    b.addEventListener('click', () => pick(mine));
+    pins.push(spot);
+    order.push(spot);
+    pick(spot);
+  }
+
+  window.addEventListener('resize', () => {
+    globe.resize();
+    dirty = true;
+  });
+  let drawn = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (diving) {
+      diveFrame(now);
+    } else if (!calm && !chosen && now - touched > 6000 && globe.want.far > 2.2) {
+      globe.want.lon += 0.02;
+      dirty = true;
+    }
+    /* thirty a second is enough for a world nobody is touching */
+    if (!dirty && now - drawn < 33) {
+      return;
+    }
+    drawn = now;
+    dirty = globe.draw(now, calm ? 1 : diving ? 0.02 : 0.0045);
+    lay();
+  }
+  requestAnimationFrame(frame);
+  setInterval(() => globe.light(), 60000);
+  /* the first look: the side of the world the pilot is on */
+  globe.go(18, -new Date().getTimezoneOffset() / 4, globe.w < 760 ? 5 : 3.5);
+  window.__world = { globe, pins, pick, dive, stick };
+}
+
+start();

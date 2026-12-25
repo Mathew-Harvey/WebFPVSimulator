@@ -38,6 +38,7 @@
     "check:northpole": "node scripts/northpole-check.js",
     "check:ahead": "node scripts/ahead-check.js",
     "check:earth": "node scripts/earth-check.js",
+    "check:world-globe": "node scripts/world-globe-check.js",
     "check:squad": "node scripts/squad-check.js",
     "check:fest": "node scripts/fest-check.js",
     "check:concert": "node scripts/concert-check.js",

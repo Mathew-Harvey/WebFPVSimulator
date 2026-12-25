@@ -79752,3 +79752,19 @@ What went wrong
 - Every number passed while every wall was torn. A slot held 8,192 vertices, which is not a whole number of triangles, so all after the first slot was cut in the wrong places. It was seen in the first picture. The check now compares every triangle drawn with those made.
 - "No buffer made in flight" failed by three: the quad's own propeller shadow, made by any map the first time it is in view. The check has it seen first.
 - With `?ahead` there is no New art style yet (its tiles and kept shadows are made for whole maps), and one place file stands in for the network.
+
+### The globe: a home for every map
+
+- `world.html`, a page of its own that nothing links to yet: turn the globe, pick a pin, "Fly here" dives through the clouds and opens that map at the quad picker. `src/world/globe.js` draws it, `src/world/page.js` is the pins, the card, the search and the dive.
+- `src/world/homes.js` gives every map a home. Houses and shops of real people are on Pilot Island, a made up island in the open Pacific, with no region of their own written anywhere. Copies of real circuits, hills and waves are in their true part of the world at a whole degree, under our names; their maps are on the release branch, so their pins appear when the registry has them. `npm run check:world-globe` (new) holds all of that.
+- Land, deserts, ice, mountains and towns are Natural Earth, public domain, made small by `scripts/world-data.py` (172 KB, about 75 KB sent). The pins' pictures are cut small by `scripts/world-pins.py`, 150 KB for all of them, and each is fetched only when its pin has room to show it.
+- Finding: our own maps as it is typed. Anywhere else is asked of OpenStreetMap's own search once, on Find, and gets a pin and a card that says nobody has built it yet. Its rules are for light use, so a busy page needs another service.
+- 7 to 9 draw calls, 0.32 to 0.42 M triangles, 30 frames a second when nobody touches it. Counts, not a graphics card.
+- LATENCY: no change. It is another page, and the game fetches none of it.
+
+What went wrong
+- The first coast ink was twice too thick and turned small islands into black blobs, and the clouds hid the land close up. Thinner pen, and the clouds melt as the eye comes down.
+- `./?map=` is not served by the test server and the builder links to `index.html`, so this does too.
+- Close up the globe is still a drawing of a coast and not a place: going from there to the ground anywhere is the next piece.
+
+Not done: a way to it from the title page, the languages, pilots' own maps on it, building a place nobody has built.

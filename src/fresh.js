@@ -806,6 +806,9 @@
     'src/ui/ui.js',
     'src/ui/yardhud.js',
     'src/units.js',
+    'src/world/globe.js',
+    'src/world/homes.js',
+    'src/world/page.js',
     'tests/lib/simmod.js',
   ];
   const PRELOAD = {

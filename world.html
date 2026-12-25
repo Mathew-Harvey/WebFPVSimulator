@@ -1,0 +1,119 @@
+<!doctype html>
+<!--
+  world.html: the world, with a home on it for every map. Turn it, pick a
+  place, dive in. src/world/globe.js draws it; src/world/page.js is the rest.
+
+  This file is part of WebFPVSimulator.
+  
+  WebFPVSimulator is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or (at
+  your option) any later version.
+  
+  WebFPVSimulator is distributed in the hope that it will be useful, but
+  WITHOUT ANY WARRANTY, without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+  General Public License for more details.
+  
+  You should have received a copy of the GNU General Public License
+  along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>WebFPV, the world</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <script>
+      (() => {
+        const t = Date.parse(document.lastModified);
+        const stamp = t > 0 && Math.abs(Date.now() - t) > 5000 ? Math.round(t / 1000).toString(36) : '';
+        document.write(`<script src="src/fresh.js${stamp ? `?d=${stamp}` : ''}" data-entry="src/world/page.js"><\/script>`);
+      })();
+    </script>
+    <style>
+      :root { --ink: #141226; --paper: #f7f0dc; --cream: #f3ead4; --sakura: #e8a8b8; --amber: #ffd45c; --mint: #7dffb4; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1838; color: var(--ink); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+      #sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+      #sky.held { cursor: grabbing; }
+      #pins { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+      .pin { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; font: inherit; pointer-events: auto; cursor: pointer; will-change: transform; color: var(--ink); }
+      .pin[hidden] { display: none; }
+      .pin i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 3px solid var(--ink); background: var(--amber); transform: rotate(45deg); }
+      .pin img { position: absolute; left: -31px; bottom: 19px; width: 62px; height: 46px; object-fit: cover; border: 3px solid var(--ink); outline: 3px solid var(--paper); outline-offset: -6px; background: var(--paper); box-shadow: 3px 3px 0 var(--ink); transform: rotate(var(--tilt)); }
+      .pin img::after { content: ""; }
+      .pin b { position: absolute; left: 0; bottom: 74px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: 900; padding: 3px 8px; background: var(--paper); border: 2.5px solid var(--ink); }
+      .pin.small img, .pin.small b { display: none; }
+      .pin.small i { left: -5px; top: -5px; width: 10px; height: 10px; border-width: 2.5px; }
+      .pin:not(.small) { z-index: 2; }
+      .pin b { display: none; }
+      .pin.on, .pin:hover, .pin:focus-visible { z-index: 5; outline: none; }
+      .pin.on b, .pin:hover b, .pin:focus-visible b { display: block; }
+      .pin.small:hover b, .pin.small:focus-visible b { bottom: 14px; }
+      .pin.on i { background: var(--sakura); left: -9px; top: -9px; width: 18px; height: 18px; }
+      .pin:focus-visible img { outline-color: var(--sakura); }
+      .panel { background: var(--paper); border: 4px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+      header { position: fixed; left: 24px; top: 20px; width: 330px; max-width: calc(100vw - 48px); z-index: 10; }
+      h1 { margin: 0 0 10px; font-size: 40px; line-height: 1; color: var(--amber); }
+      h1 canvas, h2 canvas { display: block; }
+      .find { display: flex; }
+      .find input { flex: 1; min-width: 0; border: 0; background: none; font: 700 16px/1.2 inherit; font-family: inherit; padding: 12px 14px; color: var(--ink); outline: none; }
+      .find input::placeholder { color: #6d6680; }
+      .find button { border: 0; border-left: 4px solid var(--ink); background: var(--amber); font: inherit; font-weight: 900; padding: 0 16px; cursor: pointer; color: var(--ink); }
+      .panel:focus-within { background: #fffaf0; }
+      #found { list-style: none; margin: 8px 0 0; padding: 0; max-height: 46vh; overflow: auto; }
+      #found:empty { display: none; }
+      #found button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 2px solid #d8cfb6; background: none; font: inherit; padding: 9px 14px; cursor: pointer; color: var(--ink); }
+      #found button:hover, #found button:focus-visible { background: var(--amber); outline: none; }
+      #found b { display: block; }
+      #found span, #found p { font-size: 13px; color: #55506b; }
+      #found p { margin: 0; padding: 10px 14px; }
+      #card { position: fixed; right: 30px; top: 50%; width: 360px; transform: translateY(-50%) rotate(-1.2deg); z-index: 10; padding: 12px; }
+      #card[hidden] { display: none; }
+      #card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border: 4px solid var(--ink); }
+      #card h2 { margin: 12px 0 2px; font-size: 26px; line-height: 1.05; }
+      #card .where { margin: 0; font-weight: 800; color: #8a3550; }
+      #card .note { margin: 8px 0 12px; font-size: 14.5px; line-height: 1.45; max-height: 7.3em; overflow: auto; }
+      #card .row { display: flex; gap: 10px; }
+      #card button { border: 4px solid var(--ink); font: inherit; font-weight: 900; padding: 11px 16px; cursor: pointer; background: var(--paper); color: var(--ink); }
+      #card .fly { flex: 1; background: var(--mint); font-size: 18px; }
+      #card button:hover, #card button:focus-visible { background: var(--amber); outline: none; }
+      footer { position: fixed; left: 24px; bottom: 16px; z-index: 10; color: var(--cream); font-size: 12.5px; }
+      footer a { color: inherit; }
+      .back { display: inline-block; margin-right: 14px; font-weight: 800; }
+      #dive { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0; }
+      #dive.on { opacity: 1; }
+      @media (max-width: 760px) {
+        header { left: 12px; top: 12px; max-width: calc(100vw - 24px); }
+        h1 { font-size: 28px; margin-bottom: 6px; }
+        #card { left: 12px; right: 12px; top: auto; bottom: 44px; width: auto; transform: none; }
+        #card img { aspect-ratio: 16 / 7; }
+        #card .note { max-height: 4.4em; }
+        footer { left: 12px; bottom: 10px; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="sky" tabindex="0" aria-label="The world. Drag to turn it, scroll to go closer. Arrow keys and plus and minus do the same."></canvas>
+    <div id="pins"></div>
+    <header>
+      <h1>The world</h1>
+      <form class="find panel" role="search">
+        <input id="ask" type="search" autocomplete="off" spellcheck="false" placeholder="A map, a town or an address" aria-label="Find a map, a town or an address" />
+        <button type="submit">Find</button>
+      </form>
+      <ul id="found" class="panel" aria-live="polite"></ul>
+    </header>
+    <section id="card" class="panel" hidden aria-live="polite">
+      <img alt="" />
+      <h2></h2>
+      <p class="where"></p>
+      <p class="note"></p>
+      <div class="row"><button type="button" class="fly">Fly here</button><button type="button" class="shut">Close</button></div>
+    </section>
+    <footer><a class="back" href="./index.html">Back to the game</a><span id="credit">Map data: Natural Earth</span></footer>
+    <canvas id="dive" aria-hidden="true"></canvas>
+  </body>
+</html>

@@ -935,7 +935,7 @@ export function buildSurfers(at, low = false) {
       }
       /* a rail laid over ploughs, and a board let go straight down a face
        * lays the whole of its bottom on the water: the widest track there is */
-      spray.mark(i, q.k, f.u, tz, t, 0.25 + 0.3 * Math.abs(q.lean || 0) + 0.5 * clamp(-q.fy - 0.3, 0, 0.6), true, q.rel || 14);
+      spray.mark(i, q.k, f.u, tz, t, 0.25 + 0.3 * Math.abs(q.lean || 0) + 0.5 * clamp(-q.fy - 0.3, 0, 0.6), true, q.rel || 14, Boolean(q.tube));
     } else {
       spray.mark(i, q.k, f.u, q.z, t, 0.2, false);
     }
@@ -959,7 +959,9 @@ export function buildSurfers(at, low = false) {
     {
       /* the water a turn throws is one sheet of it off the outside rail
        * (./spray.js), out, up, and on a little the way the board is going */
-      const much = Math.max(hard > 0.04 ? Math.min(1, hard * 3) : 0, 0.3 * run);
+      /* (and in a barrel there is no room for one: it was a flat white fin
+       * from the tail to the edge of the picture) */
+      const much = Math.max(hard > 0.04 ? Math.min(1, hard * 3) : 0, 0.3 * run) * (q.tube ? 0.35 : 1);
       const o = side * (2.2 + 7 * hard) * much;
       const v = (1.2 + up * hard) * much;
       const on = 0.22 * (q.rel || 0) * much;

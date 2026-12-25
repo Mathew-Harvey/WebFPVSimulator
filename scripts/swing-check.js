@@ -29,6 +29,7 @@ import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { at, find, room, wrapS } from '../src/game/drift/course.js';
 import { Banter, SAID } from '../src/game/drift/banter.js';
+import { GREETS, Rivalry } from '../src/game/drift/rivalry.js';
 import { DriftBot, planOf } from '../src/game/drift/bot.js';
 import { bodied, newHit } from '../src/game/drift/contact.js';
 import { Donut } from '../src/game/drift/donut.js';
@@ -371,6 +372,7 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
 {
   const nil = () => {};
   const without = [];
+  const bows = [];
   let least = 9;
   let near = 99;
   let all = true;
@@ -380,7 +382,8 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
     const C = circuitCourse(id, S.name, 0);
     const walls = circuitWalls(C);
     room(C, walls);
-    for (const kind of Object.keys(DRIFT_CARS)) {
+    /* and one that won the Cup, which stops with its nose to the lens */
+    for (const [kind, cup] of [...Object.keys(DRIFT_CARS).map((k) => [k, 0]), [Object.keys(DRIFT_CARS)[0], 2]]) {
       const w = new Win({
         C,
         prefs: { car: kind },
@@ -391,7 +394,12 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
         drawn: { me: { put: nil }, them: { put: nil } },
         posts: { frame: nil },
         paper: { rain: nil, frame: nil },
-        fx: { clear: nil, from: nil, frame: nil },
+        fx: {
+          clear: nil, from: nil, frame: nil, leans: nil, fall: nil, add: nil,
+        },
+        crown: nil,
+        cupWon: cup,
+        floor: (x, z) => { const g = {}; tyreGround()(x, z, g); return g.y; },
         tell: nil,
         inside: nil,
         spare(as) {
@@ -405,7 +413,7 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
               throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, most: 0,
             },
             posed() {
-              this.pose = [car.x, car.y, car.z];
+              this.pose = [car.x, car.y, car.z, car.hx, car.hz];
             },
             seat(s, d, speed = 0, where = null) {
               if (car.world.ground.forget) {
@@ -426,10 +434,17 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
         near = Math.min(near, Math.hypot(w.car.car.x - w.other.car.x, w.car.car.z - w.other.car.z));
       }
       all = all && w.ok && t > 9.5;
-      least = Math.min(least, w.donut.turned / (2 * Math.PI));
+      if (cup) {
+        const [cx, , cz] = w.D.cams.cam;
+        const { car } = w.car;
+        const l = Math.hypot(cx - car.x, cz - car.z);
+        bows.push([id, t > 16 && car.speed < 0.2, ((cx - car.x) * car.hx + (cz - car.z) * car.hz) / l, w.rockets.n]);
+      }
+      least = cup ? least : Math.min(least, w.donut.turned / (2 * Math.PI));
     }
   }
   say(all && least > 3 && near > 5 && without.join() === 'drtoge', `a battle won is ten seconds of donuts on every road with the room: ${least.toFixed(1)} times round at the least, never nearer than ${near.toFixed(1)} m to the rival's car`);
+  say(bows.length > 5 && bows.every(([, stood, faces, n]) => stood && faces > 0.8 && n > 3), `and the Cup ends with the car stopped and its nose to the lens: ${bows.map(([id, , f, n]) => `${id.slice(2)} ${f.toFixed(2)} ${n}`).join(', ')}`);
 }
 
 /* what a rival says (../src/game/drift/banter.js): seldom, never twice, and
@@ -457,6 +472,27 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
   run1(9000, true, 0, 40, 1);
   say(early === 0 && heard.join() === 'Boo!,Too late, even for me.,I will get you in the next bend!', `a rival talks, each thing once and with a rest between: ${heard.join(' ')}`);
   say(SAID.length === 24 && new Set(SAID).size === 24 && SAID.every((l) => l.length < 36), 'and every line is short enough to read at speed');
+}
+
+/* and remembers: what beat you is tried once more, what did not is dropped, and
+ * it is said on the line (../src/game/drift/rivalry.js) */
+{
+  const R = new Rivalry(null);
+  const first = R.greets(2);
+  R.told(2, -8, 3);
+  const beat = [R.manner(2, 4, 1), R.greets(2)];
+  R.told(2, -8, 3);
+  const twice = R.manner(2, 4, 3);
+  R.told(2, 2.5, 1);
+  const Q = new Rivalry(JSON.parse(JSON.stringify(R.kept)));
+  const after = [Q.manner(2, 4, 1), Q.greets(2)];
+  Q.told(2, 40, 0);
+  const far = Q.greets(2);
+  Q.told(2, 12, 0);
+  const often = Q.greets(2);
+  const others = [Q.of(0).won, Q.of(1).lost, Q.of(2).won, Q.of(2).lost];
+  say(first === GREETS[0] && beat[0] === 3 && beat[1] === 'It worked last time. Watch.' && twice !== 3 && after[0] !== 1 && /So close/.test(after[1]) && /practising/.test(far) && /You again/.test(often)
+    && others.join() === '0,0,3,2' && new Rivalry('x').of(1).won === 0 && GREETS.every((l) => l.length < 36), `a rival remembers the battles before: ${first} ${beat[1]} ${after[1]} ${often}`);
 }
 
 /* a room is told the colour of the smoke in numbers it already passes on

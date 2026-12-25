@@ -382,7 +382,7 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
         prefs: { car: kind },
         them: { id: 'v8' },
         clock: 0,
-        take: { thin: nil, hear: nil },
+        take: { thin: nil, hear: nil, plan: nil },
         cams: { cam: [] },
         drawn: { me: { put: nil }, them: { put: nil } },
         posts: { frame: nil },

@@ -185,6 +185,7 @@ export class Win {
     cams.useQuat = false;
     cams.roll = 0;
     cams.fov = 46;
+    D.take.plan(2);
     D.take.thin(p);
     this.smoke(dt);
     D.take.hear(ms, p);

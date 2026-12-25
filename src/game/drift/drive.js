@@ -179,6 +179,7 @@ const SIT_LONG = 5.4;
 /* how long the set up page stands still before the next run is made ready, ms:
  * somebody going through the paints is not made to wait at each */
 const READY_MS = 350;
+const READ_MS = 900;
 const PAINT_MS = 900;
 const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
@@ -3744,8 +3745,8 @@ export class Drive {
    * first look from the seat, each is a late frame in the middle of it, and
    * left to the press of Drive (as it was) they are one frame of a fifth of a
    * second at the start of the run, on a fast card too. So it is done when the
-   * page has stood still a moment, and at once under the results, where the
-   * run after the first best one has a ghost to draw. The start still asks,
+   * page has stood still a moment, and a moment after the results are open, where
+   * the run after the first best one has a ghost to draw. The start still asks,
    * for whoever is quicker than the page.
    */
   ready(dt) {
@@ -3758,7 +3759,8 @@ export class Drive {
     const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${f.skill} ${f.ghost} ${this.C.id} ${f.help}`;
     if (now !== this.asked) {
       this.asked = now;
-      this.askedMs = this.sentAll && this.state !== 'done' ? READY_MS : 0;
+      /* (under the results it waits till they are open and being read) */
+      this.askedMs = this.state === 'done' ? READ_MS : (this.sentAll ? READY_MS : 0);
       this.isReady = false;
     }
     this.askedMs -= dt;

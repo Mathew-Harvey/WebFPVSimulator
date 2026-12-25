@@ -28,7 +28,26 @@ export const SMOKES = [
   ['Golden', '#ffcf5a', { r: 1, g: 0.78, b: 0.34 }],
   ['Mint', '#7ff0c0', { r: 0.5, g: 0.98, b: 0.8 }],
   ['Violet', '#a99cf0', { r: 0.68, g: 0.62, b: 1 }],
+  ['Rainbow', 'linear-gradient(90deg,#ff8f8f,#ffd066,#86efb4,#86c5ff,#cf9cf5)', { r: 1, g: 0.6, b: 0.6 }],
 ];
+
+/* THE LAST ONE IS WON and not chosen: whoever beats the best rival there is,
+ * on any road, has it from then on, and their first donuts are in it. Every
+ * puff leaves the tyre a little further round the colours than the one before
+ * it, so a slide is a ribbon of all of them. */
+export const RAINBOW = SMOKES.length - 1;
+const ROUND = 2600;
+
+export function dyeOf(k, now) {
+  const dye = SMOKES[k][2];
+  if (k === RAINBOW) {
+    const a = ((now % ROUND) / ROUND) * Math.PI * 2;
+    dye.r = 0.68 + 0.32 * Math.cos(a);
+    dye.g = 0.68 + 0.32 * Math.cos(a - 2.1);
+    dye.b = 0.68 + 0.32 * Math.cos(a + 2.1);
+  }
+  return dye;
+}
 
 /* What each rival has in theirs, the first of them plain and the best of them
  * violet, and what they have when that is what the driver came with. */

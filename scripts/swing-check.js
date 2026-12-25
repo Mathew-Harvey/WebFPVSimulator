@@ -34,7 +34,9 @@ import { bodied, newHit } from '../src/game/drift/contact.js';
 import { Donut } from '../src/game/drift/donut.js';
 import { Felt } from '../src/game/drift/felt.js';
 import { Help, eased } from '../src/game/drift/help.js';
-import { SMOKES, rivalDye, saidOf, toldOf } from '../src/game/drift/smokes.js';
+import {
+  RAINBOW, SMOKES, dyeOf, rivalDye, saidOf, toldOf,
+} from '../src/game/drift/smokes.js';
 import { Win } from '../src/game/drift/win.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
 import { circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
@@ -470,6 +472,8 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
         && t.smoke === smoke && t.best === (ran ? Math.round(best) : -1) && t.part === (ran ? part : -1) && t.aided === (ran && aided);
     }
   }
+  const hues = [0, 650, 1300, 1950].map((t) => ({ ...dyeOf(RAINBOW, t) }));
+  say(new Set(hues.map((h) => `${h.r.toFixed(1)} ${h.g.toFixed(1)} ${h.b.toFixed(1)}`)).size === 4 && hues.every((h) => Math.max(h.r, h.g, h.b) <= 1 && Math.min(h.r, h.g, h.b) > 0.3), 'rainbow smoke goes round the colours, and none of it is dark');
   const own = SMOKES.every((q, smoke) => [1, 2].every((k) => rivalDye(k, smoke) && rivalDye(k, smoke) !== q[2]));
   say(same && saidOf(-1, -1, 0, false, 0).length === 0 && toldOf(undefined).smoke === 0 && own, 'the colour of your smoke reaches the friends in a room, and no rival comes in it');
 }

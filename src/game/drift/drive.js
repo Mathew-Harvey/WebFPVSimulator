@@ -53,7 +53,9 @@ import { MANNERS, Wits, mannered } from './wits.js';
 import { Banter } from './banter.js';
 import { Donut } from './donut.js';
 import { Felt } from './felt.js';
-import { SMOKES, rivalDye, saidOf, toldOf } from './smokes.js';
+import {
+  RAINBOW, SMOKES, dyeOf, rivalDye, saidOf, toldOf,
+} from './smokes.js';
 import { Win } from './win.js';
 import { Tryout } from './tryout.js';
 import {
@@ -283,7 +285,8 @@ function prefs() {
   return {
     car: CARS.includes(p.car) ? p.car : CARS[0],
     livery: Number.isFinite(p.livery) ? p.livery : 0,
-    smoke: SMOKES[p.smoke] ? p.smoke : 0,
+    smoke: SMOKES[p.smoke] && (p.smoke !== RAINBOW || p.rainbow === true) ? p.smoke : 0,
+    rainbow: p.rainbow === true,
     mode: MODES.some((m) => m[0] === p.mode) ? p.mode : 'run',
     skill: clamp(Math.round(p.skill) || 0, 0, SKILLS.length - 1),
     auto: p.auto !== false,
@@ -920,7 +923,8 @@ export class Drive {
     return {
       tag: away ? away.name : this.C.name,
       title: s.name,
-      line: SAID[f.car],
+      /* (there is a prize for the last of the rivals, and this is where it is said) */
+      line: f.mode === 'battle' && f.skill === SKILLS.length - 1 && !f.rainbow ? 'Beat Legend and your smoke turns rainbow.' : SAID[f.car],
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
@@ -1158,6 +1162,7 @@ export class Drive {
     const m = all.find((q) => q[0] === f.mode);
     const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
     const paints = DRIFT_BODIES[f.car].liveries;
+    const smokes = f.rainbow ? SMOKES.length : RAINBOW;
     const rows = [
       { name: 'Car', value: DRIFT_CARS[f.car].name, turn: (d) => this.car(CARS[(CARS.indexOf(f.car) + d + CARS.length) % CARS.length], f.livery) },
       {
@@ -1170,10 +1175,10 @@ export class Drive {
       {
         name: 'Smoke',
         value: SMOKES[f.smoke][0],
-        paints: SMOKES.map((q) => q[1]),
+        paints: SMOKES.slice(0, smokes).map((q) => q[1]),
         paint: f.smoke,
         turn: (d) => {
-          f.smoke = (f.smoke + d + SMOKES.length) % SMOKES.length;
+          f.smoke = (f.smoke + d + smokes) % smokes;
           /* the seat has it in its mirrors */
           this.unseat();
         },
@@ -2043,6 +2048,14 @@ export class Drive {
         this.best = { ...(this.best || {}), beat: this.wins };
         write(BEST + this.list(this.aided), this.best);
       }
+      /* the best of them beaten, for the first time anywhere: it is on the
+       * car at once, for the donuts behind this page (./smokes.js) */
+      const gift = last && won && !tie && this.prefs.skill === SKILLS.length - 1 && !this.prefs.rainbow;
+      if (gift) {
+        this.prefs.rainbow = true;
+        this.prefs.smoke = RAINBOW;
+        write(PREFS, this.prefs);
+      }
       tag(`${this.C.name}, against ${name}`);
       left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
       const D = el('div', 'dr-duel');
@@ -2078,7 +2091,9 @@ export class Drive {
       /* (what to do better has no room under what they said, on the smallest
        * phone, when it is settled) */
       const told = b && this.passedMs > 1500;
-      if (spare === left || tie || !last || told) {
+      if (gift) {
+        left.append(make('p', 'gs-line dr-gift', 'Rainbow smoke is yours!'));
+      } else if (spare === left || tie || !last || told) {
         line(told ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)), b ? spare : left);
       }
       if (!last || tie) {
@@ -3838,7 +3853,7 @@ export class Drive {
   }
 
   get dye() {
-    return SMOKES[this.prefs.smoke][2];
+    return dyeOf(this.prefs.smoke, performance.now());
   }
 
   /* The nearest friend's car, by what can be told of it from outside: how

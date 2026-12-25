@@ -33,7 +33,7 @@ import { Flypast, PassingCar } from '../../car/passing.js';
 import { CarFx, rubber, smokeIn } from '../../car/fx.js';
 import { feel } from './crashes.js';
 import { isDriftCar, driftRoadOf } from './course.js';
-import { SMOKES, toldOf } from './smokes.js';
+import { dyeOf, toldOf } from './smokes.js';
 
 /* m: how far a wheel drops with nothing under it */
 const HANGS = -0.06;
@@ -154,7 +154,7 @@ class Guests {
       const mine = kit >= 0 ? kit : (n * 5 + 5) % DRIFT_KITS;
       const car = this.build(mine);
       g = {
-        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, still: 0, clear: false, moved: true, felt: null, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 }, said: undefined, dye: null,
+        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, still: 0, clear: false, moved: true, felt: null, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 }, said: undefined, smoke: 0, dye: null,
       };
       this.list.push(g);
     }
@@ -167,8 +167,9 @@ class Guests {
     }
     if (g.said !== pose.said) {
       g.said = pose.said;
-      g.dye = SMOKES[toldOf(pose.said).smoke][2];
+      g.smoke = toldOf(pose.said).smoke;
     }
+    g.dye = dyeOf(g.smoke, now);
     const fresh = g.id !== id || !g.on;
     g.id = id;
     g.name = name || 'A friend';

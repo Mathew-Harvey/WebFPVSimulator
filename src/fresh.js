@@ -206,6 +206,7 @@
     'src/game/drift/mirror.js',
     'src/game/drift/paper.js',
     'src/game/drift/posts.js',
+    'src/game/drift/smokes.js',
     'src/game/drift/splits.js',
     'src/game/drift/stands.js',
     'src/game/drift/stretches.js',

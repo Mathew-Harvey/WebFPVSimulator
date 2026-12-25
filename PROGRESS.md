@@ -87056,3 +87056,21 @@ two lines about a rival you have driven into. "On pole" added for the ghost's na
 pole in the catalogue (German "Stange"); the GT thread was asked to use it.
 
 Checks: lint:i18n ok (7668 strings), the lines translated in German and Japanese by the game's translator. Latency: none.
+
+## 2026-12-25, bikes: Christmas Day round 18, ridden as somebody new
+
+**The words under the clock lay on it for everybody still being taught.** While the lesson is up its own style moved them
+down a little from the top, which was right when they were in the middle. They stand clear of the clock, of a split under
+it, of the lesson and of the thumbs at five screen sizes, a long one goes to two lines before the middle, and
+`minigames-check` (ride, ridetouch) measures it (`RIDE_WORDS`).
+**A tarred road is a road**: pale where wheels go, mended in darker patches with a line of tar round them, cracked, its
+edge broken off under the grit (`rlHill` in `real/paint.js`). It was a slab of one colour across the way at Kaiserhang.
+Out of the two reads there were, so it costs sums and only where there is a road.
+Ridden and looked at with everything on the screen: Edelweiss Park, Plan du Loup, Mont Boreal, Kaiserhang, Raijin Ridge
+and Timber Hollow. Script a frame at Kaiserhang on Medium, four turns about with last night's version on this machine:
+0.107 and 0.128 ms against 0.154 and 0.139. No dearer.
+
+What went wrong: round 17's pictures of the words were taken with the lesson put away, and that is not how a new player
+sees them. The new check first measured the box round a line that leans, and called its high far end an overlap.
+
+Latency: none. A word stands in another place, and the road's sums are the hill's own shader, proxy only.

@@ -114,8 +114,19 @@ vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m )
     float on = dhE( ro, 0.03 );
     vec3 g = dhTones( mix( ${col(T.gravel)}, ${col(T.dirt)}, step( sp.a, 0.25 ) ), n2.g * 0.6 + n1.r * 0.4 );
     g = rlStones( g, n2, 0.8 );
-    g = mix( g, g * 1.1, dhE( ro - 0.55, 0.04 ) * ( 1.0 - dhE( ro - 1.25, 0.04 ) ) );
-    g = mix( g, dhTones( ${col(T.tar)}, n1.r * 0.5 + n2.g * 0.5 ), tar );
+    /* where wheels go it is pressed flat, and what they throw lies between */
+    float wheel = dhE( ro - 0.5 - 0.3 * ( n1.g - 0.5 ), 0.03 ) * ( 1.0 - dhE( ro - 1.35 - 0.3 * ( n2.r - 0.5 ), 0.03 ) );
+    g *= 1.0 - 0.13 * wheel * ( 0.5 + n2.g );
+    if ( tar > 0.5 ) {
+      /* TARMAC: worn pale where wheels go, mended in dark patches with a line
+       * of tar round each, cracked, and its edge broken off under the grit */
+      float mend = n1.r * 0.8 + n2.b * 0.2 - 0.6;
+      vec3 q = dhTones( ${col(T.tar)}, n2.g * 0.6 + n2.r * 0.4 );
+      q *= 1.0 + 0.16 * wheel - 0.2 * dhE( mend, 0.008 );
+      q *= 1.0 - 0.4 * ( 1.0 - dhE( abs( mend ) - 0.008, 0.004 ) );
+      q *= 1.0 - 0.45 * ( 1.0 - dhE( abs( n1.g - 0.46 + ( n2.r - 0.5 ) * 0.12 ) - 0.006, 0.004 ) );
+      g = mix( g, q, dhE( ro - 0.12 - 0.7 * ( n2.r - 0.42 ) - 0.5 * ( n1.g - 0.5 ), 0.02 ) );
+    }
     c *= 1.0 - 0.28 * ( 1.0 - on ) * smoothstep( -0.7, 0.0, ro );
     c = mix( c, g, on );
     if ( ro > 0.0 ) m = vec4( DT.x, DT.y, DT.z * ( 1.0 - 0.6 * tar ), 0.0 );

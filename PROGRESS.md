@@ -87463,6 +87463,13 @@ the lens, no jump, right way up but for the roll; at home where it should be; wh
 check:venues 88, and pictures by day, dusk, cloud and moonlight on six tracks, Low, Medium and High, from behind, low
 and the seat.
 
-Latency: four tracks draw the same number of things as before. The other four draw one more, of about 900 triangles in
-paint already in use, and set up one program less, so about the same work for the processor and a very little more for
-the card. Proxies, by count: there is no card here to time it on.
+And what stands beside these roads was cut into more pieces than it was worth: a square with a handful of parked cars or
+one stack of tyres is drawn with the rest of what stands there now, and a square of next to nothing with the next one's
+(`Bins.fold`). The same triangles, in the same paint.
+
+Latency: down a little. Draws a frame on Low, both trees driven by the same bot for forty seconds, before and now with
+the quad up, mean and most: Hoshizaka 51.5 and 75, now 50.7 and 70; Kirigaoka 53.1 and 80, now 51.1 and 76; Yamagiri
+89.1 and 140, now 85.0 and 133; Palmera 51.2 and 97, now 50.9 and 80; Futamine 65.9 and 103, now 61.0 and 96;
+Momijisawa 64.6 and 102, now 60.5 and 94; Port Calista 58.0 and 96, now 57.1 and 95; Copper Hollow 49.9 and 80, now
+49.5 and 69. Medium, on Port Calista alone: 51.5 and 68, now 51.7 and 69. The quad is about 900 triangles. Counts, not
+times: there is no card here to time it on.

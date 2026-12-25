@@ -819,6 +819,12 @@ function tyreStacks(bins, w, low) {
   });
 }
 
+/* triangles, as Low has them: a square of cars or of tyres with fewer is drawn with what else
+ * stands beside the road there */
+const SMALL = 4000;
+/* and one of anything with fewer than this, with the next square's */
+const FEW = 1600;
+
 /*
  * `B` is ./layout.js's, `coat` the paint of every vertex. Returns { meshes,
  * cars, lines, dispose }: lines are the fences' wire, a pixel wide.
@@ -858,6 +864,10 @@ export function kerbsideMeshes(B, coat, low) {
       }
     }
   }
+  const k = low ? 1 : 2.4;
+  cars.fold(SMALL * k, bins);
+  tyres.fold(SMALL * k, bins);
+  bins.fold(FEW * k);
   const meshes = [...bins.meshes(coat, 'kerbside', { cast: !low }), ...cars.meshes(coat, 'parked', { cast: !low }), ...tyres.meshes(coat, 'tyres', { cast: !low })];
   /* The fences' wire and what hangs between the poles are ONE thing to draw:
    * the strings come after the wire in the same row, and which a line is, is

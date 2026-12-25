@@ -222,11 +222,12 @@ export class FilmHud {
       this.tandem.textContent = tr(tandem);
       this.tandem.hidden = !tandem;
     }
-    const zone = v.zone ? `${v.zone} x1.5` : '';
-    if (zone !== L.zone) {
-      L.zone = zone;
-      this.zone.textContent = tr(zone);
-      this.zone.hidden = !zone;
+    if (v.zone !== L.zone) {
+      L.zone = v.zone;
+      /* the name is put in the pilot's language by itself: the figure after
+       * it is the same in all of them */
+      this.zone.textContent = v.zone ? `${tr(v.zone)} x1.5` : '';
+      this.zone.hidden = !v.zone;
     }
     /* The focus box on the subject, by a transform: sx and sy are -1 to 1
      * across the picture, sy up. */

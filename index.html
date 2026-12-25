@@ -284,9 +284,16 @@
         .screen.screen-paused .menu.is-game .row.row-primary { padding-top: 9px; padding-bottom: 9px; }
         .screen.screen-paused .menu.is-game .menu-section { margin-top: 8px; }
       }
+      /* a phone held upright has no room for the word and both quads side by
+       * side: the quads go under the word, which they were lying over */
+      @media (max-width: 420px) {
+        .screen.screen-paused .menu.is-game .row.row-cards { flex-wrap: wrap; row-gap: 4px; }
+      }
       /* half as wide on a sideways phone, a row gives its words the margins */
       @media (max-height: 480px) {
         .screen.screen-paused .menu.is-game .row { padding-left: 13px; padding-right: 11px; }
+        /* and a long value goes on to a second line, not to three dots */
+        .screen.screen-paused .menu.is-game .row-value { max-width: 70%; white-space: normal; line-height: 1.15; }
       }
       .screen.screen-paused .menu.is-game .row.on { background: #fff; box-shadow: inset 0 0 0 3px var(--i); }
       .screen.screen-paused .menu.is-game :is(.row-value, .row-link::after) { color: #b3221f; font-style: italic; font-weight: 900; }
@@ -8095,6 +8102,10 @@
       @media (max-height: 520px) {
         .qp-fit, .qp-foot { display: none; }
         .qp-kicker { display: none; }
+        /* two short cards side by side: a long name is a little smaller */
+        .qp-page .qp-name { font-size: clamp(17px, 2.6vw, 24px); padding: 7px 10px 0; letter-spacing: 0.02em; }
+        /* and the stamp goes under the name, not over its end */
+        .qp-page .qp-stamp { top: 36px; right: 8px; font-size: 11px; padding: 4px 7px 3px; letter-spacing: 0.08em; }
       }
       @media (prefers-reduced-motion: reduce) { .qp-panel, .qp-speed { transition: none; } }
       /* Discard, on the unsaved guard. The only button in this product

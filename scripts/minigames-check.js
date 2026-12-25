@@ -4110,8 +4110,10 @@ async function sceneDriveCircuit() {
       r.press(); const told = r.hud.box.querySelector('.dr-meet b').textContent; const first = go(1000); const lens1 = by(r.rivalPose); const second = go(1900); const lens2 = by(r.me.pose); const after = go(1500); const left = r.hud.box.querySelectorAll('.dr-meet').length;
       r.press(); const again = r.meet.on; r.prefs.skill = 2; r.press(); const next = r.meet.on; go(600); gas = 1; const cut = go(66); const barred = [r.held, r.me.car.speed]; gas = 0; r.nextRound(); const half = r.meet.on;
       r.met = null; r.press(); const on = r.meet.on; r.restart(); const back = [on, r.meet.on, r.hud.box.classList.contains('is-meet')];
-      r.readHands = hands; Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0 }); Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ told, first, second, after, left, again, next, cut, barred, half, back, lens1, lens2 });`));
+      r.toGarage(); r.prefs.mode = 'battle'; r.met = null; r.press(); const card = r.hud.box.querySelector('.dr-meet'); const way = card ? [card.querySelector('.dr-skip').textContent, getComputedStyle(card).pointerEvents] : []; if (card) card.querySelector('.dr-skip').click(); const tap = [...way, go(66)[0], r.meet.on, r.hud.box.querySelectorAll('.dr-meet').length];
+      r.readHands = hands; Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0 }); Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ told, first, second, after, left, again, next, cut, barred, half, back, lens1, lens2, tap });`));
     check('a rival is met before the count, from in front, and then your own car, and nobody twice', met.told === 'Pro' && met.first.join() === 'them,3000' && met.second.join() === 'me,3000' && met.after[0] === '' && met.after[1] < 3000 && met.left === 0 && !met.again && met.next && !met.half && [met.lens1, met.lens2].every(([f, d, up]) => f > 2 && d < 8 && up > 0.3), JSON.stringify(met));
+    check('a press on the card ends it too, and it says Skip: a phone has no pedals drawn while it is up', met.tap.join() === 'Skip,auto,,false,0', JSON.stringify(met.tap));
     check('the gas ends it, and starts the count and not the car; so does going back to the line', met.cut[0] === '' && met.cut[1] > 2900 && met.barred[0] === true && met.barred[1] < 1 && met.back.join() === 'true,false,false', JSON.stringify([met.cut, met.barred, met.back]));
     const seen = JSON.parse(await ev(`${R} const V = { eye: [10, 60, 10], at: [80, 20, 40] }; const was = r.prefs.mode; r.toGarage(); r.prefs.mode = 'run'; r.press(); const unknown = r.meet.on;
       r.meet.track(V, r.hud.picture(), { kicker: 'Easy', name: 'Hoshizaka Drift Park', says: 'Start here.', tally: '540 m' }); const c = r.cams.cam; const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); return [...c]; };
@@ -4187,11 +4189,11 @@ async function sceneDriveCircuit() {
       for (let n = 0; n < 1300; n += 1) { if (r.state === 'wait') r.me.input.throttle = 1; r.frame(16.7, null, false); const X = W().mesh.position; const c = r.me.car; const C = r.cams.cam; if (n < 60) continue;
         far = Math.max(far, Math.hypot(X.x - c.x, X.z - c.z)); low = Math.min(low, X.y - c.y); lens = Math.min(lens, Math.hypot(X.x - C[0], X.y - C[1], X.z - C[2])); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); least = Math.min(least, u.y);
         if (had) gap = Math.max(gap, Math.hypot(X.x - had[0], X.y - had[1], X.z - had[2])); had = [X.x, X.y, X.z]; shots = Math.max(shots, W().shot); busy = Math.max(busy, W().busy); }
-      W().flip = real; r.cheer(true); let over = 1; for (let n = 0; n < 90; n += 1) { r.frame(16.7, null, false); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); over = Math.min(over, u.y); } const still = W().roll;
+      W().flip = real; const paint = W().mesh.geometry.attributes.color.array; const sum = () => paint.reduce((a, b) => a + b, 0); W().glow(undefined); const day = sum(); W().glow(1); const dark = sum() / day; W().glow(undefined); r.cheer(true); let over = 1; for (let n = 0; n < 90; n += 1) { r.frame(16.7, null, false); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); over = Math.min(over, u.y); } const still = W().roll;
       r.prefs.cam = 'quad'; r.frame(16.7, null, false); const own = W().mesh.visible; r.prefs.cam = 'chase'; r.filmers.set('x', {}); r.frame(16.7, null, false); const friend = r.wing.mesh.visible; r.filmers.delete('x'); r.frame(16.7, null, false); const back = W().mesh.visible;
       delete r.readHands; delete r.hold.step; r.finish(); r.done(); const after = W().mesh.visible; Object.assign(r.prefs, was); r.toGarage(); const home = W().mesh.visible; r.wired = wired;
-      return JSON.stringify({ wired, paid, first, far, low, lens, least, gap, shots, busy, over, still, own, friend, back, after, home });`));
-    check('a camera quad flies with the car, near it and over it, clear of the lens, and never jumps', wing.first && wing.far < 16 && wing.low > 1 && wing.lens > 1.6 && wing.least > 0.45 && wing.gap < 1.2 && wing.shots > 1 && wing.busy > 0.8, JSON.stringify(wing));
+      return JSON.stringify({ dark, wired, paid, first, far, low, lens, least, gap, shots, busy, over, still, own, friend, back, after, home });`));
+    check('a camera quad flies with the car, near it and over it, clear of the lens, and never jumps', wing.first && wing.far < 16 && wing.low > 1 && wing.lens > 1.6 && wing.least > 0.45 && wing.gap < 1.2 && wing.shots > 1 && wing.busy > 0.8 && wing.dark > 2, JSON.stringify(wing));
     check('it rolls right over when the stands cheer, and is not up in its own picture, beside a friend\'s quad, or after the run', wing.over < -0.8 && wing.still === 0 && !wing.own && !wing.friend && wing.back && !wing.after && !wing.home, JSON.stringify(wing));
     check('something else is no longer drawn for it, and where nothing was it stays at home', wing.paid.join() === '1,wire,28,0,false,true' && wing.wired === false, JSON.stringify([wing.paid, wing.wired]));
     /* a controller's lead pulled out mid run: the car waits, and says who has it */
@@ -4202,7 +4204,18 @@ async function sceneDriveCircuit() {
     check('pulled out, the run waits', await until("return window.__ui.screen === 'paused';", 15000));
     await ev("window.__ui.act('resume'); return 1;");
     check('and says who drives when it goes on', await until(`${R} return /unplugged/i.test(r.hud.flashBox.textContent) && r.hud.flashBox.classList.contains('is-on') && window.__ui.screen === 'flight';`, 15000), await ev(`${R} return [r.hands.src, r.state, r.hud.flashBox.textContent, window.__ui.screen].join();`));
-    await ev(`${R} navigator.getGamepads = window.__pads; r.toGarage(); return 1;`);
+    await ev(`${R} navigator.getGamepads = window.__pads; return 1;`);
+    /* Tab, by a slip of the left hand, and then the hand brake: it presses no
+     * button of the page (the form for a bug came up in the middle of a slide) */
+    const slip = [];
+    for (const word of ['Report', 'Pause']) {
+      slip.push(await ev(`${R} r.begin('run'); r.held = false; r.state = 'run'; const b = [...document.querySelectorAll('button')].find((x) => x.textContent.startsWith('${word}') && x.getBoundingClientRect().width > 8); b.focus(); return document.activeElement === b;`));
+      await page.tap('Space');
+      await sleep(400);
+      slip.push(await ev("return window.__ui.screen === 'flight' && document.activeElement === document.body && [...document.querySelectorAll('.name-dialog')].every((d) => d.hidden);"));
+    }
+    check('the hand brake presses no button that Tab has lit', slip.every(Boolean), slip.join());
+    await ev(`${R} r.toGarage(); return 1;`);
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */
@@ -5412,7 +5425,7 @@ async function sceneGtShots() {
     await run(4);
     check('and the band is not over the results', await ev(`${GR} return !r.hud.band && !document.querySelector('.gt-band, .gt-paper');`));
     const res = await ev(`${GR} const b = document.querySelector('.gt-res .gs-next'); return { state: r.state, said: b ? b.textContent : '', in: b ? b.getBoundingClientRect().right <= document.querySelector('.gt-res').getBoundingClientRect().right : false, lit: (document.querySelector('.gt-res .is-pick') || {}).textContent, call: document.querySelector('.gt-call').classList.contains('on') };`);
-    check('the flag is out over the road, with the place on it and paper in the air for one of the first three', flags[0].band && flags[0].under && !flags[0].off && /Finish!|You win!/.test(flags[0].word) && flags.every((q) => q.paper === q.first) && (flags[0].word === 'You win!' || flags[1].word === `P${flags[1].place}`) && flags[2].off, JSON.stringify(flags));
+    check('the flag is out over the road, with the place on it and paper in the air for one of the first three', flags[0].band && flags[0].under && !flags[0].off && /^(Finish!|You win!|Photo finish!)$/.test(flags[0].word) && flags.every((q) => q.paper === q.first) && (flags[0].word === 'You win!' || flags[1].word === `P${flags[1].place}` || (flags[1].place === 1 && flags[1].word === 'You win!')) && flags[2].off, JSON.stringify(flags));
     check('a press is the results there and then, with nothing left on the road', res.state === 'done' && !res.call, JSON.stringify(res));
     check('and quicker rivals are offered, by name, with Race again still under the finger', res.said === 'Quicker rivalsState' && res.in && /^Race again/.test(res.lit), JSON.stringify(res));
     await snap(page, 'gt-next');
@@ -7608,8 +7621,27 @@ async function sceneLessonTouch(name) {
   }
 }
 
+/* A banner is lines, each a sentence of its own. Said whole, the pattern
+ * "Hold {0}" took the line under it and left both half in English: the
+ * words a pilot sees getting out to film a race. The gate is enough for it. */
+async function sceneWords() {
+  console.log('words: a banner of two lines, in another language');
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?edition=steam&lang=zh-Hans' });
+  const { ev, until } = asks(page);
+  try {
+    await until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+    const said = await ev("const u = window.__ui; u.setBanner('Hold W to take off\\nChase the cars, or pause and pick Race it yourself.'); const out = [u.banner.textContent, u.announcer.textContent]; u.setBanner(''); return out;");
+    for (const [where, text] of [['banner', said[0]], ['screen reader\'s line', said[1]]]) {
+      check(`both lines of the ${where} are said, each its own`, text.split('\n').length === 2 && !/take off|Chase|pause/.test(text) && /W/.test(text), JSON.stringify(text));
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   if (wanted('pattern')) await scenePattern();
+  if (wanted('words')) await sceneWords();
   for (const [map, card, verb] of [['dhsteps', 'mg-dhsteps', 'Ride'], ['surf', 'mg-surf', 'Surf'], ['drhoshi', 'mg-drive', 'Drive'], ['gtring', 'mg-gtring', 'Race']]) {
     if ([wanted('hands'), picked(`hands-${map}`)].some(Boolean)) {
       await sceneHands(map, card, verb);

@@ -21681,7 +21681,10 @@ export class Ui {
     if (OSD_WORDS) {
       if (this.bannerSrc !== want) {
         this.bannerSrc = want;
-        this.bannerSaid = tr(want);
+        /* Each line on its own: a banner's lines are sentences of their own,
+         * and said whole a pattern for one took all of them ("Hold {0}" took
+         * the line under it, which stayed in English). */
+        this.bannerSaid = want.split('\n').map((l) => tr(l)).join('\n');
       }
       shown = this.bannerSaid;
     }
@@ -21852,7 +21855,8 @@ export class Ui {
     }
     this.announcer.__wfSaid = want;
     /* Past the guard, so this is once per change of words. */
-    this.announcer.textContent = tr(want);
+    /* line by line, as the banner is (setBanner) */
+    this.announcer.textContent = want.split('\n').map((l) => tr(l)).join('\n');
   }
 
   /*

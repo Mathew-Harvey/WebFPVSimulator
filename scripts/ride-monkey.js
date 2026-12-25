@@ -228,6 +228,9 @@ async function monkey(map) {
       /* and out: Escape until the pause is up, then its Leave. From the set
        * up page Escape is out by itself. */
       let out = false;
+      /* a form for a bug that Tab and Space came upon, with letters in it, is
+       * not thrown away by Escape, by design: its own buttons do that */
+      await ev("for (const word of ['Cancel', 'Discard']) { const d = document.querySelector('.name-dialog'); const b = d && !d.hidden && [...d.querySelectorAll('button')].find((x) => x.textContent === word); if (b) { b.click(); await new Promise((f) => setTimeout(f, 200)); } } return 1;");
       for (let i = 0; i < 14 && !out; i += 1) {
         out = await ev("const u = window.__ui; if (u.screen === 'title') { return true; } if (u.screen !== 'paused') { return false; } const it = u.items().find((r) => r.label === 'Leave' || r.action === 'title'); if (!it || document.querySelector('.ct, .gl, .fs')) { return false; } u.act(it.action); return true;");
         if (!out) {

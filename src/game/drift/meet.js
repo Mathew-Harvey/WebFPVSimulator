@@ -14,7 +14,8 @@
  *
  * Only when somebody presses Drive for a rival or on a track they have not just
  * met, never between the two halves or on the way back to the line, and the gas
- * or the brake ends it at once: whoever wants to drive is not made to watch.
+ * or the brake, or a press on the card, ends it at once: whoever wants to drive
+ * is not made to watch.
  *
  * Nothing is loaded and nothing more is drawn: the two cars stand there anyway.
  *
@@ -60,6 +61,8 @@ const WIDE = 0.37;
 export const MEET_CSS = `
 .dr.is-meet > :not(.dr-meet, .dr-panel, .dr-credit) { opacity: 0; }
 .dr-meet { --hat: #e8483f; position: absolute; left: -4%; right: -4%; bottom: 8%; height: clamp(104px, 25vh, 290px); box-sizing: border-box; display: flex; align-items: center; gap: 3vw; padding: 0 9% 0 5%; background: var(--cream); border: solid var(--i); border-width: 7px 0; box-shadow: 0 12px 0 var(--i); transform: rotate(-2.6deg); animation: dr-meet .26s cubic-bezier(.16,1,.3,1); }
+.dr-meet { z-index: 3; pointer-events: auto; cursor: pointer; }
+.dr-meet .dr-skip { position: absolute; z-index: 1; right: 7%; bottom: -.9em; margin: 0; padding: .35em 1em; font: 900 italic clamp(13px, 2.4vh, 19px)/1.2 var(--ui-font); color: var(--i); background: var(--cream); border: 4px solid var(--i); transform: skewX(-10deg); cursor: pointer; }
 .dr-meet::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 25%; background: var(--hat); border-right: 7px solid var(--i); clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); }
 .dr-meet > * { position: relative; }
 .dr-meet svg { flex: none; box-sizing: border-box; width: 17%; height: 72%; padding: 0 1%; margin: 0 3vw 0 0; }
@@ -101,7 +104,12 @@ const card = (cls, hat, kicker, name, says, tally = '', map = null) => {
   }
   const n = document.createElement('small');
   n.textContent = tally;
-  box.append(words, n);
+  /* a phone's pedals are not drawn while this is up: the way past it is said */
+  const skip = document.createElement('button');
+  skip.type = 'button';
+  skip.className = 'dr-skip';
+  skip.textContent = tr('Skip');
+  box.append(words, n, skip);
   return box;
 };
 
@@ -149,6 +157,9 @@ export class Meet {
     this.side = 0;
     this.box.classList.toggle('is-meet', Boolean(this.shot));
     if (this.shot) {
+      this.shot[2].addEventListener('click', () => {
+        this.skipped = true;
+      });
       this.box.append(this.shot[2]);
     }
   }
@@ -164,7 +175,7 @@ export class Meet {
     this.ms += ms;
     this.heard += ms;
     const now = pedal > 0.3;
-    if (now && !this.was && this.heard > DEAF) {
+    if (this.skipped || (now && !this.was && this.heard > DEAF)) {
       this.stop();
       return false;
     }
@@ -243,6 +254,7 @@ export class Meet {
   stop() {
     this.shots.length = 0;
     this.heard = 0;
+    this.skipped = false;
     if (this.shot) {
       this.next();
     }

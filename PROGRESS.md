@@ -86917,3 +86917,13 @@ its word now, the five behind it get the rest in a smaller face, and everything 
 Russian words, which fails on the old style (86 px).
 
 Checks: minigames-check --only=surf all passed. Latency: none.
+
+## 2026-12-25, one layout for the four games' results on a phone held sideways
+
+Drift had the same squeeze as the surf ("Ride again" 86 px in Russian, two lines), and GT without a next step cut
+"Set up". The surf's own rules are now one rule in the sheet for all four: Ride again and Film it as wide as their words,
+the rest share what is left, smaller when there are five. The downhill's and GT's sheets are narrower, so theirs put
+Ride again and Film it over the other five, as GT already did with a next step beside them.
+
+Checks: minigames-check --only=ride,surf,gt,drive all passed (284), and every game measured in Russian at 844x390.
+Latency: none.

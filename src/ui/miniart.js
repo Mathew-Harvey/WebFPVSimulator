@@ -45,15 +45,20 @@ function numeral(text, fill, size = 26, y = 41) {
  * badge in its corner says what was done. One set of drawings, so forty
  * achievements read as four families at 56 px.
  */
+/* A low car, nose to the left, so that what tells the one from the other, a
+ * wing on its posts or a cloud at the back tyre, is clear of the badge. (It was
+ * a small hatchback, which nobody races.) */
+const coupe = (c, paint) => `<path d="M4 43.5 L6 38.5 Q13 34 21.5 33 L28.5 27 Q34 24.6 40 26.4 L50 32 L57.5 33 L58.5 43.5 Z" fill="${paint}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M6.5 39.5 Q14 36.4 24 36 L56 35" fill="none" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M25 33 L30 28.8 Q34.5 27.4 39 29 L44 32.6 Z" fill="${c.cream}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M2.5 44.6 H57" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+    ${[15.5, 47].map((x) => `<circle cx="${x}" cy="43" r="6.2" fill="${INK}"/><circle cx="${x}" cy="43" r="2.9" fill="${c.slate}"/>`).join('')}`;
 const PICTURES = {
-  car: (c) => `<path d="M10 40 L14 30 Q16 26 22 26 H36 Q42 26 46 32 L52 36 Q54 38 54 42 V44 H10 Z" fill="${c.amber}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M20 29 H34 Q38 29 41 33 H18 Z" fill="${c.cream}" stroke="${INK}" stroke-width="2"/>
-    <circle cx="20" cy="44" r="6" fill="${INK}"/><circle cx="46" cy="44" r="6" fill="${INK}"/>
-    <circle cx="20" cy="44" r="2.5" fill="${c.slate}"/><circle cx="46" cy="44" r="2.5" fill="${c.slate}"/>`,
-  drift: (c) => `<g transform="rotate(-18 32 32)"><path d="M10 38 L14 28 Q16 24 22 24 H36 Q42 24 46 30 L52 34 Q54 36 54 40 V42 H10 Z" fill="${c.sakura}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M20 27 H34 Q38 27 41 31 H18 Z" fill="${c.cream}" stroke="${INK}" stroke-width="2"/>
-    <circle cx="20" cy="42" r="6" fill="${INK}"/><circle cx="46" cy="42" r="6" fill="${INK}"/></g>
-    <circle cx="12" cy="50" r="5" fill="${c.cream}" opacity="0.85"/><circle cx="21" cy="53" r="4" fill="${c.cream}" opacity="0.6"/><circle cx="6" cy="45" r="3.5" fill="${c.cream}" opacity="0.5"/>`,
+  car: (c) => `<g transform="translate(4.6 1.5) scale(0.87)"><path d="M50 33 L50.6 24 M55 33.5 L55.6 24" stroke="${c.slate}" stroke-width="1.8"/>${coupe(c, c.amber)}
+    <path d="M45 21.5 L60 19 V23.6 L45.6 25.4 Z" fill="${c.amber}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="33.5" cy="38" r="4.2" fill="${c.cream}" stroke="${INK}" stroke-width="1.8"/></g>`,
+  drift: (c) => `<circle cx="51" cy="30" r="6.4" fill="${c.cream}" opacity="0.7"/><circle cx="43" cy="22" r="4.6" fill="${c.cream}" opacity="0.5"/><circle cx="52.5" cy="18.5" r="3.4" fill="${c.cream}" opacity="0.35"/>
+    <g transform="translate(5 -1) scale(0.84) rotate(12 30 40)">${coupe(c, c.sakura)}<path d="M50 32.5 L58 28.5 L58.5 33.5 Z" fill="${c.sakura}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/></g>`,
   bike: (c) => `<circle cx="18" cy="42" r="9" fill="none" stroke="${INK}" stroke-width="4"/><circle cx="48" cy="42" r="9" fill="none" stroke="${INK}" stroke-width="4"/>
     <circle cx="18" cy="42" r="9" fill="none" stroke="${c.mint}" stroke-width="1.5"/><circle cx="48" cy="42" r="9" fill="none" stroke="${c.mint}" stroke-width="1.5"/>
     <path d="M18 42 L28 28 H40 L48 42 M28 28 L34 42 H18 M40 28 L38 22 M36 22 H42" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>

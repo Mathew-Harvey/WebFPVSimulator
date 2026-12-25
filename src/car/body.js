@@ -57,7 +57,7 @@ export const ATLAS = {
   /* flat paints, sixteen across */
   flat: { x: 0, y: 0.9, w: 0.6, h: 0.09 },
 };
-export const FLATS = ['ink', 'dark', 'carbon', 'metal', 'steel', 'body', 'trim', 'accent', 'red', 'glass', 'white', 'lamp', 'tan', 'gold', 'rubber', 'brake', 'soot', 'flock', 'cloth', 'tread', 'glow', 'warm', 'spun'];
+export const FLATS = ['ink', 'dark', 'carbon', 'metal', 'steel', 'body', 'trim', 'accent', 'red', 'glass', 'white', 'lamp', 'tan', 'gold', 'rubber', 'brake', 'soot', 'flock', 'cloth', 'tread', 'glow', 'warm', 'spun', 'spin'];
 
 const CREASE = Math.cos((34 * Math.PI) / 180);
 
@@ -638,8 +638,7 @@ export function buildFar(B) {
  * are its own material's.
  *
  * `quick` is the same wheel going round faster than an eye can follow: what the
- * spokes and what is behind them come to, in three rings with an arc or two of
- * the spokes' own paint in each. Drawn as they are at two hundred and eighty,
+ * spokes and what is behind them come to, in rings with a streak in each. Drawn as they are at two hundred and eighty,
  * the spokes stood still, or went backwards, in the side of the car alongside.
  * It is no more to draw than the spokes are.
  */
@@ -681,20 +680,32 @@ export function buildWheel(W, quick = false) {
   ring(rim + 0.012, w - 0.006, rim - 0.012, w + 0.002, 'steel', true);
   ring(rim - 0.012, w + 0.002, rim - 0.03, w - dish, 'metal', true);
   if (quick) {
-    const at = [[rim - 0.03, w - dish, 'dark', 'spun'], [rim * 0.74, w - dish + 0.02, 'brake', 'spun'], [rim * 0.4, w - dish + 0.024, 'spun', face], [0.05, w - dish + 0.026]];
-    for (let k = 0; k < 3; k += 1) {
-      for (let i = 0; i < seg; i += 1) {
-        /* two arcs in each, and no two rings with theirs in the same place */
-        const j = (i + k * 7) % seg;
-        const lit = j < seg * (0.3 - k * 0.05) || (j > seg * 0.5 && j < seg * (0.62 + k * 0.06));
-        const t0 = (i / seg) * Math.PI * 2;
-        const t1 = ((i + 1) / seg) * Math.PI * 2;
-        const q = (e, t) => [Math.cos(t) * e[0], Math.sin(t) * e[0], e[1]];
-        S.quad(at[k][lit ? 3 : 2], q(at[k], t0), q(at[k], t1), q(at[k + 1], t1), q(at[k + 1], t0));
+    /* [how far out, how deep, what it is, what its streaks are, from and to
+     * where round it those go, 0 to 1, how many straights make it a circle] */
+    const at = [
+      [rim - 0.03, w - dish, 'spin', 'spun', 0.05, 0.5, seg],
+      [rim * 0.79, w - dish + 0.014, 'spun', 'spin', 0.55, 0.8, seg],
+      [rim * 0.73, w - dish + 0.018, 'brake', 'spin', 0.15, 0.4, seg >> 1],
+      [rim * 0.46, w - dish + 0.022, 'spun', face, 0.6, 0.95, seg >> 1],
+      [rim * 0.36, w - dish + 0.024, 'spin', 'spun', 0.2, 0.7, seg >> 1],
+      [0.05, w - dish + 0.026],
+    ];
+    for (let k = 0; k < 5; k += 1) {
+      const [, , all, streak, from, to, m] = at[k];
+      for (let i = 0; i < m; i += 1) {
+        const q = (e, h) => [Math.cos((h / m) * Math.PI * 2) * e[0], Math.sin((h / m) * Math.PI * 2) * e[0], e[1]];
+        const mid = (i + 0.5) / m;
+        S.quad(mid > from && mid < to ? streak : all, q(at[k], i), q(at[k], i + 1), q(at[k + 1], i + 1), q(at[k + 1], i));
       }
     }
-    ring(0.055, w - dish + 0.02, 0.03, w - dish + 0.036, face, true);
-    ring(0.03, w - dish + 0.036, 0.0001, w - dish + 0.038, W.nut ?? 'red', true);
+    const hub = (a, za, b, zb, paint) => {
+      for (let i = 0; i < 10; i += 1) {
+        const q = (R, z, h) => [Math.cos((h / 10) * Math.PI * 2) * R, Math.sin((h / 10) * Math.PI * 2) * R, z];
+        S.quad(paint, q(a, za, i), q(a, za, i + 1), q(b, zb, i + 1), q(b, zb, i));
+      }
+    };
+    hub(0.055, w - dish + 0.02, 0.03, w - dish + 0.036, face);
+    hub(0.03, w - dish + 0.036, 0.0001, w - dish + 0.038, W.nut ?? 'red');
     return { wheel: S.geometry(), triangles: S.triangles };
   }
   ring(rim - 0.03, w - dish, 0.05, w - dish - 0.06, 'dark', true);

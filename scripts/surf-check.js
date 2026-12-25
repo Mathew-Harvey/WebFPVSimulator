@@ -1823,6 +1823,82 @@ console.log('how it is drawn');
     }
     people.dispose();
   };
+  {
+    /*
+     * SAT OUT THERE, before the first wave of a visit alone and before every
+     * one in a room: on the water where the rope will be, up and over whatever
+     * comes, with no rope and no ski; their eyes out of the water till the page
+     * is across; and taken off to the rope from where they were sat. In a room
+     * it was eleven seconds of a sea with nobody in it (2026-12-25).
+     */
+    let worst = 0;
+    let far = 0;
+    let wet = '';
+    let odd = '';
+    let jumps = 0;
+    for (const id of ['surf', ...Object.keys(SPOTS)]) {
+      for (const size of ['clean', 'heavy', 'giant']) {
+        for (const shared of [null, () => 0]) {
+          const B = makeBreak(size, id === 'surf' ? RYUJIN : SPOTS[id]);
+          const k = B.set.length;
+          const from = atRope(B, k);
+          const people = buildSurfers({ brk: B, spray: null, now: () => G.t, eye: null }, true);
+          people.alone(true);
+          const m = new SurfModel(B, 'manual');
+          m.reset(k, from);
+          const G = Object.assign(Object.create(Surf.prototype), {
+            at: { brk: B }, people, model: m, cam: [0, 0, 0, 0, 0, 0], W: {}, state: 'sit', camMode: 'chase', acc: 0, startAt: from, t: from, off: null, give: 0, pull: 1, shake: 0, fov: 70, still: true, card: { score: 0 }, goAt: 0, goZ: 0, sent: {}, v3: new Vector3(), fv: new Vector3(), fm: new Matrix4(), quat: new Quaternion(), fq: new Quaternion(), shared,
+          });
+          if (shared) {
+            G.t -= 11;
+          } else {
+            G.opens();
+          }
+          const S = people.self;
+          const was = [0, 0, 0];
+          for (let i = 0; G.t < from; i += 1) {
+            G.show();
+            /* (here and not after the figure is drawn: it rides on a spring) */
+            worst = Math.max(worst, Math.abs(S.y - B.depth(S.x, 0, S.z, G.t).top));
+            G.lens(i ? 1 / 60 : 0, false);
+            people.frame(G.t);
+            if (!S.on || !S.sat || people.tug.t === G.t) {
+              odd = `${id} ${size}`;
+            }
+            const c = G.cam;
+            if (!shared && from - G.t > 0.5) {
+              if (B.depth(c[0], c[1], c[2], G.t).wet || c[3] - c[0] > 0) {
+                wet = `${id} ${size} ${(from - G.t).toFixed(1)}`;
+              }
+              if (G.t > from - 4.7) {
+                jumps = Math.max(jumps, Math.hypot(c[0] - was[0], c[1] - was[1], c[2] - was[2]));
+              }
+            }
+            was[0] = c[0];
+            was[1] = c[1];
+            was[2] = c[2];
+            G.t += 1 / 60;
+          }
+          const { x, z } = S;
+          G.state = 'tow';
+          G.t = from;
+          G.show();
+          far = Math.max(far, Math.hypot(S.x - x, S.z - z));
+          people.dispose();
+        }
+      }
+    }
+    check('whoever waits for a wave is sat on the water where its rope will be', !odd && worst < 0.01 && far < 0.5, `${odd}${worst.toFixed(3)} m off it, ${far.toFixed(2)} m from the rope's place`);
+    check('and alone their eyes are on the sea, out of the water and on no spring', !wet && jumps < 0.4, `${wet} ${jumps.toFixed(2)} m in one picture at the most`);
+    const G = Object.assign(Object.create(Surf.prototype), { shared: null, state: 'tow', startAt: 100, t: 100 });
+    G.opens();
+    const first = [G.state, G.t < 96, G.held].join();
+    Object.assign(G, { state: 'tow', t: 100 });
+    G.opens();
+    const room = Object.assign(Object.create(Surf.prototype), { shared: () => 0, state: 'tow', startAt: 100, t: 100 });
+    room.opens();
+    check('it opens a visit once, and never moves a room\'s sea', first === 'sit,true,true' && G.state === 'tow' && G.t === 100 && room.state === 'tow' && room.t === 100);
+  }
   const BIG = Math.hypot(...(() => {
     let e = null;
     drawn(makeBreak('clean'), 0, () => ROPE, (q) => {

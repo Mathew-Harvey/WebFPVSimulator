@@ -4344,6 +4344,11 @@ async function sceneSurf() {
     await until(`${R} return r.at.brk.size.id === 'heavy';`, 10000);
     await page.tap('Enter');
     check('Enter is away', await until(`${R} return !r.setup && !document.querySelector('.gs.is-setup');`, 5000));
+    check('first a look at it coming, sat out there', await until(`${R} return r.state === 'sit' && r.people.self.sat && r.hud.tip.textContent.startsWith('The next wave is coming') && r.startAt - r.t < 4.5;`, 10000));
+    await key('keyDown', 'KeyW');
+    check('a press skips that, and does not let go of the rope as well', await until(`${R} return r.state !== 'sit';`, 1500) && await ev(`${R} return r.state === 'tow' && r.model.state === 'tow' && r.t - r.startAt < 1.4;`));
+    await key('keyUp', 'KeyW');
+    await sleep(200);
     check('on the rope, on the first wave', await until(`${R} return r.state === 'tow' && r.wave === 0;`, 30000));
     await key('keyDown', 'KeyW');
     check('W lets go of it', await until(`${R} return r.state === 'ride' || r.model.state === 'ride';`, 30000));

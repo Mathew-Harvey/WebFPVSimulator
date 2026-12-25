@@ -224,6 +224,8 @@ const ROPE_S = 4;
 /* and how long before the lip a heat's second and third waves begin, in the
  * wave's own time (surfmodel.js TOW_FROM). */
 const ROPE_NEXT = -2.6;
+/* Sat out there watching the first one come, seconds. */
+const OPEN_S = 5;
 const HANG = {
   tow: [7.5, 3.2, -7],
   ride: [4, 1.75, -5.1],
@@ -593,6 +595,8 @@ export class Surf {
     /* a room's sea does not wait for anybody to read a page */
     if (!this.shared && !straight) {
       this.setUp();
+    } else {
+      this.opens();
     }
     straight = false;
     this.paint();
@@ -1633,6 +1637,7 @@ export class Surf {
         this.backIn();
       } else {
         this.restart();
+        this.opens();
       }
       return;
     }
@@ -2624,7 +2629,7 @@ export class Surf {
     }
     /* THE OTHERS' NEXT WAVE, a little of it a frame while nobody is surfing:
      * once a wave is well over, and till this player lets go of the rope. */
-    if (!this.shared && (this.state === 'tow' || this.state === 'rival' || (this.state === 'over' && this.overMs > 900))) {
+    if (!this.shared && (this.state === 'sit' || this.state === 'tow' || this.state === 'rival' || (this.state === 'over' && this.overMs > 900))) {
       this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, clamp(dtMs * HEAT_SHARE, HEAT_MS, 4));
     }
     if (this.state === 'rival') {
@@ -2637,11 +2642,18 @@ export class Surf {
       this.paint();
       return;
     }
+    if (this.state === 'sit' && !this.shared && !paused && (st.drive > 0 || st.pop)) {
+      /* (and that press is spent: it does not let go of the rope as well) */
+      this.t = this.startAt;
+      this.held = true;
+      st.drive = 0;
+      st.pop = false;
+    }
     if (!paused || this.shared) {
       this.advance(dt, st);
       this.flashMs -= dtMs;
       this.pumpMs -= dtMs;
-      if (!this.lesson.over) {
+      if (!this.lesson.over && this.state !== 'sit') {
         const m = this.model;
         if (this.lesson.look(dt, m, m.brk.lineAt(m.k, m.z + 24)[2], this.did, st)) {
           this.learnt();
@@ -2727,6 +2739,9 @@ export class Surf {
         return;
       }
       this.state = 'tow';
+      /* (behind the page that wipes across: a cut, and not a lens on its way) */
+      this.off = null;
+      this.look = null;
       this.acc = this.t - this.startAt;
     } else {
       this.acc += dt;
@@ -2886,6 +2901,9 @@ export class Surf {
       const { who, take } = this.nextRival();
       return take ? who.name : trf('Wave {0} of {1}', this.wave + 2, WAVES);
     }
+    if (this.state === 'sit' && !this.shared && this.startAt - this.t > 1) {
+      return this.course.name;
+    }
     return this.rival && this.overMs < 500 ? this.rival.name : trf('Wave {0} of {1}', this.wave + 1, WAVES);
   }
 
@@ -2942,14 +2960,75 @@ export class Surf {
     this.follow(dt, R.take, R.k, R.falls ? this.t - R.falls : undefined);
   }
 
+  /*
+   * HOW A VISIT OPENS, alone: a few seconds sat out there with your own eyes on
+   * the horizon, and the first wave of the heat standing up in it. The heat
+   * began on the rope with the wave already up, and how big it is was never
+   * seen from the water. Once a visit; whoever surfs again goes straight to it,
+   * and so does whoever presses go or jumps.
+   */
+  opens() {
+    if (this.shared || this.opened) {
+      return;
+    }
+    this.opened = true;
+    this.state = 'sit';
+    this.t = this.startAt - OPEN_S;
+    this.head = null;
+    this.held = true;
+  }
+
+  /*
+   * BETWEEN TWO WAVES IN A ROOM, whose sea is everybody's and waits for nobody:
+   * sat on the board where the rope will be, looking out at what is coming, up
+   * and over every wave that is not theirs. It was eleven seconds of a sea with
+   * nobody in it (2026-12-25).
+   */
+  waits(S) {
+    const { brk } = this.at;
+    const top = (x, z) => brk.depth(x, 0, z, this.t).top;
+    const a = (top(S.x + 1, S.z) - top(S.x - 1, S.z)) / 2;
+    const l = Math.hypot(1, a);
+    S.y = top(S.x, S.z);
+    S.fx = -1 / l;
+    S.fy = -a / l;
+    S.fz = 0;
+    S.nx = -a / l;
+    S.ny = 1 / l;
+    S.nz = 0;
+    S.vx = 0;
+    S.vy = 0;
+    S.vz = 0;
+    S.lean = 0;
+    S.yaw = 0;
+    S.want = 0;
+    S.sent = 0;
+    S.rel = 0;
+    S.crouch = 0;
+    S.state = DOING.out;
+    S.tube = false;
+    S.grab = 0;
+    S.claim = false;
+    S.proud = 0;
+    /* (the ski and its rope are with their wave, and it is a long way out) */
+    S.since = 99;
+    S.z0 = S.z;
+    S.pick = -1;
+  }
+
   /* The figure, a part of a step on from the model's last. */
   show() {
     const m = this.model;
     const S = this.people.self;
     const a = this.acc;
-    S.on = this.state !== 'sit';
+    S.on = true;
     Object.assign(S, this.seen(m));
     S.k = m.k;
+    S.sat = this.state === 'sit';
+    if (S.sat) {
+      this.waits(S);
+      return;
+    }
     S.x += S.vx * a;
     S.y += S.vy * a;
     S.z += S.vz * a;
@@ -3196,7 +3275,7 @@ export class Surf {
     const H = this.hearing || (this.hearing = {});
     const q = this.edit ? this.edit.q : this.model;
     const cam = this.cam;
-    H.v = q.rel || 0;
+    H.v = this.state === 'sit' && !this.edit && !this.setup ? 0 : q.rel || 0;
     H.high = q.h || 8;
     H.lean = q.lean;
     H.tube = S.tube;
@@ -3267,6 +3346,14 @@ export class Surf {
       this.off = null;
     }
     /* (and what they look like having done it is not to be seen from in there) */
+    if (this.state === 'sit' && !this.shared) {
+      /* (their eyes are where their body is, and it has only just sat down) */
+      if (this.t < this.startAt - OPEN_S + 0.25) {
+        this.head = null;
+      }
+      this.board(dt, S);
+      return;
+    }
     if (this.camMode === 'board' && S.on && this.state !== 'over' && S.state !== DOING.down && S.state !== DOING.tow) {
       this.board(dt, S);
       return;
@@ -4337,7 +4424,8 @@ export class Surf {
       H.heat.hidden = true;
     }
     flag('rival', H.box, 'is-rival', Boolean(this.rival));
-    flag('eyes', H.box, 'is-eyes', this.camMode === 'board');
+    flag('sit', H.box, 'is-sat', !page && this.state === 'sit');
+    flag('eyes', H.box, 'is-eyes', this.camMode === 'board' || (this.state === 'sit' && !this.shared));
     flag('over', H.box, 'is-over', !page && (this.state === 'over' || !H.heat.hidden));
     const own = this.setup && this.ridden && this.ridden.take.mine ? this.ridden.take : null;
     if (L.own !== own) {
@@ -4402,7 +4490,7 @@ export class Surf {
      * seen till the last half second before it */
     const R = this.rival;
     const w = this.state === 'over' ? (this.leaveAt > 0 ? clamp((this.overMs - this.leaveAt + 700) / 600, 0, 1) : 0)
-      : (R ? clamp(1 - Math.min(this.overMs / 1000, R.end - this.t) / 0.4, 0, 1) : clamp(1 - (this.t < this.startAt ? (this.startAt - this.t) / 0.5 : (this.t - this.startAt) / 0.3), 0, 1));
+      : (R ? clamp(1 - Math.min(this.overMs / 1000, R.end - this.t) / 0.4, 0, 1) : clamp(1 - (this.t < this.startAt ? Math.min((this.startAt - this.t) / 0.5, this.shared ? 1 : (this.t - this.startAt + OPEN_S) / 0.4) : (this.t - this.startAt) / 0.3), 0, 1));
     const wipe = Math.round(w * 40) / 40;
     if (L.wipe !== wipe) {
       if (wipe > 0 && !(L.wipe > 0)) {

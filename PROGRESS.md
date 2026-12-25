@@ -84977,7 +84977,8 @@ each lap. Two comparisons a frame, and the rest is done over the line. The film 
 at half speed, from the road in front of the two cars (`duelAt`, replay.js), and the race can be had as a page of manga
 (`page.js`, on drift's `runpage.js`, fetched on the press and not before).
 
-What went wrong: the check of the coach first walked a lap along the middle of the road at the racing line's speed, and the
+What went wrong: the results ran under their buttons at 2560 by 1440 with the new box in them (gtshots found it), and are two
+columns at every width now. The check of the coach first walked a lap along the middle of the road at the racing line's speed, and the
 line is shorter than the middle in a bend, so a perfect lap had half a second to find in it. The check was wrong and not the
 coach. The lens in front of the pass first trailed after the cars as the quad does and was run over at 200 km/h; it rides
 with them now, and is kept over the road where the one passing has a wheel on the edge. And a page's test that set its clock

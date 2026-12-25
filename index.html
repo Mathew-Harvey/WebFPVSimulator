@@ -6091,6 +6091,19 @@
         /* eleven, four a row: the last takes the empty place beside it */
         .gate-page-games .gate-card:last-child:nth-child(4n + 3) { grid-column: span 2; }
         .gate-card, .gate-card-career { grid-area: auto; grid-column: auto; }
+        /* Fly solo is nine or ten panels, and in one row they were slivers
+           with half a name: five a row too, the career twice as wide where
+           there is room for it, and only it keeps its tag. */
+        .gate-page-solo .gate-grid,
+        .gate-page-solo .gate-grid.has-week {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          grid-template-rows: none;
+          grid-auto-rows: minmax(0, 1fr);
+          grid-auto-flow: row;
+          gap: 7px 9px;
+        }
+        .gate-page-solo .gate-grid:not(.has-week) .gate-card-career { grid-column: span 2; }
+        .gate-page-solo .gate-card:not(.gate-card-career) .gate-card-kicker { display: none; }
         .gate-head-title { font-size: 18px; }
         .gate-card-nm { left: calc(var(--gc-bleed) + 6px); right: calc(var(--gc-bleed) + 6px); bottom: 5px; }
         .gate-card-blurb, .gate-page-cover .gate-card-blurb { display: none; }

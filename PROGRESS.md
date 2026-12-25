@@ -87849,3 +87849,10 @@ Checks: minigames-check fit all passed; seen at 390x844 and 360x640. Latency: no
 At 667x375 the music dock, wide with a long track's name, lay over the title page's Settings and Controls buttons. On a
 short landscape window it sits in the corner above that row. Checks: minigames-check fit, with a new line that fails on the
 old page; seen at 667x375 to 932x430. Latency: none, CSS on the title.
+
+## 2026-12-25, Fly solo on a phone held sideways
+
+Nine or ten cards in one row were slivers with half a name each ("Five inch racing" in letters nobody could read). Two rows
+of five, the career twice as wide where the week's card is not up, and only the career keeps its tag.
+Checks: lint:shell 7 problems with and without it (not this change's), seen at 667x375, 844x390, 932x430 with no card over
+another. Latency: none, CSS on the title.

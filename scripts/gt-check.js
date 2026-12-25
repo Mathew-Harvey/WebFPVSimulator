@@ -947,46 +947,66 @@ async function pad() {
  * back, and where they have been gone by twice is known to all of them. */
 async function learnt() {
   const slow = laned().slow;
-  const run = (seed, known, secs) => {
+  const run = (seed, secs) => {
     const race = new Race({
-      laps: 9, level: 6, bots: 7, seed, goIn: 0.3, player: { car: 'shiden', slot: 6 }, known,
+      laps: 9, level: 6, bots: 7, seed, goIn: 0.3, player: { car: 'shiden', slot: 6 },
     });
     const p = race.player;
     const d = new Driver(p.spec, { ...DRIVERS[1], name: 'x', hold: 0 }, 1, seed, 1);
     d.put(p.s, p.d, p.speed);
     p.model = d.car;
     p.bot = d;
-    const got = { stirred: 0, keep: 0, doors: 0, said: '' };
-    const knew = new Map();
+    const got = { stirred: 0, keep: 0, wits: race.cars.find((c) => c !== p).bot.wits };
+    let passed = 0;
     while (race.clock < secs) {
       race.step(1 / 60);
+      passed += race.events.filter((e) => e.kind === 'place' && e.car === p && e.to < e.from && p.lap > 0).length;
       race.events.length = 0;
       const after = race.order[race.order.indexOf(p) + 1];
       if (after && after.stirred > race.clock) {
         got.stirred += 1;
         got.keep = Math.max(got.keep, after.bot.keep);
       }
-      for (const c of race.cars) {
-        if (c !== p && c.bot.knew > 0 && knew.get(c) !== c.bot.knew) {
-          knew.set(c, c.bot.knew);
-          got.doors += 1;
-          got.said = rememberedBy(c);
-        }
-      }
     }
-    return { ...got, race };
+    return { ...got, passed, race };
   };
-  const a = [1, 2, 3].map((k) => run(k, undefined, 100));
-  check('whoever the player goes by has their best minutes to come back with', a.some((q) => q.stirred > 60 && q.keep > 0.9), a.map((q) => `${q.stirred} ${q.keep.toFixed(2)}`).join(', '));
-  const stung = a.flatMap((q) => [...q.race.known.stung.keys()]);
-  check('and the bends it is done at are noted', stung.length > 0 && stung.every((s0) => slow.some((c) => c.s0 === s0)), `${stung.length} of ${slow.length * 3}`);
-  check('a pass is for the bend it was made into, or for none', bendOf(slow[0].s0 - 60) === slow[0] && bendOf(slow[0].s0 + 1) === slow[0]);
+  const a = [1, 2, 3].map((k) => run(k, 100));
+  check('whoever the player goes by has their best minutes to come back with', a.some((q) => q.stirred > 60) && a.every((q) => q.stirred === 0 || q.keep >= q.wits), a.map((q) => `${q.stirred} ${q.keep.toFixed(2)}`).join(', '));
+  const stung = a.flatMap((q) => [...q.race.known.stung]);
+  check('and what is noted is bends there are, and no more than there were passes', stung.every(([s0, n]) => n > 0 && slow.some((c) => c.s0 === s0)) && a.every((q) => [...q.race.known.stung.values()].reduce((m, n) => m + n, 0) <= q.passed), `${stung.reduce((m, [, n]) => m + n, 0)} of ${a.reduce((m, q) => m + q.passed, 0)} passes`);
+  check('a pass is for the bend it was made into', bendOf(slow[0].s0 - 60) === slow[0] && bendOf(slow[0].s0 + 1) === slow[0]);
+  /* one of them coming to a slow bend with the player close behind, forty
+   * times, with nothing known and with that bend known for it */
+  const R = ring();
+  const at = slow.find((c) => c.s1 - c.s0 > 20) || slow[0];
+  const doors = (n) => {
+    const known = nothingKnown();
+    known.stung.set(at.s0, n);
+    let shut = 0;
+    let said = '';
+    for (let k = 1; k <= 40; k += 1) {
+      const race = new Race({
+        laps: 9, level: 5, bots: 1, shuffle: 4, seed: k, goIn: 0.05, player: { car: 'shiden', slot: 1 }, known,
+      });
+      const c = race.cars.find((q) => q.bot);
+      const v = 40;
+      const s = at.s0 - 60 - v * 1.6;
+      const d = (u) => R.lineD[Math.floor((((u % R.length) + R.length) % R.length) / R.step) % R.n];
+      race.step(0.1);
+      race.placeCar(c, s, d(s), v);
+      race.placeCar(race.player, s - 13, d(s - 13), v + 0.5);
+      for (let q = 0; q < 30; q += 1) {
+        race.step(1 / 60);
+      }
+      shut += c.bot.tally.covers;
+      said = said || rememberedBy(c);
+    }
+    return { shut, said };
+  };
+  const [none, once, twice] = [0, 1, 2].map(doors);
+  check('and a bend it has been done at twice is a door that is shut', once.shut === none.shut && twice.shut >= none.shut + 12 && !once.said && /knows your move here/.test(twice.said), `${none.shut}, ${once.shut} and ${twice.shut} times in 40`);
   const all = nothingKnown();
-  slow.forEach((c) => all.stung.set(c.s0, 2));
-  const b = [1, 2, 3].map((k) => run(k, all, 100));
-  const doors = b.reduce((n, q) => n + q.doors, 0);
-  check('and once it has been done twice the next one shuts that door', doors > 0 && a[0].doors <= b[0].doors && b.some((q) => /knows your move here/.test(q.said)), `${doors} times in three races`);
-  check('what is known goes on into the next race', b[0].race.known === all && new Race({ laps: 3, bots: 2, seed: 1, known: all }).cars[0].bot.known === all);
+  check('what is known goes on into the next race', new Race({ laps: 3, bots: 2, seed: 1, known: all }).cars[0].bot.known === all);
 }
 
 async function plans() {

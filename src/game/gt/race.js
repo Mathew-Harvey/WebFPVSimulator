@@ -1117,9 +1117,10 @@ export class Race {
       const c = list[i];
       if (c.place && c.place !== i + 1 && this.phase === 'race' && !c.done) {
         this.say('place', c, { from: c.place, to: i + 1 });
-        /* and where the player does that is noted (./driver.js) */
+        /* and where the player does that is noted (./driver.js), though not
+         * among friends, where it would be one of them that is watched */
         const q = c.player && c.place > i + 1 ? list[i + 1] : null;
-        if (q && q.bot && q.on && c.lap > 0 && Math.abs(c.dist - q.dist) < 15) {
+        if (q && q.bot && q.on && c.lap > 0 && Math.abs(c.dist - q.dist) < 15 && !this.cars.some((e) => e.guest)) {
           q.stirred = this.clock + STIRS;
           const at = bendOf(q.s);
           if (at) {

@@ -126,7 +126,8 @@ async function monkey(map) {
     const from = Date.now();
     await ev("const u = window.__ui; if (u.screen === 'paused') { u.act('resume'); } const b = document.querySelector('.gs.is-setup .gs-go'); if (b) { b.click(); } return 1;");
     await sleep(1500);
-    const at = await ev(RUN_OUT(map));
+    /* (with a page still over it there is nobody in the car yet) */
+    const at = await ev(RUN_OUT(map)).catch(() => 'nowhere');
     const fault = await ev("const r = window.__ride(); try { for (let i = 0; r && r.state === 'done' && i < 400; i += 1) { r.frame(1000 / 60, { roll: 0, pitch: 0, yaw: 0, throttle: 0 }, false); if (i % 100 === 0) { await new Promise((k) => setTimeout(k, 0)); } } } catch (e) { window.__frameFault = window.__frameFault || e; return e.message; } return '';");
     ends += at === 'done' ? 1 : 0;
     did.push(`(run to ${at}${fault ? `, ${fault}` : ''})`);

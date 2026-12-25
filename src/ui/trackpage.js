@@ -763,13 +763,13 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     const joinIt = () => {
       const v = code.value.trim();
       if (/^[A-Za-z0-9-]{4,7}$/.test(v)) {
-        done({ how: 'join', code: v, track: '', map: '', wheels: '', part: -1 });
+        done({ how: 'join', code: v, track: now().id, map: '', wheels: '', part: -1 });
         return;
       }
       /* A pad has no keys to type a code with: none typed is the rooms' own
        * page for one, which has a keyboard a pad can work. */
       if (!v && ui.lastInput === 'pad') {
-        done({ how: 'join', code: '', track: '', map: '', wheels: '', part: -1 });
+        done({ how: 'join', code: '', track: now().id, map: '', wheels: '', part: -1 });
         return;
       }
       code.classList.toggle('is-bad', Boolean(v));

@@ -84652,3 +84652,9 @@ What was wrong, in kind: a sentence naming a button by another word than the but
 The catalogue has 136 ids written twice in every language; the second wins. Each change is on the one that wins.
 
 lint:i18n passes. Not looked at on screen yet. Steam only, so nothing on the web and nothing for latency.
+
+## 2026-12-25 02:30Z: Back from a track page's Join is the track page again (menus)
+
+The one thing left on the menus list from the night. A friend's code typed on a game's track page opened the rooms' own pages, and backing out of them landed on Mini games, not the track page it was typed on. joinCode now takes the way back with it: a Back (Escape or a pad's B, or Cancel on the spinner) that leaves no sheet puts the track page up again, on the same card. Fly solo, Back to rooms and getting into a room are as before.
+
+Checked: minigames-check --only=tracks, new block, passes; on the code as it was, its first Back check fails. lint:i18n and lint:preload pass; lint:shell has the same 7 lines as the release head. A menu path only: no latency effect.

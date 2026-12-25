@@ -508,6 +508,17 @@ export const HANDS = {
 const WAIT = [0.2, 0.1, 0];
 const FROM = [12, 28, 1e9];
 const OVER = 24;
+/* And once nobody is to be seen behind at all, somebody who hit a wall or was
+ * lost for a bend: they stroll down the straights till there is, all but a
+ * Legend. A hundred metres up there is no rope for anybody to see, only a
+ * battle that was over at the first mistake. The bends they drive as ever, and
+ * come to them at pace, or whoever fell back took their marks with them. m,
+ * over how much more, how much of the pace is given up, and how long before a
+ * bend it is all back, s. */
+const ALONE = 50;
+const FURTHER = 40;
+const STROLL = [0.55, 0.5, 0];
+const AGAIN = 2.4;
 
 /* Behind another car: how far ahead it looks at what it is gaining, seconds,
  * how hard it gives way, and how much faster than on its own it drives, near
@@ -547,12 +558,27 @@ export class DriftBot {
    */
   waitFor(gap, skill) {
     const to = WAIT[skill] * clamp((gap - FROM[skill]) / OVER, 0, 1);
+    this.stroll += clamp(STROLL[skill] * clamp((gap - ALONE) / FURTHER, 0, 1) - this.stroll, -0.002, 0.001);
     this.wait += clamp(to - this.wait, -0.0004, 0.0004);
+  }
+
+  /* Nothing to slide through from here on for as long as AGAIN. */
+  open(i0, v) {
+    const { C, plan } = this;
+    const far = Math.round((Math.max(v, 12) * AGAIN) / C.ds);
+    for (let k = 0; k <= far; k += 3) {
+      const w = plan.want[C.wrap(i0 + k)];
+      if (w > 0.1 || w < -0.1) {
+        return false;
+      }
+    }
+    return true;
   }
 
   reset() {
     this.t = 0;
     this.wait = 0;
+    this.stroll = 0;
     this.on.i = -1;
     this.throwT = 0;
     this.lat = 0;
@@ -614,6 +640,9 @@ export class DriftBot {
       pace *= 1 - (1 - car.spec.poise) * (S.pace > 0.9 ? 1 : (S.pace > 0.85 ? 0.5 : 0));
     }
     pace *= 1 - this.wait;
+    if (this.stroll > 0.01 && this.open(i0, v)) {
+      pace *= 1 - this.stroll;
+    }
     /* 1 with a car close ahead and too near it: no gas for the line's sake */
     let shy = 0;
     let d = plan.place[i0] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander + this.aside;

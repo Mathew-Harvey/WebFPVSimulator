@@ -87451,3 +87451,25 @@ Latency: looking for places costs a millisecond a frame on the set up page and a
 somebody runs, their own draw is made up for by the crowd, who only cheer and do not clap meanwhile: 118 draws before and
 118 with a runner on Low at Mont Renard, 230 and 229 on Medium at Timber Hollow, triangles within half a hundredth either
 way. Counted, not timed on a card. New checks: a line a track in `check:downhill`, two in `minigames-check --only=rideday`.
+
+## 2026-12-25, bikes: Christmas Day round 23, the podium
+
+**Winning a race day was a line of text.** Whoever ends one in the first three is seen on the steps now
+(`src/maps/downhill/podium.js`): across the run out just past the arch, the three of them astride their bikes with both
+feet down, the winner's arm up and the others' going up in turn, paper in the air and the crowd behind, for fifteen
+seconds, and then the film of the run goes on. Each has their own number: 3, 8, 14, 5 and 11 for the five who are filmed,
+also when they come down as the last two, and 1 for a player who wins. Nothing solid and never there in a run.
+
+**Both feet on the ground.** A rider who stood still stood on two wheels with their feet on the pedals. `park` in
+`rig.js` puts both feet beside the bike and the hips in front of the saddle; the set up page has it too, and the gate does
+not, where they are ready to go.
+
+Also: on a small phone held sideways the first two rows of times on the results were under the feedback button. They
+start below it.
+
+What went wrong: the steps' own flag in bikes.js had the name of a function there already; caught by the syntax check.
+`check:film` failed on round 22's tree while three browsers shared the machine, and passed by itself with nothing changed.
+
+Latency: none in a run and none on the input path. On the results page, for fifteen seconds after a race day ended in the
+first three: two more bikes and the steps, and a picture of half the usual size for each number, made then. One number of
+the rig more to blend a rider by, nought in a run. Three lines more in `minigames-check --only=rideday`.

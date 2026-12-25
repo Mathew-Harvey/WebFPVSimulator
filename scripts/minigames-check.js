@@ -1504,11 +1504,22 @@ async function sceneRideDay() {
     const last = await ev(`${R} const D = r.result.day; const all = [...D.F.down, ...D.F.coming]; const own = 1 + all.filter((q) => q.ms < r.result.ms).length; return [own, D.kept.best, document.querySelector('.ride-done .gs-badge').textContent, document.querySelector('.ride-done .is-day').textContent, Math.round(document.querySelector('.ride-done').getBoundingClientRect().height)];`);
     check('and the page says how it ended', last[0] === last[1] && last[2] === `Place ${last[0]}` && /wins race day\. You were \d+\.\d\d s behind\./.test(last[3]), JSON.stringify(last));
     check('no taller at the end than at the start, and nothing off a phone', Math.abs(last[4] - tall) <= 2 && await out() === '0', `${tall} and ${last[4]}, ${await out()}`);
+    /* THE STEPS: whoever ends it in the first three stands on them, and a
+     * run after that has nothing of it left on the hill */
+    const steps = await ev(`${R} const all = [...r.result.day.F.down].sort((a, b) => a.ms - b.ms).slice(0, 2).map((q) => ({ name: q.name })); all.splice(1, 0, { name: '', you: true });
+      const ok = r.stepUp(all); await new Promise((q) => setTimeout(q, 1200)); const on = r.bikes.bikes.filter((q) => q.mesh.visible); const at = r.steps ? r.steps.at : [];
+      const stands = on.map((b) => Math.min(...at.map((q) => Math.hypot(q.x - b.x, q.y - b.y, q.z - b.z)))); let made = 0; let top = r.bikes.bikes[0].mesh; while (top.parent) top = top.parent; top.traverse((o) => { made += o.name === 'podium' ? 1 : 0; });
+      const own = r.bikes.bikes[r.k]; return [ok, on.length, Math.max(...stands).toFixed(3), made, own.springs.park, Math.abs(own.y - at[1].y) < 0.001, new Set(on.map((b) => b.mesh.material.uuid)).size];`);
+    check('the first three stand on the steps, each on their own with their own number, the rider second', steps[0] && steps[1] === 3 && steps[2] < 0.01 && steps[3] === 1 && steps[4] === 1 && steps[5] && steps[6] === 3, JSON.stringify(steps));
     check('Race again is another day', await ev(`${R} window.__F = r.day.F; return 1;`) === 1 && await press('Race again') && await ev(`${R} return r.state !== 'done' && r.hud.panel.hidden && r.day.F !== window.__F;`));
+    const bare = await ev(`${R} let made = 0; let top = r.bikes.bikes[0].mesh; while (top.parent) top = top.parent; top.traverse((o) => { made += o.name === 'podium' ? 1 : 0; }); return [made, r.bikes.bikes.filter((q) => q.mesh.visible).length, r.bikes.springsOf(r.k).park, r.steps];`);
+    check('with the steps gone and one rider on the hill', bare[0] === 0 && bare[1] === 1 && bare[2] === 0 && bare[3] === null, JSON.stringify(bare));
     await down(true);
     await until(`${R} return !r.hud.panel.hidden && Boolean(r.result.day.kept);`, 30000);
     const won = await ev("return [document.querySelector('.ride-done .gs-badge').textContent, document.querySelector('.ride-done .is-day').textContent, localStorage.getItem('webfpv.downhill.raceday.v1')];");
     check('quicker than all of them wins it', won[0] === 'You win!' && /^You win race day, \d+\.\d\d s clear of .+\. Number 1 is yours\.$/.test(won[1]) && /"won":1/.test(won[2]), JSON.stringify(won));
+    const first3 = await ev(`${R} const b = r.bikes.bikes[r.k]; return [Boolean(r.steps), r.steps && Math.abs(b.y - r.steps.at[0].y) < 0.001 && Math.abs(b.x - r.steps.at[0].x) < 0.001];`);
+    check('and the winner is on the top step', first3[0] && first3[1], JSON.stringify(first3));
     check('which fits as well', await out() === '0', await out());
     await ev(`${R} r.setUp(); return 1;`);
     const one = await ev(`${R} return [r.day, r.goal(), r.pose.cheer];`);

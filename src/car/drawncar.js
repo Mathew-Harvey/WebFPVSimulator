@@ -232,11 +232,18 @@ function shapesOf(B, cabin) {
  * tones with a drawn edge, like the rest of it.
  */
 const BEAM_BACK = -7;
-const BEAM_FRONT = 25;
+const BEAM_FRONT = 22;
+/* the sheet's halves at each end, m: it opens as they do, and is no more to
+ * fill than a straight one was */
+const BEAM_WIDE = [2.2, 7];
 function beams(B, night, brake) {
   const g = new THREE.PlaneGeometry(BEAM_FRONT - BEAM_BACK, 9);
   g.rotateX(-Math.PI / 2);
   g.translate((BEAM_FRONT + BEAM_BACK) / 2, 0.034, 0);
+  const q = g.attributes.position;
+  for (let i = 0; i < q.count; i += 1) {
+    q.setZ(i, Math.sign(q.getZ(i)) * BEAM_WIDE[q.getX(i) > 0 ? 1 : 0]);
+  }
   const m = new THREE.ShaderMaterial({
     uniforms: {
       uNose: { value: B.nose }, uTail: { value: B.tail }, uNight: { value: night }, uBrake: brake,
@@ -257,12 +264,14 @@ function beams(B, night, brake) {
         float d = vAt.x - uNose + 0.5;
         float lit = 0.0;
         if ( d > 0.0 ) {
-          float w = 0.55 + 0.2 * d;
+          /* it opens out ahead, and is gone before it has an end: one that was
+           * hardly wider than the car, with a round end to it, stood up behind
+           * the roof like a halo for whoever sat behind (the dock, at dusk) */
+          float w = 0.6 + 0.27 * d;
           float e = min( abs( vAt.y - 0.56 - 0.045 * d ), abs( vAt.y + 0.56 + 0.045 * d ) ) / w;
-          float far = d / 22.0;
-          float r = e * e + far * far;
-          lit = 0.55 * ( 1.0 - smoothstep( 0.86, 0.96, r ) ) + 0.45 * ( 1.0 - smoothstep( 0.3, 0.38, r ) );
-          lit *= smoothstep( 0.0, 0.9, d ) * ( 1.0 - 0.55 * far );
+          float far = d / 19.0;
+          lit = 0.6 * ( 1.0 - smoothstep( 0.88, 1.0, e ) ) + 0.4 * ( 1.0 - smoothstep( 0.5, 0.6, e ) );
+          lit *= smoothstep( 0.0, 0.9, d ) * ( 1.0 - smoothstep( 0.25, 1.0, far ) );
         }
         float b = uTail - vAt.x + 0.4;
         float q = length( vec2( b / ( 2.4 + 2.2 * uBrake ), vAt.y / 2.1 ) );

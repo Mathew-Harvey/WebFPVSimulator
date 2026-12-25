@@ -5472,6 +5472,13 @@ async function sceneDrive() {
     check('close behind them is a tandem, and says so', await page.until(`${R}.mate && ${R}.mate.name === 'Kite Runner' && ${R}.hud.vs.hidden === false && ${R}.lead.gap < 9 && Math.abs(${R}.lead.slip) > 0.3`, 20000).then(() => true, () => false), await page.evaluate(`JSON.stringify([${R}.lead, ${R}.hud.vs.innerText])`));
     check('off the room\'s own chip', await page.evaluate("(() => { const a = document.querySelector('.dr-vs').getBoundingClientRect(); const b = document.querySelector('#tg .roomchip').getBoundingClientRect(); return a.top >= b.bottom || a.right <= b.left; })()"));
     await shot('tandem');
+    /* a horn each way, in the numbers a room passes on already (smokes.js) */
+    const blown = `${G}[0].honks`;
+    const before = await page.evaluate(blown);
+    kite.s.link.raceSend({ t: 'drMark', marks: [71 + 200, 64, 400], kit: theirs });
+    check('a friend\'s horn is heard, once, and their smoke is the colour it was', await page.until(`${blown} === ${before} + 1 && ${R}.honkBy === ${G}[0].id && ${G}[0].dye.b > ${G}[0].dye.g`, 10000).then(() => true, () => false), await page.evaluate(`JSON.stringify([${blown}, ${R}.honkBy, ${R}.honkMs])`));
+    await page.tap('KeyH');
+    check('and they hear the page\'s', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.marks.join() === '0,1'), 10000), JSON.stringify(kite.heard.filter((x) => x.name === 'drMark').map((x) => x.data.marks)));
     hands = 'drive';
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.tap('KeyF');
@@ -5505,7 +5512,7 @@ async function sceneDrive() {
     const board = () => page.evaluate("[...document.querySelectorAll('.dr-room > div')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()).join(' / ')");
     const total = await page.evaluate(`${R}.result.v.total`);
     check('the verdict has everybody in the room, the friend on their quad too', await page.until("document.querySelectorAll('.dr-room > div').length === 2", 5000).then(() => true, () => false), await board());
-    check('and the friend is told what this run came to, and that it had help', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.marks.join() === [total, total, 50].join()), 9000), `${total}`);
+    check('and the friend is told what this run came to, and that it had help', await until(() => kite.heard.some((x) => x.name === 'drMark' && [total, total + 200].includes(x.data.marks[0]) && x.data.marks.slice(1).join() === [total, 50].join()), 9000), `${total}`);
     kite.s.link.raceSend({ t: 'drMark', marks: [93, 93, 0], kit: theirs });
     check('a friend\'s better run goes to the top as it comes in', await page.until("/Kite Runner/.test(document.querySelector('.dr-room > div').innerText) && /93/.test(document.querySelector('.dr-room > div').innerText)", 5000).then(() => true, () => false), await board());
     await shot('verdict');

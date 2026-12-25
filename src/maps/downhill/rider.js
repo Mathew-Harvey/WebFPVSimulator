@@ -44,7 +44,7 @@ import {
 } from './rig.js';
 import { FRONT_X, REAR_X, WHEEL_R } from './shocks.js';
 import { Mesh, SHINE, mix3 } from './mesh.js';
-import { ART, kitPicture } from './kitart.js';
+import { ART, kitPicture, renumber } from './kitart.js';
 
 export { FRONT_X, REAR_X, WHEEL_R };
 
@@ -708,6 +708,7 @@ export class RiderKit {
     this.shape = this.mesh.bake();
     this.triangles = this.mesh.triangles;
     this.picture = kitPicture({ low, number });
+    this.number = number;
     this.colours = new Map();
     this.made = [this.shape];
     this.bones = [];
@@ -715,6 +716,14 @@ export class RiderKit {
       sky, under, sun, dust, wet, low,
     });
     this.shadow = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  }
+
+  /* The race number on every kit of it: 27, or a winner's 1. */
+  wear(number) {
+    if (number !== this.number) {
+      this.number = number;
+      renumber(this.picture, number);
+    }
   }
 
   /* The two sets of colours of a livery, kept once made. */

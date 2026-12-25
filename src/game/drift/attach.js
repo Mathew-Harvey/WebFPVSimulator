@@ -31,6 +31,7 @@ import { DRIFT_KITS, kitCar } from '../../car/cars-drift.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { Flypast, PassingCar } from '../../car/passing.js';
 import { CarFx, rubber, smokeIn } from '../../car/fx.js';
+import { veilInk } from '../../car/veil.js';
 import { feel } from './crashes.js';
 import { isDriftCar, driftRoadOf } from './course.js';
 import { dyeOf, toldOf } from './smokes.js';
@@ -154,7 +155,7 @@ class Guests {
       const mine = kit >= 0 ? kit : (n * 5 + 5) % DRIFT_KITS;
       const car = this.build(mine);
       g = {
-        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, still: 0, clear: false, moved: true, felt: null, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 }, said: undefined, smoke: 0, dye: null,
+        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, still: 0, clear: false, moved: true, felt: null, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 }, said: undefined, smoke: 0, dye: null, horn: 0, honks: 0,
       };
       this.list.push(g);
     }
@@ -166,8 +167,14 @@ class Guests {
       g.body = g.car.body;
     }
     if (g.said !== pose.said) {
+      const { smoke, horn } = toldOf(pose.said);
+      /* what somebody's was when they came in was pressed for others */
+      if (g.id === id && g.said && horn && horn !== g.horn) {
+        g.honks += 1;
+      }
       g.said = pose.said;
-      g.smoke = toldOf(pose.said).smoke;
+      g.smoke = smoke;
+      g.horn = horn;
     }
     g.dye = dyeOf(g.smoke, now);
     const fresh = g.id !== id || !g.on;
@@ -480,7 +487,13 @@ export function attachDrive(map, { traffic, look, carSet, doc, quality, low = nu
     self: {
       on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0,
     },
-    fxFor: (most) => smokeFor(look, most, true),
+    /* (the map's ink drew a hard line round every puff of the driver's own, and
+     * round what was seen through them: a heap of soap bubbles) */
+    fxFor: (most) => {
+      const fx = smokeFor(look, most, true);
+      veilInk(map.post, fx);
+      return fx;
+    },
     /* whether b can be seen from a, both [x, y, z] */
     clear: (a, b) => !K || !K.segmentCrossesAny(a[0], a[1], a[2], b[0], b[1], b[2]),
     guest: (id, pose, handle, now, kit) => guests.put(id, pose, handle, now, fxOf, kit),

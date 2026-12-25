@@ -44,6 +44,15 @@ const LINES = {
   again: 'It worked last time. Watch.',
 };
 
+/* and before that, to somebody who only ever drives alone: from whichever of
+ * them has not been beaten yet, and from all three to whoever has done that */
+export const CALLS = [
+  'I saw that. Race me?',
+  'Tidy. Now do it with me on your door.',
+  'You beat the other two. I am still here.',
+  'All three of us, one after the other. Tonight?',
+];
+
 export class Rivalry {
   constructor(kept) {
     /* by skill: won and lost, how many of the same in a row (yours above
@@ -78,6 +87,16 @@ export class Rivalry {
     }
     const was = now ?? (q.manner >= 0 ? q.manner : Math.floor(dice() * many));
     return (was + 1 + Math.floor(dice() * (many - 1))) % many;
+  }
+
+  /* Who has something to say about a run driven alone, null for nobody:
+   * `cups` how the cup of this road was won, nought for not yet. */
+  calls(cups = 0) {
+    const k = [0, 1, 2].find((n) => !this.of(n).won);
+    if (k === undefined) {
+      return cups ? null : { skill: 0, by: 2, cup: true, says: CALLS[3] };
+    }
+    return { skill: k, by: k, cup: false, says: CALLS[k] };
   }
 
   greets(skill) {

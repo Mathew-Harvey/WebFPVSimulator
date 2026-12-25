@@ -535,6 +535,8 @@ export class Drive {
     this.sound = null;
     this.horn = new Horn();
     this.answered = false;
+    this.honkMs = 0;
+    this.honkBy = -1;
     /* a cup's next rival, and cars to be let go (sendOff) */
     this.next = null;
     this.gone = [];
@@ -767,7 +769,7 @@ export class Drive {
       const {
         best, last, part, aided,
       } = this.tonight;
-      this.env.tellMarks(saidOf(best, last, part, aided, this.toldSmoke || 0), this.toldKit);
+      this.env.tellMarks(saidOf(best, last, part, aided, this.toldSmoke || 0, this.honked || 0), this.toldKit);
     }
   }
 
@@ -958,8 +960,9 @@ export class Drive {
    * made then: made at the press it was a late frame, just as they are met. */
   coming() {
     const { prefs, next } = this;
-    const skill = prefs.mode === 'cup' && prefs.cup && this.them ? prefs.cup.at : -1;
-    if (skill < 0 || skill === this.them.skill || (next && next.skill === skill && next.mine === prefs.car)) {
+    const call = this.mode === 'run' && this.result ? this.result.call : null;
+    const skill = call ? call.skill : (prefs.mode === 'cup' && prefs.cup && this.them ? prefs.cup.at : -1);
+    if (skill < 0 || (this.them && skill === this.them.skill) || (next && next.skill === skill && next.mine === prefs.car)) {
       return;
     }
     this.sendOff(true);
@@ -1655,7 +1658,8 @@ export class Drive {
     this.score = [null, null];
     /* another battle, another way of driving it: never the one before, but for
      * a rival it has just worked for (./rivalry.js) */
-    this.manner = this.rivalry.manner(this.skill, MANNERS.length, this.manner);
+    this.manner = this.caller ?? this.rivalry.manner(this.skill, MANNERS.length, this.manner);
+    this.caller = null;
     this.grid(together);
   }
 
@@ -2367,10 +2371,15 @@ export class Drive {
         ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.door > 0.5 ? [['On the door', `${v.door.toFixed(1)} s`]] : []), ...(v.fine ? [['Faults', `-${mark(v.fine)}`]] : []),
       ]));
       const next = nextGrade(v.total);
-      if (next && v.total > 8) {
+      const call = this.called(v, pb);
+      if (next && v.total > 8 && !call) {
         line(trf('{0} more for grade {1}.', mark(next.more), next.grade));
       }
-      line(this.advice(v));
+      const told = make('p', 'gs-line is-told', this.advice(v));
+      left.append(told);
+      if (call) {
+        left.append(call);
+      }
       right.append(three);
       const got = this.bends(v);
       if (got) {
@@ -2502,6 +2511,43 @@ export class Drive {
         host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: this.result.aided ? 'assist' : 'manual', best: { points: Math.round(this.best.total * 10), crashes: 0 }, run: Math.round(this.result.v.total * 10), fmt: (n) => mark(n / 10), own: 'Verdict',
       });
     }
+  }
+
+  /*
+   * CALLED OUT. A battle, the cup and everything won in them were behind an
+   * arrow of one row of the set up page, and whoever only pressed Drive never
+   * met anybody. So after a run worth something one of them has been watching,
+   * sounds their horn and says so, and this is the way to them. After the
+   * first, a best, and one run in three: they ask, and do not go on about it.
+   */
+  called(v, best) {
+    const R = this.result;
+    if (R.call === undefined) {
+      this.runs = (this.runs || 0) + 1;
+      const may = this.mode === 'run' && v.total > 8 && !R.late && !this.friends() && !this.dh.freeOnly && window.innerHeight >= 480;
+      R.call = may && (best || this.runs % 3 === 1) ? this.rivalry.calls(this.cups) : null;
+      if (R.call) {
+        R.call.manner = this.rivalry.manner(R.call.by, MANNERS.length, this.manner);
+      }
+    }
+    const { call } = R;
+    if (!call) {
+      return null;
+    }
+    const manner = MANNERS[call.manner];
+    const b = make('button', 'dr-call');
+    b.type = 'button';
+    b.innerHTML = helmet(manner.hat);
+    b.append(make('q', '', call.says), make('b', '', call.cup ? 'Cup' : `Take on ${SKILLS[call.skill].name}`));
+    b.addEventListener('animationstart', () => this.horn.call(this.sound, manner.id), { once: true });
+    b.addEventListener('click', () => {
+      this.prefs.mode = call.cup ? 'cup' : 'battle';
+      this.prefs.skill = call.cup ? this.prefs.skill : call.skill;
+      write(PREFS, this.prefs);
+      this.caller = call.cup ? null : call.manner;
+      this.press();
+    });
+    return b;
   }
 
   /* The run as a page of manga, to keep, beside the film of it. */
@@ -4339,6 +4385,29 @@ export class Drive {
     }
     this.bulbs.pop(3);
     this.stands.roar(false);
+    if (this.friends()) {
+      this.honked = ((this.honked || 0) % 4) + 1;
+      this.tellRoom();
+      /* and once more: a room takes only so many words a second, and the one
+       * just before this may have been the last of them */
+      this.tellMs = 500;
+    }
+  }
+
+  /* A friend's horn, and for a moment who it was. */
+  tooted(ms, quiet) {
+    this.honkMs -= ms;
+    for (const g of this.dh.guests.list) {
+      if (g.honks !== g.heard) {
+        const had = g.heard !== undefined;
+        g.heard = g.honks;
+        if (had && g.on && !quiet) {
+          this.horn.friend(this.sound, g.id, Math.hypot(g.x - this.me.car.x, g.z - this.me.car.z));
+          this.honkMs = 1100;
+          this.honkBy = g.id;
+        }
+      }
+    }
   }
 
   /* The people beside the road let go: those who saw it, and at the end of a
@@ -4351,6 +4420,7 @@ export class Drive {
   }
 
   noise(ms, quiet) {
+    this.tooted(ms, quiet);
     if (!quiet) {
       this.answered = this.horn.frame(ms, this.pair ? this.apart || 0 : Infinity, this.pair ? MANNERS[this.manner].id : '');
     }
@@ -4430,6 +4500,7 @@ export class Drive {
       }
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
       H.text('vsLine', H.vsLine, `${Math.round(this.lead.gap)} m ahead`);
+      H.says(this.honkMs > 0 && this.honkBy === this.mate.id ? HONK : '');
     } else if (this.mateMs > 0) {
       this.mateMs -= ms;
       H.vs.hidden = this.mateMs <= 0;

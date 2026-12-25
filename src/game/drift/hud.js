@@ -122,6 +122,13 @@ const CSS = `${MIRROR_CSS}${MEET_CSS}
 .dr-said { display: flex; align-items: center; gap: 16px; margin: 8px 0 4px; } .dr-said svg { flex: none; width: 58px; height: 54px; overflow: visible; transform: rotate(-5deg); }
 .dr-said q { quotes: none; position: relative; flex: 1; padding: 9px 13px 10px; background: #fff; border: 4px solid var(--i); border-radius: 16px 14px 18px 13px; font: 900 italic 15px/1.3 var(--ui-font); }
 .dr-said q::before, .dr-said q::after { content: ''; position: absolute; left: 100%; top: 50%; border: solid transparent; border-width: 9px 0 9px 15px; margin-top: -10px; border-left-color: var(--i); } .dr-said q::after { border-width: 5px 0 5px 9px; margin: -6px 0 0 -2px; border-left-color: #fff; }
+.gs.dr-panel .dr-call { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; margin: 12px 0 6px; padding: 7px 10px 7px 12px; text-align: left; color: var(--i); background: #fff; border: 4px solid var(--i); border-radius: 17px 13px 18px 12px; box-shadow: 4px 4px 0 var(--i); transform: rotate(-1deg); cursor: pointer; animation: dr-call .34s 1.1s cubic-bezier(.3,1.5,.5,1) both; }
+.dr-call svg { flex: none; width: 46px; height: 43px; overflow: visible; transform: rotate(-5deg); } .dr-call q { quotes: none; flex: 1; min-width: 0; font: 900 italic 15px/1.25 var(--ui-font); text-wrap: balance; }
+.dr-call b { flex: none; max-width: 42%; padding: 6px 10px; background: var(--amber); border: 3px solid var(--i); font: 900 italic 14px/1.15 var(--ui-font); text-align: center; }
+/* where there is no room for both, what to do better waits for a run nobody saw */
+@media (max-height: 860px) { .gs-line.is-told:has(+ .dr-call) { display: none; } }
+@media (max-width: 480px) { .gs.dr-panel .dr-call { gap: 8px; padding: 6px 8px; } .dr-call svg { width: 36px; height: 34px; } .dr-call q { font-size: 14px; } .dr-call b { max-width: 34%; padding: 5px 6px; font-size: 13px; } }
+@keyframes dr-call { 0% { transform: rotate(-1deg) translateX(-112%); } 100% { transform: rotate(-1deg); } }
 .dr-wins { display: flex; gap: 8px; margin: 8px 0 2px; } .dr-wins span { padding: 4px 10px; border: 3px solid var(--i); background: #fff; font: 900 13px/1.3 var(--ui-font); opacity: .55; } .dr-wins .is-beat { background: var(--mint); opacity: 1; }
 .dr-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
 .dr-duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 12px; align-items: center; font: 900 15px/1.5 var(--ui-font); margin: 6px 0 4px; } .dr-duel > :nth-child(3n) { text-align: right; } .dr-duel b { font: 900 italic 40px/1 var(--ui-font); } .dr-duel em { font-style: normal; font-size: 12px; opacity: .75; }
@@ -184,7 +191,7 @@ const CSS = `${MIRROR_CSS}${MEET_CSS}
 /* the sticker itself, slapped on to the corner of the words */
 .gs.dr-panel .is-won { position: relative; } .dr-stuck { position: absolute; right: -56px; top: 50%; width: 66px; height: 66px; margin-top: -36px; transform: rotate(11deg); animation: gs-stamp .24s .95s cubic-bezier(.2, 1.6, .4, 1) backwards; } .dr-stuck svg { display: block; width: 100%; height: 100%; }
 @media (max-height: 480px), (max-width: 560px) { .dr-stuck { right: -43px; width: 50px; height: 50px; margin-top: -27px; } }
-@media (prefers-reduced-motion: reduce) { .dr-stuck { animation: none; } .dr-x.is-pop { animation: none; } .gs.dr-panel .is-won { animation: none; } .dr-flash.is-on { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dr-stuck, .gs.dr-panel .dr-call { animation: none; } .dr-x.is-pop { animation: none; } .gs.dr-panel .is-won { animation: none; } .dr-flash.is-on { transition: none; } }
 `;
 
 export const el = (tag, cls, text) => {

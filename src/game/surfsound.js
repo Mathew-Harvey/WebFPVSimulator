@@ -15,6 +15,11 @@
  * 330 kB, fetched when a wave is set up or a quad is on the sea's own map, and
  * never before. Till it is in, or if it never comes, there is a roar of noise.
  *
+ * AND WHOEVER ELSE IS OUT THERE (assets/surf/folk.mp3, by the same script): the
+ * ski that tows them in, which was seen and never heard, and for a good one the
+ * people in the channel, and the horns of their boats, from where they are and
+ * as late as sound is from there. 160 kB, for whoever surfs and not for a quad.
+ *
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -50,27 +55,36 @@ export const PIECES = {
   foam: [8.52, 5],
   under: [13.84, 7],
 };
+/* The one that goes round in the other file, then what is heard once of it. */
+export const SKI = [0.2, 2.8];
+const HORNS = [[3.2, 2.3], [5.58, 3.1], [8.76, 1.2]];
+const CHEERS = [[10.04, 3.4], [13.52, 3], [16.6, 3.4]];
 const BREAKS = [[21.04, 3.5], [24.62, 3.3], [28, 3.3], [31.38, 3], [34.46, 3], [37.54, 3.3]];
 
-/* The file, decoded once for the page's one clock, by another thread. */
-let kept = null;
-export function seaOf(ctx) {
-  if (!kept || kept.ctx !== ctx) {
-    const mine = { ctx, buf: null };
-    kept = mine;
-    mine.ready = fetch(FILE).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => ctx.decodeAudioData(b)).then((b) => {
-      mine.buf = b;
+/* A file, decoded once for the page's one clock, by another thread. */
+const FOLK = new URL('../../assets/surf/folk.mp3', import.meta.url).href;
+const kept = new Map();
+function fileOf(ctx, url) {
+  let mine = kept.get(url);
+  if (!mine || mine.ctx !== ctx) {
+    mine = { ctx, buf: null };
+    kept.set(url, mine);
+    const it = mine;
+    it.ready = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => ctx.decodeAudioData(b)).then((b) => {
+      it.buf = b;
       return b;
     }).catch(() => {
       /* asked for again by the next wave */
-      if (kept === mine) {
-        kept = null;
+      if (kept.get(url) === it) {
+        kept.delete(url);
       }
       return null;
     });
   }
-  return kept;
+  return mine;
 }
+export const seaOf = (ctx) => fileOf(ctx, FILE);
+export const folkOf = (ctx) => fileOf(ctx, FOLK);
 /* The whole sea, beside a quad and the other games: scripts/loud-check.js. */
 const LOUD = 0.8;
 /* and its parts, beside one another: as the recordings have them */
@@ -79,6 +93,10 @@ const CRASH = 0.98;
 const FOAM = 0.22;
 const DEEP = 0.46;
 const SPRAY = 1.6;
+/* the ski, the people and the boats */
+const TOW = 1.15;
+const CHEER = 1.6;
+const HORN = 0.95;
 
 /*
  * WHERE THE NOISE IS: the place on the line where the lip is landing this
@@ -364,6 +382,120 @@ export class SurfSound extends RideSound {
     };
   }
 
+  /*
+   * THE SKI: `near` (0 to 1) of it, `side`, and `pull`, how long ago the rope
+   * was let go of, s, less than nothing while it is held. It works hard with
+   * somebody on the rope, harder the nearer they are to being on the wave, and
+   * sings up when they let go of it. There only while it can be heard.
+   */
+  ski(near, side, pull, deep) {
+    if (near > 0.03 && !this.tow) {
+      const g = this.goes(this.folk, SKI, 1, 'lowpass', 2600, 0.4, this.out);
+      const pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+      if (pan) {
+        g.g.disconnect();
+        g.g.connect(pan);
+        pan.connect(this.out);
+      }
+      /* its own to put away: the rest go when the game does */
+      this.nodes.length -= 3;
+      this.tow = { ...g, pan };
+    }
+    const T = this.tow;
+    if (!T) {
+      return;
+    }
+    if (near <= 0.03) {
+      const t = this.ctx.currentTime;
+      T.g.gain.setTargetAtTime(0, t, 0.12);
+      T.n.stop(t + 0.7);
+      T.n.onended = () => {
+        for (const n of [T.n, T.f, T.g, T.pan]) {
+          if (n) {
+            n.disconnect();
+          }
+        }
+      };
+      this.tow = null;
+      return;
+    }
+    /* over the chop it comes out of the water and bites again */
+    const bite = 0.035 * Math.sin(this.age * 8.3) * Math.sin(this.age * 3.1);
+    const rev = pull < 0 ? 1.04 + 0.12 * clamp(1 + pull / 3, 0, 1) : 1.16 + 0.26 * clamp(pull / 0.5, 0, 1) - 0.2 * clamp((pull - 1) / 2, 0, 1);
+    this.to(T.n.playbackRate, rev + bite, 0.09);
+    this.to(T.f.frequency, (900 + 5200 * near) * (deep ? 0.08 : 1), 0.08);
+    this.to(T.g.gain, TOW * near * (deep ? 0.3 : 1), 0.1);
+    if (T.pan) {
+      this.to(T.pan.pan, 0.7 * side, 0.12);
+    }
+  }
+
+  /* One piece of the other file, once, `at` s from now. */
+  once(piece, level, rate, side, hz, at) {
+    const c = this.ctx;
+    const t = c.currentTime + at;
+    const n = c.createBufferSource();
+    n.buffer = this.folk;
+    n.playbackRate.value = rate;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = hz;
+    const g = c.createGain();
+    g.gain.value = level;
+    const pan = c.createStereoPanner ? c.createStereoPanner() : null;
+    n.connect(f);
+    f.connect(g);
+    if (pan) {
+      pan.pan.value = clamp(side, -1, 1);
+      g.connect(pan);
+      pan.connect(this.out);
+    } else {
+      g.connect(this.out);
+    }
+    n.start(t, piece[0], piece[1]);
+    n.onended = () => {
+      n.disconnect();
+      f.disconnect();
+      g.disconnect();
+      if (pan) {
+        pan.disconnect();
+      }
+    };
+  }
+
+  /*
+   * THEY SAW THAT: the people nearest, from where they are, and for a big one
+   * the boats, one after another as each gets a hand to its horn. Further off
+   * is duller and later, and never so far that it cannot be heard, for it is
+   * theirs who did it. No second cheer on top of the first. `far` is metres and
+   * `from` the side, -1 to 1.
+   */
+  cheer(big, far = 120, from = 0) {
+    if (!this.folk || !this.on || this.ctx.state !== 'running') {
+      super.cheer(big);
+      return;
+    }
+    const now = this.ctx.currentTime;
+    if (now < (this.cheered || 0)) {
+      return;
+    }
+    this.cheered = now + (big ? 2.6 : 2);
+    this.swell = Math.max(this.swell || 0, big ? 1.2 : 0.6);
+    const side = 0.8 * from;
+    const late = Math.min(0.7, far / 340);
+    const near = 1 / (1 + far / 260);
+    const hz = 1800 + 7000 * near;
+    const k = Math.floor(3 * hash(now));
+    this.once(CHEERS[k], CHEER * near * (big ? 1 : 0.6), 0.94 + 0.1 * hash(now + 1), side, hz, late + 0.12);
+    if (!big) {
+      return;
+    }
+    this.once(CHEERS[(k + 1) % 3], CHEER * near * 0.7, 1.05, side * 0.4 - 0.25, hz, late + 0.45);
+    const h = Math.floor(3 * hash(now + 2));
+    this.once(HORNS[h], HORN * near, 0.95 + 0.1 * hash(now + 3), side + 0.2, hz, late + 0.5);
+    this.once(HORNS[(h + 1) % 3], HORN * near * 0.8, 0.86, side - 0.35, hz, late + 1.15 + 0.5 * hash(now + 4));
+  }
+
   /* A level sent only when it has moved: a stopped audio clock keeps every
    * one it is sent. */
   to(p, v, tau) {
@@ -378,7 +510,8 @@ export class SurfSound extends RideSound {
   /*
    * Once a frame or less often. `r` is { v, near (0 to 1, how near the lip
    * that is landing is), side, behind, piece and hard (whereSea), high (the
-   * wave, metres), lean, tube, air, down, under (the ear is), crowd }.
+   * wave, metres), lean, tube, air, down, under (the ear is), crowd }, and
+   * from whoever surfs { folk, ski, skiSide and pull }.
    */
   frame(dtMs, r, quiet) {
     if (!this.on) {
@@ -386,6 +519,12 @@ export class SurfSound extends RideSound {
       if (!this.on) {
         return;
       }
+    }
+    if (r.folk && !this.asked) {
+      this.asked = true;
+      folkOf(this.ctx).ready.then((b) => {
+        this.folk = b;
+      });
     }
     if (this.ctx.state !== 'running') {
       return;
@@ -407,7 +546,8 @@ export class SurfSound extends RideSound {
     const wet = r.air || r.down ? 0 : 1;
     const u = Math.min(1, r.v / 22);
     const t = r.tube ? 1 : 0;
-    const loud = r.near * big * heave;
+    /* (and stands back a little while somebody cheers) */
+    const loud = r.near * big * heave * (this.ctx.currentTime < (this.cheered || 0) ? 0.66 : 1);
     if (this.sea) {
       /* (under the water at once, and up out of it as quick) */
       const k = deep || this.dived ? 0.03 : 0.12;
@@ -422,6 +562,9 @@ export class SurfSound extends RideSound {
     } else {
       this.to(this.stand.f.frequency, (300 + 900 * r.near) * Math.max(0.2, dull), 0.12);
       this.to(this.stand.g.gain, 0.1 + 0.9 * loud, 0.1);
+    }
+    if (this.folk) {
+      this.ski(r.ski, r.skiSide, r.pull, deep);
     }
     this.since += dtMs;
     if (r.piece !== this.last) {
@@ -457,6 +600,13 @@ export class SurfSound extends RideSound {
     if (this.under) {
       this.nodes.push(this.under.n, this.under.g);
       this.under = null;
+    }
+    if (this.tow) {
+      this.nodes.push(this.tow.n, this.tow.f, this.tow.g);
+      if (this.tow.pan) {
+        this.nodes.push(this.tow.pan);
+      }
+      this.tow = null;
     }
     super.dispose();
   }

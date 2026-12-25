@@ -37,7 +37,7 @@ export class PassingCar {
     this.sound = null;
     this.d = 0;
     this.h = {
-      rpm: 900, load: 0, v: 0, howl: 0, cut: 0, near: 0, side: 0, closing: 0,
+      rpm: 900, load: 0, v: 0, howl: 0, cut: 0, near: 0, side: 0, closing: 0, d: 0,
     };
   }
 
@@ -79,7 +79,8 @@ export class PassingCar {
     H.load = near.throttle;
     H.v = near.v;
     H.howl = near.slide > 0 ? 2 + 8 * near.slide : 0;
-    H.near = 1 / (1 + (near.d / HALF) ** 1.5);
+    H.d = near.d;
+    H.near = 1 / (1 + (near.d / HALF) ** 1.2);
     H.side = near.side || 0;
     this.sound.frame(dtMs, H, quiet || near.d > 220);
   }

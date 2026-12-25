@@ -265,6 +265,9 @@ const SINK_S = 1.1;
 const DRY = 0.9;
 /* and how far it goes up for that before it comes in closer instead, m. */
 const CLOSER = 1.4;
+/* and never nearer to them than this: with the last of a wave coming down on
+ * somebody at the top of it, closer and higher at once was in their ribs. */
+const ROOM = 3.7;
 
 /* A friend's lens, as src/game/ride.js has it. */
 const FILM_TILT = (25 * Math.PI) / 180;
@@ -292,6 +295,13 @@ const CATCH_UP = 0.5;
 const SLOW_PAGE = 0.07;
 /* A rival's best wave, between two of the player's: how long, s. */
 const RIVAL_S = 5;
+/* And one they came off: what there is before it and after it, s of the sea's
+ * own time, and the moment itself let run slowly, from a little before they go
+ * to where they have hit. */
+const FALL_FROM = 2.2;
+const FALL_TO = 1.7;
+const FALL_SLOW = 0.36;
+const slowly = (s) => 1 - (1 - FALL_SLOW) * clamp((s + 0.35) / 0.2, 0, 1) * clamp((0.95 - s) / 0.35, 0, 1);
 /* What the panel gives a run ahead of the white water for it to be a move worth
  * teaching: twice the plain wave's, which are the spots without a barrel. */
 const RUNS_PAY = 2;
@@ -369,11 +379,17 @@ function bestOf(take) {
         at = i;
       }
     }
+    const go = take.go - take.from + 0.6;
     if (!take.made) {
       /* or how they came off it */
-      at = rows.findIndex((v, i) => i % WIDE === 12 && v >= DOING.down) / WIDE;
+      at = Math.floor(rows.findIndex((v, i) => i % WIDE === 12 && v >= DOING.down) / WIDE);
+      if (at > 0) {
+        take.falls = at / HZ;
+        take.good = Math.max(go, take.falls - FALL_FROM);
+        return take.good;
+      }
     }
-    take.good = clamp(at / HZ - RIVAL_S + 1.6, take.go - take.from + 0.6, Math.max(take.go - take.from + 0.6, n / HZ - RIVAL_S - 0.2));
+    take.good = clamp(at / HZ - RIVAL_S + 1.6, go, Math.max(go, n / HZ - RIVAL_S - 0.2));
   }
   return take.good;
 }
@@ -968,7 +984,7 @@ export class Surf {
     if (this.sound) {
       this.sound.event('mark');
       if (v >= 6) {
-        this.sound.cheer(v >= 8);
+        this.cheers(v >= 8);
       }
     }
     const early = !fell && m.z < m.brk.zIn + 0.66 * (m.brk.zOut - m.brk.zIn);
@@ -1106,7 +1122,11 @@ export class Surf {
     H.heat.replaceChildren();
     const big = el('div', 'surf-mark');
     const word = el('span', '', R ? trf(R.take.made ? '{0}\'s best wave' : '{0} wipes out', R.name) : (table ? 'Heat so far' : (this.fell ? 'WIPEOUT' : markSays(v))));
-    big.append(el('b', '', mark(v)), word);
+    big.append(el('b', '', mark(v)));
+    /* nobody is told that they are about to come off */
+    if (!R || !R.falls || R.down) {
+      big.append(word);
+    }
     const right = el('div');
     if (table) {
       const rows = el('div', 'surf-rows');
@@ -1238,7 +1258,7 @@ export class Surf {
     this.startEdit();
     this.showPanel();
     if (this.sound && place === 1 && !this.shared) {
-      this.sound.cheer(true);
+      this.cheers(true);
     }
   }
 
@@ -1705,8 +1725,10 @@ export class Surf {
     this.follow(dt, this.ridden.take, this.k);
   }
 
-  /* One of the lineup's own rides on wave k, by the figure, from in front. */
-  follow(dt, take, k0) {
+  /* One of the lineup's own rides on wave k, by the figure, from in front.
+   * `fell` is how long ago they came off it, s, for one that is watched for
+   * that: from nearer, and low till they have hit the water. */
+  follow(dt, take, k0, fell) {
     const S = this.people.self;
     takeAt(take, this.at.brk, k0, this.t, S);
     S.k = k0;
@@ -1729,19 +1751,23 @@ export class Surf {
     /* and in at the mouth of it while they are in a barrel: from out there the
      * lip is between them and the lens */
     const o = 0.82 + this.at.brk.size.h * 0.014;
-    this.deep = dt > 0 && this.overMs > 0 ? this.deep + ((S.tube ? 1 : 0) - this.deep) * k : (S.tube ? 1 : 0);
-    cam[0] = this.off[0] + 11 + (S.x + 5.2 * o - this.off[0] - 11) * this.deep;
-    cam[1] = this.off[1] + 2.6 + (S.y + 0.2 * o - this.off[1] - 2.6) * this.deep;
-    cam[2] = S.z + (13 + (8.8 * o - 13) * this.deep) * this.at.brk.dir;
+    this.deep = dt > 0 && !cut ? this.deep + ((S.tube ? 1 : 0) - this.deep) * k : (S.tube ? 1 : 0);
+    const near = fell === undefined ? 1 : 0.62;
+    const out = 11 * near;
+    const up = 2.6 * near;
+    cam[0] = this.off[0] + out + (S.x + 5.2 * o - this.off[0] - out) * this.deep;
+    cam[1] = this.off[1] + up + (S.y + 0.2 * o - this.off[1] - up) * this.deep;
+    cam[2] = S.z + (13 * near + (8.8 * o - 13 * near) * this.deep) * this.at.brk.dir;
     /* and up over the white of it once they are under that */
-    this.sunk = dt > 0 && this.overMs > 0 ? this.sunk + ((S.state === DOING.down ? 1 : 0) - this.sunk) * Math.min(1, k * 2) : 0;
+    this.sunk = dt > 0 && !cut ? this.sunk + ((S.state === DOING.down && !(fell < 0.9) ? 1 : 0) - this.sunk) * Math.min(1, k * 2) : 0;
     cam[0] += 5 * this.sunk;
     cam[1] += (3 + 0.45 * this.at.brk.size.h) * this.sunk;
     cam[2] += 4 * this.sunk * this.at.brk.dir;
     this.dry(cam, S, false, cut ? -1 : dt);
     cam[3] = S.x;
     /* above the card that says who it is, where there is one */
-    cam[4] = S.y * 0.7 + this.off[1] * 0.3 + (this.state === 'rival' ? -1.8 : 1.4);
+    const w = fell > 0 ? 0.3 * Math.min(1, fell / 0.5) : 0;
+    cam[4] = S.y * (0.7 + w) + this.off[1] * (0.3 - w) + (this.state === 'rival' ? -1.8 : 1.4);
     cam[5] = S.z - this.at.brk.dir;
     this.fov = 48;
   }
@@ -2427,7 +2453,10 @@ export class Surf {
       k += 1;
     }
     const from = k * this.at.brk.period + take.from + bestOf(take);
-    this.rival = { take, k, who, on, name: who.name, mark: who.marks[on], end: from + RIVAL_S };
+    const falls = take.falls ? k * this.at.brk.period + take.from + take.falls : 0;
+    this.rival = {
+      take, k, who, on, name: who.name, mark: who.marks[on], falls, down: false, end: falls ? falls + FALL_TO : from + RIVAL_S,
+    };
     this.state = 'rival';
     this.overMs = 0;
     this.held = true;
@@ -2449,8 +2478,16 @@ export class Surf {
       this.nextWave();
       return;
     }
-    this.t += dt;
-    this.follow(dt, R.take, R.k);
+    this.t += dt * (R.falls ? slowly(this.t - R.falls) : 1);
+    if (R.falls && !R.down && this.t > R.falls) {
+      /* and it is said when it happens */
+      R.down = true;
+      this.showHeat(true);
+      if (this.sound) {
+        this.sound.event('wipe', 0.7);
+      }
+    }
+    this.follow(dt, R.take, R.k, R.falls ? this.t - R.falls : undefined);
   }
 
   /* The figure, a part of a step on from the model's last. */
@@ -2572,16 +2609,15 @@ export class Surf {
       /* on the last move of a wave there is nothing left for it to be worth */
       if (this.state === 'ride' && this.model.state !== 'out') {
         this.say(tr('In the flow!'), 1100, tr('Every move is worth more'));
-        if (this.sound) {
-          this.sound.cheer(true);
-        }
+        this.cheers(true);
         return;
       }
     }
     if (top && top.kind !== 'base' && plus >= 0.05) {
-      this.say(top.kind === 'tube' ? trf('{0}! {1} s', moveOf(top.name), top.secs.toFixed(1)) : trf('{0}!', moveOf(top.name)), 950, top.neat ? trf('{0}, clean landing', `+${plus.toFixed(1)}`) : (top.clean ? trf('{0}, clean exit', `+${plus.toFixed(1)}`) : `+${plus.toFixed(1)}`));
-      if (this.sound && plus > 1.4) {
-        this.sound.cheer(plus > 2.4);
+      this.say(top.kind === 'tube' ? trf('{0}! {1} s', moveOf(top.name), top.secs.toFixed(1)) : trf('{0}!', moveOf(top.name)), top.kind === 'tube' && top.secs > 2 ? 1500 : 950, top.neat ? trf('{0}, clean landing', `+${plus.toFixed(1)}`) : (top.clean ? trf('{0}, clean exit', `+${plus.toFixed(1)}`) : `+${plus.toFixed(1)}`));
+      /* a barrel come out of is cheered whatever it was worth */
+      if (plus > 1.4 || (top.kind === 'tube' && top.secs > 1)) {
+        this.cheers(plus > 2.4 || (top.kind === 'tube' && top.secs > 2.4));
       }
     }
   }
@@ -2627,6 +2663,36 @@ export class Surf {
     }
   }
 
+  /* Whoever is out there saw that: `big` has the boats sound off as well. It
+   * comes from the nearest of them, and is asked for only when there is one. */
+  cheers(big) {
+    if (!this.sound) {
+      return;
+    }
+    const cam = this.cam;
+    const ax = cam[3] - cam[0];
+    const az = cam[5] - cam[2];
+    const al = Math.hypot(ax, az) || 1;
+    let far = 400;
+    let from = 0;
+    const near = (x, z) => {
+      const d = Math.hypot(x - cam[0], z - cam[2]) + 0.01;
+      if (d < far) {
+        far = d;
+        from = (ax * (z - cam[2]) - az * (x - cam[0])) / (al * d);
+      }
+    };
+    for (const p of this.at.crowds) {
+      near(p.x, p.z);
+    }
+    for (const b of this.at.fleet ? this.at.fleet.boats : []) {
+      if (b.kind !== 'mark') {
+        near(b.at[0], b.at[2]);
+      }
+    }
+    this.sound.cheer(big, far, from);
+  }
+
   hear(dtMs, quiet) {
     if (!this.sound) {
       return;
@@ -2649,12 +2715,26 @@ export class Surf {
     const al = Math.hypot(ax, az) || 1;
     whereSea(this.at.brk, this.at.clock.t, cam[0], cam[1], cam[2], -az / al, ax / al, H);
     let c = 0;
+    H.folk = true;
     for (const p of this.at.crowds) {
       const dx = p.x - cam[0];
       const dz = p.z - cam[2];
       c += p.n / (200 + dx * dx + dz * dz);
     }
     H.crowd = Math.min(1, c);
+    /* the ski, for as long as there is one: not in a film, whose surfers have
+     * let go of it */
+    const T = this.people.tug;
+    H.ski = 0;
+    if (!this.edit && S.on && Math.abs(this.t - T.t) < 0.1) {
+      const dx = T.x - cam[0];
+      const dy = T.y - cam[1];
+      const dz = T.z - cam[2];
+      const d = Math.hypot(dx, dy, dz) + 0.01;
+      H.ski = 1 / (1 + (d / 26) ** 1.7);
+      H.skiSide = (ax * dz - az * dx) / (al * d);
+      H.pull = S.since;
+    }
     this.sound.frame(dtMs, H, quiet);
   }
 
@@ -2758,11 +2838,15 @@ export class Surf {
      */
     const near = kind === 'ride' ? clamp((m.ph + 1.8) / 1.2, 0, 1) : 0;
     const n = near * near * (3 - 2 * near);
-    const duck = n * clamp((m.ph + 0.4) / 0.4, 0, 1);
+    /* (up at the very top there is no barrel to go down into: the lip goes from
+     * under them, and it is seen from over the wave, which the quad is up at by
+     * the time it does) */
+    const crown = clamp((m.high - 0.68) / 0.14, 0, 1) * clamp((m.ph + 0.7) / 0.5, 0, 1) * (kind === 'ride' ? 1 : 0);
+    const duck = n * clamp((m.ph + 0.4) / 0.4, 0, 1) * (1 - crown);
     const tx = H[0] * big + w * 1.8 * (1 - n) + (n - duck) * (LIP[0] + 0.12 * h) - duck * 1.3;
     /* and in a barrel lower than somebody who is up under the roof of it */
     const roof = kind === 'tube' ? Math.max(0, m.high - 0.3) * h * 0.4 : 0;
-    const ty = H[1] * big - (kind === 'tow' ? LOW_ROPE : LOW) * tall - roof + (kind === 'ride' ? 1.6 * clamp(0.45 - m.high, -0.5, 0.45) : 0) + n * LIP[1] - duck * Math.max(0, m.high - 0.3) * h * 0.42;
+    const ty = H[1] * big - (kind === 'tow' ? LOW_ROPE : LOW) * tall - roof + (kind === 'ride' ? 1.6 * clamp(0.45 - m.high, -0.5, 0.45) : 0) + n * LIP[1] - duck * Math.max(0, m.high - 0.3) * h * 0.42 + crown * (1.4 + 0.17 * h);
     const tz = H[2] * big + w * 2 + n * LIP[2];
     const cut = !this.off;
     if (cut) {
@@ -2800,12 +2884,20 @@ export class Surf {
     /* and never so far under them that their head is out of the top of it: on a
      * wall that stands straight up the water has the lens in under their feet */
     if (kind === 'ride' || kind === 'tube') {
+      /* (where their head is, and not where one would be over the board: up a
+       * wall they lean out from it, and a metre of that at three is the hair
+       * of them behind what is written along the top) */
+      const E = this.people.eyes(this.top3 || (this.top3 = [0, 0, 0]));
       const far2 = Math.hypot(S.x - cam[0], S.z - cam[2]) + 0.3;
       const to = Math.hypot(cam[3] - cam[0], cam[5] - cam[2]) + 0.3;
       const at = Math.atan2(cam[4] - cam[1], to);
-      const over = Math.atan2(S.y + 1.85 - cam[1], far2) - at - this.fov * (Math.PI / 360) * 0.7;
-      const lift = 0.5 * (over + Math.sqrt(over * over + 0.004));
-      cam[4] += to * (Math.tan(Math.min(1.3, at + lift)) - Math.tan(at));
+      const half = this.fov * (Math.PI / 360);
+      const over = Math.atan2(S.y + E[1] + 0.34 - cam[1], Math.hypot(S.x + E[0] - cam[0], S.z + E[2] - cam[2]) + 0.1) - at - half * 0.68;
+      /* nor so far over them that the board is off the bottom: out of a drop
+       * the foot of the wave puts the lens up on top of whoever is turning */
+      const under = at - half * 0.8 - Math.atan2(S.y - 0.1 - cam[1], far2);
+      const lift = 0.5 * (over + Math.sqrt(over * over + 0.004)) - 0.5 * (under + Math.sqrt(under * under + 0.004));
+      cam[4] += to * (Math.tan(clamp(at + lift, -1.3, 1.3)) - Math.tan(at));
     }
     this.jolt(dt, cam, S.tube ? clamp((m.ph - 1) / 1.2, 0, 1) * 0.35 : 0);
   }
@@ -2934,7 +3026,11 @@ export class Surf {
       this.up = [0];
       this.upV = [0];
       this.nearV = [0];
+      this.off2 = [0];
+      this.off2V = [0];
     }
+    const O = this.off2 || (this.off2 = [0]);
+    const OV = this.off2V || (this.off2V = [0]);
     const back = 1 - Math.exp(-Math.max(0, dt) * 1.6);
     const L = this.up || (this.up = [0]);
     const V = this.upV || (this.upV = [0]);
@@ -2970,7 +3066,8 @@ export class Surf {
       this.give = give;
       this.pull = pull;
       const y0 = Math.min(S.y + 0.9, y);
-      cam[0] = S.x + (x - S.x) * pull + give;
+      spring(O, OV, 0, 0, SINK_S, dt);
+      cam[0] = S.x + (x - S.x) * pull + give + O[0];
       cam[1] = y0 + (y - y0) * pull;
       cam[2] = S.z + (z - S.z) * pull;
       return;
@@ -3037,6 +3134,16 @@ export class Surf {
       spring(L, V, 0, want, roof || L[0] < now - DRY ? OUT_S : (want > L[0] ? RISE_S : SINK_S), dt);
     }
     cam[1] += L[0];
+    /* out from the wave, which is where there is always room */
+    const a = cam[0] - S.x;
+    const b = (cam[1] - S.y - 1) ** 2 + (cam[2] - S.z) ** 2;
+    const by = a * a + b < ROOM * ROOM ? Math.sqrt(ROOM * ROOM - b) - a : 0;
+    if (cut) {
+      O[0] = by;
+    } else {
+      spring(O, OV, 0, by, by > O[0] ? OUT_S : SINK_S, dt);
+    }
+    cam[0] += O[0];
   }
 
   /* How far up the lens would have to go from there to be well clear of the

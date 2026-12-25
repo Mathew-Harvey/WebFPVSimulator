@@ -688,6 +688,8 @@ export class CarFx {
      * for as long as they live, two cars' worth. The driver's own come closer
      * together: they are seen from close behind, where a gap between two is a
      * row of balls */
+    /* whether the second car is a rival, and has as much smoke at its tyres */
+    this.pairs = false;
     this.apart = most > 240 ? 0.026 : 0.05;
     /* how light the day is, for what is drawn in its own colours */
     this.day = new THREE.Color(light).g;
@@ -998,7 +1000,9 @@ export class CarFx {
     if (!other && this.most > 420 && much > 0.45 && rand() < 0.36) {
       life *= 2.1;
     }
-    life *= 0.4 + 0.6 * on;
+    /* a rival's, which has more of it at the tyre, has less of it left behind:
+     * it is the old and big ones that a screen is filled with */
+    life *= (0.4 + 0.6 * on) * (other && this.pairs ? 0.58 : 1);
     /* a tyre that has only begun to let go gives a wisp and not a ball of
      * cloud on its own */
     /* a few big ones among the small, as much cloud between them as if they
@@ -1154,9 +1158,16 @@ export class CarFx {
     }
     /* by the clock, and at speed by the metre: at seventy they were a metre
      * and a half apart, and a quick slide's smoke was a row of balls */
+    /* THE CAR IN FRONT, IN A BATTLE, is what whoever chases looks at all the way
+     * round, and it had a beside-the-road car's smoke: a rookie's half slide
+     * was a row of little balls some way behind bare tyres. It has a driver's
+     * own, but for what hangs and what closes in. For who asks for it (`pairs`)
+     * alone: it is more of the screen under smoke. */
+    const pair = slot === 1 && Boolean(this.pairs) && this.apart < 0.04;
     const close = Math.max(0.038, Math.min(0.066, 0.9 / Math.max(1, Math.abs(p[P.speed]))));
     for (let k = 0; k < 2; k += 1) {
       let much = p[k ? P.smokeR : P.smokeL] * (0.06 + 0.94 * show);
+      much = pair ? Math.min(1, much * 1.2) : much;
       const key = slot * 8 + k;
       const side = (k ? 1 : -1) * 0.785;
       const x = p[P.x] + hx * body.axleR - hz * side;
@@ -1200,7 +1211,7 @@ export class CarFx {
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
           this.smoke(x - vx * back - hx * 0.25, foot + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, dye, slot > 0, on, slot ? 0 : this.pall);
-          t += (Math.max(slot ? 0.038 : (this.apart > 0.04 ? 0.115 : close), this.apart) + (slot ? 0.05 : 0.76 * close) * (1 - much)) * (0.45 + 0.55 * on);
+          t += (Math.max(slot && !pair ? 0.038 : (this.apart > 0.04 ? 0.115 : close), this.apart) + (slot && !pair ? 0.05 : 0.76 * close) * (1 - much)) * (0.45 + 0.55 * on);
         }
         t = Math.max(t, 0);
       } else {
@@ -1212,8 +1223,9 @@ export class CarFx {
        * went along ahead of its own smoke with nothing at the tyre. Between
        * them go small ones that are gone in a third of a second, by the metres
        * driven and not by the clock, and the smoke comes off the tyre. Only for
-       * the driver's own: from beside the road the clouds are root enough. */
-      if (slot || !this.sMesh) {
+       * the driver's own and a rival's: from beside the road the clouds are
+       * root enough. */
+      if ((slot && !pair) || !this.sMesh) {
         continue;
       }
       let m = this.rootM[key] || 0;

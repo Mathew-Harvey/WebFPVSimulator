@@ -462,7 +462,7 @@ const LOOK = `
 /*
  * `people` is [{ x, y, z, cheer }], `course` the line they watch. Returns
  * { group, frame(eye, riders, now, ahead), stats(), dispose() }: `riders` a list of
- * { on, x, z } the crowd warms to. In the `rain` they have come dressed for it.
+ * { on, x, z, show } the crowd warms to. In the `rain` they have come dressed for it.
  * `lots` are the throngs behind them (throngOf).
  */
 export function buildCrowd(people, course, low = false, cap = MAX, rain = false, lots = []) {
@@ -642,8 +642,10 @@ vec3 dhScarf( float own, vec3 l ) {
             const dx = r.x - p.x;
             const dz = r.z - p.z;
             const d2 = dx * dx + dz * dz;
-            if (d2 < 900) {
-              heat = Math.max(heat, 1 - d2 / 1100);
+            /* a rider is enough to jump for. A drift car is when it is
+             * sideways: `show`, 0 to 1 */
+            if (r.show === undefined ? d2 < 900 : d2 < 700 + 900 * r.show) {
+              heat = Math.max(heat, r.show === undefined ? 1 - d2 / 1100 : (0.42 + 0.58 * r.show) * (1 - d2 / 2000));
             }
           }
         }

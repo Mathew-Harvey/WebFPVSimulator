@@ -62,8 +62,10 @@ body.is-gt .df-hud { display: none !important; }
 .gt-pedals { position: absolute; left: 110px; bottom: 6px; width: 74px; display: grid; gap: 4px; }
 .gt-pedals i { height: 6px; background: #17131faa; position: relative; } .gt-pedals i::after { content: ''; position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(var(--v, 0)); } .gt-pedals i + i::after { background: #ff5a48; }
 .gt-tyres { position: absolute; left: -58px; bottom: 6px; width: 40px; height: 70px; padding: 5px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; background: var(--k); border: 3px solid var(--p); box-shadow: 0 0 0 4px var(--k); box-sizing: border-box; }
-.gt-tyres i { background: var(--mint); border-radius: 2px; } .gt-tyres i.is-cold { background: #7fd0ff; } .gt-tyres i.is-warm { background: var(--amber); } .gt-tyres i.is-hot { background: #ff5a48; }
-.gt:not(.has-touch) .gt-dash.is-seat { transform: rotate(-2.5deg) scale(.6); transform-origin: 100% 100%; } .gt:not(.has-touch) .gt-dash.is-seat :is(.gt-gear, .gt-speed, .gt-revs, .gt-pedals) { display: none; }
+.gt-tyres i { position: relative; background: #4a4458; border-radius: 2px; overflow: hidden; } .gt-tyres i::before { content: ''; position: absolute; inset: 0; background: var(--mint); transform-origin: 50% 100%; transform: scaleY(var(--w, 1)); } .gt-tyres i.is-cold::before { background: #7fd0ff; } .gt-tyres i.is-warm::before { background: var(--amber); } .gt-tyres i.is-hot::before { background: #ff5a48; }
+.gt-tyres b { position: absolute; left: 13px; right: 13px; height: 5px; background: var(--p); border-radius: 1px; } .gt-tyres b.is-f { top: 15px; } .gt-tyres b.is-b { bottom: 15px; } .gt-tyres b.is-cold { background: #7fd0ff; } .gt-tyres b.is-hot { background: #ff5a48; }
+.gt-fuel { position: absolute; left: -58px; bottom: 82px; width: 40px; text-align: center; font: 900 italic 13px/18px var(--face, Arial, sans-serif); color: var(--p); background: var(--k); box-shadow: 0 0 0 4px var(--k); }
+.gt:not(.has-touch) .gt-dash.is-seat { transform: rotate(-2.5deg) scale(.6); transform-origin: 100% 100%; } .gt:not(.has-touch) .gt-dash.is-seat :is(.gt-gear, .gt-speed, .gt-revs, .gt-pedals, .gt-fuel) { display: none; } .gt:not(.has-touch) .gt-dash.is-seat .gt-tyres { left: auto; right: 0; transform: scale(1.5); transform-origin: 100% 100%; }
 .is-watched > :is(.gt-dash, .gt-map, .gt-where, .gt-side) { visibility: hidden; }
 .gt-map { position: absolute; left: 26px; bottom: 24px; width: 214px; height: 150px; overflow: visible; }
 .gt-map path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -341,7 +343,15 @@ export class Hud {
     /* the four tyres from above, by how warm they are */
     this.tyres = el('div', 'gt-tyres');
     this.tyreAt = Array.from({ length: 4 }, () => this.tyres.appendChild(el('i')));
-    this.dash.append(this.gear, sp, revs, ped, this.tyres);
+    /* and in Manual what is left of them, how hot the brakes are, and the fuel */
+    this.discs = ['is-f', 'is-b'].map((c) => {
+      const b = this.tyres.appendChild(el('b', c));
+      b.hidden = true;
+      return b;
+    });
+    this.fuel = el('div', 'gt-fuel');
+    this.fuel.hidden = true;
+    this.dash.append(this.gear, sp, revs, ped, this.tyres, this.fuel);
     this.sideL = el('div', 'gt-side is-l');
     this.sideR = el('div', 'gt-side is-r');
     this.note = el('div', 'gt-note');
@@ -662,8 +672,39 @@ export class Hud {
     }
   }
 
-  /* `heat` is ./tyres.js's, or null for nobody to be bothered with it. */
-  warmth(heat) {
+  /* `heat` is ./tyres.js's, or null for nobody to be bothered with it, and
+   * `wear` ./wear.js's, the same. */
+  warmth(heat, wear = null) {
+    if (this.last.wears !== Boolean(wear)) {
+      this.last.wears = Boolean(wear);
+      this.fuel.hidden = !wear;
+      this.discs.forEach((b) => {
+        b.hidden = !wear;
+      });
+      if (!wear) {
+        this.tyreAt.forEach((e, i) => {
+          e.style.removeProperty('--w');
+          this.last[`w${i}`] = 0;
+        });
+      }
+    }
+    if (wear) {
+      for (let i = 0; i < 4; i += 1) {
+        const w = Math.max(0.05, Math.round(wear.tread(i) * 20) / 20);
+        if (this.last[`w${i}`] !== w) {
+          this.last[`w${i}`] = w;
+          this.tyreAt[i].style.setProperty('--w', w);
+        }
+      }
+      for (let i = 0; i < 2; i += 1) {
+        const n = wear.hot(i === 0);
+        if (this.last[`d${i}`] !== n) {
+          this.last[`d${i}`] = n;
+          this.discs[i].className = `${i ? 'is-b' : 'is-f'}${n === 1 ? '' : (n ? ' is-hot' : ' is-cold')}`;
+        }
+      }
+      this.put('fl', this.fuel, `${Math.round(wear.litres)} L`);
+    }
     if (this.last.heat !== Boolean(heat)) {
       this.last.heat = Boolean(heat);
       this.tyres.hidden = !heat;

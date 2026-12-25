@@ -122,7 +122,7 @@ export function filming(g, pen) {
   g.takeFrom = 0;
   g.taking = false;
   /* how long this map's take is (film.js setTake) */
-  g.takeMs = g.film && g.film.takeMs ? g.film.takeMs : TAKE_MS;
+  g.takeMs = g.film && g.film.longestMs ? g.film.longestMs : TAKE_MS;
 }
 
 /* A judge for bot i, set to the map's cars, groups, zones and lens. */
@@ -170,7 +170,6 @@ export class DriftRound extends Dogfight {
     if (!this.dCar) {
       return;
     }
-    this.roundMs = this.takeMs;
     this.popsToWin = 0;
     this.winner = -1;
     this.takeFrom = 0;
@@ -191,7 +190,15 @@ export class DriftRound extends Dogfight {
     /* A fresh take for the pilot too: the round's take is from take off. */
     if (this.film) {
       this.film.reset();
+      /* the next one may be another rider's, and as long as theirs is */
+      this.takeMs = this.film.takeMs;
+      for (const f of this.films) {
+        if (f) {
+          f.setTake(this.takeMs);
+        }
+      }
     }
+    this.roundMs = this.takeMs;
   }
 
   /* The pilot's take, and each bot's, as points. */

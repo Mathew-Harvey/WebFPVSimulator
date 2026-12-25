@@ -534,7 +534,13 @@ export class SetupSheet {
         rows.append(row);
         return;
       }
-      const v = make('b', '', r.open ? '' : r.value);
+      const v = make('b', '', r.open || r.own ? '' : r.value);
+      if (r.own) {
+        /* somebody's name, which is the same in every language */
+        const who = make('span', '', r.value);
+        who.dataset.i18n = 'off';
+        v.append(who);
+      }
       const page = Boolean(r.open) && !r.turn;
       if (r.open) {
         const o = press(r.value, () => {

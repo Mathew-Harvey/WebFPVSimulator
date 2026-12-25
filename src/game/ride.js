@@ -63,6 +63,9 @@ import { BodyHands, HIT } from '../input/bodyhands.js';
 import { controlsRow } from '../input/rig.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make, resultActs, sheetLook } from '../ui/gamesheet.js';
+import {
+  ghostAt, ghostList, ghostOn, ghostRead, hasGhostList, keepGhost, ownGhost, tapeOfTake,
+} from '../share/rideghosts.js';
 import { rehearse } from '../ui/rehearse.js';
 import { speedLines } from '../ui/speedlines.js';
 import { paceOf } from './ridepace.js';
@@ -140,41 +143,6 @@ function writeBest(id, mode, best) {
     localStorage.setItem(`${BEST_KEY}${id}.${mode}`, JSON.stringify(best));
   } catch (e) {
     /* private mode: the best lasts the session */
-  }
-}
-/*
- * THE GHOST: the best run itself, a moment every GHOST_MS, whole numbers so
- * it is a dozen kilobytes in this browser and nowhere else. s, d and y in
- * centimetres, the turns in hundredths of a radian.
- */
-const GHOST_KEY = 'webfpv.ride.ghost.v1.';
-const GHOST_MS = 100;
-const GHOST_W = 9;
-function ghostOf(take) {
-  const out = [];
-  let at = -1;
-  for (const q of take) {
-    if (Math.floor(q.t / GHOST_MS) === at) {
-      continue;
-    }
-    at = Math.floor(q.t / GHOST_MS);
-    out.push(Math.round(q.t), Math.round(q.s * 100), Math.round(q.d * 100), Math.round(q.y * 100), Math.round(q.pitch * 100), Math.round(q.roll * 100), Math.round(q.yaw * 100), Math.round(q.flip * 100), q.air ? 1 : 0);
-  }
-  return out;
-}
-function readGhost(id, mode, ms) {
-  try {
-    const g = JSON.parse(localStorage.getItem(`${GHOST_KEY}${id}.${mode}`) || 'null');
-    return g && g.ms === ms && Array.isArray(g.at) && g.at.length >= GHOST_W * 10 && g.at.length % GHOST_W === 0 && g.at.every(Number.isFinite) ? g.at : null;
-  } catch (e) {
-    return null;
-  }
-}
-function writeGhost(id, mode, ms, at) {
-  try {
-    localStorage.setItem(`${GHOST_KEY}${id}.${mode}`, JSON.stringify({ ms, at }));
-  } catch (e) {
-    /* full or private: the ghost lasts the session */
   }
 }
 /* The most style in one run, a track, whichever mode. */
@@ -290,11 +258,15 @@ const SHOT_MIN_MS = 1100;
 const SHOT_MAX_MS = 6500;
 /* How many moments of a run are kept, five minutes of them at 30 a second.
  * A rider who wanders the hill all evening does not fill the tab's memory:
- * past this every other one goes, and the rest are kept half as often. And
- * the longest best worth a ghost, ms. */
+ * past this every other one goes, and the rest are kept half as often. */
 const TAKE_MAX = 9000;
 const TAKE_MS = 33;
-const GHOST_MAX_MS = 600000;
+/* A ghost's one colour: mint for the rider's own best, and pink for somebody
+ * else's run. */
+const OWN_TINT = 0x5cf0b4;
+const RIVAL_TINT = 0xff8fc7;
+/* What is known of the list a ghost is picked from, before it is read. */
+const unread = () => ({ rows: [], read: false, reading: false, why: '' });
 /* The splits written out on the results. */
 const SPLIT_LINES = 6;
 /* How long a radio's stick is held forward to press what is picked, ms. */
@@ -426,7 +398,9 @@ export class Ride {
     /* where the clock is split: the top of each feature the course names */
     this.marks = dh.course.zones.filter((z) => z.s0 > 20 && z.s0 < dh.course.finishS - 10).map((z) => ({ s: z.s0, name: z.name }));
     this.best = readBest(this.course.id, this.mode, this.marks.length);
-    this.bestGhost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
+    this.bestGhost = this.ownBest();
+    this.rivals = unread();
+    this.rival = null;
     this.armGhost();
     this.gp = {};
     this.dress(this.prefs.kit);
@@ -872,16 +846,19 @@ export class Ride {
   }
 
   /*
-   * YOUR BEST RUN as a ghost on the same clock, for whoever asks for it: a
-   * time trial is one rider and the hill, so it starts off. Not in a room,
-   * where the others on the hill are people, not over a film, and not when it
-   * is in the rider's own lap: nearer than a bike's length it is put away.
+   * SOMEBODY BESIDE YOU, see through and on the same clock, for whoever asks:
+   * your own best run, or the run of somebody on the track's list
+   * (src/share/rideghosts.js). A time trial is one rider and the hill, so it
+   * starts off. Not in a room, where the others on the hill are people, not
+   * over a film, and not when it is in the rider's own lap: nearer than a bike's
+   * length it is put away.
    */
   toggleGhost() {
     this.prefs.ghost = !this.prefs.ghost;
     writePrefs(this.prefs);
     this.armGhost();
-    this.say(!this.prefs.ghost ? 'Nobody beside you' : (this.bestGhost ? 'Your best beside you' : 'Your best beside you, once you have one'), 1000);
+    const r = this.rival;
+    this.say(!this.prefs.ghost ? 'Nobody beside you' : (r ? r.name : (this.bestGhost ? 'Your best beside you' : 'Your best beside you, once you have one')), 1000);
   }
 
   /* The splits are against the next medal while there is one to win, and
@@ -890,45 +867,122 @@ export class Ride {
     const id = this.course.id;
     const ms = this.best ? this.best.ms : 0;
     const P = nextMedal(id, this.mode, ms) ? paceOf(this.course, this.mode, medalsOf(id, this.mode, ms), this.marks) : null;
-    this.ghost = this.prefs.ghost ? this.bestGhost : null;
+    this.ghost = this.prefs.ghost ? (this.rival ? this.rival.tape : this.bestGhost) : null;
+    if (this.ghost) {
+      this.bikes.ghostTint(this.rival ? RIVAL_TINT : OWN_TINT);
+    }
     this.versus = P ? P.splits : (this.best ? this.best.splits : null);
-    this.gi = 0;
+  }
+
+  /*
+   * WHOSE. The row goes from nobody to your own best and on down the track's
+   * list, and the list is read when it is first turned past your best. The run
+   * itself comes when they are picked, and joins in wherever it is by then if
+   * the rider has already dropped in.
+   */
+  besideRow() {
+    const P = this.prefs;
+    const r = this.rival;
+    const L = this.rivals;
+    const more = hasGhostList(Boolean(this.env.board)) && this.track === this.course.id;
+    const at = !P.ghost ? 0 : (r ? 2 + Math.max(0, L.rows.findIndex((q) => q.id === r.id)) : 1);
+    let small = 'You and the clock.';
+    if (P.ghost && r) {
+      small = r.none ? 'That run did not come. Pick another.' : `${fmt(r.ms, 2)}. See through, on the same clock.`;
+    } else if (P.ghost) {
+      small = L.reading ? 'Reading the list' : (L.why || (this.bestGhost ? 'See through, on the same clock.' : 'There from your next best run on.'));
+    }
+    return {
+      name: 'Beside you',
+      value: !P.ghost ? 'Nobody' : (r ? r.name : 'Your best run'),
+      own: Boolean(P.ghost && r),
+      small,
+      turn: (d) => {
+        const all = 2 + L.rows.length;
+        L.why = '';
+        if (more && !L.read && (d > 0 ? at === 1 : at === 0)) {
+          /* on past your own best, or back from nobody to the end of it */
+          P.ghost = true;
+          this.pickRival(null);
+          this.readRivals(d);
+          return;
+        }
+        const to = (at + d + all) % all;
+        P.ghost = to > 0;
+        this.pickRival(to > 1 ? L.rows[to - 2] : null);
+      },
+    };
+  }
+
+  async readRivals(d) {
+    const L = this.rivals;
+    const { mode } = this;
+    L.reading = true;
+    const got = await ghostList({ track: this.course.id, mode, web: Boolean(this.env.board) });
+    if (L !== this.rivals || this.gone) {
+      return;
+    }
+    L.reading = false;
+    L.read = !got.away;
+    /* your own run is there already, as your best */
+    L.rows = got.rows.filter((r) => !(this.best && r.ms === this.best.ms && this.bestGhost));
+    L.why = got.away ? 'The list is not answering.' : (L.rows.length ? '' : 'Nobody on the list has left a run yet.');
+    if (L.rows.length && this.prefs.ghost && !this.rival) {
+      this.pickRival(L.rows[d > 0 ? 0 : L.rows.length - 1]);
+    }
+    if (this.sheet) {
+      this.sheet.draw();
+    }
+  }
+
+  pickRival(row) {
+    this.rival = row ? { ...row, tape: null, none: false } : null;
+    writePrefs(this.prefs);
+    this.armGhost();
+    const r = this.rival;
+    if (r) {
+      ghostRead(row, Boolean(this.env.board)).then((tape) => {
+        if (this.rival !== r || this.gone) {
+          return;
+        }
+        r.tape = ghostOn(tape, this.course);
+        r.none = !r.tape;
+        this.armGhost();
+        if (r.none && this.sheet) {
+          this.sheet.draw();
+        }
+      });
+    }
   }
 
   race() {
-    const D = this.ghost;
-    if (!D || this.edit || (this.state !== 'run' && this.state !== 'wait') || (this.env.room && this.env.room())) {
+    const g = this.ghost;
+    if (!g || this.edit || (this.state !== 'run' && this.state !== 'wait') || (this.env.room && this.env.room())) {
       this.bikes.ghostHide();
       return;
     }
-    const t = this.state === 'wait' ? 0 : this.clockMs + this.acc * 1000;
-    const last = D.length / GHOST_W - 1;
-    while (this.gi < last && D[(this.gi + 1) * GHOST_W] <= t) {
-      this.gi += 1;
-    }
-    const a = this.gi * GHOST_W;
-    const b = Math.min(last, this.gi + 1) * GHOST_W;
-    const jump = Math.abs(D[b + 1] - D[a + 1]) > 400;
-    const u = D[b] > D[a] && !jump ? Math.min(1, Math.max(0, (t - D[a]) / (D[b] - D[a]))) : 0;
-    const at = (k) => (D[a + k] + (D[b + k] - D[a + k]) * u) / 100;
-    const s = at(1);
-    const lead = s - this.model.s;
-    if (this.gi >= last || (lead > -2.6 && lead < 1.6)) {
+    const p = this.gp;
+    if (!ghostAt(g, this.state === 'wait' ? 0 : this.clockMs + this.acc * 1000, p)) {
       this.bikes.ghostHide();
       return;
     }
-    const p = pointAt(this.course, s, this.gp);
-    const d = at(2);
-    p.y = at(3);
-    p.pitch = at(4);
-    p.roll = at(5);
-    p.yaw = at(6);
-    p.flip = Math.abs(D[b + 7] - D[a + 7]) > 200 ? D[a + 7] / 100 : at(7);
-    p.air = D[a + 8];
-    p.tuck = 0;
+    const lead = p.s - this.model.s;
+    const side = p.d - this.model.d;
+    if (lead > -2.6 && lead < 1.6 && side < 0.9 && side > -0.9) {
+      this.bikes.ghostHide();
+      return;
+    }
+    const { s, d, y } = p;
+    pointAt(this.course, s, p);
     p.s = s;
     p.d = d;
+    p.y = y;
+    p.lay = p.air ? -p.whip * 0.72 : 0;
     this.bikes.ghostPut(p.x + p.hz * d, p.z - p.hx * d, p.hx, p.hz, p, s, 0);
+  }
+
+  ownBest() {
+    return this.best ? ghostOn(ownGhost(this.course.id, this.mode, this.best.ms), this.course) : null;
   }
 
   toggleSteady() {
@@ -950,8 +1004,11 @@ export class Ride {
     writePrefs(this.prefs);
     this.model.mode = this.mode;
     this.best = readBest(this.course.id, this.mode, this.marks.length);
-    this.bestGhost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
+    this.bestGhost = this.ownBest();
     this.next = null;
+    /* the two ways to ride it have a list each */
+    this.rivals = unread();
+    this.rival = null;
     this.armGhost();
   }
 
@@ -1164,16 +1221,7 @@ export class Ride {
             writePrefs(P);
           },
         },
-        {
-          name: 'Beside you',
-          value: P.ghost ? 'Your best run' : 'Nobody',
-          small: P.ghost ? (this.bestGhost ? 'See through, on the same clock.' : 'There from your second run on.') : 'You and the clock.',
-          turn: () => {
-            P.ghost = !P.ghost;
-            writePrefs(P);
-            this.armGhost();
-          },
-        },
+        this.besideRow(),
         ...(this.hasTouch && !this.hands.pad() ? [] : [controlsRow(this.rig, null, () => this.controls(), !pad && !this.rig.cfg.use && Boolean(this.env.keyboard) && !this.env.keyboard())]),
       ],
       go: { label: 'Ride', act: () => (away ? this.env.toTrack(this.track) : this.setDown()) },
@@ -1310,7 +1358,6 @@ export class Ride {
       this.next = null;
     }
     this.armGhost();
-    this.gi = 0;
     this.beepMs = 0;
     this.held = true;
     if (this.hud) {
@@ -2302,7 +2349,7 @@ export class Ride {
       return this.look.swing || 0;
     }
     const a = Math.atan2(p.hx * dz - p.hz * dx, p.hx * dx + p.hz * dz);
-    /* A HAIRPIN'S WHOLE, AND LITTLE OF A BEND'S: seventeen degrees of it in an
+    /* ALL OF A HAIRPIN AND LITTLE OF A BEND: seventeen degrees of it in an
      * open one that hides nothing had the front wheel out to the left of the
      * picture in a right hander, which is a bike steering out of the corner
      * that it leans into. */
@@ -2464,10 +2511,9 @@ export class Ride {
       this.best = { ms, splits: this.splits.map(Math.round), crashes: this.crashes, secs: this.best ? this.best.secs : null };
       writeBest(this.course.id, this.mode, this.best);
       /* raced from the next run: this one still has the last best beside it */
-      this.next = ms < GHOST_MAX_MS ? ghostOf(this.take) : null;
-      if (this.next) {
-        writeGhost(this.course.id, this.mode, ms, this.next);
-      }
+      const tape = tapeOfTake(this.take, this.course, ms);
+      keepGhost(this.course.id, this.mode, ms, tape);
+      this.next = ghostOn(tape, this.course);
     }
     const most = readStyle(this.course.id);
     const styled = most > 0 && this.model.style > most;
@@ -3140,6 +3186,7 @@ export class Ride {
   }
 
   dispose() {
+    this.gone = true;
     this.hands.dispose();
     if (this.screen) {
       this.screen.dispose();

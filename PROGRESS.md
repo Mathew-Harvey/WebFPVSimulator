@@ -84642,3 +84642,51 @@ A GT pause in the first seconds showed the race's title card at full strength ov
 New scene `minigames-check --only=pausetrack`, all four games: 13 fails before the change, passes after (with a pad's B on GT and the drift stretch added to it). Also pass: ride, ridetrack, overpause, gttrack, menu, tracks, drive, surf, film, gt, lint:preload, lint:i18n; lint:shell the same 7 as before. Not flown, not tried with a real pad. Web only. Held on the branch until Mat has played tonight's version.
 
 Latency: none in flight. A menu path and one style rule.
+
+## 2026-12-25, 03:10Z: bikes: riders who read the track, and the run of somebody on the list to ride against
+
+The owner, 2026-12-25 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports". The bikes' share was the riders you film, ghosts
+from the list, and the bike's own sound, which comes next.
+
+THE RIDERS. What was there went down one rail at one speed: on Sakamichi Steps ten runs were within 0.01 m and 0.01 m/s of each other, always
+117.9 s, with no whip that was chosen, no mistake and no fall. What a good rider does was written down first, and is the head of
+`scripts/lib/bikerider.js`: looks two to three seconds ahead and picks a line over the width; is slowest a little before the tightest place and rolls
+out of it; pumps the hollows, scrubs a lip that would throw them too far and whips one that leaves time; brakes with the bike upright; feels a slide
+and lets the bars go; gets a corner wrong now and then and mends it; and once in a while falls. Five riders have five manners: bold, tidy, late on
+the brakes, one who plays, one who is quick and low.
+
+They ride the PLAYER'S OWN bike (`src/game/ridemodel.js`), by the sticks, offline: `npm run film:bikes -- ID` rides each track dozens of times and
+keeps ten runs, two for each rider, about two of them with a fall. A run is ten rows a second as text, 60 to 70 KB on the wire a track, fetched with
+its track. `src/maps/downhill/filmed.js` plays them as a pure function of the clock, so everybody in a room films the same run and nothing has to be
+sent. The next take is the next rider. `src/maps/downhill/line.js`, the rail, is gone.
+
+MEASURED on seeds no choice was made on, 20 runs a track. Sakamichi Steps: the line spread 0.01 m before and 0.34 m now, the speed 0.01 and 0.43 m/s,
+117.9 s always and 111.9 to 122.8 s now; 140 whips in 258 jumps, 30 mistakes, 2 falls. Steinbock: 0.18 and 0.33 m, 151.8 to 163.4 s, 598 pumps, 127
+whips in 327 jumps, 32 mistakes, no fall. On the steep tracks 60 in a hundred of the braking is on the way in to the tightest place and 12 after it.
+
+A RIDER WHO FALLS gets up (`src/maps/downhill/afoot.js`): rises, runs to where the bike really lies, lifts it, pushes and swings on. The bike used to
+stand up by itself and the rider popped on to it. Where bike and rider end up is the tumble's own work, played once on the drawn ground as the run
+is recorded, and the run goes on from there.
+
+GHOSTS. "Beside you" on the bikes' set up page goes on past Nobody and Your best run to the names on that track's list, for whoever left a run. A
+ghost goes up with a time (`src/share/ridetape.js`, 11 to 21 KB, 4 to 8 on the wire), the board asks the same file whether it is a run of that track
+in that time before it keeps it, and it is fetched only when a name is picked. The list is read only when the row is turned past your own. Nothing is
+said of anybody but the name already on the row. On Steam the row has Nobody and your best until a list is given to it (`setGhostSource` in
+`src/share/rideghosts.js`). See through as before, in pink for another rider and green for your own.
+
+FOUND ON THE WAY, and it was the player's: a whip held out by hand on a jump of about half a second threw the bike from one side to the other every few
+steps until the ground (`arced()` in ridemodel.js, which divided by next to no time left). check:ride holds it now, on every jump of all ten.
+
+WHAT WENT WRONG. The recorded lean spun round a fall, because a row while down was a pose of nothing. A run that came short of a landing jumped
+1.3 m in one step, so such runs are not picked. A fallen rider slid on at 24 to 34 m/s, twice over: first the slide started too far off, and then
+the model's own slide was counted as well as the tumble's. The checks for speed caught both, and one more was written for speed gained
+from nothing. The ghost was never drawn in the first page test because the robot rode within centimetres of it: it is hidden only when it is also
+within 0.9 m across. Every ghost kept in a browser before this is of the old kind and is not carried over: "Your best run" is there from the next
+best on.
+
+LEFT: nearly every recorded fall is a landing sideways, and at Timber Hollow both are at the first jump. The Steam game has no list of ghosts yet.
+
+LATENCY: no draw, pass or shader more in flight. The rider's pose is 0.001 ms a step in node, 0.016 ms in a frame at 60, where the plant's
+traffic did it before; the script of a whole flying frame at Sakamichi Steps on Low was 1.8 ms in the median before and 1.9 and at Kaiserhang on
+Medium 3.1 and 3.0, three and two pairs in turn in a headless browser, which is no difference that can be told from the noise of it. The ghost beside
+a player is the one that was there. A headless browser is a proxy: ride it, and film a run on a slow machine, and look at the frame rate.

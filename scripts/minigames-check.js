@@ -5224,6 +5224,9 @@ async function sceneGtCup() {
     const table = await ev("return [...document.querySelectorAll('.gt-res .gt-table')].filter((t) => t.offsetParent).map((t) => [...t.children].map((d) => d.lastChild.textContent).join())");
     const kept = await cup();
     check('the cup is points for places', table.length === 1 && /^25,18,15/.test(table[0]) && kept.at === 1, `${table.join(' | ')}`);
+    const rounds = await ev("return [...document.querySelectorAll('.gt-res .gt-rounds > div')].filter((d) => d.offsetParent).map((d) => [d.className, d.textContent].join(':'))");
+    const inside = await ev("const a = document.querySelector('.gt-rounds').getBoundingClientRect(); const b = document.querySelector('.gt-res .gt-acts').getBoundingClientRect(); return a.bottom <= b.top + 1;");
+    check('with its five circuits: your place in the one that is run, and the next by name', rounds.length === 5 && /^is-run:P\d+$/.test(rounds[0]) && /^is-next:Golden Ridge$/.test(rounds[1]) && rounds[4] === ':5' && inside, `${rounds.join(' | ')} ${inside}`);
     await snap(page, 'gt-cup');
     await button('Set up');
     const garage = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent).join()");

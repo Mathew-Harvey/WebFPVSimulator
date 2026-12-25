@@ -64,7 +64,7 @@ import {
 } from './help.js';
 import { Hands } from './hands.js';
 import {
-  Hud, Plan, colourOf, el, fmt, lapLong, signed, says,
+  Hud, Plan, colourOf, el, fmt, lapLong, roundsOf, signed, says,
 } from './hud.js';
 import { Cockpit } from './cockpit.js';
 import {
@@ -1192,7 +1192,7 @@ export class GtGame {
       this.chipped();
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
-      H.named(this.opening ? this.R.name : '', this.opening ? this.raced() : []);
+      H.named(this.opening ? this.R.name : '', this.opening ? [this.cup ? `Cup, race ${this.cup.at + 1} of ${CUP_RACES}` : '', ...this.raced()].filter(Boolean) : []);
       /* a first drive has the lesson and not these */
       const told = this.lesson && !room;
       H.tip.hidden = Boolean(told);
@@ -1974,6 +1974,7 @@ export class GtGame {
       this.keepResult();
     }
     if (this.cup) {
+      this.cup.races[this.cup.at].place = this.player.place;
       this.cupOver = cupRun(this.cup, list.map((c) => c.name));
       saveCup(this.cupOver ? null : this.cup);
     }
@@ -2317,7 +2318,7 @@ export class GtGame {
     };
     tabs.append(press('Race', () => show(0)), press('Cup', () => show(1)));
     right.prepend(tabs);
-    right.append(cup);
+    right.append(cup, roundsOf(this.cup));
     show(this.cupOver ? 1 : 0);
   }
 

@@ -2502,6 +2502,9 @@ export class Ride {
     const from = this.fallFrom || put;
     const w = [A[0] + from[0], A[1] + from[1], A[2] + from[2]];
     const a = 1 - Math.exp(-dt * 9);
+    /* a cut to somebody who is already down: a film whose own shot was blind
+     * comes here with no lens to ease from */
+    this.camPos = this.camPos || w.slice();
     for (let k = 0; k < 3; k += 1) {
       this.camPos[k] += (w[k] - this.camPos[k]) * a;
     }

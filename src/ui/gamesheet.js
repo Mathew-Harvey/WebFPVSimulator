@@ -322,6 +322,7 @@ export const WORDS = Object.freeze({
  * It answers the foot to put on the page, and open() to give the page to the
  * keys and the pad once it is up.
  */
+let askRoom = null;
 export function resultActs(panel, {
   go, next = null, setUp, film = null, extra = null, quad = null, pedal = false,
 }) {
@@ -403,7 +404,11 @@ export function resultActs(panel, {
       });
       /* measured once the page's translator has had it */
       requestAnimationFrame(roomFor);
-      window.addEventListener('resize', roomFor);
+      /* one page listens at a time: the window kept every results page of a
+       * sitting, buttons and all, until somebody next sized it (2026-12-25) */
+      window.removeEventListener('resize', askRoom);
+      askRoom = roomFor;
+      window.addEventListener('resize', askRoom);
     },
   };
 }

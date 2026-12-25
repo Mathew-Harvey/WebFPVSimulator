@@ -314,7 +314,8 @@ export class SurfModel {
     this.S = {};
     this.S2 = {};
     this.S3 = {};
-    this.pool = { wet: false, top: 0, under: 0 };
+    this.pool = { wet: false, top: 0, under: 0, rise: 0, nx: 0, ny: 1, white: 0 };
+    this.kept = false;
     this.tip = {};
     this.reset(0, 0);
   }
@@ -1658,15 +1659,35 @@ export class SurfModel {
     this.roll(-c, 0, a, off * (1 - Math.exp(-rate * dt)));
   }
 
+  /* The deck turned till it faces (x, y), across the wave. */
+  toward(x, y, rate, dt) {
+    const { nx, ny, nz } = this;
+    const [a, b, c] = [-nz * y, nz * x, nx * y - ny * x];
+    const l = Math.hypot(a, b, c);
+    if (l > 1e-4) {
+      this.roll(a / l, b / l, c / l, Math.atan2(l, nx * x + ny * y) * (1 - Math.exp(-rate * dt)));
+    }
+  }
+
   /* The water where they are, `up` over them, asked for one step in four: it
    * is as many sums as all the rest of a fall and it is no further on in one. */
   sea2(up, t) {
     const n = Math.round(this.downMs / (1000 * SURF_STEP));
     if (n % 4 === 1) {
       const d = this.brk.depth(this.x, this.y + up, this.z, t);
-      this.pool.wet = d.wet;
-      this.pool.top = d.top;
-      this.pool.under = d.under;
+      const { pool } = this;
+      const was = pool.wet ? pool.top : pool.under;
+      pool.wet = d.wet;
+      pool.top = d.top;
+      pool.under = d.under;
+      /* how fast the top of it is going up under them, m/s, which way it faces
+       * and how white it is. A lip come down over them is not water going up. */
+      const rise = ((d.wet ? d.top : d.under) - was) / (4 * SURF_STEP);
+      pool.rise = n > 4 && Math.abs(rise) < 22 ? rise : 0;
+      const P = this.brk.point(this.bed || (this.bed = {}), d.k, d.wet ? d.u : d.v, this.z, t);
+      pool.nx = P.nx;
+      pool.ny = P.ny;
+      pool.white = P.foam * clamp((P.ph - 0.4) / 0.5, 0, 1);
     }
     return this.pool;
   }
@@ -1721,7 +1742,10 @@ export class SurfModel {
 
   /* Off the back of it, or off the end: down on to whatever water is under
    * them, and to a stop on it. White water that has got over them is come up
-   * through, and not sprung to the top of. */
+   * through, and not sprung to the top of. But a wave that goes by under them
+   * without breaking takes them up it and lets them down behind it, board to
+   * the water: held to the same five metres a second, it went through them,
+   * three metres of it over their heads, and left them seven up in the air. */
   glide1(dt, t) {
     const k = 1 - Math.exp(-0.9 * dt);
     this.vx -= this.vx * k;
@@ -1730,13 +1754,27 @@ export class SurfModel {
     this.z += this.vz * dt;
     const d = this.sea2(0.5, t);
     const off = (d.wet ? d.top : d.under) - this.y;
+    const clean = d.white < 0.5 && off < 1.5;
     if (off < -0.06) {
+      /* (off the top of one their knees take up what it threw them with) */
+      if (this.kept) {
+        this.vy = Math.min(this.vy, 2);
+      }
       this.vy = Math.max(this.vy - G * dt, off / dt);
+    } else if (clean) {
+      this.vy += (d.rise + off * 9 - this.vy) * (1 - Math.exp(-30 * dt));
     } else {
       this.vy += (Math.min(5, off * 9) - this.vy) * (1 - Math.exp(-14 * dt));
     }
+    this.kept = clean && off >= -0.06;
     this.y += this.vy * dt;
-    this.toSky(this.nx, this.ny, this.nz, 3.5, dt);
+    /* laid to it while they are on it, and not all of the way: they have knees */
+    if (clean && off > -0.4 && d.ny > 0.2) {
+      const l = Math.hypot(0.75 * d.nx, d.ny);
+      this.toward((0.75 * d.nx) / l, d.ny / l, 6, dt);
+    } else {
+      this.toSky(this.nx, this.ny, this.nz, 3.5, dt);
+    }
   }
 
   /* ---- what is worth something ---- */

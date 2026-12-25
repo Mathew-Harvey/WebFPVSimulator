@@ -85982,3 +85982,51 @@ seeds 61 and 62 on gtring, and 40 to 57 two to a track on the tree before the wh
 last bit as before the list, so the rest of gt-check was not run again. `npm run verify` was not: nothing in the plant, the
 module or the build moved.
 
+## 2026-12-25: judges, and a wave that goes by under you
+
+A nine was watched as a player sees it, and all it had was a sum, a louder cheer and advice on doing better.
+
+- **Five judges** hold up their cards for a wave of six or more, one at a time; the highest and the lowest are struck out, and then the mark comes down with the beach (`judgesOf` in `src/game/surfjudge.js`, `cardUp` in `surf.js`, `.surf-judges` in `index.html`). The other three always come to the mark: checked for every mark there is. No advice under one of those. Three quarters of a second longer on the page, and a press still skips on.
+- **The end of a ride.** The wave went through whoever had ridden it: `glide1` held everybody to five metres a second going up, which is for white water, and a clean wave goes up at ten. So it was up to 5.2 m over their heads, and then they hung in the air behind it. They ride up it and over the back now, board laid to the water. And the lens goes up over it with them, and in on them as it does.
+
+**What went wrong.** The lens was mended first, for a surfer who was out of sight, and it went twelve metres up to look for them; they were inside the wave. Measured, then mended where it was. The card's knock threw it off the left of the page, where it is placed another way: `translate` and `rotate` of their own now. One more name in `surf.js` that was already taken (`held`) stopped the game at the first card; the class was looked through for others and there are none.
+
+**Latency.** Nothing while riding. After a wave, a few looks at the sea a picture from the script, and an animation of a transform on a card of the page. By reading and counting, no GPU here.
+
+**Checks.** check:surf 154 of 154, with two new ones; the one for the end of a ride fails on the tree before (5.2 m, in sight for 96.1%, now 0.6 m and 99.4%). minigames-check surf. Pictures at 1280 x 720, 844 x 390 and 390 x 844. Not flown.
+
+## 2026-12-25: the back of the wave is drawn
+
+Seen by the release run at Forte Grande: at the end of a ride a third of the picture was one plain green shape under one plain blue one, next to a face with a thousand strokes in it. The strokes stopped four columns past the crest and nothing took over till the flat; they go on to nine and a half, most of the way down the back (`face` in `src/maps/surf/sea.js`). By the lens the small marks on flat water count for more, and over a pale bottom they are drawn a step darker and a step lighter as they are up a face. At ten and a half columns the strokes went in elbows at the foot of it, where the mesh is long, so they stop short of that.
+
+Latency: three numbers and one `max` in a sum that was there, no read of a texture, no pass, no triangle. As many pixels take one read as before, some of them the other one. By reading, no GPU here. Seen at Forte Grande and Ryujin Point on High and Hundred Mile Bank on Low.
+
+## 2026-12-25 The film of a heat shows your falls, board and all
+
+Looked at because the falls had just been put in sight while playing and nobody had looked at them in the film. Three
+things were wrong with it, and one of them had been since the film was made.
+
+- **There was no board.** The take wrote down where a surfer was and never where their board had gone, so whoever fell
+  in the film had none; or, if the heat had ended with a fall, was tied by the leash to the one that fall had left, half
+  a bay away: a red and white pole across the picture. The take keeps its nine numbers now while somebody is down (`board`
+  in `record`, from the crest as the surfer is), and the film mixes two of them like the rest.
+- **The lip was in front of them.** The film goes in front of a fall now (`fall` in surfedit.js, where the game itself
+  looks at one from), and whoever falls comes down the outside of the wave, walked there from where they were and not
+  put there, for there is no cut to do it on. A room's film does the same.
+- **Then a second and a half of foam.** The film leaves a quarter of a second after the water has them.
+
+One check holds all three (check:surf, "and in the film of it"): sixteen films, in sight for 83% of the falling, the
+board never missing and never further off than it was on the day and two metres. I first wrote seven metres there, a
+guess, and it was 7.1; the leash on the day was measured at 5.6 and the line is that and what the two of them can be
+drawn apart. What went wrong: my first picture of it was of the wrong thing, a tool that moved the heat on by hand and
+made an opening of somebody else's fall; and I took the pole for the tow rope and read that code first.
+
+Also from playing the first half minute as somebody who never has: a partner's mark stood out of the face beside the
+rider, over on its side. It ducks under now once the face it is on is steep (`STEEP` in fleet.js), as moored things do,
+and it has been read on the flat long before. And "Let 2 waves go by to wait for this one", about a rival, read as
+something to do: it says "They let".
+
+Checks: check:surf 155 of 155 (before the mark and the words), minigames-check surffilm, ride-monkey seed 23,
+check:surfsolids, lints frame, preload, boot and i18n. Latency: nothing in a frame of riding but one division for each
+near mark; nine numbers copied thirty times a second while somebody is falling; the film plays after the heat. Not
+timed on a GPU.

@@ -79698,3 +79698,46 @@ the mini games?" ("Only this menu layout fix goes to web main. The mini games st
   before this: seven recorded list lengths and four about the gate's cards. Not run: verify (no physics or build).
 
 Latency: no change. Page layout only, on a menu page; nothing in flight reads these rules.
+
+## 2026-12-25 | bugs | Scheduled bug board run: nothing reproduced, the board closed
+
+- Ask: the scheduled bug board run, "pull all bug tickets from the webfpv bug board ... if you can reproduce, then find the root cause, and fix it, then write tests to ensure the bug never happens again". Read with the token the run carries, with curl: `GET /board/api/bugs?status=open&limit=200` and `status=in_progress`, then each open ticket's full report (`GET /board/api/bugs/:id`). Branch `claude/awesome-ramanujan-71patf`, at origin/main (bb4ba0f) after `git fetch origin main`; the branch and main were the same commit and the merge base was found. The clone is shallow.
+- Open at 2026-12-25 00:11Z: 19, filed 2026-12-24 00:34Z to 23:17Z: 13 `tune`, 4 `feel`, 1 `blocking`, 1 `other`. None in progress. Every report is module 7a2760f2bbe21aea, over three deploys of the day (`tqhr21`, `tq0f1s`, `tqjmcy`). Production served main bb4ba0f byte for byte (index.html, src/main.js, src/input/input.js, src/render/audio.js, src/ui/ui.js; page Last-Modified 2026-12-24 09:29:22Z).
+- No record of a 2026-12-23 or 2026-12-24 run is on main; the board had been closed before the first of these tickets was filed. Not chased.
+
+### bug-3ec98748 (blocking, "My HOTAS"): not reproduced as a defect
+
+- "I am using a HOTAS which is a 1 stick thingy ... I tried to use it but I cant switch it to Joystick 2 which is what I want it to be." Edge 159 on Windows, `SideWinder Joystick (Vendor: 045e Product: 003c)`, no mapping, 7 axes, 8 buttons, the only pad the browser listed, on the AETR guess, never calibrated, on the Pilot screen, the whoop on the pad.
+- What the report shows. Chrome on Windows puts a HID joystick's axes in the slots of their usages: X 0, Y 1, Z 2, Rx 3, Ry 4, Rz 5, Slider 6. A single flight stick has X, Y, a twist (Rz) and a throttle slider, so seven axes with 2, 3 and 4 always 0, which is the report's `live` (`[0,0,0,0,0,0,1]`). The AETR guess reads throttle from axis 2 and yaw from axis 3, neither of which this stick has: throttle sits at half stick, under the whoop's hover (64.9 percent at its cap of 50), and yaw never moves. So uncalibrated it cannot leave the pad, which is the guess being a radio's guess, and Calibrate sticks is the way a pad that is not a radio in channel order is set up.
+- Checked in Node, the real `InputManager` given this pad's id, mapping, axis count and resting axes (scratch scripts, nothing committed): Choose joystick shows one card, "Joystick 1, SideWinder Joystick", lights it when the stick moves, and the trigger (button 0) accepts it. Calibrate sticks with the twist on axis 5 and the slider on axis 6 completes every step to the check step: centre, sweep (four axes travelled of four needed), throttle identified on axis 6, roll 0, pitch 1, yaw 5. Its name says Joystick, so `namedRadio` gives it the radio's floor on Auto, which is right for a stick that is not a thumb stick.
+- "Joystick 2" is not a word this shell uses for anything but the second card of Choose joystick, and the browser listed one device. It may mean the stick mode (Mode 2 is already set) or the right hand stick. Not understood, so not reproduced. Later the same day the same machine (Edge 159, a 1912 by 994 window, the reporter's name) filed a tune on a calibrated PowerA Switch 2 pad, bug-35dd9228, so the pilot is flying.
+- For the owner: a flight stick could be guessed (seven axes, 2 to 4 never moving, 5 and 6 present), so it flies before Calibrate sticks. That is a change to the input guess and a feature, not this run's to make.
+
+### bug-5b7ea90b (other, "what is the binural tone for? Please explain the reason in the (i) box"): a copy request
+
+- "This tone is annoying." Chrome on an M1 Mac, a DualSense on the standard layout, a career lesson. Binaural tone is off by default (`focusTone: false` in `DEFAULTS`, src/ui/ui.js) and is heard only when turned on: `applyBuses` in src/render/audio.js holds the focus bus at 0 unless `focusOn`, and `setFocusEnabled` is fed from that one setting and nothing else. So the tone was turned on in Settings, Sound. The row's words say what it is (1000 Hz, 6 Hz apart between the ears, needs headphones) and, by the decision in audio.js's comment, claim nothing about what it does. Saying what it is for is the owner's call; passed on, not changed.
+
+### Read, not fixed
+
+- bug-3e8c327e (feel, twitchy, "throttle is touchy", the classic whoop, a TX15 on the AETR guess): the radio's throttle axis reached -0.97 to 0.81 raw, so 0.02 to 0.91 of stick, uncalibrated; Calibrate sticks gives it the whole throw. Not a defect.
+- bug-530cbc79 (feel, soft, the classic whoop at Weight 80, `EMAXJoystick`, the AETR guess): its throttle axis never went under -0.83 raw, so the stick bottom read 9 percent. Calibrate sticks would put the bottom at zero. Not a defect.
+- bug-a5916e15 (feel, floppy, floaty, carries too far, Realistic five inch, a DJI remote Chrome lists as `HID Interface (Vendor: 2ca3 Product: 1021)`, calibrated, stock tune): a feel note, kept.
+- bug-6fc50835 (feel, about right, locked in, a STARTRC radio on the guess): kept.
+- bug-7475c4c8 (feel, floppy, "locked in, no complaints", the whoop on Realistic at Weight 105, an Xbox One pad on the standard layout), filed at 00:14:49Z after the triage began and read before closing: 3D mode was on ("3D mode on: mid stick is no thrust" in its throttle line). One more for the owner's 3D count, after bug-cdeb2f85 on 2026-12-22.
+- The tunes, kept, no code defect: bug-bd9d1c5b, bug-eb9e0966, bug-c8d2ab36, bug-be95d563, bug-853a10bb, bug-35dd9228, bug-5c7132e5, bug-3afe161c, bug-fabd8425, bug-95f1019c, bug-4d089c3f, bug-0d1fce35, bug-a27226ee. bug-35dd9228 is a PowerA Switch 2 pad (no mapping, 10 axes) calibrated in Mode 3 and so flown as a radio, with a gamepad's Right trigger throttle row on; it says better than stock and asks nothing.
+
+### Checks this turn
+
+- No code changed, so no check was added and none was run but the two scratch drives of the input above, against main bb4ba0f. Not run: `npm run verify`, `node scripts/shots.js`, the lints, because nothing changed. Not flown by a person.
+- The Steam game: nothing was reproduced, so there was nothing to run against the repack's `game/` and it was not attached.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:15:17Z): 20 open, the 19 above and bug-7475c4c8, filed at 00:14:49Z and read before it was closed; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id` with curl, status and resolution, 00:16:05Z to 00:16:16Z: 20 updates, 20 answered 200, all `wontfix`, because nothing was fixed. bug-3ec98748 says what the report shows and to run Calibrate sticks with the slider for throttle and the twist for yaw; bug-5b7ea90b that the tone is off by default and where to turn it off, and that the wording is passed to the owner; bug-3e8c327e and bug-530cbc79 name their short throttle travel and Calibrate sticks; bug-7475c4c8 that 3D mode was on and where to turn it off; the other feel notes and the tunes say kept, no code defect. Afterwards (00:16:17Z) the board lists 0 open and 0 in progress.
+
+### For the owner
+
+- Nothing was fixed and nothing went to main or to Steam.
+- A HOTAS or other single flight stick does not fly until it is calibrated, because Chrome on Windows puts its twist and slider on axes 5 and 6 and the AETR guess reads 2 and 3 (bug-3ec98748). A guess for flight sticks would be a feature.
+- What the Binaural tone is for is not said on its row, by the decision recorded in src/render/audio.js. A pilot asked for it to be (bug-5b7ea90b).
+- 3D mode turned up in a floppy feel note again (bug-7475c4c8).

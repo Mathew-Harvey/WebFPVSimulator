@@ -1033,6 +1033,24 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(Math.cos((s.deg * Math.PI) / 180) < -0.9, 'nobody starts with his nose to a wall when the other way is open', `${Math.round(s.x)}, ${Math.round(s.y)}, ${Math.round(s.deg)}`);
 }
 
+/* where nobody drives a house still has its front to the street */
+{
+  const lane = (cls, sub) => {
+    const w = new World(45.44, 12.33);
+    w.tall = () => 2;
+    w.face(0);
+    const [i, j] = w.tileAt(0, 0);
+    const u = (list) => list.map(([x, y]) => { const [e, n] = w.east(x, y); return [w.X + e / w.m - i, w.Y - n / w.m - j]; });
+    const way = { type: 2, tags: { class: cls, ...(sub ? { subclass: sub } : {}) }, lines: [u([[5, 50], [115, 50]])] };
+    const row = Array.from({ length: 5 }, (_, k) => ({ type: 3, tags: { render_height: 12 }, lines: [u([[10 + k * 20, 70], [26 + k * 20, 70], [26 + k * 20, 57], [10 + k * 20, 57]])] }));
+    w.tilesOf([-500, -500, 500, 500]).forEach(([a, b]) => w.give(a, b, a === i && b === j ? { transportation: way.tags.class ? [way] : [], building: row } : {}));
+    w.begin();
+    return Object.values(make(w, 0, 0, 0, 'high').tiers).reduce((t, q) => t + q.pos.length / 9, 0);
+  };
+  const [walk, drive, trail] = [lane('path', 'pedestrian'), lane('minor'), lane('path', 'footway')];
+  say(walk > trail * 1.2 && walk > drive * 0.7, 'houses on a walking street have shops and doors on it, as on a road, and not on a trail', [walk, drive, trail].map(Math.round).join());
+}
+
 /* the mountains of fire, and what a machine takes for a roof on one */
 {
   const at = (lat, lon, tall, seen) => {

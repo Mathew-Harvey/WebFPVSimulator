@@ -80511,3 +80511,17 @@ rainforest, the primids the red sea , hawaii".
   the front: now one in four in Australia and one in seven in America, and the rest have a beam on posts (`bare`), half of them
   over part of the front (`partOf`, plan.js). Fewer triangles than before for those.
 - check:live, check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 7:49 AM (Perth): old towns turn their fronts to the lane
+
+- A house has its door, its shop and its balconies where its street is, and only streets with cars were asked. So the old town of
+  Warsaw, every square in Venice and the bazaar in Istanbul had blank backs to the pilot. Walking streets, squares, and any lane
+  where three tenths of the ground is house count now (`road`, make.js), and a walking street is paved from house to house.
+- What it costs, by proxy, on Low: Venice is the worst, 214 to 221k before and 254 to 264k triangles a frame, 30 to 34 calls; built
+  triangles there 1034 to 1835k over sixteen squares, Warsaw 643 to 740k, Istanbul and Fes 1 or 2 in a hundred. Inside the 300 to
+  380k a frame that Low is held to. Making those squares takes half as long again in the worker in Venice.
+- Seen from the take off: Istanbul, Cape Town, Seoul, Mexico City, Nairobi, Warsaw, Venice, Fes, Bruges.
+- Timed on a real PC at 8ea575a4: RTX 5080 on Low 0.9 to 1.3 ms and on High 2.4 to 3.2 ms a frame at the middle; built in AMD
+  graphics on Low 3.3 to 3.9 ms and on High 20 to 26 ms in cities, which is not smooth. One frame of 771 ms on the AMD in 2,900; in
+  seven more runs it did not come back, and its cause is not known. About 75 ms of script just after Fly, once, each run.
+- check:live (one new line), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

@@ -492,6 +492,10 @@ function groundOf(world, level, x0, y0) {
     layers.push(['ewPath', pools.map((q) => rim(q, 1.35))], ['ewWater', pools]);
     /* a path up a cliff is steps in it, and drawn as a path it was a white
      * scrawl down the face */
+    /* a street for walking is paved from house to house */
+    if (level < 2) {
+      layers.push(['ewPave', ribbons(world.find('paths', wide).filter((w) => w.w > 5 && world.built(...w.line[w.line.length >> 1]) > 0.12).map((w) => ({ ...w, w: w.w + 6 })))]);
+    }
     layers.push(['ewPath', ribbons(world.find('paths', wide)).filter((q) => patch.up((q[0][0] + q[q.length - 1][0]) / 2, (q[0][1] + q[q.length - 1][1]) / 2)[1] > 0.7)]);
     layers.push(['ewPave', world.blocksOf(wide).flatMap((b) => b.lots.drives).filter((q) => q.some(([x, y]) => x > wide[0] && x < wide[2] && y > wide[1] && y < wide[3])).flatMap(whole)]);
   }
@@ -916,7 +920,12 @@ function part(world, box, gfx, flat = Infinity) {
   const place = {
     live: true, at, high: world.ground(...mid) + world.sea, thick: woods.length > gfx.thick, tall: woods.length > gfx.thick ? TALL[climateOf(at)] || 1.2 : 1, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
     land: { at: (x, y) => world.ground(x, y) },
-    road: world.find('ways', wide).filter((w) => w.w >= 5).flatMap((w) => ribbon(w.line, w.w).map((q) => [q])),
+    /* what a house has its front to: a street, a square, and in an old town
+     * a lane that nobody drives in */
+    road: [
+      ...[...world.find('ways', wide).filter((w) => w.w >= 5), ...world.find('paths', wide).filter((w) => w.w > 5 || world.built(...w.line[w.line.length >> 1]) > 0.3)].flatMap((w) => ribbon(w.line, w.w).map((q) => [q])),
+      ...world.find('squares', wide).map((f) => [f.rings[0]]),
+    ],
     trees: real ? clear(real).filter(([x, y]) => !cars.some((c) => Math.hypot(c.x - x, c.y - y) < 2.6) && !drives.some((q) => inRing(q, x, y))) : [...woods, ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],
     lamps: clear(kerbs.lamps),
     fences: blocksHere.flatMap((b) => b.fences.filter((f) => inside(...f.a))),

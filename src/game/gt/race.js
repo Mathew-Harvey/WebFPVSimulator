@@ -1056,7 +1056,7 @@ export class Race {
         c.splits[c.sector] = tNow - c.lapStart;
         this.say('sector', c, { n: c.sector, time: c.splits[c.sector] });
         if (c.sector === 1 && this.match && !this.leg) {
-          this.settle(c, c.lap, c.splits[1], c.lapOk);
+          this.settle(c, c.lap, c.splits[1]);
         }
         c.sector += 1;
       }
@@ -1064,7 +1064,7 @@ export class Race {
     if (this.leg && this.match && c.dist >= (c.legs || 0) * this.leg) {
       c.legs = (c.legs || 0) + 1;
       if (c.legs > 1) {
-        this.settle(c, c.legs - 1, tNow - c.legT, true);
+        this.settle(c, c.legs - 1, tNow - c.legT);
       }
       c.legT = tNow;
     }
@@ -1259,13 +1259,13 @@ export class Race {
    * they are worth that changes, over some seconds, as another step of How
    * quick would have, and never where they are.
    */
-  settle(c, on, took, clean) {
+  settle(c, on, took) {
     const me = this.player;
-    c.part = { n: on, t: took, ok: clean };
+    c.part = { n: on, t: took };
     if (!me || on < 2 || !me.part || me.part.n <= this.settledOn || me.done) {
       return;
     }
-    const { n, t, ok } = me.part;
+    const { n, t } = me.part;
     const times = [];
     let near = 1e9;
     let of = 0;
@@ -1279,7 +1279,7 @@ export class Race {
       }
     }
     const had = times.length;
-    if (n < 2 || !ok || had < Math.min(3, of) || !of) {
+    if (n < 2 || had < Math.min(3, of) || !of) {
       return;
     }
     /* (the first three to come are the quick ones) */
@@ -1292,6 +1292,12 @@ export class Race {
     /* (what they are worth, without the shade there is on it) */
     const quick = 1 - (t * (1 + this.hunt)) / best;
     const slow = (t * (1 + this.hunt)) / last - 1;
+    /* (a spin, or a while in the gravel, is no pace. Over the road's edge is
+     * somebody's all the same: who does it every lap won alone every time) */
+    if (slow > 0.2) {
+      this.settledOn = n;
+      return;
+    }
     let by = 0;
     if (quick > 0.002) {
       by = -Math.min(FINDS, quick);

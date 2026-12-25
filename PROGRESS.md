@@ -87274,6 +87274,8 @@ together-shots gt (its first run beside three others ran out of time waiting for
 
 Latency: nothing in the input path and nothing drawn. A sort of twelve numbers when a car passes a mark every kilometre and a half.
 
+
+
 ## 2026-12-25, the burst stickers and the empty Rooms shelf
 
 "NEW!" and "POW!" on the menu cards are SVG text, which the Steam translator skips, so burst() asks tr() itself and draws
@@ -87296,3 +87298,54 @@ none, one localStorage read on turning to the page.
 
 `gtquali` failed on the joined tree by 12 px: on a phone on its side the note started at 150 where the word above it, which
 leans, ends at 162. It starts at 164. Seen in a picture before and after. Latency: none.
+
+
+
+## 2026-12-25, bikes: Christmas Day round 20, Race day
+
+**The bikes had nothing at stake but the clock.** The cars have cups, the surf has judges, and a downhill rider had three
+medal times. A real race day is one rider at a time, so it breaks no rule of this game (Mat, 2026-12-23: "one rider at a
+time only, its a time trial"). Race day is on the set up page beside Film it: twelve riders, nine of them down already, and
+the quickest of those in the hot seat. The clock and the splits are against that rider, with the place so far under them.
+At the line it is not over: the two who qualified best come down while the results are up, a split at a time, and the table
+moves. Win one and that track is ridden with number 1 on the plate, the helmet and the jersey from then on.
+`src/game/raceday.js` makes the whole field at the press of the button and never looks at the run. The best of the day is
+0.2 to 1.4 in a hundred under what this rider has done there (bronze for somebody who has done nothing), so a good run wins
+it. Each rider has a manner, quick at the top or quick at the bottom, so who leads half way does not always win.
+Not in a room, where the others are people. Nothing is sent anywhere: the places are kept in this browser.
+
+**An arm stayed up.** After a best time, the rider stood on the set up page with an arm in the air until they rode again
+(round 16's doing). Found by the new check.
+
+What went wrong: the first rule held the day's best to bronze at the slowest, so somebody four in a hundred slower than
+bronze could not have won; the check over two hundred fields a track said so before anybody rode one. The results grew by a
+line as the splits came in, under the button a thumb was on its way to: the line has its room from the start.
+Looked at and left: the hill in fewer, larger pieces on Low. A fifth fewer draws and up to a tenth more triangles, and
+nothing here can say which counts for more on a slow card.
+
+Latency: none in a run. The field and its times are worked out at a press on the set up page or the results, the number is
+painted there too, and in the run a split does one count of eleven numbers. No draw, no pass, no shader.
+New check: `minigames-check --only=rideday`, and two lines a track in `check:ride`.
+
+## 2026-12-25, bikes: Christmas Day round 21, the last two of a race day are seen
+
+A race day ended as a list of numbers: the two still to come were names whose splits arrived beside the results. They are
+the riders who are filmed now, always, and each is seen: the view goes to the finish and they come off the last jump and
+over the line in their own kit, and the table moves as they cross. An arm goes up only if they went quicker than whoever
+rode here. All five filmed riders are in every field and the other seats have single names, so a name on the table is a
+face on the hill. What is drawn is their own clean run from the track's film, which every track has for all five.
+
+What went wrong: they rode up to the lens until there was only a knee and a shock to see, so the view leaves them at three
+metres. The first field drew its two from all twelve names, and two of those had no body.
+
+Latency: none in a run. Behind the results one filmed bike stands in for the player's own, which is hidden meanwhile.
+Held by `minigames-check --only=rideday` (one bike on the hill, not the player's, the one named, before the line and after
+it) and a line a track in `check:ride` (all five in the field, each with a run with no fall).
+
+## 2026-12-25, a friend's code that does not work, from a game's page
+
+A wrong code typed on a game's track page ended on NO SUCH ROOM with "Back to rooms" and "Fly solo", neither of which
+was the page it was typed on (Escape was). The card offers Back to that page now, for any reason the join fails, and the
+tracks scene checks the card and both ways off it.
+
+Checks: minigames-check --only=tracks all passed. Latency: none.

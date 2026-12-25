@@ -4579,12 +4579,19 @@ export function createTogether(shell) {
     if (next === 'steam') {
       actions.push(btn('Have a look', '', () => offerPlace(ctx.room.map), { 'data-k': 'steam', 'data-autofocus': true }));
     }
-    /* A room of the pilot's own that would not open has no shelf to go
-     * back to: the map they picked is under this card. */
-    if (next === 'lobby' || (next === 'steam' && why !== 'steamMove') || (next === 'retry' && !ctx.again)) {
-      actions.push(btn('Back to rooms', actions.length ? 'ghost' : '', () => { closeAll(); openLobby(lobbyWay); }, { 'data-k': 'lobby' }));
+    /* A friend's code typed on a game's own page: the way off this card is
+     * that page, not the Rooms shelf or a solo flight. */
+    const door = doorBack;
+    if (door) {
+      actions.push(btn('Back', actions.length ? 'ghost' : '', () => { closeAll(); door(); }, { 'data-k': 'door', 'data-autofocus': !actions.length }));
+    } else {
+      /* A room of the pilot's own that would not open has no shelf to go
+       * back to: the map they picked is under this card. */
+      if (next === 'lobby' || (next === 'steam' && why !== 'steamMove') || (next === 'retry' && !ctx.again)) {
+        actions.push(btn('Back to rooms', actions.length ? 'ghost' : '', () => { closeAll(); openLobby(lobbyWay); }, { 'data-k': 'lobby' }));
+      }
+      actions.push(btn(why === 'steamMove' ? 'Keep flying' : 'Fly solo', 'ghost', () => closeAll(), { 'data-k': 'solo' }));
     }
-    actions.push(btn(why === 'steamMove' ? 'Keep flying' : 'Fly solo', 'ghost', () => closeAll(), { 'data-k': 'solo' }));
     open('cant', () => scrimmed(h('div.card-mid.sheet.halftone', null,
       lettered(head, [INKS.cream, why === 'banned' || why === 'kicked' ? INKS.bail : INKS.amber], 44, 640),
       h('div.state-row', null, h('div.who', null, bust(why === 'kicked' || why === 'banned' ? (ctx.hostAvatar || store.avatar) : store.avatar, expr)), h('div.say', { text: say(ctx) })),

@@ -489,3 +489,19 @@ export function kitPicture({ low = false, number = '27', anisotropy = 4 } = {}) 
   t.needsUpdate = true;
   return t;
 }
+
+/* Another race number on the same picture, the mud on it as it was: between
+ * runs and never in one, because the whole picture is drawn and sent again. */
+export function renumber(t, number) {
+  const { data, width } = t.image;
+  const S = new Sheet(width);
+  draw(S, number);
+  const a = S.g.getImageData(0, 0, width, width).data;
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = a[i];
+    data[i + 1] = a[i + 1];
+    data[i + 2] = a[i + 2];
+  }
+  S.c.width = 0;
+  t.needsUpdate = true;
+}

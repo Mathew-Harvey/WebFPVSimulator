@@ -88019,3 +88019,10 @@ minigames-check words, fails before, passes after. Latency: none.
 `minigames-check tracks` looked for the next track's picture and name in the middle of a fifth of a second's movement, and on
 a busy machine it was over between two looks. It counts the two as they start now. Checks: tracks passed with a random
 tester and the packed Steam build running beside it. Latency: none, a check.
+
+## 2026-12-25, a medal does not lie across a track's name
+
+A tenth visit: every track with a best and a medal. On a small phone held sideways (667x375 and 844x390) the medal tag lay
+over the end of the name on seven of the drift tiles. The tags are smaller on a short screen, and a name its tile has no
+room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
+(new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.

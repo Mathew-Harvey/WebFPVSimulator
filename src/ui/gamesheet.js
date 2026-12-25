@@ -208,6 +208,9 @@ const CSS = `
   .gs-foot:not(:has(.gs-more > :nth-child(3))) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
   .gs.is-wide .gs-foot.is-results:has(.gs-next) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .gs .is-results:has(.gs-next) .gs-acts button.gs-go, .gs .is-results:has(.gs-next) .gs-first button:not(.gs-go) { font-size: 13.5px; } .gs .is-results:has(.gs-next) .gs-more button { font-size: 11px; } .gs-next small { margin-top: 1px; font-size: 10.5px; } .gs.is-wide .gs-foot.is-results .gs-first button:not(.gs-go) { font-size: 13.5px; }
   .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 2px; font-size: 12.5px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
+  /* a next step and five beside it (GT in the longer languages) is too many for
+   * one line: each was 48 wide and its word cut. Two lines, the words whole. */
+  .gs.is-wide .gs-foot.is-results:has(.gs-next):has(.gs-more > :nth-child(5)) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .gs-more:has(> button:nth-child(4)), .gs.is-wide .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* five of them in one line, as GT's set up has: each as wide as its word, or
      Leaderboard read Leaderboar */
@@ -729,15 +732,22 @@ export class SetupSheet {
       this.draw();
       return;
     }
+    /* a click for a setting that changed: held right at the end of its run,
+     * a pad clicked six times a second at nothing */
+    const said = (r) => (r ? `${r.value}|${r.level ? r.level[0] : ''}|${r.paint ?? ''}` : '');
+    const name = this.s.rows[i].name;
+    const was = said(this.s.rows[i]);
     this.s.rows[i].turn(d);
     if (this.s.rows[i].rest) {
       return;
     }
-    pageShell.sound('adjust');
     if (this.turned) {
       this.turned();
     }
     this.draw();
+    if (!this.s || said(this.s.rows.find((r) => r.name === name)) !== was) {
+      pageShell.sound('adjust');
+    }
   }
 
   /* A key, or a pad's press by the key it stands for. True if it was one of
@@ -777,8 +787,11 @@ export class SetupSheet {
       if (this.at < g) {
         this.turn(this.at, right ? 1 : -1);
       } else {
+        const was = this.at;
         this.at = Math.max(g, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
-        pageShell.sound('move');
+        if (this.at !== was) {
+          pageShell.sound('move');
+        }
         this.draw();
       }
     } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {

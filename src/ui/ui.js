@@ -5323,7 +5323,7 @@ const GROUND = {
     mode: ['Assists', 'Full help brakes for the corners. Race car only is you and the car. On the road M is more and N is fewer.'],
     more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
     ghost: 'In practice your best lap drives round with you.',
-    laps: 'Yours in every car, the times to beat, and everybody\'s. Post a lap from here.',
+    laps: 'Yours in every car, the times to beat, and everybody\'s. Post a lap from here, or practise one bend.',
     setUp: 'Another car, another paint, another race.',
     stop: 'Out of the car and back on your quad.',
     ends: 'Ends the race.',

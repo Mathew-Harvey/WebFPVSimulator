@@ -4069,7 +4069,6 @@ export default {
 "qluamo": "Súbete a un coche de drift o de carreras y conduce aquí. B hace lo mismo.",
 "144qcq1": "Súbete a un coche de drift o de carreras. Tus amigos conducen contigo o te graban. B hace lo mismo.",
 "1itkmt8": "Elige un coche y compite.",
-"1f6xe35": "Las tuyas en cada coche, los tiempos a batir y las de todos. Publica una vuelta desde aquí.",
 "1risgdu": "Termina la bajada y sales también de la sala.",
 "8x6gwa": "Termina la manga y sales también de la sala.",
 "1odxb10": "Termina la conducción y sales también de la sala.",
@@ -7581,5 +7580,13 @@ export default {
 "17ssthc": "Condúcelo",
 "pjt6q1": "Arcoíris",
 "81xcbj": "¡Humo arcoíris para ti!",
-"tnxunp": "Gana a Leyenda y tu humo será arcoíris."
+"tnxunp": "Gana a Leyenda y tu humo será arcoíris.",
+"a63k42": "Tiempo por ganar: elige una curva para practicar",
+"uz8gf2": "Practica una curva, una y otra vez",
+"s77a9m": "Vuelta a las vueltas enteras",
+"10j6r1x": "Intento {0}",
+"p223oq": "Otra vez",
+"qxtsx5": "Fuera de pista: esa no cuenta",
+"nmgi1c": "¡Bronce!",
+"7e6sq2": "Las tuyas en cada coche, los tiempos a batir y las de todos. Publica una vuelta desde aquí o practica una curva."
 };

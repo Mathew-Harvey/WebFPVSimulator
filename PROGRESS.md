@@ -86230,3 +86230,12 @@ other two are numbers that were there already.
   stand. verify not run: no quad physics, ABI or build here.
 - LATENCY: no change. Rivals compare a few numbers thirty times a second; the bend's clock is one comparison a frame, in
   practice only; no draw or pass added.
+
+## 2026-12-25: GT's practice words, a held pad, and the results buttons on a phone
+
+- GT's new practice words in nine languages (with "Go {0}" as a pattern), and the pause's Best laps line now ends "or practise one bend."
+- A setting held right or left on a pad clicks once for each change and is silent at the end of its run, where it clicked at nothing.
+- German GT results on a phone with a quicker rival offered cut the second row's words in half (48 px a button). Those two rows are one over the other there now.
+- On a phone held upright the medal on Pick your track lay over the track's name; it sits in the top corner.
+
+Checked: lint:i18n, lint:preload; minigames-check fit, menu, tracks, overpause, drive, gt, ride, surf, film all passed; practice pages read in German at 1280x720 and 844x390; held pad counted on all four set up pages. Latency: none.

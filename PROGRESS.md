@@ -80079,6 +80079,9 @@ rainforest, the primids the red sea , hawaii".
   and every gap is open.
 - What went wrong: a hair of a gap between one container and the next let light through and striped their shadows, so
   they touch.
-- Cost on Medium over North Quay: 100 thousand triangles and 26 calls. Flown at 25 m/s on Low there and on High in
+- Ships lie alongside, where the water is wide enough: a hull, containers in rows, the house and its funnel. Some berths
+  are empty. The first ones took the water's outline for its height, and one solid that is no number stopped the game
+  from starting, so a square now leaves such a solid out.
+- Cost on Medium over North Quay: 105 thousand triangles and 26 calls. Flown at 25 m/s on Low there and on High in
   Rotterdam: nothing late, nothing starved, ticks 0.4 and 0.7 ms at the 99th.
-- Checks run: check:live (three new lines), check:earth, lint:preload, all pass.
+- Checks run: check:live (four new lines), check:earth, lint:preload, all pass.

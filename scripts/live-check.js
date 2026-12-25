@@ -41,7 +41,7 @@ import { earsOf, lieOf, topside, within } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
 import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
-import { docks, quays } from '../src/maps/earth/docks.js';
+import { berths, docks, quays } from '../src/maps/earth/docks.js';
 import { bookFor, regionOf } from '../src/maps/earth/books.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
 import { SIDE, canopy, crownsOf, layoutOf } from '../src/maps/earth/canopy.js';
@@ -592,6 +592,7 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const field = (kind, x0, y0, x1, y1) => ({ kind, rings: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]], box: [x0, y0, x1, y1] });
   const harbour = (green) => ({
     find: (k) => ({ works: [field('work', 0, -300, 500, 0)], shores: [{ line: [[0, 0], [250, 2], [500, 0]] }], green, ways: [{ line: [[0, -150], [500, -150]], w: 8 }] }[k] || []),
+    wet: (x, y) => y > 0 && y < 200,
     open: () => ({ green, wet: (x, y) => y > 0, taken: (x, y, more) => Math.abs(y + 150) < 6 + more }),
     buildings: () => [], ground: () => 3, off: () => true,
   });
@@ -599,11 +600,14 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
     const boxes = [];
     const beams = [];
     docks({ level: 0, prism: (m, q, h0, h1) => boxes.push([q, h0, h1]), beam: (m, a, b) => beams.push(a, b) }, harbour(green), [0, -300, 500, 100]);
-    return { boxes: boxes.filter(([, h]) => h < 20), beams };
+    return { boxes: boxes.filter(([q, h]) => h < 20 && q[0][1] < 0), beams };
   };
   const { boxes, beams } = build([]);
   say(quays(harbour([]), [0, -300, 500, 100]).length === 1 && beams.length >= 80 && beams.some(([, y]) => y > 30), 'a straight quay with a yard has cranes, out over the water', `${beams.length / 2} beams`);
   say(boxes.length > 60 && boxes.every(([q]) => q.every(([x, y]) => y < -20 && Math.abs(y + 150) > 6)), 'and containers, off the quay and the road', `${boxes.length} containers`);
+  const quay = (l) => ({ l, at: (x, d) => [x, -d] });
+  const at = Array.from({ length: 30 }, (_, k) => berths({ wet: (x, y) => y > 0 && y < 200 }, { ...quay(900), at: (x, d) => [x + k * 1000, -d] })).flat();
+  say(at.length > 40 && at.every((b) => b.m[1] - b.long * 0.0725 > 2) && !berths({ wet: (x, y) => y > 0 && y < 50 }, quay(900)).length, 'ships lie off the quay and not through it, and none in a ditch', `${at.length} ships`);
   say(build([field('sand', 0, -40, 500, 0)]).beams.length === 0, 'and a beach has no crane');
 }
 

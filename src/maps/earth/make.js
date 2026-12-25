@@ -756,7 +756,9 @@ function part(world, box, gfx, flat = Infinity) {
   const base = bins.filter((b) => !b.fine && !b.far && b.chunk.startsWith('ew'));
   /* nine numbers a solid: its kind, box or not, two corners or ends, r */
   const kind = (p) => Math.max(0, SOLID_KINDS.indexOf(p.kind));
-  const list = I.P.list.filter((p) => p.solid !== false);
+  /* one solid that is not a number would stop the whole flight */
+  const sound = (p) => (p.t === 'box' ? [...p.lo, ...p.hi] : [...p.a, ...p.b, p.r]).every(Number.isFinite);
+  const list = I.P.list.filter((p) => p.solid !== false && sound(p));
   const solids = new Float64Array(list.length * 9);
   list.forEach((p, i) => solids.set(p.t === 'box' ? [kind(p), 1, ...p.lo, ...p.hi, 0] : [kind(p), 0, ...p.a, ...p.b, p.r], i * 9));
   return {

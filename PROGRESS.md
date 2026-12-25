@@ -87710,3 +87710,10 @@ Checks: minigames-check --only=tracks passed; check:rooms 238 passed, 0 failed; 
 
 "Rear wing" and its line, "Pole Position", "By a Nose" and the reworded No Aids line are in the nine languages.
 lint:i18n ok (7757). Latency: none.
+
+## 2026-12-25, the next track arrives on a game's page
+
+Moving along a game's tracks, the big picture and the track's name were simply there the next instant, a cut where the rest
+of the menus move. The picture now settles in as it loads and the name slides to its place (220 and 200 ms,
+transform and opacity only, none under reduced motion, none for the first, which comes with the page).
+Checks: minigames-check tracks all passed, with a line for it. Latency: none in flight, a menu only.

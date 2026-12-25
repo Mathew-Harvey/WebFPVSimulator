@@ -155,12 +155,26 @@ const VERT = /* glsl */ `
     vUv = corner * 0.5 + 0.5;
     if ( aLook.w > 0.5 && aLook.w < 1.5 ) {
       /* a spark: a bright line along the way it flies, falling */
-      at += aGo.xyz * age + vec3( 0.0, -4.9, 0.0 ) * age * age;
-      at.y = max( at.y, aBorn.y - 0.32 );
-      vec3 v = ( modelViewMatrix * vec4( aGo.xyz + vec3( 0.0, -9.8, 0.0 ) * age, 0.0 ) ).xyz;
+      vec3 go = aGo.xyz + vec3( 0.0, -9.8, 0.0 ) * age;
+      if ( aLook.y > 0.5 ) {
+        /* or a rocket's star, which is stopped by the air and then comes down */
+        float slows = exp( -1.7 * age );
+        at += aGo.xyz * ( 1.0 - slows ) / 1.7 + vec3( 0.0, -1.5, 0.0 ) * age * age;
+        go = aGo.xyz * slows + vec3( 0.0, -3.0, 0.0 ) * age;
+      } else {
+        at += aGo.xyz * age + vec3( 0.0, -4.9, 0.0 ) * age * age;
+        at.y = max( at.y, aBorn.y - 0.32 );
+      }
+      vec3 v = ( modelViewMatrix * vec4( go, 0.0 ) ).xyz;
       mvPosition = modelViewMatrix * vec4( at, 1.0 );
       vec2 d = normalize( v.xy + vec2( 1e-4 ) );
-      mvPosition.xy += d * corner.x * ( aLook.x * 6.0 ) * ( 1.0 - u ) + vec2( -d.y, d.x ) * corner.y * aLook.x;
+      if ( aLook.z > 0.5 ) {
+        /* or a petal, which turns over and over as it goes */
+        vec2 tip = vec2( cos( age * 3.0 + aLook.z ), sin( age * 3.0 + aLook.z ) );
+        mvPosition.xy += ( tip * corner.x * 1.7 + vec2( -tip.y, tip.x ) * corner.y * cos( age * 9.0 + aLook.z * 5.0 ) ) * aLook.x * min( 1.0, 4.0 - 4.0 * u ) * smoothstep( 1.8, 4.5, -mvPosition.z );
+      } else {
+        mvPosition.xy += d * corner.x * ( aLook.x * 6.0 ) * ( 1.0 - u ) + vec2( -d.y, d.x ) * corner.y * aLook.x;
+      }
       vCut = 0.0;
       vAlpha = 1.0;
     } else {
@@ -689,6 +703,9 @@ export class CarFx {
     light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true, ribs = RIBS, rib = RIB, shades = 0,
   } = {}) {
     this.most = most;
+    /* and a little place of its own, behind them, for what falls from trees: in
+     * the smoke's it pushed the smoke out */
+    this.petals = most > 420 ? 170 : 60;
     this.ribs = ribs;
     /* m of road to a piece of a line, and for how many cars it draws the shade */
     this.rib = rib;
@@ -711,7 +728,7 @@ export class CarFx {
     g.setAttribute('position', new THREE.Float32BufferAttribute([1, -c, 0, 1, c, 0, c, 1, 0, -c, 1, 0, -1, c, 0, -1, -c, 0, -c, -1, 0, c, -1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7]);
     const at = (n) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array((most + 1) * n), n);
+      const a = new THREE.InstancedBufferAttribute(new Float32Array((most + 1 + this.petals) * n), n);
       a.setUsage(THREE.DynamicDrawUsage);
       return a;
     };
@@ -798,6 +815,7 @@ export class CarFx {
     this.mesh.onAfterRender = () => {
       this.n -= this.sent;
       this.sent = 0;
+      this.petalN = 0;
     };
     this.group.add(this.mesh);
     this.next = 0;
@@ -808,6 +826,8 @@ export class CarFx {
     this.now = 0;
     this.see = 0;
     this.until = -1;
+    /* and until when there is smoke among it, which alone has a core */
+    this.cloudy = -1;
     this.onT = {};
     /* how far the driver's own smoke has closed in, 0 to 1 */
     this.pall = 0;
@@ -871,6 +891,11 @@ export class CarFx {
     /* and whether a wheel that is off it throws up the ground: the GT cars do
      * their own (../game/gt/trackfx.js) */
     this.digs = false;
+    /* what lies about at a place for a car to lift as it goes by, { hues: a
+     * list of { r, g, b }, much, always }, or nothing. It is in the smoke's own
+     * draw; and unless it is `always` there it is only in the air while there
+     * is smoke, so that it is never a draw more */
+    this.litter = null;
     this.asked = new Map();
   }
 
@@ -985,6 +1010,25 @@ export class CarFx {
     const i = this.next;
     this.next = (i + 1) % this.most;
     this.n += 1;
+    this.until = Math.max(this.until, this.now + life);
+    if (kind < 0.5) {
+      this.cloudy = Math.max(this.cloudy, this.now + life);
+    }
+    this.lay(i, x, y, z, vx, vy, vz, life, size, grow, turn, kind, r, g, b);
+  }
+
+  /* A petal, into its own. */
+  petal(x, y, z, vx, vy, vz, life, size, c) {
+    this.petalAt = ((this.petalAt || 0) + 1) % this.petals;
+    this.petalN = 1;
+    if (this.litter.always) {
+      this.until = Math.max(this.until, this.now + life);
+    }
+    const { day } = this;
+    this.lay(this.most + 1 + this.petalAt, x, y, z, vx, vy, vz, life, size, 1, 0.6 + 5.6 * rand(), 1, c.r * day, c.g * day, c.b * day);
+  }
+
+  lay(i, x, y, z, vx, vy, vz, life, size, grow, turn, kind, r, g, b) {
     const t = this.now;
     /* one number at a time: a list for each of them is a hundred lists a
      * second for somebody to clear away in the middle of a slide */
@@ -1008,7 +1052,6 @@ export class CarFx {
     T[i * 3] = r;
     T[i * 3 + 1] = g;
     T[i * 3 + 2] = b;
-    this.until = Math.max(this.until, t + life);
   }
 
   smoke(x, y, z, vx, vz, much, tint = null, other = false, on = 1, pall = 0) {
@@ -1049,6 +1092,58 @@ export class CarFx {
   flame(x, y, z, vx, vz, size) {
     this.add(x, y - size * 0.4, z, vx, 0, vz, 0.06 + 0.04 * rand(), size * 0.8, 0.7, rand() * 6, 2, 1, 0.72, 0.2);
     this.add(x, y - size * 0.3, z, vx, 0, vz, 0.05, size * 0.55, 0.6, rand() * 6, 2, 1, 0.97, 0.8);
+  }
+
+  /* Petals, or leaves, off the road beside a car at speed, and round behind it
+   * in the air it takes along: more of them the more of it is across the road.
+   * They come up at its sills. Let go of at its tail they were in the lens
+   * before they were seen. */
+  stir(slot, p, body, side, dt) {
+    const { hues, much } = this.litter;
+    if (!this.airs()) {
+      return;
+    }
+    const fast = Math.min(1, Math.abs(p[P.speed]) / 20);
+    const n = Math.floor(much * fast * fast * (slot ? 0.6 : 1) * (this.apart > 0.04 ? 0.4 : 1) * (14 + 24 * side) * dt + rand());
+    const [hx, hz] = [p[P.hx], p[P.hz]];
+    for (let i = 0; i < n; i += 1) {
+      const a = rand() < 0.5 ? -1 : 1;
+      const on = body.axleR + (body.axleF - body.axleR) * rand() ** 1.5;
+      const c = hues[Math.floor(rand() * hues.length)];
+      const out = a * (0.4 + 2.4 * rand());
+      const with1 = 0.72 + 0.4 * rand();
+      this.petal(p[P.x] + hx * on - hz * a, p[P.y] + 0.08, p[P.z] + hz * on + hx * a,
+        p[P.vx] * with1 - hz * out, 1.6 + 3.6 * rand(), p[P.vz] * with1 + hx * out,
+        1 + 0.9 * rand(), 0.055 + 0.035 * rand(), c);
+    }
+  }
+
+  /* whether there is a draw for them to be in */
+  airs() {
+    return this.litter.always || this.cloudy > this.now + 0.4;
+  }
+
+  /* AND THEY COME DOWN, over the road in front of the lens and to either side
+   * of it, from trees that stand back from it: `cam` as the lens is said
+   * everywhere, `v` how fast it goes, m/s. So a car drives through them. */
+  fall(dt, cam, v) {
+    const L = this.litter;
+    if (!L || dt <= 0 || !this.airs()) {
+      return;
+    }
+    const fx = cam[3] - cam[0];
+    const fz = cam[5] - cam[2];
+    const f = Math.hypot(fx, fz) || 1;
+    const wind = this.material.uniforms.uWind.value;
+    const n = Math.floor(L.much * (this.apart > 0.04 ? 0.4 : 1) * (14 + 1.9 * v) * dt + rand());
+    for (let i = 0; i < n; i += 1) {
+      const far = 5 + 13 * rand() + v * (0.35 + 0.8 * rand());
+      const side = (rand() - 0.5) * (9 + far * 0.7);
+      const c = L.hues[Math.floor(rand() * L.hues.length)];
+      this.petal(cam[0] + (fx * far - fz * side) / f, cam[1] - 0.7 + 3.4 * rand(), cam[2] + (fz * far + fx * side) / f,
+        wind.x * 0.6 + rand() - 0.5, -0.4, wind.y * 0.6 + rand() - 0.5,
+        1.2 + 0.7 * rand(), (0.045 + 0.03 * rand()) * (1 + far / 16), c);
+    }
   }
 
   /* Bits of the ground, thrown up and back off a wheel that is in it. */
@@ -1172,6 +1267,9 @@ export class CarFx {
       const go = Math.min(1, Math.max(0, (Math.abs(p[P.speed]) - 5) / 8));
       this.pace = go > this.pace ? Math.min(go, this.pace + dt * 2) : Math.max(go, this.pace - dt * 2);
     }
+    if (this.litter && dt > 0) {
+      this.stir(slot, p, body, side0, dt);
+    }
     if (!slot && this.sMesh) {
       /* a second and a half of a real slide, and as long to blow away */
       /* and half of it on Low, which has not the pixels for the rest; and at
@@ -1291,18 +1389,25 @@ export class CarFx {
     this.see = 0;
     this.lean = 0;
     this.now = now;
+    if (this.litter) {
+      this.mesh.geometry.instanceCount = this.most + 1 + this.petals;
+    }
     this.mesh.visible = this.until > now;
-    this.core.visible = this.mesh.visible;
+    this.core.visible = this.cloudy > now;
     /* nothing drawn, nothing sent: it all goes when there is */
     this.n = Math.min(this.n, this.most);
-    if (this.n > 0 && this.mesh.visible) {
+    const petals = this.petalN > 0;
+    if ((this.n > 0 || petals) && this.mesh.visible) {
       this.sent = this.n;
       const all = this.n >= this.most;
       for (let q = 0; q < 4; q += 1) {
         const a = this.sends[q];
         const w = a.itemSize;
         a.clearUpdateRanges();
-        if (!all) {
+        if (!all && petals) {
+          a.addUpdateRange((this.most + 1) * w, this.petals * w);
+        }
+        if (!all && this.n) {
           const from = (this.next - this.n + this.most) % this.most;
           if (from + this.n <= this.most) {
             a.addUpdateRange(from * w, this.n * w);
@@ -1382,6 +1487,7 @@ export class CarFx {
     this.n = this.most;
     this.sent = 0;
     this.until = -1;
+    this.cloudy = -1;
     this.puffT.length = 0;
     this.rootM.length = 0;
     for (const e of this.ends.values()) {

@@ -35,15 +35,10 @@ import { Dents, letGo, middleOf } from './dents.js';
 import { bodyFor } from './cars-drift.js';
 import { STRIP } from './flecks.js';
 import { carMaterial, paintCar } from './paint.js';
+import { P, POSE } from './pose.js';
 import { OVER } from './tumble.js';
 
-/* A pose, by place. Angles are radians, lengths metres, the rest shares. */
-export const P = {
-  x: 0, y: 1, z: 2, hx: 3, hz: 4, pitch: 5, roll: 6, steer: 7,
-  comp: 8, spin: 12, brake: 16, throttle: 17, revs: 18, gear: 19,
-  slip: 20, speed: 21, smokeL: 22, smokeR: 23, flame: 24, hot: 25, smokeF: 26, vx: 27, vz: 28,
-};
-export const POSE = 29;
+export { P, POSE };
 
 /* A pose whose car is over (./tumble.js). Its angles are then what they say:
  * which way it points, nose up, and rolled from there, in that order, and a
@@ -316,7 +311,7 @@ function neonRing() {
         const pz = Math.abs((y + 0.5) / h - 0.5) * 2.9 * NEON[1] - 0.5;
         /* m out from under the sills, round at the corners */
         const out = Math.sqrt(Math.max(0, px) ** 2 + Math.max(0, pz) ** 2) + Math.min(0, Math.max(px, pz));
-        const lit = 0.17 * (1 - step(out, 0.98, 1.16)) + 0.34 * (1 - step(out, 0.68, 0.78)) + 0.25 * (1 - step(out, 0.44, 0.52));
+        const lit = 0.13 * (1 - step(out, 0.98, 1.16)) + 0.28 * (1 - step(out, 0.68, 0.78)) + 0.22 * (1 - step(out, 0.44, 0.52));
         const dark = 1 - step(out, -0.1, 0.36);
         const v = Math.round(255 * Math.sqrt(lit * (1 - 0.7 * dark)));
         d.set([v, v, v, Math.round(190 * dark)], (y * w + x) * 4);

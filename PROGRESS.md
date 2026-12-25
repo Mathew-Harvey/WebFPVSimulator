@@ -86128,6 +86128,28 @@ The picture on the page is the same: looked at beside the old one.
 What went wrong: I measured script for an hour with other checks running, and
 the readings were noise twice as large as what I was looking for.
 
+## 2026-12-25 08:46Z, drift, Christmas round 15: the light, and a real wheel on Halfway
+
+- THE LIGHT. The set up page has the row the race cars have: midday, overcast, dusk or night on all eight drift tracks and
+  on every circuit the drift cars are let on to, the place's own first. All of it is `src/maps/gtring/hours.js`, which was
+  there: a drift place never asked for it, and the drift cars on a circuit were put back into its own light. Night is the
+  full moon of Yamagiri Pass. What was missing was everything lit by itself: `DrawnCar.lit`, `CarFx.hour`, the guests, the
+  mirror's picture of the rival, the road in the seat's glass, a painted mountain, and the headlights of friends. The two
+  places that are always dark have a day now, with their street lamps and stars put out in it.
+- A REAL WHEEL ON HALFWAY had its pedals helped and nothing else: a learner made 20 of what a pad made 30 to 51, and
+  somebody new nothing at all. `Help.catches`: in a slide the front wheels go half the way from the hands to where the car
+  is going, and going off the road they are turned back. Seven tracks, new, learner, good: 0, 20, 27 before; 15, 38, 41 now.
+  Assisted and Manual on a wheel are as they were. car-check has it on every stretch, r32, e82 and v8.
+- The track's name was cut off in its button on a phone on its side: the size for a small page lost to the one for a tight one.
+- THE BATTLE'S TENTH OF A MILLISECOND is not found. The sheet kept off the card did not mend it (the release thread's card:
+  0.504 before, 0.506 after, 0.403 with no mirror made). It shows with the picture rate let loose and not at a screen's pace.
+  The mend stays, for it costs nothing and is one large canvas less.
+- Went wrong: the first check of the wheel's help was asked of whole laps too, and a learner meets a wall in two minutes of
+  one, where before it was a wall and a spin; it is asked of the stretches. The check of the light was first put on Drift
+  Matsuri, which is not a circuit and has no hours.
+- LATENCY: nothing in a picture by day, or for anybody who leaves the light alone: the lamps' lines are put into the pen's
+  pass when the dark is picked and taken out again. Dusk and Night cost what they cost the race cars, by choice.
+
 ## 2026-12-25, the bikes, round 8 of Christmas Day: lines under the dust, and a friend's hands
 
 - **Black lines right across the trail on a landing**, thin and dotted, one a
@@ -86163,6 +86185,14 @@ card: a rise by reading, a very small one.
 
 Checked: the calls counted on each page in the browser (tracks, set up, results); minigames-check film, menu, tracks, gttrack, gt, drive, ride, surf all passed. Not heard by a person. Latency: none in a run; it is a menu press.
 
+## 2026-12-25: the games' pages arrive, and the results land what you earned
+
+- Set up, results and Pick your track come in with a short pop, as the manga page does and the title menu's pages turn. The scale and translate are the pages' own, so each keeps its tilt.
+- On the results the drift bars fill, the grade is stamped a beat later, and the bike and GT medals you won are stamped one after another.
+- Off for whoever asks for less movement.
+
+Checked: minigames-check fit, menu, tracks, overpause, gt, drive, ride, surf, film all passed; drift results looked at as it arrived. Latency: none in a run; transforms on a menu page.
+
 ## 2026-12-25, the bikes, round 9 of Christmas Day: every track two seconds at a time
 
 Eight whole tracks looked at from top to bottom, a picture every 2.1 seconds of
@@ -86193,6 +86223,77 @@ second now, and passes.
 
 Latency: none. A few hundred corners more in one mesh at Edelweiss alone, the
 other two are numbers that were there already.
+
+## 2026-12-25 09:00Z, GT, the eighth list: rivals who learn you, and one bend over and over
+
+- RIVALS WHO LEARN YOU (`driver.js`, `race.js`, `gt.js`). A pass on the brakes worked on the same rival at the same bend for
+  ever. Where the player goes by is noted for the field on that track, and once it has been done twice at a bend whoever is in
+  front of them there shuts the door ten times as often (2 of 40 before, 20 after), and it is said once a race. Somebody who
+  brakes early is dived at from further back from the second lap. It is kept from race to race on a track till another is
+  picked. Not among friends. And whoever the player goes by has their best minutes for forty seconds: places taken back
+  after lap one went up from 0.2 to 0.7 a race at Ryusei Ring and 0.5 to 1.0 at Golden Ridge, with no more contact.
+- ONE BEND, OVER AND OVER (`drill.js`). The results named the bend the time is in, and to try something in it was a whole
+  lap. A press on the line, or on any bend under Best laps, puts the car on the racing line about two seconds short of it at
+  the speed a lap comes there, times it to where the bend is over, and puts it back. A medal a bend, by the shares of a lap's
+  medals; the best through each kept by car and by list; the best run's car to chase. R is another go. The two halves of a
+  chicane are one bend.
+- A CUP'S COVER. The release thread's check read the car's yellow as 25 to 80 of 1020 from run to run. Twenty covers of
+  different seeds: on one another car was all of the picture, and the lens from behind was as good as from the front to it. A
+  view from the front with nobody between is looked for, and at another moment near the flag if there is none. The number in
+  the check is as it was.
+- The speed no longer touches the gear on the dash.
+- Went wrong: the first way for rivals to learn (each its own memory) almost never came to anything in a race, so it is the
+  field's. A car nobody had passed counted as passed before the lights in a test that sets the clock back: all nine tracks
+  said so. The first bend buttons on the results were 22 px on a phone held sideways, which gttouch saw.
+- Looked at and left: the ragged edge of a car's shadow at Golden Ridge is the car, from above it is right.
+- Checked: check:gt on all nine tracks, whole, on the tree before the bends (one failure each, the clock above; mended, and
+  that part and the two new ones run again on nine); minigames-check gt, gtcup, gtfilm, gtshots, gttouch, gtload, controls,
+  fit; together-shots gt; lint:preload; ride-monkey 63 and 64. A race with no player is the same to the bit, so the nine films
+  stand. verify not run: no quad physics, ABI or build here.
+- LATENCY: no change. Rivals compare a few numbers thirty times a second; the bend's clock is one comparison a frame, in
+  practice only; no draw or pass added.
+
+## 2026-12-25 08:54Z, drift, Christmas round 16: neon
+
+- After dark there is a light under each car in the colour of its smoke, or of its second paint where the smoke is white: the
+  driver's, the rival's and any friend's, in the garage too, and round the colours for whoever has the rainbow. It is one quad
+  drawn in place of the car's shade and not beside it (`DrawnCar.neon`): the ring is added, the shade in the middle of it is
+  as dark as it was, and what the pen reads in the picture's alpha is left alone.
+- gthours found a real one in round 15: a race left at Night handed its light to the drift cars, whose row said Golden hour.
+- Went wrong: the ring was first a metre and a fifth of light at full strength, and from behind the car stood in a pool.
+- LATENCY: a draw for a draw, and only after dark; one texture of 128 by 72 for all of them.
+
+## 2026-12-25 Surf, round six: the ski comes for you, a fall is seen by whoever is filming it, and rivals as good at every spot
+
+- **Nobody came for you.** After the ride of your life, or a fall, there was the sea and a card. The ski comes in now
+  (`fetch` in surfers.js): from forty metres off, round in an arc of spray, and off the gas beside you, 3.7 m away at the
+  nearest. After a fall it starts while the water still has you, or it was not there before the picture went. It is the
+  ski that tows, so it is one draw that was there already, and its engine drops as it gets to you.
+- **Whoever a quad was filming was gone when they fell.** The surfer was drawn where the sum has them, in under the
+  foam. Anybody but the pilot is drawn walked out to the outside of it now, as the film at the end of a heat has had
+  since this morning, and the camera's frame and its marks go by where they are drawn. From straight in front of all nine
+  spots they are clear of the water for 65% of a fall that is not under the flat, where the sum has them for 55%, and that
+  does not count the foam standing out from it, which is what hid them. The rest is a lip in the way.
+- **Rivals as good at one spot as at the next.** What a rival's skill comes to was one line for all nine, and at Cannon
+  Reef one ridden wave in three was worth next to nothing. `COMES_TO` in surfheat.js is a line for each spot, from sixty
+  waves each. Beside a player worth 3, 5 and 7 a heat is won 47, 77 and 62 times in a hundred over 81 heats each, and
+  the last wave decides 47 to 65 in a hundred. `RIVALS` went from 0.77, 0.91, 1.04 to 0.79, 0.96, 1.12, for with better
+  waves from them the old ones lost more than they should. The check read its own copy of that; it reads the game's now.
+- The achievement card lay over the end of what is said about a crash, on a screen between 1210 and 1500 wide
+  (src/ui/minitoast.js, every mini game's). It is as wide as the card it is under there.
+- Giant, a heat of it watched at all nine spots: nothing to mend.
+
+What went wrong: `COMES` was taken already in surfers.js and no ride began till it was renamed. The first walk out took
+somebody a metre and a half in one picture when the wall in front of them went from nothing to ten metres, so it is no
+faster than 24 m/s. And the new check of it said 35% at first, because it counted seconds spent under the flat, where
+there is nothing to be in front of, and looked from inside the wave.
+
+Checks: check:surf 158 of 158 with three new ones (the ski, somebody else's fall, rivals at each of the nine),
+check:surfsound, minigames-check surf and surffilm, ride-monkey seeds 41 and 42, lints frame, preload, boot, i18n.
+Latency: nothing while riding. After a wave, three heights of the sea a frame and a few drops of spray. For somebody else
+falling near the lens: what was worked out every frame is every other frame, and the way out is looked for four steps at
+a time in it, about even (a height is 1.1 thousandths of a millisecond in node); one falling far off costs less than it
+did. Not timed on a GPU.
 
 ## 2026-12-25, bikes: Christmas Day rounds 10 and 11
 

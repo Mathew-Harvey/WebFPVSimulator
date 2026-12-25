@@ -2527,6 +2527,7 @@ export default {
 "1h36qkp": "Ganhe uma medalha de ouro em uma pista de downhill.",
 "12x0rcv": "Piloto suave",
 "1rjnwrl": "Termine uma descida sem cair.",
+"dc64ez": "Quem roda ao seu lado no treino: sua melhor volta, ou um carro no tempo de uma medalha.",
 "lrkrp6": "Seus próprios freios",
 "1fvizcm": "Ganhe uma medalha de downhill com a Ajuda em Manual.",
 "g3qjp0": "Dez montanhas",

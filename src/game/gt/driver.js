@@ -145,6 +145,18 @@ const LOCKS = 0.5;
 const WIDES = 0.6;
 /* m past the edge of the road that is */
 const SPILL = 1.5;
+/* TWICE BITTEN. The field watches the one person in it. A bend where they have
+ * gone by two of them is known for it, and this is how often whoever they come
+ * to there next shuts that door, from who has no wits to who has all of them;
+ * and into a bend somebody was held up at behind them, how much further back
+ * the next goes for the inside from, metres: it was seen where they brake. */
+const TWICE = 2;
+const KNOWS = [0.2, 0.75];
+const SEEN = 3.5;
+/* How many were passed at each bend, by where it begins; and the bends braked
+ * early for, with the lap that was seen on. */
+export const nothingKnown = () => ({ stung: new Map(), seen: new Map() });
+const NOTHING = nothingKnown();
 /* What more of the car the one with no fear at all uses to get by. */
 const DARE = 0.07;
 
@@ -223,6 +235,12 @@ export function habitOf(who, ahead) {
   return who.nerve >= 0.75 ? `${n} is bold: leave them room beside you` : '';
 }
 
+/* And of one in front that has shut the door where the player went by the others. */
+const REMEMBERS = 1.2;
+export function rememberedBy(q) {
+  return q.bot && q.bot.clock - q.bot.knew < REMEMBERS ? `${q.name} knows your move here: go round, or cut back under` : '';
+}
+
 /* How far behind a car the hole it leaves in the air can be felt, metres. */
 export const TOW = 55;
 const SOFT = 1.6;
@@ -285,6 +303,13 @@ export const laned = perRing((R) => {
   return { slow, all };
 });
 
+/* The slow bend that a pass made at `s` was made for: in it, or on the way
+ * down to it; or null, for one in a tow. */
+export function bendOf(s) {
+  const L = ring().length;
+  return laned().slow.find((c) => ((s - c.s0 + 140 + L) % L) < c.s1 - c.s0 + 180) || null;
+}
+
 /* The gas that keeps an engine out of gear at what it is let go from the grid
  * at, `much` of it 0 to 1, whatever the engine. */
 export function revsFor(car, much) {
@@ -335,6 +360,10 @@ export class Driver {
     this.keep = 0;
     this.turn = -1;
     this.dived = -1;
+    /* what is known of the player on this road, which the race has for all of
+     * them (./race.js); and when this one last shut a door because of it */
+    this.known = NOTHING;
+    this.knew = -99;
     this.pass = 0;
     this.passSide = 0;
     this.rest = 0;
@@ -847,7 +876,12 @@ export class Driver {
           }
         }
       }
-      const dive = toCorner > v * 0.5 && toCorner < v * 2.6 && gapF < 5 + (2 + 4 * this.wits) * who.nerve && closing > -0.6 && turn !== this.dived;
+      const { seen } = this.known;
+      const early = front.player && seen.has(turn) && seen.get(turn) < me.lap;
+      if (front.player && !seen.has(turn) && !calm && closing > 2.5 && gapF < 16 && toCorner > v * 0.4 && toCorner < v * 3) {
+        seen.set(turn, me.lap);
+      }
+      const dive = toCorner > v * 0.5 && toCorner < v * 2.6 && gapF < 5 + (2 + 4 * this.wits) * who.nerve + (early ? SEEN * this.wits : 0) && closing > -0.6 && turn !== this.dived;
       if (parked || (!steep && !(calm && me.dist < 420) && gapF > 4 && (((run || held) && bend < 0.0075) || (dive && bend < 0.01) || (front.speed < 12 && v > 22 && bend < 0.0075)))) {
         /* the inside of what comes next, unless they are already there */
         const inside = dir || 1;
@@ -905,7 +939,9 @@ export class Driver {
       const at = this.slowAhead(me, v);
       if (at && behind.dist - me.dist < L / 2 && gapB > 6.5 && gapB < 9 + v * 0.16 && behind.speed > v - 0.6) {
         this.held = turn;
-        if (this.rand() < who.hold * (0.2 + this.wits)) {
+        const knows = behind.player && this.known.stung.get(at.s0) >= TWICE;
+        if (this.rand() < Math.max(who.hold * (0.2 + this.wits), knows ? KNOWS[0] + (KNOWS[1] - KNOWS[0]) * this.wits : 0)) {
+          this.knew = knows ? this.clock : -99;
           this.tally.covers += 1;
           this.foe = behind;
           this.side(at.dir, at);

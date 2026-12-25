@@ -3839,6 +3839,12 @@ async function sceneDriveCircuit() {
     const first = await ev(`${R} return r.C.part;`);
     await turn('Stretch');
     check('the Stretch row is another one', await ev(`${R} return r.C.part !== '${first}' && Math.hypot(r.me.car.x - r.C.x[0], r.me.car.z - r.C.z[0]) < 12;`), await ev(`${R} return r.C.part;`));
+    /* the light: everything that is lit turns with it, and all the way back */
+    const lights = JSON.parse(await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Light');
+      const is = () => { const u = r.drawn.me.material.userData.car; const f = r.fx.material.uniforms; r.neon(); return [u.uNight.value, u.uCarSky.value.getHexString(), u.uCarSun.value.getHexString(), f.uShade.value.getHexString(), r.dh.map.scene.fog.color.getHexString(), r.drawn.me.tube && r.drawn.me.tube.visible ? 'neon' : 'shade'].join(' '); };
+      const saw = []; for (let k = 0; k < r.dh.hours.list.length; k += 1) { saw.push([r.rows()[i].value, is()]); r.sheet.turn(i, 1); } saw.push([r.rows()[i].value, is()]); return JSON.stringify(saw);`));
+    check('the light it is driven in is picked, and the car, the smoke and the air are in it', lights.length === 6 && new Set(lights.map((q) => q[1])).size === 5 && lights[4][0] === 'Night' && lights[4][1].startsWith('2.2 ') && lights.every((q) => q[1].endsWith('neon') === /^(Night|Dusk)$/.test(q[0])), JSON.stringify(lights));
+    check('and its own is again what it was', lights[5].join() === lights[0].join() && lights[0][1].startsWith('0 '), JSON.stringify([lights[0], lights[5]]));
     const run = JSON.parse(await ev(`${R}
       const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
       r.prefs.cam = 'seat'; r.prefs.help = false; r.begin('run'); r.held = false; r.count = 0; r.countSaid = 0;
@@ -4643,7 +4649,23 @@ async function sceneGt() {
     const cam = await ev(`${GR} return r.prefs.cam;`);
     await ev("window.__ui.act('ride-cam'); return 1;");
     check('Change the camera changes it', await ev(`${GR} return r.prefs.cam;`) !== cam);
-    await ev("window.__ui.act('ride-garage'); return 1;");
+    /* one bend, over and over: out of the best laps, and back to whole ones */
+    const pick = (w) => ev(`const b = [...document.querySelectorAll('.gt-over .gt-bend')].find((e) => e.textContent.includes('${w}')); if (!b) return false; b.click(); return true;`);
+    await ev("window.__ui.act('ride-laps'); return 1;");
+    const picked = await pick('Taki');
+    check('a bend picked there is the road again, short of that bend and at speed', picked && await until(`${GR} return window.__ui.screen === 'flight' && !document.querySelector('.gt-over') && r.state === 'race' && Boolean(r.drill) && r.drill.bend.name === 'Taki' && r.player.speed > 25 && r.drill.into(r.player) < r.drill.bend.up + 20;`, 5000));
+    await ev("window.__stopAt = (r) => r.drill.over > 0; await window.__lapAt(40, 0.9); return 1;");
+    const went = await ev(`${GR} const D = r.drill; const k = JSON.parse(localStorage.getItem('webfpv.gt.bends.v1.' + r.prefs.car + '.raw') || '{}'); return { ok: D.ok, time: D.time, kept: k.Taki, best: D.best, of: document.querySelector('.gt-pos').parentNode.parentNode.textContent, note: document.querySelector('.gt-note').textContent, lap: r.player.last };`);
+    check('it is timed, and the best of it is kept', went.ok && went.time > 4 && went.time < 9 && Math.abs(went.kept - went.time) < 0.002 && went.best === went.time && went.note.includes('Taki: 0:0'), JSON.stringify(went));
+    await ev("window.__stopAt = (r) => r.drill.run === 2 && r.drill.time > 1; await window.__lapAt(20, 0.9); return 1;");
+    check('and there it is again, with the best to chase', await ev(`${GR} return r.drill.run === 2 && r.drill.path.length > 40 && /Go 2/.test(document.querySelector('.gt').textContent);`));
+    await press(page, 'KeyR', 'r', 82);
+    check('R is another go', await until(`${GR} return r.drill.run === 3 && r.drill.time < 1;`, 3000));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('ride-laps'); return 1;");
+    await snap(page, 'gt-bends');
+    await pick('Whole laps again');
+    check('Whole laps again is practice as it was', await until(`${GR} return window.__ui.screen === 'flight' && r.state === 'race' && !r.drill && r.race.practice;`, 5000));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('ride-garage'); return 1;");
     check('The garage is the garage', await until(`${GR} return r.state === 'garage' && window.__ui.screen === 'flight';`, 5000));
 
     /* a race: three laps, against the clubmen, to the flag */
@@ -5598,7 +5620,7 @@ async function sceneGtHours() {
     await ev(`${GR} r.prefs.hour = 'night'; r.changed(); return 1;`);
     check('it is kept', await ev("return JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')).hour") === 'night');
     await ev(`${GR} [...document.querySelectorAll('.gs.is-setup .gs-acts button')].find((b) => b.textContent === 'Drift cars').click(); return 1;`);
-    check('the drift cars, who have no lamps out here, get the day', await until("return window.__downhill().wheels === 'drift' && window.__downhill().hours.hour === 'own';", 60000));
+    check('the drift cars get the light they were last driven in, and not that of the race', await until("return window.__downhill().wheels === 'drift' && window.__downhill().hours.hour === 'own';", 60000));
     const errs = pageErrors(page);
     check('no errors on the page, nor from a shader', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

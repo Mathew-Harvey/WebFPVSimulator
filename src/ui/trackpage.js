@@ -228,6 +228,9 @@ export function rememberTrack(game, id) {
 const CSS = `
 .name-dialog-box.qp-page.df-page.tp-page { --i: var(--ink-line); width: min(1560px, calc(100vw - 32px)); height: min(960px, calc(100vh - 32px)); max-height: none; }
 .tp-page button { font-family: var(--ui-font); }
+.name-dialog-box.qp-page.df-page.tp-page { animation: tp-in .18s cubic-bezier(.2,1.4,.4,1); }
+@keyframes tp-in { from { scale: .96; translate: 0 10px; } }
+@media (prefers-reduced-motion: reduce) { .name-dialog-box.qp-page.df-page.tp-page { animation: none; } }
 .tp-page [hidden] { display: none !important; }
 .tp-page .qp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; column-gap: 22px; }
 .tp-tops { grid-column: 3; grid-row: 1 / 3; align-self: center; display: flex; gap: 10px; } .tp-page .tp-tops .qp-btn { flex: none; min-height: 0; padding: 7px 13px; font-size: 14px; box-shadow: none; }

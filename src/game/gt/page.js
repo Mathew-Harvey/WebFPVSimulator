@@ -76,6 +76,9 @@ const APART = 4000;
 const COVER = 3;
 /* how much is played unseen before a picture, for its smoke and its dust */
 const LEAD = 1200;
+/* and where else a cover looks, ms from the flag, if it cannot be seen there;
+ * the flag again if it cannot anywhere */
+const SHIFTS = [0, 700, -700, 1500, -1500, -2500, -4000, -6000, 0];
 /* where a car's x, z, and the way it points are, in its share of a sample */
 const [X, Z, HX, HZ] = [1, 3, 4, 5];
 
@@ -151,8 +154,28 @@ function within(walls, e, x, z) {
   return true;
 }
 
-/* The lens of panel `k`, or of a cover, which is the fourth: [eye, at, fov],
- * and nothing solid in the way. */
+/* Whether a car that is not in the picture for itself stands between a lens at
+ * `e` and the one at p, or right in front of the lens. */
+function hidden(G, e, p, q) {
+  const dx = p[0] - e[0];
+  const dz = p[2] - e[2];
+  const l = Math.hypot(dx, dz) || 1;
+  return G.race.cars.some((c) => {
+    const o = G.cars.bikes[c.k] && G.cars.bikes[c.k].pose;
+    if (!o || o === p || o === q) {
+      return false;
+    }
+    const x = o[0] - e[0];
+    const z = o[2] - e[2];
+    const on = (x * dx + z * dz) / l;
+    const off = Math.abs(x * dz - z * dx) / l;
+    /* (as much as is in the way of all of the car and not only its middle) */
+    return on > -2.6 && on < l - 1.5 && off < 2.4 + Math.max(0, on) * 0.3;
+  });
+}
+
+/* The lens of panel `k`, or of a cover, which is the fourth: [eye, at, fov,
+ * ok], nothing solid in the way, and `ok` if no other car is either. */
 export function lensOf(G, k, p, q) {
   const [x, y, z, hx, hz] = p;
   const put = (u, o, h) => [x + hx * u - hz * o, y + h, z + hz * u + hx * o];
@@ -196,8 +219,11 @@ export function lensOf(G, k, p, q) {
   const free = (e) => (!walls || within(walls, e, x, z)) && G.dh.clear(e, [x, y + 0.9, z]) && G.cars.gapAt(e[0], e[1], e[2], 0.7) >= 0.7 && e[1] > G.dh.ground.floor(e[0], e[2]) + 0.35;
   /* (round a tight bend what is far enough ahead of a car is off the road) */
   const eyes = [1, 0.75, 0.55].flatMap((near) => tries.map(([u, o, h]) => put(u * near, o * near, h)));
-  const eye = eyes.find(free) || eyes.find((e) => !walls || within(walls, e, x, z)) || put(-5.5, 0, 2.2);
-  return [eye, at, fov];
+  const clear = eyes.find((e) => !hidden(G, e, p, q) && free(e));
+  const eye = clear || eyes.find(free) || eyes.find((e) => !walls || within(walls, e, x, z)) || put(-5.5, 0, 2.2);
+  /* (the front of a magazine is of the front of a car: from behind is for
+   * when there is nowhere else) */
+  return [eye, at, fov, Boolean(clear) && (k !== COVER || eyes.indexOf(clear) % tries.length < 4)];
 }
 
 /* Where `q` is in the picture, 0 to 1 across and down, or null. */
@@ -249,7 +275,8 @@ export function racePage(G, back) {
   const cover = coverOf(G);
   const pass = G.finestPass();
   /* (a cover is of the car as it comes over the last line) */
-  const looks = cover ? [{ t: (G.player.time + 2.5) * 1000 + 200, k: -1 }] : moments(G.log, G.me, G.cars.FILM_STRIDE, pass);
+  const flag = (G.player.time + 2.5) * 1000 + 200;
+  const looks = cover ? [{ t: flag, k: -1 }] : moments(G.log, G.me, G.cars.FILM_STRIDE, pass);
   const { place } = G.result;
   const other = cover ? null : G.race.cars.find((c) => c.k === looks[2].k);
   const words = cover || {
@@ -268,18 +295,27 @@ export function racePage(G, back) {
   const snapped = () => {
     const { k, done, grab } = G.shooting;
     const { k: them } = looks[k];
-    const t = Math.min(looks[k].t, G.log.ms - 60);
     const r = G.reel;
-    Object.assign(r, {
-      t: Math.max(0, t - LEAD), i: 0, last: 0, rate: 1, pass: null, view: 0,
-    });
-    G.fx.clear();
-    while (r.t < t - 1) {
-      G.playReel(Math.min(0.04, (t - r.t) / 1000), true);
-    }
-    const p = G.cars.bikes[G.me].pose;
     const q = them >= 0 ? G.cars.bikes[them].pose : null;
-    const [eye, at, fov] = lensOf(G, cover ? COVER : k, p, q);
+    const p = G.cars.bikes[G.me].pose;
+    let lens;
+    /* (home in the middle of the pack there may be no place to see it from,
+     * and it is taken a moment before, or after) */
+    for (const by of cover ? SHIFTS : [0]) {
+      const t = Math.max(LEAD, Math.min(looks[k].t + by, G.log.ms - 60));
+      Object.assign(r, {
+        t: Math.max(0, t - LEAD), i: 0, last: 0, rate: 1, pass: null, view: 0,
+      });
+      G.fx.clear();
+      while (r.t < t - 1) {
+        G.playReel(Math.min(0.04, (t - r.t) / 1000), true);
+      }
+      lens = lensOf(G, cover ? COVER : k, p, q);
+      if (lens[3]) {
+        break;
+      }
+    }
+    const [eye, at, fov] = lens;
     for (let i = 0; i < 3; i += 1) {
       G.cam[i] = eye[i];
       G.cam[3 + i] = at[i];

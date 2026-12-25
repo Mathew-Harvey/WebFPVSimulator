@@ -64,6 +64,19 @@ const CSS = `
 .gs-badge { animation: gs-stamp .3s .35s cubic-bezier(.3,1.5,.5,1) both; }
 @keyframes gs-stamp { from { transform: rotate(-9deg) scale(2.6); opacity: 0; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gs-badge { animation: none; } }
+/* A page arrives as the title's pages turn, a beat of movement, on the scale
+   and translate of their own so it lies over whatever tilt each has. And on
+   the results what was earned lands in turn: the bars fill, the grade and
+   the medals are stamped. */
+.gs { animation: gs-in .18s cubic-bezier(.2,1.4,.4,1); }
+@keyframes gs-in { from { scale: .94; translate: 0 10px; } }
+.gs .dr-bars u i { animation: gs-fill .55s .12s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes gs-fill { from { scale: 0 1; } }
+.gs .dr-grade { animation: gs-stamp .3s .6s cubic-bezier(.3,1.5,.5,1) both; }
+.gs .ride-medals .is-won i { animation: gs-stamp .3s .3s cubic-bezier(.3,1.5,.5,1) both; }
+.gs .ride-medals .is-won.is-m1 i { animation-delay: .45s; }
+.gs .ride-medals .is-won.is-m2 i { animation-delay: .6s; }
+@media (prefers-reduced-motion: reduce) { .gs, .gs .dr-bars u i, .gs .dr-grade, .gs .ride-medals .is-won i { animation: none; } }
 .gs-line { margin: 0 0 10px; font: 800 14px/1.4 var(--ui-font); }
 .gs-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 12px; font: 800 12px/1.25 var(--ui-font); }
 .gs-facts b { display: block; font: 900 italic 21px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -186,7 +199,7 @@ const CSS = `
   .gs-line { margin: 0 0 4px; font-size: 13px; }
   .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
   .gs-row { grid-template-columns: 68px 40px minmax(0, 1fr) 40px; gap: 5px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
-  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: clamp(12.5px, 1.95vw, 15px); } .gs .gs-row button.gs-open { height: auto; min-height: 34px; font-size: clamp(11.5px, 1.75vw, 14px); padding: 2px 3px; } .gs-row small { display: none; }
+  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: clamp(12.5px, 1.95vw, 15px); } .gs .gs-row button.gs-open, .gs.is-tight .gs-row button.gs-open { height: auto; min-height: 34px; font-size: clamp(11.5px, 1.75vw, 14px); padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-row button, .gs.is-tight .gs-row button { height: 44px; }
   .gs .gs-row.is-more.is-more button { min-height: 44px; padding: 2px 6px; font-size: 12px; } .gs.is-short .gs-row > span { font-size: 12px; }

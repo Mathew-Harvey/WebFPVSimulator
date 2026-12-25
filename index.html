@@ -3430,8 +3430,8 @@
          Upright, everything on the results is a size smaller and the buttons
          stay at the foot of it whatever is above them. */
       @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 2; column-gap: 12px; margin-top: 5px; font-size: 11px; line-height: 14px; } .ride-done .ride-p-splits div { gap: 5px; } }
-      /* two of them side by side had half of each name on a small phone, over an empty half page */
-      @media (pointer: coarse) and (max-height: 480px) and (max-width: 860px), (pointer: coarse) and (orientation: portrait) and (max-width: 480px) and (min-height: 620px) { .ride-hud .ride-done .ride-p-splits:not([hidden]) { columns: 1; } }
+      /* two of them side by side had half of each name on a small phone, over an empty half page. (Where the board's lists are on the page too there is not the height) */
+      @media (pointer: coarse) and (max-height: 480px) and (max-width: 860px), (pointer: coarse) and (orientation: portrait) and (max-width: 480px) and (min-height: 620px) { .ride-hud .ride-done:not(:has(.ride-b-tabs)) .ride-p-splits:not([hidden]) { columns: 1; } }
       /* with a mouse this page stands on the right, and the way to report a bug lies
          over the top of it */
       @media (max-height: 480px) and (pointer: fine) { .ride-done .ride-p-splits:not([hidden]) { margin-top: 24px; } }

@@ -88165,7 +88165,9 @@ rounds had been ridden in English on one size of glass, and this is what that co
 
 Looked at and found nothing in: the set up page, the run, the results and the film in English on ten tracks by keys, pad
 and glass in five lights, and on phones in all nine other languages but Korean. The film's own page and its buttons fit in
-each. **Went wrong:** `rideedges` failed three times at Enter on Watch your film, beside other browsers; the results do not
-answer Enter for a moment on purpose, and on a crowded machine that moment outlasted the check's 400 ms. It waits longer.
+each. **Went wrong:** `rideedges` failed at Enter on Watch your film beside other browsers, and was first put down to the
+moment the results do not answer Enter for. It was not that: the check pulls a pad out a few lines above, the game pauses
+for it as it should, and on a slow machine the pause came up over the results and took the Enter. The check waits for the
+pause now, and asks for it.
 Shared files touched: `src/game/lesson.js` (its rules), `src/ui/gamesheet.js` (a set up page 400 wide or less, or on its side
 700 or less), `index.html` (the bikes' own rules).

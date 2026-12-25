@@ -1664,7 +1664,7 @@ async function sceneRideEdges() {
     }
     check('and Ride again is one of them', await pick() === 'Ride again', await pick());
     /* the shared page's order: Ride again, Film it, Set up, the film */
-    for (let k = 0; k < 3 && await pick() !== 'Watch your film'; k += 1) {
+    for (let k = 0; k < 9 && await pick() !== 'Watch your film'; k += 1) {
       await hold({ steer: 1 });
     }
     check('the bars over again and again come to the film', await pick() === 'Watch your film', await pick());
@@ -1747,16 +1747,20 @@ async function sceneRideEdges() {
     }
     await press1(0);
     check('and A on Ride is at the gate', await until(`${R} return !r.sheet && r.state === 'wait';`, 4000));
+    /* the lead pulled out is a pause, and it came some moments later, over the
+     * results: the Enter meant for the film was the pause's */
     await ev("navigator.getGamepads = () => []; return 1;");
+    check('a pad pulled out is a pause', await until("return window.__ui.screen === 'paused';", 8000));
+    await sleep(400);
+    await page.tap('Escape');
+    await until("return window.__ui.screen === 'flight';", 5000);
     await ev(`${R} r.setMode('assist'); return 1;`);
 
     /* THE RESULTS BY THE KEYBOARD: Enter on a button is that button. */
     await run(33);
     await until(`${R} return !r.hud.panel.hidden;`, 5000);
-    /* past the quiet moment a page that comes up under a hand has
-     * (QUIET_MS, src/ui/padkeys.js), which is three tenths of a second of the
-     * page's own and was longer than this waited beside two other checks */
-    await sleep(1500);
+    /* past the quiet moment a page that comes up under a hand has */
+    await sleep(600);
     await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Watch your film').focus(); return 1;");
     await page.tap('Enter');
     check('Enter on Watch your film watches it, and does not ride again', await until(`${R} return Boolean(r.screen);`, 5000), await ev(`${R} return r.state;`));
@@ -1843,6 +1847,8 @@ async function sceneRideEdges() {
     for (const [w, h] of [[640, 360], [2560, 1080], [500, 900], [1280, 720]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
       await sleep(350);
+      /* (once it is laid out for it, which on a crowded machine is some frames after) */
+      await until(`${R} const b = r.hud.panel.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth;`, 4000);
       const fit = await ev(`${R} const b = r.hud.panel.getBoundingClientRect(); return { fit: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, b: [b.left, b.top, b.right, b.bottom].map(Math.round) };`);
       check(`the results fit a window ${w} by ${h}`, fit.fit, JSON.stringify(fit.b));
     }

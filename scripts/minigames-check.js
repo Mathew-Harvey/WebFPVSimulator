@@ -1188,7 +1188,7 @@ async function sceneRide() {
     const medals = await ev("return [document.querySelectorAll('.ride-done .ride-medals span').length, document.querySelectorAll('.ride-done .ride-medals .is-won').length, document.querySelector('.ride-done .ride-medals + .gs-line').textContent];");
     check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d s to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
-    check('and the ways on, the ride first', ways === 'Ride again, Film it, Set up, Watch your film, Change track, Leave', ways);
+    check('and the ways on, the ride first', ways === 'Ride again, Film it, Set up, Watch your film, Change track, Manga page, Leave', ways);
     /* Ten splits down a short window pushed the last buttons off the panel's
      * foot (2026-12-23, the longer tracks). */
     await page.cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -1199,6 +1199,15 @@ async function sceneRide() {
     check('all of it in a window of 1024 by 600, nothing to scroll for', over[0] <= 6 && over[1] <= over[2], over.join());
     await page.cdp.send('Emulation.clearDeviceMetricsOverride', {}, page.sessionId);
     await sleep(300);
+    /* THE RUN AS A PAGE OF MANGA (src/ui/runpage.js): three pictures of it,
+     * none of them empty, and the way back is these results with their film
+     * going on. */
+    await ev("document.querySelector('.ride-done .ride-page').click(); return 1;");
+    const paged = await until(`${R} return Boolean(r.paged && r.paged.ready);`, 30000);
+    const leaf = JSON.parse(await ev(`${R} const p = r.paged; if (!p || !p.canvas) { return 'null'; } const g = p.canvas.getContext('2d'); const { PANELS } = await import('/src/ui/runpage.js'); return JSON.stringify({ size: [p.canvas.width, p.canvas.height, p.box.isConnected], tones: PANELS.map((q) => { const xs = q.map((v) => v[0]); const ys = q.map((v) => v[1]); const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; const d = g.getImageData(x0 + (x1 - x0) * 0.2, y0 + (y1 - y0) * 0.3, (x1 - x0) * 0.6, (y1 - y0) * 0.4).data; const set = new Set(); for (let i = 0; i < d.length; i += 4 * 97) { set.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); } return set.size; }), words: [...document.querySelectorAll('.rp button')].map((b) => b.textContent) });`));
+    check('Manga page draws three moments of the run', paged && leaf && leaf.tones.length === 3 && leaf.tones.every((n) => n > 24) && leaf.size[2], JSON.stringify(leaf));
+    await page.tap('Escape');
+    check('and Escape is the results again, their film going on', await until(`${R} const a = r.edit && r.edit.t; if (r.paged || document.querySelector('.rp') || !r.edit || r.hud.panel.hidden) { return false; } await new Promise((d) => setTimeout(d, 300)); return Boolean(r.edit) && r.edit.t !== a;`, 8000), await ev(`${R} return JSON.stringify([Boolean(r.paged), Boolean(document.querySelector('.rp')), Boolean(r.edit), r.hud.panel.hidden]);`));
     /* The board's times (src/share/rides.js), off a board that is here in
      * the page: what is asked, what is sent, and what the panel says. */
     const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);

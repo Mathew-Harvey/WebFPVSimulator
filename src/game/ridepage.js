@@ -71,6 +71,10 @@ export function momentsOf(T) {
   if (fell < 0) {
     best('fast', (q) => (q.air > 0 || q.down > 0 ? 0 : q.v));
   }
+  /* a page is three pictures, whatever there was in the run */
+  for (let k = got.length; k < 3 && T.length; k += 1) {
+    got.push({ i: Math.floor(((k + 0.5) * T.length) / 3), kind: 'fast' });
+  }
   let ms = 0;
   if (a >= 0) {
     let [i, j] = [a, a];

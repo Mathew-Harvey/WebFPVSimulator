@@ -20,7 +20,7 @@
  *   --old           the drivers without their wits (src/game/drift/wits.js)
  *   --road=drkiri   only the roads with that in their name (and no verdict),
  *   --kind=spins, --skill=2, --manner=0 the same of the rest
- *   --only=ahead    nothing but them in front
+ *   --only=ahead    nothing but them in front, --only=behind them behind
  *   --seeds=3       how many of each, --from=5 the first of them
  *
  * This file is part of WebFPVSimulator.
@@ -189,7 +189,7 @@ function half(C, W, {
   const them = make(CARS[(seed + 1) % CARS.length], leads ? 9 : 0, rivalOf(C, skill, 3 + skill + seed * 5, !leads, manner));
   const [a, b] = leads ? [you, them] : [them, you];
   const M = {
-    t: 0, near: 0, slides: 0, gap: 0, pairs: [], swaps: [], taps: 0, bangs: 0, dips: 0, dipT: 0, over: 0, cpu: 0, steps: 0, best: 99, passed: 0, door: 0, off: 0, offT: 0, flicks: 0, saws: 0, turned: 0, wasSteer: 0, wasTurn: 0, gaps: [], hung: [], far: 0,
+    t: 0, near: 0, slides: 0, gap: 0, pairs: [], swaps: [], taps: 0, bangs: 0, dips: 0, dipT: 0, over: 0, cpu: 0, steps: 0, best: 99, passed: 0, door: 0, off: 0, offT: 0, flicks: 0, saws: 0, turned: 0, wasSteer: 0, wasTurn: 0, gaps: [], hung: [], kicks: [], kickT: 0, far: 0,
   };
   const tell = (e) => {
     const { car, on, said } = e;
@@ -335,6 +335,17 @@ function half(C, W, {
         M.wasTurn = way;
       }
       M.wasSteer = st;
+      const W = them.hands.wits;
+      if (W && W.flickT > 0 && !M.kickT) {
+        M.kicks.push(0);
+        M.kickT = 0.7;
+      }
+      if (M.kickT) {
+        /* how far its nose goes the other way, against the road */
+        const nose = -W.flick * -Math.asin(clamp(them.on.hx * them.car.hz - them.on.hz * them.car.hx, -1, 1));
+        M.kicks[M.kicks.length - 1] = Math.max(M.kicks[M.kicks.length - 1], nose);
+        M.kickT = Math.max(0, M.kickT - dt);
+      }
       const out = Math.abs(them.on.d) > C.half - 0.75;
       M.off += out && !M.offT ? 1 : 0;
       M.offT = out ? 0.6 : Math.max(0, M.offT - dt);
@@ -385,7 +396,8 @@ const middle = (l) => (l.length ? [...l].sort((x, y) => x - y)[Math.floor(l.leng
 async function road(id) {
   const S = CIRCUITS[id];
   pick(id, S.real ? (await S.real()).default : null);
-  const C = circuitCourse(id, S.name, -1);
+  /* the judged lap, which is what a battle is on and what LEVELS is found on */
+  const C = circuitCourse(id, S.name, 0);
   const W = circuitWalls(C);
   room(C, W);
   seatMarks(C, at);
@@ -399,12 +411,12 @@ async function road(id) {
         const seed = FROM + q;
         /* all four manners at every level, over the ten players and the roads */
         const manner = Number(arg('manner', (seed * 5 + skill + Object.keys(PLAYERS).indexOf(kind) + ROADS.indexOf(id)) % 4));
-        for (const leads of arg('only', '') === 'ahead' ? [false] : [true, false]) {
+        for (const leads of { ahead: [false], behind: [true] }[arg('only', '')] || [true, false]) {
           const R = half(C, W, {
             kind, skill, seed, leads, manner,
           });
           out.push({
-            road: id, kind, skill, seed, manner, leads, t: R.t, slides: R.slides, gap: R.gap, door: R.door, near: R.near, pairs: R.pairs, swaps: R.swaps, taps: R.taps, bangs: R.bangs, dips: R.dips, lead: R.lead.total, chase: R.chase.total, close: R.chase.close, copy: R.chase.copy, lost: R.lost, youLost: R.youLost, spins: R.spins, gaps: R.gaps, hung: R.hung, saws: R.saws, off: R.off, flicks: R.wits ? R.wits.flicks || 0 : 0, passed: R.passed, cpu: R.cpu, steps: R.steps, slips: R.wits ? R.wits.slips : 0, caught: R.wits ? R.wits.caught : 0,
+            road: id, kind, skill, seed, manner, leads, t: R.t, slides: R.slides, gap: R.gap, door: R.door, near: R.near, pairs: R.pairs, swaps: R.swaps, taps: R.taps, bangs: R.bangs, dips: R.dips, lead: R.lead.total, chase: R.chase.total, close: R.chase.close, copy: R.chase.copy, lost: R.lost, youLost: R.youLost, spins: R.spins, gaps: R.gaps, hung: R.hung, kicks: R.kicks, saws: R.saws, off: R.off, flicks: R.wits ? R.wits.flicks || 0 : 0, passed: R.passed, cpu: R.cpu, steps: R.steps, slips: R.wits ? R.wits.slips : 0, caught: R.wits ? R.wits.caught : 0,
           });
         }
       }
@@ -464,7 +476,7 @@ function ahead(l) {
   const min = total(l, 't') / 60;
   return {
     mark: total(l, 'lead') / l.length, dips: total(l, 'dips') / min, taps: total(l, 'taps') / min, bangs: total(l, 'bangs') / min, lost: total(l, 'lost') / min, spins: total(l, 'spins') / min, gap: total(l, 'gap') / total(l, 'slides'), door: (100 * total(l, 'door')) / total(l, 'slides'), slips: total(l, 'slips') / min, caught: (100 * total(l, 'caught')) / Math.max(1, total(l, 'slips')),
-    near: part(l.flatMap((q) => q.gaps), 0.1), far: part(l.flatMap((q) => q.gaps), 0.9), moves: total(l.map((q) => ({ m: part(q.gaps, 0.9) - part(q.gaps, 0.1) })), 'm') / l.length, hung: deg(part(l.flatMap((q) => q.hung), 0.5)), most: deg(part(l.flatMap((q) => q.hung), 0.9)), saws: total(l, 'saws') / total(l, 'slides'), off: total(l, 'off') / min, flicks: total(l, 'flicks') / min,
+    near: part(l.flatMap((q) => q.gaps), 0.1), far: part(l.flatMap((q) => q.gaps), 0.9), moves: total(l.map((q) => ({ m: part(q.gaps, 0.9) - part(q.gaps, 0.1) })), 'm') / l.length, hung: deg(part(l.flatMap((q) => q.hung), 0.5)), most: deg(part(l.flatMap((q) => q.hung), 0.9)), saws: total(l, 'saws') / total(l, 'slides'), off: total(l, 'off') / min, flicks: total(l, 'flicks') / min, kick: deg(part(l.flatMap((q) => q.kicks), 0.5)),
   };
 }
 const row = (name, o) => console.log(`${name.padEnd(24)}${Object.values(o).map((v) => f(v, 2)).join(' ')}`);
@@ -522,6 +534,11 @@ if (!TABLE) {
   say(kind('brakes').bangs < 0.25 && kind('lifts').bangs < 0.25 && kind('straightens').bangs < 0.25, `and next to nobody who brakes, lifts or straightens up is: ${n(kind('brakes').bangs, 2)}, ${n(kind('lifts').bangs, 2)}, ${n(kind('straightens').bangs, 2)} hard ones a minute`);
   say(led[1].mark - led[0].mark > 5 && led[2].mark - led[1].mark > 5, `in front, a better one is marked higher: ${three(led, 'mark')}`);
   say(led.every((q) => q.dips < 0.5), `and none of them brakes for nothing with you on its door: ${three(led, 'dips', 2)} times a minute`);
+  /* on a rope: what was seen on a screen on 2026-12-25, and what there was of
+   * it then on these roads */
+  const slow = [0, 1, 2].map((q) => ahead(A.filter((w) => w.skill === q && w.kind === 'slow')));
+  say(slow[2].far > slow[1].far && slow[1].far > slow[0].far && slow[0].far > 16 && slow[0].far < 45, `somebody slow is left, and less by one who is easy: nine tenths of the way they are within ${three(slow, 'far', 0)} m (was 9, 13, 41)`);
+  say(led[0].kick > 7 && led[1].kick > 7 && led[0].flicks > 1, `they throw it away from a bend before they throw it in: ${three(led, 'flicks')} times a minute, ${three(led, 'kick', 0)} degrees (was never)`);
   say(led[0].slips > 0.7 && led[0].slips < 4 && led[0].slips > led[2].slips && led[1].slips > 0.3, `they get it wrong, less the better they are: ${three(led, 'slips', 2)} times a minute`);
   say(led.every((q) => q.caught > 90), `and catch it: ${three(led, 'caught', 0)} in a hundred`);
   say([...level, ...led].every((q) => q.lost < 0.25), `none of them is lost on the way: ${three([...level, ...led], 'lost', 2)} times a minute`);

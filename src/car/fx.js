@@ -1206,7 +1206,7 @@ export class CarFx {
       const on = much > from ? Math.min(1, (this.onT[key] || 0) + dt * 1.8) : Math.max(0, (this.onT[key] || 0) - dt * 1.2);
       this.onT[key] = on;
       /* (a rival's first are the small ones at the tyre alone, below) */
-      if (much > from && !(pair && on < 0.22)) {
+      if (much > from && !(pair && on < 0.4)) {
         /* as many as were due, each back where the wheel was: a slow screen
          * has the same cloud as a fast one */
         for (let i = 0; t <= 0 && i < 5; i += 1) {

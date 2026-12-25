@@ -72,25 +72,30 @@ const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 /*
  * By level. late: from seeing to doing, s. copy: how much of the other car's
  * angle is taken for its own. far, close: from its nose to that tail on a
- * straight and in a slide, m. slip: the chance of a mistake in a bend. gives:
+ * straight and in a slide, m. slip: the chance of a mistake in a
+ * bend, and slips: in front. gives:
  * how much sooner than it has to it gives way, s. mood: how far one bend's pace
- * is from the next. saw: how much the hands work in a slide, of a whole turn.
+ * is from the next. saw: how much the hands work in a slide, of a whole turn;
+ * breathes: and how much the angle goes in and out with it. show: how much
+ * further than its level it hangs out in front of somebody. flick: how often a
+ * bend is flicked into, by its manner, that it does. costs: what a mistake takes
+ * of its pace after it.
  */
 const LEVEL = [
   {
-    late: 0.34, copy: 0.6, far: 5.5, close: 3.4, slip: 0.2, gives: 0.55, mood: 0.07, saw: 0.2,
+    late: 0.34, copy: 0.6, far: 5.5, close: 3.4, slip: 0.18, slips: 0.34, gives: 0.55, mood: 0.08, saw: 0.2, breathes: 0.12, show: 1.16, flick: 1, costs: 0.3,
   },
   {
-    late: 0.22, copy: 0.8, far: 2.8, close: 1.2, slip: 0.17, gives: 0.4, mood: 0.05, saw: 0.17,
+    late: 0.22, copy: 0.8, far: 2.8, close: 1.2, slip: 0.16, slips: 0.28, gives: 0.4, mood: 0.06, saw: 0.17, breathes: 0.09, show: 1.06, flick: 0.9, costs: 0.28,
   },
   {
-    late: 0.12, copy: 0.95, far: 1.6, close: 0.7, slip: 0.08, gives: 0.3, mood: 0.03, saw: 0.13,
+    late: 0.1, copy: 0.95, far: 1.6, close: 0.7, slip: 0.07, slips: 0.08, gives: 0.3, mood: 0.01, saw: 0.11, breathes: 0.04, show: 0.78, flick: 0.35, costs: 0.16,
   },
 ];
 
 export const MANNERS = [
   {
-    id: 'bold', angle: 1.08, line: 0, gap: 0.75, slip: 1.6, minds: 1.3, push: 0.07, late: 0, show: 1.2, flick: 0.75,
+    id: 'bold', angle: 1.08, line: 0, gap: 0.75, slip: 1.6, minds: 1.3, push: 0.07, late: 0, show: 1.28, flick: 0.75,
     says: 'This rival is bold: close, and a little wild.',
     hat: '#e8483f',
     end: ['I will not lift. Will you?', 'Good fight! Next time I bring more tyres.', 'Told you I would be on your door.'],
@@ -135,12 +140,13 @@ const THROW = 1.7;
 const HOW_LONG = {
   late: 0.4, deep: 0.36, lift: 0.4, edge: 1.1,
 };
-/* what it costs the one in front: this much of their pace, for this long, s */
-const COSTS = 0.24;
-const PAID = 1.9;
+/* how long the one in front pays for one, s */
+const PAID = 2.2;
 /* away from a bend before it: how long, s, and how much of a whole turn */
-const FLICK = 0.26;
-const FLUNG = 0.5;
+const FLICK = 0.38;
+const FLUNG = 0.58;
+/* and how long before it, s */
+const SOON = 0.95;
 /* A car this far round has lost it, rad; and one this slow is in the way. */
 const GONE = 1.2;
 const CRAWL = 4.5;
@@ -365,7 +371,8 @@ export class Wits {
     const { L } = this;
     /* the bold hang it out further, and more with somebody there to see it; and
      * nobody holds one angle all the way round */
-    m.want *= M.show * (1 + M.push * this.press + 0.09 * Math.sin(this.t * 2.3 + this.seed));
+    const show = Math.max(1, M.show * L.show);
+    m.want = clamp(m.want * show * (1 + M.push * this.press + L.breathes * Math.sin(this.t * 2.3 + this.seed)), -MOST, MOST);
     const was = this.bend;
     this.mistake(dt, car, on, m, plan, this.press);
     if (this.bend !== was) {
@@ -373,16 +380,16 @@ export class Wits {
     }
     this.mood += (this.moods - this.mood) * Math.min(1, dt / 0.5);
     this.owes = Math.max(0, this.owes - dt);
-    m.pace *= 1 + this.mood - COSTS * clamp(this.owes / 0.5, 0, 1) * clamp((PAID - this.owes) / 0.3, 0, 1);
+    m.pace *= 1 + this.mood - L.costs * clamp(this.owes / 0.5, 0, 1) * clamp((PAID - this.owes) / 0.8, 0, 1);
 
     /* AWAY FROM IT FIRST: a straight car, a bend on its way, and room on the
      * side it is flung to. The weight coming back is half of the throw. */
     const v = car.speed;
-    const w = plan.want[C.wrap(Math.round((on.s + 4 + v * 0.62) / C.ds))];
+    const w = plan.want[C.wrap(Math.round((on.s + 4 + v * SOON) / C.ds))];
     const next = w > 0.2 ? 1 : (w < -0.2 ? -1 : 0);
     if (next !== this.asked) {
       this.asked = next;
-      if (next && !this.bend && v > 11 && Math.abs(car.slip) < 0.1 && !this.kind && next * on.d > 1.6 - C.half && this.roll() < M.flick) {
+      if (next && !this.bend && v > 11 && Math.abs(car.slip) < 0.1 && !this.kind && C.half > 3.3 && next * on.d > 2.2 - C.half && this.roll() < M.flick * L.flick) {
         this.flick = -next;
         this.flickT = FLICK;
         this.flicks += 1;
@@ -390,7 +397,7 @@ export class Wits {
     }
     this.flickT -= dt;
     /* and hands that are never still in a slide, in bursts */
-    this.work = L.saw * clamp((Math.abs(car.slip) - 0.12) / 0.2, 0, 1)
+    this.work = L.saw * clamp((Math.abs(car.slip) - 0.12) / 0.2, 0, 1) * clamp((1 - Math.abs(car.slip)) / 0.35, 0, 1)
       * Math.sin(this.t * 13 + this.seed) * (0.45 + 0.55 * Math.sin(this.t * 2.9 + this.seed * 1.7));
   }
 
@@ -419,7 +426,7 @@ export class Wits {
         const i = C.wrap(Math.round((on.s + car.speed * 0.8) / C.ds));
         const wide = dir > 0 ? (C.roomL ? C.roomL[i] : 9) : (C.roomR ? C.roomR[i] : 9);
         const free = clamp((wide - C.half) / 3, 0, 1);
-        if (this.roll() < L.slip * M.slip * (1 + press * M.minds) * free) {
+        if (this.roll() < (this.leads ? L.slips : L.slip) * M.slip * (1 + press * M.minds) * free) {
           const r = this.roll();
           this.kind = r < 0.25 ? 'late' : (r < 0.65 ? 'deep' : 'lift');
           if (this.leads && r > 0.5 && wide - C.half > 2) {
@@ -486,7 +493,7 @@ export class Wits {
     }
     if (this.leads) {
       if (this.flickT > 0) {
-        input.steer = this.flick * FLUNG;
+        input.steer = this.flick * FLUNG * clamp(14 / v, 0.7, 1);
         input.hand = 0;
         input.throttle = Math.min(input.throttle, 0.3);
       } else if (!input.hand) {

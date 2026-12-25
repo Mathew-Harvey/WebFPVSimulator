@@ -85010,3 +85010,21 @@ an unknown name and had left out TS2663, "did you mean the instance member", whi
 the release's list for every join that touches drift now.
 
 Latency: none. The line reads a field, in a room only.
+
+## 2026-12-25, 03:43Z: a rival in front who drives their own race, and the manga page's faults (drift)
+
+Watched on a real card by the release thread, the rival in front "reads as if on a rope" and was "too clean".
+
+- OFF THE ROPE. `waitFor` (`src/game/drift/bot.js`) gave up a third of the leader's pace within eleven metres of gap. A Rookie gives up at most a fifth now, from twelve metres on and over twenty four more, a Pro a tenth from twenty eight, a Legend nothing, and it comes on over a second or two. Each bend is driven a little quicker or slower than the last, by dice. Behind somebody at seven tenths of the pace, nine tenths of the way they were within 9, 13 and 41 m by level, and are within 16, 26 and 40.
+- THEY THROW IT AWAY FROM A BEND FIRST. Mostly the bold and the late one, hardly ever the tidy one: a third of a second of wheel the other way with the gas eased, ten degrees of nose by the median, and then in. Not on the pass, which is three metres either side.
+- HANDS THAT WORK, more angle (in front the bold one asks for a quarter more, a Rookie of any manner a sixth), an angle that goes in and out, and a new mistake: a back wheel run off the edge of the road.
+- A MISTAKE IS A CHANCE. For two seconds after one the leader is up to a third slower. Two and a half a minute for a Rookie, 0.6 for a Legend, 96 in a hundred of them driven out of.
+- The Legend sees the car ahead a fiftieth of a second sooner, see below.
+- THE MANGA PAGE. The balloon goes in the corner that hides the least of either car and its tail goes to the rival. A battle's page has your marks as large as a judged run's, and the rival's beside them. The third picture is from three metres up and not from six. A lens that would cut a partner's board in two at the side of a panel is passed over for one a little further round. Saving is an ordinary download, which the Steam game asks a place for (its `will-download`), as it does for a share card.
+- A rival's slide begins with the small smoke at the tyre and not with two balls beside the car (High).
+
+WHAT WENT WRONG. `tandem-check` drove a free lap and not the judged one, so LEVELS, which is found on the judged lap, was never what it measured: on the lap a battle is really on, the Legend went over 0.55 s after the car ahead, and the check asks for less than that. The driver was mended (0.12 to 0.1 s of seeing) and not the check. The first flick was a quarter of a second at a third of the wheel: the count said it was there and the pictures showed nothing, 1.5 degrees of it. One that was strong enough took the Legend from 54 marks to 36, by throwing it at the edge it was already beside, so it is done only from where there is road to do it on, and seldom by a Legend. And 7e97ec9b lost a line of `solid` that only a room with a friend runs: together-shots is run on every piece that touches drive.js from now on, and TS2663 is in the undefined name pass.
+
+CHECKS: check:tandem 14 of 14 on 960 halves (two new: a slow one is left, and thrown away from a bend first; both fail on 3b5376ff), check:drive 2730 passed, scenes `drive`, `drivering`, `gtfilm`, `drivetouch` all passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2. Looked at: the flick at Futamine, Kirigaoka and Momijisawa, six pages. Not run: verify.
+
+LATENCY: none to the picture. The rival's driver is 1.3 us a step where it was 1.2, by the check's own clock, 240 steps a second. The page is made with nobody driving.

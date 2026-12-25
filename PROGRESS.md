@@ -88605,3 +88605,11 @@ found there), and keys held when the window loses the focus (let go of). Left as
 a page left for another tab in the middle of a run goes on where it was when one is back, and does not pause.
 
 Latency: no change, a check only.
+
+## 2026-12-25, drift's manga page does not follow you out of the game
+
+`ride-monkey` seed 77 on drkiri, one of the 36 tracks: Manga page pressed on the results and drift left before the page had
+loaded. It came up all the same, over the quad or the menu, with its light and its Back, and Back threw (the cars it goes
+back to were gone). `Take.dispose` lets go of a page still on its way now, as the bikes, surf and GT already did, and a page
+put away with the game does not open the results again (`src/game/drift/take.js`). The seed that failed twice passes, and
+`minigames-check drive` has a line that ends in an error on the page before the mend. Latency: none.

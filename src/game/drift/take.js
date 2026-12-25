@@ -1112,6 +1112,9 @@ export class Take {
     const { D } = this;
     this.paged = true;
     const over = () => {
+      if (!this.paged) {
+        return; /* put away with the game */
+      }
       this.paged = null;
       this.snap = null;
       if (this.edit) {
@@ -1212,8 +1215,12 @@ export class Take {
   }
 
   dispose() {
-    if (this.paged && this.paged.close) {
-      this.paged.close();
+    /* and one still on its way does not come up over the menu: it did, with
+     * a Back that did nothing (2026-12-25) */
+    const page = this.paged;
+    this.paged = null;
+    if (page && page.close) {
+      page.close();
     }
     this.close();
     this.D.dh.guests.hold(false);

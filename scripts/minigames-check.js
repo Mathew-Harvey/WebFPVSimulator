@@ -4219,6 +4219,15 @@ async function sceneDriveCircuit() {
       slip.push(await ev("return window.__ui.screen === 'flight' && document.activeElement === document.body && [...document.querySelectorAll('.name-dialog')].every((d) => d.hidden);"));
     }
     check('the hand brake presses no button that Tab has lit', slip.every(Boolean), slip.join());
+    /* a road that does not come round again, on a free drive: at the foot of it R
+     * put the car back where it was, with its nose to a barrier */
+    const foot = await ev(`${R} const { C, me } = r; const was = C.closed; const hold = r.frame; const o = []; r.frame = () => {}; try {
+      r.prefs.pal = 0; r.begin('free'); r.held = false; r.state = 'run'; C.closed = false; const low = () => { r.state = 'run'; me.seat(C.length - 25, 0, 0); };
+      me.seat(C.length / 2, 0, 0); r.restart(); o.push(Math.abs(me.on.s - C.length / 2) < 3);
+      low(); r.restart(); o.push(me.on.s < C.length / 2);
+      low(); for (let i = 0; i < 50; i += 1) r.mind(0.1); o.push(me.on.s > C.length - 60); for (let i = 0; i < 20; i += 1) r.mind(0.1); o.push(me.on.s < C.length / 2);
+      C.closed = true; low(); const were = me.on.s; r.restart(); o.push(Math.abs(me.on.s - were) < 3 || [were, me.on.s, C.length, r.state, r.mode]); } finally { C.closed = was; r.frame = hold; } return o.join();`);
+    check('at the foot of a road that ends, R or standing about is the top of it again, and nowhere else', foot === 'true,true,true,true,true', foot);
     await ev(`${R} r.toGarage(); return 1;`);
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);

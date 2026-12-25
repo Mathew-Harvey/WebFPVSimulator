@@ -3190,7 +3190,7 @@
       @media not all and (pointer: coarse) { @media (min-width: 761px) and (min-height: 481px) { .surf-hud.surf-hud.surf-hud:not(.is-over) .ride-flash { top: auto; bottom: 19%; left: 26px; right: 62%; text-align: left; transform-origin: 0 100%; } } }
       @media (min-width: 761px) and (min-height: 481px) { .surf-hud .ride-flash { left: 254px; right: 254px; }
         /* through their own eyes the board is where the tips are, so the tips go up */
-        .surf-hud.is-eyes:not(.is-over) .ride-tip { bottom: auto; top: 40px; max-width: min(520px, 37vw); } .surf-hud.is-eyes:not(.is-over) .ride-flash { top: 24%; }
+        .surf-hud.is-eyes:not(.is-over) .ride-tip { bottom: auto; top: 40px; max-width: min(520px, 37vw); } .surf-hud.is-eyes.is-taught:not(.is-over) .ride-tip { top: 104px; } .surf-hud.is-eyes:not(.is-over) .ride-flash { top: 24%; }
         /* the marks on the left and whoever got them on the right of them */
         @media not all and (pointer: coarse) { .surf-hud .surf-heat { left: 22px; bottom: 56px; transform: rotate(-1deg); } .surf-hud.is-over .ride-tip { left: 75%; bottom: 26px; } }
         /* a wave that is over: the card says what the panel up there said, so
@@ -3240,14 +3240,14 @@
       .surf-judges b { position: relative; flex: 1 1 0; padding: 7px 0 6px; background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); font: 900 italic 22px/1 var(--ui-font); font-variant-numeric: tabular-nums; text-align: center; animation: surf-card .2s cubic-bezier(.2,1.8,.4,1) var(--at) both; }
       .surf-judges b:nth-child(odd) { rotate: -3deg; } .surf-judges b:nth-child(even) { rotate: 2deg; }
       .surf-judges b.is-struck { animation: surf-card .2s cubic-bezier(.2,1.8,.4,1) var(--at) both, surf-fade .12s linear calc(var(--stamp) - 200ms) forwards; } .surf-judges .is-struck::after { content: ''; position: absolute; left: 8%; right: 8%; top: 46%; height: 4px; background: #ff6f5e; transform-origin: 0 50%; animation: surf-strike .12s ease-out calc(var(--stamp) - 200ms) both; }
-      .surf-heat.is-judged .surf-mark :is(b, span) { animation: surf-stamp .26s cubic-bezier(.3,1.5,.5,1) var(--stamp) both; }
+      .surf-heat.is-judged .surf-mark :is(b, span) { animation: surf-stamp .26s cubic-bezier(.3,1.5,.5,1) var(--stamp) both; } .surf-mark.is-told :is(b, span) { animation: surf-stamp .26s cubic-bezier(.3,1.5,.5,1) both; }
       .surf-heat.is-judged { animation: surf-in .22s cubic-bezier(.2,1.6,.4,1), surf-jolt .3s linear calc(var(--stamp) + 90ms); }
       @keyframes surf-jolt { 15% { translate: 0 9px; rotate: 2deg; } 45% { translate: 0 -5px; rotate: -1.4deg; } 75% { translate: 0 2px; rotate: .5deg; } }
       @keyframes surf-fade { to { color: #0008; } }
       @keyframes surf-card { from { transform: translateY(26px) scale(.2); opacity: 0; } }
       @keyframes surf-strike { from { transform: scaleX(0); } }
       @keyframes surf-stamp { from { transform: scale(2.6) rotate(-14deg); opacity: 0; } }
-      @media (prefers-reduced-motion: reduce) { .surf-judges b, .surf-judges b.is-struck, .surf-judges .is-struck::after, .surf-heat.is-judged, .surf-heat.is-judged .surf-mark :is(b, span) { animation: none; } }
+      @media (prefers-reduced-motion: reduce) { .surf-judges b, .surf-judges b.is-struck, .surf-judges .is-struck::after, .surf-heat.is-judged, .surf-heat.is-judged .surf-mark :is(b, span), .surf-mark.is-told :is(b, span) { animation: none; } }
       .surf-mark b { display: block; font: 900 italic 84px/.9 var(--ui-font); font-variant-numeric: tabular-nums; }
       .surf-mark span { display: inline-block; margin-top: 6px; padding: 5px 9px; font: 900 italic 15px/1 var(--ui-font); background: var(--amber); border: 3px solid var(--ri); transform: rotate(-3deg); }
       /* what a mark was made of: the moves, what repeats lost, one to try */

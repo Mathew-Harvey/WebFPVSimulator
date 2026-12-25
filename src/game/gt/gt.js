@@ -81,7 +81,7 @@ import { TrackFx, smoking } from './trackfx.js';
 import { Knocks } from './knocks.js';
 import { PLANS } from './plans.js';
 import { trophy } from './trophy.js';
-import { tr } from '../../i18n/i18n.js';
+import { tr, trf } from '../../i18n/i18n.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
 } from '../../input/rig.js';
@@ -1976,6 +1976,8 @@ export class GtGame {
     const fresh = medal > (was && ideal ? reached(was.t, ideal) : 0);
     if (better) {
       this.best = { t: e.time, splits: e.splits, by: this.marks };
+      /* the best there was before this race, for how much was taken off it */
+      this.bestWas = this.newBest ? this.bestWas : (was ? was.t : 0);
       write(BEST_KEY + listOf(p.car, p.help), this.best);
       if (this.lapGhost.length > 60) {
         write(GHOST_KEY + listOf(p.car, p.help), this.lapGhost);
@@ -2420,7 +2422,7 @@ export class GtGame {
       }
     }
     if (this.newBest) {
-      h.append(make('span', 'gs-badge', 'New best lap'));
+      h.append(make('span', 'gs-badge', this.bestWas && this.best ? trf('New best, {0}', (this.best.t - this.bestWas).toFixed(2)) : 'New best lap'));
     }
     left.append(h);
     if (this.cup) {

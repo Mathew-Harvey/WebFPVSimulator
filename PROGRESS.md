@@ -86309,3 +86309,9 @@ Checked: lint:i18n, lint:preload; minigames-check fit, menu, tracks, overpause, 
 - GT's pause row "Your best" is "Beside you" since its medal cars; the gt scene still looked for the old words and failed on the joined tree. It accepts either, as the bikes' line does.
 
 Checked: minigames-check gt all passed.
+
+## 2026-12-25: GT's new best says by how much
+
+- "New best lap" was the only one of the four without the amount. It reads "New best, -0.42" when there was a best before, as the bikes' does; the first ever stays "New best lap".
+
+Checked: minigames-check gt all passed (its film check failed once on the first run and passed on the next two, one of them without this change); lint:i18n. Latency: none.

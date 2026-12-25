@@ -75,6 +75,7 @@ import { Bulbs } from './bulbs.js';
 import { Paper } from './paper.js';
 import { Trophy } from './trophy.js';
 import { Posts } from './posts.js';
+import { Wingman } from './wingman.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
 import { tr, trf } from '../../i18n/i18n.js';
@@ -682,12 +683,15 @@ export class Drive {
     if (this.posts) {
       this.paper.dispose();
       this.trophy.dispose();
+      this.wing.dispose();
       this.posts.dispose();
     }
     this.posts = new Posts(C, this.floor);
     this.paper = new Paper(this.posts.mat, this.floor);
     this.posts.group.add(this.paper.mesh);
     this.trophy = new Trophy(this.posts.mat);
+    this.wing = new Wingman(this.posts.mat, this.floor, (a, b) => this.dh.clear(a, b));
+    this.posts.group.add(this.wing.mesh);
     this.group.add(this.posts.group);
     /* a road nobody can see the stones of is a road at no speed; a circuit's
      * own has them */
@@ -1869,6 +1873,7 @@ export class Drive {
     this.countSaid = 0;
     this.count = battle ? COUNT_MS : 0;
     this.state = 'wait';
+    this.wing.home();
     if (duel || this.friends()) {
       this.shadows(14, 9, 3);
     } else {
@@ -2247,6 +2252,7 @@ export class Drive {
 
   done() {
     this.state = 'done';
+    this.wing.home();
     this.paper.clear();
     this.take.start();
     const T = this.mode === 'battle' && !this.late ? this.tally() : null;
@@ -2727,6 +2733,24 @@ export class Drive {
     }
   }
 
+  /* The lead came out, or the battery ran down (rig.gone): the car waits, as it
+   * does for Esc, and once it goes on it is said who has it. A room waits for
+   * nobody, and there it is said at once. */
+  unplugged(now, src) {
+    if (this.leadOut) {
+      this.leadOut = false;
+      if (src === 'keys') {
+        this.say('Controller unplugged. The keys drive now', '', 'told', 4500);
+      }
+    }
+    if (now && (this.state === 'run' || this.state === 'wait')) {
+      this.leadOut = true;
+      if (this.state === 'run' && !this.friends()) {
+        this.act('pause');
+      }
+    }
+  }
+
   readHands(ch, dt) {
     const I = this.me.input;
     const h = this.hands;
@@ -2739,10 +2763,12 @@ export class Drive {
     const grab = Boolean(W && W.on && (W.gas > 0.1 || W.brake > 0.1 || W.clutch > 0.2 || (h.src !== 'wheel' && Math.abs(W.angle - (h.rim || 0)) > 0.5)));
     const was = h.src;
     h.src = rig.whose(was, W, grab);
+    const lead = rig.gone(h.src, W, dt);
     if (!h.src || (h.src === 'keys' && !Q.moved && rig.cfg.use !== 'keys' && !rig.pad.on && !rig.stick.on)) {
       /* nobody in particular: the shell knows whether that is a radio */
       h.src = this.env.keyboard && this.env.keyboard() ? 'keys' : 'radio';
     }
+    this.unplugged(lead, h.src);
     if (h.src === 'wheel' && !this.prefs.sat) {
       /* the first time a real wheel is turned, the seat is where to be */
       this.prefs.sat = true;
@@ -3014,6 +3040,7 @@ export class Drive {
         /* what a free drive has been, up to now */
         if (this.mode === 'free' && this.state === 'run' && this.take.ready) {
           this.state = 'film';
+          this.wing.home();
           this.take.start();
           this.take.watch();
           if (this.hud) {
@@ -4117,6 +4144,7 @@ export class Drive {
       this.race();
       this.bulbs.frame(dt, p, this.dh.self.show, this.dh.light.night > 0.5, this.cams.cam);
       this.fx.fall(dt, this.cams.cam, p[P.speed]);
+      this.wing.frame(dt, p, this.state === 'wait', this.flown(), !BEHIND.has(this.prefs.cam));
     }
     this.fx.frame(this.clock);
     this.tell(p);
@@ -4125,6 +4153,16 @@ export class Drive {
     if (this.hud && !paused) {
       this.paint(lens * 1000);
     }
+  }
+
+  /* Whether the camera quad is up (./wingman.js): while you drive, on a map
+   * whose fences and lamps paid for it, and not where a friend's own is, nor when the
+   * picture is a quad's already. */
+  flown() {
+    if (this.wired === undefined) {
+      this.wired = Boolean((this.env.scene || this.dh.map.scene).getObjectByName('wire'));
+    }
+    return this.wired && (this.state === 'wait' || this.state === 'run' || this.state === 'out') && this.prefs.cam !== 'quad' && !(this.meet && this.meet.on) && this.filmers.size === 0;
   }
 
   /* After dark there is a light under both cars, in the colour of their smoke,
@@ -4413,6 +4451,7 @@ export class Drive {
   /* The people beside the road let go: those who saw it, and at the end of a
    * run, `least`, somebody always did. */
   cheer(big, least = 0) {
+    this.wing.flip(big);
     this.bulbs.pop(big ? 12 : 4);
     if (!this.stands.roar(big, least)) {
       this.sound.cheer(big);
@@ -4691,6 +4730,7 @@ export class Drive {
     this.loose.dispose();
     this.paper.dispose();
     this.trophy.dispose();
+    this.wing.dispose();
     this.posts.dispose();
     if (this.tarmac) {
       this.tarmac.dispose();

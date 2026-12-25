@@ -4141,6 +4141,37 @@ async function sceneDriveCircuit() {
       const rookie = one(0); go(2200); const ready = r.next && r.next.skill === 0 ? true : r.them && r.them.skill === 0; const b = r.hud.panel.querySelector('.dr-call'); const inRow = b.getBoundingClientRect().height > 30; b.click(); const met = [r.mode, r.skill, r.manner === rookie[2], r.prefs.mode, r.caller];
       r.rivalry.kept = all; r.cups = cups; Object.assign(r.prefs, was); r.recall(); r.toGarage(); return JSON.stringify({ asks, pro, three, none, poor, rookie, ready, inRow, met });`));
     check('after a run alone whoever has not been beaten yet asks for a battle, once in three runs, and one press is it', call.asks.join() === 'true,false,false,true' && call.rookie && call.pro && call.three && /Rookie/.test(call.rookie[0]) && /Pro/.test(call.pro[0]) && call.three[0] === 'Cup' && !call.none && !call.poor && call.ready && call.inRow && call.met.join() === 'battle,0,true,battle,', JSON.stringify(call));
+    /* THE CAMERA QUAD: up from the lights to the line, near the car and never
+     * at the height of its road, clear of the lens, over the right way but for
+     * a roll when the stands cheer, and at home where it has no business. It
+     * is paid for: the wire and the strings are one thing to draw, and lamps a
+     * place has none of are none */
+    const wing = JSON.parse(await ev(`${R} const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); const was = { ...r.prefs }; const W = () => r.wing; const V3 = W().up.constructor;
+      const { kerbsideMeshes } = await import('/src/maps/gtring/venuemesh.js'); const { startLights } = await import('/src/maps/gtring/swept.js'); const string = { kind: 'string', a: [0, 5, 0], b: [9, 5, 0], sag: 1, pts: [] };
+      const K = (list) => { const k = kerbsideMeshes({ kerbside: list }, null, true); const n = k.lines.length ? [k.lines.length, k.lines[0].name, k.lines[0].geometry.attributes.position.count] : 0; k.dispose(); return n; }; const L0 = startLights([]); const L1 = startLights([{ x: 0, y: 0, z: 0 }]);
+      const paid = [K([string]), K([]), L0.mesh.visible, L1.mesh.visible]; L0.dispose(); L1.dispose(); const wired = r.flown() || r.wired; r.wired = true;
+      r.prefs.cam = 'chase'; r.begin('run'); r.held = false; const bot = new DriftBot(r.C, planOf(r.C, 1), 3);
+      ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
+      r.frame(16.7, null, false); const first = W().mesh.visible; let far = 0; let low = 99; let lens = 99; let least = 1; let gap = 0; let had = null; let shots = 0; let busy = 0; const u = new V3(); const real = W().flip; W().flip = () => {};
+      for (let n = 0; n < 1300; n += 1) { if (r.state === 'wait') r.me.input.throttle = 1; r.frame(16.7, null, false); const X = W().mesh.position; const c = r.me.car; const C = r.cams.cam; if (n < 60) continue;
+        far = Math.max(far, Math.hypot(X.x - c.x, X.z - c.z)); low = Math.min(low, X.y - c.y); lens = Math.min(lens, Math.hypot(X.x - C[0], X.y - C[1], X.z - C[2])); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); least = Math.min(least, u.y);
+        if (had) gap = Math.max(gap, Math.hypot(X.x - had[0], X.y - had[1], X.z - had[2])); had = [X.x, X.y, X.z]; shots = Math.max(shots, W().shot); busy = Math.max(busy, W().busy); }
+      W().flip = real; r.cheer(true); let over = 1; for (let n = 0; n < 90; n += 1) { r.frame(16.7, null, false); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); over = Math.min(over, u.y); } const still = W().roll;
+      r.prefs.cam = 'quad'; r.frame(16.7, null, false); const own = W().mesh.visible; r.prefs.cam = 'chase'; r.filmers.set('x', {}); r.frame(16.7, null, false); const friend = r.wing.mesh.visible; r.filmers.delete('x'); r.frame(16.7, null, false); const back = W().mesh.visible;
+      delete r.readHands; delete r.hold.step; r.finish(); r.done(); const after = W().mesh.visible; Object.assign(r.prefs, was); r.toGarage(); const home = W().mesh.visible; r.wired = wired;
+      return JSON.stringify({ wired, paid, first, far, low, lens, least, gap, shots, busy, over, still, own, friend, back, after, home });`));
+    check('a camera quad flies with the car, near it and over it, clear of the lens, and never jumps', wing.first && wing.far < 16 && wing.low > 1 && wing.lens > 1.6 && wing.least > 0.45 && wing.gap < 1.2 && wing.shots > 1 && wing.busy > 0.8, JSON.stringify(wing));
+    check('it rolls right over when the stands cheer, and is not up in its own picture, beside a friend\'s quad, or after the run', wing.over < -0.8 && wing.still === 0 && !wing.own && !wing.friend && wing.back && !wing.after && !wing.home, JSON.stringify(wing));
+    check('something else is no longer drawn for it, and where nothing was it stays at home', wing.paid.join() === '1,wire,28,0,false,true' && wing.wired === false, JSON.stringify([wing.paid, wing.wired]));
+    /* a controller's lead pulled out mid run: the car waits, and says who has it */
+    await ev(`${R} r.begin('run'); r.held = false; r.state = 'run'; window.__pads = navigator.getGamepads; const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+      navigator.getGamepads = () => [pad, null, null, null]; await new Promise((k) => setTimeout(k, 300)); pad.buttons[7] = { pressed: true, touched: true, value: 1 }; return 1;`);
+    check('a controller is taken up on the road', await until(`${R} return r.hands.src === 'pad' && r.rig.had === 'pad';`, 15000));
+    await ev('navigator.getGamepads = () => [null, null, null, null]; return 1;');
+    check('pulled out, the run waits', await until("return window.__ui.screen === 'paused';", 15000));
+    await ev("window.__ui.act('resume'); return 1;");
+    check('and says who drives when it goes on', await until(`${R} return /unplugged/i.test(r.hud.flashBox.textContent) && r.hud.flashBox.classList.contains('is-on') && window.__ui.screen === 'flight';`, 15000), await ev(`${R} return [r.hands.src, r.state, r.hud.flashBox.textContent, window.__ui.screen].join();`));
+    await ev(`${R} navigator.getGamepads = window.__pads; r.toGarage(); return 1;`);
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */

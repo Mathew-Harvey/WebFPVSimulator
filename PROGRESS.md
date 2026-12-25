@@ -87907,3 +87907,19 @@ though the group they are in was hidden by day: on a slow machine the ride's own
 asks whether the group is shown as well. Nothing drawn is different. Checks: minigames-check ride passed alone. Latency:
 none.
 
+
+## 2026-12-25 15:33Z, drift, round 43: what you drew on the road
+
+Behind the results the best slide is played at under half speed from beside the car, and then it cut to the start of the
+film. Now it stands still at the end of the slide, smoke and all, and the lens goes up ahead of the car and looks back
+down at the whole of it: the car at the foot of the picture, its smoke and its black lines behind it round the bend. Two
+seconds up, two to look. `over()` finds the place once, tried from four sides against what is solid, and where none is
+clear it cuts to the film as before.
+
+It was first tried from beside the road, and the car went out of the picture behind nothing at all while the lens looked
+at an empty bend. From ahead the free half of the page, which is taller than wide, is the shape of the thing.
+
+Checked: a line in the drive scene (still, more than 8 m up, then the film from its start, and nothing left standing when
+the film is opened in the middle of it), the hands scene, and pictures at Hoshizaka, Copper Hollow and Port Calista.
+
+Latency: nothing in a drive. The results only.

@@ -3011,7 +3011,11 @@ async function sceneDrive() {
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     const fine = JSON.parse(await ev(`${R} const T = r.take; const E = T.edit; if (!E.fine) { return 'null'; } const { P } = await import('/src/car/drawncar.js'); T.top(); r.frame(16, null, false); const mean = (a, b) => { let n = 0, q = 0; for (let i = 0; i < T.n; i += 1) { const t = T.t[i] - E.t0; if (t >= a && t < b) { n += 1; q += Math.abs(T.me[i][P.slip]); } } return q / n; };
       const o = { ms: E.fine.t1 - E.fine.t0, there: E.t >= E.fine.t0 && E.t < E.fine.t1, slip: mean(E.fine.t0, E.fine.t1), all: mean(0, 1e9), said: r.hud.credit.textContent, smoke: Boolean(T.n) };
-      E.t = E.fine.t1; r.frame(16, null, false); o.then = E.t; o.fined = E.fined; return JSON.stringify(o);`));
+      /* and then it stands still while the lens goes up over it, if there is a way up */
+      E.t = E.fine.t1; r.frame(16, null, false); const c = r.cams.cam; const low = c[1]; o.over = Boolean(T.over(E.fine)); let at = 0; for (let i = 0; i < 230 && !E.fined; i += 1) { r.frame(16, null, false); if (E.rise) at = c[1] - low; }
+      o.up = at; o.stood = E.fined || E.t; for (let i = 0; i < 100 && !E.fined; i += 1) r.frame(16, null, false);
+      o.then = E.t; o.fined = E.fined; T.top(); E.t = E.fine.t1; r.frame(16, null, false); r.frame(16, null, false); o.mid = E.rise; T.seek(0); o.shut = E.rise; T.top(); return JSON.stringify(o);`));
+    check('then the car stands still and the lens goes up over what it drew', fine && (!fine.over || (fine.up > 8 && typeof fine.stood === 'number')) && (!fine.over || fine.mid > 0) && fine.shut === 0, JSON.stringify(fine));
     check('behind the verdict it opens on the finest slide of the run, and then plays from the start', fine && fine.ms > 2000 && fine.ms < 3000 && fine.there && fine.slip > 0.25 && fine.slip > fine.all && fine.said === 'Best slide' && fine.fined && fine.then < 100, JSON.stringify(fine));
     /* the run as a page of manga: three pictures of three moments, no panel of
      * one flat colour, and the results again when it is put away */

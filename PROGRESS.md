@@ -87579,3 +87579,19 @@ What went wrong: the steps' own flag in bikes.js had the name of a function ther
 Latency: none in a run and none on the input path. On the results page, for fifteen seconds after a race day ended in the
 first three: two more bikes and the steps, and a picture of half the usual size for each number, made then. One number of
 the rig more to blend a rider by, nought in a run. Three lines more in `minigames-check --only=rideday`.
+
+## 2026-12-25, surfing round fourteen: filming the giant ones
+
+Filmed with a quad on Ryujin Point and Forte Grande at Giant, as somebody who picks it on the page and presses Film it.
+
+- NOBODY WAS SURFING, for the whole round. The rides of a size of wave are worked out a little a frame while its page
+  stands, and only there: whoever left inside a second took a sea with no rides in it. What is left is now learnt as
+  the page shuts (`learnRest` in surfers.js), six milliseconds at a go behind the count in, half a second in all.
+- A LIP IN THE WAY WAS LOOKED THROUGH, so a picture of nothing but the outside of a barrel made 455 points in four
+  seconds, "In the barrel" and all. `sees` in wave.js asks for the head or the hips with no water between, but for the
+  last stride. From beside a surfer it sees them 3865 times in 3872, as before; through the roof of a barrel 1 in 877.
+- What went wrong: I called a `clamp` build.js does not have. The node try had handed it one, so only the page knew,
+  and it stood still with no word of why. The check imports the real one now.
+
+Two new checks. Latency: the look through the water is asked ten times a second while filming, as it was, and stops at
+the first water it meets; a second line of it only when the first is shut. Nothing in the input path or drawn.

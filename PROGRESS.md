@@ -88009,6 +88009,23 @@ The hand brake ends it now, on its own edge: the car is held on the line with th
 a shared edge would have stopped the gas from ending it. Checks: minigames-check drivecircuit all passed, with a line for
 it; Space pressed on the real card. Latency: none, before the start.
 
+## 2026-12-25, GT: Christmas Day, the nineteenth list: faults only
+
+Mat, 15:25Z: "And ensure the new mini games are bug free, production ready". No new features from here. A robot drove whole races in the page itself, every frame of them looked at by a program: is any number not one, is a car in a car, does a rival stand still for seven seconds, is the lens in something solid or in a car, is a word cut or off the window, do the laps add up. All nine tracks, each with a race on keys on Full help, practice by touch, a lap to qualify and the race after it on a pad, a rolling start by touch, and Race car only on a wheel; and four whole cups, two of them with a lap to qualify before each race. Then the film of each race, three cameras, three laps' worth.
+
+Found and mended, each with a check that fails without the mend:
+
+- THE PICTURE BEFORE LAST. A manga page or a magazine cover is made of the frame drawn next. A frame cap, or a card that is behind, leaves out a frame's drawing, and what was on the canvas then was the film behind the page: the cover for a cup had a rival in the middle and its winner small at the edge, about one time in six here. The shell says on the canvas whether this frame was drawn (`canvas.missed`, main.js, one boolean a frame) and `grab` in `src/ui/runpage.js` hands back an empty picture when it was not, which the page already knew to ask for again. All four games use it. gtcup's cover is taken with the frames capped at 8 a second now: 19 and 22 yellow dots of 1020 without the mend, 73 and 76 with it.
+- A FILM UNDER THE ROAD. The low lens behind the car (`RIDES.low`, replay.js) was at the car's own height and a bit, and down a hill the road behind is the higher: 2.6 seconds from inside the hill at Mount Banksia and 4.7 at Eifelwald. It lies along the road, and never within 0.4 m of it. `film` in gt-check asks it of every lens that goes with the car, every five metres of each lap.
+- A FILM IN A WALL. With the car along a wall, the lens beside it was in the wall. The rest of that shot is the quad's, as it is for a rival going by. And the quad goes up for whoever is close behind.
+- The results stood 52 pixels past a 1280 by 585 window with all they can say, 72 in Spanish. They are 790 wide in a low one, each of the tag, the badge and the four numbers on one line, and fit. Buttons cut in Russian, German, French and Japanese on a phone hold their words (nine languages at 390, 360, 412 and 320 wide, and 667 by 375).
+- `look.over` had no value until the chase camera had been stood once. No way to it was found from the keys or the garage; it has one now.
+
+Looked at and nothing found: every race's order, laps and times, all four cups' points and trophies, a friend who leaves in the middle of a race (they are Out at the foot of the table and the race, the table and the next race go on), twelve cars never in each other, no rival stood still, no word cut.
+
+Latency: no change. One boolean a frame in the shell; the rest is the results' style sheet and a film's camera, neither of which is there while anybody drives.
+
+Not run: `npm run verify`. Nobody has driven it.
 ## 2026-12-25, surf round fifteen: sat out there, watching it come
 
 - In a room the sea is everybody's and waits for nobody, so there are up to eleven seconds between a surfer's waves. It
@@ -88057,11 +88074,32 @@ The nine language read also found Spanish "Encendido" cut to "Encen..." in the p
 long name. The answer now keeps its longest word whole and the name wraps (index.html, the game pause only). Check:
 minigames-check words, fails before, passes after. Latency: none.
 
+## 2026-12-25, a track's arrival is counted as it starts
+
+`minigames-check tracks` looked for the next track's picture and name in the middle of a fifth of a second's movement, and on
+a busy machine it was over between two looks. It counts the two as they start now. Checks: tracks passed with a random
+tester and the packed Steam build running beside it. Latency: none, a check.
+
+## 2026-12-25, a medal does not lie across a track's name
+
+A tenth visit: every track with a best and a medal. On a small phone held sideways (667x375 and 844x390) the medal tag lay
+over the end of the name on seven of the drift tiles. The tags are smaller on a short screen, and a name its tile has no
+room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
+(new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.
+
 ## 2026-12-25 16:26Z, the button presser drives the wharf and the station street
 
 `ride-monkey --end=1` runs each game to its results first, but Kamome Wharf and Ekimae were not in its list and were
 handed the surf game's driver, so it came to their results by luck or not at all (the same seed passed and then failed).
 They are drift's now. Checked: both, and Kirigaoka and Yamagiri, all passed. Latency: none, a tool.
+
+## 2026-12-25, a pad can walk a game's Controls from its pause
+
+Opened from the pause of any of the four games, the Controls page could be left with a held B and nothing else: the D-pad
+moved no light, because the menu's poll stood down for the page over it and nothing else read the pad for that page's row.
+The menu's poll now walks that row while such a page is up (src/ui/ui.js, pollPad; the same for GT's Best laps). Checks:
+minigames-check overpause, a new line that fails before and passes after; seen on GT and surf, B back to the pause and B
+again to the game. Latency: none, the row is polled only while that page is over the pause.
 
 ## 2026-12-25 16:29Z, drift: the graphics changed in the middle of a Cup
 
@@ -88115,3 +88153,50 @@ What went wrong: at Ryusei the pretend player left the line sideways. It had hel
 six seconds, where the game takes a press as Skip and a player cannot.
 
 Latency: none, nothing changed.
+
+## 2026-12-25, a pad's B out of Career goes back one page
+
+B out of Career closed it and the menu under it, which had not been read while Career was up, took the same press and turned
+back again, past Fly solo to the cover. Escape and the Back button did not. The shell now rearms the menu's pad while
+Career has it, as it does for the Steam offer (src/main.js). Checks: career-ui-check, a new line that fails before and passes
+after, 104 and 105 passed (desktop, phone). Latency: none, one flag while Career is up.
+
+## 2026-12-25, surf round sixteen: whole heats by a robot, looking for what a stranger would call broken
+
+No new game in it, faults only. A robot on the page's own keys, pad and glass surfed 66 whole heats: all nine spots, all
+three sizes, Assisted and Manual, seen from behind and from the board, from 844 by 390 to 1920 by 1080, by hands from poor
+to good; then six by nobody, by one key held and by every button mashed; then ten more on phones held upright and on
+tablets. Every picture of every heat was asked: is the lens in the water, is the surfer in the picture, do they hang over
+the water, is anything not a number, is a word cut off or on top of another, has nothing happened for over a minute.
+Found and mended:
+
+- An achievement was said in the middle of a wave, over "Get out now". It waits for the wave to end, and is said with its
+  mark (`src/ui/minitoast.js`; no other game has the class it looks for).
+- What a fall was about could still be up on the next wave, on top of whoever was surfing it. It is up under the lesson.
+- On a phone on its side the lesson lay over the corner of the score; upright the tip lay over the wave's name; on a
+  tablet Restart lay over the lesson's Skip, and the tip over Restart and Camera; at 667 by 375 "Speed for the next wave"
+  lay over the marks. One check now says the longest there is to say at eight sizes and measures it. On the page as it was
+  that check fails at half of them or more.
+- In a room, a friend waiting for their wave was seen standing on it, far out at sea, all the while. They are sat in the
+  line up beside you. The wire carries metres off a crest and has room for 85, and half way between two waves is up to
+  170, so whoever is waiting is sent nearer to the nearest crest by a known share of it, with the nose straight out to
+  sea to be known by (`src/maps/surf/wire.js`).
+
+Looked at and nothing found: every heat ended, on its results, and the total is the best two waves; seven heats posted to
+a real board were on their own spot's list with the right mark, and Clean and Giant offer no post; a quad filming two whole
+rounds, on giants and on clean waves. The robot said "in the water" for up to a third of a second as a rival's wave comes
+over the lens and "over the water" of whoever is sat on the back of a giant, and the pictures of both are right.
+
+What went wrong: my robot surfs five times as fast as the clock, so its first list had an achievement over everything for
+a whole wave. And the first way of sending whoever waits was cut off at 85 m at seven of the nine spots, which the check
+said and I would not have seen at the spot I was looking at.
+
+Five new checks. Latency: one class put on and off at the ends of a wave. Nothing on the way from the hands to the board.
+
+## 2026-12-25, a pad works the web's Browser or Steam page
+
+With a pad, A did nothing on the page "Get it on Steam" opens, its button included, and the D-pad walked the gate behind it.
+The page now holds a pad row of its own (the cross, the store's button, Keep flying free; src/share/steampage.js) and the
+menu under it only asks for that row while the page is up (src/ui/ui.js pollPad). Not checked: whether a real browser lets
+a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
+before and pass after. Latency: none, title pages only.

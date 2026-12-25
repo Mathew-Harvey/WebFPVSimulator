@@ -398,7 +398,7 @@ export class GtGame {
      * the seat is come to, is a picture of nothing) */
     this.neck = new Neck();
     this.look = {
-      yaw: 0, dip: 0, dipV: 0, lean: 0, into: 0, fore: 0, pull: 0, up: 0, near: -1, t: 0, ready: false,
+      yaw: 0, dip: 0, dipV: 0, lean: 0, into: 0, fore: 0, pull: 0, up: 0, over: 0, near: -1, t: 0, ready: false,
     };
     this.sent = {
       x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false, backs: 0,

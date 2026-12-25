@@ -1741,9 +1741,9 @@ async function sceneRideEdges() {
     /* THE RESULTS BY THE KEYBOARD: Enter on a button is that button. */
     await run(33);
     await until(`${R} return !r.hud.panel.hidden;`, 5000);
-    /* past the quiet moment a page that comes up under a hand has
-     * (QUIET_MS, src/ui/padkeys.js) */
-    await sleep(400);
+    /* past the quiet moment a page that comes up under a hand has, which
+     * a busy machine counts from a frame later (QUIET_MS, src/ui/padkeys.js) */
+    await sleep(1500);
     await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Watch your film').focus(); return 1;");
     await page.tap('Enter');
     check('Enter on Watch your film watches it, and does not ride again', await until(`${R} return Boolean(r.screen);`, 5000), await ev(`${R} return r.state;`));
@@ -2174,6 +2174,16 @@ async function sceneOverPause() {
       const up = await until("return Boolean(document.querySelector('.ct'));", 15000).catch(() => false);
       if (up) {
         check('while the page is up the pause has let go of it', await ev('return window.__ui.overPage === true;'));
+        await sleep(600);
+        const tap = async (i) => {
+          await ev(`window.__pad.buttons[${i}] = { pressed: true, value: 1 }; window.__pad.timestamp += 1; return 1;`);
+          await sleep(600);
+          await ev(`window.__pad.buttons[${i}] = { pressed: false, value: 0 }; window.__pad.timestamp += 1; return 1;`);
+          await sleep(600);
+        };
+        await tap(13);
+        await tap(13);
+        check('and the pad walks the page itself', await ev("return Boolean(document.querySelector('.ct .is-pad'));"));
       }
       await ev("window.__ui.onRide('stop'); return 1;");
       await sleep(600);
@@ -4692,6 +4702,31 @@ async function sceneSurfTouch() {
       check('a drag right on the left half steers right, with Speed held', await until(`${R} return r.touch.steer > 0.5 && r.touch.drive;`, 5000));
       await touch('touchEnd', []);
       check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.drive;`, 5000));
+      if (w === 844) {
+        /* the longest there is to say at once, in the middle of a wave, at the
+         * sizes glass comes in: put up and measured in one go, by nobody's clock */
+        const lie = [];
+        for (const [a, b] of [[360, 640], [390, 844], [820, 1180], [1024, 1366], [1180, 820], [667, 375], [740, 360], [844, 390]]) {
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: a, height: b, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+          await sleep(250);
+          lie.push(...await ev(`${R} const H = r.hud; const was = [H.best, H.split, H.tip, H.note, H.words, H.cap].map((e) => [e, e.textContent, e.hidden]); const had = H.box.className; const off = H.learn.hidden; const out = [];
+            const at = (e) => { if (!e || e.hidden || !e.offsetParent || !e.textContent || getComputedStyle(e).opacity === '0') return null; const q = e.getBoundingClientRect(); return { left: q.left + 5, right: q.right - 5, top: q.top + 5, bottom: q.bottom - 5 }; };
+            H.best.textContent = 'Wave 3 of 3, The west bowl'; H.split.textContent = 'Bodhi leads. You need 4.8'; H.note.textContent = 'Start the flip as soon as you leave the lip, and let Stall go once you are round.'; H.words.textContent = 'Jump off the lip again, then lean back in the air'; H.cap.textContent = 'Pop + Right';
+            for (const taught of [true, false]) for (const eyes of [false, true]) {
+              H.tip.textContent = taught ? 'Let go of Stall now, and ride it.' : 'You are in the barrel. Speed if it closes in, Stall if you are getting out in front.'; H.tip.hidden = false; H.learn.hidden = !taught;
+              for (const [c, on] of [['is-busy', true], ['is-over', false], ['is-rival', false], ['is-taught', taught], ['is-eyes', eyes]]) H.box.classList.toggle(c, on);
+              /* (the advice from a fall and a tip are never up together) */
+              for (const less of [H.note, H.tip]) { const all = ['.surf-learn', '.surf-hud .ride-top', '.surf-note', '.surf-hud .ride-tip', '.ride-t-again', '.ride-t-cam', '.touch-pause', '.ride-t-hop', '.ride-t-brake', '.ride-t-pedal', '.surf-meter'].map((c) => [c, document.querySelector(c)]).filter((q) => q[1] !== less).map((q) => [q[0], at(q[1])]).filter((q) => q[1]);
+                for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [m, p] = [all[i][1], all[j][1]]; if (m.left < p.right && p.left < m.right && m.top < p.bottom && p.top < m.bottom) out.push('${a}x${b} ' + all[i][0] + ' and ' + all[j][0] + (eyes ? ' from the board' : '')); } }
+            }
+            H.box.className = had; H.learn.hidden = off; for (const [e, t, h] of was) { e.textContent = t; e.hidden = h; } r.hud.last = {}; return [...new Set(out)];`));
+        }
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+        await sleep(250);
+        check('in the middle of a wave nothing said lies on anything else, on any glass', lie.length === 0, lie.join(', '));
+        const early = await ev("const M = await import('/src/ui/minitoast.js'); const L = await import('/src/game/minilist.js'); M.showMiniToast(L.miniById('FILM_FIRST')); await new Promise((k) => setTimeout(k, 600)); return [Boolean(document.querySelector('.surf-hud.is-busy')), Boolean(document.querySelector('.mini-toast'))].join();");
+        check('and an achievement waits for the wave to be over', early === 'true,false', early);
+      }
       /* fallen off, with the marks up, what to do next time (once they are up
        * out of the water) and the way on */
       await ev(`${R} const real = r.read; r.read = () => Object.assign(r.sticks, { steer: 0, drive: r.model.state === 'tow' ? 1 : 0, stall: r.model.state === 'ride' ? 1 : 0, pop: false }); let n = 0; while (r.state !== 'over' && n < 6000) { r.frame(1000 / 60, null, false); n += 1; } for (let i = 0; i < 75 || (i < 420 && r.state === 'over' && !r.noteUp()); i += 1) r.frame(1000 / 60, null, false); r.read = real; return n;`);
@@ -4707,6 +4742,9 @@ async function sceneSurfTouch() {
           break;
         }
         was = now;
+      }
+      if (w === 844) {
+        check('which is when it is said', await until("return Boolean(document.querySelector('.mini-toast'));", 6000));
       }
       const mess = await ev("const m = (c) => { const e = document.querySelector(c); if (!e || !e.offsetParent || !e.textContent || getComputedStyle(e).opacity === '0') return null; const b = e.getBoundingClientRect(); return { left: b.left + 5, right: b.right - 5, top: b.top + 5, bottom: b.bottom - 5 }; }; const all = ['.surf-heat', '.surf-note', '.ride-tip', '.surf-hud .ride-top', '.ride-t-again', '.ride-t-cam', '.ride-t-hop', '.ride-t-brake'].map((c) => [c, m(c)]).filter((q) => q[1]); const out = []; for (const [c, b] of all) if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) out.push(c + ' off the glass'); for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [a, b] = [all[i][1], all[j][1]]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(all[i][0] + ' on ' + all[j][0]); } return { up: all.map((q) => q[0]), out };");
       check('between waves the marks, the advice and the way on are up, and apart', ['.surf-heat', '.surf-note', '.ride-tip'].every((c) => mess.up.includes(c)) && mess.out.length === 0, JSON.stringify(mess));
@@ -6216,11 +6254,16 @@ async function sceneGtCup() {
     await snap(page, 'gt-cup-end');
     const won = await ev(`${GR} return { by: document.querySelectorAll('.gt-res h2 .gt-trophy').length, shelf: document.querySelectorAll('.gt-shelf .gt-trophy').length, kept: localStorage.getItem('webfpv.gt.trophies.v1'), place: r.cup.races.map((q) => q.place || 0).join() };`);
     check('and a trophy, that is kept', won.by === 1 && won.shelf === 1 && won.kept === '[1,0,0]', JSON.stringify(won));
+    /* (with most frames not drawn, as a cap or a card that is behind leaves
+     * them: what is on the canvas in one of those is the film behind the page,
+     * and one cover in six was of that) */
+    await ev('window.__fps = window.__ui.settings.fpsCap; window.__ui.settings.fpsCap = 8; return 1;');
     await button('Manga page');
     const cover = "const c = document.querySelector('.rp canvas[role=img]'); const b = document.querySelector('.rp .gs-go');";
     check('whose page is the front of a magazine', await until(`${cover} return Boolean(c && b && !b.disabled);`, 40000) && await ev(`${cover} return /^You win the cup!/.test(c.getAttribute('aria-label')) && Math.abs(c.width / c.height - 0.8) < 0.001;`), await ev(`${cover} return c ? c.getAttribute('aria-label') : 'none';`));
     /* the car is in it: its own yellow, where the picture is */
     const seen = await ev(`${cover} const w = 60; const h = 75; const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'); g.drawImage(c, 0, 0, w, h); const d = g.getImageData(4, 18, 34, 30).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] > 95 && d[i + 2] < 90) n += 1; return n;`);
+    await ev('window.__ui.settings.fpsCap = window.__fps; return 1;');
     check('with the car on it', seen > 25, `${seen} of 1020`);
     await snap(page, 'gt-cup-cover');
     await button('Back');
@@ -7112,9 +7155,12 @@ async function sceneTracks() {
       await up(at);
       const moving = "[...document.querySelectorAll('.tp-pic img, .tp-pic h3')].map((e) => e.getAnimations().length).join()";
       const came = await ev(`return ${moving};`);
+      /* (counted as they start: a fifth of a second is over between two looks
+       * on a busy machine) */
+      await ev("window.__came = new Set(); const E = Element.prototype; const was = E.animate; E.animate = function (...a) { if (this.matches('.tp-pic img, .tp-pic h3')) { window.__came.add(this.tagName); } return was.apply(this, a); }; return 1;");
       await page.tap('ArrowRight');
       /* the next track settles in: its name at once, its picture as it loads */
-      check('the next track arrives, where the first came with the page', came === '0,0' && await until(`return ${moving} === '1,1';`, 2000) && await until(`return ${moving} === '0,0';`, 3000), came);
+      check('the next track arrives, where the first came with the page', came === '0,0' && await until('return window.__came.size === 2;', 4000) && await until(`return ${moving} === '0,0';`, 3000), came);
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
       const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);
@@ -7870,10 +7916,69 @@ async function sceneWords() {
       await p.close();
     }
   }
+  console.log('words: a medal on a tile does not lie across its name, on a small phone on its side');
+  const seed = `(() => { for (const id of ['drhoshi','drkiri','drbowl','drfuta','drmomi','drharbor','drclay','drtoge']) localStorage.setItem('webfpv.drive.best.v1.' + id + ':0', JSON.stringify({ total: 98.7, grade: 'S', beat: 2 })); })();`;
+  const m = await openPage({ root: ROOT, width: 667, height: 375, url: '/index.html?unlock=1&edition=steam', seed: [seed] });
+  const n = asks(m);
+  try {
+    await n.until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+    await n.ev("window.__ui.act('gate-games'); return 1;");
+    await sleep(600);
+    await n.ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
+    await n.until("return Boolean(document.querySelector('.tp-page .tp-medal'));", 60000);
+    await sleep(1200);
+    const over = await n.ev(`return [...document.querySelectorAll('.tp-card')].filter((c) => {
+      const tag = c.querySelector('.tp-medal'); const name = c.querySelector('b');
+      if (!tag || !name) return false;
+      const a = tag.getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(name);
+      return [...r.getClientRects()].some((k) => Math.min(k.right, a.right) - Math.max(k.left, a.left) > 2 && Math.min(k.bottom, a.bottom) - Math.max(k.top, a.top) > 2);
+    }).map((c) => c.querySelector('b').textContent);`);
+    const tagged = await n.ev("return document.querySelectorAll('.tp-card .tp-medal').length;");
+    check('every tile name is clear of its medal', tagged > 0 && over.length === 0, `${tagged} medals; under one: ${over.join(', ')}`);
+  } finally {
+    await m.close();
+  }
+}
+
+/* The web's Browser or Steam page with a pad and nothing else: A was dead on
+ * it and the D-pad walked the menu behind it. */
+async function sceneSteamPage() {
+  console.log('steampage: the Browser or Steam page, with a pad');
+  const seed = `window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [window.__pad]; window.__went = 0;
+    addEventListener('click', (e) => { if (e.target.closest && e.target.closest('a[href*="store.steampowered"]')) { window.__went += 1; e.preventDefault(); } }, true);
+    localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, airframe: '5inch', airframeAsked: true }));`;
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html', seed: [seed] });
+  const { ev, until } = asks(page);
+  const press = async (i) => {
+    await ev(`window.__pad.buttons[${i}] = { pressed: true, value: 1 }; window.__pad.timestamp += 1; return 1;`);
+    await sleep(250);
+    await ev(`window.__pad.buttons[${i}] = { pressed: false, value: 0 }; window.__pad.timestamp += 1; return 1;`);
+    await sleep(700);
+  };
+  try {
+    await until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+    await sleep(1500);
+    await ev("window.__ui.openSteamPage('title'); return 1;");
+    await until("return Boolean(document.querySelector('.steam-page'));", 30000);
+    await sleep(900);
+    const before = await ev('return window.__ui.cursor;');
+    await press(13);
+    const at = await ev("return [window.__ui.cursor, Boolean(document.activeElement && document.activeElement.closest('.steam-page'))];");
+    check('the D-pad walks the page, not the menu behind it', at[0] === before && at[1], `cursor ${before} to ${at[0]}`);
+    await ev("document.querySelector('.steam-page-buy').focus(); return 1;");
+    await press(0);
+    check('A on the store\'s button goes to the store', await ev('return window.__went > 0;'));
+    await press(1);
+    check('and B closes the page', await ev("return !document.querySelector('.steam-page');"));
+  } finally {
+    await page.close();
+  }
 }
 
 try {
   if (wanted('pattern')) await scenePattern();
+  if (wanted('steampage')) await sceneSteamPage();
   if (wanted('words')) await sceneWords();
   for (const [map, card, verb] of [['dhsteps', 'mg-dhsteps', 'Ride'], ['surf', 'mg-surf', 'Surf'], ['drhoshi', 'mg-drive', 'Drive'], ['gtring', 'mg-gtring', 'Race']]) {
     if ([wanted('hands'), picked(`hands-${map}`)].some(Boolean)) {

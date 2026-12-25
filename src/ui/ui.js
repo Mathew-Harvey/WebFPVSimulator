@@ -294,7 +294,7 @@ import { FREE, TRACKS } from '../maps/tracks.js';
 import { cardBests } from '../share/ridelists.js';
 import { driveOptions } from '../share/driveoptions.js';
 import { locked, offerOpen } from '../share/steamlock.js';
-import { nextThatWay, padArrows, standardPad } from './padkeys.js';
+import { nextThatWay, padArrows, pollPadRow, standardPad } from './padkeys.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
 import { mountPidsPanel } from './pidspanel.js';
@@ -27858,6 +27858,13 @@ export class Ui {
    * use pitch and roll for the cursor: those screens pose the airframe.
    */
   pollPad(nav) {
+    /* The Browser or Steam page over this menu walks its own row. */
+    if (this.steamPage && this.steamPage.steamPageOpen()) {
+      pollPadRow(performance.now());
+      /* and what was pressed on it is nothing to the menu under it */
+      this.padRearm = true;
+      return;
+    }
     if (this.screen === 'flight') {
       this.padPrev = { up: false, down: false, left: false, right: false, select: false, back: false };
       return;
@@ -27927,6 +27934,11 @@ export class Ui {
     /* nor from a page of a game's own over this menu (its Controls) */
     if (this.padListening || this.overPage) {
       this.padPrev = now;
+      /* that page's row is walked from here: nothing else reads a pad for it
+       * while this menu is up, so only a held B answered on it */
+      if (this.overPage) {
+        pollPadRow(performance.now());
+      }
       return;
     }
     /* The Steam edition's track, offered over whatever is up, reads the pad

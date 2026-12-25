@@ -2935,6 +2935,7 @@ async function film() {
   /* a lens on a pole sees over the hoardings, from both ends of its shot */
   const { rigs } = new Director(() => true);
   const q = {};
+  const near2 = {};
   const blind = rigs.filter((r) => {
     let seen = 0;
     const n = 8;
@@ -2967,7 +2968,11 @@ async function film() {
     let there = 9;
     const E = new Director(null, null, null, (x, y, z, reach) => Math.min(reach, there));
     const P = new Float32Array(40);
-    P[3] = 1;
+    const stood = (d, s = 0) => {
+      pointAt(s, d, q);
+      P.set([q.x, 0, q.z, q.hx, q.hz]);
+    };
+    stood(0);
     E.shot = () => ({ kind: 'flank', key: 'm1' });
     const eye = () => E.frame(P, 0, 0, 1 / 60).slice(0, 3);
     const beside = eye();
@@ -2977,10 +2982,55 @@ async function film() {
     const after = eye();
     E.shot = () => ({ kind: 'flank', key: 'm2' });
     const next = eye();
+    /* and not inside of the wall, with the car along it: flank is on the right
+     * of the car and low on its left */
+    const hug = [['flank', 1], ['low', 0]].map(([kind, side]) => {
+      /* (where the wall runs as the road does) */
+      const { edge, n, step } = ring();
+      const k = Math.ceil(8 / step);
+      const at = edge[side].findIndex((e, i) => i > k && i < n - k && edge[side].slice(i - k, i + k).every((v) => Math.abs(v - e) < 0.1));
+      stood((side ? 1 : -1) * (edge[side][at] - 1.2), at * step);
+      E.shot = () => ({ kind, key: `w${kind}` });
+      return E.frame(P, at * step, 0, 1 / 60)[1];
+    });
+    check('or in a wall the car is along', hug.every((y) => y > 2.4), hug.map((y) => y.toFixed(2)).join(', '));
     /* (its own height is read from the shot, so raising the camera is not taken
      * for a rival) */
     const at = (v) => Math.abs(v[1] - RIDES.flank[2]) < 0.05;
     check('no lens of the film ends up inside a rival', at(beside) && over[1] > 2.4 && after[1] > 2.4 && at(next), [beside, over, after, next].map((v) => v[1].toFixed(2)).join(', '));
+  }
+  /* and none that goes with the car is ever under the road, or the bank beside
+   * it: the low one behind was, for seconds, down the hill of every circuit
+   * that has one */
+  {
+    const F = new Director(null, W.G.floor);
+    const P = new Float32Array(40);
+    const R = ring();
+    const under = [];
+    P[21] = 40;
+    for (const kind of ['low', 'flank', 'back', 'quad', 'sky']) {
+      let least = 9;
+      let where = 0;
+      for (let s = 0; s < R.length; s += 5) {
+        for (const d of [-R.half[Math.round(s / R.step) % R.n] + 1, 0, R.half[Math.round(s / R.step) % R.n] - 1]) {
+          pointAt(s, d, q);
+          pointAt(s + 2, d, near2);
+          P.set([q.x, W.G.floor(q.x, q.z), q.z, q.hx, q.hz, (W.G.floor(near2.x, near2.z) - W.G.floor(q.x, q.z)) / 2]);
+          F.shot = () => ({ kind, key: `${kind}${s}${d}` });
+          F.key = '';
+          const eye = F.frame(P, s, 0, 1 / 60);
+          const up = eye[1] - W.G.floor(eye[0], eye[2]);
+          if (up < least) {
+            least = up;
+            where = s;
+          }
+        }
+      }
+      if (least < 0.25) {
+        under.push(`${kind} ${least.toFixed(2)} m at ${where}`);
+      }
+    }
+    check('and no lens that goes with the car is under the road', !under.length, under.join(', '));
   }
   const shut = [];
   for (const r of D.rigs) {

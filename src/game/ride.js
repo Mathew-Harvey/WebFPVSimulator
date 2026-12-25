@@ -136,8 +136,11 @@ const LOOKED = [[0, 0.4], [0, 1], [0, 1.6], [-0.8, 0.9], [0.8, 0.9]];
 /* What is still owed of a step no bike could make (owe() in the ride), after
  * one more of the model's: `by` is the step, `most` what is let go of it. */
 const PAID = Math.exp(-RIDE_STEP * 9);
+const PAID_MOST = 0.06;
 const owing = (o, by, most) => {
-  const n = (o + (by > most ? by - most : (by < -most ? by + most : 0))) * PAID;
+  const all = o + (by > most ? by - most : (by < -most ? by + most : 0));
+  /* and no more of a big one at once than a hard landing moves anybody */
+  const n = all - Math.max(-PAID_MOST, Math.min(PAID_MOST, all * (1 - PAID)));
   return n < 0.004 && n > -0.004 ? 0 : n;
 };
 /* How much of the hill is on a rider at the gate, at the line, and more for
@@ -424,7 +427,7 @@ export class Ride {
     /* the trail a moment on, and the way from the rider to it */
     this.onAt = { x: 0, y: 0, z: 0 };
     this.way = [0, 0, 0];
-    this.look = { yaw: 0, pitch: 0, roll: 0, sag: 0, sagV: 0, t: 0, ready: false };
+    this.look = { yaw: 0, pitch: 0, roll: 0, sag: 0, sagV: 0, back: -1, lift: -1, edge: -1, t: 0, ready: false };
     /* a room's: whoever is filming, by id, the one V has picked, and the
      * moment a round's gate drops, on performance.now()'s clock */
     this.filmers = new Map();
@@ -2632,6 +2635,9 @@ export class Ride {
       L.pitch = pitch;
       L.roll = roll;
       L.dive = 0;
+      L.back = -1;
+      L.edge = -1;
+      L.lift = -1;
       L.ready = true;
     }
     const near = (k) => 1 - Math.exp(-dt * k);
@@ -2664,7 +2670,10 @@ export class Ride {
       const rx = this.v3.x - p.x;
       const rz = this.v3.z - p.z;
       const out = rx * p.hz - rz * p.hx;
-      const edge = this.model.halfAt(m.s, legAt(this.course, m.s)) - EYE_IN;
+      /* (where one street runs into another it is wider or narrower in a step) */
+      const wide = this.model.halfAt(m.s, legAt(this.course, m.s)) - EYE_IN;
+      L.edge = L.edge < 0 ? wide : L.edge + (wide - L.edge) * near(wide > L.edge ? 6 : 14);
+      const edge = L.edge;
       const at = Math.max(-edge, Math.min(edge, m.d + out * EYE_LEAN)) - m.d;
       this.v3.x += p.hz * (at - out);
       this.v3.z -= p.hx * (at - out);
@@ -2677,15 +2686,30 @@ export class Ride {
     let floor = this.dh.ground.floor(this.v3.x, this.v3.z) + 0.35;
     /* a landing they are coming in under has its face in front of them: the eye
      * keeps back from it. Lifted onto the deck it was a metre up in one
-     * picture, and looking at what they were about to hit from above. */
-    for (let k = 0; k < 3 && floor - this.v3.y > 0.5; k += 1) {
-      this.v3.x -= p.hx * 0.35;
-      this.v3.z -= p.hz * 0.35;
+     * picture, and looking at what they were about to hit from above. It is
+     * looked for a tenth of a second ahead and gone back to over as long: all
+     * at once was a third of a metre in one picture, on every wall of steps. */
+    let keep = 0;
+    for (const soon of [0, 0.5, 1]) {
+      const on = m.v * 0.12 * soon;
+      for (let k = keep; k < 3; k += 1) {
+        const off = on - k * 0.35;
+        if (this.dh.ground.floor(this.v3.x + p.hx * off, this.v3.z + p.hz * off) + 0.35 - this.v3.y - m.vy * 0.12 * soon < 0.5) {
+          break;
+        }
+        keep = k + 1;
+      }
+    }
+    L.back = L.back < 0 ? keep * 0.35 : L.back + (keep * 0.35 - L.back) * near(16);
+    if (L.back > 0.004) {
+      this.v3.x -= p.hx * L.back;
+      this.v3.z -= p.hz * L.back;
       floor = this.dh.ground.floor(this.v3.x, this.v3.z) + 0.35;
     }
-    if (this.v3.y < floor) {
-      this.v3.y = floor;
-    }
+    /* and up off what is under them as fast as a neck goes, not in a picture */
+    const lift = Math.max(0, floor - this.v3.y);
+    L.lift = L.lift < 0 ? lift : Math.min(lift, Math.max(L.lift, lift - 0.3) + dt * 9);
+    this.v3.y += L.lift;
     this.cam[0] = this.v3.x;
     this.cam[1] = this.v3.y;
     this.cam[2] = this.v3.z;

@@ -700,6 +700,8 @@ export function createTogether(shell) {
   /* [{ name, render, back, focus }]. render builds the sheet from scratch
    * each time it is shown, which is how a sheet changes: refresh(). */
   let stack = [];
+  /* Where a Back out of every sheet goes, when a page's own Join opened them. */
+  let doorBack = null;
   let pausedByUs = false;
   let focusKey = '';
   /* A sheet drops in when it opens, and not when it is drawn again. */
@@ -792,11 +794,13 @@ export function createTogether(shell) {
       closeOsk();
       return;
     }
+    const door = doorBack;
     if (top && top.back) {
       top.back();
-      return;
+    } else {
+      pop();
     }
-    pop();
+    leftTo(door);
   }
 
   function pop() {
@@ -809,6 +813,7 @@ export function createTogether(shell) {
   }
 
   function closeAll() {
+    doorBack = null;
     stack = [];
     closeOsk();
     modal.replaceChildren();
@@ -1794,6 +1799,8 @@ export function createTogether(shell) {
     const now = performance.now();
     switch (name) {
       case 'welcome':
+        /* in the room: Back from its pages is the flight from here on */
+        doorBack = null;
         welcomed(data, now);
         break;
       case 'joined':
@@ -3911,9 +3918,38 @@ export function createTogether(shell) {
     }));
   }
 
-  /* A friend's code typed on Quad Ball's door. */
-  function joinCode(code) {
-    gate(() => joinFlow(code, '', { pressed: true }));
+  /*
+   * A friend's code typed on Quad Ball's door or on a track page. No code: a
+   * pad's press on Join, asking for somewhere to type one. `from` puts the
+   * page that asked back up, for a pilot who backs all the way out of the
+   * room's pages: without it they land on whatever is under them.
+   */
+  function joinCode(code, from = null) {
+    let used = false;
+    const door = from ? () => {
+      if (!used) {
+        used = true;
+        from();
+      }
+    } : null;
+    doorBack = door;
+    gate(() => {
+      /* again: a consent or avatar sheet closed on the way here */
+      doorBack = door;
+      if (code) {
+        joinFlow(code, '', { pressed: true });
+      } else {
+        sheetCode();
+      }
+    }, door);
+  }
+
+  /* A Back that left no sheet: the page that asked for the code is owed. */
+  function leftTo(door) {
+    if (door && !stack.length) {
+      doorBack = null;
+      door();
+    }
   }
 
   /*
@@ -4473,7 +4509,11 @@ export function createTogether(shell) {
           else if (i === at) cls = 'now';
           return h(`div.tg-step.${cls}`, null, h('i', { text: cls === 'done' ? '✓' : cls === 'now' ? '↻' : '' }), s);
         }))),
-      h('div.btnrow', null, btn('Cancel', 'ghost small', cancelConnecting, { 'data-k': 'cancel', 'data-autofocus': true }))));
+      h('div.btnrow', null, btn('Cancel', 'ghost small', () => {
+        const door = doorBack;
+        cancelConnecting();
+        leftTo(door);
+      }, { 'data-k': 'cancel', 'data-autofocus': true }))));
     if (topName() === 'connecting') {
       stack[stack.length - 1].render = render;
       paint();

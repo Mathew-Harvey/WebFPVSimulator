@@ -67,7 +67,7 @@ const CSS = `
 .gs-row { display: grid; grid-template-columns: 82px 44px minmax(0, 1fr) 44px; align-items: center; gap: 6px; min-height: 48px; margin: 0 -10px; padding: 2px 7px; border: 3px solid transparent; }
 .gs-row.is-on { background: #fff; border-color: var(--i); }
 .gs-row > span { font: 900 14px/1.1 var(--ui-font); }
-:is(:lang(fr), :lang(ru)) .gs-row > span { font-size: 12.5px; }
+:is(:lang(fr), :lang(ru), :lang(pt)) .gs-row > span { font-size: 12.5px; }
 .gs-row > b { text-align: center; font: 900 italic 19px/1.1 var(--ui-font); }
 .gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; text-wrap: balance; }
 /* clear of the shadow of the button over it */
@@ -189,6 +189,9 @@ const CSS = `
   .gs.is-wide .gs-foot.is-results:has(.gs-next) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .gs .is-results:has(.gs-next) .gs-acts button.gs-go, .gs .is-results:has(.gs-next) .gs-first button:not(.gs-go) { font-size: 13.5px; } .gs .is-results:has(.gs-next) .gs-more button { font-size: 11px; } .gs-next small { margin-top: 1px; font-size: 10.5px; } .gs.is-wide .gs-foot.is-results .gs-first button:not(.gs-go) { font-size: 13.5px; }
   .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 2px; font-size: 12.5px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
   .gs-more:has(> button:nth-child(4)), .gs.is-wide .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* five of them in one line, as GT's set up has: each as wide as its word, or
+     Leaderboard read Leaderboar */
+  .gs.is-setup:is(.is-wide, .is-two) .gs-more:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(max-content, 1fr)); }
   .gs.is-two { width: min(600px, calc(var(--vw) - 130px)); padding-top: 7px; } .gs.is-two .gs-row { min-height: 44px; } .gs.is-two .gs-line { display: none; }
   .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 44px; }
 }
@@ -534,7 +537,13 @@ export class SetupSheet {
         rows.append(row);
         return;
       }
-      const v = make('b', '', r.open ? '' : r.value);
+      const v = make('b', '', r.open || r.own ? '' : r.value);
+      if (r.own) {
+        /* somebody's name, which is the same in every language */
+        const who = make('span', '', r.value);
+        who.dataset.i18n = 'off';
+        v.append(who);
+      }
       const page = Boolean(r.open) && !r.turn;
       if (r.open) {
         const o = press(r.value, () => {

@@ -84672,6 +84672,84 @@ CHECKS: check:tandem, check:drive 2730, check:drift 29, bench:drift 78 of 78, mi
 
 LATENCY: a rival thinks 0.6 us longer a step of 240 a second, 2 to 3 us a picture at 60. Nothing drawn. Two plans are made as a battle begins, 15 to 20 ms where the old ones were made on the page before; nothing in flight.
 
+## 2026-12-25: the surfers have wits, and a heat is against people who are surfing it
+
+Mat, 2026-12-25 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports".
+
+WHAT WAS WRONG, watched and then counted over 1,296 rides at the nine spots. The six of the lineup had a way of standing each and surfed alike: 4.9 to 5.3 s in the barrel for all of them, 0.4 of a jump a wave for all of them, the flyer included. The same rider did the same list of moves on the same wave half of the time. And the three in a heat with you were not surfing it: a rival's mark was your own average with a die thrown at it, beside a ride that belonged to somebody else, which is a rubber band.
+
+WHAT IT IS NOW.
+- `src/game/surfbot.js`: a surfer reads the line as far down it as their eye is good for, and at the foot of the wall picks a move for where the lip will be when they are at the top: a snap right under it, a jump a moment before it, a cutback when they have outrun it, a run where it crumbles. Each of the six wants something else from it (`STYLES`), does the same thing twice for less, and is in a mood. They go up it steeper when they are out in front and flatter when it is on them. Mistakes are theirs: a barrel read as longer than it is, too far back in one, a spin there was no time for.
+- `src/game/surfheat.js`, new: the other three. They let a wave go by that is not theirs, are careful with a good one in hand, and a long way behind with one left they go for all of it. The marks are the panel's, on the same card as the player's, for the ride that is shown. Who turns up is still made to suit, by what the player has been marked over their last heats, which is what makes the first heat a joy for somebody new; once on the water nobody helps them or holds them back.
+- `src/maps/surf/takes.js`: the lineup in front of a lens picks its waves by who is best, so the one who came for the barrels is on the wave that has one, and a name and a wetsuit go with a way of surfing.
+- The page between two waves says why they took that one: "Let 2 waves go by to wait for this one", "Needed 7.4 and went for it". Three new strings, ten languages. One wipeout a heat is shown, and after it somebody good.
+
+BEFORE AND AFTER, 1,296 rides each, skill 0.9 and 0.6, seeds 901 and 902, which nothing was tuned on:
+
+| | before | now |
+|---|---|---|
+| the barrel rider, seconds in the barrel | 5.1 | 6.4 (others 5.2 to 5.8) |
+| the flyer, jumps a wave; what they paid | 0.41; 0.05 | 1.00; 0.17 |
+| the power surfer, turns a wave | 1.5 | 1.9 (others 0.8 to 1.3) |
+| two rides of one rider on one wave, apart, of the face | 0.034 to 0.048 | 0.057 to 0.074 |
+| and the same list of moves | 325 of 648 | 207 of 648 |
+| ridden in | 96% and 99% | 90% and 96% |
+| marks | 7.22 and 6.39 | 7.13 and 6.97 |
+
+The best surfers fall more often than the middling ones: they sit deeper. Rivals in a heat, 27 each by what the player is marked a wave: 2.8 beside a 3, 4.9 beside a 5, 6.6 beside a 7 (their best two, a wave).
+
+WHAT IT MEANS FOR THE CHECKS, which ride with the same bot. `push` is how much they want from a wave, and nought, which is what a check gets that does not say, is a steady hand: no misreading, no greed, no jumps. No threshold was touched. One check changed hands: "the film" is cut from a bot that jumps, so it is given the flyer. New in check:surf, "the other three": six checks.
+
+LATENCY: none while anybody is surfing. The rides are worked out before they are wanted: 5 ms a frame behind the set up page as it was, and 2 ms a frame (the longest of 2,200 was 4.1) once a wave is well over and while the next one is waited for on the rope, about 24 frames of it a wave here. First it was all that was left at once when somebody pressed on early, which was up to 90 ms here and more on a slow machine: the release thread read that and asked, and it is not wanted till the player's own wave is over, so it goes on on the rope. Thinking costs what it did, 0.67 us a step before and after (node, no GPU here). The lineup of six is 530 to 600 ms of work where it was 400 to 460, all of it behind the set up page or a little at a time.
+
+WHAT WENT WRONG. A jump that turned round always landed sideways, because nothing brought the board round to where it was going; it is steered now. The first cut fell so often that 13 surf checks failed, which is what `push` is for. Slowing down for a barrel from the very top of the wall put the board over the back of the wave with the barrel still to come: seen on film, not in the numbers. Rivals picked from six waves where the player is given the first three were too good for anybody, so what somebody is good for is measured over whole heats now. And `scripts/track-plans.js` had stopped working (the shared toon file reads a part of three.js its stand in had not got); the nine small surf maps are drawn again.
+
+## 2026-12-25 01:20Z: the mini games' words read through, five of the nine languages (menus)
+
+Mat, 2026-12-25 00:35Z: "do 1 to 6". Six is every word the four mini games added, read through in the nine Steam languages. 2,149 strings in release b8138718 that are not on main, read in the order a player meets them, not one by one. This piece: German (53 lines changed), Spanish (about 20), Portuguese (39), French (35), Russian (100). Hindi, Japanese, Korean and Chinese are next.
+
+What was wrong, in kind: a sentence naming a button by another word than the button has; "heat" (surfing) given the word for a drift run; "you" formal in one line and informal everywhere else; drag on the left read as drift; the bike's Hop button given the word for a small hill (Russian); "Cut!" and "Controller" read in the wrong sense. All machine drafts still: no native reader.
+
+The catalogue has 136 ids written twice in every language; the second wins. Each change is on the one that wins.
+
+lint:i18n passes. Not looked at on screen yet. Steam only, so nothing on the web and nothing for latency.
+
+## 2026-12-25 02:30Z: Back from a track page's Join is the track page again (menus)
+
+The one thing left on the menus list from the night. A friend's code typed on a game's track page opened the rooms' own pages, and backing out of them landed on Mini games, not the track page it was typed on. joinCode now takes the way back with it: a Back (Escape or a pad's B, or Cancel on the spinner) that leaves no sheet puts the track page up again, on the same card. Fly solo, Back to rooms and getting into a room are as before.
+
+Checked: minigames-check --only=tracks, new block, passes; on the code as it was, its first Back check fails. lint:i18n and lint:preload pass; lint:shell has the same 7 lines as the release head. A menu path only: no latency effect.
+
+## 2026-12-25 02:30Z: the mini games' words, all nine read through and looked at on screen (menus)
+
+Hindi (101 lines), Japanese (69), Korean (106) and Chinese (37) after the first five. A drift battle's score line was wrong in German, Russian and Hindi. In Korean the drift and controls lines were in very casual speech; polite now.
+
+Then set up, play, pause and results of all four games pictured in every language at 1920x1080 and 960x600 (the desktop window's smallest). Found and mended: the surf's "Surf" button stayed English in Spanish and French, and French "Bonnet" (the camera on the car's bonnet) read as the beanie, because another line's translation is that very word and tr() takes it as already said; "Race" read as "races" in Spanish and Russian; in Portuguese "Assistências" ran into its minus button. Drift's four new battle lines (wits.js, on its way from the drift thread) are in the nine catalogues.
+
+Still machine drafts with no native reader, least sure of Korean, Hindi and Japanese. lint:i18n passes. Steam only but the one CSS line: no latency effect.
+
+## 2026-12-25: the big wave is heard from real waves
+
+Mat's list of six, the first of them: sound. "Surfing is the roar of the waves crashing" (2026-12-24 11:39Z).
+
+MEASURED FIRST. Fifteen recordings of waves breaking and of the sea from under it, all from freesound.org, against what the game makes, both rendered to a file and read an octave at a time. Real ones, five of them on rock and wall: 125 Hz to 1 kHz about level with one another, then 2 kHz at -9 to -14 dB of the whole, 4 kHz at -12 to -20, and 10 to 15 dB between their quiet and their loud. Ours: 2 kHz at -15.5, 3 to 7 dB short from 1 kHz up on the wave and up to 15 short from the channel, too much under 60 Hz, 6.7 dB between quiet and loud. In the barrel it was the same sound a little louder; under the water it was the same sound.
+
+WHAT IT IS NOW. `src/game/surfsound.js` plays water: `assets/surf/sea.mp3`, 328 kB, made by `scripts/surf-sound.py` from six of the fifteen, every one Creative Commons 0 (NOTICE has them). Six stretches of lip coming down, never the same twice running, slower the bigger the wave; broken water that goes round, twice at two speeds and one to each ear; foam, which is also a rail through the wall and the spit of a barrel; and the sea from under it. In the barrel the echo of a roof is joined up, it is louder all round and dark; with an ear under the water there is the deep and nothing over it, and back up at once. It is fetched when a wave is set up, or when a quad is on the sea's own map, and never before; till it is in, or if it never comes, a roar of noise stands in.
+
+| | before | now | real |
+|---|---|---|---|
+| on the wave, 1 k / 2 k / 4 k, dB of the whole | -10.5 / -15.5 / -16.5 | -9.0 / -10.9 / -13.8 | -6 to -10 / -9 to -14 / -12 to -20 |
+| from quiet to loud over a ride | 6.7 dB | 11.0 dB | 8 to 15 dB |
+| a wave going by, 1 k / 2 k / 4 k | -20.4 / -26.3 / -31.5 | -8.8 / -10.9 / -16.6 | the same |
+| the barrel over the ride round it | 2.4 dB | 4.5 dB, 3 dB darker at 8 k | |
+| under the water, from 1.4 kHz up | the same as over it | 30 dB less | next to nothing |
+
+CHECKS. New: `npm run check:surfsound`, twelve seconds, which holds it to the recordings an octave at a time. check:loud has surf at 7.9 dB over a hovering quad, inside its 2 to 10.
+
+LATENCY: nothing on the main thread but less of it: made in 3 ms where it was 8 to 12 (it no longer works out nine seconds of noise), and 14 us a frame where it was 16. The audio's own thread, 15.8 ms a second against 17.0 (offline, the median of 15; no sound card here). The file is decoded by another thread.
+
+WHAT WENT WRONG. It came out 7 dB hotter than the old one at first, and the barrel was no louder than outside it, because the lip coming down beside an ear was most of what there was in both: the new check said so. Under the water the crashes still came through from the waist down. NOBODY HAS HEARD IT: before and now clips for Mat are with the release thread's evidence.
+
 ## 2026-12-25, 01:55Z: the pairs you film are driven, they leave rubber, and the tyres howl (drift)
 
 The owner's "do 1 to 6 and also really work at the ai smarts for all 4 sports" (00:35Z), the parts for drift: the filmed drivers, skid marks from the filmed cars, and sound.
@@ -84688,6 +84766,53 @@ WHAT WENT WRONG. The first films were at the pace of a rival, 24 degrees at Hosh
 THE CHECK THAT CHANGED. check:filmed held cars to a quarter of a metre apart, which is what the sums kept; two who drive door to door touch, so it is now that nobody is IN anybody (by more than the 10 cm by which the box is wider than what they met as), and it asks more: that it is a tandem (angle, how near, not the same), and that the join is no jump. `drivesound` holds the tyres to the recordings.
 
 LATENCY: fewer draws in flight, never more (counted from the code: one for shade and marks, against one a car). Placing the pairs is a curve through four places, as GT's are. Low has 1,500 pieces of line, the others 3,000. No GPU here, so this is by count and not by a clock.
+
+## 2026-12-25 03:20Z: the bike's and the surf's real results pages, and jump names that were cut (menus)
+
+The pictures behind the 02:30Z entry did not have the bike's results page in any language (its "results" was mid run: a first run's lesson holds the clock until it is restarted) and had the surf's between waves marks, not the heat's results. Taken again properly, all nine. The surf's fit. On the bike's, long jump names were cut off in Spanish, Portuguese and Russian; all 31 names of the ten tracks measured in every language at 960x600, and 24 shortened in es, pt-BR, fr and ru. All fit now. lint:i18n passes. Steam words only: no latency effect.
+
+## 2026-12-25 02:10Z: GT, parts one to four and most of five: rivals who race, tyres and brakes that wear, marks on filmed cars, sound against recordings
+
+Mat, 2026-12-25 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports".
+
+ONE, the first lap's queue. Twelve cars came to lap one's first slow bend in single file at 15 to 25 km/h. Two may now go through it side by side: both drive the one racing line, drawn closer to its middle, one a lane over from the other, so they are the same distance apart all the way round. Nobody is told where to be; a lane is taken where there is room for it.
+
+TWO, their wits (`src/game/gt/driver.js`). They pull out of the tow and brake later beside whoever they are after, cover the inside once and never twice, leave a car's width to whoever is alongside, and make mistakes by how good they are: a late brake, a wide exit. All of it goes through the same pedals, tyres and grip as the player's car. Nobody is sped up or held back to keep a race close. `npm run wits:gt` counts it. Eighteen races a circuit on seeds nothing was tuned on, before and after:
+
+| circuit | km/h in the first slow bend | seconds for the field to clear it | passes | on the brakes | knocks |
+|---|---|---|---|---|---|
+| gtardennes | 20 to 39 | 8.3 to 3.8 | 13.4 to 15.3 | 2.7 to 3.2 | 0.9 to 0.4 |
+| gteifelgp | 24 to 46 | 7.3 to 3.5 | 11.1 to 17.6 | 1.4 to 2.7 | 1.1 to 0.3 |
+| gtparco | 37 to 51 | 5.8 to 3.1 | 13.8 to 16.2 | 1.0 to 2.1 | 0.6 to 0.2 |
+| gtridge | 69 to 68 | 3.1 to 2.7 | 9.9 to 12.2 | 1.6 to 2.7 | 0.7 to 0.3 |
+| gtring | 77 to 77 | 2.9 to 2.6 | 14.4 to 15.8 | 2.0 to 2.7 | 2.0 to 0.8 |
+| gtmount | 73 to 77 | | 12.1 to 14.8 | 0.9 to 3.1 | 1.0 to 0.2 |
+| gtreiho | 58 to 61 | | 13.7 to 11.5 | 1.2 to 1.4 | 1.1 to 0.2 |
+| gtnuit | 61 to 72 | | 14.6 to 15.5 | 0.4 to 1.2 | 0.3 to 0.1 |
+| gteifel | 83 to 79 | | 16.8 to 21.1 | 0.5 to 3.0 | 0.6 to 0.5 |
+
+Counted before one last rule: a rival whose nose is by the player's back wheel gives way when the player comes across, because leaning on that wheel turns a car round.
+
+THREE, wear (`src/game/gt/wear.js`). In Manual, for the player and the rivals alike: tyres lose tread with the work they do and up to 13 in 100 of their grip with it, brake discs heat with what they stop, bite less over 660 degrees and cool in the wind, and fuel is weight that burns off. A race of any length takes a tidy driver to about two thirds of the tread, so a short race has it too. Off in Assisted, on every track. Shown on what was there: the tyre boxes empty, two bars are the brakes, litres are on the car's own display.
+
+FOUR, filmed cars. They carry the dents and scrapes of the race they were filmed in, throw sparks where they touch, and flames when the pipe pops. Sparks and flames are extra corners of the sheet that already draws the car's shade, so there is no draw more: 61 of 82 before and 62 of 82 after in the same scene on Medium, 58 to 59 of both on Low, and 384 triangles while two cars burn.
+
+FIVE, sound. A car going by was held to 37 real passes at three circuits, in seven octaves at six moments. Ours was out by 4.6 dB: one knob made it louder and quieter, so a car far off was a near one played quietly, where a real one loses its top first. It is out by 2.4 to 2.8 dB now. Other race cars crack as they change up and bang off the power. Tyres were held to three recordings of a real squeal and left alone: 23 dB over what is round it where those are 20 to 26, a note about 1250 Hz where those are 880 to 1020, overtones 13, 20, 28 and 31 dB down where those are 14, 20 to 34, 25 to 47 and 27 to 60. Nothing recorded is in the game. Read against: freesound.org 462191 (richwise, CC0), 71736 and 71738 (CC0) and 850041 (JeffPearson, CC0), with two circuit recordings of no known licence that were measured only.
+
+CHECKED, on the code before the join with drift's filmed pairs: `check:gt` on all nine, 262 to 293 each, none failed; minigames-check gt, gtload, gtshots, gtfilm, gtcrash, gtwheel, gttrack, gtcup, gttouch, gthours, gtquad. check:gt has two parts more, `wits` and `wear`; gtshots two checks more, gtsound two. Bench:gt and check:carrig: 103 of 103 and 212 of 212. One old check was mended: it counted a car in the middle of a second fresh lock up as one that had never let go. On the joined code: check:gt gtring (293), minigames-check gtsound, gtfilm, gtshots, drift and drivesound, check:filmed (62), check:carcrash (36), check:loud for both car games (7.1 and 7.9 dB over a hovering quad), lint:preload. NOT RUN: `npm run verify` (no change to the quad, the module or the build). Nobody has driven it or heard it.
+
+WHAT WENT WRONG. The first sparks were wide and short and read as paint on the door. A rival leaning on the player's back wheel spun the player from third to ninth in one race of 24, found because check:gt failed on it. My own spark check first read the sheet before anything had been drawn.
+
+LATENCY: no draw more in flight or in a race (above). Script for a second of a twelve car race 6.7 to 7.2 ms with wear and without. One more filter for another car that is heard, on the sound's own thread. Proxies: there is no GPU here.
+
+## 2026-12-25, GT's four tyre and brake lines in nine languages (menus thread)
+
+The GT thread's wear and brake lines (its branch claude/project-thread-e02isz,
+src/game/gt/gt.js) added to scripts/i18n/source.json and all nine catalogues:
+the hot brakes call, the two worn tyre calls and the new end of the Race car
+only line. The old Race car only line stays until that code is on this branch.
+lint:i18n ok, 7385 strings. Not looked at on screen: the calls only show late
+in a race. Latency: none, catalogue text only.
 
 ## 2026-12-25, 02:20Z: a crowd that sees you, your best slide, and pink smoke (drift)
 
@@ -84706,6 +84831,158 @@ CHECKS: `check:crowd` holds the stands (level, side, sideways against by, the ro
 
 LATENCY: no draw more. The crowd is up to four recorded loops on the audio's own thread, 210 kB fetched when a drift is opened. The smoke's colour was already a number each puff carried. A burnout is the smoke a slide makes, and on Low it covers less of the screen than on High as ever. No GPU here, so by count and not by a clock.
 
+## 2026-12-25, 03:10Z: bikes: riders who read the track, and the run of somebody on the list to ride against
+
+## 2026-12-25, 02:15Z: bikes: riders who read the track, and the run of somebody on the list to ride against
+
+The owner, 2026-12-25 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports". The bikes' share was the riders you film, ghosts
+from the list, and the bike's own sound, which comes next.
+
+THE RIDERS. What was there went down one rail at one speed: on Sakamichi Steps ten runs were within 0.01 m and 0.01 m/s of each other, always
+117.9 s, with no whip that was chosen, no mistake and no fall. What a good rider does was written down first, and is the head of
+`scripts/lib/bikerider.js`: looks two to three seconds ahead and picks a line over the width; is slowest a little before the tightest place and rolls
+out of it; pumps the hollows, scrubs a lip that would throw them too far and whips one that leaves time; brakes with the bike upright; feels a slide
+and lets the bars go; gets a corner wrong now and then and mends it; and once in a while falls. Five riders have five manners: bold, tidy, late on
+the brakes, one who plays, one who is quick and low.
+
+They ride the PLAYER'S OWN bike (`src/game/ridemodel.js`), by the sticks, offline: `npm run film:bikes -- ID` rides each track dozens of times and
+keeps ten runs, two for each rider, about two of them with a fall. A run is ten rows a second as text, 60 to 70 KB on the wire a track, fetched with
+its track. `src/maps/downhill/filmed.js` plays them as a pure function of the clock, so everybody in a room films the same run and nothing has to be
+sent. The next take is the next rider. `src/maps/downhill/line.js`, the rail, is gone.
+
+MEASURED on seeds no choice was made on, 20 runs a track. Sakamichi Steps: the line spread 0.01 m before and 0.34 m now, the speed 0.01 and 0.43 m/s,
+117.9 s always and 111.9 to 122.8 s now; 140 whips in 258 jumps, 30 mistakes, 2 falls. Steinbock: 0.18 and 0.33 m, 151.8 to 163.4 s, 598 pumps, 127
+whips in 327 jumps, 32 mistakes, no fall. On the steep tracks 60 in a hundred of the braking is on the way in to the tightest place and 12 after it.
+
+A RIDER WHO FALLS gets up (`src/maps/downhill/afoot.js`): rises, runs to where the bike really lies, lifts it, pushes and swings on. The bike used to
+stand up by itself and the rider popped on to it. Where bike and rider end up is the tumble's own work, played once on the drawn ground as the run
+is recorded, and the run goes on from there.
+
+GHOSTS. "Beside you" on the bikes' set up page goes on past Nobody and Your best run to the names on that track's list, for whoever left a run. A
+ghost goes up with a time (`src/share/ridetape.js`, 11 to 21 KB, 4 to 8 on the wire), the board asks the same file whether it is a run of that track
+in that time before it keeps it, and it is fetched only when a name is picked. The list is read only when the row is turned past your own. Nothing is
+said of anybody but the name already on the row. On Steam the row has Nobody and your best until a list is given to it (`setGhostSource` in
+`src/share/rideghosts.js`). See through as before, in pink for another rider and green for your own.
+
+FOUND ON THE WAY, and it was the player's: a whip held out by hand on a jump of about half a second threw the bike from one side to the other every few
+steps until the ground (`arced()` in ridemodel.js, which divided by next to no time left). check:ride holds it now, on every jump of all ten.
+
+WHAT WENT WRONG. The recorded lean spun round a fall, because a row while down was a pose of nothing. A run that came short of a landing jumped
+1.3 m in one step, so such runs are not picked. A fallen rider slid on at 24 to 34 m/s, twice over: first the slide started too far off, and then
+the model's own slide was counted as well as the tumble's. The checks for speed caught both, and one more was written for speed gained
+from nothing. The ghost was never drawn in the first page test because the robot rode within centimetres of it: it is hidden only when it is also
+within 0.9 m across. Every ghost kept in a browser before this is of the old kind and is not carried over: "Your best run" is there from the next
+best on.
+
+LEFT: nearly every recorded fall is a landing sideways, and at Timber Hollow both are at the first jump. The Steam game has no list of ghosts yet.
+
+LATENCY: no draw, pass or shader more in flight. The rider's pose is 0.001 ms a step in node, 0.016 ms in a frame at 60, where the plant's
+traffic did it before; the script of a whole flying frame at Sakamichi Steps on Low was 1.8 ms in the median before and 1.9 and at Kaiserhang on
+Medium 3.1 and 3.0, three and two pairs in turn in a headless browser, which is no difference that can be told from the noise of it. The ghost beside
+a player is the one that was there. A headless browser is a proxy: ride it, and film a run on a slow machine, and look at the frame rate.
+
+CHECKS on the joined tree: check:ride 601 of 601 (before the join, no bike file differs since), check:downhill 315 of 315 (the same), minigames-check
+film, ride, downhill, ridetrack and rideloads, together-shots downhill and check:rides against the board of this round, lint:i18n, lint:preload,
+lint:quality 79 of 79. Two of the game's checks had asked for a ghost of a run that was put down just above the finish line; that is no whole run and
+is no ghost any more, so they make a whole one. The board: npm test with Postgres, all passed. `npm run verify` was not run, and nobody has
+ridden it.
+
+## 2026-12-25, 02:34Z: bikes: the bike's own sound, from recordings of real ones
+
+The owner's list for the day, its first line: sound, "like a real race". The people were done on the 24th from recordings. The bike was one band of
+noise a surface, with a click for a freewheel.
+
+WHAT A BIKE SOUNDS OF, off nineteen free recordings, all measured (levels by octave, how much of the loudness beats at 2 to 100 a second, how far
+the peaks stand over the level): a tyre is thousands of small knocks and not a hiss, its middle at 1.5 to 2.5 kHz with peaks 23 to 39 dB over it,
+where ours was a smooth band under 800 Hz. A hub's clicks are at 8 to 12 kHz and come as fast as the teeth go by, 48 to a turn, 250 a second at
+race speed, which is a buzz: ours was a click at 3.9 kHz and never more than 38 a second. A bike in the air has no tyre at all. A chain is thrown
+when the springs are.
+
+NOW: `assets/bike/ride.mp3`, 258 KB, seven CC0 recordings cut by `scripts/bike-sound.py` (NOTICE), fetched when the first ride is set up. Three tyres
+mixed by the ground, quicker and higher with speed, level by about the 1.4 power of it; a held wheel as far as the back slides; the disc in its pads;
+a hub in three speeds that is still while the drawn cranks turn; a chain and a knock when a drawn spring goes in fast. Until the file is in, or
+without it, the noise stands in. Levels are sent only when they have moved, where every one was sent thirty times a second before.
+
+A rider's legs no longer go round faster than legs do, 110 a minute, and stop at 13 m/s: a rider holding the pedal down on Assisted pedalled all the way
+down the hill, at 160 a minute at the bottom. That is drawing and sound only, the push is what it was.
+
+The cheering was louder than the bike for most of a run at Kaiserhang, one crowd after another. It falls away sooner now and is 2 dB down; bells and
+hooters are where they were.
+
+MEASURED over whole rides, before and now: how much of the loudness beats at 20 to 100 a second 17 in a hundred and 31 (real gravel: 40 to 55); in the
+air 23 dB under the ground before, which was nearly silence, and 6 to 12 now, the hub; the slope with speed 9 dB for twice the speed.
+Loudness beside a hovering quad: 7 to 9 dB over, inside check:loud's 2 to 10.
+
+`npm run check:bikesound` is new, 13 checks: the tyre stops in the air, the hub ticks at the teeth's own rate and is still under power, every ground
+is its own, a cut in a film throws no chain, and a ride goes on without the file. Its first run found the hub drowning the jump's silence and soft
+earth as sharp as rock.
+
+WHAT WENT WRONG: the first test for the loops compared the end and the beginning of a hub sample by sample and failed on every one: a click coded twice is
+never twice the same. It asks now for no step bigger than the piece's own level, which is what an ear would get.
+
+Sources and what each is are in NOTICE. Nobody has listened to any of this.
+
+LATENCY: nothing on the way from hand to picture. Eight buffers going round on the audio's own thread where four noises did; the script sends fewer
+levels than before. The file is decoded off the main thread.
+
+## 2026-12-25: the big wave, a round of my own list: the ski, the cheers, and four things the lens did
+
+Mat, 01:09Z: "use this time to polish and keep generating improvement lists and doing them". The list is what was wrong when whole heats at all eight real spots were watched, a picture every second and a third, worst first.
+
+- THE TOP OF A WAVE THAT SHUTS. Somebody riding over the last of a wave at Forte Grande had the lens in their ribs for two seconds: the lens came in closer because the lip was coming, and went up because there was no closer, both at once, and ended a metre and a half off. It goes up over the wave now before the lip does (`crown` in `chase`), and they are seen riding over it and down the back. And it is never nearer than about 3.7 m (`ROOM` in `dry`): what is too near goes out from the wave, where there is always room.
+- THE WHOLE OF THEM IN THE PICTURE. The board slipped off the bottom for most of a second in a deep turn out of a drop, and up a steep wall their head was behind the lesson along the top, because it was looked for straight over the board and they lean a metre out from there. Both ends are held now, and the head is where their head is. 307 of 53,191 pictures had a part of them cut off before; none has.
+- A RIVAL'S FALL. Shown between two waves because it is worth seeing, and what was seen was a white wall: the lens went up as they went down. It stays near and low now, the sea runs at a third of its speed from a little before they go to where they have hit, and "wipes out" is written when they have, not five seconds earlier.
+- THE SKI made no sound. One recording of a real one, pulling harder as the wave comes and singing off when the rope is let go; from where it is.
+- NOBODY CHEERED. A barrel come out of, a big move, a full flow and a heat won are cheered by whoever is nearest, from where they are and as late as sound is from there, and the boats sound their horns for a big one. The sea stands back a third for it. In a recording of 160 kB of its own (`assets/surf/folk.mp3`, four more CC0 recordings, in NOTICE) that only somebody surfing fetches.
+
+CHECKS. New in check:surf: "the whole of them is in the picture" and "a rival who comes off is seen to" (13 of 14, asked of every picture whether there is water in the way), both of which fail on the last commit. New in check:surfsound: the ski 12 dB over the quiet sea, the cheer 4.5 dB over the wave where voices are and under 2 in all, and the ski's loop. check:surf 143, minigames surf, check:surfsound and check:loud (surf 8.0 dB) pass.
+
+LATENCY: no rise found. The lens 4.4 and 5.6 us a frame against 5.4 and 6.5 before (node, two goes each, turn about, 222,268 pictures: the difference is noise). No draw call, no shader. The audio's own thread has one more voice while a ski is near, about eight seconds a wave. A cheer is made only when there is one.
+
+WHAT WENT WRONG. The first cheer could not be heard: beside a breaking lip it added a fifth of a decibel. The first check of a rival's fall had not a number in it: the page always shows a ride behind the set up page first, and what it leaves behind was what the next one started from. A cut starts clean now.
+
+## 2026-12-25, drift's smoke colours and rival lines in nine languages (menus thread)
+
+The drift thread's new words (its branch claude/project-thread-rkda2f at
+7e97ec9b): Smoke, White, Pink, Violet, Golden and the twelve lines a rival
+says after a battle. Gold already stands for the medal (金牌 in Chinese), so
+the colour is added as Golden and drift is asked to use that word. Machine
+drafts written to avoid saying who is a man or a woman. lint:i18n ok, 7401
+strings. Not looked at on screen. Latency: none, catalogue text only.
+
+## 2026-12-25 05:00Z: six menu problems on phones and small windows (menus)
+
+From a walk of every menu of the four games at 1280x720 with keys and 844x390
+by touch (the list is mini-games-evidence/improvement-list-menus.md).
+
+1. A surf heat on a phone hid the player's own row under the flag and Post
+   buttons, which stay over the foot of the page: the marks are now the list's
+   own size there, and all four rows show.
+2. An achievement note lay over the standings and pause menu in a window under
+   1210 px or on a phone on its side: there it is now a narrow card to the
+   right, with the picture and the name.
+3. Settings from a game's pause opened on 3D mode and the camera angle. From a
+   ride it now leaves out what only a quad has (QUAD_ONLY in ui.js).
+4. GT set up on a phone cut Leaderboard to "Leaderboar": five buttons in a
+   line are now each as wide as its word.
+5. The pause when filming a game said Restart run; it says Start again.
+6. The quad pictures in the pause on a phone lay over the heading above: the
+   row is never shorter than they are.
+
+Checked: the probe pictured each at 844x390 and 960x600; minigames-check
+--only=fit,menu,quadswap,overpause passed (89); lint:preload, lint:i18n pass;
+lint:shell has the same 7 problems as the commit before. Latency: none, menu
+CSS and rows only; nothing runs in flight.
+
+## 2026-12-25 05:10Z: the join, one of each word, and the bikes' lines (menus)
+
+The release branch merged in. Its nine catalogues and source.json held 136
+words written twice (the later one winning, so nothing a player saw was wrong
+or lost): the earlier copy of each is taken out and every word that took
+effect is kept. The bikes' new lines in French, Hindi and Russian now speak to
+the player as the rest of the game does, and see through says the same in
+Spanish and Russian both times. lint:i18n ok, 7406 strings. Latency: none.
+
 ## 2026-12-25, 02:53Z: a mirror, a manga page, and a rival with smoke (drift)
 
 The second round of my own list (`mini-games-evidence/improvement-list-drift.md`).
@@ -84720,3 +84997,16 @@ WHAT WENT WRONG. The mirror's car was a black hole at night: the night is a numb
 CHECKS: scene `drive` 78 (two new: the mirror by place, size, side and turn; the page's three pictures, and that it goes away), `drivetouch` 19, `gtfilm` 27, `drivering` 12, `lint:preload` 2, `lint:quality` 79 of 79. Not run: verify, check:drive (no change to how a car drives).
 
 LATENCY: no draw more in flight, by count. The mirror is the figure above and is there only while you lead. The page is made on a press with nobody driving, and its code is fetched then. No GPU here.
+
+### 2026-12-25 03:07Z, release: a room's drift stopped as soon as a friend was in a car
+
+`Drive.solid` in `src/game/drift/drive.js` lost its first line (`const { car } = this.me;`) in 7e97ec9b, this morning,
+with the smoke colours. It runs only with a friend's car on the place, so every drift room with two drivers in it ended
+in "The game stopped". It was on `test` in the third and fourth versions of the day. The line is back.
+
+What went wrong with the checking, because it is the part to keep: `together-shots --only=drive` sees this and had not
+been run on that join, only on the one before it; and the undefined name pass over the tree filters on tsc's codes for
+an unknown name and had left out TS2663, "did you mean the instance member", which is the one a class gives. Both are in
+the release's list for every join that touches drift now.
+
+Latency: none. The line reads a field, in a room only.

@@ -52,6 +52,7 @@ import {
   seenOut,
 } from './surfmodel.js';
 import { WAIST } from './surffall.js';
+import { Field } from './surfheat.js';
 import {
   COUNT, WAVES, WaveCard, heatOf,
 } from './surfjudge.js';
@@ -264,6 +265,9 @@ const SINK_S = 1.1;
 const DRY = 0.9;
 /* and how far it goes up for that before it comes in closer instead, m. */
 const CLOSER = 1.4;
+/* and never nearer to them than this: with the last of a wave coming down on
+ * somebody at the top of it, closer and higher at once was in their ribs. */
+const ROOM = 3.7;
 
 /* A friend's lens, as src/game/ride.js has it. */
 const FILM_TILT = (25 * Math.PI) / 180;
@@ -291,12 +295,19 @@ const CATCH_UP = 0.5;
 const SLOW_PAGE = 0.07;
 /* A rival's best wave, between two of the player's: how long, s. */
 const RIVAL_S = 5;
+/* And one they came off: what there is before it and after it, s of the sea's
+ * own time, and the moment itself let run slowly, from a little before they go
+ * to where they have hit. */
+const FALL_FROM = 2.2;
+const FALL_TO = 1.7;
+const FALL_SLOW = 0.36;
+const slowly = (s) => 1 - (1 - FALL_SLOW) * clamp((s + 0.35) / 0.2, 0, 1) * clamp((0.95 - s) / 0.35, 0, 1);
 /* What the panel gives a run ahead of the white water for it to be a move worth
  * teaching: twice the plain wave's, which are the spots without a barrel. */
 const RUNS_PAY = 2;
 /* The first heat is against people about as good as this, a heat's marks, and
- * every other against the player's own last LAST of them: one rival a little
- * under it, one about there, and one to chase. */
+ * every other against the player's own last LAST of them: one rival who is good
+ * for a little under it, one about there, and one to chase. */
 const FIRST_HEAT = 6;
 const LAST = 3;
 const RIVALS = [0.78, 0.94, 1.08];
@@ -311,8 +322,10 @@ const RUN_FROM = -0.1;
 const CATCHES = 0.5;
 /* A key held since before the wave is a key pressed after this long, s. */
 const MEANT_S = 1.5;
-/* What a frame behind the set up page gives to working out who is out there. */
+/* What a frame behind the set up page gives to working out who is out there, and
+ * what one on the rope or after a wave gives to the next of the other three. */
 const DEMO_MS = 5;
+const HEAT_MS = 2;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -366,11 +379,17 @@ function bestOf(take) {
         at = i;
       }
     }
+    const go = take.go - take.from + 0.6;
     if (!take.made) {
       /* or how they came off it */
-      at = rows.findIndex((v, i) => i % WIDE === 12 && v >= DOING.down) / WIDE;
+      at = Math.floor(rows.findIndex((v, i) => i % WIDE === 12 && v >= DOING.down) / WIDE);
+      if (at > 0) {
+        take.falls = at / HZ;
+        take.good = Math.max(go, take.falls - FALL_FROM);
+        return take.good;
+      }
     }
-    take.good = clamp(at / HZ - RIVAL_S + 1.6, take.go - take.from + 0.6, Math.max(take.go - take.from + 0.6, n / HZ - RIVAL_S - 0.2));
+    take.good = clamp(at / HZ - RIVAL_S + 1.6, go, Math.max(go, n / HZ - RIVAL_S - 0.2));
   }
   return take.good;
 }
@@ -811,29 +830,14 @@ export class Surf {
       this.moved = false;
       this.savePrefs();
     }
-    /* Three riders, a wave of the set each by turns, and marked about as this
-     * player has been: a heat is a race whoever is in it. */
-    const T = this.people.learn();
-    const heats = this.prefs.last[this.mode];
-    const each = (heats.length ? heats.reduce((a, b) => a + b, 0) / heats.length : FIRST_HEAT) / COUNT;
-    const mean = T.reduce((n, q) => n + q.mark, 0) / T.length || 1;
-    const first = Math.floor(Math.random() * NAMES.length);
-    const turn = Math.floor(Math.random() * RIVALS.length);
-    this.rivals = [0, 1, 2].map((i) => {
-      const who = (first + i * 2) % NAMES.length;
-      const takes = Array.from({ length: WAVES }, (_, n) => (who + n * 2 + i) % T.length);
-      return {
-        name: NAMES[who],
-        kit: 1 + (who % (KITS.length - 1)),
-        takes,
-        seen: false,
-        marks: takes.map((j) => {
-          const m = each * RIVALS[(i + turn) % RIVALS.length] * Math.sqrt(T[j].made ? T[j].mark / mean : 1) + (Math.random() - 0.5) * 1.4;
-          /* and whoever fell off it is marked as somebody who fell off it */
-          return Math.round(clamp(T[j].made ? m : m * 0.35, 0.4, 9.9) * 10) / 10;
-        }),
-      };
-    });
+    /* Three riders, about as good as this player has been: a heat is a race
+     * whoever is in it. From there on it is their own surfing (./surfheat.js). */
+    this.people.learn();
+    this.meet(DEMO_MS);
+    this.rivals = this.shared ? [] : this.field.all;
+    for (const R of this.rivals) {
+      R.seen = false;
+    }
     this.shutPages();
     if (this.hud) {
       this.hud.heat.hidden = true;
@@ -842,6 +846,36 @@ export class Surf {
     }
     this.people.alone(false);
     this.nextWave(true);
+  }
+
+  /*
+   * WHO IS IN THE NEXT HEAT, and the first wave of each of them. Behind the set
+   * up page it is worked out `ms` at a time, so nothing waits for it at the
+   * start; and whoever was met there is who turns up.
+   */
+  meet(ms = Infinity) {
+    if (this.shared) {
+      return;
+    }
+    const heats = this.prefs.last[this.mode];
+    const each = (heats.length ? heats.reduce((a, b) => a + b, 0) / heats.length : FIRST_HEAT) / COUNT;
+    const key = [this.course.id, this.at.brk.size.id, this.mode, each].join();
+    if (!this.field || this.field.key !== key || this.field.n > 1) {
+      const who = NAMES.map((q, i) => i);
+      for (let i = 0; i < 3; i += 1) {
+        const j = i + Math.floor(Math.random() * (who.length - i));
+        [who[i], who[j]] = [who[j], who[i]];
+      }
+      const turn = Math.floor(Math.random() * RIVALS.length);
+      this.field = new Field(this.at.brk, who.slice(0, 3), each, RIVALS.map((q, i) => RIVALS[(i + turn) % RIVALS.length]), 1 + Math.floor(Math.random() * 1e9));
+      this.field.key = key;
+      for (const R of this.field.all) {
+        R.name = NAMES[R.who];
+        R.kit = 1 + (R.who % (KITS.length - 1));
+        R.seen = false;
+      }
+    }
+    this.field.learn(1, [], ms);
   }
 
   /*
@@ -933,6 +967,10 @@ export class Surf {
     const m = this.model;
     const v = this.card.mark();
     this.marks.push(v);
+    if (!this.shared) {
+      /* (the others' is long worked out: this is for a machine that has not) */
+      this.field.learn(this.marks.length, this.marks);
+    }
     this.tellMs = 0;
     this.falls = (this.falls || 0) + (m.state === 'down' ? 1 : 0);
     const best = this.card.best();
@@ -946,7 +984,7 @@ export class Surf {
     if (this.sound) {
       this.sound.event('mark');
       if (v >= 6) {
-        this.sound.cheer(v >= 8);
+        this.cheers(v >= 8);
       }
     }
     const early = !fell && m.z < m.brk.zIn + 0.66 * (m.brk.zOut - m.brk.zIn);
@@ -1084,12 +1122,20 @@ export class Surf {
     H.heat.replaceChildren();
     const big = el('div', 'surf-mark');
     const word = el('span', '', R ? trf(R.take.made ? '{0}\'s best wave' : '{0} wipes out', R.name) : (table ? 'Heat so far' : (this.fell ? 'WIPEOUT' : markSays(v))));
-    big.append(el('b', '', mark(v)), word);
+    big.append(el('b', '', mark(v)));
+    /* nobody is told that they are about to come off */
+    if (!R || !R.falls || R.down) {
+      big.append(word);
+    }
     const right = el('div');
     if (table) {
       const rows = el('div', 'surf-rows');
       this.table(rows);
       right.append(rows);
+      const why = R ? this.whyThat(R.who, R.on) : '';
+      if (why) {
+        right.append(el('p', 'surf-why', why));
+      }
     } else {
       right.append(this.madeOf());
       for (const g of this.fresh.slice(0, 2)) {
@@ -1098,6 +1144,16 @@ export class Surf {
     }
     H.heat.append(big, right);
     H.heat.hidden = false;
+  }
+
+  /* What they were after with it: how many they let go by for this one, or what
+   * they had to have from it. */
+  whyThat(R, on) {
+    if (R.needs[on] > 1 && R.push[on] > 0.6) {
+      return trf('Needed {0} and went for it', mark(Math.min(10, R.needs[on])));
+    }
+    const n = R.let[on];
+    return n > 1 ? trf('Let {0} waves go by to wait for this one', n) : (n ? tr('Let one go by to wait for this one') : '');
   }
 
   /* The moves that made a mark, the best of them first and each with what it
@@ -1202,7 +1258,7 @@ export class Surf {
     this.startEdit();
     this.showPanel();
     if (this.sound && place === 1 && !this.shared) {
-      this.sound.cheer(true);
+      this.cheers(true);
     }
   }
 
@@ -1662,12 +1718,17 @@ export class Surf {
       }
     }
     this.people.learnSome(DEMO_MS);
+    if (this.people.learnt()) {
+      this.meet(DEMO_MS);
+    }
     this.t += dt;
     this.follow(dt, this.ridden.take, this.k);
   }
 
-  /* One of the lineup's own rides on wave k, by the figure, from in front. */
-  follow(dt, take, k0) {
+  /* One of the lineup's own rides on wave k, by the figure, from in front.
+   * `fell` is how long ago they came off it, s, for one that is watched for
+   * that: from nearer, and low till they have hit the water. */
+  follow(dt, take, k0, fell) {
     const S = this.people.self;
     takeAt(take, this.at.brk, k0, this.t, S);
     S.k = k0;
@@ -1690,19 +1751,23 @@ export class Surf {
     /* and in at the mouth of it while they are in a barrel: from out there the
      * lip is between them and the lens */
     const o = 0.82 + this.at.brk.size.h * 0.014;
-    this.deep = dt > 0 && this.overMs > 0 ? this.deep + ((S.tube ? 1 : 0) - this.deep) * k : (S.tube ? 1 : 0);
-    cam[0] = this.off[0] + 11 + (S.x + 5.2 * o - this.off[0] - 11) * this.deep;
-    cam[1] = this.off[1] + 2.6 + (S.y + 0.2 * o - this.off[1] - 2.6) * this.deep;
-    cam[2] = S.z + (13 + (8.8 * o - 13) * this.deep) * this.at.brk.dir;
+    this.deep = dt > 0 && !cut ? this.deep + ((S.tube ? 1 : 0) - this.deep) * k : (S.tube ? 1 : 0);
+    const near = fell === undefined ? 1 : 0.62;
+    const out = 11 * near;
+    const up = 2.6 * near;
+    cam[0] = this.off[0] + out + (S.x + 5.2 * o - this.off[0] - out) * this.deep;
+    cam[1] = this.off[1] + up + (S.y + 0.2 * o - this.off[1] - up) * this.deep;
+    cam[2] = S.z + (13 * near + (8.8 * o - 13 * near) * this.deep) * this.at.brk.dir;
     /* and up over the white of it once they are under that */
-    this.sunk = dt > 0 && this.overMs > 0 ? this.sunk + ((S.state === DOING.down ? 1 : 0) - this.sunk) * Math.min(1, k * 2) : 0;
+    this.sunk = dt > 0 && !cut ? this.sunk + ((S.state === DOING.down && !(fell < 0.9) ? 1 : 0) - this.sunk) * Math.min(1, k * 2) : 0;
     cam[0] += 5 * this.sunk;
     cam[1] += (3 + 0.45 * this.at.brk.size.h) * this.sunk;
     cam[2] += 4 * this.sunk * this.at.brk.dir;
     this.dry(cam, S, false, cut ? -1 : dt);
     cam[3] = S.x;
     /* above the card that says who it is, where there is one */
-    cam[4] = S.y * 0.7 + this.off[1] * 0.3 + (this.state === 'rival' ? -1.8 : 1.4);
+    const w = fell > 0 ? 0.3 * Math.min(1, fell / 0.5) : 0;
+    cam[4] = S.y * (0.7 + w) + this.off[1] * (0.3 - w) + (this.state === 'rival' ? -1.8 : 1.4);
     cam[5] = S.z - this.at.brk.dir;
     this.fov = 48;
   }
@@ -2174,6 +2239,11 @@ export class Surf {
       this.paint();
       return;
     }
+    /* THE OTHERS' NEXT WAVE, a little of it a frame while nobody is surfing:
+     * once a wave is well over, and till this player lets go of the rope. */
+    if (!this.shared && (this.state === 'tow' || this.state === 'rival' || (this.state === 'over' && this.overMs > 900))) {
+      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, HEAT_MS);
+    }
     if (this.state === 'rival') {
       if (!paused) {
         this.playRival(dt, st);
@@ -2340,11 +2410,11 @@ export class Surf {
       return { who, on, take: null };
     }
     let most = 0;
-    const T = this.people.learnSome(0);
     for (const r of this.rivals) {
       for (let i = 0; i < this.marks.length && !r.seen; i += 1) {
-        /* a fall is worth more to look at than a mark, the wave it was */
-        const fell = i === this.marks.length - 1 && T[r.takes[i]] && !T[r.takes[i]].made ? 10 : 0;
+        /* a fall is worth more to look at than a mark, the wave it was, and one
+         * of them a heat is enough: after it, somebody good */
+        const fell = i === this.marks.length - 1 && !r.rides[i].made && !this.rivals.some((q) => q.seen) ? 10 : 0;
         if (!who || r.marks[i] + fell > most) {
           who = r;
           on = i;
@@ -2352,7 +2422,7 @@ export class Surf {
         }
       }
     }
-    return { who, on, take: who && T[who.takes[on]] };
+    return { who, on, take: who && who.rides[on] };
   }
 
   /* What is written on the page that is turned between two waves. */
@@ -2383,7 +2453,10 @@ export class Surf {
       k += 1;
     }
     const from = k * this.at.brk.period + take.from + bestOf(take);
-    this.rival = { take, k, name: who.name, mark: who.marks[on], end: from + RIVAL_S };
+    const falls = take.falls ? k * this.at.brk.period + take.from + take.falls : 0;
+    this.rival = {
+      take, k, who, on, name: who.name, mark: who.marks[on], falls, down: false, end: falls ? falls + FALL_TO : from + RIVAL_S,
+    };
     this.state = 'rival';
     this.overMs = 0;
     this.held = true;
@@ -2405,8 +2478,16 @@ export class Surf {
       this.nextWave();
       return;
     }
-    this.t += dt;
-    this.follow(dt, R.take, R.k);
+    this.t += dt * (R.falls ? slowly(this.t - R.falls) : 1);
+    if (R.falls && !R.down && this.t > R.falls) {
+      /* and it is said when it happens */
+      R.down = true;
+      this.showHeat(true);
+      if (this.sound) {
+        this.sound.event('wipe', 0.7);
+      }
+    }
+    this.follow(dt, R.take, R.k, R.falls ? this.t - R.falls : undefined);
   }
 
   /* The figure, a part of a step on from the model's last. */
@@ -2528,16 +2609,15 @@ export class Surf {
       /* on the last move of a wave there is nothing left for it to be worth */
       if (this.state === 'ride' && this.model.state !== 'out') {
         this.say(tr('In the flow!'), 1100, tr('Every move is worth more'));
-        if (this.sound) {
-          this.sound.cheer(true);
-        }
+        this.cheers(true);
         return;
       }
     }
     if (top && top.kind !== 'base' && plus >= 0.05) {
-      this.say(top.kind === 'tube' ? trf('{0}! {1} s', moveOf(top.name), top.secs.toFixed(1)) : trf('{0}!', moveOf(top.name)), 950, top.neat ? trf('{0}, clean landing', `+${plus.toFixed(1)}`) : (top.clean ? trf('{0}, clean exit', `+${plus.toFixed(1)}`) : `+${plus.toFixed(1)}`));
-      if (this.sound && plus > 1.4) {
-        this.sound.cheer(plus > 2.4);
+      this.say(top.kind === 'tube' ? trf('{0}! {1} s', moveOf(top.name), top.secs.toFixed(1)) : trf('{0}!', moveOf(top.name)), top.kind === 'tube' && top.secs > 2 ? 1500 : 950, top.neat ? trf('{0}, clean landing', `+${plus.toFixed(1)}`) : (top.clean ? trf('{0}, clean exit', `+${plus.toFixed(1)}`) : `+${plus.toFixed(1)}`));
+      /* a barrel come out of is cheered whatever it was worth */
+      if (plus > 1.4 || (top.kind === 'tube' && top.secs > 1)) {
+        this.cheers(plus > 2.4 || (top.kind === 'tube' && top.secs > 2.4));
       }
     }
   }
@@ -2583,6 +2663,36 @@ export class Surf {
     }
   }
 
+  /* Whoever is out there saw that: `big` has the boats sound off as well. It
+   * comes from the nearest of them, and is asked for only when there is one. */
+  cheers(big) {
+    if (!this.sound) {
+      return;
+    }
+    const cam = this.cam;
+    const ax = cam[3] - cam[0];
+    const az = cam[5] - cam[2];
+    const al = Math.hypot(ax, az) || 1;
+    let far = 400;
+    let from = 0;
+    const near = (x, z) => {
+      const d = Math.hypot(x - cam[0], z - cam[2]) + 0.01;
+      if (d < far) {
+        far = d;
+        from = (ax * (z - cam[2]) - az * (x - cam[0])) / (al * d);
+      }
+    };
+    for (const p of this.at.crowds) {
+      near(p.x, p.z);
+    }
+    for (const b of this.at.fleet ? this.at.fleet.boats : []) {
+      if (b.kind !== 'mark') {
+        near(b.at[0], b.at[2]);
+      }
+    }
+    this.sound.cheer(big, far, from);
+  }
+
   hear(dtMs, quiet) {
     if (!this.sound) {
       return;
@@ -2597,18 +2707,34 @@ export class Surf {
     H.tube = S.tube;
     H.air = S.state === DOING.air;
     H.down = S.state === DOING.down;
+    /* (the lens goes down with them for a second: the ear with it) */
+    H.under = this.lensLevel !== null;
     /* what is heard is where the lens is, and not where the surfer is */
     const ax = cam[3] - cam[0];
     const az = cam[5] - cam[2];
     const al = Math.hypot(ax, az) || 1;
     whereSea(this.at.brk, this.at.clock.t, cam[0], cam[1], cam[2], -az / al, ax / al, H);
     let c = 0;
+    H.folk = true;
     for (const p of this.at.crowds) {
       const dx = p.x - cam[0];
       const dz = p.z - cam[2];
       c += p.n / (200 + dx * dx + dz * dz);
     }
     H.crowd = Math.min(1, c);
+    /* the ski, for as long as there is one: not in a film, whose surfers have
+     * let go of it */
+    const T = this.people.tug;
+    H.ski = 0;
+    if (!this.edit && S.on && Math.abs(this.t - T.t) < 0.1) {
+      const dx = T.x - cam[0];
+      const dy = T.y - cam[1];
+      const dz = T.z - cam[2];
+      const d = Math.hypot(dx, dy, dz) + 0.01;
+      H.ski = 1 / (1 + (d / 26) ** 1.7);
+      H.skiSide = (ax * dz - az * dx) / (al * d);
+      H.pull = S.since;
+    }
     this.sound.frame(dtMs, H, quiet);
   }
 
@@ -2712,11 +2838,15 @@ export class Surf {
      */
     const near = kind === 'ride' ? clamp((m.ph + 1.8) / 1.2, 0, 1) : 0;
     const n = near * near * (3 - 2 * near);
-    const duck = n * clamp((m.ph + 0.4) / 0.4, 0, 1);
+    /* (up at the very top there is no barrel to go down into: the lip goes from
+     * under them, and it is seen from over the wave, which the quad is up at by
+     * the time it does) */
+    const crown = clamp((m.high - 0.68) / 0.14, 0, 1) * clamp((m.ph + 0.7) / 0.5, 0, 1) * (kind === 'ride' ? 1 : 0);
+    const duck = n * clamp((m.ph + 0.4) / 0.4, 0, 1) * (1 - crown);
     const tx = H[0] * big + w * 1.8 * (1 - n) + (n - duck) * (LIP[0] + 0.12 * h) - duck * 1.3;
     /* and in a barrel lower than somebody who is up under the roof of it */
     const roof = kind === 'tube' ? Math.max(0, m.high - 0.3) * h * 0.4 : 0;
-    const ty = H[1] * big - (kind === 'tow' ? LOW_ROPE : LOW) * tall - roof + (kind === 'ride' ? 1.6 * clamp(0.45 - m.high, -0.5, 0.45) : 0) + n * LIP[1] - duck * Math.max(0, m.high - 0.3) * h * 0.42;
+    const ty = H[1] * big - (kind === 'tow' ? LOW_ROPE : LOW) * tall - roof + (kind === 'ride' ? 1.6 * clamp(0.45 - m.high, -0.5, 0.45) : 0) + n * LIP[1] - duck * Math.max(0, m.high - 0.3) * h * 0.42 + crown * (1.4 + 0.17 * h);
     const tz = H[2] * big + w * 2 + n * LIP[2];
     const cut = !this.off;
     if (cut) {
@@ -2754,12 +2884,20 @@ export class Surf {
     /* and never so far under them that their head is out of the top of it: on a
      * wall that stands straight up the water has the lens in under their feet */
     if (kind === 'ride' || kind === 'tube') {
+      /* (where their head is, and not where one would be over the board: up a
+       * wall they lean out from it, and a metre of that at three is the hair
+       * of them behind what is written along the top) */
+      const E = this.people.eyes(this.top3 || (this.top3 = [0, 0, 0]));
       const far2 = Math.hypot(S.x - cam[0], S.z - cam[2]) + 0.3;
       const to = Math.hypot(cam[3] - cam[0], cam[5] - cam[2]) + 0.3;
       const at = Math.atan2(cam[4] - cam[1], to);
-      const over = Math.atan2(S.y + 1.85 - cam[1], far2) - at - this.fov * (Math.PI / 360) * 0.7;
-      const lift = 0.5 * (over + Math.sqrt(over * over + 0.004));
-      cam[4] += to * (Math.tan(Math.min(1.3, at + lift)) - Math.tan(at));
+      const half = this.fov * (Math.PI / 360);
+      const over = Math.atan2(S.y + E[1] + 0.34 - cam[1], Math.hypot(S.x + E[0] - cam[0], S.z + E[2] - cam[2]) + 0.1) - at - half * 0.68;
+      /* nor so far over them that the board is off the bottom: out of a drop
+       * the foot of the wave puts the lens up on top of whoever is turning */
+      const under = at - half * 0.8 - Math.atan2(S.y - 0.1 - cam[1], far2);
+      const lift = 0.5 * (over + Math.sqrt(over * over + 0.004)) - 0.5 * (under + Math.sqrt(under * under + 0.004));
+      cam[4] += to * (Math.tan(clamp(at + lift, -1.3, 1.3)) - Math.tan(at));
     }
     this.jolt(dt, cam, S.tube ? clamp((m.ph - 1) / 1.2, 0, 1) * 0.35 : 0);
   }
@@ -2888,7 +3026,11 @@ export class Surf {
       this.up = [0];
       this.upV = [0];
       this.nearV = [0];
+      this.off2 = [0];
+      this.off2V = [0];
     }
+    const O = this.off2 || (this.off2 = [0]);
+    const OV = this.off2V || (this.off2V = [0]);
     const back = 1 - Math.exp(-Math.max(0, dt) * 1.6);
     const L = this.up || (this.up = [0]);
     const V = this.upV || (this.upV = [0]);
@@ -2924,7 +3066,8 @@ export class Surf {
       this.give = give;
       this.pull = pull;
       const y0 = Math.min(S.y + 0.9, y);
-      cam[0] = S.x + (x - S.x) * pull + give;
+      spring(O, OV, 0, 0, SINK_S, dt);
+      cam[0] = S.x + (x - S.x) * pull + give + O[0];
       cam[1] = y0 + (y - y0) * pull;
       cam[2] = S.z + (z - S.z) * pull;
       return;
@@ -2991,6 +3134,16 @@ export class Surf {
       spring(L, V, 0, want, roof || L[0] < now - DRY ? OUT_S : (want > L[0] ? RISE_S : SINK_S), dt);
     }
     cam[1] += L[0];
+    /* out from the wave, which is where there is always room */
+    const a = cam[0] - S.x;
+    const b = (cam[1] - S.y - 1) ** 2 + (cam[2] - S.z) ** 2;
+    const by = a * a + b < ROOM * ROOM ? Math.sqrt(ROOM * ROOM - b) - a : 0;
+    if (cut) {
+      O[0] = by;
+    } else {
+      spring(O, OV, 0, by, by > O[0] ? OUT_S : SINK_S, dt);
+    }
+    cam[0] += O[0];
   }
 
   /* How far up the lens would have to go from there to be well clear of the

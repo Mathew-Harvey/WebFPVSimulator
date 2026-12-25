@@ -56,6 +56,7 @@
 
 import { boardOrigin, BOARD_READ_TIMEOUT_MS } from './board.js';
 import { readPilotName } from './pilot.js';
+import { ownGhost } from './rideghosts.js';
 import { asGood, listById, valueOf } from './ridelists.js';
 
 export { asGood, valueOf };
@@ -207,11 +208,27 @@ function sorted(list, { course, mode, best = null }) {
   return { ...list, mine: own ? me : null, other: me && !own ? me : null };
 }
 
+/* A bike's time goes up with the run it was, for others to ride beside
+ * (./rideghosts.js), and a board from before it kept those has the time alone. */
+async function sent(ride) {
+  const run = ride.ms ? ownGhost(ride.hill, ride.mode, ride.ms) : '';
+  if (run) {
+    try {
+      return await postRide({ ...ride, ghost: run });
+    } catch (e) {
+      if (e.code) {
+        throw e;
+      }
+    }
+  }
+  return postRide(ride);
+}
+
 /* One result up, kept as this browser's own when it is. */
 async function put(ride) {
   const course = ride.hill;
   try {
-    const list = await postRide(ride);
+    const list = await sent(ride);
     const v = valueOf(ride);
     if (list.me && (list.improved || (valueOf(list.me) === v && list.me.name === ride.name))) {
       keepMine(course, ride.mode, { id: list.me.id, v });

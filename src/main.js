@@ -2064,7 +2064,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * function of the clock, and the craft meets them as pushSails' boxes. */
   function readCars(clock, out) {
     if (view.driven) {
-      view.driven.poses(clock, out);
+      view.driven.poses(carClock(clock), out);
     } else {
       readVehicles(sim, out);
     }
@@ -4076,7 +4076,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const px = st[1];
     const py = st[2];
     simPosToThree(frameTurn.c * px - frameTurn.s * py, frameTurn.s * px + frameTurn.c * py, st[3] + SPAWN_ALT, sailCraft);
-    const n = sails.seat(step, sailCraft.x + startX, sailCraft.y + startY, sailCraft.z + startZ, sailBoxes);
+    const n = sails.seat(view.driven ? carClock(step) : step, sailCraft.x + startX, sailCraft.y + startY, sailCraft.z + startZ, sailBoxes);
     for (let k = 0; k < n; k += 1) {
       const o = k * sails.doubles;
       setMover(
@@ -5557,9 +5557,8 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.onQuickBall = (entry) => {
       loadTogether().then((t) => t && t.quickBall(entry));
     };
-    ui.onJoinCode = (code) => {
-      /* No code: a pad's press on Join, asking for somewhere to type one. */
-      loadTogether().then((t) => t && (code ? t.joinCode(code) : t.fromGate('code')));
+    ui.onJoinCode = (code, from) => {
+      loadTogether().then((t) => t && t.joinCode(code, from));
     };
     ui.onRooms = (way) => {
       loadTogether().then((t) => t && t.openLobby(way));
@@ -13228,7 +13227,7 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     if (!filmTape || filmTape.bikes !== view.downhill.bikes) {
-      filmTape = new filmLib.Tape(view.downhill.bikes, game.film.takeMs);
+      filmTape = new filmLib.Tape(view.downhill.bikes, game.film.longestMs);
     }
     const on = game.film.running && !(fightGame && fightGame.over);
     if (on && !filmWas) {

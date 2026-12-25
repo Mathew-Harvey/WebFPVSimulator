@@ -4655,6 +4655,8 @@ async function sceneGtShots() {
     await snap(page, 'gt-next');
     /* all twelve above the buttons, with the offer up there too, whatever the
      * window: the last of them was under Post, on a common screen too */
+    /* (the row with Post in it is a file of its own, and comes when it comes) */
+    check('the row to post it from is there', await until("return Boolean(document.querySelector('.gt-res .ride-b-foot'));", 30000));
     const hid = [];
     for (const [w, h] of [[1280, 720], [1366, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);

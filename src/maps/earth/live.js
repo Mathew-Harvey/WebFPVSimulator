@@ -36,7 +36,7 @@ import { Land, landAt } from './land.js';
 
 export const CREDIT = '© OpenStreetMap contributors, OpenMapTiles, OpenFreeMap, Mapterhorn';
 const SOURCE = 'https://tiles.openfreemap.org/planet';
-const Z = 14;
+export const Z = 14;
 const AROUND = 40075016.686;
 const RAD = Math.PI / 180;
 
@@ -190,13 +190,13 @@ export function readTile(bytes, want) {
   return out;
 }
 
-const area2 = (p) => p.reduce((t, a, i) => {
+export const area2 = (p) => p.reduce((t, a, i) => {
   const b = p[(i + 1) % p.length];
   return t + a[0] * b[1] - b[0] * a[1];
 }, 0);
 
 /* A ring without its doubled points and without its needless ones. */
-function tidy(ring) {
+export function tidy(ring) {
   let p = ring.filter((a, i) => {
     const b = ring[(i + 1) % ring.length];
     return Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.45;
@@ -220,7 +220,7 @@ function tidy(ring) {
 
 /* The way most walls run, in degrees, 0 to 90: the place is turned by it,
  * so its walls lie on the axes and a solid box fits them. */
-function grain(rings) {
+export function grain(rings) {
   const bins = new Float64Array(90);
   for (const r of rings) {
     r.forEach((a, i) => {
@@ -243,9 +243,9 @@ function grain(rings) {
 
 /* A courtyard smaller than this, in square metres, is a light well and is
  * roofed over: a quad could get in and not out. */
-const COURT = 14;
+export const COURT = 14;
 
-const WIDE = { motorway: 15, trunk: 14, primary: 12, secondary: 10, tertiary: 8.5, minor: 6.5, service: 3.6, track: 3, busway: 7, raceway: 11 };
+export const WIDE = { motorway: 15, trunk: 14, primary: 12, secondary: 10, tertiary: 8.5, minor: 6.5, service: 3.6, track: 3, busway: 7, raceway: 11 };
 
 /* A line as a run of quads `w` wide, joined at its bends. */
 export function ribbon(line, w) {
@@ -263,7 +263,7 @@ export function ribbon(line, w) {
   return out;
 }
 
-const inRing = (ring, x, y) => {
+export const inRing = (ring, x, y) => {
   let c = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
     const [a, b] = [ring[i], ring[j]];

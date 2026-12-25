@@ -1530,8 +1530,9 @@ export async function buildMap(shell, onProgress, options) {
   const cullDefault = fogFar + 4;
   const half = Math.min(SHADOW_HALF_MAX, Math.max(q.city.shadowHalf, SHADOW_SHARE * fogFar));
   const hillScale = Math.max(1, (Math.hypot(placed.W, placed.D) / 2 + 60) / HILLS_NEAR);
-  const skyRadius = Math.max(500, fogFar + 80, HILLS_FAR * hillScale + 60);
-  const cameraFar = Math.max(CAMERA_FAR, skyRadius * 1.8);
+  /* A map seen for kilometres says how far (extra.view, ../earth/anywhere.js). */
+  const skyRadius = extra && extra.view ? extra.view : Math.max(500, fogFar + 80, HILLS_FAR * hillScale + 60);
+  const cameraFar = extra && extra.view ? extra.view * 1.05 : Math.max(CAMERA_FAR, skyRadius * 1.8);
 
   /* Renderer state is the map's: the town's filtering and clear colour. */
   renderer.shadowMap.enabled = q.shadows;

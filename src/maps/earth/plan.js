@@ -543,6 +543,9 @@ export function layout(place, looks, only = null) {
   const I = new Pole();
   const S = new Sheet();
   const rough = place.rough ?? 1;
+  /* a square of the streamed world files all it has under one name */
+  const chunkName = place.chunk ?? chunkBy;
+  const nearName = place.fine ?? nearBy;
   const solids = solidsOf(I, place.live ? 0.8 * rough : 0.42);
   const book = place.live ? bookFor(place) : westEnd;
   const mix = place.live ? treesOf(place.at) : null;
@@ -785,11 +788,11 @@ export function layout(place, looks, only = null) {
   const clear = (x, y) => !all.some((o) => x > o.box[0] - 0.8 && x < o.box[2] + 0.8 && y > o.box[1] - 0.8 && y < o.box[3] + 0.8 && within(o.p, x, y));
   for (const [x, y] of place.trees) {
     /* its size is drawn from the run of numbers either way */
-    const size = clear(x, y) ? r.range(6.5, 10.5) : 0;
+    const size = clear(x, y) ? (only && place.live ? 6.5 + 4 * seeded(`${Math.round(x * 9)}.${Math.round(y * 9)}`, 3) : r.range(6.5, 10.5)) : 0;
     lifted(S, I, land ? land.at(x, y) : 0, () => {
       if (size && mix) {
-        if (mix.length) {
-          grow(S, I, x, -y, size, r, mix, snowy && (land ? land.at(x, y) : 0) + place.sea > place.snow);
+        if (mix.length && (!only || only(x, -y))) {
+          grow(S, I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r, mix, snowy && (land ? land.at(x, y) : 0) + place.sea > place.snow);
         }
       } else if (size && (!only || only(x, -y))) {
         plane(I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r);
@@ -808,12 +811,12 @@ export function layout(place, looks, only = null) {
  * lace. Drawn within a street or so of the camera and nowhere else, which
  * is what lets a whole district have it (nearCull, ../sqbando/draw.js). */
 const NEAR = 44;
-export function nearName(x, z) {
+export function nearBy(x, z) {
   return `nn${Math.floor((x + 660) / NEAR)}_${Math.floor((z + 660) / NEAR)}`;
 }
 
 /* Cells small enough to cull and few enough to batch. */
-export function chunkName(x, z) {
+export function chunkBy(x, z) {
   const c = (v) => Math.min(5, Math.max(0, Math.floor((v + 330) / 110)));
   return `ew${c(x)}${c(z)}`;
 }

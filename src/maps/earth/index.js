@@ -31,12 +31,13 @@ import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { drawIsle, houseInk, nearCull } from '../sqbando/draw.js';
 import { planOf, W as FIELD_W, D as FIELD_D } from '../northpole/frame.js';
-import { layout, chunkName } from './plan.js';
+import { layout, chunkBy } from './plan.js';
 import { sunOver, sunOffset } from './sun.js';
 import { LOOKS } from './looks/fremantle.js';
 import { Ahead, SIZE } from './ahead.js';
 import { CREDIT, askedFor, livePlace, ribbon } from './live.js';
 import { regionOf } from './books.js';
+import { buildAnywhere } from './anywhere.js';
 import { climateOf, landOf } from './climate.js';
 import { mountains, snowLine } from './land.js';
 
@@ -512,6 +513,9 @@ function drawSheet(kit, S, low, one = null) {
 export async function buildMap(shell, onProgress, options) {
   const low = qualityFor(options && options.quality).id === 'low';
   const asked = askedFor(globalThis.location ? location.search : '');
+  if (asked) {
+    return buildAnywhere(shell, onProgress, options, asked);
+  }
   let place = null;
   if (asked) {
     place = fit(await livePlace(asked.lat, asked.lon, asked.name), qualityFor(options && options.quality).id);
@@ -549,7 +553,7 @@ export async function buildMap(shell, onProgress, options) {
       }
     },
     floor: place.land ? (x, z) => place.land.at(x, -z) : () => 0,
-    chunkOf: (x, z) => chunkName(x, z),
+    chunkOf: (x, z) => chunkBy(x, z),
   };
   const sunAt = sunOffset(place.live ? afternoon(place.at) : sunOver(...place.at, new Date(WHEN)), place.turn);
   const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: documentOf(place, start), extra, sunAt, sunLook: { dir: sunAt }, sponsorMarks: false, markSpots: [] });

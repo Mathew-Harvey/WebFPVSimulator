@@ -1,0 +1,244 @@
+/*
+ * anywhere.js: take off at any point on Earth and fly as far as you like.
+ *
+ * The built map's pipeline does the sky, the ink, the light and the start
+ * pads, as it does for every map it draws; the world round them is
+ * ./stream.js, which builds it as it is flown.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { buildMap as buildBuilt } from '../built/index.js';
+import { warmPrograms } from '../../render/warm.js';
+import { qualityFor } from '../../render/quality.js';
+import { mergeProps } from '../sunny/palette.js';
+import { houseInk } from '../sqbando/draw.js';
+import { indexTops } from '../built/tops.js';
+import { planOf, W as FIELD_W, D as FIELD_D } from '../northpole/frame.js';
+import { sunOver, sunOffset } from './sun.js';
+import { CREDIT } from './live.js';
+import { Stream } from './stream.js';
+
+const DOC_ID = 'trk-ea270001';
+/* How far the air closes over, metres, and where it starts to. */
+const AIR = { low: [160, 3200], medium: [220, 4200], high: [260, 5000] };
+
+/* Three in the afternoon by the sun, in the half of the year it stands high
+ * enough to light a street. */
+function afternoon([lat, lon]) {
+  const when = Date.UTC(2026, lat < 0 ? 9 : 3, 20, 15) - (lon / 15) * 3600000;
+  return sunOver(lat, lon, new Date(when));
+}
+
+/* The sky's dome, past the last square's far corner (SEEN, ./stream.js). */
+const VIEW = { low: 3000, medium: 3500, high: 3800 };
+
+function documentOf(name, start) {
+  const [px, py] = planOf(start.x, start.z);
+  const elements = [{
+    id: 'el-1', type: 'startPads', name: '', position: { x: px, y: py, z: start.raft ? RAFT : 0 }, yaw: (start.deg * Math.PI) / 180, pitch: 0, yawOverridden: false, dims: { pads: 4, spacing: 1.5, padSize: 0.9 },
+  }];
+  return {
+    schemaVersion: 3, id: DOC_ID, name,
+    createdUtc: '2026-12-24T00:00:00Z', modifiedUtc: '2026-12-24T00:00:00Z',
+    trackClass: 'full', mode: 'freestyle', field: { width: FIELD_W, depth: FIELD_D, gridSize: 1 },
+    settings: { tangentScale: 1.1, minCurveRadius: 2.5, samplesPerSegment: 48 },
+    scene: { time: 'noon', ground: 'concrete' }, branding: { logos: [] }, credit: null, elements, sequence: [],
+  };
+}
+
+/* Who the map data is from, in the corner for as long as it is flown. */
+function creditLine() {
+  if (typeof document === 'undefined') {
+    return () => {};
+  }
+  const p = document.createElement('p');
+  p.id = 'earthCredit';
+  p.textContent = CREDIT;
+  p.style.cssText = 'position:fixed;right:10px;bottom:6px;margin:0;z-index:3;font:600 10.5px/1.2 system-ui,sans-serif;color:#f3ead4;text-shadow:0 0 3px #141226,0 0 3px #141226;pointer-events:none';
+  document.body.append(p);
+  return () => p.remove();
+}
+
+/*
+ * The far land's material. Its hills stand kilometres past the far plane,
+ * so each point is drawn on its own line of sight, just inside the sky's
+ * dome, and with no depth of its own: everything that is really there is
+ * drawn over it. Two flat tones by the sun, snow over the snow line, sea at
+ * nought, and paler the further off.
+ */
+function farLook(map, sunAt, dome, sea) {
+  const tone = () => ({ value: new THREE.Color() });
+  return new THREE.ShaderMaterial({
+    name: 'earthHorizon',
+    uniforms: {
+      uSun: { value: new THREE.Vector3(...sunAt).normalize() },
+      uAir: { value: map.scene.fog.color },
+      uSnow: { value: 5000 },
+      uSea: { value: sea },
+      uLand: tone(),
+      uLandDark: tone(),
+      uRock: tone(),
+      uRockDark: tone(),
+      uWater: { value: new THREE.Color(0x4fa3cf) },
+    },
+    vertexShader: `
+      uniform float uSea;
+      varying vec3 vN;
+      varying float vHigh;
+      varying float vAway;
+      void main() {
+        vec3 at = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
+        float from = length(position.xz);
+        vAway = length(at.xz);
+        vHigh = position.y + uSea + from * from / 12742000.0;
+        vN = normal;
+        float away = length(at);
+        /* a little nearer or further as it is, so near hides far */
+        float r = ${(dome * 0.93).toFixed(1)} + ${(dome * 0.05).toFixed(1)} * clamp(away / 40000.0, 0.0, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + at * (r / away), 1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 uSun;
+      uniform vec3 uAir;
+      uniform vec3 uLand;
+      uniform vec3 uLandDark;
+      uniform vec3 uRock;
+      uniform vec3 uRockDark;
+      uniform vec3 uWater;
+      uniform float uSnow;
+      varying vec3 vN;
+      varying float vHigh;
+      varying float vAway;
+      void main() {
+        vec3 n = normalize(vN);
+        float lit = step(0.52, dot(n, uSun));
+        float steep = step(n.y, 0.8);
+        vec3 c = mix(mix(uLandDark, uLand, lit), mix(uRockDark, uRock, lit), max(steep, step(uSnow * 0.8, vHigh)));
+        /* the snow hangs lower where it is flat */
+        float white = step(uSnow, vHigh + (n.y - 0.8) * 900.0);
+        c = mix(c, mix(vec3(0.36, 0.46, 0.8), vec3(1.0), lit), white);
+        c = mix(uWater, c, step(0.6, vHigh));
+        float haze = 0.15 + 0.5 * (1.0 - exp(-max(vAway - 600.0, 0.0) / 7000.0));
+        gl_FragColor = vec4(mix(c, uAir, haze), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/* At sea a pilot starts from a raft this high off the water. */
+const RAFT = 0.6;
+const raftOf = (s) => [s.x - 5, 0, s.z - 5, s.x + 5, RAFT, s.z + 5];
+
+export async function buildAnywhere(shell, onProgress, options, asked) {
+  const level = qualityFor(options && options.quality).id;
+  const stream = new Stream(asked.lat, asked.lon, level);
+  let began = null;
+  try {
+    began = await stream.start;
+  } catch (e) {
+    stream.dispose();
+    throw e;
+  }
+  const { spawn } = began;
+  const start = { x: spawn.x, z: -spawn.y, deg: spawn.deg - 90, raft: spawn.raft };
+  const raft = raftOf(start);
+  const extra = {
+    el: { id: 'earth', type: 'earth' },
+    parts: start.raft ? [{ t: 'box', m: 'ewTimber', lo: raft.slice(0, 3), hi: raft.slice(3), draw: false, kind: 'wall', name: 'raft' }] : [],
+    draw: (kit) => {
+      /* one small thing of the start's own, for the merged material every
+       * square is drawn with */
+      kit.begin(0, 0, 0, 0, 'start');
+      for (const [m, k] of [['ewTimber', 0], ['ewWhite', 0.3]]) {
+        const g = new THREE.BoxGeometry(10 - k, RAFT, 10 - k);
+        g.translate(start.x, start.raft ? RAFT / 2 + k * 0.05 : -60, start.z);
+        kit.add(m, g);
+      }
+    },
+    floor: () => 0,
+    view: VIEW[level] || VIEW.high,
+    chunkOf: () => 'start',
+  };
+  const sunAt = sunOffset(afternoon([asked.lat, asked.lon]), began.turn);
+  const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: documentOf(asked.name, start), extra, sunAt, sunLook: { dir: sunAt }, sponsorMarks: false, markSpots: [] });
+  houseInk(map.post);
+  map.id = 'earth';
+  map.source = 'earth';
+  for (const name of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'backdrop']) {
+    const m = map.scene.getObjectByName(name);
+    if (m) {
+      m.visible = false;
+    }
+  }
+  const props = map.scene.getObjectByName('props');
+  const palette = mergeProps(props, map, shell);
+  let look = null;
+  props.traverse((o) => {
+    if (!look && o.isMesh && o.material.name === 'sunnyPalette') {
+      look = o.material;
+    }
+  });
+  const group = new THREE.Group();
+  group.name = 'ahead';
+  map.scene.add(group);
+  stream.attach(look, group, map.colliders);
+  [map.scene.fog.near, map.scene.fog.far] = AIR[level] || AIR.high;
+
+  const far = farLook(map, sunAt, extra.view, began.sea);
+  stream.onFar = (f) => {
+    far.uniforms.uSnow.value = f.snow;
+    ['uLand', 'uLandDark', 'uRock', 'uRockDark'].forEach((u, i) => far.uniforms[u].value.setHex(f.far[i]));
+  };
+  stream.onFar({ snow: began.snow, far: began.far });
+  stream.horizon(far, map.scene);
+
+  const own = indexTops(map.colliders.count ? stream.kept.filter((k) => k[1]).map((k) => ({ box: k.slice(2, 8) })) : []);
+  map.height = (x, z, fromY, cgY) => stream.height(x, z, fromY, cgY, own);
+  map.solidTurn = () => stream.turn;
+  await stream.ready(new THREE.Vector3(start.x, 2, start.z));
+  window.__ahead = () => stream;
+
+  const focus = map.updateShadowFocus;
+  map.updateShadowFocus = (target) => {
+    focus(target);
+    stream.tick(shell.camera.position);
+  };
+  const stats = map.stats;
+  map.stats = () => ({ ...(stats ? stats() : {}), palette, ground: (x, z) => stream.floor(x, z) });
+  const uncredit = creditLine();
+  const drop = map.dispose;
+  map.dispose = (...a) => {
+    uncredit();
+    stream.dispose();
+    far.dispose();
+    drop.apply(map, a);
+  };
+  /* round the start, above the roofs */
+  const high = 16 + Math.min(60, began.high * 0.8);
+  map.attract = {
+    path: [0, 1, 2, 3, 4, 5].map((k) => {
+      const [x, z] = [start.x + Math.cos(k * 1.047) * 75, start.z + Math.sin(k * 1.047) * 75];
+      return { x, y: high + Math.max(0, stream.floor(x, z)), z };
+    }),
+    speed: 9, lookAhead: 20, aimDrop: 8,
+  };
+  await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  map.cardLens = { eye: [start.x, 12, start.z], at: [start.x + 30, 8, start.z] };
+  return map;
+}

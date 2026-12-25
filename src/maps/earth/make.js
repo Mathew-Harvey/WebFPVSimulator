@@ -1,0 +1,603 @@
+/*
+ * make.js: a square of the world (./world.js) as what the card draws and
+ * what a craft hits.
+ *
+ * Four sizes, each twice the last (LEAF and LEVELS there). A leaf has every
+ * street, kerb and crossing, and its buildings and trees four times over:
+ * whole, for the streets round the craft; flat, for a few streets on; the
+ * fine work alone; and solid. The larger squares stand further off and are
+ * the same place with less said: buildings as blocks in their own colours,
+ * woods as a run of crowns, and the big roads.
+ *
+ * Pure, and with no THREE in it: a worker makes these (./builder.js).
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { layout, earsOf, SOLID_KINDS } from './plan.js';
+import { Sheet } from './facade.js';
+import { bookFor, regionOf } from './books.js';
+import { climateOf, landOf } from './climate.js';
+import { treesOf } from './trees.js';
+import { ribbon } from './live.js';
+import { seeded } from './styles.js';
+import { CELL, Patch } from './land.js';
+import { LEAF, clipTo } from './world.js';
+import { indexTops } from '../built/tops.js';
+import { MATERIALS } from '../../props/earth.js';
+
+const RAD = Math.PI / 180;
+/* A leaf's buildings and trees are drawn in this many squares to a side. */
+export const PARTS = 2;
+/* What each preset may spend: how far apart trees stand in a wood, and how
+ * small a building may be and still be seen from two squares off. */
+const GFX = {
+  low: { wood: 15, small: 90 },
+  medium: { wood: 12, small: 50 },
+  high: { wood: 10, small: 30 },
+};
+
+const bytes = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+
+/* A ball of 20 faces, and the same cut to 80. */
+const [BALL20, BALL80] = (() => {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+  const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  const unit = (p) => p.map((x) => x / Math.hypot(...p));
+  const mid = (a, b) => unit(a.map((x, i) => x + b[i]));
+  const few = f.map((k) => k.map((i) => unit(v[i])));
+  return [few, few.flatMap(([a, b, c]) => {
+    const [d, e, g] = [mid(a, b), mid(b, c), mid(c, a)];
+    return [[a, d, g], [d, b, e], [g, e, c], [d, e, g]];
+  })];
+})();
+
+/* Bins of triangles by material, some with their own normals. */
+class Bins {
+  constructor() {
+    this.map = new Map();
+  }
+
+  of(mat) {
+    let b = this.map.get(mat);
+    if (!b) {
+      b = { mat, pos: [], nor: [] };
+      this.map.set(mat, b);
+    }
+    return b;
+  }
+
+  put(mat, { pos, nor }) {
+    const b = this.of(mat);
+    for (let i = 0; i < pos.length; i += 1) {
+      b.pos.push(pos[i]);
+      b.nor.push(nor[i]);
+    }
+  }
+
+  list() {
+    return [...this.map.values()];
+  }
+}
+
+/* The crowns, trunks and lamps, which plan.js leaves to the map's kit. */
+function rounds(I, far) {
+  const bins = new Bins();
+  const ball = far ? BALL20 : BALL80;
+  const put = (b, p, n) => {
+    b.pos.push(...p);
+    b.nor.push(...n);
+  };
+  for (const o of I.balls) {
+    const b = bins.of(o.m);
+    const c = o.crown || [o.x, o.y, o.z];
+    const sy = o.crownSy || o.sy;
+    for (const tri of ball) {
+      for (const [x, y, z] of tri) {
+        const p = [o.x + x * o.r, o.y + y * o.r * o.sy, o.z + z * o.r];
+        /* a lump is lit as part of its crown, as the kit's are */
+        const n = [p[0] - c[0], (p[1] - c[1]) / (sy * sy), p[2] - c[2]];
+        const l = Math.hypot(...n) || 1;
+        put(b, p, n.map((v) => v / l));
+      }
+    }
+  }
+  const tube = (mat, a, c, r0, r1, seg) => {
+    const d = c.map((v, i) => v - a[i]);
+    const l = Math.hypot(...d);
+    if (!(l > 1e-6)) {
+      return;
+    }
+    const w = d.map((v) => v / l);
+    const h = Math.abs(w[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const e = cross(h, w);
+    const u = e.map((v) => v / Math.hypot(...e));
+    const v = cross(w, u);
+    const at = (k, r, o) => {
+      const t = (k / seg) * Math.PI * 2;
+      const n = u.map((x, i) => x * Math.cos(t) + v[i] * Math.sin(t));
+      return [n.map((x, i) => o[i] + x * r), n];
+    };
+    const b = bins.of(mat);
+    for (let k = 0; k < seg; k += 1) {
+      const [p, np] = at(k, r0, a);
+      const [q, nq] = at(k + 1, r0, a);
+      const [s] = at(k + 1, r1, c);
+      const [t] = at(k, r1, c);
+      put(b, [...p, ...q, ...s, ...p, ...s, ...t], [...np, ...nq, ...nq, ...np, ...nq, ...np]);
+      if (!far && r1 > 0.05) {
+        put(b, [...t, ...s, ...c], [...w, ...w, ...w]);
+      }
+    }
+  };
+  for (const c of I.cyls) {
+    tube(c.m, c.a, c.b, c.r, c.rTop ?? c.r, far ? 4 : c.seg || 8);
+  }
+  for (const p of I.P.list) {
+    if (p.draw === false) {
+      continue;
+    }
+    if (p.t === 'cap') {
+      tube(p.m, p.a, p.b, p.r, p.r, far ? 4 : 8);
+    } else if (p.t === 'box') {
+      const [[a, b, c], [d, e, f]] = [p.lo, p.hi];
+      const V = [[a, b, f], [d, b, f], [d, e, f], [a, e, f], [a, b, c], [d, b, c], [d, e, c], [a, e, c]];
+      for (const [i, j, k, m, ...n] of [[0, 1, 2, 3, 0, 0, 1], [5, 4, 7, 6, 0, 0, -1], [1, 5, 6, 2, 1, 0, 0], [4, 0, 3, 7, -1, 0, 0], [3, 2, 6, 7, 0, 1, 0]]) {
+        for (const q of [i, j, k, i, k, m]) {
+          put(bins.of(p.m), V[q], n);
+        }
+      }
+    }
+  }
+  return bins.list();
+}
+
+/* Bins as one run of vertices round an origin, [x, z]. Normals are bytes: a
+ * wall has six ways to face and a slant a few more. */
+export function pack(bins, [ox, oz]) {
+  const n = bins.reduce((t, b) => t + b.pos.length / 3, 0);
+  const pos = new Float32Array(n * 3);
+  const normal = new Int8Array(n * 4);
+  const color = new Uint8Array(n * 4);
+  const tint = new Uint8Array(n * 4);
+  let at = 0;
+  for (const b of bins) {
+    const m = MATERIALS[b.mat];
+    const [c, t] = [bytes(m.c), bytes(m.tint)];
+    const p = b.pos;
+    const q = b.nor;
+    for (let i = 0; i < p.length; i += 9) {
+      const o3 = at * 3 + i;
+      for (let j = 0; j < 9; j += 3) {
+        pos[o3 + j] = p[i + j] - ox;
+        pos[o3 + j + 1] = p[i + j + 1];
+        pos[o3 + j + 2] = p[i + j + 2] - oz;
+      }
+      const [ux, uy, uz] = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]];
+      const [vx, vy, vz] = [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]];
+      const x = uy * vz - uz * vy;
+      const y = uz * vx - ux * vz;
+      const z = ux * vy - uy * vx;
+      const k = 127 / (Math.hypot(x, y, z) || 1);
+      for (let j = 0; j < 3; j += 1) {
+        const o = (at + i / 3 + j) * 4;
+        normal[o] = q ? q[i + j * 3] * 127 : x * k;
+        normal[o + 1] = q ? q[i + j * 3 + 1] * 127 : y * k;
+        normal[o + 2] = q ? q[i + j * 3 + 2] * 127 : z * k;
+        color[o] = c[0];
+        color[o + 1] = c[1];
+        color[o + 2] = c[2];
+        tint[o] = t[0];
+        tint[o + 1] = t[1];
+        tint[o + 2] = t[2];
+      }
+    }
+    at += p.length / 3;
+  }
+  return { n, pos, normal, color, tint };
+}
+
+/* A quad in one piece, if no bend has folded it, and halved if one has. */
+function whole(q) {
+  if (q.length < 4) {
+    return [q];
+  }
+  const turns = q.map((a, i) => {
+    const [b, c] = [q[(i + 1) % 4], q[(i + 2) % 4]];
+    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+  });
+  return turns.every((v) => v > 1e-6) || turns.every((v) => v < -1e-6) ? [q] : [[q[0], q[1], q[2]], [q[0], q[2], q[3]]];
+}
+
+/* A ring with the points `by` apart or more: far off, a wood's edge is a
+ * line with a few bends in it. */
+function thinned(ring, by) {
+  if (!by) {
+    return ring;
+  }
+  const out = [];
+  for (const p of ring) {
+    const q = out[out.length - 1];
+    if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) >= by) {
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+/* A field with holes, the part in the box, as convex pieces. */
+function pieces(f, box, by) {
+  const outer = clipTo(thinned(f.rings[0], by), box);
+  if (outer.length < 3) {
+    return [];
+  }
+  const holes = f.rings.slice(1).map((r) => clipTo(thinned(r, by), box)).filter((r) => r.length > 2);
+  if (!holes.length && outer.length === 4) {
+    return whole(outer);
+  }
+  return earsOf(outer, holes);
+}
+
+/* THE GROUND of a square: green, water, paths, then the roads with a kerb
+ * under them, and what grows there wherever nothing is mapped. */
+function groundOf(world, level, x0, y0) {
+  const cell = CELL * 2 ** level;
+  const size = LEAF * 2 ** level;
+  const box = [x0, y0, x0 + size, y0 + size];
+  const wide = [x0 - 12, y0 - 12, x0 + size + 12, y0 + size + 12];
+  const mid = [x0 + size / 2, y0 + size / 2];
+  const at = world.where(...mid);
+  const { wild, rock } = landOf(at);
+  const patch = new Patch(world, x0, y0, LEAF / CELL, cell);
+  const by = [0, 3, 12, 30][level];
+  const layers = [];
+  const of = { sand: 'ewSand', farm: 'ewMeadow', wood: wild === 'ewSnow' ? 'ewSnow' : 'ewGrass', ice: 'ewSnow', rock, park: wild === 'ewSnow' ? 'ewSnow' : climateOf(at) === 'red' || climateOf(at) === 'desert' ? wild : 'ewGrass' };
+  const top = (f) => ({ park: 0, farm: 1, sand: 3, ice: 3, rock: 3 }[f.kind] ?? 2);
+  for (const f of world.find('green', box).sort((a, b) => top(a) - top(b))) {
+    layers.push([of[f.kind] || 'ewGrass', pieces(f, box, by)]);
+  }
+  for (const f of world.find('water', box)) {
+    layers.push(['ewWater', pieces(f, box, by / 2)]);
+  }
+  const ribbons = (list, more = 0) => list.flatMap((w) => ribbon(w.line, w.w + more)).flatMap(whole);
+  const streams = world.find('streams', wide).filter((w) => w.w >= [0, 8, 14, 14][level]);
+  layers.push(['ewWater', ribbons(streams)]);
+  const ways = world.find('ways', wide).filter((w) => w.w >= [0, 3.6, 6, 11][level]);
+  const houses = level < 2 ? world.built(...mid) : 0;
+  const dirt = houses < 0.015 && ['desert', 'savanna', 'rain', 'red', 'steppe'].includes(climateOf(at)) && regionOf(at) !== 'south';
+  const big = (w) => w.w >= 6 && w.cls !== 'track';
+  if (level === 0) {
+    const pools = world.blocksOf(box).flatMap((b) => b.pools);
+    const rim = (q, k) => {
+      const c = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
+      return q.map((p) => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k]);
+    };
+    layers.push(['ewPath', pools.map((q) => rim(q, 1.35))], ['ewWater', pools]);
+    layers.push(['ewPath', ribbons(world.find('paths', wide))]);
+  }
+  if (level < 3) {
+    layers.push(['ewBrown', ribbons(world.find('rails', wide))]);
+  }
+  if (level < 2 && houses > 0.03) {
+    layers.push(['ewPath', ribbons(ways.filter((w) => big(w) && w.cls !== 'motorway' && w.cls !== 'trunk'), 3.4)]);
+  }
+  if (level === 0 && houses > 0.015) {
+    layers.push(['ewKerb', ribbons(ways, 0.5)]);
+  }
+  const tar = (w) => !(w.cls === 'track' || (dirt && w.w < 10));
+  layers.push(['ewPath', ribbons(ways.filter((w) => !tar(w)))]);
+  /* a road is a line on the land from far off, and drawn a little wide, or
+   * it is lost between two dots of the screen */
+  layers.push(['ewAsphalt', ribbons(ways.filter(tar), [0, 0, 2, 6][level])]);
+
+  const bins = new Bins();
+  for (const [mat, list] of layers.reverse()) {
+    if (list.length) {
+      bins.put(mat, patch.drape(list));
+    }
+  }
+  if (level === 0) {
+    bins.put('ewLine', patch.drape(paintOf(world, ways, box, wide).flatMap(whole), 0.04));
+  }
+  const snow = world.snow(...mid);
+  /* a dome of red rock is bare at half the slope a green hill is */
+  const bare = rock === 'ewRock' ? 0.955 : 0.76;
+  const town = houses > 0.24 && wild !== 'ewSand' ? 'ewPave' : wild;
+  const kind = (up, x, y, h) => (h + world.sea > snow ? 'ewSnow' : up < bare ? rock : up < 0.95 ? wild : town);
+  for (const [mat, t] of patch.ground(kind, [0.03, 0.5, 2.5, 8][level])) {
+    bins.put(mat, t);
+  }
+  bins.put(wild, patch.skirt([2, 6, 18, 50][level]));
+  return { bins: bins.list(), nodes: patch.nodes() };
+}
+
+/* Down the middle of the big roads, and where a footway crosses one. */
+function paintOf(world, ways, box, wide) {
+  const out = [];
+  const mine = (x, y) => x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
+  for (const w of ways.filter((v) => v.w >= 8 && v.cls !== 'track')) {
+    for (let i = 0; i + 1 < w.line.length; i += 1) {
+      const [a, b] = [w.line[i], w.line[i + 1]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      for (let k = 1; k + 2 < l; k += 6) {
+        if (mine(a[0] + d[0] * (k + 1), a[1] + d[1] * (k + 1))) {
+          out.push(...ribbon([[a[0] + d[0] * k, a[1] + d[1] * k], [a[0] + d[0] * (k + 2), a[1] + d[1] * (k + 2)]], 0.16));
+        }
+      }
+    }
+  }
+  const spots = [];
+  const roads = ways.filter((w) => w.w >= 6.5 && w.cls !== 'motorway');
+  for (const f of world.find('paths', wide)) {
+    for (let i = 0; i + 1 < f.line.length; i += 1) {
+      const [p, q] = [f.line[i], f.line[i + 1]];
+      for (const w of roads) {
+        for (let k = 0; k + 1 < w.line.length; k += 1) {
+          const [a, b] = [w.line[k], w.line[k + 1]];
+          const [ux, uy, vx, vy] = [q[0] - p[0], q[1] - p[1], b[0] - a[0], b[1] - a[1]];
+          const det = ux * vy - uy * vx;
+          const l = Math.hypot(vx, vy);
+          if (!l || Math.abs(det) < Math.hypot(ux, uy) * l * 0.5) {
+            continue;
+          }
+          const t = ((a[0] - p[0]) * vy - (a[1] - p[1]) * vx) / det;
+          const v = ((a[0] - p[0]) * uy - (a[1] - p[1]) * ux) / det;
+          const [x, y] = [p[0] + ux * t, p[1] + uy * t];
+          if (t < 0 || t > 1 || v < 0 || v > 1 || !mine(x, y) || spots.some((z) => Math.hypot(z[0] - x, z[1] - y) < 5)) {
+            continue;
+          }
+          spots.push([x, y]);
+          const [c, s] = [vx / l, vy / l];
+          for (let m = -w.w / 2 + 0.5; m < w.w / 2 - 0.2; m += 0.95) {
+            const o = [x - s * m, y + c * m];
+            out.push(...ribbon([[o[0] - c * 1.8, o[1] - s * 1.8], [o[0] + c * 1.8, o[1] + s * 1.8]], 0.48));
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/* BUILDINGS AS BLOCKS, for the squares further off: true outlines at their
+ * true heights in the colours they have near to, with a dark band a storey
+ * and a roof of the right kind. */
+function blocks(world, S, box, level, gfx) {
+  const books = bookFor({ at: world.where((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) });
+  const least = [0, 24, gfx.small, 700][level];
+  for (const b of world.buildings(box)) {
+    const high = b.h || 6;
+    if (b.area < least && high < 30) {
+      continue;
+    }
+    const R = books(b, b.area);
+    const H = R.floors.reduce((t, f) => t + f.h, 0);
+    const G = b.p.map((p) => world.ground(...p));
+    const y = b.low ? b.low + world.ground(...b.p[0]) : (Math.min(...G) + Math.max(...G)) / 2;
+    const foot = b.low ? y : Math.min(...G) - 1;
+    const p = b.p;
+    const V = (q, h) => [q[0], h, -q[1]];
+    /* a band a storey, or one to several where it is tall */
+    const bands = level === 1 ? Math.min(12, Math.max(1, Math.round(H / (H > 40 ? 7 : 3.4)))) : level === 2 && H > 14 ? Math.min(6, Math.round(H / 9)) : 0;
+    const step = H / Math.max(1, bands);
+    const glass = R.frame === 'ewGrey' ? 'ewGlass' : 'ewShade';
+    p.forEach((a, i) => {
+      const c = p[(i + 1) % p.length];
+      const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const wall = (m, h0, h1) => S.quad(m, V(a, h0), V(c, h0), V(c, h1), V(a, h1));
+      if (!bands || l < 3.5) {
+        wall(R.wall, foot, y + H);
+        return;
+      }
+      wall(R.wall, foot, y + step * 0.3);
+      for (let k = 0; k < bands; k += 1) {
+        wall(glass, y + step * (k + 0.3), y + step * (k + 0.72));
+        wall(R.wall, y + step * (k + 0.72), y + step * (k + 1 + (k + 1 < bands ? 0.3 : 0)));
+      }
+    });
+    const lid = y + H;
+    if (R.roof !== 'flat' && b.area < 700 && !b.holes.length) {
+      /* a ridge along the longer way of its longest wall */
+      let u = [1, 0];
+      let most = 0;
+      p.forEach((a, i) => {
+        const c = p[(i + 1) % p.length];
+        const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (l > most) {
+          [most, u] = [l, [(c[0] - a[0]) / l, (c[1] - a[1]) / l]];
+        }
+      });
+      const s = p.map(([x, z]) => x * u[0] + z * u[1]);
+      const t = p.map(([x, z]) => z * u[0] - x * u[1]);
+      const [s0, s1, t0, t1] = [Math.min(...s), Math.max(...s), Math.min(...t), Math.max(...t)];
+      const Q = (a, c, h) => [a * u[0] - c * u[1], h, -(a * u[1] + c * u[0])];
+      const m = (t0 + t1) / 2;
+      const top = lid + Math.min(5, ((t1 - t0) / 2) * (R.pitch ?? 0.5));
+      const e = Math.min((s1 - s0) * 0.35, (t1 - t0) / 2);
+      const cover = R.cover ?? 'ewIronRoof';
+      S.quad(cover, Q(s0, t0, lid), Q(s1, t0, lid), Q(s1 - e, m, top), Q(s0 + e, m, top));
+      S.quad(cover, Q(s1, t1, lid), Q(s0, t1, lid), Q(s0 + e, m, top), Q(s1 - e, m, top));
+      S.tri(cover, Q(s1, t0, lid), Q(s1, t1, lid), Q(s1 - e, m, top));
+      S.tri(cover, Q(s0, t1, lid), Q(s0, t0, lid), Q(s0 + e, m, top));
+      continue;
+    }
+    for (const [a, c, d] of earsOf(p, b.holes)) {
+      S.tri(R.roof === 'flat' ? R.deck ?? 'ewGrey' : R.cover ?? 'ewIronRoof', V(a, lid), V(c, lid), V(d, lid));
+    }
+  }
+}
+
+/* What a crown is painted, by the kind of tree. */
+const CROWN = { palm: ['ewLeaf'], green: ['ewLeaf', 'ewLeafDeep'], street: ['ewLeaf', 'ewLeafDeep', 'ewLeafGold'], blossom: ['ewBlossom'], gum: ['ewGum'], acacia: ['ewGum', 'ewLeaf'], stonepine: ['ewPine'], fir: ['ewPine'], smallfir: ['ewPine'], cypress: ['ewPine'] };
+const dealt = (mix, k) => {
+  let n = k * mix.reduce((t, m) => t + m[1], 0);
+  return (mix.find((m) => {
+    n -= m[1];
+    return n <= 0;
+  }) || mix[0])[0];
+};
+
+/* A wood from far off: crowns run together, six sides each. */
+function crowns(world, bins, box, level) {
+  const step = [0, 24, 42, 80][level];
+  const mix = treesOf(world.where((box[0] + box[2]) / 2, (box[1] + box[3]) / 2));
+  if (!mix.length) {
+    return;
+  }
+  for (const [x, y, k] of world.woods(box, step)) {
+    const kind = dealt(mix, k);
+    const pointed = /fir|cypress/.test(kind);
+    const tone = CROWN[kind];
+    const b = bins.of(tone[Math.floor(k * 97) % tone.length]);
+    const r = step * (0.62 + (k * 7 % 1) * 0.2) * (pointed ? 0.8 : 1);
+    const h = (pointed ? 13 : 10) + (k * 13 % 1) * 5;
+    const g = world.ground(x, y) - 1.5;
+    const P = (a, o, up) => [x + Math.cos(a) * r * o, g + h * up, -(y + Math.sin(a) * r * o)];
+    const N = (a, up) => {
+      const l = Math.hypot(1, up);
+      return [Math.cos(a) / l, up / l, -Math.sin(a) / l];
+    };
+    const put = (...vs) => vs.forEach(([p, n]) => {
+      b.pos.push(...p);
+      b.nor.push(...n);
+    });
+    for (let i = 0; i < 6; i += 1) {
+      const [a, c] = [(i / 6) * 6.28319 + k * 9, ((i + 1) / 6) * 6.28319 + k * 9];
+      const [o, u] = pointed ? [0.5, 0.45] : [0.72, 0.8];
+      const top = [[x, g + h, -y], [0, 1, 0]];
+      put([P(a, 1, 0), N(a, 0.2)], [P(c, 1, 0), N(c, 0.2)], [P(c, o, u), N(c, 1)]);
+      put([P(a, 1, 0), N(a, 0.2)], [P(c, o, u), N(c, 1)], [P(a, o, u), N(a, 1)]);
+      put([P(a, o, u), N(a, 1)], [P(c, o, u), N(c, 1)], top);
+    }
+  }
+}
+
+/* A parked car: a body, a cabin of glass, and four wheels' worth of dark. */
+const CARS = ['ewWhite', 'ewGrey', 'ewDark', 'ewSignRed', 'ewSignBlue', 'ewIvory', 'ewSlate', 'ewSignGreen'];
+function car(S, I, x, y, deg, base, k) {
+  const c = Math.cos(deg * RAD);
+  const s = Math.sin(deg * RAD);
+  const paint = CARS[Math.floor(k * CARS.length) % CARS.length];
+  const box = (m, a0, a1, w0, h0, h1, in0 = 0, in1 = 0, inw = 0) => {
+    const V = (a, w, h) => [x + a * c - w * s, base + h, -(y + a * s + w * c)];
+    const lo = [V(a0, -w0, h0), V(a1, -w0, h0), V(a1, w0, h0), V(a0, w0, h0)];
+    const hi = [V(a0 + in0, -w0 + inw, h1), V(a1 - in1, -w0 + inw, h1), V(a1 - in1, w0 - inw, h1), V(a0 + in0, w0 - inw, h1)];
+    for (let i = 0; i < 4; i += 1) {
+      const j = (i + 1) % 4;
+      S.quad(m, lo[i], lo[j], hi[j], hi[i]);
+    }
+    return hi;
+  };
+  box('ewDark', -1.75, -1.1, 0.88, 0, 0.6);
+  box('ewDark', 1.0, 1.65, 0.88, 0, 0.6);
+  const deck = box(paint, -2.15, 2.15, 0.86, 0.22, 0.82, 0.05, 0.05, 0.04);
+  S.quad(paint, ...deck);
+  const roof = box('ewGlass', -1.75, 1.15, 0.78, 0.82, 1.42, 0.45, 0.8, 0.12);
+  S.quad(paint, ...roof);
+  const [ex, ey] = [Math.abs(c) * 2.15 + Math.abs(s) * 0.86, Math.abs(s) * 2.15 + Math.abs(c) * 0.86];
+  if (Math.min(Math.abs(c), Math.abs(s)) < 0.2) {
+    I.hidden(x - ex, base, -y - ey, x + ex, base + 0.82, -y + ey, 'obstacle', 'car');
+    I.hidden(x - ex * 0.62, base, -y - ey * 0.62, x + ex * 0.62, base + 1.42, -y + ey * 0.62, 'obstacle', 'car');
+  } else {
+    for (const a of [-1.5, -0.5, 0.5, 1.5]) {
+      I.hidden(x + a * c - 0.85, base, -(y + a * s) - 0.85, x + a * c + 0.85, base + (Math.abs(a) < 1 ? 1.42 : 0.82), -(y + a * s) + 0.85, 'obstacle', 'car');
+    }
+  }
+}
+
+/* A part of a leaf: [whole, flat, fine, solid]. */
+function part(world, box, gfx) {
+  const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  const at = world.where(...mid);
+  const wide = [box[0] - 60, box[1] - 60, box[2] + 60, box[3] + 60];
+  const all = world.buildings(box, 60);
+  const inside = (x, y) => x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
+  const blocksHere = world.blocksOf(box);
+  const kerbs = world.kerbs(box);
+  const clear = (l) => l.filter(([x, y]) => inside(x, y) && world.off(x, y));
+  const place = {
+    live: true, at, buildings: all.map((b) => ({ ...b, far: false })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
+    land: { at: (x, y) => world.ground(x, y) },
+    road: world.find('ways', wide).filter((w) => w.w >= 5).flatMap((w) => ribbon(w.line, w.w).map((q) => [q])),
+    trees: [...world.woods(box, gfx.wood), ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],
+    lamps: clear(kerbs.lamps),
+    fences: blocksHere.flatMap((b) => b.fences.filter((f) => inside(...f.a))),
+    sheds: blocksHere.flatMap((b) => b.sheds.filter((s) => inside(...s.p[0]))),
+    yards: Infinity,
+    chunk: () => 'ew',
+    fine: () => 'nn',
+  };
+  const { S, I } = layout(place, {}, (x, z) => inside(x, -z));
+  S.chunk = 'ew';
+  S.lod = '';
+  S.keep = false;
+  for (const c of [...kerbs.cars, ...blocksHere.flatMap((b) => b.cars)]) {
+    if (inside(c.x, c.y) && world.off(c.x, c.y)) {
+      car(S, I, c.x, c.y, c.deg, world.ground(c.x, c.y), seeded(`${Math.round(c.x)}.${Math.round(c.y)}`, 9));
+    }
+  }
+  const bins = [...S.bins.values()];
+  const base = bins.filter((b) => !b.fine && !b.far && b.chunk.startsWith('ew'));
+  /* nine numbers a solid: its kind, box or not, two corners or ends, r */
+  const kind = (p) => Math.max(0, SOLID_KINDS.indexOf(p.kind));
+  const list = I.P.list.filter((p) => p.solid !== false);
+  const solids = new Float64Array(list.length * 9);
+  list.forEach((p, i) => solids.set(p.t === 'box' ? [kind(p), 1, ...p.lo, ...p.hi, 0] : [kind(p), 0, ...p.a, ...p.b, p.r], i * 9));
+  return {
+    mm: [...base, ...rounds(I, false), ...bins.filter((b) => b.chunk.startsWith('mm'))],
+    ff: [...base, ...rounds(I, true), ...bins.filter((b) => b.far)],
+    nn: bins.filter((b) => b.fine),
+    solids,
+    tops: indexTops(list.filter((p) => p.t === 'box').map((p) => ({ box: [...p.lo, ...p.hi] }))),
+  };
+}
+
+/* A square: level 0 to 3, and which one, counted from the start. */
+export function make(world, level, i, j, preset) {
+  const gfx = GFX[preset] || GFX.high;
+  const size = LEAF * 2 ** level;
+  const [x0, y0] = [i * size, j * size];
+  const o = [x0, -y0];
+  const box = [x0, y0, x0 + size, y0 + size];
+  const g = groundOf(world, level, x0, y0);
+  const out = { level, nodes: g.nodes, tiers: {}, solids: [], tops: [] };
+  if (level) {
+    const S = new Sheet();
+    blocks(world, S, box, level, gfx);
+    const bins = new Bins();
+    crowns(world, bins, box, level);
+    out.tiers.g = pack([...g.bins, ...S.bins.values(), ...bins.list()], o);
+    return out;
+  }
+  out.tiers.g = pack(g.bins, o);
+  const side = LEAF / PARTS;
+  for (let b = 0; b < PARTS; b += 1) {
+    for (let a = 0; a < PARTS; a += 1) {
+      const q = [x0 + a * side, y0 + b * side, x0 + (a + 1) * side, y0 + (b + 1) * side];
+      const p = part(world, q, gfx);
+      const k = b * PARTS + a;
+      for (const t of ['mm', 'ff', 'nn']) {
+        out.tiers[`${t}${k}`] = pack(p[t], o);
+      }
+      out.solids.push(p.solids);
+      out.tops.push(p.tops);
+    }
+  }
+  return out;
+}

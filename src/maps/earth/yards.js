@@ -115,8 +115,10 @@ const inRing = (ring, x, y) => {
  * { houses, fences, sheds, pools, trees, cars }: `ribbon` is the street as
  * quads (./live.js), `lived` and `works` the rings the map calls homes and
  * industry, `most` how many houses there is room for, `reach` how far out.
+ * `inside(p)` in place of `reach` keeps a block's houses inside the block,
+ * and names each by where it stands: the same house whoever asks.
  */
-export function settle({ region, seed, ways, paths, rails, buildings, water, green, lived, works, reach, most, ribbon }) {
+export function settle({ region, seed, ways, paths, rails, buildings, water, green, lived, works, reach, most, ribbon, inside = null }) {
   const taken = new Taken();
   const streets = new Taken();
   for (const b of buildings) {
@@ -161,10 +163,11 @@ export function settle({ region, seed, ways, paths, rails, buildings, water, gre
             return out;
           }
           const o = [a[0] + u[0] * run, a[1] + u[1] * run];
-          if (Math.hypot(...o) > reach) {
+          if (inside ? !inside(o) : Math.hypot(...o) > reach) {
             continue;
           }
-          const r = (n) => seeded(`${seed}|${w.i}|${k}|${side}|${Math.round(run)}`, n);
+          const name = inside ? `${Math.round(o[0])}.${Math.round(o[1])}.${side}` : `${w.i}.${k}.${side}.${Math.round(run)}`;
+          const r = (n) => seeded(`${seed}|${name}`, n);
           const kerb = w.w / 2 + 1.8;
           const m = [o[0] + v[0] * (kerb + 12), o[1] + v[1] * (kerb + 12)];
           const work = plants(...m);
@@ -178,7 +181,7 @@ export function settle({ region, seed, ways, paths, rails, buildings, water, gre
           const deep = L.d * (0.85 + r(4) * 0.3);
           const box = quad(o, u, v, -hw, hw, front, front + deep);
           const clear = quad(o, u, v, -hw + 0.2, hw - 0.2, front - 1, front + deep + 1.5);
-          if (taken.hits(clear) || streets.hits(clear) || box.some((p) => wet(...p) || park(...p))) {
+          if (taken.hits(clear) || streets.hits(clear) || box.some((p) => wet(...p) || park(...p) || (inside && !inside(p)))) {
             continue;
           }
           let p = box;
@@ -190,7 +193,7 @@ export function settle({ region, seed, ways, paths, rails, buildings, water, gre
             p = wing.map(([s, t]) => [o[0] + u[0] * s * cut + v[0] * t, o[1] + u[1] * s * cut + v[1] * t]);
           }
           taken.add(box);
-          out.houses.push({ id: `g${w.i}.${k}.${side}.${Math.round(run)}`, p: round(ccw(p)), holes: [], h: work ? 6 + Math.round(r(8) * 4) : 0, low: 0, tint: '' });
+          out.houses.push({ id: `g${name}`, p: round(ccw(p)), holes: [], h: work ? 6 + Math.round(r(8) * 4) : 0, low: 0, tint: '' });
           /* the yard: fences down the sides and across the back */
           const back = front + deep + (work ? 6 : 9 + r(9) * 3);
           const e = L.lot / 2 - 0.05;

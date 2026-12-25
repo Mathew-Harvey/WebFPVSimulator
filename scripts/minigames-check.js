@@ -4535,6 +4535,36 @@ async function sceneGt() {
     const next = await ev(`${GR} return r.prefs.car;`);
     check('the arrows pick another car, and it is the one stood there', next !== car && await ev(`${GR} return document.querySelector('.gs.is-setup h2').textContent.length > 3 && r.cars.bikes[r.me].entry.car === r.prefs.car;`), `${car} then ${next}`);
     check('and it is kept', await ev("return JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')).car") === next);
+    /* the paint shop: off its row, two colours, a pattern and a number, and
+     * the car stood there is in them */
+    const shopRow = (name) => `[...document.querySelectorAll('.gs.is-setup .gs-row')].find((r) => r.querySelector('span').textContent === '${name}')`;
+    await ev(`${shopRow('Paint')}.querySelector('.gs-open').click(); return 1;`);
+    const shop1 = await ev("return [document.querySelector('.gs-tag').textContent, ...[...document.querySelectorAll('.gs.is-setup .gs-row > span')].map((e) => e.textContent)].join(', ');");
+    check('the paint shop is a press on the paint', shop1 === 'Paint shop, Paint, Number', shop1);
+    const wearing = () => ev(`${GR} const b = r.cars.bikes[r.me]; return [b.mine || '', b.livery.num, b.car.material.map === b.car.map && b.car.rims.map === b.car.map, Boolean(b.asMade)].join();`);
+    const before = await wearing();
+    await ev(`${shopRow('Paint')}.querySelectorAll('.gs-paints i')[3].click(); return 1;`);
+    await ev(`${shopRow('Main colour')}.querySelectorAll('.gs-paints i')[10].click(); return 1;`);
+    await ev(`${shopRow('Second colour')}.querySelectorAll('.gs-paints i')[8].click(); return 1;`);
+    for (const [name, times] of [['Pattern', 5], ['Number', 1]]) {
+      for (let i = 0; i < times; i += 1) {
+        await ev(`[...${shopRow(name)}.querySelectorAll('button')].at(-1).click(); return 1;`);
+      }
+    }
+    const mixed = await wearing();
+    const num = await ev(`${GR} return r.prefs.own.num;`);
+    check('two colours pressed, a pattern and a number turned to: the car stood there is painted', before === `,${before.split(',')[1]},true,false` && mixed === `3.10.8.5.${num},${num},true,true` && num > 0, `${before} then ${mixed}`);
+    const clash = await ev(`${GR} return r.cars.bikes.filter((b) => b.livery.num === ${num}).length;`);
+    check('with a number nobody else on the grid has', clash === 1, `${clash} of ${num}`);
+    await snap(page, 'gt-shop');
+    await page.tap('Escape');
+    const out = await ev("return document.querySelector('.gs-tag').textContent + ', ' + document.querySelector('.gs-row.is-on span').textContent;");
+    check('Escape is the garage again, on that row', /^Ryusei Ring, Paint$/.test(out), out);
+    const keptPaint = await ev("const p = JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')); return [p.livery, p.own.a, p.own.b, p.own.style].join();");
+    check('and it is kept for next time', keptPaint === '3,10,8,5', keptPaint);
+    /* another car takes it over, and leaves the one before as it was made */
+    const was = await ev(`${GR} const at = r.me; const p = r.prefs; const car = p.car; p.car = car === 'okami' ? 'raiko' : 'okami'; r.changed(); const a = r.cars.bikes[at]; const b = r.cars.bikes[r.me]; const seen = [a.mine || '-', Boolean(a.asMade), a.livery.num !== ${num}, (b.mine || '').startsWith('3.10.8.5')].join(); p.car = car; r.changed(); return seen;`);
+    check('and goes on whichever car is picked, off the one before', was === '-,false,true,true', was);
 
     /* practice, by hand first: the key goes down for real */
     const quadAt = () => ev('return JSON.stringify(window.__ground());');

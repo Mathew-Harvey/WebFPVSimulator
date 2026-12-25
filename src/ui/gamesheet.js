@@ -90,6 +90,9 @@ const CSS = `
 .gs-paints { display: flex; justify-content: center; gap: 7px; margin: 5px 5px 0; }
 .gs-paints i { flex: 0 1 34px; box-sizing: border-box; min-width: 0; height: 23px; border: 3px solid var(--i); transform: skewX(-14deg); }
 .gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }
+.gs-paints i.is-press { cursor: pointer; }
+/* a whole box of them, where the one in hand has to be found at a glance */
+.gs-paints.is-many { gap: 0; margin-top: 7px; } .gs-paints.is-many i { height: 20px; border-width: 2px; margin-left: -2px; transform: none; } .gs-paints.is-many i.is-on { outline: 2px solid var(--i); outline-offset: 0; transform: scale(1.3, 1.45); z-index: 1; position: relative; }
 .gs-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 14px; }
 .gs-acts button { min-height: 44px; padding: 8px 6px; font: 900 15px/1.1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); cursor: pointer; }
 .gs-acts button.gs-go { grid-column: 1 / -1; min-height: 56px; font: 900 italic 24px/1 var(--ui-font); background: var(--amber); border-width: 4px; }
@@ -344,6 +347,8 @@ let unfolded = false;
  *   best   the player's best here, in words, or nothing
  *   say    what has to be known before it starts, there on every window
  *   rows   [{ name, value, small, paints: [css], paint: index, turn(d), open }]
+ *          `pick` true lets a mouse press one of the paints, which is as many
+ *          turns of the row at once
  *          `open` is what pressing the value does, where there is a page of
  *          them to look at: the arrows still turn the row, and a row with
  *          `open` and no `turn` has none and is the button alone. A row with
@@ -574,10 +579,14 @@ export class SetupSheet {
         (page ? v.firstElementChild : v).append(make('small', '', r.small));
       }
       if (r.paints) {
-        const p = make('div', 'gs-paints');
+        const p = make('div', `gs-paints${r.paints.length > 8 ? ' is-many' : ''}`);
         r.paints.forEach((css, k) => {
           const c = make('i', k === r.paint ? 'is-on' : '');
           c.style.background = css;
+          if (r.pick) {
+            c.classList.add('is-press');
+            c.addEventListener('click', () => this.turn(i, k - r.paint));
+          }
           p.append(c);
         });
         v.append(p);

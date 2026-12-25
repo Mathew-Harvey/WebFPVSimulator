@@ -64,6 +64,7 @@ import { racePath, speedsFor } from '../src/game/gt/line.js';
 import { ADVICE, Coach } from '../src/game/gt/coach.js';
 import { Drill, bendsOf } from '../src/game/gt/drill.js';
 import { pacer } from '../src/game/gt/pacer.js';
+import { COLOURS, NUMBERS, PATTERNS, heardPaint, markOf, nextNumber, saidPaint } from '../src/car/ownpaint.js';
 import { DEVICES, drive } from './gt-hands.js';
 import { fmt, signed } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
@@ -1009,6 +1010,43 @@ async function learnt() {
   check('and a bend it has been done at twice is a door that is shut', once.shut === none.shut && twice.shut >= none.shut + 12 && !once.said && /knows your move here/.test(twice.said), `${none.shut}, ${once.shut} and ${twice.shut} times in 40`);
   const all = nothingKnown();
   check('what is known goes on into the next race', new Race({ laps: 3, bots: 2, seed: 1, known: all }).cars[0].bot.known === all);
+}
+
+/* A player's own paint and number, and how a friend is told of it. */
+async function shop() {
+  let off = 0;
+  let loud = 0;
+  let count = 0;
+  for (let a = 0; a < COLOURS.length; a += 1) {
+    for (let b = 0; b < COLOURS.length; b += 1) {
+      for (let style = 0; style < PATTERNS.length; style += 1) {
+        for (const [livery, num] of [[0, 1], [1, 99], [2, 50], [3, 0], [3, NUMBERS], [3, (a * 31 + b * 7 + style) % 100]]) {
+          const own = { a, b, style, num };
+          const said = saidPaint(livery, own);
+          const got = heardPaint(said);
+          count += 1;
+          loud += said.length === 3 && said.every((q) => Number.isInteger(q) && q >= 0 && q <= 100) ? 0 : 1;
+          off += got && got.livery === livery && markOf(3, got.own, got.own.num) === markOf(3, own, num) ? 0 : 1;
+        }
+      }
+    }
+  }
+  check('any paint of a player\'s own goes over to a friend in three marks the board lets through', !off && !loud, `${off} came out another, ${loud} it would not, of ${count}`);
+  check('one of the three as it comes has nothing to say, and nonsense is no paint', saidPaint(2, { a: 1, b: 1, style: 1, num: 0 }).length === 0 && heardPaint([100, 100, 100]) === null);
+  const taken = new Set([12, 13, 99, 1]);
+  const row = [];
+  for (let i = 0, n = 97; i < 6; i += 1) {
+    n = nextNumber(n, i < 4 ? 1 : -1, taken);
+    row.push(n);
+  }
+  check('a number of your own steps over the ones the rivals have, and round the end', row.join() === '98,2,3,4,3,2', row.join());
+  const own = { a: 2, b: 13, style: 4, num: 0 };
+  const sent = [];
+  const T = new Teller((m) => sent.push(m.join()));
+  for (let t = 0; t < 14000; t += 16) {
+    T.frame(16, 3, t < 7000 ? saidPaint(3, own) : saidPaint(3, { ...own, num: 9 }));
+  }
+  check('it is said when it changes, and again for whoever has just come', sent[0] === saidPaint(3, own).join() && sent.at(-1) === saidPaint(3, { ...own, num: 9 }).join() && sent.length >= 3, `${sent.length} times`);
 }
 
 /* A car on the time of each medal, to chase. */
@@ -2943,7 +2981,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, shop, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

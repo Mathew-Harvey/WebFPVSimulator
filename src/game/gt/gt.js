@@ -34,6 +34,8 @@ import { CarSound, heardOf, ready } from '../../car/carsound.js';
 import { Neck } from '../../car/neck.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
+import { COLOURS, NUMBERS, PATTERNS, heardPaint, markOf, nextNumber, saidPaint } from '../../car/ownpaint.js';
+import { paintOf, takenBut } from '../../car/paintshop.js';
 import {
   circuit, pointAt, ring,
 } from '../../maps/gtring/course.js';
@@ -193,7 +195,10 @@ function readPrefs(id) {
     lapsOn: p.lapsOn && typeof p.lapsOn === 'object' ? p.lapsOn : {},
     sets: Object.fromEntries(GT3_ORDER.filter((c) => p.sets && p.sets[c]).map((c) => [c, setOf(p.sets[c])])),
     car: GT3_ORDER.includes(p.car) ? p.car : 'shiden',
-    livery: int(p.livery, 3, 0),
+    /* one of its three paints, or the fourth, which is `own`: two colours, how
+     * the second is laid on, and the number on it (0 the paint's own) */
+    livery: int(p.livery, 4, 0),
+    own: ((o) => ({ a: int(o.a, COLOURS.length, 7), b: int(o.b, COLOURS.length, 2), style: int(o.style, PATTERNS.length, 0), num: int(o.num, NUMBERS + 1, 0) }))(p.own || {}),
     rivals: int(p.rivals, RIVALS.length, 4),
     level: step(p.level, LEVELS_WERE, LEVELS.length),
     help: step(p.help, HELP_WERE, HELP.length),
@@ -263,6 +268,8 @@ export function bestOf(car, help = 0, id = ring().id) {
  * minutes long. */
 const ghostMs = () => (ring().length > 9000 ? 250 : 100);
 const GHOST_BEND = 60;
+/* a paint in little, for a row that picks one */
+const half = (a, b) => `linear-gradient(90deg, ${[a, b].map((n) => `#${n.toString(16).padStart(6, '0')} 55%`).join(', ')})`;
 const OWN_GHOST = 0x5cf0b4;
 const GHOSTS = ['Nobody', 'Your best', 'Next medal'];
 
@@ -366,6 +373,9 @@ export class GtGame {
     this.teller = new Teller((marks, kit) => this.env.tellMarks(marks, kit));
     this.heardOf = new Heard();
     this.kit = 0;
+    /* a friend's own paint, by who they are */
+    this.looks = new Map();
+    this.lookSaid = [];
     this.e = new THREE.Euler(0, 0, 0, 'YXZ');
     this.e2 = new THREE.Euler(0, 0, 0, 'YZX');
     this.q1 = new THREE.Quaternion();
@@ -423,7 +433,8 @@ export class GtGame {
   /* ---------------------------------------------------------------- */
 
   entryOf(car, livery) {
-    return this.cars.entries.findIndex((e) => e.car === car && e.livery === livery);
+    /* (a paint of their own is put on the first of the three) */
+    return this.cars.entries.findIndex((e) => e.car === car && e.livery === livery % 3);
   }
 
   /* What the pause and the other games call it. */
@@ -487,7 +498,7 @@ export class GtGame {
   /* The car that is picked, on the grid's own slot with the stand over it. */
   stand() {
     const b = this.cars.bikes[this.me];
-    this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
+    this.finer();
     const s = this.dh.stand || STAND.s;
     pointAt(s, STAND.d, this.v1);
     const p = b.pose;
@@ -545,7 +556,6 @@ export class GtGame {
     const spec = GT3_CARS[p.car];
     const turn = (list, v, d) => (v + d + list.length) % list.length;
     const seat = this.env.seat ? this.env.seat() : null;
-    const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
     const paints = GT3_BODIES[p.car].liveries;
     const plan = this.planOf(p.track);
     const race = !this.here || this.here.race;
@@ -577,12 +587,14 @@ export class GtGame {
       },
       {
         name: 'Paint',
-        value: paints[p.livery].name,
-        paints: paints.map((L) => `linear-gradient(90deg, ${hex(L.body)} 55%, ${hex(L.accent)} 55%)`),
+        value: p.livery > 2 ? 'Your own' : paints[p.livery].name,
+        paints: paints.map((L) => half(L.body, L.accent)).concat(half(COLOURS[p.own.a].hue, COLOURS[p.own.b].hue)),
         paint: p.livery,
+        small: 'Your own colours and number',
         turn: (d) => {
-          p.livery = (p.livery + d + 3) % 3;
+          p.livery = (p.livery + d + 4) % 4;
         },
+        open: () => this.toShop(true),
       },
     ];
     if (!seat && race) {
@@ -662,6 +674,111 @@ export class GtGame {
       rows.push(seatRow(() => this.controls(null, 'view')));
     }
     return rows;
+  }
+
+  /* THE PAINT SHOP (../../car/paintshop.js), from the row that picks a paint:
+   * the same page with other rows, and the car stood beside it wearing what
+   * they say. */
+  toShop(on) {
+    this.shop = on;
+    this.sheet.at = on ? 0 : this.sheet.read().rows.findIndex((r) => r.name === 'Paint');
+    this.sheet.draw();
+  }
+
+  shopPage() {
+    const p = this.prefs;
+    const o = p.own;
+    const paints = GT3_BODIES[p.car].liveries;
+    const L = paintOf(p.car, p.livery, o) || paints[p.livery];
+    const go = (v, d, n) => (v + d + n) % n;
+    /* (it lies over the back of the car) */
+    if (this.plan) {
+      this.plan.hide();
+    }
+    const hue = (name, key) => ({
+      name,
+      value: COLOURS[o[key]].name,
+      paints: COLOURS.map((c) => half(c.hue, c.hue)),
+      paint: o[key],
+      pick: true,
+      turn: (d) => {
+        o[key] = go(o[key], d, COLOURS.length);
+      },
+    });
+    return {
+      tag: 'Paint shop',
+      title: GT3_CARS[p.car].name,
+      rows: [{
+        name: 'Paint',
+        value: p.livery > 2 ? 'Your own' : paints[p.livery].name,
+        paints: paints.map((q) => half(q.body, q.accent)).concat(half(COLOURS[o.a].hue, COLOURS[o.b].hue)),
+        paint: p.livery,
+        pick: true,
+        turn: (d) => {
+          p.livery = go(p.livery, d, 4);
+        },
+      }, ...(p.livery > 2 ? [hue('Main colour', 'a'), hue('Second colour', 'b'), {
+        name: 'Pattern',
+        value: PATTERNS[o.style],
+        turn: (d) => {
+          o.style = go(o.style, d, PATTERNS.length);
+        },
+      }] : []), {
+        name: 'Number',
+        value: String(L.num),
+        /* (somebody who keeps on pressing is on their way to one far off) */
+        turn: (d) => {
+          const now = performance.now();
+          this.turns = now - (this.turnedAt || 0) < 260 ? this.turns + 1 : 0;
+          this.turnedAt = now;
+          for (let i = this.turns > 5 ? 5 : 1; i > 0; i -= 1) {
+            o.num = nextNumber(o.num || L.num, d, takenBut(this.me));
+          }
+        },
+      }],
+      go: { label: 'Done', act: () => this.toShop(false) },
+      more: [],
+      leave: false,
+    };
+  }
+
+  /* What the player's own car is painted with, and what tells one from another. */
+  painted() {
+    const p = this.prefs;
+    const L = paintOf(p.car, p.livery, p.own);
+    if (this.wore !== undefined && this.wore !== this.me) {
+      this.cars.paintAs(this.wore);
+    }
+    this.wore = this.me;
+    this.cars.paintAs(this.me, L, L ? markOf(p.livery, p.own, L.num) : '', this.dh.quality === 'low' ? 1024 : 2048);
+    this.lookSaid = saidPaint(p.livery, p.own);
+  }
+
+  /* A friend's own paint, which they have said: on their car the next time
+   * nobody here is driving, in the garage or stood on the grid, and one at a
+   * time. Until then it is in the nearest of its three. */
+  paintFriends(dt) {
+    this.mixing = Math.max(0, (this.mixing || 0) - dt);
+    const R = this.race;
+    if (!this.looks.size || this.mixing || (R && (R.phase !== 'grid' || R.clock > -1.5))) {
+      return;
+    }
+    for (const g of this.dh.guests) {
+      const b = g.id >= 0 && g.on && g.k >= 0 ? this.cars.bikes[g.k] : null;
+      const look = b && b.entry.car === g.car ? this.looks.get(g.id) : null;
+      const L = look && paintOf(g.car, look.livery, look.own);
+      const mark = L ? markOf(look.livery, look.own, L.num) : '';
+      if (b && (b.mine || '') !== mark) {
+        this.cars.paintAs(g.k, L, mark);
+        this.mixing = 0.25;
+        return;
+      }
+    }
+  }
+
+  /* The car whose seat it is, and its paint. */
+  get seatFor() {
+    return `${this.me} ${this.cars.bikes[this.me].mine || ''}`;
   }
 
   /* Off to it, on the circuit that is picked: here, or on its own map once
@@ -772,6 +889,9 @@ export class GtGame {
   }
 
   setting() {
+    if (this.shop) {
+      return this.shopPage();
+    }
     const p = this.prefs;
     const spec = GT3_CARS[p.car];
     const best = bestOf(p.car, p.help, p.track);
@@ -934,6 +1054,7 @@ export class GtGame {
     if (!this.hud) {
       return;
     }
+    this.shop = false;
     if (this.sheet) {
       this.sheet.close();
     }
@@ -943,7 +1064,14 @@ export class GtGame {
     }
     this.sheet = new SetupSheet(this.hud.box, () => this.setting(), {
       turned: () => this.changed(),
-      first: ['Lap', 'Track', 'Car', 'Paint', 'Assists', 'Controls'],
+      first: ['Lap', 'Track', 'Car', 'Paint', 'Assists', 'Controls', 'Main colour', 'Second colour', 'Pattern', 'Number'],
+      back: () => {
+        const was = this.shop;
+        if (was) {
+          this.toShop(false);
+        }
+        return was;
+      },
     });
     if (at !== null) {
       this.sheet.at = at;
@@ -982,6 +1110,7 @@ export class GtGame {
       this.cars.race(true, k);
       this.stand();
     }
+    this.painted();
   }
 
   /* The hour picked: only this page's, so in a room everybody has their own. */
@@ -1242,7 +1371,7 @@ export class GtGame {
     this.player = this.race.player;
     this.player.k = this.me;
     this.roundN = room ? room.n : -1;
-    this.kit = GT3_ORDER.indexOf(p.car) * 3 + p.livery;
+    this.kit = GT3_ORDER.indexOf(p.car) * 3 + (p.livery % 3);
     this.teller.clear();
     this.teller.fresh();
     this.heardOf = new Heard();
@@ -1510,6 +1639,7 @@ export class GtGame {
       }
       if (this.state === 'garage') {
         this.showroom(dt);
+        this.paintFriends(dt);
         return;
       }
     }
@@ -1544,6 +1674,7 @@ export class GtGame {
     }
     if (this.dh.guests) {
       this.roomCars(R, paused ? 0 : dt);
+      this.paintFriends(dt);
       this.talk(dtMs);
     }
     if (this.waiting) {
@@ -1662,9 +1793,22 @@ export class GtGame {
     if (!this.env.tellMarks || !this.env.room || !this.env.room()) {
       return;
     }
-    this.teller.frame(dtMs, this.kit);
+    this.teller.frame(dtMs, this.kit, this.lookSaid);
     const said = this.env.heardMarks ? this.env.heardMarks() : null;
-    if (!said || !this.inRoom) {
+    if (!said) {
+      return;
+    }
+    for (const m of said) {
+      if (m.marks.length !== 2) {
+        const look = m.marks.length === 3 ? heardPaint(m.marks) : null;
+        if (look) {
+          this.looks.set(m.by, look);
+        } else {
+          this.looks.delete(m.by);
+        }
+      }
+    }
+    if (!this.inRoom) {
       return;
     }
     const seat = this.env.seat();
@@ -2933,9 +3077,9 @@ export class GtGame {
     /* its seat is drawn and built here, once a car has been looked at for a
      * moment, and not when Race is pressed. The first car's at once: some
      * press Race as soon as there is one. */
-    if (this.cockpitOf !== this.me || !this.cockpit) {
-      this.eyed = this.eyedAt === this.me ? this.eyed + dt : 0;
-      this.eyedAt = this.me;
+    if (this.cockpitOf !== this.seatFor || !this.cockpit) {
+      this.eyed = this.eyedAt === this.seatFor ? this.eyed + dt : 0;
+      this.eyedAt = this.seatFor;
       if (this.eyed > 0.7 || !this.cockpit) {
         this.seated();
         this.link();
@@ -3010,6 +3154,7 @@ export class GtGame {
   }
 
   finer() {
+    this.painted();
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
   }
 
@@ -3200,14 +3345,14 @@ export class GtGame {
 
   /* The seat of the car being driven, out of sight until it is looked from. */
   seated() {
-    if (this.cockpit && this.cockpitOf !== this.me) {
+    if (this.cockpit && this.cockpitOf !== this.seatFor) {
       this.cockpit.show(false);
       this.olds.push(this.cockpit);
       this.cockpit = null;
     }
     if (!this.cockpit) {
       this.cockpit = new Cockpit(this.cars.bikes[this.me].car, landOf(this.dh.hours && this.dh.hours.sky));
-      this.cockpitOf = this.me;
+      this.cockpitOf = this.seatFor;
       this.cockpitHour = this.dh.hours && this.dh.hours.hour;
     }
   }

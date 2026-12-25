@@ -221,7 +221,9 @@ export function lensOf(G, k, p, q) {
   const eyes = [1, 0.75, 0.55].flatMap((near) => tries.map(([u, o, h]) => put(u * near, o * near, h)));
   const clear = eyes.find((e) => !hidden(G, e, p, q) && free(e));
   const eye = clear || eyes.find(free) || eyes.find((e) => !walls || within(walls, e, x, z)) || put(-5.5, 0, 2.2);
-  return [eye, at, fov, Boolean(clear)];
+  /* (the front of a magazine is of the front of a car: from behind is for
+   * when there is nowhere else) */
+  return [eye, at, fov, Boolean(clear) && (k !== COVER || eyes.indexOf(clear) % tries.length < 4)];
 }
 
 /* Where `q` is in the picture, 0 to 1 across and down, or null. */

@@ -87658,3 +87658,8 @@ by the front wing, and rocks from side to side as if it could hardly wait.
 Checked: three new checks in drivecircuit (a controller taken up, pulled out, and what is said after), and pictures.
 
 Latency: three comparisons a frame. Nothing drawn, nothing on the way from the hands to the car.
+
+And from GT's note of the same day: a pad, joystick or radio that goes away in the middle of a wave (a lead pulled out,
+a battery run down) stops it, as Esc does, and once it goes on the page says "Controller unplugged. The keys surf now"
+and the lesson asks for keys. A room waits for nobody and is only told. Half a second away counts, a blink does not.
+Played on the page with a pad taken away and put back; two new checks. Latency: a comparison of two strings a frame.

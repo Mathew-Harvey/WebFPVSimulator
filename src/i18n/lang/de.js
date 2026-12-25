@@ -2591,6 +2591,7 @@ export default {
 "1v23ls": "BESETZT",
 "1q2sgw6": "Hab ich gesehen. Gegen mich?",
 "1opm4gj": "Controller abgezogen. Jetzt lenken die Tasten",
+"sge6ip": "Controller abgezogen. Jetzt surfst du mit der Tastatur",
 "avm18j": "Sauber. Jetzt mit mir an deiner Tür.",
 "1xvqu9o": "Die anderen zwei sind geschlagen. Ich bin noch da.",
 "16qzmv6": "Wir drei, einer nach dem anderen. Heute Abend?",

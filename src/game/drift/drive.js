@@ -37,7 +37,7 @@ import { Loose } from '../../car/loose.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { DRIFT_BODIES, kitOf } from '../../car/cars-drift.js';
 import {
-  DrawnCar, POSE, P, poseOf,
+  DrawnCar, POSE, P, poseOf, showOf,
 } from '../../car/drawncar.js';
 import { CarSound, heardOf } from '../../car/carsound.js';
 import {
@@ -68,7 +68,7 @@ import {
 } from '../../car/seatview.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
-import { Stands, showOf } from './stands.js';
+import { Stands } from './stands.js';
 import { AssistChip } from '../../ui/assistchip.js';
 import { SetupSheet, make, resultActs } from '../../ui/gamesheet.js';
 import {
@@ -129,6 +129,15 @@ const LOUD = 0.26;
  * first (../../render/music.js) */
 const UNDER = 0.5;
 const COUNT_MS = 3000;
+/* TYRES LIT UP ON THE LINE, as they are before a run: the gas down, and as much
+ * brake as holds the front of the car and not the back of it. It is the car's
+ * own physics (it creeps a metre while it does it), not a picture of one. */
+const BURN = 0.47;
+const burns = (I) => {
+  I.brake = BURN;
+  I.hand = 0;
+  I.clutch = 0;
+};
 /* how often a room is told which car this is and what it has scored */
 const TELL_MS = 6000;
 /* what is added to the stretch a room is told of when the run had help */
@@ -231,11 +240,30 @@ const write = (k, v) => {
     /* private, or full: it lasts the session */
   }
 };
+/* What the one in the other car says for themselves, from under their helmet. */
+function spoken(manner, k) {
+  const row = make('div', 'dr-said');
+  row.append(make('q', '', manner.end[k]));
+  row.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 58 54" aria-hidden="true"><g stroke="#1d1a2b" stroke-width="4" stroke-linejoin="round"><path d="M55 30C55 12 43 3 29 3 13 3 4 14 4 28v13c0 5 3 8 8 9l26 1c9 0 17-9 17-21z" fill="${manner.hat}"/><path d="M3 24c10-4 24-4 33-1l2 12c-11 3-23 3-33 0z" fill="#2b2640"/></g><path d="M26 5c8 4 13 10 15 18l12 2C51 14 43 6 33 5z" fill="#fff6e0"/><path d="M9 27l8-2-3 8-6-1z" fill="#8fd8ff"/></svg>`);
+  return row;
+}
+
+/* THE COLOUR OF YOUR SMOKE: a name, what it is on the set up page, and what a
+ * puff is multiplied by. A tyre with dye in it is a drifter's own signature. */
+export const SMOKES = [
+  ['White', '#fff6e0', null],
+  ['Pink', '#ff9dc0', { r: 1, g: 0.56, b: 0.72 }],
+  ['Gold', '#ffcf5a', { r: 1, g: 0.78, b: 0.34 }],
+  ['Mint', '#7ff0c0', { r: 0.5, g: 0.98, b: 0.8 }],
+  ['Violet', '#a99cf0', { r: 0.68, g: 0.62, b: 1 }],
+];
+
 function prefs() {
   const p = read(PREFS, {}) || {};
   return {
     car: CARS.includes(p.car) ? p.car : CARS[0],
     livery: Number.isFinite(p.livery) ? p.livery : 0,
+    smoke: SMOKES[p.smoke] ? p.smoke : 0,
     mode: MODES.some((m) => m[0] === p.mode) ? p.mode : 'run',
     skill: clamp(Math.round(p.skill) || 0, 0, SKILLS.length - 1),
     auto: p.auto !== false,
@@ -994,6 +1022,17 @@ export class Drive {
         turn: (d) => this.car(f.car, f.livery + d),
       },
       {
+        name: 'Smoke',
+        value: SMOKES[f.smoke][0],
+        paints: SMOKES.map((q) => q[1]),
+        paint: f.smoke,
+        turn: (d) => {
+          f.smoke = (f.smoke + d + SMOKES.length) % SMOKES.length;
+          /* the seat has it in its mirrors */
+          this.unseat();
+        },
+      },
+      {
         name: 'Mode',
         value: m[1],
         small: m[2],
@@ -1323,7 +1362,6 @@ export class Drive {
       return false;
     }
     if (!g.clear) {
-      const { car } = this.me;
       const dx = car.x - g.x;
       const dz = car.z - g.z;
       const f = Math.abs(dx * g.hx + dz * g.hz);
@@ -1428,7 +1466,7 @@ export class Drive {
     }
     H.panel.hidden = true;
     closePadRow(H.panel);
-    H.credit.textContent = '';
+    H.text('credit', H.credit, '');
     H.playing(true);
     this.chipped();
     H.last.on = null;
@@ -1803,6 +1841,10 @@ export class Drive {
         pair(mark(mine), tr('together'), mark(theirs), 'b');
       }
       left.append(D);
+      if (!tie && !this.late) {
+        /* (a phone on its side has the room for it in the other column) */
+        (window.innerHeight < 480 ? right : left).append(spoken(MANNERS[this.manner], !last ? 0 : (won ? 1 : 2)));
+      }
       if (this.late) {
         line('Out of time. A run is worth as much of the road as was driven.');
       }
@@ -2504,6 +2546,8 @@ export class Drive {
     q.hz = p[4];
     q.vx = p[P.vx];
     q.vz = p[P.vz];
+    const o = this.mode === 'battle' && this.them ? this.them.car : null;
+    q.show = showOf(p[P.speed], p[P.slip], o ? Math.hypot(o.x - p[0], o.z - p[2]) : 99);
   }
 
   /* A room's round is counted in: a judged run, off the line at `when`. */
@@ -2787,6 +2831,11 @@ export class Drive {
       I.brake = 1;
       I.hand = 1;
       I.clutch = 1;
+      if (gas > 0.6) {
+        burns(I);
+      }
+    } else if (this.state === 'wait' && gas > 0.6 && I.brake > 0.4) {
+      burns(I);
     } else if (this.state === 'wait' && gas > 0.12) {
       this.state = 'run';
       this.hideTip();
@@ -2846,9 +2895,16 @@ export class Drive {
           this.drive(CAR_STEP * 2);
         }
         if (barred) {
-          Object.assign(them.input, {
-            throttle: 0.5 + 0.2 * Math.sin(this.clock * 0.004), brake: 1, hand: 1, clutch: 1, steer: 0,
-          });
+          const T = them.input;
+          T.throttle = 0.5 + 0.2 * Math.sin(this.clock * 0.004);
+          T.brake = 1;
+          T.hand = 1;
+          T.clutch = 1;
+          T.steer = 0;
+          if (this.count < 2300 && this.showy) {
+            T.throttle = 1;
+            burns(T);
+          }
         }
         them.car.step(CAR_STEP, them.input);
       }
@@ -2923,6 +2979,12 @@ export class Drive {
     L.d = them.on.d;
     L.slip = them.car.slip;
     return L;
+  }
+
+  /* Whether a rival is one to light their tyres up on the line: the bold and
+   * the late ones, who have something to say with them. */
+  get showy() {
+    return ['bold', 'late'].includes(MANNERS[this.manner].id);
   }
 
   /* The bot's hands, and it put back on the road when it has lost it. */
@@ -3237,7 +3299,7 @@ export class Drive {
   /* What a car drops this frame. */
   trail(slot, e, body, dt) {
     const p = e.pose;
-    this.fx.from(slot, p, body, dt);
+    this.fx.from(slot, p, body, dt, slot === 0 ? this.dye : null);
     const h = this.heard(e);
     e.popT = (e.popT || 0) - dt;
     if ((h.pop || (e.car.limitT > 0 && e.car.throttleAt > 0.6)) && e.popT <= 0) {
@@ -3350,7 +3412,7 @@ export class Drive {
 
   seated() {
     if (!this.cabin) {
-      this.cabin = new Cabin(this.drawn.me, this.dh.land);
+      this.cabin = new Cabin(this.drawn.me, this.dh.land, this.dye);
       this.cabin.show(false);
       this.cams.cabin = this.cabin;
     }
@@ -3373,7 +3435,7 @@ export class Drive {
     if (this.sat > PAINT_MS && this.hud) {
       this.hud.rehearse();
     }
-    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.skill} ${f.ghost} ${this.C.id} ${f.help}`;
+    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${f.skill} ${f.ghost} ${this.C.id} ${f.help}`;
     if (now !== this.asked) {
       this.asked = now;
       this.askedMs = this.sentAll && this.state !== 'done' ? READY_MS : 0;
@@ -3421,6 +3483,11 @@ export class Drive {
       this.cabin = null;
       this.cams.cabin = null;
     }
+  }
+
+  /* What is in your own tyres, and nobody else's. */
+  get dye() {
+    return SMOKES[this.prefs.smoke][2];
   }
 
   /* The nearest friend's car, by what can be told of it from outside: how
@@ -3481,7 +3548,7 @@ export class Drive {
     if (this.sound) {
       const H = this.heard(this.me);
       const { car } = this.me;
-      this.stands.frame(ms, this.cam, this.cams.useQuat ? this.cams.quat : null, showOf(car.speed, car.slip, this.mode === 'battle' && this.them ? Math.hypot(this.them.car.x - car.x, this.them.car.z - car.z) : 99), false, quiet);
+      this.stands.frame(ms, this.cam, this.cams.useQuat ? this.cams.quat : null, this.dh.self.show, false, quiet);
       if (this.stands.ready) {
         H.crowd = 0;
       }

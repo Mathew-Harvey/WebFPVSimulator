@@ -2586,6 +2586,10 @@ async function sceneDrive() {
     check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Drift angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
     check('and which bends to win it back at', /Bend by bend\s*1/.test(panel), panel.slice(0, 300));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
+    const fine = JSON.parse(await ev(`${R} const T = r.take; const E = T.edit; if (!E.fine) { return 'null'; } const { P } = await import('/src/car/drawncar.js'); T.top(); r.frame(16, null, false); const mean = (a, b) => { let n = 0, q = 0; for (let i = 0; i < T.n; i += 1) { const t = T.t[i] - E.t0; if (t >= a && t < b) { n += 1; q += Math.abs(T.me[i][P.slip]); } } return q / n; };
+      const o = { ms: E.fine.t1 - E.fine.t0, there: E.t >= E.fine.t0 && E.t < E.fine.t1, slip: mean(E.fine.t0, E.fine.t1), all: mean(0, 1e9), said: r.hud.credit.textContent, smoke: Boolean(T.n) };
+      E.t = E.fine.t1; r.frame(16, null, false); o.then = E.t; o.fined = E.fined; return JSON.stringify(o);`));
+    check('behind the verdict it opens on the finest slide of the run, and then plays from the start', fine && fine.ms > 2000 && fine.ms < 3000 && fine.there && fine.slip > 0.25 && fine.slip > fine.all && fine.said === 'Best slide' && fine.fined && fine.then < 100, JSON.stringify(fine));
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
     check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));
     /* A tandem's film was a wall of cloud with no car in it, a second at a
@@ -2613,6 +2617,15 @@ async function sceneDrive() {
     check('a run is told where it is down on it and where it is up, and then it is as it was', /is-down/.test(split.down[0]) && /down on your best/.test(split.down[1]) && /is-up/.test(split.up[0]) && /up on your best/.test(split.up[1]) && split.after[0] === '' && !/on your best/.test(split.after[1]), JSON.stringify(split));
     check('a post that is met is lit on the map till the lap is new', split.map[0] && split.map[1], split.map.join(' '));
     /* round the wrong way after a spin: it is said, and not to who backs out of a wall */
+    /* the tyres lit up on the line: with the gas down while a battle is
+     * counted in, with brake and gas before a run, and by a bold rival */
+    const burnt = JSON.parse(await ev(`${R} const kept = [r.readHands, r.manner, r.prefs.mode]; const o = {}; const spin = (e) => Math.max(e.car.wheels[2].omega, e.car.wheels[3].omega);
+      const line = (mode, gas, brake, manner) => { r.begin(mode); r.held = false; r.manner = manner; r.readHands = () => Object.assign(r.me.input, { throttle: gas, brake, steer: 0, hand: 0, clutch: 0, shift: 0 }); const x = r.me.car.x; const z = r.me.car.z; let me = 0; let them = 0; for (let i = 0; i < 160; i += 1) { r.frame(16.7, null, false); me = Math.max(me, spin(r.me)); them = Math.max(them, r.them && mode === 'battle' ? spin(r.them) : 0); } return [r.state, me, them, Math.hypot(r.me.car.x - x, r.me.car.z - z)]; };
+      o.battle = line('battle', 1, 0, 1); o.still = line('battle', 0, 0, 0); o.run = line('run', 1, 1, 0);
+      [r.readHands, r.manner, r.prefs.mode] = kept; r.begin('run'); return JSON.stringify(o);`));
+    check('the gas while a battle is counted in lights the tyres up, and the car waits', burnt.battle[0] === 'wait' && burnt.battle[1] > 40 && burnt.battle[2] < 2 && burnt.battle[3] < 2, JSON.stringify(burnt.battle));
+    check('a bold rival does it too, and whoever does nothing sits still', burnt.still[1] < 2 && burnt.still[2] > 40 && burnt.still[3] < 0.05, JSON.stringify(burnt.still));
+    check('brake and gas together do it before a run, which has not begun', burnt.run[0] === 'wait' && burnt.run[1] > 40 && burnt.run[3] < 2, JSON.stringify(burnt.run));
     const wrong = JSON.parse(await ev(`${R} const { at } = await import('/src/game/drift/course.js'); r.begin('run'); r.held = false; r.countSaid = 0; r.state = 'run'; const hands = r.readHands; r.readHands = () => Object.assign(r.me.input, { throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0 });
       const c = r.me.car; const told = []; const say = r.say; r.say = (t) => { told.push(t); }; const p = at(r.C, r.me.on.s + 30, 0, {});
       const go = (h, v) => { told.length = 0; c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx * h, hz: p.hz * h, speed: v }); for (let i = 0; i < 100; i += 1) r.frame(16.7, null, false); return told.includes('Wrong way'); };
@@ -2632,7 +2645,7 @@ async function sceneDrive() {
       const o = { d, hits: D.dents ? D.dents.blows.length : 0, hard: D.dents ? D.dents.blows[0] && D.dents.blows[0].hard : 0, v: c.speed, on: r.loose.bits.length, live: sum() };
       c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx, hz: p.hz, speed: 4 }); c.roll = Math.PI; c.y += 2.4; c.tumble.take(true); go(50);
       o.over = c.tumble.on && D.over && D.belly.visible && !D.shade.visible; o.roof = D.dents.blows.some((b) => b.top); { const P = D.dents.near.base.attributes.position.array; const M = D.dents.near.moved; o.down = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > 1.15) o.down = Math.min(o.down, M[i + 1]); } o.live = sum(); o.n = D.dents.blows.length;
-      r.done(); go(2); o.whole = D.dents.blows.length; const e = r.take.edit; e.t = e.end - 60; go(5); o.film = sum(); o.filmN = D.dents.blows.length; o.belly = D.belly.visible;
+      r.done(); go(2); o.whole = D.dents.blows.length; const e = r.take.edit; e.fined = true; e.t = e.end - 60; go(5); o.film = sum(); o.filmN = D.dents.blows.length; o.belly = D.belly.visible;
       r.readHands = hands; r.held = true; r.grid(); o.again = D.shell.geometry === D.shapes.shell; return JSON.stringify(o);`));
     check('a wall met square at eighty stops the car and bends it', crash.hits > 0 && crash.hard > 12 && crash.v < 8, JSON.stringify(crash));
     check('one on its roof is drawn on its roof, with an underneath and no shade', crash.over && crash.roof && crash.down < -0.01, JSON.stringify(crash));

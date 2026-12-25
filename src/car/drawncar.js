@@ -51,6 +51,14 @@ export const isOver = (p) => p[6] > OVER.roll || p[6] < -OVER.roll || p[5] > OVE
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
+/* What there is to shout about, 0 to 1: how far round a car hangs while it
+ * goes, and another on its door, `near` m off. */
+export function showOf(speed, slip, near = 99) {
+  const go = Math.min(1, speed / 11);
+  const hang = Math.max(0, Math.min(1, (Math.abs(slip) - 0.12) / 0.4));
+  return go * hang * (near < 9 ? 1 : 0.8);
+}
+
 /* How much a tyre is making, 0 to 1: rubber slid over the road, under load.
  * By what it slides, m/s, and not by `speed`, which is how fast the wheel goes
  * along: by that one a car driven straight at 50 km/h was in a full slide. */

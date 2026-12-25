@@ -217,9 +217,10 @@ function openShell(B, f, s0, hx) {
 /* The road behind, for the mirrors: flat shapes and an ink line, in the air's
  * own colours and the place's own leaves. Four of it one over the other: the
  * road, the first of the smoke, and two of all the smoke there is, which take
- * turns while the tail is out (Cabin.set), as a cloud is drawn on paper. */
+ * turns while the tail is out (Cabin.set), as a cloud is drawn on paper. `dye`
+ * is what the smoke is coloured with, as in ./drive.js SMOKES. */
 const BEHIND = 4;
-function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }) {
+function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }, dye) {
   const cv = document.createElement('canvas');
   const W = 768;
   const H = 192;
@@ -401,6 +402,11 @@ function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }) {
     lay(ink, 0.1, 0, 0);
     const pale = new THREE.Color(0xf4efe6).lerp(new THREE.Color(0x8d9cdc), dark);
     const deep = new THREE.Color(0xaea4cc).lerp(new THREE.Color(0x5868b4), dark);
+    if (dye) {
+      const own = new THREE.Color().setRGB(dye.r, dye.g, dye.b);
+      pale.multiply(own);
+      deep.multiply(own);
+    }
     const [shade, light] = [mix(sky, deep, 0.8), mix(sky, pale, 0.9)];
     lay(shade, 0, 0, 0);
     if (n === 1) {
@@ -424,9 +430,10 @@ function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }) {
 export class Cabin {
   /* `land`, of the place it is driven at: `leaf`, three colours of what grows
    * or stands round it, `turf` and `kind`, a 'town' or a 'bowl' with walls */
-  constructor(car, land = null) {
+  constructor(car, land = null, dye = null) {
     this.car = car;
     const { leaf, turf, kind } = land || {};
+    this.dye = dye;
     this.land = { leaf: leaf || [0x2f5a35, 0x3c6d34, 0x274b3a], turf: turf || 0x5f7a35, kind };
     const B = car.body;
     const spec = DRIFT_CARS[B.id] || DRIFT_CARS.r32;
@@ -762,7 +769,7 @@ export class Cabin {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(ix);
     this.mine.push(g);
-    this.behind = new THREE.CanvasTexture(roadBehind(car.material.userData.car, this.land));
+    this.behind = new THREE.CanvasTexture(roadBehind(car.material.userData.car, this.land, this.dye));
     this.behind.repeat.y = 0.98 / BEHIND;
     this.haze = 0;
     this.hazeT = 0;

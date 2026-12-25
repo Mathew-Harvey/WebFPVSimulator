@@ -31,14 +31,6 @@
 
 import { Trackside, earOf } from '../ridecrowd.js';
 
-/* What there is to shout about, 0 to 1: how far round a car hangs while it
- * goes, and another on its door. */
-export function showOf(speed, slip, near) {
-  const go = Math.min(1, speed / 11);
-  const hang = Math.max(0, Math.min(1, (Math.abs(slip) - 0.12) / 0.4));
-  return go * hang * (near < 9 ? 1 : 0.8);
-}
-
 /* a stand's voices beside a car's, and how near to where they are the ear is
  * taken to be: a stand at forty metres is heard as a group at sixteen is */
 const LEVEL = 0.95;

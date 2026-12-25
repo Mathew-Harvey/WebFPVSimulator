@@ -26,6 +26,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { openPage } from '../tests/lib/page.js';
 
@@ -37,6 +38,9 @@ function check(name, cond, detail = '') {
 }
 
 const page = await openPage({ root: ROOT, width: 300, height: 200, url: '/tests/browser/harness.html' });
+/* this page has no list of where three.js is, and the gallery's has */
+const { imports } = JSON.parse((await readFile(new URL('../src/props/gallery.html', import.meta.url), 'utf8')).match(/<script type="importmap">([^<]*)</)[1]);
+await page.evaluate(`const m = document.createElement('script'); m.type = 'importmap'; m.textContent = ${JSON.stringify(JSON.stringify({ imports }))}; document.head.append(m);`);
 const ev = (js) => page.evaluate(`(async () => { ${js} })()`);
 
 /* A rider on a straight line past whoever `cells` puts beside it: the level
@@ -113,7 +117,7 @@ try {
   check('without the file a ride goes on', lost.ready === false && lost.l.length === 8, `${lost.l.join(' ')}`);
 
   console.log('crowd: the stands beside a drift track');
-  const stand = (slip, more = '', others = 5) => ev(`const { Stands, showOf } = await import('/src/game/drift/stands.js');
+  const stand = (slip, more = '', others = 5) => ev(`const { Stands } = await import('/src/game/drift/stands.js'); const { showOf } = await import('/src/car/drawncar.js');
     const SR = 44100; const S = 8; const ctx = new OfflineAudioContext(2, S * SR, SR);
     Object.defineProperty(ctx, 'state', { get: () => 'running' });
     const st = new Stands({ ctx, preMaster: ctx.destination, enabled: true, mix: { effects: 1 } }, [{ x: 14, z: -80, n: 240 }, { x: -26, z: -90, n: ${others} }]);
@@ -130,6 +134,19 @@ try {
   check('nobody lets off a horn at somebody driving by', straight.horns === 0, String(straight.horns));
   check('it is in the ear it stands on, and swells and drops away', Math.max(...side.r) > Math.max(...side.l) + 2 && Math.max(...side.r) - side.r[0] > 12 && Math.max(...side.r) - side.r[15] > 12);
   check('what a judge calls out they roar at, and nothing is over the top', Math.max(roar.l[8], roar.r[8]) > Math.max(side.l[8], side.r[8]) + 2 && roar.peak < 0.95, `${Math.max(roar.l[8], roar.r[8])} against ${Math.max(side.l[8], side.r[8])} dB, peak ${roar.peak.toFixed(2)}`);
+
+  /* and seen: how high the people by the fence get off the ground in two
+   * seconds, for a car that is sideways, one that is not, and a bike */
+  const up = await ev(`const THREE = await import('three'); const { buildCrowd } = await import('/src/maps/downhill/crowd.js');
+    const people = Array.from({ length: 24 }, (_, i) => ({ x: i * 0.8 - 9, y: 0, z: 0, face: 0 }));
+    const out = {}; const M = new THREE.Matrix4(); const eye = new THREE.Vector3(0, 1, 12); const ahead = new THREE.Vector3(0, 0, -1);
+    for (const [k, r] of [['side', { show: 0.8 }], ['by', { show: 0 }], ['bike', {}], ['gone', { on: false }]]) {
+      const c = buildCrowd(people, { points: [{ x: 0, z: 6, hx: 1, hz: 0 }] }); let top = 0;
+      for (let t = 0; t < 2000; t += 50) { c.frame(eye, [{ on: true, x: 0, z: 9, ...r }], 1e5 + t, ahead);
+        c.group.traverse((m) => { if (m.isInstancedMesh && m.visible) { for (let i = 0; i < m.count; i += 1) { m.getMatrixAt(i, M); top = Math.max(top, M.elements[13]); } } }); }
+      out[k] = Math.round(top * 1000) / 1000; c.dispose();
+    } return out;`);
+  check('they jump for a car that is sideways, and hardly for one that drives by', up.side > 0.12 && up.by < up.side * 0.6 && up.bike > 0.12 && up.gone < 0.06, JSON.stringify(up));
 } catch (e) {
   check('the crowd check ran through', false, String((e && e.stack) || e).slice(0, 600));
 } finally {

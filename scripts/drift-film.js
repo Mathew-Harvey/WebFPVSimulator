@@ -151,7 +151,7 @@ function drive(C, W, { from, laps, cast, seed, held = null, bad = [] }) {
     }
     if (over) {
       return {
-        ...M, T: on, clock, logs: [a.log, b.log], slips: a.bot.wits.slips + b.bot.wits.slips, home: a.went >= end - 30,
+        ...M, T: on, clock, logs: [a.log, b.log], slips: a.bot.wits.slips + b.bot.wits.slips, sways: a.bot.wits.sways + b.bot.wits.sways, home: a.went >= end - 30,
       };
     }
     if (n % 2 === 0) {
@@ -324,14 +324,14 @@ function bestOf(C, W, o, seeds, first, said) {
     if (process.argv.includes('--why')) {
       console.log(`${id0(o)} seed ${seed}: ${two(r.far)} m apart at the most, short ${two(r.short)}, ${apart(r.joined || r.logs) ? '' : 'in one another'} ${kept(C, r.joined || r.logs, r.logs) ? '' : 'off the road'}`);
     }
-    r.worth = (r.angle / s) * 14 - (r.gap / s) * 0.22 + (r.door / s) * 2.5 - (r.copy / s) * 2.5 + caught * 0.25 - r.walls * 0.05 - Math.max(0, r.bangs - 1.2) * 1.5 - r.taps * 0.3 - Math.max(0, r.far - 16) * 0.12 - Math.max(0, r.short - 1.5) * 1.4;
+    r.worth = (r.angle / s) * 14 - (r.gap / s) * 0.22 + (r.door / s) * 2.5 - (r.copy / s) * 2.5 + caught * 0.25 + Math.min(12, r.sways) * 0.12 - r.walls * 0.05 - Math.max(0, r.bangs - 1.2) * 1.5 - r.taps * 0.3 - Math.max(0, r.far - 16) * 0.12 - Math.max(0, r.short - 1.5) * 1.4;
     if ((!best || r.worth > best.worth) && (r.far < 21 || !o.held) && apart(r.joined || r.logs) && kept(C, r.joined || r.logs, r.logs)) {
       best = r;
     }
   }
   if (said && best) {
     const s = Math.max(1, best.slides);
-    console.log(`${said} seed ${best.seed}: ${two(best.T)} s, ${two((best.angle / s) * 57.3)} deg for ${Math.round((100 * best.slides) / best.n)}% of it, gap ${two(best.gap / s)} m in the slides, ${two(best.far)} at the most, on the door ${Math.round((100 * best.door) / s)}%, ${two((best.copy / s) * 57.3)} deg between them, slips ${best.slips}, taps ${best.taps} (${two(best.bangs)}), wall ${best.walls}, short ${two(best.short)}, worth ${two(best.worth)}`);
+    console.log(`${said} seed ${best.seed}: ${two(best.T)} s, ${two((best.angle / s) * 57.3)} deg for ${Math.round((100 * best.slides) / best.n)}% of it, gap ${two(best.gap / s)} m in the slides, ${two(best.far)} at the most, on the door ${Math.round((100 * best.door) / s)}%, ${two((best.copy / s) * 57.3)} deg between them, slips ${best.slips}, side to side ${best.sways}, taps ${best.taps} (${two(best.bangs)}), wall ${best.walls}, short ${two(best.short)}, worth ${two(best.worth)}`);
   }
   return best;
 }

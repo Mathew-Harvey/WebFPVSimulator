@@ -85162,6 +85162,23 @@ CHECKS: check:tandem 14 of 14 on 960 halves (two new: a slow one is left, and th
 
 LATENCY: none to the picture. The rival's driver is 1.3 us a step where it was 1.2, by the check's own clock, 240 steps a second. The page is made with nobody driving.
 
+## 2026-12-25 04:09Z, drift: a long straight driven sideways (round 4)
+
+Played as somebody new on keys, the long straights were seven seconds of holding the gas, for the driver and for the rival both.
+
+- `wits.js`: a rival who likes to show (bold, then late, then cool; tidy never) swings the car from side to side down a straight with room for it: the hand brake first, then the other lock as it crosses, 3 to 8 times, at about 30 m/s, and straight again before the bend. Only with 8 to 34 m between the two cars, or more than 6 m clear when they lead. After a mistake they lift for it and never brake.
+- `help.js`, Assisted only: the stick pressed the other way out of a slide the hand brake began, with the gas down, throws the car over to the other side, and again. The angle asked for shrinks as the road runs out on that side.
+- `judge.js`: a change of sides away from a bend is a link too, but lifts the multiplier only as far as x4, so no straight is worth more than the bends.
+- `drive.js`: says so on the first two long straights a driver meets ("A long straight!", "Hand brake, then steer left, right, left"), and "Side to side!" for the first change of each. Three new sets of words, English until the menus thread has them translated.
+- New check, `npm run check:swing`: 240 pairs of hands with their own timing, three cars, four roads. 2.8 changes by the mean in seven seconds, 4 in a hundred never swung over, 3 in a hundred more than 1.1 m past the edge, no spins.
+
+WHAT WENT WRONG. A rule that ended the swing for the driver when the road ran out was worse than none: it straightened the car while it was pointing at the wall. It is the angle asked for that shrinks now. `swings` in drive.js was written and never called for an hour, and nothing would have failed for it: the tip was found missing by looking for it on the screen.
+
+CHECKS: check:swing 4 of 4 (new), check:drive 2730 passed, check:tandem all as it should be, scenes `drive`, `drivering`, `drivetouch`, `gtfilm` all passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2, lint:i18n ok. Looked at: the rival's and the driver's own swings and the tip at Port Calista. Not run: verify.
+
+LATENCY: none that can be measured here. One sum a step in the help while a swing is on, and nothing when it is not. A rival smokes on more of the road on High, which Low and Medium do not draw.
+
+
 ## 2026-12-25 03:45Z: drift's manga page walked; "Film it" on a short results card (menus)
 
 Drift's page at 1280x800, 844x390 and 390x844, German (?edition=steam&lang=de)
@@ -85245,6 +85262,7 @@ CHECKS on this tree: check:gt rules, counts and steps at gtring 53 passed; hands
 
 LATENCY: none measurable. `mind` is a few more sums a frame with Full help only; the loose pieces are none on Low and two at the most on Medium, for two seconds after a crash. No new draw and no new shader. By reading, not by a clock on a real machine.
 
+
 ## 2026-12-25: mini game menus, list three
 
 - Every menu of the four games walked on a phone in German and Russian (390x844, 844x390, 360x740), looked over for cut and broken words. One found: a pause value cut by 2 px on a sideways phone ("full help" in Russian, GT). The sideways pause rows have narrower margins now.
@@ -85271,6 +85289,19 @@ WHAT WENT WRONG. A rule that ended the swing for the driver when the road ran ou
 CHECKS: check:swing 4 of 4 (new), check:drive 2730 passed, check:tandem all as it should be, scenes `drive`, `drivering`, `drivetouch`, `gtfilm` all passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2, lint:i18n ok. Looked at: the rival's and the driver's own swings and the tip at Port Calista. Not run: verify.
 
 LATENCY: none that can be measured here. One sum a step in the help while a swing is on, and nothing when it is not. A rival smokes on more of the road on High, which Low and Medium do not draw.
+
+## 2026-12-25 04:41Z, drift: the line is crossed slowly, seven films new, and the manga page on a large screen (round 5)
+
+- THE LINE. A run ended on the gas cut and the car rolling to a stop for 1.7 s under one word. Now time goes at a fifth of itself for 2.1 s (`rate`, `SLOWED` in `drive.js`) and the lens leaves from where it was and goes round the car, down to the road and before it (`round` in `cams.js`), on whichever side is clear and away from the other car, which is then in the picture behind. The car keeps doing what it was doing. The sound goes down with it (`h.slow` in `carsound.js`, which is 1 for everybody else). Not for a run out of time, nor a car that lies on its roof.
+- THE FILMED PAIRS of seven tracks are driven again with today's drivers (`drift-film.js` counts changes of sides now, and likes them). The pass keeps its film: the new ones there took 299 s and 94 KB, and had two cars 1.9 m in one another where they set off.
+- THE MANGA PAGE (`src/ui/runpage.js`, for drift, GT and surf), asked for by the release thread from a real 4K card: it stands in the middle at 86 in a hundred of the height on a sheet of the pad, with Save and Back beside it as one card, over the run's own first picture, 48 dots wide and drawn large, under a screen of dots. On a canvas of more than 720 lines it is drawn up to twice the size (2160 by 2700 from a 4K one that is not held back by a graphics setting). `take(k, grab)`: the page now cuts the picture itself, and the three games had the same nine lines of it each.
+- Surf's balloon had its speaker in `mark` and the page reads `marks`, so it pointed at nobody. It points at them.
+
+WHAT WENT WRONG. `let size` was in `drawPage` already when a parameter took the same name: the module did not load, and the page closed itself with a line in the console and nothing on the screen. The undefined name pass does not look for that. `node --check` does, and is run on what is touched from now on. A full donut for a battle won was measured in Node first: a turn takes 4.5 s and eleven metres of road, and the roads are nine wide, so it was not built. And Copper Hollow's first new film had 95 of 102 slides on rubber where the check asks for 95 in a hundred: another was filmed, and the check is as it was.
+
+CHECKS: scenes `drive` (79, one new: the slowed line and where the lens is), `gt` 74, `surf` 46, `drivesound`, `drivetouch`, `drivering`, `gtfilm` all passed, check:filmed 62 passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2, lint:i18n ok. Looked at: the line alone and in a battle; the page at 1280, 1920, 3840, a phone both ways, and GT's and surf's. Not run: verify, and check:drive again (nothing it measures was touched).
+
+LATENCY: none. The lens and the slowed time are after the run is over. While driving nothing is added.
 
 ## 2026-12-25: The downhill bikes, improvement rounds 2 and 3
 

@@ -41,6 +41,7 @@ import { earsOf, lieOf, topside, within } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
 import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
+import { moored } from '../src/maps/earth/boats.js';
 import { berths, docks, quays } from '../src/maps/earth/docks.js';
 import { bookFor, regionOf } from '../src/maps/earth/books.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
@@ -609,6 +610,20 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const at = Array.from({ length: 30 }, (_, k) => berths({ wet: (x, y) => y > 0 && y < 200 }, { ...quay(900), at: (x, d) => [x + k * 1000, -d] })).flat();
   say(at.length > 40 && at.every((b) => b.m[1] - b.long * 0.0725 > 2) && !berths({ wet: (x, y) => y > 0 && y < 50 }, quay(900)).length, 'ships lie off the quay and not through it, and none in a ditch', `${at.length} ships`);
   say(build([field('sand', 0, -40, 500, 0)]).beams.length === 0, 'and a beach has no crane');
+}
+
+/* A MARINA'S BOATS lie in the water off its jetties, clear of each other
+ * across the way; a lone jetty is left nearly bare. */
+{
+  const deck = (x0, y0, x1, y1) => ({ ring: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], box: [x0, y0, x1, y1] });
+  const five = [0, 34, 68, 102, 136].map((y) => deck(0, y, 100, y + 3));
+  const pool = (list) => ({ find: () => list, wet: (x, y) => y > -30 && y < 170 && x > -50 && x < 150 });
+  const all = [-50, 50].flatMap((x) => [-30, 70].flatMap((y) => moored(pool(five), [x, y, x + 100, y + 100])));
+  const tips = all.map((b) => [b.p[0] + b.u[0] * b.long, b.p[1] + b.u[1] * b.long]);
+  const dry = tips.filter(([x, y]) => !pool(five).wet(x, y) || five.some((d) => inRing(d.ring, x, y)));
+  const near = tips.filter((t, i) => tips.some((o, j) => j > i && all[i].u[1] * all[j].u[1] < 0 && Math.hypot(t[0] - o[0], t[1] - o[1]) < 2));
+  say(all.length > 60 && !dry.length && !near.length && new Set(all.map((b) => b.name)).size === all.length, 'a marina has its boats, afloat, once each, with a way between the rows', `${all.length} boats`);
+  say(moored(pool(five.slice(0, 1)), [-50, -30, 150, 170]).length < 8, 'and a jetty for walking on has hardly any');
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

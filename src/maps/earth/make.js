@@ -33,6 +33,7 @@ import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
 import { treesOf } from './trees.js';
 import { wilds } from './wilds.js';
+import { boats } from './boats.js';
 import { docks } from './docks.js';
 import { inRing, ribbon } from './live.js';
 import { seeded } from './styles.js';
@@ -691,6 +692,7 @@ function stand(world, S, I, inside, level, box) {
   spans(M, world, box);
   if (level < 3) {
     docks(M, world, box);
+    boats(M, world, box);
   }
   if (level < 3) {
     /* the spires a town is known by, and where it fills up */

@@ -80094,3 +80094,10 @@ rainforest, the primids the red sea , hawaii".
   files, one of them fetched at a time: usually 5 to 90 KB zipped, "sa" 211); and the map credit lay over the buttons of
   the quad page, so it is under every menu now, and clear of the words over an upright phone.
 - Checks run: check:world-globe, check:live, lint:preload, lint:boot, lint:i18n, all pass. No real phone has been tried.
+
+### 25 December, night: boats
+
+- A marina was bare jetties. New `boats.js` ties yachts and motor cruisers stern to along them, by how much water is
+  ahead; a lone jetty is left for walking on. Hulls, masts, booms and stays are solid.
+- Hillarys on Low: 116 thousand triangles, 17 calls; flown at 25 m/s nothing late, ticks 0.5 ms at the 99th, 0.7 on High.
+- Checks run: check:live (two new lines), lint:preload, all pass.

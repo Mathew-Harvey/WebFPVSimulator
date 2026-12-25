@@ -2527,6 +2527,7 @@ export default {
 "1h36qkp": "Gagne une médaille d'or sur une piste de descente.",
 "12x0rcv": "Pilote tout en douceur",
 "1rjnwrl": "Termine une descente sans chute.",
+"dc64ez": "Qui roule à côté de toi à l'entraînement : ton meilleur tour, ou une voiture au temps d'une médaille.",
 "lrkrp6": "Tes propres freins",
 "1fvizcm": "Gagne une médaille de descente avec l'Aide sur Manuel.",
 "g3qjp0": "Dix montagnes",

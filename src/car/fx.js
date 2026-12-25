@@ -863,6 +863,18 @@ export class CarFx {
     this.asked = new Map();
   }
 
+  /* Another hour of the day: what the smoke is coloured in it (smokeIn), and
+   * the sun is looked for again, for it has moved. */
+  hour({ light, shade, ink }) {
+    const U = this.material.uniforms;
+    this.day = new THREE.Color(light).g;
+    U.uGlow.value.set(light);
+    U.uFill.value.set(light);
+    U.uShade.value.set(shade);
+    U.uInk.value.set(ink);
+    this.sunSeen = null;
+  }
+
   /* The scene's own sun, found the first time there is smoke to light: where
    * it stands, and its colour in what is lit. White smoke at noon is not the
    * smoke there is at six. */

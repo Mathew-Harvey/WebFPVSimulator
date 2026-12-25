@@ -462,6 +462,8 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.clearSmoke = () => cars.clear();
   map.carGap = (x, y, z, reach) => cars.gapAt(x, y, z, reach);
 
+  const afterDark = own ? own.meshes.filter((o) => o.name === 'lampPools' || o.name === 'town') : [];
+  const peaked = own ? own.meshes.filter((o) => o.name === 'peaks') : [];
   let hours = null;
   let lit = null;
   const ahead = new THREE.Vector3();
@@ -531,6 +533,20 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         /* who has a light on in a window, and how the mountain stands */
         lit = hours.sky;
         fabric.night.value = lit.beam > 0 ? lit.night || 1 : 0;
+        /* the lamps' light on the ground and the stars, where there are any */
+        for (const o of afterDark) {
+          o.visible = lit.beam > 0;
+        }
+        /* a drift place's mountain is painted in its own hour, and by night it
+         * was as blue as by day */
+        for (const o of peaked) {
+          const own = (dark || sky).hills;
+          if (lit.hills && own) {
+            const a = new THREE.Color(lit.hills.far);
+            const b = new THREE.Color(own.far);
+            o.material.color.setRGB(Math.min(1.1, a.r / b.r), Math.min(1.1, a.g / b.g), Math.min(1.1, a.b / b.b));
+          }
+        }
         if (keep && lit.hills) {
           keep.tone(sky.hills.near, lit.hills.near);
         }
@@ -656,11 +672,6 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       return V || this.wheels === 'drift' ? 'drift' : undefined;
     },
     play() {
-      /* the drift cars have no lamps out here: they have the circuit's own
-       * light, whatever the race was in */
-      if (this.wheels === 'drift' && this.hours) {
-        this.hours.set('own');
-      }
       return V || this.wheels === 'drift'
         ? import('../../game/drift/circuit.js').then((m) => m.circuitDrive(road))
         : import('../../game/gt/gt.js').then((m) => m.GtGame);
@@ -745,18 +756,14 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   await step(0.87, 'Setting the sun');
   const still = [props, dressed, woods, earth].filter(Boolean);
   light.bake(still);
-  /* and the other hours it can be raced at, for the garage (./hours.js) */
-  if (!V) {
-    hours = hoursOf({
-      map, light, cars, tier, base: sky, roots: still, windows: glass.mesh,
-    });
-    map.downhill.hours = hours;
-  } else if (dark) {
-    /* a drift place that is only ever driven after dark: turned to it once,
-     * under the loading screen */
-    hours = hoursOf({
-      map, light, cars: litCars(cars, () => map.downhill.wheel && map.downhill.wheel.drawn), tier, base: sky, roots: still, windows: glass.mesh,
-    });
+  /* and the other hours it can be driven at, for the garage (./hours.js). A
+   * drift place that is only ever driven after dark is turned to its own here,
+   * once, under the loading screen. */
+  hours = hoursOf({
+    map, light, cars: litCars(cars, () => map.downhill.wheel && map.downhill.wheel.drawn, () => map.downhill.drifters && map.downhill.drifters.guests.list), tier, base: sky, roots: still, windows: glass.mesh,
+  });
+  map.downhill.hours = hours;
+  if (dark) {
     hours.set(set.hour);
   }
   await step(0.9, 'Mixing the inks');

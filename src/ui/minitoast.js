@@ -91,14 +91,19 @@ function ensureHost() {
 /* The first film anybody makes earns one or two of these as its round ends,
  * and what the round came to is on a card in the same corner: under that, or
  * it is ten seconds before there is a button to be seen. Upright on a phone it
- * is a strip above all that already. */
-function under(at) {
+ * is a strip above all that already. No wider than that card is, on a screen
+ * where there is not a lot of room: what is said about a crash that ended the
+ * round is in the middle of it, and this lay over the end of that. */
+function under(at, box) {
   const card = document.querySelector('.df-note:not(.is-off)');
   const c = card && card.getBoundingClientRect();
   if (!c || !c.height || window.matchMedia('(max-width: 640px) and (orientation: portrait)').matches) {
     return '';
   }
   const k = Number(getComputedStyle(at).zoom) || 1;
+  if (window.innerWidth > 1210 && window.innerWidth < 1500) {
+    box.style.width = `${Math.round(c.width / k)}px`;
+  }
   return `${Math.round((c.bottom + 14) / k)}px`;
 }
 
@@ -130,7 +135,7 @@ function next() {
   /* two pictures on, for the card is put up by the picture after the one the
    * round ended in */
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    at.style.top = under(at);
+    at.style.top = under(at, box);
     box.classList.add('show');
   }));
   setTimeout(() => {

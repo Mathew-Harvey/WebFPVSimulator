@@ -2527,6 +2527,7 @@ export default {
 "1h36qkp": "Hol eine Goldmedaille auf einer Downhill-Strecke.",
 "12x0rcv": "Sauberer Fahrer",
 "1rjnwrl": "Beende eine Abfahrt ohne Sturz.",
+"dc64ez": "Wer im Training neben dir fährt: deine beste Runde oder ein Auto mit Medaillenzeit.",
 "lrkrp6": "Selbst gebremst",
 "1fvizcm": "Hol eine Downhill-Medaille mit Hilfe auf Manuell.",
 "g3qjp0": "Zehn Berge",

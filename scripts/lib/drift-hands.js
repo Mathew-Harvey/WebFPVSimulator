@@ -368,8 +368,6 @@ export class Person {
       Object.assign(I, this.help.step(dt, car, ask));
     } else if (this.mode === 'half') {
       if (this.kind === 'wheel') {
-        /* the pedals are helped, and the rim is theirs */
-        I.rim = ask.rim;
         ask.steer = rimAsks(ask.rim);
       }
       Object.assign(I, this.help.half(dt, car, ask, this.hold, whole));

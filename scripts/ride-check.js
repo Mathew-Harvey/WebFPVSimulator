@@ -39,6 +39,8 @@ import { Turns } from '../src/game/rideturns.js';
 import { KEEPS, Shocks, beneath, primed } from '../src/maps/downhill/shocks.js';
 import { ANKLE, BONES, FORE, REST, SHIN, THIGH, UPPER, WRIST, jointNow, jointsNow, pose } from '../src/maps/downhill/rig.js';
 import { ANKR, BODY_N, ELBR, HANR, HIPR, KNER, SHOR, Tumble } from '../src/maps/downhill/tumble.js';
+import { WHO } from '../src/maps/downhill/riders.js';
+import { fieldOf, leadOf, placeAt, quickest, rowsOf, tableOf } from '../src/game/raceday.js';
 import { coach, medalTimes, medalsOf, mostToFind, nextMedal } from '../src/game/ridegoals.js';
 import { ghostAt, ghostOn, tapeOfTake } from '../src/share/rideghosts.js';
 import { TAPE_CHARS, tapeWrong } from '../src/share/ridetape.js';
@@ -877,6 +879,49 @@ for (const id of HILLS_ASKED) {
   check(`${id}: every medal can be ridden, near its own time and not stretched to it by more than a twentieth or so`, all.every((r) => r && Math.abs(r.ms / r.rode - 1) < 0.07), all.map((r) => (r.ms / r.rode).toFixed(3)).join(' '));
   check(`${id}: its splits come in order, the better medal sooner at the last of them`, all.every((r, i) => r.splits.length === marks.length && r.splits.every((v, k) => v > (k ? r.splits[k - 1] : 0)) && r.splits[marks.length - 1] < r.ms && (i % 3 === 0 || r.splits[marks.length - 1] < all[i - 1].splits[marks.length - 1])));
   check(`${id}: one is made once, and there is no fourth medal`, paceOf(c, 'assist', 1, marks) === all[1] && paceOf(c, 'assist', 3, marks) === null);
+  /* A RACE DAY (src/game/raceday.js): two hundred of them on every track, for
+   * somebody new, somebody in the middle and somebody past gold. */
+  const { default: film } = await import(`../src/maps/downhill/film/${id}.js`);
+  const field = fieldOf(paceOf(c, 'assist', 2, marks), { gold: 1, bronze: 2, seed: 3 });
+  check(`${id}: all five who are filmed are at a race day, and each has a run down it with no fall, to be seen in`, [...field.down, ...field.coming].filter((r) => r.star).map((r) => r.name).sort().join() === WHO.map((w) => w[0]).sort().join()
+    && WHO.every((w, n) => film.some((r) => r.who === n && !r.falls.length)));
+  for (const mode of ['assist', 'manual']) {
+    const pace = paceOf(c, mode, 2, marks);
+    const [bronze, , gold] = medalTimes(id, mode);
+    const bad = [];
+    let leads = 0;
+    let after = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const best = [0, bronze * 1.04, (bronze + gold) / 2, gold * 0.99][seed % 4];
+      const F = fieldOf(pace, { gold, bronze, best, seed });
+      const every = [...F.down, ...F.coming];
+      const T = tableOf(F, best || bronze, 2);
+      const lead = leadOf(F.down);
+      const first = Math.min(...every.map((r) => r.ms));
+      if (F.down.length !== 9 || F.coming.length !== 2 || new Set(every.map((r) => r.name)).size !== 11) {
+        bad.push(`${seed} who`);
+      }
+      if (every.some((r) => r.splits.length !== marks.length || r.splits.some((t, i) => t <= (i ? r.splits[i - 1] : 0)) || r.splits[r.splits.length - 1] >= r.ms)) {
+        bad.push(`${seed} splits`);
+      }
+      /* won by a good run and never out of reach: nobody is quicker than a
+       * fiftieth under what this rider has done, or than bronze for one who
+       * has done nothing, and the last is no walk */
+      if (first < (best || bronze) * 0.98 - 1 || Math.max(...every.map((r) => r.ms)) > first * 1.09) {
+        bad.push(`${seed} times ${(first / 1000).toFixed(1)}`);
+      }
+      if (T.length !== 12 || T.some((r, i) => i && r.ms < T[i - 1].ms) || T.filter((r) => r.you).length !== 1 || !rowsOf(T, 6).some((r) => r.you) || rowsOf(T, 6).length !== 6
+        || T.find((r) => r.you).place !== placeAt(every, marks.length, best || bronze)) {
+        bad.push(`${seed} table`);
+      }
+      const at = every.map((r) => r.splits[Math.floor(marks.length / 2)]);
+      leads += at.indexOf(Math.min(...at)) !== every.findIndex((r) => r.ms === first) ? 1 : 0;
+      after += F.coming.some((r) => r.ms < lead.ms) ? 1 : 0;
+    }
+    const twice = JSON.stringify(fieldOf(pace, { gold, bronze, seed: 5 })) === JSON.stringify(fieldOf(pace, { gold, bronze, seed: 5 }));
+    check(`${id}, ${mode}: a race day has nine down and two to come, in times this rider can beat`, bad.length === 0 && twice, bad.slice(0, 4).join(', '));
+    check(`${id}, ${mode}: and it is open: who leads half way does not always win, and the hot seat is not always safe`, leads > 20 && leads < 160 && after > 60 && after < 190, `${leads} and ${after} of 200`);
+  }
 }
 
 /*

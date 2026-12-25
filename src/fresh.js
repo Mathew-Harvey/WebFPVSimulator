@@ -250,6 +250,7 @@
     'src/game/gt/pacer.js',
     'src/game/gt/page.js',
     'src/game/gt/plans.js',
+    'src/game/gt/quali.js',
     'src/game/gt/race.js',
     'src/game/gt/replay.js',
     'src/game/gt/tell.js',

@@ -47,6 +47,12 @@ const only = new Set((process.argv.find((a) => a.startsWith('--only=')) || '--on
 const known = new Set();
 const picked = (name) => known.add(name) && only.has(name);
 const wanted = (name) => picked(name) || !only.size;
+/* A best run of the whole track to ride beside: the page's own finish here is a
+ * bike put down just above the line, and that is no run to keep a ghost of. */
+const BEST_BESIDE = `const { RideModel, RIDE_STEP, riderSticks } = await import('/src/game/ridemodel.js'); const { tapeOfTake, ghostOn } = await import('/src/share/rideghosts.js');
+  const gm = new RideModel(r.course, 'assist'); const gs = {}; const gp = {}; const take = []; let gt = 0;
+  for (let i = 0; gm.s < r.course.finishS && gt < 400; i += 1, gt += RIDE_STEP) { riderSticks(gm, 0.8, gs); gm.step(gs); if (i % 8 === 0) { gm.pose(gp); take.push({ t: gt * 1000, ...gp, down: gm.down }); } }
+  r.bestGhost = ghostOn(tapeOfTake(take, r.course, gt * 1000), r.course);`;
 
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);
@@ -1229,6 +1235,7 @@ async function sceneRide() {
     /* THE GHOST: one rider on a time trial, so it is off until it is asked
      * for, and then it is their own best run and nobody else's. */
     const who = () => ev(`${R} return [r.prefs.ghost, Boolean(r.ghost), r.pauseValues()['ride-ghost']].join(' ');`);
+    await ev(`${R} ${BEST_BESIDE} return 1;`);
     const b0 = await who();
     await page.tap('KeyG');
     const b1 = await who();
@@ -1644,7 +1651,7 @@ async function sceneRideLoads() {
       await sleep(2500);
       const one = await ev('return window.__made;');
       check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);
-      await ev(`${R} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
+      await ev(`${R} ${BEST_BESIDE} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
       await until(`${R} return r.state === 'run' && r.model.s > 60;`, 60000);
       /* THE CLOCK IS WRITTEN OVER, not taken out and put in: a node put in
        * works out the styles of the whole HUD again, a millisecond a frame */
@@ -2020,10 +2027,18 @@ async function sceneDriveSound() {
         let turns = 0;
         for (let i = 61; i < cuts.length; i += 1) turns += cuts[i] !== cuts[i - 1] ? 1 : 0;
         const parts = []; for (let i = RATE; i < lim.length - 900; i += 882) parts.push(rms(lim, i, i + 882));
+        /* WHAT A TYRE SAYS when it is thrown sideways, and nothing else: how far
+         * under the loudest third of an octave of it the others are, dB */
+        const tyre = { ...steady, load: 0, rpm: 600, v: 0, boost: 0, howl: undefined, pushF: 0, skidF: 0, pushL: 4.5, skidL: 11, pushR: 4, skidR: 10, spin: 6 };
+        const cry = await play(spec, 2.6, () => tyre);
+        const band = (hz) => { let q = 0; for (let f = hz * 0.95; f < hz * 1.05; f += 11) for (let i = 0; i < 6; i += 1) q += at(cry, 22050 + i * 14000, 8192, f) ** 2 / Math.ceil(hz * 0.1 / 11); return 10 * Math.log10(q); };
+        let top = -999; let f0 = 0;
+        for (let hz = 450; hz < 1300; hz *= 1.05) { const q = band(hz); if (q > top) { top = q; f0 = hz; } }
+        const choir = [0.5, 0.7, 1.4, 2, 4].map((k) => Math.round(top - Math.max(band(f0 * k * 0.95), band(f0 * k), band(f0 * k * 1.05))));
         const slide = await play(spec, 1, () => ({ ...steady, load: 0.3, howl: 11 }));
         const quiet = await play(spec, 1, () => ({ ...steady, load: 0.3 }));
         let peak = 0; for (const q of [d, lim, slide]) for (const x of q) { if (!(Math.abs(x) <= peak)) peak = Math.abs(x); }
-        out[id] = { voice: spec.voice, redline: spec.redline, cyl, fire, low: +(low / F).toFixed(2), turns, swing: +(Math.max(...parts) / Math.min(...parts)).toFixed(1), slide: +(rms(slide, 20000, 44000) / rms(quiet, 20000, 44000)).toFixed(2), peak: +(peak * 0.6).toFixed(2) };
+        out[id] = { choir, f0: Math.round(f0), voice: spec.voice, redline: spec.redline, cyl, fire, low: +(low / F).toFixed(2), turns, swing: +(Math.max(...parts) / Math.min(...parts)).toFixed(1), slide: +(rms(slide, 20000, 44000) / rms(quiet, 20000, 44000)).toFixed(2), peak: +(peak * 0.6).toFixed(2) };
       }
       return JSON.stringify(out);`));
     const all = Object.values(said);
@@ -2036,6 +2051,8 @@ async function sceneDriveSound() {
       }
       const out = outBy(on);
       check(`${id}: from its rumble to its hiss it has what a real one through an open pipe has`, out.every((v) => v === 0), `${on[1].octaves.map((v) => v.toFixed(0)).join(' ')}${out.some((v) => v) ? `, out by ${out.map((v) => v.toFixed(1)).join(' ')}` : ''}`);
+      const [under, below, above, octave, high] = q.choir;
+      check(`${id}: its tyres are a choir and not a hiss`, q.f0 > 600 && q.f0 < 1150 && under >= 15 && below >= 9 && above >= 9 && octave >= 5 && octave <= 20 && high >= 14, `round ${q.f0} Hz, and under that by ${q.choir.join(', ')} dB at a half, 0.7, 1.4, 2 and 4 of it`);
       check(`${id}: the limiter stutters`, q.turns > 12 && q.swing > 1.6, `${q.turns} times in a second, ${q.swing} to 1`);
       check(`${id}: a slide is heard over the engine`, q.slide > 1.15, `${q.slide} to 1`);
       check(`${id}: under full scale, as loud as the game plays it`, q.peak < 0.95, String(q.peak));
@@ -2302,6 +2319,63 @@ async function sceneGtSound() {
         out[car] = { all: db(d, 1.3, 2.9) - db(d, 0.4, 1), tyres: db(b, 1.3, 2.9) - db(b, 0.4, 1), top, bites: Math.max(...[12, 12.5, 13, 13.5, 14].map(at)) };
       }
       return JSON.stringify(out);`));
+    /* Another car goes by, as 37 passes recorded at three circuits have it
+     * (Goodwood is freesound.org 462191, CC0): two seconds off its hiss is
+     * down by some fourteen decibels more than its rumble. It was one knob for all of
+     * it, and a car far off was a near one played quietly. The gears are in
+     * there too: a crack for one more, and bangs off the power. */
+    const by = JSON.parse(await ev(`
+      const { PassingCar } = await import('/src/car/passing.js');
+      const SR = 44100; const out = {};
+      const go = async (car, each) => {
+        const oc = new OfflineAudioContext(1, SR * 8, SR);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const P = new PassingCar({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0 } }, () => car, 0.8);
+        let shots = 0; P.of(0).shot = () => { shots += 1; };
+        P.d = each(0).d; P.frame(16, each(0), false);
+        for (let t = 0.095; t < 7.9; t += 0.095) oc.suspend(t).then(() => { P.frame(95, each(t), false); oc.resume(); });
+        const buf = await oc.startRendering();
+        const band = async (lo, hi) => { const c = new OfflineAudioContext(1, buf.length, SR); const s = c.createBufferSource(); s.buffer = buf; let n = s; for (const [k, f] of [['highpass', lo], ['highpass', lo], ['lowpass', hi], ['lowpass', hi]]) { const q = c.createBiquadFilter(); q.type = k; q.frequency.value = f; n.connect(q); n = q; } n.connect(c.destination); s.start(); const d = (await c.startRendering()).getChannelData(0); const at = (a, b) => { let q = 0; for (let i = Math.round(a * SR); i < Math.round(b * SR); i += 1) q += d[i] * d[i]; return 10 * Math.log10(q / ((b - a) * SR) + 1e-12); }; return +(at(3.8, 4.2) - at(1.8, 2.2)).toFixed(1); };
+        return { low: await band(125, 500), high: await band(4000, 8000), shots };
+      };
+      const past = (t) => { const x = (t - 4) * 45; const d = Math.hypot(x, 6); return { k: 0, d, v: 45, side: x / d, slide: 0 }; };
+      for (const [voice, redline] of [['gt10', 8650], ['gt8', 7200], ['gtflat', 9000], ['gt6t', 7000]]) {
+        const car = { voice, redline };
+        const steady = await go(car, (t) => ({ ...past(t), revs: 0.85, throttle: 1 }));
+        const gears = await go(car, (t) => ({ ...past(4), revs: 0.75 + 0.22 * ((t % 2) / 2), throttle: 1 }));
+        const lift = await go(car, (t) => ({ ...past(4), revs: 0.9 - 0.02 * t, throttle: 0 }));
+        out[voice] = { low: steady.low, high: steady.high, quiet: steady.shots, gears: gears.shots, lift: lift.shots };
+      }
+      return JSON.stringify(out);`));
+    const each = Object.values(by);
+    check('another car two seconds off has lost far more of its hiss than of its rumble', each.every((q) => q.high - q.low > 8), each.map((q) => `${q.low} and ${q.high} dB`).join('; '));
+    check('one more gear on the power is a crack, off it the pipe bangs, and flat out in one gear it does neither', each.every((q) => q.quiet === 0 && q.gears === 6 && q.lift > 12 && q.lift < 90), each.map((q) => `${q.gears}, ${q.lift}, ${q.quiet}`).join('; '));
+    /* A pack goes by a quad: the two nearest engines are heard at once, for
+     * no more asking than one was, and when they change places neither of
+     * them is cut off to start again. */
+    const pack = JSON.parse(await ev(`
+      const { Flypast, PassingCar } = await import('/src/car/passing.js');
+      const { P } = await import('/src/car/drawncar.js');
+      const oc = new OfflineAudioContext(1, 44100, 44100);
+      const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+      const audio = { ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0 } };
+      const VOICE = ['gt10', 'gt8', 'gt10', 'gtflat'];
+      const bikes = VOICE.map((v, k) => { const pose = new Float32Array(64); pose[P.x] = -60 - 9 * k; pose[P.speed] = 40; pose[P.revs] = 0.8; pose[P.throttle] = 1; pose[P.hx] = 1; return { on: true, pose }; });
+      const fly = new Flypast({ bikes: { bikes }, passing: (a, level) => new PassingCar(a, (k) => ({ voice: VOICE[k], redline: 8000 }), level) });
+      const cam = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 6, 1] } };
+      for (let i = 0; i < 400 && !fly.made; i += 1) fly.hear(audio, 34, cam, false);
+      const log = []; for (const s of fly.car.sounds.values()) { s.frame = (dt, h, quiet) => { log.push([s.voiceName, quiet, h.near]); }; }
+      let ticks = 0; const both = []; let cut = 0; const told = {};
+      for (let t = 0; t < 4; t += 0.12) {
+        for (const b of bikes) b.pose[P.x] += 40 * 0.12;
+        log.length = 0; fly.hear(audio, 120, cam, false); ticks += log.length;
+        for (const [v, quiet] of log) { if (quiet && t > 0.5 && t < 2) cut += v === 'gt10' || v === 'gt8' ? 1 : 0; told[v] = (told[v] || 0) + 1; }
+        both.push(fly.ears.filter((e) => e.sound).length);
+      }
+      const ears = both.slice(5).every((n) => n === 2); fly.hear(audio, 120, cam, true); const after = fly.ears.filter((e) => e.sound).length; fly.dispose();
+      return JSON.stringify({ made: fly.made, asked: ticks, of: both.length, ears, cut, told, after });`));
+    check('in a pack two engines are heard, for no more asking than one', pack.ears && pack.asked <= pack.of + 4 && pack.after === 0, JSON.stringify(pack));
+    check('and neither is cut off as they change places', pack.cut === 0, `${pack.cut}`);
     const say = (k) => Object.values(stop).map((q) => q[k].toFixed(2)).join(', ');
     check('hard on the brakes its tyres come up over the engine, by four decibels and more where they are heard', Object.values(stop).every((q) => q.tyres > 4), say('tyres'));
     check('in bites, as the brakes let go and take again', Object.values(stop).every((q) => q.bites > 0.12), say('bites'));
@@ -2576,6 +2650,18 @@ async function sceneDrive() {
     check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Drift angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
     check('and which bends to win it back at', /Bend by bend\s*1/.test(panel), panel.slice(0, 300));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
+    const fine = JSON.parse(await ev(`${R} const T = r.take; const E = T.edit; if (!E.fine) { return 'null'; } const { P } = await import('/src/car/drawncar.js'); T.top(); r.frame(16, null, false); const mean = (a, b) => { let n = 0, q = 0; for (let i = 0; i < T.n; i += 1) { const t = T.t[i] - E.t0; if (t >= a && t < b) { n += 1; q += Math.abs(T.me[i][P.slip]); } } return q / n; };
+      const o = { ms: E.fine.t1 - E.fine.t0, there: E.t >= E.fine.t0 && E.t < E.fine.t1, slip: mean(E.fine.t0, E.fine.t1), all: mean(0, 1e9), said: r.hud.credit.textContent, smoke: Boolean(T.n) };
+      E.t = E.fine.t1; r.frame(16, null, false); o.then = E.t; o.fined = E.fined; return JSON.stringify(o);`));
+    check('behind the verdict it opens on the finest slide of the run, and then plays from the start', fine && fine.ms > 2000 && fine.ms < 3000 && fine.there && fine.slip > 0.25 && fine.slip > fine.all && fine.said === 'Best slide' && fine.fined && fine.then < 100, JSON.stringify(fine));
+    /* the run as a page of manga: three pictures of three moments, no panel of
+     * one flat colour, and the results again when it is put away */
+    const paged = await until(`${R} if (!r.take.paged) { document.querySelector('.dr-page').click(); } return Boolean(r.take.paged && r.take.paged.ready);`, 30000);
+    const sheet = JSON.parse(await ev(`${R} const T = r.take; const p = T.paged; if (!p || !p.canvas) { return 'null'; } const g = p.canvas.getContext('2d'); const { PANELS } = await import('/src/ui/runpage.js');
+      const tones = PANELS.map((q) => { const x = q.reduce((a, c) => a + c[0], 0) / 4; const y = q.reduce((a, c) => a + c[1], 0) / 4; const d = g.getImageData(x - 150, y - 90, 300, 180).data; const n = new Set(); for (let i = 0; i < d.length; i += 40) n.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return n.size; });
+      const at = T.stills.slice(); const posts = r.posts.mesh.visible; const b = [...document.querySelectorAll('.rp button')]; const words = b.map((q) => q.textContent); r.menuKey('Escape');
+      return JSON.stringify({ tones, size: [p.canvas.width, p.box.isConnected], at: at.map((i) => Math.round(T.t[i])), posts, words, away: !T.paged && !document.querySelector('.rp'), back: r.state === 'done' && !r.hud.panel.hidden });`));
+    check('the run is a page of manga: three moments of it, each a picture, and it goes away again', paged && sheet && sheet.tones.every((n) => n > 25) && Math.abs(sheet.at[0] - sheet.at[1]) > 3000 && Math.abs(sheet.at[0] - sheet.at[2]) > 3000 && sheet.posts && sheet.words.length === 2 && sheet.away && sheet.back && !sheet.size[1], JSON.stringify(sheet));
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
     check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));
     /* A tandem's film was a wall of cloud with no car in it, a second at a
@@ -2603,6 +2689,23 @@ async function sceneDrive() {
     check('a run is told where it is down on it and where it is up, and then it is as it was', /is-down/.test(split.down[0]) && /down on your best/.test(split.down[1]) && /is-up/.test(split.up[0]) && /up on your best/.test(split.up[1]) && split.after[0] === '' && !/on your best/.test(split.after[1]), JSON.stringify(split));
     check('a post that is met is lit on the map till the lap is new', split.map[0] && split.map[1], split.map.join(' '));
     /* round the wrong way after a spin: it is said, and not to who backs out of a wall */
+    /* the tyres lit up on the line: with the gas down while a battle is
+     * counted in, with brake and gas before a run, and by a bold rival */
+    const burnt = JSON.parse(await ev(`${R} const kept = [r.readHands, r.manner, r.prefs.mode]; const o = {}; const spin = (e) => Math.max(e.car.wheels[2].omega, e.car.wheels[3].omega);
+      const line = (mode, gas, brake, manner) => { r.begin(mode); r.held = false; r.manner = manner; r.readHands = () => Object.assign(r.me.input, { throttle: gas, brake, steer: 0, hand: 0, clutch: 0, shift: 0 }); const x = r.me.car.x; const z = r.me.car.z; let me = 0; let them = 0; for (let i = 0; i < 160; i += 1) { r.frame(16.7, null, false); me = Math.max(me, spin(r.me)); them = Math.max(them, r.them && mode === 'battle' ? spin(r.them) : 0); } return [r.state, me, them, Math.hypot(r.me.car.x - x, r.me.car.z - z)]; };
+      o.battle = line('battle', 1, 0, 1); o.still = line('battle', 0, 0, 0); o.run = line('run', 1, 1, 0);
+      [r.readHands, r.manner, r.prefs.mode] = kept; r.begin('run'); return JSON.stringify(o);`));
+    check('the gas while a battle is counted in lights the tyres up, and the car waits', burnt.battle[0] === 'wait' && burnt.battle[1] > 40 && burnt.battle[2] < 2 && burnt.battle[3] < 2, JSON.stringify(burnt.battle));
+    check('a bold rival does it too, and whoever does nothing sits still', burnt.still[1] < 2 && burnt.still[2] > 40 && burnt.still[3] < 0.05, JSON.stringify(burnt.still));
+    check('brake and gas together do it before a run, which has not begun', burnt.run[0] === 'wait' && burnt.run[1] > 40 && burnt.run[3] < 2, JSON.stringify(burnt.run));
+    /* the glass with the rival in it: there when you lead, on the side they are
+     * on, bigger when they are near, turned as they are, and not when you follow */
+    const glass = JSON.parse(await ev(`${R} r.begin('battle'); r.held = true; const M = r.mirror; const H = r.hud; const car = { x: 0, z: 0, hx: 1, hz: 0, slip: 0, speed: 12 };
+      const put = (back, right, slip = 0, h = 0) => { M.frame({ ...car, slip }, { x: -back, z: right, hx: Math.cos(h), hz: Math.sin(h), slip: 0, speed: 12 }); const m = /translate\\(([-0-9.]+)px, *([-0-9.]+)px\\) scale\\(([0-9.]+)/.exec(M.them.style.transform); return m ? [Number(m[1]), Number(m[3]), M.last.f] : null; };
+      const g = M.sheet.getContext('2d'); const w = M.sheet.width / 6; const h = M.sheet.height / 5; let full = 0; for (let i = 0; i < 27; i += 1) { const d = g.getImageData((i % 6) * w, Math.floor(i / 6) * h, w, h).data; let n = 0; for (let q = 3; q < d.length; q += 4) n += d[q] > 0 ? 1 : 0; if (n > w * h * 0.12 && n < w * h * 0.8) full += 1; }
+      const o = { led: r.leading && !H.mir.hidden, near: put(5, 0), far: put(20, 0), right: put(6, 2), left: put(6, -2), nose: put(6, 0, 0, 0.6), ahead: put(-6, 0), full };
+      r.score = [[{ total: 1 }, { total: 1 }]]; r.nextRound(); o.follow = !r.leading && H.mir.hidden; r.begin('run'); r.held = true; o.run = H.mir.hidden; return JSON.stringify(o);`));
+    check('whoever leads has the rival in a mirror, near and far, on the side they are on', glass.led && glass.follow && glass.run && glass.full === 27 && glass.near[1] > glass.far[1] * 1.8 && glass.right[0] > glass.near[0] + 15 && glass.left[0] < glass.near[0] - 15 && glass.nose[2] > glass.near[2] + 2 && !glass.ahead, JSON.stringify(glass));
     const wrong = JSON.parse(await ev(`${R} const { at } = await import('/src/game/drift/course.js'); r.begin('run'); r.held = false; r.countSaid = 0; r.state = 'run'; const hands = r.readHands; r.readHands = () => Object.assign(r.me.input, { throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0 });
       const c = r.me.car; const told = []; const say = r.say; r.say = (t) => { told.push(t); }; const p = at(r.C, r.me.on.s + 30, 0, {});
       const go = (h, v) => { told.length = 0; c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx * h, hz: p.hz * h, speed: v }); for (let i = 0; i < 100; i += 1) r.frame(16.7, null, false); return told.includes('Wrong way'); };
@@ -2622,7 +2725,7 @@ async function sceneDrive() {
       const o = { d, hits: D.dents ? D.dents.blows.length : 0, hard: D.dents ? D.dents.blows[0] && D.dents.blows[0].hard : 0, v: c.speed, on: r.loose.bits.length, live: sum() };
       c.reset({ x: p.x, z: p.z, y: p.y, hx: p.hx, hz: p.hz, speed: 4 }); c.roll = Math.PI; c.y += 2.4; c.tumble.take(true); go(50);
       o.over = c.tumble.on && D.over && D.belly.visible && !D.shade.visible; o.roof = D.dents.blows.some((b) => b.top); { const P = D.dents.near.base.attributes.position.array; const M = D.dents.near.moved; o.down = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > 1.15) o.down = Math.min(o.down, M[i + 1]); } o.live = sum(); o.n = D.dents.blows.length;
-      r.done(); go(2); o.whole = D.dents.blows.length; const e = r.take.edit; e.t = e.end - 60; go(5); o.film = sum(); o.filmN = D.dents.blows.length; o.belly = D.belly.visible;
+      r.done(); go(2); o.whole = D.dents.blows.length; const e = r.take.edit; e.fined = true; e.t = e.end - 60; go(5); o.film = sum(); o.filmN = D.dents.blows.length; o.belly = D.belly.visible;
       r.readHands = hands; r.held = true; r.grid(); o.again = D.shell.geometry === D.shapes.shell; return JSON.stringify(o);`));
     check('a wall met square at eighty stops the car and bends it', crash.hits > 0 && crash.hard > 12 && crash.v < 8, JSON.stringify(crash));
     check('one on its roof is drawn on its roof, with an underneath and no shade', crash.over && crash.roof && crash.down < -0.01, JSON.stringify(crash));
@@ -4318,6 +4421,20 @@ async function sceneGt() {
     }
     await ev(`${GR} delete r.race.flagFor; return 1;`);
     check('and put away when it is over', await until("return document.querySelector('.gt-flag').hidden", 5000));
+    /* what to do about a rival, once somebody has sat behind them a while:
+     * the race is held still, and only this is asked of it */
+    const told = JSON.parse(await ev(`${GR} const { DRIVERS } = await import('/src/game/gt/driver.js'); const R = r.race; const c = r.player; const H = r.hud;
+      const was = { clock: R.clock, lap: c.lap, speed: c.speed, corner: H.cornerMs, tell: H.tell, gap: R.gapOf, practice: R.practice };
+      const said = []; H.tell = (t) => { said.push(t); }; R.gapOf = () => 0.5; R.practice = false; R.clock = 60; c.lap = 1; c.speed = 50; H.cornerMs = 0; H.note.hidden = true;
+      const rival = (name) => { const who = DRIVERS.find((w) => w.name === name); return { name, done: false, bot: { who } }; };
+      const [shut, late, plain] = ['Corvo', 'Kestrel', 'Aoki'].map(rival); r.habits = new Set(); r.habitAt = 0; r.after = null; r.before = null;
+      const sit = (list, from, to) => { const n = said.length; for (let t = from; t <= to; t += 250) r.rivalry(list, list.indexOf(c), t); return said.slice(n); };
+      const out = { soon: sit([shut, c], 0, 4750), then: sit([shut, c], 5000, 6000), again: sit([shut, c], 6250, 90000), behind: sit([c, late], 100000, 106000), plain: sit([plain, c], 200000, 230000) };
+      R.gapOf = () => 3; out.far = sit([rival('Hinode'), c], 300000, 330000);
+      Object.assign(R, { clock: was.clock, practice: was.practice }); Object.assign(c, { lap: was.lap, speed: was.speed }); delete R.gapOf; delete H.tell; if (R.gapOf !== was.gap) R.gapOf = was.gap; if (H.tell !== was.tell) H.tell = was.tell; H.cornerMs = was.corner; r.after = null; r.before = null;
+      return JSON.stringify(out);`));
+    check('five seconds behind a rival says what to do about them, and once', told.soon.length === 0 && told.then.length === 1 && /^Corvo shuts the inside/.test(told.then[0]) && told.again.length === 0, JSON.stringify(told));
+    check('and so does one sat behind you, but not one far off or with nothing to tell', told.behind.length === 1 && /^Kestrel brakes late/.test(told.behind[0]) && told.plain.length === 0 && told.far.length === 0, JSON.stringify(told));
     check('away, with the order down the side and the place on the page', mid.phase === 'race' && mid.tower >= 6 && /P\d/.test(mid.p) && mid.v > 5, JSON.stringify(mid));
     await ev('await window.__lapAt(500, 0.97); return 1;');
     check('the flag is the results', await until(`${GR} return r.state === 'done' && Boolean(document.querySelector('.gt-res'));`, 10000));
@@ -4330,6 +4447,24 @@ async function sceneGt() {
     check('a slower lap than the best is not called a new one', !/New best/.test(res.title) || res.best < kept.best, res.title);
     check('everybody is in it, in the order of their times', res.rows >= grid.cars && res.sorted);
 
+    /* the film behind them opens on the best pass, and goes on to all of it */
+    const film = JSON.parse(await ev(`${GR} const c = r.player; const T = r.log; const w = r.cars.FILM_STRIDE; const y = (i, k, j) => T.data[i * T.stride + 2 + k * w + j];
+      /* when somebody was near, which a pass has to have */
+      let at = 0; let q = null; let near = 1e9; for (let i = 300; i < T.n - 300; i += 1) for (const e of r.race.cars) if (e !== c && y(i, e.k, 0)) { const d = Math.hypot(y(i, e.k, 1) - y(i, r.me, 1), y(i, e.k, 3) - y(i, r.me, 3)); if (d < near) { near = d; q = e; at = T.data[i * T.stride]; } }
+      r.passes = [{ at: at - 9000, k: q.k, to: 4 }, { at, k: q.k, to: 2 }, { at: at + 5000, k: q.k, to: 3 }]; r.startReel();
+      const from = at - r.reel.t; const slow = r.reel.rate; const go = (n) => { for (let i = 0; i < n; i += 1) r.playReel(1 / 30, true); };
+      go(2); const p = r.cars.bikes[r.me].pose; const front = (r.cam[0] - p[0]) * p[3] + (r.cam[2] - p[2]) * p[4]; const back = (r.cam[3] - r.cam[0]) * p[3] + (r.cam[5] - r.cam[2]) * p[4];
+      const best = r.finestPass().to; go(400); return JSON.stringify({ from, slow, front, back, best, near, then: r.reel.pass, t: r.reel.t, at });`));
+    check('the film behind the results opens on the best pass, slowed, from the road in front of it', film.best === 2 && film.from > 1500 && film.from < 4000 && film.slow < 0.8 && film.front > 8 && film.back < 0, JSON.stringify(film));
+    check('and then it is the film of the race', film.then === null && film.t < film.at, JSON.stringify(film));
+    /* the race as a page of manga */
+    await ev("document.querySelector('.gt-res .gt-page').click(); return 1;");
+    check('the race is a page of manga when it is asked for', await until(`${GR} return Boolean(r.paged && r.paged.ready);`, 20000));
+    const page1 = JSON.parse(await ev(`${GR} const c = r.paged.canvas; const x = c.getContext('2d'); const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a, b, w, h).data; const has = new Set(); for (let i = 0; i < d.length; i += 4 * 97) has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return has.size; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label') });`));
+    check('three pictures of it, with the place on them', page1.seen.every((n) => n > 60) && page1.says.includes(`P${res.place}`), JSON.stringify(page1));
+    await snap(page, 'gt-manga');
+    await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
+    check('and Back is the results, with their film going on', await until(`${GR} return !r.paged && !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res')) && r.reel.rate > 0;`, 5000));
     /* the times online */
     const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
     await until("return document.querySelectorAll('.ride-b-rows div').length === 3", 10000);
@@ -4557,6 +4692,16 @@ async function sceneGtShots() {
       Object.assign(T.fx, { smoke, add, lift }); T.fx.clear(); return { mist, dry: !T.wet, puffs: at.length, bits: bits.length, wrong: [...at, ...bits.map((q) => q[0])].filter((z) => z < 0.4).length, green: bits.some((q) => q[1]) };`);
     check('two wheels on the grass raise dust, and the two on the road none', wide.puffs > 20 && wide.bits > 10 && wide.wrong === 0 && wide.green, JSON.stringify(wide));
     check('where it is wet a car at speed trails spray, not a slow one, and the driver\'s own in the film only; and none where it is dry', wide.mist[3] > 25 && wide.mist[0] > 25 && wide.mist[0] < 60 && wide.mist[1] === 0 && wide.mist[2] === 0 && wide.dry, wide.mist.join());
+    /* the cars that are flown over wear what their race did to them, and a race
+     * of one's own starts with everybody straight; and what burns is drawn with
+     * the shade it is under, or not at all */
+    const worn = await ev(`${GR} const C = r.cars; const mine = C.bikes.filter((b) => b.held).map((b) => b.k); const blows = () => C.bikes.reduce((n, b) => n + (b.car.dents ? b.car.dents.blows.length : 0), 0);
+      C.race(true, r.me, mine); const was = blows(); C.race(false); const flown = blows(); C.race(true, r.me, mine); const back = blows();
+      const b = C.bikes.find((q) => q.flecks); const f = b.flecks; const g = b.car.shade.geometry; const n = () => Math.min(g.index.count, g.drawRange.count); f.rest(); const rest = n(); const spot = { x: 0.4, z: 0.95, nx: 0, nz: -1, hard: 2 };
+      f.at(250, spot, 30, 30); const lit = n(); const A = [...g.attributes.position.array]; const ok = A.every(Number.isFinite) && Math.max(...A.map(Math.abs)) < 16 && Math.min(...A.filter((v, i) => i % 3 === 2)) > -0.2; f.at(900, spot, 30, 900); const out = n();
+      return { was, flown, back, rest, lit, out, ok, both: b.car.shade.material.side };`);
+    check('the cars that are filmed wear the marks of their race, and nobody on a grid does', worn.was === 0 && worn.flown > 0 && worn.back === 0, JSON.stringify(worn));
+    check('sparks and flames are drawn with the shade of a car, and are not there when nothing burns', worn.rest === 6 && worn.lit > 200 && worn.out === 6 && worn.ok && worn.both === 0);
     check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
@@ -5813,6 +5958,46 @@ async function sceneTracks() {
       await ev("window.__ui.picker.select('saved:trk-aaaa1111'); return 1;");
       await page.tap('Enter');
       check('and one picked is driven, in the race cars', await garage(until) && await ev("const r = window.__ride(); return Boolean(r.here) && window.__map().id === 'built' && /My other town/.test(document.querySelector('.gs.is-setup').textContent);"));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+
+  console.log('tracks: back out of a friend\'s code, to the page it was typed on');
+  {
+    /* a board that is not there: no room is ever reached, only its pages */
+    const at = await open('/index.html?unlock=1&board=http://127.0.0.1:9');
+    const { page, ev, until } = at;
+    const sheet = "document.querySelector('#tg.has-modal .tg-modal')";
+    const join = async () => {
+      await ev("const c = document.querySelector('.tp-code'); c.value = 'ABC234'; c.focus(); return 1;");
+      await page.tap('Enter');
+      return until(`return !${P} && Boolean(${sheet});`, 30000);
+    };
+    try {
+      await press(ev, 'mg-drive');
+      await up(at);
+      await page.tap('ArrowRight');
+      const was = await ev(card);
+      check('a code from the track page opens the rooms\' own pages', await join());
+      await sleep(450);
+      await page.tap('Escape');
+      check('Back from the first of them is the track page, on the same card', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, `${was}: ${await ev(card)}`);
+      await sleep(450);
+      await join();
+      await sleep(450);
+      await ev("document.querySelector('#tg [data-k=\"keep\"]')?.click(); return 1;");
+      check('met, the code is tried and the board is not there', await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="solo"]'));`, 30000), await ev(`const m = ${sheet}; return m ? m.textContent.slice(0, 80) : 'no sheet';`));
+      await sleep(450);
+      await page.tap('Escape');
+      check('and Back from that card is the track page too', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, await ev(card));
+      await sleep(450);
+      await page.tap('Escape');
+      check('and Back from there is Mini games, once', await until(`return !${P} && window.__ui.gatePageNow() === 'games';`, 8000));
+      await sleep(800);
+      check('with no second page behind it', await ev(`return !${P} && !${sheet};`));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {

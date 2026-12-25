@@ -43,7 +43,6 @@
 
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
-import { uploadTraffic } from '../built/traffic.js';
 import { sendAll } from '../../render/sendall.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
@@ -54,6 +53,7 @@ import { Film } from '../../game/film.js';
 import { pointAt, legAt, rampsOf } from './course.js';
 import { buildCourse } from './build.js';
 import { ridersOf } from './riders.js';
+import { MOVER_SLOTS } from '../../game/plantworld.js';
 import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf, wornOf } from './skin.js';
@@ -64,6 +64,7 @@ import { drawBarriers } from './barriers.js';
 import { liftOver, sightOf } from './sight.js';
 import { buildConfetti } from './confetti.js';
 import { buildCrowd } from './crowd.js';
+import { RidePast } from '../../game/ridesound.js';
 import { buildGrowth } from './growth.js';
 import { drawWindows } from './windows.js';
 import { forestMeshes } from './real/forest.js';
@@ -73,6 +74,20 @@ import { depthFirst } from './first.js';
 import {
   GRASS_CODE, SKIES, gradeOf, heapsLast, lightOf,
 } from './light.js';
+
+/* The ten runs to be filmed at each, when it is loaded. */
+const FILMS = {
+  dhsteps: () => import('./film/dhsteps.js'),
+  dhridge: () => import('./film/dhridge.js'),
+  dhstein: () => import('./film/dhstein.js'),
+  dhboreal: () => import('./film/dhboreal.js'),
+  dhkaiser: () => import('./film/dhkaiser.js'),
+  dhedel: () => import('./film/dhedel.js'),
+  dhloup: () => import('./film/dhloup.js'),
+  dhours: () => import('./film/dhours.js'),
+  dhrenard: () => import('./film/dhrenard.js'),
+  dhhollow: () => import('./film/dhhollow.js'),
+};
 
 /* The judge's slot for this page's own rider; the guests' follow it. */
 const SELF = 32;
@@ -544,12 +559,16 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
 
   await step(0.78, 'Letting the crowd in');
   /* THE RIDERS, in the place of the built map's cars. */
-  const R = ridersOf(id);
+  const R = ridersOf(id, (await FILMS[id]()).default, MOVER_SLOTS);
   const riders = buildRiders(map.look || null, R, low, { fine: low ? 0.5 : (tier === 'medium' ? 0.72 : 1), sky: sky.hemi.sky, under: sky.hemi.ground, sun: sky.sun.color, near: ground.near });
   map.scene.add(riders.group);
   map.traffic = R.traffic;
   map.restKeepOut = null;
-  map.uploadTraffic = (sim) => uploadTraffic(sim, R.traffic);
+  /* and they are played here, not driven by the physics module: the craft meets
+   * them as it meets a windmill's sails (src/main.js pushSails) */
+  map.driven = R.driven;
+  map.sails = R.driven;
+  map.uploadTraffic = () => ({ vehicles: R.driven.count, problems: [] });
   map.chaseCars = () => [];
   map.poseCars = (prev, curr, alpha, now) => riders.place(prev, curr, alpha, now, shell.camera.position);
   /* paper off the finish arch's feet when a rider, or the pilot, comes in */
@@ -598,6 +617,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   map.carGap = (x, y, z, reach) => riders.gapAt(x, y, z, reach);
   const baseDispose = map.dispose;
   map.dispose = () => {
+    map.downhill.past.dispose();
     riders.dispose();
     if (skin) {
       skin.dispose();
@@ -648,7 +668,13 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
    * that counts is the one rider over a gap or a drop. And a take is a run,
    * from the gate to the line, however long this hill is. */
   film.setAlone(true);
-  film.setTake(R.takeMs);
+  film.setTake(R.takeMs(), R.longestMs);
+  /* and the next take is the next rider's: in a room by its own count of them,
+   * so that everybody in it films the same one */
+  film.onTurn = (n) => {
+    R.turn(n);
+    film.setTake(R.takeMs(), R.longestMs);
+  };
   const people = Array.from({ length: GUESTS + 1 }, () => ({
     on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, tx: 1, tz: 0, vx: 0, vy: 0, vz: 0, speed: 0, distance: 0, yawRate: 0, curvature: 0, slip: 0,
   }));
@@ -713,7 +739,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     kicker: name,
     words: WORDS,
     riders: R.riders,
-    ride: R.rideOf,
+    ride: R.ride,
     /* The rider stands at the gate until the take rolls (src/main.js
      * carClock), and for as long as somebody real is on a bike. */
     waits: () => self.on || riders.friendOut(),
@@ -738,6 +764,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     sweep: riders.guestSweep,
     id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(heads), heads, banners: (I.barriers || []).map((q) => q.pts), people: crowd ? crowd.list : [], clear,
   };
+  map.downhill.past = new RidePast(map.downhill);
   map.attract = {
     path: courseTour(course, ground, clear), speed: 9, lookAhead: 20, aimDrop: 4,
   };

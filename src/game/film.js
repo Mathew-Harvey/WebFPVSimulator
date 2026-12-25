@@ -70,6 +70,11 @@
  *   film.drainEvents()               what happened since the last drain,
  *                                    or null
  *   film.reset()                     a new run
+ *   film.setTake(ms, longest)        how long this take is, and the longest a
+ *                                    take here can be, where they are not alike
+ *   film.turn(n)                     the next take is the nth. A map whose takes
+ *                                    differ hears of it (film.onTurn(n)); left
+ *                                    alone they go round by themselves
  *
  * A step that goes backwards is a new run. A feed more than GAP_MS after
  * the last (the craft sat landed while the clock ran) scores nothing over
@@ -193,6 +198,11 @@ export class Film {
     this.groups = [];
     this.zones = [];
     this.takeMs = TAKE_MS;
+    this.longestMs = TAKE_MS;
+    this.nth = 0;
+    this.told = false;
+    this.onTurn = null;
+    this.startStep = -1;
     this.alone = false;
     /* Scratch, sized to the groups when they come. */
     this.seen = new Int32Array(8);
@@ -227,9 +237,18 @@ export class Film {
     this.zones = zones.map((z) => ({ name: z.name, x: z.x, z: z.z, r2: z.r * z.r }));
   }
 
-  setTake(ms) {
+  setTake(ms, longest = ms) {
     this.takeMs = ms > 0 ? Math.round(ms) : TAKE_MS;
+    this.longestMs = Math.max(this.takeMs, longest > 0 ? Math.round(longest) : 0);
     this.live.takeMs = this.takeMs;
+  }
+
+  turn(n) {
+    this.nth = n;
+    this.told = true;
+    if (this.onTurn) {
+      this.onTurn(n);
+    }
   }
 
   setAlone(on) {
@@ -237,6 +256,14 @@ export class Film {
   }
 
   reset() {
+    if (this.startStep >= 0 && this.onTurn) {
+      /* one has been filmed: unless somebody has said whose is next */
+      if (!this.told) {
+        this.nth += 1;
+        this.onTurn(this.nth);
+      }
+      this.told = false;
+    }
     this.lastStep = -1;
     this.startStep = -1;
     this.running = false;

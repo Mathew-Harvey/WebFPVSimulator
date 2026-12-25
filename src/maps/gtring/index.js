@@ -70,7 +70,7 @@ import { hourOf, hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
 import { skyInView } from '../../render/inview.js';
 import { boardArt, boardPartners } from '../../art/partnerboard.js';
-import { pick, pointAt } from './course.js';
+import { circuit, pick, pointAt } from './course.js';
 import { CIRCUITS } from './circuits.js';
 import { circuitDocument } from './document.js';
 import { buildLayout, fileUnder } from './layout.js';
@@ -83,6 +83,7 @@ import { woodMeshes } from './woods.js';
 import { moversOf } from './movers.js';
 import { drivenOf } from './driven.js';
 import { filmedOf } from './filmed.js';
+import { PAIR_CAR } from './pairs.js';
 import { venueWorks } from './venue.js';
 import { litCars } from './venuenight.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
@@ -227,6 +228,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const logos = boardArt(sellers);
   await step(0.02, 'Surveying the hillside');
   pick(ID, set.real ? (await set.real()).default : null);
+  /* who is there to be filmed, and where they went: their marks are on the
+   * road (./rubber.js) */
+  const played = set.film ? (await set.film()).default : null;
+  circuit().played = played;
   const L = buildLayout();
   const { B, parts, G, C } = L;
   /* and what a small drift place has that a circuit has not */
@@ -401,6 +406,11 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
 
   await step(0.76, 'Opening the gates');
   const people = low ? B.people.filter((p, i) => i % 2 === 0) : B.people;
+  /* `self` is the race mode's { on, x, y, z, hx, hz, vx, vy, vz }, and in the
+   * drift `show`, how much of one it is putting on. */
+  const self = {
+    on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0, show: V ? 0 : undefined,
+  };
   /* which way the crowd looks is off the nearest of these */
   const facing = [];
   for (let i = 0; i < C.n; i += 3) {
@@ -438,10 +448,11 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.traffic = M.traffic;
   map.restKeepOut = null;
   /* placed here by the clock, and not by the physics module: the race that was
-   * run for the camera (./filmed.js), or a drift place's pairs (./driven.js) */
-  map.driven = V ? drivenOf(M.traffic, MOVER_SLOTS) : filmedOf((await set.film()).default, MOVER_SLOTS);
+   * run for the camera, or the pairs that were driven for it (./filmed.js); a
+   * place with no film of its own has them on two lines (./driven.js) */
+  map.driven = played ? filmedOf(played, MOVER_SLOTS, V ? PAIR_CAR : undefined) : drivenOf(M.traffic, MOVER_SLOTS);
   if (!V) {
-    cars.touching(map.driven.knocked);
+    cars.touching(map.driven.knocked, map.driven.marks);
   }
   map.sails = map.driven;
   map.uploadTraffic = () => ({ vehicles: map.driven.count, problems: [] });
@@ -478,6 +489,18 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     const air = light.uniforms.uDhAir.value;
     air.z = plain.valley / z;
     air.w = plain.most / Math.sqrt(z);
+  };
+  /* who the people by the fence jump for: whoever is driven too */
+  const watched = [...cars.bikes, self];
+  /* and the stands, which are one picture that hops: for whoever is driven, or
+   * for the car the lens is near */
+  const showing = () => {
+    const e = shell.camera.position;
+    let most = self.on ? self.show : 0;
+    for (const b of cars.bikes) {
+      most = b.on && b.show > most && (b.x - e.x) ** 2 + (b.z - e.z) ** 2 < 4900 ? b.show : most;
+    }
+    return most;
   };
   const frame = () => {
     const now = performance.now();
@@ -518,7 +541,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     }
     fans.time.value = (now / 1000) % 3600;
     wheel.frame(now);
-    crowd.frame(shell.camera.position, cars.bikes, now, ahead);
+    crowd.frame(shell.camera.position, watched, now, ahead);
+    if (V) {
+      fans.heat.value += (0.25 + 0.75 * showing() - fans.heat.value) * 0.06;
+    }
     if (map.downhill && map.downhill.drifters) {
       map.downhill.drifters.frame(now);
     }
@@ -602,10 +628,6 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     return { name: (c.name || `Turn ${c.no}`).toUpperCase(), x: at.x, z: at.z, r: 34 };
   });
   film.setZones(zones);
-  /* `self` is the race mode's { on, x, y, z, hx, hz, vx, vy, vz }. */
-  const self = {
-    on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0,
-  };
   map.filmGame = {
     film,
     zones,

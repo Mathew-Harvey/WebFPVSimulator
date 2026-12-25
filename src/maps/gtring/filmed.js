@@ -1,5 +1,6 @@
 /*
- * filmed.js: the race a pilot films at a GT circuit, played by the clock.
+ * filmed.js: the race a pilot films at a GT circuit, and the pairs at a drift
+ * place, played by the clock.
  *
  * It was raced: by the game's own cars, drivers and contacts, with nobody in a
  * hurry to be anywhere (scripts/gt-film.js), and film/ID.js is where everybody
@@ -35,7 +36,6 @@ import { CAR, FIELD } from './movers.js';
 /* How often a place is kept, a second; a place is to the centimetre and a
  * heading to a two thousandth. */
 export const HZ = 5;
-const SPAN = 1000 / HZ;
 const UNIT = [100, 100, 2000, 2000];
 /* What a touch does to a car on its springs: it is rocked at the rate they
  * have, 1/s, so far for each m/s of the hit across it and along it, and is
@@ -76,10 +76,13 @@ export function encode(log) {
   return btoa(s);
 }
 
-function decode({ n, text }) {
+/* Where everybody was: x, z, hx and hz of each car, `n` of each. */
+export function placesOf(data) {
+  const { n, text } = data;
+
   const s = atob(text);
   let at = 0;
-  return FIELD.map(() => {
+  return Array.from({ length: data.cars || FIELD.length }, () => {
     const T = [];
     for (let j = 0; j < 4; j += 1) {
       const V = new Float64Array(n);
@@ -111,12 +114,20 @@ function decode({ n, text }) {
 /*
  * `data` is film/ID.js's. What it returns is what ./driven.js does, for the
  * same callers, and `loop`, how long it is till it comes round, ms.
+ *
+ * A drift place's pairs (scripts/drift-film.js) say more: `cars` how many, `hz`
+ * how often, and on a road that is no lap `on`, from which place to which each
+ * is there to be seen. `size` is theirs, and the bend they are told by is that
+ * of the way they go, since the way they look swings to and fro on it.
  */
-export function filmedOf(data, slots) {
+export function filmedOf(data, slots, size = CAR) {
   const R = ring();
   const { n } = data;
+  const HERTZ = data.hz || HZ;
+  const SPAN = 1000 / HERTZ;
+  const pairs = Boolean(data.hz);
   const loop = n * SPAN;
-  const cars = decode(data).map(([x, z, hx, hz], slot) => {
+  const cars = placesOf(data).map(([x, z, hx, hz], slot) => {
     /* the road's height under it, and how far it has come */
     const y = new Float64Array(n);
     const gone = new Float64Array(n + 1);
@@ -130,7 +141,9 @@ export function filmedOf(data, slots) {
       const q = (i + 1) % n;
       gone[i + 1] = gone[i] + Math.sqrt((x[q] - x[i]) * (x[q] - x[i]) + (z[q] - z[i]) * (z[q] - z[i]));
     }
-    return { slot, x, z, hx, hz, y, gone, length: CAR.length, width: CAR.width, height: CAR.height };
+    return {
+      slot, x, z, hx, hz, y, gone, on: data.on ? data.on[slot] : null, length: size.length, width: size.width, height: size.height,
+    };
   });
 
   function pose(c, clock, o) {
@@ -148,12 +161,13 @@ export function filmedOf(data, slots) {
     const wi = (3 * u3 - 5 * u2 + 2) * 0.5;
     const wb = (4 * u2 - 3 * u3 + u) * 0.5;
     const we = (u3 - u2) * 0.5;
-    const ga = (4 * u - 3 * u2 - 1) * 0.5 * HZ;
-    const gi = (9 * u2 - 10 * u) * 0.5 * HZ;
-    const gb = (8 * u - 9 * u2 + 1) * 0.5 * HZ;
-    const ge = (3 * u2 - 2 * u) * 0.5 * HZ;
+    const ga = (4 * u - 3 * u2 - 1) * 0.5 * HERTZ;
+    const gi = (9 * u2 - 10 * u) * 0.5 * HERTZ;
+    const gb = (8 * u - 9 * u2 + 1) * 0.5 * HERTZ;
+    const ge = (3 * u2 - 2 * u) * 0.5 * HERTZ;
     const { x, z, y } = c;
-    o.on = true;
+    /* (inside of its two ends by one: the curve is drawn by four places) */
+    o.on = !c.on || (c.on[0] < c.on[1] ? i > c.on[0] && i < c.on[1] - 1 : i > c.on[0] || i < c.on[1] - 1);
     o.x = x[a] * wa + x[i] * wi + x[b] * wb + x[e] * we;
     o.z = z[a] * wa + z[i] * wi + z[b] * wb + z[e] * we;
     o.y = y[i] + (y[b] - y[i]) * u;
@@ -181,12 +195,23 @@ export function filmedOf(data, slots) {
     o.qz = 0;
     o.qw = w;
     o.vx = vx;
-    o.vy = (y[b] - y[i]) * HZ;
+    o.vy = (y[b] - y[i]) * HERTZ;
     o.vz = vz;
     o.speed = speed;
     o.distance = laps * c.gone[n] + c.gone[i] + (c.gone[i + 1] - c.gone[i]) * u;
     o.yawRate = (hz * dx - hx * dz) * m;
-    o.curvature = o.yawRate / (speed > 4 ? speed : 4);
+    if (pairs) {
+      const la = 2 - 3 * u;
+      const li = 9 * u - 5;
+      const lb = 4 - 9 * u;
+      const le = 3 * u - 1;
+      const ax = (x[a] * la + x[i] * li + x[b] * lb + x[e] * le) * HERTZ * HERTZ;
+      const az = (z[a] * la + z[i] * li + z[b] * lb + z[e] * le) * HERTZ * HERTZ;
+      const V = speed > 4 ? speed : 4;
+      o.curvature = (vz * ax - vx * az) / (V * V * V);
+    } else {
+      o.curvature = o.yawRate / (speed > 4 ? speed : 4);
+    }
     /* how far round its tail is, as ./driven.js carries it */
     o.slip = (o.tz * hx - o.tx * hz) / (1 + o.tx * hx + o.tz * hz + 1e-9);
     return o;
@@ -199,11 +224,32 @@ export function filmedOf(data, slots) {
    * it is new. */
   const mine = cars.map(({ slot }) => (data.hits || []).filter((h) => h[1] === slot || h[2] === slot)
     .map(([t, a, , hard, , , , nx, nz]) => ({ t, hard, nx: a === slot ? nx : -nx, nz: a === slot ? nz : -nz })));
-  const knock = { sway: 0, nod: 0, hard: 0, age: 0 };
+  /* and where on the car each was, in its own metres, x ahead and z to its
+   * right, and which way it was pushed: for its sparks and its scrapes. Two
+   * cars take a hit between them, and a wall gives none of it back */
+  const then = {};
+  mine.forEach((L, slot) => {
+    const from = (data.hits || []).filter((h) => h[1] === slot || h[2] === slot);
+    L.forEach((h, i) => {
+      const [t, , b, hard, x, , z] = from[i];
+      const { x: cx, z: cz, hx, hz } = pose(cars[slot], t, then);
+      h.spot = {
+        x: Math.max(-2.2, Math.min(2.2, (x - cx) * hx + (z - cz) * hz)),
+        z: Math.max(-0.98, Math.min(0.98, (z - cz) * hx - (x - cx) * hz)),
+        nx: h.nx * hx + h.nz * hz,
+        nz: h.nz * hx - h.nx * hz,
+        hard: b < 0 ? hard : hard * 0.6,
+        scrape: then.speed * 0.4,
+      };
+    });
+  });
+  const knock = { sway: 0, nod: 0, hard: 0, age: 0, since: -1, spot: null };
   function knocked(slot, clock, hx, hz) {
     knock.sway = 0;
     knock.nod = 0;
     knock.hard = 0;
+    knock.since = -1;
+    knock.spot = null;
     const L = mine[slot];
     if (L) {
       for (let i = 0; i < L.length; i += 1) {
@@ -211,6 +257,10 @@ export function filmedOf(data, slots) {
         let age = (clock - h.t) % loop;
         age = age < 0 ? age + loop : age;
         if (age < GONE) {
+          if (!knock.spot || age < knock.since) {
+            knock.since = age;
+            knock.spot = h.spot;
+          }
           const t = age / 1000;
           const w = h.hard * Math.exp(-FADES * t) * Math.sin(ROCK * t) * (1 - age / GONE);
           knock.sway += w * SWAY * (h.nz * hx - h.nx * hz);
@@ -231,6 +281,8 @@ export function filmedOf(data, slots) {
     loop,
     hits: data.hits,
     knocked,
+    /* everything that ever happens to one of them, for its bodywork */
+    marks: (slot) => (mine[slot] || []).map((h) => h.spot),
     /* Put away, all of them, while somebody from the room is driving here:
      * their own page has none of these, so their car went through them. */
     away: false,

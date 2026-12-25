@@ -5825,6 +5825,15 @@ function roomExitRows(r) {
   ];
 }
 
+/* Settings rows that are only the quad's, by their English words. */
+const QUAD_ONLY = new Set([
+  'Flying', '3D mode', 'Realistic physics', 'Camera', 'Camera angle', 'Field of view', 'Fisheye',
+  'Restart switch', 'Forget restart switch', 'Auto reset switch', 'Forget auto reset switch', 'Thumb stick size',
+  'Keyboard throttle', 'Gamepad throttle', 'Rates', 'Flight mode', 'Prop wash', 'Radio link',
+  'Flight feel', 'Advanced flight feel tuning', 'Race time',
+  'Clean FPV', 'Crosshairs', 'Stick overlay', 'Next gate cue', 'Flight line', 'Race line',
+]);
+
 /* A filming round that is over puts nothing in front of the pilot, so its
  * table and its film are here (src/ui/drifthud.js). */
 function filmRows(done) {
@@ -12289,7 +12298,7 @@ export class Ui {
       const name = readPilotName();
       /* Same contract as Quad above. */
       const midRun = this.returnTo === 'paused';
-      return [
+      const rows = [
         /*
          * 3D MODE AT THE TOP, where the owner asked for it on 2026-10-21 ("put
          * it on a toggle on the root level of the settings"). It is not a
@@ -12754,6 +12763,10 @@ export class Ui {
         ),
         { label: 'Back', action: 'back' },
       ];
+      /* From the pause of a game on the ground: what only a quad has is left
+       * off, so a driver, a rider or a surfer does not open Settings on 3D
+       * mode and the camera angle. */
+      return this.riding ? rows.filter((r) => !QUAD_ONLY.has(r.label)) : rows;
     }
 
     /* ADVANCED: the rows Settings sends here. See the room's comment. */
@@ -13180,7 +13193,8 @@ export class Ui {
       const filming = this.filmingGame();
       return [
         { label: 'Resume', action: 'resume', primary: true },
-        { label: 'Restart run', action: 'restart' },
+        /* filming a game, its own pause says Start again, as the ride does */
+        { label: filming ? 'Start again' : 'Restart run', action: 'restart' },
         ...groundStart(groundGame(s.map, this.driveCars)),
         ...(filming ? [trackRowItem(filming), groundExit(filming, false, this.roomsOn)] : []),
         ...(!filming && this.changeMapItem() ? [this.changeMapItem()] : []),
@@ -15792,7 +15806,9 @@ export class Ui {
     }
     if (to.how === 'join') {
       if (this.onJoinCode) {
-        this.onJoinCode(to.code);
+        /* Back from the room's own pages is this page again, on the card the
+         * code was typed under. */
+        this.onJoinCode(to.code, () => this.trackDoor(game, { at: to.track, card }));
       }
       return;
     }

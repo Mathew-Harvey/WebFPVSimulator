@@ -151,6 +151,10 @@ export class DriftRoom extends DogfightRoom {
     const fresh = inRound && state.n !== was.n;
     if (fresh) {
       this.taking = false;
+      /* where takes are not alike, everybody here films the same one */
+      if (this.film && this.film.onTurn) {
+        this.film.turn(state.n);
+      }
     }
     const rowOf = new Map();
     for (const row of state.rows || []) {
@@ -349,7 +353,7 @@ export class DriftRoom extends DogfightRoom {
         bot: Boolean(this.isBot[i]),
         alive: true,
         reel: this.pops[i],
-        grade: gradeOf(this.pops[i], this.takeMs),
+        grade: gradeOf(this.pops[i], this.film ? this.film.takeMs : this.takeMs),
         pops: this.pops[i],
         popped: 0,
       });

@@ -47,7 +47,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { pointAt, legAt } from '../maps/downhill/course.js';
+import { pointAt, legAt, wheelGround } from '../maps/downhill/course.js';
 
 export const RIDE_STEP = 1 / 240;
 export const RIDE_MODES = ['assist', 'manual'];
@@ -219,6 +219,13 @@ const PUSH_TOP = 3.5;
  * ground since the last one is worth once more than it was, up to FLOW_MOST
  * times. It is points and never speed. */
 const FLOW_MS = 5000;
+/* FLAT OUT: this fast and off the brakes for this long is something done, or
+ * the straights of a real track, a quarter of a minute with nothing in them to
+ * jump, were time in which nobody could do anything. Points and no push: it
+ * is speed already. */
+const FLAT_V = 13;
+const FLAT_MS = 4000;
+const FLAT_PTS = 40;
 const FLOW_MOST = 5;
 /* A tight line: how far over to the inside a corner was ridden on the whole,
  * of the room there was, and the slowest it is one, m/s. */
@@ -227,37 +234,6 @@ const TIGHT_V = 5;
 const TAU = Math.PI * 2;
 /* How close to a wall the bars' ends let the wheels get. */
 const BAR_HALF = 0.42;
-
-/*
- * The course's ground as a wheel meets it: the surface, with every flight
- * of stairs smoothed into a ramp over the nosings, as a bike rolls them, and
- * eased off the last one onto the flat. The foot of a flight was a step down
- * of a hand once, taken in no time at all, and the bike dipped and the
- * rider's eyes jumped a metre with it.
- */
-const NOSE = 0.08;
-function wheelGround(course) {
-  const stairs = course.legs.filter((l) => l.f && l.f.kind === 'stairs').map((l) => {
-    const top = course.surf(l.s0);
-    const foot = course.surf(l.s1 - 1e-6);
-    const over = foot + NOSE - course.surf(l.s1 + 1e-6);
-    const fall = (top - foot) / (l.s1 - l.s0);
-    return { s0: l.s0, s1: l.s1, top, fall, over, run: (2 * over) / fall };
-  });
-  return (s) => {
-    for (const f of stairs) {
-      if (s > f.s0 && s < f.s1) {
-        const u = s - f.s0;
-        return f.top - f.fall * u + NOSE * (u < 1 ? u * u * (3 - 2 * u) : 1);
-      }
-      if (s >= f.s1 && s < f.s1 + f.run) {
-        const u = 1 - (s - f.s1) / f.run;
-        return course.surf(s) + f.over * u * u;
-      }
-    }
-    return course.surf(s);
-  };
-}
 
 /* An angle as the shortest way round, -PI to PI. */
 const wrap = (a) => a - Math.round(a / TAU) * TAU;
@@ -394,7 +370,10 @@ export class RideModel {
     const arc = this.arc * 0.94;
     const far = Math.min(WHIP_FAR, (w * arc) / Math.PI);
     this.out = w > 0.01 ? w / far : 3;
-    const back = arc - Math.PI / (2 * this.out);
+    /* never less than half of it: one held out by hand and not thrown had next
+     * to none left on a jump of half a second, and came home so hard that it
+     * went from one side to the other every few steps till the ground */
+    const back = Math.max(arc / 2, arc - Math.PI / (2 * this.out));
     this.home = Math.PI / (2 * back * (this.mode === 'assist' ? 1 : 1.35));
   }
 
@@ -551,6 +530,7 @@ export class RideModel {
     this.airMs = 0;
     this.lean = 0;
     this.tipped = 0;
+    this.tail = 0;
     this.whip = 0;
     this.whipV = 0;
     /* the turn there is in it, rad/s, and how quick a whip goes out and home */
@@ -585,6 +565,7 @@ export class RideModel {
     this.load = 0;
     this.drift = 0;
     this.driftMs = 0;
+    this.flatMs = 0;
     this.push = 0;
     this.corner = null;
     this.inside = 0;
@@ -674,6 +655,7 @@ export class RideModel {
     this.load = 0;
     this.push = 0;
     this.driftMs = 0;
+    this.flatMs = 0;
     this.flow = 1;
     this.flowMs = 0;
     this.corner = null;
@@ -691,6 +673,23 @@ export class RideModel {
     this.tricks.push({ name, pts: worth, flow: this.flow });
     this.style += worth;
     this.push = Math.min(PUSH_MOST, this.push + pts * PUSH_A_POINT);
+  }
+
+  /* Whether it is flat out, asked at every step. */
+  flatOut(ms, brake) {
+    if (this.v < FLAT_V || brake > 0.05 || this.wobble > 0 || this.down > 0) {
+      this.flatMs = 0;
+      return;
+    }
+    this.flatMs += ms;
+    if (this.flatMs >= FLAT_MS && !this.air) {
+      this.flatMs = 0;
+      const push = this.push;
+      this.paid('Flat out', FLAT_PTS);
+      this.push = push;
+      /* it keeps a chain going and is no link of one: a hand held still */
+      this.flowMs = this.flow > 1 ? FLOW_MS : 0;
+    }
   }
 
   /* One more in the chain, once for a landing whatever was in it. */
@@ -966,6 +965,7 @@ export class RideModel {
         }
         this.driftMs = 0;
       }
+      this.flatOut(h * 1000, brake);
       /* THE BARS: the curvature asked for, and what the tyres give of it */
       const v2 = Math.max(4, this.v * this.v);
       const here = open ? this.gripAt(this.s) : gripOf(leg, bend !== 0 ? Math.sign(bend) : 0);
@@ -1356,6 +1356,10 @@ export class RideModel {
       }
     }
     this.tipped += ((this.air ? 0 : this.bar * TIPPED * Math.min(1, this.v / 6)) - this.tipped) * Math.min(1, h * 14);
+    /* how far the tail is out in a slide, which swings over and does not jump:
+     * from one corner into the next it was on the other side in one step */
+    const out = this.air ? 0 : (this.slip * 0.35 + this.drift * 0.5) * Math.sign(this.drift > 0.1 ? this.bar : (this.lean || 1));
+    this.tail += (out - this.tail) * Math.min(1, h * 13);
     /* The frame's own angle, up and down. The wheels meet a landing at once
      * and the bike takes it over the length of its forks. */
     const tilt = this.air ? Math.atan2(this.vy, Math.max(1, this.v)) * 0.6 : Math.atan(this.slope);
@@ -1420,7 +1424,7 @@ export class RideModel {
     /* that much of it is the bike under a rider who goes straight on */
     out.lay = this.air ? -this.whip * 0.72 : 0;
     out.whip = this.whip;
-    out.yaw = -this.whip - this.psi - (this.slip * 0.35 + this.drift * 0.5) * Math.sign(this.drift > 0.1 ? this.bar : (this.lean || 1));
+    out.yaw = -this.whip - this.psi - this.tail;
     out.air = this.air ? 1 : 0;
     return out;
   }

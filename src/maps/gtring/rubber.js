@@ -26,7 +26,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { circuit, perRing } from './course.js';
+import { circuit, nearest, perRing } from './course.js';
+import { placesOf } from './filmed.js';
 import { rng } from '../northpole/frame.js';
 import { linesOf } from './sliders.js';
 
@@ -129,23 +130,69 @@ export const rubberOf = perRing((R) => {
     }
   }
   /* and what the pairs that go round to be filmed (./sliders.js) leave under
-   * their own back tyres. They run the same two lines every lap, so their
-   * marks are drawn here with the rest and cost a frame nothing */
-  const L = linesOf();
-  for (const across of L.across) {
-    for (let y = 0; y < H; y += 1) {
-      const s = y / per;
-      const slip = at(L.slide, s);
-      const much = Math.min(1, Math.max(0, (Math.abs(slip) - 0.14) / 0.42));
-      if (much === 0) {
-        continue;
+   * their own back tyres, every lap of theirs that there is: drawn here with
+   * the rest, it costs a frame nothing */
+  const tread = (y0, d0, y1, d1, k) => {
+    const n = Math.max(1, Math.abs(y1 - y0));
+    const step = y1 > y0 ? 1 : -1;
+    for (let q = 0; q < n; q += 1) {
+      touch(y0 + q * step, d0 + ((d1 - d0) * q) / n, 0.11 * wide, k, (d1 - d0) / n);
+    }
+  };
+  if (circuit().played) {
+    /* they go over a short lap again and again, and round a long one once */
+    const all = placesOf(circuit().played);
+    let gone = 0;
+    for (let i = 1; i < all[0][0].length; i += 1) {
+      gone += Math.sqrt((all[0][0][i] - all[0][0][i - 1]) ** 2 + (all[0][1][i] - all[0][1][i - 1]) ** 2);
+    }
+    const deep = gone < R.length * 1.5 ? 0.36 : 0.26;
+    for (const [x, z, hx, hz] of all) {
+      for (const side of [-0.785, 0.785]) {
+        const on = { s: 0, d: 0, at: -1 };
+        let y0 = null;
+        let d0 = 0;
+        for (let i = 0; i + 1 < x.length; i += 1) {
+          const vx = x[i + 1] - x[i];
+          const vz = z[i + 1] - z[i];
+          const v = Math.sqrt(vx * vx + vz * vz) || 1;
+          const slip = Math.abs(hx[i] * vz - hz[i] * vx) / v;
+          const much = v < 12 ? Math.min(1, Math.max(0, (slip - 0.14) / 0.42)) : 0;
+          const px = x[i] - 1.3 * hx[i] - side * hz[i];
+          const pz = z[i] - 1.3 * hz[i] + side * hx[i];
+          if (much === 0 || !(nearest(px, pz, on.at, on) || nearest(px, pz, -1, on))) {
+            y0 = null;
+            continue;
+          }
+          let y = Math.round(on.s * per);
+          if (y0 !== null) {
+            y += Math.round((y0 - y) / H) * H;
+            if (Math.abs(y - y0) < 12 * per) {
+              tread(y0, d0, y, on.d, (deep + 0.08 * Math.sin(on.s * 0.21) * Math.sin(on.s * 0.083)) * much);
+            }
+          }
+          y0 = y;
+          d0 = on.d;
+        }
       }
-      const d = at(across, s) + 1.3 * Math.sin(slip);
-      const cb = 0.785 * Math.cos(slip);
-      const k = (0.3 + 0.2 * Math.sin(s * 0.21) * Math.sin(s * 0.083)) * much;
-      const over = at(across, s) - at(across, s - 1 / per);
-      touch(y, d - cb, 0.11 * wide, k, over);
-      touch(y, d + cb, 0.11 * wide, k, over);
+    }
+  } else {
+    const L = linesOf();
+    for (const across of L.across) {
+      for (let y = 0; y < H; y += 1) {
+        const s = y / per;
+        const slip = at(L.slide, s);
+        const much = Math.min(1, Math.max(0, (Math.abs(slip) - 0.14) / 0.42));
+        if (much === 0) {
+          continue;
+        }
+        const d = at(across, s) + 1.3 * Math.sin(slip);
+        const cb = 0.785 * Math.cos(slip);
+        const k = (0.3 + 0.2 * Math.sin(s * 0.21) * Math.sin(s * 0.083)) * much;
+        const over = at(across, s) - at(across, s - 1 / per);
+        touch(y, d - cb, 0.11 * wide, k, over);
+        touch(y, d + cb, 0.11 * wide, k, over);
+      }
     }
   }
   /*

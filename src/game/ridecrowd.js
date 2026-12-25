@@ -63,25 +63,28 @@ const WALL = 45;
 const EVERY = 33;
 const SOUND = 343;
 
-let kept = null;
+const kept = new Map();
 
-/* The file, decoded once for the page's one clock. */
-function voices(ctx) {
-  if (!kept || kept.ctx !== ctx) {
-    const mine = { ctx, buf: null };
-    kept = mine;
-    mine.ready = fetch(FILE).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => ctx.decodeAudioData(b)).then((b) => {
-      mine.buf = b;
-      return b;
-    }).catch(() => {
-      /* asked for again by the next ride */
-      if (kept === mine) {
-        kept = null;
-      }
-      return null;
-    });
+/* One file of pieces, decoded once for the page's one clock: { buf, ready }.
+ * The bike's own are had by it too (./ridesound.js). */
+export function voices(ctx, file) {
+  const had = kept.get(file);
+  if (had && had.ctx === ctx) {
+    return had;
   }
-  return kept;
+  const mine = { ctx, buf: null };
+  kept.set(file, mine);
+  mine.ready = fetch(file).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => ctx.decodeAudioData(b)).then((b) => {
+    mine.buf = b;
+    return b;
+  }).catch(() => {
+    /* asked for again by the next ride */
+    if (kept.get(file) === mine) {
+      kept.delete(file);
+    }
+    return null;
+  });
+  return mine;
 }
 
 /* A number from a place, 0 to 1, a different one for each `k`. */
@@ -149,7 +152,10 @@ export class Trackside {
     this.shots = new Set();
     this.wait = 0;
     this.mood = 0;
-    this.v = voices(ctx);
+    /* how loud a horn or a roar is, and from how near a horn is let off, by
+     * what it is on a hillside */
+    this.horns = 1;
+    this.v = voices(ctx, FILE);
   }
 
   get ready() {
@@ -237,9 +243,11 @@ export class Trackside {
 
   /*
    * Once a frame. `ear` is { x, z, rx, rz }: where it is heard from and which
-   * way is right. `down` is a rider on the ground.
+   * way is right. `down` is a rider on the ground, and `thrill` how much there
+   * is to see, for a crowd that wants more than somebody going by
+   * (./drift/stands.js).
    */
-  frame(dtMs, ear, down) {
+  frame(dtMs, ear, down, thrill = 1) {
     if (!this.ready) {
       return;
     }
@@ -289,9 +297,11 @@ export class Trackside {
       L.was = L.d;
       L.close += ((Math.abs(by) < 40 ? by : 0) - L.close) * 0.3;
       /* they see the rider and go up at once, and take their time coming down */
-      const seen = down ? 0.12 : (L.close > 1.5 && L.d < 48 ? 1 : (L.d < 14 ? 0.8 : 0.3));
+      const seen = down ? 0.12 : (L.close > 1.5 && L.d < 48 ? 1 : (L.d < 14 ? 0.8 : 0.3)) * thrill;
       L.up += (Math.min(1, seen + this.mood) - L.up) * Math.min(1, dt * (seen > L.up ? 3.6 : 0.7));
-      const near = 1 / (1 + (L.d / 11) ** 2);
+      /* a crowd goes by: at nine metres it is half what it is at the tape, or
+       * one after another down a race track they are a din and nobody passes */
+      const near = 1 / (1 + (L.d / 9) ** 2);
       /* and nobody shouts on one breath */
       L.breath += dt;
       const swell = 0.8 + 0.2 * Math.sin(L.breath * 2.3 + g.at * 40) * Math.sin(L.breath * 0.9 + g.at * 17);
@@ -318,9 +328,9 @@ export class Trackside {
         S[4] = this.to(L.pan.pan, S[4], 0.8 * Math.max(-1, Math.min(1, side)), 0.06);
       }
       /* the horn is let off as the rider comes up to it, once */
-      if (g.horn && !L.blown && !down && L.close > 2 && L.d < 24 + 14 * g.at) {
+      if (g.horn && !L.blown && !down && thrill > 0.5 && L.close > 2 && L.d < (24 + 14 * g.at) * this.horns) {
         L.blown = 1;
-        this.shot(g.horn, HORN * (g.horn === 'horn' ? 1 : 0.85), 0.93 + 0.12 * g.ring, L.air);
+        this.shot(g.horn, HORN * this.horns * (g.horn === 'horn' ? 1 : 0.85), 0.93 + 0.12 * g.ring, L.air);
       }
     }
   }
@@ -340,7 +350,7 @@ export class Trackside {
     const level = Math.max(near, least) * (big ? 1 : 0.7);
     this.mood = Math.max(this.mood, big ? 1 : 0.6);
     if (level > 0.04) {
-      this.shot('roar', ROAR * level, big ? 1 : 1.06, near > least ? best.air : this.out);
+      this.shot('roar', ROAR * this.horns * level, big ? 1 : 1.06, near > least ? best.air : this.out);
     }
   }
 
@@ -356,7 +366,7 @@ export class Trackside {
 }
 
 /* The pieces beside the bike, which has tyres and wind of its own. */
-const CHEER = 1.9;
+const CHEER = 1.5;
 const BELLS = 2.1;
 const HORN = 1.5;
 const ROAR = 2.2;

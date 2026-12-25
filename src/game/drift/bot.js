@@ -497,6 +497,11 @@ export class DriftBot {
     this.input = {
       throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
     };
+    /* what a rival makes of the other car (./wits.js); the help has none */
+    this.wits = null;
+    this.mind = {
+      want: 0, pace: 0, gain: 0, d: 0, shy: 0, short: 0,
+    };
     this.on = { i: -1, s: 0, d: 0 };
     this.p = {};
     this.w = {};
@@ -531,6 +536,9 @@ export class DriftBot {
      * much further round than the plan has it */
     this.aside = 0;
     this.more = 0;
+    if (this.wits) {
+      this.wits.reset();
+    }
   }
 
   /* Which way the bend that is here, or about to be, goes: 0 on a straight. */
@@ -550,9 +558,10 @@ export class DriftBot {
 
   /*
    * The pedals for this step. `lead`, when it chases, is { x, z, vx, vz, s,
-   * d, slip } of the car ahead, s and d on this course.
+   * d, slip } of the car ahead, s and d on this course; `back`, for one with
+   * wits, is the same of the car behind.
    */
-  drive(dt, car, lead = null) {
+  drive(dt, car, lead = null, back = null) {
     const { C, plan, input, on } = this;
     const S = plan.skill;
     const H = this.hands;
@@ -578,7 +587,25 @@ export class DriftBot {
     let shy = 0;
     let d = plan.place[i0] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander + this.aside;
     /* how far too near the car ahead it is about to be, 0 to 1 */
-    if (lead) {
+    if (this.wits) {
+      const m = this.mind;
+      m.want = want;
+      m.pace = pace;
+      m.gain = gain;
+      m.d = d;
+      m.shy = 0;
+      m.short = -Math.min(0, (car.x - o.x) * o.hx + (car.z - o.z) * o.hz);
+      if (lead) {
+        this.chase = this.wits.chase(dt, car, on, lead, m, plan);
+      } else {
+        this.wits.front(dt, car, on, back, m, plan);
+      }
+      want = m.want;
+      pace = m.pace;
+      gain = m.gain;
+      d = m.d;
+      shy = m.shy;
+    } else if (lead) {
       /* the chase: the lead's own line a little inside it, its angle, and
        * its speed with what is left of the gap closed */
       let gap = lead.s - on.s;
@@ -737,6 +764,9 @@ export class DriftBot {
     input.throttle = this.hold ? 0 : gas;
     input.brake = this.hold ? 1 : brake;
 
+    if (this.wits) {
+      this.wits.hands(input, v);
+    }
     const p = o;
     /* against something, or facing the wrong way at a standstill */
     const facing = car.hx * p.hx + car.hz * p.hz;

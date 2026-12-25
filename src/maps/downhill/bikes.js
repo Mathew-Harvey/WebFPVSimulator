@@ -38,11 +38,13 @@
 import { GRASS_CODE } from './light.js';
 import * as THREE from 'three';
 import { legAt, pointAt, rampsOf } from './course.js';
-import { ROLL, WHO, hash01 } from './riders.js';
+import { WHO, hash01 } from './riders.js';
 import { Roost } from './roost.js';
 import { KEEPS, Shocks, beneath, primed } from './shocks.js';
 import { RiderKit, WHEEL_R, colourOf } from './rider.js';
-import { REST, jointNow, jointsNow, pose } from './rig.js';
+import { Afoot, GRIPS } from './afoot.js';
+import { UP_MS } from './filmed.js';
+import { AXLE_F, AXLE_R, REST, jointNow, jointsNow, pose } from './rig.js';
 import { BODY_N, Tumble } from './tumble.js';
 
 export { WHEEL_R };
@@ -51,7 +53,8 @@ export { WHEEL_R };
 const FLIP_AXIS = 0.85;
 const LAY_AXIS = 0.8;
 /* The head of a rider stood still. */
-pose(new Float32Array(1024), { ...REST }, 0, 0);
+const SCRATCH = new Float32Array(1024);
+pose(SCRATCH, { ...REST }, 0, 0);
 const HEAD_AT = jointNow('head');
 
 /* The pilot's own kits, [name, bike, jersey]: the first is in none of the
@@ -63,6 +66,7 @@ export const KITS = [
 export const kitColours = (k) => [colourOf(KITS[k][1]), colourOf(KITS[k][2])];
 const PLAYER_LIVERY = KITS[0].slice(1);
 
+const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const DUST_EVERY = 32;
 /*
  * WHAT COMES OFF THE BACK TYRE (./roost.js). How much each kind of ground has
@@ -106,7 +110,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     mesh.visible = false;
     group.add(mesh);
     return {
-      slot: b.slot, element: b.element, number: b.number, label: b.name, mesh, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, air: 0, wasAir: 0, steer: 0, roll: 0, head: [0, 0, 0], springs: new Shocks(), at: 0, went: 0, v: 0, vy: 0, ax: 0, bend: 0, py: 0, phx: 1, phz: 0,
+      slot: b.slot, element: b.element, number: b.number, label: b.name, mesh, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, air: 0, wasAir: 0, brake: 0, lean: 0, steer: 0, roll: 0, head: [0, 0, 0], springs: new Shocks(), at: 0, went: 0, v: 0, vy: 0, ax: 0, bend: 0, py: 0, phx: 1, phz: 0,
     };
   };
   const bikes = [...R.riders, { slot: -1, element: 'you', number: 0, name: 'You', livery: PLAYER_LIVERY }].map(build);
@@ -114,11 +118,13 @@ export function buildRiders(look, R, low = false, light = {}) {
   kit.within(bikes[own - 1].mesh);
 
   const town = R.course.id === 'dhsteps';
-  /* a hill's dust is its own earth's colour, and in the rain it is clods */
+  /* a hill's dust is its own earth's colour, and paler: it is as fine as flour
+   * and the light goes through it, and any darker it was smoke. In the rain it
+   * is clods */
   const pale = (hex, k) => new THREE.Color(hex).lerp(new THREE.Color(0xfff2dc), k).getHex();
   const soil = town ? 0xb9b0a6 : (earth ? new THREE.Color(earth.dirt).lerp(new THREE.Color(earth.loose), 0.3).getHex() : 0xb8956e);
   const dust = new Roost({
-    max: low ? 220 : 640, fill: pale(new THREE.Color(soil).multiplyScalar(0.8).getHex(), 0.08), shade: new THREE.Color(soil).multiplyScalar(0.52).getHex(), clod: new THREE.Color(soil).multiplyScalar(wet ? 0.5 : 0.62).getHex(), thick: low ? 0.6 : 0.72, fine: !low,
+    max: low ? 220 : 640, fill: pale(soil, 0.3), shade: pale(new THREE.Color(soil).multiplyScalar(0.7).getHex(), 0.12), clod: new THREE.Color(soil).multiplyScalar(wet ? 0.5 : 0.62).getHex(), thick: low ? 0.6 : 0.72, fine: !low,
   });
   group.add(dust.mesh);
 
@@ -199,8 +205,9 @@ export function buildRiders(look, R, low = false, light = {}) {
     const air = rd.air > 0;
     const rolled = rd.roll < 0 ? -rd.roll : rd.roll;
     const brake = rd.brake === undefined ? Math.max(0, Math.min(1, (-bike.ax - 1.5) / 6)) : rd.brake;
+    /* past a dozen metres a second the hill does it: level feet, and the hub */
     const ready = air || !(rd.s >= 0) ? -1 : primed(course.flights, rd.s, v);
-    const pedal = !air && ready < 0 && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal);
+    const pedal = !air && ready < 0 && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal && v < 13);
     OF.v = v;
     OF.vy = bike.vy;
     OF.ax = bike.ax;
@@ -262,7 +269,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     poseOn(bikes[k], x, z, hx, hz, rd, distance, steer);
   }
   function poseOn(bike, x, z, hx, hz, rd, distance, steer) {
-    if (rd.down > 0 && rd.fell && tumbled(bike, rd, distance)) {
+    if (rd.down > 0 && rd.fell && tumbled(bike, rd, distance, x, z, hx, hz)) {
       return;
     }
     bike.fell = null;
@@ -273,6 +280,8 @@ export function buildRiders(look, R, low = false, light = {}) {
     bike.hx = hx;
     bike.hz = hz;
     bike.air = rd.air;
+    bike.brake = rd.brake || 0;
+    bike.lean = rd.roll;
     const yaw = Math.atan2(-hz, hx) + rd.yaw;
     /* a flip turns about the middle of rider and bike, and the wheels with
      * it, not about where the tyres touch */
@@ -311,7 +320,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   let around = null;
   const JOINTS = new Float64Array(BODY_N * 3);
   const FELL = new THREE.Matrix4();
-  function tumbled(bike, rd, distance) {
+  function tumbled(bike, rd, distance, x, z, hx, hz) {
     const f = rd.fell;
     if (!floorAt || !f.at) {
       return false;
@@ -338,7 +347,8 @@ export function buildRiders(look, R, low = false, light = {}) {
     }
     const dt = Math.max(0, t - bike.fellAt);
     bike.fellAt = t;
-    T.to(t);
+    /* and no further than till they lie: from there they get up by themselves */
+    T.to(Math.min(t, f.ms / 1000));
     /* the springs go home, the wheels run down, the bars fall over */
     const p = bike.springs;
     const k = 1 - Math.exp(-dt * 9);
@@ -354,6 +364,9 @@ export function buildRiders(look, R, low = false, light = {}) {
     bike.went = distance;
     bike.at = performance.now();
     lain(bike, T.bike, T.joints, Math.min(1, t / 0.18));
+    if (rd.up > 0) {
+      stood(bike, x, z, hx, hz, rd);
+    }
     for (const h of T.hits) {
       bump(bike, h);
     }
@@ -361,7 +374,66 @@ export function buildRiders(look, R, low = false, light = {}) {
     T.hits.length = 0;
     return true;
   }
-  /* A bike and its rider where a fall has them. */
+  /* AND UP AGAIN (./afoot.js): on their feet, over to the bike, the bike up and
+   * on. It begins from how the fall left the two of them and ends as they sit
+   * where the run goes on from, which is what a recording has here. */
+  function stood(bike, x, z, hx, hz, rd) {
+    const T = bike.tumble;
+    const A = bike.afoot || (bike.afoot = new Afoot());
+    if (bike.risen !== rd.fell) {
+      bike.risen = rd.fell;
+      A.lain = new THREE.Vector3();
+      A.lainQ = new THREE.Quaternion();
+      FELL.fromArray(T.bike).decompose(A.lain, A.lainQ, POS);
+      for (let i = 0; i < JOINTS.length; i += 3) {
+        POS.fromArray(T.joints, i).applyMatrix4(FELL).toArray(JOINTS, i);
+      }
+      POS.set((AXLE_F[0] + AXLE_R[0]) / 2, WHEEL_R, 0).applyMatrix4(FELL);
+      A.begin(JOINTS, POS.x, POS.z, { x, z, hx, hz }, UP_MS / 1000, floorAt);
+      /* how they sit on it, in the bike's own frame */
+      const { steer, roll, springs: p } = bike;
+      const kept = KEEPS.map((n) => p[n]);
+      p.inside = false;
+      pose(SCRATCH, p, 0, roll);
+      jointsNow(JOINTS, FELL.identity().elements);
+      A.seat = Float64Array.from(JOINTS);
+      KEEPS.forEach((n, k) => {
+        p[n] = kept[k];
+      });
+      bike.steer = steer;
+      A.went = 0;
+      A.yaw = Math.atan2(-hz, hx);
+    }
+    const moved = (B) => {
+      const nose = floorAt(B.x + hx * 0.6, B.z + hz * 0.6);
+      const tail = floorAt(B.x - hx * 0.6, B.z - hz * 0.6);
+      E.set(0, A.yaw, Math.atan2(nose - tail, 1.2), 'YZX');
+      Q.setFromEuler(E);
+      POS.set(B.x, (nose + tail) / 2, B.z);
+      if (B.up < 1) {
+        Q.slerpQuaternions(A.lainQ, Q, B.up);
+        POS.lerpVectors(A.lain, POS, B.up);
+      }
+      BODY.compose(POS, Q, ONE);
+      bike.steer *= 1 - B.up;
+      bike.roll -= (B.gone - A.went) / WHEEL_R;
+      A.went = B.gone;
+    };
+    const grips = () => GRIPS.map((g) => POS.set(...g).applyMatrix4(BODY).toArray());
+    const sat = (out) => {
+      for (let i = 0; i < out.length; i += 3) {
+        POS.fromArray(A.seat, i).applyMatrix4(BODY).toArray(out, i);
+      }
+    };
+    const t = (rd.up * UP_MS) / 1000;
+    A.to(t, moved, grips, sat);
+    FELL.copy(BODY).invert();
+    for (let i = 0; i < JOINTS.length; i += 3) {
+      POS.fromArray(A.now, i).applyMatrix4(FELL).toArray(JOINTS, i);
+    }
+    lain(bike, BODY.elements, JOINTS, clamp((UP_MS / 1000 - t) / 0.2, 0, 1));
+  }
+
   function lain(bike, M, joints, u) {
     FELL.fromArray(M);
     bike.mesh.matrix.copy(FELL);
@@ -414,9 +486,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   for (const w of WHO) {
     kit.of(w.slice(1));
   }
-  let shift = 0;
-  function wearWho(bike, lap) {
-    const n = (R.who(bike.slot, lap) + shift) % WHO.length;
+  function wearWho(bike, n) {
     if (bike.who !== n) {
       bike.who = n;
       bike.label = WHO[n][0];
@@ -484,6 +554,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     }
   }
 
+  const at = { on: true, run: 0, t: 0 };
   function place(prev, curr, alpha, now, eye = null) {
     clock = now;
     if (filming) {
@@ -507,35 +578,17 @@ export function buildRiders(look, R, low = false, light = {}) {
         hide(k);
         continue;
       }
-      const dist = p.distance * b + q.distance * a;
-      const v = p.speed * b + q.speed * a;
-      R.rideAt(bike.slot, dist, v, (p.curvature || 0) * b + (q.curvature || 0) * a, ride);
-      ride.v = ride.still ? 0 : v;
+      /* the same run a step on, and drawn at the moment between: a bike's two
+       * places are not put together, its run is asked again */
+      at.run = q.run;
+      at.t = p.run === q.run ? p.t * b + q.t * a : q.t;
+      R.ride(at, ride);
       if (!ride.on || away) {
         hide(k);
         continue;
       }
-      wearWho(bike, ride.lap);
-      if (ride.still || ride.s < ROLL) {
-        /* on the line itself, off a stand (riders.js) */
-        ride.pedal = ride.still ? false : undefined;
-        poseBike(k, ride.x, ride.z, ride.hx, ride.hz, ride, ride.s, 0);
-        continue;
-      }
-      ride.pedal = undefined;
-      const x = p.x * b + q.x * a;
-      const z = p.z * b + q.z * a;
-      let hx = p.hx * b + q.hx * a;
-      let hz = p.hz * b + q.hz * a;
-      const hl = Math.sqrt(hx * hx + hz * hz);
-      if (hl > 1e-9) {
-        hx /= hl;
-        hz /= hl;
-      } else {
-        hx = q.hx;
-        hz = q.hz;
-      }
-      poseBike(k, x, z, hx, hz, ride, dist, ride.steer);
+      wearWho(bike, ride.who);
+      poseBike(k, ride.x, ride.z, ride.hx, ride.hz, ride, ride.s, ride.steer);
     }
     dust.draw(now, bikes[threw]);
   }
@@ -619,12 +672,19 @@ export function buildRiders(look, R, low = false, light = {}) {
     if (wet) {
       return;
     }
-    /* THE DUST */
-    const n = landed ? (low ? 3 : 6) : 1;
+    /* THE DUST. Stone has none of its own: what a tyre has carried onto it
+     * comes off where it lands or digs, thin and soon gone. It was a brown
+     * cloud all the way over a slab, and in the shade that looked like the
+     * smoke of an engine. */
+    const stone = loose < 0.25;
+    if (stone && !landed && (dig < 0.45 || h() < 0.6)) {
+      return;
+    }
+    const n = landed ? (low || stone ? 3 : 6) : 1;
     for (let i = 0; i < n; i += 1) {
       const wide = landed ? (i - (n - 1) / 2) * 1.5 + (h() - 0.5) : (h() - 0.5) * 0.9 + side * dig * 2.4;
       const on = v * (0.2 + 0.15 * h());
-      const much = (0.35 + 0.65 * work) * (0.35 + 0.65 * loose);
+      const much = (0.35 + 0.65 * work) * (stone ? 0.2 : 0.35 + 0.65 * loose);
       dust.put(t, x + (h() - 0.5) * 0.1, y - 0.04, z + (h() - 0.5) * 0.1, bike.hx * on - bike.hz * wide, up * 0.18 + 0.25 + 0.5 * h(), bike.hz * on + bike.hx * wide, (0.7 + 1.1 * h()) * (0.6 + 0.6 * much), 0.1 + 0.16 * much, 1.8 + 3 * much + (landed ? 1.2 : 0), h() * 6.28, 0.42 * (1 - Math.min(1, much * (landed ? 1.6 : 1.15))));
     }
   }
@@ -669,8 +729,8 @@ export function buildRiders(look, R, low = false, light = {}) {
       if (!pose || !pose.on || !(pose.speed > 3)) {
         continue;
       }
-      R.rideOf(bike.slot, pose, ride);
-      if (!ride.on || ride.still) {
+      R.ride(pose, ride);
+      if (!ride.on || ride.still || ride.down > 0 || ride.up > 0) {
         continue;
       }
       const landed = bike.wasAir > 0 && ride.air === 0;
@@ -845,7 +905,9 @@ export function buildRiders(look, R, low = false, light = {}) {
   const LAID = new Float64Array(BODY_N * 3);
   let filming = false;
   let dustAt = -1;
-  const near = { d: 0, v: 0, air: false };
+  const near = {
+    k: -1, d: 0, v: 0, air: false,
+  };
   function filmSave(out, at) {
     const f = at + FELL_AT;
     const k0 = bikes.findIndex((b, k) => k < FILM_MOST && b.on && b.fell);
@@ -886,6 +948,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     const puff = Math.floor(t / DUST_EVERY);
     const puffs = puff !== dustAt && dustAt >= 0;
     dustAt = puff;
+    near.k = -1;
     near.d = 99;
     near.v = 0;
     near.air = false;
@@ -942,6 +1005,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       const ez = bike.z - eye[2];
       const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
       if (d < near.d) {
+        near.k = k;
         near.d = d;
         near.v = v;
         near.air = bike.air > 0;
@@ -1012,10 +1076,9 @@ export function buildRiders(look, R, low = false, light = {}) {
     inside,
     playerBike: own - 1,
     friendOut,
-    /* the next take is somebody else's: who, by the take */
-    turn(n) {
-      shift = n;
-    },
+    /* what a bike's springs and cranks are at, for what it sounds of */
+    springsOf: (k) => bikes[k].springs,
+    under: (k) => kindUnder(bikes[k]),
     solo(k) {
       soloK = k;
     },

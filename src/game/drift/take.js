@@ -42,6 +42,12 @@ const FRIEND_MIN = 1200;
 const FRIEND_MAX = 6000;
 const CORNER = ['stand', 'nose', 'stand', 'door', 'stand', 'high'];
 const ROAD = ['low', 'high', 'nose', 'chase'];
+/* WHAT THE RESULTS OPEN ON: the finest slide of the run, this long, this much
+ * slowed, and this much of what came before it driven unseen, so that its
+ * smoke is there when it is. */
+const FINE_MS = 2500;
+const FINE_RATE = 0.4;
+const FINE_LEAD = 1500;
 const VIEWS = ['The edit', 'Chase cam', 'In car'];
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -137,9 +143,283 @@ export class Take {
       t: 0, t0, end: this.t[this.n - 1] - t0, i: 0, shot: null, view: 0, rate: 1,
     };
     this.plan();
-    this.cut();
     this.D.crashes.mend();
+    this.edit.fine = this.finest();
+    this.top();
+  }
+
+  /* From the beginning: of the finest slide, behind the results, and then of
+   * all of it. */
+  top() {
+    const e = this.edit;
+    e.fined = !e.fine;
+    this.seek(e.fine ? e.fine.t0 : 0);
+    if (!e.fine) {
+      return;
+    }
+    /* the smoke of the second and a half before, made and not looked at */
+    const { D } = this;
+    for (let i = e.fine.lead; i < e.i; i += 1) {
+      const s = Math.min(0.05, (this.t[i + 1] - this.t[i]) / 1000);
+      D.fx.from(0, this.me[i], D.drawn.me.body, s, D.dye);
+      if (this.them.length) {
+        D.fx.from(1, this.them[i], D.drawn.them.body, s);
+      }
+      D.clock += s * 1000;
+      D.fx.frame(D.clock);
+    }
+  }
+
+  seek(t) {
+    const e = this.edit;
+    e.t = t;
+    e.i = 0;
+    while (e.i + 1 < this.n && this.t[e.i + 1] <= e.t0 + t) {
+      e.i += 1;
+    }
+    e.shot = null;
+    this.cut();
     this.D.fx.clear();
+  }
+
+  /* The slide to look at again: how far round, how fast, and in a battle how
+   * near to the other, over as long as it is shown. Null where there was
+   * nothing to call one. */
+  finest() {
+    const worth = this.me.map((p, i) => {
+      const slip = Math.abs(p[P.slip]);
+      if (slip < 0.25 || slip > 1.25 || p[P.speed] < 6) {
+        return 0;
+      }
+      const q = this.them[i];
+      const near = q ? clamp(1.6 - Math.hypot(q[0] - p[0], q[2] - p[2]) / 16, 0.6, 1.4) : 1;
+      return Math.min(0.9, slip) * (0.5 + Math.min(1, p[P.speed] / 24)) * near;
+    });
+    const T = this.t;
+    let most = 0;
+    let at0 = -1;
+    let at1 = -1;
+    let sum = 0;
+    let j = 0;
+    for (let i = 0; i < this.n; i += 1) {
+      while (j < this.n && T[j] - T[i] < FINE_MS) {
+        sum += worth[j];
+        j += 1;
+      }
+      if (j >= this.n) {
+        break;
+      }
+      if (sum / (j - i) > most) {
+        most = sum / (j - i);
+        at0 = i;
+        at1 = j;
+      }
+      sum -= worth[i];
+    }
+    if (most < 0.2) {
+      return null;
+    }
+    let lead = at0;
+    while (lead > 0 && T[at0] - T[lead] < FINE_LEAD) {
+      lead -= 1;
+    }
+    const S = { kind: 'round', i0: at0, i1: at1 };
+    if (this.crowded(S)) {
+      S.kind = 'high';
+      S.ahead = true;
+    }
+    return { t0: T[at0] - T[0], t1: T[at1] - T[0], lead, shot: S };
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Its page (../../ui/runpage.js)                                     */
+  /* ---------------------------------------------------------------- */
+
+  /* Three looks worth a picture: the finest there is, and the two best that
+   * are not of the same slide; in a battle the last is of the two cars at
+   * their nearest. */
+  looks() {
+    const T = this.t;
+    const good = this.me.map((p) => {
+      const slip = Math.abs(p[P.slip]);
+      return p[P.speed] < 5 ? 0 : Math.min(0.95, slip) * (0.5 + Math.min(1, p[P.speed] / 24)) * (0.6 + 0.4 * Math.max(p[P.smokeL], p[P.smokeR]));
+    });
+    const f = this.edit && this.edit.fine;
+    const got = [];
+    const best = (worth, from = 0, to = this.n) => {
+      let k = -1;
+      for (let i = from; i < to; i += 1) {
+        if ((k < 0 || worth[i] > worth[k]) && got.every((g) => Math.abs(T[g] - T[i]) > 3500)) {
+          k = i;
+        }
+      }
+      if (k >= 0) {
+        got.push(k);
+      }
+      return k;
+    };
+    const a = f ? best(good, f.shot.i0, f.shot.i1) : best(good);
+    let c = -1;
+    if (this.them.length) {
+      c = best(good.map((g, i) => (g > 0.15 ? 1 / (4 + Math.hypot(this.them[i][0] - this.me[i][0], this.them[i][2] - this.me[i][2])) : 0)));
+    }
+    const b = best(good);
+    if (!this.them.length) {
+      c = best(good);
+    }
+    return [a, b < 0 ? a : b, c < 0 ? a : c];
+  }
+
+  /* how far round the first of them is, degrees */
+  most() {
+    if (!this.edit) {
+      return 0;
+    }
+    this.stills = this.looks();
+    return Math.round(Math.abs(this.me[this.stills[0]][P.slip]) * 57.3);
+  }
+
+  /* One of them, `k`, as a canvas: the cars put there, a second and a half of
+   * their smoke made unseen, a lens for it, and the frame that is drawn next. */
+  still(k) {
+    if (!this.edit) {
+      return Promise.resolve(null);
+    }
+    if (!this.stills) {
+      this.stills = this.looks();
+    }
+    return new Promise((done) => {
+      this.snap = { k, i: this.stills[k], done };
+    });
+  }
+
+  snapped() {
+    const { snap, D } = this;
+    this.snap = null;
+    const { i, k } = snap;
+    let from = i;
+    while (from > 0 && this.t[i] - this.t[from] < FINE_LEAD) {
+      from -= 1;
+    }
+    const e = this.edit;
+    this.seek(this.t[i] - e.t0);
+    for (let q = from; q < i; q += 1) {
+      const s = Math.min(0.05, (this.t[q + 1] - this.t[q]) / 1000);
+      D.fx.from(0, this.me[q], D.drawn.me.body, s, D.dye);
+      if (this.them.length) {
+        D.fx.from(1, this.them[q], D.drawn.them.body, s);
+      }
+      D.clock += s * 1000;
+      D.fx.frame(D.clock);
+    }
+    const p = this.me[i];
+    D.drawn.me.put(p, D.sway);
+    if (this.them.length) {
+      D.drawn.them.put(this.them[i], D.sway);
+    }
+    this.friends(i, i, 0, 0);
+    D.posts.frame(0);
+    D.crashes.play(this.t[i]);
+    D.tell(p);
+    D.inside(false, p, 0);
+    const mark = this.frameOf(k, p, this.them[i]);
+    if (k === 2) {
+      this.thin(p);
+    }
+    /* a post at the side of the bend is as wide as the car from here */
+    const { mesh } = D.posts;
+    const was = mesh.visible;
+    mesh.visible = false;
+    D.fx.frame(D.clock);
+    /* it is drawn when this frame's work is done, and still there after it */
+    queueMicrotask(() => {
+      mesh.visible = was;
+      const from2 = D.env.canvas;
+      const c = document.createElement('canvas');
+      /* (as much of it as a panel can show, or a wide screen's is mostly not) */
+      const h = from2.height;
+      const w = Math.min(from2.width, Math.round(h * 2));
+      const u = Math.min(1, 1300 / w);
+      c.width = Math.round(w * u);
+      c.height = Math.round(h * u);
+      c.getContext('2d').drawImage(from2, (from2.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+      if (mark) {
+        /* where the other car is in it, 0 to 1 across and down */
+        c.mark = [0.5 + (mark[0] * from2.height) / w, 0.5 + mark[1]];
+      }
+      snap.done(c);
+    });
+  }
+
+  /* The lens of a panel: near and low before the car, at the back wheel that
+   * is doing the work, and from over the road. */
+  frameOf(k, p, q) {
+    const { cams, dh } = this.D;
+    const { cam } = cams;
+    const go = p[P.speed] > 3 ? Math.atan2(p[P.vz], p[P.vx]) : Math.atan2(p[P.hz], p[P.hx]);
+    const out = p[P.slip] < 0 ? 1 : -1;
+    const hx = p[P.hx];
+    const hz = p[P.hz];
+    const at = [p[0], p[1] + 0.55, p[2]];
+    let tries;
+    let fov = 40;
+    if (k === 1) {
+      /* the wheel on the side it is going to */
+      const s = -out;
+      at[0] += -hx * 0.95 - hz * s * 0.6;
+      at[1] = p[1] + 0.42;
+      at[2] += -hz * 0.95 + hx * s * 0.6;
+      const h = Math.atan2(hz, hx);
+      tries = [[0.95, 3], [1.3, 3], [0.6, 3.4], [-0.95, 3]].map(([a, r]) => [h + s * a, r, 0.12]);
+      fov = 44;
+    } else if (k === 2) {
+      if (q && Math.hypot(q[0] - p[0], q[2] - p[2]) < 14) {
+        at[0] = (p[0] + q[0]) / 2;
+        at[2] = (p[2] + q[2]) / 2;
+        const r = 6.5 + 0.7 * Math.hypot(q[0] - p[0], q[2] - p[2]);
+        const h = 2 + 0.12 * r;
+        tries = [[go + out * 0.55, r, 2], [go - out * 0.55, r, 2], [go, r, 2.4], [go + out * 0.55, r, h + 2], [go - out * 0.55, r, h + 2], [go + Math.PI, r, h + 1]];
+      } else {
+        tries = [[go + Math.PI + out * 0.9, 7, 5.4], [go + Math.PI - out * 0.9, 7, 5.4], [go, 7, 5.4]];
+      }
+      fov = 44;
+    } else {
+      tries = [[go + out * 0.5, 5.4, 0.25], [go + out * 0.95, 5.2, 0.35], [go - out * 0.5, 5.4, 0.35], [go + out * 0.3, 5.6, 1.6]];
+    }
+    /* a phone held upright has the height and not the width: a panel is as wide
+     * all the same, and is cut from the middle of it */
+    const shape = this.D.env.canvas.width / this.D.env.canvas.height;
+    const wide = [1.9, 1.15, 1.6][k];
+    if (shape < wide) {
+      fov = Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
+    }
+    let eye = null;
+    for (const [a, r, y] of tries) {
+      const to = [at[0] + Math.cos(a) * r, at[1] + y, at[2] + Math.sin(a) * r];
+      eye = eye || to;
+      /* (low on the doors: a rail lets a roof be seen over it) */
+      const both = k === 2 && q && tries.length > 3 ? [p, q] : [null];
+      if (both.every((c) => dh.clear(c ? [c[0], c[1] + 0.45, c[2]] : [at[0], at[1] + 0.6, at[2]], to))) {
+        eye = to;
+        break;
+      }
+    }
+    [cam[0], cam[1], cam[2]] = eye;
+    [cam[3], cam[4], cam[5]] = at;
+    cams.useQuat = false;
+    cams.roll = k === 2 ? 0 : 0.07 * out;
+    cams.fov = fov;
+    if (k !== 2 || !q) {
+      return null;
+    }
+    /* the other car's place in the picture, by the height of it */
+    const f = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]];
+    const l = Math.hypot(...f);
+    const [fx, fy, fz] = f.map((v) => v / l);
+    const n = Math.hypot(fx, fz) || 1;
+    const d = [q[0] - eye[0], q[1] + 1 - eye[1], q[2] - eye[2]];
+    const deep = (d[0] * fx + d[1] * fy + d[2] * fz) * 2 * Math.tan((fov * Math.PI) / 360);
+    return deep > 0.5 ? [(-d[0] * fz + d[2] * fx) / n / deep, -(-d[0] * fx * fy / n + d[1] * n - d[2] * fz * fy / n) / deep] : null;
   }
 
   cut() {
@@ -272,8 +552,8 @@ export class Take {
       if (S.at) {
         [x, , z] = S.at;
       } else {
-        const a = go + (S.kind === 'nose' ? 0 : (S.kind === 'door' ? (p[P.slip] < 0 ? 1.15 : -1.15) : Math.PI));
-        const r = S.kind === 'nose' ? 6.2 : 5.4;
+        const a = go + (S.kind === 'nose' ? 0 : (S.kind === 'door' || S.kind === 'round' ? (p[P.slip] < 0 ? 1.15 : -1.15) : Math.PI));
+        const r = S.kind === 'nose' || S.kind === 'round' ? 6.2 : 5.4;
         x += Math.cos(a) * r;
         z += Math.sin(a) * r;
       }
@@ -365,7 +645,15 @@ export class Take {
       D.show(dtMs / 1000, true);
       return;
     }
-    const dt = dtMs * e.rate;
+    if (this.paged) {
+      /* its page is over everything: the film stands but for its pictures */
+      if (this.snap) {
+        this.snapped();
+      }
+      return;
+    }
+    const fine = !this.screen && !e.fined;
+    const dt = dtMs * e.rate * (fine ? FINE_RATE : 1);
     e.t = Math.min(e.end + (this.screen ? 0 : 900), e.t + dt);
     const now = e.t0 + e.t;
     while (e.i + 1 < this.n && this.t[e.i + 1] <= now) {
@@ -380,7 +668,7 @@ export class Take {
     D.drawn.me.put(p, D.sway);
     const s = dt / 1000;
     if (s > 0) {
-      D.fx.from(0, p, D.drawn.me.body, s);
+      D.fx.from(0, p, D.drawn.me.body, s, D.dye);
     }
     if (this.them.length) {
       const a = this.them[i];
@@ -409,14 +697,13 @@ export class Take {
       }
     } else {
       if (D.hud) {
-        D.hud.text('credit', D.hud.credit, by.startsWith('Filmed by') ? by : '');
+        D.hud.text('credit', D.hud.credit, fine ? 'Best slide' : (by.startsWith('Filmed by') ? by : ''));
       }
-      if (e.t >= e.end + 900) {
-        e.t = 0;
-        e.i = 0;
-        e.shot = null;
-        this.cut();
-        D.fx.clear();
+      if (fine && e.t >= e.fine.t1) {
+        e.fined = true;
+        this.seek(0);
+      } else if (e.t >= e.end + 900) {
+        this.top();
       }
     }
   }
@@ -435,7 +722,7 @@ export class Take {
       cams.drive('seat', p, dt);
       return VIEWS[2];
     }
-    const S = this.shots.find((q) => i >= q.i0 && i < q.i1) || this.shots[this.shots.length - 1];
+    const S = !this.screen && !e.fined ? e.fine.shot : this.shots.find((q) => i >= q.i0 && i < q.i1) || this.shots[this.shots.length - 1];
     if (e.shot !== S) {
       e.shot = S;
       this.cut();
@@ -489,6 +776,13 @@ export class Take {
       r = 5.2;
       y = 1.15;
       fov = 52;
+    } else if (kind === 'round') {
+      /* from in front of it to beside its door, near the road */
+      const w = clamp((this.edit.t - this.edit.fine.t0) / FINE_MS, 0, 1);
+      a = go + out * (0.3 + 1.15 * w);
+      r = 7 - 1.2 * w;
+      y = 0.6 + 0.35 * w;
+      fov = 46;
     } else if (kind === 'high') {
       a = go + Math.PI + out * 0.5;
       r = 7.5;
@@ -549,9 +843,39 @@ export class Take {
     H.loose = 0;
     H.scrape = 0;
     H.pop = false;
-    H.crowd = 0.25;
+    const still = !this.screen || this.edit.rate === 0;
+    this.D.stands.frame(dtMs, this.D.cam, null, this.D.dh.self.show, false, still);
+    H.crowd = this.D.stands.ready ? 0 : 0.25;
     H.inside = this.edit && this.edit.view === 2 ? 1 : 0;
-    sound.frame(dtMs, H, !this.screen || this.edit.rate === 0);
+    sound.frame(dtMs, H, still);
+  }
+
+  /* The run as a page of manga, over the results. */
+  page(words, file, back) {
+    if (this.paged || this.screen || !this.edit) {
+      return;
+    }
+    const { D } = this;
+    this.paged = true;
+    const over = () => {
+      this.paged = null;
+      this.snap = null;
+      if (this.edit) {
+        this.top();
+      }
+      back();
+    };
+    import('../../ui/runpage.js').then((m) => {
+      if (this.paged !== true) {
+        return;
+      }
+      this.paged = m.openPage(D.env.root || D.root, {
+        take: (k) => this.still(k), words, file, back: over,
+      });
+    }).catch((e) => {
+      console.warn('drift: the page did not load', e);
+      over();
+    });
   }
 
   /* On its own screen, from the top. */
@@ -567,13 +891,7 @@ export class Take {
     if (!e) {
       return;
     }
-    const seek = (t) => {
-      e.t = t;
-      e.i = 0;
-      e.shot = null;
-      this.cut();
-      D.fx.clear();
-    };
+    const seek = (t) => this.seek(t);
     seek(0);
     e.view = 0;
     e.rate = 1;
@@ -638,6 +956,9 @@ export class Take {
   }
 
   dispose() {
+    if (this.paged && this.paged.close) {
+      this.paged.close();
+    }
     this.close();
     this.D.dh.guests.hold(false);
   }

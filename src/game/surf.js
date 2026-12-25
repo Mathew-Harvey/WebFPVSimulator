@@ -1489,6 +1489,9 @@ export class Surf {
     const spots = this.shared || !this.env.toTrack ? [] : tracksOf('surf');
     const spot = spots.find((t) => t.id === this.spot);
     const shut = Boolean(spot) && locked('surf', spot.id);
+    /* The arrows turn through the spots this copy may surf, as the track row
+     * of every other game here does; the rest are on the page behind it. */
+    const mine = spots.filter((t) => !locked('surf', t.id)).map((t) => t.id);
     return {
       tag: spot ? spot.name : this.course.name,
       title: 'Set up',
@@ -1501,9 +1504,9 @@ export class Surf {
           name: 'Track',
           value: spot.name,
           small: shut ? 'On Steam' : spot.facts[0],
-          turn: (d) => {
-            this.spot = round(spots.map((t) => t.id), this.spot, d);
-          },
+          turn: mine.some((t) => t !== this.spot) ? (d) => {
+            this.spot = round(mine, this.spot, d);
+          } : null,
           /* and all of them to look at, with their pictures */
           open: this.env.pickTrack ? () => this.env.pickTrack('surf', { at: this.spot, sheet: this.setup }).then((to) => {
             if (to && this.setup) {

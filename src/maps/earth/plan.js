@@ -722,6 +722,13 @@ export function layout(place, looks, only = null) {
     } else {
       roof(S, I, b, R, H);
     }
+    if (R.stack) {
+      const [x, z] = [cx, cz];
+      const { h, r, m } = R.stack;
+      I.cyl(m, [x, 0, z], [x, h * 0.84, z], r * 1.2, 12, r * 0.84);
+      I.cyl('ewSignRed', [x, h * 0.84, z], [x, h, z], r * 0.84, 12, r * 0.8);
+      I.hidden(x - r * 0.8, H - 1, z - r * 0.8, x + r * 0.8, h, z + r * 0.8, 'wall', 'chimney');
+    }
     if (R.drum) {
       const c = b.p[R.drum.corner];
       const x = c[0] + R.drum.r * 0.95;

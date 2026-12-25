@@ -33,7 +33,7 @@ import { make } from './make.js';
 import { landOf } from './climate.js';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
-const LAYERS = ['building', 'transportation', 'water', 'waterway', 'landcover', 'landuse', 'park'];
+const LAYERS = ['building', 'transportation', 'water', 'waterway', 'landcover', 'landuse', 'park', 'aeroway'];
 /* What is this far behind is forgotten. */
 const KEEP = 6000;
 

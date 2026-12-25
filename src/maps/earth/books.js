@@ -274,6 +274,30 @@ const BOOKS = {
   },
 };
 
+/* WORKS: tanks in white steel, and iron halls with doors a truck fits. */
+function works(b, area, r) {
+  if (b.work === 'tank') {
+    const tall = b.h || Math.min(18, 5 + Math.sqrt(area) * 0.35);
+    const k = Math.max(1, Math.round(tall / 3));
+    return { work: true, wall: pick(['ewWhite', 'ewWhite', 'ewIvory', 'ewMint'], r(2)), trim: 'ewIvory', frame: 'ewGrey', roof: 'flat', deck: 'ewIvory', floors: stack(k, { h: tall / k, rep: [blank(4)], course: 0.1 }, () => ({ h: tall / k, rep: [blank(4)], course: 0.1 })), cornice: false, parapet: null };
+  }
+  const tall = b.h || Math.min(16, 5 + Math.sqrt(area) * 0.1 + r(1) * 2);
+  const wall = pick(['ewIronRoof', 'ewGrey', 'ewIvory', 'ewWhite', 'ewBlue', 'ewCream', 'ewMint', 'ewStone', 'ewSlate'], r(2));
+  const low = Math.min(tall, 6);
+  const more = Math.max(0, Math.round((tall - low) / 6));
+  const slab = r(5) < 0.3 ? pick(['ewSignBlue', 'ewSignRed', 'ewSignGreen', 'ewYellow'], r(6)) : null;
+  return {
+    work: true, wall, trim: 'ewWhite', frame: 'ewDark', roof: area < 9000 ? 'hip' : 'flat', gabled: true, pitch: 0.2, eaves: 0.2, cover: pick(['ewIronRoof', 'ewIronRoof', 'ewGreenRoof', 'ewWhite', 'ewSlate', 'ewRedRoof'], r(3)), deck: 'ewIronRoof',
+    floors: [
+      { h: low, rep: [blank(3), door(4, Math.min(4.4, low - 0.8), { bay: 6, dress: false, door: pick(['ewSlate', 'ewSignBlue', 'ewGreen', 'ewGrey'], r(4)) }), blank(4), door(1, 2.1, { bay: 2, dress: false, door: 'ewDark' })], course: 0 },
+      ...Array.from({ length: more }, (_, i) => ({ h: (tall - low) / more, wall: i === more - 1 ? slab : null, rep: i % 2 ? [blank(5)] : [sash(4, 1.1, 1.6, { bay: 5.4, dress: false, panes: 4 })], course: 0.12 })),
+    ],
+    cornice: false, parapet: area < 9000 ? null : { h: 0.9, face: wall },
+    /* now and then a works has its chimney, seen for miles */
+    stack: area > 500 && r(8) < 0.1 ? { h: tall + 18 + r(9) * 34, r: 1.5 + r(10), m: pick(['ewIvory', 'ewGrey', 'ewClay'], r(11)) } : null,
+  };
+}
+
 const DIM = ['ewStone', 'ewBuff', 'ewIvory', 'ewGrey', 'ewClay', 'ewWhite'];
 const WALLS = {
   japan: Object.assign(['ewWhite', 'ewGrey', 'ewIvory', 'ewStone', 'ewClay', 'ewBlue', 'ewBuff'], { glass: 0.2, signs: true }),
@@ -314,7 +338,7 @@ export function bookFor(place) {
     const b = full.low ? { ...full, h: full.h - full.low } : full;
     const r = (k) => seeded(b.id, k);
     const tall = b.h > (region === 'japan' || region === 'china' ? 34 : 26);
-    const R = tall ? tower(b, r, WALLS[region] || DIM) : BOOKS[region](b, area, r, place.at);
+    const R = full.work ? works(b, area, r) : tall ? tower(b, r, WALLS[region] || DIM) : BOOKS[region](b, area, r, place.at);
     if (b.low) {
       R.floors = R.floors.map(() => R.floors[Math.min(1, R.floors.length - 1)]).map((f) => ({ ...f, wall: null, rep: f.rep.filter((x) => !(x.holes ?? [])[0]?.door) }));
       Object.assign(R, { porch: null, awning: null, sign: null, boards: null });
@@ -325,7 +349,7 @@ export function bookFor(place) {
     }
     /* as tall as it is said to be */
     const sum = R.floors.reduce((t, f) => t + f.h, 0);
-    if (b.h > 2 && !tall) {
+    if (b.h > 2 && !tall && !R.work) {
       const k = Math.max(0.72, Math.min(1.5, b.h / sum));
       R.floors = R.floors.map((f) => ({ ...f, h: f.h * k }));
     }

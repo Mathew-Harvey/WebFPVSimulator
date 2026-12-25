@@ -94,6 +94,10 @@ export function westEnd(b, area) {
 
 /* The side and the back of anything: its own walls, plain windows. */
 export function plain(R, live = false) {
+  if (R.work) {
+    /* a tank or a hall is the same all round, less the big doors */
+    return { ...R, floors: R.floors.map((f) => ({ ...f, rep: [...f.rep.filter((x) => !(x.holes ?? [])[0]?.door), blank(4)] })) };
+  }
   if (live) {
     /* the same storeys, without the shop, the porch and the signs */
     const tall = R.plain === false;

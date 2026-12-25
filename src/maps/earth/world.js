@@ -34,6 +34,7 @@ import { settle } from './yards.js';
 import { regionOf } from './books.js';
 import { climateOf } from './climate.js';
 import { seeded } from './styles.js';
+import { marksOf, onSpan } from './landmarks.js';
 
 const RAD = Math.PI / 180;
 /* A leaf of the world: the smallest square, and how many times it doubles. */
@@ -82,6 +83,13 @@ export function clipTo(ring, b) {
   return p;
 }
 
+/* The dry land that lies far under the sea: the Caspian's shore, the Dead
+ * Sea's, Death Valley, the Salton Sea, Turpan, the Danakil, Qattara, Lake
+ * Eyre and Patagonia's. Anywhere else what a survey says is under nought is
+ * the bed of the sea, and a pilot flies over the top of that. */
+const DEEP = [[36, 48.5, 46, 55], [29.5, 33.5, 35, 36], [35.5, 37, -117.5, -116], [32.5, 34, -116.6, -115], [42, 43.5, 88, 91], [11, 15, 39.8, 42.5], [28, 31, 25, 30], [-29.7, -27, 136, 138.5], [-50, -48.5, -69, -67.5]];
+export const isDeep = ([lat, lon]) => DEEP.some(([a, b, c, d]) => lat > a && lat < b && lon > c && lon < d);
+
 const GREEN = { wood: 'wood', grass: 'grass', farmland: 'farm', sand: 'sand', wetland: 'grass', ice: 'ice', rock: 'rock' };
 const STREAM = { river: 16, canal: 9, stream: 3 };
 
@@ -129,6 +137,14 @@ export class World {
     return [Math.atan(Math.sinh(Math.PI * (1 - 2 * v))) / RAD, ((((lon + 180) % 360) + 360) % 360) - 180];
   }
 
+  /* The other way about: a place on Earth as a point of the plan. */
+  plan(lat, lon) {
+    let x = ((lon + 180) / 360) * this.n - this.X;
+    x -= Math.round(x / this.n) * this.n;
+    const y = ((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * this.n;
+    return this.site(x * this.m, (this.Y - y) * this.m);
+  }
+
   /* The tile a point is in, by number, not yet wrapped round the Earth. */
   tileAt(x, y) {
     const [e, n] = this.east(x, y);
@@ -172,7 +188,8 @@ export class World {
   give(i, j, layers) {
     const site = (p) => p.map(([e, n]) => this.site(e, n));
     const cm = (p) => p.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
-    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [] };
+    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], bridges: [], jetties: [], strips: [], aprons: [] };
+    const marks = marksOf(this);
     (layers.building || []).forEach((f, k) => {
       if (f.tags.hide_3d || f.type !== 3) {
         return;
@@ -196,6 +213,12 @@ export class World {
           return;
         }
         const ring = tidy(cm(site(p.reverse())));
+        const near = boxOf(ring);
+        const [mx, my] = [(near[0] + near[2]) / 2, (near[1] + near[3]) / 2];
+        if (marks.some((m) => Math.abs(m.c[0] - mx) < m.reach && Math.hypot(m.c[0] - mx, m.c[1] - my) < m.reach) || onSpan(marks, ring)) {
+          /* one the game builds itself (./landmarks.js) */
+          return;
+        }
         if (ring.length > 2) {
           /* five metres to the digit is the tile's way of saying nobody
            * knows */
@@ -204,17 +227,47 @@ export class World {
         }
       });
     });
+    /* a tile's own part of a shape: the rest is the next one's to say */
+    const jetty = (ring) => {
+      const p = tidy(cm(clipTo(ring, [0, 0, 1, 1]).map(([x, y]) => this.site(...this.flat(i, j, [[x, y]])[0]))));
+      const a = p.length > 2 ? area2(p) / 2 : 0;
+      if (Math.abs(a) > 4) {
+        T.jetties.push({ ring: a > 0 ? p : p.reverse(), area: Math.abs(a), box: boxOf(p) });
+      }
+    };
     for (const f of layers.transportation || []) {
+      const cls = f.tags.class;
+      if (cls === 'pier' && f.type === 3) {
+        f.lines.filter((l) => l.length > 2 && area2(l) > 0).forEach(jetty);
+        continue;
+      }
+      if (cls === 'pier' && f.type === 2) {
+        /* in the tile's own measure: a deck three metres wide */
+        f.lines.flatMap((l) => ribbon(l, 3 / this.m)).forEach(jetty);
+        continue;
+      }
       if (f.type !== 2 || f.tags.brunnel === 'tunnel') {
         continue;
       }
-      const cls = f.tags.class;
       const w = WIDE[cls];
       const [into, o] = w ? [T.ways, { w: f.tags.ramp ? 6 : w, cls }] : cls === 'path' ? [T.paths, { w: f.tags.subclass === 'pedestrian' ? 6 : 2 }] : cls === 'rail' || cls === 'transit' ? [T.rails, { w: 3 }] : [null];
       for (const l of into ? f.lines : []) {
+        if (f.tags.brunnel === 'bridge' && this.bridge(T, l, { ...o, rail: into === T.rails, over: f.tags.layer || 1 }, marks)) {
+          continue;
+        }
         const line = cm(site(this.flat(i, j, l)));
         if (line.length > 1) {
           into.push({ ...o, line, box: grown(boxOf(line), o.w / 2 + 2) });
+        }
+      }
+    }
+    this.joined(T);
+    for (const f of layers.aeroway || []) {
+      const w = { runway: 45, taxiway: 16 }[f.tags.class];
+      for (const l of w && f.type === 2 ? f.lines : []) {
+        const line = cm(site(this.flat(i, j, l)));
+        if (line.length > 1) {
+          T.strips.push({ w, line, runway: w === 45, clear: 70, box: grown(boxOf(line), w + 60) });
         }
       }
     }
@@ -246,14 +299,86 @@ export class World {
         }
       }
     };
-    fields('water', (t) => t.brunnel !== 'tunnel' && 'water', T.water);
+    fields('water', (t) => t.brunnel !== 'tunnel' && (t.class === 'river' ? 'river' : 'water'), T.water);
     fields('landcover', (t) => GREEN[t.class], T.green);
     fields('landuse', (t) => (['cemetery', 'pitch', 'playground', 'stadium'].includes(t.class) ? 'grass' : ''), T.green);
     fields('park', () => 'park', T.green);
     fields('landuse', (t) => (['residential', 'suburb', 'neighbourhood'].includes(t.class) ? 'home' : ''), T.lived);
     fields('landuse', (t) => (t.class === 'industrial' ? 'work' : ''), T.works);
+    fields('aeroway', (t) => (['runway', 'taxiway', 'apron'].includes(t.class) ? 'apron' : ''), T.aprons);
+    for (const b of T.buildings) {
+      const [x, y] = [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2];
+      const [w, d] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
+      /* a circle: a tank, a silo or a gasholder, if a works is round it */
+      const round = b.p.length > 7 && Math.abs(w - d) < 0.12 * w && Math.abs(b.area / (w * d) - 0.77) < 0.05;
+      if (T.works.some((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y))) {
+        b.work = round ? 'tank' : 'shed';
+      }
+    }
     this.tiles.set(`${i},${j}`, T);
     return T;
+  }
+
+  /* A bridge, if the line is one long enough to stand clear of anything. */
+  bridge(T, l, o, marks) {
+    const inside = ([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1;
+    /* cut to the tile, so both sides of the cut agree where it is */
+    const runs = [];
+    let run = null;
+    for (let k = 0; k + 1 < l.length; k += 1) {
+      const [p, q] = [l[k], l[k + 1]];
+      let [t0, t1] = [0, 1];
+      for (const c of [0, 1]) {
+        const d = q[c] - p[c];
+        const [a, b] = [(0 - p[c]) / d, (1 - p[c]) / d];
+        if (d) {
+          [t0, t1] = [Math.max(t0, Math.min(a, b)), Math.min(t1, Math.max(a, b))];
+        } else if (p[c] < 0 || p[c] > 1) {
+          t1 = -1;
+        }
+      }
+      const at = (t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      if (t0 >= t1) {
+        run = null;
+        continue;
+      }
+      if (!run || t0 > 0) {
+        run = { line: [at(t0)], ends: [t0 > 0 || !inside(p) ? 'cut' : '', ''] };
+        runs.push(run);
+      }
+      run.line.push(at(t1));
+      if (t1 < 1) {
+        run.ends[1] = 'cut';
+        run = null;
+      }
+    }
+    const long = l.reduce((t, p, k) => t + (k ? Math.hypot(p[0] - l[k - 1][0], p[1] - l[k - 1][1]) * this.m : 0), 0);
+    if (long < 14) {
+      return false;
+    }
+    for (const r of runs) {
+      const line = this.flat(T.i, T.j, r.line).map((p) => this.site(...p)).filter((p, k, a) => !k || Math.hypot(p[0] - a[k - 1][0], p[1] - a[k - 1][1]) > 0.3);
+      if (line.length < 2) {
+        continue;
+      }
+      const known = onSpan(marks, line);
+      if (!known) {
+        T.bridges.push({ ...o, line, ends: r.ends, box: grown(boxOf(line), o.w / 2 + 2) });
+      }
+    }
+    return true;
+  }
+
+  /* Where one bridge ends on another neither comes down to the ground. */
+  joined(T) {
+    const all = T.bridges;
+    for (const b of all) {
+      b.ends = b.ends.map((e, k) => {
+        const p = k ? b.line[b.line.length - 1] : b.line[0];
+        const on = !e && all.some((o) => o !== b && holds(grown(o.box, 1), ...p) && near({ line: o.line, w: 0 }, ...p, 0.8));
+        return on ? 'join' : e;
+      });
+    }
   }
 
   /* Tiles a flight has left behind. */
@@ -301,9 +426,38 @@ export class World {
   }
 
   wet(x, y) {
+    return Boolean(this.waterAt(x, y));
+  }
+
+  /* How high a sheet of water lies, over the sea, or null for a river that
+   * runs down a hill. A survey reads a harbour's ships and waves, so a
+   * sheet is as high as the low part of it is, and all of it is. */
+  level(f) {
+    if (f.level === undefined) {
+      const b = f.box;
+      const at = [];
+      for (let i = 0; i < 12; i += 1) {
+        for (let j = 0; j < 12; j += 1) {
+          const [x, y] = [b[0] + ((i + 0.5) / 12) * (b[2] - b[0]), b[1] + ((j + 0.5) / 12) * (b[3] - b[1])];
+          if (inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y))) {
+            at.push(this.tall(...this.east(x, y)));
+          }
+        }
+      }
+      if (at.length < 4) {
+        f.rings[0].forEach((p) => at.push(this.tall(...this.east(...p))));
+      }
+      at.sort((p, q) => p - q);
+      const low = at[Math.floor(at.length * 0.2)];
+      f.level = low < 4 && !isDeep(this.where((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)) ? 0 : f.kind === 'river' ? null : low;
+    }
+    return f.level;
+  }
+
+  waterAt(x, y) {
     const [i, j] = this.tileAt(x, y);
     const T = this.tiles.get(`${i},${j}`);
-    return Boolean(T) && T.water.some((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y)));
+    return T && T.water.find((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y)));
   }
 
   /*
@@ -321,10 +475,23 @@ export class World {
     }
     const k = (j - b * CHUNK) * CHUNK + i - a * CHUNK;
     if (!c.dry[k]) {
-      /* the survey's sea is not quite level where it meets the shore */
       c.dry[k] = 1;
-      if (Math.abs(c.h[k]) < 4 && c.h[k] !== 0 && this.wet(i * CELL, j * CELL)) {
-        c.h[k] = 0;
+      const at = (a, b) => {
+        const sheet = this.waterAt((i + a) * CELL, (j + b) * CELL);
+        return sheet ? this.level(sheet) : null;
+      };
+      const level = at(0, 0);
+      if (level !== null) {
+        /* the survey's sea is not quite level where it meets the shore */
+        c.h[k] = level;
+      } else {
+        /* and the shore is low, or the water would climb the cliff */
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) {
+          const by = at(a, b);
+          if (by !== null && c.h[k] > by + 1.2) {
+            c.h[k] = by + 1.2;
+          }
+        }
       }
     }
     return c.h[k];
@@ -333,10 +500,11 @@ export class World {
   eased(i0, j0) {
     const n = CHUNK + 4;
     const raw = new Float64Array(n * n);
+    const least = isDeep(this.where(i0 * CELL, j0 * CELL)) ? -430 : 0;
     for (let j = 0; j < n; j += 1) {
       for (let i = 0; i < n; i += 1) {
         const v = this.tall(...this.east((i0 + i - 2) * CELL, (j0 + j - 2) * CELL));
-        raw[j * n + i] = Math.max(-430, v);
+        raw[j * n + i] = Math.max(least, v);
       }
     }
     const W = [1, 4, 6, 4, 1];
@@ -469,7 +637,7 @@ export class World {
     if (!green.length && !wild) {
       return [];
     }
-    const lines = [...this.find('ways', wide), ...this.find('paths', wide), ...this.find('rails', wide), ...this.find('streams', wide)];
+    const lines = [...this.find('ways', wide), ...this.find('paths', wide), ...this.find('rails', wide), ...this.find('streams', wide), ...this.find('strips', wide), ...this.find('bridges', wide)];
     const houses = this.buildings(box, 30).map((b) => grown(b.box, 2.2));
     const inside = (f, x, y) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y));
     const out = [];
@@ -488,7 +656,7 @@ export class World {
             : on.includes('farm') ? 0.004
               : on.length ? 0.09
                 : homes.some(([b, r]) => holds(b, x, y) && inRing(r, x, y)) ? 0 : wild;
-        if (chance > much * thin || water.some((f) => inside(f, x, y)) || houses.some((b) => holds(b, x, y)) || lines.some((w) => holds(w.box, x, y) && near(w, x, y))) {
+        if (chance > much * thin || water.some((f) => inside(f, x, y)) || houses.some((b) => holds(b, x, y)) || lines.some((w) => holds(w.box, x, y) && near(w, x, y, w.clear))) {
           continue;
         }
         out.push([x, y, seeded(name, 4)]);

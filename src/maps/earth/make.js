@@ -36,6 +36,8 @@ import { ribbon } from './live.js';
 import { seeded } from './styles.js';
 import { CELL, Patch } from './land.js';
 import { LEAF, clipTo } from './world.js';
+import { Mason, buildLandmark, landmarksNear } from './landmarks.js';
+import { spans } from './spans.js';
 import { indexTops } from '../built/tops.js';
 import { MATERIALS } from '../../props/earth.js';
 
@@ -274,7 +276,11 @@ function groundOf(world, level, x0, y0) {
   for (const f of world.find('water', box)) {
     layers.push(['ewWater', pieces(f, box, by / 2)]);
   }
+  /* what aircraft use: concrete, with the strips on it */
+  const strips = level < 3 ? world.find('strips', wide) : world.find('strips', wide).filter((w) => w.runway);
+  layers.push(['ewPave', world.find('aprons', box).flatMap((f) => pieces(f, box, by))]);
   const ribbons = (list, more = 0) => list.flatMap((w) => ribbon(w.line, w.w + more)).flatMap(whole);
+  layers.push(['ewAsphalt', ribbons(strips)]);
   const streams = world.find('streams', wide).filter((w) => w.w >= [0, 8, 14, 14][level]);
   layers.push(['ewWater', ribbons(streams)]);
   const ways = world.find('ways', wide).filter((w) => w.w >= [0, 3.6, 6, 11][level]);
@@ -308,7 +314,7 @@ function groundOf(world, level, x0, y0) {
   const bins = new Bins();
   for (const [mat, list] of layers.reverse()) {
     if (list.length) {
-      bins.put(mat, patch.drape(list, mat));
+      patch.drape(list, mat);
     }
   }
   if (level === 0) {
@@ -319,10 +325,12 @@ function groundOf(world, level, x0, y0) {
   const bare = rock === 'ewRock' ? 0.955 : 0.76;
   const town = houses > 0.24 && wild !== 'ewSand' ? 'ewPave' : wild;
   const kind = (up, x, y, h) => (h + world.sea > snow ? 'ewSnow' : up < bare ? rock : up < 0.95 ? wild : town);
-  for (const [mat, t] of patch.ground(kind, [0.03, 0.5, 2.5, 8][level])) {
+  for (const [mat, t] of patch.ground(kind, [0.015, 0.5, 2, 6][level])) {
     bins.put(mat, t);
   }
-  bins.put(wild, patch.skirt([2, 6, 18, 50][level]));
+  for (const [mat, t] of patch.skirt([2, 6, 18, 50][level], kind)) {
+    bins.put(mat, t);
+  }
   return { bins: bins.list(), nodes: patch.nodes() };
 }
 
@@ -338,6 +346,30 @@ function paintOf(world, ways, box, wide) {
       for (let k = 1; k + 2 < l; k += 6) {
         if (mine(a[0] + d[0] * (k + 1), a[1] + d[1] * (k + 1))) {
           out.push(...ribbon([[a[0] + d[0] * k, a[1] + d[1] * k], [a[0] + d[0] * (k + 2), a[1] + d[1] * (k + 2)]], 0.16));
+        }
+      }
+    }
+  }
+  /* a runway's own middle line, and the bars at each end of it */
+  for (const w of world.find('strips', wide).filter((v) => v.runway)) {
+    const end = w.line.length - 1;
+    for (let i = 0; i < end; i += 1) {
+      const [a, b] = [w.line[i], w.line[i + 1]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      const dash = (s, t, long, wideBy) => {
+        const o = [a[0] + d[0] * s - d[1] * t, a[1] + d[1] * s + d[0] * t];
+        if (mine(...o)) {
+          out.push(...ribbon([[o[0] - (d[0] * long) / 2, o[1] - (d[1] * long) / 2], [o[0] + (d[0] * long) / 2, o[1] + (d[1] * long) / 2]], wideBy));
+        }
+      };
+      for (let k = 60; k + 30 < l; k += 50) {
+        dash(k, 0, 30, 0.9);
+      }
+      for (let t = -19; t <= 19.1; t += 3.8) {
+        if (Math.abs(t) > 1) {
+          i || dash(22, t, 30, 1.8);
+          i + 1 === end && dash(l - 22, t, 30, 1.8);
         }
       }
     }
@@ -394,7 +426,7 @@ function blocks(world, S, box, level, gfx) {
     const p = b.p;
     const V = (q, h) => [q[0], h, -q[1]];
     /* a band a storey, or one to several where it is tall */
-    const bands = level === 1 ? Math.min(12, Math.max(1, Math.round(H / (H > 40 ? 7 : 3.4)))) : level === 2 && H > 14 ? Math.min(6, Math.round(H / 9)) : 0;
+    const bands = R.work ? 0 : level === 1 ? Math.min(12, Math.max(1, Math.round(H / (H > 40 ? 7 : 3.4)))) : level === 2 && H > 14 ? Math.min(6, Math.round(H / 9)) : 0;
     const step = H / Math.max(1, bands);
     const glass = R.frame === 'ewGrey' ? 'ewGlass' : 'ewShade';
     p.forEach((a, i) => {
@@ -412,6 +444,15 @@ function blocks(world, S, box, level, gfx) {
       }
     });
     const lid = y + H;
+    if (R.stack) {
+      const c = [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2];
+      const at = (k, r, h) => V([c[0] + Math.cos(k * 1.5708) * r, c[1] + Math.sin(k * 1.5708) * r], h);
+      for (let k = 0; k < 4; k += 1) {
+        const [r, h] = [R.stack.r * 1.2, R.stack.h];
+        S.quad(R.stack.m, at(k, r, y), at(k + 1, r, y), at(k + 1, r * 0.7, y + h * 0.84), at(k, r * 0.7, y + h * 0.84));
+        S.quad('ewSignRed', at(k, r * 0.7, y + h * 0.84), at(k + 1, r * 0.7, y + h * 0.84), at(k + 1, r * 0.66, y + h), at(k, r * 0.66, y + h));
+      }
+    }
     if (R.roof !== 'flat' && b.area < 700 && !b.holes.length) {
       /* a ridge along the longer way of its longest wall */
       let u = [1, 0];
@@ -521,6 +562,16 @@ function car(S, I, x, y, deg, base, k) {
   }
 }
 
+/* What stands on its own: the famous things, the bridges and the jetties. */
+function stand(world, S, I, inside, level, box) {
+  /* the same from any way off: two squares cut unlike would leave a notch */
+  const whole = new Mason(S, I, inside, 0);
+  for (const m of landmarksNear(world, box)) {
+    buildLandmark(whole, world, m);
+  }
+  spans(new Mason(S, I, inside, level), world, box);
+}
+
 /* A part of a leaf: [whole, flat, fine, solid]. */
 function part(world, box, gfx) {
   const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
@@ -552,6 +603,7 @@ function part(world, box, gfx) {
       car(S, I, c.x, c.y, c.deg, world.ground(c.x, c.y), seeded(`${Math.round(c.x)}.${Math.round(c.y)}`, 9));
     }
   }
+  stand(world, S, I, inside, 0, box);
   const bins = [...S.bins.values()];
   const base = bins.filter((b) => !b.fine && !b.far && b.chunk.startsWith('ew'));
   /* nine numbers a solid: its kind, box or not, two corners or ends, r */
@@ -580,6 +632,7 @@ export function make(world, level, i, j, preset) {
   if (level) {
     const S = new Sheet();
     blocks(world, S, box, level, gfx);
+    stand(world, S, null, (x, y) => x >= box[0] && x < box[2] && y >= box[1] && y < box[3], level, box);
     const bins = new Bins();
     crowns(world, bins, box, level);
     out.tiers.g = pack([...g.bins, ...S.bins.values(), ...bins.list()], o);

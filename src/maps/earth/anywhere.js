@@ -186,6 +186,11 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
       m.visible = false;
     }
   }
+  map.scene.traverse((o) => {
+    if (o.name === 'groundPaint') {
+      o.visible = false;
+    }
+  });
   const props = map.scene.getObjectByName('props');
   const palette = mergeProps(props, map, shell);
   let look = null;

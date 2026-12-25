@@ -148,7 +148,9 @@ export class Patch {
       }
     }
     this.left = new Map();
-    /* the most of each triangle one thing has taken, and what: its floor */
+    /* what lies on each triangle, [[material, piece], ...], and the most of
+     * it that one thing has taken: its floor */
+    this.laid = new Map();
     this.most = new Map();
   }
 
@@ -174,6 +176,23 @@ export class Patch {
     const b = (this.at(x, y - d) - this.at(x, y + d)) / this.cell;
     const l = Math.hypot(a, b, 1);
     return [a / l, 1 / l, -b / l];
+  }
+
+  /* Three corners, laid. Where the land is near level each triangle has its
+   * own true normal, or the pen, which guesses the depth beside a dot from
+   * the way it faces, finds an edge at every fold from low down. */
+  put(pos, nor, [a, b, c], over) {
+    const h = [a, b, c].map((p) => this.at(...p));
+    const [ux, uz, uy] = [b[0] - a[0], b[1] - a[1], h[1] - h[0]];
+    const [vx, vz, vy] = [c[0] - a[0], c[1] - a[1], h[2] - h[0]];
+    /* the plan's y is the world's -z */
+    const n = [uz * vy - uy * vz, ux * vz - uz * vx, ux * vy - uy * vx];
+    const l = Math.hypot(...n) * (n[1] < 0 ? -1 : 1) || 1;
+    const own = Math.abs(n[1] / l) > 0.965 ? [n[0] / l, n[1] / l, n[2] / l] : null;
+    [a, b, c].forEach((p, k) => {
+      pos.push(p[0], h[k] + over, -p[1]);
+      nor.push(...(own || this.up(...p)));
+    });
   }
 
   /* The heights at the square's own nodes, a row at a time. */
@@ -204,26 +223,31 @@ export class Patch {
           out.set(m2, { pos: [], nor: [] });
         }
         const { pos, nor } = out.get(m2);
-        for (const p of list) {
-          pos.push(p[0], this.at(...p) - down, -p[1]);
-          nor.push(...this.up(...p));
-        }
+        this.put(pos, nor, list, -down);
       };
       const left = this.left.get(id);
       if (!left) {
         put(ps, 0);
         return;
       }
-      for (const poly of left) {
+      const most = this.most.get(id);
+      const all = (this.cell * this.cell) / 2;
+      if (most.sum.get(most.mat) > all * 0.998) {
+        /* all one thing, however many pieces it came in: open water has no
+         * seams for the pen to find */
+        put(ps, 0, most.mat);
+        return;
+      }
+      for (const [m2, poly] of [...left.map((p) => [mat, p]), ...this.laid.get(id)]) {
         for (let k = 1; k + 1 < poly.length; k += 1) {
-          put([poly[0], poly[k], poly[k + 1]], 0);
+          const [a, b, c] = [poly[0], poly[k], poly[k + 1]];
+          if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 1e-5) {
+            put([a, b, c], 0, m2);
+          }
         }
       }
-      const most = this.most.get(id);
       const bare = left.reduce((t, p) => t + areaOf(p), 0);
-      if (!most.whole) {
-        put(ps, sink, most.area > bare ? most.mat : mat);
-      }
+      put(ps, sink, most.sum.get(most.mat) > bare ? most.mat : mat);
     };
     for (let j = 0; j < this.n; j += 1) {
       for (let i = 0; i < this.n; i += 1) {
@@ -238,17 +262,26 @@ export class Patch {
   }
 
   /* A curtain hung from the four edges, faced out: where the next square
-   * is cut coarser the two edges part, and this is what is seen between. */
-  skirt(deep) {
-    const pos = [];
-    const nor = [];
+   * is cut coarser the two edges part, and this is what is seen between.
+   * Painted as the ground it hangs from, or the sea has a dotted line in it
+   * at every square's edge. */
+  skirt(deep, kind) {
+    const out = new Map();
     const { n, cell, x0, y0 } = this;
     const side = n * cell;
-    for (const [ox, oy, dx, dy] of [[0, 0, 1, 0], [side, 0, 0, 1], [side, side, -1, 0], [0, side, 0, -1]]) {
+    const edges = [[0, 0, 1, 0, (k) => k * 2], [side, 0, 0, 1, (k) => (k * n + n - 1) * 2], [side, side, -1, 0, (k) => ((n - 1) * n + n - 1 - k) * 2 + 1], [0, side, 0, -1, (k) => (n - 1 - k) * n * 2 + 1]];
+    for (const [ox, oy, dx, dy, id] of edges) {
       for (let k = 0; k < n; k += 1) {
         const at = (m) => [x0 + ox + dx * m * cell, y0 + oy + dy * m * cell];
         const [a, b] = [at(k), at(k + 1)];
         const [ha, hb] = [this.at(...a), this.at(...b)];
+        const most = this.most.get(id(k));
+        const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const mat = most && most.sum.get(most.mat) > (cell * cell) / 4 ? most.mat : kind(this.up(...m)[1], ...m, this.at(...m));
+        if (!out.has(mat)) {
+          out.set(mat, { pos: [], nor: [] });
+        }
+        const { pos, nor } = out.get(mat);
         const A = [a[0], ha, -a[1]];
         const B = [b[0], hb, -b[1]];
         const C = [b[0], hb - deep, -b[1]];
@@ -260,7 +293,7 @@ export class Patch {
         }
       }
     }
-    return { pos, nor };
+    return out;
   }
 
   /*
@@ -279,10 +312,7 @@ export class Patch {
         if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 1e-5) {
           continue;
         }
-        for (const p of [a, b, c]) {
-          pos.push(p[0], this.at(...p) + lift, -p[1]);
-          nor.push(...this.up(...p));
-        }
+        this.put(pos, nor, [a, b, c], lift);
       }
     };
     const lim = (v) => Math.min(n - 1, Math.max(0, Math.floor(v / cell)));
@@ -313,8 +343,10 @@ export class Patch {
             if (half.length < 3) {
               continue;
             }
-            for (const poly of lift ? [half] : this.take((j * n + i) * 2 + up, half, [x, y], mat)) {
-              put(poly);
+            if (lift) {
+              put(half);
+            } else {
+              this.take((j * n + i) * 2 + up, half, [x, y], mat);
             }
           }
         }
@@ -324,7 +356,7 @@ export class Patch {
   }
 
   /* A convex piece out of a triangle of the ground: what of it was still
-   * there, in convex pieces. */
+   * there, in convex pieces, is laid there. */
   take(id, piece, [x, y], mat) {
     const p = x + this.cell;
     const q = y + this.cell;
@@ -355,13 +387,14 @@ export class Patch {
     }
     if (got.length) {
       this.left.set(id, left);
-      const area = got.reduce((t, a) => t + areaOf(a), 0);
-      const was = this.most.get(id);
-      if (!was || area > was.area) {
-        this.most.set(id, { mat, area, whole: !was && got.length === 1 && area > (this.cell * this.cell) / 2 - 1e-3 });
+      const most = this.most.get(id) || { mat, sum: new Map() };
+      most.sum.set(mat, (most.sum.get(mat) || 0) + got.reduce((t, a) => t + areaOf(a), 0));
+      if (most.sum.get(mat) > most.sum.get(most.mat)) {
+        most.mat = mat;
       }
+      this.most.set(id, most);
+      this.laid.set(id, [...(this.laid.get(id) || []), ...got.map((p) => [mat, p])]);
     }
-    return got;
   }
 }
 
@@ -526,7 +559,7 @@ export class Land {
   }
 
   /* A convex piece out of a triangle of the ground: what of it was still
-   * there, in convex pieces. */
+   * there, in convex pieces, is laid there. */
   take(id, piece, [x, y]) {
     const p = x + CELL;
     const q = y + CELL;

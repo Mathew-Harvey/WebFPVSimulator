@@ -86,6 +86,10 @@ export class Stream {
     this.at = [Infinity, Infinity];
     this.going = [0, 0];
     this.news = true;
+    /* how much of the preset's reach the slots can pay for here: a city of
+     * ten thousand roofs is drawn fine a little less far than a village */
+    this.fit = 1;
+    this.eased = 0;
     this.warm = 2;
     this.kept = [];
     this.solidAt = [Infinity, Infinity];
@@ -260,7 +264,10 @@ export class Stream {
     this.at = [eye.x, eye.z];
     this.round = (this.round || 0) + 1;
     this.owed = 0;
-    const { split, reach, mm, nn } = this.seen;
+    const { reach } = this.seen;
+    const split = this.seen.split.map((d) => d * this.fit);
+    const [mm, nn] = [this.seen.mm * this.fit, this.seen.nn * this.fit];
+    const short = this.stats.starved;
     const now = performance.now();
     const shown = [];
     const todo = [];
@@ -394,6 +401,16 @@ export class Stream {
           this.show(u, on && !whole);
         }
       }
+    }
+    if (this.stats.starved > short) {
+      if (now - this.eased > 400) {
+        this.fit = Math.max(0.25, this.fit * 0.85);
+        this.eased = now;
+      }
+      this.news = true;
+    } else if (this.fit < 1 && now - this.eased > 3000 && this.free.big.length > this.seen.big * 0.22 && this.free.small.length > this.seen.small * 0.2) {
+      this.fit = Math.min(1, this.fit * 1.06);
+      this.eased = now;
     }
     /* what is asked for next: what is largest on the screen, and what lies
      * the way the craft is going before what it has left */

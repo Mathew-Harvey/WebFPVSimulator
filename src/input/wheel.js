@@ -515,7 +515,7 @@ export const FRESH = {
 
 /* Everything a wheel can be asked for that is a press and not a pedal, by the
  * names of src/input/rig.js. */
-export const PRESSES = ['restart', 'view', 'back', 'help', 'steady', 'ghost', 'wide', 'near', 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack'];
+export const PRESSES = ['restart', 'view', 'back', 'help', 'steady', 'ghost', 'wide', 'near', 'tcDown', 'tcUp', 'bbBack', 'bbFront', 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack'];
 
 const LEVER = ['gr', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7'];
 

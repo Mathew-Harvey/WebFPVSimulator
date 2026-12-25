@@ -2486,7 +2486,8 @@ export class GtGame {
   }
 
   /* A lap on one's own is for the next medal up: it, or nothing in a race and
-   * with all three. */
+   * with all three. In the garage there is no race yet, and the pause page can be
+   * opened there and asks: it says what a lap of practice would have. */
   goal() {
     if (this.quali) {
       return this.quali.goal;

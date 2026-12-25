@@ -222,6 +222,14 @@ const CSS = `
   /* and on the results Film it keeps its word on one line: five buttons beside
      it (drift's manga page is the fifth) left it Film over it */
   .gs .gs-foot.is-results .gs-first:not(:has(.gs-next)) { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
+  /* and with four or five behind it on the same line, Ride again and Film it
+     are as wide as their words and the rest share what is left: in a long
+     language the first was 86 wide and on two lines */
+  .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) { grid-template-columns: max-content minmax(0, 1fr); }
+  .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) .gs-first { grid-template-columns: max-content max-content; }
+  .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) .gs-first button { padding-inline: 6px; }
+  .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(5)) .gs-more { gap: 5px; }
+  .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(5)) .gs-more button { font-size: 11px; padding-inline: 0; letter-spacing: -.02em; }
   .gs.is-two { width: min(600px, calc(var(--vw) - 130px)); padding-top: 7px; } .gs.is-two .gs-row { min-height: 44px; } .gs.is-two .gs-line { display: none; }
   .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 44px; }
 }

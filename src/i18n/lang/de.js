@@ -2485,6 +2485,8 @@ export default {
 "1hoydon": "Standardgröße: Das Bild wird mit etwa 2 Millionen Pixeln gezeichnet, egal wie groß der Bildschirm ist, und dann gestreckt. Die geringste Verzögerung, auf einem 4K-Bildschirm aber weich. Schärfer und Volle Größe zeichnen mehr, das kostet Bildzeit und damit Verzögerung. Text und Menüs bleiben in beiden Fällen scharf.",
 "j4dpzi": "über dem Wasser",
 "15petx9": "Brauchte {0} und ging aufs Ganze",
+"sb6g57": "Noch einer!",
+"a3x4v9": "GESCHAFFT",
 "92k1do": "Ließ {0} Wellen durch und wartete auf diese",
 "1b72843": "Verfügbar ab deiner nächsten Bestfahrt.",
 "xxuwkv": "{0}. Durchsichtig, auf derselben Uhr.",
@@ -3449,7 +3451,6 @@ export default {
 "j38fai": "Folge, oder bleib hier.",
 "18stqj0": "Der Host wechselt die Karte",
 "gj6ju7": "NACH {0} FOLGEN?",
-"1u3t3bz": "{0} nimmt den Raum dorthin mit. Bleib, und du fliegst hier mit allen weiter, die auch bleiben.",
 "5ebtoe": "Folgen (Y)",
 "12h7nv4": "Folgen",
 "18jczo1": "Bleiben (N)",
@@ -3921,7 +3922,6 @@ export default {
 "1bwehe": "{0} ZIEHT WEITER",
 "1ym8o1a": "Das gibt es in webFPV auf Steam.",
 "xyq7kg": "In deinem Spiel fehlt das.",
-"14c88kp": "Du fliegst hier mit allen weiter, die bleiben.",
 "21pmuo": "{0} startet das nächste.",
 "1u5zkcb": "{0} schnellste Runden",
 "1mxk1dw": "schnellste Runde",
@@ -7452,5 +7452,7 @@ export default {
 "1ahzsu5": "Du hingst ständig im Spiegel",
 "tesy56": "Du warst schnell. Ich schneller",
 "16jw3sz": "Komm mit warmen Reifen wieder",
-"16ufhjm": "Vollgas"
+"16ufhjm": "Vollgas",
+"1g7pxdb": "{0} nimmt den Raum dorthin mit. Bleib, und du machst hier mit allen weiter, die auch bleiben.",
+"z6hgfd": "Du machst hier mit allen weiter, die bleiben."
 };

@@ -276,6 +276,73 @@ const P = {
     elbow: [[0.9, -0.2, -0.7], [-0.9, -0.2, 0.7]],
     look: [0.95, 0.3, 0.3],
   }),
+  /* BETWEEN TURNS nobody has their arms out all the time. Going fast they are
+   * as small as they go, both hands in over the front knee and the chest down
+   * on it, to be out of the wind */
+  tuck: row({
+    hip: [-0.14, 0.42, -0.1],
+    chest: [0.19, 0.67, 0.02],
+    hips: 34,
+    turn: 40,
+    up: [0.72, 0.68, 0.08],
+    arch: 0.07,
+    knee: [[0.8, 0.45, 0.5], [-0.4, 0.4, 0.85]],
+    hand: [[0.56, 0.5, 0.2], [0.28, 0.42, -0.26]],
+    point: [[0.95, -0.15, 0.1], [0.8, -0.5, 0.2]],
+    back: [[0, 0.9, 0.3], [-0.2, 0.7, -0.6]],
+    shut: [0.2, 0.4],
+    elbow: [[0.1, -0.8, 0.6], [-0.7, -0.1, -0.7]],
+    look: [1, 0.06, 0.16],
+    heel: [0, 12],
+  }),
+  /* with the wall beside them, the back hand laid on it behind and the front
+   * one low: they feel for where the wave is, and stand a little up from it */
+  touch: row({
+    hip: [-0.12, 0.6, -0.06],
+    chest: [-0.02, 0.93, 0.13],
+    hips: 34,
+    turn: 62,
+    up: [0.06, 1, 0.34],
+    arch: 0.03,
+    hand: [[0.42, 0.62, -0.14], [-0.4, 0.78, 0.66]],
+    point: [[0.75, -0.6, -0.1], [-0.75, 0.1, 0.6]],
+    back: [[-0.1, 0.5, -0.8], [0.2, 0.6, -0.75]],
+    shut: [0.25, 0],
+    elbow: [[-0.3, -0.7, -0.6], [-0.5, -0.8, 0.0]],
+    look: [0.85, 0.12, 0.6],
+  }),
+  /* and with time and room they stand up in it, the arms let down */
+  easy: row({
+    hip: [-0.05, 0.76, -0.1],
+    chest: [0.0, 1.15, 0.0],
+    hips: 36,
+    turn: 56,
+    up: [0.06, 1, 0.06],
+    arch: -0.01,
+    hand: [[0.3, 0.74, -0.12], [-0.32, 0.72, 0.1]],
+    point: [[0.45, -0.85, 0.05], [-0.4, -0.9, 0.1]],
+    back: [[0.3, 0.3, -0.9], [-0.5, 0.2, 0.85]],
+    shut: [0.3, 0.3],
+    elbow: [[-0.2, -0.4, -0.9], [-0.3, -0.3, 0.9]],
+    look: [1, 0.08, 0.3],
+    heel: [0, 3],
+  }),
+  /* A FIST UP, out of a barrel and still going: the front arm at the sky, the
+   * other left where it is for the balance, and the chest open to whoever saw */
+  proud: row({
+    hip: [-0.08, 0.72, -0.12],
+    chest: [0.03, 1.1, -0.02],
+    hips: 34,
+    turn: 58,
+    up: [0.08, 1, -0.02],
+    arch: -0.03,
+    hand: [[0.5, 1.66, -0.22], [-0.55, 0.92, 0.2]],
+    point: [[0.4, 1, -0.2], [-0.85, 0.2, 0.2]],
+    back: [[-0.6, 0.2, -0.75], [-0.1, 0.9, 0.2]],
+    shut: [1, 0.6],
+    elbow: [[0.9, -0.2, -0.5], [-0.4, -0.9, -0.3]],
+    look: [0.95, 0.2, 0.12],
+  }),
   /* AND SAT DOWN after it, astride the board with their legs in the water and
    * their hands on it in front of them, looking back out at what is coming */
   sit: row({
@@ -292,6 +359,25 @@ const P = {
     shut: [0.1, 0.1],
     elbow: [[-0.3, -0.5, -0.9], [-0.3, -0.5, 0.9]],
     look: [0.5, 0.04, 0.86],
+    foot: [[0.24, -0.33, -0.33], [0.2, -0.33, 0.33]],
+    toes: [96, 84],
+    heel: [20, 20],
+  }),
+  /* AND SAT THERE WITH BOTH ARMS UP, at somebody who is coming down the line */
+  hoot: row({
+    hip: [-0.1, 0.17, 0],
+    chest: [-0.09, 0.6, 0.0],
+    hips: 88,
+    turn: 78,
+    up: [-0.06, 1, 0.04],
+    arch: -0.03,
+    knee: [[0.7, 0.75, -0.6], [0.7, 0.75, 0.6]],
+    hand: [[0.02, 1.2, -0.34], [0.02, 1.22, 0.36]],
+    point: [[0.1, 1, -0.3], [0.1, 1, 0.3]],
+    back: [[-0.9, 0.1, -0.3], [-0.9, 0.1, 0.3]],
+    shut: [0.9, 0.9],
+    elbow: [[0.1, -0.4, -0.9], [0.1, -0.4, 0.9]],
+    look: [0.5, 0.1, 0.86],
     foot: [[0.24, -0.33, -0.33], [0.2, -0.33, 0.33]],
     toes: [96, 84],
     heel: [20, 20],
@@ -426,6 +512,11 @@ export const asks = () => ({
   tube: false,
   grab: 0,
   claim: false,
+  /* how much of a fist is up for the barrel they have just come out of */
+  proud: 0,
+  /* sat out here from the start, and how much they are shouting for somebody */
+  sat: false,
+  hoot: 0,
   /* somebody else than the next one, so that no two are ever the same */
   who: 0,
   /* where the figure is in the world, for limbs with nobody holding them */
@@ -482,7 +573,7 @@ export class Moves {
        * have it is not somebody stood on it looking over their shoulder. */
       const off = Math.abs(clamp(q.want, -1, 1) - q.lean);
       this.vain = clamp(this.vain + (off > 0.35 ? dt : -3 * dt), 0, 1.2);
-      this.idle = q.state === 'out' ? this.idle + dt : 0;
+      this.idle = q.state === 'out' ? (q.sat ? SITS + 1 : this.idle + dt) : 0;
       this.aim(q, t);
     }
     if (!this.ready || !(dt > 0) || dt > 0.25) {
@@ -564,11 +655,37 @@ export class Moves {
       const back = free * (1 - fall) * clamp(q.stall, 0, 1);
       all(AT.stall, back * 0.9);
       all(AT.rush, free * (1 - 0.6 * fall) * (1 - clamp(q.stall, 0, 1)) * clamp(q.drive, 0, 1) * 0.75);
+      /*
+       * AND WHAT IS LEFT OF IT is time: a few seconds of one way to stand, and
+       * then the next. Which one goes by the wave, the speed and nobody's plan:
+       * folded up when it is quick, a hand on the wall where there is one, stood
+       * up in it where it is easy, and the arms out only some of the time.
+       */
+      const idle = free * (1 - fall) * (1 - 0.7 * climb) * (1 - clamp(q.stall, 0, 1)) * q.free;
+      if (idle > 0) {
+        const n = q.who * 2.4;
+        const a = Math.sin(t * 0.9 + n) + 0.6 * Math.sin(t * 0.53 + 2 * n + 1);
+        const b = Math.sin(t * 0.71 + 1.7 * n + 2.2) + 0.5 * Math.sin(t * 1.27 + n);
+        const quick = soft(a + 1.6 * (q.fast - 0.75), 0.2, 0.6);
+        const near = soft(b + 1.4 * (q.wall - 0.45), 0.1, 0.5) * (1 - quick);
+        all(AT.tuck, 0.95 * idle * quick);
+        all(AT.touch, 0.95 * idle * near);
+        all(AT.easy, 0.9 * idle * (1 - quick) * (1 - near) * soft(-a, -0.1, 0.5));
+      }
       const dig = clamp(q.dig, 0, 1);
       for (let part = 0; part < 6; part += 1) {
         give(AT.land, part, 1.4 * dig * wet);
       }
       arms = 1 - 0.25 * barrel;
+      /* a hand that turns is a hand that is wanted back */
+      const proud = clamp(q.proud, 0, 1) * wet * (1 - clamp(1.8 * turn - 0.4, 0, 1));
+      if (proud > 0) {
+        give(AT.proud, FRONT, 4 * proud);
+        give(AT.proud, SHOULDERS, 0.9 * proud);
+        give(AT.proud, WAIST, 0.6 * proud);
+        give(AT.proud, EYES, 0.3 * proud);
+        arms *= 1 - 0.6 * proud;
+      }
     }
     if (state === 'out' && !(q.claim && this.idle < SITS + 1.6)) {
       /* it has gone on without them: they come up out of their crouch, and
@@ -577,7 +694,8 @@ export class Moves {
       give(AT.claim, SHOULDERS, 0.12 * (1 - down));
       give(AT.reach, WAIST, 0.35 * (1 - down));
       give(AT.reach, LEGS, 0.35 * (1 - down));
-      all(AT.sit, down);
+      all(AT.sit, down * (1 - q.hoot));
+      all(AT.hoot, down * q.hoot);
       free = 1;
       arms = 0.8 * (1 - down);
     }

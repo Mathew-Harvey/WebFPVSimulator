@@ -2485,6 +2485,8 @@ export default {
 "1hoydon": "Tamaño estándar: la imagen se dibuja con unos 2 millones de píxeles, sea cual sea el tamaño de la pantalla, y luego se estira para encajar. El menor retardo, y algo suave en una pantalla 4K. Más nítida y Tamaño completo dibujan más, lo que cuesta tiempo de fotograma y por tanto retardo. El texto y los menús se ven nítidos en ambos casos.",
 "j4dpzi": "sobre el agua",
 "15petx9": "Necesitaba {0} y fue a por todas",
+"sb6g57": "¡Una más!",
+"a3x4v9": "¡LO LOGRASTE!",
 "92k1do": "Dejó pasar {0} olas para esperar esta",
 "1b72843": "Disponible a partir de tu próxima mejor bajada.",
 "xxuwkv": "{0}. Transparente, con el mismo cronómetro.",
@@ -3449,7 +3451,6 @@ export default {
 "j38fai": "Sigue, o quédate aquí.",
 "18stqj0": "El anfitrión está cambiando el mapa",
 "gj6ju7": "¿SEGUIR A {0}?",
-"1u3t3bz": "{0} se lleva la sala allí. Si te quedas, sigues volando aquí con quien más se quede.",
 "5ebtoe": "Seguir (Y)",
 "12h7nv4": "Seguir",
 "18jczo1": "Quedarme (N)",
@@ -3921,7 +3922,6 @@ export default {
 "1bwehe": "{0} SE VA",
 "1ym8o1a": "Esa está en webFPV en Steam.",
 "xyq7kg": "Tu copia no la tiene.",
-"14c88kp": "Sigues volando aquí con quien se quede.",
 "21pmuo": "{0} da la próxima salida.",
 "1u5zkcb": "{0} vueltas rápidas",
 "1mxk1dw": "vuelta rápida",
@@ -7452,5 +7452,7 @@ export default {
 "1ahzsu5": "No salías de mis espejos",
 "tesy56": "Corres mucho. Yo, más",
 "16jw3sz": "Vuelve con las gomas calientes",
-"16ufhjm": "A fondo"
+"16ufhjm": "A fondo",
+"1g7pxdb": "{0} se lleva la sala allí. Si te quedas, sigues aquí con quien más se quede.",
+"z6hgfd": "Sigues aquí con quien se quede."
 };

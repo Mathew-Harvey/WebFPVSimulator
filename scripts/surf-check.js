@@ -49,6 +49,7 @@ import { Field } from '../src/game/surfheat.js';
 import { GOALS, SurfGoals } from '../src/game/surfgoals.js';
 import { SHOTS, planEdit } from '../src/game/surfedit.js';
 import { MOVES, SurfLesson } from '../src/game/surflesson.js';
+import { HAND } from '../src/maps/surf/body.js';
 import { fold, keyOf } from '../src/i18n/i18n.js';
 
 let failed = 0;
@@ -1915,6 +1916,76 @@ console.log('how it is drawn');
   }
   check('a rival who comes off is seen to', offs > 10 && sawIt > 0.85 * offs, `${sawIt} of ${offs}${missed.length ? `, not ${missed.join(', ')}` : ''}`);
   check('the board is on the water, the whole length of it', at(gaps[1], 0.5) < 5 && at(gaps[0], 0.5) < 5 && at(gaps[2], 0.5) < 5.5 && Math.max(at(gaps[0], 0.9), at(gaps[2], 0.9)) < 9, `${gaps.map((g) => `${at(g, 0.5).toFixed(1)} (${at(g, 0.9).toFixed(1)})`).join(', ')} cm of nose, feet and tail, and nine pictures in ten`);
+
+  /*
+   * THE OTHER THREE ARE IN THE WATER, and are seen to be: sat out on the
+   * shoulder of the player's own wave, up the face in front of them and over
+   * the back. On most waves at every spot at least one is in the picture, near
+   * enough to be somebody, with no water between; nobody is surfed through;
+   * and there are never more drawn than the three figures there always were.
+   *
+   * AND THE SURFER THEY WATCH DOES NOT STAND THERE LIKE A SIGN. Off a turn the
+   * arms were out in every picture. So of all the pictures of a ride that are
+   * no turn and no barrel, no one way to hold both hands has half.
+   */
+  let rides = 0;
+  let met = 0;
+  let through = 0;
+  let most = 0;
+  const alone = [];
+  const ways = new Map();
+  let easy = 0;
+  for (const id of ['surf', ...Object.keys(SPOTS)]) {
+    const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+    for (let k = 0; k < 3; k += 1) {
+      const good = new SurfBot([0.7, 0.9, 0.5][k], k + 1);
+      let saw = 0;
+      let rode = 0;
+      drawn(B, k, (m, t) => good.think(m, SURF_STEP, t), (e, s, cam, m, t, G) => {
+        const P = G.people;
+        P.alone(false);
+        P.with([1, 2, 3]);
+        rode += m.state === 'ride' ? 1 : 0;
+        let up = 0;
+        for (let i = 0; i < 3; i += 1) {
+          const q = P.mate(i);
+          if (!q.on) continue;
+          up += 1;
+          const by = Math.hypot(q.x - P.self.x, q.y - P.self.y, q.z - P.self.z);
+          through += m.state === 'ride' && q.duck < 0.6 && by < 2 ? 1 : 0;
+          const c = [q.x, q.y + 0.8, q.z];
+          const d = c.map((v, j) => v - cam[j]);
+          const f = [cam[3] - cam[0], cam[4] - cam[1], cam[5] - cam[2]];
+          const flat = Math.hypot(f[0], f[2]);
+          const on = (d[0] * f[0] + d[2] * f[2]) / flat;
+          const over = Math.abs(d[2] * f[0] - d[0] * f[2]) / flat / on / Math.tan((G.fov * Math.PI) / 360) / 1.78;
+          if (m.state === 'ride' && q.duck < 0.3 && on > 0 && on < 45 && over < 0.92 && Math.abs(high(cam, G.fov, ...c)) < 0.9) {
+            let clear = true;
+            for (let j = 1; j < 11 && clear; j += 1) {
+              clear = !B.depth(cam[0] + (d[0] * j) / 12, cam[1] + (d[1] * j) / 12, cam[2] + (d[2] * j) / 12, t).wet;
+            }
+            saw += clear ? 1 : 0;
+          }
+        }
+        most = Math.max(most, up);
+        if (m.state === 'ride' && !m.tube && Math.abs(m.lean) < 0.25 && m.ride > 1.5) {
+          const { v } = s;
+          const key = [0, 1, 3, 4].map((j) => Math.round(v[HAND + j] / 0.4)).join();
+          ways.set(key, (ways.get(key) || 0) + 1);
+          easy += 1;
+        }
+        return false;
+      });
+      if (rode < 360) continue;
+      rides += 1;
+      met += saw > 30 ? 1 : 0;
+      if (saw <= 30) alone.push(`${id} ${k + 1}: ${saw}`);
+    }
+  }
+  const usual = Math.max(...ways.values());
+  check('the other three are met out in the water, on nearly every ride', rides > 15 && met > 0.8 * rides, `${met} of ${rides}${alone.length ? `, not ${alone.join(', ')}` : ''}`);
+  check('nobody is surfed through, and they are no more than there were', through === 0 && most <= 3, `${through} pictures, ${most} at once`);
+  check('and off a turn there is no one way to stand', easy > 2000 && usual < 0.5 * easy, `${ways.size} ways in ${easy} pictures, the usual one ${((100 * usual) / easy).toFixed(0)} in a hundred`);
 
   /* AND FROM ON THE BOARD, where the picture is a head and heads go round only
    * so fast: a board coming down tail first turned the lot about in one, and so

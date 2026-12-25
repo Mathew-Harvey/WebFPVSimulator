@@ -2485,6 +2485,8 @@ export default {
 "1hoydon": "Taille standard : l'image est dessinée avec environ 2 millions de pixels, quelle que soit la taille de l'écran, puis étirée pour s'ajuster. Le plus faible retard, et un peu floue sur un écran 4K. Plus nette et Pleine taille dessinent davantage, ce qui coûte du temps d'image et donc du retard. Le texte et les menus restent nets dans les deux cas.",
 "j4dpzi": "au-dessus de l’eau",
 "15petx9": "Il fallait {0}, alors à fond",
+"sb6g57": "Encore un !",
+"a3x4v9": "RÉUSSI",
 "92k1do": "{0} vagues laissées passer pour attendre celle-ci",
 "1b72843": "Disponible dès ta prochaine meilleure descente.",
 "xxuwkv": "{0}. Transparent, sur le même chrono.",
@@ -3449,7 +3451,6 @@ export default {
 "j38fai": "Suis, ou reste ici.",
 "18stqj0": "L'hôte change de carte",
 "gj6ju7": "SUIVRE VERS {0} ?",
-"1u3t3bz": "{0} emmène le salon là-bas. Reste et tu continues de voler ici avec ceux qui restent aussi.",
 "5ebtoe": "Suivre (Y)",
 "12h7nv4": "Suivre",
 "18jczo1": "Rester (N)",
@@ -3921,7 +3922,6 @@ export default {
 "1bwehe": "{0} S'EN VA",
 "1ym8o1a": "C'est dans webFPV sur Steam.",
 "xyq7kg": "Ta copie ne l'a pas.",
-"14c88kp": "Tu continues à voler ici avec ceux qui restent.",
 "21pmuo": "{0} lance le prochain départ.",
 "1u5zkcb": "{0} tours les plus rapides",
 "1mxk1dw": "tour le plus rapide",
@@ -7452,5 +7452,7 @@ export default {
 "1ahzsu5": "Tu remplissais mes rétros",
 "tesy56": "Tu allais vite. Moi, encore plus",
 "16jw3sz": "Reviens avec des pneus chauds",
-"16ufhjm": "À fond"
+"16ufhjm": "À fond",
+"1g7pxdb": "{0} emmène le salon là-bas. Reste et tu continues ici avec ceux qui restent aussi.",
+"z6hgfd": "Tu continues ici avec ceux qui restent."
 };

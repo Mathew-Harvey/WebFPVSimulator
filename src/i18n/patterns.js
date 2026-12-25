@@ -239,7 +239,7 @@ export default [
 "Never below the {0} {1} already in.",
 "{0} coming, {1} staying{2}. Anyone who stays keeps this map.",
 "FOLLOW {0}?",
-"{0} is taking the room there. Stay and you keep flying here with whoever else stays.",
+"{0} is taking the room there. Stay and you carry on here with whoever else stays.",
 "{0} Say nothing and you stay.",
 "{0} went to {1}. This room carries on here.",
 "EVERYBODY ON THE {0}?",

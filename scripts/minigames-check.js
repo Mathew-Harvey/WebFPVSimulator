@@ -3658,10 +3658,16 @@ async function sceneRumbleRide() {
      * laid over, back on again after, and never a fall */
     const wired = await ev(`${R} const m = r.model; const out = []; for (const [air, down, stunt] of [[true, 0, 0], [true, 0, 1], [false, 900, 0], [false, 0, 0]]) { const w = Object.assign(Object.create(Object.getPrototypeOf(m)), m, { air, down, stunt }); r.model = w; r.place(100); out.push((r.wire().air ? 1 : 0) + (r.wire().down ? 2 : 0)); } r.model = m; return out;`);
     check('a hand off is sent as in the air and down, which nobody is', JSON.stringify(wired) === '[1,3,2,0]', JSON.stringify(wired));
-    const seen = await ev(`const d = window.__downhill(); const { x, y, z } = window.__ride().pose; let now = performance.now(); const out = [];
-      const put = (n, ride, lay) => { for (let i = 0; i < n; i += 1) { now += 16; d.guest(77, { spinning: false, ride, flags: 0, resets: 0, clock: 0, px: x + 3 + i * 0.01, py: y + 4, pz: z, qx: Math.sin(lay / 2), qy: 0, qz: 0, qw: Math.cos(lay / 2) }, 'Aki', now); } const g = d.bikes.guests.find((q) => q.id === 77); const S = d.bikes.springsOf(g.k); out.push([S.free > 0.8 ? 1 : 0, Math.abs(S.foot) > 0.8 ? 1 : 0, g.down ? 1 : 0, S.free + Math.abs(S.foot) < 0.05 ? 1 : 0]); };
-      put(40, 0x60, 0); put(40, 0xE0, 0); put(60, 0x60, 0); put(40, 0xE0, 0.4); put(60, 0x60, 0.4); d.sweep(now + 1000); return out;`);
-    check('and a friend is seen to do it: hands off, back on, a foot off in a whip, back on, and never a fall', JSON.stringify(seen) === '[[0,0,0,1],[1,0,0,0],[0,0,0,1],[0,1,0,0],[0,0,0,1]]', JSON.stringify(seen));
+    /* the springs go by the page's clock and not by the one a put is given:
+     * both are the same here, or how much of it was seen went by how fast this
+     * machine ran the loop. And at eight pictures a second as well as sixty */
+    for (const step of [16, 120]) {
+      const seen = await ev(`const d = window.__downhill(); const { x, y, z } = window.__ride().pose; const own = performance.now; let now = performance.now(); const out = []; const id = 77 + ${step};
+        const put = (ms, ride, lay) => { for (let t = 0; t < ms; t += ${step}) { now += ${step}; d.guest(id, { spinning: false, ride, flags: 0, resets: 0, clock: 0, px: x + 3 + (now % 1000) * 1e-4, py: y + 4, pz: z, qx: Math.sin(lay / 2), qy: 0, qz: 0, qw: Math.cos(lay / 2) }, 'Aki', now); } const g = d.bikes.guests.find((q) => q.id === id); const S = d.bikes.springsOf(g.k); out.push([S.free > 0.8 ? 1 : 0, Math.abs(S.foot) > 0.8 ? 1 : 0, g.down ? 1 : 0, S.free + Math.abs(S.foot) < 0.05 ? 1 : 0]); };
+        performance.now = () => now;
+        try { put(640, 0x60, 0); put(640, 0xE0, 0); put(960, 0x60, 0); put(640, 0xE0, 0.4); put(960, 0x60, 0.4); d.sweep(now + 1000); } finally { performance.now = own; } return out;`);
+      check(`and a friend is seen to do it, a picture every ${step} ms: hands off, back on, a foot off in a whip, back on, and never a fall`, JSON.stringify(seen) === '[[0,0,0,1],[1,0,0,0],[0,0,0,1],[0,1,0,0],[0,0,0,1]]', JSON.stringify(seen));
+    }
     await ev("window.__at = { s: window.__kind('stairs') || 40, air: false }; window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     await sleep(300);
     const n = await ev('return window.__shook.length;');

@@ -2489,6 +2489,7 @@ export default {
 "15petx9": "Necesitaba {0} y fue a por todas",
 "jds4qw": "¿Viste esa?",
 "dnczz8": "Dejó pasar {0} olas para esperar esta",
+"1lwsf8t": "{0} te adelanta",
 "1qp1fo": "Dejó pasar una para esperar esta",
 "m12f26": "{0} va en cabeza. Necesitas {1}",
 "1ayjucs": "Despega para empezar tu toma.",

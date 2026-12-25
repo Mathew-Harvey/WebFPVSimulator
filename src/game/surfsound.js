@@ -634,6 +634,10 @@ export class SurfSound extends RideSound {
       this.thud(70, 0.3 + 0.3 * hard, 420);
       this.shot(1700, 0.3, 0.3 + 0.35 * hard, 620, 'lowpass');
       this.spray(900, 0.4 + 0.4 * hard, 620);
+    } else if (kind === 'whale') {
+      /* fourteen metres of it, on its side, eighty metres away */
+      this.thud(41, 0.55, 900);
+      this.shot(420, 0.3, 0.3, 1500, 'lowpass');
     } else if (kind === 'spat') {
       this.spray(900, 1, 800);
       this.thud(96, 0.36, 260);

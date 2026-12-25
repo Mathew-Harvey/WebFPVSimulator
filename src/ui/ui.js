@@ -551,6 +551,27 @@ const CRUMBS = {
  * those two are not the same thing the moment somebody backs out of the
  * world picker without choosing.
  */
+/* The mini game last chosen on the Mini games page, kept so a pilot back
+ * another day finds the cursor where they left it, as each game's track
+ * page keeps its track. */
+const LAST_GAME = 'webfpv.games.last.v1';
+function savedGame() {
+  try {
+    return window.localStorage.getItem(LAST_GAME) || '';
+  } catch (e) {
+    return '';
+  }
+}
+function saveGame(card) {
+  if (card && card.startsWith('mg-')) {
+    try {
+      window.localStorage.setItem(LAST_GAME, card);
+    } catch (e) {
+      /* No storage: the page starts on the first game. */
+    }
+  }
+}
+
 function seatedFreestyleMap(s) {
   const m = MAPS.find((x) => x.id === (s && s.map));
   return m && m.mode === 'freestyle' ? m : null;
@@ -15750,6 +15771,7 @@ export class Ui {
     if (!c || this.gameDooring) {
       return;
     }
+    saveGame(id);
     if (c.tracks) {
       this.trackDoor(c.tracks, { card: id });
       return;
@@ -15839,6 +15861,7 @@ export class Ui {
     this.gameReturn = true;
     const own = card || (GATE_GAMES.find((g) => g.tracks === game) || {}).id || '';
     this.gameLast = own;
+    saveGame(own);
     if (to.how === 'made') {
       this.pickToDrive(game, to.wheels, own);
       return;
@@ -21059,7 +21082,7 @@ export class Ui {
       /* In a room the cover lands on the room's own panel, so Enter from
        * the front page is back in it (roomDoorUp). */
       const coverWant = this.roomDoorUp() ? 'together' : (this.gateSide || 'solo');
-      const want = page === 'cover' ? coverWant : page === 'games' ? (this.gameLast || 'mg-gtring')
+      const want = page === 'cover' ? coverWant : page === 'games' ? (this.gameLast || savedGame() || 'mg-gtring')
         : page === 'mpway' ? (this.mpWayCard || `mw-${this.roomWay || '5inch'}`) : 'mp-host';
       const at = items.findIndex((it) => it.card === want);
       return at >= 0 ? at : this.firstStop(items);

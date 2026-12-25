@@ -838,6 +838,13 @@ export const TOGETHER_CSS = `
   #tg .card-mid { gap: 8px; padding-top: 10px; padding-bottom: 10px; max-height: calc(100% - 16px); }
   #tg .card-mid canvas.lettered { height: 28px !important; width: auto !important; }
   #tg .card-mid .state-row { grid-template-columns: 76px 1fr !important; gap: 18px; }
+  /* The Rooms shelf: its two rows of buttons closer, and when nobody is
+   * hosting, the face goes so the words and Pick a map are on the screen. */
+  #tg .tools { margin: 0 0 8px; gap: 8px; }
+  #tg .empty { padding: 2px 8px; }
+  #tg .empty .who { display: none; }
+  #tg .empty canvas.lettered { height: 24px !important; width: auto !important; margin: 0 auto; }
+  #tg .empty p { font-size: 13.5px; margin: 4px auto 8px; }
 }
 /* A phone on its side: the bar in one line along the foot, the face a size
  * down and the words that say what it is gone, because the quad watched

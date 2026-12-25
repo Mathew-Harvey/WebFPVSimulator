@@ -86961,3 +86961,21 @@ smaller title, tighter rule, the note beside its button. The "In a room" card's 
 
 Also four new drift rival lines, for the drift thread's balloons.
 
+
+## 2026-12-25, the burst stickers and the empty Rooms shelf
+
+"NEW!" and "POW!" on the menu cards are SVG text, which the Steam translator skips, so burst() asks tr() itself and draws
+a longer word smaller. The empty Rooms shelf dropped a lower case kind into its sentence ("rooms freestyle" in Russian):
+three whole sentences now, same English. On a short screen the shelf's rows close up and the empty state drops the face,
+so the words and Pick a map are on the screen. Latency: none.
+
+One more drift line in nine languages for its thread ("Their sticker is on your car now.").
+
+## 2026-12-25, Mini games opens on the game last chosen
+
+Each game's track page remembers its track, but the Mini games page started on GT after every reload. The game chosen
+there is kept in the browser now (webfpv.games.last.v1) and the page starts on it. Held by a check in the menu scene,
+which failed on the old code (cursor on GT) and passes now.
+
+Checks: minigames-check --only=menu all passed; check:rooms 238 passed, 0 failed after the Rooms shelf change. Latency:
+none, one localStorage read on turning to the page.

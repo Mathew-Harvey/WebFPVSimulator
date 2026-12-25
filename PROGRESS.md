@@ -87437,3 +87437,8 @@ the fix taken out, naming the pieces it saw, and passes with it.
 
 Checks: minigames-check --only=tracks and menu,overpause all passed; check:rooms 238 passed, 0 failed. Latency: none,
 a class on the root element while a menu is up.
+
+## 2026-12-25, words for the drift rivals' lines and GT's pulled controller
+
+The four lines a drift rival says on the results page and GT's "Controller unplugged. The keys drive now" are in the
+nine languages. lint:i18n ok (7746 strings). Latency: none.

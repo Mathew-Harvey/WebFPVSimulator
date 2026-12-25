@@ -702,6 +702,8 @@ export default [
 "Lap {0} did not count: {1}",
 "{0} beside you, {1}",
 "You beat {0}!",
+"You beat {0} by {1} s",
+"{0} beat you by {1} s",
 "Race {0}, {1}",
 "{0} of {1} gates, {2}",
 "{0} passes you",

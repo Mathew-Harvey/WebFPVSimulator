@@ -21,6 +21,11 @@
  * of pressing never once came to the end of a run, so the results, the film
  * behind them and the page to keep were pages it had never pressed (2026-12-25).
  *
+ * WITH --touch=1 IT IS A PHONE: fingers down and drawn along, one or two at a
+ * time and as often as not off the wheel or the pedals, taps anywhere, and now
+ * and then the phone is turned. A thumb that a screen going out from under it
+ * leaves down is a press no key can make (2026-12-25).
+ *
  * WHAT IT HOLDS THEM TO, after every press: no error on the page, no frame
  * that faulted, no number of the game's own that stopped being one. And at the
  * end that whatever is up can be got out of by a player who only knows Escape
@@ -53,6 +58,7 @@ const MAPS = arg('map', 'gtring,drhoshi,dhsteps,surf').split(',');
 const SECONDS = Number(arg('s', 45));
 const SEED = Number(arg('seed', 1));
 const END = arg('end', '0') === '1';
+const TOUCH = arg('touch', '0') === '1';
 
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);
@@ -86,8 +92,9 @@ const SETUP = "return Boolean(document.querySelector('.gs.is-setup')) && !docume
 
 /* What there is to click: a button that can be seen and is on top, and none
  * that leaves for another site or for the menu, which is the end's to do. */
+const LEAVES = '/Leave|Steam|Report|Back to the menu|Fly your quad|Change|Builder|feedback/i';
 const BUTTONS = `[...document.querySelectorAll('button')].filter((b) => {
-  if (b.disabled || /Leave|Steam|Report|Back to the menu|Fly your quad|Change|Builder|feedback/i.test(b.textContent)) return false;
+  if (b.disabled || ${LEAVES}.test(b.textContent)) return false;
   const r = b.getBoundingClientRect();
   if (r.width < 8 || r.height < 8) return false;
   const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -100,7 +107,30 @@ async function monkey(map) {
   const did = [];
   const say = [];
   const note = (name, ok, detail) => say.push([name, ok, detail]);
-  const page = await openPage({ root: ROOT, width: 844, height: 420, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch&unlock=1`, seed: [LOW, PAD] });
+  const page = await openPage({
+    root: ROOT, width: 844, height: TOUCH ? 390 : 420, touch: TOUCH, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch&unlock=1`, seed: TOUCH ? [LOW] : [LOW, PAD],
+  });
+  let [wide, high] = [844, 390];
+  const fingers = (type, touchPoints) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints }, page.sessionId);
+  /* one or two fingers down, along and off again; `tap` is one, at once */
+  const thumb = async (tap) => {
+    const at = Array.from({ length: tap || roll() < 0.5 ? 1 : 2 }, (_, id) => ({ id, x: Math.floor(roll() * wide), y: Math.floor((tap ? roll() : 0.4 + roll() * 0.59) * high) }));
+    /* not on what leaves: that is the end's to do */
+    if (await ev(`return ${JSON.stringify(at)}.some((q) => { const e = document.elementFromPoint(q.x, q.y); const b = e && e.closest('button, a, input'); return Boolean(b) && (b.tagName !== 'BUTTON' || ${LEAVES}.test(b.textContent)); });`)) {
+      return;
+    }
+    did.push(`${tap ? 'tap' : 'thumb'} ${at.map((q) => `${q.x},${q.y}`).join(' ')}`);
+    await fingers('touchStart', at);
+    for (let i = 0; !tap && i < 5; i += 1) {
+      for (const q of at) {
+        q.x = Math.max(0, Math.min(wide - 1, q.x + Math.floor((roll() - 0.5) * 90)));
+        q.y = Math.max(0, Math.min(high - 1, q.y + Math.floor((roll() - 0.5) * 60)));
+      }
+      await fingers('touchMove', at);
+      await sleep(40 + roll() * 160);
+    }
+    await fingers('touchEnd', []);
+  };
   const ev = (body) => page.evaluate(`(async()=>{${body}})()`);
   const errors = () => page.errors.filter((e) => !/api\/|ERR_CONNECTION_REFUSED|ERR_FAILED|Failed to load resource|WebSocket/.test(e));
   const key = async (code, ms) => {
@@ -154,7 +184,15 @@ async function monkey(map) {
         }
       }
       const at = roll();
-      if (at < 0.22) {
+      if (TOUCH && at < 0.04) {
+        [wide, high] = [high, wide];
+        did.push(`(turned to ${wide} by ${high})`);
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: wide, height: high, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+        await sleep(200);
+      } else if (TOUCH && at < 0.7) {
+        await thumb(at > 0.5);
+        await sleep(40);
+      } else if (at < 0.22) {
         const i = Math.floor(roll() * PADS.length);
         const [x, y] = [roll() * 2 - 1, roll() * 2 - 1];
         /* and B is there what Escape is, below */
@@ -251,7 +289,7 @@ async function monkey(map) {
   } finally {
     await page.close();
   }
-  console.log(`monkey: ${map}, seed ${SEED}, ${SECONDS} s`);
+  console.log(`monkey: ${map}, seed ${SEED}, ${SECONDS} s${TOUCH ? ', by touch' : ''}`);
   for (const [name, ok, detail] of say) {
     check(name, ok, detail);
   }

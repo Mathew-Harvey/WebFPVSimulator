@@ -220,6 +220,9 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     let was = -1;
     let sank = 0;
     let falls = 0;
+    /* how long anybody goes at a walk, away from the gate and from a fall */
+    let walk = 0;
+    let walked = '';
     const fellAt = [];
     const lines = [];
     const paces = [];
@@ -229,6 +232,8 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
       const pace = [];
       let h0 = null;
       let peak = 0;
+      let slow = 0;
+      let since = 0;
       was = -1;
       p.on = false;
       for (let t = 0; t < R.runs[run].over; t += 20) {
@@ -248,6 +253,12 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
           leapt = Math.max(leapt, Math.hypot(q.x - p.x, q.z - p.z) * 50 - Math.max(q.v, p.v));
         }
         quick = Math.max(quick, q.v);
+        since = q.down > 0 || q.up > 0 ? 0 : since + 20;
+        slow = q.v < 3.5 && since > 5000 ? slow + 20 : 0;
+        if (slow > walk) {
+          walk = slow;
+          walked = `at ${q.s.toFixed(0)} of run ${run}`;
+        }
         /* a tenth of a second of it, and not one with a landing in it: what it
          * fell with a downslope turns into going. A pump is a push of up to a metre
          * a second at once, on top of the slope */
@@ -289,6 +300,7 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     check('they use the width of the track, and stay on it', Math.max(...lines.flat().map(Math.abs)) > 0.9 && out < 0.35, `${Math.max(...lines.flat().map(Math.abs)).toFixed(1)} off the middle at most, ${out.toFixed(2)} past the edge`);
     check('nobody turns, leans or goes anywhere in a jump', jerk < 15 && leapt < 1.5, `${jerk.toFixed(1)} rad/s ${where}, ${leapt.toFixed(2)} m/s`);
     check('nor is faster than a bike is there', quick > 11 && quick < 24, `${quick.toFixed(1)} m/s`);
+    check('and nobody goes at a walk, but from the gate and after a fall', walk < 2500, `${(walk / 1000).toFixed(1)} s ${walked}`);
     check('nor gains more than a hill gives', shove < 14, `${shove.toFixed(1)} m/s each second`);
     check('nor in the ground', sank < 0.05, `${sank.toFixed(2)} m`);
     check('and there are whips in it', whips >= 15, `${whips} in ten runs`);

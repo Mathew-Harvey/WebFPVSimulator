@@ -85297,3 +85297,13 @@ LATENCY: nothing on the way from hand to picture, and no draw more. The springs 
 
 CHECKS: check:ride on all ten (a new one: no knee or foot goes anywhere all at once, 3 to 6 cm where it was 10 to 11), check:crowd (six new), check:downhill 325,
 minigames-check ride (two new), ridetouch, film, lint:i18n, lint:preload, lint:quality. Verify was not run. Nobody has ridden or listened.
+
+### 2026-12-25 04:40Z, release: a bike film that was blind while the rider was down stopped the game
+
+Found by the random presses once they came to the results (`npm run check:monkeyend`, seed 1, Sakamichi Steps): a shot
+of the film with something between it and the rider gives its lens up and goes over to the chase, and the chase, with the
+rider thrown, goes to `thrown()`, which moved a lens that was not there. It starts from where it wants to be now. The
+same presses pass with it. Latency: none.
+
+Also of this join: `together-shots` gt and surf each failed once with fourteen browsers on this machine (a car half
+way round after four minutes, a heat a minute late) and passed alone.

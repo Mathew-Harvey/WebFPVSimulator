@@ -2454,6 +2454,9 @@ export class Ride {
     const gone = Math.max(0, Math.abs(left - to) - FALL_BESIDE);
     const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.75 + Math.min(1, gone) * 0.8, A[2] - p.hz * 2.4 + p.hx * s];
     const a = 1 - Math.exp(-dt * 9);
+    /* a cut to somebody who is already down: a film whose own shot was blind
+     * comes here with no lens to ease from */
+    this.camPos = this.camPos || w.slice();
     for (let k = 0; k < 3; k += 1) {
       this.camPos[k] += (w[k] - this.camPos[k]) * a;
     }

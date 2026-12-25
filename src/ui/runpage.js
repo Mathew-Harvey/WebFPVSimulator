@@ -10,8 +10,10 @@
  * letterer are not asked for before that.
  *
  *   openPage(root, { take, words, file, canvas, back })
- *     take(k)   a promise of panel k's picture, a canvas with what matters in
- *               the middle of it, or null for one there is not
+ *     take(k, grab)   a promise of panel k's picture, a canvas with what
+ *               matters in the middle of it, or null for one there is not.
+ *               `grab(canvas)` is as much of the game's own canvas as a panel
+ *               can show, as large as the page will want it
  *     words     { place, big, badge, other, against, line, said, call }: the
  *               place, the marks and the grade beside them, or somebody else's
  *               marks and who they are, one line under them, what somebody
@@ -44,6 +46,12 @@ import { closePadRow, openPadRow } from './padkeys.js';
 /* four by five, which is what a phone's feed shows whole */
 export const PAGE_W = 1080;
 export const PAGE_H = 1350;
+/* and how many times that it is drawn, by how many dots the game's canvas has
+ * from top to bottom: a poster on a large screen, a phone's own size on one */
+const FULL = 720;
+const sizeFor = (tall) => Math.round(Math.max(1, Math.min(2, tall / FULL)) * 4) / 4;
+/* the widest a panel's picture is in it, dots */
+const PIC_W = 1300;
 const M = 34;
 const FONT = fontFor('system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif');
 
@@ -195,11 +203,25 @@ function balloon(ctx, P, text, room, [at, mine]) {
   ctx.restore();
 }
 
-/* `pics` the three pictures, `words` as above */
-export function drawPage(canvas, pics, words) {
-  canvas.width = PAGE_W;
-  canvas.height = PAGE_H;
+/* What a panel can show of a game's canvas: a wide screen's is mostly not. */
+function grab(from) {
+  const h = from.height;
+  const w = Math.min(from.width, Math.round(h * 2));
+  const u = Math.min(1, (PIC_W * sizeFor(h)) / w);
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * u);
+  c.height = Math.round(h * u);
+  c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+  c.tall = h;
+  return c;
+}
+
+/* `pics` the three pictures, `words` as above, `times` its own size */
+export function drawPage(canvas, pics, words, times = 1) {
+  canvas.width = PAGE_W * times;
+  canvas.height = PAGE_H * times;
   const ctx = canvas.getContext('2d');
+  ctx.scale(times, times);
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
   const [A, B, C] = PANELS;
@@ -295,17 +317,25 @@ export function drawPage(canvas, pics, words) {
   return canvas;
 }
 
+/* The page stands on the run's own picture, out of focus and in the dark under
+ * a screen of dots, with a sheet of the pad under it and what can be done with
+ * it at its side: one thing in the middle, with air round it at any size. */
 const CSS = `
-.rp { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: min(4vw, 46px); padding: 18px max(18px, env(safe-area-inset-left)); box-sizing: border-box; background: radial-gradient(circle, #3a3454 1.6px, transparent 2px) 0 0 / 15px 15px #2b2640; pointer-events: auto; font-family: var(--ui-font); }
-.rp-page { position: relative; height: min(100%, calc((100vw - 300px) * 1.25)); aspect-ratio: 4 / 5; background: #f7f0dc; box-shadow: 12px 14px 0 rgba(0, 0, 0, .45); transform: rotate(-1deg); }
-.rp-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rp { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: calc(38px * var(--ui-k, 1)); padding: 24px max(24px, env(safe-area-inset-left)); box-sizing: border-box; background: #221e33; overflow: hidden; pointer-events: auto; font-family: var(--ui-font); }
+.rp-far { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .62; }
+.rp::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle, rgba(20, 16, 34, .62) 34%, transparent 38%) 0 0 / calc(9px * var(--ui-k, 1)) calc(9px * var(--ui-k, 1)), radial-gradient(ellipse at 50% 50%, rgba(29, 26, 43, .1), rgba(29, 26, 43, .78)); }
+.rp > :is(.rp-page, .gs) { position: relative; z-index: 2; }
+.rp-page { height: min(86%, calc((100vw - 370px * var(--ui-k, 1)) * 1.25)); aspect-ratio: 4 / 5; transform: rotate(-1deg); }
+.rp-page::before { content: ''; position: absolute; inset: 0; background: #e9dfc4; outline: calc(4px * var(--ui-k, 1)) solid #1d1a2b; transform: rotate(2.6deg); box-shadow: calc(12px * var(--ui-k, 1)) calc(14px * var(--ui-k, 1)) 0 rgba(18, 14, 30, .6); }
+.rp-page::after { content: ''; position: absolute; inset: 0; z-index: -1; background: #f7f0dc; }
+.rp-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #f7f0dc; outline: calc(4px * var(--ui-k, 1)) solid #1d1a2b; }
 .rp-page.is-in { animation: rp-in .32s cubic-bezier(.2, 1.5, .4, 1); }
 @keyframes rp-in { from { transform: rotate(3deg) scale(.92); } }
-.rp .gs { position: static; width: 224px; transform: none; max-height: none; }
-.rp .gs-acts { display: grid; grid-auto-flow: row; grid-template-columns: 1fr; margin-top: 0; gap: 14px; } .rp .gs-acts button { min-height: 46px; font-size: 18px; }
-.rp-page p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font: 900 italic 24px/1.2 var(--ui-font); color: #1d1a2b; }
-@media (max-width: 700px) and (orientation: portrait) { .rp { flex-direction: column; gap: 18px; } .rp-page { height: auto; width: min(100%, calc((100vh - 210px) * .8)); } .rp .gs { width: min(100%, 360px); } }
-@media (max-height: 480px) { .rp { padding-block: 8px; } .rp .gs { width: 190px; } }
+.rp .gs { left: auto; top: auto; flex: none; width: 272px; transform: rotate(1deg); max-height: none; overflow: visible; }
+.rp .gs-acts { display: grid; grid-auto-flow: row; grid-template-columns: 1fr; margin-top: 16px; gap: 14px; } .rp .gs-acts button { min-height: 46px; font-size: 18px; } .rp .gs-acts button.gs-go { min-height: 60px; font-size: 21px; }
+.rp-page p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; background: #f7f0dc; font: 900 italic 24px/1.2 var(--ui-font); color: #1d1a2b; }
+@media (max-width: 700px) and (orientation: portrait) { .rp { flex-direction: column; gap: 26px; } .rp-page { height: auto; width: min(94%, calc((100vh - 270px) * .8)); } .rp .gs { width: min(100%, 360px); padding: 14px 18px 18px; } .rp .gs-acts { margin-top: 12px; gap: 12px; } }
+@media (max-height: 480px) { .rp { padding-block: 8px; gap: 30px; } .rp-page { height: 92%; } .rp .gs { width: 190px; padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { .rp-page.is-in { animation: none; } }
 `;
 
@@ -339,8 +369,9 @@ export function openPage(root, { take, words, file, back }) {
   done.type = 'button';
   save.disabled = true;
   acts.append(save, done);
-  side.append(acts);
-  box.append(page, side);
+  side.append(el('span', 'gs-tag', tr('Manga page')), acts);
+  const far = el('canvas', 'rp-far');
+  box.append(far, page, side);
   root.append(box);
   const canvas = el('canvas');
   canvas.setAttribute('role', 'img');
@@ -383,12 +414,22 @@ export function openPage(root, { take, words, file, back }) {
   (async () => {
     const pics = [];
     for (let k = 0; k < PANELS.length && open; k += 1) {
-      pics.push(await take(k));
+      pics.push(await take(k, grab));
     }
     if (!open) {
       return;
     }
-    drawPage(canvas, pics, words);
+    drawPage(canvas, pics, words, sizeFor(Math.max(...pics.map((p) => (p && p.tall) || 0))));
+    /* a few dozen dots of the first of them, drawn large, is out of focus and
+     * costs nothing */
+    const p0 = pics.find(Boolean);
+    if (p0) {
+      far.width = 48;
+      far.height = 27;
+      const g = far.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(p0, 0, 0, 48, 27);
+    }
     for (const p of pics) {
       if (p) {
         p.width = 0;

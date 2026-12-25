@@ -2051,7 +2051,8 @@ async function scenePauseTrack() {
 
 /* What is called while the bike is ridden stands clear of the clock, the lesson,
  * the pads and the middle of the picture, taught or not: "Sent it!" lay over the
- * next bend, and then, moved, over the clock of everybody still being taught. */
+ * next bend, and then, moved, over the clock of everybody still being taught. A
+ * word leans two degrees, so its box is as high as its far end is: 0.035. */
 const RIDE_WORDS = `const r = window.__ride(); const H = r.hud; const was = [H.box.classList.contains('is-taught'), H.split.textContent, H.split.className, r.state, r.held, r.flashMs]; const bad = [];
   r.state = 'run'; H.split.className = 'ride-split is-up'; H.split.textContent = 'Slide scar +12.18'; const L = (b) => [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)];
   for (const taught of [true, false]) { H.box.classList.toggle('is-taught', taught);
@@ -2061,7 +2062,7 @@ const RIDE_WORDS = `const r = window.__ride(); const H = r.hud; const was = [H.b
       const on = [...document.querySelectorAll('.ride-top, .surf-learn, .ride-touch button, .ride-gauge')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => [e.className, e.getBoundingClientRect()]);
       if (w > h) on.push(['the middle', { left: w * 0.42, right: w * 0.58, top: h * 0.2, bottom: h * 0.8 }]);
       if (!b.width || b.left < 0 || b.bottom > h) bad.push('not on the screen ' + L(b));
-      for (const [n, o] of on) if (o.width !== 0 && b.left < o.right && b.right > o.left && b.top < o.bottom - 3 && b.bottom > o.top + 3) bad.push((taught ? 'taught ' : '') + H.flash.textContent + ' ' + L(b) + ' on ' + n + ' ' + L(o)); } } }
+      for (const [n, o] of on) if (o.width !== 0 && b.left < o.right && b.right > o.left && b.top + Math.max(0, b.right - o.right) * 0.035 < o.bottom - 3 && b.bottom > o.top + 3) bad.push((taught ? 'taught ' : '') + H.flash.textContent + ' ' + L(b) + ' on ' + n + ' ' + L(o)); } } }
   H.box.classList.toggle('is-taught', was[0]); H.split.textContent = was[1]; H.split.className = was[2]; r.state = was[3]; r.flashMs = 0; return bad.slice(0, 4).join(' | ');`;
 
 /* The ride on the glass: the drag that steers and the two pads. */

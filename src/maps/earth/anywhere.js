@@ -171,6 +171,13 @@ function groundUninked(look, post) {
   const own = was && 'comicUser' in was ? was.comicUser : was;
   look.onBeforeCompile = function earthPalette(shader, renderer) {
     own.call(this, shader, renderer);
+    /* Along a wall the sun only grazes, one step of the shadow map is a metre
+     * long, and the shadow of the eaves was a row of teeth down it: hatching,
+     * which this game has none of. Such a wall is in the sun, and that is all. */
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
+      /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( directionalShadowMap[^;]*\)) : 1\.0;/,
+      'directLight.color *= ( directLight.visible && receiveShadow ) ? mix( 1.0, $1, smoothstep( 0.4, 0.44, dot( geometryNormal, directLight.direction ) ) ) : 1.0;',
+    ));
     shader.vertexShader = shader.vertexShader
       .replace('attribute vec3 sfTint;', 'attribute vec4 sfTint;\nvarying float vLand;')
       .replace('sfLinear(sfTint)', 'sfLinear(sfTint.xyz);\n  vLand = sfTint.w');

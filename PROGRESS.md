@@ -80449,3 +80449,15 @@ rainforest, the primids the red sea , hawaii".
 - Went wrong twice first: a window of 150 m, then of 250 m, left half the square a field, since the square is wider than either.
 - Seen after: Beijing paved, Devon and a Punjab village as they were, Riyadh and Madrid right.
 - check:live (one new line), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:20 AM (Perth): no teeth on walls the sun grazes
+
+- Along a wall the sun only grazes, one step of the shadow map is drawn out a metre and more, so the shadow of the eaves was a
+  row of soft teeth and the foot of the wall was striped. It read as hatching, which is against the art rule. Such a wall now
+  takes no cast shadow (`groundUninked`, anywhere.js), and only on this map: a dot, a smoothstep and a mix a pixel where there
+  are shadows, no pass and no read added. Low has no cast shadows and draws what it drew.
+- What it costs the picture: a wall more than about 65 degrees off the sun is not darkened by its neighbour.
+- Tried first: a wide fade from 0.12 to 0.34, then 0.2 to 0.42. Both left faint stripes at the foot, so the change is quick.
+- Not mended: a wall the sun meets a little squarer still has stepped edges to a long shadow (the Giralda in Seville, from near).
+- Seen in Halifax, Seville, York and Osaka on High, Halifax on Low.
+- check:live, check:earth, lint:boot, lint:preload pass. None of them can see a shadow. Not run: verify. Nobody has flown it.

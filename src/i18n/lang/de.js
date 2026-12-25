@@ -7505,5 +7505,6 @@ export default {
 "6ck8mo": "Das vierte Paar",
 "13v7w17": "Der Weg um den Park",
 "1d1vshx": "Die Passstraße",
-"g5vfap": "{0} von {1}"
+"g5vfap": "{0} von {1}",
+"1b5gmok": "Welle"
 };

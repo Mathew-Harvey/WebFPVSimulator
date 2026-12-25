@@ -7505,5 +7505,6 @@ export default {
 "6ck8mo": "Le quatrième duo",
 "13v7w17": "L'allée autour du parc",
 "1d1vshx": "La route du col",
-"g5vfap": "{0} sur {1}"
+"g5vfap": "{0} sur {1}",
+"1b5gmok": "vague"
 };

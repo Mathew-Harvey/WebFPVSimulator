@@ -85496,3 +85496,11 @@ caught it at Raijin Ridge. It counts from where the lens would be. Latency: none
 - Filming a mini game (and goat herding, Infected's kind, a fight) asks how the round goes, then which quad. Back from the quad left the game altogether. It is the set up page again now, with what was picked, and Back from there is the track page or the Mini games page as before.
 
 Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots kept, Back to the tracks, then flown with those rules); minigames-check menu, with the new step for goat herding. Latency: none.
+
+## 2026-12-25: list seven, surf's track page on a phone
+
+- "Pick your wave" was half translated: the word had no line of its own. It has one in nine languages.
+- A wave's facts could not wrap, so a long one ran off the card's edge in German. They wrap now, and on a short phone the little chart gives them room.
+- Left: in Russian on a 360 by 640 phone the four rows of buttons still squeeze the facts. Languages are the Steam edition's, which is not flown on a phone.
+
+Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on 360x640 in German, Russian and English. Latency: none (words and CSS).

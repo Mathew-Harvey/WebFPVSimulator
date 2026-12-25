@@ -53,7 +53,7 @@ import {
   Race, LEVELS, LEVELS_WERE, gridOf, inOrder, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
-  CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
+  CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
 } from './keep.js';
 import { Heard, Teller } from './tell.js';
 import { Driver, DRIVERS, habitOf } from './driver.js';
@@ -2111,6 +2111,9 @@ export class GtGame {
       this.cup.races[this.cup.at].place = this.player.place;
       this.cupOver = cupRun(this.cup, list.map((c) => c.name));
       saveCup(this.cupOver ? null : this.cup);
+      if (this.cupOver) {
+        this.shelf = trophies(cupTable(this.cup).findIndex((q) => q.name === this.player.name) + 1);
+      }
     }
     this.startReel();
     this.results();
@@ -2460,6 +2463,18 @@ export class GtGame {
     tabs.append(press('Race', () => show(0)), press('Cup', () => show(1)));
     right.prepend(tabs);
     right.append(cup, roundsOf(this.cup));
+    if (this.cupOver && this.shelf) {
+      /* and all there have ever been, on a shelf of their own */
+      const shelf = el('div', 'gt-shelf');
+      this.shelf.forEach((n, i) => {
+        if (n) {
+          const d = el('div');
+          d.append(trophy(i + 1, 200), el('b', '', `\u00d7${n}`));
+          shelf.append(d);
+        }
+      });
+      right.append(shelf);
+    }
     show(this.cupOver ? 1 : 0);
   }
 

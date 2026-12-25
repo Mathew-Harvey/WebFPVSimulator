@@ -5496,6 +5496,17 @@ async function sceneGtCup() {
     const end = await ev("return { title: document.querySelector('.gt-res h2').textContent, go: document.querySelector('.gt-res .gs-go').textContent, on: document.querySelector('.gt-res .ride-b-tabs .is-on').textContent };");
     check('with a winner', /^You win the cup!/.test(end.title) && end.go === 'Another cup' && end.on === 'Cup', JSON.stringify(end));
     await snap(page, 'gt-cup-end');
+    const won = await ev(`${GR} return { by: document.querySelectorAll('.gt-res h2 .gt-trophy').length, shelf: document.querySelectorAll('.gt-shelf .gt-trophy').length, kept: localStorage.getItem('webfpv.gt.trophies.v1'), place: r.cup.races.map((q) => q.place || 0).join() };`);
+    check('and a trophy, that is kept', won.by === 1 && won.shelf === 1 && won.kept === '[1,0,0]', JSON.stringify(won));
+    await button('Manga page');
+    const cover = "const c = document.querySelector('.rp canvas[role=img]'); const b = document.querySelector('.rp .gs-go');";
+    check('whose page is the front of a magazine', await until(`${cover} return Boolean(c && b && !b.disabled);`, 40000) && await ev(`${cover} return /^You win the cup!/.test(c.getAttribute('aria-label')) && Math.abs(c.width / c.height - 0.8) < 0.001;`), await ev(`${cover} return c ? c.getAttribute('aria-label') : 'none';`));
+    /* the car is in it: its own yellow, where the picture is */
+    const seen = await ev(`${cover} const w = 60; const h = 75; const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'); g.drawImage(c, 0, 0, w, h); const d = g.getImageData(4, 18, 34, 30).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] > 95 && d[i + 2] < 90) n += 1; return n;`);
+    check('with the car on it', seen > 25, `${seen} of 1020`);
+    await snap(page, 'gt-cup-cover');
+    await button('Back');
+    check('and Back is the results again', await ev("return !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res'));"));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

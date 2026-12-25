@@ -1056,7 +1056,7 @@ export class Race {
     }
     c.dist = d;
     const mark = Math.floor(d / MARK);
-    while (c.mark < mark) {
+    while (c.mark < mark && !c.done) {
       c.mark += 1;
       c.marks[c.mark & 255] = this.clock;
     }
@@ -1386,18 +1386,28 @@ export class Race {
     }
   }
 
-  /* How far `b` is behind `a`, seconds; ahead is less than none. As it is
-   * timed at a track: when each went by the same place, which is the last
+  /* How far a car got, metres: one that is home did no more than its laps,
+   * however often it has rolled round since. */
+  went(c) {
+    return c.done ? c.finLap * this.L : c.dist;
+  }
+
+  /* How far `b` is behind `a`, seconds, and what it was on the line for two
+   * who are home; ahead is less than none. As it is timed at a track: when
+   * each went by the same place, which is the last
    * one the one behind has got to. And how long since the one in front was at
    * the next one, for as long as the one behind has not come to it: a car that
    * stands there went by its last before those who have since gone by it, and
    * was told they were behind. */
   gapOf(a, b) {
+    if (a.done && b.done && a.finLap === b.finLap) {
+      return b.time - a.time;
+    }
     const m = Math.min(a.mark, b.mark);
     if (m < 0 || Math.max(a.mark, b.mark) - m > 255) {
-      return (a.dist - b.dist) / 40;
+      return (this.went(a) - this.went(b)) / 40;
     }
-    const far = b.dist > a.dist;
+    const far = this.went(b) > this.went(a);
     const front = far ? b : a;
     let g = (far ? a : b).marks[m & 255] - front.marks[m & 255];
     if (front.mark > m) {
@@ -1470,7 +1480,7 @@ export class Race {
 
   /*
    * THE FLAGS, for whoever is at the wheel: 'blue' when somebody a lap ahead
-   * is close behind and wants by, 'yellow' when a car is stopped or facing the
+   * is close behind and wants by (nobody who is home does), 'yellow' when a car is stopped or facing the
    * wrong way on the road ahead, or nothing. Asked ten times a second. (Stopped
    * is for a second and more: twelve cars into a hairpin on the first lap are
    * as slow for a moment, one after another, and that is no yellow flag.)
@@ -1491,7 +1501,7 @@ export class Race {
         if (this.stands(o)) {
           return 'yellow';
         }
-      } else if (g < 0 && g > -55 && o.dist - c.dist > L * 0.5 && o.speed > c.speed - 6) {
+      } else if (g < 0 && g > -55 && !o.done && o.dist - c.dist > L * 0.5 && o.speed > c.speed - 6) {
         blue = true;
       }
     }

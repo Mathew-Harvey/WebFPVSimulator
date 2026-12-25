@@ -85397,3 +85397,29 @@ Latency: no draw, no program. A dolphin on Low has 958 triangles where it had
 932, for eight seconds a heat; the lens on an upright phone is one sum more.
 Checked in pictures at 844 x 390, 740 x 360 and 390 x 844 on Low, and with
 minigames-check surftouch, which now passes at all four of its sizes.
+
+
+## 2026-12-25 05:07Z: GT, the fourth list: somebody to race
+
+ASKED by the release thread, who watched a race on a real card: from 35 seconds on it was "a time trial with a leaderboard". MEASURED with a throwaway: six circuits, eight drivers from 1.3 laps of the ideal to 1.05, four seeds, 192 races, from 25 s to the flag.
+
+| driver, level | ahead within 40 m | alone (90 m in front, 60 behind) | place |
+| --- | --- | --- | --- |
+| 1.30, Beginner | 45 to 88 | 11 to 0 | 11.6 to 11.8 |
+| 1.20, Beginner | 44 to 64 | 23 to 2 | 8.2 to 8.2 |
+| 1.15, Beginner | 50 to 69 | 17 to 3 | 6.8 to 6.9 |
+| 1.15, State | 36 to 75 | 23 to 1 | 12.0 to 11.9 |
+| 1.12, Regional | 72 to 79 | 5 to 1 | 8.2 to 8.1 |
+| 1.05, Elite | 78 to 84 | 2 to 1 | 10.8 to 10.9 |
+
+(in a hundred; the second numbers are over four of the six circuits, so this is a direction and a size and not a third figure.)
+
+HOW. A rival has always had good minutes and bad ones, FORM either side of what they are worth, and when was a draw. `Race.company` says when, for the three nearest in front of the player and the three nearest behind: the bad ones when they are getting away, the good ones when they are being left. Never beyond FORM, some seconds to come round to it, nothing inside a third of a second, nothing in a room with friends in it, nothing in a filmed race, which has no player. The slow half of Beginner is nearly three in a hundred of a lap from one driver to the next, which no form bridged: theirs goes as wide as that now. A check in `rules`.
+
+ALSO: the manga page's rival speaks of the race (`remark`, a check that twelve races get twelve lines); the cup's five tracks under its table (a check in gtcup); practice's next medal; the arrow; gtshots waits for the row with Post in it, which had failed it twice on a busy machine.
+
+FOUND AND HANDED ON: the stars for a map over the next race's grid (ui.js, the release thread's).
+
+CHECKS: the whole of check:gt on all nine tracks, on e270fc70 (after it: the check for company, and none of it once a friend is in the room; rules run again, 24 passed). gt, gtcup, gtshots, gttouch, together-shots --only=gt against the board, ride-monkey --end=1 --map=gtring seeds 11 and 12: all passed. verify was not run.
+
+LATENCY: none to measure. Ten times a second, one subtraction and a clamp for each rival. No draw.

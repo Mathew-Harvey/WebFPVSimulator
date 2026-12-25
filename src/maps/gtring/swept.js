@@ -31,6 +31,7 @@ import {
   acrossAt, circuit, pointAt, ring, roadHeight,
 } from './course.js';
 import { circuitGround, hash2, quayZ, SEA } from './ground.js';
+import { panelMesh, Panels } from './panels.js';
 import { CELL, cutOf, sharesOf } from '../../art/partnerboard.js';
 import {
   cellOf, drawPrints, MAKERS, PARTNER_CELLS, SPARE,
@@ -1243,7 +1244,7 @@ export function wordMeshes(B, cel, low) {
 /* ------------------------------------------------------------------ */
 
 /* Every flag in one mesh, blown by the vertex shader: 24 triangles each. */
-export function flagMesh(list, cel, colourOf, low) {
+export function flagMesh(list, cel, colourOf, low, panels = []) {
   const nx = low ? 3 : 6;
   const pos = [];
   const nor = [];
@@ -1277,6 +1278,9 @@ export function flagMesh(list, cel, colourOf, low) {
       const a = base + i * 2;
       idx.push(a, a + 1, a + 3, a, a + 3, a + 2);
     }
+  });
+  const faces = panelMesh(panels, {
+    pos, nor, col, at, idx,
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1312,6 +1316,7 @@ export function flagMesh(list, cel, colourOf, low) {
   return {
     mesh: m,
     time,
+    panels: new Panels(panels, faces, g.attributes.color),
     dispose() {
       g.dispose();
       mat.dispose();

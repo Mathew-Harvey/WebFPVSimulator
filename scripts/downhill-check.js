@@ -66,6 +66,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
   return /^three(\\/|$)/.test(name) ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(NOTHING)}`)}, shortCircuit: true } : next(name, context);
 }`)}`);
 const { buildCourse } = await import('../src/maps/downhill/build.js');
+const { lanesOf } = await import('../src/maps/downhill/runners.js');
 const { buildReal } = await import('../src/maps/downhill/real/build.js');
 const { LOOK } = await import('../src/maps/downhill/real/paint.js');
 
@@ -133,6 +134,33 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
    * THE RIDERS, off the runs that were recorded of them (film/ID.js), as the
    * shell asks for them: a pose a step, by the clock.
    */
+  /* THE FAN WHO RUNS ALONG (runners.js) runs where nobody stands and nothing is,
+   * never on the trail, on the ground, and there are some on every track */
+  {
+    const lanes = [];
+    const { I, ground, parts } = first || buildCourse(id);
+    for (const _ of lanesOf(I.people, c, ground, parts, lanes)) { /* all of it at once */ }
+    const half = (s) => (c.halfAt ? c.halfAt(s) : legAt(c, s).half);
+    const bad = [];
+    for (const l of lanes) {
+      const dressed = parts.filter((p) => p.solid && p.name !== 'spectator' && p.name !== 'crowd');
+      for (const [x, y, z] of l.pts) {
+        if (dressed.some((p) => (p.t === 'box' || (p.a && p.b)) && inside(p, x, y + 1, z))) {
+          bad.push(`${l.s.toFixed(0)} in a ${dressed.find((p) => (p.t === 'box' || (p.a && p.b)) && inside(p, x, y + 1, z)).name}`);
+        }
+        if (Math.abs(ground.floor(x, z) - y) > 0.3) {
+          bad.push(`${l.s.toFixed(0)} off the ground`);
+        }
+        if (c.points.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < half(q.s) ** 2)) {
+          bad.push(`${l.s.toFixed(0)} on the trail`);
+        }
+        if (I.people.some((q, k) => k !== l.who && (q.x - x) ** 2 + (q.z - z) ** 2 < 0.36)) {
+          bad.push(`${l.s.toFixed(0)} through somebody`);
+        }
+      }
+    }
+    check('there are places for a fan to run along beside a rider, and nothing and nobody in them', lanes.length >= 3 && !bad.length, `${lanes.length} places${bad.length ? `, ${[...new Set(bad)].slice(0, 4).join(', ')}` : ''}`);
+  }
   const R = ridersOf(id, (await import(`../src/maps/downhill/film/${id}.js`)).default);
   const poses = pw.makeVehiclePoses();
   check('two bikes to draw them with, and ten runs, two by each of five', R.riders.length === RIDERS && RIDERS === 2 && R.runs.length === 10 && WHO.every((_, w) => R.runs.filter((r) => r.who === w).length === 2), R.runs.map((r) => WHO[r.who][0]).join(', '));

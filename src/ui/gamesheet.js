@@ -159,6 +159,8 @@ const CSS = `
 .gs-row.is-more b { font: 900 italic 15px/1.1 var(--ui-font); } .gs-row.is-more em { font-style: normal; opacity: .78; }
 .gs.is-tight .gs-note { min-height: 34px; margin-top: 3px; } .gs .gs-row.is-more:has(span) { grid-column: 1 / -1; }
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
+/* eight rows down a small laptop's window, and the last of them was cut in half */
+@media (min-width: 1000px) and (min-height: 600px) and (pointer: fine) { .gs.is-two.is-low .gs-rows:has(> :nth-child(15)) > .gs-row { min-height: 35px; } .gs.is-two.is-low .gs-rows:has(> :nth-child(15)) > .gs-row.is-more button { height: 28px; min-height: 28px; } }
 /* a finger is no smaller for the page being tight */
 @media (pointer: coarse) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-row.is-more.is-more button { min-height: 44px; } .gs .gs-acts button { min-height: 44px; } }
 @media (max-width: 480px) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-row button.gs-open { height: auto; min-height: 44px; } .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }

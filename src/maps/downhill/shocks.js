@@ -155,6 +155,7 @@ export class Shocks {
     this.kick = 0;
     this.free = 0;
     this.fist = 0;
+    this.park = 0;
     this.foot = 0;
     this.lean = 1;
     for (const k of KEEPS) {
@@ -301,6 +302,8 @@ export class Shocks {
     this.free = o.stunt > 0 ? smooth(o.stunt) : 0;
     /* over the line and pleased with it: one arm up, and sat up under it */
     this.fist = o.cheer > 0 ? smooth(o.cheer) : 0;
+    /* stood still with both feet on the ground */
+    this.park = o.park > 0 ? smooth(o.park) : 0;
     if (o.stunt < 0) {
       this.foot = (this.foot ? this.foot > 0 : o.whip > 0) ? smooth(-o.stunt) : -smooth(-o.stunt);
     } else {

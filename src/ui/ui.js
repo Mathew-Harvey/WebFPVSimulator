@@ -555,6 +555,11 @@ const CRUMBS = {
  * another day finds the cursor where they left it, as each game's track
  * page keeps its track. */
 const LAST_GAME = 'webfpv.games.last.v1';
+
+/* The track page, kept once it has come: going back to it then draws it in
+ * the same turn as the Mini games page under it, which otherwise showed for
+ * a moment first (asking import() again takes a turn of its own). */
+let trackPagesLib = null;
 function savedGame() {
   try {
     return window.localStorage.getItem(LAST_GAME) || '';
@@ -6708,6 +6713,16 @@ export class Ui {
    */
   get mapGamePick() {
     return Boolean(this.mapGamePickOn);
+  }
+
+  /* The gap between choosing a game and its next page showed the cards for
+   * a moment (a film of the menus, 2026-12-25), so they are hidden through
+   * it as well, and for no longer than a page should take: one that never
+   * comes still leaves the cards. */
+  passCards() {
+    document.documentElement.classList.add('is-gamepassing');
+    clearTimeout(this.passTimer);
+    this.passTimer = setTimeout(() => document.documentElement.classList.remove('is-gamepassing'), 3000);
   }
 
   set mapGamePick(on) {
@@ -15833,7 +15848,7 @@ export class Ui {
     this.gameDooring = true;
     let to = null;
     try {
-      const pages = await import('./trackpage.js');
+      const pages = trackPagesLib || (trackPagesLib = await import('./trackpage.js'));
       if (this.onUiSound) {
         this.onUiSound('select');
       }
@@ -15883,7 +15898,7 @@ export class Ui {
     }
     this.gameDooring = true;
     try {
-      const pages = await import('./trackpage.js');
+      const pages = trackPagesLib || (trackPagesLib = await import('./trackpage.js'));
       return await pages.askTrack(this, { letterHeading }, game, { at, riding: sheet, only });
     } catch (e) {
       console.warn('garage: the track page did not load', e);
@@ -16027,6 +16042,7 @@ export class Ui {
     /* Before the shelf is built: Freestyle does not list the mini game
      * maps, and this is how the shelf knows the pilot came for one. */
     this.mapGamePick = true;
+    this.passCards();
     this.pickerShelfChosen('maps');
     /* The picker is fetched on its first visit (mountPicker), so the very
      * first game played from the page waits for it, on the map cards. */

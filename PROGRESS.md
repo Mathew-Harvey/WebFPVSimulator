@@ -87274,6 +87274,21 @@ together-shots gt (its first run beside three others ran out of time waiting for
 
 Latency: nothing in the input path and nothing drawn. A sort of twelve numbers when a car passes a mark every kilometre and a half.
 
+## 2026-12-25, friends' rooms in nine languages, and on a phone held sideways
+
+About 40 lines of the room pages and banners stayed English with another language picked (the host heading, "(optional)",
+welcome, room code, join, move and swap, ready counts, "Home in"). Added, with patterns where a name goes in. "Go to
+{0}" goes through trf, because "Go to" has no three letter run for a pattern to hold on to.
+
+Pilot counts were wrong rather than English: "{0} of {1}" is the trick film's rotation key, so "1 of 16" read "1 16" in
+German and "1 (16)" in Russian. The rooms now write 1/16 where the label beside it says what is counted, and "1 of 16
+pilots" where it does not. A full room with no name no longer says "Room That room".
+
+On a phone held sideways (max-height 520) the room's form pages left the fields about 100 px to scroll in, now about 220:
+smaller title, tighter rule, the note beside its button. The "In a room" card's Got it button fits without a scroll.
+
+Also four new drift rival lines, for the drift thread's balloons.
+
 
 
 ## 2026-12-25, the burst stickers and the empty Rooms shelf
@@ -87473,3 +87488,126 @@ the quad up, mean and most: Hoshizaka 51.5 and 75, now 50.7 and 70; Kirigaoka 53
 Momijisawa 64.6 and 102, now 60.5 and 94; Port Calista 58.0 and 96, now 57.1 and 95; Copper Hollow 49.9 and 80, now
 49.5 and 69. Medium, on Port Calista alone: 51.5 and 68, now 51.7 and 69. The quad is about 900 triangles. Counts, not
 times: there is no card here to time it on.
+
+## 2026-12-25 Surf, round thirteen: a heat that is one, and falls seen from in front
+
+Four whole heats on giant and clean waves (Hundred Mile Bank, Devil's Stair, Forte Grande, Motu Mana), two in Manual.
+
+- **Nobody new meets a nine that somebody fell into.** Rivals are picked to be about as good as the player, and a wave that
+  came to nothing got another go; one that came to far too much did not. Beside somebody on their first heat (two a wave)
+  as much as one wave in seven at some spots was over twice what it should be, 9.7 the most seen. It has another go now, by
+  hands a little less sure (`LUCK` in src/game/surfheat.js). 0 of 324, and it takes no longer to work out.
+- **A nine that ends in a fall is a nine.** "Kaia wipes out" beside 9.7. A mark is for all of a wave up to the fall, so five
+  and over is shown for the best of it and named for that (`spilt`), the player's own as well.
+- **A rival's fall is seen from in front of the wave.** The lens stopped where they went in, the wave did not, and it went
+  up through the lip: the last second was the back of it. It goes on ahead at the wave's speed, and the white water comes.
+
+Checked: the parts of check:surf these are in, 93 and 62 passed, one new and one with more in it. The whole of it before
+the hand over.
+
+Latency: nothing in the input path and nothing while somebody rides but the working out of the others' next wave, whose
+share of a frame is as it was.
+
+## 2026-12-25, no flash of the maps menu on the way from a game's page
+
+The cards are how a one map game is flown, and between choosing Film it, Race with friends or Race it yourself and the
+next page they were drawn for about half a second (filmed: the Freestyle maps shelf with its Fly this button). They are
+hidden through that gap now, with the key hints, by a class that lets go by itself after three seconds, so a page that
+never comes still leaves them. A new block in the tracks scene watches from the press to the next page; it failed with
+the fix taken out, naming the pieces it saw, and passes with it.
+
+Checks: minigames-check --only=tracks and menu,overpause all passed; check:rooms 238 passed, 0 failed. Latency: none,
+a class on the root element while a menu is up.
+
+## 2026-12-25, GT: Christmas Day, the seventeenth list
+
+- **A rolling start** (Start in the garage: Standing or Rolling, Standing unless picked). Two rows at 83 km/h, the car drives itself
+  in its place in them till GO, and has its own gears back then. Not in practice, a room, or on a player's own track. The
+  row is `inRow()` in src/game/gt/race.js. On all nine tracks: nobody more than 0.1 m out of line, the first of them 9 to 11 m
+  from the line at GO, and no more hard knocks in the first forty seconds than from the lights.
+- **Light panels before the bends** (src/maps/gtring/panels.js): yellow, on and off, on those in the 330 m before a car that has stopped or is
+  the wrong way round; blue on the ones ahead of a driver who has to let somebody by; green at the off and when a yellow is over.
+  They are on the end of the flags' own mesh, which is the draw call it was: four more triangles each, 8 to 65 of them. A colour is sent when one changes.
+- **A rival looks in its mirror on the brakes** (`near` in src/game/gt/driver.js). Somebody who is not going to stop in time is let have a
+  little of the room there is, never past what the bend holds. A new driver on four keys with Steering help who brakes for what they see, hard
+  hits in the back of somebody in three laps, before and after: 15.2 and 10.5, 11.3 and 6.5, 8.5 and 4.2, 9.5 and 4.3, 15.3 and 6.2 on
+  five tracks. One who does not look at all: a fifth fewer. Tried and left out: braking earlier and softer with somebody behind (no
+  better), and moving aside as well (hit as often).
+- **The race waits when the pad or the wheel is pulled out**, and says who drives when it goes on. It fell back to the keys in silence and the
+  car rolled on. `gone()` in src/input/rig.js, for whichever game asks; half a second, so a browser that leaves a pad out for a frame is nothing.
+- **The garage at 1280x720** had its last row cut in half: eight rows down stand a little closer there (src/ui/gamesheet.js).
+- **What is told on the grid is under the lights and not behind them.**
+- **Spray off a damp road** was round balls in two rows, one a tyre. It is wide and low now and comes off all of the back of the car.
+- Measured and left: changing the car, its paint or the light in the garage links nothing again, and a race after it links nothing.
+
+What went wrong. The note over a word on a phone (list sixteen's check) was measured by the word's box, which leans across the whole window, and
+came out 12 pixels under when the letters were 4 clear: it measures the letters' foot now, and no number it is held to changed.
+The mirror's first version did nothing on four tracks, because a rival off its line has a second limit for the bend it has left itself.
+
+Checked: gt-check on all nine tracks at the rivals' last change (338 to 369 passed each, 0 failed), then its parts lit, counts, rolls, place, cars and road
+on all nine again after the panels (92 each, 0 failed); minigames-check gt, gtshots, gtcup, gtquali, gttouch, gtload, gtwheel; together-shots gt; ride-monkey seeds 75 and 76;
+the nine films run again and the same; lint:i18n, lint:preload. `npm run verify` not run: no change to the plant, the ABI or the build. Not driven.
+
+Latency: nothing in the input path but one comparison a frame for whether the pad is there. No draw call more on any preset. Ten times a second
+the panels are asked what they show; the spray has at most the 420 puffs it had, on Medium and High only.
+## 2026-12-25, words for the drift rivals' lines and GT's pulled controller
+
+The four lines a drift rival says on the results page and GT's "Controller unplugged. The keys drive now" are in the
+nine languages. lint:i18n ok (7746 strings). Latency: none.
+
+## 2026-12-25, and on the way back
+
+Back from the room, the shoot or the quad page drew the Mini games page on its own before the game's page came over it
+(two painted frames in the check's browser): asking import() for the page again takes a turn of its own. The module is
+kept once it has come, so both are drawn in the same turn. The new block in the tracks scene counts those frames; it
+failed with the old import (2) and passes with none.
+
+Checks: minigames-check --only=tracks all passed. Latency: none.
+
+## 2026-12-25, bikes: Christmas Day round 22, the fan who runs along
+
+**Nobody at the tape ever left their spot.** At every race there is somebody who runs beside a rider for as long as they
+can keep up. Now there is one here: where the track is slow a fan comes off the tape with a flag up, runs out in front
+shouting, and stops and jumps as the rider goes by. Two to five times a run on nine tracks, never within 24 seconds of the
+last one, and not at Plan du Loup, where it rains and they stand under capes. If the rider falls the runner stops and has
+their hands to their head like everybody else. `src/maps/downhill/runners.js`.
+
+Where somebody can run is found, not placed: from everybody at the tape, seventeen metres on along their own side, over
+ground a person can run on, with nothing solid, nobody else and no trail in the way. 7 to 19 places a track. It is looked
+for on the set up page, a millisecond a frame, and the eight poses of the stride are made and shown to the card there too,
+so nothing is built or sent up in a run. Only for somebody riding: a solid stays where the person stood, so with a quad in
+the air nobody runs.
+
+What went wrong: the shader tells one person from another by where their instance stands, so a runner moved the usual way
+would have changed shirts at every step: the mesh is moved and the instance is not. The first version set off so late that
+the rider was past before the arms were up. The search was held to a time by a clock, and a page whose clock is stood still
+(every one of our own films is) would have looked for ever: it counts as well. Also: one line of Race day in Russian reads
+right now (the menus thread).
+
+Latency: looking for places costs a millisecond a frame on the set up page and at the gate, and nothing in a run. While
+somebody runs, their own draw is made up for by the crowd, who only cheer and do not clap meanwhile: 118 draws before and
+118 with a runner on Low at Mont Renard, 230 and 229 on Medium at Timber Hollow, triangles within half a hundredth either
+way. Counted, not timed on a card. New checks: a line a track in `check:downhill`, two in `minigames-check --only=rideday`.
+
+## 2026-12-25, bikes: Christmas Day round 23, the podium
+
+**Winning a race day was a line of text.** Whoever ends one in the first three is seen on the steps now
+(`src/maps/downhill/podium.js`): across the run out just past the arch, the three of them astride their bikes with both
+feet down, the winner's arm up and the others' going up in turn, paper in the air and the crowd behind, for fifteen
+seconds, and then the film of the run goes on. Each has their own number: 3, 8, 14, 5 and 11 for the five who are filmed,
+also when they come down as the last two, and 1 for a player who wins. Nothing solid and never there in a run.
+
+**Both feet on the ground.** A rider who stood still stood on two wheels with their feet on the pedals. `park` in
+`rig.js` puts both feet beside the bike and the hips in front of the saddle; the set up page has it too, and the gate does
+not, where they are ready to go.
+
+Also: on a small phone held sideways the first two rows of times on the results were under the feedback button. They
+start below it. With a finger the page stands clear of that button, and the same gap there made it eight pixels too tall
+for a 740 by 360 phone, which `ridetouch` caught: so it is for a mouse only.
+
+What went wrong: the steps' own flag in bikes.js had the name of a function there already; caught by the syntax check.
+`check:film` failed on round 22's tree while three browsers shared the machine, and passed by itself with nothing changed.
+
+Latency: none in a run and none on the input path. On the results page, for fifteen seconds after a race day ended in the
+first three: two more bikes and the steps, and a picture of half the usual size for each number, made then. One number of
+the rig more to blend a rider by, nought in a run. Three lines more in `minigames-check --only=rideday`.

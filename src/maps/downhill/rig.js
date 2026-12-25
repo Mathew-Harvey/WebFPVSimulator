@@ -327,7 +327,9 @@ export function stand(M, p, steer = 0, roll = 0) {
     turned(M, at(BONE.pedalR + i), v0[0], v0[1], v0[2], 0, lie, 0);
     /* off it and out to the side, the toes with it */
     const kick = p.foot && (p.foot < 0) === (i === 0) ? Math.abs(p.foot) : 0;
-    turned(M, at(BONE.footR + i), v0[0] - kick * 0.2, v0[1] + kick * 0.2, v0[2] + s * kick * 0.52, -s * (0.07 + 0.5 * kick), lie - 0.3 * kick, 0);
+    /* or on the ground beside the bike, both of them, stood astride it */
+    const g = p.park || 0;
+    turned(M, at(BONE.footR + i), (v0[0] - kick * 0.2) * (1 - g) + 0.075 * g, (v0[1] + kick * 0.2) * (1 - g) + 0.012 * g, (v0[2] + s * kick * 0.52) * (1 - g) + s * 0.255 * g, -s * (0.07 + 0.5 * kick + 0.14 * g), (lie - 0.3 * kick) * (1 - g), 0);
     over(M, at(BONE.footR + i), ANKLE[0], ANKLE[1], s * ANKLE[2], ank[i]);
   }
   /* THE HANDS, on the grips */
@@ -356,13 +358,21 @@ export function stand(M, p, steer = 0, roll = 0) {
    * its own length between the two */
   let hx = HIP[0] + p.hipX;
   let hy = HIP[1] + p.hipY;
-  const hz = p.hipZ;
+  const hz = p.hipZ * (1 - (p.park || 0));
   let cx = SHOULDER[0] + p.chestX;
   let cy = SHOULDER[1] + p.chestY;
   const cz = p.chestZ;
+  if (p.park) {
+    /* in front of the saddle, straight up on both legs, a hand or two still on
+     * the bars */
+    hx += (0.05 - hx) * p.park;
+    hy += (0.955 - hy) * p.park;
+    cx += (0.21 - 0.05 * p.fist - cx) * p.park;
+    cy += (1.4 - cy) * p.park;
+  }
   /* over the saddle or behind it, never in it */
   const low = SADDLE + p.heave + p.tilt * hx;
-  if (hy < low) {
+  if (hy < low && !(p.park > 0.5)) {
     const by = low - hy;
     hx -= by * 1.1;
     hy = Math.max(hy, low - clamp((-0.4 - hx) * 1.6, 0, 0.2));

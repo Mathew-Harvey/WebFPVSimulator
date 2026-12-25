@@ -60,9 +60,10 @@ import {
 } from './keep.js';
 import { Heard, Teller } from './tell.js';
 import {
-  Driver, DRIVERS, habitOf, nothingKnown, rememberedBy,
+  Driver, DRIVERS, habitOf, nothingKnown, rememberedBy, soreOf,
 } from './driver.js';
 import { racePath, speedsFor } from './line.js';
+import { Quali } from './quali.js';
 import { ADVICE, Coach } from './coach.js';
 import { Drill, bendsOf } from './drill.js';
 import {
@@ -119,7 +120,10 @@ const FAR = 50;
 const RIVALS = [3, 5, 7, 9, 11];
 /* Where the grid has you: with half a dozen to pass, where your own best lap
  * of the circuit would have put you, or last. */
-const GRIDS = ['In the pack', 'By your best lap', 'At the back'];
+const GRIDS = ['In the pack', 'By your best lap', 'At the back', 'A lap to qualify'];
+const QUALIFY = 3;
+/* What is left of a rival's temper when it is spoken of: not over the knock. */
+const SORE_READ = 57;
 /* What sets the car while it is driven (src/input/rig.js has the buttons). */
 const SET_KEYS = {
   Digit1: ['tc', -1, 'Traction control'], Digit2: ['tc', 1, 'Traction control'], Digit3: ['bias', -1, 'Brake balance'], Digit4: ['bias', 1, 'Brake balance'],
@@ -444,7 +448,7 @@ export class GtGame {
       if (go === 'cup') {
         this.startCup();
       } else {
-        this.start(go === 'practice');
+        this.drive(go === 'practice');
       }
     }
   }
@@ -824,7 +828,13 @@ export class GtGame {
       this.held = practice;
       return;
     }
-    this.start(practice);
+    this.drive(practice);
+  }
+
+  /* On to the road: to practise, to race, or to qualify for the race first. */
+  drive(practice) {
+    this.qualify = !practice && !this.here && this.prefs.grid === QUALIFY;
+    this.start(practice || this.qualify);
   }
 
   /* The seat's settings, shared with the drift game (../../car/seatview.js). */
@@ -881,12 +891,17 @@ export class GtGame {
     if (this.here || !p.grid) {
       return Math.round(n * 0.65);
     }
-    const best = p.grid === 1 ? bestOf(p.car, p.help) : null;
+    /* (another race after the one that was qualified for: the lap stands) */
+    const Q = this.qualified;
+    const best = p.grid === 1 ? bestOf(p.car, p.help) : (p.grid === QUALIFY && Q && Q.t && Q.on === this.R.id + p.car ? Q : null);
     return best ? gridOf(p.level, n, best.t / idealOf(p.car)) : n;
   }
 
   gridSaid() {
     const p = this.prefs;
+    if (p.grid === QUALIFY) {
+      return 'One flying lap, then the race';
+    }
     if (p.grid !== 1) {
       return '';
     }
@@ -1302,6 +1317,8 @@ export class GtGame {
     }
     this.useQuat = false;
     this.race = null;
+    this.quali = null;
+    this.raceAt = 0;
     this.log = null;
     this.reel = null;
     this.cars.ghostHide();
@@ -1332,10 +1349,16 @@ export class GtGame {
   /* `room`, if it is one: { goIn, slot, n, bots: [{ id, name }] }, from
    * `gate`. Whoever else is in it is let in as they are seen. */
   start(practice, room = null, cup = null) {
+    /* a lap to qualify first; or the race one has just been done for, with
+     * those who were on its board */
+    const first = Boolean(this.qualify && practice);
+    const from = !practice && !room && !cup && this.quali && this.quali.place ? this.quali : null;
+    this.qualify = false;
+    this.quali = null;
     this.leaveRace();
     this.waiting = 0;
     /* (another go goes straight to the wheel) */
-    this.opening = this.state === 'garage' && !practice && !room && !stillPlease();
+    this.opening = (this.state === 'garage' || from) && !practice && !room && !stillPlease();
     this.flagAt = 0;
     this.roundBy = 0;
     this.rockets = null;
@@ -1344,7 +1367,7 @@ export class GtGame {
     const p = this.prefs;
     this.level = cup ? cup.level : p.level;
     /* (a cup's rivals are in the same cars all the way) */
-    const seed = room ? room.n * 977 + 13 : (cup ? cup.seed : (Math.floor(performance.now() * 7) % 100000) + 1);
+    const seed = room ? room.n * 977 + 13 : (cup ? cup.seed : (from ? from.seed : (Math.floor(performance.now() * 7) % 100000) + 1));
     this.me = this.entryOf(p.car, p.livery);
     const free = this.cars.entries.map((e, k) => k).filter((k) => k !== this.me && !(this.cars.bikes[k].guest >= 0));
     /* the ones there are, in an order that is this race's own */
@@ -1372,6 +1395,7 @@ export class GtGame {
     this.inRoom = Boolean(room);
     this.table = false;
     this.newBest = false;
+    this.ran = [];
     /* what the rivals have learnt of whoever drives, on this road */
     if (!this.known || this.known.id !== this.R.id) {
       this.known = { id: this.R.id, by: nothingKnown() };
@@ -1387,7 +1411,7 @@ export class GtGame {
       field: field.map((k, i) => ({ car: this.cars.entries[k].car, k, ...(room ? room.bots[i] : null) })),
       shuffle: seed % DRIVERS.length,
       player: {
-        car: p.car, slot: room ? room.slot : (cup ? Math.round((n - 1) * 0.65) : this.gridAt(n - 1)), livery: p.livery,
+        car: p.car, slot: room ? room.slot : (cup ? Math.round((n - 1) * 0.65) : (from ? from.place - 1 : this.gridAt(n - 1))), livery: p.livery,
       },
       ...(room ? { goIn: Math.max(0.05, room.goIn), you: room.you } : null),
     });
@@ -1399,6 +1423,15 @@ export class GtGame {
     this.player = this.race.player;
     this.player.k = this.me;
     this.forCup(cup);
+    if (first) {
+      const them = free.slice(0, this.many).map((k, i) => ({ k, name: DRIVERS[(i + (seed % DRIVERS.length)) % DRIVERS.length].name }));
+      this.quali = new Quali(them, {
+        level: this.level, seed, ideal: idealOf(p.car), spec: this.player.spec,
+      });
+    }
+    if (from) {
+      this.stakes = from.lap ? `You start ${ordinal(from.place)}, with ${fmt(from.lap)}` : 'No lap that counts: you start last';
+    }
     this.roundN = room ? room.n : -1;
     this.kit = GT3_ORDER.indexOf(p.car) * 3 + (p.livery % 3);
     this.teller.clear();
@@ -1424,6 +1457,7 @@ export class GtGame {
     this.wornSaid = false;
     this.habits = new Set();
     this.recalls = new Set();
+    this.sores = new Set();
     this.habitAt = 0;
     this.trendAt = -1;
     this.trend = null;
@@ -1455,6 +1489,9 @@ export class GtGame {
     this.drill = null;
     this.recall();
     this.gi = 0;
+    if (first) {
+      this.toBeat();
+    }
     /* one bend of it, if that is what was asked for */
     const bend = practice && !room && this.coach && this.oneBend ? bendsOf(m.spec).find((q) => q.name === this.oneBend) : null;
     this.oneBend = bend ? bend.name : '';
@@ -1464,7 +1501,7 @@ export class GtGame {
       this.drill.best = b > bend.ideal * 0.9 ? b : 0;
       this.drill.path = null;
     }
-    this.pacers = practice && !room && this.coach ? this.paced(m.spec, bend) : null;
+    this.pacers = practice && !first && !room && this.coach ? this.paced(m.spec, bend) : null;
     if (bend) {
       this.fromTop();
     }
@@ -1486,6 +1523,9 @@ export class GtGame {
       this.chipped();
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
+      if (first) {
+        H.say('Qualifying', 1800);
+      }
       H.named(this.opening ? this.R.name : '', this.opening ? [this.cup ? `Cup, race ${this.cup.at + 1} of ${CUP_RACES}` : '', this.stakes, ...this.raced()].filter(Boolean) : []);
       if (this.stakes && !this.opening) {
         H.tell(this.stakes, 6000);
@@ -1576,7 +1616,9 @@ export class GtGame {
   fieldOf() {
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     if (this.hud) {
-      this.hud.setField(this.race.cars.map((c) => ({ player: c.player, colour: this.colour(c) })));
+      const all = this.race.cars.map((c) => ({ player: c.player, colour: this.colour(c) }));
+      /* (on the board and not on the road, or on the drawing of it) */
+      this.hud.setField(this.quali ? all.concat(this.quali.rivals.map((c) => ({ off: true, colour: this.colour(c) }))) : all);
     }
   }
 
@@ -1872,6 +1914,13 @@ export class GtGame {
       this.claim = 0;
       if (c.place === 1 && H && !this.table) {
         H.say('You win!', 2400, 'good');
+      }
+    }
+    if (!paused && this.raceAt && this.t > this.raceAt) {
+      this.raceAt = 0;
+      if (this.quali && this.state === 'race') {
+        this.start(false);
+        return;
       }
     }
     if (!paused && this.endAt && this.t > this.endAt) {
@@ -2241,6 +2290,9 @@ export class GtGame {
     this.lapGhost = [];
     this.marks = [];
     this.gi = 0;
+    if (!this.race.practice) {
+      this.ran.push({ t: e.time, ok: e.ok, place: this.player.place });
+    }
     /* past the one above them on the list: who is next */
     const foe = better && this.who() === 3 ? this.rival : null;
     const beat = foe && Math.round(e.time * 1000) < foe.ms ? `You beat ${foe.name}!` : '';
@@ -2251,6 +2303,12 @@ export class GtGame {
       this.coach.lap(e.time, this.player.lapStart, e.ok, e.n === 1 && !this.race.practice);
       /* a lap of practice is told of by itself, once its time has been read */
       this.toFind = this.race.practice ? this.t + 4.4 : 0;
+    }
+    if (this.quali && !this.quali.place) {
+      this.qualified = null;
+      this.toFind = 0;
+      this.qualDone(e);
+      return;
     }
     if (!H) {
       return;
@@ -2281,6 +2339,64 @@ export class GtGame {
     }
     if (!this.race.practice && e.n === this.laps - 1 && !this.player.done) {
       H.say('Last lap!', 1500);
+    }
+  }
+
+  /* The one to go for on the lap to qualify: whoever is next above the best
+   * lap there is, or half way up the board without one. With nobody above it
+   * is the best of them, who may do it again. */
+  toBeat() {
+    const Q = this.quali;
+    const { spec } = this.player;
+    const at = this.best ? Math.max(0, Q.placeOf(this.best.t) - 2) : Q.rivals.length >> 1;
+    const who = Q.rivals[Math.min(at, Q.rivals.length - 1)];
+    const tint = this.colour(who);
+    Q.goal = {
+      ...pacer(spec, who.t / Q.ideal, 0, this.R.length, who.t, this.ghostMs, MARK), who: who.name, name: at ? who.name : 'Pole', t: who.t, tint, colour: colourOf(tint),
+    };
+  }
+
+  /* The lap to qualify is over: where it stands, and to the grid with it. */
+  qualDone(e) {
+    const Q = this.quali;
+    const H = this.hud;
+    const over = Q.over(e.time, e.ok);
+    if (over) {
+      this.raceAt = this.t + (Q.lap ? 5 : 3.6);
+      this.qualified = { t: Q.lap, on: this.R.id + this.prefs.car };
+    }
+    if (H && !over) {
+      H.tell('That lap did not count. One more', 4200, true);
+    } else if (H && !Q.lap) {
+      H.tell('No lap that counts: you start last', 3400, true);
+    } else if (H) {
+      H.say(Q.place === 1 ? 'Pole position!' : `P${Q.place}`, 2600, Q.place <= 3 ? 'good' : '');
+      H.tell(`${fmt(Q.lap)}. You start ${ordinal(Q.place)}`, 4600);
+    }
+    const S = this.sounds.get('me');
+    if (S && Q.lap && Q.place <= 3) {
+      S.event('bank');
+    }
+  }
+
+  /* The board while it is on: the others' laps, and this one among them by
+   * what it is on for. */
+  board(H) {
+    const Q = this.quali;
+    const c = this.player;
+    const R = this.race;
+    const t = Q.lap || (Q.place || c.lap < 1 ? 0 : Q.onFor(R.clock - c.lapStart, c.at.i, Math.round(this.R.startS / this.R.step) % this.R.n));
+    const at = Q.place || (t ? Q.placeOf(t) : 0);
+    H.put('p', H.pos, at ? `P${at}` : '');
+    const list = Q.rivals.map((r) => ({ name: r.name, k: r.k, t: r.t }));
+    list.splice(at ? at - 1 : list.length, 0, { name: 'You', me: true, k: c.k, t });
+    const mine = list.findIndex((q) => q.me);
+    const from = clamp(mine - (H.shown >> 1), 0, list.length - H.shown);
+    H.flag('cut', H.tower, 'is-cut', from > 0);
+    for (let i = 0; i < H.shown; i += 1) {
+      const n = i ? from + i : 0;
+      const q = list[n];
+      H.row(i, n + 1, q.name, this.colour(q), q.t ? fmt(q.t, 1) : '', Boolean(q.me));
     }
   }
 
@@ -2372,6 +2488,9 @@ export class GtGame {
   /* A lap on one's own is for the next medal up: it, or nothing in a race and
    * with all three. */
   goal() {
+    if (this.quali) {
+      return this.quali.goal;
+    }
     const t = (this.drill ? this.drill.best : this.best && this.best.t) || 1e9;
     if (this.goalFor !== t || this.goalIn !== this.race) {
       this.goalFor = t;
@@ -2656,6 +2775,20 @@ export class GtGame {
         el('span', '', said(q, i)), el('span', '', q.best < 1e6 ? fmt(q.best) : ''));
       T.append(d);
     });
+    /* and how it went, lap by lap: the time, and the place over the line. The
+     * table had one lap of it, the best */
+    const all = this.ran;
+    const most = Math.min(...all.filter((q) => q.ok).map((q) => q.t));
+    if (all.length > 1 && all.length <= 10) {
+      const p = el('p', 'gt-ran');
+      p.append(make('b', '', 'Your laps'));
+      all.forEach((q) => {
+        const d = el('span', q.t === most ? 'is-best' : (q.ok ? '' : 'is-void'));
+        d.append(fmt(q.t, 1), el('i', '', `P${q.place}`));
+        p.append(d);
+      });
+      T.append(p);
+    }
     return T;
   }
 
@@ -2939,6 +3072,19 @@ export class GtGame {
     const B = this.besides || (this.besides = {});
     const own = one ? one.path : this.ghost;
     const goal = this.pacers && this.goal();
+    if (this.quali && this.quali.goal) {
+      /* whoever's lap is there to be beaten, in their own paint's colour */
+      const q = this.quali.goal;
+      B.path = q.path;
+      B.by = q.by;
+      B.tint = q.tint;
+      B.who = q.who;
+      B.hue = '#fff6dc';
+      B.from = c.lapStart;
+      B.on = true;
+      B.ms = this.ghostMs;
+      return B;
+    }
     const r = this.prefs.ghost === 3 && !one ? this.rival : null;
     if (r && r.path) {
       B.path = r.path;
@@ -3630,7 +3776,7 @@ export class GtGame {
       const { held } = this;
       this.held = null;
       if (held !== null && this.state === 'garage') {
-        this.start(held);
+        this.drive(held);
       }
     };
     this.linking = mine;
@@ -4441,8 +4587,10 @@ export class GtGame {
       return;
     }
     this.slowAt = now;
-    H.put('p', H.pos, `P${c.place}`);
-    H.put('po', H.posOf, one ? `Go ${one.run}` : R.practice ? (c.lap > 0 ? `Lap ${c.lap}` : 'Out lap') : `Lap ${clamp(c.lap, 1, this.laps)} of ${this.laps}`);
+    if (!this.quali) {
+      H.put('p', H.pos, `P${c.place}`);
+    }
+    H.put('po', H.posOf, one ? `Go ${one.run}` : R.practice ? (c.lap > 0 ? (this.quali ? 'Qualifying' : `Lap ${c.lap}`) : 'Out lap') : `Lap ${clamp(c.lap, 1, this.laps)} of ${this.laps}`);
     this.whereNow(c);
     if (this.toFind && this.t > this.toFind && H.note.hidden) {
       this.toFind = 0;
@@ -4523,6 +4671,10 @@ export class GtGame {
       return;
     }
     this.towerAt = now;
+    if (this.quali) {
+      this.board(H);
+      return;
+    }
     const list = R.order || R.cars;
     /* where there is not the height for everybody, the ones round the player */
     const from = clamp(list.indexOf(c) - (H.shown >> 1), 0, list.length - H.shown);
@@ -4574,6 +4726,12 @@ export class GtGame {
     if (learnt) {
       this.recalls.add(a.name);
       this.hud.tell(learnt, 2600);
+      return;
+    }
+    /* one you have driven into, once a race, when you are behind them again */
+    if (a && a.bot.sore > 0 && a.bot.sore < SORE_READ && this.hud.note.hidden && !this.sores.has(a.name)) {
+      this.sores.add(a.name);
+      this.hud.tell(soreOf(a), 3200);
       return;
     }
     if (now < (this.habitAt || 0) || !this.hud.note.hidden || this.hud.cornerMs > 0 || c.speed < 35) {
@@ -4725,6 +4883,8 @@ export class GtGame {
       this.start(false, null, this.cup);
       return;
     }
+    /* (a lap to qualify is begun again, and not a practice) */
+    this.qualify = Boolean(this.quali && this.race && this.race.practice);
     this.start(this.race ? this.race.practice : false);
   }
 

@@ -4856,6 +4856,8 @@ async function sceneGt() {
     check('the place on the title is the place in the table', res.place === res.mine && res.me - res.place <= 1 && res.me >= res.place && (res.place === 1 ? /You win/ : new RegExp(word)).test(res.title), JSON.stringify(res));
     check('and which laps it was driven for', /, Assisted$/.test(await ev("return document.querySelector('.gt-res .gs-tag').textContent")), await ev("return document.querySelector('.gt-res .gs-tag').textContent"));
     check('the best place is kept for how quick they were', await ev(`${GR} return r.placeSaid(0);`) === `Your best here: ${word}`, await ev(`${GR} return r.placeSaid(0);`));
+    const eachLap = await ev(`${GR} return { said: [...document.querySelectorAll('.gt-ran span')].map((d) => d.textContent), kept: r.ran.map((q) => q.place), best: document.querySelectorAll('.gt-ran .is-best').length };`);
+    check('and how it went, lap by lap, with the place each time over the line', eachLap.said.length === 2 && eachLap.said.every((t, i) => t.endsWith(`P${eachLap.kept[i]}`)) && eachLap.kept[1] === res.place && eachLap.best === 1, JSON.stringify(eachLap));
     await snap(page, 'gt-results');
     check('a slower lap than the best is not called a new one', !/New best/.test(res.title) || res.best < kept.best, res.title);
     check('everybody is in it, in the order of their times', res.rows >= grid.cars && res.sorted);
@@ -5745,6 +5747,54 @@ async function sceneGtCup() {
     await snap(page, 'gt-cup-cover');
     await button('Back');
     check('and Back is the results again', await ev("return !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res'));"));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/* A lap to qualify, picked in the garage: the others' laps on the board, this
+ * one's place among them as it goes, and the race from there. */
+async function sceneGtQuali() {
+  console.log('gtquali: a lap for a place on the grid');
+  const { page, ev, until } = await garaged({ width: 1280, height: 720 });
+  const button = (words) => ev(`const b = [...document.querySelectorAll('.gs button')].find((e) => e.textContent === ${JSON.stringify(words)} && e.offsetParent); if (b) b.click(); return Boolean(b);`);
+  const rows = `${GR} return [...document.querySelectorAll('.gt-row')].filter((q) => q.offsetParent).map((q) => ({ n: Number(q.querySelector('i').textContent), who: q.querySelector('b').textContent, t: q.querySelector('em').textContent, me: q.classList.contains('is-me') }));`;
+  const secs = (t) => { const [m, q] = t.split(':'); return Number(m) * 60 + Number(q); };
+  try {
+    await ev(`${RIDES} ${DRIVE} ${GR} r.prefs.help = 1; r.prefs.level = 3; r.prefs.match = false; r.prefs.rivals = 11; r.sheet.draw(); return 1;`);
+    const row = await ev(`${GR} const i = () => r.rowsOf().findIndex((q) => q.name === 'Starting grid'); for (let k = 0; k < 6 && r.rowsOf()[i()].value !== 'A lap to qualify'; k += 1) r.sheet.turn(i(), 1); const q = r.rowsOf()[i()]; return [q.value, q.small].join('|');`);
+    check('the garage has a lap to qualify', row === 'A lap to qualify|One flying lap, then the race', row);
+    await button('Race');
+    check('and the race begins with one, alone on the road', await until(`${GR} return r.state === 'race' && Boolean(r.quali) && r.race.practice && r.race.cars.length === 1;`, 60000));
+    await ev(`${GR} window.__stopAt = (g) => g.player.lap > 0 && g.race.clock - g.player.lapStart > 30; await window.__lapAt(80, 0.9); return 1;`);
+    await until("return Boolean(document.querySelector('.gt-row.is-me em').textContent);", 20000);
+    const on = await ev(rows);
+    const said = await ev(`${GR} return { pos: r.hud.pos.textContent, of: r.hud.posOf.textContent, goal: r.hud.timeC.textContent, dots: r.hud.spotsOf.querySelectorAll('circle').length };`);
+    const times = on.map((q) => secs(q.t));
+    const me = on.find((q) => q.me);
+    check('the others are on the board by their laps, and yours where it is on for', on.length === 6 && times.every((t, i) => !i || t >= times[i - 1]) && said.pos === `P${me.n}` && said.of === 'Qualifying', `${on.map((q) => `${q.n} ${q.who} ${q.t}`).join(', ')} ${JSON.stringify(said)}`);
+    check('with somebody to beat, and nobody on the drawing who is not on the road', /: \d+:\d\d\.\d$/.test(said.goal) && said.dots === 1);
+    await snap(page, 'gt-quali');
+    await ev(`${GR} window.__stopAt = (g) => g.quali.place; await window.__lapAt(200, 0.9); return 1;`);
+    const lap = await ev(`${GR} const q = r.quali; return { place: q.place, lap: q.lap, on: ${times[on.indexOf(me)]}, names: q.rivals.map((k) => k.name).join(), want: q.rivals.filter((k) => k.t < q.lap).length + 1 };`);
+    check('what it was on for is near what it was', lap.place === lap.want && Math.abs(lap.on - lap.lap) < lap.lap * 0.025, JSON.stringify(lap));
+    check('and the race follows by itself', await until(`${GR} return r.state === 'race' && !r.race.practice && r.race.cars.length === 12;`, 30000));
+    const grid = await ev(`${GR} const list = r.race.cars.slice().sort((a, b) => a.slot - b.slot); return { mine: r.player.slot + 1, names: list.filter((c) => c !== r.player).map((c) => c.name).join(), said: r.stakes };`);
+    check('from that place, with the board as the grid', grid.mine === lap.place && grid.names === lap.names && grid.said.startsWith('You start '), JSON.stringify(grid));
+    /* a lap over the road's edge is let go once, and once only */
+    await ev(`${GR} r.garage(); return 1;`);
+    await button('Race');
+    await until(`${GR} return r.state === 'race' && Boolean(r.quali);`, 60000);
+    const bad = `${GR} window.__stopAt = (g) => g.quali.gone > (window.__gone || 0); const f = r.frame.bind(r); r.frame = (...a) => { r.player.lapOk = false; return f(...a); }; await window.__lapAt(200, 0.9); delete r.frame; window.__gone = r.quali.gone; return { gone: r.quali.gone, place: r.quali.place, note: r.hud.note.textContent };`;
+    const once = await ev(bad);
+    const twice = await ev(bad);
+    check('a lap that does not count is let go once, and then it is last', once.gone === 1 && !once.place && /One more$/.test(once.note) && twice.place === 12, JSON.stringify([once, twice]));
+    check('last it is', await until(`${GR} return r.state === 'race' && !r.race.practice && r.player.slot === 11;`, 30000));
+    /* and what is picked next in the garage has nothing to do with it */
+    await ev(`${GR} r.garage(); r.prefs.grid = 0; r.drive(false); return 1;`);
+    check('and a race without one is as it was', await ev(`${GR} return !r.quali && !r.race.practice && r.player.slot === 7 && !r.stakes;`));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -7198,6 +7248,7 @@ try {
   if (wanted('gtwheel')) await sceneGtWheel();
   if (wanted('gttrack')) await sceneGtTrack();
   if (wanted('gtcup')) await sceneGtCup();
+  if (wanted('gtquali')) await sceneGtQuali();
   if (wanted('gtshots')) await sceneGtShots();
   if (wanted('gthours')) {
     await sceneGtHours();

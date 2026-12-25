@@ -235,6 +235,9 @@ export function habitOf(who, ahead) {
   return who.nerve >= 0.75 ? `${n} is bold: leave them room beside you` : '';
 }
 
+/* And of one the player has driven into. */
+export const soreOf = (q) => (q.bot.bold ? `${q.name} has not forgotten that: no door will be open` : `${q.name} wants none of that: go by on the inside`);
+
 /* And of one in front that has shut the door where the player went by the others. */
 const REMEMBERS = 1.2;
 export function rememberedBy(q) {
@@ -370,6 +373,9 @@ export class Driver {
     this.shyWas = null;
     this.jam = 0;
     this.queue = false;
+    /* for how long yet it minds being driven into, seconds: race.js, cross */
+    this.sore = 0;
+    this.bold = who.nerve >= 0.7;
     this.phase = this.rand() * 6.28;
     this.clock = 0;
     /* a good few corners and a bad few: where its form is, where it is going,
@@ -626,6 +632,7 @@ export class Driver {
     const { n } = R;
     const { who } = this;
     this.clock += dt;
+    this.sore = Math.max(0, this.sore - dt);
     this.rest = Math.max(0, this.rest - dt);
     this.cutT = Math.max(0, this.cutT - dt);
     const i = this.at.i;
@@ -1009,7 +1016,9 @@ export class Driver {
       if (at && behind.dist - me.dist < L / 2 && gapB > 6.5 && gapB < 9 + v * 0.16 && behind.speed > v - 0.6) {
         this.held = turn;
         const knows = behind.player && this.known.stung.get(at.s0) >= TWICE;
-        if (this.rand() < Math.max(who.hold * (0.2 + this.wits), knows ? KNOWS[0] + (KNOWS[1] - KNOWS[0]) * this.wits : 0)) {
+        /* (one the player has driven into has made up their mind already) */
+        const mind = this.sore > 0 && behind.player ? (this.bold ? 0.95 : 0) : 1;
+        if (this.rand() < (mind < 1 ? mind : Math.max(who.hold * (0.2 + this.wits), knows ? KNOWS[0] + (KNOWS[1] - KNOWS[0]) * this.wits : 0))) {
           this.knew = knows ? this.clock : -99;
           this.tally.covers += 1;
           this.foe = behind;

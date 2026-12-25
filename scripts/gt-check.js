@@ -57,7 +57,7 @@ import { CUP_RACES, FLOOR, POINTS, TARGETS, Night, cupFoe, cupNeeds, cupNow, cup
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
 import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
-import { Driver, DRIVERS, bendOf, habitOf, laned, nothingKnown, rememberedBy } from '../src/game/gt/driver.js';
+import { Driver, DRIVERS, bendOf, habitOf, laned, nothingKnown, rememberedBy, soreOf } from '../src/game/gt/driver.js';
 import { Hands, padFeel } from '../src/game/gt/hands.js';
 import { BIAS_MOST, SET, setCar,
   AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
@@ -1238,6 +1238,41 @@ async function parked() {
     check(`and nobody goes through it, ${name}`, through === 0, `${through} did`);
     check(`a car stopped ${name} is driven round`, hard < (at ? 18 : 8) && waiting === 0, `hardest touch ${hard.toFixed(1)} m/s, ${waiting} waiting behind it`);
   }
+}
+
+/* Driven into, a rival has it in mind for a while, after their own nature; and
+ * it is whoever did the driving into that is minded. */
+async function sore() {
+  const R = ring();
+  const s0 = Math.floor(R.startS + 60);
+  const met = (name, ahead, mine, theirs) => {
+    const race = new Race({ laps: 9, level: 4, bots: 11, seed: 5, goIn: 0.1, player: { car: 'shiden', slot: 11 } });
+    while (race.phase !== 'race') {
+      race.step(1 / 60);
+    }
+    const o = race.cars.find((c) => c.name === name);
+    race.cars.forEach((c) => {
+      c.on = c === o || c === race.player;
+    });
+    const p = race.player;
+    race.placeCar(p, s0, 0, mine);
+    race.placeCar(o, s0 + ahead, 0, theirs);
+    for (let i = 0; i < 50 && !o.bot.sore && p.hits + o.hits === 0; i += 1) {
+      race.step(1 / 60, {
+        steer: 0, throttle: mine > theirs ? 1 : 0, brake: mine > theirs ? 0 : 1, clutch: 0, hand: 0, shift: 0,
+      });
+    }
+    return { race, o, sore: o.bot.sore, hits: p.hits + o.hits };
+  };
+  const bold = met('Kestrel', 6.5, 36, 24);
+  const mild = met('Finch', 6.5, 36, 24);
+  const them = met('Kestrel', -6.5, 24, 36);
+  check('a rival driven into minds it, and one that did the driving into does not', bold.sore > 50 && mild.sore > 50 && them.hits > 0 && them.sore === 0, [bold, mild, them].map((q) => `${q.hits} hits, ${q.sore.toFixed(0)} s`).join('; '));
+  check('the bold are out for it and the others are not', bold.o.bot.bold && !mild.o.bot.bold && bold.o.stirred > bold.race.clock + 50 && mild.o.stirred < 0 && /no door/.test(soreOf(bold.o)) && /go by/.test(soreOf(mild.o)));
+  const { bot } = bold.o;
+  bot.sore = 0.01;
+  bold.race.step(1 / 20);
+  check('and it is over in the end', bot.sore === 0);
 }
 
 /* Somebody in the wrong place altogether, as anybody is who has just spun:
@@ -3180,7 +3215,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

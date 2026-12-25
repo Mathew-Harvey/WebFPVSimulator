@@ -89,12 +89,14 @@ const lapAt = (l, u) => (u < 0.5 ? l.lap + (l.mid - l.lap) * u * 2 : l.mid + (l.
 /* A driver's own best lap of a circuit is this much of the one worked out for
  * the car: 1.009 to 1.023 on four of them, driven alone at a pace of 1. */
 const DRIVEN = 1.013;
+/* The lap the one in place `i` of `n` has qualified with, as a share of that. */
+export const gridLap = (level, n, i) => lapAt(LEVELS[level], (i + 0.5) / n) * DRIVEN;
 /* Where a lap `share` of the one worked out for the car would stand on a grid
  * with `n` rivals of `level`: how many of them are quicker. */
 export function gridOf(level, n, share) {
   let k = 0;
   for (let i = 0; i < n; i += 1) {
-    k += lapAt(LEVELS[level], (i + 0.5) / n) * DRIVEN < share ? 1 : 0;
+    k += gridLap(level, n, i) < share ? 1 : 0;
   }
   return k;
 }
@@ -128,6 +130,10 @@ const NEAR_BEHIND = 0.35;
 const COMES = 0.5;
 /* And for how long, seconds, one the player has gone by has its best minutes
  * and wants the place back, with how much of them the least of them finds. */
+/* How hard the player has to drive into somebody for them to mind, m/s, and how
+ * long they do, seconds. */
+const CROSS = 2.4;
+const SORE = 60;
 const STIRS = 40;
 const SPIRIT = 0.45;
 /* Of where a driver stands on the grid, how much is luck. */
@@ -849,9 +855,35 @@ export class Race {
     a.bumps += this.t - last > 1.2 ? 1 : 0;
     a.knockT = this.t;
     a.hits += 1;
+    this.cross(a, b, hard);
     this.say('hit', a, {
       other: b, hard, x: HIT.x, y: HIT.y, z: HIT.z, scrape: HIT.scrape, push: HIT.push, nx: HIT.nx, nz: HIT.nz, road: HIT.road,
     });
+  }
+
+  /* PUT OUT BY IT. Whoever the player drove into raced on as if nothing had
+   * been: anybody could be leant on, all race long, and come back to for more.
+   * They have it in mind now for a while, each after their own nature
+   * (Driver.sore): the bold want the place back and leave no door open, and
+   * the rest would sooner have the player gone. */
+  cross(a, b, hard) {
+    const me = this.player;
+    const o = a === me ? b : (b === me ? a : null);
+    if (hard < CROSS || !o || !o.bot || me.done || this.practice || this.phase !== 'race' || this.cars.some((c) => c.guest)) {
+      return;
+    }
+    /* whose doing: into the back of them, or across the road at them */
+    const g = wrap(o.s - me.s, this.L);
+    const i = me.at.i;
+    const j = o.at.i;
+    const { R } = this;
+    const come = ((me.vz * R.hx[i] - me.vx * R.hz[i]) - (o.vz * R.hx[j] - o.vx * R.hz[j])) * Math.sign(o.d - me.d);
+    if (g > 2.5 ? me.speed > o.speed - 1 || o.speed < 1 : g > -2.5 && come > 1) {
+      o.bot.sore = SORE;
+      if (o.bot.bold) {
+        o.stirred = Math.max(o.stirred, this.clock + SORE);
+      }
+    }
   }
 
   /* A car that went over is left where it ends for long enough to be seen,

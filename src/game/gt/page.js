@@ -166,8 +166,8 @@ export function lensOf(G, k, p, q) {
     fov = 42;
   } else if (k === COVER) {
     /* low in front of the car, with the sky over it for the title */
-    at = put(0.2, 0, 1.5);
-    tries = [[7.2, 3.6, 0.75], [7.2, -3.6, 0.75], [8, 1.4, 0.8], [8, -1.4, 0.8], [-7.5, 3, 1.1], [-7.5, -3, 1.1]];
+    at = put(0.2, 0, 1.3);
+    tries = [[5.9, 3.1, 0.7], [5.9, -3.1, 0.7], [6.8, 1.3, 0.75], [6.8, -1.3, 0.75], [-7.5, 3, 1.1], [-7.5, -3, 1.1]];
     fov = 43;
   } else if (q && Math.hypot(q[0] - x, q[2] - z) < 26) {
     const [u, o, h] = duelAt(p, q);

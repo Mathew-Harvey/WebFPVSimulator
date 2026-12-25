@@ -55,7 +55,9 @@ export function drawCover(canvas, [pic], words, times = 1) {
   if (pic) {
     const k = Math.max(PAGE_W / pic.width, CUT_L / pic.height);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(pic, (PAGE_W - pic.width * k) / 2, (CUT_L - pic.height * k) / 2, pic.width * k, pic.height * k);
+    /* the car to the left of the middle, clear of the trophy */
+    const side = Math.min(95, (pic.width * k - PAGE_W) / 2);
+    ctx.drawImage(pic, (PAGE_W - pic.width * k) / 2 - side, (CUT_L - pic.height * k) / 2, pic.width * k, pic.height * k);
   }
   ctx.restore();
   ctx.restore();
@@ -67,8 +69,8 @@ export function drawCover(canvas, [pic], words, times = 1) {
   ctx.stroke();
   /* whose magazine it is */
   const mark = [{ text: 'WEB', fill: INKS.cream }, { text: 'FPV', fill: INKS.sakura }];
-  const big = (232 * (PAGE_W - 84)) / wordWidth(ctx, 'WEBFPV', 232);
-  drawRuns(ctx, mark, 40, 36 + big * 0.86, big, { rim: true });
+  const big = (232 * (PAGE_W - 62)) / wordWidth(ctx, 'WEBFPV', 232);
+  drawRuns(ctx, mark, 44, 36 + big * 0.86, big, { rim: true });
   drawTrophy(ctx, PAGE_W - 306, 640, 372, words.place);
   /* what was won, over the edge of the picture */
   let px = 118;

@@ -190,6 +190,9 @@ const CSS = `${MIRROR_CSS}${MEET_CSS}
 /* a small phone on its side has no free place that wide: under Restart, and the
  * rival's words wait */
 @media (max-height: 480px) and (pointer: coarse) and (max-width: 779px) { .dr-tip { top: 64px; right: calc(env(safe-area-inset-right) + 190px); padding-block: 3px 4px; font-size: 12px; line-height: 1.25; } .dr:has(> .dr-tip:not([hidden])) .dr-flash { top: 41%; } .dr:has(> .dr-tip:not([hidden])) .dr-quip { display: none; } }
+/* Restart is a longer word in most languages, and the first lesson's card ends
+ * where the English one begins: by this many letters it lay on the button */
+@media (max-height: 480px) and (pointer: coarse) { .dr-touch .dr-t-again:not(:lang(en)) { padding: 0 9px; } .dr-touch .dr-t-again:lang(fr) { padding: 0 4px; font-size: 11px; } }
 /* and "Best slide" has no corner of its own beside the results of a phone */
 @media (pointer: coarse) and (max-height: 480px), (pointer: coarse) and (max-width: 560px) { .dr:has(> .dr-panel:not([hidden])) .dr-credit { display: none; } }
 /* taller than 1080 it grows with the window (src/ui/uiscale.js); the sheets

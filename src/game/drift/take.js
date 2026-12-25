@@ -549,9 +549,11 @@ export class Take {
     H.loose = 0;
     H.scrape = 0;
     H.pop = false;
-    H.crowd = 0.25;
+    const still = !this.screen || this.edit.rate === 0;
+    this.D.stands.frame(dtMs, this.D.cam, null, smoke * 1.4, false, still);
+    H.crowd = this.D.stands.ready ? 0 : 0.25;
     H.inside = this.edit && this.edit.view === 2 ? 1 : 0;
-    sound.frame(dtMs, H, !this.screen || this.edit.rate === 0);
+    sound.frame(dtMs, H, still);
   }
 
   /* On its own screen, from the top. */

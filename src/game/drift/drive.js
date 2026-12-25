@@ -68,6 +68,7 @@ import {
 } from '../../car/seatview.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
+import { Stands, showOf } from './stands.js';
 import { AssistChip } from '../../ui/assistchip.js';
 import { SetupSheet, make, resultActs } from '../../ui/gamesheet.js';
 import {
@@ -424,6 +425,8 @@ export class Drive {
       this.mountTouch();
     }
     this.sound = null;
+    /* who is beside the road, heard */
+    this.stands = new Stands(env.audio, dh.crowds);
     this.sound2 = null;
     this.wheel = null;
     this.jolt = 0;
@@ -1633,7 +1636,7 @@ export class Drive {
       this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
     }
     if (this.sound) {
-      this.sound.cheer(true);
+      this.cheer(true, 0.5);
     }
   }
 
@@ -1833,7 +1836,7 @@ export class Drive {
       if (this.sound && last && !tie) {
         this.sound.event(won ? 'bank' : 'lose');
         if (won) {
-          this.sound.cheer(true);
+          this.cheer(true, 0.5);
         }
       }
     }
@@ -3135,11 +3138,11 @@ export class Drive {
           break;
         case 'brush':
           this.say('Wall kiss!', '', '', 850);
-          S && S.cheer(false);
+          S && this.cheer(false);
           break;
         case 'doors':
           this.say('On the door!', '', '', 850);
-          S && S.cheer(false);
+          S && this.cheer(false);
           break;
         case 'bank':
           /* and the best of a run so far whatever it came to, or somebody new
@@ -3147,7 +3150,7 @@ export class Drive {
           if (e.n > 900 || (e.n > 150 && e.n >= J.best)) {
             this.say(`+${big(e.n)}`, e.x > 1 ? `x${Math.floor(e.x)}` : '', '', 950);
             S && S.event('bank');
-            S && S.cheer(e.n > 6000);
+            S && this.cheer(e.n > 6000);
           }
           break;
         case 'spin':
@@ -3466,9 +3469,22 @@ export class Drive {
     return H;
   }
 
+  /* The people beside the road let go: those who saw it, and at the end of a
+   * run, `least`, somebody always did. */
+  cheer(big, least = 0) {
+    if (!this.stands.roar(big, least)) {
+      this.sound.cheer(big);
+    }
+  }
+
   noise(ms, quiet) {
     if (this.sound) {
       const H = this.heard(this.me);
+      const { car } = this.me;
+      this.stands.frame(ms, this.cam, this.cams.useQuat ? this.cams.quat : null, showOf(car.speed, car.slip, this.mode === 'battle' && this.them ? Math.hypot(this.them.car.x - car.x, this.them.car.z - car.z) : 99), false, quiet);
+      if (this.stands.ready) {
+        H.crowd = 0;
+      }
       H.inside = this.prefs.cam === 'seat' ? 1 : (this.prefs.cam === 'bonnet' ? 0.4 : 0);
       this.sound.frame(ms, H, quiet);
     }
@@ -3714,6 +3730,7 @@ export class Drive {
         this.env.audio.music.setUnder(1);
       }
     }
+    this.stands.dispose();
     if (this.sound2) {
       this.sound2.dispose();
     }

@@ -201,6 +201,7 @@
     'src/game/drift/levels.js',
     'src/game/drift/posts.js',
     'src/game/drift/splits.js',
+    'src/game/drift/stands.js',
     'src/game/drift/stretches.js',
     'src/game/drift/take.js',
     'src/game/drift/tarmac.js',

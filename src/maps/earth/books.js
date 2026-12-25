@@ -94,7 +94,7 @@ function tower(b, r, walls) {
     rep[0].holes.push({ ...rep[0].holes[0], y: h * 0.57 });
   }
   return {
-    dome: old ? pick(walls.old, r(42)) : null,
+    dome: old && b.p.length > 7 && b.h > 1.8 * roundOf(b).rad ? pick(walls.old, r(42)) : null,
     wall: glassy ? pick(walls.glasses ?? ['ewSlate', 'ewGrey', 'ewBlue', 'ewIvory'], r(33)) : wall, trim: glassy ? 'ewGrey' : pick(['ewIvory', 'ewWhite', 'ewGrey'], r(34)), frame: glassy ? 'ewGrey' : 'ewDark', roof: 'flat',
     floors: stack(k, { h, rep: [shop({ bay: 5, h: h - 1.4 })], course: 0.5 }, (i) => ({ h, rep, course: glassy ? 0.18 : 0.34, pil: !glassy && i > 0 && r(35) < 0.4 ? { w: 0.4 } : null })),
     cornice: false, parapet: { h: 1.2 }, plain: false,
@@ -445,7 +445,10 @@ export function bookFor(place) {
     if (b.spire) {
       return spireOf({ ...R, cover: stem?.cover ?? 'ewSlate' }, b, area, ['desert', 'india', 'africa'].includes(region));
     }
-    if (b.domed || (tall && WALLS[region]?.old && b.p.length > 7 && area > 260 && !full.under && b.h < 4.6 * roundOf(b).rad)) {
+    /* one drawn whole, as Florence's is, stands 4 times its reach high: a wide
+     * hall with eight sides is no dome, nor is a round office */
+    const slope = tall && WALLS[region]?.old && area > 260 && !full.under ? b.h / roundOf(b).rad : 0;
+    if (b.domed || (slope > 2.8 && slope < 4.6)) {
       return domeOf(R, b, area, r);
     }
     roofed(R, b, area, tall);

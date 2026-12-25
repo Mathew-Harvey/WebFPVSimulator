@@ -23,6 +23,8 @@
 /* [climate, south, north, west, east], the first that fits. */
 const BOXES = [
   ['ice', -90, -62, -180, 180], ['ice', 60, 70, -58, -30], ['ice', 70, 84, -72, -18], ['ice', 76, 90, -100, 110],
+  /* the South Seas, and the islands of the Indian Ocean */
+  ['rain', -24, 24, -180, -120], ['rain', -21, 21, 155, 180], ['rain', -22, 8, 51.5, 74],
   /* the wet edges of dry countries */
   ['rain', -18, -10.5, 142.5, 147], ['savanna', -17.5, -10, 122, 142.5], ['savanna', -21, -14, 142, 149], ['temperate', -39.5, -24, 150, 154], ['temperate', -39.5, -34, 143, 151], ['temperate', -44, -39.5, 143, 149],
   ['dry', -36, -29.5, 114, 119.5], ['dry', -36, -33, 119.5, 124.5], ['dry', -39, -32.5, 134, 143],

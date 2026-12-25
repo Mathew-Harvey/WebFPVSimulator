@@ -989,7 +989,9 @@ export class World {
     const b = this.block(Math.floor(x / BLOCK), Math.floor(y / BLOCK));
     const lush = this.lush(x, y);
     if (lush === null) {
-      return b.built > 0.24 && !b.green ? 'paved' : '';
+      /* close built, or built high with room between, as on the avenues of
+       * Ulaanbaatar and Minsk: suburbs come to 1 or 2 */
+      return (b.built > 0.24 || (b.built > 0.12 && b.bulk > 2.5)) && !b.green ? 'paved' : '';
     }
     if (b.bulk > TOWERS && b.built > 0.3 && !b.green) {
       /* from the air their glass and their shade are green: no lawns, then,

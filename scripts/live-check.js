@@ -735,7 +735,8 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   World.prototype.stacked({ buildings: [hall, dome] });
   const D = bookFor({ at: [41.01, 28.98] })(dome, dome.area);
   say(dome.domed && D.dome && Math.abs(D.floors[0].h + D.rise - 16) < 0.1 && Math.abs(roundOf(dome).rad - 16) < 0.01, 'the round part on top of all is a dome, as high as it is said to be');
-  say(!roundOf(hall).rad && !bookFor({ at: [51.51, -0.09] })(disc('gherkin', 28, 0, 180), 2463).dome, 'a hall is no circle, and a round office wears no dome');
+  say(!roundOf(hall).rad && !bookFor({ at: [51.51, -0.09] })(disc('gherkin', 28, 0, 180), 2463).dome && !bookFor({ at: [53.9, 27.56] })(disc('palace', 38, 0, 45), 4536).dome, 'a hall is no circle, and neither a round office nor a wide round hall wears a dome');
+  say(bookFor({ at: [43.77, 11.26] })(disc('duomo', 27, 0, 115), 2290).rise > 30, 'and Florence does');
   say(book({ ...cap, h: 70 }, 64).floors.every((f) => !f.rep.length), 'a spire has no windows, which once took for ever to draw');
 
   const w = new World(45.4341, 12.3388);

@@ -80264,3 +80264,15 @@ rainforest, the primids the red sea , hawaii".
   middle of its corners is not its middle and it was judged no circle. The middle of its box is (`roundOf`, plan.js). And
   the far squares put a dome on every office in London that had one in its recipe.
 - check:live (two new lines), check:earth and lint:boot pass. Not run: verify.
+
+### 26 December, small hours (Perth): the South Seas, and wide city centres
+
+- Thirteen more places looked at: Tromso, an Iowa farm, Bora Bora, Dubai, Zanzibar, Ulaanbaatar, Stanley, Shanghai, Maui,
+  Suva, Male, and the bulk of eleven cities read. Bora Bora had thorn trees: the Pacific islands and those of the Indian
+  Ocean are in the climate table now, with palms.
+- Ulaanbaatar's square stopped being paved on a straight line, the edge of a block that is 21% built. A block built high
+  with room between is paved too: bulk over 2.5, where suburbs came to 1 or 2 and wide centres to 3 and more.
+- What went wrong: bending that edge was tried first. The ground is painted a cell at a time, so it came out as stairs,
+  worse than the line. Taken out. And Minsk's palace, a wide hall of eight sides, had taken Florence's dome: one that
+  stands on the ground has to be 2.8 times its reach high for it.
+- check:live, check:earth and lint:boot pass. Not run: verify.

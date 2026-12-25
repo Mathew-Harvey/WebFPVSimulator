@@ -1899,7 +1899,7 @@ async function sceneRideEdges() {
  * wanted on the way down.
  */
 async function sceneRideLoads() {
-  for (const [map, gfx] of [['dhsteps', 'high'], ['dhridge', 'low'], ['dhedel', 'high']]) {
+  for (const [map, gfx] of [['dhsteps', 'high'], ['dhridge', 'low'], ['dhkaiser', 'low'], ['dhedel', 'high']]) {
     console.log(`rideloads: ${map} on ${gfx}`);
     const page = await openPage({
       root: ROOT,

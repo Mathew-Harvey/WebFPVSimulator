@@ -88278,3 +88278,18 @@ for it as it should, and on a slow machine the pause came up over the results an
 the same on the same evening, and its mend of the check is the one kept: the pad is put down first.)
 Shared files touched: `src/game/lesson.js` (its rules), `src/ui/gamesheet.js` (a set up page 400 wide or less, or on its side
 700 or less), `index.html` (the bikes' own rules).
+
+### The fan who runs beside you, loaded in the middle of a run (2026-12-25)
+
+Every track was put through the load check, one at a time, not only the three it rides by itself. Three failed on
+Low: Timber Hollow, Kaiserhang and Pic de l'Ours. The four strides of the fan who runs along the tape are each drawn
+once, as nothing, while a rider stands on the set up page. That counted the times they had been shown and not the
+times they had been drawn, and a page before a ride does not draw every frame, so a quick press of Ride on a slow
+machine left up to three strides to be loaded in the run, the first time that somebody ran.
+
+Now a stride counts when the card has it (`onUpload`), and nobody runs until all four are there. A rider who presses
+Ride before that has no fan running beside them in that run, which is the smaller loss. My first two tries (waiting
+for the count, then leaving the last stride up one frame longer) still failed, because both went on trusting the count.
+
+`rideloads` now rides Kaiserhang on Low as well. It failed there before this and passes with it, and so do Timber
+Hollow and Pic de l'Ours. Latency: no change in a run, and up to three loads fewer in the middle of one.

@@ -71,7 +71,7 @@ import {
 } from '../../share/rideghosts.js';
 import { pacer } from './pacer.js';
 import {
-  AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, Wheel, assist, mind, setCar, setOf,
+  AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, WING_MOST, Wheel, assist, mind, setCar, setOf, winged,
 } from './help.js';
 import { Hands, padFeel } from './hands.js';
 import {
@@ -702,6 +702,7 @@ export class GtGame {
       ['tc', 'Traction control', 'Less lets the back slide on the power'],
       ['abs', 'ABS', 'Without it a stamp on the pedal locks the wheels'],
       ['bias', 'Brake balance', 'Back turns in better, forward is steadier'],
+      ['wing', 'Rear wing', 'More holds in fast bends, less is quicker on the straights'],
     ] : []).map(([id, name, small]) => ({
       name, value: this.setSaid(id), small, turn: (d) => this.turnSet(id, d),
     })), {
@@ -1541,13 +1542,13 @@ export class GtGame {
     m.auto = !p.manual;
     this.hands.car = m;
     this.helpWith(m);
-    this.speeds = speedsFor(m.spec, 0.94);
+    this.speeds = speedsFor(this.player.spec, 0.94);
     this.passes = [];
     this.nosed = null;
     /* and the hardest each of the others has been met, and the times off */
     this.met = new Map();
     this.offs = 0;
-    this.coach = this.here ? null : new Coach(m.spec);
+    this.coach = this.here ? null : new Coach(this.player.spec);
     this.toFind = 0;
     this.drill = null;
     this.recall();
@@ -1564,7 +1565,7 @@ export class GtGame {
       this.drill.best = b > bend.ideal * 0.9 ? b : 0;
       this.drill.path = null;
     }
-    this.pacers = practice && !first && !room && this.coach ? this.paced(m.spec, bend) : null;
+    this.pacers = practice && !first && !room && this.coach ? this.paced(this.player.spec, bend) : null;
     if (bend) {
       this.fromTop();
     }
@@ -1575,7 +1576,7 @@ export class GtGame {
     this.fx.loose.eye = this.cam;
     this.rail = circuit().touch ? null : wallsOf();
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
-    const lap = speedsFor(m.spec, 1).time;
+    const lap = speedsFor(this.player.spec, 1).time;
     this.log = new Log(this.cars, practice ? Math.max(420, lap * 1.8) : this.laps * lap * 1.45 + 60);
     this.line.show(p.line && p.help < MANUAL);
     if (this.hud) {
@@ -1765,9 +1766,13 @@ export class GtGame {
     if (id === 'abs') {
       q.abs = !q.abs;
     } else {
-      q[id] = id === 'tc' ? clamp(q.tc + d, 0, TC_MOST) : clamp(q.bias + d, -BIAS_MOST, BIAS_MOST);
+      const [least, most] = { tc: [0, TC_MOST], bias: [-BIAS_MOST, BIAS_MOST], wing: [-WING_MOST, WING_MOST] }[id];
+      q[id] = clamp((q[id] || 0) + d, least, most);
     }
     this.prefs.sets[this.prefs.car] = q;
+    if (id === 'wing') {
+      return;
+    }
     /* and it comes up on the dash, as it does in the real ones */
     this.setNow = id;
     this.setTill = performance.now() + 1700;
@@ -1791,6 +1796,9 @@ export class GtGame {
     if (id === 'tc') {
       return q.tc ? `${q.tc} / ${TC_MOST}` : 'Off';
     }
+    if (id === 'wing') {
+      return `${(q.wing || 0) + WING_MOST + 1} / ${2 * WING_MOST + 1}`;
+    }
     return id === 'abs' ? (q.abs ? 'On' : 'Off') : `${Math.round((GT3_CARS[this.prefs.car].bias * 100) + q.bias)}% front`;
   }
 
@@ -1801,6 +1809,7 @@ export class GtGame {
     }
     Object.assign(m.aids, AIDS[this.prefs.help]);
     setCar(m, this.prefs.help === MANUAL ? this.set : null);
+    this.player.wear.built(winged(this.player.spec, this.prefs.help === MANUAL ? this.set.wing : 0));
     /* with all of it on the tyres hold as they do at their best, and a foot
      * that is flat before the lights go out is as good a start as any */
     this.player.easy = this.prefs.help === 0;
@@ -2445,6 +2454,11 @@ export class GtGame {
     if (over) {
       this.raceAt = this.t + (Q.lap ? 5 : 3.6);
       this.qualified = { t: Q.lap, on: this.R.id + this.prefs.car };
+      if (Q.place === 1) {
+        mini({
+          game: 'car', kind: 'pole', track: this.R.id, cars: Q.rivals.length + 1,
+        });
+      }
     }
     if (H && !over) {
       H.tell('That lap did not count. One more', 4200, true);
@@ -2637,7 +2651,7 @@ export class GtGame {
     const list = R.runHome().slice();
     this.result = { list, place: this.player.place };
     mini({
-      game: 'car', kind: 'race', track: this.R.id, place: this.player.place, cars: list.length, laps: this.laps, practice: Boolean(R.practice), level: this.inRoom ? '' : LEVELS[this.level].id, mode: modeOf(this.prefs.help), room: Boolean(this.inRoom),
+      game: 'car', kind: 'race', track: this.R.id, place: this.player.place, cars: list.length, laps: this.laps, practice: Boolean(R.practice), level: this.inRoom ? '' : LEVELS[this.level].id, mode: modeOf(this.prefs.help), room: Boolean(this.inRoom), nose: Boolean(this.nosed && this.nosed.by > 0),
     });
     this.state = 'done';
     this.table = false;

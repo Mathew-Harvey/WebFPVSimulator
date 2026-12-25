@@ -196,6 +196,13 @@ const TAGS = [
   { id: 'chill', label: 'Chill', ink: 'slate' },
 ];
 const WAY_NAMES = { freestyle: 'Freestyle', '5inch': 'Five inch', whoop: 'Whoop' };
+/* The shelf with nothing on it, one sentence a kind: a kind dropped into a
+ * hole in lower case went to the page in English in nine languages. */
+const EMPTY_SAYS = {
+  freestyle: 'No listed freestyle rooms right now. Host one: pick a map, open the room, and send the code to a friend.',
+  '5inch': 'No listed five inch rooms right now. Host one: pick a map, open the room, and send the code to a friend.',
+  whoop: 'No listed whoop rooms right now. Host one: pick a map, open the room, and send the code to a friend.',
+};
 const WAY_PICTURES = { freestyle: 'assets/gate/freestyle.jpg', '5inch': 'assets/gate/race.jpg', whoop: 'assets/gate/whoop.jpg' };
 const REPORT_WHYS = [
   { id: 'words', label: 'Rude or hurtful words' },
@@ -3840,7 +3847,7 @@ export function createTogether(shell) {
       } else if (!lobby.rooms.length) {
         body = h('div.empty', null, h('div', null, h('div.who', { style: { width: '160px', margin: '0 auto' } }, bust(store.avatar, 'wow')),
           lettered('NOBODY IS HOSTING', [INKS.cream, INKS.amber], 36, 600),
-          h('p', { text: `No listed ${WAY_NAMES[lobbyWay].toLowerCase()} rooms right now. Host one: pick a map, open the room, and send the code to a friend.` }),
+          h('p', { text: EMPTY_SAYS[lobbyWay] }),
           h('div.btnrow', { style: { justifyContent: 'center' } }, btn('Pick a map', 'sakura', hostFromShelf, { 'data-k': 'pick' }))));
       } else {
         body = h('div.rooms', null, lobby.rooms.map((r) => roomCard(r)));
@@ -4572,12 +4579,19 @@ export function createTogether(shell) {
     if (next === 'steam') {
       actions.push(btn('Have a look', '', () => offerPlace(ctx.room.map), { 'data-k': 'steam', 'data-autofocus': true }));
     }
-    /* A room of the pilot's own that would not open has no shelf to go
-     * back to: the map they picked is under this card. */
-    if (next === 'lobby' || (next === 'steam' && why !== 'steamMove') || (next === 'retry' && !ctx.again)) {
-      actions.push(btn('Back to rooms', actions.length ? 'ghost' : '', () => { closeAll(); openLobby(lobbyWay); }, { 'data-k': 'lobby' }));
+    /* A friend's code typed on a game's own page: the way off this card is
+     * that page, not the Rooms shelf or a solo flight. */
+    const door = doorBack;
+    if (door) {
+      actions.push(btn('Back', actions.length ? 'ghost' : '', () => { closeAll(); door(); }, { 'data-k': 'door', 'data-autofocus': !actions.length }));
+    } else {
+      /* A room of the pilot's own that would not open has no shelf to go
+       * back to: the map they picked is under this card. */
+      if (next === 'lobby' || (next === 'steam' && why !== 'steamMove') || (next === 'retry' && !ctx.again)) {
+        actions.push(btn('Back to rooms', actions.length ? 'ghost' : '', () => { closeAll(); openLobby(lobbyWay); }, { 'data-k': 'lobby' }));
+      }
+      actions.push(btn(why === 'steamMove' ? 'Keep flying' : 'Fly solo', 'ghost', () => closeAll(), { 'data-k': 'solo' }));
     }
-    actions.push(btn(why === 'steamMove' ? 'Keep flying' : 'Fly solo', 'ghost', () => closeAll(), { 'data-k': 'solo' }));
     open('cant', () => scrimmed(h('div.card-mid.sheet.halftone', null,
       lettered(head, [INKS.cream, why === 'banned' || why === 'kicked' ? INKS.bail : INKS.amber], 44, 640),
       h('div.state-row', null, h('div.who', null, bust(why === 'kicked' || why === 'banned' ? (ctx.hostAvatar || store.avatar) : store.avatar, expr)), h('div.say', { text: say(ctx) })),

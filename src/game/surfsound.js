@@ -612,6 +612,45 @@ export class SurfSound extends RideSound {
     super.dispose();
   }
 
+  /* A gull, close by: three of the same, each up to a note and down off it, the
+   * last of them the longest. A reed and not a whistle, so its buzz is let
+   * through where a beak would let it. */
+  mew() {
+    if (!this.on) {
+      return;
+    }
+    const c = this.ctx;
+    const t = c.currentTime;
+    const o = c.createOscillator();
+    const f = c.createBiquadFilter();
+    const g = c.createGain();
+    o.type = 'sawtooth';
+    f.type = 'bandpass';
+    f.frequency.value = 2300;
+    f.Q.value = 1.6;
+    g.gain.setValueAtTime(0, t);
+    let at = t;
+    for (const [long, hz] of [[0.19, 920], [0.19, 980], [0.36, 1040]]) {
+      o.frequency.setValueAtTime(hz * 0.72, at);
+      o.frequency.linearRampToValueAtTime(hz, at + 0.05);
+      o.frequency.linearRampToValueAtTime(hz * 0.66, at + long);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(0.3, at + 0.03);
+      g.gain.linearRampToValueAtTime(0, at + long);
+      at += long + 0.05;
+    }
+    o.connect(f);
+    f.connect(g);
+    g.connect(this.out);
+    o.start(t);
+    o.stop(at);
+    o.onended = () => {
+      o.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
+  }
+
   event(kind, hard = 0.5) {
     if (kind === 'land') {
       this.thud(84, 0.25 + 0.4 * hard, 210);
@@ -638,6 +677,8 @@ export class SurfSound extends RideSound {
       /* fourteen metres of it, on its side, eighty metres away */
       this.thud(41, 0.55, 900);
       this.shot(420, 0.3, 0.3, 1500, 'lowpass');
+    } else if (kind === 'gull') {
+      this.mew();
     } else if (kind === 'spat') {
       this.spray(900, 1, 800);
       this.thud(96, 0.36, 260);

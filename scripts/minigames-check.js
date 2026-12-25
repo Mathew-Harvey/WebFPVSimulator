@@ -709,6 +709,22 @@ async function sceneMenu() {
     check('and its Back button is back on the page, not the map cards', await until(onPage('mg-ball'), 5000));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    /* A pilot back another day finds the cursor on the game they last
+     * chose here, as each game's track page keeps its track. */
+    await page.cdp.send('Page.navigate', { url: `${page.origin}/index.html?unlock=1` }, page.sessionId);
+    await sleep(1500);
+    await until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000);
+    await ev("window.__ui.act('gate-games'); return 1;");
+    await until("return window.__ui.gatePageNow() === 'games'", 5000);
+    await sleep(500);
+    await ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-surf')); u.select(); return 1;");
+    await until("return Boolean(document.querySelector('.tp-page'))", 30000);
+    await page.cdp.send('Page.reload', {}, page.sessionId);
+    await sleep(1500);
+    await until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000);
+    await ev("window.__ui.act('gate-games'); return 1;");
+    check('after a reload, Mini games starts on the game last chosen', await until(onPage('mg-surf'), 8000),
+      await ev("const u = window.__ui; return `${u.gatePageNow()} ${(u.items()[u.cursor] || {}).card}`;"));
   } finally {
     await page.close();
   }
@@ -1405,6 +1421,93 @@ async function sceneRideFall() {
     } finally {
       await page.close();
     }
+  }
+}
+
+/*
+ * RACE DAY ON THE BIKES (src/game/raceday.js), from its button to the last
+ * rider down: the splits against the hot seat, the two who come after, who
+ * won, and number 1 on whoever did. The hill is ridden by the robot, once as
+ * the field is and once with it held up by half a minute, on a phone.
+ */
+async function sceneRideDay() {
+  console.log('rideday: a race day on the bikes');
+  const page = await openPage({
+    root: ROOT,
+    width: 844,
+    height: 390,
+    url: '/index.html?map=dhsteps&fly=1&unlock=1',
+    seed: ["localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false }));",
+      "localStorage.setItem('webfpv.downhill.ride', JSON.stringify({ taught: 9 }));"],
+  });
+  const { ev, until } = asks(page);
+  const R = 'const r = window.__ride();';
+  const press = (text) => ev(`const b = [...document.querySelectorAll('.ride-hud button')].find((q) => q.textContent === '${text}' && q.offsetParent); if (b) b.click(); return Boolean(b);`);
+  const down = (late) => ev(`${R} const { riderSticks } = await import('/src/game/ridemodel.js');
+    r.lesson = null; r.dropCard();
+    for (const q of ${late} ? [...r.day.F.down, ...r.day.F.coming] : []) { q.splits = q.splits.map((t) => t + 30000); q.ms += 30000; }
+    r.armGhost();
+    r.read = () => { riderSticks(r.model, 0.9, r.sticks); return r.sticks; };
+    r.held = false;
+    const half = [];
+    for (let i = 0; i < 60000 && r.state !== 'done'; i += 1) {
+      r.frame(16.667, null, false);
+      if (r.splits.length === 5 && !half.length) { r.paint(); half.push(r.hud.best.innerText, r.hud.split.textContent, r.day.place, r.versus === r.day.lead.splits); }
+    }
+    return half;`);
+  /* the page's own things that stick out of it, or out of the window */
+  const out = () => ev("const p = document.querySelector('.ride-done'); const q = p.getBoundingClientRect(); return [p.scrollHeight - p.clientHeight, ...[...p.querySelectorAll('button, .gs-badge, .gs-line, .ride-p-splits div')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.top < 0 || b.bottom > innerHeight || b.left < q.left - 6 || b.right > q.right + 6); }).map((e) => e.textContent.slice(0, 20))].join(', ');");
+  try {
+    await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhsteps');", 150000);
+    await answerQuadPicker(page, 60000).catch(() => {});
+    await until("return window.__ui.screen === 'flight'", 20000);
+    await ev("window.__ui.onRide('start'); return 1;");
+    check('the bike is out', await until('return Boolean(window.__ride())', 60000));
+    await ev(`${R} if (!r.sheet) r.setUp(); return 1;`);
+    await sleep(400);
+    check('the set up page offers a race day', await press('Race day'));
+    const gate = await ev(`${R} return [r.state, r.sheet === null, r.hud.tip.textContent, r.day.lead.name, r.day.lead.ms === Math.min(...r.day.F.down.map((q) => q.ms))];`);
+    check('at the gate it says who is in the hot seat', gate[0] === 'wait' && gate[1] && gate[4] && gate[2].includes(gate[3]) && /9 down, 2 to come/.test(gate[2]), JSON.stringify(gate));
+    const again = await ev(`${R} const F = r.day.F; r.restart(); return r.day.F === F;`);
+    check('starting again is the same day over again', again);
+    const half = await down(false);
+    check('the clock counts against the hot seat, with the place so far under it', /^Hot seat \d:\d\d\.\d\nPlace \d+ of 10$/.test(half[0]) && /[+-]\d+\.\d\d$/.test(half[1]) && half[3], JSON.stringify(half));
+    check('the results are up', await until(`${R} return !r.hud.panel.hidden;`, 10000));
+    const first = await ev(`${R} const l = document.querySelectorAll('.ride-done .ride-p-splits div'); return [l.length, [...l].filter((q) => /You/.test(q.textContent)).length, r.result.day.kept];`);
+    check('with the table, the rider in it, and two still to come', first[0] === 6 && first[1] === 1 && first[2] === null, JSON.stringify(first));
+    /* the lists' own tabs come a moment after the page */
+    await until("return Boolean(document.querySelector('.ride-done .ride-b-tabs'));", 3000);
+    await sleep(300);
+    const tall = await ev("return Math.round(document.querySelector('.ride-done').getBoundingClientRect().height);");
+    /* and are seen to: over the line, in their own kit, nobody else on the hill */
+    const seen = [];
+    await until(`${R} return Boolean(r.calling);`, 15000);
+    for (let i = 0; i < 40 && await ev(`${R} return Boolean(r.calling);`); i += 1) {
+      seen.push(await ev(`${R} const c = r.calling; const b = r.bikes.bikes.filter((q) => q.mesh.visible); const p = b[0]; if (!c || !p) return null;
+        const f = [r.cam[3] - r.cam[0], r.cam[5] - r.cam[2]]; const over = (p.x - c.eye[0]) * f[0] + (p.z - c.eye[2]) * f[1] > 0; return [b.length, p.label, p !== r.bikes.bikes[r.k], over, Math.round(c.t - c.at)];`));
+      await sleep(120);
+    }
+    const got = seen.filter(Boolean);
+    const next = await ev(`${R} return r.result.day.F.coming[0].name;`);
+    check('the first of them is seen coming over the line, alone on the hill', got.length > 2 && got.every((q) => q[0] === 1 && q[2] && q[3] && q[1] === next) && got[0][4] < -300 && got[got.length - 1][4] > 0, JSON.stringify([next, got.length, got[0], got[got.length - 1]]));
+    check('then both of them come down', await until(`${R} return Boolean(r.result.day.kept);`, 30000));
+    const last = await ev(`${R} const D = r.result.day; const all = [...D.F.down, ...D.F.coming]; const own = 1 + all.filter((q) => q.ms < r.result.ms).length; return [own, D.kept.best, document.querySelector('.ride-done .gs-badge').textContent, document.querySelector('.ride-done .is-day').textContent, Math.round(document.querySelector('.ride-done').getBoundingClientRect().height)];`);
+    check('and the page says how it ended', last[0] === last[1] && last[2] === `Place ${last[0]}` && /wins race day\. You were \d+\.\d\d s behind\./.test(last[3]), JSON.stringify(last));
+    check('no taller at the end than at the start, and nothing off a phone', Math.abs(last[4] - tall) <= 2 && await out() === '0', `${tall} and ${last[4]}, ${await out()}`);
+    check('Race again is another day', await ev(`${R} window.__F = r.day.F; return 1;`) === 1 && await press('Race again') && await ev(`${R} return r.state !== 'done' && r.hud.panel.hidden && r.day.F !== window.__F;`));
+    await down(true);
+    await until(`${R} return !r.hud.panel.hidden && Boolean(r.result.day.kept);`, 30000);
+    const won = await ev("return [document.querySelector('.ride-done .gs-badge').textContent, document.querySelector('.ride-done .is-day').textContent, localStorage.getItem('webfpv.downhill.raceday.v1')];");
+    check('quicker than all of them wins it', won[0] === 'You win!' && /^You win race day, \d+\.\d\d s clear of .+\. Number 1 is yours\.$/.test(won[1]) && /"won":1/.test(won[2]), JSON.stringify(won));
+    check('which fits as well', await out() === '0', await out());
+    await ev(`${R} r.setUp(); return 1;`);
+    const one = await ev(`${R} return [r.day, r.goal(), r.pose.cheer];`);
+    check('the set up page remembers, the race day is over, and both hands are back on the bars', one[0] === null && /Race days won: 1\./.test(one[1]) && !one[2], JSON.stringify(one));
+    await ev(`${R} r.setDown(); return 1;`);
+    check('and a ride after it is against the clock again', await ev(`${R} r.paint(); return r.day === null && !/Hot seat/.test(r.hud.best.innerText);`));
+    check('no page errors', pageErrors(page).length === 0, pageErrors(page).join(' | ').slice(0, 300));
+  } finally {
+    await page.close();
   }
 }
 
@@ -4001,6 +4104,15 @@ async function sceneDriveCircuit() {
       r.score = [[V(70), V(50)], [V(70), V(50)]]; r.round = 1; r.leading = false; r.state = 'run'; r.done(); go(200); const soon = Boolean(r.next); go(2000); const made = r.next && [r.next.skill, r.next.car.visible, r.drawn.them === first]; const car = r.next && r.next.car;
       r.begin(); go(200); const met = [r.them.skill, r.drawn.them === car, car && car.visible, r.next, r.gone.length, first.root.parent]; P.linkProgram = link; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ soon, made, met, links });`));
     check('a cup\'s next rival is made ready while the results are read, and no program again', !next.soon && next.made && next.made.join() === '1,false,true' && next.met.join() === '1,true,true,,0,' && next.links === 0, JSON.stringify(next));
+    /* CALLED OUT: whoever only ever drives alone is asked by the first of them
+     * they have not beaten, not every time, whose car is made while they read
+     * it, and by all three once they have; and one press is the battle */
+    const call = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const all = r.rivalry.kept; const cups = r.cups; const V = (t) => ({ total: t, line: 20, angle: 10, style: 10, points: 9000, best: 4000, topAngle: 0.9, topSpeed: 30, door: 0, fine: 0, bends: [], worst: null, run: t / 2, close: 0, copy: 0, spins: 0, hits: 0, grade: 'D' });
+      const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); }; const one = (won, marks = 40) => { r.rivalry.kept = [0, 1, 2].map((k) => ({ won: k < won ? 1 : 0, lost: 0, row: 1, by: 3, manner: 0 })); r.prefs.mode = 'run'; r.begin('run'); r.result = { v: V(marks), was: 99, pb: false, aided: true, help: true, late: false, top: {}, up: [] }; r.state = 'run'; r.done(); const b = r.hud.panel.querySelector('.dr-call'); return b && [b.querySelector('b').textContent, b.querySelector('q').textContent, r.result.call.manner]; };
+      r.runs = 0; const asks = [one(0), one(0), one(0), one(0)].map(Boolean); r.runs = 0; const pro = one(1); r.runs = 0; r.recall = () => { r.cups = 0; }; const three = one(3); r.runs = 0; r.recall = () => { r.cups = 1; }; const none = one(3); delete r.recall; r.runs = 0; const poor = one(0, 4); r.runs = 0;
+      const rookie = one(0); go(2200); const ready = r.next && r.next.skill === 0 ? true : r.them && r.them.skill === 0; const b = r.hud.panel.querySelector('.dr-call'); const inRow = b.getBoundingClientRect().height > 30; b.click(); const met = [r.mode, r.skill, r.manner === rookie[2], r.prefs.mode, r.caller];
+      r.rivalry.kept = all; r.cups = cups; Object.assign(r.prefs, was); r.recall(); r.toGarage(); return JSON.stringify({ asks, pro, three, none, poor, rookie, ready, inRow, met });`));
+    check('after a run alone whoever has not been beaten yet asks for a battle, once in three runs, and one press is it', call.asks.join() === 'true,false,false,true' && call.rookie && call.pro && call.three && /Rookie/.test(call.rookie[0]) && /Pro/.test(call.pro[0]) && call.three[0] === 'Cup' && !call.none && !call.poor && call.ready && call.inRow && call.met.join() === 'battle,0,true,battle,', JSON.stringify(call));
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */
@@ -6757,10 +6869,19 @@ async function sceneTracks() {
       await join();
       await sleep(450);
       await ev("document.querySelector('#tg [data-k=\"keep\"]')?.click(); return 1;");
-      check('met, the code is tried and the board is not there', await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="solo"]'));`, 30000), await ev(`const m = ${sheet}; return m ? m.textContent.slice(0, 80) : 'no sheet';`));
+      check('met, the code is tried and the board is not there', await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="door"]'));`, 30000), await ev(`const m = ${sheet}; return m ? m.textContent.slice(0, 80) : 'no sheet';`));
+      /* A game's page asked for the code, so the card offers Back to it
+       * and not the Rooms shelf or a solo flight. */
+      check('and the card offers Back, not the Rooms shelf or a solo flight', await ev(`const m = ${sheet}; return !m.querySelector('[data-k="lobby"]') && !m.querySelector('[data-k="solo"]');`));
       await sleep(450);
       await page.tap('Escape');
       check('and Back from that card is the track page too', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, await ev(card));
+      await sleep(450);
+      await join();
+      await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="door"]'));`, 30000);
+      await sleep(450);
+      await ev(`${sheet}.querySelector('[data-k="door"]').click(); return 1;`);
+      check('and so does its Back button', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, await ev(card));
       await sleep(450);
       await page.tap('Escape');
       check('and Back from there is Mini games, once', await until(`return !${P} && window.__ui.gatePageNow() === 'games';`, 8000));
@@ -7350,6 +7471,7 @@ try {
     if (wanted(`lesson-${name}-touch`)) await sceneLessonTouch(name);
   }
   if (wanted('ride')) await sceneRide();
+  if (wanted('rideday')) await sceneRideDay();
   if (wanted('rideedges')) await sceneRideEdges();
   if (wanted('ridefall')) await sceneRideFall();
   if (wanted('rideloads')) await sceneRideLoads();

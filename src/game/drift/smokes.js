@@ -65,23 +65,29 @@ export function rivalDye(skill, mine) {
  * two marks, and then which stretch they were for with fifty more for the
  * help. The smoke is that last one's hundreds, or, before there is a run to
  * speak of, a number on its own.
+ *
+ * AND THE HORN: which of four it was the last time, so that it is another one
+ * at every press. It is in the best mark's two hundreds, which has no more than
+ * one of its own, or a second number where there is no mark.
  */
 const HELPED = 50;
 const DYED = 100;
+const BLOWN = 200;
 
-export const saidOf = (best, last, part, aided, smoke) => (best >= 0
-  ? [Math.round(best), Math.round(last), part + (aided ? HELPED : 0) + smoke * DYED]
-  : (smoke ? [smoke * DYED] : []));
+export const saidOf = (best, last, part, aided, smoke, horn = 0) => (best >= 0
+  ? [Math.round(best) + horn * BLOWN, Math.round(last), part + (aided ? HELPED : 0) + smoke * DYED]
+  : (horn ? [smoke * DYED, horn] : (smoke ? [smoke * DYED] : [])));
 
 export function toldOf(marks) {
   const n = marks ? marks.length : 0;
-  const code = n === 3 ? marks[2] : (n === 1 ? marks[0] : 0);
+  const code = n === 3 ? marks[2] : (n > 0 ? marks[0] : 0);
   const run = n === 3;
   return {
-    best: run ? marks[0] : -1,
+    best: run ? marks[0] % BLOWN : -1,
     last: run ? marks[1] : -1,
     part: run ? code % HELPED : -1,
     aided: run && code % DYED >= HELPED,
+    horn: run ? Math.floor(marks[0] / BLOWN) : (n === 2 ? marks[1] : 0),
     smoke: SMOKES[Math.floor(code / DYED)] ? Math.floor(code / DYED) : 0,
   };
 }

@@ -28,12 +28,13 @@ import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { buildDolphins, STAY } from './dolphins.js';
 import { buildWhale, UP_S } from './whale.js';
+import { buildGull } from './gull.js';
 import {
   KITS, ropeGeometry, skiGeometry, surferGeometry,
 } from './surfer.js';
 import {
   BONES, FEET, FORES, SHINS, THIGHS, UPPERS, WIDE as POSE, WRISTS,
-  FW, HEAD,
+  FW, HANDS as HANDS_AT, HEAD,
 } from './body.js';
 import { asks, Moves } from './moves.js';
 import {
@@ -61,6 +62,7 @@ const FIGURE = 1.18;
 const BIG = new THREE.Vector3(FIGURE, FIGURE, FIGURE);
 /* somebody's eyes from where they are, while a figure is being drawn */
 const H0 = [0, 0, 0];
+const H1 = [0, 0, 0];
 
 /*
  * WHAT IS DRAWN NEVER JUMPS. Where a surfer is comes from the model, and there
@@ -80,6 +82,8 @@ const WHIRL = 8.2;
 /* As much as a landing, or a throw, changes how fast they go, m/s. */
 const THROWN = 14;
 /* The deepest a landing puts the board, m. */
+/* nobody goes faster than this, m/s, whatever a first picture says */
+const FASTEST = 90;
 const SINKS = 0.12;
 /* The board on the water: how far fore and aft it is felt, m, how much the
  * rocker lifts each of those clear of a flat, and how far it is lifted at most
@@ -194,8 +198,9 @@ const HALF = 2048;
 const packs = (v) => Math.max(0, Math.min(4095, Math.round(v * FINE / 2) + HALF));
 const unpacks = (n) => ((n - HALF) * 2) / FINE;
 
-/* `at` is { get brk(), spray, now(), eye() }, the last where the lens is. */
-export function buildSurfers(at, low = false) {
+/* `at` is { get brk(), spray, now(), eye() }, the last where the lens is.
+ * `inked` is for a machine with room for what is on the pilot's own hands. */
+export function buildSurfers(at, low = false, inked = false) {
   const group = new THREE.Group();
   group.name = 'surfers';
   const paint = () => cel({
@@ -240,8 +245,8 @@ export function buildSurfers(at, low = false) {
     loose.frustumCulled = false;
     loose.castShadow = true;
     loose.visible = false;
-    const only = (r, scene, camera, g) => g.setDrawRange(0, g.userData.eyes.board);
-    const all_ = (r, scene, camera, g) => g.setDrawRange(0, Infinity);
+    const only = (r, scene, camera, g) => g.setDrawRange(g.userData.eyes.from, g.userData.eyes.board - g.userData.eyes.from);
+    const all_ = (r, scene, camera, g) => g.setDrawRange(g.userData.eyes.from, Infinity);
     loose.onBeforeRender = only;
     loose.onAfterRender = all_;
     loose.onBeforeShadow = (r, o, camera, shadow, g) => only(r, null, camera, g);
@@ -277,7 +282,8 @@ export function buildSurfers(at, low = false) {
   const less = all[SELF].mesh.onBeforeRender;
   all[SELF].mesh.onBeforeRender = (r, scene, camera, g) => {
     if (peek) {
-      g.setDrawRange(0, g.userData.eyes.own);
+      const { from, own } = g.userData.eyes;
+      g.setDrawRange(inked ? 0 : from, inked ? own : own - from);
     } else {
       less(r, scene, camera, g);
     }
@@ -310,7 +316,9 @@ export function buildSurfers(at, low = false) {
   const pod = buildDolphins(at, skiMat, low);
   /* and of whoever would be there while the rope is out */
   const whale = buildWhale(at, skiMat, low);
-  group.add(skis, rope, leash, pod.mesh, whale.mesh);
+  /* and for whoever is sat waiting when it is over */
+  const gull = buildGull(skiMat, low);
+  group.add(skis, rope, leash, pod.mesh, whale.mesh, gull.body, gull.wings);
 
   const X = new THREE.Vector3();
   const Y = new THREE.Vector3();
@@ -587,6 +595,14 @@ export function buildSurfers(at, low = false) {
         H.o[2] += ez;
         H.left = 1;
         H.moved += 1;
+      } else if (H.moved === 0 && ex * ex + ey * ey + ez * ez > (SLOP + FASTEST * dt) ** 2) {
+        /* THE FIRST PICTURE OF A WAVE WAS OF SOMEWHERE ELSE, a page still being
+         * turned: that is not how fast they go. It was six thousand metres a
+         * second once, and they came in from two hundred metres off, over a third
+         * of a second, on the wrong side of their own wave (2026-12-25). */
+        H.vx = q.vx;
+        H.vy = q.vy;
+        H.vz = q.vz;
       } else {
         H.vx = (q.x - H.x) / dt;
         H.vy = (q.y - H.y) / dt;
@@ -929,6 +945,18 @@ export function buildSurfers(at, low = false) {
     return out;
   }
 
+  /* And the hand behind them. */
+  function handOf({ mesh, moves, from }, out) {
+    const e = mesh.matrix.elements;
+    const o = (HANDS_AT + 1) * FW;
+    const { F } = moves;
+    const z = F[o + 2] * (dir < 0 ? -1 : 1);
+    for (let i = 0; i < 3; i += 1) {
+      out[i] = from[i] + e[i] * F[o] + e[4 + i] * F[o + 1] + e[8 + i] * z;
+    }
+    return out;
+  }
+
   /*
    * THEY SEE THE CAMERA. Somebody who has had a lens beside them for a second,
    * with a hand to spare, looks round at it and waves: once a wave, and whoever
@@ -1068,6 +1096,23 @@ export function buildSurfers(at, low = false) {
     }
     if (t - f.spit < SPIT_S && t >= f.spit && !f.far) {
       spits(f, q, t);
+    }
+    if (q.tube && q.state === DOING.ride && !f.far) {
+      /* THE HAND IN THE WALL. It is held where the water is (`tube` in
+       * ./moves.js), and nothing came of it: what it cuts comes off the wall in
+       * a feather, out over the board and back past them. */
+      handOf(f, H1);
+      const n = low ? 2 : 6;
+      for (let k = 0; k < n; k += 1) {
+        /* (spread over the time since the last of it, or it goes by in puffs; and
+         * the wave comes on as fast as they do, so it is thrown ahead of that and
+         * left behind down the line alone, or the wall had it back at once) */
+        const a = ((k + r()) / n) * 0.03;
+        const sheet = k % 3 === 0;
+        const out = sheet ? 1.2 + 1.2 * r() : 1.6 + 3 * r();
+        spray.put(t, q.x + H1[0] - q.nx * 0.12 - q.vx * a, q.y + H1[1] - q.ny * 0.12 - q.vy * a, q.z + H1[2] - q.nz * 0.12 - q.vz * a,
+          Math.max(q.vx, brk.speed) * 1.18 + q.nx * out, q.vy * 0.7 + q.ny * out + 1.4 + 1.8 * r(), q.vz * (0.55 + 0.3 * r()) + q.nz * out, sheet ? 0.22 + 0.16 * r() : 0.09 + 0.08 * r(), sheet ? 0.3 + 0.12 * r() : 0.3 + 0.25 * r(), !sheet);
+      }
     }
     if (hard > 0.04) {
       /* and the drops that come off the top of it */
@@ -1523,6 +1568,18 @@ export function buildSurfers(at, low = false) {
     } else {
       hide(SELF);
     }
+    /* (whoever fell has their head in white water, and is nowhere to land) */
+    if ((self.gull || gull.out) && self.on && self.pick > 0.25 && self.state !== DOING.down && !peek) {
+      if (self.gull) {
+        /* from the side the ski does not come from */
+        self.gull = false;
+        gull.come(t, Math.atan2(-dir, 0.35));
+      }
+      headOf(all[SELF], H0);
+      gull.frame(H0[0] + self.x, H0[1] + self.y, H0[2] + self.z, t);
+    } else if (gull.out) {
+      gull.gone();
+    }
     tieUp();
     skis.count = towed;
     skis.visible = towed > 0;
@@ -1833,6 +1890,11 @@ export function buildSurfers(at, low = false) {
       if (at.spray) {
         at.spray.clear();
       }
+      /* and nobody is brought from where they were in the last one to where
+       * they are in this (steady) */
+      for (const f of all) {
+        f.still.k = NaN;
+      }
     },
     filmOn(on) {
       filming = on;
@@ -1921,6 +1983,7 @@ export function buildSurfers(at, low = false) {
     },
     pod,
     whale,
+    gull,
     /* the lens is in the pilot's own head, or it is not */
     inside(on) {
       if (low && on !== peek) {
@@ -2069,6 +2132,7 @@ export function buildSurfers(at, low = false) {
       rope.dispose();
       pod.dispose();
       whale.dispose();
+      gull.dispose();
       group.clear();
     },
   };

@@ -38,7 +38,7 @@ import {
   makeBreak, SIZES, PERIOD, SET, Z_IN, Z_OUT, X_IN, RYUJIN, C_FACE, C_WALL, C_ROOF, C_TIP,
 } from '../src/maps/surf/wave.js';
 import { SPOTS } from '../src/maps/surf/spots.js';
-import { rideSteps, promise, takesOf } from '../src/maps/surf/takes.js';
+import { DOING, rideSteps, promise, takesOf } from '../src/maps/surf/takes.js';
 import { toWire, unwire } from '../src/maps/surf/wire.js';
 import {
   SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand, seenOut,
@@ -2179,6 +2179,7 @@ console.log('how it is drawn');
   let inRoof = 0;
   const eyes = [0, 0, 0];
   const blind = [];
+  const heard = [];
   let offs = 0;
   let sawIt = 0;
   let skied = 0;
@@ -2225,8 +2226,14 @@ console.log('how it is drawn');
       let ok = 0;
       let shut = 0;
       let most = 0;
+      /* WHAT THEY ARE GIVEN FOR IT IS SAID WHEN THEY HAVE DONE IT: the table
+       * under their wave had them in front of the player before they had got up */
+      const theirs = () => G.standings().find((r) => r.name === 'Isla').marks.length;
+      let told = theirs() ? -1 : 0;
+      const wave = G.rival;
       for (let i = 0; i < 900 && !G.done; i += 1) {
         G.playRival(1 / 60, { drive: 0, pop: false });
+        if (!told && theirs()) told = wave.end - G.t;
         t = G.t;
         skied += people.self.pick >= 0 && !G.done ? 1 : 0;
         const since = G.t - (G.rival.falls || 1e9);
@@ -2268,6 +2275,7 @@ console.log('how it is drawn');
           ok += clear ? 1 : 0;
         }
       }
+      heard.push(told);
       people.dispose();
       if (most > 45) blind.push(`${id} ${k + 1}: ${(most / 60).toFixed(1)} s`);
       if (take.made || far) continue;
@@ -2277,7 +2285,59 @@ console.log('how it is drawn');
     }
   }
   check('a rival who comes off is seen to', offs > 10 && sawIt > 0.85 * offs, `${sawIt} of ${offs}${missed.length ? `, not ${missed.join(', ')}` : ''}`);
+  check('and nobody is told their mark before they have surfed for it, nor too late to read it', heard.length > 10 && heard.every((q) => q > 1.1 && q < 2.2), `${Math.min(...heard).toFixed(1)} to ${Math.max(...heard).toFixed(1)} s from the end`);
   check('and is seen through what they did before that, barrels and all', shownFor > 5000 && hidden < 0.05 * shownFor && blind.length < 4, `behind water in ${hidden} of ${shownFor} pictures${blind.length ? `, longest ${blind.join(', ')}` : ''}`);
+  {
+    /* THE FIRST PICTURE OF A WAVE IS OF SOMEWHERE ELSE, now and then: a page
+     * still being turned. They came in from two hundred metres off after it,
+     * over a third of a second, behind their own wave (2026-12-25). */
+    const B = makeBreak('heavy', RYUJIN);
+    const people = buildSurfers({ brk: B, spray: null, now: () => 0, eye: null }, true);
+    const S = people.self;
+    let off = 0;
+    for (let i = 0; i < 30; i += 1) {
+      Object.assign(S, { on: true, k: 7, state: 1, x: i ? -99 + i * 0.15 : 96, y: 6, z: 50, vx: 9, vy: 0, vz: 0, fx: 1, fy: 0, fz: 0, nx: 0, ny: 1, nz: 0 });
+      const { x } = S;
+      people.steady(S, 100 + i / 60);
+      off = Math.max(off, Math.abs(S.x - x));
+      if (i === 0) people.frame(100);
+    }
+    people.dispose();
+    check('nobody comes flying in to the start of a wave', off < 0.5, `${off.toFixed(2)} m from where they are at the most`);
+  }
+  {
+    /*
+     * A GULL LANDS ON WHOEVER HAS RIDDEN ONE, while the ski comes: on their
+     * head and nowhere near it, for long enough to be laughed at, and gone when
+     * the ski is; and not on somebody in white water, who is under it.
+     */
+    const B = makeBreak('heavy', RYUJIN);
+    const people = buildSurfers({ brk: B, spray: null, now: () => 0, eye: null }, true);
+    const S = people.self;
+    const eyes = [0, 0, 0];
+    const sat = (state) => {
+      let on = 0;
+      let off = 0;
+      const said = people.gull.said;
+      S.gull = true;
+      for (let i = 0; i < 400; i += 1) {
+        const t = 100 + i / 60;
+        const y = B.depth(60, 60, 200, t).under;
+        Object.assign(S, { on: true, k: 7, state, x: 60, y, z: 200, vx: 0, vy: 0, vz: 0, fx: 0, fy: 0, fz: 1, nx: 0, ny: 1, nz: 0, pick: i < 330 ? i / 60 : -1, since: 30, board: null });
+        people.frame(t);
+        if (people.gull.on) {
+          people.eyes(eyes);
+          on += 1;
+          off = Math.max(off, Math.hypot(people.gull.seen[0] - 60 - eyes[0], people.gull.seen[1] - y - eyes[1] - 0.17, people.gull.seen[2] - 200 - eyes[2]));
+        }
+      }
+      return [on, off, people.gull.said - said, people.gull.out];
+    };
+    const rode = sat(DOING.out);
+    const fell = sat(DOING.down);
+    people.dispose();
+    check('a gull lands on the head of whoever has ridden one, and goes', rode[0] > 90 && rode[1] < 0.02 && rode[2] === 2 && !rode[3] && !fell[0], `on it for ${(rode[0] / 60).toFixed(1)} s, ${(rode[1] * 100).toFixed(1)} cm off at the most, ${rode[2]} calls; after a fall ${fell[0]}`);
+  }
   check('and the deepest of them until the wave shuts on them', deepFor > 250 && deep < 0.4 * deepFor, `behind water in ${deep} of ${deepFor} pictures`);
   check('and whoever is as far in as that lies out from the wall, under its roof', inThere > 250 && inRoof < 0.5 * inThere, `their head in the water in ${inRoof} of ${inThere} pictures`);
   check('and no ski comes for them in the middle of it', offs > 10 && !skied, `${skied} pictures of one`);

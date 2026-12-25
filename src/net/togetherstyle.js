@@ -157,6 +157,25 @@ export const TOGETHER_CSS = `
 }
 #tg .switch[aria-checked="true"] .knob { background: var(--mint); }
 #tg .switch[aria-checked="true"] .knob::after { content: "ON"; left: 24px; }
+/* The knob in the pilot's language: the catalogue cannot reach CSS text. */
+#tg:lang(zh-Hans) .switch .knob::after { content: "关"; }
+#tg:lang(zh-Hans) .switch[aria-checked="true"] .knob::after { content: "开"; }
+#tg:lang(ja) .switch .knob::after { content: "オフ"; }
+#tg:lang(ja) .switch[aria-checked="true"] .knob::after { content: "オン"; }
+#tg:lang(ko) .switch .knob::after { content: "끔"; }
+#tg:lang(ko) .switch[aria-checked="true"] .knob::after { content: "켬"; }
+#tg:lang(hi) .switch .knob::after { content: "बंद"; }
+#tg:lang(hi) .switch[aria-checked="true"] .knob::after { content: "चालू"; }
+#tg:lang(es) .switch .knob::after { content: "NO"; }
+#tg:lang(es) .switch[aria-checked="true"] .knob::after { content: "SÍ"; }
+#tg:lang(pt-BR) .switch .knob::after { content: "NÃO"; }
+#tg:lang(pt-BR) .switch[aria-checked="true"] .knob::after { content: "SIM"; }
+#tg:lang(de) .switch .knob::after { content: "AUS"; }
+#tg:lang(de) .switch[aria-checked="true"] .knob::after { content: "AN"; }
+#tg:lang(fr) .switch .knob::after { content: "NON"; }
+#tg:lang(fr) .switch[aria-checked="true"] .knob::after { content: "OUI"; }
+#tg:lang(ru) .switch .knob::after { content: "НЕТ"; }
+#tg:lang(ru) .switch[aria-checked="true"] .knob::after { content: "ДА"; }
 #tg .switch[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 #tg .switch .why { display: block; font-size: 11.5px; color: var(--red); font-weight: 800; }
 
@@ -838,6 +857,13 @@ export const TOGETHER_CSS = `
   #tg .card-mid { gap: 8px; padding-top: 10px; padding-bottom: 10px; max-height: calc(100% - 16px); }
   #tg .card-mid canvas.lettered { height: 28px !important; width: auto !important; }
   #tg .card-mid .state-row { grid-template-columns: 76px 1fr !important; gap: 18px; }
+  /* The Rooms shelf: its two rows of buttons closer, and when nobody is
+   * hosting, the face goes so the words and Pick a map are on the screen. */
+  #tg .tools { margin: 0 0 8px; gap: 8px; }
+  #tg .empty { padding: 2px 8px; }
+  #tg .empty .who { display: none; }
+  #tg .empty canvas.lettered { height: 24px !important; width: auto !important; margin: 0 auto; }
+  #tg .empty p { font-size: 13.5px; margin: 4px auto 8px; }
 }
 /* A phone on its side: the bar in one line along the foot, the face a size
  * down and the words that say what it is gone, because the quad watched

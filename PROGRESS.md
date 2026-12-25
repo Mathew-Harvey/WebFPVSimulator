@@ -87186,6 +87186,65 @@ first version of the new shapes cost up to 3.2 thousand triangles a frame more o
 Latency: none, by proxy. On Medium, frames that draw a shadow, before and now: Steinbock 449.7 to 447.5, 363.2 to 361.5,
 410.9 to 409.6 thousand triangles, Timber Hollow 495.6 to 492.6, 439.2 to 434.7, 482.8 to 479.0. Low has no such map.
 
+## 2026-12-25 13:15Z, drift, round 31: smoke without rings on the built maps, and beams that open out
+
+Played on the three venues that were here before the circuits. Every puff of the driver's own smoke at the station
+had hard ink rings round it, a heap of soap bubbles. The circuits have had the pen lifted off smoke since the smoke
+was made; the built maps were never given it, and on a player's own map it was asked for and quietly did nothing,
+because those maps have another pen whose alpha is spoken for (leaves, and what the sun is on). `src/car/veil.js`
+now knows that pen: smoke writes a number of its own under all of those, how thick it is, and the pen and the shade in
+corners lift by it. No fetch and no draw is added: a multiply and a smoothstep in a pass that ran already. Low has no
+pen there and is as it was. First seen when a car is driven, so a pilot who only flies has the pen untouched.
+
+The lamps' light on the road ended in a round end hardly wider than the car, which from behind at dusk stood up
+round the roof like a halo. It opens out and fades now (`src/car/drawncar.js`, drift cars only). The sheet it is
+drawn on is a little smaller than it was (267 square metres for 288).
+
+What went wrong: the first try, asking for the veil as the circuits do, changed nothing, and only a picture taken in
+the middle of a slide said so. And a helped driver drove into the station's wall in my pictures: thirty runs of the
+same hands in Node met no wall at all, and it was the picture tool, which gave its hands to every other step only.
+
+Checked: pictures in slides at the station (High), Drift Matsuri (High) and the dock (Medium); drive, anywhere and
+drivecircuit scenes; check:swing with a new line that fails if any map's pen no longer has the words the veil looks for;
+preload and language lints. Not run: verify (nothing a quad flies by changed), and no graphics card has timed it.
+
+## 2026-12-25, friends' rooms in nine languages, and on a phone held sideways
+
+About 40 lines of the room pages and banners stayed English with another language picked (the host heading, "(optional)",
+welcome, room code, join, move and swap, ready counts, "Home in"). Added, with patterns where a name goes in. "Go to
+{0}" goes through trf, because "Go to" has no three letter run for a pattern to hold on to.
+
+Pilot counts were wrong rather than English: "{0} of {1}" is the trick film's rotation key, so "1 of 16" read "1 16" in
+German and "1 (16)" in Russian. The rooms now write 1/16 where the label beside it says what is counted, and "1 of 16
+pilots" where it does not. A full room with no name no longer says "Room That room".
+
+On a phone held sideways (max-height 520) the room's form pages left the fields about 100 px to scroll in, now about 220:
+smaller title, tighter rule, the note beside its button. The "In a room" card's Got it button fits without a scroll.
+
+Also four new drift rival lines, for the drift thread's balloons.
+
+## 2026-12-25 Surf, round eleven: the hand in the wall
+
+Five whole heats looked at a picture at a time.
+
+- **The hand cuts the wall.** In a barrel the back hand is held in the wall, and nothing came of it. A feather of spray comes
+  off it now, out over the board and back past them (`handOf` in src/maps/surf/surfers.js, out of the drops there are).
+- **The second wave began two hundred metres off.** The first picture of a wave can be of somewhere else, behind the page
+  that is being turned; what keeps a surfer from jumping took that for six thousand metres a second and brought them in
+  over a third of a second, behind their own wave. A first picture says nothing about how fast they go (`steady`).
+- **A rival is in the middle of their picture.** At the foot of a tall wave they were against the top edge, over half a
+  picture of dark water. They are no further up than a quarter of the way from the middle to the top (`HIGHEST`).
+- "Barrel +0.0" is "Barrel" until there is something to add.
+
+What went wrong: the feather was there from the first go and could not be seen. It was thrown out from the wall slower than
+the wave comes on, so the wall had it back in a picture or two.
+
+Checked: check:surf, and the new check of a wave's first pictures fails on the tree before this one (353 m). A phone on Low
+at Motu Mana looked at. Not flown.
+
+Latency: nothing in the input path. In a barrel six drops more every 22 thousandths of a second, two on Low, out of a pool
+that is drawn whole as it was: no draw added, less than a turn throws. Not timed on a GPU.
+
 ## 2026-12-25, GT: Christmas Day, the sixteenth list
 
 - **Match me finds the driver's pace while the race is on** (`settle()` in src/game/gt/race.js). It picked the next race's rivals
@@ -87230,3 +87289,155 @@ smaller title, tighter rule, the note beside its button. The "In a room" card's 
 
 Also four new drift rival lines, for the drift thread's balloons.
 
+
+
+## 2026-12-25, the burst stickers and the empty Rooms shelf
+
+"NEW!" and "POW!" on the menu cards are SVG text, which the Steam translator skips, so burst() asks tr() itself and draws
+a longer word smaller. The empty Rooms shelf dropped a lower case kind into its sentence ("rooms freestyle" in Russian):
+three whole sentences now, same English. On a short screen the shelf's rows close up and the empty state drops the face,
+so the words and Pick a map are on the screen. Latency: none.
+
+One more drift line in nine languages for its thread ("Their sticker is on your car now.").
+
+## 2026-12-25, Mini games opens on the game last chosen
+
+Each game's track page remembers its track, but the Mini games page started on GT after every reload. The game chosen
+there is kept in the browser now (webfpv.games.last.v1) and the page starts on it. Held by a check in the menu scene,
+which failed on the old code (cursor on GT) and passes now.
+
+Checks: minigames-check --only=menu all passed; check:rooms 238 passed, 0 failed after the Rooms shelf change. Latency:
+none, one localStorage read on turning to the page.
+
+## 2026-12-25 13:28Z, drift, round 32: called out
+
+A battle, the Cup, the stickers and everything else won against somebody were behind one arrow of one row of the set
+up page. Whoever only pressed Drive and Drive again never met a rival at all. Now after a judged run worth something
+(over eight marks) one of them has been watching: a horn from beside the road, and their helmet and what they have to
+say on the results page, with one press to the battle. It is the first of the three not beaten yet, and once all have
+been, all three with the Cup. After a best, and otherwise one run in three, never in a room and never on a phone on
+its side, where there is no room for it. The words are in `src/game/drift/rivalry.js` (CALLS), the row in `called()`
+of `drive.js`. Whoever asks is whoever is met: the helmet is the same.
+
+Their car is made while the page is read, as a Cup's next rival is, so the press makes nothing.
+
+What went wrong: at 720 lines high the row pushed the bends under the buttons, so what to do better gives way to it on
+low windows and is back at the next run. A check of the greetings holds them to 36 letters because of the card they
+stand on; the calls stand in a bubble that wraps, so they are a list of their own and that check is as it was.
+
+Latency: nothing while driving. A rival's car is made on the results page when one asks, once a rival.
+
+Checked: a new check in drivecircuit (who asks, how often, one press is the battle, with the one who asked), drive,
+check:swing, names, a monkey on Hoshizaka; seen at 1280 by 720, 1920 by 1080 before the last tidy, and 390 by 844.
+
+## 2026-12-25 13:35Z, drift, rounds 33 and 34: a clear car in the cloud, and a horn friends hear
+
+33. In the rival's smoke the whole picture was one sheet of pale grey, the driver's own car the flattest thing in it.
+The sheet the lens is in (`src/car/fx.js`, the quad that was there already) is thick here and thin there now, by the
+rolls that only tinted it before, and stands off the driver's own car, so the edges close in and the car reads. As
+much is hidden ahead as was: the owner wants to be able to get lost in it. A few sums a pixel in a quad that is drawn
+only from inside a cloud; no texture read, no draw.
+
+34. A friend in a room hears your horn, and you theirs, each with a horn of their own by who they are, quieter the
+further off, and the word for it on the card when they are the one you are on. It was left yesterday because a room has
+no word for it. It needs none: what a driver says of themselves is three whole numbers the board passes on without
+reading (`src/game/drift/smokes.js`), and the best mark has nought to a hundred in a number that may be a thousand, so
+which of four horns it was goes in its two hundreds. No change to the board. It is told again half a second on, since a
+room takes only so many words a second. What was pressed before you came in is not heard.
+
+Checked: check:swing (every mark, smoke and horn there and back, all in the board's limits), together-shots drive with
+a horn each way between two players, pictures from inside the cloud at Copper Hollow. Not run: verify.
+
+Latency: none while flying. A press of the horn in a room is one short message, twice.
+
+## 2026-12-25, the note under a word on a low window
+
+`gtquali` failed on the joined tree by 12 px: on a phone on its side the note started at 150 where the word above it, which
+leans, ends at 162. It starts at 164. Seen in a picture before and after. Latency: none.
+
+
+
+## 2026-12-25, bikes: Christmas Day round 20, Race day
+
+**The bikes had nothing at stake but the clock.** The cars have cups, the surf has judges, and a downhill rider had three
+medal times. A real race day is one rider at a time, so it breaks no rule of this game (Mat, 2026-12-23: "one rider at a
+time only, its a time trial"). Race day is on the set up page beside Film it: twelve riders, nine of them down already, and
+the quickest of those in the hot seat. The clock and the splits are against that rider, with the place so far under them.
+At the line it is not over: the two who qualified best come down while the results are up, a split at a time, and the table
+moves. Win one and that track is ridden with number 1 on the plate, the helmet and the jersey from then on.
+`src/game/raceday.js` makes the whole field at the press of the button and never looks at the run. The best of the day is
+0.2 to 1.4 in a hundred under what this rider has done there (bronze for somebody who has done nothing), so a good run wins
+it. Each rider has a manner, quick at the top or quick at the bottom, so who leads half way does not always win.
+Not in a room, where the others are people. Nothing is sent anywhere: the places are kept in this browser.
+
+**An arm stayed up.** After a best time, the rider stood on the set up page with an arm in the air until they rode again
+(round 16's doing). Found by the new check.
+
+What went wrong: the first rule held the day's best to bronze at the slowest, so somebody four in a hundred slower than
+bronze could not have won; the check over two hundred fields a track said so before anybody rode one. The results grew by a
+line as the splits came in, under the button a thumb was on its way to: the line has its room from the start.
+Looked at and left: the hill in fewer, larger pieces on Low. A fifth fewer draws and up to a tenth more triangles, and
+nothing here can say which counts for more on a slow card.
+
+Latency: none in a run. The field and its times are worked out at a press on the set up page or the results, the number is
+painted there too, and in the run a split does one count of eleven numbers. No draw, no pass, no shader.
+New check: `minigames-check --only=rideday`, and two lines a track in `check:ride`.
+
+## 2026-12-25, bikes: Christmas Day round 21, the last two of a race day are seen
+
+A race day ended as a list of numbers: the two still to come were names whose splits arrived beside the results. They are
+the riders who are filmed now, always, and each is seen: the view goes to the finish and they come off the last jump and
+over the line in their own kit, and the table moves as they cross. An arm goes up only if they went quicker than whoever
+rode here. All five filmed riders are in every field and the other seats have single names, so a name on the table is a
+face on the hill. What is drawn is their own clean run from the track's film, which every track has for all five.
+
+What went wrong: they rode up to the lens until there was only a knee and a shock to see, so the view leaves them at three
+metres. The first field drew its two from all twelve names, and two of those had no body.
+
+Latency: none in a run. Behind the results one filmed bike stands in for the player's own, which is hidden meanwhile.
+Held by `minigames-check --only=rideday` (one bike on the hill, not the player's, the one named, before the line and after
+it) and a line a track in `check:ride` (all five in the field, each with a run with no fall).
+
+## 2026-12-25, a friend's code that does not work, from a game's page
+
+A wrong code typed on a game's track page ended on NO SUCH ROOM with "Back to rooms" and "Fly solo", neither of which
+was the page it was typed on (Escape was). The card offers Back to that page now, for any reason the join fails, and the
+tracks scene checks the card and both ways off it.
+
+Checks: minigames-check --only=tracks all passed. Latency: none.
+
+The room switches' knob said ON and OFF in every language, because it is CSS text the catalogue cannot reach: a rule per
+language now. Seen in Russian at 844x390.
+
+Room titles lettered in capitals (RESULTS, PIT, RACE, PILOTS, READY, OVERVIEW, THANKS, BUSY, TOMORROW, the OPEN stamp)
+had no key of their own, so they stayed English beside translated pages. Added in nine languages; every lettered title in
+the game, menus and rooms now has a translation.
+
+## 2026-12-25 Surf, round twelve: a gull, a mark that is kept back, and a phone that shows you
+
+A heat from on the board, one by hands that cannot surf, one on a phone, every picture.
+
+- **A gull lands on your head.** Once a heat, while whoever has ridden a wave sits and waits for the ski: down it comes,
+  folds its wings, looks one way and the other, says what it thinks and is off, and the lens goes in close to see it
+  (src/maps/surf/gull.js, `mew` in src/game/surfsound.js). Never after a fall: their head is under white water, and a gull
+  over nobody was only a gull. Never in a room, whose clock waits for nobody.
+- **A rival's mark is said when they have surfed for it.** The table had them in front of you before they had stood up. It
+  is a question mark now, the table is as it was, and then the mark is stamped on it and they go past you or they do not.
+- **A phone showed the score and nobody who had got it.** The card lies over the middle, which is where they were. The lens
+  looks down by as much as puts them over it (`above`), on a short screen on its side only.
+- **After a fall the page turned over the advice while it was being read,** and stood there covered till it would have been.
+  The page waits for it now.
+- **From on the board** the advice lay under the lesson's card: it goes below it. And your own hand, half a picture wide,
+  was a mitten: creases at the knuckles, lines down the back of it, and a watch.
+
+What went wrong: `headOf` is from where they are and not where they are, so the first gull landed at the middle of the bay.
+The phone's new lens was first inside of the test for a mouse. The gull went to somebody who had fallen three ways before
+it was plain that there is nobody to be seen there.
+
+Checked: check:surf 174 passed (two new), minigames surf (one press of a pad was missed with both running, passed alone), the
+four lints. Heard by nobody. Not flown.
+
+Latency: nothing in the input path. The gull is two draws in a paint that is there already, for five seconds between two
+waves, when nobody is riding. The ink on the hand is 390 triangles, in the one draw of the pilot's own figure, from on
+the board, on High and Ultra: first in the list and left off the front of it for everybody else, so nothing on Low or Medium.
+Not timed on a GPU.

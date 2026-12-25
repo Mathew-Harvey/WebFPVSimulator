@@ -420,9 +420,16 @@ function write(node, text) {
   }
 }
 
+/* Whether a wave is remembered for how they came off it. A mark is for all of it
+ * up to there, and whoever has had a nine out of two barrels before the third
+ * one shut on them surfed the wave of the heat: "Kaia wipes out", it said, and
+ * 9.7 beside it. */
+const WELL = 5;
+const spilt = (take) => !take.made && !(take.mark >= WELL);
+
 /* Where the good part of a rider's take begins, seconds into it: the end of
  * their longest barrel, or the last jump they landed, or the middle, and for
- * whoever fell, that. */
+ * whoever only fell, that. */
 function bestOf(take) {
   if (take.good === undefined) {
     const { rows, n } = take;
@@ -440,7 +447,7 @@ function bestOf(take) {
       }
     }
     const go = take.go - take.from + 0.6;
-    if (!take.made) {
+    if (spilt(take)) {
       /* or how they came off it */
       at = Math.floor(rows.findIndex((v, i) => i % WIDE === 12 && v >= DOING.down) / WIDE);
       if (at > 0) {
@@ -1256,7 +1263,7 @@ export class Surf {
     H.heat.classList.toggle('is-judged', cards);
     H.box.classList.toggle('is-judged', cards);
     const big = el('div', 'surf-mark');
-    const word = el('span', '', R ? trf(R.passes ? '{0} passes you' : (R.take.made ? '{0}\'s best wave' : '{0} wipes out'), R.name) : (table ? 'Heat so far' : (this.fell ? 'WIPEOUT' : (v < 2 && !this.toldWhy ? 'MADE IT' : markSays(v)))));
+    const word = el('span', '', R ? trf(R.passes ? '{0} passes you' : (R.falls ? '{0} wipes out' : '{0}\'s best wave'), R.name) : (table ? 'Heat so far' : (this.fell && v < WELL ? 'WIPEOUT' : (v < 2 && !this.toldWhy ? 'MADE IT' : markSays(v)))));
     /* nobody is told that they are about to come off, or what they are about to
      * be given for it */
     big.append(el('b', '', R && !R.told ? '?' : mark(v)));
@@ -1979,6 +1986,17 @@ export class Surf {
     cam[0] += 5 * this.sunk;
     cam[1] += (3 + 0.45 * this.at.brk.size.h) * this.sunk;
     cam[2] += 4 * this.sunk * this.at.brk.dir;
+    /*
+     * AND ON IN FRONT OF THE WAVE that has them. They stop where they went in
+     * and it does not: it came over the lens, which went up through it, and the
+     * last second of a fall was the back of a lip (Hundred Mile Bank).
+     */
+    if (cut || !(fell > 0)) {
+      this.ahead = cam[0];
+    } else {
+      this.ahead += this.at.brk.speed * dt;
+      cam[0] = Math.max(cam[0], this.ahead);
+    }
     this.dry(cam, S, false, cut ? -1 : dt);
     const into = this.within(S, cam, cut ? -1 : dt);
     cam[3] = S.x;
@@ -2767,13 +2785,13 @@ export class Surf {
       /* the wave somebody went past the player on, whoever has been seen: the
        * table had them in front, over the best wave of somebody who was not */
       const last = this.marks.length - 1;
-      if (r.seen !== last && r.rides[last].made && this.passes(r) && r.marks[last] + 20 > most) {
+      if (r.seen !== last && !spilt(r.rides[last]) && this.passes(r) && r.marks[last] + 20 > most) {
         [who, on, most] = [r, last, r.marks[last] + 20];
       }
       for (let i = 0; i < this.marks.length && !Number.isInteger(r.seen); i += 1) {
         /* a fall is worth more to look at than a mark, the wave it was, and one
          * of them a heat is enough: after it, somebody good */
-        const fell = i === this.marks.length - 1 && !r.rides[i].made && !this.rivals.some((q) => Number.isInteger(q.seen)) ? 10 : 0;
+        const fell = i === this.marks.length - 1 && spilt(r.rides[i]) && !this.rivals.some((q) => Number.isInteger(q.seen)) ? 10 : 0;
         if (!who || r.marks[i] + fell > most) {
           who = r;
           on = i;
@@ -2814,7 +2832,7 @@ export class Surf {
     const from = k * this.at.brk.period + take.from + bestOf(take);
     const falls = take.falls ? k * this.at.brk.period + take.from + take.falls : 0;
     this.rival = {
-      take, k, who, on, name: who.name, mark: who.marks[on], passes: on === this.marks.length - 1 && take.made && this.passes(who), falls, told: on < this.marks.length - 1 && !falls, tell: falls || from + RIVAL_TELL, end: falls ? falls + FALL_TO : from + RIVAL_S,
+      take, k, who, on, name: who.name, mark: who.marks[on], passes: on === this.marks.length - 1 && !spilt(take) && this.passes(who), falls, told: on < this.marks.length - 1 && !falls, tell: falls || from + RIVAL_TELL, end: falls ? falls + FALL_TO : from + RIVAL_S,
     };
     this.state = 'rival';
     this.overMs = 0;

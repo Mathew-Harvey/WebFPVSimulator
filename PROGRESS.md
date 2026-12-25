@@ -87442,6 +87442,25 @@ waves, when nobody is riding. The ink on the hand is 390 triangles, in the one d
 the board, on High and Ultra: first in the list and left off the front of it for everybody else, so nothing on Low or Medium.
 Not timed on a GPU.
 
+## 2026-12-25 Surf, round thirteen: a heat that is one, and falls seen from in front
+
+Four whole heats on giant and clean waves (Hundred Mile Bank, Devil's Stair, Forte Grande, Motu Mana), two in Manual.
+
+- **Nobody new meets a nine that somebody fell into.** Rivals are picked to be about as good as the player, and a wave that
+  came to nothing got another go; one that came to far too much did not. Beside somebody on their first heat (two a wave)
+  as much as one wave in seven at some spots was over twice what it should be, 9.7 the most seen. It has another go now, by
+  hands a little less sure (`LUCK` in src/game/surfheat.js). 0 of 324, and it takes no longer to work out.
+- **A nine that ends in a fall is a nine.** "Kaia wipes out" beside 9.7. A mark is for all of a wave up to the fall, so five
+  and over is shown for the best of it and named for that (`spilt`), the player's own as well.
+- **A rival's fall is seen from in front of the wave.** The lens stopped where they went in, the wave did not, and it went
+  up through the lip: the last second was the back of it. It goes on ahead at the wave's speed, and the white water comes.
+
+Checked: the parts of check:surf these are in, 93 and 62 passed, one new and one with more in it. The whole of it before
+the hand over.
+
+Latency: nothing in the input path and nothing while somebody rides but the working out of the others' next wave, whose
+share of a frame is as it was.
+
 ## 2026-12-25, no flash of the maps menu on the way from a game's page
 
 The cards are how a one map game is flown, and between choosing Film it, Race with friends or Race it yourself and the

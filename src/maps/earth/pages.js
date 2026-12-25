@@ -97,7 +97,7 @@ export class Pages {
     group.add(mesh);
     const p = { mesh, free: [], live: [], buffers: [], many, starts: new Int32Array(many), counts: new Int32Array(many) };
     for (let i = many - 1; i >= 0; i -= 1) {
-      p.free.push({ page: p, start: i * PIECE, n: 0, of: null });
+      p.free.push({ page: p, start: i * PIECE, n: 0, casts: 0, of: null });
     }
     mesh.onAfterRender = (renderer, scene, camera) => this.draw(p, renderer, camera, false);
     mesh.onAfterShadow = (renderer, m, camera, shadowCamera) => this.draw(p, renderer, shadowCamera, true);
@@ -131,6 +131,7 @@ export class Pages {
 
   give(piece) {
     piece.n = 0;
+    piece.casts = 0;
     piece.of = null;
     piece.page.free.push(piece);
     this.free += 1;
@@ -276,15 +277,16 @@ export class Pages {
     let many = 0;
     let sum = 0;
     for (const s of p.live) {
-      if (s.of.pass === this.pass && (!shadow || s.of.casts)) {
+      const n = shadow ? s.casts : s.n;
+      if (n && s.of.pass === this.pass) {
         if (many && p.starts[many - 1] + p.counts[many - 1] === s.start) {
-          p.counts[many - 1] += s.n;
+          p.counts[many - 1] += n;
         } else {
           p.starts[many] = s.start;
-          p.counts[many] = s.n;
+          p.counts[many] = n;
           many += 1;
         }
-        sum += s.n;
+        sum += n;
       }
     }
     if (!many) {

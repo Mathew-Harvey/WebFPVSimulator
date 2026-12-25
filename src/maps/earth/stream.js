@@ -584,6 +584,8 @@ export class Stream {
       this.pages.write(s, u.at % PIECE, u.src, u.at, n, u.q.x, u.q.z + u.q.s);
       s.of = u;
       s.n = (u.at % PIECE) + n;
+      /* a square puts what throws no shadow last (pack, ./make.js) */
+      s.casts = u.casts ? Math.max(0, Math.min(s.n, u.src.cast - Math.floor(u.at / PIECE) * PIECE)) : 0;
       u.at += n;
       left -= n;
       this.stats.bytes += n * BYTES;

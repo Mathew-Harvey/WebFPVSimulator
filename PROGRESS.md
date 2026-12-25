@@ -80139,3 +80139,17 @@ rainforest, the primids the red sea , hawaii".
   Other maps keep their own number. No cost: one number in a uniform.
 - Before and after looked at on Medium and High in Lyon; Low has no shadows. check:live, check:earth and lint:boot pass.
   Not run: verify.
+
+### 25 December, late night: a third less to draw for the shadows
+
+- High is too slow on the built in AMD graphics (13 to 21 ms a frame, measured that morning), so its triangles were
+  counted pass by pass over Lyon: 299 thousand of 782 thousand were the shadow map's, drawn every frame, and most of
+  the small ones were window frames, mouldings and sills, whose shadow is under two dots of the map wide.
+- Those lie last in a square's tier now and the shadow pass stops before them (`shadeless`, facade.js; `cast`, make.js;
+  `casts`, stream.js and pages.js). A hood over a window still throws its shade.
+- What went wrong: the panes were left out too at first, and the sun shone in at one window and out at the back, onto
+  the lawn. A pane throws a shadow again.
+- Shadow pass on High: 299,083 to 206,047 triangles at the street in Lyon, 236,313 to 171,587 over the roofs. On Medium
+  63,658 to 46,776. The colour pass is as it was. Between 0.01 and 0.18% of the picture's dots moved by more than 24
+  of 255. These are counts, a proxy: the time on a real card is not measured yet.
+- check:live has a new line. Not run: verify.

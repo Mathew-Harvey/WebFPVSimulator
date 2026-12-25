@@ -45,16 +45,20 @@ export class Sheet {
      * of it and 'ff' what is left of it from streets away. One of the two
      * shows, by how far the camera is from the cell (lodSwap, index.js) */
     this.lod = '';
+    /* the live world's: what lies so close to a wall that its shadow is a
+     * hand wide is filed apart, and throws none (`shadeless`) */
+    this.apart = false;
+    this.shy = false;
     /* a front drawn flat and always: a far building of a live place */
     this.keep = false;
   }
 
   bin(mat) {
     const chunk = this.fine ? this.near : (this.keep ? '' : this.lod) + this.chunk;
-    const key = `${this.fine ? 1 : 0}|${chunk}|${mat}`;
+    const key = `${this.fine ? 1 : 0}|${chunk}|${mat}${this.shy ? '|' : ''}`;
     let b = this.bins.get(key);
     if (!b) {
-      b = { mat, chunk, fine: this.fine, far: !this.fine && !this.keep && this.lod === 'ff', pos: [] };
+      b = { mat, chunk, fine: this.fine, far: !this.fine && !this.keep && this.lod === 'ff', shy: this.shy, pos: [] };
       this.bins.set(key, b);
     }
     return b.pos;
@@ -76,6 +80,13 @@ export class Sheet {
     this.fine = true;
     fn();
     this.fine = was;
+  }
+
+  shadeless(fn) {
+    const was = this.shy;
+    this.shy = this.apart;
+    fn();
+    this.shy = was;
   }
 
   /* The triangles, the far fronts left out: they stand in, never with. */
@@ -218,10 +229,14 @@ function joinery(W, h, depth, look) {
     farHole(W, h, h.door ?? glass);
     return;
   }
+  /* the pane throws one, or the sun would shine in here and out at the back */
+  const was = W.S.shy;
+  W.S.shy = false;
   W.rect(glass, l, r, h.y, spring, o);
   for (let i = 0; h.arch && i + 1 < top.length; i += 1) {
     W.S.tri(glass, W.at(h.s, spring, o), W.at(top[i + 1][0], top[i + 1][1], o), W.at(top[i][0], top[i][1], o));
   }
+  W.S.shy = was;
   const f = Math.min(0.09, h.w * 0.08);
   const e = o + 0.05;
   W.rect(frame, l, l + f, h.y, spring, e);
@@ -299,6 +314,8 @@ function dress(W, h, m, w = 0.18, out = 0.09) {
     W.box(m, h.s - 0.14, h.s + 0.14, y - 0.08, y + w + 0.16, 0, out + 0.08);
   }
   if (h.hood) {
+    /* this one stands out far enough to shade the window */
+    W.S.shy = false;
     const y = h.y + h.h + w;
     const hw = h.w / 2 + w + 0.1;
     if (h.hood === 'tri') {
@@ -580,12 +597,12 @@ export function front(W, R, solids) {
       pierced(W, b.wall ?? m, b.s0, b.s1, y, y1, holes, depth, b.open ? t : b.reveal ?? t);
       for (const h of holes) {
         if (h.dress !== false) {
-          dress(W, h, h.trim ?? t, h.tw ?? 0.18);
+          W.S.shadeless(() => dress(W, h, h.trim ?? t, h.tw ?? 0.18));
         }
         if (b.open && W.S.lod === 'ff') {
           farHole(W, h, 'ewShade');
         } else if (!b.open) {
-          joinery(W, h, depth, R);
+          W.S.shadeless(() => joinery(W, h, depth, R));
         } else {
           if (h.y > y + 0.05 || b.rail) {
             balusters(W, t, h.s - h.w / 2, h.s + h.w / 2, h.y, 0.9, -0.4, -0.15);

@@ -626,6 +626,7 @@ function footing(b, land, roads) {
 export function layout(place, looks, only = null) {
   const I = new Pole();
   const S = new Sheet();
+  S.apart = Boolean(place.live);
   const rough = place.rough ?? 1;
   /* a square of the streamed world files all it has under one name */
   const chunkName = place.chunk ?? chunkBy;

@@ -250,6 +250,13 @@ const w = town([40.6, 14.5]);
   }
   say(many > 300 && least > -0.3 && most < 0.12, 'the ground drawn is the ground landed on', `${many} corners, ${least.toFixed(3)} to ${most.toFixed(3)} m off it`);
 }
+/* What throws no shadow is little of a house, and lies last in its tier. */
+{
+  const near = Object.entries(make(w, 0, 0, 0, 'high').tiers).filter(([k, t]) => k.startsWith('mm') && t.n);
+  const [n, cast] = near.reduce(([x, y], [, t]) => [x + t.n, y + t.cast], [0, 0]);
+  const tight = near.every(([, t]) => t.cast % 3 === 0 && t.cast > 0 && t.cast <= t.n);
+  say(near.length > 0 && tight && cast < n && cast > n * 0.3, 'window frames throw no shadow and the rest does', `${cast / 3} of ${n / 3} triangles`);
+}
 /* The same square, however the pilot came to it. */
 {
   const other = town([40.6, 14.5], knoll, -1);

@@ -188,8 +188,11 @@ function rounds(I, far) {
 
 /* Bins as one run of vertices round an origin, [x, z]. Normals are bytes: a
  * wall has six ways to face and a slant a few more. */
-export function pack(bins, [ox, oz]) {
+export function pack(all, [ox, oz]) {
+  /* what throws a shadow first, so a shadow pass can stop there */
+  const bins = [...all.filter((b) => !b.shy), ...all.filter((b) => b.shy)];
   const n = bins.reduce((t, b) => t + b.pos.length / 3, 0);
+  const cast = bins.reduce((t, b) => t + (b.shy ? 0 : b.pos.length / 3), 0);
   const pos = new Float32Array(n * 3);
   const normal = new Int8Array(n * 4);
   const color = new Uint8Array(n * 4);
@@ -238,7 +241,7 @@ export function pack(bins, [ox, oz]) {
       box[k + 3] = Math.max(box[k + 3], pos[i + k]);
     }
   }
-  return { n, pos, normal, color, tint, box };
+  return { n, cast, pos, normal, color, tint, box };
 }
 
 /* A quad in one piece, if no bend has folded it, and halved if one has. */

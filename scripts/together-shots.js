@@ -151,6 +151,7 @@ import { starterMap } from '../src/maps/built/starter.js';
 import { courseOf, pointAt } from '../src/maps/downhill/course.js';
 import { Race, slotIn } from '../src/game/gt/race.js';
 import { Heard, Teller } from '../src/game/gt/tell.js';
+import { saidPaint } from '../src/car/ownpaint.js';
 import { DRIVERS, Driver } from '../src/game/gt/driver.js';
 import { at as roadAt, driftCourse, find as roadFind } from '../src/game/drift/course.js';
 import { circuitCourse } from '../src/game/drift/stretches.js';
@@ -5203,6 +5204,8 @@ async function sceneGt() {
   /* the third car's second paint, and what its page says of its finish */
   const teller = new Teller((marks, kit) => kite.s.link.raceSend({ t: 'drMark', marks, kit }));
   const ears = new Heard();
+  /* and then one they mixed themselves, for a car that is in the race */
+  let mixed = [];
   const grid = (goIn, slot) => {
     const r = new Race({
       laps: goIn === null ? 9 : 1, level: 1, bots: 0, seed: 3, practice: goIn === null, you: kite.s.you, ...(goIn === null ? null : { goIn }), player: { car: 'raiko', slot: 0 },
@@ -5227,7 +5230,7 @@ async function sceneGt() {
       if (e.kind === 'finish' && e.car === race.player && !race.practice) teller.finish(n, 0, 1, e.car);
     }
     race.events.length = 0;
-    teller.frame(dt * 1000, 7);
+    teller.frame(dt * 1000, 7, mixed);
     for (; told < kite.heard.length; told += 1) {
       const { name, data } = kite.heard[told];
       const f = name === 'drMark' && !race.practice ? ears.hear(data.by, data.marks, n) : null;
@@ -5271,6 +5274,7 @@ async function sceneGt() {
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));
     await page.evaluate("(() => { document.querySelector('.gs.is-setup .gs-go').click(); return 1; })()");
+    mixed = saidPaint(3, { a: 10, b: 8, style: 5, num: 41 });
     check('on the road, the friend sees a car', await until(() => heard.size > 0, 10000));
     check('and is one in the page\'s own practice', await page.until(`(${R}).race.cars.some((c) => c.guest && c.name === 'Kite Runner' && c.on)`, 10000).then(() => true, () => false));
 
@@ -5284,6 +5288,8 @@ async function sceneGt() {
     await page.evaluate(`(() => { (${R}).garage(); return 1; })()`);
     const mine = await page.evaluate(page1);
     check('the host\'s garage starts everybody\'s race', mine.includes('Race, everybody'), mine);
+    const wears = `(() => { const D = window.__downhill(); const g = D.guests.find((q) => q.on && q.name === 'Kite Runner'); const b = g && D.bikes.bikes[g.k]; return b ? [b.mine || '', b.livery.num, b.car.material.map === b.car.map, b.car.material.map !== b.asMade].join() : ''; })()`;
+    check('a friend in a paint of their own is in it by the next race, painted while nobody is driving', await page.until(`${wears} === '3.10.8.5.41,41,true,true'`, 5000).then(() => true, () => false), await page.evaluate(wears));
     await wait(500);
     await shot('host-garage');
     heard.clear();

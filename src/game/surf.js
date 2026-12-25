@@ -52,7 +52,7 @@ import {
   seenOut,
 } from './surfmodel.js';
 import { WAIST } from './surffall.js';
-import { Field } from './surfheat.js';
+import { Field, RIVALS } from './surfheat.js';
 import {
   COUNT, WAVES, WaveCard, heatOf, judgesOf,
 } from './surfjudge.js';
@@ -256,6 +256,8 @@ const LEAD = 1.5;
 /* How long after the water has them the picture goes out the back of it, s, if
  * it has not had their head under by then: over the falls it is a while. */
 const AFTER_S = 2.2;
+/* How long after a ride is over the ski starts back for them, ms. */
+const RIDDEN_MS = 1300;
 /* and before that, if it has them under, it goes down with them: from when, and
  * for how long at the most, s. The splash is seen from outside first. */
 const DOWN_FROM = 0.25;
@@ -340,11 +342,10 @@ const slowly = (s) => 1 - (1 - FALL_SLOW) * clamp((s + 0.35) / 0.2, 0, 1) * clam
  * teaching: twice the plain wave's, which are the spots without a barrel. */
 const RUNS_PAY = 2;
 /* The first heat is against people about as good as this, a heat's marks, and
- * every other against the player's own last LAST of them: one rival who is good
- * for a little under it, one about there, and one to chase. */
+ * every other against the player's own last LAST of them (RIVALS in
+ * ./surfheat.js). */
 const FIRST_HEAT = 6;
 const LAST = 3;
-const RIVALS = [0.77, 0.91, 1.04];
 /* The meter: which phases of the wave it runs from and to, and where the
  * barrel shuts on whoever is in it (surfmodel.js danger()). */
 const METER_FROM = -3.6;
@@ -2728,10 +2729,25 @@ export class Surf {
     S.proud = proud(this.t - (this.proudAt || -9));
     S.since = this.goAt ? this.t - this.goAt : -1;
     S.z0 = this.goZ;
+    S.pick = this.fetched(m);
     this.people.steady(S, this.t);
     if (this.camMode === 'board' && !this.edit) {
       this.nearly = true;
     }
+  }
+
+  /* How long the ski has been on its way back for them, s, or -1: as soon as a
+   * wave they rode out has gone by, or one they did not has let go of them. */
+  fetched(m) {
+    if (m.state !== 'out' && m.state !== 'down') {
+      this.fetchAt = 0;
+      return -1;
+    }
+    if (!this.fetchAt) {
+      const by = m.state === 'out' ? m.downMs > RIDDEN_MS : m.wet && (m.upS > 0 || m.wetS > 0.45);
+      this.fetchAt = by ? this.t : 0;
+    }
+    return this.fetchAt ? this.t - this.fetchAt : -1;
   }
 
   record(at) {
@@ -2964,6 +2980,8 @@ export class Surf {
       H.ski = 1 / (1 + (d / 26) ** 1.7);
       H.skiSide = (ax * dz - az * dx) / (al * d);
       H.pull = S.since;
+      /* come back for them, it is off the gas as it gets to them */
+      H.idle = S.pick >= 0 ? clamp((S.pick - 1.5) / 0.8, 0, 1) : 0;
     }
     this.sound.frame(dtMs, H, quiet);
   }
@@ -3790,6 +3808,7 @@ export class Surf {
     S.z0 = a.z0;
     /* and their board where it was then: it was left wherever the heat ended,
      * and whoever fell in the film was tied to it from half a bay away */
+    S.pick = -1;
     S.board = a.board ? (this.filmed = this.filmed || new Float64Array(9)) : null;
     if (a.board) {
       const c = b.board || a.board;

@@ -33,14 +33,14 @@ const GLASS_SKY = '#a8cbe0';
 const CREAM = '#f6f1e4';
 const hex = (v) => shade(v, 0);
 /* How high the bodywork ends behind the back tyres. */
-const OPEN = 0.59;
+export const OPEN = 0.59;
 
 /* ------------------------------------------------------------------ *
  * LIVERIES
  * ------------------------------------------------------------------ */
 
 /* The board a number goes on: leaning, on the door and the bonnet. */
-function plaque(P, x, y, w, h, num, turn = 0) {
+export function plaque(P, x, y, w, h, num, turn = 0) {
   if (turn) {
     P.rect(x - h / 2 - 0.012, y - w / 2 - 0.012, x + h / 2 + 0.012, y + w / 2 + 0.012, INK, 'matte');
     P.rect(x - h / 2, y - w / 2, x + h / 2, y + w / 2, CREAM);
@@ -58,7 +58,7 @@ const word = (P, str, x, y, size, colour, o = {}) => P.text(str, x, y, size, col
 /* A name along the foot of the door. The flank turns under a hand over the
  * sill, and what was lettered lower than that was read as cut in half. */
 const FOOT = 0.238;
-const named = (P, str, x, size, colour) => word(P, str, x, FOOT + size * 0.37, size, colour);
+export const named = (P, str, x, size, colour) => word(P, str, x, FOOT + size * 0.37, size, colour);
 
 const wave = (y, a, l, at = 0, x0 = -2.5, x1 = 2.5) => {
   const A = [];
@@ -73,7 +73,7 @@ const wave = (y, a, l, at = 0, x0 = -2.5, x1 = 2.5) => {
  * the foot of the bodywork over them. The bodywork itself stays the car's own
  * colour: a tail that is all black is a slab, and it is what a race is spent
  * looking at. */
-function skirt(P, low, line = null) {
+export function skirt(P, low, line = null) {
   P.rect(-1.1, 0, 1.1, OPEN, hex(low));
   if (line !== null) {
     P.rect(-1.1, OPEN, 1.1, OPEN + 0.032, typeof line === 'number' ? hex(line) : line);

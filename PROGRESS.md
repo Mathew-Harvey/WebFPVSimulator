@@ -86290,3 +86290,78 @@ other two are numbers that were there already.
 - Went wrong: three tries at that line by lifting, tilting and putting aside the smoke, before the depth was looked at.
 - LATENCY: nothing on Low and Medium. On High a cup's second and third battle cost what Dusk and Night do, unless a light was
   picked. The smoke's depth pass has one uniform more to compare with.
+
+## 2026-12-25 Surf, round six: the ski comes for you, a fall is seen by whoever is filming it, and rivals as good at every spot
+
+- **Nobody came for you.** After the ride of your life, or a fall, there was the sea and a card. The ski comes in now
+  (`fetch` in surfers.js): from forty metres off, round in an arc of spray, and off the gas beside you, 3.7 m away at the
+  nearest. After a fall it starts while the water still has you, or it was not there before the picture went. It is the
+  ski that tows, so it is one draw that was there already, and its engine drops as it gets to you.
+- **Whoever a quad was filming was gone when they fell.** The surfer was drawn where the sum has them, in under the
+  foam. Anybody but the pilot is drawn walked out to the outside of it now, as the film at the end of a heat has had
+  since this morning, and the camera's frame and its marks go by where they are drawn. From straight in front of all nine
+  spots they are clear of the water for 65% of a fall that is not under the flat, where the sum has them for 55%, and that
+  does not count the foam standing out from it, which is what hid them. The rest is a lip in the way.
+- **Rivals as good at one spot as at the next.** What a rival's skill comes to was one line for all nine, and at Cannon
+  Reef one ridden wave in three was worth next to nothing. `COMES_TO` in surfheat.js is a line for each spot, from sixty
+  waves each. Beside a player worth 3, 5 and 7 a heat is won 47, 77 and 62 times in a hundred over 81 heats each, and
+  the last wave decides 47 to 65 in a hundred. `RIVALS` went from 0.77, 0.91, 1.04 to 0.79, 0.96, 1.12, for with better
+  waves from them the old ones lost more than they should. The check read its own copy of that; it reads the game's now.
+- The achievement card lay over the end of what is said about a crash, on a screen between 1210 and 1500 wide
+  (src/ui/minitoast.js, every mini game's). It is as wide as the card it is under there.
+- Giant, a heat of it watched at all nine spots: nothing to mend.
+
+What went wrong: `COMES` was taken already in surfers.js and no ride began till it was renamed. The first walk out took
+somebody a metre and a half in one picture when the wall in front of them went from nothing to ten metres, so it is no
+faster than 24 m/s. And the new check of it said 35% at first, because it counted seconds spent under the flat, where
+there is nothing to be in front of, and looked from inside the wave.
+
+Checks: check:surf 158 of 158 with three new ones (the ski, somebody else's fall, rivals at each of the nine),
+check:surfsound, minigames-check surf and surffilm, ride-monkey seeds 41 and 42, lints frame, preload, boot, i18n.
+Latency: nothing while riding. After a wave, three heights of the sea a frame and a few drops of spray. For somebody else
+falling near the lens: what was worked out every frame is every other frame, and the way out is looked for four steps at
+a time in it, about even (a height is 1.1 thousandths of a millisecond in node); one falling far off costs less than it
+did. Not timed on a GPU.
+
+## 2026-12-25: GT's practice words, a held pad, and the results buttons on a phone
+
+- GT's new practice words in nine languages (with "Go {0}" as a pattern), and the pause's Best laps line now ends "or practise one bend."
+- A setting held right or left on a pad clicks once for each change and is silent at the end of its run, where it clicked at nothing.
+- German GT results on a phone with a quicker rival offered cut the second row's words in half (48 px a button). Those two rows are one over the other there now.
+- On a phone held upright the medal on Pick your track lay over the track's name; it sits in the top corner.
+
+Checked: lint:i18n, lint:preload; minigames-check fit, menu, tracks, overpause, drive, gt, ride, surf, film all passed; practice pages read in German at 1280x720 and 844x390; held pad counted on all four set up pages. Latency: none.
+
+## 2026-12-25, bikes: Christmas Day rounds 10 and 11
+
+Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+**Round 10, the riders you film no longer walk.** On five of the real tracks a filmed rider slowed to a walk before a
+jump with a corner after it, and was under 3.5 m/s for up to 15 seconds of a run. The plan of `scripts/lib/bikerider.js`
+took every flight for one flown flat out and nothing braked off in the air, so the lip had to be at the speed of the
+corner behind the landing. It tries each flight on the model now, at 3 to 17 m/s, sees where that comes down, and takes
+the lip as fast as can still be braked from there. It uses all the brakes there are on something steep. The eight real
+tracks were recorded again: 5 to 20 seconds quicker a run. `check:downhill` asks of every recording that nobody is under
+3.5 m/s for more than 2.5 seconds, but from the gate and after a fall.
+
+What went wrong: the slope was blamed first, and mending that was worth two seconds of 207. At Plan du Loup the quicker
+riders ran wide in the same six hairpins on every run, till one of the five had no clean run at all and the recorder
+fell over. They practise a track till they stay clean on it, and were stopped after 24 goes; they may have 70. The other
+tracks are learnt in fewer and are ridden as before. dhsteps and dhridge never had a walk in them and are not touched.
+
+**Round 11, the hands and the stones.** From the helmet the hands are in the middle of the picture for the whole run and
+were a muddle: a glove the colour of the sleeve, on a grip the colour of its own trim, a sleeve whose rounded end came
+through the cuff in a jagged edge, and a finger that hooked at nothing short of the lever. The glove is a dark one now,
+the grip is rubber black, the sleeve ends in a clean cuff, one finger lies over the brake and the thumb's root closes the
+hand. No point more than before: 39,416 triangles a rider against 39,496, on Low 11,476 against 11,484.
+The loose stones were lit triangle by triangle, which is a cut gem. Each is lit by the planes it was cut to, and shares
+its corners: the same triangles, a quarter of the points or less.
+
+Latency: nothing in the flight loop or the input path; no draw, pass or texture more, and fewer points. Proxies, counted
+here, not timed on a graphics card.
+
+### 2026-12-25 09:27Z, release thread: a check that still looked for an old word
+
+minigames-check --only=gt failed one line, the order of the pause's rows, which still asked for "Your best" where the row
+is "Beside you" since ca15c27d. The words in the check are the row's now; nothing it asks for is looser. Run again: all
+passed. Latency: none, a check.

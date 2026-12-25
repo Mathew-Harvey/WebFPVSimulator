@@ -118,7 +118,9 @@ export function walk(course) {
     W.bend[i] = m.bendAt(s, leg);
     /* the bars' ends, and a hand: and by a wall a hand more */
     W.room[i] = Math.max(0, m.halfAt(s, leg) - 0.42 - (course.open ? 0.1 : 0.45)) * clamp((Math.min(s, course.finishS - s) - 6) / 16, 0, 1);
-    W.slope[i] = (course.rideH(Math.min(course.length, s + 2)) - course.rideH(Math.max(0, s - 2))) / 4;
+    const k = (course.rideH(Math.min(course.length, s + 2)) - course.rideH(Math.max(0, s - 2))) / 4;
+    /* what of its own weight is along it, as the model has it */
+    W.slope[i] = k / Math.sqrt(1 + k * k);
   }
   for (const f of course.flights) {
     for (let i = Math.max(0, Math.floor(f.a) - 1); i <= Math.min(n - 1, Math.ceil(f.b)); i += 1) {
@@ -205,6 +207,49 @@ function bends(W, d, a = 0, b = W.n, out = new Float64Array(W.n)) {
 }
 
 /*
+ * WHERE EACH JUMP COMES DOWN BY HOW FAST IT IS TAKEN: tried on the model, as
+ * needs() below is. `course.flights` are how far somebody flies who is flat
+ * out, and nobody can brake in the air. Planned as if every run flew that far
+ * and lost height all the way, they came to a jump with a corner after it at a
+ * walk and stayed at one to the bottom: seven, twelve and fifteen seconds of a
+ * run, on five of the real tracks.
+ * [{ a, by: [[v, where it is down]] }], the quickest last.
+ */
+const LANDS = new WeakMap();
+function landings(W) {
+  if (LANDS.has(W)) {
+    return LANDS.get(W);
+  }
+  const out = [];
+  for (const f of W.m.course.flights) {
+    if (f.b - f.a <= 2.5) {
+      continue;
+    }
+    const by = [];
+    for (let v = 3; v <= 17; v += 0.5) {
+      const m = twin(W.m);
+      m.reset(Math.max(0.5, f.a - 1.5));
+      m.v = v;
+      const st = { pedal: 0, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, keys: false, pop: false };
+      let up = false;
+      for (let q = 0; q < 900 && !m.down && !(m.wobble > 0); q += 1) {
+        m.step(st);
+        up = up || m.air;
+        if ((up && !m.air) || (!up && m.s > f.a + 2.5)) {
+          break;
+        }
+      }
+      if (!m.down && !(m.wobble > 0)) {
+        by.push([v, Math.ceil(up ? m.s : f.a)]);
+      }
+    }
+    out.push({ a: Math.floor(f.a), by });
+  }
+  LANDS.set(W, out);
+  return out;
+}
+
+/*
  * HOW FAST DOWN IT, squared, at every metre: what the ground there holds round
  * the bend there, and before that no faster than can be braked off by then,
  * by somebody who cannot brake in the air and brakes little when leaned over.
@@ -216,16 +261,39 @@ function paced(W, M, d, k, trust, a = 0, b = W.n, out = new Float64Array(W.n)) {
     const bend = Math.abs(k[i]);
     const side = Math.sign(k[i]);
     const hold = c.open ? m.gripOn(i, d[i], side) : (side === Math.sign(legAt(c, i).turn || 0) || m.gripAt(i) < 9 ? m.gripAt(i) : 9.5);
-    out[i] = bend > 1 / 200 && !W.air[i] ? (M.share * trust[i] * trust[i] * hold) / bend : 900;
+    out[i] = bend > 1 / 200 ? (M.share * trust[i] * trust[i] * hold) / bend : 900;
+  }
+  const jumps = landings(W);
+  let next = jumps.length - 1;
+  while (next >= 0 && jumps[next].a > b - 2) {
+    next -= 1;
   }
   for (let i = b - 2; i >= a; i -= 1) {
     const bend = Math.abs(k[i]);
     const hold = 9.5;
     const over = clamp((bend * out[i + 1]) / (hold * M.share), 0, 1);
     const free = Math.sqrt(1 - over * over);
-    const how = W.air[i] ? 0 : M.brake * 7.4 * (free + (1 - free) * M.turned * 0.5);
-    const take = 2 * (how + 0.14 + G * W.slope[i]);
-    out[i] = Math.min(out[i], Math.max(4, out[i + 1] + take));
+    /* down something steep anybody is on all the brakes there are */
+    const pull = -G * W.slope[i];
+    const share = Math.max(M.brake, Math.min(1, pull / 7.4 + 0.12));
+    const how = share * 7.4 * (free + (1 - free) * M.turned * 0.5);
+    out[i] = Math.min(out[i], Math.max(4, out[i + 1] + 2 * Math.max(0.6, how + 0.14 - pull)));
+    if (next >= 0 && jumps[next].a === i) {
+      /* A JUMP: as fast as can still be braked from where that comes down */
+      const { by } = jumps[next];
+      next -= 1;
+      let take = by[0];
+      for (const q of by) {
+        if (q[1] >= b - 1 || q[0] * q[0] * 0.93 <= out[q[1]]) {
+          take = q;
+        }
+      }
+      if (take) {
+        for (let q = i; q < Math.min(b, take[1]); q += 1) {
+          out[q] = take[0] * take[0];
+        }
+      }
+    }
   }
   return out;
 }
@@ -631,7 +699,7 @@ function practice(course, who) {
   if (!all[who]) {
     const known = new Float64Array(walk(course).n).fill(1);
     let clean = 0;
-    for (let go = 0; go < 24 && clean < 3; go += 1) {
+    for (let go = 0; go < 70 && clean < 3; go += 1) {
       const o = down(course, who, 900 + go, known, false, null);
       clean = o.trouble.length ? 0 : clean + 1;
       for (const s of o.trouble) {

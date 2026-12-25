@@ -35,28 +35,48 @@ const hash = (a, b, c) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-/* A ball planed flat in a few places, a metre across: a stone. */
+/* A ball planed flat in a few places, a metre across: a stone. It is lit by the
+ * planes it was cut to and not by its triangles, so each face is one tone out
+ * to its edge and the edges are worn round: lit triangle by triangle it is a
+ * gem, or a stone out of a game from 1998. */
 function stone(seed, fine) {
-  const g = new THREE.IcosahedronGeometry(1, fine ? 2 : 1);
-  const p = g.attributes.position;
+  const ball = new THREE.IcosahedronGeometry(1, fine ? 2 : 1);
+  const p = ball.attributes.position;
   const cuts = [];
   for (let k = 0; k < 7; k += 1) {
     const a = hash(seed, k, 1) * 6.283;
     const e = hash(seed, k, 2) * 1.5 - 0.35;
     cuts.push([Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e), 0.62 + 0.3 * hash(seed, k, 3)]);
   }
+  /* three makes it of loose triangles, with every corner there five times over */
+  const at = new Map();
+  const pos = [];
+  const nor = [];
+  const idx = [];
   for (let i = 0; i < p.count; i += 1) {
     const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    let r = 1;
-    for (const [a, b, c, d] of cuts) {
-      const t = x * a + y * b + z * c;
-      if (t > 0.05) {
-        r = Math.min(r, d / t);
+    const key = `${Math.round(x * 500)},${Math.round(y * 500)},${Math.round(z * 500)}`;
+    if (!at.has(key)) {
+      let r = 1;
+      let on = [x, y, z];
+      for (const [a, b, c, d] of cuts) {
+        const t = x * a + y * b + z * c;
+        if (t > 0.05 && d / t < r) {
+          r = d / t;
+          on = [a, b, c];
+        }
       }
+      at.set(key, pos.length / 3);
+      pos.push(x * r, y * r, z * r);
+      nor.push(...on);
     }
-    p.setXYZ(i, x * r, y * r, z * r);
+    idx.push(at.get(key));
   }
-  g.computeVertexNormals();
+  ball.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
   return g;
 }
 

@@ -88020,3 +88020,11 @@ A tenth visit: every track with a best and a medal. On a small phone held sidewa
 over the end of the name on seven of the drift tiles. The tags are smaller on a short screen, and a name its tile has no
 room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
 (new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.
+
+## 2026-12-25, a pad can walk a game's Controls from its pause
+
+Opened from the pause of any of the four games, the Controls page could be left with a held B and nothing else: the D-pad
+moved no light, because the menu's poll stood down for the page over it and nothing else read the pad for that page's row.
+The menu's poll now walks that row while such a page is up (src/ui/ui.js, pollPad; the same for GT's Best laps). Checks:
+minigames-check overpause, a new line that fails before and passes after; seen on GT and surf, B back to the pause and B
+again to the game. Latency: none, the row is polled only while that page is over the pause.

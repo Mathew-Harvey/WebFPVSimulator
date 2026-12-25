@@ -694,5 +694,11 @@ export default [
 "{0} beside you, {1}",
 "You beat {0}!",
 "Race {0}, {1}",
+"{0} of {1} gates, {2}",
+"{0} passes you",
+"Best lap {0}, {1}",
+"Best heat {0}, {1}",
+"Best ride {0}, {1}",
+"{0} leads. You need {1}",
 "Go {0}",
 ];

@@ -86450,3 +86450,69 @@ as seen, which stopped check:surf; a number is what says seen now.
 Latency: nothing in the input path. The spit goes into the pool of drops that is already drawn. The whale is one draw for
 three and a half seconds on the rope, in the place of the surfers who would be sat out there. The lens on a phone is a few
 sums a picture. Not timed on a GPU.
+
+## 2026-12-25: the four games read in Japanese for English left
+
+- Set up (every row turned), race, pause and results of all four games walked with the Steam collector. What is left in English is names (tracks, cars, riders, music) and the loading screen's jokes, which are puns and were never translated.
+- Added: drift's cup lines, the track length lines on a long drift track ("13 bends, 1.8 km", "3 laps, 1.2 km", gates counted on a player's map) and surf's "{0} passes you".
+
+Checked: lint:i18n; lint:preload; lines run through tr() in Japanese and German. Latency: none.
+
+## 2026-12-25: your best on the Mini games cards, on a laptop's screen too
+
+- Under 761 high the cards hid every chip, and with them the player's own best at each game. The best stays now; the other chips and the blurb still stand aside.
+- "Best lap", "Best heat" and "Best ride" on those cards were half English in the Steam languages (three patterns added).
+
+Checked: minigames-check menu, fit and tracks all passed; lint:i18n; lint:preload; seen at 1280x720 in English, German and Japanese. Latency: none (a menu page's styles).
+
+### 2026-12-25 10:01Z, release thread: another check behind its own game
+
+gthours failed "its seat is made in the garage, not when Race is pressed". The seat was made: what says whose it is has
+held the car and its paint since the paint shop, and the check compared it with the car alone. It asks the game's own
+seatFor now. Run again: all passed. Latency: none, a check.
+
+## 2026-12-25, bikes: Christmas Day round 12, the town's bare walls
+
+**Sakamichi Steps, looked at from top to bottom.** The front of a house by the track had always had its doors, shops and
+balconies. The side of it, and the house behind, had windows from the first floor up and under them four metres of one
+colour that met the paving in a line, which reads as a box. A side that somebody on the track can see (within 26 m, ahead
+of them, turned to them, no house between: `streets()` in `facade.js`) has a stone foot, a band over the ground floor, a
+door and windows now. The noodle hall and the ice house, one colour inside from end to end, have posts, a rail, and a
+race banner or the house's own picture in every bay. The nets and the shop curtains have what they sell on them.
+
+What went wrong: the first form was 25,000 triangles and two draws more in a frame on Medium for some 700 small boxes.
+Set dressing (`B.dress`) is filed by the sixty metre cell it stands in, and a door on a street behind made those cells
+twenty metres wider, so they came into view sooner with everything in them. The new boxes are filed with the house's own
+walls. And what is fixed flat on a wall is drawn without the face that lies in the wall now (`hug`, `src/props/kit.js`,
+which only the downhill town asks for), and a shutter has three boards where it had four. The script that measured it
+had looked at one place only, with a fault behind it; it was mended and measures four.
+
+Latency: none more. Proxies, counted at four places down the track on Medium, before and after: 692.6k and 692.5k
+triangles, 742.3k and 744.3k, 399.5k and 400.2k, 737.3k and 737.5k, the draws the same to one; the whole town holds
+23,000 triangles fewer. On Low 330.6k and 330.5k, 59 draws and 59. Not timed on a graphics card. No solid moved: the
+10,882 of them are the same to the last number, and so are the people.
+
+## 2026-12-25, GT: Christmas Day, the tenth list
+
+- **The lens rises where the road falls away.** From behind the car the player's own wing hid the whole bend at a crest
+  (Lookout and Goanna on Mount Banksia, The Laundry Chute on Golden Ridge): the lens stood so far over the car whatever the
+  road did. It goes up as far as it takes to see the road 14 to 38 m ahead over the roof, 1.5 m at the most, and not at all
+  on the level (`crest()` in gt.js). A twentieth to a quarter of a lap has more than 0.3 m of it.
+- **Match me.** At the wrong level a driver was alone from lap two: on Grande Nuit nobody was within 40 m for the whole of
+  it. The game has said the right level after a race for days, on a button. That is the first choice of How quick now, and
+  the rivals change by themselves, up for whoever comes in the first three and down for the back half, with "Same rivals" a
+  press away. Whoever won was measured against themselves, so a runaway win went up one level: against the quickest of the
+  others now, and three levels at the most. Four paces of driver over six races each on five tracks: from the third or
+  fourth race somebody was near for 80 to 100 in a hundred of laps two and three, bar one win on the straights of Reiho
+  Speedway (36). Cups, rooms and practice are as they were. The nine levels can still be picked by hand.
+- **A room keeps points from race to race**, the cup's, for as long as the player is in it (`Night` in keep.js). The
+  results show them from the second race on. Nothing is sent or stored.
+
+Latency: three look ups in an array a picture for the lens, nothing else in the drive. No draw more.
+
+Checked: gt-check rules, counts, wire, room and steps on Ryusei Ring; minigames-check gt, gtshots, gtcup, gttouch, gtload;
+together-shots gt; lint:preload; lint:i18n; ride-monkey 67 and 68. `npm run verify` not run: no change to the plant, the
+ABI or the build.
+
+What went wrong: a method called `changed` took the place of the garage's own of that name, and the arrows no longer
+stood the picked car there. The check of the keys caught it.

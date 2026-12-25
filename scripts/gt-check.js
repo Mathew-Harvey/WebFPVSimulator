@@ -53,7 +53,7 @@ import { VOICES } from '../src/car/carsound.js';
 import {
   Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepFor, gridOf,
 } from '../src/game/gt/race.js';
-import { CUP_RACES, FLOOR, POINTS, TARGETS, cupRun, cupTable, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
+import { CUP_RACES, FLOOR, POINTS, TARGETS, Night, cupRun, cupTable, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
 import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
@@ -1614,7 +1614,7 @@ function steps() {
   const worst = Math.max(...LEVELS.map((l) => Math.abs(1 - paceFor('gtring', 1 + (l.lap - 1)) - (1 - paceFor('gtring', l.lap)))));
   check('a pace is a pace', worst === 0 && paceFor('gtring', 1) === 1 && paceFor('somewhere else', 1.1) < 1);
   check('winning is the next step up', stepFor(2, 100, 100) === 3 && stepFor(LEVELS.length - 1, 100, 100) === LEVELS.length - 1);
-  check('winning by a mile is two', stepFor(2, 95, 100) === 4);
+  check('winning by a mile is two, and by the length of a straight three', stepFor(2, 95, 100) === 4 && stepFor(2, 92, 100) === 5);
   check('a place in the middle is the right step', stepFor(3, 101.4, 100) === 3, String(stepFor(3, 101.4, 100)));
   {
     /* a lap no rival of the field does is the front of its grid and one they
@@ -2138,6 +2138,16 @@ async function counts() {
     cupRun(tie, ['a', 'me']);
     cupRun(tie, ['me', 'a']);
     check('level on points and wins, whoever was in front last is', cupTable(tie)[0].name === 'me' && cupTable(tie)[0].points === cupTable(tie)[1].points);
+    const night = new Night();
+    const [r1, r2] = [{}, {}];
+    const home = (...n) => n.map((name) => ({ key: name, name, me: name === 'me' }));
+    night.run('AB12', r1, home('a'));
+    night.run('AB12', r1, home('a', 'me', 'b'));
+    night.run('AB12', r2, home('me', 'b', 'a'));
+    const N = night.table().map((q) => `${q.name} ${q.points}`).join(', ');
+    check('a room\'s own points: a race told twice is one race, and the most of them is first', night.races.length === 2 && N === `me ${POINTS[0] + POINTS[1]}, a ${POINTS[0] + POINTS[2]}, b ${POINTS[1] + POINTS[2]}`, N);
+    night.run('CD34', {}, home('b'));
+    check('and another room starts afresh', night.races.length === 1 && night.table().length === 1);
     check('a place reads as one', [1, 2, 3, 4, 11, 12, 13, 21, 22, 63].map(ordinal).join(' ') === '1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 63rd');
   }
   /* paints in every language */

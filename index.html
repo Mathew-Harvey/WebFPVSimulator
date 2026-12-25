@@ -3073,7 +3073,11 @@
       /* A 720 high window too: the panels are strips there, and the chosen
          one's words covered its whole picture (2026-12-24). */
       @media (min-width: 901px) and (max-height: 760px) {
-        .gate-page-games .gate-card .gate-card-blurb, .gate-page-games .gate-card .gate-card-chips { display: none; }
+        .gate-page-games .gate-card .gate-card-blurb, .gate-page-games .gate-card .gate-chip:not(.is-best) { display: none; }
+        /* but what you have done stays: your own time was on no card at all
+           on a laptop, the one thing there worth coming back to see */
+        .gate-page-games .gate-card .gate-card-chips { display: none; }
+        .gate-page-games .gate-card .gate-card-chips:has(.is-best) { display: flex; margin-top: 3px; }
       }
       .gate-card-mg-dogfight { grid-area: dog; }
       .gate-card-mg-ribbon { grid-area: rib; }

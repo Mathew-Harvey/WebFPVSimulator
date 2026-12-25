@@ -4557,6 +4557,16 @@ async function sceneGtShots() {
       Object.assign(T.fx, { smoke, add, lift }); T.fx.clear(); return { mist, dry: !T.wet, puffs: at.length, bits: bits.length, wrong: [...at, ...bits.map((q) => q[0])].filter((z) => z < 0.4).length, green: bits.some((q) => q[1]) };`);
     check('two wheels on the grass raise dust, and the two on the road none', wide.puffs > 20 && wide.bits > 10 && wide.wrong === 0 && wide.green, JSON.stringify(wide));
     check('where it is wet a car at speed trails spray, not a slow one, and the driver\'s own in the film only; and none where it is dry', wide.mist[3] > 25 && wide.mist[0] > 25 && wide.mist[0] < 60 && wide.mist[1] === 0 && wide.mist[2] === 0 && wide.dry, wide.mist.join());
+    /* the cars that are flown over wear what their race did to them, and a race
+     * of one's own starts with everybody straight; and what burns is drawn with
+     * the shade it is under, or not at all */
+    const worn = await ev(`${GR} const C = r.cars; const mine = C.bikes.filter((b) => b.held).map((b) => b.k); const blows = () => C.bikes.reduce((n, b) => n + (b.car.dents ? b.car.dents.blows.length : 0), 0);
+      C.race(true, r.me, mine); const was = blows(); C.race(false); const flown = blows(); C.race(true, r.me, mine); const back = blows();
+      const b = C.bikes.find((q) => q.flecks); const f = b.flecks; const g = b.car.shade.geometry; const n = () => Math.min(g.index.count, g.drawRange.count); f.rest(); const rest = n(); const spot = { x: 0.4, z: 0.95, nx: 0, nz: -1, hard: 2 };
+      f.at(250, spot, 30, 30); const lit = n(); const A = [...g.attributes.position.array]; const ok = A.every(Number.isFinite) && Math.max(...A.map(Math.abs)) < 16 && Math.min(...A.filter((v, i) => i % 3 === 2)) > -0.2; f.at(900, spot, 30, 900); const out = n();
+      return { was, flown, back, rest, lit, out, ok, both: b.car.shade.material.side };`);
+    check('the cars that are filmed wear the marks of their race, and nobody on a grid does', worn.was === 0 && worn.flown > 0 && worn.back === 0, JSON.stringify(worn));
+    check('sparks and flames are drawn with the shade of a car, and are not there when nothing burns', worn.rest === 6 && worn.lit > 200 && worn.out === 6 && worn.ok && worn.both === 0);
     check('one that has not touched the gas is told what to press, till it does', lost[0] === true && lost[2] === true, lost.join(' '));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));

@@ -750,6 +750,8 @@ function profile(id, S) {
     art: S.art,
     extras: S.extras,
     far: farWing(...S.high),
+    /* where a flame comes out: [x, y, z] of each pipe (./flecks.js) */
+    pipes: S.pipes(to),
   };
 }
 
@@ -760,6 +762,7 @@ const BODIES = {};
 
 /* Low, all wedge, the cabin run forward and a tail with an engine in it. */
 BODIES.shiden = profile('shiden', {
+  pipes: (to) => [[to(-2.2) - 0.07, 0.33, -0.09], [to(-2.2) - 0.07, 0.33, 0.09]],
   high: [1.17],
   nose: 2.26, tail: -2.2, over: 1,
   deck: [[-2.2, 0.84], [-1.6, 0.9], [-0.8, 0.94], [0.2, 0.9], [0.95, 0.76], [1.33, 0.67], [1.8, 0.57], [2.1, 0.47], [2.26, 0.39]],
@@ -848,6 +851,7 @@ BODIES.shiden = profile('shiden', {
 
 /* A long bonnet, a mouth, and the driver over the back wheels. */
 BODIES.tengu = profile('tengu', {
+  pipes: (to) => [[to(0.34), 0.17, -0.98], [to(0.34), 0.17, 0.98]],
   high: [1.22],
   nose: 2.28, tail: -2.24, over: 1,
   deck: [[-2.24, 0.94], [-1.7, 0.97], [-1.0, 0.95], [0, 0.92], [0.5, 0.89], [1.0, 0.86], [1.5, 0.79], [1.95, 0.69], [2.18, 0.6], [2.28, 0.52]],
@@ -944,6 +948,7 @@ BODIES.tengu = profile('tengu', {
 /* Round at both ends, the round lamps stood up in the wings, and wide hips
  * with the engine between them. */
 BODIES.raiko = profile('raiko', {
+  pipes: (to) => [[to(-2.32) - 0.06, 0.335, -0.075], [to(-2.32) - 0.06, 0.335, 0.075]],
   high: [1.24, 0.1],
   nose: 2.18, tail: -2.32, over: 1,
   deck: [[-2.32, 0.7], [-1.95, 0.85], [-1.4, 0.95], [-0.6, 0.94], [0.3, 0.88], [0.8, 0.8], [1.2, 0.7], [1.6, 0.63], [1.92, 0.55], [2.1, 0.47], [2.18, 0.42]],
@@ -1026,6 +1031,7 @@ BODIES.raiko = profile('raiko', {
 
 /* A square shouldered thing with a jaw. */
 BODIES.okami = profile('okami', {
+  pipes: (to) => [[to(-2.24) - 0.07, 0.36, -0.28], [to(-2.24) - 0.07, 0.36, 0.28]],
   high: [1.27],
   nose: 2.18, tail: -2.24, over: 1,
   deck: [[-2.24, 0.97], [-1.8, 1.0], [-1.0, 0.98], [0, 0.95], [0.7, 0.91], [1.3, 0.87], [1.85, 0.8], [2.08, 0.73], [2.18, 0.63]],

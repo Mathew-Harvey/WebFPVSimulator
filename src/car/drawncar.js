@@ -33,6 +33,7 @@ import { buildBelly } from './belly.js';
 import { buildFar, buildShell, buildWheel } from './body.js';
 import { Dents, letGo, middleOf } from './dents.js';
 import { bodyFor } from './cars-drift.js';
+import { STRIP } from './flecks.js';
 import { carMaterial, paintCar } from './paint.js';
 import { OVER } from './tumble.js';
 
@@ -129,14 +130,24 @@ export function standOf(p, out) {
 /*
  * The shade a car stands in, 5.6 m by 2.9 of road. A car that sits on its
  * tyres (`feet`, a profile's axles and tracks) has a darker patch under each of
- * them, on the same sheet: it is what makes one look planted.
+ * them, on the same sheet: it is what makes one look planted. Past its far edge
+ * the picture has GAP rows of nothing and then a strip of plain colours, for
+ * ./flecks.js.
  */
+const GAP = 3;
+const ROWS = 5;
 const BLOBS = new Map();
 function blob(key, feet) {
   let B = BLOBS.get(key);
   if (!B) {
     const n = feet ? 128 : 64;
-    const d = new Uint8Array(n * n * 4);
+    const high = n + GAP + ROWS;
+    const d = new Uint8Array(n * high * 4);
+    for (let y = n; y < high; y += 1) {
+      for (let x = 0; x < n; x += 1) {
+        d.set(y < n + GAP ? [22, 16, 40, 0] : [...STRIP[Math.floor((x * STRIP.length) / n)], 255], (y * n + x) * 4);
+      }
+    }
     for (let y = 0; y < n; y += 1) {
       for (let x = 0; x < n; x += 1) {
         const u = Math.max(0, Math.abs((x + 0.5) / n * 2 - 1) - 0.62) / 0.38;
@@ -161,7 +172,7 @@ function blob(key, feet) {
         d[i + 3] = Math.round(a);
       }
     }
-    const tex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+    const tex = new THREE.DataTexture(d, n, high, THREE.RGBAFormat);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
@@ -322,6 +333,14 @@ export class DrawnCar {
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.9), new THREE.MeshBasicMaterial({
       map: blob(this.under, this.body.open ? [[this.body.axleF, T0[0]], [this.body.axleR, T0[1]]] : null), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
+    {
+      const { height, width } = this.shade.material.map.image;
+      const { uv } = this.shade.geometry.attributes;
+      for (let i = 0; i < 4; i += 1) {
+        uv.setY(i, (uv.getY(i) * width) / height);
+      }
+      this.shade.userData.strip = 1 - (ROWS * 0.5) / height;
+    }
     this.shade.rotation.x = -Math.PI / 2;
     this.shade.position.y = 0.025;
     this.shade.renderOrder = 1;

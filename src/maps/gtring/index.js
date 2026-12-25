@@ -441,7 +441,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
    * run for the camera (./filmed.js), or a drift place's pairs (./driven.js) */
   map.driven = V ? drivenOf(M.traffic, MOVER_SLOTS) : filmedOf((await set.film()).default, MOVER_SLOTS);
   if (!V) {
-    cars.touching(map.driven.knocked);
+    cars.touching(map.driven.knocked, map.driven.marks);
   }
   map.sails = map.driven;
   map.uploadTraffic = () => ({ vehicles: map.driven.count, problems: [] });

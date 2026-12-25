@@ -199,11 +199,32 @@ export function filmedOf(data, slots) {
    * it is new. */
   const mine = cars.map(({ slot }) => (data.hits || []).filter((h) => h[1] === slot || h[2] === slot)
     .map(([t, a, , hard, , , , nx, nz]) => ({ t, hard, nx: a === slot ? nx : -nx, nz: a === slot ? nz : -nz })));
-  const knock = { sway: 0, nod: 0, hard: 0, age: 0 };
+  /* and where on the car each was, in its own metres, x ahead and z to its
+   * right, and which way it was pushed: for its sparks and its scrapes. Two
+   * cars take a hit between them, and a wall gives none of it back */
+  const then = {};
+  mine.forEach((L, slot) => {
+    const from = (data.hits || []).filter((h) => h[1] === slot || h[2] === slot);
+    L.forEach((h, i) => {
+      const [t, , b, hard, x, , z] = from[i];
+      const { x: cx, z: cz, hx, hz } = pose(cars[slot], t, then);
+      h.spot = {
+        x: Math.max(-2.2, Math.min(2.2, (x - cx) * hx + (z - cz) * hz)),
+        z: Math.max(-0.98, Math.min(0.98, (z - cz) * hx - (x - cx) * hz)),
+        nx: h.nx * hx + h.nz * hz,
+        nz: h.nz * hx - h.nx * hz,
+        hard: b < 0 ? hard : hard * 0.6,
+        scrape: then.speed * 0.4,
+      };
+    });
+  });
+  const knock = { sway: 0, nod: 0, hard: 0, age: 0, since: -1, spot: null };
   function knocked(slot, clock, hx, hz) {
     knock.sway = 0;
     knock.nod = 0;
     knock.hard = 0;
+    knock.since = -1;
+    knock.spot = null;
     const L = mine[slot];
     if (L) {
       for (let i = 0; i < L.length; i += 1) {
@@ -211,6 +232,10 @@ export function filmedOf(data, slots) {
         let age = (clock - h.t) % loop;
         age = age < 0 ? age + loop : age;
         if (age < GONE) {
+          if (!knock.spot || age < knock.since) {
+            knock.since = age;
+            knock.spot = h.spot;
+          }
           const t = age / 1000;
           const w = h.hard * Math.exp(-FADES * t) * Math.sin(ROCK * t) * (1 - age / GONE);
           knock.sway += w * SWAY * (h.nz * hx - h.nx * hz);
@@ -231,6 +256,8 @@ export function filmedOf(data, slots) {
     loop,
     hits: data.hits,
     knocked,
+    /* everything that ever happens to one of them, for its bodywork */
+    marks: (slot) => (mine[slot] || []).map((h) => h.spot),
     /* Put away, all of them, while somebody from the room is driving here:
      * their own page has none of these, so their car went through them. */
     away: false,

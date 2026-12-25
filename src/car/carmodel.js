@@ -147,6 +147,8 @@ export class CarModel {
         /* what its own heat leaves of its grip, whose game has tyres that
          * have any (../game/gt/tyres.js) */
         warm: 1,
+        /* and what is left of its brake's bite (../game/gt/wear.js) */
+        bite: 1,
         steer: 0, omega: 0, spin: 0, load: 0, comp: 0,
         /* the slip, along and across, in shares of the road speed; how many
          * peaks of it; and the speed the rubber slides over the road, m/s */
@@ -931,7 +933,7 @@ export class CarModel {
       w.speed = Math.sqrt(ux * ux + uy * uy);
       /* the brakes: the pedal's by its balance, the lever on the back pair,
        * eased off a wheel that is about to lock where the car has the aid */
-      let bt = brake * s.brake * (w.front ? s.bias : 1 - s.bias) * 0.5;
+      let bt = brake * s.brake * w.bite * (w.front ? s.bias : 1 - s.bias) * 0.5;
       if (this.aids.abs > 0 && sx < -0.09 && speed > 3) {
         bt *= 1 - this.aids.abs * clamp((-sx - 0.09) / 0.07, 0, 1);
       }

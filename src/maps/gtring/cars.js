@@ -26,6 +26,7 @@ import * as THREE from 'three';
 import {
   DrawnCar, P, POSE, isOver, lerpPose,
 } from '../../car/drawncar.js';
+import { Flecks } from '../../car/flecks.js';
 import { paintCar } from '../../car/paint.js';
 import { GT3_ENTRIES, gt3Body } from '../../car/cars-gt3.js';
 import { GT3_ORDER } from '../../car/specs-gt3.js';
@@ -110,8 +111,9 @@ export function buildCars({
     car.visible = false;
     group.add(car.root);
     const m = seatOf.indexOf(k);
+    const flecks = m < 0 ? null : new Flecks(car);
     return {
-      k, entry: e, livery: own.livery, slot: m < 0 ? -1 : movers.riders[m].slot, name: m < 0 ? '' : movers.riders[m].name, number: own.livery.num, car, mesh: car.root, size: SIZE, on: false, still: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, at: 0, pose: new Float32Array(POSE), guest: -1, wears: k, hid: false, touch: 0,
+      k, entry: e, livery: own.livery, slot: m < 0 ? -1 : movers.riders[m].slot, name: m < 0 ? '' : movers.riders[m].name, number: own.livery.num, car, mesh: car.root, size: SIZE, on: false, still: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, at: 0, pose: new Float32Array(POSE), guest: -1, wears: k, hid: false, touch: 0, flecks, popped: -9999, gear: 0,
     };
   });
 
@@ -163,6 +165,28 @@ export function buildCars({
       b.still = true;
       b.car.put(p, 1);
       b.car.visible = true;
+    }
+  }
+
+  /* THE MARKS OF THEIR RACE. What is filmed is one race that comes round again
+   * (./filmed.js), so they wear all that ever happens in it from the start: put
+   * on before the first picture, and nothing to do in the air. A race of the
+   * page's own starts with every one of them straight. */
+  let marks = null;
+  let marked = false;
+  function mark(on) {
+    if (!marks || marked === on) {
+      return;
+    }
+    marked = on;
+    for (const b of bikes) {
+      if (b.slot >= 0) {
+        b.car.mend();
+        b.flecks.rest();
+        for (const h of on ? marks(b.slot) : []) {
+          b.car.bump(h);
+        }
+      }
     }
   }
 
@@ -221,6 +245,7 @@ export function buildCars({
       const over = -(under.nz * hx - under.nx * hz) / under.ny;
       const knock = touches ? touches(b.slot, now, hx, hz) : null;
       b.touch = knock ? knock.hard : 0;
+      const had = b.gear;
       const dive = b.accel * 0.0016 + (knock ? knock.nod : 0);
       const lean = v * v * bend * 0.0022 + (knock ? knock.sway : 0);
       p[5] = up + dive;
@@ -239,6 +264,12 @@ export function buildCars({
       p[P.throttle] = b.accel > -0.5 ? 1 : 0;
       p[P.speed] = v;
       revsOf(p, v);
+      /* off the gas and down a gear: the pipe pops, most times */
+      b.gear = p[P.gear];
+      if (b.gear < had && b.accel < -2.5 && (b.gear * 7 + b.k * 3) % 4 > 0) {
+        b.popped = now;
+      }
+      b.flecks.at(knock ? knock.since : -1, knock && knock.spot, v, now - b.popped);
       show(b);
       changed = changed || !was;
     }
@@ -725,8 +756,11 @@ export function buildCars({
       }
     },
     place,
-    touching(f) {
+    /* who is touched and when, and all that ever is */
+    touching(f, all) {
       touches = f;
+      marks = all;
+      mark(true);
     },
     emit() {},
     clear() {},
@@ -747,6 +781,7 @@ export function buildCars({
      * ones its own race has drivers in */
     race(on, k = -1, held = []) {
       mode = on ? 'race' : 'film';
+      mark(!on);
       own = on ? k : -1;
       for (const b of bikes) {
         b.held = held.includes(b.k);

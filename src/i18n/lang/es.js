@@ -7439,5 +7439,18 @@ export default {
 "18arua5": "{0} falla con prisas: no te separes",
 "g489f3": "{0} frena tarde: cubre el interior",
 "1ptnzmp": "{0} hace la tijera al salir de curvas lentas: acelera pronto",
-"1iim437": "{0} va a por todas: deja hueco a tu lado"
+"1iim437": "{0} va a por todas: deja hueco a tu lado",
+"4vkrj8": "Tiempo por ganar",
+"germkx": "Frena un poco antes",
+"wlkztm": "Frena más tarde",
+"1baao3w": "Lleva más velocidad en la curva",
+"1095mu6": "Acelera antes",
+"b8c0so": "Donde más ganar: {0}, {1} s",
+"1ak9741": "Esa era mi trazada",
+"s92iw4": "Ya sé dónde frenas",
+"1jmdiwj": "La próxima freno más tarde",
+"1ahzsu5": "No salías de mis espejos",
+"tesy56": "Corres mucho. Yo, más",
+"16jw3sz": "Vuelve con las gomas calientes",
+"16ufhjm": "A fondo"
 };

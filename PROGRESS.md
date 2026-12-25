@@ -85100,3 +85100,11 @@ LATENCY: nothing on the way from hand to picture. TWO SMALL RISES, FOR THE OWNER
 
 CHECKS: check:ride on all ten (107 or 108 each), check:downhill 325, check:bikesound 17 (four new, heard from a quad), check:crowd, minigames-check
 film, ride, downhill, ridetrack, rideloads, lint:i18n, lint:preload, lint:quality. Verify was not run. Nobody has ridden or listened.
+
+## 2026-12-25 03:25Z: GT's results, practice and manga page words, and the bikes' "Flat out" (menus)
+
+Added to source.json and the nine catalogues: GT's "Time to find" box and its
+four advices, the practice line ("Most to find: NAME, 1.2 s", a new pattern),
+the six balloon lines, and "Flat out" as a move's name. Balloon lines kept short;
+drift's were already in. lint:i18n ok, 7426 strings. Not looked at on screen yet.
+Latency: none.

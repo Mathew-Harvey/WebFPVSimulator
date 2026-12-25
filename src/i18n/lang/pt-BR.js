@@ -7439,5 +7439,18 @@ export default {
 "18arua5": "{0} erra sob pressão: fique perto",
 "g489f3": "{0} freia tarde: cubra por dentro",
 "1ptnzmp": "{0} dá o X na saída de curvas lentas: acelere cedo",
-"1iim437": "{0} não tem medo: deixe espaço do seu lado"
+"1iim437": "{0} não tem medo: deixe espaço do seu lado",
+"4vkrj8": "Tempo a ganhar",
+"germkx": "Freie um pouco antes",
+"wlkztm": "Freie mais tarde",
+"1baao3w": "Leve mais velocidade na curva",
+"1095mu6": "Acelere mais cedo",
+"b8c0so": "Onde mais ganhar: {0}, {1} s",
+"1ak9741": "Essa era a minha linha",
+"s92iw4": "Agora sei onde você freia",
+"1jmdiwj": "Da próxima eu freio mais tarde",
+"1ahzsu5": "Você não saía do meu retrovisor",
+"tesy56": "Você voou. Eu voei mais",
+"16jw3sz": "Volte com os pneus quentes",
+"16ufhjm": "Pé na tábua"
 };

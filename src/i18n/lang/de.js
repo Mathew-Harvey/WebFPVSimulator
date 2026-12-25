@@ -7439,5 +7439,18 @@ export default {
 "18arua5": "{0} patzt unter Druck: dranbleiben",
 "g489f3": "{0} bremst spät: innen zumachen",
 "1ptnzmp": "{0} kreuzt nach langsamen Kurven unten zurück: früh ans Gas",
-"1iim437": "{0} ist forsch: lass neben dir Platz"
+"1iim437": "{0} ist forsch: lass neben dir Platz",
+"4vkrj8": "Zeit zu holen",
+"germkx": "Etwas früher bremsen",
+"wlkztm": "Später bremsen",
+"1baao3w": "Mehr Tempo mitnehmen",
+"1095mu6": "Früher ans Gas",
+"b8c0so": "Am meisten zu holen: {0}, {1} s",
+"1ak9741": "Das war meine Linie",
+"s92iw4": "Jetzt kenn ich deine Bremspunkte",
+"1jmdiwj": "Nächstes Mal bremse ich später",
+"1ahzsu5": "Du hingst ständig im Spiegel",
+"tesy56": "Du warst schnell. Ich schneller",
+"16jw3sz": "Komm mit warmen Reifen wieder",
+"16ufhjm": "Vollgas"
 };

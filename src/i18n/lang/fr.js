@@ -7439,5 +7439,18 @@ export default {
 "18arua5": "{0} craque sous la pression : reste tout près",
 "g489f3": "{0} freine tard : couvre l'intérieur",
 "1ptnzmp": "{0} croise en sortie de virage lent : remets les gaz tôt",
-"1iim437": "{0} ose tout : laisse de la place à côté de toi"
+"1iim437": "{0} ose tout : laisse de la place à côté de toi",
+"4vkrj8": "Temps à gagner",
+"germkx": "Freine un peu plus tôt",
+"wlkztm": "Freine plus tard",
+"1baao3w": "Garde plus de vitesse dedans",
+"1095mu6": "Remets les gaz plus tôt",
+"b8c0so": "Le plus à gagner : {0}, {1} s",
+"1ak9741": "C'était ma trajectoire",
+"s92iw4": "Je sais où tu freines, maintenant",
+"1jmdiwj": "La prochaine, je freine plus tard",
+"1ahzsu5": "Tu remplissais mes rétros",
+"tesy56": "Tu allais vite. Moi, encore plus",
+"16jw3sz": "Reviens avec des pneus chauds",
+"16ufhjm": "À fond"
 };

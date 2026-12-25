@@ -88171,3 +88171,12 @@ The page now holds a pad row of its own (the cross, the store's button, Keep fly
 menu under it only asks for that row while the page is up (src/ui/ui.js pollPad). Not checked: whether a real browser lets
 a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
 before and pass after. Latency: none, title pages only.
+
+## 2026-12-25, the check on the bikes' edges takes its pad out of the rider's hand first
+
+`minigames-check rideedges` failed two times in three beside other browsers, at Enter on "Watch your film", and passed
+alone. Two longer waits did not mend it, and the first of them went in on a guess. What it was: the check's own pretend
+pad is taken away just before a whole run is stepped in one go, the game pauses for a pad pulled out half a second of
+play later, as it should (`BodyHands.pulled`, with its own check), and on a slow machine that half second fell inside the
+stepped run, so the pause lay over the results. The check puts the pad down first now, and waits as briefly as before.
+Three at once beside the rest: all passed. No game code. Latency: none.

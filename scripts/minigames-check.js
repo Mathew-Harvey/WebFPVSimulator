@@ -5794,7 +5794,7 @@ async function sceneGtShots() {
     /* and on keys in a window half a screen wide nothing that is said lies on
      * anything: the lamps were on the clock, and the first tip one word a line */
     await ev(`${GR} r.lesson = null; r.start(false); r.lesson = null; r.frame(16, null, false); r.__hold = r.frame; r.frame = () => {}; return 1;`);
-    for (const [w, h] of [[500, 850], [683, 650], [800, 600], [1000, 620], [1280, 720], [1920, 1080]]) {
+    for (const [w, h] of [[500, 850], [683, 650], [800, 600], [1000, 620], [1280, 720], [1920, 1080], [960, 540], [853, 480], [1093, 614], [1536, 730]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
       await until(`return innerWidth === ${w};`, 5000);
       await sleep(250);

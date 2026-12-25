@@ -16092,7 +16092,10 @@ export class Ui {
           /* A room to race, drive, surf or ride in plays the same round as
            * the filmers' (`drift` on the board): without its name the host
            * pressed start and nobody else's page heard it. */
-          this.onFlyTogether(game === 'drift' ? { ...world, game, fromGames: true } : { ...world, fromGames: true });
+          /* `ground`: the room's page calls it a track, not a freestyle
+           * map (src/net/together.js) */
+          const said = { ...world, fromGames: true, ground: this.rideAsk ? 'Track' : '' };
+          this.onFlyTogether(game === 'drift' ? { ...said, game } : said);
         }
         return;
       }

@@ -333,8 +333,7 @@ export function openLists({ list = '', way = 'assist' } = {}) {
         locked: shut1,
         rows: [
           {
-            /* the surf picks a wave, as its track page says */
-            name: game === 'surf' ? 'Wave' : 'Track', value: l.name, turn: (d) => { at.list = round(at.list, d, lists.length); },
+            name: 'Track', value: l.name, turn: (d) => { at.list = round(at.list, d, lists.length); },
           },
           {
             name: 'Assists', value: LIST_WAYS[at.way][1], turn: (d) => { at.way = round(at.way, d, LIST_WAYS.length); },

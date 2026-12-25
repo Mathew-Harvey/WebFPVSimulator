@@ -86620,6 +86620,32 @@ Checked: pressed from all four set up pages before (nothing, or a wave) and afte
 
 Checked: lint:i18n; lint:preload; run through tr() in German. Latency: none.
 
+## 2026-12-25, GT: Christmas Day, the thirteenth list
+
+- **FAULT: after a close finish the lens went through the car beside you.** Once the flag is out it swings round the
+  player's car, by the side with the most road, and whoever finished alongside was on that side as often as not: in at the
+  door, out of the nose. It goes round by the side with nobody on it if there are eight metres to the wall there
+  (`clearSide()` in gt.js), and is lifted over whoever is in the way all the same (`inWay()`). The race's own lens and the
+  film's were measured for the same thing over three races and the films of them: never within a car.
+- **A cup is raced for.** The points were on the results page and nowhere in the car, so the last race of five was a race
+  like any other. The card on the grid says how it stands ("3 points behind Aoki"), and before the last one what it takes
+  ("3rd or better wins the cup", `cupNeeds` in keep.js, which promises nothing on level points). The place in the cup as it
+  stands is beside the lap (`cupNow`). The rival nearest on points starts right in front, and is red in the running order.
+- **A cup won is won at the line**: "You win the cup!" where it said "Finish!", if nobody still out there can take it
+  (`cupWon`), with drift's rockets (src/game/drift/fireworks.js as it is, its stars twice the size, since this car drives
+  away from them) for eight seconds before the results.
+
+Latency: in the drive, one walk of the running order four times a second, in a cup only. The lens and the rockets are after
+the flag, when nobody is driving, and the rockets are drawn with the smoke: no draw more.
+
+What went wrong: the first check of the lens put the other car three metres off and passed on the old code, for the lens
+goes round six metres out; the next let the road pick the side, and it was the empty one both times. As it is now it fails
+on the code before (nought metres from it) and passes on this. The sign of the empty side was the wrong way about as well,
+and only the picture of it said so.
+
+Checked: gt-check counts, whose new part plays all twenty four ends of four cups against the table; minigames-check gt,
+gtshots, gtcup, gttouch, gtload; lint:i18n; a seeded race is unchanged, so the filmed ones stand. `npm run verify` not
+run: no change to the plant, the ABI or the build.
 ## 2026-12-25 Surf, round eight: the lip at the tallest spots, foam up a face, the track in a barrel, and a ski in the wrong place
 
 Found by playing two whole heats again and looking at every picture, and one of them by the release thread.
@@ -86712,3 +86738,48 @@ picker on an upright phone shows two countries to a row (it was one, about
 12000 px of thumbing).
 Checked: minigames-check gt all passed; lists-check all passed (flags).
 Latency: none (results page and a style rule).
+
+
+## 2026-12-25: a room made from a mini game calls its track a track
+
+Menus thread. "Race with friends" from a mini game's track page opened the
+room page with "Map, Ryusei Ring, Freestyle" on its card. From the games it
+now says "Track" (or "Wave" at the surf) and no "Freestyle"
+(src/ui/ui.js, src/net/together.js; rooms from the map picker are as
+before). Seen at 390x844. Latency: none (words on a menu).
+
+## 2026-12-25: the surf keeps "Track" in its rows
+
+Menus thread. The surf's set up page and pause both say "Track" ("Change
+track"), so its Leaderboard row and its room card say "Track" again, not
+"Wave" as earlier today. The track page's headline still says "Pick your
+wave". Latency: none.
+
+## 2026-12-25 Surf, round nine: filming with a quad, played as somebody new
+
+- **A surfer who sees you waves.** A lens that has kept within sixteen metres of a surfer for a second is looked round at
+  and waved at, once a wave (`hello` in src/maps/surf/surfers.js, `wave` in moves.js). It is in the picture for a hundred
+  points and "Hello, camera!". Only the riders out there do it, never a pilot's body or a friend's.
+- **A wipeout caught on film pays 150** ("What a wipeout!"). Nothing was said of the best thing there is to film.
+- **"Lost the shot" was said when the surfer had finished.** One who has gone home was not lost: "Got it all! Find the next
+  one". The judge (src/game/film.js) takes `fell` and `hail` off a pose, and a map whose poses have neither is as it was.
+- **The back of a wave scored.** Held behind the wave, looking at a wall of water with a surfer on the other side of it, a
+  quad made 2060 points in twenty seconds. The judge asks the map whether there is anything in the way (`setSight`); a lip
+  is looked through, so a barrel still counts. A bot's film is not asked: they never film from behind.
+- **A sheet of white paper stood along the crest from behind**, twelve metres of it with a ruled edge. It was the wind's
+  veil off the top (spray.js, the strips), solid down to its foot. Threads now, foot and all.
+- **The focus box was round the board's tail and not the surfer.** It goes by where they are drawn.
+- **The first flight's tip was written across the surfer.** With somebody in the picture for half a second it is gone.
+- `ride-monkey --end=1` only came to the results on the four free tracks: nobody had hands for the rest
+  (scripts/lib/runout.js). A track's game says whose they are now.
+
+What went wrong: the new list in the judge was made by `setCars`, which a bot's film never calls, so a round against bots
+stopped the simulator dead. A picture of one showed it, and check:driftroom sees it. The sheet of paper took three goes: the
+wake and then the sheet a turn throws were mended first on a guess. Hiding one thing at a time found it in one.
+
+Checked: check:surf 167 passed (four new), check:drift, driftroom, downhill, minigames surf and surffilm, ride-monkey
+surfbank and surfcannon. Not flown.
+
+Latency: nothing in the input path. While a surfer is in the picture the judge asks for nine heights of the sea, about a
+hundredth of a millisecond, sixteen times a second. The veil off a crest has a few sums more to a dot and is mostly not
+there. No draw added. Not timed on a GPU.

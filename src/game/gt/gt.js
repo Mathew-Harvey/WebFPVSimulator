@@ -3584,16 +3584,21 @@ export class GtGame {
         H.tell(`Most to find: ${q.name}, ${q.s.toFixed(1)} s${q.do ? `. ${ADVICE[q.do]}` : ''}`, 4200);
       }
     }
+    /* An arrow is for whoever is there and not to be seen: in the picture
+     * already, it was one more thing in front of them. From the seat that is
+     * until its tail is by the driver's shoulder, and from behind the car,
+     * where it is all in the picture alongside, until it is well back. */
     let l = false;
     let r = false;
     const L = this.R.length;
+    const seen = this.prefs.cam === 'chase' || this.prefs.cam === 'far' ? -3 : 2.6;
     R.cars.forEach((q, i) => {
       H.spot(i, q.x, q.z);
       if (q !== c) {
         let g = q.s - c.s;
         g -= Math.round(g / L) * L;
         const d = q.d - c.d;
-        if (Math.abs(g) < 5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 0.8 && c.speed > 4) {
+        if (g < seen && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 0.8 && c.speed > 4) {
           l = l || d < 0;
           r = r || d > 0;
         }

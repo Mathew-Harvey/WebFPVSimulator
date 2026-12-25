@@ -1463,6 +1463,16 @@ async function sceneRideDay() {
     await until("return window.__ui.screen === 'flight'", 20000);
     await ev("window.__ui.onRide('start'); return 1;");
     check('the bike is out', await until('return Boolean(window.__ride())', 60000));
+    /* THE FAN WHO RUNS ALONG: found on the set up page, off when a rider comes
+     * by, out in front of them, and back where they stood once they are gone */
+    check('the places for a fan to run along are found on the set up page', await until(`${R} const q = r.dh.runner; return q.lanes.length > 2 && q.look(0);`, 30000), await ev(`${R} return r.dh.runner.lanes.length;`));
+    const ran = await ev(`${R} const q = r.dh.runner; const l = q.lanes[1]; const [a, b] = [l.pts[0], l.pts[3]]; const n = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      const h = [(b[0] - a[0]) / n, (b[2] - a[2]) / n]; const bike = { on: true, v: 9, x: 0, z: 0, fell: null }; const at = () => q.group.children[0];
+      let on = 0; let ahead = 0; let far = 0; let big = 0; let was = null;
+      for (let k = 0; k < 1200; k += 1) { const s = -40 + k * 0.15; bike.x = a[0] + h[0] * s; bike.z = a[2] + h[1] * s; q.frame(bike, 1e7 + k * 16.667); const t = q.stats();
+        if (t.on) { on += 1; far = Math.max(far, t.d); ahead += (t.at[0] - bike.x) * h[0] + (t.at[2] - bike.z) * h[1] > 0 && t.v > 1 ? 1 : 0; if (was) big = Math.max(big, Math.hypot(t.at[0] - was[0], t.at[1] - was[1], t.at[2] - was[2])); was = t.at; } }
+      const e = q.stats(); return [e.started, on, ahead, +far.toFixed(1), +big.toFixed(3), e.on, at() ? at().visible : null];`);
+    check('one runs along in front of a rider at thirty, the whole way and in steps, and is home again after', ran[0] >= 1 && ran[2] > 120 && ran[3] > 16 && ran[4] < 0.16 && !ran[5] && ran[6] === false, JSON.stringify(ran));
     await ev(`${R} if (!r.sheet) r.setUp(); return 1;`);
     await sleep(400);
     check('the set up page offers a race day', await press('Race day'));
@@ -1494,11 +1504,22 @@ async function sceneRideDay() {
     const last = await ev(`${R} const D = r.result.day; const all = [...D.F.down, ...D.F.coming]; const own = 1 + all.filter((q) => q.ms < r.result.ms).length; return [own, D.kept.best, document.querySelector('.ride-done .gs-badge').textContent, document.querySelector('.ride-done .is-day').textContent, Math.round(document.querySelector('.ride-done').getBoundingClientRect().height)];`);
     check('and the page says how it ended', last[0] === last[1] && last[2] === `Place ${last[0]}` && /wins race day\. You were \d+\.\d\d s behind\./.test(last[3]), JSON.stringify(last));
     check('no taller at the end than at the start, and nothing off a phone', Math.abs(last[4] - tall) <= 2 && await out() === '0', `${tall} and ${last[4]}, ${await out()}`);
+    /* THE STEPS: whoever ends it in the first three stands on them, and a
+     * run after that has nothing of it left on the hill */
+    const steps = await ev(`${R} const all = [...r.result.day.F.down].sort((a, b) => a.ms - b.ms).slice(0, 2).map((q) => ({ name: q.name })); all.splice(1, 0, { name: '', you: true });
+      const ok = r.stepUp(all); await new Promise((q) => setTimeout(q, 1200)); const on = r.bikes.bikes.filter((q) => q.mesh.visible); const at = r.steps ? r.steps.at : [];
+      const stands = on.map((b) => Math.min(...at.map((q) => Math.hypot(q.x - b.x, q.y - b.y, q.z - b.z)))); let made = 0; let top = r.bikes.bikes[0].mesh; while (top.parent) top = top.parent; top.traverse((o) => { made += o.name === 'podium' ? 1 : 0; });
+      const own = r.bikes.bikes[r.k]; return [ok, on.length, Math.max(...stands).toFixed(3), made, own.springs.park, Math.abs(own.y - at[1].y) < 0.001, new Set(on.map((b) => b.mesh.material.uuid)).size];`);
+    check('the first three stand on the steps, each on their own with their own number, the rider second', steps[0] && steps[1] === 3 && steps[2] < 0.01 && steps[3] === 1 && steps[4] === 1 && steps[5] && steps[6] === 3, JSON.stringify(steps));
     check('Race again is another day', await ev(`${R} window.__F = r.day.F; return 1;`) === 1 && await press('Race again') && await ev(`${R} return r.state !== 'done' && r.hud.panel.hidden && r.day.F !== window.__F;`));
+    const bare = await ev(`${R} let made = 0; let top = r.bikes.bikes[0].mesh; while (top.parent) top = top.parent; top.traverse((o) => { made += o.name === 'podium' ? 1 : 0; }); return [made, r.bikes.bikes.filter((q) => q.mesh.visible).length, r.bikes.springsOf(r.k).park, r.steps];`);
+    check('with the steps gone and one rider on the hill', bare[0] === 0 && bare[1] === 1 && bare[2] === 0 && bare[3] === null, JSON.stringify(bare));
     await down(true);
     await until(`${R} return !r.hud.panel.hidden && Boolean(r.result.day.kept);`, 30000);
     const won = await ev("return [document.querySelector('.ride-done .gs-badge').textContent, document.querySelector('.ride-done .is-day').textContent, localStorage.getItem('webfpv.downhill.raceday.v1')];");
     check('quicker than all of them wins it', won[0] === 'You win!' && /^You win race day, \d+\.\d\d s clear of .+\. Number 1 is yours\.$/.test(won[1]) && /"won":1/.test(won[2]), JSON.stringify(won));
+    const first3 = await ev(`${R} const b = r.bikes.bikes[r.k]; return [Boolean(r.steps), r.steps && Math.abs(b.y - r.steps.at[0].y) < 0.001 && Math.abs(b.x - r.steps.at[0].x) < 0.001];`);
+    check('and the winner is on the top step', first3[0] && first3[1], JSON.stringify(first3));
     check('which fits as well', await out() === '0', await out());
     await ev(`${R} r.setUp(); return 1;`);
     const one = await ev(`${R} return [r.day, r.goal(), r.pose.cheer];`);
@@ -4120,6 +4141,37 @@ async function sceneDriveCircuit() {
       const rookie = one(0); go(2200); const ready = r.next && r.next.skill === 0 ? true : r.them && r.them.skill === 0; const b = r.hud.panel.querySelector('.dr-call'); const inRow = b.getBoundingClientRect().height > 30; b.click(); const met = [r.mode, r.skill, r.manner === rookie[2], r.prefs.mode, r.caller];
       r.rivalry.kept = all; r.cups = cups; Object.assign(r.prefs, was); r.recall(); r.toGarage(); return JSON.stringify({ asks, pro, three, none, poor, rookie, ready, inRow, met });`));
     check('after a run alone whoever has not been beaten yet asks for a battle, once in three runs, and one press is it', call.asks.join() === 'true,false,false,true' && call.rookie && call.pro && call.three && /Rookie/.test(call.rookie[0]) && /Pro/.test(call.pro[0]) && call.three[0] === 'Cup' && !call.none && !call.poor && call.ready && call.inRow && call.met.join() === 'battle,0,true,battle,', JSON.stringify(call));
+    /* THE CAMERA QUAD: up from the lights to the line, near the car and never
+     * at the height of its road, clear of the lens, over the right way but for
+     * a roll when the stands cheer, and at home where it has no business. It
+     * is paid for: the wire and the strings are one thing to draw, and lamps a
+     * place has none of are none */
+    const wing = JSON.parse(await ev(`${R} const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); const was = { ...r.prefs }; const W = () => r.wing; const V3 = W().up.constructor;
+      const { kerbsideMeshes } = await import('/src/maps/gtring/venuemesh.js'); const { startLights } = await import('/src/maps/gtring/swept.js'); const string = { kind: 'string', a: [0, 5, 0], b: [9, 5, 0], sag: 1, pts: [] };
+      const K = (list) => { const k = kerbsideMeshes({ kerbside: list }, null, true); const n = k.lines.length ? [k.lines.length, k.lines[0].name, k.lines[0].geometry.attributes.position.count] : 0; k.dispose(); return n; }; const L0 = startLights([]); const L1 = startLights([{ x: 0, y: 0, z: 0 }]);
+      const paid = [K([string]), K([]), L0.mesh.visible, L1.mesh.visible]; L0.dispose(); L1.dispose(); const wired = r.flown() || r.wired; r.wired = true;
+      r.prefs.cam = 'chase'; r.begin('run'); r.held = false; const bot = new DriftBot(r.C, planOf(r.C, 1), 3);
+      ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
+      r.frame(16.7, null, false); const first = W().mesh.visible; let far = 0; let low = 99; let lens = 99; let least = 1; let gap = 0; let had = null; let shots = 0; let busy = 0; const u = new V3(); const real = W().flip; W().flip = () => {};
+      for (let n = 0; n < 1300; n += 1) { if (r.state === 'wait') r.me.input.throttle = 1; r.frame(16.7, null, false); const X = W().mesh.position; const c = r.me.car; const C = r.cams.cam; if (n < 60) continue;
+        far = Math.max(far, Math.hypot(X.x - c.x, X.z - c.z)); low = Math.min(low, X.y - c.y); lens = Math.min(lens, Math.hypot(X.x - C[0], X.y - C[1], X.z - C[2])); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); least = Math.min(least, u.y);
+        if (had) gap = Math.max(gap, Math.hypot(X.x - had[0], X.y - had[1], X.z - had[2])); had = [X.x, X.y, X.z]; shots = Math.max(shots, W().shot); busy = Math.max(busy, W().busy); }
+      W().flip = real; r.cheer(true); let over = 1; for (let n = 0; n < 90; n += 1) { r.frame(16.7, null, false); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); over = Math.min(over, u.y); } const still = W().roll;
+      r.prefs.cam = 'quad'; r.frame(16.7, null, false); const own = W().mesh.visible; r.prefs.cam = 'chase'; r.filmers.set('x', {}); r.frame(16.7, null, false); const friend = r.wing.mesh.visible; r.filmers.delete('x'); r.frame(16.7, null, false); const back = W().mesh.visible;
+      delete r.readHands; delete r.hold.step; r.finish(); r.done(); const after = W().mesh.visible; Object.assign(r.prefs, was); r.toGarage(); const home = W().mesh.visible; r.wired = wired;
+      return JSON.stringify({ wired, paid, first, far, low, lens, least, gap, shots, busy, over, still, own, friend, back, after, home });`));
+    check('a camera quad flies with the car, near it and over it, clear of the lens, and never jumps', wing.first && wing.far < 16 && wing.low > 1 && wing.lens > 1.6 && wing.least > 0.45 && wing.gap < 1.2 && wing.shots > 1 && wing.busy > 0.8, JSON.stringify(wing));
+    check('it rolls right over when the stands cheer, and is not up in its own picture, beside a friend\'s quad, or after the run', wing.over < -0.8 && wing.still === 0 && !wing.own && !wing.friend && wing.back && !wing.after && !wing.home, JSON.stringify(wing));
+    check('something else is no longer drawn for it, and where nothing was it stays at home', wing.paid.join() === '1,wire,28,0,false,true' && wing.wired === false, JSON.stringify([wing.paid, wing.wired]));
+    /* a controller's lead pulled out mid run: the car waits, and says who has it */
+    await ev(`${R} r.begin('run'); r.held = false; r.state = 'run'; window.__pads = navigator.getGamepads; const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+      navigator.getGamepads = () => [pad, null, null, null]; await new Promise((k) => setTimeout(k, 300)); pad.buttons[7] = { pressed: true, touched: true, value: 1 }; return 1;`);
+    check('a controller is taken up on the road', await until(`${R} return r.hands.src === 'pad' && r.rig.had === 'pad';`, 15000));
+    await ev('navigator.getGamepads = () => [null, null, null, null]; return 1;');
+    check('pulled out, the run waits', await until("return window.__ui.screen === 'paused';", 15000));
+    await ev("window.__ui.act('resume'); return 1;");
+    check('and says who drives when it goes on', await until(`${R} return /unplugged/i.test(r.hud.flashBox.textContent) && r.hud.flashBox.classList.contains('is-on') && window.__ui.screen === 'flight';`, 15000), await ev(`${R} return [r.hands.src, r.state, r.hud.flashBox.textContent, window.__ui.screen].join();`));
+    await ev(`${R} navigator.getGamepads = window.__pads; r.toGarage(); return 1;`);
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */
@@ -4464,6 +4516,16 @@ async function sceneSurfTouch() {
       }
       const mess = await ev("const m = (c) => { const e = document.querySelector(c); if (!e || !e.offsetParent || !e.textContent || getComputedStyle(e).opacity === '0') return null; const b = e.getBoundingClientRect(); return { left: b.left + 5, right: b.right - 5, top: b.top + 5, bottom: b.bottom - 5 }; }; const all = ['.surf-heat', '.surf-note', '.ride-tip', '.surf-hud .ride-top', '.ride-t-again', '.ride-t-cam', '.ride-t-hop', '.ride-t-brake'].map((c) => [c, m(c)]).filter((q) => q[1]); const out = []; for (const [c, b] of all) if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) out.push(c + ' off the glass'); for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [a, b] = [all[i][1], all[j][1]]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(all[i][0] + ' on ' + all[j][0]); } return { up: all.map((q) => q[0]), out };");
       check('between waves the marks, the advice and the way on are up, and apart', ['.surf-heat', '.surf-note', '.ride-tip'].every((c) => mess.up.includes(c)) && mess.out.length === 0, JSON.stringify(mess));
+      if (w === 844) {
+        /* the heat's results: another go and Film it are a line over the
+         * rest, as in the other three games, with the goals above them (by
+         * their middles: the sheet lies a little askew) */
+        await ev(`${R} r.finish(); return 1;`);
+        const two = "const f = document.querySelector('.surf-res .gs-foot.is-results'); if (!f || !f.offsetParent) return null; const go = f.querySelector('.gs-go').getBoundingClientRect(); const rest = [...f.querySelectorAll('.gs-more button')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect()); const goals = document.querySelector('.surf-goals').getBoundingClientRect(); return JSON.stringify({ rest: rest.length, under: rest.every((b) => b.top + b.height / 2 >= go.bottom), wide: Math.round(go.width), clear: goals.bottom <= go.top + 2 });";
+        await until(`${two.replace('return JSON.stringify', 'return Boolean').replace('return null', 'return false')}`, 15000);
+        const got = JSON.parse(await ev(two) || '{}');
+        check('on its results another go has a line over the rest, and the goals are clear of it', got.rest >= 3 && got.under && got.wide > 300 && got.clear, JSON.stringify(got));
+      }
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {
@@ -4815,7 +4877,7 @@ async function sceneGt() {
     await ev(`${GR} const at = r.sheet.at; document.querySelector('.gs.is-setup .is-more button').click(); r.sheet.at = at; r.sheet.draw(); return 1;`);
     const said = await ev(labels);
     check('the wheel and the pedals are set up from here, in words', /Wheel, pad, joystick or keys/.test(await ev("return document.querySelector('.gs.is-setup').textContent;")));
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Starting grid, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Starting grid, Start, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
     /* a lap of your own is a place on the grid, and none is the back of it */
     const grids = await ev(`${GR} const p = r.prefs; const at = 'webfpv.gt.best.v1.' + p.car + (p.help >= 3 ? '.raw' : ''); const own = localStorage.getItem(at); const was = p.grid; const said = [];
       const at0 = r.sheet.at; const look = () => { r.sheet.draw(); const L = [...document.querySelectorAll('.gs.is-setup .gs-row')]; r.sheet.at = L.findIndex((e) => e.firstElementChild.textContent === 'Starting grid'); r.sheet.draw(); said.push([r.gridAt(11), document.querySelector('.gs.is-setup').textContent]); };
@@ -6000,10 +6062,12 @@ async function sceneGtQuali() {
     check('with somebody to beat, and nobody on the drawing who is not on the road', /: \d+:\d\d\.\d$/.test(said.goal) && said.dots === 1);
     await snap(page, 'gt-quali');
     /* and on a phone on its side: an empty line in the card had pushed the
-     * last of it under the running order, and a word lay on its note */
+     * last of it under the running order, and a word lay on its note. The word
+     * leans three degrees across the whole window, so its box is not where it
+     * is: what counts is its foot over the note */
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     await sleep(500);
-    const low = await ev(`${GR} const at = (e) => e.getBoundingClientRect(); const H = r.hud; const skip = [...document.querySelectorAll('.surf-learn button')].find((e) => e.textContent === 'Skip'); if (skip) { skip.click(); } H.say('Pole position!', 900, 'good'); H.tell('1:54.317. You start 1st', 900); await new Promise((k) => setTimeout(k, 200)); const call = document.querySelector('.gt-call'); const out = { under: Math.round(at(H.tower).top - at(H.timeC).bottom), note: Math.round(Math.max(at(H.note).top - at(call).bottom, at(call).top - at(H.note).bottom)), said: H.timeC.textContent, shown: !H.note.hidden }; return out;`);
+    const low = await ev(`${GR} const at = (e) => e.getBoundingClientRect(); const H = r.hud; const skip = [...document.querySelectorAll('.surf-learn button')].find((e) => e.textContent === 'Skip'); if (skip) { skip.click(); } H.say('Pole position!', 1500, 'good'); H.tell('1:54.317. You start 1st', 1500); await new Promise((k) => setTimeout(k, 500)); const call = document.querySelector('.gt-call'); const out = { under: Math.round(at(H.tower).top - at(H.timeC).bottom), note: Math.round(at(H.note).top - (at(call).top + at(call).bottom + call.offsetHeight + at(H.note).width * 0.052) / 2), said: H.timeC.textContent, shown: !H.note.hidden }; return out;`);
     await snap(page, 'gt-quali-low');
     check('on a phone on its side every line of the card is above the running order, and a word is clear of its note', low.said && low.shown && low.under >= 0 && low.note >= 0, JSON.stringify(low));
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
@@ -6040,6 +6104,27 @@ async function sceneGtQuali() {
     await ev(`${GR} r.restart(); return 1;`);
     const second = await ev(slots);
     check('from the place it won, and again from there', JSON.stringify(first) === JSON.stringify(board) && JSON.stringify(second) === JSON.stringify(board), JSON.stringify([board, first, second]));
+    /* already moving, two by two: nobody's hands do anything before GO, and
+     * the car is theirs from there, in their own gears */
+    await ev(`${GR} r.garage(); r.prefs.grid = 0; r.prefs.manual = true; r.sheet.draw(); return 1;`);
+    const start = await ev(`${GR} const i = r.rowsOf().findIndex((q) => q.name === 'Start'); r.sheet.turn(i, 1); return r.rowsOf()[i].value;`);
+    const roll = await ev(`${GR} const f = r.frame.bind(r); r.frame = () => {}; r.drive(false); r.lesson = null; const go = (n, I) => { for (let i = 0; i < n; i += 1) { r.race.step(1 / 60, I); } }; const I = { throttle: 0, brake: 1, steer: 1, hand: 1, clutch: 1, shift: 0 };
+      const from = r.player.speed; go(150, I); r.hud.lamp(3); r.hud.tell('The car is yours at GO!', 5000); await new Promise((k) => setTimeout(k, 200)); const at = (e) => e.getBoundingClientRect(); const clear = at(r.hud.note).top - at(document.querySelector('.gt-lights')).bottom; const mid = [r.player.speed, Math.abs(r.player.d - r.player.col)];
+      while (r.race.phase === 'grid') { go(1, I); } const gear = r.player.model.gear; const auto = r.player.model.auto; const v = r.player.speed; go(60, { ...I, steer: 0, hand: 0, clutch: 0 }); const out = { from, mid, clear, auto, gear, v, braked: r.player.speed }; r.panels(''); out.green = r.dh.panels.now.filter((q) => q === 'green').length === r.dh.panels.list.length && r.dh.panels.list.length > 4; delete r.frame; return out;`);
+    check('a rolling start is two rows at one pace, and the car is the driver\'s at GO', start === 'Rolling' && roll.from > 22 && Math.abs(roll.mid[0] - 23) < 1 && roll.mid[1] < 0.3 && Math.abs(roll.v - 23) < 1 && roll.braked < 16 && !roll.auto && roll.gear > 0, JSON.stringify(roll));
+    check('and what is said then is not behind the lights', roll.clear >= 0);
+    await ev(`${GR} r.garage(); r.prefs.manual = false; r.prefs.rolls = 0; return 1;`);
+    check('the light panels are green at the off, and dark when the race is left', roll.green && await ev(`${GR} return r.dh.panels.now.every((q) => q === 'off');`));
+    /* the lead of a pad pulled out in the middle of a race: it waits, and says
+     * who drives now. A frame without it, which browsers do, is nothing */
+    await ev(`${GR} r.drive(false); r.lesson = null; window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; navigator.getGamepads = () => [window.__pad, null, null, null]; await new Promise((k) => setTimeout(k, 300)); Object.assign(window.__pad.buttons[7], { pressed: true, value: 1 }); return 1;`);
+    check('a pad is taken up in the race', await until(`${GR} return r.hands.who === 'pad' && r.rig.had === 'pad';`, 15000), JSON.stringify(await ev(`${GR} return [r.state, r.hands.who, r.rig.had, r.rig.pad.on, r.rig.pad.moved, r.rig.cfg.use, window.__ui.screen, r.race && r.race.phase, Boolean(r.home)];`)));
+    const blink = await ev(`const { Rig } = await import('/src/input/rig.js'); const g = { had: 'pad', without: 0, pad: { on: false }, stick: { on: false } }; const go = (on, who, dt) => { g.pad.on = on; return Rig.prototype.gone.call(g, who, null, dt); }; const one = [go(false, 'keys', 0.1), go(true, 'keys', 0.1), go(true, 'pad', 0.1)]; const put = [go(true, 'keys', 0.1), go(false, 'keys', 9)]; go(true, 'pad', 0.1); const out = [go(false, 'keys', 0.3), go(false, 'keys', 0.3), go(false, 'keys', 9)]; return [one, put, out].map((q) => q.map(Number).join('')).join(' ');`);
+    check('one out for a moment or put down is not one pulled out, and that is told once', blink === '000 00 010', blink);
+    await ev('navigator.getGamepads = () => [null, null, null, null]; return 1;');
+    check('pulled out, the race waits', await until("return window.__ui.screen === 'paused';", 15000));
+    await ev("window.__ui.act('resume'); return 1;");
+    check('and says who drives when it goes on', await until("const n = document.querySelector('.gt-note'); return Boolean(n && !n.hidden && /unplugged/i.test(n.textContent)) && window.__ui.screen === 'flight';", 15000));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -6900,6 +6985,13 @@ async function sceneTracks() {
         look(); });`));
       check('from the press to the next page none of the maps screen is drawn', seen.next && seen.looked > 0 && seen.shown.length === 0, JSON.stringify(seen));
       check('and the hiding lets go by itself', await until("return !document.documentElement.classList.contains('is-gamepassing');", 8000));
+      /* and back: looked at before every paint, for the Mini games page
+       * drawn with no track page on it */
+      await ev("window.__bare = 0; window.__back = 0; const look = () => { const tp = document.querySelector('.tp-page'); if (window.__ui.screen === 'title' && !tp) window.__bare += 1; if (window.__ui.screen === 'title' && tp) window.__back = 1; else requestAnimationFrame(look); }; requestAnimationFrame(look); return 1;");
+      await page.tap('Escape');
+      const back = await until('return window.__back === 1;', 20000);
+      const bare = await ev('return window.__bare;');
+      check('Back from it is the track page, with no frame of Mini games on its own first', back && bare === 0, `${back} ${bare}`);
     } finally {
       await page.close();
     }

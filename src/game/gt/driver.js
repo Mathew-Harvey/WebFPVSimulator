@@ -117,6 +117,11 @@ const GAP_FIRST = 0.12;
 const WARY = 0.03;
 /* How far into a race, metres, before they get on with it. */
 const SETTLED = 3000;
+/* Of what somebody comes up on it by, on the brakes and too late, how much a
+ * driver lets off for them. */
+const GIVEN = 0.5;
+/* and how much more of the tyres it goes round a bend on than it was going to */
+const EASED = 1.25;
 /* How far behind a car beside it, metres, is far enough to be the one that
  * gives the bend up: going round the outside of it, and on the inside, where
  * it takes most of two car lengths because the other one can see it there. */
@@ -402,6 +407,7 @@ export class Driver {
     this.passSide = 0;
     this.rest = 0;
     this.spare = 0;
+    this.near = 0;
     this.downT = 0;
     this.upT = 0;
     /* the bend it has made its one move for, and the one it is letting the one
@@ -882,6 +888,14 @@ export class Driver {
     const bend = Math.abs(R.k[(i + 5) % R.n]);
     let want = 0;
 
+    /* THE MIRROR, on the brakes: somebody who is not going to stop in time
+     * is let have a little of the room there is, as anybody would. (To the
+     * side as well was tried, and it was hit as often.) */
+    this.near = 0;
+    if (behind && behind.player && gapB < 16 && Math.abs(behind.d - me.d) < 2.2) {
+      const by = behind.speed - v;
+      this.near = by > 1.5 && gapB - 4.7 < by * 0.9 ? by : 0;
+    }
     /* nose to tail with it there is no turning out: it backs off first */
     this.boxed = Boolean(front && stopped(front) && front.speed < 1.5 && gapF < (this.back > 0 ? ROOM : 8) && Math.abs(front.d - me.d) < 2.3 + lying(front) && v < 2.5);
     this.shut = gapB < 6.2;
@@ -1116,7 +1130,7 @@ export class Driver {
      * can be shed by then. */
     if (Math.abs(this.off) > 0.5 || Math.abs(this.want) > 0.5 || beside || this.laneW > 0.5) {
       const s = this.spec;
-      const mu = s.gripF * 0.88 * this.edge;
+      const mu = s.gripF * 0.88 * (this.near > 0 ? Math.min(1, this.edge * EASED) : this.edge);
       const q = 4;
       const { grade } = racePath();
       for (let m = 2; m < 12 + v * 0.75; m += 4) {
@@ -1290,6 +1304,11 @@ export class Driver {
       target = V[(go2 + n - Math.round((late * v * LATE) / R.step)) % n] * e;
     }
     target *= 1 - late * 0.004;
+    if (this.near > 0) {
+      /* never past what the bend holds, so this is only for whoever was not
+       * using all of it */
+      target = Math.max(target, Math.min(V[go2], target + this.near * GIVEN));
+    }
     target = Math.min(target, this.limit);
     if (R.dip) {
       /* round the outside of a trough, not in it, where the line is quick */

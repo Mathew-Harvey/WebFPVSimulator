@@ -63,7 +63,9 @@ import { boardArt, boardPartners } from '../../art/partnerboard.js';
 import { drawBarriers } from './barriers.js';
 import { liftOver, sightOf } from './sight.js';
 import { buildConfetti } from './confetti.js';
+import { buildPodium, podiumAt } from './podium.js';
 import { buildCrowd } from './crowd.js';
+import { buildRunner } from './runners.js';
 import { RidePast } from '../../game/ridesound.js';
 import { buildGrowth } from './growth.js';
 import { drawWindows } from './windows.js';
@@ -545,6 +547,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   if (crowd) {
     map.scene.add(crowd.group);
   }
+  /* and one of them may run along: not in the rain, under a cape */
+  const runner = crowd && !(real && course.spec.rain) ? buildRunner(crowd, course, ground, C.parts, low) : null;
+  if (runner) {
+    map.scene.add(runner.group);
+  }
 
   /* WHAT GROWS, near the camera; nothing through a wall or a prop */
   const boards = real ? [] : rampsOf(course);
@@ -606,6 +613,14 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     }
     shell.camera.getWorldDirection(ahead);
     growth.frame(shell.camera.position, now, ahead);
+    if (runner) {
+      /* a rider who stands at the gate or on the set up page: who could run
+       * beside them, and how that is drawn, a millisecond a frame */
+      if (self.on && self.vx * self.vx + self.vz * self.vz < 0.01) {
+        runner.look(1);
+      }
+      runner.frame(self.on ? riders.bikes[riders.playerBike] : null, now);
+    }
     if (crowd) {
       crowd.frame(shell.camera.position, riders.bikes, now, ahead);
     }
@@ -632,6 +647,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       skin.dispose();
     }
     vinyl.dispose();
+    map.downhill.podium(null);
     light.dispose();
     if (first) {
       first.dispose();
@@ -651,6 +667,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     }
     if (real) {
       real.dispose();
+    }
+    if (runner) {
+      runner.dispose();
     }
     if (crowd) {
       crowd.dispose();
@@ -771,7 +790,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       }
     },
     sweep: riders.guestSweep,
-    id, course, ground, riders: R, bikes: riders, time, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(heads), heads, banners: (I.barriers || []).map((q) => q.pts), people: crowd ? crowd.list : [], clear,
+    id, course, ground, riders: R, bikes: riders, time, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(heads), heads, runner, banners: (I.barriers || []).map((q) => q.pts), people: crowd ? crowd.list : [], clear,
   };
   map.downhill.past = new RidePast(map.downhill);
   map.attract = {
@@ -784,6 +803,24 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   }
   light.wear(riders.group, 0.9, 0, 0.9);
   riders.lit(light.uniforms);
+  riders.wearWith((mesh) => light.wear(mesh, 0.9, 0, 0.9));
+  /* THE STEPS, made when they are first wanted and shown for as long as they
+   * are; and paper off the arch, by the hill's own clock */
+  let podium = null;
+  map.downhill.podiumAt = (s) => podiumAt(course, ground, s);
+  map.downhill.podium = (at) => {
+    if (podium && (!at || podium.for !== at)) {
+      podium.dispose();
+      podium = null;
+    }
+    if (at && !podium) {
+      podium = buildPodium(at);
+      podium.for = at;
+      light.wear(podium.mesh, 0.5);
+      map.scene.add(podium.mesh);
+    }
+  };
+  map.downhill.paper = () => confetti.fire(performance.now() - time.behind);
   if (crowd) {
     light.wear(crowd.group, 0.6, 0, 0.9);
   }

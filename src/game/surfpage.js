@@ -20,7 +20,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { tr } from '../i18n/i18n.js';
+import { tr, trf } from '../i18n/i18n.js';
 import { DOING } from '../maps/surf/takes.js';
 import { openPage } from '../ui/runpage.js';
 
@@ -120,7 +120,7 @@ export function heatPage(G, back) {
   const end = looks[2];
   const words = {
     place: tr(G.course.name),
-    call: r.tube > 0.6 ? `${tr('Barrel')} ${r.tube.toFixed(1)} s` : `${Math.round(r.top * 3.6)} km/h`,
+    call: r.tube > 0.6 ? `${tr('Barrel')} ${trf('{0} s', r.tube.toFixed(1))}` : trf('{0} km/h', Math.round(r.top * 3.6)),
     big: r.total.toFixed(1),
     badge: r.place ? `P${r.place}` : '',
     line: [r.size, G.modeName(r.mode)].concat(G.bestMove() || []).map(tr).join(' \u00b7 '),

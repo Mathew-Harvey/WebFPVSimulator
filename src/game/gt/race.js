@@ -64,6 +64,14 @@ const OUT_MOST = 1.6;
 const WHERE = { d: 0, nx: 0, nz: 0, top: 0 };
 export const SIZE = { long: 4.62, wide: 1.98 };
 export const GRID_GAP = 8.4;
+/* A ROLLING START: the pace of the two rows, m/s, how far from the line the
+ * first of them begins, metres, and the seconds to GO, when it is not quite
+ * there. Every circuit is straight for as far back as the last of twelve. */
+export const ROLL = 23;
+const ROLL_FROM = 128;
+/* How much of the road after a light panel it speaks for, metres. */
+const PAST = 330;
+const ROLL_GO = 5.2;
 /*
  * HOW QUICK THE OTHERS ARE, in nine steps, each as many parts in a hundred
  * quicker than the last as every other. What a step is measured in is a lap,
@@ -330,7 +338,13 @@ export class Race {
     this.phase = this.practice ? 'race' : 'grid';
     this.goAt = 5 + 0.4 + this.rand() * 1.4;
     this.litAt = 0;
-    if (o.goIn !== undefined) {
+    /* two by two and already moving, or stood on the grid */
+    this.rolls = Boolean(o.rolling) && !this.practice;
+    if (this.rolls) {
+      this.goAt = ROLL_GO;
+      this.litAt = ROLL_GO - 5.6;
+    }
+    if (o.goIn !== undefined && !this.rolls) {
       this.goAt = o.goIn;
       this.litAt = o.goIn - 5.6;
     }
@@ -466,7 +480,7 @@ export class Race {
        * engine from the next, and everything read off twelve sorts of car
        * is slow and made anew) */
       id: '', name: '', spec: null, slot: 0, bot: null, player: false, guest: false, livery: 0, k: undefined, late: false,
-      tyres: null, wear: null, ground: null, stand: null, heatT: 0, still: 0, start: 0, finLap: 0, revs: 0, knockT: -9, inTow: false, isOff: false,
+      tyres: null, wear: null, ground: null, stand: null, col: 0, byHand: false, heatT: 0, still: 0, start: 0, finLap: 0, revs: 0, knockT: -9, inTow: false, isOff: false,
       offPlace: 0, offSpeed: 0, moved: false, seenBack: undefined, est: false, easy: false, stirred: -99,
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
@@ -486,7 +500,7 @@ export class Race {
    * racing line is. */
   gridAt(slot) {
     const R = this.R;
-    const s = R.startS - 6 - slot * GRID_GAP;
+    const s = R.startS - (this.rolls ? ROLL_FROM : 6) - slot * GRID_GAP;
     /* on a narrow road, each as far over as it goes */
     const w = Math.min(2.7, R.half[Math.floor((((s % R.length) + R.length) % R.length) / R.step) % R.n] - 1.25);
     return { s, d: slot % 2 ? -w : w };
@@ -494,7 +508,8 @@ export class Race {
 
   toGrid(c) {
     const g = this.practice ? { s: this.R.startS - Math.min(160, this.L * 0.3), d: 0 } : this.gridAt(c.slot);
-    this.placeCar(c, g.s, g.d, this.practice ? circuit().rolling || 38 : 0);
+    this.placeCar(c, g.s, g.d, this.practice ? circuit().rolling || 38 : (this.rolls ? ROLL : 0));
+    c.col = g.d;
     if (c.bot) {
       c.bot.away = 60 + (c.slot % 4) * 25;
       c.bot.row = g.d;
@@ -575,6 +590,13 @@ export class Race {
         this.lights = 0;
         this.say('go');
         this.apart();
+        for (const c of this.cars) {
+          if (c.byHand) {
+            /* (their own gears again, in the one it is in) */
+            c.byHand = false;
+            c.model.auto = false;
+          }
+        }
       }
     } else {
       this.clock = this.practice ? this.t : this.t - this.goAt;
@@ -605,14 +627,20 @@ export class Race {
         }
         /* nobody has the same hands: a moment after the lights */
         const late = 0.16 + (1 - c.bot.who.start) * 0.32;
-        c.bot.drive(h, held || (!this.practice && this.clock < late));
+        if (held && this.rolls) {
+          this.inRow(c, h);
+        } else {
+          c.bot.drive(h, held || (!this.practice && !this.rolls && this.clock < late));
+        }
         if (c.bot.rescue) {
           c.bot.rescue = false;
           this.bringBack(c);
         }
       } else if (c.model) {
         c.model.tow = this.towFor(c);
-        if (held) {
+        if (held && this.rolls) {
+          this.inRow(c, h);
+        } else if (held) {
           this.holdGrid(c, input, h);
         } else {
           const { aids } = c.model;
@@ -633,7 +661,7 @@ export class Race {
           }
         }
       }
-      if (held && c.model) {
+      if (held && c.model && !this.rolls) {
         this.stand(c);
       }
       if (c.model) {
@@ -733,6 +761,34 @@ export class Race {
     m.vx = 0;
     m.vz = 0;
     m.yawRate = 0;
+  }
+
+  /* Up to a rolling start, everybody in their own of two columns and at the one
+   * pace, the player as well: whoever drove that by hand would be into the one
+   * in front, or late, before there was a race. The car is theirs at GO. */
+  inRow(c, h) {
+    const { R } = this;
+    const m = c.model;
+    const In = this.rowed || (this.rowed = {
+      throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+    });
+    if (!m.auto) {
+      m.auto = true;
+      c.byHand = true;
+    }
+    const j = (c.at.i + Math.round(16 / R.step)) % R.n;
+    const x = R.x[j] - R.hz[j] * c.col - m.x;
+    const z = R.z[j] + R.hx[j] * c.col - m.z;
+    /* (small angles, and this file has no trigonometry) */
+    In.steer = Math.max(-0.5, Math.min(0.5, (3 * (z * m.hx - x * m.hz)) / Math.max(4, x * m.hx + z * m.hz)));
+    In.throttle = Math.max(0, Math.min(0.8, 0.12 + (ROLL - m.speed) * 0.4));
+    In.brake = m.speed > ROLL + 1 ? 0.2 : 0;
+    m.step(h * 0.5, In);
+    m.step(h * 0.5, In);
+    if (c.bot) {
+      c.bot.off = c.d - R.lineD[c.at.i];
+      c.bot.want = c.bot.off;
+    }
   }
 
   /* On the grid the brake is held for the player: what the right foot does
@@ -1360,6 +1416,58 @@ export class Race {
     return !this.practice && this.cars.every((c) => c.done || !c.on || c.late);
   }
 
+  /* Whether a car is what a yellow flag is for: stopped, for a second and
+   * more, or facing the wrong way, on the road or beside it. */
+  stands(o) {
+    const { R } = this;
+    const e = o.at.i;
+    if (o.speed >= 7) {
+      o.slowAt = null;
+    } else if (o.slowAt === null || o.slowAt > this.clock) {
+      o.slowAt = this.clock;
+    }
+    const along = o.hx * R.hx[e] + o.hz * R.hz[e];
+    return (along < 0.2 || (o.slowAt !== null && this.clock - o.slowAt > 1.2)) && Math.abs(o.d) < R.half[e] + 2.5;
+  }
+
+  /*
+   * THE LIGHT PANELS by the road (src/maps/gtring/panels.js): what the one at
+   * `s` shows. Yellow for a car standing anywhere in the PAST metres after it,
+   * blue for whoever is at the wheel and has to let somebody by, green at the
+   * off and for a while when a yellow is over. `lit` is when it was last
+   * yellow, and is kept by whoever asks. Asked ten times a second.
+   */
+  panelFor(s, troubles, flag, lit) {
+    const { L } = this;
+    for (const at of troubles) {
+      const g = wrap(at - s, L);
+      if (g > -8 && g < PAST) {
+        return this.clock % 0.8 < 0.45 ? 'yellow' : 'off';
+      }
+    }
+    if (this.clock < 3.5 || (lit !== null && this.clock - lit < 4)) {
+      return 'green';
+    }
+    if (flag === 'blue') {
+      const g = wrap(s - this.player.s, L);
+      return g > -10 && g < 240 && this.clock % 0.8 < 0.45 ? 'blue' : 'off';
+    }
+    return 'off';
+  }
+
+  /* and where they are standing now, metres round the lap */
+  troubles(out) {
+    out.length = 0;
+    if (this.phase === 'race' && !this.practice && this.clock > 8) {
+      for (const o of this.cars) {
+        if (o.on && !o.late && !o.done && !(o.free > 0) && this.stands(o)) {
+          out.push(o.s);
+        }
+      }
+    }
+    return out;
+  }
+
   /*
    * THE FLAGS, for whoever is at the wheel: 'blue' when somebody a lap ahead
    * is close behind and wants by, 'yellow' when a car is stopped or facing the
@@ -1371,7 +1479,7 @@ export class Race {
     if (this.practice || this.phase !== 'race' || c.done || !(this.clock > 8)) {
       return '';
     }
-    const { R, L } = this;
+    const { L } = this;
     let blue = false;
     for (let i = 0; i < this.cars.length; i += 1) {
       const o = this.cars[i];
@@ -1380,14 +1488,7 @@ export class Race {
       }
       const g = wrap(o.s - c.s, L);
       if (g > 4 && g < 60 + c.speed * 3) {
-        const e = o.at.i;
-        const along = o.hx * R.hx[e] + o.hz * R.hz[e];
-        if (o.speed >= 7) {
-          o.slowAt = null;
-        } else if (o.slowAt === null || o.slowAt > this.clock) {
-          o.slowAt = this.clock;
-        }
-        if ((along < 0.2 || (o.slowAt !== null && this.clock - o.slowAt > 1.2)) && Math.abs(o.d) < R.half[e] + 2.5) {
+        if (this.stands(o)) {
           return 'yellow';
         }
       } else if (g < 0 && g > -55 && o.dist - c.dist > L * 0.5 && o.speed > c.speed - 6) {

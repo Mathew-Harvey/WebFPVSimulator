@@ -122,6 +122,8 @@ const RIVALS = [3, 5, 7, 9, 11];
  * of the circuit would have put you, or last. */
 const GRIDS = ['In the pack', 'By your best lap', 'At the back', 'A lap to qualify'];
 const QUALIFY = 3;
+/* And how it gets away: from the lights, or already moving, two by two. */
+const STARTS = ['Standing', 'Rolling'];
 /* What is left of a rival's temper when it is spoken of: not over the knock. */
 const SORE_READ = 57;
 /* What sets the car while it is driven (src/input/rig.js has the buttons). */
@@ -215,6 +217,7 @@ function readPrefs(id) {
     level: step(p.level, LEVELS_WERE, LEVELS.length),
     help: step(p.help, HELP_WERE, HELP.length),
     grid: int(p.grid, GRIDS.length, 0),
+    rolls: int(p.rolls, STARTS.length, 0),
     next: old ? -1 : int(p.next, LEVELS.length, -1),
     /* the rivals go with the driver: whoever the last race says, unless one of
      * the nine is picked by hand */
@@ -661,6 +664,13 @@ export class GtGame {
         small: this.gridSaid(),
         turn: (d) => {
           p.grid = turn(GRIDS, p.grid, d);
+        },
+      }, {
+        name: 'Start',
+        value: STARTS[p.rolls],
+        small: p.rolls ? 'Two by two, already moving. The car is yours at GO!' : '',
+        turn: (d) => {
+          p.rolls = turn(STARTS, p.rolls, d);
         },
       });
     }
@@ -1317,7 +1327,37 @@ export class GtGame {
   /* The race                                                          */
   /* ---------------------------------------------------------------- */
 
+  /* The light panels by the road, ten times a second: what they are for is
+   * the race's to say, and a colour is sent only when one of them changes. */
+  panels(flag) {
+    const P = this.dh.panels;
+    if (!P) {
+      return;
+    }
+    const R = this.race;
+    if (this.litFor !== R) {
+      this.litFor = R;
+      this.lit = P.list.map(() => null);
+      this.stood = [];
+    }
+    if (R.practice || R.phase !== 'race') {
+      P.rest();
+      return;
+    }
+    R.troubles(this.stood);
+    P.list.forEach((p, k) => {
+      const what = R.panelFor(p.s, this.stood, flag, this.lit[k]);
+      if (what === 'yellow') {
+        this.lit[k] = R.clock;
+      }
+      P.show(k, what);
+    });
+  }
+
   leaveRace() {
+    if (this.dh.panels) {
+      this.dh.panels.rest();
+    }
     this.unwatch(true);
     this.dropCard();
     this.shut();
@@ -1420,6 +1460,7 @@ export class GtGame {
       practice,
       wear: p.help === MANUAL,
       match: p.match && !room && !cup,
+      rolling: p.rolls === 1 && !practice && !room && !this.here,
       known: room || practice ? null : this.known.by,
       seed: cup ? seed + (cup.at + 1) * 1009 : seed,
       bots: field.length,
@@ -1545,6 +1586,8 @@ export class GtGame {
       H.named(this.opening ? this.R.name : '', this.opening ? [this.cup ? `Cup, race ${this.cup.at + 1} of ${CUP_RACES}` : '', this.stakes, ...this.raced()].filter(Boolean) : []);
       if (this.stakes && !this.opening) {
         H.tell(this.stakes, 6000);
+      } else if (this.race.rolls) {
+        H.tell('The car is yours at GO!', 5000);
       }
       /* a first drive has the lesson and not these */
       const told = this.lesson && !room;
@@ -1841,6 +1884,20 @@ export class GtGame {
         this.does('Space');
       }
       this.handed = I.hand > 0.5;
+      /* the lead came out: the race waits, as it does for Esc, and in a room,
+       * which waits for nobody, it is only said */
+      if (this.unplugged && H) {
+        this.unplugged = false;
+        if (this.hands.who === 'keys' && !this.home) {
+          H.tell('Controller unplugged. The keys drive now', 5000);
+        }
+      }
+      if (this.hands.gone && !this.home) {
+        this.unplugged = true;
+        if (!(this.env.seat && this.env.seat())) {
+          this.act('pause');
+        }
+      }
       if (this.hands.who !== this.lastWho) {
         this.lastWho = this.hands.who;
         if (this.tipMs > 0 && H) {
@@ -3296,7 +3353,7 @@ export class GtGame {
       b.pose[P.smokeL] = smoking(W[2]);
       b.pose[P.smokeR] = smoking(W[3]);
       b.pose[P.smokeF] = Math.max(smoking(W[0]), smoking(W[1]));
-      if (R.phase === 'grid') {
+      if (R.phase === 'grid' && !R.rolls) {
         b.pose[P.brake] = 1;
       }
       b.name = c.name;
@@ -4190,6 +4247,9 @@ export class GtGame {
     this.knocks.mend();
     const pass = this.finestPass();
     const from = pass ? pass.at - PASS_FROM : 0;
+    if (this.dh.panels) {
+      this.dh.panels.rest();
+    }
     this.reel = {
       t: pass && from > 0 ? from : 0, i: 0, rate: pass && from > 0 ? PASS_RATE : 1, view: 0, lap: 0, last: 0, hint: 0, pass: from > 0 ? pass : null,
     };
@@ -4649,6 +4709,7 @@ export class GtGame {
       this.wavedAt = wave ? now : this.wavedAt;
       H.wave(wave);
     }
+    this.panels(wave);
     /* and where that was, once the word has been read */
     if (this.toSay && this.flagAt && this.t > this.flagAt + 1.5 && !this.claim) {
       this.toSay = false;

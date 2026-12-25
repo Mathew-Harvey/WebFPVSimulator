@@ -147,7 +147,7 @@ function brolly(P, ha, lite) {
 }
 
 /* One person, feet at the origin, facing +x, 1.72 m tall. */
-function person(pose, lite, low = false) {
+export function person(pose, lite, low = false) {
   const P = new Parts();
   if (lite) {
     /* the same person in a few hundred triangles, for further off and for
@@ -165,6 +165,15 @@ function person(pose, lite, low = false) {
    * over a pair of boots */
   for (const s of [-1, 1]) {
     const z = s * 0.105;
+    if (pose.legs) {
+      /* in the middle of a stride (./runners.js) */
+      const { knee: [kx, ky], foot: [fx, fy], toe } = pose.legs[s < 0 ? 0 : 1];
+      const [cx, cy] = [Math.cos(toe), Math.sin(toe)];
+      const on = (x, y) => [fx + x * cx - y * cy, fy + x * cy + y * cx, z];
+      P.tube(SHOE, [on(-0.07, -0.04), on(0.03, -0.035), on(0.155, -0.05)], [0.058, 0.06, 0.046], { ...o, along: 3, flat: 0.86 });
+      P.tube(PANTS, [[fx, fy, z], [(kx + fx) / 2 - 0.012, (ky + fy) / 2, z], [kx + 0.012, ky, z * 0.98], [kx / 2 + 0.012, (ky + 0.86) / 2, z * 0.84], [0, 0.86, z * 0.6]], [0.066, 0.064, 0.07, 0.084, 0.095], { ...o, along: 9 });
+      continue;
+    }
     P.tube(SHOE, [[-0.07, 0.05, z], [0.03, 0.055, z * 1.08], [0.155, 0.04, z * 1.2]], [0.058, 0.06, 0.046], { ...o, along: 3, flat: 0.86 });
     P.tube(PANTS, [[-0.012, 0.09, z * 1.03], [-0.02, 0.27, z * 1.02], [0.018, 0.47, z * 0.98], [0.012, 0.66, z * 0.86], [0, 0.84, z * 0.6]], [0.066, 0.062, 0.062, 0.078, 0.09], { ...o, along: 7 });
   }
@@ -610,6 +619,8 @@ vec3 dhScarf( float own, vec3 l ) {
   const POS = new THREE.Vector3();
   const SC = new THREE.Vector3();
   const near = [];
+  /* who is off along the tape (./runners.js), drawn by a mesh of their own */
+  let gone = null;
   const counts = new Array(meshes.length).fill(0);
   const looked = new THREE.Vector3();
   let last = -Infinity;
@@ -617,6 +628,13 @@ vec3 dhScarf( float own, vec3 l ) {
   return {
     group,
     list,
+    mat,
+    /* somebody is not where they stand, or everybody is again (null) */
+    away(p) {
+      gone = p;
+      last = -Infinity;
+    },
+    poseOf: (k) => geos[k],
     frame(eye, riders, now, ahead) {
       if (now - last < TICK_MS && now >= last && ahead.dot(looked) > 0.92) {
         return;
@@ -655,6 +673,9 @@ vec3 dhScarf( float own, vec3 l ) {
       }
       counts.fill(0);
       for (const p of near) {
+        if (p === gone) {
+          continue;
+        }
         let heat = 0.18;
         let hurt = null;
         let wow = 0;
@@ -707,6 +728,10 @@ vec3 dhScarf( float own, vec3 l ) {
           pose = p.pose > 1 ? p.pose : (beat > (p.h < 0.4 ? -0.6 : (p.h < 0.75 ? 0.35 : 2)) ? 1 : 3);
         } else if (heat <= 0.4 && (pose === 1 || (pose === 5 && !rain)) && p.h > 0.35) {
           pose = 0;
+        }
+        if (gone && pose === 3) {
+          /* their draw is made up for: nobody only claps meanwhile */
+          pose = 1;
         }
         if (hurt && p.turned > 0.3 && p.h < 0.62) {
           pose = AGHAST;

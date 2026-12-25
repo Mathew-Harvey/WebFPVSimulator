@@ -51,6 +51,8 @@ export const RIDERS = 2;
 export const WHO = [
   ['Kaito', 'dhOrange', 'dhNavy'], ['Rin', 'dhTeal', 'dhYellow'], ['Sora', 'dhRed', 'dhWhite'], ['Haru', 'dhLime', 'dhPurple'], ['Mei', 'dhWhite', 'dhRed'],
 ];
+/* and what is on their plates at a race day */
+export const NUMBERS = ['3', '8', '14', '5', '11'];
 /* From the lap clock's nought to the first rider dropping in, seconds: time
  * for whoever is filming to be off the deck and beside the gate. And how long
  * the hill is empty between one rider stopping and the next dropping in. */

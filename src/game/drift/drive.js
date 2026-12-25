@@ -49,6 +49,7 @@ import {
   DriftBot, LEVELS, SKILLS, levelKey, levelOf, planOf,
 } from './bot.js';
 import { Mirror } from './mirror.js';
+import { Meet, helmet } from './meet.js';
 import { Rivalry } from './rivalry.js';
 import { MANNERS, Wits, mannered } from './wits.js';
 import { Banter } from './banter.js';
@@ -89,7 +90,7 @@ import {
 } from '../../input/rig.js';
 import { closePadRow, padRowKey } from '../../ui/padkeys.js';
 import { LOCKED_GO, locked, offer, tracksOf } from '../../share/steamlock.js';
-import { FREE, listsOf } from '../../maps/tracks.js';
+import { FREE, TRACKS, listsOf } from '../../maps/tracks.js';
 import {
   DRIFT_MOVES, DRIFT_OWN_MOVES, LessonCard, capOf, carButtons, handsNow, kindName, lessonFor, lessonPrefs, teachAgain,
 } from '../lesson.js';
@@ -217,6 +218,9 @@ const BOARDS = Object.fromEntries(listsOf('drift').map((l) => [l.id === 'built' 
 /* The list of a track, whichever of its stretches is picked, or none. */
 const listFor = (id) => listsOf('drift').find((l) => l.track === String(id).split(':')[0]) || null;
 
+/* the tracks that have been looked at from above since the page was opened */
+const toured = new Set();
+
 /* what each car is like, in a line */
 const SAID = {
   r32: 'Long, square, one big turbo. It lets go slowly.',
@@ -298,7 +302,7 @@ const write = (k, v) => {
 function spoken(manner, k) {
   const row = make('div', 'dr-said');
   row.append(make('q', '', manner.end[k]));
-  row.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 58 54" aria-hidden="true"><g stroke="#1d1a2b" stroke-width="4" stroke-linejoin="round"><path d="M55 30C55 12 43 3 29 3 13 3 4 14 4 28v13c0 5 3 8 8 9l26 1c9 0 17-9 17-21z" fill="${manner.hat}"/><path d="M3 24c10-4 24-4 33-1l2 12c-11 3-23 3-33 0z" fill="#2b2640"/></g><path d="M26 5c8 4 13 10 15 18l12 2C51 14 43 6 33 5z" fill="#fff6e0"/><path d="M9 27l8-2-3 8-6-1z" fill="#8fd8ff"/></svg>`);
+  row.insertAdjacentHTML('beforeend', helmet(manner.hat));
   return row;
 }
 
@@ -514,6 +518,7 @@ export class Drive {
       document.body.classList.add('is-driving');
     }
     this.hud = root ? new DriveHud(root) : null;
+    this.meet = this.hud ? new Meet(this.hud.box, (a, b) => dh.clear(a, b), this.floor) : null;
     if (this.hud) {
       this.hud.assists = new AssistChip(this.hud.box, (d) => this.assist(d));
       this.hud.play.push(this.hud.assists.box);
@@ -947,6 +952,9 @@ export class Drive {
 
   toGarage() {
     this.take.close();
+    if (this.meet) {
+      this.meet.stop();
+    }
     this.dropCard();
     this.state = 'garage';
     this.recall();
@@ -1023,7 +1031,7 @@ export class Drive {
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
-      go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.begin() },
+      go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.press() },
       more: [
         ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
         ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film it', act: () => this.env.onFilm() }] : []),
@@ -1555,6 +1563,40 @@ export class Drive {
     this.grid(together);
   }
 
+  /* The big button of a page: the same, and whoever has not been met yet is met
+   * first (./meet.js). */
+  press() {
+    this.begin();
+    if (!this.hud || this.state !== 'wait' || this.friends()) {
+      return;
+    }
+    if (this.mode !== 'battle') {
+      const { view } = this.dh;
+      const T = TRACKS.drift.find((t) => t.map === this.dh.id);
+      if (view && T && !toured.has(T.id)) {
+        toured.add(T.id);
+        this.meet.track(view, this.hud.picture(), {
+          kicker: T.level, name: T.name, says: T.line, tally: T.facts.map((f) => tr(f)).join(', '),
+        });
+      }
+      return;
+    }
+    if (this.met === this.skill) {
+      return;
+    }
+    this.met = this.skill;
+    const { won, lost } = this.rivalry.of(this.skill);
+    const spec = DRIFT_CARS[this.prefs.car];
+    this.meet.rival({
+      hat: MANNERS[this.manner].hat,
+      name: SKILLS[this.skill].name,
+      says: this.greeting,
+      tally: won + lost ? trf('You {0}, them {1}', won, lost) : '',
+    }, { name: spec.name, says: SAID[this.prefs.car] });
+    /* said once, and not again in the corner */
+    this.greeting = '';
+  }
+
   /* Under the score: what there is to beat, or what this is. */
   underLine() {
     if (this.mode === 'run') {
@@ -1645,6 +1687,9 @@ export class Drive {
   /* Onto the line, for whichever run it is. `together` when a whole room is. */
   grid(together = false) {
     this.take.close();
+    if (this.meet) {
+      this.meet.stop();
+    }
     const kit = kitOf(this.prefs.car, this.prefs.livery);
     if (kit !== this.toldKit || this.prefs.smoke !== this.toldSmoke) {
       this.toldKit = kit;
@@ -2271,8 +2316,8 @@ export class Drive {
             this.prefs.skill += 1;
             write(PREFS, this.prefs);
           }
-          this.begin();
-        }] : [this.cupWon ? 'Another cup' : 'Drive again', () => this.begin()];
+          this.press();
+        }] : [this.cupWon ? 'Another cup' : 'Drive again', () => this.press()];
       }
       if (this.sound && last && !tie) {
         this.sound.event(won ? 'bank' : 'lose');
@@ -3235,6 +3280,19 @@ export class Drive {
   }
 
   counting(dt) {
+    if (this.meet && this.meet.on) {
+      const I = this.me.input;
+      const { who } = this.meet;
+      if (this.meet.frame(dt, Math.max(I.throttle, I.brake))) {
+        if (this.meet.who !== who) {
+          /* and the stands are yours */
+          this.cheer(true, 0.4);
+        }
+        this.countSaid = 9;
+        return;
+      }
+      this.cams.cut();
+    }
     let left = this.count;
     if (this.gateUntil) {
       left = this.gateUntil - performance.now();
@@ -3365,7 +3423,7 @@ export class Drive {
           T.hand = 1;
           T.clutch = 1;
           T.steer = 0;
-          if (this.count < 2300 && this.showy) {
+          if (this.meet && this.meet.on ? this.meet.who === 'them' && this.meet.ms > 500 : this.count < 2300 && this.showy) {
             T.throttle = 1;
             burns(T);
           }
@@ -3890,6 +3948,12 @@ export class Drive {
     if (this.peek) {
       this.inside(true, p, dt, this.me);
       this.cams.drive('seat', this.peekPose(p), 0.016);
+      return;
+    }
+    if (this.meet && this.meet.on) {
+      this.inside(false);
+      this.cams.shape = window.innerWidth / Math.max(1, window.innerHeight);
+      this.meet.lens(this.cams, p, near);
       return;
     }
     const round = this.state === 'out' && this.slow;

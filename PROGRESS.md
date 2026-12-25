@@ -86598,6 +86598,16 @@ Latency: none more. Proxies, counted at three places on each: Medium 679.0k and 
 604.8k and 605.3k, a tenth of one in a hundred, with the same draws; Low 171.9k and 172.0k, 207.6k and 207.6k, 137.9k and
 138.1k, the same draws. The shader is as it was. Not timed on a graphics card.
 
+## 2026-12-25 10:44Z, drift, Christmas round 22: whoever and wherever, met first
+
+What a player sees. A battle opens with the rival's car from low in front, tyres smoking, and a card across the foot of the page: their helmet, their name, what they have to say about the last time and how many each of you has won. Then your own car the same, with the stands behind you, then the lens is at your back and the count begins. The first run on a track opens on the place itself, from where its picture is taken: its name, its shape, how hard it is and a line about it. The gas or the brake ends any of it at once, a rival is met once and not at every go again, and a track once a visit.
+
+- `src/game/drift/meet.js`, new. The cars stand on the line already and the places have had a lens for their covers since they were built (`lens`, `src/maps/gtring/circuits.js`), so nothing is loaded and nothing is drawn that was not. No new words: all of them are the set up page's and the track page's, in nine languages already.
+- It hangs on the big button (`press`), not on `begin`: going back to the line, the second half, a room's round and the other checks begin as they did.
+- What the rival says is on the card, so it is not said again in the corner.
+- Latency: none in a run. It is over before the count or the gas, and the car is held till then as it was. By reading; no GPU here.
+- What went wrong. Held upright, the lens first stood in the door and then forty metres off. Names of two words ran out of the card. The Cup's own check drove with a stub that let go of nothing but the gas, so a check put before it left the hand brake on, and the rockets were blamed; the stub sets all of the pedals now, and asks for no less.
+
 ## 2026-12-25: no dead rows on the pause over a set up page
 
 - Paused on a set up page, "Start again" and "Set up" led back to the page already up, and on the surf "Start again" towed off a heat. Both rows are left out there; they are on the pause of a go as before.
@@ -86686,6 +86696,12 @@ leaderboard says "Wave", as its track page does.
 Checked: minigames-check achievements all passed, with two new phone checks
 that fail on the old code (247 to 1117 of 844). Not flown.
 Latency: none (two menu style rules).
+
+### 2026-12-25 10:57Z, release thread: the GT results on a phone, measured where they stop
+
+gttouch failed once in a crowd: the results hung 5 px off an 844 by 390 glass, 33 37 603 395, which is the sheet on its
+way in. Alone it lies at 15 5 621 385, on the glass. The check waits for the pop in to end before it measures. Latency:
+none, a check.
 
 ## 2026-12-25: GT results say how far off your best you were; two flags to a row
 

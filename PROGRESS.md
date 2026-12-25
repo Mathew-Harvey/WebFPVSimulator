@@ -87799,3 +87799,11 @@ once when the banner changes.
 The track page, the set up sheet and the results settle in as they come; the achievements page and the film's end card
 were simply there the next frame. They arrive the same way now (scale and fade only, none under reduced motion).
 Checks: minigames-check film and achievements all passed. Latency: none, menus.
+
+## 2026-12-25, the menus answer a mouse
+
+The title page's cards lift under a mouse and the set up sheet's buttons turn pink, and the track page and the picker's
+buttons did nothing at all. A track's card lifts with a pink edge, the page's and the picker's buttons lift a step, and
+the achievements tabs turn pink. Behind `(hover: hover)`, so a finger leaves nothing stuck lit.
+Checks: minigames-check tracks and achievements-car all passed; a mouse was switched on in headless Chrome to see the
+two on the track page move. Latency: none, CSS on menus.

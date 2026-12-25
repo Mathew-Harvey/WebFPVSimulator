@@ -8135,6 +8135,8 @@
         box-shadow: 4px 4px 0 var(--ink-line);
       }
       .qp-btn:focus-visible { outline: 3px solid var(--sakura); outline-offset: 2px; }
+      /* a mouse is told it is a button, as the title page's cards tell it */
+      @media (hover: hover) { .qp-btn:hover { transform: translate(-1px, -1px); filter: brightness(1.06); } }
       .qp-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink-line); }
       .qp-btn.qp-fly { padding: 13px 40px; font-size: 22px; background: var(--amber); }
       .qp-check { display: flex; align-items: center; gap: 8px; cursor: pointer; font: 700 13px/1.2 var(--ui-font); }

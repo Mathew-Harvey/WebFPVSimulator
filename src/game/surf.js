@@ -175,6 +175,10 @@ const PREF_KEY = 'webfpv.surf.v1';
 /* Between two spots: the heat was asked for on the page of the last one, so
  * it is not asked for again when the next is up. */
 let straight = false;
+/* A heat that was on when its map was taken down, for the same map built again
+ * a moment later: a graphics setting changed on the pause. Two good waves and
+ * the set up page in their place is what that was. */
+let kept = null;
 const BEST_KEY = 'webfpv.surf.best.v1';
 function readJson(key) {
   try {
@@ -596,7 +600,11 @@ export class Surf {
     this.newHeat();
     this.lens(0, true);
     /* a room's sea does not wait for anybody to read a page */
-    if (!this.shared && !straight) {
+    const was = kept;
+    kept = null;
+    if (env.again && was && was.key === this.heatKey()) {
+      this.carryOn(was);
+    } else if (!this.shared && !straight) {
       this.setUp();
     } else {
       this.opens();
@@ -966,6 +974,23 @@ export class Surf {
     this.nextWave(true);
   }
 
+  /* The heat that was on, on the map it was on, built again: the marks so far,
+   * whoever it is against, and the wave they were on from its start. */
+  heatKey() {
+    return [this.course.id, this.at.brk.size.id, this.mode, Boolean(this.shared)].join();
+  }
+
+  carryOn(was) {
+    Object.assign(this, was.heat);
+    this.wave = this.marks.length;
+    if (!this.shared) {
+      this.field.brk = this.at.brk;
+      this.rivals = this.field.all;
+      this.k = this.at.brk.set.length + this.wave;
+    }
+    this.nextWave(true);
+  }
+
   /*
    * WHO IS IN THE NEXT HEAT, and the first wave of each of them. Behind the set
    * up page it is worked out `ms` at a time, so nothing waits for it at the
@@ -1052,6 +1077,11 @@ export class Surf {
       this.rival = null;
       this.wear(this.prefs.kit);
       this.people.filmCut();
+    }
+    /* one that was left half way, for the set up page in a room or a setting, is
+     * surfed again from its start, and the film has it once */
+    if (this.take.some((q) => q.w === this.wave)) {
+      this.take = this.take.filter((q) => q.w !== this.wave);
     }
     this.model.on(B);
     this.model.reset(this.k, this.startAt);
@@ -4593,6 +4623,11 @@ export class Surf {
   }
 
   dispose() {
+    const { marks, notes, falls, got, steered, top, tubeS, take, field } = this;
+    kept = this.setup || this.edit || this.result || marks.length >= WAVES ? null : {
+      key: this.heatKey(),
+      heat: { marks, notes, falls, got, steered, top, tubeS, field, take },
+    };
     this.hands.dispose();
     if (this.screen) {
       this.screen.dispose();

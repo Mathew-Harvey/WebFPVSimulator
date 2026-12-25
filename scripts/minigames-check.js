@@ -4781,6 +4781,15 @@ async function sceneSurf() {
     await ev("const b = window.__pad.buttons[3]; b.pressed = false; b.value = 0; return 1;");
     await page.tap('KeyR');
     check('R is a fresh heat, with no page before it', await until(`${R} return ['tow', 'sit'].includes(r.state) && r.wave === 0 && r.hud.panel.hidden && !r.setup;`, 5000));
+    /* A SETTING CHANGED IN THE MIDDLE OF A HEAT. The map is built again for it,
+     * and two good waves were gone, with the set up page in their place. */
+    await ev(`${R} window.__was = r; r.marks = [6.1]; r.wave = 1; window.__who = r.field.all.map((q) => q.name).join(); window.__ui.act('pause'); window.__ui.show('paused'); const s = window.__ui.settings; s.graphicsAuto = false; s.graphics = s.graphics === 'low' ? 'medium' : 'low'; window.__ui.onSettings(s); return 1;`);
+    await until("const m = window.__map(); return m && m.ready && window.__ride() !== window.__was;", 90000);
+    await sleep(1000);
+    await ev("window.__ui.act('resume'); return 1;");
+    await until(`${R} return Boolean(r);`, 30000);
+    const after = await ev(`${R} return r ? [r.state, r.wave, r.marks.join(), r.field.all.map((q) => q.name).join() === window.__who, Boolean(r.setup), r.k - r.at.brk.set.length].join(' ') : 'nobody';`);
+    check('a graphics setting changed in a heat goes on with it: the same wave, marks and rivals', /^(tow|sit) 1 6.1 true false 1$/.test(after), after);
     await row('ride-stop');
     check('Film it is off the board', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
     /* what a quad can and cannot do out there */

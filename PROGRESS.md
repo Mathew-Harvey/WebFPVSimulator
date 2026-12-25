@@ -88376,3 +88376,28 @@ for the count, then leaving the last stride up one frame longer) still failed, b
 
 `rideloads` now rides Kaiserhang on Low as well. It failed there before this and passes with it, and so do Timber
 Hollow and Pic de l'Ours. Latency: no change in a run, and up to three loads fewer in the middle of one.
+
+## 2026-12-25, surf round eighteen: what happens round a heat, and not in it
+
+Faults only. Found and mended:
+
+- A graphics setting changed on the pause, in the middle of a heat, threw the heat away: the map is built again for it,
+  and the surfer was on the Set up page with no marks. `main.js` says so to the game that comes up (`env.again`, the same
+  flag that already kept the page away in the other games) and `surf.js` goes on with the heat it left: the marks, the
+  rivals with theirs, the film so far, and the wave they were on from its start. Any other way into the game drops it.
+- A wave with a single moment of film in it stopped the results from coming up: `planEdit` found no shot for it and threw.
+  It took a wave left half way to get one, which the Set up page in a room does. It gets a shot now, and a wave that is
+  surfed again from its start is in the film once and not twice.
+
+Looked at and nothing found: whole heats as sheets of pictures at all nine spots, three sizes, both cameras, hands from
+poor to good, on Low, Medium and High; another tab and back; a phone turned round on a wave; a lost and restored picture;
+a browser that refuses to save anything; no sounds, no pictures and no manga page from the server. In each the heat goes
+on, and nothing is thrown.
+
+Seen and left alone: from the surfer's own eyes the nose of the board is in the picture for 3 to 13 in a hundred of a
+ride. It was chosen (a drop was a picture of a lap, with the wave off the top of it), and it is a question of taste for
+the owner and not a fault.
+
+What went wrong: the odd film was found by a robot that ends a heat in a way no player does, and I nearly put it down to
+the robot. Two new checks (one in check:surf over 72 cut waves, 9 of which stopped it before; one in minigames-check).
+Latency: nothing in a frame; one look through the film so far at the start of a wave.

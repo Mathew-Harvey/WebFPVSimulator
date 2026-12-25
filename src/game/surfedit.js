@@ -258,6 +258,11 @@ export function planEdit(F, by = new Set(), land = () => false) {
       }
     }
 
+    if (!cuts.length) {
+      /* the one moment of a wave that was over as it began */
+      cuts.push([0, n - 1, DROPS[nth % DROPS.length], 99]);
+    }
+
     /* WHAT NOTHING HAPPENED IN IS LEFT OUT, but for a little of the best of
      * it: three waves shown whole were a minute and a half, two thirds of it
      * somebody standing on a board. */

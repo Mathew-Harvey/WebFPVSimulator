@@ -86363,3 +86363,10 @@ Checked: minigames-check gt, fit and menu all passed; lint:i18n; lint:preload; w
 - "Next on the list" and the lines around racing a lap off the track's list, with a pilot's name kept as typed, are in all nine languages (three patterns added).
 
 Checked: lint:i18n; lint:preload; the lines run through tr() in German and Japanese. Latency: none.
+
+## 2026-12-25: the four games read in Japanese for English left
+
+- Set up (every row turned), race, pause and results of all four games walked with the Steam collector. What is left in English is names (tracks, cars, riders, music) and the loading screen's jokes, which are puns and were never translated.
+- Added: drift's cup lines, the track length lines on a long drift track ("13 bends, 1.8 km", "3 laps, 1.2 km", gates counted on a player's map) and surf's "{0} passes you".
+
+Checked: lint:i18n; lint:preload; lines run through tr() in Japanese and German. Latency: none.

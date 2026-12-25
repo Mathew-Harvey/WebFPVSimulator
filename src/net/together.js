@@ -4190,7 +4190,7 @@ export function createTogether(shell) {
           h('div.stack', null,
             only ? h('p.help', { style: { color: 'var(--ink)', fontWeight: '700', margin: '0' }, text: 'How your rooms open. Pick a map after this and you are flying in one.' })
               : h('div.mapcard', null, h('div.pic', { style: { backgroundImage: entry.thumb ? `url("${entry.thumb}")` : '' } }),
-                h('div', { style: { flex: '1' } }, h('small', { text: 'Map' }), h('b', { text: entry.name }), h('small', { text: WAY_NAMES[entry.way] || '' }))),
+                h('div', { style: { flex: '1' } }, h('small', { text: entry.ground || 'Map' }), h('b', { text: entry.name }), entry.ground ? null : h('small', { text: WAY_NAMES[entry.way] || '' }))),
             h('div.field', null, h('label', { for: 'tg-rname', text: 'Room name' }), nameIn,
               bad.has('name') ? h('span.help.bad', { text: SETTINGS_FIELDS.name }) : h('span.help.spare', { text: madeUpRoom ? 'Leave it empty and the room takes your made up name.' : 'Leave it empty and the room is named after you.' })),
             /* Who can find it decides the size too: a streamer room is for a

@@ -1307,7 +1307,7 @@ async function sceneRide() {
     await page.tap('KeyG');
     const b1 = await who();
     await page.tap('KeyG');
-    check('and on the hill G is your own best run beside you or nobody', [b0, b1, await who()].join(', ') === 'false false Off, true true On, false false Off', [b0, b1, await who()].join(', '));
+    check('and on the hill G is your own best run beside you or nobody', [b0, b1, await who()].join(', ') === 'false false Nobody, true true Your best run, false false Nobody', [b0, b1, await who()].join(', '));
     check('the splits are against the next medal until there is none to win', await ev(`${R} return r.versus.length === r.marks.length && r.versus.every((v, i) => i === 0 || v > r.versus[i - 1]);`));
     await page.tap('KeyR');
     check('R is the top of the hill again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden && !r.sheet;`, 5000));
@@ -3901,6 +3901,34 @@ async function sceneDriveCircuit() {
       const kept = fx.litter; const { VENUES } = await import('/src/maps/gtring/venues.js'); fx.litter = { ...VENUES.drhoshi.litter, hues: [{ r: 1, g: 0.8, b: 0.9 }], always: false }; fx.clear(); fx.now = r.clock / 1000; const clean = go(); const alone = fx.until > fx.now; fx.smoke(c[3], c[4], c[5], 0, 0, 1); const was = [fx.until, fx.n]; const smoky = go(); const same = fx.until === was[0]; const apart = fx.n === was[1]; fx.clear(); fx.litter = kept;
       return JSON.stringify({ none: kept === null, clean, alone, smoky, same, apart });`));
     check('petals fall where there are trees for it, in the smoke\'s own draw and none of its room', air.none && air.clean === 0 && !air.alone && air.smoky > 0 && air.same && air.apart, JSON.stringify(air));
+    /* WHO YOU ARE UP AGAINST: met once, and no longer than it is watched */
+    const met = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const hands = r.readHands; let gas = 0; r.readHands = () => { r.me.input.throttle = gas; r.me.input.brake = 0; }; r.toGarage(); r.prefs.mode = 'battle'; r.prefs.skill = 1; r.met = null;
+      const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); return [r.meet.who, r.count]; };
+      const by = (p) => { const c = r.cams.cam; const f = ((c[0] - p[0]) * p[3] + (c[2] - p[2]) * p[4]); return [f, Math.hypot(c[0] - p[0], c[2] - p[2]), c[1] - r.floor(c[0], c[2])]; };
+      r.press(); const told = r.hud.box.querySelector('.dr-meet b').textContent; const first = go(1000); const lens1 = by(r.rivalPose); const second = go(1900); const lens2 = by(r.me.pose); const after = go(1500); const left = r.hud.box.querySelectorAll('.dr-meet').length;
+      r.press(); const again = r.meet.on; r.prefs.skill = 2; r.press(); const next = r.meet.on; go(600); gas = 1; const cut = go(66); const barred = [r.held, r.me.car.speed]; gas = 0; r.nextRound(); const half = r.meet.on;
+      r.met = null; r.press(); const on = r.meet.on; r.restart(); const back = [on, r.meet.on, r.hud.box.classList.contains('is-meet')];
+      r.readHands = hands; Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0 }); Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ told, first, second, after, left, again, next, cut, barred, half, back, lens1, lens2 });`));
+    check('a rival is met before the count, from in front, and then your own car, and nobody twice', met.told === 'Pro' && met.first.join() === 'them,3000' && met.second.join() === 'me,3000' && met.after[0] === '' && met.after[1] < 3000 && met.left === 0 && !met.again && met.next && !met.half && [met.lens1, met.lens2].every(([f, d, up]) => f > 2 && d < 8 && up > 0.3), JSON.stringify(met));
+    check('the gas ends it, and starts the count and not the car; so does going back to the line', met.cut[0] === '' && met.cut[1] > 2900 && met.barred[0] === true && met.barred[1] < 1 && met.back.join() === 'true,false,false', JSON.stringify([met.cut, met.barred, met.back]));
+    const seen = JSON.parse(await ev(`${R} const V = { eye: [10, 60, 10], at: [80, 20, 40] }; const was = r.prefs.mode; r.toGarage(); r.prefs.mode = 'run'; r.press(); const unknown = r.meet.on;
+      r.meet.track(V, r.hud.picture(), { kicker: 'Easy', name: 'Hoshizaka Drift Park', says: 'Start here.', tally: '540 m' }); const c = r.cams.cam; const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); return [...c]; };
+      const one = go(300); const two = go(2600); const words = r.hud.box.querySelector('.dr-meet').textContent; const map = r.hud.box.querySelectorAll('.dr-meet canvas').length; go(600); const p = r.me.pose; const back = [r.meet.on, Math.hypot(c[0] - p[0], c[2] - p[2]), r.state]; r.prefs.mode = was; r.toGarage();
+      return JSON.stringify({ unknown, one, two, words, map, back });`));
+    check('a track is seen from above before the first run on it, and then the lens is behind the car', !seen.unknown && Math.hypot(seen.one[0] - 10, seen.one[2] - 10) < 8 && Math.hypot(seen.two[0] - seen.one[0], seen.two[2] - seen.one[2]) > 8 && /Hoshizaka/.test(seen.words) && seen.map === 1 && !seen.back[0] && seen.back[1] < 12 && seen.back[2] === 'wait', JSON.stringify(seen));
+    /* COMPANY on a free drive: follow, and past them lead */
+    const pal = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const hands = r.readHands; let stop = false; const set = (q) => Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0, steer: 0 }, q);
+      const { DriftBot, planOf, SKILLS } = await import('/src/game/drift/bot.js'); let B = null; r.readHands = () => { if (stop) { set({ brake: 1 }); return; } const q = B.drive(0.033, r.me.car); set({ throttle: Math.max(0.2, q.throttle * 0.8), brake: q.brake, steer: q.steer, hand: q.hand }); };
+      const go = (ms, each = null) => { for (let t = 0; t < ms; t += 33) { r.frame(33, null, false); if (each) each(); } };
+      r.prefs.mode = 'free'; r.prefs.help = false; r.prefs.pal = 0; r.toGarage(); r.relay(); r.begin('free'); B = new DriftBot(r.C, planOf(r.C, SKILLS[0]), 5); const alone = [r.pair, r.drawn.them ? r.drawn.them.visible : false, r.hud.vs.hidden];
+      const closed = r.C.closed && !r.C.none; r.prefs.pal = 2; r.toGarage(); const row = r.rows().find((q) => q.name === 'Company'); stop = true; r.begin('free'); go(1500); const still = [r.pair, r.state, r.them.car.speed, r.leading, r.count]; stop = false; let far = 0; go(25000, () => { far = Math.max(far, r.apart); }); const follow = [r.leading, far, r.them.car.speed > 1, r.runMs > 20000];
+      const s = r.them.on.s + 25; r.me.seat(s, 0, 9); go(1500); const lead = [r.leading, !r.hud.mir.hidden, r.hud.vsName.textContent, r.bot.plan === r.bot.behind];
+      stop = true; let hit = 0; let past = false; go(16000, () => { hit = Math.max(hit, r.me.car.speed > 1.5 && r.idleMs > 2500 ? r.me.car.speed : 0); past = past || !r.leading; }); const idle = [past, hit];
+      const film = r.take.ready && r.take.them.length === r.take.me.length; r.begin('run'); const run = [r.pair, r.drawn.them.visible, r.hud.vs.hidden, r.leading]; r.readHands = hands; set({}); Object.assign(r.prefs, was); r.toGarage(); r.relay();
+      return JSON.stringify({ closed, alone, row: row && row.value, still, follow, lead, idle, film, run, skill: r.skill });`));
+    check('company on a free drive waits for you to go, and is never lost while you follow', pal.closed && !pal.alone[0] && !pal.alone[1] && pal.alone[2] && pal.row === 'Pro' && pal.still[0] && pal.still[1] === 'wait' && pal.still[2] < 1 && !pal.still[3] && pal.still[4] === 0 && !pal.follow[0] && pal.follow[1] < 90 && pal.follow[2] && pal.follow[3], JSON.stringify(pal));
+    check('once you are past they chase, and a car standing still is gone round and not run into', pal.lead[0] && pal.lead[1] && /chasing/.test(pal.lead[2]) && pal.lead[3] && pal.idle[0] && pal.idle[1] < 2, JSON.stringify([pal.lead, pal.idle]));
+    check('and nobody of it is left for a run, but in the film', pal.film && !pal.run[0] && !pal.run[1] && pal.run[2] && pal.run[3], JSON.stringify([pal.film, pal.run]));
     /* A CUP: the three of them one after another, one lost on the way, and
      * put down half way through and taken up again */
     const cup = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const kept = r.cups; const V = (t) => ({ total: t, line: 20, angle: 20, style: 20, points: 9000, best: 4000, topAngle: 0.9, topSpeed: 30, door: 2, fine: 0, bends: [], worst: null, run: t / 2, close: 20, copy: 15, spins: 0, hits: 0, grade: 'B' });
@@ -3908,7 +3936,7 @@ async function sceneDriveCircuit() {
       const sky = []; const fight = (won) => { r.score = [[V(won ? 70 : 30), V(50)], null]; r.round = 1; r.leading = false; r.state = 'run'; r.score[1] = [V(won ? 70 : 30), V(50)]; r.done(); said.push([r.skill, r.hour(), r.hud.panel.querySelector('.gs-tag').textContent, r.hud.panel.querySelector('.gs-title').textContent, go()]); sky.push(r.win && r.win.ok ? Boolean(r.win.rockets) : null); };
       r.prefs.mode = 'cup'; r.prefs.hour = 'own'; r.prefs.cup = null; r.toGarage(); const first = r.skill;
       r.begin(); fight(true); r.begin(); fight(false); r.toGarage(); const back = [r.skill, r.rows().find((q) => q.name === 'Mode').value];
-      r.begin(); r.state = 'run'; r.restart(); const again = [r.skill, r.prefs.cup.lost]; fight(true); r.begin(); const top = [r.bot.seed - 3, r.bot.wits.skill ?? null]; const bare = !r.trophy.mesh || !r.trophy.mesh.visible; const hands = r.readHands; r.readHands = () => { r.me.input.throttle = 1; }; r.count = 0; r.countSaid = 0; for (let t = 0; t < 6000; t += 33) r.frame(33, null, false); r.readHands = hands; fight(true);
+      r.begin(); r.state = 'run'; r.restart(); const again = [r.skill, r.prefs.cup.lost]; fight(true); r.begin(); const top = [r.bot.seed - 3, r.bot.wits.skill ?? null]; const bare = !r.trophy.mesh || !r.trophy.mesh.visible; const hands = r.readHands; r.readHands = () => { Object.assign(r.me.input, { throttle: 1, brake: 0, hand: 0, clutch: 0 }); }; r.count = 0; r.countSaid = 0; for (let t = 0; t < 6000; t += 33) r.frame(33, null, false); r.readHands = hands; fight(true);
       const w = r.win; for (let t = 0; t < 14000; t += 33) r.frame(33, null, false); const bow = [r.take.ready, w.rockets && w.rockets.n, w.still === true, w.car.car.speed < 0.3, r.cams.cam[1] < w.car.pose[1] + 1.2];
       const won = [r.cupWon, r.prefs.cup]; r.toGarage(); r.frame(16.7, null, false); const roof = [r.cups, r.trophy.mesh.visible, r.trophy.mesh.parent === r.drawn.me.lean, r.trophy.mesh.position.y > 0.9];
       r.begin(); r.frame(16.7, null, false); const off = !r.trophy.mesh.visible; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ first, said, back, again, bare, won, roof, off, sky, bow, top, met: [0, 1, 2].map((k) => r.rivalry.of(k)).map((q) => [q.won, q.lost]), high: r.dh.quality === 'high', kept });`));
@@ -5063,6 +5091,19 @@ async function sceneGtShots() {
     const round = await see();
     check('the lens stays a moment and then goes round to the front of it', still.ahead < 1 && round.ahead > 3 && round.shell && round.state === 'race' && round.dash === 'hidden', `${JSON.stringify(still)} ${JSON.stringify(round)}`);
     await snap(page, 'gt-flag');
+    /* and with somebody beside the car the lens goes in at nobody's door */
+    const beside = await ev(`${GR} const was = r.endAt; const c = r.player; const q = r.race.cars.find((k) => k.bot && k !== c); const out = [];
+      for (const side of [-3.1, 3.1, -5.2, 5.2]) { r.endAt = r.t + 60; r.roundBy = side > 0 ? -1 : 1; r.overs = 0; r.flagAt = r.t - 0.4; let least = 9; let top = 0;
+        const v = c.speed; for (let i = 0; i < 230; i += 1) { r.race.placeCar(q, c.s + 0.6 - i * 0.012, c.d + side, Math.max(5, c.speed)); window.__go(1000 / 60, null, false);
+          const b = r.cars.bikes[q.k].pose; const x = r.cam[0] - b[0]; const z = r.cam[2] - b[2]; const on = Math.abs(x * b[3] + z * b[4]); const off = Math.abs(z * b[3] - x * b[4]); const up = r.cam[1] - b[1];
+          least = Math.min(least, Math.hypot(Math.max(0, on - 2.4), Math.max(0, off - 1.05), Math.max(0, up - 1.3))); top = Math.max(top, r.cam[1] - c.y); }
+        out.push(+least.toFixed(2), +top.toFixed(1), Math.round(v)); }
+      /* and left to itself it goes round by the side with nobody on it */
+      const i = r.R.startS / r.R.step + 60 | 0; const went = [];
+      for (const side of [-4, 4]) { r.race.placeCar(c, i * r.R.step, 0, 30); r.race.placeCar(q, i * r.R.step, side, 30); for (const o of r.race.cars) if (o !== c && o !== q) r.race.placeCar(o, i * r.R.step + 400, 0, 30); r.race.lapOf(c, 0); r.race.lapOf(q, 0); went.push(r.clearSide ? r.clearSide() : 9); }
+      r.endAt = was + (r.t - r.flagAt); return [...out, went.join()];`);
+    check('round a car with another beside it, on either side, the lens is never in that one', [0, 3, 6, 9].every((k) => beside[k] > 0.25), beside.join(' '));
+    check('and it goes round by the empty side if there is the road for it', beside[12] === '-1,1', beside[12]);
     await ev(`${GR} r.endAt = r.t + 60; r.prefs.next = -1; r.suggest = () => { r.prefs.next = 3; }; const w = r.race; const home = w.runHome.bind(w); w.runHome = () => { const l = home().filter((q) => q !== r.player); l.splice(1, 0, r.player); r.player.place = 2; return l; }; r.key('Enter'); return 1;`);
     await run(4);
     check('and the band is not over the results', await ev(`${GR} return !r.hud.band && !document.querySelector('.gt-band, .gt-paper');`));
@@ -5690,11 +5731,21 @@ async function sceneGtCup() {
     await snap(page, 'gt-garage-cup');
     await button('Cup, race 2 of 5');
     check('which is the next circuit, and its race', await on(c.races[1].id, 'race') && await ev(`${GR} return r.cup.at === 1 && r.laps === ${c.races[1].laps} && r.race.cars.length === ${c.rivals + 1};`));
+    /* who is nearest on points is on the grid beside you, and marked, and
+     * where you are in the cup is beside the lap */
+    const foe = await ev(`${GR} const f = r.foe; return { name: f && f.name, slot: f && r.player.slot - f.slot, said: r.stakes, dry: r.hud.timeD.textContent };`);
+    check('the rival nearest on points starts right in front', foe.slot === 1 && foe.said.includes(foe.name) && foe.dry === '', JSON.stringify(foe));
+    await until(`${GR} return /^Cup \\d+(st|nd|rd|th)$/.test(r.hud.timeD.textContent) && document.querySelectorAll('.gt-row.is-foe').length === 1;`, 30000);
+    const live = await ev(`${GR} const a = r.hud.time.getBoundingClientRect(); const b = r.hud.tower.getBoundingClientRect(); return { cup: r.hud.timeD.textContent, foe: [...document.querySelectorAll('.gt-row.is-foe b')].map((q) => q.textContent).join(), clear: a.bottom <= b.top + 2 };`);
+    check('marked in the running order, with your place in the cup as it stands', /^Cup \d+(st|nd|rd|th)$/.test(live.cup) && live.foe === foe.name && live.clear, JSON.stringify(live));
+    await snap(page, 'gt-cup-race');
     /* and the last of them, as if the others had been run */
-    await ev(`${RIDES} ${DRIVE} ${GR} r.cup.at = 4; r.cup.points[r.player.name] = 90; r.laps = 1; r.race.laps = 1; window.__stopAt = null; await window.__lapAt(300, 0.93); return 1;`);
+    await ev(`${RIDES} ${DRIVE} ${GR} r.cup.at = 4; r.cup.points[r.player.name] = 90; r.laps = 1; r.race.laps = 1; window.__stopAt = null; window.__cupSaid = ''; const say = r.hud.say.bind(r.hud); r.hud.say = (t, ...a) => { window.__cupSaid += t + '|'; return say(t, ...a); }; const go = r.finish.bind(r); r.finish = () => { window.__cupSaid += r.rockets ? r.rockets.n : -1; return go(); }; r.cupIs = { points: { ...r.cup.points }, wins: { ...r.cup.wins } }; await window.__lapAt(300, 0.93); return 1;`);
     check('the last race is the end of it', await on(c.races[1].id, 'done') && await cup() === null);
     const end = await ev("return { title: document.querySelector('.gt-res h2').textContent, go: document.querySelector('.gt-res .gs-go').textContent, on: document.querySelector('.gt-res .ride-b-tabs .is-on').textContent };");
     check('with a winner', /^You win the cup!/.test(end.title) && end.go === 'Another cup' && end.on === 'Cup', JSON.stringify(end));
+    const line = await ev('return window.__cupSaid;');
+    check('told at the line and not first on a page, with rockets up', /You win the cup!\|/.test(line) && Number(line.split('|').pop()) > 3, line);
     await snap(page, 'gt-cup-end');
     const won = await ev(`${GR} return { by: document.querySelectorAll('.gt-res h2 .gt-trophy').length, shelf: document.querySelectorAll('.gt-shelf .gt-trophy').length, kept: localStorage.getItem('webfpv.gt.trophies.v1'), place: r.cup.races.map((q) => q.place || 0).join() };`);
     check('and a trophy, that is kept', won.by === 1 && won.shelf === 1 && won.kept === '[1,0,0]', JSON.stringify(won));
@@ -5838,7 +5889,9 @@ async function sceneGtTouch() {
       await touch('touchEnd', []);
       await ev(`${GR} r.prefs.rivals = 9; r.prefs.level = 0; r.start(false); r.laps = 1; r.race.laps = 1; window.__stopAt = null; await window.__lapAt(200, 0.93); return 1;`);
       await until("return Boolean(document.querySelector('.gt-res'))", 5000);
+      /* (once it has popped in: on its way it is a little off its place) */
       await sleep(300);
+      await until("return document.querySelector('.gt .gs').getAnimations().every((a) => a.playState !== 'running');", 5000);
       const f = await fits();
       await snap(page, `gt-touch-results-${w}`);
       check('the results are on the glass too', f.on && f.scroll && !f.small, JSON.stringify(f));

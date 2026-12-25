@@ -53,7 +53,7 @@ import { VOICES } from '../src/car/carsound.js';
 import {
   Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepFor, gridOf,
 } from '../src/game/gt/race.js';
-import { CUP_RACES, FLOOR, POINTS, TARGETS, Night, cupRun, cupTable, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
+import { CUP_RACES, FLOOR, POINTS, TARGETS, Night, cupFoe, cupNeeds, cupNow, cupRun, cupTable, cupWon, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
 import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
@@ -2175,6 +2175,50 @@ async function counts() {
     cupRun(tie, ['a', 'me']);
     cupRun(tie, ['me', 'a']);
     check('level on points and wins, whoever was in front last is', cupTable(tie)[0].name === 'me' && cupTable(tie)[0].points === cupTable(tie)[1].points);
+    /* and what it says before the last race and during it is so: every way
+     * four cups of four could end, against the table that comes of it */
+    {
+      const all = ['me', 'a', 'b', 'c'];
+      const ends = all.flatMap((p) => all.filter((q) => q !== p).flatMap((q) => all.filter((r) => r !== p && r !== q).map((r) => [p, q, r, all.find((s) => ![p, q, r].includes(s))])));
+      const mine = (c) => cupTable(c).findIndex((q) => q.name === 'me') + 1;
+      const odd = [];
+      const needs = [];
+      const foes = [];
+      let won = 0;
+      for (const four of [[0, 0, 0, 0], [2, 7, 13, 20], [9, 9, 3, 9], [23, 18, 1, 14]]) {
+        const so = newCup(ids, () => 5, { level: 1, rivals: 3, seed: 5 });
+        four.forEach((i) => cupRun(so, ends[i]));
+        const n = cupNeeds(so, 'me', 4);
+        const f = cupFoe(so, 'me');
+        needs.push(n);
+        foes.push(f && `${f.place} ${f.name} ${f.by}`);
+        let sure = 4;
+        for (const end of ends) {
+          const c = JSON.parse(JSON.stringify(so));
+          cupRun(c, end);
+          const cars = end.map((name) => ({ name }));
+          if (cupNow(so, cars, cars[end.indexOf('me')]) !== mine(c)) {
+            odd.push(end.join(''));
+          }
+          /* over the line, with those behind still to come */
+          for (let i = 0; i < 4; i += 1) {
+            const mark = cars.map((q, k) => ({ ...q, place: k + 1, done: k <= i }));
+            const m = mark.find((q) => q.name === 'me');
+            if (m.done && cupWon(so, mark, m) && mine(c) !== 1) {
+              odd.push(`won ${end.join('')}`);
+            }
+            won += m.done && cupWon(so, mark, m) ? 1 : 0;
+          }
+          sure = mine(c) > 1 ? Math.min(sure, end.indexOf('me')) : sure;
+        }
+        /* (level on points it does not promise) */
+        if (n > sure) {
+          odd.push(`needs ${n}, sure to ${sure}`);
+        }
+      }
+      check('the place that is said to win the cup wins it, however the others end', odd.length === 0 && new Set(needs).size > 1 && won > 20, `${needs.join(' ')}, ${foes.join(', ')}, told at the line ${won} times ${odd.slice(0, 4).join(' ')}`);
+      check('and before there are points there is nobody to beat', cupFoe(newCup(ids, () => 5, { level: 1, rivals: 3, seed: 5 }), 'me') === null);
+    }
     const night = new Night();
     const [r1, r2] = [{}, {}];
     const home = (...n) => n.map((name) => ({ key: name, name, me: name === 'me' }));

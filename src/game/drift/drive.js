@@ -49,6 +49,7 @@ import {
   DriftBot, LEVELS, SKILLS, levelKey, levelOf, planOf,
 } from './bot.js';
 import { Mirror } from './mirror.js';
+import { Meet, helmet } from './meet.js';
 import { Rivalry } from './rivalry.js';
 import { MANNERS, Wits, mannered } from './wits.js';
 import { Banter } from './banter.js';
@@ -89,7 +90,7 @@ import {
 } from '../../input/rig.js';
 import { closePadRow, padRowKey } from '../../ui/padkeys.js';
 import { LOCKED_GO, locked, offer, tracksOf } from '../../share/steamlock.js';
-import { FREE, listsOf } from '../../maps/tracks.js';
+import { FREE, TRACKS, listsOf } from '../../maps/tracks.js';
 import {
   DRIFT_MOVES, DRIFT_OWN_MOVES, LessonCard, capOf, carButtons, handsNow, kindName, lessonFor, lessonPrefs, teachAgain,
 } from '../lesson.js';
@@ -217,6 +218,9 @@ const BOARDS = Object.fromEntries(listsOf('drift').map((l) => [l.id === 'built' 
 /* The list of a track, whichever of its stretches is picked, or none. */
 const listFor = (id) => listsOf('drift').find((l) => l.track === String(id).split(':')[0]) || null;
 
+/* the tracks that have been looked at from above since the page was opened */
+const toured = new Set();
+
 /* what each car is like, in a line */
 const SAID = {
   r32: 'Long, square, one big turbo. It lets go slowly.',
@@ -298,7 +302,7 @@ const write = (k, v) => {
 function spoken(manner, k) {
   const row = make('div', 'dr-said');
   row.append(make('q', '', manner.end[k]));
-  row.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 58 54" aria-hidden="true"><g stroke="#1d1a2b" stroke-width="4" stroke-linejoin="round"><path d="M55 30C55 12 43 3 29 3 13 3 4 14 4 28v13c0 5 3 8 8 9l26 1c9 0 17-9 17-21z" fill="${manner.hat}"/><path d="M3 24c10-4 24-4 33-1l2 12c-11 3-23 3-33 0z" fill="#2b2640"/></g><path d="M26 5c8 4 13 10 15 18l12 2C51 14 43 6 33 5z" fill="#fff6e0"/><path d="M9 27l8-2-3 8-6-1z" fill="#8fd8ff"/></svg>`);
+  row.insertAdjacentHTML('beforeend', helmet(manner.hat));
   return row;
 }
 
@@ -316,6 +320,7 @@ function prefs() {
     help: p.help === 'half' ? 'half' : p.help !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
+    pal: clamp(Math.round(p.pal) || 0, 0, SKILLS.length),
     hour: typeof p.hour === 'string' ? p.hour : 'own',
     part: p.part && typeof p.part === 'object' ? p.part : {},
     ring: typeof p.ring === 'string' ? p.ring : '',
@@ -488,6 +493,7 @@ export class Drive {
     this.tonight = { best: -1, last: -1, part: 0 };
     this.tonightAt = null;
     this.mates = [];
+    this.pal = 0;
     this.tellMs = 0;
     this.askMs = 0;
     this.underMs = 0;
@@ -514,6 +520,7 @@ export class Drive {
       document.body.classList.add('is-driving');
     }
     this.hud = root ? new DriveHud(root) : null;
+    this.meet = this.hud ? new Meet(this.hud.box, (a, b) => dh.clear(a, b), this.floor) : null;
     if (this.hud) {
       this.hud.assists = new AssistChip(this.hud.box, (d) => this.assist(d));
       this.hud.play.push(this.hud.assists.box);
@@ -860,7 +867,19 @@ export class Drive {
 
   /* Who there is to beat: the one picked, or a cup's next. */
   get skill() {
-    return this.cup ? this.cup.at : this.prefs.skill;
+    return this.cup ? this.cup.at : (this.pal > 0 ? this.pal - 1 : this.prefs.skill);
+  }
+
+  /* COMPANY on a free drive: somebody who goes round with you, in front while
+   * you follow and behind once you are past. 0 is nobody. Only on a road that
+   * comes round again, and never among friends, who are company. */
+  company(mode) {
+    return mode === 'free' && this.C.closed && !this.C.none && !this.friends() ? this.prefs.pal : 0;
+  }
+
+  /* Whether there is another car on the road that this page drives. */
+  get pair() {
+    return this.mode === 'battle' || this.pal > 0;
   }
 
   /* A cup, from where it was left on this road or from the first of them, for
@@ -946,7 +965,11 @@ export class Drive {
   /* ---------------------------------------------------------------- */
 
   toGarage() {
+    this.pal = this.company(this.prefs.mode);
     this.take.close();
+    if (this.meet) {
+      this.meet.stop();
+    }
     this.dropCard();
     this.state = 'garage';
     this.recall();
@@ -1023,7 +1046,7 @@ export class Drive {
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
-      go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.begin() },
+      go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.press() },
       more: [
         ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
         ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film it', act: () => this.env.onFilm() }] : []),
@@ -1072,7 +1095,7 @@ export class Drive {
    */
   school() {
     this.dropCard();
-    this.lesson = this.friends() || this.mode === 'battle' ? null
+    this.lesson = this.friends() || this.pair ? null
       : lessonFor(this.prefs.help === true && this.inHand() !== 'wheel' ? DRIFT_MOVES : DRIFT_OWN_MOVES, this.prefs, drove);
     return Boolean(this.lesson);
   }
@@ -1082,7 +1105,7 @@ export class Drive {
   swings(dt) {
     this.swingT = (this.swingT || 0) - dt;
     const { me, C } = this;
-    if (this.swingT > 0 || this.sweep.on || this.sweep.saidMs > 0 || this.prefs.swung > 1 || this.lesson || this.mode === 'battle' || me.judge.sliding || me.car.speed < 14 || C.half < 4) {
+    if (this.swingT > 0 || this.sweep.on || this.sweep.saidMs > 0 || this.prefs.swung > 1 || this.lesson || this.pair || me.judge.sliding || me.car.speed < 14 || C.half < 4) {
       return;
     }
     this.swingT = 0.5;
@@ -1322,7 +1345,7 @@ export class Drive {
       rows.push(this.dh.own ? this.wayRow(free, n, i) : {
         name: 'Stretch',
         value: this.C.part,
-        small: free ? `${(this.C.length / 1000).toFixed(1)} km, from ${this.parts[i]}` : longOf(this.C),
+        small: free ? `${(this.C.length / 1000).toFixed(1)} km${n > 1 ? `, from ${this.parts[i]}` : ''}` : longOf(this.C),
         turn: (d) => {
           f.part = { ...f.part, [this.dh.id]: (i + d + n) % n };
           this.relay();
@@ -1337,6 +1360,17 @@ export class Drive {
         small: `${tr((away ? this.bestThere(away, 'beat') ?? -1 : this.wins) >= f.skill ? 'Beaten here' : 'Not beaten here yet')}${met.won + met.lost ? `. ${trf('You {0}, them {1}', met.won, met.lost)}` : ''}`,
         turn: (d) => {
           f.skill = (f.skill + d + SKILLS.length) % SKILLS.length;
+        },
+      });
+    }
+    if (f.mode === 'free' && this.C.closed && !this.C.none && !this.friends()) {
+      rows.push({
+        name: 'Company',
+        value: f.pal ? SKILLS[f.pal - 1].name : 'Nobody',
+        small: f.pal ? 'Goes round with you: follow, or lead' : 'The track to yourself',
+        turn: (d) => {
+          f.pal = (f.pal + d + SKILLS.length + 1) % (SKILLS.length + 1);
+          this.pal = this.company('free');
         },
       });
     }
@@ -1547,12 +1581,47 @@ export class Drive {
     this.nextCup(mode === 'cup');
     this.cupWon = 0;
     this.mode = mode === 'cup' ? 'battle' : mode;
+    this.pal = this.company(mode);
     this.round = 0;
     this.score = [null, null];
     /* another battle, another way of driving it: never the one before, but for
      * a rival it has just worked for (./rivalry.js) */
     this.manner = this.rivalry.manner(this.skill, MANNERS.length, this.manner);
     this.grid(together);
+  }
+
+  /* The big button of a page: the same, and whoever has not been met yet is met
+   * first (./meet.js). */
+  press() {
+    this.begin();
+    if (!this.hud || this.state !== 'wait' || this.friends()) {
+      return;
+    }
+    if (this.mode !== 'battle') {
+      const { view } = this.dh;
+      const T = TRACKS.drift.find((t) => t.map === this.dh.id);
+      if (view && T && !toured.has(T.id)) {
+        toured.add(T.id);
+        this.meet.track(view, this.hud.picture(), {
+          kicker: T.level, name: T.name, says: T.line, tally: T.facts.map((f) => tr(f)).join(', '),
+        });
+      }
+      return;
+    }
+    if (this.met === this.skill) {
+      return;
+    }
+    this.met = this.skill;
+    const { won, lost } = this.rivalry.of(this.skill);
+    const spec = DRIFT_CARS[this.prefs.car];
+    this.meet.rival({
+      hat: MANNERS[this.manner].hat,
+      name: SKILLS[this.skill].name,
+      says: this.greeting,
+      tally: won + lost ? trf('You {0}, them {1}', won, lost) : '',
+    }, { name: spec.name, says: SAID[this.prefs.car] });
+    /* said once, and not again in the corner */
+    this.greeting = '';
   }
 
   /* Under the score: what there is to beat, or what this is. */
@@ -1645,6 +1714,9 @@ export class Drive {
   /* Onto the line, for whichever run it is. `together` when a whole room is. */
   grid(together = false) {
     this.take.close();
+    if (this.meet) {
+      this.meet.stop();
+    }
     const kit = kitOf(this.prefs.car, this.prefs.livery);
     if (kit !== this.toldKit || this.prefs.smoke !== this.toldSmoke) {
       this.toldKit = kit;
@@ -1652,9 +1724,10 @@ export class Drive {
       this.tellMs = 0;
     }
     const { C, me } = this;
-    const duel = this.mode === 'battle';
-    this.leading = !duel || this.round % 2 === 0;
-    if (duel) {
+    const battle = this.mode === 'battle';
+    const duel = this.pair;
+    this.leading = battle ? this.round % 2 === 0 : !duel;
+    if (battle) {
       me.seat(wrapS(C, C.startS - (this.leading ? 0 : GRID_GAP)), 0);
     } else {
       this.lineUp(together);
@@ -1692,9 +1765,10 @@ export class Drive {
     this.recall();
     if (duel) {
       const t = this.rival();
-      t.seat(wrapS(C, C.startS - (this.leading ? GRID_GAP : 0)), 0);
+      t.seat(wrapS(C, C.startS - (battle ? (this.leading ? GRID_GAP : 0) : -GRID_GAP)), 0);
       t.judge.reset();
       this.bot.reset();
+      this.idleMs = 0;
       this.bot.plan = this.leading ? this.bot.behind : this.bot.ahead;
       this.aid.chase(this.leading ? null : this.bot.plan);
       this.drawn.them.visible = true;
@@ -1720,7 +1794,7 @@ export class Drive {
     this.slow = false;
     this.held = true;
     this.countSaid = 0;
-    this.count = duel ? COUNT_MS : 0;
+    this.count = battle ? COUNT_MS : 0;
     this.state = 'wait';
     if (duel || this.friends()) {
       this.shadows(14, 9, 3);
@@ -1758,17 +1832,55 @@ export class Drive {
     this.mateMs = 0;
     H.text('under', H.under, this.underLine());
     if (duel) {
-      H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.skill].name} is chasing` : `Stay on ${SKILLS[this.skill].name}`);
+      this.titled();
       H.gapBar.hidden = false;
       this.banter = this.banter || new Banter();
       this.banter.start(MANNERS[this.manner].id);
-      this.greeting = this.rivalry.greets(this.skill);
+      this.greeting = battle ? this.rivalry.greets(this.skill) : '';
     }
     H.says('');
-    H.tip.textContent = duel
+    H.tip.textContent = battle
       ? `${this.cup && this.leading ? `${tr(`Cup, race ${this.cup.at + 1} of ${SKILLS.length}`)}\n` : ''}${tr(this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')}\n${tr(MANNERS[this.manner].says)}`
       : this.tip();
     H.tip.hidden = this.school();
+  }
+
+  /* Who is where, on the card. */
+  titled() {
+    const H = this.hud;
+    const { name } = SKILLS[this.skill];
+    H.text('vsName', H.vsName, this.leading ? `${name} is chasing` : `Stay on ${name}`);
+  }
+
+  /* COMPANY changes places as they pass each other: whoever is in front leads.
+   * `gap` is how far along the road they are in front, m, the short way round.
+   * It is a moment before it counts, or two side by side would swap and swap. */
+  beside2(gap, dt) {
+    const { bot, me } = this;
+    this.passed = this.leading ? gap > 1.2 : gap < -1.2;
+    this.pastMs = this.passed ? (this.pastMs || 0) + dt * 1000 : 0;
+    if (this.pastMs > 800) {
+      this.pastMs = 0;
+      this.passed = false;
+      this.leading = !this.leading;
+      bot.plan = this.leading ? bot.behind : bot.ahead;
+      this.aid.chase(this.leading ? null : bot.plan);
+      const H = this.hud;
+      if (H) {
+        this.titled();
+        H.mir.hidden = !this.leading;
+        H.box.classList.toggle('is-led', this.leading);
+      }
+    }
+    /* somebody doing donuts is gone round, and not queued behind */
+    this.idleMs = me.car.speed < 3 ? this.idleMs + dt * 1000 : 0;
+    const past = this.idleMs > 1200 && gap > -45 && gap < 8;
+    const side = me.on.d > 0 ? -1 : 1;
+    bot.aside += clamp((past ? side * Math.max(0, 3.1 - Math.abs(me.on.d)) : 0) - bot.aside, -dt * 2.4, dt * 2.4);
+    /* in front, and out of sight round the next bend but one: they ease off
+     * till they are caught, and by more than a rival would */
+    const ease = this.leading ? 0 : clamp((gap - 12) / 60, 0, 1) * 0.55;
+    bot.wait += clamp(ease - bot.wait, -0.3 * dt, 0.14 * dt);
   }
 
   /* What is said on the line: how it is driven with this much help, and under
@@ -2271,8 +2383,8 @@ export class Drive {
             this.prefs.skill += 1;
             write(PREFS, this.prefs);
           }
-          this.begin();
-        }] : [this.cupWon ? 'Another cup' : 'Drive again', () => this.begin()];
+          this.press();
+        }] : [this.cupWon ? 'Another cup' : 'Drive again', () => this.press()];
       }
       if (this.sound && last && !tie) {
         this.sound.event(won ? 'bank' : 'lose');
@@ -2987,7 +3099,7 @@ export class Drive {
     q.hz = p[4];
     q.vx = p[P.vx];
     q.vz = p[P.vz];
-    const o = this.mode === 'battle' && this.them ? this.them.car : null;
+    const o = this.pair && this.them ? this.them.car : null;
     q.show = showOf(p[P.speed], p[P.slip], o ? Math.hypot(o.x - p[0], o.z - p[2]) : 99);
   }
 
@@ -3235,6 +3347,19 @@ export class Drive {
   }
 
   counting(dt) {
+    if (this.meet && this.meet.on) {
+      const I = this.me.input;
+      const { who } = this.meet;
+      if (this.meet.frame(dt, Math.max(I.throttle, I.brake))) {
+        if (this.meet.who !== who) {
+          /* and the stands are yours */
+          this.cheer(true, 0.4);
+        }
+        this.countSaid = 9;
+        return;
+      }
+      this.cams.cut();
+    }
     let left = this.count;
     if (this.gateUntil) {
       left = this.gateUntil - performance.now();
@@ -3279,7 +3404,7 @@ export class Drive {
 
   step(dt) {
     const { me, them, C } = this;
-    const duel = this.mode === 'battle';
+    const duel = this.pair;
     const I = me.input;
     const barred = this.countSaid > 0;
     const gas = I.throttle;
@@ -3355,17 +3480,19 @@ export class Drive {
       me.car.step(CAR_STEP, I);
       I.shift = 0;
       if (duel) {
-        if (this.n % 2 === 0 && !barred) {
+        /* company goes when you do */
+        const stays = barred || (this.pal > 0 && this.state === 'wait');
+        if (this.n % 2 === 0 && !stays) {
           this.drive(CAR_STEP * 2);
         }
-        if (barred) {
+        if (stays) {
           const T = them.input;
           T.throttle = 0.5 + 0.2 * Math.sin(this.clock * 0.004);
           T.brake = 1;
           T.hand = 1;
           T.clutch = 1;
           T.steer = 0;
-          if (this.count < 2300 && this.showy) {
+          if (this.meet && this.meet.on ? this.meet.who === 'them' && this.meet.ms > 500 : this.count < 2300 && this.showy) {
             T.throttle = 1;
             burns(T);
           }
@@ -3465,10 +3592,12 @@ export class Drive {
     L.s = me.on.s;
     L.d = me.on.d;
     L.slip = me.car.slip;
-    if (!this.leading && this.state === 'run') {
+    if (!this.leading && this.state === 'run' && !this.pal) {
       bot.waitFor(this.passed ? 0 : this.apart || 0, this.skill);
     }
-    const q = bot.drive(dt, them.car, this.leading ? L : null, this.leading ? null : L);
+    /* (nobody is chased who is standing still) */
+    const after = this.leading && !(this.pal > 0 && this.idleMs > 1200);
+    const q = bot.drive(dt, them.car, after ? L : null, this.leading ? null : L);
     const I = them.input;
     I.throttle = q.throttle;
     I.brake = q.brake;
@@ -3549,8 +3678,13 @@ export class Drive {
       const other = this.leading ? me : them;
       /* side by side it is which nose is ahead; further off than a bend it is
        * how far each has come, or a hairpin turns it round */
-      this.passed = this.apart > 12 ? front.went > other.went
-        : (front.car.x - other.car.x) * other.on.hx + (front.car.z - other.car.z) * other.on.hz > 1.2;
+      if (this.pal > 0) {
+        const half = this.C.length / 2;
+        this.beside2(this.apart > 12 ? wrapS(this.C, them.on.s - me.on.s + half) - half : dx * me.on.hx + dz * me.on.hz, this.state === 'run' ? dt : 0);
+      } else {
+        this.passed = this.apart > 12 ? front.went > other.went
+          : (front.car.x - other.car.x) * other.on.hx + (front.car.z - other.car.z) * other.on.hz > 1.2;
+      }
       if (this.leading) {
         lead = null;
       } else {
@@ -3643,7 +3777,7 @@ export class Drive {
   heardJudge() {
     const J = this.me.judge;
     const S = this.sound;
-    const B = this.mode === 'battle' ? this.banter : null;
+    const B = this.pair ? this.banter : null;
     for (const e of J.events) {
       if (B && YOURS.includes(e.kind)) {
         B.hear('yours');
@@ -3822,7 +3956,7 @@ export class Drive {
 
   show(dt, paused) {
     const { me, them } = this;
-    const duel = this.mode === 'battle';
+    const duel = this.pair;
     const ahead = paused ? 0 : this.acc;
     const p = me.draw(ahead);
     const lens = dt;
@@ -3886,10 +4020,16 @@ export class Drive {
       this.camFriend = false;
       this.cams.cut();
     }
-    const near = this.mode === 'battle' && this.them && this.drawn.them && this.drawn.them.visible ? this.rivalPose : null;
+    const near = this.pair && this.them && this.drawn.them && this.drawn.them.visible ? this.rivalPose : null;
     if (this.peek) {
       this.inside(true, p, dt, this.me);
       this.cams.drive('seat', this.peekPose(p), 0.016);
+      return;
+    }
+    if (this.meet && this.meet.on) {
+      this.inside(false);
+      this.cams.shape = window.innerWidth / Math.max(1, window.innerHeight);
+      this.meet.lens(this.cams, p, near);
       return;
     }
     const round = this.state === 'out' && this.slow;
@@ -3945,7 +4085,7 @@ export class Drive {
       K.boost = who.car.boost || 0;
     }
     this.cabin.set(p, dt, K);
-    const M = who && this.mode === 'battle' && this.leading ? this.mirror : null;
+    const M = who && this.pair && this.leading ? this.mirror : null;
     this.cabin.chased(M, M && who.car, M && this.them.car);
   }
 
@@ -3969,12 +4109,15 @@ export class Drive {
    */
   ready(dt) {
     const f = this.prefs;
+    if (this.state === 'garage') {
+      this.pal = this.company(f.mode);
+    }
     /* once the loading page is off this one: under it, nothing is painted */
     this.sat = (this.sat || 0) + dt;
     if (this.sat > PAINT_MS && this.hud) {
       this.hud.rehearse();
     }
-    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${this.skill} ${f.ghost} ${this.C.id} ${f.help} ${this.hour()}`;
+    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${this.skill} ${f.ghost} ${f.pal} ${this.C.id} ${f.help} ${this.hour()}`;
     if (now !== this.asked) {
       this.asked = now;
       /* (under the results it waits till they are open and being read) */
@@ -3996,7 +4139,7 @@ export class Drive {
     this.isReady = true;
     const mode = this.state === 'done' ? this.mode : (f.mode === 'cup' ? 'battle' : f.mode);
     const ghost = mode === 'run' && f.ghost && !this.friends() ? this.readGhost() : null;
-    if (mode === 'battle' && this.state === 'garage') {
+    if ((mode === 'battle' || this.pal > 0) && this.state === 'garage') {
       this.rival();
       this.drawn.them.visible = false;
     }
@@ -4004,7 +4147,7 @@ export class Drive {
   }
 
   warm(mode = this.mode, ghost = this.ghostRun) {
-    const key = `${this.me.id} ${this.prefs.livery} ${this.hour()} ${mode === 'battle' ? this.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
+    const key = `${this.me.id} ${this.prefs.livery} ${this.hour()} ${mode === 'battle' || this.pal > 0 ? this.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
     if (this.warmed === key || !this.env.warm) {
       return;
     }
@@ -4017,7 +4160,7 @@ export class Drive {
     }
     /* and the shapes a first knock bends, a copy of the car's own */
     this.drawn.me.brace();
-    if (mode === 'battle' && this.drawn.them) {
+    if ((mode === 'battle' || this.pal > 0) && this.drawn.them) {
       this.drawn.them.brace();
       /* (nobody in it yet, and the picture of them sent) */
       this.cabin.chased(this.mirror, this.me.car, this.me.car);
@@ -4111,7 +4254,7 @@ export class Drive {
       H.inside = this.rate() < 1 ? 0 : (this.prefs.cam === 'seat' ? 1 : (this.prefs.cam === 'bonnet' ? 0.4 : 0));
       this.sound.frame(ms, H, quiet);
     }
-    const mate = this.mode !== 'battle' && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
+    const mate = !this.pair && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
     if (mate) {
       this.voice('sound2', mate.id);
     }
@@ -4121,7 +4264,7 @@ export class Drive {
         this.sound2.frame(ms, this.heard(this.me), true);
         return;
       }
-      const on = Boolean(mate) || (this.mode === 'battle' && this.state !== 'garage');
+      const on = Boolean(mate) || (this.pair && this.state !== 'garage');
       const h = mate || this.heard(e);
       const C = this.cam;
       const dx = e.car.x - C[0];
@@ -4142,10 +4285,14 @@ export class Drive {
     const H = this.hud;
     const { me, them } = this;
     H.frame(ms, me.car, me.judge, me.car.spec);
+    if (this.seenFrom !== this.prefs.cam) {
+      this.seenFrom = this.prefs.cam;
+      H.box.classList.toggle('is-high', this.prefs.cam === 'quad');
+    }
     const L = this.places || (this.places = []);
     L.length = 0;
     L.push({ x: me.car.x, z: me.car.z, kind: '' });
-    if (this.mode === 'battle') {
+    if (this.pair) {
       L.push({ x: them.car.x, z: them.car.z, kind: 'them' });
       const lead = this.leading ? them : me;
       const near = lead.judge.near || 0;

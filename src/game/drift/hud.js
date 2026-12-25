@@ -28,9 +28,10 @@
 import { tr } from '../../i18n/i18n.js';
 import { rehearse } from '../../ui/rehearse.js';
 import { uiScale } from '../../ui/uiscale.js';
+import { MEET_CSS } from './meet.js';
 import { MIRROR_CSS } from './mirror.js';
 
-const CSS = `${MIRROR_CSS}
+const CSS = `${MIRROR_CSS}${MEET_CSS}
 .dr { --i: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); color: var(--i); z-index: 6; overflow: hidden; }
 .dr [hidden], .dr.is-paused > *, .dr.is-film > * { display: none !important; }
 .dr b, .dr i { font-style: normal; }
@@ -86,6 +87,8 @@ const CSS = `${MIRROR_CSS}
 .dr-gap { height: 12px; margin-top: 6px; border: 3px solid var(--i); background: #fff; position: relative; }
 .dr-gap i { position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(0); }
 .dr-flash { position: absolute; left: 0; right: 0; top: max(27.4%, 226px); text-align: center; font: 900 italic clamp(28px, 3.6vw, 64px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--i); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--i); transform: rotate(-4deg) scale(.7); opacity: 0; }
+/* (from high behind the car is where a word would be) */
+.dr.is-high:not(.is-line) .dr-flash { top: max(43%, 300px); }
 .dr.is-line .dr-flash { top: 9%; }
 .dr-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
 .dr-flash.is-bad { color: #ff6a5c; } .dr-flash.is-good { color: var(--mint); }
@@ -370,6 +373,15 @@ export class DriveHud {
     this.mapBare.getContext('2d').drawImage(c, 0, 0);
     this.mapMarks = C.marks;
     this.lit = 0;
+  }
+
+  /* The same on its own, to be put somewhere else (./meet.js). */
+  picture() {
+    const c = document.createElement('canvas');
+    c.width = this.mapBare.width;
+    c.height = this.mapBare.height;
+    c.getContext('2d').drawImage(this.mapBare, 0, 0);
+    return c;
   }
 
   /* A post or a painted zone went by: on the map it is lit if it was met, and

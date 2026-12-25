@@ -52,6 +52,10 @@ import { Mirror } from './mirror.js';
 import { MANNERS, Wits, mannered } from './wits.js';
 import { Banter } from './banter.js';
 import { Donut } from './donut.js';
+import { Felt } from './felt.js';
+import {
+  RAINBOW, SMOKES, dyeOf, rivalDye, saidOf, toldOf,
+} from './smokes.js';
 import { Win } from './win.js';
 import { Tryout } from './tryout.js';
 import {
@@ -151,7 +155,6 @@ const burns = (I) => {
 /* how often a room is told which car this is and what it has scored */
 const TELL_MS = 6000;
 /* what is added to the stretch a room is told of when the run had help */
-const HELPED = 50;
 /* the cameras with the car, and its smoke, in front of them */
 const BEHIND = new Set(['chase', 'low', 'quad']);
 const OUT_MS = 1700;
@@ -277,22 +280,13 @@ function spoken(manner, k) {
   return row;
 }
 
-/* THE COLOUR OF YOUR SMOKE: a name, what it is on the set up page, and what a
- * puff is multiplied by. A tyre with dye in it is a drifter's own signature. */
-export const SMOKES = [
-  ['White', '#fff6e0', null],
-  ['Pink', '#ff9dc0', { r: 1, g: 0.56, b: 0.72 }],
-  ['Golden', '#ffcf5a', { r: 1, g: 0.78, b: 0.34 }],
-  ['Mint', '#7ff0c0', { r: 0.5, g: 0.98, b: 0.8 }],
-  ['Violet', '#a99cf0', { r: 0.68, g: 0.62, b: 1 }],
-];
-
 function prefs() {
   const p = read(PREFS, {}) || {};
   return {
     car: CARS.includes(p.car) ? p.car : CARS[0],
     livery: Number.isFinite(p.livery) ? p.livery : 0,
-    smoke: SMOKES[p.smoke] ? p.smoke : 0,
+    smoke: SMOKES[p.smoke] && (p.smoke !== RAINBOW || p.rainbow === true) ? p.smoke : 0,
+    rainbow: p.rainbow === true,
     mode: MODES.some((m) => m[0] === p.mode) ? p.mode : 'run',
     skill: clamp(Math.round(p.skill) || 0, 0, SKILLS.length - 1),
     auto: p.auto !== false,
@@ -628,6 +622,7 @@ export class Drive {
     this.aid = new Help(C);
     this.hold = new Hold();
     this.donut = new Donut();
+    this.felt = new Felt();
     /* what the road takes somebody in no hurry, s, and so what a run may */
     const P1 = this.aid.plan;
     let par = 0;
@@ -721,7 +716,7 @@ export class Drive {
       const {
         best, last, part, aided,
       } = this.tonight;
-      this.env.tellMarks(best >= 0 ? [Math.round(best), Math.round(last), part + (aided ? HELPED : 0)] : [], this.toldKit);
+      this.env.tellMarks(saidOf(best, last, part, aided, this.toldSmoke || 0), this.toldKit);
     }
   }
 
@@ -745,7 +740,7 @@ export class Drive {
     }
     this.askMs = 700;
     const now = this.env.mates(true).map((m) => ({
-      id: m.id, name: m.name, best: m.marks.length === 3 ? m.marks[0] : -1, last: m.marks.length === 3 ? m.marks[1] : -1, part: m.marks.length === 3 ? m.marks[2] % HELPED : -1, aided: m.marks.length === 3 && m.marks[2] >= HELPED, key: m.marks.join(),
+      id: m.id, name: m.name, key: m.marks.join(), ...toldOf(m.marks),
     }));
     let moved = now.length !== this.mates.length;
     for (const m of now) {
@@ -830,7 +825,7 @@ export class Drive {
   }
 
   rival() {
-    if (!this.them || this.them.skill !== this.prefs.skill || this.them.mine !== this.prefs.car) {
+    if (!this.them || this.them.skill !== this.prefs.skill || this.them.mine !== this.prefs.car || this.them.dye !== this.theirs) {
       if (this.drawn.them) {
         this.drawn.them.dispose();
       }
@@ -841,13 +836,14 @@ export class Drive {
       this.them = new Entry(id, this);
       this.them.skill = this.prefs.skill;
       this.them.mine = this.prefs.car;
+      this.them.dye = this.theirs;
       this.bot = null;
       this.lead = {};
       this.voice('sound2', id);
       if (this.mirror) {
         this.mirror.dispose();
       }
-      this.mirror = this.hud ? new Mirror(this.hud.mir, this.drawn.them, this.dh.land) : null;
+      this.mirror = this.hud ? new Mirror(this.hud.mir, this.drawn.them, this.dh.land, this.theirs) : null;
     }
     if (!this.bot || this.bot.manner !== (this.manner ?? 0)) {
       const { C, manner = 0 } = this;
@@ -936,7 +932,8 @@ export class Drive {
     return {
       tag: away ? away.name : this.C.name,
       title: s.name,
-      line: SAID[f.car],
+      /* (there is a prize for the last of the rivals, and this is where it is said) */
+      line: f.mode === 'battle' && f.skill === SKILLS.length - 1 && !f.rainbow ? 'Beat Legend and your smoke turns rainbow.' : SAID[f.car],
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
@@ -1174,6 +1171,7 @@ export class Drive {
     const m = all.find((q) => q[0] === f.mode);
     const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
     const paints = DRIFT_BODIES[f.car].liveries;
+    const smokes = f.rainbow ? SMOKES.length : RAINBOW;
     const rows = [
       { name: 'Car', value: DRIFT_CARS[f.car].name, turn: (d) => this.car(CARS[(CARS.indexOf(f.car) + d + CARS.length) % CARS.length], f.livery) },
       {
@@ -1186,10 +1184,10 @@ export class Drive {
       {
         name: 'Smoke',
         value: SMOKES[f.smoke][0],
-        paints: SMOKES.map((q) => q[1]),
+        paints: SMOKES.slice(0, smokes).map((q) => q[1]),
         paint: f.smoke,
         turn: (d) => {
-          f.smoke = (f.smoke + d + SMOKES.length) % SMOKES.length;
+          f.smoke = (f.smoke + d + smokes) % smokes;
           /* the seat has it in its mirrors */
           this.unseat();
         },
@@ -1543,8 +1541,9 @@ export class Drive {
   grid(together = false) {
     this.take.close();
     const kit = kitOf(this.prefs.car, this.prefs.livery);
-    if (kit !== this.toldKit) {
+    if (kit !== this.toldKit || this.prefs.smoke !== this.toldSmoke) {
       this.toldKit = kit;
+      this.toldSmoke = this.prefs.smoke;
       this.tellMs = 0;
     }
     const { C, me } = this;
@@ -1565,6 +1564,7 @@ export class Drive {
     this.hud.fresh();
     this.hold.reset();
     this.donut.reset();
+    this.felt.reset();
     this.stopped = 0;
     this.aid.free = this.mode === 'free';
     this.aid.reset();
@@ -2057,6 +2057,14 @@ export class Drive {
         this.best = { ...(this.best || {}), beat: this.wins };
         write(BEST + this.list(this.aided), this.best);
       }
+      /* the best of them beaten, for the first time anywhere: it is on the
+       * car at once, for the donuts behind this page (./smokes.js) */
+      const gift = last && won && !tie && this.prefs.skill === SKILLS.length - 1 && !this.prefs.rainbow;
+      if (gift) {
+        this.prefs.rainbow = true;
+        this.prefs.smoke = RAINBOW;
+        write(PREFS, this.prefs);
+      }
       tag(`${this.C.name}, against ${name}`);
       left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
       const D = el('div', 'dr-duel');
@@ -2092,7 +2100,9 @@ export class Drive {
       /* (what to do better has no room under what they said, on the smallest
        * phone, when it is settled) */
       const told = b && this.passedMs > 1500;
-      if (spare === left || tie || !last || told) {
+      if (gift) {
+        left.append(make('p', 'gs-line dr-gift', 'Rainbow smoke is yours!'));
+      } else if (spare === left || tie || !last || told) {
         line(told ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)), b ? spare : left);
       }
       if (!last || tie) {
@@ -3499,6 +3509,7 @@ export class Drive {
           }
           if (e.q > 0.55) {
             this.say(e.q > 0.9 ? 'Perfect clip!' : 'Clip!', '', 'good', 750);
+            this.rumble(0.15, 0.3 + 0.4 * e.q, 70);
             S && S.event('good');
           }
           break;
@@ -3560,36 +3571,39 @@ export class Drive {
     J.events.length = 0;
   }
 
-  /* A pad has no rim to say it with: the tyres sliding, rough ground and a
-   * gear going in are in the hands instead, a tenth of a second at a time. */
+  /* A pad has no rim to say it with: what the car does (./felt.js), rough
+   * ground and a gear going in are in the hands instead, looked at twenty times
+   * a second and said ten. */
   buzz(dt) {
     if (this.hands.src !== 'pad') {
       return;
     }
     const { car } = this.me;
-    const shift = car.gear !== this.wasGear;
+    this.shifted = this.shifted || car.gear !== this.wasGear;
     this.wasGear = car.gear;
     this.buzzMs = (this.buzzMs || 0) - dt;
-    if (shift && car.speed > 2) {
+    this.feltMs = (this.feltMs || 0) + dt;
+    if (this.feltMs < 50) {
+      return;
+    }
+    const F = this.felt.step(this.feltMs / 1000, car, this.me.input.throttle, this.me.input.brake, this.me.judge && this.me.judge.paint);
+    this.feltMs = 0;
+    if (F.thump) {
+      this.buzzMs = 90;
+      this.rumble(F.strong, F.weak, 80);
+    } else if (this.shifted && car.speed > 2) {
       this.buzzMs = 110;
       this.rumble(0.35, 0.2, 90);
-    } else if (this.buzzMs <= 0) {
+    } else if (this.buzzMs <= 0 && Math.max(F.strong, F.weak, F.left, F.right) > 0.03) {
       this.buzzMs = 100;
-      let rough = 0;
-      let slide = 0;
-      for (const w of car.wheels) {
-        rough = Math.max(rough, w.rough);
-        slide = Math.max(slide, w.slide);
-      }
-      const a = car.speed > 3 ? clamp(rough * 0.6, 0, 0.6) : 0;
-      const b = car.speed > 3 ? clamp((slide - 1) * 0.22, 0, 0.4) : 0;
-      if (a > 0.05 || b > 0.05) {
-        this.rumble(a, b, 110);
-      }
+      this.rumble(F.strong, F.weak, 110, F.left, F.right);
     }
+    this.shifted = false;
   }
 
-  rumble(strong, weak, ms) {
+  /* A pad that can shake, does, and one that can shake its triggers too has
+   * `left` and `right` in them. */
+  rumble(strong, weak, ms, left = 0, right = 0) {
     if (this.hands.src !== 'pad') {
       return;
     }
@@ -3597,8 +3611,13 @@ export class Drive {
     const a = g && g.vibrationActuator;
     const k = this.rig.cfg.pad.shake;
     if (a && a.playEffect && k > 0) {
-      a.playEffect('dual-rumble', {
-        startDelay: 0, duration: ms, weakMagnitude: Math.min(1, weak * k), strongMagnitude: Math.min(1, strong * k),
+      const own = (left > 0 || right > 0) && a.effects && a.effects.includes('trigger-rumble');
+      a.playEffect(own ? 'trigger-rumble' : 'dual-rumble', {
+        startDelay: 0,
+        duration: ms,
+        weakMagnitude: Math.min(1, weak * k),
+        strongMagnitude: Math.min(1, strong * k),
+        ...(own ? { leftTrigger: Math.min(1, left * k), rightTrigger: Math.min(1, right * k) } : null),
       }).catch(() => {});
     }
   }
@@ -3624,7 +3643,7 @@ export class Drive {
   /* What a car drops this frame. */
   trail(slot, e, body, dt) {
     const p = e.pose;
-    this.fx.from(slot, p, body, dt, slot === 0 ? this.dye : null);
+    this.fx.from(slot, p, body, dt, slot === 0 ? this.dye : this.theirs);
     const h = this.heard(e);
     e.popT = (e.popT || 0) - dt;
     if ((h.pop || (e.car.limitT > 0 && e.car.throttleAt > 0.6)) && e.popT <= 0) {
@@ -3838,8 +3857,12 @@ export class Drive {
   }
 
   /* What is in your own tyres, and nobody else's. */
+  get theirs() {
+    return rivalDye(this.prefs.skill, this.prefs.smoke);
+  }
+
   get dye() {
-    return SMOKES[this.prefs.smoke][2];
+    return dyeOf(this.prefs.smoke, performance.now());
   }
 
   /* The nearest friend's car, by what can be told of it from outside: how

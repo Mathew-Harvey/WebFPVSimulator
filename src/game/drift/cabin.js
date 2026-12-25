@@ -46,7 +46,7 @@ import {
 import { carMaterial } from '../../car/paint.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { ART, PLAIN, SWITCHES, paintCabin } from './cabinart.js';
-import { inGlass, putInGlass, seen } from './mirror.js';
+import { inGlass, offCard, putInGlass, seen } from './mirror.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const near = (k, dt) => 1 - Math.exp(-k * dt);
@@ -222,12 +222,9 @@ function openShell(B, f, s0, hx) {
  * is what the smoke is coloured with, as in ./drive.js SMOKES. */
 const BEHIND = 4;
 export function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }, dye, many = BEHIND) {
-  const cv = document.createElement('canvas');
   const W = 768;
   const H = 192;
-  cv.width = W;
-  cv.height = H * many;
-  const c = cv.getContext('2d');
+  const [cv, c] = offCard(W, H * many);
   const hor = H * 0.54;
   const mix = (a, hex, u) => `#${a.clone().lerp(new THREE.Color(hex), u).getHexString()}`;
   const sky = uCarSky.value;
@@ -675,10 +672,7 @@ export class Cabin {
 
   dials(car, x, y) {
     const k = this.coarse ? 1 : 2;
-    const cv = document.createElement('canvas');
-    cv.width = 512 * k;
-    cv.height = 256 * k;
-    const g = cv.getContext('2d');
+    const [cv, g] = offCard(512 * k, 256 * k);
     g.scale(k, k);
     g.fillStyle = '#17131f';
     g.fillRect(0, 0, 512, 256);

@@ -86080,6 +86080,27 @@ Checked: lint:i18n (7552 strings, 671 patterns); each line looked up in German w
 
 Checked: minigames-check gtcup, together-shots drive and drivecircuit. Latency: none.
 
+## 2026-12-25 08:08Z, drift, Christmas round 14: what the hands feel, and rainbow smoke
+
+- THE PAD. Its shake went by how fast a tyre slides, which in a drift is always a lot: measured, on for 76 to 99 of every
+  100 looks and the same 0.40 from one end of a slide to the other. `felt.js`: a thump as the tail lets go and as it comes
+  back, a tremble that grows with the angle, a purr over the pink paint, strong as it starts to go round, and the triggers
+  for a locked front wheel and for more wheelspin than a drift needs. GT's thread pointed at it.
+- WHEELS. The spokes run together over 61 km/h, GT's wheel, in the colour of the spokes (`pale`), or a cream wheel went grey
+  and back six times a lap. Same draw, fewer triangles.
+- SMOKE (`smokes.js`). A friend in a room was drawn with white smoke whatever they chose. The colour goes in the hundreds
+  of a number the room already passes on, so the board is as it was. Pro has mint and Legend violet, and another when that
+  is what you have. Beat Legend on any track and rainbow smoke is yours: it is on the car at once, for the donuts behind the
+  results, and on the set up page from then on.
+- THE GLASS in the battle box leaned with its box, and two boxes that hide what is over their edges, with moving layers in
+  them, lean at the price of a mask and a picture on the side each. The card leans now and the glass is straight. The release
+  thread's card has a battle at 0.1 ms a picture more since the merge that brought it; whether this was it is being timed.
+- Went wrong: the shake's gear thump was lost for looks it did not take (kept until said); the first words of the prize were
+  cut off on a phone on its side; the rival's smoke was about to be thinned for that 0.1 ms and the card said it costs nothing.
+- Checked: check:swing 19 (four of them new), together-shots drive with the colour in it, the results at 1280x720, 667x375
+  and 390x844. verify not run: no quad physics here.
+- LATENCY: nothing more in a picture of driving. Fewer triangles in a wheel at speed and two masks fewer while you lead.
+
 ## 2026-12-25: the four games for somebody who has played a hundred times
 
 - The Mini games shelf still said "New!" on a game after you had a time in it. It drops the word once there is a time or a score on any of that game's tracks.
@@ -86088,6 +86109,53 @@ Checked: minigames-check gtcup, together-shots drive and drivecircuit. Latency: 
 - Drift's three new rainbow smoke strings added in nine languages ahead of the join.
 
 Checked: minigames-check menu, fit, tracks, surf, gt, drive, ride all passed; lint:i18n 7556 strings; screenshots at 1280x720 and 1920x1080 with seeded times. Latency: none, menu pages only.
+
+## 2026-12-25 08:23Z: drift, Christmas Day, the battle's tenth of a millisecond
+
+The release thread timed 0.1 ms more a picture on a real card in every battle
+since the mirror came (d575f0a7), and took it down to one thing: the mirror
+having been MADE, not anything it does each picture. Script time is the same
+before and after, measured here on a quiet machine (0.09 to 0.15 ms a frame
+late in a run on both), so nothing in our own loops was looked for further.
+
+The mirror kept a sheet of 27 pictures of the rival, 2328 by 810, as a canvas
+on the page, a layer of its own on the card. Now the sheet is plain memory
+(mirror.js, offCard), and the page has one picture of it, 388 by 162, painted
+again when it is another, a few times a second. The road, the smoke, the seat's
+drawing of the road behind and its dials are kept off the card the same way.
+The picture on the page is the same: looked at beside the old one.
+
+What went wrong: I measured script for an hour with other checks running, and
+the readings were noise twice as large as what I was looking for.
+
+## 2026-12-25, the bikes, round 8 of Christmas Day: lines under the dust, and a friend's hands
+
+- **Black lines right across the trail on a landing**, thin and dotted, one a
+  bump, on the eight real hills at Medium and High. The pen leaves out the
+  small crests of a trail by a number the dirt writes in the picture's alpha
+  (`DIRT_CODE`, light.js), and a puff of dust over it takes its share of that
+  number, so under every cloud the ground was dirt no more. It goes by "dirt's
+  number or less, and somewhere neither dirt's nor grass's" there now. Found
+  by looking at one landing twice as big, and then by taking the hill's parts
+  off one kind at a time until the lines went.
+- **A friend in a room sees a hand or a foot come off.** In the air and down
+  at once is nobody's bike, so the two bits that were sent already say it, and
+  the friend's own page works out which from how far over the bike is. Not a
+  byte more, and `main.js` is as it was. rumble-ride has both ends of it.
+- **Looked for and not there**: what a long evening leaves behind. Nine rides in
+  a row on one track end with the pictures, the shapes, the listeners and the
+  page's parts of the second, and five changes of track end with 29, 28, 30, 28 and
+  30 pictures held by the card itself. three.js counts one or two more each
+  time and is wrong.
+- Looked at a filmed rider with both hands off from three metres: up, wide, and
+  back on the bars before the ground.
+
+What went wrong: took the lines for the dust itself first, as they went when it
+was hidden.
+
+Latency: a few sums more on a pixel that the pen was going to draw a line on
+near dirt, none anywhere else, Medium and High only. Not timed on a graphics
+card: a rise by reading, a very small one.
 
 ## 2026-12-25: the four games' pages click like the title menu
 

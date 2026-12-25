@@ -158,6 +158,10 @@ export function planEdit(F, by = new Set(), land = () => false) {
           }
         }
         i = j;
+      } else if (q.state === DOING.out && q.claim && at(n - 1) - at(i) > 1.2) {
+        /* whoever won it, both arms up on what is left of their wave */
+        hold(back(i, at(i) - 0.5), n - 1, 'ahead');
+        break;
       } else if (q.state === DOING.down) {
         hold(back(i, at(i) - 0.7), n - 1, 'side');
         drag(i, on(i, at(i) + 0.8), SLOW.down);

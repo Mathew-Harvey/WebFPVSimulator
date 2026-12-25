@@ -2485,6 +2485,8 @@ export default {
 "1hoydon": "Taille standard : l'image est dessinée avec environ 2 millions de pixels, quelle que soit la taille de l'écran, puis étirée pour s'ajuster. Le plus faible retard, et un peu floue sur un écran 4K. Plus nette et Pleine taille dessinent davantage, ce qui coûte du temps d'image et donc du retard. Le texte et les menus restent nets dans les deux cas.",
 "j4dpzi": "au-dessus de l’eau",
 "15petx9": "Il fallait {0}, alors à fond",
+"sb6g57": "Encore un !",
+"a3x4v9": "RÉUSSI",
 "92k1do": "{0} vagues laissées passer pour attendre celle-ci",
 "1b72843": "Disponible dès ta prochaine meilleure descente.",
 "xxuwkv": "{0}. Transparent, sur le même chrono.",

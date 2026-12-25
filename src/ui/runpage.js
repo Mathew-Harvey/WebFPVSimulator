@@ -43,7 +43,7 @@ import { fontFor, tr } from '../i18n/i18n.js';
 import {
   INK, INKS, PAPER, SFX, drawRuns, drawSfx, drawWord, sfxWidth, wordWidth,
 } from './lettering.js';
-import { closePadRow, openPadRow } from './padkeys.js';
+import { closePadRow, openPadRow, pageShell } from './padkeys.js';
 
 /* four by five, which is what a phone's feed shows whole */
 export const PAGE_W = 1080;
@@ -91,7 +91,7 @@ function panel(ctx, P, pic, zoom = 1) {
     const y = y0 + (h - pic.height * k) / 2;
     ctx.drawImage(pic, x, y, pic.width * k, pic.height * k);
     ctx.restore();
-    return (pic.marks || []).map((m) => m && [x + m[0] * pic.width * k, y + m[1] * pic.height * k]);
+    return (pic.marks || [pic.mark]).map((m) => m && [x + m[0] * pic.width * k, y + m[1] * pic.height * k]);
   }
   ctx.restore();
   return [];
@@ -429,8 +429,12 @@ export function openPage(root, {
       back();
     },
   };
-  done.addEventListener('click', () => it.close());
+  done.addEventListener('click', () => {
+    pageShell.sound('back');
+    it.close();
+  });
   save.addEventListener('click', async () => {
+    pageShell.sound('select');
     save.disabled = true;
     try {
       const poster = draw(el('canvas'), kept, words, times);

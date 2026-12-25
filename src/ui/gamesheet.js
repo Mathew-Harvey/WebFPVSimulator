@@ -64,6 +64,19 @@ const CSS = `
 .gs-badge { animation: gs-stamp .3s .35s cubic-bezier(.3,1.5,.5,1) both; }
 @keyframes gs-stamp { from { transform: rotate(-9deg) scale(2.6); opacity: 0; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gs-badge { animation: none; } }
+/* A page arrives as the title's pages turn, a beat of movement, on the scale
+   and translate of their own so it lies over whatever tilt each has. And on
+   the results what was earned lands in turn: the bars fill, the grade and
+   the medals are stamped. */
+.gs { animation: gs-in .18s cubic-bezier(.2,1.4,.4,1); }
+@keyframes gs-in { from { scale: .94; translate: 0 10px; } }
+.gs .dr-bars u i { animation: gs-fill .55s .12s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes gs-fill { from { scale: 0 1; } }
+.gs .dr-grade { animation: gs-stamp .3s .6s cubic-bezier(.3,1.5,.5,1) both; }
+.gs .ride-medals .is-won i { animation: gs-stamp .3s .3s cubic-bezier(.3,1.5,.5,1) both; }
+.gs .ride-medals .is-won.is-m1 i { animation-delay: .45s; }
+.gs .ride-medals .is-won.is-m2 i { animation-delay: .6s; }
+@media (prefers-reduced-motion: reduce) { .gs, .gs .dr-bars u i, .gs .dr-grade, .gs .ride-medals .is-won i { animation: none; } }
 .gs-line { margin: 0 0 10px; font: 800 14px/1.4 var(--ui-font); }
 .gs-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 12px; font: 800 12px/1.25 var(--ui-font); }
 .gs-facts b { display: block; font: 900 italic 21px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -235,6 +248,7 @@ export function press(text, act, cls = '') {
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     b.blur();
+    pageShell.sound('select');
     act();
   });
   return b;
@@ -719,6 +733,7 @@ export class SetupSheet {
     if (this.s.rows[i].rest) {
       return;
     }
+    pageShell.sound('adjust');
     if (this.turned) {
       this.turned();
     }
@@ -752,6 +767,7 @@ export class SetupSheet {
           this.at = (this.at + (down ? 1 : this.n - 1)) % this.n;
         } while (!this.shown(this.at));
       }
+      pageShell.sound('move');
       this.draw();
       const on = this.el.querySelector('.gs-row.is-on, button.is-on');
       if (on) {
@@ -762,16 +778,19 @@ export class SetupSheet {
         this.turn(this.at, right ? 1 : -1);
       } else {
         this.at = Math.max(g, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
+        pageShell.sound('move');
         this.draw();
       }
     } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {
       const row = this.s.rows[this.at];
+      pageShell.sound('select');
       if (row && row.open) {
         row.open();
       } else {
         (this.at > g ? this.s.more[this.at - g - 1] : this.s.go).act();
       }
     } else if (code === 'Escape') {
+      pageShell.sound('back');
       if (this.listing) {
         this.turnOver(false);
         return true;

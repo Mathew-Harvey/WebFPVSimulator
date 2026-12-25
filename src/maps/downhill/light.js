@@ -690,7 +690,14 @@ export function gradeOf(post, sky) {
          * corner: a hill of them was a page of hatching. A crest with a drop
          * past it is still drawn. */
         vec4 dhD = abs( dhR - ${DIRT_CODE.toFixed(2)} );
-        if ( abs( dhC - ${DIRT_CODE.toFixed(2)} ) + dhD.x + dhD.y + dhD.z + dhD.w < 0.02 ) {
+        float dhB = abs( dhC - ${DIRT_CODE.toFixed(2)} ) + dhD.x + dhD.y + dhD.z + dhD.w;
+        /* AND UNDER DUST IT IS STILL A TRAIL. A puff over it takes its share
+         * of the code, so the ground was no dirt that the pen knew of and a
+         * landing had a black line a bump, right across the trail: every tap
+         * under dirt's own number, and one that is neither dirt nor grass. */
+        vec4 dhO = min( dhD, abs( dhR - ${GRASS_CODE.toFixed(2)} ) );
+        bool dhU = max( dhC, max( max( dhR.x, dhR.y ), max( dhR.z, dhR.w ) ) ) < ${(DIRT_CODE + 0.01).toFixed(2)} && max( max( dhO.x, dhO.y ), max( dhO.z, dhO.w ) ) > 0.004;
+        if ( dhB < 0.02 || dhU ) {
           float gap = max( max( abs( dl - dc ), abs( dr - dc ) ), max( abs( du - dc ), abs( dd - dc ) ) ) / dc;
           edge *= mix( 0.0, 1.0, smoothstep( 0.16, 0.5, gap ) );
         }

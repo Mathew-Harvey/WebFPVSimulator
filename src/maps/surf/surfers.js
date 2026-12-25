@@ -1489,6 +1489,17 @@ export function buildSurfers(at, low = false) {
       f.y = at2(2);
       f.z = at2(3);
       f.state = D[o] - 1;
+      /* a film is taken from in front for the most part, and so whoever falls
+       * comes down the outside of it here too (`outside`): walked there from
+       * where they are when they go, for there is no cut to put them there on */
+      for (const H of f.heap) {
+        H.far = true;
+        if (f.state !== DOING.down) {
+          H.up = 0;
+          H.x = 0;
+          H.t = t;
+        }
+      }
       const up = f.state === DOING.down ? heaped(f.heap[0], f.x + Y.x * WAIST, f.y + Y.y * WAIST, f.z + Y.z * WAIST, t) : 0;
       M.setPosition(f.x + (f.state === DOING.down ? f.heap[0].x : 0), f.y + up, f.z);
       f.mesh.matrix.copy(M);
@@ -1680,15 +1691,27 @@ export function buildSurfers(at, low = false) {
      * them and their board, however far in it the sum has them: there is a
      * fall of white water between them and the lens for all of it, and what is
      * seen of anybody it has is what comes to the face of it. Put there at
-     * once, and back at once, so it is only for a cut.
+     * once, and back at once, so it is only for a cut; but with a clock,
+     * walked there from where they are after it (a film, before they go).
      */
-    outside(on) {
+    outside(on, t) {
       for (const H of all[SELF].heap) {
+        if (t !== undefined) {
+          H.far = on;
+          H.up = 0;
+          H.x = 0;
+          H.t = t;
+          continue;
+        }
         if (Boolean(H.far) !== on) {
           H.far = on;
           H.t = NaN;
         }
       }
+    },
+    /* how far out from where the sum has them they are drawn */
+    get out() {
+      return all[SELF].heap[0].x;
     },
     /* the middle of them, as they are drawn */
     middle(out) {

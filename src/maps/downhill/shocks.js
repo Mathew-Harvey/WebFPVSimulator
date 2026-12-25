@@ -150,6 +150,7 @@ export function primed(flights, s, v) {
 export class Shocks {
   constructor() {
     this.idle = 0;
+    this.live = 0;
     this.rock = 0;
     this.kick = 0;
     this.free = 0;
@@ -278,10 +279,19 @@ export class Shocks {
       this.lean = Math.sin(Math.floor((o.at || 0) / 8) * 2.4) > 0 ? 1 : -1;
     }
     const pose = air && !turned ? this.lean * smooth((this.aloft - 0.05) / 0.42) * (1 - 0.7 * smooth((this.aloft - 0.6) / 0.7)) * (1 - meet) * (1 - clamp((roll1 + (o.yaw < 0 ? -o.yaw : o.yaw)) * 3, 0, 1)) * (this.inside ? 0.25 : 1) : 0;
-    this.rock = air ? ease1(this.rock, 0.2 * pose, dt * 9) : -ROCK * hard * Math.sin(this.crank);
-    /* and nobody holds quite still, on the straightest of trails: the weight
-     * is always on its way somewhere */
+    /* AND NOBODY HOLDS STILL, on the straightest of trails: with level feet the
+     * bike is let move under them, a little over to one side and back, the hips
+     * go the other way and after them the shoulders, and the knees and the
+     * elbows give and take. It was a statue on wheels from behind as soon as
+     * the pedalling stopped. Less of it hard over in a bend, which is work
+     * enough, and little for eyes that are in that helmet. */
     this.idle += dt;
+    const w = this.idle;
+    this.live = ease1(this.live, air || this.calm < 0.3 ? 0 : (1 - this.sway) * clamp((o.v - 2) / 7, 0, 1) * (1 - clamp(roll1 * 1.8, 0, 0.8)) * (1 - 0.5 * brake) * (this.inside ? 0.2 : 1), dt * 5);
+    const loose = this.live * (0.62 * Math.sin(w * 3.7) + 0.38 * Math.sin(w * 6.9 + 1.7));
+    const after = this.live * (0.62 * Math.sin(w * 3.7 - 0.9) + 0.38 * Math.sin(w * 6.9 + 0.6));
+    const flex = this.live * (0.5 * Math.sin(w * 4.3 + 0.4) + 0.5 * Math.sin(w * 2.3));
+    this.rock = air ? ease1(this.rock, 0.2 * pose, dt * 9) : -ROCK * hard * Math.sin(this.crank) + 0.13 * loose;
     this.kick = ease1(this.kick, 0.2 * pose, dt * 9);
     const find = air ? pose * 1.1 : (1 - this.sway) * clamp(o.v / 8, 0, 1) * (Math.sin(this.idle * 1.9) + 0.7 * Math.sin(this.idle * 3.7 + 1));
     /* HANDS OFF, OR A FOOT: it is as far out as the run says, sat up and back
@@ -293,17 +303,17 @@ export class Shocks {
       this.foot = 0;
     }
     const hipX = -0.06 * tuck - 0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off + 0.06 * this.free;
-    const hipY = -0.07 * tuck - 0.15 * low - 0.05 * brake + 0.06 * this.sway + 0.022 * hard * Math.cos(this.crank * 2) - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned + 0.06 * this.free;
+    const hipY = -0.07 * tuck - 0.15 * low - 0.05 * brake + 0.06 * this.sway + 0.022 * hard * Math.cos(this.crank * 2) - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned + 0.06 * this.free + 0.05 * flex;
     const chestX = 0.05 * tuck + 0.03 * low - 0.07 * brake + 0.09 * this.sway + steep * (air ? 0.14 : 0.24) + 0.02 * float - 0.03 * meet - 0.05 * turned - 0.2 * this.free;
-    const chestY = -0.12 * tuck - 0.17 * low - 0.03 * brake - 0.07 * this.sway - 0.3 * float + 0.1 * meet + 0.12 * off - 0.08 * turned + 0.2 * this.free;
+    const chestY = -0.12 * tuck - 0.17 * low - 0.03 * brake - 0.07 * this.sway - 0.3 * float + 0.1 * meet + 0.12 * off - 0.08 * turned + 0.2 * this.free + 0.03 * flex + 0.03 * after;
     /* THE BIKE LEANS AND THE RIDER DOES NOT, or not as far: it is pushed down
      * under them into the corner, and they stay up over the tyres. So on the
      * bike, whose way up this is measured in, they are to the outside of it. In
      * the air it is the same, and a whip is the bike laid over under a rider
      * who goes straight on. */
     const stay = roll / (1 + 0.5 * roll1) + this.rock;
-    const hipZ = -0.3 * stay + 0.022 * find + 0.07 * this.foot;
-    const chestZ = -0.2 * stay + 0.03 * find;
+    const hipZ = -0.3 * stay + 0.022 * find + 0.07 * this.foot - 0.05 * after;
+    const chestZ = -0.2 * stay + 0.03 * find + 0.055 * after;
 
     /* the ground, turned up under a corner taken fast, is heavier */
     const heavy = air ? 0 : clamp(1 / Math.max(0.45, Math.cos(roll)) - 1, 0, 1.2) * G * 0.8;

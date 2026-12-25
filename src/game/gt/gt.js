@@ -56,9 +56,12 @@ import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
 } from './keep.js';
 import { Heard, Teller } from './tell.js';
-import { Driver, DRIVERS, habitOf } from './driver.js';
+import {
+  Driver, DRIVERS, habitOf, nothingKnown, rememberedBy,
+} from './driver.js';
 import { racePath, speedsFor } from './line.js';
 import { ADVICE, Coach } from './coach.js';
+import { Drill, bendsOf } from './drill.js';
 import {
   AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, Wheel, assist, mind, setCar, setOf,
 } from './help.js';
@@ -78,6 +81,7 @@ import { TrackFx, smoking } from './trackfx.js';
 import { Knocks } from './knocks.js';
 import { PLANS } from './plans.js';
 import { trophy } from './trophy.js';
+import { tr } from '../../i18n/i18n.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
 } from '../../input/rig.js';
@@ -153,6 +157,8 @@ const PREF_KEY = 'webfpv.gt.prefs.v1';
 const PREF_V = 2;
 const BEST_KEY = 'webfpv.gt.best.v1.';
 const GHOST_KEY = 'webfpv.gt.ghost.v1.';
+/* and the best through each bend driven by itself: { its name: s } */
+const BENDS_KEY = 'webfpv.gt.bends.v1.';
 const MARK = 100;
 const read = (key, or) => {
   try {
@@ -254,6 +260,7 @@ export function bestOf(car, help = 0, id = ring().id) {
 /* A ghost is a place every tenth of a second, and a quarter where a lap is
  * minutes long. */
 const ghostMs = () => (ring().length > 9000 ? 250 : 100);
+const GHOST_BEND = 60;
 
 /* What a friend's lens is given, and what it counts as having in frame:
  * as ../ride.js has it, for something longer and quicker than a bike. */
@@ -428,8 +435,17 @@ export class GtGame {
   }
 
   /* From the pause the circuit is picked already (Ui.changeTrack), and the set
-   * up page comes with it chosen. From the results it is asked over it. */
+   * up page comes with it chosen. From the results it is asked over them, so
+   * Back is the results, and only another circuit ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('car', { at: this.R.id, sheet: {} }).then((to) => {
+        if (to && to.map !== this.R.id && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.garage();
     if (!this.sheet) {
       return;
@@ -647,6 +663,7 @@ export class GtGame {
   /* Off to it, on the circuit that is picked: here, or on its own map once
    * that is up. */
   begin(practice) {
+    this.oneBend = '';
     if (!this.here && this.prefs.track !== this.R.id && this.env.toTrack) {
       then = practice ? 'practice' : 'race';
       this.save();
@@ -1194,11 +1211,16 @@ export class GtGame {
     this.inRoom = Boolean(room);
     this.table = false;
     this.newBest = false;
+    /* what the rivals have learnt of whoever drives, on this road */
+    if (!this.known || this.known.id !== this.R.id) {
+      this.known = { id: this.R.id, by: nothingKnown() };
+    }
     this.race = new Race({
       laps: this.laps,
       level: this.level,
       practice,
       wear: p.help === MANUAL,
+      known: room || practice ? null : this.known.by,
       seed: cup ? seed + (cup.at + 1) * 1009 : seed,
       bots: field.length,
       field: field.map((k, i) => ({ car: this.cars.entries[k].car, k, ...(room ? room.bots[i] : null) })),
@@ -1239,6 +1261,7 @@ export class GtGame {
     this.heatSaid = 0;
     this.wornSaid = false;
     this.habits = new Set();
+    this.recalls = new Set();
     this.habitAt = 0;
     this.trendAt = -1;
     this.trend = null;
@@ -1269,6 +1292,16 @@ export class GtGame {
     this.toFind = 0;
     this.recall();
     this.gi = 0;
+    /* one bend of it, if that is what was asked for */
+    const bend = practice && !room && this.coach && this.oneBend ? bendsOf(m.spec).find((q) => q.name === this.oneBend) : null;
+    this.oneBend = bend ? bend.name : '';
+    this.drill = bend ? new Drill(bend) : null;
+    if (bend) {
+      const b = (read(BENDS_KEY + listOf(p.car, p.help), {}) || {})[bend.name];
+      this.drill.best = b > bend.ideal * 0.9 ? b : 0;
+      this.drill.path = null;
+      this.fromTop();
+    }
     this.cars.race(true, this.me, field);
     this.finer();
     this.knocks.brace([this.me, ...field]);
@@ -1293,6 +1326,11 @@ export class GtGame {
       H.tip.hidden = Boolean(told);
       H.tip.textContent = says(this.tips());
       this.tipMs = told ? 0 : (practice ? 7000 : 9000);
+      if (bend) {
+        H.tip.hidden = true;
+        this.tipMs = 0;
+        H.say(bend.name, 1500);
+      }
     }
     this.mountSound();
     this.pose(0);
@@ -1561,6 +1599,9 @@ export class GtGame {
       if (this.coach && this.driving) {
         const L = this.R.length;
         this.coach.frame(((c.dist % L) + L) % L, c.speed, R.clock);
+      }
+      if (this.drill && this.driving) {
+        this.drilled(this.drill.frame(R, c));
       }
       this.heed();
       this.t += dt;
@@ -2062,11 +2103,11 @@ export class GtGame {
   /* A lap on one's own is for the next medal up: it, or nothing in a race and
    * with all three. */
   goal() {
-    const t = this.best ? this.best.t : 1e9;
+    const t = (this.drill ? this.drill.best : this.best && this.best.t) || 1e9;
     if (this.goalFor !== t || this.goalIn !== this.race) {
       this.goalFor = t;
       this.goalIn = this.race;
-      const ideal = this.race.practice && !this.here ? idealOf(this.prefs.car) : 0;
+      const ideal = this.drill ? this.drill.bend.ideal : (this.race.practice && !this.here ? idealOf(this.prefs.car) : 0);
       this.goalIs = ideal ? targetsFor(ideal)[reached(t, ideal)] || null : null;
     }
     return this.goalIs;
@@ -2189,6 +2230,20 @@ export class GtGame {
       }
       left.append(make('p', 'gs-line', `To beat in the ${GT3_CARS[p.car].name}`), facts);
     }
+    let bends = null;
+    if (ideal && !(this.env.seat && this.env.seat())) {
+      const row = el('div', 'gt-bends');
+      this.bendButtons(row, null, () => close(true));
+      const whole = Boolean(this.drill && this.race);
+      if (whole) {
+        row.prepend(press('Whole laps again', () => {
+          this.oneBend = '';
+          close(true);
+        }, 'gt-bend is-whole'));
+      }
+      bends = el('div', 'gt-one');
+      bends.append(make('p', 'gs-line', 'Practise one bend, over and over'), row);
+    }
     const right = N.appendChild(make('div', 'gt-list'));
     this.list = el('div', 'gt-table');
     GT3_ORDER.forEach((car, i) => {
@@ -2202,15 +2257,21 @@ export class GtGame {
     });
     right.append(this.list);
     const shade = el('div', 'gt gt-over');
-    const close = () => {
+    const close = (go = false) => {
       window.removeEventListener('keydown', keys, true);
       window.removeEventListener('keyup', keys, true);
       closePadRow(N);
       shade.remove();
       this.paging = null;
       this.hands.first = true;
+      if (go === true && this.linking) {
+        /* (as in begin) */
+        this.held = true;
+      } else if (go === true) {
+        this.start(true);
+      }
       if (done) {
-        done();
+        done(go === true);
       } else if (this.state === 'garage' && !this.gone) {
         this.page(at);
       }
@@ -2234,7 +2295,10 @@ export class GtGame {
       }
     };
     const acts = make('div', 'gs-acts');
-    acts.append(press('Back', close, 'gs-go'));
+    acts.append(press('Back', () => close(), 'gs-go'));
+    if (bends) {
+      N.append(bends);
+    }
     N.appendChild(make('div', 'gt-acts')).append(acts);
     this.paging = { close };
     shade.append(N);
@@ -2390,8 +2454,13 @@ export class GtGame {
     const finds = this.finds(this.coach && this.coach.best);
     if (finds.length) {
       const box = make('div', 'gt-find');
-      box.append(make('b', '', 'Time to find'));
-      for (const q of finds) {
+      const alone = !this.cup && !this.inRoom;
+      box.append(make('b', '', alone ? 'Time to find: pick a bend to practise it' : 'Time to find'));
+      if (alone) {
+        /* a press on one is off to practise it */
+        this.bendButtons(box, finds, () => this.start(true));
+      }
+      for (const q of alone ? [] : finds) {
         const line = el('p');
         line.append(make('b', '', q.name), make('i', '', `${q.s.toFixed(1)} s`), make('span', '', q.do ? ADVICE[q.do] : ''));
         box.append(line);
@@ -2410,10 +2479,8 @@ export class GtGame {
       next: this.nearer(),
       setUp: () => this.garage(),
       film: () => this.showFilm(),
-      extra: this.cup && !this.cupOver ? ['End the cup', () => {
-        saveCup(null);
-        this.garage();
-      }] : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
+      extra: this.cup && !this.cupOver ? ['End the cup', () => this.endCup(row.foot)]
+        : (seat || !this.canChangeTrack() ? null : ['Change track', () => this.changeTrack()]),
       quad: this.env.onFilm ? [this.here ? 'Fly the quad' : 'Film it', () => this.env.onFilm()] : null,
     });
     row.foot.classList.add('gt-acts');
@@ -2478,6 +2545,23 @@ export class GtGame {
     show(this.cupOver ? 1 : 0);
   }
 
+  /* A cup is five races, and its button stands among the others, one press of
+   * a pad from any of them: it goes on the second. */
+  endCup(foot) {
+    const b = [...foot.querySelectorAll('button')].find((q) => q.textContent === tr('End the cup') || q.dataset.sure);
+    if (b && !b.dataset.sure) {
+      b.dataset.sure = '1';
+      b.textContent = tr('Sure? End it');
+      setTimeout(() => {
+        delete b.dataset.sure;
+        b.textContent = tr('End the cup');
+      }, 5000);
+      return;
+    }
+    saveCup(null);
+    this.garage();
+  }
+
   /* The race as a page of manga, to keep, beside the film of it. */
   pageButton() {
     const b = press('Manga page', () => {
@@ -2515,6 +2599,88 @@ export class GtGame {
     this.watch();
   }
 
+  /* One bend, over and over (./drill.js): the car before it again. */
+  fromTop() {
+    const c = this.player;
+    this.drill.put(this.race, c);
+    this.knocks.whole(this.me, (this.race.clock + 2.5) * 1000);
+    this.lapGhost = [];
+    this.marks = [];
+    this.camPos = null;
+    this.look.ready = false;
+    this.fade();
+  }
+
+  /* A frame of black, over a car that has been put somewhere else. */
+  fade() {
+    if (this.hud) {
+      this.hud.black.classList.add('on');
+      requestAnimationFrame(() => requestAnimationFrame(() => this.hud && this.hud.black.classList.remove('on')));
+    }
+  }
+
+  drilled(what) {
+    const D = this.drill;
+    const H = this.hud;
+    if (what === 'again') {
+      this.fromTop();
+    } else if (what === 'lost' && H) {
+      H.tell('Another go', 1400);
+    } else if (what === 'done') {
+      const { bend, time, best } = D;
+      const better = D.ok && (!best || time < best);
+      const n = better ? reached(time, bend.ideal) : 0;
+      if (better) {
+        const key = BENDS_KEY + listOf(this.prefs.car, this.prefs.help);
+        const all = read(key, {}) || {};
+        all[bend.name] = Math.round(time * 1000) / 1000;
+        write(key, all);
+        D.best = time;
+        D.path = this.lapGhost;
+      }
+      const S = this.sounds.get('me');
+      if (S && better) {
+        S.event('bank');
+      }
+      if (!H) {
+        return;
+      }
+      if (!D.ok) {
+        H.tell('Off the road: that one does not count', 1500, true);
+        return;
+      }
+      if (best) {
+        H.gapTo(time - best, 2600);
+      }
+      if (n > (best ? reached(best, bend.ideal) : 0)) {
+        H.say(`${TARGETS[n - 1].name}!`, 1400, 'good');
+      } else if (better && best) {
+        H.say('New best!', 1200, 'good');
+      }
+      H.tell(`${bend.name}: ${fmt(time)}`, 1500);
+    }
+  }
+
+  /* The bends of this circuit, to be driven one at a time, as buttons for a
+   * page: [{ name, s, do }] with something under each, or every one there is
+   * with its medal and the best through it. */
+  bendButtons(box, list, go) {
+    const p = this.prefs;
+    const all = read(BENDS_KEY + listOf(p.car, p.help), {}) || {};
+    for (const q of list || bendsOf(GT3_CARS[p.car])) {
+      const b = press('', () => {
+        this.oneBend = q.name;
+        go();
+      }, 'gt-bend');
+      const won = q.ideal && all[q.name] ? reached(all[q.name], q.ideal) : 0;
+      const dot = el('u');
+      dot.style.background = won ? TARGETS[won - 1].colour : 'none';
+      b.append(...(list ? [] : [dot]), make('b', '', q.name), el('i', '', list ? `${q.s.toFixed(1)} s` : (all[q.name] ? fmt(all[q.name]) : '')), ...(list && q.do ? [make('span', '', ADVICE[q.do])] : []));
+      box.append(b);
+    }
+    return box;
+  }
+
   /* R: back on the track, where it was left; and in practice the run up to the
    * line again, for a lap that starts there. */
   rescue(byItself = false) {
@@ -2523,6 +2689,10 @@ export class GtGame {
       return;
     }
     const c = this.player;
+    if (this.drill) {
+      this.fromTop();
+      return;
+    }
     if (R.practice && this.here) {
       /* somewhere on a map with no edge to it: on the lap again, at the
        * place it was left */
@@ -2551,9 +2721,8 @@ export class GtGame {
     if (this.lesson && !byItself) {
       this.lesson.did('again');
     }
+    this.fade();
     if (this.hud) {
-      this.hud.black.classList.add('on');
-      requestAnimationFrame(() => requestAnimationFrame(() => this.hud && this.hud.black.classList.remove('on')));
       /* it is one frame of black and a car that has moved a little: said */
       this.hud.tell('Back on the track', 1600);
     }
@@ -2634,6 +2803,13 @@ export class GtGame {
   /* The best lap, `ghostMs` at a time: x, z and the way it faces,
    * whole centimetres. */
   keepGhost(c) {
+    if (this.drill) {
+      const n = this.lapGhost.length / 4;
+      if (!this.drill.over && (this.race.clock - this.drill.began) * 1000 >= n * GHOST_BEND && n < 1200) {
+        this.lapGhost.push(Math.round(c.x * 100), Math.round(c.z * 100), Math.round(c.hx * 1000), Math.round(c.hz * 1000));
+      }
+      return;
+    }
     if (!(c.lap > 0) || c.done) {
       return;
     }
@@ -2651,12 +2827,13 @@ export class GtGame {
   }
 
   chaseGhost(c) {
-    const D = this.ghost;
-    if (!Array.isArray(D) || D.length < 240 || !this.race.practice || !this.prefs.ghost || !(c.lap > 0)) {
+    const one = this.drill;
+    const D = one ? one.path : this.ghost;
+    if (!Array.isArray(D) || D.length < (one ? 12 : 240) || !this.race.practice || !this.prefs.ghost || !(one || c.lap > 0)) {
       this.cars.ghostHide();
       return;
     }
-    const t = ((this.race.clock - c.lapStart) * 1000) / this.ghostMs;
+    const t = one ? ((this.race.clock - one.began) * 1000) / GHOST_BEND : ((this.race.clock - c.lapStart) * 1000) / this.ghostMs;
     const i = Math.floor(t);
     if (i < 0 || (i + 2) * 4 > D.length) {
       this.cars.ghostHide();
@@ -3740,15 +3917,17 @@ export class GtGame {
     }
     H.gauges(m, this.hands.input);
     this.warmth();
-    const t = c.done ? c.time : (c.lap > 0 ? R.clock - c.lapStart : 0);
-    const M = this.best && this.best.by;
+    const one = this.drill;
+    const t = one ? one.time : (c.done ? c.time : (c.lap > 0 ? R.clock - c.lapStart : 0));
+    const M = !one && this.best && this.best.by;
     if (M && this.marks.length && this.marks.length <= M.length && c.lap > 0 && !c.done && now - (this.gapAt || 0) > 200 && !(H.deltaMs > 1200)) {
       this.gapAt = now;
       H.gapTo(this.marks[this.marks.length - 1] - M[this.marks.length - 1], 1200);
     }
-    H.put('t', H.timeN, c.done ? fmt(c.time + c.penalty, 1) : fmt(t, 1));
-    H.flag('void', H.time, 'is-void', !c.lapOk && !c.done && c.lap > 0 && R.practice);
-    H.put('tb', H.timeB, this.best ? `Best ${fmt(this.best.t)}` : '');
+    H.put('t', H.timeN, c.done ? fmt(c.time + c.penalty, 1) : fmt(t, one && one.over ? 2 : 1));
+    H.flag('void', H.time, 'is-void', one ? !one.ok : !c.lapOk && !c.done && c.lap > 0 && R.practice);
+    const most = one ? one.best : (this.best ? this.best.t : 0);
+    H.put('tb', H.timeB, most ? `Best ${fmt(most)}` : '');
     H.goal(this.goal());
     H.hurry((m.speed - 52) / 26);
     if (now - (this.slowAt || 0) < 100) {
@@ -3756,7 +3935,7 @@ export class GtGame {
     }
     this.slowAt = now;
     H.put('p', H.pos, `P${c.place}`);
-    H.put('po', H.posOf, R.practice ? (c.lap > 0 ? `Lap ${c.lap}` : 'Out lap') : `Lap ${clamp(c.lap, 1, this.laps)} of ${this.laps}`);
+    H.put('po', H.posOf, one ? `Go ${one.run}` : R.practice ? (c.lap > 0 ? `Lap ${c.lap}` : 'Out lap') : `Lap ${clamp(c.lap, 1, this.laps)} of ${this.laps}`);
     this.whereNow(c);
     if (this.toFind && this.t > this.toFind && H.note.hidden) {
       this.toFind = 0;
@@ -3882,6 +4061,13 @@ export class GtGame {
     /* for five seconds together */
     this.after = a && this.after && this.after.q === a ? this.after : { q: a, t: now };
     this.before = b && this.before && this.before.q === b ? this.before : { q: b, t: now };
+    /* one that knows where you went by it last time, as it shuts that door */
+    const learnt = a && this.hud.note.hidden && !this.recalls.has(a.name) ? rememberedBy(a) : '';
+    if (learnt) {
+      this.recalls.add(a.name);
+      this.hud.tell(learnt, 2600);
+      return;
+    }
     if (now < (this.habitAt || 0) || !this.hud.note.hidden || this.hud.cornerMs > 0 || c.speed < 35) {
       return;
     }

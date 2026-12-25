@@ -187,10 +187,10 @@ export const SPEC = {
   dress(B, K, F) {
     const back = (p) => [-p.way[0], -p.way[1]];
 
-    TUNNELS.forEach(([a, b]) => {
+    TUNNELS.forEach(([a, b], nth) => {
       const h = 2.7;
       const thick = 0.4;
-      F.tunnel(B, K, a, b, { h, thick, out: 0.45, wing: 2.6, m: 'dhConcreteDark', face: 'dhWallStone' });
+      F.tunnel(B, K, a, b, { h, thick, out: 0.45, wing: 2.6, m: 'dhConcreteDark', face: 'dhWallStone', art: ['send', 'hold', 'brakes', 'word'][nth] });
       /* the road over it, level, and what holds it up */
       const n = Math.round((b - a) / 2.5);
       const top = Math.max(K.course.surf(a), K.course.surf(a + 2)) + h + thick + 0.35;

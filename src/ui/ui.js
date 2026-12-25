@@ -3167,6 +3167,19 @@ function gameBestOf(key) {
 
 /* The circuit the race cars were last on, for the one card they have: the
  * garage keeps it (src/game/gt/gt.js, PREF_KEY). */
+/* Which games on the ground this player has a time or a score in, on any of
+ * their tracks: readGameBests says only one track's for each. */
+function groundPlayed() {
+  const HEADS = { car: 'webfpv.gt.best.v1.', drift: 'webfpv.drive.best.v1.', bike: 'webfpv.downhill.best2.', surf: 'webfpv.surf.best.v1' };
+  try {
+    const st = globalThis.localStorage;
+    const keys = Array.from({ length: st.length }, (q, i) => st.key(i) || '');
+    return new Set(Object.keys(HEADS).filter((game) => keys.some((k) => k.startsWith(HEADS[game]))));
+  } catch (e) {
+    return new Set();
+  }
+}
+
 function lastRing() {
   try {
     const { track } = JSON.parse(globalThis.localStorage.getItem('webfpv.gt.prefs.v1') || '{}');
@@ -11366,6 +11379,7 @@ export class Ui {
            * came up (show resets it), not on every call. */
           if (!this.gameBests) {
             this.gameBests = readGameBests();
+            this.gamesPlayed = groundPlayed();
           }
           const bests = this.gameBests;
           return [
@@ -11373,7 +11387,8 @@ export class Ui {
               label: c.label,
               card: c.id,
               art: c.art,
-              kicker: c.kicker,
+              /* New to nobody who has a time in it. */
+              kicker: c.tracks && this.gamesPlayed.has(c.tracks) ? c.kicker.replace('New! ', '') : c.kicker,
               caption: c.caption,
               chips: c.chips,
               best: bests[c.id] || '',

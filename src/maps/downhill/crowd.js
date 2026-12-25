@@ -46,6 +46,9 @@ const MAX_LOW = 52;
 const CLOSE = 9;
 const TICK_MS = 83;
 /* A fall is seen from this far, squared, and who has seen it turns to it. */
+/* how long they are up for a trick that was landed, ms, and from how far, m2 */
+const WOW_MS = 2600;
+const WOW_AT = 45 * 45;
 const SEEN = 30 * 30;
 const AGHAST = 6;
 
@@ -654,6 +657,7 @@ vec3 dhScarf( float own, vec3 l ) {
       for (const p of near) {
         let heat = 0.18;
         let hurt = null;
+        let wow = 0;
         for (let k = 0; k < riders.length; k += 1) {
           const r = riders[k];
           if (r.on) {
@@ -671,6 +675,11 @@ vec3 dhScarf( float own, vec3 l ) {
             if (r.fell && d2 < SEEN) {
               hurt = r;
             }
+            /* A TRICK, LANDED: everybody who saw it, behind the rider too,
+             * and higher than for a rider who only comes by */
+            if (r.wow && !r.fell && now - r.wow < WOW_MS && now >= r.wow && d2 < WOW_AT) {
+              wow = Math.max(wow, 1 - (now - r.wow) / WOW_MS);
+            }
           }
         }
         if (hurt || p.turned) {
@@ -682,9 +691,14 @@ vec3 dhScarf( float own, vec3 l ) {
             heat = 0;
           }
         }
+        if (wow && !hurt) {
+          heat = Math.max(heat, 0.6 + 0.4 * wow);
+        } else {
+          wow = 0;
+        }
         const ph = p.h * 40;
         const beat = Math.sin(t * (7 + 4 * p.h) + ph);
-        const jump = (p.cheer || heat > 0.45 ? 1 : 0.15) * heat * 0.2 * (beat > 0 ? beat : 0);
+        const jump = (p.cheer || heat > 0.45 ? 1 : 0.15) * heat * (0.2 + 0.12 * wow) * (beat > 0 ? beat : 0);
         /* a pose changes with the beat: arms up on the jump */
         let pose = p.pose;
         if (heat > 0.4 && pose !== 2) {

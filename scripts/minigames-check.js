@@ -1240,6 +1240,13 @@ async function sceneRide() {
     check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d s to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
     check('and the ways on, the ride first', ways === 'Ride again, Film it, Set up, Watch your film, Change track, Manga page, Leave', ways);
+    /* Change track from the results is over them, and Back is the results:
+     * it went to the set up page, with the run behind it and gone */
+    await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Change track').click(); return 1;");
+    check('Change track is over the results', await until(`${R} return Boolean(document.querySelector('.tp-page')) && r.state === 'done' && !r.sheet;`, 20000));
+    await sleep(600);
+    await page.tap('Escape');
+    check('and Back is the results as they were', await until(`${R} return !document.querySelector('.tp-page') && r.state === 'done' && !r.hud.panel.hidden && !r.sheet;`, 5000));
     /* Ten splits down a short window pushed the last buttons off the panel's
      * foot (2026-12-23, the longer tracks). */
     await page.cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -1455,6 +1462,9 @@ async function sceneRideEdges() {
     await tap('w', 'KeyW', 87);
     await sleep(500);
     check('W on the results leaves them up', await ev(`${R} return !r.hud.panel.hidden && r.state === 'done' && Boolean(r.edit);`));
+    /* the mark is put on by the page's own next picture, which on a crowded
+     * machine is not there yet when half a second is up */
+    await until("return Boolean(document.querySelector('.ride-done .gs-acts .is-pick'));", 6000);
     const from = await pick();
     await tap('ArrowDown', 'ArrowDown', 40);
     const next = await pick();
@@ -3642,6 +3652,22 @@ async function sceneRumbleRide() {
     check('stairs are felt, softly and not every frame', stairs.length > 2 && stairs.length < 16 && most > 0.1 && most < 0.65, `${stairs.length} in a second and a half, at most ${most.toFixed(2)}`);
     check('smooth stone much less', mean(stone) < mean(stairs) * 0.4, `${mean(stone).toFixed(2)} and ${mean(stairs).toFixed(2)}`);
     check('and the air not at all', air.length === 0, String(air.length));
+    /* A HAND OFF, IN A ROOM: what is sent of a bike is a place and three
+     * bits, and in the air and down at once is a trick. A friend's bike is put
+     * as the wire would have it, and it is the hands, or a foot with the bike
+     * laid over, back on again after, and never a fall */
+    const wired = await ev(`${R} const m = r.model; const out = []; for (const [air, down, stunt] of [[true, 0, 0], [true, 0, 1], [false, 900, 0], [false, 0, 0]]) { const w = Object.assign(Object.create(Object.getPrototypeOf(m)), m, { air, down, stunt }); r.model = w; r.place(100); out.push((r.wire().air ? 1 : 0) + (r.wire().down ? 2 : 0)); } r.model = m; return out;`);
+    check('a hand off is sent as in the air and down, which nobody is', JSON.stringify(wired) === '[1,3,2,0]', JSON.stringify(wired));
+    /* the springs go by the page's clock and not by the one a put is given:
+     * both are the same here, or how much of it was seen went by how fast this
+     * machine ran the loop. And at eight pictures a second as well as sixty */
+    for (const step of [16, 120]) {
+      const seen = await ev(`const d = window.__downhill(); const { x, y, z } = window.__ride().pose; const own = performance.now; let now = performance.now(); const out = []; const id = 77 + ${step};
+        const put = (ms, ride, lay) => { for (let t = 0; t < ms; t += ${step}) { now += ${step}; d.guest(id, { spinning: false, ride, flags: 0, resets: 0, clock: 0, px: x + 3 + (now % 1000) * 1e-4, py: y + 4, pz: z, qx: Math.sin(lay / 2), qy: 0, qz: 0, qw: Math.cos(lay / 2) }, 'Aki', now); } const g = d.bikes.guests.find((q) => q.id === id); const S = d.bikes.springsOf(g.k); out.push([S.free > 0.8 ? 1 : 0, Math.abs(S.foot) > 0.8 ? 1 : 0, g.down ? 1 : 0, S.free + Math.abs(S.foot) < 0.05 ? 1 : 0]); };
+        performance.now = () => now;
+        try { put(640, 0x60, 0); put(640, 0xE0, 0); put(960, 0x60, 0); put(640, 0xE0, 0.4); put(960, 0x60, 0.4); d.sweep(now + 1000); } finally { performance.now = own; } return out;`);
+      check(`and a friend is seen to do it, a picture every ${step} ms: hands off, back on, a foot off in a whip, back on, and never a fall`, JSON.stringify(seen) === '[[0,0,0,1],[1,0,0,0],[0,0,0,1],[0,1,0,0],[0,0,0,1]]', JSON.stringify(seen));
+    }
     await ev("window.__at = { s: window.__kind('stairs') || 40, air: false }; window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     await sleep(300);
     const n = await ev('return window.__shook.length;');
@@ -4074,6 +4100,10 @@ async function sceneSurf() {
     await snap(page, 'surf-manga');
     await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
     check('and Back is the results, with the film going on', await until(`${R} return !r.paged && !document.querySelector('.rp') && !r.hud.panel.hidden && r.edit.rate > 0;`, 5000));
+    /* and for whoever asks their computer for less movement: a picture for the
+     * page once had the same name, and the film stopped at an error for them */
+    const calm = JSON.parse(await ev(`${R} const was = r.still; r.still = true; const t = r.edit.t; await new Promise((go) => setTimeout(go, 700)); const on = r.edit.t; const kept = r.still === true; r.still = was; return JSON.stringify([t, on, kept]);`));
+    check('and it goes on for whoever has asked for less movement', calm[1] !== calm[0] && calm[2], calm.join());
     await page.tap('KeyF');
     check('the film is up', await until("return Boolean(document.querySelector('.fs'));", 5000));
     const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => b.textContent === 'Save film') };");
@@ -4335,6 +4365,14 @@ async function sceneFilm() {
         const d = await ev("const D = window.__desk; const H = D.head; let ms = -1; if (H) { const v = new DataView(H.buffer, H.byteOffset); for (let i = 0; i + 40 < H.length; i += 1) { if (v.getUint32(i) === 0x6d766864) { ms = v.getUint8(i + 4) === 1 ? 1000 * Number(v.getBigUint64(i + 28)) / v.getUint32(i + 24) : 1000 * v.getUint32(i + 20) / v.getUint32(i + 16); break; } } } return { ms, bytes: D.bytes, open: D.calls[0], writes: D.calls.filter((c) => c === 'write').length };");
         check('with a picture in it, in pieces, under the run\'s own name', d.bytes > 60000 && d.writes > 1 && /^open webFPV Raijin Ridge .*\.(mp4|webm)$/.test(d.open), JSON.stringify(d));
         check('and its length in the front', !/mp4$/.test(d.open) || (d.ms > 2000 && d.ms < 60000), String(d.ms));
+        /* the recorder's first piece is a few bytes on a machine with too much
+         * to do, and the place for the length comes in the second */
+        const front = await ev(`const F = await import('/src/share/filmsave.js'); const all = new Uint8Array(40000).map((_, i) => i % 251); const v = new DataView(all.buffer);
+          v.setUint32(60, 0x6d766864); v.setUint32(64, 0); v.setUint32(76, 1000); v.setUint32(80, 0);
+          const out = []; for (const cuts of [[40000], [24, 39976], [24, 50, 100, 20000, 19826]]) { let at = 0; let head = null; const parts = cuts.map((n) => { const b = all.slice(at, at + n); at += n; head = F.frontOf(head, b); return b; });
+            const ok = F.writeMp4Duration(head, 4321); F.putFront(parts, head); const file = new Uint8Array(await new Blob(parts).arrayBuffer()); let odd = 0; for (let i = 0; i < all.length; i += 1) { odd += file[i] === all[i] || (i >= 80 && i < 84) ? 0 : 1; }
+            out.push([ok, new DataView(file.buffer).getUint32(80), odd, head.length]); } return out;`);
+        check('however small the pieces are that it came in', front.every(([ok, ms, odd, n]) => ok && ms === 4321 && odd === 0 && n === 16384), JSON.stringify(front));
         check('the end of it says where', await until("const e = document.querySelector('.fs-end'); return !e.hidden && /Film saved/.test(e.textContent) && /Videos/.test(e.textContent) && !/Try again|Save film/.test(e.textContent);", 5000));
         await ev(press('Show in folder'));
         check('and opens the folder', await until("return window.__desk.calls.some((c) => /^show .*film\\.mp4$/.test(c))", 3000));
@@ -4611,7 +4649,23 @@ async function sceneGt() {
     const cam = await ev(`${GR} return r.prefs.cam;`);
     await ev("window.__ui.act('ride-cam'); return 1;");
     check('Change the camera changes it', await ev(`${GR} return r.prefs.cam;`) !== cam);
-    await ev("window.__ui.act('ride-garage'); return 1;");
+    /* one bend, over and over: out of the best laps, and back to whole ones */
+    const pick = (w) => ev(`const b = [...document.querySelectorAll('.gt-over .gt-bend')].find((e) => e.textContent.includes('${w}')); if (!b) return false; b.click(); return true;`);
+    await ev("window.__ui.act('ride-laps'); return 1;");
+    const picked = await pick('Taki');
+    check('a bend picked there is the road again, short of that bend and at speed', picked && await until(`${GR} return window.__ui.screen === 'flight' && !document.querySelector('.gt-over') && r.state === 'race' && Boolean(r.drill) && r.drill.bend.name === 'Taki' && r.player.speed > 25 && r.drill.into(r.player) < r.drill.bend.up + 20;`, 5000));
+    await ev("window.__stopAt = (r) => r.drill.over > 0; await window.__lapAt(40, 0.9); return 1;");
+    const went = await ev(`${GR} const D = r.drill; const k = JSON.parse(localStorage.getItem('webfpv.gt.bends.v1.' + r.prefs.car + '.raw') || '{}'); return { ok: D.ok, time: D.time, kept: k.Taki, best: D.best, of: document.querySelector('.gt-pos').parentNode.parentNode.textContent, note: document.querySelector('.gt-note').textContent, lap: r.player.last };`);
+    check('it is timed, and the best of it is kept', went.ok && went.time > 4 && went.time < 9 && Math.abs(went.kept - went.time) < 0.002 && went.best === went.time && went.note.includes('Taki: 0:0'), JSON.stringify(went));
+    await ev("window.__stopAt = (r) => r.drill.run === 2 && r.drill.time > 1; await window.__lapAt(20, 0.9); return 1;");
+    check('and there it is again, with the best to chase', await ev(`${GR} return r.drill.run === 2 && r.drill.path.length > 40 && /Go 2/.test(document.querySelector('.gt').textContent);`));
+    await press(page, 'KeyR', 'r', 82);
+    check('R is another go', await until(`${GR} return r.drill.run === 3 && r.drill.time < 1;`, 3000));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('ride-laps'); return 1;");
+    await snap(page, 'gt-bends');
+    await pick('Whole laps again');
+    check('Whole laps again is practice as it was', await until(`${GR} return window.__ui.screen === 'flight' && r.state === 'race' && !r.drill && r.race.practice;`, 5000));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('ride-garage'); return 1;");
     check('The garage is the garage', await until(`${GR} return r.state === 'garage' && window.__ui.screen === 'flight';`, 5000));
 
     /* a race: three laps, against the clubmen, to the flag */
@@ -5490,6 +5544,10 @@ async function sceneGtCup() {
     const inside = await ev("const a = document.querySelector('.gt-rounds').getBoundingClientRect(); const b = document.querySelector('.gt-res .gt-acts').getBoundingClientRect(); return a.bottom <= b.top + 1;");
     check('with its five circuits: your place in the one that is run, and the next by name', rounds.length === 5 && /^is-run:P\d+$/.test(rounds[0]) && /^is-next:Golden Ridge$/.test(rounds[1]) && rounds[4] === ':5' && inside, `${rounds.join(' | ')} ${inside}`);
     await snap(page, 'gt-cup');
+    /* five races: a press of a pad away from the other buttons, and it asks */
+    await button('End the cup');
+    const asked = await ev("return [...document.querySelectorAll('.gt-res button')].some((b) => b.textContent === 'Sure? End it' && b.offsetParent)");
+    check('ending the cup asks first, and keeps it', asked && (await cup()).at === 1, String(asked));
     await button('Set up');
     const garage = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent).join()");
     check('and the garage has it to go on with', /Cup, race 2 of 5/.test(garage), garage);

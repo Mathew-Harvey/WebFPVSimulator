@@ -12355,6 +12355,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * the pause's own last row, by way of the pause, so there is one way out
    * and it lands in one place. */
   pageShell.pause = pauseGame;
+  pageShell.sound = (kind) => ui.onUiSound(kind);
   pageShell.room = () => Boolean(together && together.room && together.room());
   pageShell.leave = () => {
     pauseGame();
@@ -13312,9 +13313,14 @@ export async function boot({ loading, bootStart, mapId }) {
       });
     } else if (rideGame && what === 'laps' && rideGame.bestLaps) {
       ui.overPage = true;
-      rideGame.bestLaps(() => {
+      rideGame.bestLaps((go) => {
         ui.overPage = false;
-        ui.renderMenu();
+        if (go) {
+          /* a bend was picked there to practise, and the car is before it */
+          ui.act('resume');
+        } else {
+          ui.renderMenu();
+        }
       });
     } else if (rideGame && what === 'mode') {
       rideGame.toggleMode();

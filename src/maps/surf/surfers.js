@@ -47,6 +47,9 @@ import { OFF_SEA } from './wire.js';
 
 /* The riders out there at once, and how many of a room's. */
 export const RIDERS = 3;
+/* a lens this near a surfer, m, for this long, s, is seen and waved at */
+const HELLO_M = 16;
+const HELLO_S = 1;
 export const GUESTS = 8;
 /* The rope from the ski, metres down the line. */
 const ROPE = 11;
@@ -252,7 +255,7 @@ export function buildSurfers(at, low = false) {
     mesh.onAfterShadow = (r, o, camera, shadow, g) => all_(r, null, camera, g);
     group.add(loose);
     return {
-      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [stand(), stand()], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, tubed: 0, tubeAt: 0, spit: -9, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
+      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [stand(), stand()], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, tubed: 0, tubeAt: 0, spit: -9, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, hail: 0, met: NaN, hello: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -859,6 +862,7 @@ export function buildSurfers(at, low = false) {
     A.sat = Boolean(q.sat);
     A.hoot = q.hoot || 0;
     A.who = i;
+    hello(i, f, q, dt, riding, lean);
     A.at = f.hung;
     f.hung.m = M.elements;
     f.hung.v[0] = q.vx;
@@ -883,6 +887,42 @@ export function buildSurfers(at, low = false) {
       dress(f);
     }
     apart(f, down ? q.board : null, t);
+  }
+
+  /*
+   * THEY SEE THE CAMERA. Somebody who has had a lens beside them for a second,
+   * with a hand to spare, looks round at it and waves: once a wave, and whoever
+   * is flying it knows they were seen. Theirs is the only body it is done to: a
+   * pilot's own, and a friend's, do what they do.
+   */
+  function hello(i, f, q, dt, riding, lean) {
+    const A = f.ask;
+    if (i >= RIDERS || !at.eye) {
+      return;
+    }
+    const e = at.eye();
+    const dx = e.x - q.x;
+    const dy = e.y - q.y - 1.3;
+    const dz = e.z - q.z;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    const able = riding && q.state === DOING.ride && !q.tube && !q.stall && Math.abs(lean) < 0.45 && f.free > 0.9;
+    if (f.hail > 0) {
+      f.hail = able || f.hail < 0.4 ? f.hail - dt : Math.min(f.hail, 0.2);
+    } else if (f.met !== q.k) {
+      f.hello = d < HELLO_M ? f.hello + dt : 0;
+      if (f.hello > HELLO_S && able && d > 1.5) {
+        f.met = q.k;
+        f.hello = 0;
+        f.hail = 1.7;
+        f.moves.hand = (dx * X.x + dy * X.y + dz * X.z) > 0 ? 0 : 1;
+      }
+    }
+    A.hail = clamp(f.hail * 3, 0, 1) * clamp(2.6 - 4 * Math.abs(lean), 0, 1);
+    if (A.hail > 0) {
+      A.to[0] = (dx * X.x + dy * X.y + dz * X.z) / d;
+      A.to[1] = (dx * Y.x + dy * Y.y + dz * Y.z) / d;
+      A.to[2] = (dx * Z.x + dy * Z.y + dz * Z.z) / d * dir;
+    }
   }
 
   /* A figure's bones, off to the card. */

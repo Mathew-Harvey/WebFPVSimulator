@@ -80025,3 +80025,15 @@ rainforest, the primids the red sea , hawaii".
   lies on a line, which it did before only on small creases, and four more on a signed one.
 - Eight more towns out of a hat, from the game's own start, with the trees and the shops in (Felino, Pozuelo de Alarcon,
   Virgil, Babayurt, Karangduren Dua, Uetze, Paco Roman, Abbesbuttel): every one a street that looks like somewhere.
+
+### 25 December, night: the long frame
+
+- Found on the owner's PC by timing every call to the card: writes into a page of vertices while pictures that read it
+  were still being drawn. Each made the driver wait, 9 to 10 ms on the RTX 5080 and 55 to 178 on the built in AMD
+  graphics, several to a frame: 73 to 103 ms and 276 to 561 in all, over York at High. It came back on a second pass, so
+  it was no warming up.
+- Now a frame's writes go once into a small buffer nothing is drawn from, one of eight in turn, and the card copies them
+  into the pages itself (`Pages.send`). The pages are the card's buffers alone, so the page's own second copy of every
+  vertex, 104 MB on High, is gone; a card lost and given back is filled again from the squares. The far land is written
+  all at once into the one of its two that is not drawn.
+- The picture is the same to 0.007% of its pixels over York. Whether the long frame is gone only a real card can say.

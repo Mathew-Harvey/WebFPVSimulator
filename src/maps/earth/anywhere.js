@@ -264,7 +264,7 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
   const group = new THREE.Group();
   group.name = 'ahead';
   map.scene.add(group);
-  stream.attach(look, group, map.colliders);
+  stream.attach(look, group, map.colliders, shell.renderer);
   [map.scene.fog.near, map.scene.fog.far] = AIR[level] || AIR.high;
 
   const far = farLook(map, sunAt, extra.view, began.sea);

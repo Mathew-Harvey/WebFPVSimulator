@@ -36,6 +36,8 @@ import * as THREE from 'three';
 const PAGE = 131072;
 /* A page goes on being used this far from its origin. */
 const NEAR = 6000;
+/* Small buffers to send by, in turn: more than a card has frames in hand. */
+const WAYS = 8;
 
 const V = new THREE.Matrix4();
 const FRUSTUM = new THREE.Frustum();
@@ -48,7 +50,15 @@ export const PIECE = 2730;
 const EACH = Math.floor(PAGE / PIECE);
 
 export class Pages {
-  constructor(many, look, group) {
+  /* `most` is the most bytes written between two sends. */
+  constructor(many, look, group, gl, most) {
+    this.gl = gl;
+    this.bytes = new Uint8Array(most);
+    this.floats = new Float32Array(this.bytes.buffer);
+    this.used = 0;
+    this.copies = [];
+    this.ways = [];
+    this.turn = 0;
     this.pages = [];
     this.free = many;
     this.units = [];
@@ -59,16 +69,22 @@ export class Pages {
     for (let k = 0; k < many; k += EACH) {
       this.page(Math.min(EACH, many - k), look, group);
     }
+    this.make();
   }
 
   page(many, look, group) {
     const n = many * PIECE;
     const g = new THREE.BufferGeometry();
-    const put = (name, a, k, norm) => g.setAttribute(name, new THREE.BufferAttribute(a, k, norm).setUsage(THREE.DynamicDrawUsage));
-    put('position', new Float32Array(n * 3), 3, false);
-    put('normal', new Int8Array(n * 4), 4, true);
-    put('color', new Uint8Array(n * 4), 4, true);
-    put('sfTint', new Uint8Array(n * 4), 4, true);
+    const { gl } = this;
+    const put = (name, type, k, size) => {
+      const a = new THREE.GLBufferAttribute(null, type, k, size, n);
+      a.normalized = size === 1;
+      g.setAttribute(name, a);
+    };
+    put('position', gl.FLOAT, 3, 4);
+    put('normal', gl.BYTE, 4, 1);
+    put('color', gl.UNSIGNED_BYTE, 4, 1);
+    put('sfTint', gl.UNSIGNED_BYTE, 4, 1);
     g.setDrawRange(0, 0);
     g.boundingSphere = new THREE.Sphere();
     g.userData.gemToned = true;
@@ -79,13 +95,10 @@ export class Pages {
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
-    const p = { mesh, free: [], live: [], many, starts: new Int32Array(many), counts: new Int32Array(many), wrote: false };
+    const p = { mesh, free: [], live: [], buffers: [], many, starts: new Int32Array(many), counts: new Int32Array(many) };
     for (let i = many - 1; i >= 0; i -= 1) {
       p.free.push({ page: p, start: i * PIECE, n: 0, of: null });
     }
-    mesh.onBeforeRender = () => {
-      p.wrote = false;
-    };
     mesh.onAfterRender = (renderer, scene, camera) => this.draw(p, renderer, camera, false);
     mesh.onAfterShadow = (renderer, m, camera, shadowCamera) => this.draw(p, renderer, shadowCamera, true);
     this.pages.push(p);
@@ -123,31 +136,81 @@ export class Pages {
     this.free += 1;
   }
 
-  /* Copy vertices `at` to `at + n` of a square's tier, which are round
-   * (x, z), to `from` of a piece. */
+  /* Have vertices `at` to `at + n` of a square's tier, which are round
+   * (x, z), copied to `from` of a piece by the next send. */
   write(piece, from, src, at, n, x, z) {
     const p = piece.page;
     const o = p.mesh.position;
-    const g = p.mesh.geometry.attributes;
     const to = piece.start + from;
     const [dx, dz] = [x - o.x, z - o.z];
-    const out = g.position.array;
-    for (let i = at * 3, k = to * 3, end = (at + n) * 3; i < end; i += 3, k += 3) {
+    const out = this.floats;
+    const end = (at + n) * 3;
+    for (let i = at * 3, k = this.used / 4; i < end; i += 3, k += 3) {
       out[k] = src.pos[i] + dx;
       out[k + 1] = src.pos[i + 1];
       out[k + 2] = src.pos[i + 2] + dz;
     }
-    g.normal.array.set(src.normal.subarray(at * 4, (at + n) * 4), to * 4);
-    g.color.array.set(src.color.subarray(at * 4, (at + n) * 4), to * 4);
-    g.sfTint.array.set(src.tint.subarray(at * 4, (at + n) * 4), to * 4);
-    for (const name in g) {
-      const a = g[name];
-      a.addUpdateRange(to * a.itemSize, n * a.itemSize);
-      a.needsUpdate = true;
+    this.copies.push(p.buffers[0], this.used, to * 12, n * 12);
+    this.used += n * 12;
+    for (let k = 1; k < 4; k += 1) {
+      const a = k === 1 ? src.normal : k === 2 ? src.color : src.tint;
+      this.bytes.set(k === 1 ? new Uint8Array(a.buffer, a.byteOffset + at * 4, n * 4) : a.subarray(at * 4, (at + n) * 4), this.used);
+      this.copies.push(p.buffers[k], this.used, to * 4, n * 4);
+      this.used += n * 4;
     }
-    /* drawn, if with nothing in it, so the copy happens now */
-    p.wrote = true;
-    p.mesh.visible = true;
+  }
+
+  /*
+   * What was written goes to the card: once into a small buffer nothing is
+   * drawn from, and from there each to its place by the card itself. Put
+   * straight into a page, the driver stops the frame until every picture
+   * that reads the page is finished: 10 ms a write on a fast card, 160 on a
+   * slow one, and a dozen of them in a row.
+   */
+  send() {
+    if (!this.used) {
+      return;
+    }
+    const { gl, copies } = this;
+    if (gl.copyBufferSubData) {
+      this.turn = (this.turn + 1) % this.ways.length;
+      gl.bindBuffer(gl.COPY_READ_BUFFER, this.ways[this.turn]);
+      gl.bufferData(gl.COPY_READ_BUFFER, this.bytes.subarray(0, this.used), gl.STREAM_DRAW);
+      for (let i = 0; i < copies.length; i += 4) {
+        gl.bindBuffer(gl.COPY_WRITE_BUFFER, copies[i]);
+        gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, copies[i + 1], copies[i + 2], copies[i + 3]);
+      }
+      gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    } else {
+      for (let i = 0; i < copies.length; i += 4) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, copies[i]);
+        gl.bufferSubData(gl.ARRAY_BUFFER, copies[i + 2], this.bytes.subarray(copies[i + 1], copies[i + 1] + copies[i + 3]));
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    }
+    copies.length = 0;
+    this.used = 0;
+  }
+
+  /* The card's own buffers, made here since three.js would keep a second
+   * copy of every one. Made again if the card is lost and comes back. */
+  make() {
+    const { gl } = this;
+    this.ways = Array.from({ length: WAYS }, () => gl.createBuffer());
+    this.copies.length = 0;
+    this.used = 0;
+    for (const p of this.pages) {
+      ['position', 'normal', 'color', 'sfTint'].forEach((name, k) => {
+        p.buffers[k] = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, p.buffers[k]);
+        gl.bufferData(gl.ARRAY_BUFFER, p.many * PIECE * (k ? 4 : 12), gl.DYNAMIC_DRAW);
+        const a = p.mesh.geometry.attributes[name];
+        a.setBuffer(p.buffers[k]);
+        a.needsUpdate = true;
+      });
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
 
   /* What is drawn now: `units` are { box, casts, pieces }. The nearest go
@@ -175,7 +238,7 @@ export class Pages {
       }
     }
     for (const p of this.pages) {
-      p.mesh.visible = p.wrote || p.live.length > 0;
+      p.mesh.visible = p.live.length > 0;
     }
   }
 
@@ -242,6 +305,8 @@ export class Pages {
   dispose() {
     for (const p of this.pages) {
       p.mesh.geometry.dispose();
+      p.buffers.forEach((b) => this.gl.deleteBuffer(b));
     }
+    this.ways.forEach((b) => this.gl.deleteBuffer(b));
   }
 }

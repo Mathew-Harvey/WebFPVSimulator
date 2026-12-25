@@ -119,14 +119,31 @@ export class Stream {
   /* The card's side of it: `look` the maps' one material for coloured
    * walls, `solid` the map's own Colliders, refilled in place so everybody
    * who holds it sees the new streets. */
-  attach(look, group, solid) {
+  attach(look, group, solid, renderer) {
     this.group = group;
     this.solid = solid;
     /* what the map itself stands there, the start's pads, stays */
     for (let i = 0; i < solid.count; i += 1) {
       this.kept.push([solid.kindName(solid.fkind[i]), solid.fbox[i], solid.fax[i], solid.fay[i], solid.faz[i], solid.fbx[i], solid.fby[i], solid.fbz[i], solid.fr[i]]);
     }
-    this.pages = new Pages(this.seen.pieces, look, group);
+    this.pages = new Pages(this.seen.pieces, look, group, renderer.getContext(), this.seen.bytes);
+    /* the card lost and given back: everything is still here to send again */
+    this.canvas = renderer.domElement;
+    this.again = () => {
+      this.pages.make();
+      for (const q of this.nodes.values()) {
+        for (const u of Object.values(q.up)) {
+          u.at = 0;
+          u.pieces.forEach((s) => {
+            s.n = 0;
+          });
+          if (u.src.n && !this.queue.includes(u)) {
+            this.queue.push(u);
+          }
+        }
+      }
+    };
+    this.canvas.addEventListener('webglcontextrestored', this.again);
   }
 
   hear(data) {
@@ -153,7 +170,6 @@ export class Stream {
       }
     } else if (data.fan && this.fan) {
       this.fan.next = data.fan;
-      this.fan.put = 0;
     }
     this.news = true;
     if (this.heard) {
@@ -207,6 +223,9 @@ export class Stream {
       this.warm += 1;
       for (const p of this.pages.pages) {
         p.mesh.visible = this.warm === 1 || p.live.length > 0;
+      }
+      if (this.fan) {
+        this.fan.pair[1 - this.fan.on].visible = this.warm === 1;
       }
       return;
     }
@@ -566,6 +585,7 @@ export class Stream {
       left -= n;
       this.stats.bytes += n * BYTES;
     }
+    this.pages.send();
     if (u.at === u.src.n) {
       /* shown when the square is, by wish */
       u.done = true;
@@ -590,10 +610,11 @@ export class Stream {
       m.renderOrder = -8;
       m.frustumCulled = false;
       m.visible = false;
+      g.setDrawRange(0, 0);
       scene.add(m);
       return m;
     });
-    this.fan = { pair, on: 0, next: null, put: 0, at: [0, 0], n, asked: true };
+    this.fan = { pair, on: 0, next: null, at: [0, 0], asked: true };
     this.worker.postMessage({ fan: [0, 0, steps, rings] });
   }
 
@@ -609,20 +630,17 @@ export class Stream {
       }
       return false;
     }
+    /* All of it at once: this one has not been drawn since the last swap, so
+     * no picture in hand is reading it, where a part of it a frame would each
+     * wait for the part before. */
     const m = f.pair[1 - f.on];
-    const many = Math.min(Math.floor(this.seen.bytes / BYTES), f.n - f.put);
     for (const [name, src] of [['position', f.next.pos], ['normal', f.next.nor]]) {
       const a = m.geometry.attributes[name];
-      a.array.set(src.subarray(f.put * 3, (f.put + many) * 3), f.put * 3);
-      a.addUpdateRange(f.put * 3, many * 3);
+      a.array.set(src);
       a.needsUpdate = true;
     }
     m.visible = true;
-    f.put += many;
-    m.geometry.setDrawRange(0, f.put < f.n ? 0 : Infinity);
-    if (f.put < f.n) {
-      return true;
-    }
+    m.geometry.setDrawRange(0, Infinity);
     m.position.set(f.next.x, 0, -f.next.y);
     m.updateMatrixWorld(true);
     f.pair[f.on].visible = false;
@@ -686,6 +704,7 @@ export class Stream {
   dispose() {
     this.worker.terminate();
     if (this.pages) {
+      this.canvas.removeEventListener('webglcontextrestored', this.again);
       this.pages.dispose();
     }
     for (const m of this.fan ? this.fan.pair : []) {

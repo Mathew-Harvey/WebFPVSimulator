@@ -87184,8 +87184,8 @@ What went wrong. Looked at once a lap it did nothing for a race of three, or for
 player's pace while they were stuck in a queue went off and won by nine seconds, so they give back what is too much when one
 is getting away. The check's own first version measured a last lap the two long circuits never reached, and said NaN.
 
-Checked: gt-check on all nine tracks, with the new part `settle` on each; minigames-check gt, gtshots, gtcup, gtquali, gttouch;
-together-shots gt; ride-monkey seeds 73 and 74; the nine films run again and the same; lint:i18n, lint:preload.
+Checked: gt-check on all nine tracks, then the new part `settle` on each again after its last change; minigames-check gt, gtshots, gtcup, gtquali, gttouch;
+together-shots gt (its first run beside three others ran out of time waiting for the table, and passed by itself); ride-monkey seeds 73 and 74; the nine films run again and the same; lint:i18n, lint:preload.
 `npm run verify` not run: no change to the plant, the ABI or the build. Not driven.
 
 Latency: nothing in the input path and nothing drawn. A sort of twelve numbers when a car passes a mark every kilometre and a half.

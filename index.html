@@ -3292,8 +3292,14 @@
       /* a narrow window with a mouse: what to learn is under the slip, the
          shout under that, and the meter over the speed */
       @media not all and (pointer: coarse) { @media (max-width: 760px) and (min-height: 481px) { .surf-learn { top: 214px; left: 22px; right: auto; transform: none; max-width: calc(100vw - 60px); } .surf-hud .ride-flash { top: 326px; font-size: clamp(34px, 8vw, 60px); } .surf-meter { bottom: 138px; width: 76vw; } } }
-      @media (pointer: coarse) and (max-height: 480px) { .surf-heat { left: calc(50% - 60px); } .surf-hud .ride-flash { top: 140px; font-size: 44px; -webkit-text-stroke-width: 9px; } .surf-hud.is-over .ride-flash { top: 14px; left: 12px; right: 280px; font-size: 36px; } .surf-hud.is-over .surf-note { top: 78px; left: 12px; right: calc(34vw + 26px); transform: rotate(-1deg); max-width: none; font-size: 14px; padding: 6px 12px; } .surf-hud.is-over .ride-top { display: none; } .surf-hud.is-over :is(.ride-t-hop, .ride-t-brake, .ride-steer i) { opacity: 0; } }
+      @media (pointer: coarse) and (max-height: 480px) { .surf-heat { left: calc(50% - 60px); } .surf-hud .ride-flash { top: 140px; font-size: 44px; -webkit-text-stroke-width: 9px; } .surf-hud.is-over .ride-flash { top: 14px; left: 12px; right: 280px; font-size: 36px; } .surf-hud.is-over .surf-note { top: 78px; left: 12px; right: calc(34vw + 26px); transform: rotate(-1deg); max-width: none; font-size: 14px; padding: 6px 12px; } .surf-hud.is-over .ride-top { display: none; } }
       @media (pointer: coarse) { .surf-hud.is-over .ride-tip { bottom: auto; } }
+      /* and nothing on a phone on its side is over the surfer or over the rest
+         of it: the marks start under what there is to learn, a tip waits till
+         that has gone, a shout is out over the flat, and the meter is down by
+         the speed. Between waves the tip is over the one button it is about. */
+      @media (pointer: coarse) and (max-height: 480px) { .surf-hud .ride-top { top: 84px; } .surf-hud.is-taught .ride-tip { display: none; } .surf-hud:not(.is-over) .ride-flash { top: 230px; left: 20px; right: 58%; font-size: 32px; text-align: left; transform-origin: 0 0; } .surf-meter { bottom: 78px; } .surf-hud .ride-gauge { bottom: 6px; } .surf-hud .ride-gauge b { font-size: 38px; } .surf-hud .ride-gauge em { position: absolute; right: calc(100% + 8px); bottom: 6px; white-space: nowrap; } }
+      @media (pointer: coarse) { .surf-hud:is(.is-over, .is-rival) .ride-tip { top: auto; bottom: 146px; left: auto; right: 12px; max-width: 220px; } .surf-hud:is(.is-over, .is-rival) :is(.ride-t-hop, .ride-t-brake, .ride-steer i) { opacity: 0; } .surf-hud :is(.ride-t-again, .ride-t-cam) { box-sizing: border-box; min-height: 40px; font-size: 14px; line-height: 1; } }
       @media (max-width: 760px), (max-height: 480px) { .surf-heat { gap: 12px; padding: 8px 12px; } .surf-mark b { font-size: 48px; } .surf-mark { min-width: 84px; } .surf-rows { min-width: 230px; font-size: 13px; } .surf-hud .ride-time { font-size: 40px; } .surf-hud .ride-top { min-width: 0; } }
       @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .is-bike .ride-tip { bottom: auto; top: 84px; left: calc(50% + 26px); max-width: min(430px, 46vw); font-size: 14px; } .ride-tip { bottom: auto; top: 88px; } .ride-strip span { display: none; } }
       /* the bike's: Restart, Camera and the shell's own Pause in a row at the
@@ -3332,8 +3338,8 @@
         .surf-hud .ride-flash { top: 312px; font-size: 38px; -webkit-text-stroke-width: 8px; }
         .surf-meter { bottom: 230px; width: 76vw; }
         .surf-hud .ride-gauge { left: 16px; bottom: 122px; transform: rotate(-3deg); } .surf-hud .ride-gauge b { font-size: 40px; } .surf-hud .ride-gauge span { margin-left: 4px; font-size: 14px; }
-        .surf-hud.is-over .ride-top { display: none; } .surf-hud.is-over :is(.ride-t-hop, .ride-t-brake, .ride-steer i) { opacity: 0; }
-        .surf-hud.is-over .ride-tip { top: 62px; left: 12px; max-width: none; font-size: 15px; }
+        .surf-hud.is-over .ride-top { display: none; }
+        .surf-hud:is(.is-over, .is-rival) .ride-tip { top: auto; bottom: 62px; left: 14px; right: 146px; max-width: none; font-size: 15px; }
         .surf-hud.is-over .ride-flash { top: 108px; font-size: 34px; } .surf-hud.is-over .surf-note { top: 168px; left: 12px; right: 16px; max-width: none; transform: none; font-size: 14px; padding: 6px 10px; }
         .surf-heat { flex-direction: column; gap: 6px; width: calc(100vw - 66px); bottom: 150px; padding: 8px 10px; }
         .surf-mark { display: flex; align-items: center; gap: 12px; } .surf-mark b { font-size: 40px; } .surf-mark span { margin: 0; } .surf-rows { min-width: 0; width: 100%; } .surf-heat > div:last-child { width: 100%; } .surf-made { max-width: none; }

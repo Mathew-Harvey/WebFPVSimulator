@@ -38,7 +38,7 @@ import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { answerQuadPicker, openPage as openOne } from '../tests/lib/page.js';
 import { RUN_OUT } from './lib/runout.js';
-import { ALL_MAPS } from '../src/maps/registry.js';
+import { ALL_MAPS, HILL_IDS } from '../src/maps/registry.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1280,6 +1280,66 @@ async function sceneRide() {
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
     await page.close();
+  }
+}
+
+/*
+ * WHAT SEES A FALL. Somebody comes off at forty places down a hill, and until
+ * they are up again the lens has them: whole in the middle of the picture, and
+ * no wall, banner, gate's leg or spectator between. The two hills built here,
+ * or any with --map=dhkaiser,dhloup.
+ */
+async function sceneRideFall() {
+  const some = process.argv.some((a) => a.startsWith('--map='));
+  for (const map of HILL_IDS.filter((id) => (some ? onMap(id) : ['dhsteps', 'dhridge'].includes(id)))) {
+    console.log(`ridefall: forty falls at ${map}`);
+    const page = await openPage({
+      root: ROOT, width: 640, height: 360, url: `/index.html?map=${map}&fly=1&unlock=1`, seed: [...(map === 'dhsteps' ? [] : [STEAM_SEED]), "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false }));"],
+    });
+    const { ev, until } = asks(page);
+    try {
+      await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 150000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until('return Boolean(window.__ride())', 20000);
+      /* the page's own frames stand still, and these go by a clock of their own */
+      await ev(`const r = window.__ride(); const { riderSticks } = await import('/src/game/ridemodel.js'); r.setDown(); r.restart(); r.held = false; r.state = 'run';
+        r.read = () => { riderSticks(r.model, 0.9, r.sticks); return r.sticks; }; const f = r.frame.bind(r); r.frame = () => f(0, null, false); const place = r.bikes.place; let at = 1000; r.bikes.place = (a, b, c, now, e) => place(a, b, c, at, e);
+        window.__step = () => { at += 16.667; place([], [], 0, at, null); f(16.667, null, false); }; return 1;`);
+      const sum = { n: 0, out: 0, wall: 0, banner: 0, folk: 0 };
+      const worst = [];
+      for (let i = 0; i < 40; i += 1) {
+        const q = await ev(`const r = window.__ride(); const { behindBanner, inWay } = await import('/src/game/ride.js'); const m = r.model; const s = 30 + (r.course.finishS - 60) * ${(i + 0.5) / 40}; m.reset(Math.max(1, s - 14)); m.v = 9; r.state = 'run'; r.camPos = null;
+          for (let k = 0; k < 400 && m.s < s; k += 1) window.__step(); if (!(m.down > 0)) m.crash(['Washed out', 'Landed sideways', 'Off the line', 'Went over the bars'][${i % 4}]);
+          const g = { n: 0, out: 0, wall: 0, banner: 0, folk: 0 };
+          for (let t = 0; t < 160; t += 1) { window.__step(); const T = r.bikes.fallen(r.k); if (!T) break; if (t < 15) continue; g.n += 1; const [x, y, z] = T.middle(); const eye = r.cam.slice(0, 3); const on = [x, y + 0.4, z];
+            const d = [x - eye[0], y - eye[1], z - eye[2]]; const D = Math.hypot(...d); const Q = r.quat; const w = [-2 * (Q.x * Q.z + Q.w * Q.y), -2 * (Q.y * Q.z - Q.w * Q.x), 2 * (Q.x * Q.x + Q.y * Q.y) - 1];
+            if (Math.acos(Math.min(1, (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / D)) * 57.3 > r.fov * 0.45) g.out += 1;
+            const near = (o, far) => (o.x - x) ** 2 + (o.z - z) ** 2 < far * far;
+            if (!r.env.clear(eye, on)) g.wall += 1;
+            if (!r.env.clear.small(eye, on) || behindBanner(eye, [x, y + 0.6, z], r.dh.banners.filter((p) => p.some((o) => near(o, 40))))) g.banner += 1;
+            if (r.dh.heads.some((o) => near(o, 6) && inWay(eye, on, o))) g.folk += 1; }
+          return g;`);
+        Object.keys(sum).forEach((k) => { sum[k] += q[k]; });
+        worst.push([q.out + q.wall + q.banner, i]);
+      }
+      const at = `${JSON.stringify(sum)}, worst at ${worst.sort((a, b) => b[0] - a[0]).slice(0, 3).map((q) => q[1]).join(' ')}`;
+      check('there were falls to see', sum.n > 2500, at);
+      check('they are in the picture, and not out at its edge', sum.out < sum.n * 0.01, at);
+      check('and not behind a wall', sum.wall < sum.n * 0.01, at);
+      /* the moment it takes to go over one is let have */
+      check('nor behind a banner or the leg of a gate', sum.banner < sum.n * 0.03, at);
+      check('nor behind somebody watching', sum.folk < sum.n * 0.05, at);
+      /* A FILM'S OWN SHOT GOES BLIND while they are down, which leaves the lens
+       * nowhere: it starts again from where it would like to be. It stopped the
+       * game (the monkey's find) */
+      const cut = await ev(`const r = window.__ride(); const m = r.model; let far = 0; for (const s of [60, 200, 340]) { m.reset(s); m.v = 9; r.state = 'run'; for (let k = 0; k < 30; k += 1) window.__step(); if (!(m.down > 0)) m.crash('Washed out'); window.__step();
+          for (let k = 0; k < 60 && r.bikes.fallen(r.k); k += 1) { if (k % 7 === 3) r.camPos = null; window.__step(); const T = r.bikes.fallen(r.k); if (T && k > 3) { const [x, y, z] = T.middle(); far = Math.max(far, Math.hypot(r.cam[0] - x, r.cam[1] - y, r.cam[2] - z)); } } } return far;`).catch((e) => String(e).slice(0, 200));
+      check('and a cut to them while they are down finds them', cut > 1 && cut < 9, String(cut));
+    } finally {
+      await page.close();
+    }
   }
 }
 
@@ -2755,6 +2815,12 @@ async function sceneDrive() {
     await ev("const m = await import('/src/game/minievents.js'); window.__told = []; m.onMini((e) => { if (e.kind === 'battle') window.__told.push(e.win); }); return 1;");
     const one = JSON.parse(await ev(drive('battle')));
     check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));
+    /* from the seat, who is behind is in the car's own mirrors: on the side they
+     * are on, larger as they come, and not there for whoever chases */
+    const glazed = JSON.parse(await ev(`${R} r.seated(); const C = r.cabin; const U = C.seen.uThem.value; const me = { x: 0, z: 0, hx: 1, hz: 0 }; C.behind.offset.x = 0; const see = (x, z) => { C.chased(r.mirror, me, { x, z, hx: 1, hz: 0 }); return [U[0], U[2], U[3]].map((n) => Math.round(n * 100) / 100); };
+      const o = { near: see(-6, 0), far: see(-30, 0), right: see(-10, 3), ahead: see(9, 0) }; C.chased(null); o.none = U[3]; const P = r.posts.lean[0].m; const by = [P.x + 3, 1, P.z]; o.post = r.take.behindPost(by, [[P.x - 9, 0, P.z]]); o.clear = r.take.behindPost([P.x + 3, 1, P.z + 500], [[P.x + 9, 0, P.z + 500]]); return JSON.stringify(o);`));
+    check('from the seat, whoever chases is in the mirrors, and nobody else is', glazed.near[2] > 0.5 && glazed.near[1] > glazed.far[1] * 1.8 && glazed.right[0] < glazed.near[0] - 0.05 && glazed.ahead[2] === 0 && glazed.none === 0, JSON.stringify(glazed));
+    check('and no lens by the road stands with a post before it', glazed.post > 3 && glazed.clear === 0, JSON.stringify(glazed));
     /* ahead at half way was told as a battle won, and its trophy came up over
      * the second run of one that was lost */
     check('and half way is not a battle won', await ev(`${R} const was = r.score; const at = r.round; const say = (a, b) => { r.score = [[{ total: a[0] }, { total: a[1] }], b && [{ total: b[0] }, { total: b[1] }]]; r.round = b ? 1 : 0; return r.tally(); };
@@ -4482,7 +4548,10 @@ async function sceneGt() {
     /* the film behind them opens on the best pass, and goes on to all of it */
     const film = JSON.parse(await ev(`${GR} const c = r.player; const T = r.log; const w = r.cars.FILM_STRIDE; const y = (i, k, j) => T.data[i * T.stride + 2 + k * w + j];
       /* when somebody was near, which a pass has to have */
-      let at = 0; let q = null; let near = 1e9; for (let i = 300; i < T.n - 300; i += 1) for (const e of r.race.cars) if (e !== c && y(i, e.k, 0)) { const d = Math.hypot(y(i, e.k, 1) - y(i, r.me, 1), y(i, e.k, 3) - y(i, r.me, 3)); if (d < near) { near = d; q = e; at = T.data[i * T.stride]; } }
+      /* (and nobody else, from when it opens: with a third car where the lens
+       * would ride it is seen from the quad, and who was near is the race's) */
+      const far = (i, e) => (y(i, e.k, 0) ? Math.hypot(y(i, e.k, 1) - y(i, r.me, 1), y(i, e.k, 3) - y(i, r.me, 3)) : 1e9);
+      let at = 0; let q = null; let near = 1e9; for (let i = 300; i < T.n - 300; i += 1) for (const e of r.race.cars) if (e !== c) { const d = far(i, e); if (d < near && r.race.cars.every((o) => o === c || o === e || (far(i, o) > 26 && far(i - 30, o) > 26 && far(i - 54, o) > 26))) { near = d; q = e; at = T.data[i * T.stride]; } }
       r.passes = [{ at: at - 9000, k: q.k, to: 4 }, { at, k: q.k, to: 2 }, { at: at + 5000, k: q.k, to: 3 }]; r.startReel();
       const from = at - r.reel.t; const slow = r.reel.rate; const go = (n) => { for (let i = 0; i < n; i += 1) r.playReel(1 / 30, true); };
       go(2); const p = r.cars.bikes[r.me].pose; const front = (r.cam[0] - p[0]) * p[3] + (r.cam[2] - p[2]) * p[4]; const back = (r.cam[3] - r.cam[0]) * p[3] + (r.cam[5] - r.cam[2]) * p[4];
@@ -4668,6 +4737,8 @@ async function sceneGtShots() {
     await snap(page, 'gt-next');
     /* all twelve above the buttons, with the offer up there too, whatever the
      * window: the last of them was under Post, on a common screen too */
+    /* (the row with Post in it is a file of its own, and comes when it comes) */
+    check('the row to post it from is there', await until("return Boolean(document.querySelector('.gt-res .ride-b-foot'));", 30000));
     const hid = [];
     for (const [w, h] of [[1280, 720], [1366, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
@@ -6660,6 +6731,7 @@ try {
   }
   if (wanted('ride')) await sceneRide();
   if (wanted('rideedges')) await sceneRideEdges();
+  if (wanted('ridefall')) await sceneRideFall();
   if (wanted('rideloads')) await sceneRideLoads();
   if (wanted('ridebreaks')) await sceneRideBreaks();
   if (wanted('overpause') || ['gtring', 'drift'].map((id) => picked(`overpause-${id}`)).some(Boolean)) await sceneOverPause();

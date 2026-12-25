@@ -170,6 +170,14 @@ try {
   check('a fall in front of them: hands to their heads, and all of them turned to it', hurt[1].aghast > hurt[1].n * 0.4 && hurt[1].off < 0.03 && hurt[1].off < hurt[0].off && hurt[0].aghast === 0, JSON.stringify(hurt));
   check('nobody jumps for it, and it draws no more than before', hurt[1].high < 0.03 && hurt[1].draws <= hurt[0].draws, JSON.stringify(hurt));
   check('and when the rider is up again they are too', hurt[2].aghast === 0 && hurt[2].high > 0.12, JSON.stringify(hurt[2]));
+
+  /* HOW THEY CHEER, a rider in front of sixty of them: not one row of people
+   * with both arms up */
+  const ways = await ev(`const THREE = await import('three'); const { buildCrowd } = await import('/src/maps/downhill/crowd.js');
+    const people = Array.from({ length: 60 }, (_, i) => ({ x: i * 0.5 - 15, y: 0, z: (i % 3) * -0.8, face: 0 })); const c = buildCrowd(people, { points: [{ x: 0, z: 6, hx: 1, hz: 0 }] });
+    const n = {}; let all = 0; for (let k = 0; k < 40; k += 1) { c.frame(new THREE.Vector3(0, 1, 12), [{ on: true, x: 0, z: 6 }], 1e5 + k * 90, new THREE.Vector3(0, 0, -1)); c.group.traverse((m) => { if (m.isInstancedMesh && m.visible) { const p = Number(m.name.split(':')[1]) % 7; n[p] = (n[p] || 0) + m.count; all += m.count; } }); }
+    c.dispose(); return { all, share: Object.values(n).map((q) => Math.round((100 * q) / all)).sort((a, b) => b - a) };`);
+  check('they cheer in four ways or more, and no one of them is what most do', ways.all > 1000 && ways.share.filter((q) => q >= 8).length >= 4 && ways.share[0] < 45, JSON.stringify(ways));
 } catch (e) {
   check('the crowd check ran through', false, String((e && e.stack) || e).slice(0, 600));
 } finally {

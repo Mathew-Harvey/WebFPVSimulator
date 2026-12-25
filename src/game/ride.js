@@ -461,6 +461,7 @@ export class Ride {
     this.sheet = null;
     this.againMs = 0;
     this.sound = env.audio ? new RideSound(env.audio, dh.crowds) : null;
+    dh.night.bang = (hard) => this.sound && this.sound.event('boom', hard);
     this.hud = root ? this.mountHud(root) : null;
     this.e = new THREE.Euler(0, 0, 0, 'YXZ');
     this.v3 = new THREE.Vector3();
@@ -4077,6 +4078,7 @@ export class Ride {
     }
     closePadRow();
     this.dh.time.pace = 1;
+    this.dh.night.bang = null;
     this.dh.self.on = false;
     if (!this.filming) {
       this.setLight(true);

@@ -519,6 +519,11 @@ export class RideSound {
       this.thud(70, 1, 320);
       this.shot(900, 0.4, 0.9, 420, 'lowpass');
       this.shot(3100, 3, 0.4, 260);
+    } else if (kind === 'boom') {
+      /* a shell going off over the finish: the thump of it, and the sparks */
+      this.thud(52, 0.55 * hard, 520);
+      this.shot(420, 0.5, 0.5 * hard, 300, 'lowpass');
+      this.shot(5200, 0.8, 0.07 * hard, 700);
     } else if (kind === 'beep') {
       this.beep(hard > 0.5 ? 1180 : 780, hard > 0.5 ? 420 : 110, 0.13);
     } else if (kind === 'go') {

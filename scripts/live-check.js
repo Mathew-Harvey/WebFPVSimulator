@@ -156,7 +156,7 @@ let all = 0;
 for (const { pos } of laid) {
   for (let i = 0; i < pos.length; i += 9) {
     const under = [0, 3, 6].map((k) => land.at(pos[i + k], -pos[i + k + 2]) - pos[i + k + 1]);
-    if (under[0] > 0.039 && under[0] < 0.241 && under.every((u) => Math.abs(u - under[0]) < 0.001)) {
+    if (under[0] > 0.0149 && under[0] < 0.241 && under.every((u) => Math.abs(u - under[0]) < 0.001)) {
       continue; /* the floor under the pieces: a piece sunk by mistake is missed from the sum below */
     }
     off = Math.max(off, ...under.map(Math.abs));

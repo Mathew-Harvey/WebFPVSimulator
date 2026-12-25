@@ -205,6 +205,13 @@ const NAMED = [
 /* And what those have no word for in the props of all the other maps
  * (../props/). Apart, so the town and the yard are drawn as they were. */
 const NAMED_MORE = [
+  /* the ground of a real place (../props/earth.js): open sand and snow are
+   * clean, and rock is not masonry */
+  [/^ew(Sand|Snow|Blossom)$/, 'none'],
+  [/^ew(Earth|Scrub|Rock|Cliff)$/, 'dirt'],
+  [/^ew(Turf|Meadow|Grass)$/, 'grass'],
+  [/^ew(Pine|Gum)$/, 'leaf'],
+  [/^ewPale$/, 'bark'],
   /* The words above read wrong in a longer name: the ice in arIce is not
    * rice, nor the pink in ymWallPink ink, a shrine's wood is planed and a
    * cedar's trunk is not leaves. */

@@ -29,6 +29,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { settle } from './yards.js';
+import { regionOf } from './books.js';
 import { seeded } from './styles.js';
 import { Land, landAt } from './land.js';
 
@@ -239,6 +241,10 @@ function grain(rings) {
   return best + 0.5;
 }
 
+/* A courtyard smaller than this, in square metres, is a light well and is
+ * roofed over: a quad could get in and not out. */
+const COURT = 14;
+
 const WIDE = { motorway: 15, trunk: 14, primary: 12, secondary: 10, tertiary: 8.5, minor: 6.5, service: 3.6, track: 3, busway: 7, raceway: 11 };
 
 /* A line as a run of quads `w` wide, joined at its bends. */
@@ -307,11 +313,19 @@ export function placeFrom(lat, lon, name, tiles, tall = null) {
       }
       const top = f.tags.render_height || 0;
       const low = f.tags.render_min_height || 0;
+      let into = null;
       f.lines.forEach((l, k) => {
         /* y runs down in a tile, so an outline is the one way round and a
          * courtyard the other */
         const p = flatOut(t, l);
-        if (area2(p) >= 0 || (low > 0 && top - low < 4)) {
+        if (area2(p) >= 0) {
+          if (into && area2(p) > 2 * COURT) {
+            into.holes.push(p.reverse());
+          }
+          return;
+        }
+        into = null;
+        if (top - low < 0.8 || top <= 0) {
           return;
         }
         const mid = [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
@@ -322,20 +336,20 @@ export function placeFrom(lat, lon, name, tiles, tall = null) {
         const id = `o${f.id || `${t.x}.${t.y}.${i}`}.${k}`;
         const was = seen.get(id);
         if (!was || Math.abs(area2(p)) > Math.abs(area2(was.p))) {
-          seen.set(id, { id, p: p.reverse(), d, h: top, tint: f.tags.colour || '' });
+          into = { id, p: p.reverse(), holes: [], d, h: top, low: low > 1.5 ? low : 0, tint: f.tags.colour || '' };
+          seen.set(id, into);
         }
       });
     });
   }
-  let found = [...seen.values()].filter((b) => Math.abs(area2(b.p)) > 24).sort((a, b) => a.d - b.d).slice(0, MOST);
+  let found = [...seen.values()].filter((b) => Math.abs(area2(b.p)) > (b.low ? 3 : 24)).sort((a, b) => a.d - b.d).slice(0, MOST);
   const turn = found.length ? grain(found.map((b) => b.p)) : 0;
   const [c, s] = [Math.cos(turn * RAD), Math.sin(turn * RAD)];
   const site = ([x, y]) => [Math.round((x * c + y * s) * 100) / 100, Math.round((y * c - x * s) * 100) / 100];
-  found = found.map((b) => ({ ...b, p: tidy(b.p.map(site)) })).filter((b) => b.p.length > 2);
-  found.forEach((b, i) => {
-    b.far = i >= WHOLE;
+  found = found.map((b) => ({ ...b, p: tidy(b.p.map(site)), holes: b.holes.map((q) => tidy(q.map(site))).filter((q) => q.length > 2) })).filter((b) => b.p.length > 2);
+  found.forEach((b) => {
     /* five metres to the digit is the tile's way of saying nobody knows */
-    b.h = b.h === 5 ? 0 : b.h;
+    b.h = b.h === 5 && !b.low ? 0 : b.h;
     delete b.d;
   });
   const within = (l, r) => l.some(([x, y]) => Math.abs(x) < r && Math.abs(y) < r);
@@ -397,6 +411,27 @@ export function placeFrom(lat, lon, name, tiles, tall = null) {
     ...fields('landuse', (t) => ({ cemetery: 'grass', pitch: 'grass', playground: 'grass', stadium: 'grass' })[t.class]),
     ...fields('park', () => 'grass'),
   ];
+
+  /* the houses nobody has mapped, and what is round them */
+  const seed = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+  const zones = (names) => {
+    const out = [];
+    for (const t of tiles) {
+      for (const f of t.layers.landuse || []) {
+        if (f.type === 3 && names.includes(f.tags.class)) {
+          out.push(...f.lines.map((l) => flatOut(t, l)).filter((q) => area2(q) < 0).map((q) => clip(q.map(site), STREETS)).filter((q) => q.length > 2));
+        }
+      }
+    }
+    return out;
+  };
+  const yard = settle({
+    region: regionOf([lat, lon]), seed, ways, paths, rails, buildings: found, water, green, lived: zones(['residential', 'suburb', 'neighbourhood']), works: zones(['industrial']), reach: REACH, most: MOST - found.length, ribbon,
+  });
+  found = [...found, ...yard.houses].map((b) => [Math.hypot(...b.p[0]), b]).sort((a, b) => a[0] - b[0]).map((b) => b[1]);
+  found.forEach((b, i) => {
+    b.far = i >= WHOLE;
+  });
 
   /* the ground, turned as the place is; none where it is as good as flat */
   let land = tall && new Land((x, y) => tall.near(x * c - y * s, x * s + y * c));
@@ -466,8 +501,7 @@ export function placeFrom(lat, lon, name, tiles, tall = null) {
   }
 
   /* TREES in the green and down the streets, lamps on the kerb, and cars. */
-  const trees = [];
-  const seed = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+  const trees = yard.trees.filter((q) => free(...q) && Math.hypot(q[0] - spawn.x, q[1] - spawn.y) > 9).slice(0, 110);
   const open = (x, y) => free(x, y) && !ways.some((w) => w.line.some((p, i) => {
     const q = w.line[i + 1];
     if (!q) {
@@ -478,7 +512,7 @@ export function placeFrom(lat, lon, name, tiles, tall = null) {
     return Math.hypot(p[0] + (q[0] - p[0]) * t - x, p[1] + (q[1] - p[1]) * t - y) < w.w / 2 + 1;
   }));
   const clearOfStart = (x, y) => Math.hypot(x - spawn.x, y - spawn.y) > 9;
-  for (let i = 0; i < 1100 && trees.length < 150; i += 1) {
+  for (let i = 0; i < 1100 && trees.length < 190; i += 1) {
     const x = (seeded(seed, i) - 0.5) * 2 * 300;
     const y = (seeded(seed, i + 5000) - 0.5) * 2 * 300;
     const g = green.find((f) => inRing(f.rings[0], x, y));
@@ -487,7 +521,7 @@ export function placeFrom(lat, lon, name, tiles, tall = null) {
     }
   }
   const lamps = [];
-  const cars = [];
+  const cars = yard.cars.filter((c) => Math.hypot(c.x - spawn.x, c.y - spawn.y) < 170 && Math.hypot(c.x - spawn.x, c.y - spawn.y) > 9).slice(0, 14);
   const near = ways.filter((w) => w.w >= 6 && w.cls !== 'motorway' && w.cls !== 'trunk').map((w, i) => ({ ...w, i }));
   for (const w of near) {
     let run = seeded(seed, w.i + 77) * 14;
@@ -503,11 +537,11 @@ export function placeFrom(lat, lon, name, tiles, tall = null) {
         if (Math.hypot(...k) > 290 || !clearOfStart(...k)) {
           continue;
         }
-        if (what < 0.3 && trees.length < 230 && open(...k)) {
+        if (what < 0.3 && trees.length < 260 && open(...k)) {
           trees.push(k);
         } else if (what < 0.5 && lamps.length < 60 && open(...k)) {
           lamps.push(k);
-        } else if (what > 0.8 && w.w > 6 && cars.length < 18) {
+        } else if (what > 0.8 && w.w > 6 && cars.length < 26) {
           const q = spot(w.w / 2 - 1.1);
           if (Math.abs(q[0]) < 200 && Math.abs(q[1]) < 200 && free(...q)) {
             cars.push({ x: q[0], y: q[1], deg: Math.atan2(d[1], d[0]) / RAD });
@@ -520,7 +554,7 @@ export function placeFrom(lat, lon, name, tiles, tall = null) {
   return {
     id: 'live', live: true, name, at: [lat, lon], turn, radius: REACH, credit: CREDIT, buildings: found, spawn, land, range, sea: land ? land.sea : sea,
     horizon: tall && tall.far ? tall : null,
-    ways, paths, rails, water, green, trees, lamps, cars, zebras,
+    fences: yard.fences, sheds: yard.sheds, pools: yard.pools, ways, paths, rails, water, green, trees, lamps, cars, zebras,
     road: ways.filter((w) => w.w >= 5).flatMap((w) => ribbon(w.line, w.w).map((q) => [q])), grass: [], streets: [],
   };
 }

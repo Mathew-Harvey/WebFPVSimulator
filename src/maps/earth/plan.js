@@ -29,7 +29,8 @@
 import { Pole, rng } from '../northpole/frame.js';
 import { Sheet, Wall, front } from './facade.js';
 import { westEnd, plain, seeded } from './styles.js';
-import { bookFor, regionOf } from './books.js';
+import { bookFor } from './books.js';
+import { grow, plane, treesOf } from './trees.js';
 
 const COMPASS = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'];
 
@@ -62,11 +63,10 @@ const inArea = (rings, x, y) => within(rings[0], x, y) && !rings.slice(1).some((
  * step's middle is on the wall.
  */
 const STEP = 0.3;
-export function boxesOf(ring, cuts = [], step = STEP) {
+export function boxesOf(ring, cuts = [], step = STEP, holes = []) {
   const xs = new Set();
-  for (let i = 0; i < ring.length; i += 1) {
-    const [xa, ya] = ring[i];
-    const [xb, yb] = ring[(i + 1) % ring.length];
+  const walls = [ring, ...holes].flatMap((r) => r.map((a, i) => [a, r[(i + 1) % r.length]]));
+  for (const [[xa, ya], [xb, yb]] of walls) {
     xs.add(xa);
     const run = Math.abs(xb - xa);
     /* a wall within 12 cm of straight is straight to a quad */
@@ -91,9 +91,7 @@ export function boxesOf(ring, cuts = [], step = STEP) {
     }
     const m = (x0 + x1) / 2;
     const ys = [];
-    for (let k = 0; k < ring.length; k += 1) {
-      const [xa, ya] = ring[k];
-      const [xb, yb] = ring[(k + 1) % ring.length];
+    for (const [[xa, ya], [xb, yb]] of walls) {
       if (xa > m !== xb > m) {
         ys.push(ya + ((yb - ya) * (m - xa)) / (xb - xa));
       }
@@ -202,10 +200,34 @@ function roof(S, I, b, R, H) {
   }
 }
 
+const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+/* A ring and its courtyards as one line, each court joined on by a cut
+ * there and back: the shortest that crosses no wall. */
+function bridged(ring, holes) {
+  let p = [...ring];
+  const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const meets = (a, b, c, d) => !same(a, c) && !same(a, d) && !same(b, c) && !same(b, d) && side(a, b, c) > 0 !== side(a, b, d) > 0 && side(c, d, a) > 0 !== side(c, d, b) > 0;
+  const crossed = (r, a, b) => r.some((c, i) => meets(a, b, c, r[(i + 1) % r.length]));
+  const inmost = (h) => Math.max(...h.map((q) => q[0]));
+  const todo = [...holes].sort((a, b) => inmost(b) - inmost(a));
+  todo.forEach((hole, n) => {
+    /* the courts run the other way round from the walls */
+    const h = areaOf(hole) > 0 ? [...hole].reverse() : hole;
+    const pairs = h.flatMap((a, i) => p.map((b, k) => [Math.hypot(a[0] - b[0], a[1] - b[1]), i, k])).sort((a, b) => a[0] - b[0]);
+    const cut = pairs.find(([, i, k]) => !crossed(p, h[i], p[k]) && !todo.slice(n).some((q) => crossed(q, h[i], p[k])));
+    if (cut) {
+      const [, i, k] = cut;
+      p = [...p.slice(0, k + 1), ...h.slice(i), ...h.slice(0, i + 1), ...p.slice(k)];
+    }
+  });
+  return p;
+}
+
 /* A footprint as triangles (ear clipping). A roof made of strips has a seam
  * at every step, and the pen finds each one. */
-export function earsOf(ring) {
-  const p = [...ring];
+export function earsOf(ring, holes = []) {
+  const p = bridged(ring, holes);
   const out = [];
   const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   for (let guard = p.length * p.length; p.length > 3 && guard > 0; guard -= 1) {
@@ -214,7 +236,7 @@ export function earsOf(ring) {
       const a = p[(i + p.length - 1) % p.length];
       const b = p[i];
       const c = p[(i + 1) % p.length];
-      if (cross(a, b, c) > 1e-6 && !p.some((q) => q !== a && q !== b && q !== c && cross(a, b, q) >= 0 && cross(b, c, q) >= 0 && cross(c, a, q) >= 0)) {
+      if (cross(a, b, c) > 1e-6 && !p.some((q) => !same(q, a) && !same(q, b) && !same(q, c) && cross(a, b, q) >= 0 && cross(b, c, q) >= 0 && cross(c, a, q) >= 0)) {
         cut = i;
         out.push([a, b, c]);
       }
@@ -268,14 +290,15 @@ function lieOf(p, area) {
  */
 function anyRoof(S, I, b, R, H, step) {
   const lid = H - 0.3;
-  const ring = (p, y, m) => {
-    for (const [q0, q1, q2] of earsOf(p)) {
+  const { holes = [] } = b;
+  const ring = (p, y, m, courts = holes) => {
+    for (const [q0, q1, q2] of earsOf(p, courts)) {
       S.tri(m, [q0[0], y, -q0[1]], [q1[0], y, -q1[1]], [q2[0], y, -q2[1]]);
     }
   };
   const cover = R.cover ?? 'ewIronRoof';
   /* a round tower wears a dome, taller than it is wide */
-  if (b.p.length > 7 && R.dome) {
+  if (b.p.length > 7 && R.dome && !holes.length) {
     const c = [b.p.reduce((t, q) => t + q[0], 0) / b.p.length, b.p.reduce((t, q) => t + q[1], 0) / b.p.length];
     const rs = b.p.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1]));
     const rad = Math.min(...rs);
@@ -307,12 +330,16 @@ function anyRoof(S, I, b, R, H, step) {
     ring(b.p, lid, R.deck ?? 'ewGrey');
     const L = lieOf(b.p, b.area);
     /* the box the lift or the tank lives in */
-    if (L && L.fill > 0.7 && L.b > 4 && H > 8 && !b.far) {
+    if (L && L.fill > 0.7 && L.b > 4 && H > 8 && !b.far && !holes.length) {
       const w = Math.min(2.6, L.b * 0.4);
       const k = seeded(b.id, 41) < 0.5 ? 0.4 : -0.4;
       const [x, y] = [L.c[0] + L.u[0] * L.a * k, L.c[1] + L.u[1] * L.a * k];
       I.box('ewGrey', x - w, lid, -y - w, x + w, lid + 2.5, -y + w);
     }
+    return;
+  }
+  if (holes.length) {
+    ring(b.p, lid, cover);
     return;
   }
   const L = lieOf(b.p, b.area);
@@ -378,68 +405,9 @@ function anyRoof(S, I, b, R, H, step) {
     const j = (i + 1) % p.length;
     S.quad(cover, [v[0], lid, -v[1]], [p[j][0], lid, -p[j][1]], [inner[j][0], lid + h, -inner[j][1]], [inner[i][0], lid + h, -inner[i][1]]);
   });
-  ring(inner, lid + h, cover);
+  ring(inner, lid + h, cover, []);
   for (const [x0, y0, x1, y1] of boxesOf(inner, [], Math.max(step, 0.6))) {
     I.hidden(x0, lid, -y1, x1, lid + h, -y0, 'wall', 'roof');
-  }
-}
-
-/* A date palm: a leaning trunk and a burst of drooping fronds. */
-function palm(S, I, x, z, h, r) {
-  const a0 = r.range(0, 6.28);
-  const t = [x + Math.cos(a0) * h * 0.08, h, z + Math.sin(a0) * h * 0.08];
-  I.cyl('ewBark', [x, -0.1, z], t, 0.26, 7, 0.17);
-  I.cap('ewBark', [x, 0, z], t, 0.22, { kind: 'tree', name: 'trunk', draw: false });
-  const n = 13;
-  for (let k = 0; k < n; k += 1) {
-    const a = a0 + (k * 6.2832) / n + r.range(-0.15, 0.15);
-    const up = k % 2 ? 0.95 : 0.35;
-    const l = h * 0.2 + 1.5;
-    const [c, s] = [Math.cos(a), Math.sin(a)];
-    const at = (o, y, w) => [t[0] + c * o - s * w, t[1] + y, t[2] + s * o + c * w];
-    const m = k % 3 ? 'ewLeafDeep' : 'ewLeaf';
-    const [p, q, e] = [at(0.1, 0, 0), l * 0.5, l];
-    const [ml, mr, end] = [at(q, up, 0.42), at(q, up, -0.42), at(e, up - 1.5, 0)];
-    for (const f of [[p, ml, mr], [ml, end, mr]]) {
-      S.tri(m, ...f);
-      S.tri(m, f[0], f[2], f[1]);
-    }
-  }
-  I.P.cap('ewLeaf', [t[0], t[1] - 0.1, t[2]], [t[0], t[1] + 0.3, t[2]], 1.1, { draw: false, kind: 'canopy', name: 'crown' });
-}
-
-/* A street tree: a mottled trunk that forks, and a full crown of many
- * lumps shaded as one round mass. */
-function plane(I, x, z, h, r) {
-  const tone = ['ewLeaf', 'ewLeafDeep', 'ewLeaf', 'ewLeafDeep', 'ewLeafGold'][r.int(0, 4)];
-  const top = h * 0.34;
-  const tr = 0.12 + h * 0.017;
-  I.cyl('ewBark', [x, -0.1, z], [x, 0.7, z], tr * 1.6, 8, tr * 1.05);
-  I.cyl('ewBark', [x, 0.7, z], [x, top + 0.2, z], tr * 1.05, 8, tr * 0.85);
-  I.cap('ewBark', [x, -0.2, z], [x, top, z], tr, { kind: 'tree', name: 'trunk', draw: false });
-  const R = h * 0.4;
-  const Rv = h * 0.33;
-  const cy = h * 0.66;
-  const a0 = r.range(0, 6.28);
-  for (let k = 0; k < 4; k += 1) {
-    const a = a0 + k * 1.57;
-    const e = [x + Math.cos(a) * R * 0.55, cy - Rv * 0.15, z + Math.sin(a) * R * 0.55];
-    I.cyl('ewBark', [x, top - 0.1, z], e, tr * 0.62, 6, tr * 0.3);
-    I.cap('ewBark', [x, top - 0.1, z], e, tr * 0.4, { kind: 'tree', name: 'limb', draw: false });
-  }
-  const lump = (lx, ly, lz, lr, sy, solid) => {
-    I.ball(tone, lx, ly, lz, lr, sy);
-    Object.assign(I.balls[I.balls.length - 1], { crown: [x, cy, z], crownSy: Rv / R });
-    I.P.cap('ewLeaf', [lx, ly - 0.05, lz], [lx, ly + 0.05, lz], lr * solid, { draw: false, kind: 'canopy', name: 'crown' });
-  };
-  lump(x, cy, z, R * 0.74, Rv / R, 0.7);
-  const n = 13;
-  for (let k = 0; k < n; k += 1) {
-    /* evenly over the crown, golden angle by golden angle, low skirt first */
-    const el = Math.asin(-0.45 + (1.35 * (k + 0.5)) / n);
-    const az = a0 + k * 2.39996;
-    const lr = R * r.range(0.32, 0.42);
-    lump(x + Math.cos(az) * Math.cos(el) * (R - lr * 0.45), cy + Math.sin(el) * (Rv - lr * 0.35), z + Math.sin(az) * Math.cos(el) * (R - lr * 0.45), lr, 0.88, 0.62);
   }
 }
 
@@ -476,9 +444,9 @@ function gridOf(list, boxOf) {
 const NOBODY = [];
 const boxOfRing = (p) => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))];
 
-function facing(b, i, near, roads, steps) {
-  const p = b.p[i];
-  const q = b.p[(i + 1) % b.p.length];
+function facing(b, loop, i, near, roads, steps) {
+  const p = loop[i];
+  const q = loop[(i + 1) % loop.length];
   const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
   const n = [(q[1] - p[1]) / len, -(q[0] - p[0]) / len];
   let party = 0;
@@ -489,9 +457,10 @@ function facing(b, i, near, roads, steps) {
     for (const d of steps) {
       const x = m[0] + n[0] * d;
       const y = m[1] + n[1] * d;
-      const hit = near(x, y).find((o) => o !== b && x > o.box[0] && x < o.box[2] && y > o.box[1] && y < o.box[3] && within(o.p, x, y));
+      const hit = near(x, y).find((o) => o !== b && x > o.box[0] && x < o.box[2] && y > o.box[1] && y < o.box[3] && within(o.p, x, y) && o.y < b.y + b.H - 0.5 && o.y + o.H > b.y + 0.5 && !(o.holes || []).some((h) => within(h, x, y)));
       if (hit) {
-        if (d < 2.5) {
+        /* a part that starts higher up covers nothing at the foot */
+        if (d < 2.5 && hit.y < b.y + 1) {
           party += 1;
           nb = Math.max(nb, hit.H + hit.y - b.y);
         }
@@ -576,7 +545,8 @@ export function layout(place, looks, only = null) {
   const rough = place.rough ?? 1;
   const solids = solidsOf(I, place.live ? 0.8 * rough : 0.42);
   const book = place.live ? bookFor(place) : westEnd;
-  const palms = place.live && ['desert', 'tropic'].includes(regionOf(place.at));
+  const mix = place.live ? treesOf(place.at) : null;
+  const snowy = place.live && place.snow != null;
   const all = place.buildings.map((b) => {
     const area = Math.abs(areaOf(b.p));
     const R = looks[b.id] ?? book(b, area);
@@ -594,6 +564,14 @@ export function layout(place, looks, only = null) {
   if (land) {
     all.forEach((b) => footing(b, land, roads));
   }
+  /* the parts of a tower that begin above the ground: from the ground under
+   * the middle, so they stay one on the other */
+  for (const b of all) {
+    if (b.low) {
+      b.y = b.low + (land ? land.at((b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2) : 0);
+      b.foot = 0;
+    }
+  }
   for (const b of all) {
     lifted(S, I, b.y, () => build(b));
   }
@@ -607,9 +585,10 @@ export function layout(place, looks, only = null) {
     }
     S.chunk = chunkName(cx, cz);
     const layers = [];
-    b.p.forEach((p, i) => {
-      const q = b.p[(i + 1) % b.p.length];
-      const f = facing(b, i, near, roads, steps);
+    const loops = [b.p, ...(b.holes || []).map((h) => (areaOf(h) > 0 ? [...h].reverse() : h))];
+    loops.forEach((loop) => loop.forEach((p, i) => {
+      const q = loop[(i + 1) % loop.length];
+      const f = facing(b, loop, i, near, roads, steps);
       if (f.len < 0.4) {
         return;
       }
@@ -720,13 +699,19 @@ export function layout(place, looks, only = null) {
           I.cap('ewWhite', [c[0], 0, c[2]], [c[0], t.y, c[2]], 0.42, { kind: 'wall', name: 'column', seg: 12 });
         }
       }
-    });
+    }));
+    if (b.low) {
+      /* it stands clear of the ground, and is seen from under */
+      for (const [q0, q1, q2] of earsOf(b.p, b.holes)) {
+        S.tri(R.under ?? 'ewShade', [q0[0], 0, -q0[1]], [q2[0], 0, -q2[1]], [q1[0], 0, -q1[1]]);
+      }
+    }
     /* the body: one box set where nothing is cut, one a storey where it is */
     const ys = [...new Set([0, H - 0.3, ...layers.flatMap((l) => [l.y0, Math.min(l.y1, H - 0.3)])])].sort((x, y) => x - y);
     for (let k = 0; k + 1 < ys.length; k += 1) {
       const cuts = layers.filter((l) => l.y0 < ys[k + 1] - 0.01 && l.y1 > ys[k] + 0.01).map((l) => l.r);
-      for (const [x0, y0, x1, y1] of boxesOf(b.p, cuts, step)) {
-        I.hidden(x0, k ? ys[k] : b.foot - 0.5, -y1, x1, ys[k + 1], -y0, 'wall', b.id);
+      for (const [x0, y0, x1, y1] of boxesOf(b.p, cuts, step, b.holes)) {
+        I.hidden(x0, k || b.low ? ys[k] : b.foot - 0.5, -y1, x1, ys[k + 1], -y0, 'wall', b.id);
       }
     }
     if (place.live) {
@@ -747,14 +732,65 @@ export function layout(place, looks, only = null) {
       }
     }
   }
+  yards();
+  /* fences, sheds and pools, a street or two round the start */
+  function yards() {
+    const reach = place.yards ?? 0;
+    const near2 = (x, y) => Math.hypot(x - (place.spawn?.x ?? 0), y - (place.spawn?.y ?? 0)) < reach;
+    for (const f of place.fences ?? []) {
+      const l = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
+      if (!near2(...f.a)) {
+        continue;
+      }
+      const n = land ? Math.ceil(l / 5) : 1;
+      for (let i = 0; i < n; i += 1) {
+        const at = (k) => [f.a[0] + ((f.b[0] - f.a[0]) * k) / n, f.a[1] + ((f.b[1] - f.a[1]) * k) / n];
+        const [p, q] = [at(i), at(i + 1)];
+        const y = land ? (land.at(...p) + land.at(...q)) / 2 : 0;
+        const drop = land ? Math.abs(land.at(...p) - land.at(...q)) / 2 + 0.3 : 0;
+        S.chunk = chunkName(p[0], -p[1]);
+        lifted(S, I, y, () => {
+          const W = new Wall(S, [p[0], -p[1]], [q[0], -q[1]]);
+          const t = f.m === 'ewLeafDeep' ? 0.35 : 0.06;
+          W.block(f.m, 0, l / n, -drop, f.h, -t, t);
+          solids.box(W, 0, l / n, -drop, f.h, -t, t);
+        });
+      }
+    }
+    for (const s of place.sheds ?? []) {
+      if (near2(...s.p[0])) {
+        S.chunk = chunkName(s.p[0][0], -s.p[0][1]);
+        const y = land ? Math.min(...s.p.map((p) => land.at(...p))) : 0;
+        lifted(S, I, y, () => {
+          s.p.forEach((p, i) => {
+            const q = s.p[(i + 1) % 4];
+            const W = new Wall(S, [p[0], -p[1]], [q[0], -q[1]]);
+            W.rect(s.m, 0, W.len, 0, 2.3);
+            if (i === 0) {
+              W.rect('ewDark', W.len / 2 - 0.5, W.len / 2 + 0.5, 0.05, 1.9, 0.03);
+            }
+          });
+          const V = (p, h) => [p[0], h, -p[1]];
+          const [a, b, c, d] = s.p;
+          S.quad('ewIronRoof', V(a, 2.25), V(b, 2.25), V(c, 2.6), V(d, 2.6));
+          S.quad(s.m, V(c, 2.2), V(d, 2.2), V(d, 2.6), V(c, 2.6));
+          for (const [x0, y0, x1, y1] of boxesOf(s.p, [], 0.6)) {
+            I.hidden(x0, 0, -y1, x1, 2.4, -y0, 'wall', 'shed');
+          }
+        });
+      }
+    }
+  }
   const r = rng(6160);
   const clear = (x, y) => !all.some((o) => x > o.box[0] - 0.8 && x < o.box[2] + 0.8 && y > o.box[1] - 0.8 && y < o.box[3] + 0.8 && within(o.p, x, y));
   for (const [x, y] of place.trees) {
     /* its size is drawn from the run of numbers either way */
     const size = clear(x, y) ? r.range(6.5, 10.5) : 0;
     lifted(S, I, land ? land.at(x, y) : 0, () => {
-      if (size && palms) {
-        palm(S, I, x, -y, size, r);
+      if (size && mix) {
+        if (mix.length) {
+          grow(S, I, x, -y, size, r, mix, snowy && (land ? land.at(x, y) : 0) + place.sea > place.snow);
+        }
       } else if (size && (!only || only(x, -y))) {
         plane(I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r);
       }

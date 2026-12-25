@@ -4,6 +4,22 @@ State between loop runs. Append only. Newest entry at the bottom. Never rewrite 
 
 ---
 
+## 2026-12-25, fly anywhere: the land by its climate, courtyards, and streets nobody has mapped
+
+The owner, 05:05Z to 05:20Z: "keep ghoing, for the next 24 hours", "get this feature release ready", "i want to be able to fly anywhere on earth, amazon rainforest, the primids the red sea , hawaii (these are just examples) and the maps should generate in real time", "every town and city on earth", "first generate a list of ALL the locations on earth, then start building them", "i should be able to just fly in one direction and be in an endless map", and "flying sound from fremantle, i should see all the coast line, the kwinana industrial port reagion, rockingham, mandurah etc etc".
+
+- `climate.js`: what grows at a point, from boxes drawn by hand. Against a published climate map (used to compare, not shipped) about 5.5% of land comes out wrong.
+- `trees.js`: gum, acacia, stone pine, fir, cypress and blossom beside the palm and the plane, by where the place is.
+- `yards.js`: where homes are mapped as an area and not one by one, houses grow along the streets, with fences, sheds and pools.
+- `books.js`: five more ways to build (nordic, china, india, latin, africa). A building may have a courtyard, and a part of one may begin above the ground.
+- The list: 237,904 towns and cities (GeoNames, CC BY 4.0) and 9,675 wild places and landmarks (Wikidata, CC0), for the owner, not in the repository yet.
+
+What went wrong: a floor 0.4 m under the pavements drew ink dots in every seam, so it is now millimetres to 0.2 m; an ice box over Greenland took Reykjavik too. A Bamako street still has a fir among its palms.
+
+On the owner's PC (`scripts/place-time.js`, RTX 5080 and the AMD Radeon in the processor), the middle frame on the card, town first, then the dearest of five places: RTX low 0.55 against 0.10 ms, high 1.43 against 0.41 ms. AMD low 4.95 against 3.54 ms, medium 16.78 against 11.51 ms. So a place costs less than the town on both.
+
+check:live and check:earth all pass, lint:preload, lint:boot 10 of 10, lint:i18n ok. Not run: verify. Nobody has flown it.
+
 ## CURRENT STATE
 
 Stage: 1

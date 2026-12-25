@@ -204,7 +204,7 @@ export class Land {
         }
         /* a floor under the pieces, so no seam between two shows the sky:
          * close under, or the ink finds an edge in every pinhole */
-        put(ps, 0.04 + Math.min(0.2, Math.hypot(...m) / 2000));
+        put(ps, 0.015 + Math.min(0.2, Math.hypot(...m) / 1800));
       };
       for (let y = -L.half; y < L.half; y += L.cell) {
         for (let x = -L.half; x < L.half; x += L.cell) {

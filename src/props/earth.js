@@ -81,6 +81,14 @@ export const MATERIALS = {
   ewLeaf: { c: 0x7fa648, tint: 0x3a5a4c },
   ewLeafDeep: { c: 0x5c8a42, tint: 0x2c4a46 },
   ewLeafGold: { c: 0xc8a640, tint: 0x6c5040 },
+  ewPine: { c: 0x3f6b4a, tint: 0x213a42 },
+  ewGum: { c: 0x8a9c62, tint: 0x46585a },
+  ewPale: { c: 0xd9cfbd, tint: 0x7a7088 },
+  ewBlossom: { c: 0xf0b3c2, tint: 0x8a5c86 },
+  ewRock: { c: 0xc4674a, tint: 0x64384e },
+  ewCliff: { c: 0xa79c8e, tint: 0x5c5670 },
+  ewScrub: { c: 0xb9ab62, tint: 0x685c58 },
+  ewTurf: { c: 0x8c9a58, tint: 0x4c5a56 },
   ewBark: { c: 0x9a8a76, tint: 0x564a5c },
 };
 

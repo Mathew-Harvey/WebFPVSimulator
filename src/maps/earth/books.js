@@ -92,7 +92,7 @@ function tower(b, r, walls) {
   }
   return {
     dome: walls.old ? pick(walls.old, r(42)) : null,
-    wall: glassy ? pick(['ewSlate', 'ewGrey', 'ewBlue', 'ewDark'], r(33)) : wall, trim: glassy ? 'ewGrey' : pick(['ewIvory', 'ewWhite', 'ewGrey'], r(34)), frame: glassy ? 'ewGrey' : 'ewDark', roof: 'flat',
+    wall: glassy ? pick(walls.glasses ?? ['ewSlate', 'ewGrey', 'ewBlue', 'ewIvory'], r(33)) : wall, trim: glassy ? 'ewGrey' : pick(['ewIvory', 'ewWhite', 'ewGrey'], r(34)), frame: glassy ? 'ewGrey' : 'ewDark', roof: 'flat',
     floors: stack(k, { h, rep: [shop({ bay: 5, h: h - 1.4 })], course: 0.5 }, (i) => ({ h, rep, course: glassy ? 0.18 : 0.34, pil: !glassy && i > 0 && r(35) < 0.4 ? { w: 0.4 } : null })),
     cornice: false, parapet: { h: 1.2 }, plain: false,
     sign: walls.signs && r(36) < 0.8 ? { m: pick(SIGNS, r(37)), rim: 'ewDark', n: 3, more: [pick(SIGNS, r(38)), pick(SIGNS, r(39))] } : null,
@@ -193,6 +193,73 @@ const BOOKS = {
       cornice: false, parapet: { h: 0.8, face: wall }, awning: r(10) < 0.25 ? { d: 1.8, y: 2.7, h: 0.15, face: 'ewTimber', posts: 'ewTimber' } : null,
     };
   },
+  /* The north: painted boards and steep dark roofs, and squares of colour
+   * on every upper floor. */
+  nordic(b, area, r) {
+    const n = storeys(b, 3.1, area < 170 ? 1 + Math.round(r(1)) : 2 + Math.floor(r(1) * 2));
+    const wall = pick(['ewRed', 'ewWhite', 'ewYellow', 'ewRed', 'ewIvory', 'ewBlue', 'ewOlive', 'ewSlate', 'ewMint'], r(2));
+    const win = sash(1.15, 1.45, 0.8, { bay: 2.9, panes: 2, tw: 0.16 });
+    return {
+      wall, trim: 'ewWhite', frame: 'ewWhite', roof: 'hip', gabled: true, pitch: 1.05, eaves: 0.45, cover: pick(['ewSlate', 'ewDark', 'ewRedRoof', 'ewIronRoof', 'ewTile'], r(3)),
+      floors: stack(n, area > 260 && r(4) < 0.6 ? { h: 3.6, wall: 'ewStone', rep: [shop({ bay: 4, h: 2.4, y: 0.4, frame: 'ewWhite' }), door(1.2, 2.4, { bay: 2.2 })], course: 0.2 } : { h: 3, rep: [win, door(1, 2.1, { bay: 2.4, door: pick(['ewGreen', 'ewSignBlue', 'ewTimber', 'ewSignRed'], r(5)) }), win], course: 0.14 }, () => ({ h: 2.9, rep: [win], course: 0.1 })),
+      cornice: false, parapet: null, porch: area < 170 && r(6) < 0.4 ? { floors: 1, deck: 2.6, d: 1.8, post: 'ewWhite', iron: 'ewWhite', roof: 'ewSlate' } : null,
+    };
+  },
+  /* China and Korea, and the old streets of both: grey brick under tile,
+   * and rows of flats over shops. */
+  china(b, area, r) {
+    const n = storeys(b, 3.1, area < 180 ? 1 + Math.round(r(1)) : 4 + Math.floor(r(1) * 3));
+    if (n <= 2) {
+      return {
+        wall: pick(['ewGrey', 'ewWhite', 'ewGrey', 'ewStone', 'ewPlum'], r(2)), trim: 'ewIvory', frame: pick(['ewSignRed', 'ewTimber', 'ewDark'], r(3)), roof: 'hip', gabled: r(4) < 0.7, pitch: 0.62, eaves: 0.8, cover: pick(['ewSlate', 'ewSlate', 'ewDark', 'ewBlueTile'], r(5)),
+        floors: stack(n, { h: 3.2, rep: [door(1.9, 2.4, { bay: 3.4, door: pick(['ewSignRed', 'ewTimber'], r(6)) }), sash(1.7, 1.6, 0.8, { bay: 2.8, dress: false, panes: 3 })], course: 0.12 }, () => ({ h: 2.9, rep: [sash(1.6, 1.4, 0.8, { bay: 2.8, dress: false, panes: 3 })], course: 0 })),
+        cornice: false, parapet: null,
+      };
+    }
+    const wall = pick(['ewIvory', 'ewBlush', 'ewWhite', 'ewBuff', 'ewGrey', 'ewCream', 'ewClay'], r(2));
+    return {
+      wall, trim: pick(['ewWhite', 'ewIvory', 'ewGrey'], r(7)), frame: 'ewDark', roof: 'flat',
+      floors: stack(n, { h: 3.8, rep: [shop({ bay: 4, h: 2.7, y: 0.15 })], course: 0.3 }, () => ({ h: 3, rep: [sash(1.8, 1.6, 0.7, { bay: 3.1, dress: false, panes: 2 })], course: 0.08, balcony: r(8) < 0.45 ? { d: 1, m: r(9) < 0.5 ? 'ewWhite' : wall } : null })),
+      cornice: false, parapet: { h: 1 }, awning: r(10) < 0.6 ? { d: 1.3, y: 3.1, h: 0.5, face: pick(SIGNS, r(11)) } : null,
+      sign: r(12) < 0.6 ? { m: pick(['ewSignRed', 'ewSignRed', 'ewYellow', 'ewSignBlue', 'ewWhite'], r(13)), rim: 'ewDark', n: 1 + Math.floor(r(14) * 2), more: [pick(SIGNS, r(15)), pick(SIGNS, r(16))] } : null,
+    };
+  },
+  /* The subcontinent: painted concrete with a deep balcony and a flat roof
+   * to live on. */
+  india(b, area, r) {
+    const n = storeys(b, 3.2, 1 + Math.floor(r(1) * 3.2));
+    const wall = pick(['ewYellow', 'ewBlush', 'ewWhite', 'ewMint', 'ewBlue', 'ewPink', 'ewCream', 'ewOrange', 'ewGrey', 'ewClay'], r(2));
+    return {
+      wall, trim: pick(['ewWhite', 'ewCream', 'ewClay'], r(3)), frame: pick(['ewTimber', 'ewDark', 'ewGreen', 'ewSignBlue'], r(4)), roof: 'flat', deck: 'ewStone',
+      floors: stack(n, { h: 3.4, rep: r(5) < 0.55 ? [shop({ bay: 3.4, h: 2.5, y: 0.1, glass: 'ewShade' })] : [door(1.2, 2.3, { bay: 2.8 }), sash(1.3, 1.4, 0.9, { bay: 2.9, panes: 2 })], course: 0.24 }, () => ({ h: 3.1, rep: [sash(1.3, 1.5, 0.7, { bay: 3, panes: 2 }), door(1, 2.2, { bay: 2.4 })], course: 0.16, balcony: r(6) < 0.6 ? { d: 1.2, m: pick(['ewWhite', wall], r(7)) } : null })),
+      cornice: false, parapet: { h: 1.1, face: wall }, awning: r(8) < 0.5 ? { d: 1.8, y: 2.8, h: 0.2, rise: 0.3, face: 'ewIronRoof', roof: pick(['ewSignBlue', 'ewIronRoof', 'ewRedRoof'], r(9)) } : null,
+      sign: r(10) < 0.35 ? { m: pick(SIGNS, r(11)), rim: 'ewDark', n: 1, more: [] } : null,
+    };
+  },
+  /* Mexico to Patagonia: one long painted wall with tall doors on the
+   * street, tile over it. */
+  latin(b, area, r) {
+    const n = storeys(b, 3.4, area < 260 ? 1 + Math.round(r(1) * 0.8) : 1 + Math.floor(r(1) * 2.6));
+    const wall = pick(['ewYellow', 'ewWhite', 'ewOrange', 'ewPink', 'ewBlue', 'ewCream', 'ewClay', 'ewMint', 'ewIvory', 'ewRed'], r(2));
+    const tile = r(3) < 0.55;
+    const tall = sash(1.1, 2.1, 0.4, { bay: 2.8, hood: r(4) < 0.4 ? 'flat' : null, shut: r(5) < 0.35 ? pick(['ewGreen', 'ewTimber', 'ewWhite'], r(6)) : null });
+    return {
+      wall, trim: 'ewWhite', frame: pick(['ewTimber', 'ewGreen', 'ewWhite', 'ewDark'], r(7)), roof: tile ? 'hip' : 'flat', pitch: 0.42, eaves: 0.5, cover: pick(['ewTile', 'ewTile', 'ewClay'], r(8)), deck: 'ewStone',
+      floors: stack(n, { h: 3.7, rep: r(9) < 0.4 ? [shop({ bay: 4, h: 2.7, y: 0.1 }), door(1.3, 2.7, { bay: 2.6 })] : [door(1.3, 2.7, { bay: 2.8, arch: r(10) < 0.4 }), tall], course: 0.3 }, () => ({ h: 3.4, rep: [tall], course: 0.2, balcony: r(11) < 0.5 ? { d: 0.8, m: 'ewIron', thin: true } : null })),
+      cornice: { h: 0.3, out: 0.25 }, parapet: tile ? null : { h: 0.8, face: wall },
+    };
+  },
+  /* Africa south of the sand: low, wide, iron roofed, with a deep porch. */
+  africa(b, area, r) {
+    const n = storeys(b, 3.2, area < 240 ? 1 : 1 + Math.floor(r(1) * 2));
+    const wall = pick(['ewMud', 'ewCream', 'ewClay', 'ewWhite', 'ewSandWall', 'ewYellow', 'ewBlue', 'ewOrange', 'ewMint', 'ewIvory'], r(2));
+    const flat = n > 1 && r(3) < 0.6;
+    return {
+      wall, trim: pick(['ewWhite', wall, 'ewBrown'], r(4)), frame: pick(['ewDark', 'ewTimber', 'ewSignBlue', 'ewGreen'], r(5)), roof: flat ? 'flat' : 'hip', pitch: 0.36, eaves: 0.7, cover: pick(['ewIronRoof', 'ewIronRoof', 'ewRedRoof', 'ewClay', 'ewGreenRoof'], r(6)),
+      floors: stack(n, { h: 3.2, rep: r(7) < 0.4 ? [shop({ bay: 3.8, h: 2.4, y: 0.1, glass: 'ewShade', frame: pick(SIGNS, r(8)) })] : [door(1.1, 2.2, { bay: 2.8 }), sash(1.2, 1.2, 1, { bay: 3, panes: 2 })], course: 0.12 }, () => ({ h: 3.1, rep: [sash(1.3, 1.4, 0.8, { bay: 3.2, panes: 2 })], course: 0.12, balcony: r(9) < 0.5 ? { d: 1.2, m: 'ewWhite' } : null })),
+      cornice: false, parapet: flat ? { h: 0.9, face: wall } : null, awning: r(10) < 0.5 ? { d: 2.2, y: 2.7, h: 0.16, rise: 0.4, face: 'ewIronRoof', roof: pick(['ewIronRoof', 'ewRedRoof', 'ewSignBlue'], r(11)), posts: 'ewTimber' } : null,
+    };
+  },
   /* The warm wet belt: loud paint, tin roofs, deep shade. */
   tropic(b, area, r) {
     const n = storeys(b, 3.2, 1 + Math.floor(r(1) * 2.6));
@@ -207,29 +274,51 @@ const BOOKS = {
   },
 };
 
-const WALLS = { japan: Object.assign(['ewWhite', 'ewGrey', 'ewIvory', 'ewStone', 'ewClay', 'ewBlue', 'ewBuff'], { glass: 0.2, signs: true }), america: ['ewStone', 'ewBuff', 'ewBrown', 'ewIvory', 'ewRed', 'ewGrey'], europe: Object.assign(['ewIvory', 'ewWhite', 'ewStone'], { old: ['ewSlate', 'ewIvory', 'ewWhite'], glass: 0.3 }), britain: Object.assign(['ewStone', 'ewBuff', 'ewIvory'], { old: ['ewSlate', 'ewStone'], glass: 0.4 }), desert: ['ewStone', 'ewBuff', 'ewSandWall', 'ewGrey'] };
+const DIM = ['ewStone', 'ewBuff', 'ewIvory', 'ewGrey', 'ewClay', 'ewWhite'];
+const WALLS = {
+  japan: Object.assign(['ewWhite', 'ewGrey', 'ewIvory', 'ewStone', 'ewClay', 'ewBlue', 'ewBuff'], { glass: 0.2, signs: true }),
+  china: Object.assign(['ewIvory', 'ewWhite', 'ewBlush', 'ewStone', 'ewGrey', 'ewBuff', 'ewCream'], { glass: 0.3, signs: true }),
+  america: Object.assign(['ewStone', 'ewBuff', 'ewBrown', 'ewIvory', 'ewRed', 'ewGrey', 'ewClay', 'ewWhite'], { glass: 0.36, glasses: ['ewSlate', 'ewGrey', 'ewBlue', 'ewDark', 'ewIvory', 'ewMint', 'ewBrown'] }),
+  europe: Object.assign(['ewIvory', 'ewWhite', 'ewStone'], { old: ['ewSlate', 'ewIvory', 'ewWhite'], glass: 0.3 }),
+  nordic: Object.assign(['ewIvory', 'ewWhite', 'ewRed', 'ewGrey'], { old: ['ewSlate', 'ewGreenRoof'], glass: 0.4 }),
+  britain: Object.assign(['ewStone', 'ewBuff', 'ewIvory'], { old: ['ewSlate', 'ewStone'], glass: 0.4 }),
+  desert: Object.assign(['ewStone', 'ewBuff', 'ewSandWall', 'ewGrey', 'ewIvory', 'ewWhite'], { glass: 0.4, glasses: ['ewBlue', 'ewGrey', 'ewIvory', 'ewMint', 'ewSlate', 'ewSandWall'] }),
+  india: ['ewCream', 'ewWhite', 'ewBlush', 'ewYellow', 'ewGrey', 'ewClay'],
+};
 
-/* Which book, from a latitude and longitude. */
+/* Whose way of building, from a latitude and longitude: a country or a run
+ * of them to a box, the first that fits. */
+const WAYS = [
+  ['japan', 30, 46, 129.4, 146], ['japan', 24, 30, 123, 131],
+  ['nordic', 59, 72, -56, -11], ['nordic', 55, 72, 4.5, 31.6], ['nordic', 60.5, 72, 31, 45], ['nordic', 72, 84, -75, 40],
+  ['britain', 49.8, 61, -11, 1.8],
+  ['desert', 27, 37.2, -14, 45], ['desert', 12, 37.2, 34.5, 61], ['desert', 36.4, 42, 26.5, 45], ['desert', 12, 27, -18, 34.5],
+  ['europe', 34.5, 72, -11, 45], ['europe', 42, 75, 45, 87], ['europe', 50, 75, 87, 180], ['europe', 42, 50, 130, 146],
+  ['desert', 24, 45, 45, 68], ['desert', 34, 47, 60, 97],
+  ['india', 5, 36, 68, 92], ['china', 18, 50, 92, 129.4], ['china', 21.7, 26, 119, 123],
+  ['america', 24.5, 32.3, -98, -78], ['america', 32.3, 75, -170, -50], ['america', 18, 23, -161, -154],
+  ['latin', -56, 32.4, -118, -34],
+  ['south', -48, -10, 112, 180],
+  ['africa', -36, 16, -18, 52],
+];
 export function regionOf([lat, lon]) {
-  const box = (a, b, c, d) => lat >= a && lat <= b && lon >= c && lon <= d;
-  if (box(30, 46, 129, 146) || box(24, 30, 123, 131)) return 'japan';
-  if (box(49.8, 61, -11, 1.8)) return 'britain';
-  if (box(36, 72, -11, 45) && !(lat < 37.2 && lon > -2 && lon < 12) && !(lat < 42 && lon > 36)) return 'europe';
-  if (box(45, 75, 45, 180)) return 'europe';
-  if (box(24.5, 75, -170, -50)) return 'america';
-  if (box(-48, -10, 112, 180)) return 'south';
-  if (box(12, 45, -18, 75) && !box(5, 30, 68, 75)) return 'desert';
-  if (box(33, 45, 75, 105) || box(-32, -15, 13, 26) || box(-30, -14, -76, -66)) return 'desert';
-  return 'tropic';
+  const hit = WAYS.find(([, a, b, c, d]) => lat >= a && lat <= b && lon >= c && lon <= d);
+  return hit ? hit[0] : 'tropic';
 }
 
 /* The recipe for one building of a live place. */
 export function bookFor(place) {
   const region = regionOf(place.at);
-  return (b, area) => {
+  return (full, area) => {
+    /* a part that begins above the ground is as tall as itself */
+    const b = full.low ? { ...full, h: full.h - full.low } : full;
     const r = (k) => seeded(b.id, k);
-    const tall = b.h > (region === 'japan' ? 34 : 26);
-    const R = tall ? tower(b, r, WALLS[region] || ['ewStone', 'ewGrey', 'ewIvory', 'ewBuff']) : BOOKS[region](b, area, r, place.at);
+    const tall = b.h > (region === 'japan' || region === 'china' ? 34 : 26);
+    const R = tall ? tower(b, r, WALLS[region] || DIM) : BOOKS[region](b, area, r, place.at);
+    if (b.low) {
+      R.floors = R.floors.map(() => R.floors[Math.min(1, R.floors.length - 1)]).map((f) => ({ ...f, wall: null, rep: f.rep.filter((x) => !(x.holes ?? [])[0]?.door) }));
+      Object.assign(R, { porch: null, awning: null, sign: null, boards: null });
+    }
     const paint = paintOf(b.tint);
     if (paint) {
       R.wall = paint;

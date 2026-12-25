@@ -37,6 +37,7 @@ import { LOOKS } from './looks/fremantle.js';
 import { Ahead, SIZE } from './ahead.js';
 import { CREDIT, askedFor, livePlace, ribbon } from './live.js';
 import { regionOf } from './books.js';
+import { climateOf, landOf } from './climate.js';
 import { mountains, snowLine } from './land.js';
 
 /* How far off glazing bars and iron lace are still drawn. */
@@ -54,9 +55,9 @@ const SPAWN = { x: -48, z: -3, deg: -90 };
  * how near a front is drawn whole. A town can be any size, so it is cut to
  * what each preset can draw, from the start outward. */
 const LIVE = {
-  low: { whole: 80, all: 300, trees: 60, r: 30 },
-  medium: { whole: 150, all: 600, trees: 130, r: 50 },
-  high: { whole: 190, all: 900, trees: 230, r: 60 },
+  low: { whole: 80, all: 300, trees: 60, r: 30, yards: 90 },
+  medium: { whole: 150, all: 600, trees: 130, r: 50, yards: 160 },
+  high: { whole: 190, all: 900, trees: 230, r: 60, yards: 260 },
 };
 /* On a hill the ground itself costs something, and the houses pay for it. */
 const HILLY = {
@@ -70,6 +71,7 @@ function fit(place, id) {
   const L = of[id] || of.high;
   const d = (x, y) => Math.hypot(x - place.spawn.x, y - place.spawn.y);
   place.trees = place.trees.sort((a, b) => d(...a) - d(...b)).slice(0, L.trees);
+  place.yards = L.yards;
   place.buildings = place.buildings.slice(0, L.all);
   place.buildings.forEach((b, i) => {
     b.far = i >= L.whole;
@@ -216,20 +218,18 @@ function levelled(tris, y) {
   return g;
 }
 
-/* What the land is where nothing is mapped. */
+/* What the land is where nothing is mapped: paved in the thick of a town,
+ * and what grows there anywhere else. */
 function groundOf(place) {
-  const region = regionOf(place.at);
-  if (Math.abs(place.at[0]) > 66) {
-    return 'ewSnow';
-  }
-  const town = place.buildings.length > 170;
-  if (region === 'desert') {
-    return 'ewSand';
-  }
-  if (region === 'south' && !town && place.at[1] < 141 && place.at[0] > -31.5) {
-    return 'ewEarth';
-  }
-  return town ? 'ewPave' : 'ewMeadow';
+  const { wild } = landOf(place.at);
+  const house = place.buildings.reduce((t, b) => {
+    const [x, y] = b.p[0];
+    return Math.hypot(x, y) < 200 ? t + Math.abs(b.p.reduce((u, p, i) => {
+      const q = b.p[(i + 1) % b.p.length];
+      return u + p[0] * q[1] - q[0] * p[1];
+    }, 0)) / 2 : t;
+  }, 0) / (Math.PI * 200 * 200);
+  return house > 0.27 && wild !== 'ewSand' ? 'ewPave' : wild;
 }
 
 /* Triangles already in the world, with their own normals. */
@@ -256,7 +256,7 @@ function liveStreets(kit, place, low) {
   /* What lies on the ground, the lowest first: [material, height over it
    * where the ground is flat, plan quads or triangles]. */
   const layers = [];
-  const of = { sand: 'ewSand', farm: 'ewMeadow', ice: 'ewSnow', rock: 'ewStone' };
+  const of = { sand: 'ewSand', farm: 'ewMeadow', wood: landOf(place.at).wild === 'ewSnow' ? 'ewSnow' : 'ewGrass', ice: 'ewSnow', rock: landOf(place.at).rock };
   /* a beach shows through the park it is mapped inside */
   const top = (f) => (['sand', 'ice', 'rock'].includes(f.kind) ? 1 : 0);
   for (const f of [...place.green].sort((a, b) => top(a) - top(b))) {
@@ -264,6 +264,13 @@ function liveStreets(kit, place, low) {
   }
   for (const rings of place.water) {
     layers.push(['ewWater', 0.03, trisOf(rings)]);
+  }
+  if (place.pools.length) {
+    const rim = (q, k) => {
+      const c = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
+      return q.map((p) => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k]);
+    };
+    layers.push(['ewPath', 0.032, place.pools.map((q) => rim(q, 1.35))], ['ewWater', 0.036, place.pools]);
   }
   const lay = (mat, list, y, more = 0) => {
     layers.push([mat, y, list.flatMap((w) => ribbon(w.line, w.w + more))]);
@@ -273,7 +280,7 @@ function liveStreets(kit, place, low) {
   const wide = place.ways.filter((w) => w.w >= 6 && w.cls !== 'track');
   lay('ewPath', wide, 0.05, 3.4);
   lay('ewKerb', place.ways, 0.06, 0.5);
-  lay(['desert', 'tropic'].includes(regionOf(place.at)) && place.buildings.length < 300 ? 'ewPath' : 'ewAsphalt', place.ways, 0.075);
+  lay(['desert', 'savanna', 'rain', 'red'].includes(climateOf(place.at)) && regionOf(place.at) !== 'south' && place.buildings.length < 200 ? 'ewPath' : 'ewAsphalt', place.ways, 0.075);
   const dashes = [];
   for (const w of wide.filter((v) => v.w >= 8)) {
     for (let i = 0; i + 1 < w.line.length; i += 1) {
@@ -324,7 +331,9 @@ function liveStreets(kit, place, low) {
     kit.add('ewLine', shaped(paint));
   }
   const town = groundOf(place);
-  const wild = town === 'ewPave' ? 'ewMeadow' : town;
+  const { wild, rock } = landOf(place.at);
+  /* a dome of red rock is bare at half the slope a green hill is */
+  const bare = rock === 'ewRock' ? 0.955 : 0.76;
   const snow = snowLine(place.at[0]);
   const kind = (up, high, far) => {
     if (far && Math.abs(high) < 0.4) {
@@ -333,7 +342,7 @@ function liveStreets(kit, place, low) {
     if (high > snow) {
       return 'ewSnow';
     }
-    return up < 0.76 ? 'ewStone' : up < 0.95 || far ? wild : town;
+    return up < bare ? rock : up < 0.95 || far ? wild : town;
   };
   for (const [mat, t] of land.ground(kind)) {
     kit.add(mat, shaped(t));
@@ -379,7 +388,7 @@ function horizon(map, place, sunAt, low) {
       dome = o.geometry.parameters.radius * o.scale.x;
     }
   });
-  const dry = regionOf(place.at) === 'desert';
+  const [lit, shade, crag, cragShade] = landOf(place.at).far;
   const tone = (hex) => ({ value: new THREE.Color(hex) });
   const m = new THREE.ShaderMaterial({
     name: 'earthHorizon',
@@ -388,10 +397,10 @@ function horizon(map, place, sunAt, low) {
       uAir: { value: map.scene.fog.color },
       uSnow: { value: snowLine(place.at[0]) },
       uSea: { value: place.sea },
-      uLand: tone(dry ? 0xd9b078 : 0x99b45f),
-      uLandDark: tone(dry ? 0x9a6f68 : 0x4d7560),
-      uRock: tone(dry ? 0xc98f62 : 0xb3a08c),
-      uRockDark: tone(dry ? 0x7f5560 : 0x5a5680),
+      uLand: tone(lit),
+      uLandDark: tone(shade),
+      uRock: tone(crag),
+      uRockDark: tone(cragShade),
       uWater: tone(0x4fa3cf),
     },
     vertexShader: `
@@ -506,6 +515,7 @@ export async function buildMap(shell, onProgress, options) {
   let place = null;
   if (asked) {
     place = fit(await livePlace(asked.lat, asked.lon, asked.name), qualityFor(options && options.quality).id);
+    place.snow = landOf(place.at).wild === 'ewSnow' ? -1000 : snowLine(place.at[0]);
   } else {
     const res = await fetch(new URL('./places/fremantle.json', import.meta.url));
     if (!res.ok) {

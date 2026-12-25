@@ -1627,10 +1627,13 @@ export const MAP_PRELOAD = {
     'maps/earth/facade.js',
     'maps/earth/styles.js',
     'maps/earth/books.js',
+    'maps/earth/trees.js',
+    'maps/earth/climate.js',
     'maps/earth/sun.js',
     'maps/earth/looks/fremantle.js',
     'maps/earth/ahead.js',
     'maps/earth/live.js',
+    'maps/earth/yards.js',
     'maps/earth/land.js',
   ],
   sqtrees: [

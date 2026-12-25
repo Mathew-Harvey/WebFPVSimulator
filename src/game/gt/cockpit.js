@@ -536,7 +536,10 @@ export class Cockpit {
       Z.set(hx - x, this.eye.y - y, SEAT - z).normalize();
       const gone = max(at.getX(ix[i]), at.getX(ix[i + 1]), at.getX(ix[i + 2])) < hx - 0.75 || Y.dot(Z) < -0.25;
       const inside = x < s0 - 0.02 && x > hx - 0.75 && Math.abs(z) < f.cabin(Math.min(x, hx + 0.3)) - 0.02 && y > f.belt(x) - 0.16;
-      if (!inside && !gone) {
+      /* nor the top of a flare over a front wheel, which stands a finger clear
+       * of the wing it is bolted to: from in here, a blade with the road under it */
+      const proud = x > s0 + 0.2 && Math.abs(z) > 0.8 && y > f.belt(x) + 0.012;
+      if (!inside && !gone && !proud) {
         keep.push(ix[i], ix[i + 1], ix[i + 2]);
       }
     }
@@ -745,7 +748,7 @@ export class Cockpit {
     const lamps = Math.round(max(0, min(1, (D.revs - 0.4) / 0.58)) * LAMPS);
     const gear = D.gear < 0 ? 'R' : String(D.gear || 'N');
     const v = String(Math.round(D.v * 3.6));
-    const says = `${lamps}|${gear}|${v}|${D.place}|${D.lap}|${D.said}|${D.delta < 0}|${D.fuel || 0}`;
+    const says = `${lamps}|${gear}|${v}|${D.place}|${D.lap}|${D.said}|${D.delta < 0}`;
     if (says === this.says) {
       return;
     }
@@ -805,9 +808,6 @@ export class Cockpit {
     g.font = '700 24px Arial, sans-serif';
     g.fillStyle = '#a9bfe6';
     g.fillText(D.lap, 300, 110);
-    if (D.fuel) {
-      g.fillText(`${D.fuel} L`, 296, 138);
-    }
     /* (how far up or down on the best lap, while there is one to be up on:
      * lower than this the horn of the wheel is in the way) */
     if (D.said) {

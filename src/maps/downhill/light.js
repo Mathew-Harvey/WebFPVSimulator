@@ -336,8 +336,8 @@ varying vec4 vDhFar;
 uniform mat4 uDhFarM;
 uniform float uDhDrift;
 uniform vec2 uDhLean;
-${tier === 'low' ? `varying vec2 vDhAir;
 uniform vec3 uDhSun;
+${tier === 'low' ? `varying vec2 vDhAir;
 uniform vec4 uDhAir;
 #ifdef USE_FOG
 uniform float fogNear;
@@ -1258,7 +1258,12 @@ export function lightOf(map, renderer, opts) {
       Object.assign(shader.uniforms, u, my);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${vertHead(tier)}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>${vertBody(tier)}`);
+        .replace('#include <project_vertex>', `#include <project_vertex>${vertBody(tier)}`)
+        /* A thing with two faces, a banner or a leaf, is held off its own
+         * shadow towards the sun, whichever face looks that way. Three goes by
+         * the front one, and the back of a banner with the sun on it lay in a
+         * grid of little triangles. */
+        .replace('#include <shadowmap_vertex>', near && m.side === THREE.DoubleSide ? THREE.ShaderChunk.shadowmap_vertex.replace(/(vec3 shadowWorldNormal = [^;]+;)/, '$1\n\tshadowWorldNormal *= dot( shadowWorldNormal, uDhSun ) < 0.0 ? - 1.0 : 1.0;') : '#include <shadowmap_vertex>');
       let fs = shader.fragmentShader;
       if (!fs.includes(CEL_LINE)) {
         fs = fs.replace('#include <lights_toon_pars_fragment>', THREE.ShaderChunk.lights_toon_pars_fragment);
@@ -1278,7 +1283,7 @@ export function lightOf(map, renderer, opts) {
         .replace('#include <fog_fragment>', fog(tier));
       shader.fragmentShader = fs;
     };
-    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${soft ? 's' : ''}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}`;
+    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${soft ? 's' : ''}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}${m.side === THREE.DoubleSide ? 2 : 0}`;
     m.needsUpdate = true;
   };
   sunInSky(map.scene, toSun, u.uDhSunAir.value);

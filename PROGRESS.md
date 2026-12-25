@@ -84767,6 +84767,8 @@ THE CHECK THAT CHANGED. check:filmed held cars to a quarter of a metre apart, wh
 
 LATENCY: fewer draws in flight, never more (counted from the code: one for shade and marks, against one a car). Placing the pairs is a curve through four places, as GT's are. Low has 1,500 pieces of line, the others 3,000. No GPU here, so this is by count and not by a clock.
 
+
+
 ## 2026-12-25 03:20Z: the bike's and the surf's real results pages, and jump names that were cut (menus)
 
 The pictures behind the 02:30Z entry did not have the bike's results page in any language (its "results" was mid run: a first run's lesson holds the clock until it is restarted) and had the surf's between waves marks, not the heat's results. Taken again properly, all nine. The surf's fit. On the bike's, long jump names were cut off in Spanish, Portuguese and Russian; all 31 names of the ten tracks measured in every language at 960x600, and 24 shortened in es, pt-BR, fr and ru. All fit now. lint:i18n passes. Steam words only: no latency effect.
@@ -84805,6 +84807,8 @@ WHAT WENT WRONG. The first sparks were wide and short and read as paint on the d
 
 LATENCY: no draw more in flight or in a race (above). Script for a second of a twelve car race 6.7 to 7.2 ms with wear and without. One more filter for another car that is heard, on the sound's own thread. Proxies: there is no GPU here.
 
+
+
 ## 2026-12-25, GT's four tyre and brake lines in nine languages (menus thread)
 
 The GT thread's wear and brake lines (its branch claude/project-thread-e02isz,
@@ -84830,6 +84834,23 @@ WHAT WENT WRONG. The line at the foot of the results ("Filmed by the bot quad") 
 CHECKS: `check:crowd` holds the stands (level, side, sideways against by, the roar's peak, who jumps), scene `drive` the best slide and the burnout (76), `drivetouch` 19, `drivering` 12, `drivesound` 20.
 
 LATENCY: no draw more. The crowd is up to four recorded loops on the audio's own thread, 210 kB fetched when a drift is opened. The smoke's colour was already a number each puff carried. A burnout is the smoke a slide makes, and on Low it covers less of the screen than on High as ever. No GPU here, so by count and not by a clock.
+
+
+
+## 2026-12-25, 02:53Z: a mirror, a manga page, and a rival with smoke (drift)
+
+The second round of my own list (`mini-games-evidence/improvement-list-drift.md`).
+
+- WHO IS ON YOUR DOOR. When you led a battle the other car was never seen: the camera stands between the two. The box that names it has a mirror in it now (`src/game/drift/mirror.js`). The world is not looked at a second time. The rival's own body in its own paint is drawn by hand, once, in the garage, from 27 sides onto one sheet (about 120 ms there), and in the battle the browser moves the sheet: three layers, three transforms, 1.3 to 2.1 microseconds of script a frame. By night its lamps are lit. On a phone it takes the place of the name and the bar.
+- THE RUN AS A PAGE OF MANGA (`src/ui/runpage.js`, "Manga page" on the results). Three moments of the run are put back where they were, each with a second and a half of its smoke, seen by a lens of its own, and inked into a page with the place, the angle, the marks and キキーッ. In a battle the rival says their line in it, and the balloon points at their car. It is saved as a picture; the film is still moves and no file. The module takes any game's pictures and words.
+- A RIVAL'S SMOKE. On High the car in front has as much smoke at its tyres as yours, and what it leaves behind goes sooner, so it is as much of the screen as it was (0.5 to 1.3 of it in six looks, 1.04 on average). Low and Medium are as they were.
+- The gold smoke is called Golden: Gold is the medal's word in the languages.
+
+WHAT WENT WRONG. The mirror's car was a black hole at night: the night is a number past one, and one less it was under nought. The page's button first lay over "Your first score here", then a fifth button went to a row of its own, because the shared rule for four was the stronger. A banded post stood in front of the car in one page, so the posts are left out of the pictures. A crisper line in the smoke's rolls was tried beside the old one on the same frame, could not be told from it, and was put back.
+
+CHECKS: scene `drive` 78 (two new: the mirror by place, size, side and turn; the page's three pictures, and that it goes away), `drivetouch` 19, `gtfilm` 27, `drivering` 12, `lint:preload` 2, `lint:quality` 79 of 79. Not run: verify, check:drive (no change to how a car drives).
+
+LATENCY: no draw more in flight, by count. The mirror is the figure above and is there only while you lead. The page is made on a press with nobody driving, and its code is fetched then. No GPU here.
 
 ## 2026-12-25, 03:10Z: bikes: riders who read the track, and the run of somebody on the list to ride against
 
@@ -84985,16 +85006,31 @@ Spanish and Russian both times. lint:i18n ok, 7406 strings. Latency: none.
 
 ## 2026-12-25, 02:53Z: a mirror, a manga page, and a rival with smoke (drift)
 
-The second round of my own list (`mini-games-evidence/improvement-list-drift.md`).
 
-- WHO IS ON YOUR DOOR. When you led a battle the other car was never seen: the camera stands between the two. The box that names it has a mirror in it now (`src/game/drift/mirror.js`). The world is not looked at a second time. The rival's own body in its own paint is drawn by hand, once, in the garage, from 27 sides onto one sheet (about 120 ms there), and in the battle the browser moves the sheet: three layers, three transforms, 1.3 to 2.1 microseconds of script a frame. By night its lamps are lit. On a phone it takes the place of the name and the bar.
-- THE RUN AS A PAGE OF MANGA (`src/ui/runpage.js`, "Manga page" on the results). Three moments of the run are put back where they were, each with a second and a half of its smoke, seen by a lens of its own, and inked into a page with the place, the angle, the marks and キキーッ. In a battle the rival says their line in it, and the balloon points at their car. It is saved as a picture; the film is still moves and no file. The module takes any game's pictures and words.
-- A RIVAL'S SMOKE. On High the car in front has as much smoke at its tyres as yours, and what it leaves behind goes sooner, so it is as much of the screen as it was (0.5 to 1.3 of it in six looks, 1.04 on average). Low and Medium are as they were.
-- The gold smoke is called Golden: Gold is the medal's word in the languages.
+## 2026-12-25 03:15Z: GT, two lists of its own after Mat's six
 
-WHAT WENT WRONG. The mirror's car was a black hole at night: the night is a number past one, and one less it was under nought. The page's button first lay over "Your first score here", then a fifth button went to a row of its own, because the shared rule for four was the stronger. A banded post stood in front of the car in one page, so the posts are left out of the pictures. A crisper line in the smoke's rolls was tried beside the old one on the same frame, could not be told from it, and was put back.
+Mat's "keep generating improvement lists and doing them" (01:09Z). List one: the tyre box is a little race car from above
+with its four tyres and brakes (it had read as two letters H, and the litres were behind the driver's hand); a pack that is
+filmed is heard as its two nearest cars and not one, at about the cost of one, since the second is looked for every third
+asking and the asking is 117 ms apart where it was 95; the nine filmed races were driven again by the rivals as they are
+now (40 seeds a track, 26 to 60 passes and 4 to 7 touches in each); five seconds behind a rival says once what to do about
+them, off the numbers they are driven by (`habitOf`, driver.js); and a corner's name is over the map and not the driver's
+arm. A clumsy driver (lifts, stamps, swerves, goes wide) was put in the pack on four tracks: about 1,300 silly things and 12
+touches from behind, nearly all straight after a swerve. Nothing was changed for that.
 
-CHECKS: scene `drive` 78 (two new: the mirror by place, size, side and turn; the page's three pictures, and that it goes away), `drivetouch` 19, `gtfilm` 27, `drivering` 12, `lint:preload` 2, `lint:quality` 79 of 79. Not run: verify, check:drive (no change to how a car drives).
+List two: `src/game/gt/coach.js`. The lap is cut into a stretch for every bend and each is laid against the next medal's own
+pace, so the results name the two bends with the most time in them and which of four things to do; practice says it after
+each lap. Two comparisons a frame, and the rest is done over the line. The film behind the results opens on the best pass,
+at half speed, from the road in front of the two cars (`duelAt`, replay.js), and the race can be had as a page of manga
+(`page.js`, on drift's `runpage.js`, fetched on the press and not before).
+
+What went wrong: the results ran under their buttons at 2560 by 1440 with the new box in them (gtshots found it), and are two
+columns at every width now. The check of the coach first walked a lap along the middle of the road at the racing line's speed, and the
+line is shorter than the middle in a bend, so a perfect lap had half a second to find in it. The check was wrong and not the
+coach. The lens in front of the pass first trailed after the cars as the quad does and was run over at 200 km/h; it rides
+with them now, and is kept over the road where the one passing has a wheel on the edge. And a page's test that set its clock
+back ninety seconds stopped the game on a sound that was not a number: no browser does that, and a clock put back is now a
+frame of nothing.
 
 LATENCY: no draw more in flight, by count. The mirror is the figure above and is there only while you lead. The page is made on a press with nobody driving, and its code is fetched then. No GPU here.
 
@@ -85010,6 +85046,103 @@ an unknown name and had left out TS2663, "did you mean the instance member", whi
 the release's list for every join that touches drift now.
 
 Latency: none. The line reads a field, in a room only.
+
+## 2026-12-25 05:30Z: GT's six driver tips and drift's Manga page button in nine languages (menus)
+
+GT's habitOf lines (handed to the release thread from claude/project-thread-
+e02isz) and drift's Manga page button (rkda2f 3b5376ff) added to source.json
+and all nine catalogues; drift's other words on the page were already there.
+The release branch merged in first. lint:i18n ok, 7413 strings. Not looked at
+on screen. Latency: none.
+
+## 2026-12-25 03:15Z: menu list two, first three (menus)
+
+Walked the four games with a game pad. Fixed: the lit button's ring on set up,
+results and the pause's Resume is the Controls page's darker pink with a 2px gap
+(the pale pink was a hairline on yellow); surf's Track row turns only through
+spots this copy may surf, like the other three games; GT's "back on the track"
+prompt names the device the lesson names (drift already did), so an unmoved pad
+is not told R. Looked at: surf set up and pause by a pad headless, ring and row
+as described; the GT prompt was not seen on screen. Latency: none (CSS, one menu
+row, one prompt's wording).
+
+Latency: no draw is added and nothing to the way from the hands to the screen. The coach is two comparisons a frame; the
+rest runs over the finish line, on the results or on a press.
+
+## 2026-12-25: The downhill bikes, improvement round 1
+
+The list, worst first, is the owner's ask of 01:09Z ("keep generating improvement lists and doing them").
+
+- THE BACKS OF BANNERS lay in a grid of little triangles where the sun was on them (Raijin Ridge, High). Three holds a surface off its own shadow by
+  its front normal, so a thing of two faces was pushed into itself on the other side. Towards the sun now, whichever face looks that way
+  (`light.js`, in the vertex shader of two faced materials only, no read more).
+- EVERY FILMED FALL was a whip held too long. A wild rider who comes far too fast into a corner washes the front wheel out now, or goes over the bars off
+  the brakes on something steep (`gone()` in `scripts/lib/bikerider.js`: only the filmed riders, the pilot's bike slides as it did). `bike-film.js` picks
+  two falls that are not alike nor in one place where it can. All ten tracks recorded again. Raijin Ridge and Sakamichi are the ones to look at:
+  at the first both are still whips.
+- DUST was a third darker than the earth it came off, which is smoke. It is paler than it now, and bare rock gives a wisp where a tyre digs or lands.
+- FILMING HAS SOUND: the nearest bike's tyres, hub and brakes, from the side it is on, and the people beside the track (`RidePast`, through the hook
+  the cars and the sea have). The same in a film played back, where the bike was as slow as it was far and so sounded like another bike.
+- YOUR OWN FILM has the brakes in it, and a rider who is down has no tyres.
+- FLAT OUT: 40 points for four seconds over 13 m/s off the brakes. No push, and it keeps a chain going without being a link of it: a first version was a
+  link, and check:ride found a rider who does nothing two deep.
+- THE CHASE VIEW opens 14 degrees with speed and not 9, and comes nearer and lower by as much. The rider is as big as they were.
+
+DECLINED: how fast the bike swaps from side to side, up to 5 rad/s, a little quicker than a person. Slower is a bike that answers later, and the owner
+asked for one that answers.
+
+WHAT WENT WRONG: counting draws frame by frame for the wider lens gave 85 and 102, then 110 and 78, for the same places: which shadow maps are drawn
+changes from frame to frame. Counted as what lies in the lens it is steady.
+
+LATENCY: nothing on the way from hand to picture. TWO SMALL RISES, FOR THE OWNER'S WORD BEFORE MAIN: while a bike map is flown its sounds take about
+0.009 ms a frame of script (measured without a sound card, headless, a proxy), as the filmed cars' do; and at top speed on a bike the wider lens has 1 draw in
+120 more on Low and 2 in 176 on Medium, 0.2 to 0.5 % of the triangles.
+
+CHECKS: check:ride on all ten (107 or 108 each), check:downhill 325, check:bikesound 17 (four new, heard from a quad), check:crowd, minigames-check
+film, ride, downhill, ridetrack, rideloads, lint:i18n, lint:preload, lint:quality. Verify was not run. Nobody has ridden or listened.
+
+## 2026-12-25 03:25Z: GT's results, practice and manga page words, and the bikes' "Flat out" (menus)
+
+Added to source.json and the nine catalogues: GT's "Time to find" box and its
+four advices, the practice line ("Most to find: NAME, 1.2 s", a new pattern),
+the six balloon lines, and "Flat out" as a move's name. Balloon lines kept short;
+drift's were already in. lint:i18n ok, 7426 strings. Not looked at on screen yet.
+Latency: none.
+
+## 2026-12-25, the surf: the other three are in the water with you, and nobody stands like a sign
+
+Four things a player sees, from a hard look at a whole heat (the release thread's on a real card, and my own list).
+
+- **The other three are out there.** They were a page between waves with one small figure on it. Now, on your own wave,
+  they sit on their boards on the shoulder; you come at them down the line, they go up the face a few metres in front
+  with both arms in the air, and over the back. `comes()` and `mate()` in `src/maps/surf/surfers.js`: where one waits is
+  settled 3.2 s before the wave has them, by where the surfer will be if they go on with the lip as they are, and
+  whoever is about to be surfed into goes under it. They are the three figures that were on the other waves, whom nobody
+  on this one could see. The first go had each at a fixed place on the wave: they were thirty metres off and twelve
+  pixels high.
+- **Off a turn a body has more than one way to stand**: folded up small when it is quick, a hand laid on the wall, stood up
+  easy with the arms down, and the arms out only some of the time (`tuck`, `touch`, `easy` in `moves.js`). In eight
+  pictures of eleven the arms were out.
+- **A fist goes up** out of a barrel of 2.2 s or more, if the hands are not wanted for a turn; a take that was ridden before
+  works out when from its own rows. And **the winner has both arms up** at the end of their film (`startEdit`,
+  `planEdit`), which is what is behind the results.
+- **Words**: a wave under 2 that was ridden to the end is MADE IT and not PADDLE BACK, and with three seconds of a wave
+  left and room to use them it says "One more!".
+
+And a slow frame: the others' next rides are worked out a little a frame, "2 ms", but it only stopped for breath every
+quarter of a second of a ride, so a frame could be six. It stops four times as often and has 1 ms.
+
+Latency: down. Fewer figures are drawn in a ride (1.22 of the others a picture on average, where it was 1.90, each a
+skinned draw and its shadow); no new draw call, texture or shader; `frame()` of everybody on a board 15.7 us where it was
+14.2, in node; the longest piece of the others' working out 1.7 ms from 5.1 in the third wave's (node, no card here).
+
+`npm run check:surf` has three more: the other three are met on 27 of 27 rides at nine spots, nobody is surfed through, and
+no one way to stand has half of the pictures off a turn. minigames-check surf and surffilm and check:surfsound pass.
+Not run: verify, surftouch, hands-surf.
+
+What went wrong: a probe that set the heat's marks by hand made films with the wrong wave last, and it looked for a while as
+if nobody threw their arms up; the real reason was that the edit leaves out whatever is after the ride, which is now a
+held shot when it is a winner's.
 
 ## 2026-12-25, 03:43Z: a rival in front who drives their own race, and the manga page's faults (drift)
 
@@ -85044,3 +85177,55 @@ WHAT WENT WRONG. A rule that ended the swing for the driver when the road ran ou
 CHECKS: check:swing 4 of 4 (new), check:drive 2730 passed, check:tandem all as it should be, scenes `drive`, `drivering`, `drivetouch`, `gtfilm` all passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2, lint:i18n ok. Looked at: the rival's and the driver's own swings and the tip at Port Calista. Not run: verify.
 
 LATENCY: none that can be measured here. One sum a step in the help while a swing is on, and nothing when it is not. A rival smokes on more of the road on High, which Low and Medium do not draw.
+
+## 2026-12-25 03:45Z: drift's manga page walked; "Film it" on a short results card (menus)
+
+Drift's page at 1280x800, 844x390 and 390x844, German (?edition=steam&lang=de)
+and English, by pad and keys: page, balloon, Save and Back right. Mended: on a
+phone on its side the fifth button beside them squeezed Film it onto two lines
+(German "Filmen" cut); it now keeps its word's width. Seen headless at 844x390
+in both. Latency: none (CSS).
+
+## 2026-12-25 04:00Z: GT's page walked; a freeze and cut buttons mended (menus)
+
+GT kept the manga page's still and the car's stood-still clock in one name,
+`still`. A results page reached with the clock set (a finish forced, or a room's
+table while your car stands) called a number as a function on every frame of the
+film and the game stopped. The page's one is `shooting` now. The forced finish
+in the probe threw before and ran after. Phone upright: GT's five result buttons
+three and two, as drift's (German was cut at both ends). Seen headless at
+390x844 in German and English. Latency: none.
+
+## 2026-12-25 04:20Z: the second person in a GT room; the move card's words (menus)
+
+Two headless pages and a local board: join mid drive, pause, leave, come back
+by code, the host changes track. All held. Mended: the card asking a guest to
+follow said "you keep flying here", in a car room; it says "you carry on here"
+now, in nine languages. Looked at and left: a car that left stays at the foot of
+GT's tower, as a car that stopped does. Latency: none (words).
+
+
+
+## 2026-12-25: two small faults in the manga pages, found after joining
+
+After the release branch was joined in (drift and surf rounds), walking the pages again:
+
+- GT's manga page set `c.mark` while the shared page now reads `marks` (changed with drift's balloon), so the rival's balloon fell back to its default place and its tail pointed at nobody in particular. GT now hands over the speaker's place and the player's.
+- Drift's page printed the rival's skill name ("Rookie") in English beside their score in every language.
+
+Checked: GT's page after a driven race against three, in German (the tail goes to the rival); drift's battle page in Russian before the second fix. lint:i18n and lint:preload passed after the join. Not flown. Latency: no change.
+
+
+## 2026-12-25 04:08Z: GT, the third list of its own
+
+PLAYED at night and by day, from the seat and from behind, thrown at walls, and 36 races driven by a pilot with a pilot's faults (gt-check's own `person`, every knock written down with who was behind).
+
+- THE BLACK SHAPE. Seen once, from the seat, on Medium: near black from the wheel to the mirror. Two hunts for it were on Low, which throws no pieces (trackfx.js, `most` 0), and so proved nothing; on High a car's own mirror came within 0.42 m of the eye and its wing within a metre. What comes off goes on at the speed the car had, and the car is what slows, so it flew through the cabin. `Loose.off` puts it over the roof or along the door of the car it came off, and `l.eye` keeps anything as near as it is long from being drawn. Shared with drift: `eye` is null there and only the first half applies. gtcrash has two checks, a dozen throws.
+- FULL HELP'S BRAKE for the car in front (`mind`, help.js) began when the two speeds were already apart. Within 0.45 s behind it brakes with 0.7 of what the one in front sheds. All of it lost a tester a place or two a race; 0.7 did not (18 races: mean place 3.8 without, 3.9 with all, 3.4 with 0.7; hard knocks 35, 26, 26). It also looks at where the two will be ACROSS the road, so pulling out to pass is not braked.
+- TRACK LIMITS: no warning for somebody knocked, or in the wall, within 1.5 s of leaving the road.
+- The arrows, the order of the gaps, the shard over a front wheel (a flare's top, 4 cm proud of the wing it is on), "Time to find" larger. gt-film.js refuses a race with a car all four wheels over the edge; Golden Ridge is seed 33 now.
+- The freeze the menus thread mended (`still` was two things): scene gt ends a race with the car stood still, and one a second old, plays the film, makes the page, saves it and goes back. With the old name put back it fails.
+
+CHECKS on this tree: check:gt rules, counts and steps at gtring 53 passed; hands, duel, first and plans on six tracks, all passed; the whole of gtridge 273 passed; scenes gt, gtshots, gttouch, gtwheel, gtfilm, gtcrash and drift all passed (each after the last change to what it reads, but for the track limits rule, which gt-check reads). gtshots failed once beside two others, a panel not yet there, and passed alone. The whole of check:gt on all nine tracks is running as this is written, and its result is told to the release thread. NOT RUN: verify.
+
+LATENCY: none measurable. `mind` is a few more sums a frame with Full help only; the loose pieces are none on Low and two at the most on Medium, for two seconds after a crash. No new draw and no new shader. By reading, not by a clock on a real machine.

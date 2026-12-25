@@ -49,20 +49,21 @@ import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
 import {
-  Race, LEVELS, LEVELS_WERE, slotIn, wallsOf, paceFor, stepFor,
+  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepFor,
 } from '../src/game/gt/race.js';
 import { CUP_RACES, FLOOR, POINTS, TARGETS, cupRun, cupTable, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
 import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
-import { Driver, DRIVERS, laned } from '../src/game/gt/driver.js';
+import { Driver, DRIVERS, habitOf, laned } from '../src/game/gt/driver.js';
 import { Hands } from '../src/game/gt/hands.js';
 import {
   AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
 } from '../src/game/gt/help.js';
-import { speedsFor } from '../src/game/gt/line.js';
+import { racePath, speedsFor } from '../src/game/gt/line.js';
+import { ADVICE, Coach } from '../src/game/gt/coach.js';
 import { DEVICES, drive } from './gt-hands.js';
-import { fmt } from '../src/game/gt/hud.js';
+import { fmt, signed } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
 import { Wear, biteOf, leftOf } from '../src/game/gt/wear.js';
 import { Log, cutsOf, Director, overWalls, RIDES } from '../src/game/gt/replay.js';
@@ -1401,6 +1402,18 @@ async function rules() {
     const L = race.L;
     const apart = race.gapOf(race.cars[0], race.cars[1]);
     check('the gap between two is when each went by', Math.abs(apart - (race.cars[1].time - race.cars[0].time)) < 1.2 * Math.max(1, LONG / 2) && apart < 0 && race.gapOf(race.cars[1], race.cars[0]) === -apart, `${two(apart)} s, home ${two(race.cars[1].time - race.cars[0].time)} apart`);
+    check('and no car further up the order is shown as nearer', inOrder([-3.2, -0.4, -0.5, 0, 0.3, 0.2, 1], 3).join() === '-3.2,-0.5,-0.5,0,0.3,0.3,1' && inOrder([0, 0.2], 0).join() === '0,0.2' && signed(inOrder([0, 0], 1)[0], 1) === '-0.0');
+    /* Full help's brake for the car in front: with it and not after it, and
+     * never for one that is being gone by */
+    const told = (gap, d, his, drift, own = 50) => {
+      const I = { throttle: 1, brake: 0 };
+      const me = { s: 5, d: 0, speed: own, vx: own, vz: 0, on: true };
+      const it = { s: 5 + gap, d, speed: his[0], vx: his[0], vz: drift, on: true, model: { accX: his[1] } };
+      mind(I, me, [me, it], 4000);
+      return I.brake;
+    };
+    check('Full help brakes with the car in front, and not after it', told(14, 0, [48, -13], 0) > 0.55 && told(14, 0, [50, 0], 0) === 0 && told(40, 0, [48, -12], 0) === 0 && told(30, 0, [12, 0], 0) > 0.9);
+    check('and not for one it is on the way by', told(9, 1.9, [46, -3], 1.5) === 0 && told(9, 3.2, [40, -12], 0) === 0 && told(9, 1.7, [44, -12], 4) === 0);
     const g1 = laps.filter((l) => l[0] === 'g1');
     check('a lap is the road\'s length at the car\'s speed', g1.length === 2 && g1.every((l) => Math.abs(l[2] - L / 50) < 0.05 && l[3]), g1.map((l) => l[2].toFixed(3)).join(', '));
     check('with two sector times in each', sectors === 4, `${sectors}`);
@@ -1440,6 +1453,26 @@ async function rules() {
     }
     check('off with all four is seen, and that lap does not count', offs === 3 && seen.bad === 1 && from === 2, `${offs} off, lap ${from}`);
     check('three warnings are five seconds', seen.warn === 3 && seen.penalty === 1 && race.cars[0].penalty === 5, `${seen.warn} warnings, ${race.cars[0].penalty} s`);
+    {
+      /* put there by somebody else, and by nobody */
+      const told = [true, false].map((shoved) => {
+        const { race: r, move: go, at: where } = carried({ laps: 5 }, 2);
+        while (r.phase === 'grid') {
+          go([0, 0]);
+        }
+        let warned = 0;
+        for (let t = 0; t < 14; t += 1 / 30) {
+          const into = (where[0] - R.startS) % r.L;
+          const out = into > 300 && into < 350;
+          if (shoved && into > 270 && into < 300) {
+            r.knock(r.cars[1], r.cars[0], 3);
+          }
+          warned += go([50, 46], 1 / 30, [out ? halfAt(where[0]) + 4.2 : 0, 0]).filter((e) => e.kind === 'warn' && e.car.id === 'g0').length;
+        }
+        return warned;
+      });
+      check('and nobody is warned for where they were pushed', told.join() === '0,1', told.join());
+    }
     check('a lap that did not count is nobody\'s best', race.cars[0].best >= race.L / 50 - 0.05 && seen.good === 4);
   }
   {
@@ -2419,6 +2452,74 @@ function thrown() {
 
 /* ------------------------------------------------------------------ */
 
+/* The word on which bend the time is in: laps with one thing wrong with them,
+ * and whether that is the thing said. */
+async function coach() {
+  const R = ring();
+  const L = R.length;
+  const spec = GT3_CARS.shiden;
+  const V = speedsFor(spec, 1);
+  const C = new Coach(spec);
+  const { S } = C;
+  check('the lap is cut into stretches with a named bend in each', S.length >= 5 && S.every((c, i) => c.name && c.low > c.from && c.to > c.low && (i + 1 === S.length ? c.to === L : c.to === S[i + 1].from)) && S[0].from === 0, `${S.length} of them`);
+  const whole = S.reduce((a, c) => a + c.tIn + c.tOut, 0);
+  check('which are all of it', Math.abs(whole - V.time) < 0.02 * V.time, `${whole.toFixed(2)} s of ${V.time.toFixed(2)}`);
+  const v = (s) => V.v[Math.floor((((s + R.startS) % L) + L) % L / R.step) % R.n];
+  /* a lap at `how(s)` of the speed there ought to be, a frame at a time: the
+   * racing line is shorter than the road's middle in a bend, by `ds` */
+  const { ds } = racePath();
+  const lap = (how, hz = 60) => {
+    const K = new Coach(spec);
+    let s = 0;
+    let t = 0;
+    K.begin();
+    while (s < L) {
+      const q = how(s);
+      s += (q / hz) * (R.step / ds[Math.floor((((s + R.startS) % L) + L) % L / R.step) % R.n]);
+      t += 1 / hz;
+      K.frame(Math.min(s, L), q, t);
+    }
+    K.lap(t, t, true, false);
+    return { K, t };
+  };
+  const plain = lap(v);
+  check('a perfect lap has nothing to be found in it', plain.K.say(V.time).length === 0, plain.K.say(V.time).map((e) => `${e.name} ${e.s.toFixed(2)}`).join(', '));
+  const wrong = [];
+  let tried = 0;
+  S.forEach((c, i) => {
+    /* one with a braking zone and a way out to be wrong in, and nothing before
+     * it or after it that is half a bend itself */
+    const reach = 45;
+    if (c.low - c.from < reach * 2.5 || c.to - c.low < reach * 2.5) {
+      return;
+    }
+    const slow = v(c.low);
+    for (const [want, how] of [
+      ['late', (s) => (s < c.low && s > c.from ? Math.min(v(s), Math.max(slow, v(Math.min(c.low, s + reach)))) : v(s))],
+      ['power', (s) => (s > c.low && s < c.to ? Math.min(v(s), Math.max(slow, v(Math.max(c.low, s - reach)))) : v(s))],
+      ['middle', (s) => (Math.abs(s - c.low) < reach ? Math.min(v(s), slow * 0.8) : v(s))],
+      ['early', (s) => (s < c.low && s > c.low - 90 ? v(s) * 1.12 : (s >= c.low && s < c.low + 60 ? Math.min(v(s), slow * 0.75) : v(s)))],
+    ]) {
+      const { K, t } = lap(how, i % 2 ? 60 : 144);
+      const said = K.say(Math.max(V.time, t * 0.9))[0];
+      tried += 1;
+      const lost = t - plain.t;
+      if (lost > 0.3 && !(said && said.name === c.name && said.do === want && Math.abs(said.s - lost) < 0.12 + lost * 0.1)) {
+        wrong.push(`${c.name}, ${want}, ${lost.toFixed(2)} s: ${said ? `${said.name} ${said.do} ${said.s.toFixed(2)}` : 'nothing'}`);
+      }
+    }
+  });
+  check('a bend got wrong is the bend that is named, and what was wrong with it is what is said', tried >= 8 && wrong.length === 0, `${tried} tried; ${wrong.slice(0, 6).join('; ')}`);
+  const half = S.reduce((a, c) => (c.to - c.low > a.to - a.low ? c : a));
+  const { K } = lap((s) => (s > half.from && s < half.low ? v(s) * 0.85 : v(s)));
+  check('and nobody is told about brakes that were worked for them', K.say(V.time, true).every((e) => !e.do || e.do === 'power') && Object.keys(ADVICE).length === 4);
+  const first = lap((s) => (s < S[0].to ? v(s) * 0.7 : v(s)));
+  first.K.best.first = true;
+  check('nor about getting away from the grid', !first.K.say(V.time).some((e) => e.name === S[0].name));
+}
+
+/* ------------------------------------------------------------------ */
+
 /* The rivals in a race of their own: whether a dozen of them get round the
  * first slow bend, whether a door is shut the once and on nobody, and whether
  * you could tell one of them from another. */
@@ -2426,6 +2527,13 @@ async function wits() {
   const R = ring();
   const L = R.length;
   check('every driver has a manner, and no two the same', new Set(DRIVERS.map((w) => `${w.hold} ${w.late} ${w.cut}`)).size === DRIVERS.length && DRIVERS.every((w) => [w.hold, w.late, w.cut].every(Number.isFinite)));
+  /* what a player is told of them is what they are driven by */
+  const lines = DRIVERS.flatMap((w) => [habitOf(w, true), habitOf(w, false)].filter(Boolean).map((t) => ({ w, t })));
+  const mean = (key) => DRIVERS.reduce((a, w) => a + w[key], 0) / DRIVERS.length;
+  const TRUE = [[/shuts the inside/, 'hold', 1], [/leaves the inside open/, 'hold', -1], [/slips up/, 'head', -1], [/brakes late/, 'late', 1], [/cuts back under/, 'cut', 1], [/is bold/, 'nerve', 1]];
+  const wrong = lines.filter(({ w, t }) => !t.startsWith(`${w.name} `) || !TRUE.some(([re, key, way]) => re.test(t) && (w[key] - mean(key)) * way > 0));
+  check('what is said of a rival is so', wrong.length === 0, wrong.map((e) => e.t).join('; '));
+  check('and there is something to say of most of them', new Set(lines.map((e) => e.w.name)).size >= 8, `${new Set(lines.map((e) => e.w.name)).size} of ${DRIVERS.length}`);
   const slow = R.corners.map((c) => ({ c, g: ((c.s0 - R.startS) % L + L) % L })).filter((e) => e.c.radius < 45 && e.g > 60).sort((a, b) => a.g - b.g)[0];
   /* the slowest each goes in there, one by itself and twelve at once */
   const through = (bots, seed) => {
@@ -2534,7 +2642,7 @@ async function wear() {
 }
 
 const PARTS = {
-  wits, wear, thrown, gravel, tyres, road, place, cars, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

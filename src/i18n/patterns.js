@@ -239,7 +239,7 @@ export default [
 "Never below the {0} {1} already in.",
 "{0} coming, {1} staying{2}. Anyone who stays keeps this map.",
 "FOLLOW {0}?",
-"{0} is taking the room there. Stay and you keep flying here with whoever else stays.",
+"{0} is taking the room there. Stay and you carry on here with whoever else stays.",
 "{0} Say nothing and you stay.",
 "{0} went to {1}. This room carries on here.",
 "EVERYBODY ON THE {0}?",
@@ -677,5 +677,6 @@ export default [
 "Most to gain at bend {0}: hang the tail over the pink paint on the outside of it.",
 "Hold {0} and stay on the gas",
 "{0} up on your best",
-"{0} down on your best"
+"{0} down on your best",
+"Most to find: {0}, {1} s",
 ];

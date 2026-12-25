@@ -155,7 +155,7 @@ export function* rideSteps(sea, k, who, skill, seed, push = 0.5, trip = false) {
   let sprung = 0;
   for (let n = 0; n < 240 * 60 && over < AFTER; n += 1) {
     const t = start + n * SURF_STEP;
-    if (n % 60 === 59) {
+    if (n % 15 === 14) {
       yield;
     }
     if (n % STEPS === 0) {
@@ -247,6 +247,30 @@ export function takesOf(brk) {
   return out;
 }
 
+/* How much of a fist is up, `s` after they came out of a barrel; and for one
+ * that has been ridden, when they did, moments of it. */
+const PROUD_S = 2.2;
+export const proud = (s) => (s > 0.12 && s < 2 ? Math.min(1, (s - 0.12) / 0.18, (2 - s) / 0.4) : 0);
+export const earns = (secs) => secs >= PROUD_S;
+function outsOf(T) {
+  if (!T.outs) {
+    T.outs = [];
+    let run = 0;
+    for (let i = 0; i < T.n; i += 1) {
+      const a = i * WIDE;
+      if (T.rows[a + 13] > 0) {
+        run += 1;
+      } else if (run) {
+        if (T.rows[a + 12] === DOING.ride && earns(run / HZ)) {
+          T.outs.push(i);
+        }
+        run = 0;
+      }
+    }
+  }
+  return T.outs;
+}
+
 /*
  * Take `T` at sea time t on wave k into `out`, or out.on false. The turns
  * between two moments are slid; a wipeout is not a jump, so nothing is cut.
@@ -283,6 +307,10 @@ export function takeAt(T, brk, k, t, out) {
   out.rel = at(14);
   out.grab = D[a + 16];
   out.claim = D[a + 12] === DOING.out && T.mark > 5.5;
+  out.proud = 0;
+  for (const o of outsOf(T)) {
+    out.proud = Math.max(out.proud, proud((s - o) / HZ));
+  }
   out.vx = brk.speed + (D[b] - D[a]) * HZ;
   out.vy = (D[b + 1] - D[a + 1]) * HZ;
   out.vz = (D[b + 2] - D[a + 2]) * HZ;

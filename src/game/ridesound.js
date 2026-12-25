@@ -94,10 +94,13 @@ const JOLT = 7;
 const LOUD = 0.42;
 
 export class RideSound {
-  /* `crowds` is where people stand, for a track that has any. */
-  constructor(audio, crowds = null) {
+  /* `crowds` is where people stand, for a track that has any. `past` for a
+   * bike that goes by and is not sat on: as loud as it is near, from the side
+   * it is on, and without the wind in its rider's ears. */
+  constructor(audio, crowds = null, past = false) {
     this.audio = audio;
     this.crowds = crowds;
+    this.past = past;
     this.side = null;
     this.on = false;
     this.nodes = [];
@@ -123,6 +126,15 @@ export class RideSound {
     this.out = keep(ctx.createGain());
     this.out.gain.value = 0;
     this.out.connect(A.preMaster);
+    /* where the bike's own sounds meet, and the crowd's do not */
+    this.bike = this.out;
+    if (this.past) {
+      this.bike = keep(ctx.createGain());
+      this.bike.gain.value = 0;
+      this.pan = keep(ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain());
+      this.bike.connect(this.pan);
+      this.pan.connect(this.out);
+    }
     /* two seconds of noise, from a fixed seed, shared by every voice */
     const N = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, N, ctx.sampleRate);
@@ -141,7 +153,7 @@ export class RideSound {
       n.start();
       return n;
     };
-    const voice = (type, hz, q, rate) => {
+    const voice = (type, hz, q, rate, to = this.bike) => {
       const f = keep(ctx.createBiquadFilter());
       f.type = type;
       f.frequency.value = hz;
@@ -150,7 +162,7 @@ export class RideSound {
       g.gain.value = 0;
       loop(rate).connect(f);
       f.connect(g);
-      g.connect(this.out);
+      g.connect(to);
       return { f, g };
     };
     this.tyre = voice('bandpass', 420, 0.8, 1);
@@ -158,8 +170,8 @@ export class RideSound {
     this.brake = voice('bandpass', 2300, 9, 1.1);
     this.scrape = voice('highpass', 1800, 0.7, 1.3);
     /* the crowd: noise through two vowels, swelling slowly */
-    this.crowd = voice('bandpass', 760, 1.2, 0.6);
-    this.crowd2 = voice('bandpass', 1350, 1.6, 0.7);
+    this.crowd = voice('bandpass', 760, 1.2, 0.6, this.out);
+    this.crowd2 = voice('bandpass', 1350, 1.6, 0.7, this.out);
     /* what comes back off the walls of an alley, an arcade or a hall: one
      * slap and what is left of it, nothing at all in the open */
     this.echo = keep(ctx.createGain());
@@ -192,7 +204,7 @@ export class RideSound {
     const dull = keep(c.createBiquadFilter());
     dull.type = 'lowpass';
     dull.frequency.value = 5000;
-    dull.connect(this.out);
+    dull.connect(this.bike);
     const round = (name, to, at) => {
       const [t, d] = PIECES[name];
       const n = keep(c.createBufferSource());
@@ -208,7 +220,7 @@ export class RideSound {
       return { n, g };
     };
     this.real = {
-      dull, loose: round('loose', dull, 0.1), earth: round('earth', dull, 0.4), cobble: round('cobble', dull, 0.7), skid: round('skid', this.out, 0), brake: round('brake', this.out, 0.3), hubs: HUBS.map((h, i) => round(`hub${i}`, this.out, 0.2 * i)),
+      dull, loose: round('loose', dull, 0.1), earth: round('earth', dull, 0.4), cobble: round('cobble', dull, 0.7), skid: round('skid', this.bike, 0), brake: round('brake', this.bike, 0.3), hubs: HUBS.map((h, i) => round(`hub${i}`, this.bike, 0.2 * i)),
     };
     /* the noise that stood in for the tyres is the frame's drumming now */
     this.tyre.f.frequency.setTargetAtTime(105, c.currentTime, 0.1);
@@ -273,7 +285,7 @@ export class RideSound {
     n.playbackRate.value = 0.86 + 0.22 * ((jolt * 5.3) % 1);
     g.gain.value = SLAP * (0.18 + 0.82 * hard) * (0.5 + 0.5 * u);
     n.connect(g);
-    g.connect(this.out);
+    g.connect(this.bike);
     n.start(0, t, d);
     n.onended = () => {
       n.disconnect();
@@ -299,7 +311,7 @@ export class RideSound {
     g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
     n.connect(f);
     f.connect(g);
-    g.connect(this.out);
+    g.connect(this.bike);
     this.seedAt = ((this.seedAt || 0) + 0.137) % 1.7;
     n.start(t, this.seedAt, ms / 1000 + 0.02);
     n.onended = () => {
@@ -323,7 +335,7 @@ export class RideSound {
     g.gain.setValueAtTime(level, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
     o.connect(g);
-    g.connect(this.out);
+    g.connect(this.bike);
     o.start(t);
     o.stop(t + ms / 1000 + 0.02);
     o.onended = () => {
@@ -441,6 +453,12 @@ export class RideSound {
     const ground = r.air || r.down ? 0 : 1;
     if (send) {
       to(this.echo.gain, 0.5 * (r.walls || 0), 0.05);
+      if (this.past) {
+        to(this.bike.gain, r.near, 0.06);
+        if (this.pan.pan) {
+          to(this.pan.pan, r.side, 0.06);
+        }
+      }
       if (this.real) {
         this.ride(r, S, u, ground);
       } else {
@@ -451,7 +469,7 @@ export class RideSound {
         to(this.brake.g.gain, ground * Math.min(1, r.braking) * u * 0.22, 0.04);
       }
       to(this.wind.f.frequency, 300 + 1500 * u, 0.1);
-      to(this.wind.g.gain, (0.03 + 0.25 * u * u) * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
+      to(this.wind.g.gain, (this.past ? r.wind || 0 : 0.03 + 0.25 * u * u) * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
       to(this.scrape.g.gain, ground * (r.scrape ? 0.5 : (this.real ? 0 : r.slip * 0.3)) * u, 0.03);
     }
     this.swell = Math.max(0, (this.swell || 0) - dtMs / 2600);
@@ -549,5 +567,123 @@ export class RideSound {
     }
     this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.025);
     setTimeout(off, 170);
+  }
+}
+
+/* Where a bike is half as loud as beside it, metres, how far off it is heard
+ * over the quad's own motors, and how often it is asked where it is: every
+ * sound glides from one to the next, and it is the asking that costs. */
+const HALF = 9;
+const BY = 2.2;
+const HEARD = 70;
+const ASKED = 95;
+
+/* How loud and from which side a bike at x, y, z is for a camera whose matrix
+ * is `e`, into out { near, side }. */
+export function hearAt(out, x, y, z, e) {
+  const dx = x - e[12];
+  const dy = y - e[13];
+  const dz = z - e[14];
+  const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  out.near = d < HEARD ? BY / (1 + (d / HALF) ** 1.5) : 0;
+  out.side = 0.75 * Math.max(-1, Math.min(1, (dx * e[0] + dy * e[1] + dz * e[2]) / Math.max(3, d)));
+  return d;
+}
+
+/*
+ * THE RACE FROM A QUAD. Whoever films it hears the bike they are on, its tyres
+ * and its hub and its brakes, and the people beside the track as it comes past
+ * them. `dh` is the map's `downhill`. Main calls it once a frame
+ * (`downhill.past`, as the car games' src/car/passing.js) and it answers most
+ * of them with one comparison.
+ */
+export class RidePast {
+  constructor(dh) {
+    this.dh = dh;
+    this.sound = null;
+    this.wait = 0;
+    this.k = -1;
+    this.off = false;
+    this.r = {
+      v: 0, air: false, surface: 'dirt', braking: 0, pedalling: 0, scrape: 0, slip: 0, down: false, crowd: 0, near: 0, side: 0, walls: 0, ear: { x: 0, z: 0, rx: 1, rz: 0 }, lean: 0,
+    };
+  }
+
+  hear(audio, dtMs, camera, quiet) {
+    this.wait += dtMs;
+    if (this.wait < ASKED || !audio || !audio.ctx || !audio.preMaster || audio.ctx.state !== 'running') {
+      return;
+    }
+    const dt = this.wait;
+    this.wait = 0;
+    if (!this.sound) {
+      /* made in a menu, before anybody is flying: it is a frame of work */
+      this.sound = new RideSound(audio, this.dh.crowds, true);
+    }
+    const S = this.sound;
+    const { r } = this;
+    if (quiet) {
+      if (!this.off) {
+        S.frame(dt, r, true);
+        /* down first, and at the next asking taken off, so that nothing works
+         * out a race that nobody hears */
+        if (r.near < 0) {
+          S.out.disconnect(audio.preMaster);
+          this.off = true;
+        }
+        r.near = -1;
+        this.k = -1;
+      }
+      return;
+    }
+    if (this.off) {
+      S.out.connect(audio.preMaster);
+      this.off = false;
+    }
+    const e = camera.matrixWorld.elements;
+    const { bikes, playerBike } = this.dh.bikes;
+    let best = HEARD * HEARD;
+    let k = -1;
+    for (let i = 0; i < bikes.length; i += 1) {
+      const b = bikes[i];
+      if (b.on && i !== playerBike) {
+        const x = b.x - e[12];
+        const y = b.y - e[13];
+        const z = b.z - e[14];
+        /* the one that is heard stays it till another is well nearer */
+        const d = (x * x + y * y + z * z) * (i === this.k ? 0.6 : 1);
+        if (d < best) {
+          best = d;
+          k = i;
+        }
+      }
+    }
+    this.k = k;
+    r.near = 0;
+    r.v = 0;
+    r.down = false;
+    if (k >= 0) {
+      const b = bikes[k];
+      hearAt(r, b.x, b.y, b.z, e);
+      r.v = b.v;
+      r.air = b.air > 0;
+      r.surface = this.dh.bikes.under(k);
+      r.braking = b.brake;
+      r.pedalling = b.springs.spins ? 1 : 0;
+      r.lean = Math.min(1, Math.abs(b.lean));
+      r.down = Boolean(b.fell);
+    }
+    r.ear.x = e[12];
+    r.ear.z = e[14];
+    r.ear.rx = e[0];
+    r.ear.rz = e[2];
+    S.frame(dt, r, false);
+  }
+
+  dispose() {
+    if (this.sound) {
+      this.sound.dispose();
+      this.sound = null;
+    }
   }
 }

@@ -85365,12 +85365,23 @@ same presses pass with it. Latency: none.
 Also of this join: `together-shots` gt and surf each failed once with fourteen browsers on this machine (a car half
 way round after four minutes, a heat a minute late) and passed alone.
 
+## 2026-12-25 05:03Z, drift, Christmas round 6: who won, and who is behind you
+
+- The deciding half of a battle says who won as the car crosses the line in slow motion, with both marks. The dial, map, assists and rival's card fade for those two seconds (`.is-line`, hud.js). The results stamp it.
+- In the seat, while leading a battle, the rival is in the cabin's own three mirrors. The glass's shader draws it from the sheet the big mirror already makes (mirror.js `putInGlass`), so there is no draw call more. Cost, by counting and not by timing, as there is no graphics card here: one branch for each mirror pixel, in the seat only, and a 2 MB texture in a battle.
+- No roadside lens of the results stands with a clip post between it and the car (take.js `behindPost`).
+- Phones: the dial is off the car in landscape, and results under 480 high put the skill chips in a second column.
+- Went wrong: `ride-monkey --end=1 --map=drfuta` failed because `scripts/lib/runout.js` had no hands for that track, not because of the game. Any track of a game now uses the hands written for that game. A check's variable `glass` clashed with one already in the scene.
+- Checked: minigames-check drive (81, two of them new), drivetouch, drivecircuit, drivering, together-shots --only=drive, ride-monkey --end=1 on drhoshi and drfuta, lint:i18n, lint:preload. Not run: verify (no physics touched), check:drive (nothing it measures changed).
+
 ### 2026-12-25 04:50Z, release: the stars over the lights
 
 Changing track inside a mini game goes by the title for a moment, and after two minutes on a place that counted as
 leaving it: "How was Ryusei Ring?" opened 0.7 s later over whatever had loaded, which between two races of a cup is the
 next grid. Found by the GT thread. Not asked on the way to another track now, and asked when they do leave.
 `check:rateask` has a line for it, which fails on the code before. Latency: none.
+
+
 
 ## 2026-12-25: filming menus on a phone (list four), and more words
 
@@ -85415,6 +85426,9 @@ Latency: no draw, no program. A dolphin on Low has 958 triangles where it had
 Checked in pictures at 844 x 390, 740 x 360 and 390 x 844 on Low, and with
 minigames-check surftouch, which now passes at all four of its sizes.
 
+## 2026-12-25: filming menus on a phone (list four), and more words
+
+
 
 ## 2026-12-25 05:07Z: GT, the fourth list: somebody to race
 
@@ -85428,6 +85442,36 @@ ASKED by the release thread, who watched a race on a real card: from 35 seconds 
 | 1.15, State | 36 to 75 | 23 to 1 | 12.0 to 11.9 |
 | 1.12, Regional | 72 to 79 | 5 to 1 | 8.2 to 8.1 |
 | 1.05, Elite | 78 to 84 | 2 to 1 | 10.8 to 10.9 |
+
+Checked: the walks again after the mends; lint:i18n (7472 strings), lint:preload, minigames-check fit, menu, overpause, driftbots passed; lint:shell the same 7 as before. Not flown. Latency: none (words, CSS, and one string now put in its language where the name changes, never per frame).
+
+## 2026-12-25: list five, the lists and achievements on a phone
+
+- The achievements counts read "0 45" in German, "45 0" in Korean and "450" in Chinese: "{0} of {1}" is also a trick's "so much about an axis", and was translated for that. Counts have their own line now.
+- The Leaderboard and achievements pages on an upright phone otherwise held, and Back returns to the track page with its button lit.
+
+Checked: GT's track page walked into both pages on 390x844; achievements again in German after the mend; lint:i18n (7480 strings). Latency: none.
+
+## 2026-12-25: The downhill bikes, improvement round 4
+
+The first three of its list came from the release thread's look on a real graphics card.
+
+- THE LENS ON A FALL. It looked at the bike as well as the rider, by up to 1.2 metres, while the picture narrowed to twenty degrees: whoever slid away from their bike was off the edge of it,
+  for 7 frames in a hundred at Sakamichi. The bike's share is held to what leaves the rider well inside (`thrown()` in `ride.js`). And it stood where it stood whatever was between: a banner in 9 frames of a
+  hundred, the red leg of a gate from beside the stairs. Now it asks ten times a second whether it sees them, and when it does not, looks from 48 places round them for the nearest that does.
+  `clear.small()` in `sight.js` is what the other sight test lets through (a gate's leg, crates). 0 off the edge, 2 behind a banner for as long as it takes to go over it. `minigames-check --only=ridefall`, forty falls a hill,
+  and a cut to somebody already down, which had stopped the game (the release thread's mend).
+- A RIDER ON THE STRAIGHTS STOOD LIKE A POST. Past 47 km/h they stopped pedalling and stood up, and nothing else moved. Now half a dozen strokes with the bike rocking under them, away from the foot that pushes, and then down over the bars
+  with their weight never quite still (`rock`, `tuck`, `find` in `shocks.js`). From the helmet a fifth of the rocking. A friend's bike comes with its roll already in it.
+- THE CROWD: a fist up and the other arm bent, clapping, bells, flags, phones, and three shapes among the people behind, where every arm in the row was straight up. The same meshes, so the same draws.
+
+WHAT WENT WRONG: the first tuck was put in the same number that folds a landing, and check:ride found the landing a centimetre shallower and the elbows level with the shoulders. The tuck waits half a second after a landing now, and the elbows hang.
+The release thread saw the lens "under the stairs". It was beside them, 2.4 m down, looking at the gate's leg.
+
+LATENCY: nothing on the way from hand to picture, no draw more. Two sines a rider a step; the 48 places are only looked at while somebody is down with something in the way.
+
+CHECKS: check:ride on all ten, check:downhill, check:crowd (one new), minigames-check ridefall (new: dhsteps, dhridge, dhrenard), ride, film, rideloads, ride-monkey --end=1 at three seeds, lint:i18n, lint:preload, lint:quality.
+Verify was not run. Nobody has ridden it.
 
 (in a hundred; the second numbers are over four of the six circuits, so this is a direction and a size and not a third figure.)
 
@@ -85472,3 +85516,38 @@ for another; the player's aids are two numbers more written a frame. Checked by 
 race; no GPU here.
 Checks: `check:gt` on all nine circuits (its record below), `check:rig`, `lint:i18n`, `lint:preload`, minigames-check gt, gtshots,
 controls, fit. `npm run verify` not run: no physics of the quad, ABI or build is touched.
+
+### 2026-12-25 05:27Z, release: the same lens, one place earlier
+
+The bikes' new search for a place that sees a fallen rider asks how far the lens is from each, and on a cut to somebody
+who is already down there is no lens: the mend of 04:40Z stood a few lines below it. `minigames-check --only=ridefall`
+caught it at Raijin Ridge. It counts from where the lens would be. Latency: none.
+
+## 2026-12-25: list six, Back from the quad is one step
+
+- Filming a mini game (and goat herding, Infected's kind, a fight) asks how the round goes, then which quad. Back from the quad left the game altogether. It is the set up page again now, with what was picked, and Back from there is the track page or the Mini games page as before.
+
+Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots kept, Back to the tracks, then flown with those rules); minigames-check menu, with the new step for goat herding. Latency: none.
+
+## 2026-12-25: list seven, surf's track page on a phone
+
+- "Pick your wave" was half translated: the word had no line of its own. It has one in nine languages.
+- A wave's facts could not wrap, so a long one ran off the card's edge in German. They wrap now, and on a short phone the little chart gives them room.
+- Left: in Russian on a 360 by 640 phone the four rows of buttons still squeeze the facts. Languages are the Steam edition's, which is not flown on a phone.
+
+Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on 360x640 in German, Russian and English. Latency: none (words and CSS).
+
+## 2026-12-25: list nine, the filming table on a game pad
+
+- The table at the end of a filming round could not be worked from a pad: no button was lit and the D-pad did nothing. The D-pad walks it now, A presses and B puts it away. The sticks and the keys are left to the quad.
+- The "Round over" note said to press F with a pad in the hand. It shows the pad's menu button, and the pause that button opens lights Results.
+- Filming pages at 3840 by 2160: the pickers and the table grow with the window, nothing to mend.
+
+Checked: a filming round walked on a fake pad to the table and Film again; minigames-check driftbots with three new steps for the pad, menu and overpause. Latency: a D-pad read a frame while that table is up, after the round is over; nothing while flying a take.
+
+## 2026-12-25: GT's set up words and drift's four lines in nine languages
+
+- Added ahead of their code joining: GT's grid, traction control, ABS and brake balance lines and its four controls, and drift's fast bend calls.
+- GT's "4 of 9" would read "4 9" in German, as that pattern is a trick's: asked GT to write it as 4 / 9, which needs no words.
+
+Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russian and Chinese. Latency: none.

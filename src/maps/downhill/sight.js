@@ -27,14 +27,19 @@
 const CELL = 8;
 const THIN = 0.12;
 const LEAVES = 1.55;
+const FOLK = new Set(['spectator', 'crowd', 'barrier', 'barrier post']);
 const LET = new Set(['spectator', 'crowd', 'barrier', 'barrier post', 'pot', 'crates', 'sign', 'sign bracket', 'lantern cap', '']);
 
 export function sightOf(parts, ground) {
   const cells = new Map();
+  /* what is let through and is still big enough to have somebody lie behind:
+   * a gate's leg, crates, a pot. Only `clear.small` looks at it. */
+  const small = new Map();
   for (const p of parts) {
-    if (!p.solid || LET.has(p.name || '')) {
+    if (!p.solid || FOLK.has(p.name)) {
       continue;
     }
+    const into = LET.has(p.name || '') ? small : cells;
     let b;
     if (p.t === 'box') {
       b = [p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2]];
@@ -57,11 +62,11 @@ export function sightOf(parts, ground) {
     for (let i = Math.floor(wide[0] / CELL); i <= Math.floor(wide[3] / CELL); i += 1) {
       for (let j = Math.floor(wide[2] / CELL); j <= Math.floor(wide[5] / CELL); j += 1) {
         const k = i * 4096 + j;
-        const c = cells.get(k);
+        const c = into.get(k);
         if (c) {
           c.push(b);
         } else {
-          cells.set(k, [b]);
+          into.set(k, [b]);
         }
       }
     }
@@ -117,7 +122,7 @@ export function sightOf(parts, ground) {
   const d = [0, 0, 0];
   /* a and b are [x, y, z]; `leaves` for a lens that is stood somewhere and
    * can be stood somewhere else, which has no leaf before it either */
-  const clear = (a, b, leaves) => {
+  const through = (map, a, b, leaves) => {
     for (let k = 0; k < 3; k += 1) {
       d[k] = b[k] - a[k];
     }
@@ -127,7 +132,7 @@ export function sightOf(parts, ground) {
     const j1 = Math.floor(Math.max(a[2], b[2]) / CELL);
     for (let i = i0; i <= i1; i += 1) {
       for (let j = j0; j <= j1; j += 1) {
-        const c = cells.get(i * 4096 + j);
+        const c = map.get(i * 4096 + j);
         if (c) {
           for (let k = 0; k < c.length; k += 1) {
             const w = leaves && c[k].leaves ? c[k].leaves : c[k];
@@ -139,6 +144,12 @@ export function sightOf(parts, ground) {
         }
       }
     }
+    return true;
+  };
+  const clear = (a, b, leaves) => {
+    if (!through(cells, a, b, leaves)) {
+      return false;
+    }
     for (let q = 0; q <= 6; q += 1) {
       const t = q / 6;
       if (a[1] + d[1] * t < ground.floor(a[0] + d[0] * t, a[2] + d[2] * t) + 0.15) {
@@ -147,6 +158,7 @@ export function sightOf(parts, ground) {
     }
     return true;
   };
+  clear.small = (a, b) => through(small, a, b, false);
   /*
    * The height that is clear of everything standing over the square from a to
    * b, `air` metres round and starting from y: a house is gone over, and a

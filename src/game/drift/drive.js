@@ -1722,7 +1722,13 @@ export class Drive {
           game: 'drift', kind: 'battle', track: C.id, win: D.won && !this.late,
         });
       }
-      this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
+      /* the one that settles it says so there and then, with both runs in it */
+      if (D.last && !this.late) {
+        const big = D.tie ? 'One more time' : (D.won ? 'You win' : `${SKILLS[this.prefs.skill].name} wins`);
+        this.say(big, `${mark(D.mine)} to ${mark(D.theirs)}`, D.won ? 'good' : '', 2000);
+      } else {
+        this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
+      }
     }
     if (this.sound) {
       this.cheer(true, 0.5);
@@ -1778,6 +1784,8 @@ export class Drive {
     this.state = 'done';
     this.take.start();
     if (this.hud) {
+      this.rounding = false;
+      this.hud.box.classList.remove('is-line');
       this.hud.playing(false);
       this.hud.vs.hidden = true;
       this.panel();
@@ -1796,7 +1804,9 @@ export class Drive {
     const left = make('div');
     const right = make('div');
     two.append(left, right);
-    const line = (text) => left.append(make('p', 'gs-line', text));
+    const line = (text, to = left) => to.append(make('p', 'gs-line', text));
+    /* (a phone on its side has the room for some of it in the other column) */
+    const spare = window.innerHeight < 480 ? right : left;
     /* and where the best of each there has been stands on its bar */
     const bars = (rows) => {
       const B = el('div', 'dr-bars');
@@ -1893,8 +1903,7 @@ export class Drive {
       }
       left.append(D);
       if (!tie && !this.late) {
-        /* (a phone on its side has the room for it in the other column) */
-        (window.innerHeight < 480 ? right : left).append(spoken(MANNERS[this.manner], !last ? 0 : (won ? 1 : 2)));
+        spare.append(spoken(MANNERS[this.manner], !last ? 0 : (won ? 1 : 2)));
       }
       if (this.late) {
         line('Out of time. A run is worth as much of the road as was driven.');
@@ -1903,7 +1912,7 @@ export class Drive {
         /* a win goes nowhere but here, so here is where all of them are */
         const W = el('div', 'dr-wins');
         SKILLS.forEach((q, k) => W.append(el('span', k <= this.wins ? 'is-beat' : '', q.name)));
-        left.append(W);
+        spare.append(W);
       }
       const v = (b || a)[0];
       right.append(b
@@ -1914,7 +1923,12 @@ export class Drive {
         const by = mine - theirs;
         line(Math.abs(by) <= AGAIN ? 'Nothing in it. The second run decides.' : trf(by > 0 ? 'You are {0} ahead. Stay close and it is yours.' : 'You are {0} behind. Sit on their door to win it back.', mark(Math.abs(by))));
       }
-      line(b && this.passedMs > 1500 ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)));
+      /* (what to do better has no room under what they said, on the smallest
+       * phone, when it is settled) */
+      const told = b && this.passedMs > 1500;
+      if (spare === left || tie || !last || told) {
+        line(told ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)), b ? spare : left);
+      }
       if (!last || tie) {
         go = [last ? 'One more time' : 'Now you chase', () => this.nextRound()];
       } else {
@@ -3459,6 +3473,10 @@ export class Drive {
       return;
     }
     const round = this.state === 'out' && this.slow;
+    if (this.hud && round !== this.rounding) {
+      this.rounding = round;
+      this.hud.box.classList.toggle('is-line', round);
+    }
     this.inside(this.prefs.cam === 'seat' && !round, p, dt, this.me);
     if (round) {
       this.cams.round(p, dt, clamp((SLOW_MS - this.outMs) / (SLOW_MS - 350), 0, 1), near);
@@ -3506,6 +3524,8 @@ export class Drive {
       K.boost = who.car.boost || 0;
     }
     this.cabin.set(p, dt, K);
+    const M = who && this.mode === 'battle' && this.leading ? this.mirror : null;
+    this.cabin.chased(M, M && who.car, M && this.them.car);
   }
 
   seated() {
@@ -3569,6 +3589,8 @@ export class Drive {
     this.drawn.me.brace();
     if (mode === 'battle' && this.drawn.them) {
       this.drawn.them.brace();
+      /* (nobody in it yet, and the picture of them sent) */
+      this.cabin.chased(this.mirror, this.me.car, this.me.car);
     }
     this.env.warm(all ? null : this.group);
     this.sentAll = true;

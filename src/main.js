@@ -12278,6 +12278,13 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (mode === 'flight' && ui.screen === 'flight') {
       pauseGame();
+      /* A filming round that is over: the pad's next A is its table. */
+      if (filmRoundHud()) {
+        const at = ui.items().findIndex((r) => r.action === 'fight-results');
+        if (at > 0) {
+          ui.setCursor(at);
+        }
+      }
     } else if (mode === 'paused' && ui.screen === 'paused') {
       ui.act('resume');
     }

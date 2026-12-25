@@ -249,7 +249,7 @@ const CSS = `
 .tp-plan .tp-sea { overflow: hidden; } .tp-plan .tp-reef { fill: #b3e0d6; } .tp-plan .tp-land { fill: #efdfae; } .tp-plan .tp-boat { fill: #fff; }
 .tp-plan text { font: 900 italic 10px var(--ui-font); fill: #d9302c; }
 .tp-facts { display: flex; flex-wrap: wrap; gap: 4px 22px; }
-.tp-facts b { font: 900 italic 25px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tp-facts b { font: 900 italic 25px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; }
 .tp-info p { margin: 0; font: 800 16px/1.38 var(--ui-font); }
 .tp-best { justify-self: start; padding: 7px 11px; font: 900 italic 16px/1.1 var(--ui-font); background: var(--mint, #7fd3b4); border: 3px solid var(--i); transform: rotate(-1deg); }
 .tp-best.is-none { margin-left: -3px; padding-left: 0; font-style: normal; font-weight: 800; font-size: 14px; background: none; border-color: transparent; transform: none; }
@@ -334,6 +334,8 @@ const CSS = `
 @media (max-width: 640px) and (max-height: 700px) {
   .tp-page .qp-kicker { display: none; } .tp-card, .tp-cards.is-few .tp-card { height: 44px; } .tp { gap: 11px; padding: 10px 11px 12px; }
   .tp-info p { display: none; } .tp-plan { height: 64px; } .tp-info:not(.is-plain) { gap: 3px 12px; padding: 6px 10px 7px; } .tp-facts b { font-size: 16px; }
+  /* a wave's facts are words, not two short numbers: its chart gives up room */
+  .tp-info.is-chart:not(.is-plain) { grid-template-columns: 84px minmax(0, 1fr); }
   .tp-pic h3 { font-size: 23px; bottom: 7px; -webkit-text-stroke-width: 5px; } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; }
   .tp-page .qp-caption { gap: 8px; padding: 8px 11px; } .tp-page .qp-btn.qp-fly { min-height: 46px; } .tp-page .qp-btn { min-height: 42px; padding-block: 5px; }
 }

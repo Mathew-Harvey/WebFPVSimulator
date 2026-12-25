@@ -38,6 +38,25 @@ export function toWire(brk, k, x, t) {
   return off + (j - (N - 1) / 2) * LANE;
 }
 
+/*
+ * AND WHOEVER IS SAT WAITING, who is as far as half way between two waves, and
+ * that is twice as far from a crest as there is room to say. They are sent
+ * nearer to the nearest one, by this much of it, and with the nose straight out
+ * to sea, which nobody surfing has for more than a picture: that is how they are
+ * known, and put back.
+ */
+const SAT = 0.45;
+export function satWire(brk, k, x, t) {
+  const near = k - Math.round((x - brk.crestX(k, t)) / (brk.period * brk.speed));
+  const c = brk.crestX(near, t);
+  return toWire(brk, near, c + (x - c) * SAT, t);
+}
+export const isSat = (nx, nz) => nx < -0.5 && Math.abs(nz) < 0.02;
+export function satAt(pose, brk, t) {
+  const c = brk.crestX(pose.wave, t);
+  return c + (pose.px - c) / SAT;
+}
+
 /* A pose heard, put back in the sea in place: px, and `wave`, which one. */
 export function unwire(pose, brk, t) {
   const j = Math.max(0, Math.min(N - 1, Math.round(pose.px / LANE + (N - 1) / 2)));

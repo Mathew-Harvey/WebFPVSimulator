@@ -88132,6 +88132,38 @@ back again, past Fly solo to the cover. Escape and the Back button did not. The 
 Career has it, as it does for the Steam offer (src/main.js). Checks: career-ui-check, a new line that fails before and passes
 after, 104 and 105 passed (desktop, phone). Latency: none, one flag while Career is up.
 
+## 2026-12-25, surf round sixteen: whole heats by a robot, looking for what a stranger would call broken
+
+No new game in it, faults only. A robot on the page's own keys, pad and glass surfed 66 whole heats: all nine spots, all
+three sizes, Assisted and Manual, seen from behind and from the board, from 844 by 390 to 1920 by 1080, by hands from poor
+to good; then six by nobody, by one key held and by every button mashed; then ten more on phones held upright and on
+tablets. Every picture of every heat was asked: is the lens in the water, is the surfer in the picture, do they hang over
+the water, is anything not a number, is a word cut off or on top of another, has nothing happened for over a minute.
+Found and mended:
+
+- An achievement was said in the middle of a wave, over "Get out now". It waits for the wave to end, and is said with its
+  mark (`src/ui/minitoast.js`; no other game has the class it looks for).
+- What a fall was about could still be up on the next wave, on top of whoever was surfing it. It is up under the lesson.
+- On a phone on its side the lesson lay over the corner of the score; upright the tip lay over the wave's name; on a
+  tablet Restart lay over the lesson's Skip, and the tip over Restart and Camera; at 667 by 375 "Speed for the next wave"
+  lay over the marks. One check now says the longest there is to say at eight sizes and measures it. On the page as it was
+  that check fails at half of them or more.
+- In a room, a friend waiting for their wave was seen standing on it, far out at sea, all the while. They are sat in the
+  line up beside you. The wire carries metres off a crest and has room for 85, and half way between two waves is up to
+  170, so whoever is waiting is sent nearer to the nearest crest by a known share of it, with the nose straight out to
+  sea to be known by (`src/maps/surf/wire.js`).
+
+Looked at and nothing found: every heat ended, on its results, and the total is the best two waves; seven heats posted to
+a real board were on their own spot's list with the right mark, and Clean and Giant offer no post; a quad filming two whole
+rounds, on giants and on clean waves. The robot said "in the water" for up to a third of a second as a rival's wave comes
+over the lens and "over the water" of whoever is sat on the back of a giant, and the pictures of both are right.
+
+What went wrong: my robot surfs five times as fast as the clock, so its first list had an achievement over everything for
+a whole wave. And the first way of sending whoever waits was cut off at 85 m at seven of the nine spots, which the check
+said and I would not have seen at the spot I was looking at.
+
+Five new checks. Latency: one class put on and off at the ends of a wave. Nothing on the way from the hands to the board.
+
 ## 2026-12-25, a pad works the web's Browser or Steam page
 
 With a pad, A did nothing on the page "Get it on Steam" opens, its button included, and the D-pad walked the gate behind it.

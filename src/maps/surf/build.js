@@ -69,7 +69,7 @@ import { SIZES, Z_LINE, makeBreak } from './wave.js';
 import { buildSea } from './sea.js';
 
 const WORDS = {
-  find: 'Find a surfer', smoke: 'What a turn!', inShot: 'Surfer in shot', tandem: 'Surfers in frame', smokeLabel: 'Throwing spray', lost: 'Find a surfer', tip: '\nYou are the camera. Chase the surfers down the wave for a minute.',
+  find: 'Find a surfer', smoke: 'What a turn!', inShot: 'Surfer in shot', tandem: 'Surfers in frame', smokeLabel: 'Throwing spray', lost: 'Find a surfer', over: 'Find the next one', tip: '\nYou are the camera. Chase the surfers down the wave for a minute.',
 };
 
 /* Where the crowd is heard from: its people counted in 12 m squares. */
@@ -708,8 +708,19 @@ export async function buildBreak(def, shell, onProgress, options) {
   film.setZones(Array.from({ length: RIDERS + 1 }, () => ({
     name: 'IN THE BARREL', x: 0, z: 9999, r: 7,
   })));
+  /* how much water there is between a lens and somebody: a lip is looked
+   * through, and round, and the wave is not */
+  film.setSight((cam, p) => {
+    const d = Math.hypot(p.x - cam.x, p.y + 0.8 - cam.y, p.z - cam.z);
+    let wet = 0;
+    for (let j = 1; j < 10; j += 1) {
+      const k = j / 10;
+      wet += brk.depth(cam.x + (p.x - cam.x) * k, cam.y + (p.y + 0.8 - cam.y) * k, cam.z + (p.z - cam.z) * k, clock.t).wet ? 1 : 0;
+    }
+    return wet * d < 22;
+  });
   const people = Array.from({ length: MOST }, () => ({
-    on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, tx: 1, tz: 0, vx: 0, vy: 0, vz: 0, speed: 0, distance: 0, yawRate: 0, curvature: 0, slip: 0,
+    on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, tx: 1, tz: 0, vx: 0, vy: 0, vz: 0, speed: 0, distance: 0, yawRate: 0, curvature: 0, slip: 0, fell: false, hail: false,
   }));
   const posed = () => {
     for (let i = 0; i < MOST; i += 1) {
@@ -729,6 +740,15 @@ export async function buildBreak(def, shell, onProgress, options) {
       p.x = f.x + (out ? f.heap[0].x : 0);
       p.y = f.y + (out ? f.heap[0].up : 0);
       p.z = f.z;
+      if (!out && i < RIDERS) {
+        /* the middle of whoever is on the board, and not of the board: they
+         * stand out from the wall it is on, and the box round them was beside
+         * them (the judge looks 0.8 m over the place it is given) */
+        const e = f.mesh.matrix.elements;
+        p.x = e[12] + e[4] * 0.75;
+        p.y = e[13] + e[5] * 0.75 - 0.8;
+        p.z = e[14] + e[6] * 0.75;
+      }
       /* the bots film from in front of the wave, never from inside it */
       p.side = f.hz >= 0 ? -1 : 1;
       p.hx = f.hx;
@@ -739,6 +759,8 @@ export async function buildBreak(def, shell, onProgress, options) {
       p.vy = f.vy;
       p.vz = f.vz;
       p.speed = Math.hypot(f.vx, f.vz);
+      p.fell = f.state === DOING.down;
+      p.hail = f.hail > 0;
       p.slip = f.air || Math.abs(f.vs) > 0.75 ? 0.7 : 0;
       if (i < RIDERS && film.cars[i].label !== f.name) {
         film.cars[i].label = f.name;

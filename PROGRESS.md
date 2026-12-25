@@ -86620,6 +86620,32 @@ Checked: pressed from all four set up pages before (nothing, or a wave) and afte
 
 Checked: lint:i18n; lint:preload; run through tr() in German. Latency: none.
 
+## 2026-12-25, GT: Christmas Day, the thirteenth list
+
+- **FAULT: after a close finish the lens went through the car beside you.** Once the flag is out it swings round the
+  player's car, by the side with the most road, and whoever finished alongside was on that side as often as not: in at the
+  door, out of the nose. It goes round by the side with nobody on it if there are eight metres to the wall there
+  (`clearSide()` in gt.js), and is lifted over whoever is in the way all the same (`inWay()`). The race's own lens and the
+  film's were measured for the same thing over three races and the films of them: never within a car.
+- **A cup is raced for.** The points were on the results page and nowhere in the car, so the last race of five was a race
+  like any other. The card on the grid says how it stands ("3 points behind Aoki"), and before the last one what it takes
+  ("3rd or better wins the cup", `cupNeeds` in keep.js, which promises nothing on level points). The place in the cup as it
+  stands is beside the lap (`cupNow`). The rival nearest on points starts right in front, and is red in the running order.
+- **A cup won is won at the line**: "You win the cup!" where it said "Finish!", if nobody still out there can take it
+  (`cupWon`), with drift's rockets (src/game/drift/fireworks.js as it is, its stars twice the size, since this car drives
+  away from them) for eight seconds before the results.
+
+Latency: in the drive, one walk of the running order four times a second, in a cup only. The lens and the rockets are after
+the flag, when nobody is driving, and the rockets are drawn with the smoke: no draw more.
+
+What went wrong: the first check of the lens put the other car three metres off and passed on the old code, for the lens
+goes round six metres out; the next let the road pick the side, and it was the empty one both times. As it is now it fails
+on the code before (nought metres from it) and passes on this. The sign of the empty side was the wrong way about as well,
+and only the picture of it said so.
+
+Checked: gt-check counts, whose new part plays all twenty four ends of four cups against the table; minigames-check gt,
+gtshots, gtcup, gttouch, gtload; lint:i18n; a seeded race is unchanged, so the filmed ones stand. `npm run verify` not
+run: no change to the plant, the ABI or the build.
 ## 2026-12-25 Surf, round eight: the lip at the tallest spots, foam up a face, the track in a barrel, and a ski in the wrong place
 
 Found by playing two whole heats again and looking at every picture, and one of them by the release thread.
@@ -86767,3 +86793,133 @@ Checks: drivecircuit 37, drive 81, drivesound 20, controls-drift 106, swing 23, 
 gt 100 (one failed the first time, a ghost read as it was fading, and passed again),
 together-shots drive, ride-monkey drhoshi 91 and drfuta 92, names,
 preload, i18n. The sound and controls ones ran before the last of the three pieces.
+
+
+## 2026-12-25: a room made from a mini game calls its track a track
+
+Menus thread. "Race with friends" from a mini game's track page opened the
+room page with "Map, Ryusei Ring, Freestyle" on its card. From the games it
+now says "Track" (or "Wave" at the surf) and no "Freestyle"
+(src/ui/ui.js, src/net/together.js; rooms from the map picker are as
+before). Seen at 390x844. Latency: none (words on a menu).
+
+## 2026-12-25: the surf keeps "Track" in its rows
+
+Menus thread. The surf's set up page and pause both say "Track" ("Change
+track"), so its Leaderboard row and its room card say "Track" again, not
+"Wave" as earlier today. The track page's headline still says "Pick your
+wave". Latency: none.
+
+## 2026-12-25 Surf, round nine: filming with a quad, played as somebody new
+
+- **A surfer who sees you waves.** A lens that has kept within sixteen metres of a surfer for a second is looked round at
+  and waved at, once a wave (`hello` in src/maps/surf/surfers.js, `wave` in moves.js). It is in the picture for a hundred
+  points and "Hello, camera!". Only the riders out there do it, never a pilot's body or a friend's.
+- **A wipeout caught on film pays 150** ("What a wipeout!"). Nothing was said of the best thing there is to film.
+- **"Lost the shot" was said when the surfer had finished.** One who has gone home was not lost: "Got it all! Find the next
+  one". The judge (src/game/film.js) takes `fell` and `hail` off a pose, and a map whose poses have neither is as it was.
+- **The back of a wave scored.** Held behind the wave, looking at a wall of water with a surfer on the other side of it, a
+  quad made 2060 points in twenty seconds. The judge asks the map whether there is anything in the way (`setSight`); a lip
+  is looked through, so a barrel still counts. A bot's film is not asked: they never film from behind.
+- **A sheet of white paper stood along the crest from behind**, twelve metres of it with a ruled edge. It was the wind's
+  veil off the top (spray.js, the strips), solid down to its foot. Threads now, foot and all.
+- **The focus box was round the board's tail and not the surfer.** It goes by where they are drawn.
+- **The first flight's tip was written across the surfer.** With somebody in the picture for half a second it is gone.
+- `ride-monkey --end=1` only came to the results on the four free tracks: nobody had hands for the rest
+  (scripts/lib/runout.js). A track's game says whose they are now.
+
+What went wrong: the new list in the judge was made by `setCars`, which a bot's film never calls, so a round against bots
+stopped the simulator dead. A picture of one showed it, and check:driftroom sees it. The sheet of paper took three goes: the
+wake and then the sheet a turn throws were mended first on a guess. Hiding one thing at a time found it in one.
+
+Checked: check:surf 167 passed (four new), check:drift, driftroom, downhill, minigames surf and surffilm, ride-monkey
+surfbank and surfcannon. Not flown.
+
+Latency: nothing in the input path. While a surfer is in the picture the judge asks for nine heights of the sea, about a
+hundredth of a millisecond, sixteen times a second. The veil off a crest has a few sums more to a dot and is mostly not
+there. No draw added. Not timed on a GPU.
+
+## 2026-12-25: a new medal is stamped on the track page
+
+Menus thread. Coming back to a game's track page after winning a medal (or a
+better drift grade), the card and the big picture stamp it on, once
+(src/ui/trackpage.js; off with reduced motion). Checked: seeded Silver
+between two visits stamps, a third visit does not; minigames-check tracks
+all passed. Latency: none (a CSS transform on a menu).
+
+## 2026-12-25: GT's cup words and drift's "Company" in nine languages
+
+Menus thread. The GT thread's new cup lines (what wins it, the points gap,
+"As it stands...") and drift's "Company" row, with patterns for the ones that
+carry a name. Checked: lint:i18n ok (7646 strings, 687 patterns); run through
+tr() in German and Japanese. Latency: none (words).
+
+## 2026-12-25: the bike's pause says who is beside you as its set up does
+
+Menus thread. "Beside you" on the bike's pause read On or Off where the set
+up page reads Nobody, Your best run or a rider's name. It says the same now.
+The four pause menus were seen side by side mid run: same rows, same order.
+Checked: minigames-check ride all passed (the one expected string updated).
+Latency: none (a menu value).
+
+## 2026-12-25: more achievements on an upright phone
+
+Menus thread. The Achievements page head and tabs took most of a phone
+screen. Back now sits beside the title (in German it still wraps) and the
+tabs are two rows, so six cards show where four did (src/ui/minipage.js,
+under 480 px wide only). Checked: minigames-check achievements all passed.
+Latency: none (menu styles).
+
+## 2026-12-25, bikes: Christmas Day round 15, the big jumps in slow motion
+
+**In the film of a run the biggest jumps go into slow motion.** Three at most, nine seconds apart at the least, the longest
+in the air, and one with a turn over, a whip or a hand off before one that only went far (`big()` in `src/game/ride.js`).
+Each leaves the lip at the speed it was ridden, runs at a third of it through the middle (`pace()`) and comes back to
+full speed for the landing, and one lens beside it has the whole of it: there was a cut in the middle of some. A jump
+that ended in a fall is not one of them, and the helmet's own film is as it was ridden. The whole hill goes as slowly:
+people, leaves, springs and dust run by the hill's own clock now (`time` in `src/maps/downhill/index.js`), which is the
+page's clock in every run and in flight. The film's length on its strip is the run's, and the strip goes slowly too.
+**A square slab in a cliff.** The slow motion showed one at Raijin Ridge: the rock across the end of a gap was one block as
+wide as the gap and as high as the highest of the hill behind, stood a house's height in front of a cliff. It is in
+pieces now, each as high as the hill behind it, and where the mountain goes on up behind, solid and drawing climb with it
+(`ledgeTop` in `ground.js`). A quad has a little more room there than it had, and nowhere less.
+**A check for it** in `minigames-check` rideloads: three at most, one lens each, slow in the middle, full speed at the end,
+and the hill's clock back at its own pace in the next run.
+
+What went wrong: the first go at the slab climbed with the hill and still stood three metres proud, because its top was
+the highest of three places across the whole gap.
+
+Latency: none. In a run and in flight the clock is one subtraction and one addition a frame on numbers that were there;
+the slow motion is in the film alone. No triangle more to speak of, no draw, no shader line.
+
+## 2026-12-25, bikes: Christmas Day round 16, over the line
+
+**A best, or a medal not had before, puts an arm in the air.** The rider sits up and raises a hand as they cross
+(`glad()` in `src/game/ride.js`, `fist` in `shocks.js` and `rig.js`), seen from behind in the run itself and kept in its
+film. A rider you film who came down without a fall does it too.
+**The results come up over the end of the run and not the start of it.** The rider over the line from in front, with the
+arch, the stands and the paper behind them, slowly and slower, for about three seconds, and then the film from the top
+(`gloryShot()`). It is the last shot of the film too. Nothing waits for it: the results are there as soon as they were.
+**A stretch with no good place for a lens** was looked at again every frame of it, and the camera that stood in for it was
+put back to its first place every time. It is looked at once.
+
+What went wrong: the first picture beside the results was one frame of another shot, because the film began a moment
+before the shot did. The manga page hung the game: it plays the film up
+to a moment by what is left of the way there, and in slow motion a third of what is left is never all of it. The page's own
+check found that before anybody did. And the check for the slow jumps counted two lenses where there was one: that scene runs two dozen
+steps to a frame.
+
+Latency: none. Over the line it is two numbers more for the rider's one skeleton; on the way down one test that is false.
+
+
+## 2026-12-25, two sets of words that had gone back to English
+
+**The key line under the set up page of the two car games was in English in all nine languages.** It was reworded to
+"M and N assists" and the catalogues still held the old "M help", so the whole second half of the line fell through.
+Added for GT and drift, with "{0}, less" and "{0}, more" for what a screen reader says of the assist arrows. Found by
+reading every English literal in the game code through the translator, part translations included.
+**Three bike trick words read more naturally** (German "Ein Fuß weg" and "Noch nicht wieder drauf", French "Pas encore en
+place"), and the Hop button is quoted the same way in German, French, Spanish and Portuguese (267a03ca).
+
+Checks: lint:i18n ok, lint:preload passed, the hint lines translated in German and Japanese by the game's own translator.
+Latency: none, words only.

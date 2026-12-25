@@ -138,6 +138,58 @@ export function cupRun(cup, names) {
   return cup.at >= CUP_RACES;
 }
 
+/* WHAT A RACE OF IT IS FOR, which was on the results and nowhere a driver could
+ * see it. Whoever is nearest this player on points: the one just above, or the
+ * second for whoever leads. Null before there are any points. */
+export function cupFoe(cup, me) {
+  const t = cupTable(cup);
+  const i = t.findIndex((q) => q.name === me);
+  if (!cup.at || i < 0 || t.length < 2) {
+    return null;
+  }
+  const q = t[i ? i - 1 : 1];
+  return { place: i + 1, name: q.name, by: t[i].points - q.points };
+}
+
+/* The furthest back `me` can come in the last race and have won the cup
+ * whatever the others do, from 1. Nought: not even a win is sure of it. */
+export function cupNeeds(cup, me, cars) {
+  const mine = cup.points[me] || 0;
+  let most = 0;
+  for (const name of Object.keys(cup.points)) {
+    if (name !== me) {
+      most = Math.max(most, cup.points[name]);
+    }
+  }
+  let p = 0;
+  while (p < cars && mine + (POINTS[p] || 0) > most + POINTS[p ? 0 : 1]) {
+    p += 1;
+  }
+  return p;
+}
+
+/* Where `me` would be in the cup if the race ended with everybody where they
+ * are: `order` the cars, first to last. Asked several times a second. */
+export function cupNow(cup, order, me) {
+  const worth = (c, i) => (cup.points[c.name] || 0) + (POINTS[i] || 0);
+  const wins = (c, i) => (cup.wins[c.name] || 0) + (i ? 0 : 1);
+  const at = order.indexOf(me);
+  let place = 1;
+  for (let i = 0; i < order.length; i += 1) {
+    const q = order[i];
+    const by = i === at ? 0 : worth(q, i) - worth(me, at) || wins(q, i) - wins(me, at) || at - i;
+    place += by > 0 ? 1 : 0;
+  }
+  return place;
+}
+
+/* `me` is over the line in the last of them, with some of the others still to
+ * come: has the cup been won, wherever those are when they do? */
+export function cupWon(cup, cars, me) {
+  const mine = (cup.points[me.name] || 0) + (POINTS[me.place - 1] || 0);
+  return cars.every((q) => q === me || (cup.points[q.name] || 0) + (POINTS[q.done ? q.place - 1 : me.place] || 0) < mine);
+}
+
 /* A room's own cup, for as long as it lasts: the same points for the same
  * places in every race this player was in. `room` is which room, and another
  * one starts afresh. A race is told as often as somebody comes home in it. */

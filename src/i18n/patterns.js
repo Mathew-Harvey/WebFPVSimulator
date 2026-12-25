@@ -20,6 +20,11 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 export default [
+"Level on points with {0}",
+"You lead {0} by {1} points",
+"You lead {0} by 1 point",
+"{0} points behind {1}",
+"1 point behind {0}",
 "About {0} minutes to go. Watch, or practise until the next one.",
 "The world list here is for {0}. Your best on this one is kept on this machine.",
 "About {0} minutes to go. Film it from your quad until then.",
@@ -423,6 +428,8 @@ export default [
 "Set the shoot on {0}",
 "{0}, the one before",
 "{0}, the next",
+"{0}, less",
+"{0}, more",
 "Opened the board's copy of \"{0}\". Publish updates it.",
 "A lap of {0} passes is as long as this builder will make one.",
 "{0} is not something the lap flies through or round.",

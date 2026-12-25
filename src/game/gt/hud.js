@@ -45,6 +45,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-row b { flex: 1; padding-left: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gt-row em { font: 800 12px/1 var(--ui-font); padding-right: 7px; font-variant-numeric: tabular-nums; opacity: .8; }
 .gt-row.is-me { background: var(--amber); }
+.gt-row.is-foe i { background: var(--red, #e8433f); }
 .gt-tower.is-cut .gt-row:first-child { margin-bottom: 7px; }
 .gt-dash { position: absolute; right: 30px; bottom: 26px; width: 274px; height: 128px; transform: rotate(-2.5deg); }
 .gt-gear { position: absolute; left: 0; bottom: 6px; width: 92px; height: 104px; background: var(--k); border: 4px solid var(--p); box-shadow: 0 0 0 4px var(--k), 7px 7px 0 4px var(--k); font: 900 italic 88px/104px var(--ui-font); text-align: center; color: var(--p); }
@@ -126,6 +127,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-time b { display: block; font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gt-time.is-void b { color: #d9302c; }
 .gt-time span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.gt-time span:has(+ .gt-cupn:not(:empty)), .gt-time .gt-cupn { display: inline-block; } .gt-time .gt-cupn:not(:empty) { margin-left: 9px; padding: 0 6px; background: var(--k); color: var(--p); } .gt-time .gt-cupn.is-first { color: var(--amber); }
 .gt-time .gt-goal:not(:empty)::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .4em; border: 2px solid var(--k); border-radius: 50%; background: var(--medal, transparent); }
 .gt-tower { position: absolute; left: 24px; top: 170px; width: 216px; background: var(--k); border: 3px solid var(--k); box-shadow: 4px 4px 0 #17131f66; }
 .gt-delta { position: absolute; left: 50%; top: 24px; transform: translateX(-50%) rotate(-2deg); padding: 7px 14px; font: 900 italic 24px/1 var(--ui-font); color: var(--k); background: var(--mint); border: 4px solid var(--k); font-variant-numeric: tabular-nums; }
@@ -360,9 +362,11 @@ export class Hud {
     this.posOf = el('span');
     this.timeB = el('span');
     this.timeC = el('span', 'gt-goal');
+    /* where this would leave you in the cup, beside the lap */
+    this.timeD = el('span', 'gt-cupn');
     this.delta = el('div', 'gt-delta');
     this.delta.hidden = true;
-    this.time.append(this.timeN, this.posOf, this.timeB, this.timeC);
+    this.time.append(this.timeN, this.posOf, this.timeD, this.timeB, this.timeC);
     this.slip.append(this.pos, this.time);
     this.corner = el('div', 'gt-where');
     this.cornerMs = 0;
@@ -544,7 +548,7 @@ export class Hud {
     }
   }
 
-  row(i, n, name, colour, gap, me) {
+  row(i, n, name, colour, gap, me, foe = false) {
     const r = this.rows[i];
     if (!r) {
       return;
@@ -557,6 +561,7 @@ export class Hud {
       r.c.style.background = colourOf(colour);
     }
     this.flag(`m${i}`, r.r, 'is-me', me);
+    this.flag(`f${i}`, r.r, 'is-foe', foe);
   }
 
   /* What was being said, not said over the next page or the next race. */

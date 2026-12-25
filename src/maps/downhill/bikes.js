@@ -38,7 +38,7 @@
 import { GRASS_CODE } from './light.js';
 import * as THREE from 'three';
 import { legAt, pointAt, rampsOf } from './course.js';
-import { WHO, hash01 } from './riders.js';
+import { NUMBERS, WHO, hash01 } from './riders.js';
 import { Roost } from './roost.js';
 import { KEEPS, Shocks, beneath, primed } from './shocks.js';
 import { RiderKit, WHEEL_R, colourOf } from './rider.js';
@@ -158,7 +158,7 @@ export function buildRiders(look, R, low = false, light = {}) {
    */
   const G = { front: 0, rear: 0 };
   const OF = {
-    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, at: 0, stunt: 0, cheer: 0, whip: 0,
+    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, at: 0, stunt: 0, cheer: 0, park: 0, whip: 0,
   };
   const course = R.course;
   const FA = {};
@@ -238,6 +238,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     OF.flip = rd.flip || 0;
     OF.stunt = rd.stunt || 0;
     OF.cheer = rd.cheer || 0;
+    OF.park = rd.park || 0;
     OF.whip = rd.whip || 0;
     OF.at = rd.s >= 0 ? rd.s : 0;
     /* the ground under it, at every hand's breadth between the last picture
@@ -588,6 +589,14 @@ export function buildRiders(look, R, low = false, light = {}) {
    * where they are, or null.
    */
   let calling = -1;
+  let wear = null;
+  const numberOn = (bike, number) => {
+    const was = kit.others.size;
+    bike.mesh.material = number ? kit.numbered(number) : kit.material;
+    if (kit.others.size > was && wear) {
+      wear(bike.mesh);
+    }
+  };
   function call(run, t, glad) {
     calling = bikes.findIndex((b) => b.slot >= 0);
     const bike = bikes[calling];
@@ -602,13 +611,63 @@ export function buildRiders(look, R, low = false, light = {}) {
       ride.cheer = 0;
     }
     wearWho(bike, ride.who);
+    numberOn(bike, NUMBERS[ride.who]);
     poseBike(calling, ride.x, ride.z, ride.hx, ride.hz, ride, ride.s, ride.steer);
     return ride;
   }
   function callOver() {
     if (calling >= 0) {
       hide(calling);
+      numberOn(bikes[calling], null);
       calling = -1;
+    }
+  }
+
+  /*
+   * THE FIRST THREE OF A RACE DAY, stood on the steps (./podium.js) astride
+   * their bikes: `list` is who is on each, { who (of WHO), number, or `you`,
+   * x, y, z, hx, hz }, the first of them the winner. `stageGo` every frame while they are
+   * up there, t in seconds since they came.
+   */
+  let stage = null;
+  const still = { y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, v: 0, s: -1, d: 0, brake: 1, pedal: false, load: 0, cheer: 0, park: 1 };
+  function stageOn(list) {
+    callOver();
+    stage = list.map((q) => ({ ...q }));
+    let next = 0;
+    for (const q of stage) {
+      if (q.you) {
+        q.k = own - 1;
+      } else {
+        while (bikes[next].slot < 0) {
+          next += 1;
+        }
+        q.k = next;
+        next += 1;
+        wearWho(bikes[q.k], q.who);
+        numberOn(bikes[q.k], q.number);
+      }
+    }
+  }
+  function stageGo(t) {
+    stage.forEach((q, i) => {
+      /* the winner's arm goes up and stays up, the others' go up in turn */
+      const up = i === 0 ? t * 2 : 1.6 * Math.sin(t * 1.5 - i * 1.7);
+      still.y = q.y;
+      still.cheer = Math.max(0, Math.min(1, up));
+      still.pedal = false;
+      poseBike(q.k, q.x, q.z, q.hx, q.hz, still, 0, [0.12, -0.2, 0.16][i]);
+    });
+  }
+  function stageOff() {
+    if (stage) {
+      for (const q of stage) {
+        if (!q.you) {
+          hide(q.k);
+          numberOn(bikes[q.k], null);
+        }
+      }
+      stage = null;
     }
   }
 
@@ -626,7 +685,7 @@ export function buildRiders(look, R, low = false, light = {}) {
         continue;
       }
       if (soloK >= 0) {
-        if (k !== calling) {
+        if (k !== calling && !stage) {
           hide(k);
         }
         continue;
@@ -1138,6 +1197,13 @@ export function buildRiders(look, R, low = false, light = {}) {
     wear: (number) => kit.wear(number),
     call,
     callOver,
+    stageOn,
+    stageGo,
+    stageOff,
+    /* what lights a material made after the map was lit */
+    wearWith(f) {
+      wear = f;
+    },
     kits: KITS,
     kitColours,
     ghostPut,

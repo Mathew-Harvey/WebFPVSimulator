@@ -523,6 +523,7 @@
     'src/maps/downhill/mesh.js',
     'src/maps/downhill/mountain.js',
     'src/maps/downhill/nature.js',
+    'src/maps/downhill/podium.js',
     'src/maps/downhill/real/build.js',
     'src/maps/downhill/real/course.js',
     'src/maps/downhill/real/dhboreal.data.js',

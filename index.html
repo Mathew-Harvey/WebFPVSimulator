@@ -3263,7 +3263,10 @@
       @media not all and (pointer: coarse) { @media (min-width: 761px) and (max-width: 1180px) and (min-height: 481px) {
         .surf-hud.is-busy .surf-learn { left: 338px; transform: rotate(-.6deg); max-width: calc(100vw - 610px); }
         .surf-hud.is-busy .surf-note { left: 338px; transform: rotate(-1deg); max-width: min(440px, 100vw - 410px); }
-        .surf-hud.is-busy.is-eyes:not(.is-over) .ride-tip { left: 338px; transform: none; max-width: min(440px, 100vw - 410px); } } }
+        .surf-hud.is-busy.is-eyes:not(.is-over) .ride-tip { left: 338px; transform: none; max-width: min(440px, 100vw - 410px); }
+        /* and the word for the next wave stands in the corner, clear of the card */
+        .surf-hud.is-over .ride-tip { left: auto; right: 22px; transform: none; max-width: 38vw; }
+        @media (max-width: 900px) { .surf-hud .surf-heat { bottom: 88px; } } } }
       .surf-learn[hidden] { display: none; }
       /* How far along, filled from the left. It was a conic gradient: the first
          one a page paints makes the browser build itself a shader, and on the
@@ -3344,6 +3347,9 @@
         .surf-res .surf-rows em { font-size: 14px; line-height: inherit; }
         .surf-res .gs-facts { margin: 5px 0; }
       }
+      /* and on the smallest of them the fourth of four, who may be the player,
+         was half under the buttons */
+      @media (max-height: 380px) and (max-width: 739px) { .surf-res .surf-rows { line-height: 1.28; margin: 0 0 3px; padding-top: 1px; } }
       /* a window that is not tall enough for all of it, which is most small
          laptops: what the heat did goes beside the marks and not under the
          buttons, where nobody saw it */
@@ -3382,7 +3388,7 @@
       @media (pointer: coarse) { .surf-hud:is(.is-over, .is-rival) .ride-tip { top: auto; bottom: 146px; left: auto; right: 12px; max-width: 220px; } .surf-hud:is(.is-over, .is-rival) :is(.ride-t-hop, .ride-t-brake, .ride-steer i) { opacity: 0; } .surf-hud :is(.ride-t-again, .ride-t-cam) { box-sizing: border-box; min-height: 40px; font-size: 14px; line-height: 1; } }
       /* (on a phone the cards are over the corner that has the mark, and the shout) */
       @media (max-width: 760px), (max-height: 480px) { .surf-hud.is-over.is-judged :is(.ride-top, .ride-flash) { display: none; } .surf-judges { gap: 4px; margin-bottom: 4px; } .surf-judges b { padding: 5px 0 4px; font-size: 17px; } }
-      @media (max-width: 760px), (max-height: 480px) { .surf-heat { gap: 12px; padding: 8px 12px; } .surf-mark b { font-size: 48px; } .surf-mark { min-width: 84px; } .surf-rows { min-width: 230px; font-size: 13px; } .surf-hud .ride-time { font-size: 40px; } .surf-hud .ride-top { min-width: 0; } }
+      @media (max-width: 760px), (max-height: 480px) { .surf-heat { gap: 12px; padding: 8px 12px; } .surf-mark b { font-size: 48px; } .surf-mark { min-width: 84px; } .surf-rows { min-width: 240px; font-size: 13px; } .surf-heat .surf-rows > div { grid-template-columns: 14px minmax(48px, 1fr) repeat(3, 30px) 40px; padding: 0 6px; } .surf-heat .surf-rows em { font-size: 16px; line-height: inherit; } .surf-hud .ride-time { font-size: 40px; } .surf-hud .ride-top { min-width: 0; } }
       @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .is-bike .ride-tip { bottom: auto; top: 84px; left: calc(50% + 26px); max-width: min(430px, 46vw); font-size: 14px; } .ride-tip { bottom: auto; top: 88px; } .ride-strip span { display: none; } }
       /* the bike's: Restart, Camera and the shell's own Pause in a row at the
          top right, and on a phone held upright nothing over anything else */

@@ -56,7 +56,9 @@ import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
 } from './keep.js';
 import { Heard, Teller } from './tell.js';
-import { Driver, DRIVERS, habitOf } from './driver.js';
+import {
+  Driver, DRIVERS, habitOf, nothingKnown, rememberedBy,
+} from './driver.js';
 import { racePath, speedsFor } from './line.js';
 import { ADVICE, Coach } from './coach.js';
 import {
@@ -1194,11 +1196,16 @@ export class GtGame {
     this.inRoom = Boolean(room);
     this.table = false;
     this.newBest = false;
+    /* what the rivals have learnt of whoever drives, on this road */
+    if (!this.known || this.known.id !== this.R.id) {
+      this.known = { id: this.R.id, by: nothingKnown() };
+    }
     this.race = new Race({
       laps: this.laps,
       level: this.level,
       practice,
       wear: p.help === MANUAL,
+      known: room || practice ? null : this.known.by,
       seed: cup ? seed + (cup.at + 1) * 1009 : seed,
       bots: field.length,
       field: field.map((k, i) => ({ car: this.cars.entries[k].car, k, ...(room ? room.bots[i] : null) })),
@@ -1239,6 +1246,7 @@ export class GtGame {
     this.heatSaid = 0;
     this.wornSaid = false;
     this.habits = new Set();
+    this.recalls = new Set();
     this.habitAt = 0;
     this.trendAt = -1;
     this.trend = null;
@@ -3882,6 +3890,13 @@ export class GtGame {
     /* for five seconds together */
     this.after = a && this.after && this.after.q === a ? this.after : { q: a, t: now };
     this.before = b && this.before && this.before.q === b ? this.before : { q: b, t: now };
+    /* one that knows where you went by it last time, as it shuts that door */
+    const learnt = a && this.hud.note.hidden && !this.recalls.has(a.name) ? rememberedBy(a) : '';
+    if (learnt) {
+      this.recalls.add(a.name);
+      this.hud.tell(learnt, 2600);
+      return;
+    }
     if (now < (this.habitAt || 0) || !this.hud.note.hidden || this.hud.cornerMs > 0 || c.speed < 35) {
       return;
     }

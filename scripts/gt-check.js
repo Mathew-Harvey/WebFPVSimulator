@@ -55,7 +55,7 @@ import { CUP_RACES, FLOOR, POINTS, TARGETS, cupRun, cupTable, newCup, ordinal, r
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
 import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
-import { Driver, DRIVERS, habitOf, laned } from '../src/game/gt/driver.js';
+import { Driver, DRIVERS, bendOf, habitOf, laned, nothingKnown, rememberedBy } from '../src/game/gt/driver.js';
 import { Hands, padFeel } from '../src/game/gt/hands.js';
 import { BIAS_MOST, SET, setCar,
   AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
@@ -941,6 +941,52 @@ async function pad() {
   const wide = most({ steer: 0 }, 0, 0.2, 0.6, 40);
   const easy = most({ abs: 1, steer: 0 }, 0.2, 0, 0, 55);
   check('a locked wheel is in the left trigger, a spinning one in the right, and a front that is going in the light side', stop.left > 0.5 && stop.right === 0 && go.right > 0.3 && go.left === 0 && wide.weak > 0.3 && easy.left + easy.weak + easy.strong === 0, JSON.stringify([stop, go, wide, easy].map((o) => Object.values(o).map((x) => +x.toFixed(2)))));
+}
+
+/* The rivals and the one person in the race: whoever is gone by wants the place
+ * back, and where they have been gone by twice is known to all of them. */
+async function learnt() {
+  const slow = laned().slow;
+  const run = (seed, known, secs) => {
+    const race = new Race({
+      laps: 9, level: 6, bots: 7, seed, goIn: 0.3, player: { car: 'shiden', slot: 6 }, known,
+    });
+    const p = race.player;
+    const d = new Driver(p.spec, { ...DRIVERS[1], name: 'x', hold: 0 }, 1, seed, 1);
+    d.put(p.s, p.d, p.speed);
+    p.model = d.car;
+    p.bot = d;
+    const got = { stirred: 0, keep: 0, doors: 0, said: '' };
+    const knew = new Map();
+    while (race.clock < secs) {
+      race.step(1 / 60);
+      race.events.length = 0;
+      const after = race.order[race.order.indexOf(p) + 1];
+      if (after && after.stirred > race.clock) {
+        got.stirred += 1;
+        got.keep = Math.max(got.keep, after.bot.keep);
+      }
+      for (const c of race.cars) {
+        if (c !== p && c.bot.knew > 0 && knew.get(c) !== c.bot.knew) {
+          knew.set(c, c.bot.knew);
+          got.doors += 1;
+          got.said = rememberedBy(c);
+        }
+      }
+    }
+    return { ...got, race };
+  };
+  const a = [1, 2, 3].map((k) => run(k, undefined, 100));
+  check('whoever the player goes by has their best minutes to come back with', a.some((q) => q.stirred > 60 && q.keep > 0.9), a.map((q) => `${q.stirred} ${q.keep.toFixed(2)}`).join(', '));
+  const stung = a.flatMap((q) => [...q.race.known.stung.keys()]);
+  check('and the bends it is done at are noted', stung.length > 0 && stung.every((s0) => slow.some((c) => c.s0 === s0)), `${stung.length} of ${slow.length * 3}`);
+  check('a pass is for the bend it was made into, or for none', bendOf(slow[0].s0 - 60) === slow[0] && bendOf(slow[0].s0 + 1) === slow[0]);
+  const all = nothingKnown();
+  slow.forEach((c) => all.stung.set(c.s0, 2));
+  const b = [1, 2, 3].map((k) => run(k, all, 100));
+  const doors = b.reduce((n, q) => n + q.doors, 0);
+  check('and once it has been done twice the next one shuts that door', doors > 0 && a[0].doors <= b[0].doors && b.some((q) => /knows your move here/.test(q.said)), `${doors} times in three races`);
+  check('what is known goes on into the next race', b[0].race.known === all && new Race({ laps: 3, bots: 2, seed: 1, known: all }).cars[0].bot.known === all);
 }
 
 async function plans() {
@@ -2771,7 +2817,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

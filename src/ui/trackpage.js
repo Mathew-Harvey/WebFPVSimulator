@@ -870,7 +870,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     };
     board.addEventListener('click', () => {
       const l = listsOf(game).find((q) => q.track === now().id);
-      import('./listpage.js').then((m) => m.openLists({ list: l ? l.id : '' })).then((seen) => seeTimes(l, seen)).catch((e) => console.warn('lists: the page did not load', e));
+      import('./listpage.js').then((m) => board.isConnected && m.openLists({ list: l ? l.id : '' }).then((seen) => seeTimes(l, seen))).catch((e) => console.warn('lists: the page did not load', e));
     });
     joinBtn.addEventListener('click', joinIt);
     code.addEventListener('input', () => {

@@ -88673,3 +88673,12 @@ other browsers. Latency: none.
 against 175. Nine visits in a row, twice: 173, 175 and level to the end, then 174, 174, 175 and level to the end. Nothing
 piles up, a thing of the menu's world is drawn for the first time a visit or two late. The check goes six times now and
 holds the fourth to the sixth, as far apart as before and as strict. Latency: none.
+
+## 2026-12-25, a Leaderboard asked for on the way out no longer opens over the menu
+
+The random tester, 80 seconds on each track, left Shirakiri with the Leaderboard still loading and found it lying over the
+menu (`is-lists` on the body with no game). The page is a module fetched when it is asked for, and nobody looked whether the
+player was still there when it came. Now each of the places that ask do: the set up page (gamesheet.js), the track page
+(trackpage.js), the results and the flag (rides.js). New scene `minigames-check --only=listlate` presses Leaderboard and
+Leave in one breath on both pages, and `check:lists` does it on the results: 4 and 1 failed before, none now.
+Latency: none, a page's own buttons.

@@ -371,8 +371,9 @@ function css() {
 const ROWS = 5;
 
 /* The Leaderboard page, loaded when it is asked for: its own module, so a run
- * nobody looks a list up after never fetches it. */
-const openLists = (list, way) => import('../ui/listpage.js').then((m) => m.openLists({ list, way }));
+ * nobody looks a list up after never fetches it. Whoever has left by the time
+ * it is here is not shown it over the menu. */
+const openLists = (list, way, gone) => import('../ui/listpage.js').then((m) => !gone() && m.openLists({ list, way }));
 
 /*
  * The board in the results: `host` is the panel's empty slot, `splits` the
@@ -462,7 +463,7 @@ export function mountRideBoard({
       tabs.append(b);
     }
     if (open && listById(course)) {
-      tabs.append(button('ride-b-all', 'Leaderboard', () => open(course, mode)));
+      tabs.append(button('ride-b-all', 'Leaderboard', () => open(course, mode, gone)));
     }
   };
   const paintRows = () => {
@@ -582,6 +583,9 @@ export function mountRideBoard({
   async function pickFlag() {
     const was = readFlag();
     const m = await import('../ui/listpage.js');
+    if (gone()) {
+      return;
+    }
     const next = await m.pickFlag(was);
     if (next === null || next === was || gone()) {
       return;

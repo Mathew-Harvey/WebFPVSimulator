@@ -21,6 +21,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { tr } from '../../i18n/i18n.js';
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { warmPrograms } from '../../render/warm.js';
@@ -64,14 +65,23 @@ function documentOf(name, start) {
 /* Who the map data is from, in the corner for as long as it is flown. */
 function creditLine() {
   if (typeof document === 'undefined') {
-    return () => {};
+    return { remove() {} };
   }
   const p = document.createElement('p');
   p.id = 'earthCredit';
   p.textContent = CREDIT;
   p.style.cssText = 'position:fixed;right:10px;bottom:6px;margin:0;z-index:3;font:600 10.5px/1.2 system-ui,sans-serif;color:#f3ead4;text-shadow:0 0 3px #141226,0 0 3px #141226;pointer-events:none';
   document.body.append(p);
-  return () => p.remove();
+  return p;
+}
+
+/* The start of a place would not come. Another map's title page says
+ * nothing about it, so the pilot goes back to the globe, where the place is
+ * still pinned and one press tries it again. */
+function backToGlobe(asked) {
+  const q = new URLSearchParams({ at: `${asked.lat},${asked.lon}`, place: asked.name, lost: '1' });
+  window.location.replace(`./world.html?${q}`);
+  return new Promise(() => {});
 }
 
 /*
@@ -153,6 +163,10 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
     began = await stream.start;
   } catch (e) {
     stream.dispose();
+    if (typeof window !== 'undefined') {
+      console.warn('earth: the place did not load', e);
+      return backToGlobe(asked);
+    }
     throw e;
   }
   const { spawn } = began;
@@ -226,10 +240,14 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
   };
   const stats = map.stats;
   map.stats = () => ({ ...(stats ? stats() : {}), palette, ground: (x, z) => stream.floor(x, z) });
-  const uncredit = creditLine();
+  const credit = creditLine();
+  /* flying out of what has come, the land ahead is only late, so say so */
+  stream.onLate = (late) => {
+    credit.textContent = late ? `${tr('The map is slow to arrive. It fills in as it comes.')} ${CREDIT}` : CREDIT;
+  };
   const drop = map.dispose;
   map.dispose = (...a) => {
-    uncredit();
+    credit.remove();
     stream.dispose();
     far.dispose();
     drop.apply(map, a);

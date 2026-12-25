@@ -28,7 +28,7 @@
 
 import { readTile } from './live.js';
 import { World, BLOCK, LEAF } from './world.js';
-import { CELL, Relief, fan } from './land.js';
+import { CELL, Relief, fan, fetched } from './land.js';
 import { make } from './make.js';
 import { landOf } from './climate.js';
 
@@ -45,18 +45,10 @@ let gfx = 'high';
 const asking = new Map();
 let made = 0;
 
-const fetched = async (url) => {
-  const r = await fetch(url);
-  if (!r.ok && r.status !== 404) {
-    throw new Error(`the map service answered ${r.status}`);
-  }
-  return r.ok ? r : null;
-};
-
 const tile = async (i, j) => {
   const n = world.n;
-  const r = await fetched(shape.replace('{z}', 14).replace('{x}', ((i % n) + n) % n).replace('{y}', j));
-  return r ? readTile(new Uint8Array(await r.arrayBuffer()), LAYERS) : {};
+  const file = await fetched(shape.replace('{z}', 14).replace('{x}', ((i % n) + n) % n).replace('{y}', j));
+  return file ? readTile(new Uint8Array(file), LAYERS) : {};
 };
 
 /* Every tile and height a box of the plan needs, or it throws. */
@@ -90,8 +82,7 @@ async function start({ lat, lon, gfx: g }) {
   near = new Relief(lat, lon, 12);
   far = new Relief(lat, lon, 9);
   world.tall = (e, n) => near.at(e, n);
-  const r = await fetched(SOURCE);
-  [shape] = (await r.json()).tiles;
+  [shape] = JSON.parse(new TextDecoder().decode(await fetched(SOURCE))).tiles;
   const first = await Promise.all(world.tilesOf([-480, -480, 480, 480]).map(async ([i, j]) => [i, j, await tile(i, j)]));
   world.face(world.grainOf(first));
   first.forEach((t) => world.give(...t));
@@ -113,7 +104,10 @@ self.onmessage = async ({ data }) => {
   if (data.fan) {
     const [x, y, steps, rings] = data.fan;
     const [e, n] = world.east(x, y);
-    await far.need([e - 41000, n - 41000, e + 41000, n + 41000]);
+    /* a hill missing from the horizon is a small thing: it is there the next
+     * time the horizon is drawn */
+    const box = [e - 41000, n - 41000, e + 41000, n + 41000];
+    await far.need(box).catch(() => far.need(box)).catch(() => {});
     const at = world.where(x, y);
     const f = fan(world, (a, b) => far.at(a, b), x, y, steps, rings);
     self.postMessage({ fan: { x, y, ...f, snow: world.snow(x, y), far: landOf(at).far } }, [f.pos.buffer, f.nor.buffer]);

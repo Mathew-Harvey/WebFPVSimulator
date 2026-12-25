@@ -156,6 +156,7 @@ export class Stream {
       const q = this.nodes.get(keyOf(...data.made.at));
       this.asked -= 1;
       this.stats.made += 1;
+      this.tell(false);
       this.stats.workerMs.push(data.made.ms);
       if (q) {
         q.data = data.made;
@@ -164,6 +165,7 @@ export class Stream {
     } else if (data.missed) {
       this.asked -= 1;
       this.stats.missed += 1;
+      this.tell(true);
       const q = this.nodes.get(keyOf(...data.missed));
       if (q) {
         /* asked again in a while, and a little later each time */
@@ -178,6 +180,15 @@ export class Stream {
     this.news = true;
     if (this.heard) {
       this.heard();
+    }
+  }
+
+  tell(late) {
+    if (late !== Boolean(this.late)) {
+      this.late = late;
+      if (this.onLate) {
+        this.onLate(late);
+      }
     }
   }
 

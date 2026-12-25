@@ -673,17 +673,41 @@ export function mountains({ near, far }, turn, sea, steps, rings) {
 /* Where the snow lies all year, in metres over the sea. */
 export const snowLine = (lat) => Math.max(300, 5300 - 55 * Math.abs(lat));
 
+/*
+ * One file from a map service: null where there is none, and it throws when
+ * it will not come. A busy service or a dropped line is asked twice more, a
+ * little later each time, and a line that hangs is let go: a request with no
+ * end held its square, and every square that shares its tile, for ever.
+ */
+const PATIENCE = 12000;
+export async function fetched(url, waits = [500, 1800]) {
+  for (let i = 0; ; i += 1) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(PATIENCE) });
+      if (r.status === 404 || r.status === 204) {
+        return null;
+      }
+      if (!r.ok) {
+        throw new Error(`the map service answered ${r.status}`);
+      }
+      return await r.arrayBuffer();
+    } catch (e) {
+      if (i >= waits.length) {
+        throw e;
+      }
+    }
+    await new Promise((on) => setTimeout(on, waits[i]));
+  }
+}
+
 /* One tile's heights, 512 to a side, or null where there are none. */
 export async function heightsOf(z, x, y) {
   const n = 2 ** z;
-  const r = await fetch(`${TILES}/${z}/${((x % n) + n) % n}/${y}.webp`);
-  if (r.status === 404 || r.status === 204) {
+  const file = await fetched(`${TILES}/${z}/${((x % n) + n) % n}/${y}.webp`);
+  if (!file) {
     return null;
   }
-  if (!r.ok) {
-    throw new Error(`the height service answered ${r.status}`);
-  }
-  const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const im = await createImageBitmap(new Blob([file]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const c = new OffscreenCanvas(im.width, im.height);
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(im, 0, 0);
@@ -698,7 +722,9 @@ export async function heightsOf(z, x, y) {
 /*
  * The Earth's heights round a point, at one zoom, fetched as they are
  * needed: need(boxes) first, then at(east, north) in metres over the sea.
- * What cannot be had is nought, and is asked for again another time.
+ * Where the service has none it is nought. What did not come throws, and is
+ * asked for again another time: it was once nought as well, and a square
+ * made in that moment stood at sea level in the middle of the hills.
  */
 export class Relief {
   constructor(lat, lon, z, fetcher = heightsOf) {
@@ -721,8 +747,9 @@ export class Relief {
         if (!this.got.has(key)) {
           this.got.set(key, this.fetcher(this.z, x, y).then((t) => {
             this.got.set(key, t);
-          }, () => {
+          }, (e) => {
             this.got.delete(key);
+            throw e;
           }));
         }
         if (this.got.get(key) instanceof Promise) {

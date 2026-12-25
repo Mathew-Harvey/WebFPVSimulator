@@ -2863,6 +2863,11 @@
       .gate-page-cover .gate-card-world .gate-card-kicker { left: auto; right: calc(var(--gc-bleed) + 14px); top: auto; bottom: 12px; }
       .gate-page-cover .gate-card-world .gate-card-nm { right: 38%; }
       .gp-world-quad { right: 3%; top: 4%; width: 20%; max-width: 230px; }
+      /* on a short window the strip has room for its name and no line */
+      @media (max-height: 640px) {
+        .gate-page-cover .gate-card-world .gate-card-blurb { display: none; }
+        .gate-page-cover .gate-grid { grid-template-rows: minmax(0, 1fr) minmax(0, 0.36fr); }
+      }
       /* Mini games and the Builder on the cover are plain third and fourth
          columns: the solo page's named areas mean nothing on this grid, and
          a name the grid does not have puts the card in an implicit track

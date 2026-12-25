@@ -26,14 +26,17 @@
 import { Globe } from './globe.js';
 import { homesOf, ISLAND } from './homes.js';
 import { CLUBS, ISLES, coastOf, pilotHomes } from './pilots.js';
+import { FAMOUS } from './famous.js';
 import { boardOrigin } from '../share/board.js';
 import { MAPS } from '../maps/registry.js';
 import { paintTitle, letterCanvas } from '../ui/lettering.js';
+import { initLanguage, tr, watchPage } from '../i18n/i18n.js';
 
 const $ = (q, from = document) => from.querySelector(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function letter(el, text, px, fill, maxW) {
+function letter(el, words, px, fill, maxW) {
+  const text = tr(words);
   const c = letterCanvas();
   paintTitle(c, [{ text, fill }], px, { maxW });
   el.setAttribute('aria-label', text);
@@ -41,6 +44,9 @@ function letter(el, text, px, fill, maxW) {
 }
 
 async function start() {
+  /* the Steam edition's language; nothing in a browser (src/i18n/i18n.js) */
+  await initLanguage();
+  watchPage(document.body);
   const res = await fetch(new URL('./land.json', import.meta.url));
   const data = await res.json();
   /* Pilot Island, drawn on: three lumps and a bay. */
@@ -352,12 +358,31 @@ async function start() {
     found.replaceChildren();
     pick(p);
   }));
+  /* Places worth a first flight: all of them before a word is typed, and by
+   * name as it is. They ask nobody anything. */
+  const famous = () => {
+    const q = ask.value.trim().toLowerCase();
+    return FAMOUS.filter(([name, where]) => [name, where, tr(name), tr(where)].join(' ').toLowerCase().includes(q)).slice(0, q ? 5 : 99)
+      .map(([name, where, lat, lon]) => row(tr(name), tr(where), () => {
+        found.replaceChildren();
+        stick({ lat, lon, name: tr(name), where: tr(where) });
+      }));
+  };
+  const offer = () => found.replaceChildren(...rowsOf(ours()), ...famous());
   ask.addEventListener('input', () => {
-    found.replaceChildren(...rowsOf(ours()));
+    offer();
     if (!asked && ask.value.trim().length > 2) {
-      askPilots().then(() => ask.value && !diving && !chosen && found.replaceChildren(...rowsOf(ours())));
+      askPilots().then(() => ask.value && !diving && !chosen && offer());
     }
   });
+  ask.addEventListener('focus', () => ask.value || offer());
+  ask.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      found.replaceChildren();
+      ask.blur();
+    }
+  });
+  sky.addEventListener('pointerdown', () => ask.value || found.replaceChildren());
   let asking = 0;
   $('.find').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -366,7 +391,7 @@ async function start() {
       return;
     }
     asking = Date.now();
-    const mine = rowsOf(ours());
+    const mine = [...rowsOf(ours()), ...famous()];
     found.replaceChildren(...mine, say('Looking...'));
     try {
       const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`);
@@ -432,6 +457,13 @@ async function start() {
   setInterval(() => globe.light(), 60000);
   /* the first look: the side of the world the pilot is on */
   globe.go(18, -new Date().getTimezoneOffset() / 4, globe.w < 760 ? 5 : 3.5);
+  /* sent back by a place that did not load (backToGlobe, the live places) */
+  const back = new URLSearchParams(window.location.search);
+  const [lat, lon] = (back.get('at') || '').split(',').map(Number);
+  if (back.get('lost') && Math.abs(lat) <= 84 && Math.abs(lon) <= 180) {
+    window.history.replaceState(null, '', './world.html');
+    stick({ lat, lon, name: (back.get('place') || 'Somewhere on Earth').slice(0, 60), where: 'Somewhere on Earth', note: 'This place did not load. Check your connection, or give it a minute, then press Fly here again.' });
+  }
   window.__world = { globe, pins, askPilots, pick, dive, stick };
 }
 

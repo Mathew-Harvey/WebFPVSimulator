@@ -100,6 +100,9 @@ export function clipTo(ring, b) {
 const DEEP = [[36, 48.5, 46, 55], [29.5, 33.5, 35, 36], [35.5, 37, -117.5, -116], [32.5, 34, -116.6, -115], [42, 43.5, 88, 91], [11, 15, 39.8, 42.5], [28, 31, 25, 30], [-29.7, -27, 136, 138.5], [-50, -48.5, -69, -67.5]];
 export const isDeep = ([lat, lon]) => DEEP.some(([a, b, c, d]) => lat > a && lat < b && lon > c && lon < d);
 
+/* A tile in this many, a side, to tell the town in it from the country. */
+const TOWNS = 16;
+const TOWN = 0.1;
 /* The trees of a tile are kept in squares of this many metres. */
 const CROWNS = 40;
 /* Where a tree may stand that the picture has on a road or a roof. */
@@ -839,7 +842,46 @@ export class World {
     });
   }
 
-  farmed(T) {
+  /* How much of the ground is roof, for some 400 m round every piece of a
+   * tile: a tenth of it is a town, with its squares and its avenues in it. */
+  towns(T) {
+    if (!T.towns) {
+      const roofs = new Float32Array(TOWNS * TOWNS);
+      const cell = this.m / TOWNS;
+      for (const b of T.buildings) {
+        const [e, n] = this.east((b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2);
+        const [u, v] = [Math.floor((e / this.m + this.X - T.i) * TOWNS), Math.floor((this.Y - T.j - n / this.m) * TOWNS)];
+        if (u >= 0 && v >= 0 && u < TOWNS && v < TOWNS && !b.low) {
+          roofs[v * TOWNS + u] += b.area / (cell * cell);
+        }
+      }
+      /* a great square has nothing round it for further than that, so a tile
+       * a fifth of which is roof is city to its edges */
+      const whole = roofs.reduce((t, v) => t + v, 0) / roofs.length / 2;
+      T.towns = roofs.map((_, k) => {
+        const [u, v] = [k % TOWNS, Math.floor(k / TOWNS)];
+        let [sum, n] = [0, 0];
+        for (let y = Math.max(0, v - 2); y <= Math.min(TOWNS - 1, v + 2); y += 1) {
+          for (let x = Math.max(0, u - 2); x <= Math.min(TOWNS - 1, u + 2); x += 1) {
+            sum += roofs[y * TOWNS + x];
+            n += 1;
+          }
+        }
+        return Math.max(whole, sum / n);
+      });
+    }
+    return T.towns;
+  }
+
+  /* Is a point of the plan in a town? */
+  urban(x, y) {
+    const [e, n] = this.east(x, y);
+    const [u, v] = [e / this.m + this.X, this.Y - n / this.m];
+    const T = this.tiles.get(`${Math.floor(u)},${Math.floor(v)}`);
+    return Boolean(T) && this.towns(T)[Math.floor((v - Math.floor(v)) * TOWNS) * TOWNS + Math.floor((u - Math.floor(u)) * TOWNS)] > TOWN;
+  }
+
+  farmed(T, seen) {
     const land = T.land;
     T.land = null;
     const mid = this.flat(T.i, T.j, [[0.5, 0.5]]).map((p) => this.site(...p))[0];
@@ -857,11 +899,22 @@ export class World {
       return [(e / this.m + this.X - T.i) * ACRE, (this.Y - T.j - n / this.m) * ACRE];
     };
     const mark = (f) => fill(out, f.rings.map((r) => r.map(at)));
-    [T.water, T.lived, T.works, T.aprons, T.green.filter((f) => f.kind !== 'farm')].flat().forEach(mark);
+    [T.water, T.lived, T.works, T.aprons, T.squares, T.green.filter((f) => f.kind !== 'farm')].flat().forEach(mark);
     for (const b of T.buildings) {
       const [x0, y0, x1, y1] = grown(b.box, 18);
       mark({ rings: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]] });
     }
+    /* nobody ploughs a city, and from the air its paving is the colour of
+     * wheat: in one only what is mapped as a farm is a field */
+    const towns = this.towns(T);
+    const kept = new Uint8Array(ACRE * ACRE);
+    T.green.filter((f) => f.kind === 'farm').forEach((f) => fill(kept, f.rings.map((r) => r.map(at))));
+    for (let k = 0; k < out.length; k += 1) {
+      if (towns[Math.floor((Math.floor(k / ACRE) / ACRE) * TOWNS) * TOWNS + Math.floor(((k % ACRE) / ACRE) * TOWNS)] > TOWN && !kept[k]) {
+        out[k] = 1;
+      }
+    }
+    seen?.(out);
     return fieldsOf(cropsOf(land, out, climate)).reverse().map((f) => {
       const rings = f.rings.map((r) => this.flat(T.i, T.j, r.map(([x, y]) => [x / ACRE, y / ACRE])).map((p) => this.site(...p)));
       return { crop: f.crop, rings: rings.map((r, k) => ((area2(r) > 0) === !k ? r : r.reverse())), box: boxOf(rings[0]) };
@@ -1163,7 +1216,8 @@ export class World {
     }
     /* of what is neither roof nor road, how much is green */
     const share = lush / Math.max(0.25, 0.8 - b.built);
-    return b.built > 0.06 && share < (b.built > 0.24 ? 0.22 : 0.08) ? 'paved' : b.built > 0.03 && share > 0.2 ? 'green' : '';
+    /* and an avenue or a square of a city, with no house on it, is paved too */
+    return (b.built > 0.06 || (share < 0.08 && this.urban(x, y))) && share < (b.built > 0.24 ? 0.22 : 0.08) ? 'paved' : b.built > 0.03 && share > 0.2 ? 'green' : '';
   }
 
   /* What is asked of a box before anything is put down in it by hand. */

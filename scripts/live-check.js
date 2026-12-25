@@ -891,6 +891,28 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(glass(med) < glass(ny) * 0.6 && med.filter((R) => ['ewRed', 'ewClay', 'ewBrown'].includes(R.wall)).length > 100, 'and Medellin is built of brick');
 }
 
+/* THE SAME PALE GROUND is wheat in the country and paving in a city. */
+{
+  const count = (roof, green = []) => {
+    const w = new World(48, 2);
+    const land = new Uint8Array(ACRE * ACRE * 3).fill(0);
+    for (let k = 0; k < ACRE * ACRE; k += 1) {
+      land.set([82, 4, 30], k * 3);
+    }
+    const [i, j] = w.tileAt(0, 0);
+    const buildings = [];
+    for (let k = 0; k < 400; k += 1) {
+      const [x, y] = w.site(...w.flat(i, j, [[((k % 20) + 0.5) / 20, (Math.floor(k / 20) + 0.5) / 20]])[0]);
+      buildings.push({ box: [x - 5, y - 5, x + 5, y + 5], area: roof, low: 0 });
+    }
+    let kept = 0;
+    const T = { i, j, land, green, buildings, water: [], lived: [], works: [], aprons: [], squares: [], ways: [{ box: [0, 0, 2000, 2000] }] };
+    w.farmed(T, (out) => { kept = out.filter((v) => !v).length / out.length; });
+    return kept;
+  };
+  say(count(60) > 0.6 && count(6000) === 0, 'the same pale ground is wheat in the country and paving in a city');
+}
+
 /* HOW HIGH A CITY STANDS where nobody has written it down. */
 {
   const [x, y] = sampleOf(6.2476, -75.5658);

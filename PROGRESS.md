@@ -80440,3 +80440,12 @@ rainforest, the primids the red sea , hawaii".
   near the tower was blank. They are one window now, crossed by its floors like the rest, for a third fewer triangles.
 - live-check has a line that no bay of a tower has one window over another. Seen in Perth, New York and Sydney on High.
 - check:live, check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:15 AM (Perth): no hay on Tiananmen Square
+
+- From the air a city's paving is the colour of wheat, and Tiananmen had a stubble field with bales on it. `towns` (world.js) is
+  how much of the ground is roof for 400 m round each piece of a tile: over a tenth, or in a tile a fifth of which is roof, only
+  what is mapped as a farm is a field, and bare ground with no green in it is paved. A village keeps its fields.
+- Went wrong twice first: a window of 150 m, then of 250 m, left half the square a field, since the square is wider than either.
+- Seen after: Beijing paved, Devon and a Punjab village as they were, Riyadh and Madrid right.
+- check:live (one new line), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

@@ -2546,6 +2546,7 @@ export default {
 "ydv70o": "{0} Kurven, {1} km",
 "1lwsf8t": "{0} zieht an dir vorbei",
 "ad9y3n": "Beste Runde {0}, {1}",
+"1km6oyg": "Du gewinnst den Cup!",
 "11jt66w": "Bester Heat {0}, {1}",
 "ugj46s": "Beste Abfahrt {0}, {1}",
 "1dymmw4": "{0} Runden, {1} km",

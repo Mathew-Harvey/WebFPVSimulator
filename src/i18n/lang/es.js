@@ -2546,6 +2546,7 @@ export default {
 "ydv70o": "{0} curvas, {1} km",
 "1lwsf8t": "{0} te adelanta",
 "ad9y3n": "Mejor vuelta {0}, {1}",
+"1km6oyg": "¡Has ganado la copa!",
 "11jt66w": "Mejor manga {0}, {1}",
 "ugj46s": "Mejor bajada {0}, {1}",
 "1dymmw4": "{0} vueltas, {1} km",

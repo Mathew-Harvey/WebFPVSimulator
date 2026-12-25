@@ -2546,6 +2546,7 @@ export default {
 "ydv70o": "{0} virages, {1} km",
 "1lwsf8t": "{0} te dépasse",
 "ad9y3n": "Meilleur tour {0}, {1}",
+"1km6oyg": "Tu remportes la coupe !",
 "11jt66w": "Meilleure manche {0}, {1}",
 "ugj46s": "Meilleure descente {0}, {1}",
 "1dymmw4": "{0} tours, {1} km",

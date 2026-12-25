@@ -2546,6 +2546,7 @@ export default {
 "ydv70o": "{0} curvas, {1} km",
 "1lwsf8t": "{0} passou você",
 "ad9y3n": "Melhor volta {0}, {1}",
+"1km6oyg": "Você venceu a copa!",
 "11jt66w": "Melhor bateria {0}, {1}",
 "ugj46s": "Melhor descida {0}, {1}",
 "1dymmw4": "{0} voltas, {1} km",

@@ -75,6 +75,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-map circle { stroke: var(--k); stroke-width: 2.5; }
 .gt-call { position: absolute; left: 0; right: 0; top: 23%; text-align: center; font: 900 italic clamp(34px, 6vw, 84px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--k); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--k); transform: rotate(-3deg) scale(.7); opacity: 0; }
 .gt-call.on { opacity: 1; transform: rotate(-3deg); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
+@media (min-height: 481px) { .gt-call { top: max(23%, 184px); } }
 .gt-call.is-bad { color: #ff7a62; } .gt-call.is-good { color: var(--mint); }
 /* THE FLAG: a band of ink across the road behind the word, chequered along
  * both edges, in from the left; and for the first three, paper in the air.
@@ -122,6 +123,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-time b { display: block; font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gt-time.is-void b { color: #d9302c; }
 .gt-time span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.gt-time .gt-goal:not(:empty)::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .4em; border: 2px solid var(--k); border-radius: 50%; background: var(--medal, transparent); }
 .gt-tower { position: absolute; left: 24px; top: 170px; width: 216px; background: var(--k); border: 3px solid var(--k); box-shadow: 4px 4px 0 #17131f66; }
 .gt-delta { position: absolute; left: 50%; top: 24px; transform: translateX(-50%) rotate(-2deg); padding: 7px 14px; font: 900 italic 24px/1 var(--ui-font); color: var(--k); background: var(--mint); border: 4px solid var(--k); font-variant-numeric: tabular-nums; }
 .gt-delta.is-slow { background: #ff8d78; }
@@ -338,9 +340,10 @@ export class Hud {
     this.timeN = el('b');
     this.posOf = el('span');
     this.timeB = el('span');
+    this.timeC = el('span', 'gt-goal');
     this.delta = el('div', 'gt-delta');
     this.delta.hidden = true;
-    this.time.append(this.timeN, this.posOf, this.timeB);
+    this.time.append(this.timeN, this.posOf, this.timeB, this.timeC);
     this.slip.append(this.pos, this.time);
     this.corner = el('div', 'gt-where');
     this.cornerMs = 0;
@@ -399,6 +402,15 @@ export class Hud {
     if (this.last[key] !== text) {
       this.last[key] = text;
       write(node, text);
+    }
+  }
+
+  /* the time a lap is for, with its medal beside it: { name, colour, t } */
+  goal(q) {
+    if (this.last.goal !== q) {
+      this.last.goal = q;
+      write(this.timeC, q ? `${q.name}: ${fmt(q.t, 1)}` : '');
+      this.timeC.style.setProperty('--medal', q ? q.colour : 'transparent');
     }
   }
 

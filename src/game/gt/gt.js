@@ -1918,6 +1918,19 @@ export class GtGame {
     return this.coach.say(next ? next.t : ideal, this.prefs.help === 0, lap);
   }
 
+  /* A lap on one's own is for the next medal up: it, or nothing in a race and
+   * with all three. */
+  goal() {
+    const t = this.best ? this.best.t : 1e9;
+    if (this.goalFor !== t || this.goalIn !== this.race) {
+      this.goalFor = t;
+      this.goalIn = this.race;
+      const ideal = this.race.practice && !this.here ? idealOf(this.prefs.car) : 0;
+      this.goalIs = ideal ? targetsFor(ideal)[reached(t, ideal)] || null : null;
+    }
+    return this.goalIs;
+  }
+
   handOver(c) {
     const who = { ...DRIVERS[0], name: c.name };
     const D = new Driver(c.spec, who, 0.72, 5);
@@ -3569,6 +3582,7 @@ export class GtGame {
     H.put('t', H.timeN, c.done ? fmt(c.time + c.penalty, 1) : fmt(t, 1));
     H.flag('void', H.time, 'is-void', !c.lapOk && !c.done && c.lap > 0 && R.practice);
     H.put('tb', H.timeB, this.best ? `Best ${fmt(this.best.t)}` : '');
+    H.goal(this.goal());
     H.hurry((m.speed - 52) / 26);
     if (now - (this.slowAt || 0) < 100) {
       return;
@@ -3598,7 +3612,7 @@ export class GtGame {
         let g = q.s - c.s;
         g -= Math.round(g / L) * L;
         const d = q.d - c.d;
-        if (g < seen && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 0.8 && c.speed > 4) {
+        if (g < seen && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
           l = l || d < 0;
           r = r || d > 0;
         }

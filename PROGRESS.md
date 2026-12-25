@@ -86909,3 +86909,11 @@ it now sit over the other five, as GT and drift do. Held by a second line in the
 
 Checks: minigames-check --only=ride all passed on the second run (the first had one unrelated wait, "W rolls it over the
 start", time out under load). Latency: none.
+
+## 2026-12-25, the surf's results on a phone held sideways
+
+"Surf again" was 86 px wide in Russian there and broke over two lines, beside the other six in one line. It is sized by
+its word now, the five behind it get the rest in a smaller face, and everything is one line. Held by the surf check in
+Russian words, which fails on the old style (86 px).
+
+Checks: minigames-check --only=surf all passed. Latency: none.

@@ -87349,3 +87349,10 @@ was the page it was typed on (Escape was). The card offers Back to that page now
 tracks scene checks the card and both ways off it.
 
 Checks: minigames-check --only=tracks all passed. Latency: none.
+
+The room switches' knob said ON and OFF in every language, because it is CSS text the catalogue cannot reach: a rule per
+language now. Seen in Russian at 844x390.
+
+Room titles lettered in capitals (RESULTS, PIT, RACE, PILOTS, READY, OVERVIEW, THANKS, BUSY, TOMORROW, the OPEN stamp)
+had no key of their own, so they stayed English beside translated pages. Added in nine languages; every lettered title in
+the game, menus and rooms now has a translation.

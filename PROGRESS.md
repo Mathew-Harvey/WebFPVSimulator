@@ -88501,6 +88501,13 @@ failed four rides that had nothing wrong with them. They were ridden again and p
 Latency: no change. A search of the gaps (seven at the most) on the one step that a wheel comes down, and nothing in
 the frame.
 
+## 2026-12-25, the room check for two riders waits for what it asks after
+
+`together-shots downhill` failed in a crowd twice, on different lines each time (V is the friend's camera; the friend's
+wheels rolling, the friend hears a bike), and passed alone. Each of them read a page once, right after a press or an
+arrival, and a page beside two others here takes seconds over a frame. They wait for the thing now, up to a limit, so one
+that never comes still fails. No game code. Latency: none.
+
 ## 2026-12-25, surf round nineteen: small screens, and a room's awkward moments
 
 Faults only. Found and mended, each with a check that was run on the old tree and fails there:

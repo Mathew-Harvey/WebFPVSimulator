@@ -141,6 +141,23 @@ function heardAt(people) {
   return [...cells.values()].map((c) => ({ x: c.x / c.n, z: c.z / c.n, n: c.n }));
 }
 
+/* And where each of them would hold a camera up: x, y, z of everybody. */
+function seatsOf(people, rows) {
+  const out = [];
+  for (const p of people) {
+    out.push(p.x, p.y + 1.6, p.z);
+  }
+  for (const f of rows) {
+    const z0 = f.z0 ?? f.z;
+    const z1 = f.z1 ?? f.z;
+    const n = Math.round(Math.hypot(f.x1 - f.x0, z1 - z0) / 2);
+    for (let i = 0; i < n; i += 1) {
+      out.push(f.x0 + (i + 0.5) * (f.x1 - f.x0) / n, f.y + 1.6, z0 + (i + 0.5) * (z1 - z0) / n);
+    }
+  }
+  return Float32Array.from(out);
+}
+
 /* The lap walked before anybody drives it, so what a first frame would
  * upload is uploaded under the loading screen: as ../downhill/index.js. */
 const WALK = [0.16, 0.6, 0.35, 0.8, 0.02, 0.48, 0.92];
@@ -734,7 +751,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, seats: seatsOf(people, B.fans), clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   /* and heard by whoever is filming them, while they do */
   map.downhill.past = new (V ? Flypast : Flyby)(map.downhill);

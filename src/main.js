@@ -5557,9 +5557,8 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.onQuickBall = (entry) => {
       loadTogether().then((t) => t && t.quickBall(entry));
     };
-    ui.onJoinCode = (code) => {
-      /* No code: a pad's press on Join, asking for somewhere to type one. */
-      loadTogether().then((t) => t && (code ? t.joinCode(code) : t.fromGate('code')));
+    ui.onJoinCode = (code, from) => {
+      loadTogether().then((t) => t && t.joinCode(code, from));
     };
     ui.onRooms = (way) => {
       loadTogether().then((t) => t && t.openLobby(way));
@@ -13276,7 +13275,7 @@ export async function boot({ loading, bootStart, mapId }) {
       filmRoundHud().openResults();
     }
   };
-  ui.onRide = (what) => {
+  ui.onRide = (what, picked = null) => {
     if (what === 'start') {
       rideStart();
     } else if (what === 'stop') {
@@ -13290,7 +13289,7 @@ export async function boot({ loading, bootStart, mapId }) {
         rideGame.garage();
       }
     } else if (rideGame && what === 'track' && rideGame.changeTrack) {
-      rideGame.changeTrack();
+      rideGame.changeTrack(picked);
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
     } else if (rideGame && what === 'controls' && rideGame.controls) {

@@ -84632,3 +84632,120 @@ all. Looked through at eight places each: the surfer is in the first second of
 every one. `check:steamlock -- --teasers --only=teasers` passed. Files only, so
 nothing for latency. Before and now pictures and two clips of the surf are in
 the project's files and not here.
+
+## 2026-12-24 22:40Z: Change track, then Back, is the pause again (menus)
+
+Seen while taking the night's stills, and asked for by the release thread: from a ride's pause, Change track gave the run up for the set up page before a track had been picked (GT left its race as the row was pressed), so Back landed on set up with nothing to go back to. Ui.changeTrack now opens the list over the pause, as a filming round's table always has: Back is the pause with the run as it was, the track already underfoot drives on, and only another track, or another stretch of the same road, ends the run, on its set up page with that one chosen. Each game's changeTrack() takes the pick. Change track on the results is unchanged.
+
+A GT pause in the first seconds showed the race's title card at full strength over the pause: the card asks to be visible, which a child may do whatever hides its page. `.gt.is-paused .gt-plate.on` hides it.
+
+New scene `minigames-check --only=pausetrack`, all four games: 13 fails before the change, passes after (with a pad's B on GT and the drift stretch added to it). Also pass: ride, ridetrack, overpause, gttrack, menu, tracks, drive, surf, film, gt, lint:preload, lint:i18n; lint:shell the same 7 as before. Not flown, not tried with a real pad. Web only. Held on the branch until Mat has played tonight's version.
+
+Latency: none in flight. A menu path and one style rule.
+
+## 2026-12-25, 01:25Z: the drift rivals read the other car, make mistakes, and are four kinds of driver
+
+The owner, 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports"; 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+WHAT A GOOD PERSON DOES THAT OURS DID NOT. A rival drove the road by its plan and kept a gap. Behind you it hung out as far as it would have alone, went over the other way when the road did, drove into a car that had spun, stood in the middle of the road when it ended up in front, and never once put a wheel wrong.
+
+`src/game/drift/wits.js` is what it makes of the other car, and only a rival has it (`bot.wits`): the help in the player's seat is the same `DriftBot` with none, and its path is the old one line for line (check:drive passes all 2730).
+- BEHIND: it sees your car as late as a person would (0.34, 0.22, 0.12 s by level) and takes its angle from yours; throws it in by the road and to as far round as you usually are; gives room when you slow where the road does not ask it; both feet on the brake and round the inside of somebody who has spun; and pulls over for you if it is past you.
+- IN FRONT: takes notice of who is on its door. It was never one to brake for nothing and is not now.
+- MISTAKES, asked of the pedals and never of the car: thrown in late, too much gas, a foot that comes off. Rolled once a bend, never where there is a wall to make them into.
+- MANNERS: bold, tidy, late, cool. Another one each battle, and the line at the start says which.
+
+MEASURED, `npm run check:tandem` (new, `scripts/tandem-check.js`): 960 halves of a battle against ten pretend players (who go shallow, go deep, drive slowly, lift, straighten, brake, spin) on the eight drift tracks, on seeds nothing was tuned on. Before, then now:
+- a change in your angle that is in theirs: 0.23, 0.39, 0.63 by level; now 0.46, 0.62, 0.59
+- degrees between the two behind somebody who hangs it out little: 12.3; now 6.8
+- on your door in a slide, of a hundred: 0, 15, 50; now 1, 25, 53
+- somebody who spins is hit hard 1.07 times a minute; now 0.39
+- in front they are marked 25.4, 42.8, 56.3; now 26.0, 42.7, 55.1, so a level is still a clear step
+
+WHAT WENT WRONG. The first version chased WORSE than none: gaps grew by a third and the switch came twice as late, because it copied an angle it had seen late, at the place it had then got to. When to throw it in is the road's to say; only how far is the other car's. And asked for that angle itself it was there half a second late, so while theirs is still going out it asks for 1.7 of it. The first dice were a poor pair (a low roll, then another low roll), so nearly every mistake was the same one.
+
+FOUND BY LOOKING: in a short window with a mouse the rival's card stood under the assists and could not be read, and on a phone the assists stood on the line at the start. Both moved.
+
+NEW WORDS (menus thread): the four `says` in wits.js.
+
+CHECKS: check:tandem, check:drive 2730, check:drift 29, bench:drift 78 of 78, minigames-check drive 72, lint:preload, lint:quality. Not run: verify (nothing of the plant).
+
+LATENCY: a rival thinks 0.6 us longer a step of 240 a second, 2 to 3 us a picture at 60. Nothing drawn. Two plans are made as a battle begins, 15 to 20 ms where the old ones were made on the page before; nothing in flight.
+
+## 2026-12-25: the surfers have wits, and a heat is against people who are surfing it
+
+Mat, 2026-12-25 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports".
+
+WHAT WAS WRONG, watched and then counted over 1,296 rides at the nine spots. The six of the lineup had a way of standing each and surfed alike: 4.9 to 5.3 s in the barrel for all of them, 0.4 of a jump a wave for all of them, the flyer included. The same rider did the same list of moves on the same wave half of the time. And the three in a heat with you were not surfing it: a rival's mark was your own average with a die thrown at it, beside a ride that belonged to somebody else, which is a rubber band.
+
+WHAT IT IS NOW.
+- `src/game/surfbot.js`: a surfer reads the line as far down it as their eye is good for, and at the foot of the wall picks a move for where the lip will be when they are at the top: a snap right under it, a jump a moment before it, a cutback when they have outrun it, a run where it crumbles. Each of the six wants something else from it (`STYLES`), does the same thing twice for less, and is in a mood. They go up it steeper when they are out in front and flatter when it is on them. Mistakes are theirs: a barrel read as longer than it is, too far back in one, a spin there was no time for.
+- `src/game/surfheat.js`, new: the other three. They let a wave go by that is not theirs, are careful with a good one in hand, and a long way behind with one left they go for all of it. The marks are the panel's, on the same card as the player's, for the ride that is shown. Who turns up is still made to suit, by what the player has been marked over their last heats, which is what makes the first heat a joy for somebody new; once on the water nobody helps them or holds them back.
+- `src/maps/surf/takes.js`: the lineup in front of a lens picks its waves by who is best, so the one who came for the barrels is on the wave that has one, and a name and a wetsuit go with a way of surfing.
+- The page between two waves says why they took that one: "Let 2 waves go by to wait for this one", "Needed 7.4 and went for it". Three new strings, ten languages. One wipeout a heat is shown, and after it somebody good.
+
+BEFORE AND AFTER, 1,296 rides each, skill 0.9 and 0.6, seeds 901 and 902, which nothing was tuned on:
+
+| | before | now |
+|---|---|---|
+| the barrel rider, seconds in the barrel | 5.1 | 6.4 (others 5.2 to 5.8) |
+| the flyer, jumps a wave; what they paid | 0.41; 0.05 | 1.00; 0.17 |
+| the power surfer, turns a wave | 1.5 | 1.9 (others 0.8 to 1.3) |
+| two rides of one rider on one wave, apart, of the face | 0.034 to 0.048 | 0.057 to 0.074 |
+| and the same list of moves | 325 of 648 | 207 of 648 |
+| ridden in | 96% and 99% | 90% and 96% |
+| marks | 7.22 and 6.39 | 7.13 and 6.97 |
+
+The best surfers fall more often than the middling ones: they sit deeper. Rivals in a heat, 27 each by what the player is marked a wave: 2.8 beside a 3, 4.9 beside a 5, 6.6 beside a 7 (their best two, a wave).
+
+WHAT IT MEANS FOR THE CHECKS, which ride with the same bot. `push` is how much they want from a wave, and nought, which is what a check gets that does not say, is a steady hand: no misreading, no greed, no jumps. No threshold was touched. One check changed hands: "the film" is cut from a bot that jumps, so it is given the flyer. New in check:surf, "the other three": six checks.
+
+LATENCY: none while anybody is surfing. The rides are worked out before they are wanted: 5 ms a frame behind the set up page as it was, and 2 ms a frame (the longest of 2,200 was 4.1) once a wave is well over and while the next one is waited for on the rope, about 24 frames of it a wave here. First it was all that was left at once when somebody pressed on early, which was up to 90 ms here and more on a slow machine: the release thread read that and asked, and it is not wanted till the player's own wave is over, so it goes on on the rope. Thinking costs what it did, 0.67 us a step before and after (node, no GPU here). The lineup of six is 530 to 600 ms of work where it was 400 to 460, all of it behind the set up page or a little at a time.
+
+WHAT WENT WRONG. A jump that turned round always landed sideways, because nothing brought the board round to where it was going; it is steered now. The first cut fell so often that 13 surf checks failed, which is what `push` is for. Slowing down for a barrel from the very top of the wall put the board over the back of the wave with the barrel still to come: seen on film, not in the numbers. Rivals picked from six waves where the player is given the first three were too good for anybody, so what somebody is good for is measured over whole heats now. And `scripts/track-plans.js` had stopped working (the shared toon file reads a part of three.js its stand in had not got); the nine small surf maps are drawn again.
+
+## 2026-12-25 01:20Z: the mini games' words read through, five of the nine languages (menus)
+
+Mat, 2026-12-25 00:35Z: "do 1 to 6". Six is every word the four mini games added, read through in the nine Steam languages. 2,149 strings in release b8138718 that are not on main, read in the order a player meets them, not one by one. This piece: German (53 lines changed), Spanish (about 20), Portuguese (39), French (35), Russian (100). Hindi, Japanese, Korean and Chinese are next.
+
+What was wrong, in kind: a sentence naming a button by another word than the button has; "heat" (surfing) given the word for a drift run; "you" formal in one line and informal everywhere else; drag on the left read as drift; the bike's Hop button given the word for a small hill (Russian); "Cut!" and "Controller" read in the wrong sense. All machine drafts still: no native reader.
+
+The catalogue has 136 ids written twice in every language; the second wins. Each change is on the one that wins.
+
+lint:i18n passes. Not looked at on screen yet. Steam only, so nothing on the web and nothing for latency.
+
+## 2026-12-25 02:30Z: Back from a track page's Join is the track page again (menus)
+
+The one thing left on the menus list from the night. A friend's code typed on a game's track page opened the rooms' own pages, and backing out of them landed on Mini games, not the track page it was typed on. joinCode now takes the way back with it: a Back (Escape or a pad's B, or Cancel on the spinner) that leaves no sheet puts the track page up again, on the same card. Fly solo, Back to rooms and getting into a room are as before.
+
+Checked: minigames-check --only=tracks, new block, passes; on the code as it was, its first Back check fails. lint:i18n and lint:preload pass; lint:shell has the same 7 lines as the release head. A menu path only: no latency effect.
+
+## 2026-12-25 02:30Z: the mini games' words, all nine read through and looked at on screen (menus)
+
+Hindi (101 lines), Japanese (69), Korean (106) and Chinese (37) after the first five. A drift battle's score line was wrong in German, Russian and Hindi. In Korean the drift and controls lines were in very casual speech; polite now.
+
+Then set up, play, pause and results of all four games pictured in every language at 1920x1080 and 960x600 (the desktop window's smallest). Found and mended: the surf's "Surf" button stayed English in Spanish and French, and French "Bonnet" (the camera on the car's bonnet) read as the beanie, because another line's translation is that very word and tr() takes it as already said; "Race" read as "races" in Spanish and Russian; in Portuguese "Assistências" ran into its minus button. Drift's four new battle lines (wits.js, on its way from the drift thread) are in the nine catalogues.
+
+Still machine drafts with no native reader, least sure of Korean, Hindi and Japanese. lint:i18n passes. Steam only but the one CSS line: no latency effect.
+
+## 2026-12-25: the big wave is heard from real waves
+
+Mat's list of six, the first of them: sound. "Surfing is the roar of the waves crashing" (2026-12-24 11:39Z).
+
+MEASURED FIRST. Fifteen recordings of waves breaking and of the sea from under it, all from freesound.org, against what the game makes, both rendered to a file and read an octave at a time. Real ones, five of them on rock and wall: 125 Hz to 1 kHz about level with one another, then 2 kHz at -9 to -14 dB of the whole, 4 kHz at -12 to -20, and 10 to 15 dB between their quiet and their loud. Ours: 2 kHz at -15.5, 3 to 7 dB short from 1 kHz up on the wave and up to 15 short from the channel, too much under 60 Hz, 6.7 dB between quiet and loud. In the barrel it was the same sound a little louder; under the water it was the same sound.
+
+WHAT IT IS NOW. `src/game/surfsound.js` plays water: `assets/surf/sea.mp3`, 328 kB, made by `scripts/surf-sound.py` from six of the fifteen, every one Creative Commons 0 (NOTICE has them). Six stretches of lip coming down, never the same twice running, slower the bigger the wave; broken water that goes round, twice at two speeds and one to each ear; foam, which is also a rail through the wall and the spit of a barrel; and the sea from under it. In the barrel the echo of a roof is joined up, it is louder all round and dark; with an ear under the water there is the deep and nothing over it, and back up at once. It is fetched when a wave is set up, or when a quad is on the sea's own map, and never before; till it is in, or if it never comes, a roar of noise stands in.
+
+| | before | now | real |
+|---|---|---|---|
+| on the wave, 1 k / 2 k / 4 k, dB of the whole | -10.5 / -15.5 / -16.5 | -9.0 / -10.9 / -13.8 | -6 to -10 / -9 to -14 / -12 to -20 |
+| from quiet to loud over a ride | 6.7 dB | 11.0 dB | 8 to 15 dB |
+| a wave going by, 1 k / 2 k / 4 k | -20.4 / -26.3 / -31.5 | -8.8 / -10.9 / -16.6 | the same |
+| the barrel over the ride round it | 2.4 dB | 4.5 dB, 3 dB darker at 8 k | |
+| under the water, from 1.4 kHz up | the same as over it | 30 dB less | next to nothing |
+
+CHECKS. New: `npm run check:surfsound`, twelve seconds, which holds it to the recordings an octave at a time. check:loud has surf at 7.9 dB over a hovering quad, inside its 2 to 10.
+
+LATENCY: nothing on the main thread but less of it: made in 3 ms where it was 8 to 12 (it no longer works out nine seconds of noise), and 14 us a frame where it was 16. The audio's own thread, 15.8 ms a second against 17.0 (offline, the median of 15; no sound card here). The file is decoded by another thread.
+
+WHAT WENT WRONG. It came out 7 dB hotter than the old one at first, and the barrel was no louder than outside it, because the lip coming down beside an ear was most of what there was in both: the new check said so. Under the water the crashes still came through from the waist down. NOBODY HAS HEARD IT: before and now clips for Mat are with the release thread's evidence.

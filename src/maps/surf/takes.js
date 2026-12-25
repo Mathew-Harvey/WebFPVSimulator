@@ -33,6 +33,7 @@ const STEPS = Math.round(1 / (HZ * SURF_STEP));
 /* How long before the board their shoulders go into a turn, in moments: a
  * seventh of a second, as they do for a hand on the stick. */
 const AHEAD = 4;
+const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 /* A moment: x off the crest, y, z, the nose, the way up, how low, over on
  * the rail, how fast it comes round, what it is doing, in a barrel or not,
  * how fast over the water, sprung or not, and a hand on the board; and, once
@@ -41,10 +42,13 @@ export const WIDE = 26;
 export const DOING = { tow: 0, ride: 1, air: 2, down: 3, out: 4 };
 /* How long a surfer is seen after it is over, seconds. */
 const AFTER = 5;
-/* The one of them that does not make it, a wave in six: they stay in it too
- * long, from this many seconds into their ride. A sea nobody ever falls in is
- * a sea nobody is afraid of. */
+/* The one of them that does not make it, a wave in six: a sea nobody ever falls
+ * in is a sea nobody is afraid of. It is a ride like the rest, of somebody going
+ * for all of it, and the first of so many tries that came to grief. Where none
+ * of them did they stay in it too long, from this many seconds into it: that was
+ * how all of them fell until 2026-12-25, at the same place, for no reason. */
 const FALLS = 4;
+const TRIES = 7;
 const TOO_LONG = 6;
 /* The bot with the board held back and the lip coming. */
 const LATE = {
@@ -53,7 +57,68 @@ const LATE = {
 
 /* The riders, a wave of the set each. */
 export const NAMES = ['Kaia', 'Tama', 'Noa', 'Ren', 'Isla', 'Bodhi'];
-const SKILLS = [0.7, 0.55, 0.95, 0.8, 0.6, 0.9];
+export const SKILLS = [0.7, 0.6, 0.95, 0.8, 0.65, 0.9];
+
+/*
+ * WHAT A WAVE LOOKS LIKE COMING, to whoever is sitting there with `style`
+ * (../../game/surfbot.js): 0 is one to let go by and 1 is the one they came
+ * for. The longest barrel in it is most of what a wave is worth to anybody,
+ * and all of it to some; the rest is the wall there is to turn on, and how
+ * tall it stands up.
+ */
+export function promise(brk, k, style) {
+  const B = brk.raw;
+  const n = B.set.length;
+  const of = (j) => {
+    let run = 0;
+    let most = 0;
+    let wall = 0;
+    let tall = 0;
+    let all = 0;
+    for (let z = B.towZ + 20; z < B.last + 10; z += 6) {
+      const L = B.lineAt(j, z);
+      run = L[2] >= 0.6 ? run + 6 : 0;
+      most = Math.max(most, run);
+      wall += L[2] < 0.6 ? 6 : 0;
+      tall += L[1] * 6;
+      all += 6;
+    }
+    return [most, wall / all, tall / all / B.size.h];
+  };
+  const [most, wall, tall] = of(k);
+  let best = 0;
+  for (let j = 0; j < n; j += 1) {
+    best = Math.max(best, of(j)[0]);
+  }
+  const keen = clamp(0.75 / style.tube, 0.4, 0.9);
+  const open = best > 40 ? most / best : 0.5;
+  return clamp(keen * open + (1 - keen) * (0.6 * wall + 0.4 * tall), 0, 1);
+}
+
+/*
+ * WHO TAKES WHICH, wave by wave of the set: the best of them has the first pick
+ * of it, and so on down. Each used to have the wave that came at their own
+ * number, so the one who is there for the barrels was seen on the wave that is
+ * all wall. Out: for each wave, which of NAMES.
+ */
+export function lineupOf(brk) {
+  const n = brk.set.length;
+  const who = Array.from({ length: n }, () => -1);
+  const order = SKILLS.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
+  for (const i of order) {
+    let best = -1;
+    let most = -1;
+    for (let k = 0; k < n; k += 1) {
+      const v = who[k] < 0 ? promise(brk, k, STYLES[i]) : -1;
+      if (v > most) {
+        most = v;
+        best = k;
+      }
+    }
+    who[best] = i;
+  }
+  return who;
+}
 
 /* A pose of the model's as the world has it, where the spot is a left: what
  * points down the line points the other way, and right is left. */
@@ -72,22 +137,14 @@ export function turned(q) {
   return q;
 }
 
-/* One ride, start to finish. */
-export function rideWave(brk, k, skill, seed) {
-  const it = rideSteps(brk, k, skill, seed);
-  let r = it.next();
-  while (!r.done) {
-    r = it.next();
-  }
-  return r.value;
-}
-
-/* The same, stopping for breath: a ride is a tenth of a second of work, and
- * a page that is up cannot be still for that. */
-function* rideSteps(sea, k, skill, seed, trip = false) {
+/* One ride of wave k by the one of NAMES who `who` is, start to finish, and
+ * how much they want of it (`push`, surfbot.js). It stops for breath: a ride is
+ * a few hundredths of a second of work, and a page that is up cannot be still
+ * for that. */
+export function* rideSteps(sea, k, who, skill, seed, push = 0.5, trip = false) {
   const brk = sea.raw;
   const m = new SurfModel(brk, 'manual');
-  const bot = new SurfBot(skill, seed, STYLES[k % STYLES.length]);
+  const bot = new SurfBot(skill, seed, STYLES[who], push);
   const card = new WaveCard();
   const start = k * brk.period + startOf(brk, k);
   m.reset(k, start);
@@ -98,7 +155,7 @@ function* rideSteps(sea, k, skill, seed, trip = false) {
   let sprung = 0;
   for (let n = 0; n < 240 * 60 && over < AFTER; n += 1) {
     const t = start + n * SURF_STEP;
-    if (n % 240 === 239) {
+    if (n % 60 === 59) {
       yield;
     }
     if (n % STEPS === 0) {
@@ -131,7 +188,7 @@ function* rideSteps(sea, k, skill, seed, trip = false) {
     }
   }
   return {
-    k, from: start - k * brk.period, n: rows.length / WIDE, rows: new Float32Array(rows), go: go - k * brk.period, mark: card.mark(), best: card.best(), made: m.state === 'out', why: m.why, list: card.list,
+    k, who, from: start - k * brk.period, n: rows.length / WIDE, rows: new Float32Array(rows), go: go - k * brk.period, mark: card.mark(), best: card.best(), made: m.state === 'out', why: m.why, list: card.list,
   };
 }
 
@@ -161,13 +218,18 @@ export const startOf = (brk, k) => {
  * there as soon as it is known, in the order they are wanted.
  */
 export function* takeSteps(brk, out, order = brk.set.map((w, k) => k)) {
+  const lineup = lineupOf(brk);
   for (const k of order) {
+    const who = lineup[k];
+    const falls = k === FALLS;
     let best = null;
-    for (let i = 0; i < 4; i += 1) {
-      const r = yield* rideSteps(brk, k, SKILLS[k], 11 + k * 7 + i * 31, k === FALLS);
-      const ok = r.made !== (k === FALLS);
-      if (!best || r.n + (ok ? 200 : 0) > best.n + (best.made !== (k === FALLS) ? 200 : 0)) {
+    for (let i = 0; i < TRIES; i += 1) {
+      const r = yield* rideSteps(brk, k, who, SKILLS[who], 11 + k * 7 + i * 31, falls ? 1 : 0.5 - 0.08 * i, falls && i === TRIES - 1);
+      /* (and nobody sees a fall that is over before it was a ride) */
+      const ok = falls ? !r.made && r.n > 7 * HZ + AFTER * HZ : r.made;
+      if (!best || r.n + (ok ? 1e4 : 0) > best.n + (best.ok ? 1e4 : 0)) {
         best = r;
+        best.ok = ok;
       }
       if (ok) {
         break;

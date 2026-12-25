@@ -88,6 +88,8 @@ body.is-gt .df-hud { display: none !important; }
 /* (what to press is read from the seat, and not over this) */
 .is-watched:has(> .gt-plate.on) ~ .gt-tip, .gt-tip.is-under { visibility: hidden; }
 .is-watched > .gt-plate.on { visibility: visible; animation: gt-plate .3s cubic-bezier(.2,.9,.3,1) both; } @keyframes gt-plate { from { transform: rotate(-1.5deg) translateX(-104%); } }
+/* and not over a pause in the first seconds: a child that asks to be visible is shown whatever hides its page */
+.gt.is-paused .gt-plate.on { visibility: hidden; }
 .gt.has-touch .gt-plate { bottom: 14px; } @media (max-width: 1100px) { .gt-plate { bottom: 18px; padding: 8px 20px 9px 16px; border-width: 4px; border-left: 0; } }
 .gt-note { position: absolute; left: 50%; top: 128px; transform: translateX(-50%); padding: 8px 15px; background: var(--p); color: var(--k); border: 4px solid var(--k); font: 900 15px/1.2 var(--ui-font); white-space: nowrap; }
 .gt-note.is-bad { background: #ff8d78; }

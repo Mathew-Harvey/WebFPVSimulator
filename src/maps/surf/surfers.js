@@ -1030,7 +1030,7 @@ export function buildSurfers(at, low = false) {
       return q;
     }
     takeAt(T, at.brk, k, t, q);
-    q.who = ((k % n) + n) % n;
+    q.who = T.who;
     q.name = NAMES[q.who];
     return q;
   }

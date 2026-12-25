@@ -52,6 +52,7 @@ import {
   seenOut,
 } from './surfmodel.js';
 import { WAIST } from './surffall.js';
+import { Field } from './surfheat.js';
 import {
   COUNT, WAVES, WaveCard, heatOf,
 } from './surfjudge.js';
@@ -295,8 +296,8 @@ const RIVAL_S = 5;
  * teaching: twice the plain wave's, which are the spots without a barrel. */
 const RUNS_PAY = 2;
 /* The first heat is against people about as good as this, a heat's marks, and
- * every other against the player's own last LAST of them: one rival a little
- * under it, one about there, and one to chase. */
+ * every other against the player's own last LAST of them: one rival who is good
+ * for a little under it, one about there, and one to chase. */
 const FIRST_HEAT = 6;
 const LAST = 3;
 const RIVALS = [0.78, 0.94, 1.08];
@@ -311,8 +312,10 @@ const RUN_FROM = -0.1;
 const CATCHES = 0.5;
 /* A key held since before the wave is a key pressed after this long, s. */
 const MEANT_S = 1.5;
-/* What a frame behind the set up page gives to working out who is out there. */
+/* What a frame behind the set up page gives to working out who is out there, and
+ * what one on the rope or after a wave gives to the next of the other three. */
 const DEMO_MS = 5;
+const HEAT_MS = 2;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -811,29 +814,14 @@ export class Surf {
       this.moved = false;
       this.savePrefs();
     }
-    /* Three riders, a wave of the set each by turns, and marked about as this
-     * player has been: a heat is a race whoever is in it. */
-    const T = this.people.learn();
-    const heats = this.prefs.last[this.mode];
-    const each = (heats.length ? heats.reduce((a, b) => a + b, 0) / heats.length : FIRST_HEAT) / COUNT;
-    const mean = T.reduce((n, q) => n + q.mark, 0) / T.length || 1;
-    const first = Math.floor(Math.random() * NAMES.length);
-    const turn = Math.floor(Math.random() * RIVALS.length);
-    this.rivals = [0, 1, 2].map((i) => {
-      const who = (first + i * 2) % NAMES.length;
-      const takes = Array.from({ length: WAVES }, (_, n) => (who + n * 2 + i) % T.length);
-      return {
-        name: NAMES[who],
-        kit: 1 + (who % (KITS.length - 1)),
-        takes,
-        seen: false,
-        marks: takes.map((j) => {
-          const m = each * RIVALS[(i + turn) % RIVALS.length] * Math.sqrt(T[j].made ? T[j].mark / mean : 1) + (Math.random() - 0.5) * 1.4;
-          /* and whoever fell off it is marked as somebody who fell off it */
-          return Math.round(clamp(T[j].made ? m : m * 0.35, 0.4, 9.9) * 10) / 10;
-        }),
-      };
-    });
+    /* Three riders, about as good as this player has been: a heat is a race
+     * whoever is in it. From there on it is their own surfing (./surfheat.js). */
+    this.people.learn();
+    this.meet(DEMO_MS);
+    this.rivals = this.shared ? [] : this.field.all;
+    for (const R of this.rivals) {
+      R.seen = false;
+    }
     this.shutPages();
     if (this.hud) {
       this.hud.heat.hidden = true;
@@ -842,6 +830,36 @@ export class Surf {
     }
     this.people.alone(false);
     this.nextWave(true);
+  }
+
+  /*
+   * WHO IS IN THE NEXT HEAT, and the first wave of each of them. Behind the set
+   * up page it is worked out `ms` at a time, so nothing waits for it at the
+   * start; and whoever was met there is who turns up.
+   */
+  meet(ms = Infinity) {
+    if (this.shared) {
+      return;
+    }
+    const heats = this.prefs.last[this.mode];
+    const each = (heats.length ? heats.reduce((a, b) => a + b, 0) / heats.length : FIRST_HEAT) / COUNT;
+    const key = [this.course.id, this.at.brk.size.id, this.mode, each].join();
+    if (!this.field || this.field.key !== key || this.field.n > 1) {
+      const who = NAMES.map((q, i) => i);
+      for (let i = 0; i < 3; i += 1) {
+        const j = i + Math.floor(Math.random() * (who.length - i));
+        [who[i], who[j]] = [who[j], who[i]];
+      }
+      const turn = Math.floor(Math.random() * RIVALS.length);
+      this.field = new Field(this.at.brk, who.slice(0, 3), each, RIVALS.map((q, i) => RIVALS[(i + turn) % RIVALS.length]), 1 + Math.floor(Math.random() * 1e9));
+      this.field.key = key;
+      for (const R of this.field.all) {
+        R.name = NAMES[R.who];
+        R.kit = 1 + (R.who % (KITS.length - 1));
+        R.seen = false;
+      }
+    }
+    this.field.learn(1, [], ms);
   }
 
   /*
@@ -933,6 +951,10 @@ export class Surf {
     const m = this.model;
     const v = this.card.mark();
     this.marks.push(v);
+    if (!this.shared) {
+      /* (the others' is long worked out: this is for a machine that has not) */
+      this.field.learn(this.marks.length, this.marks);
+    }
     this.tellMs = 0;
     this.falls = (this.falls || 0) + (m.state === 'down' ? 1 : 0);
     const best = this.card.best();
@@ -1090,6 +1112,10 @@ export class Surf {
       const rows = el('div', 'surf-rows');
       this.table(rows);
       right.append(rows);
+      const why = R ? this.whyThat(R.who, R.on) : '';
+      if (why) {
+        right.append(el('p', 'surf-why', why));
+      }
     } else {
       right.append(this.madeOf());
       for (const g of this.fresh.slice(0, 2)) {
@@ -1098,6 +1124,16 @@ export class Surf {
     }
     H.heat.append(big, right);
     H.heat.hidden = false;
+  }
+
+  /* What they were after with it: how many they let go by for this one, or what
+   * they had to have from it. */
+  whyThat(R, on) {
+    if (R.needs[on] > 1 && R.push[on] > 0.6) {
+      return trf('Needed {0} and went for it', mark(Math.min(10, R.needs[on])));
+    }
+    const n = R.let[on];
+    return n > 1 ? trf('Let {0} waves go by to wait for this one', n) : (n ? tr('Let one go by to wait for this one') : '');
   }
 
   /* The moves that made a mark, the best of them first and each with what it
@@ -1401,9 +1437,19 @@ export class Surf {
     return !this.shared && Boolean(this.env.toTrack && this.env.pickTrack);
   }
 
-  changeTrack() {
+  /* From the pause the wave is picked already (Ui.changeTrack), and the set
+   * up page comes with it chosen. From the results it is asked over it. */
+  changeTrack(picked = null) {
     this.setUp();
-    const row = this.setup ? this.page().rows.find((r) => r.name === 'Track') : null;
+    if (!this.setup) {
+      return;
+    }
+    if (picked) {
+      this.spot = picked.map;
+      this.setup.draw();
+      return;
+    }
+    const row = this.page().rows.find((r) => r.name === 'Track');
     if (row && row.open) {
       row.open();
     }
@@ -1652,6 +1698,9 @@ export class Surf {
       }
     }
     this.people.learnSome(DEMO_MS);
+    if (this.people.learnt()) {
+      this.meet(DEMO_MS);
+    }
     this.t += dt;
     this.follow(dt, this.ridden.take, this.k);
   }
@@ -2164,6 +2213,11 @@ export class Surf {
       this.paint();
       return;
     }
+    /* THE OTHERS' NEXT WAVE, a little of it a frame while nobody is surfing:
+     * once a wave is well over, and till this player lets go of the rope. */
+    if (!this.shared && (this.state === 'tow' || this.state === 'rival' || (this.state === 'over' && this.overMs > 900))) {
+      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, HEAT_MS);
+    }
     if (this.state === 'rival') {
       if (!paused) {
         this.playRival(dt, st);
@@ -2330,11 +2384,11 @@ export class Surf {
       return { who, on, take: null };
     }
     let most = 0;
-    const T = this.people.learnSome(0);
     for (const r of this.rivals) {
       for (let i = 0; i < this.marks.length && !r.seen; i += 1) {
-        /* a fall is worth more to look at than a mark, the wave it was */
-        const fell = i === this.marks.length - 1 && T[r.takes[i]] && !T[r.takes[i]].made ? 10 : 0;
+        /* a fall is worth more to look at than a mark, the wave it was, and one
+         * of them a heat is enough: after it, somebody good */
+        const fell = i === this.marks.length - 1 && !r.rides[i].made && !this.rivals.some((q) => q.seen) ? 10 : 0;
         if (!who || r.marks[i] + fell > most) {
           who = r;
           on = i;
@@ -2342,7 +2396,7 @@ export class Surf {
         }
       }
     }
-    return { who, on, take: who && T[who.takes[on]] };
+    return { who, on, take: who && who.rides[on] };
   }
 
   /* What is written on the page that is turned between two waves. */
@@ -2373,7 +2427,7 @@ export class Surf {
       k += 1;
     }
     const from = k * this.at.brk.period + take.from + bestOf(take);
-    this.rival = { take, k, name: who.name, mark: who.marks[on], end: from + RIVAL_S };
+    this.rival = { take, k, who, on, name: who.name, mark: who.marks[on], end: from + RIVAL_S };
     this.state = 'rival';
     this.overMs = 0;
     this.held = true;
@@ -2587,6 +2641,8 @@ export class Surf {
     H.tube = S.tube;
     H.air = S.state === DOING.air;
     H.down = S.state === DOING.down;
+    /* (the lens goes down with them for a second: the ear with it) */
+    H.under = this.lensLevel !== null;
     /* what is heard is where the lens is, and not where the surfer is */
     const ax = cam[3] - cam[0];
     const az = cam[5] - cam[2];

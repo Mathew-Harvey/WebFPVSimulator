@@ -1266,6 +1266,18 @@ async function sceneRide() {
     await row('ride-steady');
     check('Steady cam is on', await ev(`${R} return r.steady;`));
     await row('ride-steady');
+    /* a controller that goes flat on the way down: the run waits and says what
+     * rides now. A frame without it, which browsers do, is nothing, and one put
+     * down for the keys is not one that went. */
+    await ev(`${R} r.restart(); r.held = false; r.lesson = null; window.__pads = navigator.getGamepads; const p = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; navigator.getGamepads = () => [p, null, null, null]; await new Promise((k) => setTimeout(k, 400)); Object.assign(p.buttons[7], { pressed: true, value: 1 }); return 1;`);
+    check('a controller rides it', await until(`${R} return r.state === 'run' && r.model.v > 1 && r.hands.had;`, 15000), await ev(`${R} return [r.state, r.model.v, r.hands.had, r.hands.from].join(' ');`));
+    const blink = await ev(`const { BodyHands } = await import('/src/input/bodyhands.js'); const h = { had: true, without: 0, from: 'pad', out: { gas: 1, stop: 0, x: 0, hand: false } }; const go = (from, keys, ms) => { h.from = from; return Number(BodyHands.prototype.pulled.call(h, ms, keys)); }; const one = [go('', false, 100), go('pad', false, 100)]; const put = [go('pad', true, 100), go('', true, 9000)]; go('pad', false, 16); const out = [go('', false, 300), go('', true, 300), go('', false, 9000)]; return [one, put, out].map((q) => q.join('')).join(' ');`);
+    check('one gone for a moment or put down is not one that went, and that is told once', blink === '00 00 010', blink);
+    await ev('navigator.getGamepads = () => [null, null, null, null]; return 1;');
+    check('and when it goes flat the run waits', await until("return window.__ui.screen === 'paused';", 5000));
+    await ev("window.__ui.act('resume'); return 1;");
+    check('and says that the keys ride now', await until(`${R} return /unplugged/i.test(r.flash) && r.flashMs > 0 && window.__ui.screen === 'flight';`, 5000));
+    await ev('navigator.getGamepads = window.__pads; return 1;');
     /* the finish: put just above it, pedalling */
     await ev(`${R} r.restart(); r.held = false; r.model.reset(r.course.finishS - 18); r.model.v = 9; r.state = 'run'; r.clockMs = 151000; return 1;`);
     check('over the line the run ends', await until(`${R} return r.state === 'out' || r.state === 'done';`, 30000));

@@ -87607,3 +87607,7 @@ a millisecond a frame to see that there is no lamp. Dusk and night add the circu
 on Medium and two on Low, and half a thousandth of a millisecond of script. That is a rise for whoever picks them, the
 same the circuits have; it is off until then. Counted and timed here, never on a card. Three new checks in
 `minigames-check --only=ride`.
+
+**A controller that goes flat** in the middle of a run left the bike to itself. The run pauses now, as the GT race does,
+and says that the keys ride when it goes on; in a room, which waits for nobody, it is only said. It is `pulled` in
+`src/input/bodyhands.js`, which the surf's hands are too. Four lines in `minigames-check --only=ride`.

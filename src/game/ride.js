@@ -1823,6 +1823,24 @@ export class Ride {
     return true;
   }
 
+  /* The lead came out, or the battery is flat: the run waits, as it does for
+   * Esc, and says what rides when it goes on. In a room, which waits for
+   * nobody, it is only said. */
+  unplugged(dt, st) {
+    if (this.lost) {
+      this.lost = false;
+      if (!this.hands.pad()) {
+        this.say('Controller unplugged. The keys drive now', 4000);
+      }
+    }
+    if (this.hands.pulled(dt, st.keys) && !this.edit) {
+      this.lost = true;
+      if (this.env.pause && !(this.env.room && this.env.room())) {
+        this.env.pause();
+      }
+    }
+  }
+
   /* The pad's own buttons, on the bike and off a page. */
   padPresses(dt) {
     const hits = this.hands.take();
@@ -1967,6 +1985,7 @@ export class Ride {
     }
     if (!paused) {
       this.padPresses(dt);
+      this.unplugged(dt, st);
     } else if (this.hands.take() & HIT.pause && this.env.menu && !this.hands.paging) {
       /* a button of the rider's own that paused it goes on again */
       this.env.menu('Escape');

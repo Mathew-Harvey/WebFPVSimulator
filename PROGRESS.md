@@ -84671,3 +84671,35 @@ NEW WORDS (menus thread): the four `says` in wits.js.
 CHECKS: check:tandem, check:drive 2730, check:drift 29, bench:drift 78 of 78, minigames-check drive 72, lint:preload, lint:quality. Not run: verify (nothing of the plant).
 
 LATENCY: a rival thinks 0.6 us longer a step of 240 a second, 2 to 3 us a picture at 60. Nothing drawn. Two plans are made as a battle begins, 15 to 20 ms where the old ones were made on the page before; nothing in flight.
+
+## 2026-12-25: the surfers have wits, and a heat is against people who are surfing it
+
+Mat, 2026-12-25 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports".
+
+WHAT WAS WRONG, watched and then counted over 1,296 rides at the nine spots. The six of the lineup had a way of standing each and surfed alike: 4.9 to 5.3 s in the barrel for all of them, 0.4 of a jump a wave for all of them, the flyer included. The same rider did the same list of moves on the same wave half of the time. And the three in a heat with you were not surfing it: a rival's mark was your own average with a die thrown at it, beside a ride that belonged to somebody else, which is a rubber band.
+
+WHAT IT IS NOW.
+- `src/game/surfbot.js`: a surfer reads the line as far down it as their eye is good for, and at the foot of the wall picks a move for where the lip will be when they are at the top: a snap right under it, a jump a moment before it, a cutback when they have outrun it, a run where it crumbles. Each of the six wants something else from it (`STYLES`), does the same thing twice for less, and is in a mood. They go up it steeper when they are out in front and flatter when it is on them. Mistakes are theirs: a barrel read as longer than it is, too far back in one, a spin there was no time for.
+- `src/game/surfheat.js`, new: the other three. They let a wave go by that is not theirs, are careful with a good one in hand, and a long way behind with one left they go for all of it. The marks are the panel's, on the same card as the player's, for the ride that is shown. Who turns up is still made to suit, by what the player has been marked over their last heats, which is what makes the first heat a joy for somebody new; once on the water nobody helps them or holds them back.
+- `src/maps/surf/takes.js`: the lineup in front of a lens picks its waves by who is best, so the one who came for the barrels is on the wave that has one, and a name and a wetsuit go with a way of surfing.
+- The page between two waves says why they took that one: "Let 2 waves go by to wait for this one", "Needed 7.4 and went for it". Three new strings, ten languages. One wipeout a heat is shown, and after it somebody good.
+
+BEFORE AND AFTER, 1,296 rides each, skill 0.9 and 0.6, seeds 901 and 902, which nothing was tuned on:
+
+| | before | now |
+|---|---|---|
+| the barrel rider, seconds in the barrel | 5.1 | 6.4 (others 5.2 to 5.8) |
+| the flyer, jumps a wave; what they paid | 0.41; 0.05 | 1.00; 0.17 |
+| the power surfer, turns a wave | 1.5 | 1.9 (others 0.8 to 1.3) |
+| two rides of one rider on one wave, apart, of the face | 0.034 to 0.048 | 0.057 to 0.074 |
+| and the same list of moves | 325 of 648 | 207 of 648 |
+| ridden in | 96% and 99% | 90% and 96% |
+| marks | 7.22 and 6.39 | 7.13 and 6.97 |
+
+The best surfers fall more often than the middling ones: they sit deeper. Rivals in a heat, 27 each by what the player is marked a wave: 2.8 beside a 3, 4.9 beside a 5, 6.6 beside a 7 (their best two, a wave).
+
+WHAT IT MEANS FOR THE CHECKS, which ride with the same bot. `push` is how much they want from a wave, and nought, which is what a check gets that does not say, is a steady hand: no misreading, no greed, no jumps. No threshold was touched. One check changed hands: "the film" is cut from a bot that jumps, so it is given the flyer. New in check:surf, "the other three": six checks.
+
+LATENCY: none while anybody is surfing. The rides are worked out before they are wanted: 5 ms a frame behind the set up page as it was, and 3 ms a frame after a wave is over, and what is left under the turn of the page, which there was nothing of when it was looked at. Thinking costs what it did, 0.67 us a step before and after (node, no GPU here). The lineup of six is 530 to 600 ms of work where it was 400 to 460, all of it behind the set up page or a little at a time.
+
+WHAT WENT WRONG. A jump that turned round always landed sideways, because nothing brought the board round to where it was going; it is steered now. The first cut fell so often that 13 surf checks failed, which is what `push` is for. Slowing down for a barrel from the very top of the wall put the board over the back of the wave with the barrel still to come: seen on film, not in the numbers. Rivals picked from six waves where the player is given the first three were too good for anybody, so what somebody is good for is measured over whole heats now. And `scripts/track-plans.js` had stopped working (the shared toon file reads a part of three.js its stand in had not got); the nine small surf maps are drawn again.

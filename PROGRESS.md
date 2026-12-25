@@ -80130,3 +80130,12 @@ rainforest, the primids the red sea , hawaii".
   Medium is up to 15% more in Austin's trees. The stream's ticks are as before within noise (0.7 ms at the 99th on Low).
   About 300 to 500 KB more to load for each 2 km. All reading is in the worker.
 - check:live has six new lines and passes. Not run: verify.
+
+### 25 December, late night: no stripes on a wall along the sun
+
+- Lyon's walls had saw toothed stripes on them where the low sun ran nearly along the wall: the wall shaded itself. A
+  town here is under any sun, and its shadow map is drawn over a wider box than the built maps', so the live world reads
+  a shadow three of its map's dots out from the wall, about as wide as its softened edge. One and a half was not enough.
+  Other maps keep their own number. No cost: one number in a uniform.
+- Before and after looked at on Medium and High in Lyon; Low has no shadows. check:live, check:earth and lint:boot pass.
+  Not run: verify.

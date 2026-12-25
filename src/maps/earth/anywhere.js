@@ -267,6 +267,15 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
     }
   });
   groundUninked(look, map.post);
+  /* The sun can stand along a street, and a wall it only grazes shaded
+   * itself in stripes: here a shadow is read as far out from the wall as
+   * its softened edge is wide. */
+  map.scene.traverse((o) => {
+    if (o.isDirectionalLight && o.castShadow) {
+      const c = o.shadow.camera;
+      o.shadow.normalBias = Math.max(o.shadow.normalBias, ((c.right - c.left) / o.shadow.mapSize.x) * 3);
+    }
+  });
   const group = new THREE.Group();
   group.name = 'ahead';
   map.scene.add(group);

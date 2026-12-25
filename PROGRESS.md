@@ -88194,3 +88194,19 @@ The page now holds a pad row of its own (the cross, the store's button, Keep fly
 menu under it only asks for that row while the page is up (src/ui/ui.js pollPad). Not checked: whether a real browser lets
 a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
 before and pass after. Latency: none, title pages only.
+
+## 2026-12-25, the site did not open in a browser that keeps nothing
+
+A browser told to keep nothing for a site (cookies off) throws at the very name of `localStorage`. The keeper of the games'
+own achievements (src/share/minikeep.js, since 24 December) asked for it as a parameter's default, outside every `try`,
+at the top of main.js: there the whole site stopped at "could not start". Main does not have the keeper and opens. It asks
+inside a `try` now. The same in src/input/rig.js, where `typeof localStorage` throws as well, so none of the three driving
+and riding games opened; and in the career's record and its title (src/career/progress.js, titles.js), which main has too.
+Every other use of the storage in src was read for the same and is inside a `try`.
+
+minigames-check has a scene for it, `nostore`: both storages throw, and each of the four games is opened, set up and gone out
+in. Without the mend the site opens on none of the four, with it all sixteen lines pass. Also driven: a whole race and a lap to
+qualify with nothing kept, a race with every one of GT's saved settings damaged, and one with the disk full: nothing found.
+Latency: none, once at boot.
+
+And in GT's garage the plan of the track is the small one in a window 768 or 800 high too, clear of the car's wing.

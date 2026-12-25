@@ -386,6 +386,7 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
         cams: { cam: [] },
         drawn: { me: { put: nil }, them: { put: nil } },
         posts: { frame: nil },
+        paper: { rain: nil, frame: nil },
         fx: { clear: nil, from: nil, frame: nil },
         tell: nil,
         inside: nil,

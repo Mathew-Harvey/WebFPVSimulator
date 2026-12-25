@@ -5268,6 +5268,8 @@ export async function boot({ loading, bootStart, mapId }) {
           view.downhill.unwire(pose);
         }
         const mate = together.surfMark(id);
+        /* a drift car's smoke is in it (src/game/drift/smokes.js) */
+        pose.said = mate ? mate.marks : undefined;
         drawn = view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1) !== false;
       }
       mpRiders.add(id);

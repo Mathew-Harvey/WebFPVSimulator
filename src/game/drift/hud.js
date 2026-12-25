@@ -77,6 +77,11 @@ const CSS = `${MIRROR_CSS}
 .dr-quip::before, .dr-quip::after { content: ''; position: absolute; right: 46px; bottom: 100%; width: 26px; height: 20px; background: var(--i); clip-path: polygon(0 100%, 100% 100%, 72% 0); }
 .dr-quip::after { right: 52px; width: 14px; height: 13px; margin-bottom: -4px; background: #fffdf6; }
 @keyframes dr-quip { 0% { transform: rotate(5deg) scale(.4); } 100% { transform: rotate(-2.4deg); } }
+/* THE GLASS IN IT STANDS STRAIGHT and only the card behind it leans: what
+ * moves in a box that leans is cut to it through a mask, a picture drawn to
+ * the side and laid back twice over, and straight it is cut by its edges. */
+.dr.is-led .dr-vs { z-index: 0; background: none; border-color: transparent; box-shadow: none; transform: none; }
+.dr.is-led .dr-vs::before { content: ''; position: absolute; z-index: -1; inset: -4px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(1.2deg); }
 .dr.is-room .dr-vs { top: 236px; } .dr-vs b { display: block; font: 900 italic 22px/1.05 var(--ui-font); }
 .dr-gap { height: 12px; margin-top: 6px; border: 3px solid var(--i); background: #fff; position: relative; }
 .dr-gap i { position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(0); }
@@ -115,6 +120,7 @@ const CSS = `${MIRROR_CSS}
 .dr-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
 .dr-duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 12px; align-items: center; font: 900 15px/1.5 var(--ui-font); margin: 6px 0 4px; } .dr-duel > :nth-child(3n) { text-align: right; } .dr-duel b { font: 900 italic 40px/1 var(--ui-font); } .dr-duel em { font-style: normal; font-size: 12px; opacity: .75; }
 .dr-room { margin: 10px 0 2px; font: 900 14px/1.3 var(--ui-font); } .dr-room-t { margin: 0 0 3px; font-size: 12px; text-transform: uppercase; }
+.gs .gs-line.dr-gift { margin-top: 6px; padding: 4px 9px; text-align: center; color: var(--i); font-weight: 900; border: 3px solid var(--i); background: linear-gradient(90deg, #ff8f8f, #ffd066, #86efb4, #86c5ff, #cf9cf5); }
 .dr-room div { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 8px; align-items: baseline; padding: 4px 8px; border-top: 2px solid rgba(42,36,56,.2); } .dr-room .is-me { background: var(--amber); }
 .dr-room span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dr-room i { font-size: 12px; opacity: .7; font-style: normal; } .dr-room em { font-size: 17px; }
 .dr-touch { position: absolute; inset: 0; }

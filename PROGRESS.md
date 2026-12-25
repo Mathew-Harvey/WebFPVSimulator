@@ -86079,3 +86079,24 @@ Checked: lint:i18n (7552 strings, 671 patterns); each line looked up in German w
   whoever asks for less movement never came. Surf had mended it as `G.snap`; both sides kept.
 
 Checked: minigames-check gtcup, together-shots drive and drivecircuit. Latency: none.
+
+## 2026-12-25 08:08Z, drift, Christmas round 14: what the hands feel, and rainbow smoke
+
+- THE PAD. Its shake went by how fast a tyre slides, which in a drift is always a lot: measured, on for 76 to 99 of every
+  100 looks and the same 0.40 from one end of a slide to the other. `felt.js`: a thump as the tail lets go and as it comes
+  back, a tremble that grows with the angle, a purr over the pink paint, strong as it starts to go round, and the triggers
+  for a locked front wheel and for more wheelspin than a drift needs. GT's thread pointed at it.
+- WHEELS. The spokes run together over 61 km/h, GT's wheel, in the colour of the spokes (`pale`), or a cream wheel went grey
+  and back six times a lap. Same draw, fewer triangles.
+- SMOKE (`smokes.js`). A friend in a room was drawn with white smoke whatever they chose. The colour goes in the hundreds
+  of a number the room already passes on, so the board is as it was. Pro has mint and Legend violet, and another when that
+  is what you have. Beat Legend on any track and rainbow smoke is yours: it is on the car at once, for the donuts behind the
+  results, and on the set up page from then on.
+- THE GLASS in the battle box leaned with its box, and two boxes that hide what is over their edges, with moving layers in
+  them, lean at the price of a mask and a picture on the side each. The card leans now and the glass is straight. The release
+  thread's card has a battle at 0.1 ms a picture more since the merge that brought it; whether this was it is being timed.
+- Went wrong: the shake's gear thump was lost for looks it did not take (kept until said); the first words of the prize were
+  cut off on a phone on its side; the rival's smoke was about to be thinned for that 0.1 ms and the card said it costs nothing.
+- Checked: check:swing 19 (four of them new), together-shots drive with the colour in it, the results at 1280x720, 667x375
+  and 390x844. verify not run: no quad physics here.
+- LATENCY: nothing more in a picture of driving. Fewer triangles in a wheel at speed and two masks fewer while you lead.

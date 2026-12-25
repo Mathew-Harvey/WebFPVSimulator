@@ -81,6 +81,10 @@ const SLOW = { air: 0.45, spat: 0.5, down: 0.55, turn: 0.6, again: 0.6 };
 /* How much of the best of it is shown again at the end, s of the ride. */
 const AGAIN = 2.8;
 const EASE_IN = 0.16;
+/* How far round its line of the wave is over the back of it, and how long whoever
+ * went that way is waited for, s. */
+const BACK = 73;
+const GONE_S = 0.35;
 
 /*
  * `F` is the take, 30 a second, `at` its own seconds from the start: each
@@ -217,7 +221,7 @@ export function planEdit(F, by = new Set(), land = () => false) {
            * lip comes down between them and the lens */
           shot = last === 'ahead' ? 'side' : 'ahead';
         }
-        if (shot === 'boat' && W.slice(i, j).some((f) => f.u > 73)) {
+        if (shot === 'boat' && W.slice(i, j).some((f) => f.u > BACK)) {
           /* over the back or off the lip, and the ski in front would see only
            * the wall */
           shot = i ? 'high' : 'ahead';
@@ -292,6 +296,17 @@ export function planEdit(F, by = new Set(), land = () => false) {
         W[k].shot = shot;
         W[k].cut = false;
         W[k].out = Boolean(c.out);
+      }
+    }
+
+    /* OUT OVER THE BACK there is nobody to be seen from in front, where the
+     * bot's lens is: only the wave they left, and it was a second and a half of
+     * that. It is cut a moment after they have gone. */
+    let gone = -1;
+    for (let k = 0; k < n; k += 1) {
+      if (W[k].state === DOING.out && W[k].u > BACK && !W[k].claim && n > 1) {
+        gone = gone < 0 ? k : gone;
+        W[k].out = W[k].out || at(k) - at(gone) > GONE_S;
       }
     }
 

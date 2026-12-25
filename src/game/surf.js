@@ -4415,8 +4415,12 @@ export class Surf {
     /* the lens is most of the way with them, and never quite */
     cam[3] = S.x + out + mx * 0.35 + W.look[0];
     /* and off the ski not so far over their head that a small wave leaves them
-     * under the bottom of it */
-    cam[4] = S.y + (my - S.y) * 0.35 + W.look[1] * (W.at ? 1 : Math.min(1, B.size.h / 14));
+     * under the bottom of it. (Nor so far under their feet when the water has
+     * put it in beside them: from low in front of a wave that has not stood up
+     * yet, which is the drop at a place where they start high, there was no
+     * room for it, and what it looked at was the water under the board.) */
+    const near = W.at ? clamp((this.pull - 0.3) / 0.5, 0, 1) : 1;
+    cam[4] = S.y + (my - S.y) * 0.35 * near + W.look[1] * (W.at ? 1 : Math.min(1, B.size.h / 14));
     cam[5] = S.z + W.look[2] * B.dir;
   }
 

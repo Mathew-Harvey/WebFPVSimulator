@@ -87727,3 +87727,39 @@ Moving along a game's tracks, the big picture and the track's name were simply t
 of the menus move. The picture now settles in as it loads and the name slides to its place (220 and 200 ms,
 transform and opacity only, none under reduced motion, none for the first, which comes with the page).
 Checks: minigames-check tracks all passed, with a line for it. Latency: none in flight, a menu only.
+
+## 2026-12-25, bikes: Christmas Day round 25, what there is on a hill at night
+
+The night was dark and empty. `src/maps/downhill/night.js` puts three things in it, at dusk and after:
+
+- **Flares** in the grass at the crowd's feet, one to a group, 40 to 60 a track, with a red light on the ground round
+  them that is never quite still. The rows of red say where the track goes next, which is what they are for on a real one.
+- **Fireflies** over the grass beside the track, in places, coming and going. None in the town.
+- **Fireworks** over the finish for whoever comes over the line, with the paper off the arch, and for a podium: nine
+  shells, some ahead of the rider and some behind the crowd for the film that looks back, and each is heard.
+
+What went wrong: the first shells went off so high that nobody riding could see them; `pointAt` gives no height, and
+the fireworks stood nowhere at all until that was looked for; and on Kaiserhang the light on the ground at dusk was cut
+into squares, because a tree's shadow came from further off than the near map looks. The hills' dusk has the sun at 24
+degrees now, which is what Kaiserhang was made with.
+
+Latency: nothing by day, where it is neither made nor drawn. At dusk and night it is three draws, a fourth for nine
+seconds at the finish, all worked out on the card from a clock, nothing sent and nothing made in a run: it is built on the
+set up page when the light is turned, 15 to 25 ms once. For whoever picks it, and off until then. A check in
+`minigames-check --only=ride`.
+
+**A hill had no sound of its own.** With nobody riding there was the crowd and nothing else, and at Plan du Loup it
+rained in silence. `src/game/rideplace.js`: a bush warbler in the town, finches and cow bells on the high meadows, a
+cuckoo at Pic de l'Ours and Mont Renard, the bird with two notes in the American woods, rain on the leaves where it
+rains, and at night crickets and an owl. Loudest on the set up page and at the gate, back a little in the air and in a
+slow corner, and under the wind at speed. It is worked out and not a file: nothing to fetch, twenty seconds made a bird
+at a time while the set up page is up (40 to 90 ms in all, 5 to 20 at once), and then one buffer going round and one
+level sent with the others. Only for whoever rides: from a quad the motors have it. Looked at as spectrograms and
+measured in `check:bikesound`, three lines; nobody has listened to it.
+
+**A rider who came at the lens at night had no lamp.** Watching films of runs at dusk and at night: the beam was on the
+ground in front of the bike and there was nothing it came from. Now it is seen from in front, a light coming down
+through the trees before there is a bike to see, as bright as it is looked into and not there from behind, so whoever
+rides sees none of it. It is drawn with the flares, in the same draw: up to eight more points, and the few numbers of
+where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
+plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.

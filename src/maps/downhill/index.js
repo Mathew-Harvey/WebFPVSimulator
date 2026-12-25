@@ -69,6 +69,7 @@ import { buildRunner } from './runners.js';
 import { RidePast } from '../../game/ridesound.js';
 import { buildGrowth } from './growth.js';
 import { buildHours } from './hours.js';
+import { buildNight } from './night.js';
 import { drawWindows } from './windows.js';
 import { forestMeshes } from './real/forest.js';
 import { LandBins, landPaint } from './land.js';
@@ -592,6 +593,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     x: end.x + end.hz * reach * sd, y: C.course.surf(C.course.finishS) + 0.6, z: end.z - end.hx * reach * sd,
   })), low ? 60 : 220);
   map.scene.add(confetti.mesh);
+  /* and what there is on the hill once the sun is down */
+  const night = buildNight({
+    people: heads, course, ground, low, grass: Boolean(real) || !town,
+  });
+  map.scene.add(night.group);
   const ahead = new THREE.Vector3();
   const dome = real ? map.scene.children.filter((o) => o.material && o.material.isShaderMaterial && o.material.uniforms.uTop) : [];
   let hours = null;
@@ -636,10 +642,12 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       /* seven metres short, so it is up in front of a rider's own eyes */
       if (near && along >= -7 && along < 4 && b.coming) {
         confetti.fire(now);
+        night.fire(now);
       }
       b.coming = near && along < -7 && along > -14;
     }
     confetti.frame(now);
+    night.frame(now, hours && hours.lamps);
   };
   map.carTick = (step, poses) => riders.emit(step, poses);
   map.clearSmoke = () => riders.clear();
@@ -667,6 +675,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       m.geometry.dispose();
     }
     confetti.dispose();
+    night.dispose();
     if (woods) {
       woods.dispose();
     }
@@ -825,7 +834,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       map.scene.add(podium.mesh);
     }
   };
-  map.downhill.paper = () => confetti.fire(performance.now() - time.behind);
+  map.downhill.paper = () => {
+    confetti.fire(performance.now() - time.behind);
+    night.fire(performance.now() - time.behind);
+  };
+  map.downhill.night = night;
   if (crowd) {
     light.wear(crowd.group, 0.6, 0, 0.9);
   }
@@ -856,6 +869,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   /* and the other hours it can be ridden at, picked on the set up page */
   hours = buildHours({
     map, light, tier, base: sky, roots: still, glass, riders, range: stands.range, pools: stands.pools, trees: stands.trees ? [stands.trees] : [],
+    night: (b) => night.on(b, shell.renderer),
   });
   map.downhill.hours = hours;
   await step(0.88, 'Mixing the inks');

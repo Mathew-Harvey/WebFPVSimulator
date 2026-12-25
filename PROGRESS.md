@@ -87983,3 +87983,20 @@ it; Space pressed on the real card. Latency: none, before the start.
 
 Three new checks in surf-check (nine spots, three sizes, alone and in a room) and two on the page. Latency: nothing while
 anybody surfs; one more figure in a room's wait, where there was no figure, and the same frame as a ride in the opening.
+
+## 2026-12-25, ready to ship: what was looked at, and two checks that a slow machine failed
+
+Mat, 15:25Z: "And ensure the new mini games are bug free, production ready". Looked at besides the games themselves:
+
+- **As Render serves it.** A copy squeezed by `scripts/minify.js --in-place` (with RENDER set, on a worktree): whole runs of
+  the bikes, drift and surf on keys and on a pad, the track pages, the films, GT's hours, a surf heat, drift on a circuit
+  and `orbit-check` all pass on it.
+- **A pilot who comes from live main.** One profile on main's tree, then on this one, then back: every setting is the same,
+  no stored key is lost, each of the four opens, and neither tree throws.
+- **The board on a real Postgres 16,** main's schema brought up to the new one, twice over: the same tables, columns and
+  indexes as a new one. All of the board's own tests pass on it.
+- **Two checks a slow machine failed.** The surf scene held a pad's button down while its answer came back, which at five
+  frames a second is a button held, and one step was two. It is down for two frames now. The hands scenes counted the
+  pause's rows from Start again, and a machine this slow is offered a smaller picture between them: the offer is off there.
+
+Checks: minigames-check surf and hands-gtring passed with three browsers at once. Latency: none, checks.

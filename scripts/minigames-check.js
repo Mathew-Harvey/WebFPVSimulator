@@ -4457,10 +4457,9 @@ async function sceneSurf() {
   const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1', seed: [PAD_SEED] });
   const { ev, until } = asks(page);
   const hit = async (i) => {
-    const set = (on) => ev(`const b = window.__pad.buttons[${i}]; b.pressed = ${on}; b.value = ${on ? 1 : 0}; window.__pad.timestamp += 1; return new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => k(1)))));`);
-    await set(false);
-    await set(true);
-    await set(false);
+    /* down, a frame or two and up in one go: held while the answer came back,
+     * a busy machine's five frames were a button held, and one step was two */
+    await ev(`const b = window.__pad.buttons[${i}]; const set = async (on) => { b.pressed = on; b.value = on ? 1 : 0; window.__pad.timestamp += 1; for (let n = 0; n < 2; n += 1) { await new Promise((k) => requestAnimationFrame(k)); } }; await set(false); await set(true); await set(false); return 1;`);
   };
   const R = 'const r = window.__ride();';
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
@@ -6612,6 +6611,9 @@ async function sceneHands(map, card, verb) {
   const S = 'window.__ui.screen';
   try {
     await until("return Boolean(window.__shellReady && window.__ui.onGate())", 120000);
+    /* a machine this slow is offered a smaller picture in the pause, a row of
+     * its own between two that are counted here */
+    await ev("Object.defineProperty(window.__ui, 'perfOffer', { get: () => null, set() {} }); return 1;");
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 8000);
     await sleep(900);

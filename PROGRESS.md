@@ -86945,3 +86945,19 @@ two lines about a rival you have driven into. "On pole" added for the ghost's na
 pole in the catalogue (German "Stange"); the GT thread was asked to use it.
 
 Checks: lint:i18n ok (7668 strings), the lines translated in German and Japanese by the game's translator. Latency: none.
+
+## 2026-12-25, friends' rooms in nine languages, and on a phone held sideways
+
+About 40 lines of the room pages and banners stayed English with another language picked (the host heading, "(optional)",
+welcome, room code, join, move and swap, ready counts, "Home in"). Added, with patterns where a name goes in. "Go to
+{0}" goes through trf, because "Go to" has no three letter run for a pattern to hold on to.
+
+Pilot counts were wrong rather than English: "{0} of {1}" is the trick film's rotation key, so "1 of 16" read "1 16" in
+German and "1 (16)" in Russian. The rooms now write 1/16 where the label beside it says what is counted, and "1 of 16
+pilots" where it does not. A full room with no name no longer says "Room That room".
+
+On a phone held sideways (max-height 520) the room's form pages left the fields about 100 px to scroll in, now about 220:
+smaller title, tighter rule, the note beside its button. The "In a room" card's Got it button fits without a scroll.
+
+Also four new drift rival lines, for the drift thread's balloons.
+

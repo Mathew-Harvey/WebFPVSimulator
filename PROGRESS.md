@@ -87222,3 +87222,32 @@ at Motu Mana looked at. Not flown.
 
 Latency: nothing in the input path. In a barrel six drops more every 22 thousandths of a second, two on Low, out of a pool
 that is drawn whole as it was: no draw added, less than a turn throws. Not timed on a GPU.
+
+## 2026-12-25, GT: Christmas Day, the sixteenth list
+
+- **Match me finds the driver's pace while the race is on** (`settle()` in src/game/gt/race.js). It picked the next race's rivals
+  off the last one, so the first race was a guess, and in a long one whoever led by lap five drove the rest alone. For
+  every stretch of road (LEG, 1.7 km or so) after the first, the player's time over it is put beside the rivals'. Quicker
+  than the best of them, they all find what is missing; slower than the last few, they give it; anywhere between, nothing.
+  With seconds of empty road there is a shade more. It is what they are worth that changes, over some seconds, as another
+  step of How quick would have: never where they are, nor anything of the player's car. Off in rooms, in cups (whose rivals are
+  picked once) and with a step of rivals picked by hand. The results take the step they had come to, so the next race starts there.
+  A robot too quick for its rivals, last lap of seven (four on the two long ones), the nearest car: 11.6 to 53.0 s off on eight
+  circuits and 1.6 on Ryusei Ring; now 0.2 to 1.1 s on all nine. One too slow for them: 0.4 to 0.8 s.
+- **"A lap to qualify" goes for a cup too**: each of its races starts with one, among the cup's own rivals, and the lap stands
+  for that race however often it is begun again.
+- **FAULT (list thirteen's): an empty line in the lap's card.** The place in the cup, with nothing in it, still took a line, and on a
+  phone on its side that pushed the best lap under the running order. And a word in the middle lay on its note there.
+- Looked at and left: night on two circuits from two cameras; draws and triangles on Low on all nine (46 to 148 draws,
+  106 to 269 thousand triangles with the pack in view, at or under what they were); rivals flashing their headlights,
+  which a mirror this size would not show.
+
+What went wrong. Looked at once a lap it did nothing for a race of three, or for one lap of Eifelwald; and rivals raised to the
+player's pace while they were stuck in a queue went off and won by nine seconds, so they give back what is too much when one
+is getting away. The check's own first version measured a last lap the two long circuits never reached, and said NaN.
+
+Checked: gt-check on all nine tracks, then the new part `settle` on each again after its last change; minigames-check gt, gtshots, gtcup, gtquali, gttouch;
+together-shots gt (its first run beside three others ran out of time waiting for the table, and passed by itself); ride-monkey seeds 73 and 74; the nine films run again and the same; lint:i18n, lint:preload.
+`npm run verify` not run: no change to the plant, the ABI or the build. Not driven.
+
+Latency: nothing in the input path and nothing drawn. A sort of twelve numbers when a car passes a mark every kilometre and a half.

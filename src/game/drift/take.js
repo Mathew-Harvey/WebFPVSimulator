@@ -760,6 +760,8 @@ export class Take {
       }
       return;
     }
+    /* (a cup won is on the roof behind the results, and not in the film) */
+    D.crown(this.screen ? 0 : D.cupWon);
     this.plan(2);
     const fine = !this.screen && !e.fined;
     const dt = dtMs * e.rate * (fine ? FINE_RATE : 1);

@@ -219,6 +219,13 @@ const PUSH_TOP = 3.5;
  * ground since the last one is worth once more than it was, up to FLOW_MOST
  * times. It is points and never speed. */
 const FLOW_MS = 5000;
+/* FLAT OUT: this fast and off the brakes for this long is something done, or
+ * the straights of a real track, a quarter of a minute with nothing in them to
+ * jump, were time in which nobody could do anything. Points and no push: it
+ * is speed already. */
+const FLAT_V = 13;
+const FLAT_MS = 4000;
+const FLAT_PTS = 40;
 const FLOW_MOST = 5;
 /* A tight line: how far over to the inside a corner was ridden on the whole,
  * of the room there was, and the slowest it is one, m/s. */
@@ -558,6 +565,7 @@ export class RideModel {
     this.load = 0;
     this.drift = 0;
     this.driftMs = 0;
+    this.flatMs = 0;
     this.push = 0;
     this.corner = null;
     this.inside = 0;
@@ -647,6 +655,7 @@ export class RideModel {
     this.load = 0;
     this.push = 0;
     this.driftMs = 0;
+    this.flatMs = 0;
     this.flow = 1;
     this.flowMs = 0;
     this.corner = null;
@@ -664,6 +673,23 @@ export class RideModel {
     this.tricks.push({ name, pts: worth, flow: this.flow });
     this.style += worth;
     this.push = Math.min(PUSH_MOST, this.push + pts * PUSH_A_POINT);
+  }
+
+  /* Whether it is flat out, asked at every step. */
+  flatOut(ms, brake) {
+    if (this.v < FLAT_V || brake > 0.05 || this.wobble > 0 || this.down > 0) {
+      this.flatMs = 0;
+      return;
+    }
+    this.flatMs += ms;
+    if (this.flatMs >= FLAT_MS && !this.air) {
+      this.flatMs = 0;
+      const push = this.push;
+      this.paid('Flat out', FLAT_PTS);
+      this.push = push;
+      /* it keeps a chain going and is no link of one: a hand held still */
+      this.flowMs = this.flow > 1 ? FLOW_MS : 0;
+    }
   }
 
   /* One more in the chain, once for a landing whatever was in it. */
@@ -939,6 +965,7 @@ export class RideModel {
         }
         this.driftMs = 0;
       }
+      this.flatOut(h * 1000, brake);
       /* THE BARS: the curvature asked for, and what the tyres give of it */
       const v2 = Math.max(4, this.v * this.v);
       const here = open ? this.gripAt(this.s) : gripOf(leg, bend !== 0 ? Math.sign(bend) : 0);

@@ -2488,6 +2488,7 @@ export default {
 "92k1do": "Deixou passar {0} ondas para esperar esta",
 "1b72843": "Disponível a partir da sua próxima melhor descida.",
 "xxuwkv": "{0}. Transparente, no mesmo cronômetro.",
+"16ufhjm": "A toda",
 "1s1q49f": "Essa descida não carregou. Escolha outra.",
 "equ2pn": "A lista não responde.",
 "1uzkm5h": "Ninguém da lista deixou uma descida ainda.",

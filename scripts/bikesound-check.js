@@ -4,8 +4,9 @@
  * what comes out measured. That there is no tyre in the air and there is a hub,
  * that the hub is still while the cranks drive and buzzes as fast as the wheel's
  * teeth go by, that a tyre is louder the faster it goes and no two grounds
- * sound the same, that a brake, a slide and a spring thrown in are heard, and
- * that a ride goes on without the file. People are check:crowd's.
+ * sound the same, that a brake, a slide and a spring thrown in are heard, that
+ * a ride goes on without the file, and that a quad hears a bike go by. People
+ * are check:crowd's.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -119,6 +120,36 @@ try {
   check('it stops when the ride is left', gone[0] === 0 && gone[1] < -90, gone.join(', '));
   const lost = await ev(`${RIDE} const f = window.fetch; window.fetch = () => Promise.reject(new Error('gone')); const a = await ride(3, () => ({})).finally(() => { window.fetch = f; }); return [a.real, mid(a.l)];`);
   check('without the file a ride still sounds', lost[0] === false && lost[1] > -45, lost.join(', '));
+
+  /* from a quad that stands still beside the track with a bike going by, from
+   * the left to the right, and then a page over it */
+  const past = await ev(`
+    const { RidePast } = await import('/src/game/ridesound.js');
+    const SR = 44100;
+    const secs = 14;
+    const ctx = new OfflineAudioContext(2, secs * SR, SR);
+    Object.defineProperty(ctx, 'state', { get: () => 'running' });
+    const out = ctx.createGain(); out.connect(ctx.destination);
+    let on = 0; const plug = out;
+    const bike = { on: true, x: -72, y: 0, z: -3, v: 12, air: 0, brake: 0, lean: 0, fell: null, springs: { spins: true } };
+    const own = { ...bike, x: 0, z: 0, on: true };
+    const dh = { crowds: null, bikes: { bikes: [bike, own], playerBike: 1, under: () => 'dirt' } };
+    const p = new RidePast(dh);
+    const audio = { ctx, preMaster: plug, enabled: true, mix: { effects: 1, wind: 1 } };
+    const camera = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } };
+    p.hear(audio, 100, camera, true); await p.sound.v.ready;
+    const asked = []; const frame = p.sound.frame.bind(p.sound);
+    p.sound.frame = (...a) => { asked.push(a[0]); frame(...a); };
+    for (let i = 1; i < secs * 60; i += 1) {
+      ctx.suspend(i / 60).then(() => { bike.x = -72 + 12 * i / 60; if (i === 780) { on = asked.length; } p.hear(audio, 1000 / 60, camera, i > 720); ctx.resume(); });
+    }
+    const b = await ctx.startRendering(); const L = b.getChannelData(0); const R = b.getChannelData(1);
+    const db = (d, a, z) => { let e = 0; for (let i = a * SR; i < z * SR; i += 1) { e += d[i] ** 2; } return Math.round(100 * Math.log10(e / ((z - a) * SR) + 1e-12)) / 10; };
+    return { far: db(L, 1, 2), nearL: db(L, 5, 5.7), nearR: db(R, 5, 5.7), overL: db(L, 6.3, 7), overR: db(R, 6.3, 7), by: Math.max(db(L, 5.8, 6.2), db(R, 5.8, 6.2)), quiet: db(L, 13, 14), asked: asked.length, off: p.off, still: asked.length - on };`);
+  check('from a quad a bike is loudest as it goes by', past.by > past.far + 12, `${past.by} dB, and ${past.far} from sixty metres`);
+  check('and it comes from the side it is on', past.nearL > past.nearR + 4 && past.overR > past.overL + 4, `left ${past.nearL} to ${past.nearR}, then ${past.overL} to ${past.overR} dB`);
+  check('under a page nothing of it is heard or worked out', past.quiet < -90 && past.off && past.still === 0, `${past.quiet} dB`);
+  check('and it is asked ten times a second and no more', past.asked > 80 && past.asked < 150, `${past.asked} times in 13 s`);
 } catch (e) {
   check('the bike check ran through', false, String((e && e.stack) || e).slice(0, 600));
 } finally {

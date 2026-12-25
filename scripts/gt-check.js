@@ -49,7 +49,7 @@ import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
 import {
-  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepFor,
+  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepFor, gridOf,
 } from '../src/game/gt/race.js';
 import { CUP_RACES, FLOOR, POINTS, TARGETS, cupRun, cupTable, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
@@ -1297,6 +1297,15 @@ function steps() {
   check('winning is the next step up', stepFor(2, 100, 100) === 3 && stepFor(LEVELS.length - 1, 100, 100) === LEVELS.length - 1);
   check('winning by a mile is two', stepFor(2, 95, 100) === 4);
   check('a place in the middle is the right step', stepFor(3, 101.4, 100) === 3, String(stepFor(3, 101.4, 100)));
+  {
+    /* a lap no rival of the field does is the front of its grid and one they
+     * all do is the back, and slower is never further up it */
+    const laps = Array.from({ length: 40 }, (_, i) => 0.98 + i * 0.012);
+    const at = LEVELS.map((_, l) => laps.map((x) => gridOf(l, 11, x)));
+    check('a lap of your own puts you on the grid where it belongs', at.every((g) => g[0] === 0 && g[39] === 11 && g.every((v, i) => !i || v >= g[i - 1])), JSON.stringify(at.map((g) => [g[0], g[39]])));
+    check('and the same lap is further up a slower field', laps.every((x, i) => at.every((g, l) => !l || g[i] >= at[l - 1][i])));
+    check('a middling lap is the middle of the field it is middling in', [2, 4, 7].every((l) => Math.abs(gridOf(l, 11, LEVELS[l].mid * 1.013) - 5.5) <= 1), [2, 4, 7].map((l) => gridOf(l, 11, LEVELS[l].mid * 1.013)).join());
+  }
   check('and being left behind is a step or two down, and never off the end', stepFor(5, 108, 100) === 3 && stepFor(0, 130, 100) === 0);
 }
 

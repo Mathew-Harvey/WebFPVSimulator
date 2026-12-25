@@ -86,6 +86,18 @@ export const LEVELS = [
 });
 /* The lap of whoever is `u` of the way down a field, 0 the best of it. */
 const lapAt = (l, u) => (u < 0.5 ? l.lap + (l.mid - l.lap) * u * 2 : l.mid + (l.last - l.mid) * (u * 2 - 1));
+/* A driver's own best lap of a circuit is this much of the one worked out for
+ * the car: 1.009 to 1.023 on four of them, driven alone at a pace of 1. */
+const DRIVEN = 1.013;
+/* Where a lap `share` of the one worked out for the car would stand on a grid
+ * with `n` rivals of `level`: how many of them are quicker. */
+export function gridOf(level, n, share) {
+  let k = 0;
+  for (let i = 0; i < n; i += 1) {
+    k += lapAt(LEVELS[level], (i + 0.5) / n) * DRIVEN < share ? 1 : 0;
+  }
+  return k;
+}
 /* Where the four there used to be are now: by the laps they did, and not by
  * what they were called. */
 export const LEVELS_WERE = [1, 4, 6, 7];

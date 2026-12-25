@@ -23,7 +23,7 @@
 import { shade } from './paint.js';
 import { GT3_CARS } from './specs-gt3.js';
 import {
-  along, blade, blossom, flames, gap, helmet, pane, petal, plate, roundLamp, slash, splitter, tear,
+  along, blade, blossom, flames, gap, pane, petal, plate, roundLamp, slash, splitter, tear,
 } from './cars-drift.js';
 
 const INK = '#17131f';
@@ -384,14 +384,80 @@ function pins(P, A) {
   }
 }
 
+/*
+ * WHO IS DRIVING. It is all paint: somebody in a helmet, their belts and their
+ * hands on the wheel, drawn on the glass with the sky's reflection over them,
+ * so a car alongside has a driver in it and costs what it did. Their helmet is
+ * the brighter of the car's own colours, which is how they are told apart.
+ */
+const SUIT = '#e9e2d2';
+const DARK = '#10162a';
+function helmetOf(L) {
+  const lit = (v) => ((v >> 16) & 255) * 0.3 + ((v >> 8) & 255) * 0.59 + (v & 255) * 0.11;
+  return hex([L.accent, L.body].find((v) => lit(v) > 78) || 0xf6f1e4);
+}
+
+/* A pane with `who` behind it and the light on it, as [shape, colour, share]. */
+function through(P, Q, who, lights) {
+  P.fill(Q, '#1f2b49', 'glass');
+  const g = P.c;
+  g.save();
+  P.path(g, Q, true);
+  g.clip();
+  who();
+  for (const [A, c, a] of lights) {
+    P.fill(A, c, null, a);
+  }
+  g.restore();
+  P.line(Q, 0.034, INK, 'matte', true);
+}
+
+/* A round thing in the frame `at` puts it in, which may be a leaning one. */
+const oval = (at, x, y, rx, ry, n = 20) => Array.from({ length: n }, (_, i) => at(x + rx * Math.cos((i / n) * Math.PI * 2), y + ry * Math.sin((i / n) * Math.PI * 2)));
+
+/* From in front: `at` is metres to the side of the driver's middle, and up. */
+function faceOn(P, at, L) {
+  const own = helmetOf(L);
+  const box = (x0, y0, x1, y1, c) => P.fill([at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], c, null);
+  /* the seat's wings, the shoulders and the belts over them */
+  P.fill([at(-0.24, -0.06), at(-0.22, 0.2), at(-0.15, 0.3), at(0.15, 0.3), at(0.22, 0.2), at(0.24, -0.06)], DARK, null);
+  P.fill([at(-0.25, -0.06), at(-0.23, 0.05), at(-0.1, 0.1), at(0.1, 0.1), at(0.23, 0.05), at(0.25, -0.06)], SUIT, null);
+  box(-0.12, -0.06, -0.07, 0.1, '#d6382f');
+  box(0.07, -0.06, 0.12, 0.1, '#d6382f');
+  P.fill(oval(at, 0, 0.17, 0.128, 0.14), INK, null);
+  P.fill(oval(at, 0, 0.17, 0.112, 0.124), own, null);
+  P.fill(oval(at, 0, 0.165, 0.098, 0.044), DARK, null);
+  P.fill([at(-0.08, 0.17), at(-0.03, 0.195), at(-0.01, 0.195), at(-0.06, 0.17)], GLASS_SKY, null);
+  box(-0.02, 0.215, 0.02, 0.292, INK);
+  /* and two hands, on the rim that is just over the dash */
+  P.line([at(-0.19, -0.06), at(-0.15, 0.015), at(0, 0.035), at(0.15, 0.015), at(0.19, -0.06)], 0.03, INK, null);
+  P.fill(oval(at, -0.165, 0, 0.042, 0.034), own, null);
+  P.fill(oval(at, 0.165, 0, 0.042, 0.034), own, null);
+}
+
+/* And from the side, facing the nose, the middle of their helmet at x, y. */
+function sideOn(P, x, y, L) {
+  const own = helmetOf(L);
+  const at = (u, h) => [x + u, y + h];
+  P.fill([at(-0.24, -0.4), at(-0.2, 0.1), at(-0.12, 0.14), at(-0.08, -0.05), at(-0.06, -0.4)], DARK, null);
+  P.fill([at(-0.15, -0.4), at(-0.13, -0.16), at(-0.03, -0.1), at(0.07, -0.14), at(0.34, -0.22), at(0.34, -0.3), at(0.1, -0.4)], SUIT, null);
+  P.fill([at(-0.06, -0.4), at(-0.07, -0.13), at(-0.02, -0.12), at(0.01, -0.4)], '#d6382f', null);
+  P.fill(oval(at, 0.36, -0.24, 0.045, 0.04), own, null);
+  P.fill(oval(at, 0, 0, 0.138, 0.135), INK, null);
+  P.fill(oval(at, 0, 0, 0.122, 0.119), own, null);
+  P.fill([at(0.02, 0.045), at(0.12, 0.035), at(0.125, -0.035), at(0.03, -0.04), at(-0.005, 0.005)], DARK, null);
+  P.fill([at(0.05, 0.035), at(0.075, 0.033), at(0.06, -0.01), at(0.04, -0.008)], GLASS_SKY, null);
+  P.fill([at(-0.115, 0.03), at(-0.06, 0.1), at(-0.03, 0.112), at(-0.1, -0.03)], INK, null);
+}
+
 /* The side: W has where the screen, the pillar and the door are. */
 function sideOf(P, B, L, f, dir, o, W) {
   const y0 = (x) => f.belt(x) + 0.028;
   const y1 = (x) => f.roof(x) - 0.05;
   const lines = [
-    [[[W.a - 0.05, 0.6], [W.a - 0.33, 0.6], [W.a - 0.72, 1.4], [W.a - 0.44, 1.4]], GLASS_LIT],
-    [[[W.a - 0.42, 0.6], [W.a - 0.48, 0.6], [W.a - 0.87, 1.4], [W.a - 0.81, 1.4]], GLASS_SKY],
-    [[[W.b - 0.22, 0.6], [W.b - 0.4, 0.6], [W.b - 0.75, 1.4], [W.b - 0.57, 1.4]], GLASS_LIT],
+    [[[W.a + 0.09, 0.6], [W.a - 0.19, 0.6], [W.a - 0.58, 1.4], [W.a - 0.3, 1.4]], GLASS_LIT, 0.5],
+    [[[W.a - 0.28, 0.6], [W.a - 0.34, 0.6], [W.a - 0.73, 1.4], [W.a - 0.67, 1.4]], GLASS_SKY, 0.8],
+    [[[W.b - 0.22, 0.6], [W.b - 0.4, 0.6], [W.b - 0.75, 1.4], [W.b - 0.57, 1.4]], GLASS_LIT, 1],
   ];
   /* the glass is walked along the roof's own line, a hand under it */
   const walk = (x0, x1, n) => {
@@ -404,11 +470,11 @@ function sideOf(P, B, L, f, dir, o, W) {
   };
   const front = [[W.a, y0(W.a)], ...walk(W.a - 0.05, W.b, 14), [W.b - 0.03, y0(W.b - 0.03)]];
   const back = W.c === undefined ? null : [[W.b - 0.12, y0(W.b - 0.12)], ...walk(W.b - 0.09, W.c, 10), [W.c, y0(W.c)]];
-  pane(P, front, lines);
-  helmet(P, W.head[0], W.head[1], 0.105, true);
-  /* the cage behind the glass */
-  P.line([[W.b + 0.06, y0(W.b)], [W.head[0] + 0.05, y1(W.head[0] + 0.05)]], 0.03, '#3a4870', null);
-  P.line(front, 0.034, INK, 'matte', true);
+  through(P, front, () => {
+    /* the cage behind them */
+    P.line([[W.b + 0.06, y0(W.b)], [W.head[0] + 0.05, y1(W.head[0] + 0.05)]], 0.03, '#3a4870', null);
+    sideOn(P, W.head[0], W.head[1] - 0.015, L);
+  }, lines);
   /* the net's slot */
   P.rect(W.b + 0.07, y0(W.b + 0.07) + 0.03, W.b + 0.23, y0(W.b + 0.07) + 0.075, INK, null);
   if (back) {
@@ -425,7 +491,9 @@ function sideOf(P, B, L, f, dir, o, W) {
   const d = W.door;
   const s = f.sill(0);
   gap(P, [[d[0], f.belt(d[0]) - 0.012], [d[0] + 0.02, 0.44], [d[0] - 0.05, s + 0.1], [d[1] + 0.12, s + 0.1], [d[1], 0.46], [d[1] - 0.03, f.belt(d[1]) - 0.012]]);
-  P.rect(d[1] + 0.06, f.belt(d[1]) - 0.11, d[1] + 0.2, f.belt(d[1]) - 0.078, INK, 'matte');
+  /* the handle, short and up under the glass: against the number's board it
+   * was read as a figure of it, and car 12 was 712 */
+  P.rect(d[1] + 0.04, f.belt(d[1]) - 0.076, d[1] + 0.14, f.belt(d[1]) - 0.048, INK, 'matte');
   const bf = B.axleF + B.archR + 0.12;
   const br = B.axleR - B.archR - 0.12;
   gap(P, [[bf, f.belt(bf) - 0.012], [bf - 0.01, 0.3]]);
@@ -456,13 +524,16 @@ function topOf(P, B, L, W) {
   P.rect(W.s0 - 0.02, -W.z0 - 0.05, W.s0 + 0.09, W.z0 + 0.05, INK, 'matte');
   const front = [[W.s0, -W.z0], [W.s0 + 0.03, 0], [W.s0, W.z0], [W.s1, W.z1], [W.s1 + 0.02, 0], [W.s1, -W.z1]];
   const l = W.s0 - W.s1;
-  pane(P, front, [
-    [[[W.s0 + 0.1, -W.z0 + 0.04], [W.s0 + 0.1, -W.z0 + 0.42], [W.s1, -W.z1 + 0.6], [W.s1, -W.z1 + 0.22]], GLASS_LIT],
-    [[[W.s0 + 0.1, -W.z0 + 0.5], [W.s0 + 0.1, -W.z0 + 0.58], [W.s1, -W.z1 + 0.76], [W.s1, -W.z1 + 0.68]], GLASS_SKY],
+  /* the driver is on the left. The screen leans back twice as far as it is
+   * high, and what is drawn on it as much longer */
+  through(P, front, () => {
+    P.line([[W.s1 + 0.12, -0.02], [W.s1 + l * 0.62, 0.5]], 0.028, '#3a4870', null);
+    P.line([[W.s1 + 0.12, 0.5], [W.s1 + l * 0.62, 0.02]], 0.028, '#3a4870', null);
+    faceOn(P, (u, h) => [W.s0 - 0.07 - h * l * 2.35, u - 0.3], L);
+  }, [
+    [[[W.s0 + 0.1, -W.z0 + 0.04], [W.s0 + 0.1, -W.z0 + 0.42], [W.s1, -W.z1 + 0.6], [W.s1, -W.z1 + 0.22]], GLASS_LIT, 0.3],
+    [[[W.s0 + 0.1, -W.z0 + 0.5], [W.s0 + 0.1, -W.z0 + 0.58], [W.s1, -W.z1 + 0.76], [W.s1, -W.z1 + 0.68]], GLASS_SKY, 0.8],
   ]);
-  /* the driver, on the left, and the bar across behind the strip */
-  P.disc(W.s1 + l * 0.42, -0.32, 0.115, '#3a4870', null);
-  P.rect(W.s1 + l * 0.42 - 0.05, -0.41, W.s1 + l * 0.42 + 0.03, -0.23, '#0f1526', null);
   P.line([[W.s0 - 0.06, 0.05], [W.s0 - l * 0.45, 0.1]], 0.022, INK, null);
   P.line(front, 0.034, INK, 'matte', true);
   P.rect(W.s1 - 0.01, -W.z1 - 0.012, W.s1 + 0.13, W.z1 + 0.012, hex(L.trim), 'paint');

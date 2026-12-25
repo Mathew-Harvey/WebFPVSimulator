@@ -88102,3 +88102,16 @@ out with the wheel either way; the tool only ever backed up. And "4.8 m over the
 rolled down a bank and was put back.
 
 Latency: two comparisons a step.
+
+## 2026-12-25 16:59Z, drift: the race circuits, and every start line
+
+Drift is driven on the nine race circuits too, and those had not been watched yet. Cups at Ryusei Ring, Golden Ridge,
+Eifelwald Short, Parco Veloce, Grande Nuit and Reiho, judged runs at Mount Banksia, Ardennes and round the whole of the
+Eifelwald: nothing found. Judged runs with no help at Kirigaoka, Yamagiri, Palmera, Port Calista, Ekimae and the wharf:
+the new rescue is seen at work on Yamagiri, and nothing else. Every start line measured with the gas held through the
+count, sixteen of them: at most five degrees and a third of a metre off straight at GO.
+
+What went wrong: at Ryusei the pretend player left the line sideways. It had held the gas behind the introduction card for
+six seconds, where the game takes a press as Skip and a player cannot.
+
+Latency: none, nothing changed.
